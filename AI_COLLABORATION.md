@@ -6,12 +6,14 @@
 
 ---
 
-## ✅ 鼓勵的 AI 使用方式
+## ✅ 鼓勵的 AI 使用方式（全力運用最新敘事工程技術！）
 
-1. **結構化擴寫與補全**：先由人類定下該層的核心概念、氛圍、關鍵轉折與 Boss 靈魂，再讓 AI 幫忙補全環境物理參數（`environment.yaml`）、怪物生態鏈、NPC 對話樹與支線骨架。
-2. **世界觀一致性審查**：讓 AI 讀取 [`lore/world-charter.md`](./lore/world-charter.md) 與相鄰樓層設定，幫你檢查有沒有誤寫進「魔法」、道具數值是否膨脹、樓層面積是否合理。
-3. **多語言翻譯**：用 AI 協助把中文設計稿翻譯成英文／日文，幫助全球玩家協作（並由人類校對專有名詞）。
-4. **音樂與視覺概念稿**：使用開源／允許 CC-BY-SA 發布的 AI 工具生成概念圖、環境音效或 BGM Demo，並在檔案中附上 **Prompt、BPM、調性、配器說明**，方便後續人類作曲家或更強模型重新編曲。
+我們不只「允許」AI，更強烈鼓勵創作者**動用 2026 最前沿的多代理（Multi-Agent）敘事工程技術**來打磨頂級劇本與樓層——因為本專案實行 [**品質優勝演進制（Craft Upgrade Challenge）**](./lore/NARRATIVE_CRAFT_STANDARD.md)，單薄敷衍的草稿隨時可能被更強版本演進覆蓋！
+
+1. **多代理編劇室協作（Multi-Agent Writers' Room）**：由人類定下情感靈魂與反轉，再分別呼叫「考據代理（核對 [`STRATA_BIBLE.md`](./lore/STRATA_BIBLE.md) 與 [`progression-curve.yaml`](./systems/progression-curve.yaml)）」、「反派壓力測試代理（防降智）」與「五感去 AI 腔潤色代理」反覆打磨。
+2. **結構化互動擴寫**：將劇情沉澱為具狀態旗標（`world_flags`）、多分支代價、與 `environment.yaml` 五感聯動的機器可讀規格，而非純線性同人短文。
+3. **跨層一致性審查**：讓 AI 讀取 [`lore/world-charter.md`](./lore/world-charter.md)、[`lore/CROSS_FLOOR_THREADS.md`](./lore/CROSS_FLOOR_THREADS.md) 與相鄰樓層設定，檢查有無誤寫魔法、數值越階或面積矛盾。
+4. **多語言翻譯與聲景概念稿**：用 AI 協助翻譯中文／英文／日文，或生成符合 CC BY-SA 4.0 的概念圖與音樂 Prompt（附 BPM、調性、配器）。
 
 ---
 

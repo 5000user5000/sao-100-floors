@@ -1,0 +1,123 @@
+# 艾恩葛朗特 1–100 層數值、素材與經濟統一階梯（Global Progression & Material Bible v1.0）
+# 所有樓層的怪物等級、Boss 血條、鍛造礦材與物價必須遵循此曲線，避免前後樓層數值崩壞。
+version: "1.0"
+currency: "Col (柯爾)"
+magic_allowed: false
+
+# 10 大幕統一數值基準曲線
+strata_bands:
+  - act: 1
+    floors: [1, 10]
+    name: "新生與古典啟蒙"
+    player_level_range: [1, 22]
+    boss_hp_bars: [4, 4]
+    recommended_raid_size: [24, 48]
+    base_inn_night_col: [40, 180]
+    metal_tier: "生鐵 / 鍛鐵 / 青銅（Wrought Iron & Bronze）"
+    key_materials: ["粗鐵礦", "野豬堅皮", "迷宮灰石", "初級結晶碎片"]
+    crystals_available: ["低階回復結晶", "解毒結晶", "轉移結晶（昂貴稀有）"]
+
+  - act: 2
+    floors: [11, 20]
+    name: "邊境開拓與高空奇觀"
+    player_level_range: [21, 35]
+    boss_hp_bars: [4, 5]
+    recommended_raid_size: [24, 42]
+    base_inn_night_col: [180, 380]
+    metal_tier: "高碳鋼 / 峽谷精鋼（Tempered Carbon Steel）"
+    key_materials: ["風蝕精鋼", "沼澤韌革", "高空水晶砂"]
+    crystals_available: ["中階回復結晶", "解毒結晶", "轉移結晶（前線常備）"]
+
+  - act: 3
+    floors: [21, 30]
+    name: "溫暖日常與最初慘劇"
+    player_level_range: [34, 48]
+    boss_hp_bars: [5, 6]
+    recommended_raid_size: [30, 48]
+    base_inn_night_col: [350, 650]
+    metal_tier: "黑岩鋼 / 銀紋合金（Blackrock & Silver-Inlay Steel）"
+    key_materials: ["針葉硬木", "黑岩重鐵", "湖底銀沙", "狼王利齒"]
+    crystals_available: ["中階回復結晶", "防麻痺結晶", "轉移結晶"]
+
+  - act: 4
+    floors: [31, 40]
+    name: "深林險峰與公會版圖"
+    player_level_range: [46, 58]
+    boss_hp_bars: [5, 6]
+    recommended_raid_size: [30, 48]
+    base_inn_night_col: [600, 1100]
+    metal_tier: "精鍊秘銀 / 龍骨鋼（Refined Mithril & Wyvern Steel）"
+    key_materials: ["高地秘銀", "地龍鱗片", "古森琥珀樹脂"]
+    crystals_available: ["高階回復結晶", "異常狀態淨化結晶", "轉移結晶"]
+
+  - act: 5
+    floors: [41, 50]
+    name: "繁花工藝與中樞大都會"
+    player_level_range: [56, 70]
+    boss_hp_bars: [6, 7]
+    recommended_raid_size: [36, 48]
+    base_inn_night_col: [900, 2200]
+    metal_tier: "大馬士革疊鋼 / 白金秘銀（Damascus & White-Gold Alloy）"
+    key_materials: ["琳達斯溫泉淬火鋼", "阿爾格特精鍛秘銀", "純淨晶核"]
+    crystals_available: ["高階回復結晶", "全解毒結晶", "行會集體轉移結晶"]
+
+  - act: 6
+    floors: [51, 60]
+    name: "鋼鐵要塞與圈內暗湧"
+    player_level_range: [68, 80]
+    boss_hp_bars: [6, 7]
+    recommended_raid_size: [36, 48]
+    base_inn_night_col: [1800, 3600]
+    metal_tier: "要塞冷鋼 / 暗銀合金（Bastion Cold-Steel）"
+    key_materials: ["格朗札姆重鍛鋼", "黑曜晶石", "高純度結晶錠"]
+    crystals_available: ["特級回復結晶", "迴廊結晶（極稀有）", "轉移結晶"]
+
+  - act: 7
+    floors: [61, 75]
+    name: "前線決意與絕望試煉"
+    player_level_range: [78, 96]
+    boss_hp_bars: [7, 8]
+    recommended_raid_size: [42, 48]
+    base_inn_night_col: [3200, 6500]
+    metal_tier: "結晶龍鋼 / 星塵合金（Crystallite Dragon-Steel）"
+    key_materials: ["水晶龍結晶錠（白龍礦級）", "極寒玄鐵", "骸骨重甲片"]
+    crystals_available: ["特級回復結晶", "極限解毒結晶（注意：部分極端 Boss 房禁用轉移結晶！）"]
+
+  - act: 8
+    floors: [76, 85]
+    name: "雲海穿破與鋼鐵覺醒"
+    player_level_range: [94, 108]
+    boss_hp_bars: [8, 9]
+    recommended_raid_size: [42, 48]
+    base_inn_night_col: [5500, 9500]
+    metal_tier: "雲穹鈦鋼 / 高空星辰鋼（Sky-Vault Starsteel）"
+    key_materials: ["雲海高壓星鐵", "精密齒輪核心", "蒼穹風晶"]
+    crystals_available: ["最上級回復結晶", "抗低壓緩衝藥劑", "限區轉移結晶"]
+
+  - act: 9
+    floors: [86, 95]
+    name: "蒼穹古紀與極限試煉"
+    player_level_range: [106, 120]
+    boss_hp_bars: [9, 10]
+    recommended_raid_size: [48, 48]
+    base_inn_night_col: [8500, 14000]
+    metal_tier: "蒼穹隕鐵 / 鍛金白鋼（Celestial Meteoric Steel）"
+    key_materials: ["天穹隕鐵錠", "星海共振晶體", "純白神殿大理石核"]
+    crystals_available: ["最上級回復結晶（冷卻極長，逼出純技術格擋與 Switch）"]
+
+  - act: 10
+    floors: [96, 100]
+    name: "天頂朝聖與紅玉宮"
+    player_level_range: [118, 135]
+    boss_hp_bars: [10, 12]
+    recommended_raid_size: [48, 48]
+    base_inn_night_col: [12000, 20000]
+    metal_tier: "紅玉隕金 / 終末純鋼（Ruby-Forged Zenith Alloy）"
+    key_materials: ["紅玉宮星核金屬", "終極純鋼錠"]
+    crystals_available: ["最終戰規格（Boss 房全域反轉移封鎖，純憑劍技與團隊信念決戰）"]
+
+# 通用平衡硬紅線（供 AI 審查與維護者把關）
+balance_guardrails:
+  max_weapon_tier_leap: 1   # 單層支線獎勵武器不得超過該幕標準鍛造階梯 1 階
+  no_instant_kill_without_telegraph: true  # Boss 所有秒殺技必須有 >= 0.8 秒清晰視覺/聽覺前搖
+  mandatory_switch_window: true            # 每個守層 Boss 必須設計適合多人 Switch 輪替的破綻窗口

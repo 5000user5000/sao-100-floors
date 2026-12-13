@@ -15,6 +15,7 @@
 - [ ] Tier 1 無痛優化（錯字 / 翻譯 / 格式）
 - [ ] Tier 2 相容擴寫（已在下方 `@原作者` 或 `@層主`）
 - [ ] Tier 3 / Tier 4 實質改寫或架構變更（已取得同意或關聯 RFC Issue）
+- [ ] `[Upgrade Challenge]` 品質升級覆寫挑戰（已對照 `lore/NARRATIVE_CRAFT_STANDARD.md` 六維量表說明優勢並 `@原作者` 展開 7 天切磋）
 
 ## ✅ 提交前檢查清單（Checklist）
 
