@@ -40,3 +40,16 @@ human_curator: "@roblox01011"
 - **Phase 3（最後一條血）**：配器逐件抽離，只剩弦樂震音、定音鼓與骨節敲擊；骨節音高隨 HP 下降逐漸升高。Boss 倒下時音樂不收尾、不給勝利樂句——直接切回寂靜。因為史實上，戰鬥結束不是解脫，是揭露的開始。
 - **決鬥段落**：不配樂。希茲克利夫身分揭露與最終決鬥是正典結局，本計畫不為其創作可重玩的戰鬥配樂；若未來實作史實再演，此段僅保留環境聲與劍刃聲，以示尊重。
 - **AI / 編曲參考 Prompt**：`Original boss battle music for a skeletal centipede reaper in a sealed stone arena, tense string ostinato, timpani, bone percussion motif as attack telegraph, irregular accents, low brass and wordless male choir shouts in phase two, stripping down to tremolo strings and rising bone clicks in the final phase, abrupt silence instead of victory fanfare, 132 BPM, D minor`
+
+## 深化 v2：觸發點與自適應音樂規格【本計畫原創】
+
+| 觸發 | 音樂狀態 | 規格 |
+| :--- | :--- | :--- |
+| 進入哥林尼亞 safe_zone | 主城主題 | 交叉淡入 2 秒；水道聲景墊底 |
+| 跨入 field | 野外主題 | 配器抽離，風聲與低弦 |
+| 進入 labyrinth | 迷宮層 | 無旋律脈動；能見度與音樂密度同步收縮 |
+| Boss 房封鎖（room_sealed） | 靜默 3 秒 → Boss 主題 | 封鎖瞬間全靜默，骨節聲先行，音樂後入 |
+| Boss HP 跨條（5 條逐條） | 階段加層 | 每掉一條加一層敲擊；最後一條只剩弦樂震音 |
+| 攻略結束 | 回聲鐘式收束 | 單音＋廣場環境聲，不做凱旋式高潮（對應正典的沉重結局） |
+
+- 引擎：TSL 音訊無關，音樂以 WebAudio 分軌 stem 交叉淡入；hitstop 頓幀同步金屬音效。

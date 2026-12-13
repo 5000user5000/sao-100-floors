@@ -82,3 +82,68 @@ human_curator: "@roblox01011"
 - **原作未明**：骸骨獵殺者的掉落物與 Last Attack Bonus 在原作中沒有記載，本文件不編造「原作掉落」。
 - **本計畫原創提案**：常規掉落「骸骨重甲片」（Act VII 曲線素材）、「鐮刃骨片」；LA 獎勵提案「骸骨鐮刃碎片」——鍛造素材而非成品武器，成品階梯不超過結晶龍鋼／星塵合金標準（遵守曲線 `max_weapon_tier_leap: 1`）。
 - **戰後事件**：Boss 擊破不是本層的結尾。身分揭露、麻痺全場、最終決鬥與遊戲攻略完成皆發生於此房間，詳見 README 考據分層表；本計畫不把決鬥做成可重玩的 Boss 戰，以免把正典結局遊戲化消費。
+
+## 深化 v2：幀數據與引擎規格【本計畫原創規格】
+
+> 正典事實不動：5 條 HP、反結晶區域、房間封鎖、速度極快可一擊致命、索敵不規則。以下招式幀數據為本計畫原創的引擎規格，傷害倍率以 Lv.93 玩家 HP 約 18,733 為校準基準；所有大招前搖 ≥0.8 秒，保留可讀性（正典的「快」表現為位移與索敵，不表現為無預警秒殺）。
+
+- 場地：Boss 房直徑 44 m、挑高 20 m（≥40 m / ≥18 m 基準），zone tag `anti_crystal_zone`；入口封鎖為正典事件，引擎以 `room_sealed: true` 標記。
+- Switch 窗口：鐮刀臂格擋成功後 Boss 僵直 1,200 ms，為 Switch 輪替窗口；情報員以手勢/短喊報窗口，AI 夥伴（NPC 五類之 5）依仇恨表自動補位。
+
+```json
+{
+  "boss_id": "boss-floor-075",
+  "hp_bars": 5,
+  "hp_bars_note": "canon value; below Act VII generic band 7-8 by design",
+  "raid_size": 32,
+  "zone_tags": ["labyrinth", "anti_crystal_zone"],
+  "arena": { "diameter_m": 44, "ceiling_height_m": 20, "room_sealed": true },
+  "moves": [
+    {
+      "move_id": "skull-reaper-scythe-sweep",
+      "pre_motion_ms": 900,
+      "post_motion_delay_ms": 1200,
+      "switch_window_ms": 1200,
+      "hits": [
+        { "at_ms": 950, "damage_mult": 2.6, "damage_type": "slash", "root_impulse": [0, 0, 3.2], "hitbox": "arc_horizontal_wide", "hitstop_ms": 70 }
+      ]
+    },
+    {
+      "move_id": "skull-reaper-ceiling-drop",
+      "pre_motion_ms": 1100,
+      "post_motion_delay_ms": 1500,
+      "switch_window_ms": 1500,
+      "hits": [
+        { "at_ms": 1150, "damage_mult": 3.4, "damage_type": "pierce", "root_impulse": [0, -2.0, 0], "hitbox": "circle_r6m", "hitstop_ms": 90 }
+      ]
+    },
+    {
+      "move_id": "skull-reaper-tail-lash",
+      "pre_motion_ms": 800,
+      "post_motion_delay_ms": 900,
+      "switch_window_ms": 900,
+      "hits": [
+        { "at_ms": 830, "damage_mult": 1.9, "damage_type": "slash", "root_impulse": [1.8, 0, 0], "hitbox": "arc_rear_180", "hitstop_ms": 50 }
+      ]
+    }
+  ],
+  "sword_skill_reference": {
+    "note": "玩家劍技幀表範例（無魔法，系統輔助＋硬直）",
+    "skill_id": "sword-vertical-square",
+    "weapon_type": "one_handed_sword",
+    "required_proficiency": 200,
+    "trail_color": "#60C8FF",
+    "pre_motion_ms": 220,
+    "post_motion_delay_ms": 620,
+    "hits": [
+      { "at_ms": 260, "damage_mult": 1.15, "damage_type": "slash", "root_impulse": [0, 0, 1.8], "hitbox": "arc_vertical_up", "hitstop_ms": 35 },
+      { "at_ms": 430, "damage_mult": 1.15, "damage_type": "slash", "root_impulse": [0, 0, 1.2], "hitbox": "arc_horizontal_r", "hitstop_ms": 35 },
+      { "at_ms": 610, "damage_mult": 1.25, "damage_type": "slash", "root_impulse": [0, 0, 1.2], "hitbox": "arc_vertical_dn", "hitstop_ms": 40 },
+      { "at_ms": 820, "damage_mult": 1.65, "damage_type": "slash", "root_impulse": [0, 0, 2.4], "hitbox": "arc_horizontal_l", "hitstop_ms": 65 }
+    ]
+  }
+}
+```
+
+### 傷害百分比校準【本計畫原創規格】
+- 以 Lv.95 / HP 19,199 為基準：鐮刀橫掃（damage_mult 2.6）未格擋約 35–45% HP；穹頂墜落（3.4）落點約 50–60%；尾擊（1.9）約 25–30%。格擋成功大幅減傷並開啟 Switch 窗口；正典「一擊致命」對應未格擋＋低 HP 或連續命中情境，不做無預警秒殺。

@@ -53,3 +53,9 @@ persona:
       condition: "flag_f075_steel_shaft_open"
       response_scope: "允許重訪夾層；對刻痕只說『水往低處，城往高處』，不解釋"
 ```
+
+## 深化 v2：NPC 五類對照（CORE_MECHANICS_SPEC）【本計畫原創詮釋】
+
+- 類型：3. 任務與日常居民 NPC（水閘維護，daily_routine 巡檢水道）
+- 知識邊界：僅知本層公開資訊與自身職責；不知正典未描寫之事，不代寫原作角色台詞。
+- 引擎對接：persona YAML 載入知識邊界與 world_flags；daily_routine 驅動城鎮移動。

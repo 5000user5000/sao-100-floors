@@ -58,3 +58,19 @@ human_curator: "@roblox01011"
 - **寫入旗標**：`flag_f075_roster_page75`（值記錄分支選擇，供 76 層讀取）。
 - **合規獎勵**：無金錢獎勵（伊恩付不起，也不該付）。獎勵為名冊抄本一冊（收藏品，可在後續樓層出示觸發 NPC 對話）與哥林尼亞悼念角的永久場景更新。
 - **跨層伏筆**：第七十五頁的寫法決定 76 層《未完名冊》節點的開場文體；99 層送行場景將朗讀名冊，第七十五頁讀到時全場沉默的長度，依本任務分支而定（建議接力）。
+
+## 深化 v2：任務狀態機【本計畫原創規格】
+
+```yaml
+state_machine:
+  states: [available, active, branch_choice, resolved, archived]
+  transitions:
+    - { from: available, to: active, on: accept }
+    - { from: active, to: branch_choice, on: key_decision }
+    - { from: branch_choice, to: resolved, on: commit_branch, cost: "分支代價見上文，選定不可逆" }
+    - { from: resolved, to: archived, on: report_back }
+  world_flags:
+    - "flag_f075_roster_carried_up"
+    - "flag_f075_roster_sealed"
+  persistence: "world_flags 寫入 save-schema，跨層可讀（未完名冊長線向 76 層埋線，不替上層定稿）"
+```

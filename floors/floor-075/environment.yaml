@@ -64,3 +64,33 @@ sensory_details:
     ambient_bed: "水道的水聲是全城的底噪，混著廣場人聲、商販吆喝與遠處鍛造敲擊"
     midground_events: ["競技場內的劍技光效嗡鳴與觀眾驚呼", "制水閘配重鏈條的金屬滑動聲", "傳送門啟動時的低頻共振"]
     spatial_acoustics: "拱廊與水道橋下回音明顯，說話會被石牆送回來；競技場內聲音向上收束，廣場中央開闊無殘響——同一句話在三個地方是三種重量"
+
+# 深化 v2：sub_zones 分區環境掛載【本計畫原創規格】
+sub_zones:
+  - zone_id: "collinia-plaza"
+    zone_tags: ["safe_zone"]
+    humidity_percent: 55
+    visibility_m: 400
+    soundscape: "水道聲、競技場遠處人聲、石灰岩廣場的腳步回響"
+  - zone_id: "collinia-waterways"
+    zone_tags: ["safe_zone", "field"]
+    humidity_percent: 72
+    visibility_m: 250
+    soundscape: "水閘與水流聲主導，聲音衰減慢"
+  - zone_id: "floor075-wilds"
+    zone_tags: ["field"]
+    humidity_percent: 50
+    visibility_m: 600
+    soundscape: "風聲與遠處骨節摩擦的傳聞聲（氛圍音，非怪物提示）"
+  - zone_id: "floor075-labyrinth"
+    zone_tags: ["labyrinth"]
+    humidity_percent: 60
+    visibility_m: 60
+    soundscape: "石室回聲、機關配重聲；能見度收縮"
+  - zone_id: "skull-reaper-arena"
+    zone_tags: ["labyrinth", "anti_crystal_zone"]
+    humidity_percent: 58
+    visibility_m: 44
+    soundscape: "封鎖後的死寂，僅剩骨節聲與呼吸；結晶失效無提示音"
+    arena_diameter_m: 44
+    ceiling_height_m: 20

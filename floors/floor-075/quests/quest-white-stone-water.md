@@ -62,3 +62,19 @@ human_curator: "@roblox01011"
 - **寫入旗標**：`flag_f075_sluice_repaired`（分支 A／B）、`flag_f075_steel_shaft_open`（夾層開啟後成為可重訪的隱藏區域，內有鍛造圖紙——階梯不超過 Act VII 標準）。
 - **合規獎勵**：8,000 Col、星塵合金錠 ×1（Act VII 素材階梯內）、水道驛補給折扣（分支 A）。無成品武器。
 - **跨層伏筆**：水道驛補給點（分支 A）供雲帆商隊長線在 76 層以上接力；鋼柱夾層的建造者刻痕（本計畫原創）只寫了一句話：「水往低處，城往高處。」——留給更高樓層的層主解讀。
+
+## 深化 v2：任務狀態機【本計畫原創規格】
+
+```yaml
+state_machine:
+  states: [available, active, branch_choice, resolved, archived]
+  transitions:
+    - { from: available, to: active, on: accept }
+    - { from: active, to: branch_choice, on: key_decision }
+    - { from: branch_choice, to: resolved, on: commit_branch, cost: "分支代價見上文，選定不可逆" }
+    - { from: resolved, to: archived, on: report_back }
+  world_flags:
+    - "flag_f075_sluice_restored"
+    - "flag_f075_steel_shaft_found"
+  persistence: "world_flags 寫入 save-schema，跨層可讀（未完名冊長線向 76 層埋線，不替上層定稿）"
+```

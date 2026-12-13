@@ -53,3 +53,9 @@ persona:
       condition: "隨時"
       response_scope: "以 Act VII 行情出售藥水；拒絕出售回復結晶給即將進 Boss 房的人，並說明理由"
 ```
+
+## 深化 v2：NPC 五類對照（CORE_MECHANICS_SPEC）【本計畫原創詮釋】
+
+- 類型：1. 商人／工匠 NPC（結晶與裝備檢驗、修補耐久，對接 progression 價格帶）
+- 知識邊界：僅知本層公開資訊與自身職責；不知正典未描寫之事，不代寫原作角色台詞。
+- 引擎對接：persona YAML 載入知識邊界與 world_flags；daily_routine 驅動城鎮移動。

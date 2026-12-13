@@ -64,3 +64,19 @@ human_curator: "@roblox01011"
 - **合規獎勵**：12,000 Col（Act VII 經濟尺度）、特級回復藥水 ×5（注意：是藥水不是結晶，呼應本層機制）、骸骨重甲片 ×2。無成品武器，不超過曲線階梯。
 - **跨層伏筆**：名冊第七十五頁與頁首句傳遞至 76 層《未完名冊》重整節點；悼念角（若完整版）成為後續樓層 NPC 回訪哥林尼亞時的固定場景。
 - **史實邊界**：本任務不改變偵查隊全滅、32 人攻略、14 人戰死的任何史實；玩家的所有努力都發生在「進門之前」，而門後的事，已經寫好了。
+
+## 深化 v2：任務狀態機【本計畫原創規格】
+
+```yaml
+state_machine:
+  states: [available, active, branch_choice, resolved, archived]
+  transitions:
+    - { from: available, to: active, on: accept }
+    - { from: active, to: branch_choice, on: key_decision }
+    - { from: branch_choice, to: resolved, on: commit_branch, cost: "分支代價見上文，選定不可逆" }
+    - { from: resolved, to: archived, on: report_back }
+  world_flags:
+    - "flag_f075_scout_testimony"
+    - "flag_f075_gear_inspected"
+  persistence: "world_flags 寫入 save-schema，跨層可讀（未完名冊長線向 76 層埋線，不替上層定稿）"
+```

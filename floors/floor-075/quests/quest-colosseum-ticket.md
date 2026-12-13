@@ -60,3 +60,19 @@ human_curator: "@roblox01011"
 - **寫入旗標**：依分支寫入 `flag_f075_ticket_archived`／`returned`／`sold` 三者之一。
 - **合規獎勵**：分支 A：競技場紀錄庫查閱權（情報型獎勵）＋6,000 Col；分支 B：失主的人情（後續任務線索）＋4,000 Col；分支 C：佣金 15,000 Col（Act VII 尺度內，但伴隨 NPC 與物價後果）。無武器獎勵。
 - **跨層伏筆**：分支 A 的封存票根將在 99 層「送行」場景中作為展品被提及（建議接力，非強制）；分支 C 的贗品市場可供後續樓層商人 NPC 引用。
+
+## 深化 v2：任務狀態機【本計畫原創規格】
+
+```yaml
+state_machine:
+  states: [available, active, branch_choice, resolved, archived]
+  transitions:
+    - { from: available, to: active, on: accept }
+    - { from: active, to: branch_choice, on: key_decision }
+    - { from: branch_choice, to: resolved, on: commit_branch, cost: "分支代價見上文，選定不可逆" }
+    - { from: resolved, to: archived, on: report_back }
+  world_flags:
+    - "flag_f075_ticket_archived"
+    - "flag_f075_ticket_returned"
+  persistence: "world_flags 寫入 save-schema，跨層可讀（未完名冊長線向 76 層埋線，不替上層定稿）"
+```

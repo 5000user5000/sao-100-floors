@@ -56,3 +56,9 @@ persona:
       condition: "隨時"
       response_scope: "僅回答查證過的條目；查無資料時明確說『未明』，絕不猜測"
 ```
+
+## 深化 v2：NPC 五類對照（CORE_MECHANICS_SPEC）【本計畫原創詮釋】
+
+- 類型：3. 任務與日常居民 NPC（名冊抄寫）＋ 2. 情報商（公開情報整理，不出售未查證傳聞）
+- 知識邊界：僅知本層公開資訊與自身職責；不知正典未描寫之事，不代寫原作角色台詞。
+- 引擎對接：persona YAML 載入知識邊界與 world_flags；daily_routine 驅動城鎮移動。

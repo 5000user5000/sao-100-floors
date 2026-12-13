@@ -53,3 +53,9 @@ persona:
       condition: "flag_f075_ticket_archived 或完成《五分鐘的門》第一幕"
       response_scope: "開放決鬥與演練紀錄查閱；偵查隊相關僅能提供『無紀錄』的事實"
 ```
+
+## 深化 v2：NPC 五類對照（CORE_MECHANICS_SPEC）【本計畫原創詮釋】
+
+- 類型：3. 任務與日常居民 NPC（競技場記錄）＋ 2. 情報商（測繪圖/決鬥紀錄出售，寫入 unlocked_map_chunks）
+- 知識邊界：僅知本層公開資訊與自身職責；不知正典未描寫之事，不代寫原作角色台詞。
+- 引擎對接：persona YAML 載入知識邊界與 world_flags；daily_routine 驅動城鎮移動。
