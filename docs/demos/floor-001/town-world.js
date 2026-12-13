@@ -19,7 +19,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TownAudioEngine } from './town-audio.js';
-import { loadSmartGlb } from './glb-rig-loader.js?v=7';
+import { loadSmartGlb } from './glb-rig-loader.js?v=10';
 import {
   createTownPBRMaterials,
   buildBlackIronPalace,
@@ -1512,8 +1512,9 @@ export class Floor001TownWorld {
       const wepRole = this.weaponKey === 'rapier' ? 'weapon_rapier' : 'weapon_sword';
       const wRes = await loadSmartGlb(wepFile, { targetHeight: 1.24, role: wepRole });
       if (wRes) {
-        wRes.group.position.set(0.08, 0.56, -0.22);
-        wRes.group.rotation.set(0.08, 0, -0.52);
+        // Snug flush against Kirito's upper-back diagonal sword strap!
+        wRes.group.position.set(0.05, 0.52, -0.11);
+        wRes.group.rotation.set(0.04, 0, -0.42);
         pRes.group.add(wRes.group);
       }
     }

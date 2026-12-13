@@ -19,7 +19,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SaoAudioEngine } from './audio-engine.js';
-import { loadSmartGlb } from './glb-rig-loader.js?v=7';
+import { loadSmartGlb } from './glb-rig-loader.js?v=10';
 
 const WEAPONS = {
   sword: {
@@ -1223,17 +1223,20 @@ export class Floor001SliceGame {
   }
 
   async _tryLoadCustomGlbs(onlySlot = null) {
-    // 1. Player (Kirito — player_swordsman.glb + real sculpted sword/rapier .glb!)
+    // 1. Player (Kirito — full-color .webp projected .glb + sword locked directly into right hand!)
     if (!onlySlot || onlySlot === 'player') {
       const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
       if (pRes && this.playerRig) {
-        // Keep weapon arm pivot & ribbon trail trackers alive on root while hiding procedural body
         this.playerRig.root.add(this.playerRig.armPivot);
-        // Hide procedural arm cylinder/gauntlet inside armPivot, keep weaponGroup!
         this.playerRig.armPivot.children.forEach(ch => {
           if (ch !== this.playerRig.weaponGroup) ch.visible = false;
         });
-        this.playerRig.armPivot.position.set(0.46, 1.08, 0.08);
+        // Exact Kirito right-hand palm socket (-X = character's right, y = 49% of 1.74m)
+        this.playerRig.armPivot.position.set(-0.37, 0.85, 0.04);
+        this.playerRig.weaponGroup.position.set(0, 0, 0);
+        this.playerRig.weaponGroup.rotation.set(Math.PI * 0.36, 0, 0.24);
+        this.playerRig.bladeBase.position.set(0, 0.08, 0);
+        this.playerRig.bladeTip.position.set(0, 1.05, 0);
         this.playerRig.body.visible = false;
         this.playerRig.root.add(pRes.group);
 
@@ -1244,14 +1247,15 @@ export class Floor001SliceGame {
           this.playerRig.weaponGroup.children.forEach(ch => {
             if (ch !== this.playerRig.bladeTip && ch !== this.playerRig.bladeBase) ch.visible = false;
           });
-          wRes.group.position.set(0, -0.14, 0);
+          // Center sword leather grip right inside Kirito's fingers
+          wRes.group.position.set(0, -0.18, 0);
           this.playerRig.weaponGroup.add(wRes.group);
           this.playerRig.bladeMat = wRes.material;
         }
       }
     }
 
-    // 2. AI Ally (Asuna — ally_rapier_fencer.glb + real sculpted weapon_rapier.glb!)
+    // 2. AI Ally (Asuna — full-color .webp projected .glb + Rapier locked into right hand!)
     if (!onlySlot || onlySlot === 'ally') {
       const aRes = await loadSmartGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' });
       if (aRes && this.allyRig) {
@@ -1259,7 +1263,10 @@ export class Floor001SliceGame {
         this.allyRig.armPivot.children.forEach(ch => {
           if (ch !== this.allyRig.weaponGroup) ch.visible = false;
         });
-        this.allyRig.armPivot.position.set(0.44, 1.02, 0.08);
+        // Exact Asuna right-hand palm socket
+        this.allyRig.armPivot.position.set(-0.39, 0.82, 0.04);
+        this.allyRig.weaponGroup.position.set(0, 0, 0);
+        this.allyRig.weaponGroup.rotation.set(Math.PI * 0.42, 0, 0.20);
         this.allyRig.body.visible = false;
         this.allyRig.root.add(aRes.group);
 
@@ -1268,13 +1275,13 @@ export class Floor001SliceGame {
           this.allyRig.weaponGroup.children.forEach(ch => {
             if (ch !== this.allyRig.bladeTip && ch !== this.allyRig.bladeBase) ch.visible = false;
           });
-          rRes.group.position.set(0, -0.12, 0);
+          rRes.group.position.set(0, -0.18, 0);
           this.allyRig.weaponGroup.add(rRes.group);
         }
       }
     }
 
-    // 3. Floor 001 Boss (Illfang — boss_illfang.glb + Phase 1 Bone Axe + Phase 2 Nodachi!)
+    // 3. Floor 001 Boss (Illfang — full-color .webp projected .glb + Upright Bone Axe in right fist & Shield on left bracer!)
     if (!onlySlot || onlySlot === 'boss') {
       const bRes = await loadSmartGlb('boss_illfang.glb', { targetHeight: 2.85, role: 'boss' });
       if (bRes && this.bossRig) {
@@ -1282,13 +1289,21 @@ export class Floor001SliceGame {
         this.bossRig.rightArm.children.forEach(ch => {
           if (ch !== this.bossRig.axeGroup && ch !== this.bossRig.nodachiGroup) ch.visible = false;
         });
-        this.bossRig.rightArm.position.set(0.95, 1.72, 0.14);
+        // Exact Illfang clawed right-fist socket (-X = character's right)
+        this.bossRig.rightArm.position.set(-0.76, 1.18, 0.12);
+        this.bossRig.axeGroup.position.set(0, 0, 0);
+        this.bossRig.axeGroup.rotation.set(0.28, Math.PI, -0.14);
+        this.bossRig.nodachiGroup.position.set(0, 0, 0);
+        this.bossRig.nodachiGroup.rotation.set(0.32, 0, -0.18);
 
         this.bossRig.root.add(this.bossRig.leftArm);
         this.bossRig.leftArm.children.forEach(ch => {
           if (ch !== this.bossRig.shield) ch.visible = false;
         });
-        this.bossRig.leftArm.position.set(-0.92, 1.68, 0.14);
+        // Strap riveted round buckler flush onto Illfang's armored left forearm bracer
+        this.bossRig.leftArm.position.set(0.76, 1.32, 0.22);
+        this.bossRig.shield.position.set(0.06, 0.0, 0.12);
+        this.bossRig.shield.rotation.set(0, 0.42, 0);
 
         this.bossRig.body.visible = false;
         this.bossRig.root.add(bRes.group);
@@ -1296,18 +1311,19 @@ export class Floor001SliceGame {
         const axeRes = await loadSmartGlb('weapon_bone_axe.glb', { targetHeight: 2.35, role: 'weapon_axe' });
         if (axeRes) {
           this.bossRig.axeGroup.children.forEach(ch => { ch.visible = false; });
-          axeRes.group.position.set(0, -0.35, 0);
+          // Grip leather handle cleanly inside Illfang's fist (blade towering upright!)
+          axeRes.group.position.set(0, -0.58, 0);
           this.bossRig.axeGroup.add(axeRes.group);
         }
         const nodRes = await loadSmartGlb('weapon_nodachi.glb', { targetHeight: 2.55, role: 'weapon_nodachi' });
         if (nodRes) {
           this.bossRig.nodachiGroup.children.forEach(ch => { ch.visible = false; });
-          nodRes.group.position.set(0, -0.35, 0);
+          nodRes.group.position.set(0, -0.45, 0);
           this.bossRig.nodachiGroup.add(nodRes.group);
         }
       }
 
-      // 4. Twin Ruin Kobold Sentinel Honor Guards flanking Illfang's Dais (Episode 2 Canon!)
+      // 4. Twin Ruin Kobold Sentinel Honor Guards flanking Illfang's Dais
       if (!this._sentinelsLoaded) {
         this._sentinelsLoaded = true;
         const s1 = await loadSmartGlb('minion_kobold_sentinel.glb', { targetHeight: 1.95, role: 'minion' });
