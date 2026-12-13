@@ -38,3 +38,15 @@ ai_assisted: true
 - **Phase 2（毒霧出現）**：第一次毒霧蓄力的 1.5 秒「吸氣聲」期間，所有樂器同步漸弱到幾乎無聲；毒霧爆開時，以失諧的木管群與不協和弦樂重新進入，象徵封測情報失效。
 - **Phase 3（枯萎狂暴）**：提速至 140 BPM，主城《樹的心跳》的動機以小調變形出現在銅管上。
 - **勝利**：所有樂器停止，只剩一聲木笛長音與迷霧森林的滴水聲。
+
+## 5. 可試聽的原創實作（MIDI／OGG）
+
+依上述規格作曲並以 General MIDI 音源（FluidR3_GM）渲染。全部為本專案原創，以 CC BY-SA 4.0 釋出；作曲腳本 [`audio/compose_floor003.py`](./audio/compose_floor003.py) 以 MIT 授權，可完整重現 MIDI。
+
+| 曲目 | MIDI | OGG 試聽 | 實作重點 |
+| :--- | :--- | :--- | :--- |
+| 《樹的心跳》主城主題 | [`audio/01-zumfut-heartbeat.mid`](./audio/01-zumfut-heartbeat.mid) | [`audio/01-zumfut-heartbeat.ogg`](./audio/01-zumfut-heartbeat.ogg) | 76 BPM · 3/4 · F 大調 · 34 小節；低音木魚每小節「咚、咚」兩下模擬樹的心跳 |
+| 《霧在聽》迷霧森林 | [`audio/02-mist-listens.mid`](./audio/02-mist-listens.mid) | [`audio/02-mist-listens.ogg`](./audio/02-mist-listens.ogg) | 52 BPM · D 弗里吉亞 · 弦樂以表情控制（CC11）週期性「被霧吞掉」；中段第 9～11 小節模擬戰鬥攪散霧，聲部變寬、鐘琴變亮，之後再被吞回去 |
+| 《黑與白》精靈戰爭 | [`audio/03-black-and-white.mid`](./audio/03-black-and-white.mid) | [`audio/03-black-and-white.ogg`](./audio/03-black-and-white.ogg) | 88 BPM · 4/4 · 黑暗精靈動機（中提琴，C 小調）→ 森林精靈動機（雙簧管＋豎琴，C 大調）→ 兩者對位；結尾停在沒有三音的空五度，不替玩家選邊 |
+| 《枯根之廳》Boss 戰 | [`audio/04-withered-root-hall.mid`](./audio/04-withered-root-hall.mid) | [`audio/04-withered-root-hall.ogg`](./audio/04-withered-root-hall.ogg) | Phase 1 128 BPM G 小調弦樂頑固音型 → 毒霧「吸氣」：全曲淡出並留約 1.5 秒近乎無聲 → Phase 2 失諧木管與半音叢集 → Phase 3 140 BPM 銅管以小調奏出《樹的心跳》動機 → 勝利：只剩一支長笛與滴水聲 |
+

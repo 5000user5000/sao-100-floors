@@ -119,7 +119,7 @@ sub_zones:
     name: "北部山脈隘口"
     temp_offset_c: -5.0
     wind_speed_factor: 3.0
-    note: "全層唯一有穿堂風的地方，野外 Boss 把守於此"
+    note: "全層唯一有穿堂風的地方，野外 Boss 怠惰樹人把守於此（名稱見 rumors/ 考據）"
 
 world_flag_hooks:
   - flag: "flag_f003_mist_bells_hung"
