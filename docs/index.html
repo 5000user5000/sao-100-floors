@@ -156,7 +156,8 @@
       <div class="hero-frame-line top-right" aria-hidden="true"></div>
 
       <div id="aincrad-canvas-wrap">
-        <canvas id="aincrad-canvas" aria-label="互動式 Three.js 艾恩葛朗特 100 層浮游鋼鐵之城 3D 場景"></canvas>
+        <canvas id="aincrad-canvas" aria-label="互動式 WebGL 艾恩葛朗特 100 層浮游鋼鐵之城與日夜雲海場景"></canvas>
+        <div class="castle-hotspots" id="castle-hotspots" aria-label="艾恩葛朗特地標樓層快速跳轉"></div>
       </div>
 
       <div class="hero-content">
@@ -194,13 +195,14 @@
         <div class="hover-telemetry" id="scene-telemetry">
           <div class="t-code" id="t-code">FLOOR 001 · Ø 10.00 KM</div>
           <div class="t-name" id="t-name">起點之鎮與翡翠草原</div>
-          <div class="t-hint">拖曳環繞雲海中的鋼鐵城 · 點擊任意樓層檢視檔案</div>
+          <div class="t-hint">移動滑鼠感受深度視差 · 點擊城堡地標直達樓層檔案</div>
         </div>
-        <div class="cam-controls" role="group" aria-label="3D 觀測視角切換">
-          <button class="cam-btn active" data-cam="overview">Overview 總覽</button>
-          <button class="cam-btn" data-cam="base">F001 雲海基座</button>
-          <button class="cam-btn" data-cam="summit">F100 紅玉宮</button>
-          <button class="cam-btn" id="btn-wireframe" data-wire="toggle">Blueprint 線稿</button>
+        <div class="time-controls" role="group" aria-label="艾恩葛朗特日夜天穹切換">
+          <button class="time-btn" data-time="dawn">拂曉 Dawn</button>
+          <button class="time-btn" data-time="day">白晝 Day</button>
+          <button class="time-btn active" data-time="dusk">黃昏 Dusk</button>
+          <button class="time-btn" data-time="night">星夜 Night</button>
+          <button class="time-btn" data-time="live">實時 Live</button>
         </div>
       </div>
     </section>

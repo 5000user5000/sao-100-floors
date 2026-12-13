@@ -205,6 +205,7 @@ async function bootstrap() {
     const tName = document.getElementById('t-name');
     highlight3DFloor = mountAincradScene({
       canvas: document.getElementById('aincrad-canvas'),
+      basePath: BASE,
       floorsData: allFloors,
       onHoverFloor: (info) => {
         if (tCode) tCode.textContent = `FLOOR ${String(info.floor).padStart(3, '0')} · Ø ${info.diameter_km.toFixed(2)} KM`;

@@ -155,7 +155,8 @@
       <div class="hero-frame-line top-right" aria-hidden="true"></div>
 
       <div id="aincrad-canvas-wrap">
-        <canvas id="aincrad-canvas" aria-label="Interactive Three.js 3D Floating Castle of Steel"></canvas>
+        <canvas id="aincrad-canvas" aria-label="Interactive WebGL Floating Castle of Steel with dynamic day-night sky and volumetric clouds"></canvas>
+        <div class="castle-hotspots" id="castle-hotspots" aria-label="Landmark Floor Quick Navigation"></div>
       </div>
 
       <div class="hero-content">
@@ -193,13 +194,14 @@
         <div class="hover-telemetry" id="scene-telemetry">
           <div class="t-code" id="t-code">FLOOR 001 · Ø 10.00 KM</div>
           <div class="t-name" id="t-name">Town of Beginnings &amp; Emerald Plains</div>
-          <div class="t-hint">Drag to orbit above the cloud sea · Click any tier to inspect</div>
+          <div class="t-hint">Move cursor for optical depth · Click floor pins to inspect</div>
         </div>
-        <div class="cam-controls" role="group" aria-label="3D Observatory Camera Presets">
-          <button class="cam-btn active" data-cam="overview">Overview</button>
-          <button class="cam-btn" data-cam="base">F001 Base</button>
-          <button class="cam-btn" data-cam="summit">F100 Ruby Palace</button>
-          <button class="cam-btn" id="btn-wireframe" data-wire="toggle">Blueprint Mode</button>
+        <div class="time-controls" role="group" aria-label="Aincrad Sky Time-of-Day Controls">
+          <button class="time-btn" data-time="dawn">Dawn</button>
+          <button class="time-btn" data-time="day">Day</button>
+          <button class="time-btn active" data-time="dusk">Dusk</button>
+          <button class="time-btn" data-time="night">Night</button>
+          <button class="time-btn" data-time="live">Live Clock</button>
         </div>
       </div>
     </section>

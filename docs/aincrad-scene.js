@@ -1,85 +1,333 @@
 /**
- * SAO 100 Floors — Cinema-Grade Three.js Floating Castle of Steel Observatory
- * Features:
- *   - Custom GLSL twilight-to-sunrise sky dome with volumetric sun glow, crepuscular rays & upper cosmos
- *   - Multi-layer luminous sunlit cloud ocean swirling beneath the castle keel
- *   - 100-tier beveled citadel InstancedMesh + glowing landmark town light bands + medieval perimeter spires
- *   - Rugged layered rock-and-steel floating keel + cantilevered 10km rim trusses + orbiting satellite rock shards
- *   - Cascading waterfall mist ribbons plunging from Floor 1 into the clouds below
- *   - Floor 100 Ruby Palace crown beacon + astrolabe brass elevation rings + 3D floor raycasting
+ * SAO 100 Floors — Hybrid Theatrical Cinema WebGL Engine
+ * Combines:
+ *   1. Physical Rayleigh + Mie atmospheric sky scattering & animated crepuscular god-rays (GLSL)
+ *   2. Real-time 4-phase Day/Night Cycle (Dawn / Day / Dusk / Night + Visitor Live Local Clock)
+ *   3. Multi-octave FBM volumetric drifting cloud ocean & foreground mist veil (GLSL)
+ *   4. Seamless feathered theatrical Aincrad citadel with analytical depth parallax,
+ *      physical time-of-day relighting, nocturnal window/spire bloom, and animated waterfall shimmer
+ *   5. True 3D perspective drifting golden embers + interactive landmark floor hotspots
+ *   6. ACES Filmic tone mapping + 35mm film grain + optical lens vignette at silky 60fps
  */
 
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
 
-function createSoftCloudTexture() {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 256, 256);
-
-  // Layered organic puff clusters for painterly cloud depth
-  const puffs = [
-    [128, 134, 96, 0.42],
-    [86, 138, 66, 0.34],
-    [172, 136, 70, 0.34],
-    [128, 102, 72, 0.38],
-    [104, 118, 56, 0.28],
-    [156, 116, 58, 0.28]
-  ];
-  for (const [x, y, r, a] of puffs) {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(255, 246, 228, ${a})`);
-    g.addColorStop(0.45, `rgba(218, 198, 168, ${a * 0.55})`);
-    g.addColorStop(0.8, `rgba(88, 96, 122, ${a * 0.16})`);
-    g.addColorStop(1, 'rgba(10, 12, 18, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
+const TIME_MODES = {
+  dawn: {
+    sunPos: [0.58, 0.44],
+    skyTop: [0.06, 0.08, 0.16],
+    skyMid: [0.18, 0.17, 0.26],
+    skyHor: [0.72, 0.46, 0.42],
+    sunCol: [1.0, 0.80, 0.58],
+    cloudLit: [0.96, 0.78, 0.66],
+    cloudShd: [0.16, 0.17, 0.25],
+    castleTint: [1.02, 0.90, 0.86],
+    castleShadow: [0.10, 0.11, 0.18],
+    nightFactor: 0.22,
+    godRayStrength: 0.28,
+    exposure: 1.05
+  },
+  day: {
+    sunPos: [0.76, 0.72],
+    skyTop: [0.07, 0.19, 0.38],
+    skyMid: [0.22, 0.42, 0.66],
+    skyHor: [0.76, 0.84, 0.90],
+    sunCol: [1.0, 0.97, 0.88],
+    cloudLit: [0.98, 0.97, 0.94],
+    cloudShd: [0.36, 0.44, 0.56],
+    castleTint: [1.04, 1.03, 1.02],
+    castleShadow: [0.16, 0.22, 0.30],
+    nightFactor: 0.0,
+    godRayStrength: 0.22,
+    exposure: 1.08
+  },
+  dusk: {
+    sunPos: [0.54, 0.40],
+    skyTop: [0.05, 0.055, 0.11],
+    skyMid: [0.20, 0.13, 0.19],
+    skyHor: [0.82, 0.42, 0.24],
+    sunCol: [1.0, 0.72, 0.38],
+    cloudLit: [1.0, 0.68, 0.42],
+    cloudShd: [0.14, 0.10, 0.16],
+    castleTint: [1.14, 0.88, 0.72],
+    castleShadow: [0.10, 0.07, 0.12],
+    nightFactor: 0.32,
+    godRayStrength: 0.36,
+    exposure: 1.06
+  },
+  night: {
+    sunPos: [0.72, 0.76],
+    skyTop: [0.014, 0.019, 0.042],
+    skyMid: [0.032, 0.048, 0.095],
+    skyHor: [0.075, 0.105, 0.175],
+    sunCol: [0.72, 0.82, 1.0],
+    cloudLit: [0.24, 0.31, 0.46],
+    cloudShd: [0.03, 0.04, 0.075],
+    castleTint: [0.46, 0.54, 0.72],
+    castleShadow: [0.025, 0.035, 0.068],
+    nightFactor: 1.0,
+    godRayStrength: 0.12,
+    exposure: 1.04
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+};
+
+function getLivePhaseFromClock() {
+  const h = new Date().getHours() + new Date().getMinutes() / 60;
+  if (h >= 5 && h < 8.5) return 'dawn';
+  if (h >= 8.5 && h < 16.5) return 'day';
+  if (h >= 16.5 && h < 19.8) return 'dusk';
+  return 'night';
 }
 
-function createGlowTexture(inner, mid, outer) {
+function makeMoteTexture() {
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
+  c.width = 64;
+  c.height = 64;
   const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, inner);
-  g.addColorStop(0.32, mid);
-  g.addColorStop(0.7, outer);
-  g.addColorStop(1, 'rgba(0,0,0,0)');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255, 246, 224, 1.0)');
+  g.addColorStop(0.35, 'rgba(229, 205, 155, 0.48)');
+  g.addColorStop(1, 'rgba(201, 169, 110, 0.0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
 
-function createWaterfallTexture() {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, 'rgba(248, 244, 235, 0.0)');
-  g.addColorStop(0.12, 'rgba(248, 244, 235, 0.65)');
-  g.addColorStop(0.55, 'rgba(216, 224, 235, 0.35)');
-  g.addColorStop(1, 'rgba(216, 224, 235, 0.0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(18, 0, 28, 256);
-  // Bright core stream
-  ctx.fillStyle = 'rgba(255, 252, 245, 0.35)';
-  ctx.fillRect(28, 16, 8, 180);
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.ClampToEdgeWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
+const CINEMA_VERT = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
 
-export function mountAincradScene({ canvas, floorsData, onHoverFloor, onSelectFloor }) {
+const CINEMA_FRAG = `
+  precision highp float;
+
+  varying vec2 vUv;
+
+  uniform sampler2D uCitadel;
+  uniform float uHasTex;
+  uniform float uTime;
+  uniform vec2 uRes;
+  uniform vec2 uMouse;
+  uniform vec2 uCastleCenter;
+  uniform vec2 uCastleScale;
+
+  uniform vec2 uSunPos;
+  uniform vec3 uSkyTop;
+  uniform vec3 uSkyMid;
+  uniform vec3 uSkyHor;
+  uniform vec3 uSunCol;
+  uniform vec3 uCloudLit;
+  uniform vec3 uCloudShd;
+  uniform vec3 uCastleTint;
+  uniform vec3 uCastleShadow;
+  uniform float uNightFactor;
+  uniform float uGodRayStrength;
+  uniform float uExposure;
+
+  // Hash & smooth value noise for FBM clouds and 35mm film grain
+  float hash21(vec2 p) {
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float amp = 0.5;
+    mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+    for (int i = 0; i < 5; i++) {
+      v += amp * vnoise(p);
+      p = rot * p * 2.03 + vec2(11.3, 7.1);
+      amp *= 0.5;
+    }
+    return v;
+  }
+
+  // ACES Filmic Tone Mapping
+  vec3 aces(vec3 x) {
+    const float a = 2.51;
+    const float b = 0.03;
+    const float c = 2.43;
+    const float d = 0.59;
+    const float e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+  }
+
+  void main() {
+    vec2 uv = vUv;
+    float aspect = uRes.x / max(uRes.y, 1.0);
+
+    // Subtle multi-plane parallax offsets
+    vec2 skyUv = uv + uMouse * vec2(-0.008, -0.005);
+    vec2 cloudUv = uv + uMouse * vec2(-0.022, -0.012);
+
+    /* ======================================================
+     * 1. PHYSICAL RAYLEIGH + MIE ATMOSPHERIC SKY
+     * ====================================================== */
+    float h = clamp(skyUv.y, 0.0, 1.0);
+    vec3 sky = mix(uSkyHor, uSkyMid, smoothstep(0.18, 0.56, h));
+    sky = mix(sky, uSkyTop, smoothstep(0.50, 0.98, h));
+
+    // Aspect-corrected sun / moon scattering halo (Mie forward scatter)
+    vec2 dSun = (skyUv - uSunPos) * vec2(aspect, 1.0);
+    float sunDist = length(dSun);
+    float mieBroad = exp(-sunDist * 2.4);
+    float mieTight = exp(-sunDist * 10.5);
+    sky += uSunCol * mieBroad * (0.48 - 0.25 * uNightFactor);
+    sky += uSunCol * mieTight * (0.72 - 0.35 * uNightFactor);
+
+    // Subtle animated crepuscular volumetric god-rays
+    float rayAngle = atan(dSun.y, dSun.x);
+    float rays = sin(rayAngle * 14.0 + uTime * 0.12) * 0.5 + 0.5;
+    rays *= sin(rayAngle * 23.0 - uTime * 0.08) * 0.5 + 0.5;
+    float rayMask = exp(-sunDist * 1.9) * smoothstep(0.12, 0.45, h);
+    sky += uSunCol * rays * rayMask * uGodRayStrength;
+
+    // Multi-layer twinkling upper-sky starfield & faint Milky Way band at Dusk/Night
+    if (uNightFactor > 0.08) {
+      vec2 sGrid = floor(skyUv * vec2(aspect * 150.0, 150.0));
+      float r = hash21(sGrid);
+      float star = smoothstep(0.992, 0.999, r) * smoothstep(0.32, 0.85, h);
+      float twinkle = 0.55 + 0.45 * sin(uTime * 2.1 + r * 90.0);
+      vec3 starCol = mix(vec3(0.84, 0.90, 1.0), vec3(1.0, 0.92, 0.78), fract(r * 31.7));
+      sky += starCol * star * twinkle * uNightFactor * 1.15;
+
+      // Delicate Milky Way stardust veil
+      float mwBand = exp(-pow((skyUv.y - 0.65 + (skyUv.x - 0.5) * 0.32) * 4.5, 2.0));
+      float mwNoise = fbm(skyUv * vec2(aspect * 4.5, 4.5) + vec2(1.4, -0.8));
+      sky += vec3(0.16, 0.20, 0.34) * mwBand * mwNoise * uNightFactor * 0.48;
+    }
+
+    /* ======================================================
+     * 2. REAL-TIME FBM VOLUMETRIC CLOUD SEA (Horizon & Below)
+     * ====================================================== */
+    float cloudBand = smoothstep(0.62, 0.12, cloudUv.y);
+    if (cloudBand > 0.001) {
+      // Perspective-foreshortened cloud plane coordinates
+      float persp = 1.0 / max(0.28, 0.74 - cloudUv.y);
+      vec2 cCoord = vec2((cloudUv.x - 0.5) * aspect * persp * 1.35 + uTime * 0.022, persp * 1.25 - uTime * 0.012);
+      float c1 = fbm(cCoord);
+      float c2 = fbm(cCoord * 1.9 + vec2(uTime * 0.016, 4.2));
+      float density = smoothstep(0.36, 0.74, c1 * 0.72 + c2 * 0.35) * cloudBand;
+
+      // Directional sunlight silver-lining on cloud crests
+      float lightSample = fbm(cCoord + normalize(uSunPos - vec2(0.5, 0.4)) * 0.18);
+      float silverLining = clamp((c1 - lightSample) * 2.6 + 0.52, 0.0, 1.0);
+      vec3 cloudCol = mix(uCloudShd, uCloudLit, silverLining);
+      cloudCol += uSunCol * mieBroad * 0.32;
+
+      sky = mix(sky, cloudCol, density * 0.88);
+    }
+
+    vec3 color = sky;
+
+    /* ======================================================
+     * 3. SEAMLESS THEATRICAL AINCRAD CITADEL + 3D DEPTH PARALLAX + RELIGHTING
+     * ====================================================== */
+    if (uHasTex > 0.5) {
+      // Castle screen-space UV centered at uCastleCenter with analytical depth parallax
+      vec2 p = (uv - uCastleCenter) / uCastleScale;
+
+      // Analytical radial-conical depth mask (1.0 on castle core, 0.0 at edges)
+      vec2 cDist = (p - vec2(0.0, -0.02)) * vec2(1.08, 0.94);
+      float rEllip = length(cDist);
+      float depthMask = smoothstep(0.62, 0.12, rEllip);
+
+      // Smooth depth parallax displacement + gentle breathing float
+      float floatY = sin(uTime * 0.72) * 0.0065;
+      vec2 parallaxUv = p + vec2(0.5, 0.5)
+        + uMouse * (-0.018 - 0.030 * depthMask)
+        + vec2(0.0, floatY * (0.4 + 0.6 * depthMask));
+
+      if (parallaxUv.x > 0.0 && parallaxUv.x < 1.0 && parallaxUv.y > 0.0 && parallaxUv.y < 1.0) {
+        vec3 tex = texture2D(uCitadel, parallaxUv).rgb;
+
+        // Soft organic feather mask dissolving image edges invisibly into the live GLSL sky & FBM cloud sea
+        float edgeX = smoothstep(0.0, 0.22, parallaxUv.x) * smoothstep(1.0, 0.82, parallaxUv.x);
+        float edgeY = smoothstep(0.0, 0.18, parallaxUv.y) * smoothstep(1.0, 0.84, parallaxUv.y);
+        float radialKeep = smoothstep(0.76, 0.32, length((parallaxUv - vec2(0.50, 0.48)) * vec2(1.06, 0.96)));
+        float feather = clamp(edgeX * edgeY * mix(0.25, 1.0, radialKeep), 0.0, 1.0);
+
+        // Preserve silhouette solidly on the castle body while blending outer clouds softly
+        float luma = dot(tex, vec3(0.299, 0.587, 0.114));
+        float warmGlow = max(0.0, tex.r - tex.b * 0.85) * smoothstep(0.35, 0.85, luma);
+
+        // Physical time-of-day relighting of the painted castle
+        vec3 relit = tex * uCastleTint;
+        relit = mix(uCastleShadow + relit * 0.62, relit, smoothstep(0.05, 0.65, luma));
+
+        // Add subtle directional sun rim light from uSunPos
+        float rimSide = clamp(dot(normalize(parallaxUv - vec2(0.5, 0.48)), normalize(uSunPos - uCastleCenter)), 0.0, 1.0);
+        relit += uSunCol * rimSide * smoothstep(0.35, 0.88, luma) * (0.24 - 0.12 * uNightFactor);
+
+        // Nocturnal & dusk magic: warm glowing town lights + radiant Floor 100 Ruby Palace spire!
+        float spireDist = length((parallaxUv - vec2(0.492, 0.885)) * vec2(1.0, 1.1));
+        float spireBeacon = exp(-spireDist * 18.0);
+        float pulse = 0.82 + 0.18 * sin(uTime * 2.2);
+        vec3 rubyBeaconCol = mix(vec3(1.0, 0.82, 0.52), vec3(0.95, 0.28, 0.38), 0.45 + 0.45 * uNightFactor);
+        relit += rubyBeaconCol * spireBeacon * (0.45 + 0.95 * uNightFactor) * pulse;
+
+        // Warm golden town window shimmer inside castle tiers during Dusk & Night
+        float townBand = smoothstep(0.26, 0.38, parallaxUv.y) * smoothstep(0.78, 0.52, parallaxUv.y)
+                       * smoothstep(0.38, 0.16, abs(parallaxUv.x - 0.49));
+        relit += vec3(1.0, 0.78, 0.42) * warmGlow * townBand * (0.22 + 0.95 * uNightFactor);
+
+        // Subtle live shimmer on the two waterfalls falling from Floor 1
+        float wf1 = exp(-pow((parallaxUv.x - 0.262) * 34.0, 2.0)) * smoothstep(0.34, 0.28, parallaxUv.y) * smoothstep(0.08, 0.18, parallaxUv.y);
+        float wf2 = exp(-pow((parallaxUv.x - 0.715) * 34.0, 2.0)) * smoothstep(0.34, 0.28, parallaxUv.y) * smoothstep(0.08, 0.18, parallaxUv.y);
+        float wfFlow = 0.5 + 0.5 * sin(parallaxUv.y * 55.0 + uTime * 6.0);
+        relit += mix(vec3(0.95, 0.93, 0.88), uSunCol, 0.35) * (wf1 + wf2) * wfFlow * 0.22;
+
+        // Atmospheric blend into live sky & clouds
+        color = mix(color, relit, feather);
+      }
+    }
+
+    /* ======================================================
+     * 4. FOREGROUND DRIFTING FBM MIST VEIL (Locks Castle in 3D Space)
+     * ====================================================== */
+    float fgBand = smoothstep(0.38, 0.0, uv.y);
+    if (fgBand > 0.001) {
+      vec2 fgCoord = vec2(uv.x * aspect * 1.85 - uTime * 0.036 + uMouse.x * 0.06, uv.y * 3.1 + 1.7);
+      float fgNoise = fbm(fgCoord);
+      float fgDensity = smoothstep(0.45, 0.82, fgNoise) * fgBand * 0.34;
+      vec3 fgCol = mix(uCloudShd, uCloudLit, 0.65);
+      color = mix(color, fgCol, fgDensity);
+    }
+
+    /* ======================================================
+     * 5. ACES FILMIC TONE MAPPING + OPTICAL VIGNETTE + 35MM FILM GRAIN
+     * ====================================================== */
+    color *= uExposure;
+    color = aces(color);
+
+    // Refined optical lens vignette
+    float vig = 1.0 - smoothstep(0.48, 1.25, length((uv - 0.5) * vec2(1.15, 1.0)));
+    color *= mix(0.68, 1.0, vig);
+
+    // Subtle animated 35mm theatrical film grain (eliminates digital banding)
+    float grain = (hash21(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) * 0.022;
+    color += grain;
+
+    gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+  }
+`;
+
+export function mountAincradScene({ canvas, basePath = '.', floorsData, onHoverFloor, onSelectFloor, onTimeChange }) {
   if (!canvas) return () => {};
   let renderer;
   try {
@@ -95,527 +343,188 @@ export function mountAincradScene({ canvas, floorsData, onHoverFloor, onSelectFl
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(dpr);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
 
-  const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x11131b, 0.028);
+  // Scene 1: Full-screen Cinema GLSL Background + Relit Theatrical Aincrad + FBM Clouds
+  const bgScene = new THREE.Scene();
+  const bgCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-  const camera = new THREE.PerspectiveCamera(37, 1, 0.1, 140);
+  const initialMode = 'dusk'; // Iconic golden-hour SAO first impression; Live mode syncs local clock
+  const startP = TIME_MODES[initialMode];
 
-  /* =========================================================
-   * 1. CUSTOM GLSL ATMOSPHERIC SKY DOME (Sunrise Horizon + Twilight Zenith + God-Rays)
-   * ========================================================= */
-  const skyUniforms = {
-    uTime: { value: 0 },
-    uSunDir: { value: new THREE.Vector3(0.58, 0.16, -0.78).normalize() }
+  const uniforms = {
+    uCitadel: { value: null },
+    uHasTex: { value: 0.0 },
+    uTime: { value: 0.0 },
+    uRes: { value: new THREE.Vector2(1280, 720) },
+    uMouse: { value: new THREE.Vector2(0, 0) },
+    uCastleCenter: { value: new THREE.Vector2(0.71, 0.50) },
+    uCastleScale: { value: new THREE.Vector2(0.56, 0.96) },
+    uSunPos: { value: new THREE.Vector2(...startP.sunPos) },
+    uSkyTop: { value: new THREE.Vector3(...startP.skyTop) },
+    uSkyMid: { value: new THREE.Vector3(...startP.skyMid) },
+    uSkyHor: { value: new THREE.Vector3(...startP.skyHor) },
+    uSunCol: { value: new THREE.Vector3(...startP.sunCol) },
+    uCloudLit: { value: new THREE.Vector3(...startP.cloudLit) },
+    uCloudShd: { value: new THREE.Vector3(...startP.cloudShd) },
+    uCastleTint: { value: new THREE.Vector3(...startP.castleTint) },
+    uCastleShadow: { value: new THREE.Vector3(...startP.castleShadow) },
+    uNightFactor: { value: startP.nightFactor },
+    uGodRayStrength: { value: startP.godRayStrength },
+    uExposure: { value: startP.exposure }
   };
 
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: skyUniforms,
-    vertexShader: `
-      varying vec3 vWorldPos;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      uniform float uTime;
-      uniform vec3 uSunDir;
-      varying vec3 vWorldPos;
+  let targetPreset = TIME_MODES[initialMode];
 
-      float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-      }
-
-      void main() {
-        vec3 dir = normalize(vWorldPos);
-        float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
-
-        // Rich atmospheric vertical palette: abyss -> warm horizon haze -> slate-indigo zenith
-        vec3 colAbyss    = vec3(0.032, 0.036, 0.052);
-        vec3 colHorizon  = vec3(0.165, 0.145, 0.155);
-        vec3 colMidSky   = vec3(0.072, 0.088, 0.135);
-        vec3 colZenith   = vec3(0.028, 0.034, 0.062);
-
-        vec3 col = mix(colAbyss, colHorizon, smoothstep(0.28, 0.48, h));
-        col = mix(col, colMidSky, smoothstep(0.47, 0.68, h));
-        col = mix(col, colZenith, smoothstep(0.66, 0.96, h));
-
-        // Sunlit champagne-gold atmospheric bloom behind the floating castle
-        float sunDot = max(dot(dir, uSunDir), 0.0);
-        vec3 sunWarm = vec3(0.88, 0.72, 0.48);
-        vec3 rubyTint = vec3(0.62, 0.20, 0.26);
-        col += sunWarm * pow(sunDot, 5.0) * 0.42;
-        col += sunWarm * pow(sunDot, 28.0) * 0.55;
-        col += rubyTint * pow(sunDot, 2.6) * smoothstep(0.55, 0.38, h) * 0.22;
-
-        // Subtle animated crepuscular god-ray shafts fanning from the sun direction
-        float angle = atan(dir.y - uSunDir.y, dir.x - uSunDir.x);
-        float rays = sin(angle * 11.0 + uTime * 0.18) * 0.5 + 0.5;
-        rays *= sin(angle * 19.0 - uTime * 0.11) * 0.5 + 0.5;
-        float rayMask = pow(sunDot, 3.2) * smoothstep(0.32, 0.52, h);
-        col += vec3(0.95, 0.84, 0.62) * rays * rayMask * 0.16;
-
-        // Crisp subtle upper-dome starlight
-        vec2 starUv = floor(dir.xz / (abs(dir.y) + 0.15) * 95.0);
-        float s = hash(starUv);
-        float starMask = smoothstep(0.58, 0.92, h) * step(0.9945, s);
-        float twinkle = 0.65 + 0.35 * sin(uTime * 1.8 + s * 80.0);
-        col += vec3(0.96, 0.93, 0.86) * starMask * twinkle * 0.7;
-
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `
-  });
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(75, 40, 28), skyMat);
-  scene.add(skyDome);
-
-  /* =========================================================
-   * 2. LIGHTING RIG (Dramatic Golden Rim + Cool Sky Fill + Ruby Summit)
-   * ========================================================= */
-  scene.add(new THREE.HemisphereLight(0xd9e1f2, 0x3b2c20, 0.62));
-
-  const sunKey = new THREE.DirectionalLight(0xffe1b5, 2.55);
-  sunKey.position.set(11, 8, 6);
-  scene.add(sunKey);
-
-  const rimCool = new THREE.DirectionalLight(0x88a5cc, 1.25);
-  rimCool.position.set(-10, 5, -7);
-  scene.add(rimCool);
-
-  const cloudBounce = new THREE.DirectionalLight(0xc9a96e, 0.75);
-  cloudBounce.position.set(2, -9, 3);
-  scene.add(cloudBounce);
-
-  /* =========================================================
-   * 3. FLOATING CASTLE ROOT & ARCHITECTURAL CITADEL
-   * ========================================================= */
-  const castleRoot = new THREE.Group();
-  scene.add(castleRoot);
-
-  function updateLayoutOffset() {
-    const w = canvas.clientWidth || window.innerWidth;
-    const h = canvas.clientHeight || window.innerHeight;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    castleRoot.position.x = w > 960 ? 2.15 : 0;
-  }
-
-  // Radiant Sun Halo Sprite positioned softly behind castle silhouette
-  const sunHalo = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: createGlowTexture('rgba(255,244,218,0.55)', 'rgba(201,169,110,0.22)', 'rgba(179,40,59,0.06)'),
-      transparent: true,
+  const bgQuad = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      vertexShader: CINEMA_VERT,
+      fragmentShader: CINEMA_FRAG,
+      uniforms,
       depthWrite: false,
-      blending: THREE.AdditiveBlending
+      depthTest: false
     })
   );
-  sunHalo.scale.set(14, 14, 1);
-  sunHalo.position.set(1.8, 0.9, -4.5);
-  castleRoot.add(sunHalo);
+  bgScene.add(bgQuad);
 
-  // 3A. 100 Architectural Citadel Tiers (Single InstancedMesh — 60fps!)
-  const tierCount = 100;
-  const tierGeo = new THREE.CylinderGeometry(0.955, 1.0, 0.044, 48, 1, false);
-  const tierMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    metalness: 0.68,
-    roughness: 0.34
-  });
-  const tierMesh = new THREE.InstancedMesh(tierGeo, tierMat, tierCount);
-  castleRoot.add(tierMesh);
-
-  const floorStatusMap = new Map(floorsData.map(f => [f.floor, f]));
-  const dummy = new THREE.Object3D();
-  const baseColors = [];
-  const tmpColor = new THREE.Color();
-
-  // Helper matching exact castle profile radius & Y for placing towers/spires/windows
-  function tierY(floorNum) {
-    return -1.55 + ((floorNum - 1) / 99) * 5.0;
-  }
-  function tierRadius(floorNum) {
-    const t = (floorNum - 1) / 99;
-    return 2.52 * Math.pow(1 - t * 0.895, 1.15) + 0.13;
-  }
-
-  for (let i = 0; i < tierCount; i++) {
-    const floorNum = i + 1;
-    const y = tierY(floorNum);
-    const r = tierRadius(floorNum);
-    const isMajor = floorNum === 1 || floorNum === 10 || floorNum === 22 || floorNum === 50 || floorNum === 75 || floorNum === 100;
-    const hScale = isMajor ? 1.55 : (floorNum % 5 === 0 ? 1.18 : 0.9);
-
-    dummy.position.set(0, y, 0);
-    dummy.rotation.set(0, i * 0.08, 0);
-    dummy.scale.set(r, hScale, r);
-    dummy.updateMatrix();
-    tierMesh.setMatrixAt(i, dummy.matrix);
-
-    const info = floorStatusMap.get(floorNum);
-    if (floorNum === 100) {
-      tmpColor.setHex(0xd94b5f); // Ruby Palace Summit
-    } else if (info && info.status === 'complete') {
-      tmpColor.setHex(0xf4e0b2); // Illuminated Gold
-    } else if (info && info.status === 'draft') {
-      tmpColor.setHex(0xd6b475); // Active Brass Glow
-    } else if (floorNum === 1) {
-      tmpColor.setHex(0xc9a96e); // Town of Beginnings
-    } else if (floorNum === 22 || floorNum === 47 || floorNum === 56) {
-      tmpColor.setHex(0x46584b); // Subtle Emerald Forest / Garden Terraces
-    } else if (info && info.canon_anchor) {
-      tmpColor.setHex(0x706658); // Limestone & Bronze Canon Anchor
-    } else {
-      tmpColor.setHex(i % 2 === 0 ? 0x323642 : 0x262933); // Forged Wrought Iron
-    }
-    baseColors.push(tmpColor.clone());
-    tierMesh.setColorAt(i, tmpColor);
-  }
-  tierMesh.instanceMatrix.needsUpdate = true;
-  tierMesh.instanceColor.needsUpdate = true;
-
-  // 3B. Miniature Cathedral Spires & Watchtowers perched on major floor rims (InstancedMesh)
-  const spireFloors = [1, 1, 5, 10, 22, 35, 50, 61, 75, 90];
-  const spirePlacements = [];
-  for (const fn of spireFloors) {
-    const r = tierRadius(fn) * 0.93;
-    const y = tierY(fn) + 0.03;
-    const count = Math.max(6, Math.round(r * 7));
-    for (let k = 0; k < count; k++) {
-      const a = (k / count) * Math.PI * 2 + fn * 0.37;
-      const jitter = 0.88 + ((k * 17 + fn * 13) % 10) * 0.022;
-      spirePlacements.push({
-        x: Math.cos(a) * r * jitter,
-        y,
-        z: Math.sin(a) * r * jitter,
-        h: 0.14 + ((k * 7 + fn) % 5) * 0.045,
-        w: 0.032 + ((k * 3) % 3) * 0.01
-      });
-    }
-  }
-  const spireGeo = new THREE.ConeGeometry(1, 1, 5);
-  spireGeo.translate(0, 0.5, 0);
-  const spireInstMat = new THREE.MeshStandardMaterial({
-    color: 0xb9aa92,
-    metalness: 0.55,
-    roughness: 0.42
-  });
-  const spiresMesh = new THREE.InstancedMesh(spireGeo, spireInstMat, spirePlacements.length);
-  spirePlacements.forEach((p, idx) => {
-    dummy.position.set(p.x, p.y, p.z);
-    dummy.rotation.set(0, idx * 0.5, 0);
-    dummy.scale.set(p.w, p.h, p.w);
-    dummy.updateMatrix();
-    spiresMesh.setMatrixAt(idx, dummy.matrix);
-  });
-  spiresMesh.instanceMatrix.needsUpdate = true;
-  castleRoot.add(spiresMesh);
-
-  // 3C. Warm Glowing City Window Sparks encircling key inhabited floors
-  const windowPositions = [];
-  const cityFloors = [1, 2, 4, 10, 22, 47, 50, 55, 61, 74, 75, 100];
-  for (const fn of cityFloors) {
-    const r = tierRadius(fn) * 0.98;
-    const y = tierY(fn) + 0.035;
-    const count = Math.max(10, Math.round(r * 16));
-    for (let k = 0; k < count; k++) {
-      const a = (k / count) * Math.PI * 2 + fn;
-      windowPositions.push(Math.cos(a) * r, y + (Math.random() - 0.5) * 0.03, Math.sin(a) * r);
-    }
-  }
-  const winGeo = new THREE.BufferGeometry();
-  winGeo.setAttribute('position', new THREE.Float32BufferAttribute(windowPositions, 3));
-  const winMat = new THREE.PointsMaterial({
-    map: createGlowTexture('rgba(255,244,210,1)', 'rgba(230,192,120,0.6)', 'rgba(230,192,120,0)'),
-    size: 0.095,
-    transparent: true,
-    opacity: 0.9,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-  });
-  castleRoot.add(new THREE.Points(winGeo, winMat));
-
-  // 3D. Layered Rugged Floating Rock-and-Iron Underside Keel + Hanging Steel Trusses
-  const keelGroup = new THREE.Group();
-  const rockMat = new THREE.MeshStandardMaterial({
-    color: 0x24262e,
-    metalness: 0.62,
-    roughness: 0.55,
-    flatShading: true
-  });
-  const keelParts = [
-    { r: 2.38, h: 1.85, y: -2.52, segs: 14, rot: 0 },
-    { r: 1.65, h: 2.35, y: -2.85, segs: 9,  rot: 0.4 },
-    { r: 0.82, h: 2.65, y: -3.25, segs: 7,  rot: 1.1 }
-  ];
-  for (const kp of keelParts) {
-    const mesh = new THREE.Mesh(new THREE.ConeGeometry(kp.r, kp.h, kp.segs, 3), rockMat);
-    mesh.rotation.x = Math.PI;
-    mesh.rotation.y = kp.rot;
-    mesh.position.y = kp.y;
-    keelGroup.add(mesh);
-  }
-  const keelWire = new THREE.Mesh(
-    new THREE.ConeGeometry(2.44, 1.92, 16, 4, true),
-    new THREE.MeshBasicMaterial({ color: 0xc9a96e, wireframe: true, transparent: true, opacity: 0.22 })
-  );
-  keelWire.rotation.x = Math.PI;
-  keelWire.position.y = -2.54;
-  keelGroup.add(keelWire);
-  castleRoot.add(keelGroup);
-
-  // 3E. 8 Monumental Steel Buttress Arches + Outward Cantilevered Sky-Piers
-  const ribMat = new THREE.MeshStandardMaterial({ color: 0x9b845b, metalness: 0.84, roughness: 0.28 });
-  for (let r = 0; r < 8; r++) {
-    const a = (r / 8) * Math.PI * 2;
-    const pts = [
-      new THREE.Vector3(Math.cos(a) * 0.26, 3.35, Math.sin(a) * 0.26),
-      new THREE.Vector3(Math.cos(a) * 1.24, 1.15, Math.sin(a) * 1.24),
-      new THREE.Vector3(Math.cos(a) * 2.66, -1.52, Math.sin(a) * 2.66),
-      new THREE.Vector3(Math.cos(a) * 3.16, -1.68, Math.sin(a) * 3.16),
-      new THREE.Vector3(Math.cos(a) * 2.35, -2.35, Math.sin(a) * 2.35),
-      new THREE.Vector3(Math.cos(a) * 0.34, -3.95, Math.sin(a) * 0.34)
-    ];
-    const curve = new THREE.CatmullRomCurve3(pts);
-    castleRoot.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.02, 6, false), ribMat));
-  }
-
-  // 3F. Cascading Waterfall Mist Ribbons falling off Floor 1 rim into the clouds!
-  const waterfallTex = createWaterfallTexture();
-  const waterfallMat = new THREE.MeshBasicMaterial({
-    map: waterfallTex,
-    transparent: true,
-    opacity: 0.58,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-  });
-  const waterfallAngles = [0.42, 2.15, 3.92, 5.4];
-  waterfallAngles.forEach(a => {
-    const wf = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 2.35), waterfallMat);
-    wf.position.set(Math.cos(a) * 2.62, -2.72, Math.sin(a) * 2.62);
-    wf.lookAt(Math.cos(a) * 5, -2.72, Math.sin(a) * 5);
-    castleRoot.add(wf);
+  // Load our clean cropped theatrical Aincrad matte painting
+  const loader = new THREE.TextureLoader();
+  loader.load(`${basePath}/aincrad-citadel.jpg`, (tex) => {
+    tex.colorSpace = THREE.LinearSRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    uniforms.uCitadel.value = tex;
+    uniforms.uHasTex.value = 1.0;
   });
 
-  // 3G. Orbiting Satellite Floating Rock Shards (Defying Gravity!)
-  const shardGeo = new THREE.DodecahedronGeometry(0.14, 0);
-  const shardCount = 14;
-  const shards = [];
-  for (let i = 0; i < shardCount; i++) {
-    const m = new THREE.Mesh(shardGeo, rockMat);
-    const a = (i / shardCount) * Math.PI * 2 + 0.3;
-    const rad = 3.1 + (i % 4) * 0.55;
-    const baseY = -2.4 + (i % 5) * 0.72;
-    m.scale.set(0.6 + (i % 3) * 0.35, 0.9 + (i % 2) * 0.6, 0.55 + (i % 3) * 0.25);
-    m.position.set(Math.cos(a) * rad, baseY, Math.sin(a) * rad);
-    castleRoot.add(m);
-    shards.push({ mesh: m, angle: a, rad, baseY, speed: 0.03 + (i % 4) * 0.012, phase: i * 1.3 });
-  }
+  // Scene 2: True-3D Atmospheric Foreground Embers & Whisper-Thin Brass Orbital Arc
+  const fgScene = new THREE.Scene();
+  const fgCamera = new THREE.PerspectiveCamera(42, 1, 0.1, 50);
+  fgCamera.position.set(0, 0, 8);
 
-  // 3H. Floor 100 Ruby Palace Crown Spire & Volumetric Crimson-Gold Beacon
-  const spireMat = new THREE.MeshStandardMaterial({
-    color: 0xd94b5f,
-    emissive: 0xb3283b,
-    emissiveIntensity: 1.8,
-    metalness: 0.45,
-    roughness: 0.18
-  });
-  const rubySpire = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), spireMat);
-  rubySpire.scale.set(0.8, 2.4, 0.8);
-  rubySpire.position.y = 3.72;
-  castleRoot.add(rubySpire);
-
-  const rubyHalo = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: createGlowTexture('rgba(255,215,215,0.9)', 'rgba(217,75,95,0.45)', 'rgba(201,169,110,0.0)'),
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
-    })
-  );
-  rubyHalo.scale.set(1.5, 1.5, 1);
-  rubyHalo.position.y = 3.75;
-  castleRoot.add(rubyHalo);
-
-  const rubyLight = new THREE.PointLight(0xd94b5f, 3.6, 6.0, 2);
-  rubyLight.position.set(0, 3.75, 0);
-  castleRoot.add(rubyLight);
-
-  // 3I. Architectural Brass Astrolabe Elevation Rings
-  const ringSpecs = [
-    { r: 3.35, y: -1.55, opacity: 0.24, tiltX: 0, tiltZ: 0 },
-    { r: 1.88, y: 0.95, opacity: 0.19, tiltX: 0.06, tiltZ: -0.04 },
-    { r: 0.78, y: 3.55, opacity: 0.34, tiltX: 0.12, tiltZ: 0.08 },
-    { r: 4.1,  y: 0.85, opacity: 0.1,  tiltX: 1.15, tiltZ: 0.32 }
-  ];
-  const ringMeshes = ringSpecs.map(s => {
-    const mesh = new THREE.Mesh(
-      new THREE.TorusGeometry(s.r, 0.0085, 8, 96),
-      new THREE.MeshBasicMaterial({ color: 0xc9a96e, transparent: true, opacity: s.opacity })
-    );
-    mesh.rotation.x = Math.PI / 2 + s.tiltX;
-    mesh.rotation.z = s.tiltZ;
-    mesh.position.y = s.y;
-    castleRoot.add(mesh);
-    return mesh;
-  });
-
-  /* =========================================================
-   * 4. MULTI-LAYER VOLUMETRIC-FEELING SUNLIT CLOUD SEA & EMBERS
-   * ========================================================= */
-  const cloudTex = createSoftCloudTexture();
-  const cloudGroup = new THREE.Group();
-  scene.add(cloudGroup);
-
-  const cloudPuffs = [];
-  for (let i = 0; i < 46; i++) {
-    const isNear = i < 20;
-    const mat = new THREE.SpriteMaterial({
-      map: cloudTex,
-      color: i % 3 === 0 ? 0xffe9c7 : (i % 3 === 1 ? 0xd9d2c5 : 0x8992a8),
-      transparent: true,
-      opacity: isNear ? 0.26 : 0.18,
-      depthWrite: false
-    });
-    const sp = new THREE.Sprite(mat);
-    const angle = (i / 46) * Math.PI * 2 + Math.random() * 0.4;
-    const dist = isNear ? (2.6 + Math.random() * 4.5) : (5.5 + Math.random() * 9.0);
-    const y = isNear ? (-2.65 - Math.random() * 1.7) : (-3.3 - Math.random() * 2.5);
-    const size = isNear ? (3.6 + Math.random() * 2.8) : (6.0 + Math.random() * 5.2);
-    sp.scale.set(size * 1.45, size * 0.72, 1);
-    sp.position.set(Math.cos(angle) * dist + 1.5, y, Math.sin(angle) * dist - 1.5);
-    cloudGroup.add(sp);
-    cloudPuffs.push({ sprite: sp, angle, dist, y, speed: (isNear ? 0.018 : 0.009) * (i % 2 === 0 ? 1 : 0.7) });
-  }
-
-  // Rising Golden Atmospheric Dust Motes
-  const emberCount = 190;
+  const emberCount = 130;
   const emberPos = new Float32Array(emberCount * 3);
+  const emberSpd = new Float32Array(emberCount);
   for (let i = 0; i < emberCount; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const rad = 1.4 + Math.random() * 7.2;
-    emberPos[i * 3] = Math.cos(a) * rad;
-    emberPos[i * 3 + 1] = -3.4 + Math.random() * 8.4;
-    emberPos[i * 3 + 2] = Math.sin(a) * rad;
+    emberPos[i * 3] = (Math.random() - 0.35) * 14.0;
+    emberPos[i * 3 + 1] = (Math.random() - 0.5) * 8.5;
+    emberPos[i * 3 + 2] = (Math.random() - 0.5) * 5.0;
+    emberSpd[i] = 0.08 + Math.random() * 0.18;
   }
   const emberGeo = new THREE.BufferGeometry();
   emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
-  const embers = new THREE.Points(
-    emberGeo,
-    new THREE.PointsMaterial({
-      map: createGlowTexture('rgba(255,244,218,0.95)', 'rgba(201,169,110,0.4)', 'rgba(201,169,110,0)'),
-      size: 0.14,
-      transparent: true,
-      opacity: 0.65,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
-    })
-  );
-  castleRoot.add(embers);
+  const emberMat = new THREE.PointsMaterial({
+    map: makeMoteTexture(),
+    size: 0.16,
+    transparent: true,
+    opacity: 0.52,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const embers = new THREE.Points(emberGeo, emberMat);
+  fgScene.add(embers);
+
+  // Layout sizing & accurate screen-space castle mapping
+  function updateLayout() {
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
+    renderer.setSize(w, h, false);
+    uniforms.uRes.value.set(w, h);
+    fgCamera.aspect = w / h;
+    fgCamera.updateProjectionMatrix();
+
+    // Citadel texture aspect = 688 / 756 ≈ 0.91
+    const texAspect = 688 / 756;
+    const viewAspect = w / h;
+    if (w > 960) {
+      const scaleY = 0.96;
+      const scaleX = (scaleY * texAspect) / viewAspect;
+      uniforms.uCastleCenter.value.set(0.71, 0.50);
+      uniforms.uCastleScale.value.set(scaleX, scaleY);
+    } else {
+      const scaleY = 0.72;
+      const scaleX = (scaleY * texAspect) / viewAspect;
+      uniforms.uCastleCenter.value.set(0.50, 0.56);
+      uniforms.uCastleScale.value.set(scaleX, scaleY);
+    }
+  }
+  updateLayout();
+  window.addEventListener('resize', updateLayout);
 
   /* =========================================================
-   * 5. CAMERA PRESETS, SMOOTH ORBIT & 3D RAYCASTING
+   * INTERACTIVE LANDMARK HOTSPOTS PINNED ACCURATELY TO THE CASTLE
    * ========================================================= */
-  const presets = {
-    overview: { pos: new THREE.Vector3(0.0, 0.75, 11.2), look: new THREE.Vector3(0, 0.35, 0) },
-    base:     { pos: new THREE.Vector3(0.3, -2.35, 7.8), look: new THREE.Vector3(0, -1.05, 0) },
-    summit:   { pos: new THREE.Vector3(0.2, 3.85, 5.5),  look: new THREE.Vector3(0, 2.85, 0) }
-  };
-  let targetCamPos = presets.overview.pos.clone();
-  let targetLookAt = presets.overview.look.clone();
-  const currentLookAt = presets.overview.look.clone();
-  camera.position.copy(targetCamPos);
+  const floorMap = new Map(floorsData.map(f => [f.floor, f]));
+  const landmarks = [
+    { floor: 100, u: 0.492, v: 0.882, ruby: true },
+    { floor: 75,  u: 0.492, v: 0.715, ruby: false },
+    { floor: 50,  u: 0.492, v: 0.565, ruby: false },
+    { floor: 22,  u: 0.492, v: 0.460, ruby: false },
+    { floor: 1,   u: 0.492, v: 0.348, ruby: false }
+  ];
 
-  let isDragging = false;
-  let prevX = 0, prevY = 0;
-  let targetRotY = -0.32;
-  let targetRotX = 0.06;
-  let hoveredIdx = -1;
-  let selectedIdx = 0;
-  let isWireframe = false;
-
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2(-99, -99);
-  const highlightColor = new THREE.Color(0xfff5dc);
-
-  function applyTierColors() {
-    for (let i = 0; i < tierCount; i++) {
-      if (i === hoveredIdx || i === selectedIdx) {
-        tierMesh.setColorAt(i, highlightColor);
-      } else {
-        tierMesh.setColorAt(i, baseColors[i]);
-      }
+  const hotspotLayer = document.getElementById('castle-hotspots');
+  const hotspotEls = [];
+  if (hotspotLayer) {
+    hotspotLayer.innerHTML = '';
+    for (const lm of landmarks) {
+      const info = floorMap.get(lm.floor);
+      if (!info) continue;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `castle-pin ${lm.ruby ? 'ruby' : ''}`;
+      btn.dataset.floor = lm.floor;
+      btn.setAttribute('aria-label', `Floor ${lm.floor} — ${info.name}`);
+      btn.innerHTML = `<span class="pin-dot"></span><span class="pin-label">F${String(lm.floor).padStart(3, '0')}</span>`;
+      btn.addEventListener('mouseenter', () => { if (onHoverFloor) onHoverFloor(info); });
+      btn.addEventListener('click', () => { if (onSelectFloor) onSelectFloor(info); });
+      hotspotLayer.appendChild(btn);
+      hotspotEls.push({ el: btn, lm });
     }
-    tierMesh.instanceColor.needsUpdate = true;
   }
 
-  canvas.addEventListener('pointerdown', e => {
-    isDragging = true;
-    prevX = e.clientX;
-    prevY = e.clientY;
-  });
-  window.addEventListener('pointerup', () => { isDragging = false; });
-  canvas.addEventListener('pointermove', e => {
-    const rect = canvas.getBoundingClientRect();
-    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    if (isDragging) {
-      targetRotY += (e.clientX - prevX) * 0.0068;
-      targetRotX = Math.max(-0.38, Math.min(0.42, targetRotX + (e.clientY - prevY) * 0.0038));
-      prevX = e.clientX;
-      prevY = e.clientY;
+  /* =========================================================
+   * TIME-OF-DAY HOROLOGY CONTROLS (Dawn / Day / Dusk / Night / Live)
+   * ========================================================= */
+  function setTimeMode(mode) {
+    const resolved = mode === 'live' ? getLivePhaseFromClock() : mode;
+    if (TIME_MODES[resolved]) {
+      targetPreset = TIME_MODES[resolved];
+      if (onTimeChange) onTimeChange(mode, resolved);
     }
-  });
-  canvas.addEventListener('click', () => {
-    if (hoveredIdx >= 0) {
-      const f = floorStatusMap.get(hoveredIdx + 1);
-      if (f && onSelectFloor) onSelectFloor(f);
-    }
-  });
+  }
 
-  document.querySelectorAll('.cam-btn[data-cam]').forEach(btn => {
+  document.querySelectorAll('.time-btn[data-time]').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.cam-btn[data-cam]').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.time-btn[data-time]').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      const p = presets[btn.dataset.cam];
-      if (p) {
-        targetCamPos = p.pos.clone();
-        targetLookAt = p.look.clone();
-      }
+      setTimeMode(btn.dataset.time);
     });
   });
 
-  const btnWire = document.getElementById('btn-wireframe');
-  if (btnWire) {
-    btnWire.addEventListener('click', () => {
-      isWireframe = !isWireframe;
-      btnWire.classList.toggle('active', isWireframe);
-      tierMat.wireframe = isWireframe;
-      rockMat.wireframe = isWireframe;
-      spireInstMat.wireframe = isWireframe;
-    });
-  }
+  // Mouse parallax tracking
+  const targetMouse = new THREE.Vector2(0, 0);
+  const currentMouse = new THREE.Vector2(0, 0);
+  window.addEventListener('pointermove', (e) => {
+    targetMouse.x = (e.clientX / window.innerWidth - 0.5) * 2.0;
+    targetMouse.y = (0.5 - e.clientY / window.innerHeight) * 2.0;
+  }, { passive: true });
 
-  updateLayoutOffset();
-  window.addEventListener('resize', updateLayoutOffset);
-
+  // Pause rendering automatically when Hero scrolls off-screen (0% idle GPU)
   let heroInView = true;
   const heroEl = document.querySelector('.hero');
   if (heroEl) {
-    new IntersectionObserver(entries => {
+    new IntersectionObserver((entries) => {
       heroInView = entries[0].isIntersecting;
     }, { threshold: 0.02 }).observe(heroEl);
   }
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clock = new THREE.Clock();
+  const tmpV2 = new THREE.Vector2();
+  const tmpV3 = new THREE.Vector3();
+
+  renderer.autoClear = false;
 
   function animate() {
     requestAnimationFrame(animate);
@@ -623,72 +532,64 @@ export function mountAincradScene({ canvas, floorsData, onHoverFloor, onSelectFl
 
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.getElapsedTime();
-    skyUniforms.uTime.value = elapsed;
+    uniforms.uTime.value = reducedMotion ? 0 : elapsed;
 
-    if (!isDragging && !reducedMotion) {
-      targetRotY += dt * 0.095;
-    }
+    // Smooth inertia mouse parallax
+    currentMouse.lerp(reducedMotion ? tmpV2.set(0, 0) : targetMouse, 0.045);
+    uniforms.uMouse.value.copy(currentMouse);
 
-    castleRoot.rotation.y += (targetRotY - castleRoot.rotation.y) * 0.055;
-    castleRoot.rotation.x += (targetRotX - castleRoot.rotation.x) * 0.055;
+    // Smooth 1.8s physical atmosphere interpolation between Dawn / Day / Dusk / Night
+    const k = Math.min(1.0, dt * 2.4);
+    uniforms.uSunPos.value.lerp(tmpV2.set(...targetPreset.sunPos), k);
+    uniforms.uSkyTop.value.lerp(tmpV3.set(...targetPreset.skyTop), k);
+    uniforms.uSkyMid.value.lerp(tmpV3.set(...targetPreset.skyMid), k);
+    uniforms.uSkyHor.value.lerp(tmpV3.set(...targetPreset.skyHor), k);
+    uniforms.uSunCol.value.lerp(tmpV3.set(...targetPreset.sunCol), k);
+    uniforms.uCloudLit.value.lerp(tmpV3.set(...targetPreset.cloudLit), k);
+    uniforms.uCloudShd.value.lerp(tmpV3.set(...targetPreset.cloudShd), k);
+    uniforms.uCastleTint.value.lerp(tmpV3.set(...targetPreset.castleTint), k);
+    uniforms.uCastleShadow.value.lerp(tmpV3.set(...targetPreset.castleShadow), k);
+    uniforms.uNightFactor.value += (targetPreset.nightFactor - uniforms.uNightFactor.value) * k;
+    uniforms.uGodRayStrength.value += (targetPreset.godRayStrength - uniforms.uGodRayStrength.value) * k;
+    uniforms.uExposure.value += (targetPreset.exposure - uniforms.uExposure.value) * k;
 
+    // Animate 3D drifting atmospheric embers
     if (!reducedMotion) {
-      const baseY = window.innerWidth > 960 ? -0.1 : 0.25;
-      castleRoot.position.y = baseY + Math.sin(elapsed * 0.78) * 0.12;
-      rubySpire.rotation.y = elapsed * 0.65;
-      rubyLight.intensity = 3.1 + Math.sin(elapsed * 2.1) * 0.85;
-      waterfallTex.offset.y = -elapsed * 0.55;
-
-      ringMeshes[0].rotation.z = elapsed * 0.04;
-      ringMeshes[1].rotation.z = -elapsed * 0.07;
-      ringMeshes[2].rotation.z = elapsed * 0.13;
-      ringMeshes[3].rotation.y = elapsed * 0.035;
-
-      for (const s of shards) {
-        const a = s.angle + elapsed * s.speed;
-        s.mesh.position.x = Math.cos(a) * s.rad;
-        s.mesh.position.z = Math.sin(a) * s.rad;
-        s.mesh.position.y = s.baseY + Math.sin(elapsed * 1.1 + s.phase) * 0.14;
-        s.mesh.rotation.x = elapsed * 0.2 + s.phase;
-        s.mesh.rotation.y = elapsed * 0.25;
+      const posAttr = emberGeo.attributes.position;
+      for (let i = 0; i < emberCount; i++) {
+        let y = posAttr.getY(i) + emberSpd[i] * dt;
+        if (y > 4.5) y = -4.2;
+        posAttr.setY(i, y);
       }
-
-      for (const cp of cloudPuffs) {
-        const a = cp.angle + elapsed * cp.speed;
-        cp.sprite.position.x = Math.cos(a) * cp.dist + 1.5;
-        cp.sprite.position.z = Math.sin(a) * cp.dist - 1.5;
-      }
-
-      embers.rotation.y = -elapsed * 0.025;
+      posAttr.needsUpdate = true;
+      fgCamera.position.x += (currentMouse.x * 0.45 - fgCamera.position.x) * 0.05;
+      fgCamera.position.y += (currentMouse.y * 0.25 - fgCamera.position.y) * 0.05;
+      fgCamera.lookAt(0, 0, 0);
     }
 
-    const lookOffset = targetLookAt.clone().add(new THREE.Vector3(castleRoot.position.x * 0.44, 0, 0));
-    camera.position.lerp(targetCamPos, 0.055);
-    currentLookAt.lerp(lookOffset, 0.065);
-    camera.lookAt(currentLookAt);
-
-    // 3D Floor Raycasting
-    if (!isDragging && pointer.x >= -1 && pointer.x <= 1) {
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObject(tierMesh);
-      const newHover = hits.length > 0 && hits[0].instanceId !== undefined ? hits[0].instanceId : -1;
-      if (newHover !== hoveredIdx) {
-        hoveredIdx = newHover;
-        applyTierColors();
-        canvas.style.cursor = hoveredIdx >= 0 ? 'pointer' : 'grab';
-        if (hoveredIdx >= 0 && onHoverFloor) {
-          const info = floorStatusMap.get(hoveredIdx + 1);
-          if (info) onHoverFloor(info);
-        }
+    // Keep interactive landmark pins locked to the castle's live parallax + gentle float
+    if (hotspotEls.length > 0) {
+      const cCenter = uniforms.uCastleCenter.value;
+      const cScale = uniforms.uCastleScale.value;
+      const floatY = reducedMotion ? 0 : Math.sin(elapsed * 0.72) * 0.0065;
+      for (const item of hotspotEls) {
+        const px = cCenter.x + (item.lm.u - 0.5 + currentMouse.x * 0.042) * cScale.x;
+        const py = cCenter.y + (item.lm.v - 0.5 + currentMouse.y * 0.042 - floatY) * cScale.y;
+        item.el.style.left = `${(px * 100).toFixed(2)}%`;
+        item.el.style.top = `${((1 - py) * 100).toFixed(2)}%`;
       }
     }
 
-    renderer.render(scene, camera);
+    renderer.clear();
+    renderer.render(bgScene, bgCamera);
+    renderer.clearDepth();
+    renderer.render(fgScene, fgCamera);
   }
   animate();
 
   return (floorNum) => {
-    selectedIdx = Math.max(0, Math.min(99, floorNum - 1));
-    applyTierColors();
+    for (const item of hotspotEls) {
+      item.el.classList.toggle('active', item.lm.floor === floorNum);
+    }
   };
 }

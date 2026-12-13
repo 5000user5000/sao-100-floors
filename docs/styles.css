@@ -193,9 +193,70 @@ body {
   width: 100%;
   height: 100%;
   display: block;
-  cursor: grab;
 }
-#aincrad-canvas:active { cursor: grabbing; }
+
+/* Precision Architectural Landmark Pins locked to the Floating Castle */
+.castle-hotspots {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.castle-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 6px;
+  color: var(--ink-ivory);
+  transition: transform 0.25s var(--ease-editorial);
+}
+.castle-pin:hover, .castle-pin.active {
+  transform: translate(-50%, -50%) scale(1.08);
+}
+.castle-pin .pin-dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--brass-bright);
+  background: rgba(8, 9, 11, 0.72);
+  transform: rotate(45deg);
+  box-shadow: 0 0 12px rgba(229, 205, 155, 0.65);
+  transition: all 0.25s var(--ease-editorial);
+}
+.castle-pin.ruby .pin-dot {
+  border-color: var(--ruby-bright);
+  background: var(--ruby);
+  box-shadow: 0 0 16px rgba(217, 75, 95, 0.9);
+}
+.castle-pin:hover .pin-dot, .castle-pin.active .pin-dot {
+  background: var(--brass-bright);
+  box-shadow: 0 0 18px rgba(243, 239, 230, 0.95);
+}
+.castle-pin .pin-label {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  padding: 3px 7px;
+  background: rgba(8, 9, 11, 0.68);
+  border: 1px solid rgba(201, 169, 110, 0.3);
+  color: var(--brass-bright);
+  backdrop-filter: blur(8px);
+  opacity: 0.78;
+  transition: opacity 0.22s, border-color 0.22s, color 0.22s;
+}
+.castle-pin:hover .pin-label, .castle-pin.active .pin-label {
+  opacity: 1;
+  border-color: var(--brass-bright);
+  color: var(--ink-ivory);
+}
+@media (max-width: 960px) {
+  .castle-hotspots { display: none; }
+}
 
 /* Architectural subtle film grain & editorial framing scrim */
 .hero::before {
@@ -410,13 +471,13 @@ body {
   color: var(--ink-stone);
   margin-top: 2px;
 }
-.cam-controls {
+.cam-controls, .time-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   pointer-events: auto;
 }
-.cam-btn {
+.cam-btn, .time-btn {
   font-family: "JetBrains Mono", monospace;
   font-size: 10.5px;
   letter-spacing: 0.08em;
@@ -429,10 +490,11 @@ body {
   backdrop-filter: blur(10px);
   transition: all 0.24s var(--ease-editorial);
 }
-.cam-btn:hover, .cam-btn.active {
+.cam-btn:hover, .cam-btn.active,
+.time-btn:hover, .time-btn.active {
   border-color: var(--brass);
   color: var(--brass-bright);
-  background: rgba(201, 169, 110, 0.14);
+  background: rgba(201, 169, 110, 0.16);
 }
 @media (max-width: 960px) {
   .scene-hud { position: relative; right: auto; bottom: auto; align-items: flex-start; margin-top: 32px; }
