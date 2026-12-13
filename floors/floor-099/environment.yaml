@@ -1,0 +1,64 @@
+# 第 99 層全感官環境規格（Floor 99 Sensory Environment Spec）
+# 感官核心：風、鐘、靜。外環強風與鐘聲，內環近乎無聲。
+floor: 99
+zone_id: "floor-099-gatewatch-post"
+zone_name: "天頂之門與門前驛"
+human_curator: "@roblox01011"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 94.5
+  air_density_kg_m3: 1.13
+
+climate:
+  base_temp_c:
+    day: 14.0
+    night: 5.0
+  humidity_percent: 42
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [4.0, 14.0]
+    gust_character: "外環強風呈週期性脈衝，來臨前 3 秒聽風鐘塔鐘聲音高上升、風向帶先行揚起；內環與靜風庭院風速近乎為零，形成強烈的聲音與體感落差"
+  weather_cycle:
+    - state: "high_altitude_clear"
+      probability: 0.70
+    - state: "cloud_sea_surge"
+      probability: 0.20
+    - state: "thin_snow_dust"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 260
+  sunlight_kelvin_noon: 6200
+  sunset_kelvin: 2400
+  night_ambient_source: "人工星幕、門前驛的暖黃燈火、彩繪玻璃天穹的微光，以及天穹裂縫中紅玉宮漏下的微弱紅光"
+  steel_castle_visibility: "100%（Act X 鋼鐵與神殿合一）：鍛金鋼骨拱門與彩繪玻璃天穹無處不在，抬頭即可看見第 100 層紅玉宮的底部結構與紅光裂縫；俯瞰外緣可見雲海與下方九十八層的鋼鐵骨架"
+
+sensory_details:
+  olfactory_scents:
+    - source: "門前驛補給所"
+      intensity: 0.5
+      note: "熱湯、烤餅與鍛造間炭火的混合氣味，在冷風中格外鮮明"
+    - source: "外環強風迴廊"
+      intensity: 0.35
+      note: "高空稀薄空氣的臭氧味與白石灰塵的乾燥氣息，吸氣時鼻腔微涼"
+    - source: "靜風庭院"
+      intensity: 0.45
+      note: "香草園的迷迭香與井水濕潤的石頭味，全層最『像家』的角落"
+  tactile_surfaces:
+    - material: "白石階梯與平台"
+      friction: 0.78
+      temperature_feel: "終年冰涼，正午也僅微溫；夜間寒意透過靴底傳上來"
+      footstep_feedback: "腳步聲在空曠台地上帶有長長的回音，越靠近中央巨門回音越短、越沉"
+    - material: "刻名迴廊石牆"
+      friction: 0.65
+      temperature_feel: "被無數手掌摸過的刻名處異常光滑溫潤"
+      footstep_feedback: "迴廊內腳步聲被石牆吸收，只剩下衣物摩擦與呼吸聲"
+  soundscape_layers:
+    ambient_bed: "外環永不停歇的風聲與九十九枚銅鐘的遠距混響；內環則驟然安靜，只剩旗幟與風向帶的輕響"
+    midground_events:
+      - "聽風鐘塔的鐘聲隨風勢改變音高，是全層的天然預警系統"
+      - "門前驛鍛造間規律的打鐵聲與補給所的人聲"
+      - "九重鎖迴廊深處偶爾傳來的巨型機關轉動與鎖鏈拖曳聲"
+    spatial_acoustics: "外環聲音被強風撕扯、方向感模糊；內環與刻名迴廊吸音極強，說話聲近得像耳語；Boss 房為巨大圓形石室，鐘聲與劍擊帶有莊嚴的長殘響"
