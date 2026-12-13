@@ -1,0 +1,1002 @@
+[
+  {
+    "floor": 1,
+    "name": "起點之鎮與翡翠草原（Town of Beginnings）",
+    "canon_anchor": true,
+    "diameter_km": 10,
+    "status": "draft",
+    "status_label": "🟡 示範樣板",
+    "keeper": "社群共維護",
+    "folder": "floor-001"
+  },
+  {
+    "floor": 2,
+    "name": "烏爾巴斯與紅牛高原（Urbus）",
+    "canon_anchor": true,
+    "diameter_km": 9.9,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 3,
+    "name": "森林精靈戰役與巨樹林（Zumfut）",
+    "canon_anchor": true,
+    "diameter_km": 9.8,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 4,
+    "name": "水都洛維爾與運河迷宮（Rovia）",
+    "canon_anchor": true,
+    "diameter_km": 9.7,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 5,
+    "name": "地下遺跡與遺物之都（Karluin）",
+    "canon_anchor": true,
+    "diameter_km": 9.6,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 6,
+    "name": "謎題與黃昏鐘樓（Stachion）",
+    "canon_anchor": true,
+    "diameter_km": 9.5,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 7,
+    "name": "鬥技場與礦脈都市（Rovina）",
+    "canon_anchor": true,
+    "diameter_km": 9.4,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 8,
+    "name": "自由創作區（建議：風車高台／雲海崖）",
+    "canon_anchor": false,
+    "diameter_km": 9.3,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 9,
+    "name": "自由創作區（建議：霧氣沼澤與螢火村）",
+    "canon_anchor": false,
+    "diameter_km": 9.2,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 10,
+    "name": "和風竹林與武士之城",
+    "canon_anchor": true,
+    "diameter_km": 9.1,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 11,
+    "name": "塔夫特主城與鋼鐵橋谷（Taft）",
+    "canon_anchor": true,
+    "diameter_km": 9,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 12,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 8.9,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 13,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 8.8,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 14,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 8.7,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 15,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 8.6,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 16,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 8.5,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 17,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 8.4,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 18,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 8.3,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 19,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 8.2,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 20,
+    "name": "太陽平原與古石陣",
+    "canon_anchor": false,
+    "diameter_km": 8.1,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 21,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 8,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 22,
+    "name": "針葉林與碧湖木屋區（Coral）",
+    "canon_anchor": true,
+    "diameter_km": 7.9,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 23,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 7.8,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 24,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 7.7,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 25,
+    "name": "最初的慘劇之層（重裝騎士與巨型守層 Boss）",
+    "canon_anchor": true,
+    "diameter_km": 7.6,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 26,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 7.5,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 27,
+    "name": "龍眠溪谷與羅恩堡（Ronbaru）",
+    "canon_anchor": true,
+    "diameter_km": 7.4,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 28,
+    "name": "狼人森林與黑岩山道",
+    "canon_anchor": true,
+    "diameter_km": 7.3,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 29,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 7.2,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 30,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 7.1,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 31,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 7,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 32,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 6.9,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 33,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 6.8,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 34,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 6.7,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 35,
+    "name": "迷途之森與龍之巢（Mishe）",
+    "canon_anchor": true,
+    "diameter_km": 6.6,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 36,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 6.5,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 37,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 6.4,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 38,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 6.3,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 39,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 6.2,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 40,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 6.1,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 41,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 6,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 42,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 5.9,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 43,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 5.8,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 44,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 5.7,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 45,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 5.6,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 46,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 5.5,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 47,
+    "name": "回憶之丘與繁花之城（Floria）",
+    "canon_anchor": true,
+    "diameter_km": 5.4,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 48,
+    "name": "琳達斯溫泉與工匠之街（Lindas）",
+    "canon_anchor": true,
+    "diameter_km": 5.3,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 49,
+    "name": "邁延山丘與暗夜交易道（Myujen）",
+    "canon_anchor": true,
+    "diameter_km": 5.2,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 50,
+    "name": "商業大都會阿爾格特（Algade）",
+    "canon_anchor": true,
+    "diameter_km": 5.1,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 51,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 5,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 52,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 4.9,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 53,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 4.8,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 54,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 4.7,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 55,
+    "name": "鋼鐵要塞格朗札姆（Grandzam）",
+    "canon_anchor": true,
+    "diameter_km": 4.6,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 56,
+    "name": "帕尼村與巨樹古道（Pani）",
+    "canon_anchor": true,
+    "diameter_km": 4.5,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 57,
+    "name": "瑪汀城與圈內事件（Marten）",
+    "canon_anchor": true,
+    "diameter_km": 4.4,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 58,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 4.3,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 59,
+    "name": "丹納克與風之高原（Danac）",
+    "canon_anchor": true,
+    "diameter_km": 4.2,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 60,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 4.1,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 61,
+    "name": "賽爾姆堡與美食之街（Selmburg）",
+    "canon_anchor": true,
+    "diameter_km": 4,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 62,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 3.9,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 63,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 3.8,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 64,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 3.7,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 65,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 3.6,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 66,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 3.5,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 67,
+    "name": "貿易前線樞紐（前線中繼城）",
+    "canon_anchor": true,
+    "diameter_km": 3.4,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 68,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 3.3,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 69,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 3.2,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 70,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 3.1,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 71,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 3,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 72,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 2.9,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 73,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 2.8,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 74,
+    "name": "冰岩迷宮與閃耀魔眼（Kamdet）",
+    "canon_anchor": true,
+    "diameter_km": 2.7,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 75,
+    "name": "哥林尼亞與骸骨獵殺者（Collinia）",
+    "canon_anchor": true,
+    "diameter_km": 2.6,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 76,
+    "name": "弧光之層（Arcturia — 邁向上層的新起點）",
+    "canon_anchor": false,
+    "diameter_km": 2.5,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 77,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 2.4,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 78,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 2.3,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 79,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 2.2,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 80,
+    "name": "雲層穿破點（高空強風與外殼鋼架之層）",
+    "canon_anchor": false,
+    "diameter_km": 2.1,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 81,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 2,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 82,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.95,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 83,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.9,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 84,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.85,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 85,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.8,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 86,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.75,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 87,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.7,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 88,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.65,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 89,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.6,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 90,
+    "name": "蒼穹迴廊（最終十層前哨要塞）",
+    "canon_anchor": false,
+    "diameter_km": 1.55,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 91,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.5,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 92,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.45,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 93,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.4,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 94,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.35,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 95,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.3,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 96,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.25,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 97,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.2,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 98,
+    "name": "自由創作區",
+    "canon_anchor": false,
+    "diameter_km": 1.15,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 99,
+    "name": "天頂之門（通往紅玉宮的最終試煉）",
+    "canon_anchor": false,
+    "diameter_km": 1.1,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  },
+  {
+    "floor": 100,
+    "name": "紅玉宮（Ruby Palace — 鋼鐵之城的頂點）",
+    "canon_anchor": true,
+    "diameter_km": 1,
+    "status": "open",
+    "status_label": "⬜ 待認領",
+    "keeper": "",
+    "folder": null
+  }
+]

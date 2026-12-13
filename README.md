@@ -5,7 +5,7 @@
 > **「必須是真的飛上去的鋼鐵之城。」**
 > —— 在真正的全感官潛行與環境模擬硬體誕生之前，先用全球玩家與 AI 的力量，把艾恩葛朗特 100 層的靈魂與血肉完整建造出來。
 
-[中文主頁](./README.md) | [English README](./README.en.md) | [開發計畫（歡迎修改）](./ROADMAP.md) | [100 層建設總表](./floors/INDEX.md) | [貢獻指南](./CONTRIBUTING.md) | [AI 共創規範](./AI_COLLABORATION.md)
+[中文主頁](./README.md) | [English README](./README.en.md) | [🏰 100 層互動點亮塔圖](https://waterdolphinkiller.github.io/sao-100-floors/) | [開發計畫（歡迎修改）](./ROADMAP.md) | [100 層總表](./floors/INDEX.md) | [🏅 榮譽與狀態卡](./docs/REWARDS.md) | [⚖️ 設定修改與裁決規則](./lore/CONFLICT_AND_EDIT_POLICY.md)
 
 ---
 
@@ -43,14 +43,32 @@
 
 ---
 
-## 🔓 開放治理：開發計畫大家都可以改！
+## 🔓 開放治理：開發計畫大家都可以改，設定衝突有明確裁決！
 
 這個倉庫不屬於任何單一作者，**連同開發路線圖本身也是開源的**：
 
 1. **想修改開發計畫或架構？** 直接編輯 [`ROADMAP.md`](./ROADMAP.md) 提交 PR，或在 [`rfcs/`](./rfcs/) 發起一份 RFC 提案，由社群公開討論與決議。
-2. **想認領某一層（成為層主 / Floor Keeper）？** 查看 [`floors/INDEX.md`](./floors/INDEX.md)，挑選尚未完工的樓層，開啟「認領樓層」Issue 即可開始建造！
-3. **只想貢獻單一靈感？** 哪怕只是一個 Boss 招式、一首城鎮配樂、一個支線劇本、一段環境氣味描述，都可以直接按照 [`templates/`](./templates/) 提交 PR。
+2. **想認領某一層（成為層主 / Floor Keeper）？** 查看 [**🏰 100 層即時點亮互動塔圖**](https://waterdolphinkiller.github.io/sao-100-floors/) 或 [`floors/INDEX.md`](./floors/INDEX.md)，挑選尚未完工的樓層，開啟「認領樓層」Issue 即可開始建造！
+3. **想擴寫或修改別人的設定？** 我們制定了清晰的四級 [**《設定修改與衝突裁決法典》**](./lore/CONFLICT_AND_EDIT_POLICY.md)——無痛優化直接合、相容擴寫 `@原作者`（7 天靜默防卡死）、核心改寫尊重原作者否決權，且設有《酒館傳聞與異聞錄》平行收容出口，不讓好創意白費。
 4. **歡迎人類 × AI 協作！** 你完全可以用 AI 輔助發想、繪製概念圖、編曲、校對設定，但請遵守 [`AI_COLLABORATION.md`](./AI_COLLABORATION.md) 確保品質與世界觀一致。
+
+---
+
+## 🏅 貢獻者榮譽與互動回饋（不只是交文檔！）
+
+每一位參與建造的玩家，都能獲得屬於艾恩葛朗特的專屬儀式感與視覺回饋（詳見 [`docs/REWARDS.md`](./docs/REWARDS.md)）：
+
+- 🗿 **刻名黑鐵宮生命之碑**：合併首個 PR 即永久登上 [`MONUMENT_OF_BUILDERS.md`](./MONUMENT_OF_BUILDERS.md)。
+- 🏰 **層主冠名權 & 常駐 NPC**：建成某一層的層主可獲得永久署名，並**將自己的原創角色設為該層主城常駐 NPC**！
+- 🏆 **LA 終結者（Last Attack Bonus）**：提交讓某樓層正式點亮為 `🟢 已完工` 的最後一個關鍵 PR，獨享全層唯一的 LA 榮譽紀錄！
+- 🪪 **專屬 SAO 玩家狀態卡（SVG）**：自動生成可貼到你個人 GitHub Profile 的 NerveGear 狀態卡！
+- ⚡ **SAO 系統公告機器人 + 即時點亮塔圖**：開 Issue、提 PR、合併 PR 都會收到 NerveGear 系統播報，並實時點亮 [**100 層互動塔圖**](https://waterdolphinkiller.github.io/sao-100-floors/)！
+
+<p align="center">
+  <a href="./docs/REWARDS.md">
+    <img src="./docs/cards/waterdolphinkiller.svg" alt="SAO 100 Floors Player Card Example" width="520" />
+  </a>
+</p>
 
 ---
 

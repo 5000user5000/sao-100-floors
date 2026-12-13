@@ -1,0 +1,23 @@
+[
+  {
+    "handle": "waterdolphinkiller",
+    "display_name": "waterdolphinkiller",
+    "level": 10,
+    "exp_percent": 75,
+    "titles": [
+      "Beater",
+      "World Architect",
+      "Master Smith"
+    ],
+    "floors": [1],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 85,
+      "boss": 80,
+      "map_env": 92,
+      "audio": 70,
+      "code": 95
+    },
+    "quote": "必須是真的飛上去的鋼鐵之城。"
+  }
+]

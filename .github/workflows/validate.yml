@@ -18,5 +18,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run floor spec validator
-        run: python scripts/validate_floors.py
+      - name: Run floor spec validator and site generators
+        run: |
+          python scripts/validate_floors.py
+          python scripts/build_site_data.py
+          python scripts/generate_player_cards.py

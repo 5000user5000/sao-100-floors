@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="210" viewBox="0 0 560 210" role="img" aria-label="SAO 100 Floors Player Card for waterdolphinkiller">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#091322"/>
+      <stop offset="60%" stop-color="#0E1D33"/>
+      <stop offset="100%" stop-color="#132946"/>
+    </linearGradient>
+    <linearGradient id="barGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#7DD3FC"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#FDE68A"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="558" height="208" rx="10" fill="url(#bgGrad)" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.5"/>
+  <rect x="1" y="1" width="7" height="208" rx="3" fill="url(#barGrad)"/>
+
+  <!-- Header -->
+  <text x="24" y="28" fill="#5CE1FF" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="1.6">SAO 100 FLOORS // MONUMENT OF BUILDERS</text>
+  <line x1="24" y1="38" x2="536" y2="38" stroke="#38BDF8" stroke-opacity="0.28" stroke-width="1"/>
+
+  <!-- Left Identity Column -->
+  <text x="24" y="68" fill="#F8FAFC" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@waterdolphinkiller</text>
+  <rect x="24" y="78" width="66" height="20" rx="4" fill="#12304D" stroke="#38BDF8" stroke-width="0.9"/>
+  <text x="57" y="92" text-anchor="middle" fill="#7DD3FC" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 10</text>
+
+  <rect x="98" y="78" width="126" height="20" rx="4" fill="#2A1F0B" stroke="#F59E0B" stroke-width="0.9"/>
+  <text x="161" y="92" text-anchor="middle" fill="#FDE68A" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700">LA BONUS × 0</text>
+
+  <text x="24" y="118" fill="#BAE6FD" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="600">Beater  ·  World Architect  ·  Master Smith</text>
+
+  <text x="24" y="140" fill="#94A3B8" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#E2E8F0" font-weight="600">F001</tspan></text>
+
+  <!-- EXP Bar -->
+  <text x="24" y="160" fill="#7DD3FC" font-family="Consolas, monospace" font-size="9.5">NEXT LV EXP</text>
+  <rect x="24" y="166" width="200" height="6" rx="3" fill="#16253A"/>
+  <rect x="24" y="166" width="150" height="6" rx="3" fill="url(#goldGrad)"/>
+
+  <!-- Quote -->
+  <text x="24" y="193" fill="#94A3B8" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.5">“必須是真的飛上去的鋼鐵之城。”</text>
+
+  <!-- Divider -->
+  <line x1="254" y1="52" x2="254" y2="188" stroke="#38BDF8" stroke-opacity="0.2" stroke-width="1"/>
+
+  <!-- Right Skill Matrix -->
+  <text x="275" y="57" fill="#5CE1FF" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="1.2">BUILDER SKILL PROFICIENCY</text>
+  <text x="275" y="76" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="600">LORE</text>
+  <rect x="343" y="68" width="165" height="7" rx="2" fill="#16253A" stroke="#2D5578" stroke-width="0.8"/>
+  <rect x="343" y="68" width="140" height="7" rx="2" fill="url(#barGrad)"/>
+  <text x="516" y="76" fill="#E6F7FF" font-family="Consolas, monospace" font-size="10">85</text>
+  <text x="275" y="98" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="600">BOSS</text>
+  <rect x="343" y="90" width="165" height="7" rx="2" fill="#16253A" stroke="#2D5578" stroke-width="0.8"/>
+  <rect x="343" y="90" width="132" height="7" rx="2" fill="url(#barGrad)"/>
+  <text x="516" y="98" fill="#E6F7FF" font-family="Consolas, monospace" font-size="10">80</text>
+  <text x="275" y="120" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="600">MAP/ENV</text>
+  <rect x="343" y="112" width="165" height="7" rx="2" fill="#16253A" stroke="#2D5578" stroke-width="0.8"/>
+  <rect x="343" y="112" width="152" height="7" rx="2" fill="url(#barGrad)"/>
+  <text x="516" y="120" fill="#E6F7FF" font-family="Consolas, monospace" font-size="10">92</text>
+  <text x="275" y="142" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="600">AUDIO</text>
+  <rect x="343" y="134" width="165" height="7" rx="2" fill="#16253A" stroke="#2D5578" stroke-width="0.8"/>
+  <rect x="343" y="134" width="116" height="7" rx="2" fill="url(#barGrad)"/>
+  <text x="516" y="142" fill="#E6F7FF" font-family="Consolas, monospace" font-size="10">70</text>
+  <text x="275" y="164" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="600">CODE</text>
+  <rect x="343" y="156" width="165" height="7" rx="2" fill="#16253A" stroke="#2D5578" stroke-width="0.8"/>
+  <rect x="343" y="156" width="157" height="7" rx="2" fill="url(#barGrad)"/>
+  <text x="516" y="164" fill="#E6F7FF" font-family="Consolas, monospace" font-size="10">95</text>
+
+  <text x="536" y="193" text-anchor="end" fill="#475569" font-family="Consolas, monospace" font-size="9.5">CC BY-SA 4.0 · LINK START</text>
+</svg>

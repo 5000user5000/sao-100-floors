@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAO 100 Floors — 艾恩葛朗特 100 層即時點亮塔圖</title>
+  <style>
+    :root {
+      --bg-deep: #060d18;
+      --bg-panel: rgba(11, 22, 39, 0.86);
+      --border-cyan: rgba(56, 189, 248, 0.35);
+      --cyan: #38bdf8;
+      --cyan-bright: #7dd3fc;
+      --gold: #f59e0b;
+      --gold-bright: #fde68a;
+      --violet: #a78bfa;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Microsoft JhengHei UI", "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(circle at 75% 15%, #122a4c 0%, #071120 48%, #040811 100%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      border-bottom: 1px solid var(--border-cyan);
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+    }
+    .kicker {
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    h1 {
+      font-size: clamp(24px, 3.2vw, 34px);
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      background: linear-gradient(90deg, #ffffff 0%, #bae6fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .subtitle { color: var(--muted); font-size: 14px; margin-top: 4px; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--border-cyan);
+      background: rgba(14, 30, 54, 0.8);
+      color: var(--text);
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .btn:hover {
+      border-color: var(--cyan-bright);
+      background: rgba(56, 189, 248, 0.16);
+      transform: translateY(-1px);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      border-color: #7dd3fc;
+      color: #04101d;
+    }
+    .btn-primary:hover { filter: brightness(1.1); color: #04101d; }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-cyan);
+      border-left: 4px solid var(--cyan);
+      border-radius: 10px;
+      padding: 12px 16px;
+      backdrop-filter: blur(8px);
+    }
+    .stat-card.gold { border-left-color: var(--gold); }
+    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .stat-val { font-size: 24px; font-weight: 800; color: #fff; margin-top: 2px; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-cyan);
+      background: rgba(15, 29, 50, 0.7);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .pill.active, .pill:hover {
+      color: #061322;
+      background: var(--cyan);
+      border-color: var(--cyan-bright);
+    }
+    .search-box {
+      margin-left: auto;
+      background: rgba(10, 21, 37, 0.9);
+      border: 1px solid var(--border-cyan);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      min-width: 220px;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--cyan-bright); }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+      gap: 22px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .tower-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-cyan);
+      border-radius: 14px;
+      padding: 20px 18px;
+      backdrop-filter: blur(8px);
+    }
+    .tower-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+    .dot.complete { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+    .dot.draft { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+    .dot.review { background: var(--violet); box-shadow: 0 0 8px var(--violet); }
+    .dot.open { background: rgba(148, 163, 184, 0.25); border: 1px solid rgba(148, 163, 184, 0.5); }
+
+    .tower-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 8px 0;
+    }
+    .floor-tier {
+      height: 7px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease, background 0.15s ease;
+      position: relative;
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      background: rgba(148, 163, 184, 0.14);
+    }
+    .floor-tier.canon { border-color: rgba(125, 211, 252, 0.35); }
+    .floor-tier.draft {
+      background: linear-gradient(90deg, rgba(2,132,199,0.75), #38bdf8, rgba(2,132,199,0.75));
+      border-color: #7dd3fc;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+    }
+    .floor-tier.review {
+      background: linear-gradient(90deg, #6d28d9, #a78bfa, #6d28d9);
+      border-color: #ddd6fe;
+      box-shadow: 0 0 10px rgba(167, 139, 250, 0.75);
+    }
+    .floor-tier.complete {
+      background: linear-gradient(90deg, #d97706, #fde68a, #d97706);
+      border-color: #fef3c7;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.9);
+    }
+    .floor-tier.dimmed { opacity: 0.18; }
+    .floor-tier:hover, .floor-tier.selected {
+      transform: scaleY(1.85) scaleX(1.03);
+      z-index: 5;
+      filter: brightness(1.35);
+      border-color: #fff;
+    }
+
+    .inspector {
+      position: sticky;
+      top: 18px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-cyan);
+      border-top: 3px solid var(--cyan);
+      border-radius: 14px;
+      padding: 20px;
+      backdrop-filter: blur(10px);
+    }
+    .hud-tag {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      color: var(--cyan);
+      letter-spacing: 1.5px;
+    }
+    .inspector h2 { font-size: 22px; margin: 6px 0 10px; color: #fff; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border-cyan);
+      background: rgba(15, 34, 59, 0.85);
+      color: var(--cyan-bright);
+    }
+    .badge.gold { border-color: rgba(245, 158, 11, 0.6); color: var(--gold-bright); background: rgba(69, 39, 7, 0.6); }
+    .meta-list { list-style: none; margin: 14px 0 18px; font-size: 13.5px; }
+    .meta-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .meta-list span:first-child { color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+    .builders-section {
+      margin-top: 26px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-cyan);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .builders-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .builders-grid img {
+      max-width: 100%;
+      width: 460px;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+  </style>
+</head>
+<body>
+  <div class="grid-bg"></div>
+  <div class="container">
+    <header>
+      <div>
+        <div class="kicker">AINCRAD LIVE PROGRESS // 100-FLOOR OPEN-SOURCE CO-CREATION</div>
+        <h1>⚔️ SAO 100 Floors — 艾恩葛朗特即時點亮塔圖</h1>
+        <p class="subtitle">「必須是真的飛上去的鋼鐵之城。」點擊任意樓層查看設定、認領成為層主，每一次 PR 合併都會點亮一層！</p>
+      </div>
+      <div class="nav-links">
+        <a class="btn" href="https://github.com/waterdolphinkiller/sao-100-floors" target="_blank">📦 GitHub 倉庫</a>
+        <a class="btn" href="https://github.com/waterdolphinkiller/sao-100-floors/discussions" target="_blank">🗣️ 攻略組圓桌會議</a>
+        <a class="btn btn-primary" href="https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml" target="_blank">🏰 認領樓層</a>
+      </div>
+    </header>
+
+    <section class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">已點亮 / 總樓層</div>
+        <div class="stat-val" id="stat-lit">1 / 100</div>
+      </div>
+      <div class="stat-card gold">
+        <div class="stat-label">已完工（金光）</div>
+        <div class="stat-val" id="stat-complete">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">第 76–99 未竟空白層</div>
+        <div class="stat-val" id="stat-upper">24 待開拓</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">黑鐵宮建造者</div>
+        <div class="stat-val" id="stat-builders">1 位</div>
+      </div>
+    </section>
+
+    <div class="controls">
+      <button class="pill active" data-filter="all">全部 100 層</button>
+      <button class="pill" data-filter="lit">已點亮樓層</button>
+      <button class="pill" data-filter="canon">⭐ 原著錨點層</button>
+      <button class="pill" data-filter="upper">🔥 第 76–99 空白傳說區</button>
+      <button class="pill" data-filter="open">⬜ 尚未認領</button>
+      <input class="search-box" id="search" type="search" placeholder="搜尋樓層編號或名稱（例如 76、紅玉宮）..." />
+    </div>
+
+    <div class="workspace">
+      <div class="tower-panel">
+        <div class="tower-header">
+          <span>▲ 第 100 層紅玉宮（頂層） → ▼ 第 1 層起點之鎮（基座）</span>
+          <div class="legend">
+            <span><i class="dot complete"></i>已完工</span>
+            <span><i class="dot draft"></i>建設中</span>
+            <span><i class="dot review"></i>審核中</span>
+            <span><i class="dot open"></i>待認領</span>
+          </div>
+        </div>
+        <div class="tower-stack" id="tower-stack"></div>
+      </div>
+
+      <aside class="inspector" id="inspector">
+        <div class="hud-tag" id="hud-tag">FLOOR 001 // STATUS INSPECTOR</div>
+        <h2 id="hud-title">載入艾恩葛朗特數據中...</h2>
+        <div class="badges" id="hud-badges"></div>
+        <ul class="meta-list" id="hud-meta"></ul>
+        <p id="hud-desc" style="font-size: 13px; color: var(--muted);"></p>
+        <div class="actions" id="hud-actions"></div>
+      </aside>
+    </div>
+
+    <section class="builders-section">
+      <div class="kicker">MONUMENT OF BUILDERS // 黑鐵宮建造者狀態卡</div>
+      <p class="subtitle">只要合併一個 PR，就能將名字刻進黑鐵宮並自動生成專屬 SAO 狀態卡，貼到你的 GitHub 個人主頁！</p>
+      <div class="builders-grid" id="builders-grid"></div>
+    </section>
+  </div>
+
+  <script>
+    const REPO_URL = "https://github.com/waterdolphinkiller/sao-100-floors";
+    let allFloors = [];
+    let activeFilter = "all";
+    let searchQuery = "";
+    let selectedFloorNum = 1;
+
+    function selectFloor(f) {
+      selectedFloorNum = f.floor;
+      document.querySelectorAll(".floor-tier").forEach(el => {
+        el.classList.toggle("selected", Number(el.dataset.floor) === f.floor);
+      });
+
+      const pad = String(f.floor).padStart(3, "0");
+      document.getElementById("hud-tag").textContent = `FLOOR ${pad} // DIAMETER ${f.diameter_km.toFixed(2)} KM`;
+      document.getElementById("hud-title").textContent = `第 ${f.floor} 層：${f.name}`;
+
+      const badges = [];
+      badges.push(`<span class="badge ${f.status === 'complete' ? 'gold' : ''}">${f.status_label}</span>`);
+      badges.push(f.canon_anchor
+        ? `<span class="badge gold">⭐ 原著錨點層</span>`
+        : `<span class="badge">✨ 全球自由原創區</span>`);
+      if (f.floor >= 76 && f.floor <= 99) {
+        badges.push(`<span class="badge gold">🔥 未竟傳說空白區</span>`);
+      }
+      document.getElementById("hud-badges").innerHTML = badges.join("");
+
+      document.getElementById("hud-meta").innerHTML = `
+        <li><span>樓層編號</span><strong>Floor ${pad}</strong></li>
+        <li><span>預估圓盤直徑</span><strong>${f.diameter_km.toFixed(2)} km（約 ${(Math.PI * Math.pow(f.diameter_km/2, 2)).toFixed(1)} km²）</strong></li>
+        <li><span>現任層主（Floor Keeper）</span><strong>${f.keeper || "虛位以待 — 等你來當層主！"}</strong></li>
+      `;
+
+      document.getElementById("hud-desc").textContent = f.folder
+        ? "這一層已經建立檔案骨架！歡迎點開查看地圖、Boss 機制、全感官環境參數與配樂規格，或直接提 PR 擴寫支線與 NPC。"
+        : "這一層尚未有人認領。你可以成為它的首位「層主（Floor Keeper）」，決定它的生態、城鎮、守層 Boss，甚至把自己的原創角色寫成常駐 NPC！";
+
+      const actions = [];
+      if (f.folder) {
+        actions.push(`<a class="btn btn-primary" href="${REPO_URL}/tree/main/floors/${f.folder}" target="_blank">📂 查看第 ${f.floor} 層檔案</a>`);
+      } else {
+        const claimTitle = encodeURIComponent(`[Floor Claim] 認領第 ${pad} 層：${f.name}`);
+        actions.push(`<a class="btn btn-primary" href="${REPO_URL}/issues/new?template=floor-claim.yml&title=${claimTitle}" target="_blank">🏰 認領第 ${f.floor} 層成為層主</a>`);
+      }
+      actions.push(`<a class="btn" href="${REPO_URL}/blob/main/lore/CONFLICT_AND_EDIT_POLICY.md" target="_blank">⚖️ 設定修改規則</a>`);
+      document.getElementById("hud-actions").innerHTML = actions.join("");
+    }
+
+    function renderTower() {
+      const stack = document.getElementById("tower-stack");
+      stack.innerHTML = "";
+      // Render Floor 100 at top down to Floor 1 at base
+      const desc = [...allFloors].sort((a, b) => b.floor - a.floor);
+      desc.forEach(f => {
+        const matchesFilter =
+          activeFilter === "all" ||
+          (activeFilter === "lit" && f.status !== "open") ||
+          (activeFilter === "canon" && f.canon_anchor) ||
+          (activeFilter === "upper" && f.floor >= 76 && f.floor <= 99) ||
+          (activeFilter === "open" && f.status === "open");
+
+        const q = searchQuery.trim().toLowerCase();
+        const matchesSearch = !q || String(f.floor).includes(q) || f.name.toLowerCase().includes(q);
+
+        const el = document.createElement("div");
+        el.className = `floor-tier ${f.status} ${f.canon_anchor ? "canon" : ""} ${(!matchesFilter || !matchesSearch) ? "dimmed" : ""} ${f.floor === selectedFloorNum ? "selected" : ""}`;
+        // Conical Aincrad silhouette: 14% width at F100 -> 96% width at F001
+        const widthPct = 14 + (100 - f.floor) * 0.82;
+        el.style.width = `${widthPct.toFixed(1)}%`;
+        el.dataset.floor = f.floor;
+        el.title = `Floor ${String(f.floor).padStart(3, "0")} — ${f.name} (${f.status_label})`;
+        el.addEventListener("click", () => selectFloor(f));
+        stack.appendChild(el);
+      });
+    }
+
+    async function init() {
+      const [floorsRes, buildersRes] = await Promise.all([
+        fetch("./floors-data.json"),
+        fetch("./builders.json")
+      ]);
+      allFloors = await floorsRes.json();
+      const builders = await buildersRes.json();
+
+      const litCount = allFloors.filter(f => f.status !== "open").length;
+      const completeCount = allFloors.filter(f => f.status === "complete").length;
+      const openUpper = allFloors.filter(f => f.floor >= 76 && f.floor <= 99 && f.status === "open").length;
+
+      document.getElementById("stat-lit").textContent = `${litCount} / 100`;
+      document.getElementById("stat-complete").textContent = `${completeCount}`;
+      document.getElementById("stat-upper").textContent = `${openUpper} 層待開拓`;
+      document.getElementById("stat-builders").textContent = `${builders.length} 位`;
+
+      const grid = document.getElementById("builders-grid");
+      grid.innerHTML = builders.map(b =>
+        `<a href="https://github.com/${b.handle}" target="_blank"><img src="./cards/${b.handle}.svg" alt="@${b.handle} SAO Player Card" /></a>`
+      ).join("");
+
+      renderTower();
+      const first = allFloors.find(f => f.floor === 1) || allFloors[0];
+      if (first) selectFloor(first);
+    }
+
+    document.querySelectorAll(".pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".pill").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeFilter = btn.dataset.filter;
+        renderTower();
+      });
+    });
+
+    document.getElementById("search").addEventListener("input", e => {
+      searchQuery = e.target.value;
+      renderTower();
+    });
+
+    init();
+  </script>
+</body>
+</html>

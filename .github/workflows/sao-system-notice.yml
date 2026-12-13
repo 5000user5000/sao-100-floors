@@ -1,0 +1,90 @@
+name: SAO System Notice Bot
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened, closed]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  system-notice:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send NerveGear System Notice on Issue Opened
+        if: github.event_name == 'issues' && github.event.action == 'opened'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const user = context.payload.issue.user.login;
+            const body = [
+              `### ⚡ [SYSTEM NOTICE] Link Start, \`@${user}\`!`,
+              ``,
+              `感謝你踏入 **艾恩葛朗特 100 層開源共創計畫（SAO 100 Floors）**！`,
+              `你的提案已進入黑鐵宮公告板，維護者與社群夥伴很快就會前來討論。`,
+              ``,
+              `- 🗺️ 查看 100 層進度總表：[\`floors/INDEX.md\`](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/floors/INDEX.md)`,
+              `- ⚖️ 設定修改與衝突裁決規則：[\`lore/CONFLICT_AND_EDIT_POLICY.md\`](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/lore/CONFLICT_AND_EDIT_POLICY.md)`,
+              `- 🏅 了解層主冠名權、LA 獎勵與個人狀態卡：[\`docs/REWARDS.md\`](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/docs/REWARDS.md)`,
+              ``,
+              `> *Welcome to Aincrad! Your issue has been logged. Community keepers will review and join the discussion soon.*`
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
+
+      - name: Send NerveGear System Notice on PR Opened
+        if: github.event_name == 'pull_request_target' && github.event.action == 'opened'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const user = context.payload.pull_request.user.login;
+            const body = [
+              `### ⚔️ [SYSTEM NOTICE] Switch! 收到來自 \`@${user}\` 的建造支援！`,
+              ``,
+              `系統正在自動校驗樓層格式與元數據（\`validate_floors.py\`），完成後維護者與相關層主將進行 Review。`,
+              ``,
+              `- 若你的 PR 涉及修改他人既有設定，系統將依據 [《設定修改與衝突裁決法典》](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/lore/CONFLICT_AND_EDIT_POLICY.md) 處理，歡迎在留言中 \`@原作者\` 一起討論！`,
+              `- PR 合併後，你的名字將刻入 **黑鐵宮・建造者生命之碑**，並可領取專屬 SAO 玩家狀態卡（SVG）！`,
+              ``,
+              `> *Thank you for your Pull Request! Automated validation is running, and maintainers will review shortly.*`
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
+
+      - name: Celebrate Merged PR
+        if: github.event_name == 'pull_request_target' && github.event.action == 'closed' && github.event.pull_request.merged == true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const user = context.payload.pull_request.user.login;
+            const body = [
+              `### 🏆 [SYSTEM NOTICE] CONGRATULATIONS, \`@${user}\`!`,
+              ``,
+              `**你的建造已被永久寫入艾恩葛朗特鋼鐵之城！**`,
+              ``,
+              `- 🗿 歡迎將你的名字與稱號加入 [\`MONUMENT_OF_BUILDERS.md\`](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/MONUMENT_OF_BUILDERS.md)（黑鐵宮生命之碑）`,
+              `- 🪪 在 [\`docs/builders.json\`](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/docs/builders.json) 新增你的檔案即可自動生成專屬 **SAO 玩家狀態卡 SVG**，直接貼到你的 GitHub 個人主頁！`,
+              `- 🏰 100 層互動塔圖將在數分鐘內自動同步更新。`,
+              ``,
+              `> *Merged! Thank you for helping build the real floating castle of steel.*`
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
