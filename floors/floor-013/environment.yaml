@@ -1,0 +1,71 @@
+# 第 13 層全感官環境規格
+# 依 Act II「邊境開拓與高空奇觀」：強風高台、峽谷霧氣、鋼鐵可見度約 20%
+# 火山主題錨點取自遊戲版 Integral Factor 13F（非正典），數值全為本計畫原創
+floor: 13
+zone_id: "floor-013-ashkiln"
+zone_name: "灰窯鎮與熔火荒原"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 協助生成環境感官參數，送交社群審核"
+
+physics:
+gravity_m_s2: 9.81
+atmospheric_pressure_kpa: 96.5
+air_density_kg_m3: 1.15
+
+climate:
+base_temp_c:
+day: 31.0
+night: 17.5
+humidity_percent: 34
+wind:
+dominant_direction: "SE"
+speed_m_s_range: [3.0, 8.0]
+gust_character: "東南風捲浮灰，陣風過後灰丘形狀改變，路標常被埋"
+weather_cycle:
+- state: "clear_heat_haze"
+probability: 0.55
+- state: "ash_drift"
+probability: 0.30
+- state: "steam_fog"
+probability: 0.15
+geothermal_cycle:
+period_min: 90
+phases: ["噴口輪轉（汽柱依序升起）", "靜默期約 8 分鐘（夾層可通行）", "裂紋亮紋輪換"]
+note: "純地熱與蒸汽壓力物理現象，無魔法"
+
+lighting:
+sky_dome_ceiling_height_m: 380
+sunlight_kelvin_noon: 5800
+sunset_kelvin: 2700
+night_ambient_source: "地面裂紋暗紅微光與鎮上陶瓦反射的油燈光"
+steel_castle_visibility: "約 20%：裂谷底部外露鉚接熱管與支撐桁架，遠荒原盡頭可見外緣鋼鐵護欄"
+
+sensory_details:
+olfactory_scents:
+- source: "荒原裂紋"
+intensity: 0.7
+note: "硫磺與烤熱石頭，靜默期轉淡"
+- source: "冷卻水道"
+intensity: 0.5
+note: "濕石與水汽，鎮內最安心的味道"
+- source: "鍛造鋪"
+intensity: 0.4
+note: "熱鐵與淬火水汽"
+tactile_surfaces:
+- material: "灰窯鎮陶瓦石板"
+friction: 0.68
+temperature_feel: "正午隔靴微燙，水道旁明顯較涼"
+footstep_feedback: "清脆，橋面木板帶水聲回響"
+- material: "漂移荒原浮灰"
+friction: 0.45
+temperature_feel: "表層溫熱，踩破灰殼下方更熱"
+footstep_feedback: "悶軟下陷，劍技突進易打滑"
+- material: "遠荒原熔岩台地"
+friction: 0.8
+temperature_feel: "亮紋區燙腳，須繞行"
+footstep_feedback: "粗糙脆響，碎渣滾落聲可判讀坡度"
+soundscape_layers:
+ambient_bed: "遠處噴口輪流吐汽的低鳴與風捲浮灰聲"
+midground_events: ["冷卻水道水聲", "汽鳥集體升空的振翅", "鍛造鋪借地熱回火的敲擊"]
+spatial_acoustics: "裂谷中汽柱聲有延遲回音，可用聲音判讀噴口順序；鎮內水道聲掩蓋遠處低鳴"
