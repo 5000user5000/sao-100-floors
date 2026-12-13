@@ -197,14 +197,18 @@ const CINEMA_FRAG = `
     float rayMask = exp(-sunDist * 1.9) * smoothstep(0.12, 0.45, h);
     sky += uSunCol * rays * rayMask * uGodRayStrength;
 
-    // Multi-layer twinkling upper-sky starfield & faint Milky Way band at Dusk/Night
+    // Multi-layer crisp pinpoint astronomical starfield & faint Milky Way band at Dusk/Night
     if (uNightFactor > 0.08) {
-      vec2 sGrid = floor(skyUv * vec2(aspect * 150.0, 150.0));
+      vec2 starCoord = skyUv * vec2(aspect * 96.0, 96.0);
+      vec2 sGrid = floor(starCoord);
+      vec2 sLocal = fract(starCoord) - 0.5;
       float r = hash21(sGrid);
-      float star = smoothstep(0.992, 0.999, r) * smoothstep(0.32, 0.85, h);
+      vec2 jitter = (vec2(hash21(sGrid + 17.1), hash21(sGrid + 43.7)) - 0.5) * 0.55;
+      float dStar = length(sLocal - jitter);
+      float pinpoint = smoothstep(0.14, 0.0, dStar) * step(0.985, r) * smoothstep(0.32, 0.85, h);
       float twinkle = 0.55 + 0.45 * sin(uTime * 2.1 + r * 90.0);
       vec3 starCol = mix(vec3(0.84, 0.90, 1.0), vec3(1.0, 0.92, 0.78), fract(r * 31.7));
-      sky += starCol * star * twinkle * uNightFactor * 1.15;
+      sky += starCol * pinpoint * twinkle * uNightFactor * 1.35;
 
       // Delicate Milky Way stardust veil
       float mwBand = exp(-pow((skyUv.y - 0.65 + (skyUv.x - 0.5) * 0.32) * 4.5, 2.0));
@@ -437,14 +441,14 @@ export function mountAincradScene({ canvas, basePath = '.', floorsData, onHoverF
     const texAspect = 688 / 756;
     const viewAspect = w / h;
     if (w > 960) {
-      const scaleY = 0.96;
+      const scaleY = 0.92;
       const scaleX = (scaleY * texAspect) / viewAspect;
-      uniforms.uCastleCenter.value.set(0.71, 0.50);
+      uniforms.uCastleCenter.value.set(0.70, 0.545);
       uniforms.uCastleScale.value.set(scaleX, scaleY);
     } else {
-      const scaleY = 0.72;
+      const scaleY = 0.70;
       const scaleX = (scaleY * texAspect) / viewAspect;
-      uniforms.uCastleCenter.value.set(0.50, 0.56);
+      uniforms.uCastleCenter.value.set(0.50, 0.57);
       uniforms.uCastleScale.value.set(scaleX, scaleY);
     }
   }
@@ -456,11 +460,11 @@ export function mountAincradScene({ canvas, basePath = '.', floorsData, onHoverF
    * ========================================================= */
   const floorMap = new Map(floorsData.map(f => [f.floor, f]));
   const landmarks = [
-    { floor: 100, u: 0.492, v: 0.882, ruby: true },
-    { floor: 75,  u: 0.492, v: 0.715, ruby: false },
-    { floor: 50,  u: 0.492, v: 0.565, ruby: false },
-    { floor: 22,  u: 0.492, v: 0.460, ruby: false },
-    { floor: 1,   u: 0.492, v: 0.348, ruby: false }
+    { floor: 100, u: 0.492, v: 0.885, ruby: true },
+    { floor: 75,  u: 0.395, v: 0.715, ruby: false },
+    { floor: 50,  u: 0.655, v: 0.565, ruby: false },
+    { floor: 22,  u: 0.315, v: 0.465, ruby: false },
+    { floor: 1,   u: 0.255, v: 0.355, ruby: false }
   ];
 
   const hotspotLayer = document.getElementById('castle-hotspots');
