@@ -39,7 +39,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../styles.css?v=2" />
+  <link rel="stylesheet" href="../styles.css?v=3" />
 
   <!-- 2026 Unified @graph JSON-LD (English) -->
   <script type="application/ld+json">
@@ -174,8 +174,24 @@
         </p>
 
         <div class="hero-actions">
-          <a class="btn-ivory" href="#atlas">Explore 100-Floor Atlas ↓</a>
-          <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml" target="_blank" rel="noopener">Claim a Floor ↗</a>
+          <a class="btn-ivory sao-cta-primary" href="#atlas">
+            <span class="sao-medallion" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="7"/></svg>
+            </span>
+            <span>Explore 100-Floor Atlas</span>
+          </a>
+          <a class="btn-brass sao-cta-dive" href="../demos/floor-001/">
+            <span class="sao-medallion dive" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/></svg>
+            </span>
+            <span>LINK START · 3D Floor 001</span>
+          </a>
+          <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml" target="_blank" rel="noopener">
+            <span class="sao-medallion" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 3 15 9 21 10 16.5 14.5 17.5 21 12 18 6.5 21 7.5 14.5 3 10 9 9 12 3"/></svg>
+            </span>
+            <span>Claim a Floor ↗</span>
+          </a>
         </div>
 
         <div class="hero-metrics" aria-label="Live Progress Metrics">
@@ -196,16 +212,19 @@
 
       <div class="scene-hud">
         <div class="hover-telemetry" id="scene-telemetry">
-          <div class="t-code" id="t-code">FLOOR 001 · Ø 10.00 KM</div>
-          <div class="t-name" id="t-name">Town of Beginnings &amp; Emerald Plains</div>
-          <div class="t-hint">Move cursor for optical depth · Click floor pins to inspect</div>
+          <div class="telemetry-core" aria-hidden="true"><span></span></div>
+          <div class="telemetry-body">
+            <div class="t-code" id="t-code">FLOOR 001 · Ø 10.00 KM</div>
+            <div class="t-name" id="t-name">Town of Beginnings &amp; Emerald Plains</div>
+            <div class="t-hint">Move cursor for optical depth · Click floor pins to inspect</div>
+          </div>
         </div>
         <div class="time-controls" role="group" aria-label="Aincrad Sky Time-of-Day Controls">
-          <button class="time-btn" data-time="dawn">Dawn</button>
-          <button class="time-btn" data-time="day">Day</button>
-          <button class="time-btn active" data-time="dusk">Dusk</button>
-          <button class="time-btn" data-time="night">Night</button>
-          <button class="time-btn" data-time="live">Live Clock</button>
+          <button type="button" class="time-btn" data-time="dawn"><i class="t-ico" aria-hidden="true">◐</i><span>Dawn</span></button>
+          <button type="button" class="time-btn" data-time="day"><i class="t-ico" aria-hidden="true">☀</i><span>Day</span></button>
+          <button type="button" class="time-btn active" data-time="dusk"><i class="t-ico" aria-hidden="true">◑</i><span>Dusk</span></button>
+          <button type="button" class="time-btn" data-time="night"><i class="t-ico" aria-hidden="true">☽</i><span>Night</span></button>
+          <button type="button" class="time-btn" data-time="live"><i class="t-ico" aria-hidden="true">◈</i><span>Live</span></button>
         </div>
       </div>
     </section>
@@ -513,6 +532,6 @@
     </div>
   </footer>
 
-  <script type="module" src="../app.js?v=2"></script>
+  <script type="module" src="../app.js?v=3"></script>
 </body>
 </html>

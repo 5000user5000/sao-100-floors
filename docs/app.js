@@ -1,4 +1,7 @@
 import { mountAincradScene } from './aincrad-scene.js';
+import { initSaoVfx } from './sao-vfx.js?v=3';
+
+const saoVfx = initSaoVfx();
 
 const REPO_URL = 'https://github.com/waterdolphinkiller/sao-100-floors';
 const PAGES_URL = 'https://waterdolphinkiller.github.io/sao-100-floors';
@@ -141,8 +144,26 @@ document.getElementById('sao-sfx-toggle')?.addEventListener('click', () => {
   try { localStorage.setItem('sao_ui_sfx', sfxEnabled ? '1' : '0'); } catch {}
   syncSfxButton();
   if (sfxEnabled) playSaoChime('confirm');
+  saoVfx.showSaoToast(
+    sfxEnabled
+      ? (LANG === 'en' ? 'CARDINAL AUDIO // CHIME SFX ON' : 'CARDINAL AUDIO // 原著水晶音效已開啟')
+      : (LANG === 'en' ? 'CARDINAL AUDIO // MUTED' : 'CARDINAL AUDIO // 選單音效已靜音')
+  );
 });
 syncSfxButton();
+
+/* Sky Time-of-Day Button Chime & System Beam Toast */
+const TIME_LABELS = {
+  zh: { dawn: '拂曉 DAWN', day: '白晝 DAY', dusk: '黃昏 DUSK', night: '星夜 NIGHT', live: '實時天穹 LIVE' },
+  en: { dawn: 'DAWN', day: 'DAYLIGHT', dusk: 'DUSK', night: 'STARRY NIGHT', live: 'LIVE CLOCK' }
+};
+document.querySelectorAll('.time-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    playSaoChime('select');
+    const lbl = TIME_LABELS[LANG]?.[btn.dataset.time] || btn.dataset.time;
+    saoVfx.showSaoToast(`AINCRAD SKY SYNC // ${lbl}`);
+  });
+});
 
 /* ============================================================================
    STATE & TOPBAR / SCROLL PROGRESS / CIRCULAR SPINE NAV
@@ -606,6 +627,7 @@ async function bootstrap() {
 
     const tCode = document.getElementById('t-code');
     const tName = document.getElementById('t-name');
+    const tBox = document.getElementById('scene-telemetry');
     highlight3DFloor = mountAincradScene({
       canvas: document.getElementById('aincrad-canvas'),
       basePath: BASE,
@@ -613,9 +635,11 @@ async function bootstrap() {
       onHoverFloor: (info) => {
         if (tCode) tCode.textContent = `FLOOR ${String(info.floor).padStart(3, '0')} · Ø ${info.diameter_km.toFixed(2)} KM`;
         if (tName) tName.textContent = info.name;
+        if (tBox) tBox.classList.toggle('ruby-mode', info.floor === 100);
       },
       onSelectFloor: (info) => {
         playSaoChime('select');
+        saoVfx.showSaoToast(`FLOOR ${String(info.floor).padStart(3, '0')} // ${info.name}`, info.floor === 100);
         selectFloor(info, true);
       }
     });
