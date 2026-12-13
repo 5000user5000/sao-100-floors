@@ -19,6 +19,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TownAudioEngine } from './town-audio.js';
+import { loadSmartGlb } from './glb-rig-loader.js?v=7';
 import {
   createTownPBRMaterials,
   buildBlackIronPalace,
@@ -1454,11 +1455,13 @@ export class Floor001TownWorld {
       }
     ];
 
+    this.npcRigs = {};
     npcSpecs.forEach(n => {
       const rig = buildSwordsmanRig(n.coat, n.trim, n.weapon, n.hair);
       rig.root.position.set(n.x, 0.04, n.z);
       rig.root.rotation.y = n.yaw;
       this.scene.add(rig.root);
+      this.npcRigs[n.id] = rig;
 
       const cursor = new THREE.Mesh(cursorGeo, n.cursorMat);
       cursor.position.set(n.x, 2.18, n.z);
@@ -1473,26 +1476,44 @@ export class Floor001TownWorld {
   }
 
   async _tryLoadPlayerGlb() {
-    try {
-      const res = await fetch('./models/manifest.json', { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (!Array.isArray(data.enabled) || !data.enabled.includes('player_swordsman.glb')) return;
-      this.gltfLoader.load('./models/player_swordsman.glb', (gltf) => {
-        const model = gltf.scene;
-        const box = new THREE.Box3().setFromObject(model);
-        const sz = new THREE.Vector3();
-        box.getSize(sz);
-        if (sz.y > 0.01) {
-          const s = 1.72 / sz.y;
-          model.scale.setScalar(s);
-          model.position.y = -box.min.y * s;
-        }
-        model.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
-        this.playerRig.body.visible = false;
-        this.playerRig.root.add(model);
-      });
-    } catch {}
+    // 1. Player (Kirito — player_swordsman.glb + real sculpted sword slung on back!)
+    const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
+    if (pRes && this.playerRig) {
+      this.playerRig.body.visible = false;
+      this.playerRig.root.add(pRes.group);
+
+      const wepFile = this.weaponKey === 'rapier' ? 'weapon_rapier.glb' : 'weapon_straight_sword.glb';
+      const wepRole = this.weaponKey === 'rapier' ? 'weapon_rapier' : 'weapon_sword';
+      const wRes = await loadSmartGlb(wepFile, { targetHeight: 1.24, role: wepRole });
+      if (wRes) {
+        wRes.group.position.set(0.08, 0.56, -0.22);
+        wRes.group.rotation.set(0.08, 0, -0.52);
+        pRes.group.add(wRes.group);
+      }
+    }
+
+    // 2. Replace Plaza Ally/Blacksmith NPC & mount real weapons on the Blacksmith Stall!
+    if (!this._townNpcsUpgraded) {
+      this._townNpcsUpgraded = true;
+      const aRes = await loadSmartGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' });
+      if (aRes && this.npcRigs && this.npcRigs.blacksmith) {
+        this.npcRigs.blacksmith.body.visible = false;
+        this.npcRigs.blacksmith.root.add(aRes.group);
+      }
+      // Display real sculpted Straight Sword & Rapier gleaming on the Blacksmith Stall counter!
+      const swDisplay = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.25, role: 'weapon_sword' });
+      if (swDisplay) {
+        swDisplay.group.position.set(12.6, 1.15, 4.3);
+        swDisplay.group.rotation.set(Math.PI * 0.48, 0.4, 0.2);
+        this.scene.add(swDisplay.group);
+      }
+      const rpDisplay = await loadSmartGlb('weapon_rapier.glb', { targetHeight: 1.28, role: 'weapon_rapier' });
+      if (rpDisplay) {
+        rpDisplay.group.position.set(13.1, 1.15, 5.2);
+        rpDisplay.group.rotation.set(Math.PI * 0.48, 0.6, -0.15);
+        this.scene.add(rpDisplay.group);
+      }
+    }
   }
 
   /* =========================================================

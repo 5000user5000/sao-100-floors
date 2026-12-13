@@ -19,6 +19,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SaoAudioEngine } from './audio-engine.js';
+import { loadSmartGlb } from './glb-rig-loader.js?v=7';
 
 const WEAPONS = {
   sword: {
@@ -1222,44 +1223,105 @@ export class Floor001SliceGame {
   }
 
   async _tryLoadCustomGlbs(onlySlot = null) {
-    try {
-      if (!this._modelManifest) {
-        const res = await fetch('./models/manifest.json', { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = await res.json();
-        this._modelManifest = new Set(Array.isArray(data.enabled) ? data.enabled : []);
+    // 1. Player (Kirito — player_swordsman.glb + real sculpted sword/rapier .glb!)
+    if (!onlySlot || onlySlot === 'player') {
+      const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
+      if (pRes && this.playerRig) {
+        // Keep weapon arm pivot & ribbon trail trackers alive on root while hiding procedural body
+        this.playerRig.root.add(this.playerRig.armPivot);
+        // Hide procedural arm cylinder/gauntlet inside armPivot, keep weaponGroup!
+        this.playerRig.armPivot.children.forEach(ch => {
+          if (ch !== this.playerRig.weaponGroup) ch.visible = false;
+        });
+        this.playerRig.armPivot.position.set(0.46, 1.08, 0.08);
+        this.playerRig.body.visible = false;
+        this.playerRig.root.add(pRes.group);
+
+        const wepFile = this.weaponKey === 'rapier' ? 'weapon_rapier.glb' : 'weapon_straight_sword.glb';
+        const wepRole = this.weaponKey === 'rapier' ? 'weapon_rapier' : 'weapon_sword';
+        const wRes = await loadSmartGlb(wepFile, { targetHeight: 1.24, role: wepRole });
+        if (wRes) {
+          this.playerRig.weaponGroup.children.forEach(ch => {
+            if (ch !== this.playerRig.bladeTip && ch !== this.playerRig.bladeBase) ch.visible = false;
+          });
+          wRes.group.position.set(0, -0.14, 0);
+          this.playerRig.weaponGroup.add(wRes.group);
+          this.playerRig.bladeMat = wRes.material;
+        }
       }
-    } catch {
-      return;
     }
 
-    const trySwap = (filename, targetRoot, fallbackBody, targetHeight) => {
-      if (!this._modelManifest || !this._modelManifest.has(filename)) return;
-      this.gltfLoader.load(
-        `./models/${filename}`,
-        (gltf) => {
-          const model = gltf.scene;
-          const box = new THREE.Box3().setFromObject(model);
-          const size = new THREE.Vector3();
-          box.getSize(size);
-          if (size.y > 0.01) {
-            const scale = targetHeight / size.y;
-            model.scale.setScalar(scale);
-            model.position.y = -box.min.y * scale;
-          }
-          model.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
-          fallbackBody.visible = false;
-          targetRoot.add(model);
-          console.log(`[Floor 001] Loaded custom Tripo3D model: ${filename}`);
-        },
-        undefined,
-        () => {}
-      );
-    };
+    // 2. AI Ally (Asuna — ally_rapier_fencer.glb + real sculpted weapon_rapier.glb!)
+    if (!onlySlot || onlySlot === 'ally') {
+      const aRes = await loadSmartGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' });
+      if (aRes && this.allyRig) {
+        this.allyRig.root.add(this.allyRig.armPivot);
+        this.allyRig.armPivot.children.forEach(ch => {
+          if (ch !== this.allyRig.weaponGroup) ch.visible = false;
+        });
+        this.allyRig.armPivot.position.set(0.44, 1.02, 0.08);
+        this.allyRig.body.visible = false;
+        this.allyRig.root.add(aRes.group);
 
-    if (!onlySlot || onlySlot === 'player') trySwap('player_swordsman.glb', this.playerRig.root, this.playerRig.body, 1.72);
-    if (!onlySlot || onlySlot === 'ally') trySwap('ally_rapier_fencer.glb', this.allyRig.root, this.allyRig.body, 1.62);
-    if (!onlySlot || onlySlot === 'boss') trySwap('boss_illfang.glb', this.bossRig.root, this.bossRig.body, 2.75);
+        const rRes = await loadSmartGlb('weapon_rapier.glb', { targetHeight: 1.22, role: 'weapon_rapier' });
+        if (rRes) {
+          this.allyRig.weaponGroup.children.forEach(ch => {
+            if (ch !== this.allyRig.bladeTip && ch !== this.allyRig.bladeBase) ch.visible = false;
+          });
+          rRes.group.position.set(0, -0.12, 0);
+          this.allyRig.weaponGroup.add(rRes.group);
+        }
+      }
+    }
+
+    // 3. Floor 001 Boss (Illfang — boss_illfang.glb + Phase 1 Bone Axe + Phase 2 Nodachi!)
+    if (!onlySlot || onlySlot === 'boss') {
+      const bRes = await loadSmartGlb('boss_illfang.glb', { targetHeight: 2.85, role: 'boss' });
+      if (bRes && this.bossRig) {
+        this.bossRig.root.add(this.bossRig.rightArm);
+        this.bossRig.rightArm.children.forEach(ch => {
+          if (ch !== this.bossRig.axeGroup && ch !== this.bossRig.nodachiGroup) ch.visible = false;
+        });
+        this.bossRig.rightArm.position.set(0.95, 1.72, 0.14);
+
+        this.bossRig.root.add(this.bossRig.leftArm);
+        this.bossRig.leftArm.children.forEach(ch => {
+          if (ch !== this.bossRig.shield) ch.visible = false;
+        });
+        this.bossRig.leftArm.position.set(-0.92, 1.68, 0.14);
+
+        this.bossRig.body.visible = false;
+        this.bossRig.root.add(bRes.group);
+
+        const axeRes = await loadSmartGlb('weapon_bone_axe.glb', { targetHeight: 2.35, role: 'weapon_axe' });
+        if (axeRes) {
+          this.bossRig.axeGroup.children.forEach(ch => { ch.visible = false; });
+          axeRes.group.position.set(0, -0.35, 0);
+          this.bossRig.axeGroup.add(axeRes.group);
+        }
+        const nodRes = await loadSmartGlb('weapon_nodachi.glb', { targetHeight: 2.55, role: 'weapon_nodachi' });
+        if (nodRes) {
+          this.bossRig.nodachiGroup.children.forEach(ch => { ch.visible = false; });
+          nodRes.group.position.set(0, -0.35, 0);
+          this.bossRig.nodachiGroup.add(nodRes.group);
+        }
+      }
+
+      // 4. Twin Ruin Kobold Sentinel Honor Guards flanking Illfang's Dais (Episode 2 Canon!)
+      if (!this._sentinelsLoaded) {
+        this._sentinelsLoaded = true;
+        const s1 = await loadSmartGlb('minion_kobold_sentinel.glb', { targetHeight: 1.95, role: 'minion' });
+        if (s1) {
+          s1.group.position.set(-6.2, 0.05, -13.4);
+          s1.group.rotation.y = 0.35;
+          this.scene.add(s1.group);
+          const s2 = s1.group.clone();
+          s2.position.set(6.2, 0.05, -13.4);
+          s2.rotation.y = -0.35;
+          this.scene.add(s2);
+        }
+      }
+    }
   }
 
   setWeapon(key) {
