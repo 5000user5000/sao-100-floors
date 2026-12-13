@@ -25,8 +25,11 @@ import {
   buildMedievalTownHouse,
   buildOrganicOakTree,
   buildStreetLamp,
-  buildLabyrinthCitadel
-} from './town-assets.js?v=5';
+  buildLabyrinthCitadel,
+  buildStonePlanterAndBench,
+  buildMossyBoulder,
+  makePetalFlowerTexture
+} from './town-assets.js?v=6';
 
 const WEAPONS = {
   sword: { id: 'sword', name: '新手單手直劍', bladeLen: 1.18, bladeCol: 0xdbe4ef, width: 0.068 },
@@ -715,9 +718,8 @@ export class Floor001TownWorld {
       });
     }
 
-    // Raised Carved Marble Teleport Gate Amphitheater Dais at Spawn (0, 0, 0)
-    const daisStone = new THREE.MeshStandardMaterial({ color: 0xe6dfd0, roughness: 0.44, metalness: 0.12 });
-    const spawnPad = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.6, 0.22, 48), daisStone);
+    // Raised Radial Carved Marble Teleport Gate Amphitheater Dais at Spawn (0, 0, 0)
+    const spawnPad = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.6, 0.22, 48), this.mats.marbleDaisMat);
     spawnPad.position.set(0, 0.08, 0);
     spawnPad.receiveShadow = true;
     this.scene.add(spawnPad);
@@ -782,6 +784,19 @@ export class Floor001TownWorld {
       lamp.position.set(lx, 0.04, lz);
       lamp.rotation.y = rot;
       this.scene.add(lamp);
+    });
+
+    // Carved Plaza Stone Benches & Flowering Shrub Planters framing the Teleport Square
+    [
+      [-11.8, -5.5, Math.PI / 2],
+      [11.8, -5.5, -Math.PI / 2],
+      [-11.8, 12.2, Math.PI / 2],
+      [11.8, 12.2, -Math.PI / 2]
+    ].forEach(([bx, bz, rot]) => {
+      const prop = buildStonePlanterAndBench(this.mats);
+      prop.position.set(bx, 0.04, bz);
+      prop.rotation.y = rot;
+      this.scene.add(prop);
     });
 
     // Blacksmith Wooden Armory Stall (East Plaza)
@@ -1184,10 +1199,12 @@ export class Floor001TownWorld {
     fGeo.setAttribute('position', new THREE.BufferAttribute(fPos.subarray(0, fp * 3), 3));
     fGeo.setAttribute('color', new THREE.BufferAttribute(fCol.subarray(0, fp * 3), 3));
     const fMat = new THREE.PointsMaterial({
-      size: 0.22,
+      map: makePetalFlowerTexture(),
+      size: 0.34,
       vertexColors: true,
       transparent: true,
-      opacity: 0.92
+      alphaTest: 0.42,
+      opacity: 0.96
     });
     this.scene.add(new THREE.Points(fGeo, fMat));
   }
@@ -1212,6 +1229,18 @@ export class Floor001TownWorld {
       tree.rotation.y = idx * 1.37;
       this.scene.add(tree);
       this.colliders.push({ x: tx, z: tz, r: 0.85 });
+    });
+
+    // Sculpted Mossy Granite Field Boulders & Outcrops scattered naturally across the Emerald Plains
+    [
+      [-11, 34], [12, 41], [-22, 46], [19, 58], [-12, 62], [27, 66],
+      [-29, 72], [15, 78], [-18, 86], [21, 88], [-35, 58], [34, 52],
+      [-9, 74], [9, 92]
+    ].forEach(([rx, rz], idx) => {
+      const rock = buildMossyBoulder(this.mats, idx + 3);
+      rock.position.set(rx, getTerrainHeight(rx, rz) + 0.35, rz);
+      rock.rotation.set(idx * 0.4, idx * 1.1, idx * 0.2);
+      this.scene.add(rock);
     });
 
     // Monumental Weathered Gothic Stone Labyrinth Citadel (z = 122)
@@ -1254,14 +1283,14 @@ export class Floor001TownWorld {
         varying vec3 vNV;
         varying vec3 vVP;
         void main() {
-          float fres = pow(abs(dot(normalize(vNV), normalize(vVP))), 2.8);
-          float vert = smoothstep(0.0, 0.30, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
-          gl_FragColor = vec4(uColor, fres * vert * 0.065);
+          float fres = pow(abs(dot(normalize(vNV), normalize(vVP))), 3.4);
+          float vert = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.22, vUv.y);
+          gl_FragColor = vec4(uColor, fres * vert * 0.026);
         }
       `
     });
-    [[-10, 18, -14, 0.34], [10, 16, 18, 0.34], [-6, 18, 52, 0.32]].forEach(([rx, ry, rz, tilt]) => {
-      const cone = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 10.5, 42, 16, 1, true), rayMat);
+    [[-14, 24, -18, 0.36], [14, 22, 22, 0.34], [-8, 22, 56, 0.32]].forEach(([rx, ry, rz, tilt]) => {
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 14.5, 48, 20, 1, true), rayMat);
       cone.position.set(rx, ry, rz);
       cone.rotation.z = -tilt;
       cone.rotation.x = 0.22;
@@ -1341,6 +1370,44 @@ export class Floor001TownWorld {
     this.teleportBeam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, 34, 32, 1, true), beamMat);
     this.teleportBeam.position.set(0, 17, 0);
     this.scene.add(this.teleportBeam);
+
+    // Rising Blue-White Digital SAO Teleport Energy Motes shimmering around the Gate Ring
+    const tpN = 140;
+    const tpSeeds = new Float32Array(tpN * 3);
+    for (let i = 0; i < tpN; i++) {
+      tpSeeds[i * 3] = Math.random() * Math.PI * 2;
+      tpSeeds[i * 3 + 1] = 1.6 + Math.random() * 4.0;
+      tpSeeds[i * 3 + 2] = Math.random();
+    }
+    const tpGeo = new THREE.BufferGeometry();
+    tpGeo.setAttribute('position', new THREE.BufferAttribute(tpSeeds, 3));
+    const tpMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: this.windTimeUniform },
+      vertexShader: /* glsl */ `
+        uniform float uTime;
+        varying float vA;
+        void main() {
+          float life = fract(uTime * 0.28 + position.z);
+          float ang = position.x + life * 1.4;
+          float r = position.y * (1.0 - life * 0.18);
+          vec3 p = vec3(cos(ang) * r, 0.25 + life * 9.5, sin(ang) * r);
+          vA = sin(life * 3.14159) * 0.85;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = clamp(22.0 / max(-mv.z, 1.0), 2.0, 6.5);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying float vA;
+        void main() {
+          vec2 c = abs(gl_PointCoord - 0.5);
+          float diamond = smoothstep(0.48, 0.22, c.x + c.y);
+          gl_FragColor = vec4(0.58, 0.94, 1.0, diamond * vA);
+        }
+      `
+    });
+    this.scene.add(new THREE.Points(tpGeo, tpMat));
   }
 
   _buildPlayerAndNpcs() {
@@ -1465,6 +1532,12 @@ export class Floor001TownWorld {
     this.player.yaw = t.yaw;
     this.camYaw = t.camYaw;
     this.camPitch = t.camPitch;
+    // Snap camera immediately to the chosen landmark vista so there is zero sluggish pan!
+    const snapX = t.x + Math.sin(t.camYaw) * Math.cos(t.camPitch) * this.camDist;
+    const snapY = this.player.y + 1.9 + Math.sin(t.camPitch) * this.camDist;
+    const snapZ = t.z + Math.cos(t.camYaw) * Math.cos(t.camPitch) * this.camDist;
+    this.camera.position.set(snapX, Math.max(0.8, snapY), snapZ);
+    this.camera.lookAt(t.x, this.player.y + 1.85, t.z);
     this.audio.playNpcPing();
     this.hud.showZoneBanner(t.title, t.sub);
   }
