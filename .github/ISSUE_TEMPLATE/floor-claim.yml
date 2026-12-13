@@ -1,0 +1,37 @@
+name: "🏰 認領樓層（Claim a Floor）"
+description: "認領艾恩葛朗特 1～100 層中的某一層，成為該層的層主（Floor Keeper）或共同建造者"
+title: "[Floor Claim] 認領第 XXX 層："
+labels: ["floor-claim"]
+body:
+  - type: input
+    id: floor_number
+    attributes:
+      label: 想認領的樓層編號（1–100）
+      placeholder: "例如：008 或 076"
+    validations:
+      required: true
+  - type: input
+    id: theme
+    attributes:
+      label: 暫定樓層主題與生態構想
+      placeholder: "例如：第 8 層 雲海風車高台 — 終年強風的梯田與空中吊橋迷宮"
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: 初步建設計畫（地圖 / 劇本 / Boss / 全感官環境 / 音樂）
+      description: 不必一次完美，簡述你的靈感與預計先完成哪些部分即可！
+      placeholder: |
+        - 主城與野外地形：
+        - 守層 Boss 概念：
+        - 最想呈現的五感環境體驗（風、氣味、聲音、材質）：
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: 共創確認
+      options:
+        - label: 我已確認此內容為非營利原創同人創作，不含任何官方拆包資源或未授權素材，並同意依 CC BY-SA 4.0 開源釋出。
+          required: true

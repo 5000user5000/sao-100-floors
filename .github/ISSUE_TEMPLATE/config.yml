@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 🗺️ 查看 100 層建設總索引（100-Floor Index）
+    url: https://github.com/waterdolphinkiller/sao-100-floors/blob/main/floors/INDEX.md
+    about: 認領樓層前，先看看哪些樓層尚未被認領！
+  - name: 📜 查看並修改開發路線圖（Editable Roadmap）
+    url: https://github.com/waterdolphinkiller/sao-100-floors/blob/main/ROADMAP.md
+    about: 本計畫的開發路線圖歡迎任何玩家提出改進意見。

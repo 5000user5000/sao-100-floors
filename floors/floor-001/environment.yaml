@@ -1,0 +1,63 @@
+# 第 1 層全感官環境規格（Floor 1 Sensory Environment Spec）
+floor: 1
+zone_id: "floor-001-town-and-plains"
+zone_name: "起點之鎮與翡翠草原"
+human_curator: "community-starter"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.2
+  air_density_kg_m3: 1.224
+
+climate:
+  base_temp_c:
+    day: 22.0
+    night: 13.5
+  humidity_percent: 55
+  wind:
+    dominant_direction: "S-SW"
+    speed_m_s_range: [1.8, 5.4]
+    gust_character: "掠過草原後帶著青草暖意的柔和微風；靠近外環雲崖時轉為冰涼強勁的高空氣流"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.72
+    - state: "passing_clouds"
+      probability: 0.20
+    - state: "gentle_shower"
+      probability: 0.08
+
+lighting:
+  sky_dome_ceiling_height_m: 420
+  sunlight_kelvin_noon: 5700
+  sunset_kelvin: 2800
+  night_ambient_source: "人工天幕星海與起點之鎮廣場的鍛鐵火盆暖光"
+  steel_castle_visibility: "白天幾乎融入藍天白雲；黃昏逆光或靠近邊界護欄時，可清晰看見上方第 2 層底盤的龐大鋼鐵陰影與外露鉚釘桁架"
+
+sensory_details:
+  olfactory_scents:
+    - source: "起點之鎮中央商業街"
+      intensity: 0.55
+      note: "新鮮黑麥麵包、燉肉湯氣、皮革護甲油與炭火混合的生活氣息"
+    - source: "翡翠草原"
+      intensity: 0.65
+      note: "踩碎嫩草的微甜汁液味與陽光曬暖的泥土芬芳"
+    - source: "第 1 層迷宮塔內部"
+      intensity: 0.70
+      note: "潮濕石苔、舊火把松脂煙味與淡淡的金屬鏽氣"
+  tactile_surfaces:
+    - material: "主城磨光青石板"
+      friction: 0.74
+      temperature_feel: "正午微暖，入夜後透出石材涼意"
+      footstep_feedback: "硬底皮靴踩踏時回彈紮實、聲響清脆"
+    - material: "翡翠草原草地"
+      friction: 0.62
+      temperature_feel: "柔軟微涼，清晨帶有露水濕意"
+      footstep_feedback: "鞋底略微下陷，奔跑時阻力適中"
+  soundscape_layers:
+    ambient_bed: "廣場噴泉水聲、遠處市集交談聲、風拂過城牆旗幟的獵獵聲"
+    midground_events:
+      - "鍛造街規律清亮的敲鐵聲"
+      - "黑鐵宮整點低沉悠遠的鐘聲"
+      - "草原遠方偶爾傳來的野豬低吼與群鳥掠空聲"
+    spatial_acoustics: "黑鐵宮大廳有宏大莊嚴的石柱長殘響；草原完全開闊，聲音隨風快速衰減"

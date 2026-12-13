@@ -1,0 +1,54 @@
+# 全感官環境規格模板（Sensory Environment Spec v0.1）
+# 專為未來的物理環境模擬與全感官潛行引擎設計
+floor: 0
+zone_id: "floor-000-main-town"
+zone_name: "區域名稱"
+human_curator: "@your-github-handle"
+ai_assisted: false
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.225
+
+climate:
+  base_temp_c:
+    day: 21.0
+    night: 12.5
+  humidity_percent: 58
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [2.0, 6.5]
+    gust_character: "穿過城牆縫隙時帶有輕微口哨聲的清涼陣風"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.65
+    - state: "light_rain"
+      probability: 0.25
+    - state: "high_altitude_mist"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2900
+  night_ambient_source: "人工星幕與城鎮鍛鐵路燈的暖橘微光"
+  steel_castle_visibility: "抬頭向東北角望去，雲層裂口中隱約可見上層的巨型金屬支撐桁架"
+
+sensory_details:
+  olfactory_scents:
+    - source: "石板街麵包坊"
+      intensity: 0.6
+      note: "剛出爐的黑麥麵包與微焦奶油香"
+    - source: "外緣雲海"
+      intensity: 0.3
+      note: "高空潮濕、帶著淡淡臭氧與金屬冷意的空氣"
+  tactile_surfaces:
+    - material: "磨損花崗岩地磚"
+      friction: 0.72
+      temperature_feel: "正午微溫，入夜後迅速轉涼"
+      footstep_feedback: "清脆堅硬，雨後略滑"
+  soundscape_layers:
+    ambient_bed: "遠處城鎮市集的低沉人聲與風拂旗幟聲"
+    midground_events: ["鐵匠鋪節奏穩定的打鐵聲", "石橋下溪水拍擊聲"]
+    spatial_acoustics: "街道狹窄處有輕微石牆回音，廣場中央開闊無明顯殘響"

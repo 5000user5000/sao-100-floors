@@ -1,0 +1,101 @@
+# ⚔️ SAO 100 Floors — 刀劍神域 100 層開源共創計畫
+
+> **「必須是真的飛上去的鋼鐵之城。」**
+> —— 在真正的全感官潛行與環境模擬硬體誕生之前，先用全球玩家與 AI 的力量，把艾恩葛朗特 100 層的靈魂與血肉完整建造出來。
+
+[中文主頁](./README.md) | [English README](./README.en.md) | [開發計畫（歡迎修改）](./ROADMAP.md) | [100 層建設總表](./floors/INDEX.md) | [貢獻指南](./CONTRIBUTING.md) | [AI 共創規範](./AI_COLLABORATION.md)
+
+---
+
+## 🏰 計畫願景（Why This Exists）
+
+如果只是做一款傳統鍵鼠或普通 VR 網遊，就失去了茅場晶彥當年仰望天空時所追尋的意義——**沒有真實的感知與物理環境模擬，就不是真正的鋼鐵之城。**
+
+全感官腦機介面（FullDive）與即時高擬真環境模擬仍是前沿硬體與底層技術難題；但今天 AI（大語言模型、生圖、3D 資產、音樂生成、結構化知識庫）已經極其強大。這意味著全球玩家**現在就可以先完成所有「非硬體瓶頸」的世界資產與系統規格**：
+
+| 模組 | 我們現在就要建造的內容 | 對應目錄 |
+| :--- | :--- | :--- |
+| 📜 **劇本與世界觀** | 主線事件、攻略組戰役、支線任務、公會歷史、日常事件與時間線 | [`floors/`](./floors/) / [`lore/`](./lore/) |
+| 🧑‍🎨 **人物與 NPC** | 攻略組、生活玩家、鐵匠/情報商、原創同人角色與 AI NPC 人格卡 | [`systems/characters/`](./systems/characters/) |
+| 👹 **Boss 與生態** | 1～100 層守層 Boss 機制、階段轉換、弱點、LA 掉落、野外生態鏈 | [`systems/bosses/`](./systems/bosses/) |
+| ⚔️ **技能體系** | 無魔法設定下的劍技（Sword Skills）、武器熟練度、鍛造/料理/採集等生活技能 | [`systems/skills/`](./systems/skills/) |
+| 🗺️ **地圖與建築** | 每層直徑與空間比例、主城、迷宮區、野外地形、隱藏區域與空間拓撲 | [`floors/`](./floors/) |
+| 🌦️ **全感官環境規格** | **面向未來的核心！** 每層的風向、氣溫、濕度、重力、氣味、材質觸感、晝夜光照與聲景參數 | [`floors/`](./floors/) |
+| 🎵 **音樂與聲景** | 城鎮 BGM、迷宮氛圍、Boss 戰編曲規格、開源音訊/MIDI 與 AI 生成提示詞 | [`audio/`](./audio/) |
+
+**我們的目標不是寫一堆散落的同人小說，而是打造一座「人類可讀、AI 可解析、未來引擎可直接載入」的開源百層世界數據庫。**
+
+---
+
+## 🔓 開放治理：開發計畫大家都可以改！
+
+這個倉庫不屬於任何單一作者，**連同開發路線圖本身也是開源的**：
+
+1. **想修改開發計畫或架構？** 直接編輯 [`ROADMAP.md`](./ROADMAP.md) 提交 PR，或在 [`rfcs/`](./rfcs/) 發起一份 RFC 提案，由社群公開討論與決議。
+2. **想認領某一層（成為層主 / Floor Keeper）？** 查看 [`floors/INDEX.md`](./floors/INDEX.md)，挑選尚未完工的樓層，開啟「認領樓層」Issue 即可開始建造！
+3. **只想貢獻單一靈感？** 哪怕只是一個 Boss 招式、一首城鎮配樂、一個支線劇本、一段環境氣味描述，都可以直接按照 [`templates/`](./templates/) 提交 PR。
+4. **歡迎人類 × AI 協作！** 你完全可以用 AI 輔助發想、繪製概念圖、編曲、校對設定，但請遵守 [`AI_COLLABORATION.md`](./AI_COLLABORATION.md) 確保品質與世界觀一致。
+
+---
+
+## 📂 倉庫結構
+
+```text
+sao-100-floors/
+├── README.md                 # 中文主頁（本文件）
+├── README.en.md              # English overview for global contributors
+├── ROADMAP.md                # 活文檔：可由社群 PR 修改的開發計畫
+├── CONTRIBUTING.md           # 參與方式、PR 規範、層主制度
+├── AI_COLLABORATION.md       # AI 輔助共創與品質把關指南
+├── rfcs/                     # 重大架構與路線圖修改提案（RFC）
+├── floors/                   # 1～100 層核心內容（每層獨立資料夾）
+│   ├── INDEX.md              # 100 層進度總覽與認領表
+│   └── floor-001/            # 第 1 層示範樣板（起點之鎮 & 狗頭人領主）
+├── systems/                  # 跨樓層通用系統規格
+│   ├── skills/               # 劍技與生活技能規範
+│   ├── bosses/               # Boss 設計標準與難度曲線
+│   └── characters/           # 人物與 AI NPC 人格卡規範
+├── lore/                     # 世界觀總綱、時間線與「鋼鐵之城」設計憲章
+├── audio/                    # 音樂風格總綱、各層 BGM 清單與聲景規範
+├── templates/                # 開箱即用的標準模板（樓層/劇本/Boss/角色/技能/環境/音樂）
+└── scripts/                  # 自動化校驗工具（Python）
+```
+
+---
+
+## 🚀 5 分鐘加入建造
+
+```bash
+# 1. Fork 並 Clone 倉庫
+git clone https://github.com/waterdolphinkiller/sao-100-floors.git
+cd sao-100-floors
+
+# 2. 查看 100 層總表，選一個你想建設的樓層或系統
+# 參考 floors/floor-001/ 示範樣板與 templates/ 模板
+
+# 3. 執行本地格式檢查
+python scripts/validate_floors.py
+
+# 4. 提交 Pull Request，讓全球玩家一起 Review！
+```
+
+---
+
+## ⚖️ 非營利同人免責聲明（Disclaimer）
+
+本專案為**非官方、完全非營利的開源同人世界觀共創計畫**，不進行任何商業變現、收費或付費牆機制。
+
+- 《刀劍神域（Sword Art Online / SAO）》原作、相關商標與官方設定版權歸原作者**川原礫**、**KADOKAWA / ASCII Media Works** 及 **SAO Project** 所有。
+- 本倉庫嚴禁上傳任何官方遊戲拆包資產、動畫截圖/影片、商業原聲帶（OST）或未經授權的第三方付費素材。
+- 所有社群貢獻之原創劇本、數值規格、環境參數、原創美術與原創音樂，僅作同人交流、研究與開源共創用途。
+
+---
+
+## 📜 雙重開源協議（Dual License）
+
+為了保護社群心血不被閉源商業公司白嫖，同時讓技術工具自由流通，本倉庫採用雙重協議：
+
+- **世界觀、劇本、角色、Boss、地圖、環境規格、美術與音樂資產**：採用 [**CC BY-SA 4.0**](./LICENSE-CONTENT)（署名-相同方式分享 4.0 國際）。衍生作品必須標註出處並以相同協議開源。
+- **程式碼、資料 Schema、校驗腳本與工具**：採用 [**MIT License**](./LICENSE-CODE)。
+
+詳見 [`LICENSE`](./LICENSE)。

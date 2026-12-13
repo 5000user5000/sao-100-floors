@@ -1,0 +1,24 @@
+name: "🗺️ 修改開發計畫 / 架構提案（Roadmap & RFC）"
+description: "對開發路線圖（ROADMAP.md）、目錄結構、環境 Schema 或治理規則提出修改建議"
+title: "[RFC] 建議調整："
+labels: ["rfc", "roadmap"]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: 為什麼要修改目前的開發計畫或規則？
+      placeholder: 說明你觀察到的問題，或能讓全球玩家更好協作的新想法。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你的具體修改方案
+      placeholder: 具體想修改 ROADMAP.md 或核心架構的哪一部分？
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 其他備選方案或開放討論點（選填）
+      placeholder: 有哪些需要社群投票或進一步討論的細節？

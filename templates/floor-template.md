@@ -1,0 +1,46 @@
+---
+floor: 0
+name_zh: "第 X 層：樓層名稱"
+name_en: "Floor X: Floor Name"
+status: "draft" # open | claimed | draft | review | complete
+floor_keeper: "@your-github-handle"
+canon_anchor: false # true 代表原著已有核心設定，false 代表社群自由原創
+diameter_km: 8.5
+recommended_level: "10-14"
+biome: "生態類型（如：高地草原 / 霧氣運河城 / 火山黑曜石礦區）"
+ai_assisted: false
+ai_role: ""
+---
+
+# 第 X 層：樓層名稱（Floor X）
+
+> 一句話概括玩家踏出轉移門時最震撼的第一眼印象。
+
+## 1. 空間結構與地圖拓撲（Map & Spatial Layout）
+
+- **轉移門主城**：名稱、建築風格、功能定位
+- **周邊村莊 / 據點**：至少 1～2 個特色聚落
+- **野外區域**：地形起伏、資源點、危險生態區
+- **迷宮區（Labyrinth）**：通往上一層的迷宮塔結構與解謎/機關特色
+- **隱藏區域**：可選的秘密洞窟、空中棧道或鋼鐵骨架夾層
+
+```text
+[主城] ──(大道)──> [衛星村莊] ──(險徑)──> [迷宮區入口] ──> [Boss 房]
+   │
+   └──(小徑)──> [野外生態區 / 隱藏地點]
+```
+
+## 2. 核心劇本與事件（Main Arc & Quests）
+- **攻略主線**：該層攻略組面臨的核心難題（地形、機制、情報戰或資源短缺）
+- **代表支線**：列出 2～3 個具故事張力的支線任務（可拆分到 `quests/` 目錄）
+
+## 3. 關鍵人物與 NPC（Characters）
+- 連結或簡述該層代表性 NPC、商人、原創攻略組/生活玩家角色
+
+## 4. 怪物生態與守層 Boss（Ecosystem & Floor Boss）
+- **野外生態鏈**：低階怪 → 中階群居怪 → 菁英怪（說明彼此的覓食/領地關係）
+- **守層 Boss**：簡述並連結至同資料夾下的 [`boss.md`](./boss.md)
+
+## 5. 全感官環境與音樂（Sensory Environment & Audio）
+- 環境物理與五感規格：見 [`environment.yaml`](./environment.yaml)
+- 城鎮／野外／迷宮／Boss 音樂規格：見 [`audio.md`](./audio.md)

@@ -1,0 +1,42 @@
+name: "✨ 單一模組投稿（劇本 / 角色 / Boss / 技能 / 音樂）"
+description: "提交某個樓層或全系統的單點創意提案（不熟悉 Git PR 也可以先在這裡發起！）"
+title: "[Content] 投稿："
+labels: ["content-proposal"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: 內容類別
+      options:
+        - "📜 劇本與支線任務"
+        - "🧑‍🎨 人物與 AI NPC"
+        - "👹 Boss 與怪物生態"
+        - "⚔️ 劍技與生活技能"
+        - "🗺️ 地圖與空間設計"
+        - "🌦️ 全感官環境參數"
+        - "🎵 音樂與聲景"
+    validations:
+      required: true
+  - type: input
+    id: target_floor
+    attributes:
+      label: 關聯樓層（跨層請填 Global）
+      placeholder: "例如：Floor 001 / Floor 022 / Global"
+    validations:
+      required: true
+  - type: textarea
+    id: content
+    attributes:
+      label: 創意內容詳述
+      description: 可以直接貼上你的設計稿，維護者或其他貢獻者會協助整理成標準檔案並標註你的署名！
+    validations:
+      required: true
+  - type: dropdown
+    id: ai_used
+    attributes:
+      label: 是否使用 AI 輔助創作？
+      options:
+        - "純人類原創"
+        - "人類主導 + AI 輔助潤色/補全（已人工審校）"
+    validations:
+      required: true
