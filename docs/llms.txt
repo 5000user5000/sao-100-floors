@@ -4,7 +4,8 @@
 
 ## Core Observatory & Documentation
 
-- [SAO 100 Floors 3D Observatory & 100-Floor Atlas](https://waterdolphinkiller.github.io/sao-100-floors/): Interactive Three.js 3D floating castle observatory, live 100-floor progress atlas, governance policy, and builder monument.
+- [SAO 100 Floors 3D Observatory (Traditional Chinese)](https://waterdolphinkiller.github.io/sao-100-floors/): Interactive Three.js 3D floating castle observatory, live 100-floor progress atlas, governance policy, and builder monument.
+- [SAO 100 Floors 3D Observatory (English)](https://waterdolphinkiller.github.io/sao-100-floors/en/): Full English edition of the 3D observatory, 100-floor atlas, lore conflict governance, and contribution portal.
 - [Markdown Companion of Home Page](https://waterdolphinkiller.github.io/sao-100-floors/index.md): Clean text-first Markdown mirror for LLM agents and search crawlers.
 - [GitHub Repository (Primary Source)](https://github.com/waterdolphinkiller/sao-100-floors): Open-source repository hosting all floor dossiers, templates, validators, and pull requests.
 

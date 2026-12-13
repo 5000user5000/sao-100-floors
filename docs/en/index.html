@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en" data-base="..">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAO 100 Floors — Open-Source Aincrad 100-Floor Floating Castle Archive</title>
+  <meta name="description" content="It has to be a real floating castle of steel. SAO 100 Floors is a global open-source, non-commercial fan worldbuilding database crafting all 100 floors of Aincrad: quests, AI NPCs, boss mechanics, magic-free sword skills, spatial maps, full-sensory environment specs, and original music." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="theme-color" content="#08090B" />
+
+  <!-- 2026 Canonical, Bilingual hreflang, LLM Discovery & Markdown Companion -->
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/en/" />
+  <link rel="alternate" hreflang="en" href="https://waterdolphinkiller.github.io/sao-100-floors/en/" />
+  <link rel="alternate" hreflang="zh-Hant" href="https://waterdolphinkiller.github.io/sao-100-floors/" />
+  <link rel="alternate" hreflang="x-default" href="https://waterdolphinkiller.github.io/sao-100-floors/" />
+  <link rel="describedby" href="https://waterdolphinkiller.github.io/sao-100-floors/llms.txt" />
+  <link rel="alternate" type="text/markdown" href="https://waterdolphinkiller.github.io/sao-100-floors/index.md" title="Markdown Companion" />
+
+  <!-- Open Graph & Social Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="zh_TW" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/en/" />
+  <meta property="og:title" content="SAO 100 Floors — Open-Source Aincrad 100-Floor Co-Creation Project" />
+  <meta property="og:description" content="Before true FullDive sensory hardware arrives, global fans and AI collaborate to build all 100 floors of the Floating Castle of Steel under CC BY-SA 4.0 and MIT." />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="640" />
+  <meta property="og:image:alt" content="SAO 100 Floors — Open-Source Floating Castle of Steel Visual Banner" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="SAO 100 Floors — Open-Source Floating Castle of 100 Floors" />
+  <meta name="twitter:description" content="Interactive Three.js 3D observatory & open-source Aincrad 100-floor worldbuilding archive (CC BY-SA 4.0 + MIT)." />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+
+  <!-- 2026 Unified @graph JSON-LD (English) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#website",
+        "url": "https://waterdolphinkiller.github.io/sao-100-floors/",
+        "name": "SAO 100 Floors — Open-Source Aincrad Co-Creation Archive",
+        "inLanguage": ["en", "zh-Hant"],
+        "publisher": { "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org" }
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org",
+        "name": "SAO 100 Floors Community",
+        "url": "https://github.com/waterdolphinkiller/sao-100-floors",
+        "sameAs": ["https://github.com/waterdolphinkiller/sao-100-floors"]
+      },
+      {
+        "@type": "WebPage",
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/en/#webpage",
+        "url": "https://waterdolphinkiller.github.io/sao-100-floors/en/",
+        "name": "SAO 100 Floors — Interactive 3D Floating Castle Observatory & Atlas",
+        "description": "Interactive Three.js 3D Floating Castle of Steel observatory, live 100-floor progress atlas, 4-tier lore conflict governance, and Monument of Builders.",
+        "inLanguage": "en",
+        "isPartOf": { "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#website" },
+        "primaryImageOfPage": {
+          "@type": "ImageObject",
+          "url": "https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg",
+          "width": 1280,
+          "height": 640
+        },
+        "dateModified": "2026-12-13"
+      },
+      {
+        "@type": "SoftwareSourceCode",
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#repo",
+        "name": "sao-100-floors",
+        "codeRepository": "https://github.com/waterdolphinkiller/sao-100-floors",
+        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "programmingLanguage": ["Markdown", "YAML", "Python", "JavaScript"],
+        "description": "Open-source fan-made Aincrad 100-floor worldbuilding archive with machine-readable sensory environment specs, boss mechanics, sword skills, and Three.js observatory."
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://waterdolphinkiller.github.io/sao-100-floors/en/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is SAO 100 Floors turning index.html into a browser mini-game?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. The core philosophy of SAO 100 Floors is decoupling structured world specifications and full-sensory environment blueprints from rendering hardware. This site serves as a 3D architectural observatory and live 100-floor co-creation atlas so every floor can later load into Unreal, Godot, XR, or future sensory simulation engines."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How can global fans and creators contribute to the 100 floors?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Pick any open floor from the 100-floor atlas — including the completely uncharted Floors 76 through 99 — and open a Floor Claim issue on GitHub to become its Floor Keeper, or submit individual quests, AI NPC cards, boss designs, sensory YAML specs, or original audio briefs."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How are lore edits and creative conflicts resolved?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "A transparent 4-tier Lore Edit & Conflict Policy governs every change: Tier 1 polish merges directly with author notification; Tier 2 compatible expansions ping the Floor Keeper with a 7-day anti-stall timeout; Tier 3 core rewrites respect original author veto with a parallel rumors/ archive for alternate tales; Tier 4 charter or roadmap changes go through a 72-hour public RFC."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What recognition do contributors receive?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Every merged pull request engraves your GitHub handle onto the Monument of Builders and unlocks a NerveGear-style SVG Player Card for your GitHub profile. Floor Keepers gain permanent floor credit and resident NPC cameo rights, while the contributor who finishes a floor's final missing spec earns its unique Last Attack Bonus honor."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+
+  <header class="topbar" id="topbar">
+    <a class="brand" href="#top" aria-label="SAO 100 Floors Home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-text">SAO 100 FLOORS</span>
+    </a>
+    <nav class="nav" aria-label="Primary Navigation">
+      <a class="nav-link" href="#architecture">Architecture</a>
+      <a class="nav-link" href="#atlas">100-Floor Atlas</a>
+      <a class="nav-link" href="#governance">Governance</a>
+      <a class="nav-link" href="#faq">FAQ</a>
+      <div class="lang-switch" role="group" aria-label="Language Switcher">
+        <a href="../" lang="zh-Hant" hreflang="zh-Hant">繁中</a>
+        <a href="./" class="active" aria-current="page">EN</a>
+      </div>
+      <a class="nav-cta" href="https://github.com/waterdolphinkiller/sao-100-floors" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-label="Interactive 3D Aincrad Observatory">
+      <div class="hero-frame-line top-left" aria-hidden="true"></div>
+      <div class="hero-frame-line top-right" aria-hidden="true"></div>
+
+      <div id="aincrad-canvas-wrap">
+        <canvas id="aincrad-canvas" aria-label="Interactive Three.js 3D Floating Castle of Steel"></canvas>
+      </div>
+
+      <div class="hero-content">
+        <div class="eyebrow">AINCRAD OPEN-SOURCE ARCHIVE · 2026</div>
+        <h1>
+          It Must Be a Real<br />Floating Castle of Steel.
+          <span class="en-sub">100 Floors · Global Open-Source Co-Creation</span>
+        </h1>
+        <p class="hero-lead">
+          Before true FullDive sensory hardware arrives, global fans and AI collaborate to craft the soul of all 100 floors — machine-readable quests, AI NPCs, boss mechanics, magic-free sword skills, spatial topology, full-sensory physics parameters, and original music.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn-ivory" href="#atlas">Explore 100-Floor Atlas ↓</a>
+          <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml" target="_blank" rel="noopener">Claim a Floor ↗</a>
+        </div>
+
+        <div class="hero-metrics" aria-label="Live Progress Metrics">
+          <div>
+            <div class="metric-val" id="hero-lit">01 / 100</div>
+            <div class="metric-label">Floors Illuminated</div>
+          </div>
+          <div>
+            <div class="metric-val" id="hero-upper">24</div>
+            <div class="metric-label">Uncharted F76–F99</div>
+          </div>
+          <div>
+            <div class="metric-val" id="hero-builders">01</div>
+            <div class="metric-label">Monument Builders</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="scene-hud">
+        <div class="hover-telemetry" id="scene-telemetry">
+          <div class="t-code" id="t-code">FLOOR 001 · Ø 10.00 KM</div>
+          <div class="t-name" id="t-name">Town of Beginnings &amp; Emerald Plains</div>
+          <div class="t-hint">Drag to orbit above the cloud sea · Click any tier to inspect</div>
+        </div>
+        <div class="cam-controls" role="group" aria-label="3D Observatory Camera Presets">
+          <button class="cam-btn active" data-cam="overview">Overview</button>
+          <button class="cam-btn" data-cam="base">F001 Base</button>
+          <button class="cam-btn" data-cam="summit">F100 Ruby Palace</button>
+          <button class="cam-btn" id="btn-wireframe" data-wire="toggle">Blueprint Mode</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="architecture">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div>
+            <div class="section-num">01 / ARCHITECTURAL MANIFESTO</div>
+            <h2>Build the World Specs First.<br />Decouple From Hardware.</h2>
+          </div>
+          <p>
+            Reducing 100 floors into a disposable browser clicker misses the awe of Kayaba's floating steel castle. This page is an <strong>architectural observatory and living archive</strong>: structured Markdown, YAML, and sensory environment schemas designed so future Unreal, Godot, XR, or neural world engines can load Aincrad directly.
+          </p>
+        </div>
+
+        <div class="modules-grid reveal">
+          <article class="module-cell">
+            <div class="module-idx">MODULE 01</div>
+            <h3>Stories &amp; Quests</h3>
+            <p>Frontline clearing arcs, guild diplomacy, daily-life chronicles, and branching side quests across all 100 tiers.</p>
+            <a class="module-path" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/templates/quest-template.md" target="_blank" rel="noopener">templates/quest-template.md ↗</a>
+          </article>
+          <article class="module-cell">
+            <div class="module-idx">MODULE 02</div>
+            <h3>Characters &amp; AI NPC Cards</h3>
+            <p>Original players and system residents paired with scoped YAML persona cards and daily routines for autonomous simulation.</p>
+            <a class="module-path" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/systems/characters" target="_blank" rel="noopener">systems/characters/ ↗</a>
+          </article>
+          <article class="module-cell">
+            <div class="module-idx">MODULE 03</div>
+            <h3>Bosses &amp; Ecosystems</h3>
+            <p>Multi-phase HP bars, lethal information-gap twists, Switch team tactics, Last Attack bonuses, and field food chains.</p>
+            <a class="module-path" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/systems/bosses" target="_blank" rel="noopener">systems/bosses/ ↗</a>
+          </article>
+          <article class="module-cell">
+            <div class="module-idx">MODULE 04</div>
+            <h3>Magic-Free Sword Skills</h3>
+            <p>Strictly magic-free martial design: pre-motion poses, blade trajectories, post-motion delay windows, and life skills.</p>
+            <a class="module-path" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/systems/skills" target="_blank" rel="noopener">systems/skills/ ↗</a>
+          </article>
+          <article class="module-cell">
+            <div class="module-idx">MODULE 05</div>
+            <h3>Spatial Maps &amp; Scaling</h3>
+            <p>Conical steel geometry tapering from Floor 1's 10.0 km base to Floor 100's 1.0 km Ruby Palace summit.</p>
+            <a class="module-path" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/floors/INDEX.md" target="_blank" rel="noopener">floors/INDEX.md ↗</a>
+          </article>
+          <article class="module-cell">
+            <div class="module-idx">MODULE 06 · CORE</div>
+            <h3>Full-Sensory Environment Specs</h3>
+            <p>Gravity, barometric pressure, wind gusts, ambient scents, stone friction, and acoustics encoded in <code>environment.yaml</code>.</p>
+            <a class="module-path" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/floors/floor-001/environment.yaml" target="_blank" rel="noopener">floor-001/environment.yaml ↗</a>
+          </article>
+          <article class="module-cell">
+            <div class="module-idx">MODULE 07</div>
+            <h3>Original Music &amp; Soundscapes</h3>
+            <p>Original orchestration briefs, BPM/key specs, open MIDI scores, and CC BY-SA 4.0 ambient soundscape plans.</p>
+            <a class="module-path" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/audio" target="_blank" rel="noopener">audio/README.md ↗</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="atlas">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div>
+            <div class="section-num">02 / LIVE 100-FLOOR ATLAS</div>
+            <h2>Live 100-Floor Elevation<br />&amp; Claim Registry.</h2>
+          </div>
+          <p>
+            Synchronized directly with the 3D observatory above. Every merged floor PR illuminates its corresponding tier. Because the original story ended on Floor 75, <strong>Floors 76 through 99 are an open frontier waiting for global Floor Keepers.</strong>
+          </p>
+        </div>
+
+        <div class="atlas-toolbar reveal">
+          <div class="filter-group" role="tablist" aria-label="Floor Filters">
+            <button class="filter-btn active" data-filter="all">All 100 Floors</button>
+            <button class="filter-btn" data-filter="lit">Illuminated</button>
+            <button class="filter-btn" data-filter="canon">Canon Anchors</button>
+            <button class="filter-btn" data-filter="upper">F76–F99 Uncharted</button>
+            <button class="filter-btn" data-filter="open">Open to Claim</button>
+          </div>
+          <input class="atlas-search" id="atlas-search" type="search" placeholder="Search floor number or name (e.g. 1, 22, 76)..." aria-label="Search floors" />
+        </div>
+
+        <div class="atlas-grid reveal">
+          <div class="elevation-frame">
+            <div class="elevation-legend">
+              <span>ELEVATION CROSS-SECTION · F100 → F001</span>
+              <div class="legend-items">
+                <span><i class="swatch complete"></i>Complete</span>
+                <span><i class="swatch draft"></i>In Progress</span>
+                <span><i class="swatch ruby"></i>F100 Ruby Palace</span>
+                <span><i class="swatch open"></i>Open</span>
+              </div>
+            </div>
+            <div class="tower-elevation" id="tower-elevation" role="list" aria-label="100-Floor Elevation List">
+              <noscript>Enable JavaScript to browse the interactive 100-floor elevation, or view floors/INDEX.md on GitHub.</noscript>
+            </div>
+          </div>
+
+          <aside class="dossier" aria-live="polite">
+            <div class="dossier-code" id="d-code">FLOOR 001 // Ø 10.00 KM</div>
+            <h3 id="d-title">Floor 1: Town of Beginnings &amp; Emerald Plains</h3>
+            <div class="dossier-tags" id="d-tags">
+              <span class="tag accent">In Progress</span>
+              <span class="tag">⭐ Canon Anchor</span>
+            </div>
+            <dl class="spec-dl" id="d-meta">
+              <div class="spec-row"><dt>Floor Index</dt><dd>Floor 001</dd></div>
+              <div class="spec-row"><dt>Diameter &amp; Area</dt><dd>10.00 km · ~78.5 km²</dd></div>
+              <div class="spec-row"><dt>Floor Keeper</dt><dd>Community Maintained</dd></div>
+            </dl>
+            <p class="dossier-note" id="d-note">
+              Starter reference tier featuring the Town of Beginnings, Black Iron Palace, Illfang the Kobold Lord boss spec, full-sensory environment.yaml, and original music brief.
+            </p>
+            <div class="dossier-actions" id="d-actions">
+              <a class="btn-ivory" href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-001" target="_blank" rel="noopener">Inspect Floor 1 Specs ↗</a>
+              <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/lore/CONFLICT_AND_EDIT_POLICY.md" target="_blank" rel="noopener">Lore Edit Policy</a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="governance">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div>
+            <div class="section-num">03 / GOVERNANCE &amp; MONUMENT</div>
+            <h2>Editable Roadmap.<br />Fair Lore Governance.</h2>
+          </div>
+          <p>
+            Great collaborative worlds balance author ownership with community continuity. Our 4-tier Lore Edit &amp; Conflict Policy clarifies exactly when others can expand or revise existing lore — plus a parallel <code>rumors/</code> outlet so brilliant alternate legends are never lost.
+          </p>
+        </div>
+
+        <div class="gov-grid reveal">
+          <div class="gov-card">
+            <div class="gov-tier">TIER 01 · POLISH</div>
+            <h3>Clean Polish</h3>
+            <p>Typos, YAML formatting, and translations merge swiftly upon maintainer review with an <code>@author</code> notice.</p>
+          </div>
+          <div class="gov-card">
+            <div class="gov-tier">TIER 02 · EXPANSION</div>
+            <h3>Compatible Lore</h3>
+            <p>New shops, side quests, and cross-floor NPC cameos ping the Floor Keeper, with a 7-day anti-stall fallback.</p>
+          </div>
+          <div class="gov-card">
+            <div class="gov-tier">TIER 03 · REVISION</div>
+            <h3>Core Rewrites</h3>
+            <p>Respects original author veto by default, except for charter violations or 30-day inactivity RFC handoffs — or parallel <code>rumors/</code>.</p>
+          </div>
+          <div class="gov-card">
+            <div class="gov-tier">TIER 04 · CHARTER</div>
+            <h3>Roadmap &amp; Charter</h3>
+            <p>Changes to <code>ROADMAP.md</code> or core world laws go through a 72-hour public RFC under <code>rfcs/</code>.</p>
+          </div>
+        </div>
+
+        <div class="monument-box reveal">
+          <div>
+            <div class="section-num">MONUMENT OF BUILDERS // HONORS &amp; CARDS</div>
+            <h3 style="font-family:'Cormorant Garamond',serif;font-size:28px;margin-bottom:14px;">Floor Keeper Credit, Last Attack Bonus &amp; SVG Player Cards</h3>
+            <p style="font-size:14.5px;color:var(--ink-stone);margin-bottom:22px;">
+              Merge your first PR to engrave your handle on the Monument of Builders and generate an embeddable NerveGear SVG Player Card for your GitHub profile. Complete a floor's final missing spec to claim its unique <strong>Last Attack Bonus</strong> honor.
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+              <a class="btn-ivory" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/MONUMENT_OF_BUILDERS.md" target="_blank" rel="noopener">View Monument ↗</a>
+              <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/docs/REWARDS.md" target="_blank" rel="noopener">Rewards &amp; Cards Guide</a>
+            </div>
+          </div>
+          <div class="builders-cards" id="builders-cards">
+            <a href="https://github.com/waterdolphinkiller" target="_blank" rel="noopener">
+              <img src="../cards/waterdolphinkiller.svg" alt="SAO 100 Floors Builder Card for @waterdolphinkiller" width="560" height="210" loading="lazy" />
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="faq">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div>
+            <div class="section-num">04 / FREQUENTLY ASKED QUESTIONS</div>
+            <h2>Core Questions About<br />the Floating Castle.</h2>
+          </div>
+          <p>Everything you need to know about architecture, contribution paths, lore governance, and builder honors.</p>
+        </div>
+
+        <div class="faq-list reveal">
+          <details class="faq-item" open>
+            <summary>Is SAO 100 Floors turning index.html into a browser mini-game?</summary>
+            <div class="faq-body">
+              No. The core philosophy of SAO 100 Floors is decoupling structured world specifications and full-sensory environment blueprints from rendering hardware. This site serves as a <strong>3D architectural observatory and live 100-floor co-creation atlas</strong> so every floor can later load into Unreal, Godot, XR, or future sensory simulation engines.
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>How can global fans and creators contribute to the 100 floors?</summary>
+            <div class="faq-body">
+              Pick any open floor from the 100-floor atlas — including the completely uncharted Floors 76 through 99 — and open a Floor Claim issue on GitHub to become its Floor Keeper, or submit individual quests, AI NPC cards, boss designs, sensory YAML specs, or original audio briefs. English PRs and translations are warmly welcomed.
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>How are lore edits and creative conflicts resolved?</summary>
+            <div class="faq-body">
+              A transparent 4-tier Lore Edit &amp; Conflict Policy governs every change: Tier 1 polish merges directly with author notification; Tier 2 compatible expansions ping the Floor Keeper with a 7-day anti-stall timeout; Tier 3 core rewrites respect original author veto with a parallel <code>rumors/</code> archive for alternate tales; Tier 4 charter or roadmap changes go through a 72-hour public RFC.
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>What recognition do contributors receive?</summary>
+            <div class="faq-body">
+              Every merged pull request engraves your GitHub handle onto the Monument of Builders and unlocks a NerveGear-style SVG Player Card for your GitHub profile. Floor Keepers gain permanent floor credit and resident NPC cameo rights, while the contributor who finishes a floor's final missing spec earns its unique <strong>Last Attack Bonus</strong> honor.
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <div>
+        <strong style="color:var(--ink-ivory);font-weight:600;">SAO 100 Floors</strong> — Unofficial, strictly non-commercial open-source fan worldbuilding archive.<br />
+        Sword Art Online trademarks belong to Reki Kawahara / KADOKAWA / SAO Project. Community content is licensed CC BY-SA 4.0; code is MIT.
+      </div>
+      <div class="footer-links">
+        <a href="../">繁體中文</a>
+        <a href="https://github.com/waterdolphinkiller/sao-100-floors" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/waterdolphinkiller/sao-100-floors/discussions" target="_blank" rel="noopener">Discussions</a>
+        <a href="../llms.txt">llms.txt</a>
+        <a href="../index.md">index.md</a>
+        <a href="../sitemap.xml">sitemap.xml</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="../app.js"></script>
+</body>
+</html>
