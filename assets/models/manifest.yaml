@@ -1,0 +1,170 @@
+# SAO 100 Floors — Global Shared 3D Asset & PBR Registry
+# Machine-readable catalog of all open-source 3D models (.glb), CC0 photogrammetry PBR suites,
+# HDRI environments, and shared Three.js utilities available for Floors 001–100 demos.
+#
+# Tip for Floor Demo builders (docs/demos/floor-XXX/):
+# Reference these assets via relative paths (e.g., ../floor-001/models/player_swordsman.glb)
+# instead of duplicating binary files!
+
+schema_version: "1.0"
+updated_at: "2026-12-14"
+base_pages_url: "https://waterdolphinkiller.github.io/sao-100-floors"
+optimization_pipeline: "gltf-transform (1024px WebP PBR + UV-locked simplify + EXT_meshopt_compression)"
+
+shared_engine_modules:
+  - id: glb_rig_loader
+    path: "docs/demos/floor-001/glb-rig-loader.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/glb-rig-loader.js"
+    license: "MIT"
+    description: "Smart GLB loader with MeshoptDecoder + GPU 9-bone procedural auto-skinning (converts static A-pose humanoid .glb into animated SkinnedMesh with RightHandSocket & BackSocket)."
+  - id: sao_vfx
+    path: "docs/sao-vfx.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/sao-vfx.js"
+    license: "MIT"
+    description: "Signature SAO optical VFX: Polygon Shatter click bursts, Aincrad Double-Diamond Color Cursor, and horizontal light-beam system toast."
+  - id: link_start_sequence
+    path: "docs/demos/floor-001/link-start-sequence.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/link-start-sequence.js"
+    license: "MIT"
+    description: "Canon Episode 1 Pure-White Optical Void 'LINK START!' 3D sequence (5-sense calibration, NerveGear login glass panel, hyper-dive warp + automatic 2D Canvas fallback)."
+
+characters_and_monsters:
+  - id: player_swordsman
+    name: "黑衣劍士・桐人（Kirito — 玩家主角）"
+    path: "docs/demos/floor-001/models/player_swordsman.glb"
+    relative_from_demo: "../floor-001/models/player_swordsman.glb"
+    size_kb: 1447
+    target_height_m: 1.74
+    role: "player"
+    textures: "360° native PBR WebP (Albedo + Normal + MetallicRoughness)"
+    compression: "EXT_meshopt_compression"
+    license: "CC BY-SA 4.0 (original non-commercial fan creation)"
+    floors_usable: ["001-100"]
+
+  - id: ally_rapier_fencer
+    name: "細劍攻略夥伴・亞絲娜（Asuna — 隊友／NPC）"
+    path: "docs/demos/floor-001/models/ally_rapier_fencer.glb"
+    relative_from_demo: "../floor-001/models/ally_rapier_fencer.glb"
+    size_kb: 1895
+    target_height_m: 1.64
+    role: "ally"
+    textures: "360° native PBR WebP (Albedo + Normal + MetallicRoughness)"
+    compression: "EXT_meshopt_compression"
+    license: "CC BY-SA 4.0 (original non-commercial fan creation)"
+    floors_usable: ["001-100"]
+
+  - id: boss_illfang
+    name: "狗頭人領主・伊爾方（Illfang the Kobold Lord — Floor 001 Boss）"
+    path: "docs/demos/floor-001/models/boss_illfang.glb"
+    relative_from_demo: "../floor-001/models/boss_illfang.glb"
+    size_kb: 2861
+    target_height_m: 4.55
+    role: "boss"
+    textures: "360° native PBR WebP + Emissive glowing eyes"
+    compression: "EXT_meshopt_compression"
+    license: "CC BY-SA 4.0 (original non-commercial fan creation)"
+    floors_usable: ["001"]
+
+  - id: minion_kobold_sentinel
+    name: "廢墟狗頭人哨兵（Ruin Kobold Sentinel）"
+    path: "docs/demos/floor-001/models/minion_kobold_sentinel.glb"
+    relative_from_demo: "../floor-001/models/minion_kobold_sentinel.glb"
+    size_kb: 2394
+    target_height_m: 2.65
+    role: "minion"
+    textures: "360° native PBR WebP"
+    compression: "EXT_meshopt_compression"
+    license: "CC BY-SA 4.0 (original non-commercial fan creation)"
+    floors_usable: ["001", "002-010"]
+
+weapons:
+  - id: weapon_straight_sword
+    name: "新手單手直劍（Starter One-Handed Straight Sword）"
+    path: "docs/demos/floor-001/models/weapon_straight_sword.glb"
+    relative_from_demo: "../floor-001/models/weapon_straight_sword.glb"
+    size_kb: 446
+    target_height_m: 1.18
+    role: "weapon_sword"
+    license: "CC BY-SA 4.0 (original non-commercial fan creation)"
+    floors_usable: ["001-100"]
+
+  - id: weapon_rapier
+    name: "精鋼細劍（Fine Steel Rapier）"
+    path: "docs/demos/floor-001/models/weapon_rapier.glb"
+    relative_from_demo: "../floor-001/models/weapon_rapier.glb"
+    size_kb: 476
+    target_height_m: 1.25
+    role: "weapon_rapier"
+    license: "CC BY-SA 4.0 (original non-commercial fan creation)"
+    floors_usable: ["001-100"]
+
+  - id: weapon_bone_axe
+    name: "伊爾方一階段巨型骨斧（Illfang Phase 1 Bone Axe）"
+    path: "docs/demos/floor-001/models/weapon_bone_axe.glb"
+    relative_from_demo: "../floor-001/models/weapon_bone_axe.glb"
+    size_kb: 1121
+    target_height_m: 3.85
+    role: "weapon_axe"
+    license: "CC BY-SA 4.0 (original non-commercial fan creation)"
+    floors_usable: ["001", "boss-reference"]
+
+  - id: weapon_nodachi
+    name: "伊爾方二階段雙手野太刀（Illfang Phase 2 Nodachi）"
+    path: "docs/demos/floor-001/models/weapon_nodachi.glb"
+    relative_from_demo: "../floor-001/models/weapon_nodachi.glb"
+    size_kb: 373
+    target_height_m: 4.15
+    role: "weapon_nodachi"
+    license: "CC BY-SA 4.0 (original non-commercial fan creation)"
+    floors_usable: ["001", "010", "boss-reference"]
+
+floor_environments:
+  - id: floor_080_greybox
+    name: "第 80 層雲層穿破點 3D 灰盒地形與建築（Floor 080 Greybox）"
+    path: "docs/demos/floor-080/floor-080-greybox.glb"
+    relative_from_demo: "../floor-080/floor-080-greybox.glb"
+    size_kb: 1269
+    contributor: "@jeffery0103"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["080"]
+
+pbr_textures_cc0:
+  source: "Poly Haven (https://polyhaven.com/)"
+  license: "CC0 1.0 Universal (Public Domain)"
+  credits_file: "docs/demos/floor-001/textures/pbr/CREDITS_CC0.json"
+  base_path: "docs/demos/floor-001/textures/pbr/"
+  relative_from_demo: "../floor-001/textures/pbr/"
+  suites:
+    - id: cobble
+      polyhaven_id: "cobblestone_floor_02"
+      usage: "European plaza cobblestone & streets"
+      maps: { diff: "cobble_diff.webp", nor: "cobble_nor.webp", rough: "cobble_rough.webp" }
+    - id: castle_stone
+      polyhaven_id: "castle_brick_01"
+      usage: "Medieval fortress walls, gatehouses & ashlar masonry"
+      maps: { diff: "castle_stone_diff.webp", nor: "castle_stone_nor.webp", rough: "castle_stone_rough.webp" }
+    - id: plaster
+      polyhaven_id: "beige_wall_001"
+      usage: "Medieval Tudor lime plaster stucco walls"
+      maps: { diff: "plaster_diff.webp", nor: "plaster_nor.webp", rough: "plaster_rough.webp" }
+    - id: roof
+      polyhaven_id: "clay_roof_tiles"
+      usage: "Clay terracotta & tinted slate shingled roofs"
+      maps: { diff: "roof_diff.webp", nor: "roof_nor.webp", rough: "roof_rough.webp" }
+    - id: dark_iron
+      polyhaven_id: "metal_plate"
+      usage: "Black Iron Palace forged steel plates & industrial girders"
+      maps: { diff: "dark_iron_diff.webp", nor: "dark_iron_nor.webp", rough: "dark_iron_rough.webp" }
+    - id: oak_wood
+      polyhaven_id: "dark_wood"
+      usage: "Half-timber oak beams, doors, stalls & fences"
+      maps: { diff: "oak_wood_diff.webp", nor: "oak_wood_nor.webp", rough: "oak_wood_rough.webp" }
+
+hdri_environments_cc0:
+  - id: aincrad_sky_1k
+    polyhaven_id: "kloofendal_48d_partly_cloudy_puresky"
+    path: "docs/demos/floor-001/textures/pbr/aincrad_sky_1k.hdr"
+    relative_from_demo: "../floor-001/textures/pbr/aincrad_sky_1k.hdr"
+    size_kb: 1402
+    license: "CC0 1.0 Universal (Public Domain)"
+    usage: "Real 360° sunlit European sky IBL via Three.js RGBELoader + PMREMGenerator"
