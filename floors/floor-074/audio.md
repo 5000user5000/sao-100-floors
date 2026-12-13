@@ -62,3 +62,9 @@ human_curator: "@roblox01011"
 - **Phase 3（沒有退路的最後一條血）**：148 BPM 並轉 E 小調。狂怒三連斬的火花聲成為節奏骨架，紫焰連吐前音樂短暫抽空；卡刀與喘息窗口出現時，弦樂 ostinato 停半拍，給 Switch 輸出組明確進場點。雙劍動機在此完整出現一次，但不伴隨勝利旋律，只像歷史回聲。
 - **結尾**：Boss 倒下後不接凱旋合唱。先是斬馬刀落地、藍火逐盞熄滅、傷員呼吸與門口開啟聲；數秒後才回到卡姆戴特主題的魯特琴單音。勝利的聲音應該先是「人還活著」，不是「獎勵到手」。
 - **AI / 編曲參考 Prompt**：`Epic original boss battle against a blue demonic goat-headed swordsman in a domed anti-crystal chamber, driving string ostinato, war drums locked to a giant zanbato dragging sparks on obsidian, blue flame ambience, sudden one-beat silence when teleport crystals fail, brass stabs for exit-blocking attacks, two-note dual sword motif as historical echo, no choir, no magic sparkle, 132 BPM, D minor`
+
+## 既有 BGM / SFX ID 對接（本計畫原創規格）
+
+- BGM 引用既有 ID：傳送門廣場 `bgm-teleport-plaza`、Boss 擊敗 `bgm-boss-cleared`、名冊段落 `bgm-requiem` 低音量墊底；本層主題曲仍為上文原創規格，不用官方 OST。
+- SFX 引用既有 ID：`ui-menu-swipe`／`ui-button-click`／`ui-confirm`／`ui-hp-warning`、`sys-teleport-gate`／`sys-safe-zone-block`／`sys-polygon-shatter`、`combat-skill-charge`／`combat-parry-clang`／`combat-guard-break`／`combat-switch-dash`、`craft-anvil-strike`／`craft-quench-steam`。結晶無效化提示用原創合成音（結晶碎裂聲被抽空），不引用 `item-crystal-shatter` 成功音，避免誤導玩家以為結晶可用。
+- 腳步聲對接 environment.yaml tactile_surfaces（乾土廣場、藍花草甸、黑曜石迷宮地面、Boss 房石面）。
