@@ -1,3 +1,5 @@
+![SAO 100 Floors — Open-Source Aincrad 100-Floor Co-Creation Project](./.github/social-preview.jpg)
+
 # ⚔️ SAO 100 Floors — Open-Source Aincrad 100-Floor Co-Creation Project
 
 > **"It has to be a real floating castle of steel."**

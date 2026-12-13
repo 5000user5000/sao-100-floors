@@ -1,3 +1,5 @@
+![SAO 100 Floors — 刀劍神域 100 層開源共創計畫](./.github/social-preview.jpg)
+
 # ⚔️ SAO 100 Floors — 刀劍神域 100 層開源共創計畫
 
 > **「必須是真的飛上去的鋼鐵之城。」**
