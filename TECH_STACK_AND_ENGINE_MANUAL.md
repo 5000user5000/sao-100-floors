@@ -115,11 +115,18 @@
 
 ---
 
-## 8. 💾 存檔結構與世界狀態持久化（Save Schema）
+## 8. 💾 存檔結構、死亡模式、聯機預留與多語言規範
 
-玩家進度、裝備耐久、已解鎖轉移門與各層 `world_flags`（如第 3 層是否掛上迷霧銅鈴 `flag_f003_mist_bells_hung`）統一遵循 [`systems/save-schema.json`](./systems/save-schema.json)：
-- **本地自動存檔**：寫入瀏覽器 `IndexedDB`（零後端伺服器成本）；
-- **可攜式存檔**：支援一鍵匯出／匯入 `.sao.json` 存檔檔，未來可無縫對接多人聯機伺服器（WebSocket / WebRTC）。
+1. **統一存檔結構**：玩家進度、裝備耐久、已解鎖轉移門與各層 `world_flags`（如第 3 層是否掛上迷霧銅鈴 `flag_f003_mist_bells_hung`）統一遵循 [`systems/save-schema.json`](./systems/save-schema.json)（瀏覽器 `IndexedDB` 自動存檔 ＋ 一鍵匯出／匯入 `.sao.json`）。
+2. **雙重死亡模式（兼顧原作緊張感與網頁試玩體驗）**：
+   - **探索模式（Explorer Mode，預設）**：HP 歸零播放多邊形碎裂演出後，於當前層主城轉移門廣場復活，扣除 10% 隨身 Col 或 15% 武器耐久度作為懲罰，讓玩家安心鑽研 Boss 機制；
+   - **硬核死亡遊戲模式（Aincrad Ironman Mode，可選）**：一命通關！陣亡即永久封存該存檔並於本地黑鐵宮石碑刻名悼念，100% 還原原作心跳壓迫感。
+3. **多人聯機擴展預留（Co-op / 48-Player Raid Ready）**：
+   - 雖然單層原型優先以「單人＋AI 攻略夥伴」啟動，但所有角色座標、朝向、正在執行的劍技 ID、HP 與仇恨值都應封裝為可序列化的 **Entity Snapshot**，未來接入 WebSocket / WebRTC 即可無縫擴展成 4 人小隊乃至 48 人跨國聯機攻略團！
+4. **全球多語言規範（i18n Ready）**：
+   - 所有 UI 字串、物品名、技能名與樓層名統一提供雙語鍵值（`name_zh` / `name_en`），方便全球玩家零門檻遊玩。
+5. **全塔統一美術風格**：
+   - 所有 3D 模型、材質、尺規（`1 Unit = 1 Meter`）與 AI 生成 Prompt 必須嚴守 [**《全塔統一 3D 美術風格與寫實 PBR 聖經》**](./ART_DIRECTION_BIBLE.md)，避免不同樓層畫風割裂。
 
 ---
 

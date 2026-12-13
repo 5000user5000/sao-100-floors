@@ -17,6 +17,7 @@
 ```text
 sao-100-floors/
 ├── ARCHITECTURE.md                  # 本文件：完整遊戲架構與檔案歸屬總圖
+├── ART_DIRECTION_BIBLE.md           # 🎨 全塔統一 3D 美術風格（日系半寫實 PBR）、空間尺規與 AI 畫風鎖定詞
 ├── TECH_STACK_AND_ENGINE_MANUAL.md  # 🛠️ 2026–2027 頂級 Web 3D 技術棧、Tripo3D 管線與特效開發手冊
 ├── README.md / README.en.md         # 中英雙語專案首頁
 ├── ROADMAP.md                       # 活文檔：社群可 PR 修改的演進路線圖

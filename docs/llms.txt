@@ -11,7 +11,8 @@
 
 ## Worldbuilding & Governance Specifications
 
-- [2026–2027 Web 3D Engine & VFX Manual](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/TECH_STACK_AND_ENGINE_MANUAL.md): Gold-standard browser 3D stack (Three.js WebGPURenderer + TSL, Rapier3D Rust/WASM physics, Tripo3D auto-rigging .glb pipeline, floor streaming, and 7 signature SAO VFX).
+- [Unified 3D Art Direction & PBR Bible](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/ART_DIRECTION_BIBLE.md): Locks all 100 floors to Stylized Photorealistic Anime 3D (100% realistic PBR environments + refined anime-proportioned PBR characters), 1m world scale, and unified Tripo3D/AI style lock prompts.
+- [2026–2027 Web 3D Engine & VFX Manual](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/TECH_STACK_AND_ENGINE_MANUAL.md): Gold-standard browser 3D stack (Three.js WebGPURenderer + TSL, Rapier3D Rust/WASM physics, Tripo3D auto-rigging .glb pipeline, floor streaming, and 12 signature SAO VFX).
 - [Complete Game Architecture Map](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/ARCHITECTURE.md): Canonical separation between global systems (`lore/`, `systems/cardinal/`, `systems/combat/`, `systems/items/`, `systems/guilds/`, `audio/sfx/`, `assets/`) and per-floor packages (`floors/floor-XXX/`).
 - [100-Floor Master Index](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/floors/INDEX.md): Complete tracking registry from Floor 001 (Town of Beginnings, 10.0 km) through Floor 100 (Ruby Palace, 1.0 km), including uncharted Floors 76–99.
 - [Editable Community Roadmap](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/ROADMAP.md): Living development plan open to community pull requests and RFC revisions.
