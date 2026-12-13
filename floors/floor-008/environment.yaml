@@ -1,0 +1,72 @@
+# 第 8 層全感官環境規格（Floor 8 Sensory Environment Spec）
+# 風速基準（全層統一）：主城常風 6-10 m/s、棧道陣風 14 m/s、塔頂 16-20 m/s、背風凹地 2-4 m/s
+floor: 8
+zone_id: "floor-008-windmill-plateau"
+zone_name: "風車高台／雲海崖（嵐台鎮與周邊）"
+human_curator: "@tsengpo"
+ai_assisted: true
+ai_role: "AI 團隊提供參數初稿（部分截斷），經人工審校補齊並與 README/boss.md 風速基準對齊"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 98.6
+  air_density_kg_m3: 1.18
+
+climate:
+  base_temp_c:
+    day: 18.0
+    night: 9.0
+  humidity_percent: 62
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [6.0, 10.0]
+    gust_character: "西北常風穿街而過、旗面獵獵；野外棧道陣風可達 14 m/s，雲海崖邊與風車塔頂 16-20 m/s，背風凹地僅 2-4 m/s。陣風前兆是風哨音高先升、旗面先逆卷，約 1.2 秒後風壓才到"
+  weather_cycle:
+    - state: "clear_gale"
+      probability: 0.45
+    - state: "cloud_sea_surge"
+      probability: 0.25
+    - state: "gust_front"
+      probability: 0.20
+    - state: "light_rain"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2600
+  night_ambient_source: "人工星幕與嵐台鎮防風燈籠的暖橘微光；管制塔信號燈整夜不熄，是野外辨位的地標"
+  steel_castle_visibility: "雲海退潮的晴日抬頭可見第 9 層底盤的鋼鐵桁架與鉚釘列；雲海漫上崖邊時整層下半部沒入白霧，只剩風車塔尖露出雲面"
+
+sensory_details:
+  olfactory_scents:
+    - source: "嵐台鎮風向市集"
+      intensity: 0.55
+      note: "風乾山雞、雲莓果醬、皮革護甲油與炭火的混合生活氣息，順風能傳出兩條街"
+    - source: "雲霧梯田"
+      intensity: 0.5
+      note: "濕潤泥土、稻麥青味與水渠的涼意；雲海漫上來時多一層高空潮濕的冷冽"
+    - source: "千帆風車塔群"
+      intensity: 0.65
+      note: "熱機油、受潮帆布、舊木材與鳥糞氨味，越接近塔頂越濃"
+  tactile_surfaces:
+    - material: "嵐台鎮防滑石板"
+      friction: 0.78
+      temperature_feel: "正午微溫，入夜被風吹得透涼；石面刻有防滑溝紋"
+      footstep_feedback: "堅硬清脆，逆風行走時每一步都要多出力"
+    - material: "懸風棧道木板"
+      friction: 0.58
+      temperature_feel: "長年風乾，表面粗糙帶木刺感，雨後明顯變滑"
+      footstep_feedback: "木板在腳下輕微晃動與吱嘎，陣風來時整段棧道共振"
+    - material: "背風凹地苔岩"
+      friction: 0.66
+      temperature_feel: "背風處意外地溫暖，苔面微濕柔軟"
+      footstep_feedback: "腳步聲被苔面吸收，是整層少數安靜的地面"
+  soundscape_layers:
+    ambient_bed: "恆常風聲與遠處風車群的低鳴，風速越大、音高越高，本身就是風速計"
+    midground_events:
+      - "驅鳥風鈴在梯田霧中的清脆撞擊（霧中辨位路標）"
+      - "吊橋鋼索的低頻嗡鳴與木板吱嘎"
+      - "管制塔整點信號旗的獵獵聲與鐘聲（發布起降窗口）"
+      - "鳴石峽谷的高頻風切嘯音（掩蓋怪物接近聲）"
+    spatial_acoustics: "開闊高台聲音隨風快速衰減且明顯偏向東南下風處；塔內軸心有金屬與石壁的長殘響，爪刮聲會繞壁傳播"
