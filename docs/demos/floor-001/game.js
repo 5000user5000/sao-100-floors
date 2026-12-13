@@ -19,7 +19,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SaoAudioEngine } from './audio-engine.js';
-import { loadSmartGlb } from './glb-rig-loader.js?v=10';
+import { loadSmartGlb } from './glb-rig-loader.js?v=12';
 
 const WEAPONS = {
   sword: {

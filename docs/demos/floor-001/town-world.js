@@ -19,7 +19,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TownAudioEngine } from './town-audio.js';
-import { loadSmartGlb } from './glb-rig-loader.js?v=10';
+import { loadSmartGlb } from './glb-rig-loader.js?v=12';
 import {
   createTownPBRMaterials,
   buildBlackIronPalace,
