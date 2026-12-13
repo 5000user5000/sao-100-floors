@@ -7,7 +7,7 @@ home_floor: 10
 faction_or_guild: "神無月道場（原創）"
 is_ai_npc: true
 ai_assisted: true
-ai_role: "AI 原創人物卡，待人類審閱；非原作角色"
+ai_role: "AI 原創人物卡，待人類審閱，送交社群審核（🔵社群校對期）；非原作角色"
 human_curator: "@james941022"
 ---
 
@@ -38,7 +38,7 @@ persona:
   home_floor: 10
   is_ai_npc: true
   speech_style: "短句、留白多；以劍與竹作比喻，不說教、不解釋第二次"
-  knowledge_scope: ["劍術架勢與切磋規矩", "竹海入林三則", "道場弟子與町內紀律"]
+  knowledge_scope: ["劍術架勢與切磋規矩", "竹海入林三則", "道場弟子與町內紀律", "町內傳說與泛用劍理（不含守層 Boss 機制）"]
   values: ["收劍比拔劍難", "紀律是保護不是束縛", "不教殺人劍"]
   daily_routine:
     morning: "演武場晨練與弟子早課"
@@ -47,6 +47,13 @@ persona:
   dialogue_hooks:
     - "問他青葉的事，他只說「你的劍太急」，然後看向東邊"
     - "在他面前用長前搖劍技，他會搖頭——這是 Boss 看破機制的教學伏筆"
+    - "談及急躁的劍士，他只以泛用劍理提醒：『急著出劍的人，先把自己的破綻遞給對手。』（不指名守層 Boss、不透露任何機制；boss.md 情報差殺機第三層公平伏筆）"
+  world_flags:
+    reads:
+      - {flag: "flag_f010_disciple_reconciled", effect: "青葉成為竹海嚮導後，對話改為默許與偶爾的指點，不再迴避其名"}
+      - {flag: "flag_f010_disciple_departed", effect: "演武場掛上刻「不急」的木劍，對話提及遠行弟子時停頓變長"}
+      - {flag: "flag_f010_sword_grave_known", effect: "玩家已知送米真相時，他不再否認，只說「米，送到了就好」"}
+    sets: []
   boundaries:
     - "不知道守層 Boss 內部機制與 LA 獎勵"
     - "不販售情報，不談原作角色行蹤"

@@ -5,7 +5,7 @@ zone_id: "floor-010-taketori"
 zone_name: "竹取町主城與竹海野外（近郊竹林／竹海迷宮／千本鳥居參道）"
 human_curator: "@james941022"
 ai_assisted: true
-ai_role: "AI 依 Act I 規範與認領承諾建立環境參數，待人類審閱"
+ai_role: "AI 依 Act I 規範與認領承諾建立環境參數，待人類審閱，送交社群審核（🔵社群校對期）"
 
 physics:
   gravity_m_s2: 9.81
@@ -44,6 +44,12 @@ zones:
     canon_status: "樓層主題為 INDEX 錨點；城名與分區【本計畫原創】"
     temp_c_range: [14.0, 24.0]
     note: "城下町格局，參道、水道、道場、鍛冶町、茶屋；晨霧沿水道流動"
+  - zone_id: "floor-010-takenoko-village"
+    name_zh: "筍芽村（第二聚落）"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [13.0, 23.0]
+    safe_zone: true
+    note: "近郊竹林邊緣採集者小村，約三十戶；村口小祠與公告板、簡易旅宿（60 Col/晚）、採集工具店構成小型安全圈；與竹取町以溪畔小徑相連（步行約二十分鐘，小徑本身為圈外）"
   - zone_id: "floor-010-bamboo-outskirts"
     name_zh: "近郊竹林採集區"
     canon_status: "【本計畫原創】"
@@ -91,6 +97,13 @@ sensory_details:
       friction: 0.6
       temperature_feel: "日曬後微溫，入夜迅速轉涼"
       footstep_feedback: "足跡與拖痕清晰留存，是 Boss 讀砂機制的物理基礎"
+  taste_profiles:
+    - source: "茶屋「霧笛」抹茶與和菓子"
+      intensity: 0.6
+      note: "抹茶微苦回甘、和菓子豆沙甜；筍料理清甜帶竹香，是本層味覺地標【原創】"
+    - source: "筍芽村新筍與山泉"
+      intensity: 0.45
+      note: "新筍清甜、泉水帶礦物涼感；採集季限定"
   soundscape_layers:
     ambient_bed: "竹葉聲浪為全層底噪，隨風向移動；主城疊加溪水、木屐與市集人聲，竹海深處只剩風與遠處溪聲"
     midground_events:
@@ -99,11 +112,21 @@ sensory_details:
       - "茶屋風鈴與紙門開合聲"
       - "竹海中竹節受風爆裂的脆響——與 Boss 鞘鳴刻意區分音色，避免情報混淆"
     spatial_acoustics: "參道兩側町家形成輕微回音；竹海中聲音被竹幹多次散射，方向感鈍化，溪流聲是唯一穩定的方位錨"
+    sound_attenuation_db_per_10m: 3.5
+mist_system:
+  visibility_m:
+    clear_morning_mist: 120
+    overcast_bamboo_shade: 80
+    light_rain: 60
+    dense_fog: 25
+  note: "能見度依 weather_cycle 狀態切換，供體積霧與索敵距離計算【原創參數】"
 gameplay_modifiers:
   bamboo_fog:
-    detection_range_modifier: -0.3
+    detection_range_modifier: -0.3  # -30%（相對值）
     note: "竹海迷宮霧氣時段索敵距離下降；竹節刻痕與風向情報價值上升【本計畫原創】"
   wind_reading:
+    period_s: 40
     note: "風向每 40 秒循環切換（Boss 房）／野外隨機緩變；落葉飄向即風向，竹葉聲浪密度即 Boss 看破範圍提示"
   sand_footprints:
+    retention_s: 60
     note: "演武場白砂保留足跡 60 秒；重複路線進攻會被 Boss 讀砂反制，風吹平後重置"

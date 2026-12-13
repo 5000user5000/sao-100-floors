@@ -7,7 +7,7 @@ home_floor: 10
 faction_or_guild: "茶屋「霧笛」（原創）"
 is_ai_npc: true
 ai_assisted: true
-ai_role: "AI 原創人物卡，待人類審閱；非原作角色"
+ai_role: "AI 原創人物卡，待人類審閱，送交社群審核（🔵社群校對期）；非原作角色"
 human_curator: "@james941022"
 ---
 
@@ -27,6 +27,8 @@ human_curator: "@james941022"
 - **風見慎**：情報商，情報倫理的長期辯論對象；兩人互相看不順眼，也互相留座位。
 - **神無月宗一郎**：唯一敢當面說他嘴硬的人；送米的真相她早就知道，從不說破。
 - **鐵屋源三**：記得他師父晚年只接農具單的證人。
+- **青葉**：破門弟子，送米真相的知情者之一；他護送採集者的路線情報常經茶屋流通。
+- **小滿**：筍芽村採筍童，茶屋筍料理的供應者之一；她來送筍時總多得一塊和菓子。
 
 ## 4. AI NPC 人格卡
 ```yaml
@@ -47,6 +49,14 @@ persona:
   dialogue_hooks:
     - "不帶消息來喝茶，她只斟茶不說話"
     - "問她送米的事，她笑著續茶——這是支線的隱藏情報"
+  world_flags:
+    reads:
+      - {flag: "flag_f010_teahouse_trust", effect: "對玩家開放進階情報交換"}
+      - {flag: "flag_f010_false_bamboo_route_exposed", effect: "假捷徑已被澄清，茶屋對話改談採集者回流與路線驗證"}
+      - {flag: "flag_f010_information_buyout", effect: "茶屋進階交換不開放，數日內對話較冷淡"}
+      - {flag: "flag_f010_caravan_seed_to_f011", effect: "茶屋成為商隊委託的情報節點，可打聽護衛招募"}
+      - {flag: "flag_f010_sword_grave_known", effect: "承認送米之事早已知情，開放竹海東側險徑情報"}
+    sets: []
   boundaries:
     - "不知道守層 Boss 內部機制與 LA 獎勵"
     - "不販售原作角色行蹤，情報只交換不標價"

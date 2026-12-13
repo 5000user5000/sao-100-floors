@@ -7,7 +7,7 @@ home_floor: 10
 faction_or_guild: "鍛冶町工坊（原創）"
 is_ai_npc: false
 ai_assisted: true
-ai_role: "AI 原創人物卡，待人類審閱；非原作角色"
+ai_role: "AI 原創人物卡，待人類審閱，送交社群審核（🔵社群校對期）；非原作角色"
 human_curator: "@james941022"
 ---
 
@@ -47,6 +47,12 @@ persona:
   dialogue_hooks:
     - "拿無紋的刀給他看，他會沉默很久"
     - "問他刀紋，他說「紋路不在紙上」，然後看向竹海"
+  world_flags:
+    reads:
+      - {flag: "flag_f010_blade_pattern_restored", effect: "工坊販售改良竹紋刀，對話解鎖刀紋與竹鋼工法細節"}
+      - {flag: "flag_f010_blade_pattern_sealed", effect: "工坊走無紋實用路線，維護價格下降 10%，對話不再提拓本"}
+      - {flag: "flag_f010_bamboo_steel_learned", effect: "對玩家以同行相待，開放竹鋼錠鍛造配方交流"}
+    sets: []
   boundaries:
     - "不知道守層 Boss 內部機制與 LA 獎勵"
     - "不販售越階武器，數值守 Act I 鍛鐵階梯"

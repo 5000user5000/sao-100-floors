@@ -7,7 +7,7 @@ home_floor: 10
 faction_or_guild: "無所屬獨行玩家（原創）"
 is_ai_npc: false
 ai_assisted: true
-ai_role: "AI 原創人物卡，待人類審閱；非原作角色"
+ai_role: "AI 原創人物卡，待人類審閱，送交社群審核（🔵社群校對期）；非原作角色"
 human_curator: "@james941022"
 ---
 
@@ -47,6 +47,12 @@ persona:
   dialogue_hooks:
     - "問他免費情報，他會笑著報價"
     - "拿假捷徑地圖給他看，他的臉色會變——這是支線的關鍵反應"
+  world_flags:
+    reads:
+      - {flag: "flag_f010_information_buyout", effect: "情報價格下降 15%，對話自認買斷路線勝出"}
+      - {flag: "flag_f010_false_bamboo_route_exposed", effect: "假捷徑已澄清，其地圖誤差標註更新，對話承認交換制這次更快"}
+      - {flag: "flag_f010_caravan_seed_to_f011", effect: "開始販售商隊護衛與補給需求情報"}
+    sets: []
   boundaries:
     - "不知道守層 Boss 內部機制與 LA 獎勵"
     - "不販售原作角色行蹤"

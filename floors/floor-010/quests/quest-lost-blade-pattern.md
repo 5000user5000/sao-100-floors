@@ -15,13 +15,14 @@ world_flags_set:
   - "flag_f010_blade_pattern_sealed"
   - "flag_f010_bamboo_steel_learned"
 ai_assisted: true
-ai_workflow: "樓層主題為 INDEX 錨點；刀紋、工法與分支全為【本計畫原創】，數值守 Act I 鍛鐵階梯"
+ai_role: "AI 依認領承諾（issue #72）擴寫劇本與狀態機，原創逐檔標註；待人類審閱，送交社群審核（🔵社群校對期）"
+ai_workflow: "層主定主題與分支方向；AI 擴寫三幕/分支/狀態機並對照 NARRATIVE_CRAFT_STANDARD 自檢旗標一致性；待人類審閱，送交社群審核"
 human_curator: "@james941022"
 ---
 
 # 📜 劇本與任務：鍛冶師的失傳刀紋
 
-> 【本計畫原創】源三的師父臨終前燒掉了刀紋拓本，只留一句話：「紋路不在紙上，在竹子的年輪裡。」源三打了二十年鐵，還是沒看懂。
+> 【本計畫原創】源三的師父臨終前燒掉了刀紋拓本，只留一句話：「紋路不在紙上，在竹子的年輪裡。」源三打了二十年鐵（現實經歷與系統預設背景合計），還是沒看懂。
 
 ## 1. 劇情核心與情感張力
 
@@ -31,6 +32,7 @@ human_curator: "@james941022"
 
 - **觸發**：鍛冶町工坊與源三對話，他正在把一把無紋的刀回爐重打——這是他本月回爐的第七把。
 - **感官開場**：竹炭火的熱浪、淬火蒸氣的嘶聲、水車的規律吱呀；源三的手背全是舊燙傷，說話時眼睛盯著爐火不看人。
+- **sensory_hooks**（聯動 `environment.yaml`）：鍛冶町段聯動 `sensory_details.olfactory_scents` 鍛冶町項（intensity 0.7）與 `soundscape_layers.midground_events` 水車打鐵聲；老竹線索段聯動 `tactile_surfaces` 竹節表面。
 
 ## 3. 分幕與分支
 
@@ -48,7 +50,7 @@ human_curator: "@james941022"
 
 - **分支 A（復原並改良）**：玩家與源三以較厚的竹皮與二次回火改良工序，紋路較淡但韌性不減。寫入 `flag_f010_blade_pattern_restored`，鍛冶町開始販售改良竹紋刀（Act I 階梯內），源三的工坊聲望上升。
 - **分支 B（封存真相）**：玩家把半張拓本交給源三，由他親手燒掉剩下的半張。工坊改走「無紋實用」路線，價格親民。寫入 `flag_f010_blade_pattern_sealed`，鍛冶町物價小幅下降。
-- **分支 C（生活技解法）**：具備鍛造生活技的玩家可親自參與試打，學會竹鋼工法（生活技配方）。寫入 `flag_f010_bamboo_steel_learned`，並自動走分支 A 的改良路線。
+- **分支 C（生活技解法）**：具備鍛造生活技（熟練度 ≥150）並自備竹鋼錠 ×2、粗鐵礦 ×3 的玩家可親自參與試打，學會竹鋼工法（生活技配方，鍛造熟練度門檻 150）。代價：素材全數消耗、試打耗時一個遊戲日，且首把試作品紋路品質隨機（可能需回爐）；成功後寫入 `flag_f010_bamboo_steel_learned` 與 `flag_f010_blade_pattern_restored`，走分支 A 的改良路線。
 
 ### 第三幕：爐火邊的話
 
@@ -74,7 +76,7 @@ quest_state_machine:
     - {from: "S2_truth", to: "S3C_forge", when: "具備鍛造生活技並試打"}
     - {from: "S3A_restore", to: "S4_resolved", when: "改良刀出爐", set_flag: "flag_f010_blade_pattern_restored"}
     - {from: "S3B_seal", to: "S4_resolved", when: "拓本燒毀", set_flag: "flag_f010_blade_pattern_sealed"}
-    - {from: "S3C_forge", to: "S4_resolved", when: "試打完成", set_flag: "flag_f010_bamboo_steel_learned"}
+    - {from: "S3C_forge", to: "S4_resolved", when: "試打完成", set_flags: ["flag_f010_bamboo_steel_learned", "flag_f010_blade_pattern_restored"]}
   failure_rules:
     - "線索可任意順序蒐集；竹海老竹處有竹甲武者巡邏，戰敗代價為撤退重來，不鎖死任務"
 ```
@@ -82,5 +84,5 @@ quest_state_machine:
 ## 4. 世界狀態、獎勵與伏筆
 
 - **旗標影響**：restored 使鍛冶町販售改良竹紋刀、源三情報解鎖；sealed 使鍛冶町維護價格下降 10%；bamboo_steel_learned 解鎖生活技配方（竹鋼錠鍛造，Act I 階梯內）。
-- **合規獎勵**：1,500 Col、竹鋼錠 ×2、初級結晶碎片 ×1（Act I 標準內）。
+- **合規獎勵（每位完成玩家各得，個人獎勵、非隊伍總額，組隊不瓜分）**：1,500 Col、EXP 5,000（約 Lv.19 升級經驗 27,853 的 18%）、竹鋼錠 ×2、初級結晶碎片 ×1（Act I 標準內）；改良竹紋刀（單手曲刀／太刀類）售價 1,800 Col（武器價帶 800–2,400 內），裝備槽 `main_hand`，規格 weight_kg 0.9、durability_max 450、強化上限 +8（強化側重：耐久，次為鋒利），鍛造師銘刻「鐵屋源三」；重心偏向前重，劈砍沉穩、連斬需預留收招，體感為竹皮包覆握柄防滑、刃面竹紋在揮斬時帶輕微風聲，韌性改良後震手感低於原工序。
 - **伏筆**：竹鋼工法作為通往 Act II 高碳鋼的技術種子；與跨層長線「無名鍛造大師的五把試作劍」僅氛圍呼應，本任務的刀紋不是試作劍銘文，不替長線定稿。
