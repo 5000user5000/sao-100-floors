@@ -5,7 +5,7 @@
 > **「必須是真的飛上去的鋼鐵之城。」**
 > —— 在真正的全感官潛行與環境模擬硬體誕生之前，先用全球玩家與 AI 的力量，把艾恩葛朗特 100 層的靈魂與血肉完整建造出來。
 
-[中文主頁](./README.md) | [English README](./README.en.md) | [🏰 100 層互動點亮塔圖](https://waterdolphinkiller.github.io/sao-100-floors/) | [🗺️ 完整遊戲架構總圖](./ARCHITECTURE.md) | [開發計畫（歡迎修改）](./ROADMAP.md) | [100 層總表](./floors/INDEX.md) | [🏅 榮譽與狀態卡](./docs/REWARDS.md) | [⚖️ 設定修改與裁決規則](./lore/CONFLICT_AND_EDIT_POLICY.md)
+**繁體中文** | [English](./README.en.md) | [🇯🇵 日本語](./README.ja.md) | [🏰 100 層互動點亮塔圖](https://waterdolphinkiller.github.io/sao-100-floors/) | [🎮 第 1 層 3D 實機世界](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [🗺️ 完整遊戲架構總圖](./ARCHITECTURE.md) | [開發計畫](./ROADMAP.md) | [100 層總表](./floors/INDEX.md) | [🏅 榮譽與狀態卡](./docs/REWARDS.md) | [⚖️ 設定裁決規則](./lore/CONFLICT_AND_EDIT_POLICY.md)
 
 ---
 
@@ -93,7 +93,7 @@
 ```text
 sao-100-floors/
 ├── ARCHITECTURE.md           # 🌐 完整遊戲架構與「共用 vs 單層」檔案歸屬總圖
-├── README.md / README.en.md  # 中英雙語首頁
+├── README.md / .en.md / .ja.md # 繁中／英文／日本語三語首頁
 ├── ROADMAP.md                # 活文檔：可由社群 PR 修改的開發計畫
 ├── CONTRIBUTING.md           # 參與方式、PR 規範、層主制度
 ├── AI_COLLABORATION.md       # AI 輔助共創與品質把關指南
