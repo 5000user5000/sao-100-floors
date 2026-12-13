@@ -19,7 +19,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TownAudioEngine } from './town-audio.js';
-import { loadSmartGlb } from './glb-rig-loader.js?v=12';
+import { loadSmartGlb } from './glb-rig-loader.js?v=13';
 import {
   createTownPBRMaterials,
   buildBlackIronPalace,
@@ -1502,20 +1502,47 @@ export class Floor001TownWorld {
   }
 
   async _tryLoadPlayerGlb() {
-    // 1. Player (Kirito — player_swordsman.glb + real sculpted sword slung on back!)
+    // 1. Player (Kirito — 360° PBR GPU auto-skinned SkinnedMesh + canon right-shoulder back scabbard!)
     const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
     if (pRes && this.playerRig) {
       this.playerRig.body.visible = false;
       this.playerRig.root.add(pRes.group);
+      this.playerGlbRig = pRes;
+      this._animSpeed = 0;
 
       const wepFile = this.weaponKey === 'rapier' ? 'weapon_rapier.glb' : 'weapon_straight_sword.glb';
       const wepRole = this.weaponKey === 'rapier' ? 'weapon_rapier' : 'weapon_sword';
-      const wRes = await loadSmartGlb(wepFile, { targetHeight: 1.24, role: wepRole });
+      const wRes = await loadSmartGlb(wepFile, { targetHeight: 1.18, role: wepRole });
       if (wRes) {
-        // Snug flush against Kirito's upper-back diagonal sword strap!
-        wRes.group.position.set(0.05, 0.52, -0.11);
-        wRes.group.rotation.set(0.04, 0, -0.42);
-        pRes.group.add(wRes.group);
+        // Canon SAO Kirito back scabbard: Hilt UP over RIGHT shoulder (-X, +Y), leather scabbard
+        // strapped flush along his diagonal back baldric down toward his LEFT hip (+X, -Y)!
+        const scabbardGroup = new THREE.Group();
+        const leatherMat = new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.56, metalness: 0.22 });
+        const silverTrim = new THREE.MeshStandardMaterial({ color: 0xc8d0dc, roughness: 0.24, metalness: 0.88 });
+
+        // Sleek tapered dark-leather sheath encasing the blade (y = 0.26..1.20 inside weapon local frame)
+        const sheath = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.022, 0.94, 10), leatherMat);
+        sheath.scale.set(1.25, 1.0, 0.52);
+        sheath.position.set(0, 0.72, 0);
+        sheath.castShadow = true;
+
+        // Brushed-silver locket collar (mouth of scabbard) & chape tip
+        const locket = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.034, 0.075, 10), silverTrim);
+        locket.scale.set(1.28, 1.0, 0.56);
+        locket.position.set(0, 0.27, 0);
+        const chape = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.11, 10), silverTrim);
+        chape.scale.set(1.22, 1.0, 0.52);
+        chape.position.set(0, 1.23, 0);
+        // Mid-scabbard silver harness band linking visually to Kirito's back strap
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.031, 0.045, 10), silverTrim);
+        band.scale.set(1.30, 1.0, 0.58);
+        band.position.set(0, 0.60, 0);
+
+        scabbardGroup.add(wRes.group, sheath, locket, chape, band);
+        // Anchor directly onto Spine backSocket so scabbard moves naturally with breathing & sprint lean!
+        scabbardGroup.position.set(-0.20, 0.34, -0.055);
+        scabbardGroup.rotation.set(0.06, 0.08, -2.62);
+        (pRes.backSocket || pRes.group).add(scabbardGroup);
       }
     }
 
@@ -1526,6 +1553,7 @@ export class Floor001TownWorld {
       if (aRes && this.npcRigs && this.npcRigs.blacksmith) {
         this.npcRigs.blacksmith.body.visible = false;
         this.npcRigs.blacksmith.root.add(aRes.group);
+        this.allyNpcGlbRig = aRes;
       }
       // Display real sculpted Straight Sword & Rapier gleaming on the Blacksmith Stall counter!
       const swDisplay = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.25, role: 'weapon_sword' });
@@ -1540,6 +1568,61 @@ export class Floor001TownWorld {
         rpDisplay.group.rotation.set(Math.PI * 0.48, 0.6, -0.15);
         this.scene.add(rpDisplay.group);
       }
+      // Build Canon Episode 1 ambient launch-day arrival pillars & circling white doves!
+      this._initEpisode1ArrivalAtmosphere();
+    }
+  }
+
+  _initEpisode1ArrivalAtmosphere() {
+    // 1. 6 Fellow-Player Cyan Teleport Materialization Pillars around the Plaza (SAO Ep.1 Launch Day!)
+    this._arrivalBeams = [];
+    const beamSpots = [
+      [-8.6, 5.2, 0.15], [9.4, 3.8, 0.55], [-11.5, -5.5, 0.95],
+      [11.2, -6.0, 1.35], [-6.4, -10.8, 1.75], [7.6, 10.6, 2.15]
+    ];
+    const pGeo = new THREE.CylinderGeometry(0.95, 1.15, 22, 20, 1, true);
+    const rGeo = new THREE.RingGeometry(0.85, 1.35, 32);
+    for (const [bx, bz, delay] of beamSpots) {
+      const bMat = new THREE.MeshBasicMaterial({
+        color: 0x72e8ff, transparent: true, opacity: 0.0,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const beam = new THREE.Mesh(pGeo, bMat);
+      beam.position.set(bx, 11.0, bz);
+      this.scene.add(beam);
+
+      const rMat = new THREE.MeshBasicMaterial({
+        color: 0x9bf2ff, transparent: true, opacity: 0.0,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const ring = new THREE.Mesh(rGeo, rMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(bx, 0.09, bz);
+      this.scene.add(ring);
+
+      this._arrivalBeams.push({ beam, ring, delay, life: -delay });
+    }
+
+    // 2. 18 Sunlit White Doves soaring gracefully above Teleport Plaza & Black Iron Palace Spires
+    this._doves = [];
+    const wingGeo = new THREE.BufferGeometry();
+    wingGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+      0, 0, 0.14,  -0.38, 0.04, -0.06,  0, 0, -0.14,
+      0, 0, 0.14,   0, 0, -0.14,         0.38, 0.04, -0.06
+    ]), 3));
+    const doveMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+    for (let i = 0; i < 18; i++) {
+      const mesh = new THREE.Mesh(wingGeo, doveMat);
+      this.scene.add(mesh);
+      this._doves.push({
+        mesh,
+        cx: (Math.random() - 0.5) * 18,
+        cz: -14 + (Math.random() - 0.5) * 28,
+        r: 14 + Math.random() * 20,
+        y: 16 + Math.random() * 14,
+        speed: 0.16 + Math.random() * 0.14,
+        phase: Math.random() * Math.PI * 2
+      });
     }
   }
 
@@ -1565,10 +1648,18 @@ export class Floor001TownWorld {
 
     this.hud.playHyperTunnel(() => {
       this.mode = 'explore';
+      this.arrivalCamTimer = 2.4;
+      this.teleportBeamAlpha = 1.9;
+      if (this._arrivalBeams) {
+        this._arrivalBeams.forEach(b => { b.life = -b.delay; });
+      }
+      // Start camera low behind Kirito looking up through the cyan materialization beam!
+      this.camera.position.set(this.player.x + 1.4, this.player.y + 1.05, this.player.z + 3.8);
+      this.camera.lookAt(this.player.x, this.player.y + 2.6, this.player.z - 12);
       this.audio.playTeleportArrive();
       this.audio.startAmbience();
       this.hud.onEnterWorld();
-      this.hud.showZoneBanner('SAFE AREA · 起點之鎮 轉移門廣場', 'FLOOR 001 // BLACK IRON PALACE & TELEPORT PLAZA');
+      this.hud.showZoneBanner('SAFE AREA · 起點之鎮 轉移門廣場', '2022.11.06 13:00 JST // 10,000 PLAYERS ARRIVING');
     }, this.audio);
   }
 
@@ -1761,6 +1852,18 @@ export class Floor001TownWorld {
     this.playerRig.rightLeg.rotation.x = -stride;
     this.playerRig.cape.rotation.x = 0.16 + (mag > 0.01 ? (sprint ? 0.45 : 0.25) : 0.04) + Math.sin(performance.now() * 0.004) * 0.06;
 
+    // Drive Kirito's GPU 9-bone procedural skeletal animation (natural idle, striding walk & sprint!)
+    const targetAnimSpeed = mag > 0.01 ? (sprint ? 1.0 : 0.62) : 0.0;
+    this._animSpeed = (this._animSpeed || 0) + (targetAnimSpeed - (this._animSpeed || 0)) * Math.min(1, dt * 10);
+    if (this.playerGlbRig && this.playerGlbRig.updatePose) {
+      this.playerGlbRig.updatePose({
+        speed: this._animSpeed,
+        walkPhase: p.walkPhase,
+        time: this.clock.elapsedTime,
+        combatReady: false
+      });
+    }
+
     this.grassUniforms.uPlayerPos.value.set(p.x, p.y, p.z);
 
     const newZone = p.z < -33.0 ? 'palace' : (p.z > 27.5 ? 'plains' : 'town');
@@ -1789,12 +1892,23 @@ export class Floor001TownWorld {
       this.hud.setInteractPrompt(nearest ? nearest.prompt : null);
     }
 
-    const camX = p.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-    const camY = p.y + 1.9 + Math.sin(this.camPitch) * this.camDist;
-    const camZ = p.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-    const minCamY = (camZ < 26.5 ? 0.65 : getTerrainHeight(camX, camZ) + 0.7);
-    this.camera.position.lerp(new THREE.Vector3(camX, Math.max(minCamY, camY), camZ), Math.min(1, dt * 8.5));
-    this.camera.lookAt(p.x, p.y + 1.85, p.z);
+    if (this.arrivalCamTimer > 0 && mag < 0.01 && !this.isDragging) {
+      this.arrivalCamTimer = Math.max(0, this.arrivalCamTimer - dt);
+      const ease = 1.0 - Math.pow(this.arrivalCamTimer / 2.4, 2);
+      const sweepX = p.x + Math.sin(this.camYaw) * (3.8 + ease * (this.camDist - 3.8)) + (1 - ease) * 1.1;
+      const sweepY = p.y + 1.08 + ease * (0.95 + Math.sin(this.camPitch) * this.camDist);
+      const sweepZ = p.z + Math.cos(this.camYaw) * (3.8 + ease * (this.camDist - 3.8));
+      this.camera.position.lerp(new THREE.Vector3(sweepX, sweepY, sweepZ), Math.min(1, dt * 4.5));
+      this.camera.lookAt(p.x, p.y + 1.75 + (1 - ease) * 1.8, p.z - (1 - ease) * 8);
+    } else {
+      this.arrivalCamTimer = 0;
+      const camX = p.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+      const camY = p.y + 1.9 + Math.sin(this.camPitch) * this.camDist;
+      const camZ = p.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+      const minCamY = (camZ < 26.5 ? 0.65 : getTerrainHeight(camX, camZ) + 0.7);
+      this.camera.position.lerp(new THREE.Vector3(camX, Math.max(minCamY, camY), camZ), Math.min(1, dt * 8.5));
+      this.camera.lookAt(p.x, p.y + 1.85, p.z);
+    }
 
     this.hud.updateCoords(p.x, p.z, this.zone);
   }
@@ -1815,6 +1929,41 @@ export class Floor001TownWorld {
     for (const c of this.npcCursors) {
       c.mesh.rotation.y = t * 1.8 + c.phase;
       c.mesh.position.y = c.baseY + Math.sin(t * 3.0 + c.phase) * 0.08;
+    }
+
+    // Idle breathing & relaxed natural posture for Asuna/Blacksmith NPC
+    if (this.allyNpcGlbRig && this.allyNpcGlbRig.updatePose) {
+      this.allyNpcGlbRig.updatePose({ speed: 0, time: t, combatReady: false });
+    }
+
+    // Animate Episode 1 Launch-Day Fellow Player Blue Teleport Pillars
+    if (this._arrivalBeams) {
+      for (const b of this._arrivalBeams) {
+        b.life += dt;
+        const cycle = b.life % 13.5;
+        if (b.life > 0 && cycle < 2.2) {
+          const env = Math.sin((cycle / 2.2) * Math.PI);
+          b.beam.material.opacity = env * 0.36;
+          b.beam.scale.set(0.65 + env * 0.45, 1.0, 0.65 + env * 0.45);
+          b.ring.material.opacity = env * 0.72;
+          b.ring.scale.setScalar(0.75 + (cycle / 2.2) * 1.6);
+        } else {
+          b.beam.material.opacity = 0;
+          b.ring.material.opacity = 0;
+        }
+      }
+    }
+
+    // Animate 18 sunlit white doves soaring above the Plaza & Black Iron Palace spires
+    if (this._doves) {
+      for (const d of this._doves) {
+        const ang = t * d.speed + d.phase;
+        const nx = d.cx + Math.cos(ang) * d.r;
+        const nz = d.cz + Math.sin(ang) * d.r;
+        d.mesh.position.set(nx, d.y + Math.sin(t * 1.6 + d.phase) * 0.9, nz);
+        d.mesh.rotation.y = -ang;
+        d.mesh.scale.y = 0.4 + Math.abs(Math.sin(t * 7.5 + d.phase)) * 1.2;
+      }
     }
 
     if (this.mode === 'orbit') {

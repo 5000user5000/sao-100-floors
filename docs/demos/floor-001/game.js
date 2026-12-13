@@ -19,7 +19,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SaoAudioEngine } from './audio-engine.js';
-import { loadSmartGlb } from './glb-rig-loader.js?v=12';
+import { loadSmartGlb } from './glb-rig-loader.js?v=13';
 
 const WEAPONS = {
   sword: {
@@ -1236,22 +1236,31 @@ export class Floor001SliceGame {
   }
 
   async _tryLoadCustomGlbs(onlySlot = null) {
-    // 1. Player (Kirito — full-color .webp projected .glb + sword locked directly into right hand!)
+    // 1. Player (Kirito — 360° PBR GPU auto-skinned SkinnedMesh + sword welded directly to RightHand bone!)
     if (!onlySlot || onlySlot === 'player') {
       const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
       if (pRes && this.playerRig) {
-        this.playerRig.root.add(this.playerRig.armPivot);
-        this.playerRig.armPivot.children.forEach(ch => {
-          if (ch !== this.playerRig.weaponGroup) ch.visible = false;
-        });
-        // Exact Kirito right-hand palm socket (-X = character's right, snug inside fingers)
-        this.playerRig.armPivot.position.set(-0.32, 0.89, 0.05);
-        this.playerRig.weaponGroup.position.set(0, 0, 0);
-        this.playerRig.weaponGroup.rotation.set(Math.PI * 0.34, 0, 0.18);
-        this.playerRig.bladeBase.position.set(0, 0.08, 0);
-        this.playerRig.bladeTip.position.set(0, 1.05, 0);
+        this.playerGlbRig = pRes;
         this.playerRig.body.visible = false;
         this.playerRig.root.add(pRes.group);
+
+        // Parent weaponGroup directly to Kirito's articulated RightHand bone so arm + sword swing as one!
+        if (pRes.rightHandBone) {
+          this.playerRig.armPivot.visible = false;
+          pRes.rightHandBone.add(this.playerRig.weaponGroup);
+          this.playerRig.weaponGroup.position.set(0.01, -0.02, 0.02);
+          this.playerRig.weaponGroup.rotation.set(Math.PI * 0.44, 0, 0.10);
+        } else {
+          this.playerRig.root.add(this.playerRig.armPivot);
+          this.playerRig.armPivot.children.forEach(ch => {
+            if (ch !== this.playerRig.weaponGroup) ch.visible = false;
+          });
+          this.playerRig.armPivot.position.set(-0.32, 0.89, 0.05);
+          this.playerRig.weaponGroup.position.set(0, 0, 0);
+          this.playerRig.weaponGroup.rotation.set(Math.PI * 0.34, 0, 0.18);
+        }
+        this.playerRig.bladeBase.position.set(0, 0.08, 0);
+        this.playerRig.bladeTip.position.set(0, 1.05, 0);
 
         const wepFile = this.weaponKey === 'rapier' ? 'weapon_rapier.glb' : 'weapon_straight_sword.glb';
         const wepRole = this.weaponKey === 'rapier' ? 'weapon_rapier' : 'weapon_sword';
@@ -1260,28 +1269,36 @@ export class Floor001SliceGame {
           this.playerRig.weaponGroup.children.forEach(ch => {
             if (ch !== this.playerRig.bladeTip && ch !== this.playerRig.bladeBase) ch.visible = false;
           });
-          // Center sword leather grip right inside Kirito's fingers
           wRes.group.position.set(0, -0.14, 0);
           this.playerRig.weaponGroup.add(wRes.group);
           this.playerRig.bladeMat = wRes.material;
         }
+        if (pRes.updatePose) pRes.updatePose({ speed: 0, time: 0, combatReady: true });
       }
     }
 
-    // 2. AI Ally (Asuna — full-color .webp projected .glb + Rapier locked into right hand!)
+    // 2. AI Ally (Asuna — 360° PBR GPU auto-skinned SkinnedMesh + Rapier welded to RightHand bone!)
     if (!onlySlot || onlySlot === 'ally') {
       const aRes = await loadSmartGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' });
       if (aRes && this.allyRig) {
-        this.allyRig.root.add(this.allyRig.armPivot);
-        this.allyRig.armPivot.children.forEach(ch => {
-          if (ch !== this.allyRig.weaponGroup) ch.visible = false;
-        });
-        // Exact Asuna right-hand palm socket
-        this.allyRig.armPivot.position.set(-0.39, 0.82, 0.04);
-        this.allyRig.weaponGroup.position.set(0, 0, 0);
-        this.allyRig.weaponGroup.rotation.set(Math.PI * 0.42, 0, 0.20);
+        this.allyGlbRig = aRes;
         this.allyRig.body.visible = false;
         this.allyRig.root.add(aRes.group);
+
+        if (aRes.rightHandBone) {
+          this.allyRig.armPivot.visible = false;
+          aRes.rightHandBone.add(this.allyRig.weaponGroup);
+          this.allyRig.weaponGroup.position.set(0.01, -0.02, 0.02);
+          this.allyRig.weaponGroup.rotation.set(Math.PI * 0.48, 0, 0.08);
+        } else {
+          this.allyRig.root.add(this.allyRig.armPivot);
+          this.allyRig.armPivot.children.forEach(ch => {
+            if (ch !== this.allyRig.weaponGroup) ch.visible = false;
+          });
+          this.allyRig.armPivot.position.set(-0.39, 0.82, 0.04);
+          this.allyRig.weaponGroup.position.set(0, 0, 0);
+          this.allyRig.weaponGroup.rotation.set(Math.PI * 0.42, 0, 0.20);
+        }
 
         const rRes = await loadSmartGlb('weapon_rapier.glb', { targetHeight: 1.22, role: 'weapon_rapier' });
         if (rRes) {
@@ -1291,12 +1308,13 @@ export class Floor001SliceGame {
           rRes.group.position.set(0, -0.18, 0);
           this.allyRig.weaponGroup.add(rRes.group);
         }
+        if (aRes.updatePose) aRes.updatePose({ speed: 0, time: 0, combatReady: true });
       }
     }
 
     // 3. Floor 001 Boss (Illfang — CANON 4.55m towering Kobold Lord + 3.85m Bone Axe & giant Buckler!)
     if (!onlySlot || onlySlot === 'boss') {
-      const bRes = await loadSmartGlb('boss_illfang.glb', { targetHeight: 4.55, role: 'boss' });
+      const bRes = await loadSmartGlb('boss_illfang.glb', { targetHeight: 4.55, role: 'boss', enableAutoRig: false });
       if (bRes && this.bossRig) {
         this.bossRig.root.add(this.bossRig.rightArm);
         this.bossRig.rightArm.children.forEach(ch => {
@@ -1341,7 +1359,7 @@ export class Floor001SliceGame {
       // 4. Twin Ruin Kobold Sentinel Honor Guards flanking Illfang's Dais (hulking 2.65m wolf-knights)
       if (!this._sentinelsLoaded) {
         this._sentinelsLoaded = true;
-        const s1 = await loadSmartGlb('minion_kobold_sentinel.glb', { targetHeight: 2.65, role: 'minion' });
+        const s1 = await loadSmartGlb('minion_kobold_sentinel.glb', { targetHeight: 2.65, role: 'minion', enableAutoRig: false });
         if (s1) {
           s1.group.position.set(-6.8, 0.05, -13.0);
           s1.group.rotation.y = 0.38;
@@ -1784,6 +1802,27 @@ export class Floor001SliceGame {
     this.playerRig.root.rotation.y = p.yaw;
     this.playerRig.cape.rotation.x = 0.18 + (mag > 0 ? 0.35 : 0.05) + Math.sin(this.elapsedFight * 5.2) * 0.06;
 
+    // Drive Kirito's GPU 9-bone skeletal stride & full-arm sword slash animation!
+    if (mag > 0.01 && p.action === 'idle') {
+      p.walkPhase = (p.walkPhase || 0) + dt * 11.5;
+    }
+    const targetSpd = (mag > 0.01 && p.action === 'idle') ? 0.85 : (p.action === 'dodge' ? 1.0 : 0.0);
+    this._pAnimSpeed = (this._pAnimSpeed || 0) + (targetSpd - (this._pAnimSpeed || 0)) * Math.min(1, dt * 12);
+    if (this.playerGlbRig && this.playerGlbRig.updatePose) {
+      let atkType = 'none', atkProg = 0;
+      if (p.action === 'attack') { atkType = 'attack'; atkProg = 1 - Math.max(0, p.timer / 0.34); }
+      else if (p.action === 'skill') { atkType = 'skill'; atkProg = 1 - Math.max(0, p.timer / 0.46); }
+      else if (p.action === 'parry') { atkType = 'parry'; atkProg = 1; }
+      this.playerGlbRig.updatePose({
+        speed: this._pAnimSpeed,
+        walkPhase: p.walkPhase || 0,
+        time: this.elapsedFight,
+        combatReady: true,
+        attackType: atkType,
+        attackProg: atkProg
+      });
+    }
+
     if (p.action === 'attack' || p.action === 'skill') {
       const tip = new THREE.Vector3();
       const base = new THREE.Vector3();
@@ -1847,6 +1886,7 @@ export class Floor001SliceGame {
 
     if (dist < 3.7 && a.attackCd <= 0) {
       a.attackCd = a.aggroTimer > 0 ? 1.15 : 2.3;
+      a.slashTimer = 0.32;
       this.allyRig.armPivot.rotation.set(-0.9, 0.2, 0);
       this._spawnSparks(this.boss.x, 1.45, this.boss.z, 0xffb8cc, 12, 5.2);
       const allyDmg = a.aggroTimer > 0 ? 58 : 30;
@@ -1855,6 +1895,20 @@ export class Floor001SliceGame {
       if (pt.visible && this.hud.spawnDamage) this.hud.spawnDamage(pt.x, pt.y, allyDmg, 'ally');
     } else {
       this.allyRig.armPivot.rotation.x *= 0.88;
+    }
+
+    // Drive Asuna's GPU 9-bone skeletal stride & rapier lunge animation!
+    a.walkPhase = (a.walkPhase || 0) + dt * (a.aggroTimer > 0 ? 13.0 : 9.5);
+    if (a.slashTimer > 0) a.slashTimer = Math.max(0, a.slashTimer - dt);
+    if (this.allyGlbRig && this.allyGlbRig.updatePose) {
+      this.allyGlbRig.updatePose({
+        speed: 0.78,
+        walkPhase: a.walkPhase,
+        time: this.elapsedFight,
+        combatReady: true,
+        attackType: a.slashTimer > 0 ? 'attack' : 'none',
+        attackProg: a.slashTimer > 0 ? (1 - a.slashTimer / 0.32) : 0
+      });
     }
   }
 

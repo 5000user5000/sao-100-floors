@@ -154,6 +154,64 @@
       background: rgba(16, 185, 129, 0.08);
     }
 
+    /* Authentic SAO Episode 1 Translucent NerveGear Login Glass Panel */
+    #ls-login {
+      position: absolute;
+      left: 50%; top: 50%;
+      transform: translate(-50%, -44%) scale(0.94);
+      width: min(360px, 84vw);
+      padding: 20px 24px 18px;
+      z-index: 54;
+      background: rgba(255, 255, 255, 0.84);
+      border: 1px solid rgba(14, 165, 233, 0.42);
+      border-top: 2px solid #0ea5e9;
+      box-shadow: 0 18px 54px rgba(14, 165, 233, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      font-family: var(--font-mono);
+      color: #0f172a;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #ls-login.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .ls-login-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.5px;
+      letter-spacing: 0.16em;
+      color: #0284c7;
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(14, 165, 233, 0.22);
+    }
+    .ls-login-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 9px;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+    }
+    .ls-login-lbl { width: 42px; color: #64748b; font-weight: 600; }
+    .ls-login-val {
+      flex: 1;
+      padding: 5px 10px;
+      background: rgba(241, 245, 249, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      color: #0f172a;
+      font-weight: 600;
+      min-height: 26px;
+    }
+    .ls-login-status {
+      margin-top: 10px;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-align: center;
+      color: #64748b;
+      transition: color 0.2s ease;
+    }
+    .ls-login-status.ok { color: #059669; font-weight: 700; }
+
     /* Razor-sharp LINK START Hyper-Dive Title */
     #ls-link-banner {
       position: absolute;
@@ -658,6 +716,21 @@
   <div id="ls-overlay" aria-hidden="true">
     <canvas id="ls-canvas"></canvas>
     <div id="ls-senses"></div>
+    <div id="ls-login" aria-hidden="true">
+      <div class="ls-login-head">
+        <span>NERVEGEAR OS v1.01</span>
+        <span>2022.11.06 13:00</span>
+      </div>
+      <div class="ls-login-row">
+        <span class="ls-login-lbl">ID</span>
+        <span class="ls-login-val" id="ls-id-val"></span>
+      </div>
+      <div class="ls-login-row">
+        <span class="ls-login-lbl">PASS</span>
+        <span class="ls-login-val" id="ls-pw-val"></span>
+      </div>
+      <div class="ls-login-status" id="ls-login-status">CONNECTING TO AINCRAD-01...</div>
+    </div>
     <div id="ls-link-banner">
       <div class="ls-link-text">LINK START</div>
       <div class="ls-link-sub">NERVEGEAR // FULL-DIVE NEURAL SYNCHRONIZATION</div>
@@ -764,8 +837,8 @@
   </div>
 
   <script type="module">
-    import { Floor001TownWorld } from './town-world.js?v=12';
-    import { runCanonLinkStart } from './link-start-sequence.js?v=8';
+    import { Floor001TownWorld } from './town-world.js?v=13';
+    import { runCanonLinkStart } from './link-start-sequence.js?v=13';
 
     const $ = (id) => document.getElementById(id);
     const titleOverlay = $('title-overlay');

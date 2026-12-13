@@ -125,6 +125,10 @@ function playHyperWhoosh(audioCtx, muted) {
 export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete }) {
   overlayEl.classList.add('active');
   const sensesEl = overlayEl.querySelector('#ls-senses');
+  const loginEl = overlayEl.querySelector('#ls-login');
+  const idValEl = overlayEl.querySelector('#ls-id-val');
+  const pwValEl = overlayEl.querySelector('#ls-pw-val');
+  const loginStatusEl = overlayEl.querySelector('#ls-login-status');
   const welcomeEl = overlayEl.querySelector('#ls-welcome');
   const linkBannerEl = overlayEl.querySelector('#ls-link-banner');
   const skipBtn = overlayEl.querySelector('#ls-skip');
@@ -132,6 +136,13 @@ export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete
   // Reset DOM overlay state
   welcomeEl.classList.remove('show');
   linkBannerEl.classList.remove('show');
+  if (loginEl) loginEl.classList.remove('show');
+  if (idValEl) idValEl.textContent = '';
+  if (pwValEl) pwValEl.textContent = '';
+  if (loginStatusEl) {
+    loginStatusEl.textContent = 'CONNECTING TO AINCRAD-01...';
+    loginStatusEl.classList.remove('ok');
+  }
   sensesEl.classList.remove('fade-out');
   sensesEl.innerHTML = SENSES.map((s, idx) => `
     <div class="ls-sense-row" id="ls-s-${idx}">
@@ -260,9 +271,11 @@ export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete
   let rafId = null;
   let finished = false;
   let whooshPlayed = false;
+  let loginShown = false;
+  let authBeeped = false;
   const triggeredSenses = new Set();
   const startTime = performance.now();
-  const TOTAL_MS = 4050;
+  const TOTAL_MS = 4550;
 
   const cleanupAndFinish = () => {
     if (finished) return;
@@ -303,21 +316,44 @@ export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete
       }
     });
 
-    // --- ACT 2: LINK START HYPER-DIVE (1.55s -> 3.25s) ---
-    if (elapsed >= 1.50 && !whooshPlayed) {
-      whooshPlayed = true;
+    // --- ACT 1.5: SAO TRANSLUCENT LOGIN GLASS PANEL (1.38s -> 2.48s) ---
+    if (elapsed >= 1.38 && !loginShown) {
+      loginShown = true;
       sensesEl.classList.add('fade-out');
+      if (loginEl) loginEl.classList.add('show');
+    }
+    if (loginShown && elapsed < 2.52) {
+      const idText = 'KIRITO';
+      const pwText = '••••••••';
+      const idProg = Math.min(idText.length, Math.floor(Math.max(0, elapsed - 1.44) * 18));
+      const pwProg = Math.min(pwText.length, Math.floor(Math.max(0, elapsed - 1.76) * 22));
+      if (idValEl) idValEl.textContent = idText.slice(0, idProg);
+      if (pwValEl) pwValEl.textContent = pwText.slice(0, pwProg);
+      if (elapsed >= 2.15 && !authBeeped) {
+        authBeeped = true;
+        if (loginStatusEl) {
+          loginStatusEl.textContent = 'AUTHENTICATED // FULL-DIVE ENGAGED';
+          loginStatusEl.classList.add('ok');
+        }
+        playSenseChime(audioCtx, 2093.0, isMuted());
+      }
+    }
+
+    // --- ACT 2: LINK START HYPER-DIVE (2.45s -> 3.85s) ---
+    if (elapsed >= 2.45 && !whooshPlayed) {
+      whooshPlayed = true;
+      if (loginEl) loginEl.classList.remove('show');
       linkBannerEl.classList.add('show');
       playHyperWhoosh(audioCtx, isMuted());
     }
-    if (elapsed >= 2.65) {
+    if (elapsed >= 3.35) {
       linkBannerEl.classList.remove('show');
     }
 
     // Exponential Speed Curve: gentle drift during calibration -> hyper-velocity rocket dive!
-    const diveT = THREE.MathUtils.clamp((elapsed - 1.45) / 1.80, 0, 1);
+    const diveT = THREE.MathUtils.clamp((elapsed - 2.30) / 1.55, 0, 1);
     const accel = Math.pow(diveT, 2.35);
-    const speed = 14 + accel * 295;
+    const speed = 16 + accel * 310;
     const dt = 1 / 60;
 
     // Dynamic Cinema FOV Warp (48° -> 114°) + Subtle Roll & High-Speed Micro-Tremor
@@ -363,10 +399,10 @@ export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete
     warpPass.uniforms.uBlurStrength.value = accel * 0.11;
     warpPass.uniforms.uChromatic.value = accel * 0.012;
 
-    const whitePhase = THREE.MathUtils.clamp((elapsed - 2.95) / 0.42, 0, 1);
+    const whitePhase = THREE.MathUtils.clamp((elapsed - 3.45) / 0.42, 0, 1);
     warpPass.uniforms.uWhiteOut.value = whitePhase * whitePhase;
 
-    if (elapsed >= 3.12) {
+    if (elapsed >= 3.62) {
       welcomeEl.classList.add('show');
     }
 
