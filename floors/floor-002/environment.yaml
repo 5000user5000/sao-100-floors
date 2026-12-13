@@ -1,0 +1,62 @@
+# 全感官環境規格（Sensory Environment Spec v0.1）— 第 2 層：烏爾巴斯與紅牛高原
+floor: 2
+zone_id: "floor-002-urbus"
+zone_name: "烏爾巴斯與紅牛高原"
+human_curator: "@7766846"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.225
+
+climate:
+  base_temp_c:
+    day: 24.0
+    night: 14.0
+  humidity_percent: 45
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [3.0, 9.0]
+    gust_character: "高原陣風帶著乾草味，吹過風車丘時會讓木製風車發出低沉的轉動聲"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.60
+    - state: "high_altitude_mist"
+      probability: 0.20
+    - state: "dry_thunder"
+      probability: 0.10
+    - state: "light_rain"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 375
+  sunlight_kelvin_noon: 5800
+  sunset_kelvin: 2600
+  night_ambient_source: "人工星幕與烏爾巴斯牛角燈籠的暖紅微光"
+  steel_castle_visibility: "高原西側抬頭可見上層的巨型金屬支撐桁架，夕陽時呈現暗紅剪影"
+
+sensory_details:
+  olfactory_scents:
+    - source: "紅牛高原乾草"
+      intensity: 0.5
+      note: "曬乾的牧草與泥土混合的暖香"
+    - source: "烏爾巴斯皮革工坊"
+      intensity: 0.6
+      note: "鞣製皮革與蜂蠟的氣味"
+    - source: "迷宮塔深處"
+      intensity: 0.4
+      note: "燥熱、鐵鏽與乾涸血跡的氣味"
+  tactile_surfaces:
+    - material: "赭紅砂岩地磚"
+      friction: 0.68
+      temperature_feel: "正午燙手，入夜後迅速轉涼"
+      footstep_feedback: "沉悶堅硬，乾裂處略有碎石感"
+    - material: "高原乾草地"
+      friction: 0.55
+      temperature_feel: "柔軟乾燥，風吹過時草尖拂過腳踝"
+      footstep_feedback: "沙沙作響，雨後略滑"
+  soundscape_layers:
+    ambient_bed: "遠處牛群低鳴與高原風聲交織"
+    midground_events: ["風車丘木製風車的轉動聲", "烏爾巴斯市集的叫賣聲與鐵匠打鐵聲"]
+    spatial_acoustics: "高原開闊處聲音傳得遠，迷宮塔內有低沉的牛蹄回音"
