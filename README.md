@@ -54,6 +54,8 @@
 | [**🧵 跨層伏筆與接力長線（CROSS_FLOOR_THREADS.md）**](./lore/CROSS_FLOOR_THREADS.md) | 像美劇編劇室一樣維護共享長線（名劍、商隊、76–100 層未完名冊），讓 100 層織成一張活網 |
 | [**✍️ 劇情頂級工藝標準 & 優勝演進制（NARRATIVE_CRAFT_STANDARD.md）**](./lore/NARRATIVE_CRAFT_STANDARD.md) | 用最新 Multi-Agent 敘事技術打磨劇本；設六維 100 分量表與 **`[Upgrade Challenge]` 品質覆寫機制**，寫得不夠好就會被更強版本演進替換！ |
 
+| [**🛠️ 2026–2027 頂級 Web 3D 技術與特效手冊（TECH_STACK_AND_ENGINE_MANUAL.md）**](./TECH_STACK_AND_ENGINE_MANUAL.md) | 給開源開發者與 AI 代理的實戰聖經：Three.js WebGPU + TSL + Rapier3D (Rust/WASM) + Tripo3D 綁骨、100 層單殼串流與 7 大 SAO 頂級特效 |
+
 ---
 
 ## 🔓 開放治理：開發計畫大家都可以改，設定衝突有明確裁決！

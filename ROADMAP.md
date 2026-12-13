@@ -42,7 +42,8 @@
 - [ ] 完成 100 層專屬原創聲景與主題音樂清單（支援開源 MIDI / CC 協議音訊 / 生成規範）
 - [ ] 多語言同步（中文核心 + 英文 / 日文社群翻譯）
 
-### Phase 3：空間與環境模擬接軌（面向未來的橋樑）
+### Phase 3：空間、3D Boss 試玩原型與環境模擬接軌（面向未來的橋樑）
+- [ ] 依據 [`TECH_STACK_AND_ENGINE_MANUAL.md`](./TECH_STACK_AND_ENGINE_MANUAL.md)（Three.js WebGPU + TSL + Rapier3D Rust/WASM + Tripo3D 綁骨管線），為評分最高的 `v1.0` 樓層打造獨立瀏覽器 3D Boss 戰可玩原型（對標《Evensong》等級，贏了第 N 層解鎖第 N+1 層轉移門！）
 - [ ] 將每層的空間拓撲與 `environment.yaml` 輸出為標準 3D 場景描述（如 OpenUSD / glTF 元數據 / World Model Prompt Pack）
 - [ ] 開發開源的「AI NPC 自主生活模擬器」，測試在沒有玩家介入時，100 層的生態與城鎮是否能自行運轉
 - [ ] 探索物理環境模擬（氣流、天氣演變、聲學傳播、材質觸覺參數）與 XR / 下一代互動硬體的對接標準
