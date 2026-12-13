@@ -2,7 +2,7 @@
 floor: 20
 name_zh: "第 20 層：太陽平原與古石陣"
 name_en: "Floor 20: Sun Plain & the Ancient Stone Array"
-status: "review"
+status: "complete"
 floor_keeper: "@SYZBZ"
 canon_anchor: false
 diameter_km: 8.1
@@ -106,3 +106,13 @@ human_curator: "@SYZBZ"
 
 - 環境物理與五感規格：見 [`environment.yaml`](./environment.yaml)
 - 城鎮／野外／迷宮／Boss 音樂規格：見 [`audio.md`](./audio.md)
+
+## 模組索引（v1.0 完工）
+
+- 守層 Boss：[`boss.md`](./boss.md) — 守晷者，5 條血，影楔安全區旋轉戰
+- 環境規格：[`environment.yaml`](./environment.yaml) — 120 分鐘光照循環與熱壓參數
+- 音樂：[`audio.md`](./audio.md) ＋ [`audio/`](./audio/) 四段 MIDI/OGG 實作
+- 任務：[`quests/`](./quests/) — 主線《影子走完最後一寸》＋三條支線狀態機
+- NPC：[`npcs/`](./npcs/) — 賽拉斯、莉塔、諾艾爾、赫伯人格卡
+- 道具：[`items/`](./items/) — 子午線（LA）、測影透鏡、遮陽斗篷、高空水晶砂
+- 概念圖：[`assets/`](./assets/) — 影鐘鎮、太陽平原與古石陣、守晷者、校準石門
