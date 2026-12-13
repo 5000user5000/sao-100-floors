@@ -5,7 +5,7 @@
 > **「必須是真的飛上去的鋼鐵之城。」**
 > —— 在真正的全感官潛行與環境模擬硬體誕生之前，先用全球玩家與 AI 的力量，把艾恩葛朗特 100 層的靈魂與血肉完整建造出來。
 
-[中文主頁](./README.md) | [English README](./README.en.md) | [🏰 100 層互動點亮塔圖](https://waterdolphinkiller.github.io/sao-100-floors/) | [開發計畫（歡迎修改）](./ROADMAP.md) | [100 層總表](./floors/INDEX.md) | [🏅 榮譽與狀態卡](./docs/REWARDS.md) | [⚖️ 設定修改與裁決規則](./lore/CONFLICT_AND_EDIT_POLICY.md)
+[中文主頁](./README.md) | [English README](./README.en.md) | [🏰 100 層互動點亮塔圖](https://waterdolphinkiller.github.io/sao-100-floors/) | [🗺️ 完整遊戲架構總圖](./ARCHITECTURE.md) | [開發計畫（歡迎修改）](./ROADMAP.md) | [100 層總表](./floors/INDEX.md) | [🏅 榮譽與狀態卡](./docs/REWARDS.md) | [⚖️ 設定修改與裁決規則](./lore/CONFLICT_AND_EDIT_POLICY.md)
 
 ---
 
@@ -85,27 +85,36 @@
 
 ---
 
-## 📂 倉庫結構
+## 📂 倉庫結構（完整分類詳見 [`ARCHITECTURE.md`](./ARCHITECTURE.md)）
 
 ```text
 sao-100-floors/
-├── README.md                 # 中文主頁（本文件）
-├── README.en.md              # English overview for global contributors
+├── ARCHITECTURE.md           # 🌐 完整遊戲架構與「共用 vs 單層」檔案歸屬總圖
+├── README.md / README.en.md  # 中英雙語首頁
 ├── ROADMAP.md                # 活文檔：可由社群 PR 修改的開發計畫
 ├── CONTRIBUTING.md           # 參與方式、PR 規範、層主制度
 ├── AI_COLLABORATION.md       # AI 輔助共創與品質把關指南
+├── PLAY_WITH_AI.md           # 🎮 Link Start！即時 AI 潛行試玩指南
+├── MONUMENT_OF_BUILDERS.md   # 🗿 黑鐵宮・建造者生命之碑
 ├── rfcs/                     # 重大架構與路線圖修改提案（RFC）
-├── floors/                   # 1～100 層核心內容（每層獨立資料夾）
-│   ├── INDEX.md              # 100 層進度總覽與認領表
-│   └── floor-001/            # 第 1 層示範樣板（起點之鎮 & 狗頭人領主）
-├── systems/                  # 跨樓層通用系統規格
-│   ├── skills/               # 劍技與生活技能規範
-│   ├── bosses/               # Boss 設計標準與難度曲線
-│   └── characters/           # 人物與 AI NPC 人格卡規範
-├── lore/                     # 世界觀總綱、時間線與「鋼鐵之城」設計憲章
-├── audio/                    # 音樂風格總綱、各層 BGM 清單與聲景規範
-├── templates/                # 開箱即用的標準模板（樓層/劇本/Boss/角色/技能/環境/音樂）
-└── scripts/                  # 自動化校驗工具（Python）
+├── lore/                     # 🌐 世界觀憲章、十幕總綱、編年史、跨層伏筆、工藝標準、衝突裁決
+├── systems/                  # 🌐 全服共用遊戲系統
+│   ├── progression-curve.yaml#   1–100 層數值、Boss 血條、礦材與經濟統一曲線
+│   ├── cardinal/             #   卡迪納爾底層系統（感官匯流排、生態平衡、NerveGear HUD）
+│   ├── combat/               #   SAO 核心戰鬥法則（劍技硬直、Switch、彈反、安全圈、紅名）
+│   ├── skills/               #   技能總庫（有限槽位、0–1000 熟練度、劍技與生活技）
+│   ├── items/                #   裝備耐久／強化、結晶系統、礦材與料理總庫
+│   ├── bosses/               #   Boss 設計標準與難度曲線
+│   ├── characters/           #   跨層人物與 AI NPC 人格卡規範
+│   └── guilds/               #   跨層公會與陣營檔案庫（KoB / DKB / ALS / 原創公會）
+├── floors/                   # 🏰 1～100 層單層專屬資料夾（每層獨立管理）
+│   ├── INDEX.md              #   100 層進度總覽與認領表
+│   └── floor-XXX/            #   README / boss / environment.yaml / audio + quests / npcs / rumors
+├── audio/                    # 🌐 全服共用音訊庫（sfx/ 通用音效 + bgm/ 全塔主題曲）
+├── assets/                   # 🌐 視覺、地圖與 3D 資產輕量化託管規範
+├── templates/                # 9 套開箱即用標準模板（樓層/劇本/Boss/角色/技能/裝備/公會/環境/音樂）
+├── scripts/                  # ⚙️ MIT 開源自動化工具（校驗、建站、黑鐵宮同步、4 階狀態卡鑄造）
+└── docs/                     # 🌐 3D 電影感互動觀測站官網（GitHub Pages 中英雙語）
 ```
 
 ---

@@ -11,6 +11,7 @@
 
 ## Worldbuilding & Governance Specifications
 
+- [Complete Game Architecture Map](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/ARCHITECTURE.md): Canonical separation between global systems (`lore/`, `systems/cardinal/`, `systems/combat/`, `systems/items/`, `systems/guilds/`, `audio/sfx/`, `assets/`) and per-floor packages (`floors/floor-XXX/`).
 - [100-Floor Master Index](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/floors/INDEX.md): Complete tracking registry from Floor 001 (Town of Beginnings, 10.0 km) through Floor 100 (Ruby Palace, 1.0 km), including uncharted Floors 76–99.
 - [Editable Community Roadmap](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/ROADMAP.md): Living development plan open to community pull requests and RFC revisions.
 - [World Charter](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/lore/world-charter.md): Core physical and narrative laws (no magic, sensory realism, conical floor scaling, canon anchors).
