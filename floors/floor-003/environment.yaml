@@ -1,0 +1,128 @@
+# 第 3 層全感官環境規格（Floor 3 Sensory Environment Spec）
+# 原著錨點：古代巨木覆蓋、南部濃霧森林（霧會在戰鬥後回流）、猴麵包樹樹洞城茲姆福特。
+# 所有數值為本專案擴寫，對齊 lore/STRATA_BIBLE.md 第一幕（溫帶、柔和光、清澈水氣、鋼鐵可見度 10%）。
+floor: 3
+zone_id: "floor-003-zumfut-and-wavering-mists"
+zone_name: "迷霧森林與巨樹之城茲姆福特"
+strata_act: 1
+steel_visibility_percent: 10
+human_curator: "@BearTechnician"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 100.2
+  air_density_kg_m3: 1.21
+
+climate:
+  base_temp_c:
+    day: 18.5
+    night: 11.0
+  humidity_percent: 86
+  wind:
+    dominant_direction: "N"
+    speed_m_s_range: [0.3, 2.2]
+    gust_character: "林下幾乎無風，只有樹冠高處偶爾傳來枝葉翻動；北部山脈隘口是全層唯一有持續穿堂風的地方，風裡帶著岩石的冷味"
+  weather_cycle:
+    - state: "canopy_dappled"
+      probability: 0.48
+      note: "陽光被樹冠切成碎光斑"
+    - state: "drizzle_under_canopy"
+      probability: 0.30
+      note: "樹冠上方下雨時，林下要晚約 10 分鐘才開始滴水，雨停後還會滴上半小時"
+    - state: "heavy_mist_surge"
+      probability: 0.22
+      note: "南部森林濃霧外溢，連茲姆福特根部大廳都看得到霧"
+
+lighting:
+  sky_dome_ceiling_height_m: 400
+  canopy_height_m_range: [35, 70]
+  sunlight_kelvin_noon: 5400
+  canopy_filtered_kelvin: 4800
+  sunset_kelvin: 2900
+  night_ambient_source: "樹洞窗口透出的油燈暖光、林地上微弱發光的菌類、黑暗精靈據點的冷色燈火"
+  steel_castle_visibility: "林下完全看不見天穹；只有茲姆福特東樹頂層瞭望台與代塞爾的林間空地，能看到第 4 層底盤岩層與嵌在其中的一排巨型鉚釘"
+
+mist_system:
+  # 本層記憶點：霧會記仇（Signature Hook）
+  visibility_m:
+    edge_zone: [40, 80]
+    deep_forest: [15, 25]
+    surge: [5, 10]
+  combat_disperse_radius_m: 8      # 戰鬥中劇烈移動攪散霧的半徑
+  regroup_delay_s: 20              # ⭐ 原著：戰鬥結束後霧回流；秒數為擴寫
+  regroup_duration_s: 6
+  sound_attenuation_db_per_10m: 4.5 # 霧中聲音衰減比林地快約一倍
+  drivers: ["林地濕度", "風速低於 1.0 m/s 時霧最濃", "日出後 2 小時霧最淡"]
+  navigation_cues:
+    - "樹皮青苔多長在背光的北側"
+    - "地下水流聲在霧中仍可分辨方向"
+    - "黑暗精靈據點方向飄來淡淡的焚香與皮革味"
+  note: "這是系統環境效果，不是魔法；霧的濃度可以被觀察、預測、利用"
+
+sensory_details:
+  olfactory_scents:
+    - source: "迷霧森林"
+      intensity: 0.72
+      note: "濕透的腐葉、菌類、青苔與冷水，鼻腔裡一直是潮濕的"
+    - source: "茲姆福特樹洞內部"
+      intensity: 0.60
+      note: "活樹的樹液微甜木香，混著油燈、燉菜與工匠之樹飄來的炭火"
+    - source: "女王蜘蛛巢穴"
+      intensity: 0.80
+      note: "陳舊蛛網的塵味與一股刺鼻的酸"
+    - source: "樓層 Boss 房（毒霧）"
+      intensity: 0.85
+      note: "甜膩腐爛的果實氣味，是毒霧接近的第一道警訊"
+  tactile_surfaces:
+    - material: "茲姆福特樹洞內壁"
+      friction: 0.70
+      temperature_feel: "微溫，像摸到活物的皮膚"
+      footstep_feedback: "木地板有輕微彈性，腳步聲沉而短"
+    - material: "樹間吊橋"
+      friction: 0.64
+      temperature_feel: "繩索潮濕冰涼"
+      footstep_feedback: "每一步都讓整座橋輕微晃動，多人同行時晃動會疊加"
+    - material: "迷霧森林腐葉地"
+      friction: 0.55
+      temperature_feel: "冰涼濕軟，鞋底很快吸飽水"
+      footstep_feedback: "下陷約 3 公分，聲音被腐葉吞掉，幾乎無聲"
+    - material: "苔背巨蛞蝓黏液痕"
+      friction: 0.18
+      temperature_feel: "冰冷滑膩"
+      footstep_feedback: "踩上去幾乎沒有抓地力，戰鬥中極易滑倒"
+    - material: "巨木樹皮"
+      friction: 0.82
+      temperature_feel: "粗糙乾燥，裂縫裡藏著水氣"
+      footstep_feedback: "攀爬時指尖能感受到樹皮深溝的稜線"
+  soundscape_layers:
+    ambient_bed: "持續不斷的滴水聲、遠處看不見的鳥鳴、樹幹在微風中極低頻的吱嘎聲"
+    midground_events:
+      - "霧中某處枝鼯翼膜的振聲，聽得到卻找不到"
+      - "灌木蜘蛛移動時枯枝被壓斷的細響"
+      - "茲姆福特升降籃繩索在滑輪上摩擦的節奏聲"
+      - "精靈騎士鎧甲在霧中碰撞的金屬聲，讓人分不清是敵是友"
+    spatial_acoustics: "茲姆福特樹洞像一支巨大的木管，城內聲音帶著溫暖的木質共鳴，越往上越空曠；迷霧森林中聲音衰減極快，十公尺外的對話就已模糊；山脈隘口的岩壁則產生清脆的回音"
+
+sub_zones:
+  - zone_id: "floor-003-zumfut-tree-city"
+    name: "茲姆福特樹洞城"
+    temp_offset_c: 2.0
+    humidity_percent: 70
+    note: "樹內比林下溫暖乾燥，是整層最舒適的地方"
+  - zone_id: "floor-003-wavering-mists"
+    name: "迷霧森林"
+    temp_offset_c: -2.5
+    humidity_percent: 97
+    note: "霧系統的主要作用區"
+  - zone_id: "floor-003-northern-pass"
+    name: "北部山脈隘口"
+    temp_offset_c: -5.0
+    wind_speed_factor: 3.0
+    note: "全層唯一有穿堂風的地方，野外 Boss 把守於此"
+
+world_flag_hooks:
+  - flag: "flag_f003_mist_bells_hung"
+    effect: "迷霧森林環境聲景加入遠處的銅鈴聲層；新手迷路率下降"
+  - flag: "flag_f003_mist_bells_muffled"
+    effect: "鈴聲改為悶而短的皮革包覆音色，傳播距離縮短為約 40 m"
