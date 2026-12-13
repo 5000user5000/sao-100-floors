@@ -50,7 +50,7 @@
 | 權威依據文件 | 解決什麼難題 |
 | :--- | :--- |
 | [**🏛️ 十幕垂直生態總綱（STRATA_BIBLE.md）**](./lore/STRATA_BIBLE.md) | 將 1–100 層劃分為 10 大幕（氣候、建築語言、鋼鐵可見度 10%→100%）與 **20:50:30 精雕節奏**，杜絕大雜燴 |
-| [**📈 全塔數值與素材階梯（progression-curve.yaml）**](./systems/progression-curve.yaml) | 統一 F01→F100 的等級、Boss 血條、鍛造礦材階梯（生鐵→秘銀→星辰鋼→紅玉隕金）與物價基準 |
+| [**📈 全塔數值、公式與核心機制（CORE_MECHANICS_SPEC.md & progression-curve.yaml）**](./systems/CORE_MECHANICS_SPEC.md) | 統一 EXP／STR-AGI 雙屬性／HP 曲線（對標原著 Lv.75 ≈ 14,600 HP）、劍技幀數據、5 類 NPC、戰爭迷霧地圖與 F01–F100 礦材經濟階梯 |
 | [**🧵 跨層伏筆與接力長線（CROSS_FLOOR_THREADS.md）**](./lore/CROSS_FLOOR_THREADS.md) | 像美劇編劇室一樣維護共享長線（名劍、商隊、76–100 層未完名冊），讓 100 層織成一張活網 |
 | [**✍️ 劇情頂級工藝標準 & 優勝演進制（NARRATIVE_CRAFT_STANDARD.md）**](./lore/NARRATIVE_CRAFT_STANDARD.md) | 用最新 Multi-Agent 敘事技術打磨劇本；設六維 100 分量表與 **`[Upgrade Challenge]` 品質覆寫機制**，寫得不夠好就會被更強版本演進替換！ |
 

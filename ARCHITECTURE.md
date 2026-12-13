@@ -35,7 +35,9 @@ sao-100-floors/
 │   └── CONFLICT_AND_EDIT_POLICY.md  #   四級設定修改與衝突裁決法典
 │
 ├── systems/                         # 🌐【全服共用遊戲系統】（CC BY-SA 4.0）
+│   ├── CORE_MECHANICS_SPEC.md       #   經驗/STR-AGI/HP 公式、劍技幀數據技術、5類 NPC 與戰爭迷霧地圖規格
 │   ├── progression-curve.yaml       #   1–100 層等級、Boss 血條、鍛造礦材與物價曲線
+│   ├── save-schema.json             #   統一玩家存檔、裝備耐久、轉移門與 world_flags JSON Schema
 │   ├── cardinal/                    #   卡迪納爾底層系統（生態平衡、感官匯流排、HUD）
 │   ├── combat/                      #   SAO 核心戰鬥法則（劍技硬直、Switch、彈反、安全圈/紅名）
 │   ├── skills/                      #   技能總庫（十格槽位、熟練度、劍技與生活技）
