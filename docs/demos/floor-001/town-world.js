@@ -29,45 +29,45 @@ const WEAPONS = {
 const TIME_PRESETS = {
   afternoon: {
     label: '黃金午後',
-    sunDir: new THREE.Vector3(0.46, 0.38, 0.80).normalize(),
-    zenith: new THREE.Color(0x1b52a4),
-    horizon: new THREE.Color(0xc7e2ef),
-    sunColor: new THREE.Color(0xfff1cf),
-    fogColor: new THREE.Color(0xaecce0),
-    fogDensity: 0.0046,
-    hemiSky: 0x9cd0ff,
-    hemiGnd: 0x4d6b3c,
-    dirColor: 0xfff0cc,
-    dirIntensity: 2.35,
-    sssColor: new THREE.Color(0xd8f566)
+    sunDir: new THREE.Vector3(0.42, 0.34, 0.84).normalize(),
+    zenith: new THREE.Color(0x0a2968),
+    horizon: new THREE.Color(0x5da2d8),
+    sunColor: new THREE.Color(0xffe7a8),
+    fogColor: new THREE.Color(0x6fa8d6),
+    fogDensity: 0.0028,
+    hemiSky: 0x7cbcf2,
+    hemiGnd: 0x26421d,
+    dirColor: 0xffe8b8,
+    dirIntensity: 2.25,
+    sssColor: new THREE.Color(0x88b818)
   },
   dawn: {
     label: '翡翠晨曦',
-    sunDir: new THREE.Vector3(-0.62, 0.24, 0.75).normalize(),
-    zenith: new THREE.Color(0x284382),
-    horizon: new THREE.Color(0xf6c9a8),
-    sunColor: new THREE.Color(0xffd29d),
-    fogColor: new THREE.Color(0xdab8ab),
-    fogDensity: 0.0052,
-    hemiSky: 0xffd2be,
-    hemiGnd: 0x3f5840,
-    dirColor: 0xffcda0,
-    dirIntensity: 2.05,
-    sssColor: new THREE.Color(0xffe17d)
+    sunDir: new THREE.Vector3(-0.56, 0.22, 0.80).normalize(),
+    zenith: new THREE.Color(0x132658),
+    horizon: new THREE.Color(0xd98a64),
+    sunColor: new THREE.Color(0xffbd78),
+    fogColor: new THREE.Color(0xb87d6d),
+    fogDensity: 0.0032,
+    hemiSky: 0xf0a888,
+    hemiGnd: 0x243624,
+    dirColor: 0xffb882,
+    dirIntensity: 1.95,
+    sssColor: new THREE.Color(0xd69e2e)
   },
   dusk: {
     label: '紅玉黃昏',
-    sunDir: new THREE.Vector3(0.55, 0.16, 0.82).normalize(),
-    zenith: new THREE.Color(0x1d234d),
-    horizon: new THREE.Color(0xf08c5c),
-    sunColor: new THREE.Color(0xff9c54),
-    fogColor: new THREE.Color(0xc47d64),
-    fogDensity: 0.0054,
-    hemiSky: 0xffa67a,
-    hemiGnd: 0x3a2c24,
-    dirColor: 0xff9f60,
-    dirIntensity: 2.15,
-    sssColor: new THREE.Color(0xffbe55)
+    sunDir: new THREE.Vector3(0.48, 0.14, 0.86).normalize(),
+    zenith: new THREE.Color(0x0f1438),
+    horizon: new THREE.Color(0xc84f2c),
+    sunColor: new THREE.Color(0xff7b34),
+    fogColor: new THREE.Color(0x9a4c38),
+    fogDensity: 0.0035,
+    hemiSky: 0xe67a52,
+    hemiGnd: 0x241814,
+    dirColor: 0xff8244,
+    dirIntensity: 2.05,
+    sssColor: new THREE.Color(0xd9721e)
   }
 };
 
@@ -82,8 +82,8 @@ export function getTerrainHeight(x, z) {
   const roadCenter = Math.sin(z * 0.045) * 4.5;
   const roadDist = Math.abs(x - roadCenter);
   const roadFlat = THREE.MathUtils.smoothstep(roadDist, 3.8, 12.5);
-  // Keep Labyrinth Tower plaza flat near z >= 88
-  const towerFlat = 1.0 - THREE.MathUtils.smoothstep(z, 84.0, 96.0);
+  // Keep Labyrinth Tower plaza flat near z >= 102
+  const towerFlat = 1.0 - THREE.MathUtils.smoothstep(z, 100.0, 114.0);
 
   const hills =
     Math.sin(x * 0.048) * Math.cos(z * 0.042) * 3.1 +
@@ -548,28 +548,28 @@ export class Floor001TownWorld {
    * ========================================================= */
   _buildFloor002OverheadRim() {
     const group = new THREE.Group();
-    // Positioned high overhead toward the South/Plains horizon so players ALWAYS see
-    // the awe-inspiring underside of Floor 002 looming above Aincrad!
-    group.position.set(16, 132, 92);
-    group.rotation.x = 0.14;
-    group.rotation.z = -0.05;
+    // Framed dramatically across the upper horizon sky so the sweeping steel underside
+    // of Floor 002 curves unmistakably above both Town Plaza & Emerald Plains!
+    group.position.set(14, 78, 178);
+    group.rotation.x = 0.22;
+    group.rotation.z = -0.06;
 
     const steelTex = makeSteelUndersideTexture();
     const hullMat = new THREE.MeshStandardMaterial({
       map: steelTex,
-      color: 0x5c6d82,
-      roughness: 0.56,
-      metalness: 0.78
+      color: 0x4b5d75,
+      roughness: 0.52,
+      metalness: 0.82
     });
-    const ribMat = new THREE.MeshStandardMaterial({ color: 0x354152, roughness: 0.45, metalness: 0.84 });
-    const glowNodeMat = new THREE.MeshBasicMaterial({ color: 0xffe2a3 });
+    const ribMat = new THREE.MeshStandardMaterial({ color: 0x263242, roughness: 0.42, metalness: 0.86 });
+    const glowNodeMat = new THREE.MeshBasicMaterial({ color: 0xffd788 });
 
-    // Main gigantic circular steel underside hull (340m across!)
-    const disk = new THREE.Mesh(new THREE.CylinderGeometry(165, 135, 14, 48), hullMat);
+    // Main gigantic circular steel underside hull
+    const disk = new THREE.Mesh(new THREE.CylinderGeometry(165, 138, 12, 56), hullMat);
     group.add(disk);
 
     // Outer stepped cantilever steel rim ring
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(156, 3.6, 12, 64), ribMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(156, 3.8, 12, 64), ribMat);
     rim.rotation.x = Math.PI / 2;
     rim.position.y = -4;
     group.add(rim);
@@ -577,36 +577,36 @@ export class Floor001TownWorld {
     // 16 Monumental radial iron ribs + glowing structural beacon nodes
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(3.2, 5.5, 152), ribMat);
-      beam.position.set(Math.cos(a) * 76, -8, Math.sin(a) * 76);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(3.2, 5.2, 152), ribMat);
+      beam.position.set(Math.cos(a) * 76, -7.5, Math.sin(a) * 76);
       beam.rotation.y = -a + Math.PI / 2;
       group.add(beam);
 
-      const pylon = new THREE.Mesh(new THREE.ConeGeometry(4.2, 18, 6), ribMat);
-      pylon.position.set(Math.cos(a) * 142, -16, Math.sin(a) * 142);
+      const pylon = new THREE.Mesh(new THREE.ConeGeometry(4.0, 16, 6), ribMat);
+      pylon.position.set(Math.cos(a) * 144, -14.5, Math.sin(a) * 144);
       pylon.rotation.x = Math.PI;
       group.add(pylon);
 
       if (i % 2 === 0) {
-        const node = new THREE.Mesh(new THREE.SphereGeometry(1.45, 8, 8), glowNodeMat);
-        node.position.set(Math.cos(a) * 142, -25.2, Math.sin(a) * 142);
+        const node = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 8), glowNodeMat);
+        node.position.set(Math.cos(a) * 144, -22.5, Math.sin(a) * 144);
         group.add(node);
       }
     }
 
-    // 3 Distant Mist-Shrouded Sky Waterfalls cascading off Floor 002's rim!
+    // 3 Distant Mist-Shrouded Sky Waterfalls cascading softly off Floor 002's rim
     const fallMat = new THREE.MeshBasicMaterial({
       color: 0xdff5ff,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.16,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
-    [-0.55, 0.15, 0.72].forEach(ang => {
-      const fall = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 135), fallMat);
-      fall.position.set(Math.cos(ang + Math.PI / 2) * 148, -74, Math.sin(ang + Math.PI / 2) * 148);
-      fall.lookAt(0, -74, 0);
+    [-0.55, 0.12, 0.68].forEach(ang => {
+      const fall = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 92), fallMat);
+      fall.position.set(Math.cos(ang + Math.PI / 2) * 148, -52, Math.sin(ang + Math.PI / 2) * 148);
+      fall.lookAt(0, -52, 0);
       group.add(fall);
     });
 
@@ -635,13 +635,14 @@ export class Floor001TownWorld {
 
       const roadCenter = Math.sin(z * 0.045) * 4.5;
       const roadDist = Math.abs(x - roadCenter);
-      const onRoad = z > 24 && z < 96 ? (1.0 - THREE.MathUtils.smoothstep(roadDist, 2.4, 5.2)) : 0.0;
-      const hillTint = THREE.MathUtils.clamp((y + 1.0) * 0.12, 0, 0.35);
+      const onRoad = z > 24 && z < 118 ? (1.0 - THREE.MathUtils.smoothstep(roadDist, 2.2, 4.8)) : 0.0;
+      const hillTint = THREE.MathUtils.clamp((y + 1.0) * 0.06, 0, 0.18);
 
+      // Properly calibrated linear-space pigments (no washed-out pastel road!)
       col.setRGB(
-        THREE.MathUtils.lerp(0.18 + hillTint * 0.25, 0.66, onRoad),
-        THREE.MathUtils.lerp(0.41 + hillTint * 0.22, 0.59, onRoad),
-        THREE.MathUtils.lerp(0.16 + hillTint * 0.05, 0.45, onRoad)
+        THREE.MathUtils.lerp(0.035 + hillTint * 0.10, 0.28, onRoad),
+        THREE.MathUtils.lerp(0.145 + hillTint * 0.12, 0.22, onRoad),
+        THREE.MathUtils.lerp(0.032 + hillTint * 0.02, 0.14, onRoad)
       );
       colors[i * 3] = col.r;
       colors[i * 3 + 1] = col.g;
@@ -1094,11 +1095,11 @@ export class Floor001TownWorld {
     // 5-vertex curved tapered grass blade geometry (3 triangles per blade)
     const baseGeo = new THREE.BufferGeometry();
     const bladeVerts = new Float32Array([
-      -0.065, 0.0, 0.0,
-       0.065, 0.0, 0.0,
-      -0.044, 0.42, 0.03,
-       0.044, 0.42, 0.03,
-       0.000, 0.95, 0.11
+      -0.044, 0.0, 0.0,
+       0.044, 0.0, 0.0,
+      -0.026, 0.36, 0.03,
+       0.026, 0.36, 0.03,
+       0.000, 0.78, 0.10
     ]);
     const bladeUvs = new Float32Array([
       0, 0,  1, 0,
@@ -1126,9 +1127,9 @@ export class Floor001TownWorld {
 
       // Carve clean cobblestone road leading to Labyrinth Tower
       const roadCenter = Math.sin(z * 0.045) * 4.5;
-      if (Math.abs(x - roadCenter) < 3.1 && z < 96) continue;
+      if (Math.abs(x - roadCenter) < 3.0 && z < 112) continue;
       // Clear Labyrinth Gate courtyard
-      if (Math.hypot(x, z - 102) < 12.0) continue;
+      if (Math.hypot(x, z - 120) < 15.0) continue;
 
       const y = getTerrainHeight(x, z);
       offsets[placed * 3] = x;
@@ -1231,25 +1232,25 @@ export class Floor001TownWorld {
         varying vec3 vWorldPos;
 
         void main() {
-          // Lush root-to-tip emerald palette + meadow hue variety
-          vec3 rootCol = vec3(0.07, 0.24, 0.11);
-          vec3 midCol  = mix(vec3(0.14, 0.48, 0.20), vec3(0.22, 0.56, 0.18), vTint);
-          vec3 tipCol  = mix(vec3(0.45, 0.76, 0.26), vec3(0.68, 0.84, 0.34), vTint);
+          // Deep, velvety linear-space Studio Ghibli / Genshin emerald grass pigments!
+          vec3 rootCol = vec3(0.014, 0.058, 0.020);
+          vec3 midCol  = mix(vec3(0.032, 0.165, 0.042), vec3(0.062, 0.215, 0.038), vTint);
+          vec3 tipCol  = mix(vec3(0.135, 0.345, 0.062), vec3(0.245, 0.420, 0.088), vTint);
 
           vec3 col = mix(rootCol, midCol, smoothstep(0.0, 0.55, vHeight));
           col = mix(col, tipCol, smoothstep(0.45, 1.0, vHeight));
 
-          // Sweeping sunlit wind-crest sheen
-          col *= 0.88 + 0.26 * (vWave * 0.5 + 0.5) * vHeight;
+          // Dramatic sweeping sunlit wind-wave crests & shadows
+          col *= 0.72 + 0.48 * (vWave * 0.5 + 0.5) * vHeight;
 
           // Backlit Golden Subsurface Scattering (SSS) when looking toward the sun!
           vec3 V = normalize(cameraPosition - vWorldPos);
-          float backLight = pow(max(dot(-V, normalize(uSunDir)), 0.0), 3.0);
-          col += uSssColor * backLight * vHeight * 0.52;
+          float backLight = pow(max(dot(-V, normalize(uSunDir)), 0.0), 3.2);
+          col += uSssColor * backLight * vHeight * 0.44;
 
-          // Atmospheric perspective exponential fog blending seamlessly into sky horizon
+          // Subtle aerial perspective horizon fog
           float fogFactor = 1.0 - exp(-pow(vDist * uFogDensity, 2.0));
-          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+          col = mix(col, uFogColor, clamp(fogFactor * 0.85, 0.0, 0.85));
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -1296,63 +1297,85 @@ export class Floor001TownWorld {
       this.scene.add(t);
     });
 
-    // --- MONUMENTAL FLOOR 001 LABYRINTH TOWER (z = 104) ---
+    // --- MONUMENTAL FLOOR 001 LABYRINTH TOWER (z = 122, PBR Ashlar + Buttresses!) ---
     const tower = new THREE.Group();
-    tower.position.set(0, 0, 104);
-    const darkStone = new THREE.MeshStandardMaterial({ color: 0x3b404d, roughness: 0.72, metalness: 0.25 });
-    const bronze = new THREE.MeshStandardMaterial({ color: 0x7c5a34, roughness: 0.34, metalness: 0.85 });
+    tower.position.set(0, 0, 122);
+    const towerPBR = makePlazaCobblePBR(8, 12);
+    const darkStone = new THREE.MeshStandardMaterial({
+      map: towerPBR.map,
+      normalMap: towerPBR.normalMap,
+      normalScale: new THREE.Vector2(1.2, 1.2),
+      color: 0x565d6e,
+      roughness: 0.74,
+      metalness: 0.22
+    });
+    const bronze = new THREE.MeshStandardMaterial({ color: 0xc2985b, roughness: 0.30, metalness: 0.88 });
 
     const base = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 14.5, 22, 16), darkStone);
     base.position.y = 11;
     base.castShadow = true;
     tower.add(base);
 
-    const mid = new THREE.Mesh(new THREE.CylinderGeometry(8.8, 11.2, 28, 16), darkStone);
-    mid.position.y = 36;
+    // 8 Carved Gothic Exterior Buttress Ribs rising along the Labyrinth Tower
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(1.8, 42, 2.6), darkStone);
+      rib.position.set(Math.cos(a) * 11.4, 21, Math.sin(a) * 11.4);
+      rib.rotation.y = -a;
+      tower.add(rib);
+    }
+
+    const mid = new THREE.Mesh(new THREE.CylinderGeometry(8.8, 11.2, 26, 16), darkStone);
+    mid.position.y = 35;
     tower.add(mid);
 
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(9.5, 24, 12), darkStone);
-    crown.position.y = 62;
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(9.5, 22, 12), darkStone);
+    crown.position.y = 59;
     tower.add(crown);
 
-    // Towering Crimson Boss Beacon Ring circling the Labyrinth Spire
+    // Gilded & Crimson Boss Beacon Rings circling the Labyrinth Spire
+    const brassRing = new THREE.Mesh(new THREE.TorusGeometry(11.6, 0.38, 10, 48), bronze);
+    brassRing.rotation.x = Math.PI / 2;
+    brassRing.position.y = 22.0;
+    tower.add(brassRing);
+
     const beaconRing = new THREE.Mesh(
-      new THREE.TorusGeometry(11.2, 0.25, 10, 48),
-      new THREE.MeshBasicMaterial({ color: 0xff6b7a })
+      new THREE.TorusGeometry(9.2, 0.22, 10, 48),
+      new THREE.MeshBasicMaterial({ color: 0xff5a6e })
     );
     beaconRing.rotation.x = Math.PI / 2;
-    beaconRing.position.y = 22.5;
+    beaconRing.position.y = 46.5;
     tower.add(beaconRing);
 
-    // Bronze Boss Gate Portal at North Base of Labyrinth Tower (z = 91)
-    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(7.2, 8.6, 1.4), darkStone);
-    doorFrame.position.set(0, 4.3, -12.2);
+    // Bronze Boss Gate Portal at North Base of Labyrinth Tower
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(7.2, 8.6, 1.8), darkStone);
+    doorFrame.position.set(0, 4.3, -12.6);
     tower.add(doorFrame);
     const bronzeGate = new THREE.Mesh(new THREE.BoxGeometry(5.2, 7.2, 0.7), bronze);
-    bronzeGate.position.set(0, 3.6, -12.6);
+    bronzeGate.position.set(0, 3.6, -13.1);
     tower.add(bronzeGate);
 
     const portalAura = new THREE.Mesh(
-      new THREE.RingGeometry(2.6, 3.1, 36),
-      new THREE.MeshBasicMaterial({ color: 0xff7b88, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+      new THREE.RingGeometry(2.6, 3.05, 36),
+      new THREE.MeshBasicMaterial({ color: 0xff6b7a, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
     );
-    portalAura.position.set(0, 3.9, -13.1);
+    portalAura.position.set(0, 3.9, -13.6);
     tower.add(portalAura);
 
     this.scene.add(tower);
-    this.colliders.push({ x: 0, z: 104, r: 12.2 });
+    this.colliders.push({ x: 0, z: 122, r: 13.0 });
 
     this.interactables.push({
       id: 'labyrinth_gate',
-      x: 0, y: 3.4, z: 90.2,
-      radius: 5.5,
+      x: 0, y: 3.4, z: 108.0,
+      radius: 6.5,
       prompt: 'E · 推開迷宮青銅巨門 → 挑戰第 1 層守層 Boss 伊爾方',
       type: 'boss_gate'
     });
   }
 
   /* =========================================================
-   * 8. VOLUMETRIC SUN GOD-RAYS + 3,000 GPU DANDELION MOTES
+   * 8. SILKY FRESNEL VOLUMETRIC GOD-RAYS + 3,000 GPU MOTES
    * ========================================================= */
   _buildVolumetricRaysAndParticles() {
     const rayMat = new THREE.ShaderMaterial({
@@ -1363,18 +1386,25 @@ export class Floor001TownWorld {
       uniforms: { uColor: this.skyUniforms.uSunColor },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
+        varying vec3 vNormalV;
+        varying vec3 vViewPos;
         void main() {
           vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vNormalV = normalize(normalMatrix * normal);
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vViewPos = -mv.xyz;
+          gl_Position = projectionMatrix * mv;
         }
       `,
       fragmentShader: /* glsl */ `
         uniform vec3 uColor;
         varying vec2 vUv;
+        varying vec3 vNormalV;
+        varying vec3 vViewPos;
         void main() {
-          float edge = sin(vUv.x * 3.14159);
-          float vert = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.2, vUv.y);
-          gl_FragColor = vec4(uColor, edge * vert * 0.085);
+          float fres = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 2.6);
+          float vert = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
+          gl_FragColor = vec4(uColor, fres * vert * 0.085);
         }
       `
     });
@@ -1604,8 +1634,8 @@ export class Floor001TownWorld {
     const map = {
       plaza: { x: 0, z: 0, yaw: 0, camYaw: Math.PI, title: 'SAFE AREA · 起點之鎮 轉移門廣場', sub: 'FLOOR 001 // TOWN OF BEGINNINGS' },
       palace: { x: 0, z: -12, yaw: Math.PI, camYaw: 0, title: 'LANDMARK · 黑鐵宮與生命之碑', sub: 'BLACK IRON PALACE // MONUMENT OF LIFE' },
-      plains: { x: -2, z: 54, yaw: 0, camYaw: Math.PI - 0.14, title: 'FIELD · 第 1 層 翡翠草原', sub: 'EMERALD PLAINS // 75,000 GPU WIND BLADES' },
-      gate: { x: 0, z: 84, yaw: 0, camYaw: Math.PI, title: 'DUNGEON · 第 1 層 迷宮之塔入口', sub: 'LABYRINTH GATE // ILLFANG BOSS CHAMBER AHEAD' }
+      plains: { x: -4, z: 52, yaw: 0, camYaw: Math.PI - 0.16, camPitch: 0.04, title: 'FIELD · 第 1 層 翡翠草原', sub: 'EMERALD PLAINS // 75,000 GPU WIND BLADES' },
+      gate: { x: 0, z: 101, yaw: 0, camYaw: Math.PI, camPitch: 0.08, title: 'DUNGEON · 第 1 層 迷宮之塔入口', sub: 'LABYRINTH GATE // ILLFANG BOSS CHAMBER AHEAD' }
     };
     const t = map[spot];
     if (!t) return;
@@ -1614,6 +1644,7 @@ export class Floor001TownWorld {
     this.player.y = getTerrainHeight(t.x, t.z);
     this.player.yaw = t.yaw;
     this.camYaw = t.camYaw;
+    if (typeof t.camPitch === 'number') this.camPitch = t.camPitch;
     this.audio.playNpcPing();
     this.hud.showZoneBanner(t.title, t.sub);
   }
@@ -1696,7 +1727,7 @@ export class Floor001TownWorld {
       const dy = e.clientY - this.lastPtr.y;
       this.lastPtr = { x: e.clientX, y: e.clientY };
       this.camYaw -= dx * 0.0055;
-      this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.004, -0.05, 0.65);
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.004, -0.42, 0.65);
     });
     this.canvas.addEventListener('wheel', (e) => {
       if (this.mode !== 'explore') return;
@@ -1740,7 +1771,7 @@ export class Floor001TownWorld {
 
     // Clamp world bounds + solid colliders
     p.x = THREE.MathUtils.clamp(p.x, -66, 66);
-    p.z = THREE.MathUtils.clamp(p.z, -24, 96);
+    p.z = THREE.MathUtils.clamp(p.z, -24, 110);
     for (const c of this.colliders) {
       const dx = p.x - c.x, dz = p.z - c.z;
       const d = Math.hypot(dx, dz);
