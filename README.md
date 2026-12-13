@@ -9,6 +9,20 @@
 
 ---
 
+## 🎬 10 秒 Boss 戰概念預告（Floor 1 → 74 → 75 → 100）
+
+<p align="center">
+  <a href="https://github.com/waterdolphinkiller/sao-100-floors/raw/main/.github/sao-100-floors-trailer.mp4">
+    <img src="./.github/sao-100-floors-trailer.webp" alt="SAO 100 Floors 10s Boss Battle Trailer" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  ▶️ <a href="https://github.com/waterdolphinkiller/sao-100-floors/raw/main/.github/sao-100-floors-trailer.mp4"><b>觀看／下載 720p 有聲完整版 10 秒 MP4（sao-100-floors-trailer.mp4）</b></a>
+</p>
+
+---
+
 ## 🏰 計畫願景（Why This Exists）
 
 如果只是做一款傳統鍵鼠或普通 VR 網遊，就失去了茅場晶彥當年仰望天空時所追尋的意義——**沒有真實的感知與物理環境模擬，就不是真正的鋼鐵之城。**
