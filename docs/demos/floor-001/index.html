@@ -17,8 +17,8 @@
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
     }
   }
   </script>
@@ -116,6 +116,12 @@
     .tod-btn.active {
       background: rgba(216, 184, 126, 0.25);
       color: #fff;
+    }
+    .tod-btn.warn-btn { color: #fda4af; }
+    .tod-btn.warn-btn.active {
+      background: rgba(201, 30, 52, 0.65);
+      color: #fff;
+      box-shadow: inset 0 0 12px rgba(255, 70, 90, 0.5);
     }
 
     .glass-btn {
@@ -495,6 +501,7 @@
       <button type="button" class="tod-btn active" data-tod="afternoon">午後</button>
       <button type="button" class="tod-btn" data-tod="dawn">晨曦</button>
       <button type="button" class="tod-btn" data-tod="dusk">黃昏</button>
+      <button type="button" class="tod-btn warn-btn" data-tod="warning">紅蓮警告</button>
     </div>
     <button type="button" class="glass-btn" id="btn-mute" aria-label="Toggle Audio">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -532,7 +539,7 @@
     <div class="vista-dock" aria-label="快速傳送地標">
       <button type="button" class="vista-btn" data-spot="plaza">轉移門廣場</button>
       <button type="button" class="vista-btn" data-spot="palace">黑鐵宮與生命之碑</button>
-      <button type="button" class="vista-btn" data-spot="plains">翡翠草原（7.5萬草海）</button>
+      <button type="button" class="vista-btn" data-spot="plains">翡翠草原（8萬草海與野花）</button>
       <button type="button" class="vista-btn" data-spot="gate">迷宮青銅巨門</button>
     </div>
 
@@ -581,7 +588,7 @@
   </div>
 
   <script type="module">
-    import { Floor001TownWorld } from './town-world.js?v=4';
+    import { Floor001TownWorld } from './town-world.js?v=5';
 
     const $ = (id) => document.getElementById(id);
     const titleOverlay = $('title-overlay');

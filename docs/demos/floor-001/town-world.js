@@ -1,24 +1,32 @@
 /**
- * SAO 100 Floors — Floor 001: Town of Beginnings & Emerald Plains (Extreme GPU Shader Engine)
+ * SAO 100 Floors — Floor 001: Town of Beginnings & Emerald Plains (2026 Three.js Realism Edition)
  *
- * Bleeding-Edge Browser 3D Techniques:
- * 1. Custom GLSL Physical Atmospheric Sky Dome (Rayleigh + Mie Solar Scattering + Animated FBM Clouds)
- * 2. Colossal Overhead Floor 002 Steel Underside Megastructure & Mist Waterfalls (Aincrad Floating Sky)
- * 3. 75,000-Blade GPU Interactive Wind-Wave Grass Field (Single Draw Call InstancedBufferGeometry,
- *    Multi-Octave Wind Ripples, Real-Time Player Trample Bend, Golden Backlit Subsurface Scattering)
- * 4. Custom GLSL Plaza Fountain Water (Gerstner Waves + Voronoi Sunlight Caustics + Fresnel Sky Reflection)
- * 5. Custom GLSL Teleport Gate Helix Beam + Rotating Rune Seal Materialization Shader
- * 6. Volumetric Sun God-Rays + 3,000 GPU-Animated Dandelion Motes + Vertex-Cloth Fluttering Banners
- * 7. Procedural PBR Limestone/Cobblestone Normal Maps + PMREM Sunlit IBL + Selective HDR Bloom
+ * Cutting-Edge 2026 Three.js Rendering Stack:
+ * - AgX Filmic Tone Mapping + Ground Truth Ambient Occlusion (GTAOPass) + Selective HDR Bloom
+ * - Custom GLSL Rayleigh + Mie Atmospheric Sky + FBM Volumetric Clouds + SAO Episode 1 "WARNING" Hex Skybox Mode
+ * - Cloud-Veiled Atmospheric Floor 002 Steel Underside Megastructure (Aerial Perspective Shader)
+ * - Canon Town of Beginnings: Brutalist Riveted Black Iron Palace, Multi-Story Half-Timbered Tudor Houses,
+ *   European Fan-Cobblestone Amphitheater Plaza, Caustics/Fresnel Fountain, Wrought-Iron Streetlamps
+ * - Organic Forked-Branch Alpha-Card Oak Trees (alphaTest + normalMap + GPU leaf-rustle wind)
+ * - Winding Flagstone Cobble Road + Rustic Fence + 80,000 Slender Curved Grass Blades + 12,000 Wildflowers
  */
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TownAudioEngine } from './town-audio.js';
+import {
+  createTownPBRMaterials,
+  buildBlackIronPalace,
+  buildMedievalTownHouse,
+  buildOrganicOakTree,
+  buildStreetLamp,
+  buildLabyrinthCitadel
+} from './town-assets.js?v=5';
 
 const WEAPONS = {
   sword: { id: 'sword', name: '新手單手直劍', bladeLen: 1.18, bladeCol: 0xdbe4ef, width: 0.068 },
@@ -28,167 +36,81 @@ const WEAPONS = {
 
 const TIME_PRESETS = {
   afternoon: {
-    label: '黃金午後',
-    sunDir: new THREE.Vector3(0.42, 0.34, 0.84).normalize(),
-    zenith: new THREE.Color(0x0a2968),
-    horizon: new THREE.Color(0x5da2d8),
-    sunColor: new THREE.Color(0xffe7a8),
-    fogColor: new THREE.Color(0x6fa8d6),
-    fogDensity: 0.0028,
-    hemiSky: 0x7cbcf2,
-    hemiGnd: 0x26421d,
-    dirColor: 0xffe8b8,
-    dirIntensity: 2.25,
-    sssColor: new THREE.Color(0x88b818)
+    sunDir: new THREE.Vector3(0.45, 0.42, -0.78).normalize(),
+    zenith: new THREE.Color(0x0b2e74),
+    horizon: new THREE.Color(0x69aee2),
+    sunColor: new THREE.Color(0xffe9b0),
+    fogColor: new THREE.Color(0x88b9de),
+    fogDensity: 0.0024,
+    hemiSky: 0x8bc6f8,
+    hemiGnd: 0x2f4624,
+    dirColor: 0xfff0cc,
+    dirIntensity: 2.35,
+    sssColor: new THREE.Color(0x8fc41c),
+    warning: 0.0
   },
   dawn: {
-    label: '翡翠晨曦',
-    sunDir: new THREE.Vector3(-0.56, 0.22, 0.80).normalize(),
-    zenith: new THREE.Color(0x132658),
-    horizon: new THREE.Color(0xd98a64),
-    sunColor: new THREE.Color(0xffbd78),
-    fogColor: new THREE.Color(0xb87d6d),
-    fogDensity: 0.0032,
-    hemiSky: 0xf0a888,
-    hemiGnd: 0x243624,
-    dirColor: 0xffb882,
-    dirIntensity: 1.95,
-    sssColor: new THREE.Color(0xd69e2e)
+    sunDir: new THREE.Vector3(-0.60, 0.24, -0.76).normalize(),
+    zenith: new THREE.Color(0x16295c),
+    horizon: new THREE.Color(0xe59870),
+    sunColor: new THREE.Color(0xffc686),
+    fogColor: new THREE.Color(0xc98f7a),
+    fogDensity: 0.0029,
+    hemiSky: 0xf4b698,
+    hemiGnd: 0x2b3b28,
+    dirColor: 0xffc088,
+    dirIntensity: 2.0,
+    sssColor: new THREE.Color(0xdea832),
+    warning: 0.0
   },
   dusk: {
-    label: '紅玉黃昏',
-    sunDir: new THREE.Vector3(0.48, 0.14, 0.86).normalize(),
-    zenith: new THREE.Color(0x0f1438),
-    horizon: new THREE.Color(0xc84f2c),
-    sunColor: new THREE.Color(0xff7b34),
-    fogColor: new THREE.Color(0x9a4c38),
-    fogDensity: 0.0035,
-    hemiSky: 0xe67a52,
-    hemiGnd: 0x241814,
-    dirColor: 0xff8244,
-    dirIntensity: 2.05,
-    sssColor: new THREE.Color(0xd9721e)
+    sunDir: new THREE.Vector3(0.54, 0.16, 0.82).normalize(),
+    zenith: new THREE.Color(0x12173c),
+    horizon: new THREE.Color(0xd25530),
+    sunColor: new THREE.Color(0xff843a),
+    fogColor: new THREE.Color(0xa6543e),
+    fogDensity: 0.0032,
+    hemiSky: 0xec865c,
+    hemiGnd: 0x261a16,
+    dirColor: 0xff8848,
+    dirIntensity: 2.1,
+    sssColor: new THREE.Color(0xe07b24),
+    warning: 0.0
+  },
+  warning: {
+    // ICONIC SAO EPISODE 1 KAYABA AKIHIKO BLOOD-RED WARNING HEX SKYBOX!!
+    sunDir: new THREE.Vector3(0.0, 0.35, -0.94).normalize(),
+    zenith: new THREE.Color(0x1b0308),
+    horizon: new THREE.Color(0x7c0b1a),
+    sunColor: new THREE.Color(0xff2c44),
+    fogColor: new THREE.Color(0x4a0c16),
+    fogDensity: 0.0042,
+    hemiSky: 0xd9384a,
+    hemiGnd: 0x1c0d10,
+    dirColor: 0xff4d5e,
+    dirIntensity: 1.9,
+    sssColor: new THREE.Color(0xd92638),
+    warning: 1.0
   }
 };
 
-/* =========================================================
- * ANALYTICAL TERRAIN HEIGHTFIELD (MATCHED IN JS + GLSL)
- * ========================================================= */
+export function getRoadCenterX(z) {
+  return Math.sin((z - 26) * 0.048) * 4.8;
+}
+
 export function getTerrainHeight(x, z) {
-  // Town of Beginnings plaza & palace stay perfectly flat (z <= 27)
-  const blend = THREE.MathUtils.smoothstep(z, 26.0, 44.0);
+  const blend = THREE.MathUtils.smoothstep(z, 26.5, 45.0);
   if (blend <= 0.0001) return 0.0;
-  // Keep winding road toward Labyrinth Tower gentle & level
-  const roadCenter = Math.sin(z * 0.045) * 4.5;
-  const roadDist = Math.abs(x - roadCenter);
-  const roadFlat = THREE.MathUtils.smoothstep(roadDist, 3.8, 12.5);
-  // Keep Labyrinth Tower plaza flat near z >= 102
-  const towerFlat = 1.0 - THREE.MathUtils.smoothstep(z, 100.0, 114.0);
+  const roadDist = Math.abs(x - getRoadCenterX(z));
+  const roadFlat = THREE.MathUtils.smoothstep(roadDist, 3.6, 13.0);
+  const towerFlat = 1.0 - THREE.MathUtils.smoothstep(z, 98.0, 114.0);
 
   const hills =
-    Math.sin(x * 0.048) * Math.cos(z * 0.042) * 3.1 +
-    Math.sin(x * 0.095 + z * 0.075) * 1.15 +
-    Math.cos(x * 0.025 - z * 0.03) * 1.8;
+    Math.sin(x * 0.044) * Math.cos(z * 0.040) * 3.4 +
+    Math.sin(x * 0.088 + z * 0.072) * 1.1 +
+    Math.cos(x * 0.024 - z * 0.028) * 1.9;
 
-  return Math.max(-0.4, hills) * blend * roadFlat * towerFlat;
-}
-
-/* =========================================================
- * PROCEDURAL PBR TEXTURES (LIMESTONE, COBBLESTONE, STEEL)
- * ========================================================= */
-function makeSobelNormal(height, size, strength = 2.6) {
-  const c = document.createElement('canvas');
-  c.width = size; c.height = size;
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(size, size);
-  const d = img.data;
-  const h = (x, y) => height[((y + size) % size) * size + ((x + size) % size)];
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const dx = (h(x + 1, y - 1) + 2 * h(x + 1, y) + h(x + 1, y + 1)) - (h(x - 1, y - 1) + 2 * h(x - 1, y) + h(x - 1, y + 1));
-      const dy = (h(x - 1, y + 1) + 2 * h(x, y + 1) + h(x + 1, y + 1)) - (h(x - 1, y - 1) + 2 * h(x, y - 1) + h(x + 1, y - 1));
-      let nx = -dx * strength, ny = -dy * strength, nz = 1.0;
-      const len = Math.hypot(nx, ny, nz);
-      nx /= len; ny /= len; nz /= len;
-      const idx = (y * size + x) * 4;
-      d[idx] = Math.round((nx * 0.5 + 0.5) * 255);
-      d[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
-      d[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
-      d[idx + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
-
-function makePlazaCobblePBR(repX = 12, repY = 12) {
-  const size = 512;
-  const c = document.createElement('canvas');
-  c.width = size; c.height = size;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#9b9484';
-  ctx.fillRect(0, 0, size, size);
-
-  const step = 32;
-  for (let r = 0; r < size / step; r++) {
-    const off = (r % 2) * (step / 2);
-    for (let col = -1; col <= size / step; col++) {
-      const x = col * step + off;
-      const y = r * step;
-      const base = 196 + ((r * 29 + col * 43) % 28);
-      const warm = ((r * 13 + col * 19) % 10) - 4;
-      ctx.fillStyle = `rgb(${base + warm}, ${base + warm - 5}, ${base - 14})`;
-      ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
-      ctx.strokeStyle = 'rgba(255,250,240,0.22)';
-      ctx.strokeRect(x + 2.5, y + 2.5, step - 5, step - 5);
-    }
-  }
-  const img = ctx.getImageData(0, 0, size, size).data;
-  const height = new Float32Array(size * size);
-  for (let i = 0; i < size * size; i++) height[i] = img[i * 4] / 255;
-
-  const map = new THREE.CanvasTexture(c);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(repX, repY);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
-
-  const normalMap = makeSobelNormal(height, size, 3.0);
-  normalMap.repeat.set(repX, repY);
-  return { map, normalMap };
-}
-
-function makeSteelUndersideTexture() {
-  const size = 512;
-  const c = document.createElement('canvas');
-  c.width = size; c.height = size;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#1d2430';
-  ctx.fillRect(0, 0, size, size);
-
-  const cx = size / 2, cy = size / 2;
-  // Concentric riveted iron plates & structural ribs
-  for (let r = 36; r < 252; r += 26) {
-    ctx.strokeStyle = r % 52 === 0 ? 'rgba(220, 186, 122, 0.36)' : 'rgba(130, 156, 192, 0.24)';
-    ctx.lineWidth = r % 52 === 0 ? 3 : 1.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  for (let i = 0; i < 36; i++) {
-    const a = (i / 36) * Math.PI * 2;
-    ctx.strokeStyle = i % 3 === 0 ? 'rgba(218, 180, 110, 0.28)' : 'rgba(95, 118, 150, 0.22)';
-    ctx.lineWidth = i % 3 === 0 ? 3 : 1.5;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * 32, cy + Math.sin(a) * 32);
-    ctx.lineTo(cx + Math.cos(a) * 250, cy + Math.sin(a) * 250);
-    ctx.stroke();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return Math.max(-0.35, hills) * blend * roadFlat * towerFlat;
 }
 
 function makeTeleportSealTexture() {
@@ -198,20 +120,17 @@ function makeTeleportSealTexture() {
   const ctx = c.getContext('2d');
   const cx = size / 2, cy = size / 2;
   ctx.clearRect(0, 0, size, size);
-
-  ctx.strokeStyle = 'rgba(122, 234, 255, 0.92)';
-  [230, 214, 165, 154, 96].forEach((r, idx) => {
-    ctx.lineWidth = idx % 2 === 0 ? 3.5 : 1.6;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
+  ctx.strokeStyle = 'rgba(130, 238, 255, 0.94)';
+  [234, 218, 170, 158, 100].forEach((r, idx) => {
+    ctx.lineWidth = idx % 2 === 0 ? 3.5 : 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
   });
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    ctx.lineWidth = 2;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    ctx.lineWidth = i % 2 === 0 ? 2.2 : 1.1;
     ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * 165, cy + Math.sin(a) * 165);
-    ctx.lineTo(cx + Math.cos(a) * 214, cy + Math.sin(a) * 214);
+    ctx.moveTo(cx + Math.cos(a) * 170, cy + Math.sin(a) * 170);
+    ctx.lineTo(cx + Math.cos(a) * 218, cy + Math.sin(a) * 218);
     ctx.stroke();
   }
   for (let rot = 0; rot < 2; rot++) {
@@ -219,7 +138,7 @@ function makeTeleportSealTexture() {
     ctx.translate(cx, cy);
     ctx.rotate(rot * Math.PI / 4);
     ctx.lineWidth = 2.4;
-    ctx.strokeRect(-114, -114, 228, 228);
+    ctx.strokeRect(-116, -116, 232, 232);
     ctx.restore();
   }
   const tex = new THREE.CanvasTexture(c);
@@ -227,24 +146,45 @@ function makeTeleportSealTexture() {
   return tex;
 }
 
+function makeGroundMeadowTexture() {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#2d4c20';
+  ctx.fillRect(0, 0, size, size);
+  // Organic mottled soil, clover & mossy grass turf micro-variation
+  for (let i = 0; i < 6500; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const r = 1.5 + Math.random() * 5.5;
+    const p = Math.random();
+    if (p < 0.45) ctx.fillStyle = 'rgba(34, 68, 22, 0.32)';
+    else if (p < 0.80) ctx.fillStyle = 'rgba(72, 108, 36, 0.28)';
+    else ctx.fillStyle = 'rgba(84, 68, 42, 0.24)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(32, 32);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
 function createSunlitEnvMap(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  const dome = new THREE.Mesh(
+  envScene.add(new THREE.Mesh(
     new THREE.SphereGeometry(20, 24, 16),
-    new THREE.MeshBasicMaterial({ color: 0x7aaee0, side: THREE.BackSide })
-  );
-  envScene.add(dome);
-  const sunOrb = new THREE.Mesh(
-    new THREE.SphereGeometry(3.2, 16, 16),
-    new THREE.MeshBasicMaterial({ color: 0xfff3d4 })
-  );
-  sunOrb.position.set(8, 7, 13);
+    new THREE.MeshBasicMaterial({ color: 0x76aee2, side: THREE.BackSide })
+  ));
+  const sunOrb = new THREE.Mesh(new THREE.SphereGeometry(3.5, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfff2cc }));
+  sunOrb.position.set(8, 8, -12);
   envScene.add(sunOrb);
-  const gnd = new THREE.Mesh(
-    new THREE.CircleGeometry(18, 24),
-    new THREE.MeshBasicMaterial({ color: 0x4b743e, side: THREE.DoubleSide })
-  );
+  const gnd = new THREE.Mesh(new THREE.CircleGeometry(18, 24), new THREE.MeshBasicMaterial({ color: 0x3b582e, side: THREE.DoubleSide }));
   gnd.rotation.x = -Math.PI / 2;
   gnd.position.y = -5;
   envScene.add(gnd);
@@ -253,22 +193,19 @@ function createSunlitEnvMap(renderer) {
   return rt.texture;
 }
 
-/* =========================================================
- * SCULPTED CHARACTER & NPC RIGS (AUTO-SWAPPED IF .GLB EXISTS)
- * ========================================================= */
 function buildSwordsmanRig(coatHex, trimHex, weaponKey = 'sword', hairHex = 0x161922) {
   const spec = WEAPONS[weaponKey] || WEAPONS.sword;
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
 
-  const coatMat = new THREE.MeshStandardMaterial({ color: coatHex, roughness: 0.48, metalness: 0.25 });
-  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x262932, roughness: 0.45, metalness: 0.32 });
+  const coatMat = new THREE.MeshStandardMaterial({ color: coatHex, roughness: 0.52, metalness: 0.22 });
+  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x262932, roughness: 0.45, metalness: 0.30 });
   const trimMat = new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.22, metalness: 0.88 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1d7c4, roughness: 0.56 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1d7c4, roughness: 0.58 });
   const hairMat = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.62 });
 
-  const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.78, 10), leatherMat);
+  const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.06, 0.78, 10), leatherMat);
   leftLeg.position.set(-0.12, 0.40, 0);
   leftLeg.castShadow = true;
   const rightLeg = leftLeg.clone();
@@ -291,7 +228,7 @@ function buildSwordsmanRig(coatHex, trimHex, weaponKey = 'sword', hairHex = 0x16
   belt.scale.set(1.08, 1, 0.82);
   body.add(belt);
 
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.45, 0.70, 16, 1, true, -Math.PI * 0.82, Math.PI * 1.64), coatMat);
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.44, 0.70, 16, 1, true, -Math.PI * 0.82, Math.PI * 1.64), coatMat);
   skirt.material.side = THREE.DoubleSide;
   skirt.position.y = 0.48;
   skirt.rotation.y = Math.PI;
@@ -323,13 +260,11 @@ function buildSwordsmanRig(coatHex, trimHex, weaponKey = 'sword', hairHex = 0x16
   cape.castShadow = true;
   body.add(cape);
 
-  // Sheathed Sword slung across the back (iconic SAO Town Safe Area silhouette!)
   const scabbardGroup = new THREE.Group();
   scabbardGroup.position.set(0.05, 1.15, -0.25);
   scabbardGroup.rotation.z = -0.46;
   body.add(scabbardGroup);
-
-  const bladeMat = new THREE.MeshStandardMaterial({ color: spec.bladeCol, metalness: 0.95, roughness: 0.15 });
+  const bladeMat = new THREE.MeshStandardMaterial({ color: spec.bladeCol, metalness: 0.95, roughness: 0.14 });
   const scabbard = new THREE.Mesh(new THREE.BoxGeometry(spec.width * 1.18, spec.bladeLen, 0.035), leatherMat);
   scabbard.position.y = -0.15;
   scabbardGroup.add(scabbard);
@@ -344,7 +279,7 @@ function buildSwordsmanRig(coatHex, trimHex, weaponKey = 'sword', hairHex = 0x16
 }
 
 /* =========================================================
- * MAIN FLOOR 001 WORLD CLASS (TOWN + 75K-GRASS PLAINS)
+ * MAIN FLOOR 001 WORLD CLASS
  * ========================================================= */
 export class Floor001TownWorld {
   constructor({ canvas, hud }) {
@@ -353,35 +288,36 @@ export class Floor001TownWorld {
     this.audio = new TownAudioEngine();
     this.gltfLoader = new GLTFLoader();
 
-    this.mode = 'orbit'; // orbit | linking | explore
+    this.mode = 'orbit';
     this.weaponKey = this._loadSavedWeapon();
     this.timeKey = 'afternoon';
     this.zone = 'town';
 
     this.keys = {};
-    this.camYaw = Math.PI; // Faces South across Fountain -> South Gate -> Emerald Plains -> Floor 002 Rim!
-    this.camPitch = 0.17;
-    this.camDist = 7.4;
+    // Default Spawn faces NORTH toward the Black Iron Palace & Teleport Plaza (Episode 1 Canon!)
+    this.camYaw = 0.0;
+    this.camPitch = 0.11;
+    this.camDist = 7.8;
     this.isDragging = false;
     this.lastPtr = { x: 0, y: 0 };
 
-    this.player = { x: 0, y: 0, z: 0, vy: 0, yaw: 0, grounded: true, walkPhase: 0 };
+    this.player = { x: 0, y: 0.16, z: 0, vy: 0, yaw: Math.PI, grounded: true, walkPhase: 0 };
     this.teleportBeamAlpha = 1.0;
     this.interactables = [];
     this.activeInteract = null;
-    this.bannerMeshes = [];
     this.npcCursors = [];
     this.colliders = [];
-    this._proj = new THREE.Vector3();
+    this.windTimeUniform = { value: 0 };
 
     this._initRenderer();
+    this.mats = createTownPBRMaterials(this.windTimeUniform);
     this._buildAtmosphericSky();
-    this._buildFloor002OverheadRim();
-    this._buildTerrainAndPlaza();
-    this._buildBlackIronPalaceAndTown();
+    this._buildFloor002CloudVeiledContinent();
+    this._buildTerrainAndCobbleRoad();
+    this._buildCanonTownOfBeginnings();
     this._buildCausticsFountain();
-    this._buildGpuEmeraldGrass();
-    this._buildPlainsTreesAndLabyrinth();
+    this._buildGpuEmeraldGrassAndWildflowers();
+    this._buildOrganicTreesAndLabyrinth();
     this._buildVolumetricRaysAndParticles();
     this._buildTeleportBeam();
     this._buildPlayerAndNpcs();
@@ -406,43 +342,61 @@ export class Floor001TownWorld {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    // 2026 Three.js Cinema Standard: AgX Filmic Tone Mapping!
+    this.renderer.toneMapping = THREE.AgXToneMapping || THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0xaecce0, 0.0046);
+    this.scene.fog = new THREE.FogExp2(0x88b9de, 0.0024);
     this.scene.environment = createSunlitEnvMap(this.renderer);
-    this.scene.environmentIntensity = 0.82;
+    this.scene.environmentIntensity = 0.85;
 
-    this.camera = new THREE.PerspectiveCamera(50, 1, 0.15, 650);
+    this.camera = new THREE.PerspectiveCamera(48, 1, 0.2, 720);
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
 
-    // Selective HDR Bloom (High threshold 0.84 so sunlight/water/teleport beam gleam cleanly)
+    // 2026 Post-Processing Pipeline: RenderPass -> GTAOPass (Ground Truth AO) -> UnrealBloomPass -> OutputPass
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.62, 0.84);
+
+    try {
+      const gtaoPass = new GTAOPass(this.scene, this.camera, w, h);
+      gtaoPass.output = GTAOPass.OUTPUT.Default;
+      gtaoPass.updateGtaoMaterial({
+        radius: 1.35,
+        distanceExponent: 1.4,
+        thickness: 1.8,
+        scale: 1.15,
+        samples: 12
+      });
+      gtaoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, rings: 2, samples: 8 });
+      this.composer.addPass(gtaoPass);
+      this.gtaoPass = gtaoPass;
+    } catch {
+      this.gtaoPass = null;
+    }
+
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.30, 0.58, 0.86);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
 
-    // Sunlight + Sky Hemisphere
-    this.hemiLight = new THREE.HemisphereLight(0x9cd0ff, 0x4d6b3c, 0.92);
+    this.hemiLight = new THREE.HemisphereLight(0x8bc6f8, 0x2f4624, 0.92);
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xfff0cc, 2.35);
-    this.sunLight.position.set(46, 38, 80);
+    this.sunLight.position.set(45, 42, -78);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.bias = -0.00045;
     this.sunLight.shadow.camera.near = 5;
-    this.sunLight.shadow.camera.far = 220;
-    this.sunLight.shadow.camera.left = -65;
-    this.sunLight.shadow.camera.right = 65;
-    this.sunLight.shadow.camera.top = 65;
-    this.sunLight.shadow.camera.bottom = -65;
+    this.sunLight.shadow.camera.far = 240;
+    this.sunLight.shadow.camera.left = -72;
+    this.sunLight.shadow.camera.right = 72;
+    this.sunLight.shadow.camera.top = 72;
+    this.sunLight.shadow.camera.bottom = -72;
     this.scene.add(this.sunLight);
 
     window.addEventListener('resize', () => {
@@ -456,7 +410,8 @@ export class Floor001TownWorld {
   }
 
   /* =========================================================
-   * 1. CUSTOM GLSL RAYLEIGH + MIE SKY + ANIMATED FBM CLOUDS
+   * 1. PHYSICAL RAYLEIGH/MIE SKY + VOLUMETRIC FBM CLOUDS
+   *    + SAO EPISODE 1 BLOOD-RED WARNING HEX GRID SKYBOX!
    * ========================================================= */
   _buildAtmosphericSky() {
     this.skyUniforms = {
@@ -464,7 +419,8 @@ export class Floor001TownWorld {
       uSunDir: { value: TIME_PRESETS.afternoon.sunDir.clone() },
       uZenith: { value: TIME_PRESETS.afternoon.zenith.clone() },
       uHorizon: { value: TIME_PRESETS.afternoon.horizon.clone() },
-      uSunColor: { value: TIME_PRESETS.afternoon.sunColor.clone() }
+      uSunColor: { value: TIME_PRESETS.afternoon.sunColor.clone() },
+      uWarning: { value: 0.0 }
     };
 
     const skyMat = new THREE.ShaderMaterial({
@@ -472,11 +428,10 @@ export class Floor001TownWorld {
       depthWrite: false,
       uniforms: this.skyUniforms,
       vertexShader: /* glsl */ `
-        varying vec3 vWorldDir;
+        varying vec3 vDir;
         void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldDir = normalize(position);
-          gl_Position = projectionMatrix * viewMatrix * wp;
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }
       `,
       fragmentShader: /* glsl */ `
@@ -485,409 +440,409 @@ export class Floor001TownWorld {
         uniform vec3 uZenith;
         uniform vec3 uHorizon;
         uniform vec3 uSunColor;
-        varying vec3 vWorldDir;
+        uniform float uWarning;
+        varying vec3 vDir;
 
-        float hash(vec2 p) {
-          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-        }
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
+          vec2 i = floor(p), f = fract(p);
           f = f * f * (3.0 - 2.0 * f);
-          float a = hash(i);
-          float b = hash(i + vec2(1.0, 0.0));
-          float c = hash(i + vec2(0.0, 1.0));
-          float d = hash(i + vec2(1.0, 1.0));
-          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+          return mix(
+            mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
         }
         float fbm(vec2 p) {
-          float v = 0.0;
-          float amp = 0.5;
-          for (int i = 0; i < 4; i++) {
-            v += amp * noise(p);
-            p = p * 2.04 + vec2(11.3, 7.1);
-            amp *= 0.5;
+          float v = 0.0, a = 0.5;
+          for (int i = 0; i < 5; i++) {
+            v += a * noise(p);
+            p = p * 2.03 + vec2(13.7, 5.2);
+            a *= 0.5;
           }
           return v;
         }
+        // Hexagonal distance for SAO Episode 1 Cardinal Warning Dome!
+        float hexEdge(vec2 p) {
+          p *= 1.1547;
+          vec2 r = vec2(1.0, 1.73205);
+          vec2 h = r * 0.5;
+          vec2 a = mod(p, r) - h;
+          vec2 b = mod(p - h, r) - h;
+          vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+          float d = max(abs(gv.x), dot(abs(gv), normalize(r)));
+          return smoothstep(0.45, 0.495, d);
+        }
 
         void main() {
-          vec3 dir = normalize(vWorldDir);
+          vec3 dir = normalize(vDir);
           float h = clamp(dir.y, 0.0, 1.0);
 
-          // Rayleigh Zenith-to-Horizon atmospheric gradient
-          vec3 col = mix(uHorizon, uZenith, pow(h, 0.52));
+          // Rayleigh Atmospheric Gradient
+          vec3 col = mix(uHorizon, uZenith, pow(h, 0.54));
 
-          // Mie forward-scattering golden solar halo & crisp sun disc
+          // Mie Solar Scattering Halo & Radiant Sun Disc
           float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-          col += uSunColor * pow(sunDot, 7.0) * 0.36;
-          col += uSunColor * pow(sunDot, 180.0) * 1.45;
-          col += vec3(1.5, 1.42, 1.25) * smoothstep(0.9985, 0.9996, sunDot);
+          col += uSunColor * pow(sunDot, 6.0) * 0.34;
+          col += uSunColor * pow(sunDot, 140.0) * 1.3;
+          col += vec3(1.6, 1.5, 1.3) * smoothstep(0.9985, 0.9996, sunDot) * (1.0 - uWarning);
 
-          // Animated multi-octave sunlit clouds above horizon
-          if (dir.y > 0.03) {
-            vec2 uv = dir.xz / (dir.y + 0.22) * 1.35 + vec2(uTime * 0.014, uTime * 0.008);
-            float c1 = fbm(uv);
-            float c2 = fbm(uv * 2.1 - vec2(uTime * 0.01, 0.0));
-            float cloud = smoothstep(0.47, 0.80, c1 * 0.72 + c2 * 0.28);
-            float horizonFade = smoothstep(0.03, 0.22, dir.y);
-            vec3 cloudLit = mix(vec3(0.86, 0.90, 0.96), uSunColor * 1.15, pow(sunDot, 2.5) * 0.65 + 0.25);
-            col = mix(col, cloudLit, cloud * horizonFade * 0.68);
+          // Volumetric-Feel Multi-Layer Cumulus Cloud Deck
+          if (dir.y > 0.015) {
+            vec2 uv = dir.xz / (dir.y + 0.24) * 1.45 + vec2(uTime * 0.012, uTime * 0.007);
+            float n1 = fbm(uv);
+            float n2 = fbm(uv * 2.35 - vec2(uTime * 0.009, 0.0));
+            float density = smoothstep(0.44, 0.78, n1 * 0.68 + n2 * 0.32);
+            float hFade = smoothstep(0.015, 0.20, dir.y);
+            // Warm sunlit silver-ivory cloud tops + cool slate cloud bellies
+            vec3 cloudDark = mix(vec3(0.32, 0.44, 0.62), vec3(0.32, 0.04, 0.08), uWarning);
+            vec3 cloudBright = mix(vec3(0.98, 0.96, 0.92), uSunColor * 1.1, 0.45);
+            vec3 cloudCol = mix(cloudDark, cloudBright, smoothstep(0.42, 0.82, n1) * 0.7 + pow(sunDot, 2.0) * 0.35);
+            col = mix(col, cloudCol, density * hFade * 0.78);
+          }
+
+          // SAO EPISODE 1 CARDINAL BLOOD-RED WARNING HEXAGONAL DOME OVERLAY!
+          if (uWarning > 0.01 && dir.y > -0.05) {
+            vec2 domeUv = vec2(atan(dir.x, dir.z) * 5.2, asin(clamp(dir.y, -1.0, 1.0)) * 9.5);
+            float hx = hexEdge(domeUv * 1.8);
+            float pulse = 0.65 + 0.35 * sin(uTime * 3.8 + dir.y * 8.0);
+            float stripe = smoothstep(0.92, 0.98, abs(sin(dir.y * 18.0 - uTime * 0.7)));
+            vec3 warnCol = vec3(1.15, 0.08, 0.14) * (hx * 0.85 + stripe * 0.55) * pulse;
+            col += warnCol * uWarning * smoothstep(-0.04, 0.12, dir.y);
           }
 
           gl_FragColor = vec4(col, 1.0);
         }
       `
     });
-    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(460, 40, 24), skyMat);
-    this.scene.add(this.skyDome);
+    this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(520, 48, 28), skyMat));
   }
 
   /* =========================================================
-   * 2. COLOSSAL OVERHEAD FLOOR 002 STEEL UNDERSIDE IN THE SKY
+   * 2. CLOUD-VEILED ATMOSPHERIC FLOOR 002 STEEL CONTINENT
+   *    (AERIAL PERSPECTIVE SHADER — GENUINELY MILES WIDE!)
    * ========================================================= */
-  _buildFloor002OverheadRim() {
+  _buildFloor002CloudVeiledContinent() {
     const group = new THREE.Group();
-    // Framed dramatically across the upper horizon sky so the sweeping steel underside
-    // of Floor 002 curves unmistakably above both Town Plaza & Emerald Plains!
-    group.position.set(14, 78, 178);
-    group.rotation.x = 0.22;
-    group.rotation.z = -0.06;
+    // Arches grandly across the distant sky above BOTH Black Iron Palace & Emerald Plains
+    group.position.set(0, 118, 20);
 
-    const steelTex = makeSteelUndersideTexture();
-    const hullMat = new THREE.MeshStandardMaterial({
-      map: steelTex,
-      color: 0x4b5d75,
-      roughness: 0.52,
-      metalness: 0.82
-    });
-    const ribMat = new THREE.MeshStandardMaterial({ color: 0x263242, roughness: 0.42, metalness: 0.86 });
-    const glowNodeMat = new THREE.MeshBasicMaterial({ color: 0xffd788 });
-
-    // Main gigantic circular steel underside hull
-    const disk = new THREE.Mesh(new THREE.CylinderGeometry(165, 138, 12, 56), hullMat);
-    group.add(disk);
-
-    // Outer stepped cantilever steel rim ring
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(156, 3.8, 12, 64), ribMat);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = -4;
-    group.add(rim);
-
-    // 16 Monumental radial iron ribs + glowing structural beacon nodes
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(3.2, 5.2, 152), ribMat);
-      beam.position.set(Math.cos(a) * 76, -7.5, Math.sin(a) * 76);
-      beam.rotation.y = -a + Math.PI / 2;
-      group.add(beam);
-
-      const pylon = new THREE.Mesh(new THREE.ConeGeometry(4.0, 16, 6), ribMat);
-      pylon.position.set(Math.cos(a) * 144, -14.5, Math.sin(a) * 144);
-      pylon.rotation.x = Math.PI;
-      group.add(pylon);
-
-      if (i % 2 === 0) {
-        const node = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 8), glowNodeMat);
-        node.position.set(Math.cos(a) * 144, -22.5, Math.sin(a) * 144);
-        group.add(node);
-      }
-    }
-
-    // 3 Distant Mist-Shrouded Sky Waterfalls cascading softly off Floor 002's rim
-    const fallMat = new THREE.MeshBasicMaterial({
-      color: 0xdff5ff,
+    const hullMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.16,
+      uniforms: {
+        uTime: this.skyUniforms.uTime,
+        uSunDir: this.skyUniforms.uSunDir,
+        uFogColor: { value: TIME_PRESETS.afternoon.fogColor.clone() },
+        uSunColor: this.skyUniforms.uSunColor
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vWorldPos;
+        varying vec3 vLocalPos;
+        varying vec3 vWorldNorm;
+        void main() {
+          vLocalPos = position;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNorm = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform vec3 uFogColor;
+        uniform vec3 uSunColor;
+        varying vec3 vWorldPos;
+        varying vec3 vLocalPos;
+        varying vec3 vWorldNorm;
+
+        void main() {
+          float r = length(vLocalPos.xz);
+          float ang = atan(vLocalPos.z, vLocalPos.x);
+
+          // Procedural riveted dark-iron plate ribs & concentric structural rings
+          float ringRib = smoothstep(0.86, 0.96, abs(sin(r * 0.24)));
+          float spokeRib = smoothstep(0.92, 0.98, abs(sin(ang * 24.0)));
+          float girder = max(ringRib, spokeRib);
+
+          vec3 steelBase = vec3(0.08, 0.11, 0.16);
+          vec3 steelRib = vec3(0.18, 0.22, 0.28);
+          vec3 col = mix(steelBase, steelRib, girder);
+
+          // Warm golden rim-light along outer cantilever edge + subtle structural beacons
+          float sunLit = max(dot(vWorldNorm, normalize(uSunDir)), 0.0);
+          col += uSunColor * sunLit * 0.22;
+          float beacon = smoothstep(0.992, 0.999, sin(ang * 16.0) * sin(r * 0.12));
+          col += vec3(1.2, 0.82, 0.35) * beacon * 0.7;
+
+          // Strong atmospheric aerial perspective so it looks 5 kilometers away in the heavens!
+          float dist = length(cameraPosition - vWorldPos);
+          float haze = smoothstep(95.0, 340.0, dist);
+          col = mix(col, uFogColor * 0.95, clamp(haze * 0.74, 0.18, 0.76));
+
+          // Soft outer cloud-veil fade at extreme edge
+          float alpha = smoothstep(235.0, 175.0, r) * 0.92;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+    this.floor2HullMat = hullMat;
+
+    // Sweeping Cantilever Steel Continent Ring overhead (visible both North & South!)
+    const ringUnderside = new THREE.Mesh(new THREE.RingGeometry(78, 232, 72, 6), hullMat);
+    ringUnderside.rotation.x = Math.PI / 2;
+    group.add(ringUnderside);
+
+    // Subtle Distant Atmospheric Cloud Belt veiling the outer underside
+    const cloudBeltMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
+      uniforms: {
+        uTime: this.skyUniforms.uTime,
+        uSunColor: this.skyUniforms.uSunColor
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uSunColor;
+        varying vec2 vUv;
+        void main() {
+          float w = sin(vUv.x * 38.0 + uTime * 0.25) * 0.5 + 0.5;
+          float w2 = cos(vUv.x * 21.0 - uTime * 0.18) * 0.5 + 0.5;
+          float band = sin(vUv.y * 3.14159);
+          float a = band * band * (0.14 + 0.22 * w * w2);
+          gl_FragColor = vec4(mix(vec3(0.88, 0.92, 0.97), uSunColor, 0.28), a);
+        }
+      `
     });
-    [-0.55, 0.12, 0.68].forEach(ang => {
-      const fall = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 92), fallMat);
-      fall.position.set(Math.cos(ang + Math.PI / 2) * 148, -52, Math.sin(ang + Math.PI / 2) * 148);
-      fall.lookAt(0, -52, 0);
-      group.add(fall);
-    });
+    const cloudBelt = new THREE.Mesh(new THREE.CylinderGeometry(165, 195, 28, 64, 1, true), cloudBeltMat);
+    cloudBelt.position.y = -14;
+    group.add(cloudBelt);
 
     this.floor2Group = group;
     this.scene.add(group);
   }
 
   /* =========================================================
-   * 3. ROLLING EMERALD TERRAIN + SUNLIT PLAZA STONEWORK
+   * 3. TEXTURED ROLLING TERRAIN + WINDING FLAGSTONE COBBLE ROAD
    * ========================================================= */
-  _buildTerrainAndPlaza() {
-    // Rolling Emerald Ground Mesh with vertex-colored lush meadow + worn dirt road
-    const segs = 128;
-    const terrainGeo = new THREE.PlaneGeometry(260, 260, segs, segs);
+  _buildTerrainAndCobbleRoad() {
+    const segs = 136;
+    const terrainGeo = new THREE.PlaneGeometry(280, 280, segs, segs);
     terrainGeo.rotateX(-Math.PI / 2);
     const pos = terrainGeo.attributes.position;
-    const colors = new Float32Array(pos.count * 3);
-    const col = new THREE.Color();
-
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
-      const z = pos.getZ(i) + 48; // Center terrain over Town + Emerald Plains
+      const z = pos.getZ(i) + 46;
       pos.setZ(i, z);
-      const y = getTerrainHeight(x, z);
-      pos.setY(i, y);
-
-      const roadCenter = Math.sin(z * 0.045) * 4.5;
-      const roadDist = Math.abs(x - roadCenter);
-      const onRoad = z > 24 && z < 118 ? (1.0 - THREE.MathUtils.smoothstep(roadDist, 2.2, 4.8)) : 0.0;
-      const hillTint = THREE.MathUtils.clamp((y + 1.0) * 0.06, 0, 0.18);
-
-      // Properly calibrated linear-space pigments (no washed-out pastel road!)
-      col.setRGB(
-        THREE.MathUtils.lerp(0.035 + hillTint * 0.10, 0.28, onRoad),
-        THREE.MathUtils.lerp(0.145 + hillTint * 0.12, 0.22, onRoad),
-        THREE.MathUtils.lerp(0.032 + hillTint * 0.02, 0.14, onRoad)
-      );
-      colors[i * 3] = col.r;
-      colors[i * 3 + 1] = col.g;
-      colors[i * 3 + 2] = col.b;
+      pos.setY(i, getTerrainHeight(x, z));
     }
-    terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     terrainGeo.computeVertexNormals();
 
     const terrainMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
+      map: makeGroundMeadowTexture(),
       roughness: 0.92,
-      metalness: 0.04
+      metalness: 0.02
     });
     const terrain = new THREE.Mesh(terrainGeo, terrainMat);
     terrain.receiveShadow = true;
     this.scene.add(terrain);
 
-    // Town of Beginnings Paved Cobblestone Plaza Deck (y = 0.04)
-    const cobble = makePlazaCobblePBR(14, 14);
-    const plazaMat = new THREE.MeshStandardMaterial({
-      map: cobble.map,
-      normalMap: cobble.normalMap,
-      normalScale: new THREE.Vector2(0.95, 0.95),
-      roughness: 0.72,
-      metalness: 0.08
-    });
-    const plazaDeck = new THREE.Mesh(new THREE.BoxGeometry(58, 0.4, 72), plazaMat);
+    // Town of Beginnings Paved European Fan-Cobblestone Amphitheater Plaza
+    const plazaDeck = new THREE.Mesh(new THREE.BoxGeometry(62, 0.4, 76), this.mats.plazaCobbleMat);
     plazaDeck.position.set(0, -0.16, -9);
     plazaDeck.receiveShadow = true;
     this.scene.add(plazaDeck);
 
-    // Engraved Teleport Gate Circular Marble Dais at Spawn (0, 0, 0)
-    const daisStone = new THREE.MeshStandardMaterial({ color: 0xe6e0d2, roughness: 0.46, metalness: 0.16 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4b47c, roughness: 0.26, metalness: 0.88 });
-    const spawnPad = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.2, 0.18, 48), daisStone);
-    spawnPad.position.set(0, 0.06, 0);
+    // Winding Textured Flagstone Road Ribbon from South Gate (z=26) to Labyrinth Citadel (z=108)!
+    const roadSegs = 60;
+    const roadW = 5.4;
+    const roadVerts = [];
+    const roadUvs = [];
+    const roadIdx = [];
+    for (let i = 0; i <= roadSegs; i++) {
+      const t = i / roadSegs;
+      const z = 25.5 + t * 83.0;
+      const cx = getRoadCenterX(z);
+      const yL = getTerrainHeight(cx - roadW / 2, z) + 0.08;
+      const yR = getTerrainHeight(cx + roadW / 2, z) + 0.08;
+      roadVerts.push(cx - roadW / 2, yL, z, cx + roadW / 2, yR, z);
+      roadUvs.push(0, t * 14, 1, t * 14);
+      if (i < roadSegs) {
+        const b = i * 2;
+        roadIdx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+      }
+    }
+    const roadGeo = new THREE.BufferGeometry();
+    roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadVerts, 3));
+    roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUvs, 2));
+    roadGeo.setIndex(roadIdx);
+    roadGeo.computeVertexNormals();
+
+    const roadMat = this.mats.plazaCobbleMat.clone();
+    roadMat.map = this.mats.plazaCobbleMat.map.clone();
+    roadMat.map.repeat.set(1.8, 22);
+    roadMat.map.needsUpdate = true;
+    roadMat.color = new THREE.Color(0xd2c4aa);
+    const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+    roadMesh.receiveShadow = true;
+    this.scene.add(roadMesh);
+
+    // Rustic Wooden Road-Side Fence Posts & Stone Milestones lining the Emerald Plains road!
+    const postGeo = new THREE.CylinderGeometry(0.09, 0.11, 1.15, 7);
+    const railGeo = new THREE.BoxGeometry(0.08, 0.1, 4.2);
+    for (let z = 32; z <= 96; z += 4.2) {
+      const cx = getRoadCenterX(z);
+      [-3.3, 3.3].forEach(side => {
+        if ((Math.floor(z) % 12 === 0) && side > 0) return; // Natural rustic gaps
+        const px = cx + side;
+        const py = getTerrainHeight(px, z);
+        const post = new THREE.Mesh(postGeo, this.mats.oakWoodMat);
+        post.position.set(px, py + 0.55, z);
+        post.castShadow = true;
+        this.scene.add(post);
+
+        const rail = new THREE.Mesh(railGeo, this.mats.oakWoodMat);
+        rail.position.set(px, py + 0.82, z + 2.0);
+        this.scene.add(rail);
+      });
+    }
+
+    // Raised Carved Marble Teleport Gate Amphitheater Dais at Spawn (0, 0, 0)
+    const daisStone = new THREE.MeshStandardMaterial({ color: 0xe6dfd0, roughness: 0.44, metalness: 0.12 });
+    const spawnPad = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 6.6, 0.22, 48), daisStone);
+    spawnPad.position.set(0, 0.08, 0);
     spawnPad.receiveShadow = true;
     this.scene.add(spawnPad);
 
-    const spawnRing = new THREE.Mesh(new THREE.TorusGeometry(5.45, 0.09, 10, 56), brassMat);
+    const spawnRing = new THREE.Mesh(new THREE.TorusGeometry(5.65, 0.095, 10, 56), this.mats.brassMat);
     spawnRing.rotation.x = Math.PI / 2;
-    spawnRing.position.set(0, 0.16, 0);
+    spawnRing.position.set(0, 0.20, 0);
     this.scene.add(spawnRing);
 
-    // Glowing Rotating SAO Teleport Rune Seal on Spawn Floor
     this.sealMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(9.6, 9.6),
+      new THREE.PlaneGeometry(10.0, 10.0),
       new THREE.MeshBasicMaterial({
         map: makeTeleportSealTexture(),
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.88,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       })
     );
     this.sealMesh.rotation.x = -Math.PI / 2;
-    this.sealMesh.position.set(0, 0.17, 0);
+    this.sealMesh.position.set(0, 0.21, 0);
     this.scene.add(this.sealMesh);
   }
 
   /* =========================================================
-   * 4. BLACK IRON PALACE + EUROPEAN TOWN ARCADES + SOUTH GATE
+   * 4. CANON TOWN OF BEGINNINGS (BLACK IRON PALACE + TUDOR PLAZA)
    * ========================================================= */
-  _buildBlackIronPalaceAndTown() {
-    const stonePBR = makePlazaCobblePBR(4, 3);
-    const ivoryStone = new THREE.MeshStandardMaterial({
-      map: stonePBR.map,
-      normalMap: stonePBR.normalMap,
-      normalScale: new THREE.Vector2(0.8, 0.8),
-      color: 0xf4eee2,
-      roughness: 0.72,
-      metalness: 0.06
-    });
-    const blackIron = new THREE.MeshStandardMaterial({ color: 0x262c38, roughness: 0.36, metalness: 0.76 });
-    const slateRoof = new THREE.MeshStandardMaterial({ color: 0x334054, roughness: 0.48, metalness: 0.42 });
-    const terracotta = new THREE.MeshStandardMaterial({ color: 0xb15037, roughness: 0.65, metalness: 0.08 });
-    const brass = new THREE.MeshStandardMaterial({ color: 0xd4b47c, roughness: 0.24, metalness: 0.88 });
-    const warmWindow = new THREE.MeshBasicMaterial({ color: 0xffe4a8 });
-
-    // --- NORTH: MONUMENTAL BLACK IRON PALACE (黑鐵宮) ---
-    const palace = new THREE.Group();
+  _buildCanonTownOfBeginnings() {
+    // North: Monumental Brutalist-Gothic Black Iron Palace (黑鐵宮)
+    const palace = buildBlackIronPalace(this.mats);
     palace.position.set(0, 0, -35);
+    this.scene.add(palace);
+    this.colliders.push({ x: 0, z: -32, r: 15.0 });
 
-    const steps = new THREE.Mesh(new THREE.BoxGeometry(26, 1.4, 8), ivoryStone);
-    steps.position.set(0, 0.7, 9);
-    steps.receiveShadow = true;
-    palace.add(steps);
-
-    const nave = new THREE.Mesh(new THREE.BoxGeometry(24, 17, 16), blackIron);
-    nave.position.set(0, 8.5, 0);
-    nave.castShadow = true;
-    nave.receiveShadow = true;
-    palace.add(nave);
-
-    // Central Gothic Rose Window & Soaring Main Spire (Height 48m!)
-    const roseRing = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.35, 10, 32), brass);
-    roseRing.position.set(0, 12.2, 8.15);
-    palace.add(roseRing);
-    const roseGlass = new THREE.Mesh(new THREE.CircleGeometry(3.0, 28), new THREE.MeshBasicMaterial({ color: 0x8be2ff }));
-    roseGlass.position.set(0, 12.2, 8.08);
-    palace.add(roseGlass);
-
-    const mainSpireBase = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.4, 14, 8), blackIron);
-    mainSpireBase.position.set(0, 23, -1);
-    mainSpireBase.castShadow = true;
-    palace.add(mainSpireBase);
-
-    const mainSpireCone = new THREE.Mesh(new THREE.ConeGeometry(4.4, 20, 8), slateRoof);
-    mainSpireCone.position.set(0, 40, -1);
-    mainSpireCone.castShadow = true;
-    palace.add(mainSpireCone);
-
-    // Twin Flanking Bell Towers
-    [-11.5, 11.5].forEach(tx => {
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(5.6, 26, 5.6), blackIron);
-      tower.position.set(tx, 13, 4.5);
-      tower.castShadow = true;
-      palace.add(tower);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 11.5, 4), slateRoof);
-      roof.position.set(tx, 31.6, 4.5);
-      roof.rotation.y = Math.PI / 4;
-      roof.castShadow = true;
-      palace.add(roof);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.35, 5.9), brass);
-      trim.position.set(tx, 25.8, 4.5);
-      palace.add(trim);
+    // West & East Multi-Story Half-Timbered Tudor Medieval Streetscape!
+    const houses = [
+      { x: -22.5, z: -15, rot: Math.PI / 2, w: 10.5, h: 10.4, d: 8.6, useSlate: false, hasAwning: true },
+      { x: -23.0, z: -1.5, rot: Math.PI / 2, w: 11.2, h: 11.8, d: 9.0, useSlate: true, hasAwning: true },
+      { x: -22.2, z: 12.5, rot: Math.PI / 2, w: 10.2, h: 9.4, d: 8.4, useSlate: false, hasAwning: true },
+      { x: 22.5, z: -15, rot: -Math.PI / 2, w: 10.5, h: 11.2, d: 8.6, useSlate: true, hasAwning: true },
+      { x: 23.0, z: -1.5, rot: -Math.PI / 2, w: 11.2, h: 9.8, d: 9.0, useSlate: false, hasAwning: true },
+      { x: 22.2, z: 12.5, rot: -Math.PI / 2, w: 10.2, h: 11.0, d: 8.4, useSlate: false, hasAwning: true },
+      // Framing corner towers behind plaza
+      { x: -21, z: -27, rot: Math.PI * 0.32, w: 9.2, h: 12.8, d: 8.2, useSlate: true, hasAwning: false },
+      { x: 21, z: -27, rot: -Math.PI * 0.32, w: 9.2, h: 12.8, d: 8.2, useSlate: true, hasAwning: false }
+    ];
+    houses.forEach(cfg => {
+      const h = buildMedievalTownHouse(this.mats, cfg);
+      h.position.set(cfg.x, 0, cfg.z);
+      h.rotation.y = cfg.rot;
+      this.scene.add(h);
+      this.colliders.push({ x: cfg.x, z: cfg.z, r: Math.max(cfg.w, cfg.d) * 0.56 });
     });
 
-    // Monument of Life Obelisk (生命之碑) in front of Black Iron Palace
-    const monument = new THREE.Mesh(new THREE.BoxGeometry(2.2, 5.4, 0.45), new THREE.MeshStandardMaterial({
-      color: 0x161922, roughness: 0.22, metalness: 0.85, emissive: 0x1c2b3d, emissiveIntensity: 0.4
-    }));
-    monument.position.set(0, 3.6, 10.6);
-    monument.castShadow = true;
-    palace.add(monument);
-    const monFrame = new THREE.Mesh(new THREE.BoxGeometry(2.45, 5.65, 0.35), brass);
-    monFrame.position.set(0, 3.6, 10.55);
-    palace.add(monFrame);
+    // Ornate Wrought-Iron Plaza Streetlamps lining the Teleport Gate Square
+    [
+      [-12.5, -12, 0], [12.5, -12, Math.PI],
+      [-12.5, 4, 0], [12.5, 4, Math.PI],
+      [-12.5, 18, 0], [12.5, 18, Math.PI]
+    ].forEach(([lx, lz, rot]) => {
+      const lamp = buildStreetLamp(this.mats);
+      lamp.position.set(lx, 0.04, lz);
+      lamp.rotation.y = rot;
+      this.scene.add(lamp);
+    });
 
-    this.scene.add(palace);
-    this.colliders.push({ x: 0, z: -32, r: 14.5 });
-
-    // --- WEST & EAST EUROPEAN LIMESTONE TOWN HOUSES & ARCADES ---
-    const buildHouse = (x, z, rotY, w, h, d, roofMat) => {
-      const g = new THREE.Group();
-      g.position.set(x, 0, z);
-      g.rotation.y = rotY;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), ivoryStone);
-      body.position.y = h / 2;
-      body.castShadow = true;
-      body.receiveShadow = true;
-      g.add(body);
-
-      // Pitched Terracotta / Slate Gable Roof
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, h * 0.56, 4), roofMat);
-      roof.position.y = h + h * 0.28;
-      roof.rotation.y = Math.PI / 4;
-      roof.castShadow = true;
-      g.add(roof);
-
-      // Warm Glowing Windows
-      for (let i = -1; i <= 1; i += 2) {
-        const win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.8), warmWindow);
-        win.position.set(i * (w * 0.24), h * 0.58, d / 2 + 0.04);
-        g.add(win);
-      }
-      this.scene.add(g);
-      this.colliders.push({ x, z, r: Math.max(w, d) * 0.58 });
-    };
-
-    buildHouse(-21.5, -14, Math.PI / 2, 10, 9.5, 8.5, terracotta);
-    buildHouse(-22.0, 2, Math.PI / 2, 11, 11.5, 9, slateRoof);
-    buildHouse(-21.0, 15, Math.PI / 2, 9.5, 8.8, 8.5, terracotta);
-    buildHouse(21.5, -14, -Math.PI / 2, 10, 10.5, 8.5, slateRoof);
-    buildHouse(22.0, 2, -Math.PI / 2, 11, 9.2, 9, terracotta);
-    buildHouse(21.0, 15, -Math.PI / 2, 9.5, 11.0, 8.5, terracotta);
-
-    // Blacksmith Wooden Weapon Stall on East Plaza (x = 12, z = 5)
+    // Blacksmith Wooden Armory Stall (East Plaza)
     const stall = new THREE.Group();
-    stall.position.set(12.2, 0, 5.2);
-    stall.rotation.y = -Math.PI * 0.42;
-    const wood = new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.8 });
-    const awning = new THREE.MeshStandardMaterial({ color: 0x8e2432, roughness: 0.72 });
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.05, 1.3), wood);
+    stall.position.set(13.2, 0.04, 4.8);
+    stall.rotation.y = -Math.PI * 0.45;
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.05, 1.35), this.mats.oakWoodMat);
     counter.position.y = 0.52;
     counter.castShadow = true;
     stall.add(counter);
-    [-1.9, 1.9].forEach(px => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.0, 8), wood);
-      post.position.set(px, 1.5, -0.5);
+    [-2.0, 2.0].forEach(px => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 3.1, 8), this.mats.oakWoodMat);
+      post.position.set(px, 1.55, -0.5);
       stall.add(post);
     });
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.14, 2.2), awning);
-    canopy.position.set(0, 3.0, 0);
+    const canopy = new THREE.Mesh(
+      new THREE.BoxGeometry(4.8, 0.14, 2.3),
+      new THREE.MeshStandardMaterial({ color: 0x8d202e, roughness: 0.76 })
+    );
+    canopy.position.set(0, 3.08, 0);
     canopy.rotation.x = 0.18;
     canopy.castShadow = true;
     stall.add(canopy);
     this.scene.add(stall);
-    this.colliders.push({ x: 12.2, z: 5.2, r: 2.0 });
+    this.colliders.push({ x: 13.2, z: 4.8, r: 2.0 });
 
-    // --- SOUTH MONUMENTAL TOWN GATE ARCHWAY (LEADS TO EMERALD PLAINS!) ---
+    // South Medieval Fortified Gatehouse leading out to Emerald Plains
     const gate = new THREE.Group();
     gate.position.set(0, 0, 26);
-
-    [-8.5, 8.5].forEach(gx => {
-      const bastion = new THREE.Mesh(new THREE.BoxGeometry(6.8, 13.5, 6.2), ivoryStone);
-      bastion.position.set(gx, 6.75, 0);
+    [-8.6, 8.6].forEach(gx => {
+      const bastion = new THREE.Mesh(new THREE.BoxGeometry(6.8, 14.2, 6.4), this.mats.limestoneMat);
+      bastion.position.set(gx, 7.1, 0);
       bastion.castShadow = true;
       bastion.receiveShadow = true;
       gate.add(bastion);
-
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(4.8, 7.5, 4), terracotta);
-      spire.position.set(gx, 17.2, 0);
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(4.9, 7.8, 4), this.mats.terracottaMat);
+      spire.position.set(gx, 18.0, 0);
       spire.rotation.y = Math.PI / 4;
       spire.castShadow = true;
       gate.add(spire);
       this.colliders.push({ x: gx, z: 26, r: 3.6 });
     });
-
-    // Archway Bridge Overhead spanning x = -5.5..+5.5 (wide sunlit frame for Emerald Plains!)
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(11.5, 3.6, 5.4), ivoryStone);
-    bridge.position.set(0, 10.6, 0);
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(11.6, 3.8, 5.4), this.mats.limestoneMat);
+    bridge.position.set(0, 11.0, 0);
     bridge.castShadow = true;
     gate.add(bridge);
-    const bridgeTrim = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.3, 5.7), brass);
-    bridgeTrim.position.set(0, 8.85, 0);
-    gate.add(bridgeTrim);
-
-    // Extending Town Perimeter Walls left & right
     [-26, 26].forEach(wx => {
-      const wallSeg = new THREE.Mesh(new THREE.BoxGeometry(28, 8.5, 3.2), ivoryStone);
-      wallSeg.position.set(wx, 4.25, 0);
+      const wallSeg = new THREE.Mesh(new THREE.BoxGeometry(28, 9.0, 3.4), this.mats.limestoneMat);
+      wallSeg.position.set(wx, 4.5, 0);
       wallSeg.castShadow = true;
       gate.add(wallSeg);
     });
     this.scene.add(gate);
 
-    // --- VERTEX-CLOTH WIND BANNERS (CUSTOM GLSL) ---
-    this.clothUniforms = { uTime: { value: 0 } };
+    // Vertex-Cloth Wind Banners fluttering across the Black Iron Palace & South Gate
     const clothMat = new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
       uniforms: {
-        uTime: this.clothUniforms.uTime,
-        uColorA: { value: new THREE.Color(0x9d1d30) },
-        uColorB: { value: new THREE.Color(0xd9b87a) }
+        uTime: this.windTimeUniform,
+        uColorA: { value: new THREE.Color(0x8e192a) },
+        uColorB: { value: new THREE.Color(0xd8b878) }
       },
       vertexShader: /* glsl */ `
         uniform float uTime;
@@ -895,8 +850,8 @@ export class Floor001TownWorld {
         void main() {
           vUv = uv;
           vec3 p = position;
-          float pin = 1.0 - uv.y; // Pinned at top, billows at bottom
-          p.z += sin(uv.y * 5.0 - uTime * 3.6 + p.x * 2.0) * 0.26 * pin;
+          float pin = 1.0 - uv.y;
+          p.z += sin(uv.y * 5.2 - uTime * 3.6 + p.x * 2.0) * 0.25 * pin;
           p.x += cos(uv.y * 3.5 - uTime * 2.8) * 0.08 * pin;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         }
@@ -906,46 +861,40 @@ export class Floor001TownWorld {
         uniform vec3 uColorB;
         varying vec2 vUv;
         void main() {
-          float border = step(0.12, vUv.x) * step(vUv.x, 0.88);
-          float crest = smoothstep(0.18, 0.14, length((vUv - vec2(0.5, 0.56)) * vec2(1.0, 1.5)));
+          float border = step(0.11, vUv.x) * step(vUv.x, 0.89);
+          float crest = smoothstep(0.17, 0.13, length((vUv - vec2(0.5, 0.56)) * vec2(1.0, 1.5)));
           vec3 col = mix(uColorB, uColorA, border);
           col = mix(col, uColorB, crest);
-          // Subtle fabric fold shading
-          col *= 0.84 + 0.24 * sin(vUv.y * 10.0);
+          col *= 0.82 + 0.24 * sin(vUv.y * 10.0);
           gl_FragColor = vec4(col, 1.0);
         }
       `
     });
-
-    const bannerSpots = [
-      [-6.8, 7.6, 22.8], [6.8, 7.6, 22.8],
-      [-9.5, 11.2, -26.5], [9.5, 11.2, -26.5],
-      [-15.5, 6.8, 0], [15.5, 6.8, 0]
-    ];
-    bannerSpots.forEach(([bx, by, bz]) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 4.6, 4, 14), clothMat);
+    [
+      [-6.8, 7.8, 22.6], [6.8, 7.8, 22.6],
+      [-9.2, 11.4, -24.5], [9.2, 11.4, -24.5],
+      [-16.2, 7.0, -6], [16.2, 7.0, -6]
+    ].forEach(([bx, by, bz]) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 4.7, 4, 14), clothMat);
       m.position.set(bx, by, bz);
-      if (Math.abs(bx) > 14) m.rotation.y = bx > 0 ? -Math.PI / 2 : Math.PI / 2;
+      if (Math.abs(bx) > 15) m.rotation.y = bx > 0 ? -Math.PI / 2 : Math.PI / 2;
       this.scene.add(m);
     });
   }
 
   /* =========================================================
-   * 5. CUSTOM GLSL GERSTNER + CAUSTICS + FRESNEL FOUNTAIN
+   * 5. CUSTOM GLSL CAUSTICS + FRESNEL PLAZA FOUNTAIN
    * ========================================================= */
   _buildCausticsFountain() {
     const fGroup = new THREE.Group();
-    fGroup.position.set(0, 0, 11.5);
+    fGroup.position.set(0, 0, 12.2);
+    const stone = this.mats.limestoneMat;
+    const brass = this.mats.brassMat;
 
-    const stone = new THREE.MeshStandardMaterial({ color: 0xebe5d8, roughness: 0.42, metalness: 0.12 });
-    const brass = new THREE.MeshStandardMaterial({ color: 0xd4b47c, roughness: 0.22, metalness: 0.88 });
-
-    // Sculpted Limestone Fountain Basin + Center Pedestal
     const outerRim = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.36, 12, 48), stone);
     outerRim.rotation.x = Math.PI / 2;
     outerRim.position.y = 0.62;
     outerRim.castShadow = true;
-    outerRim.receiveShadow = true;
     fGroup.add(outerRim);
 
     const basinWall = new THREE.Mesh(new THREE.CylinderGeometry(3.85, 4.05, 0.65, 40), stone);
@@ -953,7 +902,7 @@ export class Floor001TownWorld {
     basinWall.receiveShadow = true;
     fGroup.add(basinWall);
 
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.82, 2.7, 16), stone);
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.82, 2.7, 16), stone);
     pedestal.position.y = 1.45;
     pedestal.castShadow = true;
     fGroup.add(pedestal);
@@ -966,16 +915,10 @@ export class Floor001TownWorld {
     finial.position.y = 3.45;
     fGroup.add(finial);
 
-    // Custom GLSL Caustics + Gerstner Ripples + Fresnel Sky Reflection Water Surface
-    this.waterUniforms = {
-      uTime: { value: 0 },
-      uSunDir: this.skyUniforms.uSunDir,
-      uSkyCol: this.skyUniforms.horizon
-    };
     const waterMat = new THREE.ShaderMaterial({
       transparent: true,
       uniforms: {
-        uTime: this.waterUniforms.uTime,
+        uTime: this.windTimeUniform,
         uSunDir: this.skyUniforms.uSunDir,
         uHorizon: this.skyUniforms.uHorizon
       },
@@ -987,7 +930,7 @@ export class Floor001TownWorld {
           vUv = uv;
           vec3 p = position;
           float d = length(p.xy);
-          p.z += sin(d * 5.2 - uTime * 3.8) * 0.032 + cos(p.x * 3.6 + uTime * 2.4) * 0.018;
+          p.z += sin(d * 5.2 - uTime * 3.8) * 0.03 + cos(p.x * 3.6 + uTime * 2.4) * 0.016;
           vec4 wp = modelMatrix * vec4(p, 1.0);
           vWorldPos = wp.xyz;
           gl_Position = projectionMatrix * viewMatrix * wp;
@@ -999,41 +942,24 @@ export class Floor001TownWorld {
         uniform vec3 uHorizon;
         varying vec3 vWorldPos;
         varying vec2 vUv;
-
         float caustics(vec2 p, float t) {
-          float v = 0.0;
-          v += sin(p.x * 6.5 + t * 2.2 + sin(p.y * 5.5 - t * 1.7));
-          v += sin(p.y * 7.2 - t * 2.5 + cos(p.x * 6.0 + t * 1.9));
-          v += sin((p.x + p.y) * 5.0 + t * 1.6);
+          float v = sin(p.x * 6.5 + t * 2.2 + sin(p.y * 5.5 - t * 1.7))
+                  + sin(p.y * 7.2 - t * 2.5 + cos(p.x * 6.0 + t * 1.9))
+                  + sin((p.x + p.y) * 5.0 + t * 1.6);
           return pow(clamp(v * 0.25 + 0.5, 0.0, 1.0), 4.0);
         }
-
         void main() {
           vec2 p = (vUv - 0.5) * 6.0;
           float r = length(p);
-          // Analytical normal perturbation from concentric ripples
-          vec3 N = normalize(vec3(
-            cos(r * 5.2 - uTime * 3.8) * p.x * 0.14,
-            1.0,
-            cos(r * 5.2 - uTime * 3.8) * p.y * 0.14
-          ));
+          vec3 N = normalize(vec3(cos(r * 5.2 - uTime * 3.8) * p.x * 0.14, 1.0, cos(r * 5.2 - uTime * 3.8) * p.y * 0.14));
           vec3 V = normalize(cameraPosition - vWorldPos);
           float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-
-          // Turquoise depth + glowing sunlight caustics web
-          float caust = caustics(p, uTime);
-          vec3 deepCol = vec3(0.08, 0.36, 0.48);
-          vec3 shallowCol = vec3(0.24, 0.72, 0.80);
-          vec3 waterCol = mix(deepCol, shallowCol, clamp(1.0 - r * 0.22, 0.0, 1.0));
-          waterCol += vec3(0.75, 0.96, 1.0) * caust * 0.72;
-
-          // Sky Fresnel reflection + crisp HDR solar sparkle
-          vec3 col = mix(waterCol, uHorizon * 1.08, fresnel * 0.65);
+          vec3 waterCol = mix(vec3(0.03, 0.18, 0.26), vec3(0.10, 0.44, 0.52), clamp(1.0 - r * 0.22, 0.0, 1.0));
+          waterCol += vec3(0.55, 0.85, 0.92) * caustics(p, uTime) * 0.65;
+          vec3 col = mix(waterCol, uHorizon * 0.95, fresnel * 0.62);
           vec3 H = normalize(normalize(uSunDir) + V);
-          float spec = pow(max(dot(N, H), 0.0), 96.0);
-          col += vec3(1.5, 1.42, 1.2) * spec * 1.25;
-
-          gl_FragColor = vec4(col, 0.90);
+          col += vec3(1.5, 1.4, 1.2) * pow(max(dot(N, H), 0.0), 96.0) * 1.2;
+          gl_FragColor = vec4(col, 0.92);
         }
       `
     });
@@ -1042,8 +968,8 @@ export class Floor001TownWorld {
     waterMesh.position.y = 0.66;
     fGroup.add(waterMesh);
 
-    // Rising Shimmering Fountain Spray Particles (GPU Vertex Driven)
-    const sprayN = 220;
+    // GPU Fountain Spray Droplets
+    const sprayN = 240;
     const spraySeeds = new Float32Array(sprayN * 3);
     for (let i = 0; i < sprayN; i++) {
       spraySeeds[i * 3] = Math.random() * Math.PI * 2;
@@ -1053,89 +979,77 @@ export class Floor001TownWorld {
     const sprayGeo = new THREE.BufferGeometry();
     sprayGeo.setAttribute('position', new THREE.BufferAttribute(spraySeeds, 3));
     const sprayMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      uniforms: { uTime: this.waterUniforms.uTime },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: this.windTimeUniform },
       vertexShader: /* glsl */ `
         uniform float uTime;
         varying float vAlpha;
         void main() {
-          float ang = position.x;
-          float spd = position.y;
-          float life = fract(uTime * 0.92 + position.z);
+          float ang = position.x, spd = position.y, life = fract(uTime * 0.92 + position.z);
           float r = life * 1.65 * spd;
           float y = 2.85 + life * 2.1 - life * life * 4.25;
           vec3 p = vec3(cos(ang) * r, max(0.66, y), sin(ang) * r);
           vAlpha = sin(life * 3.14159) * 0.85;
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
-          gl_PointSize = clamp(24.0 / -mv.z, 2.0, 9.0);
+          gl_PointSize = clamp(24.0 / -mv.z, 2.0, 8.5);
           gl_Position = projectionMatrix * mv;
         }
       `,
       fragmentShader: /* glsl */ `
         varying float vAlpha;
         void main() {
-          float d = length(gl_PointCoord - 0.5);
-          float a = smoothstep(0.5, 0.1, d) * vAlpha;
-          gl_FragColor = vec4(0.84, 0.97, 1.0, a);
+          float a = smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5)) * vAlpha;
+          gl_FragColor = vec4(0.86, 0.97, 1.0, a);
         }
       `
     });
     fGroup.add(new THREE.Points(sprayGeo, sprayMat));
 
     this.scene.add(fGroup);
-    this.colliders.push({ x: 0, z: 11.5, r: 4.1 });
+    this.colliders.push({ x: 0, z: 12.2, r: 4.1 });
   }
 
   /* =========================================================
-   * 6. 75,000-BLADE GPU INTERACTIVE WIND-WAVE EMERALD GRASS!!
+   * 6. 80,000 SLENDER CURVED GRASS BLADES + 12,000 WILDFLOWERS
    * ========================================================= */
-  _buildGpuEmeraldGrass() {
-    // 5-vertex curved tapered grass blade geometry (3 triangles per blade)
+  _buildGpuEmeraldGrassAndWildflowers() {
+    // 7-vertex slender naturally-arching grass blade (no chunky flat triangles!)
     const baseGeo = new THREE.BufferGeometry();
     const bladeVerts = new Float32Array([
-      -0.044, 0.0, 0.0,
-       0.044, 0.0, 0.0,
-      -0.026, 0.36, 0.03,
-       0.026, 0.36, 0.03,
-       0.000, 0.78, 0.10
+      -0.032, 0.00, 0.00,   0.032, 0.00, 0.00,
+      -0.024, 0.22, 0.02,   0.024, 0.22, 0.02,
+      -0.014, 0.46, 0.07,   0.014, 0.46, 0.07,
+       0.000, 0.68, 0.16
     ]);
     const bladeUvs = new Float32Array([
-      0, 0,  1, 0,
-      0, 0.5, 1, 0.5,
+      0, 0,   1, 0,
+      0, 0.35, 1, 0.35,
+      0, 0.72, 1, 0.72,
       0.5, 1.0
     ]);
     baseGeo.setAttribute('position', new THREE.BufferAttribute(bladeVerts, 3));
     baseGeo.setAttribute('uv', new THREE.BufferAttribute(bladeUvs, 2));
-    baseGeo.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
+    baseGeo.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]);
 
-    const COUNT = 75000;
+    const COUNT = 80000;
     const offsets = new Float32Array(COUNT * 3);
     const scales = new Float32Array(COUNT);
     const rots = new Float32Array(COUNT);
     const tints = new Float32Array(COUNT);
 
-    let placed = 0;
-    let attempts = 0;
+    let placed = 0, attempts = 0;
     while (placed < COUNT && attempts < COUNT * 3) {
       attempts++;
-      // Lush meadows spanning outside South Town Gate (z = 28..122, x = -74..+74)
-      // plus framing emerald lawns flanking the outside of the city walls
-      const z = 27.5 + Math.pow(Math.random(), 0.88) * 92.0;
-      const x = (Math.random() - 0.5) * 142.0;
-
-      // Carve clean cobblestone road leading to Labyrinth Tower
-      const roadCenter = Math.sin(z * 0.045) * 4.5;
-      if (Math.abs(x - roadCenter) < 3.0 && z < 112) continue;
-      // Clear Labyrinth Gate courtyard
-      if (Math.hypot(x, z - 120) < 15.0) continue;
+      const z = 27.2 + Math.pow(Math.random(), 0.85) * 90.0;
+      const x = (Math.random() - 0.5) * 144.0;
+      if (Math.abs(x - getRoadCenterX(z)) < 3.1 && z < 110) continue;
+      if (Math.hypot(x, z - 122) < 16.5) continue;
 
       const y = getTerrainHeight(x, z);
       offsets[placed * 3] = x;
-      offsets[placed * 3 + 1] = y - 0.03;
+      offsets[placed * 3 + 1] = y - 0.02;
       offsets[placed * 3 + 2] = z;
-      scales[placed] = 0.65 + Math.random() * 0.95;
+      scales[placed] = 0.58 + Math.random() * 0.78;
       rots[placed] = Math.random() * Math.PI * 2;
       tints[placed] = Math.random();
       placed++;
@@ -1152,7 +1066,7 @@ export class Floor001TownWorld {
     instGeo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tints, 1));
 
     this.grassUniforms = {
-      uTime: { value: 0 },
+      uTime: this.windTimeUniform,
       uPlayerPos: { value: new THREE.Vector3(0, 0, 0) },
       uSunDir: this.skyUniforms.uSunDir,
       uFogColor: { value: TIME_PRESETS.afternoon.fogColor.clone() },
@@ -1168,10 +1082,8 @@ export class Floor001TownWorld {
         attribute float aScale;
         attribute float aRot;
         attribute float aTint;
-
         uniform float uTime;
         uniform vec3 uPlayerPos;
-
         varying float vHeight;
         varying float vWave;
         varying float vTint;
@@ -1181,35 +1093,27 @@ export class Floor001TownWorld {
         void main() {
           vHeight = uv.y;
           vTint = aTint;
+          float c = cos(aRot), s = sin(aRot);
+          vec3 local = vec3(position.x * c - position.z * s, position.y * aScale, position.x * s + position.z * c);
 
-          // Rotate blade around Y and scale height
-          float c = cos(aRot);
-          float s = sin(aRot);
-          vec3 local = vec3(
-            position.x * c - position.z * s,
-            position.y * aScale,
-            position.x * s + position.z * c
-          );
-
-          // Multi-octave rolling emerald wind waves across the plains
-          float wave1 = sin(aOffset.x * 0.085 + aOffset.z * 0.065 - uTime * 2.15);
-          float wave2 = cos(aOffset.x * 0.19 - aOffset.z * 0.14 + uTime * 3.1) * 0.45;
+          float wave1 = sin(aOffset.x * 0.085 + aOffset.z * 0.068 - uTime * 2.1);
+          float wave2 = cos(aOffset.x * 0.21 - aOffset.z * 0.15 + uTime * 3.0) * 0.42;
           float gust = (wave1 + wave2) * 0.5;
           vWave = gust;
 
           float bend = vHeight * vHeight;
-          local.x += (0.28 + gust * 0.34) * bend * aScale;
-          local.z += (0.14 + gust * 0.22) * bend * aScale;
+          local.x += (0.20 + gust * 0.28) * bend * aScale;
+          local.z += (0.10 + gust * 0.18) * bend * aScale;
 
-          // Real-Time Physical Player Trample / Parting Interaction!
+          // Real-Time Player Parting/Trample Bend
           vec2 toBlade = aOffset.xz - uPlayerPos.xz;
           float pDist = length(toBlade);
-          float push = smoothstep(2.15, 0.2, pDist) * bend;
+          float push = smoothstep(2.0, 0.2, pDist) * bend;
           if (pDist > 0.001) {
             vec2 dir = toBlade / pDist;
-            local.x += dir.x * push * 0.92;
-            local.z += dir.y * push * 0.92;
-            local.y *= (1.0 - push * 0.46);
+            local.x += dir.x * push * 0.85;
+            local.z += dir.y * push * 0.85;
+            local.y *= (1.0 - push * 0.45);
           }
 
           vec3 wp = aOffset + local;
@@ -1224,7 +1128,6 @@ export class Floor001TownWorld {
         uniform vec3 uFogColor;
         uniform float uFogDensity;
         uniform vec3 uSssColor;
-
         varying float vHeight;
         varying float vWave;
         varying float vTint;
@@ -1232,142 +1135,94 @@ export class Floor001TownWorld {
         varying vec3 vWorldPos;
 
         void main() {
-          // Deep, velvety linear-space Studio Ghibli / Genshin emerald grass pigments!
-          vec3 rootCol = vec3(0.014, 0.058, 0.020);
-          vec3 midCol  = mix(vec3(0.032, 0.165, 0.042), vec3(0.062, 0.215, 0.038), vTint);
-          vec3 tipCol  = mix(vec3(0.135, 0.345, 0.062), vec3(0.245, 0.420, 0.088), vTint);
+          // Deep root Ambient Occlusion -> velvety emerald -> sunlit golden-green blade tip
+          vec3 rootCol = vec3(0.010, 0.036, 0.012);
+          vec3 midCol  = mix(vec3(0.028, 0.135, 0.032), vec3(0.056, 0.185, 0.030), vTint);
+          vec3 tipCol  = mix(vec3(0.115, 0.295, 0.048), vec3(0.220, 0.375, 0.072), vTint);
 
-          vec3 col = mix(rootCol, midCol, smoothstep(0.0, 0.55, vHeight));
+          vec3 col = mix(rootCol, midCol, smoothstep(0.0, 0.50, vHeight));
           col = mix(col, tipCol, smoothstep(0.45, 1.0, vHeight));
+          col *= 0.68 + 0.52 * (vWave * 0.5 + 0.5) * vHeight;
 
-          // Dramatic sweeping sunlit wind-wave crests & shadows
-          col *= 0.72 + 0.48 * (vWave * 0.5 + 0.5) * vHeight;
-
-          // Backlit Golden Subsurface Scattering (SSS) when looking toward the sun!
+          // Sun-backlit Subsurface Scattering
           vec3 V = normalize(cameraPosition - vWorldPos);
-          float backLight = pow(max(dot(-V, normalize(uSunDir)), 0.0), 3.2);
-          col += uSssColor * backLight * vHeight * 0.44;
+          float backLight = pow(max(dot(-V, normalize(uSunDir)), 0.0), 3.0);
+          col += uSssColor * backLight * vHeight * 0.42;
 
-          // Subtle aerial perspective horizon fog
           float fogFactor = 1.0 - exp(-pow(vDist * uFogDensity, 2.0));
-          col = mix(col, uFogColor, clamp(fogFactor * 0.85, 0.0, 0.85));
-
+          col = mix(col, uFogColor, clamp(fogFactor * 0.82, 0.0, 0.82));
           gl_FragColor = vec4(col, 1.0);
         }
       `
     });
-
     const grassMesh = new THREE.Mesh(instGeo, grassMat);
     grassMesh.frustumCulled = false;
     this.scene.add(grassMesh);
+
+    // 10,000 Wildflowers (Alpine White Daisies, Golden Buttercups, Soft Sky-Blue Blossoms!)
+    const fCount = 10000;
+    const fPos = new Float32Array(fCount * 3);
+    const fCol = new Float32Array(fCount * 3);
+    const palette = [
+      [0.95, 0.92, 0.78], // White daisy
+      [0.98, 0.78, 0.16], // Golden buttercup
+      [0.52, 0.76, 0.96]  // Sky-blue wildflower
+    ];
+    let fp = 0;
+    for (let i = 0; i < fCount * 2 && fp < fCount; i++) {
+      const z = 29 + Math.random() * 82;
+      const x = (Math.random() - 0.5) * 124;
+      if (Math.abs(x - getRoadCenterX(z)) < 3.4) continue;
+      if (Math.hypot(x, z - 122) < 17) continue;
+      const y = getTerrainHeight(x, z) + 0.36 + Math.random() * 0.25;
+      fPos[fp * 3] = x; fPos[fp * 3 + 1] = y; fPos[fp * 3 + 2] = z;
+      const c = palette[fp % palette.length];
+      fCol[fp * 3] = c[0]; fCol[fp * 3 + 1] = c[1]; fCol[fp * 3 + 2] = c[2];
+      fp++;
+    }
+    const fGeo = new THREE.BufferGeometry();
+    fGeo.setAttribute('position', new THREE.BufferAttribute(fPos.subarray(0, fp * 3), 3));
+    fGeo.setAttribute('color', new THREE.BufferAttribute(fCol.subarray(0, fp * 3), 3));
+    const fMat = new THREE.PointsMaterial({
+      size: 0.22,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.92
+    });
+    this.scene.add(new THREE.Points(fGeo, fMat));
   }
 
   /* =========================================================
-   * 7. EMERALD PLAINS TREES + DISTANT FLOOR 001 LABYRINTH TOWER
+   * 7. ORGANIC ALPHA-CARD OAK TREES + GOTHIC LABYRINTH CITADEL
    * ========================================================= */
-  _buildPlainsTreesAndLabyrinth() {
-    // Stylized Sunlit Emerald Trees dotting the hills
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x523926, roughness: 0.9 });
-    const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x2f6d31, roughness: 0.72 });
-    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x458b36, roughness: 0.68 });
-
+  _buildOrganicTreesAndLabyrinth() {
+    // Organic Forked-Branch Alpha-Card Oak Trees framing Town Gate & Rolling Plains!
     const treeSpots = [
-      [-18, 42], [19, 44], [-28, 56], [26, 58], [-15, 68], [21, 72],
-      [-34, 78], [32, 82], [-22, 92], [24, 94], [-42, 48], [40, 50],
-      [-36, 36], [36, 38], [-46, 68], [45, 70]
+      [-16, 36], [17, 38], [-27, 50], [25, 53], [-15, 64], [20, 68],
+      [-33, 76], [31, 80], [-21, 92], [23, 95], [-40, 44], [38, 46],
+      [-34, 31], [34, 33], [-44, 66], [42, 69],
+      // Ornamental courtyard oaks flanking the Black Iron Palace!
+      [-15.5, -22], [15.5, -22]
     ];
     treeSpots.forEach(([tx, tz], idx) => {
-      const ty = getTerrainHeight(tx, tz);
-      const scale = 0.85 + (idx % 4) * 0.22;
-      const t = new THREE.Group();
-      t.position.set(tx, ty, tz);
-      t.scale.setScalar(scale);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.45, 3.6, 8), trunkMat);
-      trunk.position.y = 1.8;
-      trunk.castShadow = true;
-      t.add(trunk);
-      const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3, 1), idx % 2 === 0 ? leafMat1 : leafMat2);
-      crown1.position.set(0, 4.4, 0);
-      crown1.castShadow = true;
-      const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.65, 1), leafMat2);
-      crown2.position.set(1.1, 3.8, 0.6);
-      const crown3 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.55, 1), leafMat1);
-      crown3.position.set(-1.0, 4.1, -0.5);
-      t.add(crown1, crown2, crown3);
-      this.scene.add(t);
+      const ty = tz < 26 ? 0.04 : getTerrainHeight(tx, tz);
+      const tree = buildOrganicOakTree(this.mats, idx + 7);
+      tree.position.set(tx, ty, tz);
+      tree.scale.setScalar(0.88 + (idx % 4) * 0.16);
+      tree.rotation.y = idx * 1.37;
+      this.scene.add(tree);
+      this.colliders.push({ x: tx, z: tz, r: 0.85 });
     });
 
-    // --- MONUMENTAL FLOOR 001 LABYRINTH TOWER (z = 122, PBR Ashlar + Buttresses!) ---
-    const tower = new THREE.Group();
-    tower.position.set(0, 0, 122);
-    const towerPBR = makePlazaCobblePBR(8, 12);
-    const darkStone = new THREE.MeshStandardMaterial({
-      map: towerPBR.map,
-      normalMap: towerPBR.normalMap,
-      normalScale: new THREE.Vector2(1.2, 1.2),
-      color: 0x565d6e,
-      roughness: 0.74,
-      metalness: 0.22
-    });
-    const bronze = new THREE.MeshStandardMaterial({ color: 0xc2985b, roughness: 0.30, metalness: 0.88 });
-
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 14.5, 22, 16), darkStone);
-    base.position.y = 11;
-    base.castShadow = true;
-    tower.add(base);
-
-    // 8 Carved Gothic Exterior Buttress Ribs rising along the Labyrinth Tower
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(1.8, 42, 2.6), darkStone);
-      rib.position.set(Math.cos(a) * 11.4, 21, Math.sin(a) * 11.4);
-      rib.rotation.y = -a;
-      tower.add(rib);
-    }
-
-    const mid = new THREE.Mesh(new THREE.CylinderGeometry(8.8, 11.2, 26, 16), darkStone);
-    mid.position.y = 35;
-    tower.add(mid);
-
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(9.5, 22, 12), darkStone);
-    crown.position.y = 59;
-    tower.add(crown);
-
-    // Gilded & Crimson Boss Beacon Rings circling the Labyrinth Spire
-    const brassRing = new THREE.Mesh(new THREE.TorusGeometry(11.6, 0.38, 10, 48), bronze);
-    brassRing.rotation.x = Math.PI / 2;
-    brassRing.position.y = 22.0;
-    tower.add(brassRing);
-
-    const beaconRing = new THREE.Mesh(
-      new THREE.TorusGeometry(9.2, 0.22, 10, 48),
-      new THREE.MeshBasicMaterial({ color: 0xff5a6e })
-    );
-    beaconRing.rotation.x = Math.PI / 2;
-    beaconRing.position.y = 46.5;
-    tower.add(beaconRing);
-
-    // Bronze Boss Gate Portal at North Base of Labyrinth Tower
-    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(7.2, 8.6, 1.8), darkStone);
-    doorFrame.position.set(0, 4.3, -12.6);
-    tower.add(doorFrame);
-    const bronzeGate = new THREE.Mesh(new THREE.BoxGeometry(5.2, 7.2, 0.7), bronze);
-    bronzeGate.position.set(0, 3.6, -13.1);
-    tower.add(bronzeGate);
-
-    const portalAura = new THREE.Mesh(
-      new THREE.RingGeometry(2.6, 3.05, 36),
-      new THREE.MeshBasicMaterial({ color: 0xff6b7a, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
-    );
-    portalAura.position.set(0, 3.9, -13.6);
-    tower.add(portalAura);
-
-    this.scene.add(tower);
-    this.colliders.push({ x: 0, z: 122, r: 13.0 });
+    // Monumental Weathered Gothic Stone Labyrinth Citadel (z = 122)
+    const citadel = buildLabyrinthCitadel(this.mats);
+    citadel.position.set(0, 0, 122);
+    this.scene.add(citadel);
+    this.colliders.push({ x: 0, z: 122, r: 13.5 });
 
     this.interactables.push({
       id: 'labyrinth_gate',
-      x: 0, y: 3.4, z: 108.0,
+      x: 0, y: 3.4, z: 105.0,
       radius: 6.5,
       prompt: 'E · 推開迷宮青銅巨門 → 挑戰第 1 層守層 Boss 伊爾方',
       type: 'boss_gate'
@@ -1375,88 +1230,73 @@ export class Floor001TownWorld {
   }
 
   /* =========================================================
-   * 8. SILKY FRESNEL VOLUMETRIC GOD-RAYS + 3,000 GPU MOTES
+   * 8. SILKY FRESNEL GOD-RAYS + 3,000 GPU DANDELION MOTES
    * ========================================================= */
   _buildVolumetricRaysAndParticles() {
     const rayMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       uniforms: { uColor: this.skyUniforms.uSunColor },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
-        varying vec3 vNormalV;
-        varying vec3 vViewPos;
+        varying vec3 vNV;
+        varying vec3 vVP;
         void main() {
           vUv = uv;
-          vNormalV = normalize(normalMatrix * normal);
+          vNV = normalize(normalMatrix * normal);
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          vViewPos = -mv.xyz;
+          vVP = -mv.xyz;
           gl_Position = projectionMatrix * mv;
         }
       `,
       fragmentShader: /* glsl */ `
         uniform vec3 uColor;
         varying vec2 vUv;
-        varying vec3 vNormalV;
-        varying vec3 vViewPos;
+        varying vec3 vNV;
+        varying vec3 vVP;
         void main() {
-          float fres = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 2.6);
-          float vert = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
-          gl_FragColor = vec4(uColor, fres * vert * 0.085);
+          float fres = pow(abs(dot(normalize(vNV), normalize(vVP))), 2.8);
+          float vert = smoothstep(0.0, 0.30, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
+          gl_FragColor = vec4(uColor, fres * vert * 0.065);
         }
       `
     });
-
-    [
-      [-9, 14, 18, 0.35],
-      [8, 16, 28, 0.35],
-      [0, 18, 48, 0.32],
-      [-12, 16, -12, 0.38]
-    ].forEach(([rx, ry, rz, tilt]) => {
-      const cone = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 9.5, 38, 16, 1, true), rayMat);
+    [[-10, 18, -14, 0.34], [10, 16, 18, 0.34], [-6, 18, 52, 0.32]].forEach(([rx, ry, rz, tilt]) => {
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 10.5, 42, 16, 1, true), rayMat);
       cone.position.set(rx, ry, rz);
       cone.rotation.z = -tilt;
-      cone.rotation.x = -0.22;
+      cone.rotation.x = 0.22;
       this.scene.add(cone);
     });
 
-    // 3,000 GPU-Simulated Dandelion Fluff & Sunlit Pollen Motes (Zero CPU cost!)
+    // 3,000 GPU-Animated Dandelion Motes
     const PCOUNT = 3000;
     const pPos = new Float32Array(PCOUNT * 3);
     const pSeed = new Float32Array(PCOUNT);
     for (let i = 0; i < PCOUNT; i++) {
       pPos[i * 3] = (Math.random() - 0.5) * 140;
       pPos[i * 3 + 1] = 0.6 + Math.random() * 18;
-      pPos[i * 3 + 2] = -25 + Math.random() * 135;
+      pPos[i * 3 + 2] = -32 + Math.random() * 145;
       pSeed[i] = Math.random() * 6.283;
     }
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
     pGeo.setAttribute('aSeed', new THREE.BufferAttribute(pSeed, 1));
-
     const pMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      uniforms: {
-        uTime: this.skyUniforms.uTime,
-        uColor: this.skyUniforms.uSunColor
-      },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: this.windTimeUniform, uColor: this.skyUniforms.uSunColor },
       vertexShader: /* glsl */ `
         attribute float aSeed;
         uniform float uTime;
         varying float vAlpha;
         void main() {
           vec3 p = position;
-          p.x += sin(uTime * 0.45 + aSeed) * 2.2 + mod(uTime * 0.9, 24.0) - 12.0;
+          p.x += sin(uTime * 0.45 + aSeed) * 2.2;
           p.y += sin(uTime * 0.8 + aSeed * 1.7) * 0.85;
           p.z += cos(uTime * 0.35 + aSeed) * 1.6;
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           float dist = -mv.z;
-          vAlpha = smoothstep(95.0, 22.0, dist) * (0.45 + 0.45 * sin(uTime * 2.1 + aSeed));
-          gl_PointSize = clamp(28.0 / max(dist, 1.0), 1.5, 6.5);
+          vAlpha = smoothstep(95.0, 20.0, dist) * (0.4 + 0.45 * sin(uTime * 2.1 + aSeed));
+          gl_PointSize = clamp(24.0 / max(dist, 1.0), 1.5, 5.5);
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -1464,8 +1304,7 @@ export class Floor001TownWorld {
         uniform vec3 uColor;
         varying float vAlpha;
         void main() {
-          float d = length(gl_PointCoord - 0.5);
-          float a = smoothstep(0.5, 0.05, d) * vAlpha;
+          float a = smoothstep(0.5, 0.05, length(gl_PointCoord - 0.5)) * vAlpha;
           gl_FragColor = vec4(uColor * 1.15, a);
         }
       `
@@ -1473,19 +1312,10 @@ export class Floor001TownWorld {
     this.scene.add(new THREE.Points(pGeo, pMat));
   }
 
-  /* =========================================================
-   * 9. CUSTOM GLSL TELEPORT GATE HELIX LIGHT BEAM
-   * ========================================================= */
   _buildTeleportBeam() {
-    this.beamUniforms = {
-      uTime: { value: 0 },
-      uAlpha: { value: 0.72 }
-    };
+    this.beamUniforms = { uTime: this.windTimeUniform, uAlpha: { value: 0.72 } };
     const beamMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       uniforms: this.beamUniforms,
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -1499,13 +1329,12 @@ export class Floor001TownWorld {
         uniform float uAlpha;
         varying vec2 vUv;
         void main() {
-          float helix1 = sin(vUv.x * 18.849 + vUv.y * 16.0 - uTime * 5.2);
-          float helix2 = cos(vUv.x * 12.566 - vUv.y * 12.0 - uTime * 3.8);
-          float ribbons = smoothstep(0.35, 0.96, helix1 * 0.6 + helix2 * 0.4);
+          float h1 = sin(vUv.x * 18.849 + vUv.y * 16.0 - uTime * 5.2);
+          float h2 = cos(vUv.x * 12.566 - vUv.y * 12.0 - uTime * 3.8);
+          float ribbons = smoothstep(0.35, 0.96, h1 * 0.6 + h2 * 0.4);
           float vertFade = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
           vec3 col = mix(vec3(0.28, 0.82, 1.0), vec3(0.92, 0.99, 1.0), ribbons);
-          float a = (0.16 + ribbons * 0.62) * vertFade * uAlpha;
-          gl_FragColor = vec4(col * 1.35, a);
+          gl_FragColor = vec4(col * 1.3, (0.14 + ribbons * 0.58) * vertFade * uAlpha);
         }
       `
     });
@@ -1514,12 +1343,10 @@ export class Floor001TownWorld {
     this.scene.add(this.teleportBeam);
   }
 
-  /* =========================================================
-   * 10. PLAYER & 3 INTERACTIVE TOWN NPCS (WITH SAO CURSORS)
-   * ========================================================= */
   _buildPlayerAndNpcs() {
-    this.playerRig = buildSwordsmanRig(0x171a22, 0xd4b47c, this.weaponKey, 0x151822);
-    this.playerRig.root.position.set(0, 0.15, 0);
+    this.playerRig = buildSwordsmanRig(0x171a22, 0xd8b878, this.weaponKey, 0x151822);
+    this.playerRig.root.position.set(0, 0.16, 0);
+    this.playerRig.root.rotation.y = Math.PI;
     this.scene.add(this.playerRig.root);
 
     const cursorGeo = new THREE.OctahedronGeometry(0.18, 0);
@@ -1531,7 +1358,7 @@ export class Floor001TownWorld {
         id: 'argo',
         name: '情報販子・阿爾戈（Argo）',
         role: 'INFO BROKER',
-        x: -5.4, z: 9.2, yaw: 0.72,
+        x: -5.6, z: 9.2, yaw: 0.72,
         coat: 0x6b4b30, trim: 0xd4b47c, weapon: 'rapier', hair: 0x9c5a2d,
         cursorMat: goldCursor,
         prompt: 'E · 與情報販子・阿爾戈交談',
@@ -1541,11 +1368,11 @@ export class Floor001TownWorld {
         id: 'blacksmith',
         name: '鍛造師・新手武器匠',
         role: 'BLACKSMITH',
-        x: 9.8, z: 5.5, yaw: -1.45,
+        x: 10.6, z: 5.2, yaw: -1.45,
         coat: 0x7d232e, trim: 0xe6decb, weapon: 'curved', hair: 0xc26e79,
         cursorMat: greenCursor,
         prompt: 'E · 檢視鍛造屋武器架（免費切換冷兵器）',
-        dialog: '「艾恩葛朗特沒有魔法也沒有弓箭，唯一能信賴的就是手裡的冷兵器！你可以隨時在下方切換單手直劍、精鋼細劍或單手曲刀，我會幫你同步封存，帶進迷宮 Boss 戰直接開打！」',
+        dialog: '「艾恩葛朗特沒有魔法也沒有弓箭，唯一能信賴的就是手裡的冷兵器！你可以隨時切換單手直劍、精鋼細劍或單手曲刀，我會幫你封存帶進迷宮 Boss 戰直接開打！」',
         isBlacksmith: true
       },
       {
@@ -1556,7 +1383,7 @@ export class Floor001TownWorld {
         coat: 0x243b55, trim: 0xc9a96e, weapon: 'sword', hair: 0x3b2a22,
         cursorMat: greenCursor,
         prompt: 'E · 詢問城外翡翠草原與迷宮動向',
-        dialog: '「穿過身後的南城門就是第 1 層翡翠草原！順著石子路一直向南跑過整片草海，就能看見第 1 層迷宮之塔的青銅巨門——抬起頭看天上，那座巨大的鋼鐵底盤就是第 2 層烏爾巴斯。祝你武運昌隆！」'
+        dialog: '「穿過身後的南城門就是第 1 層翡翠草原！順著石板路穿過野花草海，就能看見第 1 層迷宮之塔的青銅巨門——抬頭看雲層之上，那座巨大的鋼鐵底盤就是第 2 層。試試右上角的『紅蓮警告』，重溫第一集茅場晶彥降臨黑鐵宮的瞬間！」'
       }
     ];
 
@@ -1572,15 +1399,8 @@ export class Floor001TownWorld {
       this.npcCursors.push({ mesh: cursor, baseY: 2.18, phase: Math.random() * 6.28 });
 
       this.interactables.push({
-        id: n.id,
-        name: n.name,
-        role: n.role,
-        dialog: n.dialog,
-        isBlacksmith: !!n.isBlacksmith,
-        x: n.x, y: 1.8, z: n.z,
-        radius: 3.4,
-        prompt: n.prompt,
-        type: 'npc'
+        id: n.id, name: n.name, role: n.role, dialog: n.dialog, isBlacksmith: !!n.isBlacksmith,
+        x: n.x, y: 1.8, z: n.z, radius: 3.4, prompt: n.prompt, type: 'npc'
       });
     });
   }
@@ -1609,42 +1429,42 @@ export class Floor001TownWorld {
   }
 
   /* =========================================================
-   * PUBLIC CONTROLS (LINK START, TELEPORT VISTAS, TIME, WEAPON)
+   * PUBLIC CONTROLS
    * ========================================================= */
   startLinkStart() {
     this.audio.playLinkStart();
     this.mode = 'linking';
     this.teleportBeamAlpha = 1.65;
     this.player.x = 0;
-    this.player.z = 0;
-    this.player.y = 0.15;
-    this.player.yaw = 0;
-    this.camYaw = Math.PI;
-    this.camPitch = 0.17;
+    this.player.z = 2.0;
+    this.player.y = 0.20;
+    this.player.yaw = Math.PI; // Faces Black Iron Palace & Teleport Plaza!
+    this.camYaw = 0.0;
+    this.camPitch = 0.06;
     this.hud.playHyperTunnel(() => {
       this.mode = 'explore';
       this.audio.playTeleportArrive();
       this.audio.startAmbience();
       this.hud.onEnterWorld();
-      this.hud.showZoneBanner('SAFE AREA · 起點之鎮 轉移門廣場', 'FLOOR 001 // TOWN OF BEGINNINGS');
+      this.hud.showZoneBanner('SAFE AREA · 起點之鎮 轉移門廣場', 'FLOOR 001 // BLACK IRON PALACE & TELEPORT PLAZA');
     });
   }
 
   teleportTo(spot) {
     const map = {
-      plaza: { x: 0, z: 0, yaw: 0, camYaw: Math.PI, title: 'SAFE AREA · 起點之鎮 轉移門廣場', sub: 'FLOOR 001 // TOWN OF BEGINNINGS' },
-      palace: { x: 0, z: -12, yaw: Math.PI, camYaw: 0, title: 'LANDMARK · 黑鐵宮與生命之碑', sub: 'BLACK IRON PALACE // MONUMENT OF LIFE' },
-      plains: { x: -4, z: 52, yaw: 0, camYaw: Math.PI - 0.16, camPitch: 0.04, title: 'FIELD · 第 1 層 翡翠草原', sub: 'EMERALD PLAINS // 75,000 GPU WIND BLADES' },
-      gate: { x: 0, z: 101, yaw: 0, camYaw: Math.PI, camPitch: 0.08, title: 'DUNGEON · 第 1 層 迷宮之塔入口', sub: 'LABYRINTH GATE // ILLFANG BOSS CHAMBER AHEAD' }
+      plaza: { x: 0, z: 2.0, yaw: Math.PI, camYaw: 0.0, camPitch: 0.05, title: 'SAFE AREA · 起點之鎮 轉移門廣場', sub: 'FLOOR 001 // TOWN OF BEGINNINGS' },
+      palace: { x: 0, z: -9.5, yaw: Math.PI, camYaw: 0.0, camPitch: -0.06, title: 'LANDMARK · 黑鐵宮與生命之碑', sub: 'BLACK IRON PALACE // MONUMENT OF LIFE' },
+      plains: { x: -3.5, z: 50, yaw: 0, camYaw: Math.PI - 0.14, camPitch: 0.04, title: 'FIELD · 第 1 層 翡翠草原', sub: 'EMERALD PLAINS // 80,000 BLADES & WILDFLOWERS' },
+      gate: { x: 0, z: 98, yaw: 0, camYaw: Math.PI, camPitch: 0.05, title: 'DUNGEON · 第 1 層 迷宮之塔入口', sub: 'LABYRINTH CITADEL // ILLFANG BOSS CHAMBER AHEAD' }
     };
     const t = map[spot];
     if (!t) return;
     this.player.x = t.x;
     this.player.z = t.z;
-    this.player.y = getTerrainHeight(t.x, t.z);
+    this.player.y = t.z < 26.5 ? 0.06 : getTerrainHeight(t.x, t.z);
     this.player.yaw = t.yaw;
     this.camYaw = t.camYaw;
-    if (typeof t.camPitch === 'number') this.camPitch = t.camPitch;
+    this.camPitch = t.camPitch;
     this.audio.playNpcPing();
     this.hud.showZoneBanner(t.title, t.sub);
   }
@@ -1656,7 +1476,7 @@ export class Floor001TownWorld {
     const pos = this.playerRig.root.position.clone();
     const rot = this.playerRig.root.rotation.y;
     this.scene.remove(this.playerRig.root);
-    this.playerRig = buildSwordsmanRig(0x171a22, 0xd4b47c, key, 0x151822);
+    this.playerRig = buildSwordsmanRig(0x171a22, 0xd8b878, key, 0x151822);
     this.playerRig.root.position.copy(pos);
     this.playerRig.root.rotation.y = rot;
     this.scene.add(this.playerRig.root);
@@ -1672,9 +1492,11 @@ export class Floor001TownWorld {
     this.skyUniforms.uZenith.value.copy(p.zenith);
     this.skyUniforms.uHorizon.value.copy(p.horizon);
     this.skyUniforms.uSunColor.value.copy(p.sunColor);
+    this.skyUniforms.uWarning.value = p.warning;
 
     this.scene.fog.color.copy(p.fogColor);
     this.scene.fog.density = p.fogDensity;
+    this.floor2HullMat.uniforms.uFogColor.value.copy(p.fogColor);
     this.grassUniforms.uFogColor.value.copy(p.fogColor);
     this.grassUniforms.uFogDensity.value = p.fogDensity;
     this.grassUniforms.uSssColor.value.copy(p.sssColor);
@@ -1684,6 +1506,10 @@ export class Floor001TownWorld {
     this.sunLight.color.setHex(p.dirColor);
     this.sunLight.intensity = p.dirIntensity;
     this.sunLight.position.copy(p.sunDir).multiplyScalar(110);
+
+    if (key === 'warning' && this.mode === 'explore') {
+      this.hud.showZoneBanner('SYSTEM ANNOUNCEMENT · 紅蓮警告', '「這雖然是遊戲，但可不是鬧著玩的。」— 茅場晶彥');
+    }
   }
 
   setMuted(flag) {
@@ -1709,9 +1535,7 @@ export class Floor001TownWorld {
         this.player.vy = 6.8;
         this.player.grounded = false;
       }
-      if (e.code === 'KeyE') {
-        this.triggerInteract();
-      }
+      if (e.code === 'KeyE') this.triggerInteract();
     });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
 
@@ -1727,11 +1551,11 @@ export class Floor001TownWorld {
       const dy = e.clientY - this.lastPtr.y;
       this.lastPtr = { x: e.clientX, y: e.clientY };
       this.camYaw -= dx * 0.0055;
-      this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.004, -0.42, 0.65);
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.004, -0.46, 0.65);
     });
     this.canvas.addEventListener('wheel', (e) => {
       if (this.mode !== 'explore') return;
-      this.camDist = THREE.MathUtils.clamp(this.camDist + e.deltaY * 0.005, 4.2, 16.0);
+      this.camDist = THREE.MathUtils.clamp(this.camDist + e.deltaY * 0.005, 4.2, 16.5);
     }, { passive: true });
   }
 
@@ -1750,12 +1574,8 @@ export class Floor001TownWorld {
 
     if (mag > 0.01) {
       mx /= mag; mz /= mag;
-      // Move relative to camera yaw
-      const fwdX = -Math.sin(this.camYaw);
-      const fwdZ = -Math.cos(this.camYaw);
-      const rightX = Math.cos(this.camYaw);
-      const rightZ = -Math.sin(this.camYaw);
-
+      const fwdX = -Math.sin(this.camYaw), fwdZ = -Math.cos(this.camYaw);
+      const rightX = Math.cos(this.camYaw), rightZ = -Math.sin(this.camYaw);
       const vx = fwdX * mz + rightX * mx;
       const vz = fwdZ * mz + rightZ * mx;
       p.x += vx * speed * dt;
@@ -1769,9 +1589,8 @@ export class Floor001TownWorld {
       p.walkPhase += dt * (sprint ? 14 : 9.5);
     }
 
-    // Clamp world bounds + solid colliders
     p.x = THREE.MathUtils.clamp(p.x, -66, 66);
-    p.z = THREE.MathUtils.clamp(p.z, -24, 110);
+    p.z = THREE.MathUtils.clamp(p.z, -22, 108);
     for (const c of this.colliders) {
       const dx = p.x - c.x, dz = p.z - c.z;
       const d = Math.hypot(dx, dz);
@@ -1782,21 +1601,15 @@ export class Floor001TownWorld {
       }
     }
 
-    // Terrain height & Jump gravity
-    const groundY = (p.z < 26.5 ? 0.04 : getTerrainHeight(p.x, p.z)) + (Math.hypot(p.x, p.z) < 5.7 ? 0.12 : 0);
+    const groundY = (p.z < 26.5 ? 0.04 : getTerrainHeight(p.x, p.z)) + (Math.hypot(p.x, p.z) < 6.0 ? 0.16 : 0);
     if (!p.grounded) {
       p.vy -= 18.5 * dt;
       p.y += p.vy * dt;
-      if (p.y <= groundY) {
-        p.y = groundY;
-        p.vy = 0;
-        p.grounded = true;
-      }
+      if (p.y <= groundY) { p.y = groundY; p.vy = 0; p.grounded = true; }
     } else {
       p.y = groundY;
     }
 
-    // Animate Player Rig legs & billowing cape
     this.playerRig.root.position.set(p.x, p.y, p.z);
     this.playerRig.root.rotation.y = p.yaw;
     const stride = mag > 0.01 ? Math.sin(p.walkPhase) * 0.48 : 0;
@@ -1804,10 +1617,8 @@ export class Floor001TownWorld {
     this.playerRig.rightLeg.rotation.x = -stride;
     this.playerRig.cape.rotation.x = 0.16 + (mag > 0.01 ? (sprint ? 0.45 : 0.25) : 0.04) + Math.sin(performance.now() * 0.004) * 0.06;
 
-    // Feed real-time player position into the 75,000-blade Grass Shader!
     this.grassUniforms.uPlayerPos.value.set(p.x, p.y, p.z);
 
-    // Zone Transition & Spatial Fountain Audio
     const newZone = p.z > 27.5 ? 'plains' : 'town';
     if (newZone !== this.zone) {
       this.zone = newZone;
@@ -1819,32 +1630,25 @@ export class Floor001TownWorld {
         this.hud.showZoneBanner('SAFE AREA · 起點之鎮 轉移門廣場', '進入安全圈 — 無法進行戰鬥');
       }
     }
-    const fDist = Math.hypot(p.x, p.z - 11.5);
+    const fDist = Math.hypot(p.x, p.z - 12.2);
     this.audio.setFountainProximity(1.0 - THREE.MathUtils.smoothstep(fDist, 4.0, 26.0));
 
-    // Check Nearest Interactable NPC or Labyrinth Gate
-    let nearest = null;
-    let bestD = Infinity;
+    let nearest = null, bestD = Infinity;
     for (const it of this.interactables) {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
-      if (d <= it.radius && d < bestD) {
-        bestD = d;
-        nearest = it;
-      }
+      if (d <= it.radius && d < bestD) { bestD = d; nearest = it; }
     }
     if (nearest !== this.activeInteract) {
       this.activeInteract = nearest;
       this.hud.setInteractPrompt(nearest ? nearest.prompt : null);
     }
 
-    // Smooth Third-Person Orbit Camera
     const camX = p.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
     const camY = p.y + 1.9 + Math.sin(this.camPitch) * this.camDist;
     const camZ = p.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-    const minCamY = getTerrainHeight(camX, camZ) + 0.7;
-
+    const minCamY = (camZ < 26.5 ? 0.65 : getTerrainHeight(camX, camZ) + 0.7);
     this.camera.position.lerp(new THREE.Vector3(camX, Math.max(minCamY, camY), camZ), Math.min(1, dt * 8.5));
-    this.camera.lookAt(p.x, p.y + 1.55, p.z);
+    this.camera.lookAt(p.x, p.y + 1.85, p.z);
 
     this.hud.updateCoords(p.x, p.z, this.zone);
   }
@@ -1854,32 +1658,25 @@ export class Floor001TownWorld {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.getElapsedTime();
 
+    this.windTimeUniform.value = t;
     this.skyUniforms.uTime.value = t;
-    this.clothUniforms.uTime.value = t;
-    this.waterUniforms.uTime.value = t;
-    this.grassUniforms.uTime.value = t;
-    this.beamUniforms.uTime.value = t;
-
-    // Gentle Teleport Seal rotation & beam settle
     this.sealMesh.rotation.z = t * 0.22;
     const targetBeam = this.mode === 'explore' ? 0.24 : 0.72;
     this.teleportBeamAlpha += (targetBeam - this.teleportBeamAlpha) * Math.min(1, dt * 1.4);
     this.beamUniforms.uAlpha.value = this.teleportBeamAlpha;
+    this.floor2Group.rotation.y = t * 0.0025;
 
-    // Subtle overhead Floor 002 majestic slow drift
-    this.floor2Group.rotation.y = t * 0.003;
-
-    // Bobbing SAO NPC Cursor Diamonds
     for (const c of this.npcCursors) {
       c.mesh.rotation.y = t * 1.8 + c.phase;
       c.mesh.position.y = c.baseY + Math.sin(t * 3.0 + c.phase) * 0.08;
     }
 
     if (this.mode === 'orbit' || this.mode === 'linking') {
-      // Sweeping cinema establishing shot framing Teleport Plaza, Fountain, South Gate, Emerald Plains & Floor 002 Sky Rim!
-      const sway = Math.sin(t * 0.22) * 14.0;
-      this.camera.position.set(sway, 9.2 + Math.sin(t * 0.18) * 1.2, -11.5);
-      this.camera.lookAt(0, 4.8, 32);
+      // Hero Episode 1 Establishing Shot: sweeps across Teleport Plaza looking up at the Black Iron Palace,
+      // Tudor medieval houses, Caustics Fountain, Azure Teleport Beam & Cloud-Veiled Floor 002 Sky!
+      const sway = Math.sin(t * 0.20) * 10.5;
+      this.camera.position.set(sway, 5.4 + Math.sin(t * 0.16) * 0.8, 17.5);
+      this.camera.lookAt(0, 9.5, -24);
     } else {
       this._updateExplore(dt);
     }
