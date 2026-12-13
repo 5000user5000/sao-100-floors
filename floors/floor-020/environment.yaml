@@ -1,0 +1,135 @@
+# 第 20 層全感官環境規格（Floor 20 Sensory Environment Spec）
+# 光照基準（全層統一）：人工天穹光源 120 分鐘循環——晨影 25 分／正午 35 分／昏影 25 分／夜幕 35 分
+# 影子是本層的地圖與時鐘：影向與影長決定安全路線、怪物活動時段與迷宮機關校準狀態
+floor: 20
+zone_id: "floor-020-shadowclock-town"
+zone_name: "影鐘鎮與古石陣周邊（太陽平原）"
+human_curator: "@SYZBZ"
+ai_assisted: true
+ai_role: "AI 協助建立光照循環參數與五感規格，經層主人工審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 97.8
+  air_density_kg_m3: 1.16
+
+climate:
+  base_temp_c:
+    day: 29.0
+    night: 14.0
+  humidity_percent: 34
+  wind:
+    dominant_direction: "SE"
+    speed_m_s_range: [2.0, 6.0]
+    gust_character: "平原風溫和而穩定，穿過古石陣縫隙時被收束成低沉的嗡鳴，音高隨風速緩慢起伏；正午熱浪時段地面受熱不均，會在石陣向陽面形成短暫上升氣流，捲起草屑與水晶砂細塵，但風速不超過 6 m/s，不構成站位威脅"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.70
+    - state: "heat_haze"
+      probability: 0.15
+    - state: "thin_cloud"
+      probability: 0.10
+    - state: "brief_shower"
+      probability: 0.05
+
+lighting:
+  sky_dome_ceiling_height_m: 420
+  sunlight_kelvin_noon: 5800
+  sunset_kelvin: 2700
+  night_ambient_source: "人工星幕的冷白微光與影鐘鎮沿影線街道排列的石燈籠暖光；古石陣在夜幕中只剩剪影，石面冷卻時偶爾傳出細微的收縮脆響"
+  steel_castle_visibility: "約 20%。石陣中央的鉚接鋼柱貫穿天穹，是全層最醒目的鋼鐵錨點；正午時抬頭可見上層底盤投下的巨大陰影邊界緩慢掃過平原，走到樓層外緣則能看見鋼鐵護欄、外掛桁架與下方雲海"
+  solar_cycle_120min:
+    - phase: "morning_shadow"
+      name_zh: "晨影"
+      duration_min: 25
+      kelvin_range: [3400, 4300]
+      temp_c_range: [19.0, 24.0]
+      shadow_direction: "W"
+      shadow_length_ratio: [2.2, 3.5]
+      note: "低角度暖光，巨石長影向西伸展，影線清晰如刻度；是野外移動與採集最安全的時段，夜行性怪物退回石陣縫隙"
+    - phase: "noon_glare"
+      name_zh: "正午"
+      duration_min: 35
+      kelvin_range: [5600, 5900]
+      temp_c_range: [31.0, 36.0]
+      shadow_direction: "N"
+      shadow_length_ratio: [0.2, 0.6]
+      note: "短影、熱浪與眩光最強，向陽石面燙腳、空氣出現熱擾動；安全陰影只剩巨石腳邊的窄帶，迷宮石門的校準機關在此時段讀數最準"
+    - phase: "evening_shadow"
+      name_zh: "昏影"
+      duration_min: 25
+      kelvin_range: [2700, 3400]
+      temp_c_range: [24.0, 29.0]
+      shadow_direction: "E"
+      shadow_length_ratio: [2.2, 3.5]
+      note: "長影改向東伸展，金色草原轉為深琥珀色；影線再次可讀，但方向與晨影鏡像，趕路者最容易在此時段走錯影線"
+    - phase: "star_canopy_night"
+      name_zh: "夜幕"
+      duration_min: 35
+      kelvin_range: [3400, 3800]
+      temp_c_range: [13.0, 17.0]
+      shadow_direction: "none"
+      shadow_length_ratio: [0.0, 0.0]
+      note: "人工星幕亮起，無方向性影子，石陣在白天蓄積的熱緩慢釋放；溫度驟降使露水凝結在石面與草尖，夜行生態在此時段最活躍"
+
+sensory_details:
+  olfactory_scents:
+    - source: "太陽平原乾草原"
+      intensity: 0.6
+      note: "曬乾的草莖、野花粉與溫熱泥土的氣味，正午最濃，帶一點蜂蜜般的甜燥"
+    - source: "古石陣向陽石面"
+      intensity: 0.45
+      note: "石灰岩被曬熱後的礦物氣息，混著風蝕精鋼露頭的淡淡鐵鏽味；走進陰影，氣味會突然變得清涼"
+    - source: "影鐘鎮長影街道"
+      intensity: 0.55
+      note: "烤麥茶、皮革、木材與測繪工坊研磨水晶砂的粉塵味，沿著巨石長影帶聚集，入夜後被石燈籠的油煙味取代"
+    - source: "夜幕草原"
+      intensity: 0.35
+      note: "露水打濕草尖的青澀水氣與石面冷卻後的冷冽礦物味，與正午的燥熱形成強烈對比"
+  tactile_surfaces:
+    - material: "向陽石灰岩板"
+      friction: 0.74
+      temperature_feel: "正午燙腳，隔著靴底都能感覺熱意上湧；晨影與昏影時段溫潤，夜幕迅速轉涼並凝結露水"
+      footstep_feedback: "堅硬而乾燥，腳步聲清脆，偶有受熱砂石的細微爆裂聲"
+    - material: "巨石陰影內的石板街"
+      friction: 0.7
+      temperature_feel: "與向陽面溫差可達 8 度以上，踏入陰影的瞬間有明確的驟涼感，是影鐘鎮街道沿影線排列的原因"
+      footstep_feedback: "石面被長年行走磨得微滑，腳步聲在兩側石牆間有短促回音"
+    - material: "金色草原土層"
+      friction: 0.62
+      temperature_feel: "表層被曬得鬆脆溫熱，下層仍保留夜間的涼意，踩下去先脆後軟"
+      footstep_feedback: "乾草莖在靴底連續折斷的沙沙聲，掩蓋不了行蹤，但能掩蓋小型怪物的接近聲"
+    - material: "高空水晶砂採集點"
+      friction: 0.48
+      temperature_feel: "砂粒在正午反射強光且溫度偏高，抓握時有細密的灼熱感；陰影中的砂則冰涼滑順"
+      footstep_feedback: "腳步陷落約一公分，砂粒摩擦聲細碎，走過後留下清晰的腳印與影子同樣可讀"
+  soundscape_layers:
+    ambient_bed: "平原風拂過乾草原的低沉沙沙聲為底，風穿古石陣縫隙的嗡鳴隨風速緩慢變調，整層像一台低速運轉的鐘"
+    midground_events:
+      - "影鐘鎮的報時石鐘在每個光照階段切換時敲響，晨影一聲、正午兩聲、昏影三聲、夜幕四聲"
+      - "正午草原的蟲鳴在熱浪中連成一片，踏入巨石陰影後音量明顯下降"
+      - "測繪師營地的角度儀棘輪聲與情報商壓低聲音的議價聲"
+      - "夜幕時石陣冷卻的收縮脆響與中央鋼柱熱脹冷縮的低沉金屬聲"
+    spatial_acoustics: "開闊草原上聲音衰減快、方向感清晰；石陣內部則因巨石反射形成多重回聲，聲音來源會被誤判一個方位，與影線一樣需要校準"
+
+# 玩法連動參數（與 README 的正午懲罰、boss.md 的熱壓紀律共用同一套數字）
+gameplay_modifiers:
+  heat_pressure:
+    max_stacks: 5
+    gain: "正午時段在無遮蔽強光區每 10 秒 +1 層；晨影/昏影開闊地每 30 秒 +1 層；夜幕不累積"
+    decay: "退入巨石或建築陰影後每 3 秒 -1 層"
+    effects:
+      - stacks: "1-2"
+        note: "僅視野邊緣輕微泛白，作為警告"
+      - stacks: "3-4"
+        note: "索敵距離 -20%、劍技前搖判定變鈍；攻略紀律線是三層就退回陰影"
+      - stacks: 5
+        note: "持續扣減體力並降低移動速度；熱壓本身不直接致死，逼玩家移動改道"
+  noon_open_field:
+    detection_range_modifier: -0.20
+    stamina_drain_modifier: 0.30
+    note: "僅正午時段、無遮蔽開闊地生效；踏入陰影即解除"
+  shadow_puzzle_hooks:
+    - "刻痕槽與溫差石板：影線覆蓋時石板驟冷收縮、卡榫退開（純熱脹冷縮，無魔法）"
+    - "影尖寶箱：僅在影尖精確壓上標記的數分鐘內可開啟"
+    - "晷針維修夾層：夜幕冷卻收縮時入口開啟，晨影受熱膨脹後封閉"
