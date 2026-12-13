@@ -9,6 +9,7 @@ and regenerates docs/builders.json + MONUMENT_OF_BUILDERS.md table.
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -108,6 +109,27 @@ def main() -> int:
                     las.add(floor_num)
                     rec["la_bonuses"] = sorted(las)
                 rec["level"] = max(int(rec.get("level", 1)), 2 + len(floors) * 3)
+
+    # Also ensure any newly merged PR author (even non-floor PRs like quests/code/translations) gets a card!
+    pr_author = os.environ.get("MERGED_PR_AUTHOR", "").strip().lstrip("@")
+    if pr_author and pr_author.lower() not in by_handle and not pr_author.endswith("[bot]"):
+        by_handle[pr_author.lower()] = {
+            "handle": pr_author,
+            "display_name": pr_author,
+            "level": 3,
+            "exp_percent": 50,
+            "titles": ["Beater", "Aincrad Pioneer"],
+            "floors": [],
+            "la_bonuses": [],
+            "stats": {
+                "lore": 65,
+                "boss": 45,
+                "map_env": 55,
+                "audio": 40,
+                "code": 60,
+            },
+            "quote": "共同建造真正飛上去的鋼鐵之城。",
+        }
 
     ordered = list(by_handle.values())
     BUILDERS_FILE.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

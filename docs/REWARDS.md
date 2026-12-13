@@ -19,10 +19,10 @@
 
 ## 2. 🪪 專屬「SAO 玩家狀態卡（SVG）」—— 可貼到你的 GitHub 主頁！
 
-任何合併過 PR 的玩家，都可以透過 `scripts/generate_player_cards.py` 自動生成一張 **NerveGear 風格動態視覺狀態卡（SVG）**，直接複製下方 Markdown 貼到**你自己的 GitHub Profile README** 裡展示：
+任何合併過 PR 的玩家，系統都會在 PR 合併後 **30 秒內全自動生成** 一張 **NerveGear 風格動態視覺狀態卡（SVG）** 並直接推送到你的 PR 評論區！也可以直接複製下方 Markdown 貼到**你自己的 GitHub Profile README** 裡展示：
 
 ```markdown
-[![SAO 100 Floors Player Card](https://raw.githubusercontent.com/waterdolphinkiller/sao-100-floors/main/docs/cards/你的GitHub帳號.svg)](https://github.com/waterdolphinkiller/sao-100-floors)
+[![SAO 100 Floors Player Card](https://waterdolphinkiller.github.io/sao-100-floors/cards/你的GitHub帳號.svg)](https://waterdolphinkiller.github.io/sao-100-floors/)
 ```
 
 範例預覽：

@@ -9,6 +9,8 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  pull-requests: write
+  issues: write
 
 concurrency:
   group: pages
@@ -24,12 +26,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Detect associated merged PR for this commit
+        id: merged-pr
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: context.sha
+            });
+            const merged = prs.find(pr => pr.merged_at);
+            if (merged && merged.user && !merged.user.login.endsWith('[bot]')) {
+              core.setOutput('pr_number', String(merged.number));
+              core.setOutput('pr_author', merged.user.login);
+            }
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Sync 100-floor data, Monument of Builders, and SVG Player Cards
+        env:
+          MERGED_PR_AUTHOR: ${{ steps.merged-pr.outputs.pr_author }}
         run: |
           python scripts/build_site_data.py
           python scripts/sync_builders.py
@@ -46,3 +66,34 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Auto-deliver live SAO Player Card to merged PR
+        if: steps.merged-pr.outputs.pr_number != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const prNumber = Number('${{ steps.merged-pr.outputs.pr_number }}');
+            const user = '${{ steps.merged-pr.outputs.pr_author }}';
+            const cardUrl = `https://waterdolphinkiller.github.io/sao-100-floors/cards/${user}.svg`;
+            const body = [
+              `### 🏆 [SYSTEM NOTICE] CONGRATULATIONS, \`@${user}\`!`,
+              ``,
+              `**你的建造已正式寫入艾恩葛朗特鋼鐵之城，100 層互動塔圖與專屬 SAO 玩家狀態卡已全自動點亮上線！**`,
+              ``,
+              `[![@${user} SAO Player Card](${cardUrl})](https://waterdolphinkiller.github.io/sao-100-floors/)`,
+              ``,
+              `- 🏰 立即查看點亮後的 [**3D 百層互動觀測站**](https://waterdolphinkiller.github.io/sao-100-floors/)（點擊你的樓層還可一鍵複製 **🎮 Link Start AI 試玩提示詞**！）`,
+              `- 🪪 複製下方 Markdown，把這張狀態卡貼到你自己的 **GitHub Profile README**：`,
+              '```markdown',
+              `[![SAO 100 Floors Player Card](${cardUrl})](https://waterdolphinkiller.github.io/sao-100-floors/)`,
+              '```',
+              ``,
+              `> *Merged & deployed! Your live SAO Player Card is now active on the Monument of Builders.*`
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+              body
+            });
