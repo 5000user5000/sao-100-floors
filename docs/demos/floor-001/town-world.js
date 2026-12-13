@@ -1520,7 +1520,7 @@ export class Floor001TownWorld {
    * PUBLIC CONTROLS
    * ========================================================= */
   startLinkStart() {
-    this.audio.playLinkStart();
+    this.audio.init();
     this.mode = 'linking';
     this.teleportBeamAlpha = 1.65;
     this.player.x = 0;
@@ -1528,14 +1528,21 @@ export class Floor001TownWorld {
     this.player.y = 0.20;
     this.player.yaw = Math.PI; // Faces Black Iron Palace & Teleport Plaza!
     this.camYaw = 0.0;
-    this.camPitch = 0.06;
+    this.camPitch = 0.05;
+    // Pre-snap camera behind Kirito facing Black Iron Palace so eye-open reveal lands dead-center!
+    const snapX = this.player.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+    const snapY = this.player.y + 1.9 + Math.sin(this.camPitch) * this.camDist;
+    const snapZ = this.player.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+    this.camera.position.set(snapX, snapY, snapZ);
+    this.camera.lookAt(this.player.x, this.player.y + 1.85, this.player.z);
+
     this.hud.playHyperTunnel(() => {
       this.mode = 'explore';
       this.audio.playTeleportArrive();
       this.audio.startAmbience();
       this.hud.onEnterWorld();
       this.hud.showZoneBanner('SAFE AREA · 起點之鎮 轉移門廣場', 'FLOOR 001 // BLACK IRON PALACE & TELEPORT PLAZA');
-    });
+    }, this.audio);
   }
 
   teleportTo(spot) {
@@ -1765,13 +1772,13 @@ export class Floor001TownWorld {
       c.mesh.position.y = c.baseY + Math.sin(t * 3.0 + c.phase) * 0.08;
     }
 
-    if (this.mode === 'orbit' || this.mode === 'linking') {
+    if (this.mode === 'orbit') {
       // Hero Episode 1 Establishing Shot: sweeps across Teleport Plaza looking up at the Black Iron Palace,
       // Tudor medieval houses, Caustics Fountain, Azure Teleport Beam & Cloud-Veiled Floor 002 Sky!
       const sway = Math.sin(t * 0.20) * 10.5;
       this.camera.position.set(sway, 5.4 + Math.sin(t * 0.16) * 0.8, 17.5);
       this.camera.lookAt(0, 9.5, -24);
-    } else {
+    } else if (this.mode === 'explore') {
       this._updateExplore(dt);
     }
 
