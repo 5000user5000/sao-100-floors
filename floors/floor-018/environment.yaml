@@ -1,0 +1,59 @@
+# 第 18 層全感官環境規格
+# 核心感官：腳下草毯的浮沉、繩鈴音高標示張力與安全路、濕原水氣
+floor: 18
+zone_id: "floor-018-knotford"
+zone_name: "結繩驛鎮與絆索濕原"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 協助建立環境參數，經層主確認方向後整合"
+
+physics:
+gravity_m_s2: 9.81
+atmospheric_pressure_kpa: 98.1
+air_density_kg_m3: 1.17
+
+climate:
+base_temp_c: {day: 24.0, night: 15.0}
+humidity_percent: 78
+wind:
+dominant_direction: "NW"
+speed_m_s_range: [1.5, 5.0]
+gust_character: "濕原風緩而黏，吹過上千根結繩柱時鈴聲成片起伏；風停時鈴聲先停，鎮民反而警戒——沒風還響的鈴，是有人或有獸在動繩子"
+weather_cycle:
+- {state: "overcast_mist", probability: 0.40}
+- {state: "clear", probability: 0.35}
+- {state: "brief_shower", probability: 0.20}
+- {state: "thick_fog", probability: 0.05}
+
+lighting:
+sky_dome_ceiling_height_m: 400
+sunlight_kelvin_noon: 5600
+sunset_kelvin: 2900
+night_ambient_source: "驛鎮繩燈與濕原螢光苔的微光；霧夜鈴聲傳得比光遠，導航靠聽不靠看"
+steel_castle_visibility: "約 20%。千結塔中段外露鉚接鋼柱、濕原外緣鋼鐵護欄與上層底盤陰影；霧散時可見下方雲海"
+
+sensory_details:
+olfactory_scents:
+- {source: "濕原草毯與淺水", intensity: 0.65, note: "青草、泥炭與微鹹水氣，踩陷草毯時氣味突然變濃"}
+- {source: "麻繩村漚麻池", intensity: 0.5, note: "亞麻發酵的酸香，商隊的人說聞到就知道快到站了"}
+- {source: "結繩驛鎮", intensity: 0.55, note: "烤魚、皮革、繩油與藥草湯的混合氣味"}
+tactile_surfaces:
+- {material: "草甸浮毯", friction: 0.55, temperature_feel: "腳下先軟後沉，回彈慢的是空心、回彈快的是實土——觸感本身是情報", footstep_feedback: "悶響與水聲，空心處敲擊聲明顯較高"}
+- {material: "木樁獵徑", friction: 0.7, temperature_feel: "濕滑木面，繩索扶手被磨得光滑", footstep_feedback: "空心咚咚聲，節奏亂了代表有人在對面走來"}
+- {material: "驛鎮實土石板", friction: 0.74, temperature_feel: "全層少數不晃的地面，鎮民走路步幅都比外來者大", footstep_feedback: "堅實清脆，與濕原形成對比"}
+soundscape_layers:
+ambient_bed: "繩鈴隨風成片輕響為底，淺水拍打草毯邊緣，遠處水鳥與跳鼠鑽草聲"
+midground_events:
+- "聽樁營敲樁試音：高音是空心、低音是實土"
+- "商隊到站時全鎮繩鈴被依序撥響一輪，像報站"
+- "夜裡無風而鈴響——獵徑上有東西在動繩子"
+spatial_acoustics: "霧與水面使聲音傳遠但方向模糊；繩鈴音高比方向可靠，是本層導航的核心聽覺語言，承接第 17 層回音測繪"
+
+gameplay_modifiers:
+snare_traps:
+telegraph: "觸發前鈴響＋繩圈收緊，至少 1.2 秒前搖；束縛可由隊友砍繩解除，不即死"
+knot_language: "三結=商路、雙結=聚落、單結=工坊／警告；繩尾反向=被改過的標記"
+hollow_ground:
+detection: "敲樁／踩踏回彈聲判讀；持有回音測繪圖時判讀範圍提升（承第 17 層接口）"
+fog_navigation:
+note: "濃霧時視距下降，繩鈴音高與結繩標記成為主要導航；無魔法照明需求"
