@@ -9,6 +9,7 @@ Checks:
   5. INDEX status/type enums, diameter values, and directory-link consistency
   6. Frontmatter completeness (template keys), status enum, and value types
   7. environment.yaml identity keys, floor match, and basic numeric ranges
+  8. Embedded ```yaml persona blocks inside npcs/*.md (syntax & indentation)
 """
 
 from __future__ import annotations
@@ -16,6 +17,11 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+
+try:
+    import yaml as _pyyaml  # Optional: full YAML parsing when available
+except ImportError:
+    _pyyaml = None
 
 ROOT = Path(__file__).resolve().parent.parent
 FLOORS_DIR = ROOT / "floors"
@@ -34,6 +40,73 @@ INDEX_STATUSES = {"⬜ 待認領", "🟡 建設中", "🟡 示範樣板", "🔵 
 INDEX_TYPES = {"⭐ 原著錨點", "✨ 自由原創"}
 REQUIRED_ENV_SECTIONS = {"physics:", "climate:", "lighting:", "sensory_details:"}
 REQUIRED_ENV_KEYS = {"floor", "zone_id", "zone_name", "human_curator", "ai_assisted"}
+PERSONA_SUBKEYS = {
+    "character_id", "name_zh", "name_en", "role", "home_floor", "is_ai_npc",
+    "speech_style", "knowledge_scope", "values", "daily_routine",
+    "dialogue_hooks", "boundaries",
+}
+
+
+def validate_npc_yaml_blocks(floor_dir: Path) -> list[str]:
+    """Validate embedded ```yaml blocks in floors/floor-XXX/npcs/*.md (zero-dependency + optional PyYAML)."""
+    errors: list[str] = []
+    npcs_dir = floor_dir / "npcs"
+    if not npcs_dir.is_dir():
+        return errors
+
+    for md_file in sorted(npcs_dir.glob("*.md")):
+        text = md_file.read_text(encoding="utf-8")
+        rel = md_file.relative_to(ROOT)
+        blocks = re.findall(r"```yaml\r?\n(.*?)\r?\n```", text, re.DOTALL)
+        if not blocks:
+            continue
+
+        for idx, block in enumerate(blocks, start=1):
+            lines = block.splitlines()
+            # 1. Pure stdlib structural check for persona: indentation bugs
+            persona_line_idx = None
+            for i, raw in enumerate(lines):
+                if re.match(r"^persona:\s*(?:#.*)?$", raw):
+                    persona_line_idx = i
+                    break
+            if persona_line_idx is not None:
+                # Next non-empty non-comment line must be indented under persona:
+                next_nonempty = None
+                for raw in lines[persona_line_idx + 1:]:
+                    if raw.strip() and not raw.lstrip().startswith("#"):
+                        next_nonempty = raw
+                        break
+                if next_nonempty is None or (len(next_nonempty) - len(next_nonempty.lstrip(" "))) == 0:
+                    errors.append(
+                        f"{rel} (yaml block #{idx}): 'persona:' must contain indented child fields"
+                    )
+                    continue
+                # Ensure known persona child keys aren't accidentally unindented to column 0
+                col0_leaked = []
+                for raw in lines[persona_line_idx + 1:]:
+                    m = re.match(r"^([a-z_]+):", raw)
+                    if m and m.group(1) in PERSONA_SUBKEYS:
+                        col0_leaked.append(m.group(1))
+                if col0_leaked:
+                    errors.append(
+                        f"{rel} (yaml block #{idx}): persona sub-fields not indented under 'persona:': "
+                        f"{', '.join(col0_leaked[:6])}"
+                    )
+                    continue
+
+            # 2. Full YAML parse when PyYAML is available
+            if _pyyaml is not None:
+                try:
+                    parsed = _pyyaml.safe_load(block)
+                    if isinstance(parsed, dict) and "persona" in parsed and not isinstance(parsed["persona"], dict):
+                        errors.append(
+                            f"{rel} (yaml block #{idx}): 'persona' parsed as {type(parsed['persona']).__name__}, expected mapping"
+                        )
+                except Exception as exc:
+                    first_line = str(exc).splitlines()[0]
+                    errors.append(f"{rel} (yaml block #{idx}): invalid YAML ({first_line})")
+
+    return errors
 
 
 def extract_frontmatter(text: str) -> dict[str, str]:
@@ -251,6 +324,7 @@ def validate_floor_dirs(index_rows: dict[int, dict[str, str]]) -> tuple[list[str
                         f"{rel_env} weather_cycle probabilities sum to {sum(cycle_probs):.2f}, expected ~1.00"
                     )
 
+        errors.extend(validate_npc_yaml_blocks(entry))
         valid_count += 1
 
     for floor_num, row in sorted(index_rows.items()):
