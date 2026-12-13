@@ -157,20 +157,20 @@ boss_rush:
     - {order: 5, name: "Rulers of Deities", form: "雙刀聖騎士型", bars: 3, hp: 36000000, phases: ["100-60% 雙刀連斬", "60-25% 假動作逆袈裟", "25-0% 雙刀解放，風壓停止"]}
   attacks:
     - {boss: 1, name_zh: "流沙牽引", startup: 90, active: 240, recovery: 60, telegraph_s: 1.5, hitbox: "圓 r=34m 向心", damage_pct_hp: 0, effect: "位移/失衡", counter: "鐵環錨點"}
-    - {boss: 1, name_zh: "巨顎咬合", startup: 54, active: 8, recovery: 72, telegraph_s: 0.9, hitbox: "扇形 70deg r=14m", damage_pct_hp: 42, counter: "側滾+Switch"}
+    - {boss: 1, name_zh: "巨顎咬合", startup: 90, active: 8, recovery: 72, telegraph_s: 1.5, hitbox: "扇形 70deg r=14m", damage_pct_hp: 42, counter: "側滾+Switch"}
     - {boss: 1, name_zh: "沙暴噴吐", startup: 66, active: 36, recovery: 84, telegraph_s: 1.1, hitbox: "錐形 90deg r=40m", damage_pct_hp: 18, effect: "視野遮蔽", counter: "背風站位聽鐘"}
     - {boss: 2, name_zh: "熾焰三連斬", startup: 36, active: 18, recovery: 66, telegraph_s: 0.6, hitbox: "扇形 100deg r=9m x3", damage_pct_hp: 16, note: "單段；非秒殺技", counter: "逐段彈反，第三段後 Switch"}
     - {boss: 2, name_zh: "盾牆推進", startup: 60, active: 150, recovery: 54, telegraph_s: 1.0, hitbox: "矩形 12x20m", damage_pct_hp: 12, effect: "擊退", counter: "分散+繞背"}
-    - {boss: 2, name_zh: "跪地蓄力斬", startup: 72, active: 10, recovery: 108, telegraph_s: 1.2, hitbox: "扇形 140deg r=18m", damage_pct_hp: 55, counter: "退出扇形，集火背部"}
+    - {boss: 2, name_zh: "跪地蓄力斬", startup: 90, active: 10, recovery: 108, telegraph_s: 1.5, hitbox: "扇形 140deg r=18m", damage_pct_hp: 55, counter: "退出扇形，集火背部"}
     - {boss: 3, name_zh: "骨臂橫掃", startup: 48, active: 14, recovery: 78, telegraph_s: 0.8, hitbox: "環形 r=8-22m", damage_pct_hp: 30, counter: "跳躍/伏身，打肘關節"}
     - {boss: 3, name_zh: "碎骨雨", startup: 84, active: 60, recovery: 90, telegraph_s: 1.4, hitbox: "落點圓 r=3m x24", damage_pct_hp: 22, counter: "看地面影子移動"}
     - {boss: 3, name_zh: "假死重組", startup: 180, active: 0, recovery: 0, telegraph_s: 3.0, hitbox: "機制", damage_pct_hp: 0, counter: "集火頭骨核心阻止重組"}
-    - {boss: 4, name_zh: "俯衝掠擊", startup: 66, active: 16, recovery: 84, telegraph_s: 1.1, hitbox: "直線 8x70m", damage_pct_hp: 48, counter: "橫向散開，追打尾部"}
+    - {boss: 4, name_zh: "俯衝掠擊", startup: 90, active: 16, recovery: 84, telegraph_s: 1.5, hitbox: "直線 8x70m", damage_pct_hp: 48, counter: "橫向散開，追打尾部"}
     - {boss: 4, name_zh: "高壓吐息", startup: 90, active: 48, recovery: 96, telegraph_s: 1.5, hitbox: "扇形 80deg r=45m", damage_pct_hp: 26, effect: "氣流+碎石（非魔法）", counter: "石柱背風+鐵環"}
-    - {boss: 4, name_zh: "落地碾壓", startup: 72, active: 12, recovery: 120, telegraph_s: 1.2, hitbox: "圓 r=20m+震波 r=34m", damage_pct_hp: 50, counter: "退出落點，Switch 集火翼根"}
+    - {boss: 4, name_zh: "落地碾壓", startup: 90, active: 12, recovery: 120, telegraph_s: 1.5, hitbox: "圓 r=20m+震波 r=34m", damage_pct_hp: 50, counter: "退出落點，Switch 集火翼根"}
     - {boss: 5, name_zh: "雙刀交錯連斬", startup: 30, active: 24, recovery: 60, telegraph_s: 0.5, hitbox: "扇形 90deg r=7m x4", damage_pct_hp: 14, note: "單段；非秒殺技", counter: "雙坦交錯，第三擊後 Switch"}
-    - {boss: 5, name_zh: "假動作・逆袈裟", startup: 84, active: 8, recovery: 96, telegraph_s: 1.4, hitbox: "扇形 60deg r=10m", damage_pct_hp: 58, counter: "勿提前彈反，聽刀風"}
-    - {boss: 5, name_zh: "聖騎士衝鋒", startup: 54, active: 20, recovery: 84, telegraph_s: 0.9, hitbox: "直線 5x55m", damage_pct_hp: 44, counter: "側閃追背"}
+    - {boss: 5, name_zh: "假動作・逆袈裟", startup: 90, active: 8, recovery: 96, telegraph_s: 1.5, hitbox: "扇形 60deg r=10m", damage_pct_hp: 58, counter: "勿提前彈反，聽刀風"}
+    - {boss: 5, name_zh: "聖騎士衝鋒", startup: 90, active: 20, recovery: 84, telegraph_s: 1.5, hitbox: "直線 5x55m", damage_pct_hp: 44, counter: "側閃追背"}
     - {boss: 5, name_zh: "終局・雙刀解放", startup: 60, active: 300, recovery: 120, telegraph_s: 1.0, hitbox: "全場連段模式", damage_pct_hp: 18, note: "單段；風壓停止，鐘聲全停", counter: "全隊輪替 Switch"}
 sword_skills:
   - skill_id: "f099-example-1h-4hit"
@@ -282,3 +282,35 @@ income_baseline:  # 【本計畫原創設計】統一規格
   breakdown_col: {quest_rewards: 80000, boss_rush_col: 420000, material_sale: 180000, gathering_services: 120000}
   lodging_7_nights_percent: 14
 six_dimension_self_eval: {strata_fit: 19, sensory_physics: 19, narrative_tension: 19, interactivity: 15, cross_floor_ecology: 14, density: 9, total: 95}
+
+reference_pack_3_calibration:  # 第三輪統一規格【設計參考/本計畫原創】
+  exp_formula: "EXP_h_target = REQ_CORE(L) / target_hours; REQ_CORE(L)=round(120*L^1.85)"
+  target_hours_per_level: {lv125_130: 2.0, lv131_135: 2.5}
+  exp_per_hour_target:
+    - {level: 126, req_core: 922288, exp_h: 461144}
+    - {level: 128, req_core: 949554, exp_h: 474777}
+    - {level: 130, req_core: 977184, exp_h: 488592}
+    - {level: 132, req_core: 1005178, exp_h: 402071}
+  milestone_share_of_req: [0.25, 0.35]
+  milestone_exp:
+    floor_first_clear: "0.30*REQ"
+    boss_rush_first_clear_total: 1200000
+    quest_chain_total: 970000
+    one_time_total_v3: 2170000
+    note: "取代 v2 里程碑 1,800,000（佔增量 46% 過高）；v3 一次性佔 99->100 增量約 55%，其中里程碑保底落在每級 REQ 25-35% 帶"
+  repeatable:
+    name_zh: "朝聖試煉（競技場回響戰）"
+    base_exp_per_hour: 342000
+    remainder_exp: 1766822
+    hours_to_fill: 5.2
+  rested: {bonus: 0.50, cap_bars: 1.0, note: "旅館/靜風庭院休息累積【原創設計】"}
+  catchup: {bonus: 0.50, condition: "L < 124.9（樓層中心 129.9-5）", rule: "只追趕不超越樓層中心"}
+  boss_damage_pct_hp:  # 分母=同層合格裝備最大 HP，減傷前
+    auto_attack: {tank: [0.05, 0.12], non_tank: [0.15, 0.30]}
+    raidwide: [0.25, 0.40]
+    tankbuster_unmitigated: {tank: [0.70, 0.95], non_tank: ">=1.0"}
+    tankbuster_mitigated_tank: [0.35, 0.60]
+    mechanic_fail: [0.50, 1.00]
+    telegraph_s: {light: [0.3, 0.6], heavy_tankbuster_min: 1.5, arena: [2.5, 4.0], bible_floor: 0.8}
+    enrage: {type: soft, per_hp_bar: "+10% dmg/atk_speed", note: "正典查無 enrage，標原創；不用 hard enrage"}
+  durability_anchor: "五連戰總耐久 11 條（2+2+2+2+3）"
