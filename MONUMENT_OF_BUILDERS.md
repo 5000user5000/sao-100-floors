@@ -11,7 +11,9 @@
 
 | 玩家 ID | 稱號 / 徽章 | 等級 | 貢獻樓層與模組 | 個人狀態卡 |
 | :--- | :--- | :---: | :--- | :--- |
-| [@waterdolphinkiller](https://github.com/waterdolphinkiller) | ⚔️ 封測者 (Beater) · 📜 世界建築師 · 🔨 傳說鍛造師 | `Lv. 10` | 計畫發起人、百層總架構、第 1 層示範樣板、預告片與自動化工具 | [檢視狀態卡](./docs/cards/waterdolphinkiller.svg) |
+| [@waterdolphinkiller](https://github.com/waterdolphinkiller) | ⚔️ 封測者 (Beater) · 📜 世界建築師 · 🔨 傳說鍛造師 | `Lv. 10` | 計畫發起人、百層總架構、第 1 層示範樣板、3D 觀測站與自動化工具 | [檢視狀態卡](https://waterdolphinkiller.github.io/sao-100-floors/cards/waterdolphinkiller.svg) |
+| [@7766846](https://github.com/7766846) | ⚔️ 封測者 (Beater) · 🏰 Floor 002 Keeper · 🎵 吟遊詩人 | `Lv. 6` | Floor 002《烏爾巴斯與紅牛高原》全模組初版骨架 | [檢視狀態卡](https://waterdolphinkiller.github.io/sao-100-floors/cards/7766846.svg) |
+| [@tsengpo](https://github.com/tsengpo) | ⚔️ 封測者 (Beater) · 🏰 Floor 008 Keeper · 🎵 吟遊詩人 | `Lv. 6` | Floor 008《風車高台／雲海崖》標竿級風力物理與迷宮設計 | [檢視狀態卡](https://waterdolphinkiller.github.io/sao-100-floors/cards/tsengpo.svg) |
 
 <!-- CONTRIBUTORS_TABLE_END -->
 
