@@ -1440,7 +1440,7 @@ export function buildStreetLamp(mats) {
  * ========================================================= */
 export function buildSouthGatehouse(mats) {
   const gate = new THREE.Group();
-  const { limestoneMat, tudorMat, terracottaMat, oakWoodMat, wroughtIronMat, brassMat, windowGlassMat } = mats;
+  const { limestoneMat, marbleDaisMat, tudorMat, terracottaMat, oakWoodMat, wroughtIronMat, brassMat, windowGlassMat } = mats;
 
   // 1. Central Vaulted Stone Gate Archway (True Curved Semicircular Arch — NOT a flat box bridge!)
   const archW = 13.0;
@@ -1468,28 +1468,34 @@ export function buildSouthGatehouse(mats) {
   archWall.receiveShadow = true;
   gate.add(archWall);
 
-  // Carved Stone & Brass Voussoir Arch Rings on North (Plaza) & South (Plains) faces
-  [-2.96, 2.96].forEach(az => {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(openHalfW + 0.18, 0.34, 10, 32, Math.PI), limestoneMat);
+  // Clean Carved Travertine Stone Arch Moulding & Keystone on North & South faces (no stretched bricks!)
+  const trimStone = marbleDaisMat || limestoneMat;
+  [-2.92, 2.92].forEach(az => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(openHalfW + 0.14, 0.28, 12, 36, Math.PI), trimStone);
     ring.position.set(0, archSpringY, az);
     gate.add(ring);
-    const keyStone = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.45, 0.75), brassMat);
-    keyStone.position.set(0, archSpringY + openHalfW + 0.25, az);
+    const keyStone = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.25, 0.56), trimStone);
+    keyStone.position.set(0, archSpringY + openHalfW + 0.18, az);
     gate.add(keyStone);
   });
 
-  // Raised Wrought-Iron Portcullis Grille (spears visible beneath top of stone arch!)
-  for (let px = -3.8; px <= 3.8; px += 0.95) {
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 6), wroughtIronMat);
-    bar.position.set(px, archSpringY + 2.8, 0);
+  // Raised Wrought-Iron Portcullis Grille — mathematically clamped to exact semicircular arch curve (ZERO floating spears!)
+  const portBottomY = archSpringY + 1.55;
+  for (let px = -3.6; px <= 3.61; px += 0.9) {
+    const archTopY = archSpringY + Math.sqrt(Math.max(0.1, openHalfW * openHalfW - px * px)) + 0.18;
+    const barH = Math.max(0.4, archTopY - portBottomY);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, barH, 8), wroughtIronMat);
+    bar.position.set(px, portBottomY + barH * 0.5, 0);
     gate.add(bar);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 4), wroughtIronMat);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.34, 4), wroughtIronMat);
     tip.rotation.x = Math.PI;
-    tip.position.set(px, archSpringY + 1.05, 0);
+    tip.position.set(px, portBottomY - 0.16, 0);
     gate.add(tip);
   }
-  [archSpringY + 1.8, archSpringY + 3.0].forEach(by => {
-    const cross = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.12, 0.12), wroughtIronMat);
+  [portBottomY + 0.45, portBottomY + 1.55].forEach(by => {
+    const dy = by - archSpringY;
+    const chordW = Math.sqrt(Math.max(0.2, openHalfW * openHalfW - dy * dy)) * 2.0 + 0.15;
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(chordW, 0.11, 0.14), wroughtIronMat);
     cross.position.set(0, by, 0);
     gate.add(cross);
   });
