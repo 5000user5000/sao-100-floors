@@ -202,9 +202,10 @@ function buildAutoSkinnedHumanoid(model, box, size, center, H, role) {
       const absX = Math.abs(x);
 
       // Arm boundary slopes outward below the shoulder (matches A-pose cleanly, never pinches coat waist!)
+      // Lower cutoff 0.35 ensures fingertips (down to yn ~0.41) stay 100% bound to ForeArm with zero spikes!
       const armEdge = (cfg.armLineBase + Math.max(0, (cfg.shoulderY - 0.01) - yn) * cfg.armSlope) * H;
-      const armMask = smoothstep(armEdge - 0.015 * H, armEdge + 0.032 * H, absX)
-                    * smoothstep(0.42, 0.48, yn)
+      const armMask = smoothstep(armEdge - 0.015 * H, armEdge + 0.030 * H, absX)
+                    * smoothstep(0.35, 0.40, yn)
                     * (1.0 - smoothstep(0.81, 0.86, yn));
 
       let b0 = 0, b1 = 1, b2 = 0, b3 = 0;
