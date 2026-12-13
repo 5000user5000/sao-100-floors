@@ -15,7 +15,6 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TownAudioEngine } from './town-audio.js';
@@ -326,7 +325,8 @@ export class Floor001TownWorld {
     this._buildTeleportBeam();
     this._buildPlayerAndNpcs();
     this._bindInputs();
-    this._tryLoadPlayerGlb();
+    // Defer heavy .glb meshopt decode + CPU auto-skinning slightly so Frame 1 & LINK START respond instantly (<16ms)!
+    setTimeout(() => this._tryLoadPlayerGlb(), 180);
 
     this.setTimeOfDay('afternoon');
     this.clock = new THREE.Clock();
@@ -342,8 +342,18 @@ export class Floor001TownWorld {
   }
 
   _initRenderer() {
+    this._contextLost = false;
+    this.canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this._contextLost = true;
+    }, false);
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this._contextLost = false;
+    }, false);
+
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setClearColor(0x0b172a, 1);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // 2026 Three.js Cinema Standard: AgX Filmic Tone Mapping!
@@ -352,8 +362,12 @@ export class Floor001TownWorld {
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0x88b9de, 0.0024);
-    this.scene.environment = createSunlitEnvMap(this.renderer);
-    this.scene.environmentIntensity = 0.85;
+    try {
+      this.scene.environment = createSunlitEnvMap(this.renderer);
+      this.scene.environmentIntensity = 0.85;
+    } catch {
+      this.scene.environment = null;
+    }
 
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.2, 720);
     const w = this.canvas.clientWidth || window.innerWidth;
@@ -362,32 +376,26 @@ export class Floor001TownWorld {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
 
-    // 2026 Post-Processing Pipeline: RenderPass -> GTAOPass (Ground Truth AO) -> UnrealBloomPass -> OutputPass
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-
+    // Lean, GPU-safe Post-Processing Pipeline (RenderPass -> Selective HDR Bloom -> OutputPass).
+    // Removed GTAOPass because its WebGL2 HalfFloat+DepthTexture FBO caused white-screen lockups on some Windows GPUs.
+    this.composer = null;
     try {
-      const gtaoPass = new GTAOPass(this.scene, this.camera, w, h);
-      gtaoPass.output = GTAOPass.OUTPUT.Default;
-      gtaoPass.updateGtaoMaterial({
-        radius: 1.35,
-        distanceExponent: 1.4,
-        thickness: 1.8,
-        scale: 1.15,
-        samples: 12
-      });
-      gtaoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, rings: 2, samples: 8 });
-      this.composer.addPass(gtaoPass);
-      this.gtaoPass = gtaoPass;
+      const gl = this.renderer.getContext();
+      const canFloatFbo = this.renderer.capabilities.isWebGL2 &&
+        (gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float'));
+      if (canFloatFbo) {
+        const composer = new EffectComposer(this.renderer);
+        composer.addPass(new RenderPass(this.scene, this.camera));
+        this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.26, 0.55, 0.88);
+        composer.addPass(this.bloomPass);
+        composer.addPass(new OutputPass());
+        this.composer = composer;
+      }
     } catch {
-      this.gtaoPass = null;
+      this.composer = null;
     }
 
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.30, 0.58, 0.86);
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
-
-    this.hemiLight = new THREE.HemisphereLight(0x8bc6f8, 0x2f4624, 0.92);
+    this.hemiLight = new THREE.HemisphereLight(0x8bc6f8, 0x2f4624, 0.96);
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xfff0cc, 2.35);
@@ -409,7 +417,7 @@ export class Floor001TownWorld {
       this.renderer.setSize(nw, nh, false);
       this.camera.aspect = nw / nh;
       this.camera.updateProjectionMatrix();
-      this.composer.setSize(nw, nh);
+      if (this.composer) this.composer.setSize(nw, nh);
     });
   }
 
@@ -1033,7 +1041,7 @@ export class Floor001TownWorld {
           vec3 p = vec3(cos(ang) * r, max(0.66, y), sin(ang) * r);
           vAlpha = sin(life * 3.14159) * 0.85;
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
-          gl_PointSize = clamp(24.0 / -mv.z, 2.0, 8.5);
+          gl_PointSize = clamp(24.0 / max(-mv.z, 0.5), 2.0, 8.5);
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -1630,7 +1638,8 @@ export class Floor001TownWorld {
    * PUBLIC CONTROLS
    * ========================================================= */
   startLinkStart() {
-    this.audio.init();
+    if (this.mode === 'linking') return;
+    try { this.audio.init(); } catch {}
     this.mode = 'linking';
     this.teleportBeamAlpha = 1.65;
     this.player.x = 0;
@@ -1915,6 +1924,8 @@ export class Floor001TownWorld {
 
   _loop() {
     requestAnimationFrame(() => this._loop());
+    // Pause heavy 3D Town rendering while the full-screen LINK START sequence runs (prevents dual-WebGL GPU contention!)
+    if (this._contextLost || this.mode === 'linking') return;
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.getElapsedTime();
 
@@ -1976,6 +1987,15 @@ export class Floor001TownWorld {
       this._updateExplore(dt);
     }
 
-    this.composer.render();
+    if (this.composer) {
+      try {
+        this.composer.render();
+      } catch {
+        this.composer = null;
+        this.renderer.render(this.scene, this.camera);
+      }
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }

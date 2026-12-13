@@ -153,88 +153,37 @@ export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete
     </div>
   `).join('');
 
-  // Setup Dedicated Three.js 3D Pure-White Optical Void Scene
+  // Setup Dedicated Three.js 3D Pure-White Optical Void Scene (with automatic 2D Canvas fallback if GPU refuses a 2nd WebGL context!)
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(w, h, false);
-  renderer.toneMapping = THREE.AgXToneMapping || THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  let renderer = null;
+  let composer = null;
+  let scene = null;
+  let camera = null;
+  let warpPass = null;
+  let barGeo = null, barMat = null, barInst = null;
+  let ringGeo = null, ringMat = null, ringInst = null;
+  let sensePillars = [];
+  let ctx2d = null;
 
-  const scene = new THREE.Scene();
-  // Iconic SAO Pure Luminous White Optical Void!
-  scene.background = new THREE.Color(0xf6f9fd);
-  scene.fog = new THREE.FogExp2(0xf6f9fd, 0.0115);
-
-  const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 280);
-  camera.position.set(0, 0, 8);
-
-  // Soft studio lighting so 3D frosted ribbons & beveled rings have crisp specular sheen & depth!
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xdbeafe, 1.45));
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.3);
-  keyLight.position.set(12, 18, 16);
-  scene.add(keyLight);
-
-  // Post-processing: Render -> Subtle Bloom -> Custom Radial Blur + Chromatic Aberration -> Output
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.24, 0.55, 0.88);
-  composer.addPass(bloom);
-  const warpPass = new ShaderPass(OpticalWarpShader);
-  composer.addPass(warpPass);
-  composer.addPass(new OutputPass());
+  const BAR_COUNT = 240;
+  const RING_COUNT = 96;
+  const barData = [];
+  const ringData = [];
+  const dummy = new THREE.Object3D();
 
   // Vivid SAO Canon Spectrum Palette (Translucent Frosted Glass & Light Ribbons)
-  const palette = [
-    new THREE.Color(0x0ea5e9), // Sky Azure
-    new THREE.Color(0x10b981), // Emerald
-    new THREE.Color(0xf43f5e), // Coral Crimson
-    new THREE.Color(0xf59e0b), // Warm Amber
-    new THREE.Color(0x6366f1), // Indigo
-    new THREE.Color(0xec4899), // Magenta Rose
-    new THREE.Color(0x38bdf8), // Cyan Glass
-    new THREE.Color(0x84cc16)  // Luminous Lime
-  ];
+  const paletteHex = ['#0ea5e9', '#10b981', '#f43f5e', '#f59e0b', '#6366f1', '#ec4899', '#38bdf8', '#84cc16'];
+  const palette = paletteHex.map(hex => new THREE.Color(hex));
 
-  // 1. 240 Translucent 3D Frosted Light Bars / Prisms streaking along Z axis!
-  const BAR_COUNT = 240;
-  const barGeo = new THREE.BoxGeometry(0.42, 0.16, 12.5);
-  const barMat = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
-    roughness: 0.18,
-    metalness: 0.08,
-    transmission: 0.35,
-    transparent: true,
-    opacity: 0.86
-  });
-  const barInst = new THREE.InstancedMesh(barGeo, barMat, BAR_COUNT);
-  const barData = [];
-  const dummy = new THREE.Object3D();
   for (let i = 0; i < BAR_COUNT; i++) {
     const ang = Math.random() * Math.PI * 2;
     const rad = 2.8 + Math.pow(Math.random(), 0.72) * 16.5;
     const z = -Math.random() * 220;
     const lenScale = 0.6 + Math.random() * 2.2;
     const wScale = 0.6 + Math.random() * 1.9;
-    barData.push({ ang, rad, z, lenScale, wScale, speedMult: 0.85 + Math.random() * 0.45 });
-    barInst.setColorAt(i, palette[i % palette.length]);
+    barData.push({ ang, rad, z, lenScale, wScale, speedMult: 0.85 + Math.random() * 0.45, hex: paletteHex[i % paletteHex.length] });
   }
-  barInst.instanceColor.needsUpdate = true;
-  scene.add(barInst);
-
-  // 2. 96 Sleek 3D Beveled Frosted Glass Rings (True 3D Torus depth — NOT 2D flat wireframes!)
-  const RING_COUNT = 96;
-  const ringGeo = new THREE.TorusGeometry(3.6, 0.085, 12, 48);
-  const ringMat = new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
-    roughness: 0.14,
-    metalness: 0.18,
-    transparent: true,
-    opacity: 0.72
-  });
-  const ringInst = new THREE.InstancedMesh(ringGeo, ringMat, RING_COUNT);
-  const ringData = [];
   for (let i = 0; i < RING_COUNT; i++) {
     const z = -6 - (i / RING_COUNT) * 215;
     const scale = 0.85 + Math.random() * 2.1;
@@ -242,30 +191,97 @@ export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete
     const oy = (Math.random() - 0.5) * 3.2;
     const tiltX = (Math.random() - 0.5) * 0.28;
     const tiltY = (Math.random() - 0.5) * 0.28;
-    ringData.push({ z, scale, ox, oy, tiltX, tiltY });
-    ringInst.setColorAt(i, palette[(i * 3) % palette.length]);
+    ringData.push({ z, scale, ox, oy, tiltX, tiltY, hex: paletteHex[(i * 3) % paletteHex.length] });
   }
-  ringInst.instanceColor.needsUpdate = true;
-  scene.add(ringInst);
 
-  // 3. 5 Monumental Sense-Calibration Vertical Crystal Pillars in Foreground Corridor
-  const sensePillars = SENSES.map((s, idx) => {
-    const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.18, 18, 16),
-      new THREE.MeshPhysicalMaterial({
-        color: new THREE.Color(s.color),
-        emissive: new THREE.Color(s.color),
-        emissiveIntensity: 0.35,
-        roughness: 0.15,
-        transparent: true,
-        opacity: 0.0
-      })
-    );
-    const side = idx % 2 === 0 ? -1 : 1;
-    mesh.position.set(side * (3.2 + idx * 0.45), 0, -10 - idx * 8.5);
-    scene.add(mesh);
-    return mesh;
-  });
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    renderer.toneMapping = THREE.AgXToneMapping || THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    scene = new THREE.Scene();
+    // Iconic SAO Pure Luminous White Optical Void!
+    scene.background = new THREE.Color(0xf6f9fd);
+    scene.fog = new THREE.FogExp2(0xf6f9fd, 0.0115);
+
+    camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 280);
+    camera.position.set(0, 0, 8);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xdbeafe, 1.45));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.3);
+    keyLight.position.set(12, 18, 16);
+    scene.add(keyLight);
+
+    try {
+      const gl = renderer.getContext();
+      const canFloat = renderer.capabilities.isWebGL2 &&
+        (gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float'));
+      if (canFloat) {
+        composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.24, 0.55, 0.88));
+        warpPass = new ShaderPass(OpticalWarpShader);
+        composer.addPass(warpPass);
+        composer.addPass(new OutputPass());
+      }
+    } catch {
+      composer = null;
+      warpPass = null;
+    }
+
+    barGeo = new THREE.BoxGeometry(0.42, 0.16, 12.5);
+    barMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.18,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.86
+    });
+    barInst = new THREE.InstancedMesh(barGeo, barMat, BAR_COUNT);
+    for (let i = 0; i < BAR_COUNT; i++) barInst.setColorAt(i, palette[i % palette.length]);
+    barInst.instanceColor.needsUpdate = true;
+    scene.add(barInst);
+
+    ringGeo = new THREE.TorusGeometry(3.6, 0.085, 12, 48);
+    ringMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.14,
+      metalness: 0.18,
+      transparent: true,
+      opacity: 0.72
+    });
+    ringInst = new THREE.InstancedMesh(ringGeo, ringMat, RING_COUNT);
+    for (let i = 0; i < RING_COUNT; i++) ringInst.setColorAt(i, palette[(i * 3) % palette.length]);
+    ringInst.instanceColor.needsUpdate = true;
+    scene.add(ringInst);
+
+    sensePillars = SENSES.map((s, idx) => {
+      const mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.18, 18, 16),
+        new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color(s.color),
+          emissive: new THREE.Color(s.color),
+          emissiveIntensity: 0.35,
+          roughness: 0.15,
+          transparent: true,
+          opacity: 0.0
+        })
+      );
+      const side = idx % 2 === 0 ? -1 : 1;
+      mesh.position.set(side * (3.2 + idx * 0.45), 0, -10 - idx * 8.5);
+      scene.add(mesh);
+      return mesh;
+    });
+  } catch {
+    // Graceful 2D Canvas Pure-White Optical Warp Fallback (never blocks game entry!)
+    renderer = null;
+    composer = null;
+    canvasEl.width = w;
+    canvasEl.height = h;
+    ctx2d = canvasEl.getContext('2d');
+  }
 
   // Playback State
   let rafId = null;
@@ -281,136 +297,177 @@ export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete
     if (finished) return;
     finished = true;
     if (rafId) cancelAnimationFrame(rafId);
-    skipBtn.removeEventListener('click', onSkip);
+    if (skipBtn) skipBtn.removeEventListener('click', onSkip);
 
     overlayEl.classList.remove('active');
-    barGeo.dispose(); barMat.dispose();
-    ringGeo.dispose(); ringMat.dispose();
-    sensePillars.forEach(p => { p.geometry.dispose(); p.material.dispose(); });
-    composer.dispose();
-    renderer.dispose();
+    try {
+      if (barGeo) barGeo.dispose();
+      if (barMat) barMat.dispose();
+      if (ringGeo) ringGeo.dispose();
+      if (ringMat) ringMat.dispose();
+      sensePillars.forEach(p => { p.geometry.dispose(); p.material.dispose(); });
+      if (composer) composer.dispose();
+      if (renderer) {
+        renderer.dispose();
+        renderer.forceContextLoss?.();
+      }
+    } catch {}
     onComplete();
   };
 
   const onSkip = () => cleanupAndFinish();
-  skipBtn.addEventListener('click', onSkip);
+  if (skipBtn) skipBtn.addEventListener('click', onSkip);
 
   const audioCtx = audioEngine ? audioEngine.ctx : null;
   const isMuted = () => !!(audioEngine && audioEngine.muted);
 
   function frame(now) {
     if (finished) return;
-    const elapsed = (now - startTime) / 1000; // seconds (0 -> 4.05)
+    try {
+      const elapsed = (now - startTime) / 1000;
 
-    // --- ACT 1: FIVE-SENSE CALIBRATION (0.28s -> 1.48s) ---
-    SENSES.forEach((s, idx) => {
-      const trigT = 0.28 + idx * 0.22;
-      if (elapsed >= trigT && !triggeredSenses.has(idx)) {
-        triggeredSenses.add(idx);
-        const row = overlayEl.querySelector(`#ls-s-${idx}`);
-        if (row) row.classList.add('locked');
-        playSenseChime(audioCtx, s.freq, isMuted());
-      }
-      if (triggeredSenses.has(idx)) {
-        sensePillars[idx].material.opacity = Math.min(0.75, sensePillars[idx].material.opacity + 0.08);
-      }
-    });
-
-    // --- ACT 1.5: SAO TRANSLUCENT LOGIN GLASS PANEL (1.38s -> 2.48s) ---
-    if (elapsed >= 1.38 && !loginShown) {
-      loginShown = true;
-      sensesEl.classList.add('fade-out');
-      if (loginEl) loginEl.classList.add('show');
-    }
-    if (loginShown && elapsed < 2.52) {
-      const idText = 'KIRITO';
-      const pwText = '••••••••';
-      const idProg = Math.min(idText.length, Math.floor(Math.max(0, elapsed - 1.44) * 18));
-      const pwProg = Math.min(pwText.length, Math.floor(Math.max(0, elapsed - 1.76) * 22));
-      if (idValEl) idValEl.textContent = idText.slice(0, idProg);
-      if (pwValEl) pwValEl.textContent = pwText.slice(0, pwProg);
-      if (elapsed >= 2.15 && !authBeeped) {
-        authBeeped = true;
-        if (loginStatusEl) {
-          loginStatusEl.textContent = 'AUTHENTICATED // FULL-DIVE ENGAGED';
-          loginStatusEl.classList.add('ok');
+      // --- ACT 1: FIVE-SENSE CALIBRATION (0.28s -> 1.48s) ---
+      SENSES.forEach((s, idx) => {
+        const trigT = 0.28 + idx * 0.22;
+        if (elapsed >= trigT && !triggeredSenses.has(idx)) {
+          triggeredSenses.add(idx);
+          const row = overlayEl.querySelector(`#ls-s-${idx}`);
+          if (row) row.classList.add('locked');
+          playSenseChime(audioCtx, s.freq, isMuted());
         }
-        playSenseChime(audioCtx, 2093.0, isMuted());
+        if (triggeredSenses.has(idx) && sensePillars[idx]) {
+          sensePillars[idx].material.opacity = Math.min(0.75, sensePillars[idx].material.opacity + 0.08);
+        }
+      });
+
+      // --- ACT 1.5: SAO TRANSLUCENT LOGIN GLASS PANEL (1.38s -> 2.48s) ---
+      if (elapsed >= 1.38 && !loginShown) {
+        loginShown = true;
+        sensesEl.classList.add('fade-out');
+        if (loginEl) loginEl.classList.add('show');
       }
-    }
+      if (loginShown && elapsed < 2.52) {
+        const idText = 'KIRITO';
+        const pwText = '••••••••';
+        const idProg = Math.min(idText.length, Math.floor(Math.max(0, elapsed - 1.44) * 18));
+        const pwProg = Math.min(pwText.length, Math.floor(Math.max(0, elapsed - 1.76) * 22));
+        if (idValEl) idValEl.textContent = idText.slice(0, idProg);
+        if (pwValEl) pwValEl.textContent = pwText.slice(0, pwProg);
+        if (elapsed >= 2.15 && !authBeeped) {
+          authBeeped = true;
+          if (loginStatusEl) {
+            loginStatusEl.textContent = 'AUTHENTICATED // FULL-DIVE ENGAGED';
+            loginStatusEl.classList.add('ok');
+          }
+          playSenseChime(audioCtx, 2093.0, isMuted());
+        }
+      }
 
-    // --- ACT 2: LINK START HYPER-DIVE (2.45s -> 3.85s) ---
-    if (elapsed >= 2.45 && !whooshPlayed) {
-      whooshPlayed = true;
-      if (loginEl) loginEl.classList.remove('show');
-      linkBannerEl.classList.add('show');
-      playHyperWhoosh(audioCtx, isMuted());
-    }
-    if (elapsed >= 3.35) {
-      linkBannerEl.classList.remove('show');
-    }
+      // --- ACT 2: LINK START HYPER-DIVE (2.45s -> 3.85s) ---
+      if (elapsed >= 2.45 && !whooshPlayed) {
+        whooshPlayed = true;
+        if (loginEl) loginEl.classList.remove('show');
+        linkBannerEl.classList.add('show');
+        playHyperWhoosh(audioCtx, isMuted());
+      }
+      if (elapsed >= 3.35) {
+        linkBannerEl.classList.remove('show');
+      }
 
-    // Exponential Speed Curve: gentle drift during calibration -> hyper-velocity rocket dive!
-    const diveT = THREE.MathUtils.clamp((elapsed - 2.30) / 1.55, 0, 1);
-    const accel = Math.pow(diveT, 2.35);
-    const speed = 16 + accel * 310;
-    const dt = 1 / 60;
+      const diveT = THREE.MathUtils.clamp((elapsed - 2.30) / 1.55, 0, 1);
+      const accel = Math.pow(diveT, 2.35);
+      const speed = 16 + accel * 310;
+      const dt = 1 / 60;
 
-    // Dynamic Cinema FOV Warp (48° -> 114°) + Subtle Roll & High-Speed Micro-Tremor
-    camera.fov = 48 + accel * 66;
-    camera.updateProjectionMatrix();
-    camera.rotation.z = Math.sin(elapsed * 1.4) * 0.04 + accel * 0.14;
-    camera.position.x = (Math.random() - 0.5) * accel * 0.16;
-    camera.position.y = (Math.random() - 0.5) * accel * 0.12;
+      if (renderer && scene && camera) {
+        camera.fov = 48 + accel * 66;
+        camera.updateProjectionMatrix();
+        camera.rotation.z = Math.sin(elapsed * 1.4) * 0.04 + accel * 0.14;
+        camera.position.x = (Math.random() - 0.5) * accel * 0.16;
+        camera.position.y = (Math.random() - 0.5) * accel * 0.12;
 
-    // Advance 3D Frosted Light Bars
-    for (let i = 0; i < BAR_COUNT; i++) {
-      const b = barData[i];
-      b.z += speed * b.speedMult * dt;
-      if (b.z > 14) b.z -= 220;
-      dummy.position.set(Math.cos(b.ang) * b.rad, Math.sin(b.ang) * b.rad, b.z);
-      dummy.rotation.set(0, 0, b.ang);
-      // Elongate bars subtly with velocity for genuine anime speed-streak feel!
-      dummy.scale.set(b.wScale, 1.0, b.lenScale * (1.0 + accel * 2.2));
-      dummy.updateMatrix();
-      barInst.setMatrixAt(i, dummy.matrix);
-    }
-    barInst.instanceMatrix.needsUpdate = true;
+        for (let i = 0; i < BAR_COUNT; i++) {
+          const b = barData[i];
+          b.z += speed * b.speedMult * dt;
+          if (b.z > 14) b.z -= 220;
+          dummy.position.set(Math.cos(b.ang) * b.rad, Math.sin(b.ang) * b.rad, b.z);
+          dummy.rotation.set(0, 0, b.ang);
+          dummy.scale.set(b.wScale, 1.0, b.lenScale * (1.0 + accel * 2.2));
+          dummy.updateMatrix();
+          barInst.setMatrixAt(i, dummy.matrix);
+        }
+        barInst.instanceMatrix.needsUpdate = true;
 
-    // Advance 3D Beveled Frosted Rings
-    for (let i = 0; i < RING_COUNT; i++) {
-      const r = ringData[i];
-      r.z += speed * 0.92 * dt;
-      if (r.z > 12) r.z -= 215;
-      dummy.position.set(r.ox, r.oy, r.z);
-      dummy.rotation.set(r.tiltX, r.tiltY, elapsed * 0.25 + i * 0.1);
-      dummy.scale.setScalar(r.scale);
-      dummy.updateMatrix();
-      ringInst.setMatrixAt(i, dummy.matrix);
-    }
-    ringInst.instanceMatrix.needsUpdate = true;
+        for (let i = 0; i < RING_COUNT; i++) {
+          const r = ringData[i];
+          r.z += speed * 0.92 * dt;
+          if (r.z > 12) r.z -= 215;
+          dummy.position.set(r.ox, r.oy, r.z);
+          dummy.rotation.set(r.tiltX, r.tiltY, elapsed * 0.25 + i * 0.1);
+          dummy.scale.setScalar(r.scale);
+          dummy.updateMatrix();
+          ringInst.setMatrixAt(i, dummy.matrix);
+        }
+        ringInst.instanceMatrix.needsUpdate = true;
 
-    // Advance Sense Pillars past camera during hyper-dive
-    if (diveT > 0.05) {
-      sensePillars.forEach(p => { p.position.z += speed * 0.7 * dt; });
-    }
+        if (diveT > 0.05) {
+          sensePillars.forEach(p => { p.position.z += speed * 0.7 * dt; });
+        }
 
-    // --- ACT 3: OPTICAL RADIAL BLUR, CHROMATIC ABERRATION & WHITE-OUT WELCOME ---
-    warpPass.uniforms.uBlurStrength.value = accel * 0.11;
-    warpPass.uniforms.uChromatic.value = accel * 0.012;
+        const whitePhase = THREE.MathUtils.clamp((elapsed - 3.45) / 0.42, 0, 1);
+        if (warpPass) {
+          warpPass.uniforms.uBlurStrength.value = accel * 0.11;
+          warpPass.uniforms.uChromatic.value = accel * 0.012;
+          warpPass.uniforms.uWhiteOut.value = whitePhase * whitePhase;
+        }
 
-    const whitePhase = THREE.MathUtils.clamp((elapsed - 3.45) / 0.42, 0, 1);
-    warpPass.uniforms.uWhiteOut.value = whitePhase * whitePhase;
+        if (composer) {
+          try {
+            composer.render();
+          } catch {
+            composer = null;
+            renderer.render(scene, camera);
+          }
+        } else {
+          renderer.render(scene, camera);
+        }
+      } else if (ctx2d) {
+        // Ultra-fast 2D Pure-White SAO Prismatic Warp Fallback
+        ctx2d.fillStyle = '#f6f9fd';
+        ctx2d.fillRect(0, 0, w, h);
+        const cx = w / 2, cy = h / 2;
+        const fov = 320 + accel * 240;
+        for (let i = 0; i < 140; i++) {
+          const b = barData[i];
+          b.z += speed * b.speedMult * dt;
+          if (b.z > 4) b.z -= 210;
+          const depth = Math.max(2, -b.z);
+          const x1 = cx + (Math.cos(b.ang) * b.rad * fov) / depth;
+          const y1 = cy + (Math.sin(b.ang) * b.rad * fov) / depth;
+          const depth2 = depth + 16 + accel * 34;
+          const x2 = cx + (Math.cos(b.ang) * b.rad * fov) / depth2;
+          const y2 = cy + (Math.sin(b.ang) * b.rad * fov) / depth2;
+          ctx2d.strokeStyle = b.hex;
+          ctx2d.globalAlpha = Math.min(0.85, 22 / depth);
+          ctx2d.lineWidth = Math.max(1.5, (28 / depth) * b.wScale);
+          ctx2d.beginPath();
+          ctx2d.moveTo(x1, y1);
+          ctx2d.lineTo(x2, y2);
+          ctx2d.stroke();
+        }
+        ctx2d.globalAlpha = 1;
+      }
 
-    if (elapsed >= 3.62) {
-      welcomeEl.classList.add('show');
-    }
+      if (elapsed >= 3.62) {
+        welcomeEl.classList.add('show');
+      }
 
-    composer.render();
-
-    if (elapsed * 1000 < TOTAL_MS) {
-      rafId = requestAnimationFrame(frame);
-    } else {
+      if (elapsed * 1000 < TOTAL_MS) {
+        rafId = requestAnimationFrame(frame);
+      } else {
+        cleanupAndFinish();
+      }
+    } catch {
       cleanupAndFinish();
     }
   }

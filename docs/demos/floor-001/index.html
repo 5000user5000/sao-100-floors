@@ -55,6 +55,7 @@
       inset: 0;
       width: 100%; height: 100%;
       display: block;
+      background: #080b12;
       cursor: grab;
     }
     #world-canvas:active { cursor: grabbing; }
@@ -1152,11 +1153,11 @@
   </div>
 
   <script type="module">
-    import { Floor001TownWorld } from './town-world.js?v=14';
-    import { runCanonLinkStart } from './link-start-sequence.js?v=13';
-    import { initSaoVfx } from '../../sao-vfx.js?v=3';
+    import { Floor001TownWorld } from './town-world.js?v=15';
+    import { runCanonLinkStart } from './link-start-sequence.js?v=14';
+    import { initSaoVfx } from '../../sao-vfx.js?v=4';
 
-    initSaoVfx();
+    try { initSaoVfx(); } catch {}
 
     const $ = (id) => document.getElementById(id);
     const titleOverlay = $('title-overlay');
@@ -1235,28 +1236,45 @@
         $('npc-weapons').hidden = !npc.isBlacksmith;
         $('npc-go-boss').hidden = !npc.isBlacksmith;
         document.querySelectorAll('.wep-pick').forEach(b => {
-          b.classList.toggle('selected', b.dataset.wep === world.weaponKey);
+          b.classList.toggle('selected', b.dataset.wep === world?.weaponKey);
         });
         npcModal.classList.add('open');
       }
     };
 
-    const world = new Floor001TownWorld({
-      canvas: $('world-canvas'),
-      hud
+    let world = null;
+    try {
+      world = new Floor001TownWorld({
+        canvas: $('world-canvas'),
+        hud
+      });
+      $('hud-weapon').textContent = `EQUIPPED · ${WEP_LABELS[world.weaponKey] || '新手單手直劍'}`;
+    } catch (err) {
+      console.error('[SAO Floor 001] WebGL world init error:', err);
+      const subEl = document.querySelector('.hero-sub');
+      if (subEl) {
+        subEl.textContent = '偵測到瀏覽器 WebGL 3D 渲染初始化異常（請開啟瀏覽器「硬體加速」或重整頁面），您仍可直接點選下方按鈕或前往第 1 層 Boss 決戰廳。';
+      }
+    }
+
+    $('btn-link-start').addEventListener('click', () => {
+      if (world) {
+        world.startLinkStart();
+      } else {
+        hud.playHyperTunnel(() => {
+          hud.onEnterWorld();
+          hud.showZoneBanner('WEBGL FALLBACK · 請開啟瀏覽器硬體加速', 'CHROME SETTINGS → SYSTEM → HARDWARE ACCELERATION');
+        }, null);
+      }
     });
-
-    $('hud-weapon').textContent = `EQUIPPED · ${WEP_LABELS[world.weaponKey] || '新手單手直劍'}`;
-
-    $('btn-link-start').addEventListener('click', () => world.startLinkStart());
-    interactBtn.addEventListener('click', () => world.triggerInteract());
+    interactBtn.addEventListener('click', () => world?.triggerInteract());
     $('btn-close-npc').addEventListener('click', () => npcModal.classList.remove('open'));
     npcModal.addEventListener('click', (e) => { if (e.target === npcModal) npcModal.classList.remove('open'); });
 
     document.querySelectorAll('.wep-pick').forEach(btn => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.wep;
-        world.setWeapon(key);
+        world?.setWeapon(key);
         $('hud-weapon').textContent = `EQUIPPED · ${WEP_LABELS[key]}`;
         document.querySelectorAll('.wep-pick').forEach(b => b.classList.toggle('selected', b.dataset.wep === key));
       });
@@ -1274,29 +1292,30 @@
       const willOpen = !drawerSky.classList.contains('open');
       closeDrawers();
       if (willOpen) { orbSky.classList.add('active'); drawerSky.classList.add('open'); }
-      world.audio?.playNpcPing?.();
+      world?.audio?.playNpcPing?.();
     });
     orbWarp.addEventListener('click', (e) => {
       e.stopPropagation();
       const willOpen = !drawerWarp.classList.contains('open');
       closeDrawers();
       if (willOpen) { orbWarp.classList.add('active'); drawerWarp.classList.add('open'); }
-      world.audio?.playNpcPing?.();
+      world?.audio?.playNpcPing?.();
     });
     $('sao-radar')?.addEventListener('click', (e) => {
       e.stopPropagation();
       const willOpen = !drawerWarp.classList.contains('open');
       closeDrawers();
       if (willOpen) { orbWarp.classList.add('active'); drawerWarp.classList.add('open'); }
-      world.audio?.playNpcPing?.();
+      world?.audio?.playNpcPing?.();
     });
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('#sao-top-menu') && !e.target.closest('#sao-radar')) closeDrawers();
+      const el = e.target && e.target.nodeType === 1 ? e.target : e.target?.parentElement;
+      if (!el?.closest?.('#sao-top-menu') && !el?.closest?.('#sao-radar')) closeDrawers();
     });
 
     document.querySelectorAll('.vista-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        world.teleportTo(btn.dataset.spot);
+        world?.teleportTo(btn.dataset.spot);
         closeDrawers();
       });
     });
@@ -1305,14 +1324,14 @@
       btn.addEventListener('click', () => {
         document.querySelectorAll('.tod-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        world.setTimeOfDay(btn.dataset.tod);
+        world?.setTimeOfDay(btn.dataset.tod);
         closeDrawers();
       });
     });
 
     $('btn-mute').addEventListener('click', () => {
       muted = !muted;
-      world.setMuted(muted);
+      world?.setMuted(muted);
       $('btn-mute').classList.toggle('muted', muted);
       $('mute-label').textContent = muted ? '已靜音' : '音效開啟';
       $('audio-waves').style.opacity = muted ? '0.18' : '1';

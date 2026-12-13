@@ -110,7 +110,8 @@ export function initSaoVfx() {
 
   // Trigger elegant SAO Polygon Shatter whenever clicking interactive UI elements!
   document.addEventListener('pointerdown', (e) => {
-    const target = e.target?.closest?.('a, button, .tier-bar, .castle-pin, summary');
+    const el = e.target && e.target.nodeType === 1 ? e.target : e.target?.parentElement;
+    const target = el?.closest?.('a, button, .tier-bar, .castle-pin, summary');
     if (!target) return;
     let theme = 'amber';
     if (target.classList.contains('sao-cta-dive') || target.classList.contains('sao-spine-dive')) {
@@ -140,9 +141,10 @@ export function initSaoVfx() {
         cursorVisible = true;
         cursorEl.classList.add('visible');
       }
-      const interactive = e.target?.closest?.('a, button, input, summary, .tier-bar, .castle-pin');
+      const el = e.target && e.target.nodeType === 1 ? e.target : e.target?.parentElement;
+      const interactive = el?.closest?.('a, button, input, summary, .tier-bar, .castle-pin');
       cursorEl.classList.toggle('hovering', !!interactive);
-      const isRuby = !!e.target?.closest?.('.f100, .ruby, .ruby-mode');
+      const isRuby = !!el?.closest?.('.f100, .ruby, .ruby-mode');
       cursorEl.classList.toggle('ruby', isRuby);
     }, { passive: true });
 
