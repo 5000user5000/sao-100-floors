@@ -13,6 +13,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -23,13 +24,14 @@ import {
   createTownPBRMaterials,
   buildBlackIronPalace,
   buildMedievalTownHouse,
+  buildSouthGatehouse,
   buildOrganicOakTree,
   buildStreetLamp,
   buildLabyrinthCitadel,
   buildStonePlanterAndBench,
   buildMossyBoulder,
   makePetalFlowerTexture
-} from './town-assets.js?v=10';
+} from './town-assets.js?v=11';
 
 const WEAPONS = {
   sword: { id: 'sword', name: '新手單手直劍', bladeLen: 1.18, bladeCol: 0xdbe4ef, width: 0.068 },
@@ -324,7 +326,6 @@ export class Floor001TownWorld {
     this._buildVolumetricRaysAndParticles();
     this._buildTeleportBeam();
     this._buildPlayerAndNpcs();
-    this._buildLivingLaunchDayPlaza();
     this._initEpisode1ArrivalAtmosphere();
     this._buildKayabaWarningAvatar();
     this._bindInputs();
@@ -371,6 +372,19 @@ export class Floor001TownWorld {
     } catch {
       this.scene.environment = null;
     }
+    // Upgrade asynchronously to REAL Poly Haven CC0 1K Sunlit European Sky HDRI for photographic IBL reflections!
+    try {
+      const rgbe = new RGBELoader();
+      rgbe.load('./textures/pbr/aincrad_sky_1k.hdr?v=1', (hdrTex) => {
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        pmrem.compileEquirectangularShader();
+        const envRT = pmrem.fromEquirectangular(hdrTex);
+        this.scene.environment = envRT.texture;
+        this.scene.environmentIntensity = 1.05;
+        hdrTex.dispose();
+        pmrem.dispose();
+      });
+    } catch {}
 
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.2, 720);
     const w = this.canvas.clientWidth || window.innerWidth;
@@ -861,33 +875,13 @@ export class Floor001TownWorld {
     this.scene.add(stall);
     this.colliders.push({ x: 13.2, z: 4.8, r: 2.0 });
 
-    // South Medieval Fortified Gatehouse leading out to Emerald Plains
-    const gate = new THREE.Group();
+    // South Monumental Vaulted European Medieval Gatehouse leading out to Emerald Plains
+    const gate = buildSouthGatehouse(this.mats);
     gate.position.set(0, 0, 26);
-    [-8.6, 8.6].forEach(gx => {
-      const bastion = new THREE.Mesh(new THREE.BoxGeometry(6.8, 14.2, 6.4), this.mats.limestoneMat);
-      bastion.position.set(gx, 7.1, 0);
-      bastion.castShadow = true;
-      bastion.receiveShadow = true;
-      gate.add(bastion);
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(4.9, 7.8, 4), this.mats.terracottaMat);
-      spire.position.set(gx, 18.0, 0);
-      spire.rotation.y = Math.PI / 4;
-      spire.castShadow = true;
-      gate.add(spire);
-      this.colliders.push({ x: gx, z: 26, r: 3.6 });
-    });
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(11.6, 3.8, 5.4), this.mats.limestoneMat);
-    bridge.position.set(0, 11.0, 0);
-    bridge.castShadow = true;
-    gate.add(bridge);
-    [-26, 26].forEach(wx => {
-      const wallSeg = new THREE.Mesh(new THREE.BoxGeometry(28, 9.0, 3.4), this.mats.limestoneMat);
-      wallSeg.position.set(wx, 4.5, 0);
-      wallSeg.castShadow = true;
-      gate.add(wallSeg);
-    });
     this.scene.add(gate);
+    [-8.6, 8.6].forEach(gx => {
+      this.colliders.push({ x: gx, z: 26, r: 4.3 });
+    });
 
     // Vertex-Cloth Wind Banners fluttering across the Black Iron Palace & South Gate
     const clothMat = new THREE.ShaderMaterial({
@@ -1520,80 +1514,9 @@ export class Floor001TownWorld {
   }
 
   /* =========================================================
-   * 9. EPISODE 1 LIVING PLAZA (20 LAUNCH-DAY PLAYERS + GREEN CURSORS)
-   *    & TOWERING KAYABA AKIHIKO GAME MASTER AVATAR FOR WARNING MODE!
+   * 9. TOWERING KAYABA AKIHIKO GAME MASTER AVATAR FOR WARNING MODE!
+   *    (Removed primitive peg-doll crowd; real 360° PBR .glb fellow adventurers spawn cleanly!)
    * ========================================================= */
-  _buildLivingLaunchDayPlaza() {
-    // 2022.11.06 13:00 JST — Fellow SAO players gathering around Teleport Plaza, Fountain & Tudor Shops!
-    const spots = [
-      // Left-side pairs admiring the Black Iron Palace & chatting near Tudor awnings
-      [-9.2, -14.2, -2.5, 0x264166], [-7.8, -13.6, -1.2, 0x7c2b3b],
-      [-14.2, -8.5, 1.4, 0x2d543e], [-13.4, -7.2, 2.2, 0x3b3352],
-      [-13.8, 1.2, 1.1, 0x5c4632], [-12.6, 2.6, 2.5, 0x1f3a52],
-      [-10.4, 14.5, 0.6, 0x6e3139], [-8.9, 15.2, -0.7, 0x324f40],
-      // Right-side adventurers near Blacksmith & East Plaza
-      [8.8, -14.8, 2.6, 0x2a455e], [10.3, -13.9, 1.8, 0x633642],
-      [14.2, -9.2, -1.6, 0x2f4d3b], [13.5, -7.6, -2.4, 0x453b57],
-      [13.6, -1.2, -1.3, 0x543c2a], [11.2, 13.8, -0.8, 0x243b55],
-      [9.6, 15.0, 0.5, 0x78323d],
-      // Fountain-side onlookers & South Gate vanguard
-      [-5.2, 16.4, 0.4, 0x2b4e5c], [5.4, 16.2, -0.5, 0x4c3a54],
-      [-7.8, 20.5, 0.3, 0x3a5234], [8.2, 20.8, -0.6, 0x5c362e],
-      [-6.8, -20.5, -2.9, 0x27364a]
-    ];
-
-    const legGeo = new THREE.CylinderGeometry(0.062, 0.052, 0.74, 7);
-    const torsoGeo = new THREE.CylinderGeometry(0.21, 0.17, 0.60, 10);
-    const skirtGeo = new THREE.CylinderGeometry(0.18, 0.36, 0.62, 10, 1, true);
-    const headGeo = new THREE.SphereGeometry(0.135, 10, 10);
-    const hairGeo = new THREE.SphereGeometry(0.148, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.64);
-    const cursorGeo = new THREE.OctahedronGeometry(0.115, 0);
-    const shadowGeo = new THREE.PlaneGeometry(1.15, 1.15);
-
-    const bootMat = new THREE.MeshStandardMaterial({ color: 0x1d2029, roughness: 0.65 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0d6c2, roughness: 0.6 });
-    const cursorMat = new THREE.MeshBasicMaterial({ color: 0x34e0a1, transparent: true, opacity: 0.86 });
-    const hairCols = [0x1c1e28, 0x4b2e1e, 0x8b4c26, 0x283652, 0x6b2834, 0x9c7b4a];
-
-    this._plazaCrowd = [];
-    spots.forEach(([x, z, yaw, coatHex], idx) => {
-      const grp = new THREE.Group();
-      grp.position.set(x, 0.04, z);
-      grp.rotation.y = yaw;
-
-      const coatMat = new THREE.MeshStandardMaterial({ color: coatHex, roughness: 0.62, metalness: 0.14 });
-      const hairMat = new THREE.MeshStandardMaterial({ color: hairCols[idx % hairCols.length], roughness: 0.68 });
-
-      const body = new THREE.Group();
-      const lLeg = new THREE.Mesh(legGeo, bootMat); lLeg.position.set(-0.1, 0.37, 0);
-      const rLeg = new THREE.Mesh(legGeo, bootMat); rLeg.position.set(0.1, 0.37, 0);
-      const torso = new THREE.Mesh(torsoGeo, coatMat); torso.position.y = 1.04; torso.castShadow = true;
-      const skirt = new THREE.Mesh(skirtGeo, coatMat); skirt.position.y = 0.56;
-      const head = new THREE.Mesh(headGeo, skinMat); head.position.y = 1.48;
-      const hair = new THREE.Mesh(hairGeo, hairMat); hair.position.set(0, 1.51, -0.015);
-      body.add(lLeg, rLeg, torso, skirt, head, hair);
-      grp.add(body);
-
-      if (this.mats.contactShadowMat) {
-        const sh = new THREE.Mesh(shadowGeo, this.mats.contactShadowMat);
-        sh.rotation.x = -Math.PI / 2;
-        sh.position.y = 0.025;
-        grp.add(sh);
-      }
-
-      const cur = new THREE.Mesh(cursorGeo, cursorMat);
-      cur.position.set(0, 1.98, 0);
-      grp.add(cur);
-
-      this.scene.add(grp);
-      this._plazaCrowd.push({
-        grp, body, cur,
-        baseYaw: yaw,
-        phase: idx * 0.91 + Math.random() * 2.0
-      });
-    });
-  }
-
   _buildKayabaWarningAvatar() {
     // ICONIC SAO EPISODE 1 GAME MASTER KAYABA AKIHIKO — 26m Towering Crimson-Robed Hologram over Black Iron Palace!
     const g = new THREE.Group();
@@ -1708,6 +1631,19 @@ export class Floor001TownWorld {
         this.npcRigs.blacksmith.body.visible = false;
         this.npcRigs.blacksmith.root.add(aRes.group);
         this.allyNpcGlbRig = aRes;
+      }
+      // Also upgrade Argo & Frontline Scout NPCs with real 360° PBR .glb models so ZERO crude primitives remain in the square!
+      const argoRes = await loadSmartGlb('ally_rapier_fencer.glb', { targetHeight: 1.58, role: 'ally' });
+      if (argoRes && this.npcRigs && this.npcRigs.argo) {
+        this.npcRigs.argo.body.visible = false;
+        this.npcRigs.argo.root.add(argoRes.group);
+        this.argoGlbRig = argoRes;
+      }
+      const scoutRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.72, role: 'player' });
+      if (scoutRes && this.npcRigs && this.npcRigs.scout) {
+        this.npcRigs.scout.body.visible = false;
+        this.npcRigs.scout.root.add(scoutRes.group);
+        this.scoutGlbRig = scoutRes;
       }
       // Display real sculpted Straight Sword & Rapier gleaming on the Blacksmith Stall counter!
       const swDisplay = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.25, role: 'weapon_sword' });
@@ -2098,9 +2034,15 @@ export class Floor001TownWorld {
       c.mesh.position.y = c.baseY + Math.sin(t * 3.0 + c.phase) * 0.08;
     }
 
-    // Idle breathing & relaxed natural posture for Asuna/Blacksmith NPC
+    // Idle breathing & relaxed natural posture for all real 360° PBR NPCs
     if (this.allyNpcGlbRig && this.allyNpcGlbRig.updatePose) {
       this.allyNpcGlbRig.updatePose({ speed: 0, time: t, combatReady: false });
+    }
+    if (this.argoGlbRig && this.argoGlbRig.updatePose) {
+      this.argoGlbRig.updatePose({ speed: 0, time: t + 1.4, combatReady: false });
+    }
+    if (this.scoutGlbRig && this.scoutGlbRig.updatePose) {
+      this.scoutGlbRig.updatePose({ speed: 0, time: t + 2.7, combatReady: false });
     }
 
     // Animate Episode 1 Launch-Day Fellow Player Blue Teleport Pillars
