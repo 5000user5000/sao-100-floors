@@ -30,7 +30,7 @@ import {
   buildStonePlanterAndBench,
   buildMossyBoulder,
   makePetalFlowerTexture
-} from './town-assets.js?v=6';
+} from './town-assets.js?v=9';
 
 const WEAPONS = {
   sword: { id: 'sword', name: '新手單手直劍', bladeLen: 1.18, bladeCol: 0xdbe4ef, width: 0.068 },
@@ -659,9 +659,9 @@ export class Floor001TownWorld {
     terrain.receiveShadow = true;
     this.scene.add(terrain);
 
-    // Town of Beginnings Paved European Fan-Cobblestone Amphitheater Plaza
-    const plazaDeck = new THREE.Mesh(new THREE.BoxGeometry(62, 0.4, 76), this.mats.plazaCobbleMat);
-    plazaDeck.position.set(0, -0.16, -9);
+    // Town of Beginnings Paved European Fan-Cobblestone Plaza (stops cleanly at the Castle Security Moat z = -23.6!)
+    const plazaDeck = new THREE.Mesh(new THREE.BoxGeometry(62, 0.4, 52.6), this.mats.plazaCobbleMat);
+    plazaDeck.position.set(0, -0.16, 2.7);
     plazaDeck.receiveShadow = true;
     this.scene.add(plazaDeck);
 
@@ -749,11 +749,37 @@ export class Floor001TownWorld {
    * 4. CANON TOWN OF BEGINNINGS (BLACK IRON PALACE + TUDOR PLAZA)
    * ========================================================= */
   _buildCanonTownOfBeginnings() {
-    // North: Monumental Brutalist-Gothic Black Iron Palace (黑鐵宮)
-    const palace = buildBlackIronPalace(this.mats);
-    palace.position.set(0, 0, -35);
-    this.scene.add(palace);
-    this.colliders.push({ x: 0, z: -32, r: 15.0 });
+    // North: True Canon Walk-In Black Iron Palace (Hagia-Sophia Hall + Security Moat + 21m Monument of Life!)
+    this.palaceCtrl = buildBlackIronPalace(this.mats);
+    this.palaceCtrl.group.position.set(0, 0, -51);
+    this.scene.add(this.palaceCtrl.group);
+
+    // Live-engrave real GitHub Floor Keepers from ../../builders.json onto the 3D Monument of Life!
+    this._liveBuilders = [];
+    fetch('../../builders.json', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : []))
+      .then(list => {
+        if (Array.isArray(list) && list.length) {
+          this._liveBuilders = list;
+          this.palaceCtrl.updateBuilders(list);
+        }
+      })
+      .catch(() => {});
+
+    // Solid colliders ONLY on the flanking front fortress walls (leaving the 10m Moat Bridge & Open Gate walkable!)
+    this.colliders.push({ x: -12.5, z: -32.8, r: 6.2 });
+    this.colliders.push({ x: 12.5, z: -32.8, r: 6.2 });
+
+    // Interactive Monument of Life Inspector inside the Grand Public Hall
+    this.interactables.push({
+      id: 'monument_of_life',
+      name: '黑鐵宮・生命之碑（Monument of Life）',
+      role: 'CARDINAL SYSTEM REGISTRY',
+      x: 0, y: 3.5, z: -61.5,
+      radius: 10.5,
+      prompt: 'E · 查閱《生命之碑》10,000 人存活名錄與本計畫開源建造者',
+      type: 'monument'
+    });
 
     // West & East Multi-Story Half-Timbered Tudor Medieval Streetscape!
     const houses = [
@@ -1219,8 +1245,8 @@ export class Floor001TownWorld {
       [-16, 36], [17, 38], [-27, 50], [25, 53], [-15, 64], [20, 68],
       [-33, 76], [31, 80], [-21, 92], [23, 95], [-40, 44], [38, 46],
       [-34, 31], [34, 33], [-44, 66], [42, 69],
-      // Ornamental courtyard oaks flanking the Black Iron Palace!
-      [-15.5, -22], [15.5, -22]
+    // Ornamental courtyard oaks flanking the Moat approach to the Black Iron Palace
+      [-14.5, -20], [14.5, -20]
     ];
     treeSpots.forEach(([tx, tz], idx) => {
       const ty = tz < 26 ? 0.04 : getTerrainHeight(tx, tz);
@@ -1548,7 +1574,7 @@ export class Floor001TownWorld {
   teleportTo(spot) {
     const map = {
       plaza: { x: 0, z: 2.0, yaw: Math.PI, camYaw: 0.0, camPitch: 0.05, title: 'SAFE AREA · 起點之鎮 轉移門廣場', sub: 'FLOOR 001 // TOWN OF BEGINNINGS' },
-      palace: { x: 0, z: -9.5, yaw: Math.PI, camYaw: 0.0, camPitch: -0.06, title: 'LANDMARK · 黑鐵宮與生命之碑', sub: 'BLACK IRON PALACE // MONUMENT OF LIFE' },
+      palace: { x: 0, z: -53.5, yaw: Math.PI, camYaw: 0.0, camPitch: -0.05, title: 'SANCTUARY · 黑鐵宮大殿與生命之碑', sub: 'BLACK IRON PALACE // MONUMENT OF LIFE (10,000 REGISTRY)' },
       plains: { x: -3.5, z: 50, yaw: 0, camYaw: Math.PI - 0.14, camPitch: 0.04, title: 'FIELD · 第 1 層 翡翠草原', sub: 'EMERALD PLAINS // 80,000 BLADES & WILDFLOWERS' },
       gate: { x: 0, z: 98, yaw: 0, camYaw: Math.PI, camPitch: 0.05, title: 'DUNGEON · 第 1 層 迷宮之塔入口', sub: 'LABYRINTH CITADEL // ILLFANG BOSS CHAMBER AHEAD' }
     };
@@ -1622,6 +1648,16 @@ export class Floor001TownWorld {
     this.audio.playNpcPing();
     if (this.activeInteract.type === 'boss_gate') {
       window.location.href = './boss.html';
+    } else if (this.activeInteract.type === 'monument') {
+      const handles = this._liveBuilders.length
+        ? this._liveBuilders.map(b => `@${b.handle} (${(b.floors || []).join('/') || 'Builder'})`).join('、')
+        : '@waterdolphinkiller、@7766846、@tsengpo、@BearTechnician、@roblox01011、@jeffery0103、@SYZBZ、@kttcat、@Lun8211';
+      this.hud.openNpcDialog({
+        name: '黑鐵宮・生命之碑（Monument of Life）',
+        role: 'ALIVE 9,853 / 10,000  //  LIVE REGISTRY',
+        dialog: `高達十公尺、橫跨黑鐵宮主殿北牆的巨大黑曜石名錄牆，實時銘刻著一萬名艾恩葛朗特玩家的生死——陣亡者姓名皆被銳利橫線劃除並標註日期與死因（如 Diavel · 2022.12.04 F001 Boss）。下方黃金榮譽欄同步刻錄本開源計畫 9 位真實建造者：${handles}。`,
+        isBlacksmith: false
+      });
     } else {
       this.hud.openNpcDialog(this.activeInteract);
     }
@@ -1691,7 +1727,13 @@ export class Floor001TownWorld {
     }
 
     p.x = THREE.MathUtils.clamp(p.x, -66, 66);
-    p.z = THREE.MathUtils.clamp(p.z, -22, 108);
+    p.z = THREE.MathUtils.clamp(p.z, -63.5, 108);
+    // Keep player inside the walkable Moat Bridge when crossing z = -23.5..-33, and inside the Hall walls when z < -33
+    if (p.z < -23.8 && p.z > -33.2) {
+      p.x = THREE.MathUtils.clamp(p.x, -4.4, 4.4);
+    } else if (p.z <= -33.2) {
+      p.x = THREE.MathUtils.clamp(p.x, -16.5, 16.5);
+    }
     for (const c of this.colliders) {
       const dx = p.x - c.x, dz = p.z - c.z;
       const d = Math.hypot(dx, dz);
@@ -1702,7 +1744,7 @@ export class Floor001TownWorld {
       }
     }
 
-    const groundY = (p.z < 26.5 ? 0.04 : getTerrainHeight(p.x, p.z)) + (Math.hypot(p.x, p.z) < 6.0 ? 0.16 : 0);
+    const groundY = (p.z < -33.0 ? 0.40 : (p.z < -23.0 ? 0.40 : (p.z < 26.5 ? 0.04 : getTerrainHeight(p.x, p.z)))) + (Math.hypot(p.x, p.z) < 6.0 ? 0.16 : 0);
     if (!p.grounded) {
       p.vy -= 18.5 * dt;
       p.y += p.vy * dt;
@@ -1720,12 +1762,14 @@ export class Floor001TownWorld {
 
     this.grassUniforms.uPlayerPos.value.set(p.x, p.y, p.z);
 
-    const newZone = p.z > 27.5 ? 'plains' : 'town';
+    const newZone = p.z < -33.0 ? 'palace' : (p.z > 27.5 ? 'plains' : 'town');
     if (newZone !== this.zone) {
       this.zone = newZone;
-      this.audio.setZone(newZone);
+      this.audio.setZone(newZone === 'plains' ? 'plains' : 'town');
       this.hud.setZone(newZone);
-      if (newZone === 'plains') {
+      if (newZone === 'palace') {
+        this.hud.showZoneBanner('SANCTUARY · 黑鐵宮主殿（生命之碑）', '空氣轉為冷冽肅穆 — 銘刻一萬名玩家生死名錄');
+      } else if (newZone === 'plains') {
         this.hud.showZoneBanner('FIELD · 翡翠草原（EMERALD PLAINS）', '安全區解除 — 遠方可見第 1 層迷宮之塔');
       } else {
         this.hud.showZoneBanner('SAFE AREA · 起點之鎮 轉移門廣場', '進入安全圈 — 無法進行戰鬥');

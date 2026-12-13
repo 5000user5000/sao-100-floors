@@ -519,163 +519,437 @@ export function createTownPBRMaterials(windTimeUniform) {
 }
 
 /* =========================================================
- * 2. CANON BRUTALIST GOTHIC BLACK IRON PALACE (黑鐵宮)
+ * LIVE 2048x1024 CANON MONUMENT OF LIFE WALL TEXTURE
+ * (All 10,000 SAO Players + Struck-Through Fallen Names + Live Repo Builders!)
+ * ========================================================= */
+export function buildMonumentOfLifeTexture(builders = []) {
+  const c = document.createElement('canvas');
+  c.width = 2048;
+  c.height = 1024;
+  const ctx = c.getContext('2d');
+
+  // Deep brushed black-iron obsidian slate background
+  const bg = ctx.createLinearGradient(0, 0, 0, 1024);
+  bg.addColorStop(0, '#090d14');
+  bg.addColorStop(0.5, '#0e141f');
+  bg.addColorStop(1, '#070a10');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 2048, 1024);
+
+  // Subtle etched iron grid seams
+  ctx.strokeStyle = 'rgba(130, 185, 230, 0.08)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x <= 2048; x += 256) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 1024); ctx.stroke();
+  }
+  for (let y = 0; y <= 1024; y += 128) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(2048, y); ctx.stroke();
+  }
+
+  // Ornate Double Brass Perimeter Frame
+  ctx.strokeStyle = 'rgba(216, 184, 120, 0.72)';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(26, 24, 1996, 976);
+  ctx.strokeStyle = 'rgba(120, 215, 255, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(40, 38, 1968, 948);
+
+  // Monumental Header Typography
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e7cf98';
+  ctx.font = '600 44px Georgia, serif';
+  ctx.fillText('M O N U M E N T   O F   L I F E   //   黒 鉄 宮 ・ 生 命 之 碑', 1024, 104);
+
+  ctx.fillStyle = 'rgba(145, 224, 255, 0.85)';
+  ctx.font = '500 22px monospace';
+  ctx.fillText('AINCRAD CARDINAL SYSTEM REGISTRY   |   ALIVE: 9,853   |   DECEASED: 147   |   TOTAL PLAYERS: 10,000', 1024, 146);
+
+  ctx.strokeStyle = 'rgba(216, 184, 120, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(140, 170); ctx.lineTo(1908, 170); ctx.stroke();
+
+  // Authentic SAO Canon Roster (Alphabetized columns with sharp horizontal strike-through on fallen players!)
+  const canonRoster = [
+    { name: 'Agil', dead: false },
+    { name: 'Argo', dead: false },
+    { name: 'Asuna', dead: false },
+    { name: 'Caynz', dead: false },
+    { name: 'Coper', dead: true, note: '2022.11.06  F001' },
+    { name: 'Corvatz', dead: true, note: '2024.10.17  F074' },
+    { name: 'Diavel', dead: true, note: '2022.12.04  F001 BOSS' },
+    { name: 'Ducker', dead: true, note: '2023.06.22  F027 TRAP' },
+    { name: 'Egbert', dead: false },
+    { name: 'Fuujin', dead: false },
+    { name: 'Godfree', dead: true, note: '2024.10.23  F055' },
+    { name: 'Grimlock', dead: false },
+    { name: 'Griselda', dead: true, note: '2023.10.04  F057' },
+    { name: 'Heathcliff', dead: false },
+    { name: 'Hafner', dead: false },
+    { name: 'Keita', dead: true, note: '2023.06.22  F027' },
+    { name: 'Kibaou', dead: false },
+    { name: 'Kirito', dead: false },
+    { name: 'Klein', dead: false },
+    { name: 'Kobatz', dead: true, note: '2024.10.17  F074' },
+    { name: 'Kuradeel', dead: true, note: '2024.10.23  F055' },
+    { name: 'Lind', dead: false },
+    { name: 'Lisbeth', dead: false },
+    { name: 'Morte', dead: false },
+    { name: 'Nautilus', dead: false },
+    { name: 'Nezha', dead: false },
+    { name: 'Nishida', dead: false },
+    { name: 'PoH', dead: false },
+    { name: 'Rosalia', dead: false },
+    { name: 'Sachi', dead: true, note: '2023.06.22  F027 TRAP' },
+    { name: 'Sasha', dead: false },
+    { name: 'Sasamaru', dead: true, note: '2023.06.22  F027 TRAP' },
+    { name: 'Schmitt', dead: false },
+    { name: 'Shivata', dead: false },
+    { name: 'Silica', dead: false },
+    { name: 'Tetsuo', dead: true, note: '2023.06.22  F027 TRAP' },
+    { name: 'Thinker', dead: false },
+    { name: 'Yolko', dead: false },
+    { name: 'Yulier', dead: false },
+    { name: 'Yuna', dead: true, note: '2024.04.12  F040' }
+  ];
+
+  const fillerPrefixes = ['Ael', 'Bel', 'Cal', 'Dor', 'Eri', 'Fal', 'Gar', 'Hal', 'Ira', 'Jin', 'Kai', 'Leo', 'Mir', 'Nox', 'Orv', 'Pax', 'Ren', 'Sol', 'Tor', 'Val', 'Wyr', 'Xan', 'Yor', 'Zen'];
+  const fillerSuffixes = ['ric', 'win', 'den', 'vos', 'lin', 'mar', 'tek', 'sor', 'van', 'kuro', 'hime', 'blade', 'fang', 'ward'];
+  const fullList = [...canonRoster];
+  for (let i = 0; i < 86; i++) {
+    const nm = fillerPrefixes[i % fillerPrefixes.length] + fillerSuffixes[(i * 7) % fillerSuffixes.length];
+    const dead = (i % 13 === 4);
+    fullList.push({ name: nm, dead, note: dead ? `2023.0${(i % 8) + 1}.1${i % 9}  F0${(i % 25) + 2}` : '' });
+  }
+  fullList.sort((a, b) => a.name.localeCompare(b.name));
+
+  ctx.textAlign = 'left';
+  const cols = 6;
+  const rowsPerCol = 21;
+  const colW = 312;
+  const startX = 96;
+  const startY = 214;
+  const rowH = 29;
+
+  for (let i = 0; i < Math.min(fullList.length, cols * rowsPerCol); i++) {
+    const col = Math.floor(i / rowsPerCol);
+    const row = i % rowsPerCol;
+    const x = startX + col * colW;
+    const y = startY + row * rowH;
+    const entry = fullList[i];
+
+    ctx.font = entry.dead ? '400 20px monospace' : '500 21px monospace';
+    ctx.fillStyle = entry.dead ? 'rgba(175, 148, 152, 0.56)' : 'rgba(218, 240, 255, 0.92)';
+    ctx.fillText(entry.name, x, y);
+
+    if (entry.dead) {
+      // Iconic SAO Sharp Horizontal Death Strike-Through Line!
+      const tw = ctx.measureText(entry.name).width;
+      ctx.strokeStyle = 'rgba(242, 72, 92, 0.92)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y - 6);
+      ctx.lineTo(x + tw + 8, y - 6);
+      ctx.stroke();
+
+      if (entry.note) {
+        ctx.font = '400 13px monospace';
+        ctx.fillStyle = 'rgba(242, 108, 122, 0.72)';
+        ctx.fillText(entry.note, x + tw + 14, y - 1);
+      }
+    }
+  }
+
+  // Bottom Golden Honor Plaque: LIVE REAL GITHUB BUILDERS OF THIS REPOSITORY!
+  ctx.strokeStyle = 'rgba(216, 184, 120, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(120, 834); ctx.lineTo(1928, 834); ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f3d89b';
+  ctx.font = '600 24px Georgia, serif';
+  ctx.fillText('ARCHITECTS OF AINCRAD  //  LIVE OPEN-SOURCE FLOOR KEEPERS', 1024, 874);
+
+  const list = Array.isArray(builders) && builders.length
+    ? builders.map(b => `@${b.handle}`)
+    : ['@waterdolphinkiller', '@7766846', '@tsengpo', '@BearTechnician', '@roblox01011', '@jeffery0103', '@SYZBZ', '@kttcat', '@Lun8211'];
+
+  ctx.font = '600 24px monospace';
+  ctx.fillStyle = '#ffe9b2';
+  const row1 = list.slice(0, 5).join('    ·    ');
+  const row2 = list.slice(5, 11).join('    ·    ');
+  ctx.fillText(row1, 1024, 920);
+  if (row2) ctx.fillText(row2, 1024, 956);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/* =========================================================
+ * 2. TRUE CANON WALK-IN BLACK IRON PALACE (黒鉄宮)
+ *    - Exterior: Security Moat + Stone Drawbridge + Glossy Black-Iron Citadel + Byzantine Hagia-Sophia Dome
+ *    - Interior: Walk-In Domed Public Hall + Reflective Forged-Steel Floor + 12 Glossy Iron Columns
+ *    - Centerpiece: Colossal 21m Curved 3-Panel Monument of Life Wall INSIDE the Hall!
  * ========================================================= */
 export function buildBlackIronPalace(mats) {
   const g = new THREE.Group();
   const { blackIronMat, limestoneMat, slateRoofMat, brassMat, wroughtIronMat } = mats;
 
-  // Monumental Stepped Stone Forecourt & Grand Approach Stairs
-  for (let s = 0; s < 4; s++) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(30 - s * 1.6, 0.42, 10 - s * 1.1), limestoneMat);
-    step.position.set(0, 0.21 + s * 0.42, 10.5 - s * 0.5);
-    step.receiveShadow = true;
-    step.castShadow = true;
-    g.add(step);
-  }
-
-  // Main Brutalist Gothic Cathedral Nave (Heavy Bolted Gunmetal Iron!)
-  const nave = new THREE.Mesh(new THREE.BoxGeometry(28, 19, 18), blackIronMat);
-  nave.position.set(0, 9.5, 0);
-  nave.castShadow = true;
-  nave.receiveShadow = true;
-  g.add(nave);
-
-  // Steep Pitched Iron Nave Roof + Spiked Ridge Crest
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 14.2, 11, 4), slateRoofMat);
-  roof.scale.set(1.45, 1, 0.92);
-  roof.rotation.y = Math.PI / 4;
-  roof.position.set(0, 24.4, 0);
-  roof.castShadow = true;
-  g.add(roof);
-
-  // 6 Massive Gothic Flying Buttresses bracing the facade
-  [-11.5, -6.5, 6.5, 11.5].forEach(bx => {
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(1.8, 18.5, 3.6), blackIronMat);
-    pier.position.set(bx, 9.25, 9.6);
-    pier.castShadow = true;
-    g.add(pier);
-    const pinnacle = new THREE.Mesh(new THREE.ConeGeometry(1.15, 5.2, 4), wroughtIronMat);
-    pinnacle.position.set(bx, 21.0, 9.6);
-    pinnacle.rotation.y = Math.PI / 4;
-    g.add(pinnacle);
+  // Glossy Forged Black-Iron Interior Steel Material (Canon: "dark glossy black iron pillars & heavy steel flooring")
+  const glossyIronMat = new THREE.MeshStandardMaterial({
+    map: blackIronMat.map,
+    normalMap: blackIronMat.normalMap,
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    color: 0x262d3a,
+    roughness: 0.24,
+    metalness: 0.88
+  });
+  const steelFloorMat = new THREE.MeshStandardMaterial({
+    map: blackIronMat.map,
+    normalMap: blackIronMat.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    color: 0x222936,
+    roughness: 0.22,
+    metalness: 0.86
   });
 
-  // Recessed Gothic Cathedral Portal: Concentric Iron Archivolts + Double Riveted Doors!
-  const portalRecess = new THREE.Mesh(new THREE.BoxGeometry(9.2, 9.6, 1.8), wroughtIronMat);
-  portalRecess.position.set(0, 5.8, 8.9);
-  g.add(portalRecess);
-
-  // 3 Stepped Concentric Gothic Arch Mouldings
-  [3.9, 3.3, 2.75].forEach((rad, idx) => {
-    const arch = new THREE.Mesh(
-      new THREE.TorusGeometry(rad, 0.28, 10, 32, Math.PI),
-      idx === 1 ? brassMat : wroughtIronMat
-    );
-    arch.position.set(0, 7.2, 9.75 - idx * 0.22);
-    g.add(arch);
+  // --- A. SECURITY MOAT & GRAND STONE DRAWBRIDGE (local z = +18 .. +27) ---
+  const moatWaterMat = new THREE.MeshStandardMaterial({
+    color: 0x0f2536,
+    roughness: 0.12,
+    metalness: 0.72
   });
-  // Flanking Portal Jamb Columns
-  [-3.8, -3.2, 3.2, 3.8].forEach(jx => {
-    const jamb = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 7.2, 10), wroughtIronMat);
-    jamb.position.set(jx, 3.8, 9.65);
-    g.add(jamb);
+  const moatWater = new THREE.Mesh(new THREE.PlaneGeometry(58, 9.4), moatWaterMat);
+  moatWater.rotation.x = -Math.PI / 2;
+  moatWater.position.set(0, 0.04, 22.8);
+  g.add(moatWater);
+
+  [-17, 17].forEach(mx => {
+    const bankS = new THREE.Mesh(new THREE.BoxGeometry(24, 0.8, 0.9), limestoneMat);
+    bankS.position.set(mx, 0.35, 27.4);
+    const bankN = new THREE.Mesh(new THREE.BoxGeometry(24, 1.2, 1.2), blackIronMat);
+    bankN.position.set(mx, 0.55, 18.2);
+    g.add(bankS, bankN);
   });
 
-  // Monumental Double Riveted Black-Iron Cathedral Doors (NO MORE FLAT CREAM RECTANGLE!)
-  const doorMat = new THREE.MeshStandardMaterial({ color: 0x1c212b, roughness: 0.36, metalness: 0.86 });
-  [-1.55, 1.55].forEach(dx => {
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(2.92, 7.2, 0.42), doorMat);
-    leaf.position.set(dx, 4.2, 9.55);
-    leaf.castShadow = true;
-    g.add(leaf);
-    // Ornamental Brass Cross-Straps & Door Ring
-    [2.2, 4.4, 6.6].forEach(hy => {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.16, 0.48), brassMat);
-      strap.position.set(dx, hy, 9.55);
-      g.add(strap);
+  // Carved Stone Drawbridge spanning across Moat (Walkable! Width 10m!)
+  const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.52, 10.6), limestoneMat);
+  bridgeDeck.position.set(0, 0.14, 22.8);
+  bridgeDeck.receiveShadow = true;
+  g.add(bridgeDeck);
+  [-5.2, 5.2].forEach(bx => {
+    const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.15, 10.6), wroughtIronMat);
+    parapet.position.set(bx, 0.85, 22.8);
+    g.add(parapet);
+    [27.2, 18.6].forEach(bz => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 2.0, 8), wroughtIronMat);
+      post.position.set(bx, 1.4, bz);
+      g.add(post);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.65, 7), new THREE.MeshBasicMaterial({ color: 0xffb347 }));
+      flame.position.set(bx, 2.75, bz);
+      g.add(flame);
     });
-    const knocker = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 16), brassMat);
-    knocker.position.set(dx > 0 ? 0.55 : -0.55, 3.8, 9.82);
-    g.add(knocker);
-  });
-  // Subtle warm sanctuary interior light seam between the double doors
-  const doorSeam = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.14, 7.0),
-    new THREE.MeshBasicMaterial({ color: 0xffd896 })
-  );
-  doorSeam.position.set(0, 4.2, 9.8);
-  g.add(doorSeam);
-
-  // Twin Cathedral Entry Torch Braziers flanking the grand iron doors
-  [-4.9, 4.9].forEach(tx => {
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.38, 2.2, 8), wroughtIronMat);
-    stand.position.set(tx, 2.6, 10.6);
-    g.add(stand);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 7), new THREE.MeshBasicMaterial({ color: 0xffb347 }));
-    flame.position.set(tx, 4.05, 10.6);
-    g.add(flame);
   });
 
-  // True Backlit Gothic Stained-Glass Rose Window Mandala above Portal!
-  const roseOuter = new THREE.Mesh(new THREE.TorusGeometry(3.55, 0.38, 12, 36), brassMat);
-  roseOuter.position.set(0, 14.6, 9.25);
+  // --- B. MASSIVE RECTANGULAR BLACK-IRON FORTRESS HALL (HOLLOW WALK-IN INTERIOR!) ---
+  const hallFloor = new THREE.Mesh(new THREE.BoxGeometry(38, 0.6, 39), steelFloorMat);
+  hallFloor.position.set(0, 0.08, -1.0);
+  hallFloor.receiveShadow = true;
+  g.add(hallFloor);
+
+  [-18.8, 18.8].forEach(wx => {
+    const wallLow = new THREE.Mesh(new THREE.BoxGeometry(2.0, 23, 39), blackIronMat);
+    wallLow.position.set(wx, 11.5, -1.0);
+    wallLow.castShadow = true;
+    wallLow.receiveShadow = true;
+    g.add(wallLow);
+
+    for (let i = 0; i < 5; i++) {
+      const wz = -14 + i * 7.0;
+      const win = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.6, 7.2),
+        new THREE.MeshBasicMaterial({ color: 0xbfe2ff, side: THREE.DoubleSide })
+      );
+      win.position.set(wx > 0 ? wx - 1.05 : wx + 1.05, 16.5, wz);
+      win.rotation.y = wx > 0 ? -Math.PI / 2 : Math.PI / 2;
+      g.add(win);
+    }
+  });
+
+  const northWall = new THREE.Mesh(new THREE.BoxGeometry(39.6, 24, 2.2), blackIronMat);
+  northWall.position.set(0, 12, -20.5);
+  northWall.receiveShadow = true;
+  g.add(northWall);
+
+  // Front South Fortress Facade (z = +18.2) WITH 10.4m-WIDE × 12m-TALL OPEN WALK-IN GATEWAY!
+  [-12.5, 12.5].forEach(fx => {
+    const frontWall = new THREE.Mesh(new THREE.BoxGeometry(14.6, 23, 2.4), blackIronMat);
+    frontWall.position.set(fx, 11.5, 18.2);
+    frontWall.castShadow = true;
+    frontWall.receiveShadow = true;
+    g.add(frontWall);
+  });
+  const frontHeader = new THREE.Mesh(new THREE.BoxGeometry(10.8, 11.2, 2.4), blackIronMat);
+  frontHeader.position.set(0, 17.4, 18.2);
+  frontHeader.castShadow = true;
+  g.add(frontHeader);
+
+  const gateArch = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.42, 10, 32, Math.PI), brassMat);
+  gateArch.position.set(0, 8.2, 19.4);
+  g.add(gateArch);
+
+  [-5.1, 5.1].forEach((gx, idx) => {
+    const openDoor = new THREE.Mesh(new THREE.BoxGeometry(0.45, 11.4, 4.8), glossyIronMat);
+    openDoor.position.set(gx, 5.8, 15.6);
+    openDoor.rotation.y = idx === 0 ? 0.18 : -0.18;
+    openDoor.castShadow = true;
+    g.add(openDoor);
+  });
+
+  // Exterior Gothic Stained-Glass Rose Window above the Open Grand Iron Gateway
+  const roseOuter = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.36, 12, 36), brassMat);
+  roseOuter.position.set(0, 17.8, 19.52);
   g.add(roseOuter);
-  const roseGlass = new THREE.Mesh(new THREE.CircleGeometry(3.4, 36), mats.roseGlassMat);
-  roseGlass.position.set(0, 14.6, 9.18);
+  const roseGlass = new THREE.Mesh(new THREE.CircleGeometry(3.25, 36), mats.roseGlassMat);
+  roseGlass.position.set(0, 17.8, 19.45);
   g.add(roseGlass);
 
-  // Soaring Central Iron Belfry Spire (Height 56m — iconic Town of Beginnings landmark!)
-  const spireTier1 = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.8, 15, 8), blackIronMat);
-  spireTier1.position.set(0, 26, -1.5);
-  spireTier1.castShadow = true;
-  g.add(spireTier1);
-  const spireCrownRing = new THREE.Mesh(new THREE.TorusGeometry(4.8, 0.28, 8, 24), brassMat);
-  spireCrownRing.rotation.x = Math.PI / 2;
-  spireCrownRing.position.set(0, 33.4, -1.5);
-  g.add(spireCrownRing);
-  const spireCone = new THREE.Mesh(new THREE.ConeGeometry(4.7, 23, 8), slateRoofMat);
-  spireCone.position.set(0, 45.0, -1.5);
-  spireCone.castShadow = true;
-  g.add(spireCone);
-  const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 5.5, 6), brassMat);
-  finial.position.set(0, 58.2, -1.5);
-  g.add(finial);
+  // --- C. BYZANTINE HAGIA-SOPHIA INSPIRED MASSIVE BLACK-IRON DOME + 4 FORTRESS TOWERS ---
+  const roofDeck = new THREE.Mesh(new THREE.BoxGeometry(40, 1.4, 41), blackIronMat);
+  roofDeck.position.set(0, 23.4, -1.0);
+  g.add(roofDeck);
 
-  // Twin Flanking Gothic Fortress Towers (Height 42m)
-  [-14.5, 14.5].forEach(tx => {
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(6.4, 29, 6.8), blackIronMat);
-    shaft.position.set(tx, 14.5, 3.8);
+  const domeDrumMat = blackIronMat.clone();
+  domeDrumMat.side = THREE.DoubleSide;
+  const domeDrum = new THREE.Mesh(new THREE.CylinderGeometry(14.5, 15.2, 5.5, 32, 1, true), domeDrumMat);
+  domeDrum.position.set(0, 25.8, -1.0);
+  g.add(domeDrum);
+
+  const domeCap = new THREE.Mesh(
+    new THREE.SphereGeometry(14.8, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    new THREE.MeshStandardMaterial({ color: 0x222938, roughness: 0.32, metalness: 0.84, side: THREE.DoubleSide })
+  );
+  domeCap.position.set(0, 28.2, -1.0);
+  domeCap.castShadow = true;
+  g.add(domeCap);
+
+  const domeSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.32, 9.5, 8), brassMat);
+  domeSpire.position.set(0, 47.0, -1.0);
+  g.add(domeSpire);
+
+  [[-19.2, 18.2], [19.2, 18.2], [-19.2, -20.2], [19.2, -20.2]].forEach(([tx, tz]) => {
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(6.2, 31, 6.2), blackIronMat);
+    shaft.position.set(tx, 15.5, tz);
     shaft.castShadow = true;
     g.add(shaft);
-    // Battlement corbel collar
-    const collar = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.1, 7.6), wroughtIronMat);
-    collar.position.set(tx, 29.2, 3.8);
-    g.add(collar);
-    // Glowing lancet bell slits
-    const slit = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 5.2), new THREE.MeshBasicMaterial({ color: 0xffdea0 }));
-    slit.position.set(tx, 23.5, 7.28);
-    g.add(slit);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(5.1, 14.5, 4), slateRoofMat);
-    spire.position.set(tx, 36.8, 3.8);
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(7.0, 1.2, 7.0), wroughtIronMat);
+    crown.position.set(tx, 31.2, tz);
+    g.add(crown);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(4.8, 13.5, 4), slateRoofMat);
+    spire.position.set(tx, 38.4, tz);
     spire.rotation.y = Math.PI / 4;
     spire.castShadow = true;
     g.add(spire);
   });
 
-  // Glowing Obsidian Monument of Life (生命之碑) standing majestically on the forecourt steps
-  const monBase = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.8, 1.4), limestoneMat);
-  monBase.position.set(0, 2.0, 12.6);
-  g.add(monBase);
-  const monSlab = new THREE.Mesh(new THREE.BoxGeometry(2.5, 5.8, 0.42), mats.monumentMat);
-  monSlab.position.set(0, 5.3, 12.6);
-  monSlab.castShadow = true;
-  g.add(monSlab);
-  const monBorder = new THREE.Mesh(new THREE.BoxGeometry(2.74, 6.04, 0.32), brassMat);
-  monBorder.position.set(0, 5.3, 12.56);
-  g.add(monBorder);
+  // --- D. INTERIOR HAGIA-SOPHIA DOUBLE COLONNADE (10 GLOSSY BLACK-IRON PILLARS) ---
+  for (const cx of [-11.5, 11.5]) {
+    for (let i = 0; i < 5; i++) {
+      const cz = -14.0 + i * 7.2;
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 2.2), wroughtIronMat);
+      plinth.position.set(cx, 0.8, cz);
+      g.add(plinth);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.88, 21.5, 16), glossyIronMat);
+      col.position.set(cx, 11.8, cz);
+      col.castShadow = true;
+      g.add(col);
+      [1.8, 11.0, 21.2].forEach(ry => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.08, 8, 20), brassMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(cx, ry, cz);
+        g.add(ring);
+      });
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 36), glossyIronMat);
+    beam.position.set(cx, 22.0, -1.0);
+    g.add(beam);
+  }
 
-  return g;
+  // Cool Hushed Interior Sanctuary Lights (Authentic Cooler Interior Tone)
+  const hallLight1 = new THREE.PointLight(0xaad6ff, 44, 46, 1.35);
+  hallLight1.position.set(0, 14.5, -10.0);
+  g.add(hallLight1);
+  const hallLight2 = new THREE.PointLight(0x88c4ff, 34, 38, 1.4);
+  hallLight2.position.set(0, 12.0, 6.0);
+  g.add(hallLight2);
+
+  const shaftMat = new THREE.MeshBasicMaterial({
+    color: 0xaad8ff,
+    transparent: true,
+    opacity: 0.045,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  [-8.0, 2.0].forEach(sz => {
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 5.2, 22, 16, 1, true), shaftMat);
+    beam.position.set(0, 11.5, sz);
+    beam.rotation.z = 0.28;
+    g.add(beam);
+  });
+
+  // --- E. COLOSSAL 21m CURVED 3-PANEL MONUMENT OF LIFE WALL (INSIDE THE GRAND HALL!) ---
+  for (let s = 0; s < 3; s++) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(24 - s * 1.4, 0.35, 7.5 - s * 1.2), glossyIronMat);
+    st.position.set(0, 0.45 + s * 0.35, -15.6 - s * 0.4);
+    st.receiveShadow = true;
+    g.add(st);
+  }
+
+  const monumentTex = buildMonumentOfLifeTexture([]);
+  const monumentWallMat = new THREE.MeshStandardMaterial({
+    map: monumentTex,
+    emissiveMap: monumentTex,
+    emissive: new THREE.Color(0xc8ecff),
+    emissiveIntensity: 0.82,
+    roughness: 0.22,
+    metalness: 0.72
+  });
+
+  const centerSlab = new THREE.Mesh(new THREE.BoxGeometry(11.8, 9.8, 0.65), monumentWallMat);
+  centerSlab.position.set(0, 6.4, -18.2);
+  g.add(centerSlab);
+  const centerFrame = new THREE.Mesh(new THREE.BoxGeometry(12.2, 10.2, 0.45), brassMat);
+  centerFrame.position.set(0, 6.4, -18.35);
+  g.add(centerFrame);
+
+  [-1, 1].forEach(side => {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(5.6, 8.8, 0.55), monumentWallMat);
+    wing.position.set(side * 8.4, 5.9, -16.8);
+    wing.rotation.y = -side * 0.42;
+    g.add(wing);
+    const wingFrame = new THREE.Mesh(new THREE.BoxGeometry(5.9, 9.1, 0.4), brassMat);
+    wingFrame.position.set(side * 8.45, 5.9, -16.92);
+    wingFrame.rotation.y = -side * 0.42;
+    g.add(wingFrame);
+  });
+
+  const floorLight = new THREE.PointLight(0x6ad4ff, 28, 24, 1.5);
+  floorLight.position.set(0, 4.5, -13.5);
+  g.add(floorLight);
+
+  return {
+    group: g,
+    monumentWallMat,
+    updateBuilders(builders) {
+      const freshTex = buildMonumentOfLifeTexture(builders);
+      if (monumentWallMat.map) monumentWallMat.map.dispose();
+      monumentWallMat.map = freshTex;
+      monumentWallMat.emissiveMap = freshTex;
+      monumentWallMat.needsUpdate = true;
+    }
+  };
 }
 
 /* =========================================================

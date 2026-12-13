@@ -764,7 +764,7 @@
   </div>
 
   <script type="module">
-    import { Floor001TownWorld } from './town-world.js?v=8';
+    import { Floor001TownWorld } from './town-world.js?v=9';
     import { runCanonLinkStart } from './link-start-sequence.js?v=8';
 
     const $ = (id) => document.getElementById(id);
@@ -814,7 +814,9 @@
       setZone(z) {
         const pill = $('zone-pill');
         pill.classList.toggle('plains', z === 'plains');
-        $('zone-label').textContent = z === 'plains' ? 'FIELD · 翡翠草原' : 'SAFE AREA · 起點之鎮';
+        $('zone-label').textContent = z === 'palace'
+          ? 'SANCTUARY · 黑鐵宮主殿'
+          : (z === 'plains' ? 'FIELD · 翡翠草原' : 'SAFE AREA · 起點之鎮');
       },
       updateCoords(x, z) {
         $('coords-text').textContent = `X ${x.toFixed(1)} · Z ${z.toFixed(1)}`;
