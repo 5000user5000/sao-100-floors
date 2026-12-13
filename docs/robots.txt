@@ -1,0 +1,32 @@
+# SAO 100 Floors — 2026 Open-Source SEO & AI Search Crawler Policy (saas-oss)
+User-agent: *
+Allow: /
+
+# Explicitly welcome 2026 AI Search & Citation Crawlers
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Content-Signal: ai-train=yes, search=yes, ai-input=yes
+
+Sitemap: https://waterdolphinkiller.github.io/sao-100-floors/sitemap.xml
