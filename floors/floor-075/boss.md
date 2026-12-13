@@ -147,3 +147,20 @@ human_curator: "@roblox01011"
 
 ### 傷害百分比校準【本計畫原創規格】
 - 以 Lv.95 / HP 19,199 為基準：鐮刀橫掃（damage_mult 2.6）未格擋約 35–45% HP；穹頂墜落（3.4）落點約 50–60%；尾擊（1.9）約 25–30%。格擋成功大幅減傷並開啟 Switch 窗口；正典「一擊致命」對應未格擋＋低 HP 或連續命中情境，不做無預警秒殺。
+
+## 深化 v3：Boss 傷害 %HP 參數塊（reference-pack-3 §6）【本計畫原創規格】
+
+> 分母＝同層合格裝備最大 HP（Lv.95 約 19,199），減傷前。四分之一層 Boss 依正典錨轉譯：鐮擊非坦 ≥100%、坦未格擋 70–100%、合擋分攤每人 30–50%（正典：一擊殺部分高階玩家、多人合擋一鐮）。telegraph 秒數與 enrage 正典查無，標設計參考。
+
+```yaml
+boss_damage_pct_hp:
+  denominator: "same-floor geared max HP (Lv.95 ≈ 19199), pre-mitigation"
+  auto_attack: {tank: 0.05-0.12, non_tank: 0.15-0.30}
+  scythe_sweep: {tank_unmitigated: 0.70-1.00, non_tank: ">=1.0", shared_block_each: 0.30-0.50}
+  ceiling_drop: {in_circle: 0.50-0.60, edge: 0.20-0.35}
+  tail_lash: {tank: 0.25-0.35, non_tank: 0.40-0.60}
+  raidwide: 0.25-0.40
+  mechanic_fail: 0.50-1.00
+  telegraph_s: {light: 0.3-0.6, heavy: 1.0-1.5, arena: 2.5-4.0, recovery: 0.5-1.0}
+  enrage: {type: soft, per_hp_bar: "+10-15% dmg/atk_speed"}  # 正典查無，設計參考
+```
