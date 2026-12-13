@@ -1231,10 +1231,10 @@ export class Floor001SliceGame {
         this.playerRig.armPivot.children.forEach(ch => {
           if (ch !== this.playerRig.weaponGroup) ch.visible = false;
         });
-        // Exact Kirito right-hand palm socket (-X = character's right, y = 49% of 1.74m)
-        this.playerRig.armPivot.position.set(-0.37, 0.85, 0.04);
+        // Exact Kirito right-hand palm socket (-X = character's right, snug inside fingers)
+        this.playerRig.armPivot.position.set(-0.32, 0.89, 0.05);
         this.playerRig.weaponGroup.position.set(0, 0, 0);
-        this.playerRig.weaponGroup.rotation.set(Math.PI * 0.36, 0, 0.24);
+        this.playerRig.weaponGroup.rotation.set(Math.PI * 0.34, 0, 0.18);
         this.playerRig.bladeBase.position.set(0, 0.08, 0);
         this.playerRig.bladeTip.position.set(0, 1.05, 0);
         this.playerRig.body.visible = false;
@@ -1248,7 +1248,7 @@ export class Floor001SliceGame {
             if (ch !== this.playerRig.bladeTip && ch !== this.playerRig.bladeBase) ch.visible = false;
           });
           // Center sword leather grip right inside Kirito's fingers
-          wRes.group.position.set(0, -0.18, 0);
+          wRes.group.position.set(0, -0.14, 0);
           this.playerRig.weaponGroup.add(wRes.group);
           this.playerRig.bladeMat = wRes.material;
         }
@@ -1290,19 +1290,19 @@ export class Floor001SliceGame {
           if (ch !== this.bossRig.axeGroup && ch !== this.bossRig.nodachiGroup) ch.visible = false;
         });
         // Exact Illfang clawed right-fist socket (-X = character's right)
-        this.bossRig.rightArm.position.set(-0.76, 1.18, 0.12);
+        this.bossRig.rightArm.position.set(-0.72, 1.24, 0.14);
         this.bossRig.axeGroup.position.set(0, 0, 0);
-        this.bossRig.axeGroup.rotation.set(0.28, Math.PI, -0.14);
+        this.bossRig.axeGroup.rotation.set(0.24, Math.PI, -0.12);
         this.bossRig.nodachiGroup.position.set(0, 0, 0);
-        this.bossRig.nodachiGroup.rotation.set(0.32, 0, -0.18);
+        this.bossRig.nodachiGroup.rotation.set(0.28, 0, -0.16);
 
         this.bossRig.root.add(this.bossRig.leftArm);
         this.bossRig.leftArm.children.forEach(ch => {
           if (ch !== this.bossRig.shield) ch.visible = false;
         });
         // Strap riveted round buckler flush onto Illfang's armored left forearm bracer
-        this.bossRig.leftArm.position.set(0.76, 1.32, 0.22);
-        this.bossRig.shield.position.set(0.06, 0.0, 0.12);
+        this.bossRig.leftArm.position.set(0.74, 1.32, 0.22);
+        this.bossRig.shield.position.set(0.05, 0.0, 0.10);
         this.bossRig.shield.rotation.set(0, 0.42, 0);
 
         this.bossRig.body.visible = false;
@@ -1312,7 +1312,7 @@ export class Floor001SliceGame {
         if (axeRes) {
           this.bossRig.axeGroup.children.forEach(ch => { ch.visible = false; });
           // Grip leather handle cleanly inside Illfang's fist (blade towering upright!)
-          axeRes.group.position.set(0, -0.58, 0);
+          axeRes.group.position.set(0, -0.52, 0);
           this.bossRig.axeGroup.add(axeRes.group);
         }
         const nodRes = await loadSmartGlb('weapon_nodachi.glb', { targetHeight: 2.55, role: 'weapon_nodachi' });
@@ -1881,7 +1881,7 @@ export class Floor001SliceGame {
       }
     } else if (b.state === 'windup') {
       b.yaw = Math.atan2(dx, dz);
-      this.bossRig.rightArm.rotation.set(-2.0, -0.7, 0.2);
+      this.bossRig.rightArm.rotation.set(-0.75, -0.35, 0.18);
       this.telegraphRing.position.set(b.x, 0.05, b.z);
       this.telegraphRing.scale.setScalar(b.attackType === 'slam' ? 1.45 : 1.0);
       this.telegraphRing.material.opacity = 0.35 + Math.sin(this.elapsedFight * 24) * 0.2;
@@ -1893,7 +1893,7 @@ export class Floor001SliceGame {
     } else if (b.state === 'strike') {
       this.telegraphRing.material.opacity = 0.0;
       const prog = 1 - Math.max(0, b.timer / 0.36);
-      this.bossRig.rightArm.rotation.set(-2.0 + prog * 3.4, -0.7 + prog * 1.9, 0.2);
+      this.bossRig.rightArm.rotation.set(-0.75 + prog * 2.15, -0.35 + prog * 1.15, 0.18);
       if (b.attackType === 'charge') {
         b.x += Math.sin(b.yaw) * (b.phase === 2 ? 15.5 : 12.0) * dt;
         b.z += Math.cos(b.yaw) * (b.phase === 2 ? 15.5 : 12.0) * dt;
