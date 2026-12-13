@@ -1,0 +1,88 @@
+# 全感官環境規格（Sensory Environment Spec）
+# 第 48 層：琳達斯（Lindarth）——運河水車城鎮
+# 考據註記：運河、水車、支援系商店、中世紀村鎮風為原作正典描寫；
+# 以下數值參數、水閘排程與淬火場地熱設定為本計畫原創規格，原作未描寫。
+floor: 48
+zone_id: "floor-048-lindarth"
+zone_name: "琳達斯主城與運河水車街區"
+human_curator: "@roblox01011"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.225
+
+climate:
+  base_temp_c:
+    day: 22.0
+    night: 14.0
+  humidity_percent: 62
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [1.5, 5.0]
+    gust_character: "沿運河水道吹入的涼風，帶河水與木炭氣味；水車葉片會把風切成有節奏的陣風"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.60
+    - state: "light_rain"
+      probability: 0.25
+    - state: "canal_mist"
+      probability: 0.15
+
+lighting:
+  sky_dome_ceiling_height_m: 340
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2900
+  night_ambient_source: "人工星幕與工匠街鍛爐餘光、運河兩岸的暖橘路燈倒影"
+  steel_castle_visibility: "上游水源林湖畔與城外緩丘高處，可見上層底盤的龐大陰影與外緣鋼鐵護欄（Act V 鋼鐵可見度約 35%）；城內以水車與石橋為視覺主體"
+
+sensory_details:
+  olfactory_scents:
+    - source: "運河河水"
+      intensity: 0.5
+      note: "清涼的水氣與曬熱石橋的味道，是全城的底味"
+    - source: "南區工匠街"
+      intensity: 0.7
+      note: "木炭、熱鋼與淬火蒸汽的金屬味，越靠近莉茲貝特武器店越濃"
+    - source: "北區織品街"
+      intensity: 0.4
+      note: "羊毛、皮革與染料的溫厚氣味"
+    - source: "麵包坊與廣場市集"
+      intensity: 0.6
+      note: "剛出爐麵包與香料，支援系商店街的生活氣息"
+    - source: "城東南淬火場（本計畫原創）"
+      intensity: 0.6
+      note: "地熱水池的礦物蒸汽與鋼材入水的焦香"
+  tactile_surfaces:
+    - material: "磨圓石板路"
+      friction: 0.68
+      temperature_feel: "正午微溫，運河邊的石板常年帶水氣偏涼"
+      footstep_feedback: "清脆但不尖銳，雨後略滑，石橋上帶空響"
+    - material: "運河石橋欄杆"
+      friction: 0.55
+      temperature_feel: "被無數手摸得光滑，晨間凝著露水"
+      footstep_feedback: "手扶時有水車傳來的細微震動"
+    - material: "緩丘草地"
+      friction: 0.80
+      temperature_feel: "柔軟帶彈性，河灘處混著細砂與河磨石"
+      footstep_feedback: "悶而安靜，與城內石板形成對比"
+  soundscape_layers:
+    ambient_bed: "運河流水與水車群吱呀轉動的合唱（每座水車音高略異）"
+    midground_events: ["南區鐵錘敲擊", "北區織機節奏", "磨坊磨石聲", "教堂整點鐘聲", "廣場市集人聲"]
+    spatial_acoustics: "運河兩岸有水面反射的明亮回聲；工匠街巷弄帶石牆短殘響；傳送門廣場開闊無明顯殘響"
+
+# 本計畫原創系統：水量排程（原作未描寫）
+water_schedule_system:
+  description: "運河水量每日三時段輪替南北區優先供水，影響工坊加工速度與訂單費用（價格帶內波動）"
+  periods:
+    - name: "晨水"
+      priority_district: "north"
+      note: "北區織機全速，南區風箱半速"
+    - name: "午水"
+      priority_district: "south"
+      note: "南區鍛造全速，訂劍的最佳時段"
+    - name: "暮水"
+      priority_district: "balanced"
+      note: "南北均衡，市集最熱鬧"
+  low_water_event: "低水位期間排程失效，觸發任務《南北水輪之爭》"
