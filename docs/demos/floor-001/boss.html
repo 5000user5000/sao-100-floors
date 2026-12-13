@@ -177,64 +177,94 @@
     }
     #hud-layer.visible { opacity: 1; }
 
-    /* Top-Left Player Winged SAO Gauge */
+    /* Top-Left ICONIC ANIME SAO TAPERED-STEP PLAYER HP BAR */
     .player-hud {
       position: absolute;
-      top: 26px;
-      left: 32px;
-      width: 300px;
+      top: 22px;
+      left: 26px;
+      width: 356px;
+      filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.52));
     }
-    .player-meta {
+    .sao-hp-shell {
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      margin-bottom: 7px;
+      align-items: center;
+      margin-bottom: 8px;
     }
-    .player-id {
+    .sao-hp-nameplate {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
+      height: 36px;
+      padding: 0 14px 0 10px;
+      background: linear-gradient(135deg, rgba(248, 250, 254, 0.24), rgba(148, 163, 184, 0.18));
+      border: 1.5px solid rgba(255, 255, 255, 0.62);
+      border-right: none;
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 8px) 100%, 0 100%, 0 10px);
+      backdrop-filter: blur(12px);
+    }
+    .sao-hp-crest {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      background: rgba(52, 224, 161, 0.22);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 10px;
+    }
+    .sao-hp-name {
       font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.16em;
-      color: var(--ivory);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #ffffff;
       text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
     }
-    .lv-tag {
-      font-size: 9.5px;
-      color: var(--brass);
-      padding: 1px 5px;
-      border: 1px solid var(--brass-dim);
-      letter-spacing: 0.1em;
+    .sao-hp-gauge-col {
+      flex: 1;
+      margin-left: -6px;
     }
-    .player-hp-readout {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-variant-numeric: tabular-nums;
-      color: var(--ivory-soft);
-      letter-spacing: 0.04em;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-    }
-
-    /* Authentic SAO Chamfered Slanted HP Bar with Delayed Ghost Drain */
     .sao-bar-shell {
       position: relative;
-      height: 11px;
-      padding: 2px;
-      background: linear-gradient(180deg, rgba(16, 19, 27, 0.82), rgba(9, 11, 16, 0.92));
-      border: 1px solid rgba(243, 239, 230, 0.24);
-      clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-      margin-bottom: 10px;
+      height: 20px;
+      padding: 3px 4px 3px 6px;
+      background: rgba(12, 18, 30, 0.72);
+      border-top: 1.5px solid rgba(255, 255, 255, 0.68);
+      border-bottom: 1.5px solid rgba(255, 255, 255, 0.42);
+      border-right: 1.5px solid rgba(255, 255, 255, 0.55);
+      clip-path: polygon(6px 0, 100% 0, calc(100% - 14px) 100%, 58% 100%, 52% 72%, 0 72%);
+      backdrop-filter: blur(10px);
     }
     .sao-bar-inner {
       position: relative;
       width: 100%;
       height: 100%;
-      background: rgba(255, 255, 255, 0.06);
-      clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+      background: rgba(255, 255, 255, 0.08);
+      clip-path: polygon(4px 0, 100% 0, calc(100% - 12px) 100%, 58% 100%, 52% 68%, 0 68%);
       overflow: hidden;
+    }
+    .sao-hp-subrow {
+      display: flex;
+      justify-content: flex-end;
+      align-items: baseline;
+      gap: 10px;
+      padding-right: 12px;
+      margin-top: -3px;
+      font-family: var(--font-mono);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+    }
+    .player-hp-readout {
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #f8fafc;
+      letter-spacing: 0.04em;
+    }
+    .lv-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #fde68a;
+      letter-spacing: 0.08em;
     }
     /* Threshold micro-ticks at 20% & 50% */
     .sao-bar-inner::before,
@@ -758,18 +788,19 @@
       justify-content: center;
       gap: 9px;
       padding: 12px 26px;
-      background: var(--ivory);
+      background: linear-gradient(135deg, rgba(250, 252, 255, 0.96), rgba(226, 232, 240, 0.9));
       color: #090b10;
-      border: 1px solid var(--ivory);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
       font-family: var(--font-serif);
       font-size: 13.5px;
       font-weight: 700;
       letter-spacing: 0.12em;
       cursor: pointer;
       text-decoration: none;
-      transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .btn-ivory:hover { background: #fff; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(243, 239, 230, 0.22); }
+    .btn-ivory:hover { background: linear-gradient(135deg, #ffd87d, #f5a623); border-color: #ffe4a3; transform: translateY(-2px); }
 
     .btn-brass {
       display: inline-flex;
@@ -777,18 +808,43 @@
       justify-content: center;
       gap: 8px;
       padding: 11px 20px;
-      background: transparent;
-      color: var(--brass);
-      border: 1px solid var(--brass-dim);
+      background: rgba(15, 20, 30, 0.65);
+      color: var(--ivory);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
       font-family: var(--font-serif);
       font-size: 13px;
       font-weight: 600;
       letter-spacing: 0.08em;
       cursor: pointer;
       text-decoration: none;
-      transition: background 0.2s, border-color 0.2s, color 0.2s;
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .btn-brass:hover { background: rgba(212, 180, 124, 0.12); border-color: var(--brass); color: var(--ivory); }
+    .btn-brass:hover { border-color: #f5a623; background: rgba(245, 166, 35, 0.22); }
+
+    /* Canon SAO Circular Orbs for Boss Top-Right Bar + VFX Canvas */
+    .sao-orb {
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(244, 248, 254, 0.14);
+      border: 1.5px solid rgba(255, 255, 255, 0.42);
+      color: #f8fafc;
+      cursor: pointer;
+      text-decoration: none;
+      backdrop-filter: blur(12px);
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sao-orb:hover {
+      background: linear-gradient(135deg, #ffd87d, #f5a623);
+      border-color: #fff2cc;
+      color: #0b0e14;
+      transform: scale(1.08);
+      box-shadow: 0 0 18px rgba(245, 166, 35, 0.55);
+    }
+    #sao-vfx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 95; pointer-events: none; }
+    .sao-cursor, .sao-sys-toast { display: none; }
 
     /* Victory / Defeat Layout */
     .reward-strip {
@@ -856,38 +912,44 @@
   <!-- 3D Projected Damage Numbers Layer -->
   <div id="damage-layer" aria-hidden="true"></div>
 
-  <!-- Top-Right Persistent Utilities -->
+  <!-- Top-Right Canon SAO Circular Medallion Orbs -->
   <div class="util-bar">
     <span class="timer-readout" id="hud-timer" hidden>00:00</span>
-    <button type="button" class="ghost-btn" id="btn-mute" aria-label="Toggle Audio">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+    <button type="button" class="sao-orb" id="btn-mute" aria-label="切換音效" title="切換音效">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
         <path id="audio-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.5a9.5 9.5 0 0 1 0 13"></path>
       </svg>
-      <span id="mute-label">AUDIO ON</span>
+      <span id="mute-label" hidden>AUDIO ON</span>
     </button>
-    <a class="ghost-btn" href="./">← 起點之鎮</a>
-    <a class="ghost-btn" href="../../">觀測塔</a>
+    <a class="sao-orb" href="./" aria-label="返回起點之鎮" title="返回起點之鎮">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    </a>
+    <a class="sao-orb" href="../../" aria-label="返回 100 層觀測塔" title="返回 100 層觀測塔">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 6v12H4V9l8-6z"/><path d="M9 21v-6h6v6"/></svg>
+    </a>
   </div>
 
   <!-- Live SAO Progressive NerveGear HUD -->
   <div id="hud-layer">
-    <!-- Top-Left Player Winged Status Gauge -->
+    <!-- Top-Left ICONIC ANIME SAO TAPERED-STEP HP BAR -->
     <div class="player-hud">
-      <div class="player-meta">
-        <span class="player-id">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#d4b47c" stroke-width="1.8" aria-hidden="true">
-            <path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>
-          </svg>
-          SWORDSMAN <span class="lv-tag">LV.04</span>
-        </span>
-        <span class="player-hp-readout" id="player-hp-text">1,000 / 1,000</span>
-      </div>
-
-      <div class="sao-bar-shell">
-        <div class="sao-bar-inner">
-          <div class="hp-ghost" id="player-hp-ghost"></div>
-          <div class="hp-live" id="player-hp-fill"></div>
+      <div class="sao-hp-shell">
+        <div class="sao-hp-nameplate">
+          <span class="sao-hp-crest" aria-hidden="true">⚔</span>
+          <span class="sao-hp-name">Kirito</span>
+        </div>
+        <div class="sao-hp-gauge-col">
+          <div class="sao-bar-shell">
+            <div class="sao-bar-inner">
+              <div class="hp-ghost" id="player-hp-ghost"></div>
+              <div class="hp-live" id="player-hp-fill"></div>
+            </div>
+          </div>
+          <div class="sao-hp-subrow">
+            <span class="player-hp-readout" id="player-hp-text">1,000 / 1,000</span>
+            <span class="lv-tag">LV: 4</span>
+          </div>
         </div>
       </div>
 
@@ -1067,6 +1129,9 @@
 
   <script type="module">
     import { Floor001SliceGame } from './game.js?v=15';
+    import { initSaoVfx } from '../../sao-vfx.js?v=3';
+
+    initSaoVfx();
 
     const $ = (id) => document.getElementById(id);
     const hudLayer = $('hud-layer');
