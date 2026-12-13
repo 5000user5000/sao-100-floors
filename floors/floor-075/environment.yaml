@@ -1,0 +1,66 @@
+# 第 75 層全感官環境規格（Floor 75 Sensory Environment Spec）
+# 考據說明：哥林尼亞的白石灰岩、神殿式建築、寬闊水道與競技場為原作正典；
+# 以下氣候、物理與五感參數原作未明，皆為本計畫原創規格，依 Act VII
+# 「前線決意與絕望試煉」基調（高空低壓、凜冽、血色暮光、鋼鐵可見度約 65%）制定。
+floor: 75
+zone_id: "floor-075-collinia"
+zone_name: "哥林尼亞與競技場廣場周邊"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 協助建立環境參數與五感規格，待人類逐字審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 84.5
+  air_density_kg_m3: 1.02
+
+climate:
+  base_temp_c:
+    day: 14.0
+    night: 4.0
+  humidity_percent: 46
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [3.0, 9.0]
+    gust_character: "高空冷風沿水道與競技場拱門被收束加速，穿過拱廊時發出低沉的石哨聲；廣場中央風勢最亂，旗幟與斗篷永遠朝不同方向，站久了耳朵會被風聲磨得發麻"
+  weather_cycle:
+    - state: "clear_cold"
+      probability: 0.55
+    - state: "high_altitude_mist"
+      probability: 0.20
+    - state: "blood_dusk_overcast"
+      probability: 0.15
+    - state: "light_rain"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 300
+  sunlight_kelvin_noon: 5400
+  sunset_kelvin: 2600
+  night_ambient_source: "水道兩側的石燈與競技場外牆的火盆暖光；人工星幕被上層底盤遮去大半，夜空只剩外緣一圈"
+  steel_castle_visibility: "約 65%（Act VII 基準）。上層底盤的鋼鐵陰影長期壓在神殿式屋頂上方；水道制水閘後方露出鉚接鋼柱與檢修梯，是羅馬石砌表皮下最直白的鋼鐵錨點；走到樓層外緣可見鋼鐵護欄與下方雲海"
+
+sensory_details:
+  olfactory_scents:
+    - source: "白石灰岩街道"
+      intensity: 0.5
+      note: "曬不熱的石灰與石粉味，雨後轉為潮濕的礦物氣息，混著水道的水腥"
+    - source: "競技場與廣場市集"
+      intensity: 0.7
+      note: "烤肉與熱湯的油香、皮革與金屬保養油的味道、擁擠人群的體溫氣息——喧鬧城市的證據"
+    - source: "迷宮區方向的台地風"
+      intensity: 0.3
+      note: "乾草、冷鐵與淡淡的骨粉味，風向轉西北時才聞得到，前線玩家聞到會下意識檢查裝備"
+  tactile_surfaces:
+    - material: "白石灰岩方磚"
+      friction: 0.68
+      temperature_feel: "正午也只是微溫，入夜迅速冰涼；水道邊的磚面常年潮濕微滑"
+      footstep_feedback: "清脆、帶短促石面回音；廣場中央腳步聲被人群聲吞沒，拱廊下則被放大"
+    - material: "競技場石階"
+      friction: 0.74
+      temperature_feel: "被無數靴底磨得光滑，坐下時涼意直接透進來"
+      footstep_feedback: "沉悶厚重，決鬥日數千人同時起立時整座石階都在震"
+  soundscape_layers:
+    ambient_bed: "水道的水聲是全城的底噪，混著廣場人聲、商販吆喝與遠處鍛造敲擊"
+    midground_events: ["競技場內的劍技光效嗡鳴與觀眾驚呼", "制水閘配重鏈條的金屬滑動聲", "傳送門啟動時的低頻共振"]
+    spatial_acoustics: "拱廊與水道橋下回音明顯，說話會被石牆送回來；競技場內聲音向上收束，廣場中央開闊無殘響——同一句話在三個地方是三種重量"
