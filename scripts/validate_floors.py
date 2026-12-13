@@ -6,6 +6,9 @@ Checks:
   2. Presence of README.md with YAML frontmatter and required keys
   3. Basic structure of environment.yaml when present
   4. Consistency of floors/INDEX.md covering all 100 floors
+  5. INDEX status/type enums, diameter values, and directory-link consistency
+  6. Frontmatter completeness (template keys), status enum, and value types
+  7. environment.yaml identity keys, floor match, and basic numeric ranges
 """
 
 from __future__ import annotations
@@ -19,8 +22,18 @@ FLOORS_DIR = ROOT / "floors"
 INDEX_FILE = FLOORS_DIR / "INDEX.md"
 
 FLOOR_DIR_PATTERN = re.compile(r"^floor-(\d{3})$")
-REQUIRED_FLOOR_KEYS = {"floor", "name_zh", "status", "biome"}
+# Keys from templates/floor-template.md; every merged floor already carries all of them.
+REQUIRED_FLOOR_KEYS = {
+    "floor", "name_zh", "name_en", "status", "floor_keeper", "canon_anchor",
+    "diameter_km", "recommended_level", "biome", "ai_assisted", "ai_role",
+}
+# Status enum documented in templates/floor-template.md.
+FLOOR_STATUSES = {"open", "claimed", "draft", "review", "complete"}
+# INDEX legend values (floors/INDEX.md 狀態圖例); 示範樣板 is floor-001's existing label.
+INDEX_STATUSES = {"⬜ 待認領", "🟡 建設中", "🟡 示範樣板", "🔵 審核中", "🟢 已完工"}
+INDEX_TYPES = {"⭐ 原著錨點", "✨ 自由原創"}
 REQUIRED_ENV_SECTIONS = {"physics:", "climate:", "lighting:", "sensory_details:"}
+REQUIRED_ENV_KEYS = {"floor", "zone_id", "zone_name", "human_curator", "ai_assisted"}
 
 
 def extract_frontmatter(text: str) -> dict[str, str]:
@@ -33,25 +46,69 @@ def extract_frontmatter(text: str) -> dict[str, str]:
         if not stripped or stripped.startswith("#") or ":" not in stripped:
             continue
         key, value = stripped.split(":", 1)
-        data[key.strip()] = value.strip().strip('"').strip("'")
+        value = value.strip()
+        if not value.startswith(('"', "'")) and " #" in value:
+            value = value.split(" #", 1)[0].strip()
+        data[key.strip()] = value.strip('"').strip("'")
     return data
 
 
-def validate_index() -> list[str]:
+def parse_index() -> tuple[dict[int, dict[str, str]], list[str]]:
+    """Parse INDEX table rows into {floor: {name, type, diameter, status, keeper, link}}."""
     errors: list[str] = []
     if not INDEX_FILE.exists():
-        return ["Missing floors/INDEX.md"]
+        return {}, ["Missing floors/INDEX.md"]
 
-    content = INDEX_FILE.read_text(encoding="utf-8")
-    found_floors = {int(m) for m in re.findall(r"^\|\s*(\d{3})\s*\|", content, re.MULTILINE)}
-    expected_floors = set(range(1, 101))
-    missing = sorted(expected_floors - found_floors)
+    rows: dict[int, dict[str, str]] = {}
+    for line in INDEX_FILE.read_text(encoding="utf-8").splitlines():
+        match = re.match(r"^\|\s*(\d{3})\s*\|(.*)\|\s*$", line)
+        if not match:
+            continue
+        floor_num = int(match.group(1))
+        cells = [c.strip() for c in match.group(2).split("|")]
+        if len(cells) != 6:
+            errors.append(f"floors/INDEX.md floor {floor_num:03d}: expected 6 columns, got {len(cells)}")
+            continue
+        if floor_num in rows:
+            errors.append(f"floors/INDEX.md has duplicate entry for floor {floor_num:03d}")
+            continue
+        name, floor_type, diameter, status, keeper, link = cells
+        rows[floor_num] = {
+            "name": name, "type": floor_type, "diameter": diameter,
+            "status": status, "keeper": keeper, "link": link,
+        }
+    return rows, errors
+
+
+def validate_index(rows: dict[int, dict[str, str]]) -> list[str]:
+    errors: list[str] = []
+    missing = sorted(set(range(1, 101)) - set(rows))
     if missing:
         errors.append(f"floors/INDEX.md is missing floor entries: {missing[:10]} (total {len(missing)})")
+    extra = sorted(set(rows) - set(range(1, 101)))
+    if extra:
+        errors.append(f"floors/INDEX.md has out-of-range floor entries: {extra}")
+
+    for floor_num, row in sorted(rows.items()):
+        label = f"floors/INDEX.md floor {floor_num:03d}"
+        if row["status"] not in INDEX_STATUSES:
+            errors.append(f"{label}: unknown status '{row['status']}' (expected one of {sorted(INDEX_STATUSES)})")
+        if row["type"] not in INDEX_TYPES:
+            errors.append(f"{label}: unknown type '{row['type']}' (expected one of {sorted(INDEX_TYPES)})")
+        if not row["name"]:
+            errors.append(f"{label}: empty name/theme cell")
+        diameter = re.fullmatch(r"(\d+(?:\.\d+)?) km", row["diameter"])
+        if not diameter or float(diameter.group(1)) <= 0:
+            errors.append(f"{label}: diameter '{row['diameter']}' is not a positive '<number> km' value")
+        if row["status"] != "⬜ 待認領" and row["keeper"] in {"", "—", "-"}:
+            errors.append(f"{label}: status '{row['status']}' but no floor keeper listed")
+        link = re.fullmatch(r"\[`floor-(\d{3})/`\]\(\./floor-(\d{3})/\)", row["link"])
+        if row["link"] not in {"—", "-"} and (not link or int(link.group(1)) != floor_num or link.group(1) != link.group(2)):
+            errors.append(f"{label}: directory link '{row['link']}' does not point to ./floor-{floor_num:03d}/")
     return errors
 
 
-def validate_floor_dirs() -> tuple[list[str], int]:
+def validate_floor_dirs(index_rows: dict[int, dict[str, str]]) -> tuple[list[str], int]:
     errors: list[str] = []
     valid_count = 0
 
@@ -80,37 +137,136 @@ def validate_floor_dirs() -> tuple[list[str], int]:
             continue
 
         frontmatter = extract_frontmatter(readme.read_text(encoding="utf-8"))
+        rel_readme = readme.relative_to(ROOT)
         missing_keys = sorted(REQUIRED_FLOOR_KEYS - set(frontmatter.keys()))
         if missing_keys:
+            errors.append(f"{rel_readme} missing required frontmatter keys: {', '.join(missing_keys)}")
+        empty_keys = sorted(k for k in REQUIRED_FLOOR_KEYS & set(frontmatter) if not frontmatter[k])
+        if empty_keys:
+            errors.append(f"{rel_readme} frontmatter keys must not be empty: {', '.join(empty_keys)}")
+        if frontmatter.get("floor") not in (None, str(floor_num)):
             errors.append(
-                f"{readme.relative_to(ROOT)} missing required frontmatter keys: {', '.join(missing_keys)}"
-            )
-        elif frontmatter.get("floor") != str(floor_num):
-            errors.append(
-                f"{readme.relative_to(ROOT)} frontmatter floor={frontmatter.get('floor')} "
+                f"{rel_readme} frontmatter floor={frontmatter.get('floor')} "
                 f"does not match directory {entry.name}"
             )
+        if "status" in frontmatter and frontmatter["status"] not in FLOOR_STATUSES:
+            errors.append(
+                f"{rel_readme} status '{frontmatter['status']}' not in {sorted(FLOOR_STATUSES)}"
+            )
+        for bool_key in ("canon_anchor", "ai_assisted"):
+            if bool_key in frontmatter and frontmatter[bool_key] not in {"true", "false"}:
+                errors.append(f"{rel_readme} {bool_key} must be true/false, got '{frontmatter[bool_key]}'")
+        diameter_km = frontmatter.get("diameter_km", "")
+        if diameter_km:
+            try:
+                if float(diameter_km) <= 0:
+                    raise ValueError
+            except ValueError:
+                errors.append(f"{rel_readme} diameter_km must be a positive number, got '{diameter_km}'")
+        level = frontmatter.get("recommended_level", "")
+        level_match = re.fullmatch(r"(\d+)\s*-\s*(\d+)", level)
+        if level and (not level_match or int(level_match.group(1)) > int(level_match.group(2))):
+            errors.append(f"{rel_readme} recommended_level '{level}' is not a '<low>-<high>' range")
+
+        # Directory <-> INDEX consistency.
+        row = index_rows.get(floor_num)
+        if row is not None:
+            if row["link"] in {"—", "-"}:
+                errors.append(
+                    f"floors/INDEX.md floor {floor_num:03d} has no directory link "
+                    f"but {entry.relative_to(ROOT)}/ exists"
+                )
+            if row["status"] == "⬜ 待認領":
+                errors.append(
+                    f"floors/INDEX.md floor {floor_num:03d} is still 待認領 "
+                    f"but {entry.relative_to(ROOT)}/ exists"
+                )
+            index_diameter = re.fullmatch(r"(\d+(?:\.\d+)?) km", row["diameter"])
+            if index_diameter and diameter_km:
+                try:
+                    if abs(float(index_diameter.group(1)) - float(diameter_km)) > 0.001:
+                        errors.append(
+                            f"{rel_readme} diameter_km={diameter_km} disagrees with "
+                            f"floors/INDEX.md '{row['diameter']}'"
+                        )
+                except ValueError:
+                    pass  # already reported above
 
         env_file = entry / "environment.yaml"
         if env_file.exists():
             env_text = env_file.read_text(encoding="utf-8")
+            rel_env = env_file.relative_to(ROOT)
             missing_sections = sorted(
                 section for section in REQUIRED_ENV_SECTIONS if section not in env_text
             )
             if missing_sections:
+                errors.append(f"{rel_env} missing sensory sections: {', '.join(missing_sections)}")
+
+            # Top-level identity keys (zero-dependency: column-0 'key:' lines only).
+            top_level: dict[str, str] = {}
+            for line in env_text.splitlines():
+                key_match = re.match(r"^([a-z_]+):\s*(.*)$", line)
+                if key_match:
+                    value = key_match.group(2).strip()
+                    if not value.startswith(('"', "'")) and " #" in value:
+                        value = value.split(" #", 1)[0].strip()
+                    top_level[key_match.group(1)] = value.strip('"').strip("'")
+            missing_env_keys = sorted(REQUIRED_ENV_KEYS - set(top_level))
+            if missing_env_keys:
+                errors.append(f"{rel_env} missing top-level keys: {', '.join(missing_env_keys)}")
+            empty_env_keys = sorted(k for k in REQUIRED_ENV_KEYS & set(top_level) if not top_level[k])
+            if empty_env_keys:
+                errors.append(f"{rel_env} top-level keys must not be empty: {', '.join(empty_env_keys)}")
+            if top_level.get("floor") not in (None, str(floor_num)):
                 errors.append(
-                    f"{env_file.relative_to(ROOT)} missing sensory sections: {', '.join(missing_sections)}"
+                    f"{rel_env} floor={top_level.get('floor')} does not match directory {entry.name}"
                 )
+            zone_id = top_level.get("zone_id", "")
+            if zone_id and not zone_id.startswith(f"floor-{floor_num:03d}-"):
+                errors.append(f"{rel_env} zone_id '{zone_id}' should start with 'floor-{floor_num:03d}-'")
+            if top_level.get("ai_assisted") not in (None, "true", "false"):
+                errors.append(f"{rel_env} ai_assisted must be true/false, got '{top_level['ai_assisted']}'")
+
+            # Basic numeric ranges, wherever these keys appear.
+            for humidity in re.findall(r"^\s*humidity_percent:\s*(-?\d+(?:\.\d+)?)", env_text, re.MULTILINE):
+                if not 0 <= float(humidity) <= 100:
+                    errors.append(f"{rel_env} humidity_percent {humidity} out of range 0-100")
+            probabilities = [
+                float(v) for v in re.findall(r"^\s*probability:\s*(-?\d+(?:\.\d+)?)", env_text, re.MULTILINE)
+            ]
+            for probability in probabilities:
+                if not 0 <= probability <= 1:
+                    errors.append(f"{rel_env} probability {probability} out of range 0-1")
+            # weather_cycle probabilities should describe a full distribution.
+            # (?:\n|$) so a final line without a trailing newline is still captured.
+            cycle = re.search(
+                r"^  weather_cycle:\n((?:    .*(?:\n|$)|      .*(?:\n|$))+)", env_text, re.MULTILINE
+            )
+            if cycle:
+                cycle_probs = [
+                    float(v) for v in re.findall(r"probability:\s*(-?\d+(?:\.\d+)?)", cycle.group(1))
+                ]
+                if cycle_probs and abs(sum(cycle_probs) - 1.0) > 0.01:
+                    errors.append(
+                        f"{rel_env} weather_cycle probabilities sum to {sum(cycle_probs):.2f}, expected ~1.00"
+                    )
 
         valid_count += 1
+
+    for floor_num, row in sorted(index_rows.items()):
+        if row["link"] not in {"—", "-"} and not (FLOORS_DIR / f"floor-{floor_num:03d}").is_dir():
+            errors.append(
+                f"floors/INDEX.md floor {floor_num:03d} links to ./floor-{floor_num:03d}/ "
+                "but that directory does not exist"
+            )
 
     return errors, valid_count
 
 
 def main() -> int:
-    errors: list[str] = []
-    errors.extend(validate_index())
-    dir_errors, valid_count = validate_floor_dirs()
+    index_rows, errors = parse_index()
+    errors.extend(validate_index(index_rows))
+    dir_errors, valid_count = validate_floor_dirs(index_rows)
     errors.extend(dir_errors)
 
     if errors:
