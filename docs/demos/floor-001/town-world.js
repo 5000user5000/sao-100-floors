@@ -17,7 +17,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { TownAudioEngine } from './town-audio.js';
+import { TownAudioEngine } from './town-audio.js?v=2';
 import { loadSmartGlb } from './glb-rig-loader.js?v=14';
 import {
   createTownPBRMaterials,
@@ -29,7 +29,7 @@ import {
   buildStonePlanterAndBench,
   buildMossyBoulder,
   makePetalFlowerTexture
-} from './town-assets.js?v=9';
+} from './town-assets.js?v=10';
 
 const WEAPONS = {
   sword: { id: 'sword', name: '新手單手直劍', bladeLen: 1.18, bladeCol: 0xdbe4ef, width: 0.068 },
@@ -324,6 +324,9 @@ export class Floor001TownWorld {
     this._buildVolumetricRaysAndParticles();
     this._buildTeleportBeam();
     this._buildPlayerAndNpcs();
+    this._buildLivingLaunchDayPlaza();
+    this._initEpisode1ArrivalAtmosphere();
+    this._buildKayabaWarningAvatar();
     this._bindInputs();
     // Defer heavy .glb meshopt decode + CPU auto-skinning slightly so Frame 1 & LINK START respond instantly (<16ms)!
     setTimeout(() => this._tryLoadPlayerGlb(), 180);
@@ -1449,6 +1452,13 @@ export class Floor001TownWorld {
     this.playerRig = buildSwordsmanRig(0x171a22, 0xd8b878, this.weaponKey, 0x151822);
     this.playerRig.root.position.set(0, 0.16, 0);
     this.playerRig.root.rotation.y = Math.PI;
+    // Soft contact shadow directly under Kirito's boots so he feels grounded on marble & stone
+    if (this.mats.contactShadowMat) {
+      const pShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), this.mats.contactShadowMat);
+      pShadow.rotation.x = -Math.PI / 2;
+      pShadow.position.y = 0.03;
+      this.playerRig.root.add(pShadow);
+    }
     this.scene.add(this.playerRig.root);
 
     const cursorGeo = new THREE.OctahedronGeometry(0.18, 0);
@@ -1507,6 +1517,142 @@ export class Floor001TownWorld {
         x: n.x, y: 1.8, z: n.z, radius: 3.4, prompt: n.prompt, type: 'npc'
       });
     });
+  }
+
+  /* =========================================================
+   * 9. EPISODE 1 LIVING PLAZA (20 LAUNCH-DAY PLAYERS + GREEN CURSORS)
+   *    & TOWERING KAYABA AKIHIKO GAME MASTER AVATAR FOR WARNING MODE!
+   * ========================================================= */
+  _buildLivingLaunchDayPlaza() {
+    // 2022.11.06 13:00 JST — Fellow SAO players gathering around Teleport Plaza, Fountain & Tudor Shops!
+    const spots = [
+      // Left-side pairs admiring the Black Iron Palace & chatting near Tudor awnings
+      [-9.2, -14.2, -2.5, 0x264166], [-7.8, -13.6, -1.2, 0x7c2b3b],
+      [-14.2, -8.5, 1.4, 0x2d543e], [-13.4, -7.2, 2.2, 0x3b3352],
+      [-13.8, 1.2, 1.1, 0x5c4632], [-12.6, 2.6, 2.5, 0x1f3a52],
+      [-10.4, 14.5, 0.6, 0x6e3139], [-8.9, 15.2, -0.7, 0x324f40],
+      // Right-side adventurers near Blacksmith & East Plaza
+      [8.8, -14.8, 2.6, 0x2a455e], [10.3, -13.9, 1.8, 0x633642],
+      [14.2, -9.2, -1.6, 0x2f4d3b], [13.5, -7.6, -2.4, 0x453b57],
+      [13.6, -1.2, -1.3, 0x543c2a], [11.2, 13.8, -0.8, 0x243b55],
+      [9.6, 15.0, 0.5, 0x78323d],
+      // Fountain-side onlookers & South Gate vanguard
+      [-5.2, 16.4, 0.4, 0x2b4e5c], [5.4, 16.2, -0.5, 0x4c3a54],
+      [-7.8, 20.5, 0.3, 0x3a5234], [8.2, 20.8, -0.6, 0x5c362e],
+      [-6.8, -20.5, -2.9, 0x27364a]
+    ];
+
+    const legGeo = new THREE.CylinderGeometry(0.062, 0.052, 0.74, 7);
+    const torsoGeo = new THREE.CylinderGeometry(0.21, 0.17, 0.60, 10);
+    const skirtGeo = new THREE.CylinderGeometry(0.18, 0.36, 0.62, 10, 1, true);
+    const headGeo = new THREE.SphereGeometry(0.135, 10, 10);
+    const hairGeo = new THREE.SphereGeometry(0.148, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.64);
+    const cursorGeo = new THREE.OctahedronGeometry(0.115, 0);
+    const shadowGeo = new THREE.PlaneGeometry(1.15, 1.15);
+
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x1d2029, roughness: 0.65 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0d6c2, roughness: 0.6 });
+    const cursorMat = new THREE.MeshBasicMaterial({ color: 0x34e0a1, transparent: true, opacity: 0.86 });
+    const hairCols = [0x1c1e28, 0x4b2e1e, 0x8b4c26, 0x283652, 0x6b2834, 0x9c7b4a];
+
+    this._plazaCrowd = [];
+    spots.forEach(([x, z, yaw, coatHex], idx) => {
+      const grp = new THREE.Group();
+      grp.position.set(x, 0.04, z);
+      grp.rotation.y = yaw;
+
+      const coatMat = new THREE.MeshStandardMaterial({ color: coatHex, roughness: 0.62, metalness: 0.14 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: hairCols[idx % hairCols.length], roughness: 0.68 });
+
+      const body = new THREE.Group();
+      const lLeg = new THREE.Mesh(legGeo, bootMat); lLeg.position.set(-0.1, 0.37, 0);
+      const rLeg = new THREE.Mesh(legGeo, bootMat); rLeg.position.set(0.1, 0.37, 0);
+      const torso = new THREE.Mesh(torsoGeo, coatMat); torso.position.y = 1.04; torso.castShadow = true;
+      const skirt = new THREE.Mesh(skirtGeo, coatMat); skirt.position.y = 0.56;
+      const head = new THREE.Mesh(headGeo, skinMat); head.position.y = 1.48;
+      const hair = new THREE.Mesh(hairGeo, hairMat); hair.position.set(0, 1.51, -0.015);
+      body.add(lLeg, rLeg, torso, skirt, head, hair);
+      grp.add(body);
+
+      if (this.mats.contactShadowMat) {
+        const sh = new THREE.Mesh(shadowGeo, this.mats.contactShadowMat);
+        sh.rotation.x = -Math.PI / 2;
+        sh.position.y = 0.025;
+        grp.add(sh);
+      }
+
+      const cur = new THREE.Mesh(cursorGeo, cursorMat);
+      cur.position.set(0, 1.98, 0);
+      grp.add(cur);
+
+      this.scene.add(grp);
+      this._plazaCrowd.push({
+        grp, body, cur,
+        baseYaw: yaw,
+        phase: idx * 0.91 + Math.random() * 2.0
+      });
+    });
+  }
+
+  _buildKayabaWarningAvatar() {
+    // ICONIC SAO EPISODE 1 GAME MASTER KAYABA AKIHIKO — 26m Towering Crimson-Robed Hologram over Black Iron Palace!
+    const g = new THREE.Group();
+    g.position.set(0, 44, -46);
+    g.visible = false;
+
+    const cloakMat = new THREE.MeshStandardMaterial({
+      color: 0x7a0818,
+      emissive: new THREE.Color(0x9b0d20),
+      emissiveIntensity: 0.72,
+      roughness: 0.42,
+      metalness: 0.25,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide
+    });
+    const goldTrimMat = new THREE.MeshBasicMaterial({ color: 0xffd278, transparent: true, opacity: 0.9 });
+    const voidFaceMat = new THREE.MeshBasicMaterial({ color: 0x050204 });
+
+    // Sweeping colossal crimson robe silhouette (flowing downward toward the palace dome)
+    const robe = new THREE.Mesh(new THREE.ConeGeometry(8.6, 25, 20, 1, true), cloakMat);
+    robe.position.y = 0;
+    g.add(robe);
+
+    // Broad regal shoulders & raised outstretched Game Master sleeves
+    const shoulders = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 5.2, 4.5, 16), cloakMat);
+    shoulders.position.y = 11.4;
+    g.add(shoulders);
+    [-1, 1].forEach(side => {
+      const sleeve = new THREE.Mesh(new THREE.ConeGeometry(2.3, 11.5, 12, 1, true), cloakMat);
+      sleeve.position.set(side * 6.8, 10.6, 1.6);
+      sleeve.rotation.z = side * 1.15;
+      sleeve.rotation.x = 0.25;
+      g.add(sleeve);
+    });
+
+    // Deep pointed hooded cowl concealing face in shadow
+    const hood = new THREE.Mesh(new THREE.ConeGeometry(3.3, 6.2, 16), cloakMat);
+    hood.position.set(0, 15.8, 0.3);
+    g.add(hood);
+    const faceVoid = new THREE.Mesh(new THREE.SphereGeometry(1.75, 14, 12), voidFaceMat);
+    faceVoid.position.set(0, 14.4, 1.15);
+    g.add(faceVoid);
+
+    // Glowing Cardinal System Hex Halo Ring behind Kayaba
+    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(11.5, 0.22, 8, 6), goldTrimMat);
+    haloRing.position.set(0, 13.5, -2.5);
+    g.add(haloRing);
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.12, 8, 36), new THREE.MeshBasicMaterial({ color: 0xff3b54, transparent: true, opacity: 0.8 }));
+    innerRing.position.set(0, 13.5, -2.2);
+    g.add(innerRing);
+
+    const crimsonAura = new THREE.PointLight(0xff2240, 120, 95, 1.3);
+    crimsonAura.position.set(0, 12, 8);
+    g.add(crimsonAura);
+
+    this.scene.add(g);
+    this.kayabaGroup = g;
+    this.kayabaHalo = haloRing;
   }
 
   async _tryLoadPlayerGlb() {
@@ -1576,8 +1722,6 @@ export class Floor001TownWorld {
         rpDisplay.group.rotation.set(Math.PI * 0.48, 0.6, -0.15);
         this.scene.add(rpDisplay.group);
       }
-      // Build Canon Episode 1 ambient launch-day arrival pillars & circling white doves!
-      this._initEpisode1ArrivalAtmosphere();
     }
   }
 
@@ -1657,15 +1801,16 @@ export class Floor001TownWorld {
 
     this.hud.playHyperTunnel(() => {
       this.mode = 'explore';
-      this.arrivalCamTimer = 2.4;
+      this.arrivalCamTimer = 3.2;
       this.teleportBeamAlpha = 1.9;
       if (this._arrivalBeams) {
         this._arrivalBeams.forEach(b => { b.life = -b.delay; });
       }
-      // Start camera low behind Kirito looking up through the cyan materialization beam!
-      this.camera.position.set(this.player.x + 1.4, this.player.y + 1.05, this.player.z + 3.8);
-      this.camera.lookAt(this.player.x, this.player.y + 2.6, this.player.z - 12);
+      // Canon Episode 1 Opening "Scale Shock" Shot: start low behind Kirito looking UP at Black Iron Palace & Floor 002 sky!
+      this.camera.position.set(this.player.x + 1.5, this.player.y + 1.0, this.player.z + 4.4);
+      this.camera.lookAt(this.player.x, this.player.y + 13.5, this.player.z - 28);
       this.audio.playTeleportArrive();
+      this.audio.playCathedralBell?.(false);
       this.audio.startAmbience();
       this.hud.onEnterWorld();
       this.hud.showZoneBanner('SAFE AREA · 起點之鎮 轉移門廣場', '2022.11.06 13:00 JST // 10,000 PLAYERS ARRIVING');
@@ -1735,8 +1880,18 @@ export class Floor001TownWorld {
     this.sunLight.intensity = p.dirIntensity;
     this.sunLight.position.copy(p.sunDir).multiplyScalar(110);
 
-    if (key === 'warning' && this.mode === 'explore') {
-      this.hud.showZoneBanner('SYSTEM ANNOUNCEMENT · 紅蓮警告', '「這雖然是遊戲，但可不是鬧著玩的。」— 茅場晶彥');
+    if (this.kayabaGroup) {
+      this.kayabaGroup.visible = (key === 'warning');
+    }
+
+    if (key === 'warning') {
+      try {
+        this.audio.init();
+        this.audio.playCathedralBell?.(true);
+      } catch {}
+      if (this.mode === 'explore') {
+        this.hud.showZoneBanner('SYSTEM ANNOUNCEMENT · 紅蓮警告', '「這雖然是遊戲，但可不是鬧著玩的。」— 茅場晶彥');
+      }
     }
   }
 
@@ -1903,12 +2058,13 @@ export class Floor001TownWorld {
 
     if (this.arrivalCamTimer > 0 && mag < 0.01 && !this.isDragging) {
       this.arrivalCamTimer = Math.max(0, this.arrivalCamTimer - dt);
-      const ease = 1.0 - Math.pow(this.arrivalCamTimer / 2.4, 2);
-      const sweepX = p.x + Math.sin(this.camYaw) * (3.8 + ease * (this.camDist - 3.8)) + (1 - ease) * 1.1;
-      const sweepY = p.y + 1.08 + ease * (0.95 + Math.sin(this.camPitch) * this.camDist);
-      const sweepZ = p.z + Math.cos(this.camYaw) * (3.8 + ease * (this.camDist - 3.8));
-      this.camera.position.lerp(new THREE.Vector3(sweepX, sweepY, sweepZ), Math.min(1, dt * 4.5));
-      this.camera.lookAt(p.x, p.y + 1.75 + (1 - ease) * 1.8, p.z - (1 - ease) * 8);
+      const ease = 1.0 - Math.pow(this.arrivalCamTimer / 3.2, 2.2);
+      const sweepX = p.x + Math.sin(this.camYaw) * (4.4 + ease * (this.camDist - 4.4)) + (1 - ease) * 1.4;
+      const sweepY = p.y + 1.02 + ease * (0.98 + Math.sin(this.camPitch) * this.camDist);
+      const sweepZ = p.z + Math.cos(this.camYaw) * (4.4 + ease * (this.camDist - 4.4));
+      this.camera.position.lerp(new THREE.Vector3(sweepX, sweepY, sweepZ), Math.min(1, dt * 3.8));
+      // Smoothly sweeps gaze DOWN from Overhead Floor 002 & Black Iron Palace Spire to Kirito's shoulder!
+      this.camera.lookAt(p.x, p.y + 1.85 + (1 - ease) * 12.2, p.z - (1 - ease) * 26);
     } else {
       this.arrivalCamTimer = 0;
       const camX = p.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
@@ -1977,12 +2133,30 @@ export class Floor001TownWorld {
       }
     }
 
+    // Animate 20 Launch-Day Plaza Adventurers (subtle breathing, chatting turns & green SAO Color Cursors)
+    if (this._plazaCrowd) {
+      for (const p of this._plazaCrowd) {
+        p.body.scale.y = 1.0 + Math.sin(t * 2.1 + p.phase) * 0.016;
+        p.grp.rotation.y = p.baseYaw + Math.sin(t * 0.65 + p.phase) * 0.14;
+        p.cur.rotation.y = t * 1.9 + p.phase;
+        p.cur.position.y = 1.98 + Math.sin(t * 2.8 + p.phase) * 0.06;
+      }
+    }
+
+    // Animate Episode 1 Towering Crimson Game Master Kayaba Akihiko (when WARNING sky is active!)
+    if (this.kayabaGroup && this.kayabaGroup.visible) {
+      this.kayabaGroup.position.y = 44 + Math.sin(t * 1.1) * 1.15;
+      if (this.kayabaHalo) this.kayabaHalo.rotation.z = t * 0.28;
+    }
+
     if (this.mode === 'orbit') {
-      // Hero Episode 1 Establishing Shot: sweeps across Teleport Plaza looking up at the Black Iron Palace,
-      // Tudor medieval houses, Caustics Fountain, Azure Teleport Beam & Cloud-Veiled Floor 002 Sky!
-      const sway = Math.sin(t * 0.20) * 10.5;
-      this.camera.position.set(sway, 5.4 + Math.sin(t * 0.16) * 0.8, 17.5);
-      this.camera.lookAt(0, 9.5, -24);
+      // Hero Episode 1 First-Impression Cinema Establishing Shot:
+      // Low sweeping plaza vantage framing Teleport Seal, Living Players, 3D Sculpted Black Iron Palace Spire,
+      // Soaring White Doves & Cloud-Veiled Overhead Floor 002 Steel Continent!
+      const sway = Math.sin(t * 0.18) * 9.8;
+      const dolly = Math.cos(t * 0.14) * 1.8;
+      this.camera.position.set(sway, 3.8 + Math.sin(t * 0.15) * 0.55, 20.2 + dolly);
+      this.camera.lookAt(0, 14.8, -28);
     } else if (this.mode === 'explore') {
       this._updateExplore(dt);
     }

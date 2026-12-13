@@ -155,6 +155,35 @@ export class TownAudioEngine {
     });
   }
 
+  /**
+   * Canon Episode 1 Town of Beginnings Cathedral Bell synthesis (inharmonic bronze partials!)
+   * omen = false -> sunlit distant chime on arrival; omen = true -> deep Episode 1 Kayaba toll!
+   */
+  playCathedralBell(omen = false) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const base = omen ? 98.0 : 293.66; // Deep G2 omen toll vs sunlit D4 town bell
+    const partials = [
+      { mult: 1.0,  amp: omen ? 0.14 : 0.075, dur: omen ? 4.8 : 3.2 },
+      { mult: 2.0,  amp: omen ? 0.09 : 0.050, dur: omen ? 3.8 : 2.6 },
+      { mult: 2.4,  amp: omen ? 0.065 : 0.032, dur: omen ? 3.1 : 2.0 },
+      { mult: 3.0,  amp: omen ? 0.045 : 0.022, dur: omen ? 2.4 : 1.5 },
+      { mult: 4.18, amp: omen ? 0.030 : 0.015, dur: omen ? 1.8 : 1.1 }
+    ];
+    partials.forEach(p => {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(base * p.mult, t);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0008, t);
+      g.gain.linearRampToValueAtTime(p.amp, t + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0004, t + p.dur);
+      osc.connect(g).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + p.dur + 0.05);
+    });
+  }
+
   startAmbience() {
     this.init();
     if (this.running || !this.ctx) return;
