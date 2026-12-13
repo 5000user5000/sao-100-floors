@@ -15,7 +15,9 @@ ai_assisted: true
 
 ## 0. 考據說明（先讀）
 
-- **考據（遊戲《虛空斷章》Hollow Fragment，非正典平行時間線）**：第 99 層沒有迷宮區、沒有雜兵，是純 Boss 連戰——5 隻 Boss 連續戰鬥，中途自動傳送、無法休息，依序為 **Radiance Rebirth**（蟻獅型）、**Blazing Rebirth**（騎士型）、**Death Rebirth**（骷髏型）、**Chaos Rebirth**（龍型）、最終 **Rulers of Deities / Rulers of Hades**（雙刀聖騎士型）；每隻 3 條長血條；最終 LA 獎勵 **Sleipnir Ring**（HIT+5、爆發槽充能提升、移動速度提升、DEF 下降）。
+> **五連戰總耐久 11 條（2+2+2+2+3）**——前四隻各 2 條、最終 Boss 3 條，合計對齊 Act X 幕帶 10–12 條；勿把單隻 2–3 條誤讀為低於幕帶。【本計畫原創換算】
+
+- **考據（遊戲《虛空斷章》Hollow Fragment，非正典平行時間線）**：第 99 層為純 Boss 連戰（多 Boss 連續戰鬥、僅末 Boss 計 LA），末 Boss 獎盃名 **Rulers of Hades / Lords of Hell**，最終 LA **Sleipnir Ring**（移動速度加成、代價防禦；名稱借北歐神話奧丁八足馬）。**逐隻 Boss 正式名/型態公開攻略查無完整權威列表（第二輪深挖 2026-12-14）**：本文件沿用的 Radiance／Blazing／Death／Chaos Rebirth 與 Rulers of Deities 等名標「待複核」，附實機/日文攻略來源前不作 HF 權威考據；五戰結構為本計畫依連戰考據的原創編排。
 - **原作正典**：第 99 層在小說主線中**未被描寫**，不存在正典 Boss。本文件不宣稱以下任何內容為原作設定。
 - **本計畫原創**：每隻 Boss 的具體招式、前搖、場地機關與應對解法，均為本計畫依 SAO 戰鬥文法（劍技硬直、Switch、彈反、結晶無效化）設計的原創機制，逐節標註。
 - **血條換算**：原遊戲每隻 3 條「長血條」屬該作系統；本計畫 Act X 基準為單 Boss 10–12 條血（[`systems/progression-curve.yaml`](../../systems/progression-curve.yaml)）。本層以**連戰總耐久**對齊基準：五隻合計約 11 條標準血條的總耐久（前四隻各約 2 條、最終 Boss 約 3 條），frontmatter `hp_bars: 11` 指總耐久換算值，**不是**原作或原遊戲的設定。
@@ -80,7 +82,7 @@ ai_assisted: true
 
 ## 6. 最終戰：Rulers of Deities / Rulers of Hades（雙刀聖騎士型）
 
-- **考據**：名稱（Rulers of Deities，別名 Rulers of Hades）、最終 Boss、雙刀聖騎士型態、LA 獎勵 Sleipnir Ring。
+- **考據**：末 Boss 獎盃名 Rulers of Hades／Lords of Hell、LA Sleipnir Ring；「Rulers of Deities」名與雙刀聖騎士型態待複核。
 - **登場（原創演出）**：前四戰的喧囂在傳送光中驟然抽空。競技場只剩風聲與一聲鐘鳴——雙刀聖騎士立於白石階梯頂端，背後是彩繪玻璃天穹與紅玉宮的紅光。它不咆哮，只是把雙刀緩緩交叉，如同行禮。
 - **機制（本計畫原創）**：五連戰的總考驗——雙刀高速連段要求雙人交錯 Switch 與精準彈反；半血後進入「雙刀解放」階段，連段節奏改變（情報差殺機：照搬前半段節奏彈反會被假動作騙開）；最後一條血時風壓機關停止，戰鬥回歸最純粹的劍技對決。
 
@@ -100,5 +102,15 @@ ai_assisted: true
 ## 8. 掉落物與 LA 獎勵
 
 - **常規掉落**（本計畫原創，依 Act X 素材階梯）：紅玉宮星核金屬碎片、終極純鋼錠、大量柯爾（Col）。
-- **Last Attack Bonus**：**Sleipnir Ring**——HIT+5、爆發槽充能提升、移動速度提升、DEF 下降。屬性為原遊戲設定；在本計畫數值系統中的換算由維護者核定，不在此編造。
+- **Last Attack Bonus**：**Sleipnir Ring**——移動速度加成、代價防禦（攻略查證）；舊稿 HIT+5 等細項待複核。在本計畫數值系統中的換算由維護者核定，不在此編造。
 - 擊敗最終 Boss 後約 2 小時，通往第 100 層紅玉宮的轉移門開啟（正典規則）。
+
+## 9. 深化數值與幀數據（v2.0）【本計畫原創】
+
+完整機器可讀表見 [`design-spec.yaml`](./design-spec.yaml) 的 `boss_rush` 段。摘要：
+
+- **HP 校準**：標準血條 12,000,000 HP；Radiance／Blazing／Death／Chaos 各 2 條（24,000,000）、Rulers of Deities 3 條（36,000,000），總耐久 11 條對齊 Act X 10–12 基準。目標總時長 55–75 分鐘，無休息、結晶無效、封閉。
+- **階段**：每隻依模板三階段 100–60%／60–25%／25–0% 切換行為（第三戰假死重組、最終戰雙刀解放為 25% 情報差點）。
+- **幀數據**：16 招全表含 startup/active/recovery（60fps）、telegraph 秒數、hitbox 形狀、傷害（以 Lv130 HP 百分比）、應對。秒殺級招式（巨顎咬合 0.9s、蓄力斬 1.2s、俯衝 1.1s、落地碾壓 1.2s、逆袈裟 1.4s、衝鋒 0.9s）前搖一律 ≥0.8s；快速連段單段傷害 ≤16% HP 且有 Switch 窗口。
+- **風壓機關**：週期 38–52 秒、推力 6.5 m/s、鐘聲預警 3 秒（修鐘後 5 秒）；最終戰最後一條血風壓停止。
+- **仇恨/Switch**：坦組 Switch 輪替承接，Party Switch 約 3 秒；AI 夥伴於玩家硬直或 HP<50% 自動 Switch（見 design-spec behavior_trees）。

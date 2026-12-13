@@ -1,6 +1,6 @@
 # 第 99 層全感官環境規格（Floor 99 Sensory Environment Spec）
 # 感官核心（本計畫原創）：風、鐘、靜。外環強風與鐘聲，內環近乎無聲。
-# 考據錨點：主城 Town of Endings（終焉之鎮，虛空斷章）；無迷宮、中央為 Boss 五連戰競技場。
+# 考據錨點：Boss 連戰（虛空斷章，99 層無獨立主城，76-100 層據點為 Arc Sofia）；終焉之鎮為本計畫原創。
 floor: 99
 zone_id: "floor-099-town-of-endings"
 zone_name: "終焉之鎮與天頂之門"
@@ -39,7 +39,7 @@ lighting:
 # 多區域感官規格（本計畫原創分區；主城名與連戰結構為考據）
 zones:
   - zone_id: "floor-099-town-of-endings"
-    zone_name: "終焉之鎮（Town of Endings）主城與門前驛"
+    zone_name: "終焉之鎮（Town of Endings，本計畫原創）主城與門前驛"
     wind_speed_m_s_range: [2.0, 6.0]
     ambient_temp_c: 14.0
     dominant_sounds: ["鍛造間打鐵聲", "補給所人聲", "風向帶輕響", "遠處鐘塔混響"]
@@ -101,3 +101,29 @@ sensory_details:
       - "終焉之鎮鍛造間規律打鐵聲與補給所人聲"
       - "競技場方向偶爾傳來的巨型機關轉動與鎖鏈拖曳聲（連戰場地切換）"
     spatial_acoustics: "外環聲音被強風撕扯、方向感模糊；內環與刻名迴廊吸音極強，說話聲近得像耳語；競技場為巨大圓形石室，鐘聲與劍擊帶莊嚴長殘響，最終戰最後一條血時鐘聲全停、只剩劍聲"
+
+# --- v2.0 深化：引擎欄位【本計畫原創】 ---
+sub_zones:
+  - {zone_id: "floor-099-town-of-endings", zone_tag: "safe_zone", center_m: [0, 2, 400], radius_m: 95}
+  - {zone_id: "floor-099-windbell-tower", zone_tag: "field", center_m: [-430, 18, 80], radius_m: 26}
+  - {zone_id: "floor-099-quiet-areas", zone_tag: "safe_zone", center_m: [270, 5, 115], radius_m: 70}
+  - {zone_id: "floor-099-boss-arena", zone_tag: "anti_crystal_zone", center_m: [0, 14, 0], radius_m: 60}
+mist_system:
+  cloud_sea_surge_visibility_m: [60, 180]
+  clear_visibility_m: 1200
+spatial_acoustics_rt60_s:
+  letter_room: 0.7
+  supply_shop: 1.1
+  hall_of_names: 2.8
+  boss_arena: 3.6
+  stillwind_court: 0.5
+wind_pulse:
+  period_s: [38, 52]
+  warning_s: 3
+  warning_s_bells_repaired: 5
+  push_force_m_s: 6.5
+tech:
+  renderer: "Three.js WebGPURenderer + TSL (fallback WebGL2)"
+  physics: "Rapier3D WASM; friction from tactile_surfaces"
+  audio: "Web Audio HRTF; rt60 from spatial_acoustics_rt60_s"
+  budgets: {draw_calls_max: 120, target_fps: 60}

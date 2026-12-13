@@ -58,3 +58,17 @@ human_curator: "@roblox01011"
 - 分支 C（拒絕）不寫入旗標，改寫入空位狀態；補寫後才成立，旗標語意不變。
 - **合規獎勵**：15,000 Col（Act X 物價階梯內的生活支線報酬）、賽門的熱湯 ×3（料理，食用後短時間耐力消耗降低，不超模）。無裝備、無素材獎勵——這一層的信不該用裝備標價。
 - **跨層伏筆**：信的收信樓層由玩家指定，天然成為跨層長線《未完名冊》（本計畫原創）的接力點：F099 是送行節點，信件往下送的路線可由下層層主接力寫「收到信的那一天」；本任務只負責把信封上牆，不替任何下層定稿。賽門登記簿的最後一頁同樣留白，與主線名冊的留白呼應。
+
+## 5. 深化狀態機（v2.0，引擎可載入）【本計畫原創】
+
+```yaml
+quest_state_machine:
+  quest_id: "quest-f099-letter-to-floor1"
+  states: [unavailable, available, active, ready_to_turn_in, completed]
+  recoverable_states: [declined_recoverable, failed_recoverable]
+  stages: [rules, write_or_decline, seal_and_mount]
+  flags_set: [flag_f099_letter_left]
+  persistence: "階段與分支選擇寫入 save-schema world_flags；離區/登出/存讀檔不重置"
+  anti_softlock: "關鍵物品不可出售、可補發；關鍵 NPC 缺席時由同區 NPC 代收交付；每 Guard 皆有 recovery 路徑"
+  branch_consequences: "即時（資源/人力）+ 延遲（連戰配額/預警秒數）+ 持久（NPC 對話/場景狀態）三層，見 design-spec.yaml quests 段"
+```

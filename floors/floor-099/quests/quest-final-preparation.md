@@ -27,7 +27,7 @@ human_curator: "@roblox01011"
 ## 考據與原創分層（必讀）
 
 - ****主線於第 75 層結束，第 76–100 層原作未描寫；本世界無魔法，戰鬥靠劍技（Sword Skills）與 Switch 配合，守層 Boss 有 LA（Last Attack）獎勵。第 74 層起 Boss 房內結晶無效化，第 75 層起 Boss 房封閉、無法撤退；守層 Boss 擊敗後約 2 小時，下一層轉移門開啟。以上規則是本任務一切配置決策的前提。
-- ****該作第 99 層主城為 Town of Endings（終焉之鎮），無迷宮、無雜兵，純 Boss 五連戰（Radiance／Blazing／Death／Chaos Rebirth，終戰 Rulers of Deities），中途自動傳送、無法休息，最終 LA 為 Sleipnir Ring；劇情事件 Floor 99「Asuna's Worry」在艾基爾的店觸發。**本任務僅呼應該事件「決戰前夜的擔憂」這一情感母題，是本計畫原創改編：發生地點、登場人物與對話皆為原創，不得視為原作或該作的劇情重現。**Sleipnir Ring 為該作獎勵，本計畫不發放、不複刻。
+- ****該作 76–100 層唯一城鎮據點為 76 層 Arc Sofia，99 層無獨立主城、為純 Boss 連戰（逐隻正式名查無權威列表，沿用名待複核），最終 LA 為 Sleipnir Ring（移動速度加成、代價防禦）。**本任務僅呼應該事件「決戰前夜的擔憂」這一情感母題，是本計畫原創改編：發生地點、登場人物與對話皆為原創，不得視為原作或該作的劇情重現。**Sleipnir Ring 為該作獎勵，本計畫不發放、不複刻。
 - ****門前驛、聽風鐘塔、刻名迴廊、靜風庭院、老門房賽門（Simon）、補給商米菈（Mira）、鐘塔守望者風見（Kazami）、「風、鐘、靜」感官核心，以及本任務的五連戰準備流程與全部旗標，均為本計畫原創（v0.1 已合併設定之延伸）。
 
 ## 1. 劇情核心與情感張力（Synopsis & Stakes）
@@ -70,3 +70,17 @@ human_curator: "@roblox01011"
 - `flag_f099_roster_locked: true`——48 人名冊與輪替定案；連戰中倒下者的位置依名冊順序遞補（無場外替補，呼應 Boss 房封閉的正典規則）。
 - **合規獎勵**：30,000 Col（攻略基金，Act X 物價階梯內）、高階回復藥水 ×10（藥水而非結晶，因 Boss 房結晶無效化為正典規則）、終末純鋼碎片 ×3（Act X 素材階梯「紅玉隕金／終末純鋼」之下位碎片，不發放紅玉宮星核金屬整錠，不越階）。無裝備獎勵；LA 獎勵屬守層 Boss 戰本身，不在此發放。
 - **跨層伏筆**：名冊的最後一頁留白，賽門說那是「給第 100 層的人寫的」。跨層長線《未完名冊》（本計畫原創）在 F099 為送行節點：歷層結識的 NPC 與生活玩家匯聚門前驛送行，名冊在此由「未完」走向「待續」；F100 紅玉宮層主可接力決定名冊最終如何收尾，本任務不替他層定稿。
+
+## 5. 深化狀態機（v2.0，引擎可載入）【本計畫原創】
+
+```yaml
+quest_state_machine:
+  quest_id: "quest-f099-final-preparation"
+  states: [unavailable, available, active, ready_to_turn_in, completed]
+  recoverable_states: [declined_recoverable, failed_recoverable]
+  stages: [briefing, supply_decision, roster_decision, warning_decision, sign_roster]
+  flags_set: [flag_f099_raid_prepared, flag_f099_supply_plan_chosen, flag_f099_roster_locked]
+  persistence: "階段與分支選擇寫入 save-schema world_flags；離區/登出/存讀檔不重置"
+  anti_softlock: "關鍵物品不可出售、可補發；關鍵 NPC 缺席時由同區 NPC 代收交付；每 Guard 皆有 recovery 路徑"
+  branch_consequences: "即時（資源/人力）+ 延遲（連戰配額/預警秒數）+ 持久（NPC 對話/場景狀態）三層，見 design-spec.yaml quests 段"
+```

@@ -87,3 +87,10 @@ persona:
       price_col: 0
       note: "登記免費，維修費由鍛造間收取"
 ```
+
+## 5. 深化數值（v2.0）【本計畫原創】
+
+- **NPC 五類歸屬**：merchant_smith_tailor（商人）（CORE_MECHANICS_SPEC）。
+- **人格數值**（warmth / patience / directness / humor，0–1）：0.78 / 0.62 / 0.88 / 0.71。
+- **作息座標表**：05:30 盤點熬湯 → 11:00 配給諮詢 → 17:00 熱飯尖峰 → 22:00 留燈溫湯（limited）。完整時間/座標/服務狀態/priority 見 [`../design-spec.yaml`](../design-spec.yaml) 的 `npcs.schedules` 段；行為優先級：生命危險 > 任務事件 > 玩家互動 > 警戒 > 作息 > idle。
+- **知識分級**：known（親歷職責）／believed／rumored（酒館傳聞須明言傳聞）／unknown（100 層內容一律 unknown，不劇透）。

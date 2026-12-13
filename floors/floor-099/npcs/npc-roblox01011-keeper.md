@@ -74,3 +74,10 @@ persona:
       price_col: 0
       note: "常駐玩家的自願協助，不收費"
 ```
+
+## 5. 深化數值（v2.0）【本計畫原創】
+
+- **NPC 五類歸屬**：被困玩家（is_ai_npc=false）；AI 夥伴行為樹僅作引擎模板（CORE_MECHANICS_SPEC）。
+- **人格數值**（warmth / patience / directness / humor，0–1）：待層主補完（佔位不代填）。
+- **作息座標表**：06:00 送行廣場接待 → 12:00 輪替協助盤點/登記/聽鐘 → 18:00 刻名迴廊陪刻名。完整時間/座標/服務狀態/priority 見 [`../design-spec.yaml`](../design-spec.yaml) 的 `npcs.schedules` 段；行為優先級：生命危險 > 任務事件 > 玩家互動 > 警戒 > 作息 > idle。
+- **知識分級**：known（親歷職責）／believed／rumored（酒館傳聞須明言傳聞）／unknown（100 層內容一律 unknown，不劇透）。
