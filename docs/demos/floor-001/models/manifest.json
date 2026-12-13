@@ -1,0 +1,4 @@
+{
+  "note": "List any Tripo3D / Meshy .glb files you drop into this folder so the Floor 001 engine hot-swaps them with zero 404 console warnings.",
+  "enabled": []
+}
