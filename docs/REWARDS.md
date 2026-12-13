@@ -17,9 +17,18 @@
 
 ---
 
-## 2. 🪪 專屬「SAO 玩家狀態卡（SVG）」—— 可貼到你的 GitHub 主頁！
+## 2. 🪪 四階稀有度「SAO 玩家狀態卡（SVG）」—— 自動進階升級！
 
-任何合併過 PR 的玩家，系統都會在 PR 合併後 **30 秒內全自動生成** 一張 **NerveGear 風格動態視覺狀態卡（SVG）** 並直接推送到你的 PR 評論區！也可以直接複製下方 Markdown 貼到**你自己的 GitHub Profile README** 裡展示：
+任何合併過 PR 的玩家，系統都會在 PR 合併後 **30 秒內全自動生成** 對應稀有度的 **NerveGear 狀態卡（SVG）** 並直接推送到你的 PR 評論區！卡片會隨著你的貢獻自動原地進階升級：
+
+| 卡面稀有度 | 視覺外觀 | 獲得條件 |
+| :--- | :--- | :--- |
+| **👑 創世建築師尊享卡（Founder）** | 曜石黑鐵 × 雙層香檳真金雕花框 × 紅玉深緋徽印 × 浮游城暗紋 | 計畫創始人專屬（全服唯一） |
+| **🏆 LA 終結者鎏金卡（Gold Tier）** | 暗金鍛造雙線框 × 鎏金星芒徽章與金色進度條 | 拿下任意樓層 `🟢 已完工` 的最後一擊（Last Attack Bonus） |
+| **🏰 開拓層主星銀青卡（Silver-Cyan）** | 星穹深藍 × 銀青金屬角標框 × 專屬樓層徽章（`F002 KEEPER`） | 認領並建出任意樓層的層主 |
+| **⚔️ 前線拓荒鍛鐵卡（Iron Tier）** | 冷峻鍛鐵銀灰框（未來認領樓層或拿下 LA 後**自動進階換卡面**！） | 合併首個 PR（劇本、翻譯、Boss、配樂或程式碼皆可） |
+
+直接複製下方 Markdown 貼到**你自己的 GitHub Profile README** 裡展示：
 
 ```markdown
 [![SAO 100 Floors Player Card](https://waterdolphinkiller.github.io/sao-100-floors/cards/你的GitHub帳號.svg)](https://waterdolphinkiller.github.io/sao-100-floors/)
