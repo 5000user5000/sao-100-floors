@@ -21,9 +21,20 @@ const COPY = {
     btnView: (n) => `檢視第 ${n} 層檔案 ↗`,
     btnClaim: (n) => `認領第 ${n} 層成為層主 ↗`,
     btnPolicy: '設定修改規則',
+    btnPlay: '🎮 Link Start · 複製 AI 試玩提示詞',
+    btnPlayCopied: '✓ 已複製！貼給 AI 即可潛行試玩',
     claimTitle: (pad, name) => `[Floor Claim] 認領第 ${pad} 層：${name}`,
     statusText: (s, raw) => raw,
-    cardAlt: (h) => `SAO 100 Floors 建造者 @${h} 狀態卡`
+    cardAlt: (h) => `SAO 100 Floors 建造者 @${h} 狀態卡`,
+    playPrompt: (f, pad) => [
+      `【SYSTEM: LINK START — SAO 100 Floors 第 ${f.floor} 層沉浸模擬】`,
+      `你現在是艾恩葛朗特世界模擬引擎（GM），請嚴格遵守無魔法、重物理與五感回饋的設定，帶領我進入第 ${f.floor} 層「${f.name}」（層主：${f.keeper || '社群共創'}）。`,
+      `請參考以下開源規格檔：`,
+      `- 樓層總覽：https://raw.githubusercontent.com/waterdolphinkiller/sao-100-floors/main/floors/floor-${pad}/README.md`,
+      `- 全感官環境：https://raw.githubusercontent.com/waterdolphinkiller/sao-100-floors/main/floors/floor-${pad}/environment.yaml`,
+      `- 守層 Boss：https://raw.githubusercontent.com/waterdolphinkiller/sao-100-floors/main/floors/floor-${pad}/boss.md`,
+      `要求：每個場景都要寫出風向、氣溫、氣味、地面觸感與聲景；戰鬥嚴守劍技硬直與 Switch 戰術。現在讓我踏出轉移門，開始冒險！`
+    ].join('\n')
   },
   en: {
     floorTitle: (f) => `Floor ${f.floor}: ${f.name}`,
@@ -41,9 +52,20 @@ const COPY = {
     btnView: (n) => `Inspect Floor ${n} Specs ↗`,
     btnClaim: (n) => `Claim Floor ${n} ↗`,
     btnPolicy: 'Lore Edit Policy',
+    btnPlay: '🎮 Link Start · Copy AI Play Prompt',
+    btnPlayCopied: '✓ Copied! Paste into any AI to play',
     claimTitle: (pad, name) => `[Floor Claim] Claim Floor ${pad}: ${name}`,
     statusText: (s) => ({ complete: 'Complete', review: 'In Review', draft: 'In Progress', open: 'Open' }[s] || 'Open'),
-    cardAlt: (h) => `SAO 100 Floors Builder Card for @${h}`
+    cardAlt: (h) => `SAO 100 Floors Builder Card for @${h}`,
+    playPrompt: (f, pad) => [
+      `[SYSTEM: LINK START — SAO 100 Floors Immersive Simulation · Floor ${f.floor}]`,
+      `Act as the Aincrad World Simulation Engine (GM) for Floor ${f.floor}: "${f.name}" (Keeper: ${f.keeper || 'Community'}).`,
+      `Strictly follow the magic-free, sensory-first open-source specifications:`,
+      `- Floor Overview: https://raw.githubusercontent.com/waterdolphinkiller/sao-100-floors/main/floors/floor-${pad}/README.md`,
+      `- Sensory Physics: https://raw.githubusercontent.com/waterdolphinkiller/sao-100-floors/main/floors/floor-${pad}/environment.yaml`,
+      `- Floor Boss: https://raw.githubusercontent.com/waterdolphinkiller/sao-100-floors/main/floors/floor-${pad}/boss.md`,
+      `Describe real wind, temperature, scents, surface texture, and soundscapes every turn; enforce Sword Skill delay and Switch tactics in combat. Begin as I step through the Teleport Gate!`
+    ].join('\n')
   }
 };
 
@@ -110,12 +132,27 @@ function selectFloor(f, scrollToAtlas = false) {
   const actions = [];
   if (f.folder) {
     actions.push(`<a class="btn-ivory" href="${REPO_URL}/tree/main/floors/${f.folder}" target="_blank" rel="noopener">${T.btnView(f.floor)}</a>`);
+    actions.push(`<button type="button" class="btn-brass" id="btn-link-start" style="cursor:pointer;">${T.btnPlay}</button>`);
   } else {
     const title = encodeURIComponent(T.claimTitle(pad, f.name));
     actions.push(`<a class="btn-ivory" href="${REPO_URL}/issues/new?template=floor-claim.yml&title=${title}" target="_blank" rel="noopener">${T.btnClaim(f.floor)}</a>`);
+    actions.push(`<a class="btn-brass" href="${REPO_URL}/blob/main/lore/CONFLICT_AND_EDIT_POLICY.md" target="_blank" rel="noopener">${T.btnPolicy}</a>`);
   }
-  actions.push(`<a class="btn-brass" href="${REPO_URL}/blob/main/lore/CONFLICT_AND_EDIT_POLICY.md" target="_blank" rel="noopener">${T.btnPolicy}</a>`);
-  document.getElementById('d-actions').innerHTML = actions.join('');
+  const actionsEl = document.getElementById('d-actions');
+  actionsEl.innerHTML = actions.join('');
+
+  const playBtn = document.getElementById('btn-link-start');
+  if (playBtn) {
+    playBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(T.playPrompt(f, pad));
+        playBtn.textContent = T.btnPlayCopied;
+        setTimeout(() => { playBtn.textContent = T.btnPlay; }, 2600);
+      } catch {
+        window.open(`${REPO_URL}/blob/main/PLAY_WITH_AI.md`, '_blank', 'noopener');
+      }
+    });
+  }
 
   if (highlight3DFloor) highlight3DFloor(f.floor);
   if (scrollToAtlas) {

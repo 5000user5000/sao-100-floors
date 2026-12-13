@@ -29,9 +29,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Sync 100-floor data and player cards
+      - name: Sync 100-floor data, Monument of Builders, and SVG Player Cards
         run: |
           python scripts/build_site_data.py
+          python scripts/sync_builders.py
           python scripts/generate_player_cards.py
 
       - name: Setup Pages

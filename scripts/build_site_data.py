@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Parses floors/INDEX.md and docs/builders.json into docs/floors-data.json
-so the GitHub Pages interactive 100-floor Aincrad tower stays automatically
-in sync with every merged Pull Request.
+Parses floors/INDEX.md AND scans every floors/floor-XXX/ directory directly so
+any merged floor automatically illuminates on the 100-Floor Observatory even if
+the contributor forgot to update floors/INDEX.md.
 """
 
 from __future__ import annotations
@@ -12,26 +12,43 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INDEX_FILE = ROOT / "floors" / "INDEX.md"
+FLOORS_DIR = ROOT / "floors"
+INDEX_FILE = FLOORS_DIR / "INDEX.md"
 OUT_FILE = ROOT / "docs" / "floors-data.json"
 
 ROW_RE = re.compile(
     r"^\|\s*(\d{3})\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*([\d.]+)\s*km\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|$"
 )
+FLOOR_DIR_RE = re.compile(r"^floor-(\d{3})$")
 
 
 def classify_status(raw: str) -> str:
-    if "🟢" in raw or "Complete" in raw or "已完工" in raw:
+    low = raw.lower()
+    if "🟢" in raw or "complete" in low or "已完工" in raw:
         return "complete"
-    if "🔵" in raw or "Review" in raw or "審核" in raw or "审核" in raw:
+    if "🔵" in raw or "review" in low or "審核" in raw or "审核" in raw:
         return "review"
-    if "🟡" in raw or "Draft" in raw or "建設" in raw or "示範" in raw:
+    if "🟡" in raw or "draft" in low or "建設" in raw or "示範" in raw or "claimed" in low:
         return "draft"
     return "open"
 
 
-def parse_index() -> list[dict]:
-    floors: list[dict] = []
+def extract_frontmatter(text: str) -> dict[str, str]:
+    match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.DOTALL)
+    if not match:
+        return {}
+    data: dict[str, str] = {}
+    for line in match.group(1).splitlines():
+        s = line.strip()
+        if not s or s.startswith("#") or ":" not in s:
+            continue
+        k, v = s.split(":", 1)
+        data[k.strip()] = v.strip().strip('"').strip("'")
+    return data
+
+
+def parse_index() -> dict[int, dict]:
+    floors: dict[int, dict] = {}
     for line in INDEX_FILE.read_text(encoding="utf-8").splitlines():
         m = ROW_RE.match(line.strip())
         if not m:
@@ -47,27 +64,82 @@ def parse_index() -> list[dict]:
         dir_match = re.search(r"\(\./(floor-\d{3})/\)", dir_raw)
         folder = dir_match.group(1) if dir_match else None
 
-        floors.append(
-            {
-                "floor": num,
-                "name": name,
-                "canon_anchor": ("⭐" in kind_raw or "原著" in kind_raw),
-                "diameter_km": diameter,
-                "status": classify_status(status_raw),
-                "status_label": status_raw,
-                "keeper": "" if keeper in ("—", "-") else keeper,
-                "folder": folder,
-            }
-        )
-    floors.sort(key=lambda x: x["floor"])
+        floors[num] = {
+            "floor": num,
+            "name": name,
+            "canon_anchor": ("⭐" in kind_raw or "原著" in kind_raw),
+            "diameter_km": diameter,
+            "status": classify_status(status_raw),
+            "status_label": status_raw,
+            "keeper": "" if keeper in ("—", "-") else keeper,
+            "folder": folder,
+            "biome": "",
+            "recommended_level": "",
+            "modules": {
+                "map": False,
+                "boss": False,
+                "env": False,
+                "audio": False,
+            },
+        }
     return floors
+
+
+def enrich_from_floor_dirs(floors: dict[int, dict]) -> None:
+    if not FLOORS_DIR.exists():
+        return
+    for entry in sorted(FLOORS_DIR.iterdir()):
+        if not entry.is_dir():
+            continue
+        m = FLOOR_DIR_RE.match(entry.name)
+        if not m:
+            continue
+        num = int(m.group(1))
+        if num not in floors:
+            continue
+
+        rec = floors[num]
+        rec["folder"] = entry.name
+
+        readme = entry / "README.md"
+        has_boss = (entry / "boss.md").exists()
+        has_env = (entry / "environment.yaml").exists()
+        has_audio = (entry / "audio.md").exists()
+
+        rec["modules"] = {
+            "map": readme.exists(),
+            "boss": has_boss,
+            "env": has_env,
+            "audio": has_audio,
+        }
+
+        if readme.exists():
+            fm = extract_frontmatter(readme.read_text(encoding="utf-8"))
+            if fm.get("biome"):
+                rec["biome"] = fm["biome"]
+            if fm.get("recommended_level"):
+                rec["recommended_level"] = fm["recommended_level"]
+            if fm.get("floor_keeper") and not rec["keeper"]:
+                rec["keeper"] = fm["floor_keeper"]
+            fm_status = classify_status(fm.get("status", "draft"))
+            # Any existing floor directory is at least illuminated as draft
+            if rec["status"] == "open":
+                rec["status"] = "draft" if fm_status == "open" else fm_status
+                rec["status_label"] = {
+                    "complete": "🟢 已完工",
+                    "review": "🔵 審核中",
+                    "draft": "🟡 建設中",
+                }.get(rec["status"], "🟡 建設中")
 
 
 def main() -> int:
     floors = parse_index()
+    enrich_from_floor_dirs(floors)
+    ordered = [floors[k] for k in sorted(floors.keys())]
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    OUT_FILE.write_text(json.dumps(floors, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Wrote {len(floors)} floors to {OUT_FILE.relative_to(ROOT)}")
+    OUT_FILE.write_text(json.dumps(ordered, ensure_ascii=False, indent=2), encoding="utf-8")
+    lit = sum(1 for f in ordered if f["status"] != "open")
+    print(f"Wrote {len(ordered)} floors ({lit} illuminated) to {OUT_FILE.relative_to(ROOT)}")
     return 0
 
 

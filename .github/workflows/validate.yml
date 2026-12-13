@@ -22,4 +22,5 @@ jobs:
         run: |
           python scripts/validate_floors.py
           python scripts/build_site_data.py
+          python scripts/sync_builders.py
           python scripts/generate_player_cards.py
