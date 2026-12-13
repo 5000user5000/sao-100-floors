@@ -64,3 +64,17 @@ human_curator: "@roblox01011"
 - **核心配器**：走音的音樂盒、遠處鈴聲、低音銅管；斧刃拖雪聲混入打擊組
 - **動態變奏**：Boss 出現前只有音樂盒與雪聲；戰鬥中華爾滋節奏逐漸崩壞；擊敗後音樂盒獨奏十秒，然後停下——那十秒的沉默就是還魂聖晶石的真相。不播放勝利旋律。
 - **AI / 編曲參考 Prompt**：`Twisted Christmas waltz in a snowy forest, detuned music box, distant bells, low brass, giant axe dragging through snow, melody collapses during battle, ten seconds of solo music box then silence after victory, 72 BPM, C minor`
+
+## 6. 引擎聲景規格（Engine Audio Spec）【本計畫原創深化】
+
+| 層 | 內容 | 觸發 / 參數 |
+| :--- | :--- | :--- |
+| ambient_bed | 密歇市集／森林枝葉水滴 | sub_zone 切換交叉淡化 2 s |
+| warp_telegraph | 樹根摩擦聲 | 換位前 3000 ms，與 boss.md warp_telegraph_ms 同步 |
+| boss_telegraph | 木棒拖地、葫蘆壺聲變急、斧刃拖雪 | 對應各招 pre_motion_ms 起點 |
+| hitstop | 頓幀＋火星＋金屬音 | hitstop_ms 30–70，依幀表 |
+| hp_warning | 心跳＋低通 | HP <20% 猩紅段（CORE_MECHANICS_SPEC） |
+| crystal_voice | 結晶語音指令聲波 | 發聲暴露座標（戰術風險，CORE_MECHANICS_SPEC §6） |
+
+- 實作：WebAudio 分層混音，sub_zone 綁定 environment.yaml soundscape_layers；森林吸音以低通＋混響衰減模擬，聲音距離低估為設計意圖。
+- 授權：全部原創規格，CC BY-SA 4.0；禁止官方 OST。

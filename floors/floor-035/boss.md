@@ -78,3 +78,82 @@ Boss 房是圓形樹冠競技場：地面由八塊扇形木質平台拼成，平
 - 招式補完（原創）：巨斧橫掃（斧刃拖雪聲為前搖）、禮物袋投擲（落地爆開成雪霧、遮蔽視線）、樅樹震落積雪（範圍提示圈）。無魔法，皆為物理攻擊。
 - 掉落：還魂聖晶石為劇情唯一道具，本計畫活動不重複發放正典唯一物；原創活動獎勵改為紀念型飾品與古森琥珀樹脂，避免把正典悲劇變成可農場的復活道具。
 - 設計意圖：讓玩家親身體會桐人那一夜的落差——拚命打贏之後，發現希望只有十秒。
+
+---
+
+## 第三部：幀數據與狀態機規格【本計畫原創深化，Tier 2】
+
+> 依 CORE_MECHANICS_SPEC §3：招式採 Frame Data JSON＋統一動畫狀態機（Charge → Active → Recovery），Rapier3D Swept Capsule 碰撞，TSL 光軌同步 hitstop。Boss 招式前搖（pre_motion）皆 ≥800 ms，符合平衡紅線；玩家劍技幀表供 Mixamo 骨架重定向。
+
+### Boss 招式幀數據（巴魯加，原創）
+
+```json
+{
+  "boss_id": "boss-floor-035-baruga",
+  "arena": { "diameter_m": 48, "height_m": 20, "platforms": 8, "warp_interval_ms": 60000, "warp_interval_phase2_ms": 45000, "warp_telegraph_ms": 3000 },
+  "moves": [
+    { "move_id": "baruga-horizontal-sweep", "phase": [1,2,3], "pre_motion_ms": 1000, "post_motion_delay_ms": 900,
+      "hits": [{ "at_ms": 1000, "damage_mult": 2.2, "damage_type": "blunt", "hitbox": "arc_horizontal_180", "hitstop_ms": 60 }],
+      "switch_window_ms": 900, "counter": "shield_block_then_switch" },
+    { "move_id": "baruga-gourd-drink", "phase": [1,2], "pre_motion_ms": 1200, "post_motion_delay_ms": 700,
+      "hits": [], "effect": "slow_on_hit_10s", "interruptible_part": "gourd", "switch_window_ms": 700,
+      "counter": "focus_gourd_or_defensive_rotation" },
+    { "move_id": "baruga-lone-target-leap", "phase": [1,2,3], "pre_motion_ms": 800, "post_motion_delay_ms": 1100,
+      "hits": [{ "at_ms": 800, "damage_mult": 2.6, "damage_type": "blunt", "hitbox": "circle_r6m", "hitstop_ms": 70 }],
+      "switch_window_ms": 1100, "counter": "target_moves_to_tank_party_contracts" },
+    { "move_id": "baruga-canopy-rockfall", "phase": [2,3], "pre_motion_ms": 1000, "post_motion_delay_ms": 800,
+      "hits": [{ "at_ms": 1000, "damage_mult": 1.6, "damage_type": "blunt", "hitbox": "two_platforms_shadow_telegraph", "hitstop_ms": 45 }],
+      "switch_window_ms": 800, "counter": "leave_shadowed_platforms" },
+    { "move_id": "baruga-triple-club", "phase": [3], "pre_motion_ms": 850, "post_motion_delay_ms": 900,
+      "hits": [
+        { "at_ms": 850, "damage_mult": 1.8, "damage_type": "blunt", "hitbox": "arc_vertical_dn", "hitstop_ms": 50 },
+        { "at_ms": 1750, "damage_mult": 1.9, "damage_type": "blunt", "hitbox": "arc_horizontal_l", "hitstop_ms": 50 },
+        { "at_ms": 2650, "damage_mult": 2.3, "damage_type": "blunt", "hitbox": "arc_vertical_dn", "hitstop_ms": 65 }
+      ],
+      "between_hit_recovery_ms": 900, "switch_window_ms": 900, "counter": "switch_in_recovery_gaps" }
+  ],
+  "state_machine": {
+    "states": ["idle_scan", "telegraph", "active", "recovery", "warp_platforms", "gourd_broken_enrage", "stagger_slippery", "defeated"],
+    "transitions": [
+      { "from": "idle_scan", "to": "telegraph", "when": "aggro_target_in_range" },
+      { "from": "telegraph", "to": "active", "when": "pre_motion_elapsed" },
+      { "from": "active", "to": "recovery", "when": "hits_resolved" },
+      { "from": "recovery", "to": "idle_scan", "when": "post_motion_elapsed" },
+      { "from": "idle_scan", "to": "warp_platforms", "when": "warp_timer_expired", "telegraph_ms": 3000 },
+      { "from": "idle_scan", "to": "gourd_broken_enrage", "when": "gourd_hp_zero_or_hp_below_15pct" },
+      { "from": "gourd_broken_enrage", "to": "stagger_slippery", "when": "on_slippery_platform", "note": "突刺傷害加成窗口" }
+    ]
+  }
+}
+```
+
+### 玩家劍技幀表（本層推薦，原創數值；劍技名 Rapid Bite 為原作西莉卡所用短劍技）
+
+```json
+[
+  { "skill_id": "dagger-rapid-bite", "weapon_type": "dagger", "required_proficiency": 300, "trail_color": "#7FE3FF",
+    "pre_motion_ms": 180, "post_motion_delay_ms": 520,
+    "hits": [
+      { "at_ms": 200, "damage_mult": 1.05, "damage_type": "pierce", "root_impulse": [0,0,2.2], "hitbox": "line_forward", "hitstop_ms": 30 },
+      { "at_ms": 380, "damage_mult": 1.15, "damage_type": "slash", "root_impulse": [0,0,1.4], "hitbox": "arc_horizontal_r", "hitstop_ms": 35 },
+      { "at_ms": 560, "damage_mult": 1.45, "damage_type": "pierce", "root_impulse": [0,0,1.8], "hitbox": "line_forward", "hitstop_ms": 50 }
+    ],
+    "use_case": "葫蘆壺破壞（突刺對壺部加成）" },
+  { "skill_id": "sword-horizontal-arc", "weapon_type": "one_handed_sword", "required_proficiency": 250, "trail_color": "#60C8FF",
+    "pre_motion_ms": 220, "post_motion_delay_ms": 620,
+    "hits": [
+      { "at_ms": 260, "damage_mult": 1.2, "damage_type": "slash", "root_impulse": [0,0,1.6], "hitbox": "arc_horizontal_r", "hitstop_ms": 40 },
+      { "at_ms": 520, "damage_mult": 1.5, "damage_type": "slash", "root_impulse": [0,0,2.0], "hitbox": "arc_horizontal_l", "hitstop_ms": 55 }
+    ],
+    "use_case": "換位後 Switch 窗口主力輸出" },
+  { "skill_id": "spear-cross-thrust", "weapon_type": "spear", "required_proficiency": 280, "trail_color": "#FFD27F",
+    "pre_motion_ms": 260, "post_motion_delay_ms": 700,
+    "hits": [
+      { "at_ms": 300, "damage_mult": 1.35, "damage_type": "pierce", "root_impulse": [0,0,2.6], "hitbox": "line_forward_long", "hitstop_ms": 45 }
+    ],
+    "use_case": "平台接縫安全距離點殺；羅莎莉雅十字槍為原作武器，本幀表為原創" }
+]
+```
+
+- 熟練度：完整施放命中 +1～+3，滿值 1000（CORE_MECHANICS_SPEC）。
+- Switch 窗口總則：Boss 每招 recovery ≥800 ms，輸出組在此進場；報時員倒數與 warp_telegraph_ms 3000 同步音效提示（見 audio.md）。

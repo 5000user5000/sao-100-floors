@@ -40,3 +40,19 @@ ai_workflow: "AI 依原作風見雞亭起司蛋糕錨點擴寫原創支線，待
 - **寫入狀態旗標**：`flag_f035_cheesecake_supply_secured`——風見雞亭菜單與 NPC 對話依分支改變。
 - **合規獎勵**：料理道具與 Act IV 標準內的 Col；不給超階裝備。
 - **跨層伏筆**：商隊信任連到雲帆商隊補給線；便宜貨賣家連到《綠色游標》。
+
+## 5. 狀態機規格（State Machine）【本計畫原創深化】
+
+```yaml
+state_machine:
+  quest_id: "quest-weathercock-cheesecake"
+  initial: "inn_request"
+  states: ["inn_request", "branch_escort_caravan", "branch_cheap_supply", "branch_forage", "dinner_service", "resolved"]
+  world_flags_set:
+    - "flag_f035_cheesecake_supply_secured"
+  branch_costs:
+    note: "各分支代價見第 3 節分支矩陣；分支一經選定寫入 world_flags，不可回溯"
+  sensory_hooks:
+    - "聯動 environment.yaml 對應 sub_zone 的光照/濕度/聲景（森林換位提示音、旅店暖光、巨樅雪聲）"
+  persistence: "save-schema world_flags"
+```

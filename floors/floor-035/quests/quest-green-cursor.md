@@ -40,3 +40,19 @@ ai_workflow: "AI 依原作泰坦之手事件擴寫原創平行支線，不改寫
 - **寫入狀態旗標**：`flag_f035_green_cursor_warned`（分支 A/B）或沉默旗標——NPC 態度與後續情報任務開放與否改變。
 - **合規獎勵**：情報商好感與 Act IV 標準內的 Col；不給戰鬥超階獎勵——這是情報任務。
 - **跨層伏筆**：橙名手法記錄連到 Act VI 紅名公會陰影；警告的代價在更高樓層兌現（建議接力）。
+
+## 5. 狀態機規格（State Machine）【本計畫原創深化】
+
+```yaml
+state_machine:
+  quest_id: "quest-green-cursor"
+  initial: "rumor_heard"
+  states: ["rumor_heard", "clue_gathering", "branch_public_warn", "branch_private_warn", "branch_silent", "news_returns", "resolved"]
+  world_flags_set:
+    - "flag_f035_green_cursor_warned"
+  branch_costs:
+    note: "各分支代價見第 3 節分支矩陣；分支一經選定寫入 world_flags，不可回溯"
+  sensory_hooks:
+    - "聯動 environment.yaml 對應 sub_zone 的光照/濕度/聲景（森林換位提示音、旅店暖光、巨樅雪聲）"
+  persistence: "save-schema world_flags"
+```

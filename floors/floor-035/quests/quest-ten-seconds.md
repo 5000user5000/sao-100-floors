@@ -40,3 +40,19 @@ ai_workflow: "AI 依原作聖誕活動與還魂聖晶石設定擴寫原創平行
 - **寫入狀態旗標**：`flag_f035_ten_seconds_understood`——密歇 NPC 對聖誕傳聞的對話改變，傳聞版本趨向真相。
 - **合規獎勵**：紀念飾品與古森琥珀樹脂（Act IV 標準內）；**不發放還魂聖晶石**。
 - **跨層伏筆**：克萊因是否使用石頭正典未明，本任務不下結論；「十秒」成為跨層情感母題（建議接力）。
+
+## 5. 狀態機規格（State Machine）【本計畫原創深化】
+
+```yaml
+state_machine:
+  quest_id: "quest-ten-seconds"
+  initial: "rumor_spreads"
+  states: ["rumor_spreads", "verify_truth", "branch_tell_truth", "branch_accompany", "branch_false_info", "christmas_morning", "resolved"]
+  world_flags_set:
+    - "flag_f035_ten_seconds_understood"
+  branch_costs:
+    note: "各分支代價見第 3 節分支矩陣；分支一經選定寫入 world_flags，不可回溯"
+  sensory_hooks:
+    - "聯動 environment.yaml 對應 sub_zone 的光照/濕度/聲景（森林換位提示音、旅店暖光、巨樅雪聲）"
+  persistence: "save-schema world_flags"
+```

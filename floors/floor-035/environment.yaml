@@ -141,3 +141,28 @@ gameplay_modifiers:
     hooks:
       - "葫蘆壺碰撞聲先於怪物出現"
       - "落單者更容易被換位送到猿人群面前"
+
+# --- 深化補完（Tier 2，本計畫原創）：戰爭迷霧 / zone tags / 尺規 / 技術掛載 ---
+fog_of_war:
+  initial_unlocked: ["floor-035-mishe", "floor-035-weathercock"]
+  unlock_methods: ["親自踏足繪製", "向地圖商購買測繪圖（寫入 unlocked_map_chunks）"]
+  forest_note: "換位不重置已解鎖區塊；地圖顯示曾到過之處，連結關係每 60 秒重組"
+zone_tag_mapping:
+  floor-035-mishe: ["safe_zone"]
+  floor-035-weathercock: ["safe_zone"]
+  floor-035-wandering-forest: ["field"]
+  floor-035-giant-fir: ["field"]
+  floor-035-labyrinth: ["labyrinth"]
+  floor-035-boss-room: ["labyrinth"]  # 非 anti_crystal_zone；結晶無效化為第 74 層首次出現
+spatial_scale:
+  unit: "1 unit = 1 m, Y-up"
+  boss_arena_diameter_m: 48
+  boss_arena_height_m: 20
+  labyrinth_corridor_width_m_min: 3.6
+  door_frame_m: [2.3, 1.3]
+tech_binding:
+  renderer: "Three.js WebGPURenderer + TSL (WebGL2 fallback)"
+  physics: "Rapier3D WASM — friction 欄位直接掛載地面材質；平台換位為剛體動畫"
+  asset_pipeline: "Tripo3D/Meshy -> retopology -> Mixamo rig -> gltf-transform (Meshopt/Draco + KTX2) -> .glb"
+  streaming: "單殼引擎按需串流本層資產包，離層 dispose"
+  art: "日系半寫實電影級 3D，PBR Metallic-Roughness，Albedo 禁純黑純白，鋼鐵可見度 30%"

@@ -37,4 +37,15 @@ persona:
     morning: "在互助角整理使魔食物交換表"
     afternoon: "帶新人馴獸師走森林邊緣練習區"
     evening: "陪失去使魔的人吃飯，聽他們說完"
+  dialogue_hooks:
+    - "心之道具不要放背包最底層。"
+    - "那三天你不會一個人。"
+  boundaries:
+    - "不保證使魔復活成功"
+    - "不把使魔當道具談論"
 ```
+
+## 5. NPC 五類對照【本計畫原創深化】
+
+- **類型**：3 任務與日常居民＋5 AI 攻略夥伴（可招募）（CORE_MECHANICS_SPEC §4）
+- **數據對接**：persona YAML 由引擎直接載入；world_flags 讀寫見牽連任務。

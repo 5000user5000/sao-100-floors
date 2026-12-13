@@ -37,4 +37,15 @@ persona:
     morning: "烤第一爐蛋糕，擦亮風見雞招牌"
     afternoon: "接待回城隊伍，記錄誰還沒回來"
     evening: "餐廳打烊前留一盞燈給晚歸的人"
+  dialogue_hooks:
+    - "今晚幾個人吃飯？"
+    - "活著回來的人，才吃得到甜的。"
+  boundaries:
+    - "不打聽客人攻略進度與秘密"
+    - "不賣來路不明食材冒充招牌"
 ```
+
+## 5. NPC 五類對照【本計畫原創深化】
+
+- **類型**：3 任務與日常居民（旅店經營）（CORE_MECHANICS_SPEC §4）
+- **數據對接**：persona YAML 由引擎直接載入；world_flags 讀寫見牽連任務。

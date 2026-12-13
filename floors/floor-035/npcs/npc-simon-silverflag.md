@@ -37,4 +37,15 @@ persona:
     morning: "看告示板，記下被撕掉的紙"
     afternoon: "在道具店與旅店之間傳話"
     evening: "把當日消息整理成不具名的警告"
+  dialogue_hooks:
+    - "我只傳話，不保證。"
+  boundaries:
+    - "消息不添油加醋"
+    - "不替死者說話"
+    - "不指認無證據的嫌疑人"
 ```
+
+## 5. NPC 五類對照【本計畫原創深化】
+
+- **類型**：2 情報商（情報傳遞）（CORE_MECHANICS_SPEC §4）
+- **數據對接**：persona YAML 由引擎直接載入；world_flags 讀寫見牽連任務。

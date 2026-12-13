@@ -40,3 +40,19 @@ ai_workflow: "AI 依原作迷路森林規則擴寫原創支線，待層主審校
 - **寫入狀態旗標**：`flag_f035_map_sharing_learned`——密歇告示板新增「雙地圖」宣導，NPC 對話改變。
 - **合規獎勵**：古森琥珀樹脂與 Act IV 標準內的 Col；不給地圖免費券——地圖昂貴是正典設定，任務不取消它。
 - **跨層伏筆**：連結記錄公開與否，影響後續樓層情報商的態度（建議接力）。
+
+## 5. 狀態機規格（State Machine）【本計畫原創深化】
+
+```yaml
+state_machine:
+  quest_id: "quest-only-one-map"
+  initial: "board_notice"
+  states: ["board_notice", "forest_encounter", "branch_wait", "branch_carry", "branch_messenger", "return_mishe", "resolved"]
+  world_flags_set:
+    - "flag_f035_map_sharing_learned"
+  branch_costs:
+    note: "各分支代價見第 3 節分支矩陣；分支一經選定寫入 world_flags，不可回溯"
+  sensory_hooks:
+    - "聯動 environment.yaml 對應 sub_zone 的光照/濕度/聲景（森林換位提示音、旅店暖光、巨樅雪聲）"
+  persistence: "save-schema world_flags"
+```
