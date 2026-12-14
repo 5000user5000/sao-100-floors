@@ -4481,7 +4481,7 @@ function buildTownProps() {
       for (const im of results[0]) {
         const mats = Array.isArray(im.material) ? im.material : [im.material];
         for (const mat of mats) {
-          if (mat && (mat.userData?.isPropEmissive || mat.isMeshBasicMaterial || /(glass|bulb|emit|glow)/.test((mat.name || "").toLowerCase()) || (mat.emissiveIntensity || 0) > 0)) {
+          if (mat && (mat.userData?.isPropEmissive || mat.isMeshBasicMaterial || /(glass|bulb|emit|glow)/.test((mat.name || "").toLowerCase()))) {
             if (mat.isMeshBasicMaterial) {
               mat.color.setRGB(1.0, 0.70, 0.42).multiplyScalar(0.15 + 4.85 * nf);
             } else {
