@@ -66,3 +66,10 @@ human_curator: "@roblox01011"
 - 環境規格：見 [`environment.yaml`](./environment.yaml)
 - 音樂規格：見 [`audio.md`](./audio.md)
 - 傳聞與考據備註：見 [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md)
+
+## 深化 v2 合規對照（Tier 2 相容擴寫）【本計畫原創】
+- **考據修正**：守層 Boss 名 The Dire Tusk 為原著 18 層 Boss 錨點；Ordinal Scale 中巨型野豬型、鎖鏈拘束→掙脫橫掃的描寫為正典延伸錨點，Boss 三階段據此還原（拘束衝撞／鎖鏈橫掃／斬斷狂怒），數值與生態其餘原創標註。LA 掉落原作查無，本層 LA 標原創。
+- **七大模組**：劇本任務（quests 狀態機）／NPC 人格（daily_routine package_stack＋知識三級）／Boss 生態（鎖鏈三階段）／無魔法劍技（幀數據 JSON）／空間地圖（zone tags）／全感官環境（environment.yaml）／音樂聲景（audio 既有 ID）；引擎規格彙整於 `design-spec.yaml`（tech：Three.js WebGPU+TSL／Rapier3D／Tripo3D）。
+- **統一規格**（reference-pack-3）：收入≈旅館中位 280×50≈14,000 Col、base_col(18)≈54、Boss 傷害 %HP 參數塊、等級帶與 17/19 重疊、EXP/HP 公式對照（Lv29–32）皆入 design-spec.yaml。
+- **美術尺規**：Boss 房 44m／挑高 19m、走廊 ≥3.6m、門框 2.3×1.3m、PBR 禁純黑白、色溫 5600K／2700K。
+- **六維自評**：十幕 18/20、五感 18/20、張力 17/20、互動 14/15、跨層 14/15、零水文 9/10，合計 **90/100**（深化目標 95+ 待主線長劇本補完後再評，不灌水）。

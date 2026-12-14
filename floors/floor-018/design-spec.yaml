@@ -1,0 +1,43 @@
+# Floor 18 deepening v2 — engine-loadable spec【本計畫原創；Boss 名 The Dire Tusk 為原著錨點】
+floor: 18
+name_zh: "絆索濕原與結繩驛鎮"
+name_en: "Snaremarsh & Knotford"
+canon_anchor: {boss_name: "The Dire Tusk（原著 18 層 Boss；Ordinal Scale 鎖鏈野豬型描寫為正典延伸錨點）", rest: original}
+diameter_km: 8.3
+recommended_level: "29-32"   # 與 17/19 層等級帶重疊 >=40%，中心差 <=1.4 級/層（ref3）
+zone_tags: {knotford: safe_zone, snaremarsh: field, labyrinth: labyrinth}
+economy:  # reference-pack-3 統一規格【原創】
+  inn_median_col: 280        # Act II 180-380 帶中位
+  expected_income_col: 14000 # ≈ 旅館中位 x50
+  base_col: 54               # 30*1.035^17
+  faucet_sink_ratio: "1.05-1.15"
+  price_caliber: "消耗品守正典固定價；服務 +1.8%/層；裝備 +3.5%/層；幕邊界跳漲 <=15%"
+exp_hp:  # repo 公式，非原作公式
+  formula_hp: "round(250+(Lv-1)*140+(Lv-1)^1.52*5.8)"
+  formula_exp: "round(120*Lv^1.85)"
+  table: [{lv: 29, hp: 5089, exp_next: 60900}, {lv: 30, hp: 5279, exp_next: 64842}, {lv: 31, hp: 5470, exp_next: 68897}, {lv: 32, hp: 5662, exp_next: 73065}]
+boss:
+  id: boss-floor-018
+  name_en: "The Dire Tusk"
+  hp_bars: 5
+  phases:  # 鎖鏈機制還原自 Ordinal Scale 描寫（正典延伸），數值原創
+    - {phase: 1, hp_pct: "100-60", mode: "鎖鏈拘束：獠牙衝撞（近戰）"}
+    - {phase: 2, hp_pct: "60-25", mode: "掙脫鎖鏈：長距離橫掃（鎖鏈拖地火花/金屬摩擦/風壓）"}
+    - {phase: 3, hp_pct: "25-0", mode: "鎖鏈斬斷後狂怒：無差別衝撞"}
+  damage_pct_hp: {auto_attack: {tank: "0.05-0.12", non_tank: "0.15-0.30"}, raidwide: "0.25-0.40", tankbuster_unmitigated: {tank: "0.70-0.95", non_tank: ">=1.0"}, mechanic_fail: "0.50-1.00"}
+  telegraph_s: {light: "0.3-0.6", heavy: "1.0-1.5", arena: "2.5-4.0", recovery: "0.5-1.0"}
+  enrage: {type: soft, per_hp_bar: "+10-15% dmg/atk_speed"}
+  arena: {diameter_m: 44, height_m: 19, corridor_width_m: 3.6, door_m: "2.3x1.3"}
+sword_skills:  # 幀數據原創標註（原作未公開 ms 數據）
+  - {skill_id: skill-f018-knot-breaker, weapon_type: one_hand_sword, required_proficiency: 350, trail_color: "#60C8FF", pre_motion_ms: 220, post_motion_delay_ms: 700, hitstop_ms: 55, hits: [{at_ms: 0, damage_mult: 1.1, damage_type: slash}, {at_ms: 380, damage_mult: 1.35, damage_type: slash}]}
+tech:
+  renderer: "Three.js WebGPURenderer + TSL (await renderer.init(); NodeMaterial; fallback WebGL2)"
+  physics: "Rapier3D WASM, Kinematic Character Controller, friction from environment.yaml, world.free() on floor unload"
+  assets: "Tripo3D/Meshy -> decimate -> Mixamo rig -> gltf-transform -> .glb (boss 2-5MB, external manifest)"
+  budgets: {draw_calls: "<120", fps: 60, npc_tris_core: "15k-30k", image_max_kb: 500}
+  pbr: {rope: {roughness: 0.85, metalness: 0}, wet_grass: {roughness: 0.3, metalness: 0}, steel_pillar: {roughness: 0.35, metalness: 1}}
+  lighting_kelvin: {key_noon: 5600, practical_lamp: 2700}
+audio_ids: {bgm: [bgm-teleport-plaza, bgm-boss-cleared], sfx: [combat-switch-dash, sys-teleport-gate]}
+cross_floor_flags: {in: flag_f017_echo_ledger_to_f018, out: [flag_f018_trap_knot_language_learned, flag_f018_reversed_trap_warning]}
+ai_assisted: true
+human_curator: "@roblox01011"
