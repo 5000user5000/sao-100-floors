@@ -14,9 +14,9 @@
 
 ---
 
-## 🎮 設定資料だけじゃない！今すぐ遊べる7つの実機階層＆開発者ハブ
+## 🎮 設定資料だけじゃない！今すぐ遊べる8つの実機階層＆開発者ハブ
 
-本企画は **データ駆動型（Data-Driven）ゲーム設計** を採用しており、各層の YAML/JSON データと連動する **7つのブラウザ実機ワールド／デモ** と **テキスト潜行エンジン** がすでに稼働しています：
+本企画は **データ駆動型（Data-Driven）ゲーム設計** を採用しており、各層の YAML/JSON データと連動する **8つのブラウザ実機ワールド／デモ** と **テキスト潜行エンジン** がすでに稼働しています：
 
 | 実機ビルド | 内容 | 今すぐプレイ / ソース |
 | :--- | :--- | :--- |
@@ -27,6 +27,7 @@
 | **⚡ 第76層《弧光之層 Arcturia》3D探索＆メインクエスト** | 層主 `@STYATSD` 制作（未踏上層初の実機）：90秒弧流光帯・銅柱放電ギミック・《未完名冊》プレイ可能 | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/)** · [`docs/demos/floor-076/`](./docs/demos/floor-076/) |
 | **🌲 第3層《迷霧の森》3D散策プロトタイプ** | 層主 `@BearTechnician` 制作：記憶する霧、銅鈴と消音鈴、南縁の霧瀑探索 | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
 | **🌉 第11層《鋼鉄橋谷》荷重吊橋インタラクティブデモ** | 層主 `@james941022` 制作：リアルタイム荷重傾斜物理と点検桟橋シミュレーター | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** · [`docs/demos/floor-011/`](./docs/demos/floor-011/) |
+| **🐉 第27層《龍眠渓谷とロエン城》呼吸周期デモ** | 層主 `@james941022` 制作：240秒龍眠呼吸フェーズ・振動倍率と監視鐘インタラクティブ体験 | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** · [`docs/demos/floor-027/`](./docs/demos/floor-027/) |
 | **⚡ Link Start テキスト潜行エンジン** | 39層以上の天候・NPC行動・フラグをエンジンが決定論的に計算し AI が描写する Python ゲーム原型 | **[📂 エンジン＆起動ガイド](./prototypes/link-start/README.md)** |
 | **🛠️ 自分の階層を創る＆共用3D資産** | 空き階層の立候補・共用3Dモデル21種/CC0 PBR素材・LINK START ログインモジュール | **[⚔️ 階層に立候補](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[🎨 共用3D資産](./assets/README.md)** · **[📢 開発者案内 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
 

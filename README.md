@@ -11,9 +11,9 @@
 
 ---
 
-## 🎮 不只文檔，現在就能玩！7 座實機可玩樓層 & 開發者入口
+## 🎮 不只文檔，現在就能玩！8 座實機可玩樓層 & 開發者入口
 
-本計畫採用 **Data-Driven（資料驅動遊戲）** 架構：倉庫內的樓層檔案是引擎可直接解析的結構化關卡資料庫（`environment.yaml` / `map.yaml` / `frame-data.json` / NPC 作息與任務旗標），目前已上線 **7 座免安裝瀏覽器實機世界／Demo** 與 **1 套文字潛行引擎**：
+本計畫採用 **Data-Driven（資料驅動遊戲）** 架構：倉庫內的樓層檔案是引擎可直接解析的結構化關卡資料庫（`environment.yaml` / `map.yaml` / `frame-data.json` / NPC 作息與任務旗標），目前已上線 **8 座免安裝瀏覽器實機世界／Demo** 與 **1 套文字潛行引擎**：
 
 | 實機入口 | 亮點特色 | 立刻體驗 / 原始碼 |
 | :--- | :--- | :--- |
@@ -24,6 +24,7 @@
 | **⚡ 第 76 層《弧光之層 Arcturia》3D 探索與可玩主線** | 社群樓主 `@STYATSD` 打造未竟上層首發實機：90 秒實時弧流光帶、避弧銅柱洩電積電機制、可玩主線《未完名冊的第一頁》 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/)** · [`docs/demos/floor-076/`](./docs/demos/floor-076/) |
 | **🌲 第 3 層《迷霧森林與巨樹之城》3D 漫遊原型** | 社群樓主 `@BearTechnician` 打造：霧會記仇機制、銅鈴與消音鈴互動、南緣霧瀑探索 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
 | **🌉 第 11 層《鋼鐵橋谷》載重吊橋互動 Demo** | 社群樓主 `@james941022` 打造：即時載重傾角物理與單人檢修棧道承重試玩 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** · [`docs/demos/floor-011/`](./docs/demos/floor-011/) |
+| **🐉 第 27 層《龍眠溪谷與羅恩堡》呼吸週期互動 Demo** | 社群樓主 `@james941022` 打造：240 秒龍眠呼吸相位、震動倍率與溫霧淺灘守望鈴聲試玩 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** · [`docs/demos/floor-027/`](./docs/demos/floor-027/) |
 | **⚡ Link Start 文字潛行遊戲引擎** | `@HentaiP` 打造「引擎算世界狀態、模型只負責敘事」Python 原型，直接載入已點亮 39+ 層真實氣候／NPC／旗標開玩 | **[📂 查看引擎與試玩教學](./prototypes/link-start/README.md)** |
 | **🛠️ 認領樓層＆共用 3D 資產庫** | 想開發你的專屬樓層？一鍵認領＋零門檻取用 21 個全站共用 3D 模型／CC0 PBR 貼圖／LINK START 登入模組 | **[⚔️ 認領樓層](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[🎨 3D 資產庫](./assets/README.md)** · **[📢 開發者公告 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
 
