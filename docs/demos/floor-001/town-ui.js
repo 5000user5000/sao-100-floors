@@ -1,4 +1,5 @@
-import { Floor001TownWorld } from './town-world.js?v=24';
+import { createPractice } from './practice.js?v=1';
+import { Floor001TownWorld } from './town-world.js?v=25';
 import { registry } from './town-assets.js?v=15';
 import { runCanonLinkStart } from './link-start-sequence.js?v=15';
 import { bindField, chime } from './controls.js?v=1';
@@ -67,6 +68,9 @@ function play(action) {
   }
   chime(world.audio,action);
 }
+const practice = createPractice(play, motion);
+const quality = {auto:'自動',detail:'精細',smooth:'流暢'};
+prefs.quality = Object.hasOwn(quality,saved.quality) ? saved.quality : 'auto';
 const level = () => visited.size;
 const hp = () => 600 + level() * 100;
 function save() {
@@ -78,6 +82,7 @@ function sync() {
   document.querySelector('.sao-radar-wrap').hidden = !prefs.radar;
   document.querySelector('.sao-hp-lv').textContent = `LV. ${level()}`;
   document.querySelector('.sao-hp-num').textContent = `${hp()} / ${hp()}`;
+  world?.budget.choose(prefs.quality);
   world?.setMuted(prefs.muted);
   world?.audio.setLevels(prefs.effects / 100, prefs.ambient / 100);
 }
@@ -153,7 +158,9 @@ function volume(k, name) {
   return `<label>${name}<input aria-label="${name}" type="range" data-level="${k}" value="${prefs[k]}" min="0" max="100"><output>${prefs[k]}%</output></label>`;
 }
 function settings() {
-  return `${toggle('show','觀測模式')}
+  return `<div class="resolution"><span>畫質</span>${Object.entries(quality).map(([id,name]) =>
+    `<button aria-pressed="${prefs.quality===id}" data-action="quality-${id}">${name}</button>`).join('')}</div>
+    ${toggle('show','觀測模式')}
     ${prefs.show ? row('tools','觀測工具','天色、警報、自由轉移與首領戰','sun') : ''}
     ${toggle('skip','略過登入動畫')}${toggle('quiet','減少動態效果')}${toggle('radar','顯示小地圖')}
     ${toggle('muted','靜音')}${volume('effects','系統音效')}${volume('ambient','環境音量')}
@@ -178,16 +185,16 @@ function content(id) {
     case 'map': return mapPage();
     case 'settings': return settings();
     case 'tools': return tools();
+    case 'skills': return practice.markup();
     case 'storage':
-    case 'skills':
-      return caption(id==='skills' ? '裝備對應技能' : '隨身物品　/　3') +
-        Object.entries(gear).map(([k,[name,en,skill]]) => {
+      return caption('隨身物品　/　3') +
+        Object.entries(gear).map(([k,[name,en]]) => {
           const current = world.weaponKey===k;
-          return row('equip-'+k, id==='skills' ? skill : name, (current?'已裝備　':'')+(id==='skills'?name:en),current?'check':'next',current);
+          return row('equip-'+k, name, (current?'已裝備　':'')+en,current?'check':'next',current);
         }).join('') + '<p>選擇項目後確認換裝。裝備會保留至守層挑戰。</p>';
     case 'help':
       return `<h3>移動與視角</h3><p>WASD 移動，Shift 奔跑，空白鍵跳躍，E 互動。拖曳轉動視角，滾輪縮放。</p>
-        <h3>呼出選單</h3><p>按住滑鼠右鍵下拉，或按 M。I 開啟裝備，K 查看技能，J 查看日誌，Esc 返回。</p>
+        <h3>呼出選單</h3><p>按住滑鼠右鍵下拉，或按 M。I 開啟裝備，K 開啟基礎技能練習，J 查看日誌，Esc 返回。</p>
         <h3>觸控操作</h3><p>左半邊拖動行走，推到外圈奔跑。右半邊轉向，雙指縮放或同時下滑呼出選單。</p>`;
     case 'npc':
       if (npc.id === 'argo') return `<p>「替我看看南門外的路吧。到了草原，記得回來告訴我。」</p>`+
@@ -235,6 +242,7 @@ function show(id, update = false) {
   }
   const oldScroll = update && page === id ? $('body-panel')?.scrollTop : 0;
   const oldAction = update ? document.activeElement.dataset.action : null;
+  practice.stop();
   page = id;
   if (tabs[id] && exploring()) lastTab = id;
   const rail = exploring() && !!tabs[id];
@@ -252,6 +260,7 @@ function show(id, update = false) {
       <footer>${icon('seal')} AINCRAD　/　01 <span>${prefs.show ? '觀測模式' : '探索模式'}</span></footer>
     </section>`;
   if (id === 'npc') $('heading').textContent = npc.name.split('（')[0];
+  if (id === 'skills') practice.bind();
   if ($('query')) filterList();
   if (first) sheet.showModal();
   lock();
@@ -266,6 +275,7 @@ function show(id, update = false) {
 }
 function closeWindow() {
   if (!sheet.open) return;
+  practice.stop();
   sheet.close();
   lock();
   if (lastFocus?.isConnected) lastFocus.focus({preventScroll:true});
@@ -324,7 +334,13 @@ function use(action) {
   }
   if (tabs[action] || extras[action]) return show(action);
   const [type,k] = action.split('-');
-  if (type === 'toggle') {
+  if (type === 'quality' && Object.hasOwn(quality,k)) {
+    prefs.quality = k;
+    world?.budget.choose(k);
+    save();
+    sheet.querySelectorAll('.resolution button').forEach(btn => btn.setAttribute('aria-pressed',String(btn.dataset.action===action)));
+    play('select');
+  } else if (type === 'toggle') {
     prefs[k] = !prefs[k];
     if (k === 'show' && !prefs.show) world?.setTimeOfDay('afternoon');
     sync();
@@ -347,7 +363,7 @@ function use(action) {
   } else if (type === 'equip') {
     if (world.weaponKey === k) {
       const current = sheet.querySelector(`[data-action="equip-${k}"] small`);
-      current.textContent = `已裝備　·　${gear[k][2]}`;
+      current.textContent = `守層挑戰　·　${gear[k][2]}`;
       play('select');
       return;
     }
@@ -373,6 +389,11 @@ sheet.addEventListener('change', e => {
   if (e.target.dataset.level) { save(); play('select'); }
 });
 window.addEventListener('keydown', e => {
+  if (sheet.open && !ask.open && page==='skills' && e.code==='Space') {
+    e.preventDefault();
+    if (!e.repeat) $('beat').click();
+    return;
+  }
   if (sheet.open && e.target.closest('nav') && ['ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(e.code)) {
     e.preventDefault();
     const keys = Object.keys(tabs);
@@ -439,7 +460,7 @@ const hud = {
     $('hud-layer').classList.add('visible');
     if (returning) { world.teleportTo('gate'); returning = false; }
     else banner('起點之鎮　·　轉移門廣場','FLOOR 01　 /　 INNER AREA');
-    $('guide').textContent = coarse.matches ? '左側移動　右側轉向　雙指下滑開啟選單' : 'WASD 移動　·　拖曳轉向　·　右鍵下拉或 M 開啟選單';
+    $('guide').textContent = coarse.matches ? '左側移動　右側轉向　雙指下滑 → 技能練習' : 'WASD 移動　·　拖曳轉向　·　M 選單　·　K 技能練習';
     $('guide').classList.add('visible');
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => $('guide').classList.remove('visible'), 6500);

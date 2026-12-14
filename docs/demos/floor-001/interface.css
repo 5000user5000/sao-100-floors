@@ -374,3 +374,55 @@ body:has(dialog[open]) :is(#waypoint,.horizon) { visibility:hidden }
   #interact-prompt { bottom:25px }
   #cinematic-banner { display:none }
 }
+
+/* 畫質與開服練習 */
+.resolution,.lesson-tabs { display:flex; align-items:center; gap:5px; margin-bottom:10px }
+.resolution span { flex:.9; padding-left:12px }
+.resolution button,.lesson-tabs button {
+  flex:1; min-height:44px; background:#dee7ed; border-bottom:2px solid transparent; font-size:14px;
+}
+.lesson-tabs button { padding:7px 0; font-weight:600; letter-spacing:.06em }
+.lesson-tabs small { display:block; font:600 10px var(--ui); color:#44576b; letter-spacing:.06em; margin-top:3px }
+:is(.lesson-tabs,.resolution) button:hover { background:#fff2d9 }
+:is(.lesson-tabs,.resolution) [aria-pressed=true] { background:#ffe3b0; border-color:#c77a08; color:#4e340e }
+.lesson-view {
+  position:relative; display:flex; align-items:center; gap:5%; min-height:158px; padding:8px 4%;
+  color:#e7f7ff; overflow:hidden; margin:10px 0; border:1px solid #254766;
+  background:radial-gradient(circle at 25% 50%,#1e5775,transparent 55%),linear-gradient(115deg,#142c41,#172536);
+}
+.lesson-view:before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(120deg,transparent 0 14px,#bbdcff09 14px 15px);
+}
+#practice .sigil { width:43%; height:152px; color:#8ddaff; stroke:none; stroke-width:1; overflow:visible }
+#glyph { transform-origin:0 0; transition:transform .28s var(--spring); filter:drop-shadow(0 0 5px #64dbff) }
+#practice[data-state=success] #glyph { filter:drop-shadow(0 0 8px #61ffce) }
+#practice[data-state=success] .lesson-view:after {
+  content:""; position:absolute; inset:0; pointer-events:none; opacity:0;
+  background:linear-gradient(110deg,transparent 36%,#c4fff454,transparent 64%);
+  animation:sync-light .52s ease-out;
+}
+@keyframes sync-light { from { opacity:1; transform:translateX(-75%) } to { opacity:0; transform:translateX(75%) } }
+#pulse { transform-origin:76px 76px; stroke:#ffd479; opacity:.35 }
+[data-state=waiting] #pulse { opacity:.9 }
+[data-state=ready] #pulse,[data-state=success] #pulse { stroke:#88ffdd; opacity:1; stroke-width:4 }
+#practice h3 { margin:3px 0 8px; font:600 clamp(18px,4.6vw,24px) var(--ui); letter-spacing:.015em }
+.lesson-view small { color:#b1dbef; font:600 10px var(--ui); letter-spacing:.13em }
+#lesson-best { color:#c7ddeb; font-size:12px }
+#result { margin-top:8px; color:#ffdb8f; font-size:15px; font-weight:600; font-variant-numeric:tabular-nums }
+[data-state=ready] #result,[data-state=success] #result { color:#89ffda }
+#beat {
+  width:100%; min-height:46px; letter-spacing:.14em; font-weight:600; color:white; background:#255476;
+  clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);
+}
+#beat:hover,#beat:focus-visible { background:#176586 }
+[data-state=ready] #beat { background:#14604e }
+#practice p { font-size:12px; margin-bottom:0 }
+@media (max-height:490px) {
+  .lesson-view { min-height:92px; margin:6px 0; justify-content:center; padding:0 }
+  #practice .sigil { height:88px; width:30% }
+  #practice h3 { font-size:16px; margin:0 }
+  #result { margin:1px 0; font-size:13px }
+  .lesson-tabs { margin-bottom:4px }
+  .lesson-tabs button { padding:3px 0 }
+}

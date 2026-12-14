@@ -895,7 +895,7 @@
       .util-bar { top: 16px; right: 16px; }
     }
   </style>
-  <link rel="stylesheet" href="./interface.css?v=1">
+  <link rel="stylesheet" href="./interface.css?v=2">
 </head>
 <body>
   <canvas id="game-canvas" aria-label="Floor 001 Illfang the Kobold Lord 3D Boss Arena"></canvas>
@@ -1129,7 +1129,7 @@
   </div>
 
   <script type="module">
-    import { Floor001SliceGame } from './game.js?v=16';
+    import { Floor001SliceGame } from './game.js?v=17';
     import { bindField, chime } from './controls.js?v=1';
 
 
@@ -1150,6 +1150,7 @@
     let calloutTimer = null;
     const partner = document.querySelector('.touch-actions [data-key=KeyQ]');
     let muted = false, helpTimer;
+    let lastSecond, lastHp, lastCrystals, lastSwitch, lastBossHp, lastPhase;
     let lastBossBars = 4;
 
     function fmtTime(sec) {
@@ -1173,6 +1174,7 @@
         document.querySelector('.controls-strip').classList.remove('faded');
         clearTimeout(helpTimer);
         helpTimer = setTimeout(() => document.querySelector('.controls-strip').classList.add('faded'), 8500);
+        lastSecond = lastHp = lastCrystals = lastSwitch = lastBossHp = lastPhase = undefined;
         lastBossBars = 4;
         $('player-hp-ghost').style.width = '100%';
         $('boss-hp-ghost').style.width = '100%';
@@ -1212,46 +1214,64 @@
         setTimeout(() => el.remove(), 880);
       },
       sync(player, boss, elapsedSec) {
-        timerEl.textContent = fmtTime(elapsedSec);
-
-        // Player authentic 3-color SAO HP bar + delayed ghost drain
-        const pPct = Math.max(0, Math.min(100, (player.hp / player.hpMax) * 100));
-        const pFill = $('player-hp-fill');
-        const pGhost = $('player-hp-ghost');
-        pFill.style.width = `${pPct.toFixed(1)}%`;
-        pGhost.style.width = `${pPct.toFixed(1)}%`;
-        pFill.classList.toggle('amber', pPct < 50 && pPct >= 20);
-        pFill.classList.toggle('red', pPct < 20);
-        dangerVig.classList.toggle('active', player.hp > 0 && pPct < 20);
-        $('player-hp-text').textContent = `${fmtNum(player.hp)} / ${fmtNum(player.hpMax)}`;
-
-        // 3 Faceted Crystal Diamonds
-        for (let i = 0; i < 3; i++) {
-          const g = $(`gem-${i}`);
-          g.classList.toggle('on', i < player.crystals);
-          g.classList.toggle('off', i >= player.crystals);
-        }
-        $('hud-crystals').textContent = `×${player.crystals}`;
-
-        // Switch Readiness Bar
-        const swLabel = $('hud-switch');
-        const swFill = $('switch-fill');
-        if (player.switchCooldown > 0.05) {
-          const pct = Math.max(0, Math.min(100, (1 - player.switchCooldown / 10.0) * 100));
-          swLabel.textContent = `SWITCH ${player.switchCooldown.toFixed(1)}s`;
-          swLabel.classList.remove('ready');
-          swLabel.classList.add('cd');
-          swFill.style.width = `${pct.toFixed(1)}%`;
-        } else {
-          swLabel.textContent = 'Q SWITCH';
-          swLabel.classList.add('ready');
-          swLabel.classList.remove('cd');
-          swFill.style.width = '100%';
+        const second = Math.floor(elapsedSec);
+        if (second !== lastSecond) {
+          lastSecond = second;
+          timerEl.textContent = fmtTime(elapsedSec);
         }
 
-        if (partner.disabled !== (player.switchCooldown > 0.05)) partner.disabled = player.switchCooldown > 0.05;
-        const remaining = partner.disabled ? Math.ceil(player.switchCooldown)+'s' : '換手';
-        if (partner.textContent !== remaining) partner.textContent = remaining;
+        if (lastHp !== player.hp) {
+          lastHp = player.hp;
+          // Player authentic 3-color SAO HP bar + delayed ghost drain
+          const pPct = Math.max(0, Math.min(100, (player.hp / player.hpMax) * 100));
+          const pFill = $('player-hp-fill');
+          const pGhost = $('player-hp-ghost');
+          pFill.style.width = `${pPct.toFixed(1)}%`;
+          pGhost.style.width = `${pPct.toFixed(1)}%`;
+          pFill.classList.toggle('amber', pPct < 50 && pPct >= 20);
+          pFill.classList.toggle('red', pPct < 20);
+          dangerVig.classList.toggle('active', player.hp > 0 && pPct < 20);
+          $('player-hp-text').textContent = `${fmtNum(player.hp)} / ${fmtNum(player.hpMax)}`;
+        }
+
+        if (lastCrystals !== player.crystals) {
+          lastCrystals = player.crystals;
+          // 3 Faceted Crystal Diamonds
+          for (let i = 0; i < 3; i++) {
+            const g = $(`gem-${i}`);
+            g.classList.toggle('on', i < player.crystals);
+            g.classList.toggle('off', i >= player.crystals);
+          }
+          $('hud-crystals').textContent = `×${player.crystals}`;
+        }
+
+        const cooldown = player.switchCooldown > 0.05 ? Math.ceil(player.switchCooldown*20) : 0;
+        if (lastSwitch !== cooldown) {
+          lastSwitch = cooldown;
+          // Switch Readiness Bar
+          const swLabel = $('hud-switch');
+          const swFill = $('switch-fill');
+          if (player.switchCooldown > 0.05) {
+            const pct = Math.max(0, Math.min(100, (1 - player.switchCooldown / 10.0) * 100));
+            swLabel.textContent = `SWITCH ${player.switchCooldown.toFixed(1)}s`;
+            swLabel.classList.remove('ready');
+            swLabel.classList.add('cd');
+            swFill.style.width = `${pct.toFixed(1)}%`;
+          } else {
+            swLabel.textContent = 'Q SWITCH';
+            swLabel.classList.add('ready');
+            swLabel.classList.remove('cd');
+            swFill.style.width = '100%';
+          }
+
+          if (partner.disabled !== (player.switchCooldown > 0.05)) partner.disabled = player.switchCooldown > 0.05;
+          const remaining = partner.disabled ? Math.ceil(player.switchCooldown)+'s' : '換手';
+          if (partner.textContent !== remaining) partner.textContent = remaining;
+        }
+
+        if (lastBossHp === boss.hp && lastPhase === boss.phase) return;
+        lastBossHp = boss.hp;
+        lastPhase = boss.phase;
         // Boss 4-Segment Classic SAO HP Bar with smooth ghost drain
         const barSize = boss.hpMax / 4;
         const barsLeft = boss.hp <= 0 ? 0 : Math.ceil(boss.hp / barSize);
@@ -1328,7 +1348,9 @@
     const prefKey = 'f001.journey.v1';
     let prefs = {};
     try { prefs = JSON.parse(localStorage.getItem(prefKey)) || {}; } catch {}
-    document.body.classList.toggle('still', !!prefs.quiet);
+    game.budget.choose(prefs.quality);
+    game.still = !!prefs.quiet || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.body.classList.toggle('still', game.still);
     muted = !!prefs.muted;
     game.audio.level = Number.isFinite(prefs.effects) ? Math.max(0,Math.min(1,prefs.effects/100)) : 0.7;
     function updateAudio() {

@@ -1,3 +1,4 @@
+import { createBudget } from './frame-budget.js?v=1';
 /**
  * SAO 100 Floors — Floor 001 Playable 3D Vertical Slice Engine (Cathedral PBR Edition)
  * Encounter: Illfang the Kobold Lord (Moonlit Gothic Labyrinth Boss Rotunda)
@@ -745,16 +746,12 @@ export class Floor001SliceGame {
     this._tryLoadCustomGlbs();
 
     this.clock = new THREE.Clock();
-    this._loop();
+    this._loop = this._loop.bind(this);
+    this._loop(performance.now());
   }
 
   _initRenderer() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    // 限制高密度螢幕的離屏緩衝區大小，保留原生解析度的文字層。
-    const compact = matchMedia('(pointer:coarse)').matches;
-    const budget = compact ? 950000 : 2600000;
-    const ratio = Math.sqrt(budget / Math.max(1, innerWidth * innerHeight));
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, compact ? 1.5 : 2, ratio));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -769,6 +766,10 @@ export class Floor001SliceGame {
     this.camera = new THREE.PerspectiveCamera(46, 1, 0.1, 120);
     this.camera.position.set(0, 5.8, 16.0);
     this.camLook = new THREE.Vector3(0, 2.0, -4);
+    this.desiredPos = new THREE.Vector3();
+    this.desiredLook = new THREE.Vector3();
+    this.camForward = new THREE.Vector3();
+    this.camRight = new THREE.Vector3();
 
     // Post-Processing Composer with Selective HDR UnrealBloom
     const initW = this.canvas.clientWidth || window.innerWidth;
@@ -783,15 +784,12 @@ export class Floor001SliceGame {
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
 
-    const onResize = () => {
-      const w = this.canvas.clientWidth || window.innerWidth;
-      const h = this.canvas.clientHeight || window.innerHeight;
-      this.renderer.setSize(w, h, false);
-      this.camera.aspect = w / h;
+    this.budget = createBudget(this.renderer, (w,h,ratio) => {
+      this.camera.aspect = w/h;
       this.camera.updateProjectionMatrix();
-      this.composer.setSize(w, h);
-    };
-    window.addEventListener('resize', onResize);
+      this.composer.setPixelRatio(ratio);
+      this.composer.setSize(w,h);
+    });
   }
 
   _buildArena() {
@@ -1736,11 +1734,11 @@ export class Floor001SliceGame {
     if (this.keys.KeyD || this.keys.ArrowRight) mx += 1;
     const mag = Math.hypot(mx, mz);
 
-    const camFwd = new THREE.Vector3();
+    const camFwd = this.camForward;
     this.camera.getWorldDirection(camFwd);
     camFwd.y = 0;
     camFwd.normalize();
-    const camRight = new THREE.Vector3(-camFwd.z, 0, camFwd.x);
+    const camRight = this.camRight.set(-camFwd.z, 0, camFwd.x);
 
     if (p.action === 'idle') {
       if (mag > 0.01) {
@@ -2130,14 +2128,14 @@ export class Floor001SliceGame {
 
   _updateCamera(dt, t) {
     if (this.state === 'menu') {
-      const a = t * 0.14;
+      const a = this.still ? 0 : t * 0.14;
       // Low-angle cinematic orbit looking UP at the towering 4.55m Kobold Lord!
       this.camera.position.set(Math.sin(a) * 11.8, 2.35, Math.cos(a) * 11.8);
       this.camera.lookAt(0, 2.95, -6.2);
       return;
     }
 
-    let desiredPos, desiredLook;
+    const {desiredPos, desiredLook} = this;
     if (this.lockOn && this.boss.state !== 'dead') {
       const dx = this.boss.x - this.player.x;
       const dz = this.boss.z - this.player.z;
@@ -2145,21 +2143,21 @@ export class Floor001SliceGame {
       const nx = dx / dist, nz = dz / dist;
       // Souls-like heroic low-angle over-shoulder camera: looks UP past Kirito at towering 4.55m Illfang!
       const camBack = 5.3 + Math.min(2.4, dist * 0.11);
-      desiredPos = new THREE.Vector3(this.player.x - nx * camBack + nz * 1.15, 2.15, this.player.z - nz * camBack - nx * 1.15);
-      desiredLook = new THREE.Vector3(
+      desiredPos.set(this.player.x - nx * camBack + nz * 1.15, 2.15, this.player.z - nz * camBack - nx * 1.15);
+      desiredLook.set(
         this.player.x * 0.26 + this.boss.x * 0.74,
         2.68,
         this.player.z * 0.26 + this.boss.z * 0.74
       );
     } else {
-      desiredPos = new THREE.Vector3(this.player.x, 3.1, this.player.z + 7.2);
-      desiredLook = new THREE.Vector3(this.player.x, 2.2, this.player.z - 5);
+      desiredPos.set(this.player.x, 3.1, this.player.z + 7.2);
+      desiredLook.set(this.player.x, 2.2, this.player.z - 5);
     }
 
-    this.camera.position.lerp(desiredPos, Math.min(1, dt * 6.5));
-    this.camLook.lerp(desiredLook, Math.min(1, dt * 8.0));
+    this.camera.position.lerp(desiredPos, -Math.expm1(-dt * 6.5));
+    this.camLook.lerp(desiredLook, -Math.expm1(-dt * 8.0));
 
-    if (this.shakeAmp > 0.005) {
+    if (this.shakeAmp > 0.005 && !this.still) {
       this.camera.position.x += (Math.random() - 0.5) * this.shakeAmp;
       this.camera.position.y += (Math.random() - 0.5) * this.shakeAmp;
       this.shakeAmp *= Math.pow(0.05, dt);
@@ -2167,8 +2165,11 @@ export class Floor001SliceGame {
     this.camera.lookAt(this.camLook);
   }
 
-  _loop() {
-    requestAnimationFrame(() => this._loop());
+  _loop(now) {
+    requestAnimationFrame(this._loop);
+    if (document.hidden) return;
+    if (this.state === 'playing') this.budget.sample(now);
+    else this.budget.reset();
     const rawDt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.getElapsedTime();
 

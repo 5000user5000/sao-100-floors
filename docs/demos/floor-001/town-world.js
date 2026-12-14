@@ -1,3 +1,4 @@
+import { createBudget } from './frame-budget.js?v=1';
 /**
  * SAO 100 Floors — Floor 001: Town of Beginnings & Emerald Plains (2026 Three.js Realism Edition)
  *
@@ -17,7 +18,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { TownAudioEngine } from './town-audio.js?v=3';
 import { loadSmartGlb } from './glb-rig-loader.js?v=16';
 import { loadEnvGlb } from './env-model-loader.js?v=1';
-import { createAincradCinemaPipeline } from './aincrad-lighting.js?v=1';
+import { createAincradCinemaPipeline } from './aincrad-lighting.js?v=2';
 import {
   createTownPBRMaterials,
   buildBlackIronPalace,
@@ -31,6 +32,8 @@ import {
   buildPlazaBuntingGarlands,
   makePetalFlowerTexture
 } from './town-assets.js?v=15';
+
+function skipCast(node) { if (node.isMesh) node.castShadow = false; }
 
 const WEAPONS = {
   sword: { id: 'sword', name: '新手單手直劍', bladeLen: 1.18, bladeCol: 0xdbe4ef, width: 0.068 },
@@ -301,7 +304,8 @@ export class Floor001TownWorld {
     // Default Spawn faces NORTH toward the Black Iron Palace & Teleport Plaza (Episode 1 Canon!)
     this.camYaw = 0.0;
     this.camPitch = 0.11;
-    this.camDist = 7.8;
+    this.camDist = this.zoom = 7.8;
+    this.cameraTarget = new THREE.Vector3();
     this.isDragging = false;
     this.lastPtr = { x: 0, y: 0 };
 
@@ -317,6 +321,7 @@ export class Floor001TownWorld {
     this.mats = createTownPBRMaterials(this.windTimeUniform);
     this._buildAtmosphericSky();
     this._buildFloor002CloudVeiledContinent();
+    this._buildFoothills();
     this._buildTerrainAndCobbleRoad();
     this._buildCanonTownOfBeginnings();
     this._buildCausticsFountain();
@@ -324,6 +329,7 @@ export class Floor001TownWorld {
     this._buildOrganicTreesAndLabyrinth();
     this._buildVolumetricRaysAndParticles();
     this._buildTeleportBeam();
+    this.scene.addEventListener('childadded', () => { this.renderer.shadowMap.needsUpdate = true; });
     this._buildPlayerAndNpcs();
     this._initEpisode1ArrivalAtmosphere();
     this._buildKayabaWarningAvatar();
@@ -336,7 +342,8 @@ export class Floor001TownWorld {
 
     this.setTimeOfDay('afternoon');
     this.clock = new THREE.Clock();
-    this._loop();
+    this._loop = this._loop.bind(this);
+    this._loop(performance.now());
   }
 
   _loadSavedWeapon() {
@@ -355,16 +362,16 @@ export class Floor001TownWorld {
     }, false);
     this.canvas.addEventListener('webglcontextrestored', () => {
       this._contextLost = false;
+      this.renderer.shadowMap.needsUpdate = true;
     }, false);
 
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    // 限制高密度螢幕的離屏緩衝區大小，保留原生解析度的文字層。
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' });
     const compact = matchMedia('(pointer:coarse)').matches;
-    const budget = compact ? 950000 : 2600000;
-    const ratio = Math.sqrt(budget / Math.max(1, innerWidth * innerHeight));
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, compact ? 1.5 : 2, ratio));
     this.renderer.setClearColor(0x0b172a, 1);
     this.renderer.shadowMap.enabled = true;
+    // 建築與樹木只在模型載入或日照改變時重算陰影。角色另有貼地陰影。
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // 2026 Three.js Cinema Standard: AgX Filmic Tone Mapping!
     this.renderer.toneMapping = THREE.AgXToneMapping || THREE.ACESFilmicToneMapping;
@@ -393,11 +400,10 @@ export class Floor001TownWorld {
     } catch {}
 
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.2, 720);
-    const w = this.canvas.clientWidth || window.innerWidth;
-    const h = this.canvas.clientHeight || window.innerHeight;
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.budget = createBudget(this.renderer, (w,h) => {
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+    });
 
     // Aincrad Cinema Post-Processing Pipeline:
     // 1x 4x MSAA WebGL2 RenderTarget + DepthTexture (14-tap golden-angle Contact AO + quarter-res soft linear Bloom
@@ -426,19 +432,8 @@ export class Floor001TownWorld {
     this.sunLight.shadow.camera.bottom = -58;
     this.scene.add(this.sunLight);
 
-    window.addEventListener('resize', () => {
-      const nw = this.canvas.clientWidth || window.innerWidth;
-      const nh = this.canvas.clientHeight || window.innerHeight;
-      this.renderer.setSize(nw, nh, false);
-      this.camera.aspect = nw / nh;
-      this.camera.updateProjectionMatrix();
-    });
   }
 
-  /* =========================================================
-   * 1. PHYSICAL RAYLEIGH/MIE SKY + VOLUMETRIC FBM CLOUDS
-   *    + SAO EPISODE 1 BLOOD-RED WARNING HEX GRID SKYBOX!
-   * ========================================================= */
   _buildAtmosphericSky() {
     this.skyUniforms = {
       uTime: { value: 0 },
@@ -659,6 +654,39 @@ export class Floor001TownWorld {
   /* =========================================================
    * 3. TEXTURED ROLLING TERRAIN + WINDING FLAGSTONE COBBLE ROAD
    * ========================================================= */
+  _buildFoothills() {
+    // 兩層連續稜線合併為一次繪製，霧色隨時間與事件變化。
+    const positions = [], colors = [], indices = [];
+    const n = 512;
+    for (let layer = 0; layer < 2; layer++) {
+      for (let i = 0; i <= n; i++) {
+        const angle = i * 2 * Math.PI / n;
+        const a = angle + layer * 2.8;
+        const radius = 172 + layer * 92 + 9 * Math.cos(a * 9);
+        const ridge = Math.abs(Math.sin(6*a) + .47*Math.sin(17*a) + .22*Math.cos(39*a));
+        const noise = Math.sin(73*a) + .55*Math.cos(151*a);
+        const height = (layer ? 20 : 6) + (layer ? 16 : 6) * ridge + noise * (layer ? 2.7 : 1);
+        const shade = .65 + .15*Math.sin(17*a) + .07*noise;
+        const k = positions.length / 3;
+        for (const t of [0,.58,1]) {
+          const r = radius + t * 26;
+          positions.push(r*Math.sin(angle), -7 + t*(height+7), 46 + r*Math.cos(angle));
+          const v = shade * t;
+          if (layer) colors.push(.58+.36*v,.64+.3*v,.76+.24*v);
+          else colors.push(.21+.26*v,.47+.26*v,.39+.32*v);
+        }
+        if (i) indices.push(k-3,k-2,k, k,k-2,k+1, k-2,k-1,k+1, k+1,k-1,k+2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
+    geo.setIndex(indices);
+    const mat = new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.DoubleSide });
+    mat.color = this.scene.fog.color;
+    this.scene.add(new THREE.Mesh(geo,mat));
+  }
+
   _buildTerrainAndCobbleRoad() {
     const segs = 136;
     const terrainGeo = new THREE.PlaneGeometry(280, 280, segs, segs);
@@ -700,7 +728,7 @@ export class Floor001TownWorld {
       const yL = getTerrainHeight(cx - roadW / 2, z) + 0.08;
       const yR = getTerrainHeight(cx + roadW / 2, z) + 0.08;
       roadVerts.push(cx - roadW / 2, yL, z, cx + roadW / 2, yR, z);
-      roadUvs.push(0, t * 14, 1, t * 14);
+      roadUvs.push(0, t * 1.5, 0.1, t * 1.5);
       if (i < roadSegs) {
         const b = i * 2;
         roadIdx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
@@ -713,9 +741,8 @@ export class Floor001TownWorld {
     roadGeo.computeVertexNormals();
 
     const roadMat = this.mats.plazaCobbleMat.clone();
-    roadMat.map = this.mats.plazaCobbleMat.map.clone();
-    roadMat.map.repeat.set(1.8, 22);
-    roadMat.map.needsUpdate = true;
+    // 以 UV 控制比例，讓顏色、法線和粗糙度貼圖共用同一組石紋。
+    roadMat.normalScale.set(.92,.92);
     roadMat.color = new THREE.Color(0xd2c4aa);
     const roadMesh = new THREE.Mesh(roadGeo, roadMat);
     roadMesh.receiveShadow = true;
@@ -1156,16 +1183,6 @@ export class Floor001TownWorld {
       placed++;
     }
 
-    const instGeo = new THREE.InstancedBufferGeometry();
-    instGeo.index = baseGeo.index;
-    instGeo.attributes.position = baseGeo.attributes.position;
-    instGeo.attributes.uv = baseGeo.attributes.uv;
-    instGeo.instanceCount = placed;
-    instGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
-    instGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(scales, 1));
-    instGeo.setAttribute('aRot', new THREE.InstancedBufferAttribute(rots, 1));
-    instGeo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tints, 1));
-
     this.grassUniforms = {
       uTime: this.windTimeUniform,
       uPlayerPos: { value: new THREE.Vector3(0, 0, 0) },
@@ -1209,7 +1226,7 @@ export class Floor001TownWorld {
           // Real-Time Player Parting/Trample Bend
           vec2 toBlade = aOffset.xz - uPlayerPos.xz;
           float pDist = length(toBlade);
-          float push = smoothstep(2.0, 0.2, pDist) * bend;
+          float push = (1.0 - smoothstep(0.2, 2.0, pDist)) * bend;
           if (pDist > 0.001) {
             vec2 dir = toBlade / pDist;
             local.x += dir.x * push * 0.85;
@@ -1243,7 +1260,9 @@ export class Floor001TownWorld {
 
           vec3 col = mix(rootCol, midCol, smoothstep(0.0, 0.50, vHeight));
           col = mix(col, tipCol, smoothstep(0.45, 1.0, vHeight));
-          col *= 0.68 + 0.52 * (vWave * 0.5 + 0.5) * vHeight;
+          float meadowTone = sin(vWorldPos.x * .38 + sin(vWorldPos.z * .19)) * cos(vWorldPos.z * .32);
+          col *= (.80 + .13 * meadowTone) + .44 * (vWave * .5 + .5) * vHeight;
+          col += vec3(.035,.024,.002) * max(0.,meadowTone) * vHeight;
 
           // Sun-backlit Subsurface Scattering
           vec3 V = normalize(cameraPosition - vWorldPos);
@@ -1256,9 +1275,30 @@ export class Floor001TownWorld {
         }
       `
     });
-    const grassMesh = new THREE.Mesh(instGeo, grassMat);
-    grassMesh.frustumCulled = false;
-    this.scene.add(grassMesh);
+    const tiles = new Map();
+    for (let i=0; i<placed; i++) {
+      const x = offsets[i*3], y = offsets[i*3+1], z = offsets[i*3+2];
+      const cell = Math.floor((x+72)/24) + 6*Math.floor((z-27)/18);
+      if (!tiles.has(cell)) tiles.set(cell, { xyz:[], size:[], angle:[], tint:[] });
+      const tile = tiles.get(cell);
+      tile.xyz.push(x,y,z);
+      tile.size.push(scales[i]);
+      tile.angle.push(rots[i]);
+      tile.tint.push(tints[i]);
+    }
+    for (const tile of tiles.values()) {
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.index = baseGeo.index;
+      geo.setAttribute('position',baseGeo.attributes.position);
+      geo.setAttribute('uv',baseGeo.attributes.uv);
+      geo.instanceCount = tile.size.length;
+      for (const [name,data,n] of [['aOffset',tile.xyz,3],['aScale',tile.size,1],['aRot',tile.angle,1],['aTint',tile.tint,1]]) {
+        geo.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(data),n));
+      }
+      geo.boundingBox = new THREE.Box3().setFromBufferAttribute(geo.attributes.aOffset).expandByScalar(2.4);
+      geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
+      this.scene.add(new THREE.Mesh(geo,grassMat));
+    }
 
     // 10,000 Wildflowers (Alpine White Daisies, Golden Buttercups, Soft Sky-Blue Blossoms!)
     const fCount = 10000;
@@ -1498,15 +1538,17 @@ export class Floor001TownWorld {
 
   _buildPlayerAndNpcs() {
     this.playerRig = buildSwordsmanRig(0x171a22, 0xd8b878, this.weaponKey, 0x151822);
-    this.playerRig.root.position.set(0, 0.16, 0);
+    this.playerRig.root.position.set(0, 0.19, 0);
     this.playerRig.root.rotation.y = Math.PI;
     // Soft contact shadow directly under Kirito's boots so he feels grounded on marble & stone
     if (this.mats.contactShadowMat) {
       const pShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), this.mats.contactShadowMat);
       pShadow.rotation.x = -Math.PI / 2;
-      pShadow.position.y = 0.03;
-      this.playerRig.root.add(pShadow);
+      pShadow.position.y = 0.225;
+      this.footShadow = pShadow;
+      this.scene.add(pShadow);
     }
+    this.playerRig.root.traverse(skipCast);
     this.scene.add(this.playerRig.root);
 
     const cursorGeo = new THREE.OctahedronGeometry(0.18, 0);
@@ -1551,6 +1593,7 @@ export class Floor001TownWorld {
         sh.position.y = 0.03;
         rig.root.add(sh);
       }
+      rig.root.traverse(skipCast);
       this.scene.add(rig.root);
       this.npcRigs[n.id] = rig;
 
@@ -1637,6 +1680,7 @@ export class Floor001TownWorld {
     const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
     if (pRes && this.playerRig === rig) {
       this.playerRig.body.visible = false;
+      pRes.group.traverse(skipCast);
       this.playerRig.root.add(pRes.group);
       this.playerGlbRig = pRes;
       this._animSpeed = 0;
@@ -1673,6 +1717,7 @@ export class Floor001TownWorld {
         // Anchor directly onto Spine backSocket so scabbard moves naturally with breathing & sprint lean!
         scabbardGroup.position.set(-0.20, 0.34, -0.055);
         scabbardGroup.rotation.set(0.06, 0.08, -2.62);
+        scabbardGroup.traverse(skipCast);
         (pRes.backSocket || pRes.group).add(scabbardGroup);
       }
     }
@@ -1685,16 +1730,19 @@ export class Floor001TownWorld {
         loadSmartGlb('npc_argo.glb', { targetHeight: 1.58, role: 'npc_argo' }),
         loadSmartGlb('npc_blacksmith.glb', { targetHeight: 1.78, role: 'npc_blacksmith' })
       ]);
+      aRes?.group.traverse(skipCast);
       if (aRes && this.npcRigs && this.npcRigs.asuna) {
         this.npcRigs.asuna.body.visible = false;
         this.npcRigs.asuna.root.add(aRes.group);
         this.allyNpcGlbRig = aRes;
       }
+      argoRes?.group.traverse(skipCast);
       if (argoRes && this.npcRigs && this.npcRigs.argo) {
         this.npcRigs.argo.body.visible = false;
         this.npcRigs.argo.root.add(argoRes.group);
         this.argoGlbRig = argoRes;
       }
+      smithRes?.group.traverse(skipCast);
       if (smithRes && this.npcRigs && this.npcRigs.blacksmith) {
         this.npcRigs.blacksmith.body.visible = false;
         this.npcRigs.blacksmith.root.add(smithRes.group);
@@ -1717,6 +1765,7 @@ export class Floor001TownWorld {
       if (!res || !this.fountainGroup) return;
       if (this._procFountainStone) this._procFountainStone.visible = false;
       this.fountainGroup.add(res.group);
+      this.renderer.shadowMap.needsUpdate = true;
       if (this.fountainWater) {
         this.fountainWater.scale.setScalar(0.60);
         this.fountainWater.position.y = 0.66;
@@ -1952,6 +2001,7 @@ export class Floor001TownWorld {
     const t = map[spot];
     if (!t) return;
     this.arrivalCamTimer = 0;
+    this.zoom = this.camDist;
     this.player.vy = 0;
     this.player.x = t.x;
     this.player.z = t.z;
@@ -1982,6 +2032,7 @@ export class Floor001TownWorld {
     this.playerRig = buildSwordsmanRig(0x171a22, 0xd8b878, key, 0x151822);
     this.playerRig.root.position.copy(pos);
     this.playerRig.root.rotation.y = rot;
+    this.playerRig.root.traverse(skipCast);
     this.scene.add(this.playerRig.root);
     this._tryLoadPlayerGlb();
     this.audio.playNpcPing();
@@ -1990,6 +2041,7 @@ export class Floor001TownWorld {
   setTimeOfDay(key) {
     const p = TIME_PRESETS[key];
     if (!p) return;
+    this.renderer.shadowMap.needsUpdate = true;
     this.timeKey = key;
     this.skyUniforms.uSunDir.value.copy(p.sunDir);
     this.skyUniforms.uZenith.value.copy(p.zenith);
@@ -2082,6 +2134,7 @@ export class Floor001TownWorld {
 
   _updateExplore(dt) {
     const p = this.player;
+    this.zoom += (this.camDist - this.zoom) * -Math.expm1(-dt * 13);
     let mx = this.stickX || 0, mz = this.stickZ || 0;
     if (this.keys.KeyW || this.keys.ArrowUp) mz += 1;
     if (this.keys.KeyS || this.keys.ArrowDown) mz -= 1;
@@ -2109,7 +2162,7 @@ export class Floor001TownWorld {
 
     // Weighty acceleration & deceleration inertia so start/stop feels grounded and physical
     const accelRate = mag > 0.01 ? 11.5 : 10.0;
-    const blend = Math.min(1, dt * accelRate);
+    const blend = -Math.expm1(-dt * accelRate);
     p.vx += (desiredVx - p.vx) * blend;
     p.vz += (desiredVz - p.vz) * blend;
 
@@ -2123,7 +2176,7 @@ export class Floor001TownWorld {
       let diff = targetYaw - p.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      p.yaw += diff * Math.min(1, dt * 15.0);
+      p.yaw += diff * -Math.expm1(-dt * 15.0);
       const targetBank = THREE.MathUtils.clamp(diff * 1.4, -1, 1);
       p.turnBank += (targetBank - p.turnBank) * Math.min(1, dt * 8.0);
     } else {
@@ -2148,7 +2201,9 @@ export class Floor001TownWorld {
       }
     }
 
-    const groundY = (p.z < -33.0 ? 0.40 : (p.z < -23.0 ? 0.40 : (p.z < 26.5 ? 0.04 : getTerrainHeight(p.x, p.z)))) + (Math.hypot(p.x, p.z) < 6.0 ? 0.16 : 0);
+    const onRoad = p.z >= 25.5 && p.z <= 108.5 && Math.abs(p.x-getRoadCenterX(p.z)) <= 2.7;
+    const groundY = onRoad ? .08 : p.z < -23 ? .40 : p.z < 26.5
+      ? (Math.hypot(p.x,p.z) < 6 ? .20 : .04) : getTerrainHeight(p.x,p.z);
     if (!p.grounded) {
       p.vy -= 18.5 * dt;
       p.y += p.vy * dt;
@@ -2164,6 +2219,10 @@ export class Floor001TownWorld {
       p.walkPhase += (actualMoved / cycleMeters) * Math.PI * 2;
     }
 
+    if (this.footShadow) {
+      this.footShadow.position.set(p.x, groundY + .025, p.z);
+      this.footShadow.scale.setScalar(1 / (1 + Math.max(0, p.y-groundY)*.42));
+    }
     this.playerRig.root.position.set(p.x, p.y, p.z);
     this.playerRig.root.rotation.y = p.yaw;
     const stride = horizSpeed > 0.25 ? Math.sin(p.walkPhase) * 0.48 : 0;
@@ -2209,29 +2268,35 @@ export class Floor001TownWorld {
     if (this.arrivalCamTimer > 0 && mag < 0.01 && !this.isDragging) {
       this.arrivalCamTimer = Math.max(0, this.arrivalCamTimer - dt);
       const ease = 1.0 - Math.pow(this.arrivalCamTimer / 3.2, 2.2);
-      const sweepX = p.x + Math.sin(this.camYaw) * (4.4 + ease * (this.camDist - 4.4)) + (1 - ease) * 1.4;
-      const sweepY = p.y + 1.02 + ease * (0.98 + Math.sin(this.camPitch) * this.camDist);
-      const sweepZ = p.z + Math.cos(this.camYaw) * (4.4 + ease * (this.camDist - 4.4));
-      this.camera.position.lerp(new THREE.Vector3(sweepX, sweepY, sweepZ), Math.min(1, dt * 3.8));
+      const sweepX = p.x + Math.sin(this.camYaw) * (4.4 + ease * (this.zoom - 4.4)) + (1 - ease) * 1.4;
+      const sweepY = p.y + 1.02 + ease * (0.98 + Math.sin(this.camPitch) * this.zoom);
+      const sweepZ = p.z + Math.cos(this.camYaw) * (4.4 + ease * (this.zoom - 4.4));
+      this.camera.position.lerp(this.cameraTarget.set(sweepX, sweepY, sweepZ), -Math.expm1(-dt * 3.8));
       // Smoothly sweeps gaze DOWN from Overhead Floor 002 & Black Iron Palace Spire to Kirito's shoulder!
       this.camera.lookAt(p.x, p.y + 1.85 + (1 - ease) * 12.2, p.z - (1 - ease) * 26);
     } else {
       this.arrivalCamTimer = 0;
-      const camX = p.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-      const camY = p.y + 1.9 + Math.sin(this.camPitch) * this.camDist;
-      const camZ = p.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+      const camX = p.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.zoom;
+      const camY = p.y + 1.9 + Math.sin(this.camPitch) * this.zoom;
+      const camZ = p.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.zoom;
       const minCamY = (camZ < 26.5 ? 0.65 : getTerrainHeight(camX, camZ) + 0.7);
-      this.camera.position.lerp(new THREE.Vector3(camX, Math.max(minCamY, camY), camZ), Math.min(1, dt * 8.5));
+      this.camera.position.lerp(this.cameraTarget.set(camX, Math.max(minCamY, camY), camZ), -Math.expm1(-dt * (this.isDragging ? 19 : 10)));
       this.camera.lookAt(p.x, p.y + 1.85, p.z);
     }
 
     this.hud.updateCoords(p.x, p.z, this.zone);
   }
 
-  _loop() {
-    requestAnimationFrame(() => this._loop());
+  _loop(now) {
+    requestAnimationFrame(this._loop);
+    if (document.hidden) return;
     // Pause heavy 3D Town rendering while the full-screen LINK START sequence runs (prevents dual-WebGL GPU contention!)
     if (this._contextLost || this.mode === 'linking') return;
+    // 選單上層仍以螢幕更新率回應輸入，背景場景最多每秒繪製約 20 次。
+    if (this.blocked && now - this.lastDraw < 49) return;
+    this.lastDraw = now;
+    if (this.mode === 'explore' && !this.blocked) this.budget.sample(now);
+    else this.budget.reset();
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.getElapsedTime();
 
@@ -2272,7 +2337,8 @@ export class Floor001TownWorld {
       for (const b of this._arrivalBeams) {
         b.life += dt;
         const cycle = b.life % 13.5;
-        if (b.life > 0 && cycle < 2.2) {
+        b.beam.visible = b.ring.visible = b.life > 0 && cycle < 2.2;
+        if (b.beam.visible) {
           const env = Math.sin((cycle / 2.2) * Math.PI);
           b.beam.material.opacity = env * 0.36;
           b.beam.scale.set(0.65 + env * 0.45, 1.0, 0.65 + env * 0.45);
