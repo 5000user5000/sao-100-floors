@@ -15,11 +15,13 @@ canon_sources: ["SAO Progressive 小說第 2 集〈黑與白的協奏曲〉", "S
 claim_issue: "#7"
 ai_assisted: true
 ai_role: "依原著第 3 層設定整理錨點；地圖細節、原創支線、NPC 人格卡、道具、生態等級、感官參數與配樂（含 MIDI／OGG）為擴寫，經 @BearTechnician 審校"
-version: "v1.0-candidate"
+version: "v1.1-deepening"
 human_curator: "@BearTechnician"
 ---
 
 # 第 3 層：迷霧森林與巨樹之城茲姆福特（Floor 3）
+
+> [English](./README.en.md)｜[🎮 瀏覽器 3D 漫遊原型](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)｜[引擎規格 design-spec.yaml](./design-spec.yaml)｜[Boss](./boss.md)｜[五感環境](./environment.yaml)｜[配樂](./audio.md)｜[考據](./rumors/canon-and-rumors.md)
 
 > 第 2 層的風是乾的，第 3 層的空氣是濕的。走上轉移門前的石階，抬頭找不到天空：數十公尺高的古木把天穹切成細碎的光斑，樹皮上的青苔在腳邊冒著水氣。往南看，整片森林沉在一層乳白色的霧裡，像有什麼東西正屏住呼吸。
 
@@ -212,7 +214,7 @@ human_curator: "@BearTechnician"
 
 ---
 
-## 8. 模組總覽（v1.0 候選）
+## 8. 模組總覽（v1.1 深耕）
 
 | 模組 | 內容 |
 | :--- | :--- |
@@ -224,11 +226,41 @@ human_curator: "@BearTechnician"
 | [`items/`](./items/) | 4 件道具，數值對齊第一幕階梯 |
 | [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md) | 原著正典、本專案原創與異聞辨偽的分界 |
 | [`assets/`](./assets/) | 4 張概念圖：茲姆福特、迷霧森林指標鈴、黑暗精靈營地、涅里烏斯 |
+| [`design-spec.yaml`](./design-spec.yaml) | 引擎可載入規格：座標節點與路徑、等級／EXP／收入曲線、任務狀態機、NPC 作息與知識邊界、Boss %HP 招式表、音樂觸發、驗收測試 |
+| [瀏覽器 3D 漫遊原型](../../docs/demos/floor-003/) | Three.js r170：茲姆福特三棵猴麵包樹、霧會記仇（攪散 20 秒後回流）、銅鈴／消音鈴與蜘蛛聽覺、南緣霧瀑；接上全站共用 LINK START 登入 |
+| [`README.en.md`](./README.en.md) | 英文版 |
 | 跨層長線 | 新增《精靈戰爭：翡翠秘鑰之路》（F003→F009），見 [`CROSS_FLOOR_THREADS.md`](../../lore/CROSS_FLOOR_THREADS.md) |
 
 ---
 
-## 9. 待補清單（歡迎認領）
+## 9. 瀏覽器 3D 漫遊原型【本計畫原創】
+
+- **線上試玩**：<https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/>（合併後由 GitHub Pages 部署；加 `?skip=1` 可略過登入畫面）
+- **本機預覽**：在專案根目錄執行 `python -m http.server 8000 --bind 127.0.0.1 --directory docs`，再開 <http://127.0.0.1:8000/demos/floor-003/>。
+- **可以體驗的規格**（數值直接取自 [`environment.yaml`](./environment.yaml) 與 [`design-spec.yaml`](./design-spec.yaml)，步行距離已壓縮）：
+  - 茲姆福特 → 霧緣小徑 → 迷霧森林深處 → 南緣霧瀑，HUD 隨區域切換能見度、氣溫、濕度、風速。
+  - **霧會記仇**：按「揮劍攪霧」（F 鍵）把霧攪散，20 秒後開始回流、6 秒內恢復。
+  - **十二只指標鈴**：銅鈴 120 m、消音鈴 40 m，聲音依 4.5 dB／10 m 衰減；銅鈴會把 30 m 內的蜘蛛引過去。
+  - 森林配樂的低通濾波跟著霧濃度變化（`music_triggers`）。
+- **操作**：鍵盤 WASD＋滑鼠拖曳；手機左半邊拖曳移動、右半邊拖曳轉視角。
+
+---
+
+## 10. 六維自評（NARRATIVE_CRAFT_STANDARD，滿分 100）【本計畫原創自評】
+
+| 維度 | 分數 | 依據 |
+| :--- | :--- | :--- |
+| 世界觀十幕契合 | 19/20 | Act I 參數（等級、物價、礦材、4 條血、鋼鐵可見度 10%）全對齊；外緣、鋼鐵錨點、區域標籤齊全 |
+| 五感物理 | 19/20 | 霧系統量化（能見度、回流時間、聲音衰減）、RT60、摩擦、氣味強度、玩法參數，並有可走的原型驗證；扣 1 分待正式引擎實測 |
+| 劇情張力人性 | 17/20 | 選邊不可逆、搶或分的公會抉擇、歐文的沉默、拉姆的尊嚴，分支皆有代價；扣分：原作角色只收錄已知事實，主線情感戲留給原作 |
+| 互動可玩 | 14/15 | 4 條狀態機、Boss %HP 與前搖、NPC 作息、EXP／收入量化、驗收測試、瀏覽器原型 |
+| 跨層伏筆生態 | 14/15 | 長線四 F003→F009、F2/F4 銜接與旗標一覽；第 2 層尚無旗標可對接 |
+| 零水文密度 | 9/10 | 以表格與規格為主，散文只留在情感場景 |
+| **總分** | **92/100** | 剩餘 8 分：原作待核對項（LA、譯名、野外 Boss 名）、正式引擎實測、第 2 層旗標對接 |
+
+---
+
+## 11. 待補清單（歡迎認領）
 
 - [ ] 核對原著中文譯名（城鎮、精靈、公會、Boss）
 - [ ] 精靈戰爭第 1～2 章在本層的完整任務流程（依原著）
