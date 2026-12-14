@@ -195,7 +195,7 @@
   {
     "handle": "Lun8211",
     "display_name": "Lun8211",
-    "level": 15,
+    "level": 16,
     "exp_percent": 65,
     "titles": [
       "Beater",
@@ -206,7 +206,9 @@
     "floors": [
       15
     ],
-    "la_bonuses": [],
+    "la_bonuses": [
+      15
+    ],
     "stats": {
       "lore": 78,
       "boss": 82,
@@ -428,7 +430,7 @@
   {
     "handle": "tommykm",
     "display_name": "tommykm",
-    "level": 7,
+    "level": 8,
     "exp_percent": 65,
     "titles": [
       "Beater",
@@ -438,7 +440,9 @@
     "floors": [
       90
     ],
-    "la_bonuses": [],
+    "la_bonuses": [
+      90
+    ],
     "stats": {
       "lore": 78,
       "boss": 82,
@@ -646,11 +650,12 @@
   {
     "handle": "KuoBoss",
     "display_name": "KuoBoss",
-    "level": 4,
+    "level": 6,
     "exp_percent": 65,
     "titles": [
       "Beater",
-      "Floor 045 Keeper"
+      "Floor 045 Keeper",
+      "Interactive Prototype Crafter"
     ],
     "floors": [
       45
@@ -661,7 +666,7 @@
       "boss": 25,
       "map_env": 55,
       "audio": 20,
-      "code": 35
+      "code": 68
     },
     "quote": "第 45 層開拓層主 — 共同築起鋼鐵之城。"
   }
