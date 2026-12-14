@@ -1,8 +1,8 @@
 import { createPractice } from './practice.js?v=3';
 import { mountBar, lessons, slotSummary } from './palette.js?v=2';
-import { Floor001TownWorld } from './town-world.js?v=28';
+import { Floor001TownWorld } from './town-world.js?v=29';
 import { createMenu, quality, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js?v=1';
-import { registry } from './town-assets.js?v=15';
+import { registry } from './town-assets.js?v=16';
 import { runCanonLinkStart } from './link-start-sequence.js?v=15';
 import { bindField, chime } from './controls.js?v=2';
 
