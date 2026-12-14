@@ -128,7 +128,7 @@ export const noticeBoardTexture = () => once('notice', () => canvasTexture(1024,
   const claw = (x, y, s, col) => { c.strokeStyle = col; c.lineCap = 'round'; c.lineWidth = s * 0.16; for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(x - s * 0.35 + k * s * 0.35, y - s * 0.5); c.quadraticCurveTo(x - s * 0.2 + k * s * 0.35, y, x - s * 0.3 + k * s * 0.35, y + s * 0.5); c.stroke(); } };
   // ---- 左半：聯隊告示（對齊的格子、同一種紙、同一個徽記）----
   c.font = `bold 26px ${FONT}`; c.textAlign = 'center';
-  const L = [['鐵爪聯隊', '輪獵隊招募'], ['狼之原', '輪班表'], ['利齒收購', '每枚 1,200'], ['隊形訓練', '圓陣・楔陣'], ['第二班', '缺盾手 2'], ['封原通告', '夜間禁行']];
+  const L = [['鐵爪聯隊', '輪獵隊招募'], ['狼之原', '輪班表'], ['利齒', '統一收購'], ['隊形訓練', '圓陣・楔陣'], ['第二班', '缺盾手 2'], ['封原通告', '夜間禁行']];
   L.forEach(([a, b], i) => {
     const col = i % 3, row = (i / 3) | 0;
     const x = 30 + col * 158, y = 26 + row * 206, pw = 140, ph = 186;

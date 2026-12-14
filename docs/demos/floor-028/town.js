@@ -82,7 +82,7 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
     const a = toWorld(F, cx - w / 2, 0, cz - d / 2), b = toWorld(F, cx + w / 2, 0, cz + d / 2);
     boxes.push({ x0: Math.min(a.x, b.x) - pad, x1: Math.max(a.x, b.x) + pad, z0: Math.min(a.z, b.z) - pad, z1: Math.max(a.z, b.z) + pad });
   };
-  const spot = (name, F, x, z, ry) => { const p = toWorld(F, x, 0, z); const e = new THREE.Euler().setFromRotationMatrix(F); out.spots[name] = { x: p.x, z: p.z, ry: e.y + ry }; };
+  const spot = (name, F, x, z, ry) => { const p = toWorld(F, x, 0, z); const fw = V(Math.sin(ry), 0, Math.cos(ry)).transformDirection(F); out.spots[name] = { x: p.x, y: p.y, z: p.z, ry: Math.atan2(fw.x, fw.z) }; };
 
   function windowAt(F, x, y, z, ry, lit = true, shutters = true) {
     const G = at(F, x, y, z, ry);
@@ -520,12 +520,12 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
     for (const s of [-1, 1]) put(M.beam, boxG(0.08, 0.45, 0.08), at(B, s * 0.25, 0.22, 0.4));
     // 砧（樹墩上）
     const A = at(F, 0.9, 0.36, 1.5);
-    put(M.bark, new THREE.CylinderGeometry(0.42, 0.48, 0.62, 12), at(A, 0, 0.31, 0));
-    put(M.iron, boxG(0.42, 0.18, 0.34), at(A, 0, 0.71, 0)); put(M.iron, boxG(0.24, 0.16, 0.2), at(A, 0, 0.87, 0));
-    put(M.iron, boxG(0.66, 0.2, 0.3), at(A, 0, 1.03, 0));
-    put(M.iron, new THREE.ConeGeometry(0.13, 0.45, 10).rotateZ(-Math.PI / 2), at(A, 0.55, 1.06, 0, 0, 0, 0.08));
-    put(M.iron, boxG(0.16, 0.12, 0.26), at(A, -0.4, 1.07, 0));
-    out.anvil = toWorld(A, 0, 1.13, 0);
+    put(M.bark, new THREE.CylinderGeometry(0.42, 0.48, 0.45, 12), at(A, 0, 0.225, 0));
+    put(M.iron, boxG(0.42, 0.18, 0.34), at(A, 0, 0.54, 0)); put(M.iron, boxG(0.24, 0.16, 0.2), at(A, 0, 0.7, 0));
+    put(M.iron, boxG(0.66, 0.2, 0.3), at(A, 0, 0.86, 0));
+    put(M.iron, new THREE.ConeGeometry(0.13, 0.45, 10).rotateZ(-Math.PI / 2), at(A, 0.55, 0.89, 0, 0, 0, 0.08));
+    put(M.iron, boxG(0.16, 0.12, 0.26), at(A, -0.4, 0.9, 0));
+    out.anvil = toWorld(A, 0, 0.96, 0);
     colliders.push({ ...(() => { const p = toWorld(A, 0, 0, 0); return { x: p.x, z: p.z }; })(), r: 0.6 });
     spot('torg', A, 0, -0.85, 0);
     // 淬火槽
@@ -606,7 +606,7 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
     for (const [x, z] of [[-5.6, zf + 0.7], [-6.2, zf + 1.4], [5.9, zf + 0.9]]) { const p = toWorld(F, x, 0, z); barrel(p.x, p.z, 0.95); }
     woodpile(at(F, w / 2 + 0.6, 0, 0, Math.PI / 2), 15);
     // 暴風雨燈：鐵臂、鐵框玻璃燈、頂蓋；三聲鐘之後點亮（README「鐘響了，燈就亮」）
-    const lx = 2.0, ly = 2.05, lz = zf + 0.62;
+    const lx = 2.0, ly = 1.66, lz = zf + 0.62;
     beam(F, M.iron, V(lx, 2.75, zf), V(lx, 2.75, lz + 0.05), 0.06);
     beam(F, M.iron, V(lx, 2.25, zf), V(lx, 2.75, lz - 0.25), 0.04);
     beam(F, M.iron, V(lx, 2.75, lz), V(lx, ly + 0.3, lz), 0.015);
@@ -626,7 +626,7 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
       const k = out.stormLamp.lit * (0.9 + 0.1 * Math.sin(t * 11) * Math.sin(t * 5.3));
       glassMat.emissiveIntensity = 3.2 * k; flameMat.opacity = k; lampLight.intensity = 9 * k;
     });
-    spot('helga', F, lx - 0.75, lz + 0.5, 0);
+    spot('helga', F, lx - 0.42, lz + 0.42, 0);
     out.spots.helga.lamp = out.stormLamp.pos;
     const hs = out.spots.helga, lp = out.stormLamp.pos; hs.ry = Math.atan2(lp.x - hs.x, lp.z - hs.z);
   }

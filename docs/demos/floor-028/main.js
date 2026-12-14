@@ -9,6 +9,7 @@ import {
   DESIGN, CHOSEN, DIR_ZH, scentRate, stepScent, scentLevel, windFromVector, bearingOf,
   buildStormSchedule, stormPhaseAt, windAt, windForSlot, isUpwind, bleedScent
 } from './scent-rules.js';
+import { createNpcs } from './npcs.js';
 import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown } from './world.js';
 import { createPacks } from './wolves.js';
 import { createCombatFx } from './combat.js';
@@ -69,6 +70,22 @@ const scenery = buildScenery(scene);
 const sky = buildSky(scene);
 buildBackdrop(scene);
 const props = buildProps(scene, { colliders: world.colliders, stoneMat: world.stoneMat });
+// 黑岩關五位 NPC：走近出現提示，E 對話（再按 E 下一句），走開就結束
+let npcShown = '';
+const npcs = createNpcs(scene, {
+  town: world.town, heightAt,
+  onUI: (near, talking, text) => {
+    const key = talking ? 'T' + talking.key + talking.line : near ? 'P' + near.key : '';
+    if (key === npcShown) return;
+    npcShown = key;
+    const pr = document.getElementById('npcPrompt'), tk = document.getElementById('npcTalk');
+    pr.hidden = !(near && !talking);
+    if (near && !talking) pr.innerHTML = `<kbd>E</kbd> 交談・<b>${near.info.name}</b><span>${near.info.role}</span>`;
+    tk.hidden = !talking;
+    if (talking) tk.innerHTML = `<div class="who"><b>${talking.info.name}</b><span>${talking.info.role}</span></div><p>${text}</p><div class="hint"><kbd>E</kbd> 下一句・走開結束</div>`;
+  }
+});
+for (const n of npcs.list) world.colliders.push({ x: n.n.group.position.x, z: n.n.group.position.z, r: 0.55 });
 const packs = createPacks(scene, { heightAt });
 
 // ---------------- 視角：步行（第三人稱跟隨）／鳥瞰（觀測，時間暫停） ----------------
@@ -148,6 +165,7 @@ addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'KeyO') { setView(view.mode === 'bird' ? 'walk' : 'bird'); return; }
+  if (e.code === 'KeyE' && view.mode === 'walk' && npcs.tryTalk(player.x, player.z)) { e.preventDefault(); npcShown = ''; return; }
   if (e.code === 'KeyK' || e.code === 'KeyJ' || e.code === 'KeyI') {
     e.preventDefault(); keys.clear();
     menu.show({ KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile' }[e.code]);
@@ -905,6 +923,7 @@ function frame() {
   world.update(t, wctx);
   scenery.update(t, wctx);
   props.update(t, wctx);
+  npcs.update(t, dt, { ...wctx, px: player.x, py: heightAt(player.x, player.z), pz: player.z });
   updateCamera(dt);
   updateLighting(dt);
   sky.update(t, camera.position, Math.max(S.stormAmt, stormBuild() * 0.55));
@@ -923,7 +942,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { S, P, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { S, P, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }
