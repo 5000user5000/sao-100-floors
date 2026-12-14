@@ -1,3 +1,4 @@
+---
 floor: 25
 name_zh: "第 25 層：最初的慘劇之層"
 name_en: "Floor 25: Fortress of the First Tragedy"
