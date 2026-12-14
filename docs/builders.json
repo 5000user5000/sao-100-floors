@@ -271,7 +271,7 @@
   {
     "handle": "chiaomao666",
     "display_name": "chiaomao666",
-    "level": 4,
+    "level": 5,
     "exp_percent": 65,
     "titles": [
       "Beater",
@@ -529,5 +529,51 @@
       "code": 60
     },
     "quote": "共同建造真正飛上去的鋼鐵之城。"
+  },
+  {
+    "handle": "jacky013579",
+    "display_name": "jacky013579",
+    "level": 6,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 034 Keeper",
+      "Bard of Aincrad"
+    ],
+    "floors": [
+      34
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 35
+    },
+    "quote": "第 34 層開拓層主 — 共同築起鋼鐵之城。"
+  },
+  {
+    "handle": "KevinSinceVol1",
+    "display_name": "KevinSinceVol1",
+    "level": 6,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 081 Keeper",
+      "Bard of Aincrad"
+    ],
+    "floors": [
+      81
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 35
+    },
+    "quote": "第 81 層開拓層主 — 共同築起鋼鐵之城。"
   }
 ]

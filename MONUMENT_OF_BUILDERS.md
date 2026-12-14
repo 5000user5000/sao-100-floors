@@ -22,7 +22,7 @@
 | [@Lun8211](https://github.com/Lun8211) | Beater · Floor 015 Keeper · Bard of Aincrad | `Lv. 6` | Floor 015 | [檢視狀態卡](./docs/cards/Lun8211.svg) |
 | [@SYZBZ](https://github.com/SYZBZ) | Beater · Floor 020 Keeper · Bard of Aincrad | `Lv. 6` | Floor 020 | [檢視狀態卡](./docs/cards/SYZBZ.svg) |
 | [@hozircon](https://github.com/hozircon) | Beater · Floor 038 Keeper | `Lv. 5` | Floor 038 | [檢視狀態卡](./docs/cards/hozircon.svg) |
-| [@chiaomao666](https://github.com/chiaomao666) | Beater · Floor 040 Keeper | `Lv. 4` | Floor 040 | [檢視狀態卡](./docs/cards/chiaomao666.svg) |
+| [@chiaomao666](https://github.com/chiaomao666) | Beater · Floor 040 Keeper | `Lv. 5` | Floor 040 | [檢視狀態卡](./docs/cards/chiaomao666.svg) |
 | [@michaelthwan](https://github.com/michaelthwan) | Beater · Floor 041 Keeper · Bard of Aincrad | `Lv. 6` | Floor 041 | [檢視狀態卡](./docs/cards/michaelthwan.svg) |
 | [@dimon-kee](https://github.com/dimon-kee) | Beater · Floor 049 Keeper · Bard of Aincrad | `Lv. 6` | Floor 049 | [檢視狀態卡](./docs/cards/dimon-kee.svg) |
 | [@dominickwan1025](https://github.com/dominickwan1025) | Beater · Floor 058 Keeper · Bard of Aincrad | `Lv. 6` | Floor 058 | [檢視狀態卡](./docs/cards/dominickwan1025.svg) |
@@ -34,6 +34,8 @@
 | [@bruceko](https://github.com/bruceko) | Beater · Aincrad Pioneer | `Lv. 3` | Global | [檢視狀態卡](./docs/cards/bruceko.svg) |
 | [@HentaiP](https://github.com/HentaiP) | Beater · Aincrad Pioneer | `Lv. 3` | Global | [檢視狀態卡](./docs/cards/HentaiP.svg) |
 | [@tony54812026](https://github.com/tony54812026) | Beater · Aincrad Pioneer | `Lv. 3` | Global | [檢視狀態卡](./docs/cards/tony54812026.svg) |
+| [@jacky013579](https://github.com/jacky013579) | Beater · Floor 034 Keeper · Bard of Aincrad | `Lv. 6` | Floor 034 | [檢視狀態卡](./docs/cards/jacky013579.svg) |
+| [@KevinSinceVol1](https://github.com/KevinSinceVol1) | Beater · Floor 081 Keeper · Bard of Aincrad | `Lv. 6` | Floor 081 | [檢視狀態卡](./docs/cards/KevinSinceVol1.svg) |
 
 <!-- CONTRIBUTORS_TABLE_END -->
 
