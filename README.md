@@ -11,6 +11,19 @@
 
 ---
 
+## 🎮 不只文檔，現在就能玩！3 大實機可玩入口 & 樓主開發入口
+
+本計畫採用 **Data-Driven（資料驅動遊戲）** 架構：倉庫內的樓層檔案是引擎可直接解析的結構化關卡資料庫（`environment.yaml` / `map.yaml` / `frame-data.json` / NPC 作息與任務旗標），並已有 **3 個真實可執行的遊戲與引擎原型**：
+
+| 實機入口 | 說明 | 立刻體驗 / 原始碼 |
+| :--- | :--- | :--- |
+| **🏰 第 1 層 3D 實機世界＋Boss 戰** | 免安裝瀏覽器 Three.js + PBR + HDRI 實機遊玩：起點之鎮探索、拔劍彈反、AI 隊友 `Switch!` 對戰伊爾方 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/)** · [`docs/demos/floor-001/`](./docs/demos/floor-001/) |
+| **☁️ 第 80 層 3D 灰盒實機 Demo** | 社群樓主 `@jeffery0103` 打造的雲層穿破點 3D 互動探索場景 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)** · [`docs/demos/floor-080/`](./docs/demos/floor-080/) |
+| **⚡ Link Start 文字潛行遊戲引擎** | 「引擎算世界狀態、模型只負責敘事」Python 原型，直接載入已點亮 30+ 層真實氣候/NPC/旗標開玩與 `--audit` 健檢 | **[📂 查看引擎與試玩教學](./prototypes/link-start/README.md)** |
+| **🛠️ 認領樓層＆共用 3D 資產庫** | 想開發你的專屬樓層？一鍵認領＋零門檻取用全站共用 3D 角色/武器/PBR 貼圖與公告總入口 | **[⚔️ 認領樓層](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[🎨 3D 資產庫](./assets/README.md)** · **[📢 開發者公告 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+
+---
+
 ## 🎬 10 秒 Boss 戰概念預告（Floor 1 → 74 → 75 → 100）
 
 <p align="center">
