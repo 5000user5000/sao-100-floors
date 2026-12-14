@@ -1,0 +1,61 @@
+# 全感官環境規格模板（Sensory Environment Spec v0.1）
+# 專為未來的物理環境模擬與全感官潛行引擎設計
+floor: 58
+zone_id: "floor-058-glass-tide-citadel"
+zone_name: "琉璃汐城・霧鎖鏡湖 (Glass-Tide Citadel: Mist-Locked Mirror Lake)"
+human_curator: "@dominickwan1025"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 100.8
+  air_density_kg_m3: 1.235
+
+climate:
+  base_temp_c:
+    day: 16.5
+    night: 11.5
+  humidity_percent: 88
+  wind:
+    dominant_direction: "SE"
+    speed_m_s_range: [1.5, 11.5]
+    gust_character: "安全圈中央神殿群島微風徐徐以維持鏡面靜止，外緣斷崖燈塔與海面則吹拂著高空潮濕強風"
+  weather_cycle:
+    - state: "clear_mirror_ebb"
+      probability: 0.45
+    - state: "tidal_advection_mist"
+      probability: 0.40
+    - state: "sea_salt_drizzle"
+      probability: 0.15
+
+lighting:
+  sky_dome_ceiling_height_m: 240
+  sunlight_kelvin_noon: 6400
+  sunset_kelvin: 3200
+  night_ambient_source: "清冷銀灰人工星幕、白石柱廊驅霧松脂火盆與彩繪玻璃圓頂透出的琥珀暖光"
+  steel_castle_visibility: "退潮無霧時向群島海面盡頭望去，可見鏡面海水直接傾瀉入高空雲海與外掛鋼構桁架"
+
+sensory_details:
+  olfactory_scents:
+    - source: "高鹽度鏡面內海與白色神殿石柱"
+      intensity: 0.75
+      note: "濃郁的海鹽結晶氣息與潮濕白石海藻味"
+    - source: "外緣防波鋼堤與斷崖燈塔"
+      intensity: 0.40
+      note: "海風夾帶的微弱要塞冷鋼鐵鏽味"
+    - source: "中央神殿廣場與拍賣行"
+      intensity: 0.65
+      note: "為驅散海霧而持續燃燒的松脂火盆木質煙香"
+  tactile_surfaces:
+    - material: "潮汐水膜白石地磚（安全圈長橋與神殿廣場）"
+      friction: 0.62
+      temperature_feel: "終年微涼濕潤，沾附薄層高鹽度水膜"
+      footstep_feedback: "清脆石板回響伴隨淺水飛濺，衝刺急停時滑行距離略增"
+    - material: "海藻覆蓋海蝕石礁與淺水神殿（群島迷宮與 Boss 房）"
+      friction: 0.48
+      temperature_feel: "冰冷滑膩，覆蓋約 0.15m 深靜止鏡面積水"
+      footstep_feedback: "高頻水花撥動聲可傳播至 28 公尺外，極易在濃霧中暴露潛行位置"
+  soundscape_layers:
+    ambient_bed: "塩海微浪輕拍白色神殿石柱基座的節律聲與高空海風聲"
+    midground_events: ["外緣斷崖燈塔每 15 分鐘響起一次的低頻潮汐霧角", "中央神殿拍賣行遠處傳來的拍賣槌木質敲擊回響"]
+    spatial_acoustics: "安全圈因驅霧熱島空氣通透、聲音清晰；外圍群島漲潮起霧後高頻音衰減，需靠水聲與柱廊回音辨位"
