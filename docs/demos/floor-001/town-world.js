@@ -17,6 +17,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { TownAudioEngine } from './town-audio.js?v=3';
 import { loadSmartGlb } from './glb-rig-loader.js?v=16';
+import { loadTownPlayer } from './town-player.js';
 import { loadEnvGlb } from './env-model-loader.js?v=1';
 import { createAincradCinemaPipeline } from './aincrad-lighting.js?v=2';
 import {
@@ -1676,8 +1677,8 @@ export class Floor001TownWorld {
 
   async _tryLoadPlayerGlb() {
     const rig = this.playerRig;
-    // 1. Player (Kirito — 360° PBR GPU auto-skinned SkinnedMesh + canon right-shoulder back scabbard!)
-    const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
+    // Prefer the authored town animation and retain the shared auto-rig as fallback.
+    const pRes = await loadTownPlayer();
     if (pRes && this.playerRig === rig) {
       this.playerRig.body.visible = false;
       pRes.group.traverse(skipCast);
@@ -2212,9 +2213,13 @@ export class Floor001TownWorld {
       p.y = groundY;
     }
 
-    // Exact foot-locked gait phase derived from real ground displacement (ZERO ice-skating foot slide!)
+    // Advance the gait by distance travelled after collision resolution.
     const actualMoved = Math.hypot(p.x - prevX, p.z - prevZ);
-    const cycleMeters = THREE.MathUtils.lerp(2.05, 3.10, THREE.MathUtils.clamp((horizSpeed - 4.2) / 4.2, 0, 1));
+    const pace = THREE.MathUtils.clamp((horizSpeed - 4.2) / 4.2, 0, 1);
+    // The captured run lasts 0.75 s. Keep normal travel near its recorded cadence.
+    const cycleMeters = this.playerGlbRig?.isProceduralRig === false
+      ? THREE.MathUtils.lerp(3.25, 4.65, pace)
+      : THREE.MathUtils.lerp(2.05, 3.10, pace);
     if (actualMoved > 0.0005) {
       p.walkPhase += (actualMoved / cycleMeters) * Math.PI * 2;
     }
@@ -2230,7 +2235,7 @@ export class Floor001TownWorld {
     this.playerRig.rightLeg.rotation.x = -stride;
     this.playerRig.cape.rotation.x = 0.16 + (horizSpeed > 0.25 ? (sprint ? 0.45 : 0.25) : 0.04) + Math.sin(performance.now() * 0.004) * 0.06;
 
-    // Drive Kirito's GPU 11-bone biomechanical skeletal animation (knee bend, gravity bounce, foot-locked stride!)
+    // Smooth the transition between idle and locomotion on both rigs.
     const targetAnimSpeed = THREE.MathUtils.clamp(horizSpeed / 8.2, 0, 1);
     this._animSpeed = (this._animSpeed || 0) + (targetAnimSpeed - (this._animSpeed || 0)) * Math.min(1, dt * 12);
     if (this.playerGlbRig && this.playerGlbRig.updatePose) {

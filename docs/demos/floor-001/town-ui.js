@@ -1,5 +1,5 @@
 import { createPractice } from './practice.js?v=1';
-import { Floor001TownWorld } from './town-world.js?v=25';
+import { Floor001TownWorld } from './town-world.js?v=26';
 import { registry } from './town-assets.js?v=15';
 import { runCanonLinkStart } from './link-start-sequence.js?v=15';
 import { bindField, chime } from './controls.js?v=1';
