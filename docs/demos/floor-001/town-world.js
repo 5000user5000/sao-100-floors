@@ -19,7 +19,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TownAudioEngine } from './town-audio.js?v=2';
-import { loadSmartGlb } from './glb-rig-loader.js?v=14';
+import { loadSmartGlb } from './glb-rig-loader.js?v=15';
 import {
   createTownPBRMaterials,
   buildBlackIronPalace,
@@ -306,7 +306,7 @@ export class Floor001TownWorld {
     this.isDragging = false;
     this.lastPtr = { x: 0, y: 0 };
 
-    this.player = { x: 0, y: 0.16, z: 0, vy: 0, yaw: Math.PI, grounded: true, walkPhase: 0 };
+    this.player = { x: 0, y: 0.16, z: 0, vx: 0, vy: 0, vz: 0, yaw: Math.PI, grounded: true, walkPhase: 0, turnBank: 0 };
     this.teleportBeamAlpha = 1.0;
     this.interactables = [];
     this.activeInteract = null;
@@ -1743,6 +1743,9 @@ export class Floor001TownWorld {
     if (!t) return;
     this.player.x = t.x;
     this.player.z = t.z;
+    this.player.vx = 0;
+    this.player.vz = 0;
+    this.player.turnBank = 0;
     this.player.y = t.z < 26.5 ? 0.06 : getTerrainHeight(t.x, t.z);
     this.player.yaw = t.yaw;
     this.camYaw = t.camYaw;
@@ -1878,23 +1881,43 @@ export class Floor001TownWorld {
 
     const mag = Math.hypot(mx, mz);
     const sprint = this.keys.ShiftLeft || this.keys.ShiftRight;
-    const speed = sprint ? 13.5 : 7.8;
+    // Authentic RPG speeds (zero 28km/h ice-skating!): brisk athletic walk 4.6 m/s, heroic sprint 8.4 m/s
+    const targetSpeed = mag > 0.01 ? (sprint ? 8.4 : 4.6) : 0;
 
+    let desiredVx = 0, desiredVz = 0;
     if (mag > 0.01) {
       mx /= mag; mz /= mag;
+      // Gentle AAA third-person camera steering when curving left/right with A/D (prevents awkward crab-walking!)
+      if (!this.isDragging && Math.abs(mx) > 0.1 && mz >= 0) {
+        this.camYaw -= mx * dt * 0.92;
+      }
       const fwdX = -Math.sin(this.camYaw), fwdZ = -Math.cos(this.camYaw);
       const rightX = Math.cos(this.camYaw), rightZ = -Math.sin(this.camYaw);
-      const vx = fwdX * mz + rightX * mx;
-      const vz = fwdZ * mz + rightZ * mx;
-      p.x += vx * speed * dt;
-      p.z += vz * speed * dt;
+      desiredVx = (fwdX * mz + rightX * mx) * targetSpeed;
+      desiredVz = (fwdZ * mz + rightZ * mx) * targetSpeed;
+    }
 
-      const targetYaw = Math.atan2(vx, vz);
+    // Weighty acceleration & deceleration inertia so start/stop feels grounded and physical
+    const accelRate = mag > 0.01 ? 11.5 : 10.0;
+    const blend = Math.min(1, dt * accelRate);
+    p.vx += (desiredVx - p.vx) * blend;
+    p.vz += (desiredVz - p.vz) * blend;
+
+    const prevX = p.x, prevZ = p.z;
+    p.x += p.vx * dt;
+    p.z += p.vz * dt;
+
+    const horizSpeed = Math.hypot(p.vx, p.vz);
+    if (horizSpeed > 0.18) {
+      const targetYaw = Math.atan2(p.vx, p.vz);
       let diff = targetYaw - p.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      p.yaw += diff * Math.min(1, dt * 11);
-      p.walkPhase += dt * (sprint ? 14 : 9.5);
+      p.yaw += diff * Math.min(1, dt * 15.0);
+      const targetBank = THREE.MathUtils.clamp(diff * 1.4, -1, 1);
+      p.turnBank += (targetBank - p.turnBank) * Math.min(1, dt * 8.0);
+    } else {
+      p.turnBank *= Math.max(0, 1 - dt * 10.0);
     }
 
     p.x = THREE.MathUtils.clamp(p.x, -66, 66);
@@ -1924,22 +1947,30 @@ export class Floor001TownWorld {
       p.y = groundY;
     }
 
+    // Exact foot-locked gait phase derived from real ground displacement (ZERO ice-skating foot slide!)
+    const actualMoved = Math.hypot(p.x - prevX, p.z - prevZ);
+    const cycleMeters = THREE.MathUtils.lerp(2.05, 3.10, THREE.MathUtils.clamp((horizSpeed - 4.2) / 4.2, 0, 1));
+    if (actualMoved > 0.0005) {
+      p.walkPhase += (actualMoved / cycleMeters) * Math.PI * 2;
+    }
+
     this.playerRig.root.position.set(p.x, p.y, p.z);
     this.playerRig.root.rotation.y = p.yaw;
-    const stride = mag > 0.01 ? Math.sin(p.walkPhase) * 0.48 : 0;
+    const stride = horizSpeed > 0.25 ? Math.sin(p.walkPhase) * 0.48 : 0;
     this.playerRig.leftLeg.rotation.x = stride;
     this.playerRig.rightLeg.rotation.x = -stride;
-    this.playerRig.cape.rotation.x = 0.16 + (mag > 0.01 ? (sprint ? 0.45 : 0.25) : 0.04) + Math.sin(performance.now() * 0.004) * 0.06;
+    this.playerRig.cape.rotation.x = 0.16 + (horizSpeed > 0.25 ? (sprint ? 0.45 : 0.25) : 0.04) + Math.sin(performance.now() * 0.004) * 0.06;
 
-    // Drive Kirito's GPU 9-bone procedural skeletal animation (natural idle, striding walk & sprint!)
-    const targetAnimSpeed = mag > 0.01 ? (sprint ? 1.0 : 0.62) : 0.0;
-    this._animSpeed = (this._animSpeed || 0) + (targetAnimSpeed - (this._animSpeed || 0)) * Math.min(1, dt * 10);
+    // Drive Kirito's GPU 11-bone biomechanical skeletal animation (knee bend, gravity bounce, foot-locked stride!)
+    const targetAnimSpeed = THREE.MathUtils.clamp(horizSpeed / 8.2, 0, 1);
+    this._animSpeed = (this._animSpeed || 0) + (targetAnimSpeed - (this._animSpeed || 0)) * Math.min(1, dt * 12);
     if (this.playerGlbRig && this.playerGlbRig.updatePose) {
       this.playerGlbRig.updatePose({
         speed: this._animSpeed,
         walkPhase: p.walkPhase,
         time: this.clock.elapsedTime,
-        combatReady: false
+        combatReady: false,
+        turnBank: p.turnBank
       });
     }
 
