@@ -62,9 +62,16 @@ ai_role: "協助構思、撰寫初稿、製作 3D 試作與測試。新增內容
 
 ### 本機執行
 
-在倉庫根目錄執行 `python -m http.server 8040 --bind 127.0.0.1 --directory docs/demos`，開啟[本機第 040 層](http://127.0.0.1:8040/floor-040/)。網頁版沿用第一層的 Three.js r170、建築、植被和環境音效。
+在倉庫根目錄執行 `python -m http.server 8040 --bind 127.0.0.1 --directory docs/demos`。伺服器只接受本機連線。在瀏覽器輸入 `localhost:8040/floor-040/` 即可試玩，結束後按 Ctrl+C 關閉伺服器。網頁版沿用第一層的 Three.js r170、建築、植被和環境音效。
 
-執行 `python scripts/build_floor_040.py ../Floor040-v1.0.html` 可打包獨立離線版。輸出檔名需尚未使用。打包時會下載依賴，成品含模型和貼圖，開啟時不需網路。
+### 第 040 層專用工具
+
+以下指令均從倉庫根目錄手動執行。一般遊玩不需要執行這些工具。
+
+- 執行 `node --test floors/floor-040/tools/test_floor_040_roam.mjs floors/floor-040/tools/test_floor_040_combat.mjs`，在本機檢查地圖通行、NPC 互動與迷宮戰鬥。測試不需連網。
+- 執行 `python floors/floor-040/tools/build_floor_040.py ../Floor040-v1.0.html` 可打包獨立離線版。打包器只建立指定的新檔，不覆寫既有檔案。成品內含共用模型、貼圖與授權文字，開啟時不需網路。
+
+預設打包時會透過 HTTPS 從 jsDelivr 取得 Three.js r170、meshoptimizer v0.23 的模組及授權文字。打包器會比對 JavaScript 模組的 SHA-256，若不符便停止。
 
 若要離線打包，以 `--vendor` 指向同一個資料夾，放入下列檔案。
 

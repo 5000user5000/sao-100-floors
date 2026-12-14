@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {swordPhase,encounter,step,input,landings,stairMove,stairTarget,threatened,gap,pillars}
-  from '../docs/demos/floor-040/encounter.mjs';
+  from '../../../docs/demos/floor-040/encounter.mjs';
 
 test('three flights rise 12 metres and meet only at the turns',()=>{
   const p={x:-12,z:12,y:0};

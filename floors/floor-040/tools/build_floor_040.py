@@ -7,7 +7,7 @@ import base64
 import re
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 DEMO = ROOT / 'docs' / 'demos' / 'floor-040'
 THREE_SHA256 = '08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7'
 CDN = 'https://cdn.jsdelivr.net/npm/three@0.170.0/'

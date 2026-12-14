@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {partyNames,residents,conversation,avoidResidents,closestResident} from '../docs/demos/floor-040/plaza.mjs';
-import {battleRecord} from '../docs/demos/floor-040/practice.mjs';
-import {advance,gate,fork,join,crossing,door,extent,barriers,trails,meadowY,district,mirror,piers} from '../docs/demos/floor-040/routes.mjs';
+import {partyNames,residents,conversation,avoidResidents,closestResident} from '../../../docs/demos/floor-040/plaza.mjs';
+import {battleRecord} from '../../../docs/demos/floor-040/practice.mjs';
+import {advance,gate,fork,join,crossing,door,extent,barriers,trails,meadowY,district,mirror,piers} from '../../../docs/demos/floor-040/routes.mjs';
 
 test('the live preview does not import the previous story or scouting modules',()=>{
   const seen=new Set();
   function visit(name){
     if(seen.has(name))return;
     seen.add(name);
-    const src=readFileSync(new URL('../docs/demos/floor-040/'+name,import.meta.url),'utf8');
+    const src=readFileSync(new URL('../../../docs/demos/floor-040/'+name,import.meta.url),'utf8');
     assert.doesNotMatch(src,/偵察|偵查|核圖|白旗|攻略會議|aincrad\.f040\.survey/);
     for(const [,dep] of src.matchAll(/(?:from\s+|import\()['"]\.\/([\w.-]+)['"]/g))visit(dep);
   }
