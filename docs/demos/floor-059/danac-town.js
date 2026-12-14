@@ -20,9 +20,9 @@ export function buildDanacTown(scene, mats, pbr) {
   const forgeLights = [];
   const townGroup = new THREE.Group();
 
-  // 1. Cobblestone Town Plaza, Mill Row & Connecting Roads
+  // 1. Cobblestone Town Plaza, Mill Row & Connecting Roads (uniform top surface at y = 0.12 m)
   const plazaDisc = new THREE.Mesh(new THREE.CylinderGeometry(30, 30.6, 0.24, 48), matCobble);
-  plazaDisc.position.set(0, 0.02, 0);
+  plazaDisc.position.set(0, 0.0, 0);
   plazaDisc.receiveShadow = true;
   townGroup.add(plazaDisc);
 
@@ -37,12 +37,12 @@ export function buildDanacTown(scene, mats, pbr) {
   townGroup.add(northRoad);
 
   const southPath = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.16, 44), matCobble);
-  southPath.position.set(0, 0.01, 22);
+  southPath.position.set(0, 0.04, 22);
   southPath.receiveShadow = true;
   townGroup.add(southPath);
 
   const westRoad = new THREE.Mesh(new THREE.BoxGeometry(64, 0.18, 7.6), matCobble);
-  westRoad.position.set(-44, 0.01, 4);
+  westRoad.position.set(-44, 0.03, 4);
   westRoad.receiveShadow = true;
   townGroup.add(westRoad);
 
@@ -297,8 +297,8 @@ export function buildDanacTown(scene, mats, pbr) {
     deckBase.castShadow = true;
     og.add(deckBase);
 
-    const deckTop = new THREE.Mesh(new THREE.BoxGeometry(35.6, 0.25, 21.6), matDeckStone);
-    deckTop.position.set(0, 3.12, -107);
+    const deckTop = new THREE.Mesh(new THREE.BoxGeometry(35.6, 0.20, 21.6), matDeckStone);
+    deckTop.position.set(0, 3.10, -107);
     deckTop.receiveShadow = true;
     og.add(deckTop);
 

@@ -128,12 +128,24 @@ function terrainHeight(x, z) {
 }
 
 function walkHeight(x, z) {
-  if (z <= -96 && z >= -118 && Math.abs(x) <= 18) return 3.2;
+  // Northern Overlook stone deck (exact top surface y = 3.20 m)
+  if (z <= -96 && z >= -118 && Math.abs(x) <= 18) return 3.22;
+  // Stone ramp from north road (z = -82, y = 0.14) up to overlook (z = -96, y = 3.22)
   if (z < -82 && z > -96 && Math.abs(x) <= 5.2) {
     const t = (-82 - z) / 14;
-    return 3.2 * t;
+    return 0.14 + (3.22 - 0.14) * t;
   }
-  return terrainHeight(x, z);
+  const base = terrainHeight(x, z);
+  // Cobblestone Plaza & Town Roads (uniform top surface at y = 0.12 m + 0.02 m boot clearance)
+  const onPlaza = Math.hypot(x, z) <= 30.8;
+  const onMillRoad = z >= -36.0 && z <= -20.0 && Math.abs(x) <= 63.5;
+  const onNorthRoad = z >= -82.0 && z <= 0.0 && Math.abs(x) <= 5.4;
+  const onSouthPath = z >= 0.0 && z <= 44.0 && Math.abs(x) <= 3.9;
+  const onWestRoad = x >= -76.5 && x <= -12.0 && Math.abs(z - 4.0) <= 4.1;
+  if (onPlaza || onMillRoad || onNorthRoad || onSouthPath || onWestRoad) {
+    return Math.max(base, 0.14);
+  }
+  return base;
 }
 
 function loadPbrSet(texLoader, name, repeatX = 1, repeatY = 1) {
