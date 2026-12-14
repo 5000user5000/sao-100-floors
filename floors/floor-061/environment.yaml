@@ -1,0 +1,132 @@
+# 第 61 層全感官環境規格（Floor 61 Sensory Environment Spec）
+# 原作錨點：巨湖如海、山地小島、湖心白花崗岩城堡城市賽爾姆堡、昆蟲型怪物眾多
+# 溫度/氣壓/風速/氣味強度等數值為【本計畫原創】設計，非原作數據；Act VII 鋼鐵可見度約 65%
+floor: 61
+zone_id: "floor-061-selmburg-lake"
+zone_name: "賽爾姆堡與昆蟲之湖（湖心城堡城市與渡湖航線）"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 協助建立湖泊氣候與五感規格；原創內容已就地標註【本計畫原創】，非原作設定"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 94.6
+  air_density_kg_m3: 1.12
+
+climate:
+  base_temp_c:
+    day: 19.0
+    night: 10.5
+  humidity_percent: 78
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [3.0, 9.0]
+    gust_character: "湖風終日不停，穿過賽爾姆堡尖塔與白牆巷弄時收束成細長的哨音；湖面霧起時風速下降，振翅聲反而傳得更遠，是渡船停航的訊號之一"
+  weather_cycle:
+    - state: "clear_lake_light"
+      probability: 0.45
+    - state: "lake_mist"
+      probability: 0.30
+    - state: "light_rain"
+      probability: 0.15
+    - state: "high_altitude_gust"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 340
+  sunlight_kelvin_noon: 5700
+  sunset_kelvin: 2800
+  night_ambient_source: "人工星幕的冷白微光、賽爾姆堡城牆燈的暖光與湖面反射；野外島嶼刻意不設常亮燈火，靜燈島全夜無燈"
+  steel_visibility_percent: 65
+  steel_castle_visibility: "約 65%（Act VII 基準）。賽爾姆堡本身保留白花崗岩城堡城市的原作外觀；鋼鐵骨架顯現在迷宮島山體的鉚接鋼肋、地下水道的排水鋼管，以及湖霧散開時壓在湖面上的上一層底盤陰影邊界"
+
+# 區域標籤【本計畫原創】：Boss 房 anti_crystal 明寫 false——結晶無效化原作首次出現於第 74 層，本層不提前混寫。
+zones:
+  - id: "selmburg-teleport-gate-plaza"
+    name_zh: "賽爾姆堡轉移門廣場"
+    name_en: "Selmburg Teleport Gate Plaza"
+    zone_tag: "safe_zone"
+    spawn: true
+  - id: "selmburg-castle-city"
+    name_zh: "賽爾姆堡城堡城市"
+    name_en: "Selmburg Castle-City"
+    zone_tag: "town"
+    spawn: false
+  - id: "insect-lake-surface"
+    name_zh: "昆蟲之湖湖面與渡湖航線"
+    name_en: "Insect Lake Surface and Ferry Routes"
+    zone_tag: "field"
+    spawn: false
+  - id: "mountain-islets"
+    name_zh: "山地小島群（晾網島、靜燈島等）"
+    name_en: "Mountain Islets"
+    zone_tag: "field"
+    spawn: false
+  - id: "labyrinth-island"
+    name_zh: "迷宮島"
+    name_en: "Labyrinth Island"
+    zone_tag: "field"
+    spawn: false
+  - id: "floor-061-labyrinth"
+    name_zh: "第 61 層迷宮區（地下水道）"
+    name_en: "Floor 61 Labyrinth"
+    zone_tag: "labyrinth"
+    spawn: false
+  - id: "ripplewing-boss-room"
+    name_zh: "漣漪蜻王 Boss 房（半淹水石窟）"
+    name_en: "Ripplewing Boss Room"
+    zone_tag: "boss_room"
+    spawn: false
+    anti_crystal: false
+
+sensory_details:
+  olfactory_scents:
+    - source: "賽爾姆堡白牆街道"
+      intensity: 0.5
+      note: "曬暖的花崗岩、綠蔭青草與湖水礦物氣息；共用廚房「湖風灶」附近多一層燉煮與烤麵包的香氣，是全層少數能安心聞到的食物味"
+    - source: "渡湖航線"
+      intensity: 0.45
+      note: "湖水、濕木船身與漁網的氣味；風向改變時，遠處島嶼沼澤的腐植氣味會先於陸地抵達"
+    - source: "島內沼澤與迷宮水道"
+      intensity: 0.65
+      note: "濕苔、積水與 Bull Slug 黏液的甜腥氣；氣味越濃，代表越接近濕地怪物的棲地，也是紀律要求收起食物與藥水的地方"
+    - source: "夜間湖面"
+      intensity: 0.35
+      note: "冷湖水與霧氣的清冽氣息，混著尖塔夜蛾鱗粉的淡淡粉塵味"
+  tactile_surfaces:
+    - material: "白花崗岩石板街"
+      friction: 0.72
+      temperature_feel: "正午被陽光曬得微溫，入夜後迅速轉涼；雨後與湖霧天略滑"
+      footstep_feedback: "清脆堅硬，腳步聲在白牆巷弄間有短促回音"
+    - material: "渡船甲板與碼頭濕木"
+      friction: 0.58
+      temperature_feel: "終年潮濕冰涼，赤腳會被湖風吹得發麻"
+      footstep_feedback: "木板受壓的吱嘎聲與水花拍擊船身的節奏，暈船者靠數節奏撐過航程"
+    - material: "迷宮水道淺水石面"
+      friction: 0.44
+      temperature_feel: "水溫冰冷，黏液覆蓋處異常滑順，靴底會傳來黏滯的拉扯感"
+      footstep_feedback: "每一步都激起漣漪與水聲——在迷宮裡，腳步聲本身就是情報洩漏"
+    - material: "山地島陡坡植被"
+      friction: 0.6
+      temperature_feel: "向陽面溫暖乾燥，背湖面終年陰濕，苔蘚冰涼"
+      footstep_feedback: "落葉與濕土的悶響，掩蓋得了腳步，掩蓋不了振翅聲的接近"
+  soundscape_layers:
+    ambient_bed: "湖水拍擊島岸的低沉節奏為底，湖風穿過尖塔的哨音隨風速起伏；離城越遠，細密的振翅聲越取代人聲"
+    midground_events:
+      - "賽爾姆堡碼頭的渡船鈴：開航前三聲，停航時只敲一聲長音"
+      - "共用廚房「湖風灶」的鍋鏟聲與食譜交換的交談聲，傍晚最熱鬧"
+      - "野外振翅聲的音高變化：音高陡升代表昆蟲型怪物進入俯衝或索敵狀態"
+      - "夜間尖塔夜蛾繞燈的撲翅聲與湖霧中遠處渡船的霧號"
+    spatial_acoustics: "開闊湖面上聲音傳得極遠但方向難辨，霧天尤其如此；賽爾姆堡巷弄內回音短促清晰；迷宮水道中振翅聲被石壁放大成無方向的嗡鳴，必須靠漣漪與氣味輔助定位"
+
+# 玩法連動參數【本計畫原創】（與 README 的氣味與燈光紀律、boss.md 共用同一套語言）
+gameplay_modifiers:
+  scent_light_discipline:
+    gain: "野外生火烹飪、攜帶氣味濃烈料理或夜間強光照明時，昆蟲型怪物索敵範圍擴大且增援機率上升"
+    decay: "熄火、收起食物、改用無味冷光石後，索敵壓力隨時間消退；進入城鎮或共用廚房即完全解除"
+    note: "純生態與物理：氣味擴散、趨光性與振翅索敵，不含魔法"
+  ferry_routes:
+    note: "定期渡船往返賽爾姆堡、晾網島、靜燈島與迷宮島；夜間與昆蟲活躍時段停航。自租小艇不受班次限制，但承擔全部遭遇風險"
+  steel_anchor_hooks:
+    - "迷宮島山體的鉚接鋼肋與地下水道排水鋼管（Act VII 鋼鐵可見度錨點）"
+    - "湖霧散開時，上一層底盤陰影邊界壓在湖面上"
