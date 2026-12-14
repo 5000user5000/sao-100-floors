@@ -72,7 +72,7 @@ const shelves = [
   [-72.7, -62.5, -11.7, -9.1, TERR[2]],
 ]
 const flights = [
-  [[-64.9, -2.7, DECK], [-72.4, -2.7, TERR[0]]],
+  [[-64.9, -2.7, DECK], [shelves[0][1], -2.7, TERR[0]]],
   [[-63.4, -6.4, TERR[0]], [-63.4, -8.8, TERR[1]]],
   [[-73.6, -9, TERR[1]], [-73.6, -11.4, TERR[2]]],
 ]
@@ -124,7 +124,8 @@ function heightIn(s, x, z) {
     return d <= s.w ? { y: ay + (by - ay) * t, d } : null
   }
   const [x0, x1, z0, z1] = s.rect
-  return x > x0 && x < x1 && z > z0 && z < z1 ? { y: s.y, d: 0 } : null
+  // The landing and pier share an edge. It must be walkable even on an exact grid step.
+  return x >= x0 && x <= x1 && z >= z0 && z <= z1 ? { y: s.y, d: 0 } : null
 }
 
 // The district surface under a point, or null where there is none. Where path segments overlap,
@@ -373,6 +374,7 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
     }
   }
   netDrape(-65.6, 0.4, pi / 2, 3.66)
+  boxes.push([-65.84, -65.36, -1.43, 2.23])
 
   const [fx0, fx1, fz0, fz1] = FOOT
   for (let z = fz0 + 0.15, i = 0; z < fz1; z += 0.3, i++) plank((fx0 + fx1) / 2, DECK, z, fx1 - fx0 - 0.013, 0.295, i + 3)

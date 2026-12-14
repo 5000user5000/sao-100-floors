@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
     <title>Whitecat Coast • Floor 041</title>
+    <link rel="icon" href="data:," />
     <style>
       * {
         box-sizing: border-box;
@@ -88,6 +89,75 @@
       button.on {
         background: #fff8e6;
         color: #143b5c;
+      }
+      #pins button {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        padding: 0;
+        width: clamp(25px, 4vmin, 38px);
+        aspect-ratio: 1;
+        font: 600 clamp(12px, 1.7vmin, 16px) Georgia, serif;
+        background: #143b5c;
+        border: 2px solid #ffe4a7;
+        box-shadow: 0 2px 7px #07284499;
+      }
+      #pins button:hover, #pins button.on {
+        background: #fff8e6;
+        color: #143b5c;
+      }
+      #ferry, #enterTower, #trial article, #leave {
+        background: #0b2947e8;
+        border: 1px solid #ffe2a78c;
+        box-shadow: 0 3px 14px #0b29474d;
+      }
+      #ferry, #enterTower, #trial article {
+        position: absolute;
+        bottom: 96px;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      .inside :is(header,footer,#stick,#vertical,#survey) {
+        display: none !important;
+      }
+      #trial > div {
+        position: absolute;
+        inset: 0 0 auto;
+        padding: 16px 4%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        text-shadow: 0 1px 5px #0b2947;
+        background: linear-gradient(#0b2947b0, transparent);
+      }
+      #trial article {
+        bottom: 4%;
+        width: min(92%, 470px);
+        padding: 12px 6px;
+        text-align: center;
+        border-radius: 18px;
+      }
+      #trial p {
+        margin: 8px;
+        font-size: 14px;
+      }
+      #trial button:disabled {
+        color: #f6d781;
+        text-decoration: underline;
+        cursor: default;
+      }
+      #choices button {
+        border: 1px solid #ffe2a78c;
+        margin: 2px;
+      }
+      @media (max-height: 540px) {
+        #trial > div, #trial article { padding-block: 4px }
+        #trial button { padding: 5px 10px }
+        #trial p { margin: 4px }
+        #trial article { bottom: 2% }
+      }
+      @media (max-width: 540px) {
+        #places { flex-wrap: wrap; justify-content: center }
+        #enterTower, #ferry { bottom: 115px; left: 65% }
       }
       b {
         font: italic 16px Georgia;
@@ -271,6 +341,7 @@
       <button value="1" aria-label="Up">↑</button><button value="-1" aria-label="Down">↓</button>
     </div>
     <div id="stick"><div id="dot"></div></div>
+    <button id="ferry" hidden></button>
     <footer>
       <nav id="places">
         <button class="on"><b>01</b>廣場</button><button><b>02</b>咖啡屋</button><button><b>03</b>市集</button
