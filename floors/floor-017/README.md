@@ -21,7 +21,7 @@ human_curator: "@roblox01011"
 
 ## 考據分層（先讀這張表）
 
-第 17 層在專案 INDEX 標為 ✨自由原創。為遵守「盡量還原原版、不知道就是查、不要猜或想像」，本層嚴格分三層；**凡未在表中列為原作或遊戲版的名稱、人物、價格、任務與機制，一律是【【本計畫原創】】，不得反過來當原作證據。**
+第 17 層在專案 INDEX 標為 ✨自由原創。為遵守「盡量還原原版、不知道就是查、不要猜或想像」，本層嚴格分三層；**凡未在表中列為原作或遊戲版的名稱、人物、價格、任務與機制，一律是【本計畫原創】，不得反過來當原作證據。**
 
 | 分層 | 查證結果與本層採用方式 | 處理原則 |
 |:--- |:--- |:--- |
@@ -29,7 +29,7 @@ human_curator: "@roblox01011"
 | **遊戲版非正典（Integral Factor）** | 《Sword Art Online: Integral Factor》Chapter 2 17F 為火山地帶，土壤肥沃、森林茂密；野外區名為 **Eruptide Volcanic Grove** 與 **Eruptide Volcanic Forest**；地城 Boss 為 **Tarkus the Tyrant Tusk**；17F 迷宮守層 Boss 為 **Wex the Extreme Wyrm**。遊戲資料另載敵人弱點含突刺與 Holy 元素，以及 Chapter 2 高等級玩法。 | 只借用「火山沃土與茂密森林」主題、兩個區域英文名與兩名 Boss 英文名作遊戲版錨點；等級、數值、Holy 元素、道具限制與 Chapter 2 劇情**不移植**。突刺只以物理弱點呈現。中文譯名與所有可玩機制均為並就地標註。 |
 | **** | 主城「燼風驛」、蒸汽苗圃、黑曜觀測台、街道分區、商店與物價、四名 NPC、四個任務與 World Flags、野外新增怪物、生態鏈、迷宮內部結構、Tarkus 與 Wex 的本層造型／階段機制／掉落數值／LA 獎勵、環境與音樂參數、建議等級與 Boss 血條。 | 依 Act II「邊境開拓與高空奇觀」、鋼鐵可見度約 20% 與 progression curve 設計；逐檔標明原創。 |
 
-> 名稱說明：`Eruptide Volcanic Grove`、`Eruptide Volcanic Forest`、`Tarkus the Tyrant Tusk`、`Wex the Extreme Wyrm` 為 Integral Factor 遊戲版英文名；「熔潮林苑」「熔潮林」「暴牙塔克斯」「極龍韋克斯」是本計畫為中文閱讀所作的譯名／稱號，屬【【本計畫原創】】，不是官方中文譯名。
+> 名稱說明：`Eruptide Volcanic Grove`、`Eruptide Volcanic Forest`、`Tarkus the Tyrant Tusk`、`Wex the Extreme Wyrm` 為 Integral Factor 遊戲版英文名；「熔潮林苑」「熔潮林」「暴牙塔克斯」「極龍韋克斯」是本計畫為中文閱讀所作的譯名／稱號，屬【本計畫原創】，不是官方中文譯名。
 
 ## 1. 空間結構與地圖拓撲（Map & Spatial Layout）
 
@@ -114,7 +114,7 @@ Act II 旅店基準為每晚 180–380 Col；以下只作本計畫經濟規格�
 
 ## 4. 關鍵人物與 NPC（Characters）
 
-原作角色不製作成本層常駐 NPC。以下四張人物卡全為【【本計畫原創】】：
+原作角色不製作成本層常駐 NPC。以下四張人物卡全為【本計畫原創】：
 
 - [`npcs/npc-mira-ashledger.md`](./npcs/npc-mira-ashledger.md)——米拉·灰帳，燼風驛冷凝與商隊帳務官（被困玩家，原創），把水、灰與班次寫在同一本帳裡。
 - [`npcs/npc-thorn-echo.md`](./npcs/npc-thorn-echo.md)——索恩·回音，玄武岩聽音測繪師（系統 NPC，原創），相信地底的聲音比地圖誠實。
@@ -156,3 +156,89 @@ Act II 旅店基準為每晚 180–380 Col；以下只作本計畫經濟規格�
 | [`quests/`](./quests/) | 4 個完整任務（分支＋World Flags＋狀態機） |
 | [`npcs/`](./npcs/) | 4 張原創 NPC 人物卡（含 AI 人格卡） |
 | [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md) | 考據分層、遊戲版差異與異聞辨偽 |
+
+## 9. 引擎可載規格（Tech Spec，本計畫原創深化）
+
+本層規格以可載入引擎為目標（Three.js WebGPURenderer + TSL，降級 WebGL2；Rapier3D WASM 物理；TypeScript + Vite 單殼串流，換層 dispose，目標 60fps、Draw Calls < 120）。
+
+- **物理對接**：`environment.yaml` 的 friction（黑土林道 0.62／玄武岩棧道 0.58／灰瓦石板 0.70／冷凝水槽邊 0.48）直接對接 Rapier3D 材質摩擦；灰雨狀態將黑曜石路面 friction 乘 0.75 並降低 roughness；地熱脈動週期（90 分鐘四階段）為全層狀態機，驅動蒸汽粒子、熱壓累積與低地路線開閉。
+- **光影**：lighting.sunlight_kelvin_noon 5800K、sunset 2700K 對接 PMREM IBL 與 ACES + Selective Bloom；蒸汽幕以 TSL 體積霧呈現，能見度參數見 environment.yaml mist_system；uGlobalWind 對接 wind.speed_m_s_range [2.0, 7.0] 與聽音銅管擺動。
+- **資產規格**：場景／Boss 模型經 Tripo3D/Meshy 生成後減面、Mixamo 綁骨、gltf-transform 壓縮為 .glb；Boss 模型 2–5 MB，核心 NPC 15k–30k 面、群眾 5k–10k 面；大型 .glb 不直接 commit 主分支，外部託管並以 manifest 登記連結／SHA-256／面數／樓層 ID；概念圖 WebP/JPG 單檔 ≤500 KB。
+- **美術尺規**：1 unit = 1 m、Y-up；角色 7.2–7.5 頭身（男 1.72 m／女 1.62 m、眼高 1.58 m）；門框 2.3×1.3 m；迷宮走廊寬 ≥3.6 m（Switch 交錯）；Boss 房 56×40 m、挑高 24 m（≥40 m／≥18 m 合規）；PBR Albedo 禁純黑純白，黑曜石 #23262B、灰瓦 #4A4D52、沃土 #2E2620、蒸汽凝結水 #D8DEE2；日系半寫實電影級 3D，禁 Low-Poly／卡通／霓虹。
+- **AI 資產 Prompt 鎖定詞**（場景／怪物）：`semi-realistic cinematic 3D, photorealistic PBR materials, weathered basalt and obsidian, volcanic ash soil, steam vents, no cartoon, no cel-shading, no low-poly, no neon, volumetric fog, ACES tone mapping`；角色另加 `7.3 heads tall, SSS skin, Mixamo humanoid rig`。
+- **音訊**：Web Audio HRTF 讀 environment.yaml spatial_acoustics；回音管群為空間聲源陣列，音高隨地熱壓力狀態機變調。
+- **存檔**：world_flags（flag_f016_water_ledger_to_f017、flag_f017_steam_ledger_calibrated、flag_f017_echo_ledger_to_f018 等）寫入 save-schema.json 的 world_flags，NPC persona 知識邊界隨旗標解鎖。
+
+### 數值對照（CORE_MECHANICS_SPEC 公式）
+
+| 等級 | EXP_to_Next = round(120·Lv^1.85) | HP_Max = round(250+(Lv-1)·140+(Lv-1)^1.52·5.8) |
+|---:|---:|---:|
+| 29 | 60,900 | 5,089 |
+| 30 | 64,842 | 5,279 |
+| 31 | 68,897 | 5,470 |
+| 32 | 73,065 | 5,662 |
+| 33 | 77,345 | 5,855 |
+
+本層建議等級 Lv.29–33、野外怪 Lv.29–32、菁英 Tarkus Lv.33、Boss 5 條血，落在 Act II（Lv.21–35、Boss 4–5 條、raid 24–42）帶內；怪低玩家 8 級以上經驗衰減至 10% 的規則適用於回訪刷怪。屬性只有 STR/AGI，無 INT/MP。
+
+### Zone Tags 與戰爭迷霧
+
+- `safe_zone`：燼風驛、蒸汽苗圃、黑曜觀測台（紫光牆彈開攻擊，不扣血）。
+- `field`：熔潮林苑、熔潮林、灰雨沃原、回音管群、地熱泉群。
+- `labyrinth`：熔潮回音塔與蒸汽廳 Boss 房（本層非 anti_crystal_zone，結晶依一般規則可用；不提前引入高層反水晶設定）。
+- 新抵達只亮轉移門與燼風驛，野外／迷宮親踏或購買地圖卷軸解鎖；地圖區塊綁 environment.yaml zones。
+
+### NPC 五類對照
+
+- 商人／匠人：葛倫·黑曜（黑曜工坊）、灰土市集商人。
+- 情報商：索恩·回音（脈動表）、測繪驛舍情報桌。
+- 任務居民：米拉·灰帳（主線／商隊）、賽菈·守苗（苗圃／獸道）。
+- 城鎮衛兵：燼風驛回音廣場巡守（讀 player.cursor_color，橘名進城遭攻擊）。
+- AI 攻略夥伴：無常駐原作角色；未來夥伴行為樹讀 Boss 仇恨表與熱壓狀態，硬直／黃血自動 Switch。
+
+### 聖經對照表（深化自評）
+
+| 規範 | 本層對照 | 狀態 |
+|:--- |:--- |:--- |
+| STRATA_BIBLE Act II | 直徑 8.4 km、鋼鐵可見度約 20%、Signature 特色層單一記憶點「回音測繪驛站」、鋼鐵錨點回音測繪塔 | 合規 |
+| progression-curve Act II | Lv.29–33、Boss 5 條、raid 36、旅店 300/360 Col、高碳鋼／峽谷精鋼、風蝕精鋼與高空水晶砂 | 合規 |
+| CORE_MECHANICS | EXP/HP 公式表、STR/AGI、劍技硬直與 Switch、zone tags、戰爭迷霧 | 深化補齊 |
+| CROSS_FLOOR_THREADS | 雲帆商隊灰肥苗木接力；無名鍛造只留工藝伏筆不搶節點；承 16 啟 18 flags | 合規 |
+| NARRATIVE 六維 | 見下表 | 深化補齊 |
+| ART_DIRECTION | 尺規、PBR 色票、Prompt 鎖定詞 | 深化補齊 |
+| TECH_STACK | WebGPU+TSL／Rapier3D／Tripo3D 資產預算／HRTF／存檔 flags | 深化補齊 |
+| 考據分層 | 原作未描寫；Integral Factor 非正典借名；原創逐檔標註 | 合規 |
+
+### 六維自評（100 分，本計畫原創自評）
+
+| 維度 | 分數 | 依據 |
+|:--- |---:|:--- |
+| 世界觀十幕契合 | 18/20 | Act II 邊境開拓、測繪職人崛起、鋼鐵 20%、無魔法物理解釋 |
+| 五感物理 | 18/20 | environment.yaml 氣味／觸感／聲景／friction／kelvin 齊全，蒸汽與灰雨狀態機 |
+| 劇情張力人性 | 17/20 | 帳本公開與分配衝突、師徒誤差、商隊生計，無降智反派 |
+| 互動可玩 | 13/15 | 脈動週期路線、回音判讀、壓力閘 Switch、雙解法分支代價 |
+| 跨層伏筆生態 | 14/15 | 承 15/16 聽聲與商路、啟 18/19/20 種子、生態鏈完整 |
+| 零水文密度 | 9/10 | 數值與旗標密度高，無罐頭套話 |
+| **總分** | **89/100** | 深化後補齊 tech 與六維，待維護者評審 |
+
+## 10. 第二輪深挖對照（參考包 A17 + C 組，本計畫原創整合）
+
+- **Eruptide 考據**：小說／Progressive／動畫未描寫第 17 層；Integral Factor Chapter 2（2024-02-28 追加）17F 為火山區、土壤肥沃、森林茂盛，野外區 Eruptide Volcanic Grove／Eruptide Volcanic Forest，另有劇情區 Eruptide Isolated District。本層不把 Isolated District 寫成主城，僅在異聞錄標為遊戲版劇情區名，避免與原創燼風驛混淆。
+- **語源**：Eruptide 疑為 erupt（噴發）＋tide（潮汐）造詞，官方語源查無，僅作設計參考，不寫成官方設定；「熔潮」譯名呼應此推測並標本計畫原創。
+- **跨層生態對比**：13F 熔火荒原＝噴發後荒蕪，17F＝火山灰養出的豐饒森林；灰肥商隊把 17F 灰肥與苗木送往低層，正是此對比的經濟落點（原創）。
+- **Wex／Tarkus**：均為 Integral Factor 非正典 Boss 名（Wex the Extreme Wyrm 17F Labyrinth、Tarkus the Tyrant Tusk 地下城），本層只借名與意象；Tusk 獠牙與 18F 原作 The Dire Tusk 作主題呼應，標原創設計，不定義 18F 機制。
+- **弱點突刺＋聖**：IF 全層弱點為突刺（Thrust）＋聖（Holy）。本專案無魔法／元素系統：突刺以鱗縫、腹甲裂紋等物理弱點實作，細劍／槍系突刺劍技為推薦配置；Holy 僅記錄為遊戲版元素弱點，不移植、不寫成聖光或附魔。
+- **命名風格（C 組）**：城鎮用歐洲造語感正式名＋玩家綽號雙名制（燼風驛 Cinderpost，綽號「聽音驛」）；野外區用英文描述名（Eruptide Volcanic Forest）；Boss 用「專名＋the＋稱號」式（Wex the Extreme Wyrm／Tarkus the Tyrant Tusk）；LA 裝備稀有度高、名字短而概念化（回音直劍・聽潮 Echo Straight Sword: Tide Listener）；劍技名與連擊數可互相推導（《回音三連・聽潮》3 連擊）。
+- **物價單位**：以本層旅店一晚 300 Col 為 1 單位，餐食約 60–90 Col（0.2–0.3 單位）、磨劍修理約 300–600 Col（1–2 單位）、同層名品武器約 60,000–90,000 Col（200–300 單位）；結晶定價原作未明示，本層標原創定價。
+- **PBR 參數**：黑曜石 roughness 0.35／metalness 0、玄武岩 0.85／0、濕黑土 0.55／0、灰瓦 0.80／0、鍛鐵銅管 0.40／1.0、氧化閥門 0.65／0.9、冷凝水面 0.05／0、結晶 0.15／0 加 emissive；ORM 合通道、KTX2/WebP、ACES。
+- **色溫雙值**：主光正午 5800K、黃昏 2700K；輔光鍛造爐／火把 1800K、夜間窗光 2700K、蒸汽幕陰影 6500K。
+- **引擎實作要點**：Three.js 由 three/webgpu 匯入，WebGPURenderer 必須 await init() 後首幀；TSL 節點材質（MeshStandardNodeMaterial 的 colorNode／emissiveNode／roughnessNode）雙後端轉譯，不用 ShaderMaterial／onBeforeCompile／EffectComposer，Bloom 走 PostProcessing 節點鏈並鎖定 three 版本。Rapier3D 以 @dimforge/rapier3d-compat 載入，Kinematic Character Controller offset 0.01、autostep／snapToGround，劍技以劍柄→劍尖膠囊掃掠判定，換層時 world.free() 釋放 WASM 物件防洩漏。
+
+## 11. 統一規格套用（reference-pack-3 §0，本計畫原創）
+
+- **等級重疊**：本層建議 Lv.29–33（中心 31），與 16F（中心約 30）及 18F（中心約 32）等級帶重疊 ≥40%，中心差約 1 級/層，符合 0.8–1.4 級/層與單調插值；野外怪 Lv.29–32、迷宮 Lv.31–33、Boss raid 安全帶 Lv.32–35。
+- **物價口徑**：採 progression-curve Act II 旅館帶（本層 300/360 Col，中位 330），不混用 inn=50×1.035^(f-1) 口徑；基礎消耗品守正典固定價（黑麵包 1 Cor），服務價隨層緩漲、適正裝備約 +3.5%/層，幕邊界跳漲 ≤15%。
+- **收入公式**：每層預期收入 ≈ 旅館中位價 ×50 = 330×50 = 16,500 Col（住宿 7 晚佔約 14%）；base_col(17)=30×1.035^16≈52 Col/普通怪，菁英 ×2.5–4、野外 Boss ×10–20、守層 Boss 全團池 ×100–300 分配；faucet/sink 1.05–1.15。任務獎勵 = hourly_income × quest_hours × {short 0.75, standard 1.0, long 1.25, group 1.5}，公式與強化費均標設計參考／原創。
+- **Boss %HP**：見 boss.md 第 7 節，分母為同層合格裝備最大 HP（減傷前）。
+- **NPC**：四名 NPC 人格卡補 package_stack 作息（quest_override 最高優先）與 knowledge_boundary 三級（knows_well／heard_of／unaware），營業窗與作息時刻標原創。
+- **六維 95+**：補齊統一規格後自評修訂為 95/100（十幕 19、五感 19、張力 19、互動 14、跨層 14、零水文 10），待維護者評審，不自稱已達標。

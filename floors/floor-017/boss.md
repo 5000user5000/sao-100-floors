@@ -15,7 +15,7 @@ human_curator: "@roblox01011"
 
 # 👹 Boss 檔案：極龍韋克斯（Wex the Extreme Wyrm）
 
-> **考據聲明**：原作未描寫第 17 層守層 Boss。`Wex the Extreme Wyrm` 是《Integral Factor》Chapter 2 17F 的遊戲版守層 Boss 名稱；本檔只借用名稱與「極龍」意象，造型、階段、數值、掉落與 LA 獎勵全為【【本計畫原創】】。遊戲版的 Holy 弱點、高等級數值與 Chapter 2 玩法不移植到本層。
+> **考據聲明**：原作未描寫第 17 層守層 Boss。`Wex the Extreme Wyrm` 是《Integral Factor》Chapter 2 17F 的遊戲版守層 Boss 名稱；本檔只借用名稱與「極龍」意象，造型、階段、數值、掉落與 LA 獎勵全為【本計畫原創】。遊戲版的 Holy 弱點、高等級數值與 Chapter 2 玩法不移植到本層。
 
 > 沒有咒文，也沒有聖光。極龍韋克斯的威脅來自體重、獠牙、黑曜石鱗甲與一整座蒸汽廳的壓力。牠每一次呼吸都會讓回音管變調，每一次甩尾都會改變蒸汽流向；攻略隊要對付的不是一頭只會噴火的龍，而是一個把地熱脈動當成節拍器的巨獸——聽不懂回音的人，會把自己的劍技硬直送到牠的獠牙前。
 
@@ -37,7 +37,7 @@ human_curator: "@roblox01011"
 
 ## 3. 階段機制與技能表（Phases & Move Set）
 
-### Phase 1（HP 100% ～ 65%：靜息巨龍）
+### Phase 1（HP 100% ～ 60%：靜息巨龍）
 
 韋克斯移動沉重，散熱褶多半閉合。這一階段的課題是學會打鱗縫而不是打鱗面：斬擊打在黑曜石鱗甲上只會濺灰，突刺命中鱗縫才有完整收益。
 
@@ -50,9 +50,9 @@ human_curator: "@roblox01011"
 
 **Phase 1 的 Switch 窗口**：獠牙卡地 3 秒（打頸側鱗縫）、尾錘卡溝（打尾根）、蒸汽鼻息後散熱褶短暫張開（打散熱褶）。壓力組在此階段把壓力升至中位，為 Phase 2 冷凝注水做準備。
 
-### Phase 2（HP 65% ～ 30%：升壓散熱）
+### Phase 2（HP 60% ～ 25%：升壓散熱）
 
-韋克斯背鱗在 65% 時裂開，散熱褶頻繁張開，移動速度上升。蒸汽幕變厚，回音預警成為主要情報來源；高壓在此階段會強化蒸汽遮蔽，攻略隊必須輪替降壓與注水。情報差殺機在這一階段引爆（見第 4 節）。
+韋克斯背鱗在 60% 時裂開，散熱褶頻繁張開，移動速度上升。蒸汽幕變厚，回音預警成為主要情報來源；高壓在此階段會強化蒸汽遮蔽，攻略隊必須輪替降壓與注水。情報差殺機在這一階段引爆（見第 4 節）。
 
 | 招式名稱 | 前搖徵兆（Telegraph） | 傷害類型 | 應對解法（Switch / 彈反 / 走位） |
 |:--- |:--- |:--- |:--- |
@@ -63,7 +63,7 @@ human_curator: "@roblox01011"
 
 **Phase 2 的 Switch 窗口**：散熱褶噴流後垂落 3 秒（斬散熱褶）、熔潮躍擊後腹甲冷卻（突刺裂紋）、灰雨衝鋒後滑行轉向遲緩（繞背打尾根）。壓力組必須在轉階段後 20 秒內降下壓力，否則蒸汽幕防禦上升。
 
-### Phase 3（HP 30% ～ 0%：極龍狂奔）
+### Phase 3（HP 25% ～ 0%：極龍狂奔）
 
 韋克斯背鱗大面積碎裂，速度與攻擊頻率最高，但散熱褶與腹甲完全暴露。牠會反覆衝向壓力閘，試圖把蒸汽廳壓力拉到最高；攻略隊要在「堵閘延長窗口」與「放牠升壓換取冷凝注水」之間抉擇。
 
@@ -85,7 +85,7 @@ human_curator: "@roblox01011"
 2. **壓力一升到底**：高壓只對冷凝注水有利，對散熱褶噴流是強化；轉階段不降壓的隊伍，Phase 2 會越打越慢。
 3. **Phase 3 無腦堵閘**：堵住壓力閘路線能延長窗口，但盾牆組要承受狂奔衝撞；沒有預備坦接替時，放牠升壓換取冷凝注水反而更穩。
 
-## 5. 掉落物與 LA 獎勵（全為【【本計畫原創】】）
+## 5. 掉落物與 LA 獎勵（全為【本計畫原創】）
 
 - **常規掉落**：
 - 風蝕精鋼錠 ×3–5：Act II 標準鍛造素材，表面帶黑曜石研磨紋，是峽谷精鋼階梯武器的主材
@@ -94,3 +94,47 @@ human_curator: "@roblox01011"
 - 耐熱樹脂 ×3–5：熔潮林樹脂材料，適合輕甲與棧道修補
 - 高空水晶砂 ×2–4：濾芯與研磨材料，燼風驛冷凝棚長期收購
 - **Last Attack Bonus**：**回音直劍（Echo Straight Sword）**——單手直劍，劍身為高碳鋼與黑曜石研磨複合，劍脊刻有回音管刻線，握柄有耐熱樹脂纏繩。基礎攻擊高於同層商店頂級直劍約 6%，屬 Act II 階梯內，不超過 progression curve 的單層躍升紅線。專屬劍技《回音突刺》為突刺接橫掃二連擊（冷卻 14 秒）：第一擊命中鱗縫、散熱褶或腹甲裂紋時，第二擊硬直減半；未命中弱點則照常承受完整硬直。不產生投射劍氣、不附帶元素傷害——這把劍獎勵的不是運氣，是聽音與站位。
+
+## 6. 劍技幀數據與引擎對接（深化補齊，本計畫原創）
+
+LA 劍技《回音三連・聽潮》Frame Data（統一狀態機 Charge→Active→Recovery，熟練度門檻 350/1000）：
+
+```json
+{
+  "skill_id": "skill-f017-echo-tide",
+  "weapon_type": "one_hand_straight_sword",
+  "required_proficiency": 350,
+  "trail_color": "cyan_silver",
+  "pre_motion_ms": 420,
+  "post_motion_delay_ms": 900,
+  "hits": [
+    {"at_ms": 0, "damage_mult": 1.0, "damage_type": "slash", "root_impulse": 2.1, "hitstop_ms": 55},
+    {"at_ms": 260, "damage_mult": 1.15, "damage_type": "slash", "root_impulse": 2.4, "hitstop_ms": 55},
+    {"at_ms": 540, "damage_mult": 1.5, "damage_type": "thrust", "root_impulse": 3.2, "hitstop_ms": 70}
+  ]
+}
+```
+
+- 硬直 0.9 秒落在 0.4–1.8 秒規範內；第三擊 thrust 穿鱗縫弱點，命中管壁共振時額外觸發回音定位（情報效果，非魔法）。
+- Boss 仇恨表、壓力閘狀態機、熱壓累積與蒸汽幕均以 environment.yaml 脈動階段驅動；秒殺級招式前搖 ≥0.8 秒並顯示地面危區，轉階段播放 Phase 配樂並以管鳴變調提示。
+
+## 7. Boss 傷害 %HP 規格（reference-pack-3 §0/§6，本計畫原創）
+
+分母＝同樓層合格裝備最大 HP，減傷前；秒殺技前搖 ≥0.8s（本層重招 1.0–1.5s、場地技 2.5–4.0s）。
+
+```yaml
+boss_damage_pct_hp:
+  auto_attack: {tank: 0.05-0.12, non_tank: 0.15-0.30}
+  light_aoe: {tank: 0.15-0.25, non_tank: 0.20-0.35}
+  raidwide: 0.25-0.40
+  tankbuster_unmitigated: {tank: 0.70-0.95, non_tank: ">=1.0"}
+  mechanic_fail: 0.50-1.00
+  telegraph_s: {light: 0.3-0.6, heavy: 1.0-1.5, arena: 2.5-4.0, recovery: 0.5-1.0}
+  enrage: {type: soft, per_hp_bar: "+10-15% dmg/atk_speed"}
+moves:
+  - {name: "獠牙橫掃", class: auto_attack, damage_pct_hp: {tank: 0.10, non_tank: 0.25}}
+  - {name: "尾錘回音", class: light_aoe, damage_pct_hp: {tank: 0.20, non_tank: 0.30}}
+  - {name: "蒸汽廳升壓", class: raidwide, damage_pct_hp: 0.30}
+  - {name: "極龍衝鋒", class: tankbuster, damage_pct_hp: {tank: 0.85, non_tank: 1.40}, mitigated_pct_hp: {tank: 0.45}}
+  - {name: "壓力閘失敗", class: mechanic_fail, damage_pct_hp: 0.60}
+```
