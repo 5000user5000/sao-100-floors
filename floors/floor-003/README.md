@@ -247,6 +247,13 @@ human_curator: "@BearTechnician"
 - **戰鬥**：Lv.15、HP 2530（`CORE_MECHANICS_SPEC` 公式）；三連擊、劍技（出招後 0.8 秒硬直）、閃避（無敵幀、耗耐力）、Switch、回復藥水 ×5、解毒結晶 ×3；倒下可從該關開頭重來；通關結算顯示用時、受傷、道具、陣營、鈴的路線、稱號與寫入的 World Flags。
 - **光影系統**：共用 [`aincrad-lighting.js`](../../docs/demos/floor-001/aincrad-lighting.js) 電影管線（4×MSAA、接觸 AO、Bloom、動畫調色），依關卡切換 `dawn`／`dusk`／狂暴時 `warning`；跟隨玩家的即時陰影太陽、林冠光柱、螢火蟲、樹屋窗燈與燈籠點光源；Boss 廳有 8 支閃爍火炬、天頂裂縫聚光燈、節瘤紅色脈動光、毒霧綠光；共用 CC0 PBR 石材／鐵／橡木貼圖。
 - **美術精緻化（[`art.js`](../../docs/demos/floor-003/art.js)）**：依本層四張概念插圖重建場景——有機樹幹與板根、林冠葉片卡與懸垂苔、苔蘚著色器、高度霧與霧堤雜訊；茲姆福特樹屋城加上拱窗、環樹陽台、吊橋、燈籠與石砌台地；指標鈴改為木托架＋麻繩＋銅綠鈴；灌木蜘蛛改為長節肢；涅里烏斯改為扭曲根束構成的人形樹人與鹿角樹冠；枯根之廳加上雙層拱廊、鉚釘鐵柱與纏繞樹根。用到的 three.js 擴充：ImprovedNoise、BufferGeometryUtils、RGBELoader（共用 HDR 環境光）、GLTFLoader＋MeshoptDecoder（共用新手單手直劍模型）。玩家是原創劍士造型，不使用原作角色外貌。
+- **對照 [`TECH_STACK_AND_ENGINE_MANUAL.md`](../../TECH_STACK_AND_ENGINE_MANUAL.md)（v2）**：
+  - 效能：每幀 Draw Calls 實測 52–100（含陰影，手冊上限 120）——角色／蜘蛛／Boss 各合併成單一 SkinnedMesh，場景依材質靜態合併，樹木依霧距剔除＋遠景 LOD；Ultra／High／Performance 三檔畫質自動判定，持續掉幀自動降一檔，暫停選單可手動切換。
+  - SAO 特效：Catmull-Rom 劍技光帶、45–70 ms 頓幀＋鏡頭微震、彈反火星（重力＋地面反彈）、多邊形碎裂消散 shader、Boss／騎士／蜘蛛紅光前搖邊緣光、回復螺旋／解毒淨化環／轉移光柱、中毒與倒地體表特效、Switch 殘影與風線、HP 20% 以下心跳暗角＋低通、安全圈紫色六角光盾、腳印與重踏裂痕貼花、進入枯根之廳 0.8 秒自動曝光、Ultra／High 2% 膠片顆粒。
+  - 手感：120 ms 輸入緩衝、長按蓄力劍技、右鍵／C 彈反、Tab 鎖敵（巨型 Boss 自動拉遠仰拍）、F 捏結晶；仇恨值表＋AI 夥伴行為樹（玩家劍技硬直或 HP 黃區時自動喊 Switch、丟解毒／回復結晶）。
+  - 環境：全域風場 `uWind`（北風 0.3–2.2 m/s）驅動葉片、披風、落葉與霧；天氣依 `weather_cycle` 機率抽選（細雨會讓路面變濕反光、濃霧外溢能見度 −25%）。
+  - 系統：IndexedDB 自動存檔，格式通過 [`systems/save-schema.json`](../../systems/save-schema.json) v1.0 驗證，可下載／複製／匯入 `.sao.json`；探索模式（轉移門廣場復活、扣 10% Col）與硬核死亡遊戲（一命、存檔封存並刻上生命之碑）；`snapshot()` 輸出 Entity Snapshot；中英雙語切換；鍵鼠＋手把（含震動）＋觸控。
+  - 進場：人眼高度英雄構圖（主角前景、茲姆福特三棵巨樹中景、燈籠與飛鳥微動態）。
 - **配樂**：四首樓層配樂依關卡切換（Boss 吸氣時配樂會壓低）；音效以 Web Audio 即時合成。
 - **操作**：WASD＋滑鼠拖曳視角、左鍵或 J 攻擊、K 劍技、Space 閃避、Q Switch、R 藥水、E 解毒、P 暫停；手機有虛擬搖桿與按鈕。
 

@@ -8,12 +8,15 @@
 <style>
   :root { --ink:#EBE7DF; --glass:rgba(18,20,24,.74); --gold:#D9C27F; --cyan:#7FD3E6; --red:#E0574C; --green:#9BD67A; --line:rgba(235,231,223,.22); }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
-  html,body { margin:0; height:100%; overflow:hidden; background:#0d0f10; color:var(--ink);
-    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#0d0f10; color:var(--ink); font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
   canvas#game { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
   .glass { background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border-radius:4px; }
   .hud { position:fixed; pointer-events:none; }
-  #pbox { left:max(12px,env(safe-area-inset-left)); top:max(12px,env(safe-area-inset-top)); padding:8px 12px; width:min(300px,52vw); }
+  #grain { position:fixed; inset:-64px; pointer-events:none; opacity:0; mix-blend-mode:overlay; z-index:3; }
+  #vignette { position:fixed; inset:0; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center,transparent 48%,rgba(120,0,0,.75) 100%); transition:opacity .08s; z-index:4; }
+  #damage { position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle,transparent 55%,rgba(200,30,20,.55)); opacity:0; transition:opacity .25s; }
+  #poisonfx { position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle,transparent 50%,rgba(120,60,170,.28) 80%,rgba(90,190,60,.35)); opacity:0; transition:opacity .4s; }
+  #pbox { left:max(12px,env(safe-area-inset-left)); top:max(12px,env(safe-area-inset-top)); padding:8px 12px; width:min(310px,54vw); z-index:5; }
   #pname { font-size:13px; letter-spacing:.08em; display:flex; justify-content:space-between; }
   #pname b { color:var(--gold); font-weight:600; }
   .bar { height:9px; background:rgba(255,255,255,.12); margin-top:5px; position:relative; overflow:hidden; clip-path:polygon(0 0,100% 0,97% 100%,0 100%); }
@@ -21,44 +24,53 @@
   .bar.st i { background:linear-gradient(90deg,#6cc9e6,#a6e6f5); }
   .bar.low i { background:linear-gradient(90deg,#d9b343,#f0d36b); }
   .bar.crit i { background:linear-gradient(90deg,#d6473d,#f06a5d); }
-  #pstat { font-size:11px; opacity:.85; margin-top:4px; display:flex; gap:10px; flex-wrap:wrap; }
-  #pstat .poison { color:var(--green); }
-  #obj { right:max(12px,env(safe-area-inset-right)); top:max(12px,env(safe-area-inset-top)); padding:8px 12px; max-width:min(320px,44vw); font-size:13px; line-height:1.5; }
+  #pstat { font-size:11px; opacity:.88; margin-top:4px; display:flex; gap:9px; flex-wrap:wrap; }
+  #pstat .poison { color:#c9a6ff; }
+  #obj { right:max(12px,env(safe-area-inset-right)); top:max(12px,env(safe-area-inset-top)); padding:8px 12px; max-width:min(330px,44vw); font-size:13px; line-height:1.5; z-index:5; }
   #obj .stage { color:var(--gold); font-size:12px; letter-spacing:.12em; }
-  #mini { position:fixed; right:max(12px,env(safe-area-inset-right)); top:calc(max(12px,env(safe-area-inset-top)) + 78px); width:132px; height:132px; border-radius:50%; pointer-events:none; }
-  #boss { left:50%; transform:translateX(-50%); top:max(12px,env(safe-area-inset-top)); width:min(560px,92vw); text-align:center; display:none; }
+  #obj small.wx { color:var(--cyan); opacity:.85; }
+  #mini { position:fixed; right:max(12px,env(safe-area-inset-right)); top:calc(max(12px,env(safe-area-inset-top)) + 96px); width:132px; height:132px; border-radius:50%; pointer-events:none; z-index:5; }
+  #boss { left:50%; transform:translateX(-50%); top:max(12px,env(safe-area-inset-top)); width:min(560px,92vw); text-align:center; display:none; z-index:5; }
   #boss .name { font-size:14px; letter-spacing:.16em; color:#f2d9cf; text-shadow:0 1px 6px #000; }
   #boss .bars { display:flex; gap:4px; margin-top:5px; }
   #boss .bars .bar { flex:1; height:8px; margin:0; }
   #boss .bars .bar i { background:linear-gradient(90deg,#c94136,#ef7a5a); }
-  #banner { left:50%; top:34%; transform:translate(-50%,-50%); text-align:center; opacity:0; transition:opacity .5s; width:94vw; }
+  #btarget { font-size:11px; color:#f2b3a8; margin-top:3px; text-shadow:0 1px 4px #000; }
+  #banner { left:50%; top:34%; transform:translate(-50%,-50%); text-align:center; opacity:0; transition:opacity .5s; width:94vw; z-index:6; }
   #banner .rule { height:1px; width:min(560px,86vw); margin:10px auto; background:linear-gradient(90deg,transparent,var(--gold),transparent); }
   #bmain { font-size:34px; letter-spacing:.4em; text-indent:.4em; font-weight:700; text-shadow:0 2px 18px rgba(0,0,0,.6); }
   #bsub { font-size:14px; letter-spacing:.2em; opacity:.9; }
-  #prompt { left:50%; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 160px); transform:translateX(-50%); padding:7px 14px; font-size:14px; opacity:0; transition:opacity .25s; max-width:92vw; text-align:center; }
-  #prompt.on { opacity:1; }
-  #arrowWrap { position:fixed; pointer-events:none; transform:translate(-50%,-50%); display:none; text-align:center; }
+  #prompt { left:50%; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 160px); transform:translateX(-50%); padding:7px 14px; font-size:14px; opacity:0; transition:opacity .25s; max-width:92vw; text-align:center; z-index:6; }
+  #prompt.on, #toast.on { opacity:1; }
+  #toast { right:max(12px,env(safe-area-inset-right)); bottom:calc(max(12px,env(safe-area-inset-bottom)) + 8px); padding:5px 10px; font-size:12px; opacity:0; transition:opacity .3s; z-index:6; }
+  #arrowWrap { position:fixed; pointer-events:none; transform:translate(-50%,-50%); display:none; text-align:center; z-index:5; }
   #arrow { width:0; height:0; margin:0 auto; border-left:11px solid transparent; border-right:11px solid transparent; border-bottom:20px solid var(--gold); filter:drop-shadow(0 0 6px rgba(217,194,127,.8)); }
   #arrowd { font-size:11px; color:var(--gold); margin-top:2px; text-shadow:0 1px 3px #000; }
-  #damage { position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle,transparent 55%,rgba(200,30,20,.55)); opacity:0; transition:opacity .25s; }
-  #poisonfx { position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle,transparent 50%,rgba(90,190,60,.4)); opacity:0; transition:opacity .4s; }
-  #pad { position:fixed; right:max(10px,env(safe-area-inset-right)); bottom:max(12px,env(safe-area-inset-bottom)); display:grid; grid-template-columns:repeat(3,60px); gap:8px; }
-  #pad button { width:60px; height:60px; border-radius:50%; font:inherit; font-size:12px; color:var(--ink); background:rgba(18,20,24,.6); border:1px solid var(--line); line-height:1.15; padding:0; touch-action:none; }
-  #pad button.big { grid-column:3; grid-row:2 / span 2; height:128px; border-radius:30px; font-size:14px; border-color:var(--gold); }
+  #lock { position:fixed; pointer-events:none; width:22px; height:22px; margin:-11px 0 0 -11px; border:2px solid #ff6a5a; transform:rotate(45deg); box-shadow:0 0 10px rgba(255,90,70,.8); display:none; z-index:5; }
+  #lock::after { content:""; position:absolute; inset:5px; border:1px solid #ffd0c8; }
+  #aggro { position:fixed; pointer-events:none; display:none; transform:translate(-50%,-100%); color:#ff6a5a; font-size:15px; text-shadow:0 0 6px #000; z-index:5; }
+  .dmg { position:fixed; pointer-events:none; font:700 18px system-ui; text-shadow:0 1px 4px #000; transform:translate(-50%,-50%); z-index:5; }
+  .fade { position:fixed; inset:0; background:#cfeaf2; opacity:0; transition:opacity .6s; z-index:15; pointer-events:none; }
+  #pad { position:fixed; right:max(10px,env(safe-area-inset-right)); bottom:max(12px,env(safe-area-inset-bottom)); display:grid; grid-template-columns:repeat(3,58px); grid-auto-rows:58px; gap:8px; z-index:7; }
+  #pad button { width:58px; height:58px; border-radius:50%; font:inherit; font-size:12px; color:var(--ink); background:rgba(18,20,24,.6); border:1px solid var(--line); line-height:1.1; padding:0; touch-action:none; }
+  #pad button small { display:block; font-size:9px; opacity:.7; }
+  #pad button.big { grid-column:3; grid-row:2 / span 3; height:132px; border-radius:30px; font-size:14px; border-color:var(--gold); }
+  #pad button.wide { grid-column:1 / span 2; width:auto; border-radius:29px; }
   #pad button:active, #pad button.on { background:rgba(217,194,127,.25); }
-  #stick { position:fixed; width:120px; height:120px; border-radius:50%; border:1px solid var(--line); background:rgba(18,20,24,.25); display:none; pointer-events:none; }
+  #stick { position:fixed; width:120px; height:120px; border-radius:50%; border:1px solid var(--line); background:rgba(18,20,24,.25); display:none; pointer-events:none; z-index:7; }
   #stick i { position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%; background:rgba(235,231,223,.35); }
-  #topbtns { position:fixed; left:50%; transform:translateX(-50%); bottom:max(12px,env(safe-area-inset-bottom)); display:flex; gap:8px; }
+  #topbtns { position:fixed; left:50%; transform:translateX(-50%); bottom:max(12px,env(safe-area-inset-bottom)); display:flex; gap:8px; z-index:7; }
   #topbtns button { font:inherit; font-size:12px; color:var(--ink); background:var(--glass); border:1px solid var(--line); padding:6px 10px; border-radius:3px; }
   .overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(8,9,10,.62); z-index:20; padding:16px; }
   .overlay.on { display:flex; }
-  .card { max-width:560px; width:100%; max-height:92vh; overflow:auto; padding:22px 22px 18px; }
+  .card { max-width:580px; width:100%; max-height:92vh; overflow:auto; padding:22px 22px 18px; }
   .card h1 { margin:0 0 4px; font-size:22px; letter-spacing:.12em; color:var(--gold); }
   .card h2 { margin:16px 0 6px; font-size:14px; color:var(--cyan); letter-spacing:.1em; }
   .card p, .card li { font-size:14px; line-height:1.65; margin:4px 0; }
   .card ol { padding-left:20px; margin:4px 0; }
-  .card .row { display:flex; gap:10px; margin-top:16px; flex-wrap:wrap; }
-  .card button { font:inherit; font-size:15px; flex:1; min-width:150px; padding:12px 14px; color:var(--ink); background:rgba(235,231,223,.06); border:1px solid var(--line); border-radius:3px; }
+  .card .row { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+  .card button { font:inherit; font-size:15px; flex:1; min-width:140px; padding:12px 14px; color:var(--ink); background:rgba(235,231,223,.06); border:1px solid var(--line); border-radius:3px; }
+  .card .row.small button { font-size:13px; min-width:90px; padding:9px 10px; }
   .card button.primary { border-color:var(--gold); color:var(--gold); }
   .card button.sel { background:rgba(217,194,127,.18); border-color:var(--gold); }
   .card small { opacity:.75; }
@@ -66,10 +78,20 @@
   .keys b { color:var(--gold); font-weight:500; }
   .settle { font-size:15px; line-height:2; }
   .settle b { color:var(--gold); }
-  #credit { position:fixed; left:max(12px,env(safe-area-inset-left)); bottom:max(12px,env(safe-area-inset-bottom)); font-size:11px; opacity:.6; }
+  .memorial { list-style:none; padding:0; margin:6px 0; font-size:15px; letter-spacing:.08em; }
+  .memorial li { border-bottom:1px solid var(--line); padding:4px 0; }
+  #credit { position:fixed; left:max(12px,env(safe-area-inset-left)); bottom:max(12px,env(safe-area-inset-bottom)); font-size:11px; opacity:.6; z-index:7; }
   #credit a { color:var(--cyan); }
   @media (hover:hover) and (pointer:fine) { #pad { display:none; } }
-  @media (max-width:640px) { #bmain { font-size:24px; } #obj { font-size:12px; } #mini { width:100px; height:100px; top:calc(max(12px,env(safe-area-inset-top)) + 100px); } #credit { display:none; } #topbtns { left:12px; transform:none; } #boss { left:12px; transform:none; width:calc(100vw - 136px); top:calc(max(12px,env(safe-area-inset-top)) + 104px); text-align:left; } #boss .name { font-size:12px; letter-spacing:.06em; } }
+  @media (max-width:640px) {
+    #bmain { font-size:22px; letter-spacing:.25em; } #obj { font-size:12px; } #mini { width:100px; height:100px; top:calc(max(12px,env(safe-area-inset-top)) + 118px); } #credit { display:none; }
+    #topbtns { left:12px; transform:none; } #prompt { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 300px); }
+    #boss { left:12px; transform:none; width:calc(100vw - 136px); top:calc(max(12px,env(safe-area-inset-top)) + 118px); text-align:left; } #boss .name { font-size:12px; letter-spacing:.06em; }
+    #toast { bottom:calc(max(12px,env(safe-area-inset-bottom)) + 44px); left:12px; right:auto; }
+    #pbox { width:calc(56vw - 16px); padding:6px 8px; } #obj { max-width:calc(44vw - 16px); padding:6px 8px; } #pstat { gap:6px; font-size:10px; }
+    #pad { grid-template-columns:repeat(3,52px); grid-auto-rows:52px; gap:7px; } #pad button { width:52px; height:52px; font-size:11px; } #pad button.big { height:118px; } #pad button.wide { width:auto; }
+  }
+  @media (prefers-reduced-motion:reduce) { #vignette, .fade { transition:none; } }
 </style>
 <script type="importmap">
 { "imports": {
@@ -79,97 +101,97 @@
 </script>
 </head>
 <body>
-<canvas id="game" aria-label="第 3 層 3D 闖關"></canvas>
+<canvas id="game" aria-label="Floor 3 3D quest"></canvas>
+<div id="grain"></div><div id="damage"></div><div id="poisonfx"></div><div id="vignette"></div>
 
 <div class="hud glass" id="pbox">
   <div id="pname"><b id="pid">PLAYER</b><span>Lv.15</span></div>
   <div class="bar" id="hpbar"><i id="hpfill"></i></div>
   <div class="bar st"><i id="stfill"></i></div>
-  <div id="pstat"><span id="hptext">2530 / 2530</span><span>藥水 <b id="cpot">5</b></span><span>解毒 <b id="cant">3</b></span><span id="pois" class="poison"></span></div>
+  <div id="pstat"><span id="hptext">2530 / 2530</span><span><span data-i18n="hud.potion">藥水</span> <b id="cpot">5</b></span><span><span data-i18n="hud.heal">回復結晶</span> <b id="cheal">2</b></span><span><span data-i18n="hud.anti">解毒結晶</span> <b id="cant">3</b></span><span>Col <b id="ccol">2400</b></span><span id="pois" class="poison"></span></div>
 </div>
 <div class="hud glass" id="obj"><div class="stage" id="ostage">STAGE 1</div><div id="otext">—</div></div>
 <canvas id="mini" width="264" height="264"></canvas>
-<div class="hud" id="boss"><div class="name" id="bname"></div><div class="bars" id="bbars"></div></div>
+<div class="hud" id="boss"><div class="name" id="bname"></div><div class="bars" id="bbars"></div><div id="btarget"></div></div>
 <div class="hud" id="banner"><div class="rule"></div><div id="bmain"></div><div id="bsub"></div><div class="rule"></div></div>
 <div class="hud glass" id="prompt"></div>
+<div class="hud glass" id="toast"></div>
 <div id="arrowWrap"><div id="arrow"></div><div id="arrowd"></div></div>
-<div id="damage"></div><div id="poisonfx"></div>
+<div id="lock"></div><div id="aggro">▼</div>
 
 <div id="pad">
-  <button type="button" id="b-switch">Switch</button>
-  <button type="button" id="b-anti">解毒</button>
-  <button type="button" id="b-pot">藥水</button>
-  <button type="button" id="b-skill">劍技</button>
-  <button type="button" id="b-dodge">閃避</button>
-  <button type="button" class="big" id="b-atk">攻擊</button>
+  <button type="button" id="b-lock" data-i18n="pad.lock">鎖定</button>
+  <button type="button" id="b-anti" data-i18n="pad.anti">解毒</button>
+  <button type="button" id="b-pot" data-i18n="pad.pot">藥水</button>
+  <button type="button" id="b-switch" data-i18n="pad.switch">Switch</button>
+  <button type="button" id="b-crys" data-i18n="pad.crys">結晶</button>
+  <button type="button" class="big" id="b-atk" data-i18n-html="pad.atk">攻擊</button>
+  <button type="button" id="b-skill" data-i18n="pad.skill">劍技</button>
+  <button type="button" id="b-parry" data-i18n="pad.parry">彈反</button>
+  <button type="button" class="wide" id="b-dodge" data-i18n="pad.dodge">閃避</button>
 </div>
-<div id="topbtns"><button type="button" id="b-pause">暫停</button><button type="button" id="b-mute">音效 開</button></div>
+<div id="topbtns"><button type="button" id="b-pause" data-i18n="btn.pause">暫停</button><button type="button" id="b-mute">音效 開</button><button type="button" id="b-lang" data-i18n="btn.lang">EN</button></div>
 <div id="stick"><i></i></div>
-<div id="credit">SAO 100 Floors・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-003" target="_blank" rel="noopener">第 3 層規格</a>・<a href="./walk.html">自由漫遊模式</a></div>
+<div id="credit">SAO 100 Floors・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-003" target="_blank" rel="noopener">Floor 003 spec</a>・<a href="./walk.html" data-i18n="end.walk">自由漫遊模式</a></div>
 
 <div class="overlay" id="intro"><div class="card glass">
-  <h1>FLOOR 003｜迷霧森林</h1>
-  <p><small>依 floors/floor-003 規格製作的 3D 闖關 Demo。原作只取已確立的骨架，戰鬥數值與演出為本計畫原創。</small></p>
-  <h2>三段目標</h2>
-  <ol>
-    <li><b>霧中鈴聲</b>：在迷霧森林掛起三只指標鈴。戰鬥會把霧攪散，20 秒後霧會回流。</li>
-    <li><b>兩名騎士</b>：找到霧中交戰的兩名精靈騎士並選邊——<b>選定後不可更換</b>——再和他並肩作戰。</li>
-    <li><b>枯根之廳</b>：擊敗守層 Boss 邪惡樹人・涅里烏斯（4 條血）。正式版的牠會用毒霧。</li>
-  </ol>
-  <h2>選擇鈴的路線</h2>
-  <div class="row" id="bellpick">
-    <button type="button" data-bell="bronze" class="sel">🔔 銅鈴<br><small>目標指示一路可見，但鈴聲會引來蜘蛛</small></button>
-    <button type="button" data-bell="muffled">🔕 消音鈴<br><small>不引蜘蛛，但要走到 40 m 內才聽得見</small></button>
-  </div>
-  <h2>操作</h2>
-  <div class="keys">
-    <b>移動</b><span>WASD／方向鍵・手機左半邊拖曳</span>
-    <b>視角</b><span>滑鼠拖曳・手機右半邊拖曳</span>
-    <b>攻擊</b><span>J／左鍵（三連擊）</span>
-    <b>劍技</b><span>K：威力大，但出招後有 0.8 秒硬直</span>
-    <b>閃避</b><span>Space（耗耐力，有無敵幀）</span>
-    <b>Switch</b><span>Q：與夥伴換手，夥伴接下仇恨</span>
-    <b>藥水／解毒</b><span>R／E（霧中唸結晶指令會被蜘蛛聽到）</span>
-    <b>暫停</b><span>P／Esc</span>
-  </div>
-  <div class="row"><button type="button" class="primary" id="b-start">開始潛行 ▸</button></div>
+  <h1 data-i18n="intro.title">FLOOR 003｜迷霧森林</h1>
+  <p><small data-i18n="intro.lead"></small></p>
+  <h2 data-i18n="intro.goals">三段目標</h2>
+  <ol><li data-i18n-html="intro.g1"></li><li data-i18n-html="intro.g2"></li><li data-i18n-html="intro.g3"></li></ol>
+  <h2 data-i18n="intro.bells">選擇鈴的路線</h2>
+  <div class="row" id="bellpick"><button type="button" data-bell="bronze" class="sel" data-i18n-html="intro.bronze"></button><button type="button" data-bell="muffled" data-i18n-html="intro.muffled"></button></div>
+  <h2 data-i18n="intro.mode">死亡模式</h2>
+  <div class="row" id="modepick"><button type="button" data-mode="explorer" class="sel" data-i18n-html="intro.explorer"></button><button type="button" data-mode="ironman" data-i18n-html="intro.ironman"></button></div>
+  <h2 data-i18n="intro.keys">操作</h2>
+  <div class="keys" data-i18n-html="intro.keylist"></div>
+  <div class="row"><button type="button" id="b-continue" style="display:none"></button><button type="button" class="primary" id="b-start" data-i18n="intro.start">開始潛行 ▸</button></div>
 </div></div>
 
 <div class="overlay" id="choose"><div class="card glass">
-  <h1>兩名騎士</h1>
-  <p>霧被劍風撕開一個洞。一名深色皮甲的黑暗精靈騎士，與一名淺色鎧甲的森林精靈聖騎士正在交戰，兩人頭上都浮著任務標記。</p>
-  <p><b>選定後不可更換。</b>這個選擇會跟著你一直到第 9 層。</p>
-  <div class="row">
-    <button type="button" id="b-dark">站在黑暗精靈騎士這邊</button>
-    <button type="button" id="b-forest">站在森林精靈聖騎士這邊</button>
-  </div>
+  <h1 data-i18n="choose.title">兩名騎士</h1>
+  <p data-i18n="choose.b1"></p><p data-i18n-html="choose.b2"></p>
+  <div class="row"><button type="button" id="b-dark" data-i18n="choose.dark"></button><button type="button" id="b-forest" data-i18n="choose.forest"></button></div>
 </div></div>
 
 <div class="overlay" id="pause"><div class="card glass">
-  <h1>暫停</h1>
-  <div class="row"><button type="button" class="primary" id="b-resume">繼續</button><button type="button" id="b-restart">從目前關卡重來</button></div>
+  <h1 data-i18n="pause.title">暫停</h1>
+  <div class="row"><button type="button" class="primary" id="b-resume" data-i18n="pause.resume">繼續</button><button type="button" id="b-restart" data-i18n="pause.restart">從目前關卡重來</button></div>
+  <h2 data-i18n="pause.quality">畫質</h2>
+  <div class="row small" id="qpick"><button type="button" data-q="auto" data-i18n="q.auto">自動</button><button type="button" data-q="ultra">Ultra</button><button type="button" data-q="high">High</button><button type="button" data-q="performance">Performance</button></div>
+  <h2 data-i18n="pause.save">存檔</h2>
+  <div class="row small"><button type="button" id="b-export" data-i18n="pause.export">下載存檔</button><button type="button" id="b-copy" data-i18n="pause.copy">複製存檔 JSON</button><button type="button" id="b-import" data-i18n="pause.import">匯入存檔</button></div>
+  <input type="file" id="f-import" accept=".json,application/json" hidden>
+</div></div>
+
+<div class="overlay" id="death"><div class="card glass">
+  <h1 id="dtitle">HP 0</h1>
+  <div class="settle" id="dbody"></div>
+  <div class="row"><button type="button" class="primary" id="b-revive" data-i18n="death.revive">在轉移門廣場復活</button><button type="button" id="b-newgame" data-i18n="death.newgame" style="display:none">以新角色重新開始</button></div>
 </div></div>
 
 <div class="overlay" id="end"><div class="card glass">
   <h1 id="endtitle">FLOOR CLEAR</h1>
   <div class="settle" id="endbody"></div>
-  <div class="row"><button type="button" class="primary" id="b-again">再玩一次</button><button type="button" id="b-walk">自由漫遊模式</button></div>
+  <div class="row"><button type="button" class="primary" id="b-again" data-i18n="end.again">再玩一次</button><button type="button" id="b-walk" data-i18n="end.walk">自由漫遊模式</button></div>
 </div></div>
 
 <script type="module">
-  import { startGame } from './game.js?v=1';
+  import { startGame } from './game.js?v=2';
+  { // film-grain tile (2% 35mm grain overlay, Ultra/High only)
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), im = g.createImageData(128, 128);
+    for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+    g.putImageData(im, 0, 0); document.getElementById('grain').style.backgroundImage = `url(${c.toDataURL()})`;
+  }
   const params = new URLSearchParams(location.search);
+  const opts = { quality: params.get('q') || null, weather: params.get('weather') || null };
   if (params.has('skip')) {
-    startGame({ playerId: params.get('id') || 'GUEST', autostart: params.get('stage') || '1' });
+    startGame({ playerId: params.get('id') || 'GUEST', autostart: params.get('stage') || null, ...opts });
   } else {
     let started = false;
-    const go = (id) => { if (!started) { started = true; startGame({ playerId: id || 'GUEST' }); } };
+    const go = (id) => { if (!started) { started = true; startGame({ playerId: id || 'GUEST', ...opts }); } };
     import('../../shared/link-start-login.js').then(({ launchLinkStartLogin }) => {
-      launchLinkStartLogin({
-        floorNumber: 3, floorTitle: '迷霧森林與巨樹之城茲姆福特',
-        floorSubtitle: 'FLOOR 003 // ZUMFUT & THE FOREST OF WAVERING MISTS',
-        allowCustomId: true, onComplete: ({ playerId } = {}) => go(playerId)
-      });
+      launchLinkStartLogin({ floorNumber: 3, floorTitle: '迷霧森林與巨樹之城茲姆福特', floorSubtitle: 'FLOOR 003 // ZUMFUT & THE FOREST OF WAVERING MISTS', allowCustomId: true, onComplete: ({ playerId } = {}) => go(playerId) });
     }).catch(() => go('GUEST'));
   }
 </script>
