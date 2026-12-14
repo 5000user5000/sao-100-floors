@@ -33,6 +33,7 @@ human_curator: "@andyy0216"
 
 ## 1. 空間結構與地圖拓撲（Map & Spatial Layout）
 
+- **3D 實機世界 Demo（瀏覽器可走動）**：[`docs/demos/floor-059/`](../../docs/demos/floor-059/index.html)
 - **3D 空間座標規格（供 Three.js 引擎載入）**：見 [`map.yaml`](./map.yaml)
 - **俯視戰術地圖藍圖**：見 [`assets/preview-map.svg`](./assets/preview-map.svg)
 
