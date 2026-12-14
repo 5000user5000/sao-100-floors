@@ -1,0 +1,22 @@
+{
+  "floor": 47,
+  "canon_tier": "original",
+  "note": "Frame data in ms; canon does not publish millisecond frame data.",
+  "sword_skills": [
+    {
+      "skill_id": "skill-f047-petal-heart-thrust",
+      "name_zh": "花心一刺",
+      "name_en": "Petal-Heart Thrust",
+      "weapon_type": "rapier",
+      "hits_count": 1,
+      "required_proficiency": 650,
+      "trail_color": "淡粉金白",
+      "pre_motion_ms": 420,
+      "post_motion_delay_ms": 900,
+      "post_motion_delay_ms_weakpoint_hit": 450,
+      "hits": [
+        {"at_ms": 420, "damage_mult": 2.4, "damage_type": "Thrust", "root_impulse": 0.6, "hitstop_ms": 55}
+      ]
+    }
+  ]
+}

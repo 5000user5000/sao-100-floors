@@ -74,3 +74,8 @@ human_curator: "@roblox01011"
 - **Phase 3（凋謝軍團）**：144 BPM 並轉 E 小調，七瓣動機順序打亂，象徵翅膜破損與軍團失序；翅膜撕裂旋轉後的低空停滯 5 秒，全曲抽空只剩完整七瓣動機的銅管齊奏，宣告總輸出窗口。
 - **結尾**：Boss 倒下後不接勝利號角，只回到芙洛莉亞華爾滋的木吉他單音與一聲銅鐘。花還在開，期限還在走，攻略組只是替下一對牽手的人把路清出來。
 - **AI / 編曲參考 Prompt**：`Epic boss battle against a legion butterfly and her swarm, driving string ostinato, war drums, brass stabbing a seven-note flower motif as warning, dense wing flutter percussion, pollen haze harmonics that vanish when water channels open, sudden silence before the final vulnerability window, no choir, no magic sparkle, 124 BPM, D minor`
+
+## 6. 既有 ID 對照（深化備稿）
+
+- 全塔 BGM 引用既有 ID：轉移門廣場 `bgm-teleport-plaza`、Boss 擊破 `bgm-boss-cleared`；本層主題曲為單層專屬規格，不另造全服 BGM ID。
+- SFX 引用既有 ID：`sys-teleport-gate`（轉移門）、`combat-switch-dash`（Switch）、`combat-thrust-rapier`（細劍突刺）、`item-crystal-shatter`（結晶）、`ui-hp-warning`（低 HP）；腳步聲對接 environment.yaml tactile_surfaces（紅磚/草丘/落瓣/花磚）。

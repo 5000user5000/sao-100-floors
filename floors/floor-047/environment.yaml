@@ -37,7 +37,8 @@ lighting:
   sunlight_kelvin_noon: 5600
   sunset_kelvin: 2950
   night_ambient_source: "人工星幕冷白微光、芙洛莉亞花壇邊的暖色石燈、回憶之丘白石的微弱反光；夜間花色退去，只剩香氣與溪聲標示道路"
-  steel_castle_visibility: "約 35%（Act V 規格）。南門銀白花拱的金屬骨架、樓層外緣鋼鐵護欄、東北迷宮塔外露鉚接鋼環與上層底盤陰影共同構成鋼鐵錨點；花海越盛，抬頭看見的鉚釘與桁架越提醒玩家這不是自然花園"
+  steel_visibility_percent: 35
+  steel_castle_visibility: "35%（Act V 規格，明寫）。南門銀白花拱的金屬骨架、樓層外緣鋼鐵護欄、東北迷宮塔外露鉚接鋼環與上層底盤陰影共同構成鋼鐵錨點；花海越盛，抬頭看見的鉚釘與桁架越提醒玩家這不是自然花園"
 
 sensory_details:
   olfactory_scents:
@@ -110,3 +111,63 @@ gameplay_modifiers:
     - "南門銀白花拱金屬骨架：花藤越盛，越能看見人工編織的鋼網"
     - "東北迷宮塔鉚接鋼環與檢修梯：藤蔓覆蓋下仍露出工業結構"
     - "Boss 房外圈鋼鐵護欄與上層底盤陰影：軍團蝶真影判讀的一部分"
+
+# 引擎載入補充（深化備稿，本計畫原創）
+mist_system:
+  type: "pollen_haze"
+  visibility_m_range: [35, 220]
+  density_range: [0.0, 0.65]
+  note: "花粉霧降低能見度並放大呼吸聲；降雨與水道沖洗可降低濃度"
+sub_zones:
+  - zone_id: "floor-047-floria-town"
+    zone_tag: "safe_zone"
+    name_zh: "芙洛莉亞主街區"
+  - zone_id: "floor-047-hill-of-memories"
+    zone_tag: "field"
+    name_zh: "回憶之丘"
+  - zone_id: "floor-047-giant-flower-forest"
+    zone_tag: "field"
+    name_zh: "巨大花之森"
+  - zone_id: "floor-047-labyrinth"
+    zone_tag: "labyrinth"
+    name_zh: "花冠迷宮塔"
+acoustic_attenuation_db_per_10m:
+  open_hills: 6
+  floria_plaza: 4
+  giant_flower_forest: 11
+  labyrinth: 3
+zones:
+  - zone_id: "floor-047-floria-town"
+    zone_tag: "safe_zone"
+    name_zh: "芙洛莉亞主街區"
+    name_en: "Floria Town"
+    spawn: true
+    spawn_point: "Floria Teleport Gate Plaza"
+  - zone_id: "floor-047-honeybell-village"
+    zone_tag: "safe_zone"
+    name_zh: "蜜鐘村"
+    name_en: "Honeybell Village"
+    spawn: false
+  - zone_id: "floor-047-hill-of-memories"
+    zone_tag: "field"
+    name_zh: "回憶之丘"
+    name_en: "Hill of Memories"
+    spawn: false
+  - zone_id: "floor-047-giant-flower-forest"
+    zone_tag: "field"
+    name_zh: "巨大花之森"
+    name_en: "Forest of Giant Flowers"
+    spawn: false
+  - zone_id: "floor-047-labyrinth"
+    zone_tag: "labyrinth"
+    name_zh: "花冠迷宮塔"
+    name_en: "Coronet Labyrinth"
+    spawn: false
+map_space:
+  topology: "Floria center-south; Hill of Memories south; Giant Flower Forest north; labyrinth northeast"
+  diameter_km: 5.4
+  steel_visibility_percent: 35
+  connections:
+    - {from: "floor-047-floria-town", to: "floor-047-hill-of-memories", via: "south gate arch, stream bridge, red-brick path"}
+    - {from: "floor-047-floria-town", to: "floor-047-giant-flower-forest", via: "north flower hills"}
+    - {from: "floor-047-floria-town", to: "floor-047-labyrinth", via: "northeast supply road"}

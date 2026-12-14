@@ -72,3 +72,5 @@ persona:
       price_col: 0
       note: "完成《三日之內》巡邏或誘餌分支後免費提供"
 ```
+
+> 同名註明：與第 22 層的 Iris／伊莉絲為不同人，本卡 character_id 為唯一識別。

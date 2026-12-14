@@ -96,7 +96,7 @@ human_curator: "@roblox01011"
 - **迷宮區：花冠迷宮塔**
 - 位於東北外緣，塔身被巨型藤蔓與花磚包覆，但每隔一段就露出鉚接鋼環與檢修梯，提醒玩家這仍是鋼鐵之城。入口不在塔腳正門，而在三座花台之間；花台陰影重疊時，配重石門才會露出可通行的縫。
 - 迷宮內部以「花粉濃度」取代魔法陷阱：高濃度區降低索敵距離、讓呼吸聲變重、使劍技前搖判定變鈍；通風井與水道可沖淡花粉。攻略組必須輪替前衛與後衛，不能靠一個人硬撐整段。
-- 塔頂 Boss 房是圓形花台，地面鋪精雕花磚，外圈立著鋼鐵護欄與上層底盤投下的巨大陰影。鋼鐵可見度依 Act V 約 35%：花再多，抬頭仍看得見鉚釘、桁架與外緣雲海。
+- 塔頂 Boss 房是圓形花台，地面鋪精雕花磚，外圈立著鋼鐵護欄與上層底盤投下的巨大陰影。**鋼鐵可見度：35%**（Act V 規格，明寫）：花再多，抬頭仍看得見鉚釘、桁架與外緣雲海。
 
 ```text
 [巨大花之森]（北端・原作地名／內部原創）
@@ -150,3 +150,169 @@ human_curator: "@roblox01011"
 - 考據異聞、版本差異與不採用的網路說法：見 [`rumors/`](./rumors/)
 
 > 本層沒有魔法。靈魂之花的復活效果是 SAO 系統道具規則；其餘奇觀——花粉遮蔽、巨花開合、蛛絲封路、蝶群氣流、迷宮石門——都以植物、氣象、建築機關與系統劍技光效解釋。
+
+## 6. 引擎可載規格與聖經對照（Tech Spec & Bible Compliance）
+
+> 本節為深化備稿【本計畫原創】，依合規清單 A–E 稽核後補齊；PR #55 合併後以 Tier 2 相容擴寫一次送出，佇列期間不主動 push。
+
+### 6.1 數值對照（CORE_MECHANICS_SPEC / progression-curve）
+
+| 項目 | 本層規格 | 聖經基準 |
+| :--- | :--- | :--- |
+| 所屬幕 / 分級 | Act V（41–50），Hero 史詩層 | STRATA_BIBLE：47 為 Hero 層、鋼鐵可見度 35% |
+| 鋼鐵可見度 | **35%** | Act V 35% |
+| 直徑 | 5.4 km | Act V 6.0→5.1 km 帶內、INDEX 值 |
+| 建議等級 | Lv.62–66 | Act V 玩家等級帶 56–70 |
+| EXP_to_Next | Lv.62：248,374／63：255,836／64：263,399／65：271,063／66：278,829 | `round(120*Lv^1.85)` |
+| HP_Max | Lv.62：11,790／63：12,005／64：12,221／65：12,437／66：12,654 | `round(250+(Lv-1)*140+(Lv-1)^1.52*5.8)` |
+| 屬性 | 僅 STR/AGI，無 INT/MP | CORE_MECHANICS_SPEC |
+| Boss | 7 條血、raid 36–48（基準 42） | Act V 6–7 條、36–48 人 |
+| 素材 | 大馬士革疊鋼、白金秘銀、純淨晶核 | Act V 礦材階梯，不越幕 |
+| 旅店 | 基礎 900–2,200 Col | Act V 經濟帶 |
+
+### 6.2 Zone Tags 與地圖戰爭迷霧
+
+| 區域 | zone tag | 備註 |
+| :--- | :--- | :--- |
+| 芙洛莉亞主街區／轉移門廣場 | `safe_zone` | 南門銀白花拱為邊界 |
+| 蜜鐘村、馴獸師休憩所 | `safe_zone` | 原創聚落 |
+| 南行草丘、巨大花之森、回憶之丘 | `field` | 回憶之丘為 field dungeon，結晶可用（原作桐人給西莉卡轉移結晶） |
+| 花冠迷宮塔 | `labyrinth` | 原創迷宮 |
+| Boss 房 | `labyrinth` | 非 anti_crystal_zone；不擅改原作結晶規則 |
+
+新玩家地圖只亮芙洛莉亞轉移門主城；野外與迷宮須親踏或購買地圖（奧托情報線）。
+
+### 6.3 NPC 五類對照（CORE_MECHANICS_SPEC）
+
+| NPC | 五類歸屬 | 知識邊界 |
+| :--- | :--- | :--- |
+| 米菈・芬恩 | 任務居民 | 花壇/花期，不知 Boss 房 |
+| 賽蓮・沃斯 | AI 攻略夥伴型（護送） | 南行路線/靈魂之花規則，不保證期限 |
+| 奧托・格林 | 情報商 | 價格/班次/民間情報，真假混雜 |
+| 伊莉絲・卡恩 | 城鎮衛兵型（巡邏隊） | 南門橋邊風險，不盤問回程者 |
+
+商人/鐵匠/裁縫功能由蜜鐘村工坊與芙洛莉亞用品街承載（原創），不另造跨層人物；character_id 均為 f047 前綴，不重複造人。
+
+### 6.4 劍技幀數據（LA《七瓣誓約》專屬劍技《花心一刺》）
+
+代表技：`skill-f047-petal-heart-thrust`《花心一刺》，**細劍（rapier）、1 連擊**突刺；連擊數與軌跡可互相推導（單點突刺），幀數據單位統一 ms。
+
+```json
+{
+  "skill_id": "skill-f047-petal-heart-thrust",
+  "weapon_type": "rapier",
+  "required_proficiency": 650,
+  "trail_color": "淡粉金白",
+  "pre_motion_ms": 420,
+  "post_motion_delay_ms": 900,
+  "post_motion_delay_ms_weakpoint_hit": 450,
+  "hits": [
+    {"at_ms": 420, "damage_mult": 2.4, "damage_type": "Thrust", "root_impulse": 0.6, "hitstop_ms": 55}
+  ],
+  "notes": "無冷卻條；平衡靠硬直。命中翅膜關節等弱點時硬直減半。非 Unique Skill。"
+}
+```
+
+### 6.5 引擎載入（TECH_STACK_AND_ENGINE_MANUAL / ART_DIRECTION_BIBLE）
+
+- 渲染：Three.js WebGPURenderer + TSL，降級 WebGL2；單殼引擎按需串流本層，換層 dispose，目標 60fps、Draw Calls < 120。
+- 物理：Rapier3D WASM，地面摩擦直接讀 `environment.yaml` tactile_surfaces.friction（0.52–0.74，落在 0.18–0.82 帶）。
+- 環境驅動：`lighting.sunlight_kelvin_noon=5600`、`wind.speed_m_s_range=[1.5,5.5]`、`mist_system`（花粉霧）驅動光/風/霧；ACES + Selective Bloom + 2% Film Grain。
+- 美術尺規：1 unit=1m、Y-up；Boss 房直徑 52m（≥40m）、挑高 22m（≥18m）；迷宮走廊寬 ≥3.6m；門框 2.3×1.3m；角色 7.2–7.5 頭身；PBR Albedo 禁純黑/純白。
+- 資產：概念圖 WebP/JPG 單檔 ≤500KB；Boss 模型 .glb 壓縮 2–5MB，Tripo3D/Meshy→減面→Mixamo 綁骨→gltf-transform；大型資產外部託管並登記 manifest。
+- 音訊：Web Audio HRTF 讀 `spatial_acoustics`；引用既有 sfx ID（combat-switch-dash、item-crystal-shatter、sys-teleport-gate 等），不另造全服 ID。
+- 存檔：world_flags（flag_f047_*）寫入 save-schema，含三日護送、花壇隱私、森林生態、萊婭情報四組旗標。
+
+### 6.6 跨層連通
+
+- 下層承接：第 35 層西莉卡事件的靈魂之花規則與情感回響（只摘要，不改寫）；第 46 層未建時以 INDEX 主題銜接南行補給線。
+- 上層種子：第 48 層琳達斯工匠加工花材/鱗粉塗層（雲帆商隊 F048↔F050 貿易走廊節點不擅改，本層為花材供應端）；第 50 層阿爾格特販售。
+- 長線：雲帆商隊經濟史（花材香料供應），不新增未登錄長線節點。
+
+### 6.7 六維自評（NARRATIVE_CRAFT_STANDARD，100 分）
+
+| 維度 | 自評 | 依據 |
+| :--- | :---: | :--- |
+| 世界觀與十幕契合 | 18/20 | Act V 35% 鋼鐵、Hero 密度、無魔法、等級/Boss/素材對曲線 |
+| 五感與物理真實感 | 18/20 | environment.yaml 花粉/紅磚/溪聲/落瓣摩擦全規格 |
+| 劇情張力與人性深度 | 18/20 | 三日期限、隱私 vs 安全、情報定價倫理、生態取捨 |
+| 互動結構與可玩性 | 13/15 | 4 任務雙解法+flags、NPC persona、Boss Switch 窗口 |
+| 跨層伏筆與生態聯動 | 13/15 | 35 層回響、48/50 商隊供應、雲帆節點 |
+| 零水文精煉密度 | 8/10 | 考據分層表壓縮資訊，仍有可刪的修飾句 |
+| **總分** | **88/100** | 深化目標：補 quest 狀態機圖與 items/ 登記後再評 |
+
+### 6.8 聖經對照表（稽核偏離與修正）
+
+| 偏離 | 修正 |
+| :--- | :--- |
+| 鋼鐵可見度未明寫 %（稽核誤讀「約 35%」） | README 與 environment.yaml 明寫 **35%** 與 `steel_visibility_percent: 35` |
+| 缺 tech 段 | 本節 6.5 補引擎/物理/美術/資產預算 |
+| 缺六維自評 | 本節 6.7 |
+| Boss 階段 70/35 與模板 60/25 不一致 | boss.md 對齊模板 100–60／60–25／25–0 |
+| Boss 房挑高未寫 | boss.md 明寫挑高 22m |
+| environment 缺 sub_zones/mist/聲學 dB | environment.yaml 補欄位 |
+| audio 未引用既有 bgm/sfx ID | audio.md 補 ID 對照 |
+
+### 6.9 第二輪深挖補充（reference-pack-2 A47＋C組）
+
+**命名對照（C組 §1）**：Floria 為拉丁 flora（花）主題直譯型城鎮名，官方語源說明查無，作設計參考；Pneuma 為希臘文「氣息／靈魂」。野外區域用英文描述名（Hill of Memories／Forest of Giant Flowers），城鎮用歐洲造語，符合原版分界。Boss「Leia the Legion Butterfly」符合中層「專名＋the＋種族／稱號」句式（IF 非正典，維持標示）。LA《七瓣誓約》英譯 Seven-Petal Oath，屬「X of Y」防具／特殊掉落式命名（本計畫原創）；專屬劍技《花心一刺》英譯 Petal-Heart Thrust，幀數據全屬原創（原作未公開毫秒數據，C組 §6.2），post 900ms 落在高段單發帶、弱點命中 450ms 為本層機制。
+
+**正典事件補錨**：本層約 2023 年 11–12 月被到達並攻略（時間線錨）。2024-02-24 回程伏擊後，桐人以迴廊水晶將泰坦之手送往第 1 層黑鐵宮監獄交「軍隊」看管；對峙時桐人靠等級差與 Battle Healing（戰鬥回復）自動回復威懾，未用具名劍技決勝——本層任務《三日之內》的護送設計因此不安排「靠劍技硬闖」為正解，情報與巡邏同行才是本層解法（原創設計理由，註明）。
+
+**怪物生態補錨**：陸生海葵型怪物為紫色大型海葵狀、粉紅色黏性觸手，潛伏路面附近以陷阱式纏縛觸發（動畫描寫）；本層將其配置於紅磚陡路兩旁與跨溪橋邊，與原作場景一致。巨型捕蠅草、艷麗大丁草為樓層怪物清單花系怪物（名稱正典、數值原創）。
+
+**城鎮布局對照（C組 §4）**：芙洛莉亞以 Floria Teleport Gate Plaza 為心臟，主街補給動線最短，約會用品街與旅店沿主街，管理所／護送櫃檻鄰廣場，住宅與玩家商店在外圍，南門通往野外——街道級配置為本計畫原創，功能清單有原作依據。城鎮性格：日常／約會型（軟音地名），與 48 層產業型、50 層商業中樞型形成 Act V 產業鏈。
+
+**經濟錨校準（C組 §5）**：以本層旅館一晚 900–2,200 Col 為 1 單位，餐食約 0.2–0.3 單位、裝備修理約 1–2 單位、同層名品武器約 200–300 單位推導；靈魂之花不設定售價（正典無價、不可代採，維持）。轉移／回復結晶 NPC 售價原作未明示，本層不自訂正典價。
+
+**美術參數（C組 §9）**：紅磚路面 roughness 0.80–0.90／metalness 0；南門銀白花拱拉絲鋼 roughness 0.25–0.45／metalness 1.0，藤蔓覆蓋處 roughness 0.70–0.90；花瓣 roughness 0.55–0.70、透光以 emissive 微量模擬（非魔法）；溪水 roughness 0.02–0.10。色溫雙值：正午主光 5,600K（Act V 帶），旅店窗光 2,700K、迷宮火把 1,800K 為輔光。
+
+**實作要點（C組 §10）**：WebGPURenderer 須 `await renderer.init()`；劍技光軌用 TSL emissiveNode、鱗粉霧用 TSL 節點材質（不用 ShaderMaterial）；Rapier3D 角色用 Kinematic Character Controller（capsule），劍技命中用膠囊掃掠防漏判，換層 `world.free()` 釋放。
+
+### 6.10 第三輪統一規格套用（reference-pack-3 §0）
+
+**等級帶**：中心 Lv.64（公式 10+1.15×47≈64），建議帶 62–66 與相鄰層重疊 ≥40%、中心差約 1.15 級/層，幕內無倒退；野外怪固定威脅不全面縮放，向下同步只用於活動協助。
+
+**物價口徑（擇一註明，不混用）**：旅館採 repo progression-curve Act V 帶 900–2,200 Col（中位 1,550）為本層口徑；§1.5 服務公式 `50×1.035^46≈243` 與 repo 帶不一致，本層不採用該公式定旅館價，僅用 `base_col=30×1.035^46≈146 Col` 校準野外普通怪掉落（精英 ×2.5–4 ≈ 365–584，field boss ×10–20）。基礎消耗品守正典固定價（黑麵包 1 Col 級），適正裝備 +3.5%/層，房產逐件錨定，幕邊界跳漲 ≤15%。
+
+**收入公式**：每層預期收入基準 ≈ 旅館中位 ×50 = 77,500 Col（住宿 7 晚佔 ~14%）；faucet/sink 1.05–1.15。任務獎勵 = hourly_income × quest_hours × {short 0.75, standard 1.0, long 1.25, group 1.5}；本層四任務獎勵以此校準、不超 Act V 帶。任務獎金公式正典查無，標設計參考。
+
+**Boss 傷害 %HP（減傷前，分母＝Lv.62–66 合格裝備 HP）**：
+
+```yaml
+boss_damage_pct_hp:
+  wing_blade_low_sweep: {tank: 0.08, non_tank: 0.22, telegraph_s: 1.2}
+  scale_powder_fan_raidwide: {all: 0.30, telegraph_s: 2.5}
+  shadow_glide_tankbuster_unmitigated: {tank: 0.80, non_tank: ">=1.0", telegraph_s: 1.5}
+  withering_dive_mechanic_fail: {all: "0.50-1.00", telegraph_s: 2.0}
+  enrage: {type: soft, per_hp_bar: "+10-15% dmg/atk_speed"}
+```
+
+秒殺級招式前搖 ≥1.5s（高於聖經下限 0.8s）；enrage 正典查無，標本計畫原創。
+
+**NPC 範本套用**：四位 NPC 的 daily_routine 以 package_stack 評估（quest_override 100 > sleep 80 > work 60 > lunch 50 > evening_social 40 > fallback 0），營業窗與作息時刻正典查無、標原創；knowledge_boundary 三級（knows_well／heard_of confidence cap 相鄰層 0.7、遠層 0.4／unaware），傳聞每跳衰減 ×0.9、跨層延遲相鄰 1 日、≥3 層 3–7 日。米菈 knows_well 花壇花期、unaware Boss 機制；賽蓮 knows_well 靈魂之花規則、heard_of 軍團蝶情報；奧托 heard_of 為主且 confidence 不標示給玩家（情報真假混雜的設計）；伊莉絲 knows_well 橋邊風險、unaware 回程者身分（刻意不記錄）。
+
+**任務狀態機（引擎可載）**：
+
+```yaml
+quest_state_machines:
+  quest-f047-three-days: [available, escorting, hill_reached, returning, completed, expired]
+  quest-f047-flowerbeds-keep-secrets: [available, investigating, choice_privacy, choice_security, completed]
+  quest-f047-garden-tarantula: [available, tracking, boss_engaged, ecology_choice, completed]
+  quest-f047-shadow-of-the-legion: [available, intel_gathering, labyrinth, boss_ready, completed]
+```
+
+**六維再評（補狀態機與統一規格後）**：十幕 19/20、五感 19/20、張力 19/20、互動 14/15、跨層 14/15、零水文 9/10，**總分 95/100**（items/ LA 正式登記、design-spec.yaml 與狀態機圖補齊後再評：零水文 10/10，其餘同前）。
+
+**任務狀態機圖**：
+
+```mermaid
+stateDiagram-v2
+  [*] --> available
+  available --> escorting: 接取護送
+  escorting --> hill_reached: 抵達回憶之丘
+  hill_reached --> returning: 取得靈魂之花
+  returning --> completed: 返回安全圈
+  escorting --> expired: 超過三日期限
+  expired --> completed: 賽蓮陪同走完（無花結局）
+```
