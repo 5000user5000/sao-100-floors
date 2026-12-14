@@ -11,9 +11,9 @@
 
 ---
 
-## 🎮 Not Just Docs — Play Live Right Now! (8 Playable Floors & Builder Hub)
+## 🎮 Not Just Docs — Play Live Right Now! (11 Playable Floors & Builder Hub)
 
-This project is a **Data-Driven Game Architecture**: floor files (`environment.yaml`, `map.yaml`, `frame-data.json`, NPC schedules, world flags) are machine-readable level databases powering **8 live browser worlds/demos** and a **deterministic text-dive engine today**:
+This project is a **Data-Driven Game Architecture**: floor files (`environment.yaml`, `map.yaml`, `frame-data.json`, NPC schedules, world flags) are machine-readable level databases powering **11 live browser worlds/demos** and a **deterministic text-dive engine today**:
 
 | Live Build | Highlights | Play / Source |
 | :--- | :--- | :--- |
@@ -22,10 +22,13 @@ This project is a **Data-Driven Game Architecture**: floor files (`environment.y
 | **🌊 Floor 015: Tidal Salt Gorge 3D World & Boss Fight** | Full 10k-LOC 3D world + Boss Battle + 5/5 NPCs + mobile touch & bilingual EN/ZH by `@Lun8211` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/?lang=en)** · [`docs/demos/floor-015/`](./docs/demos/floor-015/) |
 | **☁️ Floor 080: Cloudbreak Point 3D Cinema v0.11** | Weathering materials, cinema lighting & shadows, volumetric clouds & shared LINK START intro by `@jeffery0103` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)** · [`docs/demos/floor-080/`](./docs/demos/floor-080/) |
 | **⚡ Floor 076: Arcturia 3D World & Playable Quest** | First live F76–F99 upper-tier 3D world by `@STYATSD`: 90s arc-stream light bands, grounding pillars & *Unfinished Roster* quest | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/)** · [`docs/demos/floor-076/`](./docs/demos/floor-076/) |
+| **☀️ Floor 020: Sunlit Plains & Stone Circle Demo** | Shadow-reading routes, heat pressure, Sundial Guardian battle & shared LINK START by `@SYZBZ` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/)** · [`docs/demos/floor-020/`](./docs/demos/floor-020/) |
+| **☔ Floor 030: Tricampana Thirty Rain Bells 3D & Boss** | Rain-bell town 3D world, soundscape & Boss Hall by `@roblox01011` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-030/)** · [`docs/demos/floor-030/`](./docs/demos/floor-030/) |
+| **💧 Floor 016: Salt Veins & Wetwood 3D + Boss Hall** | `@roblox01011` × `@isc777`: Veinwell Town, rainmarsh elite & 5-bar Strike Hermit Boss Hall | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/)** · [`docs/demos/floor-016/`](./docs/demos/floor-016/) |
 | **🌲 Floor 003: Forest of Wavering Mists 3D Prototype** | Interactive mist-memory forest, bronze bells & mist waterfall exploration by `@BearTechnician` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
 | **🌉 Floor 011: Steel Bridge Valley Load-Physics Demo** | Interactive suspension-bridge tilt & catwalk load simulator by `@james941022` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** · [`docs/demos/floor-011/`](./docs/demos/floor-011/) |
 | **🐉 Floor 027: Dragon-Sleep Valley Cycle Demo** | Interactive 240s breathing-phase, vibration multiplier & watch-bell simulator by `@james941022` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** · [`docs/demos/floor-027/`](./docs/demos/floor-027/) |
-| **⚡ Link Start Text-Dive Engine** | Deterministic Python game engine ("engine computes world state, LLM only narrates") loading 39+ real floors | **[📂 Engine & Play Guide](./prototypes/link-start/README.md)** |
+| **⚡ Link Start Text-Dive Engine** | Deterministic Python game engine ("engine computes world state, LLM only narrates") loading 40+ real floors | **[📂 Engine & Play Guide](./prototypes/link-start/README.md)** |
 | **🛠️ Build Your Own Floor** | Claim a blank floor, reuse 21 shared 3D models/CC0 PBR textures & LINK START login module | **[⚔️ Claim Floor](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[🎨 3D Asset Registry](./assets/README.md)** · **[📢 Builder Hub #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
 
 ---

@@ -30,6 +30,7 @@ const COPY = {
     btnPlay3DF003: '🌲 Link Start · 進入第 3 層迷霧森林 3D 漫遊',
     btnPlay3DF011: '🌉 Link Start · 試玩第 11 層載重吊橋互動 Demo',
     btnPlay3DBoss: (n) => `🌊 Link Start · 進入第 ${n} 層 3D 完整世界`,
+    btnPlay3DF020: '☀️ Link Start · 試玩第 20 層太陽平原讀影 Demo',
     btnPlay3DF027: '🐉 Link Start · 試玩第 27 層龍眠呼吸週期 Demo',
     btnWhitecat: '進入白貓小鎮 3D 漫遊',
     btnPlay3DF076: '⚡ Link Start · 進入第 76 層弧光之層 3D 世界',
@@ -77,6 +78,7 @@ const COPY = {
     btnPlay3DF003: '🌲 Link Start · Explore Floor 003 Mist Forest 3D',
     btnPlay3DF011: '🌉 Link Start · Play Floor 011 Suspension Bridge Demo',
     btnPlay3DBoss: (n) => `🌊 Link Start · Play 3D Floor ${String(n).padStart(3, '0')} World`,
+    btnPlay3DF020: '☀️ Link Start · Play Floor 020 Sunlit Plains Demo',
     btnPlay3DF027: '🐉 Link Start · Play Floor 027 Dragon-Sleep Cycle Demo',
     btnWhitecat: 'Explore Whitecat Coast in 3D',
     btnPlay3DF076: '⚡ Link Start · Explore Floor 076 Arcturia 3D',
@@ -276,6 +278,8 @@ function selectFloor(f, scrollToAtlas = false) {
   } else if (f.floor === 16) {
     const suffix = LANG === 'en' ? '?lang=en' : '';
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-016/${suffix}">${T.btnPlay3DBoss(16)}</a>`);
+  } else if (f.floor === 20) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-020/">${T.btnPlay3DF020}</a>`);
   } else if (f.floor === 27) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-027/">${T.btnPlay3DF027}</a>`);
   } else if (f.floor === 41) {
