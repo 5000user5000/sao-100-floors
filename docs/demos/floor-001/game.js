@@ -18,7 +18,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SaoAudioEngine } from './audio-engine.js';
+import { SaoAudioEngine } from './audio-engine.js?v=2';
 import { loadSmartGlb } from './glb-rig-loader.js?v=14';
 
 const WEAPONS = {
@@ -750,7 +750,11 @@ export class Floor001SliceGame {
 
   _initRenderer() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // 限制高密度螢幕的離屏緩衝區大小，保留原生解析度的文字層。
+    const compact = matchMedia('(pointer:coarse)').matches;
+    const budget = compact ? 950000 : 2600000;
+    const ratio = Math.sqrt(budget / Math.max(1, innerWidth * innerHeight));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, compact ? 1.5 : 2, ratio));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -800,7 +804,7 @@ export class Floor001SliceGame {
     const moonKey = new THREE.DirectionalLight(0xd4e6ff, 1.65);
     moonKey.position.set(5, 24, 6);
     moonKey.castShadow = true;
-    moonKey.shadow.mapSize.set(2048, 2048);
+    moonKey.shadow.mapSize.setScalar(matchMedia("(pointer:coarse)").matches ? 1024 : 2048);
     moonKey.shadow.bias = -0.0004;
     moonKey.shadow.camera.near = 2;
     moonKey.shadow.camera.far = 60;
@@ -1438,23 +1442,33 @@ export class Floor001SliceGame {
 
   _bindInputs() {
     window.addEventListener('keydown', (e) => {
-      const code = e.code;
-      this.keys[code] = true;
-      if (this.state !== 'playing') return;
-      if (code === 'Space') { e.preventDefault(); this._queueAction('dodge'); }
-      if (code === 'KeyE') { this._queueAction('skill'); }
-      if (code === 'KeyQ') { this._triggerSwitch(); }
-      if (code === 'KeyF') { this._triggerHeal(); }
-      if (code === 'Tab') { e.preventDefault(); this.lockOn = !this.lockOn; this.hud.setLockOn(this.lockOn); }
+      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || this.state !== 'playing') return;
+      if (e.target.closest?.('button,a') && ['Space','Enter'].includes(e.code)) return;
+      if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+      this.keys[e.code] = true;
+      this.press(e.code);
     });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.state !== 'playing') return;
+      if (e.pointerType === 'touch') return;
       if (e.button === 0) this._queueAction('attack');
       if (e.button === 2) this._queueAction('parry');
     });
+  }
+
+  press(code) {
+    if (this.state !== 'playing') return;
+    const action = {Space:'dodge', KeyE:'skill', guard:'parry', strike:'attack'}[code];
+    if (action) this._queueAction(action);
+    if (code === 'KeyQ') this._triggerSwitch();
+    if (code === 'KeyF') this._triggerHeal();
+    if (code === 'Tab') {
+      this.lockOn = !this.lockOn;
+      this.hud.setLockOn(this.lockOn);
+    }
   }
 
   _queueAction(action) {
@@ -1715,7 +1729,7 @@ export class Floor001SliceGame {
 
     this._consumeBuffer();
 
-    let mx = 0, mz = 0;
+    let mx = this.stickX || 0, mz = -this.stickZ || 0;
     if (this.keys.KeyW || this.keys.ArrowUp) mz -= 1;
     if (this.keys.KeyS || this.keys.ArrowDown) mz += 1;
     if (this.keys.KeyA || this.keys.ArrowLeft) mx -= 1;

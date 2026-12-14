@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { TownAudioEngine } from './town-audio.js?v=2';
+import { TownAudioEngine } from './town-audio.js?v=3';
 import { loadSmartGlb } from './glb-rig-loader.js?v=16';
 import { loadEnvGlb } from './env-model-loader.js?v=1';
 import { createAincradCinemaPipeline } from './aincrad-lighting.js?v=1';
@@ -30,7 +30,7 @@ import {
   buildMossyBoulder,
   buildPlazaBuntingGarlands,
   makePetalFlowerTexture
-} from './town-assets.js?v=14';
+} from './town-assets.js?v=15';
 
 const WEAPONS = {
   sword: { id: 'sword', name: '新手單手直劍', bladeLen: 1.18, bladeCol: 0xdbe4ef, width: 0.068 },
@@ -358,7 +358,11 @@ export class Floor001TownWorld {
     }, false);
 
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // 限制高密度螢幕的離屏緩衝區大小，保留原生解析度的文字層。
+    const compact = matchMedia('(pointer:coarse)').matches;
+    const budget = compact ? 950000 : 2600000;
+    const ratio = Math.sqrt(budget / Math.max(1, innerWidth * innerHeight));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, compact ? 1.5 : 2, ratio));
     this.renderer.setClearColor(0x0b172a, 1);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -411,7 +415,7 @@ export class Floor001TownWorld {
     this.sunLight = new THREE.DirectionalLight(0xfff0cc, 2.35);
     this.sunLight.position.set(45, 42, -78);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.mapSize.setScalar(compact ? 1024 : 2048);
     this.sunLight.shadow.normalBias = 0.032;
     this.sunLight.shadow.bias = -0.00025;
     this.sunLight.shadow.camera.near = 5;
@@ -798,7 +802,6 @@ export class Floor001TownWorld {
       role: 'CARDINAL SYSTEM REGISTRY',
       x: 0, y: 3.5, z: -61.5,
       radius: 10.5,
-      prompt: 'E · 查閱《生命之碑》10,000 人存活名錄與本計畫開源建造者',
       type: 'monument'
     });
 
@@ -1337,7 +1340,6 @@ export class Floor001TownWorld {
       id: 'labyrinth_gate',
       x: 0, y: 3.4, z: 105.0,
       radius: 6.5,
-      prompt: 'E · 推開迷宮青銅巨門 → 挑戰第 1 層守層 Boss 伊爾方',
       type: 'boss_gate'
     });
   }
@@ -1519,9 +1521,6 @@ export class Floor001TownWorld {
         x: 10.0, z: 6.2, yaw: -1.45,
         coat: 0x7d232e, trim: 0xe6decb, weapon: 'rapier', hair: 0xc26e79,
         cursorMat: greenCursor,
-        prompt: 'E · 與亞絲娜對話（攻略整備＆切換武器）',
-        dialog: '「準備好攻略第 1 層迷宮了嗎？剛才西側市集的情報販子阿爾戈傳來緊急情報：守層 Boss『狗頭人領主・伊爾方』在最後一條血條（25%）會拋棄骨斧圓盾、拔出封測版從未見過的雙手野太刀！你可以在鐵匠攤挑選順手的武器，進 Boss 房後按 Q 鍵呼叫我 Switch! 換手承接仇恨。」',
-        isBlacksmith: true
       },
       {
         id: 'argo',
@@ -1530,9 +1529,6 @@ export class Floor001TownWorld {
         x: -10.0, z: 6.2, yaw: 1.48,
         coat: 0x5c4732, trim: 0xd8b878, weapon: 'sword', hair: 0x8a5b32,
         cursorMat: goldCursor,
-        prompt: 'E · 向情報販阿爾戈打聽第 1 層 Boss 情報',
-        dialog: '「唷，桐仔！歡迎來到正式開服的起點之鎮～第 1 層免費攻略手冊剛印好，這次算我免費送你一條保命情報：『狗頭人領主・伊爾方』在血條跌破 25% 時會徹底捨棄骨斧圓盾，改拔高傷害連段野太刀！順帶一提，東側的鐵匠大叔剛開張，出發穿越翡翠草原前記得去挑把稱手的兵刃喔。」',
-        isBlacksmith: false
       },
       {
         id: 'blacksmith',
@@ -1541,9 +1537,6 @@ export class Floor001TownWorld {
         x: 11.4, z: 3.1, yaw: -1.85,
         coat: 0x3b2c22, trim: 0xc29356, weapon: 'sword', hair: 0x2e231c,
         cursorMat: goldCursor,
-        prompt: 'E · 在鍛造鐵匠攤挑選＆更換武器',
-        dialog: '「歡迎光臨起點之鎮鍛造攤！外頭翡翠草原上的狂暴野豬和迷宮裡的狗頭人可不會手下留情。爐火剛旺、鐵砧剛開，新手單手直劍、高敏捷精鋼細劍、或者弧光單手曲刀——儘管在下面挑一把趁手的傢伙帶上陣吧！」',
-        isBlacksmith: true
       }
     ];
 
@@ -1567,8 +1560,8 @@ export class Floor001TownWorld {
       this.npcCursors.push({ mesh: cursor, baseY: 2.18, phase: Math.random() * 6.28 });
 
       this.interactables.push({
-        id: n.id, name: n.name, role: n.role, dialog: n.dialog, isBlacksmith: !!n.isBlacksmith,
-        x: n.x, y: 1.8, z: n.z, radius: 3.6, prompt: n.prompt, type: 'npc'
+        id: n.id, name: n.name,
+        x: n.x, y: 1.8, z: n.z, radius: 3.6, type: 'npc'
       });
     });
   }
@@ -1639,9 +1632,10 @@ export class Floor001TownWorld {
   }
 
   async _tryLoadPlayerGlb() {
+    const rig = this.playerRig;
     // 1. Player (Kirito — 360° PBR GPU auto-skinned SkinnedMesh + canon right-shoulder back scabbard!)
     const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
-    if (pRes && this.playerRig) {
+    if (pRes && this.playerRig === rig) {
       this.playerRig.body.visible = false;
       this.playerRig.root.add(pRes.group);
       this.playerGlbRig = pRes;
@@ -1650,7 +1644,7 @@ export class Floor001TownWorld {
       const wepFile = this.weaponKey === 'rapier' ? 'weapon_rapier.glb' : 'weapon_straight_sword.glb';
       const wepRole = this.weaponKey === 'rapier' ? 'weapon_rapier' : 'weapon_sword';
       const wRes = await loadSmartGlb(wepFile, { targetHeight: 1.18, role: wepRole });
-      if (wRes) {
+      if (wRes && this.playerRig === rig) {
         // Canon SAO Kirito back scabbard: Hilt UP over RIGHT shoulder (-X, +Y), leather scabbard
         // strapped flush along his diagonal back baldric down toward his LEFT hip (+X, -Y)!
         const scabbardGroup = new THREE.Group();
@@ -1931,31 +1925,34 @@ export class Floor001TownWorld {
 
     this.hud.playHyperTunnel(() => {
       this.mode = 'explore';
-      this.arrivalCamTimer = 3.2;
-      this.teleportBeamAlpha = 1.9;
+      this.arrivalCamTimer = this.hud.cinematic() ? 3.2 : 0;
+      this.teleportBeamAlpha = this.arrivalCamTimer ? 1.9 : 0;
       if (this._arrivalBeams) {
         this._arrivalBeams.forEach(b => { b.life = -b.delay; });
       }
       // Canon Episode 1 Opening "Scale Shock" Shot: start low behind Kirito looking UP at Black Iron Palace & Floor 002 sky!
-      this.camera.position.set(this.player.x + 1.5, this.player.y + 1.0, this.player.z + 4.4);
-      this.camera.lookAt(this.player.x, this.player.y + 13.5, this.player.z - 28);
+      if (this.arrivalCamTimer) {
+        this.camera.position.set(this.player.x + 1.5, this.player.y + 1.0, this.player.z + 4.4);
+        this.camera.lookAt(this.player.x, this.player.y + 13.5, this.player.z - 28);
+      }
       this.audio.playTeleportArrive();
       this.audio.playCathedralBell?.(false);
       this.audio.startAmbience();
       this.hud.onEnterWorld();
-      this.hud.showZoneBanner('SAFE AREA · 起點之鎮 轉移門廣場', '2022.11.06 13:00 JST // 10,000 PLAYERS ARRIVING');
     }, this.audio);
   }
 
   teleportTo(spot) {
     const map = {
       plaza: { x: 0, z: 2.0, yaw: Math.PI, camYaw: 0.0, camPitch: 0.05, title: 'SAFE AREA · 起點之鎮 轉移門廣場', sub: 'FLOOR 001 // TOWN OF BEGINNINGS' },
-      palace: { x: 0, z: -53.5, yaw: Math.PI, camYaw: 0.0, camPitch: -0.05, title: 'SANCTUARY · 黑鐵宮大殿與生命之碑', sub: 'BLACK IRON PALACE // MONUMENT OF LIFE (10,000 REGISTRY)' },
-      plains: { x: -3.5, z: 50, yaw: 0, camYaw: Math.PI - 0.14, camPitch: 0.04, title: 'FIELD · 第 1 層 翡翠草原', sub: 'EMERALD PLAINS // 80,000 BLADES & WILDFLOWERS' },
-      gate: { x: 0, z: 98, yaw: 0, camYaw: Math.PI, camPitch: 0.05, title: 'DUNGEON · 第 1 層 迷宮之塔入口', sub: 'LABYRINTH CITADEL // ILLFANG BOSS CHAMBER AHEAD' }
+      palace: { x: 0, z: -53.5, yaw: Math.PI, camYaw: 0.0, camPitch: -0.05, title: 'SANCTUARY · 黑鐵宮大殿與生命之碑', sub: 'MONUMENT OF LIFE' },
+      plains: { x: -3.5, z: 50, yaw: 0, camYaw: Math.PI - 0.14, camPitch: 0.04, title: 'FIELD · 第 1 層 翡翠草原', sub: 'OUTER AREA' },
+      gate: { x: 0, z: 100, yaw: 0, camYaw: Math.PI, camPitch: 0.05, title: 'DUNGEON · 第 1 層 迷宮之塔入口', sub: 'LABYRINTH CITADEL // ILLFANG BOSS CHAMBER AHEAD' }
     };
     const t = map[spot];
     if (!t) return;
+    this.arrivalCamTimer = 0;
+    this.player.vy = 0;
     this.player.x = t.x;
     this.player.z = t.z;
     this.player.vx = 0;
@@ -1972,7 +1969,7 @@ export class Floor001TownWorld {
     this.camera.position.set(snapX, Math.max(0.8, snapY), snapZ);
     this.camera.lookAt(t.x, this.player.y + 1.85, t.z);
     this.audio.playNpcPing();
-    this.hud.showZoneBanner(t.title, t.sub);
+    this.hud.arrive(spot);
   }
 
   setWeapon(key) {
@@ -2034,7 +2031,7 @@ export class Floor001TownWorld {
         this.audio.playCathedralBell?.(true);
       } catch {}
       if (this.mode === 'explore') {
-        this.hud.showZoneBanner('SYSTEM ANNOUNCEMENT · 紅蓮警告', '「這雖然是遊戲，但可不是鬧著玩的。」— 茅場晶彥');
+        this.hud.showZoneBanner('系統警報', '全域通告 · 請返回轉移門廣場');
       }
     }
   }
@@ -2044,65 +2041,48 @@ export class Floor001TownWorld {
   }
 
   triggerInteract() {
-    if (!this.activeInteract) return;
-    this.audio.playNpcPing();
-    if (this.activeInteract.type === 'boss_gate') {
-      window.location.href = './boss.html';
-    } else if (this.activeInteract.type === 'monument') {
-      const count = this._liveBuilders.length || 23;
-      const handles = this._liveBuilders.length
-        ? this._liveBuilders.map(b => {
-            const fls = (b.floors || []).map(n => `F${String(n).padStart(3, '0')}`).join('/');
-            return `@${b.handle} (${fls || 'Pioneer'})`;
-          }).join('、')
-        : '@waterdolphinkiller (F001)、@7766846 (F002)、@BearTechnician (F003)、@kttcat (F007)、@tsengpo (F008)、@james941022 (F010/F011/F027/F031)、@p2586033 (F012)、@roblox01011、@Lun8211 (F015)、@SYZBZ (F020)、@hozircon (F025)、@chiaomao666 (F028)、@michaelthwan (F041)、@dimon-kee (F049)、@dominickwan1025 (F056)、@jeffrey14023 (F077)、@jeffery0103 (F080)、@sanxian-4348 (F088)、@tommykm (F090)、@BlackShadowLimit、@bruceko、@HentaiP、@tony54812026';
-      this.hud.openNpcDialog({
-        name: '黑鐵宮・生命之碑（Monument of Life）',
-        role: `ALIVE 9,853 / 10,000  //  LIVE REGISTRY · ${count} BUILDERS`,
-        dialog: `高達十公尺、橫跨黑鐵宮主殿北牆的巨大黑曜石名錄牆，實時銘刻著一萬名艾恩葛朗特玩家的生死——陣亡者姓名皆被銳利橫線劃除並標註日期與死因（如 Diavel · 2022.12.04 F001 Boss）。下方黃金榮譽欄同步刻錄本開源計畫全部 ${count} 位真實建造者：${handles}。`,
-        isBlacksmith: false
-      });
-    } else {
-      this.hud.openNpcDialog(this.activeInteract);
+    if (this.mode === 'explore' && !this.blocked && this.activeInteract) {
+      this.hud.interact(this.activeInteract);
     }
   }
 
-  _bindInputs() {
-    window.addEventListener('keydown', (e) => {
-      this.keys[e.code] = true;
-      if (this.mode !== 'explore') return;
-      if (e.code === 'Space' && this.player.grounded) {
-        e.preventDefault();
-        this.player.vy = 6.8;
-        this.player.grounded = false;
-      }
-      if (e.code === 'KeyE') this.triggerInteract();
-    });
-    window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
+  jump() {
+    if (this.mode === 'explore' && !this.blocked && this.player.grounded) {
+      this.player.vy = 6.8;
+      this.player.grounded = false;
+    }
+  }
 
-    this.canvas.addEventListener('pointerdown', (e) => {
-      if (this.mode !== 'explore') return;
-      this.isDragging = true;
-      this.lastPtr = { x: e.clientX, y: e.clientY };
+  resetInput() {
+    this.keys = {};
+    this.isDragging = false;
+    this.stickX = this.stickZ = 0;
+    this.player.vx = this.player.vz = 0;
+    this.hud.resetPointers();
+  }
+
+  _bindInputs() {
+    window.addEventListener('keydown', e => {
+      if (this.mode !== 'explore' || this.blocked || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.code === 'Space' && e.target.closest?.('button, a, [role=button]')) return;
+      this.keys[e.code] = true;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (!e.repeat) this.jump();
+      }
+      if (!e.repeat && e.code === 'KeyE') this.triggerInteract();
     });
-    window.addEventListener('pointerup', () => { this.isDragging = false; });
-    window.addEventListener('pointermove', (e) => {
-      if (!this.isDragging || this.mode !== 'explore') return;
-      const dx = e.clientX - this.lastPtr.x;
-      const dy = e.clientY - this.lastPtr.y;
-      this.lastPtr = { x: e.clientX, y: e.clientY };
-      this.camYaw -= dx * 0.0055;
-      this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.004, -0.46, 0.65);
-    });
-    this.canvas.addEventListener('wheel', (e) => {
-      if (this.mode !== 'explore') return;
+    window.addEventListener('keyup', e => { this.keys[e.code] = false; });
+    window.addEventListener('blur', () => this.resetInput());
+    this.canvas.addEventListener('wheel', e => {
+      if (this.mode !== 'explore' || this.blocked || e.ctrlKey) return;
       this.camDist = THREE.MathUtils.clamp(this.camDist + e.deltaY * 0.005, 4.2, 16.5);
     }, { passive: true });
   }
 
   _updateExplore(dt) {
     const p = this.player;
-    let mx = 0, mz = 0;
+    let mx = this.stickX || 0, mz = this.stickZ || 0;
     if (this.keys.KeyW || this.keys.ArrowUp) mz += 1;
     if (this.keys.KeyS || this.keys.ArrowDown) mz -= 1;
     if (this.keys.KeyA || this.keys.ArrowLeft) mx -= 1;
@@ -2110,9 +2090,9 @@ export class Floor001TownWorld {
     if (this.keys.KeyQ) this.camYaw += dt * 1.8;
 
     const mag = Math.hypot(mx, mz);
-    const sprint = this.keys.ShiftLeft || this.keys.ShiftRight;
+    const sprint = mag > 0.94 && (this.stickX || this.stickZ) || this.keys.ShiftLeft || this.keys.ShiftRight;
     // Authentic RPG speeds (zero 28km/h ice-skating!): brisk athletic walk 4.6 m/s, heroic sprint 8.4 m/s
-    const targetSpeed = mag > 0.01 ? (sprint ? 8.4 : 4.6) : 0;
+    const targetSpeed = mag > 0.01 ? (sprint ? 8.4 : 4.6) * Math.min(mag, 1) : 0;
 
     let desiredVx = 0, desiredVz = 0;
     if (mag > 0.01) {
@@ -2211,14 +2191,8 @@ export class Floor001TownWorld {
       this.zone = newZone;
       this.audio.setZone(newZone === 'plains' ? 'plains' : 'town');
       this.hud.setZone(newZone);
-      if (newZone === 'palace') {
-        this.hud.showZoneBanner('SANCTUARY · 黑鐵宮主殿（生命之碑）', '空氣轉為冷冽肅穆 — 銘刻一萬名玩家生死名錄');
-      } else if (newZone === 'plains') {
-        this.hud.showZoneBanner('FIELD · 翡翠草原（EMERALD PLAINS）', '安全區解除 — 遠方可見第 1 層迷宮之塔');
-      } else {
-        this.hud.showZoneBanner('SAFE AREA · 起點之鎮 轉移門廣場', '進入安全圈 — 無法進行戰鬥');
-      }
     }
+
     const fDist = Math.hypot(p.x, p.z - 12.2);
     this.audio.setFountainProximity(1.0 - THREE.MathUtils.smoothstep(fDist, 4.0, 26.0));
 
@@ -2229,7 +2203,7 @@ export class Floor001TownWorld {
     }
     if (nearest !== this.activeInteract) {
       this.activeInteract = nearest;
-      this.hud.setInteractPrompt(nearest ? nearest.prompt : null);
+      this.hud.setInteractPrompt(nearest);
     }
 
     if (this.arrivalCamTimer > 0 && mag < 0.01 && !this.isDragging) {
@@ -2343,9 +2317,9 @@ export class Floor001TownWorld {
       // Hero Episode 1 First-Impression Cinema Establishing Shot:
       // Low sweeping plaza vantage framing Teleport Seal, Living Players, 3D Sculpted Black Iron Palace Spire,
       // Soaring White Doves & Cloud-Veiled Overhead Floor 002 Steel Continent!
-      const sway = Math.sin(t * 0.18) * 9.8;
-      const dolly = Math.cos(t * 0.14) * 1.8;
-      this.camera.position.set(sway, 3.8 + Math.sin(t * 0.15) * 0.55, 20.2 + dolly);
+      const sway = document.body.classList.contains("still") ? 0 : Math.sin(t * 0.18) * 9.8;
+      const dolly = document.body.classList.contains('still') ? 0 : Math.cos(t * 0.14) * 1.8;
+      this.camera.position.set(sway, 3.8 + (document.body.classList.contains('still') ? 0 : Math.sin(t * 0.15) * 0.55), 20.2 + dolly);
       this.camera.lookAt(0, 14.8, -28);
     } else if (this.mode === 'explore') {
       this._updateExplore(dt);
