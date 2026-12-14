@@ -1,6 +1,15 @@
 # 共用系統選單
 
-[互動預覽](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/) · [第一層完整接入](../../demos/floor-001/town-ui.js)
+[下載 UI 素材包](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/aincrad-ui.zip) · [互動預覽](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/) · [第一層完整接入](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/docs/demos/floor-001/town-ui.js)
+
+## 使用下載包
+
+- **試用**　完整解壓後，直接開啟 `preview.html`。六個導覽按鈕與第一層共用同一個外框。設定頁可互動，其餘五頁展示各分頁的接入方式。按 Esc 或右上角的關閉鍵可回到下載頁。
+- **設計**　`icons/` 提供 19 個可編輯的 24 × 24 SVG，線寬 1.65。要改變圖示顏色，修改 SVG 的 `stroke`。選單的主色、按鈕尺寸與間距可在 `menu.css` 的 `dialog.ac-menu` 調整 `--gold`、`--orb` 與 `--gap`。
+- **開發**　保留 `menu.css`、`menu.js` 和 `index.html` 的相對位置。在解壓目錄執行 `python -m http.server 8000 --bind 127.0.0.1`，開啟 [本機範例](http://127.0.0.1:8000/) 即可測試原始碼修改。`preview.html` 內嵌打包當時的 JavaScript。
+- **授權**　散布本模組或其重要部分時，請保留包內的 `LICENSE-CODE` 與版權聲明。素材包不含遊戲模型、場景或音訊。
+
+## 在百層專案中共用
 
 在各樓層的 `docs/demos/floor-XXX/index.html` 引入 `../../shared/aincrad-ui/menu.css` 和 `../../shared/aincrad-ui/menu.js`。建議把共用樣式放在樓層樣式之後。預覽頁 [index.html](index.html) 包含可直接執行的最小範例，無須 Three.js。
 

@@ -34,6 +34,7 @@ This project is a **Data-Driven Game Architecture**: floor files (`environment.y
 | **🐉 Floor 027: Dragon-Sleep Valley Cycle Demo** | Interactive 240s breathing-phase, vibration multiplier & watch-bell simulator by `@james941022` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** · [`docs/demos/floor-027/`](./docs/demos/floor-027/) |
 | **⚡ Link Start Text-Dive Engine** | Deterministic Python game engine ("engine computes world state, LLM only narrates") loading 40+ real floors | **[📂 Engine & Play Guide](./prototypes/link-start/README.md)** |
 | **🛠️ Build Your Own Floor** | Claim a blank floor, reuse 21 shared 3D models/CC0 PBR textures & LINK START login module, or team up on Discord | **[⚔️ Claim Floor](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord](https://discord.gg/B5aDevWKFs)** · **[🎨 3D Asset Registry](./assets/README.md)** · **[📢 Builder Hub #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **Shared menu UI** | Six navigation buttons, settings panel and 19 SVG icons | [Preview](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/) · [Download ZIP](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/aincrad-ui.zip) · [Developer guide](./docs/shared/aincrad-ui/README.md) |
 
 ---
 

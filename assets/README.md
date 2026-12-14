@@ -1,10 +1,18 @@
-# 🎨 全服共用視覺、地圖與 3D 資產規範（Visual & 3D Assets）
+# 🎨 全服公開素材庫 · UI、視覺、地圖與 3D 資產
 
 > 本目錄管理跨樓層共用的**3D 角色／武器 `.glb`、CC0 攝影掃描 PBR 貼圖庫、天空 HDRI、共用引擎模組與資產索引**（單層專屬小圖可放在 `floors/floor-XXX/assets/`）。
 >
 > 📜 機器可讀完整索引請見：**[`assets/models/manifest.yaml`](./models/manifest.yaml)**
 
 ---
+
+## 第一層系統選單 UI
+
+[![第一層系統選單預覽，六個浮動導覽按鈕與設定面板](./aincrad-ui.jpg)](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/)
+
+**[下載 ZIP](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/aincrad-ui.zip)** · [互動預覽](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/) · [開發文件](../docs/shared/aincrad-ui/README.md) · [原始碼](../docs/shared/aincrad-ui/) · [MIT 授權](../LICENSE-CODE)
+
+六個浮動導覽按鈕、設定面板、畫質選擇、開關與音量滑桿，使用原生 HTML、CSS 和 JavaScript。解壓後直接開啟 `preview.html` 即可試用。設計者可從 `icons/` 取用 19 個獨立 SVG 圖示，開發者可直接引用 `menu.css` 與 `menu.js`。無須下載 3D 場景。
 
 ## 🚀 現有全服共用公開 3D 資產（第 2～100 層 Demo 可直接引用！）
 
