@@ -27,6 +27,7 @@ const COPY = {
     btnPolicy: '設定修改規則',
     btnPlay: '🎮 Link Start · 複製 AI 試玩提示詞',
     btnPlay3D: '⚔️ Link Start · 進入 3D 實機試玩',
+    btnPlay3DBoss: (n) => `🌊 Link Start · 進入第 ${n} 層 3D 完整世界`,
     btnWhitecat: '進入白貓小鎮 3D 漫遊',
     btnPlayCopied: '✓ 已複製！貼給 AI 即可潛行試玩',
     claimTitle: (pad, name) => `[Floor Claim] 認領第 ${pad} 層：${name}`,
@@ -68,6 +69,7 @@ const COPY = {
     btnPolicy: 'Lore Edit Policy',
     btnPlay: '🎮 Link Start · Copy AI Play Prompt',
     btnPlay3D: '⚔️ Link Start · Play 3D Floor 001',
+    btnPlay3DBoss: (n) => `🌊 Link Start · Play 3D Floor ${String(n).padStart(3, '0')} World`,
     btnWhitecat: 'Explore Whitecat Coast in 3D',
     btnPlayCopied: '✓ Copied! Paste into any AI to play',
     claimTitle: (pad, name) => `[Floor Claim] Claim Floor ${pad}: ${name}`,
@@ -254,6 +256,8 @@ function selectFloor(f, scrollToAtlas = false) {
   const actions = [];
   if (f.floor === 1) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-001/">${T.btnPlay3D}</a>`);
+  } else if (f.floor === 15) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-015/">${T.btnPlay3DBoss(15)}</a>`);
   } else if (f.floor === 41) {
     const suffix = LANG === 'en' ? '?lang=en' : '';
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-${pad}/${suffix}">${T.btnWhitecat}</a>`);
