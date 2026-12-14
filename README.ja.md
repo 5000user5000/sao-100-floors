@@ -37,6 +37,7 @@
 | **🐉 第27層《龍眠渓谷とロエン城》呼吸周期デモ** | 層主 `@james941022` 制作：240秒龍眠呼吸フェーズ・振動倍率と監視鐘インタラクティブ体験 | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** · [`docs/demos/floor-027/`](./docs/demos/floor-027/) |
 | **⚡ Link Start テキスト潜行エンジン** | 40層以上の天候・NPC行動・フラグをエンジンが決定論的に計算し AI が描写する Python ゲーム原型 | **[📂 エンジン＆起動ガイド](./prototypes/link-start/README.md)** |
 | **🛠️ 自分の階層を創る＆共用3D資産** | 空き階層の立候補・共用3Dモデル21種/CC0 PBR素材・LINK START ログインモジュール・Discordでの開発相談 | **[⚔️ 階層に立候補](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord](https://discord.gg/B5aDevWKFs)** · **[🎨 共用3D資産](./assets/README.md)** · **[📢 開発者案内 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **共用メニュー UI** | 6 個のナビゲーションボタン、設定画面、SVG アイコン 19 点 | [プレビュー](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/) · [ZIP ダウンロード](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/aincrad-ui.zip) · [開発ガイド](./docs/shared/aincrad-ui/README.md) |
 
 ---
 

@@ -1,7 +1,7 @@
 ---
 floor: 81
 name_zh: "第 81 層：霜爐星穹與白鹿原"
-name_en: "Floor 81: Frostforge Starvault & the White Reindeer Plain"
+name_en: "Floor 81: Frostforge Whitehart"
 status: "draft"
 floor_keeper: "@KevinSinceVol1"
 canon_anchor: false

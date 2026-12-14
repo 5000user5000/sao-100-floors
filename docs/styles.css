@@ -819,6 +819,14 @@ section.band {
   background: linear-gradient(90deg, rgba(201,169,110,0.45), var(--brass-bright), rgba(201,169,110,0.45));
   box-shadow: 0 0 12px rgba(201, 169, 110, 0.4);
 }
+.tier-bar.review {
+  background: linear-gradient(90deg, rgba(94, 152, 198, 0.35), #6CC4FF, rgba(94, 152, 198, 0.35));
+  box-shadow: 0 0 12px rgba(108, 196, 255, 0.45);
+}
+.tier-bar.beta3d {
+  background: linear-gradient(90deg, rgba(167, 107, 255, 0.45), #5EEBFF, rgba(167, 107, 255, 0.45));
+  box-shadow: 0 0 14px rgba(130, 180, 255, 0.6);
+}
 .tier-bar.complete {
   background: linear-gradient(90deg, var(--brass), #FFF6E0, var(--brass));
   box-shadow: 0 0 14px rgba(229, 205, 155, 0.65);

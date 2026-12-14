@@ -1,4 +1,6 @@
 import { createBudget } from './frame-budget.js?v=1';
+import { skillLight } from './skill-light.js?v=2';
+import { readSlot } from './palette.js?v=2';
 /**
  * SAO 100 Floors — Floor 001: Town of Beginnings & Emerald Plains (2026 Three.js Realism Edition)
  *
@@ -16,8 +18,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { TownAudioEngine } from './town-audio.js?v=3';
-import { loadSmartGlb } from './glb-rig-loader.js?v=16';
-import { loadEnvGlb } from './env-model-loader.js?v=1';
+import { loadSmartGlb } from './glb-rig-loader.js?v=17';
+import { loadTownPlayer } from './town-player.js?v=1';
+import { loadEnvGlb } from './env-model-loader.js?v=2';
 import { createAincradCinemaPipeline } from './aincrad-lighting.js?v=2';
 import {
   createTownPBRMaterials,
@@ -318,6 +321,7 @@ export class Floor001TownWorld {
     this.windTimeUniform = { value: 0 };
 
     this._initRenderer();
+    this.lightTrace=skillLight(this.scene);
     this.mats = createTownPBRMaterials(this.windTimeUniform);
     this._buildAtmosphericSky();
     this._buildFloor002CloudVeiledContinent();
@@ -362,6 +366,7 @@ export class Floor001TownWorld {
     }, false);
     this.canvas.addEventListener('webglcontextrestored', () => {
       this._contextLost = false;
+      this.menuDirty = true;
       this.renderer.shadowMap.needsUpdate = true;
     }, false);
 
@@ -401,6 +406,7 @@ export class Floor001TownWorld {
 
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.2, 720);
     this.budget = createBudget(this.renderer, (w,h) => {
+      this.menuDirty = true;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
     });
@@ -1676,8 +1682,8 @@ export class Floor001TownWorld {
 
   async _tryLoadPlayerGlb() {
     const rig = this.playerRig;
-    // 1. Player (Kirito — 360° PBR GPU auto-skinned SkinnedMesh + canon right-shoulder back scabbard!)
-    const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
+    // Prefer the authored town animation and retain the shared auto-rig as fallback.
+    const pRes = await loadTownPlayer();
     if (pRes && this.playerRig === rig) {
       this.playerRig.body.visible = false;
       pRes.group.traverse(skipCast);
@@ -1992,6 +1998,7 @@ export class Floor001TownWorld {
   }
 
   teleportTo(spot) {
+    this.lightTrace.clear();
     const map = {
       plaza: { x: 0, z: 2.0, yaw: Math.PI, camYaw: 0.0, camPitch: 0.05, title: 'SAFE AREA · 起點之鎮 轉移門廣場', sub: 'FLOOR 001 // TOWN OF BEGINNINGS' },
       palace: { x: 0, z: -53.5, yaw: Math.PI, camYaw: 0.0, camPitch: -0.05, title: 'SANCTUARY · 黑鐵宮大殿與生命之碑', sub: 'MONUMENT OF LIFE' },
@@ -2043,6 +2050,7 @@ export class Floor001TownWorld {
     if (!p) return;
     this.renderer.shadowMap.needsUpdate = true;
     this.timeKey = key;
+    this.menuDirty = true;
     this.skyUniforms.uSunDir.value.copy(p.sunDir);
     this.skyUniforms.uZenith.value.copy(p.zenith);
     this.skyUniforms.uHorizon.value.copy(p.horizon);
@@ -2098,6 +2106,14 @@ export class Floor001TownWorld {
     }
   }
 
+  preview(id) {
+    if (this.mode!=='explore' || this.blocked || document.hidden) return;
+    if (this.lightTrace.active && this.lightTrace.age<.55) return;
+    this.arrivalCamTimer=0;
+    this.lightTrace.start(id,this.player,document.body.classList.contains('still'));
+    this.hud.preview(id);
+  }
+
   jump() {
     if (this.mode === 'explore' && !this.blocked && this.player.grounded) {
       this.player.vy = 6.8;
@@ -2116,6 +2132,11 @@ export class Floor001TownWorld {
   _bindInputs() {
     window.addEventListener('keydown', e => {
       if (this.mode !== 'explore' || this.blocked || e.altKey || e.ctrlKey || e.metaKey) return;
+      const id=readSlot(e.code);
+      if (id!==null) {
+        if (!e.repeat) this.preview(id);
+        return;
+      }
       if (e.code === 'Space' && e.target.closest?.('button, a, [role=button]')) return;
       this.keys[e.code] = true;
       if (e.code === 'Space') {
@@ -2134,6 +2155,8 @@ export class Floor001TownWorld {
 
   _updateExplore(dt) {
     const p = this.player;
+    this.lightTrace.update(dt,p);
+    this.lightTrace.busy(this.lightTrace.active && this.lightTrace.age<.55,this.lightTrace.age/.55);
     this.zoom += (this.camDist - this.zoom) * -Math.expm1(-dt * 13);
     let mx = this.stickX || 0, mz = this.stickZ || 0;
     if (this.keys.KeyW || this.keys.ArrowUp) mz += 1;
@@ -2212,9 +2235,13 @@ export class Floor001TownWorld {
       p.y = groundY;
     }
 
-    // Exact foot-locked gait phase derived from real ground displacement (ZERO ice-skating foot slide!)
+    // Advance the gait by distance travelled after collision resolution.
     const actualMoved = Math.hypot(p.x - prevX, p.z - prevZ);
-    const cycleMeters = THREE.MathUtils.lerp(2.05, 3.10, THREE.MathUtils.clamp((horizSpeed - 4.2) / 4.2, 0, 1));
+    const pace = THREE.MathUtils.clamp((horizSpeed - 4.2) / 4.2, 0, 1);
+    // The captured run lasts 0.75 s. Keep normal travel near its recorded cadence.
+    const cycleMeters = this.playerGlbRig?.isProceduralRig === false
+      ? THREE.MathUtils.lerp(3.25, 4.65, pace)
+      : THREE.MathUtils.lerp(2.05, 3.10, pace);
     if (actualMoved > 0.0005) {
       p.walkPhase += (actualMoved / cycleMeters) * Math.PI * 2;
     }
@@ -2230,7 +2257,7 @@ export class Floor001TownWorld {
     this.playerRig.rightLeg.rotation.x = -stride;
     this.playerRig.cape.rotation.x = 0.16 + (horizSpeed > 0.25 ? (sprint ? 0.45 : 0.25) : 0.04) + Math.sin(performance.now() * 0.004) * 0.06;
 
-    // Drive Kirito's GPU 11-bone biomechanical skeletal animation (knee bend, gravity bounce, foot-locked stride!)
+    // Smooth the transition between idle and locomotion on both rigs.
     const targetAnimSpeed = THREE.MathUtils.clamp(horizSpeed / 8.2, 0, 1);
     this._animSpeed = (this._animSpeed || 0) + (targetAnimSpeed - (this._animSpeed || 0)) * Math.min(1, dt * 12);
     if (this.playerGlbRig && this.playerGlbRig.updatePose) {
@@ -2239,6 +2266,8 @@ export class Floor001TownWorld {
         walkPhase: p.walkPhase,
         time: this.clock.elapsedTime,
         combatReady: false,
+        attackType: this.lightTrace.active && this.lightTrace.age<.46 ? 'skill' : 'none',
+        attackProg: Math.min(1,this.lightTrace.age/.46),
         turnBank: p.turnBank
       });
     }
@@ -2292,9 +2321,11 @@ export class Floor001TownWorld {
     if (document.hidden) return;
     // Pause heavy 3D Town rendering while the full-screen LINK START sequence runs (prevents dual-WebGL GPU contention!)
     if (this._contextLost || this.mode === 'linking') return;
-    // 選單上層仍以螢幕更新率回應輸入，背景場景最多每秒繪製約 20 次。
-    if (this.blocked && now - this.lastDraw < 49) return;
-    this.lastDraw = now;
+    // 保留選單後方的合成畫面。畫質、尺寸或場景改變時才再繪製。
+    if (this.blocked && this.wasBlocked && !this.menuDirty && !this.renderer.shadowMap.needsUpdate) return;
+    if (this.wasBlocked && !this.blocked) this.clock.getDelta();
+    this.wasBlocked = this.blocked;
+    this.menuDirty = false;
     if (this.mode === 'explore' && !this.blocked) this.budget.sample(now);
     else this.budget.reset();
     const dt = Math.min(this.clock.getDelta(), 0.05);

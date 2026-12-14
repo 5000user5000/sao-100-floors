@@ -32,7 +32,7 @@ ai_role: "Upgraded to Final Design Bible v2.2 curated by floor keeper @tommykm: 
   - *Valheim*-Inspired Acoustic & Music Spec: [`audio.md`](./audio.md)
   - Economy & Forging Curves: [`economy.md`](./economy.md)
   - Field Ecosystem: [`monsters.md`](./monsters.md)
-  - Unified PBR 3D Art Prompts: [`art-prompts.md`](./art-prompts.md)
+  - Unified PBR 3D Art Prompts: [`art-prompts.md`](./art-prompts.md) · Sightlines & 3D Art Spec: [`art.md`](./art.md)
 
 ---
 
@@ -45,7 +45,7 @@ At **90% steel visibility**, Floor 90 pairs **weathered ivory marble colonnades 
   - **Starfire Tavern & Ten-Nights Inn**: Vaulted brass-and-glass conservatory hall with polished walnut bar, precision brass high-pressure soup cauldrons (restoring boiling point to `103.5°C` at `68.2 kPa`), starlight bathhouse, and inn suites (`10,800–12,500 Col/night`).
   - **Whitesteel Forge & Gear Street**: Open-arch forge run by Helene, **`TOMMYKM`'s calibration bench** (stamping **`T·KM`** inside repaired gear), crampon boot & cloak outfitters, and **Cloudsail Depot's single-line ore cableway** linking strictly to the eastern gorge (no cluttered city-ring tram).
   - **United Guild Conclave & Keepers' Vestibule**: Multi-guild tactical sandtable hall, Chloe's Astrometric Chartroom, and the **Trust Vault & Letter Wall** bridging the plaza, overlook, and north gate for an unbroken departure/return ritual.
-- **Lantern Rim Overlook & Starlight Rim Ring (`燈火觀景長廊 & 外環星海`, 10%)**: 45 m cantilevered marble-and-grate gallery featuring twelve optical prisms revealing the 89 lower floors, **`TOMMYKM`'s bronze dedication plaque**, and the **Campaign Pledge Nameplate Wall**—only players marching north into Floors 90–99 hang their bronze tag before departing; survivors reclaim theirs upon return, while the fallen remain chiming forever in the stratospheric wind.
+- **Lantern Rim Overlook & Starlight Rim Ring (`燈火觀景長廊 & 外環星海`, 10%)**: 70 m marble-and-grate gallery flush with the town's southern perimeter (cantilevering 45 m beyond the 775 m disc rim), featuring twelve optical prisms revealing the 89 lower floors, **`TOMMYKM`'s bronze dedication plaque**, and the **Campaign Pledge Nameplate Wall**—only players marching north into Floors 90–99 hang their bronze tag before departing; survivors reclaim theirs upon return, while the fallen remain chiming forever in the stratospheric wind.
 - **The Nameless Crucible (`無銘試劍原`, 16% core axis, Lv.113–116)**: System-native frost-covered marble plateau bristling with ancient steel blades and four **Sword-Skill Resonance Gates** (6-second physical impulse locks: 8–48 players chain `Switch!`; smaller groups are never soft-locked and can parry the gate automaton or draw native ancient blades planted beside the pillars).
 - **Heliostat Mirror Terrace (West, 20%) & Counterweight Cable Gorge (East, 20%)**: Western 24-mirror glare field (Starlight Crystals) and eastern `-12 m` steel trench feeding the ore cableway (Celestial Meteoric Steel).
 - **Zero-Degree Tuning Vault (Hidden, `-18 m`)**: Windless acoustic maintenance bay beneath the bastion holding six `38 Hz` tuning pillars hinting toward Floor 94's fifth prototype blade.

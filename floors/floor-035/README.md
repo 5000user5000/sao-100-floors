@@ -3,7 +3,8 @@ floor: 35
 name_zh: "第 35 層：密歇與迷路森林"
 name_en: "Floor 35: Mishe & the Forest of Wandering"
 status: "review"
-floor_keeper: "@roblox01011"
+floor_keeper: "community-open"
+pioneer_draft: "@roblox01011"
 canon_anchor: true
 diameter_km: 6.6
 recommended_level: "48-52"

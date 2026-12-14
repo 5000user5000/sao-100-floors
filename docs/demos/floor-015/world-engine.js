@@ -9,7 +9,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
+import { createFloor15PostPipeline, BLOOM_LAYER } from './world-post.js';
+import { buildFloor15Ecology } from './world-ecology.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
 import { Floor015WorldAudio } from './world-audio.js';
 import {
@@ -17,7 +18,7 @@ import {
   MONSTER_DEFS, NPC_DEFS, loadPersistedState, persistState
 } from './world-data.js';
 import {
-  createFloor15Materials, getFloor15Height, getFloor15Surface,
+  createFloor15Materials, createFloor15HeightTexture, getFloor15Height, getFloor15Surface,
   buildFloor15Terrain, buildWorldArchitecture, buildNpcRig, buildMonsterRig, makeFloatingLabel
 } from './world-assets.js';
 
@@ -88,6 +89,32 @@ export class Floor015WorldEngine {
     this._tmpToM = new THREE.Vector3();
     this._tmpMobFwd = new THREE.Vector3();
     this._tmpProj = new THREE.Vector3();
+    this._moodFogColor = new THREE.Color(0x7ca2c0);
+    this._fenFogColor = new THREE.Color(0x96b3ba);
+    this._resLowCol = new THREE.Color(0x38bdf8);
+    this._resMidCol = new THREE.Color(0xf59e0b);
+    this._resHighCol = new THREE.Color(0xff3355);
+    this._resCurCol = new THREE.Color(0x38bdf8);
+    this._resonancePhase = 0;
+    this._fenFactor = 0;
+    this._surgeFactor = 0;
+    this.terrainUniforms = null;
+    this.ecology = null;
+    this._rainWetness = 0;
+    this._perfStats = {
+      fps: 60,
+      drawCalls: 0,
+      mainDrawCalls: 0,
+      triangles: 0,
+      geometries: 0,
+      textures: 0,
+      programs: 0,
+      dpr: 1,
+      shadowMapSize: 1024,
+      qualityMode: this.qualityMode,
+      ecology: null
+    };
+    if (typeof window !== 'undefined') window.__floor015Stats = this._perfStats;
     this._sharedShardGeo = new THREE.TetrahedronGeometry(0.24, 0);
     this._sharedSlimeGeo = new THREE.CircleGeometry(3.5, 16);
     this._sharedSlimeMat = new THREE.MeshBasicMaterial({ color: 0x3b8b7c, transparent: true, opacity: 0.45 });
@@ -113,10 +140,11 @@ export class Floor015WorldEngine {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.info.autoReset = false;
   }
 
   setQuality(mode = 'cinema', silent = false) {
@@ -128,7 +156,7 @@ export class Floor015WorldEngine {
       this.renderer.setPixelRatio(Math.min(dpr, 1.5));
       this.renderer.shadowMap.enabled = true;
       if (this.sun) this.sun.castShadow = true;
-      this.useCinemaPipeline = !!this.cinemaPipeline;
+      this.useCinemaPipeline = !!this.postPipeline;
     } else if (mode === 'balanced') {
       this.renderer.setPixelRatio(Math.min(dpr, 1.25));
       this.renderer.shadowMap.enabled = true;
@@ -141,11 +169,12 @@ export class Floor015WorldEngine {
       this.useCinemaPipeline = false;
     }
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.postPipeline?.setSize(window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
     this.cb.onQualityChange?.(mode);
     if (!silent) {
       const labels = {
-        cinema: '🎬 電影畫質（4× MSAA Contact AO + Bloom）',
-        balanced: '⚡ 平衡高幀（ACES Filmic 直出 60fps）',
+        cinema: '🎬 電影畫質（AgX + 選擇性低開銷 Bloom）',
+        balanced: '⚡ 平衡高幀（AgX 色調映射直出 60fps）',
         fast: '🪶 極速省電（行動裝置／內顯最高流暢度）'
       };
       this.cb.onToast?.(`⚙ 畫質模式已切換：${labels[mode]}`, 'info');
@@ -155,9 +184,9 @@ export class Floor015WorldEngine {
   _initScene() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x527fa6);
-    this.scene.fog = new THREE.FogExp2(0x7ca2c0, 0.0024);
+    this.scene.fog = new THREE.FogExp2(0x7ca2c0, 0.008);
 
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.3, 1200);
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.3, 1600);
     this.camera.position.set(-116, 40, 12);
 
     this.orbit = new OrbitControls(this.camera, this.canvas);
@@ -167,10 +196,7 @@ export class Floor015WorldEngine {
     this.orbit.minDistance = 16;
     this.orbit.target.set(0, 14, 0);
 
-    // Official Floor 001/041 4x MSAA Depth-Aware Contact AO + Linear Bloom Cinema Pipeline (MIT)
     this.lightingMood = 'afternoon';
-    this.cinemaPipeline = createAincradCinemaPipeline(this.renderer, this.camera);
-    this.cinemaPipeline?.setMood('afternoon');
 
     // Shared CC0 HDRI environment from Floor 001 with PMREM pre-filtering (zero duplication & faster IBL!)
     new RGBELoader().load(`${PBR_BASE}aincrad_sky_1k.hdr`, (hdr) => {
@@ -195,16 +221,17 @@ export class Floor015WorldEngine {
     this.sun = new THREE.DirectionalLight(0xfff1d6, 2.25);
     this.sun.position.set(-120, 165, 85);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(1024, 1024);
     this.sun.shadow.camera.near = 20;
-    this.sun.shadow.camera.far = 480;
-    const d = 160;
+    this.sun.shadow.camera.far = 380;
+    const d = 96;
     this.sun.shadow.camera.left = -d;
     this.sun.shadow.camera.right = d;
     this.sun.shadow.camera.top = d;
     this.sun.shadow.camera.bottom = -d;
-    this.sun.shadow.bias = -0.0005;
+    this.sun.shadow.bias = -0.0006;
     this.scene.add(this.sun);
+    this.scene.add(this.sun.target);
 
     // Custom Rayleigh/Mie Coastal Fjord Sky Dome
     this.skyUniforms = {
@@ -214,7 +241,7 @@ export class Floor015WorldEngine {
       uSunCol: { value: new THREE.Color(0xfff0cc) }
     };
     const sky = new THREE.Mesh(
-      new THREE.SphereGeometry(560, 32, 20),
+      new THREE.SphereGeometry(960, 32, 20),
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
@@ -227,66 +254,192 @@ export class Floor015WorldEngine {
             float h = clamp(vDir.y * 0.85 + 0.15, 0.0, 1.0);
             vec3 col = mix(uHorizon, uZenith, pow(h, 0.58));
             float sunDot = max(dot(normalize(vDir), uSunDir), 0.0);
-            col += uSunCol * (pow(sunDot, 24.0) * 0.35 + pow(sunDot, 220.0) * 1.1);
+            col += uSunCol * (pow(sunDot, 24.0) * 0.30 + pow(sunDot, 220.0) * 0.95);
             gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
           }
         `
       })
     );
+    this.skyMesh = sky;
+    this.skyMesh.matrixAutoUpdate = false;
+    this.skyMesh.updateMatrix();
     this.scene.add(sky);
 
-    // Dynamic Translucent Animated Fjord Ocean Plane (Organic multi-directional ripples — ZERO polka dots!)
+    // Lightweight Selective Bloom + AgX/ACES Post-Processing Pipeline (three/addons/postprocessing/)
+    this.postPipeline = createFloor15PostPipeline(this.renderer, this.scene, this.camera, { skyMesh: this.skyMesh });
+    this.postPipeline?.setMood('afternoon');
+
+    // Custom GLSL Fjord Ocean Surface (Deep #0C3552, depth absorption, analytical normal ripples & shore contact foam!)
+    this._heightMapTex = createFloor15HeightTexture(256);
     this.waterUniforms = {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uTime: { value: 0 },
-      uDeepCol: { value: new THREE.Color(0x0b3550) },
-      uShallowCol: { value: new THREE.Color(0x1b6e87) },
-      uFoamCol: { value: new THREE.Color(0xdaf1f8) },
-      uSurge: { value: 0 }
+      uWaterLevel: { value: this.waterY },
+      uSurge: { value: 0 },
+      uWindDir: { value: new THREE.Vector2(8.0, 1.2).normalize() },
+      uHeightMap: { value: this._heightMapTex },
+      uDeepCol: { value: new THREE.Color('#0C3552') },
+      uShallowCol: { value: new THREE.Color('#1F798F') },
+      uFoamCol: { value: new THREE.Color('#E6F5FA') },
+      uZenithCol: this.skyUniforms.uZenith,
+      uHorizonCol: this.skyUniforms.uHorizon,
+      uSunDir: this.skyUniforms.uSunDir,
+      uSunCol: this.skyUniforms.uSunCol
     };
-    const waterGeo = new THREE.PlaneGeometry(420, 420, 84, 84);
+    const waterGeo = new THREE.PlaneGeometry(420, 420, 104, 104);
     waterGeo.rotateX(-Math.PI / 2);
     const waterMat = new THREE.ShaderMaterial({
       transparent: true,
+      depthWrite: false,
+      fog: true,
       uniforms: this.waterUniforms,
-      vertexShader: `
-        uniform float uTime, uSurge;
+      vertexShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uSurge;
+        uniform vec2 uWindDir;
         varying vec3 vWorldPos;
         varying float vCrest;
+        #include <fog_pars_vertex>
+
         void main() {
           vec3 p = position;
-          float w1 = sin(p.x * 0.11 + p.z * 0.07 + uTime * 1.45) * 0.18;
-          float w2 = sin(p.x * -0.06 + p.z * 0.19 - uTime * 1.95) * 0.12;
-          float w3 = cos(p.x * 0.27 - p.z * 0.22 + uTime * 2.4) * 0.05;
-          float h = (w1 + w2 + w3) * (1.0 + uSurge * 1.6);
+          float t = uTime * (1.0 + uSurge * 0.55);
+          // Wind-driven multi-directional Gerstner-inspired swell + northward tidal surge bore wave
+          float d1 = dot(p.xz, uWindDir);
+          float d2 = dot(p.xz, vec2(-0.34, 0.94));
+          float d3 = dot(p.xz, vec2(0.76, -0.65));
+          float w1 = sin(d1 * 0.14 + t * 1.45) * 0.16;
+          float w2 = sin(d2 * 0.19 - t * 1.95) * 0.11;
+          float w3 = cos(d3 * 0.31 + t * 2.45) * 0.05;
+          float bore = sin(p.z * 0.16 + uTime * 3.8) * 0.24 * uSurge;
+          float h = (w1 + w2 + w3) * (1.0 + uSurge * 1.25) + bore;
           p.y += h;
           vCrest = h;
+
           vec4 wp = modelMatrix * vec4(p, 1.0);
           vWorldPos = wp.xyz;
-          gl_Position = projectionMatrix * viewMatrix * wp;
+          vec4 mvPosition = viewMatrix * wp;
+          gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
         }
       `,
-      fragmentShader: `
-        uniform vec3 uDeepCol, uShallowCol, uFoamCol;
-        uniform float uTime, uSurge;
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uWaterLevel;
+        uniform float uSurge;
+        uniform vec2 uWindDir;
+        uniform sampler2D uHeightMap;
+        uniform vec3 uDeepCol;
+        uniform vec3 uShallowCol;
+        uniform vec3 uFoamCol;
+        uniform vec3 uZenithCol;
+        uniform vec3 uHorizonCol;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunCol;
+
         varying vec3 vWorldPos;
         varying float vCrest;
+        #include <fog_pars_fragment>
+
+        float wHash(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.5);
+          return fract(p.x * p.y);
+        }
+
+        float wNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(wHash(i), wHash(i + vec2(1.0, 0.0)), u.x),
+            mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        // Analytical multi-octave wave height for crisp distance-filtered surface normals
+        float sampleWaveH(vec2 p, float t, float surge) {
+          vec2 adv = uWindDir * t * 1.15 + vec2(0.0, -surge * t * 2.4);
+          float h = 0.0;
+          h += sin(dot(p, vec2(0.46, 0.28)) + t * 1.85) * 0.12;
+          h += sin(dot(p, vec2(-0.33, 0.57)) - t * 2.25) * 0.09;
+          h += sin(dot(p, vec2(0.84, -0.54)) + t * 2.95) * 0.045;
+          h += (wNoise(p * 0.42 + adv * 0.65) - 0.5) * 0.14;
+          h += (wNoise(p * 1.15 - adv * 1.10) - 0.5) * 0.055;
+          return h * (1.0 + surge * 0.85);
+        }
+
         void main() {
-          vec2 uv = vWorldPos.xz;
-          float r1 = sin(uv.x * 0.42 + uv.y * 0.29 + uTime * 1.9);
-          float r2 = sin(uv.x * -0.31 + uv.y * 0.53 - uTime * 2.3);
-          float r3 = sin(uv.x * 0.77 - uv.y * 0.61 + uTime * 3.1);
-          float ripple = (r1 + r2 + r3) / 3.0;
-          vec3 col = mix(uDeepCol, uShallowCol, clamp(0.45 + ripple * 0.35 + vCrest * 0.3, 0.0, 1.0));
-          // Delicate directional sun glint & surge foam streaks
-          float glint = pow(max(0.0, ripple), 5.0) * 0.42;
-          float surgeStreak = smoothstep(0.28, 0.62, vCrest) * (0.14 + uSurge * 0.48);
-          col += uFoamCol * (glint + surgeStreak);
-          gl_FragColor = vec4(col, 0.84);
+          vec2 wp = vWorldPos.xz;
+          vec2 hUv = clamp((wp + 220.0) / 440.0, 0.002, 0.998);
+          float terrainY = texture2D(uHeightMap, hUv).r * 25.5 - 1.0;
+          float waterDepth = max(0.0, uWaterLevel - terrainY);
+
+          // View vector & distance attenuation for alias-free horizon ripples
+          vec3 toCam = cameraPosition - vWorldPos;
+          float camDist = length(toCam);
+          vec3 V = toCam / max(camDist, 1e-4);
+          float rippleFade = 1.0 - smoothstep(45.0, 210.0, camDist);
+
+          // Analytical finite-difference normal from coupled multi-octave wave field
+          float eps = 0.24;
+          float t = uTime;
+          float hC = sampleWaveH(wp, t, uSurge);
+          float hX = sampleWaveH(wp + vec2(eps, 0.0), t, uSurge);
+          float hZ = sampleWaveH(wp + vec2(0.0, eps), t, uSurge);
+          float normalAmp = (0.85 + uSurge * 0.55) * (0.28 + 0.72 * rippleFade);
+          vec3 N = normalize(vec3((hC - hX) / eps * normalAmp, 1.0, (hC - hZ) / eps * normalAmp));
+
+          // Beer-Lambert optical depth gradient: shallow coastal aqua -> deep fjord #0C3552
+          float depthExt = 1.0 - exp(-waterDepth * 0.48);
+          vec3 waterBody = mix(uShallowCol, uDeepCol, smoothstep(0.08, 0.92, depthExt));
+          // Subsurface turquoise crest scatter when waves catch sunlight
+          float crestScatter = smoothstep(0.05, 0.42, vCrest + hC) * (1.0 - depthExt * 0.55);
+          waterBody += vec3(0.05, 0.18, 0.22) * crestScatter;
+
+          // Schlick Fresnel sky reflection + sun specular sparkle
+          float NdotV = max(dot(N, V), 0.0);
+          float fresnel = 0.03 + 0.97 * pow(1.0 - NdotV, 4.6);
+          vec3 R = reflect(-V, N);
+          vec3 skyRefl = mix(uHorizonCol, uZenithCol, smoothstep(0.0, 0.65, max(R.y, 0.0)));
+          vec3 col = mix(waterBody, skyRefl * 0.92, clamp(fresnel * 0.76, 0.0, 0.78));
+
+          vec3 L = normalize(uSunDir);
+          vec3 H = normalize(L + V);
+          float NdotH = max(dot(N, H), 0.0);
+          float specSharp = pow(NdotH, 136.0) * 1.35 * (0.35 + 0.65 * rippleFade);
+          float specBroad = pow(NdotH, 22.0) * 0.18;
+          col += uSunCol * (specSharp + specBroad);
+
+          // Shoreline Contact White Foam + Rising Surge Whitecaps
+          float foamNoise = wNoise(wp * 0.72 + uWindDir * t * 0.45) * 0.65
+                          + wNoise(wp * 1.95 - uWindDir * t * 0.85) * 0.35;
+          float shoreSpan = 1.45 + uSurge * 1.35;
+          float shoreBand = 1.0 - smoothstep(0.0, shoreSpan, waterDepth);
+          float shoreWave = sin(waterDepth * 6.8 - t * (2.6 + uSurge * 3.0) + foamNoise * 4.4) * 0.5 + 0.5;
+          float shoreLine = (1.0 - smoothstep(0.02, 0.36, waterDepth)) * smoothstep(0.24, 0.62, foamNoise + 0.22);
+          float shoreLaps = shoreBand * smoothstep(0.46 - uSurge * 0.16, 0.82, shoreWave * 0.62 + foamNoise * 0.52);
+          float surgeCaps = smoothstep(0.22, 0.58, vCrest + hC * 0.75 + (foamNoise - 0.5) * 0.22) * (0.14 + uSurge * 0.68);
+          float foam = clamp(max(max(shoreLine, shoreLaps * 0.88), surgeCaps), 0.0, 0.95);
+          col = mix(col, uFoamCol, foam);
+
+          // Soft alpha feathering right at dry shore edge (eliminates harsh polygon water seam)
+          float edgeAlpha = smoothstep(0.0, 0.26, waterDepth);
+          float alpha = clamp(mix(0.68, 0.93, depthExt) + foam * 0.22, 0.0, 0.96) * max(edgeAlpha, foam * 0.85);
+
+          gl_FragColor = vec4(col, alpha);
+          #include <fog_fragment>
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `
     });
     this.waterMesh = new THREE.Mesh(waterGeo, waterMat);
     this.waterMesh.position.y = this.waterY;
+    this.waterMesh.renderOrder = 2;
     this.scene.add(this.waterMesh);
 
     // Tidal Bore White Foam Wall (sweeps through fjord during rising_surge!)
@@ -353,14 +506,20 @@ export class Floor015WorldEngine {
     );
     this.slashArc.rotation.x = -Math.PI / 2;
     this.slashArc.position.y = 1.15;
+    this.slashArc.layers.enable(BLOOM_LAYER);
     this.playerGroup.add(this.slashArc);
   }
 
   _initWorld() {
     this.mats = createFloor15Materials();
     this.terrainMesh = buildFloor15Terrain(this.mats);
+    this.terrainMesh.matrixAutoUpdate = false;
+    this.terrainMesh.updateMatrix();
+    this.terrainUniforms = this.terrainMesh.userData.terrainUniforms || null;
     this.scene.add(this.terrainMesh);
     this.animRefs = buildWorldArchitecture(this.scene, this.mats);
+    this.ecology = buildFloor15Ecology(this.scene, this.mats);
+    this._perfStats.ecology = this.ecology.stats;
 
     // 1. SPAWN ALL 5 CANONICAL FLOOR 015 NPCs
     NPC_DEFS.forEach(def => {
@@ -415,6 +574,7 @@ export class Floor015WorldEngine {
       const oy = getFloor15Height(ox, oz);
       const vein = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), this.mats.oreGlow);
       vein.position.set(ox, oy + 0.55, oz);
+      vein.layers.enable(BLOOM_LAYER);
       this.scene.add(vein);
       this.interactables.push({
         id: `ore_${idx}`, type: 'ore', mesh: vein, cooldown: 0, x: ox, y: oy, z: oz, radius: 3.6,
@@ -529,9 +689,12 @@ export class Floor015WorldEngine {
   _initEvents() {
     window.addEventListener('resize', () => {
       const w = window.innerWidth, h = window.innerHeight;
+      const maxDpr = this.qualityMode === 'cinema' ? 1.5 : (this.qualityMode === 'balanced' ? 1.25 : 1.0);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
       this.renderer.setSize(w, h);
+      this.postPipeline?.setSize(w, h, this.renderer.getPixelRatio());
     });
 
     window.addEventListener('keydown', (e) => {
@@ -672,12 +835,13 @@ export class Floor015WorldEngine {
     };
     const m = MOODS[mood] || MOODS.afternoon;
     this.lightingMood = mood;
-    this.cinemaPipeline?.setMood(mood);
+    this.postPipeline?.setMood(mood);
     this.skyUniforms.uZenith.value.setHex(m.zenith);
     this.skyUniforms.uHorizon.value.setHex(m.horizon);
     this.skyUniforms.uSunCol.value.setHex(m.sun);
     this.skyUniforms.uSunDir.value.set(...m.sunDir).normalize();
     this.scene.background.setHex(m.fog);
+    this._moodFogColor.setHex(m.fog);
     this.scene.fog.color.setHex(m.fog);
     this.sun.color.setHex(m.sun);
     this.sun.intensity = m.sunInt;
@@ -1176,10 +1340,20 @@ export class Floor015WorldEngine {
       this.lastBellFired = -1;
     }
 
-    // Update 3D Water Mesh, Tidal Bore Wall, Bell Pendulum & Beacon
+    // Update 3D Water Mesh, Dynamic Terrain Tide Wetness Uniforms, Tidal Bore Wall, Bell Pendulum & Beacon
     this.waterMesh.position.y = this.waterY;
     this.waterUniforms.uTime.value = this.elapsed;
+    this.waterUniforms.uWaterLevel.value = this.waterY;
     this.waterUniforms.uSurge.value = surgeFactor;
+
+    const w = WEATHERS[this.weatherIdx];
+    const targetRainWet = w.rain ? 1.0 : 0.0;
+    this._rainWetness = THREE.MathUtils.lerp(this._rainWetness, targetRainWet, 1 - Math.exp(-1.2 * dt));
+    if (this.terrainUniforms) {
+      this.terrainUniforms.uWaterLevel.value = this.waterY;
+      this.terrainUniforms.uTime.value = this.elapsed;
+      this.terrainUniforms.uRainWet.value = this._rainWetness;
+    }
 
     if (surgeFactor > 0.5) {
       this.boreMesh.visible = true;
@@ -1200,12 +1374,64 @@ export class Floor015WorldEngine {
       this.animRefs.bellBeaconMat.emissiveIntensity = alert ? (1.8 + Math.sin(this.elapsed * 8) * 1.1) : 1.6;
     }
 
-    // Weather visuals (fog & rain & cable flags)
-    const w = WEATHERS[this.weatherIdx];
-    const inFen = this.currentSurface.zone === 'fen';
-    const coatFogRelief = this.state.hasCoat ? 0.62 : 1.0;
-    const baseFog = inFen ? 0.011 * coatFogRelief : 0.0022;
-    this.scene.fog.density = THREE.MathUtils.lerp(this.scene.fog.density, baseFog * w.fogMult, dt * 1.8);
+    // Acoustic Steel Pillar & Sunken Sluice Resonance Pulse (68 Hz calm cyan -> 132 Hz urgent crimson!)
+    const freqT = THREE.MathUtils.clamp((this.pillarHz - 68) / (132 - 68), 0, 1);
+    this._resonancePhase += dt * (1.85 + freqT * 7.65);
+    if (this.animRefs.resonanceMat) {
+      const pulse = 0.5 + 0.5 * Math.sin(this._resonancePhase);
+      if (freqT < 0.55) {
+        this._resCurCol.copy(this._resLowCol).lerp(this._resMidCol, freqT / 0.55);
+      } else {
+        this._resCurCol.copy(this._resMidCol).lerp(this._resHighCol, (freqT - 0.55) / 0.45);
+      }
+      this.animRefs.resonanceMat.color.copy(this._resCurCol);
+      this.animRefs.resonanceMat.emissive.copy(this._resCurCol);
+      this.animRefs.resonanceMat.emissiveIntensity = 1.05 + pulse * (0.85 + freqT * 0.75);
+    }
+    if (this.animRefs.sluiceGears?.length) {
+      const gearSpeed = (surgeFactor > 0.5 || this.tidePhase.id === 'ebbing_drain') ? 0.65 : 0.16;
+      for (let i = 0; i < this.animRefs.sluiceGears.length; i++) {
+        const g = this.animRefs.sluiceGears[i];
+        g.rotation.z += dt * gearSpeed * (g.userData.dir || 1);
+      }
+    }
+
+    // Spatial Exponential Fog: smoothly interpolates between brinehold (0.008) & brine-mist-fen (0.042)
+    // based on player world position (zero per-frame allocations)
+    const px = this.playerPos.x;
+    const py = this.playerPos.y;
+    const pz = this.playerPos.z;
+    const fenDist = Math.hypot((px + 96) * 0.90, (pz - 104) * 0.84);
+    const fenRadial = 1.0 - THREE.MathUtils.smoothstep(fenDist, 26.0, 88.0);
+    const fenElev = 1.0 - THREE.MathUtils.smoothstep(py, 5.5, 26.0);
+    const fenFactor = THREE.MathUtils.clamp(
+      Math.max(this.currentSurface.zone === 'fen' ? 0.90 : 0.0, fenRadial * (0.42 + 0.58 * fenElev)),
+      0.0,
+      1.0
+    );
+    this._fenFactor = fenFactor;
+    this._surgeFactor = surgeFactor;
+
+    const townFog = 0.008;
+    const fenFog = 0.042;
+    const coatFogRelief = this.state.hasCoat ? THREE.MathUtils.lerp(1.0, 0.65, fenFactor) : 1.0;
+    const weatherFogScale = w.id === 'crisp_fjord_sun'
+      ? 1.0
+      : (w.id === 'brine_valley_fog' ? 1.42 : (w.id === 'squall_showers' ? 1.14 : 1.20));
+    const orbitClarity = this.camMode === 'orbit' ? 0.34 : 1.0;
+    const targetFogDensity = THREE.MathUtils.lerp(townFog, fenFog, fenFactor) * coatFogRelief * weatherFogScale * orbitClarity;
+    const fogAlpha = dt > 0 ? (1 - Math.exp(-2.2 * dt)) : 1.0;
+    this.scene.fog.density = THREE.MathUtils.lerp(this.scene.fog.density, targetFogDensity, fogAlpha);
+    this.scene.fog.color.copy(this._moodFogColor).lerp(this._fenFogColor, fenFactor * 0.55);
+
+    // Modulate y=385m Floor 16 steel truss ceiling visibility around canonical 20%
+    if (this.animRefs.f16TrussMat && this.animRefs.f16PlateMat) {
+      const clearVis = (1.0 - fenFactor * 0.68) * (w.id === 'brine_valley_fog' ? 0.45 : (w.id === 'gale_overcast' ? 0.72 : 1.0));
+      const targetTrussOp = THREE.MathUtils.clamp(0.20 * clearVis, 0.05, 0.24);
+      this.animRefs.f16TrussMat.opacity = THREE.MathUtils.lerp(this.animRefs.f16TrussMat.opacity, targetTrussOp, fogAlpha);
+      this.animRefs.f16PlateMat.opacity = THREE.MathUtils.lerp(this.animRefs.f16PlateMat.opacity, targetTrussOp * 0.55, fogAlpha);
+    }
+
     this.rainLines.visible = w.rain;
     if (w.rain) {
       const posArr = this.rainLines.geometry.attributes.position.array;
@@ -1685,6 +1911,9 @@ export class Floor015WorldEngine {
       monsters: this.monsters,
       npcs: this.npcs,
       fps: this.currentFps,
+      drawCalls: this._perfStats.mainDrawCalls,
+      totalDrawCalls: this._perfStats.drawCalls,
+      triangles: this._perfStats.triangles,
       qualityMode: this.qualityMode
     });
   }
@@ -1727,6 +1956,22 @@ export class Floor015WorldEngine {
     this._updateMonstersAndWorld(dt);
     this._updateCamera(dt);
 
+    // Update GPU-instanced biome wind shader, intertidal crabs, soaring seabirds & salt-spray mist (zero GC!)
+    if (this.ecology) {
+      const w = WEATHERS[this.weatherIdx];
+      this.ecology.update(dt, this.elapsed, this.waterY, w.wind, this.playerPos, this._fenFactor, this._surgeFactor);
+    }
+
+    // Keep 1024x1024 shadow frustum tightly centered around player (texel-snapped -> zero shadow swimming!)
+    if (this.sun && this.sun.castShadow) {
+      const snap = (2 * 96) / 1024;
+      const sx = Math.round(this.playerPos.x / snap) * snap;
+      const sz = Math.round(this.playerPos.z / snap) * snap;
+      this.sun.target.position.set(sx, 12, sz);
+      this.sun.target.updateMatrixWorld();
+      this.sun.position.set(sx - 110, 165, sz + 80);
+    }
+
     // Throttle Web Audio environment param scheduling to ~10Hz (zero audible diff, 6x lower CPU)
     const audioTick = Math.floor(this.elapsed * 10);
     if (audioTick !== this._lastAudioTick) {
@@ -1748,10 +1993,24 @@ export class Floor015WorldEngine {
       this._emitHud();
     }
 
-    if (this.useCinemaPipeline && this.cinemaPipeline) {
-      this.cinemaPipeline.render(this.scene);
+    this.renderer.info.reset();
+    let mainDrawCalls = 0;
+    if (this.useCinemaPipeline && this.postPipeline) {
+      mainDrawCalls = this.postPipeline.render();
     } else {
       this.renderer.render(this.scene, this.camera);
+      mainDrawCalls = this.renderer.info.render.calls;
     }
+
+    this._perfStats.fps = this.currentFps;
+    this._perfStats.drawCalls = this.renderer.info.render.calls;
+    this._perfStats.mainDrawCalls = mainDrawCalls;
+    this._perfStats.triangles = this.renderer.info.render.triangles;
+    this._perfStats.geometries = this.renderer.info.memory.geometries;
+    this._perfStats.textures = this.renderer.info.memory.textures;
+    this._perfStats.programs = this.renderer.info.programs ? this.renderer.info.programs.length : 0;
+    this._perfStats.dpr = this.renderer.getPixelRatio();
+    this._perfStats.shadowMapSize = this.sun?.castShadow ? this.sun.shadow.mapSize.x : 0;
+    this._perfStats.qualityMode = this.qualityMode;
   }
 }
