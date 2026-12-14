@@ -24,7 +24,7 @@ export function createFx(scene) {
   const samples = []; let rLife = 0.16; const tipC = new THREE.Color(), baseC = new THREE.Color();
   const PALETTE = { sword: [new THREE.Color(2.4, 2.7, 3.0), new THREE.Color(0.25, 1.1, 2.2)], skill: [new THREE.Color(3.0, 3.1, 3.2), new THREE.Color(0.3, 1.6, 3.0)] };
   function trailStart() { samples.length = 0; }
-  function trailSample(tip, base, now, kind = 'sword') { samples.push({ tip: tip.clone(), base: base.clone(), t: now }); rLife = kind === 'skill' ? 0.32 : 0.17; tipC.copy(PALETTE[kind][0]); baseC.copy(PALETTE[kind][1]); if (samples.length > 120) samples.shift(); }
+  function trailSample(tip, base, now, kind = 'sword', pal = null) { samples.push({ tip: tip.clone(), base: base.clone(), t: now }); rLife = kind === 'skill' ? 0.32 : 0.17; tipC.copy(pal ? pal[0] : PALETTE[kind][0]); baseC.copy(pal ? pal[1] : PALETTE[kind][1]); if (samples.length > 120) samples.shift(); }
   const tmpA = V(0, 0, 0), tmpB = V(0, 0, 0);
   function updateRibbon(now) {
     while (samples.length && now - samples[0].t > rLife) samples.shift();

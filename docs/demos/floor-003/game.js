@@ -15,15 +15,22 @@ const TRACKS = { town: '01-zumfut-heartbeat.ogg', mist: '02-mist-listens.ogg', w
 const PBR = '../floor-001/textures/pbr/';
 const HDR_URL = PBR + 'aincrad_sky_1k.hdr';
 const SWORD_URL = '../floor-001/models/weapon_straight_sword.glb';
+const RAPIER_URL = '../floor-001/models/weapon_rapier.glb';
+// 三種武器數值照第一層 docs/demos/floor-001/game.js WEAPONS
+const WEAPONS = [
+  { id: 'sword', nameKey: 'w.sword', skillKey: 'sk.sword', light: 105, skill: 310, color: 0x6ce8ff, css: '#7ceeff', recovery: 0.48, range: 3.4, len: 1.18, url: SWORD_URL, skillStyle: 1 },
+  { id: 'rapier', nameKey: 'w.rapier', skillKey: 'sk.rapier', light: 92, skill: 335, color: 0xffb8cc, css: '#ffc2d4', recovery: 0.34, range: 3.65, len: 1.28, url: RAPIER_URL, skillStyle: 4 },
+  { id: 'curved', nameKey: 'w.curved', skillKey: 'sk.curved', light: 124, skill: 355, color: 0xf7c976, css: '#f8d288', recovery: 0.58, range: 3.55, len: 1.24, url: null, skillStyle: 2 },
+];
 const CFG = {
-  maxHp: 2530, // Lv.15（CORE_MECHANICS hp_max 公式）
+  maxHp: 1000, level: 4, // 第一層主角數值：HP 1000、LV 4
   walk: 5.2, run: 8.4, staminaMax: 100, dodgeCost: 24, runDrain: 14, staminaRegen: 22,
   combo: [{ dmg: 110, t: 0.36 }, { dmg: 125, t: 0.36 }, { dmg: 175, t: 0.5 }],
   skill: { dmg: 430, t: 0.45, stiff: 0.8, cd: 3.0 }, tapMax: 0.28, chargeTime: 0.55,
   dodge: { t: 0.42, iframe: 0.3, dist: 5.2 }, parry: { window: 0.22, recover: 0.26, cd: 0.45 },
   inputBuffer: 0.12, hitstop: { combo: 0.045, skill: 0.06, parry: 0.07, kill: 0.12 },
   switchCd: 9, switchBonus: 1.5,
-  potionHealPct: 0.35, potions: 5, healCrystals: 2, healCrystalPct: 0.4, antidotes: 3, col: 2400,
+  potionHealPct: 0.35, potions: 0, healCrystals: 3, healCrystalPct: 0.38, antidotes: 3, col: 2400,
   vis: { zumfut: 190, edge: 70, deep: 24, clearing: 36, hall: 80 }, regroupDelay: 20, regroupDur: 6, stirMult: 3.0,
   bellHold: 2.4, safeZ: -18,
   spider: { hp: 420, speed: 4.6, sense: 15, biteTel: 0.8, bitePct: 0.05 },
@@ -109,17 +116,32 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   const FX = createFx(scene);
 
   // ------------------------------------------------------------------ player (original swordsman)
-  const P = { h: ART.makeHumanoid('swordsman', { swordUrl: SWORD_URL }), pos: new THREE.Vector3(), yaw: 0, hp: CFG.maxHp, st: CFG.staminaMax,
+  const P = { h: ART.makeHumanoid('swordsman'), weapon: 0, pos: new THREE.Vector3(), yaw: 0, hp: CFG.maxHp, st: CFG.staminaMax,
     state: 'idle', stateT: 0, combo: 0, comboWin: 0, skillCd: 0, iframe: 0, stun: 0, poison: 0, poisonTick: 0, regen: 0,
     potions: CFG.potions, heals: CFG.healCrystals, antidotes: CFG.antidotes, col: CFG.col, switchCd: 0, bonus: 0, hit: new Set(), swingStyle: 0, swingHit: false,
     parryT: 0, parryCd: 0, charging: false, chargeReady: false, lastStep: new THREE.Vector3(), stepSide: 1, dead: false, speed: 0 };
   scene.add(P.h.g);
+  // weapons: one third-person and one first-person instance each (shared floor-001 GLBs, procedural sabre)
+  const WPN = WEAPONS.map(w => { const pal = [new THREE.Color(w.color).multiplyScalar(2.6).addScalar(0.4), new THREE.Color(w.color).multiplyScalar(1.4)]; return { ...w, pal, tp: ART.weaponModel(w.id, w.url, w.len), fp: ART.weaponModel(w.id, w.url, w.len) }; });
+  const W = () => WPN[P.weapon];
+  const comboT = (i) => W().recovery * (i === 2 ? 1.05 : 0.75), comboD = (i) => W().light * [1, 1.12, 1.55][i];
+  scene.add(camera);
+  const vm = new THREE.Group(); vm.position.set(0.3, -0.3, -0.52); camera.add(vm);
+  const vmPivot = new THREE.Group(); vm.add(vmPivot);
+  const vmLight = new THREE.PointLight(0xffffff, 0.6, 2, 2); vmLight.position.set(-0.2, 0.3, 0.2); vm.add(vmLight);
+  function setWeapon(i, silent = false) {
+    if (i === P.weapon && !silent && P.h.sword.children.length) return; P.weapon = i; const w = W();
+    P.h.setWeapon(w.tp.group, w.len); vmPivot.clear(); w.fp.group.rotation.set(0, 0, 0); vmPivot.add(w.fp.group);
+    renderWeaponHud(); w.tp.info.onChange = w.fp.info.onChange = renderWeaponHud;
+    if (!silent) { sfx.equip?.(); toast(T('p.weapon', { w: T(w.nameKey) }), 1.4); }
+  }
+  function renderWeaponHud() { const w = W(); $('wname').textContent = T(w.nameKey); $('wname').style.color = w.css; $('wskill').textContent = T(w.skillKey); $('wsrc').textContent = T(w.fp.info.source === 'glb' ? 'src.glb' : 'src.proc'); }
 
   // ------------------------------------------------------------------ state
   const G = { stage: 0, playing: false, paused: false, ended: false, time: 0, now: 0, hitstop: 0, bellType: 'bronze', mode: 'explorer', faction: null, ally: null, foeKnight: null, duel: null,
     stirredAt: -999, vis: CFG.vis.zumfut, visMul: 1, weather: 'canopy_dappled', dmgTaken: 0, potionsUsed: 0, crystalsUsed: 0, deaths: 0, switches: 0, parries: 0, hurtFlash: 0, shake: 0,
     camYaw: Math.PI, camPitch: 0.32, camDist: 6.8, camDistCur: 6.8, camPitchCur: 0.32, hero: 0, lock: null, objective: null, objSpec: null, checkpoint: null, returnTo: 0,
-    mood: '', flags: new Set(), expo: 1, buf: null, fpsAcc: 0, fpsN: 0, fpsT: 0, hpLowT: 0, bossDefeated: false, fading: false };
+    mood: '', flags: new Set(), view: 'fp', fpPitch: -0.06, skillT: 0, expo: 1, buf: null, fpsAcc: 0, fpsN: 0, fpsT: 0, hpLowT: 0, bossDefeated: false, fading: false };
   const enemies = []; let boss = null, nextId = 1;
 
   // ------------------------------------------------------------------ audio (Web Audio; floor OGG tracks + synthesized SFX)
@@ -167,6 +189,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     crystal: () => { for (let i = 0; i < 5; i++) tone(1568 + i * 420, 0.5 - i * 0.06, 'triangle', 0.08, i * 0.03); noise(0.25, 7000, 3000, 0.2, 'highpass'); },
     hex: () => { tone(420, 0.5, 'sine', 0.18); tone(630, 0.6, 'sine', 0.14); tone(840, 0.7, 'sine', 0.08); },
     switch: () => { tone(660, 0.12, 'square', 0.1); tone(990, 0.18, 'square', 0.1, 0.1); },
+    equip: () => { noise(0.18, 2600, 5200, 0.25, 'highpass'); tone(1320, 0.2, 'triangle', 0.06, 0.05); },
     teleport: () => { for (let i = 0; i < 8; i++) tone(500 + i * 180, 0.6, 'sine', 0.06, i * 0.05); },
     heartbeat: () => { tone(60, 0.18, 'sine', 0.45); tone(52, 0.2, 'sine', 0.35, 0.22); },
     shatter: () => { for (let i = 0; i < 6; i++) tone(1800 + Math.random() * 1600, 0.4, 'triangle', 0.06, i * 0.03); noise(0.5, 6000, 2500, 0.3, 'highpass'); },
@@ -190,7 +213,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     const k = P.hp / CFG.maxHp; $('hpfill').style.transform = `scaleX(${k})`;
     $('hpbar').className = 'bar' + (k < 0.2 ? ' crit' : k < 0.5 ? ' low' : '');
     $('stfill').style.transform = `scaleX(${P.st / CFG.staminaMax})`;
-    $('hptext').textContent = `${Math.ceil(P.hp)} / ${CFG.maxHp}`; $('cpot').textContent = P.potions; $('cheal').textContent = P.heals; $('cant').textContent = P.antidotes; $('ccol').textContent = P.col;
+    $('hptext').textContent = `${Math.ceil(P.hp)} / ${CFG.maxHp}`; $('cheal').textContent = P.heals; $('cant').textContent = P.antidotes; $('ccol').textContent = P.col;
     $('pois').textContent = P.poison > 0 ? T('hud.poison', { s: Math.ceil(P.poison) }) : '';
     $('poisonfx').style.opacity = P.poison > 0 ? 1 : 0; $('damage').style.opacity = clamp(G.hurtFlash, 0, 1);
     // low-HP heartbeat vignette (§3.12)
@@ -253,16 +276,17 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   const atkUp = () => { if (!atk.down) return; atk.down = false; const held = realNow() - atk.t0; P.charging = false; P.h.setGlow(0); if (atk.cancelled) return; queue(held >= CFG.chargeTime ? 'skill' : 'attack'); };
   const instant = (code) => { ensureAudio(); if (G.hero > 0) G.hero = 0; switch (code) {
     case 'skill': queue('skill'); break; case 'dodge': queue('dodge'); break; case 'parry': queue('parry'); break;
-    case 'switch': trySwitch(); break; case 'potion': usePotion(); break; case 'crystal': useCrystal(); break; case 'anti': useAntidote(); break; case 'lock': toggleLock(); break; case 'pause': togglePause(); break; } };
+    case 'switch': trySwitch(); break; case 'potion': usePotion(); break; case 'crystal': useCrystal(); break; case 'anti': useAntidote(); break; case 'lock': toggleLock(); break; case 'pause': togglePause(); break;
+    case 'w1': case 'w2': case 'w3': if (P.state === 'idle' && !P.dead) setWeapon(+code[1] - 1); break; case 'wnext': if (P.state === 'idle' && !P.dead) setWeapon((P.weapon + 1) % 3); break; case 'view': toggleView(); break; } };
   addEventListener('keydown', (e) => {
     if (e.repeat) { if (['Space', 'Tab'].includes(e.code)) e.preventDefault(); return; }
     keys.add(e.code); ensureAudio();
-    const map = { KeyK: 'skill', Space: 'dodge', KeyC: 'parry', KeyQ: 'switch', KeyR: 'potion', KeyF: 'crystal', KeyE: 'anti', Tab: 'lock', KeyP: 'pause', Escape: 'pause' };
-    if (e.code === 'KeyJ') atkDown(); else if (map[e.code]) instant(map[e.code]);
+    const map = { KeyE: 'skill', KeyK: 'skill', Space: 'dodge', KeyC: 'parry', KeyQ: 'switch', KeyR: 'crystal', KeyT: 'anti', Tab: 'lock', KeyP: 'pause', Escape: 'pause', Digit1: 'w1', Digit2: 'w2', Digit3: 'w3', KeyV: 'view' };
+    if (e.code === 'KeyF' || e.code === 'KeyJ') atkDown(); else if (map[e.code]) instant(map[e.code]);
     if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     if (/Key[WASD]|Arrow/.test(e.code)) G.hero = 0;
   });
-  addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyJ') atkUp(); });
+  addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyJ' || e.code === 'KeyF') atkUp(); });
   const stickEl = $('stick'), knob = stickEl.firstElementChild; let moveId = null, lookId = null, origin = null; const last = {};
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
@@ -275,7 +299,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   canvas.addEventListener('pointermove', (e) => {
     const p = last[e.pointerId]; if (!p) return;
     if (e.pointerId === moveId) { const dx = clamp(e.clientX - origin.x, -50, 50), dy = clamp(e.clientY - origin.y, -50, 50); move = { x: dx / 50, y: dy / 50 }; knob.style.transform = `translate(${dx}px,${dy}px)`; }
-    else if (e.pointerId === lookId) { G.camYaw -= (e.clientX - p.x) * 0.005; G.camPitch = clamp(G.camPitch + (e.clientY - p.y) * 0.003, -0.15, 1.05); if (last.start && Math.hypot(e.clientX - last.start.x, e.clientY - last.start.y) > 6) { atk.cancelled = true; G.hero = 0; } }
+    else if (e.pointerId === lookId) { G.camYaw -= (e.clientX - p.x) * 0.005; if (G.view === 'fp') G.fpPitch = clamp(G.fpPitch - (e.clientY - p.y) * 0.003, -0.7, 0.85); else G.camPitch = clamp(G.camPitch + (e.clientY - p.y) * 0.003, -0.15, 1.05); if (last.start && Math.hypot(e.clientX - last.start.x, e.clientY - last.start.y) > 6) { atk.cancelled = true; G.hero = 0; } }
     last[e.pointerId] = { x: e.clientX, y: e.clientY };
   });
   const release = (e) => {
@@ -287,16 +311,16 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   canvas.addEventListener('wheel', (e) => { G.camDist = clamp(G.camDist + e.deltaY * 0.004, 4.5, 11); }, { passive: true });
   const bindPad = (id, code) => { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); b.classList.add('on'); if (code === 'attack') atkDown(); else instant(code); });
     const upF = () => { b.classList.remove('on'); if (code === 'attack') atkUp(); }; b.addEventListener('pointerup', upF); b.addEventListener('pointercancel', upF); b.addEventListener('pointerleave', upF); };
-  [['b-atk', 'attack'], ['b-skill', 'skill'], ['b-dodge', 'dodge'], ['b-parry', 'parry'], ['b-switch', 'switch'], ['b-crys', 'crystal'], ['b-pot', 'potion'], ['b-anti', 'anti'], ['b-lock', 'lock']].forEach(([i, c]) => bindPad(i, c));
+  [['b-atk', 'attack'], ['b-skill', 'skill'], ['b-dodge', 'dodge'], ['b-parry', 'parry'], ['b-switch', 'switch'], ['b-crys', 'crystal'], ['b-wpn', 'wnext'], ['b-anti', 'anti'], ['b-lock', 'lock']].forEach(([i, c]) => bindPad(i, c));
   let gpPrev = [];
   function pollGamepad(dt) {
     const pads = navigator.getGamepads ? [...navigator.getGamepads()] : []; const gp = pads.find(p => p && p.connected); gamepad = gp || null; padMove = { x: 0, y: 0 }; if (!gp) return;
     const dz = (v) => Math.abs(v) < 0.18 ? 0 : v, ax = gp.axes;
     padMove = { x: dz(ax[0] || 0), y: dz(ax[1] || 0) }; if (padMove.x || padMove.y) G.hero = 0;
-    G.camYaw -= dz(ax[2] || 0) * 2.6 * dt; G.camPitch = clamp(G.camPitch + dz(ax[3] || 0) * 1.6 * dt, -0.15, 1.05);
+    G.camYaw -= dz(ax[2] || 0) * 2.6 * dt; if (G.view === 'fp') G.fpPitch = clamp(G.fpPitch - dz(ax[3] || 0) * 1.6 * dt, -0.7, 0.85); else G.camPitch = clamp(G.camPitch + dz(ax[3] || 0) * 1.6 * dt, -0.15, 1.05);
     const b = (i) => !!gp.buttons[i]?.pressed, edge = (i) => b(i) && !gpPrev[i], rel = (i) => !b(i) && gpPrev[i];
     if (edge(2) || edge(7)) atkDown(); if ((rel(2) && !b(7)) || (rel(7) && !b(2))) atkUp();
-    if (edge(3)) instant('skill'); if (edge(0)) instant('dodge'); if (edge(1)) instant('parry'); if (edge(4)) instant('switch'); if (edge(5)) instant('lock'); if (edge(6)) instant('crystal'); if (edge(12)) instant('potion'); if (edge(13)) instant('anti'); if (edge(9)) instant('pause');
+    if (edge(3)) instant('skill'); if (edge(0)) instant('dodge'); if (edge(1)) instant('parry'); if (edge(4)) instant('switch'); if (edge(5)) instant('lock'); if (edge(6)) instant('crystal'); if (edge(12)) instant('wnext'); if (edge(13)) instant('anti'); if (edge(11)) instant('view'); if (edge(9)) instant('pause');
     gpPrev = gp.buttons.map(x => x.pressed);
   }
 
@@ -305,6 +329,8 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   on('b-pause', () => togglePause());
   on('b-mute', () => { ensureAudio(); muted = !muted; if (master) master.gain.value = muted ? 0 : 0.9; refreshDom(); });
   on('b-lang', () => { settings.lang = settings.lang === 'zh' ? 'en' : 'zh'; saveSettings(); refreshDom(); });
+  on('b-view', () => toggleView());
+  function toggleView() { G.view = G.view === 'fp' ? 'tp' : 'fp'; FX.trailStart(); refreshDom(); toast(T(G.view === 'fp' ? 'p.viewFp' : 'p.viewTp'), 1.2); }
   on('b-resume', () => togglePause(false));
   on('b-restart', () => { togglePause(false); restartStage(); });
   on('b-again', () => location.reload());
@@ -322,7 +348,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   on('b-revive', () => { $('death').classList.remove('on'); respawnAtGate(); });
   on('b-newgame', async () => { await dbDelete('saves', SAVE_KEY); location.reload(); });
   function refreshQuality() { document.querySelectorAll('#qpick button').forEach(x => x.classList.toggle('sel', x.dataset.q === settings.quality)); }
-  function refreshDom() { applyDom(settings.lang); $('b-mute').textContent = T(muted ? 'btn.soundOff' : 'btn.soundOn'); renderObjective(); if (boss) $('bname').textContent = T('name.boss'); refreshQuality(); if (loadedSave && $('b-continue').style.display !== 'none') $('b-continue').textContent = T('intro.continue', { n: loadedSave.demo_f003?.stage || 1 }); }
+  function refreshDom() { applyDom(settings.lang); $('b-mute').textContent = T(muted ? 'btn.soundOff' : 'btn.soundOn'); $('b-view').textContent = T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'); renderWeaponHud(); renderObjective(); if (boss) $('bname').textContent = T('name.boss'); refreshQuality(); if (loadedSave && $('b-continue').style.display !== 'none') $('b-continue').textContent = T('intro.continue', { n: loadedSave.demo_f003?.stage || 1 }); }
   function togglePause(force) { if (!G.playing || G.ended) return; G.paused = force ?? !G.paused; $('pause').classList.toggle('on', G.paused); if (ac) G.paused ? ac.suspend() : ac.resume(); }
 
   // ------------------------------------------------------------------ save system (systems/save-schema.json v1.0 + IndexedDB + .sao.json)
@@ -337,9 +363,9 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   function buildSave() {
     const cleared = G.bossDefeated, flags = Object.fromEntries([...G.flags].map(f => [f, true]));
     return { schema_version: '1.0', saved_at_iso: new Date().toISOString(),
-      player: { handle: String(playerId), level: 15, exp: cleared ? CFG.expYield : 0, hp: Math.ceil(P.hp), hp_max: CFG.maxHp, col: P.col, cursor_color: 'Green', guild_id: null, skill_slots: [{ skill_id: 'one_handed_sword', proficiency: 240 }, { skill_id: 'parry', proficiency: Math.min(1000, 60 + G.parries * 10) }] },
+      player: { handle: String(playerId), level: CFG.level, exp: cleared ? CFG.expYield : 0, hp: Math.ceil(P.hp), hp_max: CFG.maxHp, col: P.col, cursor_color: 'Green', guild_id: null, skill_slots: [{ skill_id: 'one_handed_sword', proficiency: 240 }, { skill_id: 'parry', proficiency: Math.min(1000, 60 + G.parries * 10) }] },
       progression: { current_floor: 3, unlocked_floors: cleared ? [1, 2, 3, 4] : [1, 2, 3], cleared_bosses: cleared ? [1, 2, 3] : [1, 2], last_attack_bonuses: [] },
-      inventory: { equipped: { main_hand: 'starter_one_handed_sword', off_hand: null, coat_armor: 'slate_gambeson', boots: 'leather_boots', accessory: null }, items: P.potions ? [{ item_id: 'healing_potion', qty: P.potions }] : [], crystals: { healing: P.heals, antidote: P.antidotes, teleport: 0, corridor: 0 } },
+      inventory: { equipped: { main_hand: ['starter_one_handed_sword', 'tempered_steel_rapier', 'one_handed_curved_sabre'][P.weapon], off_hand: null, coat_armor: 'slate_gambeson', boots: 'leather_boots', accessory: null }, items: P.potions ? [{ item_id: 'healing_potion', qty: P.potions }] : [], crystals: { healing: P.heals, antidote: P.antidotes, teleport: 0, corridor: 0 } },
       world_flags: flags,
       demo_f003: { stage: G.stage, bells_hung: bells.filter(b => b.hung).length, bell_type: G.bellType, faction: G.faction, mode: G.mode, ironman_dead: false, cleared } };
   }
@@ -393,7 +419,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   }
   function nearestEnemy(range) { let best = null, bd = range; for (const e of enemies) if (e.alive && e.state !== 'rise') { const d = e.pos.distanceTo(P.pos) - e.r; if (d < bd) { bd = d; best = e; } } return best; }
   function playerAttack(isSkill) {
-    const reach = isSkill ? 3.7 : 2.9, arc = isSkill ? 2.4 : 1.9; let hits = 0;
+    const reach = W().range * (isSkill ? 1.08 : 0.86), arc = isSkill ? 2.4 : 1.9; let hits = 0;
     const tgt = G.lock && G.lock.alive ? G.lock : nearestEnemy(7); if (tgt) P.yaw = Math.atan2(tgt.pos.x - P.pos.x, tgt.pos.z - P.pos.z);
     for (const e of enemies) {
       if (!e.alive || e.state === 'rise' || P.hit.has(e)) continue;
@@ -401,8 +427,8 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       if (d <= reach && Math.abs(angDiff(Math.atan2(dx, dz), P.yaw)) <= arc / 2) {
         P.hit.add(e); hits++;
         const hp = e.pos.clone().lerp(P.pos, 0.45).setY(e.kind === 'boss' ? 2.4 : 1.2);
-        damageEnemy(e, isSkill ? CFG.skill.dmg : CFG.combo[P.combo].dmg, isSkill);
-        FX.flash(hp, isSkill ? new THREE.Color(3, 2.6, 1.6) : new THREE.Color(2.6, 2.8, 3), isSkill ? 2.4 : 1.4);
+        damageEnemy(e, isSkill ? W().skill : comboD(P.combo), isSkill);
+        FX.flash(hp, isSkill ? W().pal[0] : new THREE.Color(2.6, 2.8, 3), isSkill ? 2.4 : 1.4);
         if (e.kind === 'knight') FX.burstSparks(hp, 26);
       }
     }
@@ -412,7 +438,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   }
   function parrySuccess(owner) {
     G.parries++; sfx.clang(); hitstop(CFG.hitstop.parry); rumble(0.9, 0.7, 120); G.shake = Math.max(G.shake, 0.25);
-    P.h.g.updateMatrixWorld(true); const tip = P.h.swordTip(new THREE.Vector3());
+    const tip = swordTipWorld(new THREE.Vector3());
     const dir = owner ? new THREE.Vector3(P.pos.x - owner.pos.x, 0.4, P.pos.z - owner.pos.z).normalize() : null;
     FX.burstSparks(tip, 220, dir); FX.flash(tip, new THREE.Color(3.2, 2.6, 1.4), 2.6); prompt(T('p.parry'), 0.9);
     P.parryT = 0; P.stateT = Math.min(P.stateT, 0.08);
@@ -793,9 +819,9 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   function tryAct(a) {
     const free = P.state === 'idle';
     if (a === 'attack' && (free || (P.state === 'attack' && P.stateT < CFG.inputBuffer))) {
-      P.combo = P.comboWin > 0 ? (P.combo + 1) % 3 : 0; P.state = 'attack'; P.stateT = CFG.combo[P.combo].t; P.comboWin = CFG.combo[P.combo].t + 0.35; P.hit.clear(); P.swingStyle = P.combo === 2 ? 1 : P.combo; P.swingHit = false; sfx.swing(); FX.trailStart(); return true;
+      P.combo = P.comboWin > 0 ? (P.combo + 1) % 3 : 0; P.state = 'attack'; P.stateT = comboT(P.combo); P.comboWin = comboT(P.combo) + 0.35; P.hit.clear(); P.swingStyle = P.combo === 2 ? 1 : P.combo; P.swingHit = false; sfx.swing(); FX.trailStart(); return true;
     }
-    if (a === 'skill' && free) { if (P.skillCd > 0) { prompt(T('p.skillCd'), 0.8); return true; } P.state = 'skill'; P.stateT = CFG.skill.t + CFG.skill.stiff; P.skillCd = CFG.skill.cd; P.hit.clear(); P.swingStyle = 1; P.skillHit = false; sfx.skill(); FX.trailStart(); return true; }
+    if (a === 'skill' && free) { if (P.skillCd > 0) { prompt(T('p.skillCd'), 0.8); return true; } P.state = 'skill'; P.stateT = CFG.skill.t + CFG.skill.stiff; P.skillCd = CFG.skill.cd; P.hit.clear(); P.swingStyle = W().skillStyle; P.skillHit = false; sfx.skill(); FX.trailStart(); showSkillName(); return true; }
     if (a === 'dodge' && P.st >= CFG.dodgeCost && (free || P.state === 'attack' || (P.state === 'parry' && P.parryT <= 0))) {
       P.state = 'dodge'; P.stateT = CFG.dodge.t; P.iframe = CFG.dodge.iframe; P.st -= CFG.dodgeCost; sfx.dodge();
       const mv = moveVector(); P.dodgeDir = mv.mag > 0.05 ? Math.atan2(mv.wx, mv.wz) : P.yaw + Math.PI; if (mv.mag > 0.05) P.yaw = P.dodgeDir; return true;
@@ -818,7 +844,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     const mv = moveVector(); let speed = 0;
     if (P.state === 'dodge') { const k = CFG.dodge.dist / CFG.dodge.t; [P.pos.x, P.pos.z] = collide(P.pos.x + Math.sin(P.dodgeDir) * k * dt, P.pos.z + Math.cos(P.dodgeDir) * k * dt); speed = 9; }
     else if (P.state === 'attack') {
-      const k = 1 - P.stateT / CFG.combo[P.combo].t; if (!P.swingHit && k > 0.35) { P.swingHit = true; playerAttack(false); }
+      const k = 1 - P.stateT / comboT(P.combo); if (!P.swingHit && k > 0.35) { P.swingHit = true; playerAttack(false); }
       [P.pos.x, P.pos.z] = collide(P.pos.x + Math.sin(P.yaw) * 1.2 * dt, P.pos.z + Math.cos(P.yaw) * 1.2 * dt);
     } else if (P.state === 'skill') {
       const k = 1 - (P.stateT - CFG.skill.stiff) / CFG.skill.t;
@@ -829,19 +855,21 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       speed = (running ? CFG.run : CFG.walk) * mv.mag;
       if (boss) for (const n of boss.nets) if (Math.hypot(P.pos.x - n.x, P.pos.z - n.z) < 2.3) speed *= 0.6;
       if (running) P.st -= CFG.runDrain * dt;
-      P.yaw += angDiff(Math.atan2(mv.wx, mv.wz), P.yaw) * Math.min(1, dt * 12);
+      if (G.view === 'tp') P.yaw += angDiff(Math.atan2(mv.wx, mv.wz), P.yaw) * Math.min(1, dt * 12);
       [P.pos.x, P.pos.z] = collide(P.pos.x + mv.wx * speed * dt, P.pos.z + mv.wz * speed * dt);
     }
-    if (G.lock && G.lock.alive && ((P.state === 'idle' && mv.mag < 0.05) || P.state === 'parry')) P.yaw += angDiff(Math.atan2(G.lock.pos.x - P.pos.x, G.lock.pos.z - P.pos.z), P.yaw) * Math.min(1, dt * 8);
+    if (G.view === 'tp' && G.lock && G.lock.alive && ((P.state === 'idle' && mv.mag < 0.05) || P.state === 'parry')) P.yaw += angDiff(Math.atan2(G.lock.pos.x - P.pos.x, G.lock.pos.z - P.pos.z), P.yaw) * Math.min(1, dt * 8);
     if (P.state !== 'dodge' && !(keys.has('ShiftLeft') && mv.mag > 0.05)) P.st = Math.min(CFG.staminaMax, P.st + CFG.staminaRegen * dt);
+    if (G.view === 'fp' && ['idle', 'parry', 'stun'].includes(P.state)) P.yaw = G.camYaw + Math.PI;
     P.speed = speed;
-    const g = P.h.g; g.position.copy(P.pos); g.rotation.y = P.yaw;
-    const swing = P.state === 'attack' ? 1 - P.stateT / CFG.combo[P.combo].t : P.state === 'skill' ? clamp(1 - (P.stateT - CFG.skill.stiff) / CFG.skill.t, 0, 1) : P.state === 'parry' ? 0.5 : 0;
+    const g = P.h.g; g.position.copy(P.pos); g.rotation.y = P.yaw; g.visible = G.view === 'tp' && !P.dead;
+    const swing = P.state === 'attack' ? 1 - P.stateT / comboT(P.combo) : P.state === 'skill' ? clamp(1 - (P.stateT - CFG.skill.stiff) / CFG.skill.t, 0, 1) : P.state === 'parry' ? 0.5 : 0;
     ART.animateHumanoid(P.h, speed, G.now, swing, P.state === 'parry' ? 3 : P.swingStyle);
     g.rotation.x = P.state === 'dodge' ? Math.sin((1 - P.stateT / CFG.dodge.t) * Math.PI) * 0.5 : P.state === 'stun' ? -0.35 : 0;
     if (!P.charging) P.h.setGlow(P.state === 'skill' ? 1 : 0);
     // sword ribbon trail (§3.1)
-    if ((P.state === 'attack' || P.state === 'skill') && swing > 0.12 && swing < 0.92) { g.updateMatrixWorld(true); FX.trailSample(P.h.swordTip(v3), P.h.swordBase(v3b), G.now, P.state === 'skill' ? 'skill' : 'sword'); }
+    updateViewModel(dt, swing);
+    if ((P.state === 'attack' || P.state === 'skill') && swing > 0.12 && swing < 0.92) { g.updateMatrixWorld(true); FX.trailSample(swordTipWorld(v3), swordBaseWorld(v3b), G.now, P.state === 'skill' ? 'skill' : 'sword', P.state === 'skill' ? W().pal : [W().pal[0].clone().multiplyScalar(0.8), W().pal[1].clone().multiplyScalar(0.7)]); }
     // status shaders & particles (§3.10)
     const U = P.h.U, pulse = 0.5 + 0.5 * Math.sin(G.now * 6);
     if (P.poison > 0) { U.uTint.value.setRGB(0.16 * pulse + 0.06, 0.45 * pulse + 0.1, 0.12 * pulse); FX.setStatus('poison', g); }
@@ -851,6 +879,28 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     // footprints on the forest floor (§5 decals)
     if (!hall.visible && speed > 1 && P.pos.distanceTo(P.lastStep) > 0.75) { P.stepSide *= -1; FX.footprint(P.pos.clone().add(new THREE.Vector3(Math.cos(P.yaw), 0, -Math.sin(P.yaw)).multiplyScalar(0.12 * P.stepSide)), P.yaw); P.lastStep.copy(P.pos); }
   }
+
+  // first-person view model: visible blade with swing poses per weapon
+  function swordTipWorld(out) { if (G.view === 'fp') { camera.updateMatrixWorld(true); return out.set(0, W().len - 0.05, 0).applyMatrix4(W().fp.group.matrixWorld); } P.h.g.updateMatrixWorld(true); return P.h.swordTip(out); }
+  function swordBaseWorld(out) { if (G.view === 'fp') return out.set(0, 0.2, 0).applyMatrix4(W().fp.group.matrixWorld); return P.h.swordBase(out); }
+  function updateViewModel(dt, swing) {
+    vm.visible = G.view === 'fp' && !P.dead; if (!vm.visible) return;
+    const bob = P.speed > 0.5 ? Math.sin(G.now * (6 + P.speed)) * 0.012 * Math.min(1, P.speed / 5) : Math.sin(G.now * 1.6) * 0.004;
+    vm.position.set(0.3 + bob * 0.5, -0.3 + bob, -0.52);
+    let rx = -1.05, ry = 0.12, rz = 0.35, px = 0, py = 0, pz = 0; const k = Math.sin(swing * Math.PI), e = swing;
+    const style = P.state === 'parry' ? 3 : P.swingStyle;
+    if (P.state === 'attack' || P.state === 'skill' || P.state === 'parry') {
+      if (style === 1) { rx = 0.4 - e * 2.3; rz = 0.1; py = 0.1 * k; px = -0.12 * k; }                       // vertical
+      else if (style === 2) { rx = -1.35; ry = -0.2; rz = 1.6 - e * 3.2; px = -0.25 * k; }                     // horizontal arc
+      else if (style === 4) { rx = -1.5; ry = 0; rz = 0.05; pz = -0.35 * k; px = -0.12 * k; }                 // thrust (linear)
+      else if (style === 3) { rx = -0.6; ry = 0.3; rz = 1.25; px = -0.18; py = 0.05; }                        // parry guard
+      else { rx = -0.6 - k * 0.6; rz = 1.1 - e * 2.4; px = -0.2 * k; py = 0.04 * k; }                         // diagonal
+    }
+    if (P.charging) { rx = -0.35; rz = 0.2; py = 0.05; }
+    const a = 1 - Math.exp(-dt * 30); vmPivot.rotation.x += (rx - vmPivot.rotation.x) * a; vmPivot.rotation.y += (ry - vmPivot.rotation.y) * a; vmPivot.rotation.z += (rz - vmPivot.rotation.z) * a;
+    vmPivot.position.lerp(v3.set(px, py, pz), a);
+  }
+  function showSkillName() { const el = $('skillname'), w = W(); el.textContent = T(w.skillKey); el.style.color = w.css; el.style.textShadow = `0 0 18px ${w.css}`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
 
   // ------------------------------------------------------------------ stage logic
   function stageLogic(dt) {
@@ -909,6 +959,15 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   }
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
   function updateCamera(dt) {
+    if (G.view === 'fp' && !P.dead) {
+      const L = G.lock && G.lock.alive && G.lock.state !== 'rise' ? G.lock : null;
+      if (L) { G.camYaw += angDiff(Math.atan2(P.pos.x - L.pos.x, P.pos.z - L.pos.z), G.camYaw) * Math.min(1, dt * 4.5); const ty = L.kind === 'boss' ? 5 : 1.0, d = Math.max(1, Math.hypot(L.pos.x - P.pos.x, L.pos.z - P.pos.z)); G.fpPitch += (clamp(Math.atan2(ty - 1.58, d), -0.6, 0.6) - G.fpPitch) * Math.min(1, dt * 3); }
+      const f = G.camYaw + Math.PI, pch = G.hero > 0 ? 0.04 : G.fpPitch, bob = P.speed > 0.5 ? Math.abs(Math.sin(G.now * (6 + P.speed) * 0.5)) * 0.03 : 0;
+      camera.position.set(P.pos.x, 1.58 + bob, P.pos.z);
+      camLook.set(P.pos.x + Math.sin(f) * Math.cos(pch), 1.58 + bob + Math.sin(pch), P.pos.z + Math.cos(f) * Math.cos(pch));
+      if (G.shake > 0) { camera.position.x += (Math.random() - 0.5) * G.shake * 0.5; camera.position.y += (Math.random() - 0.5) * G.shake * 0.5; G.shake = Math.max(0, G.shake - dt * 1.6); }
+      camera.lookAt(camLook); return;
+    }
     let dist = G.camDist, pitch = G.camPitch, lookY = 1.5;
     if (G.hero > 0) { dist = 3.3 + (4.5 - G.hero) * 0.2; pitch = 0.03; }
     const L = G.lock && G.lock.alive && G.lock.state !== 'rise' ? G.lock : null;
@@ -955,12 +1014,12 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
 
   // ------------------------------------------------------------------ boot
   $('pid').textContent = String(playerId).toUpperCase().slice(0, 18);
-  refreshDom(); setWorld('forest'); placePlayer(0, -62, Math.PI); G.camYaw = 0;
+  setWeapon(0, true); refreshDom(); setWorld('forest'); placePlayer(0, -62, Math.PI); G.camYaw = 0;
   const snapshot = () => ({ schema: 'sao100.entity_snapshot.v1', floor: 3, t: +G.time.toFixed(3), entities: [
     { id: 'player', kind: 'player', handle: String(playerId), pos: P.pos.toArray().map(v => +v.toFixed(2)), yaw: +P.yaw.toFixed(3), hp: Math.ceil(P.hp), hp_max: CFG.maxHp, state: P.state, skill_id: P.state === 'skill' ? 'f003_vertical_sword_skill' : null },
     ...(G.ally ? [{ id: 'ally', kind: 'ally', faction: G.ally.kind, pos: G.ally.pos.toArray().map(v => +v.toFixed(2)), yaw: +G.ally.h.g.rotation.y.toFixed(3) }] : []),
     ...enemies.filter(e => e.alive).map(e => ({ id: e.id, kind: e.kind, pos: e.pos.toArray().map(v => +v.toFixed(2)), yaw: +e.g.rotation.y.toFixed(3), hp: Math.ceil(e.hp), hp_max: e.maxHp, action: e.act?.kind || e.state || null, aggro: e.aggro ? { ...e.aggro } : null, target: e.targetWho || 'player' }))] });
-  window.__floor003game = { renderer, G, P, get boss() { return boss; }, enemies, beginStage, chooseFaction, placePlayer, snapshot, buildSave, tier: () => tierName, FX, die };
+  window.__floor003game = { renderer, G, P, setWeapon, toggleView, WPN, get boss() { return boss; }, enemies, beginStage, chooseFaction, placePlayer, snapshot, buildSave, tier: () => tierName, FX, die };
   (async () => {
     loadedSave = await dbGet('saves', SAVE_KEY);
     if (autostart) { const n = Number(autostart) || 1; if (n >= 2) G.faction = 'dark'; beginStage(n, n === 1); if (n === 2) placePlayer(CLEARING.x + 2, CLEARING.z - 20, 0); return; }

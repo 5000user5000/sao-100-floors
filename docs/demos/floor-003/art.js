@@ -280,18 +280,39 @@ export function loadHdrEnvironment(renderer, scene, url, intensity = 0.55) {
     const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(hdr).texture; scene.environmentIntensity = intensity; hdr.dispose(); pm.dispose(); return true;
   }).catch(() => false);
 }
-let swordCache = null;
-function loadSwordGlb(url) {
-  if (!swordCache) swordCache = new Promise((res) => {
+const weaponCache = new Map();
+function loadSwordGlb(url, len = 1.05) {
+  if (!weaponCache.has(url)) weaponCache.set(url, new Promise((res) => {
     try { const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
       bufferFrom(url).then(buf => L.parse(buf, '', (gl) => {
-        const o = gl.scene, size = new THREE.Box3().setFromObject(o).getSize(V(0, 0, 0)); o.scale.setScalar(1.05 / Math.max(size.x, size.y, size.z));
+        const o = gl.scene, size = new THREE.Box3().setFromObject(o).getSize(V(0, 0, 0));
         const longAxis = size.y >= size.x && size.y >= size.z ? 'y' : size.x >= size.z ? 'x' : 'z';
         if (longAxis === 'x') o.rotation.z = Math.PI / 2; if (longAxis === 'z') o.rotation.x = Math.PI / 2;
-        const wrap = new THREE.Group(); wrap.add(o); const b3 = new THREE.Box3().setFromObject(wrap); wrap.position.y = -b3.min.y - 0.12;
-        wrap.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material = m.material.clone(); } }); res(wrap); }, () => res(null))).catch(() => res(null)); } catch { res(null); }
-  });
-  return swordCache.then(o => o ? o.clone(true) : null);
+        const wrap = new THREE.Group(); wrap.add(o); res({ wrap, size: Math.max(size.x, size.y, size.z) }); }, () => res(null))).catch(() => res(null)); } catch { res(null); }
+  }));
+  return weaponCache.get(url).then(r => { if (!r) return null; const w = r.wrap.clone(true); w.scale.setScalar(len / r.size); const b = new THREE.Box3().setFromObject(w); w.position.y = -b.min.y - 0.12;
+    w.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material = m.material.clone(); } }); const g = new THREE.Group(); g.add(w); return g; });
+}
+// procedural blades (fallback and the curved sabre): grip at origin, blade along +y
+function proceduralWeapon(kind, len = 1.05) {
+  const b = new Batch(), steel = kind === 'rapier' ? 0xedf2f7 : 0xdbe4ef, trim = kind === 'curved' ? 0xc9a24e : kind === 'rapier' ? 0xc8ccd4 : 0x9a8a6a, L = len - 0.12;
+  const blade = new THREE.Shape();
+  if (kind === 'curved') { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push([0.11 * t * t, t * L]); }
+    blade.moveTo(-0.03, 0); for (const [x, y] of pts) blade.lineTo(x - 0.03 + (y > L * 0.92 ? (y - L * 0.92) * 0.6 : 0), y); for (let i = 12; i >= 0; i--) { const [x, y] = pts[i]; blade.lineTo(x + 0.035 - (i === 12 ? 0.03 : 0), y); } blade.closePath(); }
+  else { const w = kind === 'rapier' ? 0.012 : 0.034; blade.moveTo(-w, 0); blade.lineTo(-w * 0.9, L * 0.86); blade.lineTo(0, L); blade.lineTo(w * 0.9, L * 0.86); blade.lineTo(w, 0); blade.closePath(); }
+  b.add(new THREE.ExtrudeGeometry(blade, { depth: 0.007, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1 }), steel, new THREE.Matrix4().makeTranslation(0, 0.1, -0.0035));
+  if (kind === 'rapier') { const cup = new THREE.SphereGeometry(0.06, 12, 6, 0, 6.283, 0, 1.3); b.add(cup, trim, new THREE.Matrix4().makeTranslation(0, 0.1, 0).multiply(new THREE.Matrix4().makeRotationX(Math.PI))); b.add(new THREE.TorusGeometry(0.07, 0.007, 4, 16, Math.PI), trim, new THREE.Matrix4().makeTranslation(0, 0.02, 0.03).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2))); }
+  else b.add(organicTube([V(-0.13, 0.12, 0), V(-0.05, 0.095, 0), V(0.05, 0.095, 0), V(0.13, 0.12, 0)], 0.018, { radial: 6, seg: 6, bump: 0 }), trim);
+  b.add(new THREE.CylinderGeometry(0.019, 0.022, 0.19, 8, 1), 0x3b2818);
+  b.add(new THREE.SphereGeometry(0.03, 8, 6), trim, new THREE.Matrix4().makeTranslation(0, -0.11, 0));
+  return b.build(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.95, roughness: 0.22 }));
+}
+// a swappable weapon: starts procedural, upgrades to the shared floor-001 GLB when it loads
+export function weaponModel(kind, url = null, len = 1.05) {
+  const group = new THREE.Group(), info = { source: 'procedural', onChange: null };
+  const proc = proceduralWeapon(kind, len); group.add(proc);
+  if (url) loadSwordGlb(url, len).then(o => { if (!o) return; group.remove(proc); group.add(o); info.source = 'glb'; info.onChange?.(); }).catch(() => { });
+  return { group, info, len };
 }
 
 // ------------------------------------------------------------------ culled instancing (依距離剔除＋LOD，一種幾何一個 draw call)
@@ -631,9 +652,11 @@ export function makeHumanoid(preset = 'swordsman', { swordUrl = null } = {}) {
   const sword = new THREE.Group(); const sw = swordMesh(S.helm ? S.steel : 0xd8dde6, S.helm ? S.steel : 0x9a8a6a); sword.add(sw);
   sword.position.y = -0.3; sword.rotation.x = Math.PI / 2; elbows[1].add(sword);
   if (swordUrl && !S.helm) loadSwordGlb(swordUrl).then(obj => { if (!obj) return; sword.remove(sw); sword.add(obj); sword.userData.glb = true; }).catch(() => {});
+  let tipLen = 1.0;
   return { g, body, mat, U: mat.userData.U, hips, torso, head, legs, knees, arms, elbows, sword, panels, cape: [cape0, cape1, cape2],
     setGlow(k) { sword.traverse(o => { if (o.isMesh && o.material.emissive) o.material.emissive.setRGB(1.6 * k, 1.0 * k, 0.25 * k); }); },
-    swordTip(out) { sword.updateWorldMatrix(true, false); return out.set(0, 1.0, 0).applyMatrix4(sword.matrixWorld); },
+    setWeapon(group, len = 1.05) { sword.clear(); sword.add(group); tipLen = len - 0.05; },
+    swordTip(out) { sword.updateWorldMatrix(true, false); return out.set(0, tipLen, 0).applyMatrix4(sword.matrixWorld); },
     swordBase(out) { return out.set(0, 0.2, 0).applyMatrix4(sword.matrixWorld); } };
 }
 export function animateHumanoid(h, speed, t, swing = 0, style = 0) {
@@ -647,6 +670,7 @@ export function animateHumanoid(h, speed, t, swing = 0, style = 0) {
     const k = Math.sin(swing * Math.PI), e = swing;
     if (style === 1) { h.arms[1].rotation.set(-2.7 + e * 3.3, 0, 0.1); h.elbows[1].rotation.x = -0.6 + k * 0.5; h.torso.rotation.x = -0.15 + e * 0.45; }
     else if (style === 2) { h.arms[1].rotation.set(-1.45, 0, 1.4 - e * 2.9); h.elbows[1].rotation.x = -0.25; h.torso.rotation.y = 0.6 - e * 1.2; }
+    else if (style === 4) { h.arms[1].rotation.set(-1.55 + k * 0.1, 0, 0.15 - k * 0.1); h.elbows[1].rotation.x = -1.2 + k * 1.15; h.torso.rotation.y = -0.35 + k * 0.5; }
     else if (style === 3) { h.arms[1].rotation.set(-1.25, 0, 0.95); h.elbows[1].rotation.x = -1.15; h.torso.rotation.y = -0.3; h.arms[0].rotation.set(-0.9, 0, -0.4); }
     else { h.arms[1].rotation.set(-1.3 - k * 0.7, 0, -1.0 + e * 2.1); h.elbows[1].rotation.x = -0.4 + k * 0.3; h.torso.rotation.y = -0.4 + e * 0.8; }
     if (style !== 3) { h.arms[0].rotation.set(-0.5, 0, -0.5); h.legs[0].rotation.x = -0.35; h.legs[1].rotation.x = 0.3; h.knees[0].rotation.x = 0.35; h.knees[1].rotation.x = 0.2; }

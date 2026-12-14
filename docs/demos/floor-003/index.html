@@ -26,6 +26,11 @@
   .bar.crit i { background:linear-gradient(90deg,#d6473d,#f06a5d); }
   #pstat { font-size:11px; opacity:.88; margin-top:4px; display:flex; gap:9px; flex-wrap:wrap; }
   #pstat .poison { color:#c9a6ff; }
+  #wpnbox { left:max(12px,env(safe-area-inset-left)); top:calc(max(12px,env(safe-area-inset-top)) + 84px); padding:5px 10px; font-size:12px; display:flex; flex-direction:column; gap:1px; min-width:min(220px,50vw); z-index:5; }
+  #wpnbox b { font-size:13px; letter-spacing:.06em; } #wpnbox small { opacity:.7; font-size:10px; } #wpnbox .keys123 { color:var(--gold); opacity:.8; }
+  #skillname { left:50%; top:22%; transform:translate(-50%,-50%) scale(.9); font-size:26px; font-weight:800; letter-spacing:.18em; opacity:0; white-space:nowrap; z-index:6; }
+  #skillname.on { animation:skillflash 1.3s ease-out; }
+  @keyframes skillflash { 0% { opacity:0; transform:translate(-50%,-50%) scale(1.25); } 12% { opacity:1; transform:translate(-50%,-50%) scale(1); } 70% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-60%) scale(1); } }
   #obj { right:max(12px,env(safe-area-inset-right)); top:max(12px,env(safe-area-inset-top)); padding:8px 12px; max-width:min(330px,44vw); font-size:13px; line-height:1.5; z-index:5; }
   #obj .stage { color:var(--gold); font-size:12px; letter-spacing:.12em; }
   #obj small.wx { color:var(--cyan); opacity:.85; }
@@ -84,11 +89,11 @@
   #credit a { color:var(--cyan); }
   @media (hover:hover) and (pointer:fine) { #pad { display:none; } }
   @media (max-width:640px) {
-    #bmain { font-size:22px; letter-spacing:.25em; } #obj { font-size:12px; } #mini { width:100px; height:100px; top:calc(max(12px,env(safe-area-inset-top)) + 118px); } #credit { display:none; }
+    #bmain { font-size:22px; letter-spacing:.25em; } #obj { font-size:12px; } #mini { width:100px; height:100px; top:calc(max(12px,env(safe-area-inset-top)) + 146px); } #credit { display:none; }
     #topbtns { left:12px; transform:none; } #prompt { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 300px); }
-    #boss { left:12px; transform:none; width:calc(100vw - 136px); top:calc(max(12px,env(safe-area-inset-top)) + 118px); text-align:left; } #boss .name { font-size:12px; letter-spacing:.06em; }
+    #boss { left:12px; transform:none; width:calc(100vw - 136px); top:calc(max(12px,env(safe-area-inset-top)) + 150px); text-align:left; } #boss .name { font-size:12px; letter-spacing:.06em; }
     #toast { bottom:calc(max(12px,env(safe-area-inset-bottom)) + 44px); left:12px; right:auto; }
-    #pbox { width:calc(56vw - 16px); padding:6px 8px; } #obj { max-width:calc(44vw - 16px); padding:6px 8px; } #pstat { gap:6px; font-size:10px; }
+    #pbox { width:calc(56vw - 16px); padding:6px 8px; } #wpnbox { top:calc(max(12px,env(safe-area-inset-top)) + 74px); min-width:0; width:calc(56vw - 16px); font-size:11px; } #skillname { font-size:18px; top:30%; } #obj { max-width:calc(44vw - 16px); padding:6px 8px; } #pstat { gap:6px; font-size:10px; }
     #pad { grid-template-columns:repeat(3,52px); grid-auto-rows:52px; gap:7px; } #pad button { width:52px; height:52px; font-size:11px; } #pad button.big { height:118px; } #pad button.wide { width:auto; }
   }
   @media (prefers-reduced-motion:reduce) { #vignette, .fade { transition:none; } }
@@ -105,11 +110,13 @@
 <div id="grain"></div><div id="damage"></div><div id="poisonfx"></div><div id="vignette"></div>
 
 <div class="hud glass" id="pbox">
-  <div id="pname"><b id="pid">PLAYER</b><span>Lv.15</span></div>
+  <div id="pname"><b id="pid">PLAYER</b><span>LV 4</span></div>
   <div class="bar" id="hpbar"><i id="hpfill"></i></div>
   <div class="bar st"><i id="stfill"></i></div>
-  <div id="pstat"><span id="hptext">2530 / 2530</span><span><span data-i18n="hud.potion">藥水</span> <b id="cpot">5</b></span><span><span data-i18n="hud.heal">回復結晶</span> <b id="cheal">2</b></span><span><span data-i18n="hud.anti">解毒結晶</span> <b id="cant">3</b></span><span>Col <b id="ccol">2400</b></span><span id="pois" class="poison"></span></div>
+  <div id="pstat"><span id="hptext">1000 / 1000</span><span><span data-i18n="hud.heal">回復水晶</span> <b id="cheal">3</b></span><span><span data-i18n="hud.anti">解毒結晶</span> <b id="cant">3</b></span><span>Col <b id="ccol">2400</b></span><span id="pois" class="poison"></span></div>
 </div>
+<div class="hud glass" id="wpnbox"><b id="wname">—</b><span id="wskill"></span><small id="wsrc"></small><small class="keys123">1 · 2 · 3</small></div>
+<div class="hud" id="skillname"></div>
 <div class="hud glass" id="obj"><div class="stage" id="ostage">STAGE 1</div><div id="otext">—</div></div>
 <canvas id="mini" width="264" height="264"></canvas>
 <div class="hud" id="boss"><div class="name" id="bname"></div><div class="bars" id="bbars"></div><div id="btarget"></div></div>
@@ -122,7 +129,7 @@
 <div id="pad">
   <button type="button" id="b-lock" data-i18n="pad.lock">鎖定</button>
   <button type="button" id="b-anti" data-i18n="pad.anti">解毒</button>
-  <button type="button" id="b-pot" data-i18n="pad.pot">藥水</button>
+  <button type="button" id="b-wpn" data-i18n="pad.wpn">換武</button>
   <button type="button" id="b-switch" data-i18n="pad.switch">Switch</button>
   <button type="button" id="b-crys" data-i18n="pad.crys">結晶</button>
   <button type="button" class="big" id="b-atk" data-i18n-html="pad.atk">攻擊</button>
@@ -130,7 +137,7 @@
   <button type="button" id="b-parry" data-i18n="pad.parry">彈反</button>
   <button type="button" class="wide" id="b-dodge" data-i18n="pad.dodge">閃避</button>
 </div>
-<div id="topbtns"><button type="button" id="b-pause" data-i18n="btn.pause">暫停</button><button type="button" id="b-mute">音效 開</button><button type="button" id="b-lang" data-i18n="btn.lang">EN</button></div>
+<div id="topbtns"><button type="button" id="b-pause" data-i18n="btn.pause">暫停</button><button type="button" id="b-mute">音效 開</button><button type="button" id="b-view">第三人稱</button><button type="button" id="b-lang" data-i18n="btn.lang">EN</button></div>
 <div id="stick"><i></i></div>
 <div id="credit">SAO 100 Floors・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-003" target="_blank" rel="noopener">Floor 003 spec</a>・<a href="./walk.html" data-i18n="end.walk">自由漫遊模式</a></div>
 
