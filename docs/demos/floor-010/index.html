@@ -3,34 +3,56 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>第 010 層：和風竹林與武士之城 — 劇情主線 Demo（3D／2D）</title>
 <style>
-html,body{margin:0;height:100%;background:#101a12;color:#e8f0e4;font-family:"Microsoft JhengHei",system-ui,sans-serif;overflow:hidden;touch-action:none}
+/* hallmark: custom (washi paper, sumi ink, torii vermilion, bamboo) genre: playful/game HUD; signature: woodblock offset-shadow paper tags over the bamboo scene. critique: removed glass-dark panels, gradient bars/toast, yellow-bold-everywhere. waivers: HP three-stage colours stay per the-seed spec disclosed in-page; HUD word count exceeds marketing-page floor because it is a working game screen. */
+:root{
+--paper:#f4ecd9;--paper-2:#e7d9ba;--paper-dim:rgba(244,236,217,.94);
+--ink:#23281f;--ink-soft:#4c5344;--bamboo:#3f6b3a;--bamboo-deep:#27452a;
+--vermilion:#b03a24;--gold:#8a6a1c;--scene:#16241a;
+--font-display:"Noto Serif TC","Songti TC","PMingLiU",serif;
+--font-body:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+--shadow:4px 4px 0 rgba(20,26,18,.45);
+}
+html,body{margin:0;height:100%;background:var(--scene);color:var(--ink);font-family:var(--font-body);overflow:hidden;overflow-x:clip;touch-action:none}
 #gl{position:absolute;inset:0}#c{position:absolute;inset:0;width:100%;height:100%;display:none}
-.panel{box-sizing:border-box;position:absolute;background:rgba(10,20,12,.9);border:1px solid rgba(160,200,150,.4);border-radius:8px;padding:10px 13px;font-size:13px;line-height:1.6;z-index:3}
-#ui{top:10px;left:10px;max-width:360px}#obj{top:10px;right:10px;min-width:230px}
-#dlg{z-index:6;left:50%;transform:translateX(-50%);bottom:86px;width:min(620px,92vw);display:none}
-#bossbar{top:150px;left:50%;transform:translateX(-50%);width:min(560px,80vw);text-align:center;display:none}
-.bar{height:12px;background:#33150f;border:1px solid #a66;border-radius:3px;overflow:hidden;margin:3px 0}
-.bar>i{display:block;height:100%;background:linear-gradient(90deg,#e33,#f80)}
-#php{height:10px;background:#123;border:1px solid #6a9;border-radius:3px;overflow:hidden}#php>i{display:block;height:100%;background:#4d6}
-b{color:#ffe08a}button{margin:2px 3px 2px 0;padding:6px 11px;border-radius:4px;border:1px solid #56704f;background:#1e3320;color:#e8f0e4;cursor:pointer;font-size:13px}
-button:hover{background:#2c4a2e}button.active{background:#7a5a1b;border-color:#ffcf6a}
-#msg{color:#cfe8c0;min-height:1.5em}
+.panel{box-sizing:border-box;position:absolute;background:var(--paper-dim);border:1.5px solid var(--ink);border-radius:2px;box-shadow:var(--shadow);padding:10px 13px;font-size:13px;line-height:1.6;z-index:3}
+#ui{top:12px;left:12px;max-width:384px;border-top:6px solid var(--bamboo)}
+#ui>b:first-child{font-family:var(--font-display);font-size:17px;letter-spacing:.02em}
+#obj{top:12px;right:12px;min-width:230px;max-width:320px;border-left:6px solid var(--vermilion)}
+#obj>b{font-family:var(--font-display);font-size:15px}
+#dlg{z-index:6;left:50%;transform:translateX(-50%);bottom:86px;width:min(620px,92vw);display:none;border-top:6px solid var(--vermilion);padding:14px 18px}
+#dlgName{font-family:var(--font-display);font-size:16px}
+#dlgText{margin:6px 0 10px}
+#bossbar{top:10px;left:50%;transform:translateX(-50%);width:min(360px,40vw);padding:7px 12px 9px;font-size:12px;text-align:center;display:none;border-top:6px solid var(--vermilion)}
+#bossbar>b{font-family:var(--font-display);font-size:15px}
+.bar{height:8px;background:var(--paper-2);border:1px solid var(--ink);overflow:hidden;margin:3px 0}
+.bar>i{display:block;height:100%;background:var(--vermilion)}
+#php{height:10px;background:var(--paper-2);border:1px solid var(--ink);overflow:hidden}
+#php>i{display:block;height:100%;background:var(--bamboo)}
+b{color:var(--ink)}
+button{margin:2px 3px 2px 0;padding:6px 11px;border-radius:2px;border:1.5px solid var(--ink);background:var(--paper-2);color:var(--ink);cursor:pointer;font-size:13px;font-family:var(--font-body);transition:background-color .15s,color .15s}
+button:hover{background:var(--bamboo);color:var(--paper)}
+button.active{background:var(--vermilion);border-color:var(--ink);color:var(--paper)}
+button:focus-visible{outline:3px solid var(--vermilion);outline-offset:2px}
+#msg{color:var(--bamboo-deep);min-height:1.5em;margin:4px 0}
+.keys-help{color:var(--ink-soft);font-size:12px}
 #seedToast{position:absolute;top:18%;left:50%;transform:translateX(-50%);z-index:7;pointer-events:none;
- padding:8px 42px;font-size:15px;letter-spacing:.18em;color:#eafff2;text-align:center;opacity:0;transition:opacity .35s;
- background:linear-gradient(90deg,transparent,rgba(46,230,166,.28),rgba(255,255,255,.4),rgba(46,230,166,.28),transparent)}
+ padding:9px 34px;font-family:var(--font-display);font-size:16px;color:var(--ink);text-align:center;opacity:0;transition:opacity .35s;
+ background:var(--paper-dim);border-top:2px solid var(--vermilion);border-bottom:2px solid var(--vermilion);box-shadow:var(--shadow)}
 #seed-vfx-canvas{position:absolute;inset:0;z-index:8;pointer-events:none}
-#seedState{color:#9fd8bb;font-size:11px}
+#seedState{color:var(--ink-soft);font-size:11px}
+#fps{color:var(--ink-soft);font-size:11px}
 @keyframes hpPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.9)}}
 #php.low>i{animation:hpPulse .8s infinite}
-@media(prefers-reduced-motion:reduce){#php.low>i{animation:none}#seedToast{transition:none}}
-#info{bottom:8px;left:10px;font-size:11px;max-width:min(680px,60vw);max-height:26vh;overflow:auto}
+@media(prefers-reduced-motion:reduce){#php.low>i{animation:none}#seedToast{transition:none}button{transition:none}}
+#info{bottom:10px;left:12px;font-size:11px;max-width:min(680px,60vw);max-height:26vh;overflow:auto}
+#info b{color:var(--vermilion)}
 #touch{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;padding:12px;z-index:4;pointer-events:none}
-#joy{width:110px;height:110px;border-radius:50%;border:2px solid #8a8;background:rgba(20,40,20,.4);position:relative;pointer-events:auto}
-#stick{width:46px;height:46px;border-radius:50%;background:rgba(220,255,200,.55);position:absolute;left:32px;top:32px}
+#joy{width:110px;height:110px;border-radius:50%;border:2px solid var(--ink);background:rgba(244,236,217,.35);position:relative;pointer-events:auto}
+#stick{width:46px;height:46px;border-radius:50%;background:var(--bamboo);border:2px solid var(--ink);position:absolute;left:32px;top:32px}
 #tbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;pointer-events:auto}
-#tbtns button{padding:14px 10px;border-radius:50%;width:64px;height:64px}
+#tbtns button{padding:14px 10px;border-radius:50%;width:64px;height:64px;background:rgba(244,236,217,.88)}
 @media(pointer:coarse){#touch{display:flex}}
-@media(max-width:760px){#touch{display:flex;padding:8px}#joy{width:92px;height:92px}#stick{left:26px;top:26px}#tbtns button{width:54px;height:54px;padding:8px 4px;font-size:12px}#ui{max-width:47vw;font-size:11px;line-height:1.45;padding:6px 8px}#obj{display:block;top:10px;right:10px;min-width:0;width:45vw;font-size:11px;line-height:1.45;padding:6px 8px}#ui button{padding:4px 6px;font-size:11px}#msg{min-height:0}#fps,#seedState,.keys-help,.hide-m{display:none}#info{max-width:92vw;max-height:42vh;z-index:5}#bossbar{top:auto;bottom:210px;width:86vw}#dlg{bottom:132px}}
+@media(max-width:760px){#touch{display:flex;padding:8px}#joy{width:92px;height:92px}#stick{left:26px;top:26px}#tbtns button{width:54px;height:54px;padding:8px 4px;font-size:12px}#ui{max-width:47vw;font-size:11px;line-height:1.45;padding:6px 8px}#ui>b:first-child{font-size:13px}#obj{display:block;top:12px;right:12px;min-width:0;width:45vw;font-size:11px;line-height:1.45;padding:6px 8px}#ui button{padding:4px 6px;font-size:11px}#msg{min-height:0}#fps,#seedState,.keys-help,.hide-m{display:none}#info{max-width:92vw;max-height:42vh;z-index:5}#bossbar{top:auto;bottom:196px;width:72vw}#dlg{bottom:132px}}
 </style></head><body>
 <div id="gl"></div><canvas id="c"></canvas>
 <div class="panel" id="ui"><b>第 010 層・和風竹林與武士之城</b><span class="hide-m">《靜與鋒》劇情主線</span>（<span id="modeLabel">3D</span>）<br>
@@ -233,7 +255,7 @@ function startBoss(){const b=S.boss;b.active=true;b.state='idle';b.t=3;
  msg('演武場。一文字背對你緩慢收刀，轉身、行一禮、按住刀柄。竹葉聲停了一拍——3 秒整隊。');beep(440,.3)}
 $('restart').onclick=()=>location.reload();
 $('supplyBtn').onclick=()=>act('KeyF');supplyLabel();
-let infoOpen=innerWidth>760&&!matchMedia('(pointer:coarse)').matches;
+let infoOpen=false;
 function applyInfo(){$('info').style.display=infoOpen?'block':'none';$('infoBtn').textContent=infoOpen?'說明 ▾':'說明 ▸'}
 $('infoBtn').onclick=()=>{infoOpen=!infoOpen;applyInfo()};applyInfo();
 </script>
