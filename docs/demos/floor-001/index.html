@@ -553,12 +553,14 @@
       font-weight: 600;
       color: #f8fafc;
       letter-spacing: 0.04em;
+      white-space: nowrap;
     }
     .sao-hp-lv {
       font-size: 10.5px;
       font-weight: 700;
       color: #fde68a;
       letter-spacing: 0.08em;
+      white-space: nowrap;
     }
 
     /* Compact Canon Floating Status Sub-Strip (Safe Area Diamond + Equipped Blade) */
@@ -581,6 +583,7 @@
       border-left: 2px solid var(--emerald);
       clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
       color: #a7f3d0;
+      white-space: nowrap;
       backdrop-filter: blur(8px);
       transition: border-color 0.3s, color 0.3s;
     }
@@ -603,6 +606,7 @@
       font-size: 9.5px;
       letter-spacing: 0.08em;
       color: #f1f5f9;
+      white-space: nowrap;
       text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
       opacity: 0.88;
     }
@@ -1153,7 +1157,7 @@
   </div>
 
   <script type="module">
-    import { Floor001TownWorld } from './town-world.js?v=18';
+    import { Floor001TownWorld } from './town-world.js?v=23';
     import { runCanonLinkStart } from './link-start-sequence.js?v=14';
     import { initSaoVfx } from '../../sao-vfx.js?v=4';
 

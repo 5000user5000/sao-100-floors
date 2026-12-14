@@ -1,0 +1,175 @@
+# 第 49 層全感官環境規格（Floor 49 Sensory Environment Spec）
+# 光照基準（全層統一）：人工天穹光源 180 分鐘循環——長昏前 55 分／正照 35 分／長昏後 55 分／全夜 35 分
+# 本層的地理鐵律：同一個循環裡，脊線曬得到四段光的全部，谷底只有 35 分鐘見得到直射光。
+# 造成這件事的主因是地形：480 m 深的兩側崖壁，加上光盤在本層這個窄直徑上的低入射角。
+# 貫穿天穹的四根鉚接巨柱與夜梁斜撐再往上疊一層——「夜梁下」因此是全層最黑的區段，但不是全谷變暗的原因。
+floor: 49
+zone_id: "floor-049-myujen-duskway"
+zone_name: "邁延本城脊線與長昏谷暗夜交易道"
+human_curator: "@dimon-kee"
+ai_assisted: true
+ai_role: "AI 協助建立三段氣候帶參數、180 分鐘光照循環與五感規格，並核對 STRATA_BIBLE Act V 與 progression-curve act 5，經層主人工審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 94.2
+  air_density_kg_m3: 1.12
+
+climate:
+  base_temp_c:
+    day: 19.5
+    night: 9.0
+  humidity_percent: 52
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [1.0, 9.5]
+    gust_character: "脊上與谷底是兩種風。脊線終日有穩定的西風掠過梯丘，吹得亞麻花海像水波，風聲扁而連續；谷底則幾乎無風，只有正照結束後的前半小時，脊上被曬暖的空氣沿西崖沉下來，形成一陣由上往下灌的冷降風——商隊管那陣風叫『收秤風』，因為它來的時候市集剛好收攤，而它會吹熄沒有護罩的燈"
+  weather_cycle:
+    - state: "clear_ridge_dusk"
+      probability: 0.58
+    - state: "valley_cold_pool_mist"
+      probability: 0.22
+    - state: "high_cloud_dimming"
+      probability: 0.14
+    - state: "drizzle"
+      probability: 0.06
+  vertical_bands:
+    - band: "ridge_crest"
+      name_zh: "邁延脊線（主城與梯丘）"
+      elevation_m_above_valley: 480
+      temp_c_range: [12.0, 22.0]
+      humidity_percent: 44
+      note: "全層唯一曬得到完整四段光的地方。長昏兩段的斜射暖光是它的主調，Act V 的黃金暮色基調在本層由脊線承擔；但它同樣有 35 分鐘的正照與 35 分鐘的夜，溫度低點落在全夜"
+    - band: "mid_slope"
+      name_zh: "北坡半腰（燈籍驛）"
+      elevation_m_above_valley: 190
+      temp_c_range: [11.0, 18.0]
+      humidity_percent: 55
+      note: "日照與陰影的交界帶，正照前後各有約 20 分鐘的掠射光；滑輪吊籠的鏈條聲在此處傳得最遠"
+    - band: "valley_floor"
+      name_zh: "長昏谷底（暗夜交易道、白燈窪）"
+      elevation_m_above_valley: 0
+      temp_c_range: [7.0, 16.0]
+      humidity_percent: 63
+      note: "冷空氣沉積帶，全夜時段近地面常有及膝薄霧；巨柱柱面因熱容大而長年偏冷，貼近時能感覺到金屬吸走體溫"
+
+lighting:
+  sky_dome_ceiling_height_m: 360
+  sky_dome_ceiling_datum: "自脊線量測。自谷底量測則約 840 m——四根巨柱走的是後面這個尺度，它們從谷底升起並貫穿天穹"
+  sunlight_kelvin_noon: 5200
+  sunset_kelvin: 2500
+  night_ambient_source: "人工星幕的冷白微光，照度極低；脊上是旅店與茶屋的暖黃窗光，谷底則是一串緩慢移動的提燈——琥珀、靛、青、緋各自成色，以及白燈窪那一片不染色的清光"
+  steel_castle_visibility: "約 35%。四根直徑 46 m 的鉚接巨柱從谷底升起、貫穿天穹替第 50 層分擔載重，柱間在離谷底 300 m 處橫著寬 28 m 的夜梁斜撐，是全層最直白的鋼鐵錨點。從脊上看是低頭看見夜梁、抬頭看見柱子沒入天穹光霧——但本地人經過時不抬頭，對他們那是自家的樑，不是奇觀。脊上的穹頂市集由十二根鉚接鋼肋撐起染色玻璃天頂，正照時在地面鋪出彩色光斑；走到樓層外緣可見鋼鐵護欄、外掛桁架與下方雲海"
+  solar_cycle_180min:
+    - phase: "long_dusk_first"
+      name_zh: "長昏（前）"
+      duration_min: 55
+      kelvin_range: [2500, 3200]
+      ridge_temp_c_range: [17.0, 21.0]
+      valley_temp_c_range: [11.0, 14.0]
+      valley_visibility_m: 40
+      note: "光盤低角度從西側斜照，脊線與梯丘泡在橙金色裡，谷底只有崖壁反射光。商隊主要通行時段；燈籍濾片的顏色在此時段最可讀，因為背景夠暗又不全黑"
+    - phase: "direct_noon"
+      name_zh: "正照"
+      duration_min: 35
+      kelvin_range: [5000, 5300]
+      ridge_temp_c_range: [20.0, 22.0]
+      valley_temp_c_range: [14.0, 16.0]
+      valley_visibility_m: 600
+      note: "光盤升到足以越過崖緣的角度，直射光第一次落到谷底。全層唯一能驗貨、點數、換片、重封蠟的窗口——也是燈色最無用的 35 分鐘，因為強光下所有濾片都偏白。穹頂市集只在這段時間開秤"
+    - phase: "long_dusk_second"
+      name_zh: "長昏（後）"
+      duration_min: 55
+      kelvin_range: [3200, 2500]
+      ridge_temp_c_range: [16.0, 20.0]
+      valley_temp_c_range: [10.0, 13.0]
+      valley_visibility_m: 35
+      note: "影子從西崖爬回谷底，收秤風在此時段前半小時灌下。退片與追債都挑這個時段辦，因為脊上看不清谷裡發生什麼事"
+    - phase: "full_night"
+      name_zh: "全夜"
+      duration_min: 35
+      kelvin_range: [5400, 5800]
+      ridge_temp_c_range: [12.0, 15.0]
+      valley_temp_c_range: [7.0, 9.0]
+      valley_visibility_m: 8
+      note: "人工星幕亮起，色溫冷但照度極低——它照不亮任何東西，只讓輪廓浮出來。夜梁下伸手不見五指，近地面起薄霧。吹燈鼬最活躍；無燈挑夫的挑貨工錢在此時段翻倍；舊燈窖的入口只在此時段打得開"
+
+sensory_details:
+  olfactory_scents:
+    - source: "邁延梯丘燈油亞麻田"
+      intensity: 0.55
+      note: "亞麻籽被曬出的青草與堅果混合的油氣，暖而鈍；花期時另有一層極淡的灰紫色花香，風一轉就散"
+    - source: "脊上榨油坊"
+      intensity: 0.6
+      note: "蒸煮亞麻籽的濕熱油氣，從屋頂木百葉冒出來，是脊線唯一一團暖霧；排氣口下站久了衣服會沾上那股味，谷裡的人聞得出誰在脊上烘過衣服"
+    - source: "穹頂市集（正照時段）"
+      intensity: 0.7
+      note: "淬火鋼材上的防鏽封蠟（亞麻籽油混蜂蠟）、秘銀箱的木屑、染色晶核研磨的粉塵，壓在裴妮茶屋飄出的焙茶味底下；收秤後半小時內，整個穹頂只剩下熱玻璃散熱的氣味"
+    - source: "暗夜交易道谷底"
+      intensity: 0.5
+      note: "燈油燃燒的溫熱油煙是這條路的氣味主調，一盞一盞連成線；底下壓著冷石、濕苔與鈍甲獸糞的土腥味。走進巨柱陰影時油煙散去，只剩金屬與冷水氣"
+    - source: "白燈窪"
+      intensity: 0.4
+      note: "沒有染色濾片就沒有彩光，也沒有脊上那股封蠟味；只有清燈油、煮穀物的淡甜，以及遮光布被反覆淋濕又曬乾的布料味"
+  tactile_surfaces:
+    - material: "脊線花磚街道"
+      friction: 0.71
+      temperature_feel: "長昏兩段維持在手心溫度左右，正照時微燙，全夜轉涼得很快"
+      footstep_feedback: "乾爽清脆，腳步聲沿著只有 300 m 寬的脊線向兩側散開，不回音"
+    - material: "暗夜交易道夯土路面"
+      friction: 0.66
+      temperature_feel: "長年照不到直射光，踩上去是沉穩的涼；正照後約一小時內表層微溫，其餘時間一致偏冷"
+      footstep_feedback: "紮實低沉，幾乎不響——這也是吹燈鼬能貼到隊伍邊上的原因；路肩的碎石帶則一踩就嘩啦作響，商隊故意不去踩平它，當作警報線"
+    - material: "鉚接巨柱柱面"
+      friction: 0.58
+      temperature_feel: "明顯冷於環境氣溫，貼手三秒就能感覺到熱被吸走；鉚釘頭的弧面比柱身更冷"
+      footstep_feedback: "柱腳基座是鋼板，踏上去有悶而短的金屬共振，聲音順著柱身往上跑，聽起來像頭頂很遠的地方有人回答"
+    - material: "西崖碎鏡坡"
+      friction: 0.34
+      temperature_feel: "歷年換下的碎晶核在長昏中偏涼，正照時段表層迅速升溫並開始反光刺眼"
+      footstep_feedback: "每一步都滑、都碎、都響，碎晶相互摩擦的高頻聲能傳出三百公尺——想無聲接近鏡柱基座，只有等收秤風蓋聲、走舊搬運道，或正面打穿"
+    - material: "燈籍濾片邊緣"
+      friction: 0.9
+      temperature_feel: "玻璃質地，入手微涼；在全黑中這是唯一需要用指腹分辨的觸感介面"
+      footstep_feedback: "不適用；刻緣為 1～4 道，拇指滑過時以缺口數判讀擔保人，須在觸手可及的距離內完成，刻口邊緣鋒利，長年經手者的指腹會留下細口"
+  soundscape_layers:
+    ambient_bed: "脊上是風掠過亞麻梯田的連續扁平沙沙聲；谷底幾乎無風，底噪只剩巨柱在溫差下極緩慢的金屬伸縮聲，低到像是這座城在呼吸"
+    midground_events:
+      - "穹頂市集的開秤鐘與收秤鐘，各一聲，分別標記正照的開始與結束，全層都聽得見"
+      - "燈籍驛滑輪吊籠的鏈條聲——谷裡的人一聽見就知道有人要換片，或有人要被退片"
+      - "商隊把提燈擱上計程石柱凹槽時的輕碰聲，一路向西傳遞，像一串報平安的摩斯訊號"
+      - "燈蛾撲上燈罩的細密碰撞聲，以及吹燈鼬撞倒提燈後短暫的死寂——那半秒的安靜是谷底最危險的聲音"
+      - "磨晶鋪的高頻研磨聲，從正照一直磨到全夜，是脊上唯一不按鐘點休息的聲音"
+    spatial_acoustics: "脊線開闊、聲音衰減快、方向清晰；谷底則被兩側崖壁與巨柱切成多重反射面，聲音會沿柱身與崖壁折返，來源方位普遍被誤判——這層的老挑夫不靠聽聲辨位，靠數步子"
+
+# 玩法連動參數（與 README 的燈籍制度、boss.md 的訊號污染機制共用同一套數字）
+gameplay_modifiers:
+  lantern_state:
+    description: "提燈是本層的通訊、身分與安全三合一介面，其狀態直接驅動怪物 AI 與 NPC 定價"
+    states:
+      - state: "coloured_lit"
+        note: "有濾片且點亮：可被 NPC 按脊價收貨；吸引燈蛾；桁架蛛不主動攻擊（牠們在等燈蛾）"
+      - state: "white_lit"
+        note: "無濾片且點亮：仍可通行與照明，但脊上店家一律不供貨（供貨給無擔保的燈會記在店家自己的刻緣上，連三筆店家跟著被退片；唯一例外是店家全額自行吸收損失且從不申報呆帳，紀錄上便沒有那一筆），收貨價為脊價的三成"
+      - state: "dark"
+        note: "熄燈：不吸引燈蛾，吹燈鼬失去目標；桁架蛛改以震動與聲響判位，靜止不動的隊伍不會被攻擊，移動中的會。代價是移動速度下降、無法閱讀濾片刻緣以外的任何資訊，且全夜時段索敵距離降至 8 m"
+  glare_blindness:
+    max_stacks: 4
+    gain: "正照時段或曦喚者鏡列展開後，面向強光源每 6 秒 +1 層；戴護目晶片則每 18 秒 +1 層；持有『初片』則每 24 秒 +1 層（兩者不疊加，取較優者）"
+    decay: "背向光源或退入巨柱陰影後每 4 秒 -1 層"
+    effects:
+      - stacks: "1-2"
+        note: "視野邊緣泛白，燈籍濾片的顏色開始難以分辨"
+      - stacks: "3"
+        note: "劍技前搖的視覺判讀明顯變鈍，隊伍紀律線是三層就必須換手"
+      - stacks: 4
+        note: "完全無法以視覺辨色與讀前搖，必須改用口令與拍擊協調；不直接致死，但在 Boss 戰中等於失去指揮鏈"
+  night_navigation:
+    detection_range_m: 8
+    stamina_drain_modifier: 0.15
+    note: "僅全夜時段、谷底、熄燈狀態生效；雇用無燈挑夫嚮導可抵銷此懲罰（他們數步子，一步 0.73 m，自計程石柱起算——石柱每 400 m 一根，自東端貨運坡道向西編號 1 至 8）"
+  credit_hooks:
+    - "濾片顏色決定 NPC 收貨價與補給供應，不是裝飾品（琥珀＝淬火鋼材、靛＝秘銀與晶核、青＝糧油與料理、緋＝情報與文書）"
+    - "刻緣 1～4 道對應擔保人，全黑中以拇指判讀，是本層唯一的觸覺資訊介面；刻緣編號同時是脊上商會聯盟的成員編號，破價者的刻緣會被其他家拒認"
+    - "退片為公開儀式，在長昏（後）時段於燈籍所門前執行，當日名單寫在門口木板上"
+    - "光照循環（180 分鐘）與信用結算週期（驗貨季，約六十個循環）是兩回事：退片、復片與擔保條款重談都按驗貨季計"

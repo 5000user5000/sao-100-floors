@@ -116,9 +116,9 @@ Boss 房是圓形樹冠競技場：地面由八塊扇形木質平台拼成，平
     "states": ["idle_scan", "telegraph", "active", "recovery", "warp_platforms", "gourd_broken_enrage", "stagger_slippery", "defeated"],
     "transitions": [
       { "from": "idle_scan", "to": "telegraph", "when": "aggro_target_in_range" },
-      { "from": "telegraph", "to": "active", "when": "pre_motion_elapsed" },
+      { "from": "telegraph", "to": "active", "when": "pre_motion_ms_elapsed" },
       { "from": "active", "to": "recovery", "when": "hits_resolved" },
-      { "from": "recovery", "to": "idle_scan", "when": "post_motion_elapsed" },
+      { "from": "recovery", "to": "idle_scan", "when": "post_motion_delay_ms_elapsed" },
       { "from": "idle_scan", "to": "warp_platforms", "when": "warp_timer_expired", "telegraph_ms": 3000 },
       { "from": "idle_scan", "to": "gourd_broken_enrage", "when": "gourd_hp_zero_or_hp_below_15pct" },
       { "from": "gourd_broken_enrage", "to": "stagger_slippery", "when": "on_slippery_platform", "note": "突刺傷害加成窗口" }
@@ -157,3 +157,5 @@ Boss 房是圓形樹冠競技場：地面由八塊扇形木質平台拼成，平
 
 - 熟練度：完整施放命中 +1～+3，滿值 1000（CORE_MECHANICS_SPEC）。
 - Switch 窗口總則：Boss 每招 recovery ≥800 ms，輸出組在此進場；報時員倒數與 warp_telegraph_ms 3000 同步音效提示（見 audio.md）。
+
+> **名稱註明**：守層 Boss「巴魯加（Baruga）」與第 16 層 NPC「巴魯」無關，形近易混，傳聞/情報引用請以全名與樓層區分【原創註明】。幀欄位統一 ms 命名（pre_motion_ms／post_motion_delay_ms），狀態機觸發條件同步為 pre_motion_ms_elapsed／post_motion_delay_ms_elapsed。

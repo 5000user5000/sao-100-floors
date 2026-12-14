@@ -11,6 +11,19 @@
 
 ---
 
+## 🎮 不只文檔，現在就能玩！3 大實機可玩入口 & 樓主開發入口
+
+本計畫採用 **Data-Driven（資料驅動遊戲）** 架構：倉庫內的樓層檔案是引擎可直接解析的結構化關卡資料庫（`environment.yaml` / `map.yaml` / `frame-data.json` / NPC 作息與任務旗標），並已有 **3 個真實可執行的遊戲與引擎原型**：
+
+| 實機入口 | 說明 | 立刻體驗 / 原始碼 |
+| :--- | :--- | :--- |
+| **🏰 第 1 層 3D 實機世界＋Boss 戰** | 免安裝瀏覽器 Three.js + PBR + HDRI 實機遊玩：起點之鎮探索、拔劍彈反、AI 隊友 `Switch!` 對戰伊爾方 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/)** · [`docs/demos/floor-001/`](./docs/demos/floor-001/) |
+| **☁️ 第 80 層 3D 灰盒實機 Demo** | 社群樓主 `@jeffery0103` 打造的雲層穿破點 3D 互動探索場景 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)** · [`docs/demos/floor-080/`](./docs/demos/floor-080/) |
+| **⚡ Link Start 文字潛行遊戲引擎** | 「引擎算世界狀態、模型只負責敘事」Python 原型，直接載入已點亮 30+ 層真實氣候/NPC/旗標開玩與 `--audit` 健檢 | **[📂 查看引擎與試玩教學](./prototypes/link-start/README.md)** |
+| **🛠️ 認領樓層＆共用 3D 資產庫** | 想開發你的專屬樓層？一鍵認領＋零門檻取用全站共用 3D 角色/武器/PBR 貼圖與公告總入口 | **[⚔️ 認領樓層](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[🎨 3D 資產庫](./assets/README.md)** · **[📢 開發者公告 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+
+---
+
 ## 🎬 10 秒 Boss 戰概念預告（Floor 1 → 74 → 75 → 100）
 
 <p align="center">
@@ -47,7 +60,7 @@
 
 ## 🏛️ 百層統一設計聖經（開發前必讀依據！）
 
-100 層世界最難的不是技術，而是**「每層獨一無二，合起來又是同一座艾恩葛朗特」**。本倉庫已建立四份核心依據，確保全球玩家與 AI 協作不跑偏、不崩壞：
+100 層世界最難的不是技術，而是 <strong>「每層獨一無二，合起來又是同一座艾恩葛朗特」</strong>。本倉庫已建立六份核心依據，確保全球玩家與 AI 協作不跑偏、不崩壞：
 
 | 權威依據文件 | 解決什麼難題 |
 | :--- | :--- |
@@ -55,9 +68,8 @@
 | [**📈 全塔數值、公式與核心機制（CORE_MECHANICS_SPEC.md & progression-curve.yaml）**](./systems/CORE_MECHANICS_SPEC.md) | 統一 EXP／STR-AGI 雙屬性／HP 曲線（對標原著 Lv.75 ≈ 14,600 HP）、劍技幀數據、5 類 NPC、戰爭迷霧地圖與 F01–F100 礦材經濟階梯 |
 | [**🧵 跨層伏筆與接力長線（CROSS_FLOOR_THREADS.md）**](./lore/CROSS_FLOOR_THREADS.md) | 像美劇編劇室一樣維護共享長線（名劍、商隊、76–100 層未完名冊），讓 100 層織成一張活網 |
 | [**✍️ 劇情頂級工藝標準 & 優勝演進制（NARRATIVE_CRAFT_STANDARD.md）**](./lore/NARRATIVE_CRAFT_STANDARD.md) | 用最新 Multi-Agent 敘事技術打磨劇本；設六維 100 分量表與 **`[Upgrade Challenge]` 品質覆寫機制**，寫得不夠好就會被更強版本演進替換！ |
-
 | [**🎨 全塔統一 3D 美術風格與寫實 PBR 聖經（ART_DIRECTION_BIBLE.md）**](./ART_DIRECTION_BIBLE.md) | 鎖死「日系半寫實電影級 3D（環境 100% 寫實 PBR × 角色日系半寫實）」、1m 統一尺規與 AI 3D 畫風鎖定詞，杜絕百層畫風割裂 |
-| [**🛠️ 2026–2027 頂級 Web 3D 技術與特效手冊（TECH_STACK_AND_ENGINE_MANUAL.md）**](./TECH_STACK_AND_ENGINE_MANUAL.md) | 給開源開發者與 AI 代理的實戰聖經：Three.js WebGPU + TSL + Rapier3D (Rust/WASM) + Tripo3D 綁骨、100 層單殼串流與 12 大 SAO 頂級特效 |
+| [**🛠️ 2026–2027 頂級 Web 3D 技術與特效手冊（TECH_STACK_AND_ENGINE_MANUAL.md）**](./TECH_STACK_AND_ENGINE_MANUAL.md) | 給開源開發者與 AI 代理的實戰聖經：Three.js WebGPU + TSL + Rapier3D、第 41 層電影級 Contact AO 接觸陰影、100 層單殼串流與全服共用 LINK START 登入模組 |
 
 ---
 

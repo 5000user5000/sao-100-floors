@@ -12,21 +12,32 @@ base_pages_url: "https://waterdolphinkiller.github.io/sao-100-floors"
 optimization_pipeline: "gltf-transform (1024px WebP PBR + UV-locked simplify + EXT_meshopt_compression)"
 
 shared_engine_modules:
+  - id: shared_link_start_login
+    path: "docs/shared/link-start-login.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-login.js"
+    demo_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html"
+    license: "MIT"
+    description: "Zero-dependency plug-and-play SAO Account Login & LINK START Full-Dive overlay (5-sense calibration, NerveGear login glass panel with auto or custom player ID, rainbow optical tunnel, and customizable floor reveal). Reusable across Floors 001-100 in 3 lines of JS."
+  - id: aincrad_lighting
+    path: "docs/demos/floor-001/aincrad-lighting.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/aincrad-lighting.js"
+    license: "MIT"
+    description: "Lightweight WebGL2 4x MSAA Depth-Aware Contact AO + quarter-res linear Bloom + 4-mood SAO anime cinema color grading pipeline."
+  - id: env_model_loader
+    path: "docs/demos/floor-001/env-model-loader.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/env-model-loader.js"
+    license: "MIT"
+    description: "Cached Meshopt architectural & prop .glb loader with automatic meter grounding, shared geometry cloning, and world-space ground-contact weathering injection."
   - id: glb_rig_loader
     path: "docs/demos/floor-001/glb-rig-loader.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/glb-rig-loader.js"
     license: "MIT"
-    description: "Smart GLB loader with MeshoptDecoder + GPU 9-bone procedural auto-skinning (converts static A-pose humanoid .glb into animated SkinnedMesh with RightHandSocket & BackSocket)."
+    description: "Smart GLB loader with MeshoptDecoder + GPU 11-bone biomechanical auto-skinning (real knee joints, foot-locked human gait, RightHandSocket & BackSocket)."
   - id: sao_vfx
     path: "docs/sao-vfx.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/sao-vfx.js"
     license: "MIT"
     description: "Signature SAO optical VFX: Polygon Shatter click bursts, Aincrad Double-Diamond Color Cursor, and horizontal light-beam system toast."
-  - id: link_start_sequence
-    path: "docs/demos/floor-001/link-start-sequence.js"
-    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/link-start-sequence.js"
-    license: "MIT"
-    description: "Canon Episode 1 Pure-White Optical Void 'LINK START!' 3D sequence (5-sense calibration, NerveGear login glass panel, hyper-dive warp + automatic 2D Canvas fallback)."
 
 characters_and_monsters:
   - id: player_swordsman
@@ -119,6 +130,86 @@ weapons:
     floors_usable: ["001", "010", "boss-reference"]
 
 floor_environments:
+  - id: env_black_iron_palace
+    name: "哥德式黑鐵宮（Black Iron Palace — 玫瑰花窗＋穹頂尖塔）"
+    path: "docs/demos/floor-001/models/env/env_black_iron_palace.glb"
+    relative_from_demo: "../floor-001/models/env/env_black_iron_palace.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001"]
+  - id: env_south_gatehouse
+    name: "雙圓塔紅頂中世紀南城門樓（Medieval Twin-Tower Gatehouse）"
+    path: "docs/demos/floor-001/models/env/env_south_gatehouse.glb"
+    relative_from_demo: "../floor-001/models/env/env_south_gatehouse.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_tudor_shop_red
+    name: "紅瓦都鐸半木商店屋 A（Tudor Half-Timbered Shop）"
+    path: "docs/demos/floor-001/models/env/env_tudor_shop_red.glb"
+    relative_from_demo: "../floor-001/models/env/env_tudor_shop_red.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_tudor_tavern_blue
+    name: "藍石板瓦三層八角都鐸酒館 B（Octagonal Tudor Tavern）"
+    path: "docs/demos/floor-001/models/env/env_tudor_tavern_blue.glb"
+    relative_from_demo: "../floor-001/models/env/env_tudor_tavern_blue.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_clocktower
+    name: "中世紀歐式石造大鐘樓（Town Clocktower）"
+    path: "docs/demos/floor-001/models/env/env_clocktower.glb"
+    relative_from_demo: "../floor-001/models/env/env_clocktower.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_labyrinth_tower
+    name: "哥德多層石造迷宮之塔（Labyrinth Citadel Tower）"
+    path: "docs/demos/floor-001/models/env/env_labyrinth_tower.glb"
+    relative_from_demo: "../floor-001/models/env/env_labyrinth_tower.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_fountain
+    name: "巴洛克三層獅鷲雕花噴水池（Griffin Marble Fountain）"
+    path: "docs/demos/floor-001/models/env/env_fountain.glb"
+    relative_from_demo: "../floor-001/models/env/env_fountain.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_gothic_brazier
+    name: "哥德雕花鍛鐵火盆（Gothic Forged-Iron Brazier）"
+    path: "docs/demos/floor-001/models/env/env_gothic_brazier.glb"
+    relative_from_demo: "../floor-001/models/env/env_gothic_brazier.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-099"]
+  - id: env_bench_planter
+    name: "鍛鐵捲花橡木長椅＋雕刻石花槽（Plaza Bench & Flower Planter）"
+    path: "docs/demos/floor-001/models/env/env_bench_planter.glb"
+    relative_from_demo: "../floor-001/models/env/env_bench_planter.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_market_cart
+    name: "藍白條紋麵包／雜貨市集推車（Striped Market Cart Stall）"
+    path: "docs/demos/floor-001/models/env/env_market_cart.glb"
+    relative_from_demo: "../floor-001/models/env/env_market_cart.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_blacksmith_stall
+    name: "紅棚鐵匠鍛造與武器攤（Blacksmith Armory Stall）"
+    path: "docs/demos/floor-001/models/env/env_blacksmith_stall.glb"
+    relative_from_demo: "../floor-001/models/env/env_blacksmith_stall.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: npc_argo
+    name: "情報販「老鼠」阿爾戈（Argo the Rat — Information Broker NPC）"
+    path: "docs/demos/floor-001/models/npc_argo.glb"
+    relative_from_demo: "../floor-001/models/npc_argo.glb"
+    target_height_m: 1.58
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: npc_blacksmith
+    name: "城鎮鐵匠大叔 NPC（Town Blacksmith NPC）"
+    path: "docs/demos/floor-001/models/npc_blacksmith.glb"
+    relative_from_demo: "../floor-001/models/npc_blacksmith.glb"
+    target_height_m: 1.78
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
   - id: floor_080_greybox
     name: "第 80 層雲層穿破點 3D 灰盒地形與建築（Floor 080 Greybox）"
     path: "docs/demos/floor-080/floor-080-greybox.glb"

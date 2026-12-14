@@ -48,3 +48,20 @@ persona:
       price_col: 1200
       note: "依時效與誤差範圍浮動；本計畫原創物價"
 ```
+
+## 深化：作息與知識邊界（原創）
+```yaml
+daily_routine:
+  evaluation: package_stack
+  packages:
+    - {id: quest_override, priority: 100, activity: quest_dialogue}
+    - {id: sleep, priority: 80, schedule: {start: "23:00", duration_min: 420}}
+    - {id: work, priority: 60, schedule: {start: "08:00", duration_min: 600}, service_window: {open: "08:00", close: "18:00"}}
+    - {id: evening_social, priority: 40, gossip_window: true}
+    - {id: fallback, priority: 0}
+knowledge_boundary:
+  knows_well: ["鹽原商路/水脈圖行情"]
+  heard_of: [{scope: adjacent_floors, topics: ["雲帆商隊上下層行情"], confidence_cap: 0.7}]
+  unaware: [real_world, game_mechanics, other_floor_boss_mechanics, future_events]
+rumor_propagation: {confidence_decay_per_hop: 0.9, cross_floor_delay_days: {adjacent: 1}, stop_below_confidence: 0.2}
+```

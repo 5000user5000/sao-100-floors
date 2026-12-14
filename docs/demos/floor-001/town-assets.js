@@ -491,16 +491,45 @@ export function createTownPBRMaterials(windTimeUniform) {
   });
 
   const contactShadowMat = createContactShadowMaterial();
-  // Reflective Physical Medieval Casement Window Glass (catches live sky & warm sunlit envMap!)
+  // Reflective Physical Medieval Casement Window Glass (catches live sky + warm amber interior glow at dusk/dawn!)
   const windowGlassMat = new THREE.MeshPhysicalMaterial({
     color: 0x263a52,
-    emissive: new THREE.Color(0x5a4222),
-    emissiveIntensity: 0.24,
+    emissive: new THREE.Color(0xffb454),
+    emissiveIntensity: 0.22,
     roughness: 0.09,
     metalness: 0.18,
     clearcoat: 1.0,
     clearcoatRoughness: 0.06
   });
+
+  // Shared Warm Lantern Glass Material (triggers soft golden halo in aincrad-lighting.js linear bloom!)
+  const warmLanternMat = new THREE.MeshStandardMaterial({
+    color: 0xfff3d4,
+    emissive: new THREE.Color(0xffc05c),
+    emissiveIntensity: 1.15,
+    roughness: 0.2,
+    metalness: 0.05
+  });
+
+  // Procedural Striped European Market Awning Textures (crimson/ivory & sapphire/ivory)
+  function makeAwningTex(stripeHex) {
+    const ac = document.createElement('canvas');
+    ac.width = 256; ac.height = 128;
+    const actx = ac.getContext('2d');
+    const stripeW = 32;
+    for (let x = 0; x < 256; x += stripeW) {
+      actx.fillStyle = (x / stripeW) % 2 === 0 ? stripeHex : '#f3ebd8';
+      actx.fillRect(x, 0, stripeW, 128);
+    }
+    // Subtle woven fabric horizontal texture & dark bottom trim
+    actx.fillStyle = 'rgba(20, 14, 10, 0.12)';
+    for (let y = 0; y < 128; y += 6) actx.fillRect(0, y, 256, 1);
+    actx.fillStyle = '#d4aa58';
+    actx.fillRect(0, 118, 256, 10);
+    return finalizeColorTex(ac, 2, 1);
+  }
+  const awningCrimsonMat = new THREE.MeshStandardMaterial({ map: makeAwningTex('#9c2332'), roughness: 0.78 });
+  const awningAzureMat = new THREE.MeshStandardMaterial({ map: makeAwningTex('#234c75'), roughness: 0.78 });
 
   return {
     plazaCobbleMat,
@@ -521,6 +550,9 @@ export function createTownPBRMaterials(windTimeUniform) {
     boulderMat,
     contactShadowMat,
     windowGlassMat,
+    warmLanternMat,
+    awningCrimsonMat,
+    awningAzureMat,
     fireMat
   };
 }
@@ -631,10 +663,10 @@ export function buildMonumentOfLifeTexture(builders = []) {
 
   ctx.textAlign = 'left';
   const cols = 6;
-  const rowsPerCol = 21;
+  const rowsPerCol = 18;
   const colW = 312;
   const startX = 96;
-  const startY = 214;
+  const startY = 212;
   const rowH = 29;
 
   for (let i = 0; i < Math.min(fullList.length, cols * rowsPerCol); i++) {
@@ -666,26 +698,38 @@ export function buildMonumentOfLifeTexture(builders = []) {
     }
   }
 
-  // Bottom Golden Honor Plaque: LIVE REAL GITHUB BUILDERS OF THIS REPOSITORY!
-  ctx.strokeStyle = 'rgba(216, 184, 120, 0.55)';
+  // Bottom Golden Honor Plaque: LIVE REAL GITHUB BUILDERS OF THIS REPOSITORY (auto-scales for 23..100+ builders!)
+  ctx.strokeStyle = 'rgba(216, 184, 120, 0.58)';
   ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(120, 834); ctx.lineTo(1928, 834); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(120, 744); ctx.lineTo(1928, 744); ctx.stroke();
+
+  const list = Array.isArray(builders) && builders.length
+    ? builders.map(b => `@${b.handle}`)
+    : [
+        '@waterdolphinkiller', '@7766846', '@BearTechnician', '@kttcat', '@tsengpo', '@james941022',
+        '@p2586033', '@roblox01011', '@Lun8211', '@SYZBZ', '@hozircon', '@chiaomao666',
+        '@michaelthwan', '@dimon-kee', '@dominickwan1025', '@jeffrey14023', '@jeffery0103', '@sanxian-4348',
+        '@tommykm', '@BlackShadowLimit', '@bruceko', '@HentaiP', '@tony54812026'
+      ];
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f3d89b';
   ctx.font = '600 24px Georgia, serif';
-  ctx.fillText('ARCHITECTS OF AINCRAD  //  LIVE OPEN-SOURCE FLOOR KEEPERS', 1024, 874);
+  ctx.fillText(`ARCHITECTS OF AINCRAD  //  LIVE OPEN-SOURCE BUILDERS (${list.length})`, 1024, 782);
 
-  const list = Array.isArray(builders) && builders.length
-    ? builders.map(b => `@${b.handle}`)
-    : ['@waterdolphinkiller', '@7766846', '@tsengpo', '@BearTechnician', '@roblox01011', '@jeffery0103', '@SYZBZ', '@kttcat', '@Lun8211'];
-
-  ctx.font = '600 24px monospace';
+  const perRow = list.length <= 18 ? 6 : (list.length <= 28 ? 6 : (list.length <= 42 ? 7 : 8));
+  const maxRows = 5;
+  const rows = [];
+  for (let i = 0; i < list.length && rows.length < maxRows; i += perRow) {
+    rows.push(list.slice(i, i + perRow).join('   ·   '));
+  }
+  const fontSize = rows.length <= 3 ? 21 : (rows.length === 4 ? 19 : 17);
+  const lineGap = rows.length <= 3 ? 42 : (rows.length === 4 ? 38 : 33);
+  ctx.font = `600 ${fontSize}px monospace`;
   ctx.fillStyle = '#ffe9b2';
-  const row1 = list.slice(0, 5).join('    ·    ');
-  const row2 = list.slice(5, 11).join('    ·    ');
-  ctx.fillText(row1, 1024, 920);
-  if (row2) ctx.fillText(row2, 1024, 956);
+  rows.forEach((line, idx) => {
+    ctx.fillText(line, 1024, 828 + idx * lineGap, 1860);
+  });
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1302,15 +1346,23 @@ export function buildMedievalTownHouse(mats, { w = 9.5, h = 9.5, d = 8.4, useSla
   g.add(door);
 
   if (hasAwning) {
-    const awnMat = new THREE.MeshStandardMaterial({
-      color: useSlate ? 0x2a4d6e : 0x8f2230,
-      roughness: 0.76
-    });
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 0.14, 1.9), awnMat);
-    awning.position.set(0, groundH - 0.25, d / 2 + 0.88);
-    awning.rotation.x = 0.26;
+    const awnMat = useSlate ? mats.awningAzureMat : mats.awningCrimsonMat;
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(w * 0.74, 0.14, 2.05), awnMat);
+    awning.position.set(0, groundH - 0.25, d / 2 + 0.92);
+    awning.rotation.x = 0.28;
     awning.castShadow = true;
     g.add(awning);
+
+    // Front Scalloped Valance Flap & Forged Iron Support Brackets
+    const valance = new THREE.Mesh(new THREE.BoxGeometry(w * 0.74, 0.28, 0.06), awnMat);
+    valance.position.set(0, groundH - 0.62, d / 2 + 1.88);
+    g.add(valance);
+    [-w * 0.34, w * 0.34].forEach(bx => {
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.85), wroughtIronMat);
+      brace.position.set(bx, groundH - 0.52, d / 2 + 0.88);
+      brace.rotation.x = -0.32;
+      g.add(brace);
+    });
 
     // Authentic Hanging Wrought-Iron Medieval Guild Signboard!
     const signArm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.35), wroughtIronMat);
@@ -1326,11 +1378,11 @@ export function buildMedievalTownHouse(mats, { w = 9.5, h = 9.5, d = 8.4, useSla
     g.add(signCrest);
   }
 
-  // Wrought-Iron Wall Lantern with Warm Glowing Glass
+  // Wrought-Iron Wall Lantern with Warm Bloom-Ready Amber Glass
   const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.72), wroughtIronMat);
   bracket.position.set(w * 0.34, groundH - 0.45, d / 2 + 0.34);
   g.add(bracket);
-  const bulb = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), new THREE.MeshBasicMaterial({ color: 0xffe49e }));
+  const bulb = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), mats.warmLanternMat);
   bulb.position.set(w * 0.34, groundH - 0.72, d / 2 + 0.62);
   g.add(bulb);
 
@@ -1728,4 +1780,71 @@ export function makePetalFlowerTexture() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/* =========================================================
+ * 9. SAO LAUNCH-DAY FESTIVAL PENNANT BUNTING & WARM LANTERN GARLANDS
+ *    (Draped along East & West Tudor streetscapes — framing the sky cleanly!)
+ * ========================================================= */
+export function buildPlazaBuntingGarlands(mats) {
+  const g = new THREE.Group();
+  const cableMat = mats.wroughtIronMat;
+  const bulbGeo = new THREE.SphereGeometry(0.14, 8, 6);
+  const flagGeo = new THREE.ConeGeometry(0.22, 0.56, 3);
+  flagGeo.rotateX(Math.PI);
+
+  const flagPalette = [0xc9313d, 0xf2e4c4, 0xd8a33a, 0x2d6aa6].map(
+    (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.72, side: THREE.DoubleSide })
+  );
+
+  // Overhead catenary spans along the East & West Tudor facades (never crossing center Black Iron Palace sightline!)
+  const spans = [
+    { a: [-19.5, 7.6, -15.5], b: [-19.5, 7.6, -3.5], sag: 1.1 },
+    { a: [-19.5, 7.6, -3.5],  b: [-19.5, 7.6, 9.5],  sag: 1.2 },
+    { a: [-19.5, 7.6, 9.5],   b: [-19.5, 7.2, 21.5], sag: 1.1 },
+    { a: [19.5, 7.6, -15.5],  b: [19.5, 7.6, -3.5],  sag: 1.1 },
+    { a: [19.5, 7.6, -3.5],   b: [19.5, 7.6, 9.5],   sag: 1.2 },
+    { a: [19.5, 7.6, 9.5],    b: [19.5, 7.2, 21.5],  sag: 1.1 }
+  ];
+
+  const pA = new THREE.Vector3();
+  const pB = new THREE.Vector3();
+  const pt = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+
+  spans.forEach((sp, sIdx) => {
+    pA.set(...sp.a);
+    pB.set(...sp.b);
+    const steps = 12;
+    let prev = null;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      pt.lerpVectors(pA, pB, t);
+      pt.y -= Math.sin(t * Math.PI) * sp.sag;
+
+      if (prev) {
+        const segLen = prev.distanceTo(pt);
+        const mid = prev.clone().lerp(pt, 0.5);
+        const dir = pt.clone().sub(prev).normalize();
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, segLen, 5), cableMat);
+        seg.position.copy(mid);
+        seg.quaternion.setFromUnitVectors(up, dir);
+        g.add(seg);
+      }
+      if (i > 0 && i < steps) {
+        if (i % 2 === 0) {
+          const bulb = new THREE.Mesh(bulbGeo, mats.warmLanternMat);
+          bulb.position.set(pt.x, pt.y - 0.14, pt.z);
+          g.add(bulb);
+        } else {
+          const flag = new THREE.Mesh(flagGeo, flagPalette[(i + sIdx) % flagPalette.length]);
+          flag.position.set(pt.x, pt.y - 0.28, pt.z);
+          g.add(flag);
+        }
+      }
+      prev = pt.clone();
+    }
+  });
+
+  return g;
 }

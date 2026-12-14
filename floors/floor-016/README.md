@@ -151,3 +151,14 @@ Act II 旅店基準為每晚 180–380 Col；以下只作本計畫經濟規格�
 | [`quests/`](./quests/) | 4 個完整任務（分支＋World Flags＋狀態機） |
 | [`npcs/`](./npcs/) | 4 張原創 NPC 人物卡（含 AI 人格卡） |
 | [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md) | 考據分層、遊戲版差異與異聞辨偽 |
+
+## 8. 深化規格（v1.1 大包）
+
+- **引擎載入**：[`design-spec.yaml`](./design-spec.yaml)（座標節點、zone_tag/spawn、Boss %HP、tech 段）＋[`skills/frame-data.json`](./skills/frame-data.json)（skill-f016-vein-probe 幀數據，原創標註）＋[`items/item-veinwell-spear.md`](./items/item-veinwell-spear.md)。
+- **Tech**：Three.js `three/webgpu`＋`await renderer.init()`（降級 WebGL2）、TSL NodeMaterial（鹽塵/熱擾動、濕滑 roughness 與 Rapier friction 同步）、Rapier3D Kinematic Character Controller 與劍技膠囊掃掠、換層 `world.free()`；Draw Calls <120、60fps、Boss 模型 2–5MB、核心 NPC 15k–30k 面。
+- **EXP/HP**（repo 公式，非原作）：Lv.28 HP 4,899／EXP 57,072；Lv.30 HP 5,279／64,842；Lv.32 HP 5,662／73,065。收入基準旅店中位 280×50=14,000 Col/層，物價採 repo progression-curve 口徑。
+- **Boss 門檻**：Phase 100–60／60–25／25–0；傷害 %HP 與前搖見 design-spec。
+- **NPC**：四名 NPC 補 package_stack 作息與知識三級（knows_well/heard_of cap 0.7/unaware）；希婭武器為投擲刃＋根索/陷阱（SAO 無弓箭鐵律修正註明）。
+- **社群貢獻**：雨林沼澤子區、鱷群與鱷魚王琦利克、難度聲景來自 @isc777（Issue #112），Tier 2 整合保留註明。
+- **聖經對照**：Act II／鋼鐵可見度 20%／Lv.28–32 重疊帶／Boss 5 血條／無魔法無弓箭／Switch 與前搖 ≥0.8s／上下層 flag_f015_*→flag_f016_water_ledger_to_f017 連通／原創與 IF 非正典逐檔標註。
+- **六維自評 95/100**：十幕 19、五感 19、張力 18、互動 14、跨層 15、零水文 10。
