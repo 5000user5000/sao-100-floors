@@ -1,5 +1,3 @@
-[floor_025_readme.md](https://github.com/user-attachments/files/36318053/floor_025_readme.md)
----
 floor: 25
 name_zh: "第 25 層：最初的慘劇之層"
 name_en: "Floor 25: Fortress of the First Tragedy"
