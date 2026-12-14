@@ -27,6 +27,7 @@ const COPY = {
     btnPolicy: '設定修改規則',
     btnPlay: '🎮 Link Start · 複製 AI 試玩提示詞',
     btnPlay3D: '⚔️ Link Start · 進入 3D 實機試玩',
+    btnWhitecat: '進入白貓小鎮 3D 漫遊',
     btnPlayCopied: '✓ 已複製！貼給 AI 即可潛行試玩',
     claimTitle: (pad, name) => `[Floor Claim] 認領第 ${pad} 層：${name}`,
     statusText: (s, raw) => raw,
@@ -67,6 +68,7 @@ const COPY = {
     btnPolicy: 'Lore Edit Policy',
     btnPlay: '🎮 Link Start · Copy AI Play Prompt',
     btnPlay3D: '⚔️ Link Start · Play 3D Floor 001',
+    btnWhitecat: 'Explore Whitecat Coast in 3D',
     btnPlayCopied: '✓ Copied! Paste into any AI to play',
     claimTitle: (pad, name) => `[Floor Claim] Claim Floor ${pad}: ${name}`,
     statusText: (s) => ({ complete: 'Complete', review: 'In Review', draft: 'In Progress', open: 'Open' }[s] || 'Open'),
@@ -252,9 +254,12 @@ function selectFloor(f, scrollToAtlas = false) {
   const actions = [];
   if (f.floor === 1) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-001/">${T.btnPlay3D}</a>`);
+  } else if (f.floor === 41) {
+    const suffix = LANG === 'en' ? '?lang=en' : '';
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-${pad}/${suffix}">${T.btnWhitecat}</a>`);
   }
   if (f.folder) {
-    actions.push(`<a class="${f.floor === 1 ? 'btn-brass' : 'btn-ivory'}" href="${REPO_URL}/tree/main/floors/${f.folder}" target="_blank" rel="noopener">${T.btnView(f.floor)}</a>`);
+    actions.push(`<a class="${actions.length ? 'btn-brass' : 'btn-ivory'}" href="${REPO_URL}/tree/main/floors/${f.folder}" target="_blank" rel="noopener">${T.btnView(f.floor)}</a>`);
     actions.push(`<button type="button" class="btn-brass" id="btn-link-start" style="cursor:pointer;">${T.btnPlay}</button>`);
   } else {
     const title = encodeURIComponent(T.claimTitle(pad, f.name));
@@ -623,7 +628,8 @@ async function bootstrap() {
 
     initBuilderShowcase(builders);
     renderElevation();
-    selectFloor(allFloors.find(f => f.floor === 1) || allFloors[0], false);
+    const initialFloor = Number(new URLSearchParams(location.search).get('floor')) || 1;
+    selectFloor(allFloors.find(f => f.floor === initialFloor) || allFloors[0], false);
 
     const tCode = document.getElementById('t-code');
     const tName = document.getElementById('t-name');
