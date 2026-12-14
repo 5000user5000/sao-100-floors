@@ -621,5 +621,50 @@
       "code": 35
     },
     "quote": "第 76 層開拓層主 — 共同築起鋼鐵之城。"
+  },
+  {
+    "handle": "CyberNovaPixelPulse",
+    "display_name": "CyberNovaPixelPulse",
+    "level": 6,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 032 Keeper",
+      "Bard of Aincrad"
+    ],
+    "floors": [
+      32
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 35
+    },
+    "quote": "第 32 層開拓層主 — 共同築起鋼鐵之城。"
+  },
+  {
+    "handle": "KuoBoss",
+    "display_name": "KuoBoss",
+    "level": 3,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 045 Keeper"
+    ],
+    "floors": [
+      45
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 25,
+      "map_env": 55,
+      "audio": 20,
+      "code": 35
+    },
+    "quote": "第 45 層開拓層主 — 共同築起鋼鐵之城。"
   }
 ]

@@ -28,6 +28,7 @@ const COPY = {
     btnPlay: '🎮 Link Start · 複製 AI 試玩提示詞',
     btnPlay3D: '⚔️ Link Start · 進入 3D 實機試玩',
     btnPlay3DF003: '🌲 Link Start · 進入第 3 層迷霧森林 3D 漫遊',
+    btnPlay3DF007: '🏟️ Link Start · 試玩第 7 層鬥技場 3D 機關原型',
     btnPlay3DF011: '🌉 Link Start · 試玩第 11 層載重吊橋互動 Demo',
     btnPlay3DBoss: (n) => `🌊 Link Start · 進入第 ${n} 層 3D 完整世界`,
     btnPlay3DF020: '☀️ Link Start · 試玩第 20 層太陽平原讀影 Demo',
@@ -76,6 +77,7 @@ const COPY = {
     btnPlay: '🎮 Link Start · Copy AI Play Prompt',
     btnPlay3D: '⚔️ Link Start · Play 3D Floor 001',
     btnPlay3DF003: '🌲 Link Start · Explore Floor 003 Mist Forest 3D',
+    btnPlay3DF007: '🏟️ Link Start · Play Floor 007 Arena 3D Prototype',
     btnPlay3DF011: '🌉 Link Start · Play Floor 011 Suspension Bridge Demo',
     btnPlay3DBoss: (n) => `🌊 Link Start · Play 3D Floor ${String(n).padStart(3, '0')} World`,
     btnPlay3DF020: '☀️ Link Start · Play Floor 020 Sunlit Plains Demo',
@@ -270,6 +272,8 @@ function selectFloor(f, scrollToAtlas = false) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-001/">${T.btnPlay3D}</a>`);
   } else if (f.floor === 3) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-003/">${T.btnPlay3DF003}</a>`);
+  } else if (f.floor === 7) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-007/">${T.btnPlay3DF007}</a>`);
   } else if (f.floor === 11) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-011/">${T.btnPlay3DF011}</a>`);
   } else if (f.floor === 15) {

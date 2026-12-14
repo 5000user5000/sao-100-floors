@@ -38,6 +38,8 @@
 | [@KevinSinceVol1](https://github.com/KevinSinceVol1) | Beater · Floor 081 Keeper · Bard of Aincrad | `Lv. 6` | Floor 081 | [檢視狀態卡](./docs/cards/KevinSinceVol1.svg) |
 | [@rg147258](https://github.com/rg147258) | Beater · Floor 060 Keeper | `Lv. 5` | Floor 060 | [檢視狀態卡](./docs/cards/rg147258.svg) |
 | [@STYATSD](https://github.com/STYATSD) | Beater · Floor 076 Keeper · Bard of Aincrad | `Lv. 6` | Floor 076 | [檢視狀態卡](./docs/cards/STYATSD.svg) |
+| [@CyberNovaPixelPulse](https://github.com/CyberNovaPixelPulse) | Beater · Floor 032 Keeper · Bard of Aincrad | `Lv. 6` | Floor 032 | [檢視狀態卡](./docs/cards/CyberNovaPixelPulse.svg) |
+| [@KuoBoss](https://github.com/KuoBoss) | Beater · Floor 045 Keeper | `Lv. 3` | Floor 045 | [檢視狀態卡](./docs/cards/KuoBoss.svg) |
 
 <!-- CONTRIBUTORS_TABLE_END -->
 

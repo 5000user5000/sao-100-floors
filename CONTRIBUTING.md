@@ -60,6 +60,23 @@
 
 ---
 
+## 🎮 3D 實機 Demo 上架品質紅線與併發規範（永久沿用標準）
+
+為了守住全站實機體驗的精品口碑（對標第 1 層、第 41 層、第 15 層、第 80 層 v0.11），凡提交 `docs/demos/floor-XXX/` 可玩 3D 世界／Demo 的 PR，一律適用以下四條客觀工程紅線（對所有貢獻者一視同仁）：
+
+1. **單人併發上限（寧缺毋濫、一次精雕一層）**：
+   - 每位作者同時最多僅開啟 **1 份** `docs/demos/` 3D Demo PR。請集中火力將 1 座樓層打磨至真正可探索、可遊玩、無報錯的展示級水準，合併後再開啟下一層，禁止短時間內批量連發多層空殼模板。
+2. **拒絕「原始幾何球體／膠囊＋按鈕扣血」空殼模板**：
+   - 不收錄僅以數十行壓縮模板拼湊、用單顆球體／圓錐冒充 Boss、用原地膠囊冒充 NPC、或僅靠點擊 HTML 按鈕扣血／列印文字的敷衍灰盒。
+   - 若定位為輕量機制原型（如第 7 層鬥技場機關、第 11/27 層物理互動），請在標題與頁內如實標註「機制原型」並具備真實可玩互動循環，不誇大標示為「3D 完整世界大包」。
+3. **共用光影與模組必須實機跑通（禁止靜默失效）**：
+   - 接入 `docs/shared/link-start-login.js`、`docs/demos/floor-001/aincrad-lighting.js` 等共用模組前，必須先在瀏覽器實機開啟驗證零 Console Error 與零 WebGL Error；禁止傳錯函式簽名（例如 `createAincradCinemaPipeline` 漏傳 `scene`）卻用 `try/catch` 靜默降級冒充已接入。
+4. **禁止複製貼上共用引擎與二進位資產**：
+   - 嚴禁將 `glb-rig-loader.js`（或 `shared-rig-loader.js`）、`aincrad-lighting.js`、`.glb` 模型或 PBR 貼圖整份複製進個別樓層目錄，一律透過相對路徑 `import` 共用（詳見 [`assets/README.md`](./assets/README.md) 與 [`TECH_STACK_AND_ENGINE_MANUAL.md`](./TECH_STACK_AND_ENGINE_MANUAL.md)）。
+   - 單張概念圖與貼圖嚴格維持 **≤ 500 KB** 輕量紅線。
+
+---
+
 ## ⚖️ 修改他人設定或出現設定衝突怎麼辦？
 
 所有涉及修改、擴寫或接手他人既有樓層／角色／Boss 的 PR，一律遵循 [**《艾恩葛朗特設定修改與衝突裁決法典》**](./lore/CONFLICT_AND_EDIT_POLICY.md)：
