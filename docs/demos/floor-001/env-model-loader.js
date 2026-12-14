@@ -11,7 +11,8 @@
 import * as THREE from 'three';
 import { getSmartGltfLoader } from './glb-rig-loader.js?v=16';
 
-const ENV_VER = '1';
+const ENV_VER = '2';
+const ENV_MODELS_BASE_URL = new URL('./models/env/', import.meta.url);
 const _rawCache = new Map();
 
 function injectEnvGroundWeathering(mat, { aoHeight = 2.4, aoStrength = 0.24 } = {}) {
@@ -71,9 +72,10 @@ function loadRawEnvGlb(filename, preset) {
   if (_rawCache.has(key)) return _rawCache.get(key);
 
   const loader = getSmartGltfLoader();
+  const modelUrl = new URL(`${filename}?v=${ENV_VER}`, ENV_MODELS_BASE_URL).href;
   const promise = new Promise((resolve) => {
     loader.load(
-      `./models/env/${filename}?v=${ENV_VER}`,
+      modelUrl,
       (gltf) => {
         const root = gltf.scene;
         root.updateMatrixWorld(true);
