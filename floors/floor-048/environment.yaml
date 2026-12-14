@@ -86,3 +86,50 @@ water_schedule_system:
       priority_district: "balanced"
       note: "南北均衡，市集最熱鬧"
   low_water_event: "低水位期間排程失效，觸發任務《南北水輪之爭》"
+
+# ===== 深化增補（Tier 2，2026-12-14）【本計畫原創規格】 =====
+temperature:
+  unified_field: "temperature_c"
+  day_c: 22.0
+  night_c: 14.0
+  quench_pool_c: 41.0  # 淬火場地熱水池（原創）
+  forge_interior_c: 34.0
+mist_system:
+  type: "canal_morning_mist"
+  visibility_m: {clear: 800, canal_mist: 120, labyrinth: 60}
+  density_range: [0.02, 0.18]
+  note: "運河晨霧沿水道聚集，水車葉片切霧；能見度數值為原創規格"
+# 引擎載入正本 zones（與下方 sub_zones 同內容，sub_zones 保留相容既有引用）【本計畫原創規格】
+zones:
+  - {id: lindarth_town, name_zh: "琳達斯主城", zone_tag: safe_zone, center: [0, 0, 0], radius_m: 420}
+  - {id: quench_yard, name_zh: "淬火場聚落", zone_tag: safe_zone, center: [850, 0, 850], radius_m: 160}
+  - {id: caravan_station, name_zh: "商隊驛站", zone_tag: safe_zone, center: [0, 0, -800], radius_m: 150}
+  - {id: gentle_hills_riverbank, name_zh: "緩丘草地與河灘", zone_tag: field, center: [600, 0, 700], radius_m: 700}
+  - {id: upstream_source_forest, name_zh: "上游水源林", zone_tag: field, center: [-1400, 0, -1400], radius_m: 550}
+  - {id: sluice_labyrinth_tower, name_zh: "水閘迷宮塔", zone_tag: labyrinth, center: [1700, 0, -1700], radius_m: 260}
+  - {id: old_waterway_deep, name_zh: "舊水道維修廊深處", zone_tag: anti_crystal_zone, center: [120, -6, 260], radius_m: 90, note: "結晶禁用（原創）；入口段為 field 並設告示"}
+sub_zones:
+  - {id: lindarth_town, name_zh: "琳達斯主城", zone_tag: safe_zone, center: [0, 0, 0], radius_m: 420}
+  - {id: quench_yard, name_zh: "淬火場聚落", zone_tag: safe_zone, center: [850, 0, 850], radius_m: 160}
+  - {id: caravan_station, name_zh: "商隊驛站", zone_tag: safe_zone, center: [0, 0, -800], radius_m: 150}
+  - {id: gentle_hills_riverbank, name_zh: "緩丘草地與河灘", zone_tag: field, center: [600, 0, 700], radius_m: 700}
+  - {id: upstream_source_forest, name_zh: "上游水源林", zone_tag: field, center: [-1400, 0, -1400], radius_m: 550}
+  - {id: sluice_labyrinth_tower, name_zh: "水閘迷宮塔", zone_tag: labyrinth, center: [1700, 0, -1700], radius_m: 260}
+  - {id: old_waterway_deep, name_zh: "舊水道維修廊深處", zone_tag: anti_crystal_zone, center: [120, -6, 260], radius_m: 90, note: "結晶禁用（原創）；入口段為 field 並設告示"}
+spatial_acoustics_numeric:
+  open_plaza_db_loss_per_10m: 6
+  canal_bank_db_loss_per_10m: 4  # 水面反射，傳得較遠
+  artisan_alley_db_loss_per_10m: 9
+  labyrinth_waterway_db_loss_per_10m: 5
+  reverb_s: {plaza: 0.4, alley: 0.9, forge: 1.2, labyrinth: 1.8}
+lighting_deepening:
+  main_light_kelvin: 5600
+  forge_fire_kelvin: 1800
+  window_light_kelvin: 2700
+  pbr_roughness: {wet_wood: [0.10, 0.30], dry_wood: [0.55, 0.70], stone: [0.80, 0.95], brushed_forged_iron: [0.25, 0.45], leather: [0.50, 0.80], cloth: [0.85, 1.00], water: [0.02, 0.10]}
+  forged_iron_metalness: 1.0
+  albedo_rule: "禁純黑白；ORM 通道注意 sRGB/linear"
+sensory_anchors_canon:
+  - "巨大水車穩定轉動、水聲充盈全店令人平靜（《心之溫度》開篇）"
+  - "水車動力供磨坊/織布機/風箱/磨刀輪（正典用途，排程為原創）"
+  - "莉茲自述現實揮錘至此雙手必滿厚繭（觸覺描寫）"

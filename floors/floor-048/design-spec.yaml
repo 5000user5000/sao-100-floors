@@ -1,0 +1,108 @@
+# 第 48 層「琳達斯水車與工匠之街（Lindarth）」引擎可載入深化規格（Tier 2 相容擴寫）
+# 出處分層：主城/莉茲店/Ashley/300萬Col/逐暗者鍛成【正典】；IF 48F【非正典】僅異聞錄；
+# 本檔座標、數值、幀數據、作息、觸發條件均為【本計畫原創】校準值，不得宣稱為原作設定。
+floor: 48
+spec_id: "design-spec-floor-048"
+version: "2.0-deepening"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依聖經、progression-curve 與 reference-pack-3 統一規格做 Tier 2 深化，經層主審校"
+canon_status: "canon_anchor_with_original_expansion"
+frame_rate_basis: 60
+units: {length: "m", time: "s", frame: "1/60s", currency: "Col"}
+source_tiers:
+  canon: "Lindarth 運河水車主城、莉茲店南區一座水車、Ashley 北區兩座水車、300萬Col購屋、2024-06-24研磨100Col、55層西山結晶錠、逐暗者鍛成"
+  quasi_canon: "逐暗者+40/百餘素材（作者同人短篇集 Lisbeth Edition）"
+  integral_factor_non_canon: "48F event floor、Vortex Seahorse、Rhyolite Boars、Docile Kapiyvas，僅異聞錄對照"
+  original: "水量排程、水閘迷宮塔、Boss加拉特、任務、托馬斯/米拉、全部數值規格"
+progression:
+  strata_act: 5
+  act_class: "Signature"
+  diameter_km: 5.3
+  steel_visibility_percent: 35
+  recommended_level: [62, 66]
+  raid_size: 36
+  formulas:
+    exp_to_next: "round(120 * Lv^1.85)"
+    hp_max: "round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)"
+    attributes: ["STR", "AGI"]
+  level_table:
+    - {level: 62, hp_max: 11790, exp_to_next: 248374}
+    - {level: 64, hp_max: 12221, exp_to_next: 263399}
+    - {level: 66, hp_max: 12654, exp_to_next: 278829}
+  exp_decay: {below_player_by_8: 0.10, below_player_by_12: 0.0, last_attack_bonus_exp_mult: 1.15}
+  level_band_check: {overlap_ratio_min: 0.4, center_delta_per_floor: [0.8, 1.4], act_boundary_center_delta_max: 2.0, interpolation: "PCHIP monotone; price/EXP log"}
+  metal_tier: "大馬士革疊鋼 / 白金秘銀"
+  key_materials: ["琳達斯溫泉淬火鋼（本計畫原創）", "純淨晶核", "河磨石"]
+  inn_night_col: [900, 2200]
+  inn_median_col: 1550
+economy:
+  income_baseline_col: 77500
+  income_split: {mob_loot_materials: 34900, quest_rewards: 23300, gathering_crafting: 19400}
+  base_col: "30 * 1.035^(floor-1) = 151 at F48"
+  type_mult: {normal: 1.0, elite: "2.5-4", field_boss: "10-20", floor_boss_pool: "100-300"}
+  price_layers: {basic_consumable: "canon fixed (black bread 1 Cor)", service: "Act V band, water-schedule fluctuation", tier_equipment_index: 5.04, housing_anchor_col: 3000000}
+  faucet_sink_ratio: [1.05, 1.15]
+  sinks: {inn_7_nights_median: 10850, honing_canon_anchor: 100, enhancement: "base * 1.5^n (+8以上, 原創)", transaction_tax: 0.03}
+map:
+  coordinate_system: {origin: "傳送門廣場", x: "東正", z: "南正", y_up: true, scale: "1 unit = 1 m"}
+  radius_m: 2650
+  nodes:
+    - {id: teleport_plaza, name_zh: "傳送門廣場/中央教堂", pos: [0, 0, 0], zone_tag: safe_zone, radius_m: 120}
+    - {id: lisbeth_shop, name_zh: "莉茲貝特武器店", pos: [-140, 0, 260], zone_tag: safe_zone, radius_m: 40}
+    - {id: ashley_shop, name_zh: "Ashley裁縫店", pos: [160, 0, -300], zone_tag: safe_zone, radius_m: 70}
+    - {id: sluice_office, name_zh: "水閘管理所", pos: [-420, 0, -180], zone_tag: safe_zone, radius_m: 35}
+    - {id: quench_yard, name_zh: "淬火場聚落", pos: [850, 0, 850], zone_tag: safe_zone, radius_m: 160}
+    - {id: caravan_station, name_zh: "商隊驛站", pos: [0, 0, -800], zone_tag: safe_zone, radius_m: 150}
+    - {id: gentle_hills, name_zh: "緩丘草地/河灘", pos: [600, 0, 700], zone_tag: field, radius_m: 700}
+    - {id: upstream_forest, name_zh: "上游水源林/第一水閘", pos: [-1400, 0, -1400], zone_tag: field, radius_m: 550}
+    - {id: sluice_tower, name_zh: "水閘迷宮塔", pos: [1700, 0, -1700], zone_tag: labyrinth, radius_m: 260}
+    - {id: old_waterway_deep, name_zh: "舊水道維修廊深處", pos: [120, -6, 260], zone_tag: anti_crystal_zone, radius_m: 90}
+  edges:
+    - {from: teleport_plaza, to: lisbeth_shop, distance_m: 295, walk_s: 211, run_s: 84}
+    - {from: teleport_plaza, to: ashley_shop, distance_m: 340, walk_s: 243, run_s: 97}
+    - {from: teleport_plaza, to: caravan_station, distance_m: 800, walk_s: 571, run_s: 229}
+    - {from: teleport_plaza, to: quench_yard, distance_m: 1202, walk_s: 859, run_s: 343}
+    - {from: teleport_plaza, to: upstream_forest, distance_m: 1980, walk_s: 1414, run_s: 566}
+    - {from: teleport_plaza, to: sluice_tower, distance_m: 2404, walk_s: 1717, run_s: 687}
+  art_scale: {corridor_min_width_m: 3.6, door_m: [2.3, 1.3], boss_room_diameter_m: 40, boss_room_ceiling_m: 20, head_body_ratio: [7.2, 7.5]}
+  fog_of_war: "初抵僅亮主城/廣場；親踏或買水位圖解鎖 unlocked_map_chunks；Boss擊破解鎖49層轉移門"
+  spawn_policy:
+    field_mobs:
+      - {id: riverbank_crab, name_zh: "河灘蟹鉗獸", level: [60, 62], zone: gentle_hills, count: [3, 6], respawn_s: 240}
+      - {id: hill_longhorn_deer, name_zh: "緩丘長角鹿", level: [61, 63], zone: gentle_hills, count: [2, 5], respawn_s: 300}
+      - {id: waterway_eel, name_zh: "水道伏鰻", level: [63, 65], zone: upstream_forest, count: [2, 4], respawn_s: 360}
+      - {id: sluice_statue, name_zh: "閘門石像兵", level: [64, 66], zone: sluice_tower, count: [1, 2], respawn_s: 180, note: "Boss戰中不刷新"}
+    gathering_nodes:
+      - {id: river_whetstone, zone: gentle_hills, respawn_s: 900, yield: "河磨石 1-3"}
+      - {id: pure_crystal_shard, zone: gentle_hills, respawn_s: 1800, yield: "純淨晶核碎片 0-1（低機率）"}
+boss:
+  boss_id: "boss-floor-048"
+  name_zh: "水閘騎士・加拉特"
+  name_en: "Galat, the Sluice Knight"
+  hp_bars: 6
+  raid_size: 36
+  damage_pct_hp: {auto_attack: {tank: "0.05-0.12", non_tank: "0.15-0.30"}, raidwide: "0.25-0.40", tankbuster_unmitigated: {tank: "0.70-0.95", non_tank: ">=1.0"}, mechanic_fail: "0.50-1.00"}
+  telegraph_s: {light: "0.3-0.6", heavy: "1.0-1.5", arena: "2.5-4.0", recovery: "0.5-1.0"}
+  enrage: {type: soft, per_hp_bar: "+10-15% dmg/atk_speed", hard_enrage: null}
+  la_item: {id: "item-f048-waterwheel-damascus-ingot", name_zh: "水輪紋大馬士革鋼錠", weight_kg: 2.4, durability: 1000}
+quests:
+  - {id: quest-f048-order-of-water-and-hammer, reward_col: 3000}
+  - {id: quest-f048-testimony-at-the-gate, reward_col: 2500}
+  - {id: quest-f048-north-south-water, reward_col: 4500}
+  - {id: quest-f048-craft-corridor-caravan, reward_col: 5500}
+  - {id: quest-f048-open-the-sluice, reward_col: 7750}
+cross_floor:
+  reads_flags: ["flag_f047_giant_forest_route_open", "flag_f047_water_channel_tactic_known", "flag_f047_escort_route_trusted"]
+  writes_flags: ["flag_f048_caravan_delivered_intact", "flag_f048_boss_cleared", "flag_f048_town_water_restored"]
+  seeds_next_floor: "49層僅傳聞伏筆，不定義內容"
+  long_thread: "雲帆商隊 F048↔F050"
+tech:
+  renderer: {engine: "Three.js", entry: "three/webgpu", api: "WebGPURenderer + TSL NodeMaterial", fallback: "WebGL2", init: "await renderer.init()", incompatibilities: "ShaderMaterial/EffectComposer 改寫為 TSL 節點", version_lock: "pin three version in package.json", draw_calls_max: 120, target_fps: 60}
+  physics: {engine: "Rapier3D", package: "@dimforge/rapier3d-compat", character: "Kinematic Character Controller", sword_sweep: "capsule sweep + CCD", water_schedule: "Rapier constraints + water-level state machine, friction from environment.yaml", teardown: "world.free() on floor change"}
+  model_pipeline: {generate: "Tripo3D", steps: ["decimate", "Mixamo rig/animation", "gltf-transform compress", ".glb"], boss_model_mb: [2, 5], texture_max_kb: 500, large_models: "external hosting manifest"}
+  audio: {engine: "Web Audio HRTF", ids: ["bgm-teleport-plaza", "bgm-boss-cleared", "combat-switch-dash", "craft-anvil-strike", "craft-quench-steam"]}
+  npc: {persona: "YAML + LLM", knowledge: "knowledge_boundary three-tier injection"}
+  save_schema: {persist: ["world_flags", "unlocked_map_chunks", "water_schedule_state", "quest_stage_branch"]}  # water_schedule_state／quest_stage_branch 為 quest/系統內部狀態、非 World Flag
+  i18n: {keys: ["name_zh", "name_en"]}
+six_dimension_self_score: {strata: 19, sensory: 19, tension: 19, interaction: 14, cross_floor: 14, zero_filler: 10, total: 95}

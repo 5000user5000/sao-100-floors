@@ -4,6 +4,8 @@ audio_pack_id: "audio-floor-048"
 composer_or_curator: "@roblox01011"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
+ai_role: "AI 原創音樂與聲景規格，待人類層主審校；原作未描寫本層配樂"
+human_curator: "@roblox01011"
 ---
 
 # 🎵 第 48 層音樂與聲景規格（Audio & Music Spec）
@@ -37,3 +39,22 @@ ai_assisted: true
 - **底床**：運河流水、水車群吱呀（每座水車音高略有不同，構成不和諧但溫暖的合唱）
 - **中景事件**：鐵錘、織機、磨石、麵包坊烤爐門、廣場市集人聲、教堂鐘聲（整點）
 - **空間聲學**：運河兩岸有水面反射的明亮回聲；工匠街巷弄狹窄，錘聲帶石牆短殘響；傳送門廣場開闊，鐘聲傳得最遠
+
+## 5. 既有 bgm/sfx ID 引用與觸發點【本計畫原創規格】
+
+> 正典感官錨：巨大水車穩定轉動、水聲充盈全店令人平靜（《心之溫度》開篇，短篇題名《水音、槌音》）；以下 ID、混音與觸發條件為原創規格。
+
+| ID | 用途 | BPM／觸發點 |
+|:--- |:--- |:--- |
+| `bgm-teleport-plaza` | 傳送門廣場／主城主題《琳達斯的水車》 | 84 BPM 6/8 D 大調；進 safe_zone 觸發，南北區依水量排程混音錘聲／織機層 |
+| `bgm-lindarth-field` | 緩丘／河灘野外變奏 | 72 BPM；離開 safe_zone 觸發，戰鬥時加弦樂短弓層 |
+| `bgm-sluice-labyrinth` | 水閘迷宮塔氛圍 | 無旋律；水位檔位改變流水音高，閘門鈴＝5s 切換前兆 |
+| `bgm-boss-sluice-knight` | Boss 戰三階段 | Phase1 132 BPM D 小調／Phase2 6/8 與 5/8 交替／Phase3 抽空水聲；階段切換與硬直抽空為觸發點 |
+| `bgm-boss-cleared` | 勝利回主城主題 | Boss HP 歸零觸發，水聲緩緩回來 |
+| `combat-switch-dash` | Switch 輪替 | Switch 判定成功觸發 |
+| `craft-anvil-strike` | 鍛造鐵錘 | 南區工坊／莉茲店，依午水全速加密 |
+| `craft-quench-steam` | 淬火蒸汽 | 淬火場鋼材入水觸發 |
+| `sfx-waterwheel-creak` | 水車吱呀群 | 每座音高略異，依排程轉速 |
+| `sfx-sluice-bell` | 閘門鈴 | 水位切換前 5s，迷宮與 Boss 房共用情報音 |
+
+腳步聲對接 environment.yaml `tactile_surfaces`（石板清脆、草地悶、石橋空響），Web Audio HRTF 空間化；晝夜變奏：夜間主城主題只留哨笛＋水聲，市集人聲層關閉。

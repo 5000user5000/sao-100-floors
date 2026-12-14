@@ -17,6 +17,7 @@ world_flags_set:
 ai_assisted: true
 ai_workflow: "AI 依原作考據（莉茲貝特武器店、逐暗者素材歸屬 55 層）擴寫；任務本身為本計畫原創，不改寫《心之溫度》事件"
 human_curator: "@roblox01011"
+ai_role: "AI 依原作考據與計畫規範原創任務與深化狀態機，待人類層主審校；不改寫原作結局"
 ---
 
 # 📜 劇本與任務：水聲與錘聲的訂單
@@ -54,3 +55,25 @@ Hanna 說明流程：自備或購買鋼材（Act V 階梯）、排入鍛造佇�
 - **World Flags**：`flag_f048_custom_sword_commissioned`（完成訂製，解鎖後續保養折扣對話）；分支旗標見上，影響 Hanna 與莉茲貝特的後續對話與保養價格帶內波動。
 - **合規獎勵**：訂製劍一柄（Act V 標準階梯內，不超過規範一階）；經驗與店鋪好感。**不發放** Crystallite Ingot 或逐暗者相關物品——那是 55 層西山的原作素材歸屬。
 - **跨層伏筆**：劍身銘文的鍛造紋路與「無名鍛造大師」傳說的刻痕有微妙相似——僅氛圍呼應，不認領長線節點，留給後續層主決定。
+
+## 5. 深化：分支狀態機與獎勵量化【本計畫原創】
+
+```yaml
+state_machine:
+  # 註：guard 欄的 branch_choice_locked／party_wipe_or_timeout 等為 quest 內部狀態、非 World Flag；只有 writes／flags_write 的 flag_f048_* 為 World Flag。
+  flow: "available -> accepted -> material_choice -> quench_branch(rushed|patient) -> delivery -> complete"
+  states: [available, in_progress, branch_pending, complete, failed_retryable]
+  transitions:
+    - {from: available, to: in_progress, guard: "prerequisites_met"}
+    - {from: in_progress, to: branch_pending, guard: "branch_point_reached"}
+    - {from: branch_pending, to: complete, guard: "branch_choice_locked", writes: "flag_f048_custom_sword_commissioned"}
+    - {from: in_progress, to: failed_retryable, guard: "party_wipe_or_timeout", note: "不寫入完成旗標，可重試；已消耗素材不返還須事前明示"}
+  flags_read: ["flag_f047_giant_forest_route_open", "flag_f047_water_channel_tactic_known", "flag_f047_escort_route_trusted"]
+  flags_write: "flag_f048_custom_sword_commissioned"
+  repeatable: false
+  save_schema: "quest_stage + branch_id + flags 持久化"
+reward_quantified:
+  col: 3000  # 五任務合計 23,250 ≈ 收入基準 77,500 的 30% 任務份額（reference-pack-3 口徑）
+  exp: "里程碑保底：約當 Lv64 EXP_to_Next 263,399 的 2-4%（主線取高、支線取低），標原創校準"
+  note: "獎勵不超 Act V 幕；高額分支以好感/價格後果平衡，不另增總池"
+```

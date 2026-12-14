@@ -17,6 +17,7 @@ world_flags_set:
 ai_assisted: true
 ai_workflow: "AI 依 lore/CROSS_FLOOR_THREADS.md 長線二（雲帆商隊 F048↔F050 節點）擴寫；任務與角色為本計畫原創"
 human_curator: "@roblox01011"
+ai_role: "AI 依原作考據與計畫規範原創任務與深化狀態機，待人類層主審校；不改寫原作結局"
 ---
 
 # 📜 劇本與任務：工藝走廊的商隊
@@ -54,3 +55,25 @@ human_curator: "@roblox01011"
 - **World Flags**：見上；完整交貨解鎖米拉的定期護衛委託與商隊情報（阿爾格特行情，價格帶內參考）。
 - **合規獎勵**：護衛費 Col（Act V 經濟帶內）、經驗、商隊好感；完整交貨另贈淬火鋼半成品或皮革甲片（Act V 素材階梯內）。
 - **跨層伏筆**：貨單末尾有一箱「無名刻痕的試作刃胚」——米拉說是上層訂的、不要問。呼應長線一「無名鍛造大師的五把試作劍」，僅埋線不認領節點；50 層接貨人的回條留給 F050 層主接力。
+
+## 5. 深化：分支狀態機與獎勵量化【本計畫原創】
+
+```yaml
+state_machine:
+  # 註：guard 欄的 branch_choice_locked／party_wipe_or_timeout 等為 quest 內部狀態、非 World Flag；只有 writes／flags_write 的 flag_f048_* 為 World Flag。
+  flow: "available -> loading -> escort_route -> ambush_or_offer -> delivery(intact|damaged) -> complete"
+  states: [available, in_progress, branch_pending, complete, failed_retryable]
+  transitions:
+    - {from: available, to: in_progress, guard: "prerequisites_met"}
+    - {from: in_progress, to: branch_pending, guard: "branch_point_reached"}
+    - {from: branch_pending, to: complete, guard: "branch_choice_locked", writes: "flag_f048_caravan_delivered_*／flag_f048_caravan_route_scouted"}
+    - {from: in_progress, to: failed_retryable, guard: "party_wipe_or_timeout", note: "不寫入完成旗標，可重試；已消耗素材不返還須事前明示"}
+  flags_read: ["flag_f047_giant_forest_route_open", "flag_f047_water_channel_tactic_known", "flag_f047_escort_route_trusted"]
+  flags_write: "flag_f048_caravan_delivered_*／flag_f048_caravan_route_scouted"
+  repeatable: false
+  save_schema: "quest_stage + branch_id + flags 持久化"
+reward_quantified:
+  col: 5500  # 五任務合計 23,250 ≈ 收入基準 77,500 的 30% 任務份額（reference-pack-3 口徑）
+  exp: "里程碑保底：約當 Lv64 EXP_to_Next 263,399 的 2-4%（主線取高、支線取低），標原創校準"
+  note: "獎勵不超 Act V 幕；高額分支以好感/價格後果平衡，不另增總池"
+```

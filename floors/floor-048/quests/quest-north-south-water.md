@@ -18,6 +18,7 @@ world_flags_set:
 ai_assisted: true
 ai_workflow: "AI 依原作考據（南區莉茲貝特店一座水車、北區 Ashley 店兩座水車）與本計畫原創水量排程系統擴寫"
 human_curator: "@roblox01011"
+ai_role: "AI 依原作考據與計畫規範原創任務與深化狀態機，待人類層主審校；不改寫原作結局"
 ---
 
 # 📜 劇本與任務：南北水輪之爭
@@ -56,3 +57,25 @@ human_curator: "@roblox01011"
 - **World Flags**：見上；直接影響 `environment.yaml` 水量排程系統的實際運作與兩區加工速度／價格。
 - **合規獎勵**：經驗、Col（Act V 經濟帶內）、托馬斯的水閘情報（迷宮塔水位預判道具「水位表抄本」）；疏濬結局另贈河磨石與純淨晶核碎片。
 - **跨層伏筆**：第一水閘的機關結構與迷宮塔同源——本任務是主線《開閘》的機制前置；托馬斯的舊紀錄提到「塔裡的閘門比城裡的老」，指向 Boss 房水位機關。
+
+## 5. 深化：分支狀態機與獎勵量化【本計畫原創】
+
+```yaml
+state_machine:
+  # 註：guard 欄的 branch_choice_locked／party_wipe_or_timeout 等為 quest 內部狀態、非 World Flag；只有 writes／flags_write 的 flag_f048_* 為 World Flag。
+  flow: "available -> low_water_survey -> upstream_choice -> schedule_decision(balanced|south|north) -> complete"
+  states: [available, in_progress, branch_pending, complete, failed_retryable]
+  transitions:
+    - {from: available, to: in_progress, guard: "prerequisites_met"}
+    - {from: in_progress, to: branch_pending, guard: "branch_point_reached"}
+    - {from: branch_pending, to: complete, guard: "branch_choice_locked", writes: "flag_f048_water_schedule_*／flag_f048_upstream_sluice_cleared"}
+    - {from: in_progress, to: failed_retryable, guard: "party_wipe_or_timeout", note: "不寫入完成旗標，可重試；已消耗素材不返還須事前明示"}
+  flags_read: ["flag_f047_giant_forest_route_open", "flag_f047_water_channel_tactic_known", "flag_f047_escort_route_trusted"]
+  flags_write: "flag_f048_water_schedule_*／flag_f048_upstream_sluice_cleared"
+  repeatable: false
+  save_schema: "quest_stage + branch_id + flags 持久化"
+reward_quantified:
+  col: 4500  # 五任務合計 23,250 ≈ 收入基準 77,500 的 30% 任務份額（reference-pack-3 口徑）
+  exp: "里程碑保底：約當 Lv64 EXP_to_Next 263,399 的 2-4%（主線取高、支線取低），標原創校準"
+  note: "獎勵不超 Act V 幕；高額分支以好感/價格後果平衡，不另增總池"
+```
