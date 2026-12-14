@@ -91,7 +91,7 @@ const COPY = {
     btnPlay3DF080: '☁️ Link Start · Explore Floor 080 Cloudbreak 3D',
     btnPlayCopied: '✓ Copied! Paste into any AI to play',
     claimTitle: (pad, name) => `[Floor Claim] Claim Floor ${pad}: ${name}`,
-    statusText: (s) => ({ complete: 'Complete', review: 'In Review', draft: 'In Progress', open: 'Open' }[s] || 'Open'),
+    statusText: (s) => ({ complete: 'Aincrad Gold', beta3d: '3D Playable Beta', review: 'Spec Complete', draft: 'In Progress', open: 'Open' }[s] || 'Open'),
     cardAlt: (h) => `SAO 100 Floors Builder Card for @${h}`,
     tierFounder: 'FOUNDER EDITION // ARCHITECT',
     tierLA: (n) => `LAST ATTACK BONUS × ${n}`,

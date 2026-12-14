@@ -19,8 +19,8 @@
 | [@james941022](https://github.com/james941022) | Beater · Floor 010 Keeper · Bard of Aincrad · Interactive Prototype Crafter | `Lv. 13` | Floor 010, Floor 011, Floor 027, Floor 031 | [檢視狀態卡](./docs/cards/james941022.svg) |
 | [@p2586033](https://github.com/p2586033) | Beater · Floor 012 Keeper · Bard of Aincrad | `Lv. 7` | Floor 012 | [檢視狀態卡](./docs/cards/p2586033.svg) |
 | [@roblox01011](https://github.com/roblox01011) | Beater · Floor 013 Keeper · Bard of Aincrad · 3D Forge Crafter | `Lv. 15` | Floor 013, Floor 017, Floor 030 | [檢視狀態卡](./docs/cards/roblox01011.svg) |
-| [@Lun8211](https://github.com/Lun8211) | Beater · Floor 015 Keeper · Bard of Aincrad · 3D World Architect | `Lv. 16` | Floor 015 | [檢視狀態卡](./docs/cards/Lun8211.svg) |
-| [@SYZBZ](https://github.com/SYZBZ) | Beater · Floor 020 Keeper · Bard of Aincrad · 3D Forge Crafter | `Lv. 12` | Floor 020 | [檢視狀態卡](./docs/cards/SYZBZ.svg) |
+| [@Lun8211](https://github.com/Lun8211) | Beater · Floor 015 Keeper · Bard of Aincrad · 3D World Architect | `Lv. 15` | Floor 015 | [檢視狀態卡](./docs/cards/Lun8211.svg) |
+| [@SYZBZ](https://github.com/SYZBZ) | Beater · Floor 020 Keeper · Bard of Aincrad · 3D Forge Crafter | `Lv. 11` | Floor 020 | [檢視狀態卡](./docs/cards/SYZBZ.svg) |
 | [@hozircon](https://github.com/hozircon) | Beater · Floor 038 Keeper | `Lv. 6` | Floor 038 | [檢視狀態卡](./docs/cards/hozircon.svg) |
 | [@chiaomao666](https://github.com/chiaomao666) | Beater · Floor 040 Keeper | `Lv. 5` | Floor 040 | [檢視狀態卡](./docs/cards/chiaomao666.svg) |
 | [@michaelthwan](https://github.com/michaelthwan) | Beater · Floor 041 Keeper · Bard of Aincrad · 3D World Architect | `Lv. 15` | Floor 041 | [檢視狀態卡](./docs/cards/michaelthwan.svg) |
@@ -29,7 +29,7 @@
 | [@jeffrey14023](https://github.com/jeffrey14023) | Beater · Floor 077 Keeper | `Lv. 7` | Floor 077 | [檢視狀態卡](./docs/cards/jeffrey14023.svg) |
 | [@jeffery0103](https://github.com/jeffery0103) | Beater · Floor 080 Keeper · Bard of Aincrad · 3D World Architect | `Lv. 15` | Floor 080 | [檢視狀態卡](./docs/cards/jeffery0103.svg) |
 | [@sanxian-4348](https://github.com/sanxian-4348) | Beater · Floor 083 Keeper · Bard of Aincrad | `Lv. 7` | Floor 083 | [檢視狀態卡](./docs/cards/sanxian-4348.svg) |
-| [@tommykm](https://github.com/tommykm) | Beater · Floor 090 Keeper · Bard of Aincrad | `Lv. 8` | Floor 090 | [檢視狀態卡](./docs/cards/tommykm.svg) |
+| [@tommykm](https://github.com/tommykm) | Beater · Floor 090 Keeper · Bard of Aincrad | `Lv. 7` | Floor 090 | [檢視狀態卡](./docs/cards/tommykm.svg) |
 | [@BlackShadowLimit](https://github.com/BlackShadowLimit) | Beater · Aincrad Pioneer | `Lv. 3` | Global | [檢視狀態卡](./docs/cards/BlackShadowLimit.svg) |
 | [@bruceko](https://github.com/bruceko) | Beater · Aincrad Pioneer | `Lv. 3` | Global | [檢視狀態卡](./docs/cards/bruceko.svg) |
 | [@HentaiP](https://github.com/HentaiP) | Beater · Aincrad Pioneer | `Lv. 3` | Global | [檢視狀態卡](./docs/cards/HentaiP.svg) |
@@ -45,15 +45,19 @@
 
 ---
 
-## 🏆 各層「LA 終結者（Last Attack Bonus）」榮譽牆
+## 🏆 各層殿堂榮譽牆（規格 v1.0 畢業先驅 × `🟢 攻略級完工` 聖杯）
 
-當某一層補齊所有核心模組（地圖 + 劇本 + Boss + 全感官環境 + 音樂）並由最後一個 PR 正式點亮為 `🟢 已完工` 時，打出這「最後一擊」的貢獻者將獨享該層 LA 榮譽紀錄！
+> 依 [`AINCRAD_GOLD_STANDARD.md`](./AINCRAD_GOLD_STANDARD.md)，本計畫嚴格區分 **「📜 規格 v1.0 畢業先驅」** 與最高殿堂 **「👑 `🟢 攻略級完工`（通過八大頂級遊戲開發鐵律＋真人雙人實機通關簽核）」**！
 
-| 樓層 | 樓層名稱 | 層主（Floor Keeper） | 🏆 LA 終結者（Last Attack Bonus） | 完工日期 |
+### 👑 `🟢 攻略級完工（Aincrad Gold）` — 當前進度：`0 / 100`
+*虛位以待——哪一座 3D 樓層將率先通過零穿模物理、電影級 PBR 光影、空間聲景、真人骨骼動作與無魔法多階段 Boss 戰雙人實機通關，奪下全塔第一座 `🟢 攻略級完工` 聖杯？*
+
+### 📜 規格 v1.0 畢業先驅（Spec v1.0 Pioneers）
+
+| 樓層 | 樓層名稱 | 層主（Floor Keeper） | 🏅 規格 v1.0 榮譽紀錄 | 達成日期 |
 | :---: | :--- | :--- | :--- | :---: |
-| 001 | 起點之鎮與翡翠草原 | 社群共維護 | *等待最後一擊（尚缺原創支線與 NPC 角色卡）* | — |
-| 015 | 潮汐鹽峽與懸索渡口 | `@Lun8211` | 🏆 **`@Lun8211`**（11/11 audit + 萬行 3D 世界 v1.1） | 2026-12-14 |
-| 020 | 太陽平原與古石陣 | `@SYZBZ` | 🏆 **`@SYZBZ`**（全模組 v1.0 + 讀影實機 Demo） | 2026-12-14 |
+| 015 | 潮汐鹽峽與懸索渡口 | `@Lun8211` | 🏆 **`@Lun8211`**（11/11 audit + 萬行 3D 世界，衝刺 `🟢` 先頭部隊） | 2026-12-14 |
+| 020 | 太陽平原與古石陣 | `@SYZBZ` | 🏆 **`@SYZBZ`**（28 檔全模組＋4 首原創 OGG 配樂＋2D 讀影原型） | 2026-12-14 |
 | 090 | 蒼穹迴廊 | `@tommykm` | 🏆 **`@tommykm`**（v2.2 22 檔深化重構＋全 5 支 CI 驗證） | 2026-12-14 |
 
 > 💡 **如何上榜？** 提交你的第一個 PR（哪怕是修正錯字、補充一個支線任務或一條環境氣味參數），合併後即可更新名錄並執行 `python scripts/generate_player_cards.py` 生成你的專屬 SAO 玩家狀態卡！

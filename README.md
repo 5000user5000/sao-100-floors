@@ -92,6 +92,7 @@
 | [**✍️ 劇情頂級工藝標準 & 優勝演進制（NARRATIVE_CRAFT_STANDARD.md）**](./lore/NARRATIVE_CRAFT_STANDARD.md) | 用最新 Multi-Agent 敘事技術打磨劇本；設六維 100 分量表與 **`[Upgrade Challenge]` 品質覆寫機制**，寫得不夠好就會被更強版本演進替換！ |
 | [**🎨 全塔統一 3D 美術風格與寫實 PBR 聖經（ART_DIRECTION_BIBLE.md）**](./ART_DIRECTION_BIBLE.md) | 鎖死「日系半寫實電影級 3D（環境 100% 寫實 PBR × 角色日系半寫實）」、1m 統一尺規與 AI 3D 畫風鎖定詞，杜絕百層畫風割裂 |
 | [**🛠️ 2026–2027 頂級 Web 3D 技術與特效手冊（TECH_STACK_AND_ENGINE_MANUAL.md）**](./TECH_STACK_AND_ENGINE_MANUAL.md) | 給開源開發者與 AI 代理的實戰聖經：Three.js WebGPU + TSL + Rapier3D、第 41 層電影級 Contact AO 接觸陰影、100 層單殼串流與全服共用 LINK START 登入模組 |
+| [**🏆 攻略級完工頂級遊戲開發驗收標準（AINCRAD_GOLD_STANDARD.md）**](./AINCRAD_GOLD_STANDARD.md) | 五階精雕段位制度（禁止以文檔冒充遊戲完工）＋ **`🟢 攻略級完工` 八大頂級工程鐵律**（真實物理零穿模、電影級 PBR 光影、空間聲景、真人骨骼動作、無魔法動作 Boss 戰、60 FPS＋雙人實機通關簽核） |
 
 ---
 

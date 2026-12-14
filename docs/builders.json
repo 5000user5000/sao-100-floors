@@ -195,7 +195,7 @@
   {
     "handle": "Lun8211",
     "display_name": "Lun8211",
-    "level": 16,
+    "level": 15,
     "exp_percent": 65,
     "titles": [
       "Beater",
@@ -206,9 +206,7 @@
     "floors": [
       15
     ],
-    "la_bonuses": [
-      15
-    ],
+    "la_bonuses": [],
     "stats": {
       "lore": 78,
       "boss": 82,
@@ -221,7 +219,7 @@
   {
     "handle": "SYZBZ",
     "display_name": "SYZBZ",
-    "level": 12,
+    "level": 11,
     "exp_percent": 65,
     "titles": [
       "Beater",
@@ -232,9 +230,7 @@
     "floors": [
       20
     ],
-    "la_bonuses": [
-      20
-    ],
+    "la_bonuses": [],
     "stats": {
       "lore": 78,
       "boss": 82,
@@ -430,7 +426,7 @@
   {
     "handle": "tommykm",
     "display_name": "tommykm",
-    "level": 8,
+    "level": 7,
     "exp_percent": 65,
     "titles": [
       "Beater",
@@ -440,9 +436,7 @@
     "floors": [
       90
     ],
-    "la_bonuses": [
-      90
-    ],
+    "la_bonuses": [],
     "stats": {
       "lore": 78,
       "boss": 82,
