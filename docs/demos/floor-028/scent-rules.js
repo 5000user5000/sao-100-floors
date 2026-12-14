@@ -9,6 +9,8 @@ export const DESIGN = Object.freeze({
   scentMax: 100,
   grassWalkPerS: 1.0,          // scent_system.gain_per_s.walk_on_grass
   runPerS: 2.0,                // scent_system.gain_per_s.run
+  combatPerS: 3.0,             // scent_system.gain_per_s.in_combat
+  bleedPer10PctHp: 10,         // gain_events.bleeding_per_10_percent_hp_lost
   idleDelayS: 10,              // decay_per_s.idle_after_10s：停止移動 10 秒後
   idleDecayPerS: 1.0,
   gravelDecayPerS: 1.0,        // decay_per_s.walk_on_gravel_road
@@ -30,6 +32,11 @@ export const DESIGN = Object.freeze({
   postStormSurgeS: 60,         // post_storm_surge.duration_s
   postStormCountMult: 1.5,     // 血狼同時存在數量 +50%
   baseTempDayC: 11.0,          // climate.base_temp_c.day
+  playerLevel: 44,             // README §1 建議等級 Lv.42–46 取中段
+  playerHp: 8033,              // README §6 CORE 公式 HP=round(250+(Lv-1)*140+(Lv-1)^1.52*5.8)，Lv.44
+  wolfRespawnS: 180,           // README §5 血狼：死亡後 180 秒
+  leaderRespawnS: 600,         // README §5 血狼首領：死亡後 600 秒
+  wolfLevel: 42, leaderLevel: 44,
   noonKelvin: 5400,
   stormKelvin: 7200
 });
@@ -68,7 +75,32 @@ export const CHOSEN = Object.freeze({
   lightningRadiusM: 5,         // 落點 5 m 內被雷擊
   lightningStunS: 1.5,         // 被雷擊震倒 1.5 秒
   speedOptions: [1, 10, 60],   // 天氣時鐘加速倍率；1× 為正式速度
-  defaultSpeed: 10
+  defaultSpeed: 10,
+  // ---- 戰鬥（第二版新增）----
+  // 「戰鬥中」＝最近 5 秒內打中狼或被咬；戰鬥中的 +3/s 取代走／跑的基礎累積，地面衰減照算（溪水裡戰鬥淨 −1/s）。
+  combatWindowS: 5,
+  combatReplacesMove: true,
+  // 失血：累計每損失最大 HP 的 10% 就 +10（回滿血時歸零重算）。
+  // 脫戰 8 秒後每秒回復 1.5% 最大 HP（設計檔沒寫回復，原型為了可玩性自選）。
+  regenDelayS: 8,
+  regenPctPerS: 0.015,
+  wolfHp: 900,
+  leaderHp: 2200,
+  wolfBite: 360,               // 約 Lv.44 HP 的 4.5%
+  leaderBite: 620,
+  biteRangeM: 1.9,
+  biteWindupS: 0.35,           // 撲咬前搖（低頭蓄力）
+  biteCooldownS: [1.4, 1.9],
+  maxBiters: 2,                // 同時撲咬的狼最多 2 隻（其餘在外圈繞）
+  knockdownS: 2.0,
+  aggroS: 20,                  // 被打的狼群至少反擊 20 秒，期間氣味低於 40 也不放棄
+  // 技能（id 0/1/2 對應第 1 層共用技能表 palette.js 的水平斬／斜斬／垂直斬；basic＝滑鼠左鍵普通斬）
+  skills: {
+    basic: { name: '普通斬', dmg: 120, range: 2.5, arcDeg: 100, dur: 0.42, cd: 0.45, push: 2.5, knockdown: false, roll: -20 },
+    0: { name: '水平斬', dmg: 260, range: 2.9, arcDeg: 170, dur: 0.55, cd: 3.0, push: 5.0, knockdown: false, roll: 0 },
+    1: { name: '斜斬', dmg: 310, range: 3.0, arcDeg: 110, dur: 0.46, cd: 2.2, push: 7.0, knockdown: false, roll: -38 },
+    2: { name: '垂直斬', dmg: 480, range: 3.4, arcDeg: 55, dur: 0.7, cd: 4.0, push: 2.0, knockdown: true, roll: -90 }
+  }
 });
 
 const BEARINGS = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
@@ -83,17 +115,18 @@ export function windFromVector(dir) {
 }
 
 /** 每秒嗅跡變化率。surface: 'grass' | 'gravel' | 'water'。 */
-export function scentRate({ surface, moving, running, idleTime, inStorm }) {
+export function scentRate({ surface, moving, running, idleTime, inStorm, inCombat = false }) {
   if (inStorm) return 0; // 雨中不累積（歸零在進入暴風雨時處理）
   let gain = 0;
-  if (moving && surface !== 'water') {
+  if (inCombat) gain = DESIGN.combatPerS;
+  else if (moving && surface !== 'water') {
     if (running) gain = DESIGN.runPerS;
     else if (surface === 'grass') gain = DESIGN.grassWalkPerS;
   }
   const decays = [];
   if (surface === 'water') decays.push(DESIGN.waterDecayPerS);
   if (surface === 'gravel' && moving) decays.push(DESIGN.gravelDecayPerS);
-  if (!moving && idleTime >= DESIGN.idleDelayS) decays.push(DESIGN.idleDecayPerS);
+  if (!moving && !inCombat && idleTime >= DESIGN.idleDelayS) decays.push(DESIGN.idleDecayPerS);
   const decay = decays.length ? Math.max(...decays) : 0;
   return gain - decay;
 }
@@ -181,3 +214,14 @@ export function windForSlot(k, seed = 2028) {
   if (k <= 0) return DESIGN.dominantWind;
   return pickWind(mulberry32(seed * 7919 + k * 104729));
 }
+
+/** 失血換算嗅跡：累計失血比例 acc（0–1），回傳 { scentGain, acc }。每滿 10% 就 +10。 */
+export function bleedScent(acc, lostFrac) {
+  acc += lostFrac;
+  let gain = 0;
+  while (acc >= 0.1 - 1e-9) { gain += DESIGN.bleedPer10PctHp; acc -= 0.1; }
+  return { scentGain: gain, acc };
+}
+
+/** 依 CORE 公式算 HP（README §6）。 */
+export function coreHp(lv) { return Math.round(250 + (lv - 1) * 140 + Math.pow(lv - 1, 1.52) * 5.8); }

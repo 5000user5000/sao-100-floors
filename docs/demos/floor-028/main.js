@@ -1,4 +1,4 @@
-// 第 028 層「狼之原」機制原型：主程式（渲染、第三人稱操作、嗅跡／風向／暴風雨循環、HUD、聲景）。
+// 第 028 層「狼之原」機制原型：主程式（渲染、第三人稱操作、戰鬥、嗅跡／風向／暴風雨循環、HUD、聲景）。
 // AI-assisted（Claude），human_curator: @clktease。
 // 共用模組一律以相對路徑 import，不複製進本樓層資料夾（CONTRIBUTING.md 3D Demo 紅線第 4 條）。
 import * as THREE from 'three';
@@ -7,10 +7,14 @@ import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import {
   DESIGN, CHOSEN, DIR_ZH, scentRate, stepScent, scentLevel, windFromVector, bearingOf,
-  buildStormSchedule, stormPhaseAt, windAt, windForSlot, isUpwind
+  buildStormSchedule, stormPhaseAt, windAt, windForSlot, isUpwind, bleedScent
 } from './scent-rules.js';
 import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS } from './world.js';
 import { createPacks } from './wolves.js';
+import { createCombatFx } from './combat.js';
+import { createMenu } from './menu.js';
+// 技能清單／快捷欄：第 1 層共用模組（與 town-ui.js 相同 URL，才是同一份模組實例）
+import { mountBar, lessons, readSlot, highlight } from '../floor-001/palette.js?v=1';
 
 const SHARED = {
   linkStartLogin: '../../shared/link-start-login.js',
@@ -63,8 +67,16 @@ const packs = createPacks(scene, { heightAt });
 // ---------------- 玩家（共用 player_swordsman.glb ＋ 11 骨程序化綁骨） ----------------
 const player = {
   x: CAMP[0] + 1, z: CAMP[1] - 3, heading: Math.PI, speed: 0, walkPhase: 0, turnBank: 0,
-  group: new THREE.Group(), rig: null, stun: 0, active: false
+  group: new THREE.Group(), rig: null, stun: 0, active: false, sword: null
 };
+function setSwordInHand(on) {
+  const sw = player.sword;
+  if (!sw || sw.inHand === on) return;
+  sw.inHand = on;
+  const target = on && sw.hand ? sw.hand : sw.back;
+  target.add(sw.group);
+  sw.group.position.set(0, on && sw.hand ? -0.14 : 0, 0);
+}
 scene.add(player.group);
 loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' }).then(async (res) => {
   if (!res) { toast('角色模型未載入（manifest 未啟用或網路失敗）', 'warn'); return; }
@@ -73,11 +85,20 @@ loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' }).the
   player.group.add(res.group);
   const sword = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.18, role: 'weapon_sword' });
   if (sword) {
-    const holder = new THREE.Group();
-    holder.add(sword.group);
-    holder.position.set(-0.2, 0.34, -0.055);
-    holder.rotation.set(0.06, 0.08, -2.62);
-    (res.backSocket || res.group).add(holder);
+    // 背上劍鞘位置（第 1 層城鎮的背劍參數）與右手握持位置（第 1 層守層戰的握劍參數）
+    const back = new THREE.Group();
+    back.position.set(-0.2, 0.34, -0.055);
+    back.rotation.set(0.06, 0.08, -2.62);
+    (res.backSocket || res.group).add(back);
+    let hand = null;
+    if (res.rightHandBone) {
+      hand = new THREE.Group();
+      hand.position.set(0.01, -0.02, 0.02);
+      hand.rotation.set(Math.PI * 0.44, 0, 0.10);
+      res.rightHandBone.add(hand);
+    }
+    player.sword = { group: sword.group, back, hand, inHand: null };
+    setSwordInHand(false);
   }
   $('loading').classList.add('hide');
 });
@@ -92,15 +113,31 @@ const S = {
   stormPhase: 'clear', stormAmt: 0, surgeT: 0, windSlot: -1, wind: DESIGN.dominantWind, windSpeed: 6,
   nextStrike: 3, strike: null, flash: 0, shake: 0,
   markers: new Set(), markerHold: 0, maxScent: 0, caught: 0, runTime: 0, won: false, level: 0,
-  tracking: false
+  tracking: false, kills: 0, blocked: false, simT: 0
 };
+// 戰鬥狀態（數值見 scent-rules.js 的 DESIGN／CHOSEN）
+const P = {
+  hp: DESIGN.playerHp, maxHp: DESIGN.playerHp, lostAcc: 0, combatT: 99, hurt: 0,
+  atk: null, cds: { basic: 0, 0: 0, 1: 0, 2: 0 }
+};
+const inCombat = () => P.combatT < CHOSEN.combatWindowS;
+const fx = createCombatFx(scene, camera);
 
 // ---------------- 輸入（WASD＋滑鼠拖曳環視＋滾輪縮放；觸控：左半拖曳移動、右半拖曳環視） ----------------
 const keys = new Set();
 addEventListener('keydown', (e) => {
+  if (S.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
   keys.add(e.code);
   if (e.code === 'KeyM') toggleMute();
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'KeyK' || e.code === 'KeyJ' || e.code === 'KeyI') {
+    e.preventDefault(); keys.clear();
+    menu.show({ KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile' }[e.code]);
+    return;
+  }
+  const id = readSlot(e.code);
+  if (id !== null) { e.preventDefault(); startAttack(id); }
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -108,12 +145,17 @@ const cam = { yaw: 0, pitch: 0.32, dist: 7.5 };
 let dragId = null, lastX = 0, lastY = 0;
 const touchMove = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 const canvas = renderer.domElement;
+let clickStart = null; // 左鍵點擊（不拖曳）＝揮劍；拖曳＝環視
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch' && e.clientX < innerWidth / 2) {
     Object.assign(touchMove, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
-  } else { dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY; }
+  } else {
+    dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY;
+    if (e.button === 0) clickStart = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+  }
   canvas.setPointerCapture(e.pointerId);
 });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerId === touchMove.id) {
     touchMove.x = Math.max(-1, Math.min(1, (e.clientX - touchMove.ox) / 60));
@@ -125,7 +167,12 @@ canvas.addEventListener('pointermove', (e) => {
   }
 });
 const endPointer = (e) => { if (e.pointerId === touchMove.id) Object.assign(touchMove, { id: null, x: 0, y: 0 }); if (e.pointerId === dragId) dragId = null; };
-canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointerup', (e) => {
+  const c = clickStart;
+  clickStart = null;
+  if (c && c.id === e.pointerId && Math.hypot(e.clientX - c.x, e.clientY - c.y) < 6 && e.timeStamp - c.t < 300) startAttack('basic');
+  endPointer(e);
+});
 canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', (e) => { cam.dist = Math.max(3.5, Math.min(16, cam.dist + e.deltaY * 0.01)); e.preventDefault(); }, { passive: false });
 
@@ -203,6 +250,32 @@ function footstep(surface) {
   src.start(t0, Math.random()); src.stop(t0 + cfg[3] + 0.02);
 }
 
+/** 揮劍破風聲：帶通噪音快速掃頻。 */
+function whoosh(pitch = 1, dur = 0.22) {
+  if (!audio.ctx || audio.muted) return;
+  const ctx = audio.ctx, t0 = ctx.currentTime;
+  const src = ctx.createBufferSource(); src.buffer = audio.noise;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
+  f.frequency.setValueAtTime(700 * pitch, t0); f.frequency.exponentialRampToValueAtTime(2600 * pitch, t0 + dur * 0.7);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.22, t0 + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f).connect(g).connect(audio.master); src.start(t0, Math.random()); src.stop(t0 + dur + 0.02);
+}
+function hitSound(kill) {
+  tone({ freq: kill ? 1480 : 980, type: 'triangle', dur: kill ? 0.5 : 0.16, gain: 0.12, glide: [[kill ? 2200 : 620, kill ? 0.4 : 0.12]] });
+  tone({ freq: 140, type: 'square', dur: 0.12, gain: 0.08, filter: 600 });
+  if (kill) [0, 0.06, 0.12, 0.18].forEach((d, i) => tone({ freq: 1800 + i * 420, dur: 0.25, gain: 0.04, delay: d }));
+}
+/** 第 1 層選單 play(action) 介面用的提示音（程序合成）。 */
+function uiSound(action) {
+  initAudio();
+  if (audio.ctx?.state === 'suspended') audio.ctx.resume();
+  const m = /^note(\d)$/.exec(action);
+  if (m) { const f = [523, 659, 784][+m[1]] || 523; tone({ freq: f, dur: 0.45, gain: 0.09 }); tone({ freq: f * 1.5, dur: 0.35, gain: 0.04, delay: 0.06 }); return; }
+  const cfg = { select: [[880, 0.08]], open: [[660, 0.12], [990, 0.14, 0.06]], back: [[620, 0.1], [440, 0.12, 0.05]],
+    confirm: [[784, 0.12], [1175, 0.18, 0.07]], discover: [[659, 0.2], [880, 0.2, 0.09], [1319, 0.3, 0.18]], alert: [[440, 0.25], [440, 0.25, 0.3]] }[action];
+  (cfg || []).forEach(([f, d, dl = 0]) => tone({ freq: f, dur: d, gain: 0.07, delay: dl }));
+}
+
 // ---------------- HUD ----------------
 let toastTimer = 0;
 function toast(text, kind = '') {
@@ -222,7 +295,29 @@ $('skipStorm').onclick = () => {
 $('mute').onclick = toggleMute;
 $('restart').onclick = () => respawn(false, true);
 $('infoToggle').onclick = () => $('info').classList.toggle('open');
-$('again').onclick = () => { $('result').classList.remove('show'); respawn(false, true); };
+$('again').onclick = () => { $('finish').classList.remove('show'); respawn(false, true); };
+$('menuBtn').onclick = () => menu.show('profile');
+
+// ---------------- 選單（左側圓鈕列＋面板）與技能快捷欄（第 1 層共用） ----------------
+const prefs = { get muted() { return audio.muted; }, get info() { return $('info').classList.contains('open'); } };
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const menu = createMenu({
+  play: uiSound,
+  motion: () => !reducedMotion.matches,
+  prefs,
+  status: () => ({ name: $('pName').textContent, lv: DESIGN.playerLevel, hp: P.hp, maxHp: P.maxHp, scent: S.scent,
+    kills: S.kills, downs: S.caught, surface: SURF_ZH[S.surface], combat: inCombat() }),
+  onToggle: (k) => { if (k === 'muted') toggleMute(); if (k === 'info') $('info').classList.toggle('open'); },
+  onDemo: (id) => startAttack(id),
+  onRestart: () => respawn(false, true),
+  onBlock: (on) => { S.blocked = on; keys.clear(); dragId = null; clickStart = null; Object.assign(touchMove, { id: null, x: 0, y: 0 }); }
+});
+mountBar((id) => startAttack(id), (id) => {
+  if (menu.isOpen()) return;
+  menu.show('skills');
+  if (id !== null) menu.practice.select(id);
+});
+const skillBar = $('skill-bar');
 
 // ---------------- 小地圖（含「上風 100 m 嗅得到」扇區：教學輔助） ----------------
 const mm = $('minimap'), mctx = mm.getContext('2d');
@@ -247,7 +342,7 @@ function drawMinimap() {
     const chasing = p.mode === 'track' || p.mode === 'hunt';
     mctx.fillStyle = chasing ? (p.mode === 'hunt' ? 'rgba(170,20,20,0.32)' : 'rgba(230,150,40,0.28)') : 'rgba(255,255,255,0.10)';
     mctx.beginPath(); mctx.moveTo(a, b); mctx.arc(a, b, range * mmScale, windAng - cone, windAng + cone); mctx.closePath(); mctx.fill();
-    p.wolves.forEach((w) => { if (!w.active) return; const [wa, wb] = toMM(w.x, w.z); mctx.fillStyle = w.leader ? '#ff5533' : (chasing ? '#ffb347' : '#d9cfc4'); mctx.fillRect(wa - 1.6, wb - 1.6, 3.2, 3.2); });
+    p.wolves.forEach((w) => { if (!w.active || w.dead) return; const [wa, wb] = toMM(w.x, w.z); mctx.fillStyle = w.leader ? '#ff5533' : (chasing ? '#ffb347' : '#d9cfc4'); mctx.fillRect(wa - 1.6, wb - 1.6, 3.2, 3.2); });
   });
   world.markers.forEach((m) => { const [a, b] = toMM(...m.pos); mctx.strokeStyle = m.done ? '#557788' : '#9fe6ff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(a, b, 4, 0, 7); mctx.stroke(); });
   { const [a, b] = toMM(...GOAL); mctx.fillStyle = S.markers.size === 3 ? '#ffd27a' : '#8b8b8b'; mctx.fillRect(a - 4, b - 2, 8, 4); }
@@ -262,12 +357,102 @@ function drawMinimap() {
 }
 const ROAD_W_MM = 2.5, WATER_W_MM = 3.5;
 
+// ---------------- 戰鬥 ----------------
+const skillDef = (key) => CHOSEN.skills[key];
+/** key: 'basic'（左鍵）或 0/1/2（palette.js 的技能 id）。 */
+function startAttack(key) {
+  const def = skillDef(key);
+  if (!def || !player.active || S.won || S.blocked || player.stun > 0 || P.hurt > 0.3 || !player.rig) return;
+  if (P.atk) { if (key === 'basic' || P.atk.t / P.atk.def.dur < 0.7) return; } // 普通斬不打斷；技能可在收招時接
+  if (P.cds[key] > 0) { if (key !== 'basic') toast(`${def.name}冷卻中（${P.cds[key].toFixed(1)} 秒）`); return; }
+  // 軟鎖定：前方 120° 內最近的狼，轉身面向牠
+  let best = null, bd = def.range + 2.5;
+  for (const p of packs.packs) for (const w of p.wolves) {
+    if (!packs.alive(w)) continue;
+    const d = Math.hypot(w.x - player.x, w.z - player.z);
+    const a = Math.atan2(w.x - player.x, w.z - player.z) - player.heading;
+    if (d < bd && Math.cos(a) > -0.5) { bd = d; best = w; }
+  }
+  if (best) player.heading = Math.atan2(best.x - player.x, best.z - player.z);
+  const tint = key === 'basic' ? '#cfe9ff' : lessons[key][5];
+  P.atk = { key, def, t: 0, hit: false, tint, slashed: false };
+  P.cds[key] = def.cd;
+  setSwordInHand(true);
+  if (key !== 'basic') { highlight(key); uiSound('note' + key); }
+}
+function updateCombat(dt) {
+  for (const k in P.cds) P.cds[k] = Math.max(0, P.cds[k] - dt);
+  P.combatT += dt;
+  if (P.hurt > 0) P.hurt = Math.max(0, P.hurt - dt);
+  const a = P.atk;
+  if (a) {
+    a.t += dt;
+    const prog = a.t / a.def.dur;
+    if (!a.slashed && prog >= 0.18) {
+      a.slashed = true;
+      fx.slash({ x: player.x, y: heightAt(player.x, player.z) + 1.15, z: player.z, heading: player.heading,
+        roll: -a.def.roll, arcDeg: a.def.arcDeg, range: a.def.range, dur: a.def.dur * 0.75, tint: a.tint });
+      whoosh(a.key === 'basic' ? 1 : 0.8, a.key === 'basic' ? 0.2 : 0.32);
+    }
+    if (!a.hit && prog >= 0.45) {
+      a.hit = true;
+      const hits = packs.inArc(player.x, player.z, player.heading, a.def.range, a.def.arcDeg);
+      for (const w of hits) {
+        const crit = Math.random() < 0.12;
+        const dmg = Math.round(a.def.dmg * (0.9 + Math.random() * 0.2) * (crit ? 1.5 : 1));
+        const res = packs.damage(w, dmg, player.x, player.z, { push: a.def.push, knockdown: a.def.knockdown, now: S.simT });
+        const y = heightAt(w.x, w.z);
+        fx.number(w.x, y + (w.leader ? 2.0 : 1.5), w.z, String(dmg), crit ? 'crit' : '');
+        fx.burst(w.x, y + 0.9, w.z, 10, { color: a.tint, speed: 3, life: 0.45, size: 0.7, up: 1.5 });
+        if (res === 'kill') {
+          S.kills++;
+          fx.shatter(w.x, y, w.z, w.leader);
+          toast(`擊倒${w.name}（${w.leader ? 600 : 180} 秒後在巢穴重生）`);
+        }
+        hitSound(res === 'kill');
+      }
+      if (hits.length) { P.combatT = 0; S.shake = Math.max(S.shake, a.key === 'basic' ? 0.08 : 0.16); }
+    }
+    if (prog >= 1) { P.atk = null; highlight(null); }
+  }
+  // 收劍：脫戰 3 秒後插回背上
+  setSwordInHand(!!P.atk || P.combatT < CHOSEN.combatWindowS + 3);
+  // 脫戰回血；回滿時失血累計歸零
+  if (player.active && P.hp > 0 && P.combatT > CHOSEN.regenDelayS && P.hp < P.maxHp) {
+    P.hp = Math.min(P.maxHp, P.hp + P.maxHp * CHOSEN.regenPctPerS * dt);
+    if (P.hp >= P.maxHp) P.lostAcc = 0;
+  }
+}
+function hurtPlayer(dmg, wolf) {
+  if (!player.active || P.hp <= 0) return;
+  P.hp = Math.max(0, P.hp - dmg);
+  P.combatT = 0; P.hurt = 0.45; S.shake = Math.max(S.shake, 0.22);
+  const y = heightAt(player.x, player.z);
+  fx.number(player.x, y + 1.9, player.z, String(dmg), 'hurt');
+  // 失血：每累計損失 10% 最大 HP，嗅跡 +10
+  const r = bleedScent(P.lostAcc, dmg / P.maxHp);
+  P.lostAcc = r.acc;
+  if (r.scentGain > 0) {
+    S.scent = Math.min(DESIGN.scentMax, S.scent + r.scentGain);
+    fx.number(player.x, y + 2.3, player.z, `嗅跡 +${r.scentGain}`, 'scent');
+  }
+  tone({ freq: 180, type: 'sawtooth', dur: 0.18, gain: 0.1, filter: 900, glide: [[90, 0.15]] });
+  if (P.atk && P.atk.key === 'basic') { P.atk = null; highlight(null); } // 普通斬會被咬斷，技能不會
+  if (P.hp <= 0) {
+    player.active = false; P.atk = null; highlight(null);
+    $('caught').classList.add('show');
+    setTimeout(() => { $('caught').classList.remove('show'); respawn(true); player.active = true; }, 2400);
+  }
+}
+
 // ---------------- 遊戲邏輯 ----------------
 function respawn(caught, full = false) {
   player.x = CAMP[0] + 1; player.z = CAMP[1] - 3; player.heading = Math.PI; player.speed = 0; player.stun = 0;
   S.scent = 0; S.trail.length = 0; S.idleTime = 0; S.level = 0;
+  P.hp = P.maxHp; P.lostAcc = 0; P.combatT = 99; P.atk = null; P.hurt = 0; for (const k in P.cds) P.cds[k] = 0;
+  highlight(null); fx.clear();
   packs.resetAll();
-  if (full) { S.markers.clear(); world.markers.forEach((m) => { m.done = false; }); S.runTime = 0; S.maxScent = 0; S.caught = 0; S.won = false; }
+  if (full) { S.markers.clear(); world.markers.forEach((m) => { m.done = false; }); S.runTime = 0; S.maxScent = 0; S.caught = 0; S.kills = 0; S.won = false; }
   if (caught) S.caught++;
   cam.yaw = 0;
 }
@@ -338,7 +523,7 @@ function updateLightning(dt) {
 
 function updatePlayer(dt) {
   let ix = 0, iz = 0;
-  if (player.active && player.stun <= 0 && !S.won) {
+  if (player.active && player.stun <= 0 && !S.won && !S.blocked) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
@@ -356,14 +541,16 @@ function updatePlayer(dt) {
     const rX = -fZ, rZ = fX;                                     // 相機右方
     mx = (fX * iz + rX * ix) / len; mz = (fZ * iz + rZ * ix) / len;
     target = (wantRun ? CHOSEN.runSpeed : CHOSEN.walkSpeed) * n * (inWater ? CHOSEN.waterSpeedMult : 1);
+    if (P.atk) target *= 0.35;                     // 揮劍時只能小步移動、不轉身
     const want = Math.atan2(mx, mz);
     let diff = want - player.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    player.heading += diff * Math.min(1, dt * 10);
+    if (!P.atk) player.heading += diff * Math.min(1, dt * 10);
     player.turnBank += (Math.max(-1, Math.min(1, diff * 2)) - player.turnBank) * Math.min(1, dt * 6);
   } else player.turnBank *= 1 - Math.min(1, dt * 6);
   player.speed += (target - player.speed) * Math.min(1, dt * (target > player.speed ? 7 : 10));
   if (player.stun > 0) { player.stun -= dt; player.speed *= 0.8; }
-  const vx = Math.sin(player.heading) * player.speed, vz = Math.cos(player.heading) * player.speed;
+  const mvA = P.atk && len > 0.05 ? Math.atan2(mx, mz) : player.heading;
+  const vx = Math.sin(mvA) * player.speed, vz = Math.cos(mvA) * player.speed;
   player.x += vx * dt; player.z += vz * dt;
   for (const c of world.colliders) {
     const dx = player.x - c.x, dz = player.z - c.z, d = Math.hypot(dx, dz);
@@ -384,14 +571,20 @@ function updatePlayer(dt) {
   player.group.position.set(player.x, ground, player.z);
   player.group.rotation.y = player.heading;
   if (player.rig?.updatePose) {
-    player.rig.updatePose({ speed: Math.min(1, player.speed / 6.4), walkPhase: player.walkPhase, time: performance.now() / 1000, combatReady: false, turnBank: player.turnBank * 0.5 });
+    const a = P.atk;
+    player.rig.updatePose({
+      speed: Math.min(1, player.speed / 6.4), walkPhase: player.walkPhase, time: performance.now() / 1000,
+      combatReady: !!a || inCombat(), turnBank: player.turnBank * 0.5,
+      attackType: a ? (a.key === 'basic' ? 'attack' : 'skill') : 'none',
+      attackProg: a ? Math.min(1, a.t / a.def.dur) : 0
+    });
   }
   if (player.stun > 0) player.group.rotation.z = Math.sin(player.stun * 20) * 0.08; else player.group.rotation.z = 0;
 }
 
 function updateScent(dt) {
   const inStorm = S.stormPhase === 'storm';
-  S.rate = player.active ? scentRate({ surface: S.surface, moving: S.moving, running: S.running, idleTime: S.idleTime, inStorm }) : 0;
+  S.rate = player.active ? scentRate({ surface: S.surface, moving: S.moving, running: S.running, idleTime: S.idleTime, inStorm, inCombat: inCombat() }) : 0;
   S.scent = stepScent(S.scent, S.rate, dt);
   if (inStorm) S.scent = 0;
   S.maxScent = Math.max(S.maxScent, S.scent);
@@ -435,9 +628,10 @@ function win() {
   $('rTime').textContent = fmtClock(S.runTime);
   $('rMax').textContent = Math.round(S.maxScent);
   $('rCaught').textContent = S.caught;
+  $('rKills').textContent = S.kills;
   const title = S.maxScent < 40 ? '無味行者（全程未觸發循跡門檻）' : S.caught === 0 ? '讀風者' : '狼之原生還者';
   $('rTitle').textContent = title;
-  $('result').classList.add('show');
+  $('finish').classList.add('show');
   [523, 659, 784, 1046].forEach((f, i) => tone({ freq: f, dur: 1.2, gain: 0.1, delay: i * 0.18 }));
 }
 
@@ -447,12 +641,8 @@ function handlePackEvents(events) {
     if (ev.type === 'hunt') { toast('⚠ 血狼首領召集嚎叫：200 m 內狼群合流（兩聲連續狼嚎）', 'danger'); const p = packs.packs.find((x) => x.leader) || ev.pack || packs.packs[0]; howl(p); howl(p, 1.9); }
     if (ev.type === 'lost') toast(`${ev.pack.name}失去你的氣味，回巢了`);
     if (ev.type === 'surge-spot') { toast(`⚠ 出巢潮中的${ev.pack.name}看見你了！`, 'danger'); howl(ev.pack); }
-    if (ev.type === 'caught' && player.active) {
-      player.active = false;
-      $('caught').classList.add('show');
-      setTimeout(() => { $('caught').classList.remove('show'); respawn(true); player.active = true; }, 2200);
-      break;
-    }
+    if (ev.type === 'bite') hurtPlayer(ev.dmg, ev.wolf);
+    if (ev.type === 'respawn' && ev.wolf.leader) toast('血狼首領回到了巢穴');
   }
 }
 
@@ -465,6 +655,7 @@ function updateHUD() {
   $('scentRate').textContent = (r > 0 ? '+' : r < 0 ? '−' : '±') + Math.abs(r).toFixed(1) + '/s';
   $('scentRate').className = r > 0 ? 'up' : r < 0 ? 'down' : '';
   const why = S.stormPhase === 'storm' ? '雨中不累積'
+    : inCombat() ? (S.surface === 'water' ? '戰鬥中 +3−4/s' : S.surface === 'gravel' && S.moving ? '戰鬥中 +3−1/s' : '戰鬥中 +3/s')
     : S.surface === 'water' ? '站在溪水裡 −4/s'
     : S.surface === 'gravel' ? (S.running ? '碎石路奔跑 +2−1' : S.moving ? '碎石路 −1/s' : (S.idleTime >= 10 ? '靜止 10 秒 −1/s' : `靜止 ${Math.floor(S.idleTime)}/10 秒`))
     : S.running ? '奔跑 +2/s' : S.moving ? '走草地 +1/s' : (S.idleTime >= 10 ? '靜止 10 秒 −1/s' : `靜止 ${Math.floor(S.idleTime)}/10 秒`);
@@ -503,6 +694,23 @@ function updateHUD() {
   const anyHunt = packs.packs.some((p) => p.mode === 'hunt'), anyTrack = packs.packs.some((p) => p.mode === 'track');
   fog.className = anyHunt ? 'hunt' : anyTrack ? 'track' : '';
   $('lightning').style.opacity = S.flash;
+  // HP 與戰鬥
+  const hpPct = P.hp / P.maxHp * 100;
+  $('hpFill').style.width = `${hpPct}%`;
+  $('hpFill').className = hpPct <= 20 ? 'red' : hpPct <= 50 ? 'amber' : '';
+  $('hpNum').textContent = `${Math.ceil(P.hp)} / ${P.maxHp}`;
+  $('combatTag').classList.toggle('on', inCombat() && S.stormPhase !== 'storm');
+  $('hurt').style.opacity = String(Math.min(1, P.hurt * 1.6 + (hpPct < 25 && player.active ? 0.25 : 0)));
+  // 技能欄：冷卻環（沿用第 1 層 #skill-bar.busy 的 --ready 樣式）
+  let busy = !!P.atk;
+  for (const b of skillBar.children) {
+    const id = lessons.findIndex((l) => b.title.startsWith(l[1]));
+    if (id < 0) continue;
+    const cd = P.cds[id], ready = cd > 0 ? (1 - cd / CHOSEN.skills[id].cd) * 100 : 100;
+    if (cd > 0) busy = true;
+    b.style.setProperty('--ready', `${ready.toFixed(1)}%`);
+  }
+  skillBar.classList.toggle('busy', busy);
 }
 
 // ---------------- 相機與光影 ----------------
@@ -548,17 +756,22 @@ let fpsAcc = 0, fpsN = 0;
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   const t = clock.elapsedTime;
-  if (player.active && !S.won) S.runTime += dt;
-  updateWeather(dt);
-  updatePlayer(dt);
-  updateScent(dt);
-  updateLightning(dt);
-  const events = packs.update({
-    dt, t, player: [player.x, player.z], scent: S.scent, wind: S.wind, trail: S.trail,
-    stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won
-  });
-  handlePackEvents(events);
-  updateObjectives(dt);
+  if (!S.blocked) {                                 // 選單開著時暫停模擬（只繼續渲染）
+    if (player.active && !S.won) S.runTime += dt;
+    S.simT += dt;
+    updateWeather(dt);
+    updateCombat(dt);
+    updatePlayer(dt);
+    updateScent(dt);
+    updateLightning(dt);
+    const events = packs.update({
+      dt, t: S.simT, player: [player.x, player.z], scent: S.scent, wind: S.wind, trail: S.trail,
+      stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won
+    });
+    handlePackEvents(events);
+    updateObjectives(dt);
+    fx.update(dt, { wolves: packs.packs.flatMap((p) => p.wolves), player, now: S.simT });
+  }
   world.update(t, { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position });
   updateCamera(dt);
   updateLighting(dt);
@@ -577,7 +790,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { S, player, packs, storms, scene, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { S, P, player, packs, storms, scene, startAttack, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }
