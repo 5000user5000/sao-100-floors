@@ -1,4 +1,7 @@
 import { createBudget } from './frame-budget.js?v=1';
+import { mountBar, lessons, readSlot } from './palette.js?v=1';
+import { skillLight } from './skill-light.js?v=1';
+import { chime } from './controls.js?v=2';
 /**
  * SAO 100 Floors — Floor 001 Playable 3D Vertical Slice Engine (Cathedral PBR Edition)
  * Encounter: Illfang the Kobold Lord (Moonlit Gothic Labyrinth Boss Rotunda)
@@ -20,7 +23,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SaoAudioEngine } from './audio-engine.js?v=2';
-import { loadSmartGlb } from './glb-rig-loader.js?v=14';
+import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 
 const WEAPONS = {
   sword: {
@@ -739,6 +742,10 @@ export class Floor001SliceGame {
     this._projVec = new THREE.Vector3();
 
     this._initRenderer();
+    this.lightTrace=skillLight(this.scene);
+    mountBar(id=>{
+      if (this.state==='playing') this._queueAction('skill',id);
+    });
     this._buildArena();
     this._initEntities();
     this._initVfxPools();
@@ -1410,6 +1417,8 @@ export class Floor001SliceGame {
     this.audio.startBgm();
 
     this.state = 'playing';
+    this.inputBuffer=null;
+    this.lightTrace.clear();
     this.elapsedFight = 0;
     this.parryCount = 0;
     this.switchCount = 0;
@@ -1459,6 +1468,8 @@ export class Floor001SliceGame {
 
   press(code) {
     if (this.state !== 'playing') return;
+    const id=readSlot(code);
+    if (id!==null) return this._queueAction('skill',id);
     const action = {Space:'dodge', KeyE:'skill', guard:'parry', strike:'attack'}[code];
     if (action) this._queueAction(action);
     if (code === 'KeyQ') this._triggerSwitch();
@@ -1469,24 +1480,24 @@ export class Floor001SliceGame {
     }
   }
 
-  _queueAction(action) {
-    this.inputBuffer = { action, expires: performance.now() + 140 };
+  _queueAction(action, lesson=null) {
+    this.inputBuffer = { action, lesson, expires: this.elapsedFight + .14 };
   }
 
   _consumeBuffer() {
     if (!this.inputBuffer) return;
-    if (performance.now() > this.inputBuffer.expires) {
+    if (this.elapsedFight > this.inputBuffer.expires) {
       this.inputBuffer = null;
       return;
     }
-    const act = this.inputBuffer.action;
+    const {action:act,lesson} = this.inputBuffer;
     if (this.player.action === 'idle') {
       this.inputBuffer = null;
-      this._startPlayerAction(act);
+      this._startPlayerAction(act,lesson);
     }
   }
 
-  _startPlayerAction(act) {
+  _startPlayerAction(act,lesson) {
     const spec = WEAPONS[this.weaponKey];
     if (act === 'attack') {
       this.player.action = 'attack';
@@ -1502,7 +1513,16 @@ export class Floor001SliceGame {
       this._faceBoss(this.player);
       this.audio.playSkillCharge();
       this.audio.playSlash(true);
-      this.hud.showCallout(spec.skillName, spec.trailCss);
+      if (lesson!==null) {
+        this.trailPoints.length=0;
+        const [en,zh,,,,color]=lessons[lesson];
+        this.lightTrace.start(lesson,this.player,this.still);
+        this.hud.showCallout(`${en.toUpperCase()} · ${zh}`, color);
+        chime(this.audio,'note'+lesson);
+      } else {
+        this.lightTrace.clear();
+        this.hud.showCallout(spec.skillName, spec.trailCss);
+      }
     } else if (act === 'parry') {
       this.player.action = 'parry';
       this.player.timer = 0.38;
@@ -1810,6 +1830,10 @@ export class Floor001SliceGame {
     }
 
     this._constrainToArena(p, 0.55);
+    const cycle = .46 + spec.recovery;
+    const progress = p.action==='skill' ? (.46-p.timer)/cycle :
+      p.action==='recovery' ? 1-p.timer/cycle : 0;
+    this.lightTrace.busy(p.action!=='idle', progress);
     this.playerRig.root.position.set(p.x, 0, p.z);
     this.playerRig.root.rotation.y = p.yaw;
     this.playerRig.cape.rotation.x = 0.18 + (mag > 0 ? 0.35 : 0.05) + Math.sin(this.elapsedFight * 5.2) * 0.06;
@@ -1835,7 +1859,7 @@ export class Floor001SliceGame {
       });
     }
 
-    if (p.action === 'attack' || p.action === 'skill') {
+    if (p.action === 'attack' || (p.action === 'skill' && !this.lightTrace.active)) {
       const tip = new THREE.Vector3();
       const base = new THREE.Vector3();
       this.playerRig.bladeTip.getWorldPosition(tip);
@@ -2186,6 +2210,7 @@ export class Floor001SliceGame {
       this._updateBoss(rawDt);
     }
 
+    this.lightTrace.update(rawDt,this.player);
     this._updateVfx(rawDt, t);
     this._updateCamera(rawDt, t);
 

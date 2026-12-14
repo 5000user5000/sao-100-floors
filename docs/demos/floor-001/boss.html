@@ -895,7 +895,7 @@
       .util-bar { top: 16px; right: 16px; }
     }
   </style>
-  <link rel="stylesheet" href="./interface.css?v=2">
+  <link rel="stylesheet" href="./interface.css?v=3">
 </head>
 <body>
   <canvas id="game-canvas" aria-label="Floor 001 Illfang the Kobold Lord 3D Boss Arena"></canvas>
@@ -1129,8 +1129,8 @@
   </div>
 
   <script type="module">
-    import { Floor001SliceGame } from './game.js?v=17';
-    import { bindField, chime } from './controls.js?v=1';
+    import { Floor001SliceGame } from './game.js?v=18';
+    import { bindField, chime } from './controls.js?v=2';
 
 
 
@@ -1344,7 +1344,7 @@
     actions.addEventListener('click', e => {
       if (e.detail === 0 && e.target.dataset.key) game.press(e.target.dataset.key);
     });
-    window.addEventListener('blur', () => { game.keys = {}; });
+    window.addEventListener('blur', () => { game.keys = {}; game.inputBuffer=null; });
     const prefKey = 'f001.journey.v1';
     let prefs = {};
     try { prefs = JSON.parse(localStorage.getItem(prefKey)) || {}; } catch {}

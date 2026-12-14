@@ -1,4 +1,6 @@
 import { createBudget } from './frame-budget.js?v=1';
+import { skillLight } from './skill-light.js?v=1';
+import { readSlot } from './palette.js?v=1';
 /**
  * SAO 100 Floors — Floor 001: Town of Beginnings & Emerald Plains (2026 Three.js Realism Edition)
  *
@@ -16,9 +18,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { TownAudioEngine } from './town-audio.js?v=3';
-import { loadSmartGlb } from './glb-rig-loader.js?v=16';
-import { loadTownPlayer } from './town-player.js';
-import { loadEnvGlb } from './env-model-loader.js?v=1';
+import { loadSmartGlb } from './glb-rig-loader.js?v=17';
+import { loadTownPlayer } from './town-player.js?v=1';
+import { loadEnvGlb } from './env-model-loader.js?v=2';
 import { createAincradCinemaPipeline } from './aincrad-lighting.js?v=2';
 import {
   createTownPBRMaterials,
@@ -319,6 +321,7 @@ export class Floor001TownWorld {
     this.windTimeUniform = { value: 0 };
 
     this._initRenderer();
+    this.lightTrace=skillLight(this.scene);
     this.mats = createTownPBRMaterials(this.windTimeUniform);
     this._buildAtmosphericSky();
     this._buildFloor002CloudVeiledContinent();
@@ -1993,6 +1996,7 @@ export class Floor001TownWorld {
   }
 
   teleportTo(spot) {
+    this.lightTrace.clear();
     const map = {
       plaza: { x: 0, z: 2.0, yaw: Math.PI, camYaw: 0.0, camPitch: 0.05, title: 'SAFE AREA · 起點之鎮 轉移門廣場', sub: 'FLOOR 001 // TOWN OF BEGINNINGS' },
       palace: { x: 0, z: -53.5, yaw: Math.PI, camYaw: 0.0, camPitch: -0.05, title: 'SANCTUARY · 黑鐵宮大殿與生命之碑', sub: 'MONUMENT OF LIFE' },
@@ -2099,6 +2103,14 @@ export class Floor001TownWorld {
     }
   }
 
+  preview(id) {
+    if (this.mode!=='explore' || this.blocked || document.hidden) return;
+    if (this.lightTrace.active && this.lightTrace.age<.55) return;
+    this.arrivalCamTimer=0;
+    this.lightTrace.start(id,this.player,document.body.classList.contains('still'));
+    this.hud.preview(id);
+  }
+
   jump() {
     if (this.mode === 'explore' && !this.blocked && this.player.grounded) {
       this.player.vy = 6.8;
@@ -2117,6 +2129,11 @@ export class Floor001TownWorld {
   _bindInputs() {
     window.addEventListener('keydown', e => {
       if (this.mode !== 'explore' || this.blocked || e.altKey || e.ctrlKey || e.metaKey) return;
+      const id=readSlot(e.code);
+      if (id!==null) {
+        if (!e.repeat) this.preview(id);
+        return;
+      }
       if (e.code === 'Space' && e.target.closest?.('button, a, [role=button]')) return;
       this.keys[e.code] = true;
       if (e.code === 'Space') {
@@ -2135,6 +2152,8 @@ export class Floor001TownWorld {
 
   _updateExplore(dt) {
     const p = this.player;
+    this.lightTrace.update(dt,p);
+    this.lightTrace.busy(this.lightTrace.active && this.lightTrace.age<.55,this.lightTrace.age/.55);
     this.zoom += (this.camDist - this.zoom) * -Math.expm1(-dt * 13);
     let mx = this.stickX || 0, mz = this.stickZ || 0;
     if (this.keys.KeyW || this.keys.ArrowUp) mz += 1;
@@ -2244,6 +2263,8 @@ export class Floor001TownWorld {
         walkPhase: p.walkPhase,
         time: this.clock.elapsedTime,
         combatReady: false,
+        attackType: this.lightTrace.active && this.lightTrace.age<.46 ? 'skill' : 'none',
+        attackProg: Math.min(1,this.lightTrace.age/.46),
         turnBank: p.turnBank
       });
     }

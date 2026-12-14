@@ -1,8 +1,9 @@
-import { createPractice } from './practice.js?v=1';
-import { Floor001TownWorld } from './town-world.js?v=26';
+import { createPractice } from './practice.js?v=2';
+import { mountBar, lessons } from './palette.js?v=1';
+import { Floor001TownWorld } from './town-world.js?v=27';
 import { registry } from './town-assets.js?v=15';
 import { runCanonLinkStart } from './link-start-sequence.js?v=15';
-import { bindField, chime } from './controls.js?v=1';
+import { bindField, chime } from './controls.js?v=2';
 
 const $ = id => document.getElementById(id);
 const sheet = $('window'), ask = $('confirm'), canvas = $('world-canvas');
@@ -68,7 +69,10 @@ function play(action) {
   }
   chime(world.audio,action);
 }
-const practice = createPractice(play, motion);
+const practice = createPractice(play, motion, question, id=>{
+  closeWindow();
+  world.preview(id);
+});
 const quality = {auto:'自動',detail:'精細',smooth:'流暢'};
 prefs.quality = Object.hasOwn(quality,saved.quality) ? saved.quality : 'auto';
 const level = () => visited.size;
@@ -194,7 +198,8 @@ function content(id) {
         }).join('') + '<p>選擇項目後確認換裝。裝備會保留至守層挑戰。</p>';
     case 'help':
       return `<h3>移動與視角</h3><p>WASD 移動，Shift 奔跑，空白鍵跳躍，E 互動。拖曳轉動視角，滾輪縮放。</p>
-        <h3>呼出選單</h3><p>按住滑鼠右鍵下拉，或按 M。I 開啟裝備，K 開啟基礎技能練習，J 查看日誌，Esc 返回。</p>
+        <h3>呼出選單</h3><p>按住滑鼠右鍵下拉，或按 M。I 開啟裝備，K 管理技能，J 查看日誌，Esc 返回。</p>
+        <h3>技能快捷欄</h3><p>預設 1、2、3 或點按圖示發動。探索時為演示，守層挑戰時會使用既有技能動作。按 K 選擇技能，點欄位登錄，下拉選單可改鍵。</p>
         <h3>觸控操作</h3><p>左半邊拖動行走，推到外圈奔跑。右半邊轉向，雙指縮放或同時下滑呼出選單。</p>`;
     case 'npc':
       if (npc.id === 'argo') return `<p>「替我看看南門外的路吧。到了草原，記得回來告訴我。」</p>`+
@@ -227,6 +232,7 @@ function lock() {
   world.blocked = sheet.open || ask.open;
   if (world.blocked) {
     world.resetInput();
+    world.lightTrace.clear();
     $('guide').classList.remove('visible');
   }
 }
@@ -389,6 +395,7 @@ sheet.addEventListener('change', e => {
   if (e.target.dataset.level) { save(); play('select'); }
 });
 window.addEventListener('keydown', e => {
+  if (e.target.matches?.('select')) return;
   if (sheet.open && !ask.open && page==='skills' && e.code==='Space') {
     e.preventDefault();
     if (!e.repeat) $('beat').click();
@@ -437,6 +444,11 @@ function banner(title, sub) {
   zoneTimer = setTimeout(() => $('zone-banner').classList.remove('show'), 2400);
 }
 const hud = {
+  preview(id) {
+    $('guide').classList.remove('visible');
+    notify(`${lessons[id][0]}　·　${lessons[id][1]}　/　演示`,950);
+    play('note'+id);
+  },
   resetPointers() { resetPointers?.(); },
   cinematic: () => motion() && !prefs.skip && !returning,
   playHyperTunnel(done,audioEngine) {
@@ -460,7 +472,7 @@ const hud = {
     $('hud-layer').classList.add('visible');
     if (returning) { world.teleportTo('gate'); returning = false; }
     else banner('起點之鎮　·　轉移門廣場','FLOOR 01　 /　 INNER AREA');
-    $('guide').textContent = coarse.matches ? '左側移動　右側轉向　雙指下滑 → 技能練習' : 'WASD 移動　·　拖曳轉向　·　M 選單　·　K 技能練習';
+    $('guide').textContent = coarse.matches ? '左移動　右轉向　點技能發動，長按管理' : 'WASD 移動　·　拖曳轉向　·　M 選單　·　K 配置技能';
     $('guide').classList.add('visible');
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => $('guide').classList.remove('visible'), 6500);
@@ -514,6 +526,11 @@ try {
 $('ls-overlay').inert = true;
 try {
   world = new Floor001TownWorld({canvas,hud});
+  mountBar(id=>world.preview(id),id=>{
+    if (!exploring() || sheet.open || ask.open) return;
+    show('skills');
+    if (id!==null) practice.select(id);
+  });
   resetPointers = bindField(canvas,world,()=>exploring() && !world.blocked,()=>show(lastTab));
   $('enter').disabled = false;
   $('boot').textContent = '';

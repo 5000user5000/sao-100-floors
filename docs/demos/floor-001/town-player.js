@@ -1,6 +1,6 @@
 // AI-assisted. Town only: other consumers keep the shared procedural rig.
 import * as THREE from 'three';
-import { loadSmartGlb } from './glb-rig-loader.js?v=16';
+import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 
 export async function loadTownPlayer() {
   const options = { targetHeight: 1.74, role: 'player' };
