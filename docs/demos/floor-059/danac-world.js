@@ -203,7 +203,8 @@ export async function startDanacWorld(canvas) {
   const matStone = new THREE.MeshStandardMaterial({ ...loadPbrSet(texLoader, 'castle_stone', 2, 3), roughness: 0.85, metalness: 0.05 });
   const matPlaster = new THREE.MeshStandardMaterial({ ...loadPbrSet(texLoader, 'plaster', 2, 2), roughness: 0.9, color: 0xf0e9dc });
   const matRoof = new THREE.MeshStandardMaterial({ ...loadPbrSet(texLoader, 'roof', 3, 2), roughness: 0.78 });
-  const matColdsteel = new THREE.MeshStandardMaterial({ ...loadPbrSet(texLoader, 'dark_iron', 2, 2), roughness: 0.42, metalness: 0.86, color: 0x8ea0b2 });
+  const matColdsteel = new THREE.MeshStandardMaterial({ ...loadPbrSet(texLoader, 'dark_iron', 4, 4), roughness: 0.58, metalness: 0.72, color: 0x4b5663 });
+  const matDeckStone = new THREE.MeshStandardMaterial({ ...loadPbrSet(texLoader, 'cobble', 6, 4), roughness: 0.84, metalness: 0.06, color: 0xb8c0c8 });
   const matWood = new THREE.MeshStandardMaterial({ ...loadPbrSet(texLoader, 'oak_wood', 2, 2), roughness: 0.78 });
   const matSail = new THREE.MeshStandardMaterial({ color: 0xf4efe3, roughness: 0.85, side: THREE.DoubleSide });
   const matGold = new THREE.MeshStandardMaterial({ color: 0xd8b87e, roughness: 0.32, metalness: 0.85 });
@@ -449,53 +450,94 @@ export async function startDanacWorld(canvas) {
   grassMesh.instanceMatrix.needsUpdate = true;
   scene.add(grassMesh);
 
-  // Northern Steel Truss Overlook Deck (cantilevered out over the cliff at y = 3.2, z = -96..-118)
+  // Northern Overlook: Medieval Stonework & Wrought-Iron Gothic Gallery (y = 3.2, z = -96..-118)
   {
     const overlookGroup = new THREE.Group();
 
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(36, 0.6, 22), matColdsteel);
-    deck.position.set(0, 2.9, -107);
-    deck.receiveShadow = true;
-    deck.castShadow = true;
-    overlookGroup.add(deck);
+    // Stone masonry base slab + cobblestone deck surface (no stretched modern metal sheet)
+    const deckBase = new THREE.Mesh(new THREE.BoxGeometry(36.4, 1.4, 22.4), matStone);
+    deckBase.position.set(0, 2.35, -107);
+    deckBase.receiveShadow = true;
+    deckBase.castShadow = true;
+    overlookGroup.add(deckBase);
 
-    // Structural coldsteel support pillars & underside cross-beams descending into the rim cliff
+    const deckTop = new THREE.Mesh(new THREE.BoxGeometry(35.6, 0.25, 21.6), matDeckStone);
+    deckTop.position.set(0, 3.12, -107);
+    deckTop.receiveShadow = true;
+    overlookGroup.add(deckTop);
+
+    // Heavy stone masonry buttresses reinforced with wrought-iron braces descending into the cliff
     for (const px of [-15, -5, 5, 15]) {
-      for (const pz of [-98, -115]) {
-        const col = new THREE.Mesh(new THREE.BoxGeometry(0.9, 28, 0.9), matColdsteel);
-        col.position.set(px, -11.4, pz);
-        overlookGroup.add(col);
-      }
-    }
-    const underBeam = new THREE.Mesh(new THREE.BoxGeometry(35, 1.2, 1.2), matColdsteel);
-    underBeam.position.set(0, 1.9, -115);
-    overlookGroup.add(underBeam);
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(2.2, 28, 2.6), matStone);
+      pier.position.set(px, -11.5, -115.5);
+      overlookGroup.add(pier);
 
-    // Smooth steel ramp from z = -82 (y = 0) up to z = -96 (y = 3.2)
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 14), matColdsteel);
+      brace.position.set(px, -2.5, -109);
+      brace.rotation.x = 0.58;
+      overlookGroup.add(brace);
+    }
+
+    // Cobblestone ramp with low stone parapet walls from z = -82 (y = 0) up to z = -96 (y = 3.2)
     const rampLen = Math.hypot(14, 3.2);
     const rampAngle = Math.atan2(3.2, 14);
-    const ramp = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.36, rampLen), matColdsteel);
-    ramp.position.set(0, 1.42, -89);
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.6, rampLen), matDeckStone);
+    ramp.position.set(0, 1.32, -89);
     ramp.rotation.x = rampAngle;
     ramp.receiveShadow = true;
     ramp.castShadow = true;
     overlookGroup.add(ramp);
 
-    // North, West, East guardrails + vertical posts
-    const railN = new THREE.Mesh(new THREE.BoxGeometry(36, 0.16, 0.18), matColdsteel);
-    railN.position.set(0, 4.25, -117.8);
-    const railMidN = railN.clone();
-    railMidN.position.y = 3.7;
-    const railW = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 22), matColdsteel);
-    railW.position.set(-17.8, 4.25, -107);
-    const railE = railW.clone();
-    railE.position.x = 17.8;
-    overlookGroup.add(railN, railMidN, railW, railE);
+    for (const sx of [-5.2, 5.2]) {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.25, rampLen), matStone);
+      curb.position.set(sx, 1.85, -89);
+      curb.rotation.x = rampAngle;
+      curb.castShadow = true;
+      overlookGroup.add(curb);
+    }
 
-    for (let rx = -17.8; rx <= 18; rx += 4.45) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 0.18), matColdsteel);
-      post.position.set(rx, 3.75, -117.8);
-      overlookGroup.add(post);
+    // Stone corner & intermediate piers with warm wrought-iron wind lanterns
+    const lanternGlow = new THREE.MeshStandardMaterial({ color: 0xffd28a, emissive: 0xffa03a, emissiveIntensity: 2.6 });
+    for (const [lx, lz] of [[-17.4, -117.4], [-6.0, -117.4], [6.0, -117.4], [17.4, -117.4], [-17.4, -96.6], [17.4, -96.6]]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.8, 1.15), matStone);
+      post.position.set(lx, 4.1, lz);
+      post.castShadow = true;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.22, 1.38), matStone);
+      cap.position.set(lx, 5.05, lz);
+      const ironFrame = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.65, 6), matColdsteel);
+      ironFrame.position.set(lx, 5.48, lz);
+      const bulb = new THREE.Mesh(new THREE.OctahedronGeometry(0.18), lanternGlow);
+      bulb.position.set(lx, 5.48, lz);
+      overlookGroup.add(post, cap, ironFrame, bulb);
+    }
+    const deckLightL = new THREE.PointLight(0xffb45c, 8, 22);
+    deckLightL.position.set(-12, 6.2, -115);
+    const deckLightR = deckLightL.clone();
+    deckLightR.position.x = 12;
+    overlookGroup.add(deckLightL, deckLightR);
+
+    // Slender medieval wrought-iron railings between stone piers
+    const railTopN = new THREE.Mesh(new THREE.BoxGeometry(35.0, 0.12, 0.14), matColdsteel);
+    railTopN.position.set(0, 4.35, -117.4);
+    const railMidN = railTopN.clone();
+    railMidN.position.y = 3.82;
+    const railW = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 20.8), matColdsteel);
+    railW.position.set(-17.4, 4.35, -107);
+    const railE = railW.clone();
+    railE.position.x = 17.4;
+    overlookGroup.add(railTopN, railMidN, railW, railE);
+
+    for (let rx = -16.2; rx <= 16.2; rx += 1.6) {
+      const baluster = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.15, 6), matColdsteel);
+      baluster.position.set(rx, 3.78, -117.4);
+      overlookGroup.add(baluster);
+    }
+
+    // 3 Overhead Wrought-Iron Arched Ribs framing the view toward Floor 60 steel underside
+    for (const az of [-98, -107, -116]) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(17.2, 0.34, 8, 28, Math.PI), matColdsteel);
+      arch.position.set(0, 3.2, az);
+      overlookGroup.add(arch);
     }
 
     // Soft cloudbank sea below the northern rim cliff
