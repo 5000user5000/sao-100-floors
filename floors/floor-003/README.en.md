@@ -19,7 +19,7 @@ human_curator: "@BearTechnician"
 
 # Floor 3: Zumfut & the Forest of Wavering Mists (English Edition)
 
-> [繁體中文主頁](./README.md) | [🎮 Browser 3D walk prototype](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/) | [Design Spec](./design-spec.yaml) | [Floor Boss](./boss.md) | [Sensory Environment](./environment.yaml) | [Audio](./audio.md) | [Canon Notes & Rumors](./rumors/canon-and-rumors.md)
+> [繁體中文主頁](./README.md) | [🎮 3D quest demo](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/) | [Design Spec](./design-spec.yaml) | [Floor Boss](./boss.md) | [Sensory Environment](./environment.yaml) | [Audio](./audio.md) | [Canon Notes & Rumors](./rumors/canon-and-rumors.md)
 
 > The wind on Floor 2 was dry; the air on Floor 3 is wet. Climb the steps by the Teleport Gate and look up — there is no sky. Ancient trees dozens of meters tall cut the sky dome into scattered flecks of light, and moss steams at your feet. To the south, the whole forest lies sunk in milk-white fog, as if something were holding its breath.
 
@@ -225,21 +225,26 @@ Per [`STRATA_BIBLE.md`](../../lore/STRATA_BIBLE.md), Floor 3 is a Signature floo
 | [`items/`](./items/) | Four items aligned to the Act I tier |
 | [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md) | Canon, original, and conflicting-source ledger |
 | [`assets/`](./assets/) | Four concept images |
-| [Browser 3D walk prototype](../../docs/demos/floor-003/) | Three.js r170 walk through Zumfut, the mist, the bells, and the rim; uses the shared LINK START login |
+| [3D quest demo](../../docs/demos/floor-003/) / [free walk](../../docs/demos/floor-003/walk.html) | Three.js r170: three stages (bells → two knights → floor boss Nerius, 4 HP bars) with the shared Aincrad lighting pipeline; the free-walk prototype is kept; uses the shared LINK START login |
 | Cross-floor thread | New Thread 4, *The Elf War: Road of the Jade Key* (F003→F009) — see [`CROSS_FLOOR_THREADS.md`](../../lore/CROSS_FLOOR_THREADS.md) |
 
 ---
 
-## 9. Browser 3D Walk Prototype [original]
+## 9. Browser 3D Quest Demo [original]
 
-- **Play online**: <https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/> (deployed by GitHub Pages after merge; add `?skip=1` to skip the login screen)
+Follows the stage structure of the [Floor 20 demo](../../docs/demos/floor-020/) (objective card, stage banners, minimap, objective arrow, multi-bar boss HP, ground telegraphs, pause, result screen with a title), rebuilt as a third-person 3D action game in Three.js.
+
+- **Play online**: <https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/> (deployed by GitHub Pages after merge; `?skip=1` skips the login, `?skip=1&stage=2` or `3` jumps to a stage)
+- **Free-walk mode**: <https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/walk.html> (the original walk prototype: twelve bells, the southern mist fall, zone HUD)
 - **Local preview**: from the repo root run `python -m http.server 8000 --bind 127.0.0.1 --directory docs`, then open <http://127.0.0.1:8000/demos/floor-003/>.
-- **What you can try** (numbers come straight from [`environment.yaml`](./environment.yaml) and [`design-spec.yaml`](./design-spec.yaml); walking distances are compressed):
-  - Zumfut → mist-edge path → deep forest → Southern Mist Fall, with the HUD switching visibility, temperature, humidity, and wind by zone.
-  - **The mist holds a grudge**: press "Swing" (F) to stir the fog; it starts flowing back after 20 s and is fully back within 6 s.
-  - **Twelve marker bells**: bronze bells carry 120 m, muffled bells 40 m, attenuating at 4.5 dB per 10 m; bronze bells draw spiders within 30 m.
-  - The forest music's low-pass filter follows fog density (`music_triggers`).
-- **Controls**: WASD + mouse drag on desktop; on phones, drag on the left half to move and on the right half to look.
+- **Stages** (values from [`design-spec.yaml`](./design-spec.yaml), [`boss.md`](./boss.md) and [`environment.yaml`](./environment.yaml); distances compressed):
+  1. **Bells in the Mist**: leave Zumfut and hang three marker bells in the forest. Choose **bronze bells** (objective always visible, but the ringing lures Coppice Spiders) or **muffled bells** (quiet, but the objective only shows within 40 m). Fighting stirs the mist, which flows back after 20 s; voicing an antidote crystal in the mist alerts spiders.
+  2. **Two Knights**: follow the clash of steel to two dueling elf knights. **The side you pick is permanent**; fight alongside your knight to drive off the other (Q to Switch). Sets `flag_f003_elfwar_side_*`. The ally uses a generic design, not a canon character's likeness.
+  3. **Hall of Withered Roots**: floor boss Nerius the Evil Treant, 4 HP bars, 3 phases: branch sweep (fan), root spikes (ground circles, 5 in phase 3), uproot stomp (exposes the main root for 2 s of bonus damage); from phase 2, rot-leaf poison mist (1.5 s inhale tell, 13 m radius, lingers 12 s, 3% HP every 2 s) and slowing root nets; phase 3 enrages, with a 2 s stagger after each mist.
+- **Combat**: Lv.15, HP 2530 (`CORE_MECHANICS_SPEC` formula); 3-hit combo, sword skill (0.8 s post-motion delay), dodge (i-frames, stamina), Switch, 5 healing potions, 3 antidote crystals; on death, retry from the start of the stage; the result screen shows time, damage taken, items, faction, bell route, a title and the World Flags written.
+- **Lighting**: the shared [`aincrad-lighting.js`](../../docs/demos/floor-001/aincrad-lighting.js) cinema pipeline (4×MSAA, contact AO, bloom, anime grade) switching `dawn` / `dusk` / `warning` (enrage) by stage; a shadow-casting sun that follows the player, canopy light shafts, fireflies, treehouse windows and lantern point lights; in the boss hall, 8 flickering torches, a ceiling-crack spotlight, the boss's pulsing red core light and a green poison-mist light; shared CC0 PBR stone, iron and oak textures.
+- **Music**: the four floor tracks switch by stage (the music ducks while the boss inhales); sound effects are synthesized with Web Audio.
+- **Controls**: WASD + mouse drag to look, left click or J to attack, K sword skill, Space dodge, Q Switch, R potion, E antidote, P pause; on phones, a virtual stick and buttons.
 
 ---
 

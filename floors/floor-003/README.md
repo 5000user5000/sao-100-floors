@@ -21,7 +21,7 @@ human_curator: "@BearTechnician"
 
 # 第 3 層：迷霧森林與巨樹之城茲姆福特（Floor 3）
 
-> [English](./README.en.md)｜[🎮 瀏覽器 3D 漫遊原型](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)｜[引擎規格 design-spec.yaml](./design-spec.yaml)｜[Boss](./boss.md)｜[五感環境](./environment.yaml)｜[配樂](./audio.md)｜[考據](./rumors/canon-and-rumors.md)
+> [English](./README.en.md)｜[🎮 3D 闖關 Demo](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)｜[引擎規格 design-spec.yaml](./design-spec.yaml)｜[Boss](./boss.md)｜[五感環境](./environment.yaml)｜[配樂](./audio.md)｜[考據](./rumors/canon-and-rumors.md)
 
 > 第 2 層的風是乾的，第 3 層的空氣是濕的。走上轉移門前的石階，抬頭找不到天空：數十公尺高的古木把天穹切成細碎的光斑，樹皮上的青苔在腳邊冒著水氣。往南看，整片森林沉在一層乳白色的霧裡，像有什麼東西正屏住呼吸。
 
@@ -227,22 +227,27 @@ human_curator: "@BearTechnician"
 | [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md) | 原著正典、本專案原創與異聞辨偽的分界 |
 | [`assets/`](./assets/) | 4 張概念圖：茲姆福特、迷霧森林指標鈴、黑暗精靈營地、涅里烏斯 |
 | [`design-spec.yaml`](./design-spec.yaml) | 引擎可載入規格：座標節點與路徑、等級／EXP／收入曲線、任務狀態機、NPC 作息與知識邊界、Boss %HP 招式表、音樂觸發、驗收測試 |
-| [瀏覽器 3D 漫遊原型](../../docs/demos/floor-003/) | Three.js r170：茲姆福特三棵猴麵包樹、霧會記仇（攪散 20 秒後回流）、銅鈴／消音鈴與蜘蛛聽覺、南緣霧瀑；接上全站共用 LINK START 登入 |
+| [3D 闖關 Demo](../../docs/demos/floor-003/)｜[自由漫遊](../../docs/demos/floor-003/walk.html) | Three.js r170：三關闖關（掛鈴→兩名騎士→守層 Boss 涅里烏斯 4 條血）、共用 Aincrad 光影管線；另保留自由漫遊模式；接上全站共用 LINK START 登入 |
 | [`README.en.md`](./README.en.md) | 英文版 |
 | 跨層長線 | 新增《精靈戰爭：翡翠秘鑰之路》（F003→F009），見 [`CROSS_FLOOR_THREADS.md`](../../lore/CROSS_FLOOR_THREADS.md) |
 
 ---
 
-## 9. 瀏覽器 3D 漫遊原型【本計畫原創】
+## 9. 瀏覽器 3D 闖關 Demo【本計畫原創】
 
-- **線上試玩**：<https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/>（合併後由 GitHub Pages 部署；加 `?skip=1` 可略過登入畫面）
+參照 [第 20 層 Demo](../../docs/demos/floor-020/) 的關卡結構（開場目標卡、關卡橫幅、小地圖、目標箭頭、Boss 多段血條、地面預警、暫停、結算稱號），改用 Three.js 做成第三人稱 3D 動作版。
+
+- **線上試玩**：<https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/>（合併後由 GitHub Pages 部署；`?skip=1` 略過登入、`?skip=1&stage=2`／`3` 直接跳關）
+- **自由漫遊模式**：<https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/walk.html>（原本的漫遊原型：十二只鈴、南緣霧瀑、區域環境 HUD）
 - **本機預覽**：在專案根目錄執行 `python -m http.server 8000 --bind 127.0.0.1 --directory docs`，再開 <http://127.0.0.1:8000/demos/floor-003/>。
-- **可以體驗的規格**（數值直接取自 [`environment.yaml`](./environment.yaml) 與 [`design-spec.yaml`](./design-spec.yaml)，步行距離已壓縮）：
-  - 茲姆福特 → 霧緣小徑 → 迷霧森林深處 → 南緣霧瀑，HUD 隨區域切換能見度、氣溫、濕度、風速。
-  - **霧會記仇**：按「揮劍攪霧」（F 鍵）把霧攪散，20 秒後開始回流、6 秒內恢復。
-  - **十二只指標鈴**：銅鈴 120 m、消音鈴 40 m，聲音依 4.5 dB／10 m 衰減；銅鈴會把 30 m 內的蜘蛛引過去。
-  - 森林配樂的低通濾波跟著霧濃度變化（`music_triggers`）。
-- **操作**：鍵盤 WASD＋滑鼠拖曳；手機左半邊拖曳移動、右半邊拖曳轉視角。
+- **三個關卡**（數值取自 [`design-spec.yaml`](./design-spec.yaml)、[`boss.md`](./boss.md)、[`environment.yaml`](./environment.yaml)，距離已壓縮）：
+  1. **霧中鈴聲**：從茲姆福特出發，在霧裡掛起三只指標鈴。開場選**銅鈴**（目標一路可見，但鈴聲會引來灌木蜘蛛）或**消音鈴**（安靜，但 40 m 內才看得到目標）。戰鬥會把霧攪散，20 秒後霧會回流；在霧裡喊解毒結晶會被蜘蛛聽到。
+  2. **兩名騎士**：循金屬聲找到交戰中的兩名精靈騎士，**選邊後不可更換**，與夥伴並肩擊退另一名騎士（Q 鍵 Switch 換手）。寫入 `flag_f003_elfwar_side_*`。夥伴騎士只用通用造型，不重現原作角色外貌。
+  3. **枯根之廳**：守層 Boss 邪惡樹人・涅里烏斯，4 條血、3 階段——枝臂橫掃（扇形）、根刺突襲（地面圓圈，第 3 階段 5 根）、拔根踏步（之後主根外露 2 秒、傷害提升）；第 2 階段起加入腐葉毒霧（1.5 秒吸氣預兆、半徑 13 m、殘留 12 秒、每 2 秒 3% HP）與根網減速；第 3 階段狂暴、毒霧後 2 秒硬直。
+- **戰鬥**：Lv.15、HP 2530（`CORE_MECHANICS_SPEC` 公式）；三連擊、劍技（出招後 0.8 秒硬直）、閃避（無敵幀、耗耐力）、Switch、回復藥水 ×5、解毒結晶 ×3；倒下可從該關開頭重來；通關結算顯示用時、受傷、道具、陣營、鈴的路線、稱號與寫入的 World Flags。
+- **光影系統**：共用 [`aincrad-lighting.js`](../../docs/demos/floor-001/aincrad-lighting.js) 電影管線（4×MSAA、接觸 AO、Bloom、動畫調色），依關卡切換 `dawn`／`dusk`／狂暴時 `warning`；跟隨玩家的即時陰影太陽、林冠光柱、螢火蟲、樹屋窗燈與燈籠點光源；Boss 廳有 8 支閃爍火炬、天頂裂縫聚光燈、節瘤紅色脈動光、毒霧綠光；共用 CC0 PBR 石材／鐵／橡木貼圖。
+- **配樂**：四首樓層配樂依關卡切換（Boss 吸氣時配樂會壓低）；音效以 Web Audio 即時合成。
+- **操作**：WASD＋滑鼠拖曳視角、左鍵或 J 攻擊、K 劍技、Space 閃避、Q Switch、R 藥水、E 解毒、P 暫停；手機有虛擬搖桿與按鈕。
 
 ---
 
