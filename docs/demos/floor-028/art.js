@@ -4,7 +4,7 @@
 // 大量小物件一律 InstancedMesh；所有貼圖都由 paint.js 在執行時畫出，不放圖片檔。
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt, surfaceAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W } from './world.js';
+import { heightAt, surfaceAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN } from './world.js';
 import {
   noiseTexture, barkTexture, ringTexture, treelineTexture, flowerAtlas, fernTexture, bannerTexture, runeTexture, paintRock
 } from './paint.js';
@@ -95,6 +95,7 @@ export function buildBackdrop(scene) {
       const w = (2 * Math.PI * ring.r / ring.n) * 1.35;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       q.setFromEuler(e.set(0, -a - Math.PI / 2, 0));
+      if (ring.r < 250 && z > 90 && Math.abs(x) < TOWN.x1 + 70) { m4.makeScale(0, 0, 0); im.setMatrixAt(i, m4); continue; }   // 主城那一側改種真的樹
       m4.compose(new THREE.Vector3(x, heightAt(Math.max(-MAP_HALF, Math.min(MAP_HALF, x)), Math.max(-MAP_HALF, Math.min(MAP_HALF, z))) + ring.y, z), q,
         new THREE.Vector3(w, ring.h * (0.8 + rand() * 0.4), 1));
       im.setMatrixAt(i, m4);

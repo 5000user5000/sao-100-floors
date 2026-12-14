@@ -9,7 +9,7 @@ import {
   DESIGN, CHOSEN, DIR_ZH, scentRate, stepScent, scentLevel, windFromVector, bearingOf,
   buildStormSchedule, stormPhaseAt, windAt, windForSlot, isUpwind, bleedScent
 } from './scent-rules.js';
-import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS } from './world.js';
+import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown } from './world.js';
 import { createPacks } from './wolves.js';
 import { createCombatFx } from './combat.js';
 import { buildScenery } from './scenery.js';
@@ -75,7 +75,8 @@ const packs = createPacks(scene, { heightAt });
 const SPOTS = {
   camp: { name: '遺跡哨', pos: CAMP, yaw: 0.5 },
   plain: { name: '狼之原', pos: [12, 18], yaw: 2.4 },
-  arch: { name: '石拱門', pos: GOAL, yaw: -0.4 }
+  arch: { name: '石拱門', pos: GOAL, yaw: -0.4 },
+  town: { name: '黑岩關', pos: [TOWN.plaza[0], TOWN.plaza[1] - 6], yaw: Math.PI - 0.5 }
 };
 const view = { mode: 'walk', fx: 0, fz: 0, yaw: 0.6, pitch: 0.95, dist: 120, spot: null };
 
@@ -604,13 +605,25 @@ function updatePlayer(dt) {
   if (player.stun > 0) { player.stun -= dt; player.speed *= 0.8; }
   const mvA = P.atk && len > 0.05 ? Math.atan2(mx, mz) : player.heading;
   const vx = Math.sin(mvA) * player.speed, vz = Math.cos(mvA) * player.speed;
+  const ox = player.x, oz = player.z;
   player.x += vx * dt; player.z += vz * dt;
   for (const c of world.colliders) {
     const dx = player.x - c.x, dz = player.z - c.z, d = Math.hypot(dx, dz);
     if (d < c.r && d > 1e-4) { player.x = c.x + dx / d * c.r; player.z = c.z + dz / d * c.r; }
   }
+  // 主城的牆與建築（軸對齊方塊）：從最淺的一邊推出去
+  for (const b of world.boxes) {
+    if (player.x > b.x0 && player.x < b.x1 && player.z > b.z0 && player.z < b.z1) {
+      const l = player.x - b.x0, r = b.x1 - player.x, n = player.z - b.z0, f = b.z1 - player.z, m = Math.min(l, r, n, f);
+      if (m === l) player.x = b.x0; else if (m === r) player.x = b.x1; else if (m === n) player.z = b.z0; else player.z = b.z1;
+    }
+  }
+  // 可走範圍：狼之原（±lim）＋城門外的緩坡＋城牆內；出界就沿邊滑動
   const lim = MAP_HALF - 4;
-  player.x = Math.max(-lim, Math.min(lim, player.x)); player.z = Math.max(-lim, Math.min(lim, player.z));
+  const okPos = (x, z) => Math.abs(x) <= lim && z >= -lim && (z <= lim || (z <= TOWN.z1 - 1.6 && Math.abs(x) <= (z > TOWN.z0 ? TOWN.x1 - 1.6 : 60)));
+  if (!okPos(player.x, player.z)) {
+    if (okPos(ox, player.z)) player.x = ox; else if (okPos(player.x, oz)) player.z = oz; else { player.x = ox; player.z = oz; }
+  }
   S.moving = player.speed > 0.4;
   S.running = S.moving && wantRun && player.speed > CHOSEN.walkSpeed + 0.4;
   S.idleTime = S.moving ? 0 : S.idleTime + dt;
@@ -638,7 +651,7 @@ function updatePlayer(dt) {
 
 function updateScent(dt) {
   const inStorm = S.stormPhase === 'storm';
-  S.rate = player.active ? scentRate({ surface: S.surface, moving: S.moving, running: S.running, idleTime: S.idleTime, inStorm, inCombat: inCombat() }) : 0;
+  S.rate = player.active && !inTown(player.x, player.z) ? scentRate({ surface: S.surface, moving: S.moving, running: S.running, idleTime: S.idleTime, inStorm, inCombat: inCombat() }) : 0;
   S.scent = stepScent(S.scent, S.rate, dt);
   if (inStorm) S.scent = 0;
   S.maxScent = Math.max(S.maxScent, S.scent);
@@ -801,7 +814,7 @@ function updateBirdCamera(dt) {
     const sp = view.dist * 0.9 * dt;
     const fX = -Math.sin(view.yaw), fZ = -Math.cos(view.yaw);
     view.fx = Math.max(-MAP_HALF, Math.min(MAP_HALF, view.fx + (fX * iz - fZ * ix) * sp));
-    view.fz = Math.max(-MAP_HALF, Math.min(MAP_HALF, view.fz + (fZ * iz + fX * ix) * sp));
+    view.fz = Math.max(-MAP_HALF, Math.min(TOWN.z1, view.fz + (fZ * iz + fX * ix) * sp));
     if (view.spot) { view.spot = null; document.querySelectorAll('[data-spot]').forEach((b) => b.classList.remove('on')); }
   }
   const fy = heightAt(view.fx, view.fz);

@@ -272,6 +272,8 @@ export function createPacks(scene, { heightAt }) {
       const dx = w.x - px, dz = w.z - pz, d = Math.hypot(dx, dz), minD = w.leader ? 1.25 : 1.0;
       if (d > 0.001 && d < minD) { w.x = px + dx / d * minD; w.z = pz + dz / d * minD; }
     }
+    // 黑岩關是安全圈：狼不越過城門外的緩坡
+    for (const w of all) if (w.z > 126) w.z = 126;
     // 套到模型上：根節點在地面，坡度與腳掌落點由 wolf-body 逐腳貼地
     const pctx = { dt: ctx.dt, heightAt, camera: ctx.camera };
     for (const w of all) {

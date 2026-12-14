@@ -291,9 +291,9 @@ export const blobTexture = () => once('blob', () => canvasTexture(64, 64, (c) =>
  * 岩面著色：世界座標三平面投影的岩紋＋朝上面的苔蘚（雜訊打散邊界）＋底部濕暗。
  * 適用一般 Mesh 與 InstancedMesh（MeshStandardMaterial / MeshLambertMaterial）。
  */
-export function paintRock(mat, { scale = 0.12, moss = 0.8, mossColor = 0x4c5a2a, strength = 1, wet = 0.3, mossFrom = 0.42 } = {}) {
+export function paintRock(mat, { scale = 0.12, moss = 0.8, mossColor = 0x4c5a2a, strength = 1, wet = 0.3, mossFrom = 0.42, tex = null } = {}) {
   const uniforms = {
-    uRock: { value: rockTexture() }, uNoise: { value: noiseTexture() }, uRockScale: { value: scale },
+    uRock: { value: tex || rockTexture() }, uNoise: { value: noiseTexture() }, uRockScale: { value: scale },
     uMoss: { value: moss }, uMossCol: { value: new THREE.Color(mossColor) }, uRockK: { value: strength }, uWet: { value: wet }, uMossFrom: { value: mossFrom }
   };
   const prev = mat.onBeforeCompile;

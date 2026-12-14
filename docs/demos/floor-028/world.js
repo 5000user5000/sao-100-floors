@@ -4,13 +4,18 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { noiseTexture, paintRock, pebbleGeometry } from './paint.js';
 import { buildCamp } from './camp.js';
+import { buildTown } from './town.js';
 
 export const MAP_HALF = 130;          // 260 m × 260 m 的一小片狼之原（全層直徑 7.3 km）
 export const CAMP = [0, 98];          // 遺跡哨（南側出發點）
 export const GOAL = [-2, -112];       // 北側半倒石拱門（終點）
+// 主城黑岩關【本計畫原創】：在遺跡哨南方的山腳台地上（README §1 地形由南往北爬升、主城在南側山腳）。
+// 城內地面整平在 y 高度；北牆中央是城門，城門外一段緩坡接回碎石路。
+export const TOWN = { x0: -36, x1: 36, z0: 140, z1: 200, y: 1.2, plaza: [0, 168], gateHalf: 2.9 };
+export function inTown(x, z) { return z > TOWN.z0 - 1 && z < TOWN.z1 && x > TOWN.x0 && x < TOWN.x1; }
 
 // 碎石路（南→北蜿蜒）與溪水（西→東），座標 [x, z]，-Z 為北。
-export const ROAD = [[0, 110], [4, 84], [-6, 62], [-10, 40], [-3, 18], [8, 0], [10, -22], [2, -46], [-10, -68], [-8, -90], [-2, -112], [0, -126]];
+export const ROAD = [[0, 139], [0, 124], [0, 110], [4, 84], [-6, 62], [-10, 40], [-3, 18], [8, 0], [10, -22], [2, -46], [-10, -68], [-8, -90], [-2, -112], [0, -126]];
 export const STREAM = [[-140, -30], [-96, -14], [-62, -4], [-30, 2], [-6, -6], [18, -18], [46, -28], [78, -22], [106, -8], [140, 2]];
 export const ROAD_HALF_W = 2.4;
 export const WATER_HALF_W = 3.4;
@@ -57,6 +62,10 @@ function rawHeight(x, z) {
   }
   const rim = Math.max(Math.abs(x), Math.abs(z));
   h += smooth(MAP_HALF - 12, MAP_HALF + 20, rim) * 9; // 邊緣丘陵把這片草原圍起來
+  h += smooth(TOWN.z1, TOWN.z1 + 50, z) * 16;           // 主城背後（南方）的山
+  // 主城台地：城牆範圍內整平，北側一段緩坡從碎石路爬上城門
+  const m = smooth(TOWN.x1 + 16, TOWN.x1 + 2.5, Math.abs(x)) * smooth(112, TOWN.z0 - 2, z) * smooth(TOWN.z1 + 16, TOWN.z1 + 3, z);
+  if (m > 0) h = h * (1 - m) + TOWN.y * m;
   return h;
 }
 
@@ -78,6 +87,7 @@ export function waterLevelAt(x, z) {
 
 /** 'water' | 'gravel' | 'grass'（溪水優先：碎石路涉水處算溪水）。 */
 export function surfaceAt(x, z) {
+  if (inTown(x, z)) return 'gravel';                 // 城內不留嗅跡（README §2：城內不累積）
   if (distToPolyline(x, z, STREAM).d < WATER_HALF_W) return 'water';
   if (distToPolyline(x, z, ROAD).d < ROAD_HALF_W) return 'gravel';
   return 'grass';
@@ -87,6 +97,7 @@ export function surfaceAt(x, z) {
 export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   const rand = mulberry(9028);
   const colliders = [];   // {x, z, r}
+  const boxes = [];       // {x0, x1, z0, z1}（主城的牆與建築）
   const anim = [];        // (t, ctx) => void
   const worldTime = { value: 0 };
   const texLoader = new THREE.TextureLoader();
@@ -99,14 +110,16 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   };
 
   // --- 地形（頂點色分出三種地面） ---
-  const SIZE = MAP_HALF * 2 + 60, SEG = 230;
-  const tg = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
+  // 地形往南多延伸到主城背後的山（z 到 +250）
+  const SIZE = MAP_HALF * 2 + 60, SEG = 230, SOUTH = 90, SEGZ = Math.round(SEG * (SIZE + SOUTH) / SIZE);
+  const tg = new THREE.PlaneGeometry(SIZE, SIZE + SOUTH, SEG, SEGZ);
   tg.rotateX(-Math.PI / 2);
+  tg.translate(0, 0, SOUTH / 2);
   const pos = tg.attributes.position;
   const col = new Float32Array(pos.count * 3);
   const cGrassA = new THREE.Color(0x4a6a2e), cGrassB = new THREE.Color(0x6e783a), cGrassC = new THREE.Color(0x36532a), cHeath = new THREE.Color(0x5a4448);
   const cGravel = new THREE.Color(0x8d877b), cGravelDark = new THREE.Color(0x6b665e);
-  const cBed = new THREE.Color(0x4a4537), cBank = new THREE.Color(0x5d5a3c);
+  const cBed = new THREE.Color(0x4a4537), cBank = new THREE.Color(0x5d5a3c), cTown = new THREE.Color(0x6a5c4a), cTownWet = new THREE.Color(0x4a4036), cTownDust = new THREE.Color(0x857864);
   const tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
@@ -120,6 +133,14 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
       tmp.copy(g).lerp(cGravelDark, n2 * 0.35 * (rd < ROAD_HALF_W ? 1 : 0));
     }
     if (sd < 6.5) tmp.lerp(cBank, (1 - smooth(4, 6.5, sd)) * 0.7);
+    // 城內：踩實的泥土地，牆腳偏暗
+    const tw = smooth(TOWN.x1 + 1, TOWN.x1 - 1, Math.abs(x)) * smooth(TOWN.z0 - 1.5, TOWN.z0 + 0.5, z) * smooth(TOWN.z1 + 1, TOWN.z1 - 1, z);
+    if (tw > 0) {
+      const nd = noise2(x * 0.11 + 9, z * 0.11 - 4), nm = noise2(x * 0.35 - 20, z * 0.35 + 7);
+      tmp.lerp(cTown, tw);
+      tmp.lerp(cTownWet, tw * smooth(0.55, 0.85, nd) * 0.8).lerp(cTownDust, tw * smooth(0.6, 0.9, nm) * 0.5);
+      tmp.lerp(cGrassC, tw * smooth(0.7, 0.95, noise2(x * 0.2 + 3, z * 0.2 + 50)) * 0.45);   // 牆腳與角落冒出的雜草
+    }
     if (sd < 4.2) tmp.lerp(cBed, 1 - smooth(2.5, 4.2, sd));
     col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
   }
@@ -446,6 +467,9 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   // --- 遺跡哨營地（細節版在 camp.js）：綁繩橫木的木柵、垂墜帆布帳篷、石圈營火、鐵旗桿與旗面 ---
   const camp = buildCamp(scene, { center: CAMP, colliders, anim, rand, uTime: worldTime });
 
+  // --- 主城黑岩關（town.js） ---
+  const town = buildTown(scene, { town: TOWN, colliders, boxes, anim, rand, uTime: worldTime });
+
   // --- 遠山（雪頂、越高越被空氣染藍；顏色已預先混入天際霧色，不再吃場景霧） ---
   {
     const g = new THREE.CylinderGeometry(430, 470, 90, 180, 12, true);
@@ -530,6 +554,12 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     camp.blackFlagHoist += (want - camp.blackFlagHoist) * Math.min(1, ctx.dt * 0.8);
     camp.blackFlag.anchorY = camp.blackFlagPole.y + 0.9 + camp.blackFlagHoist * (camp.blackFlagPole.h - 1.9);
     updateFlag(camp.blackFlag, t, ctx, 1);
+    town.windFlags.forEach((f) => updateFlag(f, t, ctx));
+    for (const b of town.blackFlags) {
+      b.hoist += (want - b.hoist) * Math.min(1, ctx.dt * 0.8);
+      b.flag.anchorY = b.pole.y + b.lo + b.hoist * (b.hi - b.lo);
+      updateFlag(b.flag, t, ctx);
+    }
     markerObjs.forEach((m, i) => {
       m.glowMat.opacity = m.done ? 0.12 : 0.6 + 0.35 * Math.sin(t * 3 + i);
       m.glowMat.color.set(m.done ? 0x557788 : 0x9fe6ff);
@@ -575,7 +605,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     bolt.boltLine.material.opacity = amt;
   }
 
-  return { terrain, colliders, markers: markerObjs, strikePoints, camp, update, showStrikeWarning, showBolt, stoneMat };
+  return { terrain, colliders, boxes, town, markers: markerObjs, strikePoints, camp, update, showStrikeWarning, showBolt, stoneMat };
 }
 
 // ---------- 旗面（每幀更新頂點：旗面指向下風） ----------

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { paintRock, needleTexture, barkTexture } from './paint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W } from './world.js';
+import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN } from './world.js';
 
 function mulberry(seed) {
   let a = seed >>> 0;
@@ -187,6 +187,7 @@ export function buildScenery(scene) {
     });
     const tryAdd = (x, z, s) => {
       if (behindCliff(x, z)) return;
+      if (Math.abs(x) < TOWN.x1 + 6 && z > 110 && z < TOWN.z1 + 6) return;   // 主城與城門前緩坡
       if (Math.hypot(x - GOAL[0], z - GOAL[1]) < 16 || Math.hypot(x - CAMP[0], z - CAMP[1]) < 18) return;
       if (distToPolyline(x, z, ROAD).d < 5 || distToPolyline(x, z, STREAM).d < 6.5) return;
       if (MARKERS.some((m) => Math.hypot(x - m.pos[0], z - m.pos[1]) < 10)) return;
@@ -200,6 +201,9 @@ export function buildScenery(scene) {
     for (let i = 0; i < 260; i++) { tryAdd(-110 - rand() * 40, (rand() * 2 - 1) * 140, 0.75 + rand() * 0.8); }
     // 南側
     for (let i = 0; i < 160; i++) { tryAdd((rand() * 2 - 1) * 140, 116 + rand() * 30, 0.7 + rand() * 0.8); }
+    // 主城兩側與背後的山坡
+    for (let i = 0; i < 320; i++) { const sx = rand() < 0.5 ? -1 : 1; tryAdd(sx * (TOWN.x1 + 9 + rand() * 60), 128 + rand() * 115, 0.8 + rand() * 0.8); }
+    for (let i = 0; i < 160; i++) { tryAdd((rand() * 2 - 1) * (TOWN.x1 + 10), TOWN.z1 + 9 + rand() * 40, 0.85 + rand() * 0.8); }
     // 草原中的幾片小樹叢
     [[48, 64, 7], [-70, 20, 8], [70, -40, 6], [-40, -96, 6], [-88, 92, 7]].forEach(([cx, cz, n]) => {
       for (let i = 0; i < n; i++) tryAdd(cx + (rand() - 0.5) * 16, cz + (rand() - 0.5) * 16, 0.6 + rand() * 0.6);
