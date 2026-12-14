@@ -2,7 +2,13 @@
 
 全層 3D 毛胚，用於核對尺度、地形與路線。層主 @KuoBoss，AI 協助開發與測試。場景由程式生成，沿用第 041 層 Three.js r170 與 MIT 授權。舊版三閘街區獨立保留在 [street/](street/README.md)。
 
-在倉庫根目錄執行 `python -m http.server 3000 --bind 127.0.0.1 --directory docs`，用支援 WebGL2 的瀏覽器開啟 http://127.0.0.1:3000/demos/floor-045/ 。不需要 npm 或 CDN。
+在倉庫根目錄啟動本機伺服器。
+
+```sh
+python -m http.server 3000 --bind localhost --directory docs
+```
+
+用支援 WebGL2 的瀏覽器開啟 `http://localhost:3000/demos/floor-045/`。不需要 npm 或 CDN。
 
 - 全層視圖朝北。拖曳平移、滾輪或雙指縮放。格線間距隨縮放切換 500、100、10 公尺。標籤重疊時會隱藏，可從地點傳送選取所有 15 個落點。
 - 飛行可從圖心或步行位置起飛，Q 下降、E 上升，Shift 加速。飛行可穿過建物。切回步行會回到上次選取的落點。

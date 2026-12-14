@@ -4,7 +4,13 @@
 
 ## 啟動與操作
 
-在倉庫根目錄執行 `python -m http.server 3000 --bind 127.0.0.1 --directory docs`，用支援 WebGL2 的瀏覽器開啟 `http://127.0.0.1:3000/demos/floor-045/street/`。無需 npm、外部 CDN 或登入。
+在倉庫根目錄啟動本機伺服器。
+
+```sh
+python -m http.server 3000 --bind localhost --directory docs
+```
+
+用支援 WebGL2 的瀏覽器開啟 `http://localhost:3000/demos/floor-045/street/`。無需 npm、外部 CDN 或登入。
 
 - 桌面以 WASD 移動，拖曳視角或用左右鍵轉身，按住 Shift 慢跑，E 開閘。
 - 手機使用左下搖桿，在場景上滑動轉身，點提示開閘。右上由左至右切換步行／慢跑、日暮、環境音以及返回橋頭。返回保留進度，重新整理可重玩。
