@@ -170,7 +170,7 @@
   {
     "handle": "roblox01011",
     "display_name": "roblox01011",
-    "level": 15,
+    "level": 9,
     "exp_percent": 65,
     "titles": [
       "Beater",
@@ -180,8 +180,7 @@
     ],
     "floors": [
       13,
-      17,
-      30
+      17
     ],
     "la_bonuses": [],
     "stats": {

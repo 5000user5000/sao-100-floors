@@ -1659,7 +1659,7 @@
           HUD.labWrap.hidden = !showDial || d.tidePhase.id !== 'low_tide';
           if (showDial) HUD.labMin.textContent = `${d.labMinToSurge} 分`;
           HUD.windVal.textContent = `${d.weather.wind.toFixed(1)} m/s`;
-          if (d.fps) HUD.fpsVal.textContent = `${d.fps} FPS`;
+          if (d.fps) HUD.fpsVal.textContent = d.drawCalls ? `${d.fps} FPS · ${d.drawCalls} DC (總 ${d.totalDrawCalls || d.drawCalls})` : `${d.fps} FPS`;
 
           HUD.coords.textContent = `X ${Math.round(d.pos.x)} · Y ${d.pos.y.toFixed(1)}m · Z ${Math.round(d.pos.z)} · ${d.fps || 60} FPS`;
           HUD.filletCnt.textContent = `×${st.items['item-f015-smoked-fjord-fillet'] || 0}`;
