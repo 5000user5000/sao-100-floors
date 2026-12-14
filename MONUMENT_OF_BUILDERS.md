@@ -36,7 +36,8 @@
 | [@tony54812026](https://github.com/tony54812026) | Beater · Aincrad Pioneer | `Lv. 3` | Global | [檢視狀態卡](./docs/cards/tony54812026.svg) |
 | [@jacky013579](https://github.com/jacky013579) | Beater · Floor 034 Keeper · Bard of Aincrad | `Lv. 6` | Floor 034 | [檢視狀態卡](./docs/cards/jacky013579.svg) |
 | [@KevinSinceVol1](https://github.com/KevinSinceVol1) | Beater · Floor 081 Keeper · Bard of Aincrad | `Lv. 6` | Floor 081 | [檢視狀態卡](./docs/cards/KevinSinceVol1.svg) |
-| [@rg147258](https://github.com/rg147258) | Beater · Floor 060 Keeper | `Lv. 4` | Floor 060 | [檢視狀態卡](./docs/cards/rg147258.svg) |
+| [@rg147258](https://github.com/rg147258) | Beater · Floor 060 Keeper | `Lv. 5` | Floor 060 | [檢視狀態卡](./docs/cards/rg147258.svg) |
+| [@STYATSD](https://github.com/STYATSD) | Beater · Floor 076 Keeper · Bard of Aincrad | `Lv. 6` | Floor 076 | [檢視狀態卡](./docs/cards/STYATSD.svg) |
 
 <!-- CONTRIBUTORS_TABLE_END -->
 

@@ -11,19 +11,20 @@
 
 ---
 
-## 🎮 Not Just Docs — Play Live Right Now! (6 Playable Floors & Builder Hub)
+## 🎮 Not Just Docs — Play Live Right Now! (7 Playable Floors & Builder Hub)
 
-This project is a **Data-Driven Game Architecture**: floor files (`environment.yaml`, `map.yaml`, `frame-data.json`, NPC schedules, world flags) are machine-readable level databases powering **6 live browser worlds/demos** and a **deterministic text-dive engine today**:
+This project is a **Data-Driven Game Architecture**: floor files (`environment.yaml`, `map.yaml`, `frame-data.json`, NPC schedules, world flags) are machine-readable level databases powering **7 live browser worlds/demos** and a **deterministic text-dive engine today**:
 
 | Live Build | Highlights | Play / Source |
 | :--- | :--- | :--- |
 | **🏰 Floor 001: Town of Beginnings 3D & Boss Battle** | Flagship showcase: 13 sculpted PBR buildings & NPCs, 4× MSAA Contact AO + HDRI, 80k grass blades, parry & `Switch!` vs. Illfang | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/)** · [`docs/demos/floor-001/`](./docs/demos/floor-001/) |
 | **🏖️ Floor 041: Eversummer Coast & Whitecat Town 3D** | Cinema-grade Contact AO & sunlit Mediterranean harbor by `@michaelthwan` with physics puzzle exploration | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/?lang=en)** · [`docs/demos/floor-041/`](./docs/demos/floor-041/) |
 | **🌊 Floor 015: Tidal Salt Gorge 3D World & Boss Fight** | Full 10k-LOC 3D world + Boss Battle + 5/5 NPCs + mobile touch & bilingual EN/ZH by `@Lun8211` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/?lang=en)** · [`docs/demos/floor-015/`](./docs/demos/floor-015/) |
+| **☁️ Floor 080: Cloudbreak Point 3D Cinema v0.11** | Weathering materials, cinema lighting & shadows, volumetric clouds & shared LINK START intro by `@jeffery0103` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)** · [`docs/demos/floor-080/`](./docs/demos/floor-080/) |
+| **⚡ Floor 076: Arcturia 3D World & Playable Quest** | First live F76–F99 upper-tier 3D world by `@STYATSD`: 90s arc-stream light bands, grounding pillars & *Unfinished Roster* quest | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/)** · [`docs/demos/floor-076/`](./docs/demos/floor-076/) |
 | **🌲 Floor 003: Forest of Wavering Mists 3D Prototype** | Interactive mist-memory forest, bronze bells & mist waterfall exploration by `@BearTechnician` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
 | **🌉 Floor 011: Steel Bridge Valley Load-Physics Demo** | Interactive suspension-bridge tilt & catwalk load simulator by `@james941022` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** · [`docs/demos/floor-011/`](./docs/demos/floor-011/) |
-| **☁️ Floor 080: Cloudbreak Point 3D Exploration** | High-altitude winds, volumetric clouds & steel truss greybox demo by `@jeffery0103` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)** · [`docs/demos/floor-080/`](./docs/demos/floor-080/) |
-| **⚡ Link Start Text-Dive Engine** | Deterministic Python game engine ("engine computes world state, LLM only narrates") loading 38+ real floors | **[📂 Engine & Play Guide](./prototypes/link-start/README.md)** |
+| **⚡ Link Start Text-Dive Engine** | Deterministic Python game engine ("engine computes world state, LLM only narrates") loading 39+ real floors | **[📂 Engine & Play Guide](./prototypes/link-start/README.md)** |
 | **🛠️ Build Your Own Floor** | Claim a blank floor, reuse 21 shared 3D models/CC0 PBR textures & LINK START login module | **[⚔️ Claim Floor](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[🎨 3D Asset Registry](./assets/README.md)** · **[📢 Builder Hub #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
 
 ---

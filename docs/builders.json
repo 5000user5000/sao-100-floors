@@ -579,7 +579,7 @@
   {
     "handle": "rg147258",
     "display_name": "rg147258",
-    "level": 4,
+    "level": 5,
     "exp_percent": 65,
     "titles": [
       "Beater",
@@ -597,5 +597,28 @@
       "code": 35
     },
     "quote": "第 60 層開拓層主 — 共同築起鋼鐵之城。"
+  },
+  {
+    "handle": "STYATSD",
+    "display_name": "STYATSD",
+    "level": 6,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 076 Keeper",
+      "Bard of Aincrad"
+    ],
+    "floors": [
+      76
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 35
+    },
+    "quote": "第 76 層開拓層主 — 共同築起鋼鐵之城。"
   }
 ]
