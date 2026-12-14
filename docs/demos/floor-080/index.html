@@ -170,7 +170,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.90;
+renderer.toneMappingExposure = 0.82;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
@@ -289,7 +289,7 @@ THREE.ShaderChunk.lights_fragment_end = `
   reflectedLight.directDiffuse += emb * uTdEmberCol * diffuseColor.rgb * uTdEmberFlicker;
 }
 `;
-const DAY_BG = new THREE.Color(0.46, 0.52, 0.60);
+const DAY_BG = new THREE.Color(0.36, 0.41, 0.48);
 const NIGHT_BG = new THREE.Color(0x03060d);
 scene.background = DAY_BG.clone();
 scene.fog = null; // TD-4b：改由 compositeMat 以深度重建世界座標計算解析高度霧
@@ -1653,7 +1653,7 @@ controls.target.set(0, 20, -40);
 
 const hemiLight = new THREE.HemisphereLight(0xb9c1c9, 0x2a2c30, 0.34);
 scene.add(hemiLight);
-const sunLight = new THREE.DirectionalLight(0xfff4e6, 2.6);
+const sunLight = new THREE.DirectionalLight(0xfff4e6, 2.2);
 sunLight.position.set(-900, 1400, 800);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(1024, 1024);
@@ -1711,8 +1711,8 @@ const skyDome = new THREE.Mesh(
       varying vec3 vWorldDir;
       void main() {
         float h = clamp(vWorldDir.y, -0.2, 1.0);
-        vec3 dayZenith = vec3(0.06, 0.10, 0.18);
-        vec3 dayHorizon = vec3(0.46, 0.52, 0.60);
+        vec3 dayZenith = vec3(0.04, 0.07, 0.13);
+        vec3 dayHorizon = vec3(0.36, 0.41, 0.48);
         vec3 nightZenith = vec3(0.005, 0.009, 0.022);
         vec3 nightHorizon = vec3(0.025, 0.045, 0.09);
         vec3 col = mix(
@@ -1721,7 +1721,7 @@ const skyDome = new THREE.Mesh(
           uIsDay
         );
         float sunDot = max(dot(normalize(vWorldDir), uSunDir), 0.0);
-        col += uIsDay * (vec3(1.0, 0.92, 0.78) * pow(sunDot, 220.0) * 2.2 + vec3(1.0, 0.86, 0.66) * pow(sunDot, 6.0) * 0.55);
+        col += uIsDay * (vec3(1.0, 0.92, 0.78) * pow(sunDot, 220.0) * 1.1 + vec3(1.0, 0.86, 0.66) * pow(sunDot, 16.0) * 0.10);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -2063,8 +2063,8 @@ const cloudRayMat = new THREE.ShaderMaterial({
           float stepLen = (tMax - tMin) / float(uSteps);
           float t = tMin + jitter * stepLen;
           float phase = mix(hgPhase(cosTheta, 0.65), hgPhase(cosTheta, -0.25), 0.35);
-          vec3 sunCol = mix(vec3(0.22, 0.28, 0.42) * 3.0, vec3(1.0, 0.94, 0.84), uIsDay);
-          vec3 ambCol = mix(vec3(0.10, 0.12, 0.16), vec3(0.42, 0.54, 0.72), uIsDay);
+          vec3 sunCol = mix(vec3(0.22, 0.28, 0.42) * 3.2, vec3(1.0, 0.94, 0.84), uIsDay);
+          vec3 ambCol = mix(vec3(0.16, 0.20, 0.27), vec3(0.42, 0.54, 0.72), uIsDay);
 
           for (int i = 0; i < 64; i++) {
             if (i >= uSteps || trans < 0.02) break;
@@ -2158,8 +2158,8 @@ const compositeMat = new THREE.ShaderMaterial({
     uInvView: { value: new THREE.Matrix4() },
     uCamPos: { value: new THREE.Vector3() },
     uSunDir: cloudUniforms.uSunDir,
-    uHazeCol: { value: new THREE.Vector3(0.46 * 0.85, 0.52 * 0.85, 0.60 * 0.85) },
-    uHazeSunCol: { value: new THREE.Vector3(1.0 * 1.4, 0.86 * 1.4, 0.66 * 1.4) },
+    uHazeCol: { value: new THREE.Vector3(0.36 * 0.72, 0.41 * 0.72, 0.48 * 0.72) },
+    uHazeSunCol: { value: new THREE.Vector3(1.0 * 0.60, 0.86 * 0.60, 0.66 * 0.60) },
     uHazeSigma: { value: 1.0 / 1400.0 },
     uHazeH: { value: 180.0 },
     uHazeY0: { value: 0.0 },
@@ -2378,7 +2378,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       box.getCenter(center);
       const isTown = (o.name === "brazier_glow_town");
       const pl = isTown
-        ? new THREE.PointLight(0xff9a50, 90, 18, 2.0)
+        ? new THREE.PointLight(0xff9a50, 185, 18, 2.0)
         : new THREE.PointLight(0xff8433, 320, 45, 1.4);
       pl.position.copy(center).add(new THREE.Vector3(0, 1.5, 0));
       pl.userData.always = isTown;
@@ -4221,34 +4221,34 @@ let tdEmberFrame = 0;
 function buildEmberPoolSources() {
   tdEmberSources = [
     // A01 轉移門廣場前景兩座燈籠籃 + 廣場四側
-    { x: -9.0, y: 1.5, z: 1006.5, w: 60.0 },
-    { x: -14.2, y: 2.6, z: 1006.7, w: 60.0 },
-    { x: 11.0, y: 1.4, z: 1016.0, w: 60.0 },
-    { x: -11.0, y: 1.4, z: 1020.0, w: 60.0 },
+    { x: -9.0, y: 1.5, z: 1006.5, w: 320.0 },
+    { x: -14.2, y: 2.6, z: 1006.7, w: 320.0 },
+    { x: 11.0, y: 1.4, z: 1016.0, w: 180.0 },
+    { x: -11.0, y: 1.4, z: 1020.0, w: 180.0 },
     // 主城其他炭盆（餘燼亭以外）
     { x: -41.5, y: 1.4, z: 528.0, w: 60.0 },
     { x: -62.0, y: 1.4, z: 790.0, w: 60.0 },
     { x: 118.0, y: 1.4, z: 670.0, w: 60.0 },
-    // 破雲外甲板兩座炭盆（A06）
-    { x: -12.0, y: 75.2, z: -650.0, w: 60.0 },
-    { x: 12.0, y: 75.2, z: -650.0, w: 60.0 },
+    // 破雲外甲板炭盆（A06，甲板地板 y = 68.0 m，置於鏡頭中央 (-670)）
+    { x: -12.0, y: 69.5, z: -670.0, w: 240.0 },
+    { x: 12.0, y: 69.5, z: -670.0, w: 240.0 },
   ];
   const braziers = runtime.zones?.walkway?.braziers || [];
   for (const bz of braziers) {
     tdEmberSources.push({ x: bz.x, y: (Number(bz.z) || 6.0) + 1.4, z: -bz.y, w: 60.0 });
   }
-  // 在破雲外甲板放置兩座可見炭盆幾何（A06）
+  // 在破雲外甲板放置兩座可見炭盆幾何（A06，地板 y = 68.0 m）
   const deckIron = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.78, metalness: 0.65 });
   tdAttachLight(deckIron);
   const deckCoal = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.48, 0.14).multiplyScalar(4.0) });
   for (const bx of [-12.0, 12.0]) {
     const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.55, 0.85, 10), deckIron);
-    bowl.position.set(bx, 74.42, -650.0);
+    bowl.position.set(bx, 68.42, -670.0);
     bowl.receiveShadow = true;
     scene.add(bowl);
     const coal = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), deckCoal);
     coal.scale.set(1, 0.45, 1);
-    coal.position.set(bx, 74.85, -650.0);
+    coal.position.set(bx, 68.85, -670.0);
     scene.add(coal);
   }
 }
@@ -5673,21 +5673,21 @@ function setDayNight(isDay) {
   scene.background = (isDay ? DAY_BG : NIGHT_BG).clone();
   compositeMat.uniforms.uHazeSigma.value = isDay ? (1.0 / 1400.0) : (1.0 / 2600.0);
   if (isDay) {
-    compositeMat.uniforms.uHazeCol.value.set(0.46 * 0.85, 0.52 * 0.85, 0.60 * 0.85);
-    compositeMat.uniforms.uHazeSunCol.value.set(1.0 * 1.4, 0.86 * 1.4, 0.66 * 1.4);
+    compositeMat.uniforms.uHazeCol.value.set(0.36 * 0.72, 0.41 * 0.72, 0.48 * 0.72);
+    compositeMat.uniforms.uHazeSunCol.value.set(1.0 * 0.60, 0.86 * 0.60, 0.66 * 0.60);
   } else {
     compositeMat.uniforms.uHazeCol.value.set(0.020, 0.026, 0.040);
     compositeMat.uniforms.uHazeSunCol.value.set(0.020, 0.026, 0.040);
   }
-  scene.environmentIntensity = isDay ? 0.40 : 0.26;
-  renderer.toneMappingExposure = isDay ? 0.90 : 1.25;
+  scene.environmentIntensity = isDay ? 0.40 : 0.42;
+  renderer.toneMappingExposure = isDay ? 0.82 : 1.75;
   hemiLight.color.setHex(isDay ? 0xb9c1c9 : 0x46546a);
   hemiLight.groundColor.setHex(isDay ? 0x2a2c30 : 0x101418);
-  hemiLight.intensity = isDay ? 0.34 : 0.42;
+  hemiLight.intensity = isDay ? 0.34 : 0.72;
   cloudBounceLight.color.setHex(isDay ? 0xb4c0cc : 0x8090a8);
-  cloudBounceLight.intensity = isDay ? 0.22 : 0.30;
+  cloudBounceLight.intensity = isDay ? 0.22 : 0.52;
   sunLight.color.setHex(isDay ? 0xfff4e6 : 0xb8c4d8);
-  sunLight.intensity = isDay ? 2.6 : 0.70;
+  sunLight.intensity = isDay ? 2.2 : 1.05;
   if (isDay) applySunElevation(sunElevationDeg);
   if (moodUniforms.uSat) moodUniforms.uSat.value = isDay ? 0.78 : 0.85;
   skyUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
@@ -6518,7 +6518,7 @@ renderer.setAnimationLoop((now) => {
   sunLight.shadow.normalBias = 0.6 * shTexel;
   TD_LIGHT.uTdF81On.value = (mode === "walk" && f81Node && f81Node.visible) ? 1.0 : 0.0;
   if (isDayMode) {
-    sunLight.intensity = 2.6;
+    sunLight.intensity = 2.2;
   }
 
   const curPreset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
