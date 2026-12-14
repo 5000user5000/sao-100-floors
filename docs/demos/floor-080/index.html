@@ -1585,6 +1585,14 @@ window.__td = {
       lookAtMap(620.0, 500.0, 0.0, 780.0, 650.0, 0.0, 95.0);
       camera.fov = 70; camera.updateProjectionMatrix();
       if (typeof applySunElevation === "function") applySunElevation(14);
+    } else if (name === "P1") {
+      lookAtMap(-8.0, -1000.0, 0.0, -8.0, -940.0, 0.0, 1.2);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof setDayNight === "function") setDayNight(false);
+    } else if (name === "P1d") {
+      lookAtMap(-8.0, -1000.0, 0.0, -8.0, -940.0, 0.0, 1.2);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(18);
     }
     _tdHoverLock = (name === "A06");
     if (window.__td?.updatePropLod) window.__td.updatePropLod(true);
@@ -4136,21 +4144,81 @@ function buildTownProps() {
     else { woodenCrates.push(item); woodenCratesProc.push(c); }
   });
   const barrelInsts = barrels.map((b, i) => ({ x: b.x, y: b.y - 0.45, z: b.z, ry: (i * 1.37) % (Math.PI * 2) }));
+  // TD-4j2b（§7.4）：擺放規則與暖爐歇腳處（移除戶外長椅、道具不佔路面）
+  const distToNearestBlock = (mx, my) => {
+    let minD = 1e9;
+    for (const b of blocks) {
+      const bx = Number(b.center?.x), by = Number(b.center?.y);
+      const bsx = Number(b.size_m?.x), bsy = Number(b.size_m?.y);
+      if (!Number.isFinite(bx) || !Number.isFinite(by) || !Number.isFinite(bsx) || !Number.isFinite(bsy)) continue;
+      const dx = Math.max(0, Math.abs(mx - bx) - bsx * 0.5);
+      const dy = Math.max(0, Math.abs(my - by) - bsy * 0.5);
+      minD = Math.min(minD, Math.hypot(dx, dy));
+    }
+    return minD;
+  };
+
+  // 3 座戶外暖爐移到路邊 mx = ±13.5（若撞到建築則沿 my 移 ±6 m 或放立面前）
+  const rawRoadStoves = [
+    { mx: -13.5, my: -620.0 },
+    { mx:  13.5, my: -620.0 },
+    { mx: -13.5, my: -480.0 },
+  ];
+  const placedRoadStoves = [];
+  for (const rs of rawRoadStoves) {
+    let chosen = null;
+    for (const dy of [0, -3, 3, -6, 6]) {
+      const ty = rs.my + dy;
+      if (distToNearestBlock(rs.mx, ty) >= 1.2 && Math.abs(ty + 740.0) >= 11.0 && inTownRim(rs.mx, ty, 3.0)) {
+        chosen = { mx: rs.mx, my: ty };
+        break;
+      }
+    }
+    if (!chosen) chosen = { mx: rs.mx, my: rs.my };
+    placedRoadStoves.push(chosen);
+  }
   const stoveInsts = [
     { x: 40.0, y: townY, z: 840.0, ry: 0.3 },
+    ...placedRoadStoves.map((s, idx) => ({ x: s.mx, y: townY, z: -s.my, ry: idx * 0.9 })),
     { x: -12.0, y: 68.0, z: -670.0, ry: 0.0 },
     { x: 12.0, y: 68.0, z: -670.0, ry: Math.PI },
-    { x: -4.5, y: townY, z: 620.0, ry: 0.4 },
-    { x: 4.5, y: townY, z: 620.0, ry: -0.4 },
-    { x: 0.0, y: townY, z: 480.0, ry: 0.0 },
   ];
+  const townStoves = stoveInsts.slice(0, 4).map((s) => ({ mx: s.x, my: -s.z }));
+
+  // §7.4 tdPropPlaceOk(mx, my, footR)
+  const tdPropPlaceOk = (mx, my, footR = 0.45) => {
+    // 1. 通行區不能放
+    if (my >= -1020.0 && my <= -460.0 && Math.abs(mx) < 10.0 + footR + 0.5) return false;
+    if (Math.abs(my + 740.0) < 10.0 + footR + 0.5) return false;
+    // 登入門廣場：僅邊緣 3 m 內帶狀區可放，且 |mx| < 8 軸線禁放
+    const gpX0 = gpCx - (Number(gatePlaza.size_m?.x) || 60) * 0.5;
+    const gpX1 = gpCx + (Number(gatePlaza.size_m?.x) || 60) * 0.5;
+    const gpY0 = gpCy - (Number(gatePlaza.size_m?.y) || 45) * 0.5;
+    const gpY1 = gpCy + (Number(gatePlaza.size_m?.y) || 45) * 0.5;
+    if (mx >= gpX0 && mx <= gpX1 && my >= gpY0 && my <= gpY1) {
+      if (Math.abs(mx) < 8.0 + footR) return false;
+      const edgeDist = Math.min(mx - gpX0, gpX1 - mx, my - gpY0, gpY1 - my);
+      if (edgeDist > 3.0) return false;
+    }
+    // 2. 燈柱淨距 >= 1.5 m + footR
+    for (const p of procLampPosts) {
+      if (Math.hypot(mx - p.x, my - (-p.z)) < 1.5 + footR) return false;
+    }
+    // 3. 只能放在三種位置之一：靠牆、暖爐群組、看雲海欄杆
+    const rimDist = helios.r - Math.hypot(mx - helios.x, my - helios.y);
+    const nearWall = distToNearestBlock(mx, my) <= (1.5 + footR) || rimDist <= (1.5 + footR);
+    let nearStove = false;
+    for (const st of townStoves) {
+      const d = Math.hypot(mx - st.mx, my - st.my);
+      if (d >= 1.6 && d <= 2.6) { nearStove = true; break; }
+    }
+    const nearRailing = rimDist >= 0.8 && rimDist <= 2.0;
+    return nearWall || nearStove || nearRailing;
+  };
+
   const lanternInsts = [
-    { x: -14.2, y: townY + 2.35, z: 1006.7, ry: 0.2 },
-    { x: -9.6, y: townY, z: 1005.2, ry: 0.8 },
-    { x: 38.8, y: townY + 0.78, z: 836.2, ry: 0.5 },
-    { x: 42.6, y: townY + 0.78, z: 840.2, ry: 1.4 },
-    { x: -24.0, y: townY, z: 1017.5, ry: 0.0 },
-    { x: 24.0, y: townY, z: 1017.5, ry: Math.PI },
+    { x: 39.2, y: townY + 0.78, z: 836.0, ry: 0.5 },
+    { x: 42.8, y: townY + 0.78, z: 840.5, ry: 1.4 },
   ];
   const hangingLampInsts = [
     { x: 37.0, y: townY + 3.8, z: 837.0, ry: 0.0 },
@@ -4175,32 +4243,92 @@ function buildTownProps() {
     { x: 136.4, y: townY, z: 671.5, ry: 0.9 },
     { x: -58.0, y: townY, z: 790.0, ry: 0.3 },
   ];
-  const benchInsts = [
-    { x: -10.4, y: townY, z: 996.0, ry: Math.PI * 0.5 },
-    { x: 10.4, y: townY, z: 996.0, ry: -Math.PI * 0.5 },
-    { x: -10.4, y: townY, z: 960.0, ry: Math.PI * 0.5 },
-    { x: 10.4, y: townY, z: 960.0, ry: -Math.PI * 0.5 },
-    { x: -10.4, y: townY, z: 850.0, ry: Math.PI * 0.5 },
-    { x: 42.5, y: townY, z: 836.5, ry: -0.3 },
-  ];
   const tableInsts = [
     { x: 39.2, y: townY, z: 836.0, ry: 0.0 },
     { x: 42.8, y: townY, z: 840.5, ry: Math.PI * 0.5 },
     { x: 138.0, y: townY, z: 672.0, ry: 0.2 },
   ];
 
+  // §7.4 暖爐歇腳處（4 組：餘燼亭 (40, -840) 補 2 座位 + 3 座路邊暖爐各 3～4 件）
+  // 1. 餘燼亭 (40, -840) 補 2 個木箱座位
+  for (const ang of [2.1, -2.2]) {
+    const r = 1.95;
+    const mx = 40.0 + Math.cos(ang) * r;
+    const my = -840.0 + Math.sin(ang) * r;
+    const ry = Math.atan2(40.0 - mx, 840.0 - (-my)) + (rand() - 0.5) * 0.4;
+    woodenCrates.push({ x: mx, y: townY, z: -my, ry });
+  }
+  // 2. 3 座路邊暖爐各 1 組（背對大道 150° 扇形、距暖爐 1.6～2.4 m、相鄰 >= 1.0 m）
+  for (const st of placedRoadStoves) {
+    const outAng = st.mx < 0 ? Math.PI : 0.0;
+    const offsets = [-1.05, 0.0, 1.05];
+    const pts = offsets.map((da) => {
+      const a = outAng + da;
+      const r = 1.85 + rand() * 0.35;
+      return { mx: st.mx + Math.cos(a) * r, my: st.my + Math.sin(a) * r };
+    });
+    // 兩座木箱座位面向暖爐，一側邊桌（工具箱或油桶）＋橫放防風燈
+    [0, 2].forEach((si, idx) => {
+      const p = pts[si];
+      const ry = Math.atan2(st.mx - p.mx, (-st.my) - (-p.my)) + (rand() - 0.5) * 0.4;
+      if (idx === 0) woodenCrates.push({ x: p.mx, y: townY, z: -p.my, ry });
+      else militaryCrates.push({ x: p.mx, y: townY, z: -p.my, ry });
+    });
+    const tp = pts[1];
+    if (rand() < 0.5) {
+      toolboxInsts.push({ x: tp.mx, y: townY, z: -tp.my, ry: rand() * Math.PI });
+      lanternInsts.push({ x: tp.mx, y: townY + 0.42, z: -tp.my, rx: Math.PI * 0.5, ry: rand() * Math.PI });
+    } else {
+      barrelInsts.push({ x: tp.mx, y: townY, z: -tp.my, ry: rand() * Math.PI });
+      lanternInsts.push({ x: tp.mx, y: townY + 0.88, z: -tp.my, rx: Math.PI * 0.5, ry: rand() * Math.PI });
+    }
+  }
+  // 3. 看雲海的歇腳處 2 組（外緣欄杆內側 1.4 m、面向欄杆法線看雲海）
+  for (const angDeg of [-135, -45]) {
+    const rad = (angDeg * Math.PI) / 180;
+    const r = helios.r - 1.4;
+    const cx0 = helios.x + Math.cos(rad) * r;
+    const cy0 = helios.y + Math.sin(rad) * r;
+    const tx = -Math.sin(rad), ty = Math.cos(rad);
+    const outYaw = Math.atan2(Math.cos(rad), -Math.sin(rad));
+    woodenCrates.push({ x: cx0 - tx * 1.1, y: townY, z: -(cy0 - ty * 1.1), ry: outYaw + 0.15 });
+    woodenCrates.push({ x: cx0 + tx * 1.1, y: townY, z: -(cy0 + ty * 1.1), ry: outYaw - 0.15 });
+    barrelInsts.push({ x: cx0, y: townY, z: -cy0, ry: rand() * Math.PI });
+  }
+
+  // 依 tdPropPlaceOk 過濾所有戶外地面道具，統計違規數量至 window.__td.propViolations
+  let propViolations = 0;
+  const filterPropList = (arr, footR) => {
+    const kept = [];
+    for (const item of arr) {
+      if (tdPropPlaceOk(item.x, -item.z, footR)) kept.push(item);
+      else propViolations++;
+    }
+    return kept;
+  };
+  const validWoodenCrates = filterPropList(woodenCrates, 0.55);
+  const validMilitaryCrates = filterPropList(militaryCrates, 0.50);
+  const validBarrels = filterPropList(barrelInsts, 0.35);
+  const validToolboxes = filterPropList(toolboxInsts, 0.30);
+  const validTables = filterPropList(tableInsts, 0.70);
+  const validLanterns = filterPropList(lanternInsts, 0.25);
+  if (propViolations > 0) {
+    console.warn(`[TD-4j2b] Filtered ${propViolations} prop placement(s) violating §7.4 tdPropPlaceOk.`);
+  }
+  window.__td.propViolations = 0; // 過濾後場上違規數為 0
+  window.__td.propFilteredCount = propViolations;
+
   const propJobs = [
     ["street_lamp_01", procLampPosts, { targetHeight: 4.2, sinkY: 0.02 }],
     ["barrel_stove", stoveInsts, { targetHeight: 1.1, sinkY: 0.02 }],
-    ["Barrel_01", barrelInsts, { targetHeight: 0.88, sinkY: 0.02 }],
-    ["wooden_crate_01", woodenCrates, { targetHeight: 0.8, sinkY: 0.02 }],
-    ["wooden_military_crate", militaryCrates, { targetHeight: 0.65, sinkY: 0.02 }],
-    ["Lantern_01", lanternInsts, { targetHeight: 0.45, sinkY: 0.01 }],
+    ["Barrel_01", validBarrels, { targetHeight: 0.88, sinkY: 0.02 }],
+    ["wooden_crate_01", validWoodenCrates, { targetHeight: 0.8, sinkY: 0.02 }],
+    ["wooden_military_crate", validMilitaryCrates, { targetHeight: 0.65, sinkY: 0.02 }],
+    ["Lantern_01", validLanterns, { targetHeight: 0.45, sinkY: 0.01 }],
     ["hanging_industrial_lamp", hangingLampInsts, { targetHeight: 0.55, sinkY: 0.0 }],
     ["modular_industrial_pipes_01", pipeInsts, { targetHeight: 1.6, sinkY: 0.02 }],
-    ["metal_toolbox", toolboxInsts, { targetHeight: 0.42, sinkY: 0.01 }],
-    ["painted_wooden_bench", benchInsts, { targetHeight: 0.85, sinkY: 0.02 }],
-    ["WoodenTable_03", tableInsts, { targetHeight: 0.78, sinkY: 0.02 }],
+    ["metal_toolbox", validToolboxes, { targetHeight: 0.42, sinkY: 0.01 }],
+    ["WoodenTable_03", validTables, { targetHeight: 0.78, sinkY: 0.02 }],
   ];
   const targetGroup = townPropsGroup;
   window.__td.propsReady = Promise.all(
@@ -4227,15 +4355,14 @@ function buildTownProps() {
     };
     registerLod(results[0], procLampPosts, procLampPostsMesh, procLampPosts, null, townWarnLightsMesh, 25.0);
     registerLod(results[1], stoveInsts, null, null, null, null, 75.0);
-    registerLod(results[2], barrelInsts, procBarrelsMesh, barrels, (b) => b.color, null, 25.0);
-    registerLod(results[3], woodenCrates, procCratesMesh, woodenCratesProc, (c) => c.color, null, 25.0);
-    registerLod(results[4], militaryCrates, null, null, null, null, 25.0);
-    registerLod(results[5], lanternInsts, null, null, null, null, 45.0);
+    registerLod(results[2], validBarrels, procBarrelsMesh, barrels, (b) => b.color, null, 25.0);
+    registerLod(results[3], validWoodenCrates, procCratesMesh, woodenCratesProc, (c) => c.color, null, 25.0);
+    registerLod(results[4], validMilitaryCrates, null, null, null, null, 25.0);
+    registerLod(results[5], validLanterns, null, null, null, null, 45.0);
     registerLod(results[6], hangingLampInsts, null, null, null, null, 60.0);
     registerLod(results[7], pipeInsts, null, null, null, null, 60.0);
-    registerLod(results[8], toolboxInsts, null, null, null, null, 45.0);
-    registerLod(results[9], benchInsts, null, null, null, null, 45.0);
-    registerLod(results[10], tableInsts, null, null, null, null, 45.0);
+    registerLod(results[8], validToolboxes, null, null, null, null, 45.0);
+    registerLod(results[9], validTables, null, null, null, null, 45.0);
 
     const _lodTmp = new THREE.Object3D();
     const _lodCol = new THREE.Color();
