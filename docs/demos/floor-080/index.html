@@ -1879,10 +1879,10 @@ const cloudUniforms = {
 };
 
 const CLOUD_PRESETS = {
-  off:    { resScale: 0.0,  steps: 0,  lightSteps: 0, godSamples: 0, shaftSteps: 0,  shaftMax: 120.0 },
-  low:    { resScale: 0.35, steps: 24, lightSteps: 3, godSamples: 6, shaftSteps: 0,  shaftMax: 120.0 },
-  medium: { resScale: 0.50, steps: 36, lightSteps: 4, godSamples: 10, shaftSteps: 24, shaftMax: 120.0 },
-  high:   { resScale: 0.75, steps: 56, lightSteps: 5, godSamples: 14, shaftSteps: 32, shaftMax: 160.0 },
+  off:    { resScale: 0.0,  steps: 0,  lightSteps: 0, godSamples: 0,  shaftSteps: 0,  shaftMax: 120.0 },
+  low:    { resScale: 0.35, steps: 24, lightSteps: 3, godSamples: 12, shaftSteps: 0,  shaftMax: 120.0 },
+  medium: { resScale: 0.50, steps: 36, lightSteps: 4, godSamples: 0,  shaftSteps: 24, shaftMax: 120.0 },
+  high:   { resScale: 0.75, steps: 56, lightSteps: 5, godSamples: 0,  shaftSteps: 32, shaftMax: 160.0 },
 };
 const SURFACE_PRESETS = {
   off:    { anisotropy: 2, rivetsSide: 0, rivetsUp: 0, macroC: 0, driftRings: 2, streak: 0, voronoi: 0, samples: 0, rustTail: 0, flake: 0 },
@@ -2287,15 +2287,9 @@ const shaftMat = new THREE.ShaderMaterial({
         vec4 prevClip = uPrevViewProj * vec4(wpReproj, 1.0);
         vec2 prevUv = (prevClip.xy / prevClip.w) * 0.5 + 0.5;
         if (prevClip.w > 0.0 && prevUv.x >= 0.0 && prevUv.x <= 1.0 && prevUv.y >= 0.0 && prevUv.y <= 1.0) {
-          float minH = 1e9, maxH = -1e9;
-          for (int dy = -1; dy <= 1; dy++) {
-            for (int dx = -1; dx <= 1; dx++) {
-              float s = texture(uPrevShaftTex, prevUv + vec2(float(dx), float(dy)) * uShaftTexel).r;
-              minH = min(minH, s);
-              maxH = max(maxH, s);
-            }
-          }
-          float prevS = clamp(texture(uPrevShaftTex, prevUv).r, minH, maxH);
+          // 🟡 BF-1：移除對 uPrevShaftTex 自己做 3×3 clamp 的無效取樣，改對 curShaft 設容差夾限防殘影拖尾
+          float prevS = texture(uPrevShaftTex, prevUv).r;
+          prevS = clamp(prevS, curShaft * 0.5 - 0.02, curShaft * 1.5 + 0.02);
           curShaft = mix(curShaft, prevS, blendW);
         }
       }
@@ -2413,6 +2407,7 @@ const compositeMat = new THREE.ShaderMaterial({
     uIsDay: cloudUniforms.uIsDay,
     uGodRaySamples: { value: CLOUD_PRESETS.medium.godSamples },
     uGodRayStrength: { value: 0.42 },
+    uFrame: { value: 0.0 },
     uInvView: { value: new THREE.Matrix4() },
     uCamPos: { value: new THREE.Vector3() },
     uSunDir: cloudUniforms.uSunDir,
@@ -2450,7 +2445,7 @@ const compositeMat = new THREE.ShaderMaterial({
     uniform float uSunVisible;
     uniform float uIsDay;
     uniform int uGodRaySamples;
-    uniform float uGodRayStrength;
+    uniform float uGodRayStrength, uFrame;
     uniform mat4 uInvView;
     uniform vec3 uCamPos, uSunDir, uHazeCol, uHazeSunCol;
     uniform float uHazeSigma, uHazeH, uHazeY0, uGroundSigma;
@@ -2517,22 +2512,24 @@ const compositeMat = new THREE.ShaderMaterial({
         }
         if (uIsDay > 0.5 && uSunVisible > 0.0 && uGodRaySamples > 0) {
           vec2 delta = (uSunUV - vUv) / float(uGodRaySamples);
-          vec2 uv = vUv;
+          vec2 uv = vUv + delta * fract(tdIgn(gl_FragCoord.xy) + fract(uFrame * 0.61803398875));
           float illum = 0.0;
           float decay = 1.0;
+          float weightSum = 0.0;
           for (int i = 0; i < 16; i++) {
             if (i >= uGodRaySamples) break;
             uv += delta;
             if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
             float d = texture2D(uDepthTex, uv).r;
-            float skyOpen = step(0.9999, d);
+            float skyOpen = smoothstep(0.9990, 0.99995, d);
             float cloudGap = 1.0 - texture2D(uCloudTex, uv).a * 0.78;
             illum += skyOpen * cloudGap * decay;
-            decay *= 0.88;
+            weightSum += decay;
+            decay *= 0.92;
           }
           float sunDist = length(vUv - uSunUV);
           float radialMask = smoothstep(0.95, 0.05, sunDist);
-          col += vec3(1.0, 0.90, 0.72) * (illum / float(uGodRaySamples)) * uGodRayStrength * radialMask * uSunVisible;
+          col += vec3(1.0, 0.90, 0.72) * (illum / max(weightSum, 1e-5)) * uGodRayStrength * radialMask * uSunVisible;
         }
       }
 
@@ -7267,6 +7264,7 @@ renderer.setAnimationLoop((now) => {
 
     compositeMat.uniforms.uInvView.value.copy(camera.matrixWorld);
     compositeMat.uniforms.uCamPos.value.copy(camera.position);
+    compositeMat.uniforms.uFrame.value = cloudFrame;
     renderer.setRenderTarget(null);
     renderer.render(compositeScene, postCam);
 
@@ -7353,6 +7351,7 @@ const _tdWarmupDone = worldReady.then(async () => {
     }
     compositeMat.uniforms.uInvView.value.copy(camera.matrixWorld);
     compositeMat.uniforms.uCamPos.value.copy(camera.position);
+    compositeMat.uniforms.uFrame.value = cloudFrame;
     renderer.setRenderTarget(null);
     renderer.render(compositeScene, postCam);
   }
