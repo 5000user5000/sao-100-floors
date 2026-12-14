@@ -247,7 +247,7 @@ function attachPropWeather(mat) {
 }
 const tdPropLoader = createPropLoader({
   basePath: "./models/props/",
-  version: "td4j2v3",
+  version: "td4j2v4",
   onMaterial: attachPropWeather,
 });
 THREE.ShaderChunk.common += `
@@ -3786,7 +3786,7 @@ function buildTownProps() {
 
   // 4. 警示燈柱（大道兩側每 24 m 距離邊緣 1.0 m = ±9.0 m；轉移門廣場四角各 1 根）
   const addWarnPost = (mx, my) => {
-    if (inCentralAvenue(mx, my, 0.5) || !inTownRim(mx, my, 2.0)) return;
+    if (inCentralAvenue(mx, my, 0.5) || !inTownRim(mx, my, 3.0)) return;
     const ry = (Math.abs(mx) >= Math.abs(my + 740.0)) ? (mx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5) : (my > -740.0 ? Math.PI : 0);
     procLampPosts.push({ x: mx, y: townY, z: -my, ry });
     townWarnPostTops.push({ x: mx, y: townY + 3.55, z: -my });
@@ -4217,14 +4217,11 @@ function buildTownProps() {
     { x: 39.2, y: townY + 0.78, z: 836.0, ry: 0.5 },
     { x: 42.8, y: townY + 0.78, z: 840.5, ry: 1.4 },
   ];
+  const HANGING_LAMP_H = 0.55;
+  // T-41：吊燈只能吊在真實結構下（y = 吊點 - 模型高度），移除大道中央無結構懸空燈與外緣懸空燈
   const hangingLampInsts = [
-    { x: 37.0, y: townY + 3.8, z: 837.0, ry: 0.0 },
-    { x: 43.0, y: townY + 3.8, z: 843.0, ry: 0.0 },
-    { x: -6.0, y: 17.4, z: 1040.0, ry: 0.0 },
-    { x: 6.0, y: 17.4, z: 1040.0, ry: 0.0 },
-    { x: 0.0, y: townY + 3.4, z: 990.0, ry: 0.0 },
-    { x: 0.0, y: townY + 3.4, z: 918.0, ry: 0.0 },
-    { x: 0.0, y: townY + 3.4, z: 810.0, ry: 0.0 },
+    { x: 37.0, y: townY + 4.2 - HANGING_LAMP_H, z: 837.0, ry: 0.0 },
+    { x: 43.0, y: townY + 4.2 - HANGING_LAMP_H, z: 843.0, ry: 0.0 },
   ];
   const pipeInsts = [
     { x: -75.0, y: townY, z: 860.0, ry: 0.0 },
@@ -4293,16 +4290,23 @@ function buildTownProps() {
     barrelInsts.push({ x: cx0, y: townY, z: -cy0, ry: rand() * Math.PI });
   }
 
-  // 依 tdPropPlaceOk 過濾所有戶外地面道具，統計違規數量至 window.__td.propViolations
+  // 依 tdPropPlaceOk 與防呆（模型不低於甲板、無 rx 翻轉、不超出外緣欄杆）過濾所有戶外道具
   let propViolations = 0;
+  const isPropSafe = (item) => {
+    if (item.y < townY - 0.05) return false;
+    if (Math.abs(item.rx || 0) > 1.65) return false; // 防止 rx ~ PI 上下翻轉
+    return true;
+  };
   const filterPropList = (arr, footR) => {
     const kept = [];
     for (const item of arr) {
-      if (tdPropPlaceOk(item.x, -item.z, footR)) kept.push(item);
+      if (isPropSafe(item) && tdPropPlaceOk(item.x, -item.z, footR)) kept.push(item);
       else propViolations++;
     }
     return kept;
   };
+  const validLamps = procLampPosts.filter((p) => isPropSafe(p) && inTownRim(p.x, -p.z, 3.0));
+  const validHangingLamps = hangingLampInsts.filter((h) => isPropSafe(h) && inTownRim(h.x, -h.z, 3.0));
   const validWoodenCrates = filterPropList(woodenCrates, 0.55);
   const validMilitaryCrates = filterPropList(militaryCrates, 0.50);
   const validBarrels = filterPropList(barrelInsts, 0.35);
@@ -4316,13 +4320,13 @@ function buildTownProps() {
   window.__td.propFilteredCount = propViolations;
 
   const propJobs = [
-    ["street_lamp_01", procLampPosts, { targetHeight: 4.2, sinkY: 0.02 }],
+    ["street_lamp_01", validLamps, { targetHeight: 4.2, sinkY: 0.02 }],
     ["barrel_stove", stoveInsts, { targetHeight: 1.1, sinkY: 0.02 }],
     ["Barrel_01", validBarrels, { targetHeight: 0.88, sinkY: 0.02 }],
     ["wooden_crate_01", validWoodenCrates, { targetHeight: 0.8, sinkY: 0.02 }],
     ["wooden_military_crate", validMilitaryCrates, { targetHeight: 0.65, sinkY: 0.02 }],
     ["Lantern_01", validLanterns, { targetHeight: 0.45, sinkY: 0.01 }],
-    ["hanging_industrial_lamp", hangingLampInsts, { targetHeight: 0.55, sinkY: 0.0 }],
+    ["hanging_industrial_lamp", validHangingLamps, { targetHeight: HANGING_LAMP_H, sinkY: 0.0 }],
     ["modular_industrial_pipes_01", pipeInsts, { targetHeight: 1.6, sinkY: 0.02 }],
     ["metal_toolbox", validToolboxes, { targetHeight: 0.42, sinkY: 0.01 }],
     ["WoodenTable_03", validTables, { targetHeight: 0.78, sinkY: 0.02 }],
@@ -4350,13 +4354,13 @@ function buildTownProps() {
       if (!glbMeshes || glbMeshes.length === 0) return;
       lodEntries.push({ glbMeshes, allItems, procMesh, procTransforms, procColorFn, procLightsMesh, r2: radiusM * radiusM });
     };
-    registerLod(results[0], procLampPosts, procLampPostsMesh, procLampPosts, null, townWarnLightsMesh, 25.0);
+    registerLod(results[0], validLamps, procLampPostsMesh, validLamps, null, townWarnLightsMesh, 25.0);
     registerLod(results[1], stoveInsts, null, null, null, null, 75.0);
     registerLod(results[2], validBarrels, procBarrelsMesh, barrels, (b) => b.color, null, 25.0);
     registerLod(results[3], validWoodenCrates, procCratesMesh, woodenCratesProc, (c) => c.color, null, 25.0);
     registerLod(results[4], validMilitaryCrates, null, null, null, null, 25.0);
     registerLod(results[5], validLanterns, null, null, null, null, 45.0);
-    registerLod(results[6], hangingLampInsts, null, null, null, null, 60.0);
+    registerLod(results[6], validHangingLamps, null, null, null, null, 60.0);
     registerLod(results[7], pipeInsts, null, null, null, null, 60.0);
     registerLod(results[8], validToolboxes, null, null, null, null, 45.0);
     registerLod(results[9], validTables, null, null, null, null, 45.0);

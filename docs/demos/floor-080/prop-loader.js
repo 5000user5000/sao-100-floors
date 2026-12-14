@@ -79,12 +79,32 @@ export function createPropLoader({
 
           const parts = [];
           const seenMats = new Set();
+          let outMinY = Infinity;
+          let outMaxY = -Infinity;
           root.traverse((node) => {
             if (!node.isMesh || !node.geometry) return;
             const geom = node.geometry.clone();
+            // T-41：將 KHR_mesh_quantization（Int16/Int8）位置與法線轉為 Float32Array，防止 applyMatrix4 超過 1.0 m 時 Int16 溢位反轉
+            for (const attrName of ["position", "normal"]) {
+              const attr = geom.getAttribute(attrName);
+              if (attr && !(attr.array instanceof Float32Array)) {
+                const arr = new Float32Array(attr.count * attr.itemSize);
+                for (let i = 0; i < attr.count; i++) {
+                  arr[i * attr.itemSize] = attr.getX(i);
+                  if (attr.itemSize >= 2) arr[i * attr.itemSize + 1] = attr.getY(i);
+                  if (attr.itemSize >= 3) arr[i * attr.itemSize + 2] = attr.getZ(i);
+                }
+                geom.setAttribute(attrName, new THREE.BufferAttribute(arr, attr.itemSize));
+              }
+            }
             const m = new THREE.Matrix4().multiplyMatrices(normMat, node.matrixWorld);
             geom.applyMatrix4(m);
+            geom.computeBoundingBox();
             geom.computeBoundingSphere();
+            if (geom.boundingBox) {
+              outMinY = Math.min(outMinY, geom.boundingBox.min.y);
+              outMaxY = Math.max(outMaxY, geom.boundingBox.max.y);
+            }
 
             const rawMat = Array.isArray(node.material) ? node.material[0] : node.material;
             let mat = rawMat;
@@ -101,9 +121,16 @@ export function createPropLoader({
             parts.push({ geometry: geom, material: mat, isEmissive: emissive });
           });
 
+          if (!(outMaxY > outMinY)) {
+            console.warn(`[prop-loader] Invalid Y orientation for ${slug}: minY=${outMinY}, maxY=${outMaxY}`);
+            resolve(null);
+            return;
+          }
           resolve({
             slug,
             parts,
+            minY: outMinY,
+            maxY: outMaxY,
             width: size.x * scale,
             height: size.y * scale,
             depth: size.z * scale,
