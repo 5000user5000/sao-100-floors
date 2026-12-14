@@ -7,13 +7,17 @@
 >
 > 🌱 **Powered by [`The Seed`](https://github.com/waterdolphinkiller/the-seed)** — 本倉庫為基於純淨開源虛擬世界引擎 **The Seed** 運行的 **001 號社群同人世界實例（World-Pack #001）**；底層引擎、跨世界角色轉移協議（Seed Nexus）與 Web3D 載入器皆已獨立解耦開源於 [`waterdolphinkiller/the-seed`](https://github.com/waterdolphinkiller/the-seed)。
 
-**繁體中文** | [English](./README.en.md) | [🇯🇵 日本語](./README.ja.md) | [🏰 100 層互動點亮塔圖](https://waterdolphinkiller.github.io/sao-100-floors/) | [🎮 第 1 層 3D 實機世界](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [🗺️ 完整遊戲架構總圖](./ARCHITECTURE.md) | [開發計畫](./ROADMAP.md) | [100 層總表](./floors/INDEX.md) | [🏅 榮譽與狀態卡](./docs/REWARDS.md) | [⚖️ 設定裁決規則](./lore/CONFLICT_AND_EDIT_POLICY.md)
+**繁體中文** | [English](./README.en.md) | [🇯🇵 日本語](./README.ja.md) | [💬 官方 Discord 攻略組](https://discord.gg/B5aDevWKFs) | [🏰 100 層互動點亮塔圖](https://waterdolphinkiller.github.io/sao-100-floors/) | [🎮 第 1 層 3D 實機世界](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [🗺️ 完整遊戲架構總圖](./ARCHITECTURE.md) | [開發計畫](./ROADMAP.md) | [100 層總表](./floors/INDEX.md) | [🏅 榮譽與狀態卡](./docs/REWARDS.md) | [⚖️ 設定裁決規則](./lore/CONFLICT_AND_EDIT_POLICY.md)
+
+<p align="left">
+  <a href="https://discord.gg/B5aDevWKFs"><img src="https://img.shields.io/badge/Discord-加入%20SAO%20百層攻略組%20%26%20The%20Seed%20社群-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Official Discord" /></a>
+</p>
 
 ---
 
-## 🎮 不只文檔，現在就能玩！11 座實機可玩樓層 & 開發者入口
+## 🎮 不只文檔，現在就能玩！精選實機 3D 世界 & 開發者入口
 
-本計畫採用 **Data-Driven（資料驅動遊戲）** 架構：倉庫內的樓層檔案是引擎可直接解析的結構化關卡資料庫（`environment.yaml` / `map.yaml` / `frame-data.json` / NPC 作息與任務旗標），目前已上線 **11 座免安裝瀏覽器實機世界／Demo** 與 **1 套文字潛行引擎**：
+本計畫採用 **Data-Driven（資料驅動遊戲）** 架構：倉庫內的樓層檔案是引擎可直接解析的結構化關卡資料庫（`environment.yaml` / `map.yaml` / `frame-data.json` / NPC 作息與任務旗標），目前已上線 **8 座精選 3D 實機世界**、**4 座互動機制原型** 與 **1 套文字潛行引擎**：
 
 | 實機入口 | 亮點特色 | 立刻體驗 / 原始碼 |
 | :--- | :--- | :--- |
@@ -24,12 +28,22 @@
 | **⚡ 第 76 層《弧光之層 Arcturia》3D 探索與可玩主線** | 社群樓主 `@STYATSD` 打造未竟上層首發實機：90 秒實時弧流光帶、避弧銅柱洩電積電機制、可玩主線《未完名冊的第一頁》 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/)** · [`docs/demos/floor-076/`](./docs/demos/floor-076/) |
 | **☀️ 第 20 層《太陽平原與古石陣》讀影熱壓可玩 Demo** | LA 終結者 `@SYZBZ` 打造：讀影路線、日照熱壓管理、守晷者影楔戰與共用 LINK START 開場 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/)** · [`docs/demos/floor-020/`](./docs/demos/floor-020/) |
 | **☔ 第 30 層《聽雨驛特里鐘與三十雨鐘》3D 世界＋Boss 戰** | 社群樓主 `@roblox01011` 打造：雨鐘主城 3D 探索、聲景系統與 Boss 廳 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-030/)** · [`docs/demos/floor-030/`](./docs/demos/floor-030/) |
-| **💧 第 16 層《鹽脈濕木與換殼隱者》3D 世界＋Boss 廳** | `@roblox01011` × `@isc777` 共創：汲脈鎮、雨林沼澤鱷魚王與換殼隱者 5 血條 Boss 廳 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/)** · [`docs/demos/floor-016/`](./docs/demos/floor-016/) |
 | **🌲 第 3 層《迷霧森林與巨樹之城》3D 漫遊原型** | 社群樓主 `@BearTechnician` 打造：霧會記仇機制、銅鈴與消音鈴互動、南緣霧瀑探索 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
-| **🌉 第 11 層《鋼鐵橋谷》載重吊橋互動 Demo** | 社群樓主 `@james941022` 打造：即時載重傾角物理與單人檢修棧道承重試玩 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** · [`docs/demos/floor-011/`](./docs/demos/floor-011/) |
-| **🐉 第 27 層《龍眠溪谷與羅恩堡》呼吸週期互動 Demo** | 社群樓主 `@james941022` 打造：240 秒龍眠呼吸相位、震動倍率與溫霧淺灘守望鈴聲試玩 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** · [`docs/demos/floor-027/`](./docs/demos/floor-027/) |
-| **⚡ Link Start 文字潛行遊戲引擎** | `@HentaiP` 打造「引擎算世界狀態、模型只負責敘事」Python 原型，直接載入已點亮 40+ 層真實氣候／NPC／旗標開玩 | **[📂 查看引擎與試玩教學](./prototypes/link-start/README.md)** |
-| **🛠️ 認領樓層＆共用 3D 資產庫** | 想開發你的專屬樓層？一鍵認領＋零門檻取用 21 個全站共用 3D 模型／CC0 PBR 貼圖／LINK START 登入模組 | **[⚔️ 認領樓層](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[🎨 3D 資產庫](./assets/README.md)** · **[📢 開發者公告 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **⚡ Link Start 文字潛行遊戲引擎** | `@HentaiP` 打造「引擎算世界狀態、模型只負責敘事」Python 原型，直接載入已點亮 42+ 層真實氣候／NPC／旗標開玩 | **[📂 查看引擎與試玩教學](./prototypes/link-start/README.md)** |
+| **🛠️ 認領樓層＆共用 3D 資產庫** | 想開發你的專屬樓層？一鍵認領（含 F047/048/055/061/074/075 等開放認領黃金層！）＋取用 21 個共用 3D 模型與光影模組 | **[⚔️ 認領樓層](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord 社群](https://discord.gg/B5aDevWKFs)** · **[🎨 3D 資產庫](./assets/README.md)** · **[📢 開發者公告 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **共用系統選單 UI** | 六個導覽入口、設定面板與 19 個 SVG 圖示 | [互動預覽](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/) · [下載素材包](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/aincrad-ui.zip) · [開發文件](./docs/shared/aincrad-ui/README.md) |
+
+<details>
+<summary>🧪 展開更多社群互動機制原型（第 7 層鬥技場、第 11 層吊橋、第 16 層鹽脈濕木、第 27 層龍眠週期）</summary>
+
+| 機制原型 | 亮點特色 | 試玩入口 |
+| :--- | :--- | :--- |
+| **🏟️ 第 7 層《常夏賭場與怪物鬥技場》3D 機關原型** | `@kttcat` 打造：升降鐵盤、水霧、灑水、雙籠門、日夜賽與賠率情報互動 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/)** |
+| **🌉 第 11 層《鋼鐵橋谷》載重吊橋互動原型** | `@james941022` 打造：即時載重傾角物理與單人檢修棧道承重試玩 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** |
+| **🐉 第 27 層《龍眠溪谷與羅恩堡》呼吸週期原型** | `@james941022` 打造：240 秒龍眠呼吸相位、震動倍率與守望鈴聲試玩 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** |
+| **💧 第 16 層《鹽脈濕木》輕量原型** | `@roblox01011` × `@isc777` 共創：汲脈鎮與換殼隱者輕量原型 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/)** |
+
+</details>
 
 ---
 
@@ -79,6 +93,7 @@
 | [**✍️ 劇情頂級工藝標準 & 優勝演進制（NARRATIVE_CRAFT_STANDARD.md）**](./lore/NARRATIVE_CRAFT_STANDARD.md) | 用最新 Multi-Agent 敘事技術打磨劇本；設六維 100 分量表與 **`[Upgrade Challenge]` 品質覆寫機制**，寫得不夠好就會被更強版本演進替換！ |
 | [**🎨 全塔統一 3D 美術風格與寫實 PBR 聖經（ART_DIRECTION_BIBLE.md）**](./ART_DIRECTION_BIBLE.md) | 鎖死「日系半寫實電影級 3D（環境 100% 寫實 PBR × 角色日系半寫實）」、1m 統一尺規與 AI 3D 畫風鎖定詞，杜絕百層畫風割裂 |
 | [**🛠️ 2026–2027 頂級 Web 3D 技術與特效手冊（TECH_STACK_AND_ENGINE_MANUAL.md）**](./TECH_STACK_AND_ENGINE_MANUAL.md) | 給開源開發者與 AI 代理的實戰聖經：Three.js WebGPU + TSL + Rapier3D、第 41 層電影級 Contact AO 接觸陰影、100 層單殼串流與全服共用 LINK START 登入模組 |
+| [**🏆 攻略級完工頂級遊戲開發驗收標準（AINCRAD_GOLD_STANDARD.md）**](./AINCRAD_GOLD_STANDARD.md) | 五階精雕段位制度（禁止以文檔冒充遊戲完工）＋ **`🟢 攻略級完工` 八大頂級工程鐵律**（真實物理零穿模、電影級 PBR 光影、空間聲景、真人骨骼動作、無魔法動作 Boss 戰、60 FPS＋雙人實機通關簽核） |
 
 ---
 

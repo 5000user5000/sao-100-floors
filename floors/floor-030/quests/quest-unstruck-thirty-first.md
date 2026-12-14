@@ -32,3 +32,18 @@ human_curator: "@roblox01011"
 ## 4. 旗標與獎勵
 - `flag_f030_bell_ledger_to_f031: true`；`flag_f030_blank_toll_preserved: true`（分支 A／B）。
 - 獎勵：2,000 Col、雨鐘名冊抄本、回報鈴繩。無戰鬥越階獎勵。
+
+## 5. 深化 v2：flag_rules 狀態機（本計畫原創，引擎可載入）
+
+```yaml
+flag_rules:
+  quest_id: "quest-f030-unstruck-thirty-first"
+  states: [available, active, branch_chosen, completed, failed_soft]
+  transitions:
+    - {from: available, to: active, on: accept}
+    - {from: active, to: branch_chosen, on: choose_branch}
+    - {from: branch_chosen, to: completed, on: report_back, set_flags: ["flag_f030_bell_ledger_to_f031", "flag_f030_blank_toll_preserved"]}
+    - {from: active, to: failed_soft, on: abandon, note: "可重新接取，不鎖旗標"}
+  idempotent: true
+  cross_floor: "僅讀寫 flag_f029_*/flag_f030_*，不定義相鄰層"
+```

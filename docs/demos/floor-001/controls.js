@@ -92,6 +92,7 @@ export function chime(audio, kind) {
   const ctx = audio.ctx;
   if (!ctx || ctx.state !== 'running') return;
   const notes = {
+    note0:[587,880,1175], note1:[740,1109,1480], note2:[1175,880,587,1175],
     open:[660,990,1320], back:[880,660], select:[1046], confirm:[784,1175],
     alert:[740,554], discover:[587,880,1175,1479]
   };

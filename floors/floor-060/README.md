@@ -1,7 +1,7 @@
 ---
 floor: 60
-name_zh: "第 060 層：築夢之層"
-name_en: "Floor 60: The Dream-Building Floor"
+name_zh: "第 060 層：築夢之城"
+name_en: "Floor 60: The City of Dreams"
 status: "draft"
 floor_keeper: "@rg147258"
 canon_anchor: false
@@ -11,7 +11,7 @@ biome: "建造前線 / 半成品城鎮與工地"
 ai_assisted: true
 ai_role: "小琉璃協助整理設定與文件，樓主為營造現場工程師，工法內容經樓主確認"
 ---
-# 第 060 層：築夢之層（Floor 60）
+# 第 060 層：築夢之城（Floor 60）
 > 踏出轉移門，眼前不是完成的城鎮，而是吊車、鷹架與一棟棟正在長高的房子——這一層的城，還在蓋。
 ## 1. 空間結構與地圖拓撲
 - **轉移門主城**：築夢鎮（半成品主城，施工區與生活區並存）

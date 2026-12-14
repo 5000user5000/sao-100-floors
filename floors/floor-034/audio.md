@@ -15,11 +15,11 @@ human_curator: "@jacky013579"
 全層的聲音母題是**哨號動機：上行五度＋下行三度（D–A–F#）**。城鎮主題以法國號原樣呈現；Boss Phase 1 變形為 D–A–Ab 的警告句——玩家在鎮上聽了一整週的聲音，在巢穴裡變了調。需區分兩層：哨塔整點號角是世界內音效（diegetic，見 `environment.yaml` 的 `soundscape_layers.midground_events`），配樂只是引用同一動機，實作時不要疊兩次；整點號角的音量經距離衰減，不會誤觸獸群，驅獸哨是近距離道具，兩者不混淆。
 
 ## 1. 主城主題曲（Town Theme）《哨站鎮的早晨》
-- **場景錨點**：清晨競標所開門前，獵人在旅店門口檢查弓弦的那十分鐘。
+- **場景錨點**：清晨競標所開門前，獵人在旅店門口檢查投擲刃與獵照皮牌的那十分鐘。
 - **BPM / 拍號 / 調性**：92 BPM · 6/8 拍 · D 大調
 - **主奏樂器**：木吉他、英國管、大提琴鋪底、輕手鼓；法國號以哨號動機（D–A–F#）短句點綴
 - **結構與循環點（Loop）**：0:00–1:36 無縫循環
-- **AI / 編曲參考 Prompt**：`Pre-dawn hunting lodge town theme, acoustic guitar, english horn, gentle cello pad, soft frame drum, bowstrings being checked, distant french horn call motif D-A-F#, loopable, 92 BPM, 6/8 time, D major`
+- **AI / 編曲參考 Prompt**：`Pre-dawn hunting lodge town theme, acoustic guitar, english horn, gentle cello pad, soft frame drum, throwing blades and hunting licenses being checked, distant french horn call motif D-A-F#, loopable, 92 BPM, 6/8 time, D major`
 
 ## 2. 野外與迷宮氛圍（Field & Labyrinth）
 - **野外動態變奏（與生態狀態機連動）**：音樂層數依所在區族群分帶切換，規格見 `environment.yaml` 的 `sensory_details.soundscape_by_band`（繁盛 3 層／穩定 2 層／枯竭 1 層／崩落 0 層）；跨區移動以 5 秒淡入淡出過渡，只作用於所在區。崩落時音樂層歸零，`soundscape_layers.ambient_bed` 同步移除獸鳴子層，只剩松濤與水聲——玩家聽到的「安靜」是兩層一起抽掉的結果。告示板本來就公開族群指數，所以用耳朵判斷族群狀態是設計意圖，不是情報漏洞。

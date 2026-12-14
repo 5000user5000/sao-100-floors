@@ -1,4 +1,4 @@
-# SAO 100 Floors — Global Shared 3D Asset & PBR Registry
+# SAO 100 Floors — Shared UI, 3D Asset & PBR Registry
 # Machine-readable catalog of all open-source 3D models (.glb), CC0 photogrammetry PBR suites,
 # HDRI environments, and shared Three.js utilities available for Floors 001–100 demos.
 #
@@ -12,6 +12,16 @@ base_pages_url: "https://waterdolphinkiller.github.io/sao-100-floors"
 optimization_pipeline: "gltf-transform (1024px WebP PBR + UV-locked simplify + EXT_meshopt_compression)"
 
 shared_engine_modules:
+  - id: aincrad_system_menu
+    path: "docs/shared/aincrad-ui/menu.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/menu.js"
+    demo_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/"
+    stylesheet: "docs/shared/aincrad-ui/menu.css"
+    documentation: "docs/shared/aincrad-ui/README.md"
+    preview_image: "assets/aincrad-ui.jpg"
+    download_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/aincrad-ui.zip"
+    license: "MIT"
+    description: "Native dialog navigation and settings controls. Include the adjacent menu.css and connect your own floor state, renderer, persistence and audio."
   - id: shared_link_start_login
     path: "docs/shared/link-start-login.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-login.js"

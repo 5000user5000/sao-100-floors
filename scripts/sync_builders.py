@@ -92,12 +92,38 @@ def add_pr_authors(by_handle: dict[str, dict], authors: list[str]) -> None:
         }
 
 
+def demo_craft_bonus(floor_num: int) -> tuple[int, str | None, int]:
+    """Compute merit-based craft bonus from real playable code in docs/demos/floor-XXX/."""
+    demo_dir = ROOT / "docs" / "demos" / f"floor-{floor_num:03d}"
+    if not demo_dir.is_dir():
+        return 0, None, 0
+    code_lines = 0
+    for f in demo_dir.rglob("*"):
+        if f.is_file() and f.suffix.lower() in (".html", ".js", ".css"):
+            try:
+                code_lines += len(f.read_text(encoding="utf-8", errors="ignore").splitlines())
+            except OSError:
+                pass
+    if code_lines >= 4000:
+        return 8, "3D World Architect", 95
+    if code_lines >= 600:
+        return 4, "3D Forge Crafter", 82
+    if code_lines >= 120:
+        return 2, "Interactive Prototype Crafter", 68
+    return 0, None, 0
+
+
 def main() -> int:
     existing: list[dict] = []
     if BUILDERS_FILE.exists():
         existing = json.loads(BUILDERS_FILE.read_text(encoding="utf-8"))
 
     by_handle: dict[str, dict] = {b["handle"].lower(): b for b in existing}
+    # Recompute active floor ownership cleanly from current floor README frontmatter
+    # (so released/reassigned floors never leave stale inflated counts).
+    active_floors: dict[str, set[int]] = {}
+    complete_floors: dict[str, set[int]] = {}
+    module_bonus_by_handle: dict[str, int] = {}
 
     # Scan all floor packages for keepers & curators
     if FLOORS_DIR.exists():
@@ -122,6 +148,12 @@ def main() -> int:
             status = fm.get("status", "draft").lower()
 
             key = handle.lower()
+            active_floors.setdefault(key, set()).add(floor_num)
+            if "complete" in status:
+                complete_floors.setdefault(key, set()).add(floor_num)
+            mod_score = int(has_boss) + int(has_env) + int(has_audio)
+            module_bonus_by_handle[key] = max(module_bonus_by_handle.get(key, 0), mod_score)
+
             if key not in by_handle:
                 titles = ["Beater", f"Floor {floor_num:03d} Keeper"]
                 if has_audio:
@@ -129,7 +161,7 @@ def main() -> int:
                 by_handle[key] = {
                     "handle": handle,
                     "display_name": handle,
-                    "level": 3 + int(has_boss) + int(has_env) + int(has_audio),
+                    "level": 3 + mod_score,
                     "exp_percent": 65,
                     "titles": titles,
                     "floors": [floor_num],
@@ -143,16 +175,44 @@ def main() -> int:
                     },
                     "quote": f"第 {floor_num} 層開拓層主 — 共同築起鋼鐵之城。",
                 }
-            else:
-                rec = by_handle[key]
-                floors = set(rec.get("floors", []))
-                floors.add(floor_num)
-                rec["floors"] = sorted(floors)
-                if "complete" in status:
-                    las = set(rec.get("la_bonuses", []))
-                    las.add(floor_num)
-                    rec["la_bonuses"] = sorted(las)
-                rec["level"] = max(int(rec.get("level", 1)), 2 + len(floors) * 3)
+
+    # Apply merit-based Level & Titles (caps draft-floor XP at 3 floors; rewards real 3D craft & completion)
+    for key, rec in by_handle.items():
+        if key == "waterdolphinkiller":
+            rec["floors"] = sorted(active_floors.get(key, {1}))
+            rec["level"] = max(15, int(rec.get("level", 15)))
+            continue
+        fls = sorted(active_floors.get(key, set()))
+        las = sorted(complete_floors.get(key, set()))
+        rec["floors"] = fls
+        rec["la_bonuses"] = las
+        if not fls:
+            rec["level"] = max(3, min(int(rec.get("level", 3)), 6))
+            continue
+
+        # Cap credit from incomplete draft/review floors to 3 max (prevents draft-spam level inflation)
+        incomplete_cnt = max(0, len(fls) - len(las))
+        capped_incomplete = min(incomplete_cnt, 3)
+        best_demo_lv = 0
+        best_demo_title = None
+        best_code_stat = int(rec.get("stats", {}).get("code", 35))
+        for fn in fls:
+            dlv, dtitle, dcode = demo_craft_bonus(fn)
+            if dlv > best_demo_lv:
+                best_demo_lv = dlv
+                best_demo_title = dtitle
+            if dcode > best_code_stat:
+                best_code_stat = dcode
+
+        if "stats" in rec:
+            rec["stats"]["code"] = best_code_stat
+        if best_demo_title and best_demo_title not in rec.get("titles", []):
+            rec.setdefault("titles", []).append(best_demo_title)
+
+        mod_bonus = module_bonus_by_handle.get(key, 1)
+        # Merit formula: base 2 + module completeness (0..3) + capped active floors (2 each, max 6)
+        #                + completed LA floors (3 each) + best playable 3D craft bonus (0/2/4/8)
+        rec["level"] = 2 + mod_bonus + (capped_incomplete * 2) + (len(las) * 3) + best_demo_lv
 
     # Every merged PR author (code, docs, translations, quests ... not only floor keepers) gets a card.
     # The Pages workflow passes ALL merged PR authors in first-merge order, so earlier contributors are

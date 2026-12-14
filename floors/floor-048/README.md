@@ -3,7 +3,8 @@ floor: 48
 name_zh: "第 48 層：琳達斯——水車與工匠之街"
 name_en: "Floor 48: Lindarth, Town of Waterwheels and Artisans"
 status: "review"
-floor_keeper: "@roblox01011"
+floor_keeper: "community-open"
+pioneer_draft: "@roblox01011"
 canon_anchor: true
 diameter_km: 5.3
 recommended_level: "62-66"

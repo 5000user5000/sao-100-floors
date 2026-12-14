@@ -37,3 +37,18 @@ persona:
     afternoon: "接待玩家與隊伍回報"
     evening: "整理未回報名單並等待回報鐘"
 ```
+
+## 5. 深化 v2：package_stack 與知識三級（本計畫原創）
+
+```yaml
+package_stack:
+  base: "sao_npc_base_v2"
+  role_package: "rain_merchant"
+  floor_package: "floor_030_tricampana"
+  persona_package: "char-f030-rain_merchant"
+knowledge_tiers:
+  knows_well: ["雨具行情與雲帆商隊路線"]
+  heard_of: ["各層商隊傳聞與天氣（傳聞延遲 1-3 日，confidence 上限 0.6）"]
+  unaware: ["未驗證捷徑、他人隊伍未回報名單"]
+rumor_policy: {delay_days: [1, 3], confidence_cap: 0.6, never_invent_canon: true}
+```

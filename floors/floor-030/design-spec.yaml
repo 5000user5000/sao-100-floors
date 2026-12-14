@@ -2,7 +2,7 @@
 # 原作未描寫第 30 層；十倍數 Boss 次強為通則錨點；本檔數值皆【本計畫原創】校準值。
 floor: 30
 spec_id: "design-spec-floor-030"
-version: "1.1-engine"
+version: "2.0-deepening"
 human_curator: "@roblox01011"
 ai_assisted: true
 ai_role: "AI 依聖經與 progression-curve 做 Tier 2 深化與數值校準，經層主審校"
@@ -53,3 +53,4 @@ tech:
   asset_generation: "Tripo3D (original concept assistance only)"
   draw_calls_budget: {town: 180, field: 240, boss_room: 120}
 sword_skills_ref: "sword-skills.json"
+modules: {story_quests: true, npc_persona: true, boss: true, sword_skills: true, map_space: true, sensory_environment: true, music_soundscape: true, playable_demo: "docs/demos/floor-030"}

@@ -32,3 +32,18 @@ human_curator: "@roblox01011"
 ## 4. 旗標與獎勵
 - `flag_f029_unfinished_route_to_f030: true`；`flag_f030_token_registered: true`。
 - 獎勵：2,500 Col（專案寫法；原作貨幣名 Cor）、雨具修理券、回報鈴繩。不越階裝備。
+
+## 5. 深化 v2：flag_rules 狀態機（本計畫原創，引擎可載入）
+
+```yaml
+flag_rules:
+  quest_id: "quest-f030-unfinished-route-token"
+  states: [available, active, branch_chosen, completed, failed_soft]
+  transitions:
+    - {from: available, to: active, on: accept}
+    - {from: active, to: branch_chosen, on: choose_branch}
+    - {from: branch_chosen, to: completed, on: report_back, set_flags: ["flag_f029_unfinished_route_to_f030", "flag_f030_token_registered"]}
+    - {from: active, to: failed_soft, on: abandon, note: "可重新接取，不鎖旗標"}
+  idempotent: true
+  cross_floor: "僅讀寫 flag_f029_*/flag_f030_*，不定義相鄰層"
+```
