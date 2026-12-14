@@ -4,6 +4,8 @@
 
 > **「必須是真的飛上去的鋼鐵之城。」**
 > —— 在真正的全感官潛行與環境模擬硬體誕生之前，先用全球玩家與 AI 的力量，把艾恩葛朗特 100 層的靈魂與血肉完整建造出來。
+>
+> 🌱 **Powered by [`The Seed`](https://github.com/waterdolphinkiller/the-seed)** — 本倉庫為基於純淨開源虛擬世界引擎 **The Seed** 運行的 **001 號社群同人世界實例（World-Pack #001）**；底層引擎、跨世界角色轉移協議（Seed Nexus）與 Web3D 載入器皆已獨立解耦開源於 [`waterdolphinkiller/the-seed`](https://github.com/waterdolphinkiller/the-seed)。
 
 **繁體中文** | [English](./README.en.md) | [🇯🇵 日本語](./README.ja.md) | [🏰 100 層互動點亮塔圖](https://waterdolphinkiller.github.io/sao-100-floors/) | [🎮 第 1 層 3D 實機世界](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [🗺️ 完整遊戲架構總圖](./ARCHITECTURE.md) | [開發計畫](./ROADMAP.md) | [100 層總表](./floors/INDEX.md) | [🏅 榮譽與狀態卡](./docs/REWARDS.md) | [⚖️ 設定裁決規則](./lore/CONFLICT_AND_EDIT_POLICY.md)
 

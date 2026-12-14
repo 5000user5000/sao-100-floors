@@ -4,6 +4,8 @@
 
 > **「本当に空へ浮かぶ、鋼鉄の城でなければならない。」**
 > —— 真のフルダイブ五感没入ハードウェアと物理環境シミュレーターが誕生するその日までに、世界中のプレイヤーと AI の力を結集し、浮遊城《アインクラッド》全 100 層の魂と設計図をすべて創り上げる非営利オープンソース企画です。
+>
+> 🌱 **Powered by [`The Seed`](https://github.com/waterdolphinkiller/the-seed)** — 本リポジトリは、純粋なオープンソース仮想世界コアエンジン [`waterdolphinkiller/the-seed`](https://github.com/waterdolphinkiller/the-seed)（自律カーネル・クロスワールド移行プロトコル Seed Nexus・Web3D ランタイム）上で稼働する **コミュニティ世界パック #001** です。
 
 [繁體中文](./README.md) | [English](./README.en.md) | **🇯🇵 日本語** | [🏰 100層インタラクティブ観測塔](https://waterdolphinkiller.github.io/sao-100-floors/) | [🎮 第1層《はじまりの街》3D実機デモ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [⚔️ イルファング 3Dボス戦](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/boss.html) | [🌬️ 第80層 3Dグレーボックス](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)
 
