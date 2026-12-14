@@ -12,6 +12,7 @@ import {
 import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS } from './world.js';
 import { createPacks } from './wolves.js';
 import { createCombatFx } from './combat.js';
+import { buildScenery } from './scenery.js';
 import { createMenu } from './menu.js';
 // 技能清單／快捷欄：第 1 層共用模組（與 town-ui.js 相同 URL，才是同一份模組實例）
 import { mountBar, lessons, readSlot, highlight } from '../floor-001/palette.js?v=1';
@@ -62,7 +63,16 @@ new RGBELoader().load(SHARED.skyHdr, (hdr) => {
 });
 
 const world = buildWorld(scene, { pbrBase: SHARED.pbrBase, maxAniso: renderer.capabilities.getMaxAnisotropy() });
+const scenery = buildScenery(scene);
 const packs = createPacks(scene, { heightAt });
+
+// ---------------- 視角：步行（第三人稱跟隨）／鳥瞰（觀測，時間暫停） ----------------
+const SPOTS = {
+  camp: { name: '遺跡哨', pos: CAMP, yaw: 0.5 },
+  plain: { name: '狼之原', pos: [12, 18], yaw: 2.4 },
+  arch: { name: '石拱門', pos: GOAL, yaw: -0.4 }
+};
+const view = { mode: 'walk', fx: 0, fz: 0, yaw: 0.6, pitch: 0.95, dist: 120, spot: null };
 
 // ---------------- 玩家（共用 player_swordsman.glb ＋ 11 骨程序化綁骨） ----------------
 const player = {
@@ -131,6 +141,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') toggleMute();
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
+  if (e.code === 'KeyO') { setView(view.mode === 'bird' ? 'walk' : 'bird'); return; }
   if (e.code === 'KeyK' || e.code === 'KeyJ' || e.code === 'KeyI') {
     e.preventDefault(); keys.clear();
     menu.show({ KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile' }[e.code]);
@@ -161,8 +172,13 @@ canvas.addEventListener('pointermove', (e) => {
     touchMove.x = Math.max(-1, Math.min(1, (e.clientX - touchMove.ox) / 60));
     touchMove.y = Math.max(-1, Math.min(1, (e.clientY - touchMove.oy) / 60));
   } else if (e.pointerId === dragId) {
-    cam.yaw -= (e.clientX - lastX) * 0.006;
-    cam.pitch = Math.max(0.05, Math.min(1.2, cam.pitch + (e.clientY - lastY) * 0.004));
+    if (view.mode === 'bird') {
+      view.yaw -= (e.clientX - lastX) * 0.006;
+      view.pitch = Math.max(0.45, Math.min(1.45, view.pitch + (e.clientY - lastY) * 0.004));
+    } else {
+      cam.yaw -= (e.clientX - lastX) * 0.006;
+      cam.pitch = Math.max(0.05, Math.min(1.2, cam.pitch + (e.clientY - lastY) * 0.004));
+    }
     lastX = e.clientX; lastY = e.clientY;
   }
 });
@@ -174,7 +190,11 @@ canvas.addEventListener('pointerup', (e) => {
   endPointer(e);
 });
 canvas.addEventListener('pointercancel', endPointer);
-canvas.addEventListener('wheel', (e) => { cam.dist = Math.max(3.5, Math.min(16, cam.dist + e.deltaY * 0.01)); e.preventDefault(); }, { passive: false });
+canvas.addEventListener('wheel', (e) => {
+  if (view.mode === 'bird') view.dist = Math.max(35, Math.min(240, view.dist + e.deltaY * 0.12));
+  else cam.dist = Math.max(3.5, Math.min(16, cam.dist + e.deltaY * 0.01));
+  e.preventDefault();
+}, { passive: false });
 
 // ---------------- 聲景（WebAudio 程序合成，無音檔） ----------------
 const audio = { ctx: null, muted: false };
@@ -362,7 +382,7 @@ const skillDef = (key) => CHOSEN.skills[key];
 /** key: 'basic'（左鍵）或 0/1/2（palette.js 的技能 id）。 */
 function startAttack(key) {
   const def = skillDef(key);
-  if (!def || !player.active || S.won || S.blocked || player.stun > 0 || P.hurt > 0.3 || !player.rig) return;
+  if (!def || !player.active || S.won || S.blocked || view.mode !== 'walk' || player.stun > 0 || P.hurt > 0.3 || !player.rig) return;
   if (P.atk) { if (key === 'basic' || P.atk.t / P.atk.def.dur < 0.7) return; } // 普通斬不打斷；技能可在收招時接
   if (P.cds[key] > 0) { if (key !== 'basic') toast(`${def.name}冷卻中（${P.cds[key].toFixed(1)} 秒）`); return; }
   // 軟鎖定：前方 120° 內最近的狼，轉身面向牠
@@ -391,7 +411,8 @@ function updateCombat(dt) {
     if (!a.slashed && prog >= 0.18) {
       a.slashed = true;
       fx.slash({ x: player.x, y: heightAt(player.x, player.z) + 1.15, z: player.z, heading: player.heading,
-        roll: -a.def.roll, arcDeg: a.def.arcDeg, range: a.def.range, dur: a.def.dur * 0.75, tint: a.tint });
+        roll: -a.def.roll, arcDeg: a.key === 2 ? 140 : a.def.arcDeg, range: a.def.range, // 垂直斬：視覺弧從頭頂劈到地面，判定仍是 55°
+        dur: a.def.dur * 0.75, tint: a.tint });
       whoosh(a.key === 'basic' ? 1 : 0.8, a.key === 'basic' ? 0.2 : 0.32);
     }
     if (!a.hit && prog >= 0.45) {
@@ -521,6 +542,33 @@ function updateLightning(dt) {
   }
 }
 
+// 三招各自的揮劍動作：在共用骨架的 updatePose 之後覆寫右臂／脊椎（不改共用模組）
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const lerp = THREE.MathUtils.lerp;
+function skillPose(bones, key, p) {
+  const { hips, spine, leftArm: lArm, leftForeArm: lFore, rightArm: rArm, rightForeArm: rFore } = bones;
+  if (!hips || !spine || !rArm) return;
+  const w = ease(p / 0.25) * (1 - ease((p - 0.72) / 0.28));   // 進入與收招的混合權重
+  const s = ease((p - 0.25) / 0.33);                         // 0 蓄力 → 1 揮完
+  const set = (o, ax, v) => { o.rotation[ax] = lerp(o.rotation[ax], v, w); };
+  if (key === 0) {        // 水平斬：手臂平舉，由右後方橫掃到左前方，身體大幅扭轉
+    set(rArm, 'x', -1.5); set(rArm, 'y', lerp(1.15, -1.1, s)); set(rArm, 'z', 0.15);
+    set(rFore, 'x', -0.12);
+    set(spine, 'y', lerp(0.75, -0.85, s));
+    set(lArm, 'x', -0.55); set(lArm, 'y', lerp(-0.3, 0.5, s));
+  } else if (key === 1) { // 斜斬：從右肩上方斜劈到左腰
+    set(rArm, 'x', lerp(-2.7, -0.45, s)); set(rArm, 'y', lerp(-0.45, 0.85, s)); set(rArm, 'z', lerp(0.55, -0.15, s));
+    set(rFore, 'x', lerp(-0.7, -0.1, s));
+    set(spine, 'y', lerp(0.55, -0.6, s)); set(spine, 'x', lerp(-0.08, 0.22, s));
+  } else if (key === 2) { // 垂直斬：雙手高舉過頭，直劈到地，身體前壓、重心下沉
+    set(rArm, 'x', lerp(-3.0, -0.3, s)); set(rArm, 'y', 0.25); set(rArm, 'z', 0.1);
+    set(rFore, 'x', lerp(-0.5, -0.05, s));
+    set(lArm, 'x', lerp(-2.8, -0.5, s)); set(lArm, 'y', -0.45); set(lFore, 'x', lerp(-0.6, -0.2, s));
+    set(spine, 'x', lerp(-0.18, 0.42, s)); set(spine, 'y', 0);
+    hips.position.y -= 0.07 * s * w;
+  }
+}
+
 function updatePlayer(dt) {
   let ix = 0, iz = 0;
   if (player.active && player.stun <= 0 && !S.won && !S.blocked) {
@@ -578,6 +626,7 @@ function updatePlayer(dt) {
       attackType: a ? (a.key === 'basic' ? 'attack' : 'skill') : 'none',
       attackProg: a ? Math.min(1, a.t / a.def.dur) : 0
     });
+    if (a && a.key !== 'basic' && player.rig.bones) skillPose(player.rig.bones, a.key, Math.min(1, a.t / a.def.dur));
   }
   if (player.stun > 0) player.group.rotation.z = Math.sin(player.stun * 20) * 0.08; else player.group.rotation.z = 0;
 }
@@ -716,7 +765,49 @@ function updateHUD() {
 // ---------------- 相機與光影 ----------------
 const tmpV = new THREE.Vector3();
 const bgColor = new THREE.Color();
+function setView(mode, spot = null) {
+  view.mode = mode;
+  view.spot = spot;
+  if (mode === 'bird') {
+    const at = spot ? SPOTS[spot].pos : [player.x, player.z];
+    view.fx = at[0]; view.fz = at[1];
+    view.yaw = spot ? SPOTS[spot].yaw : cam.yaw;
+    if (!spot) view.dist = 120;
+    keys.clear(); P.atk = null; highlight(null);
+  }
+  $('vWalk').classList.toggle('on', mode === 'walk');
+  $('vBird').classList.toggle('on', mode === 'bird' && !spot);
+  document.querySelectorAll('[data-spot]').forEach((b) => b.classList.toggle('on', b.dataset.spot === spot));
+  $('birdNote').hidden = mode !== 'bird';
+  document.body.classList.toggle('bird', mode === 'bird');
+}
+$('vWalk').onclick = () => setView('walk');
+$('vBird').onclick = () => setView('bird');
+document.querySelectorAll('[data-spot]').forEach((b) => { b.onclick = () => { setView('bird', b.dataset.spot); view.dist = b.dataset.spot === 'plain' ? 150 : 70; }; });
+
+function updateBirdCamera(dt) {
+  // WASD 平移觀測點（以畫面方向為準）
+  let ix = 0, iz = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
+  if (ix || iz) {
+    const sp = view.dist * 0.9 * dt;
+    const fX = -Math.sin(view.yaw), fZ = -Math.cos(view.yaw);
+    view.fx = Math.max(-MAP_HALF, Math.min(MAP_HALF, view.fx + (fX * iz - fZ * ix) * sp));
+    view.fz = Math.max(-MAP_HALF, Math.min(MAP_HALF, view.fz + (fZ * iz + fX * ix) * sp));
+    if (view.spot) { view.spot = null; document.querySelectorAll('[data-spot]').forEach((b) => b.classList.remove('on')); }
+  }
+  const fy = heightAt(view.fx, view.fz);
+  tmpV.set(view.fx + Math.sin(view.yaw) * Math.cos(view.pitch) * view.dist,
+    fy + Math.sin(view.pitch) * view.dist,
+    view.fz + Math.cos(view.yaw) * Math.cos(view.pitch) * view.dist);
+  camera.position.lerp(tmpV, Math.min(1, dt * 4));
+  camera.lookAt(view.fx, fy, view.fz);
+}
 function updateCamera(dt) {
+  if (view.mode === 'bird') return updateBirdCamera(dt);
   const py = heightAt(player.x, player.z) + 1.5;
   const cx = player.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
   const cz = player.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
@@ -728,19 +819,34 @@ function updateCamera(dt) {
   if (S.shake > 0) { S.shake -= dt; camera.position.x += (Math.random() - 0.5) * S.shake; camera.position.y += (Math.random() - 0.5) * S.shake; }
   camera.lookAt(player.x, py, player.z);
 }
+function stormBuild() {
+  // 0..1：雨前 90 秒預警期間雲層逐步壓下
+  if (S.stormPhase === 'warning') return Math.max(0, Math.min(1, 1 - S.stormUntil / DESIGN.stormWarningLeadS));
+  return S.stormPhase === 'storm' ? 1 : 0;
+}
 function updateLighting(dt) {
-  const k = S.stormAmt;
-  scene.fog.color.copy(CLEAR_FOG).lerp(STORM_FOG, k);
+  const k = S.stormAmt, kb = Math.max(k, stormBuild() * 0.45);   // 預警期間先暗一半
+  scene.fog.color.copy(CLEAR_FOG).lerp(STORM_FOG, kb);
   scene.fog.near = THREE.MathUtils.lerp(80, 2, k);
   scene.fog.far = THREE.MathUtils.lerp(380, DESIGN.stormVisibilityM, k);
+  if (view.mode === 'bird') { scene.fog.near = Math.max(scene.fog.near, view.dist * 0.6); scene.fog.far = Math.max(scene.fog.far, view.dist + 160); }
+  // 調色：暴風雨降飽和、壓暗、提對比（CSS filter 作用在畫布上，不改共用管線）
+  const grade = `saturate(${(1 - 0.38 * kb).toFixed(3)}) brightness(${(1 - 0.22 * kb).toFixed(3)}) contrast(${(1 + 0.1 * kb).toFixed(3)})`;
+  if (canvas.style.filter !== grade) canvas.style.filter = grade;
   if (skyTex && k < 0.5) { scene.background = skyTex; scene.backgroundIntensity = 1 - k * 1.4; }
   else { bgColor.copy(scene.fog.color); scene.background = bgColor; }
   sun.color.copy(NOON).lerp(STORM_LIGHT, k);
-  sun.intensity = THREE.MathUtils.lerp(2.3, 0.3, k);
-  hemi.intensity = THREE.MathUtils.lerp(0.72, 0.5, k) + S.flash * 4;
+  sun.intensity = THREE.MathUtils.lerp(2.3, 0.3, kb);
+  hemi.intensity = THREE.MathUtils.lerp(0.72, 0.42, kb) + S.flash * 4;
   scene.environmentIntensity = THREE.MathUtils.lerp(0.4, 0.15, k);
-  sun.position.set(player.x + 60, heightAt(player.x, player.z) + 90, player.z + 35);
-  sun.target.position.set(player.x, heightAt(player.x, player.z), player.z);
+  const lx = view.mode === 'bird' ? view.fx : player.x, lz = view.mode === 'bird' ? view.fz : player.z;
+  sun.position.set(lx + 60, heightAt(lx, lz) + 90, lz + 35);
+  sun.target.position.set(lx, heightAt(lx, lz), lz);
+  const sc = view.mode === 'bird' ? Math.min(140, view.dist * 0.8) : 45;
+  if (sun.shadow.camera.right !== sc) {
+    Object.assign(sun.shadow.camera, { left: -sc, right: sc, top: sc, bottom: -sc, far: 220 + sc * 2 });
+    sun.shadow.camera.updateProjectionMatrix();
+  }
   if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 3.2);
   if (audio.ctx) {
     const now = audio.ctx.currentTime;
@@ -756,7 +862,7 @@ let fpsAcc = 0, fpsN = 0;
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   const t = clock.elapsedTime;
-  if (!S.blocked) {                                 // 選單開著時暫停模擬（只繼續渲染）
+  if (!S.blocked && view.mode === 'walk') {        // 選單開著或鳥瞰觀測時暫停模擬（只繼續渲染）
     if (player.active && !S.won) S.runTime += dt;
     S.simT += dt;
     updateWeather(dt);
@@ -772,7 +878,9 @@ function frame() {
     updateObjectives(dt);
     fx.update(dt, { wolves: packs.packs.flatMap((p) => p.wolves), player, now: S.simT });
   }
-  world.update(t, { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position });
+  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash };
+  world.update(t, wctx);
+  scenery.update(t, wctx);
   updateCamera(dt);
   updateLighting(dt);
   if (pipeline) pipeline.render(scene, camera); else renderer.render(scene, camera);
@@ -790,7 +898,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { S, P, player, packs, storms, scene, startAttack, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { S, P, player, packs, storms, scene, startAttack, setView, view, camera, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }

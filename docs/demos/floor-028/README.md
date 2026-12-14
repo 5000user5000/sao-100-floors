@@ -26,6 +26,12 @@ python -m http.server 8028
 > python -c "import http.server as h; h.SimpleHTTPRequestHandler.extensions_map['.js']='text/javascript'; h.test(h.SimpleHTTPRequestHandler, port=8028, bind='127.0.0.1')"
 > ```
 
+在 WSL 裡可以直接用原生 `http.server`（Linux 的 MIME 表正確）：
+
+```bash
+python -m http.server 8028 --bind 127.0.0.1 --directory docs
+```
+
 網址參數：`?nologin` 跳過 LINK START 過場；`?speed=1|10|60` 天氣時鐘倍率；`?t=秒` 天氣時鐘起點。
 
 ## 玩法循環
@@ -43,6 +49,10 @@ python -m http.server 8028
 | 戰鬥 | 左鍵點擊（不拖曳）普通斬；1／2／3 發動水平斬／斜斬／垂直斬（第 1 層共用技能欄，K 開技能頁可改欄位與按鍵）；狼有 HP、被擊退、垂直斬擊倒；死亡碎成多邊形、180／600 秒後在巢穴重生 |
 | 戰鬥的氣味代價 | 戰鬥中 +3/s；每損失 10% 最大 HP +10（HUD 會跳「嗅跡 +10」） |
 | 選單 | 左側圓鈕列（角色／技能／說明／設定）＋面板，照第 1 層 `town-ui.js` 結構重做，樣式直接引用 `../floor-001/interface.css`；技能頁用第 1 層 `practice.js` 的 `createPractice`（同步練習、場景試演＝在原地實際放招） |
+| 視角 | 步行（第三人稱跟隨）／鳥瞰（O 鍵或上方按鈕）；地點列「遺跡哨／狼之原／石拱門」把鳥瞰相機移到該處。鳥瞰只動相機、不動角色，觀測時遊戲時間暫停 |
+| 場景 | 草浪著色器（浪帶順著遊戲內風向推進、浪峰葉尖反白，換風向時幾秒內轉過去）；InstancedMesh 針葉林（樹冠隨風搖）；北側黑岩崖壁＋玄武岩六角柱群；溪水流紋＋溪中石下游白沫 |
+| 暴風雨畫面 | 雨前預警：雲幕從上風處壓下、遠方雨牆從上風 360 m 推進到 40 m、光線先暗一半；暴風雨中：三層圓柱雨幕＋近距雨絲、雲幕全罩、畫面降飽和壓暗（CSS 調色，不改共用管線） |
+| 角色動作 | 共用 `player_swordsman.glb`＋共用骨架；揮劍時劍從背上換到右手；水平斬／斜斬／垂直斬在 `updatePose` 之後各自覆寫右臂與脊椎（橫掃、斜劈、雙手高舉直劈並下沉） |
 | 狼嚎音色 | 狼群在玩家上風 → 清亮；在下風 → 被風壓悶（低通濾波），並依方位左右聲道 |
 
 小地圖上的扇區是**教學輔助**：嗅跡 ≥40 時站進去就會被該群聞到。
@@ -71,6 +81,7 @@ python -m http.server 8028
 | 垂直斬 | 480、3.4 m、55° 直劈、0.7 秒、冷卻 4 秒、擊倒 2 秒 |
 | 爆擊 | 12% 機率 ×1.5；傷害 ±10% 浮動 |
 | 出招 | 揮劍時移速 ×0.35、不轉身；出招瞬間自動轉向前方 120° 內最近的狼 |
+| 鳥瞰 | 觀測時暫停遊戲時間，避免當成無風險偵察；地點列不瞬移角色 |
 | 嗅跡點 | 草地上每 1 m 一點，保留 90 秒 |
 | 出巢潮 | 25 m 內目視即轉為獵殺 |
 | 風向權重 | 北 40%、東北／西北各 15%、東／西各 8%、南 6%、東南／西南各 4% |
@@ -88,15 +99,16 @@ python -m http.server 8028
 | `index.html` | HUD、數值來源面板、說明卡與結算；`<link>` 引用第 1 層 `interface.css` |
 | `main.js` | 渲染、第三人稱操作、戰鬥判定、天氣時鐘、落雷、WebAudio 聲景、小地圖 |
 | `menu.js` | 左側圓鈕列＋面板選單與確認框（照第 1 層 `town-ui.js` 重做），技能頁用 `createPractice` |
+| `scenery.js` | 黑岩崖壁、玄武岩柱（InstancedMesh）、針葉林（InstancedMesh＋風搖）、溪中石與白沫、暴風雲幕與雨幕（ShaderMaterial） |
 | `combat.js` | 劍光弧（ShaderMaterial）、多邊形碎裂粒子（InstancedMesh）、傷害數字、狼的 HP 條 |
 | `scent-rules.js` | 純邏輯（無 DOM／Three.js），`DESIGN` 與 `CHOSEN` 兩組數值分開 |
-| `world.js` | 地形（三種地面）、碎石、溪水著色器、隨風擺動的草、遺跡、營地、旗面、雨 |
+| `world.js` | 地形（三種地面）、碎石、溪水著色器、草浪著色器、遺跡、營地、旗面、雨絲、落雷 |
 | `wolves.js` | 程序化四足血狼／首領模型（車削軀幹＋雙節四肢＋尾巴，非球體／膠囊）、狼群 AI、HP／擊退／擊倒／撲咬／重生 |
 
 共用資產全部以相對路徑引用，未複製進本資料夾：`../floor-001/aincrad-lighting.js`（`pipeline.render(scene, camera)`）、`../floor-001/glb-rig-loader.js`＋`player_swordsman.glb`＋`weapon_straight_sword.glb`、`../floor-001/textures/pbr/castle_stone_*` 與 `aincrad_sky_1k.hdr`、`../../shared/link-start-login.js`、`../floor-001/practice.js`（`createPractice`）、`../floor-001/palette.js`（技能清單與快捷欄；與第 1 層共用 `localStorage` 的欄位與按鍵設定）、`../floor-001/interface.css`。本資料夾沒有任何圖片或模型檔。
 
 ## 驗證紀錄
 
-在 Windows 10、Chrome（ANGLE D3D11、WebGL2）實機開啟並跑完整流程（草地／奔跑／溪水、40 循跡與 20 秒失跡、70 合流、雨前預警、暴風雨歸零、落雷、出巢潮、通關）：Console 零錯誤、`gl.getError()` 為 0、無失敗請求，約 170 fps。第二版另測：左鍵普通斬、1／2／3 三招、擊退與垂直斬擊倒、擊殺碎裂、被咬失血 +10 嗅跡、戰鬥中 +3/s、K 開技能頁、角色頁、Esc 關閉、HP 歸零回遺跡哨，同樣零錯誤。
+在 Windows 10、Chrome（ANGLE D3D11、WebGL2）實機開啟並跑完整流程（草地／奔跑／溪水、40 循跡與 20 秒失跡、70 合流、雨前預警、暴風雨歸零、落雷、出巢潮、通關）：Console 零錯誤、`gl.getError()` 為 0、無失敗請求，約 170 fps。第二版另測：左鍵普通斬、1／2／3 三招、擊退與垂直斬擊倒、擊殺碎裂、被咬失血 +10 嗅跡、戰鬥中 +3/s、K 開技能頁、角色頁、Esc 關閉、HP 歸零回遺跡哨，同樣零錯誤。第三版另測：步行／鳥瞰切換與三個地點、鳥瞰時暫停、雨前雨牆推進、暴風雨雨幕與調色、三招揮劍姿勢，同樣零錯誤、約 165 fps。
 
 唯一的 Console **警告**是 `warning X3595: gradient instruction used in a loop…`：只建立共用的 `aincrad-lighting.js` 管線、渲染一個方塊也會出現，來自 Windows D3D 編譯該共用著色器的迴圈，不是本樓層程式；依紅線不複製、不改共用模組。

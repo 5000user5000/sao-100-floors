@@ -26,7 +26,7 @@ export const OUTCROPS = [
 ];
 
 // ---------- 幾何工具 ----------
-function distToPolyline(x, z, pts) {
+export function distToPolyline(x, z, pts) {
   let best = Infinity, bestT = 0, bestI = 0;
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
@@ -199,7 +199,10 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
         .replace('#include <dithering_fragment>', `#include <dithering_fragment>
           float edge = smoothstep(0.42, 0.5, abs(vFlowUv.x - 0.5));
           float foam = smoothstep(0.93, 1.0, sin(fu.y * 1.7 + sin(fu.x * 6.0) * 1.5) * 0.5 + 0.5) * 0.08;
-          gl_FragColor.rgb += vec3(0.85, 0.92, 0.95) * (foam + edge * 0.10);`);
+          float lanes = sin(vFlowUv.x * 38.0 + sin(fu.y * 0.7 + vFlowUv.x * 5.0) * 2.6) * 0.5 + 0.5;
+          float pulse = sin(fu.y * 2.6 - uTime * 2.2 + vFlowUv.x * 9.0) * 0.5 + 0.5;
+          float streak = smoothstep(0.82, 1.0, lanes) * pulse * (1.0 - edge);
+          gl_FragColor.rgb += vec3(0.85, 0.92, 0.95) * (foam + edge * 0.10 + streak * 0.09);`);
     };
     const water = new THREE.Mesh(g, mat);
     water.receiveShadow = true;
@@ -214,8 +217,11 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     });
   }
 
-  // --- 草（InstancedMesh，頂點著色器隨風向擺動） ---
-  const grassUniforms = { uTime: { value: 0 }, uWind: { value: new THREE.Vector2(0, 1) }, uAmp: { value: 0.22 } };
+  // --- 草（InstancedMesh；草浪著色器：順著遊戲內風向一波波推進，浪峰的葉尖反白） ---
+  const grassUniforms = {
+    uTime: { value: 0 }, uWind: { value: new THREE.Vector2(0, 1) }, uAmp: { value: 0.22 },
+    uWavePhase: { value: 0 }, uSheen: { value: new THREE.Color(0xdfe6c8) }, uStorm: { value: 0 }
+  };
   {
     const blade = [];
     const BH = 0.72;
@@ -241,7 +247,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, grassUniforms);
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec2 uWind;\nuniform float uAmp;\nvarying float vTip;')
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec2 uWind;\nuniform float uAmp;\nuniform float uWavePhase;\nvarying float vTip;\nvarying float vWave;')
         .replace('#include <project_vertex>', `
           vec4 mvPosition = vec4( transformed, 1.0 );
           #ifdef USE_INSTANCING
@@ -249,15 +255,23 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
           #endif
           float hh = clamp(position.y / 0.72, 0.0, 1.0);
           vTip = hh;
-          float ph = uTime * 2.4 + mvPosition.x * 0.23 + mvPosition.z * 0.19;
-          float gust = 0.55 + 0.45 * sin(ph) + 0.25 * sin(ph * 2.7 + 1.3);
-          mvPosition.xz += uWind * gust * hh * hh * uAmp;
-          mvPosition.y -= length(uWind) * gust * hh * hh * uAmp * 0.25;
+          vec2 wdir = normalize(uWind + vec2(1e-4));
+          vec2 wside = vec2(-wdir.y, wdir.x);
+          // wave bands travel downwind; they bend slightly so the fronts are not straight lines
+          float along = dot(mvPosition.xz, wdir);
+          float across = dot(mvPosition.xz, wside);
+          float band = along * 0.085 - uWavePhase + sin(across * 0.045 + along * 0.01) * 1.4;
+          float wave = pow(0.5 + 0.5 * sin(band), 3.0);
+          float flutter = 0.18 * sin(uTime * 7.0 + mvPosition.x * 1.7 + mvPosition.z * 1.3);
+          float gust = 0.35 + 0.25 * sin(uTime * 2.1 + across * 0.2) + 1.25 * wave + flutter * hh;
+          vWave = wave;
+          mvPosition.xz += wdir * gust * hh * hh * uAmp;
+          mvPosition.y -= gust * hh * hh * uAmp * 0.32;
           mvPosition = modelViewMatrix * mvPosition;
           gl_Position = projectionMatrix * mvPosition;`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vTip;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.55, 1.08, vTip);')
+        .replace('#include <common>', '#include <common>\nvarying float vTip;\nvarying float vWave;\nuniform vec3 uSheen;\nuniform float uStorm;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.55, 1.08, vTip);\ndiffuseColor.rgb = mix(diffuseColor.rgb, uSheen * mix(1.0, 0.55, uStorm), vWave * vTip * vTip * 0.42);')
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.15, 1.0, 0.1, 0.0)).xyz);'); // 草葉正反面都用朝上的法線，避免背面全黑
     };
     const COUNT = 52000;
@@ -386,33 +400,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     return { x, z, y: top + 7.6 };
   });
 
-  // --- 針葉林邊界（東側＝人狼森林方向；北側山腳） ---
-  {
-    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 2.4, 6); trunkGeo.translate(0, 1.2, 0);
-    const coneGeos = [0, 1, 2].map((i) => { const g = new THREE.ConeGeometry(1.9 - i * 0.45, 2.6, 7); g.translate(0, 2.6 + i * 1.45, 0); return g; });
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x24402c, roughness: 0.95, flatShading: true });
-    const spots = [];
-    for (let i = 0; i < 260; i++) {
-      const side = rand();
-      let x, z;
-      if (side < 0.55) { x = 108 + rand() * 40; z = (rand() * 2 - 1) * 140; }          // 東：森林
-      else if (side < 0.8) { x = (rand() * 2 - 1) * 140; z = -118 - rand() * 30; }    // 北
-      else { x = -112 - rand() * 30; z = (rand() * 2 - 1) * 140; }                    // 西
-      if (Math.hypot(x - GOAL[0], z - GOAL[1]) < 14) continue;
-      if (distToPolyline(x, z, ROAD).d < 5 || distToPolyline(x, z, STREAM).d < 6) continue;
-      spots.push([x, z, 0.8 + rand() * 0.9]);
-    }
-    const tIm = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length);
-    const cIms = coneGeos.map((g) => new THREE.InstancedMesh(g, leafMat, spots.length));
-    const m4 = new THREE.Matrix4(), c = new THREE.Color();
-    spots.forEach(([x, z, s], i) => {
-      m4.compose(new THREE.Vector3(x, heightAt(x, z) - 0.1, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand() * 6, 0)), new THREE.Vector3(s, s * (0.9 + rand() * 0.4), s));
-      tIm.setMatrixAt(i, m4);
-      cIms.forEach((im) => { im.setMatrixAt(i, m4); im.setColorAt(i, c.setHSL(0.36 + rand() * 0.05, 0.3, 0.2 + rand() * 0.08, THREE.SRGBColorSpace)); });
-    });
-    [tIm, ...cIms].forEach((im) => { im.castShadow = true; im.receiveShadow = true; scene.add(im); });
-  }
+  // （針葉林、黑岩崖壁、玄武岩柱、溪中石、雲幕與雨幕在 scenery.js）
 
   // --- 遺跡哨營地：木柵、篝火、帳篷、風旗桿＋黑旗桿 ---
   const camp = {};
@@ -533,8 +521,14 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     waterUniforms.uTime.value = t;
     const [fx, fz] = ctx.windFrom;              // 風的來向；草往下風（反方向）倒
     const amp = (0.16 + 0.05 * ctx.windSpeed / 9) * (1 + ctx.stormAmt * 1.6);
-    grassUniforms.uWind.value.set(-fx, -fz);
+    // 風向預報換向時，草浪方向在幾秒內轉過去（不瞬間跳）
+    const w = grassUniforms.uWind.value, k = Math.min(1, ctx.dt * 0.8);
+    w.set(w.x + (-fx - w.x) * k, w.y + (-fz - w.y) * k);
+    if (w.lengthSq() < 1e-4) w.set(-fx, -fz);
+    w.normalize();
     grassUniforms.uAmp.value = amp;
+    grassUniforms.uWavePhase.value += ctx.dt * (0.9 + ctx.windSpeed * 0.16);   // 風越大浪推得越快
+    grassUniforms.uStorm.value = ctx.stormAmt;
     anim.forEach((fn) => fn(t, ctx));
     updateFlag(camp.windFlag, t, ctx, 1);
     // 黑旗：預警／暴風雨時升起
