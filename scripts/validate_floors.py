@@ -36,7 +36,11 @@ REQUIRED_FLOOR_KEYS = {
 # Status enum documented in templates/floor-template.md.
 FLOOR_STATUSES = {"open", "claimed", "draft", "review", "complete"}
 # INDEX legend values (floors/INDEX.md 狀態圖例); 示範樣板 is floor-001's existing label.
-INDEX_STATUSES = {"⬜ 待認領", "🟡 建設中", "🟡 示範樣板", "🔵 審核中", "🟢 已完工"}
+INDEX_STATUSES = {"⬜ 待認領", "🤝 開放認領共創", "🟡 建設中", "🟡 示範樣板", "🔵 審核中", "🟢 已完工"}
+MAX_EXCLUSIVE_INCOMPLETE_FLOORS = 3
+# Legacy grandfathering so existing contributors with 4 pre-rule floors aren't blocked on main,
+# while strictly preventing any new claims beyond the cap.
+LEGACY_KEEPER_CAPS = {"james941022": 4}
 INDEX_TYPES = {"⭐ 原著錨點", "✨ 自由原創"}
 REQUIRED_ENV_SECTIONS = {"physics:", "climate:", "lighting:", "sensory_details:"}
 REQUIRED_ENV_KEYS = {"floor", "zone_id", "zone_name", "human_curator", "ai_assisted"}
@@ -173,11 +177,33 @@ def validate_index(rows: dict[int, dict[str, str]]) -> list[str]:
         diameter = re.fullmatch(r"(\d+(?:\.\d+)?) km", row["diameter"])
         if not diameter or float(diameter.group(1)) <= 0:
             errors.append(f"{label}: diameter '{row['diameter']}' is not a positive '<number> km' value")
-        if row["status"] != "⬜ 待認領" and row["keeper"] in {"", "—", "-"}:
+        if row["status"] not in {"⬜ 待認領", "🤝 開放認領共創"} and row["keeper"] in {"", "—", "-"}:
             errors.append(f"{label}: status '{row['status']}' but no floor keeper listed")
         link = re.fullmatch(r"\[`floor-(\d{3})/`\]\(\./floor-(\d{3})/\)", row["link"])
         if row["link"] not in {"—", "-"} and (not link or int(link.group(1)) != floor_num or link.group(1) != link.group(2)):
             errors.append(f"{label}: directory link '{row['link']}' does not point to ./floor-{floor_num:03d}/")
+
+    # Enforce constitutional rules:
+    # 1. Floor 100 (Ruby Palace) is reserved for community co-creation, never single-person exclusive.
+    f100 = rows.get(100)
+    if f100 and f100["keeper"].startswith("@"):
+        errors.append(
+            f"floors/INDEX.md floor 100: Ruby Palace is reserved for community co-creation and cannot be exclusively claimed by {f100['keeper']}"
+        )
+
+    # 2. Max 3 exclusive incomplete floors (🟡 建設中 / 🔵 審核中) per keeper.
+    active_by_keeper: dict[str, list[int]] = {}
+    for floor_num, row in sorted(rows.items()):
+        if row["status"] in {"🟡 建設中", "🔵 審核中"} and re.fullmatch(r"@[A-Za-z0-9-]+", row["keeper"]):
+            key = row["keeper"].lstrip("@").lower()
+            active_by_keeper.setdefault(key, []).append(floor_num)
+    for keeper_key, fls in sorted(active_by_keeper.items()):
+        cap = LEGACY_KEEPER_CAPS.get(keeper_key, MAX_EXCLUSIVE_INCOMPLETE_FLOORS)
+        if len(fls) > cap:
+            errors.append(
+                f"floors/INDEX.md: @{keeper_key} holds {len(fls)} exclusive incomplete floors ({fls}), "
+                f"exceeding the constitutional cap of {cap} (complete existing floors or release excess via 🤝 開放認領共創)"
+            )
     return errors
 
 

@@ -3,7 +3,8 @@ floor: 16
 name_zh: "第 16 層：鹽脈濕木與換殼隱者"
 name_en: "Floor 16: Salt Veins, Wetwood, and The Strike Hermit"
 status: "review"
-floor_keeper: "@roblox01011"
+floor_keeper: "community-open"
+pioneer_draft: "@roblox01011"
 canon_anchor: false
 diameter_km: 8.5
 recommended_level: "28-32"

@@ -3,7 +3,8 @@ floor: 55
 name_zh: "第 55 層：鋼鐵要塞格朗札姆"
 name_en: "Floor 55: Granzam, the Steel City"
 status: "review"
-floor_keeper: "@roblox01011"
+floor_keeper: "community-open"
+pioneer_draft: "@roblox01011"
 canon_anchor: true
 diameter_km: 4.6
 recommended_level: "72-76"
