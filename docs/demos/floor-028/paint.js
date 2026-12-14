@@ -327,3 +327,140 @@ export function paintRock(mat, { scale = 0.12, moss = 0.8, mossColor = 0x4c5a2a,
   mat.customProgramCacheKey = () => 'rock-' + (prev ? 'p' : '') + mat.type;
   return mat;
 }
+
+/** 風化木：灰褐木紋、節眼、乾裂（柵欄、桿、木箱）。 */
+export const woodTexture = () => once('wood', () => canvasTexture(256, 512, (c, w, h) => {
+  const g = c.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, '#6b5a48'); g.addColorStop(0.5, '#7d6a55'); g.addColorStop(1, '#665443');
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 70; i++) {
+    let x = rnd() * w; const pts = [];
+    for (let y = -10; y <= h + 10; y += 10) { x += (rnd() - 0.5) * 2.5; pts.push([x, y]); }
+    wrapX(c, w, () => {
+      c.strokeStyle = rnd() < 0.5 ? `rgba(40,30,22,${0.2 + rnd() * 0.4})` : `rgba(170,155,135,${0.15 + rnd() * 0.25})`;
+      c.lineWidth = 0.6 + rnd() * 1.6; c.beginPath(); pts.forEach(([px, py], k) => (k ? c.lineTo(px, py) : c.moveTo(px, py))); c.stroke();
+    });
+  }
+  for (let i = 0; i < 9; i++) {
+    const x = rnd() * w, y = rnd() * h;
+    wrapX(c, w, () => {
+      c.fillStyle = 'rgba(45,32,22,0.8)'; c.beginPath(); c.ellipse(x, y, 4 + rnd() * 4, 9 + rnd() * 8, 0, 0, 7); c.fill();
+      c.strokeStyle = 'rgba(60,45,32,0.6)'; c.lineWidth = 1.2;
+      for (let r = 1; r < 4; r++) { c.beginPath(); c.ellipse(x, y, 6 + r * 4, 12 + r * 7, 0, 0, 7); c.stroke(); }
+    });
+  }
+  for (let i = 0; i < 26; i++) { const x = rnd() * w, y = rnd() * h; c.fillStyle = 'rgba(25,18,12,0.7)'; c.fillRect(x, y, 1.5, 20 + rnd() * 60); }
+  // 灰白風化斑
+  for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(190,185,175,${rnd() * 0.08})`; c.beginPath(); c.arc(rnd() * w, rnd() * h, 3 + rnd() * 14, 0, 7); c.fill(); }
+}));
+
+/** 帳篷帆布：米褐底、縫線、補丁、下緣泥漬。 */
+export const clothTexture = () => once('cloth', () => canvasTexture(512, 512, (c, w, h) => {
+  c.fillStyle = '#a8957a'; c.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 3) { c.fillStyle = `rgba(0,0,0,${0.03 + rnd() * 0.03})`; c.fillRect(0, y, w, 1); }
+  for (let x = 0; x < w; x += 3) { c.fillStyle = `rgba(255,240,220,${0.02 + rnd() * 0.03})`; c.fillRect(x, 0, 1, h); }
+  for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(80,60,40,${rnd() * 0.08})`; c.beginPath(); c.arc(rnd() * w, rnd() * h, 10 + rnd() * 50, 0, 7); c.fill(); }
+  // 布幅接縫
+  for (const x of [128, 256, 384]) {
+    c.fillStyle = 'rgba(70,55,40,0.35)'; c.fillRect(x - 3, 0, 6, h);
+    c.strokeStyle = 'rgba(240,230,210,0.6)'; c.setLineDash([6, 5]); c.lineWidth = 1.5;
+    for (const dx of [-6, 6]) { c.beginPath(); c.moveTo(x + dx, 0); c.lineTo(x + dx, h); c.stroke(); }
+    c.setLineDash([]);
+  }
+  // 補丁
+  for (let i = 0; i < 4; i++) {
+    const x = rnd() * (w - 90), y = rnd() * (h - 120), pw = 40 + rnd() * 50, ph = 40 + rnd() * 50;
+    c.fillStyle = ['#7a6a52', '#8d7a5c', '#6c5d4a', '#9c8664'][i]; c.fillRect(x, y, pw, ph);
+    c.strokeStyle = 'rgba(40,30,20,0.7)'; c.setLineDash([4, 4]); c.lineWidth = 2; c.strokeRect(x + 3, y + 3, pw - 6, ph - 6); c.setLineDash([]);
+  }
+  const g = c.createLinearGradient(0, h, 0, h * 0.7); g.addColorStop(0, 'rgba(60,45,30,0.75)'); g.addColorStop(1, 'rgba(60,45,30,0)');
+  c.fillStyle = g; c.fillRect(0, h * 0.7, w, h * 0.3);
+}));
+
+/** 繩索：斜向絞股。 */
+export const ropeTexture = () => once('rope', () => canvasTexture(64, 64, (c, w) => {
+  c.fillStyle = '#8f7a58'; c.fillRect(0, 0, w, w);
+  c.strokeStyle = 'rgba(60,45,28,0.8)'; c.lineWidth = 5;
+  for (let i = -w; i < w * 2; i += 16) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + w, w); c.stroke(); }
+  c.strokeStyle = 'rgba(200,180,140,0.5)'; c.lineWidth = 2;
+  for (let i = -w; i < w * 2; i += 16) { c.beginPath(); c.moveTo(i + 5, 0); c.lineTo(i + w + 5, w); c.stroke(); }
+}));
+
+/** 旗面：wind＝赭黃底黑色雙 V；black＝撕裂黑旗、白色三道爪痕。 */
+export const flagTexture = (kind) => once('flag-' + kind, () => canvasTexture(256, 160, (c, w, h) => {
+  c.fillStyle = kind === 'wind' ? '#c39a3c' : '#151313'; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1200; i++) { c.fillStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,240,210'},${rnd() * 0.07})`; c.fillRect(rnd() * w, rnd() * h, 8 + rnd() * 20, 1 + rnd() * 2); }
+  if (kind === 'wind') {
+    c.fillStyle = '#2a211a';
+    for (const x of [70, 140]) { c.beginPath(); c.moveTo(x, 10); c.lineTo(x + 50, h / 2); c.lineTo(x, h - 10); c.lineTo(x + 22, h / 2); c.closePath(); c.fill(); }
+    c.fillStyle = '#7a5a24'; c.fillRect(0, 0, 14, h);
+  } else {
+    c.strokeStyle = '#d8d2c4'; c.lineWidth = 9; c.lineCap = 'round';
+    for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(80 + k * 28, 30); c.quadraticCurveTo(100 + k * 28, 80, 90 + k * 28, 130); c.stroke(); }
+    c.fillStyle = '#3a3330'; c.fillRect(0, 0, 14, h);
+  }
+  c.globalCompositeOperation = 'destination-out';
+  c.beginPath(); c.moveTo(w, 0);
+  for (let y = 0; y <= h; y += 10) c.lineTo(w - (kind === 'wind' ? 6 : 14) - rnd() * (kind === 'wind' ? 14 : 46), y);
+  c.lineTo(w, h); c.closePath(); c.fill();
+  if (kind !== 'wind') for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(60 + rnd() * 170, rnd() * h, 2 + rnd() * 5, 0, 7); c.fill(); }
+  c.globalCompositeOperation = 'source-over';
+}, { repeat: false }));
+
+/** 程序火焰（交叉面片用）：雜訊往上流動、外焰紅內焰黃。 */
+export function flameMaterial(uTime) {
+  const uniforms = { uTime, uNoise: { value: noiseTexture() }, uStorm: { value: 0 } };
+  const m = new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vUv; varying float vSeed; void main(){ vUv = uv; vSeed = modelMatrix[3][0] * 0.13 + modelMatrix[3][2] * 0.07 + position.x * 0.3; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform float uTime; uniform sampler2D uNoise; uniform float uStorm;
+      varying vec2 vUv; varying float vSeed;
+      void main() {
+        vec2 p = vUv;
+        float n = texture2D(uNoise, vec2(p.x * 0.6 + vSeed, p.y * 0.5 - uTime * 0.9)).r;
+        float n2 = texture2D(uNoise, vec2(p.x * 1.3 - vSeed, p.y * 1.1 - uTime * 1.7)).g;
+        float w = (1.0 - p.y) * 0.42 + 0.06;
+        float body = 1.0 - smoothstep(w * 0.6, w, abs(p.x - 0.5 + (n - 0.5) * 0.25 * p.y));
+        float f = body * smoothstep(1.0, 0.25, p.y + (n2 - 0.5) * 0.5) * smoothstep(0.0, 0.08, p.y);
+        vec3 c = mix(vec3(1.0, 0.25, 0.04), vec3(1.0, 0.85, 0.45), smoothstep(0.2, 0.9, f));
+        gl_FragColor = vec4(c * f * 1.6 * (1.0 - 0.6 * uStorm), f);
+      }`
+  });
+  m.userData.uniforms = uniforms;
+  return m;
+}
+
+/** 圓滑的石頭幾何（mergeVertices 後用雜訊推擠）。 */
+export function pebbleGeometry(detail = 2, seed = 0, rough = 0.25, flat = 0.6) {
+  const base = new THREE.IcosahedronGeometry(1, detail);
+  base.deleteAttribute('normal'); base.deleteAttribute('uv');
+  const g = mergeVerts(base);
+  const p = g.attributes.position, v = new THREE.Vector3();
+  const r = mulberry(seed * 977 + 13);
+  const o = [r() * 10, r() * 10, r() * 10];
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = Math.sin(v.x * 2.1 + o[0]) * Math.sin(v.y * 2.7 + o[1]) * Math.sin(v.z * 2.3 + o[2]);
+    const n2 = Math.sin(v.x * 5.3 + o[1]) * Math.sin(v.z * 4.7 + o[2]);
+    v.multiplyScalar(1 + rough * n + rough * 0.4 * n2);
+    if (v.y > 0) v.y *= flat; else v.y *= flat * 0.55;
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+// 不依賴 addons：位置相同的頂點合併成一個
+function mergeVerts(g) {
+  const p = g.attributes.position, map = new Map(), pos = [], idx = [];
+  for (let i = 0; i < p.count; i++) {
+    const k = `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`;
+    let j = map.get(k);
+    if (j === undefined) { j = pos.length / 3; map.set(k, j); pos.push(p.getX(i), p.getY(i), p.getZ(i)); }
+    idx.push(j);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setIndex(idx);
+  return out;
+}

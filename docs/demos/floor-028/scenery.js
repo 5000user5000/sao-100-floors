@@ -91,7 +91,26 @@ export function buildScenery(scene) {
 
   // ================= 玄武岩柱群（六角柱 InstancedMesh：崖腳、黑岩高點周圍） =================
   {
-    const hex = new THREE.CylinderGeometry(1, 1, 1, 6); hex.translate(0, 0.5, 0);
+    // 三種斷面：斜斷、階狀、碎頂；側面略收、稜角倒角
+    const hexes = [0, 1, 2].map((kind) => {
+      const g = new THREE.CylinderGeometry(0.93, 1, 1, 6, 5); g.translate(0, 0.5, 0);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        const bulge = 1 + 0.03 * Math.sin(y * 9 + kind * 2);
+        let ny = y;
+        if (y > 0.99) {
+          // 實例會沿 y 放大數倍，頂面起伏要很小，且中心不得高於邊緣（否則像屋頂）
+          const rr = Math.hypot(x, z);
+          if (kind === 0) ny = y - 0.06 * (x * 0.8 + z * 0.6) - 0.06;
+          else if (kind === 1) ny = y - (x > 0.05 ? 0.045 : 0);
+          else ny = y - 0.025 * Math.abs(Math.sin(Math.atan2(z, x) * 3)) * rr - 0.02 * (1 - rr);
+        }
+        p.setXYZ(i, x * bulge, ny, z * bulge);
+      }
+      g.computeVertexNormals();
+      return g;
+    });
     const cols = [];
     const cluster = (cx, cz, n, rMax, hMin, hMax) => {
       for (let i = 0; i < n; i++) {
@@ -106,17 +125,21 @@ export function buildScenery(scene) {
     // 崖腳
     for (const line of cliffLines) samplePolyline(line, 9).forEach((p) => cluster(p.x, p.z, 7, 5, 1.5, 7));
     // 黑岩高點（落雷點）旁邊
-    OUTCROPS.forEach((o) => cluster(o.pos[0], o.pos[1], 26, 8, 1.2, 5.5));
-    const im = new THREE.InstancedMesh(hex, paintRock(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.06, flatShading: true }), { scale: 0.3, moss: 0.9, mossFrom: 0.5 }), cols.length);
+    OUTCROPS.forEach((o) => cluster(o.pos[0], o.pos[1], 34, 6.5, 1.2, 5.5));
+    const hexMat = paintRock(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.06, flatShading: true }), { scale: 0.3, moss: 0.95, mossFrom: 0.45 });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
-    cols.forEach(([x, z, r, h, tilt], i) => {
-      q.setFromEuler(e.set((rand() - 0.5) * 0.12, rand() * 1.05, (rand() - 0.5) * 0.12));
-      m4.compose(new THREE.Vector3(x, heightAt(x, z) - 0.4, z), q, new THREE.Vector3(r, h + 0.4, r));
-      im.setMatrixAt(i, m4);
-      im.setColorAt(i, c.setHSL(0.62, 0.06, 0.16 + rand() * 0.08 + tilt * 0.05, THREE.SRGBColorSpace));
+    hexes.forEach((hex, kind) => {
+      const mine = cols.filter((_, i) => i % 3 === kind);
+      const im = new THREE.InstancedMesh(hex, hexMat, mine.length);
+      mine.forEach(([x, z, r, h, tilt], i) => {
+        q.setFromEuler(e.set((rand() - 0.5) * 0.12, rand() * 1.05, (rand() - 0.5) * 0.12));
+        m4.compose(new THREE.Vector3(x, heightAt(x, z) - 0.4, z), q, new THREE.Vector3(r, h + 0.4, r));
+        im.setMatrixAt(i, m4);
+        im.setColorAt(i, c.setHSL(0.62, 0.06, 0.2 + rand() * 0.1 + tilt * 0.05, THREE.SRGBColorSpace));
+      });
+      im.castShadow = true; im.receiveShadow = true;
+      scene.add(im);
     });
-    im.castShadow = true; im.receiveShadow = true;
-    scene.add(im);
   }
 
   // ================= 針葉林（InstancedMesh；樹冠隨風搖） =================

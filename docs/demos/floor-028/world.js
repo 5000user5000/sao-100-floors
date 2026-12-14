@@ -1,7 +1,9 @@
 // 第 028 層「狼之原」機制原型：一小片狼之原地形（草地／碎石路／溪水）、遺跡、遺跡哨營地、風旗與黑旗、雨與落雷。
 // AI-assisted（Claude），human_curator: @clktease。全部為程序化幾何；PBR 石材貼圖以相對路徑共用 ../floor-001/textures/pbr/。
 import * as THREE from 'three';
-import { noiseTexture, paintRock } from './paint.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { noiseTexture, paintRock, pebbleGeometry } from './paint.js';
+import { buildCamp } from './camp.js';
 
 export const MAP_HALF = 130;          // 260 m × 260 m 的一小片狼之原（全層直徑 7.3 km）
 export const CAMP = [0, 98];          // 遺跡哨（南側出發點）
@@ -86,6 +88,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   const rand = mulberry(9028);
   const colliders = [];   // {x, z, r}
   const anim = [];        // (t, ctx) => void
+  const worldTime = { value: 0 };
   const texLoader = new THREE.TextureLoader();
   const loadTex = (name, srgb) => {
     const tex = texLoader.load(`${pbrBase}${name}`);
@@ -144,17 +147,17 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
 
   // --- 碎石路上的碎石（InstancedMesh） ---
   {
-    const geo = new THREE.DodecahedronGeometry(0.12, 0);
-    geo.scale(1, 0.45, 1);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xb2aa9b, roughness: 0.9, flatShading: true });
-    const COUNT = 5200;
+    // 圓滑的卵石（不再是平面多面體），岩紋＋少量苔，顏色偏灰褐不一
+    const geo = pebbleGeometry(1, 7, 0.28, 0.5); geo.scale(0.12, 0.12, 0.12);
+    const mat = paintRock(new THREE.MeshStandardMaterial({ color: 0xb2aa9b, roughness: 0.85 }), { scale: 2.5, moss: 0.3, mossFrom: 0.75, wet: 0.2 });
+    const COUNT = 7000;
     const im = new THREE.InstancedMesh(geo, mat, COUNT);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
     const c = new THREE.Color();
     let k = 0;
     for (let i = 0; i < ROAD.length - 1 && k < COUNT; i++) {
       const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1];
-      const len = Math.hypot(bx - ax, bz - az), per = Math.floor(len * 4.2);
+      const len = Math.hypot(bx - ax, bz - az), per = Math.floor(len * 6);
       const nx = -(bz - az) / len, nz = (bx - ax) / len;
       for (let j = 0; j < per && k < COUNT; j++) {
         const t = rand(), off = (rand() * 2 - 1) * (ROAD_HALF_W - 0.2);
@@ -162,9 +165,9 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
         if (surfaceAt(x, z) !== 'gravel') continue;
         p.set(x, heightAt(x, z) + 0.02, z);
         q.setFromEuler(new THREE.Euler(rand() * 0.6, rand() * 6.28, rand() * 0.6));
-        const sc = 0.6 + rand() * 1.4; s.set(sc, sc, sc);
+        const sc = 0.4 + rand() * rand() * 1.8; s.set(sc * (0.75 + rand() * 0.5), sc * (0.7 + rand() * 0.6), sc * (0.75 + rand() * 0.5));
         im.setMatrixAt(k, m4.compose(p, q, s));
-        im.setColorAt(k, c.setHSL(0.09, 0.06 + rand() * 0.06, 0.48 + rand() * 0.22, THREE.SRGBColorSpace));
+        im.setColorAt(k, c.setHSL(0.06 + rand() * 0.07, 0.03 + rand() * 0.08, 0.38 + rand() * 0.28, THREE.SRGBColorSpace));
         k++;
       }
     }
@@ -392,26 +395,47 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   });
 
   // --- 黑岩高點（落雷點） ---
-  const strikePoints = OUTCROPS.map((o) => {
-    const [x, z] = o.pos;
-    const g = new THREE.DodecahedronGeometry(3.2, 1);
-    const pp = g.attributes.position;
+  // 黑岩：六角柱狀節理的岩塊（角度往 6 個面收斂）、一層層的斷階、雜訊裂面；三平面岩紋與頂面苔蘚
+  function cragGeometry(seed, R = 3.2) {
+    // 黑岩：脊狀噪聲讓輪廓破碎、水平層理切出岩棚、垂直節理刻出裂溝
+    const base = new THREE.IcosahedronGeometry(1, 5);
+    base.deleteAttribute('normal'); base.deleteAttribute('uv');
+    const g = mergeVertices(base);
+    const pp = g.attributes.position, v = new THREE.Vector3();
+    const ridge = (x, y) => 1 - Math.abs(noise2(x, y));
     for (let i = 0; i < pp.count; i++) {
-      const vx = pp.getX(i), vy = pp.getY(i), vz = pp.getZ(i);
-      const k = 1 + 0.28 * noise2(vx * 0.9 + x, vz * 0.9 + vy);
-      pp.setXYZ(i, vx * k * 1.15, vy * k * 1.6, vz * k);
+      v.fromBufferAttribute(pp, i);
+      const a = Math.atan2(v.z, v.x);
+      let k = 0.78 + 0.34 * ridge(v.x * 1.3 + seed, v.z * 1.3 + v.y * 1.1) + 0.12 * noise2(v.x * 4.2 + seed, v.y * 4.2 - v.z);
+      const groove = Math.pow(1 - Math.abs(Math.sin(a * 4.5 + noise2(v.y * 2, seed) * 1.5)), 10);
+      k *= 1 - 0.12 * groove;
+      let y = v.y;
+      if (y > -0.2) {
+        const t = (y + 0.2) * 3.2, f = t - Math.floor(t);
+        const ledge = Math.floor(t) + Math.min(1, f * 1.6);   // 每層上緣平台、下緣陡壁
+        y = ledge / 3.2 - 0.2;
+        k *= 1 - 0.07 * (1 - Math.min(1, f * 1.6));
+      }
+      const sx = 1.08 + 0.12 * Math.sin(seed), sz = 0.9;
+      pp.setXYZ(i, v.x * k * R * sx, (y > 0 ? y * 1.25 + 0.15 * noise2(v.x * 2 + seed, v.z * 2) : y * 0.5) * R, v.z * k * R * sz);
     }
     g.computeVertexNormals();
+    return g;
+  }
+  const strikePoints = OUTCROPS.map((o, oi) => {
+    const [x, z] = o.pos;
+    const g = cragGeometry(oi * 3.7);
     const m = new THREE.Mesh(g, rockMat);
     const top = heightAt(x, z);
-    m.position.set(x, top + 2.6, z); m.rotation.y = rand() * 6;
+    m.position.set(x, top + 0.6, z); m.rotation.y = rand() * 6;
     m.castShadow = m.receiveShadow = true; scene.add(m);
-    for (let i = 0; i < 4; i++) {
-      const sg = new THREE.DodecahedronGeometry(0.8 + rand() * 0.9, 0);
+    for (let i = 0; i < 5; i++) {
+      const sg = pebbleGeometry(3, oi * 10 + i, 0.3, 0.75);
       const sm = new THREE.Mesh(sg, rockMat);
-      const a = rand() * 6.28, d = 3.8 + rand() * 2;
-      sm.position.set(x + Math.cos(a) * d, heightAt(x + Math.cos(a) * d, z + Math.sin(a) * d) + 0.3, z + Math.sin(a) * d);
-      sm.rotation.set(rand(), rand(), rand()); sm.castShadow = sm.receiveShadow = true; scene.add(sm);
+      const a = rand() * 6.28, d = 3.8 + rand() * 2.4, sc = 0.6 + rand() * 0.9;
+      sm.scale.set(sc * 1.2, sc, sc);
+      sm.position.set(x + Math.cos(a) * d, heightAt(x + Math.cos(a) * d, z + Math.sin(a) * d) + 0.15 * sc, z + Math.sin(a) * d);
+      sm.rotation.set(rand() * 0.4, rand() * 6, rand() * 0.4); sm.castShadow = sm.receiveShadow = true; scene.add(sm);
     }
     colliders.push({ x, z, r: 4.2 });
     return { x, z, y: top + 7.6 };
@@ -419,77 +443,8 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
 
   // （針葉林、黑岩崖壁、玄武岩柱、溪中石、雲幕與雨幕在 scenery.js）
 
-  // --- 遺跡哨營地：木柵、篝火、帳篷、風旗桿＋黑旗桿 ---
-  const camp = {};
-  {
-    const [cx, cz] = CAMP;
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x6a4b30, roughness: 0.95 });
-    const stakeGeo = new THREE.CylinderGeometry(0.12, 0.15, 2.2, 6); stakeGeo.translate(0, 1.1, 0);
-    const tip = new THREE.ConeGeometry(0.12, 0.3, 6); tip.translate(0, 2.35, 0);
-    const N = 56, stakes = new THREE.InstancedMesh(stakeGeo, woodMat, N), tips = new THREE.InstancedMesh(tip, woodMat, N);
-    let k = 0; const m4 = new THREE.Matrix4();
-    for (let i = 0; i < N; i++) {
-      const a = i / N * Math.PI * 2;
-      if (Math.sin(a) < -0.93 || Math.sin(a) > 0.95) continue; // 北、南兩側留出入口
-      const x = cx + Math.cos(a) * 10, z = cz + Math.sin(a) * 10;
-      m4.compose(new THREE.Vector3(x, heightAt(x, z) - 0.1, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - 0.5) * 0.1, 0, (rand() - 0.5) * 0.1)), new THREE.Vector3(1, 0.85 + rand() * 0.3, 1));
-      stakes.setMatrixAt(k, m4); tips.setMatrixAt(k, m4); k++;
-    }
-    stakes.count = tips.count = k;
-    [stakes, tips].forEach((m) => { m.castShadow = m.receiveShadow = true; scene.add(m); });
-
-    // 篝火
-    const fy = heightAt(cx + 2, cz + 1);
-    const logGeo = new THREE.CylinderGeometry(0.09, 0.11, 1.1, 6); logGeo.rotateZ(Math.PI / 2);
-    for (let i = 0; i < 5; i++) {
-      const l = new THREE.Mesh(logGeo, woodMat);
-      l.position.set(cx + 2, fy + 0.12, cz + 1); l.rotation.y = i / 5 * Math.PI * 2; l.rotation.z = 0.25;
-      l.castShadow = true; scene.add(l);
-    }
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
-    const flames = [0, 1, 2].map((i) => {
-      const f = new THREE.Mesh(new THREE.ConeGeometry(0.28 - i * 0.06, 0.9 + i * 0.2, 7, 1, true), flameMat);
-      f.position.set(cx + 2 + (i - 1) * 0.12, fy + 0.6, cz + 1 + (i % 2) * 0.1); scene.add(f); return f;
-    });
-    const fireLight = new THREE.PointLight(0xff9a4a, 14, 18, 2);
-    fireLight.position.set(cx + 2, fy + 1.2, cz + 1); scene.add(fireLight);
-    camp.fireLight = fireLight;
-    anim.push((t, ctx) => {
-      flames.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * 12 + i * 2) * 0.18; f.rotation.y = t * (1 + i); });
-      flameMat.opacity = ctx.stormAmt > 0.5 ? 0.35 : 0.9;
-      fireLight.intensity = (ctx.stormAmt > 0.5 ? 4 : 14) + Math.sin(t * 17) * 2;
-    });
-
-    // 帳篷（獵人營地的斜頂布棚）
-    const clothMat = new THREE.MeshStandardMaterial({ color: 0x7c6a4f, roughness: 0.95, side: THREE.DoubleSide });
-    [[-4, 3, 0.4], [3.5, -4, 2.2]].forEach(([dx, dz, ry]) => {
-      const tg2 = new THREE.BufferGeometry();
-      tg2.setAttribute('position', new THREE.Float32BufferAttribute([-1.4, 0, -1.2, 1.4, 0, -1.2, 0, 1.7, -1.2, -1.4, 0, 1.2, 1.4, 0, 1.2, 0, 1.7, 1.2], 3));
-      tg2.setIndex([0, 2, 3, 3, 2, 5, 1, 4, 2, 2, 4, 5]);
-      tg2.computeVertexNormals();
-      const tent = new THREE.Mesh(tg2, clothMat);
-      tent.position.set(cx + dx, heightAt(cx + dx, cz + dz) - 0.05, cz + dz); tent.rotation.y = ry;
-      tent.castShadow = tent.receiveShadow = true; scene.add(tent);
-      colliders.push({ x: cx + dx, z: cz + dz, r: 1.5 });
-    });
-
-    // 鐵製風向旗桿＋黑旗桿
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.4, metalness: 0.85 });
-    const mkPole = (dx, dz, h) => {
-      const x = cx + dx, z = cz + dz, y = heightAt(x, z);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, h, 8), ironMat);
-      pole.position.set(x, y + h / 2, z); pole.castShadow = true; scene.add(pole);
-      const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), ironMat); cap.position.set(x, y + h + 0.1, z); scene.add(cap);
-      colliders.push({ x, z, r: 0.4 });
-      return { x, y, z, h };
-    };
-    const windPole = mkPole(-6.0, -6.5, 7.5);
-    const blackPole = mkPole(-8.0, -4.0, 6.0);
-    camp.windFlag = makeFlag(scene, windPole, 7.1, 0xc8a24a, 1.8, 1.0);
-    camp.blackFlag = makeFlag(scene, blackPole, 0.9, 0x111111, 1.5, 0.95);
-    camp.blackFlagPole = blackPole;
-    camp.blackFlagHoist = 0;
-  }
+  // --- 遺跡哨營地（細節版在 camp.js）：綁繩橫木的木柵、垂墜帆布帳篷、石圈營火、鐵旗桿與旗面 ---
+  const camp = buildCamp(scene, { center: CAMP, colliders, anim, rand, uTime: worldTime });
 
   // --- 遠山（雪頂、越高越被空氣染藍；顏色已預先混入天際霧色，不再吃場景霧） ---
   {
@@ -555,6 +510,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   }
 
   function update(t, ctx) {
+    worldTime.value = t;
     grassUniforms.uTime.value = t;
     waterUniforms.uTime.value = t;
     const [fx, fz] = ctx.windFrom;              // 風的來向；草往下風（反方向）倒
@@ -623,16 +579,6 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
 }
 
 // ---------- 旗面（每幀更新頂點：旗面指向下風） ----------
-function makeFlag(scene, pole, anchorY, color, w, h) {
-  const g = new THREE.PlaneGeometry(w, h, 14, 6);
-  g.translate(w / 2, -h / 2, 0);
-  const base = g.attributes.position.array.slice();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide }));
-  m.castShadow = true;
-  m.position.set(pole.x, pole.y + anchorY, pole.z);
-  scene.add(m);
-  return { mesh: m, base, w, pole, anchorY: pole.y + anchorY };
-}
 function updateFlag(flag, t, ctx) {
   const { mesh, base, w } = flag;
   const [fx, fz] = ctx.windFrom;
