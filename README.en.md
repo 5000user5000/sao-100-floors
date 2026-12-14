@@ -7,7 +7,11 @@
 >
 > 🌱 **Powered by [`The Seed`](https://github.com/waterdolphinkiller/the-seed)** — This repository is **Community World-Pack #001** running on the trademark-free open-source virtual world core [`waterdolphinkiller/the-seed`](https://github.com/waterdolphinkiller/the-seed) (Autonomous Kernel, Seed Nexus cross-world avatar protocol & Web3D runtime).
 
-[繁體中文（Primary）](./README.md) | **English** | [🇯🇵 日本語](./README.ja.md) | [🏰 Interactive 100-Floor Tower](https://waterdolphinkiller.github.io/sao-100-floors/en/) | [🎮 Floor 001 3D World](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [🗺️ Full Game Architecture](./ARCHITECTURE.md) | [Editable Roadmap](./ROADMAP.md) | [100-Floor Index](./floors/INDEX.md) | [🏅 Rewards & Cards](./docs/REWARDS.md) | [⚖️ Lore Edit Policy](./lore/CONFLICT_AND_EDIT_POLICY.md)
+[繁體中文（Primary）](./README.md) | **English** | [🇯🇵 日本語](./README.ja.md) | [💬 Official Discord](https://discord.gg/B5aDevWKFs) | [🏰 Interactive 100-Floor Tower](https://waterdolphinkiller.github.io/sao-100-floors/en/) | [🎮 Floor 001 3D World](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [🗺️ Full Game Architecture](./ARCHITECTURE.md) | [Editable Roadmap](./ROADMAP.md) | [100-Floor Index](./floors/INDEX.md) | [🏅 Rewards & Cards](./docs/REWARDS.md) | [⚖️ Lore Edit Policy](./lore/CONFLICT_AND_EDIT_POLICY.md)
+
+<p align="left">
+  <a href="https://discord.gg/B5aDevWKFs"><img src="https://img.shields.io/badge/Discord-Join%20Official%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Official Discord" /></a>
+</p>
 
 ---
 
@@ -29,7 +33,7 @@ This project is a **Data-Driven Game Architecture**: floor files (`environment.y
 | **🌉 Floor 011: Steel Bridge Valley Load-Physics Demo** | Interactive suspension-bridge tilt & catwalk load simulator by `@james941022` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** · [`docs/demos/floor-011/`](./docs/demos/floor-011/) |
 | **🐉 Floor 027: Dragon-Sleep Valley Cycle Demo** | Interactive 240s breathing-phase, vibration multiplier & watch-bell simulator by `@james941022` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** · [`docs/demos/floor-027/`](./docs/demos/floor-027/) |
 | **⚡ Link Start Text-Dive Engine** | Deterministic Python game engine ("engine computes world state, LLM only narrates") loading 40+ real floors | **[📂 Engine & Play Guide](./prototypes/link-start/README.md)** |
-| **🛠️ Build Your Own Floor** | Claim a blank floor, reuse 21 shared 3D models/CC0 PBR textures & LINK START login module | **[⚔️ Claim Floor](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[🎨 3D Asset Registry](./assets/README.md)** · **[📢 Builder Hub #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **🛠️ Build Your Own Floor** | Claim a blank floor, reuse 21 shared 3D models/CC0 PBR textures & LINK START login module, or team up on Discord | **[⚔️ Claim Floor](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord](https://discord.gg/B5aDevWKFs)** · **[🎨 3D Asset Registry](./assets/README.md)** · **[📢 Builder Hub #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
 
 ---
 

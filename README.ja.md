@@ -7,7 +7,11 @@
 >
 > 🌱 **Powered by [`The Seed`](https://github.com/waterdolphinkiller/the-seed)** — 本リポジトリは、純粋なオープンソース仮想世界コアエンジン [`waterdolphinkiller/the-seed`](https://github.com/waterdolphinkiller/the-seed)（自律カーネル・クロスワールド移行プロトコル Seed Nexus・Web3D ランタイム）上で稼働する **コミュニティ世界パック #001** です。
 
-[繁體中文](./README.md) | [English](./README.en.md) | **🇯🇵 日本語** | [🏰 100層インタラクティブ観測塔](https://waterdolphinkiller.github.io/sao-100-floors/) | [🎮 第1層《はじまりの街》3D実機デモ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [⚔️ イルファング 3Dボス戦](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/boss.html) | [🌬️ 第80層 3Dグレーボックス](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)
+[繁體中文](./README.md) | [English](./README.en.md) | **🇯🇵 日本語** | [💬 公式 Discord](https://discord.gg/B5aDevWKFs) | [🏰 100層インタラクティブ観測塔](https://waterdolphinkiller.github.io/sao-100-floors/) | [🎮 第1層《はじまりの街》3D実機デモ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [⚔️ イルファング 3Dボス戦](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/boss.html) | [🌬️ 第80層 3Dグレーボックス](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)
+
+<p align="left">
+  <a href="https://discord.gg/B5aDevWKFs"><img src="https://img.shields.io/badge/Discord-公式コミュニティに参加（日本語チャンネルあり）-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Official Discord" /></a>
+</p>
 
 > 💡 **日本語での参加・Issue 作成・Pull Request 投稿を大歓迎します！**
 > ストーリー、ボス設計、NPC、マップ、BGM、3D モデル、コード——どんな得意分野でも OK。日本語単体でも、AI 翻訳併記でもそのまま受け付けています。
@@ -32,7 +36,7 @@
 | **🌉 第11層《鋼鉄橋谷》荷重吊橋インタラクティブデモ** | 層主 `@james941022` 制作：リアルタイム荷重傾斜物理と点検桟橋シミュレーター | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** · [`docs/demos/floor-011/`](./docs/demos/floor-011/) |
 | **🐉 第27層《龍眠渓谷とロエン城》呼吸周期デモ** | 層主 `@james941022` 制作：240秒龍眠呼吸フェーズ・振動倍率と監視鐘インタラクティブ体験 | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** · [`docs/demos/floor-027/`](./docs/demos/floor-027/) |
 | **⚡ Link Start テキスト潜行エンジン** | 40層以上の天候・NPC行動・フラグをエンジンが決定論的に計算し AI が描写する Python ゲーム原型 | **[📂 エンジン＆起動ガイド](./prototypes/link-start/README.md)** |
-| **🛠️ 自分の階層を創る＆共用3D資産** | 空き階層の立候補・共用3Dモデル21種/CC0 PBR素材・LINK START ログインモジュール | **[⚔️ 階層に立候補](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[🎨 共用3D資産](./assets/README.md)** · **[📢 開発者案内 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **🛠️ 自分の階層を創る＆共用3D資産** | 空き階層の立候補・共用3Dモデル21種/CC0 PBR素材・LINK START ログインモジュール・Discordでの開発相談 | **[⚔️ 階層に立候補](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord](https://discord.gg/B5aDevWKFs)** · **[🎨 共用3D資産](./assets/README.md)** · **[📢 開発者案内 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
 
 ---
 

@@ -176,6 +176,16 @@ body {
   background: rgba(245, 166, 35, 0.2);
   color: #fff8ea;
 }
+.nav-cta.nav-discord {
+  background: rgba(88, 101, 242, 0.18);
+  border-color: rgba(124, 137, 255, 0.45);
+  color: #e6e9ff;
+}
+.nav-cta.nav-discord:hover {
+  border-color: #8b98ff;
+  background: rgba(88, 101, 242, 0.36);
+  color: #ffffff;
+}
 @media (max-width: 860px) {
   .nav a.nav-link { display: none; }
   .nav { gap: 10px; }
