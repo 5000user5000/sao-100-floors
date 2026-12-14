@@ -466,16 +466,24 @@ export async function startDanacWorld(canvas) {
     deckTop.receiveShadow = true;
     overlookGroup.add(deckTop);
 
-    // Heavy stone masonry buttresses reinforced with wrought-iron braces descending into the cliff
+    // Heavy medieval stone masonry buttresses & curved stone corbel arches descending into the cliff
     for (const px of [-15, -5, 5, 15]) {
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(2.2, 28, 2.6), matStone);
-      pier.position.set(px, -11.5, -115.5);
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(2.4, 28, 2.8), matStone);
+      pier.position.set(px, -11.5, -115.2);
       overlookGroup.add(pier);
 
-      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 14), matColdsteel);
-      brace.position.set(px, -2.5, -109);
-      brace.rotation.x = 0.58;
-      overlookGroup.add(brace);
+      // Stepped stone corbel capital supporting the underside of the balcony
+      const corbelUpper = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.4, 5.4), matStone);
+      corbelUpper.position.set(px, 1.1, -113.4);
+      const corbelLower = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.6, 3.8), matStone);
+      corbelLower.position.set(px, -0.4, -114.2);
+      overlookGroup.add(corbelUpper, corbelLower);
+
+      // Curved stone rib arch bridging back toward the cliff wall
+      const corbelArch = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.55, 8, 20, Math.PI * 0.5), matStone);
+      corbelArch.rotation.y = Math.PI / 2;
+      corbelArch.position.set(px, -5.2, -108.4);
+      overlookGroup.add(corbelArch);
     }
 
     // Cobblestone ramp with low stone parapet walls from z = -82 (y = 0) up to z = -96 (y = 3.2)
