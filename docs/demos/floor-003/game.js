@@ -5,10 +5,13 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js?v=2';
+import * as ART from './art.js?v=1';
 
 const RAW = 'https://raw.githubusercontent.com/waterdolphinkiller/sao-100-floors/main/floors/floor-003/audio/';
 const TRACKS = { town: '01-zumfut-heartbeat.ogg', mist: '02-mist-listens.ogg', war: '03-black-and-white.ogg', boss: '04-withered-root-hall.ogg' };
 const PBR = '../floor-001/textures/pbr/';
+const HDR_URL = PBR + 'aincrad_sky_1k.hdr';
+const SWORD_URL = '../floor-001/models/weapon_straight_sword.glb';
 const CFG = {
   maxHp: 2530, // Lv.15（CORE_MECHANICS hp_max 公式）
   walk: 5.2, run: 8.4, staminaMax: 100, dodgeCost: 24, runDrain: 14, staminaRegen: 22,
@@ -17,7 +20,7 @@ const CFG = {
   dodge: { t: 0.42, iframe: 0.3, dist: 5.2 },
   switchCd: 9, switchTaunt: 5, switchBonus: 1.5,
   potionHealPct: 0.35, potions: 5, antidotes: 3,
-  vis: { zumfut: 95, edge: 60, deep: 22, clearing: 34, hall: 80 },
+  vis: { zumfut: 190, edge: 70, deep: 24, clearing: 36, hall: 80 },
   regroupDelay: 20, regroupDur: 6, stirMult: 3.0,
   bellHold: 2.4,
   spider: { hp: 420, speed: 4.6, sense: 15, biteTel: 0.7, bitePct: 0.05 },
@@ -51,6 +54,7 @@ export function startGame({ playerId = 'GUEST', autostart = null } = {}) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.35;
+  ART.installHeightFog(); ART.loadHdrEnvironment(renderer, scene, HDR_URL, 0.45);
   let pipeline = null;
   try { pipeline = createAincradCinemaPipeline(renderer, camera); } catch { pipeline = null; }
 
@@ -60,7 +64,7 @@ export function startGame({ playerId = 'GUEST', autostart = null } = {}) {
   Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 220 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
-  const fogColor = new THREE.Color(0xC9D2CC);
+  const fogColor = new THREE.Color(0xB3BEB6);
   scene.fog = new THREE.FogExp2(fogColor, 1.73 / CFG.vis.zumfut); scene.background = fogColor.clone();
 
   // ------------------------------------------------------------------ materials
@@ -69,204 +73,27 @@ export function startGame({ playerId = 'GUEST', autostart = null } = {}) {
     const load = (m, srgb) => { const t = texLoader.load(`${PBR}${id}_${m}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
     return { map: load('diff', true), normalMap: load('nor', false), roughnessMap: load('rough', false) };
   };
-  const barkTex = canvasTex(256, 512, (g, w, h) => {
-    g.fillStyle = '#7a6655'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 900; i++) { g.strokeStyle = `rgba(${35 + rnd() * 45},${28 + rnd() * 35},${22 + rnd() * 25},${0.18 + rnd() * 0.35})`; g.lineWidth = 1 + rnd() * 3; const x = rnd() * w, y = rnd() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 6, y + 20 + rnd() * 120); g.stroke(); }
-    for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(${70 + rnd() * 30},${95 + rnd() * 40},${48 + rnd() * 20},${0.25 + rnd() * 0.35})`; g.beginPath(); g.ellipse(rnd() * w, h * (0.6 + rnd() * 0.4), 4 + rnd() * 16, 3 + rnd() * 10, 0, 0, 6.28); g.fill(); }
-  }, [3, 2]);
-  const groundTex = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#4b583a'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 5200; i++) { const r = rnd(); g.fillStyle = r < 0.45 ? `rgba(${92 + rnd() * 50},${70 + rnd() * 30},${40 + rnd() * 20},0.55)` : r < 0.8 ? `rgba(${55 + rnd() * 30},${80 + rnd() * 40},${45 + rnd() * 20},0.5)` : `rgba(${30 + rnd() * 20},${30 + rnd() * 20},${25 + rnd() * 15},0.45)`; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 1 + rnd() * 5, 1 + rnd() * 3, rnd() * 3, 0, 6.28); g.fill(); }
-  }, [70, 80]);
-  const softDot = canvasTex(64, 64, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
-  const shaftAlpha = canvasTex(8, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#000'); gr.addColorStop(0.25, '#888'); gr.addColorStop(0.85, '#fff'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, [1, 1], false);
-  const M = {
-    bark: new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.92 }),
-    ground: new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.96 }),
-    leaf: new THREE.MeshStandardMaterial({ color: 0x46613a, roughness: 1 }),
-    wood: new THREE.MeshStandardMaterial({ ...pbr('oak_wood', [2, 2]), roughness: 0.85 }),
-    stone: new THREE.MeshStandardMaterial({ ...pbr('castle_stone', [14, 14]), roughness: 0.9 }),
-    stoneWall: new THREE.MeshStandardMaterial({ ...pbr('castle_stone', [24, 4]), roughness: 0.9, side: THREE.BackSide }),
-    iron: new THREE.MeshStandardMaterial({ ...pbr('dark_iron', [1, 6]), metalness: 0.85, roughness: 0.5 }),
-    window: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, 0.75), toneMapped: false }),
-    flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.6, 0.5), toneMapped: false }),
-    bronze: new THREE.MeshStandardMaterial({ color: 0x9a7440, metalness: 0.9, roughness: 0.32 }),
-    shaft: new THREE.MeshBasicMaterial({ color: 0xfff0c8, alphaMap: shaftAlpha, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
-  };
 
-  // ------------------------------------------------------------------ world: forest (stage 1-2)
+  // ------------------------------------------------------------------ world: forest (stage 1-2) — built by art.js
   const forest = new THREE.Group(); scene.add(forest);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(760, 620), M.ground);
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, 150); ground.receiveShadow = true; forest.add(ground);
   const colliders = []; const grid = new Map(); const CELL = 12;
   const gridAdd = (c) => { const k = `${Math.floor(c.x / CELL)},${Math.floor(c.z / CELL)}`; (grid.get(k) || grid.set(k, []).get(k)).push(c); };
   const pathX = (z) => Math.sin(z / 60) * 22 - z * 0.08;
   const CLEARING = new THREE.Vector3(-46, 0, 345);
-
-  // Zumfut: three hollowed baobabs
-  const profile = [[15, 0], [16.6, 1.5], [15.6, 6], [15.2, 20], [15.6, 34], [14.6, 44], [11.5, 51], [7.5, 55], [5.2, 58], [4.6, 61]];
-  const radiusAt = (y) => { for (let i = 1; i < profile.length; i++) if (y <= profile[i][1]) { const [r0, y0] = profile[i - 1], [r1, y1] = profile[i]; return lerp(r0, r1, (y - y0) / (y1 - y0)); } return 4.6; };
-  const lathe = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 44);
-  const baobabs = [{ x: 0, z: -105, s: 1 }, { x: -50, z: -138, s: 0.92 }, { x: 48, z: -142, s: 0.96 }];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v3 = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
-  const winMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.1, 1.7), M.window, 210); let wc = 0;
-  const lanternLights = [];
-  for (const b of baobabs) {
-    const trunk = new THREE.Mesh(lathe, M.bark); trunk.scale.setScalar(b.s); trunk.position.set(b.x, 0, b.z); trunk.castShadow = trunk.receiveShadow = true; forest.add(trunk);
-    const c = { x: b.x, z: b.z, r: 16.8 * b.s }; colliders.push(c); gridAdd(c);
-    for (let i = 0; i < 70; i++) {
-      const y = 3 + i * 0.78, a = i * 0.61 + b.x, r = radiusAt(y) * b.s + 0.06;
-      m4.compose(v3.set(b.x + Math.cos(a) * r, y * b.s, b.z + Math.sin(a) * r), q.setFromAxisAngle(up, -a + Math.PI / 2), sc); winMesh.setMatrixAt(wc++, m4);
-    }
-    for (let k = 0; k < 9; k++) {
-      const y = 7 + k * 4.6, a = k * 1.9 + b.z * 0.07, r = radiusAt(y);
-      const bal = new THREE.Group();
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 1.8), M.wood); deck.position.z = 0.9; deck.castShadow = true; bal.add(deck);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.08, 0.08), M.wood); rail.position.set(0, 1, 1.75); bal.add(rail);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), M.window); lamp.position.set(1.6, 1.4, 0.2); bal.add(lamp);
-      bal.position.set(b.x + Math.cos(a) * r * b.s, y * b.s, b.z + Math.sin(a) * r * b.s); bal.rotation.y = -a + Math.PI / 2; forest.add(bal);
-    }
-    const crown = new THREE.Group(); crown.position.set(b.x, 58 * b.s, b.z);
-    for (let k = 0; k < 7; k++) {
-      const ang = (k / 7) * 6.283 + rnd() * 0.4, len = 16 + rnd() * 7;
-      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 2.4, len, 8), M.bark); br.position.set(Math.cos(ang) * len * 0.35, len * 0.3, Math.sin(ang) * len * 0.35); br.rotation.z = Math.cos(ang) * -1.05; br.rotation.x = Math.sin(ang) * 1.05; br.castShadow = true; crown.add(br);
-      const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(8 + rnd() * 3, 2), M.leaf); leaf.scale.y = 0.32; leaf.position.set(Math.cos(ang) * len * 0.8, len * 0.5, Math.sin(ang) * len * 0.8); leaf.castShadow = true; crown.add(leaf);
-    }
-    forest.add(crown);
-    const pl = new THREE.PointLight(0xffb060, 18, 30, 2); pl.position.set(b.x, 4, b.z + radiusAt(4) * b.s + 2); forest.add(pl); lanternLights.push(pl);
-  }
-  winMesh.count = wc; forest.add(winMesh);
-  const gate = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 8, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 2.2, 2.6), toneMapped: false }));
-  gate.position.set(0, 3, -78); forest.add(gate);
-  const gateBase = new THREE.Mesh(new THREE.CylinderGeometry(4, 4.4, 0.5, 24), M.stone); gateBase.position.set(0, 0.25, -78); gateBase.receiveShadow = true; forest.add(gateBase);
-
-  // instanced forest
-  const N = mobile ? 520 : 760;
-  const trunkGeo = new THREE.CylinderGeometry(0.55, 1.15, 34, 8); trunkGeo.translate(0, 17, 0);
-  const canopyGeo = new THREE.IcosahedronGeometry(6, 1); canopyGeo.scale(1, 0.5, 1);
-  const trunks = new THREE.InstancedMesh(trunkGeo, M.bark, N), canopies = new THREE.InstancedMesh(canopyGeo, M.leaf, N);
-  trunks.castShadow = canopies.castShadow = true; trunks.receiveShadow = true;
-  let placed = 0;
-  while (placed < N) {
-    const x = (rnd() - 0.5) * 700, z = -40 + rnd() * 430;
-    if (z < 5 && Math.abs(x) < 120) continue;
-    if (Math.abs(x - pathX(z)) < 6) continue;
-    if (Math.hypot(x - CLEARING.x, z - CLEARING.z) < 24) continue;
-    const s = 0.7 + rnd() * 0.9;
-    m4.compose(v3.set(x, 0, z), q.setFromAxisAngle(up, rnd() * 6.28), sc.set(s, 0.8 + rnd() * 0.5, s)); trunks.setMatrixAt(placed, m4);
-    m4.compose(v3.set(x, 30 * (0.8 + rnd() * 0.4), z), q, sc.set(s * 1.4, s, s * 1.4)); canopies.setMatrixAt(placed, m4);
-    gridAdd({ x, z, r: 1.15 * s }); placed++;
-  }
-  sc.set(1, 1, 1); forest.add(trunks, canopies);
-  // light shafts through canopy gaps
-  const shaftGeo = new THREE.CylinderGeometry(1.2, 4.2, 34, 16, 1, true); shaftGeo.translate(0, 17, 0);
-  for (let i = 0; i < 16; i++) {
-    const z = 10 + i * 24 + rnd() * 10, x = pathX(z) + (rnd() - 0.5) * 18;
-    const s = new THREE.Mesh(shaftGeo, M.shaft); s.position.set(x, 0, z); s.rotation.z = 0.12; s.rotation.x = -0.1; forest.add(s);
-  }
-  // fireflies
-  const ffN = 260, ffGeo = new THREE.BufferGeometry(), ffPos = new Float32Array(ffN * 3);
-  for (let i = 0; i < ffN; i++) { const z = rnd() * 380; ffPos.set([pathX(z) + (rnd() - 0.5) * 60, 0.6 + rnd() * 3.5, z], i * 3); }
-  ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
-  const fireflies = new THREE.Points(ffGeo, new THREE.PointsMaterial({ map: softDot, color: new THREE.Color(1.6, 2.2, 0.8), size: 0.35, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-  forest.add(fireflies);
-  // ground mist
-  const mistN = 1100, mistGeo = new THREE.BufferGeometry(), mistPos = new Float32Array(mistN * 3);
-  for (let i = 0; i < mistN; i++) mistPos.set([(rnd() - 0.5) * 110, 0.3 + rnd() * 5, (rnd() - 0.5) * 110], i * 3);
-  mistGeo.setAttribute('position', new THREE.BufferAttribute(mistPos, 3));
-  const mistMat = new THREE.PointsMaterial({ map: softDot, color: 0xe7ece8, size: 9, transparent: true, opacity: 0.3, depthWrite: false });
-  const mist = new THREE.Points(mistGeo, mistMat); forest.add(mist);
-  // marker trees & bells
-  const bellGeo = new THREE.LatheGeometry([[0, 0.5], [0.12, 0.48], [0.2, 0.36], [0.24, 0.14], [0.32, 0]].map(([r, y]) => new THREE.Vector2(r, y)), 18);
-  const bells = [70, 170, 270].map((z, i) => {
-    const x = pathX(z) + (i % 2 ? 4.6 : -4.6), dir = Math.sign(pathX(z) - x);
-    const marker = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.7, 32, 10), M.bark); marker.position.set(x, 16, z); marker.castShadow = true; forest.add(marker);
-    const c = { x, z, r: 1.8 }; colliders.push(c); gridAdd(c);
-    const peg = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.2, 0.24), M.wood); peg.position.set(x + dir * 1.7, 3.4, z); forest.add(peg);
-    const bell = new THREE.Mesh(bellGeo, M.bronze); bell.position.set(x + dir * 2.2, 2.6, z); bell.visible = false; bell.castShadow = true; forest.add(bell);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.75, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.8, 0.8), toneMapped: false, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(x + dir * 2.2, 0.06, z); forest.add(ring);
-    return { x: x + dir * 2.2, z, bell, ring, hung: false, hold: 0, swing: 0 };
-  });
-  // spirit tree portal (appears after stage 2)
-  const spirit = new THREE.Group(); spirit.position.set(CLEARING.x - 4, 0, CLEARING.z + 17);
-  const st = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 26, 10), new THREE.MeshStandardMaterial({ color: 0x3c4a52, emissive: 0x2a5f6a, emissiveIntensity: 0.6, roughness: 0.7 }));
-  st.position.y = 13; spirit.add(st);
-  const portal = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.0, 2.4), toneMapped: false, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
-  portal.position.set(0, 2.4, -2.7); spirit.add(portal);
-  const spiritLight = new THREE.PointLight(0x7fe3ff, 0, 22, 2); spiritLight.position.set(0, 3, -4); spirit.add(spiritLight);
-  spirit.visible = false; forest.add(spirit); colliders.push({ x: spirit.position.x, z: spirit.position.z, r: 2.4 }); gridAdd(colliders[colliders.length - 1]);
+  const FW = ART.buildForest({ forest, pbr, pathX, CLEARING, mobile, addCollider: (c) => { colliders.push(c); gridAdd(c); } });
+  const { baobabs, bells, spirit, portal, spiritLight } = FW;
 
   // ------------------------------------------------------------------ world: boss hall (stage 3)
   const HALL = new THREE.Vector3(800, 0, 0);
   const hall = new THREE.Group(); hall.position.copy(HALL); hall.visible = false; scene.add(hall);
-  const hallFloor = new THREE.Mesh(new THREE.CircleGeometry(CFG.boss.arena + 1, 64), M.stone); hallFloor.rotation.x = -Math.PI / 2; hallFloor.receiveShadow = true; hall.add(hallFloor);
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(CFG.boss.arena + 1, CFG.boss.arena + 1, 22, 64, 1, true), M.stoneWall); wall.position.y = 11; wall.receiveShadow = true; hall.add(wall);
-  const ceil = new THREE.Mesh(new THREE.CircleGeometry(CFG.boss.arena + 1, 48), new THREE.MeshStandardMaterial({ color: 0x1c1915, roughness: 1, side: THREE.DoubleSide })); ceil.rotation.x = Math.PI / 2; ceil.position.y = 22; hall.add(ceil);
-  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 22, 20), M.iron); pillar.position.set(0, 11, -14); pillar.castShadow = pillar.receiveShadow = true; hall.add(pillar);
-  for (let y = 1; y < 22; y += 2.2) { const band = new THREE.Mesh(new THREE.TorusGeometry(1.86, 0.09, 6, 24), M.iron); band.rotation.x = Math.PI / 2; band.position.set(0, y, -14); hall.add(band); }
-  for (let i = 0; i < 6; i++) { // mud patches
-    const a = i / 6 * 6.283 + 0.4, r = 10 + (i % 2) * 7;
-    const mud = new THREE.Mesh(new THREE.CircleGeometry(2.6 + rnd() * 1.4, 20), new THREE.MeshStandardMaterial({ color: 0x5a4a34, roughness: 0.28, metalness: 0.0, transparent: true, opacity: 0.55 }));
-    mud.rotation.x = -Math.PI / 2; mud.position.set(Math.cos(a) * r, 0.02, Math.sin(a) * r); mud.receiveShadow = true; hall.add(mud);
-  }
-  const torches = [];
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * 6.283, r = CFG.boss.arena - 0.6;
-    const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.08, 1.0, 6), M.iron); holder.position.set(Math.cos(a) * r, 4.2, Math.sin(a) * r); hall.add(holder);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 8), M.flame); flame.position.set(Math.cos(a) * r, 4.95, Math.sin(a) * r); hall.add(flame);
-    let light = null;
-    if (i % 2 === 0) { light = new THREE.PointLight(0xff9a40, 26, 26, 2); light.position.set(Math.cos(a) * (r - 1), 5.2, Math.sin(a) * (r - 1)); hall.add(light); }
-    torches.push({ flame, light, phase: rnd() * 6 });
-  }
-  const crack = new THREE.SpotLight(0xe8e2d4, 70, 40, 0.34, 0.75, 1.6); crack.position.set(4, 21.5, 2); crack.target.position.set(0, 0, 0);
-  crack.castShadow = true; crack.shadow.mapSize.set(1024, 1024); hall.add(crack, crack.target);
-  const crackShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 6.5, 22, 20, 1, true), M.shaft.clone()); crackShaft.material.opacity = 0.11; crackShaft.position.set(2, 11, 1); crackShaft.rotation.z = -0.18; hall.add(crackShaft);
-  const poisonLight = new THREE.PointLight(0x7dff5a, 0, 30, 2); poisonLight.position.y = 2; hall.add(poisonLight);
+  const HW = ART.buildHall({ hall, pbr, arena: CFG.boss.arena, mobile });
+  const { poisonLight } = HW;
 
-  // ------------------------------------------------------------------ characters (procedural)
-  function humanoid({ body = 0x2a2c33, trim = 0x8a8f99, skin = 0xd9b89a, hair = 0x1d1b1a, cape = 0x1b1d22, height = 1.74, ears = false, blade = 0xd8dde6 } = {}) {
-    const g = new THREE.Group(); const s = height / 1.74;
-    const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.15, ...o });
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.48, 4, 10), mat(body)); torso.position.y = 1.17; g.add(torso);
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.08, 12), mat(trim, { metalness: 0.6 })); belt.position.y = 0.93; g.add(belt);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), mat(skin)); head.position.y = 1.6; g.add(head);
-    const hairM = new THREE.Mesh(new THREE.SphereGeometry(0.162, 16, 12, 0, 6.283, 0, 1.75), mat(hair, { roughness: 0.8 })); hairM.position.y = 1.62; hairM.rotation.x = -0.25; g.add(hairM);
-    if (ears) for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.16, 6), mat(skin)); e.position.set(sx * 0.15, 1.63, 0); e.rotation.z = -sx * 1.2; g.add(e); }
-    const capeM = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.05, 1, 6), mat(cape, { side: THREE.DoubleSide, roughness: 0.9 })); capeM.position.set(0, 0.95, -0.24); capeM.rotation.x = 0.08; g.add(capeM);
-    const legs = [], arms = [];
-    for (const sx of [-1, 1]) {
-      const leg = new THREE.Group(); leg.position.set(sx * 0.11, 0.86, 0);
-      const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.66, 4, 8), mat(body)); l.position.y = -0.43; leg.add(l);
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.12, 0.26), mat(0x2b2520)); boot.position.set(0, -0.82, 0.04); leg.add(boot);
-      g.add(leg); legs.push(leg);
-      const arm = new THREE.Group(); arm.position.set(sx * 0.33, 1.42, 0);
-      const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.5, 4, 8), mat(body)); a.position.y = -0.3; arm.add(a);
-      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), mat(trim, { metalness: 0.7, roughness: 0.35 })); arm.add(pad);
-      g.add(arm); arms.push(arm);
-    }
-    const sword = new THREE.Group();
-    const bladeM = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 0.012), new THREE.MeshStandardMaterial({ color: blade, metalness: 0.95, roughness: 0.18 })); bladeM.position.y = 0.58; sword.add(bladeM);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.05), mat(trim, { metalness: 0.8 })); guard.position.y = 0.1; sword.add(guard);
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 6), mat(0x3a2a1a)); sword.add(grip);
-    sword.position.set(0, -0.6, 0.08); sword.rotation.x = Math.PI / 2; arms[1].add(sword);
-    g.scale.setScalar(s); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    return { g, legs, arms, sword, capeM, torso };
-  }
-  function animateHumanoid(h, speed, t, swing = 0, swingStyle = 0) {
-    const w = clamp(speed / 6, 0, 1.3), ph = t * (6 + speed * 1.2);
-    h.legs[0].rotation.x = Math.sin(ph) * 0.7 * w; h.legs[1].rotation.x = -Math.sin(ph) * 0.7 * w;
-    h.arms[0].rotation.x = -Math.sin(ph) * 0.5 * w;
-    if (swing > 0) {
-      const k = Math.sin(swing * Math.PI);
-      if (swingStyle === 1) { h.arms[1].rotation.set(-2.4 + k * 3.0, 0, 0); }        // vertical
-      else if (swingStyle === 2) { h.arms[1].rotation.set(-1.5, 0, 1.2 - k * 2.6); }   // horizontal
-      else { h.arms[1].rotation.set(-1.2 - k * 0.6, 0, -0.9 + k * 1.9); }              // diagonal
-    } else { h.arms[1].rotation.set(Math.sin(ph) * 0.5 * w - 0.25, 0, 0); }
-    h.torso.position.y = 1.17 + Math.abs(Math.sin(ph)) * 0.03 * w;
-    h.capeM.rotation.x = 0.08 + w * 0.35;
-  }
-  const player = { h: humanoid(), pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), hp: CFG.maxHp, st: CFG.staminaMax,
+  // ------------------------------------------------------------------ characters — original swordsman & knights (art.js)
+  const humanoid = (preset = 'swordsman') => ART.makeHumanoid(preset, { swordUrl: preset === 'swordsman' ? SWORD_URL : null });
+  const animateHumanoid = ART.animateHumanoid;
+  const player = { h: humanoid('swordsman'), pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), hp: CFG.maxHp, st: CFG.staminaMax,
     state: 'idle', stateT: 0, combo: 0, comboWin: 0, skillCd: 0, iframe: 0, stun: 0, poison: 0, poisonTick: 0, potions: CFG.potions, antidotes: CFG.antidotes,
     switchCd: 0, bonus: 0, hitThisSwing: new Set(), swingStyle: 0 };
   scene.add(player.h.g);
@@ -344,57 +171,17 @@ export function startGame({ playerId = 'GUEST', autostart = null } = {}) {
 
   // ------------------------------------------------------------------ enemies
   const enemies = [];
-  const spiderMat = new THREE.MeshStandardMaterial({ color: 0x24221f, roughness: 0.55, metalness: 0.1 });
-  const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.4, 0.3), toneMapped: false });
   function makeSpider(x, z) {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.85, 14, 10), spiderMat.clone()); body.scale.set(1, 0.62, 1.35); body.position.y = 1.4; g.add(body);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 8), spiderMat); head.position.set(0, 1.3, 1.05); g.add(head);
-    for (const sx of [-0.15, 0.15]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), eyeMat); e.position.set(sx, 1.42, 1.45); g.add(e); }
-    const legs = [];
-    for (let k = 0; k < 8; k++) {
-      const side = k < 4 ? 1 : -1, idx = k % 4;
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 2.8, 5), spiderMat); leg.geometry.translate(0, -1.4, 0);
-      leg.position.set(side * 0.55, 1.5, (idx - 1.5) * 0.42); leg.rotation.z = side * 1.05; leg.rotation.x = (idx - 1.5) * 0.35; g.add(leg); legs.push(leg);
-    }
-    g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.position.set(x, 0, z); scene.add(g);
-    const e = { kind: 'spider', name: '灌木蜘蛛', g, legs, pos: g.position, hp: CFG.spider.hp, maxHp: CFG.spider.hp, r: 1.1, state: 'wander', t: 0, cd: 1 + Math.random(), lured: 0, target: new THREE.Vector3(x, 0, z), phase: Math.random() * 6, flash: 0, alive: true };
+    const m = ART.makeSpiderModel(); const g = m.g; g.position.set(x, 0, z); scene.add(g);
+    const e = { kind: 'spider', name: '灌木蜘蛛', g, model: m, pos: g.position, hp: CFG.spider.hp, maxHp: CFG.spider.hp, r: 1.6, state: 'wander', t: 0, cd: 1 + Math.random(), lured: 0, target: new THREE.Vector3(x, 0, z), phase: Math.random() * 6, flash: 0, alive: true };
     enemies.push(e); return e;
   }
-  function makeKnight(kind) {
-    const dark = kind === 'dark';
-    const h = humanoid(dark ? { body: 0x2a2233, trim: 0x6d5a8a, skin: 0x8a6a5c, hair: 0x9a8ac4, cape: 0x221a2c, height: 1.82, ears: true, blade: 0xb9a8e0 }
-                            : { body: 0xb8c2b4, trim: 0xd9c27f, skin: 0xe8d3bd, hair: 0xd8cf9a, cape: 0x4f6b47, height: 1.84, ears: true, blade: 0xe6efe0 });
-    scene.add(h.g); return h;
-  }
+  function makeKnight(kind) { const h = humanoid(kind === 'dark' ? 'darkKnight' : 'forestKnight'); scene.add(h.g); return h; }
 
   // ------------------------------------------------------------------ boss: Nerius
   let boss = null;
   function makeBoss() {
-    const g = new THREE.Group();
-    const barkM = new THREE.MeshStandardMaterial({ map: barkTex, color: 0x6b5644, roughness: 0.95 });
-    const mossM = new THREE.MeshStandardMaterial({ color: 0x4f6b3a, roughness: 1 });
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.1, 4.6, 12, 4), barkM); torso.position.y = 5.2; g.add(torso);
-    const hips = new THREE.Mesh(new THREE.SphereGeometry(1.9, 12, 8), barkM); hips.scale.y = 0.6; hips.position.y = 3.1; g.add(hips);
-    const legs = [];
-    for (const sx of [-1, 1]) { const l = new THREE.Group(); l.position.set(sx * 1.1, 3.0, 0); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.1, 3.2, 9), barkM); m.position.y = -1.5; l.add(m); for (let r = 0; r < 4; r++) { const root = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.8, 6), barkM); root.position.set(Math.cos(r * 1.6) * 0.8, -2.9, Math.sin(r * 1.6) * 0.8); root.rotation.z = Math.cos(r * 1.6) * 1.1; root.rotation.x = -Math.sin(r * 1.6) * 1.1; l.add(root); } g.add(l); legs.push(l); }
-    const arms = [];
-    for (const sx of [-1, 1]) {
-      const a = new THREE.Group(); a.position.set(sx * 1.9, 6.6, 0);
-      const up1 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 3.0, 8), barkM); up1.position.y = -1.4; a.add(up1);
-      const fore = new THREE.Group(); fore.position.y = -2.8; a.add(fore);
-      const f1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 2.6, 8), barkM); f1.position.y = -1.2; fore.add(f1);
-      for (let k = 0; k < 4; k++) { const claw = new THREE.Mesh(new THREE.ConeGeometry(0.12, 1.3, 5), barkM); claw.position.set((k - 1.5) * 0.18, -2.9, 0.1); claw.rotation.x = 0.25; fore.add(claw); }
-      a.rotation.z = sx * 0.35; g.add(a); arms.push(a);
-    }
-    const crown = new THREE.Group(); crown.position.y = 7.6; g.add(crown);
-    for (let k = 0; k < 9; k++) { const ang = k / 9 * 6.283; const br = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.3, 2.6 + Math.random(), 6), barkM); br.position.set(Math.cos(ang) * 0.8, 1.1, Math.sin(ang) * 0.8); br.rotation.z = Math.cos(ang) * -0.6; br.rotation.x = Math.sin(ang) * 0.6; crown.add(br); }
-    for (let k = 0; k < 6; k++) { const moss = new THREE.Mesh(new THREE.SphereGeometry(0.5 + Math.random() * 0.4, 8, 6), mossM); moss.scale.y = 0.4; moss.position.set((Math.random() - 0.5) * 2.6, 3.5 + Math.random() * 4, (Math.random() - 0.5) * 2); g.add(moss); }
-    const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.35, 0.25), toneMapped: false });
-    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), coreMat); core.position.y = 8.1; g.add(core);
-    const coreLight = new THREE.PointLight(0xff3020, 30, 18, 2); coreLight.position.y = 8.1; g.add(coreLight);
-    const eyes = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.1), coreMat); eyes.position.set(0, 7.2, 1.45); g.add(eyes);
-    g.traverse(o => { if (o.isMesh && o.material !== coreMat) { o.castShadow = true; o.receiveShadow = true; } });
+    const T = ART.makeTreant(); const { g, legs, arms, crown, core, coreMat, coreLight, barkM } = T;
     g.position.set(HALL.x, -9, HALL.z - 6); scene.add(g);
     const total = CFG.boss.barHp * CFG.boss.bars;
     boss = { kind: 'boss', name: '邪惡樹人・涅里烏斯', g, legs, arms, crown, core, coreMat, coreLight, barkM, pos: g.position, hp: total, maxHp: total, r: CFG.boss.radius,
@@ -603,7 +390,7 @@ export function startGame({ playerId = 'GUEST', autostart = null } = {}) {
     const inHall = which === 'hall'; hall.visible = inHall; forest.visible = !inHall;
     sun.castShadow = !inHall;
     if (inHall) { scene.fog.density = 1.73 / CFG.vis.hall; hemi.intensity = 0.28; hemi.color.set(0x9aa6c0); hemi.groundColor.set(0x2a2018); sun.intensity = 0.0; scene.environmentIntensity = 0.15; }
-    else { hemi.intensity = 1.0; hemi.color.set(0xdfe7e2); hemi.groundColor.set(0x39422f); sun.intensity = 2.1; scene.environmentIntensity = 0.35; }
+    else { hemi.intensity = 0.75; hemi.color.set(0xd6e0da); hemi.groundColor.set(0x2f3826); sun.intensity = 2.3; scene.environmentIntensity = 0.3; }
   }
   function beginStage(n) {
     G.stage = n; G.playing = true; G.ended = false; G.stageStart = G.time; player.state = 'idle'; player.stun = 0; player.poison = 0;
@@ -708,8 +495,7 @@ export function startGame({ playerId = 'GUEST', autostart = null } = {}) {
     const dx = tx - e.pos.x, dz = tz - e.pos.z, len = Math.hypot(dx, dz);
     if (len > 0.1 && speed > 0 && (e.state !== 'chase' || d > 2.0)) { e.pos.x += dx / len * speed * dt; e.pos.z += dz / len * speed * dt; e.g.rotation.y = Math.atan2(dx, dz); }
     e.phase += dt * (speed > 2 ? 14 : 6);
-    e.legs.forEach((l, k) => { l.rotation.x = ((k % 4) - 1.5) * 0.35 + Math.sin(e.phase + k * 1.7) * 0.28; });
-    e.g.children[0].material.emissive?.setScalar(e.flash > 0 ? 0.6 : 0);
+    e.model.animate(e.phase, speed); e.model.setFlash(e.flash > 0 ? 0.6 : 0);
   }
   function updateKnightFoe(e, dt) {
     const targetIsAlly = G.ally && G.ally.taunt > 0; const tp = targetIsAlly ? G.ally.pos : player.pos;
@@ -776,10 +562,10 @@ export function startGame({ playerId = 'GUEST', autostart = null } = {}) {
     const rate = B.phase === 3 ? 0.7 : 1;
     if (B.act) {
       B.actT -= dt; const a = B.act;
-      if (a.kind === 'sweep') { const k = 1 - B.actT / a.dur; B.arms[a.side].rotation.x = -k * 1.6; B.arms[a.side].rotation.z = (a.side ? -1 : 1) * (0.35 + k * 0.9); }
+      if (a.kind === 'sweep') { const k = 1 - B.actT / a.dur; B.arms[a.side].rotation.x = -k * 1.6; B.arms[a.side].rotation.z = (a.side ? 1 : -1) * (0.35 + k * 0.9); }
       if (a.kind === 'stomp') { B.g.rotation.x = Math.min(0.25, (1 - B.actT / a.dur) * 0.3); }
       if (a.kind === 'mist') { B.crown.scale.setScalar(1 - (1 - B.actT / a.dur) * 0.25); }
-      if (B.actT <= -a.recover) { B.act = null; B.cd = (1.0 + Math.random() * 0.8) * rate; B.g.rotation.x = 0; B.crown.scale.setScalar(1); B.arms.forEach((arm, i) => { arm.rotation.x = 0; arm.rotation.z = (i ? 1 : -1) * -0.35; }); }
+      if (B.actT <= -a.recover) { B.act = null; B.cd = (1.0 + Math.random() * 0.8) * rate; B.g.rotation.x = 0; B.crown.scale.setScalar(1); B.arms.forEach((arm, i) => { arm.rotation.x = 0; arm.rotation.z = (i ? 1 : -1) * 0.35; }); }
     } else {
       B.cd -= dt; B.g.rotation.y += angDiff(yaw, B.g.rotation.y) * Math.min(1, dt * 2.2);
       if (d > 7) { B.pos.x += dx / d * 1.8 * dt; B.pos.z += dz / d * 1.8 * dt; B.legs[0].rotation.x = Math.sin(G.now * 2.5) * 0.25; B.legs[1].rotation.x = -Math.sin(G.now * 2.5) * 0.25; }
@@ -902,7 +688,7 @@ export function startGame({ playerId = 'GUEST', autostart = null } = {}) {
     const swing = P.state === 'attack' ? 1 - P.stateT / CFG.combo[P.combo].t : P.state === 'skill' ? clamp(1 - (P.stateT - CFG.skill.stiff) / CFG.skill.t, 0, 1) : 0;
     animateHumanoid(P.h, P.state === 'dodge' ? 9 : speed, G.now, swing, P.swingStyle);
     g.rotation.x = P.state === 'dodge' ? Math.sin((1 - P.stateT / CFG.dodge.t) * Math.PI) * 0.5 : P.state === 'stun' ? -0.35 : 0;
-    P.h.sword.children[0].material.emissive?.setRGB(P.state === 'skill' ? 1.4 : 0, P.state === 'skill' ? 0.9 : 0, P.state === 'skill' ? 0.2 : 0);
+    P.h.setGlow(P.state === 'skill' ? 1 : 0);
   }
 
   function stageLogic(dt) {
@@ -956,17 +742,8 @@ export function startGame({ playerId = 'GUEST', autostart = null } = {}) {
     scene.fog.density = 1.73 / G.vis;
     if (G.stage === 3) { scene.fog.color.setHex(0x1a1612); scene.background.setHex(0x0e0c0a); }
     else { scene.fog.color.copy(fogColor); scene.background.copy(fogColor); }
-    if (forest.visible) {
-      mist.position.set(player.pos.x, 0, player.pos.z); mistMat.opacity = clamp(0.4 - (G.vis - 15) * 0.0045, 0.05, 0.4);
-      for (let i = 0; i < mistN; i++) { let z = mistPos[i * 3 + 2] + dt * 0.3; if (z > 55) z -= 110; mistPos[i * 3 + 2] = z; mistPos[i * 3] += Math.sin(G.now * 0.1 + i) * dt * 0.5; }
-      mistGeo.attributes.position.needsUpdate = true;
-      for (let i = 0; i < ffN; i++) ffPos[i * 3 + 1] = 0.6 + ((Math.sin(G.now * 0.7 + i * 1.3) + 1) * 1.7);
-      ffGeo.attributes.position.needsUpdate = true;
-      lanternLights.forEach((l, i) => { l.intensity = 16 + Math.sin(G.now * 7 + i) * 2.5; });
-      gate.rotation.y += dt * 0.6;
-    } else {
-      torches.forEach(T => { const f = 0.85 + Math.sin(G.now * 13 + T.phase) * 0.08 + Math.sin(G.now * 29 + T.phase * 2) * 0.05; T.flame.scale.set(1, f, 1); if (T.light) T.light.intensity = 24 * f; });
-    }
+    if (forest.visible) FW.update(dt, G.now, player.pos, G.vis);
+    else HW.update(dt, G.now);
     // sun & shadow camera follow player (dappled canopy light)
     sun.position.set(player.pos.x - 30, 90, player.pos.z - 45); sun.target.position.copy(player.pos);
     if (pipeline) pipeline.setMood(G.mood);
