@@ -166,3 +166,17 @@ tech_binding:
   asset_pipeline: "Tripo3D/Meshy -> retopology -> Mixamo rig -> gltf-transform (Meshopt/Draco + KTX2) -> .glb"
   streaming: "單殼引擎按需串流本層資產包，離層 dispose"
   art: "日系半寫實電影級 3D，PBR Metallic-Roughness，Albedo 禁純黑純白，鋼鐵可見度 30%"
+
+# --- 引擎載入補完：zones 與 safe spawn（對接 design-spec.yaml）---
+zones:
+  - {zone_id: "floor-035-mishe", zone_tag: "safe_zone", spawn: {id: "mishe_teleport_gate", pos: [0, 0, 0]}}
+  - {zone_id: "floor-035-weathercock", zone_tag: "safe_zone"}
+  - {zone_id: "floor-035-wandering-forest", zone_tag: "field"}
+  - {zone_id: "floor-035-giant-fir", zone_tag: "field"}
+  - {zone_id: "floor-035-labyrinth", zone_tag: "labyrinth"}
+  - {zone_id: "floor-035-boss-room", zone_tag: "labyrinth", anti_crystal_zone: false}
+safe_spawn: {id: "mishe_teleport_gate", zone_id: "floor-035-mishe", pos: [0, 0, 0]}
+cycles:  # RFC-0002 選填統一索引
+  - {id: forest_warp, period_s: 60, telegraph_s: 3, zones: ["floor-035-wandering-forest", "floor-035-labyrinth"]}
+  - {id: day_night, period_s: 86400, zones: ["floor-035-mishe", "floor-035-wandering-forest"]}
+  - {id: christmas_event, period: "annual_12-24", zones: ["floor-035-giant-fir"]}

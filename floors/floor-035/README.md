@@ -306,3 +306,20 @@ floor_35:
 **NPC 行為規格**：daily_routine 採 package_stack（quest_override 最高優先，依序 quest > work > social > sleep）；knowledge_boundary 三級（knows_well／heard_of／unaware）＋傳聞延遲與 confidence cap——賽門傳遞消息延遲半日、信心上限 0.8。營業窗/作息時刻正典查無，皆原創標註。
 
 **查無明寫**：正典逐層建議等級/物價公式、任務獎金公式、尼可拉斯等級/HP、NPC 作息表、Boss telegraph 秒數/enrage/傷害係數——以上皆查無，本節數字為設計參考/原創，不冒充正典。
+
+### 8.13 World Flag 登記表（跨層稽核補密度）【本計畫原創】
+
+統一命名 `flag_f035_<event>`；boss_cleared 採全塔建議格式 `flag_fNNN_boss_cleared`。
+
+| flag | 產出事件 | 消費端 |
+| :--- | :--- | :--- |
+| `flag_f035_boss_cleared` | 巴魯加討伐完成 | 第 36 層轉移門解鎖判定、密歇慶典對話 |
+| `flag_f035_map_sharing_learned` | 《地圖只有一張》完成 | 告示板雙地圖宣導、第 36 層雙地圖慣例 |
+| `flag_f035_cheesecake_supply_secured` | 《風見雞亭的起司蛋糕》完成 | 風見雞亭菜單、雲帆商隊信任 |
+| `flag_f035_green_cursor_warned` | 《綠色游標》警告分支 | NPC 態度、後續情報任務 |
+| `flag_f035_ten_seconds_understood` | 《巨樅下的十秒》完成 | 聖誕傳聞對話趨向真相 |
+| `flag_f035_forest_map_registered` | 首次在告示板登記地圖持有人 | 老傑夫對話、地圖價格 |
+| `flag_f035_giant_fir_visited` | 首次抵達巨型樅樹 | 尼可拉斯傳聞線開啟 |
+| `flag_f035_labyrinth_entered` | 首次進入迷宮塔 | 報時員教學、迷宮地圖解鎖 |
+| `flag_f035_caravan_node_active` | 雲帆商隊節點啟用（琥珀樹脂出貨） | 商隊班次、跨層價格 |
+| `flag_f035_tamer_corner_joined` | 加入馴獸師互助角 | 凜對話、心之道具保管教學 |
