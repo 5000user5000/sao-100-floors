@@ -8,6 +8,7 @@ strata_act: 1
 steel_visibility_percent: 10
 human_curator: "@BearTechnician"
 ai_assisted: true
+ai_role: "AI 依原著地形錨點建立霧系統、感官與玩法參數，經層主審校"
 
 physics:
   gravity_m_s2: 9.81
@@ -107,19 +108,63 @@ sensory_details:
 sub_zones:
   - zone_id: "floor-003-zumfut-tree-city"
     name: "茲姆福特樹洞城"
+    zone_tag: "safe_zone"
     temp_offset_c: 2.0
     humidity_percent: 70
     note: "樹內比林下溫暖乾燥，是整層最舒適的地方"
   - zone_id: "floor-003-wavering-mists"
     name: "迷霧森林"
+    zone_tag: "field"
     temp_offset_c: -2.5
     humidity_percent: 97
     note: "霧系統的主要作用區"
   - zone_id: "floor-003-northern-pass"
     name: "北部山脈隘口"
+    zone_tag: "field"
     temp_offset_c: -5.0
     wind_speed_factor: 3.0
     note: "全層唯一有穿堂風的地方，野外 Boss 怠惰樹人把守於此（名稱見 rumors/ 考據）"
+  - zone_id: "floor-003-southern-rim"
+    name: "南緣霧瀑（外緣）"
+    zone_tag: "field"
+    temp_offset_c: -4.0
+    wind_speed_factor: 4.0
+    note: "迷霧森林南端的外緣：霧越過鋼鐵護欄，像瀑布一樣緩緩流進下方雲海；護欄外掛桁架上長滿青苔（world-charter 外緣體驗、STRATA 鋼鐵錨點）"
+  - zone_id: "floor-003-labyrinth"
+    name: "石化巨樹迷宮"
+    zone_tag: "labyrinth"
+    temp_offset_c: -3.0
+    humidity_percent: 75
+    note: "樹根迴廊寬 4～6 m（≥ 3.6 m 標準），Boss 房內有貫穿上下層的鉚接鋼柱；Boss 房非反結晶區，可使用解毒結晶"
+
+gameplay_modifiers:
+  mist_navigation:
+    detection_range_modifier:
+      edge_zone: -0.15
+      deep_forest: -0.35
+      surge: -0.60
+    note: "霧中索敵距離下降；霧回流後剛走過的路在視野中消失，需靠青苔方位、水流聲與氣味辨路"
+  sound_aggro:
+    thicket_spider_hearing_radius_m: 30
+    triggers: ["戰鬥金屬撞擊聲", "一般銅鈴（flag_f003_mist_bells_hung 且非消音版）", "奔跑踩斷枯枝"]
+    note: "灌木蜘蛛對聲音敏感；消音鈴不觸發"
+  wet_ground:
+    leaf_litter_move_speed_modifier: -0.10
+    slug_slime_slip_check: true
+    note: "腐葉地下陷約 3 公分；苔背巨蛞蝓黏液痕摩擦係數 0.18，戰鬥中有滑倒判定"
+  canopy_drip:
+    drip_after_rain_min: 30
+    torch_extinguish_chance_per_min: 0.05
+    note: "雨停後林下仍滴水約半小時，火把有低機率被滴熄，逼玩家改用提燈"
+  crystal_voice_in_mist:
+    note: "結晶須唸出指令（如 Antidote!）。在霧中發聲會暴露位置，並計入灌木蜘蛛的聽聲範圍——霧裡要不要開口解毒，是一個生死取捨"
+    counts_as_sound_aggro: true
+  boss_poison_mist:
+    radius_m: 18
+    linger_s: 12
+    tick_interval_s: 2
+    cure: "解毒結晶"
+    note: "僅限 Boss 房；毒霧沿地面擴散，甜膩腐爛氣味先於視覺警示（詳見 boss.md）"
 
 world_flag_hooks:
   - flag: "flag_f003_mist_bells_hung"
