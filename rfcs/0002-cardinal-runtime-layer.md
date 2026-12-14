@@ -5,7 +5,7 @@ author: "@HentaiP"
 status: "Draft" # Draft | Under Review | Accepted | Rejected | Superseded
 created: "2026-12-14"
 ai_assisted: true
-ai_role: "由作者的 AI 助手撰寫，依據 prototypes/link-start（PR #136）的實作與實測結果；未逐字人工審校"
+ai_role: "由作者的 AI 助手依據 prototypes/link-start（PR #136）的實作與實測結果撰寫；作者已於 2026-12-14 人工通讀全文並確認"
 human_curator: "@HentaiP"
 affects:
   - "systems/cardinal/README.md"
@@ -24,7 +24,7 @@ affects:
 
 1. **架構裡缺一層**。[`TECH_STACK_AND_ENGINE_MANUAL.md`](../TECH_STACK_AND_ENGINE_MANUAL.md) 規劃了瀏覽器 3D 客戶端；NPC 智慧那一欄只寫了「Structured Persona YAML + LLM」。至於誰握有世界狀態（時間、天氣、旗標、NPC 是否在場）、LLM 的輸出由誰把關，目前沒有任何文件定義。
 2. **現行的「貼提示詞給聊天 AI」撐不住長時間遊玩**。[`PLAY_WITH_AI.md`](../PLAY_WITH_AI.md) 把整份規格交給模型自己記，時間、天氣、旗標都會漂移。
-3. **原型已經驗證這個問題確實存在**。[`prototypes/link-start`](https://github.com/waterdolphinkiller/sao-100-floors/pull/136)（PR #136）以本機 Qwen3.6-35B-A3B 實測：
+3. **原型已經驗證這個問題確實存在**。[`prototypes/link-start`](https://github.com/waterdolphinkiller/sao-100-floors/pull/136)（PR #136）以本機模型實測：
    - 只給開場白時，模型寫出子午營「有圍牆」，層主原文是「營地沒有圍牆」。
    - 旗標交給模型判斷時，它曾在玩家剛走進子午營時就申請 `flag_f020_apprentice_error_resolved`，也曾在同一局先後申請兩個陣營旗標。
    - 改成由引擎計算狀態、以 JSON schema 鎖定輸出之後，這些問題大多消失；剩下的都卡在**資料本身沒有機器可讀的條件**。
