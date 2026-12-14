@@ -1,0 +1,59 @@
+# 第 16 層「鹽脈濕木與換殼隱者」引擎可載入規格（Tier 2）
+# 原作未描寫 16 層；IF Chapter 2 區名/Boss 名為非正典錨點；數值/座標/幀數據全為。
+# 雨林沼澤子區與鱷魚王琦利克為社群貢獻 @isc777（Issue #112）。
+floor: 16
+spec_id: "design-spec-floor-016"
+version: "1.1-engine"
+human_curator: "@roblox01011"
+ai_assisted: true
+canon_status: "original_design_reference"
+frame_rate_basis: 60
+units: {length: "m", time: "s", currency: "Col"}
+progression:
+strata_act: 2
+diameter_km: 8.5
+steel_visibility_percent: 20
+recommended_level: [28, 32]
+level_bands: {field: [28, 32], labyrinth: [30, 33], boss_raid_safe: [31, 34], overlap_ratio_min: 0.4}
+raid_size: 36
+formulas: {exp_to_next: "round(120*Lv^1.85)", hp_max: "round(250+(Lv-1)*140+(Lv-1)^1.52*5.8)", attributes: ["STR", "AGI"]}
+level_table:
+- {level: 28, hp_max: 4899, exp_to_next: 57072}
+- {level: 30, hp_max: 5279, exp_to_next: 64842}
+- {level: 32, hp_max: 5662, exp_to_next: 73065}
+economy: {base_col_per_mob: 50, inn_night_col: [280, 340], price_basis: "repo progression-curve", faucet_sink_ratio: [1.05, 1.15]}
+map:
+coordinate_system: {origin: "汲脈鎮配水廣場", x: "東正", z: "南正", scale: "1 unit = 1 m"}
+nodes:
+- {id: teleport_gate, name_zh: "轉移門", pos: [0, 0, 0], zone_tag: safe_zone, spawn: true, radius_m: 20}
+- {id: veinwell_town, name_zh: "汲脈鎮", pos: [0, 0, 120], zone_tag: safe_zone, spawn: true, radius_m: 260}
+- {id: saltcrust_camp, name_zh: "鹽殼營地", pos: [-1700, 8, -1700], zone_tag: safe_zone, spawn: true, radius_m: 90}
+- {id: wetwood_watch, name_zh: "濕木哨站", pos: [1980, 4, 1980], zone_tag: safe_zone, spawn: true, radius_m: 90}
+- {id: venasaxum_water_vein, name_zh: "維納薩克薩姆水脈", pos: [-2400, 0, 600], zone_tag: field, radius_m: 900}
+- {id: venasaltus_wetwood, name_zh: "維納薩爾圖斯濕木林", pos: [2200, 0, 2200], zone_tag: field, radius_m: 1000}
+- {id: wetwood_rainmarsh, name_zh: "雨林沼澤子區", pos: [2600, -2, 3000], zone_tag: field, radius_m: 650, contributor: "@isc777 #112"}
+- {id: salt_mirror_heatplain, name_zh: "鹽鏡熱原", pos: [-1800, 6, -1800], zone_tag: field, radius_m: 1100}
+- {id: saltgate_labyrinth, name_zh: "鹽閘迷宮塔", pos: [3200, 0, 0], zone_tag: labyrinth, radius_m: 420}
+- {id: hermit_arena, name_zh: "蓄水廳", pos: [3200, 60, 0], zone_tag: boss_arena, size_m: [52, 36], ceiling_m: 22}
+boss:
+id: boss-f016-strike-hermit
+name_zh: "換殼隱者"
+hp_bars: 5
+phase_thresholds_pct: [100, 60, 25, 0]
+damage_pct_hp: {auto_attack: {tank: 0.08, non_tank: 0.22}, saltclaw_clamp_unmitigated_tank: 0.80, root_sweep_non_tank: 0.30, arena_raidwide: 0.32, mechanic_fail: 0.55}
+telegraph_s: {heavy_min: 1.2, arena: 2.5}
+enrage: {type: soft, per_hp_bar: "+10% atk_speed", canon_status: "original"}
+last_attack_bonus: {item: "汲脈長槍 Veinwell Spear", skill_id: "skill-f016-vein-probe"}
+skills:
+- {skill_id: "skill-f016-vein-probe", name_zh: "測脈突刺", weapon: "雙手長槍", hits: 2, frame_data: "skills/frame-data.json"}
+npcs:
+- {id: npc-f016-talia, role: quest_resident, package_stack: true, knowledge_levels: 3}
+- {id: npc-f016-orun, role: info_broker, package_stack: true, knowledge_levels: 3}
+- {id: npc-f016-sia, role: quest_resident, weapon: "投擲刃與根索/陷阱", package_stack: true, knowledge_levels: 3}
+- {id: npc-f016-baru, role: shopkeeper_smith, package_stack: true, knowledge_levels: 3}
+tech:
+renderer: "Three.js three/webgpu + await renderer.init(), fallback WebGL2"
+materials: "TSL NodeMaterial; no ShaderMaterial/onBeforeCompile"
+physics: "Rapier3D @dimforge/rapier3d-compat, Kinematic Character Controller, world.free() on floor change"
+performance: {draw_calls_max: 120, target_fps: 60, boss_model_mb: [2, 5], core_npc_faces: [15000, 30000]}
+six_dimension_self_score: {ten_acts: 19, senses: 19, tension: 18, interaction: 14, cross_floor: 15, zero_filler: 10, total: 95}
