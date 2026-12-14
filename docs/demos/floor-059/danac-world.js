@@ -82,14 +82,29 @@ const INTERACTABLES = [
 ];
 
 function terrainHeight(x, z) {
-  // Flat around town plaza & mill row, gentle rolling hill on southern plateau (z > 40)
-  if (z < -95 && Math.abs(x) < 28) return 3.2; // North steel overlook deck
+  // Dramatic northern rim cliff drop-off beyond z = -94 so the steel overlook truly cantilevers over the sky!
+  if (z < -94) {
+    const t = Math.min(1, (-94 - z) / 26);
+    return -32 * t * t;
+  }
+  // Gentle rolling hill on southern plateau (z > 36)
   if (z > 36) {
     const t = Math.min(1, (z - 36) / 38);
     const hill = Math.sin(x * 0.025) * 1.4 + Math.cos((z - 80) * 0.03) * 2.2 + 2.4;
     return hill * t * t * (3 - 2 * t);
   }
   return 0;
+}
+
+function walkHeight(x, z) {
+  // Northern Steel Overlook deck (x in [-18, 18], z in [-118, -96])
+  if (z <= -96 && z >= -118 && Math.abs(x) <= 18) return 3.2;
+  // Steel ramp connecting town north road (z = -82, y = 0) up to overlook (z = -96, y = 3.2)
+  if (z < -82 && z > -96 && Math.abs(x) <= 5.2) {
+    const t = (-82 - z) / 14;
+    return 3.2 * t;
+  }
+  return terrainHeight(x, z);
 }
 
 function loadPbrSet(texLoader, name, repeatX = 1, repeatY = 1) {
@@ -219,8 +234,8 @@ export async function startDanacWorld(canvas) {
   millRoad.receiveShadow = true;
   scene.add(millRoad);
 
-  const northRoad = new THREE.Mesh(new THREE.BoxGeometry(10, 0.22, 108), matCobble);
-  northRoad.position.set(0, 0.01, -54);
+  const northRoad = new THREE.Mesh(new THREE.BoxGeometry(10, 0.22, 82), matCobble);
+  northRoad.position.set(0, 0.01, -41);
   northRoad.receiveShadow = true;
   scene.add(northRoad);
 
@@ -434,24 +449,65 @@ export async function startDanacWorld(canvas) {
   grassMesh.instanceMatrix.needsUpdate = true;
   scene.add(grassMesh);
 
-  // Northern Steel Truss Overlook Deck (y = 3.2, z = -96..-118)
+  // Northern Steel Truss Overlook Deck (cantilevered out over the cliff at y = 3.2, z = -96..-118)
   {
+    const overlookGroup = new THREE.Group();
+
     const deck = new THREE.Mesh(new THREE.BoxGeometry(36, 0.6, 22), matColdsteel);
     deck.position.set(0, 2.9, -107);
     deck.receiveShadow = true;
     deck.castShadow = true;
-    scene.add(deck);
+    overlookGroup.add(deck);
 
-    // Ramp up to deck
-    const ramp = new THREE.Mesh(new THREE.BoxGeometry(10, 0.4, 14), matColdsteel);
-    ramp.position.set(0, 1.5, -90);
-    ramp.rotation.x = 0.23;
-    scene.add(ramp);
+    // Structural coldsteel support pillars & underside cross-beams descending into the rim cliff
+    for (const px of [-15, -5, 5, 15]) {
+      for (const pz of [-98, -115]) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.9, 28, 0.9), matColdsteel);
+        col.position.set(px, -11.4, pz);
+        overlookGroup.add(col);
+      }
+    }
+    const underBeam = new THREE.Mesh(new THREE.BoxGeometry(35, 1.2, 1.2), matColdsteel);
+    underBeam.position.set(0, 1.9, -115);
+    overlookGroup.add(underBeam);
 
-    // Guardrails
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(36, 1.15, 0.22), matColdsteel);
-    rail.position.set(0, 3.75, -117.8);
-    scene.add(rail);
+    // Smooth steel ramp from z = -82 (y = 0) up to z = -96 (y = 3.2)
+    const rampLen = Math.hypot(14, 3.2);
+    const rampAngle = Math.atan2(3.2, 14);
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.36, rampLen), matColdsteel);
+    ramp.position.set(0, 1.42, -89);
+    ramp.rotation.x = rampAngle;
+    ramp.receiveShadow = true;
+    ramp.castShadow = true;
+    overlookGroup.add(ramp);
+
+    // North, West, East guardrails + vertical posts
+    const railN = new THREE.Mesh(new THREE.BoxGeometry(36, 0.16, 0.18), matColdsteel);
+    railN.position.set(0, 4.25, -117.8);
+    const railMidN = railN.clone();
+    railMidN.position.y = 3.7;
+    const railW = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 22), matColdsteel);
+    railW.position.set(-17.8, 4.25, -107);
+    const railE = railW.clone();
+    railE.position.x = 17.8;
+    overlookGroup.add(railN, railMidN, railW, railE);
+
+    for (let rx = -17.8; rx <= 18; rx += 4.45) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 0.18), matColdsteel);
+      post.position.set(rx, 3.75, -117.8);
+      overlookGroup.add(post);
+    }
+
+    // Soft cloudbank sea below the northern rim cliff
+    const cloudSea = new THREE.Mesh(
+      new THREE.PlaneGeometry(420, 180),
+      new THREE.MeshBasicMaterial({ color: 0xcbdbe8, transparent: true, opacity: 0.45, depthWrite: false })
+    );
+    cloudSea.rotation.x = -Math.PI / 2;
+    cloudSea.position.set(0, -18, -170);
+    overlookGroup.add(cloudSea);
+
+    scene.add(overlookGroup);
   }
 
   // Overhead Floor 60 Colossal Steel Underside & Artificial Light Disc (Act VI 50% Steel Visibility)
@@ -629,7 +685,7 @@ export async function startDanacWorld(canvas) {
       document.querySelectorAll('#teleport-btns button').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       const [sx, , sz] = spot.pos;
-      player.position.set(sx, terrainHeight(sx, sz), sz);
+      player.position.set(sx, walkHeight(sx, sz), sz);
       camYaw = spot.yaw;
       closeDialogue();
     });
@@ -698,11 +754,16 @@ export async function startDanacWorld(canvas) {
       const wx = moveVec.x * cosY + moveVec.z * sinY;
       const wz = -moveVec.x * sinY + moveVec.z * cosY;
       player.position.x = THREE.MathUtils.clamp(player.position.x + wx * speed * dt, -140, 140);
-      player.position.z = THREE.MathUtils.clamp(player.position.z + wz * speed * dt, -116, 130);
+      const nextZ = THREE.MathUtils.clamp(player.position.z + wz * speed * dt, -116.5, 130);
+      // Keep player on deck/ramp when north of cliff edge (z < -94)
+      if (nextZ < -94 && Math.abs(player.position.x) > 17.2) {
+        player.position.x = Math.sign(player.position.x) * 17.2;
+      }
+      player.position.z = nextZ;
       player.rotation.y = Math.atan2(wx, wz);
-      player.position.y = terrainHeight(player.position.x, player.position.z) + Math.abs(Math.sin(t * (keys['shift'] ? 14 : 9))) * 0.08;
+      player.position.y = walkHeight(player.position.x, player.position.z) + Math.abs(Math.sin(t * (keys['shift'] ? 14 : 9))) * 0.08;
     } else {
-      player.position.y = terrainHeight(player.position.x, player.position.z);
+      player.position.y = walkHeight(player.position.x, player.position.z);
     }
 
     // Windmill rotors spin dynamically with live wind speed
