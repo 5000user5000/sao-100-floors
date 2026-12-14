@@ -1,116 +1,12 @@
 // 第 028 層「狼之原」機制原型：血狼／血狼首領的程序化四足模型、狼群循跡 AI 與戰鬥反應。
 // AI-assisted（Claude），human_curator: @clktease。
-// 模型是多段車削軀幹＋雙節四肢＋尾巴的低多邊形四足獸，不用球體／膠囊冒充。
-import * as THREE from 'three';
+// 模型（wolf-body.js）是距離場取出的一整塊平滑身體＋鬃毛、厚尾、耳殼與發光眼，腳掌踩在地形上，不用球體／膠囊冒充。
+import { createWolfBody } from './wolf-body.js';
 import { DESIGN, CHOSEN, scentLevel, shouldStartTracking, windFromVector } from './scent-rules.js';
 
-const FUR = { wolf: 0x6e5d50, wolfBelly: 0xa59382, leader: 0x5b2a23, leaderBelly: 0x8c5a4a };
-
-function lathe(profile, segs) {
-  const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segs);
-  g.rotateX(Math.PI / 2); // 車削軸 Y → 朝前 +Z
-  return g;
-}
-
-/** 建一隻狼。回傳 { group, root, legs, tail, head, jaw, eyeMat, fur, belly } */
-export function createWolfMesh({ leader = false } = {}) {
-  const fur = new THREE.MeshStandardMaterial({ color: leader ? FUR.leader : FUR.wolf, roughness: 0.92, flatShading: true });
-  const belly = new THREE.MeshStandardMaterial({ color: leader ? FUR.leaderBelly : FUR.wolfBelly, roughness: 0.95, flatShading: true });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1c1714, roughness: 0.7 });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: leader ? 0xff3a1a : 0xffb030, emissiveIntensity: 0.4 });
-
-  const group = new THREE.Group();     // 世界位置＋朝向
-  const root = new THREE.Group();      // 身體起伏、趴下
-  group.add(root);
-  const add = (parent, geo, mat, x = 0, y = 0, z = 0) => {
-    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
-    m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
-  };
-
-  // 軀幹：尾端細、胸腔深
-  const torso = lathe([[0, -0.7], [0.15, -0.63], [0.21, -0.46], [0.23, -0.22], [0.26, 0.04], [0.3, 0.28], [0.29, 0.46], [0.2, 0.6], [0, 0.67]], 9);
-  torso.scale(0.82, 1.12, 1);
-  add(root, torso, fur, 0, 0.8, 0);
-  const underside = lathe([[0, -0.4], [0.14, -0.3], [0.17, 0.0], [0.2, 0.3], [0, 0.45]], 7);
-  underside.scale(0.75, 0.6, 1);
-  add(root, underside, belly, 0, 0.67, 0.05);
-  // 頸與鬃毛
-  const neck = add(root, new THREE.CylinderGeometry(0.13, 0.2, 0.46, 7), fur, 0, 0.96, 0.6);
-  neck.rotation.x = 0.95;
-  const ruff = add(root, new THREE.ConeGeometry(0.31, 0.42, 8, 1, true), fur, 0, 0.94, 0.5);
-  ruff.rotation.x = -1.1;
-  for (let i = 0; i < 5; i++) { // 背脊的粗毛
-    const tuft = add(root, new THREE.ConeGeometry(0.05, 0.16, 4), leader ? belly : fur, 0, 1.1 - i * 0.02, 0.36 - i * 0.2);
-    tuft.rotation.x = -0.9;
-  }
-  // 頭
-  const head = new THREE.Group(); head.position.set(0, 1.12, 0.8); root.add(head);
-  const skull = lathe([[0, -0.17], [0.13, -0.12], [0.155, 0.0], [0.12, 0.1], [0.075, 0.21], [0.055, 0.31], [0, 0.34]], 8);
-  skull.scale(0.95, 0.82, 1);
-  add(head, skull, fur, 0, 0, 0);
-  add(head, new THREE.BoxGeometry(0.05, 0.035, 0.04), dark, 0, 0.0, 0.335); // 鼻
-  const jaw = add(head, new THREE.BoxGeometry(0.09, 0.04, 0.22), belly, 0, -0.07, 0.15); jaw.rotation.x = 0.08;
-  [-1, 1].forEach((s) => {
-    const ear = add(head, new THREE.ConeGeometry(0.055, 0.17, 4), fur, s * 0.08, 0.15, -0.07);
-    ear.rotation.z = -s * 0.18;
-    add(head, new THREE.BoxGeometry(0.035, 0.02, 0.02), eyeMat, s * 0.072, 0.055, 0.11);
-  });
-  // 四肢（髖部為樞紐，膝下再一節）
-  const legs = [];
-  [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => {
-    const hip = new THREE.Group(); hip.position.set(sx * 0.15, 0.78, sz * 0.42); root.add(hip);
-    const upperGeo = new THREE.CylinderGeometry(sz > 0 ? 0.065 : 0.09, 0.05, 0.42, 6); upperGeo.translate(0, -0.21, 0);
-    add(hip, upperGeo, fur);
-    const knee = new THREE.Group(); knee.position.set(0, -0.42, 0); hip.add(knee);
-    const lowerGeo = new THREE.CylinderGeometry(0.042, 0.036, 0.33, 6); lowerGeo.translate(0, -0.165, 0);
-    add(knee, lowerGeo, fur);
-    add(knee, new THREE.BoxGeometry(0.085, 0.05, 0.13), dark, 0, -0.33, 0.03);
-    legs.push({ hip, knee, front: sz > 0, phase: (sx * sz > 0) ? 0 : Math.PI }); // 對角步態
-  });
-  // 尾巴
-  const tail = new THREE.Group(); tail.position.set(0, 0.9, -0.66); root.add(tail);
-  const tailGeo = new THREE.CylinderGeometry(0.075, 0.025, 0.6, 6); tailGeo.translate(0, -0.3, 0);
-  add(tail, tailGeo, fur);
-  tail.rotation.x = 2.3;
-
-  if (leader) group.scale.setScalar(1.3);
-  return { group, root, legs, tail, head, eyeMat, jaw, fur, belly };
-}
-
-/** 依移動速度、趴臥、嗅聞、撲咬與擊倒程度擺出姿勢。 */
-function poseWolf(w, dt, t) {
-  const m = w.mesh;
-  const speed = w.speedNow;
-  const gaitRate = speed < 2.6 ? 6.5 : 9.5;
-  w.gait += dt * (speed > 0.1 ? gaitRate * Math.min(1.4, 0.45 + speed / 4.5) : 0);
-  const amp = Math.min(0.75, speed * 0.16);
-  const lie = w.lie;
-  const down = w.fall;                     // 被擊倒：側躺
-  for (const L of m.legs) {
-    const s = Math.sin(w.gait + L.phase);
-    const walkU = s * amp, walkK = (L.front ? Math.max(0, -s) : -Math.max(0, s)) * amp * 1.3;
-    const lieU = L.front ? -1.35 : 1.25, lieK = L.front ? 1.2 : -1.9;
-    const kick = Math.sin(t * 14 + L.phase) * 0.35 * down; // 倒地時四肢亂蹬
-    L.hip.rotation.x = walkU * (1 - lie) + lieU * lie * (1 - down) + kick;
-    L.knee.rotation.x = walkK * (1 - lie) + lieK * lie * (1 - down) - kick * 0.6;
-  }
-  const lunge = w.biteWind > 0 ? 1 - w.biteWind / CHOSEN.biteWindupS : 0;
-  m.root.position.y = -0.5 * lie * (1 - down) - 0.62 * down + Math.abs(Math.sin(w.gait)) * amp * 0.06;
-  m.root.position.z = lunge * 0.35;
-  m.root.rotation.z = down * 1.45;
-  const howl = Math.min(1, w.howl);
-  const sniff = w.sniff * (1 - lie);
-  m.head.rotation.x = -howl * 0.95 + sniff * 0.75 + lie * 0.35 + lunge * 0.5 + Math.sin(t * 1.3 + w.seed) * 0.04;
-  m.head.position.y = 1.12 - sniff * 0.28 - lie * 0.1 - lunge * 0.12;
-  m.jaw.rotation.x = 0.08 + howl * 0.35 + lunge * 0.45;
-  m.tail.rotation.x = 2.3 - Math.min(0.5, speed * 0.1) + (w.state === 'hunt' ? -0.45 : 0);
-  m.tail.rotation.z = Math.sin(t * (speed > 0.2 ? 9 : 2) + w.seed) * (0.12 + speed * 0.03);
-  if (w.howl > 0) w.howl = Math.max(0, w.howl - dt);
-  // 受擊閃紅
-  const f = Math.max(0, w.flash);
-  m.fur.emissive.setRGB(f * 0.5, f * 0.08, f * 0.05);
-  m.belly.emissive.setRGB(f * 0.5, f * 0.08, f * 0.05);
-  if (w.flash > 0) w.flash = Math.max(0, w.flash - dt * 4);
+/** 建一隻狼：平滑身體、頭、耳、尾與動作都在 wolf-body.js。 */
+export function createWolfMesh({ leader = false, seed = 0 } = {}) {
+  return createWolfBody({ leader, seed });
 }
 
 /**
@@ -123,7 +19,7 @@ export function createPacks(scene, { heightAt }) {
     const wolves = [];
     for (let i = 0; i < total; i++) {
       const isLeader = cfg.leader && i === 0;
-      const mesh = createWolfMesh({ leader: isLeader });
+      const mesh = createWolfMesh({ leader: isLeader, seed: wolves.length + cfg.den[0] });
       const a = rand() * Math.PI * 2, r = 2 + rand() * 5;
       const maxHp = isLeader ? CHOSEN.leaderHp : CHOSEN.wolfHp;
       const w = {
@@ -376,15 +272,14 @@ export function createPacks(scene, { heightAt }) {
       const dx = w.x - px, dz = w.z - pz, d = Math.hypot(dx, dz), minD = w.leader ? 1.25 : 1.0;
       if (d > 0.001 && d < minD) { w.x = px + dx / d * minD; w.z = pz + dz / d * minD; }
     }
-    // 套到模型上（貼地、依坡度前後傾）
+    // 套到模型上：根節點在地面，坡度與腳掌落點由 wolf-body 逐腳貼地
+    const pctx = { dt: ctx.dt, heightAt, camera: ctx.camera };
     for (const w of all) {
-      const y = heightAt(w.x, w.z);
-      const fwdX = Math.sin(w.heading), fwdZ = Math.cos(w.heading);
-      const yF = heightAt(w.x + fwdX * 0.6, w.z + fwdZ * 0.6), yB = heightAt(w.x - fwdX * 0.6, w.z - fwdZ * 0.6);
-      w.mesh.group.position.set(w.x, y, w.z);
+      w.mesh.group.position.set(w.x, heightAt(w.x, w.z), w.z);
       w.mesh.group.rotation.set(0, w.heading, 0);
-      w.mesh.root.rotation.x = -Math.atan2(yF - yB, 1.2);
-      poseWolf(w, ctx.dt, ctx.t);
+      w.mesh.update(w, ctx.dt, ctx.t, pctx);
+      if (w.howl > 0) w.howl = Math.max(0, w.howl - ctx.dt);
+      if (w.flash > 0) w.flash = Math.max(0, w.flash - ctx.dt * 4);
     }
     return events;
   }

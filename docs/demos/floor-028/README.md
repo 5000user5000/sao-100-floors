@@ -103,7 +103,8 @@ python -m http.server 8028 --bind 127.0.0.1 --directory docs
 | `combat.js` | 劍光弧（ShaderMaterial）、多邊形碎裂粒子（InstancedMesh）、傷害數字、狼的 HP 條 |
 | `scent-rules.js` | 純邏輯（無 DOM／Three.js），`DESIGN` 與 `CHOSEN` 兩組數值分開 |
 | `world.js` | 地形（三種地面）、碎石、溪水著色器、草浪著色器、遺跡、營地、旗面、雨絲、落雷 |
-| `wolves.js` | 程序化四足血狼／首領模型（車削軀幹＋雙節四肢＋尾巴，非球體／膠囊）、狼群 AI、HP／擊退／擊倒／撲咬／重生 |
+| `wolves.js` | 狼群 AI、HP／擊退／擊倒／撲咬／重生 |
+| `wolf-body.js` | 血狼／首領的身體：橢球距離場 smooth union → surface nets 取出一整塊平滑身體（含鬃毛，近／遠兩級細節），頭、耳殼、發光眼、下顎與環狀 loft 厚尾；毛色鞍紋、腹白、毛流與邊緣光在材質 shader 裡畫。每幀在 CPU 變形：腳掌在站立相鎖在地形落點（走＝側對步、小跑＝對角步、奔跑＝襲步），擺動相抬腳前移；嗅聞低頭、撲咬前蹲後彈、擊退後仰、擊倒側翻蹬腿、趴臥、嚎叫。首領體型 1.3 倍、炭黑毛色＋背脊血紅、更厚的鬃毛、額頭較高、臉上一道疤 |
 
 共用資產全部以相對路徑引用，未複製進本資料夾：`../floor-001/aincrad-lighting.js`（`pipeline.render(scene, camera)`）、`../floor-001/glb-rig-loader.js`＋`player_swordsman.glb`＋`weapon_straight_sword.glb`、`../floor-001/textures/pbr/castle_stone_*` 與 `aincrad_sky_1k.hdr`、`../../shared/link-start-login.js`、`../floor-001/practice.js`（`createPractice`）、`../floor-001/palette.js`（技能清單與快捷欄；與第 1 層共用 `localStorage` 的欄位與按鍵設定）、`../floor-001/interface.css`。本資料夾沒有任何圖片或模型檔。
 

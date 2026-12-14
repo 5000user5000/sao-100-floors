@@ -872,7 +872,7 @@ function frame() {
     updateLightning(dt);
     const events = packs.update({
       dt, t: S.simT, player: [player.x, player.z], scent: S.scent, wind: S.wind, trail: S.trail,
-      stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won
+      stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won, camera
     });
     handlePackEvents(events);
     updateObjectives(dt);
@@ -898,7 +898,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { S, P, player, packs, storms, scene, startAttack, setView, view, camera, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { S, P, player, packs, storms, scene, startAttack, setView, view, camera, heightAt, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }
