@@ -142,6 +142,7 @@ import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import * as jsyaml from "js-yaml";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
 import { launchLinkStartLogin } from "../../shared/link-start-login.js";
+import { createPropLoader } from "./prop-loader.js";
 
 // TD-3h：LINK START 進場流程（帶自動化參數時跳過）
 const _tdIntroQs = new URLSearchParams(location.search);
@@ -198,6 +199,57 @@ function tdAttachLight(mat) {
     Object.assign(s.uniforms, TD_LIGHT);
   };
 }
+const TD_PROP_AGE = { value: 0.72 };
+function attachPropWeather(mat) {
+  if (!mat || mat.userData.tdPropWeather) return;
+  mat.userData.tdPropWeather = true;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (s, r) => {
+    if (prev) prev.call(mat, s, r);
+    s.uniforms.uPropAge = TD_PROP_AGE;
+    s.vertexShader = `
+      varying vec3 vTdPropWp;
+      varying vec3 vTdPropWn;
+      varying float vTdPropLocalY;
+    ` + s.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+      vTdPropLocalY = transformed.y;
+      vec4 tdPWp = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        tdPWp = instanceMatrix * tdPWp;
+      #endif
+      tdPWp = modelMatrix * tdPWp;
+      vTdPropWp = tdPWp.xyz;
+      mat3 tdPNM = mat3(modelMatrix);
+      #ifdef USE_INSTANCING
+        tdPNM = tdPNM * mat3(instanceMatrix);
+      #endif
+      vTdPropWn = normalize(tdPNM * objectNormal);`
+    );
+    s.fragmentShader = `
+      uniform float uPropAge;
+      varying vec3 vTdPropWp;
+      varying vec3 vTdPropWn;
+      varying float vTdPropLocalY;
+    ` + s.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+      vec3 tdPn = normalize(vTdPropWn);
+      float tdRoofCov = (uTdRoofOn > 0.5) ? tdRoofCover(vTdPropWp.xz, vTdPropWp.y) : 0.0;
+      float tdGrime = (1.0 - smoothstep(0.0, 0.38, vTdPropLocalY)) * (0.28 + 0.16 * uPropAge);
+      diffuseColor.rgb *= (1.0 - tdGrime);
+      float tdSnow = smoothstep(0.35, 0.78, tdPn.y) * (1.0 - tdRoofCov * 0.92) * (0.45 + 0.35 * uPropAge);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.79, 0.84), tdSnow * 0.65);`
+    );
+  };
+  tdAttachLight(mat);
+}
+const tdPropLoader = createPropLoader({
+  basePath: "./models/props/",
+  version: "td4j2v2",
+  onMaterial: attachPropWeather,
+});
 THREE.ShaderChunk.common += `
 uniform float uTdF81On;
 uniform float uTdRoofOn;
@@ -3624,6 +3676,7 @@ function buildTownProps() {
 
   // 收集各類實例資料
   const steelCyls = []; // { x, y, z, r, h, rx, ry, rz }
+  const procLampPosts = []; // { x, y, z, ry }
   const steelBoxes = []; // { x, y, z, sx, sy, sz, rx, ry, rz }
   const awnings = []; // { x, y, z, w, ry, color }
   const warnLights = []; // { x, y, z, isRed }
@@ -3728,7 +3781,8 @@ function buildTownProps() {
   // 4. 警示燈柱（大道兩側每 24 m 距離邊緣 1.0 m = ±9.0 m；轉移門廣場四角各 1 根）
   const addWarnPost = (mx, my) => {
     if (inCentralAvenue(mx, my, 0.5) || !inTownRim(mx, my, 2.0)) return;
-    steelCyls.push({ x: mx, y: townY + 2.0, z: -my, r: 0.07, h: 4.0, rx: 0, ry: 0, rz: 0 });
+    const ry = (Math.abs(mx) >= Math.abs(my + 740.0)) ? (mx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5) : (my > -740.0 ? Math.PI : 0);
+    procLampPosts.push({ x: mx, y: townY, z: -my, ry });
     townWarnPostTops.push({ x: mx, y: townY + 3.55, z: -my });
     const isRed = (warnLights.length % 4) === 0;
     warnLights.push({ x: mx, y: townY + 4.1, z: -my, isRed });
@@ -3838,6 +3892,22 @@ function buildTownProps() {
       }
       dockPlaced++;
     }
+  }
+
+  let procLampPostsMesh = null;
+  if (procLampPosts.length > 0) {
+    procLampPostsMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 4.0, 8), pbrMats.instancedSteel, procLampPosts.length);
+    procLampPostsMesh.castShadow = false;
+    procLampPostsMesh.receiveShadow = true;
+    procLampPosts.forEach((p, i) => {
+      dummy.position.set(p.x, p.y + 2.0, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      procLampPostsMesh.setMatrixAt(i, dummy.matrix);
+    });
+    procLampPostsMesh.instanceMatrix.needsUpdate = true;
+    townPropsGroup.add(procLampPostsMesh);
   }
 
   // 建立 InstancedMesh（總計 <= 9 個 draw calls，全 castShadow=false, receiveShadow=true）
@@ -4013,6 +4083,7 @@ function buildTownProps() {
     townPropsGroup.add(m);
   }
 
+  let procCratesMesh = null;
   if (crates.length > 0) {
     const cm = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.05 });
     tdAttachLight(cm);
@@ -4030,8 +4101,10 @@ function buildTownProps() {
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     townPropsGroup.add(m);
+    procCratesMesh = m;
   }
 
+  let procBarrelsMesh = null;
   if (barrels.length > 0) {
     const brm = new THREE.MeshStandardMaterial({ roughness: 0.65, metalness: 0.45 });
     tdAttachLight(brm);
@@ -4049,7 +4122,192 @@ function buildTownProps() {
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     townPropsGroup.add(m);
+    procBarrelsMesh = m;
   }
+
+  // TD-4j2：在 LINK START 遮罩期間非同步載入 11 個 CC0 GLB 道具並以 InstancedMesh 替換程序化方塊／圓柱
+  const woodenCrates = [];
+  const woodenCratesProc = [];
+  const militaryCrates = [];
+  crates.forEach((c, i) => {
+    const item = { x: c.x, y: c.y - 0.4, z: c.z, ry: c.ry };
+    if (i % 3 === 0) militaryCrates.push(item);
+    else { woodenCrates.push(item); woodenCratesProc.push(c); }
+  });
+  const barrelInsts = barrels.map((b, i) => ({ x: b.x, y: b.y - 0.45, z: b.z, ry: (i * 1.37) % (Math.PI * 2) }));
+  const stoveInsts = [
+    { x: 40.0, y: townY, z: 840.0, ry: 0.3 },
+    { x: -12.0, y: 68.0, z: -670.0, ry: 0.0 },
+    { x: 12.0, y: 68.0, z: -670.0, ry: Math.PI },
+    { x: -4.5, y: townY, z: 620.0, ry: 0.4 },
+    { x: 4.5, y: townY, z: 620.0, ry: -0.4 },
+    { x: 0.0, y: townY, z: 480.0, ry: 0.0 },
+  ];
+  const lanternInsts = [
+    { x: -14.2, y: townY + 2.35, z: 1006.7, ry: 0.2 },
+    { x: -9.6, y: townY, z: 1005.2, ry: 0.8 },
+    { x: 38.8, y: townY + 0.78, z: 836.2, ry: 0.5 },
+    { x: 42.6, y: townY + 0.78, z: 840.2, ry: 1.4 },
+    { x: -24.0, y: townY, z: 1017.5, ry: 0.0 },
+    { x: 24.0, y: townY, z: 1017.5, ry: Math.PI },
+  ];
+  const hangingLampInsts = [
+    { x: 37.0, y: townY + 3.8, z: 837.0, ry: 0.0 },
+    { x: 43.0, y: townY + 3.8, z: 843.0, ry: 0.0 },
+    { x: -6.0, y: 17.4, z: 1040.0, ry: 0.0 },
+    { x: 6.0, y: 17.4, z: 1040.0, ry: 0.0 },
+    { x: 0.0, y: townY + 3.4, z: 990.0, ry: 0.0 },
+    { x: 0.0, y: townY + 3.4, z: 918.0, ry: 0.0 },
+    { x: 0.0, y: townY + 3.4, z: 810.0, ry: 0.0 },
+  ];
+  const pipeInsts = [
+    { x: -75.0, y: townY, z: 860.0, ry: 0.0 },
+    { x: 75.0, y: townY, z: 860.0, ry: Math.PI },
+    { x: -75.0, y: townY, z: 620.0, ry: 0.0 },
+    { x: 75.0, y: townY, z: 620.0, ry: Math.PI },
+    { x: 115.0, y: townY, z: 740.0, ry: Math.PI * 0.5 },
+    { x: -115.0, y: townY, z: 740.0, ry: -Math.PI * 0.5 },
+  ];
+  const toolboxInsts = [
+    { x: 38.4, y: townY, z: 838.4, ry: 0.6 },
+    { x: 135.0, y: townY, z: 670.0, ry: -0.4 },
+    { x: 136.4, y: townY, z: 671.5, ry: 0.9 },
+    { x: -58.0, y: townY, z: 790.0, ry: 0.3 },
+  ];
+  const benchInsts = [
+    { x: -10.4, y: townY, z: 996.0, ry: Math.PI * 0.5 },
+    { x: 10.4, y: townY, z: 996.0, ry: -Math.PI * 0.5 },
+    { x: -10.4, y: townY, z: 960.0, ry: Math.PI * 0.5 },
+    { x: 10.4, y: townY, z: 960.0, ry: -Math.PI * 0.5 },
+    { x: -10.4, y: townY, z: 850.0, ry: Math.PI * 0.5 },
+    { x: 42.5, y: townY, z: 836.5, ry: -0.3 },
+  ];
+  const tableInsts = [
+    { x: 39.2, y: townY, z: 836.0, ry: 0.0 },
+    { x: 42.8, y: townY, z: 840.5, ry: Math.PI * 0.5 },
+    { x: 138.0, y: townY, z: 672.0, ry: 0.2 },
+  ];
+
+  const propJobs = [
+    ["street_lamp_01", procLampPosts, { targetHeight: 4.2, sinkY: 0.02 }],
+    ["barrel_stove", stoveInsts, { targetHeight: 1.1, sinkY: 0.02 }],
+    ["Barrel_01", barrelInsts, { targetHeight: 0.88, sinkY: 0.02 }],
+    ["wooden_crate_01", woodenCrates, { targetHeight: 0.8, sinkY: 0.02 }],
+    ["wooden_military_crate", militaryCrates, { targetHeight: 0.65, sinkY: 0.02 }],
+    ["Lantern_01", lanternInsts, { targetHeight: 0.45, sinkY: 0.01 }],
+    ["hanging_industrial_lamp", hangingLampInsts, { targetHeight: 0.55, sinkY: 0.0 }],
+    ["modular_industrial_pipes_01", pipeInsts, { targetHeight: 1.6, sinkY: 0.02 }],
+    ["metal_toolbox", toolboxInsts, { targetHeight: 0.42, sinkY: 0.01 }],
+    ["painted_wooden_bench", benchInsts, { targetHeight: 0.85, sinkY: 0.02 }],
+    ["WoodenTable_03", tableInsts, { targetHeight: 0.78, sinkY: 0.02 }],
+  ];
+  const targetGroup = townPropsGroup;
+  window.__td.propsReady = Promise.all(
+    propJobs.map(([slug, list, opts]) => tdPropLoader.createInstancedProp(slug, list, opts))
+  ).then((results) => {
+    if (townPropsGroup !== targetGroup) return null;
+    let loadedSlugs = 0;
+    let totalMeshes = 0;
+    let totalInstances = 0;
+    results.forEach((meshes, idx) => {
+      if (meshes && meshes.length > 0) {
+        loadedSlugs++;
+        meshes.forEach((im) => {
+          targetGroup.add(im);
+          totalMeshes++;
+        });
+        totalInstances += propJobs[idx][1].length;
+      }
+    });
+    const lodEntries = [];
+    const registerLod = (glbMeshes, allItems, procMesh, procTransforms, procColorFn = null, procLightsMesh = null) => {
+      if (!glbMeshes || glbMeshes.length === 0) return;
+      lodEntries.push({ glbMeshes, allItems, procMesh, procTransforms, procColorFn, procLightsMesh });
+    };
+    registerLod(results[0], procLampPosts, procLampPostsMesh, procLampPosts, null, townWarnLightsMesh);
+    registerLod(results[2], barrelInsts, procBarrelsMesh, barrels, (b) => b.color);
+    registerLod(results[3], woodenCrates, procCratesMesh, woodenCratesProc, (c) => c.color);
+    registerLod(results[4], militaryCrates, null, null);
+
+    const _lodTmp = new THREE.Object3D();
+    const _lodCol = new THREE.Color();
+    const _lastLodPos = new THREE.Vector3(1e9, 1e9, 1e9);
+    const updatePropLod = (force = false) => {
+      if (townPropsGroup !== targetGroup) return;
+      if (!force && camera.position.distanceToSquared(_lastLodPos) < 100.0) return;
+      _lastLodPos.copy(camera.position);
+      const cx = camera.position.x, cz = camera.position.z;
+      const r2Max = 80.0 * 80.0;
+      for (const e of lodEntries) {
+        let nearN = 0;
+        let farN = 0;
+        for (let i = 0; i < e.allItems.length; i++) {
+          const t = e.allItems[i];
+          const dx = t.x - cx, dz = t.z - cz;
+          if (dx * dx + dz * dz <= r2Max) {
+            _lodTmp.position.set(t.x, t.y, t.z);
+            _lodTmp.rotation.set(t.rx || 0, t.ry || 0, t.rz || 0);
+            _lodTmp.scale.set(1, 1, 1);
+            _lodTmp.updateMatrix();
+            for (const gm of e.glbMeshes) gm.setMatrixAt(nearN, _lodTmp.matrix);
+            nearN++;
+          } else if (e.procMesh && e.procTransforms) {
+            const pt = e.procTransforms[i];
+            if (pt) {
+              _lodTmp.position.set(pt.x, e.procLightsMesh ? pt.y + 2.0 : pt.y, pt.z);
+              _lodTmp.rotation.set(0, pt.ry || 0, 0);
+              _lodTmp.scale.set(1, 1, 1);
+              _lodTmp.updateMatrix();
+              e.procMesh.setMatrixAt(farN, _lodTmp.matrix);
+              if (e.procColorFn && e.procMesh.instanceColor) {
+                e.procMesh.setColorAt(farN, _lodCol.setHex(e.procColorFn(pt)));
+              }
+              farN++;
+            }
+          }
+        }
+        for (const gm of e.glbMeshes) {
+          gm.count = nearN;
+          gm.visible = nearN > 0;
+          gm.instanceMatrix.needsUpdate = true;
+        }
+        if (e.procMesh) {
+          e.procMesh.count = farN;
+          e.procMesh.visible = farN > 0;
+          e.procMesh.instanceMatrix.needsUpdate = true;
+          if (e.procColorFn && e.procMesh.instanceColor) e.procMesh.instanceColor.needsUpdate = true;
+        }
+      }
+      // 遠處路燈發光點同步隱藏/顯示（80 m 內改由 GLB 自發光燈頭接手）
+      if (townWarnLightsMesh && warnLights.length > 0) {
+        let farL = 0;
+        const amber = new THREE.Color(0xffa030).multiplyScalar(3.0);
+        for (let i = 0; i < warnLights.length; i++) {
+          const w = warnLights[i];
+          const dx = w.x - cx, dz = w.z - cz;
+          if (dx * dx + dz * dz > r2Max) {
+            _lodTmp.position.set(w.x, w.y, w.z);
+            _lodTmp.rotation.set(0, 0, 0);
+            _lodTmp.scale.set(1, 1, 1);
+            _lodTmp.updateMatrix();
+            townWarnLightsMesh.setMatrixAt(farL, _lodTmp.matrix);
+            townWarnLightsMesh.setColorAt(farL, w.isRed ? TOWN_RED_ON_COLOR : amber);
+            farL++;
+          }
+        }
+        townWarnLightsMesh.count = farL;
+        townWarnLightsMesh.visible = farL > 0;
+        townWarnLightsMesh.instanceMatrix.needsUpdate = true;
+        if (townWarnLightsMesh.instanceColor) townWarnLightsMesh.instanceColor.needsUpdate = true;
+      }
+    };
+    window.__td.updatePropLod = updatePropLod;
+    updatePropLod(true);
+    window.__td.propStats = { loadedSlugs, totalMeshes, totalInstances };
+    console.info("[td4j2]", JSON.stringify(window.__td.propStats));
+    return window.__td.propStats;
+  });
+
   buildMotionActors();
   buildTownSilhouettes();
 }
@@ -6772,7 +7030,10 @@ renderer.setAnimationLoop((now) => {
     if (_activeGpuQuery) _tdGl.beginQuery(_tdGpuExt.TIME_ELAPSED_EXT, _activeGpuQuery);
   }
   const isDbgRender = Boolean(window.__td?.debugMode) || TD_LIGHT.uTdDbgLight.value > 0;
-  if (townPropsGroup) townPropsGroup.visible = (window.__td?.post?.props !== false);
+  if (townPropsGroup) {
+    townPropsGroup.visible = (window.__td?.post?.props !== false);
+    if (townPropsGroup.visible && window.__td?.updatePropLod) window.__td.updatePropLod(false);
+  }
   if (isDbgRender) {
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
