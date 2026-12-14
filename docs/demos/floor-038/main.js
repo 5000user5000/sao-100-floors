@@ -4,7 +4,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { load as parseYaml } from 'js-yaml';
 import { loadPng16 } from './png16.js';
 import { v3, buildHeightField, buildTerrainMesh, buildRiver, buildTrees, makeRiverQuery } from './terrain.js';
-import { buildBridge, buildAtlas, buildTemples, buildTown, buildPoros, buildGate, buildRoute, buildRim, makeLabel } from './props.js';
+import { buildBridge, buildClouds, buildAtlas, buildTemples, buildTown, buildPoros, buildGate, buildRoute, buildRim, makeLabel } from './props.js';
 import { createWanderer } from './wanderer.js';
 import { createControls } from './controls.js';
 
@@ -103,6 +103,7 @@ async function main() {
 
   const bridge = buildBridge(map), gate = buildGate(map);
   const animated = [bridge, gate, town];
+  scene.add(buildClouds(map, bridge.userData.cableTops));
   scene.add(bridge, buildAtlas(map), buildTemples(map), town, buildPoros(map, hf), gate, buildRim(map, hf));
 
   // ---- floating labels (L)
@@ -118,7 +119,7 @@ async function main() {
   const f = zones['sanctum-of-atlas'].facade;
   addLabel('阿特拉斯神殿', '迷宮區・Boss 房', f.center.x, f.center.y, f.top_z + 25);
   const b = zones.bifrost;
-  addLabel('比夫羅斯特', '西端沒入天空', b.west_end.pos.x + 200, 0, b.west_end.top_z + 30);
+  addLabel('比夫羅斯特', '貫穿整層・西端沒入天空', -1500, 0, bridge.userData.bottomAt(-1500) + b.section_height_m + 40);
   const gl = zones['hlidskjalf-plateau'].landmarks[0].pos;
   addLabel('轉移門', '赫利德斯基亞夫高台', gl.x, gl.y, gl.floor_z + 22);
   scene.add(labels);

@@ -54,7 +54,7 @@ export function createControls({ camera, dom, hf, radius, avatar }) {
     right.set(Math.cos(s.camYaw), 0, -Math.sin(s.camYaw));
     move.set(0, 0, 0).addScaledVector(fwd, f).addScaledVector(right, r);
     const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    const speed = s.fly ? (s.fast ? 220 : 45) : s.fast ? 54 : running ? 9 : 4.5;
+    const speed = s.fly ? (s.fast ? 1000 : 250) : s.fast ? 54 : running ? 9 : 4.5;
     if (move.lengthSq() > 0) move.normalize().multiplyScalar(speed * dt);
 
     let moved = 0;
@@ -64,7 +64,7 @@ export function createControls({ camera, dom, hf, radius, avatar }) {
       s.pos.y += up * speed * dt;
       s.pos.y = Math.max(s.pos.y, ground(s.pos) + 0.5);
       const rr = Math.hypot(s.pos.x, s.pos.z);
-      if (rr > radius + 800) s.pos.multiplyScalar((radius + 800) / rr);
+      if (rr > radius + 1500) s.pos.multiplyScalar((radius + 1500) / rr);
       moved = move.length();
       s.vy = 0;
       s.onGround = false;

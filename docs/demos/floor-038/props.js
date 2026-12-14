@@ -46,13 +46,15 @@ const zoneMap = (map) => Object.fromEntries(map.zones.map((z) => [z.id, z]));
 
 export function buildBridge(map) {
   const b = zoneMap(map).bifrost;
+  const R = map.dimensions.radius_m;
   const xE = b.east_end.pos.x, xW = b.west_end.pos.x;
   const bE = b.east_end.bottom_z, bW = b.west_end.bottom_z;
-  const H = b.east_end.top_z - b.east_end.bottom_z;
+  const H = b.section_height_m ?? b.east_end.top_z - b.east_end.bottom_z;
   const W = b.width_m;
   const fade = b.west_end.sky_threshold?.fade_length_m ?? 0;
   const bottomAt = (x) => bW + ((bE - bW) * (x - xW)) / (xE - xW);
   const shear = new THREE.Matrix4().makeShear((bE - bW) / (xE - xW), 0, 0, 0, 0, 0);
+  const k = H / 33; // 以原 33 m 斷面為基準的細部比例
 
   // 一段橋體：在段中心建方塊 → 依橋的仰角剪切 → 平移到位
   const seg = (xa, xb, yOff, h, w, zOff = 0) => {
@@ -63,26 +65,27 @@ export function buildBridge(map) {
   };
   const pieces = (xa, xb) => [
     seg(xa, xb, 0, H, W),
-    seg(xa, xb, H, 1.4, 1.2, W / 2 - 0.6),
-    seg(xa, xb, H, 1.4, 1.2, -(W / 2 - 0.6)),
+    seg(xa, xb, H, 1.4 * k, 1.2 * k, W / 2 - 0.6 * k),
+    seg(xa, xb, H, 1.4 * k, 1.2 * k, -(W / 2 - 0.6 * k)),
   ];
 
   const group = new THREE.Group();
   const stone = [], bands = [];
-  const solidStart = xW + fade, solidEnd = xE + 40; // 東端多出 40 m 埋進岩壁
-  for (let x = solidStart; x < solidEnd; x += 50) {
-    const xb = Math.min(x + 50, solidEnd);
+  const solidStart = xW + fade, solidEnd = xE + 120; // 東端多埋 120 m 進山體
+  const step = 60;
+  for (let x = solidStart; x < solidEnd; x += step) {
+    const xb = Math.min(x + step, solidEnd);
     stone.push(...pieces(x, xb));
-    stone.push(seg(x - 3, x + 3, -5, 5, W + 4)); // 底部橫肋：讓 1.4 km 的橋身讀得出尺度
-    bands.push(seg(x, xb, 11, 1.8, W + 0.4), seg(x, xb, 21, 0.9, W + 0.4)); // 側面刻文帶
+    stone.push(seg(x - 4 * k, x + 4 * k, -5 * k, 5 * k, W + 4 * k)); // 底部橫肋：讀出尺度
+    bands.push(seg(x, xb, 0.33 * H, 1.8 * k, W + 0.4 * k), seg(x, xb, 0.64 * H, 0.9 * k, W + 0.4 * k)); // 側面刻文帶
   }
   group.add(meshOf(stone, MAT.stone), meshOf(bands, MAT.glyph));
 
-  // 天際門檻：最西段逐漸淡入天色
-  const slices = 12;
-  for (let k = 0; k < slices; k++) {
-    const xb = solidStart - (fade / slices) * k, xa = xb - fade / slices;
-    const t = (k + 1) / (slices + 1);
+  // 天際門檻：越過圓盤西緣後逐漸淡入天色
+  const slices = 16;
+  for (let i = 0; i < slices; i++) {
+    const xb = solidStart - (fade / slices) * i, xa = xb - fade / slices;
+    const t = (i + 1) / (slices + 1);
     const mat = std('#bdb5a6', 0.88, 0, {
       transparent: true, opacity: 1 - t, depthWrite: false,
       emissive: new THREE.Color('#d8ecff'), emissiveIntensity: 0.45 * t,
@@ -91,7 +94,7 @@ export function buildBridge(map) {
     m.renderOrder = 2;
     group.add(m);
   }
-  // 門檻光暈：柔和的放射狀漸層（永遠面向鏡頭），暗示橋的盡頭「通往某處」
+  // 門檻光暈：柔和放射漸層（永遠面向鏡頭）
   const glowCanvas = document.createElement('canvas');
   glowCanvas.width = glowCanvas.height = 128;
   const gctx = glowCanvas.getContext('2d');
@@ -107,35 +110,117 @@ export function buildBridge(map) {
     map: glowTex, color: '#eef8ff', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   shimmer.scale.set(W * 3, W * 3, 1);
-  shimmer.position.copy(v3(xW + fade * 0.25, 0, bottomAt(xW) + H / 2));
+  shimmer.position.copy(v3(xW + fade * 0.2, 0, bottomAt(xW) + H / 2));
   shimmer.renderOrder = 3;
   group.add(shimmer);
 
-  // 懸吊索：集中在東段與中段，最西段沒有任何東西撐著
-  const cables = [], anchors = [], truss = [];
+  // 粗壯鋼索：少量、不規則（垂直／斜拉／跨越橋面交錯），上端沒入雲層
   const cab = b.suspension_cables;
-  const pairs = Math.floor(cab.count / 2);
-  let westmostCable = xE;
-  for (let i = 0; i < pairs; i++) {
-    const x = xE - 50 - i * 60;
-    westmostCable = x;
-    for (const side of [1, -1]) {
-      const p1 = v3(x, side * (W / 2 - 1), bottomAt(x) + H);
-      const p2 = v3(x, side * (W / 2 + 8), cab.anchor_z);
-      cables.push(cylinderBetween(p1, p2, 0.45));
-      anchors.push(box(8, 2, 8, p2.x, p2.y + 1, p2.z));
+  const cloud = map.dimensions.cloud_deck;
+  const rng = mulberry32(cab.seed ?? 38);
+  const [x0, x1] = cab.x_range ?? [-R + 500, xE - 200];
+  const xs = [];
+  for (let tries = 0; xs.length < cab.count && tries < 500; tries++) {
+    const x = x0 + rng() * (x1 - x0);
+    if (xs.every((o) => Math.abs(o - x) > (x1 - x0) / (cab.count * 2.2))) xs.push(x);
+  }
+  xs.sort((a, c) => a - c);
+  const cables = [], collars = [], cableTops = [];
+  const topZ = (cloud?.top_z ?? map.dimensions.ceiling_z_m) + 20;
+  xs.forEach((x, i) => {
+    const r = (cab.diameter_m[0] + rng() * (cab.diameter_m[1] - cab.diameter_m[0])) / 2;
+    const kind = rng();
+    const side = rng() < 0.5 ? 1 : -1;
+    const deck = bottomAt(x) + H;
+    let attach, top;
+    if (kind < 0.35) {        // 垂直：吊在橋身側緣
+      attach = v3(x, side * (W / 2 - r), deck);
+      top = v3(x + (rng() - 0.5) * 30, side * (W / 2 + 10 + rng() * 30), topZ);
+    } else if (kind < 0.7) {  // 斜拉：沿橋向大幅傾斜
+      attach = v3(x, side * (W / 2 - r), deck);
+      top = v3(x + (rng() < 0.5 ? -1 : 1) * (160 + rng() * 220), side * (W / 2 + 40 + rng() * 120), topZ);
+    } else {                  // 跨越：從橋面一側拉向另一側上空，與鄰索交錯
+      attach = v3(x, side * (W / 2 - r), deck);
+      top = v3(x + (rng() - 0.5) * 200, -side * (W / 2 + 80 + rng() * 160), topZ);
     }
-  }
-  // 第 39 層底盤：只露出吊索錨座與兩條縱梁（鋼鐵可見度 30%，不做成整片桁架）
-  const tz = cab.anchor_z + 3;
-  for (const yy of [W / 2 + 8, -(W / 2 + 8)]) {
-    const a = v3(westmostCable - 30, yy, tz), c = v3(xE + 120, yy, tz);
-    truss.push(box(c.x - a.x, 3, 2.5, (a.x + c.x) / 2, tz, -yy));
-  }
-  group.add(meshOf(cables, MAT.steel), meshOf(anchors.concat(truss), MAT.steel));
+    cables.push(cylinderBetween(attach, top, r, 14));
+    const base = cloud?.base_z ?? topZ;
+    const t = (base - attach.y) / (top.y - attach.y);
+    const hit = attach.clone().lerp(top, Math.min(Math.max(t, 0), 1));
+    cableTops.push({ x: hit.x, y: -hit.z, z: base });
+    collars.push(cylinderBetween(attach.clone().add(new THREE.Vector3(0, -2, 0)), attach.clone().add(new THREE.Vector3(0, 6, 0)), r * 1.9, 14));
+  });
+  // 鋼索接近雲底時逐漸染成雲色並淡出，看起來像從雲層裡穿下來
+  const cableMat = MAT.steel.clone();
+  cableMat.transparent = true;
+  cableMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uCloudBase = { value: cloud?.base_z ?? topZ };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vWY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vWY;\nuniform float uCloudBase;')
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+float cf = smoothstep(uCloudBase - 55.0, uCloudBase + 10.0, vWY);
+gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.9, 0.92, 0.94), cf * 0.9);
+gl_FragColor.a *= 1.0 - cf;`);
+  };
+  group.add(meshOf(cables, cableMat), meshOf(collars, MAT.steel));
+  group.userData.cableTops = cableTops;
 
   group.userData.update = (t) => { shimmer.material.opacity = 0.3 + 0.1 * Math.sin(t * 0.7); };
+  group.userData.bottomAt = bottomAt;
   return group;
+}
+
+// ---------------------------------------------------------------- cloud deck
+
+export function buildClouds(map, puffs = []) {
+  const cloud = map.dimensions.cloud_deck;
+  if (!cloud) return new THREE.Group();
+  const R = map.dimensions.radius_m;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  const rng = mulberry32(5038);
+  for (let i = 0; i < 60; i++) { // 疊多個柔邊圓斑，做出不規則雲塊
+    const x = 128 + (rng() - 0.5) * 150, y = 128 + (rng() - 0.5) * 150, r = 30 + rng() * 60;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(255,255,255,0.22)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, color: '#f4f6f8', transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true });
+  const PER_PUFF = 7;
+  const N = 420 + puffs.length * PER_PUFF;
+  const inst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, N);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  for (let i = 0; i < N; i++) {
+    let x, y;
+    const puff = i >= 420 ? puffs[Math.floor((i - 420) / PER_PUFF)] : null;
+    if (puff) { // 鋼索穿入處：較低、較密的雲團
+      x = puff.x + (rng() - 0.5) * 220; y = puff.y + (rng() - 0.5) * 220;
+      const zz = cloud.base_z - 15 + rng() * 60, size = 160 + rng() * 240;
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
+      s.set(size, 1, size * (0.6 + rng() * 0.4));
+      m4.compose(v3(x, y, zz), q, s);
+      inst.setMatrixAt(i, m4);
+      continue;
+    }
+    if (i < 420 * 0.45) { x = -R + rng() * 2 * R; y = (rng() - 0.5) * 900; } // 沿橋的帶狀雲較密，遮住鋼索上端
+    else { const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * (R + 600); x = Math.cos(a) * r; y = Math.sin(a) * r; }
+    const z = cloud.base_z + rng() * (cloud.top_z - cloud.base_z);
+    const size = 280 + rng() * 520;
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
+    s.set(size, 1, size * (0.5 + rng() * 0.5));
+    m4.compose(v3(x, y, z), q, s);
+    inst.setMatrixAt(i, m4);
+  }
+  inst.renderOrder = 4;
+  return inst;
 }
 
 // ---------------------------------------------------------------- Sanctum of Atlas
@@ -145,30 +230,37 @@ export function buildAtlas(map) {
   const f = z['sanctum-of-atlas'].facade;
   const fx = f.plane_x, base = f.floor_z, top = f.top_z, Hf = top - base, Wf = f.width_m;
   const gw = f.gate.width_m, gh = f.gate.height_m;
+  const k = Hf / 55; // 以原 55 m 立面為基準的細部比例
   const group = new THREE.Group();
   const stone = [], dark = [], band = [];
+  const depth = 10 * k;
   const sideW = (Wf - gw) / 2;
-  for (const s of [1, -1]) stone.push(box(10, Hf, sideW, fx + 5, base + Hf / 2, s * (gw / 2 + sideW / 2)));
-  stone.push(box(10, Hf - gh, gw, fx + 5, base + gh + (Hf - gh) / 2, 0));
-  dark.push(box(40, gh, gw - 0.2, fx + 24, base + gh / 2, 0));
-  // 柱列與簷部
-  for (const yy of [-54, -40, -26, -14, 14, 26, 40, 54]) {
-    stone.push(new THREE.CylinderGeometry(2.4, 2.8, Hf - 8, 12).translate(fx - 6, base + (Hf - 8) / 2, yy));
-    stone.push(box(7, 3, 7, fx - 6, base + Hf - 6.5, yy));
+  for (const s of [1, -1]) stone.push(box(depth, Hf, sideW, fx + depth / 2, base + Hf / 2, s * (gw / 2 + sideW / 2)));
+  stone.push(box(depth, Hf - gh, gw, fx + depth / 2, base + gh + (Hf - gh) / 2, 0));
+  dark.push(box(gw * 2, gh, gw - 0.4, fx + gw, base + gh / 2, 0));
+  // 柱列：隨立面放大，柱距依寬度平均分配（避開正門）
+  const colH = Hf * 0.82, colR = 2.6 * k * 0.55;
+  const cols = 12;
+  for (let i = 0; i < cols; i++) {
+    const yy = -Wf / 2 + 14 + (i * (Wf - 28)) / (cols - 1);
+    if (Math.abs(yy) < gw / 2 + colR * 1.5) continue;
+    stone.push(new THREE.CylinderGeometry(colR * 0.9, colR, colH, 16).translate(fx - colR * 2.2, base + colH / 2, yy));
+    stone.push(box(colR * 2.8, colR, colR * 2.8, fx - colR * 2.2, base + colH + colR / 2, yy));
   }
-  stone.push(box(10, 5, Wf + 8, fx - 6, base + Hf - 2.5, 0));
-  band.push(box(10.4, 1.6, Wf + 8.4, fx - 6, base + Hf - 3, 0));
+  stone.push(box(colR * 4.5, Hf * 0.06, Wf + 8, fx - colR * 2.2, base + colH + colR + Hf * 0.03, 0));
+  band.push(box(colR * 4.6, Hf * 0.02, Wf + 8.4, fx - colR * 2.2, base + colH + colR + Hf * 0.03, 0));
+  for (const hh of [0.35, 0.62]) band.push(box(depth + 0.4, Hf * 0.018, Wf + 0.4, fx + depth / 2, base + Hf * hh, 0)); // 立面刻文帶
   // 溯河天階末段：巨人尺度石階（每級 1.2 m）
   const lower = 105, rise = 1.2, steps = Math.round((base - lower) / rise);
-  for (let k = 0; k < steps; k++) {
-    const x = 2250 + (k * 50) / steps;
-    stone.push(box(50 / steps + 0.5, rise + 4, 70, x + 25 / steps, lower + rise * (k + 1) - (rise + 4) / 2, 0));
+  for (let i = 0; i < steps; i++) {
+    const x = 2250 + (i * 50) / steps;
+    stone.push(box(50 / steps + 0.5, rise + 4, Math.max(70, gw * 2.5), x + 25 / steps, lower + rise * (i + 1) - (rise + 4) / 2, 0));
   }
   group.add(meshOf(stone, MAT.stone), meshOf(band, MAT.glyph), new THREE.Mesh(merge(dark), MAT.void));
 
   // 登橋點（Boss 後開放）
   const s = z['atlas-summit'];
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(s.radius_m * 0.5, 0.8, 8, 48),
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(s.radius_m * 0.5, 1.2, 8, 48),
     new THREE.MeshBasicMaterial({ color: '#ff7b7b', transparent: true, opacity: 0.7 }));
   ring.rotation.x = Math.PI / 2;
   ring.position.copy(v3(s.center.x, s.center.y, s.floor_z + 0.5));
