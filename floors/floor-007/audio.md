@@ -17,7 +17,7 @@ human_curator: "@kttcat"
 - **情緒關鍵詞**：常夏、慵懶與躁動並存、賭局的期待感、海風
 - **BPM / 拍號 / 調性**：100 BPM · 4/4 拍 · G 大調
 - **主奏樂器**：烏克麗麗刷弦、鋼鼓點綴、手鼓、長笛旋律
-- **結構與循環點（Loop）**：0:00–1:48 無縫循環，萊克西奧段加入市集人聲層，沃爾普塔段加入海浪與賭場銅鈴層
+- **結構與循環點（Loop）**：0:00–1:48 連續循環，萊克西奧段加入市集人聲層，沃爾普塔段加入海浪與賭場銅鈴層
 - **AI / 編曲參考 Prompt**：`Eternal summer resort town theme, ukulele strumming, steel drum accents, hand drums, flute melody, casino boardwalk leisure with anticipation, loopable, 100 BPM, 4/4`
 
 ## 2. 鬥技場賽事聲景（Arena Match Soundscape）
@@ -30,7 +30,7 @@ human_curator: "@kttcat"
 ## 3. 野外與迷宮氛圍（Field & Labyrinth）
 
 - **韋爾迪亞草原**：熱風捲草的寬頻噪聲、蟲鳴；怪物接近時跳鼠群的細碎叫聲先於身影出現。
-- **沃爾普塔海濱**：海浪規律拍岸、棕櫚葉摩擦、遠處賭場人聲，夜晚加入攤位燈串的電流嗡鳴。
+- **沃爾普塔海濱**：海浪規律拍岸、棕櫚葉摩擦、遠處賭場人聲，夜晚加入攤位水晶燈串的低微共振（無現代電力）。
 - **迷宮塔**：籠門鐵鏈聲隨樓層上升逐漸密集，塔頂競技場只剩海風、鈴鐺鏈與水霧聲，與城中鬥技場的人聲形成對照。
 
 ## 4. 守層 Boss 戰配樂（Boss Battle）
@@ -54,3 +54,20 @@ human_curator: "@kttcat"
 - flag_f007_arena_strike／cheat_exposed：鬥技場段移除歡呼與鐵鏈聲，只剩海浪、銅鈴與空場回音，持續至旗標到期。
 - flag_f007_arena_festival：夜賽段加鋼鼓與派彩銅鈴密度上升。
 - 賠率異常訊號：開賽前觀眾聲浪異常寂靜＝大額冷門下注（防作弊偵測的聽覺線索）。
+
+
+## 原創 .ogg 實檔（v0.4）
+
+| 檔名 | 對應規格 | BPM／調性 | 來源與授權 |
+|---|---|---|---|
+| `audio/floor-007-town-theme.ogg` | 主街區／賭場都市 | 100 · G 大調 | 本地程式合成原創旋律，CC BY-SA 4.0 |
+| `audio/floor-007-arena-drums.ogg` | 鬥技場鼓點底層 | 96 · 無調性打擊 | 本地程式合成，CC BY-SA 4.0 |
+| `audio/floor-007-field-ambience.ogg` | 草原／海濱氛圍 | 72 · A 小調 | 本地程式合成，CC BY-SA 4.0 |
+| `audio/floor-007-boss-theme.ogg` | Boss Phase 1 底層 | 132 · D 小調 | 本地程式合成，CC BY-SA 4.0 |
+
+實檔為可循環的規格驗證版（旋律、和聲、鼓點皆程式生成，未用官方 OST、未取樣第三方錄音）；正式版可由作曲者依同一 BPM／調性重編，檔名不變。
+
+## TECH_STACK 手冊對齊（2026-12-14 已讀原文）
+- 依手冊音訊引擎節：原創 `.ogg` 供 Web Audio API 空間聲學（HRTF）與動態濾波使用；本層 `environment.yaml` 的 `spatial_acoustics`（鬥技場環形石階回音、賭場廳吸音）為混響／衰減依據，實檔本身保持乾聲循環，方便引擎即時加空間效果。
+- Boss 轉階段換曲：`floor-007-boss-theme.ogg` 為 Phase 1 底層，Phase 2 疊籠門鐵鏈打擊層、Phase 3 抽旋律只留鼓與鈴鐺鏈（規格見上），不另複製整首變體檔。
+- 零官方素材：四首皆本地程式合成原創，未用 OST、未取樣第三方錄音，CC BY-SA 4.0。

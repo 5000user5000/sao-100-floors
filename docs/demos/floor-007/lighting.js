@@ -1,5 +1,5 @@
-// 光影後處理 A 包（借 floor-041 coastLight 思路，自研等效實作）：
-// 深度接觸陰影（Contact AO）＋白牆防過曝調色曲線＋暖高光／冷暗部分離色調＋鄰域泛光。
+// 光影後處理（floor-041 coastLight 移植版，經 upgraded HTML 對照整合）：
+// eye/slope 法線重建＋14 點黃金角接觸 AO＋四分之一解析 bloom＋白牆防過曝曲線＋暗角。
 // 場景先繪進帶 DepthTexture 的 HalfFloat RT（WebGL2 MSAA），再以全螢幕 grade shader 輸出。
 // 降級鏈：coast 管線 → 共用 aincrad-lighting → 直繪；eco 直接直繪。badge 明示狀態，不黑畫面。
 export function createFloorLighting(renderer, scene, camera, badgeEl) {
@@ -9,6 +9,18 @@ export function createFloorLighting(renderer, scene, camera, badgeEl) {
   let coast = null;      // { render(), resize(), setNight() }
   let pipeline = null;   // aincrad 降級管線
   let night = false;
+  // 線性光管線（041 coastLight 規格）：coast 合成 shader 自帶 gamma＋白牆曲線，
+  // 主場景必須以 NoToneMapping 純線性繪入 RT，否則 ACES 先壓一次、合成再壓一次會色偏。
+  // 降級直繪／aincrad 時切回 ACES。切換須標記材質重編譯，否則舊 program 沿用舊 tone mapping。
+  const savedToneMapping = renderer.toneMapping;
+  const applyToneMapping = (value) => {
+    if (renderer.toneMapping === value) return;
+    renderer.toneMapping = value;
+    scene.traverse((o) => {
+      if (!o.material) return;
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; });
+    });
+  };
   const setBadge = (text, state) => {
     if (badgeEl) badgeEl.textContent = text;
     if (typeof window !== 'undefined') window.__F007_LIGHTING__ = state;
@@ -18,86 +30,111 @@ export function createFloorLighting(renderer, scene, camera, badgeEl) {
     const THREE = await import('three');
     if (!renderer.capabilities.isWebGL2) throw new Error('coast pipeline requires WebGL2');
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    const depthTexture = new THREE.DepthTexture(size.x, size.y);
-    const target = new THREE.WebGLRenderTarget(size.x, size.y, {
-      type: THREE.HalfFloatType,
-      samples: 4, // MSAA：RT 內抗鋸齒，對齊 041 的 MSAA 思維
-      depthTexture,
-      depthBuffer: true
+    const surface = new THREE.WebGLRenderTarget(size.x, size.y, {
+      samples: Math.min(renderer.capabilities.maxSamples || 0, 4)
     });
-    const uniforms = {
-      tDiffuse: { value: target.texture },
-      tDepth: { value: depthTexture },
-      uTexel: { value: new THREE.Vector2(1 / size.x, 1 / size.y) },
-      uNear: { value: camera.near },
-      uFar: { value: camera.far },
-      uNight: { value: night ? 1 : 0 }
-    };
-    const gradeMat = new THREE.ShaderMaterial({
-      uniforms,
-      depthTest: false, depthWrite: false,
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-      fragmentShader: `
-        varying vec2 vUv;
-        uniform sampler2D tDiffuse; uniform sampler2D tDepth;
-        uniform vec2 uTexel; uniform float uNear; uniform float uFar; uniform float uNight;
-        float viewZ(vec2 uv){
-          float d = texture2D(tDepth, uv).x;
-          return (uNear * uFar) / ((uFar - uNear) * d - uFar); // 負值，越近越接近 0
-        }
-        void main(){
-          vec3 col = texture2D(tDiffuse, vUv).rgb;
-          float centerZ = viewZ(vUv);
-          // 接觸陰影：鄰域有更靠近鏡頭的表面（牆腳／階梯縫／拱門內側）時壓暗交界。
-          float occ = 0.0;
-          vec2 offs[8];
-          offs[0]=vec2( 3.0, 0.0); offs[1]=vec2(-3.0, 0.0); offs[2]=vec2(0.0, 3.0); offs[3]=vec2(0.0,-3.0);
-          offs[4]=vec2( 2.2, 2.2); offs[5]=vec2(-2.2, 2.2); offs[6]=vec2(2.2,-2.2); offs[7]=vec2(-2.2,-2.2);
-          for (int i = 0; i < 8; i++) {
-            float nz = viewZ(vUv + offs[i] * uTexel);
-            occ += clamp((nz - centerZ - 0.12) / 1.6, 0.0, 1.0);
-          }
-          occ /= 8.0;
-          float aoStrength = mix(0.42, 0.26, uNight);
-          col *= 1.0 - occ * aoStrength;
-          // 鄰域泛光：只取高亮鄰居（水晶燈／彩窗／染色桶），低成本近似 quarter-res bloom。
-          vec3 glow = vec3(0.0);
-          for (int i = 0; i < 8; i++) {
-            vec3 s = texture2D(tDiffuse, vUv + offs[i] * uTexel * 2.4).rgb;
-            glow += max(s - vec3(0.72), vec3(0.0));
-          }
-          col += glow / 8.0 * mix(0.35, 0.85, uNight);
-          // 白牆防過曝：克制對比曲線壓住高光，白屋烈日下保留階梯與拱門層次。
-          vec3 curved = col * col * (3.0 - 2.0 * clamp(col, 0.0, 1.0));
-          col = mix(col, curved, 0.23);
-          // 分離色調：微暖高光＋微冷暗部，地中海日光感；夜賽整體偏冷。
-          float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-          col += vec3(0.030, 0.014, -0.020) * smoothstep(0.55, 1.0, lum) * (1.0 - uNight * 0.6);
-          col += vec3(-0.012, 0.004, 0.026) * (1.0 - smoothstep(0.0, 0.45, lum));
-          gl_FragColor = vec4(col, 1.0);
-          #include <colorspace_fragment>
-        }`
-    });
-    const quadScene = new THREE.Scene();
-    quadScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), gradeMat));
+    surface.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType);
+    const lightRT = new THREE.WebGLRenderTarget(Math.ceil(size.x / 4), Math.ceil(size.y / 4), { depthBuffer: false });
+    const texel = { value: new THREE.Vector2(1 / size.x, 1 / size.y) };
+    const stretch = { value: new THREE.Vector2(2 / camera.projectionMatrix.elements[0], 2 / camera.projectionMatrix.elements[5]) };
+    const frustum = { value: new THREE.Vector2(camera.near, camera.far) };
+    const dusk = { value: night ? 1 : 0 };
     const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const quadGeo = new THREE.PlaneGeometry(2, 2);
+    const vs = 'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}';
+    const makePass = (fs, uniforms) => {
+      const s = new THREE.Scene();
+      const m = new THREE.Mesh(quadGeo, new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false }));
+      m.frustumCulled = false; s.add(m); return s;
+    };
+    const bloomPass = makePass(`
+      varying vec2 coord; uniform sampler2D picture; uniform vec2 texel;
+      void main(){
+        vec3 l=vec3(0.);
+        for(int i=0;i<4;i++){
+          vec2 p=vec2(float(i-(i/2)*2),float(i/2))*2.-1.;
+          vec3 c=texture2D(picture,coord+texel*p).rgb;
+          l+=c*smoothstep(.53,.91,dot(c,vec3(.32,.52,.16)));
+        }
+        gl_FragColor=vec4(l*.25,1.);
+      }`, { picture: { value: surface.texture }, texel });
+    const compPass = makePass(`
+      varying vec2 coord;
+      uniform sampler2D picture, depth, light;
+      uniform vec2 texel, stretch, frustum;
+      uniform float dusk;
+      float zAt(vec2 uv){
+        float d=texture2D(depth,uv).r;
+        return frustum.x*frustum.y/(frustum.y+d*(frustum.x-frustum.y));
+      }
+      vec3 eye(vec2 uv){ return vec3((uv-.5)*stretch,-1.)*zAt(uv); }
+      vec3 slope(vec3 p, vec2 delta){
+        vec3 a=eye(coord+delta)-p, b=p-eye(coord-delta);
+        return abs(a.z)<abs(b.z)?a:b;
+      }
+      float contact(){
+        vec3 p=eye(coord);
+        if(-p.z>95.) return 1.;
+        vec3 n=normalize(cross(slope(p,vec2(texel.x,0.)),slope(p,vec2(0.,texel.y))));
+        float r=clamp(-p.z*.079,.21,1.96), occ=0.;
+        float init=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583))))*3.;
+        vec2 dir=vec2(cos(init),sin(init));
+        for(int i=0;i<14;i++){
+          float s=(float(i)+1.)/14.;
+          vec2 xy=coord+dir*(.057+s*s*.943)*r/(-p.z*stretch);
+          vec3 d=eye(xy)-p;
+          float dist=max(.00001,length(d));
+          occ+=max(0.,dot(n,d)/dist-.106)*(1.-smoothstep(0.,r,dist));
+          dir=mat2(-.73739,.67549,-.67549,-.73739)*dir;
+        }
+        return 1.-min(.62,occ*.15)*(1.-smoothstep(45.,95.,-p.z));
+      }
+      void main(){
+        vec3 c=texture2D(picture,coord).rgb;
+        vec3 glow=texture2D(light,coord).rgb*2.;
+        for(int j=0;j<10;j++){
+          float a=float(j)*2.39996;
+          glow+=texture2D(light,coord+vec2(cos(a),sin(a))*texel*(4.+float(j)*1.53)).rgb;
+        }
+        glow/=12.;
+        float ao=contact();
+        c*=mix(vec3(.94,.96,1.),vec3(1.),ao)*ao;
+        c+=glow*(.145+.24*dusk)*(1.-c*.81);
+        c=pow(max(vec3(0.),c),vec3(.45455));
+        c=mix(c,c*c*(3.-2.*c),.23);
+        c+=vec3(.021,.025,.06)*(1.-c)*(1.-.56*dusk);
+        c*=vec3(.996,1.,1.01); // grade 往海濱冷白靠，不再加暖
+        vec2 rv=coord-.5; c*=1.033-.362*dot(rv,rv);
+        gl_FragColor=vec4(c,1.);
+      }`, {
+        picture: { value: surface.texture }, depth: { value: surface.depthTexture },
+        light: { value: lightRT.texture }, frustum, dusk, texel, stretch
+      });
+    const curSize = new THREE.Vector2();
     let nightMix = night ? 1 : 0;
+    const syncSize = () => {
+      renderer.getDrawingBufferSize(curSize);
+      if (surface.width !== curSize.x || surface.height !== curSize.y) {
+        surface.setSize(curSize.x, curSize.y);
+        lightRT.setSize(Math.ceil(curSize.x / 4), Math.ceil(curSize.y / 4));
+        texel.value.set(1 / curSize.x, 1 / curSize.y);
+      }
+      stretch.value.set(2 / camera.projectionMatrix.elements[0], 2 / camera.projectionMatrix.elements[5]);
+      frustum.value.set(camera.near, camera.far);
+    };
     return {
       render() {
+        syncSize();
         nightMix += ((night ? 1 : 0) - nightMix) * 0.06;
-        uniforms.uNight.value = nightMix;
-        uniforms.uNear.value = camera.near;
-        uniforms.uFar.value = camera.far;
-        renderer.setRenderTarget(target);
+        dusk.value = nightMix;
+        renderer.setRenderTarget(surface);
         renderer.render(scene, camera);
+        renderer.setRenderTarget(lightRT);
+        renderer.render(bloomPass, quadCam);
         renderer.setRenderTarget(null);
-        renderer.render(quadScene, quadCam);
+        renderer.render(compPass, quadCam);
       },
-      resize() {
-        const s = renderer.getDrawingBufferSize(new THREE.Vector2());
-        target.setSize(s.x, s.y);
-        uniforms.uTexel.value.set(1 / s.x, 1 / s.y);
-      }
+      resize: syncSize
     };
   }
 
@@ -114,7 +151,7 @@ export function createFloorLighting(renderer, scene, camera, badgeEl) {
   } else {
     setBadge('光影載入中…', 'loading');
     initCoast()
-      .then((c) => { coast = c; setBadge('光影 coast ON', 'coast'); })
+      .then((c) => { coast = c; applyToneMapping(0); setBadge('光影 coast ON', 'coast'); }) // 0 = THREE.NoToneMapping（線性光）
       .catch((err) => {
         console.warn('[floor-007] coast 光影接入失敗，降級 aincrad 管線', err);
         return initAincrad().then((p) => { pipeline = p; setBadge('光影 ON', 'on'); });
@@ -122,6 +159,7 @@ export function createFloorLighting(renderer, scene, camera, badgeEl) {
       .catch((err) => {
         console.warn('[floor-007] aincrad-lighting 接入失敗，降級直繪', err);
         coast = null; pipeline = null;
+        applyToneMapping(savedToneMapping);
         setBadge('光影 fallback', 'fallback');
       });
   }
@@ -141,6 +179,7 @@ export function createFloorLighting(renderer, scene, camera, badgeEl) {
         catch (err) {
           console.warn('[floor-007] coast render 失敗，降級直繪', err);
           coast = null;
+          applyToneMapping(savedToneMapping);
           renderer.setRenderTarget(null);
           setBadge('光影 fallback', 'fallback');
         }

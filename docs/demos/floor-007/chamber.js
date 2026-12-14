@@ -22,6 +22,7 @@ export function buildChamber(THREE, mat, tex, mesh, scene) {
   let ledger = null;
   let gem = null;
   const dyeBarrels = [];
+  let decor = [];
   {
     const room = mesh(new THREE.BoxGeometry(26, 9, 20),
       new THREE.MeshStandardMaterial({ map: tex.stone, color: 0x8a7a5f, roughness: 1, side: THREE.BackSide }), 0, 0, 0, chamber);
@@ -34,7 +35,7 @@ export function buildChamber(THREE, mat, tex, mesh, scene) {
     ledger = mesh(new THREE.BoxGeometry(2.6, .28, 1.7), vaultMat.ledger, 0, -3.2, -5, chamber);
     ledger.name = 'sealedLedger';
     mesh(new THREE.CylinderGeometry(.22, .22, .08, 12), vaultMat.dyeRed, .62, -3.02, -4.72, chamber);
-    mesh(new THREE.BoxGeometry(2.2, 1.3, 1.5), mat.gold, -5.5, -3.8, -4, chamber);
+    decor.push(mesh(new THREE.BoxGeometry(2.2, 1.3, 1.5), mat.gold, -5.5, -3.8, -4, chamber));
     gem = mesh(new THREE.OctahedronGeometry(1.15), new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9f1c, emissiveIntensity: 1.6, roughness: .3 }), 5.5, -2.4, -4, chamber);
     gem.name = 'chamberGem';
 
@@ -56,9 +57,10 @@ export function buildChamber(THREE, mat, tex, mesh, scene) {
     });
 
     // 金庫籌碼箱堆：中央一箱可點擊領取 +300 VC（每輪一次），旁邊兩箱作金庫陳列。
+    const decorBoxes = decor;
     [[-4.8, 4.8], [-3.3, 5.5]].forEach(([gx, gz]) => {
-      mesh(new THREE.BoxGeometry(1.35, .9, 1.05), vaultMat.gold, gx, -4.02, gz, chamber);
-      mesh(new THREE.BoxGeometry(1.45, .16, 1.15), mat.iron, gx, -3.52, gz, chamber);
+      decorBoxes.push(mesh(new THREE.BoxGeometry(1.35, .9, 1.05), vaultMat.gold, gx, -4.02, gz, chamber));
+      decorBoxes.push(mesh(new THREE.BoxGeometry(1.45, .16, 1.15), mat.iron, gx, -3.52, gz, chamber));
     });
     chipBox = mesh(new THREE.BoxGeometry(1.8, 1.05, 1.35), vaultMat.gold.clone(), -1.2, -3.95, 4.7, chamber);
     chipBox.name = 'vaultChipBox';
@@ -79,7 +81,7 @@ export function buildChamber(THREE, mat, tex, mesh, scene) {
   const secretCrystal = mesh(new THREE.OctahedronGeometry(.85), vaultMat.dyePurple, 5.5, 2.6, -43.5);
   secretCrystal.name = 'secretCrystal';
   return {
-    group: chamber, hatch, hatchRing, secretCrystal, chipBox, chipBoxLid, dyeBarrels, ledger,
+    group: chamber, hatch, hatchRing, secretCrystal, chipBox, chipBoxLid, dyeBarrels, ledger, decor,
     update(t, claimed) {
       hatchRing.scale.setScalar(1 + Math.sin(t * 2.4) * .06);
       secretCrystal.rotation.y = t * 1.6;
