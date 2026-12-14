@@ -1,0 +1,193 @@
+# 全感官環境規格（Sensory Environment Spec v0.1）
+# 第 34 層：競獵之森與獸道哨站 — 全層規格（主城為基準值，各區差異見 zone 差異表）
+floor: 34
+zone_id: "floor-034-waystation-town"
+zone_name: "哨站鎮（全層基準）與五獵區"
+human_curator: "@jacky013579"
+ai_assisted: true
+ai_role: "人類層主定生態狀態機方向；AI 協助參數化與五感規格擴寫，經三視角審查修訂，待層主逐字審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 98.6
+  air_density_kg_m3: 1.17
+
+climate:
+  base_temp_c:
+    day: 19.0
+    night: 9.5
+  zone_temp_offset_c:
+    stream_valley: -3.0
+    rock_ridge: 4.0
+    ancient_forest_edge: -1.5
+  humidity_percent: 64
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [1.5, 5.5]
+    gust_character: "沿獸道與溪谷吹送的氣流，帶松脂與獸皮氣味；獵人靠風向與方位判斷獸群位置（各區方位見 zones.compass）"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.55
+    - state: "light_rain"
+      probability: 0.25
+    - state: "valley_mist"
+      probability: 0.20
+
+lighting:
+  sky_dome_ceiling_height_m: 340
+  sunlight_kelvin_noon: 5500
+  sunset_kelvin: 2700
+  night_ambient_source: "哨塔篝火與旅店燈火，獵區深處僅剩人工星幕微光"
+  steel_castle_visibility: "獵場外緣鋼鐵護欄與鉚接哨塔；登塔可見上層底盤陰影壓在古森樹冠之上（Act IV 約 30%）"
+
+sensory_details:
+  olfactory_scents:
+    - source: "疏林松脂與獸皮工坊"
+      intensity: 0.7
+      peak_zone: "floor-034-zone-a-sparse-forest"
+      note: "松脂的清苦混著鞣製獸皮的酸味；順風時在鎮外兩百公尺就聞得到，獵人靠它判斷回鎮方向"
+    - source: "溪谷水氣與濕土"
+      intensity: 0.5
+      peak_zone: "floor-034-zone-c-stream-valley"
+      note: "靠近 C 區時水氣與爛泥味漸濃，族群崩落時多一股腐敗氣息"
+    - source: "岩脊熱風"
+      intensity: 0.3
+      peak_zone: "floor-034-zone-d-rock-ridge"
+      note: "正午岩面曬熱的乾燥石味，與溪谷形成鮮明溫差"
+    - source: "獸王巢穴獸騷與濕土"
+      intensity: 0.8
+      peak_zone: "floor-034-zone-e-ancient-forest-edge"
+      note: "與 Boss 生態路線判定連動：崩落路線時腐敗氣息加重"
+    - source: "旅店炊煙與燉肉"
+      intensity: 0.4
+      peak_zone: "floor-034-waystation-town"
+      note: "入夜峰值，是哨站鎮的生活味"
+  tactile_surfaces:
+    - material: "獸道踏實泥土"
+      friction: 0.68
+      temperature_feel: "清晨微涼帶露，正午溫熱"
+      footstep_feedback: "沉悶扎實，蹄印凹處積水，雨後泥濘黏腳"
+    - material: "岩脊碎石"
+      friction: 0.55
+      temperature_feel: "正午燙手，入夜迅速轉涼"
+      footstep_feedback: "碎石滑動聲明顯，潛行不利"
+    - material: "溪谷濕泥"
+      friction: 0.45
+      temperature_feel: "常年陰涼"
+      footstep_feedback: "拔靴聲明顯，潛行與追蹤都受影響"
+    - material: "哨站鎮石板與木棧"
+      friction: 0.72
+      temperature_feel: "正午微溫，入夜轉涼"
+      footstep_feedback: "石板清脆、木棧沉悶，聽腳步就知道走到哪一區"
+  soundscape_layers:
+    ambient_bed: "風過疏林的松濤與遠處獸群低鳴"
+    midground_events: ["哨塔號角（整點與警報，世界內音效，西北方哨塔）", "競標所的人聲與木槌聲", "溪谷水聲"]
+    spatial_acoustics: "疏林中聲音傳播遠且方位清晰，獵人靠聽覺定位獸群；族群崩落區獸鳴層移除，只剩松濤與水聲"
+  # 聲景與音樂層依族群分帶切換；跨區移動時以 5 秒淡入淡出過渡，只作用於所在區
+  soundscape_by_band:
+    overpopulated:
+      ambient_bed: "松濤＋獸鳴密集，蹄聲頻繁"
+      music_layers: 3
+    stable:
+      ambient_bed: "松濤＋遠處獸鳴"
+      music_layers: 2
+    depleted:
+      ambient_bed: "松濤為主，獸鳴稀疏"
+      music_layers: 1
+    collapsed:
+      ambient_bed: "僅松濤與水聲，獸鳴層移除"
+      music_layers: 0
+
+# 生態狀態機：Cardinal 動態刷新配額子系統，引擎每日結算一次，確定性公式無隨機項
+# pop_next = clamp(pop + growth - harvest - migration_out + migration_in, 0, 100)
+# growth = growth_rate * pop * (1 - pop / 100)；harvest = hunting_pressure * harvest_per_kill
+ecology:
+  tick: "daily"
+  board_update: "hourly"
+  population_index_range: [0, 100]
+  growth_rate: 0.08
+  harvest_per_kill: 0.02
+  migration_threshold: 20
+  migration_rate: 0.15
+  migration_daily_cap: 8
+  rest_rotation_growth_multiplier: 2.0
+  collapse_consequences:
+    summon_exp_drop: "none"
+    license_holder_suspension_weeks: 1
+    boss_downhill_event_after_days: 3
+  bands:
+    - name: "overpopulated"
+      name_zh: "繁盛"
+      range: [70, 100]
+      effect: "怪物密度高、菁英出現率上升、菁英怪領地行為主動獵殺玩家隊伍"
+    - name: "stable"
+      name_zh: "穩定"
+      range: [40, 69]
+      effect: "正常刷新與掉落"
+    - name: "depleted"
+      name_zh: "枯竭"
+      range: [20, 39]
+      effect: "刷新變慢、掉落品質下降、稀有種消失、告示板標黃"
+    - name: "collapsed"
+      name_zh: "崩落"
+      range: [0, 19]
+      effect: "獸群遷徙衝擊相鄰區與哨站鎮外護欄線、獸鳴層移除、影響 Boss 召喚狂暴程度"
+  zones:
+    - zone_id: "floor-034-waystation-town"
+      name_zh: "哨站鎮（安全圈）"
+      compass: "center"
+      adjacent: ["floor-034-zone-a-sparse-forest", "floor-034-zone-b-beast-road-grassland", "floor-034-zone-d-rock-ridge"]
+    - zone_id: "floor-034-zone-a-sparse-forest"
+      name_zh: "A 區・疏林"
+      compass: "NW"
+      recommended_level: "46-47"
+      initial_population_index: 62
+      adjacent: ["floor-034-waystation-town", "floor-034-zone-b-beast-road-grassland"]
+    - zone_id: "floor-034-zone-b-beast-road-grassland"
+      name_zh: "B 區・獸道草原"
+      compass: "N"
+      recommended_level: "46-48"
+      initial_population_index: 68
+      adjacent: ["floor-034-waystation-town", "floor-034-zone-a-sparse-forest", "floor-034-zone-c-stream-valley"]
+    - zone_id: "floor-034-zone-c-stream-valley"
+      name_zh: "C 區・溪谷"
+      compass: "NE"
+      recommended_level: "47-49"
+      initial_population_index: 44
+      adjacent: ["floor-034-zone-b-beast-road-grassland", "floor-034-zone-e-ancient-forest-edge"]
+    - zone_id: "floor-034-zone-d-rock-ridge"
+      name_zh: "D 區・岩脊"
+      compass: "SW"
+      recommended_level: "48-50"
+      initial_population_index: 55
+      adjacent: ["floor-034-waystation-town", "floor-034-zone-e-ancient-forest-edge"]
+    - zone_id: "floor-034-zone-e-ancient-forest-edge"
+      name_zh: "E 區・古森邊緣（禁獵緩衝帶）"
+      compass: "S"
+      recommended_level: "49-50"
+      initial_population_index: 71
+      adjacent: ["floor-034-zone-c-stream-valley", "floor-034-zone-d-rock-ridge"]
+  world_flags:
+    - "flag_f034_population_collapse_a"
+    - "flag_f034_population_collapse_b"
+    - "flag_f034_population_collapse_c"
+    - "flag_f034_population_collapse_d"
+    - "flag_f034_population_collapse_e"
+    - "flag_f034_rest_rotation_zone_a"
+    - "flag_f034_rest_rotation_zone_b"
+    - "flag_f034_rest_rotation_zone_c"
+    - "flag_f034_rest_rotation_zone_d"
+    - "flag_f034_rest_rotation_zone_e"
+    - "flag_f034_caravan_supply_to_f035"
+    - "flag_f034_hunting_license_issued"
+    - "flag_f034_resolution_exposed"
+    - "flag_f034_resolution_deal"
+    - "flag_f034_resolution_rest"
+    - "flag_f034_scale_fraud_found"
+    - "flag_f034_cub_saved"
+    - "flag_f034_cub_left"
+    - "flag_f034_night_watch_done"
+    - "flag_f034_bid_info_bought"
+    - "flag_f034_bid_info_reported"
+    - name: "flag_f034_boss_ecology_route"
+      values: ["drive", "rest", "assault"]

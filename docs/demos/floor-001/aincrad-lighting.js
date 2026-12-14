@@ -4,7 +4,7 @@
  * Inspired by Floor 041's lightweight single-pass depth-aware architecture (credit: @michaelthwan),
  * tailored specifically for Town of Beginnings' four canon moods (Afternoon, Dawn, Dusk, Warning):
  *  - 1x WebGL2 4x MSAA RenderTarget + DepthTexture (rock-solid, zero HalfFloat MRT white-screen traps)
- *  - 1x Quarter-res linear bright-pass Bloom buffer (10-tap golden-spiral soft glow)
+ *  - Quarter-resolution bloom extraction and 10-tap golden-spiral blur buffers
  *  - 14-tap golden-angle Screen-Space Contact AO with sky-cool crevice tint & 110m sky/horizon cutoff
  *  - Smooth Filmic highlight roll-off + SAO A-1 Pictures anime cinema color grade + mood-reactive vignette
  */
@@ -85,7 +85,24 @@ export function createAincradCinemaPipeline(renderer, camera) {
     { uPicture: { value: surface.texture }, uTexel: texel, uDusk, uWarning }
   );
 
-  // Pass 2: 14-tap Screen-Space Contact AO + 10-tap Golden-Spiral Soft Bloom + SAO Anime Cinema Grade
+  // 泛光模糊也放在四分之一寬高處理，保留原本以畫面像素計算的半徑。
+  const softGlow = bloomTarget.clone();
+  const blurPass = makePass(/* glsl */ `
+    varying vec2 vUv;
+    uniform vec2 uTexel;
+    uniform sampler2D uBright;
+    void main() {
+      vec3 glow = texture2D(uBright, vUv).rgb * 2.0;
+      for (int j = 0; j < 10; j++) {
+        float ang = float(j) * 2.39996;
+        vec2 off = vec2(cos(ang), sin(ang)) * uTexel * (4.0 + float(j) * 1.65);
+        glow += texture2D(uBright, vUv + off).rgb;
+      }
+      gl_FragColor = vec4(glow / 12.0, 1.0);
+    }
+  `, { uBright: { value: bloomTarget.texture }, uTexel: texel });
+
+  // Pass 3: Screen-Space Contact AO + Bloom + Cinema Grade
   const compositePass = makePass(
     /* glsl */ `
     varying vec2 vUv;
@@ -157,14 +174,7 @@ export function createAincradCinemaPipeline(renderer, camera) {
     void main() {
       vec3 col = texture2D(uPicture, vUv).rgb;
 
-      // 10-tap golden-spiral soft bloom gather
-      vec3 glow = texture2D(uBloom, vUv).rgb * 2.0;
-      for (int j = 0; j < 10; j++) {
-        float ang = float(j) * 2.39996;
-        vec2 off = vec2(cos(ang), sin(ang)) * uTexel * (4.0 + float(j) * 1.65);
-        glow += texture2D(uBloom, vUv + off).rgb;
-      }
-      glow /= 12.0;
+      vec3 glow = texture2D(uBloom, vUv).rgb;
 
       // Sky-tinted Architectural Contact AO (grounds cobblestones, beams, arches, pillars & character boots!)
       float ao = computeContactAO();
@@ -203,7 +213,7 @@ export function createAincradCinemaPipeline(renderer, camera) {
     {
       uPicture: { value: surface.texture },
       uDepth: { value: surface.depthTexture },
-      uBloom: { value: bloomTarget.texture },
+      uBloom: { value: softGlow.texture },
       uTexel: texel,
       uStretch: stretch,
       uFrustum: frustum,
@@ -228,6 +238,7 @@ export function createAincradCinemaPipeline(renderer, camera) {
       if (surface.width !== w || surface.height !== h) {
         surface.setSize(w, h);
         bloomTarget.setSize(Math.max(2, Math.ceil(w / 4)), Math.max(2, Math.ceil(h / 4)));
+        softGlow.setSize(bloomTarget.width, bloomTarget.height);
         texel.value.set(1 / w, 1 / h);
       }
       frustum.value.set(camera.near, camera.far);
@@ -244,6 +255,8 @@ export function createAincradCinemaPipeline(renderer, camera) {
 
       renderer.setRenderTarget(bloomTarget);
       renderer.render(bloomPass.scene, orthoCam);
+      renderer.setRenderTarget(softGlow);
+      renderer.render(blurPass.scene, orthoCam);
 
       renderer.setRenderTarget(null);
       renderer.render(compositePass.scene, orthoCam);
@@ -252,6 +265,8 @@ export function createAincradCinemaPipeline(renderer, camera) {
     dispose() {
       surface.dispose();
       bloomTarget.dispose();
+      softGlow.dispose();
+      blurPass.material.dispose();
       quadGeo.dispose();
       bloomPass.material.dispose();
       compositePass.material.dispose();

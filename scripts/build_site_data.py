@@ -24,9 +24,13 @@ FLOOR_DIR_RE = re.compile(r"^floor-(\d{3})$")
 
 def classify_status(raw: str) -> str:
     low = raw.lower()
-    if "🟢" in raw or "complete" in low or "已完工" in raw:
+    if "🟢" in raw or "complete" in low or "已完工" in raw or "攻略級完工" in raw:
         return "complete"
-    if "🔵" in raw or "review" in low or "審核" in raw or "审核" in raw:
+    if "🟣" in raw or "beta3d" in low or "3d 實機" in low:
+        return "beta3d"
+    if "🤝" in raw or "開放認領" in raw:
+        return "open"
+    if "🔵" in raw or "review" in low or "審核" in raw or "审核" in raw or "規格完備" in raw:
         return "review"
     if "🟡" in raw or "draft" in low or "建設" in raw or "示範" in raw or "claimed" in low:
         return "draft"
@@ -122,8 +126,9 @@ def enrich_from_floor_dirs(floors: dict[int, dict]) -> None:
             if fm.get("floor_keeper") and not rec["keeper"]:
                 rec["keeper"] = fm["floor_keeper"]
             fm_status = classify_status(fm.get("status", "draft"))
-            # Any existing floor directory is at least illuminated as draft
-            if rec["status"] == "open":
+            # Any existing floor directory is at least illuminated as draft,
+            # UNLESS explicitly marked 🤝 開放認領共創 so builders can claim it cleanly.
+            if rec["status"] == "open" and "🤝" not in rec["status_label"]:
                 rec["status"] = "draft" if fm_status == "open" else fm_status
                 rec["status_label"] = {
                     "complete": "🟢 已完工",

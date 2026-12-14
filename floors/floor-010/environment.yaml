@@ -123,10 +123,19 @@ mist_system:
 gameplay_modifiers:
   bamboo_fog:
     detection_range_modifier: -0.3  # -30%（相對值）
+    trigger: "進入竹海迷宮中圈且天氣為霧氣時段"
+    effect: "索敵距離 -30%；竹節刻痕與風向情報價值上升"
+    duration_s: 0  # 0＝持續至離開中圈或霧散
     note: "竹海迷宮霧氣時段索敵距離下降；竹節刻痕與風向情報價值上升【本計畫原創】"
   wind_reading:
     period_s: 40
+    trigger: "Boss 房內每 40 秒循環切換風向；野外隨機緩變"
+    effect: "落葉飄向指示風向；竹葉聲浪密度指示 Boss 看破範圍"
+    duration_s: 40
     note: "風向每 40 秒循環切換（Boss 房）／野外隨機緩變；落葉飄向即風向，竹葉聲浪密度即 Boss 看破範圍提示"
   sand_footprints:
     retention_s: 60
+    trigger: "演武場白砂上移動"
+    effect: "足跡保留 60 秒；重複路線進攻被 Boss 讀砂反制，風吹平後重置"
+    duration_s: 60
     note: "演武場白砂保留足跡 60 秒；重複路線進攻會被 Boss 讀砂反制，風吹平後重置"

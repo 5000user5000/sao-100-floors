@@ -3,7 +3,8 @@ floor: 23
 name_zh: "第 23 層：鍛冶橫丁與山茶花原"
 name_en: "Floor 23: Forge Alley & Camellia Fields"
 status: "review"
-floor_keeper: "@roblox01011"
+floor_keeper: "community-open"
+pioneer_draft: "@roblox01011"
 canon_anchor: false
 diameter_km: 7.8
 recommended_level: "37-40"

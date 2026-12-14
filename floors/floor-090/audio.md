@@ -4,72 +4,65 @@ audio_pack_id: "audio-floor-090"
 composer_or_curator: "@tommykm"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
-ai_role: "協助規劃 38 Hz 物理聲景層、樂理編曲規格與零版權風險 WebAudio 合成設計，經層主 @tommykm 審定"
+ai_role: "依層主 @tommykm 指定之 Valheim 蒼涼又溫暖配樂靈魂，結合 12 秒 × 38 Hz 遠景巨擺心跳與零版權 WebAudio 合成設計編寫"
 ---
 
-# 🎵 第 90 層音樂與聲景規格（Audio & Acoustic Spec）
+# 🎵 第 90 層音樂與聲景規格（Audio & Acoustic Spec v2.2）
 
-> ⚠️ 嚴禁使用官方商業原聲帶（OST）或未授權素材。本層所有音樂均以**原創編曲規格、物理聲學參數及 Phase 2 瀏覽器 WebAudio 即時程序化合成腳本**實作，完全遵循 `CC BY-SA 4.0`（規格）與 `MIT`（合成程式碼）。
-
----
-
-## 0. 全層統一聲學母題：12 秒 × 38 Hz 鐘擺時基
-
-第 90 層所有環境音與配樂皆圍繞同一個物理基頻設計，讓玩家「不用看介面，只靠耳朵就知道自己站在第 90 層」：
-
-- **機械心跳（38 Hz / D#1 低頻共鳴）**：每 `12.0 秒` 隨三座巨型鐘擺過最低點響起一次低沉釋壓「咚——」，於開放式主城為極克制的胸腔微振，於迷宮與 Boss 房則帶有 `3.2 秒` 巨型鋼穹殘響。
-- **高空風鈴預警（`A5 / C#6 / E6` 青銅泛音）**：名牌風鈴牆在陣風來襲前 `1.2 秒` 齊聲變密，形成天然的聽覺預警系統。
+> ⚠️ 嚴禁使用官方商業原聲帶或《Valheim》等任何外部受版權保護音檔。本層全部配樂均為**原創編曲規格與瀏覽器 WebAudio 即時程序化合成腳本**，僅於美學氣質上致敬「北歐孤寂蒼涼 × 暖爐安心歸屬」的情感張力，採 `CC BY-SA 4.0`（規格）與 `MIT`（程式碼）釋出。
 
 ---
 
-## 1. 主城主題曲：《八十九層燈火之上（Above Eighty-Nine Lanterns）》
+## 0. 核心聽覺靈魂：蒼涼與溫暖的極致呼吸（*Valheim*-Inspired Frontier Soul）
 
-- **情緒關鍵詞**：平流層的孤高澄澈、久戰後的靜默溫柔、近鄉情怯的微微酸楚、遠望萬家燈火的守望感
-- **BPM / 拍號 / 調性**：`70 BPM` · `6/8 拍`（搖曳感呼應 12 秒巨擺，每 14 拍對應一次慢速大循環） · `F# 小調 → A 大調` 交替
-- **主奏樂器**：
-  - 獨奏大提琴（帶松香擦弦質感，代表兩年半累積的沉重與溫度）
-  - 玻璃豎琴 / 鋼片琴（點狀高音，象徵外環星海與下方萬家燈火）
-  - 弱音木管（雙簧管 / 低音長笛）與極輕鋼絲刷敲擊（模擬風鈴細響）
-  - 底部極弱 `38 Hz` 機械低音鋪底
-- **狀態旗標動態變奏（Adaptive Audio）**：
-  - `flag_f090_lantern_rim_preserved` 成立時：夜間尾段加入溫暖的弦樂四重奏與大調延長和弦。
-  - `flag_f090_lantern_rim_cannibalized` 成立時：移除玻璃豎琴星點音軌，僅留大提琴與冷冽高空風噪，讓玩家用耳朵切身感受到「萬家燈火熄滅」的代價。
-- **結構與循環點（Loop）**：`0:00–2:24` 無縫循環（第 120 秒回到 4 小節獨奏呼吸間隙）。
+第 90 層的聽覺設計追求一種**「站上高空荒原時靜得能聽見自己心跳、推開酒館暖門時瞬間卸下兩年半防備」**的雙層反差：
+
+- **全層結構心跳（`12.0s × 38 Hz`）**：遠景霧中百公尺鍛金巨擺每隔 12 秒發出一聲極克制的 `D#1 (38 Hz)` 低頻共鳴，絕不吵雜，像浮游城平穩跳動的鋼鐵心臟。
+- **結霜欄出征青銅名牌（`A5 / B5 / C#6 / E6` 五聲泛音）**：高空微風掠過 B 區鐵欄時響起稀疏清冷的青銅碰擊聲；陣風前 `1.2 秒` 齊聲變密預警。
+
+---
+
+## 1. 主城與觀景長廊主題曲：《八十九層燈火之上（Above Eighty-Nine Lanterns）》
+
+- **美學基調**：蒼涼又溫暖（北歐極簡原聲撥弦與孤獨大提琴的微涼底色，疊加星火大酒館壁爐般的寬厚木質和聲，克制不煽情、後勁悠長）。
+- **BPM / 拍號 / 調性**：`68 BPM` · `6/8 拍` · `D 小調 ↔ F 大調` 緩慢呼吸交替（刻意留白大量呼吸空隙，讓環境風聲與遠方 38 Hz 心跳自然融入樂曲）。
+- **主奏配器**：
+  - 鋼弦木吉他／低音魯特琴（極簡分解和弦，帶真實指腹擦弦暖意）
+  - 獨奏大提琴（帶松香質感，拉出蒼涼而堅定的長音旋律）
+  - 遠景弱音法國號／低音長號（偶爾如遠方號角般低鳴，提醒玩家這裡仍是決戰前線）
+  - 玻璃豎琴點綴高音（象徵雲海下 89 層萬家燈火）
+- **狀態旗標即時變奏（Adaptive Audio）**：
+  - `flag_f090_lantern_rim_preserved`（保留萬家燈火）：解鎖完整溫暖大調弦樂鋪底與星點玻璃豎琴，進入星火大酒館時木吉他與暖爐劈啪聲前移。
+  - `flag_f090_lantern_rim_cannibalized`（拆鏡改盾）：永久抽離玻璃豎琴與大調溫暖弦樂，僅剩冷冽孤獨的獨奏大提琴、低音號角與高空寒風，讓玩家用耳朵切身承受「萬家燈火熄滅」的重量。
+- **AI / 原創編曲參考 Prompt**：
+  `Desolate yet deeply comforting Nordic-inspired fantasy outpost theme high above the clouds, intimate acoustic folk guitar and low lute arpeggios, melancholic solo cello with warm rosin texture, distant muted French horn swells, subtle crystalline celesta notes evoking city lights far below, sparse breathing space for thin cold mountain wind and a faint deep 38Hz mechanical heartbeat every twelve seconds, 68 BPM, 6/8 time, D minor lifting softly to F major, bittersweet sanctuary before final battle, seamless loop`
+
+---
+
+## 2. 北門外《無銘試劍原》氛圍（The Nameless Crucible）
+
+- **極致淒涼靜默感**：跨出星樞北門防風重門，城內的木吉他暖意在 `1.5 秒` 內徹底淡出，世界轉為近乎真空的高空寂靜——僅留靴底踩碎薄霜的細碎喀嚓聲、高風刮過數千柄覆霜古劍刃口發出的極低沉金屬長嘆，以及偶爾響起的一段無伴奏冰冷低音提琴長弓。
 - **AI / 編曲參考 Prompt**：
-  `Melancholic yet luminous orchestral fantasy outpost theme above the clouds, intimate solo cello with rosin texture, crystalline celesta and glass harp evoking distant city lights below, soft oboe counter-melody, subtle 38Hz deep mechanical pendulum pulse every twelve seconds, crisp thin stratospheric wind ambience, 70 BPM, 6/8 time, F# minor lifting gently to A major, cinematic RPG quality, seamless loop`
+  `Hauntingly quiet desolate high-altitude stone plain filled with ancient frosted swords, sparse solo contrabass bowed drones, subtle metallic wind singing across steel blades, distant deep bell-like 38Hz structural resonance every twelve seconds, stark solemn atmosphere, minimalist cinematic ambient, loopable`
 
 ---
 
-## 2. 野外與迷宮氛圍（Field & Horologium Labyrinth）
+## 3. 守層 Boss 戰配樂：《萬劍巡禮（Pilgrimage of a Hundred Blades）》
 
-### 2.1 鏡面日晷台地 & 外環星海懸廊（野外動態變奏）
-- **定日強光期（Noon）**：高頻弦樂泛音（Sul Ponticello 靠琴橋演奏）＋清脆三角鐵與金屬反射音，營造灼目乾燥的物理張力（`88 BPM`，無低音鼓）。
-- **星海極光夜（Night）**：旋律幾乎退場，僅留稀薄平流層粉紅噪風聲、偶然響起的冰晶風鈴與每隔 12 秒一次的遠處鐘擺共鳴。
-
-### 2.2 三重鐘擺天文塔（迷宮壓迫感）
-- **核心設計**：**節拍即機關**。編曲鎖定 **`100 BPM`（每 20 拍 = 精確 12.0 秒！）**，利用重低音鍛鐵打擊、大型齒輪棘輪聲與低音銅管切分，讓玩家能直接在節拍中數出安全通過擺錘軌道的時間窗。
+- **Phase 1（單手直劍＋重盾｜莊嚴騎士對決）**：`116 BPM` · `4/4 拍` · `D 小調` — 沉重定音鼓、低音銅管莊嚴宣示與俐落弦樂切分，搭配清脆真鐵劍交鋒敲擊。
+- **Phase 2（棄盾拔雙劍／細劍｜高速壓迫與反制 Switch）**：提速至 **`138 BPM`**，加入急促獨奏小提琴十六分音符與鋼板擊打節奏，營造神經緊繃的極限彈反壓迫。
+- **Phase 3（拔出 89 層巨型白鋼大劍｜悲壯終極試煉）**：轉為 **`146 BPM` 宏大史詩合唱＋全編制低音銅管與高亢大提琴齊奏**，把兩年半全服劍士的重量推向高潮；在 Boss 單膝跪地插劍致敬的瞬間，全樂團驟停，只留一聲極清越悠長的高空青銅餘韻散入星海。
 - **AI / 編曲參考 Prompt**：
-  `Tense mechanical cathedral labyrinth ambience, strict clockwork rhythm locked to 100 BPM, heavy iron gear ratchets, echoing steel chain creaks, low contrabass ostinato, cavernous 3.2-second metallic reverb, cold air pressure hiss, no magic synths, realistic acoustic and industrial percussion, loopable`
+  `Tragic epic JRPG boss battle orchestral score on an unroofed starlight sword cairn, 116 BPM escalating to 146 BPM, D minor, solemn low brass fanfare, razor-sharp solo violin and relentless cello ostinato, realistic steel anvil strikes, soaring wordless choir in final phase, heroic bittersweet weight, no electronic dubstep, cinematic orchestral realism`
 
 ---
 
-## 3. 守層 Boss 戰配樂：《衡天審判（Fulcrum of the Ninety）》
+## 4. Phase 2 瀏覽器 WebAudio 程序化聲景規格（零侵權實機合成）
 
-- **Phase 1（10–7 條血：機械威儀與節拍壓制）**：
-  - `120 BPM` · `4/4 拍` · `D# 小調`（精準對應 `38 Hz = D#1` 鐘擺基頻！每 6 小節 = 12.0 秒鐘擺大重音）
-  - 配器：銳利雙小提琴快速切分、重型定音鼓、真鋼板敲擊（Anvil Percussion）與低沉長號宣示。
-- **Phase 2（6–4 條血：天球傾軸 ±8°）**：
-  - 節拍切換為不安定的 **`7/8 拍`**（聽覺上同步製造「重心滑移」的失衡壓迫），加入大編制弦樂滑音與沉重鋼索拉緊金屬刮擦採樣。
-- **Phase 3（3–1 條血：解耦過載與最終 Switch）**：
-  - 提速至 **`148 BPM` · `4/4 拍`**，重回剛猛對稱節拍並導入無詞混聲壯闊合唱與高亢獨奏小提琴——在每次 Boss 過衝硬直（`1.60 秒`）瞬間，打擊樂短暫抽空半拍，把全部聲場讓給劍技光軌與隊友高喊 `Switch!` 的熱血爆發。
-- **AI / 編曲參考 Prompt**：
-  `Epic JRPG boss battle orchestral score inside a giant steel clockwork spire, 120 BPM shifting to 148 BPM in final phase, D# minor anchored to heavy anvil strikes and timpani, razor-sharp string ostinato, majestic brass fanfare and dramatic wordless choir, acoustic metallic clangs, heroic yet lethal atmosphere, Final Fantasy XVI and Sword Art Online orchestral intensity, no electronic dubstep`
-
----
-
-## 4. Phase 2 瀏覽器 WebAudio 程序化聲景規格（零版權風險實機音訊）
-
-供後續 `docs/demos/floor-090/` 實機網頁端無外部音檔即時運算：
-1. **鐘擺主脈衝（Pendulum Resonator）**：每 `12.0s` 觸發雙振盪器（`38 Hz` 正弦波 + `76 Hz` 泛音，Attack `0.08s` / Exponential Decay `3.6s`）經低通濾波模擬巨型鋼構傳導。
-2. **平流層風床（Stratospheric Wind）**：白噪聲經兩個緩慢 LFO 調變的帶通濾波器（`320 Hz` 桁架呼嘯 + `1180 Hz` 細縫哨音），風速隨玩家座標（主城穹頂內衰減 `-14 dB`、外環全開）動態平滑淡入淡出。
-3. **名牌風鈴合成（Bronze Chime Bank）**：以 `A5 (880 Hz)`、`B5 (987.77 Hz)`、`C#6 (1108.73 Hz)`、`E6 (1318.51 Hz)`、`F#6 (1479.98 Hz)` 五聲青銅泛音隨機觸發（採非整數泛音比 `1 : 2.76` 還原真實金屬片敲擊），陣風前 `1.2s` 觸發密度提升 4 倍。
+供後續 `docs/demos/floor-090/` 無外部音檔即時合成 6 軌空間音場：
+1. **38 Hz 遠景巨擺心跳**：每 `12.0s` 觸發雙振盪器（`38 Hz` + `76 Hz`，緩啟慢衰 `3.8s`）模擬遠處鋼構傳導。
+2. **平流層風床**：雙 LFO 帶通濾波風噪，主城與星火酒館內自動衰減 `-14 dB`。
+3. **出征青銅名牌風鈴**：非整數金屬泛音比（`1 : 2.76`）五聲清冷合成，陣風前 `1.2s` 密度 ×4。
+4. ***Valheim* 風格暖廳撥弦與低音長音（Warm Sanctuary Pad）**：以柔和 Karplus-Strong / 低通三角波模擬木質撥弦五度空靈和聲（拆鏡旗標成立時自動抽離高音暖層）。
+5. **白鋼鑄鐘坊打鐵與高壓湯爐排氣**：依玩家與工坊／星火酒館距離動態空間衰減。
+6. **總控與 6 軌獨立混音推桿**。

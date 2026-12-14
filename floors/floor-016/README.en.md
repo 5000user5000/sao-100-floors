@@ -41,3 +41,4 @@ Carries Floor 15 Brinehold threads (salt supply, acoustic water-reading, salt-ba
 ## Deepening spec (v1.1)
 
 Engine-loadable [`design-spec.yaml`](./design-spec.yaml) (nodes, zone tags/spawn, boss %HP, tech: Three.js WebGPU+TSL, Rapier3D), EXP/HP table (Lv.28–32), NPC package-stack routines with three-level knowledge boundaries, bible compliance summary, six-dimension self-score 95/100. See the Chinese README for full detail.
+- **Playable demo**: [`docs/demos/floor-016/`](../../docs/demos/floor-016/) (explorable world + boss hall, lighting/NPCs/quest chain/cross-floor flags; rainmarsh credit @isc777)

@@ -3,7 +3,8 @@ floor: 75
 name_zh: "第 75 層：哥林尼亞與骸骨獵殺者"
 name_en: "Floor 75: Collinia & The Skull Reaper"
 status: "review"
-floor_keeper: "@roblox01011"
+floor_keeper: "community-open"
+pioneer_draft: "@roblox01011"
 canon_anchor: true
 diameter_km: 2.6
 recommended_level: "90-96"

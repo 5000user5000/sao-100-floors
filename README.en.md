@@ -7,20 +7,33 @@
 >
 > 🌱 **Powered by [`The Seed`](https://github.com/waterdolphinkiller/the-seed)** — This repository is **Community World-Pack #001** running on the trademark-free open-source virtual world core [`waterdolphinkiller/the-seed`](https://github.com/waterdolphinkiller/the-seed) (Autonomous Kernel, Seed Nexus cross-world avatar protocol & Web3D runtime).
 
-[繁體中文（Primary）](./README.md) | **English** | [🇯🇵 日本語](./README.ja.md) | [🏰 Interactive 100-Floor Tower](https://waterdolphinkiller.github.io/sao-100-floors/en/) | [🎮 Floor 001 3D World](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [🗺️ Full Game Architecture](./ARCHITECTURE.md) | [Editable Roadmap](./ROADMAP.md) | [100-Floor Index](./floors/INDEX.md) | [🏅 Rewards & Cards](./docs/REWARDS.md) | [⚖️ Lore Edit Policy](./lore/CONFLICT_AND_EDIT_POLICY.md)
+[繁體中文（Primary）](./README.md) | **English** | [🇯🇵 日本語](./README.ja.md) | [💬 Official Discord](https://discord.gg/B5aDevWKFs) | [🏰 Interactive 100-Floor Tower](https://waterdolphinkiller.github.io/sao-100-floors/en/) | [🎮 Floor 001 3D World](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [🗺️ Full Game Architecture](./ARCHITECTURE.md) | [Editable Roadmap](./ROADMAP.md) | [100-Floor Index](./floors/INDEX.md) | [🏅 Rewards & Cards](./docs/REWARDS.md) | [⚖️ Lore Edit Policy](./lore/CONFLICT_AND_EDIT_POLICY.md)
+
+<p align="left">
+  <a href="https://discord.gg/B5aDevWKFs"><img src="https://img.shields.io/badge/Discord-Join%20Official%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Official Discord" /></a>
+</p>
 
 ---
 
-## 🎮 Not Just Docs — Play Live Right Now! (3 Playable Builds & Builder Hub)
+## 🎮 Not Just Docs — Play Live Right Now! (11 Playable Floors & Builder Hub)
 
-This project is a **Data-Driven Game Architecture**: floor files (`environment.yaml`, `map.yaml`, `frame-data.json`, NPC schedules, world flags) are machine-readable level databases powering **3 real playable builds today**:
+This project is a **Data-Driven Game Architecture**: floor files (`environment.yaml`, `map.yaml`, `frame-data.json`, NPC schedules, world flags) are machine-readable level databases powering **11 live browser worlds/demos** and a **deterministic text-dive engine today**:
 
 | Live Build | Highlights | Play / Source |
 | :--- | :--- | :--- |
-| **🏰 Floor 001 3D World & Boss Battle** | Zero-install browser Three.js + PBR + HDRI demo: explore Town of Beginnings, parry & `Switch!` against Illfang | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/)** · [`docs/demos/floor-001/`](./docs/demos/floor-001/) |
-| **☁️ Floor 080 3D Greybox Demo** | Community-built 3D interactive vertical exploration scene by `@jeffery0103` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)** · [`docs/demos/floor-080/`](./docs/demos/floor-080/) |
-| **⚡ Link Start Text-Dive Engine** | Deterministic Python game engine ("engine computes world state, LLM only narrates") loading 30+ real floors | **[📂 Engine & Play Guide](./prototypes/link-start/README.md)** |
-| **🛠️ Build Your Own Floor** | Claim a blank floor, reuse shared 3D models/CC0 PBR textures, and join all floor builders | **[⚔️ Claim Floor](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[🎨 3D Asset Registry](./assets/README.md)** · **[📢 Builder Hub #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **🏰 Floor 001: Town of Beginnings 3D & Boss Battle** | Flagship showcase: 13 sculpted PBR buildings & NPCs, 4× MSAA Contact AO + HDRI, 80k grass blades, parry & `Switch!` vs. Illfang | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/)** · [`docs/demos/floor-001/`](./docs/demos/floor-001/) |
+| **🏖️ Floor 041: Eversummer Coast & Whitecat Town 3D** | Cinema-grade Contact AO & sunlit Mediterranean harbor by `@michaelthwan` with physics puzzle exploration | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/?lang=en)** · [`docs/demos/floor-041/`](./docs/demos/floor-041/) |
+| **🌊 Floor 015: Tidal Salt Gorge 3D World & Boss Fight** | Full 10k-LOC 3D world + Boss Battle + 5/5 NPCs + mobile touch & bilingual EN/ZH by `@Lun8211` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/?lang=en)** · [`docs/demos/floor-015/`](./docs/demos/floor-015/) |
+| **☁️ Floor 080: Cloudbreak Point 3D Cinema v0.11** | Weathering materials, cinema lighting & shadows, volumetric clouds & shared LINK START intro by `@jeffery0103` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)** · [`docs/demos/floor-080/`](./docs/demos/floor-080/) |
+| **⚡ Floor 076: Arcturia 3D World & Playable Quest** | First live F76–F99 upper-tier 3D world by `@STYATSD`: 90s arc-stream light bands, grounding pillars & *Unfinished Roster* quest | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/)** · [`docs/demos/floor-076/`](./docs/demos/floor-076/) |
+| **☀️ Floor 020: Sunlit Plains & Stone Circle Demo** | Shadow-reading routes, heat pressure, Sundial Guardian battle & shared LINK START by `@SYZBZ` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/)** · [`docs/demos/floor-020/`](./docs/demos/floor-020/) |
+| **☔ Floor 030: Tricampana Thirty Rain Bells 3D & Boss** | Rain-bell town 3D world, soundscape & Boss Hall by `@roblox01011` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-030/)** · [`docs/demos/floor-030/`](./docs/demos/floor-030/) |
+| **💧 Floor 016: Salt Veins & Wetwood 3D + Boss Hall** | `@roblox01011` × `@isc777`: Veinwell Town, rainmarsh elite & 5-bar Strike Hermit Boss Hall | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/)** · [`docs/demos/floor-016/`](./docs/demos/floor-016/) |
+| **🌲 Floor 003: Forest of Wavering Mists 3D Prototype** | Interactive mist-memory forest, bronze bells & mist waterfall exploration by `@BearTechnician` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
+| **🌉 Floor 011: Steel Bridge Valley Load-Physics Demo** | Interactive suspension-bridge tilt & catwalk load simulator by `@james941022` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** · [`docs/demos/floor-011/`](./docs/demos/floor-011/) |
+| **🐉 Floor 027: Dragon-Sleep Valley Cycle Demo** | Interactive 240s breathing-phase, vibration multiplier & watch-bell simulator by `@james941022` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** · [`docs/demos/floor-027/`](./docs/demos/floor-027/) |
+| **⚡ Link Start Text-Dive Engine** | Deterministic Python game engine ("engine computes world state, LLM only narrates") loading 40+ real floors | **[📂 Engine & Play Guide](./prototypes/link-start/README.md)** |
+| **🛠️ Build Your Own Floor** | Claim a blank floor, reuse 21 shared 3D models/CC0 PBR textures & LINK START login module, or team up on Discord | **[⚔️ Claim Floor](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord](https://discord.gg/B5aDevWKFs)** · **[🎨 3D Asset Registry](./assets/README.md)** · **[📢 Builder Hub #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
 
 ---
 
@@ -61,7 +74,8 @@ Designing 100 unique floors that still feel like **one cohesive floating castle*
 - [**Cross-Floor Story Threads**](./lore/CROSS_FLOOR_THREADS.md): Shared relay arcs (legendary forged blades, inter-floor merchant caravans, Floors 76–100 clearing chronicles).
 - [**Narrative Craft Standard & Upgrade Challenge**](./lore/NARRATIVE_CRAFT_STANDARD.md): Frontier multi-agent narrative engineering SOP + 6-dimension rubric + **`[Upgrade Challenge]` evolution rule** so stronger craft can upgrade weaker drafts into Canon v2.0 while honoring pioneers.
 - [**3D Art Direction & Photorealistic PBR Bible**](./ART_DIRECTION_BIBLE.md): Locks unified 1m scale, semi-realistic anime-cinema aesthetic, and AI 3D style lock prompts across all 100 floors.
-- [**Web 3D Tech Stack & Visual Effects Manual**](./TECH_STACK_AND_ENGINE_MANUAL.md): Production-proven Three.js rendering recipes (including Floor 041's 4× MSAA Contact AO cinema lighting, procedural vertex-baked steel, Floor 001's shared LINK START login & 11-bone auto-rigging, and Floor 080's WebGL2 volumetric clouds).
+- [**Web 3D Tech Stack & Visual Effects Manual**](./TECH_STACK_AND_ENGINE_MANUAL.md): Production-proven Three.js rendering recipes (including Floor 041's 4× MSAA Contact AO cinema lighting, procedural vertex-baked steel, Floor 001's shared LINK START login & 46-bone mocap locomotion, and Floor 080's WebGL2 volumetric clouds).
+- [**Aincrad Gold Standard — AAA Game Completion Spec**](./AINCRAD_GOLD_STANDARD.md): Five-tier craft ladder separating Spec Complete (`🔵`) from True Playable 3D Gold (`🟢`) via 8 strict game-engineering pillars (real physics & zero clipping, cinema PBR & Contact AO, spatial acoustics, humanoid locomotion blending, swept-hitbox multi-phase Boss combat, 60 FPS & dual human playtest sign-off).
 
 ---
 

@@ -16,7 +16,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-const ASSET_VER = '13';
+const ASSET_VER = '14';
+const MODELS_BASE_URL = new URL('./models/', import.meta.url);
 
 let _sharedLoader = null;
 let _manifestPromise = null;
@@ -31,7 +32,8 @@ export function getSmartGltfLoader() {
 
 export async function getEnabledModelSet() {
   if (!_manifestPromise) {
-    _manifestPromise = fetch(`./models/manifest.json?v=${ASSET_VER}`, { cache: 'no-store' })
+    const manifestUrl = new URL(`manifest.json?v=${ASSET_VER}`, MODELS_BASE_URL).href;
+    _manifestPromise = fetch(manifestUrl, { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : { enabled: [] }))
       .then(d => new Set(Array.isArray(d.enabled) ? d.enabled : []))
       .catch(() => new Set());
@@ -440,8 +442,9 @@ export async function loadSmartGlb(filename, { targetHeight = 1.72, role = 'play
   const cfg = ROLE_TUNE[role] || ROLE_TUNE.player;
 
   return new Promise((resolve) => {
+    const modelUrl = new URL(`${filename}?v=${ASSET_VER}`, MODELS_BASE_URL).href;
     loader.load(
-      `./models/${filename}?v=${ASSET_VER}`,
+      modelUrl,
       (gltf) => {
         const model = gltf.scene;
         model.updateMatrixWorld(true);

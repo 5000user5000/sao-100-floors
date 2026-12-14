@@ -7,78 +7,67 @@ floor_keeper: "@tommykm"
 canon_anchor: false
 diameter_km: 1.55
 recommended_level: "111-116"
-biome: "Stratospheric starlight gallery & exposed gilded-steel pendulum superstructure (90% steel visibility)"
+biome: "Stratospheric starlight gallery & exposed gilded-steel fortress town (90% steel visibility)"
 ai_assisted: true
-ai_role: "Drafted through a 4-perspective writers' room workflow (architecture, canon audit, red-team review, sensory polish) and curated by floor keeper @tommykm"
+ai_role: "Upgraded to Final Design Bible v2.2 curated by floor keeper @tommykm: Direction B marble colonnade x Direction C high-fantasy stronghold, native Nameless Crucible ruins, Hundred-Blade Pilgrim boss, and playable stateful quest loop"
 ---
 
 # Floor 90: Celestial Corridor (`蒼穹迴廊`)
 
-> The instant you step out of the Teleport Gate, thin stratospheric air at 68.2 kPa presses lightly on your lungs while a deep 38 Hz pendulum thrum climbs through your boots every twelve seconds. Walk seventy paces across white marble inlaid with gilded anti-slip steel strips and grip the frost-rimmed southern railing: overhead stretches an unobstructed indigo starfield; below, through prism-refracted breaks in the cloud deck, the distant lights of eighty-nine conquered floors shimmer like an inverted galaxy.
+> The moment you step through the Teleport Gate, thin 68.2 kPa stratospheric air presses gently on your lungs while a distant hundred-meter gilded pendulum sends a deep 38 Hz heartbeat through the floor every twelve seconds. Behind you glows the last true high-fantasy city before the summit—vaulted brass-and-glass tavern windows, sparks flying from the whitesteel forge street, and a single ore cableway hauling ingots from the eastern gorge. Seventy paces south along weathered white marble colonnades lies a frost-rimmed railing lined with bronze campaign nameplates: overhead opens an unobstructed indigo starfield; below through parted clouds, the warm lights of eighty-nine conquered floors shimmer like an inverted galaxy.
 
 - **Strata Act**: Act IX — *Celestial Trials* (F086–F095)
-- **Tier**: 🏛️ **Hero Floor** · 🧵 **Cross-Floor Thread III (*The Unwritten Roster*) Core Milestone**
-- **Canon & Attribution Notice**: Canon *Sword Art Online* concludes Aincrad at Floor 75; Floors 76–100 are unwritten in the original novels. All architecture, physics mechanics, quests, characters, balance numbers, and boss encounters in this package are **100% original community-created content** strictly aligned with [`world-charter.md`](../../lore/world-charter.md) (zero magic), [`STRATA_BIBLE.md`](../../lore/STRATA_BIBLE.md), and [`progression-curve.yaml`](../../systems/progression-curve.yaml).
+- **Tier**: 🏛️ **Hero Floor** · 🧵 **Cross-Floor Thread III (*The Unwritten Roster*) Core Milestone** · **"The Last Hearth of Humanity"**
+- **Historical Role**: Beyond Floor 90, Floors 91–98 narrow drastically into austere frontline camps and Floor 99 is a commercial-free gatehouse. Floor 90 is the **final full-scale high-fantasy stronghold capable of housing hundreds to a thousand players** (multiple clearing guilds, craftsmen, supply crews, Cloudsail caravans, and lower-floor visitors).
+- **Timeline & Canon Integrity (Zero-Paradox Lock)**:
+  - Canon *SAO* ends at Floor 75; Floors 76–100 are original community creations.
+  - **System-Native Structures**: Lampwatch Bastion's architecture, system NPCs (`is_ai_npc: true`: Helene, Sebas), the distant 12s structural pendulum, and the northern **Nameless Crucible** sword-monument ruins exist natively from launch via Cardinal.
+  - **Player Arrival Point (Option A)**: Early vanguard pioneers (including Floor Keeper **`TOMMYKM`**, Chloe, Noah, and Cloudsail Caravan) have just activated the Floor 90 Teleport Gate and established the outpost; the player arrives as an invited reinforcement veteran.
 - **繁體中文版**：[`README.md`](./README.md)
-- **Engine-Ready Package Files**:
-  - Sensory & Microclimate Spec: [`environment.yaml`](./environment.yaml)
-  - 1-Meter Spatial & 3D Topology: [`map.yaml`](./map.yaml) · Blueprint: [`assets/preview-map.png`](./assets/preview-map.png)
-  - Master Engine Parameters & State Machines: [`design-spec.yaml`](./design-spec.yaml)
-  - Floor Boss Frame Data & Tactics: [`boss.md`](./boss.md)
-  - Music & 38 Hz Acoustic Spec: [`audio.md`](./audio.md)
+- **Engine-Ready Package Files (v2.2)**:
+  - Sensory & Microclimate: [`environment.yaml`](./environment.yaml)
+  - 1-Meter 3D Topology: [`map.yaml`](./map.yaml) · Blueprint: [`assets/preview-map.png`](./assets/preview-map.png)
+  - Master Engine Spec: [`design-spec.yaml`](./design-spec.yaml)
+  - Floor Boss Frame Data: [`boss.md`](./boss.md)
+  - *Valheim*-Inspired Acoustic & Music Spec: [`audio.md`](./audio.md)
   - Economy & Forging Curves: [`economy.md`](./economy.md)
-  - Field Ecosystem & Monsters: [`monsters.md`](./monsters.md)
+  - Field Ecosystem: [`monsters.md`](./monsters.md)
   - Unified PBR 3D Art Prompts: [`art-prompts.md`](./art-prompts.md)
 
 ---
 
-## 1. Spatial Architecture & Map Topology
+## 1. Spatial Architecture & Zones (`1.55 km` Diameter ≈ `1.89 km²`)
 
-At **1.55 km diameter (775 m radius)**, Floor 90 serves as the **primary structural inertia damper** supporting the tapering upper spire of Aincrad (**90% steel visibility**). Three hundred-meter gilded-steel pendulums swing through the central shaft on a strict **12.0-second mechanical beat** driven purely by structural tilt and barometric airflow—no magic, no arcane barriers.
+At **90% steel visibility**, Floor 90 pairs **weathered ivory marble colonnades and towering riveted steel trusses (outer perimeter)** with **refined high-fantasy frontier craftsmanship (inner town)**—deliberately avoiding bleak refugee-camp aesthetics in favor of a dignified, warm summit bastion.
 
-Because Floor 91 above narrows to 1.50 km diameter (750 m radius), the outermost **750–775 m ring forms a 25-meter-wide open-sky perimeter** where players look directly into stratospheric starlight and faint aurora.
-
-- **Lampwatch Bastion (`守燈廊`)**: Crescent-shaped safe-zone vanguard town on the southern rim (`safe_zone`, radius 185 m), shielded by heliostat heat-focusing domes (+14°C above field ambient). Houses the Teleport Gate Plaza, Vanguard Conclave Hall, Whitesteel Foundry, Ten-Nights Inn (10,800–12,500 Col/night), Cloudsail Terminal Depot, and Astrometric Chartroom.
-- **Lantern Rim Overlook (`燈火觀景欄`)**: A 45-meter cantilevered steel-grate gallery jutting south over the cloud abyss (`safe_zone`), fitted with twelve angled optical prisms that reveal the lights of Floors 1–89 below. Its center bronze dedication plaque bears the inscription of Floor 90 keeper **`TOMMYKM`**, flanked on the west wing by the wind-chiming **Nameplate Chime Wall**.
-- **Starlight Rim Ring (`外環星海懸廊`)**: Unroofed 25-meter steel walkway spanning the 750–775 m perimeter outside Floor 91's shadow; high crosswinds and unobstructed aurora views.
-- **Heliostat Mirror Terrace (`鏡面日晷台地`)**: Western terraced limestone field (Lv.111–113) housing 24 towering 18-meter polished whitesteel heliostats. During noon glare windows, direct reflected beams create physical blinding zones (`Glare Hazard`), forcing shadow-to-shadow positioning.
-- **Counterweight Cable Gorge (`配重鋼索深谷`)**: Eastern exposed truss trench dropping to `-12 m` (Lv.112–115), laced with meter-thick counterweight cables. Every 12-second pendulum pass triggers bridge oscillation and downdraft gusts; prime source of Celestial Meteoric Steel ore.
-- **Zero-Degree Tuning Vault (`零度調音夾層`)**: Hidden `-18 m` sub-floor maintenance bay beneath Lampwatch Bastion's southwest deck—completely windless, housing six unmapped 38 Hz physical tuning pillars etched with acoustic clues pointing toward the fifth prototype blade on Floor 94.
-- **Tri-Pendulum Horologium (`三重鐘擺天文塔`)**: Four-story cylindrical steel labyrinth (Lv.113–116, minimum corridor width `4.8 m` for 48-player `Switch!` flow). Every gate lock and rotating bridge is mechanically coupled to the 12-second pendulum beat.
-- **The Celestial Fulcrum (`天球樞機廳`)**: Northern boss arena (`anti_crystal_zone`, diameter `96 m`, ceiling `44 m`). Teleport Crystals are disabled; the entire combat floor is a gimbal-mounted steel disc tethered to overhead twin pendulums.
-
----
-
-## 2. Core Narrative & Stateful Quests
-
-In Spring 2025—two years and five months into Aincrad—reaching Floor 90 leaves only ten floors before the Ruby Palace. For the first time, the tower splits over **homesickness versus fear of returning**: clearers push relentlessly for liberation while thousands below have built workshops, friendships, and quiet lives they dread losing.
-
-| Quest | Type | Irreversible Stakes & World Flags | File |
-| :--- | :---: | :--- | :--- |
-| **Silent Eve Before Ten** | Main Campaign | Vanguard split: strip the Overlook's 12 optical prisms into anti-pressure shields (reducing raid casualties at the permanent cost of extinguishing the 89-floor lantern view) OR mobilize craftsmen to emergency-forge Celestial Meteoric Steel replacements (`flag_f090_lantern_rim_preserved` vs `flag_f090_lantern_rim_cannibalized`). | [`quest-f090-ten-floors-left.md`](./quests/quest-f090-ten-floors-left.md) |
-| **Nameplates in the Wind** | Cross-Floor Side<br>(Thread III) | Carries forward Floor 80's `flag_f080_unwritten_roster_engraved` if present. Assist keeper `TOMMYKM` in calibrating bronze memorial chimes and witness a retired frontline veteran decide whether to engrave his waiting sister's name (`flag_f090_roster_promise_engraved` vs `flag_f090_roster_promise_blank`). | [`quest-f090-nameplates-in-the-wind.md`](./quests/quest-f090-nameplates-in-the-wind.md) |
-| **Cloudsail's Last Hearth** | Life-Skill & Caravan<br>(Thread II) | At 68.2 kPa, water boils at 89.2°C—too cool for standard stews to clear stratospheric fatigue. Press-forge a pressurized ceramic-steel cauldron or escort Cloudsail's final haul across Cable Gorge (`flag_f090_pressure_hearth_lit`), unlocking full fatigue recovery and a 12% town supply discount. | [`quest-f090-caravan-last-hearth.md`](./quests/quest-f090-caravan-last-hearth.md) |
-| **38 Hz Etchings of the Tuning Vault** | Hidden Acoustic Puzzle<br>(Thread I Hook) | Descend `-18 m` beneath the bastion to resonate six steel tuning columns and log the nameless master smith's frequency clue pointing up toward Floor 94's fifth prototype blade (`flag_f090_tuning_clue_found`). | [`quest-f090-zero-degree-resonance.md`](./quests/quest-f090-zero-degree-resonance.md) |
+- **Lampwatch Bastion (`守燈廊核心大城`, 18%, `safe_zone`)**:
+  - **Teleport Gate Plaza**: Swirling sapphire gate linked to Floors 1–89, flanked by the Floor 89 Vanguard Ascent Stele.
+  - **Starfire Tavern & Ten-Nights Inn**: Vaulted brass-and-glass conservatory hall with polished walnut bar, precision brass high-pressure soup cauldrons (restoring boiling point to `103.5°C` at `68.2 kPa`), starlight bathhouse, and inn suites (`10,800–12,500 Col/night`).
+  - **Whitesteel Forge & Gear Street**: Open-arch forge run by Helene, **`TOMMYKM`'s calibration bench** (stamping **`T·KM`** inside repaired gear), crampon boot & cloak outfitters, and **Cloudsail Depot's single-line ore cableway** linking strictly to the eastern gorge (no cluttered city-ring tram).
+  - **United Guild Conclave & Keepers' Vestibule**: Multi-guild tactical sandtable hall, Chloe's Astrometric Chartroom, and the **Trust Vault & Letter Wall** bridging the plaza, overlook, and north gate for an unbroken departure/return ritual.
+- **Lantern Rim Overlook & Starlight Rim Ring (`燈火觀景長廊 & 外環星海`, 10%)**: 45 m cantilevered marble-and-grate gallery featuring twelve optical prisms revealing the 89 lower floors, **`TOMMYKM`'s bronze dedication plaque**, and the **Campaign Pledge Nameplate Wall**—only players marching north into Floors 90–99 hang their bronze tag before departing; survivors reclaim theirs upon return, while the fallen remain chiming forever in the stratospheric wind.
+- **The Nameless Crucible (`無銘試劍原`, 16% core axis, Lv.113–116)**: System-native frost-covered marble plateau bristling with ancient steel blades and four **Sword-Skill Resonance Gates** (6-second physical impulse locks: 8–48 players chain `Switch!`; smaller groups are never soft-locked and can parry the gate automaton or draw native ancient blades planted beside the pillars).
+- **Heliostat Mirror Terrace (West, 20%) & Counterweight Cable Gorge (East, 20%)**: Western 24-mirror glare field (Starlight Crystals) and eastern `-12 m` steel trench feeding the ore cableway (Celestial Meteoric Steel).
+- **Zero-Degree Tuning Vault (Hidden, `-18 m`)**: Windless acoustic maintenance bay beneath the bastion holding six `38 Hz` tuning pillars hinting toward Floor 94's fifth prototype blade.
+- **The Starlight Blade Cairn (`無頂星海圓形劍塚`, North, `anti_crystal_zone`, Ø96 m)**: Unroofed circular boss arena encircled by dozens of pristine steel weapons, sealed upon entry.
 
 ---
 
-## 3. Five-Class Cast & Floor Keeper `TOMMYKM`
+## 2. Playable Main Loop & Quests (Zero Cutscene Bloat)
 
-Floor 90 implements all five functional NPC classes defined in `CORE_MECHANICS_SPEC.md`, each with four-phase routines, strict knowledge boundaries, and machine-readable `persona` YAML blocks:
+All quests are structured as concrete, player-driven interactions (`E` inspections, field gathering, parry/Switch trials, meaningful branching with instant 3D & combat feedback):
 
-1. **`TOMMYKM` (called "KM") — *Sky-Lantern Keeper*** (`is_ai_npc: false`, Keeper Character): Former frontline one-handed swordsman and gear calibrator who stamps **`T·KM`** inside every blade or armor piece he repairs. Maintains the Nameplate Chime Wall and synchronizes Floor 80 memorial copies ([`npc-tommykm-keeper.md`](./npcs/npc-tommykm-keeper.md)).
-2. **Helene — *Whitesteel Bellsmith*** (`is_ai_npc: true`, Merchant/Blacksmith): High-altitude pressure-quench smith operating Whitesteel Foundry ([`npc-helene-bellsmith.md`](./npcs/npc-helene-bellsmith.md)).
-3. **Chloe — *Stratospheric Cartographer*** (`is_ai_npc: false`, Informant): Argo-tradition broker selling Fog-of-War map scrolls, 12-second beat tables, and glare schedules ([`npc-chloe-chartmaker.md`](./npcs/npc-chloe-chartmaker.md)).
-4. **Sebas — *Pivot Gate Warden*** (`is_ai_npc: true`, Town Guard): Enforces safe-zone cursor checks (blocking orange/red players) and prevents breakdowns on the Overlook ([`npc-sebas-warden.md`](./npcs/npc-sebas-warden.md)).
-5. **Noah — *Cadence Halberdier*** (`is_ai_npc: false`, AI Raid Partner): Party-ready off-tank who calls 12-second beat intervals, anchors tilt-phase positioning, and triggers `Switch!` windows ([`npc-noah-halberdier.md`](./npcs/npc-noah-halberdier.md)).
+1. **Silent Eve Before Ten** ([`quest-f090-ten-floors-left.md`](./quests/quest-f090-ten-floors-left.md)): Inspect the lone unclaimed scout tag and field relics → repair a shattered shield with Noah, Helene & `TOMMYKM`, read lower-floor letters, and **physically hang your own bronze pledge tag on the railing** → choose at the guild sandtable between **cannibalizing the 12 optical prisms** (instant Boss P1 `+8%` damage mitigation, permanently extinguishing the 89-floor lantern view) OR **gathering 6 Meteoric Ore from Cable Gorge & rallying craftsmen** (forfeiting `+8%` mitigation to preserve the lanterns, gain durability buffs, and unlock the full warm *Valheim*-style soundtrack) → breach the Crucible and reclaim your bronze tag upon victory.
+2. **Nameplates in the Wind** ([`quest-f090-nameplates-in-the-wind.md`](./quests/quest-f090-nameplates-in-the-wind.md)): Soft-links Floor 80's `flag_f080_unwritten_roster_engraved` and feeds forward into Floor 99's Hall of Names.
+3. **Cloudsail's Last Hearth** ([`quest-f090-caravan-last-hearth.md`](./quests/quest-f090-caravan-last-hearth.md)): Overcome the `89.2°C` low-pressure boiling barrier via brass pressure cauldrons or gorge escort (`flag_f090_pressure_hearth_lit`).
+4. **38 Hz Etchings of the Tuning Vault** ([`quest-f090-zero-degree-resonance.md`](./quests/quest-f090-zero-degree-resonance.md)): Pure acoustic frequency puzzle hooking Floor 94's final prototype blade without overstepping Floor 94's keeper.
 
 ---
 
-## 4. Floor Boss & Progression Summary
+## 3. Floor Boss: *The Hundred-Blade Pilgrim* (`萬劍之樞・白鋼巡禮者`)
 
-- **Floor Boss**: ***Astraeus, The Celestial Arbiter (`衡天機鎧・阿斯特拉厄斯`)*** — 10 HP bars, 48-player raid, `anti_crystal_zone`.
-  - **Phase 1 (Bars 10–7)**: Dual-halberd strikes synchronized to the 12-second pendulum beat (≥ 1.5 s visual/acoustic telegraphs).
-  - **Phase 2 (Bars 6–4)**: **Gimbal Tilt (±8°)** — the arena floor physically tilts, causing heavy-armor players outside the gilded anchor grooves to slide and miss parries.
-  - **Phase 3 (Bars 3–1)**: **Decoupled Overdrive** — Astraeus severs its own counterweight chains for blistering unassisted chains, but loses gyroscopic braking, exposing a guaranteed **1.6-second overshoot `Switch!` window** after every heavy finisher.
-  - **Last Attack Bonus**: ***Arbiter's Vernier Bracer (`衡天者的準星護腕`)*** (strictly within Act IX tier cap).
-- **Exact Level Curve** (`round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)`): `Lv.111 = 23,001 HP` → `Lv.116 = 24,215 HP`; full tables in [`design-spec.yaml`](./design-spec.yaml).
+- **Gatekeeper of the Final Ten**: 5.8 m weathered ivory-marble and gilded-steel knight, **10 HP bars**, `anti_crystal_zone`, sealed doors.
+- **Three-Phase Stance Draw**: Starts empty-handed, physically drawing weapons planted around the arena—**Phase 1: One-Handed Sword & Heavy Shield → Phase 2: Dual Blades / Rapier (adaptive anti-Switch punish) → Phase 3: Monumental 89-Floor Inscribed Greatsword**.
+- **Uncompromising Difficulty**: Tuned to push even a **full 48-player vanguard raid** to the brink of weapon breakage and exhaustion; **8 elite players** is an extreme nightmare floor; **1–2 players** face near-certain defeat while retaining a theoretical **0.01% pure-skill physical clear window** (zero-magic design, no artificial insta-kills or mandatory headcount locks).
+- **Last Attack Bonus**: ***Mantle of the Nameless Pilgrim (`無銘巡禮者披風`)*** (Act IX tier-compliant; `-5%` Sword Skill post-motion delay, `+0.18` frost traction).
+- **Death Rules**: True permadeath in lore; dual-mode in playable 3D prototypes per `TECH_STACK_AND_ENGINE_MANUAL.md` (Explorer respawn with 10% Col or 15% durability penalty vs optional Ironman permanent save lock & bronze nameplate inscription).
