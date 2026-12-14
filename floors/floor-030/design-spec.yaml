@@ -1,0 +1,55 @@
+# 第 30 層「聽雨驛特里鐘與三十雨鐘」引擎可載入規格（Tier 2 相容擴寫）
+# 原作未描寫第 30 層；十倍數 Boss 次強為通則錨點；本檔數值皆【本計畫原創】校準值。
+floor: 30
+spec_id: "design-spec-floor-030"
+version: "1.1-engine"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依聖經與 progression-curve 做 Tier 2 深化與數值校準，經層主審校"
+canon_status: "original_design_reference"
+frame_rate_basis: 60
+units: {length: "m", time: "s", frame: "1/60s", currency: "Col"}
+source_tiers:
+  canon: "原作未描寫 30 層；每 10 層 Boss 強度僅次於四分之一層；無魔法"
+  integral_factor_non_canon: "30F 未釋出/No ETA，不載入"
+  original: "本檔其餘全部內容"
+progression:
+  strata_act: 3
+  diameter_km: 7.1
+  steel_visibility_percent: 25
+  recommended_level: [42, 48]
+  raid_size: 36
+  level_table:
+    - {level: 42, hp_max: 7630, exp_to_next: 120835}
+    - {level: 45, hp_max: 8236, exp_to_next: 137285}
+    - {level: 48, hp_max: 8848, exp_to_next: 154695}
+  metal_tier: "黑岩鋼 / 銀紋合金"
+economy:
+  inn_night_col: [350, 650]
+  inn_median_col: 500
+  expected_income_col: 25000
+  faucet_sink_ratio: [1.05, 1.15]
+  base_col_formula: "30*1.035^(floor-1)"
+boss:
+  boss_id: "boss-floor-030"
+  name_zh: "三十鐘守衛・卡里翁"
+  name_en: "The Thirty-Bell Warden"
+  hp_bars: 6
+  phases: ["100-60", "60-25", "25-0"]
+  anti_crystal_zone: false
+  damage_pct_hp: {auto_attack_tank: [0.05, 0.12], raidwide: [0.25, 0.40], tankbuster_unmitigated_tank: [0.70, 0.95]}
+  last_attack: {item_zh: "第三十鐘的回報鈴", rarity: "LastAttackBonus", canon: false}
+zones:
+  - {zone_id: "floor-030-tricampana-town", zone_tag: "safe_zone", spawn: {type: "teleport_gate", safe: true}}
+  - {zone_id: "floor-030-rain-terraces", zone_tag: "field"}
+  - {zone_id: "floor-030-blackrock-drainage", zone_tag: "field"}
+  - {zone_id: "floor-030-silver-sand-pool", zone_tag: "field"}
+  - {zone_id: "floor-030-bell-labyrinth", zone_tag: "labyrinth"}
+  - {zone_id: "floor-030-boss-room", zone_tag: "boss_room"}
+world_flags: ["flag_f029_unfinished_route_to_f030", "flag_f030_thirty_bells_calibrated", "flag_f030_bell_ledger_to_f031"]
+tech:
+  renderer: "Three.js WebGPU + TSL"
+  physics: "Rapier3D"
+  asset_generation: "Tripo3D (original concept assistance only)"
+  draw_calls_budget: {town: 180, field: 240, boss_room: 120}
+sword_skills_ref: "sword-skills.json"
