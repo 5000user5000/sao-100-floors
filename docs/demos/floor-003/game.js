@@ -219,7 +219,7 @@ export function startGame({ playerId = 'GUEST', autostart = null } = {}) {
     if (i % 2 === 0) { light = new THREE.PointLight(0xff9a40, 26, 26, 2); light.position.set(Math.cos(a) * (r - 1), 5.2, Math.sin(a) * (r - 1)); hall.add(light); }
     torches.push({ flame, light, phase: rnd() * 6 });
   }
-  const crack = new THREE.SpotLight(0xcfe0ff, 110, 40, 0.36, 0.7, 1.6); crack.position.set(4, 21.5, 2); crack.target.position.set(0, 0, 0);
+  const crack = new THREE.SpotLight(0xe8e2d4, 70, 40, 0.34, 0.75, 1.6); crack.position.set(4, 21.5, 2); crack.target.position.set(0, 0, 0);
   crack.castShadow = true; crack.shadow.mapSize.set(1024, 1024); hall.add(crack, crack.target);
   const crackShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 6.5, 22, 20, 1, true), M.shaft.clone()); crackShaft.material.opacity = 0.11; crackShaft.position.set(2, 11, 1); crackShaft.rotation.z = -0.18; hall.add(crackShaft);
   const poisonLight = new THREE.PointLight(0x7dff5a, 0, 30, 2); poisonLight.position.y = 2; hall.add(poisonLight);
@@ -372,7 +372,7 @@ export function startGame({ playerId = 'GUEST', autostart = null } = {}) {
   let boss = null;
   function makeBoss() {
     const g = new THREE.Group();
-    const barkM = new THREE.MeshStandardMaterial({ map: barkTex, color: 0x4a3c33, roughness: 0.95 });
+    const barkM = new THREE.MeshStandardMaterial({ map: barkTex, color: 0x6b5644, roughness: 0.95 });
     const mossM = new THREE.MeshStandardMaterial({ color: 0x4f6b3a, roughness: 1 });
     const torso = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.1, 4.6, 12, 4), barkM); torso.position.y = 5.2; g.add(torso);
     const hips = new THREE.Mesh(new THREE.SphereGeometry(1.9, 12, 8), barkM); hips.scale.y = 0.6; hips.position.y = 3.1; g.add(hips);
@@ -757,7 +757,7 @@ export function startGame({ playerId = 'GUEST', autostart = null } = {}) {
     const pulse = 0.5 + 0.5 * Math.sin(G.now * (B.phase === 3 ? 7 : 3.5));
     B.coreMat.color.setRGB(2.0 + pulse * 1.6 + (B.weak > 0 ? 1.5 : 0), 0.3 + (B.weak > 0 ? 1.2 : 0), 0.22);
     B.coreLight.intensity = 18 + pulse * 26 + (B.weak > 0 ? 40 : 0);
-    B.barkM.emissive.setRGB(B.flash > 0 ? 0.5 : B.phase === 3 ? 0.25 + pulse * 0.25 : 0, B.flash > 0 ? 0.5 : 0.05, B.flash > 0 ? 0.5 : 0.02);
+    B.barkM.emissive.setRGB(B.flash > 0 ? 0.5 : B.phase === 3 ? 0.18 + pulse * 0.18 : 0, B.flash > 0 ? 0.45 : 0, B.flash > 0 ? 0.4 : 0);
     if (B.state === 'rise') {
       B.introT -= dt; B.pos.y = lerp(-9, 0, smooth(0, 1, 1 - B.introT / 2.4)); G.shake = Math.max(G.shake, 0.15);
       if (B.introT <= 0) { B.state = 'fight'; B.pos.y = 0; }
