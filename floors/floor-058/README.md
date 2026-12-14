@@ -2,7 +2,7 @@
 floor: 58
 name_zh: "第 058 層：琉璃汐城・霧鎖鏡湖"
 name_en: "Floor 058: Glass-Tide Citadel: Mist-Locked Mirror Lake"
-status: "draft" # open | claimed | draft | review | complete
+status: "draft"
 floor_keeper: "@dominickwan1025"
 human_curator: "@dominickwan1025"
 canon_anchor: true # true 代表原著已有核心設定，false 代表社群自由原創

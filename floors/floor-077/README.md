@@ -2,7 +2,7 @@
 floor: 77
 name_zh: "第 77 層：濕地交通驛站"
 name_en: "Floor 77: Wetland Transit Station"
-status: "draft" # open | claimed | draft | review | complete
+status: "draft"
 floor_keeper: "@jeffrey14023"
 canon_anchor: false # true 代表原著已有核心設定，false 代表社群自由原創
 diameter_km: 2.4
