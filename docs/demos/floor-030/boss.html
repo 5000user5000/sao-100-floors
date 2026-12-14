@@ -200,5 +200,7 @@ const joyEnd = e => { if (e.pointerId === joyId) { joyId = null; knob.style.tran
 joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
 if (new URLSearchParams(location.search).get('autostart') === '1') enter();
 </script>
+<div id="lighting-badge" style="position:fixed;left:14px;bottom:52px;z-index:21;font:11px ui-monospace,monospace;color:#9fd8c9;background:rgba(8,16,24,.55);padding:4px 8px;border-radius:6px;pointer-events:none">aincrad-lighting: …</div>
+<script>setInterval(()=>{const b=document.getElementById("lighting-badge");const L=window.__F030_LIGHTING__;if(b&&L)b.textContent="aincrad-lighting: "+(L.pipeline?"ON ("+L.mood+")":"fallback");},600);</script>
 </body>
 </html>

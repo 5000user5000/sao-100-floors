@@ -31,6 +31,7 @@
 | **🌲 第 3 層《迷霧森林與巨樹之城》3D 漫遊原型** | 社群樓主 `@BearTechnician` 打造：霧會記仇機制、銅鈴與消音鈴互動、南緣霧瀑探索 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
 | **⚡ Link Start 文字潛行遊戲引擎** | `@HentaiP` 打造「引擎算世界狀態、模型只負責敘事」Python 原型，直接載入已點亮 42+ 層真實氣候／NPC／旗標開玩 | **[📂 查看引擎與試玩教學](./prototypes/link-start/README.md)** |
 | **🛠️ 認領樓層＆共用 3D 資產庫** | 想開發你的專屬樓層？一鍵認領（含 F047/048/055/061/074/075 等開放認領黃金層！）＋取用 21 個共用 3D 模型與光影模組 | **[⚔️ 認領樓層](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord 社群](https://discord.gg/B5aDevWKFs)** · **[🎨 3D 資產庫](./assets/README.md)** · **[📢 開發者公告 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **共用系統選單 UI** | 六個導覽入口、設定面板與 19 個 SVG 圖示 | [互動預覽](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/) · [下載素材包](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/aincrad-ui.zip) · [開發文件](./docs/shared/aincrad-ui/README.md) |
 
 <details>
 <summary>🧪 展開更多社群互動機制原型（第 7 層鬥技場、第 11 層吊橋、第 16 層鹽脈濕木、第 27 層龍眠週期）</summary>

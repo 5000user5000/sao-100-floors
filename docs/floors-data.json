@@ -91,20 +91,20 @@
   },
   {
     "floor": 6,
-    "name": "謎題與黃昏鐘樓（Stachion）",
+    "name": "謎題與黃昏鐘樓 (Stachion)",
     "canon_anchor": true,
     "diameter_km": 9.5,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
+    "status": "review",
+    "status_label": "🔵 審核中",
+    "keeper": "@yuna1212-a",
+    "folder": "floor-006",
+    "biome": "益智機關城鎮、荒漠前線、黑暗精靈要塞、洞窟城市、湖泊",
+    "recommended_level": "14-19",
     "modules": {
-      "map": false,
-      "boss": false,
-      "env": false,
-      "audio": false
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
     }
   },
   {
@@ -112,8 +112,8 @@
     "name": "常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔）",
     "canon_anchor": true,
     "diameter_km": 9.4,
-    "status": "draft",
-    "status_label": "🟡 建設中",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "keeper": "@kttcat",
     "folder": "floor-007",
     "biome": "常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔",
@@ -490,17 +490,17 @@
     "name": "狼人森林與黑岩山道",
     "canon_anchor": true,
     "diameter_km": 7.3,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@clktease",
+    "folder": "floor-028",
+    "biome": "黑石要塞主城、狼之原丘陵草原與石造遺跡、針葉人狼森林、霧杉湖、之字形黑岩山道與黑石要塞塔迷宮",
+    "recommended_level": "42-46",
     "modules": {
-      "map": false,
-      "boss": false,
-      "env": false,
-      "audio": false
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
     }
   },
   {
@@ -526,9 +526,9 @@
     "name": "聽雨驛特里鐘與三十雨鐘（Tricampana）",
     "canon_anchor": false,
     "diameter_km": 7.1,
-    "status": "beta3d",
-    "status_label": "🟣 3D 實機演進中",
-    "keeper": "@roblox01011",
+    "status": "open",
+    "status_label": "🤝 開放認領共創",
+    "keeper": "優先保留：#61 @Weiqueren（初稿：@roblox01011）",
     "folder": "floor-030",
     "biome": "針葉林、雨幕梯田、黑岩排水峽、湖底銀沙沉澱池與排水鐘樓迷宮",
     "recommended_level": "42-48",
@@ -994,17 +994,17 @@
     "name": "帕尼村與巨樹古道（Pani）",
     "canon_anchor": true,
     "diameter_km": 4.5,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@jimmy77733",
+    "folder": "floor-056",
+    "biome": "高山岩鑿村落 / 木樁圍牆 / 峽谷巢穴 / 巨樹棧道",
+    "recommended_level": "73-77",
     "modules": {
-      "map": false,
-      "boss": false,
-      "env": false,
-      "audio": false
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
     }
   },
   {
@@ -1063,7 +1063,7 @@
   },
   {
     "floor": 60,
-    "name": "築夢之層（建造主題＋小琉璃的家）",
+    "name": "築夢之城",
     "canon_anchor": false,
     "diameter_km": 4.1,
     "status": "draft",
@@ -1279,20 +1279,20 @@
   },
   {
     "floor": 72,
-    "name": "自由創作區",
+    "name": "歐茲摩特與密碼之城",
     "canon_anchor": false,
     "diameter_km": 2.9,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@xela0227",
+    "folder": "floor-072",
+    "biome": "高地石造密碼城、符號石林與機關遺跡",
+    "recommended_level": "68-72",
     "modules": {
-      "map": false,
-      "boss": false,
-      "env": false,
-      "audio": false
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
     }
   },
   {
@@ -1441,7 +1441,7 @@
   },
   {
     "floor": 81,
-    "name": "霜爐星穹與白鹿原（高空冬日暖氣鋼構聚落與霜原遷徙生態）",
+    "name": "霜爐星穹與白鹿原（Frostforge Whitehart）",
     "canon_anchor": false,
     "diameter_km": 2.0,
     "status": "draft",

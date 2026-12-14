@@ -62,3 +62,43 @@ human_curator: "@kttcat"
 
 - **常規掉落**：火龍鱗片、耐熱皮革、甲蟲甲殼、初級結晶碎片（依 Act I 素材階梯）。
 - **Last Attack Bonus**：**火龍的逆鱗**——鍛造素材，特色是製成防具時火焰抗性略高，數值不超過 Act I 裝備階梯一階。
+
+---
+
+## v0.2 增補
+
+## FSM 狀態機（秒數倍率 provisional，正史確切值未查證）
+```yaml
+boss_fsm_spec:
+  boss_id: "aghyellr_igneous_wyrm"
+  dimensions_m: { length: 10.0, head_height: 4.0 }  # canon_anchor
+  states:
+    - id: "AIRBORNE_PATROL"
+      condition: "hp_pct > 30"
+      mechanics: ["melee_unreachable", "aerial_fireball", "shadow_telegraph"]
+      exit_trigger: "dive_slam_or_timer_end"
+    - id: "DEADLY_GAZE_CAST"
+      telegraph_sec: 2.0
+      check: "player.level < 20 AND facing_boss_eyes"
+      on_fail: { status: "stun", duration_sec: 3.0 }
+      counterplay: ["turn_away", "stone_pillar_or_mist", "shield_bang_interrupt", "reach_level_20"]
+    - id: "FIRE_BREATH_RECOVERY"
+      telegraph_sec: 1.5
+      recovery_window_sec: 4.0
+      weakpoint_exposed: "forelegs"
+      on_stagger: "HEAD_DOWN_BURST"
+    - id: "HEAD_DOWN_BURST"
+      duration_sec: 6.0
+      weakpoint_exposed: "head"
+      damage_multiplier: 1.75  # provisional
+      repeat_penalty: "第二次破勢門檻上升，第三次起改狂暴掃尾"
+```
+
+## 五感前兆（借 Floor 008：五感即戰鬥訊號）
+- 吐息前：熱風倒抽約 2 秒、硫磺味驟濃、胸口鱗片亮起——三訊號任一可讀。
+- 飛行俯衝：影子放大速度＋翼膜低頻傳腳底，不看天空也能判落點。
+- 籠門釋放：3 秒鐵鏈聲、音高辨象限，與城中鬥技場同構，支線《籠門的聲音》先教。
+- 水霧噴口：噴發前 1 秒嘶聲，站位遮蔽視線判定的時機窗。
+
+## 與封口費分支連動
+收封口費取得的破勢情報只給數值（前腳倍率、空檔秒數），不給飛行階段解法——情報有邊界，灰帽不賣沒人活著賣過的東西。

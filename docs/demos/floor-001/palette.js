@@ -29,6 +29,9 @@ export function readSlot(code) {
   return slots[pos] ?? null;
 }
 function label(id) { return lessons[id]?.[1] || '空欄'; }
+export function slotSummary() {
+  return slots.map((id,i)=>`${keys[i]} ${label(id)}`).join('　');
+}
 function glyph(id) {
   if (id===null) return '+';
   return `<svg viewBox="0 0 40 40" aria-hidden="true">

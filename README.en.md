@@ -34,6 +34,7 @@ This project is a **Data-Driven Game Architecture**: floor files (`environment.y
 | **🐉 Floor 027: Dragon-Sleep Valley Cycle Demo** | Interactive 240s breathing-phase, vibration multiplier & watch-bell simulator by `@james941022` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** · [`docs/demos/floor-027/`](./docs/demos/floor-027/) |
 | **⚡ Link Start Text-Dive Engine** | Deterministic Python game engine ("engine computes world state, LLM only narrates") loading 40+ real floors | **[📂 Engine & Play Guide](./prototypes/link-start/README.md)** |
 | **🛠️ Build Your Own Floor** | Claim a blank floor, reuse 21 shared 3D models/CC0 PBR textures & LINK START login module, or team up on Discord | **[⚔️ Claim Floor](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord](https://discord.gg/B5aDevWKFs)** · **[🎨 3D Asset Registry](./assets/README.md)** · **[📢 Builder Hub #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **Shared menu UI** | Six navigation buttons, settings panel and 19 SVG icons | [Preview](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/) · [Download ZIP](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/aincrad-ui.zip) · [Developer guide](./docs/shared/aincrad-ui/README.md) |
 
 ---
 
@@ -86,6 +87,76 @@ This repository is community-driven. **Even the roadmap is open to Pull Requests
 - **Want to change the roadmap or architecture?** Open an issue or submit a Pull Request modifying [`ROADMAP.md`](./ROADMAP.md) or adding an RFC under [`rfcs/`](./rfcs/).
 - **Want to adopt a floor?** Check [`floors/INDEX.md`](./floors/INDEX.md), pick an open floor, and open a **Floor Claim** issue.
 - **Want to contribute in English?** Although Chinese is the primary discussion language, **English PRs, translations, and floor contributions are warmly welcomed!**
+
+---
+
+## 🏅 Contributor Honours & Live Feedback (You Get More Than a Merged Diff!)
+
+Every player who helps build receives Aincrad-flavoured ceremony and visual feedback (full details in [`docs/REWARDS.md`](./docs/REWARDS.md)):
+
+- 🗿 **Your Name Carved on the Monument of Life, Black Iron Palace**: Your first merged PR permanently engraves you into [`MONUMENT_OF_BUILDERS.md`](./MONUMENT_OF_BUILDERS.md).
+- 🏰 **Floor Keeper Naming Rights & a Resident NPC**: Build out a floor and you keep permanent credit for it — and **your own original character becomes a resident NPC in that floor's main town**!
+- 🏆 **Last Attack Bonus**: Land the final key PR that lights a floor up as `🟢 Complete` and the LA honour for that floor is yours alone.
+- 🪪 **Your Own SAO Player Status Card (SVG)**: An auto-generated NerveGear status card you can drop straight into your GitHub profile.
+- ⚡ **SAO System Announcement Bot + Live Tower Lighting**: Opening an issue, raising a PR, or getting one merged triggers a NerveGear system broadcast and lights your floor on the [**Interactive 100-Floor Tower**](https://waterdolphinkiller.github.io/sao-100-floors/) in real time!
+
+<p align="center">
+  <a href="./docs/REWARDS.md">
+    <img src="./docs/cards/waterdolphinkiller.svg" alt="SAO 100 Floors Player Card Example" width="520" />
+  </a>
+</p>
+
+---
+
+## 📂 Repository Structure (full breakdown in [`ARCHITECTURE.md`](./ARCHITECTURE.md))
+
+```text
+sao-100-floors/
+├── ARCHITECTURE.md           # 🌐 Full game architecture + "shared vs per-floor" file ownership map
+├── README.md / .en.md / .ja.md # Traditional Chinese / English / Japanese front pages
+├── ROADMAP.md                # Living document: the dev plan, editable by community PR
+├── CONTRIBUTING.md           # How to join, PR conventions, the Floor Keeper system
+├── AI_COLLABORATION.md       # AI-assisted co-creation and quality-control guidelines
+├── PLAY_WITH_AI.md           # 🎮 Link Start! Guide to diving in with a live AI session
+├── MONUMENT_OF_BUILDERS.md   # 🗿 Black Iron Palace — Monument of Life for builders
+├── rfcs/                     # Proposals for major architecture and roadmap changes (RFCs)
+├── lore/                     # 🌐 World charter, 10-Act master bible, chronicles, cross-floor threads, craft standard, conflict policy
+├── systems/                  # 🌐 Game systems shared server-wide
+│   ├── progression-curve.yaml#   Unified F01–F100 numbers, Boss HP bars, metallurgy and economy curves
+│   ├── cardinal/             #   Cardinal core systems (sensory bus, ecological balance, NerveGear HUD)
+│   ├── combat/               #   SAO core combat laws (sword-skill post-motion, Switch, parry, safe zones, orange/red players)
+│   ├── skills/               #   Skill library (limited slots, 0–1000 proficiency, sword skills and life skills)
+│   ├── items/                #   Equipment durability/upgrade, crystal system, ores and cooking library
+│   ├── bosses/               #   Boss design standards and difficulty curve
+│   ├── characters/           #   Cross-floor characters and AI NPC persona card conventions
+│   └── guilds/               #   Cross-floor guild and faction archive (KoB / DKB / ALS / original guilds)
+├── floors/                   # 🏰 One folder per floor, 1–100, each managed independently
+│   ├── INDEX.md              #   100-floor progress overview and claim table
+│   └── floor-XXX/            #   README / boss / environment.yaml / audio + quests / npcs / rumors
+├── audio/                    # 🌐 Shared audio library (sfx/ common effects + bgm/ tower-wide themes)
+├── assets/                   # 🌐 Hosting conventions for lightweight visual, map and 3D assets
+├── templates/                # 9 ready-to-use standard templates (floor/script/boss/character/skill/equipment/guild/environment/music)
+├── scripts/                  # ⚙️ MIT-licensed automation (validation, site build, Monument sync, 4-tier status card minting)
+└── docs/                     # 🌐 The 3D cinematic interactive observatory site (GitHub Pages, bilingual)
+```
+
+---
+
+## 🚀 Join the Build in 5 Minutes
+
+```bash
+# 1. Fork and clone the repository
+git clone https://github.com/waterdolphinkiller/sao-100-floors.git
+cd sao-100-floors
+
+# 2. Open the 100-floor index and pick a floor or system to build
+#    Use floors/floor-001/ as the reference sample and templates/ for the templates
+
+# 3. Run the local format check
+python scripts/validate_floors.py
+
+# 4. Open a Pull Request and let builders worldwide review it!
+```
 
 ---
 

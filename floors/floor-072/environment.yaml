@@ -1,0 +1,58 @@
+# 第 072 層：歐茲摩特與密碼之城 — 全感官環境規格
+# 來源標註：地名 Ozmalt / Agarla 為原作正典；密碼主題為官方解謎活動非正典借用；環境細節為本計畫原創。
+floor: 72
+zone_id: "floor-072-ozmalt"
+zone_name: "歐茲摩特與密碼之城（Ozmalt, the City of Ciphers）"
+human_curator: "@xela0227"
+ai_assisted: true
+
+physics:
+  gravity: "1.0g（與現實相同）"
+  pressure: "約 0.92 atm（高地石台，略低於海平面）"
+  air_density: "乾燥稀薄，聲音傳播清晰但衰減快"
+
+climate:
+  base_temp_c:
+    day: 24
+    night: 11
+  humidity: "低（約 30%），日夜溫差大"
+  wind:
+    direction: "西北風，穿過符號石林縫隙後加速"
+    speed: "常態 4-7 m/s，石林通道口可達 10 m/s"
+    gust_character: "乾燥高地風，帶細砂，陣風時銘文石牆會發出低鳴"
+  weather_cycle:
+    clear: 0.70
+    overcast: 0.15
+    sand_haze: 0.10
+    light_rain: 0.05
+
+lighting:
+  sky_dome_ceiling_height_m: 120
+  sunlight_kelvin_noon: 5800
+  sunset_kelvin: 3200
+  night_ambient_source: "廣場符號環與建築銘文的微光、檔案館窗格透出的燈火"
+  steel_castle_visibility: "高地視野開闊，可見上下層鋼鐵外壁與遠處雲海"
+
+sensory_details:
+  olfactory_scents:
+    - scent: "舊紙與墨水（檔案館與解析工坊周邊）"
+      intensity: "中，主街區常駐"
+    - scent: "曬熱的石板與乾燥塵土（廣場與石林）"
+      intensity: "中，午間最明顯"
+    - scent: "金屬機關的機油味（機關橋、工坊與迷宮塔入口）"
+      intensity: "弱至中，靠近機關時增強"
+    - scent: "峽谷草木與炊煙（Agarla 村）"
+      intensity: "弱，僅村內"
+  tactile_surfaces:
+    - surface: "刻滿銘文的粗糙石牆"
+      friction: "高，砂礫感明顯，攀爬抓握可靠但磨手"
+    - surface: "冰冷的黃銅機關與扶手"
+      friction: "低，金屬面光滑，晨間帶涼意"
+    - surface: "脆化的羊皮紙（檔案館藏品）"
+      friction: "極低，邊緣易碎，觸碰有細微沙沙聲"
+    - surface: "廣場放射狀石板"
+      friction: "中，符號環刻痕處略有凹凸"
+  soundscape_layers:
+    ambient_bed: "乾燥高地風聲、細砂掃過石板的沙沙聲、遠處倒置鐘塔不規律的鐘聲"
+    midground_events: "齒輪咬合聲、石門滑動聲、廣場符號環轉動的低鳴、機關橋開合的金屬撞擊"
+    spatial_acoustics: "石造街道回音短而硬；石林中聲音被石柱切割成片段；檔案館內近乎無回音，翻頁聲清晰可聞"
