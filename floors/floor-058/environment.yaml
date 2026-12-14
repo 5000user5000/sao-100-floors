@@ -18,8 +18,8 @@ climate:
   humidity_percent: 88
   wind:
     dominant_direction: "SE"
-    speed_m_s_range: [1.5, 11.5]
-    gust_character: "安全圈中央神殿群島微風徐徐以維持鏡面靜止，外緣斷崖燈塔與水面則吹拂著高空潮濕強風"
+    speed_m_s_range: [1.2, 4.2]
+    gust_character: "群島海面維持 1.2–4.2 m/s 貼水暖濕微風以穩定層結平流低霧，高空斷崖頂端與鋼構桁架處另有高空強風帶"
   weather_cycle:
     - state: "clear_mirror_ebb"
       probability: 0.45
@@ -74,7 +74,7 @@ sensory_details:
 
 world_flag_hooks:
   - flag: "flag_f058_bell_valve_calibrated"
-    description: "擊破守層 Boss 並以《裂開的潮汐懷表》校準中央神殿鐘樓排水閥門後觸發"
+    description: "擊破守層 Boss 並以《裂開的潮汐校準儀》校準中央神殿鐘樓排水閥門後觸發"
     on_true:
       default_advection_fog_height_m: 1.10
       default_min_visibility_m: 18.0
