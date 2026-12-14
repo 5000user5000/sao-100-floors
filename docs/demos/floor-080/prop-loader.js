@@ -110,7 +110,11 @@ export function createPropLoader({
             let mat = rawMat;
             const emissive = isEmissiveSubMesh(rawMat);
             if (emissive) {
-              mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd28a).multiplyScalar(2.4) });
+              mat = new THREE.MeshBasicMaterial({
+                name: rawMat?.name || "prop_emissive",
+                color: new THREE.Color(0xffd28a).multiplyScalar(2.4),
+              });
+              mat.userData.isPropEmissive = true;
             } else {
               mat = toStandardPropMat(rawMat);
               if (!seenMats.has(mat)) {

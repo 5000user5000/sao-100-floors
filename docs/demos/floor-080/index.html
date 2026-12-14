@@ -364,7 +364,8 @@ THREE.ShaderChunk.lights_fragment_end = `
             float d = sqrt(d2);
             float win = pow(clamp(1.0 - (d2 * d2) / 2401.0, 0.0, 1.0), 2.0);
             float ndl = max(dot(tdEmN, L / max(d, 0.001)), 0.0) * 0.85 + 0.15;
-            lampAcc += uTdLampW * win / (1.0 + d2) * ndl;
+            float poleMask = smoothstep(0.28, 0.85, length(L.xz));
+            lampAcc += uTdLampW * win / (1.0 + d2) * ndl * poleMask;
           }
         }
       }
@@ -383,7 +384,8 @@ THREE.ShaderChunk.lights_fragment_end = `
             float d = sqrt(d2);
             float win = pow(clamp(1.0 - (d2 * d2) / 2401.0, 0.0, 1.0), 2.0);
             float ndl = max(dot(tdEmN, L / max(d, 0.001)), 0.0) * 0.85 + 0.15;
-            lampAcc += uTdLampW * win / (1.0 + d2) * ndl;
+            float poleMask = smoothstep(0.28, 0.85, length(L.xz));
+            lampAcc += uTdLampW * win / (1.0 + d2) * ndl * poleMask;
           }
         }
       }
@@ -397,7 +399,8 @@ THREE.ShaderChunk.lights_fragment_end = `
         float d = sqrt(d2);
         float win = pow(clamp(1.0 - (d2 * d2) / 2401.0, 0.0, 1.0), 2.0);
         float ndl = max(dot(tdEmN, L / max(d, 0.001)), 0.0) * 0.85 + 0.15;
-        lampAcc += uTdLampW * win / (1.0 + d2) * ndl;
+        float poleMask = smoothstep(0.28, 0.85, length(L.xz));
+        lampAcc += uTdLampW * win / (1.0 + d2) * ndl * poleMask;
       }
     }
     reflectedLight.directDiffuse += lampAcc * uTdLampCol * diffuseColor.rgb;
@@ -4478,9 +4481,13 @@ function buildTownProps() {
       for (const im of results[0]) {
         const mats = Array.isArray(im.material) ? im.material : [im.material];
         for (const mat of mats) {
-          if (mat && (/(glass|bulb|emit|glow)/.test((mat.name || "").toLowerCase()) || (mat.emissiveIntensity || 0) > 0)) {
-            mat.emissive = new THREE.Color(1.0, 0.70, 0.42);
-            mat.emissiveIntensity = 5.0 * nf;
+          if (mat && (mat.userData?.isPropEmissive || mat.isMeshBasicMaterial || /(glass|bulb|emit|glow)/.test((mat.name || "").toLowerCase()) || (mat.emissiveIntensity || 0) > 0)) {
+            if (mat.isMeshBasicMaterial) {
+              mat.color.setRGB(1.0, 0.70, 0.42).multiplyScalar(0.15 + 4.85 * nf);
+            } else {
+              mat.emissive = new THREE.Color(1.0, 0.70, 0.42);
+              mat.emissiveIntensity = 5.0 * nf;
+            }
             glbLampEmissiveMats.push(mat);
           }
         }
@@ -6449,7 +6456,11 @@ function syncLampNightVisuals(nightFactor) {
   }
   if (window.__td?._glbLampEmissiveMats) {
     for (const mat of window.__td._glbLampEmissiveMats) {
-      mat.emissiveIntensity = 5.0 * nightFactor;
+      if (mat.isMeshBasicMaterial) {
+        mat.color.setRGB(1.0, 0.70, 0.42).multiplyScalar(0.15 + 4.85 * nightFactor);
+      } else {
+        mat.emissiveIntensity = 5.0 * nightFactor;
+      }
     }
   }
   if (window.__td?._haloMat) {
