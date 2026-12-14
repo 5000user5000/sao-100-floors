@@ -75,7 +75,7 @@ boss_spec:
   adaptive_switch_punish: true       # Phase 2–3 具備學習型仇恨判讀，會預判慣性 Switch 突刺補位隊友
   phases:
     - phase: 1
-      hp_range_percent: [100, 70]
+      hp_range_percent: [100, 60]
       bars: [10, 7]
       weapons_drawn: "單手白鋼直劍 ＋ 鍛金重盾（One-Handed Sword & Heavy Shield）"
       signature_moves:
@@ -83,7 +83,7 @@ boss_spec:
         - { id: "aegis_bash_wave",      name: "白鋼重盾壓陣", telegraph_s: 1.50, telegraph_frames: 90, damage_hp_pct: [30, 38], type: "blunt_knockback", counter: "盾面蓄力微沉 1.5s，前排側滑避開衝擊，防盾牌耐久暴跌" }
         - { id: "cairn_pierce",         name: "試劍突刺連段", telegraph_s: 1.25, telegraph_frames: 75, damage_hp_pct: [28, 36], type: "pierce", counter: "完美彈反可觸發 1.25s 失衡破綻供劍士隊輪番輸出" }
     - phase: 2
-      hp_range_percent: [70, 35]
+      hp_range_percent: [60, 30]
       bars: [6, 4]
       weapons_drawn: "棄盾拔出雙劍／長細劍（Dual Blades & Rapier — 高速預判反制 Switch）"
       signature_moves:
@@ -91,7 +91,7 @@ boss_spec:
         - { id: "twin_frost_flurry",   name: "霜刃六連閃",                 telegraph_s: 1.35, telegraph_frames: 81, damage_hp_pct: [16, 22], hits: 6, type: "slash", counter: "兩名主坦於第 3 段強制換手分攤耐久消耗，第 6 段收招露 1.35s 破綻" }
         - { id: "blade_ring_sweep",    name: "劍塚雙旋斬",                 telegraph_s: 1.50, telegraph_frames: 90, damage_hp_pct: [42, 52], type: "slash", counter: "半徑 20m 雙弧橫掃，外圈後撤或內圈低身翻滾躲避" }
     - phase: 3
-      hp_range_percent: [35, 0]
+      hp_range_percent: [30, 0]
       bars: [3, 1]
       weapons_drawn: "場地中央刻滿 89 層徽紋之巨型白鋼大劍（Monumental 89-Floor Greatsword）"
       signature_moves:
@@ -172,4 +172,4 @@ npcs:
     aggro_switch_threshold_hp_pct: 40
     anti_switch_feint_delay_s: 0.30
     durability_swap_threshold_pct: 20
-    crystal_throw_rule: "僅於反轉移禁區外投擲回復結晶；星海劍塚 Boss 房內改為遞交高壓恢復藥劑與強制嘲諷幫補位隊友撤離"
+    crystal_throw_rule: "僅於反轉移禁區外常規投擲回復結晶；星海劍塚 Boss 房內僅禁用轉移結晶，因最上級回復結晶冷卻極長且語音易引發空間殘響干擾指揮，改為優先遞交高壓恢復藥劑與強制嘲諷幫補位隊友撤離"
