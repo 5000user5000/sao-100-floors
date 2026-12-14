@@ -1,6 +1,7 @@
 // 第 028 層「狼之原」機制原型：一小片狼之原地形（草地／碎石路／溪水）、遺跡、遺跡哨營地、風旗與黑旗、雨與落雷。
 // AI-assisted（Claude），human_curator: @clktease。全部為程序化幾何；PBR 石材貼圖以相對路徑共用 ../floor-001/textures/pbr/。
 import * as THREE from 'three';
+import { noiseTexture, paintRock } from './paint.js';
 
 export const MAP_HALF = 130;          // 260 m × 260 m 的一小片狼之原（全層直徑 7.3 km）
 export const CAMP = [0, 98];          // 遺跡哨（南側出發點）
@@ -100,7 +101,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   tg.rotateX(-Math.PI / 2);
   const pos = tg.attributes.position;
   const col = new Float32Array(pos.count * 3);
-  const cGrassA = new THREE.Color(0x5b6b34), cGrassB = new THREE.Color(0x7f7a40), cGrassC = new THREE.Color(0x435629);
+  const cGrassA = new THREE.Color(0x4a6a2e), cGrassB = new THREE.Color(0x6e783a), cGrassC = new THREE.Color(0x36532a), cHeath = new THREE.Color(0x5a4448);
   const cGravel = new THREE.Color(0x8d877b), cGravelDark = new THREE.Color(0x6b665e);
   const cBed = new THREE.Color(0x4a4537), cBank = new THREE.Color(0x5d5a3c);
   const tmp = new THREE.Color();
@@ -110,6 +111,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     const n = noise2(x * 0.08, z * 0.08), n2 = noise2(x * 0.5 + 40, z * 0.5);
     const sd = distToPolyline(x, z, STREAM).d, rd = distToPolyline(x, z, ROAD).d;
     tmp.copy(cGrassA).lerp(cGrassB, smooth(0.35, 0.8, n)).lerp(cGrassC, smooth(0.55, 0.95, n2) * 0.5);
+    tmp.lerp(cHeath, smooth(0.62, 0.9, noise2(x * 0.03 + 71, z * 0.03 - 13)) * 0.55);   // 石楠叢的紫褐色塊
     if (rd < ROAD_HALF_W + 0.7) {
       const g = tmp.clone().lerp(cGravel, 1 - smooth(ROAD_HALF_W - 0.5, ROAD_HALF_W + 0.7, rd));
       tmp.copy(g).lerp(cGravelDark, n2 * 0.35 * (rd < ROAD_HALF_W ? 1 : 0));
@@ -121,6 +123,21 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
   tg.computeVertexNormals();
   const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 });
+  // 手繪地面：三個尺度的雜訊在世界座標上調變頂點色（大塊明暗、草叢斑駁、細碎顆粒），碎石路多一層卵石紋
+  terrainMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uNoise = { value: noiseTexture() };
+    sh.vertexShader = 'varying vec2 vGroundW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGroundW = position.xz;');
+    sh.fragmentShader = 'varying vec2 vGroundW;\nuniform sampler2D uNoise;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        float n1 = texture2D(uNoise, vGroundW * 0.013).r;
+        float n2 = texture2D(uNoise, vGroundW * 0.09).g;
+        float n3 = texture2D(uNoise, vGroundW * 0.55).b;
+        float grey = abs(diffuseColor.r - diffuseColor.g) + abs(diffuseColor.g - diffuseColor.b);
+        float gravel = 1.0 - smoothstep(0.04, 0.12, grey);
+        diffuseColor.rgb *= 0.74 + 0.42 * n1 + 0.28 * (n2 - 0.5) + mix(0.18, 0.5, gravel) * (n3 - 0.5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.04, 0.8), smoothstep(0.6, 0.85, n2) * 0.35 * (1.0 - gravel));
+      }`);
+  };
   const terrain = new THREE.Mesh(tg, terrainMat);
   terrain.receiveShadow = true;
   scene.add(terrain);
@@ -274,7 +291,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.55, 1.08, vTip);\ndiffuseColor.rgb = mix(diffuseColor.rgb, uSheen * mix(1.0, 0.55, uStorm), vWave * vTip * vTip * 0.42);')
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.15, 1.0, 0.1, 0.0)).xyz);'); // 草葉正反面都用朝上的法線，避免背面全黑
     };
-    const COUNT = 52000;
+    const COUNT = 80000;
     const im = new THREE.InstancedMesh(geo, mat, COUNT);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
     const c = new THREE.Color();
@@ -290,7 +307,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
       const sc = 0.75 + rand() * 0.75; s.set(sc, sc * (0.8 + rand() * 0.6), sc);
       im.setMatrixAt(k, m4.compose(p, q, s));
       const n = noise2(x * 0.08, z * 0.08);
-      im.setColorAt(k, c.setHSL(0.19 + n * 0.06 - rand() * 0.04, 0.32 + rand() * 0.16, 0.3 + n * 0.1 + rand() * 0.08, THREE.SRGBColorSpace));
+      im.setColorAt(k, c.setHSL(0.15 + n * 0.08 - rand() * 0.05, 0.36 + rand() * 0.18, 0.3 + n * 0.1 + rand() * 0.1, THREE.SRGBColorSpace));
       k++;
     }
     im.count = k;
@@ -306,7 +323,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     roughnessMap: loadTex('castle_stone_rough.webp', false),
     color: 0xb9b2a4, roughness: 1
   });
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x2d2c2e, roughness: 0.82, metalness: 0.05, flatShading: true });
+  const rockMat = paintRock(new THREE.MeshStandardMaterial({ color: 0x4a4846, roughness: 0.82, metalness: 0.05 }), { scale: 0.18, moss: 0.9 });
 
   function pillar(x, z, h, broken = 0, r = 0.55) {
     const g = new THREE.CylinderGeometry(r * 0.92, r, h, 8, Math.max(1, Math.round(h / 0.6)));
@@ -474,17 +491,38 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     camp.blackFlagHoist = 0;
   }
 
-  // --- 遠山 ---
+  // --- 遠山（雪頂、越高越被空氣染藍；顏色已預先混入天際霧色，不再吃場景霧） ---
   {
-    const g = new THREE.CylinderGeometry(420, 460, 90, 64, 3, true);
+    const g = new THREE.CylinderGeometry(430, 470, 90, 180, 12, true);
     const pp = g.attributes.position;
+    const colr = new Float32Array(pp.count * 3);
+    const cBase = new THREE.Color(0x5a5a78), cTop = new THREE.Color(0x7e7896), cSnow = new THREE.Color(0xe2d6de), cc = new THREE.Color();
     for (let i = 0; i < pp.count; i++) {
-      const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i);
-      if (y > 0) pp.setY(i, y - 40 + 40 * noise2(Math.atan2(z, x) * 4 + 10, 3) + (Math.atan2(z, x) < -1 && Math.atan2(z, x) > -2.2 ? 55 : 0));
+      const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i), a = Math.atan2(z, x);
+      const v = (y + 45) / 90;
+      const ridge = 1 - Math.abs(noise2(a * 9 + 3, 1.7) * 2 - 1);
+      const peak = 26 * noise2(a * 4 + 10, 3) + 22 * ridge * ridge + 10 * noise2(a * 23 - 4, 7) + (a < -1 && a > -2.2 ? 16 : 0);
+      const top = 50 + peak;
+      // 山形：越往上越收窄，表面加細碎起伏
+      pp.setY(i, -45 + v * top + (v > 0.05 && v < 0.98 ? 3 * noise2(a * 60, v * 9) : 0));
+      const k = 1 - v * 0.04 + 0.01 * noise2(a * 40, v * 5);
+      pp.setX(i, x * k); pp.setZ(i, z * k);
+      const sn = smooth(0.6, 0.78, v + 0.1 * noise2(a * 40, v * 8)) * smooth(22, 45, peak);
+      cc.copy(cBase).lerp(cTop, v).lerp(cSnow, sn);
+      colr[i * 3] = cc.r; colr[i * 3 + 1] = cc.g; colr[i * 3 + 2] = cc.b;
     }
+    g.setAttribute('color', new THREE.BufferAttribute(colr, 3));
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x3b4350, roughness: 1, side: THREE.BackSide, flatShading: true }));
+    // 固定比例的空氣透視：吃場景霧的顏色，但不照距離（距離早已超過霧的遠端）
+    const haze = { value: 0.42 };
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.BackSide });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uHaze = haze;
+      sh.fragmentShader = 'uniform float uHaze;\n' + sh.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\ngl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, uHaze);\n#endif');
+    };
+    const m = new THREE.Mesh(g, mat);
     m.position.y = 20; scene.add(m);
+    anim.push((t, ctx) => { haze.value = 0.42 + 0.58 * Math.max(ctx.stormAmt || 0, (ctx.build || 0) * 0.5); });
   }
 
   // --- 雨（LineSegments，暴風雨時顯示，隨風傾斜） ---

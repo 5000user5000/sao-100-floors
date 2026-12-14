@@ -99,14 +99,18 @@ python -m http.server 8028 --bind 127.0.0.1 --directory docs
 | `index.html` | HUD、數值來源面板、說明卡與結算；`<link>` 引用第 1 層 `interface.css` |
 | `main.js` | 渲染、第三人稱操作、戰鬥判定、天氣時鐘、落雷、WebAudio 聲景、小地圖 |
 | `menu.js` | 左側圓鈕列＋面板選單與確認框（照第 1 層 `town-ui.js` 重做），技能頁用 `createPractice` |
-| `scenery.js` | 黑岩崖壁、玄武岩柱（InstancedMesh）、針葉林（InstancedMesh＋風搖）、溪中石與白沫、暴風雲幕與雨幕（ShaderMaterial） |
+| `scenery.js` | 黑岩崖壁（三平面岩紋＋苔蘚）、玄武岩柱（InstancedMesh）、針葉林（7 層針葉貼圖枝層、按 40 m 分區的 InstancedMesh＋風搖）、溪中石與白沫、暴風雲幕與雨幕（ShaderMaterial） |
+| `art.js` | 北境高原黃昏：天穹著色（西方低角度夕陽、暖金層雲、天頂冷藍）、三圈遠景樹林剪影＋雪頂遠山（空氣透視）、野花（四種，圖集）、蕨、苔石、倒木與樹樁（全部 InstancedMesh）；遺跡哨與石拱門的殘破守衛石像、刻符石碑、石柱斷鼓、崩落拱石、撕裂軍旗（頂點擺動）、火盆（程序火焰＋點光） |
+| `paint.js` | 執行時用 canvas 畫的貼圖（雜訊、玄武岩、樹皮、年輪、針葉、樹林剪影、花、蕨、軍旗、符文碑面）與 `paintRock()`：世界座標三平面岩紋＋朝上面的苔蘚＋底部濕暗 |
 | `combat.js` | 劍光弧（ShaderMaterial）、多邊形碎裂粒子（InstancedMesh）、傷害數字、狼的 HP 條 |
 | `scent-rules.js` | 純邏輯（無 DOM／Three.js），`DESIGN` 與 `CHOSEN` 兩組數值分開 |
-| `world.js` | 地形（三種地面）、碎石、溪水著色器、草浪著色器、遺跡、營地、旗面、雨絲、落雷 |
+| `world.js` | 地形（三種地面＋石楠色塊，三尺度雜訊手繪斑駁）、碎石、溪水著色器、草浪著色器（80,000 叢）、遺跡、營地、旗面、遠山、雨絲、落雷 |
 | `wolves.js` | 狼群 AI、HP／擊退／擊倒／撲咬／重生 |
 | `wolf-body.js` | 血狼／首領的身體：橢球距離場 smooth union → surface nets 取出一整塊平滑身體（含鬃毛，近／遠兩級細節），頭、耳殼、發光眼、下顎與環狀 loft 厚尾；毛色鞍紋、腹白、毛流與邊緣光在材質 shader 裡畫。每幀在 CPU 變形：腳掌在站立相鎖在地形落點（走＝側對步、小跑＝對角步、奔跑＝襲步），擺動相抬腳前移；嗅聞低頭、撲咬前蹲後彈、擊退後仰、擊倒側翻蹬腿、趴臥、嚎叫。首領體型 1.3 倍、炭黑毛色＋背脊血紅、更厚的鬃毛、額頭較高、臉上一道疤 |
 
-共用資產全部以相對路徑引用，未複製進本資料夾：`../floor-001/aincrad-lighting.js`（`pipeline.render(scene, camera)`）、`../floor-001/glb-rig-loader.js`＋`player_swordsman.glb`＋`weapon_straight_sword.glb`、`../floor-001/textures/pbr/castle_stone_*` 與 `aincrad_sky_1k.hdr`、`../../shared/link-start-login.js`、`../floor-001/practice.js`（`createPractice`）、`../floor-001/palette.js`（技能清單與快捷欄；與第 1 層共用 `localStorage` 的欄位與按鍵設定）、`../floor-001/interface.css`。本資料夾沒有任何圖片或模型檔。
+共用資產全部以相對路徑引用，未複製進本資料夾：`../floor-001/aincrad-lighting.js`（`pipeline.render(scene, camera)`）、`../floor-001/glb-rig-loader.js`＋`player_swordsman.glb`＋`weapon_straight_sword.glb`、`../floor-001/textures/pbr/castle_stone_*` 與 `aincrad_sky_1k.hdr`（只當環境反射；天空改由 `art.js` 著色）、`../../shared/link-start-login.js`、`../floor-001/practice.js`（`createPractice`）、`../floor-001/palette.js`（技能清單與快捷欄；與第 1 層共用 `localStorage` 的欄位與按鍵設定）、`../floor-001/interface.css`。本資料夾沒有任何圖片或模型檔：所有貼圖都在執行時由 `paint.js` 用 canvas 畫出。
+
+光線：黃昏的太陽在正西略偏南、仰角約 14°（暖橘主光，長影子），天空半球補光偏冷藍紫、地面反光偏暖褐；霧色依視線與夕陽的夾角在冷紫與暖橘之間變化；晴天時共用管線設為 `dusk` 情緒。暴風雨時這些都往原本的灰藍冷調收。
 
 ## 驗證紀錄
 

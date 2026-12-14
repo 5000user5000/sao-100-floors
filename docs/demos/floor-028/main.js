@@ -13,6 +13,7 @@ import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, RO
 import { createPacks } from './wolves.js';
 import { createCombatFx } from './combat.js';
 import { buildScenery } from './scenery.js';
+import { buildSky, buildBackdrop, buildProps, SUN_DIR } from './art.js';
 import { createMenu } from './menu.js';
 // 技能清單／快捷欄：第 1 層共用模組（與 town-ui.js 相同 URL，才是同一份模組實例）
 import { mountBar, lessons, readSlot, highlight } from '../floor-001/palette.js?v=1';
@@ -37,21 +38,22 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const CLEAR_FOG = new THREE.Color(0xaeb9bd), STORM_FOG = new THREE.Color(0x4f5960);
-scene.fog = new THREE.Fog(CLEAR_FOG.clone(), 80, 380);
+// 北境高原黃昏：背光方向偏冷紫、迎著夕陽偏暖橘；霧色依視線與太陽的夾角在兩者之間
+const CLEAR_FOG = new THREE.Color(0x8e8aa6), WARM_FOG = new THREE.Color(0xc89a86), STORM_FOG = new THREE.Color(0x4f5960);
+scene.fog = new THREE.Fog(CLEAR_FOG.clone(), 60, 420);
 scene.background = CLEAR_FOG.clone();
 
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 900);
 const pipeline = createAincradCinemaPipeline(renderer, camera); // 不支援 WebGL2 時回傳 null → 直接 renderer.render
 
-const NOON = new THREE.Color(0xffecd8), STORM_LIGHT = new THREE.Color(0xd9e0ff); // 5400K / 7200K
+const NOON = new THREE.Color(0xffa45e), STORM_LIGHT = new THREE.Color(0xd9e0ff); // 黃昏低角度暖光約 2600K / 暴風雨 7200K
 const sun = new THREE.DirectionalLight(NOON.clone(), 2.3);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
-const hemi = new THREE.HemisphereLight(0xc4d4e2, 0x4a4a30, 0.72);
+const hemi = new THREE.HemisphereLight(0x7f8fc8, 0x5a4634, 0.95);   // 天空冷藍紫補光、地面暖褐反光
 scene.add(hemi);
 
 let skyTex = null;
@@ -64,6 +66,9 @@ new RGBELoader().load(SHARED.skyHdr, (hdr) => {
 
 const world = buildWorld(scene, { pbrBase: SHARED.pbrBase, maxAniso: renderer.capabilities.getMaxAnisotropy() });
 const scenery = buildScenery(scene);
+const sky = buildSky(scene);
+buildBackdrop(scene);
+const props = buildProps(scene, { colliders: world.colliders, stoneMat: world.stoneMat });
 const packs = createPacks(scene, { heightAt });
 
 // ---------------- 視角：步行（第三人稱跟隨）／鳥瞰（觀測，時間暫停） ----------------
@@ -824,23 +829,28 @@ function stormBuild() {
   if (S.stormPhase === 'warning') return Math.max(0, Math.min(1, 1 - S.stormUntil / DESIGN.stormWarningLeadS));
   return S.stormPhase === 'storm' ? 1 : 0;
 }
+const tmpFwd = new THREE.Vector3();
+let lastMood = '';
 function updateLighting(dt) {
   const k = S.stormAmt, kb = Math.max(k, stormBuild() * 0.45);   // 預警期間先暗一半
-  scene.fog.color.copy(CLEAR_FOG).lerp(STORM_FOG, kb);
-  scene.fog.near = THREE.MathUtils.lerp(80, 2, k);
-  scene.fog.far = THREE.MathUtils.lerp(380, DESIGN.stormVisibilityM, k);
+  camera.getWorldDirection(tmpFwd);
+  const facing = Math.max(0, (tmpFwd.x * SUN_DIR.x + tmpFwd.z * SUN_DIR.z) / Math.hypot(SUN_DIR.x, SUN_DIR.z));
+  scene.fog.color.copy(CLEAR_FOG).lerp(WARM_FOG, facing * facing).lerp(STORM_FOG, kb);
+  scene.fog.near = THREE.MathUtils.lerp(60, 2, k);
+  scene.fog.far = THREE.MathUtils.lerp(420, DESIGN.stormVisibilityM, k);
+  const mood = kb < 0.5 ? 'dusk' : 'none';
+  if (pipeline && mood !== lastMood) { pipeline.setMood(mood); lastMood = mood; }
   if (view.mode === 'bird') { scene.fog.near = Math.max(scene.fog.near, view.dist * 0.6); scene.fog.far = Math.max(scene.fog.far, view.dist + 160); }
   // 調色：暴風雨降飽和、壓暗、提對比（CSS filter 作用在畫布上，不改共用管線）
   const grade = `saturate(${(1 - 0.38 * kb).toFixed(3)}) brightness(${(1 - 0.22 * kb).toFixed(3)}) contrast(${(1 + 0.1 * kb).toFixed(3)})`;
   if (canvas.style.filter !== grade) canvas.style.filter = grade;
-  if (skyTex && k < 0.5) { scene.background = skyTex; scene.backgroundIntensity = 1 - k * 1.4; }
-  else { bgColor.copy(scene.fog.color); scene.background = bgColor; }
+  bgColor.copy(scene.fog.color); scene.background = bgColor;   // 天空由 art.js 的天穹著色
   sun.color.copy(NOON).lerp(STORM_LIGHT, k);
-  sun.intensity = THREE.MathUtils.lerp(2.3, 0.3, kb);
-  hemi.intensity = THREE.MathUtils.lerp(0.72, 0.42, kb) + S.flash * 4;
-  scene.environmentIntensity = THREE.MathUtils.lerp(0.4, 0.15, k);
+  sun.intensity = THREE.MathUtils.lerp(2.9, 0.3, kb);
+  hemi.intensity = THREE.MathUtils.lerp(0.95, 0.5, kb) + S.flash * 4;
+  scene.environmentIntensity = THREE.MathUtils.lerp(0.22, 0.12, k);
   const lx = view.mode === 'bird' ? view.fx : player.x, lz = view.mode === 'bird' ? view.fz : player.z;
-  sun.position.set(lx + 60, heightAt(lx, lz) + 90, lz + 35);
+  sun.position.set(lx + SUN_DIR.x * 160, heightAt(lx, lz) + SUN_DIR.y * 160, lz + SUN_DIR.z * 160);
   sun.target.position.set(lx, heightAt(lx, lz), lz);
   const sc = view.mode === 'bird' ? Math.min(140, view.dist * 0.8) : 45;
   if (sun.shadow.camera.right !== sc) {
@@ -881,8 +891,10 @@ function frame() {
   const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash };
   world.update(t, wctx);
   scenery.update(t, wctx);
+  props.update(t, wctx);
   updateCamera(dt);
   updateLighting(dt);
+  sky.update(t, camera.position, Math.max(S.stormAmt, stormBuild() * 0.55));
   if (pipeline) pipeline.render(scene, camera); else renderer.render(scene, camera);
   updateHUD();
   drawMinimap();
@@ -898,7 +910,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { S, P, player, packs, storms, scene, startAttack, setView, view, camera, heightAt, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { S, P, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }

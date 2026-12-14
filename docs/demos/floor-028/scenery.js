@@ -2,6 +2,7 @@
 // AI-assisted（Claude），human_curator: @clktease。
 // 全部程序生成（ShaderMaterial／InstancedMesh），不用貼圖或模型檔；手法參考 docs/demos/floor-041。
 import * as THREE from 'three';
+import { paintRock, needleTexture, barkTexture } from './paint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W } from './world.js';
 
@@ -31,13 +32,14 @@ export function buildScenery(scene) {
   const updaters = [];
 
   // ================= 黑岩崖壁（北側＝黑岩山道方向、西北與東北山脊） =================
-  const basalt = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.78, metalness: 0.06, flatShading: true });
+  // 崖面：三平面投影的柱狀節理岩紋＋頂面與突出處的苔蘚（paint.js），平滑著色
+  const basalt = paintRock(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8, metalness: 0.04 }), { scale: 0.07, moss: 1, mossFrom: 0.3, mossColor: 0x4a5a28, wet: 0.35 });
   const cliffLines = [
     // 法線朝向草原內側；外側會往外傾、加頂面，鳥瞰時看起來是一整塊岩山
     [[-150, -20], [-132, -52], [-126, -84], [-110, -110], [-72, -128], [-34, -134], [-14, -130]],
     [[10, -132], [42, -138], [78, -132], [108, -116], [128, -92], [150, -70]]
   ];
-  const cDark = new THREE.Color(0x17181b), cMid = new THREE.Color(0x2a2b2f), cWet = new THREE.Color(0x3c4046), cMoss = new THREE.Color(0x2f3a26);
+  const cDark = new THREE.Color(0x26262b), cMid = new THREE.Color(0x3e3d42), cWet = new THREE.Color(0x4c4f57), cMoss = new THREE.Color(0x3a4628);
   for (const line of cliffLines) {
     const S = samplePolyline(line, 2.2);
     const ROWS = 12;
@@ -105,13 +107,13 @@ export function buildScenery(scene) {
     for (const line of cliffLines) samplePolyline(line, 9).forEach((p) => cluster(p.x, p.z, 7, 5, 1.5, 7));
     // 黑岩高點（落雷點）旁邊
     OUTCROPS.forEach((o) => cluster(o.pos[0], o.pos[1], 26, 8, 1.2, 5.5));
-    const im = new THREE.InstancedMesh(hex, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.08, flatShading: true }), cols.length);
+    const im = new THREE.InstancedMesh(hex, paintRock(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.06, flatShading: true }), { scale: 0.3, moss: 0.9, mossFrom: 0.5 }), cols.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
     cols.forEach(([x, z, r, h, tilt], i) => {
       q.setFromEuler(e.set((rand() - 0.5) * 0.12, rand() * 1.05, (rand() - 0.5) * 0.12));
       m4.compose(new THREE.Vector3(x, heightAt(x, z) - 0.4, z), q, new THREE.Vector3(r, h + 0.4, r));
       im.setMatrixAt(i, m4);
-      im.setColorAt(i, c.setHSL(0.6, 0.06, 0.09 + rand() * 0.06 + tilt * 0.04, THREE.SRGBColorSpace));
+      im.setColorAt(i, c.setHSL(0.62, 0.06, 0.16 + rand() * 0.08 + tilt * 0.05, THREE.SRGBColorSpace));
     });
     im.castShadow = true; im.receiveShadow = true;
     scene.add(im);
@@ -119,26 +121,38 @@ export function buildScenery(scene) {
 
   // ================= 針葉林（InstancedMesh；樹冠隨風搖） =================
   {
-    // 樹冠：4 層鋸齒狀圓錐合併成一個幾何
+    // 樹冠：7 層下垂的枝層，每層是一圈放射狀針葉貼圖（paint.js，外緣透明成鋸齒），層層往上縮小
     const tiers = [];
-    for (let k = 0; k < 4; k++) {
-      const g = new THREE.ConeGeometry(2.1 - k * 0.42, 2.5 - k * 0.15, 9, 1, true);
-      const pp = g.attributes.position;
-      for (let i = 0; i < pp.count; i++) {
-        if (pp.getY(i) < 0) { // 底圈：鋸齒與下垂
-          const a = Math.atan2(pp.getZ(i), pp.getX(i));
-          const j = 1 + 0.22 * Math.sin(a * 9 + k * 2.1);
-          pp.setX(i, pp.getX(i) * j); pp.setZ(i, pp.getZ(i) * j); pp.setY(i, pp.getY(i) - 0.25 * (j - 0.8));
+    const TIERS = 7;
+    for (let k = 0; k < TIERS; k++) {
+      const R = 2.35 * Math.pow(1 - k / (TIERS + 0.6), 0.85), y0 = 1.7 + k * 1.02, hgt = 1.45 - k * 0.06, SEG = 18;
+      const pos = [], uv = [], shade = [], idx = [];
+      pos.push(0, y0 + hgt, 0); uv.push(0.5, 0.5); shade.push(0.25 + k / TIERS * 0.5);
+      for (const [rr, yy, sh] of [[0.5, y0 + hgt * 0.42, 0.55], [1, y0 - 0.32, 1]]) {
+        for (let j = 0; j < SEG; j++) {
+          const a2 = (j / SEG) * Math.PI * 2 + k * 0.7, jag = 1 + 0.08 * Math.sin(j * 5.3 + k);
+          const x = Math.cos(a2) * R * rr * jag, z = Math.sin(a2) * R * rr * jag;
+          pos.push(x, yy - (rr === 1 ? 0.12 * Math.sin(j * 2.1 + k) : 0), z);
+          uv.push(0.5 + Math.cos(a2 - k * 0.7) * rr * 0.5, 0.5 + Math.sin(a2 - k * 0.7) * rr * 0.5);
+          shade.push(sh * (0.55 + 0.45 * k / TIERS) + (rr === 1 ? 0.15 : 0));
         }
       }
-      g.translate(0, 2.3 + k * 1.35, 0);
-      tiers.push(g);
+      for (let j = 0; j < SEG; j++) {
+        const j1 = (j + 1) % SEG;
+        idx.push(0, 1 + j1, 1 + j);
+        idx.push(1 + j, 1 + j1, 1 + SEG + j, 1 + j1, 1 + SEG + j1, 1 + SEG + j);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute('aShade', new THREE.Float32BufferAttribute(shade, 1));
+      g.setIndex(idx);
+      tiers.push(g.toNonIndexed());
     }
-    const tip = new THREE.ConeGeometry(0.4, 1.4, 6); tip.translate(0, 2.3 + 4 * 1.35 + 0.2, 0);
-    tiers.push(tip);
-    const crownGeo = mergeGeometries(tiers.map((g) => g.toNonIndexed()));
+    const crownGeo = mergeGeometries(tiers);
     crownGeo.computeVertexNormals();
-    const trunkGeo = new THREE.CylinderGeometry(0.13, 0.3, 3.4, 6); trunkGeo.translate(0, 1.7, 0);
+    const trunkGeo = new THREE.CylinderGeometry(0.11, 0.32, 4.2, 7); trunkGeo.translate(0, 2.1, 0);
+    { const uv = trunkGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * 2.5); }
 
     const spots = [];
     const behindCliff = (x, z) => cliffLines.some((line) => {
@@ -168,11 +182,13 @@ export function buildScenery(scene) {
       for (let i = 0; i < n; i++) tryAdd(cx + (rand() - 0.5) * 16, cz + (rand() - 0.5) * 16, 0.6 + rand() * 0.6);
     });
 
-    const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, flatShading: true });
+    const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: needleTexture(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9 });
     crownMat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, shared);
+      sh.fragmentShader = 'varying float vShade;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.62 + 0.75 * vShade;');
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec2 uWind;\nuniform float uGust;')
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec2 uWind;\nuniform float uGust;\nattribute float aShade;\nvarying float vShade;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShade = aShade;')
         .replace('#include <project_vertex>', `
           vec4 mvPosition = vec4( transformed, 1.0 );
           #ifdef USE_INSTANCING
@@ -186,17 +202,22 @@ export function buildScenery(scene) {
           mvPosition = modelViewMatrix * mvPosition;
           gl_Position = projectionMatrix * mvPosition;`);
     };
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3d2c20, roughness: 1 });
-    const crowns = new THREE.InstancedMesh(crownGeo, crownMat, spots.length);
-    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length);
+    const trunkMat = new THREE.MeshStandardMaterial({ map: barkTexture(), color: 0x9a8070, roughness: 1 });
+    // 依 40 m 分區各建一組 InstancedMesh，讓視錐與陰影相機能按區剔除
+    const cells = new Map();
+    spots.forEach((sp) => { const key = Math.floor((sp[0] + 200) / 40) * 100 + Math.floor((sp[1] + 200) / 40); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(sp); });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    spots.forEach(([x, z, s], i) => {
-      q.setFromEuler(e.set((rand() - 0.5) * 0.06, rand() * 6.28, (rand() - 0.5) * 0.06));
-      m4.compose(v.set(x, heightAt(x, z) - 0.15, z), q, sc.set(s, s * (0.85 + rand() * 0.5), s));
-      crowns.setMatrixAt(i, m4); trunks.setMatrixAt(i, m4);
-      crowns.setColorAt(i, c.setHSL(0.33 + rand() * 0.07, 0.28 + rand() * 0.12, 0.13 + rand() * 0.07, THREE.SRGBColorSpace));
-    });
-    [crowns, trunks].forEach((im) => { im.castShadow = true; im.receiveShadow = true; scene.add(im); });
+    for (const list of cells.values()) {
+      const crowns = new THREE.InstancedMesh(crownGeo, crownMat, list.length);
+      const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, list.length);
+      list.forEach(([x, z, s], i) => {
+        q.setFromEuler(e.set((rand() - 0.5) * 0.06, rand() * 6.28, (rand() - 0.5) * 0.06));
+        m4.compose(v.set(x, heightAt(x, z) - 0.15, z), q, sc.set(s, s * (0.85 + rand() * 0.5), s));
+        crowns.setMatrixAt(i, m4); trunks.setMatrixAt(i, m4);
+        crowns.setColorAt(i, c.setHSL(0.27 + rand() * 0.1, 0.3 + rand() * 0.2, 0.62 + rand() * 0.18, THREE.SRGBColorSpace));
+      });
+      [crowns, trunks].forEach((im) => { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); });
+    }
   }
 
   // ================= 溪中石與白沫 =================
