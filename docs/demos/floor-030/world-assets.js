@@ -144,7 +144,8 @@ export async function loadSharedModel(filename, targetHeight = 1.78) {
     if (Array.isArray(man.enabled) && man.enabled.length && !man.enabled.includes(filename)) return null;
     if (!_loader) { _loader = new GLTFLoader(); _loader.setMeshoptDecoder(MeshoptDecoder); }
     const gltf = await _loader.loadAsync(`${MODELS_BASE}${filename}`);
-    const model = gltf.scene;
+    const model = gltf.group || gltf.scene; // maintainer convention: root node m.group||m.scene
+    if (!model || !model.isObject3D) return null;
     const box3 = new THREE.Box3().setFromObject(model);
     const size = new THREE.Vector3(); box3.getSize(size);
     if (size.y > 0.01) { const s = targetHeight / size.y; model.scale.setScalar(s); model.position.y = -box3.min.y * s; }
