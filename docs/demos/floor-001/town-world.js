@@ -921,14 +921,21 @@ export class Floor001TownWorld {
         }
       `
     });
+    // Keep palace banners flush on the Black Iron Palace buttresses; hide legacy South Gate banners once sculpted gatehouse loads!
+    this._procGateBanners = new THREE.Group();
     [
-      [-6.8, 7.8, 22.6], [6.8, 7.8, 22.6],
-      [-9.2, 11.4, -24.5], [9.2, 11.4, -24.5],
-      [-16.2, 7.0, -6], [16.2, 7.0, -6]
+      [-6.8, 7.8, 22.6], [6.8, 7.8, 22.6]
     ].forEach(([bx, by, bz]) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 4.7, 4, 14), clothMat);
       m.position.set(bx, by, bz);
-      if (Math.abs(bx) > 15) m.rotation.y = bx > 0 ? -Math.PI / 2 : Math.PI / 2;
+      this._procGateBanners.add(m);
+    });
+    this.scene.add(this._procGateBanners);
+    [
+      [-9.2, 11.4, -24.5], [9.2, 11.4, -24.5]
+    ].forEach(([bx, by, bz]) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 4.7, 4, 14), clothMat);
+      m.position.set(bx, by, bz);
       this.scene.add(m);
     });
   }
@@ -1730,6 +1737,7 @@ export class Floor001TownWorld {
     loadEnvGlb('env_south_gatehouse.glb', { targetHeight: 16.2, sinkY: 0.06, preset: 'stone' }).then((res) => {
       if (!res) return;
       if (this._procGate) this._procGate.visible = false;
+      if (this._procGateBanners) this._procGateBanners.visible = false;
       res.group.position.set(0, 0, 26.2);
       this.scene.add(res.group);
     });
@@ -1750,11 +1758,12 @@ export class Floor001TownWorld {
       this.scene.add(res.group);
     });
 
-    // 5. Distant Gothic Multi-Tier Labyrinth Tower (z = 122) looming over the Emerald Plains!
+    // 5. Distant Gothic Multi-Tier Labyrinth Tower (z = 122) — rotated North (-Z) so its arched portal greets the road!
     loadEnvGlb('env_labyrinth_tower.glb', { targetHeight: 62.0, sinkY: 0.4, preset: 'stone' }).then((res) => {
       if (!res) return;
       if (this._procCitadel) this._procCitadel.visible = false;
       res.group.position.set(0, 0, 122);
+      res.group.rotation.y = Math.PI;
       this.scene.add(res.group);
     });
 
