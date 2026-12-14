@@ -1,0 +1,183 @@
+// 第 028 層「狼之原」機制原型：嗅跡／風向／暴風雨純邏輯（無 DOM、無 Three.js，可在 Node 單元測試）。
+// AI-assisted（Claude），human_curator: @clktease。
+//
+// 數值分兩類：
+//   DESIGN  —— 直接照 floors/floor-028/README.md §2 與 environment.yaml（scent_system / gameplay_modifiers / climate）。
+//   CHOSEN  —— 設計檔沒寫、本原型自選的詮釋值；頁面「數值來源」面板與 README.md 會逐條列出。
+
+export const DESIGN = Object.freeze({
+  scentMax: 100,
+  grassWalkPerS: 1.0,          // scent_system.gain_per_s.walk_on_grass
+  runPerS: 2.0,                // scent_system.gain_per_s.run
+  idleDelayS: 10,              // decay_per_s.idle_after_10s：停止移動 10 秒後
+  idleDecayPerS: 1.0,
+  gravelDecayPerS: 1.0,        // decay_per_s.walk_on_gravel_road
+  waterDecayPerS: 4.0,         // decay_per_s.stand_in_water
+  trackThreshold: 40,          // gameplay_modifiers.scent_tracking
+  huntThreshold: 70,           // gameplay_modifiers.scent_hunted
+  trackRangeM: 100,            // 上風 100 m 內
+  huntRangeM: 200,             // 70 檔擴為 200 m
+  loseTrackS: 20,              // 降回 40 以下 20 秒後狼群失去追蹤
+  forecastIntervalS: 15 * 60,  // climate.wind_forecast.interval_min
+  dominantWind: 'N',           // climate.wind.dominant_direction
+  windSpeedRange: [4.0, 9.0],  // climate.wind.speed_m_s_range
+  stormMeanIntervalS: 90 * 60, // climate.storm_cycle.mean_interval_min
+  stormDurationRangeS: [6 * 60, 8 * 60],
+  stormWarningLeadS: 90,       // 雨前 90 秒三聲鐘＋黑旗
+  stormTempDropC: 4.0,
+  stormVisibilityM: 20,
+  lightningWarnS: 1.0,         // 落點先發白光 1.0 秒
+  postStormSurgeS: 60,         // post_storm_surge.duration_s
+  postStormCountMult: 1.5,     // 血狼同時存在數量 +50%
+  baseTempDayC: 11.0,          // climate.base_temp_c.day
+  noonKelvin: 5400,
+  stormKelvin: 7200
+});
+
+export const CHOSEN = Object.freeze({
+  // 設計檔只寫「奔跑每秒 +2」：本原型詮釋為奔跑時的總基礎累積（取代走草地的 +1），任何地面都算；
+  // 碎石路的 -1 仍然生效，所以在碎石路上奔跑淨 +1/s。
+  runReplacesWalk: true,
+  // 多種衰減條件同時成立（例如在碎石路上站著超過 10 秒）時取最大的一項，不疊加。
+  decayStacking: 'max',
+  // 溪水中無法奔跑、移速 ×0.45（設計檔只寫「水裡能洗掉氣味但走不快」）；溪水中移動與站立同樣 -4/s。
+  waterSpeedMult: 0.45,
+  walkSpeed: 3.4,              // m/s
+  runSpeed: 6.2,               // m/s
+  // 「上風」判定：狼→玩家方向與「風的來向」夾角 ≤ 60° 視為玩家在上風。
+  upwindConeDeg: 60,
+  // 本片狼之原的狼群規模（全層設計 12 隻血狼＋2 隻首領，原型只切一小片）。
+  packs: [
+    { id: 'A', name: '東南遺跡群', den: [52, 58], wolves: 4, leader: true },
+    { id: 'B', name: '西側窪地群', den: [-72, 18], wolves: 4, leader: false }
+  ],
+  wolfWanderSpeed: 1.2,
+  wolfTrackSpeed: 4.2,         // 循跡（40 檔）
+  wolfHuntSpeed: 5.3,          // 合流獵殺（70 檔）
+  wolfCatchRadiusM: 1.7,       // 被狼咬到＝被圍住，回遺跡哨重來
+  wolfSightM: 12,              // 近距離目視直追（不靠氣味）
+  surgeSightM: 25,             // 雨停出巢潮時的主動巡獵目視距離
+  trailSpacingM: 1.0,          // 草地上每走 1 m 留一個嗅跡點（碎石／溪水不留）
+  trailLifeS: 90,
+  // 風向預報的方位權重（以主風向 N 為主）。
+  windWeights: { N: 0.40, NE: 0.15, NW: 0.15, E: 0.08, W: 0.08, S: 0.06, SE: 0.04, SW: 0.04 },
+  // 暴風雨間隔在 75–105 分鐘間抽樣（平均 90 分鐘，對齊設計平均值）。
+  stormIntervalJitterS: 15 * 60,
+  firstStormAtS: 22 * 60,      // 第一場雨在天氣時鐘 22 分鐘時開始（10× 展示下約 2 分 12 秒）
+  lightningIntervalS: [5, 11], // 真實秒數
+  lightningRadiusM: 5,         // 落點 5 m 內被雷擊
+  lightningStunS: 1.5,         // 被雷擊震倒 1.5 秒
+  speedOptions: [1, 10, 60],   // 天氣時鐘加速倍率；1× 為正式速度
+  defaultSpeed: 10
+});
+
+const BEARINGS = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
+export const DIR_ZH = { N: '北', NE: '東北', E: '東', SE: '東南', S: '南', SW: '西南', W: '西', NW: '西北' };
+
+export function bearingOf(dir) { return BEARINGS[dir]; }
+
+/** 世界座標：+X 東、-Z 北。回傳「風的來向」單位向量 [x, z]。 */
+export function windFromVector(dir) {
+  const b = (BEARINGS[dir] * Math.PI) / 180;
+  return [Math.sin(b), -Math.cos(b)];
+}
+
+/** 每秒嗅跡變化率。surface: 'grass' | 'gravel' | 'water'。 */
+export function scentRate({ surface, moving, running, idleTime, inStorm }) {
+  if (inStorm) return 0; // 雨中不累積（歸零在進入暴風雨時處理）
+  let gain = 0;
+  if (moving && surface !== 'water') {
+    if (running) gain = DESIGN.runPerS;
+    else if (surface === 'grass') gain = DESIGN.grassWalkPerS;
+  }
+  const decays = [];
+  if (surface === 'water') decays.push(DESIGN.waterDecayPerS);
+  if (surface === 'gravel' && moving) decays.push(DESIGN.gravelDecayPerS);
+  if (!moving && idleTime >= DESIGN.idleDelayS) decays.push(DESIGN.idleDecayPerS);
+  const decay = decays.length ? Math.max(...decays) : 0;
+  return gain - decay;
+}
+
+export function stepScent(scent, rate, dt) {
+  return Math.min(DESIGN.scentMax, Math.max(0, scent + rate * dt));
+}
+
+/** 0 無、1 循跡（≥40）、2 合流獵殺（≥70）。 */
+export function scentLevel(scent) {
+  if (scent >= DESIGN.huntThreshold) return 2;
+  if (scent >= DESIGN.trackThreshold) return 1;
+  return 0;
+}
+
+/** 玩家是否在狼的上風（氣味會被風帶到狼那邊）。 */
+export function isUpwind(player, wolf, windDir, coneDeg = CHOSEN.upwindConeDeg) {
+  const dx = player[0] - wolf[0], dz = player[1] - wolf[1];
+  const d = Math.hypot(dx, dz);
+  if (d < 1e-6) return true;
+  const [fx, fz] = windFromVector(windDir);
+  return (dx * fx + dz * fz) / d >= Math.cos((coneDeg * Math.PI) / 180);
+}
+
+/** 依嗅跡、距離與風向判斷是否「開始」被循跡。 */
+export function shouldStartTracking(scent, player, den, windDir) {
+  const level = scentLevel(scent);
+  if (level === 0) return false;
+  const range = level === 2 ? DESIGN.huntRangeM : DESIGN.trackRangeM;
+  const d = Math.hypot(player[0] - den[0], player[1] - den[1]);
+  return d <= range && isUpwind(player, den, windDir);
+}
+
+// ---- 可重現的天氣時程（seeded） ----
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function pickWind(rand) {
+  let r = rand();
+  for (const [dir, w] of Object.entries(CHOSEN.windWeights)) {
+    if ((r -= w) <= 0) return dir;
+  }
+  return DESIGN.dominantWind;
+}
+
+/** 產生前 n 場暴風雨的 [start, end]（天氣時鐘秒）。 */
+export function buildStormSchedule(seed = 28, n = 40) {
+  const rand = mulberry32(seed);
+  const storms = [];
+  let t = CHOSEN.firstStormAtS;
+  for (let i = 0; i < n; i++) {
+    const [dMin, dMax] = DESIGN.stormDurationRangeS;
+    const dur = Math.round(dMin + rand() * (dMax - dMin));
+    storms.push({ start: t, end: t + dur });
+    const jitter = (rand() * 2 - 1) * CHOSEN.stormIntervalJitterS;
+    t += dur + Math.max(DESIGN.stormWarningLeadS + 60, DESIGN.stormMeanIntervalS + jitter - dur);
+  }
+  return storms;
+}
+
+/** 天氣時鐘 t 時的暴風雨相位。 */
+export function stormPhaseAt(t, storms) {
+  for (const s of storms) {
+    if (t < s.start - DESIGN.stormWarningLeadS) return { phase: 'clear', next: s, until: s.start - t };
+    if (t < s.start) return { phase: 'warning', next: s, until: s.start - t };
+    if (t < s.end) return { phase: 'storm', next: s, until: s.end - t };
+  }
+  return { phase: 'clear', next: null, until: Infinity };
+}
+
+/** 風向預報：第 k 個 15 分鐘區段的風向（區段 0 固定為主風向 N）。 */
+export function windAt(t, seed = 2028) {
+  const k = Math.floor(t / DESIGN.forecastIntervalS);
+  return windForSlot(k, seed);
+}
+export function windForSlot(k, seed = 2028) {
+  if (k <= 0) return DESIGN.dominantWind;
+  return pickWind(mulberry32(seed * 7919 + k * 104729));
+}

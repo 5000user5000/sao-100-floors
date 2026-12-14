@@ -1,0 +1,632 @@
+// 第 028 層「狼之原」機制原型：一小片狼之原地形（草地／碎石路／溪水）、遺跡、遺跡哨營地、風旗與黑旗、雨與落雷。
+// AI-assisted（Claude），human_curator: @clktease。全部為程序化幾何；PBR 石材貼圖以相對路徑共用 ../floor-001/textures/pbr/。
+import * as THREE from 'three';
+
+export const MAP_HALF = 130;          // 260 m × 260 m 的一小片狼之原（全層直徑 7.3 km）
+export const CAMP = [0, 98];          // 遺跡哨（南側出發點）
+export const GOAL = [-2, -112];       // 北側半倒石拱門（終點）
+
+// 碎石路（南→北蜿蜒）與溪水（西→東），座標 [x, z]，-Z 為北。
+export const ROAD = [[0, 110], [4, 84], [-6, 62], [-10, 40], [-3, 18], [8, 0], [10, -22], [2, -46], [-10, -68], [-8, -90], [-2, -112], [0, -126]];
+export const STREAM = [[-140, -30], [-96, -14], [-62, -4], [-30, 2], [-6, -6], [18, -18], [46, -28], [78, -22], [106, -8], [140, 2]];
+export const ROAD_HALF_W = 2.4;
+export const WATER_HALF_W = 3.4;
+
+// 三座遺跡石柱上的舊路標（原型目標，自選），與三座黑岩高點（落雷點）。
+export const MARKERS = [
+  { id: 1, pos: [-42, 50], name: '西坡斷柱' },
+  { id: 2, pos: [40, -8], name: '溪畔雙柱' },
+  { id: 3, pos: [-46, -60], name: '北丘殘門' }
+];
+export const OUTCROPS = [
+  { pos: [-58, -84], h: 7.5, r: 15 },
+  { pos: [64, -66], h: 8.5, r: 17 },
+  { pos: [-30, 70], h: 6.0, r: 13 },
+  { pos: [92, 40], h: 6.5, r: 14 }
+];
+
+// ---------- 幾何工具 ----------
+function distToPolyline(x, z, pts) {
+  let best = Infinity, bestT = 0, bestI = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+    const dx = bx - ax, dz = bz - az;
+    const len2 = dx * dx + dz * dz;
+    let t = ((x - ax) * dx + (z - az) * dz) / len2;
+    t = Math.max(0, Math.min(1, t));
+    const px = ax + dx * t, pz = az + dz * t;
+    const d = Math.hypot(x - px, z - pz);
+    if (d < best) { best = d; bestT = t; bestI = i; }
+  }
+  return { d: best, i: bestI, t: bestT };
+}
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+function rawHeight(x, z) {
+  let h = 2.6 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.017)
+        + 1.6 * Math.sin((x + z) * 0.033)
+        + 0.8 * Math.cos(x * 0.06 - z * 0.045)
+        + 0.35 * Math.sin(x * 0.17 + z * 0.11);
+  h += Math.max(0, -z) * 0.035;                // 地形由南往北爬升（README §1）
+  for (const o of OUTCROPS) {
+    const d2 = (x - o.pos[0]) ** 2 + (z - o.pos[1]) ** 2;
+    h += o.h * Math.exp(-d2 / (o.r * o.r));
+  }
+  const rim = Math.max(Math.abs(x), Math.abs(z));
+  h += smooth(MAP_HALF - 12, MAP_HALF + 20, rim) * 9; // 邊緣丘陵把這片草原圍起來
+  return h;
+}
+
+export function heightAt(x, z) {
+  let h = rawHeight(x, z);
+  const s = distToPolyline(x, z, STREAM).d;
+  h -= 1.1 * (1 - smooth(2.5, 6.0, s));          // 溪床
+  const r = distToPolyline(x, z, ROAD).d;
+  h -= 0.12 * (1 - smooth(1.6, ROAD_HALF_W + 0.6, r)); // 碎石路略凹
+  return h;
+}
+
+/** 溪水水面高度（只在溪道附近有意義）。 */
+export function waterLevelAt(x, z) {
+  const { i, t } = distToPolyline(x, z, STREAM);
+  const [ax, az] = STREAM[i], [bx, bz] = STREAM[i + 1];
+  return rawHeight(ax + (bx - ax) * t, az + (bz - az) * t) - 0.5;
+}
+
+/** 'water' | 'gravel' | 'grass'（溪水優先：碎石路涉水處算溪水）。 */
+export function surfaceAt(x, z) {
+  if (distToPolyline(x, z, STREAM).d < WATER_HALF_W) return 'water';
+  if (distToPolyline(x, z, ROAD).d < ROAD_HALF_W) return 'gravel';
+  return 'grass';
+}
+
+// ---------- 場景建造 ----------
+export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
+  const rand = mulberry(9028);
+  const colliders = [];   // {x, z, r}
+  const anim = [];        // (t, ctx) => void
+  const texLoader = new THREE.TextureLoader();
+  const loadTex = (name, srgb) => {
+    const tex = texLoader.load(`${pbrBase}${name}`);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = maxAniso;
+    if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  // --- 地形（頂點色分出三種地面） ---
+  const SIZE = MAP_HALF * 2 + 60, SEG = 230;
+  const tg = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
+  tg.rotateX(-Math.PI / 2);
+  const pos = tg.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  const cGrassA = new THREE.Color(0x5b6b34), cGrassB = new THREE.Color(0x7f7a40), cGrassC = new THREE.Color(0x435629);
+  const cGravel = new THREE.Color(0x8d877b), cGravelDark = new THREE.Color(0x6b665e);
+  const cBed = new THREE.Color(0x4a4537), cBank = new THREE.Color(0x5d5a3c);
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    pos.setY(i, heightAt(x, z));
+    const n = noise2(x * 0.08, z * 0.08), n2 = noise2(x * 0.5 + 40, z * 0.5);
+    const sd = distToPolyline(x, z, STREAM).d, rd = distToPolyline(x, z, ROAD).d;
+    tmp.copy(cGrassA).lerp(cGrassB, smooth(0.35, 0.8, n)).lerp(cGrassC, smooth(0.55, 0.95, n2) * 0.5);
+    if (rd < ROAD_HALF_W + 0.7) {
+      const g = tmp.clone().lerp(cGravel, 1 - smooth(ROAD_HALF_W - 0.5, ROAD_HALF_W + 0.7, rd));
+      tmp.copy(g).lerp(cGravelDark, n2 * 0.35 * (rd < ROAD_HALF_W ? 1 : 0));
+    }
+    if (sd < 6.5) tmp.lerp(cBank, (1 - smooth(4, 6.5, sd)) * 0.7);
+    if (sd < 4.2) tmp.lerp(cBed, 1 - smooth(2.5, 4.2, sd));
+    col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
+  }
+  tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  tg.computeVertexNormals();
+  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 });
+  const terrain = new THREE.Mesh(tg, terrainMat);
+  terrain.receiveShadow = true;
+  scene.add(terrain);
+
+  // --- 碎石路上的碎石（InstancedMesh） ---
+  {
+    const geo = new THREE.DodecahedronGeometry(0.12, 0);
+    geo.scale(1, 0.45, 1);
+    const mat = new THREE.MeshStandardMaterial({ color: 0xb2aa9b, roughness: 0.9, flatShading: true });
+    const COUNT = 5200;
+    const im = new THREE.InstancedMesh(geo, mat, COUNT);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+    const c = new THREE.Color();
+    let k = 0;
+    for (let i = 0; i < ROAD.length - 1 && k < COUNT; i++) {
+      const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1];
+      const len = Math.hypot(bx - ax, bz - az), per = Math.floor(len * 4.2);
+      const nx = -(bz - az) / len, nz = (bx - ax) / len;
+      for (let j = 0; j < per && k < COUNT; j++) {
+        const t = rand(), off = (rand() * 2 - 1) * (ROAD_HALF_W - 0.2);
+        const x = ax + (bx - ax) * t + nx * off, z = az + (bz - az) * t + nz * off;
+        if (surfaceAt(x, z) !== 'gravel') continue;
+        p.set(x, heightAt(x, z) + 0.02, z);
+        q.setFromEuler(new THREE.Euler(rand() * 0.6, rand() * 6.28, rand() * 0.6));
+        const sc = 0.6 + rand() * 1.4; s.set(sc, sc, sc);
+        im.setMatrixAt(k, m4.compose(p, q, s));
+        im.setColorAt(k, c.setHSL(0.09, 0.06 + rand() * 0.06, 0.48 + rand() * 0.22, THREE.SRGBColorSpace));
+        k++;
+      }
+    }
+    im.count = k;
+    im.receiveShadow = true;
+    scene.add(im);
+  }
+
+  // --- 溪水（沿溪道的帶狀水面） ---
+  const waterUniforms = { uTime: { value: 0 } };
+  {
+    const half = WATER_HALF_W + 1.4;
+    const verts = [], uvs = [], idx = [];
+    let along = 0;
+    const samples = [];
+    for (let i = 0; i < STREAM.length - 1; i++) {
+      const [ax, az] = STREAM[i], [bx, bz] = STREAM[i + 1];
+      const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 2);
+      for (let j = 0; j < n; j++) samples.push([ax + (bx - ax) * j / n, az + (bz - az) * j / n]);
+    }
+    samples.push(STREAM[STREAM.length - 1]);
+    for (let i = 0; i < samples.length; i++) {
+      const [x, z] = samples[i];
+      const [px, pz] = samples[Math.max(0, i - 1)], [qx, qz] = samples[Math.min(samples.length - 1, i + 1)];
+      const tx = qx - px, tz = qz - pz, tl = Math.hypot(tx, tz) || 1;
+      const nx = -tz / tl, nz = tx / tl;
+      if (i > 0) along += Math.hypot(x - samples[i - 1][0], z - samples[i - 1][1]);
+      const y = rawHeight(x, z) - 0.5;
+      verts.push(x + nx * half, y, z + nz * half, x - nx * half, y, z - nz * half);
+      uvs.push(0, along / 8, 1, along / 8);
+      if (i > 0) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ color: 0x3f6f78, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.8, envMapIntensity: 1.3 });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = waterUniforms.uTime;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlowUv;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvFlowUv = uv;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlowUv;\nuniform float uTime;')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          vec2 fu = vFlowUv * vec2(6.0, 9.0) + vec2(0.0, -uTime * 0.9);
+          float w1 = sin(fu.y * 2.3 + sin(fu.x * 3.7 + fu.y * 0.7) * 2.1);
+          float w2 = sin(fu.x * 5.7 - fu.y * 1.3 + uTime * 1.3) * sin(fu.y * 1.1 + fu.x * 2.0);
+          normal = normalize(normal + vec3(w2 * 0.06, 0.0, w1 * 0.05));`)
+        .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+          float edge = smoothstep(0.42, 0.5, abs(vFlowUv.x - 0.5));
+          float foam = smoothstep(0.93, 1.0, sin(fu.y * 1.7 + sin(fu.x * 6.0) * 1.5) * 0.5 + 0.5) * 0.08;
+          gl_FragColor.rgb += vec3(0.85, 0.92, 0.95) * (foam + edge * 0.10);`);
+    };
+    const water = new THREE.Mesh(g, mat);
+    water.receiveShadow = true;
+    scene.add(water);
+    // 涉水處的踏石
+    const stoneGeo = new THREE.DodecahedronGeometry(0.55, 0); stoneGeo.scale(1.2, 0.4, 1);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6d6a63, roughness: 0.85, flatShading: true });
+    [[5.5, -8.2], [7.6, -10.6], [9.4, -12.9], [11.4, -15.1]].forEach(([x, z]) => {
+      const st = new THREE.Mesh(stoneGeo, stoneMat);
+      st.position.set(x, waterLevelAt(x, z) + 0.02, z); st.rotation.y = rand() * 6;
+      st.castShadow = st.receiveShadow = true; scene.add(st);
+    });
+  }
+
+  // --- 草（InstancedMesh，頂點著色器隨風向擺動） ---
+  const grassUniforms = { uTime: { value: 0 }, uWind: { value: new THREE.Vector2(0, 1) }, uAmp: { value: 0.22 } };
+  {
+    const blade = [];
+    const BH = 0.72;
+    for (let b = 0; b < 3; b++) {
+      const a = b * Math.PI / 3 + 0.3, ca = Math.cos(a), sa = Math.sin(a);
+      const ox = (b - 1) * 0.07, oz = ((b * 7) % 3 - 1) * 0.06;
+      const segs = 4;
+      for (let s = 0; s < segs; s++) {
+        const y0 = s / segs * BH, y1 = (s + 1) / segs * BH;
+        const w0 = 0.055 * (1 - s / segs), w1 = 0.055 * (1 - (s + 1) / segs);
+        const bend0 = (s / segs) ** 2 * 0.16, bend1 = ((s + 1) / segs) ** 2 * 0.16;
+        const P = (w, y, bend) => [ox + ca * w - sa * bend, y, oz + sa * w + ca * bend];
+        const p00 = P(-w0, y0, bend0), p01 = P(w0, y0, bend0), p10 = P(-w1, y1, bend1), p11 = P(w1, y1, bend1);
+        blade.push(...p00, ...p01, ...p10, ...p01, ...p11, ...p10);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(blade, 3));
+    const nrm = new Float32Array(blade.length);
+    for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, grassUniforms);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec2 uWind;\nuniform float uAmp;\nvarying float vTip;')
+        .replace('#include <project_vertex>', `
+          vec4 mvPosition = vec4( transformed, 1.0 );
+          #ifdef USE_INSTANCING
+            mvPosition = instanceMatrix * mvPosition;
+          #endif
+          float hh = clamp(position.y / 0.72, 0.0, 1.0);
+          vTip = hh;
+          float ph = uTime * 2.4 + mvPosition.x * 0.23 + mvPosition.z * 0.19;
+          float gust = 0.55 + 0.45 * sin(ph) + 0.25 * sin(ph * 2.7 + 1.3);
+          mvPosition.xz += uWind * gust * hh * hh * uAmp;
+          mvPosition.y -= length(uWind) * gust * hh * hh * uAmp * 0.25;
+          mvPosition = modelViewMatrix * mvPosition;
+          gl_Position = projectionMatrix * mvPosition;`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vTip;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.55, 1.08, vTip);')
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.15, 1.0, 0.1, 0.0)).xyz);'); // 草葉正反面都用朝上的法線，避免背面全黑
+    };
+    const COUNT = 52000;
+    const im = new THREE.InstancedMesh(geo, mat, COUNT);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
+    const c = new THREE.Color();
+    let k = 0, tries = 0;
+    while (k < COUNT && tries < COUNT * 3) {
+      tries++;
+      const x = (rand() * 2 - 1) * (MAP_HALF + 8), z = (rand() * 2 - 1) * (MAP_HALF + 8);
+      if (surfaceAt(x, z) !== 'grass') continue;
+      if (distToPolyline(x, z, STREAM).d < WATER_HALF_W + 0.8) continue;
+      if (Math.hypot(x - CAMP[0], z - CAMP[1]) < 7) continue;
+      p.set(x, heightAt(x, z) - 0.03, z);
+      q.setFromEuler(e.set(0, rand() * 6.283, 0));
+      const sc = 0.75 + rand() * 0.75; s.set(sc, sc * (0.8 + rand() * 0.6), sc);
+      im.setMatrixAt(k, m4.compose(p, q, s));
+      const n = noise2(x * 0.08, z * 0.08);
+      im.setColorAt(k, c.setHSL(0.19 + n * 0.06 - rand() * 0.04, 0.32 + rand() * 0.16, 0.3 + n * 0.1 + rand() * 0.08, THREE.SRGBColorSpace));
+      k++;
+    }
+    im.count = k;
+    im.receiveShadow = true;
+    im.frustumCulled = false;
+    scene.add(im);
+  }
+
+  // --- 石材（共用 PBR：castle_stone） ---
+  const stoneMat = new THREE.MeshStandardMaterial({
+    map: loadTex('castle_stone_diff.webp', true),
+    normalMap: loadTex('castle_stone_nor.webp', false),
+    roughnessMap: loadTex('castle_stone_rough.webp', false),
+    color: 0xb9b2a4, roughness: 1
+  });
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x2d2c2e, roughness: 0.82, metalness: 0.05, flatShading: true });
+
+  function pillar(x, z, h, broken = 0, r = 0.55) {
+    const g = new THREE.CylinderGeometry(r * 0.92, r, h, 8, Math.max(1, Math.round(h / 0.6)));
+    const pp = g.attributes.position;
+    for (let i = 0; i < pp.count; i++) {
+      const y = pp.getY(i);
+      if (broken && y > h / 2 - 0.01) pp.setY(i, y - broken * (0.5 + 0.5 * Math.sin(pp.getX(i) * 9 + pp.getZ(i) * 5)));
+      const ring = Math.round((y + h / 2) / 0.6);
+      const sc = 1 + ((ring % 2) ? 0.04 : -0.02);
+      pp.setX(i, pp.getX(i) * sc); pp.setZ(i, pp.getZ(i) * sc);
+    }
+    g.computeVertexNormals();
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * h / 2);
+    const m = new THREE.Mesh(g, stoneMat);
+    m.position.set(x, heightAt(x, z) + h / 2 - 0.15, z);
+    m.rotation.set((rand() - 0.5) * 0.06, rand() * 6, (rand() - 0.5) * 0.06);
+    m.castShadow = m.receiveShadow = true;
+    scene.add(m);
+    colliders.push({ x, z, r: r + 0.35 });
+    return m;
+  }
+  function block(x, y, z, sx, sy, sz, ry = 0, rz = 0) {
+    const g = new THREE.BoxGeometry(sx, sy, sz, 2, 1, 2);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(sx, sz) / 2, uv.getY(i) * sy / 2);
+    const m = new THREE.Mesh(g, stoneMat);
+    m.position.set(x, y, z); m.rotation.set(0, ry, rz);
+    m.castShadow = m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  }
+
+  // 北側半倒石拱門（終點）
+  {
+    const [gx, gz] = GOAL;
+    const base = heightAt(gx, gz);
+    pillar(gx - 3.2, gz, 6.2, 0, 0.75);
+    pillar(gx + 3.2, gz, 4.1, 1.2, 0.75);
+    const arch = new THREE.TorusGeometry(3.2, 0.55, 6, 10, Math.PI * 0.62);
+    const am = new THREE.Mesh(arch, stoneMat);
+    am.position.set(gx, base + 6.0, gz); am.rotation.z = Math.PI * 0.38;
+    am.castShadow = true; scene.add(am);
+    block(gx + 5.2, base + 0.35, gz + 2.0, 2.2, 0.7, 1.1, 0.4, 0.1);
+    block(gx + 4.2, base + 0.3, gz - 1.6, 1.6, 0.6, 1.0, 1.2, -0.08);
+  }
+  // 中央遺跡群（原作的石造遺跡意象：半倒石柱）
+  [[18, 30, 5.5, 0], [24, 33, 3.2, 1.0], [21, 38, 4.4, 0.6], [-22, -24, 4.8, 0.8], [-18, -30, 2.6, 0.9], [70, 6, 3.8, 0.7], [-84, 56, 4.2, 0.5]]
+    .forEach(([x, z, h, b]) => pillar(x, z, h, b));
+  block(22, heightAt(22, 35) + 0.3, 35, 3.6, 0.6, 1.0, 0.6, 0.05);
+  block(-20, heightAt(-20, -27) + 0.3, -27, 2.8, 0.55, 0.9, 1.9, 0.0);
+
+  // 三座舊路標石柱（原型目標）＋刻痕發光片
+  const markerObjs = MARKERS.map((mk) => {
+    const [x, z] = mk.pos;
+    const p = pillar(x, z, 3.6, 0.35, 0.62);
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0.85, depthWrite: false });
+    const glyph = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.3, 6), glowMat);
+    glyph.position.set(x, heightAt(x, z) + 2.2, z + 0.66);
+    scene.add(glyph);
+    const glyph2 = glyph.clone(); glyph2.position.z = z - 0.66; glyph2.rotation.y = Math.PI; scene.add(glyph2);
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 9, 6, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0.25, depthWrite: false }));
+    beacon.position.set(x, heightAt(x, z) + 7.5, z); scene.add(beacon);
+    return { ...mk, pillar: p, glowMat, beacon, done: false };
+  });
+
+  // --- 黑岩高點（落雷點） ---
+  const strikePoints = OUTCROPS.map((o) => {
+    const [x, z] = o.pos;
+    const g = new THREE.DodecahedronGeometry(3.2, 1);
+    const pp = g.attributes.position;
+    for (let i = 0; i < pp.count; i++) {
+      const vx = pp.getX(i), vy = pp.getY(i), vz = pp.getZ(i);
+      const k = 1 + 0.28 * noise2(vx * 0.9 + x, vz * 0.9 + vy);
+      pp.setXYZ(i, vx * k * 1.15, vy * k * 1.6, vz * k);
+    }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, rockMat);
+    const top = heightAt(x, z);
+    m.position.set(x, top + 2.6, z); m.rotation.y = rand() * 6;
+    m.castShadow = m.receiveShadow = true; scene.add(m);
+    for (let i = 0; i < 4; i++) {
+      const sg = new THREE.DodecahedronGeometry(0.8 + rand() * 0.9, 0);
+      const sm = new THREE.Mesh(sg, rockMat);
+      const a = rand() * 6.28, d = 3.8 + rand() * 2;
+      sm.position.set(x + Math.cos(a) * d, heightAt(x + Math.cos(a) * d, z + Math.sin(a) * d) + 0.3, z + Math.sin(a) * d);
+      sm.rotation.set(rand(), rand(), rand()); sm.castShadow = sm.receiveShadow = true; scene.add(sm);
+    }
+    colliders.push({ x, z, r: 4.2 });
+    return { x, z, y: top + 7.6 };
+  });
+
+  // --- 針葉林邊界（東側＝人狼森林方向；北側山腳） ---
+  {
+    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 2.4, 6); trunkGeo.translate(0, 1.2, 0);
+    const coneGeos = [0, 1, 2].map((i) => { const g = new THREE.ConeGeometry(1.9 - i * 0.45, 2.6, 7); g.translate(0, 2.6 + i * 1.45, 0); return g; });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x24402c, roughness: 0.95, flatShading: true });
+    const spots = [];
+    for (let i = 0; i < 260; i++) {
+      const side = rand();
+      let x, z;
+      if (side < 0.55) { x = 108 + rand() * 40; z = (rand() * 2 - 1) * 140; }          // 東：森林
+      else if (side < 0.8) { x = (rand() * 2 - 1) * 140; z = -118 - rand() * 30; }    // 北
+      else { x = -112 - rand() * 30; z = (rand() * 2 - 1) * 140; }                    // 西
+      if (Math.hypot(x - GOAL[0], z - GOAL[1]) < 14) continue;
+      if (distToPolyline(x, z, ROAD).d < 5 || distToPolyline(x, z, STREAM).d < 6) continue;
+      spots.push([x, z, 0.8 + rand() * 0.9]);
+    }
+    const tIm = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length);
+    const cIms = coneGeos.map((g) => new THREE.InstancedMesh(g, leafMat, spots.length));
+    const m4 = new THREE.Matrix4(), c = new THREE.Color();
+    spots.forEach(([x, z, s], i) => {
+      m4.compose(new THREE.Vector3(x, heightAt(x, z) - 0.1, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand() * 6, 0)), new THREE.Vector3(s, s * (0.9 + rand() * 0.4), s));
+      tIm.setMatrixAt(i, m4);
+      cIms.forEach((im) => { im.setMatrixAt(i, m4); im.setColorAt(i, c.setHSL(0.36 + rand() * 0.05, 0.3, 0.2 + rand() * 0.08, THREE.SRGBColorSpace)); });
+    });
+    [tIm, ...cIms].forEach((im) => { im.castShadow = true; im.receiveShadow = true; scene.add(im); });
+  }
+
+  // --- 遺跡哨營地：木柵、篝火、帳篷、風旗桿＋黑旗桿 ---
+  const camp = {};
+  {
+    const [cx, cz] = CAMP;
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x6a4b30, roughness: 0.95 });
+    const stakeGeo = new THREE.CylinderGeometry(0.12, 0.15, 2.2, 6); stakeGeo.translate(0, 1.1, 0);
+    const tip = new THREE.ConeGeometry(0.12, 0.3, 6); tip.translate(0, 2.35, 0);
+    const N = 56, stakes = new THREE.InstancedMesh(stakeGeo, woodMat, N), tips = new THREE.InstancedMesh(tip, woodMat, N);
+    let k = 0; const m4 = new THREE.Matrix4();
+    for (let i = 0; i < N; i++) {
+      const a = i / N * Math.PI * 2;
+      if (Math.sin(a) < -0.93 || Math.sin(a) > 0.95) continue; // 北、南兩側留出入口
+      const x = cx + Math.cos(a) * 10, z = cz + Math.sin(a) * 10;
+      m4.compose(new THREE.Vector3(x, heightAt(x, z) - 0.1, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - 0.5) * 0.1, 0, (rand() - 0.5) * 0.1)), new THREE.Vector3(1, 0.85 + rand() * 0.3, 1));
+      stakes.setMatrixAt(k, m4); tips.setMatrixAt(k, m4); k++;
+    }
+    stakes.count = tips.count = k;
+    [stakes, tips].forEach((m) => { m.castShadow = m.receiveShadow = true; scene.add(m); });
+
+    // 篝火
+    const fy = heightAt(cx + 2, cz + 1);
+    const logGeo = new THREE.CylinderGeometry(0.09, 0.11, 1.1, 6); logGeo.rotateZ(Math.PI / 2);
+    for (let i = 0; i < 5; i++) {
+      const l = new THREE.Mesh(logGeo, woodMat);
+      l.position.set(cx + 2, fy + 0.12, cz + 1); l.rotation.y = i / 5 * Math.PI * 2; l.rotation.z = 0.25;
+      l.castShadow = true; scene.add(l);
+    }
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+    const flames = [0, 1, 2].map((i) => {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.28 - i * 0.06, 0.9 + i * 0.2, 7, 1, true), flameMat);
+      f.position.set(cx + 2 + (i - 1) * 0.12, fy + 0.6, cz + 1 + (i % 2) * 0.1); scene.add(f); return f;
+    });
+    const fireLight = new THREE.PointLight(0xff9a4a, 14, 18, 2);
+    fireLight.position.set(cx + 2, fy + 1.2, cz + 1); scene.add(fireLight);
+    camp.fireLight = fireLight;
+    anim.push((t, ctx) => {
+      flames.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * 12 + i * 2) * 0.18; f.rotation.y = t * (1 + i); });
+      flameMat.opacity = ctx.stormAmt > 0.5 ? 0.35 : 0.9;
+      fireLight.intensity = (ctx.stormAmt > 0.5 ? 4 : 14) + Math.sin(t * 17) * 2;
+    });
+
+    // 帳篷（獵人營地的斜頂布棚）
+    const clothMat = new THREE.MeshStandardMaterial({ color: 0x7c6a4f, roughness: 0.95, side: THREE.DoubleSide });
+    [[-4, 3, 0.4], [3.5, -4, 2.2]].forEach(([dx, dz, ry]) => {
+      const tg2 = new THREE.BufferGeometry();
+      tg2.setAttribute('position', new THREE.Float32BufferAttribute([-1.4, 0, -1.2, 1.4, 0, -1.2, 0, 1.7, -1.2, -1.4, 0, 1.2, 1.4, 0, 1.2, 0, 1.7, 1.2], 3));
+      tg2.setIndex([0, 2, 3, 3, 2, 5, 1, 4, 2, 2, 4, 5]);
+      tg2.computeVertexNormals();
+      const tent = new THREE.Mesh(tg2, clothMat);
+      tent.position.set(cx + dx, heightAt(cx + dx, cz + dz) - 0.05, cz + dz); tent.rotation.y = ry;
+      tent.castShadow = tent.receiveShadow = true; scene.add(tent);
+      colliders.push({ x: cx + dx, z: cz + dz, r: 1.5 });
+    });
+
+    // 鐵製風向旗桿＋黑旗桿
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.4, metalness: 0.85 });
+    const mkPole = (dx, dz, h) => {
+      const x = cx + dx, z = cz + dz, y = heightAt(x, z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, h, 8), ironMat);
+      pole.position.set(x, y + h / 2, z); pole.castShadow = true; scene.add(pole);
+      const cap = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), ironMat); cap.position.set(x, y + h + 0.1, z); scene.add(cap);
+      colliders.push({ x, z, r: 0.4 });
+      return { x, y, z, h };
+    };
+    const windPole = mkPole(-6.0, -6.5, 7.5);
+    const blackPole = mkPole(-8.0, -4.0, 6.0);
+    camp.windFlag = makeFlag(scene, windPole, 7.1, 0xc8a24a, 1.8, 1.0);
+    camp.blackFlag = makeFlag(scene, blackPole, 0.9, 0x111111, 1.5, 0.95);
+    camp.blackFlagPole = blackPole;
+    camp.blackFlagHoist = 0;
+  }
+
+  // --- 遠山 ---
+  {
+    const g = new THREE.CylinderGeometry(420, 460, 90, 64, 3, true);
+    const pp = g.attributes.position;
+    for (let i = 0; i < pp.count; i++) {
+      const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i);
+      if (y > 0) pp.setY(i, y - 40 + 40 * noise2(Math.atan2(z, x) * 4 + 10, 3) + (Math.atan2(z, x) < -1 && Math.atan2(z, x) > -2.2 ? 55 : 0));
+    }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x3b4350, roughness: 1, side: THREE.BackSide, flatShading: true }));
+    m.position.y = 20; scene.add(m);
+  }
+
+  // --- 雨（LineSegments，暴風雨時顯示，隨風傾斜） ---
+  const rain = {};
+  {
+    const N = 4200;
+    const arr = new Float32Array(N * 6);
+    const seeds = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { seeds[i * 3] = (rand() - 0.5) * 60; seeds[i * 3 + 1] = rand() * 30; seeds[i * 3 + 2] = (rand() - 0.5) * 60; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    const mat = new THREE.LineBasicMaterial({ color: 0xc8d4de, transparent: true, opacity: 0, depthWrite: false });
+    const lines = new THREE.LineSegments(g, mat);
+    lines.frustumCulled = false;
+    scene.add(lines);
+    Object.assign(rain, { N, arr, seeds, g, mat, lines });
+  }
+
+  // --- 落雷：預警白光柱 + 閃電折線 ---
+  const bolt = {};
+  {
+    const warnMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const warnDisc = new THREE.Mesh(new THREE.RingGeometry(0.3, 5, 32), warnMat); warnDisc.rotation.x = -Math.PI / 2; scene.add(warnDisc);
+    const warnBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.2, 40, 12, 1, true), warnMat.clone()); scene.add(warnBeam);
+    const boltGeo = new THREE.BufferGeometry();
+    boltGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24 * 3), 3));
+    const boltLine = new THREE.Line(boltGeo, new THREE.LineBasicMaterial({ color: 0xf2f6ff, transparent: true, opacity: 0 }));
+    boltLine.frustumCulled = false; scene.add(boltLine);
+    Object.assign(bolt, { warnMat, warnDisc, warnBeam, boltGeo, boltLine });
+  }
+
+  function update(t, ctx) {
+    grassUniforms.uTime.value = t;
+    waterUniforms.uTime.value = t;
+    const [fx, fz] = ctx.windFrom;              // 風的來向；草往下風（反方向）倒
+    const amp = (0.16 + 0.05 * ctx.windSpeed / 9) * (1 + ctx.stormAmt * 1.6);
+    grassUniforms.uWind.value.set(-fx, -fz);
+    grassUniforms.uAmp.value = amp;
+    anim.forEach((fn) => fn(t, ctx));
+    updateFlag(camp.windFlag, t, ctx, 1);
+    // 黑旗：預警／暴風雨時升起
+    const want = ctx.stormPhase === 'clear' ? 0 : 1;
+    camp.blackFlagHoist += (want - camp.blackFlagHoist) * Math.min(1, ctx.dt * 0.8);
+    camp.blackFlag.anchorY = camp.blackFlagPole.y + 0.9 + camp.blackFlagHoist * (camp.blackFlagPole.h - 1.9);
+    updateFlag(camp.blackFlag, t, ctx, 1);
+    markerObjs.forEach((m, i) => {
+      m.glowMat.opacity = m.done ? 0.12 : 0.6 + 0.35 * Math.sin(t * 3 + i);
+      m.glowMat.color.set(m.done ? 0x557788 : 0x9fe6ff);
+      m.beacon.visible = !m.done;
+    });
+    // 雨
+    rain.mat.opacity = 0.55 * ctx.stormAmt;
+    rain.lines.visible = ctx.stormAmt > 0.01;
+    if (rain.lines.visible) {
+      const { N, arr, seeds } = rain;
+      const cx = ctx.camPos.x, cy = ctx.camPos.y, cz = ctx.camPos.z;
+      const slant = 0.35 + 0.25 * ctx.windSpeed / 9;
+      for (let i = 0; i < N; i++) {
+        const fall = (seeds[i * 3 + 1] - t * 24) % 30;
+        const y = cy - 8 + ((fall + 30) % 30);
+        const x = cx + seeds[i * 3] - fx * slant * (y - cy), z = cz + seeds[i * 3 + 2] - fz * slant * (y - cy);
+        arr[i * 6] = x; arr[i * 6 + 1] = y; arr[i * 6 + 2] = z;
+        arr[i * 6 + 3] = x - fx * 0.5 * slant; arr[i * 6 + 4] = y - 0.75; arr[i * 6 + 5] = z - fz * 0.5 * slant;
+      }
+      rain.g.attributes.position.needsUpdate = true;
+    }
+  }
+
+  function showStrikeWarning(x, z, k) {
+    const y = heightAt(x, z);
+    bolt.warnDisc.position.set(x, y + 0.08, z);
+    bolt.warnBeam.position.set(x, y + 20, z);
+    const o = k > 0 ? 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(k * 30)) : 0;
+    bolt.warnMat.opacity = o;
+    bolt.warnBeam.material.opacity = o * 0.35;
+  }
+  function showBolt(x, z, amt) {
+    const p = bolt.boltGeo.attributes.position;
+    const y0 = heightAt(x, z);
+    let bx = x, bz = z;
+    for (let i = 0; i < 24; i++) {
+      const y = y0 + (1 - i / 23) * 70;
+      p.setXYZ(23 - i, bx, y, bz);
+      bx = x + (Math.random() - 0.5) * 4 * (1 - i / 23); bz = z + (Math.random() - 0.5) * 4 * (1 - i / 23);
+    }
+    p.setXYZ(0, x, y0 + 70, z); p.setXYZ(23, x, y0, z);
+    p.needsUpdate = true;
+    bolt.boltLine.material.opacity = amt;
+  }
+
+  return { terrain, colliders, markers: markerObjs, strikePoints, camp, update, showStrikeWarning, showBolt, stoneMat };
+}
+
+// ---------- 旗面（每幀更新頂點：旗面指向下風） ----------
+function makeFlag(scene, pole, anchorY, color, w, h) {
+  const g = new THREE.PlaneGeometry(w, h, 14, 6);
+  g.translate(w / 2, -h / 2, 0);
+  const base = g.attributes.position.array.slice();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide }));
+  m.castShadow = true;
+  m.position.set(pole.x, pole.y + anchorY, pole.z);
+  scene.add(m);
+  return { mesh: m, base, w, pole, anchorY: pole.y + anchorY };
+}
+function updateFlag(flag, t, ctx) {
+  const { mesh, base, w } = flag;
+  const [fx, fz] = ctx.windFrom;
+  // 旗面沿下風方向伸展：旋轉 Y 讓 +X 指向下風（-windFrom）。
+  mesh.rotation.y = Math.atan2(fz, -fx);
+  mesh.position.y = flag.anchorY;
+  const p = mesh.geometry.attributes.position;
+  const amp = 0.12 + 0.1 * ctx.windSpeed / 9 + ctx.stormAmt * 0.18;
+  for (let i = 0; i < p.count; i++) {
+    const x = base[i * 3], y = base[i * 3 + 1];
+    const k = x / w;
+    p.setXYZ(i, x * (1 - 0.04 * k), y - k * k * 0.12 * (1 - ctx.windSpeed / 12), Math.sin(x * 3.2 - t * (6 + ctx.windSpeed)) * amp * k + Math.sin(y * 4 + t * 4) * 0.03 * k);
+  }
+  p.needsUpdate = true;
+  mesh.geometry.computeVertexNormals();
+}
+
+// ---------- 小工具 ----------
+function mulberry(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function hash2(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
+export function noise2(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz), b = hash2(ix + 1, iz), c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+  return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+}
