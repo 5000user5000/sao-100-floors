@@ -87,7 +87,7 @@ function enhanceNativePbrMaterial(mat, role) {
 }
 
 /**
- * Converts an unrigged A-pose humanoid model into a clean 9-bone GPU SkinnedMesh
+ * Converts an unrigged A-pose humanoid model into a clean 11-bone GPU SkinnedMesh
  * in canonical meter coordinates (feet at y = 0, centered x/z = 0, height = H).
  *
  * Bone indices:
@@ -98,8 +98,10 @@ function enhanceNativePbrMaterial(mat, role) {
  *   4: leftForeArm   (+ex, ey, 0)
  *   5: rightArm      (-sx, sy, 0)
  *   6: rightForeArm  (-ex, ey, 0)
- *   7: leftLeg       (+lx, 0.48*H, 0)
- *   8: rightLeg      (-lx, 0.48*H, 0)
+ *   7: leftUpperLeg  (+lx, 0.48*H, 0)
+ *   8: leftLowerLeg  (+lx, 0.26*H, 0)  [Knee joint!]
+ *   9: rightUpperLeg (-lx, 0.48*H, 0)
+ *  10: rightLowerLeg (-lx, 0.26*H, 0)  [Knee joint!]
  *   + rightHand (non-weighted socket child of rightForeArm)
  *   + backSocket (child of spine for snug back-slung scabbard!)
  */
@@ -114,22 +116,24 @@ function buildAutoSkinnedHumanoid(model, box, size, center, H, role) {
     new THREE.Vector3(s, s, s)
   );
 
-  // Build 9-bone anatomical skeleton in canonical meters
+  // Build 11-bone anatomical skeleton (including real knee joints!) in canonical meters
   const sx = cfg.armLineBase * H;
   const sy = cfg.shoulderY * H;
   const ex = (cfg.armLineBase + 0.068) * H;
   const ey = (cfg.shoulderY - 0.145) * H;
   const lx = 0.068 * H;
 
-  const hips = new THREE.Bone();         hips.name = 'Hips';         hips.position.set(0, 0.50 * H, 0);
-  const spine = new THREE.Bone();        spine.name = 'Spine';       spine.position.set(0, 0.14 * H, 0);
-  const head = new THREE.Bone();         head.name = 'Head';         head.position.set(0, 0.19 * H, 0);
-  const leftArm = new THREE.Bone();      leftArm.name = 'LeftArm';   leftArm.position.set(sx, sy - 0.64 * H, 0);
-  const leftForeArm = new THREE.Bone();  leftForeArm.name = 'LeftForeArm'; leftForeArm.position.set(ex - sx, ey - sy, 0);
-  const rightArm = new THREE.Bone();     rightArm.name = 'RightArm'; rightArm.position.set(-sx, sy - 0.64 * H, 0);
-  const rightForeArm = new THREE.Bone(); rightForeArm.name = 'RightForeArm'; rightForeArm.position.set(-(ex - sx), ey - sy, 0);
-  const leftLeg = new THREE.Bone();      leftLeg.name = 'LeftLeg';   leftLeg.position.set(lx, -0.02 * H, 0);
-  const rightLeg = new THREE.Bone();     rightLeg.name = 'RightLeg'; rightLeg.position.set(-lx, -0.02 * H, 0);
+  const hips = new THREE.Bone();          hips.name = 'Hips';          hips.position.set(0, 0.50 * H, 0);
+  const spine = new THREE.Bone();         spine.name = 'Spine';        spine.position.set(0, 0.14 * H, 0);
+  const head = new THREE.Bone();          head.name = 'Head';          head.position.set(0, 0.19 * H, 0);
+  const leftArm = new THREE.Bone();       leftArm.name = 'LeftArm';    leftArm.position.set(sx, sy - 0.64 * H, 0);
+  const leftForeArm = new THREE.Bone();   leftForeArm.name = 'LeftForeArm'; leftForeArm.position.set(ex - sx, ey - sy, 0);
+  const rightArm = new THREE.Bone();      rightArm.name = 'RightArm';  rightArm.position.set(-sx, sy - 0.64 * H, 0);
+  const rightForeArm = new THREE.Bone();  rightForeArm.name = 'RightForeArm'; rightForeArm.position.set(-(ex - sx), ey - sy, 0);
+  const leftUpperLeg = new THREE.Bone();  leftUpperLeg.name = 'LeftUpperLeg';  leftUpperLeg.position.set(lx, -0.02 * H, 0);
+  const leftLowerLeg = new THREE.Bone();  leftLowerLeg.name = 'LeftLowerLeg';  leftLowerLeg.position.set(0, -0.22 * H, 0);
+  const rightUpperLeg = new THREE.Bone(); rightUpperLeg.name = 'RightUpperLeg'; rightUpperLeg.position.set(-lx, -0.02 * H, 0);
+  const rightLowerLeg = new THREE.Bone(); rightLowerLeg.name = 'RightLowerLeg'; rightLowerLeg.position.set(0, -0.22 * H, 0);
 
   // Non-weighted attachment sockets that move 100% natively with Spine / RightHand!
   const rightHandSocket = new THREE.Group();
@@ -142,12 +146,18 @@ function buildAutoSkinnedHumanoid(model, box, size, center, H, role) {
   backSocket.position.set(0, 0.04 * H, -0.075 * H);
   spine.add(backSocket);
 
-  hips.add(spine, leftLeg, rightLeg);
+  hips.add(spine, leftUpperLeg, rightUpperLeg);
   spine.add(head, leftArm, rightArm);
   leftArm.add(leftForeArm);
   rightArm.add(rightForeArm);
+  leftUpperLeg.add(leftLowerLeg);
+  rightUpperLeg.add(rightLowerLeg);
 
-  const bones = [hips, spine, head, leftArm, leftForeArm, rightArm, rightForeArm, leftLeg, rightLeg];
+  const bones = [
+    hips, spine, head,
+    leftArm, leftForeArm, rightArm, rightForeArm,
+    leftUpperLeg, leftLowerLeg, rightUpperLeg, rightLowerLeg
+  ];
   const rootGroup = new THREE.Group();
   rootGroup.add(hips);
   rootGroup.updateMatrixWorld(true);
@@ -232,15 +242,26 @@ function buildAutoSkinnedHumanoid(model, box, size, center, H, role) {
         b1 = 1; w1 = spineW;
         b2 = 2; w2 = headW;
       } else {
-        // Lower body: smooth Hips -> LeftLeg / RightLeg split (clean even on Kirito's split coat!)
-        const legDepth = smoothstep(0.49, 0.37, yn);
-        const leftRatio = smoothstep(-0.025 * H, 0.025 * H, x);
+        // Lower body: smooth Hips -> UpperLeg -> LowerLeg (Knee) split!
+        // Preserves coat silhouette near pelvis while giving authentic knee bend on thighs & shins.
+        const legDepth = smoothstep(0.49, 0.36, yn);
+        const kneeBlend = smoothstep(0.30, 0.20, yn);
+        const leftRatio = smoothstep(-0.028 * H, 0.028 * H, x);
+        const wH = 1.0 - legDepth;
         const wL = legDepth * leftRatio;
         const wR = legDepth * (1.0 - leftRatio);
-        const wH = 1.0 - legDepth;
-        b0 = 0; w0 = wH;
-        b1 = 7; w1 = wL;
-        b2 = 8; w2 = wR;
+
+        if (wL >= wR) {
+          b0 = 0;  w0 = wH;
+          b1 = 7;  w1 = wL * (1.0 - kneeBlend); // LeftUpperLeg
+          b2 = 8;  w2 = wL * kneeBlend;         // LeftLowerLeg (Knee)
+          b3 = 9;  w3 = wR;                     // Subtle center coat bridge to RightUpperLeg
+        } else {
+          b0 = 0;  w0 = wH;
+          b1 = 9;  w1 = wR * (1.0 - kneeBlend); // RightUpperLeg
+          b2 = 10; w2 = wR * kneeBlend;         // RightLowerLeg (Knee)
+          b3 = 7;  w3 = wL;                     // Subtle center coat bridge to LeftUpperLeg
+        }
       }
 
       const sum = w0 + w1 + w2 + w3 || 1.0;
@@ -278,50 +299,79 @@ function buildAutoSkinnedHumanoid(model, box, size, center, H, role) {
     rootGroup.add(skMesh);
   }
 
-  // Natural rest-pose & animation controller usable by BOTH Town World and Boss Arena!
+  // Natural rest-pose & biomechanical human gait controller usable by BOTH Town World and Boss Arena!
   const baseHipsY = 0.50 * H;
   const relaxZ = cfg.relaxZ;
 
   function updatePose({
-    speed = 0,        // 0 = idle, ~0.55 = walk, 1.0 = sprint
-    walkPhase = 0,    // advancing gait phase in radians
+    speed = 0,        // 0 = idle, ~0.55 = jog/walk, 1.0 = sprint
+    walkPhase = 0,    // advancing foot-locked gait phase in radians
     time = 0,         // elapsed seconds for breathing / idle micro-motion
     combatReady = false, // true in Boss Arena (raises right arm slightly to hold sword forward!)
     attackType = 'none', // 'none' | 'attack' | 'skill' | 'parry' | 'dodge'
-    attackProg = 0    // 0..1 progress of current combat swing
+    attackProg = 0,   // 0..1 progress of current combat swing
+    turnBank = 0      // subtle -1..+1 banking lean when curving left/right
   } = {}) {
     const moveBlend = Math.max(0, Math.min(1, speed));
-    const stride = Math.sin(walkPhase) * moveBlend;
-    const strideCos = Math.cos(walkPhase) * moveBlend;
-    const bounce = Math.abs(Math.sin(walkPhase)) * 0.032 * H * moveBlend;
-    const breath = Math.sin(time * 2.3) * 0.008;
+    const runBlend = smoothstep(0.48, 0.95, moveBlend);
+    const phi = walkPhase;
+    const sL = Math.sin(phi);
+    const sR = -sL;
+    const cL = Math.cos(phi);
+    const cR = -cL;
+    const breath = Math.sin(time * 2.1) * 0.008;
 
-    // 1. Hips vertical bounce & subtle sway
-    hips.position.y = baseHipsY + bounce;
-    hips.rotation.y = stride * 0.075;
-    hips.rotation.z = -stride * 0.028;
+    // 1. Hips: true human double-bounce gravity (HIGHEST at mid-stance cos(2*phi)=+1, LOWEST at wide stride -1!)
+    //    + subtle lateral weight transfer over the supporting foot + natural pelvic yaw
+    const gravityBounce = (Math.cos(2.0 * phi) * (0.018 + 0.012 * runBlend) - (0.012 + 0.020 * runBlend)) * H * moveBlend;
+    hips.position.y = baseHipsY + gravityBounce;
+    hips.position.x = -sL * 0.012 * H * moveBlend;
+    hips.rotation.y = -sL * (0.075 + 0.035 * runBlend) * moveBlend;
+    hips.rotation.z = sL * 0.018 * moveBlend - turnBank * 0.07 * moveBlend;
 
-    // 2. Spine forward sprint lean, breathing & counter-twist
-    spine.rotation.x = 0.03 + moveBlend * 0.13 + breath;
-    spine.rotation.y = -stride * 0.10;
-    spine.rotation.z = 0;
+    // 2. Spine: natural athletic forward lean + contralateral counter-twist against hips + turn banking
+    spine.rotation.x = 0.025 + moveBlend * (0.07 + 0.12 * runBlend) + breath;
+    spine.rotation.y = sL * (0.10 + 0.05 * runBlend) * moveBlend;
+    spine.rotation.z = -turnBank * 0.06 * moveBlend;
 
-    // 3. Head stays level & looks naturally alive
-    head.rotation.x = -spine.rotation.x * 0.65 + Math.sin(time * 1.4) * 0.025;
-    head.rotation.y = Math.sin(time * 0.75) * 0.06 * (1.0 - moveBlend);
+    // 3. Head stays horizon-stabilized & gently alive
+    head.rotation.x = -spine.rotation.x * 0.72 + Math.sin(time * 1.35) * 0.02;
+    head.rotation.y = -spine.rotation.y * 0.45 + Math.sin(time * 0.7) * 0.05 * (1.0 - moveBlend);
+    head.rotation.z = -hips.rotation.z * 0.6;
 
-    // 4. Legs stride smoothly forward & backward!
-    leftLeg.rotation.x = stride * 0.44;
-    rightLeg.rotation.x = -stride * 0.44;
+    // 4. Legs with REAL KNEE FLEXION!
+    //    Right-hand rule around +X on downward (-Y) limbs:
+    //      rotation.x < 0 => swings FORWARD (+Z)
+    //      rotation.x > 0 => swings/bends BACKWARD (-Z)  [Human knees ONLY bend >= 0!]
+    const hipSwingAmp = (0.42 + 0.30 * runBlend) * moveBlend;
+    const kneeLiftAmp = (0.62 + 0.56 * runBlend) * moveBlend;
 
-    // 5. Arms relax down from stiff A-pose (goodbye zombie arms!) & swing naturally opposite the legs!
-    leftArm.rotation.z = -relaxZ - Math.abs(stride) * 0.04;
-    leftArm.rotation.x = -stride * 0.42 + (combatReady ? -0.18 : 0.04);
+    // Gently draw wide A-pose stance legs inward for natural athletic footing
+    const stanceNarrow = 0.052;
+    leftUpperLeg.rotation.z = -stanceNarrow;
+    rightUpperLeg.rotation.z = stanceNarrow;
+
+    // Left thigh & knee
+    leftUpperLeg.rotation.x = -(sL * hipSwingAmp + 0.04 * moveBlend);
+    const leftSwingKnee = Math.max(0, Math.cos(phi - 0.38)) * kneeLiftAmp;
+    const leftImpactKnee = Math.max(0, Math.sin(phi - 0.48)) * 0.16 * moveBlend;
+    leftLowerLeg.rotation.x = leftSwingKnee + leftImpactKnee + 0.04 * moveBlend;
+
+    // Right thigh & knee (180 degrees out of phase)
+    rightUpperLeg.rotation.x = -(sR * hipSwingAmp + 0.04 * moveBlend);
+    const rightSwingKnee = Math.max(0, Math.cos(phi + Math.PI - 0.38)) * kneeLiftAmp;
+    const rightImpactKnee = Math.max(0, Math.sin(phi + Math.PI - 0.48)) * 0.16 * moveBlend;
+    rightLowerLeg.rotation.x = rightSwingKnee + rightImpactKnee + 0.04 * moveBlend;
+
+    // 5. Arms: relaxed out of A-pose & contralateral sagittal swing (Right arm forward when Left leg forward!)
+    const armSwingAmp = (0.34 + 0.34 * runBlend) * moveBlend;
+    leftArm.rotation.z = -relaxZ - 0.03 * moveBlend;
+    leftArm.rotation.x = sL * armSwingAmp + (combatReady ? -0.18 : 0.02);
     leftArm.rotation.y = 0;
-    leftForeArm.rotation.x = -(0.14 + moveBlend * 0.28 + Math.max(0, -strideCos) * 0.18);
-    leftForeArm.rotation.z = 0.06;
+    leftForeArm.rotation.x = -(0.14 + moveBlend * (0.22 + 0.36 * runBlend) + Math.max(0, -sL) * (0.22 + 0.24 * runBlend));
+    leftForeArm.rotation.z = 0.05;
 
-    // Right arm: natural swing in Town, or combat-ready / full-arm sword slash in Boss Arena!
+    // Right arm: natural contralateral swing in Town, or combat-ready / full-arm sword slash in Boss Arena!
     if (attackType === 'attack' || attackType === 'skill') {
       const p = Math.max(0, Math.min(1, attackProg));
       const swing = Math.sin(p * Math.PI);
@@ -342,16 +392,16 @@ function buildAutoSkinnedHumanoid(model, box, size, center, H, role) {
       rightForeArm.rotation.z = -0.22;
     } else if (combatReady) {
       rightArm.rotation.z = relaxZ * 0.72;
-      rightArm.rotation.x = -0.26 + stride * 0.24;
+      rightArm.rotation.x = -0.26 + sR * 0.20 * moveBlend;
       rightArm.rotation.y = 0.10;
       rightForeArm.rotation.x = -0.32;
       rightForeArm.rotation.z = -0.06;
     } else {
-      rightArm.rotation.z = relaxZ + Math.abs(stride) * 0.04;
-      rightArm.rotation.x = stride * 0.42 + 0.04;
+      rightArm.rotation.z = relaxZ + 0.03 * moveBlend;
+      rightArm.rotation.x = sR * armSwingAmp + 0.02;
       rightArm.rotation.y = 0;
-      rightForeArm.rotation.x = -(0.14 + moveBlend * 0.28 + Math.max(0, strideCos) * 0.18);
-      rightForeArm.rotation.z = -0.06;
+      rightForeArm.rotation.x = -(0.14 + moveBlend * (0.22 + 0.36 * runBlend) + Math.max(0, -sR) * (0.22 + 0.24 * runBlend));
+      rightForeArm.rotation.z = -0.05;
     }
   }
 
@@ -362,7 +412,12 @@ function buildAutoSkinnedHumanoid(model, box, size, center, H, role) {
     group: rootGroup,
     material: primaryMaterial,
     skeleton,
-    bones: { hips, spine, head, leftArm, leftForeArm, rightArm, rightForeArm, leftLeg, rightLeg },
+    bones: {
+      hips, spine, head,
+      leftArm, leftForeArm, rightArm, rightForeArm,
+      leftLeg: leftUpperLeg, rightLeg: rightUpperLeg,
+      leftUpperLeg, leftLowerLeg, rightUpperLeg, rightLowerLeg
+    },
     rightHandSocket,
     backSocket,
     updatePose
