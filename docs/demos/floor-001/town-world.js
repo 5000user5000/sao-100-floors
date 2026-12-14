@@ -15,7 +15,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { TownAudioEngine } from './town-audio.js?v=2';
-import { loadSmartGlb } from './glb-rig-loader.js?v=15';
+import { loadSmartGlb } from './glb-rig-loader.js?v=16';
+import { loadEnvGlb } from './env-model-loader.js?v=1';
 import { createAincradCinemaPipeline } from './aincrad-lighting.js?v=1';
 import {
   createTownPBRMaterials,
@@ -328,7 +329,10 @@ export class Floor001TownWorld {
     this._buildKayabaWarningAvatar();
     this._bindInputs();
     // Defer heavy .glb meshopt decode + CPU auto-skinning slightly so Frame 1 & LINK START respond instantly (<16ms)!
-    setTimeout(() => this._tryLoadPlayerGlb(), 180);
+    setTimeout(() => {
+      this._tryLoadPlayerGlb();
+      this._upgradeEnvironmentModels();
+    }, 180);
 
     this.setTimeOfDay('afternoon');
     this.clock = new THREE.Clock();
@@ -798,7 +802,8 @@ export class Floor001TownWorld {
       type: 'monument'
     });
 
-    // West & East Multi-Story Half-Timbered Tudor Medieval Streetscape!
+    // West & East Multi-Story Half-Timbered Tudor Medieval Streetscape! (Procedural Frame-1 fallback, upgraded to sculpted PBR .glb!)
+    this._procHousesGroup = new THREE.Group();
     const houses = [
       { x: -22.5, z: -15, rot: Math.PI / 2, w: 10.5, h: 10.4, d: 8.6, useSlate: false, hasAwning: true },
       { x: -23.0, z: -1.5, rot: Math.PI / 2, w: 11.2, h: 11.8, d: 9.0, useSlate: true, hasAwning: true },
@@ -814,9 +819,10 @@ export class Floor001TownWorld {
       const h = buildMedievalTownHouse(this.mats, cfg);
       h.position.set(cfg.x, 0, cfg.z);
       h.rotation.y = cfg.rot;
-      this.scene.add(h);
+      this._procHousesGroup.add(h);
       this.colliders.push({ x: cfg.x, z: cfg.z, r: Math.max(cfg.w, cfg.d) * 0.56 });
     });
+    this.scene.add(this._procHousesGroup);
 
     // Ornate Wrought-Iron Plaza Streetlamps lining the Teleport Gate Square
     [
@@ -831,6 +837,7 @@ export class Floor001TownWorld {
     });
 
     // Carved Plaza Stone Benches & Flowering Shrub Planters framing the Teleport Square
+    this._procBenchesGroup = new THREE.Group();
     [
       [-11.8, -5.5, Math.PI / 2],
       [11.8, -5.5, -Math.PI / 2],
@@ -840,12 +847,13 @@ export class Floor001TownWorld {
       const prop = buildStonePlanterAndBench(this.mats);
       prop.position.set(bx, 0.04, bz);
       prop.rotation.y = rot;
-      this.scene.add(prop);
+      this._procBenchesGroup.add(prop);
     });
+    this.scene.add(this._procBenchesGroup);
 
-    // Blacksmith Wooden Armory Stall (East Plaza)
+    // Blacksmith Wooden Armory Stall (East Plaza — Frame-1 fallback upgraded to sculpted env_blacksmith_stall.glb!)
     const stall = new THREE.Group();
-    stall.position.set(13.2, 0.04, 4.8);
+    stall.position.set(13.8, 0.04, 4.8);
     stall.rotation.y = -Math.PI * 0.45;
     const counter = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.05, 1.35), this.mats.oakWoodMat);
     counter.position.y = 0.52;
@@ -864,12 +872,16 @@ export class Floor001TownWorld {
     canopy.rotation.x = 0.18;
     canopy.castShadow = true;
     stall.add(canopy);
+    this._procStall = stall;
     this.scene.add(stall);
-    this.colliders.push({ x: 13.2, z: 4.8, r: 2.0 });
+    this.colliders.push({ x: 13.8, z: 4.8, r: 2.3 });
+    // West Plaza Market Cart collider (matches env_market_cart.glb)
+    this.colliders.push({ x: -12.8, z: 6.0, r: 2.1 });
 
     // South Monumental Vaulted European Medieval Gatehouse leading out to Emerald Plains
     const gate = buildSouthGatehouse(this.mats);
     gate.position.set(0, 0, 26);
+    this._procGate = gate;
     this.scene.add(gate);
     [-8.6, 8.6].forEach(gx => {
       this.colliders.push({ x: gx, z: 26, r: 4.3 });
@@ -928,6 +940,10 @@ export class Floor001TownWorld {
   _buildCausticsFountain() {
     const fGroup = new THREE.Group();
     fGroup.position.set(0, 0, 12.2);
+    this.fountainGroup = fGroup;
+    const stoneGroup = new THREE.Group();
+    this._procFountainStone = stoneGroup;
+    fGroup.add(stoneGroup);
     // Use smooth carved travertine/marble (NOT coarse stretched castle bricks!) for the fountain sculpture
     const stone = this.mats.marbleDaisMat;
     const brass = this.mats.brassMat;
@@ -937,14 +953,14 @@ export class Floor001TownWorld {
     basinOuter.position.y = 0.36;
     basinOuter.castShadow = true;
     basinOuter.receiveShadow = true;
-    fGroup.add(basinOuter);
+    stoneGroup.add(basinOuter);
 
     const basinInner = new THREE.Mesh(
       new THREE.CylinderGeometry(3.52, 3.52, 0.68, 48, 1, true),
       new THREE.MeshStandardMaterial({ color: 0x3b4e54, roughness: 0.42, metalness: 0.08, side: THREE.BackSide })
     );
     basinInner.position.y = 0.34;
-    fGroup.add(basinInner);
+    stoneGroup.add(basinInner);
 
     // Sunken wet basin floor safely at y = 0.14 (far below water at y = 0.60 -> ZERO radial Z-fighting!)
     const basinFloor = new THREE.Mesh(
@@ -953,39 +969,39 @@ export class Floor001TownWorld {
     );
     basinFloor.rotation.x = -Math.PI / 2;
     basinFloor.position.y = 0.14;
-    fGroup.add(basinFloor);
+    stoneGroup.add(basinFloor);
 
     const outerRim = new THREE.Mesh(new THREE.TorusGeometry(3.72, 0.24, 14, 48), stone);
     outerRim.rotation.x = Math.PI / 2;
     outerRim.position.y = 0.72;
     outerRim.castShadow = true;
-    fGroup.add(outerRim);
+    stoneGroup.add(outerRim);
 
     // Stepped Fluted Pedestal + Carved Double-Tier Bowls + Sculpted Bronze Urn Finial (NO raw octahedron!)
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.18, 0.55, 24), stone);
     plinth.position.y = 0.38;
-    fGroup.add(plinth);
+    stoneGroup.add(plinth);
 
     const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.68, 2.3, 20), stone);
     pedestal.position.y = 1.65;
     pedestal.castShadow = true;
-    fGroup.add(pedestal);
+    stoneGroup.add(pedestal);
 
     const bowlUpper = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 0.42, 0.46, 32), stone);
     bowlUpper.position.y = 2.75;
     bowlUpper.castShadow = true;
-    fGroup.add(bowlUpper);
+    stoneGroup.add(bowlUpper);
     const bowlLip = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.09, 10, 36), stone);
     bowlLip.rotation.x = Math.PI / 2;
     bowlLip.position.y = 2.98;
-    fGroup.add(bowlLip);
+    stoneGroup.add(bowlLip);
 
     const urnNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 0.58, 16), brass);
     urnNeck.position.y = 3.24;
-    fGroup.add(urnNeck);
+    stoneGroup.add(urnNeck);
     const urnSpout = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), brass);
     urnSpout.position.y = 3.54;
-    fGroup.add(urnSpout);
+    stoneGroup.add(urnSpout);
 
     const waterMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -1038,6 +1054,7 @@ export class Floor001TownWorld {
     const waterMesh = new THREE.Mesh(new THREE.CircleGeometry(3.56, 48), waterMat);
     waterMesh.rotation.x = -Math.PI / 2;
     waterMesh.position.y = 0.60;
+    this.fountainWater = waterMesh;
     fGroup.add(waterMesh);
 
     // GPU Fountain Spray Droplets
@@ -1075,10 +1092,12 @@ export class Floor001TownWorld {
         }
       `
     });
-    fGroup.add(new THREE.Points(sprayGeo, sprayMat));
+    const sprayPoints = new THREE.Points(sprayGeo, sprayMat);
+    this.fountainSpray = sprayPoints;
+    fGroup.add(sprayPoints);
 
     this.scene.add(fGroup);
-    this.colliders.push({ x: 0, z: 12.2, r: 4.1 });
+    this.colliders.push({ x: 0, z: 12.2, r: 3.45 });
   }
 
   /* =========================================================
@@ -1300,9 +1319,10 @@ export class Floor001TownWorld {
       this.scene.add(rock);
     });
 
-    // Monumental Weathered Gothic Stone Labyrinth Citadel (z = 122)
+    // Monumental Weathered Gothic Stone Labyrinth Citadel (z = 122 — upgraded to sculpted env_labyrinth_tower.glb!)
     const citadel = buildLabyrinthCitadel(this.mats);
     citadel.position.set(0, 0, 122);
+    this._procCitadel = citadel;
     this.scene.add(citadel);
     this.colliders.push({ x: 0, z: 122, r: 13.5 });
 
@@ -1488,12 +1508,34 @@ export class Floor001TownWorld {
       {
         id: 'asuna',
         name: '細劍攻略夥伴・亞絲娜（Asuna）',
-        role: 'FRONTLINE PARTNER & ARMORY',
-        x: 10.6, z: 5.2, yaw: -1.45,
+        role: 'FRONTLINE PARTNER',
+        x: 10.0, z: 6.2, yaw: -1.45,
         coat: 0x7d232e, trim: 0xe6decb, weapon: 'rapier', hair: 0xc26e79,
         cursorMat: greenCursor,
-        prompt: 'E · 與亞絲娜對話並於鍛造攤切換武器',
-        dialog: '「準備好攻略第 1 層迷宮了嗎？情報販子阿爾戈剛傳來警告：守層 Boss『狗頭人領主・伊爾方』在最後一條血條（25%）會拋棄骨斧圓盾、拔出封測版從未見過的雙手野太刀！你可以在這裡挑選順手的冷兵器，戰鬥中按 Q 鍵呼叫我 Switch! 換手承接仇恨。」',
+        prompt: 'E · 與亞絲娜對話（攻略整備＆切換武器）',
+        dialog: '「準備好攻略第 1 層迷宮了嗎？剛才西側市集的情報販子阿爾戈傳來緊急情報：守層 Boss『狗頭人領主・伊爾方』在最後一條血條（25%）會拋棄骨斧圓盾、拔出封測版從未見過的雙手野太刀！你可以在鐵匠攤挑選順手的武器，進 Boss 房後按 Q 鍵呼叫我 Switch! 換手承接仇恨。」',
+        isBlacksmith: true
+      },
+      {
+        id: 'argo',
+        name: '情報販「老鼠」阿爾戈（Argo）',
+        role: 'INFORMATION BROKER // FREE F001 GUIDE',
+        x: -10.0, z: 6.2, yaw: 1.48,
+        coat: 0x5c4732, trim: 0xd8b878, weapon: 'sword', hair: 0x8a5b32,
+        cursorMat: goldCursor,
+        prompt: 'E · 向情報販阿爾戈打聽第 1 層 Boss 情報',
+        dialog: '「唷，桐仔！歡迎來到正式開服的起點之鎮～第 1 層免費攻略手冊剛印好，這次算我免費送你一條保命情報：『狗頭人領主・伊爾方』在血條跌破 25% 時會徹底捨棄骨斧圓盾，改拔高傷害連段野太刀！順帶一提，東側的鐵匠大叔剛開張，出發穿越翡翠草原前記得去挑把稱手的兵刃喔。」',
+        isBlacksmith: false
+      },
+      {
+        id: 'blacksmith',
+        name: '起點之鎮・鍛造鐵匠大叔（Blacksmith）',
+        role: 'TOWN OF BEGINNINGS ARMORY',
+        x: 11.4, z: 3.1, yaw: -1.85,
+        coat: 0x3b2c22, trim: 0xc29356, weapon: 'sword', hair: 0x2e231c,
+        cursorMat: goldCursor,
+        prompt: 'E · 在鍛造鐵匠攤挑選＆更換武器',
+        dialog: '「歡迎光臨起點之鎮鍛造攤！外頭翡翠草原上的狂暴野豬和迷宮裡的狗頭人可不會手下留情。爐火剛旺、鐵砧剛開，新手單手直劍、高敏捷精鋼細劍、或者弧光單手曲刀——儘管在下面挑一把趁手的傢伙帶上陣吧！」',
         isBlacksmith: true
       }
     ];
@@ -1634,29 +1676,201 @@ export class Floor001TownWorld {
       }
     }
 
-    // 2. Mount unique Asuna 360° PBR model at East Armory Stall (NEVER duplicate Kirito or Asuna as multiple NPCs!)
+    // 2. Mount unique 360° PBR 11-bone auto-rigged NPCs (Asuna, Argo the Rat, Town Blacksmith!)
     if (!this._townNpcsUpgraded) {
       this._townNpcsUpgraded = true;
-      const aRes = await loadSmartGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' });
+      const [aRes, argoRes, smithRes] = await Promise.all([
+        loadSmartGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' }),
+        loadSmartGlb('npc_argo.glb', { targetHeight: 1.58, role: 'npc_argo' }),
+        loadSmartGlb('npc_blacksmith.glb', { targetHeight: 1.78, role: 'npc_blacksmith' })
+      ]);
       if (aRes && this.npcRigs && this.npcRigs.asuna) {
         this.npcRigs.asuna.body.visible = false;
         this.npcRigs.asuna.root.add(aRes.group);
         this.allyNpcGlbRig = aRes;
       }
-      // Display real sculpted Straight Sword & Rapier gleaming on the Blacksmith Stall counter!
-      const swDisplay = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.25, role: 'weapon_sword' });
-      if (swDisplay) {
-        swDisplay.group.position.set(12.6, 1.15, 4.3);
-        swDisplay.group.rotation.set(Math.PI * 0.48, 0.4, 0.2);
-        this.scene.add(swDisplay.group);
+      if (argoRes && this.npcRigs && this.npcRigs.argo) {
+        this.npcRigs.argo.body.visible = false;
+        this.npcRigs.argo.root.add(argoRes.group);
+        this.argoGlbRig = argoRes;
       }
-      const rpDisplay = await loadSmartGlb('weapon_rapier.glb', { targetHeight: 1.28, role: 'weapon_rapier' });
-      if (rpDisplay) {
-        rpDisplay.group.position.set(13.1, 1.15, 5.2);
-        rpDisplay.group.rotation.set(Math.PI * 0.48, 0.6, -0.15);
-        this.scene.add(rpDisplay.group);
+      if (smithRes && this.npcRigs && this.npcRigs.blacksmith) {
+        this.npcRigs.blacksmith.body.visible = false;
+        this.npcRigs.blacksmith.root.add(smithRes.group);
+        this.blacksmithGlbRig = smithRes;
       }
     }
+  }
+
+  /* =========================================================
+   * 10. ASYNC UPGRADE: 11 SCULPTED PBR ARCHITECTURAL & MARKET .GLBs
+   *     (Single-download cached, world-space weathered, zero Frame-1 stall!)
+   * ========================================================= */
+  async _upgradeEnvironmentModels() {
+    if (this._envModelsUpgraded) return;
+    this._envModelsUpgraded = true;
+    this._brazierLights = [];
+
+    // 1. Baroque Three-Tier Griffin Fountain (keeps live GLSL Caustics water + GPU spray droplets!)
+    loadEnvGlb('env_fountain.glb', { targetHeight: 5.1, sinkY: 0.05, preset: 'marble' }).then((res) => {
+      if (!res || !this.fountainGroup) return;
+      if (this._procFountainStone) this._procFountainStone.visible = false;
+      this.fountainGroup.add(res.group);
+      if (this.fountainWater) {
+        this.fountainWater.scale.setScalar(0.60);
+        this.fountainWater.position.y = 0.66;
+      }
+      if (this.fountainSpray) {
+        this.fountainSpray.position.y = 1.45;
+        this.fountainSpray.scale.set(0.75, 0.92, 0.75);
+      }
+    });
+
+    // 2. Sculpted Twin-Tower Red-Roof South Gatehouse (wide open central vaulted arch to Emerald Plains!)
+    loadEnvGlb('env_south_gatehouse.glb', { targetHeight: 16.2, sinkY: 0.06, preset: 'stone' }).then((res) => {
+      if (!res) return;
+      if (this._procGate) this._procGate.visible = false;
+      res.group.position.set(0, 0, 26.2);
+      this.scene.add(res.group);
+    });
+
+    // 3. Sculpted Gothic Black Iron Palace crowning directly behind the Walkable Monument of Life Hall!
+    //    (Zero interior clipping: half-depth 26.85m -> front edge at z=-72.65, safely behind z=-71.5 north wall while spires soar to y=56m!)
+    loadEnvGlb('env_black_iron_palace.glb', { targetHeight: 56.0, sinkY: 0.35, preset: 'iron' }).then((res) => {
+      if (!res) return;
+      res.group.position.set(0, 0, -99.5);
+      this.scene.add(res.group);
+    });
+
+    // 4. Town of Beginnings Medieval Stone Clocktower anchoring the North-East Skyline!
+    loadEnvGlb('env_clocktower.glb', { targetHeight: 28.5, sinkY: 0.08, preset: 'stone' }).then((res) => {
+      if (!res) return;
+      res.group.position.set(23.5, 0, -24.8);
+      res.group.rotation.y = -Math.PI * 0.24;
+      this.scene.add(res.group);
+    });
+
+    // 5. Distant Gothic Multi-Tier Labyrinth Tower (z = 122) looming over the Emerald Plains!
+    loadEnvGlb('env_labyrinth_tower.glb', { targetHeight: 62.0, sinkY: 0.4, preset: 'stone' }).then((res) => {
+      if (!res) return;
+      if (this._procCitadel) this._procCitadel.visible = false;
+      res.group.position.set(0, 0, 122);
+      this.scene.add(res.group);
+    });
+
+    // 6. Seamless Half-Timbered Tudor Streetscape (Red-Tile Shop A + Blue-Slate 3-Story Tavern B)
+    Promise.all([
+      loadEnvGlb('env_tudor_shop_red.glb', { targetHeight: 11.8, sinkY: 0.06, preset: 'stone' }),
+      loadEnvGlb('env_tudor_tavern_blue.glb', { targetHeight: 13.6, sinkY: 0.06, preset: 'stone' })
+    ]).then(async ([shopTpl, tavernTpl]) => {
+      if (!shopTpl && !tavernTpl) return;
+      const placements = [
+        // West Row (facing East into Teleport Gate Square)
+        { kind: 'tavern', x: -22.8, z: -17.8, rot: Math.PI / 2, scale: 1.02 },
+        { kind: 'shop',   x: -22.2, z: -6.8,  rot: Math.PI / 2, scale: 1.00 },
+        { kind: 'tavern', x: -22.8, z: 4.5,   rot: Math.PI / 2, scale: 0.96 },
+        { kind: 'shop',   x: -22.2, z: 15.8,  rot: Math.PI / 2, scale: 1.04 },
+        // North-West Corner Anchor balancing North-East Clocktower
+        { kind: 'tavern', x: -23.0, z: -28.0, rot: Math.PI * 0.30, scale: 1.12 },
+        // East Row (facing West into Teleport Gate Square)
+        { kind: 'shop',   x: 22.2,  z: -14.8, rot: -Math.PI / 2, scale: 1.02 },
+        { kind: 'tavern', x: 22.8,  z: -3.5,  rot: -Math.PI / 2, scale: 1.00 },
+        { kind: 'shop',   x: 22.2,  z: 7.8,   rot: -Math.PI / 2, scale: 0.98 },
+        { kind: 'tavern', x: 22.8,  z: 18.2,  rot: -Math.PI / 2, scale: 0.96 }
+      ];
+      const instances = await Promise.all(placements.map((p) => {
+        const file = p.kind === 'tavern' ? 'env_tudor_tavern_blue.glb' : 'env_tudor_shop_red.glb';
+        const h = (p.kind === 'tavern' ? 13.6 : 11.8) * p.scale;
+        return loadEnvGlb(file, { targetHeight: h, sinkY: 0.06, preset: 'stone' }).then((inst) => ({ inst, p }));
+      }));
+      let spawned = 0;
+      for (const { inst, p } of instances) {
+        if (!inst) continue;
+        inst.group.position.set(p.x, 0, p.z);
+        inst.group.rotation.y = p.rot;
+        this.scene.add(inst.group);
+        spawned++;
+      }
+      if (spawned > 0 && this._procHousesGroup) this._procHousesGroup.visible = false;
+    });
+
+    // 7. East Plaza Blacksmith Armory Stall (replaces procedural box counter!)
+    loadEnvGlb('env_blacksmith_stall.glb', { targetWidth: 5.8, sinkY: 0.04, preset: 'prop' }).then((res) => {
+      if (!res) return;
+      if (this._procStall) this._procStall.visible = false;
+      res.group.position.set(14.0, 0.04, 4.8);
+      res.group.rotation.y = -Math.PI * 0.5;
+      this.scene.add(res.group);
+    });
+
+    // 8. West Plaza Striped Market Bread & Goods Cart beside Argo!
+    loadEnvGlb('env_market_cart.glb', { targetHeight: 3.1, sinkY: 0.04, preset: 'prop' }).then((res) => {
+      if (!res) return;
+      res.group.position.set(-12.8, 0.04, 6.0);
+      res.group.rotation.y = Math.PI * 0.36;
+      this.scene.add(res.group);
+    });
+
+    // 9. Four Sculpted Wrought-Iron Benches & Carved Stone Planters framing the Square!
+    const benchSpots = [
+      [-11.8, -5.5, Math.PI / 2],
+      [11.8, -5.5, -Math.PI / 2],
+      [-11.8, 12.2, Math.PI / 2],
+      [11.8, 12.2, -Math.PI / 2]
+    ];
+    Promise.all(
+      benchSpots.map(([bx, bz, rot]) =>
+        loadEnvGlb('env_bench_planter.glb', { targetWidth: 3.7, sinkY: 0.04, preset: 'prop' }).then((res) => {
+          if (!res) return false;
+          res.group.position.set(bx, 0.04, bz);
+          res.group.rotation.y = rot;
+          this.scene.add(res.group);
+          return true;
+        })
+      )
+    ).then((okList) => {
+      if (okList.some(Boolean) && this._procBenchesGroup) {
+        this._procBenchesGroup.visible = false;
+      }
+    });
+
+    // 10. Four Sculpted Gothic Wrought-Iron Braziers crowned with live GLSL Volumetric Flames + Warm Lights!
+    const brazierSpots = [
+      { x: -7.2, y: 0.04, z: -22.0, hasLight: true },
+      { x:  7.2, y: 0.04, z: -22.0, hasLight: true },
+      { x: -7.6, y: 0.04, z:  18.8, hasLight: false },
+      { x:  7.6, y: 0.04, z:  18.8, hasLight: false }
+    ];
+    const emberMat = new THREE.MeshBasicMaterial({ color: 0xff6e1e });
+    brazierSpots.forEach((spot, idx) => {
+      loadEnvGlb('env_gothic_brazier.glb', { targetHeight: 2.45, sinkY: 0.05, preset: 'iron' }).then((res) => {
+        if (!res) return;
+        res.group.position.set(spot.x, spot.y, spot.z);
+        res.group.rotation.y = idx * 0.8;
+        // Mount glowing embers + animated 3-plane GLSL fire right inside the sculpted iron bowl!
+        const ember = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
+          emberMat
+        );
+        ember.position.set(0, 1.98, 0);
+        res.group.add(ember);
+        if (this.mats && this.mats.fireMat) {
+          [0, Math.PI / 3, (2 * Math.PI) / 3].forEach((rot) => {
+            const flame = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.55, 2, 6), this.mats.fireMat);
+            flame.position.set(0, 2.66, 0);
+            flame.rotation.y = rot;
+            res.group.add(flame);
+          });
+        }
+        if (spot.hasLight) {
+          const fl = new THREE.PointLight(0xff8e3a, 14, 22, 1.6);
+          fl.position.set(0, 2.95, 0);
+          res.group.add(fl);
+          this._brazierLights.push({ light: fl, phase: idx * 2.1 });
+        }
+        this.scene.add(res.group);
+      });
+    });
   }
 
   _initEpisode1ArrivalAtmosphere() {
@@ -2056,8 +2270,14 @@ export class Floor001TownWorld {
     if (this.argoGlbRig && this.argoGlbRig.updatePose) {
       this.argoGlbRig.updatePose({ speed: 0, time: t + 1.4, combatReady: false });
     }
-    if (this.scoutGlbRig && this.scoutGlbRig.updatePose) {
-      this.scoutGlbRig.updatePose({ speed: 0, time: t + 2.7, combatReady: false });
+    if (this.blacksmithGlbRig && this.blacksmithGlbRig.updatePose) {
+      this.blacksmithGlbRig.updatePose({ speed: 0, time: t + 2.7, combatReady: false });
+    }
+    if (this._brazierLights && this._brazierLights.length) {
+      const duskBoost = this.timeKey === 'dusk' ? 1.8 : (this.timeKey === 'warning' ? 1.5 : 1.0);
+      for (const bl of this._brazierLights) {
+        bl.light.intensity = (12.0 + Math.sin(t * 7.2 + bl.phase) * 2.2 + Math.cos(t * 13.1 + bl.phase) * 1.1) * duskBoost;
+      }
     }
 
     // Animate Episode 1 Launch-Day Fellow Player Blue Teleport Pillars

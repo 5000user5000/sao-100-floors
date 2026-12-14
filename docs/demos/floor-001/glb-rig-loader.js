@@ -42,6 +42,8 @@ export async function getEnabledModelSet() {
 const ROLE_TUNE = {
   player:         { envMap: 1.25, normalScale: 1.05, isWeapon: false, autoRig: true,  armLineBase: 0.100, armSlope: 0.21, relaxZ: 0.44, shoulderY: 0.77 },
   ally:           { envMap: 1.28, normalScale: 1.05, isWeapon: false, autoRig: true,  armLineBase: 0.098, armSlope: 0.24, relaxZ: 0.48, shoulderY: 0.76 },
+  npc_argo:       { envMap: 1.18, normalScale: 1.05, isWeapon: false, autoRig: true,  armLineBase: 0.112, armSlope: 0.24, relaxZ: 0.40, shoulderY: 0.76 },
+  npc_blacksmith: { envMap: 1.15, normalScale: 1.08, isWeapon: false, autoRig: true,  armLineBase: 0.128, armSlope: 0.22, relaxZ: 0.34, shoulderY: 0.76 },
   boss:           { envMap: 1.18, normalScale: 1.15, isWeapon: false, autoRig: true,  armLineBase: 0.145, armSlope: 0.22, relaxZ: 0.20, shoulderY: 0.75, emissiveTint: 0xffcc55, emissiveIntensity: 4.6 },
   minion:         { envMap: 1.12, normalScale: 1.12, isWeapon: false, autoRig: true,  armLineBase: 0.140, armSlope: 0.22, relaxZ: 0.22, shoulderY: 0.75 },
   weapon_sword:   { envMap: 1.65, normalScale: 1.05, isWeapon: true,  autoRig: false },
