@@ -1,3 +1,4 @@
+import { createBudget } from './frame-budget.js?v=1';
 /**
  * SAO 100 Floors — Floor 001 Playable 3D Vertical Slice Engine (Cathedral PBR Edition)
  * Encounter: Illfang the Kobold Lord (Moonlit Gothic Labyrinth Boss Rotunda)
@@ -18,7 +19,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SaoAudioEngine } from './audio-engine.js';
+import { SaoAudioEngine } from './audio-engine.js?v=2';
 import { loadSmartGlb } from './glb-rig-loader.js?v=14';
 
 const WEAPONS = {
@@ -745,12 +746,12 @@ export class Floor001SliceGame {
     this._tryLoadCustomGlbs();
 
     this.clock = new THREE.Clock();
-    this._loop();
+    this._loop = this._loop.bind(this);
+    this._loop(performance.now());
   }
 
   _initRenderer() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -765,6 +766,10 @@ export class Floor001SliceGame {
     this.camera = new THREE.PerspectiveCamera(46, 1, 0.1, 120);
     this.camera.position.set(0, 5.8, 16.0);
     this.camLook = new THREE.Vector3(0, 2.0, -4);
+    this.desiredPos = new THREE.Vector3();
+    this.desiredLook = new THREE.Vector3();
+    this.camForward = new THREE.Vector3();
+    this.camRight = new THREE.Vector3();
 
     // Post-Processing Composer with Selective HDR UnrealBloom
     const initW = this.canvas.clientWidth || window.innerWidth;
@@ -779,15 +784,12 @@ export class Floor001SliceGame {
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
 
-    const onResize = () => {
-      const w = this.canvas.clientWidth || window.innerWidth;
-      const h = this.canvas.clientHeight || window.innerHeight;
-      this.renderer.setSize(w, h, false);
-      this.camera.aspect = w / h;
+    this.budget = createBudget(this.renderer, (w,h,ratio) => {
+      this.camera.aspect = w/h;
       this.camera.updateProjectionMatrix();
-      this.composer.setSize(w, h);
-    };
-    window.addEventListener('resize', onResize);
+      this.composer.setPixelRatio(ratio);
+      this.composer.setSize(w,h);
+    });
   }
 
   _buildArena() {
@@ -800,7 +802,7 @@ export class Floor001SliceGame {
     const moonKey = new THREE.DirectionalLight(0xd4e6ff, 1.65);
     moonKey.position.set(5, 24, 6);
     moonKey.castShadow = true;
-    moonKey.shadow.mapSize.set(2048, 2048);
+    moonKey.shadow.mapSize.setScalar(matchMedia("(pointer:coarse)").matches ? 1024 : 2048);
     moonKey.shadow.bias = -0.0004;
     moonKey.shadow.camera.near = 2;
     moonKey.shadow.camera.far = 60;
@@ -1438,23 +1440,33 @@ export class Floor001SliceGame {
 
   _bindInputs() {
     window.addEventListener('keydown', (e) => {
-      const code = e.code;
-      this.keys[code] = true;
-      if (this.state !== 'playing') return;
-      if (code === 'Space') { e.preventDefault(); this._queueAction('dodge'); }
-      if (code === 'KeyE') { this._queueAction('skill'); }
-      if (code === 'KeyQ') { this._triggerSwitch(); }
-      if (code === 'KeyF') { this._triggerHeal(); }
-      if (code === 'Tab') { e.preventDefault(); this.lockOn = !this.lockOn; this.hud.setLockOn(this.lockOn); }
+      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || this.state !== 'playing') return;
+      if (e.target.closest?.('button,a') && ['Space','Enter'].includes(e.code)) return;
+      if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+      this.keys[e.code] = true;
+      this.press(e.code);
     });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.state !== 'playing') return;
+      if (e.pointerType === 'touch') return;
       if (e.button === 0) this._queueAction('attack');
       if (e.button === 2) this._queueAction('parry');
     });
+  }
+
+  press(code) {
+    if (this.state !== 'playing') return;
+    const action = {Space:'dodge', KeyE:'skill', guard:'parry', strike:'attack'}[code];
+    if (action) this._queueAction(action);
+    if (code === 'KeyQ') this._triggerSwitch();
+    if (code === 'KeyF') this._triggerHeal();
+    if (code === 'Tab') {
+      this.lockOn = !this.lockOn;
+      this.hud.setLockOn(this.lockOn);
+    }
   }
 
   _queueAction(action) {
@@ -1715,18 +1727,18 @@ export class Floor001SliceGame {
 
     this._consumeBuffer();
 
-    let mx = 0, mz = 0;
+    let mx = this.stickX || 0, mz = -this.stickZ || 0;
     if (this.keys.KeyW || this.keys.ArrowUp) mz -= 1;
     if (this.keys.KeyS || this.keys.ArrowDown) mz += 1;
     if (this.keys.KeyA || this.keys.ArrowLeft) mx -= 1;
     if (this.keys.KeyD || this.keys.ArrowRight) mx += 1;
     const mag = Math.hypot(mx, mz);
 
-    const camFwd = new THREE.Vector3();
+    const camFwd = this.camForward;
     this.camera.getWorldDirection(camFwd);
     camFwd.y = 0;
     camFwd.normalize();
-    const camRight = new THREE.Vector3(-camFwd.z, 0, camFwd.x);
+    const camRight = this.camRight.set(-camFwd.z, 0, camFwd.x);
 
     if (p.action === 'idle') {
       if (mag > 0.01) {
@@ -2116,14 +2128,14 @@ export class Floor001SliceGame {
 
   _updateCamera(dt, t) {
     if (this.state === 'menu') {
-      const a = t * 0.14;
+      const a = this.still ? 0 : t * 0.14;
       // Low-angle cinematic orbit looking UP at the towering 4.55m Kobold Lord!
       this.camera.position.set(Math.sin(a) * 11.8, 2.35, Math.cos(a) * 11.8);
       this.camera.lookAt(0, 2.95, -6.2);
       return;
     }
 
-    let desiredPos, desiredLook;
+    const {desiredPos, desiredLook} = this;
     if (this.lockOn && this.boss.state !== 'dead') {
       const dx = this.boss.x - this.player.x;
       const dz = this.boss.z - this.player.z;
@@ -2131,21 +2143,21 @@ export class Floor001SliceGame {
       const nx = dx / dist, nz = dz / dist;
       // Souls-like heroic low-angle over-shoulder camera: looks UP past Kirito at towering 4.55m Illfang!
       const camBack = 5.3 + Math.min(2.4, dist * 0.11);
-      desiredPos = new THREE.Vector3(this.player.x - nx * camBack + nz * 1.15, 2.15, this.player.z - nz * camBack - nx * 1.15);
-      desiredLook = new THREE.Vector3(
+      desiredPos.set(this.player.x - nx * camBack + nz * 1.15, 2.15, this.player.z - nz * camBack - nx * 1.15);
+      desiredLook.set(
         this.player.x * 0.26 + this.boss.x * 0.74,
         2.68,
         this.player.z * 0.26 + this.boss.z * 0.74
       );
     } else {
-      desiredPos = new THREE.Vector3(this.player.x, 3.1, this.player.z + 7.2);
-      desiredLook = new THREE.Vector3(this.player.x, 2.2, this.player.z - 5);
+      desiredPos.set(this.player.x, 3.1, this.player.z + 7.2);
+      desiredLook.set(this.player.x, 2.2, this.player.z - 5);
     }
 
-    this.camera.position.lerp(desiredPos, Math.min(1, dt * 6.5));
-    this.camLook.lerp(desiredLook, Math.min(1, dt * 8.0));
+    this.camera.position.lerp(desiredPos, -Math.expm1(-dt * 6.5));
+    this.camLook.lerp(desiredLook, -Math.expm1(-dt * 8.0));
 
-    if (this.shakeAmp > 0.005) {
+    if (this.shakeAmp > 0.005 && !this.still) {
       this.camera.position.x += (Math.random() - 0.5) * this.shakeAmp;
       this.camera.position.y += (Math.random() - 0.5) * this.shakeAmp;
       this.shakeAmp *= Math.pow(0.05, dt);
@@ -2153,8 +2165,11 @@ export class Floor001SliceGame {
     this.camera.lookAt(this.camLook);
   }
 
-  _loop() {
-    requestAnimationFrame(() => this._loop());
+  _loop(now) {
+    requestAnimationFrame(this._loop);
+    if (document.hidden) return;
+    if (this.state === 'playing') this.budget.sample(now);
+    else this.budget.reset();
     const rawDt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.getElapsedTime();
 

@@ -75,7 +75,7 @@ const SENSES = [
   { key: 'SMELL',   zh: '嗅覺環境載入', color: '#8b5cf6', freq: 1760.00 }
 ];
 
-function playSenseChime(audioCtx, freq, muted) {
+function playSenseChime(audioCtx, freq, muted, bus) {
   if (!audioCtx || muted) return;
   const t = audioCtx.currentTime;
   [1, 2].forEach((mult, idx) => {
@@ -86,13 +86,13 @@ function playSenseChime(audioCtx, freq, muted) {
     g.gain.setValueAtTime(0.0008, t);
     g.gain.linearRampToValueAtTime(idx === 0 ? 0.085 : 0.025, t + 0.015);
     g.gain.exponentialRampToValueAtTime(0.0005, t + 0.42);
-    osc.connect(g).connect(audioCtx.destination);
+    osc.connect(g).connect(bus || audioCtx.destination);
     osc.start(t);
     osc.stop(t + 0.45);
   });
 }
 
-function playHyperWhoosh(audioCtx, muted) {
+function playHyperWhoosh(audioCtx, muted, bus) {
   if (!audioCtx || muted) return;
   const t = audioCtx.currentTime;
   const sr = audioCtx.sampleRate;
@@ -114,7 +114,7 @@ function playHyperWhoosh(audioCtx, muted) {
   g.gain.linearRampToValueAtTime(0.16, t + 1.15);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
-  src.connect(bp).connect(g).connect(audioCtx.destination);
+  src.connect(bp).connect(g).connect(bus || audioCtx.destination);
   src.start(t);
 }
 
@@ -333,7 +333,7 @@ export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete
           triggeredSenses.add(idx);
           const row = overlayEl.querySelector(`#ls-s-${idx}`);
           if (row) row.classList.add('locked');
-          playSenseChime(audioCtx, s.freq, isMuted());
+          playSenseChime(audioCtx, s.freq, isMuted(), audioEngine?.effects);
         }
         if (triggeredSenses.has(idx) && sensePillars[idx]) {
           sensePillars[idx].material.opacity = Math.min(0.75, sensePillars[idx].material.opacity + 0.08);
@@ -359,7 +359,7 @@ export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete
             loginStatusEl.textContent = 'AUTHENTICATED // FULL-DIVE ENGAGED';
             loginStatusEl.classList.add('ok');
           }
-          playSenseChime(audioCtx, 2093.0, isMuted());
+          playSenseChime(audioCtx, 2093.0, isMuted(), audioEngine?.effects);
         }
       }
 
@@ -368,7 +368,7 @@ export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete
         whooshPlayed = true;
         if (loginEl) loginEl.classList.remove('show');
         linkBannerEl.classList.add('show');
-        playHyperWhoosh(audioCtx, isMuted());
+        playHyperWhoosh(audioCtx, isMuted(), audioEngine?.effects);
       }
       if (elapsed >= 3.35) {
         linkBannerEl.classList.remove('show');

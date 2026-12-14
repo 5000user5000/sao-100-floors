@@ -2,7 +2,8 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23efa633' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%23213648' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E">
   <title>Floor 001 Boss 3D 實機試玩：狗頭人領主・伊爾方 | SAO 100 Floors</title>
   <meta name="description" content="SAO 100 Floors 首個瀏覽器 Three.js PBR 3D 垂直切片：在月光哥德火把圓廳迎戰第 1 層守層 Boss「狗頭人領主・伊爾方」，體驗無魔法純冷兵器劍技光軌、55ms 彈反頓幀、AI 隊友 Switch! 聯動與 25% HP 二階段拔野太刀。" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/boss.html" />
@@ -894,6 +895,7 @@
       .util-bar { top: 16px; right: 16px; }
     }
   </style>
+  <link rel="stylesheet" href="./interface.css?v=2">
 </head>
 <body>
   <canvas id="game-canvas" aria-label="Floor 001 Illfang the Kobold Lord 3D Boss Arena"></canvas>
@@ -922,7 +924,7 @@
       </svg>
       <span id="mute-label" hidden>AUDIO ON</span>
     </button>
-    <a class="sao-orb" href="./" aria-label="返回起點之鎮" title="返回起點之鎮">
+    <a class="sao-orb" href="./?return=1" aria-label="返回探索" title="返回探索">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
     </a>
     <a class="sao-orb" href="../../" aria-label="返回 100 層觀測塔" title="返回 100 層觀測塔">
@@ -936,7 +938,7 @@
     <div class="player-hud">
       <div class="sao-hp-shell">
         <div class="sao-hp-nameplate">
-          <span class="sao-hp-crest" aria-hidden="true">⚔</span>
+          <span class="sao-hp-crest" aria-hidden="true">◇</span>
           <span class="sao-hp-name">Kirito</span>
         </div>
         <div class="sao-hp-gauge-col">
@@ -1023,19 +1025,18 @@
     </div>
   </div>
 
+  <div class="touch-actions" hidden>
+    <button data-key="KeyQ">換手</button><button data-key="KeyF">回復</button><button data-key="Tab">鎖定</button>
+    <button data-key="Space">翻滾</button><button data-key="guard">彈反</button><button data-key="KeyE">劍技</button>
+    <button data-key="strike">連斬</button>
+  </div>
   <!-- Pre-Battle Loadout Overlay -->
   <div class="modal-backdrop" id="menu-overlay">
     <div class="modal-card">
-      <div class="eyebrow">FLOOR 001 // CATHEDRAL BOSS ROTUNDA · 3D VERTICAL SLICE</div>
+      <div class="eyebrow">FLOOR 01　 /　 守層大廳</div>
       <h1 class="modal-title">狗頭人領主・伊爾方</h1>
-      <p class="modal-desc">
-        推開迷宮區底層的青銅巨門，步入月光與十二座鍛鐵火盆映照的圓形大殿。嚴守艾恩葛朗特無魔法純冷兵器法則——當伊爾方跌破最後一條血條（25%）時，將拋棄骨斧與圓盾、拔出雙手野太刀。
-      </p>
-
-      <div class="sec-head">
-        <span>01 / 選擇近戰冷兵器（艾恩葛朗特無弓無魔法）</span>
-        <span>AI 細劍隊友待命中</span>
-      </div>
+      <p class="modal-desc">青銅巨門就在前方。確認隨身裝備與攻略規則，再與隊友一同進入。</p>
+      <div class="sec-head"><span>01　/　確認裝備</span><span>隊友待命中</span></div>
       <div class="weapon-grid" id="weapon-grid">
         <button type="button" class="weapon-btn selected" data-weapon="sword">
           <div class="w-top">
@@ -1063,7 +1064,7 @@
         </button>
       </div>
 
-      <div class="sec-head"><span>02 / 選擇攻略規則</span></div>
+      <div class="sec-head"><span>02　/　攻略規則</span></div>
       <div class="mode-row">
         <button type="button" class="mode-btn selected" data-ironman="false">
           <strong>探索模式 · Explorer</strong>
@@ -1071,13 +1072,13 @@
         </button>
         <button type="button" class="mode-btn iron" data-ironman="true">
           <strong>鐵人一命模式 · Ironman</strong>
-          <span>原著死亡遊戲儀式：HP 歸零時觸發多邊形碎裂與生命之碑劃線。</span>
+          <span>HP 歸零時播放碎裂與生命之碑劃線演出。</span>
         </button>
       </div>
 
       <div class="modal-footer">
-        <span class="glb-note">Tripo3D / Meshy 即插即換 → <code>demos/floor-001/models/</code></span>
-        <button type="button" class="btn-ivory" id="btn-start">LINK START · 推開青銅巨門</button>
+        <span class="glb-note"><a href="./?return=1">返回探索</a></span>
+        <button type="button" class="btn-ivory" id="btn-start">推開青銅巨門　›</button>
       </div>
     </div>
   </div>
@@ -1128,10 +1129,10 @@
   </div>
 
   <script type="module">
-    import { Floor001SliceGame } from './game.js?v=15';
-    import { initSaoVfx } from '../../sao-vfx.js?v=3';
+    import { Floor001SliceGame } from './game.js?v=17';
+    import { bindField, chime } from './controls.js?v=1';
 
-    initSaoVfx();
+
 
     const $ = (id) => document.getElementById(id);
     const hudLayer = $('hud-layer');
@@ -1147,7 +1148,9 @@
 
     let bannerTimer = null;
     let calloutTimer = null;
-    let muted = false;
+    const partner = document.querySelector('.touch-actions [data-key=KeyQ]');
+    let muted = false, helpTimer;
+    let lastSecond, lastHp, lastCrystals, lastSwitch, lastBossHp, lastPhase;
     let lastBossBars = 4;
 
     function fmtTime(sec) {
@@ -1166,6 +1169,12 @@
         defeatOverlay.classList.add('hidden');
         hudLayer.classList.add('visible');
         timerEl.hidden = false;
+        document.activeElement.blur();
+        document.querySelector('.touch-actions').hidden = false;
+        document.querySelector('.controls-strip').classList.remove('faded');
+        clearTimeout(helpTimer);
+        helpTimer = setTimeout(() => document.querySelector('.controls-strip').classList.add('faded'), 8500);
+        lastSecond = lastHp = lastCrystals = lastSwitch = lastBossHp = lastPhase = undefined;
         lastBossBars = 4;
         $('player-hp-ghost').style.width = '100%';
         $('boss-hp-ghost').style.width = '100%';
@@ -1175,7 +1184,7 @@
         $('banner-sub').textContent = sub;
         bannerEl.classList.add('show');
         clearTimeout(bannerTimer);
-        bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), 3400);
+        bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), 2200);
       },
       showCallout(text, colorCss = '#f3efe6') {
         calloutEl.textContent = text;
@@ -1205,43 +1214,64 @@
         setTimeout(() => el.remove(), 880);
       },
       sync(player, boss, elapsedSec) {
-        timerEl.textContent = fmtTime(elapsedSec);
-
-        // Player authentic 3-color SAO HP bar + delayed ghost drain
-        const pPct = Math.max(0, Math.min(100, (player.hp / player.hpMax) * 100));
-        const pFill = $('player-hp-fill');
-        const pGhost = $('player-hp-ghost');
-        pFill.style.width = `${pPct.toFixed(1)}%`;
-        pGhost.style.width = `${pPct.toFixed(1)}%`;
-        pFill.classList.toggle('amber', pPct < 50 && pPct >= 20);
-        pFill.classList.toggle('red', pPct < 20);
-        dangerVig.classList.toggle('active', player.hp > 0 && pPct < 20);
-        $('player-hp-text').textContent = `${fmtNum(player.hp)} / ${fmtNum(player.hpMax)}`;
-
-        // 3 Faceted Crystal Diamonds
-        for (let i = 0; i < 3; i++) {
-          const g = $(`gem-${i}`);
-          g.classList.toggle('on', i < player.crystals);
-          g.classList.toggle('off', i >= player.crystals);
-        }
-        $('hud-crystals').textContent = `×${player.crystals}`;
-
-        // Switch Readiness Bar
-        const swLabel = $('hud-switch');
-        const swFill = $('switch-fill');
-        if (player.switchCooldown > 0.05) {
-          const pct = Math.max(0, Math.min(100, (1 - player.switchCooldown / 10.0) * 100));
-          swLabel.textContent = `SWITCH ${player.switchCooldown.toFixed(1)}s`;
-          swLabel.classList.remove('ready');
-          swLabel.classList.add('cd');
-          swFill.style.width = `${pct.toFixed(1)}%`;
-        } else {
-          swLabel.textContent = 'Q SWITCH';
-          swLabel.classList.add('ready');
-          swLabel.classList.remove('cd');
-          swFill.style.width = '100%';
+        const second = Math.floor(elapsedSec);
+        if (second !== lastSecond) {
+          lastSecond = second;
+          timerEl.textContent = fmtTime(elapsedSec);
         }
 
+        if (lastHp !== player.hp) {
+          lastHp = player.hp;
+          // Player authentic 3-color SAO HP bar + delayed ghost drain
+          const pPct = Math.max(0, Math.min(100, (player.hp / player.hpMax) * 100));
+          const pFill = $('player-hp-fill');
+          const pGhost = $('player-hp-ghost');
+          pFill.style.width = `${pPct.toFixed(1)}%`;
+          pGhost.style.width = `${pPct.toFixed(1)}%`;
+          pFill.classList.toggle('amber', pPct < 50 && pPct >= 20);
+          pFill.classList.toggle('red', pPct < 20);
+          dangerVig.classList.toggle('active', player.hp > 0 && pPct < 20);
+          $('player-hp-text').textContent = `${fmtNum(player.hp)} / ${fmtNum(player.hpMax)}`;
+        }
+
+        if (lastCrystals !== player.crystals) {
+          lastCrystals = player.crystals;
+          // 3 Faceted Crystal Diamonds
+          for (let i = 0; i < 3; i++) {
+            const g = $(`gem-${i}`);
+            g.classList.toggle('on', i < player.crystals);
+            g.classList.toggle('off', i >= player.crystals);
+          }
+          $('hud-crystals').textContent = `×${player.crystals}`;
+        }
+
+        const cooldown = player.switchCooldown > 0.05 ? Math.ceil(player.switchCooldown*20) : 0;
+        if (lastSwitch !== cooldown) {
+          lastSwitch = cooldown;
+          // Switch Readiness Bar
+          const swLabel = $('hud-switch');
+          const swFill = $('switch-fill');
+          if (player.switchCooldown > 0.05) {
+            const pct = Math.max(0, Math.min(100, (1 - player.switchCooldown / 10.0) * 100));
+            swLabel.textContent = `SWITCH ${player.switchCooldown.toFixed(1)}s`;
+            swLabel.classList.remove('ready');
+            swLabel.classList.add('cd');
+            swFill.style.width = `${pct.toFixed(1)}%`;
+          } else {
+            swLabel.textContent = 'Q SWITCH';
+            swLabel.classList.add('ready');
+            swLabel.classList.remove('cd');
+            swFill.style.width = '100%';
+          }
+
+          if (partner.disabled !== (player.switchCooldown > 0.05)) partner.disabled = player.switchCooldown > 0.05;
+          const remaining = partner.disabled ? Math.ceil(player.switchCooldown)+'s' : '換手';
+          if (partner.textContent !== remaining) partner.textContent = remaining;
+        }
+
+        if (lastBossHp === boss.hp && lastPhase === boss.phase) return;
+        lastBossHp = boss.hp;
+        lastPhase = boss.phase;
         // Boss 4-Segment Classic SAO HP Bar with smooth ghost drain
         const barSize = boss.hpMax / 4;
         const barsLeft = boss.hp <= 0 ? 0 : Math.ceil(boss.hp / barSize);
@@ -1286,6 +1316,7 @@
         $('vic-parries').textContent = String(parries);
         $('vic-switches').textContent = String(switches);
         $('vic-rank').textContent = rank;
+        document.querySelector('.touch-actions').hidden = true;
         victoryOverlay.classList.remove('hidden');
       },
       onDefeat(isIronman) {
@@ -1294,6 +1325,7 @@
         $('defeat-desc').textContent = isIronman
           ? '【鐵人一命模式】你的名字已在黑鐵宮生命之碑劃上橫線，角色碎裂為多邊形消散。是否開啟新輪迴再次挑戰第 1 層守層 Boss？'
           : '虛擬體已在月光石室中碎裂為多邊形。善用右鍵精準彈反（1.75x 破防硬直）與 Q 鍵呼叫細劍隊友 Switch! 承接仇恨，再次挑戰伊爾方。';
+        document.querySelector('.touch-actions').hidden = true;
         defeatOverlay.classList.remove('hidden');
       }
     };
@@ -1303,6 +1335,35 @@
       hud
     });
 
+    const actions = document.querySelector('.touch-actions');
+    bindField($('game-canvas'), game, () => game.state==='playing');
+    actions.addEventListener('pointerdown', e => {
+      const key = e.target.dataset.key;
+      if (key) game.press(key);
+    });
+    actions.addEventListener('click', e => {
+      if (e.detail === 0 && e.target.dataset.key) game.press(e.target.dataset.key);
+    });
+    window.addEventListener('blur', () => { game.keys = {}; });
+    const prefKey = 'f001.journey.v1';
+    let prefs = {};
+    try { prefs = JSON.parse(localStorage.getItem(prefKey)) || {}; } catch {}
+    game.budget.choose(prefs.quality);
+    game.still = !!prefs.quiet || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.body.classList.toggle('still', game.still);
+    muted = !!prefs.muted;
+    game.audio.level = Number.isFinite(prefs.effects) ? Math.max(0,Math.min(1,prefs.effects/100)) : 0.7;
+    function updateAudio() {
+      game.setMuted(muted);
+      $('btn-mute').setAttribute('aria-pressed', String(muted));
+      $('mute-label').textContent = muted ? '靜音' : '音效開啟';
+      $('audio-waves').style.opacity = muted ? '0.18' : '1';
+    }
+    updateAudio();
+    document.querySelectorAll('.weapon-btn,.mode-btn').forEach(b => b.addEventListener('click', () => {
+      game.audio.init();
+      chime(game.audio,'select');
+    }));
     // Auto-carry weapon selected at Town of Beginnings Blacksmith!
     try {
       const savedWep = localStorage.getItem('sao_f001_weapon');
@@ -1319,6 +1380,7 @@
         document.querySelectorAll('.weapon-btn').forEach(b => b.classList.remove('selected'));
         btn.classList.add('selected');
         game.setWeapon(btn.dataset.weapon);
+        try { localStorage.setItem('sao_f001_weapon',btn.dataset.weapon); } catch {}
       });
     });
 
@@ -1336,9 +1398,11 @@
 
     $('btn-mute').addEventListener('click', () => {
       muted = !muted;
-      game.setMuted(muted);
-      $('mute-label').textContent = muted ? 'MUTED' : 'AUDIO ON';
-      $('audio-waves').style.opacity = muted ? '0.18' : '1';
+      updateAudio();
+      try {
+        const current = JSON.parse(localStorage.getItem(prefKey)) || {};
+        localStorage.setItem(prefKey,JSON.stringify({...current,muted}));
+      } catch {}
     });
   </script>
 </body>

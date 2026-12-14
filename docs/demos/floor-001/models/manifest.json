@@ -3,6 +3,8 @@
   "enabled": [
     "player_swordsman.glb",
     "ally_rapier_fencer.glb",
+    "npc_argo.glb",
+    "npc_blacksmith.glb",
     "boss_illfang.glb",
     "minion_kobold_sentinel.glb",
     "weapon_straight_sword.glb",
