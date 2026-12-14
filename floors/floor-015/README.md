@@ -2,7 +2,7 @@
 floor: 15
 name_zh: "第 15 層：潮汐鹽峽與懸索渡口"
 name_en: "Floor 15: Tidal Salt-Fjord & Cable Crossings"
-status: "review"
+status: "complete"
 floor_keeper: "@Lun8211"
 canon_anchor: false
 strata_act: 2

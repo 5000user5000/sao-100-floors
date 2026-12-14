@@ -2,7 +2,7 @@
 floor: 90
 name_zh: "第 90 層：蒼穹迴廊"
 name_en: "Floor 90: Celestial Corridor"
-status: "review"
+status: "complete"
 floor_keeper: "@tommykm"
 canon_anchor: false
 diameter_km: 1.55
