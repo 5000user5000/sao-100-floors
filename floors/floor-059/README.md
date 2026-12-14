@@ -33,6 +33,11 @@ human_curator: "@andyy0216"
 
 ## 1. 空間結構與地圖拓撲（Map & Spatial Layout）
 
+- **3D 空間座標規格（供 Three.js 引擎載入）**：見 [`map.yaml`](./map.yaml)
+- **俯視戰術地圖藍圖**：見 [`assets/preview-map.svg`](./assets/preview-map.svg)
+
+![第 59 層丹納克與風之高原戰術俯視藍圖](./assets/preview-map.svg)
+
 本層直徑依 [`floors/INDEX.md`](../INDEX.md) 為 **4.2 km**，屬 **Act VI「鋼鐵要塞與圈內暗湧」**，**鋼鐵可見度 50%**。本層主打一個極具辨識度的核心記憶點：**「巨型冷鋼風車陣與高空微風高原——在最緊繃的前線暗流裡，偷來半小時能卸下鎧甲的午後」**。
 
 - **轉移門主城：丹納克（Danac）**〔原作錨點；街區分區原創〕
