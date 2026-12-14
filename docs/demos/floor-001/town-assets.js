@@ -663,10 +663,10 @@ export function buildMonumentOfLifeTexture(builders = []) {
 
   ctx.textAlign = 'left';
   const cols = 6;
-  const rowsPerCol = 21;
+  const rowsPerCol = 18;
   const colW = 312;
   const startX = 96;
-  const startY = 214;
+  const startY = 212;
   const rowH = 29;
 
   for (let i = 0; i < Math.min(fullList.length, cols * rowsPerCol); i++) {
@@ -698,26 +698,38 @@ export function buildMonumentOfLifeTexture(builders = []) {
     }
   }
 
-  // Bottom Golden Honor Plaque: LIVE REAL GITHUB BUILDERS OF THIS REPOSITORY!
-  ctx.strokeStyle = 'rgba(216, 184, 120, 0.55)';
+  // Bottom Golden Honor Plaque: LIVE REAL GITHUB BUILDERS OF THIS REPOSITORY (auto-scales for 23..100+ builders!)
+  ctx.strokeStyle = 'rgba(216, 184, 120, 0.58)';
   ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(120, 834); ctx.lineTo(1928, 834); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(120, 744); ctx.lineTo(1928, 744); ctx.stroke();
+
+  const list = Array.isArray(builders) && builders.length
+    ? builders.map(b => `@${b.handle}`)
+    : [
+        '@waterdolphinkiller', '@7766846', '@BearTechnician', '@kttcat', '@tsengpo', '@james941022',
+        '@p2586033', '@roblox01011', '@Lun8211', '@SYZBZ', '@hozircon', '@chiaomao666',
+        '@michaelthwan', '@dimon-kee', '@dominickwan1025', '@jeffrey14023', '@jeffery0103', '@sanxian-4348',
+        '@tommykm', '@BlackShadowLimit', '@bruceko', '@HentaiP', '@tony54812026'
+      ];
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f3d89b';
   ctx.font = '600 24px Georgia, serif';
-  ctx.fillText('ARCHITECTS OF AINCRAD  //  LIVE OPEN-SOURCE FLOOR KEEPERS', 1024, 874);
+  ctx.fillText(`ARCHITECTS OF AINCRAD  //  LIVE OPEN-SOURCE BUILDERS (${list.length})`, 1024, 782);
 
-  const list = Array.isArray(builders) && builders.length
-    ? builders.map(b => `@${b.handle}`)
-    : ['@waterdolphinkiller', '@7766846', '@tsengpo', '@BearTechnician', '@roblox01011', '@jeffery0103', '@SYZBZ', '@kttcat', '@Lun8211'];
-
-  ctx.font = '600 24px monospace';
+  const perRow = list.length <= 18 ? 6 : (list.length <= 28 ? 6 : (list.length <= 42 ? 7 : 8));
+  const maxRows = 5;
+  const rows = [];
+  for (let i = 0; i < list.length && rows.length < maxRows; i += perRow) {
+    rows.push(list.slice(i, i + perRow).join('   ·   '));
+  }
+  const fontSize = rows.length <= 3 ? 21 : (rows.length === 4 ? 19 : 17);
+  const lineGap = rows.length <= 3 ? 42 : (rows.length === 4 ? 38 : 33);
+  ctx.font = `600 ${fontSize}px monospace`;
   ctx.fillStyle = '#ffe9b2';
-  const row1 = list.slice(0, 5).join('    ·    ');
-  const row2 = list.slice(5, 11).join('    ·    ');
-  ctx.fillText(row1, 1024, 920);
-  if (row2) ctx.fillText(row2, 1024, 956);
+  rows.forEach((line, idx) => {
+    ctx.fillText(line, 1024, 828 + idx * lineGap, 1860);
+  });
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

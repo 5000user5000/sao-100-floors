@@ -11,9 +11,29 @@
 
 | 玩家 ID | 稱號 / 徽章 | 等級 | 貢獻樓層與模組 | 個人狀態卡 |
 | :--- | :--- | :---: | :--- | :--- |
-| [@waterdolphinkiller](https://github.com/waterdolphinkiller) | ⚔️ 封測者 (Beater) · 📜 世界建築師 · 🔨 傳說鍛造師 | `Lv. 10` | 計畫發起人、百層總架構、第 1 層示範樣板、3D 觀測站與自動化工具 | [檢視狀態卡](https://waterdolphinkiller.github.io/sao-100-floors/cards/waterdolphinkiller.svg) |
-| [@7766846](https://github.com/7766846) | ⚔️ 封測者 (Beater) · 🏰 Floor 002 Keeper · 🎵 吟遊詩人 | `Lv. 6` | Floor 002《烏爾巴斯與紅牛高原》全模組初版骨架 | [檢視狀態卡](https://waterdolphinkiller.github.io/sao-100-floors/cards/7766846.svg) |
-| [@tsengpo](https://github.com/tsengpo) | ⚔️ 封測者 (Beater) · 🏰 Floor 008 Keeper · 🎵 吟遊詩人 | `Lv. 6` | Floor 008《風車高台／雲海崖》標竿級風力物理與迷宮設計 | [檢視狀態卡](https://waterdolphinkiller.github.io/sao-100-floors/cards/tsengpo.svg) |
+| [@waterdolphinkiller](https://github.com/waterdolphinkiller) | Beater · World Architect · Master Smith | `Lv. 10` | Floor 001 | [檢視狀態卡](./docs/cards/waterdolphinkiller.svg) |
+| [@7766846](https://github.com/7766846) | Beater · Floor 002 Keeper · Bard of Aincrad | `Lv. 6` | Floor 002 | [檢視狀態卡](./docs/cards/7766846.svg) |
+| [@BearTechnician](https://github.com/BearTechnician) | Beater · Floor 003 Keeper · Bard of Aincrad | `Lv. 6` | Floor 003 | [檢視狀態卡](./docs/cards/BearTechnician.svg) |
+| [@kttcat](https://github.com/kttcat) | Beater · Floor 007 Keeper · Bard of Aincrad | `Lv. 6` | Floor 007 | [檢視狀態卡](./docs/cards/kttcat.svg) |
+| [@tsengpo](https://github.com/tsengpo) | Beater · Floor 008 Keeper · Bard of Aincrad | `Lv. 6` | Floor 008 | [檢視狀態卡](./docs/cards/tsengpo.svg) |
+| [@james941022](https://github.com/james941022) | Beater · Floor 010 Keeper · Bard of Aincrad | `Lv. 14` | Floor 010, Floor 011, Floor 027, Floor 031 | [檢視狀態卡](./docs/cards/james941022.svg) |
+| [@p2586033](https://github.com/p2586033) | Beater · Floor 012 Keeper · Bard of Aincrad | `Lv. 6` | Floor 012 | [檢視狀態卡](./docs/cards/p2586033.svg) |
+| [@roblox01011](https://github.com/roblox01011) | Beater · Floor 013 Keeper · Bard of Aincrad | `Lv. 41` | Floor 013, Floor 016, Floor 017, Floor 018, Floor 023, Floor 035, Floor 047, Floor 048, Floor 055, Floor 061, Floor 074, Floor 075, Floor 099 | [檢視狀態卡](./docs/cards/roblox01011.svg) |
+| [@Lun8211](https://github.com/Lun8211) | Beater · Floor 015 Keeper · Bard of Aincrad | `Lv. 6` | Floor 015 | [檢視狀態卡](./docs/cards/Lun8211.svg) |
+| [@SYZBZ](https://github.com/SYZBZ) | Beater · Floor 020 Keeper · Bard of Aincrad | `Lv. 6` | Floor 020 | [檢視狀態卡](./docs/cards/SYZBZ.svg) |
+| [@hozircon](https://github.com/hozircon) | Beater · Floor 038 Keeper | `Lv. 5` | Floor 038 | [檢視狀態卡](./docs/cards/hozircon.svg) |
+| [@chiaomao666](https://github.com/chiaomao666) | Beater · Floor 040 Keeper | `Lv. 4` | Floor 040 | [檢視狀態卡](./docs/cards/chiaomao666.svg) |
+| [@michaelthwan](https://github.com/michaelthwan) | Beater · Floor 041 Keeper · Bard of Aincrad | `Lv. 6` | Floor 041 | [檢視狀態卡](./docs/cards/michaelthwan.svg) |
+| [@dimon-kee](https://github.com/dimon-kee) | Beater · Floor 049 Keeper · Bard of Aincrad | `Lv. 6` | Floor 049 | [檢視狀態卡](./docs/cards/dimon-kee.svg) |
+| [@dominickwan1025](https://github.com/dominickwan1025) | Beater · Floor 058 Keeper · Bard of Aincrad | `Lv. 6` | Floor 058 | [檢視狀態卡](./docs/cards/dominickwan1025.svg) |
+| [@jeffrey14023](https://github.com/jeffrey14023) | Beater · Floor 077 Keeper | `Lv. 5` | Floor 077 | [檢視狀態卡](./docs/cards/jeffrey14023.svg) |
+| [@jeffery0103](https://github.com/jeffery0103) | Beater · Floor 080 Keeper · Bard of Aincrad | `Lv. 6` | Floor 080 | [檢視狀態卡](./docs/cards/jeffery0103.svg) |
+| [@sanxian-4348](https://github.com/sanxian-4348) | Beater · Floor 083 Keeper · Bard of Aincrad | `Lv. 6` | Floor 083 | [檢視狀態卡](./docs/cards/sanxian-4348.svg) |
+| [@tommykm](https://github.com/tommykm) | Beater · Floor 090 Keeper · Bard of Aincrad | `Lv. 6` | Floor 090 | [檢視狀態卡](./docs/cards/tommykm.svg) |
+| [@BlackShadowLimit](https://github.com/BlackShadowLimit) | Beater · Aincrad Pioneer | `Lv. 3` | Global | [檢視狀態卡](./docs/cards/BlackShadowLimit.svg) |
+| [@bruceko](https://github.com/bruceko) | Beater · Aincrad Pioneer | `Lv. 3` | Global | [檢視狀態卡](./docs/cards/bruceko.svg) |
+| [@HentaiP](https://github.com/HentaiP) | Beater · Aincrad Pioneer | `Lv. 3` | Global | [檢視狀態卡](./docs/cards/HentaiP.svg) |
+| [@tony54812026](https://github.com/tony54812026) | Beater · Aincrad Pioneer | `Lv. 3` | Global | [檢視狀態卡](./docs/cards/tony54812026.svg) |
 
 <!-- CONTRIBUTORS_TABLE_END -->
 

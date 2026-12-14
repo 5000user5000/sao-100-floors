@@ -30,7 +30,7 @@ import {
   buildMossyBoulder,
   buildPlazaBuntingGarlands,
   makePetalFlowerTexture
-} from './town-assets.js?v=13';
+} from './town-assets.js?v=14';
 
 const WEAPONS = {
   sword: { id: 'sword', name: '新手單手直劍', bladeLen: 1.18, bladeCol: 0xdbe4ef, width: 0.068 },
@@ -2049,13 +2049,17 @@ export class Floor001TownWorld {
     if (this.activeInteract.type === 'boss_gate') {
       window.location.href = './boss.html';
     } else if (this.activeInteract.type === 'monument') {
+      const count = this._liveBuilders.length || 23;
       const handles = this._liveBuilders.length
-        ? this._liveBuilders.map(b => `@${b.handle} (${(b.floors || []).join('/') || 'Builder'})`).join('、')
-        : '@waterdolphinkiller、@7766846、@tsengpo、@BearTechnician、@roblox01011、@jeffery0103、@SYZBZ、@kttcat、@Lun8211';
+        ? this._liveBuilders.map(b => {
+            const fls = (b.floors || []).map(n => `F${String(n).padStart(3, '0')}`).join('/');
+            return `@${b.handle} (${fls || 'Pioneer'})`;
+          }).join('、')
+        : '@waterdolphinkiller (F001)、@7766846 (F002)、@BearTechnician (F003)、@kttcat (F007)、@tsengpo (F008)、@james941022 (F010/F011/F027/F031)、@p2586033 (F012)、@roblox01011、@Lun8211 (F015)、@SYZBZ (F020)、@hozircon (F025)、@chiaomao666 (F028)、@michaelthwan (F041)、@dimon-kee (F049)、@dominickwan1025 (F056)、@jeffrey14023 (F077)、@jeffery0103 (F080)、@sanxian-4348 (F088)、@tommykm (F090)、@BlackShadowLimit、@bruceko、@HentaiP、@tony54812026';
       this.hud.openNpcDialog({
         name: '黑鐵宮・生命之碑（Monument of Life）',
-        role: 'ALIVE 9,853 / 10,000  //  LIVE REGISTRY',
-        dialog: `高達十公尺、橫跨黑鐵宮主殿北牆的巨大黑曜石名錄牆，實時銘刻著一萬名艾恩葛朗特玩家的生死——陣亡者姓名皆被銳利橫線劃除並標註日期與死因（如 Diavel · 2022.12.04 F001 Boss）。下方黃金榮譽欄同步刻錄本開源計畫 9 位真實建造者：${handles}。`,
+        role: `ALIVE 9,853 / 10,000  //  LIVE REGISTRY · ${count} BUILDERS`,
+        dialog: `高達十公尺、橫跨黑鐵宮主殿北牆的巨大黑曜石名錄牆，實時銘刻著一萬名艾恩葛朗特玩家的生死——陣亡者姓名皆被銳利橫線劃除並標註日期與死因（如 Diavel · 2022.12.04 F001 Boss）。下方黃金榮譽欄同步刻錄本開源計畫全部 ${count} 位真實建造者：${handles}。`,
         isBlacksmith: false
       });
     } else {
