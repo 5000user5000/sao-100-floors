@@ -1,0 +1,36 @@
+# Floor 23 engine-loadable spec【本計畫原創；IF 錨點標非正典】
+floor: 23
+name_zh: "鍛冶橫丁與山茶花原"
+name_en: "Forge Alley & Camellia Fields"
+canon_anchor: {integral_factor_noncanon: ["和風鍛冶城鎮", "Ougahara", "Kikoujou", "The Bloody Eyes"], rest: original}
+diameter_km: 7.8
+recommended_level: "37-40"
+zone_tags: {forge_alley: safe_zone, camellia_fields: field, blood_eye_tower: labyrinth}
+map_space:
+  topology: "鍛冶橫丁(中心 safe) -> 花原驛 -> 山茶花原(field) -> 黑岩丘陵 -> 血眼塔(labyrinth)"
+  nodes:
+    - {id: loc_f023_forge_alley, tag: safe_zone, spawn: true, neighbors: [loc_f023_camellia_fields]}
+    - {id: loc_f023_camellia_fields, tag: field, spawn: false, neighbors: [loc_f023_forge_alley, loc_f023_blood_eye_tower]}
+    - {id: loc_f023_blood_eye_tower, tag: labyrinth, spawn: false, neighbors: [loc_f023_camellia_fields]}
+economy: {inn_median_col: 500, expected_income_col: 25000, base_col: 64, faucet_sink_ratio: "1.05-1.15"}
+exp_hp:
+  table: [{lv: 37, hp: 6636, exp_next: 95577}, {lv: 38, hp: 6833, exp_next: 100411}, {lv: 39, hp: 7031, exp_next: 105354}, {lv: 40, hp: 7230, exp_next: 110406}]
+boss:
+  id: boss-floor-023
+  name_en: "The Bloody Eyes"
+  hp_bars: 5
+  damage_pct_hp: {auto_attack: {tank: "0.05-0.12", non_tank: "0.15-0.30"}, raidwide: "0.25-0.40", tankbuster_unmitigated: {tank: "0.70-0.95", non_tank: ">=1.0"}, mechanic_fail: "0.50-1.00"}
+  telegraph_s: {light: "0.3-0.6", heavy: "1.0-1.5", arena: "2.5-4.0", recovery: "0.5-1.0"}
+  enrage: {type: soft, per_hp_bar: "+10-15% dmg/atk_speed"}
+  arena: {diameter_m: 46, height_m: 20, corridor_width_m: 3.6, door_m: "2.3x1.3"}
+  last_attack_bonus: "山茶花刃（Camellia Edge）【原創】與劍技《落花鍛》同源"
+tech:
+  renderer: "Three.js WebGPURenderer + TSL (await renderer.init(); NodeMaterial; fallback WebGL2)"
+  physics: "Rapier3D WASM, Kinematic Character Controller, friction from environment.yaml, world.free() on unload"
+  assets: "Tripo3D/Meshy -> decimate -> Mixamo -> gltf-transform -> .glb (boss 2-5MB external manifest)"
+  budgets: {draw_calls: "<120", fps: 60, npc_tris_core: "15k-30k", image_max_kb: 500}
+  lighting_kelvin: {key_noon: 5700, practical_lamp: 2800}
+audio_ids: {bgm: [bgm-teleport-plaza, bgm-boss-cleared], sfx: [craft-anvil-strike, craft-quench-steam, combat-switch-dash]}
+cross_floor_flags: {in: flag_f022_cloudsail_order_fulfilled, out: flag_f023_forge_order_to_f024}
+ai_assisted: true
+human_curator: "@roblox01011"

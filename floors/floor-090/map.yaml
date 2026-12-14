@@ -1,0 +1,244 @@
+# 第 90 層空間拓撲與 3D 座標規格（Floor 90 Spatial Map Spec v2.2）
+# 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
+# glTF / Three.js 統一轉換：X = map.x（東）、Y = map.floor_z（上）、Z = -map.y（北為 -Z）
+floor: 90
+map_version: "2.2"
+name_zh: "第 90 層：蒼穹迴廊"
+name_en: "Floor 90: Celestial Corridor"
+strata_act: 9
+ai_assisted: true
+human_curator: "@tommykm"
+
+coordinate_system:
+  origin: "樓層圓盤中心 (0, 0, 0)"
+  axes: "x 向東、y 向北、z 向上（公尺）"
+  z_zero: "第 90 層主鍛金白鋼承重底板頂面"
+  gltf_axes: "X = 東、Y = 上、-Z = 北"
+
+dimensions:
+  diameter_m: 1550.0
+  radius_m: 775.0
+  area_km2: 1.89
+  slab_bottom_z_m: -24.0
+  ceiling_z_m: 220.0
+  floor_91_radius_m: 750.0          # 外圈 750–775 m 為 25 m 無遮蔽平流層星海帶
+  floor_91_truss_bottom_z_m: 204.0
+  steel_visibility_percent: 90
+
+area_ratio_budget:
+  lampwatch_bastion_town_pct: 18
+  overlook_and_starlight_rim_pct: 10
+  nameless_crucible_and_pendulum_pct: 16
+  heliostat_mirror_terrace_pct: 20
+  counterweight_cable_gorge_pct: 20
+  starlight_blade_cairn_boss_pct: 8
+  tuning_vault_and_truss_buffer_pct: 8
+
+art_scale_compliance:
+  unit: "1.0 unit = 1.0 meter"
+  corridor_min_width_m: 4.8         # 優於 ART_DIRECTION_BIBLE.md 3.6 m 下限
+  door_size_m: [1.5, 2.4]
+  boss_arena_diameter_m: 96.0
+  boss_arena_ceiling_m: 220.0       # 無頂星海劍塚直通平流層天穹
+  male_height_m: 1.72
+  female_height_m: 1.62
+  eye_height_m: 1.58
+
+blueprint_preview:
+  file: "floors/floor-090/assets/preview-map.png"
+  generated_by: "依本檔 v2.2 座標程序化繪製（1024x1024 PNG，北朝上）"
+  fog_of_war_default: "初抵解鎖守燈廊大城與 B 區觀景長廊；無銘試劍原、東西雙野外須實地探索或向克洛伊購買卷軸解鎖"
+
+zones:
+  - id: "lampwatch-bastion"
+    recommended_level: "111-116"
+    sub_zone_id: "floor-090-lampwatch-bastion"
+    name_zh: "守燈廊高階奇幻大城（千人級最後大本營）"
+    name_en: "Lampwatch Bastion"
+    type: "main_town"
+    zone_tag: "safe_zone"
+    safe_zone: true
+    center: { x: 0.0, y: -545.0 }
+    floor_z: 0.0
+    top_z: 36.0
+    radius_m: 205.0                 # 容納數百至上千人的四大高階奇幻生活街區
+    landmarks:
+      - id: "teleport-gate-plaza"
+        name: "轉移門星環廣場 & 第 89 層先鋒登階紀念碑"
+        pos: { x: 0.0, y: -685.0, floor_z: 0.0 }
+      - id: "keepers-vestibule"
+        name: "守燈人託付迴廊（家書牆 & 託付櫃，銜接廣場、觀景欄與北門）"
+        pos: { x: -24.0, y: -625.0, floor_z: 0.0 }
+      - id: "starfire-tavern-inn"
+        name: "星火大酒館 & 十夜亭（鍛金玻璃溫室挑高暖廳＋精緻黃銅高壓湯爐）"
+        pos: { x: -82.0, y: -560.0, floor_z: 0.0 }
+      - id: "starlight-bathhouse"
+        name: "星空暖湯浴館（緩解高空低壓疲勞）"
+        pos: { x: -124.0, y: -535.0, floor_z: 0.0 }
+      - id: "whitesteel-foundry"
+        name: "白鋼鑄鐘坊（海倫鍛造拱廊 & TOMMYKM T·KM 裝備校準台）"
+        pos: { x: 76.0, y: -585.0, floor_z: 0.0 }
+      - id: "outfitters-row"
+        name: "白鋼裝備與披風裁縫拱廊（防滑齒靴／結晶藥行）"
+        pos: { x: 72.0, y: -528.0, floor_z: 0.0 }
+      - id: "cloudsail-terminal"
+        name: "雲帆貨棧 & 單線貨運礦車吊籃終點站（方案 B）"
+        pos: { x: 118.0, y: -498.0, floor_z: 0.0 }
+      - id: "vanguard-conclave-hall"
+        name: "公會聯合前哨總部（多公會聯席大廳 & 3D 戰術沙盤）"
+        pos: { x: 0.0, y: -445.0, floor_z: 3.0 }
+      - id: "astrometric-chartroom"
+        name: "星圖測繪閣（克洛伊情報圓塔）"
+        pos: { x: -50.0, y: -458.0, floor_z: 3.0 }
+      - id: "warden-checkpoint"
+        name: "星樞北門出征檢哨（塞巴斯衛隊安全圈界碑）"
+        pos: { x: 0.0, y: -355.0, floor_z: 0.0 }
+    ore_cableway_plan_b:
+      mode: "single_line_freight_only"
+      start_depot: { x: 118.0, y: -498.0, z: 18.0 }
+      mid_pylon: { x: 276.0, y: -272.0, z: 24.0 }
+      end_gorge_mine: { x: 435.0, y: -45.0, z: 14.0 }
+      basket_count: 4
+      note: "僅連東側配重鋼索深谷天穹隕鐵礦脈與主城雲帆貨棧，絕不設環城載客高架"
+
+  - id: "lantern-rim-overlook"
+    recommended_level: "111-116"
+    sub_zone_id: "floor-090-lantern-rim"
+    name_zh: "B 區白大理石燈火觀景長廊 & 出征名牌鐵欄"
+    name_en: "Lantern Rim Colonnade & Pledge Nameplate Railing"
+    type: "overhang_landmark"
+    zone_tag: "safe_zone"
+    safe_zone: true
+    outside_rim_allowed: true       # 正南緣向雲海外懸 45 m 之純白大理石柱廊與鏤空鋼台
+    start: { x: 0.0, y: -745.0, floor_z: 2.0 }
+    end: { x: 0.0, y: -820.0, floor_z: 2.0 }
+    arc_width_m: 130.0
+    width_m: 10.0
+    landmarks:
+      - id: "tommykm-keeper-plaque"
+        name: "第 90 層開拓層主青銅銘牌（TOMMYKM）& 孤燈"
+        pos: { x: 0.0, y: -818.0, floor_z: 2.0 }
+      - id: "pledge-nameplate-railing"
+        name: "出征立約青銅名牌鐵欄（方案 1：生還取回，陣亡永留）"
+        pos: { x: -46.0, y: -788.0, floor_z: 2.0 }
+      - id: "prism-mirror-array"
+        name: "12 組萬家燈火導光稜鏡陣列"
+        pos: { x: 46.0, y: -788.0, floor_z: 2.0 }
+
+  - id: "starlight-rim-ring"
+    recommended_level: "112-115"
+    sub_zone_id: "floor-090-starlight-rim"
+    name_zh: "外環星海懸廊"
+    name_en: "Starlight Rim Ring"
+    type: "field_ring"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: 0.0, y: 0.0 }
+    inner_radius_m: 750.0
+    outer_radius_m: 775.0
+    floor_z: 2.0
+    top_z: 8.0
+
+  - id: "nameless-crucible"
+    recommended_level: "113-116"
+    sub_zone_id: "floor-090-nameless-crucible"
+    name_zh: "九十層・無銘試劍原（系統原生古試劍遺跡）"
+    name_en: "The Nameless Crucible"
+    type: "labyrinth"
+    zone_tag: "labyrinth"
+    safe_zone: false
+    center: { x: 0.0, y: 120.0 }
+    floor_z: 10.0
+    top_z: 185.0
+    radius_m: 195.0
+    landmarks:
+      - id: "grand-pendulum-landmark"
+        name: "遠景百公尺鍛金結構巨擺（12.0s × 38 Hz 視覺與聽覺心跳地標）"
+        pos: { x: -125.0, y: 145.0, floor_z: 10.0, pivot_z: 185.0 }
+      - id: "resonance-gate-1"
+        name: "第一劍技共鳴門（斬擊衝量鎖＋試劍偶與原生古劍架）"
+        pos: { x: 0.0, y: -15.0, floor_z: 10.0 }
+      - id: "resonance-gate-2"
+        name: "第二劍技共鳴門（突刺衝量鎖）"
+        pos: { x: 0.0, y: 85.0, floor_z: 10.0 }
+      - id: "resonance-gate-3"
+        name: "第三劍技共鳴門（打擊重破鎖）"
+        pos: { x: 0.0, y: 185.0, floor_z: 10.0 }
+      - id: "resonance-gate-4"
+        name: "第四劍技共鳴門（多段 Switch 連擊終鎖）"
+        pos: { x: 0.0, y: 285.0, floor_z: 12.0 }
+
+  - id: "heliostat-mirror-terrace"
+    recommended_level: "111-113"
+    sub_zone_id: "floor-090-heliostat-terrace"
+    name_zh: "鏡面日晷台地"
+    name_en: "Heliostat Mirror Terrace"
+    type: "field"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: -440.0, y: -60.0 }
+    floor_z: 8.0
+    top_z: 58.0
+    radius_m: 230.0
+    landmarks:
+      - { id: "mirror-array-alpha", name: "二十四面 18m 定日鏡陣列", pos: { x: -480.0, y: -40.0, floor_z: 12.0 } }
+      - { id: "crystal-seam-west", name: "星海共振晶體露頭", pos: { x: -585.0, y: 45.0, floor_z: 14.0 } }
+
+  - id: "counterweight-cable-gorge"
+    recommended_level: "112-115"
+    sub_zone_id: "floor-090-cable-gorge"
+    name_zh: "配重鋼索深谷"
+    name_en: "Counterweight Cable Gorge"
+    type: "field"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: 435.0, y: -45.0 }
+    floor_z: -12.0
+    top_z: 48.0
+    radius_m: 235.0
+    landmarks:
+      - { id: "pulley-shaft-east", name: "東側主滑輪配重井", pos: { x: 470.0, y: -30.0, floor_z: -12.0 } }
+      - { id: "meteoric-iron-vein", name: "天穹隕鐵露頭礦脊（單線礦車吊籃起點）", pos: { x: 520.0, y: 25.0, floor_z: -6.0 } }
+      - { id: "suspension-bridge-east", name: "十二秒律動懸索橋", pos: { x: 315.0, y: -155.0, floor_z: -2.0 } }
+
+  - id: "zero-degree-tuning-vault"
+    recommended_level: "113-115"
+    sub_zone_id: "floor-090-tuning-vault"
+    name_zh: "零度調音夾層"
+    name_en: "Zero-Degree Tuning Vault"
+    type: "hidden_area"
+    zone_tag: "field"
+    safe_zone: false
+    center: { x: -120.0, y: -685.0 }
+    floor_z: -18.0
+    top_z: -10.0
+    size_m: { x: 38.0, y: 24.0 }
+    entry_hatch: { x: -120.0, y: -672.0, floor_z: 0.0 }
+
+  - id: "starlight-blade-cairn"
+    recommended_level: "114-116"
+    sub_zone_id: "floor-090-boss-arena"
+    name_zh: "無頂星海圓形劍塚（守層 Boss 房）"
+    name_en: "The Starlight Blade Cairn"
+    type: "boss_arena"
+    zone_tag: "anti_crystal_zone"
+    safe_zone: false
+    anti_crystal: true
+    sealed_on_entry: true
+    center: { x: 0.0, y: 495.0 }
+    floor_z: 24.0
+    top_z: 220.0
+    diameter_m: 96.0
+    radius_m: 48.0
+    mechanics_geometry:
+      planted_weapon_ring_radius_m: 34.0   # 環繞戰場插滿數十種制式白鋼兵器供巡禮者親手拔劍
+      center_greatsword_pedestal: { x: 0.0, y: 495.0, floor_z: 24.0 }
+      north_stairs_to_f091: { x: 0.0, y: 548.0, floor_z: 26.0 }
+
+routes:
+  - { from: "lampwatch-bastion", to: "lantern-rim-overlook", distance_m: 165, walk_s: 118, run_s: 42, note: "經託付迴廊直通 B 區純白觀景長廊" }
+  - { from: "lampwatch-bastion", to: "nameless-crucible", distance_m: 360, walk_s: 257, run_s: 90, note: "過星樞北門檢哨踏入覆霜無銘試劍原" }
+  - { from: "lampwatch-bastion", to: "heliostat-mirror-terrace", distance_m: 540, walk_s: 386, run_s: 135, note: "西側石坡道，正午須留意反光致盲角" }
+  - { from: "lampwatch-bastion", to: "counterweight-cable-gorge", distance_m: 550, walk_s: 392, run_s: 138, note: "沿單線礦車吊籃線與懸索橋直達東側隕鐵礦脈" }
+  - { from: "nameless-crucible", to: "starlight-blade-cairn", distance_m: 210, walk_s: 150, run_s: 52, note: "依序震開四道劍技共鳴門直抵反轉移封門星海劍塚" }
+  - { from: "lampwatch-bastion", to: "zero-degree-tuning-vault", distance_m: 145, walk_s: 105, run_s: 40, note: "西南檢修蓋板垂降 18 m" }

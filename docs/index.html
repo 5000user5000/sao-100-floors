@@ -39,7 +39,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
 
   <!-- 2026 Unified @graph JSON-LD -->
   <script type="application/ld+json">
@@ -60,7 +60,10 @@
         "@id": "https://waterdolphinkiller.github.io/sao-100-floors/#org",
         "name": "SAO 100 Floors Community",
         "url": "https://github.com/waterdolphinkiller/sao-100-floors",
-        "sameAs": ["https://github.com/waterdolphinkiller/sao-100-floors"]
+        "sameAs": [
+          "https://github.com/waterdolphinkiller/sao-100-floors",
+          "https://discord.gg/B5aDevWKFs"
+        ]
       },
       {
         "@type": "WebPage",
@@ -146,6 +149,11 @@
         <a href="./" class="active" aria-current="page">繁中</a>
         <a href="./en/" lang="en" hreflang="en">EN</a>
       </div>
+      <button type="button" class="sao-sfx-btn" id="sao-sfx-toggle" aria-pressed="false" title="切換 SAO 原著水晶選單音效">
+        <span class="sfx-dot" aria-hidden="true"></span>
+        <span>SFX</span>
+      </button>
+      <a class="nav-cta nav-discord" href="https://discord.gg/B5aDevWKFs" target="_blank" rel="noopener" title="加入官方 Discord 攻略組與開發者社群">Discord ↗</a>
       <a class="nav-cta" href="https://github.com/waterdolphinkiller/sao-100-floors" target="_blank" rel="noopener">GitHub ↗</a>
     </nav>
   </header>
@@ -171,8 +179,24 @@
         </p>
 
         <div class="hero-actions">
-          <a class="btn-ivory" href="#atlas">探索 100 層圖譜 ↓</a>
-          <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml" target="_blank" rel="noopener">認領樓層成為層主 ↗</a>
+          <a class="btn-ivory sao-cta-primary" href="#atlas">
+            <span class="sao-medallion" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="7"/></svg>
+            </span>
+            <span>探索 100 層圖譜</span>
+          </a>
+          <a class="btn-brass sao-cta-dive" href="./demos/floor-001/">
+            <span class="sao-medallion dive" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/></svg>
+            </span>
+            <span>LINK START · 3D 起點之鎮</span>
+          </a>
+          <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml" target="_blank" rel="noopener">
+            <span class="sao-medallion" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 3 15 9 21 10 16.5 14.5 17.5 21 12 18 6.5 21 7.5 14.5 3 10 9 9 12 3"/></svg>
+            </span>
+            <span>認領樓層成為層主 ↗</span>
+          </a>
         </div>
 
         <div class="hero-metrics" aria-label="即時建設指標">
@@ -193,16 +217,19 @@
 
       <div class="scene-hud">
         <div class="hover-telemetry" id="scene-telemetry">
-          <div class="t-code" id="t-code">FLOOR 001 · Ø 10.00 KM</div>
-          <div class="t-name" id="t-name">起點之鎮與翡翠草原</div>
-          <div class="t-hint">移動滑鼠感受深度視差 · 點擊城堡地標直達樓層檔案</div>
+          <div class="telemetry-core" aria-hidden="true"><span></span></div>
+          <div class="telemetry-body">
+            <div class="t-code" id="t-code">FLOOR 001 · Ø 10.00 KM</div>
+            <div class="t-name" id="t-name">起點之鎮與翡翠草原</div>
+            <div class="t-hint">移動滑鼠感受深度視差 · 點擊城堡地標直達樓層檔案</div>
+          </div>
         </div>
         <div class="time-controls" role="group" aria-label="艾恩葛朗特日夜天穹切換">
-          <button class="time-btn" data-time="dawn">拂曉 Dawn</button>
-          <button class="time-btn" data-time="day">白晝 Day</button>
-          <button class="time-btn active" data-time="dusk">黃昏 Dusk</button>
-          <button class="time-btn" data-time="night">星夜 Night</button>
-          <button class="time-btn" data-time="live">實時 Live</button>
+          <button type="button" class="time-btn" data-time="dawn"><i class="t-ico" aria-hidden="true">◐</i><span>拂曉</span></button>
+          <button type="button" class="time-btn" data-time="day"><i class="t-ico" aria-hidden="true">☀</i><span>白晝</span></button>
+          <button type="button" class="time-btn active" data-time="dusk"><i class="t-ico" aria-hidden="true">◑</i><span>黃昏</span></button>
+          <button type="button" class="time-btn" data-time="night"><i class="t-ico" aria-hidden="true">☽</i><span>星夜</span></button>
+          <button type="button" class="time-btn" data-time="live"><i class="t-ico" aria-hidden="true">◈</i><span>實時</span></button>
         </div>
       </div>
     </section>
@@ -364,22 +391,66 @@
           </div>
         </div>
 
-        <div class="monument-box reveal">
-          <div>
-            <div class="section-num">MONUMENT OF BUILDERS // 黑鐵宮生命之碑</div>
-            <h3 style="font-family:'Noto Serif TC',serif;font-size:24px;margin-bottom:14px;">層主冠名權、LA 終結者與專屬 SAO 狀態卡</h3>
-            <p style="font-size:14.5px;color:var(--ink-stone);margin-bottom:22px;">
-              合併首個 PR 即可刻名黑鐵宮並自動生成可貼至個人 GitHub 主頁的 SVG 狀態卡；認領建成樓層可將自己的原創角色設為該層常駐 NPC；補齊某層最後一塊拼圖的玩家則獨享全層唯一的 <strong>Last Attack Bonus</strong> 榮譽。
-            </p>
-            <div style="display:flex;flex-wrap:wrap;gap:12px;">
-              <a class="btn-ivory" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/MONUMENT_OF_BUILDERS.md" target="_blank" rel="noopener">查看黑鐵宮名錄 ↗</a>
-              <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/docs/REWARDS.md" target="_blank" rel="noopener">領取個人狀態卡指南</a>
+        <div class="sao-monument-shell reveal" id="monument-panel">
+          <div class="sao-monument-head">
+            <div>
+              <div class="section-num">MONUMENT OF BUILDERS // 黑鐵宮生命之碑</div>
+              <h3>層主冠名權、LA 終結者與專屬 SAO 狀態卡</h3>
+              <p>
+                合併首個 PR 即可刻名黑鐵宮並自動生成專屬 SVG 狀態卡；左側依階級篩選或搜尋任一建造者，右側即刻以原著懸浮抽屜形式檢視全尺寸狀態卡並直達負責樓層。
+              </p>
+            </div>
+            <div class="sao-monument-links">
+              <a class="btn-ivory" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/MONUMENT_OF_BUILDERS.md" target="_blank" rel="noopener">查看完整名錄 ↗</a>
+              <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/docs/REWARDS.md" target="_blank" rel="noopener">領取狀態卡指南</a>
             </div>
           </div>
-          <div class="builders-cards" id="builders-cards">
-            <a href="https://github.com/waterdolphinkiller" target="_blank" rel="noopener">
-              <img src="./cards/waterdolphinkiller.svg" alt="SAO 100 Floors 創始建造者 @waterdolphinkiller 狀態卡" width="560" height="210" loading="lazy" />
-            </a>
+
+          <div class="sao-monument-toolbar">
+            <div class="sao-bfilter-group" role="tablist" aria-label="建造者階級篩選">
+              <button type="button" class="sao-bfilter active" data-bfilter="all">全部 <span id="bf-count-all">0</span></button>
+              <button type="button" class="sao-bfilter" data-bfilter="founder">👑 創始</button>
+              <button type="button" class="sao-bfilter" data-bfilter="la">🏆 LA 終結者</button>
+              <button type="button" class="sao-bfilter" data-bfilter="keeper">🏰 層主</button>
+            </div>
+            <input class="sao-bsearch" id="builder-search" type="search" placeholder="搜尋 @帳號 或樓層（例如 48、SYZBZ）..." aria-label="搜尋建造者" />
+          </div>
+
+          <div class="sao-monument-drawer">
+            <div class="builder-roster" id="builder-roster" role="listbox" aria-label="黑鐵宮建造者名單"></div>
+
+            <div class="builder-stage" id="builder-stage" aria-live="polite">
+              <div class="builder-progress-track" aria-hidden="true"><div class="builder-progress-bar" id="builder-progress-bar"></div></div>
+              <div class="builder-stage-meta">
+                <span class="builder-tier-badge" id="bs-tier">FOUNDER EDITION</span>
+                <span class="builder-index-num" id="bs-index">01 / 01</span>
+              </div>
+
+              <div class="builder-card-3d" id="builder-card-3d">
+                <a id="builder-card-link" href="https://github.com/waterdolphinkiller" target="_blank" rel="noopener">
+                  <img id="builder-card-img" src="./cards/waterdolphinkiller.svg" alt="SAO 100 Floors 創始建造者 @waterdolphinkiller 狀態卡" width="560" height="210" />
+                </a>
+                <div class="builder-card-sheen" aria-hidden="true"></div>
+              </div>
+
+              <div class="builder-stage-quote" id="bs-quote">「必須是真的飛上去的鋼鐵之城。」</div>
+
+              <div class="builder-floor-row">
+                <span class="builder-floor-label">負責樓層</span>
+                <div class="builder-floor-chips" id="builder-floor-chips"></div>
+              </div>
+
+              <div class="builder-controls">
+                <div class="builder-nav-btns">
+                  <button type="button" class="sao-circle-nav" id="btn-builder-prev" aria-label="上一位建造者">◀</button>
+                  <button type="button" class="sao-circle-nav" id="btn-builder-next" aria-label="下一位建造者">▶</button>
+                </div>
+                <div class="builder-action-btns">
+                  <button type="button" class="btn-brass sao-copy-btn" id="btn-copy-card">📋 複製 GitHub 貼卡碼</button>
+                  <a class="btn-ivory sao-profile-btn" id="btn-builder-gh" href="https://github.com/waterdolphinkiller" target="_blank" rel="noopener">GitHub ↗</a>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -425,6 +496,30 @@
     </section>
   </main>
 
+  <!-- Canon SAO Floating Circular Spine Navigation -->
+  <nav class="sao-spine" id="sao-spine" aria-label="SAO 快速圓形導覽選單">
+    <a class="sao-spine-btn active" href="#top" data-section="top" aria-label="浮游城觀測站">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 6v12H4V9l8-6z"/><path d="M9 21v-6h6v6"/></svg>
+      <span class="sao-spine-tip">浮游城觀測站</span>
+    </a>
+    <a class="sao-spine-btn" href="#architecture" data-section="architecture" aria-label="七大世界模組">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      <span class="sao-spine-tip">七大世界模組</span>
+    </a>
+    <a class="sao-spine-btn" href="#atlas" data-section="atlas" aria-label="100 層即時圖譜">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+      <span class="sao-spine-tip">百層剖面圖譜</span>
+    </a>
+    <a class="sao-spine-btn" href="#governance" data-section="governance" aria-label="黑鐵宮建造者名錄">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2l3 7h7l-5.5 4.2L18.5 21 12 16.8 5.5 21l2-7.8L2 9h7l3-7z"/></svg>
+      <span class="sao-spine-tip">黑鐵宮名錄卡</span>
+    </a>
+    <a class="sao-spine-btn sao-spine-dive" href="./demos/floor-001/" aria-label="Link Start 進入第 1 層 3D 世界">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>
+      <span class="sao-spine-tip">LINK START · 第 1 層 3D</span>
+    </a>
+  </nav>
+
   <footer>
     <div class="footer-inner">
       <div>
@@ -433,6 +528,7 @@
       </div>
       <div class="footer-links">
         <a href="./en/">English</a>
+        <a href="https://discord.gg/B5aDevWKFs" target="_blank" rel="noopener">Discord</a>
         <a href="https://github.com/waterdolphinkiller/sao-100-floors" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/waterdolphinkiller/sao-100-floors/discussions" target="_blank" rel="noopener">Discussions</a>
         <a href="./llms.txt">llms.txt</a>
@@ -442,6 +538,6 @@
     </div>
   </footer>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=3"></script>
 </body>
 </html>

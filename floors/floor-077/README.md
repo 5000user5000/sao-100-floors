@@ -1,0 +1,42 @@
+---
+floor: 77
+name_zh: "第 77 層：濕地交通驛站"
+name_en: "Floor 77: Wetland Transit Station"
+status: "draft"
+floor_keeper: "@jeffrey14023"
+canon_anchor: false # true 代表原著已有核心設定，false 代表社群自由原創
+diameter_km: 2.4
+recommended_level: "10-14"
+biome: "濕地"
+ai_assisted: true
+ai_role: "AI assisted with workflow and formatting; concept selected by contributor"
+---
+
+# 第 77 層：濕地交通驛站 (Floor 77: Wetland Transit Station)
+> 第一眼印象：旅人初到時，首先看見濕地中的交通驛站，也感受到空氣裡的濕氣。
+
+## 1. 空間結構與地圖拓撲（Map & Spatial Layout）
+
+- **轉移門主城**：名稱與建築風格待定；目前構想是濕地中的交通驛站，並販售應對濕滑路面的防滑鞋。
+- **周邊村莊 / 據點**：待構思。
+- **野外區域**：濕地；主要困難是季節性暴雨。
+- **迷宮區（Labyrinth）**：待構思。
+- **隱藏區域**：Boss 房地板蓋板下方的通道（攻略 Boss 後可探索）。
+
+```text
+交通驛站 → 濕地木棧道 → 通往迷宮的橋（雨中遭雷擊損毀）
+```
+
+## 2. 核心劇本與事件（Main Arc & Quests）
+- **攻略主線**：雨中雷擊損毀了通往迷宮的橋樑；主要目標是完成修復任務。
+- **代表任務**：玩家可透過打怪後到驛站兌換修橋材料，或自行採集材料（例如砍樹）；取得材料後，可選擇親自修橋或付費委託 NPC。親自修復可獲得成就或稱號「最會修橋之人」。
+## 3. 關鍵人物與 NPC（Characters）
+- **代表性 NPC**：驛站材料兌換 NPC 與橋樑修理委託 NPC（角色名稱與個性待構思）。
+
+## 4. 怪物生態與守層 Boss（Ecosystem & Floor Boss）
+- **野外區域**：濕地；雨季經常降雨、偶有雷暴；無雨時景色優美。
+- **守層 Boss**：黑鐵塔王（由燈塔改造而成的機械造物）。Boss 房機關會傾倒積存的雨水，玩家需打開地板蓋板排水；攻略關鍵是設法令 Boss 短路，使其短暫僵直。
+
+## 5. 全感官環境與音樂（Sensory Environment & Audio）
+- 環境物理與五感規格：見 [`environment.yaml`](./environment.yaml)
+- 城鎮／野外／迷宮／Boss 音樂規格：見 [`audio.md`](./audio.md)

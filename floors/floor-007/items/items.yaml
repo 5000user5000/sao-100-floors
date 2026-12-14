@@ -1,0 +1,136 @@
+# Floor 007 道具目錄（v0.3 草稿，本地未送出）
+# 標示：canon_anchor = 正史錨點；provisional = 推論可調；unverified = 未查證
+# 價格與 economy-spec.yaml 對齊；本檔不重複定義匯率與抽成，只登記道具面
+floor: 7
+version: "0.3-draft"
+power_cap: "裝備與 LA 不超過 Act I 裝備階梯一階"
+items:
+  # 賭場與通行
+  - id: "currency_volupta_chip"
+    name_zh: "沃爾普塔籌碼"
+    type: "currency"
+    rate_col: 100                # canon_anchor，economy-spec currency 既有
+    redeem_fee_rate: 0.02        # provisional，economy-spec 既有
+    tradable: false
+  - id: "pass_vip_beach"
+    name_zh: "VIP 海灘通行證"
+    type: "access_pass"
+    cost_chips: 5000             # unverified，economy-spec redemption_catalog 既有
+    alternative_paths: ["海濱任務聲望", "料理攤消費累積"]
+    tradable: false
+  - id: "pass_arena_vip_seat"
+    name_zh: "鬥技場貴賓席入場權"
+    type: "access_pass"
+    source: "quest 《籠門的聲音》盲聽三次全對（既有獎勵）"
+    alt_price_col_per_night: 300 # provisional
+    tradable: false
+  - id: "ticket_arena_day"
+    name_zh: "鬥技場日場門票"
+    type: "ticket"
+    price_col: 30                # v0.1 物價錨點
+    strike_refund: true          # flag_f007_arena_strike 期間自動退票
+  - id: "ticket_arena_night"
+    name_zh: "鬥技場夜場門票"
+    type: "ticket"
+    price_col: 80                # v0.1 物價錨點
+    strike_refund: true
+  # 鬥技場獎勵與情報
+  - id: "lore_monster_moves_fragment"
+    name_zh: "怪物招式圖鑑殘頁"
+    type: "lore_collectible"
+    source: "quest 《賠率之夜》A/B 分支；舊場開啟後（flag_f007_old_arena_open）"
+    effect: "同種怪物集齊 3 頁解鎖前搖方向提示，不給秒數"  # provisional 門檻
+    tradable: true
+  - id: "coupon_capture_intel"
+    name_zh: "捕捉隊情報折扣券"
+    type: "coupon"
+    source: "quest 《賠率之夜》獎勵（既有）"
+    discount_rate: 0.20          # provisional，一次性
+    tradable: false
+  - id: "souvenir_arena_chip"
+    name_zh: "賽事紀念籌碼"
+    type: "souvenir"
+    source: "單日夜賽 5 場全勤觀賽贈品"  # provisional 條件
+    redeemable_col: 0
+    tradable: false
+  - id: "tool_decolorant"
+    name_zh: "脫色劑"
+    type: "consumable_tool"
+    source: "萊克西奧藥劑店；料理攤檸檬鹽可替代（生活路徑）"
+    price_col: 120               # provisional
+    use: "《賠率之夜》染色偽裝鑑定"
+  # 香料、飼料與跨層物流
+  - id: "spice_heat_resistant"
+    name_zh: "耐熱料理香料"
+    type: "trade_good"
+    source: "下層商隊經順風之路運入（quest-ecology-caravan 既有）"
+    hold_cap: 20                 # provisional，超額市價回收防囤積
+    shortage_effect: "斷供時耐熱料理與逆風之路補給漲價"
+  - id: "quest_spice_sample"
+    name_zh: "香料樣本"
+    type: "quest_item"
+    note: "伏筆物件，標來源樓層與日期，不綁上層劇情"
+    tradable: false
+    droppable: false
+  - id: "feed_monster_ration"
+    name_zh: "怪物飼料"
+    type: "supply"
+    states: ["standard", "tampered"]
+    flag_links: ["flag_f007_feed_tampered"]
+    identify_via: "獸醫組阿爐或檢驗道具，不靠肉眼"
+  - id: "quest_sealed_ledger"
+    name_zh: "封蠟帳本"
+    type: "quest_item"
+    source: "停賽的舊場（flag_f007_old_arena_open 後取得）"
+    deliver_to: "轉移門"
+    flag_links: ["flag_f007_ledger_delivered_up"]
+    tradable: false
+    droppable: false
+    openable: false
+  # 野外掉落與素材（v0.1 生態表登記）
+  - id: "material_beetle_shell"
+    name_zh: "甲蟲甲殼"
+    type: "material"
+    source: "草原甲蟲 Lv.13-14"
+  - id: "material_stinger"
+    name_zh: "蜂針"
+    type: "material"
+    source: "毒針蜂群 Lv.14-15"
+  - id: "material_heat_leather"
+    name_zh: "耐熱皮革"
+    type: "material"
+    source: "熱浪鬣犬 Lv.14-15；Boss 常規掉落亦有"
+  - id: "material_crab_shell"
+    name_zh: "蟹殼碎片"
+    type: "material"
+    source: "沙灘巨蟹 Lv.15-16"
+  - id: "material_vine_fiber"
+    name_zh: "藤蔓纖維"
+    type: "material"
+    source: "藤蔓猿 Lv.16 菁英群"
+  - id: "consumable_coconut_drink"
+    name_zh: "椰子飲料"
+    type: "consumable"
+    price_col: 15                # v0.1 物價錨點
+    source: "沃爾普塔海濱帶"
+  # Boss 與 LA（boss.md 既有，登記 id）
+  - id: "material_wyrm_scale"
+    name_zh: "火龍鱗片"
+    type: "material"
+    source: "守層 Boss 火龍阿吉埃拉常規掉落"
+  - id: "material_crystal_shard_basic"
+    name_zh: "初級結晶碎片"
+    type: "material"
+    source: "守層 Boss 常規掉落（Act I 素材階梯）"
+  - id: "la_wyrm_reverse_scale"
+    name_zh: "火龍的逆鱗"
+    type: "last_attack_bonus"
+    source: "守層 Boss Last Attack"
+    effect: "鍛造防具火焰抗性略高，封頂 Act I 階梯一階"
+    tradable: true
+  - id: "weapon_casino_tier7_unique"
+    name_zh: "賭場限定武器（名稱原創待定）"
+    type: "equipment"
+    cost_chips: 100000           # provisional，economy-spec 既有
+    stock_limit: 1
+    stats: "未定，等維護者對兌換量級表態再補，不先給數值"

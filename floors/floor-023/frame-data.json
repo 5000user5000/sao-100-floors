@@ -1,0 +1,4 @@
+{"floor": 23, "unit": "ms", "ai_assisted": true, "skills": [
+ {"skill_id": "skill-f023-camellia-forge", "name_zh": "落花鍛", "weapon_type": "one_hand_sword", "hits_count": 2, "required_proficiency": 350, "trail_color": "#60C8FF", "pre_motion_ms": 220, "post_motion_delay_ms": 900, "hitstop_ms": 55,
+  "hits": [{"at_ms": 0, "damage_mult": 1.15, "damage_type": "slash"}, {"at_ms": 420, "damage_mult": 1.30, "damage_type": "slash"}],
+  "note": "與 LA 山茶花刃同源【本計畫原創，幀數據原作未公開】"}]}

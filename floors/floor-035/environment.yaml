@@ -1,0 +1,182 @@
+# 第 35 層全感官環境規格（Floor 35 Sensory Environment Spec）
+# 考據錨點：密歇白牆紅瓦、寬闊鵝卵石街道、2–5 層緊密建築；風見雞亭二層旅店與起司蛋糕；
+# 迷路森林巨樹棋盤分區、一分鐘連結重組、轉移結晶只送往森林另一區、巨型樅樹。
+# 溫度、氣壓、風速、氣味強度與子區域玩法參數為本計畫原創規格，非原作公布數值。
+floor: 35
+zone_id: "floor-035-mishe-wandering-forest"
+zone_name: "密歇與迷路森林"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依原作地貌查證結果整理五感參數；數值為本計畫原創，待層主逐字審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 94.0
+  air_density_kg_m3: 1.10
+  note: "Act IV 中層高度：呼吸無礙，森林深處濕氣與低光才是主要負擔；不做窒息懲罰"
+
+climate:
+  base_temp_c:
+    day: 19.0
+    night: 11.0
+  humidity_percent: 62
+  wind:
+    dominant_direction: "S"
+    speed_m_s_range: [1.5, 5.0]
+    gust_character: "密歇街道風被緊密建築切碎，紅瓦屋頂上方風聲穩定；進入迷路森林後風速驟降，巨樹樹冠把聲音悶住，只剩換位前的樹根摩擦與遠處葫蘆壺碰撞"
+  weather_cycle:
+    - state: "clear_mild"
+      probability: 0.55
+    - state: "forest_mist"
+      probability: 0.25
+    - state: "light_rain"
+      probability: 0.15
+    - state: "winter_snow_event"
+      probability: 0.05
+
+lighting:
+  sky_dome_ceiling_height_m: 280
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 3000
+  night_ambient_source: "密歇旅店與道具店的暖色窗光、街道石燈；森林內幾乎無光，靠苔蘚微光與隊友的照明道具，換位提示以樹影變化為主"
+  steel_castle_visibility: "約 30%（Act IV 基準）。密歇與森林保留原作紅瓦與巨樹；鋼鐵錨點放在迷宮塔外牆鉚接鋼肋、維修梯與上一層底盤陰影邊界"
+
+sensory_details:
+  olfactory_scents:
+    - source: "風見雞亭餐廳"
+      intensity: 0.7
+      note: "起司蛋糕、熱湯與烤麵包香；推門瞬間切斷街道塵土味，是回城玩家的第一個安全訊號"
+    - source: "密歇鵝卵石街道"
+      intensity: 0.45
+      note: "皮革、武器油、馬車木輪與市集香料；中級玩家生活經濟的味道"
+    - source: "迷路森林"
+      intensity: 0.75
+      note: "苔蘚、潮濕樹皮、腐葉與樹根的土腥；醉狂猿人接近時多一絲發酵果酒味（原創聽覺/嗅覺提示）"
+    - source: "巨型樅樹（聖誕期間）"
+      intensity: 0.6
+      note: "冷冽松脂與雪的味道；非聖誕期間只有松脂，沒有雪"
+  tactile_surfaces:
+    - material: "密歇鵝卵石街道"
+      friction: 0.7
+      temperature_feel: "白天微溫，雨後濕滑；石面被無數靴底磨得發亮"
+      footstep_feedback: "腳步聲清脆，隊伍列隊時節奏整齊"
+    - material: "森林苔蘚與樹根地面"
+      friction: 0.48
+      temperature_feel: "陰涼潮濕，樹根隆起處絆腳；換位時地面有輕微震動（原創提示）"
+      footstep_feedback: "腳步聲被苔蘚吞掉，隊伍拉長時尾端聽不見前方暗號"
+    - material: "風見雞亭木地板"
+      friction: 0.62
+      temperature_feel: "溫暖乾燥，二樓走廊木板會輕響"
+      footstep_feedback: "晚歸者的腳步聲會吵醒隔壁房——原作中桐人與西莉卡房間相鄰的氛圍"
+  soundscape_layers:
+    ambient_bed: "密歇是市集人聲、道具店風鈴與旅店碗盤；森林是枝葉摩擦、水滴與換位前的寂靜"
+    midground_events:
+      - "轉移門開啟低鳴與廣場人聲"
+      - "告示板前報時練習的倒數聲（原創制度）"
+      - "森林換位前 3 秒樹根摩擦聲（原創提示音，正典規則的表現層）"
+      - "醉狂猿人葫蘆壺碰撞的悶響"
+      - "聖誕期間巨樅下遠處的斧刃拖雪聲（原創活動表現）"
+    spatial_acoustics: "密歇街道回音短而溫暖；森林吸音強，聲音距離被低估，喊話容易誤判方向——這正是隊伍走散的原因之一"
+
+sub_zones:
+  - zone_id: "floor-035-mishe"
+    name_zh: "密歇"
+    canon_status: "原作主街區；地圖告示板與互助角為本計畫原創"
+    tags: ["safe_zone", "teleport_gate", "supply"]
+    temp_c_range: [11.0, 20.0]
+    humidity_percent: 55
+    note: "白牆紅瓦、鵝卵石街道、2–5 層緊密建築；風見雞亭與道具店相鄰"
+  - zone_id: "floor-035-weathercock"
+    name_zh: "風見雞亭"
+    canon_status: "原作旅店與起司蛋糕；女主人瑪塔為本計畫原創"
+    tags: ["inn", "restaurant", "safe_zone"]
+    temp_c_range: [16.0, 22.0]
+    humidity_percent: 50
+    note: "二層旅店，一樓餐廳二樓客房；畢娜在此復活"
+  - zone_id: "floor-035-wandering-forest"
+    name_zh: "迷路森林"
+    canon_status: "原作次要迷宮與一分鐘換位規則；練習區為本計畫原創"
+    tags: ["field_dungeon", "warp_grid", "anti_escape_crystal"]
+    temp_c_range: [9.0, 17.0]
+    humidity_percent: 74
+    note: "巨樹棋盤分區；轉移結晶只送往森林另一區；醉狂猿人為最強等級怪物"
+  - zone_id: "floor-035-giant-fir"
+    name_zh: "巨型樅樹"
+    canon_status: "原作尼可拉斯出現點；活動節奏為本計畫原創"
+    tags: ["event_boss_spawn", "landmark"]
+    temp_c_range: [2.0, 14.0]
+    humidity_percent: 68
+    note: "巨大彎曲樅樹；聖誕期間為活動 Boss 出現點"
+  - zone_id: "floor-035-labyrinth"
+    name_zh: "迷宮塔"
+    canon_status: "原作未描寫；全區為本計畫原創"
+    tags: ["labyrinth", "warp_rooms", "mapping"]
+    temp_c_range: [10.0, 16.0]
+    humidity_percent: 60
+    note: "房間連結每分鐘重組，換位前有樹根摩擦預兆；外牆露出鉚接鋼肋"
+  - zone_id: "floor-035-boss-room"
+    name_zh: "巴魯加樹冠競技場"
+    canon_status: "守層 Boss 原作未公開；全區為本計畫原創"
+    tags: ["boss_room", "warp_platforms"]
+    temp_c_range: [10.0, 17.0]
+    humidity_percent: 65
+    note: "八塊扇形平台每 60 秒換位；不設結晶無效化（該規則第 74 層首次出現）"
+
+gameplay_modifiers:
+  wandering_forest_warp:
+    applies_to: "floor-035-wandering-forest"
+    canon_status: "原作正典：一分鐘連結重組、轉移結晶只送往森林另一區、地圖可確認連結"
+    effects:
+      - "進入一區 60 秒後連結隨機重組"
+      - "轉移結晶不回城，只送往森林另一區"
+      - "持地圖者可確認目前區域連結方向"
+  map_sharing_discipline:
+    canon_status: "本計畫原創玩法，源自西莉卡離隊事件的教訓"
+    hooks:
+      - "出發前在告示板登記地圖持有人與備份"
+      - "雙地圖隊伍走散時會合機率上升"
+      - "只登記一人的隊伍，NPC 會出言提醒"
+  drunk_ape_presence:
+    canon_status: "原作正典：醉狂猿人為森林最強等級怪物；提示音為原創表現"
+    hooks:
+      - "葫蘆壺碰撞聲先於怪物出現"
+      - "落單者更容易被換位送到猿人群面前"
+
+# --- 深化補完（Tier 2，本計畫原創）：戰爭迷霧 / zone tags / 尺規 / 技術掛載 ---
+fog_of_war:
+  initial_unlocked: ["floor-035-mishe", "floor-035-weathercock"]
+  unlock_methods: ["親自踏足繪製", "向地圖商購買測繪圖（寫入 unlocked_map_chunks）"]
+  forest_note: "換位不重置已解鎖區塊；地圖顯示曾到過之處，連結關係每 60 秒重組"
+zone_tag_mapping:
+  floor-035-mishe: ["safe_zone"]
+  floor-035-weathercock: ["safe_zone"]
+  floor-035-wandering-forest: ["field"]
+  floor-035-giant-fir: ["field"]
+  floor-035-labyrinth: ["labyrinth"]
+  floor-035-boss-room: ["labyrinth"]  # 非 anti_crystal_zone；結晶無效化為第 74 層首次出現
+spatial_scale:
+  unit: "1 unit = 1 m, Y-up"
+  boss_arena_diameter_m: 48
+  boss_arena_height_m: 20
+  labyrinth_corridor_width_m_min: 3.6
+  door_frame_m: [2.3, 1.3]
+tech_binding:
+  renderer: "Three.js WebGPURenderer + TSL (WebGL2 fallback)"
+  physics: "Rapier3D WASM — friction 欄位直接掛載地面材質；平台換位為剛體動畫"
+  asset_pipeline: "Tripo3D/Meshy -> retopology -> Mixamo rig -> gltf-transform (Meshopt/Draco + KTX2) -> .glb"
+  streaming: "單殼引擎按需串流本層資產包，離層 dispose"
+  art: "日系半寫實電影級 3D，PBR Metallic-Roughness，Albedo 禁純黑純白，鋼鐵可見度 30%"
+
+# --- 引擎載入補完：zones 與 safe spawn（對接 design-spec.yaml）---
+zones:
+  - {zone_id: "floor-035-mishe", zone_tag: "safe_zone", spawn: {id: "mishe_teleport_gate", pos: [0, 0, 0]}}
+  - {zone_id: "floor-035-weathercock", zone_tag: "safe_zone"}
+  - {zone_id: "floor-035-wandering-forest", zone_tag: "field"}
+  - {zone_id: "floor-035-giant-fir", zone_tag: "field"}
+  - {zone_id: "floor-035-labyrinth", zone_tag: "labyrinth"}
+  - {zone_id: "floor-035-boss-room", zone_tag: "labyrinth", anti_crystal_zone: false}
+safe_spawn: {id: "mishe_teleport_gate", zone_id: "floor-035-mishe", pos: [0, 0, 0]}
+cycles:  # RFC-0002 選填統一索引
+  - {id: forest_warp, period_s: 60, telegraph_s: 3, zones: ["floor-035-wandering-forest", "floor-035-labyrinth"]}
+  - {id: day_night, period_s: 86400, zones: ["floor-035-mishe", "floor-035-wandering-forest"]}
+  - {id: christmas_event, period: "annual_12-24", zones: ["floor-035-giant-fir"]}

@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Floor 007 — 常夏賭場與怪物鬥技場 3D Demo</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#87c7d9;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+  .hud{position:fixed;left:16px;top:16px;max-width:min(360px,calc(100vw - 32px));color:#17313a;background:rgba(255,251,238,.88);border:1px solid rgba(23,49,58,.16);border-radius:16px;padding:14px 16px;backdrop-filter:blur(8px)}
+  .hud h1{font-size:20px;line-height:1.25;margin:0 0 6px}
+  .hud p{font-size:13px;line-height:1.55;margin:0;color:#40565e}
+  .bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:min(680px,calc(100vw - 24px))}
+  button{appearance:none;border:1px solid rgba(23,49,58,.18);background:rgba(255,251,238,.92);color:#17313a;border-radius:999px;padding:10px 14px;font-size:14px;font-weight:650;cursor:pointer}
+  button:active{transform:scale(.98)}
+  button.primary,button.active{background:#146c7e;color:#fff;border-color:#146c7e}
+  #odds{position:fixed;right:16px;top:64px;width:min(300px,calc(100vw - 32px));color:#17313a;background:rgba(255,251,238,.92);border:1px solid rgba(23,49,58,.16);border-radius:16px;padding:14px 16px;backdrop-filter:blur(8px)}
+  #odds h2{font-size:16px;margin:0 0 8px}#odds p{font-size:13px;line-height:1.55;margin:6px 0}.oddsrow{display:flex;justify-content:space-between;gap:8px;margin:8px 0}.oddsrow button{flex:1}
+  #status{position:fixed;right:16px;top:16px;color:#17313a;background:rgba(255,251,238,.82);border-radius:999px;padding:8px 12px;font-size:13px}
+  @media(max-width:640px){.hud{left:12px;top:12px;padding:12px;max-width:calc(100vw - 24px)}.hud h1{font-size:17px}#status{right:12px;top:auto;bottom:calc(112px + env(safe-area-inset-bottom))}#odds{right:12px;top:auto;bottom:calc(156px + env(safe-area-inset-bottom));width:min(300px,calc(100vw - 24px))}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="app" aria-label="第 7 層沃爾普塔怪物鬥技場 3D 場景"></div>
+<section class="hud">
+  <h1>第 7 層：常夏賭場與怪物鬥技場</h1>
+  <p>沃爾普塔圓形鬥技場（戰鬥面 Ø42m）。拖曳旋轉、滾輪縮放；下方按鈕切換賽事機關。場景為程序化幾何，不新增大型模型或貼圖。</p>
+</section>
+<div id="status">LINK START 待命</div>
+<aside id="odds" aria-label="即時賠率牌">
+  <h2>賠率即情報</h2>
+  <p id="matchup">沙灘巨蟹（重甲） vs 熱浪鬣犬（高速）</p>
+  <div class="oddsrow"><button id="betCrab">押巨蟹 <span id="oddsCrab">1.80x</span></button><button id="betHound">押鬣犬 <span id="oddsHound">1.80x</span></button></div>
+  <p>體驗籌碼：<strong id="chips">500</strong> VC　<span id="betInfo">未下注</span></p>
+  <div class="oddsrow"><button id="anomaly">異常聲浪</button><button id="settle" class="primary">開賽結算</button></div>
+  <p id="oddsNote">讀機關狀態，再下注；彩池抽成 10%。</p>
+</aside>
+<nav class="bar" aria-label="鬥技場機關">
+  <button data-gimmick="platform">中央鐵盤升降</button>
+  <button data-gimmick="mist">石柱水霧</button>
+  <button data-gimmick="wet">地面灑水</button>
+  <button data-gimmick="gates">雙籠門開啟</button>
+  <button data-gimmick="daynight">切換夜賽</button>
+</nav>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// 共用資產只用相對路徑引用，不複製進本樓層目錄（輕量化紅線）。
+// 目標 repo 路徑：docs/demos/floor-007/index.html
+const SHARED = {
+  linkStartLogin: '../../shared/link-start-login.js',
+  saoVfx: '../../sao-vfx.js',
+  skyHdr: '../floor-001/textures/pbr/aincrad_sky_1k.hdr',
+  rigLoader: '../floor-001/glb-rig-loader.js',
+  lighting: '../floor-001/aincrad-lighting.js'
+};
+
+const statusEl = document.querySelector('#status');
+const setStatus = (text) => { statusEl.textContent = text; };
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.querySelector('#app').append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fd3e2);
+scene.fog = new THREE.Fog(0xbfe0e8, 90, 260);
+
+const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 500);
+camera.position.set(46, 34, 58);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 3, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.minDistance = 18;
+controls.maxDistance = 140;
+
+const sun = new THREE.DirectionalLight(0xfff2d6, 3.2);
+sun.position.set(45, 70, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -70; sun.shadow.camera.right = 70;
+sun.shadow.camera.top = 70; sun.shadow.camera.bottom = -70;
+scene.add(sun, new THREE.HemisphereLight(0xcfefff, 0xd8b98a, 1.25));
+
+const mat = {
+  beach: new THREE.MeshStandardMaterial({ color: 0xdec698, roughness: 1 }),
+  arenaSand: new THREE.MeshStandardMaterial({ color: 0xd9bd8b, roughness: 1 }),
+  cobalt: new THREE.MeshStandardMaterial({ color: 0x2456a6, roughness: .55 }),
+  crystal: new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9f1c, emissiveIntensity: 0, roughness: .3 }),
+  stone: new THREE.MeshStandardMaterial({ color: 0xe8e0cf, roughness: .92 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xf7f1df, roughness: .85 }),
+  roof: new THREE.MeshStandardMaterial({ color: 0xb75d43, roughness: .9 }),
+  iron: new THREE.MeshStandardMaterial({ color: 0x46525a, roughness: .45, metalness: .72 }),
+  water: new THREE.MeshStandardMaterial({ color: 0x2f9db3, roughness: .18, metalness: .05, transparent: true, opacity: .86 }),
+  sea: new THREE.MeshStandardMaterial({ color: 0x2d91ad, roughness: .22 }),
+  palm: new THREE.MeshStandardMaterial({ color: 0x4d8b57, roughness: .95 }),
+  trunk: new THREE.MeshStandardMaterial({ color: 0x8a6847, roughness: 1 }),
+  banner: new THREE.MeshStandardMaterial({ color: 0xa63d40, roughness: .8, side: THREE.DoubleSide })
+};
+
+function mesh(geometry, material, x = 0, y = 0, z = 0, parent = scene) {
+  const m = new THREE.Mesh(geometry, material);
+  m.position.set(x, y, z);
+  m.castShadow = true; m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+// 海與沙灘：沃爾普塔南側臨海的空間錨點。
+const sea = mesh(new THREE.PlaneGeometry(420, 180), mat.sea, 0, -0.18, 118);
+sea.rotation.x = -Math.PI / 2; sea.castShadow = false;
+const ground = mesh(new THREE.CircleGeometry(88, 72), mat.beach, 0, -0.05, 0);
+ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
+
+// 鬥技場：Ø42m 戰鬥面、三層看台、外圈水溝。
+const arena = new THREE.Group(); scene.add(arena);
+const floor = mesh(new THREE.CircleGeometry(21, 72), mat.arenaSand, 0, 0.02, 0, arena);
+floor.rotation.x = -Math.PI / 2;
+const ditch = mesh(new THREE.RingGeometry(21, 23.2, 72), mat.water, 0, 0.06, 0, arena);
+ditch.rotation.x = -Math.PI / 2;
+for (let tier = 0; tier < 3; tier++) {
+  const r = 25 + tier * 3.4;
+  const ring = mesh(new THREE.CylinderGeometry(r + 1.7, r + 1.7, 1.15, 72, 1, true), mat.stone, 0, 1 + tier * 1.25, 0, arena);
+  ring.material = mat.stone;
+  const tread = mesh(new THREE.RingGeometry(r, r + 3.4, 72), mat.stone, 0, 1.58 + tier * 1.25, 0, arena);
+  tread.rotation.x = -Math.PI / 2;
+}
+// 八個放射出口的視覺節奏。
+for (let i = 0; i < 8; i++) {
+  const a = i / 8 * Math.PI * 2;
+  const arch = mesh(new THREE.BoxGeometry(4.8, 6.5, 1.2), mat.white, Math.cos(a) * 36, 3.2, Math.sin(a) * 36, arena);
+  arch.rotation.y = -a + Math.PI / 2;
+  const roof = mesh(new THREE.ConeGeometry(3.7, 1.5, 4), mat.roof, Math.cos(a) * 36, 7.2, Math.sin(a) * 36, arena);
+  roof.rotation.y = -a + Math.PI / 4;
+}
+
+const banners=[];
+for(let i=0;i<8;i++){const a=i/8*Math.PI*2;const b=mesh(new THREE.PlaneGeometry(2.6,1.5,6,1),mat.banner,Math.cos(a)*34.8,5.2,Math.sin(a)*34.8,arena);b.rotation.y=-a+Math.PI/2;banners.push(b);}
+// 沃爾普塔大賭場地標：八角主體＋鈷藍圓頂（北側）
+const casino=new THREE.Group();casino.position.set(0,0,-58);scene.add(casino);
+mesh(new THREE.CylinderGeometry(11,12,10,8),mat.white,0,5,0,casino);
+const dome=mesh(new THREE.SphereGeometry(8.5,24,12,0,Math.PI*2,0,Math.PI/2),mat.cobalt,0,10,0,casino);
+mesh(new THREE.ConeGeometry(2.2,5,8),mat.cobalt,-10,10,0,casino);
+mesh(new THREE.ConeGeometry(2.2,5,8),mat.cobalt,10,10,0,casino);
+const crystalLights=[];
+for(let i=0;i<16;i++){const a=i/16*Math.PI*2;const c=mesh(new THREE.OctahedronGeometry(.45),mat.crystal,Math.cos(a)*12.5,7.5,Math.sin(a)*12.5,casino);crystalLights.push(c);}
+const braziers=[],spot=new THREE.SpotLight(0xffd9a0,0,90,.55,.45,1.2);
+spot.position.set(0,28,-30);spot.target.position.set(0,0,0);scene.add(spot,spot.target);
+
+// 中央 Ø10m 鐵盤與四象限石柱。
+const platform = mesh(new THREE.CylinderGeometry(5, 5, .55, 48), mat.iron, 0, .3, 0, arena);
+const pillars = [];
+for (let i = 0; i < 4; i++) {
+  const a = Math.PI / 4 + i * Math.PI / 2;
+  pillars.push(mesh(new THREE.CylinderGeometry(.75, .95, 3.4, 12), mat.stone, Math.cos(a) * 13, 1.7, Math.sin(a) * 13, arena));
+}
+
+pillars.forEach(p=>{const f=mesh(new THREE.ConeGeometry(.55,1.1,10),mat.crystal,p.position.x,4.15,p.position.z,arena);const l=new THREE.PointLight(0xff9f45,0,22,1.8);l.position.set(p.position.x,4.6,p.position.z);arena.add(l);braziers.push({flame:f,light:l});});
+
+// 四道怪物籠門：鐵欄群組，雙開機關只升起相對兩道。
+const gates = [];
+for (let i = 0; i < 4; i++) {
+  const a = i * Math.PI / 2;
+  const gate = new THREE.Group();
+  gate.position.set(Math.cos(a) * 20.2, 0, Math.sin(a) * 20.2);
+  gate.rotation.y = -a + Math.PI / 2;
+  for (let bar = -4; bar <= 4; bar++) mesh(new THREE.CylinderGeometry(.07, .07, 4.6, 8), mat.iron, bar * .55, 2.3, 0, gate);
+  mesh(new THREE.BoxGeometry(5.2, .28, .28), mat.iron, 0, 4.65, 0, gate);
+  mesh(new THREE.BoxGeometry(5.2, .28, .28), mat.iron, 0, .25, 0, gate);
+  arena.add(gate); gates.push(gate);
+}
+
+// 賭場帶白牆建築與棕櫚：只作尺度與常夏氛圍，不冒充正式資產。
+for (let i = 0; i < 18; i++) {
+  const a = (i / 18) * Math.PI * 2 + .12;
+  if (Math.sin(a) > .72) continue; // 南側留給海濱
+  const r = 52 + (i % 3) * 7;
+  const h = 7 + (i % 4) * 2.2;
+  const b = mesh(new THREE.BoxGeometry(8, h, 7), mat.white, Math.cos(a) * r, h / 2, Math.sin(a) * r);
+  b.rotation.y = -a;
+  const roof = mesh(new THREE.ConeGeometry(6.2, 2, 4), mat.roof, Math.cos(a) * r, h + 1, Math.sin(a) * r);
+  roof.rotation.y = -a + Math.PI / 4;
+}
+function palm(x, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); scene.add(g);
+  const trunk = mesh(new THREE.CylinderGeometry(.22, .34, 6.5, 8), mat.trunk, 0, 3.25, 0, g);
+  trunk.rotation.z = .08;
+  for (let i = 0; i < 7; i++) {
+    const leaf = mesh(new THREE.ConeGeometry(.55, 4.6, 5), mat.palm, 0, 6.8, 0, g);
+    leaf.rotation.z = 1.05; leaf.rotation.y = i / 7 * Math.PI * 2;
+    leaf.position.x = Math.cos(i) * 1.1; leaf.position.z = Math.sin(i) * 1.1;
+  }
+}
+[[-34,38,1],[34,38,1.1],[-46,22,.9],[46,22,.95],[-28,48,1.15],[28,48,1]].forEach(p => palm(...p));
+
+// 水霧粒子：預設關閉，按鈕切換。
+const mistGeo = new THREE.BufferGeometry();
+const mistPos = [];
+for (let i = 0; i < 700; i++) {
+  const p=pillars[i%4].position,a=Math.random()*Math.PI*2,r=Math.random()*9;mistPos.push(p.x+Math.cos(a)*r,.4+Math.random()*4.5,p.z+Math.sin(a)*r);
+}
+mistGeo.setAttribute('position', new THREE.Float32BufferAttribute(mistPos, 3));
+const mist = new THREE.Points(mistGeo, new THREE.PointsMaterial({ color: 0xe8fbff, size: .32, transparent: true, opacity: .48 }));
+mist.visible = false; scene.add(mist);
+
+const state = { platformUp: false, mist: false, wet: false, gatesOpen: false, night: false };
+let platformTarget = .3;
+let chips=500,bet=null,anomaly=false,audioCtx=null;
+function calcOdds(){let crab=50,hound=50;if(state.platformUp)crab+=18;if(state.wet)hound-=20;if(state.mist)hound+=15;if(state.night)hound+=10;if(anomaly)hound+=12;const total=crab+hound,rake=.9;return{crab:Math.max(1.15,total*rake/crab),hound:Math.max(1.15,total*rake/hound),crabPower:crab,houndPower:hound};}
+function renderOdds(){const o=calcOdds();document.querySelector('#oddsCrab').textContent=o.crab.toFixed(2)+'x';document.querySelector('#oddsHound').textContent=o.hound.toFixed(2)+'x';document.querySelector('#chips').textContent=chips;document.querySelector('#betInfo').textContent=bet?`已押 ${bet==='crab'?'巨蟹':'鬣犬'} 100 VC`:'未下注';}
+function beep(freq,dur=.18){try{audioCtx??=new AudioContext();if(audioCtx.state==='suspended')audioCtx.resume();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.value=freq;g.gain.setValueAtTime(.12,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);}catch{}}
+document.querySelector('#betCrab').onclick=()=>{if(chips>=100&&!bet){chips-=100;bet='crab';renderOdds();setStatus('已押巨蟹 100 VC');}};
+document.querySelector('#betHound').onclick=()=>{if(chips>=100&&!bet){chips-=100;bet='hound';renderOdds();setStatus('已押鬣犬 100 VC');}};
+const anomalyBtn=document.querySelector('#anomaly');
+anomalyBtn.onclick=()=>{anomaly=!anomaly;anomalyBtn.classList.toggle('active',anomaly);document.querySelector('#oddsNote').textContent=anomaly?'異常：觀眾聲浪寂靜，冷門鬣犬注碼暴增——情報還是陷阱？':'讀機關狀態，再下注；彩池抽成 10%。';renderOdds();};
+document.querySelector('#settle').onclick=()=>{const o=calcOdds();const winner=Math.random()*(o.crabPower+o.houndPower)<o.crabPower?'crab':'hound';beep(880,.35);if(bet===winner){const pay=Math.round(100*(winner==='crab'?o.crab:o.hound));chips+=pay;setStatus(`結算：${winner==='crab'?'巨蟹':'鬣犬'}勝，派彩 ${pay} VC`);}else setStatus(`結算：${winner==='crab'?'巨蟹':'鬣犬'}勝${bet?'，注碼沒收':''}`);bet=null;anomaly=false;anomalyBtn.classList.remove('active');document.querySelector('#oddsNote').textContent='讀機關狀態，再下注；彩池抽成 10%。';renderOdds();};
+renderOdds();
+document.querySelector('.bar').addEventListener('click', (event) => {
+  const btn = event.target.closest('button'); if (!btn) return;
+  const key = btn.dataset.gimmick;
+  if (key === 'platform') { state.platformUp = !state.platformUp; platformTarget = state.platformUp ? 3.1 : .3; setStatus(state.platformUp ? '中央鐵盤升起' : '中央鐵盤降下'); }
+  if (key === 'mist') { state.mist = !state.mist; mist.visible = state.mist; setStatus(state.mist ? '水霧遮蔽視線' : '水霧消散'); }
+  if (key === 'wet') { state.wet = !state.wet; mat.arenaSand.color.set(state.wet ? 0x8f6b45 : 0xd9bd8b); mat.arenaSand.roughness = state.wet ? .45 : 1; setStatus(state.wet ? '砂土轉泥濘，移速下降' : '地面恢復乾燥'); }
+  if (key === 'gates') { if(!state.gatesOpen){btn.disabled=true;let n=3;const tick=()=>{setStatus(`籠門前搖 ${n}…鐵鏈聲`);beep(320+(3-n)*160);if(n--===0){state.gatesOpen=true;btn.disabled=false;btn.classList.add('active');setStatus('雙籠門開啟：混戰表演賽');renderOdds();}else setTimeout(tick,1000);};tick();return;}state.gatesOpen=false;setStatus('籠門關閉');}
+  if (key === 'daynight') {
+    state.night = !state.night;
+    scene.background.set(state.night ? 0x18324a : 0x9fd3e2);
+    scene.fog.color.set(state.night ? 0x24455e : 0xbfe0e8);
+    sun.intensity = state.night ? .55 : 3.2;
+    sun.color.set(state.night ? 0xffb36b : 0xfff2d6);spot.intensity=state.night?900:0;mat.crystal.emissiveIntensity=state.night?2.2:0;braziers.forEach(b=>b.light.intensity=state.night?55:0);btn.textContent=state.night?'切換日賽':'切換夜賽';
+    setStatus(state.night ? '夜賽：賭場燈火與火盆暖光' : '日賽：常夏烈日');
+  }
+  const active={platform:state.platformUp,mist:state.mist,wet:state.wet,gates:state.gatesOpen,daynight:state.night}[key];btn.classList.toggle('active',Boolean(active));renderOdds();
+});
+
+// LINK START 三行接入（共用模組）；本地草稿或路徑未就緒時降級，不阻擋場景。
+async function bootShared() {
+  try {
+    const { launchLinkStartLogin } = await import(SHARED.linkStartLogin);
+    launchLinkStartLogin({ floorNumber: 7, floorTitle: '常夏賭場與怪物鬥技場', allowCustomId: true, onComplete: ({ playerId }) => setStatus(`LINK START 完成：${playerId}`) });
+  } catch { setStatus('本地草稿模式：共用 LINK START 未載入'); }
+  try {
+    const vfx = await import(SHARED.saoVfx);
+    if (typeof vfx.initSaoVfx === 'function') vfx.initSaoVfx();
+  } catch { /* 特效為增強層，缺席不影響 Demo */ }
+  try {
+    const { RGBELoader } = await import('three/addons/loaders/RGBELoader.js');
+    new RGBELoader().load(SHARED.skyHdr, (hdr) => {
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      scene.environment = hdr;
+    }, undefined, () => {});
+  } catch { /* HDRI 為增強層 */ }
+}
+bootShared();
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  platform.position.y += (platformTarget - platform.position.y) * .045;
+  gates.forEach((gate, i) => {
+    const target = state.gatesOpen && i % 2 === 0 ? 4.7 : 0;
+    gate.position.y += (target - gate.position.y) * .06;
+  });
+  if (mist.visible) mist.rotation.y = t * .035;
+  banners.forEach((b,i)=>{b.rotation.z=Math.sin(t*2+i)*.08;});
+  if(state.night)braziers.forEach((b,i)=>{b.light.intensity=50+Math.sin(t*11+i*2)*8;b.flame.scale.y=1+Math.sin(t*13+i)*.15;});
+  sea.position.y = -0.18 + Math.sin(t * .7) * .035;
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+# 全感官環境規格（Sensory Environment Spec）
+# 第 48 層：琳達斯（Lindarth）——運河水車城鎮
+# 考據註記：運河、水車、支援系商店、中世紀村鎮風為原作正典描寫；
+# 以下數值參數、水閘排程與淬火場地熱設定為本計畫原創規格，原作未描寫。
+floor: 48
+zone_id: "floor-048-lindarth"
+zone_name: "琳達斯主城與運河水車街區"
+human_curator: "@roblox01011"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.225
+
+climate:
+  base_temp_c:
+    day: 22.0
+    night: 14.0
+  humidity_percent: 62
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [1.5, 5.0]
+    gust_character: "沿運河水道吹入的涼風，帶河水與木炭氣味；水車葉片會把風切成有節奏的陣風"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.60
+    - state: "light_rain"
+      probability: 0.25
+    - state: "canal_mist"
+      probability: 0.15
+
+lighting:
+  sky_dome_ceiling_height_m: 340
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2900
+  night_ambient_source: "人工星幕與工匠街鍛爐餘光、運河兩岸的暖橘路燈倒影"
+  steel_castle_visibility: "上游水源林湖畔與城外緩丘高處，可見上層底盤的龐大陰影與外緣鋼鐵護欄（Act V 鋼鐵可見度約 35%）；城內以水車與石橋為視覺主體"
+
+sensory_details:
+  olfactory_scents:
+    - source: "運河河水"
+      intensity: 0.5
+      note: "清涼的水氣與曬熱石橋的味道，是全城的底味"
+    - source: "南區工匠街"
+      intensity: 0.7
+      note: "木炭、熱鋼與淬火蒸汽的金屬味，越靠近莉茲貝特武器店越濃"
+    - source: "北區織品街"
+      intensity: 0.4
+      note: "羊毛、皮革與染料的溫厚氣味"
+    - source: "麵包坊與廣場市集"
+      intensity: 0.6
+      note: "剛出爐麵包與香料，支援系商店街的生活氣息"
+    - source: "城東南淬火場（本計畫原創）"
+      intensity: 0.6
+      note: "地熱水池的礦物蒸汽與鋼材入水的焦香"
+  tactile_surfaces:
+    - material: "磨圓石板路"
+      friction: 0.68
+      temperature_feel: "正午微溫，運河邊的石板常年帶水氣偏涼"
+      footstep_feedback: "清脆但不尖銳，雨後略滑，石橋上帶空響"
+    - material: "運河石橋欄杆"
+      friction: 0.55
+      temperature_feel: "被無數手摸得光滑，晨間凝著露水"
+      footstep_feedback: "手扶時有水車傳來的細微震動"
+    - material: "緩丘草地"
+      friction: 0.80
+      temperature_feel: "柔軟帶彈性，河灘處混著細砂與河磨石"
+      footstep_feedback: "悶而安靜，與城內石板形成對比"
+  soundscape_layers:
+    ambient_bed: "運河流水與水車群吱呀轉動的合唱（每座水車音高略異）"
+    midground_events: ["南區鐵錘敲擊", "北區織機節奏", "磨坊磨石聲", "教堂整點鐘聲", "廣場市集人聲"]
+    spatial_acoustics: "運河兩岸有水面反射的明亮回聲；工匠街巷弄帶石牆短殘響；傳送門廣場開闊無明顯殘響"
+
+# 本計畫原創系統：水量排程（原作未描寫）
+water_schedule_system:
+  description: "運河水量每日三時段輪替南北區優先供水，影響工坊加工速度與訂單費用（價格帶內波動）"
+  periods:
+    - name: "晨水"
+      priority_district: "north"
+      note: "北區織機全速，南區風箱半速"
+    - name: "午水"
+      priority_district: "south"
+      note: "南區鍛造全速，訂劍的最佳時段"
+    - name: "暮水"
+      priority_district: "balanced"
+      note: "南北均衡，市集最熱鬧"
+  low_water_event: "低水位期間排程失效，觸發任務《南北水輪之爭》"
+
+# ===== 深化增補（Tier 2，2026-12-14）【本計畫原創規格】 =====
+temperature:
+  unified_field: "temperature_c"
+  day_c: 22.0
+  night_c: 14.0
+  quench_pool_c: 41.0  # 淬火場地熱水池（原創）
+  forge_interior_c: 34.0
+mist_system:
+  type: "canal_morning_mist"
+  visibility_m: {clear: 800, canal_mist: 120, labyrinth: 60}
+  density_range: [0.02, 0.18]
+  note: "運河晨霧沿水道聚集，水車葉片切霧；能見度數值為原創規格"
+# 引擎載入正本 zones（與下方 sub_zones 同內容，sub_zones 保留相容既有引用）【本計畫原創規格】
+zones:
+  - {id: lindarth_town, name_zh: "琳達斯主城", zone_tag: safe_zone, center: [0, 0, 0], radius_m: 420}
+  - {id: quench_yard, name_zh: "淬火場聚落", zone_tag: safe_zone, center: [850, 0, 850], radius_m: 160}
+  - {id: caravan_station, name_zh: "商隊驛站", zone_tag: safe_zone, center: [0, 0, -800], radius_m: 150}
+  - {id: gentle_hills_riverbank, name_zh: "緩丘草地與河灘", zone_tag: field, center: [600, 0, 700], radius_m: 700}
+  - {id: upstream_source_forest, name_zh: "上游水源林", zone_tag: field, center: [-1400, 0, -1400], radius_m: 550}
+  - {id: sluice_labyrinth_tower, name_zh: "水閘迷宮塔", zone_tag: labyrinth, center: [1700, 0, -1700], radius_m: 260}
+  - {id: old_waterway_deep, name_zh: "舊水道維修廊深處", zone_tag: anti_crystal_zone, center: [120, -6, 260], radius_m: 90, note: "結晶禁用（原創）；入口段為 field 並設告示"}
+sub_zones:
+  - {id: lindarth_town, name_zh: "琳達斯主城", zone_tag: safe_zone, center: [0, 0, 0], radius_m: 420}
+  - {id: quench_yard, name_zh: "淬火場聚落", zone_tag: safe_zone, center: [850, 0, 850], radius_m: 160}
+  - {id: caravan_station, name_zh: "商隊驛站", zone_tag: safe_zone, center: [0, 0, -800], radius_m: 150}
+  - {id: gentle_hills_riverbank, name_zh: "緩丘草地與河灘", zone_tag: field, center: [600, 0, 700], radius_m: 700}
+  - {id: upstream_source_forest, name_zh: "上游水源林", zone_tag: field, center: [-1400, 0, -1400], radius_m: 550}
+  - {id: sluice_labyrinth_tower, name_zh: "水閘迷宮塔", zone_tag: labyrinth, center: [1700, 0, -1700], radius_m: 260}
+  - {id: old_waterway_deep, name_zh: "舊水道維修廊深處", zone_tag: anti_crystal_zone, center: [120, -6, 260], radius_m: 90, note: "結晶禁用（原創）；入口段為 field 並設告示"}
+spatial_acoustics_numeric:
+  open_plaza_db_loss_per_10m: 6
+  canal_bank_db_loss_per_10m: 4  # 水面反射，傳得較遠
+  artisan_alley_db_loss_per_10m: 9
+  labyrinth_waterway_db_loss_per_10m: 5
+  reverb_s: {plaza: 0.4, alley: 0.9, forge: 1.2, labyrinth: 1.8}
+lighting_deepening:
+  main_light_kelvin: 5600
+  forge_fire_kelvin: 1800
+  window_light_kelvin: 2700
+  pbr_roughness: {wet_wood: [0.10, 0.30], dry_wood: [0.55, 0.70], stone: [0.80, 0.95], brushed_forged_iron: [0.25, 0.45], leather: [0.50, 0.80], cloth: [0.85, 1.00], water: [0.02, 0.10]}
+  forged_iron_metalness: 1.0
+  albedo_rule: "禁純黑白；ORM 通道注意 sRGB/linear"
+sensory_anchors_canon:
+  - "巨大水車穩定轉動、水聲充盈全店令人平靜（《心之溫度》開篇）"
+  - "水車動力供磨坊/織布機/風箱/磨刀輪（正典用途，排程為原創）"
+  - "莉茲自述現實揮錘至此雙手必滿厚繭（觸覺描寫）"

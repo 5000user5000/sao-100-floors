@@ -1,4 +1,15 @@
 {
-  "note": "List any Tripo3D / Meshy .glb files you drop into this folder so the Floor 001 engine hot-swaps them with zero 404 console warnings.",
-  "enabled": []
+  "note": "All 8 Floor 001 native 360-degree PBR .glb models optimized via gltf-transform (1024px WebP Albedo/Normal/MetallicRoughness/Emissive + UV-locked simplify + Meshopt compression: 229 MB -> 10.75 MB, -95.3%).",
+  "enabled": [
+    "player_swordsman.glb",
+    "ally_rapier_fencer.glb",
+    "npc_argo.glb",
+    "npc_blacksmith.glb",
+    "boss_illfang.glb",
+    "minion_kobold_sentinel.glb",
+    "weapon_straight_sword.glb",
+    "weapon_rapier.glb",
+    "weapon_bone_axe.glb",
+    "weapon_nodachi.glb"
+  ]
 }

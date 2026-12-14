@@ -1,0 +1,100 @@
+# 第 13 層深化規格（Tier 2 相容擴寫）
+# 來源分層：原作未描寫第13層；Integral Factor 13F 火山主題/Alaz/弱點鈍擊+水 為非正典錨點；灰窯鎮與全部數值為本計畫原創。
+floor: 13
+name_zh: "熔火荒原與灰窯鎮"
+name_en: "Cinder Wastes and Ashkiln"
+status: "deepening-draft"
+canon_tier: "original_with_game_anchor_noncanon"
+ai_assisted: true
+human_curator: "@roblox01011"
+diameter_km: 8.8
+strata_act: "Act II"
+steel_visibility_pct: 20
+
+level_band:
+  recommended: [24, 28]
+  center: 26
+  field: [23, 27]
+  labyrinth: [25, 29]
+  boss_raid_safe: [26, 30]
+  overlap_check: "與12層(約22-26)重疊24-26、與14層預估(26-30)重疊26-28，重疊率>=40%；中心差約2/層於Act II內，幕邊界規則不適用本層"
+  interpolation: "PCHIP monotone (reference-pack-3 §0)"
+
+# CORE 公式實算：EXP_to_next=round(120*Lv^1.85)；HP_max=round(250+(Lv-1)*140+(Lv-1)^1.52*5.8)
+exp_hp_table:
+- {level: 24, exp_to_next: 42911, hp_max: 4151}
+- {level: 25, exp_to_next: 46278, hp_max: 4337}
+- {level: 26, exp_to_next: 49760, hp_max: 4523}
+- {level: 27, exp_to_next: 53359, hp_max: 4711}
+- {level: 28, exp_to_next: 57072, hp_max: 4899}
+attributes: {model: "STR/AGI dual", int_mp: "none (no magic)"}
+
+economy:
+  inn_median_col_per_night: 240
+  inn_band_act2: [180, 380]
+  price_caliber: "服務價採 Act 帶中位（既有已合併值240，不以+1.8%/層公式回推改價）；消耗品固定價；適正裝備+3.5%/層"
+  base_col_formula: "30 * 1.035^(floor-1)"
+  base_col_floor13: 45.3
+  expected_income_per_floor_col: 12000 # 旅館中位240 x 50
+  faucet_sink_ratio: [1.05, 1.15]
+  materials_act2_only: ["風蝕精鋼", "高空水晶砂", "沼澤韌革"]
+
+boss:
+  boss_id: "boss-floor-013"
+  name_zh: "熔渣射手・阿拉茲"
+  name_en: "Alaz the Blaze Shooter"
+  source: "Integral Factor 13F 名稱錨點（非正典）；機制全原創"
+  hp_bars: 4
+  raid_size: [24, 36]
+  weaknesses: ["blunt_crack_slag_shell", "cooling_water_quench_physical", "throat_sac_charge_window"]
+  weakness_source: "IF 弱點鈍擊+水（非正典），轉譯為物理解法，無元素魔法"
+  phases: [{hp_pct: [100, 60]}, {hp_pct: [60, 25]}, {hp_pct: [25, 0]}]
+  phase_note: "深化對齊聖經三階段100-60/60-25/25-0；v1.0敘述70/35邊界以本表為準（Tier2校正，事件不變）"
+  damage_pct_hp:
+    denominator: "同層合格裝備玩家HP_max（Lv26中心4523），減傷前"
+    auto_attack: {tank: [0.05, 0.12], non_tank: [0.15, 0.30]}
+    slag_bolt: {tank: 0.18, non_tank: 0.32}
+    sweep_spray_raidwide: [0.25, 0.40]
+    stomp_shockwave: {tank: 0.12, non_tank: 0.22}
+    charged_triple_shot: {tank: 0.28, non_tank: 0.45}
+    final_arena_blast_unmitigated: {tank: [0.70, 0.95], non_tank: ">=1.0"}
+    mechanic_fail: [0.50, 1.00]
+    telegraph_s: {light: [0.3, 0.6], heavy: [1.0, 1.5], arena: 2.0, recovery: [0.5, 1.0]}
+    enrage: {type: "soft", per_hp_bar: "+10-15% atk_speed (original)"}
+  la_item:
+    name_zh: "窯火"
+    v1_type: "熔渣長弓"
+    compliance_flag: "弓箭違反無弓箭鐵律（合規清單B）；深化建議Tier2更正為投擲刃類「熔渣投刃・窯火」，數值不變，待維護者確認後改boss.md/README字樣"
+
+zones:
+  unit: "1 unit = 1 m"
+  fog_of_war: true
+  list:
+  - {id: "z_f013_ashkiln", tag: "safe_zone", name_zh: "灰窯鎮"}
+  - {id: "z_f013_sieve_village", tag: "safe_zone", name_zh: "篩灰村"}
+  - {id: "z_f013_cooling_station", tag: "safe_zone", name_zh: "冷卻站"}
+  - {id: "z_f013_drifting_wastes", tag: "field", name_zh: "漂移荒原"}
+  - {id: "z_f013_distant_wastes", tag: "field", name_zh: "遠荒原"}
+  - {id: "z_f013_scorched_grotto", tag: "labyrinth", name_zh: "焦岩洞窟"}
+  - {id: "z_f013_cooling_tower", tag: "labyrinth", name_zh: "冷卻水道塔"}
+  - {id: "z_f013_boss_room", tag: "anti_crystal", name_zh: "Boss房", diameter_m: 60, ceiling_m: 22}
+  - {id: "z_f013_kiln_layer", tag: "field", name_zh: "窯心夾層（隱藏，靜默期開放）"}
+  boss_room_min: {diameter_m: 40, ceiling_m: 18}
+  corridor_min_width_m: 3.6
+  door_frame_m: [2.3, 1.3]
+
+world_flags:
+  reads: ["flag_f012_middle_pipe_open"]
+  sets: ["flag_f013_sluice_repaired", "flag_f013_sluice_bypassed", "flag_f013_letter_delivered", "flag_f013_escort_found", "flag_f013_supply_fair_price", "flag_f013_inscription_read", "flag_f013_kiln_layer_visited", "flag_f013_boss_cleared"]
+  seeds_upper: "flag_f013_inscription_read -> F014 風切銘文接力（只埋線不預寫）"
+
+tech:
+  renderer: "Three.js WebGPU + TSL"
+  physics: "Rapier3D swept capsule character controller"
+  animation: "Mixamo rig retarget; sword-skill frame data drives hit windows"
+  asset_pipeline: "Tripo3D 生成後人工修拓樸；PBR 環境 x 半寫實角色；禁純黑/純白材質"
+  art_lock_prompt: "Japanese semi-realistic cinematic 3D, PBR environment, semi-realistic characters, volcanic ash wasteland, basalt town with white roof tiles, steam vents, exposed riveted steel heat pipes in rift"
+  color_temperature: {noon_k: 5800, sunset_k: 2700, transition: "色溫隨地熱循環與時段平滑過渡"}
+  streaming: "單殼串流，zone tag 驅動載入；sub_zones 分塊"
+  tsl_effect_mounts: ["heat_haze_distortion", "slag_glow_cracks", "steam_vent_particles", "ash_drift"]
+  budgets: {image_max_kb: 500, note: "大模型外部託管 manifest；Draw Calls 以 zone 分塊控制"}

@@ -1,0 +1,148 @@
+# 第 30 層全感官環境規格（本計畫原創）
+# 原作未描寫第 30 層地貌；針葉林、雨幕梯田、三十雨鐘與排水鐘樓皆為本計畫原創。
+floor: 30
+zone_id: "floor-030-tricampana"
+zone_name: "聽雨驛特里鐘與三十雨鐘"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依層主方向建立原創環境參數；數值非原作公布資料"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 99.6
+  air_density_kg_m3: 1.19
+  note: "本計畫原創：山風清冽，雨幕與水位是主要物理課題；聲波、水流、繩索張力皆以物理方式呈現，無魔法"
+
+climate:
+  base_temp_c:
+    day: 16.5
+    night: 9.0
+  humidity_percent: 76
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [3.0, 9.0]
+    gust_character: "清冽山風穿過針葉林與梯田石渠，雨鐘音高隨風勢與水位改變；暴風雨前風聲先壓低，鐘聲反而變清楚"
+  weather_cycle:
+    - state: "rain_curtain"
+      probability: 0.42
+    - state: "clear_mountain_wind"
+      probability: 0.28
+    - state: "light_rain"
+      probability: 0.20
+    - state: "sudden_thunderstorm"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 360
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2900
+  night_ambient_source: "特里鐘石燈、旅店暖窗與雨鐘塔信號燈；雨夜光線被水幕折射，鐘聲比視線可靠"
+  steel_castle_visibility: "約 25%（Act III 基準）。迷宮塔鉚接鋼柱、外緣鋼鐵護欄與上層底盤陰影為鋼鐵錨點；主城仍以針葉硬木、石台與黑岩鋼排水槽為主"
+
+sensory_details:
+  olfactory_scents:
+    - source: "針葉林雨後"
+      intensity: 0.72
+      note: "松脂、濕樹皮與冷雨氣味，風大時帶一點黑岩水渠的礦物味"
+    - source: "特里鐘商街"
+      intensity: 0.55
+      note: "熱湯、雨具皮革、木瓦與鍛造油混合，雨天門口總有擰乾斗篷的水氣"
+    - source: "湖底銀沙沉澱池"
+      intensity: 0.48
+      note: "濕沙、湖水與金屬粉末的清冷氣味，暴風雨後最明顯"
+  tactile_surfaces:
+    - material: "梯田石渠邊"
+      friction: 0.62
+      temperature_feel: "石面冰涼濕滑，靴底能感覺水流震動"
+      footstep_feedback: "水聲與石面敲擊交錯，水位高時回聲變悶"
+    - material: "針葉林腐殖土"
+      friction: 0.58
+      temperature_feel: "柔軟潮濕，針葉扎靴面，雨後容易打滑"
+      footstep_feedback: "悶響與枝條斷裂聲，隊伍拉長時尾端聽不清前方"
+    - material: "黑岩排水峽石面"
+      friction: 0.66
+      temperature_feel: "黑岩冰冷，排水震動傳到腳底"
+      footstep_feedback: "金屬水門與石面回音明顯，適合聽水位"
+    - material: "Boss 房積水地面"
+      friction: 0.54
+      temperature_feel: "腳踝積水冰冷，雨鏈導引前有細微麻感作為前搖"
+      footstep_feedback: "水花聲暴露站位，排水後腳步聲重新變清"
+  soundscape_layers:
+    ambient_bed: "雨打針葉、梯田石渠流水、三十雨鐘隨風與水位輪流輕響"
+    midground_events:
+      - "隊伍回報鐘：一聲出發、兩聲抵達、三聲撤退"
+      - "黑岩排水哨水門開啟與繩索絞盤聲"
+      - "雲帆商隊到站時雨具攤掀棚與貨箱落地的聲音"
+      - "暴風雨前雷聲由遠而近，雨鐘短暫沉默"
+    spatial_acoustics: "雨幕吸收高頻、梯田與石渠反射低頻；鐘聲音高與間隔比方向可靠，是本層導航與回報核心"
+
+sub_zones:
+  - zone_id: "floor-030-tricampana-town"
+    name_zh: "聽雨驛特里鐘"
+    canon_status: "本計畫原創"
+    tags: ["safe_zone", "teleport_gate", "bell_ledger"]
+  - zone_id: "floor-030-rain-terraces"
+    name_zh: "雨幕梯田與針葉林"
+    canon_status: "本計畫原創"
+    tags: ["field", "rain", "conifer_forest"]
+  - zone_id: "floor-030-blackrock-drainage"
+    name_zh: "黑岩排水峽"
+    canon_status: "本計畫原創"
+    tags: ["field", "drainage", "blackrock_iron"]
+  - zone_id: "floor-030-silver-sand-pool"
+    name_zh: "湖底銀沙沉澱池"
+    canon_status: "本計畫原創"
+    tags: ["field", "silver_sand", "water_level"]
+  - zone_id: "floor-030-bell-labyrinth"
+    name_zh: "排水鐘樓迷宮"
+    canon_status: "本計畫原創；迷宮塔約 100 m，Boss 房在最上層"
+    tags: ["labyrinth", "water_level", "bell_mechanism"]
+  - zone_id: "floor-030-boss-room"
+    name_zh: "三十鐘守衛 Boss 房"
+    canon_status: "本計畫原創；非抗水晶區、不封門、可撤退、可使用水晶"
+    tags: ["boss_room", "retreat_allowed", "crystal_allowed"]
+
+gameplay_modifiers:
+  rain_bell_reporting:
+    canon_status: "本計畫原創"
+    hooks:
+      - "出發一聲、抵達兩聲、撤退三聲、失聯留鐘不敲"
+      - "鐘序同時提示風勢、雨勢、迷宮水位與 Boss 招式順序"
+  water_level:
+    canon_status: "本計畫原創"
+    hooks:
+      - "水位高時移動受阻、雨鏈導引範圍擴大"
+      - "開啟排水閘門降低水位，但需專人操作繩索"
+  thunderstorm_metal_conduction:
+    canon_status: "本計畫原創；天氣與金屬導引，非魔法"
+    hooks:
+      - "雷雨導引前有雷聲與雨鏈火花，startup 90f"
+      - "站上木質高台或離開積水連線可避開"
+
+# zones: 引擎載入用（與 sub_zones 同步，safe_zone 含 spawn；本計畫原創座標校準）
+zones:
+  - zone_id: "floor-030-tricampana-town"
+    name_zh: "聽雨驛特里鐘"
+    zone_tag: "safe_zone"
+    tags: ["safe_zone", "teleport_gate", "bell_ledger"]
+    spawn: {type: "teleport_gate", safe: true}
+  - zone_id: "floor-030-rain-terraces"
+    name_zh: "雨幕梯田與針葉林"
+    zone_tag: "field"
+    tags: ["field", "rain", "conifer_forest"]
+  - zone_id: "floor-030-blackrock-drainage"
+    name_zh: "黑岩排水峽"
+    zone_tag: "field"
+    tags: ["field", "drainage", "blackrock_iron"]
+  - zone_id: "floor-030-silver-sand-pool"
+    name_zh: "湖底銀沙沉澱池"
+    zone_tag: "field"
+    tags: ["field", "silver_sand", "water_level"]
+  - zone_id: "floor-030-bell-labyrinth"
+    name_zh: "排水鐘樓迷宮"
+    zone_tag: "labyrinth"
+    tags: ["labyrinth", "water_level", "bell_mechanism"]
+  - zone_id: "floor-030-boss-room"
+    name_zh: "三十鐘守衛 Boss 房"
+    zone_tag: "boss_room"
+    tags: ["boss_room", "retreat_allowed", "crystal_allowed"]

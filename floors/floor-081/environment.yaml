@@ -1,0 +1,100 @@
+# 第 81 層全感官環境規格（Floor 81 Sensory Environment Spec）
+# 對應第八幕：雲海穿破與鋼鐵覺醒（鋼鐵可見度約 80%、直徑 2.0 km）
+floor: 81
+zone_id: "floor-081-frostforge-starvault"
+zone_name: "霜爐星穹與白鹿原（霜爐驛、白鹿原與星穹冰塔）"
+strata_act: 8
+steel_visibility_percent: 80
+human_curator: "@KevinSinceVol1"
+ai_assisted: true
+ai_role: "人類定調冬日喘息、暖氣鋼構與白鹿原生態；AI 協助整理五感與物理參數並對齊第八幕，經層主人工審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 71.6
+  air_density_kg_m3: 0.93
+
+climate:
+  base_temp_c:
+    day: -2.0
+    night: -12.0
+  humidity_percent: 34
+  wind:
+    dominant_direction: "WNW"
+    speed_m_s_range: [3.0, 18.0]
+    gust_character: "霜爐驛背風凹地內約 3-6 m/s；白鹿原開闊處 8-14 m/s；天空懸橋與外緣採集點陣風可達 18 m/s，強陣風前鋼索會先升高音高並帶起細雪"
+  weather_cycle:
+    - state: "starvault_clear"
+      probability: 0.45
+    - state: "light_snow"
+      probability: 0.25
+    - state: "diamond_dust"
+      probability: 0.15
+    - state: "shear_gale_front"
+      probability: 0.15
+
+lighting:
+  sky_dome_ceiling_height_m: 250
+  sunlight_kelvin_noon: 6800
+  sunset_kelvin: 3000
+  night_ambient_source: "無遮蔽星穹冷光、雲海反射的銀白月輝、霜爐驛暖氣排氣柱與屋舍窗內的橘紅爐火"
+  steel_castle_visibility: "約 80% 外露——抬頭可見第 82 層底盤陰影、斜交鋼架與懸吊冰柱的鋼樑；聚落內巨型暖氣鋼管與齒輪風道刻意裸露，提醒玩家身處鋼鐵浮游城內部"
+
+sensory_details:
+  olfactory_scents:
+    - source: "霜爐驛中央暖爐與料理店"
+      intensity: 0.78
+      note: "烤松木、暖爐蒸汽、燉鹿肉、香草與黑麥麵包的溫熱香氣，踏出聚落後被冷風迅速切斷"
+    - source: "白鹿原與霜鐵林"
+      intensity: 0.45
+      note: "乾燥雪原、針葉樹脂、馴鹿毛皮與稀薄冷空氣的清冽氣味"
+    - source: "星穹冰塔與 Boss 房"
+      intensity: 0.62
+      note: "高壓蒸汽、熱鋼管、潤滑油、融冰水與霜鐵冰甲碎裂後的冷冽金屬味"
+  tactile_surfaces:
+    - material: "霜爐驛暖管大道石板與金屬格柵"
+      friction: 0.70
+      temperature_feel: "靠近暖氣幹管處微溫，陰影與排氣口邊緣迅速結霜"
+      footstep_feedback: "石板清脆、格柵帶低頻共振，蒸汽凝結處略滑"
+    - material: "白鹿原霜雪與凍土"
+      friction: 0.48
+      temperature_feel: "刺骨乾冷，積雪下可能藏有薄冰"
+      footstep_feedback: "踩雪沙沙作響，薄冰區出現細碎裂聲與滑行感"
+    - material: "天空懸橋鏤空鋼格柵"
+      friction: 0.60
+      temperature_feel: "冰冷結霜，裸手抓握護欄會有黏冷感"
+      footstep_feedback: "下湧氣流穿透格柵，每一步伴隨鋼索彈性與懸空震動"
+    - material: "Boss 房覆霜鋼板"
+      friction: 0.42
+      temperature_feel: "蒸汽噴發後短暫濕熱，隨後重新結霜變滑"
+      footstep_feedback: "鹿蹄與靴釘敲擊鋼板聲清晰，可用於聽音辨位"
+  soundscape_layers:
+    ambient_bed: "高空風穿過鋼架的低鳴、暖氣幹管周期性排氣、遠處雲海翻湧的沉悶聲"
+    midground_events:
+      - "霜爐驛市集人聲、料理店鍋具聲與鍛造坊打鐵聲"
+      - "白馴鹿群踏雪與頸鈴般的角部冰晶碰撞聲"
+      - "天空懸橋鋼索在陣風前升高音高的拉緊鳴響"
+      - "星穹冰塔蒸汽閥蓄壓、配重升降台落鎖與懸吊冰柱裂響"
+    spatial_acoustics: "霜爐驛街道有石牆與鋼管的溫暖短回音；白鹿原開闊、聲音傳得遠但被風撕扯；冰塔圓筒內金屬殘響長，蒸汽與冰柱聲可提前預判機關"
+
+sub_zones:
+  - zone_id: "floor-081-frostforge-hearth"
+    name: "霜爐驛（主城）"
+    temp_offset_c: 6.0
+    wind_speed_factor: 0.30
+    note: "背風凹地與中央暖爐形成抗寒安全圈，料理與鍛造香氣最濃"
+  - zone_id: "floor-081-white-deer-plain"
+    name: "白鹿原"
+    temp_offset_c: -2.0
+    wind_speed_factor: 0.85
+    note: "開闊霜原與馴鹿遷徙道，冰面區摩擦係數低"
+  - zone_id: "floor-081-sky-bridge"
+    name: "天空懸橋與外緣採集點"
+    temp_offset_c: -3.0
+    wind_speed_factor: 1.15
+    note: "強側風周期性封閉橋面，可採集蒼穹風晶與雲海高壓星鐵"
+  - zone_id: "floor-081-starvault-ice-spire"
+    name: "星穹冰塔（迷宮與 Boss 房）"
+    temp_offset_c: -1.0
+    wind_speed_factor: 0.55
+    note: "蒸汽閥、配重升降台與懸吊冰柱構成物理機關，Boss 房溫度隨蒸汽噴發劇烈變化"

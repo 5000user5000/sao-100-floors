@@ -1,0 +1,111 @@
+# 全感官環境規格（Sensory Environment Spec v0.1）
+# 第 7 層：常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔）——常夏、海風、賭場人聲與看台歡呼
+floor: 7
+zone_id: "floor-007-volupta"
+zone_name: "沃爾普塔賭場都市與怪物鬥技場"
+human_curator: "@kttcat"
+ai_assisted: true
+ai_role: "人類層主定氣候與鬥技場參數方向（對齊原著常夏基調）；AI 協助填寫感官參數，經人工審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.225
+
+climate:
+  base_temp_c:
+    day: 33.0
+    night: 26.0
+  humidity_percent: 65
+  wind:
+    dominant_direction: "S"
+    speed_m_s_range: [2.0, 6.0]
+    gust_character: "午後海風由沃爾普塔海岸吹入內陸，帶鹹味與棕櫚葉摩擦聲；草原熱浪使遠景扭曲"
+  weather_cycle:
+    - state: "clear_summer"
+      probability: 0.75
+    - state: "sea_breeze_cloud"
+      probability: 0.15
+    - state: "brief_shower"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 6000
+  sunset_kelvin: 2800
+  night_ambient_source: "賭場燈火、鬥技場火盆與海濱攤位燈串的暖橘光"
+  steel_castle_visibility: "迷宮塔頂可見外緣鋼鐵護欄；萊克西奧圓形街區外圈保留鉚接鋼柱作為視覺錨點"
+
+sensory_details:
+  olfactory_scents:
+    - source: "沃爾普塔海濱"
+      intensity: 0.6
+      note: "海鹽、曬熱的沙與椰子甜香"
+    - source: "鬥技場砂土地面"
+      intensity: 0.5
+      note: "曬熱的砂土、汗水與動物氣味，賽前灑水後轉為濕砂味"
+    - source: "賭場街料理攤"
+      intensity: 0.6
+      note: "烤海鮮、香料與焦糖化洋蔥，壓過海風鹹味"
+  tactile_surfaces:
+    - material: "鬥技場壓實砂土混碎石"
+      friction: 0.68
+      temperature_feel: "正午燙腳，灑水後微涼黏膩"
+      footstep_feedback: "鬆軟帶沙礫聲，急停時滑移半步"
+    - material: "萊克西奧石板街"
+      friction: 0.75
+      temperature_feel: "遮陽棚下溫熱，入夜釋放白天吸入的熱"
+      footstep_feedback: "堅硬清脆，市集段被攤位雜物收窄"
+    - material: "沃爾普塔白沙灘"
+      friction: 0.55
+      temperature_feel: "表層燙、深層涼，赤腳陷落感明顯"
+      footstep_feedback: "幾乎無聲，奔跑速度下降"
+  soundscape_layers:
+    ambient_bed: "海浪低鳴與賭場都市人聲底噪"
+    midground_events: ["鬥技場籠門鐵鏈聲（四道音高不同，可辨位）", "司儀唱名與觀眾歡呼", "下注窗口銅鈴與派彩聲", "棕櫚葉摩擦聲"]
+    spatial_acoustics: "鬥技場環形石階形成明顯回音，中央戰鬥面聲音被放大；賭場廳內地毯與帷幕吸音，桌遊聲近而悶"
+
+# 怪物鬥技場戰鬥場景參數（本層核心場景，機器可讀）
+arena_spec:
+  arena_id: "arena-floor-007-volupta"
+  combat_surface_diameter_m: 42
+  surface_material: "壓實砂土混碎石"
+  center_platform:
+    diameter_m: 10
+    lift_range_m: [0.0, 3.0]
+    control: "場邊絞盤組人力操作，升降有鏈條聲前搖"
+  monster_gates: 4
+  gate_warning_seconds: 3
+  spectator_capacity: 3000
+  spectator_tiers: 3
+  spectator_exits: 8
+  boundary: "外圈水溝，怪物被逼入計一次退場警告，三次判敗"
+  match_rules:
+    format: "怪物 1 對 1（白天場次／夜晚場次）"
+    sessions_per_day: 2
+    matches_per_session: 5
+    matches_per_day: 10
+    time_limit_minutes: 6
+    win_conditions: ["對手 HP 歸零", "對手被逼入水溝三次", "對手馴獸師主動投降"]
+    timeout_judgement: "剩餘 HP 比例高者勝，銅鑼判定後派彩"
+    betting:
+      odds_set_by: "賽事總管依戰績、體重差與場地機關適性開出"
+      betting_closes: "每場開賽前"
+      payout_within_minutes: 10
+  field_gimmicks:
+    - id: "platform_lift"
+      effect: "中央鐵盤升降改變高低差"
+      announced_before_match: true
+    - id: "water_mist"
+      effect: "四象限石柱噴水霧遮蔽視線並降溫"
+      announced_before_match: true
+    - id: "wet_ground"
+      effect: "地面灑水，砂土變泥濘降低移速"
+      announced_before_match: true
+    - id: "double_gate"
+      effect: "兩道籠門同時開啟，混戰表演賽"
+      announced_before_match: true
+  boss_arena_variant:
+    location: "迷宮塔頂露天競技場"
+    combat_surface_diameter_m: 38
+    differences: ["水溝改滾燙淺水溝，踩入扣血減速", "無判定銅鑼與超時判定", "籠門可連續開啟", "看台無觀眾，僅海風與棕櫚葉影"]

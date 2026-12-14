@@ -1,0 +1,81 @@
+{
+  "spec_id": "sword-skills-floor-030",
+  "floor": 30,
+  "version": "1.1-engine",
+  "source_tiers": {
+    "canon": "劍技/Switch/無魔法通則；原作未描寫 30 層劍技",
+    "original": "全部技名/ms/倍率數值，原作未公開 ms 數據"
+  },
+  "ai_assisted": true,
+  "human_curator": "@roblox01011",
+  "rules": {
+    "no_magic": true,
+    "no_cooldown_bar": true,
+    "proficiency_range": [
+      0,
+      1000
+    ],
+    "post_delay_band_ms": [
+      400,
+      1800
+    ],
+    "no_new_unique_skill": true
+  },
+  "skills": [
+    {
+      "skill_id": "skill-f030-1h-rain-arc",
+      "name_zh": "雨弧斬",
+      "name_en": "Rain Arc",
+      "weapon": "one_hand_sword",
+      "proficiency_required": 450,
+      "pre_ms": 200,
+      "hits": [
+        {
+          "multiplier": 0.95,
+          "hitstop_ms": 60
+        },
+        {
+          "multiplier": 1.2,
+          "hitstop_ms": 75
+        }
+      ],
+      "post_ms": 560,
+      "light_color": "pale_blue",
+      "notes": "2連Arc【本計畫原創】"
+    },
+    {
+      "skill_id": "skill-f030-rapier-bell-thrust",
+      "name_zh": "鐘鳴突刺",
+      "name_en": "Bell Thrust",
+      "weapon": "rapier",
+      "proficiency_required": 550,
+      "pre_ms": 240,
+      "hits": [
+        {
+          "multiplier": 1.5,
+          "hitstop_ms": 55
+        }
+      ],
+      "post_ms": 680,
+      "light_color": "silver_blue",
+      "notes": "單發突刺【本計畫原創】"
+    },
+    {
+      "skill_id": "skill-f030-shield-drainage-stance",
+      "name_zh": "排水盾勢",
+      "name_en": "Drainage Stance",
+      "weapon": "shield",
+      "proficiency_required": 500,
+      "pre_ms": 180,
+      "hits": [
+        {
+          "multiplier": 0.6,
+          "hitstop_ms": 90
+        }
+      ],
+      "post_ms": 480,
+      "light_color": "dark_steel",
+      "notes": "盾擊卸力【本計畫原創】"
+    }
+  ]
+}

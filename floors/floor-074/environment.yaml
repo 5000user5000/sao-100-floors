@@ -1,0 +1,161 @@
+# 第 74 層全感官環境規格（Floor 74 Sensory Environment Spec）
+# 考據錨點：卡姆戴特低矮褐色屋與陶土瓦、石板廣場、磚造城門、褐色丘陵；
+# 迷宮外圍老林（綠苔與垂藤）、藍花草甸、山壁迷宮入口；
+# 迷宮內黑曜石質牆面、多色路徑、枯白樹；Boss 房圓頂、藍色火焰、結晶無效化。
+# 溫度、氣壓、風速、氣味強度與子區域玩法參數為本計畫原創規格，非原作公布數值。
+floor: 74
+zone_id: "floor-074-kamdet-labyrinth"
+zone_name: "卡姆戴特、藍花草甸與黑曜石迷宮"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依原作地貌查證結果整理五感參數；數值為本計畫原創，待層主逐字審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 88.4
+  air_density_kg_m3: 1.04
+  note: "Act VII 高空低壓感：呼吸比下層略急，長跑與重甲行軍的疲勞累積更明顯；不做窒息懲罰，避免把原作未描寫的生理限制寫成正典"
+
+climate:
+  base_temp_c:
+    day: 17.5
+    night: 8.0
+  humidity_percent: 52
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [2.5, 7.5]
+    gust_character: "丘陵之間的穿堂風乾燥而穩定，吹過卡姆戴特磚塔時旗繩敲擊聲清楚；進入老林後風速驟降，藤蔓與苔蘚把聲音悶住，只剩枝葉摩擦與遠處水滴"
+  weather_cycle:
+    - state: "clear_cool"
+      probability: 0.58
+    - state: "high_altitude_mist"
+      probability: 0.22
+    - state: "light_rain"
+      probability: 0.14
+    - state: "cold_gust_front"
+      probability: 0.06
+
+lighting:
+  sky_dome_ceiling_height_m: 310
+  sunlight_kelvin_noon: 5400
+  sunset_kelvin: 2800
+  night_ambient_source: "卡姆戴特廣場的暖色石燈與旅店窗光；城外以人工星幕冷光為主，老林內幾乎只剩苔蘚與藍花草甸的微弱反光"
+  steel_castle_visibility: "約 65%（Act VII 基準）。卡姆戴特保留原作低矮褐色屋與磚門；鋼鐵錨點放在迷宮山體外露的鉚接鋼肋、上一層底盤陰影邊界與樓層外緣護欄，不把主城改成鋼鐵要塞"
+  boss_room_lighting:
+    source: "牆邊藍色火焰"
+    kelvin_estimate: 6500
+    note: "藍火為原作氛圍；色溫數字為本計畫原創。紫色能量球蓄勢時藍火被紫光壓暗，作為全場前搖提示"
+
+sensory_details:
+  olfactory_scents:
+    - source: "卡姆戴特陶瓦與乾土"
+      intensity: 0.55
+      note: "正午陶瓦曬熱後有淡淡磚粉與乾土味，混著旅店熱湯、皮革與武器油的味道；不繁華，但有人生活的氣息"
+    - source: "迷宮外圍老林"
+      intensity: 0.7
+      note: "綠苔、潮濕樹皮、腐葉與垂藤的青澀水氣；走進林子後，卡姆戴特的乾土味在幾步內被完全切斷"
+    - source: "藍花草甸"
+      intensity: 0.45
+      note: "清淡花香混著濕草與冷風，雨後最明顯；花香越清楚，代表離迷宮入口越近"
+    - source: "黑曜石迷宮"
+      intensity: 0.6
+      note: "冷石、枯木、鐵鏽與盾牌金屬味；安全區有乾糧與藥水的甜味，往 Boss 房方向逐漸只剩冷石與藍火的焦味"
+  tactile_surfaces:
+    - material: "卡姆戴特石板廣場"
+      friction: 0.72
+      temperature_feel: "正午微溫，入夜迅速轉涼；廣場石板被前線隊伍靴底磨得邊緣發亮"
+      footstep_feedback: "腳步聲清脆，重甲隊伍列隊時回音整齊，像軍隊還沒出事前的秩序"
+    - material: "褐色丘陵土路"
+      friction: 0.64
+      temperature_feel: "表層乾燥鬆脆，下層保留夜間涼意；重甲長時間行軍會把土路踩出深靴印"
+      footstep_feedback: "乾土與小石在靴底碎裂，聲音傳得遠，不適合潛行"
+    - material: "老林苔蘚地面"
+      friction: 0.5
+      temperature_feel: "陰涼潮濕，苔蘚吸水後柔軟但滑；藤蔓垂到肩高，撥開時有冰涼水珠落在頸側"
+      footstep_feedback: "腳步聲被苔蘚與腐葉吞掉，隊伍拉長時尾端容易聽不見前方暗號"
+    - material: "藍花草甸濕草地"
+      friction: 0.58
+      temperature_feel: "草葉帶露，靴面很快被打濕；花莖柔軟，踩過後會慢慢彈回"
+      footstep_feedback: "沙沙聲細密，風大時與退路營旗幟拍打聲混在一起"
+    - material: "黑曜石迷宮地面"
+      friction: 0.68
+      temperature_feel: "常年冰冷，隔著靴底也能感覺寒意；斬馬刀劈落處有細小碎石與火花"
+      footstep_feedback: "腳步與盾牌碰撞聲在牆面間反彈，方向感容易被回音誤導"
+  soundscape_layers:
+    ambient_bed: "卡姆戴特是乾風、旗繩與低聲市集；老林是枝葉摩擦與水滴；草甸是風吹花海的細浪；迷宮是冷石回音與遠處金屬碰撞"
+    midground_events:
+      - "轉移門開啟時的低鳴與廣場人聲短暫升高"
+      - "補給街武器維修的敲擊聲，節奏比下層工匠街更急、更少閒談"
+      - "藍花退路營旗幟在風中拍打，作為草甸方向錨點"
+      - "迷宮內蜥蜴人領主的嘶聲與惡魔僕從盾牌拖地的金屬聲"
+      - "Boss 房藍色火焰逐盞點燃的低響，與斬馬刀拖過黑曜石地面的火花聲"
+    spatial_acoustics: "卡姆戴特廣場開闊、回音短；老林吸音強，聲音距離被低估；迷宮牆面反射多，腳步與劍技聲容易誤判方位；圓頂 Boss 房回音集中在中央，門口喊話能傳到全場，但也代表 Boss 的咆哮會壓過指揮聲"
+
+sub_zones:
+  - zone_id: "floor-074-kamdet"
+    name_zh: "卡姆戴特"
+    canon_status: "原作主街區；補給街與退路告示為本計畫原創"
+    tags: ["safe_zone", "teleport_gate", "supply"]
+    temp_c_range: [9.0, 19.0]
+    humidity_percent: 46
+    note: "低矮褐色屋、陶土瓦、石板廣場、磚造城門與三座十字形裝飾；城內少綠意，樹木多在城外"
+  - zone_id: "floor-074-hills-plains"
+    name_zh: "褐色丘陵與平原"
+    canon_status: "原作地貌；怪物活動節奏為本計畫原創"
+    tags: ["field", "open_visibility"]
+    temp_c_range: [8.0, 18.5]
+    humidity_percent: 48
+    note: "視野開闊、遮蔽少；重甲行軍疲勞累積明顯，適合演練隊形與退路，不適合把補給拖到最後一刻"
+  - zone_id: "floor-074-old-forest"
+    name_zh: "迷宮外圍老林"
+    canon_status: "原作地貌；測繪與伏擊玩法為本計畫原創"
+    tags: ["field", "labyrinth_approach", "low_visibility"]
+    temp_c_range: [7.0, 15.0]
+    humidity_percent: 68
+    note: "老樹、綠苔與垂藤降低索敵效率；隊伍拉長時尾端最容易被切斷"
+  - zone_id: "floor-074-blue-meadow"
+    name_zh: "藍花草甸"
+    canon_status: "原作地貌；退路營為本計畫原創"
+    tags: ["field", "retreat_anchor", "rare_ecology"]
+    temp_c_range: [7.5, 16.0]
+    humidity_percent: 60
+    note: "介於森林與迷宮之間；拉格兔可能出沒但不保證刷新，不設計固定農場"
+  - zone_id: "floor-074-labyrinth"
+    name_zh: "黑曜石迷宮"
+    canon_status: "原作迷宮外觀與安全區；多色路徑標記系統為本計畫原創"
+    tags: ["labyrinth", "safe_area_inside", "mapping"]
+    temp_c_range: [6.0, 12.0]
+    humidity_percent: 55
+    note: "黑曜石質牆面與地面、多色路徑、枯白樹；惡魔僕從與蜥蜴人領主為原作已知怪物"
+  - zone_id: "floor-074-boss-room"
+    name_zh: "閃耀魔眼 Boss 房"
+    canon_status: "原作圓頂 Boss 房、藍火與結晶無效化；尺寸與門口機制為本計畫原創"
+    tags: ["boss_room", "anti_crystal_zone", "exit_control"]
+    temp_c_range: [5.0, 11.0]
+    humidity_percent: 50
+    note: "結晶不可使用；門可開但 Boss 會堵門。與第 75 層自動封閉不同，不提前混寫封門規則"
+
+gameplay_modifiers:
+  anti_crystal_zone:
+    applies_to: "floor-074-boss-room"
+    canon_status: "原作正典：第 74 層首次在 Boss 房設置結晶無效化區域"
+    effects:
+      - "轉移結晶不可使用"
+      - "回復與其他結晶不可依賴"
+      - "退路必須靠門口控制、盾衛、Switch、藥水與傷員搬運"
+  retreat_discipline:
+    canon_status: "本計畫原創玩法，源自原作軍隊悲劇的教訓"
+    hooks:
+      - "出發前在卡姆戴特退路告示板登記門口組與傷員組"
+      - "藍花退路營可寄存負重、清點藥水與約定撤退暗號"
+      - "迷宮多色路徑標記完整時，撤退路線索敵懲罰降低"
+  lizardman_adaptive_ai:
+    canon_status: "原作正典：蜥蜴人領主會觀察玩家戰法並調整戰術"
+    hooks:
+      - "同一隊伍重複使用相同劍技節奏時，蜥蜴人領主格擋與閃避率上升"
+      - "改變 Switch 順序、武器類型或攻擊高度可重置其學習進度"
+  demonic_servant_matchup:
+    canon_status: "原作正典：惡魔僕從高力量、能用劍技、弱打擊武器、抗劍"
+    hooks:
+      - "打擊型武器對惡魔僕從有額外硬直收益"
+      - "純斬擊隊伍需要更嚴格的 Switch 輪替，避免被 Vertical Square 壓制"

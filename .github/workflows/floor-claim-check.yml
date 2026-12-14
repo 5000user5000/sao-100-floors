@@ -1,0 +1,49 @@
+name: Floor Claim Check
+
+on:
+  issues:
+    types: [opened, edited, reopened, labeled]
+  schedule:
+    - cron: "0 0 * * *"   # daily 00:00 UTC report
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: floor-claim-check-${{ github.event.issue.number || 'report' }}
+  cancel-in-progress: true
+
+jobs:
+  # New or edited claim issue: post one advisory comment if it conflicts.
+  check-issue:
+    if: >-
+      github.event_name == 'issues' && !github.event.issue.pull_request &&
+      (contains(github.event.issue.labels.*.name, 'floor-claim') ||
+       contains(github.event.issue.title, '[Floor Claim]') ||
+       contains(github.event.issue.title, '認領第'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check this claim
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/check_floor_claims.py --issue ${{ github.event.issue.number }} --comment
+
+  # Daily / manual: full report in the job summary, no comments.
+  report:
+    if: github.event_name != 'issues'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Full claim report
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/check_floor_claims.py --summary "$GITHUB_STEP_SUMMARY"
