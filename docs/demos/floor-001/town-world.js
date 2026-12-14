@@ -1,6 +1,6 @@
 import { createBudget } from './frame-budget.js?v=1';
-import { skillLight } from './skill-light.js?v=1';
-import { readSlot } from './palette.js?v=1';
+import { skillLight } from './skill-light.js?v=2';
+import { readSlot } from './palette.js?v=2';
 /**
  * SAO 100 Floors — Floor 001: Town of Beginnings & Emerald Plains (2026 Three.js Realism Edition)
  *
@@ -366,6 +366,7 @@ export class Floor001TownWorld {
     }, false);
     this.canvas.addEventListener('webglcontextrestored', () => {
       this._contextLost = false;
+      this.menuDirty = true;
       this.renderer.shadowMap.needsUpdate = true;
     }, false);
 
@@ -405,6 +406,7 @@ export class Floor001TownWorld {
 
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.2, 720);
     this.budget = createBudget(this.renderer, (w,h) => {
+      this.menuDirty = true;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
     });
@@ -2048,6 +2050,7 @@ export class Floor001TownWorld {
     if (!p) return;
     this.renderer.shadowMap.needsUpdate = true;
     this.timeKey = key;
+    this.menuDirty = true;
     this.skyUniforms.uSunDir.value.copy(p.sunDir);
     this.skyUniforms.uZenith.value.copy(p.zenith);
     this.skyUniforms.uHorizon.value.copy(p.horizon);
@@ -2318,9 +2321,11 @@ export class Floor001TownWorld {
     if (document.hidden) return;
     // Pause heavy 3D Town rendering while the full-screen LINK START sequence runs (prevents dual-WebGL GPU contention!)
     if (this._contextLost || this.mode === 'linking') return;
-    // 選單上層仍以螢幕更新率回應輸入，背景場景最多每秒繪製約 20 次。
-    if (this.blocked && now - this.lastDraw < 49) return;
-    this.lastDraw = now;
+    // 保留選單後方的合成畫面。畫質、尺寸或場景改變時才再繪製。
+    if (this.blocked && this.wasBlocked && !this.menuDirty && !this.renderer.shadowMap.needsUpdate) return;
+    if (this.wasBlocked && !this.blocked) this.clock.getDelta();
+    this.wasBlocked = this.blocked;
+    this.menuDirty = false;
     if (this.mode === 'explore' && !this.blocked) this.budget.sample(now);
     else this.budget.reset();
     const dt = Math.min(this.clock.getDelta(), 0.05);

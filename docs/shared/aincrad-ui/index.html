@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>共用系統選單 · 互動預覽</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./menu.css?v=1">
+  <style>
+    body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 60% 12%,#76a3b9,#314d67 48%,#182737);color:white;font-family:system-ui,sans-serif}
+    main{text-align:center}main button,main a{font:inherit;color:#fff;display:inline-block;padding:12px 22px;cursor:pointer;border:1px solid #fff8;background:#17304988}
+    #body-panel p{line-height:1.9;padding:0 12px}
+    code{color:#765119}
+  </style>
+</head>
+<body>
+  <main><h1>共用系統選單</h1><p>此預覽只在本頁暫存設定。</p>
+    <button id="open">開啟選單</button> <a href="../../demos/floor-001/">進入第一層</a></main>
+  <dialog id="window"></dialog>
+  <script type="module">
+    import { createMenu, settingsPanel, syncSettings, paintVolume } from './menu.js?v=1';
+    const sheet=document.getElementById('window');
+    const tabs={settings:['設定','SYSTEM'],help:['說明','GUIDE']};
+    const menu=createMenu(sheet,tabs);
+    const prefs={quality:'auto',effects:70,ambient:80};
+    const help='<p>點選「設定」試用畫質、開關與音量控制。按 Esc 關閉，點「開啟選單」可再次開啟。</p><p>這是獨立元件預覽。遊戲畫質、聲音與小地圖由各樓層接入，這裡的變更不會寫入遊戲。</p>';
+    function render(id) {
+      const tools=id==='tools';
+      menu.render({id,heading:tools?['觀測工具','PREVIEW']:tabs[id],nav:!tools,hasBack:tools,
+        html:tools?'<p>此處可接入各樓層的觀測工具。點左上角返回設定。</p>':id==='settings'?settingsPanel(prefs):help,
+        info:'元件預覽',animate:!prefs.quiet});
+      if (!sheet.open) sheet.showModal();
+    }
+    document.getElementById('open').onclick=()=>render('settings');
+    sheet.onclick=e=>{
+      const action=e.target.closest('button')?.dataset.action;
+      if (!action) return;
+      if (action==='close') return sheet.close();
+      if (action==='home') return location.assign('../../');
+      if (action==='back') return render('settings');
+      if (action in tabs || action==='tools') return render(action);
+      const [type,k]=action.split('-');
+      if (type==='toggle') prefs[k]=!prefs[k];
+      if (type==='quality') prefs.quality=k;
+      document.body.classList.toggle('still',!!prefs.quiet);
+      syncSettings(sheet,prefs);
+    };
+    sheet.oninput=e=>{
+      if (!e.target.dataset.level) return;
+      prefs[e.target.dataset.level]=e.target.valueAsNumber;
+      paintVolume(e.target);
+    };
+    render('settings');
+  </script>
+</body>
+</html>

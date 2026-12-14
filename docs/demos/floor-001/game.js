@@ -1,6 +1,6 @@
 import { createBudget } from './frame-budget.js?v=1';
-import { mountBar, lessons, readSlot } from './palette.js?v=1';
-import { skillLight } from './skill-light.js?v=1';
+import { mountBar, lessons, readSlot } from './palette.js?v=2';
+import { skillLight } from './skill-light.js?v=2';
 import { chime } from './controls.js?v=2';
 /**
  * SAO 100 Floors — Floor 001 Playable 3D Vertical Slice Engine (Cathedral PBR Edition)

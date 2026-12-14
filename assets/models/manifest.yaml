@@ -12,6 +12,12 @@ base_pages_url: "https://waterdolphinkiller.github.io/sao-100-floors"
 optimization_pipeline: "gltf-transform (1024px WebP PBR + UV-locked simplify + EXT_meshopt_compression)"
 
 shared_engine_modules:
+  - id: aincrad_system_menu
+    path: "docs/shared/aincrad-ui/menu.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/menu.js"
+    demo_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/"
+    license: "MIT"
+    description: "Native dialog navigation and settings controls. Include the adjacent menu.css and connect your own floor state, renderer, persistence and audio."
   - id: shared_link_start_login
     path: "docs/shared/link-start-login.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-login.js"

@@ -1,6 +1,7 @@
-import { createPractice } from './practice.js?v=2';
-import { mountBar, lessons } from './palette.js?v=1';
-import { Floor001TownWorld } from './town-world.js?v=27';
+import { createPractice } from './practice.js?v=3';
+import { mountBar, lessons, slotSummary } from './palette.js?v=2';
+import { Floor001TownWorld } from './town-world.js?v=28';
+import { createMenu, quality, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js?v=1';
 import { registry } from './town-assets.js?v=15';
 import { runCanonLinkStart } from './link-start-sequence.js?v=15';
 import { bindField, chime } from './controls.js?v=2';
@@ -73,7 +74,7 @@ const practice = createPractice(play, motion, question, id=>{
   closeWindow();
   world.preview(id);
 });
-const quality = {auto:'自動',detail:'精細',smooth:'流暢'};
+const menu = createMenu(sheet,tabs);
 prefs.quality = Object.hasOwn(quality,saved.quality) ? saved.quality : 'auto';
 const level = () => visited.size;
 const hp = () => 600 + level() * 100;
@@ -134,6 +135,7 @@ function profile() {
     <p>${zone}　·　${world.zone === 'palace' ? '黑鐵宮' : world.zone === 'town' ? '起點之鎮' : '翡翠草原'}</p>
     </div></div>
     ${row('storage', gear[world.weaponKey][0], '目前裝備')}
+    ${row('bindings','技能快捷欄',slotSummary(),'skills')}
     ${row('journal', '探索記錄', level() === 4 ? '全區已發現' : '每發現一處地標提升一級')}
   `;
 }
@@ -146,29 +148,30 @@ function journal() {
     ${row('help','操作手冊','移動、視角與選單手勢','journal')}
     ${row('builders','建造者之碑','參與百層計畫的建造者','users')}`;
 }
+function trailChart(z) {
+  const stops=Object.keys(places);
+  const locate=v=>22+Math.max(0,Math.min(1,(v+54)/154))*356;
+  const steps=stops.map(id=>locate(destinations[id][1]));
+  const px=locate(z);
+  return `<svg class="trail-chart" viewBox="0 0 400 82" role="img" aria-label="北至南地標順序，菱形為目前位置">
+    <g fill="none" stroke="#d9eefc" stroke-width=".65" opacity=".18">
+      ${Array.from({length:7},(_,i)=>`<path transform="translate(0 ${i*6})" d="M0 9 Q45 -17 90 8T180 5T260 12T340 9T430 21"/>`).join('')}
+    </g>
+    <path d="M22 34H378" stroke="#b5cad8" stroke-dasharray="3 4"/>
+    ${steps.map((cx,i)=>`<circle cx="${cx}" cy="34" r="5" stroke="#e4f6ff" stroke-width="1.4" fill="${visited.has(stops[i])?'#88e7d3':'#344b61'}"/>
+      <text x="${Math.min(368,Math.max(32,cx))}" y="63" text-anchor="middle">${['黑鐵宮','廣場','草原','迷宮塔'][i]}</text>`).join('')}
+    <g transform="translate(${px} 34)"><path d="M0-12 9 0 0 12-9 0Z" fill="#ffb536" stroke="#fff3ca" stroke-width="1.6"/>
+      <circle r="3" fill="#65441e"/><path d="M-4-19H4L0-15Z" fill="#fff"/></g>
+  </svg>`;
+}
 function mapPage() {
   const {x,z} = world.player;
-  return `${target ? row('untrack','取消引導　·　'+places[target][0],'','close') : ''}<div class="route">
+  return `${trailChart(z)}${target ? row('untrack','取消引導　·　'+places[target][0],'','close') : ''}<div class="route">
     ${Object.entries(places).map(([id,[name,hint]]) => {
       const open = prefs.show || visited.has(id);
       return row(`spot-${id}`, name, open ? '轉移至此' : hint, open ? 'next' : 'seal', id === (z < -33 ? 'palace' : z > 94 ? 'gate' : z > 27.5 ? 'plains' : 'plaza'));
     }).join('')}</div>
     <p>${prefs.show ? '觀測模式 · 全區開放' : '新地標需先步行抵達。'}　X ${x.toFixed(1)}　Z ${z.toFixed(1)}</p>`;
-}
-function toggle(k,title) {
-  return `<button class="row" role="switch" aria-checked="${prefs[k]}" data-action="toggle-${k}">${title}<i class="switch"></i></button>`;
-}
-function volume(k, name) {
-  return `<label>${name}<input aria-label="${name}" type="range" data-level="${k}" value="${prefs[k]}" min="0" max="100"><output>${prefs[k]}%</output></label>`;
-}
-function settings() {
-  return `<div class="resolution"><span>畫質</span>${Object.entries(quality).map(([id,name]) =>
-    `<button aria-pressed="${prefs.quality===id}" data-action="quality-${id}">${name}</button>`).join('')}</div>
-    ${toggle('show','觀測模式')}
-    ${prefs.show ? row('tools','觀測工具','天色、警報、自由轉移與首領戰','sun') : ''}
-    ${toggle('skip','略過登入動畫')}${toggle('quiet','減少動態效果')}${toggle('radar','顯示小地圖')}
-    ${toggle('muted','靜音')}${volume('effects','系統音效')}${volume('ambient','環境音量')}
-    ${row('help','操作手冊')}${row('home','返回百層觀測塔','','tower')}`;
 }
 function tools() {
   return `${caption('SKY　/　天色')}
@@ -187,7 +190,7 @@ function content(id) {
     case 'profile': return profile();
     case 'journal': return journal();
     case 'map': return mapPage();
-    case 'settings': return settings();
+    case 'settings': return settingsPanel(prefs);
     case 'tools': return tools();
     case 'skills': return practice.markup();
     case 'storage':
@@ -246,38 +249,20 @@ function show(id, update = false) {
     if (!tabs[id] || !tabs[page]) stack.push(page);
     else stack.length = 0;
   }
-  const oldScroll = update && page === id ? $('body-panel')?.scrollTop : 0;
-  const oldAction = update ? document.activeElement.dataset.action : null;
   practice.stop();
   page = id;
   if (tabs[id] && exploring()) lastTab = id;
   const rail = exploring() && !!tabs[id];
   const [name,en] = tabs[id] || extras[id];
-  sheet.classList.toggle('solo',!rail);
-  sheet.classList.toggle('changing',!first);
-  sheet.innerHTML = `${rail ? `<nav aria-label="主選單">${Object.entries(tabs).map(([k,[label]]) =>
-    `<button aria-label="${label}" data-action="${k}" aria-pressed="${k===id}">${icon(k)}<span>${label}</span></button>`).join('')}</nav>` : ''}
-    <section class="panel">
-      <header>${stack.length ? '<button aria-label="返回" class="back" data-action="back">'+icon('next')+'</button>' : ''}
-        <h2 id="heading">${name}<small>${en}</small></h2>
-        <button data-action="close" aria-label="關閉">${icon('close')}</button>
-      </header>
-      <div id="body-panel">${content(id)}</div>
-      <footer>${icon('seal')} AINCRAD　/　01 <span>${prefs.show ? '觀測模式' : '探索模式'}</span></footer>
-    </section>`;
-  if (id === 'npc') $('heading').textContent = npc.name.split('（')[0];
+  menu.render({ id,heading:[id==='npc'?npc.name.split('（')[0]:name,en],html:content(id),
+    nav:rail,hasBack:stack.length>0,info:prefs.show?'觀測模式':'探索模式',animate:!update && motion() });
   if (id === 'skills') practice.bind();
   if ($('query')) filterList();
   if (first) sheet.showModal();
-  lock();
-  const focus = (oldAction && sheet.querySelector(`[data-action="${oldAction}"]`)) ||
-    sheet.querySelector('nav [aria-pressed=true], [data-action=close]');
-  focus.focus({preventScroll:true});
-  $('body-panel').scrollTop = oldScroll || 0;
-  if (!update) {
-    play(first ? 'open' : 'select');
-    if (!first && motion()) $('body-panel').animate([{opacity:0.3,transform:'translateX(-7px)'},{opacity:1,transform:'none'}],{duration:160,easing:'ease-out'});
-  }
+  if (first) lock();
+  const focus=sheet.querySelector(rail?'nav [aria-pressed=true]':'[data-action=close]');
+  if (focus!==document.activeElement) focus.focus({preventScroll:true});
+  if (!update) play(first ? 'open' : 'select');
 }
 function closeWindow() {
   if (!sheet.open) return;
@@ -326,6 +311,7 @@ function use(action) {
   if (action === 'yes' || action === 'no') return answer(action === 'yes');
   if (ask.open) return;
   if (action === 'back') return back();
+  if (action === 'bindings') return show('skills');
   if (action === 'untrack') { track(null); return show('map',true); }
   if (action === 'close') return closeWindow();
   if (action === 'battle') return gate();
@@ -344,7 +330,7 @@ function use(action) {
     prefs.quality = k;
     world?.budget.choose(k);
     save();
-    sheet.querySelectorAll('.resolution button').forEach(btn => btn.setAttribute('aria-pressed',String(btn.dataset.action===action)));
+    syncSettings(sheet,prefs);
     play('select');
   } else if (type === 'toggle') {
     prefs[k] = !prefs[k];
@@ -352,8 +338,8 @@ function use(action) {
     sync();
     save();
     play('select');
-    if (k === 'show') show(page,true);
-    else sheet.querySelector(`[data-action="toggle-${k}"]`).setAttribute('aria-checked', String(prefs[k]));
+    syncSettings(sheet,prefs);
+    if (k==='show') menu.mode(prefs.show?'觀測模式':'探索模式');
   } else if (type === 'sky' && prefs.show) {
     world.setTimeOfDay(k);
     if (exploring()) closeWindow();
@@ -388,7 +374,7 @@ sheet.addEventListener('input', e => {
   const key = e.target.dataset.level;
   if (!key) return;
   prefs[key] = e.target.valueAsNumber;
-  e.target.nextElementSibling.value = prefs[key]+'%';
+  paintVolume(e.target);
   world.audio.setLevels(prefs.effects/100,prefs.ambient/100);
 });
 sheet.addEventListener('change', e => {

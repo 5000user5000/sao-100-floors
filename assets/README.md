@@ -57,6 +57,7 @@
   - `aincrad_sky_1k.hdr`（歐洲晴空 360° 環境光 HDRI `kloofendal_48d_partly_cloudy_puresky`）
 
 ### 3. 共用引擎與 SAO 特效模組（`MIT` 授權，直接 `import` 即可用！）
+- **[共用系統選單](../docs/shared/aincrad-ui/README.md)** · [免載入 3D 的互動預覽](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/)。引用 `../../shared/aincrad-ui/menu.css` 和 `menu.js` 即可使用浮動導覽、設定面板、畫質切換與音量控制。各樓層自行接入遊戲狀態、音訊及存檔。
 - **`../../shared/link-start-login.js`（⭐ 推薦全樓層沿用！）**：**零依賴即插即用「LINK START 帳號登入過場」**——把第 1 層的純白光學五感校準、半透明 NerveGear 帳號登入玻璃窗（支援自動登入或讓玩家自訂帳號 ID 並跨層記憶）、彩虹光環潛行與自訂樓層名稱揭示抽成獨立模組，不佔 WebGL 上下文，3 行程式碼即可套用到第 2～100 層！👉 [線上試看示範頁](https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html)
 - `../floor-001/glb-rig-loader.js`：內建 `MeshoptDecoder` 與 **GPU 11 骨骼程序化自動綁骨（含真實膝蓋彎曲與腳步鎖地步態）**，把靜態 A-Pose `.glb` 直接轉成會跑步、揮劍、呼吸的 `THREE.SkinnedMesh`。
 - `../floor-001/aincrad-lighting.js`：單通道 WebGL2 4× MSAA **深度接觸陰影（Contact AO）＋四分之一解析度線性 Bloom ＋ 四段晝夜調色**電影後製管線。
