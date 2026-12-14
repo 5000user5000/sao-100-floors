@@ -4,6 +4,7 @@ import * as T from './three.module.min.js'
 import { fleet } from './fleet.js'
 import { coastLight } from './lighting.js'
 import { buildCoast, causeway } from './scenery.js'
+import { buildDistricts, districtGround, districtBlocked, districtClearing, clearRock, railGap } from './districts.js'
 const $ = (s) => document.querySelector(s),
   pi = Math.PI,
   sin = Math.sin,
@@ -38,14 +39,17 @@ scene.fog = new T.FogExp2(0x9bc0e7, 0.0071)
 const hemi = new T.HemisphereLight(0xdcecff, 0xffdec6, 1.13),
   sun = new T.DirectionalLight(0xfff2df, 3.09)
 scene.add(hemi, sun)
-sun.position.set(-29, 41, 28)
+sun.position.set(-44, 41, 28)
 r.shadowMap.enabled = true
 r.shadowMap.type = T.PCFSoftShadowMap
 r.shadowMap.autoUpdate = false
 r.shadowMap.needsUpdate = true
 sun.castShadow = true
-sun.shadow.mapSize.set(2048, 2048)
-Object.assign(sun.shadow.camera, { left: -39, right: 39, top: 27, bottom: -27, near: 0.5, far: 122 })
+// The shadow frustum reaches west over Sunset Lane and the Net Wharf and east over the springs.
+sun.shadow.mapSize.set(3072, 3072)
+sun.target.position.set(-15, 0, 0)
+scene.add(sun.target)
+Object.assign(sun.shadow.camera, { left: -60, right: 66, top: 31, bottom: -31, near: 0.5, far: 140 })
 sun.shadow.normalBias = 0.029
 sun.shadow.bias = -0.00023
 const cream = 0xffefcf,
@@ -2012,8 +2016,14 @@ const coast = buildCoast({
   cone,
   twilight,
   texture,
+  clearRock,
+  railGap,
 })
 const animateHarbour = harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, noiseField })
+// The west shore districts replace the thicket on their own ground, then build over it.
+for (const [kind, list] of garden) garden.set(kind, list.filter((m) => !districtClearing(m.elements[12], m.elements[13], m.elements[14])))
+for (const [g, list] of batches) batches.set(g, list.filter(([m]) => !districtClearing(m.elements[12], m.elements[13], m.elements[14])))
+const animateDistricts = buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit: coast.kit })
 foliage()
 const sail = fleet({ T, scene, texture, twilight })
 // Grain and salt pitting, mapped in world space to preserve scale on instances
@@ -2093,7 +2103,7 @@ for (let [g, arr] of batches) {
     let geom = g
     const x = e[12],
       z = e[14],
-      far = Math.abs(x) > 38 || z > 35 || z < -26
+      far = (Math.abs(x) > 38 && !(x < -34 && x > -76 && z > -14 && z < 16) && !(x > 33 && x < 50 && z > -4 && z < 14)) || z > 35 || z < -26
     if (g.type === 'TorusGeometry' && (sz < 0.156 || (far && sz < 1.6))) {
       const gauge = Math.max(0.025, Math.round(g.parameters.tube * 32) / 32)
       if (!lowRings.has(gauge)) lowRings.set(gauge, new T.TorusGeometry(1, gauge, 4, 12))
@@ -2276,7 +2286,7 @@ function changeLight() {
   hemi.color.set(on ? 0x9cb6ff : 0xdcecff)
   hemi.groundColor.set(on ? 0xe3a293 : 0xffdec6)
   hemi.intensity = on ? 0.88 : 1.13
-  sun.position.set(...(on ? [-43, 12, 21] : [-29, 41, 28]))
+  sun.position.set(...(on ? [-58, 12, 21] : [-44, 41, 28]))
   sun.color.set(on ? 0xff8664 : 0xfff2df)
   sun.intensity = on ? 0.99 : 3.09
   scene.fog.color.set(on ? 0x855d89 : 0x9bc0e7)
@@ -2289,12 +2299,15 @@ $('#light').onclick = changeLight
 const { cats, catNames, catEnglish, animateCats, syncHerd } = coastalCats({ T, scene, cam, texture, flat, rnd })
 
 // First person walkthrough and map view
+// One view per README location, 01 to 08.
 const views = [
   [-0.3, 9, 0.004, 0.17],
   [-16.92, 8.45, -0.17, 0.148],
   [7.91, 8.85, -1.006, 0.106],
-  [13.68, 8.62, -2.18, 0.089],
-  [0.12, 25.84, 0, 0.231],
+  [-72.6, -4.6, -1.8, 0.03],
+  [36.4, 6.1, -1.62, 0.04],
+  [-65, 0.7, -2.36, 0.06],
+  [-37.6, 0.1, 1.62, 0.02],
   [48.2, 19.92, 1.215, 0.151],
 ]
 let yaw = 0,
@@ -2323,8 +2336,8 @@ catLabel.style.cssText =
 const hint = $('#hint')
 const standardHint = () =>
   englishUI
-    ? 'WASD Move · Drag to look · Shift Run<br>1–6 Views · F Fly · V Views · M Aerial · L Dusk · H Hide UI'
-    : 'WASD 移動　拖曳環視　Shift 快走<br>1–6 切換地點　F 飛行　V 取景　M 鳥瞰　L 黃昏　H 淨景'
+    ? 'WASD Move · Drag to look · Shift Run<br>1–8 Places · F Fly · V Views · M Aerial · L Dusk · H Hide UI'
+    : 'WASD 移動　拖曳環視　Shift 快走<br>1–8 切換地點　F 飛行　V 取景　M 鳥瞰　L 黃昏　H 淨景'
 catButton.textContent = englishUI ? 'Cats' : '看貓'
 catLabel.hidden = true
 function inspectCat(index = 0) {
@@ -2395,6 +2408,9 @@ const surveys = [
   [8, 13.51, 3.27, -0.17, 0.092, '屋頂花園', 'Roof gardens'],
   [-7.53, 2.95, 2.18, 1.001, 0.084, '三拱咖啡屋', 'Café terrace'],
   [0.08, 1.68, 3.92, pi, 0.086, '望海棧橋', 'Fishing pier'],
+  [-42, 16, 14, 1.15, -0.45, '晚霞巷與晾網埠', 'Sunset lane'],
+  [-55, 14, 8, 0.9, -0.5, '檸檬梯田', 'Lemon terraces'],
+  [34, 12, 18, -0.75, -0.55, '霧泉浴台', 'Mist springs'],
   [33, 29, 47, 0.68, -0.39, '海岸鳥瞰', 'Bay aerial'],
 ]
 let survey = -1
@@ -2494,7 +2510,7 @@ $('#hide').onclick = toggle
 onkeydown = (e) => {
   keys[e.code] = true
   if (e.repeat) return
-  if (/^Digit[1-6]$/.test(e.code)) warp(Number(e.code.slice(-1)) - 1)
+  if (/^Digit[1-8]$/.test(e.code)) warp(Number(e.code.slice(-1)) - 1)
   if (
     !['ArrowLeft', 'ArrowRight'].includes(e.code) &&
     ['KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(e.code) &&
@@ -2612,7 +2628,26 @@ blocks.push(
 function free(x, z) {
   const quay = x > -23.6 && x < 27.24 && z < 9.32 && z > -8.8
   const deck = (Math.abs(x) < 1.52 && z >= 9.3 && z < 26.24) || (Math.abs(x) < 6.26 && z > 22.49 && z < 26.24)
-  return (quay || deck || causeway(x, z).inside) && !blocks.some(([a, b, c, d]) => x > a && x < b && z > c && z < d)
+  return (
+    (quay || deck || causeway(x, z).inside || districtGround(x, z) !== null) &&
+    !blocks.some(([a, b, c, d]) => x > a && x < b && z > c && z < d) &&
+    !districtBlocked(x, z)
+  )
+}
+// Walking height: the bridge deck, then the district paving, else the square at sea level.
+function surfaceY(x, z) {
+  const bridge = causeway(x, z)
+  if (bridge.inside) return bridge.y
+  return districtGround(x, z)?.y ?? 0
+}
+// Terrace edges and parapets: refuse a step that would climb or drop more than a stair riser.
+const passable = (x, z, y) => free(x, z) && Math.abs(surfaceY(x, z) - y) < 0.45
+function zoneAt(x, z) {
+  const district = districtGround(x, z)
+  if (district && !(x > -23.6 && x < 27.24 && z < 9.32 && z > -8.8)) return district.zone
+  if (causeway(x, z).inside && x > 27.2) return 7
+  if (z > 9.32) return 0
+  return x < -7 ? 1 : x > 7 ? 2 : 0
 }
 let last = performance.now()
 function tick(now) {
@@ -2637,12 +2672,12 @@ function tick(now) {
       const vx = (distance * (dx * cos(yaw) - dz * sin(yaw))) / steps
       const vz = (-distance * (dx * sin(yaw) + dz * cos(yaw))) / steps
       for (let step = 0; step < steps; step++) {
-        if (free(pos.x + vx, pos.z)) pos.x += vx
-        if (free(pos.x, pos.z + vz)) pos.z += vz
+        if (passable(pos.x + vx, pos.z, surfaceY(pos.x, pos.z))) pos.x += vx
+        if (passable(pos.x, pos.z + vz, surfaceY(pos.x, pos.z))) pos.z += vz
       }
       cam.position.copy(pos)
-      if (pos.x > 26.4) cam.position.y += causeway(pos.x, pos.z).y
-      const zone = pos.x > 27.2 ? 5 : pos.z > 9.32 ? 4 : cos(yaw) < -0.36 ? 3 : pos.x < -7 ? 1 : pos.x > 7 ? 2 : 0
+      cam.position.y += surfaceY(pos.x, pos.z)
+      const zone = zoneAt(pos.x, pos.z)
       if (active !== zone) select(zone)
     }
   }
@@ -2655,6 +2690,7 @@ function tick(now) {
   animateHarbour(t)
   seaBreeze(t)
   coast(t, cam)
+  animateDistricts(t)
   sky.material.uniforms.t.value = t
   dust.position.y = 0.53 + 0.23 * sin(t * 1.4)
   reflect()
@@ -2664,6 +2700,24 @@ function tick(now) {
 const illustrate = coastLight(T, r, cam, twilight)
 warp(0)
 tick(last)
+// ?debug exposes the camera for layout checks and screenshots.
+if (/[?&]debug\b/.test(location.search))
+  window.f041 = {
+    cam,
+    pos,
+    warp,
+    free,
+    surfaceY,
+    zoneAt,
+    hills: coast.kit.hills,
+    solids: coast.kit.solids,
+    look(x, y, z, a, p) {
+      if (!flying) flyMode()
+      cam.position.set(x, y, z)
+      yaw = a
+      pitch = p
+    },
+  }
 $('#err').remove()
 const back = document.querySelector('header a')
 if (back) back.href = (englishUI ? '../../en/' : '../../') + '?floor=41#atlas'
@@ -2674,7 +2728,7 @@ if (englishUI) {
   ;['Walk', 'Fly', 'Aerial', 'Cats', 'Dusk', 'Hide UI'].forEach(
     (label, i) => (document.querySelectorAll('header button')[i].textContent = label),
   )
-  ;['Square', 'Café', 'Market', 'Sea', 'Pier', 'Bridge'].forEach(
+  ;['Square', 'Café', 'Market', 'Terraces', 'Springs', 'Wharf', 'Lane', 'Lighthouse'].forEach(
     (label, i) => (tabs[i].lastChild.textContent = label),
   )
   $('#hint').innerHTML = standardHint()

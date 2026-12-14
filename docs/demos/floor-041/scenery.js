@@ -39,6 +39,8 @@ export function buildCoast({
   twilight,
   noiseField,
   texture,
+  clearRock,
+  railGap,
 }) {
   const pi = Math.PI,
     { sin, cos, abs, hypot } = Math
@@ -52,6 +54,9 @@ export function buildCoast({
     teal = 0x19838d,
     oak = 0x955432,
     clay = 0xbe5433
+  // Trunks and boulders, recorded as [x, z, radius, top] so the outer paths can walk around them.
+  const solids = [],
+    hills = []
   let surfaceSeed = 5021
   const scar = () => (surfaceSeed = (surfaceSeed * 48271) % 2147483647) / 2147483647
   const atlas = texture(2048, (c) => {
@@ -478,6 +483,7 @@ export function buildCoast({
     }
   }
   function cypress(x, y, z, h) {
+    solids.push([x, z, 0.3, y + h])
     cyl(x, y + h * 0.22, z, (0.113 * h) / 6, 0.45 * h, 0x634332)
     const col = pick([0x24594a, 0x275643, 0x477643])
     for (let i = 0; i < 6; i++) {
@@ -510,6 +516,7 @@ export function buildCoast({
   }
   // Eroded chalk bluffs. The same contour function places scree and trees on the ledges.
   function hill(x, y, z, r, h, d) {
+    hills.push([x, y, z, r, h, d])
     const n = 31,
       steps = 12
     const ring = (j, k) => {
@@ -559,6 +566,9 @@ export function buildCoast({
   }
   function rock(x, y, z, r, ratio, ang) {
     const col = pick([0xc6b4a4, 0xbda796, 0xd6c5b0, 0xcfc6b9, 0xaa9f9c])
+    // The colour is drawn first so a cleared boulder leaves the random stream unchanged.
+    if (clearRock?.(x, z, r)) return
+    solids.push([x, z, r * 0.8, y + r * ratio])
     const point = (j, k) => {
       const a = (j * pi) / 4
       const w = r * (1 + 0.19 * cos(a * 3 + ang)) * [0.93, 1, 0.68, 0.43][k]
@@ -580,6 +590,7 @@ export function buildCoast({
     }
   }
   function crown(x, y, z, s, rose, detail) {
+    solids.push([x, z, s * 0.3, y + s * 2.4])
     let bark = rose ? 0x834538 : 0x615337
     const top = y + s * (detail ? 2.81 : 2.37)
     const P = (k, r, v) => [x + s * r * cos(k), top + s * v, z + s * r * sin(k)]
@@ -1340,15 +1351,20 @@ export function buildCoast({
           v = u + span / 8
         face(1, 0xffefd7, P(u, -0.3, k), P(v, -0.3, k), P(v, -0.09, k), P(u, -0.09, k))
         axis.block(chalk, (u + v) * 0.5, road.deck((u + v) * 0.5) - 0.104, k, span / 8 + 0.007, 0.172, 0.41)
-        axis.block(navy, u, road.deck(u) + 0.45, k, 0.079, 0.92, 0.078)
-        if (i > 0 && j === 2) {
+        // A district path may leave the causeway through an opening in one rail.
+        const open = railGap && railGap.side === s && u > railGap.from - 0.3 && u < railGap.to + 0.3
+        if (!open) axis.block(navy, u, road.deck(u) + 0.45, k, 0.079, 0.92, 0.078)
+        if (i > 0 && j === 2 && !open) {
           let t = u + 0.22
           cluster(i % 3 ? 'pink' : 'lemon', ...P(t, 0.36, k + 0.17 * s), 2.08, 1.72, road.a, 0.1)
           axis.block(0xae6441, t, road.deck(t) + 0.17, k + 0.198 * s, 1.45, 0.31, 0.36)
         }
       }
-      for (let dy of [0.087, 0.71, 0.94])
-        rod(P(start, dy, k), P(end, dy, k), dy === 0.94 ? 0.057 : 0.043, dy === 0.94 ? honey : navy)
+      const cut = railGap && railGap.side === s && railGap.from < end && railGap.to > start
+      const runs = cut ? [[start, railGap.from], [railGap.to, end]].filter(([a, b]) => b - a > 0.05) : [[start, end]]
+      for (const [a, b] of runs)
+        for (let dy of [0.087, 0.71, 0.94]) rod(P(a, dy, k), P(b, dy, k), dy === 0.94 ? 0.057 : 0.043, dy === 0.94 ? honey : navy)
+      if (cut) for (const u of [railGap.from, railGap.to]) axis.block(navy, u, road.deck(u) + 0.45, k, 0.079, 0.92, 0.078)
       swags(P(start, 2.32, k), P(end, 2.32, k), 0.53, 12, true)
     }
     for (let j = 0; j < 4; j++) {
@@ -2268,7 +2284,10 @@ export function buildCoast({
   mistCloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
   scene.add(mistCloud)
   const drop = new T.Object3D()
-  return function animateCoast(t, cam) {
+  // Builders shared with the outer districts; their random stream continues after the coast.
+  animateCoast.kit = { house, cypress, rock, crown, frame, flush, solids, hills, plank, pile, crate, lobsterPot, lifeRing, waveTile }
+  return animateCoast
+  function animateCoast(t, cam) {
     foamClock.value = t
     wheel.rotation.z = -t * 0.31
     drop.quaternion.copy(cam.quaternion)
