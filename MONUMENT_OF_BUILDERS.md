@@ -14,7 +14,7 @@
 | [@waterdolphinkiller](https://github.com/waterdolphinkiller) | Beater · World Architect · Master Smith | `Lv. 15` | Floor 001 | [檢視狀態卡](./docs/cards/waterdolphinkiller.svg) |
 | [@7766846](https://github.com/7766846) | Beater · Floor 002 Keeper · Bard of Aincrad | `Lv. 7` | Floor 002 | [檢視狀態卡](./docs/cards/7766846.svg) |
 | [@BearTechnician](https://github.com/BearTechnician) | Beater · Floor 003 Keeper · Bard of Aincrad · 3D Forge Crafter | `Lv. 11` | Floor 003 | [檢視狀態卡](./docs/cards/BearTechnician.svg) |
-| [@kttcat](https://github.com/kttcat) | Beater · Floor 007 Keeper · Bard of Aincrad · Interactive Prototype Crafter | `Lv. 9` | Floor 007 | [檢視狀態卡](./docs/cards/kttcat.svg) |
+| [@kttcat](https://github.com/kttcat) | Beater · Floor 007 Keeper · Bard of Aincrad · Interactive Prototype Crafter · 3D Forge Crafter | `Lv. 11` | Floor 007 | [檢視狀態卡](./docs/cards/kttcat.svg) |
 | [@tsengpo](https://github.com/tsengpo) | Beater · Floor 008 Keeper · Bard of Aincrad | `Lv. 7` | Floor 008 | [檢視狀態卡](./docs/cards/tsengpo.svg) |
 | [@james941022](https://github.com/james941022) | Beater · Floor 010 Keeper · Bard of Aincrad · Interactive Prototype Crafter | `Lv. 13` | Floor 010, Floor 011, Floor 027, Floor 031 | [檢視狀態卡](./docs/cards/james941022.svg) |
 | [@p2586033](https://github.com/p2586033) | Beater · Floor 012 Keeper · Bard of Aincrad | `Lv. 7` | Floor 012 | [檢視狀態卡](./docs/cards/p2586033.svg) |
@@ -40,6 +40,10 @@
 | [@STYATSD](https://github.com/STYATSD) | Beater · Floor 076 Keeper · Bard of Aincrad · 3D Forge Crafter | `Lv. 11` | Floor 076 | [檢視狀態卡](./docs/cards/STYATSD.svg) |
 | [@CyberNovaPixelPulse](https://github.com/CyberNovaPixelPulse) | Beater · Floor 032 Keeper · Bard of Aincrad | `Lv. 7` | Floor 032 | [檢視狀態卡](./docs/cards/CyberNovaPixelPulse.svg) |
 | [@KuoBoss](https://github.com/KuoBoss) | Beater · Floor 045 Keeper · Interactive Prototype Crafter | `Lv. 6` | Floor 045 | [檢視狀態卡](./docs/cards/KuoBoss.svg) |
+| [@clktease](https://github.com/clktease) | Beater · Floor 028 Keeper · Bard of Aincrad | `Lv. 7` | Floor 028 | [檢視狀態卡](./docs/cards/clktease.svg) |
+| [@jimmy77733](https://github.com/jimmy77733) | Beater · Floor 056 Keeper · Bard of Aincrad | `Lv. 7` | Floor 056 | [檢視狀態卡](./docs/cards/jimmy77733.svg) |
+| [@xela0227](https://github.com/xela0227) | Beater · Floor 072 Keeper · Bard of Aincrad | `Lv. 7` | Floor 072 | [檢視狀態卡](./docs/cards/xela0227.svg) |
+| [@yuna1212-a](https://github.com/yuna1212-a) | Beater · Floor 006 Keeper · Bard of Aincrad | `Lv. 7` | Floor 006 | [檢視狀態卡](./docs/cards/yuna1212-a.svg) |
 
 <!-- CONTRIBUTORS_TABLE_END -->
 

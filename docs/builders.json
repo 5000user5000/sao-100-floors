@@ -72,13 +72,14 @@
   {
     "handle": "kttcat",
     "display_name": "kttcat",
-    "level": 9,
+    "level": 11,
     "exp_percent": 65,
     "titles": [
       "Beater",
       "Floor 007 Keeper",
       "Bard of Aincrad",
-      "Interactive Prototype Crafter"
+      "Interactive Prototype Crafter",
+      "3D Forge Crafter"
     ],
     "floors": [
       7
@@ -89,7 +90,7 @@
       "boss": 82,
       "map_env": 88,
       "audio": 76,
-      "code": 68
+      "code": 82
     },
     "quote": "第 7 層開拓層主 — 共同築起鋼鐵之城。"
   },
@@ -663,5 +664,97 @@
       "code": 68
     },
     "quote": "第 45 層開拓層主 — 共同築起鋼鐵之城。"
+  },
+  {
+    "handle": "clktease",
+    "display_name": "clktease",
+    "level": 7,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 028 Keeper",
+      "Bard of Aincrad"
+    ],
+    "floors": [
+      28
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 35
+    },
+    "quote": "第 28 層開拓層主 — 共同築起鋼鐵之城。"
+  },
+  {
+    "handle": "jimmy77733",
+    "display_name": "jimmy77733",
+    "level": 7,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 056 Keeper",
+      "Bard of Aincrad"
+    ],
+    "floors": [
+      56
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 35
+    },
+    "quote": "第 56 層開拓層主 — 共同築起鋼鐵之城。"
+  },
+  {
+    "handle": "xela0227",
+    "display_name": "xela0227",
+    "level": 7,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 072 Keeper",
+      "Bard of Aincrad"
+    ],
+    "floors": [
+      72
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 35
+    },
+    "quote": "第 72 層開拓層主 — 共同築起鋼鐵之城。"
+  },
+  {
+    "handle": "yuna1212-a",
+    "display_name": "yuna1212-a",
+    "level": 7,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 006 Keeper",
+      "Bard of Aincrad"
+    ],
+    "floors": [
+      6
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 88,
+      "audio": 76,
+      "code": 35
+    },
+    "quote": "第 6 層開拓層主 — 共同築起鋼鐵之城。"
   }
 ]

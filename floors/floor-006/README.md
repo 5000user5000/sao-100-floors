@@ -3,7 +3,7 @@ floor: 6
 name_zh: "第 6 層：謎題與黃昏鐘樓（Stachion）"
 name_en: "Floor 6: Stachion, the Puzzle Town"
 status: draft
-floor_keeper: "yuna1212-a"
+floor_keeper: "@yuna1212-a"
 canon_anchor: true
 diameter_km: 9.5
 recommended_level: "14-19"
