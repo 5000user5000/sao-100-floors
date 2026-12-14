@@ -39,3 +39,24 @@ persona:
     afternoon: "在廣場教新手讀汽柱順序"
     evening: "橋邊聽水聲，記錄當日循環偏差"
 ```
+
+## 5. 深化：daily_routine package_stack＋知識三級【本計畫原創】
+
+```yaml
+persona:
+  daily_routine:
+    evaluation: package_stack
+    variants: {priority: [world_flag_event, festival, rain, quest_stage, weekday, default]}
+    packages:
+      - {id: quest_override, priority: 100, activity: quest_dialogue, schedule: {start: "00:00", duration_min: 1440}, must_complete: true}
+      - {id: sleep, priority: 80, activity: sleep, schedule: {start: "23:00", duration_min: 420}}
+      - {id: work, priority: 60, activity: work, label: "冷卻水道閘門維護", schedule: {start: "07:00", duration_min: 660}, service_window: {open: "07:00", close: "18:00"}}
+      - {id: fallback_home, priority: 0, activity: sandbox, schedule: {start: "00:00", duration_min: 1440}}
+  knowledge_boundary:
+    knows_well: [{scope: own_floor, topics: [geothermal_cycle, sluice, town_prices]}]
+    heard_of: [{scope: adjacent_floors, topics: [floor_cleared, wind_organ], confidence_cap: 0.7}, {scope: distant_floors, topics: [boss_names], confidence_cap: 0.4}]
+    unaware: [real_world, game_mechanics, future_events, floor14_sword_location]
+    rumor_propagation: {exchange_when: [same_location, gossip_window], confidence_decay_per_hop: 0.9, cross_floor_delay_days: {same_floor: 0, adjacent: 1, distant_3plus: 3}}
+```
+
+註：quest_override 綁〈冷卻水道守夜人〉；營業窗/作息正典查無，為本計畫原創。

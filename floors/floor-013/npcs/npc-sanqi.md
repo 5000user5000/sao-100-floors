@@ -39,3 +39,24 @@ persona:
     afternoon: "廣場擺攤、收野外回報"
     evening: "整理誤差紀錄，更新次日表"
 ```
+
+## 5. 深化：daily_routine package_stack＋知識三級【本計畫原創】
+
+```yaml
+persona:
+  daily_routine:
+    evaluation: package_stack
+    variants: {priority: [world_flag_event, festival, rain, quest_stage, weekday, default]}
+    packages:
+      - {id: quest_override, priority: 100, activity: quest_dialogue, schedule: {start: "00:00", duration_min: 1440}, must_complete: true}
+      - {id: sleep, priority: 80, activity: sleep, schedule: {start: "23:00", duration_min: 420}}
+      - {id: work, priority: 60, activity: work, label: "情報攤位（傍晚廣場 gossip_window）", schedule: {start: "10:00", duration_min: 660}, service_window: {open: "10:00", close: "20:00"}}
+      - {id: fallback_home, priority: 0, activity: sandbox, schedule: {start: "00:00", duration_min: 1440}}
+  knowledge_boundary:
+    knows_well: [{scope: own_floor, topics: [routes, monster_habits, rumor_prices]}]
+    heard_of: [{scope: adjacent_floors, topics: [floor_cleared, wind_organ], confidence_cap: 0.7}, {scope: distant_floors, topics: [boss_names], confidence_cap: 0.4}]
+    unaware: [real_world, game_mechanics, future_events, floor14_sword_location]
+    rumor_propagation: {exchange_when: [same_location, gossip_window], confidence_decay_per_hop: 0.9, cross_floor_delay_days: {same_floor: 0, adjacent: 1, distant_3plus: 3}}
+```
+
+註：gossip_window 於廣場傍晚；營業窗/作息正典查無，為本計畫原創。
