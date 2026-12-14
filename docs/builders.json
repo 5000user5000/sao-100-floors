@@ -575,5 +575,27 @@
       "code": 35
     },
     "quote": "第 81 層開拓層主 — 共同築起鋼鐵之城。"
+  },
+  {
+    "handle": "rg147258",
+    "display_name": "rg147258",
+    "level": 4,
+    "exp_percent": 65,
+    "titles": [
+      "Beater",
+      "Floor 060 Keeper"
+    ],
+    "floors": [
+      60
+    ],
+    "la_bonuses": [],
+    "stats": {
+      "lore": 78,
+      "boss": 82,
+      "map_env": 55,
+      "audio": 20,
+      "code": 35
+    },
+    "quote": "第 60 層開拓層主 — 共同築起鋼鐵之城。"
   }
 ]
