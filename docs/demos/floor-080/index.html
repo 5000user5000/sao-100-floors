@@ -1530,6 +1530,7 @@ window.__td = {
       camera.fov = 65; camera.updateProjectionMatrix();
       if (typeof applySunElevation === "function") applySunElevation(14);
     }
+    _tdHoverLock = (name === "A06");
     return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch, fov: camera.fov };
   },
   _debugSaved: null,
@@ -1825,10 +1826,10 @@ const SURFACE_PRESETS = {
   high:   { anisotropy: 8, rivetsSide: 1, rivetsUp: 1, macroC: 1, driftRings: 6, streak: 1, voronoi: 1, samples: 4, rustTail: 1, flake: 1 },
 };
 const POST_PRESETS = {
-  off:    { aoTaps: 0,  bloom: 1, grade: 1 },
-  low:    { aoTaps: 0,  bloom: 1, grade: 1 },
-  medium: { aoTaps: 8,  bloom: 1, grade: 1 },
-  high:   { aoTaps: 14, bloom: 1, grade: 1 },
+  off:    { aoTaps: 0,  bloom: 0, grade: 1, bloomMips: 0 },
+  low:    { aoTaps: 0,  bloom: 1, grade: 1, bloomMips: 4 },
+  medium: { aoTaps: 8,  bloom: 1, grade: 1, bloomMips: 5 },
+  high:   { aoTaps: 14, bloom: 1, grade: 1, bloomMips: 5 },
 };
 function applySurfaceQuality(tier) {
   const sp = SURFACE_PRESETS[tier] || SURFACE_PRESETS.medium;
@@ -1890,7 +1891,10 @@ window.__td.sceneSamples = sceneRT.samples;
 
 let cloudRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType});
 let cloudPrevRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType});
-let bloomRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType, depthBuffer: false });
+const BLOOM_RT_OPTS = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, type: THREE.HalfFloatType, depthBuffer: false };
+const bloomDownRTs = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(320, 180, BLOOM_RT_OPTS));
+const bloomUpRTs = Array.from({ length: 4 }, () => new THREE.WebGLRenderTarget(320, 180, BLOOM_RT_OPTS));
+const BLOOM_MIP_WEIGHTS = [1.0, 0.85, 0.70, 0.55, 0.45];
 
 function syncSceneRTQuality() {
   const wantSamples = (cloudQuality === "high") ? 4 : 0;
@@ -1899,7 +1903,6 @@ function syncSceneRTQuality() {
     sceneRT.dispose();
     sceneRT = createSceneRT(wantSamples);
     cloudRayMat.uniforms.uDepthTex.value = sceneRT.depthTexture;
-    bloomExtractMat.uniforms.uSceneTex.value = sceneRT.texture;
     compositeMat.uniforms.uSceneTex.value = sceneRT.texture;
     compositeMat.uniforms.uDepthTex.value = sceneRT.depthTexture;
     window.__td.sceneSamples = sceneRT.samples;
@@ -1911,8 +1914,12 @@ function resizeCloudTargets() {
   const w = Math.max(1, Math.floor(innerWidth * pr));
   const h = Math.max(1, Math.floor(innerHeight * pr));
   sceneRT.setSize(w, h);
-  bloomRT.setSize(Math.max(1, Math.ceil(w / 4)), Math.max(1, Math.ceil(h / 4)));
-  bloomExtractMat.uniforms.uTexel.value.set(1.0 / w, 1.0 / h);
+  for (let i = 0; i < bloomDownRTs.length; i++) {
+    const bw = Math.max(1, Math.ceil(w / (1 << (i + 1))));
+    const bh = Math.max(1, Math.ceil(h / (1 << (i + 1))));
+    bloomDownRTs[i].setSize(bw, bh);
+    if (i < bloomUpRTs.length) bloomUpRTs[i].setSize(bw, bh);
+  }
   compositeMat.uniforms.uTexel.value.set(1.0 / w, 1.0 / h);
   compositeMat.uniforms.uStretch.value.set(2.0 / camera.projectionMatrix.elements[0], 2.0 / camera.projectionMatrix.elements[5]);
   const preset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
@@ -2111,27 +2118,86 @@ const cloudRayMat = new THREE.ShaderMaterial({
 const cloudQuadScene = new THREE.Scene();
 cloudQuadScene.add(new THREE.Mesh(postGeo, cloudRayMat));
 
-const bloomExtractMat = new THREE.ShaderMaterial({
+const bloomVertShader = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+const bloomDownKarisMat = new THREE.ShaderMaterial({
   depthTest: false,
   depthWrite: false,
   uniforms: {
-    uSceneTex: { value: sceneRT.texture },
+    uSrcTex: { value: sceneRT.texture },
     uTexel: { value: new THREE.Vector2(1 / innerWidth, 1 / innerHeight) },
     uBloomLo: { value: 0.9 },
     uBloomHi: { value: 2.4 },
     uBloomClamp: { value: 8.0 },
   },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position.xy, 0.0, 1.0);
-    }
-  `,
-  fragmentShader: AINCRAD_CINEMA_GLSL.bloomExtract,
+  vertexShader: bloomVertShader,
+  fragmentShader: `#define THRESHOLD\n#define KARIS\n${AINCRAD_CINEMA_GLSL.bloomDown13}`,
 });
+const bloomDownMat = new THREE.ShaderMaterial({
+  depthTest: false,
+  depthWrite: false,
+  uniforms: {
+    uSrcTex: { value: bloomDownRTs[0].texture },
+    uTexel: { value: new THREE.Vector2(1 / 320, 1 / 180) },
+    uBloomLo: { value: 0.9 },
+    uBloomHi: { value: 2.4 },
+    uBloomClamp: { value: 8.0 },
+  },
+  vertexShader: bloomVertShader,
+  fragmentShader: AINCRAD_CINEMA_GLSL.bloomDown13,
+});
+const bloomUpMat = new THREE.ShaderMaterial({
+  depthTest: false,
+  depthWrite: false,
+  uniforms: {
+    uSrcTex: { value: bloomDownRTs[4].texture },
+    uBaseTex: { value: bloomDownRTs[3].texture },
+    uTexel: { value: new THREE.Vector2(1 / 50, 1 / 29) },
+    uSrcWeight: { value: 0.45 },
+    uBaseWeight: { value: 0.55 },
+  },
+  vertexShader: bloomVertShader,
+  fragmentShader: AINCRAD_CINEMA_GLSL.bloomUpTent,
+});
+const bloomQuadMesh = new THREE.Mesh(postGeo, bloomDownKarisMat);
 const bloomQuadScene = new THREE.Scene();
-bloomQuadScene.add(new THREE.Mesh(postGeo, bloomExtractMat));
+bloomQuadScene.add(bloomQuadMesh);
+
+function renderBloomChain(mipCount) {
+  const mips = Math.max(2, Math.min(5, mipCount || 5));
+  bloomDownKarisMat.uniforms.uSrcTex.value = sceneRT.texture;
+  bloomDownKarisMat.uniforms.uTexel.value.set(1.0 / sceneRT.width, 1.0 / sceneRT.height);
+  bloomQuadMesh.material = bloomDownKarisMat;
+  renderer.setRenderTarget(bloomDownRTs[0]);
+  renderer.render(bloomQuadScene, postCam);
+
+  bloomQuadMesh.material = bloomDownMat;
+  for (let i = 1; i < mips; i++) {
+    const src = bloomDownRTs[i - 1];
+    bloomDownMat.uniforms.uSrcTex.value = src.texture;
+    bloomDownMat.uniforms.uTexel.value.set(1.0 / src.width, 1.0 / src.height);
+    renderer.setRenderTarget(bloomDownRTs[i]);
+    renderer.render(bloomQuadScene, postCam);
+  }
+
+  bloomQuadMesh.material = bloomUpMat;
+  for (let i = mips - 2; i >= 0; i--) {
+    const isFirstUp = (i === mips - 2);
+    const src = isFirstUp ? bloomDownRTs[i + 1] : bloomUpRTs[i + 1];
+    bloomUpMat.uniforms.uSrcTex.value = src.texture;
+    bloomUpMat.uniforms.uBaseTex.value = bloomDownRTs[i].texture;
+    bloomUpMat.uniforms.uTexel.value.set(1.0 / src.width, 1.0 / src.height);
+    bloomUpMat.uniforms.uSrcWeight.value = isFirstUp ? BLOOM_MIP_WEIGHTS[i + 1] : 1.0;
+    bloomUpMat.uniforms.uBaseWeight.value = BLOOM_MIP_WEIGHTS[i];
+    renderer.setRenderTarget(bloomUpRTs[i]);
+    renderer.render(bloomQuadScene, postCam);
+  }
+}
 
 const compositeMat = new THREE.ShaderMaterial({
   depthTest: false,
@@ -2140,7 +2206,8 @@ const compositeMat = new THREE.ShaderMaterial({
     uSceneTex: { value: sceneRT.texture },
     uCloudTex: { value: cloudRT.texture },
     uDepthTex: { value: sceneRT.depthTexture },
-    uBloomTex: { value: bloomRT.texture },
+    uBloomTex: { value: bloomUpRTs[0].texture },
+    uBloomGain: { value: 0.25 },
     uNear: { value: 0.25 },
     uFar: { value: 25000.0 },
     uStretch: { value: new THREE.Vector2(1.0, 1.0) },
@@ -2184,7 +2251,7 @@ const compositeMat = new THREE.ShaderMaterial({
     uniform float uNear, uFar;
     uniform vec2 uStretch, uTexel;
     uniform int uAoTaps;
-    uniform float uAoOn, uBloomOn, uGradeOn, uCloudOn;
+    uniform float uAoOn, uBloomOn, uGradeOn, uCloudOn, uBloomGain;
     uniform vec2 uSunUV;
     uniform float uSunVisible;
     uniform float uIsDay;
@@ -2197,8 +2264,8 @@ const compositeMat = new THREE.ShaderMaterial({
 
     #define AINCRAD_LINEAR_Z(uv) (pow(uFar + 1.0, texture2D(uDepthTex, uv).r) - 1.0)
     ${AINCRAD_CINEMA_GLSL.contactAO}
-    ${AINCRAD_CINEMA_GLSL.bloomGather}
     ${AINCRAD_CINEMA_GLSL.grade}
+    float tdIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
     void main() {
       vec3 sc = texture2D(uSceneTex, vUv).rgb;
@@ -2224,8 +2291,8 @@ const compositeMat = new THREE.ShaderMaterial({
         sc = sc * T + inscat * (1.0 - T);
       }
       if (uBloomOn > 0.5) {
-        vec3 bloom = aincradBloomGather(uBloomTex, vUv, uTexel);
-        sc += bloom * (0.10 + 0.22 * uDusk) * (1.0 - sc * 0.81);
+        vec3 bloom = texture2D(uBloomTex, vUv).rgb * uBloomGain;
+        sc += bloom * (0.10 + 0.22 * uDusk) * max(vec3(0.0), 1.0 - sc * 0.81);
       }
 
       vec3 col = sc;
@@ -2259,6 +2326,9 @@ const compositeMat = new THREE.ShaderMaterial({
       if (uGradeOn > 0.5) {
         gl_FragColor.rgb = aincradGrade(gl_FragColor.rgb, vUv);
       }
+      // TD-4k：三角分布 dither，±1/255（兩個錯開的 interleaved gradient noise 相加）
+      float dn = tdIgn(gl_FragCoord.xy) + tdIgn(gl_FragCoord.xy + vec2(47.0, 17.0)) - 1.0;
+      gl_FragColor.rgb = clamp(gl_FragColor.rgb + dn / 255.0, 0.0, 1.0);
     }
   `,
 });
@@ -5445,6 +5515,7 @@ const WALK_SPEED = 1.4;
 const RUN_SPEED = 5.0;
 const GRAVITY = 9.81;
 const player = { pos: new THREE.Vector3(0, EYE_H + 0.5, 1038), velY: 0, yaw: Math.PI, pitch: 0 };
+let _tdHoverLock = false;
 let _heroBreathing = false;
 let _heroInputDone = false;
 function stopHeroBreathing() {
@@ -6222,6 +6293,7 @@ function stepSimulation(dt) {
   if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
   if (keys["KeyA"] || keys["ArrowLeft"]) move.sub(right);
   if (move.lengthSq() > 0) {
+    _tdHoverLock = false;
     move.normalize().multiplyScalar(speed * dt);
     player.pos.add(move);
     walkTimer += dt;
@@ -6234,7 +6306,9 @@ function stepSimulation(dt) {
     }
   }
 
-  if (walkColliders.length > 0) {
+  if (_tdHoverLock) {
+    player.velY = 0;
+  } else if (walkColliders.length > 0) {
     raycaster.set(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), downVec);
     raycaster.far = 25;
     const hits = raycaster.intersectObjects(walkColliders, false);
@@ -6566,9 +6640,8 @@ renderer.setAnimationLoop((now) => {
     renderer.render(scene, camera);
     lastSceneRenderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 
-    if (compositeMat.uniforms.uBloomOn.value > 0.5) {
-      renderer.setRenderTarget(bloomRT);
-      renderer.render(bloomQuadScene, postCam);
+    if (compositeMat.uniforms.uBloomOn.value > 0.5 && pp.bloomMips > 0) {
+      renderBloomChain(pp.bloomMips);
     }
 
     if (cloudQuality !== "off") {
@@ -6646,9 +6719,9 @@ const _tdWarmupDone = worldReady.then(async () => {
     camera.updateMatrixWorld();
     renderer.setRenderTarget(sceneRT);
     renderer.render(scene, camera);
-    if (compositeMat.uniforms.uBloomOn.value > 0.5) {
-      renderer.setRenderTarget(bloomRT);
-      renderer.render(bloomQuadScene, postCam);
+    const warmMips = (POST_PRESETS[cloudQuality] || POST_PRESETS.medium).bloomMips || 0;
+    if (compositeMat.uniforms.uBloomOn.value > 0.5 && warmMips > 0) {
+      renderBloomChain(warmMips);
     }
     if (cloudQuality !== "off") {
       cloudFrame += 1;

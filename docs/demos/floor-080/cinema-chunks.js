@@ -36,29 +36,77 @@ float aincradContactAO(vec2 uv, int taps, float maxDist, float maxOcc) {
   return 1.0 - min(maxOcc, occ * 0.154) * (1.0 - smoothstep(41.0, maxDist, vz));
 }`,
 
-  bloomExtract: `precision highp float;
+  // 改寫自 Jimenez, "Next Generation Post Processing in Call of Duty: Advanced Warfare"（SIGGRAPH 2014）的 13-tap 降取樣與 tent 升取樣
+  bloomDown13: `precision highp float;
 varying vec2 vUv;
-uniform sampler2D uSceneTex;
+uniform sampler2D uSrcTex;
 uniform vec2 uTexel;
 uniform float uBloomLo, uBloomHi, uBloomClamp;
+vec3 tdBloomTap(vec2 uv) {
+  vec3 c = texture2D(uSrcTex, uv).rgb;
+#ifdef THRESHOLD
+  c = min(c, vec3(uBloomClamp));
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c *= smoothstep(uBloomLo, uBloomHi, l);
+#endif
+  return c;
+}
 void main() {
-  vec3 acc = vec3(0.0);
-  for (int i = 0; i < 4; i++) {
-    vec2 o = vec2(float(i % 2), float(i / 2)) * 2.0 - 1.0;
-    vec3 c = min(texture2D(uSceneTex, vUv + uTexel * o).rgb, vec3(uBloomClamp));
-    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    acc += c * smoothstep(uBloomLo, uBloomHi, l);
-  }
-  gl_FragColor = vec4(acc * 0.25, 1.0);
+  vec3 a = tdBloomTap(vUv + uTexel * vec2(-2.0,  2.0));
+  vec3 b = tdBloomTap(vUv + uTexel * vec2( 0.0,  2.0));
+  vec3 c = tdBloomTap(vUv + uTexel * vec2( 2.0,  2.0));
+  vec3 d = tdBloomTap(vUv + uTexel * vec2(-1.0,  1.0));
+  vec3 e = tdBloomTap(vUv + uTexel * vec2( 1.0,  1.0));
+  vec3 f = tdBloomTap(vUv + uTexel * vec2(-2.0,  0.0));
+  vec3 g = tdBloomTap(vUv);
+  vec3 h = tdBloomTap(vUv + uTexel * vec2( 2.0,  0.0));
+  vec3 i = tdBloomTap(vUv + uTexel * vec2(-1.0, -1.0));
+  vec3 j = tdBloomTap(vUv + uTexel * vec2( 1.0, -1.0));
+  vec3 k = tdBloomTap(vUv + uTexel * vec2(-2.0, -2.0));
+  vec3 l = tdBloomTap(vUv + uTexel * vec2( 0.0, -2.0));
+  vec3 m = tdBloomTap(vUv + uTexel * vec2( 2.0, -2.0));
+
+  vec3 g0 = (d + e + i + j) * 0.25;
+  vec3 g1 = (a + b + f + g) * 0.25;
+  vec3 g2 = (b + c + g + h) * 0.25;
+  vec3 g3 = (f + g + k + l) * 0.25;
+  vec3 g4 = (g + h + l + m) * 0.25;
+
+#ifdef KARIS
+  const vec3 L = vec3(0.2126, 0.7152, 0.0722);
+  float w0 = 0.500 / (1.0 + dot(g0, L));
+  float w1 = 0.125 / (1.0 + dot(g1, L));
+  float w2 = 0.125 / (1.0 + dot(g2, L));
+  float w3 = 0.125 / (1.0 + dot(g3, L));
+  float w4 = 0.125 / (1.0 + dot(g4, L));
+  vec3 outCol = (g0 * w0 + g1 * w1 + g2 * w2 + g3 * w3 + g4 * w4) / max(w0 + w1 + w2 + w3 + w4, 1e-5);
+#else
+  vec3 outCol = g0 * 0.500 + (g1 + g2 + g3 + g4) * 0.125;
+#endif
+  gl_FragColor = vec4(outCol, 1.0);
 }`,
 
-  bloomGather: `vec3 aincradBloomGather(sampler2D tex, vec2 uv, vec2 texel) {
-  vec3 glow = texture2D(tex, uv).rgb * 2.0;
-  for (int j = 0; j < 10; j++) {
-    float a = float(j) * 2.39996;
-    glow += texture2D(tex, uv + vec2(cos(a), sin(a)) * texel * 4.0 * (4.0 + float(j) * 1.53)).rgb;
-  }
-  return glow / 12.0;
+  bloomUpTent: `precision highp float;
+varying vec2 vUv;
+uniform sampler2D uSrcTex;
+uniform sampler2D uBaseTex;
+uniform vec2 uTexel;
+uniform float uSrcWeight, uBaseWeight;
+void main() {
+  vec2 d = uTexel;
+  vec3 t = (
+    texture2D(uSrcTex, vUv + vec2(-d.x,  d.y)).rgb * 1.0 +
+    texture2D(uSrcTex, vUv + vec2( 0.0,  d.y)).rgb * 2.0 +
+    texture2D(uSrcTex, vUv + vec2( d.x,  d.y)).rgb * 1.0 +
+    texture2D(uSrcTex, vUv + vec2(-d.x,  0.0)).rgb * 2.0 +
+    texture2D(uSrcTex, vUv                    ).rgb * 4.0 +
+    texture2D(uSrcTex, vUv + vec2( d.x,  0.0)).rgb * 2.0 +
+    texture2D(uSrcTex, vUv + vec2(-d.x, -d.y)).rgb * 1.0 +
+    texture2D(uSrcTex, vUv + vec2( 0.0, -d.y)).rgb * 2.0 +
+    texture2D(uSrcTex, vUv + vec2( d.x, -d.y)).rgb * 1.0
+  ) * (1.0 / 16.0);
+  vec3 b = texture2D(uBaseTex, vUv).rgb;
+  gl_FragColor = vec4(t * uSrcWeight + b * uBaseWeight, 1.0);
 }`,
 
   grade: `vec3 aincradGrade(vec3 srgb, vec2 uv) {
