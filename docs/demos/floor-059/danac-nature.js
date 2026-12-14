@@ -175,42 +175,123 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
   scene.add(grassMesh);
 
   // =========================================================================
-  // 2. 8,000 CRISP 5-PETAL WILDFLOWERS (makePetalFlowerTexture from Floor 001)
+  // 2. SAO FLOOR 59 HERBACEOUS FLORA: CLOVER, DANDELION, CHAMOMILE & RYE FIELD
   // =========================================================================
-  const fCount = 8000;
-  const fPos = new Float32Array(fCount * 3);
-  const fCol = new Float32Array(fCount * 3);
-  const palette = [
-    [0.96, 0.94, 0.82], // Highland white daisy
-    [0.98, 0.80, 0.22], // Golden buttercup
-    [0.54, 0.78, 0.98], // Sky-blue alpine blossom
-    [0.95, 0.72, 0.78]  // Soft pale spring rose
-  ];
-  let fp = 0;
-  for (let i = 0; i < fCount * 2 && fp < fCount; i++) {
-    const z = 36 + Math.random() * 94;
-    const x = (Math.random() - 0.5) * 148;
-    if (Math.abs(x) < 3.8 && z < 46) continue;
-    const y = terrainHeight(x, z) + 0.34 + Math.random() * 0.24;
-    fPos[fp * 3] = x;
-    fPos[fp * 3 + 1] = y;
-    fPos[fp * 3 + 2] = z;
-    const c = palette[fp % palette.length];
-    fCol[fp * 3] = c[0]; fCol[fp * 3 + 1] = c[1]; fCol[fp * 3 + 2] = c[2];
-    fp++;
+  // 2a. Procedural Crisp Textures for White Clover & Golden Dandelion Heads
+  function makeHerbTexture(kind) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    if (kind === 'clover') {
+      // Soft clustered white clover pom-pom with subtle pale-green base
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2 + (i % 3) * 0.2;
+        const rad = 12 + (i % 3) * 11;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(248, 249, 240, 0.96)' : 'rgba(228, 236, 218, 0.92)';
+        ctx.beginPath();
+        ctx.ellipse(64 + Math.cos(ang) * rad, 60 + Math.sin(ang) * rad * 0.85, 11, 7, ang, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255, 255, 248, 0.98)';
+      ctx.beginPath();
+      ctx.arc(64, 56, 18, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Dandelion golden-yellow ray florets
+      for (let i = 0; i < 28; i++) {
+        const ang = (i / 28) * Math.PI * 2;
+        ctx.save();
+        ctx.translate(64, 64);
+        ctx.rotate(ang);
+        ctx.fillStyle = i % 2 === 0 ? '#f6c828' : '#e5a812';
+        ctx.fillRect(6, -3.2, 42, 6.4);
+        ctx.restore();
+      }
+      ctx.fillStyle = '#d48b08';
+      ctx.beginPath();
+      ctx.arc(64, 64, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
-  const fGeo = new THREE.BufferGeometry();
-  fGeo.setAttribute('position', new THREE.BufferAttribute(fPos.subarray(0, fp * 3), 3));
-  fGeo.setAttribute('color', new THREE.BufferAttribute(fCol.subarray(0, fp * 3), 3));
-  const fMat = new THREE.PointsMaterial({
-    map: makePetalFlowerTexture(),
-    size: 0.36,
-    vertexColors: true,
-    transparent: true,
-    alphaTest: 0.42,
-    opacity: 0.96
-  });
-  scene.add(new THREE.Points(fGeo, fMat));
+
+  function scatterHerbs(count, tex, size, colors, zMin, zMax, xSpread, yLift) {
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    let p = 0;
+    for (let i = 0; i < count * 2 && p < count; i++) {
+      const z = zMin + Math.random() * (zMax - zMin);
+      const x = (Math.random() - 0.5) * xSpread;
+      if (Math.abs(x) < 3.8 && z < 46) continue;
+      const y = terrainHeight(x, z) + yLift + Math.random() * 0.22;
+      pos[p * 3] = x; pos[p * 3 + 1] = y; pos[p * 3 + 2] = z;
+      const c = colors[p % colors.length];
+      col[p * 3] = c[0]; col[p * 3 + 1] = c[1]; col[p * 3 + 2] = c[2];
+      p++;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos.subarray(0, p * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col.subarray(0, p * 3), 3));
+    const m = new THREE.PointsMaterial({
+      map: tex, size, vertexColors: true, transparent: true, alphaTest: 0.42, opacity: 0.96
+    });
+    scene.add(new THREE.Points(g, m));
+  }
+
+  // White Clover (白三葉草) across the sunny April plateau & Quiet Elm slope
+  scatterHerbs(4500, makeHerbTexture('clover'), 0.30, [[0.97, 0.98, 0.92], [0.92, 0.95, 0.88]], 36, 128, 152, 0.22);
+  // April Dandelions (四月蒲公英) scattered naturally in bright golden patches
+  scatterHerbs(2600, makeHerbTexture('dandelion'), 0.34, [[1.0, 0.95, 0.72], [0.98, 0.88, 0.52]], 38, 130, 146, 0.30);
+  // Wild Highland Chamomile (高原洋甘菊 — delicate white daisy-like herbs)
+  scatterHerbs(2400, makePetalFlowerTexture(), 0.32, [[0.98, 0.97, 0.90], [0.96, 0.93, 0.78]], 36, 126, 144, 0.36);
+
+  // 2b. Golden Highland Rye / Wheat Patches beside Danac's Windmills (8,000 tapered stalks)
+  const RYE_COUNT = 8000;
+  const ryeOffsets = new Float32Array(RYE_COUNT * 3);
+  const ryeScales = new Float32Array(RYE_COUNT);
+  const ryeRots = new Float32Array(RYE_COUNT);
+  const ryeTints = new Float32Array(RYE_COUNT);
+  let rp = 0;
+  const ryePlots = [
+    { cx: 52,  cz: -56, wx: 28, wz: 22 },
+    { cx: -56, cz: -58, wx: 26, wz: 22 }
+  ];
+  while (rp < RYE_COUNT) {
+    const plot = ryePlots[rp % ryePlots.length];
+    const rx = plot.cx + (Math.random() - 0.5) * plot.wx;
+    const rz = plot.cz + (Math.random() - 0.5) * plot.wz;
+    ryeOffsets[rp * 3] = rx;
+    ryeOffsets[rp * 3 + 1] = terrainHeight(rx, rz) - 0.02;
+    ryeOffsets[rp * 3 + 2] = rz;
+    ryeScales[rp] = 1.15 + Math.random() * 0.55;
+    ryeRots[rp] = Math.random() * Math.PI * 2;
+    ryeTints[rp] = Math.random();
+    rp++;
+  }
+  const ryeGeo = new THREE.InstancedBufferGeometry();
+  ryeGeo.index = baseGeo.index;
+  ryeGeo.attributes.position = baseGeo.attributes.position;
+  ryeGeo.attributes.uv = baseGeo.attributes.uv;
+  ryeGeo.instanceCount = rp;
+  ryeGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(ryeOffsets, 3));
+  ryeGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(ryeScales, 1));
+  ryeGeo.setAttribute('aRot', new THREE.InstancedBufferAttribute(ryeRots, 1));
+  ryeGeo.setAttribute('aTint', new THREE.InstancedBufferAttribute(ryeTints, 1));
+
+  const ryeMat = grassMat.clone();
+  ryeMat.uniforms = grassUniforms;
+  ryeMat.fragmentShader = ryeMat.fragmentShader
+    .replace('vec3(0.012, 0.040, 0.014)', 'vec3(0.08, 0.07, 0.02)')
+    .replace('vec3(0.032, 0.145, 0.036)', 'vec3(0.32, 0.27, 0.08)')
+    .replace('vec3(0.064, 0.195, 0.034)', 'vec3(0.42, 0.34, 0.10)')
+    .replace('vec3(0.125, 0.305, 0.055)', 'vec3(0.68, 0.54, 0.18)')
+    .replace('vec3(0.235, 0.385, 0.080)', 'vec3(0.82, 0.68, 0.26)');
+  const ryeMesh = new THREE.Mesh(ryeGeo, ryeMat);
+  ryeMesh.frustumCulled = false;
+  scene.add(ryeMesh);
 
   // =========================================================================
   // 3. GIANT QUIET ELM TREE (Canon Anchor) + 22 ORGANIC TREES & BOULDERS
@@ -350,7 +431,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     pArr[i * 3 + 2] = (Math.random() - 0.5) * 190;
   }
   pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
-  const pMat = new THREE.PointsMaterial({ color: 0xeaf4e6, size: 0.26, transparent: true, opacity: 0.65 });
+  // Drifting April Dandelion Fluff (蒲公英白色絨毛隨 WSW 春風飄散)
+  const pMat = new THREE.PointsMaterial({ color: 0xfafbf5, size: 0.30, transparent: true, opacity: 0.78 });
   const windParticles = new THREE.Points(pGeo, pMat);
   scene.add(windParticles);
 
