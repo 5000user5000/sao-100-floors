@@ -1,39 +1,45 @@
 /**
- * SAO 100 Floors — Floor 059: Danac & The Wind Plateau (3D Playable World v0.2)
+ * SAO 100 Floors — Floor 059: Danac & The Wind Plateau (3D Playable World v0.3)
  * Floor Keeper: @andyy0216
  *
- * Modular 3D showcase combining:
- * - danac-town.js: 14 medieval half-timbered houses, South Gatehouse, 8 rotating
- *   Coldsteel Windmills, Talia's Blast Forge, and Stone Corbel-Arch Overlook
- * - danac-nature.js: 55,000 Floor-001-grade slender curved GPU grass blades
- *   (player foot-parting + SSS), 8,000 5-petal wildflowers, 22 organic forked-branch
- *   trees + Giant Quiet Elm Tree, Shear-Wind Canyon & Soren's Kitewatch Outpost
+ * Ports Floor 001's AAA Third-Person Controller (weighty inertia, auto-steering camera,
+ * Space jump, Q orbit, foot-locked GPU 11-bone skeletal gait + canon back scabbard)
+ * and upgrades all 4 Danac resident NPCs to high-detail 360° PBR auto-rigged characters
+ * (ally_rapier_fencer.glb / player_swordsman.glb) with SAO green diamond Color Cursors.
  */
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createTownPBRMaterials } from '../floor-001/town-assets.js';
+import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import { buildDanacTown } from './danac-town.js';
 import { buildDanacNature } from './danac-nature.js';
 
 const PBR_BASE = '../floor-001/textures/pbr/';
 const MODEL_BASE = '../floor-001/models/';
 
-// Redirect shared town-assets.js PBR fetches cleanly to ../floor-001/textures/pbr/ (zero binary duplication!)
-THREE.DefaultLoadingManager.setURLModifier((url) =>
-  url.startsWith('./textures/pbr/') ? url.replace('./textures/pbr/', PBR_BASE) : url
-);
+// Redirect shared town-assets.js & glb-rig-loader.js relative fetches cleanly to ../floor-001/
+THREE.DefaultLoadingManager.setURLModifier((url) => {
+  if (url.startsWith('./textures/pbr/')) return url.replace('./textures/pbr/', PBR_BASE);
+  if (url.startsWith('./models/')) return url.replace('./models/', MODEL_BASE);
+  return url;
+});
+const _origFetch = window.fetch.bind(window);
+window.fetch = (input, init) => {
+  if (typeof input === 'string' && input.startsWith('./models/')) {
+    return _origFetch(input.replace('./models/', MODEL_BASE), init);
+  }
+  return _origFetch(input, init);
+};
 
 const SPOTS = {
-  plaza:     { pos: [0, 0, 12],      yaw: Math.PI,        zone: '風車轉移門廣場（安全區）' },
-  windmill3: { pos: [-22, 0, -28],   yaw: Math.PI * 0.88, zone: '鐵軸磨坊街・三號大風車' },
-  forge:     { pos: [21, 0, -18],    yaw: Math.PI * 0.92, zone: '磨坊街・塔莉亞鼓風鍛爐' },
-  tavern:    { pos: [-16, 0, 18],    yaw: -Math.PI * 0.12,zone: '暖石餐館區（背風窪地）' },
-  elm:       { pos: [6, 0, 80],      yaw: Math.PI * 0.08, zone: '南坡・靜憩大榆樹（原著錨點）' },
-  outpost:   { pos: [-64, 0, 4],     yaw: Math.PI * 0.5,  zone: '西郊・蓄風哨站與剪風峽谷' },
-  overlook:  { pos: [0, 3.2, -108],  yaw: Math.PI,        zone: '北側石砌觀測廊道（鋼鐵可見度 50%）' }
+  plaza:     { pos: [0, 0, 12],      yaw: Math.PI,         zone: '風車轉移門廣場（安全區）' },
+  windmill3: { pos: [-22, 0, -28],   yaw: Math.PI * 0.88,  zone: '鐵軸磨坊街・三號大風車' },
+  forge:     { pos: [21, 0, -18],    yaw: Math.PI * 0.92,  zone: '磨坊街・塔莉亞鼓風鍛爐' },
+  tavern:    { pos: [-16, 0, 18],    yaw: -Math.PI * 0.12, zone: '暖石餐館區（背風窪地）' },
+  elm:       { pos: [6, 0, 80],      yaw: Math.PI * 0.08,  zone: '南坡・靜憩大榆樹（原著錨點）' },
+  outpost:   { pos: [-64, 0, 4],     yaw: Math.PI * 0.5,   zone: '西郊・蓄風哨站與剪風峽谷' },
+  overlook:  { pos: [0, 3.2, -108],  yaw: Math.PI,         zone: '北側石砌觀測廊道（鋼鐵可見度 50%）' }
 };
 
 const MOODS = {
@@ -96,7 +102,7 @@ const INTERACTABLES = [
     radius: 7.5,
     label: '在「靜憩大榆樹」下小憩片刻',
     speaker: '回憶錨點 // 2024 年 4 月 11 日・風之高原',
-    text: '你靠著粗壯的榆樹幹坐下。高空橫風在坡頂被枝葉柔化成輕緩的四月微風，細草與野花隨風起伏沙響——頭頂鉛灰雲隙後仍是第 60 層龐大的冷鋼底盤，但至少在這半小時裡，你不必握緊劍柄。'
+    text: '你靠著粗壯的榆樹幹坐下。高空橫風在坡頂被枝葉柔化成輕緩的四月微風，白三葉草與蒲公英隨風起伏沙響——頭頂鉛灰雲隙後仍是第 60 層龐大的冷鋼底盤，但至少在這半小時裡，你不必握緊劍柄。'
   },
   {
     id: 'overlook',
@@ -144,6 +150,21 @@ function loadPbrSet(texLoader, name, repeatX = 1, repeatY = 1) {
     normalMap: mk(`${name}_nor.webp`, false),
     roughnessMap: mk(`${name}_rough.webp`, false)
   };
+}
+
+function makeSaoColorCursor(colorHex = 0x34e0a1) {
+  const g = new THREE.Group();
+  const outer = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.14, 0),
+    new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 })
+  );
+  outer.scale.set(0.75, 1.35, 0.75);
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.16, 0.19, 4),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+  );
+  g.add(outer, ring);
+  return g;
 }
 
 export async function startDanacWorld(canvas) {
@@ -280,7 +301,7 @@ export async function startDanacWorld(canvas) {
     scene.add(ceilGroup);
   }
 
-  // Distant Northeast Windspine Spire Silhouette (Labyrinth Tower)
+  // Distant Northeast Windspine Spire Silhouette
   {
     const spire = new THREE.Group();
     spire.position.set(145, 0, -145);
@@ -292,85 +313,127 @@ export async function startDanacWorld(canvas) {
     scene.add(spire);
   }
 
-  // All 4 Resident NPCs with Color-Coded Cloaks & Interactive Beacons
-  function makeNpcAvatar(x, z, coatHex) {
-    const g = new THREE.Group();
-    g.position.set(x, walkHeight(x, z), z);
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.9, 6, 12), new THREE.MeshStandardMaterial({ color: coatHex, roughness: 0.7 }));
-    body.position.y = 0.85;
-    body.castShadow = true;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), new THREE.MeshStandardMaterial({ color: 0xf1d2b6, roughness: 0.6 }));
-    head.position.y = 1.56;
-    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: 0x7deaff }));
-    beacon.position.y = 2.18;
-    g.add(body, head, beacon);
-    scene.add(g);
-    return beacon;
-  }
-  const npcBeacons = [
-    makeNpcAvatar(-19.5, -25.5, 0x26384d), // Andy Vanekeeper (@andyy0216)
-    makeNpcAvatar(-15.5,  21.0, 0x8b4a3a), // Helga Hearth
-    makeNpcAvatar( 21.5, -21.5, 0x5c3a2e), // Talia Coldsteel
-    makeNpcAvatar(-67.5,   4.0, 0x2f4d43)  // Soren Kitewatch
-  ];
+  // =========================================================================
+  // PLAYER & ALL 4 RESIDENT NPCs (Upgraded to GPU 11-Bone 360° PBR Characters!)
+  // =========================================================================
+  const playerRoot = new THREE.Group();
+  scene.add(playerRoot);
+  const p = {
+    x: 0, y: 0, z: 12,
+    vx: 0, vy: 0, vz: 0,
+    yaw: Math.PI, grounded: true,
+    walkPhase: 0, turnBank: 0, animSpeed: 0
+  };
+  playerRoot.position.set(p.x, p.y, p.z);
+  playerRoot.rotation.y = p.yaw;
 
-  // Player Avatar (shared ../floor-001/models/player_swordsman.glb with fallback)
-  const player = new THREE.Group();
-  player.position.set(0, 0, 12);
-  scene.add(player);
+  let playerGlbRig = null;
+  const npcGlbRigs = [];
+  const npcCursors = [];
 
-  const fallbackBody = new THREE.Group();
-  const fbCoat = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.92, 6, 12), new THREE.MeshStandardMaterial({ color: 0x161b24, roughness: 0.55 }));
-  fbCoat.position.y = 0.86;
-  fbCoat.castShadow = true;
-  const fbHead = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 12), new THREE.MeshStandardMaterial({ color: 0xf1d2b6, roughness: 0.6 }));
-  fbHead.position.y = 1.56;
-  fallbackBody.add(fbCoat, fbHead);
-  player.add(fallbackBody);
-
-  const gltfLoader = new GLTFLoader();
-  gltfLoader.setMeshoptDecoder(MeshoptDecoder);
-  gltfLoader.load(
-    `${MODEL_BASE}player_swordsman.glb`,
-    (gltf) => {
-      const m = gltf.scene;
-      const box = new THREE.Box3().setFromObject(m);
-      const sz = new THREE.Vector3();
-      const ctr = new THREE.Vector3();
-      box.getSize(sz);
-      box.getCenter(ctr);
-      if (sz.y > 0.01) {
-        const s = 1.74 / sz.y;
-        m.scale.setScalar(s);
-        m.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s);
-      }
-      m.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
-      player.remove(fallbackBody);
-      player.add(m);
-    },
-    undefined,
-    () => {}
+  // Placeholder until GLB finishes decoding
+  const playerFallback = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.28, 0.92, 6, 12),
+    new THREE.MeshStandardMaterial({ color: 0x161b24, roughness: 0.55 })
   );
+  playerFallback.position.y = 0.86;
+  playerRoot.add(playerFallback);
 
-  // Camera & Controls
-  let camYaw = Math.PI;
-  let camPitch = 0.25;
-  let camDist = 8.5;
-  let dragging = false;
-  let lastX = 0, lastY = 0;
+  // Async load GPU-rigged Player + Canon Back Scabbard + 4 High-Detail PBR NPCs + Forged Weapons
+  (async () => {
+    // 1. Player (GPU 11-bone auto-skinned swordsman + canon right-shoulder back scabbard!)
+    const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
+    if (pRes) {
+      playerFallback.visible = false;
+      playerRoot.add(pRes.group);
+      playerGlbRig = pRes;
+
+      const wRes = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.18, role: 'weapon_sword' });
+      if (wRes) {
+        const scabbardGroup = new THREE.Group();
+        const leatherMat = new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.56, metalness: 0.22 });
+        const silverTrim = new THREE.MeshStandardMaterial({ color: 0xc8d0dc, roughness: 0.24, metalness: 0.88 });
+        const sheath = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.022, 0.94, 10), leatherMat);
+        sheath.scale.set(1.25, 1.0, 0.52);
+        sheath.position.set(0, 0.72, 0);
+        const locket = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.034, 0.075, 10), silverTrim);
+        locket.scale.set(1.28, 1.0, 0.56);
+        locket.position.set(0, 0.27, 0);
+        const chape = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.11, 10), silverTrim);
+        chape.scale.set(1.22, 1.0, 0.52);
+        chape.position.set(0, 1.23, 0);
+        scabbardGroup.add(wRes.group, sheath, locket, chape);
+        scabbardGroup.position.set(-0.20, 0.34, -0.055);
+        scabbardGroup.rotation.set(0.06, 0.08, -2.62);
+        (pRes.backSocket || pRes.group).add(scabbardGroup);
+      }
+    }
+
+    // 2. All 4 Danac Resident NPCs upgraded to Asuna-grade 360° PBR GPU-rigged models!
+    const npcConfigs = [
+      { x: -19.5, z: -25.5, yaw: 0.25,          file: 'player_swordsman.glb',  height: 1.75, role: 'player', cursorCol: 0x7deaff }, // Andy (@andyy0216)
+      { x: -15.5, z:  21.0, yaw: Math.PI * 0.85,file: 'ally_rapier_fencer.glb',height: 1.66, role: 'ally',   cursorCol: 0x34e0a1 }, // Helga
+      { x:  21.5, z: -21.5, yaw: -0.45,         file: 'ally_rapier_fencer.glb',height: 1.60, role: 'ally',   cursorCol: 0x34e0a1 }, // Talia
+      { x: -67.5, z:   4.0, yaw: Math.PI * 0.5, file: 'player_swordsman.glb',  height: 1.72, role: 'player', cursorCol: 0x34e0a1 }  // Soren
+    ];
+    for (let i = 0; i < npcConfigs.length; i++) {
+      const cfg = npcConfigs[i];
+      const nRes = await loadSmartGlb(cfg.file, { targetHeight: cfg.height, role: cfg.role });
+      if (nRes) {
+        const holder = new THREE.Group();
+        holder.position.set(cfg.x, walkHeight(cfg.x, cfg.z), cfg.z);
+        holder.rotation.y = cfg.yaw;
+        holder.add(nRes.group);
+        const cursor = makeSaoColorCursor(cfg.cursorCol);
+        cursor.position.y = cfg.height + 0.34;
+        holder.add(cursor);
+        scene.add(holder);
+        npcGlbRigs.push({ rig: nRes, phaseOffset: i * 1.9 });
+        npcCursors.push({ cursor, baseY: cfg.height + 0.34, phase: i * 1.3 });
+      }
+    }
+
+    // 3. Gleaming forged swords displayed at Talia's Blast Forge!
+    const swDisp = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.24, role: 'weapon_sword' });
+    if (swDisp) {
+      swDisp.group.position.set(21.4, 0.92, -22.8);
+      swDisp.group.rotation.set(Math.PI * 0.48, 0.35, 0.15);
+      scene.add(swDisp.group);
+    }
+    const rpDisp = await loadSmartGlb('weapon_rapier.glb', { targetHeight: 1.26, role: 'weapon_rapier' });
+    if (rpDisp) {
+      rpDisp.group.position.set(22.1, 0.92, -22.3);
+      rpDisp.group.rotation.set(Math.PI * 0.48, 0.55, -0.1);
+      scene.add(rpDisp.group);
+    }
+  })();
+
+  // =========================================================================
+  // FLOOR 001 AAA THIRD-PERSON CAMERA & INPUT CONTROLLER
+  // =========================================================================
+  let camYaw = 0.0;
+  let camPitch = 0.22;
+  let camDist = 7.6;
+  let isDragging = false;
+  let lastPtr = { x: 0, y: 0 };
   let currentWindSpeed = MOODS.spring.windBase;
   const keys = {};
 
-  canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
-  window.addEventListener('pointerup', () => { dragging = false; });
+  canvas.addEventListener('pointerdown', (e) => {
+    isDragging = true;
+    lastPtr = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('pointerup', () => { isDragging = false; });
   window.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    camYaw -= (e.clientX - lastX) * 0.0055;
-    camPitch = Math.max(-0.12, Math.min(1.15, camPitch + (e.clientY - lastY) * 0.0045));
-    lastX = e.clientX; lastY = e.clientY;
+    if (!isDragging) return;
+    const dx = e.clientX - lastPtr.x;
+    const dy = e.clientY - lastPtr.y;
+    lastPtr = { x: e.clientX, y: e.clientY };
+    camYaw -= dx * 0.0055;
+    camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.004, -0.35, 0.85);
   });
   canvas.addEventListener('wheel', (e) => {
-    camDist = Math.max(4.0, Math.min(24.0, camDist + e.deltaY * 0.01));
+    camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.005, 4.2, 18.0);
   }, { passive: true });
 
   const hintEl = document.getElementById('interact-hint');
@@ -381,6 +444,18 @@ export async function startDanacWorld(canvas) {
   const dlgClose = document.getElementById('dialogue-close');
   const zoneEl = document.getElementById('hud-zone');
   const windEl = document.getElementById('hud-wind');
+  const bannerEl = document.getElementById('zone-banner');
+  const bannerTitle = document.getElementById('zone-banner-title');
+  const bannerSub = document.getElementById('zone-banner-sub');
+
+  let bannerTimer = null;
+  function showZoneBanner(title, sub) {
+    bannerTitle.textContent = title;
+    bannerSub.textContent = sub;
+    bannerEl.classList.add('show');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), 3600);
+  }
 
   let activeTarget = null;
   let dialogueOpen = false;
@@ -397,14 +472,17 @@ export async function startDanacWorld(canvas) {
   dlgClose.addEventListener('click', closeDialogue);
 
   window.addEventListener('keydown', (e) => {
-    const k = e.key.toLowerCase();
-    keys[k] = true;
-    if (k === 'e') {
+    keys[e.code] = true;
+    if (e.code === 'Space' && !dialogueOpen && p.grounded) {
+      p.vy = 7.4;
+      p.grounded = false;
+    }
+    if (e.code === 'KeyE') {
       if (dialogueOpen) closeDialogue();
       else if (activeTarget) openDialogue(activeTarget);
     }
   });
-  window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
   document.querySelectorAll('#teleport-btns button').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -413,8 +491,10 @@ export async function startDanacWorld(canvas) {
       document.querySelectorAll('#teleport-btns button').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       const [sx, , sz] = spot.pos;
-      player.position.set(sx, walkHeight(sx, sz), sz);
-      camYaw = spot.yaw;
+      p.x = sx; p.z = sz; p.y = walkHeight(sx, sz);
+      p.vx = 0; p.vy = 0; p.vz = 0; p.grounded = true;
+      p.yaw = spot.yaw;
+      camYaw = spot.yaw - Math.PI;
       closeDialogue();
     });
   });
@@ -454,16 +534,15 @@ export async function startDanacWorld(canvas) {
   });
 
   const clock = new THREE.Clock();
-  const moveVec = new THREE.Vector3();
+  let lastZoneKey = 'town';
 
-  function detectZone(x, z) {
-    if (z < -92) return '北側石砌觀測廊道（鋼鐵可見度 50%）';
-    if (z > 40)  return '南坡・風之高原（靜憩大榆樹）';
-    if (x < -52) return '西郊・蓄風哨站與剪風峽谷';
-    if (x > 14 && z < -14 && z > -36) return '磨坊街・塔莉亞鼓風鍛爐';
-    if (x < -10 && z > 10 && z <= 40) return '暖石餐館區（背風窪地）';
-    if (z < -16 && z >= -78) return '鐵軸磨坊街（冷鋼大風車陣）';
-    return '風車轉移門廣場（安全區）';
+  function detectZoneInfo(x, z) {
+    if (z < -92) return { key: 'overlook', label: '北側石砌觀測廊道（鋼鐵可見度 50%）', title: 'OVERLOOK · 北側石砌觀測廊道', sub: '高空冷風迎面而來 — 頭頂即為第 60 層鋼鐵底盤' };
+    if (z > 36)  return { key: 'plateau',  label: '南坡・風之高原（靜憩大榆樹）',     title: 'FIELD · 第 59 層 風之高原',     sub: '安全區解除 — 2024 年 4 月 11 日的微風草坡與白三葉草海' };
+    if (x < -52) return { key: 'canyon',   label: '西郊・蓄風哨站與剪風峽谷',         title: 'FIELD · 剪風峽谷與蓄風哨站',   sub: 'WSW 強陣風警戒 — 索倫的測風鳶在岩脊上空翻飛' };
+    if (x > 14 && z < -14 && z > -36) return { key: 'forge', label: '磨坊街・塔莉亞鼓風鍛爐', title: 'SAFE AREA · 丹納克磨坊街鼓風爐', sub: '要塞冷鋼鍛造炭火與第 58 層「鏡水」拓片傳聞' };
+    if (z < -16 && z >= -78) return { key: 'mill', label: '鐵軸磨坊街（冷鋼大風車陣）', title: 'SAFE AREA · 鐵軸磨坊街', sub: '八座冷鋼傳動大風車隨 WSW 風速規律轉動' };
+    return { key: 'town', label: '風車轉移門廣場（安全區）', title: 'SAFE AREA · 第 59 層 丹納克主城', sub: '進入安全圈 — 無法進行戰鬥' };
   }
 
   function animate() {
@@ -472,33 +551,99 @@ export async function startDanacWorld(canvas) {
     const t = clock.elapsedTime;
     windTimeUniform.value = t;
 
-    // Movement
-    moveVec.set(0, 0, 0);
+    // 1. Floor 001 AAA Third-Person Locomotion (inertia + auto-steering + Space jump + foot-locked gait!)
+    let mx = 0, mz = 0;
     if (!dialogueOpen) {
-      if (keys['w'] || keys['arrowup'])    moveVec.z -= 1;
-      if (keys['s'] || keys['arrowdown'])  moveVec.z += 1;
-      if (keys['a'] || keys['arrowleft'])  moveVec.x -= 1;
-      if (keys['d'] || keys['arrowright']) moveVec.x += 1;
+      if (keys.KeyW || keys.ArrowUp)    mz += 1;
+      if (keys.KeyS || keys.ArrowDown)  mz -= 1;
+      if (keys.KeyA || keys.ArrowLeft)  mx -= 1;
+      if (keys.KeyD || keys.ArrowRight) mx += 1;
+      if (keys.KeyQ) camYaw += dt * 1.8;
     }
-    if (moveVec.lengthSq() > 0) {
-      moveVec.normalize();
-      const speed = keys['shift'] ? 13.5 : 7.2;
-      const sinY = Math.sin(camYaw), cosY = Math.cos(camYaw);
-      const wx = moveVec.x * cosY + moveVec.z * sinY;
-      const wz = -moveVec.x * sinY + moveVec.z * cosY;
-      player.position.x = THREE.MathUtils.clamp(player.position.x + wx * speed * dt, -85, 130);
-      const nextZ = THREE.MathUtils.clamp(player.position.z + wz * speed * dt, -116.5, 130);
-      if (nextZ < -94 && Math.abs(player.position.x) > 17.2) {
-        player.position.x = Math.sign(player.position.x) * 17.2;
+    const mag = Math.hypot(mx, mz);
+    const sprint = keys.ShiftLeft || keys.ShiftRight;
+    const targetSpeed = mag > 0.01 ? (sprint ? 8.8 : 4.8) : 0;
+
+    let desiredVx = 0, desiredVz = 0;
+    if (mag > 0.01) {
+      mx /= mag; mz /= mag;
+      if (!isDragging && Math.abs(mx) > 0.1 && mz >= 0) {
+        camYaw -= mx * dt * 0.92;
       }
-      player.position.z = nextZ;
-      player.rotation.y = Math.atan2(wx, wz);
-      player.position.y = walkHeight(player.position.x, player.position.z) + Math.abs(Math.sin(t * (keys['shift'] ? 14 : 9))) * 0.08;
-    } else {
-      player.position.y = walkHeight(player.position.x, player.position.z);
+      const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
+      const rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
+      desiredVx = (fwdX * mz + rightX * mx) * targetSpeed;
+      desiredVz = (fwdZ * mz + rightZ * mx) * targetSpeed;
     }
 
-    // Windmills & Forge Ember Flicker
+    const blend = Math.min(1, dt * (mag > 0.01 ? 11.5 : 10.0));
+    p.vx += (desiredVx - p.vx) * blend;
+    p.vz += (desiredVz - p.vz) * blend;
+
+    const prevX = p.x, prevZ = p.z;
+    p.x = THREE.MathUtils.clamp(p.x + p.vx * dt, -85, 130);
+    const nextZ = THREE.MathUtils.clamp(p.z + p.vz * dt, -116.5, 130);
+    if (nextZ < -94 && Math.abs(p.x) > 17.2) {
+      p.x = Math.sign(p.x) * 17.2;
+    }
+    p.z = nextZ;
+
+    const horizSpeed = Math.hypot(p.vx, p.vz);
+    if (horizSpeed > 0.18) {
+      const targetYaw = Math.atan2(p.vx, p.vz);
+      let diff = targetYaw - p.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      p.yaw += diff * Math.min(1, dt * 15.0);
+      p.turnBank += (THREE.MathUtils.clamp(diff * 1.4, -1, 1) - p.turnBank) * Math.min(1, dt * 8.0);
+    } else {
+      p.turnBank *= Math.max(0, 1 - dt * 10.0);
+    }
+
+    const groundY = walkHeight(p.x, p.z);
+    if (!p.grounded) {
+      p.vy -= 18.5 * dt;
+      p.y += p.vy * dt;
+      if (p.y <= groundY) { p.y = groundY; p.vy = 0; p.grounded = true; }
+    } else {
+      p.y = groundY;
+    }
+
+    const actualMoved = Math.hypot(p.x - prevX, p.z - prevZ);
+    const cycleMeters = THREE.MathUtils.lerp(2.05, 3.10, THREE.MathUtils.clamp((horizSpeed - 4.2) / 4.2, 0, 1));
+    if (actualMoved > 0.0005 && p.grounded) {
+      p.walkPhase += (actualMoved / cycleMeters) * Math.PI * 2;
+    }
+
+    playerRoot.position.set(p.x, p.y, p.z);
+    playerRoot.rotation.y = p.yaw;
+
+    const targetAnimSpeed = THREE.MathUtils.clamp(horizSpeed / 8.2, 0, 1);
+    p.animSpeed += (targetAnimSpeed - p.animSpeed) * Math.min(1, dt * 12);
+    if (playerGlbRig && playerGlbRig.updatePose) {
+      playerGlbRig.updatePose({
+        speed: p.grounded ? p.animSpeed : 0.25,
+        walkPhase: p.walkPhase,
+        time: t,
+        combatReady: false,
+        turnBank: p.turnBank
+      });
+    }
+
+    // 2. Drive Idle Breathing Animations on all 4 High-Detail PBR NPCs + SAO Color Cursors
+    for (const item of npcGlbRigs) {
+      if (item.rig.updatePose) {
+        item.rig.updatePose({
+          speed: 0, walkPhase: 0, time: t + item.phaseOffset, combatReady: false, turnBank: 0
+        });
+      }
+    }
+    for (const c of npcCursors) {
+      c.cursor.rotation.y = t * 1.5;
+      c.cursor.position.y = c.baseY + Math.sin(t * 2.4 + c.phase) * 0.06;
+    }
+
+    // 3. Windmills, Forge Flicker & Highland Nature
     const windFactor = currentWindSpeed / 6.4;
     for (const w of windmillRotors) {
       w.rotor.rotation.z -= dt * 0.55 * windFactor * w.speedMul;
@@ -506,19 +651,12 @@ export async function startDanacWorld(canvas) {
     for (const fl of forgeLights) {
       fl.intensity = 12.5 + Math.sin(t * 11.0) * 2.2 + Math.cos(t * 17.3) * 1.4;
     }
+    nature.update(dt, t, currentWindSpeed, windFactor, playerRoot.position);
 
-    // Highland Nature Update (55k grass parting, kite, circling hawks, particles)
-    nature.update(dt, t, currentWindSpeed, windFactor, player.position);
-
-    for (const b of npcBeacons) {
-      b.rotation.y = t * 1.6;
-      b.position.y = 2.18 + Math.sin(t * 2.5) * 0.1;
-    }
-
-    // Proximity Interact Check
+    // 4. Proximity Interact & Zone Transition Banner
     activeTarget = null;
     for (const item of INTERACTABLES) {
-      if (player.position.distanceTo(item.pos) <= item.radius) {
+      if (playerRoot.position.distanceTo(item.pos) <= item.radius) {
         activeTarget = item;
         break;
       }
@@ -530,20 +668,28 @@ export async function startDanacWorld(canvas) {
       hintEl.classList.remove('show');
     }
 
-    zoneEl.textContent = `區域：${detectZone(player.position.x, player.position.z)}`;
+    const zInfo = detectZoneInfo(p.x, p.z);
+    zoneEl.textContent = `區域：${zInfo.label}`;
+    if (zInfo.key !== lastZoneKey) {
+      lastZoneKey = zInfo.key;
+      showZoneBanner(zInfo.title, zInfo.sub);
+    }
     windEl.textContent = `WSW ${(currentWindSpeed + Math.sin(t * 0.7) * 0.6).toFixed(1)} m/s`;
 
-    const targetCamPos = new THREE.Vector3(
-      player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
-      player.position.y + 1.8 + Math.sin(camPitch) * camDist,
-      player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
-    );
-    camera.position.lerp(targetCamPos, Math.min(1, dt * 8));
-    camera.lookAt(player.position.x, player.position.y + 1.5, player.position.z);
+    // 5. Smooth Third-Person Follow Camera (Floor 001 Orbit Convention)
+    const camX = p.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
+    const camY = p.y + 1.75 + Math.sin(camPitch) * camDist;
+    const camZ = p.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
+    camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 10));
+    camera.lookAt(p.x, p.y + 1.45, p.z);
 
     renderer.render(scene, camera);
   }
   animate();
 
-  return { onLoginComplete: () => {} };
+  return {
+    onLoginComplete: () => {
+      showZoneBanner('SAFE AREA · 第 59 層 丹納克主城', '2024 年 4 月 — 歡迎來到風車與微風的高原');
+    }
+  };
 }

@@ -71,6 +71,42 @@
     }
     .meta-row span { opacity: 0.92; }
 
+    /* SAO NerveGear HP Bar Widget (ported from Floor 001) */
+    .sao-hp-panel {
+      margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(216,184,126,0.22);
+    }
+    .sao-hp-head {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-family: var(--font-mono); font-size: 11px; margin-bottom: 4px;
+    }
+    .sao-hp-name { color: #f8fafc; font-weight: 700; letter-spacing: 0.06em; }
+    .sao-hp-lv { color: var(--gold); }
+    .sao-hp-track {
+      width: 100%; height: 9px; background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 2px; overflow: hidden;
+    }
+    .sao-hp-fill {
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, #22c55e, #4ade80);
+      box-shadow: 0 0 10px rgba(74, 222, 128, 0.55);
+    }
+    .sao-hp-num {
+      margin-top: 3px; text-align: right; font-family: var(--font-mono);
+      font-size: 10px; color: #a7f3d0; letter-spacing: 0.06em;
+    }
+
+    /* Zone Banner Toast (ported from Floor 001) */
+    #zone-banner {
+      position: fixed; top: 96px; left: 50%; transform: translateX(-50%) translateY(-10px);
+      z-index: 14; pointer-events: none; opacity: 0; transition: all 0.4s ease;
+      background: linear-gradient(90deg, rgba(8,14,22,0), rgba(10,18,28,0.88) 18%, rgba(10,18,28,0.88) 82%, rgba(8,14,22,0));
+      border-top: 1px solid rgba(216,184,126,0.5); border-bottom: 1px solid rgba(216,184,126,0.5);
+      padding: 10px 44px; text-align: center;
+    }
+    #zone-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #zone-banner-title { font-size: 16px; font-weight: 700; color: var(--ivory); letter-spacing: 0.08em; }
+    #zone-banner-sub { font-family: var(--font-mono); font-size: 11px; color: var(--gold); margin-top: 2px; }
+
     .controls-bar {
       pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
     }
@@ -167,7 +203,14 @@
       <div class="meta-row">
         <span id="hud-zone">區域：風車轉移門廣場</span>
         <span id="hud-wind">WSW 6.4 m/s</span>
-        <span id="hud-player">ID: Player</span>
+      </div>
+      <div class="sao-hp-panel">
+        <div class="sao-hp-head">
+          <span class="sao-hp-name" id="hud-player">Player</span>
+          <span class="sao-hp-lv">LV.78 · SAFE AREA</span>
+        </div>
+        <div class="sao-hp-track"><div class="sao-hp-fill"></div></div>
+        <div class="sao-hp-num">HP 15,420 / 15,420</div>
       </div>
     </div>
 
@@ -190,6 +233,11 @@
     </div>
   </div>
 
+  <div id="zone-banner">
+    <div id="zone-banner-title"></div>
+    <div id="zone-banner-sub"></div>
+  </div>
+
   <div id="interact-hint"><kbd>E</kbd><span id="interact-label">互動</span></div>
 
   <div id="dialogue-box">
@@ -200,7 +248,7 @@
 
   <div class="hud-bottom">
     <div class="key-hint">
-      <b>WASD / 方向鍵</b> 移動 · <b>Shift</b> 衝刺 · <b>拖曳滑鼠</b> 旋轉視角 · <b>滾輪</b> 縮放 · <b>E</b> 對話／小憩
+      <b>WASD / 方向鍵</b> 移動 · <b>Shift</b> 衝刺 · <b>Space</b> 跳躍 · <b>拖曳滑鼠 / Q</b> 旋轉視角 · <b>滾輪</b> 縮放 · <b>E</b> 對話／小憩
     </div>
     <div class="keeper-badge">FLOOR 059 KEEPER: @andyy0216 · v0.1</div>
   </div>
@@ -218,7 +266,7 @@
       allowCustomId: true,
       onComplete: async ({ playerId }) => {
         const idEl = document.getElementById('hud-player');
-        if (idEl && playerId) idEl.textContent = `ID: ${playerId}`;
+        if (idEl && playerId) idEl.textContent = playerId;
         const world = await worldPromise;
         if (world && world.onLoginComplete) world.onLoginComplete(playerId);
       }
