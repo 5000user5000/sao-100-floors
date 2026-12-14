@@ -1,0 +1,431 @@
+# 第 38 層空間拓撲與 3D 座標規格（Floor 38 Spatial Map Spec）
+# 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
+# 所有高度皆明確使用 floor_z（可行走地面高度）與 top_z（結構頂部高度）
+# v0.2 草案：依層主 2026-12-14 決議調整（見檔尾 decisions）；標註 pending_sync 的數值尚未同步回 README／environment.yaml，
+# 待 3D 白盒實際看過效果後再決定是否採用，並於 PR 中註記。
+floor: 38
+map_version: "0.2"
+name_zh: "第 38 層：巨構峽谷／機偶神殿"
+name_en: "Floor 38: The Colossal Gorge & Automaton Temples"
+strata_act: 4
+ai_assisted: true
+ai_role: "Claude 依層主 README v0.1 與層主口頭決議換算座標草案，待層主審校"
+human_curator: "@hozircon"
+
+coordinate_system:
+  origin: "樓層圓盤中心 (0, 0, 0)"
+  axes: "x 向東、y 向北、z 向上（公尺）"
+  z_zero: "厄利達諾斯河於科里基昂碼頭處的平水位水面"
+  gltf_axes: "X = 東、Y = 上、-Z = 北"
+
+dimensions:
+  diameter_m: 6300.0
+  radius_m: 3150.0
+  slab_bottom_z_m: -40.0
+  ceiling_z_m: 380.0                # pending_sync：environment.yaml 目前為 340；為容納橋東端「神殿正上方約 150 m」而提高
+  steel_visibility_percent: 30
+
+# 六角形佈局（v0.2：南北壓扁）。東西頂點維持 ±2500 m；四座衛星神殿收進圓內、y = ±1450 m。
+# 轉移門高台不放在正西，而是西偏南約 15°，避免從轉移門向東望時正對比夫羅斯特的斷面（橋為正東西向）。
+layout:
+  shape: "flattened_hexagon"
+  east_west_radius_m: 2500.0
+  satellite_y_m: 1450.0
+  vertices:
+    west_by_south: { x: -2415.0, y: -647.0,  bearing_deg: 255, role: "赫利德斯基亞夫高台（轉移門）；正西偏南 15°" }
+    east:          { x: 2500.0,  y: 0.0,     bearing_deg: 90,  role: "阿特拉斯神殿（迷宮區與 Boss 房）" }
+    northwest:     { x: -1250.0, y: 1450.0,  role: "北壁・埃俄羅斯神殿" }
+    northeast:     { x: 1250.0,  y: 1450.0,  role: "北壁・阿拉克涅神殿" }
+    southwest:     { x: -1250.0, y: -1450.0, role: "南壁・納西瑟斯神殿" }
+    southeast:     { x: 1250.0,  y: -1450.0, role: "南壁・赫菲斯托斯神殿" }
+
+# 主河谷縱剖面：沿 x 軸取樣，供高度圖產生器內插。
+# valley_floor_z = 河谷底（≈河床）高度；valley_half_width_m = 谷底平緩地帶半寬（以 y=0 為中軸）；
+# highland_z = 谷外南北山壁第一層台地高度；之外向圓盤外緣逐級抬升至 rim_ridge_z。
+# 赫利德斯基亞夫高台為獨立山體，另見 zones.hlidskjalf-plateau，產生器需疊加。
+terrain:
+  rim_ridge_z_m: 320.0
+  valley_profile:
+    - { x: -2900.0, valley_floor_z: -5.0,  valley_half_width_m: 500.0,  highland_z: 120.0, note: "河道往西緣落瀑" }
+    - { x: -2150.0, valley_floor_z: 0.0,   valley_half_width_m: 1100.0, highland_z: 140.0, note: "科里基昂，高台東北麓" }
+    - { x: -1250.0, valley_floor_z: 5.0,   valley_half_width_m: 1300.0, highland_z: 150.0, note: "河岸平原最寬處；西側兩座神殿嵌在山壁腳" }
+    - { x: -900.0,  valley_floor_z: 8.0,   valley_half_width_m: 1250.0, highland_z: 160.0, note: "平原 → 叢林交界（波羅斯村）" }
+    - { x: 0.0,     valley_floor_z: 25.0,  valley_half_width_m: 1000.0, highland_z: 190.0, note: "中段叢林中心" }
+    - { x: 700.0,   valley_floor_z: 45.0,  valley_half_width_m: 600.0,  highland_z: 230.0, note: "叢林東緣 → 峽谷口；比夫羅斯特西端懸於此段上空" }
+    - { x: 1000.0,  valley_floor_z: 60.0,  valley_half_width_m: 150.0,  highland_z: 270.0, note: "峽谷入口" }
+    - { x: 1600.0,  valley_floor_z: 90.0,  valley_half_width_m: 120.0,  highland_z: 290.0, note: "峽谷中段，比夫羅斯特正下方" }
+    - { x: 2250.0,  valley_floor_z: 105.0, valley_half_width_m: 220.0,  highland_z: 300.0, note: "神殿下方台地（溯河天階終點）" }
+  surface_by_zone:
+    riverside-plains: "河岸平原卵石淺灘＋草原（friction 0.48）"
+    mid-jungle: "腐葉土＋風化青苔巨石（friction 0.55）"
+    highland-gorge: "巨人尺度石階，每級 1.0–1.4 m（friction 0.55–0.64）"
+  heightmap:
+    status: "planned"               # 尚未產生；待本版經層主確認後以腳本產出
+    file: "docs/demos/floor-038/heightmap.png"
+    format: "PNG 16-bit 灰階，列 0 = 北 (+y)，欄 0 = 西 (-x)"
+    size_px: [1024, 1024]           # 6.3 km / 1024 ≈ 6.2 m/px；城鎮與神殿細部另以手工幾何補足
+    z_min_m: -40.0
+    z_max_m: 380.0
+    formula: "z = z_min_m + (value / 65535) * (z_max_m - z_min_m)"
+
+river:
+  id: "eridanos"
+  name_zh: "厄利達諾斯河"
+  name_en: "Eridanos"
+  flow: "由東向西；源頭為神殿下方台地的湧泉，流經科里基昂後由高台北側繞過，於正西圓盤外緣落入雲海"
+  polyline:                         # 河道中心線（含水面高度）
+    - { x: 2280.0,  y: 0.0,    z: 105.0, width_m: 8.0,  note: "湧泉源頭" }
+    - { x: 1600.0,  y: 0.0,    z: 90.0,  width_m: 18.0, note: "峽谷段急流" }
+    - { x: 1000.0,  y: 0.0,    z: 60.0,  width_m: 22.0 }
+    - { x: 700.0,   y: 0.0,    z: 45.0,  width_m: 30.0, note: "出峽谷，流速驟降" }
+    - { x: 0.0,     y: -80.0,  z: 25.0,  width_m: 45.0 }
+    - { x: -950.0,  y: -40.0,  z: 8.0,   width_m: 60.0, note: "波羅斯村渡石列" }
+    - { x: -1600.0, y: -90.0,  z: 4.0,   width_m: 70.0 }
+    - { x: -2100.0, y: -130.0, z: 0.0,   width_m: 80.0, note: "科里基昂碼頭，最寬緩處" }
+    - { x: -2550.0, y: -150.0, z: -2.0,  width_m: 70.0, note: "繞過高台北麓" }
+    - { x: -2900.0, y: -190.0, z: -5.0,  width_m: 55.0 }
+    - { x: -3140.0, y: -220.0, z: -8.0,  width_m: 45.0, note: "西緣落瀑，水霧即 environment.yaml 的瀑布聲來源" }
+
+zones:
+  - id: "hlidskjalf-plateau"
+    recommended_level: "—"
+    sub_zone_id: "floor-038-hlidskjalf"
+    name_zh: "赫利德斯基亞夫高台（轉移門）"
+    name_en: "Hliðskjálf Plateau"
+    type: "teleport_gate"
+    safe_zone: true
+    center: { x: -2415.0, y: -647.0 }
+    floor_z: 250.0
+    top_z: 258.0
+    radius_m: 220.0                 # 高台頂面；基部半徑約 320 m，東北與東面為斷崖
+    landmarks:
+      - name: "轉移門"
+        pos: { x: -2290.0, y: -630.0, floor_z: 250.0 }
+      - name: "東緣觀景崖（英雄構圖進場點）"
+        pos: { x: -2200.0, y: -620.0, floor_z: 250.0 }
+    note: "全層視野最佳處。位於中軸線以南約 630 m，向東望時比夫羅斯特呈斜側面，而非正對斷面"
+
+  - id: "plateau-descent-trail"
+    recommended_level: "—"
+    sub_zone_id: "floor-038-descent-trail"
+    name_zh: "高台下山道"
+    name_en: "Plateau Descent Trail"
+    type: "route"
+    safe_zone: false
+    hostiles: false                 # README：沿途無怪物，只有無害動物
+    length_m: 1500.0
+    width_m: 3.6                    # 對齊 ART_DIRECTION_BIBLE 走廊寬 ≥ 3.6 m
+    waypoints:                      # 沿高台東面折返而下（實際路徑為之字形，此處只列折返點）
+      - { x: -2200.0, y: -660.0, floor_z: 250.0, note: "高台東緣起點" }
+      - { x: -2120.0, y: -720.0, floor_z: 200.0 }
+      - { x: -2170.0, y: -780.0, floor_z: 150.0 }
+      - { x: -2080.0, y: -700.0, floor_z: 100.0 }
+      - { x: -2130.0, y: -600.0, floor_z: 50.0 }
+      - { x: -2140.0, y: -480.0, floor_z: 2.0,  note: "科里基昂南入口" }
+
+  - id: "corycion"
+    recommended_level: "48-58"
+    sub_zone_id: "floor-038-corycion"
+    name_zh: "科里基昂"
+    name_en: "Corycion"
+    type: "main_town"
+    safe_zone: true
+    center: { x: -2180.0, y: -330.0 }
+    floor_z: 2.0
+    top_z: 30.0
+    radius_m: 280.0
+    town_layout:
+      cave_district:
+        name_zh: "洞內區"
+        mouth: { x: -2195.0, y: -415.0, floor_z: 3.0 }
+        mouth_facing: "NE"          # 洞口朝東北面向河岸；洞軸朝西南深入高台下方
+        axis_unit: { x: -0.707, y: -0.707 }
+        mouth_width_m: 120.0        # README：洞口寬約 120 m
+        mouth_height_m: 30.0
+        depth_m: 320.0
+        ceiling_z_range: [30.0, 42.0]
+        blocks:                     # 尺寸 x = 沿洞軸、y = 垂直洞軸
+          - { id: "rubbing-house", name: "拓本坊（克瓦西爾）", center: { x: -2195.0, y: -464.0 }, size_m: { x: 24.0, y: 18.0 }, height_m: 8.0 }
+          - { id: "inn", name: "旅店", center: { x: -2248.0, y: -426.0 }, size_m: { x: 40.0, y: 24.0 }, height_m: 10.0 }
+          - { id: "workshops", name: "工坊街", center: { x: -2273.0, y: -493.0 }, size_m: { x: 90.0, y: 40.0 }, height_m: 10.0 }
+          - { id: "guild-chambers", name: "公會前哨石室群", center: { x: -2343.0, y: -563.0 }, size_m: { x: 120.0, y: 90.0 }, height_m: 12.0 }
+          - { id: "storehouse", name: "倉庫", center: { x: -2400.0, y: -620.0 }, size_m: { x: 40.0, y: 60.0 }, height_m: 9.0 }
+      riverside_district:
+        name_zh: "河岸區"
+        bounds: { x_min: -2230.0, x_max: -2020.0, y_min: -400.0, y_max: -110.0 }
+        blocks:
+          - { id: "market", name: "露天市集", center: { x: -2120.0, y: -300.0 }, size_m: { x: 70.0, y: 50.0 }, height_m: 4.0 }
+          - { id: "dock", name: "石造碼頭與擺渡口", center: { x: -2100.0, y: -150.0 }, size_m: { x: 60.0, y: 16.0 }, height_m: 2.0 }
+          - { id: "waterwheel", name: "水車", center: { x: -2180.0, y: -155.0 }, radius_m: 6.0, height_m: 12.0 }
+          - { id: "fish-market", name: "魚市", center: { x: -2050.0, y: -200.0 }, size_m: { x: 30.0, y: 20.0 }, height_m: 5.0 }
+      main_street_width_m: 8.0
+
+  - id: "riverside-plains"
+    recommended_level: "48-51"
+    sub_zone_id: "floor-038-riverside-plains"
+    name_zh: "河岸平原"
+    name_en: "Riverside Plains"
+    type: "field"
+    safe_zone: false
+    bounds: { x_min: -2020.0, x_max: -900.0 }   # y 範圍依 terrain.valley_profile
+    floor_z_range: [0.0, 8.0]
+
+  - id: "poros-village"
+    recommended_level: "51-55"
+    sub_zone_id: "floor-038-poros"
+    name_zh: "波羅斯村（谷民聚落）"
+    name_en: "Poros Village"
+    type: "village"
+    safe_zone: true
+    center: { x: -950.0, y: 60.0 }
+    floor_z: 9.0
+    top_z: 16.0
+    radius_m: 90.0
+    landmarks:
+      - name: "遺跡巨石渡石列"
+        pos: { x: -950.0, y: -40.0, floor_z: 8.0 }
+      - name: "擺渡人卡戎的船屋"
+        pos: { x: -925.0, y: -5.0, floor_z: 8.5 }
+
+  - id: "mid-jungle"
+    recommended_level: "51-55"
+    sub_zone_id: "floor-038-mid-jungle"
+    name_zh: "中段叢林"
+    name_en: "Mid-Valley Jungle"
+    type: "field"
+    safe_zone: false
+    bounds: { x_min: -900.0, x_max: 700.0 }
+    floor_z_range: [8.0, 45.0]
+    canopy_height_m: [40.0, 60.0]
+
+  - id: "highland-gorge"
+    recommended_level: "55-58"
+    sub_zone_id: "floor-038-highland-gorge"
+    name_zh: "東段高地峽谷"
+    name_en: "Eastern Highland Gorge"
+    type: "field"
+    safe_zone: false
+    bounds: { x_min: 700.0, x_max: 2300.0 }
+    floor_z_range: [45.0, 105.0]
+    step_height_m: [1.0, 1.4]
+
+  - id: "bifrost"
+    recommended_level: "—"
+    sub_zone_id: "floor-038-bifrost"
+    name_zh: "空橋・比夫羅斯特"
+    name_en: "Bifröst"
+    type: "unreachable_landmark"
+    safe_zone: false
+    reachable: false                # 攻略期間不可抵達；唯一登橋點為阿特拉斯山頂（擊破 Boss 後開放，內容預留）
+    east_end:                       # 錨固端：沒入阿特拉斯神殿正上方岩壁
+      pos: { x: 2400.0, y: 0.0 }
+      bottom_z: 268.0
+      top_z: 301.0                  # 橋身中心 ≈ z 285 = 神殿正門 (135) 上方約 150 m
+      anchor: "embedded_in_rock"
+    west_end:                       # 懸空端：不接任何岩體，向西略為上揚、沒入天空
+      pos: { x: 1000.0, y: 0.0 }
+      bottom_z: 290.0
+      top_z: 323.0
+      anchor: "none_sky_threshold"
+      sky_threshold:
+        fade_length_m: 120.0        # 最西 120 m 橋身逐漸淡入天色／光霧，看不出盡頭在哪
+        note: "視覺上像是延伸進天空的某一處；世界觀上預留為類傳送門（通往其他樓層、隱藏地圖或其他世界），v0.2 只做視覺、不設機制"
+    length_m: 1400.0                # 可見橋身長度
+    pitch_deg: 0.9                  # 由東向西上揚
+    width_m: 40.0
+    clearance_over_riverbed_m: 185.0   # x = 1700 處：橋底約 z 280，河床約 z 95（README：約 180 m）
+    suspension_cables:
+      count: 36
+      anchor_z: 380.0               # 錨固於天穹（第 39 層底盤）
+      material: "合金懸吊索（本層鋼鐵可見度的主要來源）"
+      note: "纜索集中在東段與中段；最西段無纜索，強化『橋懸在天上、沒有任何東西撐著盡頭』的錯覺"
+    note: "白天陰影帶落在並橋古道上；從河谷與叢林仰望時，西端背景是天空"
+
+  - id: "atlas-summit"
+    recommended_level: "—"
+    sub_zone_id: "floor-038-atlas-summit"
+    name_zh: "阿特拉斯山頂（登橋點）"
+    name_en: "Atlas Summit"
+    type: "post_boss_area"
+    safe_zone: false
+    reachable: "post_boss_only"     # 攻略期間封鎖；擊破 Boss 後由神殿內部開放（路線與內容預留）
+    center: { x: 2440.0, y: 0.0 }
+    floor_z: 301.0                  # 與橋東端橋面同高
+    top_z: 320.0
+    radius_m: 40.0
+    note: "全層唯一能踏上比夫羅斯特的地方"
+
+  - id: "ancient-bridgeside-path"
+    recommended_level: "55-58"
+    sub_zone_id: "floor-038-bridgeside-path"
+    name_zh: "並橋古道"
+    name_en: "Ancient Bridgeside Path"
+    type: "route"
+    safe_zone: false
+    width_m: 4.0
+    side: "南側為斷崖（面向峽谷與比夫羅斯特），北側為山壁"
+    waypoints:
+      - { x: 250.0,  y: 850.0, floor_z: 45.0,  note: "古道登山口（叢林北緣）；阿拉克涅神殿支線由此分岔北行" }
+      - { x: 700.0,  y: 500.0, floor_z: 160.0, note: "爬升段（實際為折返山徑）" }
+      - { x: 1000.0, y: 300.0, floor_z: 245.0, note: "平行段起點" }
+      - { x: 2000.0, y: 300.0, floor_z: 255.0, note: "平行段終點：與橋身水平相隔約 300 m、長 1 km；橋底高出古道約 20–45 m" }
+      - { x: 2250.0, y: 220.0, floor_z: 185.0, note: "下行折返段" }
+      - { x: 2330.0, y: 90.0,  floor_z: 135.0, note: "抵達神殿正門廣場北側" }
+
+  - id: "river-giant-stairs"
+    recommended_level: "55-58"
+    sub_zone_id: "floor-038-river-stairs"
+    name_zh: "溯河天階"
+    name_en: "Riverside Giant Stairs"
+    type: "route"
+    safe_zone: false
+    follows: "river.polyline（x 700 → 2250，沿北岸）"
+    waypoints:
+      - { x: 700.0,  y: 40.0, floor_z: 45.0 }
+      - { x: 1600.0, y: 25.0, floor_z: 90.0 }
+      - { x: 2250.0, y: 30.0, floor_z: 105.0, note: "神殿下方台地" }
+      - { x: 2330.0, y: 0.0,  floor_z: 135.0, note: "再爬約 30 m 巨石階（≈ 25 級 × 1.2 m）才到正門" }
+
+  - id: "sanctum-of-atlas"
+    recommended_level: "56-58"
+    sub_zone_id: "floor-038-atlas"
+    name_zh: "阿特拉斯神殿（迷宮區與 Boss 房）"
+    name_en: "Sanctum of Atlas"
+    type: "labyrinth_and_boss"
+    safe_zone: false
+    facade:
+      plane_x: 2400.0               # 立面朝西，直接鑿入山壁
+      center: { x: 2400.0, y: 0.0 }
+      width_m: 120.0
+      floor_z: 135.0
+      top_z: 190.0                  # 立面高 55 m（README：≥ 50 m）
+      gate: { width_m: 18.0, height_m: 36.0 }
+    gate_plaza: { center: { x: 2340.0, y: 0.0 }, size_m: { x: 80.0, y: 140.0 }, floor_z: 135.0 }
+    labyrinth: "縱向迷宮：巨人尺度迴廊、配重升降平台、維修夾道，由立面後方向山體深處推進"
+    boss_hall:
+      center: { x: 2650.0, y: 0.0 }
+      floor_z: 135.0
+      top_z: 215.0                  # 挑高 80 m
+      radius_m: 80.0                # 直徑 160 m；東緣 x = 2730（距圓盤外緣 > 400 m）
+      corner_vaults: 4              # 四角封存艙（Phase 3）
+
+  - id: "temple-aeolus"
+    recommended_level: "52-54"
+    sub_zone_id: "floor-038-temple-aeolus"
+    name_zh: "北壁・埃俄羅斯神殿"
+    name_en: "Temple of Aeolus"
+    type: "satellite_temple"
+    difficulty: "較易"
+    safe_zone: false
+    center: { x: -1250.0, y: 1450.0 }
+    floor_z: 70.0
+    top_z: 110.0
+    radius_m: 40.0
+    access: "嵌在河岸平原北側山壁腳，由平原沿石階直上"
+
+  - id: "temple-narcissus"
+    recommended_level: "52-54"
+    sub_zone_id: "floor-038-temple-narcissus"
+    name_zh: "南壁・納西瑟斯神殿"
+    name_en: "Temple of Narcissus"
+    type: "satellite_temple"
+    difficulty: "較易"
+    safe_zone: false
+    center: { x: -1250.0, y: -1450.0 }
+    floor_z: 65.0
+    top_z: 105.0
+    radius_m: 40.0
+    access: "嵌在河岸平原南側山壁腳，由平原沿石階直上"
+
+  - id: "temple-arachne"
+    recommended_level: "56-58"
+    sub_zone_id: "floor-038-temple-arachne"
+    name_zh: "北壁・阿拉克涅神殿"
+    name_en: "Temple of Arachne"
+    type: "satellite_temple"
+    difficulty: "較難"
+    safe_zone: false
+    center: { x: 1250.0, y: 1450.0 }
+    floor_z: 250.0
+    top_z: 290.0
+    radius_m: 40.0
+    access: "北側高地台緣；由並橋古道登山口分岔北行"
+
+  - id: "temple-hephaestus"
+    recommended_level: "56-58"
+    sub_zone_id: "floor-038-temple-hephaestus"
+    name_zh: "南壁・赫菲斯托斯神殿"
+    name_en: "Temple of Hephaestus"
+    type: "satellite_temple"
+    difficulty: "較難"
+    safe_zone: false
+    center: { x: 1250.0, y: -1450.0 }
+    floor_z: 240.0
+    top_z: 280.0
+    radius_m: 40.0
+    access: "南側高地台緣；由叢林東南緣攀上"
+
+  - id: "counterweight-shaft"
+    recommended_level: "—"
+    sub_zone_id: "floor-038-counterweight-shaft"
+    name_zh: "洞底配重井"
+    name_en: "Counterweight Shaft"
+    type: "hidden_area"
+    safe_zone: false
+    center: { x: -2414.0, y: -634.0 }  # 科里基昂洞底（洞軸深 310 m 處），正好位於高台正下方
+    floor_z: -10.0
+    top_z: 250.0                    # 豎井直通高台頂面，井口被巨石封住、不可由上方進入
+    radius_m: 12.0
+    note: "被落石半掩的維修豎井；井頂可見第 39 層底盤桁架（v0.2 僅定位）"
+
+  - id: "west-rim-falls"
+    recommended_level: "—"
+    sub_zone_id: "floor-038-rim-falls"
+    name_zh: "西緣落瀑"
+    name_en: "West Rim Falls"
+    type: "landmark"
+    safe_zone: false
+    center: { x: -3140.0, y: -220.0 }
+    floor_z: -8.0
+    note: "厄利達諾斯河繞過高台北麓後，由此落出圓盤外緣"
+
+# 3D Demo 進場與遠景構圖的參考視點（人眼高度 1.58 m）
+hero_viewpoints:
+  - id: "gate-overlook"
+    name: "轉移門觀景崖：全層第一眼"
+    eye: { x: -2200.0, y: -620.0, z: 251.6 }
+    look_at: { x: 2400.0, y: 0.0, z: 170.0 }
+    note: "比夫羅斯特略高於視線，從斜南側看見橋身側面與底面；距神殿約 4.6 km，需大氣透視表現距離"
+  - id: "jungle-sky-threshold"
+    name: "叢林東緣仰望：橋消失在天空裡"
+    eye: { x: 500.0, y: -250.0, z: 41.6 }
+    look_at: { x: 1000.0, y: 0.0, z: 305.0 }
+    note: "比夫羅斯特西端背景為天空，用來驗證 sky_threshold 淡出效果"
+  - id: "bridgeside-wall"
+    name: "並橋古道：十層樓高的石牆"
+    eye: { x: 1500.0, y: 300.0, z: 251.6 }
+    look_at: { x: 1500.0, y: 0.0, z: 290.0 }
+  - id: "gorge-floor-shadow"
+    name: "峽谷河床仰望：一條影子"
+    eye: { x: 1600.0, y: 30.0, z: 91.6 }
+    look_at: { x: 1600.0, y: 0.0, z: 280.0 }
+
+decisions:                          # 層主 2026-12-14 決議
+  - topic: "比夫羅斯特西端"
+    decision: "不沒入岩體，向西延伸進天空；唯一登橋點為阿特拉斯山頂（擊破 Boss 後）。世界觀上預留為類傳送門，先只做視覺"
+  - topic: "衛星神殿位置"
+    decision: "六角形南北壓扁，四座神殿收進圓內（y = ±1450 m），先看效果再調"
+  - topic: "轉移門位置"
+    decision: "高台改為西偏南約 15°，避免向東望時正對比夫羅斯特斷面；若白盒中仍顯得太正面，可再加大偏角"
+  - topic: "河流去向"
+    decision: "繞過高台北麓，由正西圓盤外緣落入雲海"
+  - topic: "天穹高度"
+    decision: "map.yaml 先用 380 m 看效果；採用的話再同步 environment.yaml，並於 PR 註記為樓層設計需要"
+
+pending_sync:                       # 白盒確認效果後，需同步回其他檔案的項目
+  - file: "floors/floor-038/environment.yaml"
+    item: "lighting.sky_dome_ceiling_height_m: 340 → 380"
+  - file: "floors/floor-038/environment.yaml"
+    item: "scale_landmarks 比夫羅斯特描述：『沿東段峽谷上空縱向橫越』→ 補上西端沒入天空"
+  - file: "floors/floor-038/README.md"
+    item: "1-2 節『西頂點：赫利德斯基亞夫高台』→ 西偏南；1-3 節橋的描述『兩端沒入岩壁』→ 東端沒入神殿上方岩壁、西端延伸進天空；四座神殿改為壓扁六角形"
