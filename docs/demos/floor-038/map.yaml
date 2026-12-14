@@ -1,10 +1,10 @@
 # 第 38 層空間拓撲與 3D 座標規格（Floor 38 Spatial Map Spec）
 # 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
 # 所有高度皆明確使用 floor_z（可行走地面高度）與 top_z（結構頂部高度）
-# v0.2 草案：依層主 2026-12-14 決議調整（見檔尾 decisions）；標註 pending_sync 的數值尚未同步回 README／environment.yaml，
+# v0.3 草案：依層主 2026-12-14 決議調整；v0.3 修正峽谷剖面，使並橋古道位於峽谷緣而非高地壕溝中（見檔尾 decisions）；標註 pending_sync 的數值尚未同步回 README／environment.yaml，
 # 待 3D 白盒實際看過效果後再決定是否採用，並於 PR 中註記。
 floor: 38
-map_version: "0.2"
+map_version: "0.3"
 name_zh: "第 38 層：巨構峽谷／機偶神殿"
 name_en: "Floor 38: The Colossal Gorge & Automaton Temples"
 strata_act: 4
@@ -41,6 +41,7 @@ layout:
 
 # 主河谷縱剖面：沿 x 軸取樣，供高度圖產生器內插。
 # valley_floor_z = 河谷底（≈河床）高度；valley_half_width_m = 谷底平緩地帶半寬（以 y=0 為中軸）；
+# wall_width_m（選填）= 谷底到台地的山壁水平寬度，省略時由產生器依谷寬推估；
 # highland_z = 谷外南北山壁第一層台地高度；之外向圓盤外緣逐級抬升至 rim_ridge_z。
 # 赫利德斯基亞夫高台為獨立山體，另見 zones.hlidskjalf-plateau，產生器需疊加。
 terrain:
@@ -52,9 +53,9 @@ terrain:
     - { x: -900.0,  valley_floor_z: 8.0,   valley_half_width_m: 1250.0, highland_z: 160.0, note: "平原 → 叢林交界（波羅斯村）" }
     - { x: 0.0,     valley_floor_z: 25.0,  valley_half_width_m: 1000.0, highland_z: 190.0, note: "中段叢林中心" }
     - { x: 700.0,   valley_floor_z: 45.0,  valley_half_width_m: 600.0,  highland_z: 230.0, note: "叢林東緣 → 峽谷口；比夫羅斯特西端懸於此段上空" }
-    - { x: 1000.0,  valley_floor_z: 60.0,  valley_half_width_m: 150.0,  highland_z: 270.0, note: "峽谷入口" }
-    - { x: 1600.0,  valley_floor_z: 90.0,  valley_half_width_m: 120.0,  highland_z: 290.0, note: "峽谷中段，比夫羅斯特正下方" }
-    - { x: 2250.0,  valley_floor_z: 105.0, valley_half_width_m: 220.0,  highland_z: 300.0, note: "神殿下方台地（溯河天階終點）" }
+    - { x: 1000.0,  valley_floor_z: 60.0,  valley_half_width_m: 150.0,  wall_width_m: 140.0, highland_z: 240.0, note: "峽谷入口；峽谷緣距中軸約 290 m＝並橋古道所在" }
+    - { x: 1600.0,  valley_floor_z: 90.0,  valley_half_width_m: 120.0,  wall_width_m: 170.0, highland_z: 250.0, note: "峽谷中段，比夫羅斯特正下方；兩側高地與古道同高" }
+    - { x: 2250.0,  valley_floor_z: 105.0, valley_half_width_m: 220.0,  wall_width_m: 80.0,  highland_z: 255.0, note: "神殿下方台地（溯河天階終點）" }
   surface_by_zone:
     riverside-plains: "河岸平原卵石淺灘＋草原（friction 0.48）"
     mid-jungle: "腐葉土＋風化青苔巨石（friction 0.55）"
@@ -346,10 +347,10 @@ zones:
     difficulty: "較難"
     safe_zone: false
     center: { x: 1250.0, y: 1450.0 }
-    floor_z: 250.0
-    top_z: 290.0
+    floor_z: 300.0
+    top_z: 340.0
     radius_m: 40.0
-    access: "北側高地台緣；由並橋古道登山口分岔北行"
+    access: "北側高地頂；由並橋古道登山口分岔北行翻上高地"
 
   - id: "temple-hephaestus"
     recommended_level: "56-58"
@@ -360,10 +361,10 @@ zones:
     difficulty: "較難"
     safe_zone: false
     center: { x: 1250.0, y: -1450.0 }
-    floor_z: 240.0
-    top_z: 280.0
+    floor_z: 295.0
+    top_z: 335.0
     radius_m: 40.0
-    access: "南側高地台緣；由叢林東南緣攀上"
+    access: "南側高地頂；由叢林東南緣攀上"
 
   - id: "counterweight-shaft"
     recommended_level: "—"
@@ -398,17 +399,18 @@ hero_viewpoints:
     note: "比夫羅斯特略高於視線，從斜南側看見橋身側面與底面；距神殿約 4.6 km，需大氣透視表現距離"
   - id: "jungle-sky-threshold"
     name: "叢林東緣仰望：橋消失在天空裡"
-    eye: { x: 500.0, y: -250.0, z: 41.6 }
-    look_at: { x: 1000.0, y: 0.0, z: 305.0 }
-    note: "比夫羅斯特西端背景為天空，用來驗證 sky_threshold 淡出效果"
+    eye: { x: 620.0, y: -30.0, z: 44.8 }
+    look_at: { x: 1060.0, y: 0.0, z: 300.0 }
+    note: "站在出峽谷處的河岸（河道兩側無樹），比夫羅斯特西端背景為天空，用來驗證 sky_threshold 淡出效果"
   - id: "bridgeside-wall"
     name: "並橋古道：十層樓高的石牆"
     eye: { x: 1500.0, y: 300.0, z: 251.6 }
     look_at: { x: 1500.0, y: 0.0, z: 290.0 }
   - id: "gorge-floor-shadow"
     name: "峽谷河床仰望：一條影子"
-    eye: { x: 1600.0, y: 30.0, z: 91.6 }
-    look_at: { x: 1600.0, y: 0.0, z: 280.0 }
+    eye: { x: 1250.0, y: 25.0, z: 73.9 }
+    look_at: { x: 1900.0, y: 0.0, z: 270.0 }
+    note: "沿峽谷斜向仰望，兩側峽谷壁框住橋身"
 
 decisions:                          # 層主 2026-12-14 決議
   - topic: "比夫羅斯特西端"

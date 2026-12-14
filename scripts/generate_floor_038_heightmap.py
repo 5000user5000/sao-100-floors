@@ -114,7 +114,11 @@ class Terrain:
         prof = sorted(self.data["terrain"]["valley_profile"], key=lambda p: p["x"])
         xs = np.array([p["x"] for p in prof], dtype=np.float64)
         fine_x = np.linspace(-self.radius, self.radius, 4096)
-        fine = np.interp(fine_x, xs, [p[key] for p in prof])
+        if key == "wall_width_m":  # 選填欄位：省略時依谷寬推估
+            values = [p.get(key, float(np.clip(0.35 * p["valley_half_width_m"], 60.0, 450.0))) for p in prof]
+        else:
+            values = [p[key] for p in prof]
+        fine = np.interp(fine_x, xs, values)
         step = fine_x[1] - fine_x[0]
         k = np.arange(-int(4 * sigma_m / step), int(4 * sigma_m / step) + 1) * step
         kernel = np.exp(-0.5 * (k / sigma_m) ** 2)
@@ -127,6 +131,7 @@ class Terrain:
         fz = self.smooth_profile("valley_floor_z")
         hw = self.smooth_profile("valley_half_width_m")
         hz = self.smooth_profile("highland_z")
+        ww = self.smooth_profile("wall_width_m", sigma_m=80.0)
         rim = float(self.data["terrain"]["rim_ridge_z_m"])
 
         rng = np.random.default_rng(SEED)
@@ -134,7 +139,7 @@ class Terrain:
         warp = value_noise(self.n, rng, octaves=((5, 1.0), (11, 0.5)))
         # 山壁走向擾動：寬河谷擺動大、峽谷擺動小（峽谷中心需維持在比夫羅斯特正下方）
         d = np.abs(self.Y + warp * 0.18 * hw)
-        wall_w = np.clip(0.35 * hw, 60.0, 450.0) * (1.0 + 0.3 * noise)
+        wall_w = ww * (1.0 + 0.3 * noise)
         t_floor = np.minimum(d / hw, 1.0) ** 2
         t_wall = smoothstep((d - hw) / wall_w)
         t_rim = smoothstep((d - hw - wall_w) / 1000.0)
@@ -255,8 +260,6 @@ def self_check(t: Terrain, data: dict[str, Any]) -> list[str]:
         if zone["type"] in ("village", "satellite_temple"):
             targets.append((zone["name_zh"], zone["center"]["x"], zone["center"]["y"], zone["floor_z"]))
     for vp in data.get("hero_viewpoints", []):
-        if vp["id"] == "bridgeside-wall":
-            continue  # 古道棧道為 3D 幾何，不在高度圖中
         targets.append((f"視點 {vp['id']}", vp["eye"]["x"], vp["eye"]["y"], vp["eye"]["z"] - 1.58))
     for p in data["river"]["polyline"][1:-1]:
         targets.append((f"河面 ({p['x']:.0f},{p['y']:.0f})", p["x"], p["y"], p["z"] - 2.0))

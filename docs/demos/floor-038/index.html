@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 38 層 巨構峽谷 — 白盒原型（本地，未上架）</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d10; font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif; color: #ece6d8; }
+    canvas { display: block; }
+    .glass { position: fixed; background: rgba(14, 16, 20, 0.58); border: 1px solid rgba(214, 196, 150, 0.45); backdrop-filter: blur(6px); padding: 10px 14px; font-size: 13px; line-height: 1.6; }
+    #hud { top: 14px; left: 14px; min-width: 260px; }
+    #hud h1 { margin: 0 0 4px; font-size: 15px; font-weight: 600; letter-spacing: 0.04em; }
+    #hud .tag { display: inline-block; font-size: 11px; padding: 0 6px; border: 1px solid #d6c496; color: #d6c496; margin-left: 6px; }
+    #zone { font-size: 17px; color: #fff; }
+    #hud .dim { color: #a9a294; }
+    #side { top: 14px; right: 14px; width: 250px; }
+    #side h2 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: #d6c496; letter-spacing: 0.08em; }
+    #viewpoints button { display: block; width: 100%; text-align: left; margin: 3px 0; padding: 5px 8px; font: inherit; font-size: 12px; color: #ece6d8; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(214, 196, 150, 0.3); cursor: pointer; }
+    #viewpoints button:hover { background: rgba(214, 196, 150, 0.18); }
+    #side label { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; }
+    #side input[type=range] { flex: 1; }
+    #minimap { display: block; margin-top: 10px; width: 222px; height: 222px; border: 1px solid rgba(214, 196, 150, 0.35); }
+    #help { bottom: 14px; left: 14px; font-size: 12px; color: #c9c2b2; }
+    #help b { color: #fff; font-weight: 600; }
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #0b0d10; z-index: 10; font-size: 15px; letter-spacing: 0.05em; }
+    #loading.error { color: #ff9c8a; padding: 40px; text-align: center; line-height: 1.8; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+      "js-yaml": "https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="loading"><div id="loading-text">載入中…</div></div>
+
+  <div id="hud" class="glass">
+    <h1>第 38 層・巨構峽谷<span class="tag">白盒原型・本地</span></h1>
+    <div id="zone">—</div>
+    <div id="pos" class="dim">—</div>
+    <div id="mode" class="dim">—</div>
+    <div id="fps" class="dim">—</div>
+    <div id="stats" class="dim"></div>
+  </div>
+
+  <div id="side" class="glass">
+    <h2>英雄視點（map.yaml）</h2>
+    <div id="viewpoints"></div>
+    <label>太陽高度 <input id="sun" type="range" min="2" max="70" value="32"><span id="sun-val">32°</span></label>
+    <canvas id="minimap" width="444" height="444"></canvas>
+  </div>
+
+  <div id="help" class="glass">
+    <b>WASD</b> 移動　<b>Shift</b> 跑　<b>Space</b> 跳　<b>滑鼠</b> 轉視角（點畫面鎖定，Esc 解除）　<b>滾輪</b> 拉近拉遠<br>
+    <b>V</b> 第一／第三人稱　<b>F</b> 飛行（Space 上升、C 下降）　<b>T</b> 快速移動　<b>L</b> 地名標籤　<b>G</b> 霧　<b>1–4</b> 視點　<b>0</b> 回轉移門
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
