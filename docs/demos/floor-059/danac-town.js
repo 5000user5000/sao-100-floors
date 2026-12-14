@@ -18,6 +18,7 @@ export function buildDanacTown(scene, mats, pbr) {
   const { matCobble, matDeckStone, matStone, matPlaster, matRoof, matColdsteel, matWood, matSail, matGold } = pbr;
   const windmillRotors = [];
   const forgeLights = [];
+  const colliders = [];
   const townGroup = new THREE.Group();
 
   // 1. Cobblestone Town Plaza, Mill Row & Connecting Roads (uniform top surface at y = 0.12 m)
@@ -62,22 +63,54 @@ export function buildDanacTown(scene, mats, pbr) {
     gate.add(pL, pR, lintel, ring);
     townGroup.add(gate);
 
-    // Central Stone Basin + Brass Anemometer Spire
-    const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.0, 0.9, 16), matStone);
-    basin.position.set(0, 0.45, 6);
+    // Central Stone Basin + Tiered Fountain + Brass Anemometer Spire + Water-Spray Particles
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.0, 0.95, 20), matStone);
+    basin.position.set(0, 0.48, 6);
     basin.castShadow = true;
     basin.receiveShadow = true;
+    const basinRim = new THREE.Mesh(new THREE.TorusGeometry(3.55, 0.24, 10, 28), matStone);
+    basinRim.rotation.x = Math.PI / 2;
+    basinRim.position.set(0, 0.96, 6);
     const water = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.15, 3.15, 0.12, 16),
-      new THREE.MeshStandardMaterial({ color: 0x3b86a8, roughness: 0.14, metalness: 0.25 })
+      new THREE.CylinderGeometry(3.35, 3.35, 0.14, 24),
+      new THREE.MeshStandardMaterial({ color: 0x3b8fb8, roughness: 0.12, metalness: 0.22, transparent: true, opacity: 0.9 })
     );
-    water.position.set(0, 0.86, 6);
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 4.8, 10), matColdsteel);
-    spire.position.set(0, 2.8, 6);
-    const vane = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.6, 6), matGold);
+    water.position.set(0, 0.88, 6);
+    const upperBowl = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 0.75, 0.45, 16), matStone);
+    upperBowl.position.set(0, 2.35, 6);
+    upperBowl.castShadow = true;
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.52, 4.6, 12), matColdsteel);
+    spire.position.set(0, 2.6, 6);
+    const vane = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.5, 6), matGold);
     vane.rotation.z = -Math.PI / 2;
-    vane.position.set(0.4, 5.2, 6);
-    townGroup.add(basin, water, spire, vane);
+    vane.position.set(0.4, 5.05, 6);
+    townGroup.add(basin, basinRim, water, upperBowl, spire, vane);
+    colliders.push({ x: 0, z: 6, r: 4.05 });
+    colliders.push({ x: -4.6, z: -7, r: 1.05 }, { x: 4.6, z: -7, r: 1.05 }); // Teleport Gate pillars
+
+    // Parabolic Water-Spray Fountain Particles (220 animated droplets)
+    const F_COUNT = 220;
+    const fPos = new Float32Array(F_COUNT * 3);
+    const fMeta = [];
+    for (let i = 0; i < F_COUNT; i++) {
+      const isCrown = i < 70;
+      const angle = (i % 8) * (Math.PI / 4) + (Math.random() - 0.5) * 0.28;
+      fMeta.push({
+        isCrown,
+        angle,
+        phase: Math.random(),
+        speed: isCrown ? (0.75 + Math.random() * 0.35) : (0.65 + Math.random() * 0.35),
+        spread: isCrown ? (0.55 + Math.random() * 0.65) : (1.55 + Math.random() * 1.35)
+      });
+    }
+    const fGeo = new THREE.BufferGeometry();
+    fGeo.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
+    const fMat = new THREE.PointsMaterial({
+      color: 0xdff6ff, size: 0.22, transparent: true, opacity: 0.85, depthWrite: false
+    });
+    const fountainSpray = new THREE.Points(fGeo, fMat);
+    townGroup.add(fountainSpray);
+    townGroup.userData.fountain = { fPos, fMeta, fGeo, water };
 
     // Festive / Highland Town Bunting Garlands across the Plaza
     try {
@@ -121,6 +154,7 @@ export function buildDanacTown(scene, mats, pbr) {
     house.position.set(hs.x, 0, hs.z);
     house.rotation.y = hs.rot;
     townGroup.add(house);
+    colliders.push({ x: hs.x, z: hs.z, r: Math.max(hs.w, hs.d) * 0.46 });
   }
 
   // 5. Plaza Street Props: Stone Planter Benches, Street Lamps, Market Stalls & Barrels
@@ -203,6 +237,7 @@ export function buildDanacTown(scene, mats, pbr) {
     forgeLights.push(fLight);
     forge.add(hearth, hood, embers, anvil, quench, fLight);
     townGroup.add(forge);
+    colliders.push({ x: 24, z: -24, r: 2.3 });
   }
 
   // 7. 8 Signature 22m Coldsteel Windmills (Stone Tower + Cloth Sails + Exposed Forged-Iron Gearbox)
@@ -274,6 +309,7 @@ export function buildDanacTown(scene, mats, pbr) {
       g.add(shed, shedRoof, lamp);
     }
     townGroup.add(g);
+    colliders.push({ x, z, r: 4.4 });
   }
 
   [
@@ -388,5 +424,27 @@ export function buildDanacTown(scene, mats, pbr) {
   }
 
   scene.add(townGroup);
-  return { windmillRotors, forgeLights };
+  const fData = townGroup.userData.fountain;
+  return {
+    windmillRotors,
+    forgeLights,
+    colliders,
+    updateFountain(t) {
+      if (!fData) return;
+      const { fPos, fMeta, fGeo, water } = fData;
+      for (let i = 0; i < fMeta.length; i++) {
+        const m = fMeta[i];
+        const u = (t * m.speed + m.phase) % 1.0;
+        const startY = m.isCrown ? 3.85 : 2.55;
+        const peakH = m.isCrown ? 1.55 : 1.10;
+        const rad = m.spread * u;
+        const y = startY + peakH * 4 * u * (1 - u) - (startY - 0.9) * u * u;
+        fPos[i * 3]     = Math.cos(m.angle) * rad;
+        fPos[i * 3 + 1] = Math.max(0.92, y);
+        fPos[i * 3 + 2] = 6.0 + Math.sin(m.angle) * rad;
+      }
+      fGeo.attributes.position.needsUpdate = true;
+      water.position.y = 0.88 + Math.sin(t * 3.2) * 0.015;
+    }
+  };
 }

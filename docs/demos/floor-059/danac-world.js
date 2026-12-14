@@ -285,7 +285,13 @@ export async function startDanacWorld(canvas) {
   scene.add(ground);
 
   // Build Modular Danac Town & Highland Nature
-  const { windmillRotors, forgeLights } = buildDanacTown(scene, sharedTownMats, pbr);
+  const town = buildDanacTown(scene, sharedTownMats, pbr);
+  const { windmillRotors, forgeLights } = town;
+  const colliders = [
+    ...town.colliders,
+    { x: 6, z: 86, r: 1.25 },    // Quiet Elm Tree trunk
+    { x: -72, z: 4, r: 4.1 }     // Kitewatch Outpost
+  ];
   const nature = buildDanacNature(scene, sharedTownMats, pbr, terrainHeight, MOODS.spring);
 
   // Overhead Floor 60 Colossal Steel Underside & Artificial Light Disc
@@ -600,6 +606,17 @@ export async function startDanacWorld(canvas) {
     }
     p.z = nextZ;
 
+    // Smooth circle-collider pushback (prevents clipping through fountain, windmills, houses & trees!)
+    for (const c of colliders) {
+      const dx = p.x - c.x, dz = p.z - c.z;
+      const d = Math.hypot(dx, dz);
+      const minD = c.r + 0.52;
+      if (d < minD && d > 0.001) {
+        p.x = c.x + (dx / d) * minD;
+        p.z = c.z + (dz / d) * minD;
+      }
+    }
+
     const horizSpeed = Math.hypot(p.vx, p.vz);
     if (horizSpeed > 0.18) {
       const targetYaw = Math.atan2(p.vx, p.vz);
@@ -663,6 +680,7 @@ export async function startDanacWorld(canvas) {
     for (const fl of forgeLights) {
       fl.intensity = 12.5 + Math.sin(t * 11.0) * 2.2 + Math.cos(t * 17.3) * 1.4;
     }
+    town.updateFountain(t);
     nature.update(dt, t, currentWindSpeed, windFactor, playerRoot.position);
 
     // 4. Proximity Interact & Zone Transition Banner
