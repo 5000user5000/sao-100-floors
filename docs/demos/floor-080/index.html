@@ -247,7 +247,7 @@ function attachPropWeather(mat) {
 }
 const tdPropLoader = createPropLoader({
   basePath: "./models/props/",
-  version: "td4j2v2",
+  version: "td4j2v3",
   onMaterial: attachPropWeather,
 });
 THREE.ShaderChunk.common += `
@@ -1587,6 +1587,7 @@ window.__td = {
       if (typeof applySunElevation === "function") applySunElevation(14);
     }
     _tdHoverLock = (name === "A06");
+    if (window.__td?.updatePropLod) window.__td.updatePropLod(true);
     return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch, fov: camera.fov };
   },
   _debugSaved: null,
@@ -4220,31 +4221,39 @@ function buildTownProps() {
       }
     });
     const lodEntries = [];
-    const registerLod = (glbMeshes, allItems, procMesh, procTransforms, procColorFn = null, procLightsMesh = null) => {
+    const registerLod = (glbMeshes, allItems, procMesh, procTransforms, procColorFn = null, procLightsMesh = null, radiusM = 25.0) => {
       if (!glbMeshes || glbMeshes.length === 0) return;
-      lodEntries.push({ glbMeshes, allItems, procMesh, procTransforms, procColorFn, procLightsMesh });
+      lodEntries.push({ glbMeshes, allItems, procMesh, procTransforms, procColorFn, procLightsMesh, r2: radiusM * radiusM });
     };
-    registerLod(results[0], procLampPosts, procLampPostsMesh, procLampPosts, null, townWarnLightsMesh);
-    registerLod(results[2], barrelInsts, procBarrelsMesh, barrels, (b) => b.color);
-    registerLod(results[3], woodenCrates, procCratesMesh, woodenCratesProc, (c) => c.color);
-    registerLod(results[4], militaryCrates, null, null);
+    registerLod(results[0], procLampPosts, procLampPostsMesh, procLampPosts, null, townWarnLightsMesh, 25.0);
+    registerLod(results[1], stoveInsts, null, null, null, null, 75.0);
+    registerLod(results[2], barrelInsts, procBarrelsMesh, barrels, (b) => b.color, null, 25.0);
+    registerLod(results[3], woodenCrates, procCratesMesh, woodenCratesProc, (c) => c.color, null, 25.0);
+    registerLod(results[4], militaryCrates, null, null, null, null, 25.0);
+    registerLod(results[5], lanternInsts, null, null, null, null, 45.0);
+    registerLod(results[6], hangingLampInsts, null, null, null, null, 60.0);
+    registerLod(results[7], pipeInsts, null, null, null, null, 60.0);
+    registerLod(results[8], toolboxInsts, null, null, null, null, 45.0);
+    registerLod(results[9], benchInsts, null, null, null, null, 45.0);
+    registerLod(results[10], tableInsts, null, null, null, null, 45.0);
 
     const _lodTmp = new THREE.Object3D();
     const _lodCol = new THREE.Color();
     const _lastLodPos = new THREE.Vector3(1e9, 1e9, 1e9);
     const updatePropLod = (force = false) => {
       if (townPropsGroup !== targetGroup) return;
-      if (!force && camera.position.distanceToSquared(_lastLodPos) < 100.0) return;
-      _lastLodPos.copy(camera.position);
-      const cx = camera.position.x, cz = camera.position.z;
-      const r2Max = 80.0 * 80.0;
+      const refPos = (mode === "walk") ? player.pos : camera.position;
+      if (!force && refPos.distanceToSquared(_lastLodPos) < 100.0) return;
+      _lastLodPos.copy(refPos);
+      const cx = refPos.x, cz = refPos.z;
+      const r2Lamp = 25.0 * 25.0;
       for (const e of lodEntries) {
         let nearN = 0;
         let farN = 0;
         for (let i = 0; i < e.allItems.length; i++) {
           const t = e.allItems[i];
           const dx = t.x - cx, dz = t.z - cz;
-          if (dx * dx + dz * dz <= r2Max) {
+          if (dx * dx + dz * dz <= e.r2) {
             _lodTmp.position.set(t.x, t.y, t.z);
             _lodTmp.rotation.set(t.rx || 0, t.ry || 0, t.rz || 0);
             _lodTmp.scale.set(1, 1, 1);
@@ -4278,14 +4287,14 @@ function buildTownProps() {
           if (e.procColorFn && e.procMesh.instanceColor) e.procMesh.instanceColor.needsUpdate = true;
         }
       }
-      // 遠處路燈發光點同步隱藏/顯示（80 m 內改由 GLB 自發光燈頭接手）
+      // 遠處路燈發光點同步隱藏/顯示（25 m 內改由 GLB 自發光燈頭接手）
       if (townWarnLightsMesh && warnLights.length > 0) {
         let farL = 0;
         const amber = new THREE.Color(0xffa030).multiplyScalar(3.0);
         for (let i = 0; i < warnLights.length; i++) {
           const w = warnLights[i];
           const dx = w.x - cx, dz = w.z - cz;
-          if (dx * dx + dz * dz > r2Max) {
+          if (dx * dx + dz * dz > r2Lamp) {
             _lodTmp.position.set(w.x, w.y, w.z);
             _lodTmp.rotation.set(0, 0, 0);
             _lodTmp.scale.set(1, 1, 1);
@@ -4303,6 +4312,9 @@ function buildTownProps() {
     };
     window.__td.updatePropLod = updatePropLod;
     updatePropLod(true);
+    if (results[1]?.length && window.__td._deckBrazierBowls) {
+      window.__td._deckBrazierBowls.forEach((b) => { b.visible = false; });
+    }
     window.__td.propStats = { loadedSlugs, totalMeshes, totalInstances };
     console.info("[td4j2]", JSON.stringify(window.__td.propStats));
     return window.__td.propStats;
@@ -4722,6 +4734,8 @@ function buildEmberPoolSources() {
     tdEmberSources.push({ x: bz.x, y: (Number(bz.z) || 6.0) + 1.4, z: -bz.y, w: 60.0 });
   }
   // 在破雲外甲板放置兩座可見炭盆幾何（A06，地板 y = 68.0 m）
+  const deckBrazierBowls = window.__td._deckBrazierBowls || (window.__td._deckBrazierBowls = []);
+  deckBrazierBowls.length = 0;
   const deckIron = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.78, metalness: 0.65 });
   tdAttachLight(deckIron);
   const deckCoal = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.48, 0.14).multiplyScalar(4.0) });
@@ -4729,10 +4743,12 @@ function buildEmberPoolSources() {
     const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.55, 0.85, 10), deckIron);
     bowl.position.set(bx, 68.42, -670.0);
     bowl.receiveShadow = true;
+    bowl.visible = !window.__td?.propStats?.loadedSlugs;
     scene.add(bowl);
-    const coal = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), deckCoal);
+    deckBrazierBowls.push(bowl);
+    const coal = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), deckCoal);
     coal.scale.set(1, 0.45, 1);
-    coal.position.set(bx, 68.85, -670.0);
+    coal.position.set(bx, 69.02, -670.0);
     scene.add(coal);
   }
 }

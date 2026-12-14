@@ -16,9 +16,30 @@ function getLoader() {
 function isEmissiveSubMesh(mat) {
   if (!mat) return false;
   const n = (mat.name || "").toLowerCase();
-  if (/(glass|bulb|lamp|emit|flame|lantern_light|glow)/.test(n)) return true;
-  if (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.05) return true;
+  if (/(glass|bulb|emit|flame|lantern_light|glow)/.test(n)) return true;
   return Boolean(mat.transparent && (mat.opacity ?? 1.0) < 0.9);
+}
+
+function toStandardPropMat(rawMat) {
+  if (!rawMat) return new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.25 });
+  if (!rawMat.isMeshPhysicalMaterial && (rawMat.transmission || 0) === 0) return rawMat;
+  const m = new THREE.MeshStandardMaterial({
+    name: rawMat.name,
+    color: rawMat.color ? rawMat.color.clone() : new THREE.Color(0xffffff),
+    map: rawMat.map || null,
+    normalMap: rawMat.normalMap || null,
+    normalScale: rawMat.normalScale ? rawMat.normalScale.clone() : new THREE.Vector2(1, 1),
+    roughnessMap: rawMat.roughnessMap || null,
+    metalnessMap: rawMat.metalnessMap || null,
+    aoMap: rawMat.aoMap || null,
+    aoMapIntensity: rawMat.aoMapIntensity ?? 1.0,
+    roughness: rawMat.roughness ?? 0.75,
+    metalness: rawMat.metalness ?? 0.25,
+    emissive: rawMat.emissive ? rawMat.emissive.clone() : new THREE.Color(0x000000),
+    emissiveMap: rawMat.emissiveMap || null,
+    emissiveIntensity: rawMat.emissiveIntensity ?? 0.0,
+  });
+  return m;
 }
 
 /**
@@ -70,9 +91,12 @@ export function createPropLoader({
             const emissive = isEmissiveSubMesh(rawMat);
             if (emissive) {
               mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd28a).multiplyScalar(2.4) });
-            } else if (mat && !seenMats.has(mat)) {
-              seenMats.add(mat);
-              if (onMaterial) onMaterial(mat, slug);
+            } else {
+              mat = toStandardPropMat(rawMat);
+              if (!seenMats.has(mat)) {
+                seenMats.add(mat);
+                if (onMaterial) onMaterial(mat, slug);
+              }
             }
             parts.push({ geometry: geom, material: mat, isEmissive: emissive });
           });
