@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>第 76 層：弧光之層 Arcturia（3D Demo）| SAO 100 Floors</title>
+<meta name="description" content="SAO 100 Floors 第 76 層「弧光之層」瀏覽器 3D Demo：迎光驛、未完名冊牆、90 分鐘弧流週期（Demo 加速為 90 秒）、鰭片林與導光迷宮塔。門不認鑰匙，只認光。"/>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<style>
+:root{--ivory:#f5f1e8;--muted:rgba(245,241,232,.72);--arc:#8fe8ff;--arc2:#c9f6ff;--brass:#d8b87e;--panel:rgba(8,14,24,.62);--line:rgba(143,232,255,.35)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--ivory);font-family:"Noto Serif TC","PingFang TC","Microsoft JhengHei",Georgia,serif;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+.scrim{position:fixed;inset:0;pointer-events:none;z-index:3;background:linear-gradient(180deg,rgba(5,10,18,.42),transparent 20%,transparent 82%,rgba(5,10,18,.5))}
+#chargeFx{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,transparent 52%,rgba(120,220,255,.28) 82%,rgba(190,245,255,.55) 100%)}
+.hud{position:fixed;z-index:10}
+#title{top:16px;left:18px;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.7)}
+#title .floor{font-size:11px;letter-spacing:.34em;color:var(--arc);font-family:ui-monospace,monospace}
+#title h1{font-size:clamp(20px,3.4vw,32px);font-weight:600;letter-spacing:.08em;margin-top:2px}
+#title .sub{font-size:12px;color:var(--muted);letter-spacing:.18em;margin-top:2px}
+#phaseBox{top:16px;right:18px;width:min(270px,62vw);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;backdrop-filter:blur(10px)}
+#phaseName{font-size:20px;letter-spacing:.22em;color:var(--arc2)}
+#phaseDesc{font-size:12px;color:var(--muted);line-height:1.55;margin-top:3px;min-height:36px}
+#phaseBarWrap{height:5px;background:rgba(255,255,255,.14);border-radius:99px;margin-top:8px;overflow:hidden}
+#phaseBar{height:100%;width:0%;background:linear-gradient(90deg,#3fb9dd,var(--arc2));border-radius:99px}
+#phaseMeta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;font-family:ui-monospace,monospace}
+#chargeRow{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;color:var(--muted)}
+.dia{width:13px;height:13px;transform:rotate(45deg);border:1px solid var(--line);background:rgba(255,255,255,.06);transition:all .25s}
+.dia.on{background:var(--arc);box-shadow:0 0 12px var(--arc)}
+.dia.danger{background:#ffb35c;box-shadow:0 0 12px #ffb35c;border-color:#ffb35c}
+#objective{left:18px;bottom:18px;max-width:min(420px,78vw);background:var(--panel);border:1px solid rgba(216,184,126,.4);border-radius:14px;padding:11px 14px;backdrop-filter:blur(10px);pointer-events:none}
+#objective .tag{font-size:10px;letter-spacing:.3em;color:var(--brass);font-family:ui-monospace,monospace}
+#objectiveText{font-size:14px;line-height:1.6;margin-top:3px}
+#controlsHint{left:50%;transform:translateX(-50%);bottom:16px;font-size:11.5px;color:var(--muted);letter-spacing:.08em;text-shadow:0 1px 8px #000;pointer-events:none;white-space:nowrap}
+@media(max-width:760px){#controlsHint{display:none}#objective{bottom:118px}}
+#phaseBtns{right:18px;bottom:18px;display:flex;gap:6px}
+#phaseBtns button,#muteBtn{background:var(--panel);color:var(--ivory);border:1px solid var(--line);border-radius:99px;padding:8px 13px;font-size:12.5px;letter-spacing:.14em;cursor:pointer;font-family:inherit;backdrop-filter:blur(8px)}
+#phaseBtns button.active{background:rgba(63,185,221,.4);border-color:var(--arc)}
+#muteBtn{position:fixed;z-index:11;right:18px;bottom:62px}
+#prompt{left:50%;transform:translateX(-50%);bottom:24%;background:var(--panel);border:1px solid var(--brass);color:var(--ivory);border-radius:99px;padding:9px 20px;font-size:14px;letter-spacing:.1em;display:none;backdrop-filter:blur(8px);pointer-events:none;white-space:nowrap}
+#dialogue{left:50%;transform:translateX(-50%);bottom:9%;width:min(640px,92vw);background:rgba(6,11,20,.82);border:1px solid var(--line);border-radius:16px;padding:16px 20px 13px;display:none;backdrop-filter:blur(12px);cursor:pointer}
+#dlgName{color:var(--arc);font-size:13px;letter-spacing:.24em;margin-bottom:6px}
+#dlgText{font-size:16px;line-height:1.75;min-height:52px}
+#dlgNext{text-align:right;font-size:11px;color:var(--muted);letter-spacing:.2em;margin-top:6px}
+#modal{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(3,6,12,.66);backdrop-filter:blur(6px)}
+#modalCard{width:min(560px,92vw);background:linear-gradient(180deg,rgba(16,26,42,.96),rgba(8,14,24,.96));border:1px solid rgba(216,184,126,.55);border-radius:20px;padding:28px 28px 22px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+#modalCard .tag{font-size:10px;letter-spacing:.34em;color:var(--brass);font-family:ui-monospace,monospace}
+#modalCard h2{font-size:24px;letter-spacing:.12em;margin:8px 0 10px}
+#modalCard p{font-size:14.5px;line-height:1.8;color:var(--muted)}
+.choice{display:block;width:100%;text-align:left;margin-top:12px;background:rgba(143,232,255,.07);border:1px solid var(--line);color:var(--ivory);border-radius:13px;padding:13px 16px;font-size:15px;line-height:1.55;cursor:pointer;font-family:inherit;transition:all .2s}
+.choice:hover{background:rgba(143,232,255,.18);border-color:var(--arc)}
+.choice small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+#banner{left:50%;top:20%;transform:translateX(-50%);text-align:center;display:none;pointer-events:none;text-shadow:0 4px 30px rgba(0,0,0,.85)}
+#banner .big{font-size:clamp(30px,6vw,54px);letter-spacing:.3em;color:var(--arc2)}
+#banner .small{font-size:14px;letter-spacing:.24em;color:var(--muted);margin-top:8px}
+#joy{position:fixed;z-index:12;left:22px;bottom:22px;width:118px;height:118px;border-radius:50%;border:1px solid var(--line);background:rgba(8,14,24,.35);display:none;touch-action:none}
+#joyKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(143,232,255,.35);border:1px solid var(--arc);transform:translate(-50%,-50%)}
+#interactBtn{position:fixed;z-index:12;right:24px;bottom:118px;width:66px;height:66px;border-radius:50%;border:1px solid var(--brass);background:rgba(216,184,126,.25);color:var(--ivory);font-size:22px;display:none;font-family:inherit}
+@media(pointer:coarse){#joy{display:block}#interactBtn{display:block}#phaseBtns{bottom:auto;top:196px;flex-direction:column}#muteBtn{bottom:auto;top:330px}}
+#start{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 38%,#16324e 0%,#0a1626 46%,#04070e 100%);text-align:center;padding:24px;transition:opacity .9s}
+#start.gone{opacity:0;pointer-events:none}
+#start .sys{font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.42em;color:var(--arc)}
+#start h1{font-size:clamp(34px,7vw,64px);letter-spacing:.16em;margin:16px 0 6px;font-weight:600}
+#start .en{letter-spacing:.34em;color:var(--muted);font-size:13px}
+#start p{max-width:560px;color:var(--muted);line-height:1.9;font-size:14.5px;margin:22px 0 6px}
+#startBtn{margin-top:26px;background:linear-gradient(180deg,rgba(143,232,255,.28),rgba(63,185,221,.16));border:1px solid var(--arc);color:#eafaff;font-size:17px;letter-spacing:.34em;padding:15px 46px 15px 52px;border-radius:99px;cursor:pointer;font-family:inherit;box-shadow:0 0 34px rgba(63,185,221,.35)}
+#startBtn:hover{box-shadow:0 0 52px rgba(63,185,221,.6)}
+#start .foot{margin-top:20px;font-size:11.5px;color:rgba(245,241,232,.45);letter-spacing:.12em;line-height:1.8}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="scrim"></div><div id="chargeFx"></div>
+
+<div class="hud" id="title"><div class="floor">FLOOR 076 // ARCTURIA</div><h1>弧光之層</h1><div class="sub">迎光驛・未完名冊牆・導光迷宮塔</div></div>
+
+<div class="hud" id="phaseBox">
+  <div id="phaseName">靜弧</div><div id="phaseDesc"></div>
+  <div id="phaseBarWrap"><div id="phaseBar"></div></div>
+  <div id="phaseMeta"><span id="phaseClock">弧流週期 90 秒（Demo 加速）</span><span id="phaseLeft"></span></div>
+  <div id="chargeRow"><span>積電</span><span class="dia"></span><span class="dia"></span><span class="dia"></span><span class="dia"></span><span class="dia"></span><span id="chargeHint">銅柱旁可洩電</span></div>
+</div>
+
+<div class="hud" id="objective"><div class="tag">QUEST</div><div id="objectiveText">《未完名冊的第一頁》——先去廣場北側的名冊牆前，找測弧員伊恩・維爾。</div></div>
+<div class="hud" id="controlsHint">WASD 移動・拖曳視角・Shift 奔跑・E 互動・點擊/F 揮劍・空白鍵跳躍</div>
+<div class="hud" id="phaseBtns">
+  <button data-phase="0">靜弧</button><button data-phase="1">漲弧</button><button data-phase="2">滿弧</button><button data-phase="3">退弧</button>
+</div>
+<button id="muteBtn">音效：開</button>
+<div class="hud" id="prompt"></div>
+<div class="hud" id="dialogue"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgNext">E / 點擊 ▸</div></div>
+<div class="hud" id="banner"><div class="big" id="bannerBig"></div><div class="small" id="bannerSmall"></div></div>
+
+<div id="modal"><div id="modalCard">
+  <div class="tag">UNFINISHED ROSTER</div><h2>未完名冊・第一頁</h2>
+  <p>牆上釘著一本空白名冊，封面只寫了「76–」。牆下有筆，和一盞不熄的油燈。伊恩站在不遠處，沒有催你——「寫不寫都行。門只認光，不認名字。」</p>
+  <button class="choice" data-choice="fallen">寫下亡者與生者<small>把沒能走上來的同伴，與現役隊員寫在同一頁。帶著他們，繼續往上。</small></button>
+  <button class="choice" data-choice="living">只寫生者<small>第一頁只寫現役隊員。亡者的名字，留給下層的紀念。這一頁重新開始。</small></button>
+  <button class="choice" data-choice="blank">留白<small>合上名冊，什麼都不寫。等打完 77 層再寫，名字比較齊。</small></button>
+</div></div>
+
+<div id="joy"><div id="joyKnob"></div></div>
+<button id="interactBtn">E</button>
+
+<div id="start">
+  <div class="sys">[ SYSTEM NOTICE ] FLOOR 076 UNLOCKED</div>
+  <h1>弧光之層</h1><div class="en">ARCTURIA — THE ARC-LIGHT STRATUM</div>
+  <p>踏出轉移門，第一口氣吸不到底。風從腳下的鋼格柵往上頂，帶著臭氧與冷鐵的味道；整片天穹被一道緩慢流動的青白光帶斜切成兩半。<br/>這是 75 層之後的第一步。名冊還是空白的，門只在滿弧時開啟。</p>
+  <button id="startBtn">LINK START</button>
+  <div class="foot">WASD / 虛擬搖桿移動・拖曳看四周・E 互動<br/>SAO 100 Floors 開源同人共創・非營利原創內容・CC BY-SA 4.0</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+/* ============ 基本設定 ============ */
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.94;
+const scene=new THREE.Scene();
+scene.fog=new THREE.FogExp2(0x9fc4d8,0.0016);
+const camera=new THREE.PerspectiveCamera(66,1,0.1,1600);
+scene.add(camera);
+{ // 環境反射：讓鋼鐵/銅/鰭片有真實金屬感
+  const pmrem=new THREE.PMREMGenerator(renderer);
+  scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;
+  scene.environmentIntensity=.3;
+}
+/* Bloom 後製：弧光/水晶/油燈發光 */
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.32,.55,.88);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+const hemi=new THREE.HemisphereLight(0xbfe3f5,0x3a4a52,0.95);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xeaf6ff,2.4);
+sun.position.set(-140,220,90);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-300;sun.shadow.camera.right=300;sun.shadow.camera.top=300;sun.shadow.camera.bottom=-300;sun.shadow.camera.far=700;
+scene.add(sun);
+const arcLight=new THREE.PointLight(0x8fe8ff,0,420,1.4);arcLight.position.set(-240,60,0);scene.add(arcLight);
+
+const M={
+  stone:new THREE.MeshStandardMaterial({color:0x9aa3a8,roughness:.92}),
+  stoneDark:new THREE.MeshStandardMaterial({color:0x6d777d,roughness:.95}),
+  steel:new THREE.MeshStandardMaterial({color:0x76868f,roughness:.42,metalness:.6}),
+  steelDark:new THREE.MeshStandardMaterial({color:0x4d5a63,roughness:.5,metalness:.55}),
+  copper:new THREE.MeshStandardMaterial({color:0xc47b42,roughness:.42,metalness:.55}),
+  brass:new THREE.MeshStandardMaterial({color:0xc9a35c,roughness:.35,metalness:.9}),
+  wood:new THREE.MeshStandardMaterial({color:0x6e5238,roughness:.9}),
+  roof:new THREE.MeshStandardMaterial({color:0x44586b,roughness:.8}),
+  roofRed:new THREE.MeshStandardMaterial({color:0x7d4a42,roughness:.85}),
+  canvas:new THREE.MeshStandardMaterial({color:0xb8ac90,roughness:.95,side:THREE.DoubleSide}),
+  fin:new THREE.MeshStandardMaterial({color:0x9fc6d4,roughness:.3,metalness:.55,emissive:0x1d4b5e,emissiveIntensity:.55}),
+  crystal:new THREE.MeshStandardMaterial({color:0xaeeeff,roughness:.1,metalness:.1,emissive:0x39b9dd,emissiveIntensity:1.6,transparent:true,opacity:.92}),
+  lamp:new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xffa63d,emissiveIntensity:2.6}),
+  window:new THREE.MeshStandardMaterial({color:0xffe2b0,emissive:0xffb84d,emissiveIntensity:1.5}),
+};
+const colliders=[]; // {x,z,r}
+function box(w,h,d,mat,x,y,z,ry=0,parent=scene,shadow=true){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;
+}
+function cyl(rt,rb,h,mat,x,y,z,seg=14,parent=scene){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function textSprite(text,{size=44,color='#eafaff',bg='rgba(6,14,24,0.55)',pad=18,scale=1}={}){
+  const cv=document.createElement('canvas');const ctx=cv.getContext('2d');
+  ctx.font=`600 ${size}px "Noto Serif TC","PingFang TC",serif`;
+  cv.width=Math.ceil(ctx.measureText(text).width)+pad*2;cv.height=size+pad*2;
+  const g=cv.getContext('2d');
+  g.fillStyle=bg;const r=16;g.beginPath();g.roundRect(0,0,cv.width,cv.height,r);g.fill();
+  g.strokeStyle='rgba(143,232,255,.5)';g.stroke();
+  g.font=`600 ${size}px "Noto Serif TC","PingFang TC",serif`;g.fillStyle=color;g.textBaseline='middle';
+  g.fillText(text,pad,cv.height/2+2);
+  const tex=new THREE.CanvasTexture(cv);tex.anisotropy=4;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+  sp.scale.set(cv.width/38*scale,cv.height/38*scale,1);return sp;
+}
+let seed=76;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
+const rr=(a,b)=>a+rnd()*(b-a);
+
+/* ============ 天空・雲海・上層底盤 ============ */
+const sky=new THREE.Mesh(new THREE.SphereGeometry(900,32,18),new THREE.ShaderMaterial({
+  side:THREE.BackSide,depthWrite:false,fog:false,
+  uniforms:{top:{value:new THREE.Color(0x2c5d84)},mid:{value:new THREE.Color(0x9fc9de)},bot:{value:new THREE.Color(0xe8f2f4)}},
+  vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 vP;uniform vec3 top,mid,bot;
+    void main(){float h=normalize(vP).y;
+    vec3 c=h>0.12?mix(mid,top,smoothstep(.12,.75,h)):mix(bot,mid,smoothstep(-.35,.12,h));
+    gl_FragColor=vec4(c,1.);}`
+}));
+scene.add(sky);
+
+{ // 星幕（退弧/夜間微光）
+  const n=700,pos=new Float32Array(n*3);
+  for(let i=0;i<n;i++){const a=rnd()*Math.PI*2,e=rr(.18,1.35),R=840;
+    pos.set([Math.cos(a)*Math.cos(e)*R,Math.sin(e)*R,Math.sin(a)*Math.cos(e)*R],i*3);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xdff4ff,size:1.6,sizeAttenuation:false,transparent:true,opacity:.55,fog:false})));
+}
+
+const cloudUniforms={uTime:{value:0}};
+const cloudSea=new THREE.Mesh(new THREE.CircleGeometry(880,48),new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,fog:false,uniforms:cloudUniforms,
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 vUv;uniform float uTime;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+    void main(){vec2 p=vUv*46.+vec2(uTime*.55,uTime*.18);
+      float n=noise(p)*.55+noise(p*2.3)*.3+noise(p*5.1)*.15;
+      float d=distance(vUv,vec2(.5));
+      vec3 c=mix(vec3(.78,.86,.92),vec3(1.,1.,1.),smoothstep(.32,.85,n));
+      float a=smoothstep(.16,.34,d)*(.82+.18*n);
+      gl_FragColor=vec4(c,a);}`
+}));
+cloudSea.rotation.x=-Math.PI/2;cloudSea.position.y=-26;scene.add(cloudSea);
+
+const puffs=[];
+{ // 雲團 sprites
+  const cv=document.createElement('canvas');cv.width=cv.height=128;
+  const g=cv.getContext('2d');const gr=g.createRadialGradient(64,64,4,64,64,62);
+  gr.addColorStop(0,'rgba(255,255,255,.85)');gr.addColorStop(.6,'rgba(240,248,252,.38)');gr.addColorStop(1,'rgba(240,248,252,0)');
+  g.fillStyle=gr;g.fillRect(0,0,128,128);
+  const tex=new THREE.CanvasTexture(cv);
+  for(let i=0;i<130;i++){
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,opacity:rr(.35,.75),depthWrite:false}));
+    const a=rnd()*Math.PI*2,R=rr(285,720);
+    sp.position.set(Math.cos(a)*R,rr(-34,6),Math.sin(a)*R);
+    const s=rr(70,190);sp.scale.set(s,s*.42,1);sp.userData.v=rr(1.2,3.4);
+    scene.add(sp);puffs.push(sp);
+  }
+}
+
+{ // 上一層底盤鋼骨（抬頭可見）
+  const g=new THREE.Group();g.position.y=218;scene.add(g);
+  const cap=new THREE.Mesh(new THREE.CircleGeometry(338,48),
+    new THREE.MeshStandardMaterial({color:0x39454f,roughness:.65,metalness:.75}));
+  cap.rotation.x=Math.PI/2;cap.position.y=7;g.add(cap);
+  const disc=new THREE.Mesh(new THREE.CylinderGeometry(330,352,16,48,1,true),
+    new THREE.MeshStandardMaterial({color:0x46525c,roughness:.6,metalness:.8,side:THREE.DoubleSide}));
+  g.add(disc);
+  for(const R of[120,210,300]){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(R,2.6,8,72),M.steelDark);
+    ring.rotation.x=Math.PI/2;ring.position.y=-10;g.add(ring);
+  }
+  for(let i=0;i<24;i++){
+    const a=i/24*Math.PI*2;
+    const beam=box(320,3.4,3.4,M.steelDark,Math.cos(a)*160,-12,Math.sin(a)*160,-a,g,false);
+    beam.rotation.z=0;
+  }
+  for(let i=0;i<60;i++){ // 底盤導光鰭片微光
+    const a=rnd()*Math.PI*2,R=rr(90,320);
+    const f=box(rr(8,20),1.2,3.2,M.fin,Math.cos(a)*R,-14,Math.sin(a)*R,rnd()*3,g,false);
+  }
+}
+
+/* ============ 樓層地面 ============ */
+const R_FLOOR=260;
+{
+  const cv=document.createElement('canvas');cv.width=cv.height=1024;const g=cv.getContext('2d');
+  const px=v=>(v/R_FLOOR*.5+.5)*1024;
+  g.fillStyle='#7e8b90';g.fillRect(0,0,1024,1024);
+  // 鋼板格紋
+  g.strokeStyle='rgba(40,52,60,.35)';g.lineWidth=2;
+  for(let i=0;i<=1024;i+=64){g.beginPath();g.moveTo(i,0);g.lineTo(i,1024);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(1024,i);g.stroke();}
+  // 雲緣草甸（南側至中央）
+  let gr=g.createRadialGradient(px(0),px(70),40,px(0),px(70),330);
+  gr.addColorStop(0,'rgba(110,160,150,.95)');gr.addColorStop(1,'rgba(110,160,150,0)');
+  g.fillStyle=gr;g.fillRect(0,0,1024,1024);
+  // 鰭片林基座區（東北）
+  gr=g.createRadialGradient(px(130),px(-95),30,px(130),px(-95),280);
+  gr.addColorStop(0,'rgba(84,102,112,.95)');gr.addColorStop(1,'rgba(84,102,112,0)');
+  g.fillStyle=gr;g.fillRect(0,0,1024,1024);
+  // 迎光驛石板主街與廣場
+  g.fillStyle='#98a0a2';g.fillRect(px(-95),px(104),px(95)-px(-95),px(178)-px(104));
+  g.strokeStyle='rgba(60,70,76,.5)';g.lineWidth=1.5;
+  for(let x=-95;x<=95;x+=10){g.beginPath();g.moveTo(px(x),px(104));g.lineTo(px(x),px(178));g.stroke();}
+  for(let z=104;z<=178;z+=10){g.beginPath();g.moveTo(px(-95),px(z));g.lineTo(px(95),px(z));g.stroke();}
+  // 銅柱連線（安全路）
+  g.strokeStyle='rgba(216,150,80,.85)';g.lineWidth=5;g.setLineDash([14,10]);
+  g.beginPath();g.moveTo(px(-190),px(46));g.lineTo(px(-95),px(120));g.lineTo(px(95),px(120));
+  g.moveTo(px(30),px(104));g.lineTo(px(80),px(10));g.lineTo(px(120),px(-70));g.lineTo(px(40),px(-168));
+  g.stroke();g.setLineDash([]);
+  // 外緣環帶
+  g.strokeStyle='rgba(52,64,72,.9)';g.lineWidth=26;
+  g.beginPath();g.arc(512,512,498,0,Math.PI*2);g.stroke();
+  const tex=new THREE.CanvasTexture(cv);tex.anisotropy=8;tex.colorSpace=THREE.SRGBColorSpace;
+  const top=new THREE.Mesh(new THREE.CircleGeometry(R_FLOOR,72),
+    new THREE.MeshStandardMaterial({map:tex,roughness:.88,metalness:.18}));
+  top.rotation.x=-Math.PI/2;top.receiveShadow=true;scene.add(top);
+  const side=new THREE.Mesh(new THREE.CylinderGeometry(R_FLOOR,R_FLOOR-14,22,72,1,true),M.steelDark);
+  side.position.y=-11;scene.add(side);
+  const keel=new THREE.Mesh(new THREE.ConeGeometry(R_FLOOR-40,90,48),M.steelDark);
+  keel.rotation.x=Math.PI;keel.position.y=-66;scene.add(keel);
+}
+
+/* 外緣鋼架帶：環形桁架＋護欄 */
+{
+  const rail1=new THREE.Mesh(new THREE.TorusGeometry(R_FLOOR-3,0.55,6,110),M.steel);
+  rail1.rotation.x=Math.PI/2;rail1.position.y=3.4;scene.add(rail1);
+  const rail2=rail1.clone();rail2.position.y=1.8;scene.add(rail2);
+  const postGeo=new THREE.BoxGeometry(.7,3.6,.7);
+  const posts=new THREE.InstancedMesh(postGeo,M.steelDark,110);
+  const m4=new THREE.Matrix4();
+  for(let i=0;i<110;i++){const a=i/110*Math.PI*2;
+    m4.makeRotationY(-a);m4.setPosition(Math.cos(a)*(R_FLOOR-3),1.8,Math.sin(a)*(R_FLOOR-3));
+    posts.setMatrixAt(i,m4);}
+  posts.castShadow=true;scene.add(posts);
+  for(let i=0;i<36;i++){ // 外斜撐桁架
+    const a=i/36*Math.PI*2;
+    const b=box(2,34,2,M.steelDark,Math.cos(a)*(R_FLOOR+2),-13,Math.sin(a)*(R_FLOOR+2),-a);
+    b.rotation.z=Math.cos(a)*.5;b.rotation.x=-Math.sin(a)*.5;
+  }
+}
+
+/* ============ 迎光驛 ============ */
+function sign(text,w=11){
+  const cv=document.createElement('canvas');cv.width=512;cv.height=112;const g=cv.getContext('2d');
+  g.fillStyle='#2c3841';g.fillRect(0,0,512,112);
+  g.strokeStyle='#c9a35c';g.lineWidth=5;g.strokeRect(7,7,498,98);
+  g.fillStyle='#f2e7cf';g.font='600 54px "Noto Serif TC","PingFang TC",serif';
+  g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,60);
+  const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w,w*112/512),
+    new THREE.MeshStandardMaterial({map:tex,roughness:.7}));
+}
+function building(x,z,w,d,h,roofMat,signText,ry=0){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+  box(w,h,d,M.stone,0,h/2,0,0,g);                       // 迎風面石殼
+  box(w*.96,h*.92,.8,M.steelDark,0,h*.46,-d/2-.2,0,g);  // 背風面裸露鋼構
+  for(let i=-1;i<=1;i++)box(.7,h,.7,M.steel,i*w*.42,h/2,-d/2-.7,0,g);
+  const roof=new THREE.Mesh(new THREE.CylinderGeometry(0.1,Math.max(w,d)*.72,h*.42,4),roofMat);
+  roof.position.y=h+h*.21;roof.rotation.y=Math.PI/4;roof.scale.set(w/Math.max(w,d),1,d/Math.max(w,d));
+  roof.castShadow=true;g.add(roof);
+  for(let i=0;i<Math.max(2,w/7|0);i++){ // 窗
+    const win=new THREE.Mesh(new THREE.PlaneGeometry(2.2,3),M.window);
+    win.position.set(-w/2+4+i*(w-8)/Math.max(1,(w/7|0)-1||1),h*.55,d/2+.06);g.add(win);
+  }
+  box(3.4,5.4,.4,M.wood,0,2.7,d/2+.15,0,g);
+  if(signText){const s=sign(signText,Math.min(15,w*.8));s.position.set(0,h-1.6,d/2+.35);g.add(s);}
+  colliders.push({x,z,r:Math.max(w,d)*.62});
+  return g;
+}
+building(-58,158,30,20,15,M.roof,'雲棲旅店');
+building(-24,162,24,18,12,M.roofRed,'補給倉庫');
+building(26,162,26,18,13,M.roof,'情報板・時刻表');
+building(62,158,30,20,16,M.roofRed,'星鋼鍛造鋪');
+building(-78,124,20,16,11,M.roof,'避弧茶屋',Math.PI/2);
+building(80,124,20,16,12,M.roof,'接地放電所',-Math.PI/2);
+building(-44,108,18,14,10,M.roofRed,null);
+building(48,108,18,14,10,M.roof,null);
+
+/* 轉移門 */
+const gateGlow=new THREE.Mesh(new THREE.CircleGeometry(7.5,40),
+  new THREE.MeshBasicMaterial({color:0xbdf1ff,transparent:true,opacity:.75,side:THREE.DoubleSide}));
+{
+  const g=new THREE.Group();g.position.set(0,0,146);scene.add(g);
+  cyl(1.1,1.4,17,M.steel,-8.6,8.5,0,10,g);cyl(1.1,1.4,17,M.steel,8.6,8.5,0,10,g);
+  const arch=new THREE.Mesh(new THREE.TorusGeometry(8.6,1.05,10,40,Math.PI),M.steel);
+  arch.position.y=17;arch.castShadow=true;g.add(arch);
+  gateGlow.position.y=8.6;g.add(gateGlow);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(7.5,.35,8,44),
+    new THREE.MeshStandardMaterial({color:0x8fe8ff,emissive:0x39b9dd,emissiveIntensity:2}));
+  ring.position.y=8.6;g.add(ring);
+  const s=textSprite('轉移門',{scale:.8});s.position.set(0,21,0);g.add(s);
+  colliders.push({x:-8.6,z:146,r:1.8},{x:8.6,z:146,r:1.8});
+}
+
+/* 避弧銅柱（安全路） */
+const pillars=[];
+function pillar(x,z){
+  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+  cyl(.55,.8,9.5,M.copper,0,4.75,0,10,g);
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(.6,14,12),M.lamp.clone());
+  tip.position.y=10.1;g.add(tip);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(2.6,.16,6,28),
+    new THREE.MeshBasicMaterial({color:0xd89650,transparent:true,opacity:.5}));
+  ring.rotation.x=Math.PI/2;ring.position.y=.25;g.add(ring);
+  pillars.push({x,z,tip,ring});colliders.push({x,z,r:1.1});
+}
+for(let x=-84;x<=84;x+=21){pillar(x,128);pillar(x+10,112);}
+pillar(-120,96);pillar(-152,72);pillar(-178,52);
+pillar(52,62);pillar(78,18);pillar(102,-30);pillar(112,-78);pillar(84,-122);pillar(52,-152);
+
+/* 未完名冊牆 */
+const rosterCanvas=document.createElement('canvas');rosterCanvas.width=1024;rosterCanvas.height=320;
+const rosterTex=new THREE.CanvasTexture(rosterCanvas);rosterTex.colorSpace=THREE.SRGBColorSpace;
+let rosterChoice=null;
+function drawRoster(){
+  const g=rosterCanvas.getContext('2d');
+  g.fillStyle='#8d959a';g.fillRect(0,0,1024,320);
+  g.strokeStyle='rgba(50,60,68,.55)';g.lineWidth=3;
+  for(let x=0;x<=1024;x+=128){g.beginPath();g.moveTo(x,0);g.lineTo(x,320);g.stroke();}
+  for(let y=0;y<=320;y+=80){g.beginPath();g.moveTo(0,y);g.lineTo(1024,y);g.stroke();}
+  // 名冊本
+  g.fillStyle='#efe6d0';g.fillRect(362,38,300,248);
+  g.strokeStyle='#8a6f45';g.lineWidth=6;g.strokeRect(362,38,300,248);
+  g.fillStyle='#3d3428';g.font='700 64px Georgia,serif';g.textAlign='center';
+  g.fillText('76 –',512,112);
+  g.font='30px "Noto Serif TC",serif';g.fillStyle='#5a4c38';
+  if(rosterChoice==='fallen'){g.fillText('沒能走上來的人',512,168);g.fillText('與我們，同行',512,214);g.fillText('—— 第一頁',512,262);}
+  else if(rosterChoice==='living'){g.fillText('現役攻略組',512,168);g.fillText('這一頁，重新開始',512,214);g.fillText('—— 第一頁',512,262);}
+  else if(rosterChoice==='blank'){g.fillText('（留白）',512,190);g.fillText('等名字齊了再寫',512,238);}
+  else{g.fillText('未 完 名 冊',512,180);g.fillStyle='#8a7a5c';g.font='24px "Noto Serif TC",serif';g.fillText('第一頁，還是空白的',512,228);}
+  rosterTex.needsUpdate=true;
+}
+drawRoster();
+{
+  const wall=new THREE.Mesh(new THREE.BoxGeometry(34,10,2.4),
+    [M.stoneDark,M.stoneDark,M.stone,M.stoneDark,
+     new THREE.MeshStandardMaterial({map:rosterTex,roughness:.9}),M.stoneDark]);
+  wall.position.set(0,5,96);wall.castShadow=true;wall.receiveShadow=true;scene.add(wall);
+  box(36,1.4,4,M.stoneDark,0,10.6,96);
+  const lampLight=new THREE.PointLight(0xffa63d,60,42,1.8);lampLight.position.set(9,3.4,101);scene.add(lampLight);
+  cyl(.16,.16,3.2,M.steelDark,9,1.6,101,8);
+  const bulb=new THREE.Mesh(new THREE.SphereGeometry(.55,14,12),M.lamp);bulb.position.set(9,3.5,101);scene.add(bulb);
+  const s=textSprite('未完名冊牆',{scale:.95});s.position.set(0,14.6,96);scene.add(s);
+  colliders.push({x:-10,z:96,r:4},{x:0,z:96,r:4},{x:10,z:96,r:4});
+}
+
+/* 弧鐘塔 */
+const bellPlates=[];
+{
+  const g=new THREE.Group();g.position.set(-34,0,120);scene.add(g);
+  for(const[dx,dz]of[[-4,-4],[4,-4],[-4,4],[4,4]]){
+    const leg=cyl(.5,.7,30,M.steel,dx*.72,15,dz*.72,8,g);
+    leg.rotation.z=-dx*.028;leg.rotation.x=dz*.028;
+  }
+  box(11,1.2,11,M.steelDark,0,30,0,0,g);
+  const finTop=box(1.2,17,7,M.fin,0,39,0,0,g);finTop.rotation.z=.16;
+  for(let i=0;i<4;i++){
+    const pivot=new THREE.Group();pivot.position.set(-4.5+i*3,29.4,0);g.add(pivot);
+    const plate=box(2.1,6.5-i*.7,.35,M.brass,0,-3.4,0,0,pivot);
+    bellPlates.push(pivot);
+  }
+  const s=textSprite('弧鐘塔',{scale:.8});s.position.set(0,35,0);g.add(s);
+  colliders.push({x:-34,z:120,r:5.5});
+}
+
+/* ============ 雲緣草甸 ============ */
+let grassMat;
+{
+  const blade=new THREE.ConeGeometry(.32,3.4,5);blade.translate(0,1.7,0);
+  grassMat=new THREE.MeshStandardMaterial({color:0x6fae94,roughness:.85,emissive:0x14424e,emissiveIntensity:.35});
+  grassMat.onBeforeCompile=sh=>{
+    sh.uniforms.uTime=cloudUniforms.uTime;
+    sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      `#include <begin_vertex>
+       #ifdef USE_INSTANCING
+         vec4 ip=instanceMatrix*vec4(0.,0.,0.,1.);
+         float sway=sin(uTime*2.1+ip.x*.24+ip.z*.19)*.34*position.y/3.4;
+         transformed.x+=sway;transformed.z+=sway*.4;
+       #endif`);
+  };
+  const N=6500,grass=new THREE.InstancedMesh(blade,grassMat,N);
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();
+  let placed=0,guard=0;
+  while(placed<N&&guard++<N*8){
+    const x=rr(-215,215),z=rr(-70,215);
+    if(Math.hypot(x,z)>R_FLOOR-12)continue;
+    if(z>100&&Math.abs(x)<100)continue;                 // 避開主城
+    if(x>55&&z<-25)continue;                            // 避開鰭片林
+    const d=Math.hypot(x,z-60);if(d>185&&rnd()<.75)continue;
+    e.set(rr(-.16,.16),rnd()*Math.PI,rr(-.16,.16));q.setFromEuler(e);
+    const s=rr(.7,1.7);sc.set(s,s*rr(.8,1.5),s);v.set(x,0,z);
+    m4.compose(v,q,sc);grass.setMatrixAt(placed++,m4);
+  }
+  grass.count=placed;scene.add(grass);
+}
+
+/* ============ 鰭片林 ============ */
+const finTips=[];
+{
+  const finGeo=new THREE.BoxGeometry(1,1,.16);finGeo.translate(0,.5,0);
+  const N=170,fins=new THREE.InstancedMesh(finGeo,M.fin,N);
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();
+  let placed=0,guard=0;
+  while(placed<N&&guard++<N*10){
+    const x=rr(48,228),z=rr(-205,30);
+    if(Math.hypot(x,z)>R_FLOOR-16)continue;
+    if(Math.hypot(x-178,z+118)<34)continue;            // 拾晶棚空地
+    const h=rr(15,42);
+    e.set(rr(-.2,.2),rnd()*Math.PI,rr(-.24,.24));q.setFromEuler(e);
+    sc.set(rr(6,11),h,rr(1.6,2.6));v.set(x,0,z);
+    m4.compose(v,q,sc);fins.setMatrixAt(placed,m4);
+    if(placed%3===0)finTips.push([x,h*.96,z]);
+    if(h>26)colliders.push({x,z,r:2.4});
+    placed++;
+  }
+  fins.count=placed;fins.castShadow=true;scene.add(fins);
+  // 鰭片基座＋蒼穹風晶
+  for(let i=0;i<46;i++){
+    const x=rr(58,215),z=rr(-195,15);
+    if(Math.hypot(x,z)>R_FLOOR-18)continue;
+    const c=new THREE.Mesh(new THREE.OctahedronGeometry(rr(.8,1.9)),M.crystal);
+    c.position.set(x,rr(.8,2),z);c.rotation.set(rnd()*3,rnd()*3,0);scene.add(c);
+  }
+}
+
+/* ============ 繫風營（西）／拾晶棚（東北） ============ */
+function tent(x,z,ry,mat=M.canvas){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+  const roof=new THREE.Mesh(new THREE.CylinderGeometry(.1,7.5,6,4),mat);
+  roof.position.y=5.4;roof.rotation.y=Math.PI/4;roof.castShadow=true;g.add(roof);
+  cyl(.22,.22,9,M.wood,0,4.5,0,6,g);
+  box(6.4,3.4,6.4,mat,0,1.7,0,0,g);
+  colliders.push({x,z,r:5});
+  return g;
+}
+tent(-188,38,.5);tent(-172,58,-.4);tent(-196,66,1.1);tent(-164,30,2.2);
+{ // 測弧風箏
+  const kite=box(4.6,5.6,.18,new THREE.MeshStandardMaterial({color:0xd8b87e,roughness:.8,side:THREE.DoubleSide}),-186,34,20);
+  kite.rotation.set(.4,.6,.7);kite.name='kite';
+  const lineGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-180,3,44),new THREE.Vector3(-186,32,20)]);
+  scene.add(new THREE.Line(lineGeo,new THREE.LineBasicMaterial({color:0xe8ddc4,transparent:true,opacity:.65})));
+  const s=textSprite('繫風營',{scale:.85});s.position.set(-184,15,48);scene.add(s);
+}
+tent(178,-112,.8);tent(194,-128,-.7);tent(164,-130,1.9);
+{
+  for(let i=0;i<14;i++){
+    const c=new THREE.Mesh(new THREE.OctahedronGeometry(rr(1,2.4)),M.crystal);
+    c.position.set(rr(158,202),rr(.8,2.2),rr(-142,-100));c.rotation.set(rnd()*3,rnd()*3,0);scene.add(c);
+  }
+  const s=textSprite('拾晶棚',{scale:.85});s.position.set(180,15,-120);scene.add(s);
+  box(16,5,10,M.wood,186,2.5,-104,.4);colliders.push({x:186,z:-104,r:8});
+}
+
+/* ============ 導光迷宮塔（北） ============ */
+const towerDoors=[];let towerDoorGlow;
+{
+  const g=new THREE.Group();g.position.set(30,0,-196);scene.add(g);
+  const body=cyl(17,23,86,M.stoneDark,0,43,0,18,g);
+  const band1=new THREE.Mesh(new THREE.TorusGeometry(19.5,1.1,8,40),M.steel);
+  band1.rotation.x=Math.PI/2;band1.position.y=30;g.add(band1);
+  const band2=band1.clone();band2.scale.setScalar(.88);band2.position.y=58;g.add(band2);
+  for(let i=0;i<9;i++){ // 塔身導光鰭片
+    const a=i/9*Math.PI*2;
+    const f=box(1.1,rr(20,34),6.5,M.fin,Math.cos(a)*20,rr(34,62),Math.sin(a)*20,-a,g);
+    f.rotation.z=Math.cos(a)*.22;f.rotation.x=-Math.sin(a)*.22;
+  }
+  const crown=box(1.6,30,11,M.fin,0,99,0,0,g);crown.rotation.z=.14;
+  // 塔門（朝南）
+  box(17,24,3,M.steelDark,0,12,21.5,0,g);
+  towerDoorGlow=new THREE.Mesh(new THREE.PlaneGeometry(13,21),
+    new THREE.MeshBasicMaterial({color:0xd8f7ff,transparent:true,opacity:0}));
+  towerDoorGlow.position.set(0,11,23.2);g.add(towerDoorGlow);
+  for(const side of[-1,1]){
+    const door=box(6.4,21,1.1,M.steel,side*3.25,10.5,23.4,0,g);
+    box(.7,17,.5,M.brass,side*3.25,10.5,24.1,0,g);
+    towerDoors.push({door,side,baseX:side*3.25});
+  }
+  const s=textSprite('導光迷宮塔',{scale:1});s.position.set(0,92,0);g.add(s);
+  colliders.push({x:30,z:-196,r:24});
+}
+
+/* ============ NPC ============ */
+const npcs=[];
+function npc(name,x,z,cloakColor,ry=0){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+  const cloak=new THREE.Mesh(new THREE.ConeGeometry(1.55,4.6,12),
+    new THREE.MeshStandardMaterial({color:cloakColor,roughness:.9}));
+  cloak.position.y=2.3;cloak.castShadow=true;g.add(cloak);
+  const torso=cyl(.78,.95,2.2,new THREE.MeshStandardMaterial({color:0x4a4238,roughness:.9}),0,4.4,0,10,g);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.92,18,14),
+    new THREE.MeshStandardMaterial({color:0xe8c39a,roughness:.65}));
+  head.position.y=6.35;head.castShadow=true;g.add(head);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.97,18,12,0,Math.PI*2,0,Math.PI*.52),
+    new THREE.MeshStandardMaterial({color:0x3a2e24,roughness:.95}));
+  hair.position.y=6.5;g.add(hair);
+  const s=textSprite(name,{scale:.62});s.position.y=8.6;g.add(s);
+  const rec={name,g,head,baseY:0,phase:rnd()*6};
+  npcs.push(rec);colliders.push({x,z,r:1.6});
+  return rec;
+}
+npc('伊恩・維爾',13,103,0x37505e,2.7);
+npc('瑟拉・繫風',-178,47,0x5e3a4e,.8);
+npc('葛倫・星鋼',58,146,0x5e4630,3.4);
+
+/* ============ Boss：裂穹哨兵・弧翼監察者（塔頂盤旋） ============ */
+const boss=new THREE.Group();scene.add(boss);
+const bossWings=[];
+{
+  const bodyMat=new THREE.MeshStandardMaterial({color:0x54626e,roughness:.35,metalness:.9});
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(2.6,11,6,12),bodyMat);
+  body.rotation.z=Math.PI/2;body.castShadow=true;boss.add(body);
+  const head=new THREE.Mesh(new THREE.ConeGeometry(2.1,6.5,10),bodyMat);
+  head.rotation.z=-Math.PI/2;head.position.set(9.5,.6,0);boss.add(head);
+  for(const side of[-1,1]){
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.5,10,8),
+      new THREE.MeshStandardMaterial({color:0xff5c5c,emissive:0xff2222,emissiveIntensity:3}));
+    eye.position.set(8.2,1.5,side*1.5);boss.add(eye);
+    const wing=new THREE.Group();wing.position.set(1,1.6,side*2.2);boss.add(wing);
+    for(let i=0;i<6;i++){
+      const feather=box(7.5-i*.55,.32,4.6-i*.3,M.fin,-i*1.15,0,side*(3.4+i*2.5),side*i*.1,wing);
+      feather.rotation.x=side*.1;
+    }
+    bossWings.push({wing,side});
+    const fin=box(6,.3,3.4,M.fin,-8.6,1.2,side*2.6,side*.5,boss);
+  }
+  const core=new THREE.Mesh(new THREE.OctahedronGeometry(1.7),M.crystal);
+  core.position.set(2,-2.4,0);boss.add(core);
+}
+
+/* ============ 弧流光帶 ============ */
+const BAND_ANGLE=.32;
+function makeBandMaterial(mode){
+  return new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+    uniforms:{uTime:cloudUniforms.uTime,uIntensity:{value:.25},uMode:{value:mode}},
+    vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 vUv;uniform float uTime,uIntensity,uMode;
+      void main(){
+        float along=(uMode<.5?vUv.x:vUv.y)*560.;
+        float flow=.72+.28*sin(along*.16-uTime*3.2+sin(along*.05)*2.);
+        float filaments=pow(abs(sin(along*.9+sin(along*.35+uTime*2.)*1.6)),18.)*.85;
+        float a;
+        if(uMode<.5){ // 垂直光幕：上下漸隱
+          float vert=smoothstep(0.,.20,vUv.y)*smoothstep(1.,.42,vUv.y);
+          a=(.34+filaments)*vert*flow;
+        }else{        // 地面光帶：橫向邊緣漸隱
+          float edge=sin(vUv.x*3.14159);
+          a=(edge*edge*.62+filaments*.5)*flow;
+        }
+        vec3 col=mix(vec3(.25,.72,.95),vec3(.88,.98,1.),filaments);
+        gl_FragColor=vec4(col,a*uIntensity);
+      }`
+  });
+}
+const bandMats=[makeBandMaterial(0),makeBandMaterial(1)];
+const arcBand=new THREE.Group();arcBand.rotation.y=BAND_ANGLE;scene.add(arcBand);
+{
+  const curtain=new THREE.Mesh(new THREE.PlaneGeometry(560,150),bandMats[0]);
+  curtain.rotation.y=Math.PI/2;curtain.position.y=62;arcBand.add(curtain);
+  const curtain2=curtain.clone();curtain2.position.x=16;arcBand.add(curtain2);
+  const curtain3=curtain.clone();curtain3.position.x=-16;arcBand.add(curtain3);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(52,560),bandMats[1]);
+  ground.rotation.x=-Math.PI/2;ground.position.y=.55;arcBand.add(ground);
+}
+/* 電弧火花粒子 */
+let sparkGeo,sparkPos;
+{
+  const N=420;sparkPos=new Float32Array(N*3);
+  for(let i=0;i<N;i++)sparkPos.set([rr(-24,24),rr(.5,42),rr(-270,270)],i*3);
+  sparkGeo=new THREE.BufferGeometry();
+  sparkGeo.setAttribute('position',new THREE.BufferAttribute(sparkPos,3));
+  const sparks=new THREE.Points(sparkGeo,new THREE.PointsMaterial({
+    color:0xc9f6ff,size:1.15,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));
+  arcBand.add(sparks);
+}
+
+
+/* ============ 畫面打磨：街景・燈串・粒子・劍 ============ */
+const banners=[],smokePuffs=[];
+let dustPoints,gateParticles,gateParticleData;
+{
+  /* 燈串：沿避弧主街銅柱之間 */
+  const bulbGeo=new THREE.SphereGeometry(.25,10,8);
+  const bulbMat=new THREE.MeshStandardMaterial({color:0xffe0b0,emissive:0xffb84d,emissiveIntensity:1.5});
+  const positions=[];
+  for(let x=-84;x<84;x+=21){
+    for(const z of[128,112]){
+      const a=new THREE.Vector3(x,9.6,z),b=new THREE.Vector3(x+21,9.6,z);
+      const pts=[];
+      for(let i=0;i<=16;i++){const t=i/16;
+        const pt=a.clone().lerp(b,t);pt.y-=Math.sin(t*Math.PI)*2.1;pts.push(pt);
+        if(i>0&&i<16&&i%2===0)positions.push(pt.clone());}
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({color:0x2c3841,transparent:true,opacity:.8})));
+    }
+  }
+  const bulbs=new THREE.InstancedMesh(bulbGeo,bulbMat,positions.length);
+  const m4=new THREE.Matrix4(),col=new THREE.Color();
+  positions.forEach((pt,i)=>{m4.setPosition(pt);bulbs.setMatrixAt(i,m4);
+    bulbs.setColorAt(i,col.setHSL(.09+((i*37)%10)*.012,.85,.72));});
+  scene.add(bulbs);
+
+  /* 遮陽棚（條紋帆布） */
+  const stripeCv=document.createElement('canvas');stripeCv.width=128;stripeCv.height=64;
+  const sg=stripeCv.getContext('2d');
+  for(let i=0;i<8;i++){sg.fillStyle=i%2?'#7d4a42':'#e8ddc4';sg.fillRect(i*16,0,16,64);}
+  const stripeTex=new THREE.CanvasTexture(stripeCv);stripeTex.colorSpace=THREE.SRGBColorSpace;
+  const awnMat=new THREE.MeshStandardMaterial({map:stripeTex,roughness:.9,side:THREE.DoubleSide});
+  for(const[x,z,w]of[[-58,146,26],[-24,151,20],[26,151,22],[62,146,26]]){
+    const awn=box(w,.3,7,awnMat,x,8.6,z);awn.rotation.x=.42;
+  }
+  /* 木箱・木桶・長椅 */
+  for(let i=0;i<26;i++){
+    const x=rr(-86,86),z=rnd()<.5?rr(136,144):rr(100,108);
+    if(Math.abs(x)<14&&z>130)continue;
+    if(rnd()<.55)box(rr(1.6,2.6),rr(1.6,2.6),rr(1.6,2.6),M.wood,x,1.1,z,rnd()*3);
+    else cyl(1.05,1.15,2.4,M.wood,x,1.2,z,12);
+  }
+  for(const[x,z,ry]of[[-16,104,0],[16,104,0],[-40,132,.2],[40,132,-.2]]){
+    box(7,.5,2,M.wood,x,1.5,z,ry);box(7,1.6,.4,M.wood,x,2.6,z-1,ry);
+    box(.5,1.5,1.8,M.steelDark,x-3,.75,z,ry);box(.5,1.5,1.8,M.steelDark,x+3,.75,z,ry);
+  }
+  /* 旗幟（銅柱上，隨風擺） */
+  const flagCols=[0x37505e,0x7d4a42,0xc9a35c,0x3f6b5e];
+  pillars.slice(0,18).forEach((pl,i)=>{
+    if(i%2)return;
+    const flag=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.5,6,1),
+      new THREE.MeshStandardMaterial({color:flagCols[i%4],roughness:.9,side:THREE.DoubleSide}));
+    flag.position.set(pl.x+1.45,8.4,pl.z);scene.add(flag);banners.push(flag);
+  });
+  /* 名冊牆下的蠟燭與花 */
+  for(let i=0;i<16;i++){
+    const x=rr(-13,13),z=rr(99.5,101.5);
+    cyl(.22,.26,rr(.7,1.5),new THREE.MeshStandardMaterial({color:0xf2e7cf,roughness:.6}),x,.6,z,8);
+    const flame=new THREE.Mesh(new THREE.SphereGeometry(.2,8,8),M.lamp);
+    flame.position.set(x,1.55,z);flame.scale.y=1.7;scene.add(flame);
+    if(i%3===0){const fl=new THREE.Mesh(new THREE.SphereGeometry(.42,8,8),
+      new THREE.MeshStandardMaterial({color:[0xd86a8a,0xe8e2f2,0xd8b87e][i%3],roughness:.8}));
+      fl.position.set(x+.7,.45,z+.4);scene.add(fl);}
+  }
+  /* 鍛造鋪煙囪煙 */
+  const smokeCv=document.createElement('canvas');smokeCv.width=smokeCv.height=96;
+  const smg=smokeCv.getContext('2d');
+  const sgr=smg.createRadialGradient(48,48,4,48,48,46);
+  sgr.addColorStop(0,'rgba(220,228,235,.5)');sgr.addColorStop(1,'rgba(220,228,235,0)');
+  smg.fillStyle=sgr;smg.fillRect(0,0,96,96);
+  const smokeTex=new THREE.CanvasTexture(smokeCv);
+  cyl(1.1,1.3,7,M.stoneDark,70,19,160,10);
+  for(let i=0;i<16;i++){
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,opacity:.4,depthWrite:false}));
+    sp.userData.t=i/16;scene.add(sp);smokePuffs.push(sp);
+  }
+  /* 空氣塵光粒子 */
+  const dn=550,dpos=new Float32Array(dn*3);
+  for(let i=0;i<dn;i++){const a=rnd()*Math.PI*2,R=Math.sqrt(rnd())*230;
+    dpos.set([Math.cos(a)*R,rr(.5,20),Math.sin(a)*R],i*3);}
+  const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dpos,3));
+  dustPoints=new THREE.Points(dg,new THREE.PointsMaterial({color:0xd8f2ff,size:.55,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));
+  scene.add(dustPoints);
+  /* 轉移門上升光粒 */
+  const gn=170,gpos=new Float32Array(gn*3);gateParticleData=[];
+  for(let i=0;i<gn;i++){gateParticleData.push({a:rnd()*Math.PI*2,r:rr(1,7),y:rnd()*17,v:rr(2.5,6)});
+    gpos.set([Math.cos(gateParticleData[i].a)*gateParticleData[i].r,gateParticleData[i].y,146+Math.sin(gateParticleData[i].a)*gateParticleData[i].r*.4],i*3);}
+  const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.BufferAttribute(gpos,3));
+  gateParticles=new THREE.Points(gg,new THREE.PointsMaterial({color:0xbdf1ff,size:.8,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+  scene.add(gateParticles);
+}
+/* 第一人稱劍（點擊/F 揮劍） */
+const sword=new THREE.Group();
+{
+  const bladeMat=new THREE.MeshStandardMaterial({color:0xd7e6ee,roughness:.18,metalness:.85,emissive:0x2a5a72,emissiveIntensity:.35});
+  const blade=box(.045,1.05,.11,bladeMat,0,.72,0,0,sword,false);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(.07,.24,4),bladeMat);
+  tip.position.y=1.36;tip.scale.z=.55;sword.add(tip);
+  box(.34,.07,.16,M.brass,0,.18,0,0,sword,false);
+  cyl(.045,.055,.34,new THREE.MeshStandardMaterial({color:0x3a2e24,roughness:.9}),0,0,0,8,sword);
+  const pommel=new THREE.Mesh(new THREE.OctahedronGeometry(.09),M.crystal);
+  pommel.position.y=-.22;sword.add(pommel);
+  sword.scale.setScalar(.58);sword.position.set(.5,-.48,-1.12);sword.rotation.set(.5,-.18,-.62);
+  camera.add(sword);
+}
+let swingT=1;
+function swing(){if(started&&swingT>=1){swingT=0;ringBell(880);}}
+addEventListener('keydown',e=>{if(e.code==='KeyF')swing();});
+
+/* ============ 玩家與操作 ============ */
+const player={pos:new THREE.Vector3(10,0,140),yaw:.1,pitch:-.04,vy:0,grounded:true,bob:0};
+const keys={};let started=false;
+addEventListener('keydown',e=>{keys[e.code]=true;
+  if(e.code==='Space'){e.preventDefault();jump();}
+  if(e.code==='KeyE')interact();
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+function jump(){if(player.grounded&&started){player.vy=11;player.grounded=false;}}
+let dragging=false,lastPX=0,lastPY=0;
+let downX=0,downY=0,downT=0;
+canvas.addEventListener('pointerdown',e=>{dragging=true;lastPX=downX=e.clientX;lastPY=downY=e.clientY;downT=performance.now();canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  player.yaw-=(e.clientX-lastPX)*.0042;
+  player.pitch=THREE.MathUtils.clamp(player.pitch-(e.clientY-lastPY)*.0034,-1.15,1.25);
+  lastPX=e.clientX;lastPY=e.clientY;
+});
+addEventListener('pointerup',e=>{dragging=false;
+  if(started&&Math.hypot(e.clientX-downX,e.clientY-downY)<7&&performance.now()-downT<350)swing();});
+/* 虛擬搖桿 */
+const joyVec={x:0,y:0};
+{
+  const joy=document.getElementById('joy'),knob=document.getElementById('joyKnob');
+  let joyId=null;
+  const setKnob=(dx,dy)=>knob.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
+  joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);});
+  joy.addEventListener('pointermove',e=>{
+    if(e.pointerId!==joyId)return;
+    const r=joy.getBoundingClientRect();
+    let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+    const len=Math.hypot(dx,dy),max=42;
+    if(len>max){dx*=max/len;dy*=max/len;}
+    joyVec.x=dx/max;joyVec.y=dy/max;setKnob(dx,dy);
+  });
+  const end=e=>{if(e.pointerId===joyId){joyId=null;joyVec.x=joyVec.y=0;setKnob(0,0);}};
+  joy.addEventListener('pointerup',end);joy.addEventListener('pointercancel',end);
+  document.getElementById('interactBtn').addEventListener('click',()=>interact());
+}
+
+/* ============ 弧流週期（90 分鐘 → Demo 90 秒） ============ */
+const PHASES=[
+  {id:'still', name:'靜弧', dur:30, desc:'光帶退至外緣，電弧稀疏。全層移動最安全，市集最熱鬧。', bandFrom:-248,bandTo:-232,intensity:.34,bell:196},
+  {id:'rising',name:'漲弧', dur:20, desc:'光帶向中央推進，風壓上升。鋼橋與棧道開始積電，導光機關逐格充能。', bandFrom:-232,bandTo:-46,intensity:.72,bell:262},
+  {id:'full',  name:'滿弧', dur:15, desc:'光帶橫貫中央——導光迷宮塔的門，現在開著。裸露金屬持續積電。', bandFrom:-46,bandTo:44,intensity:1.25,bell:392},
+  {id:'ebbing',name:'退弧', dur:25, desc:'光帶緩退、餘電消散。蒼穹風晶在鰭片根部凝結，採集效率最高。', bandFrom:44,bandTo:244,intensity:.5,bell:147},
+];
+let phaseIdx=0,phaseT=0,bandX=PHASES[0].bandFrom;
+const phaseBtns=[...document.querySelectorAll('#phaseBtns button')];
+function setPhase(i,announce=true){
+  phaseIdx=i;phaseT=0;
+  const p=PHASES[i];
+  document.getElementById('phaseName').textContent=p.name;
+  document.getElementById('phaseDesc').textContent=p.desc;
+  phaseBtns.forEach((b,j)=>b.classList.toggle('active',j===i));
+  bellPlates.forEach((pl,j)=>pl.userData.swing=(j===i)?1:.25);
+  if(announce&&started){showBanner(p.name,p.id==='full'?'導光迷宮塔的門開了':p.desc);ringBell(p.bell);}
+  updateObjective();
+}
+phaseBtns.forEach(b=>b.addEventListener('click',()=>setPhase(+b.dataset.phase)));
+
+/* ============ 音效（WebAudio 合成，無外部檔案） ============ */
+let audioCtx=null,muted=false;
+function initAudio(){
+  if(audioCtx)return;
+  try{
+    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    const len=audioCtx.sampleRate*2,buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate);
+    const d=buf.getChannelData(0);let last=0;
+    for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.2;}
+    const src=audioCtx.createBufferSource();src.buffer=buf;src.loop=true;
+    const filt=audioCtx.createBiquadFilter();filt.type='bandpass';filt.frequency.value=520;filt.Q.value=.6;
+    const gain=audioCtx.createGain();gain.gain.value=.05;
+    src.connect(filt).connect(gain).connect(audioCtx.destination);src.start();
+    const lfo=audioCtx.createOscillator();lfo.frequency.value=.07;
+    const lfoGain=audioCtx.createGain();lfoGain.gain.value=210;
+    lfo.connect(lfoGain).connect(filt.frequency);lfo.start();
+  }catch(e){audioCtx=null;}
+}
+function ringBell(freq){
+  if(!audioCtx||muted)return;
+  const t=audioCtx.currentTime;
+  for(const[mult,amp]of[[1,.16],[2.76,.07],[5.4,.03]]){
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type='sine';o.frequency.value=freq*mult;
+    g.gain.setValueAtTime(amp,t);g.gain.exponentialRampToValueAtTime(.0001,t+2.6);
+    o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+2.7);
+  }
+}
+document.getElementById('muteBtn').addEventListener('click',e=>{
+  muted=!muted;e.target.textContent='音效：'+(muted?'關':'開');
+  if(audioCtx)muted?audioCtx.suspend():audioCtx.resume();
+});
+
+/* ============ 劇情・對話・互動 ============ */
+const flags={talkedIan:false,roster:null,enteredGate:false};
+let dlgQueue=[],dlgOpen=false;
+function say(name,lines,onDone){
+  dlgQueue=lines.map(text=>({name,text}));dlgQueue.onDone=onDone;dlgOpen=true;
+  document.getElementById('dialogue').style.display='block';nextLine(true);
+}
+function nextLine(first=false){
+  if(!dlgOpen)return;
+  if(!first)dlgQueue.shift();
+  if(!dlgQueue.length){
+    dlgOpen=false;document.getElementById('dialogue').style.display='none';
+    const cb=dlgQueue.onDone;if(cb)cb();updateObjective();return;
+  }
+  document.getElementById('dlgName').textContent=dlgQueue[0].name;
+  document.getElementById('dlgText').textContent=dlgQueue[0].text;
+}
+document.getElementById('dialogue').addEventListener('click',()=>nextLine());
+function showBanner(big,small){
+  const b=document.getElementById('banner');
+  document.getElementById('bannerBig').textContent=big;
+  document.getElementById('bannerSmall').textContent=small||'';
+  b.style.display='block';
+  b.animate([{opacity:0,transform:'translateX(-50%) translateY(14px)'},
+             {opacity:1,transform:'translateX(-50%) translateY(0)',offset:.18},
+             {opacity:1,offset:.78},{opacity:0}],{duration:3400,easing:'ease-out'})
+   .onfinish=()=>b.style.display='none';
+}
+function updateObjective(){
+  const el=document.getElementById('objectiveText');
+  if(flags.enteredGate)el.textContent='《未完名冊的第一頁》完成——76 層的門，開了。名冊上的人，一個都沒少。自由探索吧。';
+  else if(!flags.talkedIan)el.textContent='《未完名冊的第一頁》——先去廣場北側的名冊牆前，找測弧員伊恩・維爾。';
+  else if(!flags.roster)el.textContent='《未完名冊的第一頁》——在未完名冊牆前，決定第一頁要寫下誰的名字。';
+  else if(PHASES[phaseIdx].id==='full')el.textContent='滿弧窗口開啟中！沿銅柱連線往北，穿過鰭片林，抵達導光迷宮塔的門。';
+  else el.textContent='名冊已寫。等滿弧時段（可用右下按鈕跳轉），導光迷宮塔的門只在那 15 秒開啟。';
+}
+const modal=document.getElementById('modal');
+document.querySelectorAll('.choice').forEach(btn=>btn.addEventListener('click',()=>{
+  rosterChoice=btn.dataset.choice;flags.roster=rosterChoice;drawRoster();
+  modal.style.display='none';
+  const lines={
+    fallen:['……好。','把沒能走上來的人寫在第一頁，代表我們不是重新開始，是接著走。','瑟拉那邊我打過招呼了，她的窗口情報對你們永久降價一成。她說——帶著死人往上走的人，不會賴帳。'],
+    living:['只寫生者。……也好。','那就別回頭。門開的時候，跑快一點——你們這一頁的人，一個都不准少。'],
+    blank:['留白啊。','也行。等打完 77 層再寫，名字比較齊。牆和燈我會看著，隨時回來補。'],
+  }[rosterChoice];
+  say('伊恩・維爾',lines,()=>showBanner('名冊第一頁','flag_f076_roster_'+rosterChoice+' 已寫入'));
+}));
+const INTERACTS=[
+  {x:0,z:102,r:13,label:'未完名冊牆',action(){
+    if(flags.roster)say('未完名冊牆',['名冊第一頁已經寫下。牆下的油燈還亮著——任何路過的人，都可以再添一行。']);
+    else modal.style.display='flex';
+  }},
+  {x:13,z:103,r:11,label:'伊恩・維爾（測弧員）',action(){
+    if(!flags.talkedIan){flags.talkedIan=true;
+      say('伊恩・維爾',[
+        '新面孔。先說好，我左手小指沒知覺了——它先麻，代表光帶比時刻表早到。比任何儀器都準。',
+        '這層的規矩只有一條：讀弧流。靜弧走路、漲弧趕路、滿弧搶門、退弧撿晶。銅柱連線是安全路，離開連線，靜電和狼一起來。',
+        '牆上那本名冊，攻略組抵達第一晚就釘上去了。第一頁寫誰，你們自己決定。寫完，等滿弧——塔門只認光，不認名字。',
+      ]);
+    }else say('伊恩・維爾',['時刻表只賣當週期，過期作廢。……開玩笑的，你們免費。滿弧前三分鐘我會敲鐘，聽到最高的那片鋼響，就往北跑。']);
+  }},
+  {x:-178,z:47,r:11,label:'瑟拉・繫風（情報商）',action(){
+    say('瑟拉・繫風',[
+      '情報的價值，等於你少挨的電。伊恩的時刻表精確但貴，我的民間估計便宜一半、誤差大一倍——趕時間的人都買我的。',
+      '免費送你一條：滿弧時站在外緣棧道上喊的話，會被弧流帶得很遠。信不信隨你，反正買的人很多。',
+    ]);
+  }},
+  {x:58,z:146,r:11,label:'葛倫・星鋼（鍛造師）',action(){
+    say('葛倫・星鋼',[
+      '我只在退弧時段淬火。滿弧時淬的刃，刃口會記住電的脾氣——沒人驗證過，但我的刀確實不電人。',
+      '雲海高壓星鐵加蒼穹風晶，能打雲穹鈦鋼。素材去鰭片林撿，退弧時撿，別在滿弧時逞強。',
+    ]);
+  }},
+  {x:-34,z:120,r:13,label:'弧鐘塔・弧流時刻表',action(){
+    const p=PHASES[phaseIdx];
+    say('弧流時刻表',[`現在是${p.name}。${p.desc}`,`本週期還剩約 ${Math.ceil(p.dur-phaseT)} 秒（Demo 加速換算）。時刻表只賣當週期，過期作廢。`]);
+  }},
+  {x:30,z:-168,r:16,label:'導光迷宮塔・塔門',action(){
+    if(PHASES[phaseIdx].id!=='full'){
+      say('導光迷宮塔',['兩扇鋼門以配重與電磁鎖扣固定，紋絲不動。門不認鑰匙，只認光——等滿弧，光帶橫貫塔身的那 15 秒。']);
+    }else if(!flags.roster){
+      say('導光迷宮塔',['門開了。但出發名單還是空白的——先回迎光驛，在名冊牆前決定第一頁寫誰。']);
+    }else if(!flags.enteredGate){
+      flags.enteredGate=true;
+      showBanner('塔門開啟','裂穹哨兵・弧翼監察者在塔頂等著');
+      say('伊恩・維爾（遠方）',['76 層的門，開了。名冊上的人，一個都沒少。——去吧，上面見。']);
+    }
+  }},
+];
+let nearInteract=null;
+function interact(){
+  if(!started)return;
+  if(dlgOpen){nextLine();return;}
+  if(modal.style.display==='flex')return;
+  if(nearInteract)nearInteract.action();
+}
+
+/* ============ 積電機制 ============ */
+let charge=0,chargeTimer=0;
+const diaEls=[...document.querySelectorAll('.dia')];
+function updateChargeUI(){
+  diaEls.forEach((d,i)=>{
+    d.className='dia'+(i<charge?(charge>=5?' danger':' on'):'');
+  });
+  document.getElementById('chargeFx').style.opacity=charge>=3?String(.35+(charge-3)*.3):'0';
+  document.getElementById('chargeHint').textContent=
+    charge>=5?'積電滿載！快回銅柱洩電':charge>=3?'三層了——攻略紀律線，退回銅柱':'銅柱旁可洩電';
+}
+
+/* ============ 主迴圈 ============ */
+const clock=new THREE.Clock();
+let elapsed=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.05);elapsed+=dt;
+  cloudUniforms.uTime.value=elapsed;
+
+  /* 弧流推進 */
+  if(started){
+    phaseT+=dt;
+    const p=PHASES[phaseIdx];
+    if(phaseT>=p.dur)setPhase((phaseIdx+1)%4);
+    const prog=THREE.MathUtils.clamp(phaseT/p.dur,0,1);
+    const ease=prog*prog*(3-2*prog);
+    bandX=THREE.MathUtils.lerp(p.bandFrom,p.bandTo,ease);
+    document.getElementById('phaseBar').style.width=(prog*100)+'%';
+    document.getElementById('phaseLeft').textContent='剩 '+Math.ceil(p.dur-phaseT)+' 秒';
+  }
+  const p=PHASES[phaseIdx];
+  arcBand.position.x=bandX*Math.cos(BAND_ANGLE);
+  arcBand.position.z=-bandX*Math.sin(BAND_ANGLE);
+  const flicker=.9+.1*Math.sin(elapsed*23)+.06*Math.sin(elapsed*57);
+  for(const m of bandMats)m.uniforms.uIntensity.value=p.intensity*.42*flicker*(started?1:.55);
+  arcLight.position.set(arcBand.position.x,55,arcBand.position.z);
+  arcLight.intensity=p.intensity*1500*flicker;
+  sun.intensity=1.62+p.intensity*.38;
+  hemi.intensity=.85+p.intensity*.3;
+  M.fin.emissiveIntensity=.3+p.intensity*.85;
+  M.crystal.emissiveIntensity=PHASES[phaseIdx].id==='ebbing'?2.6:1.4;
+  gateGlow.material.opacity=.55+.3*Math.sin(elapsed*2.4);
+  gateGlow.rotation.z=elapsed*.25;
+
+  /* 時段色調：霧/天光/太陽隨弧流漸變 */
+  {
+    const grade={
+      still:{fog:0xa8c8d8,sun:0xf2ead8,hemi:.9,bloom:.2},
+      rising:{fog:0x9fd2e4,sun:0xe8f4ff,hemi:1.0,bloom:.3},
+      full:{fog:0x8fd8ee,sun:0xd8f6ff,hemi:1.12,bloom:.45},
+      ebbing:{fog:0xc4b49a,sun:0xffd9a8,hemi:.82,bloom:.28},
+    }[p.id];
+    scene.fog.color.lerp(new THREE.Color(grade.fog),dt*.8);
+    sun.color.lerp(new THREE.Color(grade.sun),dt*.8);
+    bloom.strength=THREE.MathUtils.lerp(bloom.strength,grade.bloom,dt*.8);
+  }
+  /* 塔門只在滿弧開啟 */
+  const doorTarget=PHASES[phaseIdx].id==='full'?1:0;
+  for(const d of towerDoors){
+    d.door.position.x=THREE.MathUtils.lerp(d.door.position.x,d.baseX+d.side*doorTarget*5.6,dt*1.6);
+  }
+  towerDoorGlow.material.opacity=THREE.MathUtils.lerp(towerDoorGlow.material.opacity,doorTarget*.85,dt*1.6);
+
+  /* 弧鐘鋼片擺動 */
+  bellPlates.forEach((pl,i)=>{
+    const amp=(pl.userData.swing||0)*.16;
+    pl.rotation.x=Math.sin(elapsed*(2.2+i*.5)+i)*amp;
+    pl.userData.swing=Math.max(.12,(pl.userData.swing||0)-dt*.08);
+  });
+
+  /* 銅柱燈：靠近洩電時亮起 */
+  let nearPillar=false;
+  for(const pl of pillars){
+    const d=Math.hypot(player.pos.x-pl.x,player.pos.z-pl.z);
+    const near=d<9;if(near)nearPillar=true;
+    pl.tip.material.emissiveIntensity=near?4.2:2.2+Math.sin(elapsed*3+pl.x)*.5;
+    pl.ring.material.opacity=near?.95:.4;
+    const s=near?1.25:1;pl.ring.scale.set(s,s,1);
+  }
+
+  /* 積電判定：玩家在光帶內（旋轉座標）且不在銅柱旁 */
+  const localX=player.pos.x*Math.cos(BAND_ANGLE)-player.pos.z*Math.sin(BAND_ANGLE);
+  const inBand=Math.abs(localX-bandX)<25;
+  chargeTimer+=dt;
+  if(started&&chargeTimer>.5){
+    chargeTimer=0;
+    if(nearPillar&&charge>0){charge--;updateChargeUI();}
+    else if(inBand&&!nearPillar){
+      if(p.id==='full'&&charge<5){charge++;updateChargeUI();}
+      else if(p.id==='rising'&&charge<5&&Math.random()<.45){charge++;updateChargeUI();}
+    }
+  }
+
+  /* 移動 */
+  if(started&&modal.style.display!=='flex'){
+    const run=keys.ShiftLeft||keys.ShiftRight;
+    let speed=run?25:14;
+    if(charge>=5)speed*=.62;
+    let ix=0,iz=0;
+    if(keys.KeyW||keys.ArrowUp)iz-=1;
+    if(keys.KeyS||keys.ArrowDown)iz+=1;
+    if(keys.KeyA||keys.ArrowLeft)ix-=1;
+    if(keys.KeyD||keys.ArrowRight)ix+=1;
+    ix+=joyVec.x;iz+=joyVec.y;
+    const len=Math.hypot(ix,iz);
+    if(len>.08){
+      ix/=Math.max(1,len);iz/=Math.max(1,len);
+      const sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
+      player.pos.x+=(ix*cos+iz*sin)*speed*dt;
+      player.pos.z+=(iz*cos-ix*sin)*speed*dt;
+      player.bob+=dt*speed*.55;
+    }
+    /* 碰撞與邊界 */
+    for(const c of colliders){
+      const dx=player.pos.x-c.x,dz=player.pos.z-c.z,d=Math.hypot(dx,dz);
+      if(d<c.r&&d>.001){player.pos.x=c.x+dx/d*c.r;player.pos.z=c.z+dz/d*c.r;}
+    }
+    const dc=Math.hypot(player.pos.x,player.pos.z);
+    if(dc>R_FLOOR-7){player.pos.x*=(R_FLOOR-7)/dc;player.pos.z*=(R_FLOOR-7)/dc;}
+    /* 跳躍 */
+    if(!player.grounded){
+      player.pos.y+=player.vy*dt;player.vy-=30*dt;
+      if(player.pos.y<=0){player.pos.y=0;player.grounded=true;}
+    }
+  }
+  const shake=charge>=5?Math.sin(elapsed*46)*.045:0;
+  camera.position.set(player.pos.x,6.3+player.pos.y+Math.sin(player.bob)*.16+shake,player.pos.z);
+  camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
+
+  /* 互動提示 */
+  nearInteract=null;
+  if(started&&!dlgOpen){
+    for(const it of INTERACTS){
+      if(Math.hypot(player.pos.x-it.x,player.pos.z-it.z)<it.r){nearInteract=it;break;}
+    }
+  }
+  const prompt=document.getElementById('prompt');
+  if(nearInteract){prompt.style.display='block';prompt.textContent='E — '+nearInteract.label;}
+  else prompt.style.display='none';
+
+  /* 打磨動畫：旗幟/煙/塵光/門光粒/劍 */
+  banners.forEach((f,i)=>{f.rotation.y=Math.sin(elapsed*2.2+i*1.7)*.42-.2;
+    f.rotation.z=Math.sin(elapsed*3.1+i)*.1;});
+  for(const sp of smokePuffs){
+    sp.userData.t=(sp.userData.t+dt*.055)%1;const t=sp.userData.t;
+    sp.position.set(70+t*16,23+t*26,160-t*4);
+    const s=5+t*17;sp.scale.set(s,s,1);sp.material.opacity=.42*(1-t);
+  }
+  dustPoints.rotation.y=elapsed*.008;
+  dustPoints.position.y=Math.sin(elapsed*.4)*.8;
+  {
+    const arr=gateParticles.geometry.attributes.position.array;
+    gateParticleData.forEach((pt,i)=>{
+      pt.y+=pt.v*dt;if(pt.y>17.5)pt.y=0;
+      arr[i*3]=Math.cos(pt.a+elapsed*.7)*pt.r;
+      arr[i*3+1]=pt.y;
+      arr[i*3+2]=146+Math.sin(pt.a+elapsed*.7)*pt.r*.4;
+    });
+    gateParticles.geometry.attributes.position.needsUpdate=true;
+  }
+  if(swingT<1){
+    swingT=Math.min(1,swingT+dt*2.6);
+    const s=Math.sin(swingT*Math.PI);
+    sword.rotation.set(.5-s*1.9,-.18-s*.5,-.62+s*1.5);
+    sword.position.set(.5-s*.3,-.48+s*.26,-1.12-s*.2);
+  }else{
+    sword.rotation.set(.5+Math.sin(elapsed*1.7)*.03,-.18,-.62+Math.sin(player.bob)*.035);
+    sword.position.y=-.48+Math.sin(player.bob)*.02;
+  }
+  /* NPC 待機・Boss 盤旋・雲團漂移 */
+  for(const n of npcs){
+    n.g.position.y=Math.sin(elapsed*1.6+n.phase)*.07;
+    n.head.rotation.y=Math.sin(elapsed*.5+n.phase)*.4;
+  }
+  const ba=elapsed*.14;
+  boss.position.set(30+Math.cos(ba)*78,104+Math.sin(elapsed*.7)*5,-196+Math.sin(ba)*78);
+  boss.rotation.y=-ba-Math.PI/2+Math.PI;
+  boss.rotation.z=.22;
+  for(const w of bossWings)w.wing.rotation.x=w.side*Math.sin(elapsed*2.6)*.38;
+  for(const sp of puffs){
+    sp.position.x+=sp.userData.v*dt;
+    if(sp.position.x>760)sp.position.x=-760;
+  }
+  const kite=scene.getObjectByName('kite');
+  if(kite){kite.rotation.z=.7+Math.sin(elapsed*1.3)*.22;kite.position.y=34+Math.sin(elapsed*.9)*2.2;}
+
+  composer.render();
+}
+function resize(){
+  renderer.setSize(innerWidth,innerHeight);
+  composer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=camera.aspect<1?80:66; // 直式螢幕拉寬視野
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize);resize();
+setPhase(0,false);updateChargeUI();updateObjective();
+animate();
+
+
+/* URL 參數：?autostart=1&phase=2&view=tower（分享/測試用） */
+{
+  const q=new URLSearchParams(location.search);
+  const views={
+    town:[10,140,.1,-.04],roster:[0,116,0,.02],tower:[30,-104,0,.16],
+    fin:[96,-52,.7,-.02],camp:[-150,66,1.15,0],sheds:[150,-96,-.7,0],
+    gate:[0,158,0,.05],aerial:[0,235,0,-.62,130],
+  };
+  if(views[q.get('view')]){const[x,z,yaw,pitch,y=0]=views[q.get('view')];
+    player.pos.x=x;player.pos.z=z;player.pos.y=y;player.yaw=yaw;player.pitch=pitch;}
+  if(q.get('phase')!==null)setPhase(Math.min(3,Math.max(0,+q.get('phase')||0)),false);
+  if(q.get('autostart'))setTimeout(()=>document.getElementById('startBtn').click(),60);
+}
+
+document.getElementById('startBtn').addEventListener('click',()=>{
+  started=true;initAudio();
+  document.getElementById('start').classList.add('gone');
+  showBanner('第 76 層','弧光之層 — 門只認光，不認名字');
+  ringBell(PHASES[phaseIdx].bell);
+});
+</script>
+</body>
+</html>
