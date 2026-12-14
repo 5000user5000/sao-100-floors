@@ -344,10 +344,12 @@ const GROUND_REGIONS = {
   frostR: [260.0, 900.0],
 };
 
-// 共用時間與日暮狀態（AV-1：供 makeSurfaceMat 与 cloudUniforms 同步使用，避免 TDZ）
+// 共用時間與日暮狀態（AV-1/BA-1：供 makeSurfaceMat 與 cloudUniforms 同步使用，避免 TDZ）
 let duskT = 0.0;
+let isDayMode = true;
 const moodUniforms = createAincradMoodUniforms();
 const tdSharedTime = { value: 0.0 };
+const tdSharedIsDay = { value: 1.0 };
 
 // 像素尺寸換算：像素寬(m) = 2 * d * tan(39.66°) / 1600 ≈ 0.00104 * d；圖案週期 < 2 px 淡出
 // 統一表面 shader（TD-1c）：一個共用 shader，靠 uniform 切換 M1～M7 模式
@@ -524,7 +526,7 @@ function makeSurfaceMat(opts) {
     uTdWinPost: { value: 1.0 },
     uDusk: moodUniforms.uDusk,
     uTime: tdSharedTime,
-    uIsDay: cloudUniforms.uIsDay,
+    uIsDay: tdSharedIsDay,
   };
   allSurfaceMats.push(mat);
   mat.userData.tdParams = {
@@ -1203,7 +1205,9 @@ function makeSurfaceMat(opts) {
         if (camDistN < 30.0 && snow > 0.01 && snow < 0.99) {
           vec2 gS = vec2(dFdx(snow), dFdy(snow));
           vec3 vp = -vViewPosition;
-          vec3 bumpN = normalize(normal - 0.35 * (gS.x * normalize(dFdx(vp)) + gS.y * normalize(dFdy(vp))) / max(length(fwidth(vp)), 1e-3) * 0.02);
+          vec3 dxVp = dFdx(vp) / max(length(dFdx(vp)), 1e-5);
+          vec3 dyVp = dFdy(vp) / max(length(dFdy(vp)), 1e-5);
+          vec3 bumpN = normalize(normal - 0.35 * (gS.x * dxVp + gS.y * dyVp) / max(length(fwidth(vp)), 1e-3) * 0.02);
           normal = normalize(mix(normal, bumpN, snow * (1.0 - snow) * 4.0));
         }
         if (uGearLouvers > 0.5 && abs(vTriNorm.y) < 0.3) {
@@ -1802,7 +1806,7 @@ function buildCloud3DNoiseTexture(size = 64) {
 const cloudNoise3D = buildCloud3DNoiseTexture(64);
 const cloudUniforms = {
   uTime: tdSharedTime,
-  uIsDay: { value: 1.0 },
+  uIsDay: tdSharedIsDay,
   uCloudOffset: { value: new THREE.Vector2(0.0, 0.0) },
   uWindDir: { value: new THREE.Vector2(0.92, 0.38) },
   uSunDir: { value: sunLight.position.clone().normalize() },
@@ -1994,7 +1998,8 @@ const cloudRayMat = new THREE.ShaderMaterial({
       vec4 sc = uShadowMatrix * vec4(wp, 1.0);
       vec3 p = sc.xyz / sc.w;
       if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
-      float dMap = texture(uShadowMap, p.xy).r;
+      const vec4 UnpackFactors4 = vec4(1.0 / (256.0 * 256.0 * 256.0), 1.0 / (256.0 * 256.0), 1.0 / 256.0, 1.0);
+      float dMap = dot(texture(uShadowMap, p.xy), UnpackFactors4);
       return (p.z - 0.0025 <= dMap) ? 1.0 : 0.0;
     }
 
@@ -2044,39 +2049,37 @@ const cloudRayMat = new THREE.ShaderMaterial({
         sceneMaxT = viewZ / max(0.001, -rayView.z);
       }
 
-      if (abs(rayDir.y) < 0.0005) {
-        fragColor = vec4(0.0);
-        return;
-      }
-      float tTop = (-150.0 - uCamPos.y) / rayDir.y;
-      float tBot = (-400.0 - uCamPos.y) / rayDir.y;
-      float tMin = max(0.0, min(tTop, tBot));
-      float tMax = min(sceneMaxT, min(14000.0, max(tTop, tBot)));
       float jitter = ign(gl_FragCoord.xy + fract(uFrame * 0.6180339) * 64.0);
       float cosTheta = dot(rayDir, uSunDir);
 
       vec3 accum = vec3(0.0);
       float trans = 1.0;
-      if (tMax > tMin) {
-        float stepLen = (tMax - tMin) / float(uSteps);
-        float t = tMin + jitter * stepLen;
-        float phase = mix(hgPhase(cosTheta, 0.65), hgPhase(cosTheta, -0.25), 0.35);
-        vec3 sunCol = mix(vec3(0.22, 0.28, 0.42) * 3.0, vec3(1.0, 0.94, 0.84), uIsDay);
-        vec3 ambCol = mix(vec3(0.10, 0.12, 0.16), vec3(0.42, 0.54, 0.72), uIsDay);
+      if (abs(rayDir.y) >= 0.0005) {
+        float tTop = (-150.0 - uCamPos.y) / rayDir.y;
+        float tBot = (-400.0 - uCamPos.y) / rayDir.y;
+        float tMin = max(0.0, min(tTop, tBot));
+        float tMax = min(sceneMaxT, min(14000.0, max(tTop, tBot)));
+        if (tMax > tMin) {
+          float stepLen = (tMax - tMin) / float(uSteps);
+          float t = tMin + jitter * stepLen;
+          float phase = mix(hgPhase(cosTheta, 0.65), hgPhase(cosTheta, -0.25), 0.35);
+          vec3 sunCol = mix(vec3(0.22, 0.28, 0.42) * 3.0, vec3(1.0, 0.94, 0.84), uIsDay);
+          vec3 ambCol = mix(vec3(0.10, 0.12, 0.16), vec3(0.42, 0.54, 0.72), uIsDay);
 
-        for (int i = 0; i < 64; i++) {
-          if (i >= uSteps || trans < 0.02) break;
-          vec3 p = uCamPos + rayDir * t;
-          float dens = sampleCloudDensity(p);
-          if (dens > 0.003) {
-            float lightT = marchLight(p);
-            float powder = 1.0 - exp(-dens * 2.2);
-            vec3 sampleCol = ambCol + sunCol * lightT * (0.45 + 1.35 * phase) * (0.55 + 0.45 * powder);
-            float alpha = 1.0 - exp(-dens * stepLen * 0.022);
-            accum += trans * sampleCol * alpha;
-            trans *= (1.0 - alpha);
+          for (int i = 0; i < 64; i++) {
+            if (i >= uSteps || trans < 0.02) break;
+            vec3 p = uCamPos + rayDir * t;
+            float dens = sampleCloudDensity(p);
+            if (dens > 0.003) {
+              float lightT = marchLight(p);
+              float powder = 1.0 - exp(-dens * 2.2);
+              vec3 sampleCol = ambCol + sunCol * lightT * (0.45 + 1.35 * phase) * (0.55 + 0.45 * powder);
+              float alpha = 1.0 - exp(-dens * stepLen * 0.022);
+              accum += trans * sampleCol * alpha;
+              trans *= (1.0 - alpha);
+            }
+            t += stepLen;
           }
-          t += stepLen;
         }
       }
 
@@ -5167,7 +5170,6 @@ function showToast(msg, bg = "rgba(180,45,35,0.92)") {
 
 // ───────────────────────── YAML 數據驅動層（W-1 / W-2） ─────────────────────────
 const EYE_H = 1.7;
-let isDayMode = true;
 
 // 內建 fallback（僅在離線／無法 fetch YAML 時啟用，並於 HUD 明確標示）
 const runtime = {
