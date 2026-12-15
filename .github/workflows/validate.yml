@@ -63,5 +63,7 @@ jobs:
       - name: Install converter dependencies
         run: |
           python -m pip install --only-binary=:all: PyYAML==6.0.3
-      - name: Test the floor-001 demonstration converter (Seed audit tests skip until The Seed SDK is available here)
+      - name: The Seed copy in systems/cardinal/seed is the one UPSTREAM.json pins
+        run: python systems/cardinal/sync_seed.py --check
+      - name: Test the floor-001 demonstration converter (uses the pinned Seed copy)
         run: python systems/cardinal/test_convert_floors.py -v

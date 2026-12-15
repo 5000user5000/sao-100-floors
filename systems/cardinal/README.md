@@ -44,3 +44,12 @@
 python systems/cardinal/convert_floors.py --out /path/to/seed-pack --seed-sdk /path/to/the-seed   # 或設定 SEED_SDK
 python systems/cardinal/test_convert_floors.py                                                     # 沒有 SEED_SDK 時，稽核相關的測試會跳過
 ```
+
+## 5. The Seed 引擎副本（`seed/`）
+
+`systems/cardinal/seed/` 是 [The Seed](https://github.com/waterdolphinkiller/the-seed) Python SDK 的**唯讀副本**（不含測試），轉換器與它的測試直接用它跑 `seed audit --strict`，不必另外安裝。
+
+- 來源與版本記在 [`UPSTREAM.json`](./UPSTREAM.json)（repository、commit、每個檔案的 SHA-256）。
+- **不要直接改 `seed/` 底下的檔案**：要改請改 The Seed，再用 `python systems/cardinal/sync_seed.py --from <The Seed checkout> --commit <SHA>` 同步。CI 會用 `sync_seed.py --check` 確認副本與 `UPSTREAM.json` 逐檔一致。
+- 目前釘住的 commit 在 The Seed 合併前位於作者的 fork；上游合併後會再同步一次，改釘上游的 commit。
+
