@@ -502,8 +502,9 @@ export function eclipseCircumstances(e, observer = OBSERVER) {
 /**
  * The tower's pole star. Its NAME is shared tower-wide: no floor renames it or puts it into its
  * own constellation under another name (legends may mention it, by this name). Every other star
- * and constellation is named freely by each floor. The name is provisional: to be checked
- * against the original novels and agreed in RFC #305.
+ * and constellation is named freely by each floor. The name is provisional and original to
+ * this project, echoing the canon Floor 100 "Ruby Palace" (紅玉宮; fandom 〈Ruby Palace〉, citing
+ * light novel vol. 1 ch. 22, 24); to be confirmed in the RFC #305 discussion (until 2026-12-19 12:00 JST).
  */
 export const POLE_STAR = Object.freeze({
   hr: 6134,
