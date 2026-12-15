@@ -19,27 +19,34 @@
  * blocked by structure (dome.areas); the floor draws that structure itself.
  * createBlockedProxy() gives a plain placeholder for prototypes.
  *
+ * Image-based light (v0.3, the way #301 lights Floor 15 with an HDRI): the live sky is
+ * captured into a small cube map now and then, prefiltered with PMREM, and installed as
+ * scene.environment by applyLighting({ scene }), so floors get the real sky's light.
+ *
  * No magic: the dome is the system's projection; aurora and a blood moon are things the
- * projection shows. Past the rim is the real sky.
+ * projection shows. Past the rim is the real sky. Eclipses are real ones (NASA's tables).
  */
 
 import * as THREE from 'three';
 import {
   getStarCatalog, resolvePreset, skyState, skyRadiance, sunTransmittance, validatePreset,
   loadStarCatalog, skyTransformFor, raDecToVec, mul3, meteorsBetween, celestialMatrix,
+  loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack,
   GALACTIC_POLE, GALACTIC_CENTER
 } from './sky-core.js';
 
 const D2R = Math.PI / 180;
 const MAX_AREAS = 8;
 const MAX_METEORS = 24;
+const ENV_LAYER = 29;   // the sky mesh is also on this layer: the environment capture sees only the sky
 
 export const SKY_QUALITY = {
   // steps/lightSteps run only in the small sky-view LUT, so they are cheap on every tier
-  high: { steps: 20, lightSteps: 8, lut: [256, 128], octaves: 5, auroraSteps: 24, starMag: 99, weather: 9000, pixelRatioCap: 2, post: true },
-  medium: { steps: 16, lightSteps: 6, lut: [256, 128], octaves: 4, auroraSteps: 16, starMag: 99, weather: 5000, pixelRatioCap: 1.5, post: true },
-  low: { steps: 12, lightSteps: 5, lut: [192, 96], octaves: 3, auroraSteps: 10, starMag: 5.8, weather: 2500, pixelRatioCap: 1, post: false },
-  mobile: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 8, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false }
+  // envSize/envEvery: the sky's image-based light (cube face px, refresh seconds); 0 = off
+  high: { steps: 20, lightSteps: 8, lut: [256, 128], octaves: 5, auroraSteps: 24, starMag: 99, weather: 9000, pixelRatioCap: 2, post: true, envSize: 128, envEvery: 1 },
+  medium: { steps: 16, lightSteps: 6, lut: [256, 128], octaves: 4, auroraSteps: 16, starMag: 99, weather: 5000, pixelRatioCap: 1.5, post: true, envSize: 64, envEvery: 2 },
+  low: { steps: 12, lightSteps: 5, lut: [192, 96], octaves: 3, auroraSteps: 10, starMag: 5.8, weather: 2500, pixelRatioCap: 1, post: false, envSize: 32, envEvery: 4 },
+  mobile: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 8, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0 }
 };
 
 /** Pick a quality tier from the device. Floors may override. */
@@ -60,6 +67,19 @@ export function detectQuality(renderer) {
 /** Load the real star catalogue that ships with the module (call once, before or after creating skies). */
 export function loadStarData(url = new URL('./data/bsc5.bin', import.meta.url).href) {
   return loadStarCatalog(url);
+}
+
+/** Load NASA's eclipse table that ships with the module (call once; without it there are no eclipses). */
+export function loadEclipseData(url = new URL('./data/eclipses.json', import.meta.url).href) {
+  return loadEclipseTable(url);
+}
+/** Load every floor's dome height for the floor stack (call once; else a fallback height is used). */
+export function loadFloorHeightData(url = new URL('./data/dome-heights.json', import.meta.url).href) {
+  return loadFloorHeights(url);
+}
+/** All shared data at once: star catalogue, eclipse table, floor heights. */
+export function loadSkyData() {
+  return Promise.all([loadStarData(), loadEclipseData(), loadFloorHeightData()]);
 }
 
 /** Fetch a preset JSON; warns (never throws) on schema problems so a floor still loads. */
@@ -85,6 +105,15 @@ uniform vec3 uSunLightDome, uSunLightReal;   // sunlight after the atmosphere (0
 uniform vec3 uAmbDome, uAmbReal;             // sky ambient (zenith radiance)
 uniform float uNightDome, uNightReal;        // 0 day … 1 full night
 uniform float uStarFadeDome, uStarFadeReal;
+// sun and moon discs (real angular radii, rad) and eclipses (NASA tables, see sky-core.js)
+uniform float uSunRadDome, uSunRadReal, uMoonRadDome, uMoonRadReal;
+uniform float uSunVisDome, uSunVisReal;         // light the moon leaves of the sun, as shown (1 = no eclipse)
+uniform float uOccDome, uOccReal;               // 1 = a solar eclipse is on: the moon's disc hides the sun's
+uniform vec4 uShadowDome, uShadowReal;          // apparent centre of Earth's shadow; w = 1 during a lunar eclipse
+uniform vec2 uShadowRDome, uShadowRReal;        // umbra, penumbra radius (rad, apparent)
+uniform float uMoonBrightDome, uMoonBrightReal; // disc-average brightness of the (eclipsed) moon
+uniform float uEnvPass;                         // 1 while the environment map is captured
+uniform vec3 uEnvGround;
 // where the floor's projection is (areas on the plane y = uDomeH)
 uniform float uDomeH, uFeather, uAreaCount;
 uniform vec4 uAreaA[${MAX_AREAS}];   // kind (1 disk, 2 ring, 3 rect), cx, cz, target (1 projection, 0 blocked)
@@ -213,33 +242,71 @@ vec3 aurora(vec3 rd) {
   return acc / float(AURORA_STEPS) * uAurora * 0.55 * smoothstep(0.02, 0.2, rd.y);
 }
 
-vec3 sunDisc(vec3 rd, vec3 sd, vec3 light, vec3 tint, float scale, float intensity) {
-  float r = 0.0047 * scale;
+vec3 sunDisc(vec3 rd, vec3 sd, vec3 light, vec3 tint, float scale, float intensity, float rad, float vis, float occ, vec3 md, float mrad) {
+  float r = rad * scale;
   float ang = acos(clamp(dot(rd, sd), -1.0, 1.0));
   float disc = 1.0 - smoothstep(r * 0.92, r * 1.06, ang);
   float limb = sqrt(max(0.0, 1.0 - pow(ang / r, 2.0)));
-  return light * tint * intensity * (disc * (0.55 + 0.45 * limb) * 60.0 + exp(-ang / (r * 2.2)) * 1.2 + exp(-ang / 0.04) * 0.35 + exp(-ang / 0.25) * 0.06);
+  // a solar eclipse: the moon's disc hides the sun's (both at their real sizes)
+  float hide = occ > 0.5 ? 1.0 - smoothstep(mrad * scale * 0.99, mrad * scale * 1.01, acos(clamp(dot(rd, md), -1.0, 1.0))) : 0.0;
+  vec3 c = light * tint * intensity;
+  vec3 col = c * disc * (0.55 + 0.45 * limb) * 60.0 * (1.0 - hide) * (1.0 - uEnvPass);
+  col += c * vis * (exp(-ang / (r * 2.2)) * 1.2 + exp(-ang / 0.04) * 0.35 + exp(-ang / 0.25) * 0.06);
+  // totality: the corona comes out around the black disc
+  float tot = occ * (1.0 - smoothstep(0.0005, 0.012, vis));
+  if (tot > 0.0 && ang > r * 0.97) {
+    vec3 right = normalize(cross(sd, abs(sd.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+    vec3 up = cross(right, sd);
+    vec3 dv = rd - sd * dot(rd, sd);
+    float a = atan(dot(dv, up), dot(dv, right));
+    float streak = 0.5 + 0.5 * vnoise(vec2(a * 4.0 + 11.0, 2.3)) + 0.35 * pow(vnoise(vec2(a * 11.0 + 3.0, 7.1)), 3.0);
+    float x = max(ang / r, 1.0);
+    col += vec3(0.92, 0.95, 1.0) * max(light, vec3(0.25)) * tot * 1.4 * pow(1.0 / x, 3.2 + 1.6 * (1.0 - streak)) * streak * (1.0 - hide) * (1.0 - uEnvPass);
+  }
+  return col;
 }
 
-vec3 moonDisc(vec3 rd, vec3 md, vec3 sd, float illum, float night, vec3 tint, float scale, float glowK) {
-  float r = 0.0046 * scale;
+// brightness of a point on the moon d (rad) from the centre of Earth's shadow (umbra R.x, penumbra R.y)
+float lunarShadow(float d, vec2 R) {
+  if (d >= R.y) return 1.0;
+  if (d > R.x) {
+    float h = 2.0 * (d - R.x) / (R.y - R.x) - 1.0;        // share of the sun still seen from there
+    float seen = (acos(-h) + h * sqrt(max(0.0, 1.0 - h * h))) / PI;
+    return seen + 0.04 * (1.0 - seen);                       // plus the light Earth's atmosphere bends in
+  }
+  return 0.04 * (0.2 + 0.8 * (d / R.x) * (d / R.x));   // the umbra: a dim copper disc (UMBRA_BRIGHTNESS in sky-core.js)
+}
+
+vec3 moonDisc(vec3 rd, vec3 md, vec3 sd, float illum, float night, vec3 tint, float scale, float glowK, float rad, vec4 shadow, vec2 shR, float bright) {
+  float r = rad * scale;
+  if (uEnvPass > 0.5) return vec3(0.0);
   vec3 right = normalize(cross(md, abs(md.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
   vec3 up = cross(right, md);
   vec3 dv = rd - md * dot(rd, md);
   vec2 uv = vec2(dot(dv, right), dot(dv, up)) / r;
   float ang = acos(clamp(dot(rd, md), -1.0, 1.0));
   float halo = exp(-ang / (r * 3.5)) * 0.05 + exp(-ang / 0.12) * 0.012;
-  vec3 glow = tint * (0.15 + illum) * halo * glowK * (0.3 + 0.7 * night);
+  vec3 glow = tint * (0.15 + illum) * halo * glowK * (0.3 + 0.7 * night) * bright;
   if (dot(rd, md) < 0.0) return vec3(0.0);
   float d = length(uv);
   float mask = 1.0 - smoothstep(0.96, 1.04, d);
   if (mask <= 0.0) return glow;
   float z = sqrt(max(0.0, 1.0 - d * d));
   vec3 n = normalize(right * uv.x + up * uv.y - md * z);
-  float lit = smoothstep(-0.04, 0.12, dot(n, sd));
+  float lit = smoothstep(-0.04, 0.12, dot(n, sd)) * smoothstep(0.0, 0.02, illum);   // a hair-thin crescent near new moon (or in a solar eclipse) is invisible
   float maria = 0.62 + 0.38 * smoothstep(0.35, 0.65, vnoise(uv * 2.2 + 3.0) * 0.7 + vnoise(uv * 6.0) * 0.3);
   float crater = 1.0 - 0.18 * smoothstep(0.75, 0.95, vnoise(uv * 14.0));
-  return tint * maria * crater * (lit * 2.4 + 0.035) * mask * (0.45 + 0.55 * night) + glow;
+  vec3 ecl = vec3(1.0);
+  if (shadow.w > 0.5) {   // a lunar eclipse: Earth's shadow on the disc (geometry from sky-core.js)
+    vec2 so = vec2(dot(shadow.xyz - md, right), dot(shadow.xyz - md, up));
+    float d = length(uv * rad - so);
+    float b = lunarShadow(d, shR);
+    vec3 copper = mix(vec3(1.0, 0.30, 0.10), vec3(1.0), smoothstep(shR.x * 0.9, shR.x * 1.08, d));
+    copper += vec3(-0.15, 0.10, 0.22) * exp(-pow((d - shR.x * 0.985) / (shR.x * 0.04), 2.0)) * 0.6;   // faint turquoise rim
+    ecl = copper * b;
+  }
+  // earthshine lights the dark side at night; it fades toward full moon (so it never brightens an eclipse)
+  return tint * maria * crater * (lit * 2.4 * ecl * (0.45 + 0.55 * night) + 0.035 * (1.0 - illum) * night) * mask + glow;
 }
 
 vec3 nightBase(vec3 rd, vec3 md, float illum, float night) {
@@ -282,17 +349,19 @@ vec3 realSky(vec3 ro, vec3 rd) {
   vec3 col;
   if (rd.y >= 0.0) {
     vec3 r = rd;
-    col = skyLut(r, false);
-    col += nightBase(r, md, uMoonIllumReal, uNightReal);
+    col = skyLut(r, false) * max(uSunVisReal, 0.0006);   // a solar eclipse dims the sky
+    // totality: twilight colours all round the horizon (sunlight from outside the moon's shadow)
+    col += skyLut(normalize(vec3(r.x, 0.04, r.z)), false) * vec3(1.0, 0.72, 0.5) * 0.035 * uOccReal * (1.0 - smoothstep(0.0, 0.03, uSunVisReal)) * exp(-r.y * 7.0);
+    col += nightBase(r, md, uMoonIllumReal * uMoonBrightReal, uNightReal);
     col += milkyWay(r, uCelReal) * uStarFadeReal;
-    col += sunDisc(r, sd, uSunLightReal, vec3(1.0), 1.0, 1.0);
-    col += moonDisc(r, md, sd, uMoonIllumReal, uNightReal, vec3(1.0), 1.0, 1.0);
+    col += sunDisc(r, sd, uSunLightReal, vec3(1.0), 1.0, 1.0, uSunRadReal, uSunVisReal, uOccReal, md, uMoonRadReal);
+    col += moonDisc(r, md, sd, uMoonIllumReal, uNightReal, vec3(1.0), 1.0, 1.0, uMoonRadReal, uShadowReal, uShadowRReal, uMoonBrightReal);
     // shared high deck overhead (floors 1–75): thin cirrostratus
     float tD = (uDeckY - ro.y) / max(rd.y, 1e-4);
     if (uDeckY > ro.y) {
       vec2 pD = ro.xz + rd.xz * tD + uDeckOff;
       vec2 sp = pD / 6000.0 * vec2(1.0, 0.35);
-      vec4 deck = shadeClouds(fbm(sp), fbm(sp + sd.xz * 0.1), rd, sd, uSunLightReal, uAmbReal, 0.5, 0.45);
+      vec4 deck = shadeClouds(fbm(sp), fbm(sp + sd.xz * 0.1), rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 0.5, 0.45);
       deck.rgb = mix(deck.rgb, col, 0.35);
       col = mix(col, deck.rgb, deck.a * exp(-tD / 90000.0));
     }
@@ -304,13 +373,13 @@ vec3 realSky(vec3 ro, vec3 rd) {
     float tS = (uSeaY - ro.y) / rd.y;
     vec2 sp = (ro.xz + rd.xz * tS) / 9000.0 + uDeckOff / 20000.0;
     float big = fbm3(sp * 0.23 + 5.0);
-    vec4 sea = shadeTop(fbm(sp) * 0.75 + big * 0.35, fbm(sp + sd.xz * 0.06) * 0.75 + big * 0.35, rd, sd, uSunLightReal, uAmbReal, 1.8, 0.82);
+    vec4 sea = shadeTop(fbm(sp) * 0.75 + big * 0.35, fbm(sp + sd.xz * 0.06) * 0.75 + big * 0.35, rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 1.8, 0.82);
     col = mix(col, sea.rgb, sea.a * exp(-tS / 260000.0));
     // the high deck from above (floors 76+): a white sea right under the rim
     if (uDeckY < ro.y) {
       float tD = (uDeckY - ro.y) / rd.y;
       vec2 pD = (ro.xz + rd.xz * tD + uDeckOff) / 2600.0;
-      vec4 deck = shadeTop(fbm(pD), fbm(pD + sd.xz * 0.1), rd, sd, uSunLightReal, uAmbReal, 1.6, 0.84);
+      vec4 deck = shadeTop(fbm(pD), fbm(pD + sd.xz * 0.1), rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 1.6, 0.84);
       col = mix(col, deck.rgb, deck.a * exp(-tD / 140000.0));
     }
   }
@@ -322,18 +391,19 @@ vec3 realSky(vec3 ro, vec3 rd) {
 vec3 domeSky(vec3 ro, vec3 rd, vec2 q, vec2 fw) {
   vec3 sd = uSunDome, md = uMoonDome;
   vec3 r = normalize(vec3(rd.x, max(rd.y, 0.0), rd.z));
-  vec3 col = skyLut(r, true) * uExposure;
-  col += nightBase(r, md, uMoonIllumDome, uNightDome);
+  vec3 col = skyLut(r, true) * uExposure * max(uSunVisDome, 0.0006);
+  col += skyLut(normalize(vec3(r.x, 0.04, r.z)), true) * vec3(1.0, 0.72, 0.5) * 0.035 * uOccDome * (1.0 - smoothstep(0.0, 0.03, uSunVisDome)) * exp(-r.y * 7.0);
+  col += nightBase(r, md, uMoonIllumDome * uMoonBrightDome, uNightDome);
   col = mix(col, mix(uGradHor, uGradZen, pow(clamp(r.y, 0.0, 1.0), 0.45)), uGradMix);
   col += milkyWay(r, uCelDome) * uMilky * uStarFadeDome;
   col += aurora(r);
-  col += sunDisc(r, sd, uSunLightDome, uSunTint, uSunScale, uSunInt);
-  col += moonDisc(r, md, sd, uMoonIllumDome, uNightDome, uMoonTint, uMoonScale, uMoonGlow);
+  col += sunDisc(r, sd, uSunLightDome, uSunTint, uSunScale, uSunInt, uSunRadDome, uSunVisDome, uOccDome, md, uMoonRadDome);
+  col += moonDisc(r, md, sd, uMoonIllumDome, uNightDome, uMoonTint, uMoonScale, uMoonGlow, uMoonRadDome, uShadowDome, uShadowRDome, uMoonBrightDome);
   if (r.y > 0.01 && uCloudCov > 0.001) {
     vec2 p = (uCam.xz + r.xz * (uCloudAlt / r.y) + uCloudOff) / 1900.0;
-    vec4 cl = shadeClouds(fbm(p), fbm(p + sd.xz * 0.12), r, sd, uSunLightDome, uAmbDome, uCloudDen, uCloudCov);
+    vec4 cl = shadeClouds(fbm(p), fbm(p + sd.xz * 0.12), r, sd, uSunLightDome * uSunVisDome, uAmbDome, uCloudDen, uCloudCov);
     cl.rgb *= uCloudColor;
-    cl.rgb += uMoonTint * uMoonIllumDome * uNightDome * smoothstep(-0.05, 0.2, md.y) * (0.012 + 0.08 * pow(max(dot(r, md), 0.0), 6.0));
+    cl.rgb += uMoonTint * uMoonIllumDome * uMoonBrightDome * uNightDome * smoothstep(-0.05, 0.2, md.y) * (0.012 + 0.08 * pow(max(dot(r, md), 0.0), 6.0));
     col = mix(col, cl.rgb, cl.a * smoothstep(0.01, 0.1, r.y));
   }
   col = mix(col, uFogDome, uHaze * exp(-r.y * 9.0));
@@ -359,12 +429,13 @@ void main() {
   vec3 col = vec3(0.0);
   if (w < 0.999) col = realSky(ro, rd);
   if (w > 0.001) col = mix(col, domeSky(ro, rd, q, fw), w);
+  if (uEnvPass > 0.5) col = mix(col, uEnvGround, smoothstep(0.0, -0.12, rd.y));   // the floor's own ground, not the void
   gl_FragColor = vec4(max(col, 0.0), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // triangular dither: dark gradients must not band on 8-bit outputs
   vec2 dp = gl_FragCoord.xy + fract(uTime * 7.31) * 61.0;
-  gl_FragColor.rgb += (hash12(dp) + hash12(dp + 13.7) - 1.0) / 255.0;
+  gl_FragColor.rgb += (1.0 - uEnvPass) * (hash12(dp) + hash12(dp + 13.7) - 1.0) / 255.0;
 }
 `;
 
@@ -524,6 +595,44 @@ void main() {
 }
 `;
 
+// meteors: a screen-space quad along the trail — a bright core with a soft glow, fading to the tail
+const METEOR_VERT = /* glsl */ `
+attribute vec3 aOther;   // the trail's other end (direction)
+attribute vec2 aInfo;    // x: side −1/+1, y: 0 tail … 1 head
+attribute float aAlpha;
+uniform vec2 uViewport;
+uniform float uPxScale;
+varying vec2 vQ;
+varying float vA;
+void main() {
+  vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * normalize(position) * 100.0, 1.0);
+  vec4 o = projectionMatrix * vec4(mat3(viewMatrix) * normalize(aOther) * 100.0, 1.0);
+  vQ = aInfo; vA = aAlpha;
+  if (p.w <= 0.0 || o.w <= 0.0 || aAlpha <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec2 a = p.xy / p.w * uViewport, b = o.xy / o.w * uViewport;
+  float head = step(0.5, aInfo.y);
+  vec2 t = normalize(mix(b - a, a - b, head) + 1e-5);       // always tail → head, so both ends agree
+  vec2 n = vec2(-t.y, t.x);
+  float halfW = (0.9 + 1.5 * clamp(aAlpha, 0.0, 2.0)) * uPxScale;
+  vec2 pix = a + n * aInfo.x * halfW + t * (head * 2.0 - 1.0) * halfW * 0.8;   // a little past each end, for the round glow
+  gl_Position = vec4(pix / uViewport * p.w, p.w * 0.99998, p.w);
+}
+`;
+const METEOR_FRAG = /* glsl */ `
+varying vec2 vQ;
+varying float vA;
+void main() {
+  float x = vQ.x;
+  float along = clamp(vQ.y, 0.0, 1.0);
+  float core = exp(-x * x * 14.0) * 1.8 + exp(-x * x * 3.0) * 0.3;
+  float body = pow(along, 1.6) * (0.35 + 0.65 * smoothstep(0.75, 1.0, along));
+  vec3 col = mix(vec3(1.0, 0.86, 0.66), vec3(0.85, 1.0, 0.92), smoothstep(1.2, 3.0, vA));   // bright ones turn green-white
+  gl_FragColor = vec4(col * core * body * vA, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
 const WEATHER_VERT = /* glsl */ `
 attribute vec4 aSeed;
 uniform vec3 uCam;
@@ -604,6 +713,22 @@ export function createBlockedProxy(preset, { color = 0x6a6d72 } = {}) {
   return group;
 }
 
+function describeEclipse(e) {
+  if (!e) return null;
+  const x = e.entry, c = eclipseCircumstances(x);
+  const base = { kind: e.kind, date: x.date, type: x.type, visibleFromTower: c.visible, startMs: c.start, maxMs: c.max, endMs: c.end };
+  if (e.kind === 'solar') return { ...base, local: e.solar.local, magnitude: e.solar.magnitude, obscuration: e.solar.obscuration };
+  return { ...base, phase: e.lunar.phase, umbralMagnitude: e.lunar.umbralMagnitude, totalStartMs: c.totalStart, totalEndMs: c.totalEnd };
+}
+
+// eclipse factors of one sky state (see sky-core.js eclipseState)
+// Light left by a solar eclipse, as shown: sunVisible^0.6 (partly eye-adapted; 8% of the sun looks like
+// an overcast late afternoon, not night). Totality (0) stays dark. Used for sky, clouds and the floor alike.
+function eclipseSun(s) { return s.eclipse?.solar ? Math.pow(s.eclipse.solar.sunVisible, 0.6) : 1; }
+function eclipseSkyScale(s) { return Math.max(eclipseSun(s), 0.0006); }
+function eclipseDark(s) { return s.eclipse?.solar ? 1 - smoothstep(0.0005, 0.03, s.eclipse.solar.sunVisible) : 0; }
+function eclipseMoon(s) { return s.eclipse?.lunar ? s.eclipse.lunar.moonBrightness : 1; }
+
 // ─── The sky ──────────────────────────────────────────────────────────────────
 export class AincradSky {
   /**
@@ -627,6 +752,12 @@ export class AincradSky {
     this.deckOffset = new THREE.Vector2();
     this.starMode = starMode;
     this.meteorRateScale = 1;
+    // image-based light from the live sky (applyLighting({ scene }) installs it)
+    this.environmentEnabled = true;
+    this.envIntensity = 1.0;      // scene.environmentIntensity while it is on
+    this.envHemiShare = 0.3;      // what is left of the hemisphere light beside it
+    this.envTexture = null;
+    this._envTimer = 0;
     this.lighting = {
       sunDir: new THREE.Vector3(0, 1, 0), keyDir: new THREE.Vector3(0, 1, 0),
       keyColor: new THREE.Color(), keyIntensity: 1, isMoon: false,
@@ -667,7 +798,13 @@ export class AincradSky {
       uAurora: F(0), uAuroraSpeed: F(1), uAuroraA: V(), uAuroraB: V(),
       uGalPole: V(), uGalE1: V(), uGalE2: V(),
       uPxScale: F(1),
-      uLutDome: { value: null }, uLutReal: { value: null }
+      uLutDome: { value: null }, uLutReal: { value: null },
+      uSunRadDome: F(0.00465), uSunRadReal: F(0.00465), uMoonRadDome: F(0.0045), uMoonRadReal: F(0.0045),
+      uSunVisDome: F(1), uSunVisReal: F(1), uOccDome: F(0), uOccReal: F(0),
+      uShadowDome: { value: new THREE.Vector4() }, uShadowReal: { value: new THREE.Vector4() },
+      uShadowRDome: { value: new THREE.Vector2(0.012, 0.021) }, uShadowRReal: { value: new THREE.Vector2(0.012, 0.021) },
+      uMoonBrightDome: F(1), uMoonBrightReal: F(1),
+      uEnvPass: F(0), uEnvGround: V()
     };
     return u;
   }
@@ -736,6 +873,7 @@ export class AincradSky {
     this.skyMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.skyMaterial);
     this.skyMesh.frustumCulled = false;
     this.skyMesh.renderOrder = -100;
+    this.skyMesh.layers.enable(ENV_LAYER);
     this.group.add(this.skyMesh);
   }
 
@@ -813,15 +951,28 @@ export class AincradSky {
   }
 
   _buildOverlays() {
-    // meteors: CPU-updated directions (world space), drawn at infinity
-    const mGeo = new THREE.BufferGeometry();
-    mGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_METEORS * 2 * 3), 3));
-    mGeo.setAttribute('aAlpha', new THREE.BufferAttribute(new Float32Array(MAX_METEORS * 2), 1));
-    mGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
-    this.meteorLines = new THREE.LineSegments(mGeo, this._lineMaterial(0xfff4e0, 1, false));
-    this.meteorLines.frustumCulled = false;
-    this.meteorLines.renderOrder = -80;
-    this.group.add(this.meteorLines);
+    // meteors: CPU-updated trail directions (world space), drawn as quads at infinity
+    const n = MAX_METEORS, geo = new THREE.BufferGeometry();
+    const info = new Float32Array(n * 4 * 2), idx = [];
+    for (let i = 0; i < n; i++) {
+      [[-1, 0], [1, 0], [-1, 1], [1, 1]].forEach(([side, end], v) => info.set([side, end], (i * 4 + v) * 2));
+      idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 4 * 3), 3));
+    geo.setAttribute('aOther', new THREE.BufferAttribute(new Float32Array(n * 4 * 3), 3));
+    geo.setAttribute('aInfo', new THREE.BufferAttribute(info, 2));
+    geo.setAttribute('aAlpha', new THREE.BufferAttribute(new Float32Array(n * 4), 1));
+    geo.setIndex(idx);
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    this.meteorUniforms = { uViewport: { value: new THREE.Vector2(1, 1) }, uPxScale: this.uniforms.uPxScale };
+    const mat = new THREE.ShaderMaterial({
+      name: 'AincradMeteors', uniforms: this.meteorUniforms, vertexShader: METEOR_VERT, fragmentShader: METEOR_FRAG,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide
+    });
+    this.meteorMesh = new THREE.Mesh(geo, mat);
+    this.meteorMesh.frustumCulled = false;
+    this.meteorMesh.renderOrder = -80;
+    this.group.add(this.meteorMesh);
     this.activeMeteors = [];
   }
 
@@ -935,6 +1086,7 @@ export class AincradSky {
     this.weatherUniforms.uKind.value = w.type === 'rain' ? 1 : 2;
     this.weatherUniforms.uWIntensity.value = w.intensity;
     this._lightTimer = -1;
+    this._envTimer = 0;
     return p;
   }
 
@@ -970,6 +1122,7 @@ export class AincradSky {
     u.uCam.value.copy(this.camera.position);
     const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     u.uPxScale.value = db.y / 720;
+    this.meteorUniforms.uViewport.value.set(db.x / 2, db.y / 2);
 
     u.uSunDome.value.copy(v3(st.dome.sun.dir));
     u.uMoonDome.value.copy(v3(st.dome.moon.dir));
@@ -979,8 +1132,10 @@ export class AincradSky {
     u.uMoonIllumReal.value = st.real.moon.illumination;
     u.uCelDome.value.fromArray(st.dome.celestial);
     u.uCelReal.value.fromArray(st.real.celestial);
-    const nightOf = (s) => 1 - smoothstep(-0.16, 0.06, s.sun.dir[1]);
-    const fadeOf = (s) => 1 - smoothstep(-0.2, 0.02, s.sun.dir[1]);
+    this._setEclipseUniforms(st.real, 'Real');
+    this._setEclipseUniforms(st.dome, 'Dome');
+    const nightOf = (s) => Math.max(1 - smoothstep(-0.16, 0.06, s.sun.dir[1]), eclipseDark(s));
+    const fadeOf = (s) => Math.max(1 - smoothstep(-0.2, 0.02, s.sun.dir[1]), eclipseDark(s));
     u.uNightDome.value = nightOf(st.dome);
     u.uNightReal.value = nightOf(st.real);
     u.uStarFadeDome.value = fadeOf(st.dome);
@@ -1005,12 +1160,70 @@ export class AincradSky {
 
     this._lightTimer -= dt;
     if (this._lightTimer <= 0) { this._lightTimer = 0.1; this._updateLight(st); }
+
+    this._envTimer -= dt;
+    if (this._envTimer <= 0 && this.environmentEnabled && this.quality.envSize) {
+      this._envTimer = this.quality.envEvery;
+      this._updateEnvironment();
+    }
+  }
+
+  /**
+   * Capture the live sky (projection and open sky as seen from the camera, the floor's ground
+   * below) into a small cube map and prefilter it with PMREM: the floor's image-based light.
+   */
+  _updateEnvironment() {
+    const size = this.quality.envSize, r = this.renderer, u = this.uniforms;
+    if (!size) return null;   // this tier has no image-based light
+    if (!this.envCube || this.envCube.width !== size) {
+      this.envCube?.dispose();
+      this.envCube = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false });
+      this.cubeCamera = new THREE.CubeCamera(0.5, 1000, this.envCube);
+      this.cubeCamera.layers.set(ENV_LAYER);
+      this.pmrem = this.pmrem || new THREE.PMREMGenerator(r);
+    }
+    const g = this.lighting.hemiGround;
+    u.uEnvGround.value.set(g.r * 0.5, g.g * 0.5, g.b * 0.5);
+    u.uEnvPass.value = 1;
+    this.cubeCamera.position.copy(this.camera.position);
+    const bg = this.scene.background;
+    this.scene.background = null;
+    this.cubeCamera.update(r, this.scene);
+    this.scene.background = bg;
+    u.uEnvPass.value = 0;
+    this.envRT = this.pmrem.fromCubemap(this.envCube.texture, this.envRT);
+    this.envTexture = this.envRT.texture;
+    return this.envTexture;
+  }
+
+  /** Turn the sky's image-based light on or off (applyLighting then sets or clears scene.environment). */
+  setEnvironment(on) {
+    this.environmentEnabled = !!on;
+    this._envTimer = 0;
+  }
+
+  /** Sun/moon sizes and eclipse geometry of one sky ('Real' or 'Dome') into the shader. */
+  _setEclipseUniforms(s, k) {
+    const u = this.uniforms, sol = s.eclipse?.solar, lun = s.eclipse?.lunar;
+    u['uSunRad' + k].value = s.sun.radiusRad;
+    u['uMoonRad' + k].value = s.moon.radiusRad;
+    u['uSunVis' + k].value = eclipseSun(s);
+    u['uOcc' + k].value = sol ? 1 : 0;
+    if (lun) {
+      const d = mul3(s.celestial, lun.shadowEq);
+      u['uShadow' + k].value.set(d[0], d[1], d[2], 1);
+      u['uShadowR' + k].value.set(lun.umbraRad, lun.penumbraRad);
+      u['uMoonBright' + k].value = lun.moonBrightness;
+    } else {
+      u['uShadow' + k].value.w = 0;
+      u['uMoonBright' + k].value = 1;
+    }
   }
 
   _updateMeteors(ms, previewSpeed) {
-    const geo = this.meteorLines.geometry;
-    const pos = geo.attributes.position.array, al = geo.attributes.aAlpha.array;
-    pos.fill(0); al.fill(0);
+    const geo = this.meteorMesh.geometry;
+    const pos = geo.attributes.position.array, oth = geo.attributes.aOther.array, al = geo.attributes.aAlpha.array;
+    al.fill(0);
     const night = this.uniforms.uStarFadeReal.value;
     if (Math.abs(previewSpeed) <= 4 && night > 0.05) {
       const list = meteorsBetween(ms, ms, { rateScale: this.meteorRateScale }).slice(0, MAX_METEORS);
@@ -1021,12 +1234,17 @@ export class AincradSky {
         const head = mul3(C, slerpDir(m.from, m.to, t));
         const tail = mul3(C, slerpDir(m.from, m.to, Math.max(0, t - 0.35)));
         const b = Math.pow(10, -0.4 * (m.mag - 1)) * Math.sin(Math.PI * Math.min(1, t * 1.2)) * night;
-        pos.set(head, i * 6); pos.set(tail, i * 6 + 3);
-        al[i * 2] = Math.min(4, b * 2.5); al[i * 2 + 1] = 0;
+        for (let v = 0; v < 4; v++) {
+          const isHead = v >= 2, k = i * 4 + v;
+          pos.set(isHead ? head : tail, k * 3);
+          oth.set(isHead ? tail : head, k * 3);
+          al[k] = Math.min(3, b * 1.6);
+        }
       });
       this.activeMeteors = list;
     } else this.activeMeteors = [];
     geo.attributes.position.needsUpdate = true;
+    geo.attributes.aOther.needsUpdate = true;
     geo.attributes.aAlpha.needsUpdate = true;
   }
 
@@ -1037,8 +1255,10 @@ export class AincradSky {
   }
   _ambientFor(s, turb, rayl, exposure) {
     const z = skyRadiance([0, 1, 0], s.sun.dir, { altitude: this.preset.edge.altitudeM, turbidity: turb, rayleigh: rayl, steps: 8, lightSteps: 4 });
-    const night = 1 - smoothstep(-0.16, 0.06, s.sun.dir[1]);
-    const moon = Math.max(0, smoothstep(-0.1, 0.3, s.moon.dir[1])) * s.moon.illumination;
+    const k = eclipseSkyScale(s);
+    z[0] *= k; z[1] *= k; z[2] *= k;
+    const night = Math.max(1 - smoothstep(-0.16, 0.06, s.sun.dir[1]), eclipseDark(s));
+    const moon = Math.max(0, smoothstep(-0.1, 0.3, s.moon.dir[1])) * s.moon.illumination * eclipseMoon(s);
     return new THREE.Vector3(z[0] * exposure + (0.006 + 0.012 * moon) * night, z[1] * exposure + (0.010 + 0.022 * moon) * night, z[2] * exposure + (0.020 + 0.045 * moon) * night);
   }
   _horizonFor(s, turb, rayl, exposure) {
@@ -1049,8 +1269,9 @@ export class AincradSky {
       const r = skyRadiance([Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az)], s.sun.dir, opt);
       for (let k = 0; k < 3; k++) acc[k] += r[k] / 4;
     }
-    const night = 1 - smoothstep(-0.16, 0.06, s.sun.dir[1]);
-    return new THREE.Vector3(acc[0] * exposure + 0.011 * night, acc[1] * exposure + 0.018 * night, acc[2] * exposure + 0.04 * night);
+    const night = Math.max(1 - smoothstep(-0.16, 0.06, s.sun.dir[1]), eclipseDark(s));
+    const k = eclipseSkyScale(s) * exposure;
+    return new THREE.Vector3(acc[0] * k + 0.011 * night, acc[1] * k + 0.018 * night, acc[2] * k + 0.04 * night);
   }
 
   _updateLight(st) {
@@ -1082,20 +1303,20 @@ export class AincradSky {
     const sunL = litDome ? u.uSunLightDome.value : u.uSunLightReal.value;
     const amb = litDome ? u.uAmbDome.value : u.uAmbReal.value;
     const fog = litDome ? fogDome : fogReal;
-    const sunUp = Math.max(0, lit.sun.dir[1]);
-    const night = 1 - smoothstep(-0.16, 0.06, lit.sun.dir[1]);
+    const sunUp = Math.max(0, lit.sun.dir[1]) * eclipseSun(lit);
+    const night = Math.max(1 - smoothstep(-0.16, 0.06, lit.sun.dir[1]), eclipseDark(lit));
     const L = this.lighting;
     L.sunDir.copy(v3(lit.sun.dir));
     L.night = night;
-    const moonUp = smoothstep(-0.02, 0.1, lit.moon.dir[1]) * (0.25 + 0.75 * lit.moon.illumination);
+    const moonUp = smoothstep(-0.02, 0.1, lit.moon.dir[1]) * (0.25 + 0.75 * lit.moon.illumination) * eclipseMoon(lit);
     const tint = litDome ? hexToLinear(p.sun.tint) : new THREE.Vector3(1, 1, 1);
     const cloudDim = litDome ? 1 - 0.75 * Math.min(1, p.clouds.coverage * p.clouds.density) : 1;
-    if (lit.sun.dir[1] > -0.02 || moonUp < 0.01) {
+    if ((lit.sun.dir[1] > -0.02 && eclipseDark(lit) < 0.5) || moonUp < 0.01) {
       L.isMoon = false;
       const sd = v3(lit.sun.dir);
       L.keyDir.copy(sd.y < 0.02 ? sd.setY(0.02).normalize() : sd);
       L.keyColor.setRGB(sunL.x * tint.x, sunL.y * tint.y, sunL.z * tint.z);
-      L.keyIntensity = 3.2 * smoothstep(-0.02, 0.06, lit.sun.dir[1]) * cloudDim * (litDome ? p.sun.intensity : 1);
+      L.keyIntensity = 3.2 * smoothstep(-0.02, 0.06, lit.sun.dir[1]) * cloudDim * (litDome ? p.sun.intensity : 1) * eclipseSun(lit);
     } else {
       L.isMoon = true;
       L.keyDir.copy(v3(lit.moon.dir));
@@ -1119,9 +1340,18 @@ export class AincradSky {
     );
   }
 
-  /** Push the current sky light into a floor's lights and fog. */
-  applyLighting({ sun, hemi, fog, distance = 300, target } = {}) {
+  /**
+   * Push the current sky light into a floor's lights and fog. Pass `scene` to also get the
+   * sky's image-based light (scene.environment, refreshed every quality.envEvery seconds);
+   * the hemisphere light then only keeps envHemiShare of its strength.
+   */
+  applyLighting({ sun, hemi, fog, scene, distance = 300, target } = {}) {
     const L = this.lighting;
+    const env = scene && this.environmentEnabled && this.quality.envSize ? this.envTexture : null;
+    if (scene) {
+      if (env) { scene.environment = env; scene.environmentIntensity = this.envIntensity; }
+      else if (this.envTexture && scene.environment === this.envTexture) scene.environment = null;
+    }
     if (sun) {
       const t = target || sun.target.position;
       sun.position.copy(t).addScaledVector(L.keyDir, distance);
@@ -1129,7 +1359,7 @@ export class AincradSky {
       sun.intensity = L.keyIntensity;
       sun.target.updateMatrixWorld();
     }
-    if (hemi) { hemi.color.copy(L.hemiSky); hemi.groundColor.copy(L.hemiGround); hemi.intensity = L.hemiIntensity; }
+    if (hemi) { hemi.color.copy(L.hemiSky); hemi.groundColor.copy(L.hemiGround); hemi.intensity = L.hemiIntensity * (env ? this.envHemiShare : 1); }
     if (fog) { fog.color.copy(L.fogColor); if ('density' in fog) fog.density = L.fogDensity; }
   }
 
@@ -1151,12 +1381,16 @@ export class AincradSky {
       locked: this.preset.time.lock != null, aincradDay: s.real.time.aincradDay,
       sunAz: s.lit.sun.az, sunEl: s.lit.sun.el,
       moonPhase: s.real.moon.phase, moonIllum: s.real.moon.illumination,
-      meteors: s.meteors.map((m) => `${m.zh} ${Math.round(m.rate)}/h`), meteorsNow: this.activeMeteors.length
+      meteors: s.meteors.map((m) => `${m.zh} ${Math.round(m.rate)}/h`), meteorsNow: this.activeMeteors.length,
+      eclipse: describeEclipse(s.real.eclipse),
+      floorAltitudeM: this.preset.edge.floorAltitudeM, atmosphereAltitudeM: this.preset.edge.altitudeM,
+      deckY: this.preset.edge.highDeckY, slabThicknessM: floorStack().slabThicknessM
     };
   }
 
   dispose() {
     this.lutDome.dispose(); this.lutReal.dispose(); this.lutMaterial.dispose();
+    this.envCube?.dispose(); this.envRT?.dispose(); this.pmrem?.dispose();
     this.scene.remove(this.group);
     this.group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
   }

@@ -108,7 +108,7 @@
           "type": "number",
           "minimum": 20,
           "maximum": 2000,
-          "description": "Height of the plane the areas live on (environment.yaml sky_dome_ceiling_height_m)."
+          "description": "Height of the plane the areas live on. Omit to use the floor's own dome height (environment.yaml sky_dome_ceiling_height_m, gathered in data/dome-heights.json; floors without one are interpolated)."
         },
         "areas": {
           "type": "array",

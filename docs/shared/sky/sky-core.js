@@ -9,7 +9,10 @@
  *     rotation + mirror so the sky is real data but not Earth's sky
  *   - constellations by catalog ID (positions shared, names left to each floor)
  *   - meteor showers (shared tower-wide events)
- *   - the edge model (what lies outside every rim)
+ *   - solar and lunar eclipses from NASA's published tables (data/eclipses.json), seen
+ *     from the tower's place on Earth
+ *   - the floor stack (floor height = dome height + slab thickness) and the edge model
+ *     (what lies outside every rim)
  *   - preset defaults, merge and validation (mirrors sky-preset.schema.json)
  *
  * ── Coordinate convention (shared with every floor) ──────────────────────────
@@ -22,15 +25,20 @@
  * sky dome the system projects on the underside of the floor above.
  */
 
-export const SKY_CORE_VERSION = '0.2.0';
+export const SKY_CORE_VERSION = '0.3.0';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 /** The tower stands at this notional place on Earth (RFC #305: about 35°; 135°E = the JST meridian). */
 export const OBSERVER = Object.freeze({ latDeg: 35.0, lonDeg: 135.0, tzHours: 9 });
 /** 2022-11-06 13:00 JST — the day the tower opened. Day 1 of the Aincrad calendar. */
 export const AINCRAD_LAUNCH_MS = Date.UTC(2022, 10, 6, 4, 0, 0);
-export const SUN_ANGULAR_RADIUS_DEG = 0.27;
+export const SUN_ANGULAR_RADIUS_DEG = 0.27;    // typical; sunState()/moonState() give the real value
 export const MOON_ANGULAR_RADIUS_DEG = 0.26;
+export const EARTH_RADIUS_KM = 6378.137;
+export const MOON_RADIUS_KM = 0.2725076 * EARTH_RADIUS_KM;   // k of NASA's eclipse canons
+export const AU_KM = 149597870.7;
+const SUN_SEMIDIAMETER_1AU = 959.63 / 206264.806;            // rad
+const SUN_PARALLAX_1AU = 8.794 / 206264.806;                  // rad
 const DAY_MS = 86400000;
 const D2R = Math.PI / 180;
 const R2D = 180 / Math.PI;
@@ -171,7 +179,12 @@ export function sunEclipticLonDeg(ms) {
   const g = (357.528 + 0.9856003 * n) * D2R;
   return mod360(L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g));
 }
-/** Moon ecliptic longitude/latitude: main terms of the lunar theory (Meeus ch. 47, truncated). */
+/** Earth–sun distance, AU. */
+export function sunDistanceAu(ms) {
+  const g = (357.528 + 0.9856003 * daysJ2000(ms)) * D2R;
+  return 1.00014 - 0.01671 * Math.cos(g) - 0.00014 * Math.cos(2 * g);
+}
+/** Moon ecliptic longitude/latitude/distance: main terms of the lunar theory (Meeus ch. 47, truncated). */
 export function moonEcliptic(ms) {
   const n = daysJ2000(ms);
   const Lp = 218.316 + 13.176396 * n;
@@ -182,7 +195,11 @@ export function moonEcliptic(ms) {
   const lon = Lp + 6.289 * Math.sin(Mp) + 1.274 * Math.sin(2 * D - Mp) + 0.658 * Math.sin(2 * D)
     + 0.214 * Math.sin(2 * Mp) - 0.186 * Math.sin(M) - 0.114 * Math.sin(2 * F);
   const lat = 5.128 * Math.sin(F) + 0.281 * Math.sin(Mp + F) + 0.278 * Math.sin(Mp - F);
-  return { lonDeg: mod360(lon), latDeg: lat };
+  const distKm = 385000.56 - 20905.355 * Math.cos(Mp) - 3699.111 * Math.cos(2 * D - Mp) - 2955.968 * Math.cos(2 * D)
+    - 569.925 * Math.cos(2 * Mp) + 48.888 * Math.cos(M) - 3.149 * Math.cos(2 * F) + 246.158 * Math.cos(2 * D - 2 * Mp)
+    - 152.138 * Math.cos(2 * D - M - Mp) - 170.733 * Math.cos(2 * D + Mp) - 204.586 * Math.cos(2 * D - M)
+    - 129.620 * Math.cos(Mp - M) + 108.743 * Math.cos(D) + 104.755 * Math.cos(Mp + M);
+  return { lonDeg: mod360(lon), latDeg: lat, distKm };
 }
 export function moonPhaseAt(ms) {
   const elong = mod360(moonEcliptic(ms).lonDeg - sunEclipticLonDeg(ms));
@@ -190,14 +207,14 @@ export function moonPhaseAt(ms) {
 }
 /** Greenwich mean sidereal time, degrees. */
 export function gmstDeg(ms) { return mod360(280.46061837 + 360.98564736629 * daysJ2000(ms)); }
-export function lstDeg(ms) { return mod360(gmstDeg(ms) + OBSERVER.lonDeg); }
+export function lstDeg(ms, lonDeg = OBSERVER.lonDeg) { return mod360(gmstDeg(ms) + lonDeg); }
 
 /**
  * Matrix (column-major 3×3) taking an equatorial unit vector to a three.js world
  * direction at the tower, for moment `ms`. Sun, moon and stars all go through it.
  */
-export function celestialMatrix(ms, latDeg = OBSERVER.latDeg) {
-  const lst = lstDeg(ms) * D2R;
+export function celestialMatrix(ms, latDeg = OBSERVER.latDeg, lonDeg = OBSERVER.lonDeg) {
+  const lst = lstDeg(ms, lonDeg) * D2R;
   const cL = Math.cos(lst), sL = Math.sin(lst);
   const p = latDeg * D2R, cp = Math.cos(p), sp = Math.sin(p);
   // rows: X(east) = [-sL, cL, 0], Y(up) = [cp·cL, cp·sL, sp], Z(south) = [sp·cL, sp·sL, -cp]
@@ -205,23 +222,262 @@ export function celestialMatrix(ms, latDeg = OBSERVER.latDeg) {
 }
 export function eqToWorld(ms, eq) { return mul3(celestialMatrix(ms), eq); }
 
-export function sunState(ms) {
-  const eq = eclipticToEq(sunEclipticLonDeg(ms), 0, obliquityDeg(ms));
-  const dir = eqToWorld(ms, eq);
-  return { eq, dir, ...dirToAzEl(dir), ...vecToRaDec(eq) };
+function sunGeoEq(ms) { return eclipticToEq(sunEclipticLonDeg(ms), 0, obliquityDeg(ms)); }
+export function sunState(ms, observer = OBSERVER) {
+  const eq = sunGeoEq(ms);
+  const dir = mul3(celestialMatrix(ms, observer.latDeg, observer.lonDeg), eq);
+  const distAu = sunDistanceAu(ms);
+  return { eq, dir, ...dirToAzEl(dir), ...vecToRaDec(eq), distAu, radiusRad: SUN_SEMIDIAMETER_1AU / distAu };
+}
+/** The observer's position from Earth's centre (equatorial of date, Earth radii; IAU 1976 flattening). */
+export function observerGeocentric(ms, observer = OBSERVER) {
+  const u = Math.atan(0.99664719 * Math.tan(observer.latDeg * D2R));
+  const lst = lstDeg(ms, observer.lonDeg) * D2R;
+  return [Math.cos(u) * Math.cos(lst), Math.cos(u) * Math.sin(lst), 0.99664719 * Math.sin(u)];
 }
 /**
- * Moon state. `forcePhase` (0..1, dome only) puts the moon at that elongation from the
- * sun (keeping its real latitude), so the lit side stays physically right.
+ * Moon state, topocentric (as seen from the tower, parallax up to ~1°). `forcePhase`
+ * (0..1, dome only) puts the moon at that elongation from the sun (keeping its real
+ * latitude), so the lit side stays physically right. Near an eclipse in the NASA table
+ * the moon's place relative to the sun / Earth's shadow follows the table (see eclipses).
  */
-export function moonState(ms, forcePhase = null) {
+export function moonState(ms, forcePhase = null, observer = OBSERVER) {
   const m = moonEcliptic(ms);
   let lon = m.lonDeg, phase;
   if (forcePhase != null) { lon = sunEclipticLonDeg(ms) + 360 * frac(forcePhase); phase = frac(forcePhase); }
   else phase = moonPhaseAt(ms).phase;
-  const eq = eclipticToEq(lon, m.latDeg, obliquityDeg(ms));
-  const dir = eqToWorld(ms, eq);
-  return { eq, dir, ...dirToAzEl(dir), phase, illumination: 0.5 * (1 - Math.cos(TAU * phase)) };
+  let geoEq = eclipticToEq(lon, m.latDeg, obliquityDeg(ms));
+  let eclipse = null;
+  if (forcePhase == null) ({ eq: geoEq, eclipse } = eclipseCorrectedMoon(ms, geoEq));
+  const O = observerGeocentric(ms, observer), k = m.distKm / EARTH_RADIUS_KM;
+  const t = [geoEq[0] * k - O[0], geoEq[1] * k - O[1], geoEq[2] * k - O[2]];
+  const topoDistKm = Math.hypot(t[0], t[1], t[2]) * EARTH_RADIUS_KM;
+  const eq = norm(t);
+  const dir = mul3(celestialMatrix(ms, observer.latDeg, observer.lonDeg), eq);
+  return {
+    eq, dir, ...dirToAzEl(dir), phase, illumination: 0.5 * (1 - Math.cos(TAU * phase)),
+    geoEq, distKm: m.distKm, topoDistKm, radiusRad: Math.asin(MOON_RADIUS_KM / topoDistKm), eclipse
+  };
+}
+
+// ─── Eclipses: NASA's published tables, seen from the tower ──────────────────
+/*
+ * data/eclipses.json holds NASA's Five Millennium Catalogs of solar and lunar eclipses for
+ * 2001–2100 (Fred Espenak, NASA GSFC; see CREDITS.md): global data only — when greatest
+ * eclipse happens (TD), gamma (how far the moon passes from the sun–moon axis / Earth's
+ * shadow axis, in Earth radii) and magnitudes. The low-precision moon above is ~0.3° off,
+ * too much for an eclipse, so within ±ECLIPSE_WINDOW_H of a catalogued eclipse the moon's
+ * geocentric place relative to the sun (solar) or to Earth's shadow (lunar) is replaced by
+ * the table's track: closest approach gamma at the table's instant, moving at the moon's
+ * real relative speed. Parallax then gives what the tower itself sees (a solar eclipse is
+ * local: partial, annular, total or nothing). Outside the windows nothing is ever eclipsed,
+ * so no eclipse appears that NASA does not list.
+ */
+export const ECLIPSE_WINDOW_H = Object.freeze([4, 6]);   // table track in full / faded out by (hours from greatest eclipse)
+const DANJON_K = 1.01008;   // Earth's shadow enlarged by 1/85 (Danjon, as in NASA's lunar canon) × 0.99834 for flattening
+export const UMBRA_BRIGHTNESS = 0.04;   // look of the totally eclipsed moon relative to full (a dim copper disc)
+const ECL = { solar: [], lunar: [], acknowledgment: null, source: null };
+
+/** Install the eclipse table (the JSON of data/eclipses.json). */
+export function setEclipseTable(json) {
+  const parse = (sec, kind) => (sec?.rows || []).map((r) => {
+    const o = { kind };
+    sec.fields.forEach((f, i) => { o[f] = r[i]; });
+    const [y, mo, d] = o.date.split('-').map(Number);
+    const [hh, mm, ss] = o.tdGreatest.split(':').map(Number);
+    o.utMs = Date.UTC(y, mo - 1, d, hh, mm, ss) - o.deltaT_s * 1000;   // UT = TD − ΔT
+    return o;
+  }).sort((a, b) => a.utMs - b.utMs);
+  ECL.solar = parse(json.solar, 'solar');
+  ECL.lunar = parse(json.lunar, 'lunar');
+  ECL.acknowledgment = json.acknowledgment || null;
+  ECL.source = json.source || null;
+  return ECL;
+}
+export async function loadEclipseTable(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`eclipse table ${url}: HTTP ${res.status}`);
+  return setEclipseTable(await res.json());
+}
+export function eclipseTableInfo() {
+  const all = [...ECL.solar, ...ECL.lunar];
+  return { solar: ECL.solar.length, lunar: ECL.lunar.length, acknowledgment: ECL.acknowledgment, source: ECL.source,
+    fromMs: all.length ? Math.min(...all.map((e) => e.utMs)) : null, toMs: all.length ? Math.max(...all.map((e) => e.utMs)) : null };
+}
+function nearestIn(list, ms) {
+  let lo = 0, hi = list.length - 1;
+  if (hi < 0) return null;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid].utMs < ms) lo = mid + 1; else hi = mid; }
+  const a = list[lo], b = list[lo - 1];
+  return b && Math.abs(b.utMs - ms) < Math.abs(a.utMs - ms) ? b : a;
+}
+/** Catalogued eclipses with greatest eclipse in [fromMs, toMs]; kind 'solar' | 'lunar' | 'both'. */
+export function eclipsesBetween(fromMs, toMs, kind = 'both') {
+  const pick = kind === 'both' ? [...ECL.solar, ...ECL.lunar] : ECL[kind] || [];
+  return pick.filter((e) => e.utMs >= fromMs && e.utMs <= toMs).sort((a, b) => a.utMs - b.utMs);
+}
+/**
+ * The next catalogued eclipse whose greatest eclipse is at or after `ms`.
+ * visible: the tower sees some of it · atMax: the sun/moon is up at greatest eclipse
+ * umbral: skip penumbral-only lunar eclipses (hard to notice)
+ */
+export function nextEclipse(ms, { kind = 'both', visible = false, atMax = false, umbral = false } = {}) {
+  for (const e of eclipsesBetween(ms, Infinity, kind)) {
+    if (umbral && e.kind === 'lunar' && e.type[0] === 'N') continue;
+    if (!visible && !atMax) return e;
+    const c = eclipseCircumstances(e);
+    if (visible && !c.visible) continue;
+    if (atMax && !(c.altDeg > 0)) continue;
+    return e;
+  }
+  return null;
+}
+
+function tangentBasis(c) {
+  const e = norm(cross([0, 0, 1], c));
+  return { c, e, n: cross(c, e) };
+}
+function toPlane(b, v) { const k = dot(v, b.c); return [dot(v, b.e) / k, dot(v, b.n) / k]; }
+function fromPlane(b, x, y) { return norm([b.c[0] + x * b.e[0] + y * b.n[0], b.c[1] + x * b.e[1] + y * b.n[1], b.c[2] + x * b.e[2] + y * b.n[2]]); }
+function eclipseCentre(ms, kind) { const s = sunGeoEq(ms); return kind === 'solar' ? s : [-s[0], -s[1], -s[2]]; }
+function rawMoonGeoEq(ms) { const m = moonEcliptic(ms); return eclipticToEq(m.lonDeg, m.latDeg, obliquityDeg(ms)); }
+
+/** The table's track (geocentric, radians in the plane tangent to the sun or the shadow axis). */
+function eclipseTrack(e) {
+  if (e._track) return e._track;
+  const h = 600000;
+  const rel = (t) => toPlane(tangentBasis(eclipseCentre(t, e.kind)), rawMoonGeoEq(t));
+  const a = rel(e.utMs - h), b = rel(e.utMs + h);
+  const v = [(b[0] - a[0]) / (2 * h), (b[1] - a[1]) / (2 * h)];
+  const speed = Math.hypot(v[0], v[1]);
+  const u = [v[0] / speed, v[1] / speed];
+  const side = u[0] >= 0 ? [-u[1], u[0]] : [u[1], -u[0]];          // the normal on the north side
+  const dist = moonEcliptic(e.utMs).distKm;
+  const g = e.kind === 'solar'
+    ? e.gamma * EARTH_RADIUS_KM * (1 / dist - 1 / (sunDistanceAu(e.utMs) * AU_KM))   // axis offset at Earth → sun–moon separation
+    : e.gamma * EARTH_RADIUS_KM / dist;                                              // moon's offset from the shadow axis
+  e._track = { u, side: side[1] >= 0 ? side : [-side[0], -side[1]], speed, g };
+  return e._track;
+}
+function eclipseCorrectedMoon(ms, geoEq) {
+  for (const kind of ['solar', 'lunar']) {
+    const e = nearestIn(ECL[kind], ms);
+    if (!e) continue;
+    const dh = Math.abs(ms - e.utMs) / 3600000;
+    if (dh >= ECLIPSE_WINDOW_H[1]) continue;
+    const w = dh <= ECLIPSE_WINDOW_H[0] ? 1 : 1 - smoothstep01((dh - ECLIPSE_WINDOW_H[0]) / (ECLIPSE_WINDOW_H[1] - ECLIPSE_WINDOW_H[0]));
+    const tr = eclipseTrack(e), b = tangentBasis(eclipseCentre(ms, kind));
+    const m = toPlane(b, geoEq), s = tr.speed * (ms - e.utMs);
+    const tx = tr.g * tr.side[0] + s * tr.u[0], ty = tr.g * tr.side[1] + s * tr.u[1];
+    return { eq: fromPlane(b, m[0] + w * (tx - m[0]), m[1] + w * (ty - m[1])), eclipse: { entry: e, weight: w } };
+  }
+  return { eq: geoEq, eclipse: null };
+}
+function smoothstep01(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+/** Area of the overlap of two discs (radii r1, r2, centres d apart). */
+function discOverlap(r1, r2, d) {
+  if (d >= r1 + r2) return 0;
+  if (d <= Math.abs(r1 - r2)) return Math.PI * Math.min(r1, r2) ** 2;
+  const a = Math.acos(clamp((d * d + r1 * r1 - r2 * r2) / (2 * d * r1), -1, 1));
+  const b = Math.acos(clamp((d * d + r2 * r2 - r1 * r1) / (2 * d * r2), -1, 1));
+  return r1 * r1 * (a - Math.sin(2 * a) / 2) + r2 * r2 * (b - Math.sin(2 * b) / 2);
+}
+/** Brightness of a point on the moon at angular distance d from the shadow axis (1 = uneclipsed). */
+export function lunarShadowBrightness(d, umbraRad, penumbraRad) {
+  if (d >= penumbraRad) return 1;
+  if (d > umbraRad) {   // share of the sun's disc still visible from there (Earth's limb ≈ straight edge)
+    const h = 2 * (d - umbraRad) / (penumbraRad - umbraRad) - 1;
+    const seen = (Math.acos(-h) + h * Math.sqrt(Math.max(0, 1 - h * h))) / Math.PI;
+    return seen + UMBRA_BRIGHTNESS * (1 - seen);   // plus the light Earth's atmosphere bends in
+  }
+  return UMBRA_BRIGHTNESS * (0.2 + 0.8 * (d / umbraRad) ** 2);
+}
+
+/**
+ * What the observer sees of an eclipse at one moment, from sun/moon states of the same
+ * moment and place (sunState/moonState). Returns null when no catalogued eclipse is near.
+ *   solar: { magnitude, obscuration, sunVisible (0..1 of the disc's light), local: 'partial'|'annular'|'total'|'none' }
+ *   lunar: { shadowEq (apparent centre of Earth's shadow), umbraRad, penumbraRad (apparent),
+ *            umbralMagnitude, penumbralMagnitude, moonBrightness (0..1, disc average), phase }
+ */
+export function eclipseState(sun, moon) {
+  const ecl = moon.eclipse;
+  if (!ecl) return null;
+  const e = ecl.entry, w = ecl.weight;
+  if (e.kind === 'solar') {
+    const rs = sun.radiusRad, rm = moon.radiusRad;
+    const sep = Math.acos(clamp(dot(sun.eq, moon.eq), -1, 1));
+    const cover = discOverlap(rs, rm, sep) / (Math.PI * rs * rs);
+    let local = 'none';
+    if (cover > 0) local = sep <= rm - rs ? 'total' : sep <= rs - rm ? 'annular' : 'partial';
+    // fraction of the sun's diameter covered; for a central (total/annular) view, the ratio of diameters
+    const magnitude = local === 'total' || local === 'annular' ? rm / rs : Math.max(0, (rs + rm - sep) / (2 * rs));
+    const sunVisible = 1 - cover * w;
+    return { kind: 'solar', entry: e, weight: w, solar: { magnitude, obscuration: cover, sunVisible, local, sepRad: sep } };
+  }
+  // lunar: everything on the moon is geocentric geometry; the observer only sees it shifted/scaled by parallax
+  const k = moon.distKm / moon.topoDistKm;
+  const piM = Math.asin(EARTH_RADIUS_KM / moon.distKm);
+  const s = SUN_SEMIDIAMETER_1AU / sun.distAu, piS = SUN_PARALLAX_1AU / sun.distAu;
+  const umbra = DANJON_K * piM + piS - s, pen = DANJON_K * piM + piS + s;
+  const rm0 = Math.asin(MOON_RADIUS_KM / moon.distKm);
+  const axis = [-sun.eq[0], -sun.eq[1], -sun.eq[2]];
+  const bGeo = tangentBasis(moon.geoEq);
+  const off = toPlane(bGeo, axis);                                  // shadow centre relative to the moon's centre
+  const d0 = Math.hypot(off[0], off[1]);
+  const shadowEq = fromPlane(tangentBasis(moon.eq), off[0] * k, off[1] * k);
+  let sum = 0, n = 0;                                               // disc-average brightness, for light and glow
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {
+    const x = i / 3.5, y = j / 3.5;
+    if (x * x + y * y > 1) continue;
+    sum += lunarShadowBrightness(Math.hypot(x * rm0 - off[0], y * rm0 - off[1]), umbra, pen); n++;
+  }
+  const moonBrightness = 1 - w * (1 - sum / n);
+  const um = (umbra + rm0 - d0) / (2 * rm0), pm = (pen + rm0 - d0) / (2 * rm0);
+  const phase = um >= 1 ? 'total' : um > 0 ? 'partial' : pm > 0 ? 'penumbral' : 'none';
+  return {
+    kind: 'lunar', entry: e, weight: w,
+    lunar: { shadowEq, umbraRad: umbra * k, penumbraRad: pen * k, umbralMagnitude: um, penumbralMagnitude: pm, moonBrightness, phase }
+  };
+}
+
+/**
+ * Contacts and greatest eclipse of a catalogued eclipse as the tower (or `observer`) sees it,
+ * found by stepping the same geometry the sky draws. Times are UT epoch ms.
+ *   { visible, start, max, end, totalStart, totalEnd, magnitude, local/phase, sunAltDeg|moonAltDeg at max }
+ */
+export function eclipseCircumstances(e, observer = OBSERVER) {
+  const key = `${observer.latDeg},${observer.lonDeg}`;
+  e._circ = e._circ || {};
+  if (e._circ[key]) return e._circ[key];
+  const at = (t) => { const sun = sunState(t, observer), moon = moonState(t, null, observer); return { t, sun, moon, ecl: eclipseState(sun, moon) }; };
+  const span = 4 * 3600000, step = 60000;
+  let start = null, end = null, max = null, best = -1, totalStart = null, totalEnd = null, prevIn = false, prevTot = false;
+  for (let t = e.utMs - span; t <= e.utMs + span; t += step) {
+    const s = at(t);
+    const x = s.ecl?.[e.kind];
+    if (!x) continue;
+    const mag = e.kind === 'solar' ? x.magnitude : Math.max(x.umbralMagnitude, x.penumbralMagnitude - 1);
+    const inside = e.kind === 'solar' ? x.obscuration > 0 : x.penumbralMagnitude > 0;
+    const tot = e.kind === 'solar' ? x.local === 'total' || x.local === 'annular' : x.umbralMagnitude >= 1;
+    if (inside && !prevIn) start = t;
+    if (!inside && prevIn) end = t;
+    if (tot && !prevTot) totalStart = t;
+    if (!tot && prevTot) totalEnd = t;
+    prevIn = inside; prevTot = tot;
+    if (inside && mag > best) { best = mag; max = s; }
+  }
+  const out = { visible: false, start, end, totalStart, totalEnd, max: max ? max.t : null };
+  if (max) {
+    const body = e.kind === 'solar' ? max.sun : max.moon;
+    const above = (t) => (e.kind === 'solar' ? sunState(t, observer) : moonState(t, null, observer)).el > -0.3;
+    out.altDeg = body.el;
+    out.visible = above(max.t) || (start != null && above(start)) || (end != null && above(end));
+    if (e.kind === 'solar') { out.magnitude = max.ecl.solar.magnitude; out.obscuration = max.ecl.solar.obscuration; out.local = max.ecl.solar.local; }
+    else { out.umbralMagnitude = max.ecl.lunar.umbralMagnitude; out.penumbralMagnitude = max.ecl.lunar.penumbralMagnitude; out.phase = max.ecl.lunar.phase; }
+  }
+  e._circ[key] = out;
+  return out;
 }
 
 // ─── The star field: real catalogue, turned into "another world's sky" ────────
@@ -594,29 +850,98 @@ export function floorRadiusM(floor) {
   return ((a.dFrom + (a.dTo - a.dFrom) * t) * 1000) / 2;
 }
 /**
- * Nominal vertical spacing used ONLY to place the shared cloud layers relative to a floor.
- * Provisional. A secondary source (pixiv 百科, probably citing light novel vol. 2 〈朝露的少女〉,
- * not checked against the book) puts the canon outer pillars at about 100 m; but the floors'
- * environment.yaml dome heights are 120–420 m, which does not match 100 m. Floor-to-floor
- * height is outside this proposal; change only this constant once it is decided.
+ * The floor stack (v0.3, RFC #305): floor height = that floor's dome height + one slab
+ * thickness, so the shared cloud layers sit where each floor's own numbers put them.
+ *   - dome heights: every floor's environment.yaml sky_dome_ceiling_height_m, gathered into
+ *     data/dome-heights.json by scripts/build_sky_dome_heights.py (floors without a value
+ *     are interpolated between their nearest neighbours that have one);
+ *   - slab thickness: undecided tower-wide. Default 25 m, provisional, taken from Floor 80's
+ *     draft (floors/floor-080/map.yaml slab_bottom_z_m −25). Change it with setFloorStack().
+ * The original novels are not followed here: a secondary source (pixiv 百科, probably citing
+ * light novel vol. 2 〈朝露的少女〉, not checked against the book) puts the outer pillars at
+ * about 100 m, which the floors' 120–420 m domes do not match.
  */
-export const NOMINAL_FLOOR_STEP_M = 100;
-export const TOWER_BASE_ALTITUDE_M = 1000;
-export function floorAltitudeM(floor) { return TOWER_BASE_ALTITUDE_M + (floor - 1) * NOMINAL_FLOOR_STEP_M; }
+export const FLOOR_STACK_DEFAULTS = Object.freeze({
+  slabThicknessM: 25,            // provisional (Floor 80 draft); configurable
+  fallbackDomeHeightM: 380,      // only if no floor in the table has a value
+  towerBaseAltitudeM: 1000,      // Floor 1's ground above sea level
+  seaBelowFloor1M: 1570,         // the cloud sea under Floor 1, below Floor 1's ground
+  // The atmosphere is still drawn for v0.2's altitudes (1000 m + 100 m per floor) so no floor's
+  // sky changes look. Under the stack Floor 80 stands ~29.6 km up and its zenith is ~13× darker;
+  // whether the atmosphere should follow the stack is an open question (#305). true = follow it.
+  atmosphereFollowsStack: false,
+  atmosphereStepM: 100
+});
+let STACK = { ...FLOOR_STACK_DEFAULTS, domeHeightsM: null, source: null };
+let stackBases = null;
+/**
+ * Configure the stack: { slabThicknessM, domeHeightsM: {floor: m} | array[100], towerBaseAltitudeM, ... }.
+ * Presets resolved before the change keep their old edge heights: call sky.setPreset() again.
+ */
+export function setFloorStack(o = {}) {
+  STACK = { ...STACK, ...o };
+  stackBases = null;
+  return floorStack();
+}
+export function floorStack() { return { ...STACK }; }
+/** Load data/dome-heights.json (call once; without it every floor uses fallbackDomeHeightM). */
+export async function loadFloorHeights(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`dome heights ${url}: HTTP ${res.status}`);
+  const json = await res.json();
+  return setFloorStack({ domeHeightsM: json.domeHeightsM, source: json.source || null });
+}
+function tableDomeHeight(f) {
+  const t = STACK.domeHeightsM;
+  if (!t) return null;
+  const v = Array.isArray(t) ? t[f - 1] : t[f] ?? t[String(f)];
+  return typeof v === 'number' && v > 0 ? v : null;
+}
+/** The dome height (m) of a floor: its own value, else interpolated between the nearest floors that have one. */
+export function domeHeightM(floor) {
+  const f = clamp(Math.round(floor), 1, 100);
+  const own = tableDomeHeight(f);
+  if (own != null) return own;
+  let lo = null, hi = null;
+  for (let k = f - 1; k >= 1 && lo == null; k--) if (tableDomeHeight(k) != null) lo = k;
+  for (let k = f + 1; k <= 100 && hi == null; k++) if (tableDomeHeight(k) != null) hi = k;
+  if (lo != null && hi != null) return tableDomeHeight(lo) + (tableDomeHeight(hi) - tableDomeHeight(lo)) * (f - lo) / (hi - lo);
+  if (lo != null) return tableDomeHeight(lo);
+  if (hi != null) return tableDomeHeight(hi);
+  return STACK.fallbackDomeHeightM;
+}
+/** Floor-to-floor height (m) from floor f's ground to floor f+1's ground. */
+export function floorStepM(floor) { return domeHeightM(floor) + STACK.slabThicknessM; }
+/** Height (m) of floor `floor`'s ground above Floor 1's ground. Fractional floors lie inside floor ⌊floor⌋'s span. */
+export function floorBaseM(floor) {
+  if (!stackBases) {
+    stackBases = [0, 0];
+    for (let f = 1; f <= 100; f++) stackBases[f + 1] = stackBases[f] + floorStepM(f);
+  }
+  const x = clamp(floor, 1, 101), f = Math.min(100, Math.floor(x));
+  return stackBases[f] + (x - f) * floorStepM(f);
+}
+/** Altitude above sea level of a floor's ground under the stack. */
+export function floorAltitudeM(floor) { return STACK.towerBaseAltitudeM + floorBaseM(floor); }
+/** Altitude the atmosphere (sky colour, sunlight) is computed for; see atmosphereFollowsStack. */
+export function atmosphereAltitudeM(floor) {
+  return STACK.atmosphereFollowsStack ? floorAltitudeM(floor) : STACK.towerBaseAltitudeM + (clamp(floor, 1, 100) - 1) * STACK.atmosphereStepM;
+}
 /**
  * The edge view, the same for every floor: the high cloud deck between Floors 75 and 76,
  * the cloud sea under Floor 1, the void below. The deck's position comes from upstream
  * lore/STRATA_BIBLE.md Act VIII (from Floor 76 the tower "breaks through the clouds"),
- * not from the original novels.
+ * not from the original novels. Heights follow the floor stack above.
  */
 export const HIGH_DECK_BETWEEN = 75.5;
-export const LOW_SEA_BETWEEN = 0.3;
 export function edgeView(floor) {
+  const base = floorBaseM(floor);
   return {
-    highDeckY: (HIGH_DECK_BETWEEN - floor) * NOMINAL_FLOOR_STEP_M,
-    lowSeaY: (LOW_SEA_BETWEEN - floor) * NOMINAL_FLOOR_STEP_M - 1500,
+    highDeckY: floorBaseM(HIGH_DECK_BETWEEN) - base,
+    lowSeaY: -STACK.seaBelowFloor1M - base,
     aboveHighDeck: floor > HIGH_DECK_BETWEEN,
-    altitudeM: floorAltitudeM(floor)
+    altitudeM: atmosphereAltitudeM(floor),   // what the atmosphere is drawn for
+    floorAltitudeM: floorAltitudeM(floor)    // where the floor stands in the stack
   };
 }
 
@@ -627,7 +952,7 @@ export const PRESET_DEFAULTS = Object.freeze({
   name: { zh: '預設天幕', en: 'Default dome' },
   time: { lock: null, offsetHours: 0 },
   dome: {
-    heightM: 380,            // environment.yaml sky_dome_ceiling_height_m (plane the areas live on)
+    heightM: null,           // null → the floor's own dome height (data/dome-heights.json, i.e. environment.yaml)
     areas: null,             // null → one projection disk the size of the floor above (none on F100, which has no floor above)
     edgeFeatherM: 250,       // overrides fade out toward the open sky over this width: no seam
     seams: 0,                // projector panel seams (a look, e.g. Act VI 天穹人工光盤)
@@ -648,9 +973,17 @@ export const PRESET_DEFAULTS = Object.freeze({
 export const LOCK_HOURS = { midnight: 0, dawn: 6.0, morning: 9, noon: 12, afternoon: 15, dusk: 17.5, night: 21 };
 
 function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+function cloneDeep(v) {
+  if (Array.isArray(v)) return v.map(cloneDeep);
+  if (!isObj(v)) return v;
+  const o = {};
+  for (const k of Object.keys(v)) o[k] = cloneDeep(v[k]);
+  return o;
+}
+/** Merge `over` onto a deep copy of `base` (base is never modified). */
 export function deepMerge(base, over) {
-  if (!isObj(over)) return over === undefined ? base : over;
-  const out = { ...base };
+  if (!isObj(over)) return over === undefined ? cloneDeep(base) : over;
+  const out = cloneDeep(base);
   for (const k of Object.keys(over)) {
     if (k.startsWith('$')) continue;
     out[k] = isObj(base?.[k]) && isObj(over[k]) ? deepMerge(base[k], over[k]) : over[k];
@@ -680,6 +1013,7 @@ export function resolvePreset(preset = {}) {
     // really is (open sky, a glass vault…) is for Floor 100's co-creation to decide via dome.areas.
     p.dome.areas = p.floor < 100 ? [{ shape: 'disk', center: [0, 0], radiusM: floorRadiusM(p.floor + 1), show: 'projection' }] : [];
   }
+  if (p.dome.heightM == null) p.dome.heightM = Math.round(domeHeightM(p.floor));
   p.dome.areas = p.dome.areas.map((a) => ({ center: [0, 0], rotationDeg: 0, ...a }));
   const anyProjection = p.dome.areas.some((a) => a.show === 'projection');
   if (p.dome.lightingFrom == null) p.dome.lightingFrom = anyProjection ? 'dome' : 'real';
@@ -744,13 +1078,16 @@ export function domeMs(ms, preset) {
  * Everything a floor needs for one moment, in plain numbers.
  * `real` = the one sky of the tower; `dome` = the same sky as this floor's projection
  * shows it (identical unless the floor locks or shifts its hour); `lit` lights the floor.
+ * Each has `eclipse` (eclipseState(), null unless a catalogued eclipse is near).
  */
 export function skyState(ms, preset) {
   const p = preset.act ? preset : resolvePreset(preset);
   const dms = domeMs(ms, p);
   const real = { time: describeTime(ms), sun: sunState(ms), moon: moonState(ms), celestial: celestialMatrix(ms) };
+  real.eclipse = eclipseState(real.sun, real.moon);
   const sameMoment = dms === ms && p.moon.forcePhase == null;
   const dome = sameMoment ? real : { time: describeTime(dms), sun: sunState(dms), moon: moonState(dms, p.moon.forcePhase), celestial: celestialMatrix(dms) };
+  if (!sameMoment) dome.eclipse = eclipseState(dome.sun, dome.moon);
   const lit = p.dome.lightingFrom === 'dome' && p.hasProjection ? dome : real;
   return { preset: p, real, dome, lit, sameMoment, meteors: meteorActivity(ms) };
 }

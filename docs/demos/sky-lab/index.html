@@ -53,7 +53,7 @@
   <canvas id="view"></canvas>
   <div id="panel">
     <h1>SKY LAB · 全塔共用天空</h1>
-    <div class="sub">共用底座（時鐘・日月・真實星表・外緣）＋ 樓層預設 JSON · prototype v0.2</div>
+    <div class="sub">共用底座（時鐘・日月・日月蝕・真實星表・外緣）＋ 樓層預設 JSON · prototype v0.3</div>
 
     <div class="row">
       <div class="label"><span>樓層預設 Floor preset</span><span>1–6</span></div>
@@ -75,6 +75,10 @@
       <div class="btns" style="margin-top:6px">
         <button id="jumpPlate" title="空白名板在正南中天（每年 11/6 21:00）">名板中天 11/6 21:00</button>
         <button id="jumpMeteor" title="十二月流星雨極大（12/14 02:00）">流星雨 12/14</button>
+      </div>
+      <div class="btns" style="margin-top:6px">
+        <button id="jumpLunar" title="塔上看得到的下一次月蝕（NASA 月蝕表），跳到食甚">下一次月蝕</button>
+        <button id="jumpSolar" title="塔上看得到的下一次日蝕（NASA 日蝕表），跳到食甚">下一次日蝕</button>
       </div>
     </div>
 
@@ -112,7 +116,18 @@
         <option value="mobile">行動 mobile</option>
       </select>
       <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--dim);font-size:11.5px">
+        <input id="env" type="checkbox" checked> 環境光照：即時天空 → PMREM（#301 的做法）
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
         <input id="post" type="checkbox"> floor-001 電影後處理（aincrad-lighting，夜景會有色階）
+      </label>
+    </div>
+
+    <div class="row">
+      <div class="label"><span>層高（天幕高＋底盤厚度）</span><b id="slabLabel">25 m</b></div>
+      <input id="slab" type="range" min="0" max="120" step="1" value="25">
+      <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--dim);font-size:11.5px">
+        <input id="atmoStack" type="checkbox"> 大氣也跟著層高（高層天空會變暗，未定案）
       </label>
     </div>
 
@@ -126,8 +141,8 @@
 
   <script type="module">
     import * as THREE from 'three';
-    import { AincradClock, resolvePreset, floorRadiusM, starStats, jstToMs, describeTime, resolveConstellation, getStarCatalog, SKY_TRANSFORM_SPEC } from '../../shared/sky/sky-core.js';
-    import { AincradSky, loadPreset, loadStarData, detectQuality, createBlockedProxy, SKY_QUALITY } from '../../shared/sky/sky-render.js';
+    import { AincradClock, resolvePreset, floorRadiusM, starStats, jstToMs, describeTime, resolveConstellation, getStarCatalog, SKY_TRANSFORM_SPEC, nextEclipse, eclipseCircumstances, setFloorStack, floorStack, domeHeightM, sunState, moonState } from '../../shared/sky/sky-core.js';
+    import { AincradSky, loadPreset, loadSkyData, detectQuality, createBlockedProxy, SKY_QUALITY } from '../../shared/sky/sky-render.js';
     import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 
     const $ = (id) => document.getElementById(id);
@@ -432,7 +447,7 @@
 
     const params = new URLSearchParams(location.search);
     const startPreset = presetIds.includes(params.get('preset')) ? params.get('preset') : presetIds[0];
-    await loadStarData();
+    await loadSkyData();   // star catalogue, NASA eclipse table, every floor's dome height
     const sky = new AincradSky({ renderer, scene, camera, preset: presets[startPreset], quality: params.get('q') || autoQuality, starMode: params.get('stars') === 'earth' ? 'earth' : 'aincrad' });
     const clock = new AincradClock();
     sky.meteorRateScale = params.get('meteors') === '20' ? 20 : 1;
@@ -519,6 +534,27 @@
     const thisYear = describeTime(Date.now()).year;
     $('jumpPlate').addEventListener('click', () => jumpTo(jstToMs(thisYear, 11, 6, 21, 0), 'rim', [180, 24]));
     $('jumpMeteor').addEventListener('click', () => { $('meteorBoost').checked = true; sky.meteorRateScale = 20; jumpTo(jstToMs(thisYear, 12, 14, 2, 0), 'rim', [-60, 40]); });
+    // eclipses: jump to greatest eclipse as seen from the tower, looking at the sun / moon
+    function jumpEclipse(kind) {
+      const e = nextEclipse(clock.ms + 6 * 3600000, { kind, visible: true, atMax: true, umbral: true });
+      if (!e) return null;
+      const c = eclipseCircumstances(e);
+      const body = kind === 'solar' ? sunState(c.max) : moonState(c.max);
+      jumpTo(c.max, 'rim', [-body.az, Math.max(5, body.el)]);   // look(yaw) turns the other way from azimuth
+      clock.setSpeed(0); speed = 0; markSpeed();
+      return e;
+    }
+    $('jumpLunar').addEventListener('click', () => jumpEclipse('lunar'));
+    $('jumpSolar').addEventListener('click', () => jumpEclipse('solar'));
+    // the floor stack: slab thickness (undecided) and whether the atmosphere follows it
+    function applyStack() {
+      setFloorStack({ slabThicknessM: Number($('slab').value), atmosphereFollowsStack: $('atmoStack').checked });
+      $('slabLabel').textContent = `${$('slab').value} m`;
+      sky.setPreset(presets[sel.value]);
+    }
+    $('slab').addEventListener('input', applyStack);
+    $('atmoStack').addEventListener('change', applyStack);
+    $('env').addEventListener('change', () => sky.setEnvironment($('env').checked));
     document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
     if (params.has('h')) { clock.setHours(Number(params.get('h'))); clock.setSpeed(0); }
@@ -534,6 +570,23 @@
     // ── HUD ──────────────────────────────────────────────────────────────────
     const PHASES = ['新月', '眉月', '上弦月', '盈凸月', '滿月', '虧凸月', '下弦月', '殘月'];
     const phaseName = (p) => PHASES[Math.floor(((p + 1 / 16) % 1) * 8)];
+    const fmtJst = (ms) => { const t = describeTime(ms); return `${t.year}/${t.month}/${t.day} ${String(t.hh).padStart(2, '0')}:${String(t.mm).padStart(2, '0')}`; };
+    const LOCAL = { partial: '偏食', annular: '環食', total: '全食', none: '看不到' };
+    const LPHASE = { penumbral: '半影食', partial: '偏食', total: '全食', none: '尚未進入地影' };
+    let nextEclCache = { key: -1, text: '' };
+    function eclipseRow(d) {
+      const e = d.eclipse;
+      if (e) {
+        if (e.kind === 'solar') return `日蝕（NASA ${e.type}）· 塔上${LOCAL[e.local]}，食分 ${e.magnitude.toFixed(3)}，遮蔽 ${(e.obscuration * 100).toFixed(0)}%`;
+        return `月蝕（NASA ${e.type}）· ${LPHASE[e.phase]}${e.umbralMagnitude > 0 ? `，本影食分 ${e.umbralMagnitude.toFixed(2)}` : ''}${e.totalStartMs ? ` · 全食 ${fmtJst(e.totalStartMs).slice(-5)}–${fmtJst(e.totalEndMs).slice(-5)}` : ''}`;
+      }
+      const key = Math.floor(clock.ms / 3600000);
+      if (nextEclCache.key !== key) {
+        const n = nextEclipse(clock.ms, { visible: true, atMax: true, umbral: true });
+        nextEclCache = { key, text: n ? `下一次：${fmtJst(eclipseCircumstances(n).max)} ${n.kind === 'solar' ? '日蝕' : '月蝕'}（塔上看得到）` : '—' };
+      }
+      return nextEclCache.text;
+    }
     function compass(az) { return ['北', '東北', '東', '東南', '南', '西南', '西', '西北'][Math.round(az / 45) % 8]; }
     function updateHud() {
       const d = sky.describe();
@@ -552,7 +605,9 @@
         ['太陽', `${compass(d.sunAz)} ${d.sunAz.toFixed(0)}° · 仰角 ${d.sunEl.toFixed(1)}°`],
         ['月相（真實）', `${phaseName(d.moonPhase)} ${(d.moonIllum * 100).toFixed(0)}%`],
         ['流星雨', d.meteors.length ? `${d.meteors.join('、')}${d.meteorsNow ? ` · 現在 ${d.meteorsNow} 顆` : ''}` : '無（偶發流星）'],
-        ['畫質', `${sky.qualityName}${pipeline ? ' + aincrad-lighting' : ''}`]
+        ['日月蝕', eclipseRow(d)],
+        ['層高', `F${d.floor} 地面 ${(d.floorAltitudeM / 1000).toFixed(1)} km（天幕 ${Math.round(domeHeightM(d.floor))}＋底盤 ${d.slabThicknessM} m）· 雲層 ${d.deckY >= 0 ? '+' : ''}${(d.deckY / 1000).toFixed(2)} km`],
+        ['畫質', `${sky.qualityName}${sky.envTexture && $('env').checked ? ' + 環境光照' : ''}${pipeline ? ' + aincrad-lighting' : ''}`]
       ];
       $('info').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
     }
@@ -583,7 +638,7 @@
       applyCamera();
       const abs = clock.tick(dt);
       sky.update(abs, dt, { previewSpeed: clock.following ? 1 : clock.speed });
-      sky.applyLighting({ sun, hemi, fog: scene.fog, distance: 400, target: sun.target.position.set(camera.position.x, 0, camera.position.z) });
+      sky.applyLighting({ sun, hemi, fog: scene.fog, scene, distance: 400, target: sun.target.position.set(camera.position.x, 0, camera.position.z) });
       renderer.toneMappingExposure = 1.0;
       if (pipeline) {
         pipeline.setMood(moodFor(sky.state.lit.sun.el));
@@ -603,6 +658,10 @@
       jst: jstToMs,
       setStars(mode) { sky.setStarMode(mode); applyConstellations(); },
       setLines(on) { $('lines').checked = on; applyConstellations(); },
+      jumpEclipse,
+      setSlab(m) { $('slab').value = m; applyStack(); },
+      setAtmosphereFollowsStack(on) { $('atmoStack').checked = on; applyStack(); },
+      setEnv(on) { $('env').checked = on; sky.setEnvironment(on); },
       updateLabels,
       setView,
       look(yawDeg, pitchDeg) { ctl.yaw = THREE.MathUtils.degToRad(yawDeg); ctl.pitch = THREE.MathUtils.degToRad(pitchDeg); },
