@@ -18,7 +18,7 @@
 | [@tsengpo](https://github.com/tsengpo) | Beater · Floor 008 Keeper · Bard of Aincrad | `Lv. 7` | Floor 008 | [檢視狀態卡](./docs/cards/tsengpo.svg) |
 | [@james941022](https://github.com/james941022) | Beater · Floor 010 Keeper · Bard of Aincrad · Interactive Prototype Crafter | `Lv. 13` | Floor 010, Floor 011, Floor 027, Floor 031 | [檢視狀態卡](./docs/cards/james941022.svg) |
 | [@p2586033](https://github.com/p2586033) | Beater · Floor 012 Keeper · Bard of Aincrad | `Lv. 7` | Floor 012 | [檢視狀態卡](./docs/cards/p2586033.svg) |
-| [@roblox01011](https://github.com/roblox01011) | Beater · Floor 013 Keeper · Bard of Aincrad · 3D Forge Crafter | `Lv. 15` | Floor 013, Floor 017, Floor 030 | [檢視狀態卡](./docs/cards/roblox01011.svg) |
+| [@roblox01011](https://github.com/roblox01011) | Beater · Floor 013 Keeper · Bard of Aincrad · 3D Forge Crafter | `Lv. 9` | Floor 013, Floor 017 | [檢視狀態卡](./docs/cards/roblox01011.svg) |
 | [@Lun8211](https://github.com/Lun8211) | Beater · Floor 015 Keeper · Bard of Aincrad · 3D World Architect | `Lv. 15` | Floor 015 | [檢視狀態卡](./docs/cards/Lun8211.svg) |
 | [@SYZBZ](https://github.com/SYZBZ) | Beater · Floor 020 Keeper · Bard of Aincrad · 3D Forge Crafter | `Lv. 11` | Floor 020 | [檢視狀態卡](./docs/cards/SYZBZ.svg) |
 | [@hozircon](https://github.com/hozircon) | Beater · Floor 038 Keeper | `Lv. 6` | Floor 038 | [檢視狀態卡](./docs/cards/hozircon.svg) |

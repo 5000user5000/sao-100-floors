@@ -8,7 +8,7 @@ quest_type: "支線任務 / 潛行與守望"
 estimated_duration_min: 45
 cross_floor_thread: "無跨層長線；本層潛行時機與守望排班的支線，結果影響守望台信任與夜間溪谷風險"
 prerequisites:
-  - "抵達羅恩堡並進入守望台"
+  - "抵達隆貝爾並進入守望台"
   - "建議等級 Lv.40–44"
 world_flags_set:
   - "flag_f027_vigil_bell_ringer_caught"
