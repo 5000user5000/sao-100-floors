@@ -23,6 +23,9 @@ import convert_floors as cf  # noqa: E402
 
 REPO = HERE.parents[1]
 SEED_SDK = os.environ.get("SEED_SDK")
+if not SEED_SDK:                       # the pinned copy below systems/cardinal/, when it is there
+    _found = cf.find_seed_sdk(None, {}, Path(__file__).resolve().parent)
+    SEED_SDK = str(_found) if _found else None
 NEEDS_SDK = unittest.skipUnless(SEED_SDK and cf.sdk_has_pack(Path(SEED_SDK)),
                                 "SEED_SDK is not set to The Seed checkout (holding sdk/python): Seed audit not run")
 
