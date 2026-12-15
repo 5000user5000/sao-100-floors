@@ -181,6 +181,30 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 // TD-1S §S3：全域光照遮蔽共用 uniform 與 ShaderChunk 修補
+// T-45-3：第 81 層是 r ≤ 1000、y 246～285 的實心圓柱；光線在這個 y 區間內只要有一點離軸心 ≤ 1000 m 就算被擋。
+// 同一份解析式給 TD_LIGHT（tdF81SunVis）和兩個體積光 shader（tdShaftF81Vis）共用，JS 版是 tdF81SunVisJS。
+const TD_F81_VIS_GLSL = (name) => `
+float ${name}(vec3 wp, vec3 L) {
+  if (uTdF81On < 0.5 || wp.y > 245.5 || L.y < 0.01) return 1.0;
+  float t0 = (246.0 - wp.y) / L.y, t1 = (285.0 - wp.y) / L.y;
+  vec2 a = wp.xz + L.xz * t0, b = wp.xz + L.xz * t1, ab = b - a;
+  float h = clamp(-dot(a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+  float dmin = length(a + ab * h);
+  float pen = max(1.5, t0 * 0.0047);
+  return smoothstep(1000.0 - pen, 1000.0 + pen, dmin);
+}
+`;
+function tdF81SunVisJS(p, L) { // p：{x,y,z} 世界座標；L：單位向量（朝太陽）
+  if (p.y > 245.5 || L.y < 0.01) return 1.0;
+  const t0 = (246.0 - p.y) / L.y, t1 = (285.0 - p.y) / L.y;
+  const ax = p.x + L.x * t0, az = p.z + L.z * t0;
+  const abx = L.x * (t1 - t0), abz = L.z * (t1 - t0);
+  const h = Math.max(0.0, Math.min(1.0, -(ax * abx + az * abz) / Math.max(abx * abx + abz * abz, 1e-6)));
+  const dmin = Math.hypot(ax + abx * h, az + abz * h);
+  const pen = Math.max(1.5, t0 * 0.0047);
+  const s = Math.max(0.0, Math.min(1.0, (dmin - (1000.0 - pen)) / (2.0 * pen)));
+  return s * s * (3.0 - 2.0 * s);
+}
 const TD_LIGHT = {
   uTdF81On:     { value: 0.0 },
   uTdRoofOn:    { value: 0.0 },
@@ -329,13 +353,7 @@ vec3 tdHallIrr(vec3 wp, vec3 n) {
   }
   return hLamp * uTdLampCol + hEmb * uTdEmberCol * uTdEmberFlicker;
 }
-float tdF81SunVis(vec3 wp, vec3 L) {
-  if (uTdF81On < 0.5 || wp.y > 245.5 || L.y < 0.01) return 1.0;
-  float t = (246.0 - wp.y) / L.y;
-  float r = length(wp.xz + L.xz * t);
-  float pen = max(1.5, t * 0.0047);
-  return smoothstep(996.0 - pen, 996.0 + pen, r);
-}
+${TD_F81_VIS_GLSL("tdF81SunVis")}
 float tdRoofCover(vec2 xz, float y) {
   vec2 uv = vec2(xz.x + 1060.0, 1060.0 - xz.y) / 2120.0;
   return step(y + uTdRoofTol, texture2D(uTdRoofTex, uv).r - uTdRoofOff);
@@ -1082,6 +1100,11 @@ function makeSurfaceMat(opts) {
         } else if (activeMode > 3.5) {
           // M5 F81 天花板：12 m 板縫 + 48 m 主梁暗帶 + 巨觀 150/61 m，不取樣貼圖
           vec2 pcF81 = vTriPos.xz;
+          float rF81 = length(vTriPos.xz);
+          if (upMix < 0.5 && rF81 > 900.0) {
+            // T-45-2：外圈立面沿圓周展開（6288 m = 524×12 m = 131×48 m，−X 的接縫也對得上）
+            pcF81 = vec2(atan(vTriPos.z, vTriPos.x) * (6288.0 / 6.2831853), vTriPos.y);
+          }
           float s12, r12, sn12, ds12, dr12; vec2 rg12;
           evalPlateSeamRivets(pcF81, vec2(12.0, 12.0), 0.008, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s12, r12, sn12, rg12, ds12, dr12);
           vec2 gCell = abs(fract(pcF81 / 48.0) - 0.5) * 48.0;
@@ -1893,6 +1916,22 @@ window.__td = {
       lookAtMap(0.0, -800.0, 0.0, 0.0, -1300.0, 0.0, 420.0);
       camera.fov = 60; camera.updateProjectionMatrix();
       lockSky("STAR");
+    } else if (name === "SKY4") { // T-45：名板前往北看（仰角 58°），邊緣在畫面中心下方 5.5° 左右
+      lookAtMap(-2.9, -1217.5, 0.15, -2.9, -1100.0, 1.0123);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      lockSky("STAR");
+    } else if (name === "SKYG") { // T-45：閘門口往北看（仰角 80°），邊緣約 82°
+      lookAtMap(0.0, -1045.0, 0.15, 0.0, -1000.0, 1.3963);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      lockSky("STAR");
+    } else if (name === "SKYW") { // T-45.5 E：西側 270° 的 atan 接縫（外側鋼板立面），從外面往上看（懸停）
+      lookAtMap(-1250.0, 0.0, 0.0, -1000.0, 0.0, 0.82);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      lockSky("D28");
+    } else if (name === "SKYST") { // T-45.5 G：北緣甲板往上看螺旋鋼梯穿進第 81 層底板（懸停）
+      lookAtMap(0.0, 726.0, 68.0, 0.0, 740.0, 1.3963);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      lockSky("D28");
     } else if (name === "HZ1") { // 往南看雲海：體積雲淡出、接上共用雲帶的接縫
       lookAtMap(0.0, -1040.0, 0.0, 0.0, -1500.0, -0.10);
       camera.fov = 60; camera.updateProjectionMatrix();
@@ -1910,7 +1949,7 @@ window.__td = {
     // ?tdTime=<代號> 覆寫鎖定時刻（F-0.5 的日夜各一張）；沒有 tdTime 時用上面各機位的預設
     const _tt = new URLSearchParams(location.search).get("tdTime");
     if (_tt && F80_SKY_T[_tt]) lockSky(_tt);
-    _tdHoverLock = (name === "A06" || name === "E1u" || name === "SKYN" || name === "SKYS" || name === "SUN1");
+    _tdHoverLock = (name === "A06" || name === "E1u" || name === "SKYN" || name === "SKYS" || name === "SUN1" || name === "SKYST" || name === "SKYW");
     if (window.__td?.updatePropLod) window.__td.updatePropLod(true);
     return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch, fov: camera.fov };
   },
@@ -2134,6 +2173,81 @@ function f80SkyLock(key) {
 }
 // 偵錯與驗收用（F-3s.9）
 window.__td.sky = { clock: f80Clock, sky: f80Sky, lock: f80SkyLock, T: F80_SKY_T };
+// T-45 驗收入口（除錯用）：f81VisTest（日照遮擋單元測試）、f81EdgeElev（外緣仰角）、f81StairCheck（鋼梯與外緣鋼板）
+{
+  const _dir = (azDeg, elDeg) => { // 方位 0°＝北（−Z）、90°＝東（+X）
+    const a = azDeg * Math.PI / 180, e = elDeg * Math.PI / 180;
+    return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
+  };
+  window.__td.f81VisTest = () => {
+    const cases = [
+      [1, { x: 0, y: 1.85, z: 740 }, 0, 90, 0],
+      [2, { x: 0, y: 1.85, z: 1218 }, 0, 50, 0],
+      [3, { x: 0, y: 1.85, z: 1218 }, 0, 54, 1],
+      [4, { x: 0, y: 1.85, z: 1218 }, 0, 47, 0],
+      [5, { x: 0, y: 1.85, z: 1218 }, 180, 30, 1],
+      [6, { x: 0, y: 1.85, z: 1040 }, 0, 83, 1],
+    ];
+    const rows = cases.map(([n, p, az, el, want]) => {
+      const v = tdF81SunVisJS(p, _dir(az, el));
+      return { "#": n, az, el, vis: +v.toFixed(3), expect: want, ok: Math.abs(v - want) < 0.5 };
+    });
+    console.table(rows);
+    return { allOk: rows.every((r) => r.ok), rows };
+  };
+  window.__td.f81EdgeElev = (x, y, eyeY = 0.15 + EYE_H) => {
+    if (!f81Node) return null;
+    f81Node.updateMatrixWorld(true);
+    const rc = new THREE.Raycaster();
+    const o = new THREE.Vector3(x, eyeY, -y);
+    for (let e = 30.0; e <= 89.0001; e += 0.05) {
+      rc.set(o, _dir(0, e));
+      rc.far = 4000;
+      if (rc.intersectObject(f81Node, true).length === 0) return +e.toFixed(2);
+    }
+    return null;
+  };
+  window.__td.f81StairCheck = () => {
+    const out = { ok: true };
+    let gear = null; scene.traverse((o) => { if (o.name === "gearwork_core_and_boss_arena") gear = o; });
+    const edge = f81Node && f81Node.getObjectByName("f81_edge_plate");
+    if (!gear || !edge) return { ok: false, error: "gear or edge mesh missing" };
+    gear.updateMatrixWorld(true);
+    const pa = gear.geometry.attributes.position, v = new THREE.Vector3(), stair = [];
+    for (let i = 0; i < pa.count; i++) {
+      v.fromBufferAttribute(pa, i).applyMatrix4(gear.matrixWorld);
+      if (Math.hypot(v.x, v.z + 740) <= 12 && v.y > 200) stair.push(v.clone());
+    }
+    out.stairVerts = stair.length;
+    out.stairTopY = stair.length ? +Math.max(...stair.map((q) => q.y)).toFixed(2) : null;
+    out.stairMinR = stair.length ? +Math.min(...stair.map((q) => Math.hypot(q.x, q.z))).toFixed(1) : null;
+    out.stairMaxR = stair.length ? +Math.max(...stair.map((q) => Math.hypot(q.x, q.z))).toFixed(1) : null;
+    out.nearestHorizontalToEdge = stair.length ? +(1000 - out.stairMaxR).toFixed(1) : null;
+    const eb = new THREE.Box3().setFromObject(edge);
+    out.edgeBox = { minY: +eb.min.y.toFixed(2), maxY: +eb.max.y.toFixed(2) };
+    out.f81MaxY = +new THREE.Box3().setFromObject(f81Node).max.y.toFixed(2);
+    // 視線：從 F80 各處往鋼梯頂端（0, 285, −740）打 raycast，第一個交點必須在底板／桁架或 246 以下
+    const target = new THREE.Vector3(0, out.stairTopY || 285, -740);
+    const eyes = [];
+    for (let i = 0; i < 20; i++) eyes.push(new THREE.Vector3(-300 + i * 31.6, 1.85, 700 + (i % 5) * 70)); // 主城一帶
+    for (let i = 0; i < 20; i++) eyes.push(new THREE.Vector3(-30 + i * 3.1, 68 + EYE_H, -(700 + (i % 4) * 10))); // 北緣甲板
+    for (let i = 0; i < 20; i++) eyes.push(new THREE.Vector3(-2.5 + (i % 5) * 1.25, 1.85, 1040 + Math.floor(i / 5) * 60 + (i === 19 ? -20 : 0))); // 懸橋
+    const rc = new THREE.Raycaster();
+    const targets = [f81Node, gear];
+    let visible = 0; const detail = [];
+    eyes.forEach((e, i) => {
+      const d = target.clone().sub(e), dist = d.length();
+      rc.set(e, d.normalize()); rc.far = dist + 1;
+      const hits = rc.intersectObjects(targets, true);
+      const first = hits[0];
+      const blocked = first && (first.distance < dist - 0.5) && (first.point.y <= 246.01 || f81Node.getObjectById(first.object.id));
+      if (!blocked) { visible++; detail.push({ i, eye: e.toArray().map((q) => +q.toFixed(1)), firstDist: first ? +first.distance.toFixed(1) : null, dist: +dist.toFixed(1) }); }
+    });
+    out.eyes = eyes.length; out.stairTopVisible = visible; if (visible) out.visibleDetail = detail.slice(0, 6);
+    out.ok = (out.nearestHorizontalToEdge ?? 0) >= 250 && out.edgeBox.maxY <= 285.01 && visible === 0;
+    return out;
+  };
+}
 window.__td.skyHour = (h) => { f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.setSpeed(1); f80Clock.setHours(h); };
 window.__td.skyLines = (on) => f80Sky.showConstellations("f080", on);
 // R(x) 與即時值對參考值（D28／NIGHT 時刻都應該是 1.00±0.01）
@@ -2433,13 +2547,7 @@ const cloudRayMat = new THREE.ShaderMaterial({
     uniform int uShaftSteps;
     uniform float uShaftMax, uShaftStrength, uTdF81On, uHazeH, uHazeY0;
 
-    float tdShaftF81Vis(vec3 wp, vec3 L) {
-      if (uTdF81On < 0.5 || wp.y > 245.5 || L.y < 0.01) return 1.0;
-      float t = (246.0 - wp.y) / L.y;
-      float r = length(wp.xz + L.xz * t);
-      float pen = max(1.5, t * 0.0047);
-      return smoothstep(996.0 - pen, 996.0 + pen, r);
-    }
+    ${TD_F81_VIS_GLSL("tdShaftF81Vis")}
 
     float evalShaftShadow(vec3 wp) {
       if (uHasShadow < 0.5) return 1.0;
@@ -2590,13 +2698,7 @@ const shaftMat = new THREE.ShaderMaterial({
     uniform float uIsDay, uFar, uFrame, uHasShadow, uShaftMax, uShaftStrength, uShaftBlend, uTdF81On, uHazeH, uHazeY0;
     uniform int uShaftSteps;
 
-    float tdShaftF81Vis(vec3 wp, vec3 L) {
-      if (uTdF81On < 0.5 || wp.y > 245.5 || L.y < 0.01) return 1.0;
-      float t = (246.0 - wp.y) / L.y;
-      float r = length(wp.xz + L.xz * t);
-      float pen = max(1.5, t * 0.0047);
-      return smoothstep(996.0 - pen, 996.0 + pen, r);
-    }
+    ${TD_F81_VIS_GLSL("tdShaftF81Vis")}
     float evalShaftShadow(vec3 wp) {
       if (uHasShadow < 0.5) return 1.0;
       vec4 sc = uShadowMatrix * vec4(wp, 1.0);
@@ -3477,6 +3579,22 @@ function buildInstancedDetails() {
     f81Deck.castShadow = false;
     f81Deck.receiveShadow = true;
     f81Node.add(f81Deck);
+
+    // T-45-1：第 81 層底盤外緣（r 1000、z 260～285）。外側鋼板＋上緣收邊（外側面和底面），合成一個 mesh；頂面、護欄、燈都不做。
+    {
+      const edgeSkirt = new THREE.CylinderGeometry(1000, 1000, 25, 256, 1, true);
+      edgeSkirt.translate(0, 272.5, 0);
+      const edgeLipOuter = new THREE.CylinderGeometry(1000.6, 1000.6, 0.8, 256, 1, true);
+      edgeLipOuter.translate(0, 284.6, 0);
+      const edgeLipBottom = new THREE.RingGeometry(1000.0, 1000.6, 256, 1);
+      edgeLipBottom.rotateX(Math.PI / 2); // 法線朝下
+      edgeLipBottom.translate(0, 284.2, 0);
+      const f81EdgeMesh = new THREE.Mesh(mergeGeometries([edgeSkirt, edgeLipOuter, edgeLipBottom], false), f81DeckMat);
+      f81EdgeMesh.name = "f81_edge_plate";
+      f81EdgeMesh.castShadow = false;
+      f81EdgeMesh.receiveShadow = false;
+      f81Node.add(f81EdgeMesh);
+    }
 
     const girderSpecs = [];
     for (let i = 0; i < 24; i++) {
@@ -9026,10 +9144,7 @@ renderer.setAnimationLoop((now) => {
       const sunVis = (_sunProj.z < 1.0 && Math.abs(_sunProj.x) <= 1.35 && Math.abs(_sunProj.y) <= 1.35) ? 1.0 : 0.0;
       let sunVisF81 = 1.0;
       if (TD_LIGHT.uTdF81On.value > 0.5 && camera.position.y <= 245.5 && cloudUniforms.uSunDir.value.y >= 0.01) {
-        const t81 = (246.0 - camera.position.y) / cloudUniforms.uSunDir.value.y;
-        const r81 = Math.hypot(camera.position.x + cloudUniforms.uSunDir.value.x * t81, camera.position.z + cloudUniforms.uSunDir.value.z * t81);
-        const s81 = Math.max(0.0, Math.min(1.0, (r81 - 976.0) / 40.0));
-        sunVisF81 = s81 * s81 * (3.0 - 2.0 * s81);
+        sunVisF81 = tdF81SunVisJS(camera.position, cloudUniforms.uSunDir.value);
       }
       compositeMat.uniforms.uSunUV.value.set(_sunProj.x * 0.5 + 0.5, _sunProj.y * 0.5 + 0.5);
       compositeMat.uniforms.uSunVisible.value = sunVis * sunVisF81;
