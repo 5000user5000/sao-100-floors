@@ -2183,6 +2183,7 @@ function f80SkyLock(key) {
   f80Sky.meteorRateScale = 0; f80SkyLocked = true;
   setDayNight(!(key === "NIGHT" || key === "STAR"), true);
   f80Sky._lightTimer = 0;
+  if (TD_FREEZE) f80Sky.elapsed = TD_FREEZE_T; // F-10a：共用天空的 elapsed（星閃、極光、抖動相位）每次載入頁面都不同，freeze 時固定
   f80Sky.update(F80_SKY_T[key], 0);
   f80SkyApply();
   return true;
@@ -8955,6 +8956,7 @@ window.__td.f10Reset = () => {
   return { frameNo: _tdPerfFrameIdx, freeze: TD_FREEZE };
 };
 window.__td.tdFreeze = TD_FREEZE;
+window.__td._uniforms = () => ({ cloudUniforms, cloudRay: cloudRayMat.uniforms, composite: compositeMat.uniforms, shaft: shaftMat.uniforms, TD_LIGHT }); // F-10a：比對兩次載入的 uniform 用（除錯）
 renderer.setAnimationLoop((now) => {
   const rawDt = TD_FREEZE ? 1 / 60 : Math.min((now - lastT) / 1000, 1.0);
   lastT = now;
