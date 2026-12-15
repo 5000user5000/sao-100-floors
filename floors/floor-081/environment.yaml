@@ -79,7 +79,7 @@ sensory_details:
 
 sub_zones:
   - zone_id: "floor-081-frostforge-station"
-    name: "霜爐驛站站（主城）"
+    name: "霜爐驛站（主城）"
     temp_offset_c: 6.0
     wind_speed_factor: 0.30
     note: "背風凹地與中央暖爐形成抗寒安全圈，料理與鍛造香氣最濃"
