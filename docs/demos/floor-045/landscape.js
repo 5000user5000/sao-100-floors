@@ -6,18 +6,24 @@ export function build(scene){
  let seed=45;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const choose=a=>a[Math.floor(rand()*a.length)];
- const sand=0xe4cca2,iron=0x38505a,blue=0x18aebc,teal=0x177d81,gold=0xefac44;
+ const sand=0xe4cca2,iron=0x38505a,blue=0x18aebc,teal=0x177d81,gold=0xebac44;
  const matte=new T.MeshLambertMaterial({flatShading:true,side:T.DoubleSide});
- const boxGeo=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.5,1,24),cone=new T.ConeGeometry(.5,1,7),hedge=new T.IcosahedronGeometry(.5,0);
+ const boxGeo=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.5,1,10),cone=new T.ConeGeometry(.5,1,7),hedge=new T.IcosahedronGeometry(.5,0);
  const batches=new Map(),stamp=new T.Object3D();
  function add(geo,c,x,y,z,w,h,d,ry=0,rx=0){
   stamp.position.set(x,y,z);stamp.rotation.set(rx,ry,0,'YXZ');stamp.scale.set(w,h,d);stamp.updateMatrix();
-  if(!batches.has(geo))batches.set(geo,[]);
-  batches.get(geo).push([stamp.matrix.clone(),new T.Color(c)]);
+  const key=geo.id+':'+sector(x,z,4);
+  if(!batches.has(key))batches.set(key,{geo,rows:[]});
+  batches.get(key).rows.push([stamp.matrix.clone(),new T.Color(c)]);
  }
  const box=(...a)=>add(boxGeo,...a),post=(...a)=>add(cyl,...a);
- const vertices=[],colors=[],tint=new T.Color();
+ const tiles=new Map(),tint=new T.Color();
+ // Retain whole triangles at tile boundaries, including diagonal road seams.
+ const sector=(x,z,n)=> Math.min(n-1,Math.floor((R+x)*n/(2*R)))*n+Math.min(n-1,Math.floor((R+z)*n/(2*R)));
  function tri(a,b,c,color){
+  const id=sector(a[0],a[2],6);
+  if(!tiles.has(id))tiles.set(id,{vertices:[],colors:[]});
+  const {vertices,colors}=tiles.get(id);
   vertices.push(...a,...b,...c);tint.set(color);
   for(let i=0;i<3;i++)colors.push(tint.r,tint.g,tint.b);
  }
@@ -36,17 +42,55 @@ export function build(scene){
    shade<-.35?0x82a965:shade<1?0x99b969:0xaac479;
   quad(a,b,c,d,base);
  }
- function ribbon([x,z,u,v,w],level,color){
-  const len=hypot(u-x,v-z),n=Math.ceil(len/6),nx=(v-z)/len*w/2,nz=(x-u)/len*w/2;
+ // Cut paved surfaces on the same X, Z and diagonal seams as ground().
+ // Each resulting polygon lies on a single terrain plane.
+ function pave(poly,color){
+  let pieces=[poly];
+  for(const axis of [p=>p[0],p=>p[2],p=>p[0]-p[2]]){
+   const values=poly.map(axis);
+   const upper=Math.max(...values);
+   for(let k=(Math.floor(Math.min(...values)/cell)+1)*cell;k<upper;k+=cell){
+    const next=[];
+    for(const piece of pieces){
+     const left=[],right=[];
+     let a=piece.at(-1),u=axis(a)-k;
+     for(const b of piece){
+      const v=axis(b)-k;
+      if(u*v<0){
+       const t=u/(u-v),x=a[0]+t*(b[0]-a[0]),z=a[2]+t*(b[2]-a[2]);
+       const cut=[x,ground(x,z)+.52,z];
+       left.push(cut);right.push(cut);
+      }
+      if(v<=0)left.push(b);
+      if(v>=0)right.push(b);
+      a=b;u=v;
+     }
+     if(left.length>=3)next.push(left);
+     if(right.length>=3)next.push(right);
+    }
+    pieces=next;
+   }
+  }
+  for(const face of pieces)for(let j=2;j<face.length;j++)tri(face[0],face[j-1],face[j],color);
+ }
+ function ribbon([x,z,u,v,w],level,color,paved=false){
+  const len=hypot(u-x,v-z),n=Math.ceil(len/(paved?40:6)),nx=(v-z)/len*w/2,nz=(x-u)/len*w/2;
   let l,r;
   for(let i=0;i<=n;i++){
    const a=x+(u-x)*i/n,b=z+(v-z)*i/n;
    const side=s=>[a+s*nx,ground(a+s*nx,b+s*nz)+level,b+s*nz];
    const L=side(1),D=side(-1);
-   if(i)quad(l,L,D,r,color);
+   if(i){if(paved)pave([l,L,D,r],color);else quad(l,L,D,r,color)}
    l=L;r=D;
   }
   for(let [a,b] of [[x,z],[u,v]]){
+   if(paved){
+    pave(Array.from({length:24},(_,i)=>{
+     const X=a+cos(i*tau/24)*w/2,Z=b+sin(i*tau/24)*w/2;
+     return [X,ground(X,Z)+level,Z];
+    }),color);
+    continue;
+   }
    const y=ground(a,b)+level;
    post(color,a,y-.12,b,w,.24,w);
   }
@@ -57,8 +101,8 @@ export function build(scene){
    tri([x,ground(x,z)+.28,z],shore((i+1)*tau/96),shore(i*tau/96),blue);
   }
  }
- for(const e of streams)ribbon(e,.27,e[4]<20?0x66e4ed:blue);
- for(const e of roads)ribbon(e,.52,0xf1d5a0);
+ for(const e of streams)ribbon(e,.27,e[4]<20?0x66e4df:blue);
+ for(const e of roads)ribbon(e,.52,0xd5bd96,true);
  // Cylinder wall, segmented guard rail, steel trusses and the underside.
  for(let i=0;i<720;i++){
   const edge=(a,h)=>[R*sin(a),h??ground(R*sin(a),R*cos(a)),R*cos(a)];
@@ -73,7 +117,7 @@ export function build(scene){
    for(const y of [5,120,270])post(gold,X,y,Z,47,6,47);
   }
  }
- const ceiling=new T.Mesh(new T.CircleGeometry(R,192),new T.MeshBasicMaterial({color:0xc5e3eb,side:T.DoubleSide}));
+ const ceiling=new T.Mesh(new T.CircleGeometry(R,192),new T.MeshBasicMaterial({color:0xc5e3df,side:T.DoubleSide}));
  ceiling.rotation.x=PI/2;ceiling.position.y=roofY;scene.add(ceiling);
  // Central shaft and ribbed silhouette.
  for(const [w,y,h,c] of [[300,46,23,iron],[262,170,244,0xc4b28d],[298,287,26,iron],[286,80,9,teal],[286,183,10,teal],[294,272,5,gold]])
@@ -88,37 +132,23 @@ export function build(scene){
  const canBuild=(x,z,r)=>!wet(x,z,r)&&!hits(x,z,roads,r)&&!places.some(([,a,b])=>hypot(x-a,z-b)<r+10);
  function house(x,z,w,d,f){
   const y=ground(x,z),h=f*3.25;
-  box(choose([0xffebc6,0xf3c596,0xe3d7c1]),x,y+h/2-1,z,w,h+2,d);
+  box(choose([0xebe7c6,0xebc596,0xe3d7c1]),x,y+h/2-1,z,w,h+2,d);
   box(choose([teal,0xa95537,0x4c6d76]),x,y+h+.56,z,w+.7,1.12,d+.7);
   box(iron,x,y+1.15,z+d/2+.03,1.3,2.3,.1);
   for(let i=1;i<f;i++)box(0x597779,x,y+i*3.25+1.4,z+d/2+.03,w*.67,1.25,.08);
   block(x,z,w,d);
  }
  for(let x=125;x<=975;x+=25)for(let z=-1575;z<=-925;z+=25){
-  if(abs(x-550)<52&&abs(z+1250)<52||abs(x-550)<90&&abs(z+1400)<72)continue;
+  if(abs(x-550)<59&&abs(z+1310)<100||abs(x-550)<90&&abs(z+1400)<72)continue;
   if(!canBuild(x,z,11)||rand()<.22)continue;
   house(x,z,9+rand()*7,10+rand()*7,2+Math.floor(rand()*3));
  }
  for(let x=-1240;x<=-960;x+=28)for(let z=-1030;z<=-770;z+=30)
   if(canBuild(x,z,10)&&rand()>.22)house(x,z,8,11,1+Math.floor(rand()*2));
- // Open transit arch and market. The central aisle stays clear.
- const arch=new T.TorusGeometry(1,.08,6,24,PI);
- add(arch,gold,550,85.5,-1272,8,9,8);
- for(let s of [-1,1]){
-  for(let z=-1440;z<=-1360;z+=10){
-   post(sand,550+s*34,91,z,1.4,13,1.4);block(550+s*34,z,1.4,1.4);
-  }
-  for(let i=0;i<5;i++){
-   const x=550+s*(12+4*i);
-   box(choose([0xeba764,0x32b1ac]),x,88,-1230,2,.2,12);post(iron,x,86.5,-1230,.15,3,.15);
-   block(x,-1230,.2,.2);
-  }
- }
- add(new T.SphereGeometry(1,32,10,0,tau,0,PI/2),0x27b7bb,550,97,-1400,40,21,49);
  for(let x=-620;x<0;x+=50)for(let z=-714;z< -555;z+=14){
   if(canBuild(x,z,10)){box(choose([0xe59b85,0xe5ba53,0xb889ac]),x,ground(x,z)+.42,z,18,.9,6)}
  }
- for(const [x,z,n] of [[850,-1175,2],[610,-573,3],[-1110,1534,2],[1490,620,5],[250,-220,3]]){
+ for(const [x,z,n] of [[850,-1175,2],[-1110,1534,2],[1490,620,5]]){
   const y=ground(x,z);
   for(let j=-n;j<=n;j++){
    const a=x+j*8;
@@ -137,15 +167,19 @@ export function build(scene){
   box(0x765437,x,y+h*.24,z,.48,h*.58,.48);
   add(forest?cone:hedge,choose([0x236856,0x5a8846,0x387b54,0x47744b]),x,y+h*.66,z,h*.54,h*.88,h*.54);
  }
+ const terrainMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true});
+ for(const {vertices,colors} of tiles.values()){
  const shape=new T.BufferGeometry();
  shape.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
  shape.setAttribute('color',new T.Float32BufferAttribute(colors,3));
  shape.computeVertexNormals();
- scene.add(new T.Mesh(shape,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})));
- for(const [geo,rows] of batches){
+ shape.computeBoundingSphere();
+ scene.add(new T.Mesh(shape,terrainMat));
+ }
+ for(const {geo,rows} of batches.values()){
   const m=new T.InstancedMesh(geo,matte,rows.length);
   rows.forEach(([matrix,color],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color)});
-  scene.add(m);
+  m.computeBoundingSphere();m.matrixAutoUpdate=false;scene.add(m);
  }
  return ceiling;
 }
