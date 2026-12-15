@@ -52,7 +52,7 @@
     <tr><td>Switch 窗口</td><td class="gold">召集嚎叫後硬直約 3 秒・雨停失衡 2.5 秒・突進撞牆失衡 2.5 秒（頸側斬擊有額外效果）</td><td class="c">鏈甲減傷：窗口外受傷 ×0.6、窗口內 ×1.5；第三階段防禦歸零 ×1.0、撞牆窗口 ×1.8；轉場與登場無敵</td></tr>
     <tr><td>落單判定</td><td class="gold">離最近隊友 > 6 m 持續 3 秒 → 紅色爪痕圈＋低吼 1.0 秒 → 血狼集中撲咬（第一、二階段）</td><td class="c">合計 2,410 平分給最多 4 隻撲上來的血狼；附近沒有血狼就不觸發傷害</td></tr>
     <tr><td>屋頂灌雨</td><td class="gold">每 120 秒（第三階段 90 秒）、前 3 秒鐵鍊震響＋中央地面變暗、持續 20 秒；全員嗅跡歸零、標記轉移；中央濕地位移 −10%</td><td class="c">雨中不累積嗅跡（同城外暴風雨）；計時從開戰起算</td></tr>
-    <tr><td>主線分支</td><td class="gold">封原輪獵：每波 4 → 3・分時共用：灌雨前多 5 秒鐘聲・放生頭狼：南欄空置、裂陣突進每輪 3 次</td><td class="c">開場前在說明卡選擇</td></tr>
+    <tr><td>主線分支</td><td class="gold">封原輪獵：每波 4 → 3・分時共用：灌雨前多 5 秒鐘聲・放生頭狼：南欄空置、裂陣突進每輪 3 次</td><td class="c">試玩固定走「標準」（玩家不選；分支照設計應由野外支線決定，之後做了任務再自動帶入）；測試可用網址 <code>?boss=closed_hunt|shared_hours|released_leader</code>（或 <code>?flag=</code>）</td></tr>
     <tr><td>隊友</td><td class="c">坦克 HP 11,000、輸出／支援 8,033；每 1.0 秒出手一次（坦克 170、輸出 280、支援 60，乘上狼王的受傷倍率），窗口外頻率 ×0.85；第一階段輸出也貼身打（以前只在窗口出手，看起來像在發呆）；只隊友打也能在約 4 分鐘打完；支援每 2.5 秒補 HP 比例最低的人 7%；看到預警後 0.25–0.55 秒才閃，約 12% 會閃失（第三階段 8%）；倒下撤到入口 20 秒後以 60% HP 回來。隊友外觀沿用共用的玩家角色模型（其他玩家）</td></tr>
     <tr><td>結算</td><td class="gold">EXP 總池 1,620,000、Col 216,000，依參戰貢獻分配；LA 另 +15% EXP；LA 掉落孤狼之牙</td><td class="c">6 人小隊按 6/36 取總池，再乘你的傷害貢獻比例</td></tr>
     <tr><td colspan="3"><b>你的角色與劍技</b>（與狼之原相同）</td></tr>
@@ -82,11 +82,7 @@
       <li><b>第三階段（最後 1 條）孤狼</b>：鏈甲碎裂、狼群退回欄內。牠專撞<b>人最多的地方</b>（裂陣突進：路徑上每多 1 人傷害 +6%）——<b>立刻散開</b>，每人相隔 4 m 以上。最後一次突進撞牆會失衡 2.5 秒。</li>
       <li>所有高傷招式都有地面預警（紅色扇形／直線爪痕／圓圈）與聲音提示，前搖至少 0.8 秒。</li>
     </ul>
-    <b>主線分支旗標</b>（三選一，見 boss.md §2）：
-    <label><input type="radio" name="bflag" value="none" checked> 標準 <span>— 未走分支</span></label>
-    <label><input type="radio" name="bflag" value="closed_hunt"> 封原輪獵 <span>— 每波血狼 4 → 3；灌雨只有標準 3 秒預告</span></label>
-    <label><input type="radio" name="bflag" value="shared_hours"> 分時共用 <span>— 灌雨前多 5 秒遠方鐘聲（共 8 秒）</span></label>
-    <label><input type="radio" name="bflag" value="released_leader"> 放生頭狼 <span>— 南欄空置（只開三座）；但裂陣突進每輪 3 次</span></label>
+    <p id="bossFlagNote" hidden></p>
     <button class="go" id="bossGo">開戰</button> <button id="bossCancel">返回狼之原</button>
   </div>
 </div>

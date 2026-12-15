@@ -512,7 +512,12 @@ const boss = !BOSS_PAGE ? BOSS_STUB : createBossFight(scene, {
   shake: (v) => { S.shake = Math.max(S.shake, v); },
   toast, onEnd: (r) => showBossEnd(r)
 });
-function bossFlag() { const f = document.querySelector('input[name="bflag"]:checked'); return f ? f.value : 'none'; }
+// 主線分支旗標：玩家不在說明卡選——固定「標準」。分支照 boss.md 應由野外支線決定（任務還沒做，做了再從存檔帶入）；
+// 測試用網址 ?boss=旗標（或舊的 ?flag=旗標）可以直接切。
+function bossFlag() {
+  const f = QS.get('boss') || QS.get('flag');
+  return f && Object.hasOwn(BOSS_FLAGS, f) ? f : 'none';
+}
 // 廳內只留大廳自己的火盆與光柱：遠處營地／城內的點光關掉，省下每個像素的光源迴圈
 const _lv = new THREE.Vector3();
 function worldLights(on) {
@@ -539,7 +544,7 @@ async function enterBoss(flagKey) {
 // 離開 Boss 頁：回主頁的黑岩關（?from=boss 讓主頁跳過登入與說明卡、直接站在城內廣場）
 function exitBoss() { location.assign('./index.html?from=boss'); }
 // 主頁：前往 boss.html（帶分支旗標）
-function gotoBoss(flagKey) { location.assign(`./boss.html?flag=${encodeURIComponent(flagKey)}`); }
+function gotoBoss(flagKey) { location.assign(flagKey === 'none' ? './boss.html' : `./boss.html?boss=${encodeURIComponent(flagKey)}`); }
 let prepP = null;
 const prepareOnce = (cb) => (prepP ||= boss.prepare(cb));
 const TRAILHEAD_R = 3.2;
@@ -1293,15 +1298,15 @@ $('go').onclick = () => {
   player.active = true;
   toast('從遺跡哨出發：讀風、管好自己的氣味');
 };
-// 舊網址 ?boss=旗標 → 直接轉到 boss.html
-if (!BOSS_PAGE && QS.has('boss')) location.replace(`./boss.html?flag=${encodeURIComponent(QS.get('boss'))}`);
+// 主頁網址 ?boss=旗標 → 直接轉到 boss.html（測試用）
+if (!BOSS_PAGE && QS.has('boss')) location.replace(`./boss.html?boss=${encodeURIComponent(QS.get('boss'))}`);
 if (BOSS_PAGE) {
-  // Boss 頁：站在入口內側，先在背景蓋好大廳，說明卡選分支旗標後開打
+  // Boss 頁：站在入口內側，先在背景蓋好大廳，說明卡按開戰後開打
   [player.x, player.z] = ENTRY.inside;
   player.heading = Math.atan2(HALL.x - player.x, HALL.z - 12 - player.z);
   cam.yaw = player.heading + Math.PI; cam.pitch = 0.14; cam.dist = 10;
-  const f = QS.get('flag');
-  if (f && f in BOSS_FLAGS) { const r = document.querySelector(`input[name="bflag"][value="${f}"]`); if (r) r.checked = true; }
+  const f = bossFlag();
+  if (f !== 'none') { const n = $('bossFlagNote'); n.hidden = false; n.innerHTML = `<b>測試旗標</b>：${BOSS_FLAGS[f].name}（網址參數）`; }
   prepareOnce((msg) => { $('loading').textContent = msg; }).then(() => {
     boss.preview();
     boss.warmup(() => renderer.compile(scene, camera));
