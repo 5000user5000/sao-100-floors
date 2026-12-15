@@ -50,7 +50,9 @@ const CLEAR_FOG = new THREE.Color(0x8e8aa6), WARM_FOG = new THREE.Color(0xc89a86
 scene.fog = new THREE.Fog(CLEAR_FOG.clone(), 60, 420);
 scene.background = CLEAR_FOG.clone();
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 900);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 900);
+const fitFov = () => { camera.fov = camera.aspect < 1 ? 76 : 60; };
+fitFov(); camera.updateProjectionMatrix();
 const pipeline = createAincradCinemaPipeline(renderer, camera); // 不支援 WebGL2 時回傳 null → 直接 renderer.render
 
 const NOON = new THREE.Color(0xffa45e), STORM_LIGHT = new THREE.Color(0xd9e0ff); // 黃昏低角度暖光約 2600K / 暴風雨 7200K
@@ -178,6 +180,7 @@ addEventListener('keydown', (e) => {
   if (S.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
   keys.add(e.code);
   if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyH' && !e.repeat) toggleClean();
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'KeyO') { setView(view.mode === 'bird' ? 'walk' : 'bird'); return; }
@@ -193,7 +196,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-const cam = { yaw: 0, pitch: 0.32, dist: 7.5 };
+const cam = { yaw: 0, pitch: 0.12, dist: 6.2 };   // 人眼高度、略過肩：地平線在畫面中上、天空約佔三成（參考第 41 層）
 let dragId = null, lastX = 0, lastY = 0;
 const touchMove = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 const canvas = renderer.domElement;
@@ -218,7 +221,7 @@ canvas.addEventListener('pointermove', (e) => {
       view.pitch = Math.max(0.45, Math.min(1.45, view.pitch + (e.clientY - lastY) * 0.004));
     } else {
       cam.yaw -= (e.clientX - lastX) * 0.006;
-      cam.pitch = Math.max(0.05, Math.min(1.2, cam.pitch + (e.clientY - lastY) * 0.004));
+      cam.pitch = Math.max(-0.12, Math.min(1.2, cam.pitch + (e.clientY - lastY) * 0.004));
     }
     lastX = e.clientX; lastY = e.clientY;
   }
@@ -386,6 +389,11 @@ $('skipStorm').onclick = () => {
 $('mute').onclick = toggleMute;
 $('restart').onclick = () => respawn(false, true);
 $('infoToggle').onclick = () => $('info').classList.toggle('open');
+// 介面減量：右上詳情、左下操作說明預設收起；H 淨景藏掉全部介面（參考第 41 層）
+function toggleClean() { document.body.classList.toggle('clean'); }
+$('cleanBtn').onclick = toggleClean;
+$('hudMore').onclick = () => { const min = $('hud').classList.toggle('min'); document.body.classList.toggle('more', !min); $('hudMore').textContent = min ? '詳情 ▾' : '收起 ▴'; };
+$('helpToggle').onclick = () => { const min = $('controls').classList.toggle('min'); $('helpToggle').classList.toggle('on', !min); if (min) $('info').classList.remove('open'); };
 $('again').onclick = () => { $('finish').classList.remove('show'); respawn(false, true); };
 $('menuBtn').onclick = () => menu.show('profile');
 
@@ -984,14 +992,17 @@ function updateCamera(dt) {
     if (r > lim) { tmpV.set(HALL.x + rx / r * lim, Math.min(cy, HALL.clearance - 1), HALL.z + rz / r * lim); camera.position.lerp(tmpV, Math.min(1, dt * 10)); }
     else { tmpV.set(cx, Math.min(cy, HALL.clearance - 1), cz); camera.position.lerp(tmpV, Math.min(1, dt * 10)); }
     if (S.shake > 0) { S.shake -= dt; camera.position.x += (Math.random() - 0.5) * S.shake; camera.position.y += (Math.random() - 0.5) * S.shake; }
-    camera.lookAt(player.x, py, player.z);
+    const hl = 0.7 * (1 - Math.min(1, cam.pitch / 0.9));
+    camera.lookAt(player.x - Math.sin(cam.yaw) * 1.5 * hl, py + hl, player.z - Math.cos(cam.yaw) * 1.5 * hl);
     return;
   }
   if (S.surface === 'water') cy = Math.max(cy, waterLevelAt(cx, cz) + 0.5);
   tmpV.set(cx, cy, cz);
   camera.position.lerp(tmpV, Math.min(1, dt * 10));
   if (S.shake > 0) { S.shake -= dt; camera.position.x += (Math.random() - 0.5) * S.shake; camera.position.y += (Math.random() - 0.5) * S.shake; }
-  camera.lookAt(player.x, py, player.z);
+  // 注視點放在頭頂上方、略往前：角色落在畫面下三分之一，前方的路與地標佔畫面中央
+  const lift = 0.55 * (1 - Math.min(1, cam.pitch / 0.9));
+  camera.lookAt(player.x - Math.sin(cam.yaw) * 1.2 * lift, py + lift, player.z - Math.cos(cam.yaw) * 1.2 * lift);
 }
 function stormBuild() {
   // 0..1：雨前 90 秒預警期間雲層逐步壓下
@@ -1115,7 +1126,7 @@ function frame() {
 }
 
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  camera.aspect = innerWidth / innerHeight; fitFov(); camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
 
@@ -1143,7 +1154,7 @@ if (BOSS_PAGE) {
   prepareOnce((msg) => { $('loading').textContent = msg; }).then(() => { boss.preview(); $('loading').classList.add('hide'); $('bossBrief').classList.add('show'); });
 } else if (QS.get('from') === 'boss') {
   // 從 Boss 頁回來：跳過登入與說明卡，站在黑岩關廣場西側、面向北城門
-  player.x = TOWN.plaza[0] - 6; player.z = TOWN.plaza[1] - 2; player.heading = Math.PI; cam.yaw = 0; cam.pitch = 0.3; cam.dist = 6.5;
+  player.x = TOWN.plaza[0] - 6; player.z = TOWN.plaza[1] - 2; player.heading = Math.PI; cam.yaw = 0; cam.pitch = 0.12; cam.dist = 6.2;
   player.active = true;
   addEventListener('pointerdown', () => { initAudio(); audio.ctx?.resume(); }, { once: true });
   toast('回到黑岩關');
