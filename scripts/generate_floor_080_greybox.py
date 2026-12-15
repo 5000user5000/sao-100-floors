@@ -650,7 +650,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     # Boss Phase 2–3 齒輪風道圓筒中樞（Ø84 m, floor_z=36..top_z=62 m）
     m_gw.add_cylinder(gx, gy, b2_z0 - 2.0, b2_z0, b2_r, 24, "#3b4450", "#5b6878")
     m_gw.add_hollow_ring(gx, gy, b2_z0, b2_z1, b2_r - 2.0, b2_r, 24, "#4b5563", "#b89348")
-    # 通往第 81 層之樓梯井（S-7：(0, 740), z=68 → 260 m）與 4 m 寬連接鋼橋
+    # 通往第 81 層之樓梯井（S-7：(0, 740), z=68 → 285 m；穿過第 81 層底盤〔底面 260 m〕到第 81 層地面，285 m 暫定）與 4 m 寬連接鋼橋
     st = gw["floor_81_stairwell"]
     stx, sty = float(st["center"]["x"]), float(st["center"]["y"])
     st_r = float(st["radius_m"])
