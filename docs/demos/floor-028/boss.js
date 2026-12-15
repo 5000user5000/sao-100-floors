@@ -4,6 +4,7 @@
 // 單人試玩：你＋5 名攻略隊友（坦克 2、輸出 2、支援 1）組成 6 人小隊。AI-assisted（Claude），human_curator: @clktease。
 import * as THREE from 'three';
 import { createWolfBody } from './wolf-body.js';
+import { dressAlly, recolorAlly } from './ally-gear.js';
 import { HALL, PENS, ENTRY, THRONE, hallCollide, buildHall, polar } from './boss-hall.js';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import { DESIGN, bleedScent } from './scent-rules.js';
@@ -55,12 +56,18 @@ const FLAGS = {
   released_leader: { name: '放生頭狼', skipPen: 'S', charges: 3, note: '四座狼欄只開三座（南欄空置）；裂陣突進每輪 3 次' }
 };
 export const BOSS_FLAGS = FLAGS;
+// 5 名原創隊友：模型都是第 1 層共用模型（相對路徑載入、不複製），外掛裝備在 ally-gear.js；名字與造型皆為原創
 const ALLIES = [
-  { name: '貝恩', role: 'tank', tint: 0x9fb4c8, weapon: 'weapon_straight_sword.glb' },
-  { name: '歐拉', role: 'tank', tint: 0xb4b8a0, weapon: 'weapon_straight_sword.glb' },
-  { name: '達格', role: 'dps', tint: 0xc8a8a0, weapon: 'weapon_nodachi.glb' },
-  { name: '莉絲', role: 'dps', tint: 0xb8a8c8, weapon: 'weapon_straight_sword.glb' },
-  { name: '妮雅', role: 'heal', tint: 0xa8c8b0, weapon: 'weapon_rapier.glb' }
+  { name: '貝恩', role: 'tank', model: 'npc_blacksmith.glb', rigRole: 'npc_blacksmith', h: 1.84, tint: 0x9fb0c4, weapon: 'weapon_straight_sword.glb',
+    gear: { shield: 'kite', shieldColors: { face: 0x34465c, trim: 0x8c6a34, emblem: 0xd8d2c4 }, pauldrons: 'heavy', cuirass: true } },
+  { name: '歐拉', role: 'tank', model: 'npc_blacksmith.glb', rigRole: 'npc_blacksmith', h: 1.8, tint: 0xc4b498, weapon: 'weapon_straight_sword.glb',
+    gear: { shield: 'round', shieldColors: { face: 0x6a3a22, trim: 0x8c6a34 }, pauldrons: 'heavy', plate: 0x4a4640, pelt: true, cuirass: true } },
+  { name: '達格', role: 'dps', model: 'player_swordsman.glb', rigRole: 'player', h: 1.76, tint: 0xffffff, recolor: { color: 0x9a5442, mix: 0.8, gamma: 0.55 }, weapon: 'weapon_nodachi.glb',
+    gear: { hood: 0x6a2a22, pauldrons: 'right' } },
+  { name: '莉絲', role: 'dps', model: 'player_swordsman.glb', rigRole: 'player', h: 1.7, tint: 0xffffff, recolor: { color: 0x86aab0, mix: 0.9, gamma: 0.42 }, weapon: 'weapon_straight_sword.glb',
+    gear: { scarf: 0xd6c08c, pauldrons: 'light', plate: 0x5a6470 } },
+  { name: '妮雅', role: 'heal', model: 'ally_rapier_fencer.glb', rigRole: 'ally', h: 1.66, tint: 0xffffff, recolor: { color: 0x7d8f6a, mix: 0.92, gamma: 1.1 }, weapon: 'weapon_rapier.glb',
+    gear: { sash: 0x6b5634, hood: 0x3e5a44 } }
 ];
 const ROLE_ZH = { tank: '坦克', dps: '輸出', heal: '支援', player: '你' };
 
@@ -208,11 +215,13 @@ export function createBossFight(scene, opts) {
     }
     onProgress('召集攻略隊…');
     for (const a of ALLIES) {
-      const res = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
+      const res = await loadSmartGlb(a.model, { targetHeight: a.h, role: a.rigRole });
       const ally = { ...a, rig: res, group: new THREE.Group(), x: 0, z: 0, heading: 0, speed: 0, walkPhase: Math.random() * 6, hp: 0, maxHp: C.allyHp[a.role],
         scent: 0, lostAcc: 0, combatT: 99, atk: null, atkCd: 0, down: false, downT: 0, evade: null, slot: null, healT: 0, tag: null, isAlly: true, kbx: 0, kbz: 0 };
       if (res) {
-        res.group.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; const mats = Array.isArray(n.material) ? n.material : [n.material]; mats.forEach((m) => { if (m && m.color) m.color.multiply(new THREE.Color(a.tint)); }); } });
+        res.group.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; const mats = Array.isArray(n.material) ? n.material : [n.material]; mats.forEach((m) => { if (m && m.color) m.color.multiply(Array.isArray(a.tint) ? new THREE.Color().setRGB(...a.tint) : new THREE.Color(a.tint)); }); } });
+        if (a.recolor) recolorAlly(res, a.recolor);
+        dressAlly(res, a.h, a.gear);
         ally.group.add(res.group);
         const w = await loadSmartGlb(a.weapon, { targetHeight: a.weapon.includes('nodachi') ? 1.5 : a.weapon.includes('rapier') ? 1.1 : 1.18, role: 'weapon_sword' });
         if (w && res.rightHandBone) {
