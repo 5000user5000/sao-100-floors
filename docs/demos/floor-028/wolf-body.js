@@ -19,7 +19,7 @@ function join(a, b, r) {
 }
 const LEG_X = 0.1, FRONT_Z = 0.34, HIND_Z = -0.42, PAW_Y = 0.045;
 
-function bodyField(mane, king = false) {
+function bodyField(mane, king = false, spikes = true) {
   return (x, y, z) => {
     const X = Math.abs(x);
     // 深胸、收腰、結實的後臀；頸部往前上方伸，外面再包一圈厚鬃毛
@@ -29,35 +29,75 @@ function bodyField(mane, king = false) {
     const neck = ell(X, y, z, 0, 1.02, 0.53, 0.115, 0.15, 0.17);
     let ruff = ell(X, y, z, 0, 0.93, 0.4, 0.2 * mane, 0.22 * mane, 0.19 * mane);
     if (king) {                                       // 狼王：鬃毛一綹一綹往後披，輪廓是鋸齒狀的
-      const a = Math.atan2(y - 0.9, X);
-      ruff += 0.022 * Math.abs(Math.sin(a * 7 + z * 26)) - 0.012;
-      ruff = join(ruff, ell(X, y, z, 0, 1.06, 0.18, 0.09, 0.08, 0.26), 0.06);   // 背脊的鬃毛脊
+      ruff = join(ruff, ell(X, y, z, 0, 1.0, 0.2, 0.085, 0.075, 0.24), 0.06);   // 背脊的鬃毛脊
+      if (spikes) {
+        // 一束束往後、往外翹的鬃毛尖：角度方向的尖峰 × 沿 z 往後錯開
+        // 一格一格錯開的毛束（角度 × 前後），每束是往外的小尖錐
+        const a = Math.atan2(y - 0.92, X);
+        const tb = Math.max(0, Math.sin(a * 9 + z * 8)) * Math.max(0, Math.sin(z * 30 + a * 3));
+        const out = smoothstep(z, 0.14, 0.3) * (1 - smoothstep(z, 0.56, 0.66));
+        ruff -= 0.06 * tb * tb * out;
+        // 背上一排逆立的護毛脊，從頸後延到腰
+        const crest = ell(X, y, z, 0, 1.03 - 0.12 * Math.max(0, 0.2 - z), 0.02, 0.035, 0.06, 0.4);
+        const teeth = Math.max(0, Math.sin(z * 34)) ** 2;
+        ruff = Math.min(ruff, crest - 0.028 * teeth + 0.01);
+      }
     }
     let body = join(join(chest, waist, 0.12), rump, 0.1);
     body = join(body, join(neck, ruff, 0.07), 0.08);
     // 前腳：肩胛 → 前臂 → 腕 → 掌
-    const lk = king ? 1.28 : 1, sk = king ? 1.14 : 1;      // 狼王四肢更粗、掌更大
+    const lk = king ? 1.28 : 1, sk = king ? 1.14 : 1, lo = king ? 1.06 : 1;   // 狼王上臂與大腿更粗，腕以下收細
     const fSh = ell(X, y, z, 0.11, 0.62, 0.3, 0.075 * sk, 0.19, 0.1 * sk);
     const fArm = ell(X, y, z, LEG_X, 0.34, 0.32, 0.05 * lk, 0.2, 0.056 * lk);
-    const fWrist = ell(X, y, z, LEG_X, 0.12, 0.335, 0.04 * lk, 0.085, 0.043 * lk);
-    const fPaw = Math.max(ell(X, y, z, LEG_X, PAW_Y, FRONT_Z + 0.03, 0.052 * lk, 0.046, 0.075 * lk), -y);
-    const front = join(join(join(fSh, fArm, 0.05), fWrist, 0.025), fPaw, 0.03);
+    const fWrist = ell(X, y, z, LEG_X, 0.12, 0.335, 0.04 * lo, 0.085, 0.043 * lo);
+    const fPaw = Math.max(ell(X, y, z, LEG_X, PAW_Y, FRONT_Z + 0.03, 0.052 * (lk + lo) / 2, 0.046, 0.075 * (lk + lo) / 2), -y);
+    let front = join(join(join(fSh, fArm, 0.05), fWrist, 0.025), fPaw, 0.03);
+    if (king) {                                      // 肘頭往後凸、前臂上粗下細
+      front = join(front, ell(X, y, z, 0.112, 0.47, 0.255, 0.058, 0.075, 0.06), 0.04);
+      front = join(front, ell(X, y, z, LEG_X, 0.4, 0.33, 0.062, 0.11, 0.07), 0.04);
+    }
     // 後腳：大腿 → 往後折的跗關節 → 蹠骨 → 掌
     const hTh = ell(X, y, z, 0.115, 0.64, -0.37, 0.09 * sk, 0.22, 0.14 * sk);
     const hSh = ell(X, y, z, LEG_X, 0.39, -0.49, 0.052 * lk, 0.14, 0.065 * lk);
-    const hMt = ell(X, y, z, LEG_X, 0.17, -0.455, 0.04 * lk, 0.13, 0.047 * lk);
-    const hPaw = Math.max(ell(X, y, z, LEG_X, PAW_Y, HIND_Z + 0.02, 0.052 * lk, 0.046, 0.075 * lk), -y);
-    const hind = join(join(join(hTh, hSh, 0.05), hMt, 0.03), hPaw, 0.03);
+    const hMt = ell(X, y, z, LEG_X, 0.17, -0.455, 0.04 * lo, 0.13, 0.047 * lo);
+    const hPaw = Math.max(ell(X, y, z, LEG_X, PAW_Y, HIND_Z + 0.02, 0.052 * (lk + lo) / 2, 0.046, 0.075 * (lk + lo) / 2), -y);
+    let hind = join(join(join(hTh, hSh, 0.05), hMt, 0.03), hPaw, 0.03);
+    if (king) {                                      // 小腿肌往後鼓、跗關節尖角
+      hind = join(hind, ell(X, y, z, 0.11, 0.46, -0.47, 0.068, 0.13, 0.085), 0.05);
+      hind = join(hind, ell(X, y, z, LEG_X, 0.26, -0.525, 0.04, 0.055, 0.045), 0.03);
+    }
     return join(body, Math.min(front, hind), 0.05);
   };
 }
 /** 狼王的鏈甲與護頸：身體距離場往外推一層，只留前半身、腿根以上。 */
 function armorField() {
-  const body = bodyField(1.5, true);
+  const body = bodyField(KING_MANE, true, false);
   return (x, y, z) => {
-    const d = body(x, y, z) - 0.03;
-    const region = Math.max(-0.02 - z, 0.56 - y, z - 0.68);
-    return Math.max(d, region);
+    const d = body(x, y, z) - 0.024;
+    // 背甲：肩到腰的上半身，下緣是一片片甲片的弧
+    const back = Math.max(-0.08 - z, z - 0.36, 0.87 - y + 0.022 * Math.abs(Math.sin(z * 26)));
+    // 護頸：一道斜套在頸根的厚環
+    const collar = Math.max(Math.abs(z - 0.47 - 0.35 * (y - 0.95)) - 0.04, 0.7 - y);
+    return Math.max(d, Math.min(back, collar));
+  };
+}
+const KING_MANE = 1.48;
+/** 狼王的頭：吻部更長更方、額段明顯、眉骨厚、兩頰有往後翹的頰毛。 */
+function kingHeadField() {
+  return (x, y, z) => {
+    const X = Math.abs(x);
+    const cranium = ell(X, y, z, 0, 0.025, -0.03, 0.11, 0.092, 0.125);
+    const cheek = ell(X, y, z, 0.058, -0.03, 0.01, 0.07, 0.064, 0.09);
+    const taper = 1 + Math.max(0, z - 0.12) * 1.1;
+    const muzzle = ell(X * taper, y, z, 0, -0.028, 0.17, 0.062, 0.054, 0.18);
+    const bridge = ell(X, y, z, 0, 0.0, 0.18, 0.04, 0.03, 0.16);
+    const brow = ell(X, y, z, 0.042, 0.058, 0.07, 0.046, 0.027, 0.045);
+    let f = join(join(cranium, cheek, 0.04), join(muzzle, bridge, 0.03), 0.045);
+    f = join(f, brow, 0.02);
+    // 頰毛：往後下方翹的幾束尖毛
+    const a = Math.atan2(y + 0.02, X);
+    const tuft = ell(X, y, z, 0.072, -0.02, -0.07, 0.05, 0.07, 0.055) - 0.02 * Math.max(0, Math.sin(a * 7 + z * 30)) ** 3;
+    return join(f, tuft, 0.03);
   };
 }
 function headField(leader) {
@@ -145,10 +185,16 @@ const PAINT = {
     col *= 0.62 + 0.7 * grain;
     #ifdef KING
       // 狼王：粗硬的護毛一束束順著身體往後，背上與鬃毛尖端泛灰白
-      float strand = fn(vec3(p.x * 150.0, p.y * 150.0, p.z * 11.0));
-      col *= 0.6 + 0.8 * strand;
-      float frost = smoothstep(0.62, 0.9, fn(vec3(p.x * 70.0, p.y * 70.0, p.z * 7.0))) * smoothstep(0.7, 1.0, p.y + 0.3 * mane);
-      col = mix(col, vec3(0.34, 0.35, 0.38), frost * 0.5);
+      float strand = fn(vec3(p.x * 95.0, p.y * 95.0, p.z * 9.0));
+      col *= 0.72 + 0.56 * strand;
+      float frost = smoothstep(0.55, 0.85, fn(vec3(p.x * 70.0, p.y * 70.0, p.z * 7.0))) * smoothstep(0.9, 1.08, p.y + 0.25 * mane);
+      col = mix(col, vec3(0.46, 0.47, 0.5), frost * 0.5);
+      // 黑鬃：頸根一整圈（含頸側、胸前上緣）壓成近黑
+      float kmane = smoothstep(0.14, 0.3, p.z) * (1.0 - smoothstep(0.6, 0.7, p.z)) * smoothstep(0.66, 0.86, p.y);
+      col = mix(col, uSaddle * (0.8 + 0.6 * strand), kmane * 0.85);
+      // 鬃毛尖端（離身體最遠的部分）泛銀白
+      float tipSil = smoothstep(1.06, 1.16, p.y + 0.4 * ax) * smoothstep(0.1, 0.3, p.z) * strand;
+      col = mix(col, vec3(0.5, 0.51, 0.55), tipSil * 0.3);
     #endif
     diffuseColor.rgb = col;
   `,
@@ -163,7 +209,7 @@ const PAINT = {
     float cheek = (1.0 - smoothstep(-0.03, 0.0, p.y)) * smoothstep(0.035, 0.07, ax);
     col = mix(col, uCream, max(muzzle, cheek) * 0.85);
     col = mix(col, uSaddle * 0.6, smoothstep(0.19, 0.26, p.z) * smoothstep(-0.03, 0.0, p.y)); // 鼻樑深色
-    #ifdef LEADER
+    #if defined(LEADER) && !defined(KING)
       float scar = 1.0 - smoothstep(0.003, 0.007, abs(p.x - 0.04 - (p.z - 0.05) * 0.4 + p.y * 0.3));
       col = mix(col, vec3(0.62, 0.52, 0.48), scar * step(-0.01, p.y) * step(p.z, 0.16) * step(0.0, p.x));
     #endif
@@ -249,11 +295,12 @@ function geometries(leader, king = false) {
   const key = king ? 'K' : leader ? 'L' : 'W';
   if (cache[key]) return cache[key];
   const bounds = [[-0.36, 0.36], [-0.03, 1.34], [-0.72, 0.82]];
-  const field = bodyField(king ? 1.5 : leader ? 1.22 : 1, king);
+  const field = bodyField(king ? KING_MANE : leader ? 1.22 : 1, king);
   const near = surfaceNets(field, king ? 0.0155 : 0.021, ...bounds);
   const far = surfaceNets(field, king ? 0.024 : 0.036, ...bounds);
-  const head = surfaceNets(headField(leader || king), king ? 0.0065 : 0.009, [-0.17, 0.17], [-0.12, 0.16], [-0.17, 0.33]);
-  const armor = king ? surfaceNets(armorField(), 0.0175, [-0.4, 0.4], [0.5, 1.38], [-0.08, 0.76]) : null;
+  const head = king ? surfaceNets(kingHeadField(), 0.0062, [-0.2, 0.2], [-0.14, 0.16], [-0.2, 0.38])
+    : surfaceNets(headField(leader), 0.009, [-0.17, 0.17], [-0.12, 0.16], [-0.17, 0.33]);
+  const armor = king ? surfaceNets(armorField(), 0.0165, [-0.4, 0.4], [0.5, 1.38], [-0.14, 0.76]) : null;
   // 耳殼：尖、外凸內凹
   const earGeo = (notch) => {
     const g = new THREE.BufferGeometry(), pos = [], idx = [];
@@ -277,7 +324,8 @@ function geometries(leader, king = false) {
   };
   const ear = earGeo(false), earNotched = king ? earGeo(true) : null;
   const jaw = new THREE.SphereGeometry(1, 14, 8, 0, PI * 2, PI * 0.5, PI * 0.5);
-  jaw.scale(0.045, 0.034, 0.13); jaw.translate(0, 0, 0.1);
+  if (king) { jaw.scale(0.052, 0.036, 0.165); jaw.translate(0, 0, 0.115); }
+  else { jaw.scale(0.045, 0.034, 0.13); jaw.translate(0, 0, 0.1); }
   const eye = new THREE.SphereGeometry(1, 12, 8); eye.scale(0.013, 0.008, 0.008);
   const nose = new THREE.SphereGeometry(1, 12, 8); nose.scale(0.024, 0.018, 0.018);
   cache[key] = { near, far, head, ear, earNotched, armor, jaw, eye, nose, prep: new Map() };
@@ -340,7 +388,7 @@ function blobTexture() {
 const PALETTE = {
   wolf: { coat: 0x766a60, saddle: 0x2b2624, cream: 0xcbbca4, rust: 0x6b4232, rim: 0xffc890, tip: 0x1d1a19, eye: 0xffb030 },
   leader: { coat: 0x30262a, saddle: 0x0e0a0b, cream: 0x7d655c, rust: 0x7e1d15, rim: 0xd8826a, tip: 0x0b0808, eye: 0xff3a1a },
-  king: { coat: 0x221f22, saddle: 0x080707, cream: 0x37322f, rust: 0x2c2a2c, rim: 0x55607a, tip: 0x050505, eye: 0xd6e2ee }
+  king: { coat: 0x3d3a38, saddle: 0x0b0a0a, cream: 0x77706a, rust: 0x23211f, rim: 0x5c6478, tip: 0x060606, eye: 0xd6e2ee }
 };
 
 /**
@@ -397,13 +445,13 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
   const ears = [-1, 1].map((s) => {
     const j = new THREE.Group(); j.position.set(s * 0.058, 0.07, -0.05); j.rotation.set(-0.15, s * 0.35, -s * 0.28);
     const e = new THREE.Mesh(king && s < 0 ? G.earNotched : G.ear, mats.ear); e.castShadow = true; j.add(e); headJoint.add(j);
-    const eye = new THREE.Mesh(G.eye, eyeMat); eye.position.set(s * 0.05, 0.035, 0.095); eye.rotation.set(0, s * 0.45, s * 0.2); headJoint.add(eye);
+    const eye = new THREE.Mesh(G.eye, eyeMat); eye.position.set(s * (king ? 0.06 : 0.05), king ? 0.034 : 0.035, king ? 0.108 : 0.095); if (king) eye.scale.setScalar(1.15); eye.rotation.set(0, s * 0.45, s * 0.2); headJoint.add(eye);
     if (king) {                                                       // 冷灰色眼睛、鎖定時瞳孔收成一線
       const pu = new THREE.Mesh(G.eye, dark); pu.scale.set(0.3, 1.05, 1.05); pu.position.set(0.004, 0, 0.002); eye.add(pu); pupils.push(pu);
     }
     return j;
   });
-  const nose = new THREE.Mesh(G.nose, dark); nose.position.set(0, -0.012, 0.305); headJoint.add(nose);
+  const nose = new THREE.Mesh(G.nose, dark); nose.position.set(0, king ? -0.008 : -0.012, king ? 0.345 : 0.305); if (king) nose.scale.set(1.25, 1.05, 1.1); headJoint.add(nose);
   const jaw = new THREE.Group(); jaw.position.set(0, -0.045, 0.03); headJoint.add(jaw);
   const jawMesh = new THREE.Mesh(G.jaw, mats.head); jawMesh.castShadow = true; jaw.add(jawMesh);
 
@@ -605,7 +653,7 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
     const hunt = hunting ? 1 : 0;
     const howl = Math.min(1, w.howl);
     const sniff = w.sniff * (1 - lie);
-    B.neck = -howl * 0.75 + sniff * 0.55 + lie * 0.25 + lunge * 0.06 - snap * 0.1 + hunt * 0.12 * (1 - sniff) + 0.3 * ov.crouch - 0.35 * ov.rear + ov.neck;
+    B.neck = -howl * 0.75 + sniff * 0.55 + lie * 0.25 + lunge * 0.06 - snap * 0.1 + hunt * 0.12 * (1 - sniff) + 0.3 * ov.crouch - 0.35 * ov.rear + ov.neck - (king ? 0.14 : 0);
     bodyPoint(0, 0.92, 0.42, P3);
     neckPivot.position.set(P3[0], P3[1], P3[2]);
     neckPivot.rotation.set(B.pitch + B.flex + B.neck, 0, B.roll, 'ZXY');
@@ -639,7 +687,7 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
         const ax = Math.sin(sway), ay = Math.cos(sway) * Math.sin(bend), az = -Math.cos(sway) * Math.cos(bend);
         const len = 0.032;
         if (k > 0) { x += ax * len; y += ay * len; z += az * len; }
-        const r = (0.035 + 0.06 * Math.sin(PI * Math.pow(f, 0.55))) * (1 - 0.8 * smoothstep(f, 0.72, 1)) * (k === TAIL_RINGS - 1 ? 0.3 : 1);
+        const r = (0.035 + 0.06 * Math.sin(PI * Math.pow(f, 0.55))) * (1 - 0.8 * smoothstep(f, 0.72, 1)) * (k === TAIL_RINGS - 1 ? 0.3 : 1) * (king ? 1.35 : 1);
         // 環的局部座標：垂直於尾巴走向
         let sx = -az, sz = ax; const sl = Math.hypot(sx, sz) || 1; sx /= sl; sz /= sl;
         const ux = ay * sz, uy = az * sx - ax * sz, uz = -ay * sx;

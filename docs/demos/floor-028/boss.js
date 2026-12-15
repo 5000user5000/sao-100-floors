@@ -11,8 +11,8 @@ import { DESIGN, bleedScent } from './scent-rules.js';
 
 // ---------------- 數值：照 boss.md ----------------
 export const BOSS_DESIGN = Object.freeze({
-  bars: 6, raidHp: 480000, raidSize: 36,            // §3：6 條血、總 HP 480,000（每條 80,000）；推薦 36 人
-  p2At: 4 / 6, p3At: 1 / 6,                          // Phase 1：第 6–5 條、Phase 2：第 4–2 條、Phase 3：最後 1 條
+  bars: 3, raidHp: 480000, raidSize: 36,            // §3 寫 6 條血、總 HP 480,000；試玩回饋（SAO 的 Boss 血條不會那麼多）改成 3 條，見 BOSS_CHOSEN.hp
+  p2At: 2 / 3, p3At: 1 / 3,                          // 第一階段：第 3 條、第二階段：第 2 條、第三階段：最後 1 條
   penEveryS: 40, waveSize: 4, penWarnS: 2,           // §2：第一階段每 40 秒輪開一欄、4 隻血狼（Lv.42）；開欄前 2 秒鐵鍊聲＋火盆
   loneM: 6, loneS: 3, loneDelayS: 1.0, loneDmg: 2410, // 落單：離最近隊友 > 6 m 持續 3 秒 → 紅色爪痕圈＋低吼 1.0 秒 → 集中撲咬合計 30%
   rainEveryS: 120, rainEveryP3S: 90, rainWarnS: 3, rainS: 20, wetMove: 0.9, // 屋頂灌雨；中央濕地閃避位移 −10%
@@ -24,7 +24,9 @@ export const BOSS_DESIGN = Object.freeze({
   pounce: { tele: 1.0, dmg: 2731, slide: 2.0 },      // 追獵撲擊：伏低 1.0 秒、直線爪痕；34%；撲空後滑行約 2 秒
   sweep: { tele: 0.9, dmg: 1928, r: 5 },             // 鏈甲橫甩：轉身 0.9 秒；近身 360°、24%＋擊退；退出 5 m
   maul: { tele: 0.8, dmg: 2249 },                    // 撕咬：張口 0.8 秒、嘴邊紅光；單體 28%
-  hunt: { tele: 1.2, wolves: 6 },                    // 群狼圍獵：長嚎 1.2 秒、兩欄同開共 6 隻
+  hunt: { tele: 1.2, wolves: 4 },                    // 群狼圍獵：長嚎 1.2 秒、兩欄同開（設計檔 6 隻；試玩回饋小狼只穿插，減為 4 隻）
+  leap: { tele: 1.0, r: 4.5, dmg: 2249, air: 0.8, window: 1.6 }, // 躍擊（本原型新增）：伏低 1.0 秒、落點紅圈 4.5 m、28%＋擊退；落地硬直 1.6 秒
+  fstomp: { tele: 0.8, r: 7, half: 50, dmg: 1767 },  // 前爪踏擊（王座踏擊移到場上）：前方扇形 7 m、22%＋擊退
   p2Window: 2.5,                                     // 灌雨結束：踩進濕地失衡約 2.5 秒
   charge: { tele: 1.2, count: 2, gap: 1.5, w: 4, base: 1767, per: 0.06, cap: 3213 }, // 裂陣突進
   spin: { tele: 0.9, r: 7, dmg: 2410 },              // 孤狼迴旋：尾巴甩動 0.9 秒、半徑 7 m、30%
@@ -36,17 +38,18 @@ export const BOSS_DESIGN = Object.freeze({
 // ---------------- 數值：本原型自選（設計檔沒寫；「數值來源」面板逐條列出） ----------------
 export const BOSS_CHOSEN = Object.freeze({
   party: 6,                                  // 你＋5 名隊友
-  hp: Math.round(480000 * 6 / 36),           // HP 依人數比例：480,000 × 6/36 = 80,000（每條 13,333）
+  hp: 45000,                                 // 試玩回饋：3 條血、每條 15,000（原本依人數比例 80,000，打起來太久）
   scale: 4.1,                                // 狼模型放大 4.1 倍 ≈ 肩高 4 m、含尾體長 9 m
   armorMult: 0.6, windowMult: 1.5, p3Mult: 1.0, p3WindowMult: 1.8, // 鏈甲減傷／Switch 窗口暴露部位加傷／第三階段防禦歸零、頸側斬擊加成
-  summonEveryS: 22, firstSummonS: 6, firstWaveS: 20,     // 第一波在開戰後 20 秒（之後每 40 秒）
+  summonEveryS: 30, firstSummonS: 10, p1Wave: 3,          // 第一階段：朔牙在場上跑，每 30 秒召集嚎叫一次、放一欄 3 隻小狼（只穿插，不是主菜）
+  leapCd: [9, 8, 7], fstompCd: 5, circleCd: 16, circleSpeed: 10, maxWolves: 5,
   stompFanR: 10, stompHalfDeg: 55, stompCd: 6, knockM: 5,
   walkSpeed: 3.2, p3Speed: 5.6, pounceSpeed: 16, chargeSpeed: 19,
   maulRange: 3.4, huntCd: 32, pounceCd: 9, sweepCd: 8, spinCd: 7, scentHuntCd: 9,
   wolfHp: 900, wolfSpeed: 5.6, wolfBiteRange: 2.1, wolfBiteCd: [1.6, 2.2],
-  allyHp: { tank: 11000, dps: 8033, heal: 8033 }, allyDmg: { tank: 90, dps: 135, heal: 0 }, allyAtkCd: 1.15,
+  allyHp: { tank: 11000, dps: 8033, heal: 8033 }, allyDmg: { tank: 170, dps: 280, heal: 60 }, allyAtkCd: 1.0,   // 試玩回饋：隊友要看得出在輸出
   healPct: 0.07, healEveryS: 2.5, allyDownS: 20, allyReturnHp: 0.6, allyMissChance: 0.12, allyReact: [0.25, 0.55],
-  outsideWindowAtk: 0.5                       // 隊友在窗口外只用一半的出手頻率（窗口外貪輸出＝自己當獵物）
+  outsideWindowAtk: 0.85                      // 隊友在窗口外出手頻率略低（窗口外貪輸出＝自己當獵物）
 });
 const D = BOSS_DESIGN, C = BOSS_CHOSEN;
 const FLAGS = {
@@ -251,7 +254,7 @@ export function createBossFight(scene, opts) {
       active: true, flagKey, flag, t: 0, phase: 0, hp: C.hp, maxHp: C.hp, act: null, window: 0, windowKind: '', invuln: true,
       penOrder: PENS.filter((p) => p.id !== flag.skipPen).map((p) => p.id), penIdx: 0, penT: C.firstWaveS, penOpen: {}, penWarn: null,
       summonT: C.firstSummonS, stompCd: 3, rainT: D.rainEveryS, rainPhase: 'clear', rainLeft: 0, rainAmt: 0, darken: 0, chainShake: 0, bellDone: false,
-      prey: null, preyPending: false, lone: 0, loneDecal: null, loneFire: 0, cds: { pounce: 4, sweep: 2, maul: 1, hunt: 18, spin: 2, scentHunt: 5 },
+      prey: null, preyPending: false, lone: 0, loneDecal: null, loneFire: 0, cds: { pounce: 4, sweep: 2, maul: 1, hunt: 18, spin: 2, scentHunt: 5, leap: 6, fstomp: 3, circle: 12 },
       actGap: 1.5, chargeRound: 0, dmgBy: {}, lastHitter: null, door: 0, entry: 0, endT: 0, result: null, armor: true, kills: 0,
       intro: { howls: 0 }, calls: [], tankIdx: 0, nextActT: 0, p2T: 0, p3T: 0
     });
@@ -494,18 +497,10 @@ export function createBossFight(scene, opts) {
       const i = allies.indexOf(a);
       return { x: B.prey.x + Math.cos(i * 1.25) * 2.2, z: B.prey.z + Math.sin(i * 1.25) * 2.2, engage: false, wolves: true };
     }
-    if (B.phase <= 1) {
-      // 第一階段：輸出站在王座台兩側（等嚎叫後的窗口上台輸出）、坦克在台下接狼、支援在台前側邊
-      if (a.role === 'dps') {
-        const win = B.window > 0;
-        return { x: THRONE.x + side * (win ? 3.3 : 7.3), z: THRONE.z + (win ? 1.6 : 1.2), engage: win };
-      }
-      if (a.role === 'tank') {
-        const w = wolves.find((o) => o.active && !o.exitTo && (!o.tankBy || o.tankBy === a));
-        if (w) { w.tankBy = a; return { x: w.x - Math.sin(w.heading) * 1.4, z: w.z - Math.cos(w.heading) * 1.4, engage: false, wolves: true }; }
-        return { x: HALL.x + side * 9, z: HALL.z - 7.5, engage: false, wolves: true };
-      }
-      return { x: HALL.x - 7.5, z: HALL.z - 4, engage: false };
+    // 第一階段：副坦克去接放出來的小狼，其餘跟第二階段一樣圍著朔牙打（牠在場上跑，不再站台）
+    if (B.phase <= 1 && a.role === 'tank' && a !== mainTank) {
+      const w = wolves.find((o) => o.active && !o.exitTo && (!o.tankBy || o.tankBy === a));
+      if (w) { w.tankBy = a; return { x: w.x - Math.sin(w.heading) * 1.4, z: w.z - Math.cos(w.heading) * 1.4, engage: false, wolves: true }; }
     }
     // 第二階段：主坦克在嘴前接撕咬、副坦克在旁輪替；輸出在兩側；支援在後方
     if (a.role === 'tank') {
@@ -665,42 +660,11 @@ export function createBossFight(scene, opts) {
 
     if (B.phase === 0) introKing(dt, t);
     else if (B.phase === 1) {
-      // ---- 第一階段：留在王座台上 ----
-      if (!A) {
-        faceTo(clamp(target.x, THRONE.x - 9, THRONE.x + 9), Math.max(target.z, THRONE.z + 6), dt, 1.5);
-        king.heading = clamp(ang(king.heading), -1.0, 1.0);
-        B.summonT -= dt; B.stompCd -= dt;
-        const fanHit = (m) => { const dx = m.x - THRONE.x, dz = m.z - (HALL.z - 15); const r = Math.hypot(dx, dz); return dz > -0.5 && r < C.stompFanR && Math.abs(Math.atan2(dx, dz)) < C.stompHalfDeg * Math.PI / 180; };
-        if (B.summonT <= 0) {
-          B.summonT = C.summonEveryS;
-          startAct('summon', D.summon.tele);
-          sfx.chain(1.0, 0.5); call('鏈甲震響——召集嚎叫！嚎完牠會硬直 3 秒', 'warn', 2.2);
-          for (const p of PENS) B.penOpen[p.id] = { ...(B.penOpen[p.id] || {}), flare: 0.8 };
-        } else if (B.stompCd <= 0 && members().some(fanHit)) {
-          B.stompCd = C.stompCd;
-          startAct('stomp', D.stomp.tele, { decal: decals.fan(THRONE.x, HALL.y, HALL.z - 15, 0, C.stompFanR, C.stompHalfDeg * Math.PI / 180) });
-          sfx.growl(0.9); call('王座踏擊——離開台前扇形！', 'danger', 1.4);
-          alliesEvade((x, z, a) => fanHit(a) ? [x + (x < THRONE.x ? -1 : 1) * 6, z + 2] : null);
-        }
-      } else if (A.name === 'summon') {
-        A.t += dt;
-        if (A.phase === 'tele') { pose.rear = 0.25; pose.neck = -0.3; pose.head = -0.2; if (A.t >= A.tele) { A.phase = 'howl'; A.t = 0; king.howl = 1.6; sfx.howl(1.6, 0.8, 0.16); B.penT -= D.summon.earlier; } }
-        else if (A.phase === 'howl') { if (A.t >= 1.3) { A.phase = 'stagger'; A.t = 0; B.window = D.summon.stagger; B.windowKind = '頭部與前胸暴露'; call('Switch！硬直 3 秒——上台集火頭與前胸', 'ok', 2.2); } }
-        else if (A.phase === 'stagger') { pose.crouch = 0.6; pose.neck = 0.5; pose.head = 0.25; if (A.t >= D.summon.stagger) B.act = null; }
-      } else if (A.name === 'stomp') {
-        A.t += dt;
-        if (A.phase === 'tele') { pose.rear = Math.min(1, A.t / A.tele) ; A.decal.mat.uniforms.uProg.value = A.t / A.tele; if (A.t >= A.tele) {
-          A.phase = 'slam'; A.t = 0;
-          const fanHit = (m) => { const dx = m.x - THRONE.x, dz = m.z - (HALL.z - 15); const r = Math.hypot(dx, dz); return dz > -0.5 && r < C.stompFanR && Math.abs(Math.atan2(dx, dz)) < C.stompHalfDeg * Math.PI / 180; };
-          for (const m of members()) if (fanHit(m)) hit(m, D.stomp.dmg, '王座踏擊', { x: THRONE.x, z: HALL.z - 16 }, C.knockM);
-          sfx.thud(0.9); opts.shake(0.5);
-          fx.burst(THRONE.x, HALL.y + 0.3, HALL.z - 13, 40, { color: '#a89a88', speed: 6, life: 0.9, size: 1.3, up: 1.5 });
-          decals.free(A.decal);
-        } }
-        else { pose.crouch = 0.3 * (1 - A.t / 0.6); if (A.t > 0.6) B.act = null; }
-      }
-      // 放狼循環
-      penCycle(dt);
+      // ---- 第一階段：頭狼指揮——在場上追著坦克跑，每 30 秒召集嚎叫放一欄小狼 ----
+      for (const k in B.cds) B.cds[k] -= dt;
+      B.summonT -= dt;
+      if (!A) move = mobileAI(dt, target, 1);
+      else actP2(A, dt);
       if (B.hp <= B.maxHp * D.p2At && (!B.act || B.act.phase !== 'tele')) toPhase2();
     } else if (B.phase === 1.5) {
       // ---- 走下王座台（往前一躍） ----
@@ -715,30 +679,15 @@ export function createBossFight(scene, opts) {
         if (v >= 1 && !L.landed) { L.landed = true; king.air = 0; sfx.thud(1); opts.shake(0.6); fx.burst(king.x, HALL.y + 0.2, king.z, 50, { color: '#9a8e80', speed: 7, life: 1, size: 1.4, up: 1.2 }); }
       }
       void u;
-      if (L.t > 1.9) { B.phase = 2; B.invuln = false; B.p2T = 0; startMark(); }
+      if (L.t > 1.9) {
+        if (L.next === 1) { B.phase = 1; B.invuln = false; B.summonT = C.firstSummonS; B.nextActT = 0.8; }
+        else { B.phase = 2; B.invuln = false; B.p2T = 0; startMark(); }
+      }
     } else if (B.phase === 2) {
       B.p2T += dt;
       for (const k in B.cds) B.cds[k] -= dt;
-      if (!A) {
-        B.nextActT -= dt;
-        const p = prey() || target;
-        // 走向目標（主坦克在前就停在嘴前）
-        const tank = allies.filter((x) => x.role === 'tank' && !x.down)[B.tankIdx % 2] || p;
-        const tgt = dist(p, king) > 14 ? p : tank;
-        const hd = headPt(), dd = Math.hypot(tgt.x - hd.x, tgt.z - hd.z);
-        if (dd > 2.2) move = { x: tgt.x, z: tgt.z, speed: C.walkSpeed };
-        faceTo(tgt.x, tgt.z, dt, 2.2);
-        if (B.window <= 0 && B.nextActT <= 0) {
-          const near = members().filter((m) => capDist(m.x, m.z).d < D.sweep.r - 0.5);
-          const front = members().filter((m) => { const h = headPt(); return Math.hypot(m.x - h.x, m.z - h.z) < C.maulRange; });
-          if (B.cds.hunt <= 0 && B.p2T > 15 && p) startHunt(p);
-          else if (near.length >= 2 && B.cds.sweep <= 0) startSweep();
-          else if (front.length && B.cds.maul <= 0) startMaul(front.sort((a, b) => (a.role === 'tank' ? -1 : 1) - (b.role === 'tank' ? -1 : 1))[0]);
-          else if (p && B.cds.pounce <= 0 && dist(p, king) > 7) startPounce(p);
-          else if (near.length >= 1 && B.cds.sweep <= 0) startSweep();
-          B.nextActT = rr(0.6, 1.2);
-        }
-      } else actP2(A, dt);
+      if (!A) move = mobileAI(dt, prey() || target, 2);
+      else actP2(A, dt);
       if (B.hp <= B.maxHp * D.p3At && !B.act) toPhase3();
     } else if (B.phase === 2.5) {
       // ---- 轉場：全場長嚎 2.0 秒、鏈甲碎裂、狼群退回欄內 ----
@@ -762,6 +711,7 @@ export function createBossFight(scene, opts) {
           else if (near.length >= 2 && B.cds.spin <= 0) startSpin();
           else if (B.cds.scentHunt <= 0) startScentHunt();
           else if (near.length >= 1 && B.cds.spin <= 0) startSpin();
+          else if (B.cds.leap <= 0 && dist(p, king) > 6) startLeap(p, 2);
           else if (dist(p, king) > 9) move = { x: p.x, z: p.z, speed: C.p3Speed * 0.6 };
         }
       } else actP3(A, dt);
@@ -779,9 +729,9 @@ export function createBossFight(scene, opts) {
       const [hx, hz] = fwd();
       king.x += hx * king.speedNow * dt; king.z += hz * king.speedNow * dt;
     }
-    if (B.phase >= 2) { const lim = HALL.r - 4.2, rx = king.x - HALL.x, rz = king.z - HALL.z, r = Math.hypot(rx, rz); if (r > lim) { king.x = HALL.x + rx / r * lim; king.z = HALL.z + rz / r * lim; } }
+    if (B.phase >= 1 && B.phase !== 1.5) { const lim = HALL.r - 4.2, rx = king.x - HALL.x, rz = king.z - HALL.z, r = Math.hypot(rx, rz); if (r > lim) { king.x = HALL.x + rx / r * lim; king.z = HALL.z + rz / r * lim; } }
     // 王座台（第二階段後不再上台）
-    if (B.phase >= 2 && king.z < HALL.z - 12 && Math.abs(king.x - HALL.x) < 11) king.z = HALL.z - 12;
+    if (B.phase >= 1 && B.phase !== 1.5 && !(B.act && B.act.name === 'leap' && B.act.phase === 'air') && king.z < HALL.z - 12 && Math.abs(king.x - HALL.x) < 11) king.z = HALL.z - 12;
     // 把成員推出身體
     for (const m of allies) if (!m.down) pushOutOfKing(m, 0.5);
     // 眼神：鎖定時瞳孔收成一線
@@ -810,9 +760,11 @@ export function createBossFight(scene, opts) {
     if (B.t > 6.2 && B.t < 8.2) { const [hx, hz] = fwd(); king.x += hx * 1.0 * dt * 0.7; king.z += hz * 1.0 * dt * 0.7; }
     if (B.t > 8.0 && !I.rattle) { I.rattle = true; sfx.chain(1.0, 0.6); call('鏈甲震響——戰鬥開始', 'warn', 1.8); }
     if (B.t > 8.2) { pose.neck = -0.25; pose.head = -0.15; }
-    if (B.t > 9.0) {
-      B.phase = 1; B.invuln = false; B.summonT = 0;           // 第一聲召集嚎叫就是開場
+    if (B.t > 9.0) {                                         // 從王座台躍下，第一階段就在場上跑
       king.z = Math.min(king.z, THRONE.z + 1.4);
+      B.phase = 1.5; B.invuln = true;
+      B.leap = { t: 0, x0: king.x, z0: king.z, x1: HALL.x, z1: HALL.z - 7, landed: false, next: 1 };
+      call('朔牙躍下王座台——牠不會站著讓你砍', 'danger', 2.4);
     }
   }
   function penCycle(dt) {
@@ -830,10 +782,77 @@ export function createBossFight(scene, opts) {
   function toPhase2() {
     if (B.act?.decal) decals.free(B.act.decal);
     B.act = null; B.window = 0; B.phase = 1.5; B.invuln = true;
-    B.leap = { t: 0, x0: king.x, z0: king.z, x1: HALL.x, z1: HALL.z - 8.5, landed: false };
-    king.heading = 0;
+    B.leap = { t: 0, x0: king.x, z0: king.z, x1: HALL.x, z1: HALL.z, landed: false, next: 2 };
+    king.heading = Math.atan2(HALL.x - king.x, HALL.z - king.z);
     sfx.howl(1.4, 0.75, 0.15);
-    call('第二階段：圍獵——朔牙走下王座台，嗅跡最高的人會被盯上', 'danger', 3.2);
+    call('第二階段：圍獵——朔牙躍到中央長嚎，嗅跡最高的人會被盯上', 'danger', 3.2);
+  }
+  // ---------------- 場上的狼王：第一、二階段共用的出招選擇 ----------------
+  function mobileAI(dt, p, phase) {
+    let move = null;
+    B.nextActT -= dt;
+    const tank = allies.filter((x) => x.role === 'tank' && !x.down)[B.tankIdx % 2] || p;
+    const tgt = dist(p, king) > 14 ? p : tank;
+    const hd = headPt(), dd = Math.hypot(tgt.x - hd.x, tgt.z - hd.z);
+    if (dd > 2.2) move = { x: tgt.x, z: tgt.z, speed: dd > 8 ? C.walkSpeed * 2.2 : C.walkSpeed };   // 遠了就小跑追上去
+    faceTo(tgt.x, tgt.z, dt, 2.4);
+    if (B.window > 0 || B.nextActT > 0) return move;
+    const near = members().filter((m) => capDist(m.x, m.z).d < D.sweep.r - 0.5);
+    const front = members().filter((m) => Math.hypot(m.x - hd.x, m.z - hd.z) < C.maulRange);
+    const fanIn = members().filter((m) => inFrontFan(m));
+    const far = members().filter((m) => dist(m, king) > 8);
+    if (phase === 1 && B.summonT <= 0) startSummon();
+    else if (phase === 2 && B.cds.hunt <= 0 && B.p2T > 15 && p) startHunt(p);
+    else if (near.length >= 2 && B.cds.sweep <= 0) startSweep();
+    else if (B.cds.circle <= 0 && Math.random() < 0.5) startCircle();
+    else if (front.length && B.cds.maul <= 0) startMaul(front.sort((a, b) => (a.role === 'tank' ? -1 : 1) - (b.role === 'tank' ? -1 : 1))[0]);
+    else if (fanIn.length >= 2 && B.cds.fstomp <= 0) startFrontStomp();
+    else if (far.length && B.cds.leap <= 0) startLeap(far[Math.floor(Math.random() * far.length)], phase - 1);
+    else if (p && B.cds.pounce <= 0 && dist(p, king) > 7) startPounce(p);
+    else if (near.length >= 1 && B.cds.sweep <= 0) startSweep();
+    else if (fanIn.length && B.cds.fstomp <= 0) startFrontStomp();
+    B.nextActT = rr(0.5, 1.0);
+    return move;
+  }
+  function inFrontFan(m) {
+    const h = headPt(), dx = m.x - h.x, dz = m.z - h.z, r = Math.hypot(dx, dz);
+    if (r > D.fstomp.r) return false;
+    return Math.abs(ang(Math.atan2(dx, dz) - king.heading)) < D.fstomp.half * Math.PI / 180;
+  }
+  function startSummon() {
+    B.summonT = C.summonEveryS;
+    const id = B.penOrder[B.penIdx % B.penOrder.length]; B.penIdx++;
+    startAct('summon', D.summon.tele, { pen: id });
+    B.penOpen[id] = { ...(B.penOpen[id] || {}), flare: 1, winch: 1 };
+    sfx.chain(1.0, 0.5); call(`召集嚎叫——${PENS.find((q) => q.id === id).name}要開了！嚎完牠會硬直 3 秒`, 'warn', 2.2);
+  }
+  function startLeap(p, tier = 0) {
+    B.cds.leap = C.leapCd[Math.min(2, tier)];
+    let x = p.x, z = p.z;
+    const rx = x - HALL.x, rz = z - HALL.z, r = Math.hypot(rx, rz), lim = HALL.r - 5.5;
+    if (r > lim) { x = HALL.x + rx / r * lim; z = HALL.z + rz / r * lim; }
+    if (z < HALL.z - 12 && Math.abs(x - HALL.x) < 11) z = HALL.z - 12;
+    startAct('leap', D.leap.tele, { x0: king.x, z0: king.z, x1: x, z1: z, decal: decals.circle(x, HALL.y, z, D.leap.r) });
+    sfx.growl(0.8);
+    call(`躍擊——${p.isPlayer ? '你' : p.name}腳下的紅圈，快離開！`, 'danger', 1.4);
+    alliesEvade((ax, az) => { const dx = ax - x, dz = az - z, d = Math.hypot(dx, dz) || 1; return d < D.leap.r + 0.6 ? [x + dx / d * (D.leap.r + 2.2), z + dz / d * (D.leap.r + 2.2)] : null; });
+  }
+  function startFrontStomp() {
+    B.cds.fstomp = C.fstompCd;
+    const h = headPt();
+    startAct('fstomp', D.fstomp.tele, { decal: decals.fan(h.x, HALL.y, h.z, king.heading, D.fstomp.r, D.fstomp.half * Math.PI / 180) });
+    sfx.growl(0.7); call('前爪踏擊——離開牠正前方！', 'danger', 1.2);
+    const [hx, hz] = fwd();
+    alliesEvade((x, z, a) => inFrontFan(a) ? [x - hz * 5 * (((x - king.x) * -hz + (z - king.z) * hx) >= 0 ? -1 : 1), z + hx * 5 * (((x - king.x) * -hz + (z - king.z) * hx) >= 0 ? -1 : 1)] : null);
+  }
+  function startCircle() {
+    B.cds.circle = C.circleCd;
+    const a0 = Math.atan2(king.x - HALL.x, king.z - HALL.z), a1 = a0 + (Math.random() < 0.5 ? 1 : -1) * rr(1.4, 2.2);
+    const R = HALL.r - 8;
+    let wx = HALL.x + Math.sin(a1) * R, wz = HALL.z + Math.cos(a1) * R;
+    if (wz < HALL.z - 12 && Math.abs(wx - HALL.x) < 11) wz = HALL.z - 12;
+    startAct('circle', 0, { wx, wz, aMid: (a0 + a1) / 2 });
+    sfx.wind(0.8); call('朔牙繞場疾奔——牠要換角度撲過來', 'warn', 1.4);
   }
   function startMark() {
     const m = highestScent();
@@ -884,6 +903,59 @@ export function createBossFight(scene, opts) {
   function actP2(A, dt) {
     const pose = king.pose;
     A.t += dt;
+    if (A.name === 'summon') {
+      if (A.phase === 'tele') { pose.rear = 0.25; pose.neck = -0.3; pose.head = -0.2; if (A.t >= A.tele) {
+        A.phase = 'howl'; A.t = 0; king.howl = 1.6; sfx.howl(1.6, 0.8, 0.16);
+        const n = Math.min(B.flag.wave ? B.flag.wave - 1 : C.p1Wave, Math.max(0, C.maxWolves - wolves.filter((w) => w.active).length));
+        openPen(A.pen, 5); if (n > 0) spawnWolves(A.pen, n);
+      } }
+      else if (A.phase === 'howl') { pose.rear = 0.2; pose.neck = -0.5; if (A.t >= 1.3) { A.phase = 'stagger'; A.t = 0; B.window = D.summon.stagger; B.windowKind = '頭部與前胸暴露'; call('Switch！硬直 3 秒——集火頭與前胸', 'ok', 2.2); } }
+      else if (A.phase === 'stagger') { pose.crouch = 0.6; pose.neck = 0.5; pose.head = 0.25; if (A.t >= D.summon.stagger) B.act = null; }
+      return;
+    }
+    if (A.name === 'leap') {
+      if (A.phase === 'tele') {
+        pose.crouch = Math.min(1, A.t / A.tele); faceTo(A.x1, A.z1, dt, 8); A.decal.mat.uniforms.uProg.value = A.t / A.tele;
+        if (A.t >= A.tele) { A.phase = 'air'; A.t = 0; sfx.wind(0.6); }
+      } else if (A.phase === 'air') {
+        const v = clamp(A.t / D.leap.air, 0, 1), e = v * v * (3 - 2 * v);
+        king.x = lerp(A.x0, A.x1, e); king.z = lerp(A.z0, A.z1, e); king.speedNow = 0;
+        king.air = Math.sin(Math.PI * v) * 4.2; pose.rear = 0.35 * Math.sin(Math.PI * v) - 0.2 * v; pose.jaw = 0.4;
+        A.decal.mat.uniforms.uProg.value = 1;
+        if (v >= 1) {
+          A.phase = 'land'; A.t = 0; king.air = 0; decals.free(A.decal);
+          for (const m of members()) if (Math.hypot(m.x - A.x1, m.z - A.z1) < D.leap.r) hit(m, D.leap.dmg, '躍擊', { x: A.x1, z: A.z1 }, 4);
+          sfx.thud(1); opts.shake(0.6);
+          fx.burst(A.x1, HALL.y + 0.2, A.z1, 46, { color: '#9a8e80', speed: 7, life: 1, size: 1.4, up: 1.4 });
+          B.window = D.leap.window; B.windowKind = '落地硬直・前腳與頸側暴露';
+        }
+      } else { pose.crouch = 0.5 * (1 - A.t / D.leap.window); king.fall = Math.max(king.fall, 0.25); if (A.t >= D.leap.window) B.act = null; }
+      return;
+    }
+    if (A.name === 'fstomp') {
+      if (A.phase === 'tele') { pose.rear = Math.min(1, A.t / A.tele); A.decal.mat.uniforms.uProg.value = A.t / A.tele; if (A.t >= A.tele) {
+        A.phase = 'slam'; A.t = 0; decals.free(A.decal);
+        const h = headPt();
+        for (const m of members()) if (inFrontFan(m)) hit(m, D.fstomp.dmg, '前爪踏擊', h, C.knockM);
+        sfx.thud(0.9); opts.shake(0.45);
+        fx.burst(h.x, HALL.y + 0.3, h.z, 36, { color: '#a89a88', speed: 6, life: 0.9, size: 1.3, up: 1.5 });
+      } }
+      else { pose.crouch = 0.3 * (1 - A.t / 0.6); if (A.t > 0.6) B.act = null; }
+      return;
+    }
+    if (A.name === 'circle') {
+      // 沿外圈繞半圈：phase 'dash' 讓一般前進邏輯停手，這裡自己移動
+      if (A.phase === 'tele') A.phase = 'dash';
+      const mx = HALL.x + Math.sin(A.aMid) * (HALL.r - 8), mz = HALL.z + Math.cos(A.aMid) * (HALL.r - 8);
+      const tx = A.t < 0.9 && !A.mid ? mx : A.wx, tz = A.t < 0.9 && !A.mid ? mz : A.wz;
+      if (Math.hypot(king.x - mx, king.z - mz) < 3) A.mid = true;
+      faceTo(tx, tz, dt, 6);
+      const [hx, hz] = fwd();
+      king.speedNow = C.circleSpeed; king.x += hx * C.circleSpeed * dt; king.z += hz * C.circleSpeed * dt;
+      pose.crouch = 0.15; pose.tailSwing = 0.4;
+      if (Math.hypot(king.x - A.wx, king.z - A.wz) < 2.5 || A.t > 3.2) { B.act = null; B.cds.pounce = 0; B.nextActT = 0; king.speedNow = 4; }
+      return;
+    }
     if (A.name === 'mark') {
       pose.crouch = 0.2; pose.neck = 0.15;
       if (A.t >= A.tele && A.phase === 'tele') {
@@ -894,7 +966,7 @@ export function createBossFight(scene, opts) {
     } else if (A.name === 'hunt') {
       if (A.phase === 'tele') { pose.rear = 0.2; pose.neck = -0.4; if (A.t >= A.tele) {
         A.phase = 'done'; B.act = null; B.huntRally = 8;
-        for (const id of B.huntPens) { openPen(id, 5); spawnWolves(id, D.hunt.wolves / 2, A.who); }
+        for (const id of B.huntPens) { openPen(id, 5); spawnWolves(id, Math.min(D.hunt.wolves / 2, Math.max(0, C.maxWolves - wolves.filter((w) => w.active).length)), A.who); }
       } }
     } else if (A.name === 'sweep') {
       if (A.phase === 'tele') { pose.crouch = 0.25; pose.roll = 0.12 * Math.sin(A.t * 14); A.decal.mat.uniforms.uProg.value = A.t / A.tele; if (A.t >= A.tele) {
@@ -993,6 +1065,7 @@ export function createBossFight(scene, opts) {
     sfx.growl(0.6);
   }
   function actP3(A, dt) {
+    if (['leap', 'pounce', 'maul', 'fstomp', 'circle', 'sweep'].includes(A.name)) return actP2(A, dt);
     const pose = king.pose;
     A.t += dt;
     if (A.name === 'charge') {
