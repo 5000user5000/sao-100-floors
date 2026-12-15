@@ -9,6 +9,7 @@ status: "review"
 floor_keeper: "@KevinSinceVol1"
 canon_anchor: false
 diameter_km: 2.0
+biome: "高空霜原、暖氣鋼構聚落、天空懸橋與星穹冰塔迷宮"
 recommended_level: "101-105"
 ---
 
