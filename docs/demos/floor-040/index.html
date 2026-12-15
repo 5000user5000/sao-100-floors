@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>第 040 層｜艾恩葛朗特的攻略前線 · 3D 試作 v1.0.1</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","meshopt-simplifier":"https://cdn.jsdelivr.net/gh/zeux/meshoptimizer@v0.23/js/meshopt_simplifier.module.js"}}
+</script>
+</head>
+<body class="entering">
+<canvas id="world" aria-label="第三人稱探索，WASD 移動，按住滑鼠拖曳轉向，E 互動"></canvas>
+<div id="entry" data-stage="title">
+  <div id="front">
+    <div class="floorline">AINCRAD　/　FLOOR 040</div>
+    <h2>艾恩葛朗特的攻略前線</h2>
+    <p>穿越金葉鐘丘與五拱水道，循岩橋或溪谷前往迷宮塔。</p>
+    <div class="entryActions">
+      <button id="linkStart"><span lang="en">LINK START</span>　降臨轉移門廣場</button>
+      <button id="toBoss">直達守層王房　↗</button>
+    </div>
+    <div class="modelNote">人物使用暫代模型，樓層分工與對話為共創提案。</div>
+  </div>
+  <button id="entrySound" aria-pressed="true">音效開啟</button>
+  <div id="optics" hidden>
+    <div id="calibrate"></div>
+    <div id="account">
+      <div>NERVEGEAR <span>AINCRAD / 040</span></div>
+      <p>ID <b id="accountName"></b></p><p>PASS <b id="accountMask"></b></p>
+      <div id="auth">CONNECTING …</div>
+    </div>
+    <div id="dive"><b>LINK START</b><div>FULL DIVE　/　AINCRAD</div></div>
+    <div id="welcome"><div>SYSTEM INITIALIZED</div><b>WELCOME TO SWORD ART ONLINE</b>
+      <div class="floorline">FLOOR 040　·　艾恩葛朗特的攻略前線</div>
+    </div>
+  </div>
+  <div id="arrival" hidden><div class="floorline">FLOOR 040　/　SAFE AREA</div>轉移門廣場</div>
+  <button id="skipEntry" hidden>跳過　SKIP ▸</button>
+</div>
+<header><small>AINCRAD　/　FLOOR 40</small><h1 id="zone">轉移門廣場</h1></header>
+<div id="status"><div class="identity"><b id="playerName"></b> <span>Lv. 56</span></div><div class="bar"><i></i></div><b>100 / 100</b></div>
+<section id="task"><strong id="goal"></strong><div id="detail"></div></section>
+<aside><canvas id="radar" width="340" height="340"></canvas><div id="height"></div></aside>
+<div id="conditions"></div>
+<div id="mark" hidden></div>
+<div role="status" id="notice"></div>
+<div id="controls"><button id="quick">迷宮入口</button><button id="sound">開啟聲音</button><button id="reset">返回廣場</button></div>
+<div id="combat">
+  <div id="foe"><div id="foeTitle"></div><div id="segments"></div><div id="tell"></div></div>
+  <div id="party"><div id="life"></div><div class="meter"><i></i></div><div id="stance"></div><div id="skillLevel"></div></div>
+  <div id="skills">
+    <button data-move="slash">J　短擊</button>
+    <button data-move="combo">E　連擊</button>
+    <button data-move="roll">空白　翻滾</button>
+    <button data-move="swap">Q　切換</button>
+    <button data-move="parry">R　彈反</button>
+    <button data-move="heal">F　回復</button>
+  </div>
+  <div id="impact"></div>
+</div>
+<button id="action"></button>
+<div id="townNames"></div>
+<dialog id="talk" aria-labelledby="speaker" aria-describedby="words">
+  <button id="leaveTalk" aria-label="結束交談">×</button>
+  <div class="byline"><span id="speaker"></span><span id="trade"></span><span class="modelNote">暫代模型</span></div>
+  <p id="words" aria-live="polite"></p>
+  <div id="responses"></div>
+</dialog>
+<footer>WASD　移動　／　Shift　跑步　／　拖曳　轉向　／　滾輪　縮放</footer>
+<div id="touch"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
+<dialog id="panel" aria-labelledby="heading">
+ <small>FLOOR 040　 /　共創試作 v1.0.1</small>
+ <h2 id="heading"></h2><p id="report"></p>
+ <div id="entries"></div>
+ <div id="options"></div>
+</dialog>
+<nav id="dock">
+ <button id="places"><kbd>M</kbd> 樓層地圖</button><button id="models"><kbd>V</kbd> 人物與怪物</button>
+ <button id="sky"><kbd>T</kbd> 天候</button>
+</nav>
+<div id="sample">
+ <div class="plate"><small id="kind"></small><h2 id="subject"></h2><div id="traits"></div>
+   <div id="modelStatus" class="modelNote" hidden>暫代模型 · 造型待更新</div>
+ </div>
+ <div class="switcher"><button id="prev" aria-label="上一個">◀</button><button id="pose">行走</button><button id="demo">三連擊</button><button id="next" aria-label="下一個">▶</button></div>
+ <button id="back">返回場景　×</button>
+ <div class="caption">拖曳旋轉　·　滾輪或雙指縮放　·　共創造型</div>
+</div>
+<dialog id="mapSheet">
+ <div class="row"><small>AINCRAD　/　40　·　共創場景 v1.0.1</small><button id="closeMap">關閉　×</button></div>
+ <h2>樓層地圖</h2>
+ <div class="spread"><canvas id="plan" width="620" height="690"></canvas><div id="stops"></div></div>
+</dialog>
+<!-- character-data -->
+<div id="loading">正在載入第 040 層與共用角色…</div>
+<script type="module">
+ import('./roam.js').catch(err=>{
+   console.error(err);
+   const status=document.querySelector('#loading');
+   if(!status)return;
+   const message=String(err?.message||err);
+   if(location.protocol==='file:'&&!document.querySelector('#models040')&&/fetch|cors/i.test(message)){
+     status.textContent='請用本機伺服器開啟網頁版，或下載獨立離線版。';
+   }else if(/does not provide an export|not exported/i.test(message)){
+     status.textContent='場景與共用模組版本不相容，請重新整理。若仍無法進入，請回報以下錯誤。 '+message.slice(0,180);
+   }else{
+     status.textContent='第 040 層啟動失敗。'+message.slice(0,180);
+   }
+ });
+</script>
+</body>
+</html>

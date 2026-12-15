@@ -1,0 +1,89 @@
+# 全塔共用天空 · Aincrad Shared Sky（prototype v0.2）
+
+一套給第 1～100 層共用的天空，依 RFC [#305](https://github.com/waterdolphinkiller/sao-100-floors/issues/305)：**時間跟現實同步（日本時間、有四季）、太陽、月亮、星星、流星雨全塔一致**；**色調、天氣、特殊天象由各層用一份 JSON 覆寫**。
+示範頁：[`docs/demos/sky-lab/`](../../demos/sky-lab/index.html)
+
+> 世界觀：第 1～99 層頭頂的「天空」是系統投影在上一層底盤的**擬真天幕**（`lore/world-charter.md` §1）。第 100 層上方沒有樓層，本提案**建議**它直接面對真正的天空；實際怎麼做由第 100 層共創決定。天幕和外緣看到的是**同一片天空**，各層只多一層自己的色調和天氣，走到外緣不會看到接縫。天幕上的血月、極光、永夜都是投影出來的模擬天象，**不是魔法**。
+
+## 檔案
+
+| 檔案 | 內容 |
+|---|---|
+| `sky-core.js` | 純邏輯（不依賴 three.js）：塔鐘（現實時間、JST）、真實太陽和月亮（真實月相）、真實星表載入與「旋轉＋鏡像」、用 HR 編號定義星座、流星雨、外緣模型、預設合併與驗證、大氣散射的 CPU 版 |
+| `sky-render.js` | three.js（WebGLRenderer、WebGL2 GLSL）：天空 shader、sky-view LUT、星點、月亮、太陽、雲、極光、流星、雨雪、星座線、畫質分級、給樓層的燈光與霧、遮擋區的占位網格 |
+| `sky-preset.schema.json` | 樓層預設的 JSON Schema（draft 2020-12） |
+| `presets/*.json` | 範例：F22 晴空、F55 飄雪、F80 雲海之上、F68 永夜血月（範例）、F88 極光（範例）、F100 真正的天空（本提案的建議，範例） |
+| `data/bsc5.bin` | Yale Bright Star Catalogue 5（9,096 顆，91 KB，真實、未旋轉的 J2000 資料），見 `CREDITS.md` |
+| `constellations/` | `floor-080.sample.json`（第 80 層用 HR 編號綁定紅玉星和空白名板的範例）、`earth-reference.json`（地球星座，只用來比對「認不出來」） |
+
+## 接入
+
+```js
+import { AincradClock } from '../../shared/sky/sky-core.js';
+import { AincradSky, loadStarData, loadPreset } from '../../shared/sky/sky-render.js';
+
+await loadStarData();                                   // 一次就好（載入 data/bsc5.bin）
+const sky = new AincradSky({ renderer, scene, camera, preset: await loadPreset('../../shared/sky/presets/floor-022.json') });
+const clock = new AincradClock();                       // 就是現實時間（JST）
+// 每幀：
+sky.update(clock.tick(dt), dt);
+sky.applyLighting({ sun: dirLight, hemi: hemiLight, fog: scene.fog });
+```
+
+天空是跟著相機的盒子（深度在最遠處，不寫深度），樓層的任何物件都會自然擋住它；星星、流星、星座線也一樣。
+
+### 星座連線與名稱：遊戲預設不顯示
+
+天空只畫星星本身。**星座連線和名稱不屬於天空，遊戲預設一律不顯示**；由各層自己決定什麼時候顯示（例如打開星圖、某段劇情），樓層名稱也由各層的 UI 負責：
+
+```js
+sky.setConstellations(myFloorConstellations, { key: 'f080' });   // 先登記，預設隱藏
+sky.showConstellations('f080', true);                             // 星圖打開時才顯示
+```
+
+示範頁的星座線與名稱是對照用的輔助線，預設關閉，面板上可以打開（或網址加 `?lines=1`）。
+
+## 全塔共用（樓層不能改）
+
+- **座標**：map +y＝北，方位角從北順時針。three.js：+X 東、+Y 上、−Z 北。
+- **時鐘**：現實時間，以 JST 為準；觀測點在北緯 35°、東經 135°（日本標準時子午線，平均正午＝12:00）。艾恩葛朗特曆從 2022-11-06 算第 1 天。展示和開發可以預覽任意時刻與倍速（`AincradClock.setMs / setHours / setDate / setSpeed`）。
+- **太陽、月亮**：Meeus 低精度公式，太陽約 0.01°、月亮約 0.3°，**月相就是今天真實的月相**。
+- **星表**：真實的 BSC5（位置、亮度、顏色都是真實數據）。再套一個固定的全域「旋轉＋鏡像」（`SKY_TRANSFORM_SPEC`），讓它不像地球的天空：
+  - **紅玉星**＝HR 6134（Antares，V 0.96、B−V 1.83）放在天北極：全塔看它永遠在正北、仰角 35°，整片星空繞著它轉。
+  - **空白名板**＝HR 8781、8775、15、39（裡面幾乎沒有亮星的大四邊形）：每年 11/6 21:00 JST 在正南中天，仰角約 31°（四顆星 22°～40°）。
+  - 鏡像讓所有星形左右相反。地球的獵戶座、畢宿五、五車二變成永遠不升起；北斗七星還在，但倒過來而且左右相反（見「已知限制」）。
+  - `getStarCatalog({ mode: 'earth' })`／`sky.setStarMode('earth')` 可以切回原始地球星空來比較。
+- **星座**：位置共用、名字各層自取。用 `resolveConstellation(cat, { stars: [{ hr, name }], lines })` 以 HR 編號綁定真實星；`starsNear()` 幫忙找候選星，`constellationAltAz()`、`nextCulminationMs()` 算某時刻的位置和中天時刻。
+- **流星雨**：8 個年度流星雨（太陽黃經決定日期，跟真實年份走）＋偶發流星，用時間雜湊決定，每層在同一刻看到同一顆流星。真實頻率（十二月流星雨極大約每小時 70 顆可見）；`meteorRateScale` 只給預覽用。
+- **外緣**：第 75／76 層之間的高空雲層、第 1 層底下的雲海、雲隙下的虛空，全塔共用。高空雲層的位置出自 upstream `lore/STRATA_BIBLE.md` 第 VIII 幕（第 76 層起「衝出雲層頂端」），不是原作設定。
+- **層間距（暫定）**：雲層相對樓層的高度暫用名目層距 100 m（`NOMINAL_FLOOR_STEP_M`）。二手資料（pixiv 百科，出處可能是第 2 集〈朝露的少女〉）稱原作外緣柱高約 100 m，未對照原書；但各層 `environment.yaml` 的天幕高度是 120～420 m，與 100 m 對不起來。層間距不在本提案範圍，定案後只要改這個常數。
+
+## 樓層預設（每層一份 JSON，只寫要覆寫的欄位）
+
+| 區塊 | 作用 |
+|---|---|
+| `dome.areas` | **頭頂哪裡是天幕、哪裡被實體結構擋住**。在 `y = dome.heightM` 的平面上畫 `disk`／`ring`／`rect`，`show` 是 `projection` 或 `blocked`，後面的蓋過前面的；都沒蓋到的地方是外緣真正的天空。不寫＝一整片和上一層一樣大的天幕；`[]`＝全部是真正的天空（例如第 100 層的建議範例）。**實體結構由樓層自己畫**，`createBlockedProxy()` 只是原型用的平板 |
+| `dome.edgeFeatherM` | 樓層的覆寫在天幕邊緣多寬的範圍內淡出，讓外緣沒有接縫 |
+| `dome.seams` | 投影面板接縫（外觀，例如第六幕的天穹人工光盤） |
+| `dome.lightingFrom` | 樓層被天幕的太陽還是外緣真正的太陽照亮 |
+| `time.lock` | 鎖定天幕的時刻（`midnight` 等或 0～24 時）。只影響天幕，外緣仍跟塔鐘，交界在 `edgeFeatherM` 內漸變 |
+| `atmosphere`、`fog`、`clouds`、`weather` | 色調、漸層、霧、天幕上自己的雲層、雨／雪／霧 |
+| `stars`、`sun`、`moon` | 天幕上的亮度、銀河強度、日月色調和大小；`moon.forcePhase`（例如永遠滿月的血月） |
+| `specials.aurora` | 極光 |
+
+## 畫質分級
+
+| tier | sky-view LUT | 雲 fbm 層數 | 星（星等上限） | 雨雪粒子 | 像素比上限 |
+|---|---|---|---|---|---|
+| high | 256×128，20×8 步 | 5 | 全部 9,096 顆 | 9000 | 2 |
+| medium | 256×128，16×6 步 | 4 | 全部 | 5000 | 1.5 |
+| low | 192×96，12×5 步 | 3 | ≤ 5.8 等 | 2500 | 1 |
+| mobile | 128×64，10×4 步 | 3 | ≤ 5.0 等 | 1200 | 1 |
+
+大氣散射只在 LUT 裡算（每幀一到兩張小圖）。RTX 4060 筆電 1600×900 high 約 2 ms／幀。
+
+## 已知限制
+
+- 旋轉加鏡像是剛體變換，**星與星之間的角距不變**：星形會換位置、轉方向、左右相反，但形狀本身還在。最有名的獵戶座被藏到地平線下；北斗七星仍會倒著出現。要不要再進一步處理，在 #305 討論。
+- 星表是 J2000，沒有算歲差（2026 年約差 0.36°）。
+- 流星目前是 1 px 的線。

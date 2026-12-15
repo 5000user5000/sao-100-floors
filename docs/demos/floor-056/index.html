@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>SAO 第56層帕尼村 3D 原型</title>
+<link rel="stylesheet" href="./css/base.css" />
+<link rel="stylesheet" href="./css/hud.css" />
+<link rel="stylesheet" href="./css/intro.css" />
+<link rel="stylesheet" href="./css/touch.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vig"></div>
+<div id="speedfx"></div>
+<div id="hurt"></div>
+<div id="labels"></div>
+<div id="ambientBubble"></div>
+<div id="dialogue" role="dialog" aria-label="對話">
+  <div class="who"><b id="dialogueName"></b><span id="dialogueTitle"></span></div>
+  <div id="dialogueText"></div>
+  <div id="dialogueNext">E ▸</div>
+</div>
+<div id="err"></div>
+
+<div class="hud" id="plate">
+  <div id="crest"><svg viewBox="0 0 48 48"><polygon points="24,2 44,12 44,36 24,46 4,36 4,12" fill="rgba(8,20,30,.8)" stroke="#7fd4e8" stroke-width="1.4"/>
+  <path d="M24 9 L27 24 L24 39 L21 24 Z" fill="#cfe9f2"/><rect x="14" y="25.4" width="20" height="2.4" fill="#d8a45c"/>
+  <circle cx="24" cy="24" r="2.6" fill="#37d6c8"/></svg></div>
+  <div id="pinfo">
+    <div id="pname"><b>守門劍士</b><span>Lv.75</span></div>
+    <div class="bar" id="hp"><i id="hpFill"></i></div>
+    <div class="bar" id="mp"><i></i></div>
+    <div id="stamRow"><span>耐力</span><div class="bar" id="stam" role="meter" aria-label="耐力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="stamFill"></i><b></b></div></div>
+    <div id="loot"></div>
+  </div>
+</div>
+
+<div class="hud" id="ftitle"><div class="f1">AINCRAD · FLOOR 56</div><div class="f2">帕尼村與巨樹古道</div><div class="rule"></div></div>
+
+<div class="hud" id="tools">
+  <button class="tbtn" id="bNight" aria-label="切換晝夜"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></svg><span id="nightLab">入夜</span></button>
+  <button class="tbtn" id="bSound" aria-label="音效開關"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9.5a4 4 0 0 1 0 5"/></svg><span id="soundLab">音效</span></button>
+  <button class="tbtn" id="bLore" aria-label="開啟樓層誌"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5Z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>樓層誌</span></button>
+</div>
+
+<aside id="lore" aria-label="第56層樓層誌">
+  <button class="close" id="loreClose" aria-label="關閉樓層誌">×</button>
+  <h2>帕尼村與巨樹古道</h2>
+  <div class="sub">AINCRAD · FLOOR 56 · Lv.73–77</div>
+  <p>這一層的核心不是巨樹，而是「NPC 是不是活人」：攻略組曾爭論是否把 Geocrawler 引進村裡速攻，露露的搖籃曲則給了另一條不用犧牲村民的路。</p>
+  <h3>已走進場景的劇情元素</h3>
+  <ul>
+    <li>帕尼村：岩鑿屋、不可破壞的木樁牆與西側木門、井邊與市集</li>
+    <li>露露與夜間搖籃曲；守門人、牧羊犬、石匠與村民日常</li>
+    <li>聖龍聯合要塞、銀藍哨兵與公會較勁；雲帆商隊驛站與貨車</li>
+    <li>攻略組會議桌、公告欄、巨樹古道、螺旋棧道與瞭望台</li>
+    <li>峽谷野外 Boss Geocrawler、岩蜥、山羊、野犬與鐵甲幼蛇</li>
+    <li>迷宮塔入口與守門巨像的封印門</li>
+  </ul>
+  <h3>考據分層</h3>
+  <p>正典核心是木樁牆、木門、露露、Geocrawler 與聖龍聯合總部；岩鑿屋採動畫視覺。巨樹古道、守門人、商隊驛站細節與守層 Boss「守門巨像」是本層原創擴寫。</p>
+  <h3>尚未開放</h3>
+  <p>完整三幕主線抉擇、信任值後果、支線任務結算與守門巨像 Boss 戰還在下一階段；目前可探索場景、與居民對話、聽搖籃曲並討伐野外怪物。</p>
+</aside>
+
+<div class="hud" id="boss"><div class="bn">GEOCRAWLER</div><div class="bs">野外 BOSS · 鐵甲大蛇</div><div id="bosshp"><i id="bosshpFill"></i><b></b></div></div>
+<div class="hud" id="sub"></div>
+<div class="hud" id="prompt"><span class="key" id="promptKey">E</span><span id="promptTxt"></span></div>
+<div class="hud" id="toast"></div>
+
+<div class="hud" id="help">
+  <span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span> 移動 · 拖曳滑鼠轉向<br>
+  <span class="k">Shift</span> 疾跑 · <span class="k">Space</span> 跳躍 · <b>左鍵</b> 劍技 · <span class="k">E</span> 互動<br>
+  空中再按 <span class="k">Space</span>／<span class="k">Shift</span> 連續衝刺 — 每段耗一格耐力，須等上段結束<br>
+  <span class="k">N</span> 晝夜 — 入夜後，去井邊找露露
+</div>
+<div class="hud" id="credit">原創程序化素材 · Three.js (MIT)<br>非官方同人原型 · SAO 100 Floors 第 56 層</div>
+
+<div id="touch">
+  <div id="joy"><i id="joyKnob"></i></div>
+  <div id="tbtns">
+    <button class="ab" id="bAtk">劍技</button>
+    <button class="ab" id="bJmp">跳躍</button>
+    <button class="ab" id="bUse">互動</button>
+    <button class="ab" id="bRun">衝刺</button>
+  </div>
+</div>
+
+<div id="intro">
+  <div class="i1">AINCRAD · FLOOR 56</div>
+  <h1>帕尼村</h1>
+  <div class="i2">木門與搖籃曲 · 巨樹古道 · 峽谷的鐵甲大蛇</div>
+  <div class="rule"></div>
+  <button id="enter" disabled>樓層生成中…</button>
+  <div class="i3">鉛灰天幕下，岩鑿屋群縮在不可破壞的木樁牆後。<br>入夜後，村裡只剩一個小女孩的搖籃曲。</div>
+</div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

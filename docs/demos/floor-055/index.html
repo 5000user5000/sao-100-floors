@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>第55層 格朗札姆 — 鋼鐵之城</title>
+<link rel="stylesheet" href="./css/base.css" />
+<link rel="stylesheet" href="./css/dialogue.css" />
+<link rel="stylesheet" href="./css/panels.css" />
+<link rel="stylesheet" href="./css/touch.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="vig"></div><div id="flash"></div><div id="dmg"></div>
+
+<div class="hud" id="hpwrap">
+  <div id="hpname">旅人 <span class="lv">Lv.74　單手劍</span></div>
+  <div id="hpbar"><div id="hpfill"></div><div id="hpnum">14200 / 14200</div></div>
+  <div id="stbar"><div id="stfill"></div></div>
+  <div id="rep">
+    <span><i class="dot" style="background:#d63a2e"></i>血盟騎士團 <b id="repK">0</b></span>
+    <span><i class="dot" style="background:#3d6fb8"></i>神聖龍聯合 <b id="repD">0</b></span>
+  </div>
+</div>
+<div class="hud" id="compass"><div id="compassInner"></div></div>
+<div class="hud" id="loc">
+  <div class="f">AINCRAD · FLOOR 55</div>
+  <div class="n">格朗札姆</div>
+  <div class="s" id="locSub">鋼鐵之城 · 轉移門廣場</div>
+  <div id="clock">16:40　鉛灰冷風</div>
+</div>
+<div class="hud" id="objective"><div class="t">委託</div><div class="b" id="objText">商隊領隊在轉移門旁等你——格朗札姆 → 帕尼的補給線需要護衛。</div></div>
+<div class="hud" id="prompt"><span class="key">E</span><span id="promptText">互動</span></div>
+<div class="hud" id="toast"><div class="big" id="toastBig"></div><div class="rule"></div><div class="small" id="toastSmall"></div></div>
+<div class="hud" id="bossbar"><div class="bn">白龍 X'rphan　·　西山之主</div><div class="bt"><div id="bossfill"></div></div></div>
+<div class="hud" id="inv">
+  <span>回復結晶 <b id="invHeal">3</b>　Q 使用</span>
+  <span>水晶錠 <b id="invIngot">0</b></span>
+  <span>柯爾 <b id="invCol">128,400</b></span>
+</div>
+<div class="hud" id="help"><b>W A S D</b> 移動　<b>拖曳</b> 視角　<b>Shift</b> 衝刺　<b>空白</b> 二段跳 · 空中再按衝刺<br><b>左鍵 / J</b> 劍技三連　<b>E</b> 互動對話　<b>Q</b> 回復結晶　<b>N</b> 晝夜</div>
+<div id="stats"></div>
+
+<div id="topbtns">
+  <button class="tbtn" id="btnNight">夜幕降臨</button>
+  <button class="tbtn" id="btnMap">樓層情報</button>
+  <button class="tbtn" id="btnSound">聲音：開</button>
+</div>
+<div id="btns">
+  <button class="abtn" id="btnJump" aria-label="跳躍"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg>跳躍</button>
+  <button class="abtn" id="btnAtk" aria-label="劍技"><svg viewBox="0 0 24 24"><path d="M4 20L16 8M14 4l6 6-3 1-4-4zM4 16l4 4"/></svg>劍技</button>
+  <button class="abtn" id="btnRun" aria-label="衝刺"><svg viewBox="0 0 24 24"><path d="M3 8h9M3 12h13M3 16h9M16 6l5 6-5 6"/></svg>衝刺</button>
+  <button class="abtn" id="btnAct" aria-label="互動"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2"/></svg>互動</button>
+</div>
+<div id="joy"><div id="joyKnob"></div></div>
+
+<div id="dlg"><div class="who"><b id="dlgName"></b><span id="dlgRole"></span><span class="fac" id="dlgFac"></span></div><div id="dlgText"></div><div class="next">E / 點擊　繼續 ▾</div></div>
+
+<div class="panel" id="panelGate">
+  <header><b>轉移門</b><span>TELEPORT GATE · GRANZAM</span><button class="x" data-close aria-label="關閉">✕</button></header>
+  <div class="body">
+    <p style="color:#5d7484;font-size:12px">選擇目的地。轉移門只通往已開通的主街區；野外與迷宮區請步行前往。</p>
+    <button class="dest" id="destPani"><span class="fl">56F</span><span><b>帕尼村</b><small>神聖龍聯合總部 · 岩村與巨樹古道。商隊補給線終點，Geocrawler 威脅未除。</small></span><span class="tag">委託目的地</span></button>
+    <button class="dest" data-dest="琳達斯"><span class="fl">48F</span><span><b>琳達斯</b><small>工匠之街。水晶錠要交給大師級鍛造師，才配得上它的價錢。</small></span></button>
+    <button class="dest" data-dest="阿爾格特"><span class="fl">50F</span><span><b>阿爾格特</b><small>商業大都會。情報與行情都在那裡，記得先驗貨再付柯爾。</small></span></button>
+    <button class="dest" disabled><span class="fl">75F</span><span><b>哥林尼亞</b><small>前線。偵察隊報告未明，轉移門暫時管制。</small></span><span class="tag">管制中</span></button>
+  </div>
+</div>
+
+<div class="panel" id="panelBoard">
+  <header><b>廣場公告欄</b><span>GRANZAM BULLETIN</span><button class="x" data-close aria-label="關閉">✕</button></header>
+  <div class="body" id="boardBody"></div>
+</div>
+
+<div class="panel" id="panelInfo">
+  <header><b>第 55 層情報</b><span>FLOOR 55 · GRANZAM</span><button class="x" data-close aria-label="關閉">✕</button></header>
+  <div class="body">
+    <h4>鋼鐵之城</h4>
+    <p>主街區格朗札姆位於丘陵草原。血盟騎士團後期把總部遷入此城的鋼鐵高塔——門上銀色長矛、白旗紅十字，一直用到攻略完成。樓上一層的帕尼村，是神聖龍聯合刻意壓過一頭的總部，兩大公會上下對望，商隊在兩層之間天天被盤查。</p>
+    <h4>三種氣候，一條大道</h4>
+    <p>西門外是初夏仍積雪的雪原與西山，水晶柱群在冷光裡發亮，夜行性的白龍 X'rphan 棲於山頂深坑；東門外乾旱峽谷揚塵，迷宮塔入口就在裂谷盡頭。出城前先選對裝備，別想一套走到底。</p>
+    <h4>可以做的事</h4>
+    <p>跟城裡的人說話（E）、登西牆巡邏、開關城門、打訓練假人、向軍需官領結晶、看公告欄、白天進龍巢採水晶錠、夜裡挑戰醒來的白龍，或從轉移門前往 56 層帕尼村。</p>
+    <h4>考據與原創</h4>
+    <p style="font-size:12px;color:#5d7484">正典錨點：鋼鐵之城、血盟總部、三氣候、西山水晶柱與白龍、水晶錠、凍骨（Frozen Bone）、轉移門廣場。本層守層 Boss 原著未描寫；街景分區、NPC 姓名與委託為本計畫原創補完。粉絲共創原型，無官方素材；《刀劍神域》為川原礫／KADOKAWA 之作品，本頁與官方無關。程式與程序化美術為本原型原創。</p>
+  </div>
+</div>
+
+<div id="intro"><div class="card">
+  <div class="f">AINCRAD · 第五十五層</div>
+  <h1>格朗札姆</h1>
+  <div class="en">GRANZAM — THE STEEL CITY</div>
+  <p>冷風帶著鐵鏽與鍛爐的焦味刮過廣場。血盟騎士團的鋼鐵高塔壓在頭頂，樓上帕尼的神聖龍聯合正盯著這裡；西門外雪原深處，白龍在水晶柱之間沉睡。</p>
+  <button id="startBtn">鋼鐵之城建造中…</button>
+  <div class="lic">SAO 100 Floors 粉絲共創 3D 原型 · 無官方素材 · 街景與 NPC 為原創補完</div>
+</div></div>
+<div id="err"></div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
