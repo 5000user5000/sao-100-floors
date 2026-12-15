@@ -22,7 +22,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SaoAudioEngine } from './audio-engine.js?v=4';
+import { SaoAudioEngine } from './audio-engine.js?v=5';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 
 const WEAPONS = {

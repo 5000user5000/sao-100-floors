@@ -95,7 +95,7 @@ export class BgmCrossfader {
   _bindGestureUnlock() {
     if (this._unlockBound || typeof window === 'undefined') return;
     this._unlockBound = true;
-    for (const evt of ['pointerdown', 'keydown', 'touchstart']) {
+    for (const evt of ['click', 'pointerdown', 'keydown', 'touchend', 'touchstart']) {
       window.addEventListener(evt, this._onGestureUnlock, { passive: true, capture: true });
     }
   }
@@ -103,8 +103,38 @@ export class BgmCrossfader {
   _unbindGestureUnlock() {
     if (!this._unlockBound || typeof window === 'undefined') return;
     this._unlockBound = false;
-    for (const evt of ['pointerdown', 'keydown', 'touchstart']) {
+    for (const evt of ['click', 'pointerdown', 'keydown', 'touchend', 'touchstart']) {
       window.removeEventListener(evt, this._onGestureUnlock, { capture: true });
+    }
+  }
+
+  /**
+   * Synchronously warm & gesture-unlock `<audio>` elements during a user click/key
+   * so delayed playback (e.g. after 4.5s LINK START) never hits autoplay NotAllowedError.
+   */
+  prime(ids = Object.keys(this.trackUrls)) {
+    if (!this.oggSupported) return;
+    for (const id of ids) {
+      const el = this._ensureElement(id);
+      if (!el || el._primed || this.activeId === id || !el.paused) continue;
+      el._primed = true;
+      try {
+        el.volume = 0;
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (this.activeId !== id) {
+              try { el.pause(); el.currentTime = 0; } catch {}
+            }
+          }).catch(() => {
+            el._primed = false;
+          });
+        } else if (this.activeId !== id) {
+          try { el.pause(); el.currentTime = 0; } catch {}
+        }
+      } catch {
+        el._primed = false;
+      }
     }
   }
 
@@ -210,6 +240,9 @@ export class BgmCrossfader {
 
     if (playPromise && typeof playPromise.then === 'function') {
       playPromise.then(startFade).catch((err) => {
+        if (err?.name === 'AbortError') {
+          return;
+        }
         if (err?.name === 'NotAllowedError') {
           this.pending = { id, opts: { fadeInMs, restart: false } };
           this._bindGestureUnlock();
@@ -228,6 +261,7 @@ export class BgmCrossfader {
   unlock() {
     this.unlocked = true;
     this._unbindGestureUnlock();
+    this.prime();
     if (this.pending && !this.muted && !this._hiddenPaused) {
       const { id, opts } = this.pending;
       this.pending = null;

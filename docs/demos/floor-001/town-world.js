@@ -17,7 +17,7 @@ import { readSlot } from './palette.js?v=2';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { TownAudioEngine } from './town-audio.js?v=5';
+import { TownAudioEngine } from './town-audio.js?v=6';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 import { loadTownPlayer } from './town-player.js?v=1';
 import { buildMarketStreet } from './market-street.js';

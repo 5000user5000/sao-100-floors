@@ -6,7 +6,7 @@
  * smooth fade-in, Phase 2 dynamic intensity swell, and victory/defeat fade-out.
  */
 
-import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
+import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=2';
 import { Floor001SfxBank } from './sfx-bank.js?v=1';
 
 export class SaoAudioEngine {

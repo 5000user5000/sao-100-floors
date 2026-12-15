@@ -8,7 +8,7 @@
  * - Fallback procedural D-major harp + wind/water loops if audio streaming fails
  */
 
-import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
+import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=2';
 import { Floor001SfxBank } from './sfx-bank.js?v=1';
 
 const STEP_GROUPS = {
