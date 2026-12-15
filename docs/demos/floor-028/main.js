@@ -38,31 +38,33 @@ const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'h
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-// 北境高原黃昏：背光方向偏冷紫、迎著夕陽偏暖橘；霧色依視線與太陽的夾角在兩者之間
-const CLEAR_FOG = new THREE.Color(0x8e8aa6), WARM_FOG = new THREE.Color(0xc89a86), STORM_FOG = new THREE.Color(0x4f5960);
-scene.fog = new THREE.Fog(CLEAR_FOG.clone(), 60, 420);
+// 北境高原的金色時段：背光方向是清透的天藍霧、迎著西斜的太陽偏暖杏色；霧色依視線與太陽的夾角在兩者之間，
+// 並跟天穹地平線同色（指數霧，參考第 41 層），遠景自然溶進天空
+const CLEAR_FOG = new THREE.Color(0x86a6d6), WARM_FOG = new THREE.Color(0xdcb48c), STORM_FOG = new THREE.Color(0x4f5960);
+const FOG_CLEAR = 0.0031, FOG_HALL = 0.011;
+scene.fog = new THREE.FogExp2(CLEAR_FOG.clone(), FOG_CLEAR);
 scene.background = CLEAR_FOG.clone();
 
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 900);
 const fitFov = () => { camera.fov = camera.aspect < 1 ? 76 : 60; };
 fitFov(); camera.updateProjectionMatrix();
 const pipeline = createAincradCinemaPipeline(renderer, camera); // 不支援 WebGL2 時回傳 null → 直接 renderer.render
+// 色調映射由共用管線的合成 pass 負責（它算圖時會關掉 renderer 的 toneMapping）；只有退回直接算圖時才用 ACES
+if (!pipeline) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
 
-const NOON = new THREE.Color(0xffa45e), STORM_LIGHT = new THREE.Color(0xd9e0ff); // 黃昏低角度暖光約 2600K / 暴風雨 7200K
-const sun = new THREE.DirectionalLight(NOON.clone(), 2.3);
+const NOON = new THREE.Color(0xffd2a0), STORM_LIGHT = new THREE.Color(0xd9e0ff); // 金色時段暖光約 3600K / 暴風雨 7200K
+const sun = new THREE.DirectionalLight(NOON.clone(), 3.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
-const hemi = new THREE.HemisphereLight(0x7f8fc8, 0x5a4634, 0.95);   // 天空冷藍紫補光、地面暖褐反光
+const hemi = new THREE.HemisphereLight(0xc4dcff, 0x9a7d5a, 1.15);   // 天空清藍補光、地面暖褐反光（參考第 41 層 1.13）
 scene.add(hemi);
 
 let skyTex = null;
@@ -1014,14 +1016,14 @@ let lastMood = '';
 const HALL_FOG = new THREE.Color(0x1b1a20);
 function updateHallLighting(dt) {
   const rain = boss.rainAmt;
-  scene.fog.color.copy(HALL_FOG); scene.fog.near = 22; scene.fog.far = 120;
+  scene.fog.color.copy(HALL_FOG); scene.fog.density = FOG_HALL;
   bgColor.copy(HALL_FOG); scene.background = bgColor;
-  const grade = `saturate(${(0.86 - 0.12 * rain).toFixed(3)}) brightness(1) contrast(1.06)`;
+  const grade = `saturate(${(0.94 - 0.12 * rain).toFixed(3)}) brightness(1.04) contrast(1.05)`;
   if (canvas.style.filter !== grade) canvas.style.filter = grade;
   if (pipeline && lastMood !== 'dusk') { pipeline.setMood('dusk'); lastMood = 'dusk'; }
   sun.color.copy(NOON).lerp(STORM_LIGHT, 0.6 + 0.4 * rain);
   sun.intensity = 1.1 - 0.6 * rain;
-  hemi.intensity = 0.5;
+  hemi.intensity = 0.78 - 0.2 * rain;
   scene.environmentIntensity = 0.14;
   sun.position.set(player.x + SUN_DIR.x * 160, HALL.y + SUN_DIR.y * 160, player.z + SUN_DIR.z * 160);
   sun.target.position.set(player.x, HALL.y, player.z);
@@ -1039,19 +1041,19 @@ function updateLighting(dt) {
   camera.getWorldDirection(tmpFwd);
   const facing = Math.max(0, (tmpFwd.x * SUN_DIR.x + tmpFwd.z * SUN_DIR.z) / Math.hypot(SUN_DIR.x, SUN_DIR.z));
   scene.fog.color.copy(CLEAR_FOG).lerp(WARM_FOG, facing * facing).lerp(STORM_FOG, kb);
-  scene.fog.near = THREE.MathUtils.lerp(60, 2, k);
-  scene.fog.far = THREE.MathUtils.lerp(420, DESIGN.stormVisibilityM, k);
+  // 雨中能見度 20 m（README）：指數霧在 20 m 處約 95% 遮蔽 → 密度 √3 / 20
+  scene.fog.density = THREE.MathUtils.lerp(FOG_CLEAR, Math.sqrt(3) / DESIGN.stormVisibilityM, k * k);
   const mood = kb < 0.5 ? 'dusk' : 'none';
   if (pipeline && mood !== lastMood) { pipeline.setMood(mood); lastMood = mood; }
-  if (view.mode === 'bird') { scene.fog.near = Math.max(scene.fog.near, view.dist * 0.6); scene.fog.far = Math.max(scene.fog.far, view.dist + 160); }
+  if (view.mode === 'bird') scene.fog.density = Math.min(scene.fog.density, 0.55 / (view.dist + 120));
   // 調色：暴風雨降飽和、壓暗、提對比（CSS filter 作用在畫布上，不改共用管線）
-  const grade = `saturate(${(1 - 0.38 * kb).toFixed(3)}) brightness(${(1 - 0.22 * kb).toFixed(3)}) contrast(${(1 + 0.1 * kb).toFixed(3)})`;
+  const grade = kb < 0.005 ? '' : `saturate(${(1 - 0.38 * kb).toFixed(3)}) brightness(${(1 - 0.22 * kb).toFixed(3)}) contrast(${(1 + 0.1 * kb).toFixed(3)})`;
   if (canvas.style.filter !== grade) canvas.style.filter = grade;
   bgColor.copy(scene.fog.color); scene.background = bgColor;   // 天空由 art.js 的天穹著色
   sun.color.copy(NOON).lerp(STORM_LIGHT, k);
-  sun.intensity = THREE.MathUtils.lerp(2.9, 0.3, kb);
-  hemi.intensity = THREE.MathUtils.lerp(0.95, 0.5, kb) + S.flash * 4;
-  scene.environmentIntensity = THREE.MathUtils.lerp(0.22, 0.12, k);
+  sun.intensity = THREE.MathUtils.lerp(3.2, 0.3, kb);
+  hemi.intensity = THREE.MathUtils.lerp(1.15, 0.5, kb) + S.flash * 4;
+  scene.environmentIntensity = THREE.MathUtils.lerp(0.3, 0.12, k);
   const lx = view.mode === 'bird' ? view.fx : player.x, lz = view.mode === 'bird' ? view.fz : player.z;
   sun.position.set(lx + SUN_DIR.x * 160, heightAt(lx, lz) + SUN_DIR.y * 160, lz + SUN_DIR.z * 160);
   sun.target.position.set(lx, heightAt(lx, lz), lz);

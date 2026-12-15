@@ -15,7 +15,7 @@ function mulberry(seed) {
 }
 
 /** 黃昏時太陽的方向（正西略偏南、仰角約 14°；-Z 是北）：主光、天空與霧色共用。 */
-export const SUN_DIR = new THREE.Vector3(-0.95, 0.24, 0.12).normalize();
+export const SUN_DIR = new THREE.Vector3(-0.95, 0.34, 0.12).normalize();   // 西斜約 19°：金色時段，影子長但不壓暗整片地
 
 // ---------------- 天空 ----------------
 export function buildSky(scene) {
@@ -43,10 +43,10 @@ export function buildSky(scene) {
         vec3 sunH = normalize(vec3(uSun.x, 0.0, uSun.z));
         float toward = max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), sunH), 0.0);
         float sunDot = max(dot(d, uSun), 0.0);
-        vec3 zen = vec3(0.10, 0.14, 0.30);
-        vec3 mid = vec3(0.36, 0.38, 0.58);
-        vec3 hor = vec3(0.78, 0.62, 0.62);
-        vec3 warm = vec3(1.25, 0.62, 0.30);
+        vec3 zen = vec3(0.045, 0.16, 0.50);
+        vec3 mid = vec3(0.17, 0.38, 0.78);
+        vec3 hor = vec3(0.50, 0.64, 0.84);
+        vec3 warm = vec3(1.18, 0.80, 0.52);
         vec3 col = mix(hor, mid, smoothstep(0.0, 0.22, h));
         col = mix(col, zen, smoothstep(0.18, 0.8, h));
         col = mix(col, warm, (1.0 - smoothstep(-0.02, 0.32, h)) * pow(toward, 2.5) * 0.9);
@@ -56,8 +56,8 @@ export function buildSky(scene) {
         float n = fbm(cp * vec2(0.05, 0.16) + vec2(uTime * 0.0015, 0.0));
         float n2 = fbm(cp * vec2(0.11, 0.3) - vec2(uTime * 0.002, 0.0));
         float cl = smoothstep(0.52, 0.74, n * 0.75 + n2 * 0.35) * smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(0.45, 0.85, h));
-        vec3 cloudShade = vec3(0.30, 0.26, 0.38);
-        vec3 cloudLit = mix(vec3(0.9, 0.55, 0.5), vec3(1.5, 0.8, 0.42), pow(toward, 2.0));
+        vec3 cloudShade = vec3(0.56, 0.62, 0.78);
+        vec3 cloudLit = mix(vec3(1.05, 1.0, 0.98), vec3(1.4, 1.0, 0.7), pow(toward, 2.0));
         vec3 cloudCol = mix(cloudShade, cloudLit, clamp(0.25 + pow(toward, 1.5) * 0.9 - n2 * 0.4, 0.0, 1.0));
         col = mix(col, cloudCol, cl * 0.85);
         // below the horizon: the plateau haze
