@@ -311,14 +311,14 @@ export function fleet({ T, scene, texture, twilight }) {
     polygonOffset: true,
     polygonOffsetFactor: -1,
   })
-  const wake = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-pi / 2), waveMat, 17)
+  const wake = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-pi / 2), waveMat, 19)
   wake.frustumCulled = false
   wake.renderOrder = 3
   scene.add(wake)
   const hawser = new T.InstancedMesh(
     new T.CylinderGeometry(1, 1, 1, 6, 1, true),
     new T.MeshLambertMaterial({ color: rope }),
-    100,
+    120,
   )
   hawser.frustumCulled = false
   scene.add(hawser)
@@ -335,10 +335,13 @@ export function fleet({ T, scene, texture, twilight }) {
     [15.62, 15.43, 0.67, indigo],
     [21.22, 14.23, 0.31, teal],
     [26.44, 14.18, 0.68, coral],
+    // Moored off the Net Wharf pier, lines made fast to its piles.
+    [-56.2, 6.2, 0.05, coral, [-57.9, 1.0, 6.2]],
+    [-56.1, 10.6, -0.08, teal, [-57.9, 1.0, 9.4]],
   ]
-  for (let [i, [x, z, yaw, paint]] of docked.entries()) {
+  for (let [i, [x, z, yaw, paint, line]] of docked.entries()) {
     const o = skiff(i, paint, false)
-    const anchor = 4 * Math.round((x - 2.49 * sin(yaw) - 2) / 4) + 2
+    const anchor = line || [4 * Math.round((x - 2.49 * sin(yaw) - 2) / 4) + 2, 0.635, 9.74]
     floats.push({ o, x, z, yaw, anchor })
   }
   for (let [i, [x, z, speed, size, paint]] of [
@@ -370,7 +373,7 @@ export function fleet({ T, scene, texture, twilight }) {
         z + 0.107 * cos(t * 0.94 + i),
       )
       o.rotation.set(0.016 * sin(t * 1.49 + i), yaw + 0.044 * sin(t * 0.59 + i), 0.043 * cos(t * 1.08 + i), 'YXZ')
-      A.set(anchor, 0.635, 9.74)
+      A.set(...anchor)
       B.set(0, 1.045, -2.54).applyQuaternion(o.quaternion).add(o.position)
       C.copy(A)
       for (let j = 0; j < 10; j++) {
@@ -396,7 +399,7 @@ export function fleet({ T, scene, texture, twilight }) {
         0.046 * cos(t * 0.86 + i),
         'YXZ',
       )
-      foam(o, i + 10, t)
+      foam(o, i + docked.length, t)
     })
     wake.instanceMatrix.needsUpdate = hawser.instanceMatrix.needsUpdate = true
   }

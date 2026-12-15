@@ -2,7 +2,7 @@
 floor: 20
 name_zh: "第 20 層：太陽平原與古石陣"
 name_en: "Floor 20: Sun Plain & the Ancient Stone Array"
-status: "review"
+status: "beta3d"
 floor_keeper: "@SYZBZ"
 canon_anchor: false
 diameter_km: 8.1

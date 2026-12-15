@@ -1,0 +1,56 @@
+:root{--night:#103140ef;--gold:#ffdc93;--line:#d4f7fa55;color:#fff;font:16px system-ui,sans-serif}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+body{margin:0;overflow:hidden;touch-action:none;background:#619fb7}
+#sky{position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 26% 85%,#d5e4e6,transparent 43%),radial-gradient(ellipse at 88% 40%,#b2dce8,transparent 34%),linear-gradient(#508095,#9bc7d8)}
+canvas{display:block;touch-action:none}
+header,nav,aside,section,#lift,#speed,#pad,#scale,#hint,#labels{position:fixed;z-index:1}
+header{top:23px;left:26px;text-shadow:0 2px 6px #143948;pointer-events:none}
+small{color:var(--gold);font-size:13px;letter-spacing:.16em;font-weight:700}
+h1{font:600 25px "Noto Serif CJK TC",serif;margin:3px 0;letter-spacing:.07em}
+button,section,nav,dialog,#hint{color:white;background:var(--night);border:1px solid var(--line);box-shadow:0 3px 14px #04253822;border-radius:14px}
+button{font:inherit;font-size:14px;cursor:pointer;padding:10px 14px;min-height:42px}
+button:hover{border-color:var(--gold)}
+button[aria-pressed=true]{background:var(--gold);color:#163342;font-weight:bold}
+nav{right:22px;top:22px;display:flex;padding:4px}
+nav button{background:none;box-shadow:none;border:none;min-height:36px;border-radius:10px;font-size:16px;padding:6px 18px}
+aside{right:22px;top:92px;display:grid;justify-items:end;gap:7px}
+aside button{min-width:54px}
+#labels{inset:0;pointer-events:none;z-index:0}
+#labels button{position:absolute;white-space:nowrap;transform:translate(-50%,-100%);min-height:27px;padding:4px 9px;border-radius:6px;font-size:13px;pointer-events:auto;background:#102e3ddd;border-color:#fff9}
+#labels button:after{content:"";position:absolute;left:50%;bottom:-6px;transform:translateX(-50%) rotate(45deg);width:8px;height:8px;background:var(--gold);border:1px solid #715f40}
+section{left:22px;bottom:24px;padding:12px 18px;pointer-events:none}
+strong{color:var(--gold);letter-spacing:.06em}
+#coords,#fps{font:13px/1.65 monospace}
+#hint{bottom:24px;left:50%;transform:translateX(-50%);font-size:14px;padding:9px 18px;white-space:nowrap;pointer-events:none}
+#scale{right:28px;bottom:36px;border:solid white;border-width:0 2px 2px;font-weight:bold;text-align:center;text-shadow:0 1px 3px #103140;pointer-events:none}
+dialog{width:min(500px,94vw);max-height:84dvh;touch-action:pan-y;padding:22px;overscroll-behavior:contain}
+dialog::backdrop{background:#0c223677;backdrop-filter:blur(4px)}
+#close{float:right;font-size:24px;line-height:1}
+h2{margin:0 0 14px}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#list button{text-align:left;padding:9px;font-size:16px}
+#list span{display:block;font:12px/1.5 monospace;color:#a1cdd3}
+#pad,#speed,#lift{display:none}
+body:not(.map) #scale,body:not(.map) #plus,body:not(.map) #minus{display:none}
+body.walk #speed,body.fly #speed{display:block;bottom:104px;right:23px}
+body.fly #lift{display:grid;gap:6px;right:23px;bottom:156px}
+#pad{width:110px;height:110px;border-radius:50%;background:#102c4066;border:1px solid #fff9;left:24px;bottom:40px;touch-action:none}
+#pad i{display:block;margin:33px;width:42px;height:42px;border-radius:50%;background:#fffe}
+@media(max-width:930px),(pointer:coarse){
+ #hint{display:none}body:not(.map) #pad{display:block}
+ header{left:13px;top:max(12px,env(safe-area-inset-top))}h1{font-size:15px}small{font-size:12px}
+ nav{top:max(14px,env(safe-area-inset-top));right:9px}nav button{font-size:14px;padding:4px 10px}
+ aside{top:calc(max(12px,env(safe-area-inset-top)) + 60px);right:9px;gap:4px}
+ aside button{min-height:37px;padding:5px 9px;min-width:44px}
+ section{bottom:max(20px,env(safe-area-inset-bottom));left:12px;font-size:14px;padding:8px 10px}
+ body:not(.map) section{top:calc(max(12px,env(safe-area-inset-top)) + 60px);bottom:auto}
+ #coords,#fps{font-size:12px}
+ #labels button{font-size:12px;padding:3px 5px}
+ #scale{right:16px;font-size:13px}
+}
+@media(max-height:530px){
+ aside{display:flex;flex-wrap:wrap;justify-content:end;max-width:330px}
+ body:not(.map) #speed{bottom:18px}body.fly #lift{bottom:68px}
+ #pad{bottom:12px}
+}
+@media(max-width:370px){nav button{padding:4px 6px}h1{font-size:13px}#list{grid-template-columns:1fr}}

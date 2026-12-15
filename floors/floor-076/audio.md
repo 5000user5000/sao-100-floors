@@ -12,11 +12,11 @@ human_curator: "@STYATSD"
 
 > 本檔案定義第 76 層原創配樂的風格藍圖。嚴禁官方商業原聲帶（OST）或無授權音檔；僅提交原創編曲規格與可復現的 AI 作曲 Prompt，歡迎以 CC BY-SA 4.0 提交原創 MIDI / OGG 實現。
 >
-> 整層聲音設計的底層是**充能**：90 分鐘弧流週期（靜弧 30 分 → 漲弧 20 分 → 滿弧 15 分 → 退弧 25 分）同時是配樂的動態分段。玩家不用看時刻表，聽高頻泛音與電弧細響的密度，就知道光帶走到哪了。
+> 整層聲音設計的底層是**充能**：90 分鐘弧流週期（靜弧 30 分 → 漲弧 20 分 → 滿弧 15 分 → 退弧 25 分）同時是配樂的動態分段。玩家不用看時刻表，聽高頻泛音與電弧細響的密度，就知道光帶走到哪了。另一層底噪是**播報**：廢棄工廠方向，守冊機・零號的聲音以固定間隔重複「遠征人數八十名，歸還人數零名，任務尚未完成。」——主線記名後播報改變，擊破 Boss 後播報任務完成，整層的聲音敘事由這句話開頭與結尾。
 >
 > **弧光動機（全層統一）**：四個音——低、次高、最高、沉降，象徵弧鐘塔四片鋼片的時段音高。主城、野外、迷宮、Boss 四段配樂共用此動機：主城是它被人聲與油燈包住的樣子，野外是它被風吹散又拼回來的樣子，Boss 戰是它被敲成警報的樣子。
 
-## 1. 主城主題曲《迎光驛的油燈》（Arcgate Relay Town）
+## 1. 主城主題曲《爐心市的油燈》（Furnaceheart City）
 
 - **情緒關鍵詞**：劫後重整的克制、油燈的暖、風裡的決意
 - **BPM / 拍號 / 調性**：82 BPM · 4/4 拍 · A 大調（滿弧段落轉 A 混合利底亞）
@@ -27,7 +27,7 @@ human_curator: "@STYATSD"
   - **滿弧**：抽掉框鼓，英國管旋律被拉長成持續音，背景只剩風哨與電弧——音樂本身變得「帶電」，主街之外無人走動
   - **退弧**：只剩吉他單音與大提琴低音，弧鐘沉降音後讓位給夜間聲景（雲海濤聲與鋼架冷縮聲）
 - **結構與循環點（Loop）**：每時段一個 1:30 無縫循環，四段共用同一和聲進行，時段交界以弧鐘鋼片聲銜接
-- **AI / 編曲參考 Prompt**：`Original frontier relay town theme above a sea of clouds, fingerstyle steel-string guitar, English horn melody built on a four-note rising-and-falling motif, cello pad, soft frame drum, market ambience and oil-lamp warmth against high-altitude wind, restrained hope after a hard battle, seamless loop, 82 BPM, 4/4 time, A major`
+- **AI / 編曲參考 Prompt**：`Original steel factory city theme above a sea of clouds, distant gears and steam pipes, fingerstyle steel-string guitar, English horn melody built on a four-note rising-and-falling motif, cello pad, soft frame drum, market ambience and oil-lamp warmth against high-altitude wind, restrained hope after a hard battle, seamless loop, 82 BPM, 4/4 time, A major`
 
 ## 2. 野外氛圍《光帶邊緣》（Cloud-Rim Field）
 
@@ -49,5 +49,5 @@ human_curator: "@STYATSD"
 
 - **Phase 1（漲弧巡哨）**：緊湊弦樂切分＋定音鼓，弧光動機以銅管短句形式出現（132 BPM，F# 小調）；每次翼尖卡槽的 Switch 窗口，配樂短暫抽掉低音，只剩動機的沉降音——聽覺上的「現在打」。
 - **Phase 2（滿弧監察）**：加入混聲合唱的長音與鋼片敲擊，電弧採樣織入節奏層；落地形態切換的瞬間，配樂整段抽空一拍，只剩尾索拖地的火花聲，讓情報差的衝擊先被耳朵接收。
-- **Phase 3（退弧放電）**：合唱退場，回到 Phase 1 的弦樂切分但速度漸快，弧光動機四音完整連奏的頻率越來越高；Boss 倒下時，動機只奏前三音，最後沉降音由遠方迎光驛的弧鐘接住——勝利的聲音從城鎮方向傳來。
+- **Phase 3（退弧放電）**：合唱退場，回到 Phase 1 的弦樂切分但速度漸快，弧光動機四音完整連奏的頻率越來越高；Boss 倒下時，動機只奏前三音，最後沉降音由遠方爐心市的弧鐘接住——勝利的聲音從城鎮方向傳來。
 - **AI / 編曲參考 Prompt**：`Original epic boss battle theme against a mechanical arc-winged sentinel above the clouds, driving string ostinato, timpani, brass four-note motif, choir long tones in the middle phase, steel-plate chimes and subtle electric arc crackle woven into percussion, physical and architectural rather than magical, 132 BPM, F# minor`
