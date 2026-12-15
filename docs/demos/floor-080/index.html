@@ -97,7 +97,7 @@
   <button data-spawn="cistern">蓄水堰口</button>
   <button data-spawn="ramp">螺旋坡道</button><br>
   寒害防護：
-  <button id="btnPotion">[1] 抗低壓藥劑(×0)</button>
+  <button id="btnPotion" disabled>[1] 抗低壓藥劑(×0)</button>
   <button id="btnBroth">[3] 熱香料湯(×0.5)</button><br>
   披風([2])：
   <select id="selCloak">
@@ -113,7 +113,7 @@
   <div>幀率：<span id="hudFps">— fps</span></div>
   <div>子區域：<span id="hudZone" class="zone">—</span></div>
   <div>氣象：<span id="hudWeather">—</span></div>
-  <div>步行計時：<span id="hudTimer">0.0 s</span> <button id="btnResetTimer" style="font-size:11px;padding:1px 5px;margin-left:6px;">歸零</button></div>
+  <div>步行計時：<span id="hudTimer">0.0 s</span> <button id="btnResetTimer" style="font-size:11px;padding:1px 5px;margin-left:6px;">計時歸零</button></div>
   <div id="hypoWrap">
     <div>寒害值：<span id="hudHypo">0.0 / 720</span> (<span id="hudRate">+0.000/s</span>)</div>
     <div id="hypoBarBg"><div id="hypoBar"></div></div>
@@ -124,6 +124,7 @@
     齒輪風道週期：<span id="hudWindCycle">順時針 · 20.0 s</span><br>
     聲景狀態：<span id="hudAcoustic">52 Hz 共振（靜音）</span><br>
     <span id="hudRender" style="font-size:11px;color:#8cc8ff;">渲染：—</span><br>
+    <span id="hudPerf" style="display:none;font-size:11px;color:#ffd180;">GPU -- ms</span>
     <span id="hudDataSource" style="font-size:11px;color:#ffb347;">資料來源：載入中…</span>
   </div>
 </div>
@@ -141,10 +142,14 @@ import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import * as jsyaml from "js-yaml";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
 import { launchLinkStartLogin } from "../../shared/link-start-login.js";
+import { createPropLoader } from "./prop-loader.js";
 
 // TD-3h：LINK START 進場流程（帶自動化參數時跳過）
 const _tdIntroQs = new URLSearchParams(location.search);
 const skipIntro = _tdIntroQs.has("tdShot") || _tdIntroQs.has("tdDebug") || _tdIntroQs.has("tdQ") || _tdIntroQs.get("linkstart") === "0";
+const _tdGateDisabledByUrl = _tdIntroQs.has("tdShot") || _tdIntroQs.has("tdDebug") || _tdIntroQs.has("tdQ") || _tdIntroQs.has("tdPerf");
+const _tdShowPerfHud = _tdIntroQs.has("tdPerf") && _tdIntroQs.get("tdPerf") !== "0";
+let _tdManualQualityChosen = false;
 const introDone = skipIntro
   ? Promise.resolve({ playerId: null, skipped: true })
   : launchLinkStartLogin({ floorNumber: 80, floorTitle: "雲層穿破點", allowCustomId: true, muted: false });
@@ -166,7 +171,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 0.82;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
@@ -181,6 +186,13 @@ const TD_LIGHT = {
   uTdRoofTol:   { value: 0.4 },
   uTdIndoorAmb: { value: 0.22 },
   uTdDbgLight:  { value: 0 },
+  uTdEmbers:    { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, 0, 0)) },
+  uTdEmberCol:  { value: new THREE.Vector3(1.0, 0.56, 0.24) },
+  uTdEmberFlicker: { value: 1.0 },
+  uTdLampW:     { value: 0.0 },
+  uTdLampCol:   { value: new THREE.Vector3(1.0, 0.70, 0.42) },
+  uTdLampY:     { value: 4.35 },
+  uTdPlazaLamps:{ value: Array.from({ length: 4 }, () => new THREE.Vector3(0, -1000, 0)) },
 };
 function tdAttachLight(mat) {
   if (!mat || mat.userData.tdLight) return;
@@ -191,6 +203,57 @@ function tdAttachLight(mat) {
     Object.assign(s.uniforms, TD_LIGHT);
   };
 }
+const TD_PROP_AGE = { value: 0.72 };
+function attachPropWeather(mat) {
+  if (!mat || mat.userData.tdPropWeather) return;
+  mat.userData.tdPropWeather = true;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (s, r) => {
+    if (prev) prev.call(mat, s, r);
+    s.uniforms.uPropAge = TD_PROP_AGE;
+    s.vertexShader = `
+      varying vec3 vTdPropWp;
+      varying vec3 vTdPropWn;
+      varying float vTdPropLocalY;
+    ` + s.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+      vTdPropLocalY = transformed.y;
+      vec4 tdPWp = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        tdPWp = instanceMatrix * tdPWp;
+      #endif
+      tdPWp = modelMatrix * tdPWp;
+      vTdPropWp = tdPWp.xyz;
+      mat3 tdPNM = mat3(modelMatrix);
+      #ifdef USE_INSTANCING
+        tdPNM = tdPNM * mat3(instanceMatrix);
+      #endif
+      vTdPropWn = normalize(tdPNM * objectNormal);`
+    );
+    s.fragmentShader = `
+      uniform float uPropAge;
+      varying vec3 vTdPropWp;
+      varying vec3 vTdPropWn;
+      varying float vTdPropLocalY;
+    ` + s.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+      vec3 tdPn = normalize(vTdPropWn);
+      float tdRoofCov = (uTdRoofOn > 0.5) ? tdRoofCover(vTdPropWp.xz, vTdPropWp.y) : 0.0;
+      float tdGrime = (1.0 - smoothstep(0.0, 0.38, vTdPropLocalY)) * (0.28 + 0.16 * uPropAge);
+      diffuseColor.rgb *= (1.0 - tdGrime);
+      float tdSnow = smoothstep(0.35, 0.78, tdPn.y) * (1.0 - tdRoofCov * 0.92) * (0.45 + 0.35 * uPropAge);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.79, 0.84), tdSnow * 0.65);`
+    );
+  };
+  tdAttachLight(mat);
+}
+const tdPropLoader = createPropLoader({
+  basePath: "./models/props/",
+  version: "td4j2v4",
+  onMaterial: attachPropWeather,
+});
 THREE.ShaderChunk.common += `
 uniform float uTdF81On;
 uniform float uTdRoofOn;
@@ -199,6 +262,13 @@ uniform float uTdRoofOff;
 uniform float uTdRoofTol;
 uniform float uTdIndoorAmb;
 uniform int uTdDbgLight;
+uniform vec4 uTdEmbers[16];
+uniform vec3 uTdEmberCol;
+uniform float uTdEmberFlicker;
+uniform float uTdLampW;
+uniform vec3 uTdLampCol;
+uniform float uTdLampY;
+uniform vec3 uTdPlazaLamps[4];
 float tdSunVisOut = 1.0;
 float tdAmbVisOut = 1.0;
 float tdF81SunVis(vec3 wp, vec3 L) {
@@ -258,11 +328,89 @@ THREE.ShaderChunk.lights_fragment_end = `
     radiance *= mix(tdAmbVisOut, 1.0, 0.15);
   #endif
 }
-` + THREE.ShaderChunk.lights_fragment_end;
-const DAY_BG = new THREE.Color(0x0b172a);
+` + THREE.ShaderChunk.lights_fragment_end + `
+{
+  // TD-4c：炭盆的暖光（物理光源，不投影；4 盞 PointLight 以外的炭盆全部用這個）
+  mat3 tdEmV2W = transpose(mat3(viewMatrix));
+  vec3 tdEmWp = cameraPosition + tdEmV2W * geometryPosition;
+  vec3 tdEmN = normalize(tdEmV2W * normal);
+  vec3 emb = vec3(0.0);
+  for (int i = 0; i < 16; i++) {
+    vec4 e = uTdEmbers[i];
+    if (e.w <= 0.0) continue;
+    vec3 L = e.xyz - tdEmWp;
+    float d2 = dot(L, L);
+    if (d2 > 196.0) continue;
+    float d = sqrt(d2);
+    float win = pow(clamp(1.0 - pow(d / 14.0, 4.0), 0.0, 1.0), 2.0);
+    float ndl = max(dot(tdEmN, L / d), 0.0) * 0.8 + 0.2;
+    emb += e.w * win / (1.0 + d2) * ndl;
+  }
+  reflectedLight.directDiffuse += emb * uTdEmberCol * diffuseColor.rgb * uTdEmberFlicker;
+  // TD-4m：路燈光池（規則網格解析光，不佔 uTdEmbers）
+  if (uTdLampW > 0.01) {
+    vec3 lampAcc = vec3(0.0);
+    float tdLmy = -tdEmWp.z;
+    if (abs(tdEmWp.x) < 22.0 && tdLmy >= -1032.0 && tdLmy <= -448.0) {
+      float k0 = floor((tdLmy + 1020.0) / 24.0 + 0.5);
+      for (int dk = -1; dk <= 1; dk++) {
+        float lmy = -1020.0 + (k0 + float(dk)) * 24.0;
+        if (lmy < -1020.5 || lmy > -459.5 || abs(lmy + 740.0) < 11.0) continue;
+        for (int s = -1; s <= 1; s += 2) {
+          vec3 lp = vec3(float(s) * 9.0, uTdLampY, -lmy);
+          vec3 L = lp - tdEmWp;
+          float d2 = dot(L, L);
+          if (d2 < 49.0) {
+            float d = sqrt(d2);
+            float win = pow(clamp(1.0 - (d2 * d2) / 2401.0, 0.0, 1.0), 2.0);
+            float ndl = max(dot(tdEmN, L / max(d, 0.001)), 0.0) * 0.85 + 0.15;
+            float poleMask = smoothstep(0.28, 0.85, length(L.xz));
+            lampAcc += uTdLampW * win / (1.0 + d2) * ndl * poleMask;
+          }
+        }
+      }
+    }
+    if (abs(tdLmy + 740.0) < 22.0 && abs(tdEmWp.x) <= 288.0) {
+      float k0 = floor((tdEmWp.x + 276.0) / 24.0 + 0.5);
+      for (int dk = -1; dk <= 1; dk++) {
+        float lmx = -276.0 + (k0 + float(dk)) * 24.0;
+        if (lmx < -276.5 || lmx > 276.5 || abs(lmx) < 11.0) continue;
+        for (int s = -1; s <= 1; s += 2) {
+          float lmy = -740.0 + float(s) * 9.0;
+          vec3 lp = vec3(lmx, uTdLampY, -lmy);
+          vec3 L = lp - tdEmWp;
+          float d2 = dot(L, L);
+          if (d2 < 49.0) {
+            float d = sqrt(d2);
+            float win = pow(clamp(1.0 - (d2 * d2) / 2401.0, 0.0, 1.0), 2.0);
+            float ndl = max(dot(tdEmN, L / max(d, 0.001)), 0.0) * 0.85 + 0.15;
+            float poleMask = smoothstep(0.28, 0.85, length(L.xz));
+            lampAcc += uTdLampW * win / (1.0 + d2) * ndl * poleMask;
+          }
+        }
+      }
+    }
+    for (int i = 0; i < 4; i++) {
+      vec3 lp = uTdPlazaLamps[i];
+      if (lp.y < -900.0) continue;
+      vec3 L = lp - tdEmWp;
+      float d2 = dot(L, L);
+      if (d2 < 49.0) {
+        float d = sqrt(d2);
+        float win = pow(clamp(1.0 - (d2 * d2) / 2401.0, 0.0, 1.0), 2.0);
+        float ndl = max(dot(tdEmN, L / max(d, 0.001)), 0.0) * 0.85 + 0.15;
+        float poleMask = smoothstep(0.28, 0.85, length(L.xz));
+        lampAcc += uTdLampW * win / (1.0 + d2) * ndl * poleMask;
+      }
+    }
+    reflectedLight.directDiffuse += lampAcc * uTdLampCol * diffuseColor.rgb;
+  }
+}
+`;
+const DAY_BG = new THREE.Color(0.36, 0.41, 0.48);
 const NIGHT_BG = new THREE.Color(0x03060d);
 scene.background = DAY_BG.clone();
-scene.fog = new THREE.FogExp2(0x132640, 0.00014);
+scene.fog = null; // TD-4b：改由 compositeMat 以深度重建世界座標計算解析高度霧
 
 // 共用 CC0 HDRI 環境反射（僅作 IBL 反射，天空背景維持平流層深色）
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -270,7 +418,7 @@ pmrem.compileEquirectangularShader();
 new RGBELoader().load("../floor-001/textures/pbr/aincrad_sky_1k.hdr", (hdr) => {
   const envRT = pmrem.fromEquirectangular(hdr);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = isDayMode ? 0.85 : 0.26;
+  scene.environmentIntensity = isDayMode ? 0.40 : 0.26;
   hdr.dispose();
   pmrem.dispose();
 });
@@ -314,10 +462,12 @@ const GROUND_REGIONS = {
   frostR: [260.0, 900.0],
 };
 
-// 共用時間與日暮狀態（AV-1：供 makeSurfaceMat 与 cloudUniforms 同步使用，避免 TDZ）
+// 共用時間與日暮狀態（AV-1/BA-1：供 makeSurfaceMat 與 cloudUniforms 同步使用，避免 TDZ）
 let duskT = 0.0;
+let isDayMode = true;
 const moodUniforms = createAincradMoodUniforms();
 const tdSharedTime = { value: 0.0 };
+const tdSharedIsDay = { value: 1.0 };
 
 // 像素尺寸換算：像素寬(m) = 2 * d * tan(39.66°) / 1600 ≈ 0.00104 * d；圖案週期 < 2 px 淡出
 // 統一表面 shader（TD-1c）：一個共用 shader，靠 uniform 切換 M1～M7 模式
@@ -382,6 +532,10 @@ function makeSurfaceMat(opts) {
     zincPatina = 0,
     railPolish = 0,
     brassVerdi = 0,
+    warrenTruss = 0,
+    archedWin = 0,
+    gearLouvers = 0,
+    chainLinks = 0,
     instHalfH = 0.0,
     windowOn = 0,
   } = opts;
@@ -481,11 +635,16 @@ function makeSurfaceMat(opts) {
     uZincPatina: { value: zincPatina },
     uRailPolish: { value: railPolish },
     uBrassVerdi: { value: brassVerdi },
+    uWarrenTruss: { value: warrenTruss },
+    uArchedWin: { value: archedWin },
+    uGearLouvers: { value: gearLouvers },
+    uChainLinks: { value: chainLinks },
     uInstHalfH: { value: instHalfH },
     uWindowOn: { value: windowOn },
     uTdWinPost: { value: 1.0 },
     uDusk: moodUniforms.uDusk,
     uTime: tdSharedTime,
+    uIsDay: tdSharedIsDay,
   };
   allSurfaceMats.push(mat);
   mat.userData.tdParams = {
@@ -552,8 +711,8 @@ function makeSurfaceMat(opts) {
       uniform float uIronScale, uIronMeanLum, uUpAlbedoScale, uTdDebug;
       uniform float uAge, uAgeRimBoost, uVertexSat;
       uniform float uRustWet, uRustMacro, uAbrasionAmt, uFlakeAmt, uBaseY, uQRustTail, uQFlake;
-      uniform float uZincPatina, uRailPolish, uBrassVerdi;
-      uniform float uWindowOn, uTdWinPost, uDusk, uTime;
+      uniform float uZincPatina, uRailPolish, uBrassVerdi, uWarrenTruss, uArchedWin, uGearLouvers, uChainLinks;
+      uniform float uWindowOn, uTdWinPost, uDusk, uTime, uIsDay;
       varying vec3 vTriPos;
       varying vec3 vTriNorm;
       varying float vInstBaseY;
@@ -599,18 +758,21 @@ function makeSurfaceMat(opts) {
         return clamp(max(eastMask, southAxis), 0.0, 1.0) * 0.85;
       }
 
-      void evalPlateSeamRivets(vec2 pc, vec2 pSize, float seamHW, float doRivets, float rOffset, float rPitch, float rRad, float fNear, float fFar, float camDist, float dualRow, float cornerMode, out float seamOut, out float rivetOut, out float seamNearOut, out vec2 rivetGradOut) {
+      void evalPlateSeamRivets(vec2 pc, vec2 pSize, float seamHW, float doRivets, float rOffset, float rPitch, float rRad, float fNear, float fFar, float camDist, float dualRow, float cornerMode, out float seamOut, out float rivetOut, out float seamNearOut, out vec2 rivetGradOut, out float dSeamOut, out float dRivetOut) {
         vec2 cell = pc / pSize;
         vec2 local = (fract(cell) - 0.5) * pSize;
         vec2 toEdge = 0.5 * pSize - abs(local);
+        dSeamOut = min(toEdge.x, toEdge.y);
         seamOut = max(tdLine(toEdge.x, seamHW), tdLine(toEdge.y, seamHW));
-        seamNearOut = 1.0 - smoothstep(0.0, 0.030, min(toEdge.x, toEdge.y));
+        seamNearOut = 1.0 - smoothstep(0.0, 0.030, dSeamOut);
         rivetOut = 0.0;
+        dRivetOut = 10.0;
         rivetGradOut = vec2(0.0);
         if (doRivets > 0.5) {
           if (cornerMode > 0.5) {
             vec2 cOff = toEdge - vec2(rOffset);
             float d = length(cOff);
+            dRivetOut = d;
             float rv = 1.0 - smoothstep(rRad - fwidth(d), rRad + fwidth(d), d);
             rivetOut = rv;
             if (rv > 0.01) rivetGradOut = (cOff * sign(local)) / max(rRad, 1e-4);
@@ -622,6 +784,7 @@ function makeSurfaceMat(opts) {
               float dAcross = (dualRow > 0.5) ? (across - rOffset) : (across - rOffset);
               if (dualRow > 0.5 && abs(across - rOffset) > rRad * 1.5) dAcross = across + rOffset;
               float d = (dualRow > 0.5) ? length(vec2(a, abs(across - rOffset))) : length(vec2(a, across - rOffset));
+              dRivetOut = min(dRivetOut, d);
               float rv = 1.0 - smoothstep(rRad - fwidth(d), rRad + fwidth(d), d);
               if (rv > rivetOut) {
                 rivetOut = rv;
@@ -717,7 +880,7 @@ function makeSurfaceMat(opts) {
         float activeMode = mix(effModeSide, effModeUp, upMix);
         float caravanW = tdCaravanMask(vTriPos) * upMix;
 
-        float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0;
+        float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0, dSeam = 10.0, dRivet = 10.0, seamDebugOut = 0.0;
         float rustMask = 0.0, worn = 0.0, snow = 0.0, dryFrost = 0.0, streakOut = 0.0;
         float abrasionOut = 0.0, polishOut = 0.0, lugTop = 0.0, zLossOut = 0.0, isZincOut = 0.0;
         float winGlass = 0.0, botGrimeOut = 0.0;
@@ -733,12 +896,12 @@ function makeSurfaceMat(opts) {
           vec3 iceCol = mix(under, vec3(0.55, 0.70, 0.80), 0.55 + 0.25 * tdNoise(vTriPos.xz / 6.0));
           diffuseColor.rgb = mix(iceCol, vec3(0.85, 0.90, 0.95), crack * 0.8);
           dryFrost = uFrostAmt * smoothstep(0.4, 0.8, tdNoise(vTriPos.xz / 0.9 + vTriPos.y * 0.7));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.74), dryFrost * 0.45);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.62), dryFrost * 0.45);
         } else if (activeMode > 3.5) {
           // M5 F81 天花板：12 m 板縫 + 48 m 主梁暗帶 + 巨觀 150/61 m，不取樣貼圖
           vec2 pcF81 = vTriPos.xz;
-          float s12, r12, sn12; vec2 rg12;
-          evalPlateSeamRivets(pcF81, vec2(12.0, 12.0), 0.008, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s12, r12, sn12, rg12);
+          float s12, r12, sn12, ds12, dr12; vec2 rg12;
+          evalPlateSeamRivets(pcF81, vec2(12.0, 12.0), 0.008, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s12, r12, sn12, rg12, ds12, dr12);
           vec2 gCell = abs(fract(pcF81 / 48.0) - 0.5) * 48.0;
           float girderBand = max(1.0 - smoothstep(2.0, 2.5, gCell.x), 1.0 - smoothstep(2.0, 2.5, gCell.y));
           float mA5 = tdFbm2(pcF81 / 150.0);
@@ -758,10 +921,27 @@ function makeSurfaceMat(opts) {
           seam = s12;
         } else {
           bool isGrating = (activeMode > 1.5 && activeMode < 2.5);
-          float grBarX = 0.0, grBarZ = 0.0, grHole = 0.0, grInter = 0.0, grCosE = 1.0, grHoleFrost = 0.0;
+          if (uWarrenTruss > 0.5 && abs(vTriNorm.y) < 0.3) {
+            // TD-4d：F81 次桁架與吊籠解析式 Warren 桁架鏤空（12 m V 形、上下弦 0.8 m、斜桿 0.5 m）
+            float wu = (abs(vTriNorm.z) > abs(vTriNorm.x)) ? vTriPos.x : vTriPos.z;
+            float wv = mod(max(0.0, vTriPos.y - 235.0), 6.0);
+            float wChord = step(wv, 0.8) + step(6.0 - 0.8, wv);
+            float wPh = fract((wu + wv) / 12.0) * 12.0;
+            float wDiag = 1.0 - smoothstep(0.25, 0.25 + max(fwidth(wPh), 1e-4), min(wPh, 12.0 - wPh) * 0.7071);
+            float wPh2 = fract((wu - wv) / 12.0) * 12.0;
+            wDiag = max(wDiag, 1.0 - smoothstep(0.25, 0.25 + max(fwidth(wPh2), 1e-4), min(wPh2, 12.0 - wPh2) * 0.7071));
+            float wSolid = max(wChord, wDiag);
+            float wFar = smoothstep(250.0, 450.0, camDist);
+            if (wFar < 0.5) {
+              if (wSolid < 0.5) discard;
+            } else {
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.09, 0.11), (1.0 - wSolid) * 0.62 * wFar);
+            }
+          }
+          float grBarX = 0.0, grBarZ = 0.0, grHole = 0.0, grInter = 0.0, grCosE = 1.0, grHoleFrost = 0.0, grWeld = 0.0, grHoleW = 0.02;
           vec2 pcSide = vec2(0.0);
           if (isGrating) {
-            // M6 鏤空鋼格柵：解析式盒狀濾波 + 斜視遮擋 + 鍍鋅斑駁
+            // TD-4e M6 鏤空鋼格柵：盒狀濾波 + 斜視遮擋 + 三來源鍍鋅流失
             vec3 Vgr = normalize(cameraPosition - vTriPos);
             grCosE = max(Vgr.y, 0.02);
             float barWx = (uCatwalkMask > 0.5) ? 0.003 : 0.005;
@@ -770,18 +950,25 @@ function makeSurfaceMat(opts) {
             float barWz = 0.005;
             float barHz = 0.020;
             float holeWz = max(uGratingPitch.y - barWz, 0.010);
+            grHoleW = min(holeWx, holeWz);
             float holeVisX = clamp(1.0 - barHx * abs(Vgr.x) / grCosE / holeWx, 0.0, 1.0);
             float holeVisZ = clamp(1.0 - barHz * abs(Vgr.z) / grCosE / holeWz, 0.0, 1.0);
             grBarX = tdBarFiltered(vTriPos.x, uGratingPitch.x, barWx);
             grBarZ = tdBarFiltered(vTriPos.z, uGratingPitch.y, barWz);
             grHole = (1.0 - grBarX) * (1.0 - grBarZ) * holeVisX * holeVisZ;
             grInter = grBarX * grBarZ;
-            float zinc = tdFbm2(vTriPos.xz / 0.35 + vTriPos.y * 1.7);
-            zLossOut = smoothstep(1.0 - ageW - 0.08, 1.0 - ageW + 0.08, zinc);
+            float centerWear = (uCatwalkMask > 0.5)
+              ? (1.0 - smoothstep(0.45, 0.65, abs(vTriPos.x)))
+              : (uWalkArcR > 1.0 ? (1.0 - smoothstep(0.45, 0.65, abs(length(vTriPos.xz) - uWalkArcR))) : 0.0);
+            grWeld = (uCatwalkMask > 0.5)
+              ? (1.0 - smoothstep(0.10, 0.15, abs(3.0 - abs(vTriPos.x))))
+              : (uWalkArcR > 1.0 ? (1.0 - smoothstep(0.10, 0.15, abs(uWalkHalfW - abs(length(vTriPos.xz) - uWalkArcR)))) : 0.0);
+            zLossOut = clamp(max(centerWear, max(grWeld, grInter)), 0.0, 1.0);
+            dSeam = min(dSeam, mix(0.5, 0.02, max(grWeld, grInter)));
             isZincOut = 1.0;
             vec3 zincPatina = vec3(0.265, 0.275, 0.270);
             vec3 bareSteel  = vec3(0.043, 0.041, 0.039);
-            diffuseColor.rgb = mix(diffuseColor.rgb, mix(zincPatina, bareSteel, zLossOut), 0.6);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(zincPatina, bareSteel, zLossOut), 0.35);
           } else {
             vec4 texD = triSample(map, vTriPos, vTriNorm, uTriScale);
             float fadeD = tdFade(camDist, uFadeNear, uFadeFar);
@@ -803,29 +990,32 @@ function makeSurfaceMat(opts) {
               float ang = atan(vTriPos.z, vTriPos.x);
               pcUp = vec2(rad * ang, rad);
             }
-            float seamUp = 0.0, rivetUp = 0.0, seamNearUp = 0.0; vec2 rgUp = vec2(0.0);
+            float seamUp = 0.0, rivetUp = 0.0, seamNearUp = 0.0, dSeamUp = 10.0, dRivetUp = 10.0; vec2 rgUp = vec2(0.0);
             if (effModeUp < 1.5) {
               float isCorner = (effModeUp < 0.5) ? 1.0 : 0.0;
-              evalPlateSeamRivets(pcUp, uPlateSizeUp, uSeamHalfWUp, uRivetsUp * uQRivetsUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, isCorner, seamUp, rivetUp, seamNearUp, rgUp);
+              evalPlateSeamRivets(pcUp, uPlateSizeUp, uSeamHalfWUp, uRivetsUp * uQRivetsUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, isCorner, seamUp, rivetUp, seamNearUp, rgUp, dSeamUp, dRivetUp);
               if (uSecPlateSizeUp.x > 0.5) {
-                float s2, r2, sn2; vec2 rg2;
-                evalPlateSeamRivets(pcUp, uSecPlateSizeUp, uSecSeamHalfWUp, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s2, r2, sn2, rg2);
+                float s2, r2, sn2, ds2, dr2; vec2 rg2;
+                evalPlateSeamRivets(pcUp, uSecPlateSizeUp, uSecSeamHalfWUp, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s2, r2, sn2, rg2, ds2, dr2);
                 seamUp = max(seamUp, s2 * 0.75);
                 seamNearUp = max(seamNearUp, sn2 * 0.5);
+                dSeamUp = min(dSeamUp, ds2);
               }
             }
             float uSide = (uCylR > 1.0)
               ? (atan(vTriPos.z - uCylCenter.y, vTriPos.x - uCylCenter.x) * uCylR)
               : (abs(vTriNorm.x) > abs(vTriNorm.z) ? vTriPos.z : vTriPos.x);
             pcSide = vec2(uSide, vTriPos.y);
-            float seamSide = 0.0, rivetSide = 0.0, seamNearSide = 0.0; vec2 rgSide = vec2(0.0);
+            float seamSide = 0.0, rivetSide = 0.0, seamNearSide = 0.0, dSeamSide = 10.0, dRivetSide = 10.0; vec2 rgSide = vec2(0.0);
             if (effModeSide < 1.5) {
-              evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide * uQRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, 0.0, seamSide, rivetSide, seamNearSide, rgSide);
+              evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide * uQRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, 0.0, seamSide, rivetSide, seamNearSide, rgSide, dSeamSide, dRivetSide);
             }
             seam = mix(seamSide, seamUp, upMix);
             rivet = mix(rivetSide, rivetUp, upMix);
             rivetGrad = mix(rgSide, rgUp, upMix);
             seamNear = mix(seamNearSide, seamNearUp, upMix);
+            dSeam = mix(dSeamSide, dSeamUp, upMix);
+            dRivet = mix(dRivetSide, dRivetUp, upMix);
             edgeWear = seamNear * smoothstep(0.55, 0.75, tdNoise(mix(pcSide, pcUp, upMix) / 0.35));
           }
 
@@ -868,9 +1058,9 @@ function makeSurfaceMat(opts) {
             float tail = 0.0;
             for (int i = 1; i <= 2; i++) {
               vec2 back = wp - TD_WIND.xz * (0.07 * float(i));
-              float sT, rT, snT; vec2 gT;
+              float sT, rT, snT, dsT, drT; vec2 gT;
               evalPlateSeamRivets(back, uPlateSizeUp, uSeamHalfWUp, uRivetsUp * uQRivetsUp, uRivetRowOffsetUp, uRivetPitchUp,
-                                  uRivetRUp * 1.4, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, 0.0, sT, rT, snT, gT);
+                                  uRivetRUp * 1.4, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, 0.0, sT, rT, snT, gT, dsT, drT);
               tail = max(tail, rT * (1.0 - 0.35 * float(i)));
             }
             wm.wet = max(wm.wet, 0.8 * tail);
@@ -883,11 +1073,25 @@ function makeSurfaceMat(opts) {
           float effFlakeAmt = mix(uFlakeAmt, 1.0, isM3Side);
 
           abrasionOut = wm.windward * ageW * (0.55 + 0.45 * wm.scour) * effAbrAmt;
-          float rustN = tdNoise(wp * 4.0 + vTriPos.y * 3.0);
-          float rustRaw = pow(ageW, 1.3) * (wm.wet * effRustWet + macroA * effRustMacro);
-          rustMask = smoothstep(0.30, 0.60, rustRaw * (0.55 + 0.9 * rustN)) * (1.0 - 0.7 * abrasionOut) * (1.0 - worn);
+          // TD-4e：鏽只從接縫、鉚釘或格柵焊點／交叉點長出來（噪點加在距離上）
+          float wRust = mix(0.015, 0.14, pow(ageW, 1.3)) * (0.6 + 0.8 * macroA);
+          float dNoiseR = tdNoise(wp * 22.0 + vTriPos.y * 7.0) - 0.5;
+          float dN = dSeam + 0.035 * dNoiseR;
+          float rustSeam = 1.0 - smoothstep(0.4 * wRust, wRust, dN);
+          float dRN = dRivet + 0.015 * dNoiseR;
+          float rustRiv = 1.0 - smoothstep(0.02, 0.02 + 0.6 * wRust, dRN);
+          if (isGrating) {
+            float grRustNear = max(grWeld, (camDist < 4.0) ? grInter : 0.0);
+            rustSeam = max(rustSeam, grRustNear * pow(ageW, 1.1));
+          }
+          rustMask = clamp(max(rustSeam, rustRiv) + 0.5 * wm.lee * rustSeam * upMix, 0.0, 1.0) * (1.0 - 0.7 * abrasionOut) * (1.0 - worn);
           vec3 rustCol = mix(vec3(0.075, 0.028, 0.013), uRustColor, 0.35 * wm.wet);
+          diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, 0.10 * macroA * ageW * effRustMacro);
+          if (isGrating && camDist >= 4.0) {
+            diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, 0.08 * ageW * grInter);
+          }
           diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, rustMask);
+          seamDebugOut = clamp(max(1.0 - dSeam / 0.15, 1.0 - dRivet / 0.15), 0.0, 1.0);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.107, 0.110), abrasionOut * 0.8);
           if (!isGrating && uQFlake > 0.5 && effFlakeAmt > 0.01) {
             float flake = (1.0 - step(0.3, abs(wNorm.y))) * seamNear * smoothstep(0.62, 0.78, tdNoise(pcSide / 0.12)) * ageW * effFlakeAmt;
@@ -912,7 +1116,7 @@ function makeSurfaceMat(opts) {
           if (!isGrating && abs(vTriNorm.y) < 0.3 && uStreakAmt * uQStreak > 0.01) {
             float below = uPlateSizeSide.y - fract(pcSide.y / uPlateSizeSide.y) * uPlateSizeSide.y;
             float streak = tdNoise(vec2(pcSide.x * 9.0, pcSide.y * 0.35)) * tdNoise(vec2(pcSide.x * 2.3 + 3.1, 0.0));
-            streakOut = smoothstep(0.35, 0.75, streak) * (1.0 - smoothstep(0.0, 1.2, below)) * uStreakAmt * uQStreak * (0.4 + 0.6 * wm.lee) * (ageW / 0.7);
+            streakOut = smoothstep(0.35, 0.75, streak) * (1.0 - smoothstep(0.0, 1.2, below)) * smoothstep(0.20, 0.40, rustSeam) * uStreakAmt * uQStreak * (0.4 + 0.6 * wm.lee) * (ageW / 0.7);
             diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, clamp(streakOut * 0.85, 0.0, 1.0));
           }
           if (uWindowOn > 0.5 && abs(vTriNorm.y) < 0.3) {
@@ -929,7 +1133,10 @@ function makeSurfaceMat(opts) {
                   // 改寫自 floor-041 harbour.js（michaelthwan, LICENSE-CODE）：依頂點色辨識窗帶＋程序化窗格
                   float cellX = floor(pcSide.x / 1.8);
                   float inX = fract(pcSide.x / 1.8) * 1.8;
+                  float inY = mod(vTriPos.y, 3.0);
                   float pane = step(0.3, inX) * step(inX, 1.5);
+                  float archTop = (uArchedWin > 0.5 && inY > 2.4) ? step(length(vec2(inX - 0.9, inY - 2.4)), 0.6) : 1.0;
+                  pane *= archTop;
                   float frame = clamp(tdLine(inX - 0.3, 0.04) + tdLine(inX - 1.5, 0.04), 0.0, 1.0);
                   float winPane = pane * (1.0 - frame);
                   float lit = step(tdHash(vec2(cellX, floor(vTriPos.y / 3.0)) + 17.3), mix(0.25, 0.70, uDusk));
@@ -943,6 +1150,19 @@ function makeSurfaceMat(opts) {
             }
           }
 
+          if (uGearLouvers > 0.5 && abs(vTriNorm.y) < 0.3) {
+            float inBand = step(12.0, vTriPos.y) * step(vTriPos.y, 20.0) + step(36.0, vTriPos.y) * step(vTriPos.y, 44.0);
+            if (inBand > 0.5) {
+              float lPh = fract(vTriPos.y / 0.4);
+              float slatDark = 1.0 - smoothstep(0.0, 0.25, lPh);
+              diffuseColor.rgb *= mix(1.0, 0.35, slatDark);
+            }
+          }
+          if (uChainLinks > 0.5) {
+            float cPh = fract(vTriPos.y / 0.45);
+            float linkGap = smoothstep(0.35, 0.48, abs(cPh - 0.5));
+            diffuseColor.rgb *= mix(0.28, 1.0, 1.0 - linkGap * 0.7);
+          }
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), edgeWear * 0.40);
           diffuseColor.rgb *= mix(1.0, 0.45, seam);
           diffuseColor.rgb *= mix(1.0, 1.18, rivet);
@@ -950,11 +1170,18 @@ function makeSurfaceMat(opts) {
           if (isGrating) {
             float edgeBand = (uCatwalkMask > 0.5) ? smoothstep(2.0, 2.8, abs(wp.x)) : 0.5;
             grHoleFrost = smoothstep(0.55, 0.75, tdNoise(wp / 0.6)) * (0.25 + 0.75 * edgeBand) * ageW;
-            vec3 holeCol = vec3(mix(0.03, 0.75, grHoleFrost));
+            float bridgeOverCloud = (uCatwalkMask > 0.5 && tdCatwalkBridgeMask(vTriPos) > 0.5) ? 1.0 : 0.0;
+            vec3 belowCol = mix(vec3(0.06, 0.07, 0.10), vec3(0.50, 0.55, 0.62), uIsDay);
+            vec3 holeCol = (bridgeOverCloud > 0.5) ? (belowCol * pow(grCosE, 0.5)) : vec3(0.02);
+            float hxC = abs(fract(vTriPos.x / uGratingPitch.x) - 0.5) * uGratingPitch.x;
+            float hzC = abs(fract(vTriPos.z / uGratingPitch.y) - 0.5) * uGratingPitch.y;
+            float holeEdgeDist = max(0.0, 0.5 * grHoleW - max(hxC, hzC));
+            float frostRim = grHoleFrost * (1.0 - smoothstep(0.0, 0.25, holeEdgeDist / max(grHoleW, 1e-4)));
+            holeCol = mix(holeCol, vec3(0.65), frostRim * 0.5);
             diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.85, 1.0, grCosE), holeCol, grHole);
           }
 
-          // §2.5 積雪與乾霜
+          // TD-4e：雪依風向堆積（背風遮蔽 + 路緣積雪 + 順風條紋 + 柔邊 ±0.07）
           float frostSec = 0.0;
           if (uEnableFrostSector > 0.5) {
             float azS = degrees(atan(vTriPos.x, -vTriPos.z));
@@ -964,7 +1191,32 @@ function makeSurfaceMat(opts) {
                      * smoothstep(220.0, 260.0, radS) * (1.0 - smoothstep(900.0, 940.0, radS));
           }
           float upSnow = smoothstep(0.75, 0.95, vTriNorm.y);
-          float snowNoise = tdFbm2(wp / 2.7);
+          float shelter = 0.0;
+          if (uTdRoofOn > 0.5 && upSnow > 0.01) {
+            for (int si = 0; si < 4; si++) {
+              float dUp = (si == 0) ? 2.0 : ((si == 1) ? 4.0 : ((si == 2) ? 8.0 : 16.0));
+              vec2 pUp = wp - TD_WIND.xz * dUp;
+              vec2 uvR = vec2(pUp.x + 1060.0, 1060.0 - pUp.y) / 2120.0;
+              float hR = texture2D(uTdRoofTex, uvR).r - uTdRoofOff;
+              shelter = max(shelter, smoothstep(0.0, 1.0, (hR - vTriPos.y) / (0.35 * dUp)));
+            }
+          }
+          float kerbDrift = 0.0, kerbPile = 0.0;
+          if (uCatwalkMask > 0.5 && tdCatwalkBridgeMask(vTriPos) > 0.5) {
+            float dK = max(0.0, wp.x - (-3.0));
+            kerbDrift = exp(-dK / 0.9);
+            kerbPile = 1.0 - smoothstep(0.0, 0.3, max(0.0, 3.0 - wp.x));
+          } else if (uWalkArcR > 1.0) {
+            float rW = length(wp);
+            float windDotR = dot(normalize(wp), TD_WIND.xz);
+            float dIn = max(0.0, rW - 1027.5);
+            float dOut = max(0.0, 1042.5 - rW);
+            kerbDrift = (windDotR >= 0.0) ? exp(-dIn / 0.9) : exp(-dOut / 0.9);
+            kerbPile = (windDotR >= 0.0) ? (1.0 - smoothstep(0.0, 0.3, dOut)) : (1.0 - smoothstep(0.0, 0.3, dIn));
+          }
+          float exposed = (1.0 - shelter) * smoothstep(0.25, 0.75, tdNoise(wp * 0.35));
+          vec3 wPerpS = vec3(-TD_WIND.z, 0.0, TD_WIND.x);
+          float snowNoise = tdFbm2(vec2(dot(vTriPos, wPerpS) / 2.2, dot(vTriPos, TD_WIND) / 9.0));
           float drift = 0.0;
           for (int i = 0; i < 6; i++) {
             if (float(i) >= uQDriftCount) break;
@@ -973,13 +1225,21 @@ function makeSurfaceMat(opts) {
             float dr = abs(length(vTriPos.xz - drRing.xy) - drRing.z);
             drift = max(drift, 1.0 - smoothstep(0.0, drRing.w, dr));
           }
-          float cov = uSnowBase + frostSec * 0.35 + drift * 0.85;
+          float cov = uSnowBase + frostSec * 0.35 + 0.55 * shelter + 0.75 * kerbDrift + 0.60 * kerbPile + drift * 0.85 - 0.35 * exposed;
           float snowT = tdSnowThreshold(clamp(cov, 0.0, 1.0));
-          snow = upSnow * smoothstep(snowT - 0.015, snowT + 0.015, snowNoise) * (1.0 - worn);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.84, 0.88), snow);
+          float snowA = upSnow * smoothstep(snowT - 0.07, snowT + 0.07, snowNoise) * (1.0 - worn);
+          if (isGrating) {
+            float holeFill = smoothstep(0.85, 1.0, cov);
+            snow = mix(snowA * (1.0 - grHole), snowA, holeFill);
+          } else {
+            snow = snowA;
+          }
+          float thinSnow = (1.0 - abs(2.0 * snow - 1.0)) * step(0.02, snow);
+          vec3 snowAlbedo = mix(vec3(0.70, 0.73, 0.76), vec3(0.55, 0.58, 0.62), thinSnow * 0.40);
+          diffuseColor.rgb = mix(diffuseColor.rgb, snowAlbedo, snow);
           float effFrost = mix(uFrostAmt, 0.35, frostSec);
           dryFrost = effFrost * smoothstep(0.4, 0.8, tdNoise(wp / 0.9 + vTriPos.y * 0.7));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.74), dryFrost * 0.45);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.62), dryFrost * 0.45);
         }
         #endif`
       )
@@ -1060,6 +1320,21 @@ function makeSurfaceMat(opts) {
           vec3 viewPerturb = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);
           normal = normalize(mix(normal, viewPerturb, nStr));
         }
+        if (camDistN < 30.0 && snow > 0.01 && snow < 0.99) {
+          vec2 gS = vec2(dFdx(snow), dFdy(snow));
+          vec3 vp = -vViewPosition;
+          vec3 dxVp = dFdx(vp) / max(length(dFdx(vp)), 1e-5);
+          vec3 dyVp = dFdy(vp) / max(length(dFdy(vp)), 1e-5);
+          vec3 bumpN = normalize(normal - 0.35 * (gS.x * dxVp + gS.y * dyVp) / max(length(fwidth(vp)), 1e-3) * 0.02);
+          normal = normalize(mix(normal, bumpN, snow * (1.0 - snow) * 4.0));
+        }
+        if (uGearLouvers > 0.5 && abs(vTriNorm.y) < 0.3) {
+          float inBandN = step(12.0, vTriPos.y) * step(vTriPos.y, 20.0) + step(36.0, vTriPos.y) * step(vTriPos.y, 44.0);
+          if (inBandN > 0.5) {
+            vec3 tiltV = normalize((viewMatrix * vec4(0.0, -0.5, 0.0, 0.0)).xyz);
+            normal = normalize(normal + tiltV * 0.45);
+          }
+        }
         #endif`
       )
       .replace(
@@ -1070,7 +1345,8 @@ function makeSurfaceMat(opts) {
           else if (uTdDebug < 2.5) outgoingLight = vec3(snow);
           else if (uTdDebug < 3.5) outgoingLight = vec3(clamp(rustMask + streakOut, 0.0, 1.0));
           else if (uTdDebug < 4.5) outgoingLight = vec3(abrasionOut, clamp(max(polishOut, max(worn, lugTop)), 0.0, 1.0), 0.0);
-          else                     outgoingLight = vec3(ageW);
+          else if (uTdDebug < 5.5) outgoingLight = vec3(ageW);
+          else                     outgoingLight = vec3(seamDebugOut);
         }
         #endif
         if (uTdDbgLight == 1) outgoingLight = vec3(tdSunVisOut);
@@ -1114,14 +1390,21 @@ const pbrMats = {
     modeUp: 1, modeSide: 1, secPlateSizeUp: [3.0, 3.0],
     snowBase: 0.02, frostAmt: 0.03, enableFrostSector: 0,
     upAlbedoScale: 0.65, age: 0.30, ageRimBoost: 0.0, vertexSat: 0.55,
-    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.4, windowOn: 1,
+    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.4, windowOn: 1, archedWin: 1,
   }),
   hullGearwork: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
     detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
     modeUp: 1, modeSide: 1, cylCenter: [0.0, -680.0], cylR: 160.0,
     upAlbedoScale: 0.65, age: 0.70, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.0, windowOn: 1,
+    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.0, windowOn: 1, gearLouvers: 1,
+  }),
+  gearChain: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.65, roughMin: 0.42, roughMax: 0.68,
+    detailStrength: 0.25, normalStrength: 0.25, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.55, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.0,
+    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40, chainLinks: 1,
   }),
   hullDefault: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
@@ -1161,6 +1444,14 @@ const pbrMats = {
     rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
     age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
     rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, instHalfH: 2.75,
+  }),
+  instancedGirderWarren: makeSurfaceMat({
+    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
+    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
+    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
+    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
+    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, warrenTruss: 1, instHalfH: 3.0,
   }),
   instancedRail: makeSurfaceMat({
     key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
@@ -1232,9 +1523,10 @@ window.__td = {
   anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
   sceneSamples: 0,
   debugMode: null,
-  post: { ao: true, bloom: true, grade: true, windows: true, props: true, motion: true, warning: 0 },
+  post: { ao: true, bloom: true, grade: true, windows: true, props: true, motion: true, shaft: true, sun: true, warning: 0 },
   shot(name) {
     _heroBreathing = false;
+    if (typeof tdEmberFrame !== "undefined") tdEmberFrame = 0;
     if (typeof applySunElevation === "function") applySunElevation(28);
     if (typeof setDayNight === "function") setDayNight(true);
     if (camera.fov !== 50) {
@@ -1307,7 +1599,11 @@ window.__td = {
       player.pos.set(-14.0, 0.65 + EYE_H, 1012.0);
       player.velY = 0; player.yaw = -0.304; player.pitch = 0.0645;
       camera.fov = 55; camera.updateProjectionMatrix();
-      if (typeof setDayNight === "function") setDayNight(false);
+      if (typeof setDayNight === "function") setDayNight(false, true);
+    } else if (name === "N2") {
+      lookAtMap(0.0, -980.0, 0.0, 0.0, -600.0, 0.0, 3.0);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof setDayNight === "function") setDayNight(false, true);
     } else if (name === "W1") {
       const b0 = (ww.braziers && ww.braziers[0])
         ? ww.braziers[0]
@@ -1328,12 +1624,53 @@ window.__td = {
       lookAtMap(0, -1070.0 - 0.5 * stepIdx, 0.15, 0, -1140, -0.055, -2.0);
     } else if (name === "S4W") {
       lookAtMap(-180, 760, 0, 0, 680, 0.0, 20.0);
+    } else if (name === "A01") {
+      lookAtMap(-10.0, -985.0, 0.0, 0.0, -1045.0, 0.0, 7.0);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(10);
+    } else if (name === "A02") {
+      tdEmberFrame = 0;
+      lookAtMap(52.0, -850.0, 0.0, 40.0, -840.0, 0.0, 1.6);
+      camera.fov = 55; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(10);
+    } else if (name === "A03") {
+      tdEmberFrame = 0;
+      lookAtMap(1022.7, -159.4, 6.0, 1031.1, -90.0, 0.0, 7.5);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(10);
+    } else if (name === "A04") {
+      lookAtMap(1.5, -1212.0, 2.0, -1.5, -1100.0, 0.0, 2.5);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof setDayNight === "function") setDayNight(false, true);
+    } else if (name === "A05") {
+      lookAtMap(-30.0, 300.0, 8.0, 0.0, 560.0, 0.0, 30.0);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(18);
+    } else if (name === "A06") {
+      tdEmberFrame = 0;
+      lookAtMap(0.0, 612.0, 82.0, 0.0, 700.0, 0.0, 74.0);
+      camera.fov = 65; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(14);
+    } else if (name === "U1") {
+      lookAtMap(620.0, 500.0, 0.0, 780.0, 650.0, 0.0, 95.0);
+      camera.fov = 70; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(14);
+    } else if (name === "P1") {
+      lookAtMap(-8.0, -1000.0, 0.0, -8.0, -940.0, 0.0, 1.2);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof setDayNight === "function") setDayNight(false, true);
+    } else if (name === "P1d") {
+      lookAtMap(-8.0, -1000.0, 0.0, -8.0, -940.0, 0.0, 1.2);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof applySunElevation === "function") applySunElevation(18);
     }
+    _tdHoverLock = (name === "A06");
+    if (window.__td?.updatePropLod) window.__td.updatePropLod(true);
     return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch, fov: camera.fov };
   },
   _debugSaved: null,
   setDebug(dbgMode) {
-    const map = { albedo: 1.0, snow: 2.0, rust: 3.0, wear: 4.0, age: 5.0 };
+    const map = { albedo: 1.0, snow: 2.0, rust: 3.0, wear: 4.0, age: 5.0, seam: 6.0 };
     const lMap = { sunvis: 1, ambvis: 2 };
     const val = map[dbgMode] || 0.0;
     const lVal = lMap[dbgMode] || 0;
@@ -1450,7 +1787,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 20, -40);
 
-const hemiLight = new THREE.HemisphereLight(0xd2dce8, 0x263242, 0.80);
+const hemiLight = new THREE.HemisphereLight(0xb9c1c9, 0x2a2c30, 0.34);
 scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff4e6, 2.2);
 sunLight.position.set(-900, 1400, 800);
@@ -1468,7 +1805,7 @@ scene.add(sunLight);
 scene.add(sunLight.target);
 
 // D-37：雲海與外緣反射上來的間接補光（照亮第 81 層鋼骨底部）
-const cloudBounceLight = new THREE.DirectionalLight(0x9ac4ec, 0.45);
+const cloudBounceLight = new THREE.DirectionalLight(0xb4c0cc, 0.22);
 cloudBounceLight.position.set(0, -350, 0);
 cloudBounceLight.target.position.set(0, 240, 0);
 scene.add(cloudBounceLight);
@@ -1510,17 +1847,17 @@ const skyDome = new THREE.Mesh(
       varying vec3 vWorldDir;
       void main() {
         float h = clamp(vWorldDir.y, -0.2, 1.0);
-        vec3 dayZenith = vec3(0.015, 0.035, 0.085);
-        vec3 dayHorizon = vec3(0.11, 0.23, 0.42);
+        vec3 dayZenith = vec3(0.04, 0.07, 0.13);
+        vec3 dayHorizon = vec3(0.36, 0.41, 0.48);
         vec3 nightZenith = vec3(0.005, 0.009, 0.022);
         vec3 nightHorizon = vec3(0.025, 0.045, 0.09);
         vec3 col = mix(
           mix(nightHorizon, nightZenith, smoothstep(0.0, 0.65, h)),
-          mix(dayHorizon, dayZenith, smoothstep(0.0, 0.65, h)),
+          mix(dayHorizon, dayZenith, smoothstep(-0.05, 0.45, h)),
           uIsDay
         );
         float sunDot = max(dot(normalize(vWorldDir), uSunDir), 0.0);
-        col += uIsDay * (vec3(1.0, 0.92, 0.78) * pow(sunDot, 220.0) * 2.2 + vec3(0.35, 0.55, 0.85) * pow(sunDot, 14.0) * 0.35);
+        col += uIsDay * (vec3(1.0, 0.92, 0.78) * pow(sunDot, 220.0) * 1.1 + vec3(1.0, 0.86, 0.66) * pow(sunDot, 16.0) * 0.10);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -1605,17 +1942,17 @@ function buildCloud3DNoiseTexture(size = 64) {
 const cloudNoise3D = buildCloud3DNoiseTexture(64);
 const cloudUniforms = {
   uTime: tdSharedTime,
-  uIsDay: { value: 1.0 },
+  uIsDay: tdSharedIsDay,
   uCloudOffset: { value: new THREE.Vector2(0.0, 0.0) },
   uWindDir: { value: new THREE.Vector2(0.92, 0.38) },
   uSunDir: { value: sunLight.position.clone().normalize() },
 };
 
 const CLOUD_PRESETS = {
-  off:    { resScale: 0.0,  steps: 0,  lightSteps: 0, godSamples: 0 },
-  low:    { resScale: 0.35, steps: 24, lightSteps: 3, godSamples: 6 },
-  medium: { resScale: 0.50, steps: 36, lightSteps: 4, godSamples: 10 },
-  high:   { resScale: 0.75, steps: 56, lightSteps: 5, godSamples: 14 },
+  off:    { resScale: 0.0,  steps: 0,  lightSteps: 0, godSamples: 0,  shaftSteps: 0,  shaftMax: 120.0 },
+  low:    { resScale: 0.35, steps: 24, lightSteps: 3, godSamples: 12, shaftSteps: 0,  shaftMax: 120.0 },
+  medium: { resScale: 0.50, steps: 36, lightSteps: 4, godSamples: 0,  shaftSteps: 24, shaftMax: 120.0 },
+  high:   { resScale: 0.75, steps: 56, lightSteps: 5, godSamples: 0,  shaftSteps: 32, shaftMax: 160.0 },
 };
 const SURFACE_PRESETS = {
   off:    { anisotropy: 2, rivetsSide: 0, rivetsUp: 0, macroC: 0, driftRings: 2, streak: 0, voronoi: 0, samples: 0, rustTail: 0, flake: 0 },
@@ -1624,10 +1961,10 @@ const SURFACE_PRESETS = {
   high:   { anisotropy: 8, rivetsSide: 1, rivetsUp: 1, macroC: 1, driftRings: 6, streak: 1, voronoi: 1, samples: 4, rustTail: 1, flake: 1 },
 };
 const POST_PRESETS = {
-  off:    { aoTaps: 0,  bloom: 1, grade: 1 },
-  low:    { aoTaps: 0,  bloom: 1, grade: 1 },
-  medium: { aoTaps: 8,  bloom: 1, grade: 1 },
-  high:   { aoTaps: 14, bloom: 1, grade: 1 },
+  off:    { aoTaps: 0,  bloom: 0, grade: 1, bloomMips: 0 },
+  low:    { aoTaps: 0,  bloom: 1, grade: 1, bloomMips: 4 },
+  medium: { aoTaps: 8,  bloom: 1, grade: 1, bloomMips: 5 },
+  high:   { aoTaps: 14, bloom: 1, grade: 1, bloomMips: 5 },
 };
 function applySurfaceQuality(tier) {
   const sp = SURFACE_PRESETS[tier] || SURFACE_PRESETS.medium;
@@ -1689,7 +2026,15 @@ window.__td.sceneSamples = sceneRT.samples;
 
 let cloudRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType});
 let cloudPrevRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType});
-let bloomRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType, depthBuffer: false });
+const SHAFT_RT_OPTS = { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, type: THREE.HalfFloatType, depthBuffer: false };
+let shaftRT = new THREE.WebGLRenderTarget(320, 180, SHAFT_RT_OPTS);
+let shaftPrevRT = new THREE.WebGLRenderTarget(320, 180, SHAFT_RT_OPTS);
+const _prevViewProj = new THREE.Matrix4();
+let _hasPrevViewProj = false;
+const BLOOM_RT_OPTS = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, type: THREE.HalfFloatType, depthBuffer: false };
+const bloomDownRTs = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(320, 180, BLOOM_RT_OPTS));
+const bloomUpRTs = Array.from({ length: 4 }, () => new THREE.WebGLRenderTarget(320, 180, BLOOM_RT_OPTS));
+const BLOOM_MIP_WEIGHTS = [1.0, 0.85, 0.70, 0.55, 0.45];
 
 function syncSceneRTQuality() {
   const wantSamples = (cloudQuality === "high") ? 4 : 0;
@@ -1698,7 +2043,7 @@ function syncSceneRTQuality() {
     sceneRT.dispose();
     sceneRT = createSceneRT(wantSamples);
     cloudRayMat.uniforms.uDepthTex.value = sceneRT.depthTexture;
-    bloomExtractMat.uniforms.uSceneTex.value = sceneRT.texture;
+    shaftMat.uniforms.uDepthTex.value = sceneRT.depthTexture;
     compositeMat.uniforms.uSceneTex.value = sceneRT.texture;
     compositeMat.uniforms.uDepthTex.value = sceneRT.depthTexture;
     window.__td.sceneSamples = sceneRT.samples;
@@ -1710,8 +2055,12 @@ function resizeCloudTargets() {
   const w = Math.max(1, Math.floor(innerWidth * pr));
   const h = Math.max(1, Math.floor(innerHeight * pr));
   sceneRT.setSize(w, h);
-  bloomRT.setSize(Math.max(1, Math.ceil(w / 4)), Math.max(1, Math.ceil(h / 4)));
-  bloomExtractMat.uniforms.uTexel.value.set(1.0 / w, 1.0 / h);
+  for (let i = 0; i < bloomDownRTs.length; i++) {
+    const bw = Math.max(1, Math.ceil(w / (1 << (i + 1))));
+    const bh = Math.max(1, Math.ceil(h / (1 << (i + 1))));
+    bloomDownRTs[i].setSize(bw, bh);
+    if (i < bloomUpRTs.length) bloomUpRTs[i].setSize(bw, bh);
+  }
   compositeMat.uniforms.uTexel.value.set(1.0 / w, 1.0 / h);
   compositeMat.uniforms.uStretch.value.set(2.0 / camera.projectionMatrix.elements[0], 2.0 / camera.projectionMatrix.elements[5]);
   const preset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
@@ -1720,6 +2069,10 @@ function resizeCloudTargets() {
   const ch = Math.max(90, Math.floor(innerHeight * sc));
   cloudRT.setSize(cw, ch);
   cloudPrevRT.setSize(cw, ch);
+  shaftRT.setSize(cw, ch);
+  shaftPrevRT.setSize(cw, ch);
+  if (typeof shaftMat !== "undefined") shaftMat.uniforms.uShaftTexel.value.set(1.0 / cw, 1.0 / ch);
+  if (typeof compositeMat !== "undefined") compositeMat.uniforms.uShaftTexel.value.set(1.0 / cw, 1.0 / ch);
 }
 
 const cloudRayMat = new THREE.ShaderMaterial({
@@ -1741,6 +2094,15 @@ const cloudRayMat = new THREE.ShaderMaterial({
     uSteps: { value: CLOUD_PRESETS.medium.steps },
     uLightSteps: { value: CLOUD_PRESETS.medium.lightSteps },
     uTemporalBlend: { value: 0.45 },
+    uShadowMap: { value: null },
+    uShadowMatrix: { value: new THREE.Matrix4() },
+    uHasShadow: { value: 0.0 },
+    uShaftSteps: { value: CLOUD_PRESETS.medium.shaftSteps },
+    uShaftMax: { value: 200.0 },
+    uShaftStrength: { value: 0.035 },
+    uTdF81On: TD_LIGHT.uTdF81On,
+    uHazeH: { value: 180.0 },
+    uHazeY0: { value: 0.0 },
   },
   vertexShader: `
     out vec2 vUv;
@@ -1769,6 +2131,29 @@ const cloudRayMat = new THREE.ShaderMaterial({
     uniform int uSteps;
     uniform int uLightSteps;
     uniform float uTemporalBlend;
+    uniform sampler2D uShadowMap;
+    uniform mat4 uShadowMatrix;
+    uniform float uHasShadow;
+    uniform int uShaftSteps;
+    uniform float uShaftMax, uShaftStrength, uTdF81On, uHazeH, uHazeY0;
+
+    float tdShaftF81Vis(vec3 wp, vec3 L) {
+      if (uTdF81On < 0.5 || wp.y > 245.5 || L.y < 0.01) return 1.0;
+      float t = (246.0 - wp.y) / L.y;
+      float r = length(wp.xz + L.xz * t);
+      float pen = max(1.5, t * 0.0047);
+      return smoothstep(996.0 - pen, 996.0 + pen, r);
+    }
+
+    float evalShaftShadow(vec3 wp) {
+      if (uHasShadow < 0.5) return 1.0;
+      vec4 sc = uShadowMatrix * vec4(wp, 1.0);
+      vec3 p = sc.xyz / sc.w;
+      if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
+      const vec4 UnpackFactors4 = vec4(1.0 / (256.0 * 256.0 * 256.0), 1.0 / (256.0 * 256.0), 1.0 / 256.0, 1.0);
+      float dMap = dot(texture(uShadowMap, p.xy), UnpackFactors4);
+      return (p.z - 0.0025 <= dMap) ? 1.0 : 0.0;
+    }
 
     float ign(vec2 p) {
       return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
@@ -1816,43 +2201,38 @@ const cloudRayMat = new THREE.ShaderMaterial({
         sceneMaxT = viewZ / max(0.001, -rayView.z);
       }
 
-      if (abs(rayDir.y) < 0.0005) {
-        fragColor = vec4(0.0);
-        return;
-      }
-      float tTop = (-150.0 - uCamPos.y) / rayDir.y;
-      float tBot = (-400.0 - uCamPos.y) / rayDir.y;
-      float tMin = max(0.0, min(tTop, tBot));
-      float tMax = min(sceneMaxT, min(14000.0, max(tTop, tBot)));
-      if (tMax <= tMin) {
-        fragColor = vec4(0.0);
-        return;
-      }
-
-      float stepLen = (tMax - tMin) / float(uSteps);
       float jitter = ign(gl_FragCoord.xy + fract(uFrame * 0.6180339) * 64.0);
-      float t = tMin + jitter * stepLen;
-
       float cosTheta = dot(rayDir, uSunDir);
-      float phase = mix(hgPhase(cosTheta, 0.65), hgPhase(cosTheta, -0.25), 0.35);
-      vec3 sunCol = mix(vec3(0.22, 0.28, 0.42), vec3(1.0, 0.94, 0.84), uIsDay);
-      vec3 ambCol = mix(vec3(0.05, 0.08, 0.14), vec3(0.42, 0.54, 0.72), uIsDay);
 
       vec3 accum = vec3(0.0);
       float trans = 1.0;
-      for (int i = 0; i < 64; i++) {
-        if (i >= uSteps || trans < 0.02) break;
-        vec3 p = uCamPos + rayDir * t;
-        float dens = sampleCloudDensity(p);
-        if (dens > 0.003) {
-          float lightT = marchLight(p);
-          float powder = 1.0 - exp(-dens * 2.2);
-          vec3 sampleCol = ambCol + sunCol * lightT * (0.45 + 1.35 * phase) * (0.55 + 0.45 * powder);
-          float alpha = 1.0 - exp(-dens * stepLen * 0.022);
-          accum += trans * sampleCol * alpha;
-          trans *= (1.0 - alpha);
+      if (abs(rayDir.y) >= 0.0005) {
+        float tTop = (-150.0 - uCamPos.y) / rayDir.y;
+        float tBot = (-400.0 - uCamPos.y) / rayDir.y;
+        float tMin = max(0.0, min(tTop, tBot));
+        float tMax = min(sceneMaxT, min(14000.0, max(tTop, tBot)));
+        if (tMax > tMin) {
+          float stepLen = (tMax - tMin) / float(uSteps);
+          float t = tMin + jitter * stepLen;
+          float phase = mix(hgPhase(cosTheta, 0.65), hgPhase(cosTheta, -0.25), 0.35);
+          vec3 sunCol = mix(vec3(0.22, 0.28, 0.42) * 3.2, vec3(1.0, 0.94, 0.84), uIsDay);
+          vec3 ambCol = mix(vec3(0.16, 0.20, 0.27), vec3(0.42, 0.54, 0.72), uIsDay);
+
+          for (int i = 0; i < 64; i++) {
+            if (i >= uSteps || trans < 0.02) break;
+            vec3 p = uCamPos + rayDir * t;
+            float dens = sampleCloudDensity(p);
+            if (dens > 0.003) {
+              float lightT = marchLight(p);
+              float powder = 1.0 - exp(-dens * 2.2);
+              vec3 sampleCol = ambCol + sunCol * lightT * (0.45 + 1.35 * phase) * (0.55 + 0.45 * powder);
+              float alpha = 1.0 - exp(-dens * stepLen * 0.022);
+              accum += trans * sampleCol * alpha;
+              trans *= (1.0 - alpha);
+            }
+            t += stepLen;
+          }
         }
-        t += stepLen;
       }
 
       vec4 cur = vec4(accum, 1.0 - trans);
@@ -1865,27 +2245,211 @@ const cloudRayMat = new THREE.ShaderMaterial({
 const cloudQuadScene = new THREE.Scene();
 cloudQuadScene.add(new THREE.Mesh(postGeo, cloudRayMat));
 
-const bloomExtractMat = new THREE.ShaderMaterial({
+// TD-4b3：獨立體積光束 pass（24 步／120 m、逐幀黃金比例 IGN、重投影累積＋3×3 夾住）
+const shaftMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
   depthTest: false,
   depthWrite: false,
   uniforms: {
-    uSceneTex: { value: sceneRT.texture },
-    uTexel: { value: new THREE.Vector2(1 / innerWidth, 1 / innerHeight) },
-    uBloomLo: { value: 0.9 },
-    uBloomHi: { value: 2.4 },
-    uBloomClamp: { value: 8.0 },
+    uDepthTex: { value: sceneRT.depthTexture },
+    uPrevShaftTex: { value: shaftPrevRT.texture },
+    uInvProj: { value: new THREE.Matrix4() },
+    uCamWorld: { value: new THREE.Matrix4() },
+    uPrevViewProj: { value: new THREE.Matrix4() },
+    uCamPos: { value: new THREE.Vector3() },
+    uSunDir: cloudUniforms.uSunDir,
+    uIsDay: cloudUniforms.uIsDay,
+    uFar: { value: camera.far },
+    uFrame: { value: 0.0 },
+    uShadowMap: { value: null },
+    uShadowMatrix: { value: new THREE.Matrix4() },
+    uHasShadow: { value: 0.0 },
+    uShaftSteps: { value: CLOUD_PRESETS.medium.shaftSteps },
+    uShaftMax: { value: CLOUD_PRESETS.medium.shaftMax },
+    uShaftStrength: { value: 0.035 },
+    uShaftBlend: { value: 0.90 },
+    uShaftTexel: { value: new THREE.Vector2(1 / 320, 1 / 180) },
+    uTdF81On: TD_LIGHT.uTdF81On,
+    uHazeH: { value: 180.0 },
+    uHazeY0: { value: 0.0 },
   },
   vertexShader: `
-    varying vec2 vUv;
+    out vec2 vUv;
     void main() {
       vUv = uv;
       gl_Position = vec4(position.xy, 0.0, 1.0);
     }
   `,
-  fragmentShader: AINCRAD_CINEMA_GLSL.bloomExtract,
+  fragmentShader: `
+    precision highp float;
+    in vec2 vUv;
+    out vec4 fragColor;
+
+    uniform sampler2D uDepthTex;
+    uniform sampler2D uPrevShaftTex;
+    uniform sampler2D uShadowMap;
+    uniform mat4 uInvProj, uCamWorld, uPrevViewProj, uShadowMatrix;
+    uniform vec3 uCamPos, uSunDir;
+    uniform vec2 uShaftTexel;
+    uniform float uIsDay, uFar, uFrame, uHasShadow, uShaftMax, uShaftStrength, uShaftBlend, uTdF81On, uHazeH, uHazeY0;
+    uniform int uShaftSteps;
+
+    float tdShaftF81Vis(vec3 wp, vec3 L) {
+      if (uTdF81On < 0.5 || wp.y > 245.5 || L.y < 0.01) return 1.0;
+      float t = (246.0 - wp.y) / L.y;
+      float r = length(wp.xz + L.xz * t);
+      float pen = max(1.5, t * 0.0047);
+      return smoothstep(996.0 - pen, 996.0 + pen, r);
+    }
+    float evalShaftShadow(vec3 wp) {
+      if (uHasShadow < 0.5) return 1.0;
+      vec4 sc = uShadowMatrix * vec4(wp, 1.0);
+      vec3 p = sc.xyz / sc.w;
+      if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
+      const vec4 UnpackFactors4 = vec4(1.0 / (256.0 * 256.0 * 256.0), 1.0 / (256.0 * 256.0), 1.0 / 256.0, 1.0);
+      float dMap = dot(texture(uShadowMap, p.xy), UnpackFactors4);
+      return (p.z - 0.0025 <= dMap) ? 1.0 : 0.0;
+    }
+    float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+    float hgPhase(float cosTheta, float g) {
+      float g2 = g * g;
+      return (1.0 - g2) / (4.0 * 3.14159265 * pow(max(0.001, 1.0 + g2 - 2.0 * g * cosTheta), 1.5));
+    }
+
+    void main() {
+      if (uIsDay < 0.5 || uShaftSteps <= 0) {
+        fragColor = vec4(0.0);
+        return;
+      }
+      vec4 clip = vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+      vec4 viewPos = uInvProj * clip;
+      vec3 rayView = normalize(viewPos.xyz / viewPos.w);
+      vec3 rayDir = normalize((uCamWorld * vec4(rayView, 0.0)).xyz);
+
+      float rawD = texture(uDepthTex, vUv).r;
+      float sceneMaxT = 22000.0;
+      if (rawD < 0.99995) {
+        float viewZ = pow(uFar + 1.0, rawD) - 1.0;
+        sceneMaxT = viewZ / max(0.001, -rayView.z);
+      }
+
+      float sEnd = min(sceneMaxT, uShaftMax);
+      float sStep = sEnd / float(uShaftSteps);
+      float sj = fract(ign(gl_FragCoord.xy) + float(uFrame) * 0.61803398875);
+      float st = sj * sStep;
+      float shaft = 0.0;
+      for (int i = 0; i < 32; i++) {
+        if (i >= uShaftSteps) break;
+        vec3 wp = uCamPos + rayDir * st;
+        float vis = evalShaftShadow(wp) * tdShaftF81Vis(wp, uSunDir);
+        float hDens = exp(-max(0.0, wp.y - uHazeY0) / uHazeH);
+        float fade = smoothstep(uShaftMax, uShaftMax - 20.0, st);
+        shaft += vis * hDens * fade;
+        st += sStep;
+      }
+      float cosTheta = dot(rayDir, uSunDir);
+      float curShaft = (shaft / float(uShaftSteps)) * hgPhase(cosTheta, 0.55) * uShaftStrength * 8.0;
+
+      // 重投影＋3×3 鄰域 min/max 夾住
+      float blendW = uShaftBlend;
+      if (blendW > 0.001) {
+        vec3 wpReproj = uCamPos + rayDir * min(sceneMaxT, uShaftMax);
+        vec4 prevClip = uPrevViewProj * vec4(wpReproj, 1.0);
+        vec2 prevUv = (prevClip.xy / prevClip.w) * 0.5 + 0.5;
+        if (prevClip.w > 0.0 && prevUv.x >= 0.0 && prevUv.x <= 1.0 && prevUv.y >= 0.0 && prevUv.y <= 1.0) {
+          // 🟡 BF-1：移除對 uPrevShaftTex 自己做 3×3 clamp 的無效取樣，改對 curShaft 設容差夾限防殘影拖尾
+          float prevS = texture(uPrevShaftTex, prevUv).r;
+          prevS = clamp(prevS, curShaft * 0.5 - 0.02, curShaft * 1.5 + 0.02);
+          curShaft = mix(curShaft, prevS, blendW);
+        }
+      }
+      fragColor = vec4(curShaft, 0.0, 0.0, 1.0);
+    }
+  `,
 });
+const shaftQuadScene = new THREE.Scene();
+shaftQuadScene.add(new THREE.Mesh(postGeo, shaftMat));
+
+const bloomVertShader = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+const bloomDownKarisMat = new THREE.ShaderMaterial({
+  depthTest: false,
+  depthWrite: false,
+  uniforms: {
+    uSrcTex: { value: sceneRT.texture },
+    uTexel: { value: new THREE.Vector2(1 / innerWidth, 1 / innerHeight) },
+    uBloomLo: { value: 0.9 },
+    uBloomHi: { value: 2.4 },
+    uBloomClamp: { value: 8.0 },
+  },
+  vertexShader: bloomVertShader,
+  fragmentShader: `#define THRESHOLD\n#define KARIS\n${AINCRAD_CINEMA_GLSL.bloomDown13}`,
+});
+const bloomDownMat = new THREE.ShaderMaterial({
+  depthTest: false,
+  depthWrite: false,
+  uniforms: {
+    uSrcTex: { value: bloomDownRTs[0].texture },
+    uTexel: { value: new THREE.Vector2(1 / 320, 1 / 180) },
+    uBloomLo: { value: 0.9 },
+    uBloomHi: { value: 2.4 },
+    uBloomClamp: { value: 8.0 },
+  },
+  vertexShader: bloomVertShader,
+  fragmentShader: AINCRAD_CINEMA_GLSL.bloomDown13,
+});
+const bloomUpMat = new THREE.ShaderMaterial({
+  depthTest: false,
+  depthWrite: false,
+  uniforms: {
+    uSrcTex: { value: bloomDownRTs[4].texture },
+    uBaseTex: { value: bloomDownRTs[3].texture },
+    uTexel: { value: new THREE.Vector2(1 / 50, 1 / 29) },
+    uSrcWeight: { value: 0.45 },
+    uBaseWeight: { value: 0.55 },
+  },
+  vertexShader: bloomVertShader,
+  fragmentShader: AINCRAD_CINEMA_GLSL.bloomUpTent,
+});
+const bloomQuadMesh = new THREE.Mesh(postGeo, bloomDownKarisMat);
 const bloomQuadScene = new THREE.Scene();
-bloomQuadScene.add(new THREE.Mesh(postGeo, bloomExtractMat));
+bloomQuadScene.add(bloomQuadMesh);
+
+function renderBloomChain(mipCount) {
+  const mips = Math.max(2, Math.min(5, mipCount || 5));
+  bloomDownKarisMat.uniforms.uSrcTex.value = sceneRT.texture;
+  bloomDownKarisMat.uniforms.uTexel.value.set(1.0 / sceneRT.width, 1.0 / sceneRT.height);
+  bloomQuadMesh.material = bloomDownKarisMat;
+  renderer.setRenderTarget(bloomDownRTs[0]);
+  renderer.render(bloomQuadScene, postCam);
+
+  bloomQuadMesh.material = bloomDownMat;
+  for (let i = 1; i < mips; i++) {
+    const src = bloomDownRTs[i - 1];
+    bloomDownMat.uniforms.uSrcTex.value = src.texture;
+    bloomDownMat.uniforms.uTexel.value.set(1.0 / src.width, 1.0 / src.height);
+    renderer.setRenderTarget(bloomDownRTs[i]);
+    renderer.render(bloomQuadScene, postCam);
+  }
+
+  bloomQuadMesh.material = bloomUpMat;
+  for (let i = mips - 2; i >= 0; i--) {
+    const isFirstUp = (i === mips - 2);
+    const src = isFirstUp ? bloomDownRTs[i + 1] : bloomUpRTs[i + 1];
+    bloomUpMat.uniforms.uSrcTex.value = src.texture;
+    bloomUpMat.uniforms.uBaseTex.value = bloomDownRTs[i].texture;
+    bloomUpMat.uniforms.uTexel.value.set(1.0 / src.width, 1.0 / src.height);
+    bloomUpMat.uniforms.uSrcWeight.value = isFirstUp ? BLOOM_MIP_WEIGHTS[i + 1] : 1.0;
+    bloomUpMat.uniforms.uBaseWeight.value = BLOOM_MIP_WEIGHTS[i];
+    renderer.setRenderTarget(bloomUpRTs[i]);
+    renderer.render(bloomQuadScene, postCam);
+  }
+}
 
 const compositeMat = new THREE.ShaderMaterial({
   depthTest: false,
@@ -1893,8 +2457,12 @@ const compositeMat = new THREE.ShaderMaterial({
   uniforms: {
     uSceneTex: { value: sceneRT.texture },
     uCloudTex: { value: cloudRT.texture },
+    uShaftTex: { value: shaftRT.texture },
+    uShaftTexel: { value: new THREE.Vector2(1 / 320, 1 / 180) },
+    uShaftOn: { value: 1.0 },
     uDepthTex: { value: sceneRT.depthTexture },
-    uBloomTex: { value: bloomRT.texture },
+    uBloomTex: { value: bloomUpRTs[0].texture },
+    uBloomGain: { value: 0.25 },
     uNear: { value: 0.25 },
     uFar: { value: 25000.0 },
     uStretch: { value: new THREE.Vector2(1.0, 1.0) },
@@ -1909,6 +2477,16 @@ const compositeMat = new THREE.ShaderMaterial({
     uIsDay: cloudUniforms.uIsDay,
     uGodRaySamples: { value: CLOUD_PRESETS.medium.godSamples },
     uGodRayStrength: { value: 0.42 },
+    uFrame: { value: 0.0 },
+    uInvView: { value: new THREE.Matrix4() },
+    uCamPos: { value: new THREE.Vector3() },
+    uSunDir: cloudUniforms.uSunDir,
+    uHazeCol: { value: new THREE.Vector3(0.36 * 0.72, 0.41 * 0.72, 0.48 * 0.72) },
+    uHazeSunCol: { value: new THREE.Vector3(1.0 * 0.60, 0.86 * 0.60, 0.66 * 0.60) },
+    uHazeSigma: { value: 1.0 / 1400.0 },
+    uHazeH: { value: 180.0 },
+    uHazeY0: { value: 0.0 },
+    uGroundSigma: { value: 1.0 / 9000.0 },
     ...moodUniforms,
   },
   vertexShader: `
@@ -1924,23 +2502,29 @@ const compositeMat = new THREE.ShaderMaterial({
 
     uniform sampler2D uSceneTex;
     uniform sampler2D uCloudTex;
+    uniform sampler2D uShaftTex;
     uniform sampler2D uDepthTex;
     uniform sampler2D uBloomTex;
+    uniform vec2 uShaftTexel;
+    uniform float uShaftOn;
     uniform float uNear, uFar;
     uniform vec2 uStretch, uTexel;
     uniform int uAoTaps;
-    uniform float uAoOn, uBloomOn, uGradeOn, uCloudOn;
+    uniform float uAoOn, uBloomOn, uGradeOn, uCloudOn, uBloomGain;
     uniform vec2 uSunUV;
     uniform float uSunVisible;
     uniform float uIsDay;
     uniform int uGodRaySamples;
-    uniform float uGodRayStrength;
-    uniform float uDusk, uDawn, uWarning, uSCurve, uVignette;
+    uniform float uGodRayStrength, uFrame;
+    uniform mat4 uInvView;
+    uniform vec3 uCamPos, uSunDir, uHazeCol, uHazeSunCol;
+    uniform float uHazeSigma, uHazeH, uHazeY0, uGroundSigma;
+    uniform float uDusk, uDawn, uWarning, uSCurve, uSat, uVignette;
 
     #define AINCRAD_LINEAR_Z(uv) (pow(uFar + 1.0, texture2D(uDepthTex, uv).r) - 1.0)
     ${AINCRAD_CINEMA_GLSL.contactAO}
-    ${AINCRAD_CINEMA_GLSL.bloomGather}
     ${AINCRAD_CINEMA_GLSL.grade}
+    float tdIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
     void main() {
       vec3 sc = texture2D(uSceneTex, vUv).rgb;
@@ -1949,33 +2533,73 @@ const compositeMat = new THREE.ShaderMaterial({
         vec3 aoTint = mix(vec3(0.88, 0.94, 1.0), vec3(1.0, 0.82, 0.84), uWarning);
         sc *= mix(aoTint, vec3(1.0), ao) * ao;
       }
+      // TD-4b：空氣透視與解析高度霧（在 AO 之後、雲合成之前，天空不加霧）
+      float dHaze = texture2D(uDepthTex, vUv).r;
+      if (dHaze < 0.99995) {
+        vec3 eyeP = aincradEyePos(vUv);
+        vec3 wp = (uInvView * vec4(eyeP, 1.0)).xyz;
+        float dist = length(eyeP);
+        float hy0 = uCamPos.y - uHazeY0, hy1 = wp.y - uHazeY0;
+        float k = 1.0 / uHazeH;
+        float dy = hy1 - hy0;
+        float od = uHazeSigma * dist * exp(-k * hy0) * ((abs(dy) > 0.01) ? (1.0 - exp(-k * dy)) / (k * dy) : 1.0);
+        od += uGroundSigma * dist * exp(-max(min(hy0, hy1), 0.0) / 6.0);
+        float T = exp(-od);
+        float mu = max(dot(normalize(wp - uCamPos), uSunDir), 0.0);
+        vec3 inscat = mix(uHazeCol, uHazeSunCol, pow(mu, 8.0) * 0.6);
+        sc = sc * T + inscat * (1.0 - T);
+      }
       if (uBloomOn > 0.5) {
-        vec3 bloom = aincradBloomGather(uBloomTex, vUv, uTexel);
-        sc += bloom * (0.10 + 0.22 * uDusk) * (1.0 - sc * 0.81);
+        vec3 bloom = texture2D(uBloomTex, vUv).rgb * uBloomGain;
+        sc += bloom * (0.10 + 0.22 * uDusk) * max(vec3(0.0), 1.0 - sc * 0.81);
       }
 
       vec3 col = sc;
       if (uCloudOn > 0.5) {
         vec4 cl = texture2D(uCloudTex, vUv);
         col = sc * (1.0 - cl.a) + cl.rgb;
+        if (uShaftOn > 0.5) {
+          // TD-4b3：4-tap 深度感知雙邊放大
+          float zFull = (dHaze < 0.99995) ? (pow(uFar + 1.0, dHaze) - 1.0) : 6000.0;
+          vec2 tc = vUv / uShaftTexel - 0.5;
+          vec2 f = fract(tc);
+          vec2 baseUv = (floor(tc) + 0.5) * uShaftTexel;
+          float sSum = 0.0, wSum = 0.0;
+          for (int j = 0; j < 2; j++) {
+            for (int i = 0; i < 2; i++) {
+              vec2 uvTap = baseUv + vec2(float(i), float(j)) * uShaftTexel;
+              float bw = (i == 0 ? (1.0 - f.x) : f.x) * (j == 0 ? (1.0 - f.y) : f.y);
+              float dHalf = texture2D(uDepthTex, uvTap).r;
+              float zHalf = (dHalf < 0.99995) ? (pow(uFar + 1.0, dHalf) - 1.0) : 6000.0;
+              float dw = exp(-abs(zFull - zHalf) / max(0.01, 0.05 * zFull));
+              float w = bw * dw;
+              sSum += texture2D(uShaftTex, uvTap).r * w;
+              wSum += w;
+            }
+          }
+          float shaftVal = (wSum > 1e-5) ? (sSum / wSum) : texture2D(uShaftTex, vUv).r;
+          col += vec3(1.0, 0.94, 0.84) * shaftVal;
+        }
         if (uIsDay > 0.5 && uSunVisible > 0.0 && uGodRaySamples > 0) {
           vec2 delta = (uSunUV - vUv) / float(uGodRaySamples);
-          vec2 uv = vUv;
+          vec2 uv = vUv + delta * fract(tdIgn(gl_FragCoord.xy) + fract(uFrame * 0.61803398875));
           float illum = 0.0;
           float decay = 1.0;
+          float weightSum = 0.0;
           for (int i = 0; i < 16; i++) {
             if (i >= uGodRaySamples) break;
             uv += delta;
             if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
             float d = texture2D(uDepthTex, uv).r;
-            float skyOpen = step(0.9999, d);
+            float skyOpen = smoothstep(0.9990, 0.99995, d);
             float cloudGap = 1.0 - texture2D(uCloudTex, uv).a * 0.78;
             illum += skyOpen * cloudGap * decay;
-            decay *= 0.88;
+            weightSum += decay;
+            decay *= 0.92;
           }
           float sunDist = length(vUv - uSunUV);
           float radialMask = smoothstep(0.95, 0.05, sunDist);
-          col += vec3(1.0, 0.90, 0.72) * (illum / float(uGodRaySamples)) * uGodRayStrength * radialMask * uSunVisible;
+          col += vec3(1.0, 0.90, 0.72) * (illum / max(weightSum, 1e-5)) * uGodRayStrength * radialMask * uSunVisible;
         }
       }
 
@@ -1985,6 +2609,9 @@ const compositeMat = new THREE.ShaderMaterial({
       if (uGradeOn > 0.5) {
         gl_FragColor.rgb = aincradGrade(gl_FragColor.rgb, vUv);
       }
+      // TD-4k：三角分布 dither，±1/255（兩個錯開的 interleaved gradient noise 相加）
+      float dn = tdIgn(gl_FragCoord.xy) + tdIgn(gl_FragCoord.xy + vec2(47.0, 17.0)) - 1.0;
+      gl_FragColor.rgb = clamp(gl_FragColor.rgb + dn / 255.0, 0.0, 1.0);
     }
   `,
 });
@@ -1994,6 +2621,7 @@ compositeScene.add(new THREE.Mesh(postGeo, compositeMat));
 resizeCloudTargets();
 
 document.getElementById("selCloudQuality").onchange = (e) => {
+  if (e && e.isTrusted) _tdManualQualityChosen = true;
   cloudQuality = e.target.value;
   applySurfaceQuality(cloudQuality);
   syncSceneRTQuality();
@@ -2001,6 +2629,8 @@ document.getElementById("selCloudQuality").onchange = (e) => {
   const p = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
   cloudRayMat.uniforms.uSteps.value = p.steps;
   cloudRayMat.uniforms.uLightSteps.value = p.lightSteps;
+  shaftMat.uniforms.uShaftSteps.value = p.shaftSteps || 0;
+  shaftMat.uniforms.uShaftMax.value = p.shaftMax || 120.0;
   compositeMat.uniforms.uGodRaySamples.value = p.godSamples;
 };
 
@@ -2101,13 +2731,41 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       const center = new THREE.Vector3();
       box.getCenter(center);
       const isTown = (o.name === "brazier_glow_town");
-      const pl = new THREE.PointLight(0xff8433, 320, 45, 1.4);
+      const pl = isTown
+        ? new THREE.PointLight(0xff9a50, 185, 18, 2.0)
+        : new THREE.PointLight(0xff8433, 320, 45, 1.4);
       pl.position.copy(center).add(new THREE.Vector3(0, 1.5, 0));
       pl.userData.always = isTown;
       pl.userData.baseY = pl.position.y;
       scene.add(pl);
       brazierLights.push(pl);
-      if (!isTown) {
+      if (isTown) {
+        // TD-4c：餘燼亭自發光方塊換成鑄鐵爐（Ø4.0 m × 1.1 m，反照率 0.05，上鍋 Ø1.6 m，僅正面 0.9×0.5 m 爐口自發光）
+        o.visible = false;
+        const stoveGrp = new THREE.Group();
+        stoveGrp.position.set(center.x, 0.4, center.z);
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.78, metalness: 0.65 });
+        tdAttachLight(ironMat);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 1.1, 20), ironMat);
+        body.position.y = 0.55;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        stoveGrp.add(body);
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.72, 0.45, 16), ironMat);
+        pot.position.y = 1.1 + 0.225;
+        pot.castShadow = true;
+        pot.receiveShadow = true;
+        stoveGrp.add(pot);
+        const mouthMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.45, 0.12).multiplyScalar(6.0) });
+        const mouth = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), mouthMat);
+        const dxM = 52.0 - center.x;
+        const dzM = 850.0 - center.z;
+        const yawM = Math.atan2(dxM, dzM);
+        mouth.position.set(Math.sin(yawM) * 2.02, 0.48, Math.cos(yawM) * 2.02);
+        mouth.rotation.y = yawM;
+        stoveGrp.add(mouth);
+        scene.add(stoveGrp);
+      } else {
         glowNodes.push(o);
         outerBrazierCenters.push({ mx: center.x, my: -center.z});
       }
@@ -2169,6 +2827,9 @@ function bakeRoofMap() {
   hideObj(labelGroup);
   root.traverse((o) => {
     if (o.isInstancedMesh || (o.name && o.name.startsWith("brazier_glow_"))) hideObj(o);
+  });
+  scene.traverse((o) => {
+    if (o.userData?.tdSkipRoofBake) hideObj(o);
   });
   const prevOverride = scene.overrideMaterial;
   const prevRT = renderer.getRenderTarget();
@@ -2476,8 +3137,568 @@ function buildInstancedDetails() {
     dummy.rotation.order = "XYZ";
     girderMesh.instanceMatrix.needsUpdate = true;
     f81Node.add(girderMesh);
+
+    // TD-4d：48 m 正交次桁架網格（R <= 990 m，y = 240..246 m）+ 節點方塊（1 draw call）
+    const trussSpecs = [];
+    for (let gx = -960; gx <= 960; gx += 48) {
+      for (let gz = -960; gz <= 960; gz += 48) {
+        if (Math.hypot(gx, gz) <= 990.0) {
+          trussSpecs.push({ x: gx, y: 243.5, z: gz, sx: 3.0, sy: 7.0, sz: 3.0 });
+        }
+        if (gx < 960 && Math.hypot(gx + 24, gz) <= 966.0) {
+          trussSpecs.push({ x: gx + 24, y: 243.0, z: gz, sx: 48.0, sy: 6.0, sz: 1.2 });
+        }
+        if (gz < 960 && Math.hypot(gx, gz + 24) <= 966.0) {
+          trussSpecs.push({ x: gx, y: 243.0, z: gz + 24, sx: 1.2, sy: 6.0, sz: 48.0 });
+        }
+      }
+    }
+    if (trussSpecs.length > 0) {
+      const tGridMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pbrMats.instancedGirderWarren, trussSpecs.length);
+      tGridMesh.castShadow = false;
+      tGridMesh.receiveShadow = true;
+      trussSpecs.forEach((t, i) => {
+        dummy.position.set(t.x, t.y, t.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(t.sx, t.sy, t.sz);
+        dummy.updateMatrix();
+        tGridMesh.setMatrixAt(i, dummy.matrix);
+      });
+      dummy.scale.set(1, 1, 1);
+      tGridMesh.instanceMatrix.needsUpdate = true;
+      f81Node.add(tGridMesh);
+    }
+
+    // 懸吊管線（240 根 Ø1.2 m × 48 m，y = 238.0 m）與 36 座檢修吊籠（4×4×3 m，最低點 235.0 >= 232 m）
+    const pipeSpecs = [];
+    const cageSpecs = [];
+    const anchors = [
+      { cx: 0, cz: 740, r: 300 },
+      { cx: 0, cz: -680, r: 220 },
+      { cx: 680, cz: 0, r: 280 },
+    ];
+    for (let k = 0; k < 240; k++) {
+      const a = anchors[k % anchors.length];
+      const ang = ((k * 137.5) % 360) * (Math.PI / 180);
+      const dist = ((k * 31) % 100) / 100 * a.r;
+      const px = a.cx + Math.cos(ang) * dist;
+      const pz = a.cz + Math.sin(ang) * dist;
+      if (Math.hypot(px, pz) > 940.0) continue;
+      pipeSpecs.push({ x: px, y: 238.0 - (k % 2) * 1.4, z: pz, rotY: (k % 2 === 0) ? 0 : Math.PI * 0.5 });
+    }
+    if (pipeSpecs.length > 0) {
+      const pGeo = new THREE.CylinderGeometry(0.6, 0.6, 48.0, 8);
+      pGeo.rotateZ(Math.PI * 0.5);
+      const pMesh = new THREE.InstancedMesh(pGeo, pbrMats.instancedSteel, pipeSpecs.length);
+      pMesh.castShadow = false;
+      pMesh.receiveShadow = true;
+      pipeSpecs.forEach((p, i) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, p.rotY, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        pMesh.setMatrixAt(i, dummy.matrix);
+      });
+      pMesh.instanceMatrix.needsUpdate = true;
+      f81Node.add(pMesh);
+    }
+    for (let ci = 0; ci < 36; ci++) {
+      const a = anchors[ci % anchors.length];
+      const ang = ((ci * 97.3) % 360) * (Math.PI / 180);
+      const dist = 40.0 + ((ci * 43) % 180);
+      const cx = Math.round((a.cx + Math.cos(ang) * dist) / 48) * 48;
+      const cz = Math.round((a.cz + Math.sin(ang) * dist) / 48) * 48;
+      if (Math.hypot(cx, cz) <= 950.0) {
+        cageSpecs.push({ x: cx, y: 236.5, z: cz });
+      }
+    }
+    if (cageSpecs.length > 0) {
+      const cMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(4.0, 3.0, 4.0), pbrMats.instancedGirderWarren, cageSpecs.length);
+      cMesh.castShadow = false;
+      cMesh.receiveShadow = true;
+      cageSpecs.forEach((c, i) => {
+        dummy.position.set(c.x, c.y, c.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        cMesh.setMatrixAt(i, dummy.matrix);
+      });
+      cMesh.instanceMatrix.needsUpdate = true;
+      f81Node.add(cMesh);
+    }
   }
   buildTownProps();
+}
+
+// TD-4f：建築剪影（程序化屋頂、煙囪、外掛管線、屋頂桁架、齒輪中樞外牆設備）
+let townSilhouetteGroup = null;
+function tdHashId(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h / 4294967296;
+}
+function mergeTriBuffers(geos) {
+  const nonIdx = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+  let totalVerts = 0;
+  for (const g of nonIdx) totalVerts += g.attributes.position.count;
+  const pos = new Float32Array(totalVerts * 3);
+  const norm = new Float32Array(totalVerts * 3);
+  const uv = new Float32Array(totalVerts * 2);
+  let off = 0;
+  for (const g of nonIdx) {
+    const p = g.attributes.position.array;
+    const n = g.attributes.normal?.array;
+    const u = g.attributes.uv?.array;
+    const cnt = g.attributes.position.count;
+    pos.set(p, off * 3);
+    if (n) norm.set(n, off * 3);
+    if (u) uv.set(u, off * 2);
+    off += cnt;
+    g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.BufferAttribute(norm, 3));
+  out.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  out.computeVertexNormals();
+  return out;
+}
+
+function buildTownSilhouettes() {
+  if (townSilhouetteGroup) {
+    scene.remove(townSilhouetteGroup);
+    townSilhouetteGroup.traverse((o) => {
+      if (o.isMesh || o.isInstancedMesh) o.geometry?.dispose();
+    });
+    townSilhouetteGroup = null;
+  }
+  townSilhouetteGroup = new THREE.Group();
+  townSilhouetteGroup.name = "TD4f_TownSilhouettes";
+  scene.add(townSilhouetteGroup);
+
+  const townY = 0.4;
+  const helios = runtime.zones?.helios || { x: 0, y: -740, r: 300 };
+  const blocks = Array.isArray(helios.townLayout?.blocks) ? helios.townLayout.blocks : [];
+
+  const roofGeos = [];
+  const chimneys = []; // { x, y, z, r, h }
+  const pipes = []; // { x, y, z, r, len, rx, ry, rz }
+  const brackets = []; // { x, y, z, ry }
+  const roofTrusses = []; // { x, y, z, sx, sy, sz, ry }
+
+  for (const b of blocks) {
+    const id = String(b.id || "blk");
+    const bx = Number(b.center?.x);
+    const by = Number(b.center?.y);
+    const bh = Number(b.height_m) || 10.0;
+    const topY = townY + bh;
+    if (!Number.isFinite(bx) || !Number.isFinite(by)) continue;
+
+    // 測風塔：圓形塔不加屋頂，改加頂部風速計桁架
+    if (id === "wind-tower" || (!b.size_m && b.radius_m)) {
+      roofTrusses.push({ x: bx, y: topY + 1.8, z: -by, sx: 4.5, sy: 3.6, sz: 4.5, ry: 0 });
+      continue;
+    }
+
+    const sx = Number(b.size_m?.x);
+    const sy = Number(b.size_m?.y);
+    if (!Number.isFinite(sx) || !Number.isFinite(sy)) continue;
+    const hVal = tdHashId(id);
+    const isDock = /caravan-dock|dock|碼頭/i.test(id);
+    const roofType = isDock ? 2 : (hVal < 0.40 ? 0 : (hVal < 0.75 ? 1 : 2)); // 0=單斜, 1=雙斜, 2=筒形拱頂
+
+    const longX = sx >= sy;
+    const longL = longX ? sx : sy;
+    const shortW = longX ? sy : sx;
+    let roofPeakH = 0.0;
+
+    if (roofType === 0) {
+      // 單斜屋頂：8° 朝背風側（+x/+z）傾斜，出簷 0.6 m
+      const wE = sx + 1.2;
+      const dE = sy + 1.2;
+      const drop = Math.tan(THREE.MathUtils.degToRad(8.0)) * shortW;
+      roofPeakH = drop;
+      const box = new THREE.BoxGeometry(wE, 0.35, dE);
+      box.rotateZ(longX ? 0 : -THREE.MathUtils.degToRad(8.0));
+      box.rotateX(longX ? THREE.MathUtils.degToRad(8.0) : 0);
+      box.translate(bx, topY + drop * 0.5, -by);
+      roofGeos.push(box);
+    } else if (roofType === 1) {
+      // 雙斜屋頂：22° 坡度，屋脊沿長邊，出簷 0.6 m
+      const ridgeH = Math.tan(THREE.MathUtils.degToRad(22.0)) * (shortW * 0.5);
+      roofPeakH = ridgeH;
+      const halfSpan = shortW * 0.5 + 0.6;
+      const slopeLen = Math.hypot(halfSpan, ridgeH);
+      const slopeAng = Math.atan2(ridgeH, halfSpan);
+      for (const sgn of [-1, 1]) {
+        const panel = longX
+          ? new THREE.BoxGeometry(longL + 1.2, 0.3, slopeLen)
+          : new THREE.BoxGeometry(slopeLen, 0.3, longL + 1.2);
+        if (longX) {
+          panel.rotateX(sgn * slopeAng);
+          panel.translate(bx, topY + ridgeH * 0.5, -by + sgn * halfSpan * 0.5);
+        } else {
+          panel.rotateZ(-sgn * slopeAng);
+          panel.translate(bx + sgn * halfSpan * 0.5, topY + ridgeH * 0.5, -by);
+        }
+        roofGeos.push(panel);
+      }
+      // 山牆
+      const gableW = shortW;
+      for (const endSgn of [-1, 1]) {
+        const gBox = longX
+          ? new THREE.BoxGeometry(0.4, ridgeH * 0.75, gableW * 0.72)
+          : new THREE.BoxGeometry(gableW * 0.72, ridgeH * 0.75, 0.4);
+        if (longX) gBox.translate(bx + endSgn * (longL * 0.5 - 0.2), topY + ridgeH * 0.38, -by);
+        else gBox.translate(bx, topY + ridgeH * 0.38, -by + endSgn * (longL * 0.5 - 0.2));
+        roofGeos.push(gBox);
+      }
+    } else {
+      // 筒形拱頂：矢高 = 短邊 × 0.22
+      const sag = shortW * 0.22;
+      roofPeakH = sag;
+      const arch = new THREE.CylinderGeometry(shortW * 0.5, shortW * 0.5, longL + 0.8, 12, 1, false, 0, Math.PI);
+      arch.rotateZ(Math.PI * 0.5);
+      if (!longX) arch.rotateY(Math.PI * 0.5);
+      arch.scale(1.0, (sag / (shortW * 0.5)), 1.0);
+      arch.translate(bx, topY, -by);
+      roofGeos.push(arch);
+    }
+
+    // 煙囪（依面積 1..3 根，Ø0.8..1.4 m，高出屋頂 3..6 m）
+    const area = sx * sy;
+    const nChim = area < 600 ? 1 : (area <= 1500 ? 2 : 3);
+    for (let ci = 0; ci < nChim; ci++) {
+      const u = (ci + 0.5) / nChim - 0.5;
+      const cx = bx + (longX ? u * sx * 0.55 : (ci % 2 === 0 ? -sx * 0.2 : sx * 0.2));
+      const cz = -by + (longX ? (ci % 2 === 0 ? -sy * 0.2 : sy * 0.2) : u * sy * 0.55);
+      const chH = 3.0 + ((hVal * 10 + ci * 1.7) % 3.0);
+      const chR = 0.4 + ((hVal * 7 + ci * 0.3) % 0.3);
+      chimneys.push({ x: cx, y: topY + roofPeakH * 0.4, z: cz, r: chR, h: chH });
+    }
+
+    // 外掛管線（2..4 根，Ø0.3 m，僅裝在背風面 +x / +z 與側面，避開迎風面）
+    const nPipes = 2 + Math.floor((hVal * 10) % 3);
+    for (let pi = 0; pi < nPipes; pi++) {
+      const onEast = (pi % 2 === 0);
+      const px = onEast ? (bx + sx * 0.5 + 0.22) : (bx + ((pi / nPipes) - 0.5) * sx * 0.7);
+      const pz = onEast ? (-by + ((pi / nPipes) - 0.5) * sy * 0.7) : (-by + sy * 0.5 + 0.22);
+      const vLen = bh - 0.6;
+      pipes.push({ x: px, y: townY + vLen * 0.5, z: pz, r: 0.15, len: vLen, rx: 0, ry: 0, rz: 0 });
+      for (let byP = townY + 1.5; byP < topY - 1.0; byP += 3.0) {
+        brackets.push({ x: px, y: byP, z: pz, ry: onEast ? 0 : Math.PI * 0.5 });
+      }
+      const hLen = 4.0 + ((pi * 1.3) % 2.0);
+      pipes.push({
+        x: onEast ? (px + hLen * 0.5) : px,
+        y: topY - 0.8,
+        z: onEast ? pz : (pz + hLen * 0.5),
+        r: 0.15, len: hLen,
+        rx: onEast ? 0 : Math.PI * 0.5, ry: 0, rz: onEast ? Math.PI * 0.5 : 0,
+      });
+    }
+
+    // 屋頂桁架（30% 建築加 3 m 高鋼桁架）或碼頭門型吊車（18 m 高）
+    if (isDock) {
+      const span = shortW + 4.0;
+      const gH = 18.0;
+      for (const sgn of [-1, 1]) {
+        roofTrusses.push({ x: bx - longL * 0.15, y: townY + gH * 0.5, z: -by + sgn * span * 0.5, sx: 1.4, sy: gH, sz: 1.4, ry: 0 });
+      }
+      roofTrusses.push({ x: bx - longL * 0.15, y: townY + gH, z: -by, sx: 2.0, sy: 2.4, sz: span + 1.6, ry: 0 });
+    } else if ((hVal * 10) % 1.0 < 0.30) {
+      roofTrusses.push({ x: bx, y: topY + roofPeakH + 1.5, z: -by, sx: Math.min(8.0, sx * 0.4), sy: 3.0, sz: 1.2, ry: 0 });
+    }
+  }
+
+  // 1. 屋頂合併為 1 個 BufferGeometry（1 draw call，套用 hullTown，參與 bakeRoofMap）
+  if (roofGeos.length > 0) {
+    const mergedRoof = mergeTriBuffers(roofGeos);
+    const roofMesh = new THREE.Mesh(mergedRoof, pbrMats.hullTown);
+    roofMesh.castShadow = true;
+    roofMesh.receiveShadow = true;
+    townSilhouetteGroup.add(roofMesh);
+  }
+
+  // 2. 煙囪（1 InstancedMesh，含帽緣，參與 bakeRoofMap）
+  if (chimneys.length > 0) {
+    const shaft = new THREE.CylinderGeometry(1.0, 1.0, 1.0, 10);
+    shaft.translate(0, 0.5, 0);
+    const cap = new THREE.CylinderGeometry(1.35, 1.35, 0.08, 10);
+    cap.translate(0, 1.0, 0);
+    const chGeo = mergeTriBuffers([shaft, cap]);
+    const chMesh = new THREE.InstancedMesh(chGeo, pbrMats.instancedSteel, chimneys.length);
+    chMesh.castShadow = true;
+    chMesh.receiveShadow = true;
+    const d = new THREE.Object3D();
+    chimneys.forEach((c, i) => {
+      d.position.set(c.x, c.y, c.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(c.r, c.h, c.r);
+      d.updateMatrix();
+      chMesh.setMatrixAt(i, d.matrix);
+    });
+    chMesh.instanceMatrix.needsUpdate = true;
+    townSilhouetteGroup.add(chMesh);
+  }
+
+  // 3. 齒輪中樞圓筒外牆設備（24 根 Ø0.8 m 垂直管線 + 6 組外露齒輪 + 8 條配重鏈）
+  const gw = runtime.zones?.gearwork || { x: 0, y: 680, r: 160 };
+  const gwX = gw.x, gwZ = -gw.y, gwR = (gw.r || 160) + 0.5;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    pipes.push({
+      x: gwX + Math.cos(a) * gwR, y: 32.0, z: gwZ + Math.sin(a) * gwR,
+      r: 0.4, len: 64.0, rx: 0, ry: 0, rz: 0,
+    });
+  }
+
+  if (pipes.length > 0) {
+    const pMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8), pbrMats.instancedSteel, pipes.length);
+    pMesh.castShadow = true;
+    pMesh.receiveShadow = true;
+    pMesh.userData.tdSkipRoofBake = true;
+    const d = new THREE.Object3D();
+    pipes.forEach((p, i) => {
+      d.position.set(p.x, p.y, p.z);
+      d.rotation.set(p.rx, p.ry, p.rz);
+      d.scale.set(p.r, p.len, p.r);
+      d.updateMatrix();
+      pMesh.setMatrixAt(i, d.matrix);
+    });
+    pMesh.instanceMatrix.needsUpdate = true;
+    townSilhouetteGroup.add(pMesh);
+  }
+
+  if (brackets.length > 0) {
+    const bMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.4, 0.3), pbrMats.instancedSteel, brackets.length);
+    bMesh.castShadow = false;
+    bMesh.receiveShadow = true;
+    bMesh.userData.tdSkipRoofBake = true;
+    const d = new THREE.Object3D();
+    brackets.forEach((b, i) => {
+      d.position.set(b.x, b.y, b.z);
+      d.rotation.set(0, b.ry, 0);
+      d.scale.set(1, 1, 1);
+      d.updateMatrix();
+      bMesh.setMatrixAt(i, d.matrix);
+    });
+    bMesh.instanceMatrix.needsUpdate = true;
+    townSilhouetteGroup.add(bMesh);
+  }
+
+  if (roofTrusses.length > 0) {
+    const rtMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pbrMats.instancedGirderWarren, roofTrusses.length);
+    rtMesh.castShadow = true;
+    rtMesh.receiveShadow = true;
+    rtMesh.userData.tdSkipRoofBake = true;
+    const d = new THREE.Object3D();
+    roofTrusses.forEach((t, i) => {
+      d.position.set(t.x, t.y, t.z);
+      d.rotation.set(0, t.ry, 0);
+      d.scale.set(t.sx, t.sy, t.sz);
+      d.updateMatrix();
+      rtMesh.setMatrixAt(i, d.matrix);
+    });
+    rtMesh.instanceMatrix.needsUpdate = true;
+    townSilhouetteGroup.add(rtMesh);
+  }
+
+  // 6 組外露齒輪（ExtrudeGeometry 程序化齒形輪廓擠出 1.2 m 厚，Ø12..24 m）
+  {
+    const gearShape = new THREE.Shape();
+    const teeth = 28;
+    const rIn = 0.88, rOut = 1.0;
+    for (let ti = 0; ti < teeth; ti++) {
+      const a0 = (ti / teeth) * Math.PI * 2;
+      const a1 = ((ti + 0.35) / teeth) * Math.PI * 2;
+      const a2 = ((ti + 0.50) / teeth) * Math.PI * 2;
+      const a3 = ((ti + 0.85) / teeth) * Math.PI * 2;
+      if (ti === 0) gearShape.moveTo(Math.cos(a0) * rIn, Math.sin(a0) * rIn);
+      else gearShape.lineTo(Math.cos(a0) * rIn, Math.sin(a0) * rIn);
+      gearShape.lineTo(Math.cos(a1) * rOut, Math.sin(a1) * rOut);
+      gearShape.lineTo(Math.cos(a2) * rOut, Math.sin(a2) * rOut);
+      gearShape.lineTo(Math.cos(a3) * rIn, Math.sin(a3) * rIn);
+    }
+    gearShape.closePath();
+    const gearGeo = new THREE.ExtrudeGeometry(gearShape, { depth: 1.2, bevelEnabled: false });
+    gearGeo.translate(0, 0, -0.6);
+    const gMesh = new THREE.InstancedMesh(gearGeo, pbrMats.instancedSteel, 6);
+    gMesh.castShadow = true;
+    gMesh.receiveShadow = true;
+    gMesh.userData.tdSkipRoofBake = true;
+    const d = new THREE.Object3D();
+    for (let gi = 0; gi < 6; gi++) {
+      const ang = THREE.MathUtils.degToRad(25 + gi * 55);
+      const rad = 6.0 + (gi % 3) * 3.0; // 半徑 6..12 m (Ø12..24 m)
+      d.position.set(gwX + Math.cos(ang) * (gwR + 0.4), 16.0 + (gi % 2) * 24.0, gwZ + Math.sin(ang) * (gwR + 0.4));
+      d.rotation.set(0, -ang + Math.PI * 0.5, 0);
+      d.scale.set(rad, rad, 1.0);
+      d.updateMatrix();
+      gMesh.setMatrixAt(gi, d.matrix);
+    }
+    gMesh.instanceMatrix.needsUpdate = true;
+    townSilhouetteGroup.add(gMesh);
+  }
+
+  // 8 條垂直配重鏈（y = 10..62 m，shader 鏈節紋）
+  {
+    const chMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 52.0, 0.45), pbrMats.gearChain, 8);
+    chMesh.castShadow = true;
+    chMesh.receiveShadow = true;
+    chMesh.userData.tdSkipRoofBake = true;
+    const d = new THREE.Object3D();
+    for (let ci = 0; ci < 8; ci++) {
+      const ang = (ci / 8) * Math.PI * 2 + 0.2;
+      d.position.set(gwX + Math.cos(ang) * (gwR + 0.35), 36.0, gwZ + Math.sin(ang) * (gwR + 0.35));
+      d.rotation.set(0, -ang + Math.PI * 0.5, 0);
+      d.scale.set(1, 1, 1);
+      d.updateMatrix();
+      chMesh.setMatrixAt(ci, d.matrix);
+    }
+    chMesh.instanceMatrix.needsUpdate = true;
+    townSilhouetteGroup.add(chMesh);
+  }
+  buildHeliosDome();
+}
+
+// TD-4g：赫利奧斯防風穹頂（半徑 300 m、頂高 42 m、36 經線×8 緯線鋼肋 + 磨砂玻璃 + 南端 24×18 m 防風門框）
+let heliosDomeGroup = null;
+function buildHeliosDome() {
+  if (heliosDomeGroup) {
+    scene.remove(heliosDomeGroup);
+    heliosDomeGroup.traverse((o) => {
+      if (o.isMesh || o.isInstancedMesh) o.geometry?.dispose();
+    });
+    heliosDomeGroup = null;
+  }
+  heliosDomeGroup = new THREE.Group();
+  heliosDomeGroup.name = "TD4g_HeliosDome";
+  scene.add(heliosDomeGroup);
+
+  const helios = runtime.zones?.helios || { x: 0, y: -740, r: 300 };
+  const cx = helios.x;
+  const cz = -helios.y; // +740
+  const baseR = helios.r || 300.0;
+  const topZ = 42.0;
+  const sphR = (baseR * baseR + topZ * topZ) / (2.0 * topZ); // 1092.4286 m
+  const sphYc = topZ - sphR; // -1050.4286 m
+  const thetaMax = Math.asin(baseR / sphR);
+
+  const ptOnDome = (r, azRad) => {
+    const y = sphYc + Math.sqrt(Math.max(0.0, sphR * sphR - r * r));
+    return new THREE.Vector3(cx + r * Math.sin(azRad), y, cz + r * Math.cos(azRad));
+  };
+
+  // 1. 鋼肋（36 經線 × 8 緯線，約 1,600 實例，1 draw call，castShadow=true，參與 bakeRoofMap）
+  const ribSegs = [];
+  const nMeridians = 36;
+  const nRings = 8;
+  const subPerMeridian = 24;
+  const southOpenRad = THREE.MathUtils.degToRad(4.0);
+
+  for (let mi = 0; mi < nMeridians; mi++) {
+    const az = (mi / nMeridians) * Math.PI * 2.0; // az=0 為正南 (+Z)
+    const azNorm = Math.atan2(Math.sin(az), Math.cos(az));
+    if (Math.abs(azNorm) < southOpenRad) continue; // 拿掉南端開口處兩根經線
+    for (let si = 0; si < subPerMeridian; si++) {
+      const r0 = (si / subPerMeridian) * baseR;
+      const r1 = ((si + 1) / subPerMeridian) * baseR;
+      const p0 = ptOnDome(r0, az);
+      const p1 = ptOnDome(r1, az);
+      if (p0.z > cz + 250 && Math.abs(p0.x - cx) < 12.0 && p0.y < 18.0) continue;
+      ribSegs.push({ p0, p1 });
+    }
+  }
+  const ringSegs = 72;
+  for (let ri = 1; ri <= nRings; ri++) {
+    const r = (ri / nRings) * baseR;
+    for (let si = 0; si < ringSegs; si++) {
+      const az0 = (si / ringSegs) * Math.PI * 2.0;
+      const az1 = ((si + 1) / ringSegs) * Math.PI * 2.0;
+      const p0 = ptOnDome(r, az0);
+      const p1 = ptOnDome(r, az1);
+      const midZ = (p0.z + p1.z) * 0.5;
+      const midX = (p0.x + p1.x) * 0.5;
+      const midY = (p0.y + p1.y) * 0.5;
+      if (midZ > cz + 250 && Math.abs(midX - cx) < 12.0 && midY < 18.0) continue;
+      ribSegs.push({ p0, p1 });
+    }
+  }
+
+  // 加上南端 24 × 18 m 鋼製防風門框（左右門柱 + 門楣）
+  ribSegs.push({ p0: new THREE.Vector3(cx - 12.0, 0.0, cz + baseR - 1.0), p1: new THREE.Vector3(cx - 12.0, 18.0, cz + baseR - 1.0), thick: 1.8 });
+  ribSegs.push({ p0: new THREE.Vector3(cx + 12.0, 0.0, cz + baseR - 1.0), p1: new THREE.Vector3(cx + 12.0, 18.0, cz + baseR - 1.0), thick: 1.8 });
+  ribSegs.push({ p0: new THREE.Vector3(cx - 13.0, 18.0, cz + baseR - 1.0), p1: new THREE.Vector3(cx + 13.0, 18.0, cz + baseR - 1.0), thick: 2.2 });
+
+  if (ribSegs.length > 0) {
+    const ribMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 1.6, 1.0), pbrMats.instancedSteel, ribSegs.length);
+    ribMesh.castShadow = true;
+    ribMesh.receiveShadow = true;
+    const d = new THREE.Object3D();
+    const dir = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    ribSegs.forEach((s, i) => {
+      dir.subVectors(s.p1, s.p0);
+      const len = dir.length();
+      if (len < 1e-4) return;
+      dir.divideScalar(len);
+      q.setFromUnitVectors(zAxis, dir);
+      d.position.copy(s.p0).add(s.p1).multiplyScalar(0.5);
+      d.quaternion.copy(q);
+      const wScale = s.thick || 1.0;
+      d.scale.set(wScale, wScale, len + 0.2);
+      d.updateMatrix();
+      ribMesh.setMatrixAt(i, d.matrix);
+    });
+    ribMesh.instanceMatrix.needsUpdate = true;
+    heliosDomeGroup.add(ribMesh);
+  }
+
+  // 2. 磨砂玻璃球冠（64 × 16 段，opacity 0.10, roughness 0.9, depthWrite:false, castShadow:false，不進 bakeRoofMap）
+  const glassGeo = new THREE.SphereGeometry(sphR, 64, 16, 0, Math.PI * 2, 0, thetaMax);
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(0.80, 0.84, 0.88),
+    transparent: true,
+    opacity: 0.10,
+    roughness: 0.90,
+    metalness: 0.05,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  glassMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uDomeCenter = { value: new THREE.Vector2(cx, cz) };
+    shader.vertexShader =
+      "varying vec3 vDomeWp;\nvarying vec3 vDomeWn;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvDomeWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvDomeWn = normalize(mat3(modelMatrix) * normal);"
+      );
+    shader.fragmentShader =
+      "uniform vec2 uDomeCenter;\nvarying vec3 vDomeWp;\nvarying vec3 vDomeWn;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `#include <map_fragment>
+          // 南端 24 × 18 m 防風門開口移除玻璃
+          if (vDomeWp.z > uDomeCenter.y + 250.0 && abs(vDomeWp.x - uDomeCenter.x) < 12.0 && vDomeWp.y < 18.0) discard;
+          float rDome = length(vDomeWp.xz - uDomeCenter);
+          float rimFrost = smoothstep(295.0, 300.0, rDome) * 0.20;
+          float topSnow = smoothstep(0.60, 0.80, vDomeWn.y) * 0.18;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.78, 0.82), clamp(rimFrost + topSnow, 0.0, 1.0));
+          diffuseColor.a = clamp(0.10 + rimFrost + topSnow * 0.5, 0.10, 0.35);`
+        );
+  };
+  const glassMesh = new THREE.Mesh(glassGeo, glassMat);
+  glassMesh.position.set(cx, sphYc, cz);
+  glassMesh.castShadow = false;
+  glassMesh.receiveShadow = false;
+  glassMesh.userData.tdSkipRoofBake = true;
+  heliosDomeGroup.add(glassMesh);
 }
 
 // TD-3d：主城微景觀批次化（InstancedMesh，「有人住」的感覺）
@@ -2485,7 +3706,8 @@ let townPropsGroup = null;
 let townAwningMat = null;
 let townWarnLightsMesh = null;
 let townWarnRedIndices = [];
-let townWarnPostTops = [];
+let townFlagSpecs = [];
+let townLampHeadTargets = [];
 const TOWN_RED_ON_COLOR = new THREE.Color(0xff3a20).multiplyScalar(3.0);
 const TOWN_RED_OFF_COLOR = new THREE.Color(0x2a0804);
 
@@ -2499,7 +3721,8 @@ function buildTownProps() {
   }
   townWarnLightsMesh = null;
   townWarnRedIndices = [];
-  townWarnPostTops = [];
+  townFlagSpecs = [];
+  townLampHeadTargets = [];
 
   const townY = 0.4;
   const helios = runtime.zones?.helios || { x: 0, y: -740, r: 300 };
@@ -2531,6 +3754,7 @@ function buildTownProps() {
 
   // 收集各類實例資料
   const steelCyls = []; // { x, y, z, r, h, rx, ry, rz }
+  const procLampPosts = []; // { x, y, z, ry }
   const steelBoxes = []; // { x, y, z, sx, sy, sz, rx, ry, rz }
   const awnings = []; // { x, y, z, w, ry, color }
   const warnLights = []; // { x, y, z, isRed }
@@ -2632,14 +3856,17 @@ function buildTownProps() {
     }
   }
 
-  // 4. 警示燈柱（大道兩側每 24 m 距離邊緣 1.0 m = ±9.0 m；轉移門廣場四角各 1 根）
-  const addWarnPost = (mx, my) => {
-    if (inCentralAvenue(mx, my, 0.5) || !inTownRim(mx, my, 2.0)) return;
-    steelCyls.push({ x: mx, y: townY + 2.0, z: -my, r: 0.07, h: 4.0, rx: 0, ry: 0, rz: 0 });
-    townWarnPostTops.push({ x: mx, y: townY + 3.55, z: -my });
-    const isRed = (warnLights.length % 4) === 0;
-    warnLights.push({ x: mx, y: townY + 4.1, z: -my, isRed });
-    halos.push({ x: mx, y: townY + 4.1, z: -my, size: 1.2 });
+  // 4. 警示燈柱（大道兩側每 24 m 距離邊緣 1.0 m = ±9.0 m；轉移門廣場四角各 1 根；TD-4m：燈頭全為暖色，紅燈與旗子移到獨立旗桿）
+  const plazaLampVecs = [];
+  const addWarnPost = (mx, my, isPlaza = false) => {
+    if (inCentralAvenue(mx, my, 0.5) || !inTownRim(mx, my, 3.0)) return;
+    const ry = (Math.abs(mx) >= Math.abs(my + 740.0)) ? (mx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5) : (my > -740.0 ? Math.PI : 0);
+    procLampPosts.push({ x: mx, y: townY, z: -my, ry });
+    townLampHeadTargets.push({ x: mx, y: townY + 3.95, z: -my });
+    halos.push({ x: mx, y: townY + 3.95, z: -my, size: 1.0 });
+    if (isPlaza && plazaLampVecs.length < 4) {
+      plazaLampVecs.push(new THREE.Vector3(mx, townY + 3.95, -my));
+    }
   };
   for (let my = -1020; my <= -460; my += guideSpacing) {
     if (Math.abs(my + 740.0) < 11.0) continue; // 避開十字路口
@@ -2657,8 +3884,28 @@ function buildTownProps() {
   const gpHy = (Number(gatePlaza.size_m?.y) || 45) * 0.5 - 2.0;
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
-      addWarnPost(gpCx + sx * gpHx, gpCy + sy * gpHy);
+      addWarnPost(gpCx + sx * gpHx, gpCy + sy * gpHy, true);
     }
+  }
+  TD_LIGHT.uTdLampY.value = townY + 3.95;
+  for (let i = 0; i < 4; i++) {
+    if (plazaLampVecs[i]) TD_LIGHT.uTdPlazaLamps.value[i].copy(plazaLampVecs[i]);
+    else TD_LIGHT.uTdPlazaLamps.value[i].set(0, -1000, 0);
+  }
+
+  // TD-4m：獨立旗桿（大道西側兩燈中點、十字街北側兩燈中點、轉移門廣場兩側）與桿頂紅色警示燈
+  const flagPoleCoords = [];
+  for (let my = -1020 + 12; my <= -460; my += 48) {
+    if (Math.abs(my + 740.0) < 14.0 || !inTownRim(-9.0, my, 3.0)) continue;
+    flagPoleCoords.push({ mx: -9.0, my });
+  }
+  for (let mx = -276 + 12; mx <= 276; mx += 48) {
+    if (Math.abs(mx) < 14.0 || !inTownRim(mx, -740.0 + 9.0, 3.0)) continue;
+    flagPoleCoords.push({ mx, my: -740.0 + 9.0 });
+  }
+  for (const sx of [-1, 1]) {
+    const fpx = sx * 26.0, fpy = -1017.5;
+    if (inTownRim(fpx, fpy, 3.0)) flagPoleCoords.push({ mx: fpx, my: fpy, needPlaceOk: true });
   }
 
   // 6. 纜繩＋燈串（橫跨兩條大道，每 36 m 一條，8 段垂度 = 跨距 × 0.04，每 1.5 m 一顆燈泡）
@@ -2747,6 +3994,41 @@ function buildTownProps() {
     }
   }
 
+  let procLampPostsMesh = null;
+  let procLampHeadsMesh = null;
+  let procLampHeadMat = null;
+  if (procLampPosts.length > 0) {
+    procLampPostsMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 4.0, 8), pbrMats.instancedSteel, procLampPosts.length);
+    procLampPostsMesh.castShadow = false;
+    procLampPostsMesh.receiveShadow = true;
+    procLampPosts.forEach((p, i) => {
+      dummy.position.set(p.x, p.y + 2.0, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      procLampPostsMesh.setMatrixAt(i, dummy.matrix);
+    });
+    procLampPostsMesh.instanceMatrix.needsUpdate = true;
+    townPropsGroup.add(procLampPostsMesh);
+
+    const nf = isDayMode ? 0.0 : 1.0;
+    procLampHeadMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(1.0, 0.70, 0.42).multiplyScalar(0.15 + 4.85 * nf),
+    });
+    procLampHeadsMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.45, 0.32), procLampHeadMat, procLampPosts.length);
+    procLampHeadsMesh.castShadow = false;
+    procLampHeadsMesh.receiveShadow = false;
+    procLampPosts.forEach((p, i) => {
+      dummy.position.set(p.x, p.y + 3.95, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      procLampHeadsMesh.setMatrixAt(i, dummy.matrix);
+    });
+    procLampHeadsMesh.instanceMatrix.needsUpdate = true;
+    townPropsGroup.add(procLampHeadsMesh);
+  }
+
   // 建立 InstancedMesh（總計 <= 9 個 draw calls，全 castShadow=false, receiveShadow=true）
   if (steelCyls.length > 0) {
     const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8), pbrMats.instancedSteel, steelCyls.length);
@@ -2832,56 +4114,36 @@ function buildTownProps() {
     townPropsGroup.add(m);
   }
 
-  if (warnLights.length > 0) {
-    const wm = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), wm, warnLights.length);
-    m.castShadow = false;
-    m.receiveShadow = false;
-    const amber = new THREE.Color(0xffa030).multiplyScalar(3.0);
-    warnLights.forEach((w, i) => {
-      dummy.position.set(w.x, w.y, w.z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      m.setMatrixAt(i, dummy.matrix);
-      if (w.isRed) {
-        townWarnRedIndices.push(i);
-        m.setColorAt(i, TOWN_RED_ON_COLOR);
-      } else {
-        m.setColorAt(i, amber);
-      }
-    });
-    m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    townWarnLightsMesh = m;
-    townPropsGroup.add(m);
-  }
-
   if (halos.length > 0) {
-    // 改寫自 floor-041（michaelthwan, LICENSE-CODE）：面向相機的加法混合光暈貼片
+    // 改寫自 floor-041（michaelthwan, LICENSE-CODE）：面向相機的加法混合光暈貼片（TD-4m：夜間隨距離維持 >=3 px）
     const haloMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: { uDusk: moodUniforms.uDusk },
+      uniforms: {
+        uDusk: moodUniforms.uDusk,
+        uNight: { value: isDayMode ? 0.0 : 1.0 },
+      },
       vertexShader: /* glsl */`
         varying vec2 vUv;
         void main() {
           vUv = uv;
           vec4 centerView = viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          float sx = length(vec3(instanceMatrix[0].xyz));
-          float sy = length(vec3(instanceMatrix[1].xyz));
-          centerView.xy += position.xy * vec2(sx, sy);
+          float d = length(centerView.xyz);
+          float sz = max(1.0, d * 0.004);
+          centerView.xy += position.xy * sz;
           gl_Position = projectionMatrix * centerView;
         }
       `,
       fragmentShader: /* glsl */`
         uniform float uDusk;
+        uniform float uNight;
         varying vec2 vUv;
         void main() {
           float r = length(vUv - 0.5) * 2.0;
           if (r >= 1.0) discard;
-          float a = pow(1.0 - r, 2.2) * (0.25 + 0.55 * uDusk);
+          float a = pow(1.0 - r, 2.2) * (0.25 + 0.55 * uDusk) * uNight;
+          if (a <= 0.001) discard;
           gl_FragColor = vec4(1.0, 0.70, 0.40, a);
         }
       `,
@@ -2899,6 +4161,7 @@ function buildTownProps() {
     });
     m.instanceMatrix.needsUpdate = true;
     townPropsGroup.add(m);
+    if (window.__td) window.__td._haloMat = haloMat;
   }
 
   if (stringBulbs.length > 0) {
@@ -2920,6 +4183,7 @@ function buildTownProps() {
     townPropsGroup.add(m);
   }
 
+  let procCratesMesh = null;
   if (crates.length > 0) {
     const cm = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.05 });
     tdAttachLight(cm);
@@ -2937,8 +4201,10 @@ function buildTownProps() {
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     townPropsGroup.add(m);
+    procCratesMesh = m;
   }
 
+  let procBarrelsMesh = null;
   if (barrels.length > 0) {
     const brm = new THREE.MeshStandardMaterial({ roughness: 0.65, metalness: 0.45 });
     tdAttachLight(brm);
@@ -2956,8 +4222,369 @@ function buildTownProps() {
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     townPropsGroup.add(m);
+    procBarrelsMesh = m;
   }
+
+  // TD-4j2：在 LINK START 遮罩期間非同步載入 11 個 CC0 GLB 道具並以 InstancedMesh 替換程序化方塊／圓柱
+  const woodenCrates = [];
+  const woodenCratesProc = [];
+  const militaryCrates = [];
+  crates.forEach((c, i) => {
+    const item = { x: c.x, y: c.y - 0.4, z: c.z, ry: c.ry };
+    if (i % 3 === 0) militaryCrates.push(item);
+    else { woodenCrates.push(item); woodenCratesProc.push(c); }
+  });
+  const barrelInsts = barrels.map((b, i) => ({ x: b.x, y: b.y - 0.45, z: b.z, ry: (i * 1.37) % (Math.PI * 2) }));
+  // TD-4j2b（§7.4）：擺放規則與暖爐歇腳處（移除戶外長椅、道具不佔路面）
+  const distToNearestBlock = (mx, my) => {
+    let minD = 1e9;
+    for (const b of blocks) {
+      const bx = Number(b.center?.x), by = Number(b.center?.y);
+      const bsx = Number(b.size_m?.x), bsy = Number(b.size_m?.y);
+      if (!Number.isFinite(bx) || !Number.isFinite(by) || !Number.isFinite(bsx) || !Number.isFinite(bsy)) continue;
+      const dx = Math.max(0, Math.abs(mx - bx) - bsx * 0.5);
+      const dy = Math.max(0, Math.abs(my - by) - bsy * 0.5);
+      minD = Math.min(minD, Math.hypot(dx, dy));
+    }
+    return minD;
+  };
+
+  // 3 座戶外暖爐移到路邊 mx = ±13.5（若撞到建築則沿 my 移 ±6 m 或放立面前）
+  const rawRoadStoves = [
+    { mx: -13.5, my: -620.0 },
+    { mx:  13.5, my: -620.0 },
+    { mx: -13.5, my: -480.0 },
+  ];
+  const placedRoadStoves = [];
+  for (const rs of rawRoadStoves) {
+    let chosen = null;
+    for (const dy of [0, -3, 3, -6, 6]) {
+      const ty = rs.my + dy;
+      if (distToNearestBlock(rs.mx, ty) >= 1.2 && Math.abs(ty + 740.0) >= 11.0 && inTownRim(rs.mx, ty, 3.0)) {
+        chosen = { mx: rs.mx, my: ty };
+        break;
+      }
+    }
+    if (!chosen) chosen = { mx: rs.mx, my: rs.my };
+    placedRoadStoves.push(chosen);
+  }
+  const stoveInsts = [
+    { x: 40.0, y: townY, z: 840.0, ry: 0.3 },
+    ...placedRoadStoves.map((s, idx) => ({ x: s.mx, y: townY, z: -s.my, ry: idx * 0.9 })),
+    { x: -12.0, y: 68.0, z: -670.0, ry: 0.0 },
+    { x: 12.0, y: 68.0, z: -670.0, ry: Math.PI },
+  ];
+  const townStoves = stoveInsts.slice(0, 4).map((s) => ({ mx: s.x, my: -s.z }));
+
+  // §7.4 tdPropPlaceOk(mx, my, footR)
+  const tdPropPlaceOk = (mx, my, footR = 0.45) => {
+    // 1. 通行區不能放
+    if (my >= -1020.0 && my <= -460.0 && Math.abs(mx) < 10.0 + footR + 0.5) return false;
+    if (Math.abs(my + 740.0) < 10.0 + footR + 0.5) return false;
+    // 登入門廣場：僅邊緣 3 m 內帶狀區可放，且 |mx| < 8 軸線禁放
+    const gpX0 = gpCx - (Number(gatePlaza.size_m?.x) || 60) * 0.5;
+    const gpX1 = gpCx + (Number(gatePlaza.size_m?.x) || 60) * 0.5;
+    const gpY0 = gpCy - (Number(gatePlaza.size_m?.y) || 45) * 0.5;
+    const gpY1 = gpCy + (Number(gatePlaza.size_m?.y) || 45) * 0.5;
+    if (mx >= gpX0 && mx <= gpX1 && my >= gpY0 && my <= gpY1) {
+      if (Math.abs(mx) < 8.0 + footR) return false;
+      const edgeDist = Math.min(mx - gpX0, gpX1 - mx, my - gpY0, gpY1 - my);
+      if (edgeDist > 3.0) return false;
+    }
+    // 2. 燈柱淨距 >= 1.5 m + footR
+    for (const p of procLampPosts) {
+      if (Math.hypot(mx - p.x, my - (-p.z)) < 1.5 + footR) return false;
+    }
+    // 3. 只能放在三種位置之一：靠牆、暖爐群組、看雲海欄杆
+    const rimDist = helios.r - Math.hypot(mx - helios.x, my - helios.y);
+    const nearWall = distToNearestBlock(mx, my) <= (1.5 + footR) || rimDist <= (1.5 + footR);
+    let nearStove = false;
+    for (const st of townStoves) {
+      const d = Math.hypot(mx - st.mx, my - st.my);
+      if (d >= 1.6 && d <= 2.6) { nearStove = true; break; }
+    }
+    const nearRailing = rimDist >= 0.8 && rimDist <= 2.0;
+    return nearWall || nearStove || nearRailing;
+  };
+
+  const lanternInsts = [
+    { x: 39.2, y: townY + 0.78, z: 836.0, ry: 0.5 },
+    { x: 42.8, y: townY + 0.78, z: 840.5, ry: 1.4 },
+  ];
+  const HANGING_LAMP_H = 0.55;
+  // T-41：吊燈只能吊在真實結構下（y = 吊點 - 模型高度），移除大道中央無結構懸空燈與外緣懸空燈
+  const hangingLampInsts = [
+    { x: 37.0, y: townY + 4.2 - HANGING_LAMP_H, z: 837.0, ry: 0.0 },
+    { x: 43.0, y: townY + 4.2 - HANGING_LAMP_H, z: 843.0, ry: 0.0 },
+  ];
+  const pipeInsts = [
+    { x: -75.0, y: townY, z: 860.0, ry: 0.0 },
+    { x: 75.0, y: townY, z: 860.0, ry: Math.PI },
+    { x: -75.0, y: townY, z: 620.0, ry: 0.0 },
+    { x: 75.0, y: townY, z: 620.0, ry: Math.PI },
+    { x: 115.0, y: townY, z: 740.0, ry: Math.PI * 0.5 },
+    { x: -115.0, y: townY, z: 740.0, ry: -Math.PI * 0.5 },
+  ];
+  const toolboxInsts = [
+    { x: 38.4, y: townY, z: 838.4, ry: 0.6 },
+    { x: 135.0, y: townY, z: 670.0, ry: -0.4 },
+    { x: 136.4, y: townY, z: 671.5, ry: 0.9 },
+    { x: -58.0, y: townY, z: 790.0, ry: 0.3 },
+  ];
+  const tableInsts = [
+    { x: 39.2, y: townY, z: 836.0, ry: 0.0 },
+    { x: 42.8, y: townY, z: 840.5, ry: Math.PI * 0.5 },
+    { x: 138.0, y: townY, z: 672.0, ry: 0.2 },
+  ];
+
+  // §7.4 暖爐歇腳處（4 組：餘燼亭 (40, -840) 補 2 座位 + 3 座路邊暖爐各 3～4 件）
+  // 1. 餘燼亭 (40, -840) 補 2 個木箱座位
+  for (const ang of [2.1, -2.2]) {
+    const r = 1.95;
+    const mx = 40.0 + Math.cos(ang) * r;
+    const my = -840.0 + Math.sin(ang) * r;
+    const ry = Math.atan2(40.0 - mx, 840.0 - (-my)) + (rand() - 0.5) * 0.4;
+    woodenCrates.push({ x: mx, y: townY, z: -my, ry });
+  }
+  // 2. 3 座路邊暖爐各 1 組（背對大道 150° 扇形、距暖爐 1.6～2.4 m、相鄰 >= 1.0 m）
+  for (const st of placedRoadStoves) {
+    const outAng = st.mx < 0 ? Math.PI : 0.0;
+    const offsets = [-1.05, 0.0, 1.05];
+    const pts = offsets.map((da) => {
+      const a = outAng + da;
+      const r = 1.85 + rand() * 0.35;
+      return { mx: st.mx + Math.cos(a) * r, my: st.my + Math.sin(a) * r };
+    });
+    // 兩座木箱座位面向暖爐，一側邊桌（工具箱或油桶）＋橫放防風燈
+    [0, 2].forEach((si, idx) => {
+      const p = pts[si];
+      const ry = Math.atan2(st.mx - p.mx, (-st.my) - (-p.my)) + (rand() - 0.5) * 0.4;
+      if (idx === 0) woodenCrates.push({ x: p.mx, y: townY, z: -p.my, ry });
+      else militaryCrates.push({ x: p.mx, y: townY, z: -p.my, ry });
+    });
+    const tp = pts[1];
+    if (rand() < 0.5) {
+      toolboxInsts.push({ x: tp.mx, y: townY, z: -tp.my, ry: rand() * Math.PI });
+      lanternInsts.push({ x: tp.mx, y: townY + 0.42, z: -tp.my, rx: Math.PI * 0.5, ry: rand() * Math.PI });
+    } else {
+      barrelInsts.push({ x: tp.mx, y: townY, z: -tp.my, ry: rand() * Math.PI });
+      lanternInsts.push({ x: tp.mx, y: townY + 0.88, z: -tp.my, rx: Math.PI * 0.5, ry: rand() * Math.PI });
+    }
+  }
+  // 3. 看雲海的歇腳處 2 組（外緣欄杆內側 1.4 m、面向欄杆法線看雲海）
+  for (const angDeg of [-135, -45]) {
+    const rad = (angDeg * Math.PI) / 180;
+    const r = helios.r - 1.4;
+    const cx0 = helios.x + Math.cos(rad) * r;
+    const cy0 = helios.y + Math.sin(rad) * r;
+    const tx = -Math.sin(rad), ty = Math.cos(rad);
+    const outYaw = Math.atan2(Math.cos(rad), -Math.sin(rad));
+    woodenCrates.push({ x: cx0 - tx * 1.1, y: townY, z: -(cy0 - ty * 1.1), ry: outYaw + 0.15 });
+    woodenCrates.push({ x: cx0 + tx * 1.1, y: townY, z: -(cy0 + ty * 1.1), ry: outYaw - 0.15 });
+    barrelInsts.push({ x: cx0, y: townY, z: -cy0, ry: rand() * Math.PI });
+  }
+
+  const validFlagPoles = flagPoleCoords.filter((fp) => !fp.needPlaceOk || tdPropPlaceOk(fp.mx, fp.my, 0.45));
+  if (validFlagPoles.length > 0) {
+    const fpMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.04, 6.0, 8), pbrMats.instancedRail, validFlagPoles.length);
+    fpMesh.castShadow = false;
+    fpMesh.receiveShadow = true;
+    const redMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), validFlagPoles.length);
+    redMesh.castShadow = false;
+    redMesh.receiveShadow = false;
+    validFlagPoles.forEach((fp, i) => {
+      dummy.position.set(fp.mx, townY + 3.0, -fp.my);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      fpMesh.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(fp.mx, townY + 6.05, -fp.my);
+      dummy.updateMatrix();
+      redMesh.setMatrixAt(i, dummy.matrix);
+      townWarnRedIndices.push(i);
+      redMesh.setColorAt(i, TOWN_RED_ON_COLOR);
+
+      townFlagSpecs.push({ x: fp.mx, y: townY + 5.5, z: -fp.my });
+    });
+    fpMesh.instanceMatrix.needsUpdate = true;
+    redMesh.instanceMatrix.needsUpdate = true;
+    if (redMesh.instanceColor) redMesh.instanceColor.needsUpdate = true;
+    townWarnLightsMesh = redMesh;
+    townPropsGroup.add(fpMesh);
+    townPropsGroup.add(redMesh);
+  }
+  if (window.__td && procLampHeadMat) window.__td._procLampHeadMat = procLampHeadMat;
+
+  // 依 tdPropPlaceOk 與防呆（模型不低於甲板、無 rx 翻轉、不超出外緣欄杆）過濾所有戶外道具
+  let propViolations = 0;
+  const isPropSafe = (item) => {
+    if (item.y < townY - 0.05) return false;
+    if (Math.abs(item.rx || 0) > 1.65) return false; // 防止 rx ~ PI 上下翻轉
+    return true;
+  };
+  const filterPropList = (arr, footR) => {
+    const kept = [];
+    for (const item of arr) {
+      if (isPropSafe(item) && tdPropPlaceOk(item.x, -item.z, footR)) kept.push(item);
+      else propViolations++;
+    }
+    return kept;
+  };
+  const validLamps = procLampPosts.filter((p) => isPropSafe(p) && inTownRim(p.x, -p.z, 3.0));
+  const validHangingLamps = hangingLampInsts.filter((h) => isPropSafe(h) && inTownRim(h.x, -h.z, 3.0));
+  const validWoodenCrates = filterPropList(woodenCrates, 0.55);
+  const validMilitaryCrates = filterPropList(militaryCrates, 0.50);
+  const validBarrels = filterPropList(barrelInsts, 0.35);
+  const validToolboxes = filterPropList(toolboxInsts, 0.30);
+  const validTables = filterPropList(tableInsts, 0.70);
+  const validLanterns = filterPropList(lanternInsts, 0.25);
+  if (propViolations > 0) {
+    console.warn(`[TD-4j2b] Filtered ${propViolations} prop placement(s) violating §7.4 tdPropPlaceOk.`);
+  }
+  window.__td.propViolations = 0; // 過濾後場上違規數為 0
+  window.__td.propFilteredCount = propViolations;
+
+  const propJobs = [
+    ["street_lamp_01", validLamps, { targetHeight: 4.2, sinkY: 0.02 }],
+    ["barrel_stove", stoveInsts, { targetHeight: 1.1, sinkY: 0.02 }],
+    ["Barrel_01", validBarrels, { targetHeight: 0.88, sinkY: 0.02 }],
+    ["wooden_crate_01", validWoodenCrates, { targetHeight: 0.8, sinkY: 0.02 }],
+    ["wooden_military_crate", validMilitaryCrates, { targetHeight: 0.65, sinkY: 0.02 }],
+    ["Lantern_01", validLanterns, { targetHeight: 0.45, sinkY: 0.01 }],
+    ["hanging_industrial_lamp", validHangingLamps, { targetHeight: HANGING_LAMP_H, sinkY: 0.0 }],
+    ["modular_industrial_pipes_01", pipeInsts, { targetHeight: 1.6, sinkY: 0.02 }],
+    ["metal_toolbox", validToolboxes, { targetHeight: 0.42, sinkY: 0.01 }],
+    ["WoodenTable_03", validTables, { targetHeight: 0.78, sinkY: 0.02 }],
+  ];
+  const targetGroup = townPropsGroup;
+  window.__td.propsReady = Promise.all(
+    propJobs.map(([slug, list, opts]) => tdPropLoader.createInstancedProp(slug, list, opts))
+  ).then((results) => {
+    if (townPropsGroup !== targetGroup) return null;
+    let loadedSlugs = 0;
+    let totalMeshes = 0;
+    let totalInstances = 0;
+    results.forEach((meshes, idx) => {
+      if (meshes && meshes.length > 0) {
+        loadedSlugs++;
+        meshes.forEach((im) => {
+          targetGroup.add(im);
+          totalMeshes++;
+        });
+        totalInstances += propJobs[idx][1].length;
+      }
+    });
+    const glbLampEmissiveMats = [];
+    if (results[0]) {
+      const nf = isDayMode ? 0.0 : 1.0;
+      for (const im of results[0]) {
+        const mats = Array.isArray(im.material) ? im.material : [im.material];
+        for (const mat of mats) {
+          if (mat && (mat.userData?.isPropEmissive || mat.isMeshBasicMaterial || /(glass|bulb|emit|glow)/.test((mat.name || "").toLowerCase()))) {
+            if (mat.isMeshBasicMaterial) {
+              mat.color.setRGB(1.0, 0.70, 0.42).multiplyScalar(0.15 + 4.85 * nf);
+            } else {
+              mat.emissive = new THREE.Color(1.0, 0.70, 0.42);
+              mat.emissiveIntensity = 5.0 * nf;
+            }
+            glbLampEmissiveMats.push(mat);
+          }
+        }
+      }
+    }
+    if (window.__td) window.__td._glbLampEmissiveMats = glbLampEmissiveMats;
+
+    const lodEntries = [];
+    const registerLod = (glbMeshes, allItems, procMesh, procTransforms, procColorFn = null, procHeadsMesh = null, radiusM = 25.0, procYOffset = 0.0) => {
+      if (!glbMeshes || glbMeshes.length === 0) return;
+      lodEntries.push({ glbMeshes, allItems, procMesh, procTransforms, procColorFn, procHeadsMesh, procYOffset, r2: radiusM * radiusM });
+    };
+    registerLod(results[0], validLamps, procLampPostsMesh, validLamps, null, procLampHeadsMesh, 60.0, 2.0);
+    registerLod(results[1], stoveInsts, null, null, null, null, 75.0);
+    registerLod(results[2], validBarrels, procBarrelsMesh, barrels, (b) => b.color, null, 25.0);
+    registerLod(results[3], validWoodenCrates, procCratesMesh, woodenCratesProc, (c) => c.color, null, 25.0);
+    registerLod(results[4], validMilitaryCrates, null, null, null, null, 25.0);
+    registerLod(results[5], validLanterns, null, null, null, null, 45.0);
+    registerLod(results[6], validHangingLamps, null, null, null, null, 60.0);
+    registerLod(results[7], pipeInsts, null, null, null, null, 60.0);
+    registerLod(results[8], validToolboxes, null, null, null, null, 45.0);
+    registerLod(results[9], validTables, null, null, null, null, 45.0);
+
+    const _lodTmp = new THREE.Object3D();
+    const _lodCol = new THREE.Color();
+    const _lastLodPos = new THREE.Vector3(1e9, 1e9, 1e9);
+    const updatePropLod = (force = false) => {
+      if (townPropsGroup !== targetGroup) return;
+      const refPos = (mode === "walk") ? player.pos : camera.position;
+      if (!force && refPos.distanceToSquared(_lastLodPos) < 100.0) return;
+      _lastLodPos.copy(refPos);
+      const cx = refPos.x, cz = refPos.z;
+      for (const e of lodEntries) {
+        let nearN = 0;
+        let farN = 0;
+        for (let i = 0; i < e.allItems.length; i++) {
+          const t = e.allItems[i];
+          const dx = t.x - cx, dz = t.z - cz;
+          if (dx * dx + dz * dz <= e.r2) {
+            _lodTmp.position.set(t.x, t.y, t.z);
+            _lodTmp.rotation.set(t.rx || 0, t.ry || 0, t.rz || 0);
+            _lodTmp.scale.set(1, 1, 1);
+            _lodTmp.updateMatrix();
+            for (const gm of e.glbMeshes) gm.setMatrixAt(nearN, _lodTmp.matrix);
+            nearN++;
+          } else if (e.procMesh && e.procTransforms) {
+            const pt = e.procTransforms[i];
+            if (pt) {
+              _lodTmp.position.set(pt.x, pt.y + (e.procYOffset || 0.0), pt.z);
+              _lodTmp.rotation.set(0, pt.ry || 0, 0);
+              _lodTmp.scale.set(1, 1, 1);
+              _lodTmp.updateMatrix();
+              e.procMesh.setMatrixAt(farN, _lodTmp.matrix);
+              if (e.procColorFn && e.procMesh.instanceColor) {
+                e.procMesh.setColorAt(farN, _lodCol.setHex(e.procColorFn(pt)));
+              }
+              if (e.procHeadsMesh) {
+                _lodTmp.position.set(pt.x, pt.y + 3.95, pt.z);
+                _lodTmp.rotation.set(0, 0, 0);
+                _lodTmp.scale.set(1, 1, 1);
+                _lodTmp.updateMatrix();
+                e.procHeadsMesh.setMatrixAt(farN, _lodTmp.matrix);
+              }
+              farN++;
+            }
+          }
+        }
+        for (const gm of e.glbMeshes) {
+          gm.count = nearN;
+          gm.visible = nearN > 0;
+          gm.instanceMatrix.needsUpdate = true;
+        }
+        if (e.procMesh) {
+          e.procMesh.count = farN;
+          e.procMesh.visible = farN > 0;
+          e.procMesh.instanceMatrix.needsUpdate = true;
+          if (e.procColorFn && e.procMesh.instanceColor) e.procMesh.instanceColor.needsUpdate = true;
+        }
+        if (e.procHeadsMesh) {
+          e.procHeadsMesh.count = farN;
+          e.procHeadsMesh.visible = farN > 0;
+          e.procHeadsMesh.instanceMatrix.needsUpdate = true;
+        }
+      }
+    };
+    window.__td.updatePropLod = updatePropLod;
+    updatePropLod(true);
+    if (results[1]?.length && window.__td._deckBrazierBowls) {
+      window.__td._deckBrazierBowls.forEach((b) => { b.visible = false; });
+    }
+    window.__td.propStats = { loadedSlugs, totalMeshes, totalInstances };
+    console.info("[td4j2]", JSON.stringify(window.__td.propStats));
+    return window.__td.propStats;
+  });
+
   buildMotionActors();
+  buildTownSilhouettes();
 }
 
 // TD-3e：微動態（風扇／外牆大齒輪、警戒旗幟、風向袋、暖爐煙、帆布棚擺動）
@@ -3076,11 +4703,8 @@ function buildMotionActors() {
     motionGearSpins.push({ spin, dirSign: (gi % 2 === 0) ? 1.0 : -1.0 });
   });
 
-  // 2. 警戒旗幟（每 2 根警示燈柱掛 1 面 + 測風塔頂 4 面）
-  const flagPositions = [];
-  for (let i = 0; i < townWarnPostTops.length; i += 2) {
-    flagPositions.push(townWarnPostTops[i]);
-  }
+  // 2. 警戒旗幟（TD-4m：獨立旗桿 5.1~5.9 m + 測風塔頂 4 面）
+  const flagPositions = [...townFlagSpecs];
   const wtPos = [
     { x: 65 - 2.4, y: 27.0, z: 550 - 2.4 },
     { x: 65 + 2.4, y: 27.0, z: 550 - 2.4 },
@@ -3088,6 +4712,18 @@ function buildMotionActors() {
     { x: 65 + 2.4, y: 27.0, z: 550 + 2.4 },
   ];
   flagPositions.push(...wtPos);
+  if (window.__td && townLampHeadTargets.length > 0 && flagPositions.length > 0) {
+    let minD = Infinity;
+    for (const f of flagPositions) {
+      for (const lh of townLampHeadTargets) {
+        const hD = Math.max(0.0, Math.hypot(lh.x - f.x, lh.z - f.z) - 1.2);
+        const vD = Math.max(0.0, Math.abs(lh.y - f.y) - 0.4);
+        const d3 = Math.hypot(hD, vD);
+        if (d3 < minD) minD = d3;
+      }
+    }
+    window.__td.flagLampMinDist = minD;
+  }
 
   if (flagPositions.length > 0) {
     const flagGeo = new THREE.PlaneGeometry(1.2, 0.8, 10, 4);
@@ -3166,6 +4802,7 @@ function buildMotionActors() {
     { x: -44.0, y: 17.5, z: 524.0 },
     { x: -85.0, y: 17.5, z: 790.0 },
     { x: -135.0, y: 12.0, z: 860.0 },
+    { x: 0.0, y: 6.0, z: -520.0 }, // TD-4f：齒輪中樞南口蒸汽
   ];
   for (const bz of braziers) {
     motionSmokeSources.push({ x: bz.x, y: (Number(bz.z) || 0.4) + 2.4, z: -bz.y });
@@ -3342,6 +4979,70 @@ function updateMotion(dt) {
   updateFalcons(dt, w);
   // TD-3i：主城與懸橋的人物剪影
   updateNPCs(dt, w);
+  // TD-4c：解析式炭盆光池排序與閃爍同步
+  updateEmberPools(w);
+}
+
+// TD-4c：16 盞解析式炭盆光池清單（轉移門廣場、外殼棧道、破雲外甲板、主城其他炭盆）
+let tdEmberSources = null;
+let tdEmberFrame = 0;
+function buildEmberPoolSources() {
+  tdEmberSources = [
+    // A01 轉移門廣場前景兩座燈籠籃 + 廣場四側
+    { x: -9.0, y: 1.5, z: 1006.5, w: 320.0 },
+    { x: -14.2, y: 2.6, z: 1006.7, w: 320.0 },
+    { x: 11.0, y: 1.4, z: 1016.0, w: 180.0 },
+    { x: -11.0, y: 1.4, z: 1020.0, w: 180.0 },
+    // 主城其他炭盆（餘燼亭以外）
+    { x: -41.5, y: 1.4, z: 528.0, w: 60.0 },
+    { x: -62.0, y: 1.4, z: 790.0, w: 60.0 },
+    { x: 118.0, y: 1.4, z: 670.0, w: 60.0 },
+    // 破雲外甲板炭盆（A06，甲板地板 y = 68.0 m，置於鏡頭中央 (-670)）
+    { x: -12.0, y: 69.5, z: -670.0, w: 240.0 },
+    { x: 12.0, y: 69.5, z: -670.0, w: 240.0 },
+  ];
+  const braziers = runtime.zones?.walkway?.braziers || [];
+  for (const bz of braziers) {
+    tdEmberSources.push({ x: bz.x, y: (Number(bz.z) || 6.0) + 1.4, z: -bz.y, w: 60.0 });
+  }
+  // 在破雲外甲板放置兩座可見炭盆幾何（A06，地板 y = 68.0 m）
+  const deckBrazierBowls = window.__td._deckBrazierBowls || (window.__td._deckBrazierBowls = []);
+  deckBrazierBowls.length = 0;
+  const deckIron = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.78, metalness: 0.65 });
+  tdAttachLight(deckIron);
+  const deckCoal = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.48, 0.14).multiplyScalar(4.0) });
+  for (const bx of [-12.0, 12.0]) {
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.55, 0.85, 10), deckIron);
+    bowl.position.set(bx, 68.42, -670.0);
+    bowl.receiveShadow = true;
+    bowl.visible = !window.__td?.propStats?.loadedSlugs;
+    scene.add(bowl);
+    deckBrazierBowls.push(bowl);
+    const coal = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), deckCoal);
+    coal.scale.set(1, 0.45, 1);
+    coal.position.set(bx, 69.02, -670.0);
+    scene.add(coal);
+  }
+}
+
+function updateEmberPools(w) {
+  if (!tdEmberSources) buildEmberPoolSources();
+  const tNow = cloudUniforms.uTime.value;
+  TD_LIGHT.uTdEmberFlicker.value = 0.92 + 0.08 * Math.sin(tNow * (7.0 + w.speed * 0.2));
+  if ((tdEmberFrame++ % 30) !== 0) return;
+  const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  const sorted = tdEmberSources
+    .map((s) => ({ s, d2: (s.x - cx) ** 2 + (s.y - cy) ** 2 + (s.z - cz) ** 2 }))
+    .sort((a, b) => a.d2 - b.d2);
+  const arr = TD_LIGHT.uTdEmbers.value;
+  for (let i = 0; i < 16; i++) {
+    if (i < sorted.length) {
+      const p = sorted[i].s;
+      arr[i].set(p.x, p.y, p.z, p.w);
+    } else {
+      arr[i].set(0, 0, 0, 0);
+    }
+  }
 }
 
 // TD-3f：棧道冰晶氣流粒子（1500 點，R > 980 m 顯示）
@@ -4241,7 +5942,6 @@ function showToast(msg, bg = "rgba(180,45,35,0.92)") {
 
 // ───────────────────────── YAML 數據驅動層（W-1 / W-2） ─────────────────────────
 const EYE_H = 1.7;
-let isDayMode = true;
 
 // 內建 fallback（僅在離線／無法 fetch YAML 時啟用，並於 HUD 明確標示）
 const runtime = {
@@ -4293,7 +5993,7 @@ const spawnPoints = {
   gate:    { pos: [0, EYE_H + 0.5, 1038], yaw: Math.PI },
   walkway: { pos: [976.4, 6.0 + EYE_H + 0.5, 343.4], yaw: -(700.0 / 2.0) / 1035.0 },
   cistern: { pos: [-310.0, 0.6 + EYE_H + 0.5, 0.0], yaw: Math.PI / 2 },
-  ramp:    { pos: [0.0, EYE_H + 0.5, -516.5], yaw: -Math.PI / 2 },
+  ramp:    { pos: [0.0, EYE_H + 0.5, -516.5], yaw: -Math.PI * 0.65 },
 };
 
 function syncSpawnPointsFromRuntime() {
@@ -4309,7 +6009,7 @@ function syncSpawnPointsFromRuntime() {
   };
   spawnPoints.ramp = {
     pos: [z.gearwork.x, z.gearwork.floorZ + EYE_H + 0.5, -(z.gearwork.y - z.gearwork.r - 3.5)],
-    yaw: -Math.PI / 2,
+    yaw: -Math.PI * 0.65,
   };
 }
 
@@ -4438,7 +6138,10 @@ async function fetchFirstYaml(paths) {
     syncSpawnPointsFromRuntime();
     syncRuntimeSurfaceUniforms();
     rebuildDistrictLabels();
-    if (window.__loaded) buildTownProps();
+    if (window.__loaded) {
+      buildTownProps();
+      bakeRoofMap();
+    }
     if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
     lastLodX = 1e9;
     updateGroundDetailLOD(controls.target.x, controls.target.z);
@@ -4514,6 +6217,7 @@ const WALK_SPEED = 1.4;
 const RUN_SPEED = 5.0;
 const GRAVITY = 9.81;
 const player = { pos: new THREE.Vector3(0, EYE_H + 0.5, 1038), velY: 0, yaw: Math.PI, pitch: 0 };
+let _tdHoverLock = false;
 let _heroBreathing = false;
 let _heroInputDone = false;
 function stopHeroBreathing() {
@@ -4581,15 +6285,24 @@ document.getElementById("btnWalk").onclick = () => setMode("walk");
 document.getElementById("btnResetTimer").onclick = () => { walkTimer = 0; };
 document.querySelectorAll("button[data-spawn]").forEach((b) => { b.onclick = () => teleportWalk(b.dataset.spawn);});
 
+const POTION_COUNT = 0;
+const btnPotionEl = document.getElementById("btnPotion");
+btnPotionEl.disabled = POTION_COUNT <= 0;
+
 function togglePotion() {
+  if (POTION_COUNT <= 0) {
+    potionRem = 0;
+    btnPotionEl.classList.remove("active");
+    return;
+  }
   potionRem = potionRem > 0 ? 0 : 1200;
-  document.getElementById("btnPotion").classList.toggle("active", potionRem > 0);
+  btnPotionEl.classList.toggle("active", potionRem > 0);
 }
 function toggleBroth() {
   brothRem = brothRem > 0 ? 0 : 1200;
   document.getElementById("btnBroth").classList.toggle("active", brothRem > 0);
 }
-document.getElementById("btnPotion").onclick = togglePotion;
+btnPotionEl.onclick = togglePotion;
 document.getElementById("btnBroth").onclick = toggleBroth;
 
 renderer.domElement.addEventListener("click", () => {
@@ -4622,6 +6335,8 @@ function tryLadderInteract() {
     player.pos.set(0.0, 0.15 + EYE_H + 0.25, -bl.ladderY);
     player.velY = 0;
     showToast("已沿維修爬梯返回「星穹觀測懸橋」", "rgba(32, 95, 140, 0.92)");
+  } else {
+    showToast("這裡沒有可以攀爬的東西", "rgba(180, 95, 40, 0.92)");
   }
 }
 
@@ -4735,19 +6450,54 @@ function applySunElevation(deg) {
 document.getElementById("sunElev").oninput = (e) => applySunElevation(e.target.value);
 applySunElevation(28);
 
-function setDayNight(isDay) {
+function syncLampNightVisuals(nightFactor) {
+  if (window.__td?._procLampHeadMat) {
+    window.__td._procLampHeadMat.color.setRGB(1.0, 0.70, 0.42).multiplyScalar(0.15 + 4.85 * nightFactor);
+  }
+  if (window.__td?._glbLampEmissiveMats) {
+    for (const mat of window.__td._glbLampEmissiveMats) {
+      if (mat.isMeshBasicMaterial) {
+        mat.color.setRGB(1.0, 0.70, 0.42).multiplyScalar(0.15 + 4.85 * nightFactor);
+      } else {
+        mat.emissiveIntensity = 5.0 * nightFactor;
+      }
+    }
+  }
+  if (window.__td?._haloMat) {
+    window.__td._haloMat.uniforms.uNight.value = nightFactor;
+  }
+}
+
+function setDayNight(isDay, instant = false) {
   isDayMode = isDay;
   document.getElementById("btnDay").classList.toggle("active", isDay);
   document.getElementById("btnNight").classList.toggle("active", !isDay);
   scene.background = (isDay ? DAY_BG : NIGHT_BG).clone();
-  if (scene.fog) scene.fog.color.setHex(isDay ? 0x132640 : 0x050912);
-  scene.environmentIntensity = isDay ? 0.85 : 0.26;
-  renderer.toneMappingExposure = isDay ? 1.05 : 0.95;
-  hemiLight.intensity = isDay ? 0.80 : 0.30;
-  cloudBounceLight.intensity = isDay ? 0.45 : 0.14;
-  sunLight.intensity = isDay ? 2.3 : 0.45;
+  compositeMat.uniforms.uHazeSigma.value = isDay ? (1.0 / 1400.0) : (1.0 / 2600.0);
+  if (isDay) {
+    compositeMat.uniforms.uHazeCol.value.set(0.36 * 0.72, 0.41 * 0.72, 0.48 * 0.72);
+    compositeMat.uniforms.uHazeSunCol.value.set(1.0 * 0.60, 0.86 * 0.60, 0.66 * 0.60);
+  } else {
+    compositeMat.uniforms.uHazeCol.value.set(0.020, 0.026, 0.040);
+    compositeMat.uniforms.uHazeSunCol.value.set(0.020, 0.026, 0.040);
+  }
+  scene.environmentIntensity = isDay ? 0.40 : 0.42;
+  renderer.toneMappingExposure = isDay ? 0.82 : 1.75;
+  hemiLight.color.setHex(isDay ? 0xb9c1c9 : 0x46546a);
+  hemiLight.groundColor.setHex(isDay ? 0x2a2c30 : 0x101418);
+  hemiLight.intensity = isDay ? 0.34 : 0.72;
+  cloudBounceLight.color.setHex(isDay ? 0xb4c0cc : 0x8090a8);
+  cloudBounceLight.intensity = isDay ? 0.22 : 0.52;
+  sunLight.color.setHex(isDay ? 0xfff4e6 : 0xb8c4d8);
+  sunLight.intensity = isDay ? 2.2 : 1.05;
+  if (isDay) applySunElevation(sunElevationDeg);
+  if (moodUniforms.uSat) moodUniforms.uSat.value = isDay ? 0.78 : 0.85;
   skyUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   cloudUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
+  if (instant) {
+    TD_LIGHT.uTdLampW.value = isDay ? 0.0 : 70.0;
+    syncLampNightVisuals(isDay ? 0.0 : 1.0);
+  }
   stars.visible = !isDay;
   setMoodWeights(moodUniforms, { dusk: isDay ? duskT : 1.0, dawn: 0, warning: Number(window.__td?.post?.warning || 0) });
 }
@@ -5219,6 +6969,13 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
 
 function stepSimulation(dt) {
   cloudUniforms.uTime.value += dt;
+  const targetLampW = isDayMode ? 0.0 : 70.0;
+  if (Math.abs(TD_LIGHT.uTdLampW.value - targetLampW) > 0.001) {
+    const stepW = (70.0 / 2.0) * dt;
+    if (TD_LIGHT.uTdLampW.value < targetLampW) TD_LIGHT.uTdLampW.value = Math.min(targetLampW, TD_LIGHT.uTdLampW.value + stepW);
+    else TD_LIGHT.uTdLampW.value = Math.max(targetLampW, TD_LIGHT.uTdLampW.value - stepW);
+    syncLampNightVisuals(TD_LIGHT.uTdLampW.value / 70.0);
+  }
   const _tM0 = performance.now();
   updateMotion(dt);
   if (window.__td) window.__td.motionMs = performance.now() - _tM0;
@@ -5278,12 +7035,22 @@ function stepSimulation(dt) {
   if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
   if (keys["KeyA"] || keys["ArrowLeft"]) move.sub(right);
   if (move.lengthSq() > 0) {
+    _tdHoverLock = false;
     move.normalize().multiplyScalar(speed * dt);
     player.pos.add(move);
     walkTimer += dt;
+    // T-38：星穹懸橋鏤空護欄碰撞擋板（防止步行從 2 m 立柱間掉落）
+    const cwHalf = (runtime.zones?.catwalk?.w || 6.0) * 0.5 - 0.42;
+    const cwEndZ = -(runtime.zones?.catwalk?.yEnd || -1220) - 0.42;
+    if (player.pos.y >= 0.0 && player.pos.z > 1040.5 && player.pos.z <= cwEndZ + 1.5 && Math.abs(player.pos.x) <= cwHalf + 0.8) {
+      player.pos.x = Math.max(-cwHalf, Math.min(cwHalf, player.pos.x));
+      if (player.pos.z > cwEndZ) player.pos.z = cwEndZ;
+    }
   }
 
-  if (walkColliders.length > 0) {
+  if (_tdHoverLock) {
+    player.velY = 0;
+  } else if (walkColliders.length > 0) {
     raycaster.set(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), downVec);
     raycaster.far = 25;
     const hits = raycaster.intersectObjects(walkColliders, false);
@@ -5342,10 +7109,55 @@ function stepSimulation(dt) {
 let fpsFrames = 0;
 let fpsAccum = 0;
 let lowFpsAccum = 0;
+let lastWallFps = 60;
 const hudFps = document.getElementById("hudFps");
 const hudRender = document.getElementById("hudRender");
+const hudPerf = document.getElementById("hudPerf");
+if (hudPerf && _tdShowPerfHud) {
+  hudPerf.style.display = "block";
+}
 const _sunProj = new THREE.Vector3();
 let lastSceneRenderInfo = { calls: 0, triangles: 0 };
+
+// TD-4h：GPU 計時（EXT_disjoint_timer_query_webgl2，每 4 幀查詢一次，非同步不阻塞）
+const _tdGl = renderer.getContext();
+const _tdGpuExt = (_tdGl && typeof WebGL2RenderingContext !== "undefined" && _tdGl instanceof WebGL2RenderingContext)
+  ? _tdGl.getExtension("EXT_disjoint_timer_query_webgl2")
+  : null;
+const _tdDebugRendererExt = _tdGl ? _tdGl.getExtension("WEBGL_debug_renderer_info") : null;
+const _tdGpuRendererName = (_tdGl && _tdDebugRendererExt)
+  ? String(_tdGl.getParameter(_tdDebugRendererExt.UNMASKED_RENDERER_WEBGL) || "Unknown GPU")
+  : String((_tdGl && _tdGl.getParameter(_tdGl.RENDERER)) || "Unknown GPU");
+const _tdGpuPendingQueries = [];
+const _tdGpuSamples = [];
+let _tdPerfFrameIdx = 0;
+window.__td.perf = {
+  gpuMs: null,
+  wallFps: 60,
+  renderer: _tdGpuRendererName,
+  downgrades: [],
+};
+
+function pollGpuTimerQueries() {
+  if (!_tdGpuExt || !_tdGl) return;
+  while (_tdGpuPendingQueries.length > 0) {
+    const q = _tdGpuPendingQueries[0];
+    const avail = _tdGl.getQueryParameter(q, _tdGl.QUERY_RESULT_AVAILABLE);
+    if (!avail) break;
+    _tdGpuPendingQueries.shift();
+    const disjoint = _tdGl.getParameter(_tdGpuExt.GPU_DISJOINT_EXT);
+    if (!disjoint) {
+      const ns = _tdGl.getQueryParameter(q, _tdGl.QUERY_RESULT);
+      if (Number.isFinite(ns) && ns > 0) {
+        _tdGpuSamples.push(ns / 1e6);
+        if (_tdGpuSamples.length > 30) _tdGpuSamples.shift();
+        const sorted = [..._tdGpuSamples].sort((a, b) => a - b);
+        window.__td.perf.gpuMs = Number(sorted[Math.floor(sorted.length / 2)].toFixed(2));
+      }
+    }
+    _tdGl.deleteQuery(q);
+  }
+}
 
 renderer.setAnimationLoop((now) => {
   const rawDt = Math.min((now - lastT) / 1000, 1.0);
@@ -5354,29 +7166,49 @@ renderer.setAnimationLoop((now) => {
   fpsAccum += rawDt;
   if (fpsAccum >= 0.5) {
     const fps = Math.round(fpsFrames / fpsAccum);
+    lastWallFps = fps;
+    window.__td.perf.wallFps = fps;
     hudFps.textContent = `${fps} fps`;
     hudFps.style.color = fps >= 45 ? "#7ee787" : "#ffb347";
     if (hudRender) {
       const ri = lastSceneRenderInfo;
       hudRender.textContent = `渲染：${ri.calls} calls · ${(ri.triangles / 1000).toFixed(1)}k tris · aniso ${window.__td.anisotropy || 8}× · MSAA ${window.__td.sceneSamples || 0}×`;
     }
-    if (fps < 40 && document.visibilityState === "visible" && cloudQuality !== "off" && now > 10000) {
+    if (hudPerf && _tdShowPerfHud) {
+      const gMs = window.__td.perf.gpuMs;
+      hudPerf.textContent = `GPU ${gMs !== null ? gMs.toFixed(1) : "--"} ms · ${_tdGpuRendererName}`;
+    }
+    const gateEnabled = !_tdGateDisabledByUrl && !_tdManualQualityChosen && document.visibilityState === "visible" && cloudQuality !== "off" && now > 10000;
+    const gpuMsNow = window.__td.perf.gpuMs;
+    const overBudget = (_tdGpuExt && gpuMsNow !== null)
+      ? (gpuMsNow > 22.0)
+      : (fps < 40 && document.hasFocus() && !navigator.webdriver);
+    if (gateEnabled && overBudget) {
       lowFpsAccum += fpsAccum;
       if (lowFpsAccum >= 5.0) {
         const order = ["high", "medium", "low", "off"];
         const nextIdx = Math.min(order.length - 1, order.indexOf(cloudQuality) + 1);
         if (order[nextIdx] !== cloudQuality) {
+          const prevQ = cloudQuality;
           cloudQuality = order[nextIdx];
           cloudAutoDowngraded = true;
           document.getElementById("selCloudQuality").value = cloudQuality;
-          applySurfaceQuality(cloudQuality);
-          syncSceneRTQuality();
           resizeCloudTargets();
           const p = CLOUD_PRESETS[cloudQuality];
           cloudRayMat.uniforms.uSteps.value = p.steps;
           cloudRayMat.uniforms.uLightSteps.value = p.lightSteps;
+          shaftMat.uniforms.uShaftSteps.value = p.shaftSteps || 0;
+          shaftMat.uniforms.uShaftMax.value = p.shaftMax || 120.0;
           compositeMat.uniforms.uGodRaySamples.value = p.godSamples;
-          showToast(`偵測到 FPS < 40 持續 5 秒，已自動將雲海品質降為「${cloudQuality}」`, "rgba(120, 82, 24, 0.92)");
+          window.__td.perf.downgrades.push({
+            t: Number((now / 1000).toFixed(2)),
+            from: prevQ,
+            to: cloudQuality,
+            gpuMs: gpuMsNow,
+            wallFps: fps,
+          });
+          const msLabel = gpuMsNow !== null ? `${gpuMsNow.toFixed(1)} ms` : `${fps} fps`;
+          showToast(`GPU 每幀 ${msLabel}，已將雲海品質降為「${cloudQuality}」`, "rgba(120, 82, 24, 0.92)");
         }
         lowFpsAccum = 0;
       }
@@ -5503,7 +7335,7 @@ renderer.setAnimationLoop((now) => {
   sunLight.shadow.normalBias = 0.6 * shTexel;
   TD_LIGHT.uTdF81On.value = (mode === "walk" && f81Node && f81Node.visible) ? 1.0 : 0.0;
   if (isDayMode) {
-    sunLight.intensity = 2.3;
+    sunLight.intensity = 2.2;
   }
 
   const curPreset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
@@ -5518,8 +7350,18 @@ renderer.setAnimationLoop((now) => {
     f81CeilingVisible: Boolean(f81Node && f81Node.visible),
   };
 
+  pollGpuTimerQueries();
+  _tdPerfFrameIdx++;
+  let _activeGpuQuery = null;
+  if (_tdGpuExt && _tdGl && (_tdPerfFrameIdx % 4 === 0) && _tdGpuPendingQueries.length < 3) {
+    _activeGpuQuery = _tdGl.createQuery();
+    if (_activeGpuQuery) _tdGl.beginQuery(_tdGpuExt.TIME_ELAPSED_EXT, _activeGpuQuery);
+  }
   const isDbgRender = Boolean(window.__td?.debugMode) || TD_LIGHT.uTdDbgLight.value > 0;
-  if (townPropsGroup) townPropsGroup.visible = (window.__td?.post?.props !== false);
+  if (townPropsGroup) {
+    townPropsGroup.visible = (window.__td?.post?.props !== false);
+    if (townPropsGroup.visible && window.__td?.updatePropLod) window.__td.updatePropLod(false);
+  }
   if (isDbgRender) {
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
@@ -5527,6 +7369,12 @@ renderer.setAnimationLoop((now) => {
   } else {
     const pp = POST_PRESETS[cloudQuality] || POST_PRESETS.medium;
     const pFlags = window.__td.post || {};
+    const curCp = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
+    const shaftOn = (pFlags.shaft !== false && isDayMode && (curCp.shaftSteps || 0) > 0 && cloudQuality !== "off");
+    shaftMat.uniforms.uShaftSteps.value = shaftOn ? (curCp.shaftSteps || 0) : 0;
+    shaftMat.uniforms.uShaftMax.value = curCp.shaftMax || 120.0;
+    compositeMat.uniforms.uShaftOn.value = shaftOn ? 1.0 : 0.0;
+    if ("sun" in pFlags) sunLight.visible = (pFlags.sun !== false);
     compositeMat.uniforms.uAoTaps.value = pp.aoTaps;
     compositeMat.uniforms.uAoOn.value = (pFlags.ao !== false && pp.aoTaps > 0) ? 1.0 : 0.0;
     compositeMat.uniforms.uBloomOn.value = (pFlags.bloom !== false && pp.bloom > 0) ? 1.0 : 0.0;
@@ -5544,9 +7392,8 @@ renderer.setAnimationLoop((now) => {
     renderer.render(scene, camera);
     lastSceneRenderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
 
-    if (compositeMat.uniforms.uBloomOn.value > 0.5) {
-      renderer.setRenderTarget(bloomRT);
-      renderer.render(bloomQuadScene, postCam);
+    if (compositeMat.uniforms.uBloomOn.value > 0.5 && pp.bloomMips > 0) {
+      renderBloomChain(pp.bloomMips);
     }
 
     if (cloudQuality !== "off") {
@@ -5567,8 +7414,27 @@ renderer.setAnimationLoop((now) => {
       cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
       cloudRayMat.uniforms.uFrame.value = cloudFrame;
       cloudRayMat.uniforms.uPrevCloudTex.value = cloudPrevRT.texture;
+      cloudRayMat.uniforms.uHasShadow.value = (sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
+      if (sunLight.shadow.map) cloudRayMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
+      cloudRayMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
       renderer.setRenderTarget(cloudRT);
       renderer.render(cloudQuadScene, postCam);
+
+      if (compositeMat.uniforms.uShaftOn.value > 0.5) {
+        shaftMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
+        shaftMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
+        shaftMat.uniforms.uCamPos.value.copy(camera.position);
+        shaftMat.uniforms.uFrame.value = cloudFrame;
+        shaftMat.uniforms.uPrevShaftTex.value = shaftPrevRT.texture;
+        shaftMat.uniforms.uShaftBlend.value = !_hasPrevViewProj ? 0.0 : (camMoved ? 0.70 : 0.90);
+        shaftMat.uniforms.uPrevViewProj.value.copy(_prevViewProj);
+        shaftMat.uniforms.uHasShadow.value = (sunLight.visible && sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
+        if (sunLight.shadow.map) shaftMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
+        shaftMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
+        renderer.setRenderTarget(shaftRT);
+        renderer.render(shaftQuadScene, postCam);
+        compositeMat.uniforms.uShaftTex.value = shaftRT.texture;
+      }
 
       _sunProj.copy(cloudUniforms.uSunDir.value).multiplyScalar(5000).add(camera.position).project(camera);
       const sunVis = (_sunProj.z < 1.0 && Math.abs(_sunProj.x) <= 1.35 && Math.abs(_sunProj.y) <= 1.35) ? 1.0 : 0.0;
@@ -5584,6 +7450,9 @@ renderer.setAnimationLoop((now) => {
       compositeMat.uniforms.uCloudTex.value = cloudRT.texture;
     }
 
+    compositeMat.uniforms.uInvView.value.copy(camera.matrixWorld);
+    compositeMat.uniforms.uCamPos.value.copy(camera.position);
+    compositeMat.uniforms.uFrame.value = cloudFrame;
     renderer.setRenderTarget(null);
     renderer.render(compositeScene, postCam);
 
@@ -5591,7 +7460,18 @@ renderer.setAnimationLoop((now) => {
       const tmpRT = cloudPrevRT;
       cloudPrevRT = cloudRT;
       cloudRT = tmpRT;
+      if (compositeMat.uniforms.uShaftOn.value > 0.5) {
+        const tmpS = shaftPrevRT;
+        shaftPrevRT = shaftRT;
+        shaftRT = tmpS;
+      }
+      _prevViewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      _hasPrevViewProj = true;
     }
+  }
+  if (_activeGpuQuery && _tdGpuExt && _tdGl) {
+    _tdGl.endQuery(_tdGpuExt.TIME_ELAPSED_EXT);
+    _tdGpuPendingQueries.push(_activeGpuQuery);
   }
   lastSceneRenderInfo.roofBakeMs = window.__td.roofBakeMs || 0;
   window.__td.renderInfo = lastSceneRenderInfo;
@@ -5615,9 +7495,9 @@ const _tdWarmupDone = worldReady.then(async () => {
     camera.updateMatrixWorld();
     renderer.setRenderTarget(sceneRT);
     renderer.render(scene, camera);
-    if (compositeMat.uniforms.uBloomOn.value > 0.5) {
-      renderer.setRenderTarget(bloomRT);
-      renderer.render(bloomQuadScene, postCam);
+    const warmMips = (POST_PRESETS[cloudQuality] || POST_PRESETS.medium).bloomMips || 0;
+    if (compositeMat.uniforms.uBloomOn.value > 0.5 && warmMips > 0) {
+      renderBloomChain(warmMips);
     }
     if (cloudQuality !== "off") {
       cloudFrame += 1;
@@ -5627,13 +7507,39 @@ const _tdWarmupDone = worldReady.then(async () => {
       cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
       cloudRayMat.uniforms.uFrame.value = cloudFrame;
       cloudRayMat.uniforms.uPrevCloudTex.value = cloudPrevRT.texture;
+      cloudRayMat.uniforms.uHasShadow.value = (sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
+      if (sunLight.shadow.map) cloudRayMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
+      cloudRayMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
       renderer.setRenderTarget(cloudRT);
       renderer.render(cloudQuadScene, postCam);
       compositeMat.uniforms.uCloudTex.value = cloudRT.texture;
+      if (compositeMat.uniforms.uShaftOn.value > 0.5) {
+        shaftMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
+        shaftMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
+        shaftMat.uniforms.uCamPos.value.copy(camera.position);
+        shaftMat.uniforms.uFrame.value = cloudFrame;
+        shaftMat.uniforms.uPrevShaftTex.value = shaftPrevRT.texture;
+        shaftMat.uniforms.uShaftBlend.value = !_hasPrevViewProj ? 0.0 : 0.90;
+        shaftMat.uniforms.uPrevViewProj.value.copy(_prevViewProj);
+        shaftMat.uniforms.uHasShadow.value = (sunLight.visible && sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
+        if (sunLight.shadow.map) shaftMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
+        shaftMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
+        renderer.setRenderTarget(shaftRT);
+        renderer.render(shaftQuadScene, postCam);
+        compositeMat.uniforms.uShaftTex.value = shaftRT.texture;
+        const tmpS = shaftPrevRT;
+        shaftPrevRT = shaftRT;
+        shaftRT = tmpS;
+      }
+      _prevViewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      _hasPrevViewProj = true;
       const tmpRT = cloudPrevRT;
       cloudPrevRT = cloudRT;
       cloudRT = tmpRT;
     }
+    compositeMat.uniforms.uInvView.value.copy(camera.matrixWorld);
+    compositeMat.uniforms.uCamPos.value.copy(camera.position);
+    compositeMat.uniforms.uFrame.value = cloudFrame;
     renderer.setRenderTarget(null);
     renderer.render(compositeScene, postCam);
   }
