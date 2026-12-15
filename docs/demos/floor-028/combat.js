@@ -126,6 +126,7 @@ export function createCombatFx(scene, camera) {
       const el = document.createElement('div');
       el.className = 'whp' + (w.leader ? ' leader' : '');
       el.innerHTML = `<span>${w.name}<i>Lv.${w.level}</i></span><div><b></b></div>`;
+      el.style.display = 'none';                         // 先藏起來，等第一次算出螢幕座標才顯示（避免卡在左上角）
       layer.appendChild(el);
       b = { el, fill: el.querySelector('b'), shown: false, last: -1 };
       bars.set(w, b);

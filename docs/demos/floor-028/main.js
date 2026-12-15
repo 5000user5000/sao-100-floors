@@ -10,6 +10,8 @@ import {
   buildStormSchedule, stormPhaseAt, windAt, windForSlot, isUpwind, bleedScent
 } from './scent-rules.js';
 import { createNpcs } from './npcs.js';
+import { createBossFight, BOSS_FLAGS } from './boss.js';
+import { HALL, ENTRY, hallCollide } from './boss-hall.js';
 import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown } from './world.js';
 import { createPacks } from './wolves.js';
 import { createCombatFx } from './combat.js';
@@ -99,7 +101,7 @@ const view = { mode: 'walk', fx: 0, fz: 0, yaw: 0.6, pitch: 0.95, dist: 120, spo
 
 // ---------------- 玩家（共用 player_swordsman.glb ＋ 11 骨程序化綁骨） ----------------
 const player = {
-  x: CAMP[0] + 1, z: CAMP[1] - 3, heading: Math.PI, speed: 0, walkPhase: 0, turnBank: 0,
+  x: CAMP[0] + 1, z: CAMP[1] - 3, heading: Math.PI, speed: 0, walkPhase: 0, turnBank: 0, kbx: 0, kbz: 0,
   group: new THREE.Group(), rig: null, stun: 0, active: false, sword: null
 };
 function setSwordInHand(on) {
@@ -216,7 +218,7 @@ canvas.addEventListener('pointerup', (e) => {
 canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', (e) => {
   if (view.mode === 'bird') view.dist = Math.max(35, Math.min(240, view.dist + e.deltaY * 0.12));
-  else cam.dist = Math.max(3.5, Math.min(16, cam.dist + e.deltaY * 0.01));
+  else cam.dist = Math.max(3.5, Math.min(hallMode ? 20 : 16, cam.dist + e.deltaY * 0.01));
   e.preventDefault();
 }, { passive: false });
 
@@ -320,6 +322,36 @@ function uiSound(action) {
   (cfg || []).forEach(([f, d, dl = 0]) => tone({ freq: f, dur: d, gain: 0.07, delay: dl }));
 }
 
+/** 一段濾波噪音（鐵鍊、風、撞擊用）。 */
+function noiseBurst({ type = 'bandpass', freq = 1000, q = 1, dur = 0.3, gain = 0.2, delay = 0, to = null }) {
+  if (!audio.ctx || audio.muted) return;
+  const ctx = audio.ctx, t0 = ctx.currentTime + delay;
+  const src = ctx.createBufferSource(); src.buffer = audio.noise;
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t0); f.Q.value = q;
+  if (to) f.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + Math.min(0.03, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f).connect(g).connect(audio.master); src.start(t0, Math.random()); src.stop(t0 + dur + 0.05);
+}
+// Boss 戰聲音（程序合成）：狼王嚎叫、低吼、鏈甲／鐵鍊震響、撞擊、鐵柵落下、迴旋風聲
+const sfx = {
+  howl(dur = 2, pitch = 1, gain = 0.1, delay = 0) {
+    const b = 260 * pitch;
+    tone({ freq: b, type: 'sawtooth', dur, gain, delay, filter: 1500, glide: [[b * 1.5, dur * 0.25], [b * 1.42, dur * 0.65], [b * 0.92, dur * 0.97]] });
+    tone({ freq: b * 2, type: 'sine', dur: dur * 0.9, gain: gain * 0.35, delay: delay + 0.04, filter: 2400, glide: [[b * 3.05, dur * 0.25], [b * 2.85, dur * 0.65], [b * 1.9, dur * 0.9]] });
+    tone({ freq: b * 0.5, type: 'triangle', dur, gain: gain * 0.5, delay, filter: 500, glide: [[b * 0.75, dur * 0.3], [b * 0.46, dur * 0.97]] });
+  },
+  growl(dur = 1) {
+    tone({ freq: 52, type: 'sawtooth', dur, gain: 0.16, filter: 260, glide: [[60, dur * 0.5], [48, dur]] });
+    for (let k = 0; k < dur * 14; k++) noiseBurst({ type: 'lowpass', freq: 300, dur: 0.09, gain: 0.07, delay: k / 14 });
+  },
+  snarl(dur = 0.8) { tone({ freq: 120, type: 'sawtooth', dur, gain: 0.12, filter: 700, glide: [[220, dur * 0.9]] }); noiseBurst({ type: 'bandpass', freq: 600, q: 2, dur, gain: 0.08, to: 1400 }); },
+  chain(dur = 1, gain = 0.4) { for (let k = 0, t = 0; t < dur; k++, t += 0.045 + Math.random() * 0.06) noiseBurst({ type: 'highpass', freq: 2600 + Math.random() * 2400, dur: 0.05, gain: gain * (0.4 + Math.random() * 0.6) * 0.5, delay: t }); },
+  thud(g = 1) { tone({ freq: 70, type: 'sine', dur: 0.7, gain: 0.35 * g, glide: [[32, 0.6]] }); noiseBurst({ type: 'lowpass', freq: 380, dur: 0.6, gain: 0.25 * g }); },
+  clang(g = 1) { [420, 613, 887, 1290].forEach((f, i) => tone({ freq: f, type: 'triangle', dur: 1.2 - i * 0.2, gain: 0.06 * g })); noiseBurst({ type: 'highpass', freq: 3000, dur: 0.25, gain: 0.12 * g }); },
+  wind(dur = 0.6) { noiseBurst({ type: 'bandpass', freq: 300, q: 0.8, dur, gain: 0.22, to: 1800 }); },
+  bells() { bells(); }
+};
+
 // ---------------- HUD ----------------
 let toastTimer = 0;
 function toast(text, kind = '') {
@@ -401,6 +433,70 @@ function drawMinimap() {
 }
 const ROAD_W_MM = 2.5, WATER_W_MM = 3.5;
 
+// ---------------- 守層 Boss 戰：黑岩狼王・朔牙（boss.js、boss-hall.js） ----------------
+let hallMode = false;
+const uHallTime = { value: 0 };
+const boss = createBossFight(scene, {
+  fx, heightAt, uTime: uHallTime, camera, sfx,
+  player: () => ({ x: player.x, z: player.z, hp: P.hp, maxHp: P.maxHp, scent: S.scent, active: player.active, name: $('pName').textContent }),
+  hurtPlayer: (dmg, { kbx = 0, kbz = 0, label = '' } = {}) => { player.kbx += kbx; player.kbz += kbz; hurtPlayer(dmg, null, label); },
+  healPlayer: (amt) => { if (P.hp <= 0) return; P.hp = Math.min(P.maxHp, P.hp + amt); fx.number(player.x, heightAt(player.x, player.z) + 2.1, player.z, '+' + amt, 'heal'); },
+  setPlayerScent: (v) => { S.scent = v; S.trail.length = 0; },
+  shake: (v) => { S.shake = Math.max(S.shake, v); },
+  toast, onEnd: (r) => showBossEnd(r)
+});
+function bossFlag() { const f = document.querySelector('input[name="bflag"]:checked'); return f ? f.value : 'none'; }
+// 廳內只留大廳自己的火盆與光柱：遠處營地／城內的點光關掉，省下每個像素的光源迴圈
+const _lv = new THREE.Vector3();
+function worldLights(on) {
+  scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && o.getWorldPosition(_lv).z > HALL.z + 100) { if (!on) o.userData.hallOff = o.visible; o.visible = on ? (o.userData.hallOff ?? true) : false; } });
+}
+async function enterBoss(flagKey) {
+  $('bossBrief').classList.remove('show');
+  $('bossEnd').classList.remove('show');
+  const ld = $('loading'); ld.classList.remove('hide');
+  await boss.prepare((msg) => { ld.textContent = msg; });
+  ld.classList.add('hide');
+  if (!hallMode) worldLights(false);
+  hallMode = true; document.body.classList.add('hall');
+  setView('walk');
+  [player.x, player.z] = ENTRY.inside;
+  player.heading = Math.atan2(HALL.x - player.x, HALL.z - 12 - player.z);
+  cam.yaw = player.heading + Math.PI; cam.pitch = 0.14; cam.dist = 10;
+  P.hp = P.maxHp; P.lostAcc = 0; P.atk = null; P.combatT = 99; P.hurt = 0; for (const k in P.cds) P.cds[k] = 0;
+  S.scent = 0; S.trail.length = 0; player.active = true; player.stun = 0; player.kbx = player.kbz = 0;
+  fx.clear(); highlight(null);
+  boss.start(flagKey);
+  camera.position.set(player.x + Math.sin(cam.yaw) * 9, 4, player.z + Math.cos(cam.yaw) * 9);
+}
+function exitBoss() {
+  if (hallMode) worldLights(true);
+  hallMode = false; document.body.classList.remove('hall');
+  boss.exit(); fx.clear();
+  $('bossEnd').classList.remove('show');
+  player.x = TOWN.plaza[0] - 6; player.z = TOWN.plaza[1] - 2; player.heading = Math.PI; cam.yaw = 0; cam.pitch = 0.3; cam.dist = 6.5;   // 廣場西側、面向北城門（相機不卡進旗桿或轉移門）
+  P.hp = P.maxHp; P.lostAcc = 0; S.scent = 0; player.active = true; player.kbx = player.kbz = 0;
+  toast('回到黑岩關');
+}
+function showBossEnd(r) {
+  const m = Math.floor(r.time / 60), s = Math.floor(r.time % 60);
+  $('beTitle').textContent = r.won ? '討伐成功：黑岩狼王・朔牙' : '攻略隊撤退';
+  $('beTitle').className = r.won ? 'gold' : 'danger';
+  $('beBody').innerHTML = r.won
+    ? `用時 <b>${m}:${String(s).padStart(2, '0')}</b>・分支 <b>${r.flag}</b>・擊倒血狼 <b>${r.kills}</b> 隻<br>
+       你的傷害貢獻 <b>${(r.mine * 100).toFixed(1)}%</b>・最後一擊 <b>${r.laName}</b>${r.la ? '　→ LA 獎勵 <b class="gold">孤狼之牙（Fang of the Lone Wolf）</b>' : ''}<br>
+       EXP <b>${r.exp.toLocaleString()}</b>・Col <b>${r.col.toLocaleString()}</b><span style="opacity:.7;font-size:12px">（總池 × 6/36 人，依傷害貢獻分配${r.la ? '；LA +15% EXP' : ''}）</span><br>
+       掉落：${r.drops.map(([n, k]) => `${n} ×${k}`).join('、')}<br>
+       <span style="opacity:.75;font-size:12px">北側鐵門升起，通往上層的階梯顯現。</span>`
+    : `用時 <b>${m}:${String(s).padStart(2, '0')}</b>・朔牙剩 <b>${r.bars}</b> 條血・分支 <b>${r.flag}</b><br>你的 HP 歸零。前兩段要靠緊，最後一條血要散開——再試一次。`;
+  setTimeout(() => $('bossEnd').classList.add('show'), r.won ? 600 : 1200);
+}
+$('bossBtn').onclick = () => { if (!hallMode) $('bossBrief').classList.add('show'); };
+$('bossGo').onclick = () => enterBoss(bossFlag());
+$('bossCancel').onclick = () => $('bossBrief').classList.remove('show');
+$('beRetry').onclick = () => enterBoss(boss.state.flagKey || 'none');
+$('beLeave').onclick = () => exitBoss();
+
 // ---------------- 戰鬥 ----------------
 const skillDef = (key) => CHOSEN.skills[key];
 /** key: 'basic'（左鍵）或 0/1/2（palette.js 的技能 id）。 */
@@ -411,8 +507,8 @@ function startAttack(key) {
   if (P.cds[key] > 0) { if (key !== 'basic') toast(`${def.name}冷卻中（${P.cds[key].toFixed(1)} 秒）`); return; }
   // 軟鎖定：前方 120° 內最近的狼，轉身面向牠
   let best = null, bd = def.range + 2.5;
-  for (const p of packs.packs) for (const w of p.wolves) {
-    if (!packs.alive(w)) continue;
+  const cands = hallMode ? boss.targets() : packs.packs.flatMap((p) => p.wolves).filter(packs.alive);
+  for (const w of cands) {
     const d = Math.hypot(w.x - player.x, w.z - player.z);
     const a = Math.atan2(w.x - player.x, w.z - player.z) - player.heading;
     if (d < bd && Math.cos(a) > -0.5) { bd = d; best = w; }
@@ -441,18 +537,26 @@ function updateCombat(dt) {
     }
     if (!a.hit && prog >= 0.45) {
       a.hit = true;
-      const hits = packs.inArc(player.x, player.z, player.heading, a.def.range, a.def.arcDeg);
+      const hits = hallMode ? boss.inArc(player.x, player.z, player.heading, a.def.range, a.def.arcDeg) : packs.inArc(player.x, player.z, player.heading, a.def.range, a.def.arcDeg);
       for (const w of hits) {
         const crit = Math.random() < 0.12;
         const dmg = Math.round(a.def.dmg * (0.9 + Math.random() * 0.2) * (crit ? 1.5 : 1));
-        const res = packs.damage(w, dmg, player.x, player.z, { push: a.def.push, knockdown: a.def.knockdown, now: S.simT });
+        if (w.isBoss) {                                   // 狼王：鏈甲減傷／Switch 窗口加傷在 boss.js
+          const res = boss.damage(w, dmg, player.x, player.z, { now: S.simT, who: 'player' });
+          const y = heightAt(w.hx, w.hz) + 2.4;
+          if (res === 'immune') fx.number(w.hx, y, w.hz, '無效', 'immune');
+          else { fx.number(w.hx, y, w.hz, String(w.lastDealt), crit || w.window ? 'crit' : ''); fx.burst(w.hx, y - 0.6, w.hz, 12, { color: a.tint, speed: 3.5, life: 0.5, size: 0.8, up: 1.5 }); hitSound(false); }
+          continue;
+        }
+        const res = hallMode ? boss.damage(w, dmg, player.x, player.z, { push: a.def.push, knockdown: a.def.knockdown, now: S.simT })
+          : packs.damage(w, dmg, player.x, player.z, { push: a.def.push, knockdown: a.def.knockdown, now: S.simT });
         const y = heightAt(w.x, w.z);
         fx.number(w.x, y + (w.leader ? 2.0 : 1.5), w.z, String(dmg), crit ? 'crit' : '');
         fx.burst(w.x, y + 0.9, w.z, 10, { color: a.tint, speed: 3, life: 0.45, size: 0.7, up: 1.5 });
         if (res === 'kill') {
           S.kills++;
           fx.shatter(w.x, y, w.z, w.leader);
-          toast(`擊倒${w.name}（${w.leader ? 600 : 180} 秒後在巢穴重生）`);
+          if (!hallMode) toast(`擊倒${w.name}（${w.leader ? 600 : 180} 秒後在巢穴重生）`);
         }
         hitSound(res === 'kill');
       }
@@ -468,8 +572,9 @@ function updateCombat(dt) {
     if (P.hp >= P.maxHp) P.lostAcc = 0;
   }
 }
-function hurtPlayer(dmg, wolf) {
+function hurtPlayer(dmg, wolf, label = '') {
   if (!player.active || P.hp <= 0) return;
+  if (label) fx.number(player.x, heightAt(player.x, player.z) + 2.7, player.z, label, 'label');
   P.hp = Math.max(0, P.hp - dmg);
   P.combatT = 0; P.hurt = 0.45; S.shake = Math.max(S.shake, 0.22);
   const y = heightAt(player.x, player.z);
@@ -483,6 +588,7 @@ function hurtPlayer(dmg, wolf) {
   }
   tone({ freq: 180, type: 'sawtooth', dur: 0.18, gain: 0.1, filter: 900, glide: [[90, 0.15]] });
   if (P.atk && P.atk.key === 'basic') { P.atk = null; highlight(null); } // 普通斬會被咬斷，技能不會
+  if (P.hp <= 0 && hallMode) { player.active = false; P.atk = null; highlight(null); boss.playerDown(); return; }
   if (P.hp <= 0) {
     player.active = false; P.atk = null; highlight(null);
     $('caught').classList.add('show');
@@ -492,6 +598,8 @@ function hurtPlayer(dmg, wolf) {
 
 // ---------------- 遊戲邏輯 ----------------
 function respawn(caught, full = false) {
+  if (hallMode) { hallMode = false; document.body.classList.remove('hall'); boss.exit(); $('bossEnd').classList.remove('show'); }
+  player.kbx = player.kbz = 0;
   player.x = CAMP[0] + 1; player.z = CAMP[1] - 3; player.heading = Math.PI; player.speed = 0; player.stun = 0;
   S.scent = 0; S.trail.length = 0; S.idleTime = 0; S.level = 0;
   P.hp = P.maxHp; P.lostAcc = 0; P.combatT = 99; P.atk = null; P.hurt = 0; for (const k in P.cds) P.cds[k] = 0;
@@ -614,6 +722,7 @@ function updatePlayer(dt) {
     mx = (fX * iz + rX * ix) / len; mz = (fZ * iz + rZ * ix) / len;
     target = (wantRun ? CHOSEN.runSpeed : CHOSEN.walkSpeed) * n * (inWater ? CHOSEN.waterSpeedMult : 1);
     if (P.atk) target *= 0.35;                     // 揮劍時只能小步移動、不轉身
+    if (hallMode && boss.raining && Math.hypot(player.x - HALL.x, player.z - HALL.z) < HALL.wetR) target *= 0.9; // 灌雨中的中央濕地：位移 −10%
     const want = Math.atan2(mx, mz);
     let diff = want - player.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     if (!P.atk) player.heading += diff * Math.min(1, dt * 10);
@@ -625,12 +734,15 @@ function updatePlayer(dt) {
   const vx = Math.sin(mvA) * player.speed, vz = Math.cos(mvA) * player.speed;
   const ox = player.x, oz = player.z;
   player.x += vx * dt; player.z += vz * dt;
-  for (const c of world.colliders) {
+  player.x += player.kbx * dt; player.z += player.kbz * dt;     // 擊退（Boss 招式）
+  { const fr = Math.max(0, 1 - dt * 6); player.kbx *= fr; player.kbz *= fr; }
+  if (hallMode) [player.x, player.z] = hallCollide(player.x, player.z, 0.45);
+  else for (const c of world.colliders) {
     const dx = player.x - c.x, dz = player.z - c.z, d = Math.hypot(dx, dz);
     if (d < c.r && d > 1e-4) { player.x = c.x + dx / d * c.r; player.z = c.z + dz / d * c.r; }
   }
   // 主城的牆與建築（軸對齊方塊）：從最淺的一邊推出去
-  for (const b of world.boxes) {
+  if (!hallMode) for (const b of world.boxes) {
     if (player.x > b.x0 && player.x < b.x1 && player.z > b.z0 && player.z < b.z1) {
       const l = player.x - b.x0, r = b.x1 - player.x, n = player.z - b.z0, f = b.z1 - player.z, m = Math.min(l, r, n, f);
       if (m === l) player.x = b.x0; else if (m === r) player.x = b.x1; else if (m === n) player.z = b.z0; else player.z = b.z1;
@@ -639,7 +751,7 @@ function updatePlayer(dt) {
   // 可走範圍：狼之原（±lim）＋城門外的緩坡＋城牆內；出界就沿邊滑動
   const lim = MAP_HALF - 4;
   const okPos = (x, z) => Math.abs(x) <= lim && z >= -lim && (z <= lim || (z <= TOWN.z1 - 1.6 && Math.abs(x) <= (z > TOWN.z0 ? TOWN.x1 - 1.6 : 60)));
-  if (!okPos(player.x, player.z)) {
+  if (!hallMode && !okPos(player.x, player.z)) {
     if (okPos(ox, player.z)) player.x = ox; else if (okPos(player.x, oz)) player.z = oz; else { player.x = ox; player.z = oz; }
   }
   S.moving = player.speed > 0.4;
@@ -668,7 +780,7 @@ function updatePlayer(dt) {
 }
 
 function updateScent(dt) {
-  const inStorm = S.stormPhase === 'storm';
+  const inStorm = hallMode ? boss.raining : S.stormPhase === 'storm';
   S.rate = player.active && !inTown(player.x, player.z) ? scentRate({ surface: S.surface, moving: S.moving, running: S.running, idleTime: S.idleTime, inStorm, inCombat: inCombat() }) : 0;
   S.scent = stepScent(S.scent, S.rate, dt);
   if (inStorm) S.scent = 0;
@@ -681,6 +793,7 @@ function updateScent(dt) {
   while (S.trail.length && S.runTime - S.trail[0].t > CHOSEN.trailLifeS) S.trail.shift();
   if (S.trail.length > 400) S.trail.splice(0, S.trail.length - 400);
   const lv = scentLevel(S.scent);
+  if (lv !== S.level && hallMode) S.level = lv;
   if (lv !== S.level) {
     if (lv > S.level && lv === 1) toast('嗅跡 ≥ 40：在狼群上風 100 m 內就會被循跡', 'warn');
     if (lv > S.level && lv === 2) toast('嗅跡 ≥ 70：追蹤範圍擴為 200 m，首領會召集合流', 'danger');
@@ -773,7 +886,8 @@ function updateHUD() {
     const lose = (p.mode === 'track' || p.mode === 'hunt') && p.lowTimer > 0 ? `・失跡 ${Math.ceil(DESIGN.loseTrackS - p.lowTimer)}s` : '';
     return `<div class="${cls}">${p.name}${p.leader ? '（含首領）' : ''}：${mode}${lose}・${Math.round(d)} m・你在${up ? '<b>上風</b>' : '下風／側風'}</div>`;
   }).join('');
-  $('objective').innerHTML = `舊路標 ${S.markers.size}/3 ${MARKERS.map((m) => (S.markers.has(m.id) ? '◆' : '◇')).join('')}・${S.markers.size === 3 ? '前往北側石拱門！' : '拓下三根石柱上的舊路標'}・${fmtClock(S.runTime)}`;
+  if (hallMode) $('objective').innerHTML = '守層 Boss 戰：<b>黑岩狼王・朔牙</b>（6 人小隊）';
+  else $('objective').innerHTML = `舊路標 ${S.markers.size}/3 ${MARKERS.map((m) => (S.markers.has(m.id) ? '◆' : '◇')).join('')}・${S.markers.size === 3 ? '前往北側石拱門！' : '拓下三根石柱上的舊路標'}・${fmtClock(S.runTime)}`;
   // 邊緣氣味霧
   const fog = $('scentfog');
   const anyHunt = packs.packs.some((p) => p.mode === 'hunt'), anyTrack = packs.packs.some((p) => p.mode === 'track');
@@ -802,6 +916,7 @@ function updateHUD() {
 const tmpV = new THREE.Vector3();
 const bgColor = new THREE.Color();
 function setView(mode, spot = null) {
+  if (hallMode && mode === 'bird') { toast('Boss 戰中不能切鳥瞰'); return; }
   view.mode = mode;
   view.spot = spot;
   if (mode === 'bird') {
@@ -849,6 +964,14 @@ function updateCamera(dt) {
   const cz = player.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
   let cy = py + Math.sin(cam.pitch) * cam.dist;
   cy = Math.max(cy, heightAt(cx, cz) + 0.6);
+  if (hallMode) {                                   // 相機不穿出圓牆與屋頂
+    const rx = cx - HALL.x, rz = cz - HALL.z, r = Math.hypot(rx, rz), lim = HALL.r - 1.2;
+    if (r > lim) { tmpV.set(HALL.x + rx / r * lim, Math.min(cy, HALL.clearance - 1), HALL.z + rz / r * lim); camera.position.lerp(tmpV, Math.min(1, dt * 10)); }
+    else { tmpV.set(cx, Math.min(cy, HALL.clearance - 1), cz); camera.position.lerp(tmpV, Math.min(1, dt * 10)); }
+    if (S.shake > 0) { S.shake -= dt; camera.position.x += (Math.random() - 0.5) * S.shake; camera.position.y += (Math.random() - 0.5) * S.shake; }
+    camera.lookAt(player.x, py, player.z);
+    return;
+  }
   if (S.surface === 'water') cy = Math.max(cy, waterLevelAt(cx, cz) + 0.5);
   tmpV.set(cx, cy, cz);
   camera.position.lerp(tmpV, Math.min(1, dt * 10));
@@ -862,7 +985,30 @@ function stormBuild() {
 }
 const tmpFwd = new THREE.Vector3();
 let lastMood = '';
+const HALL_FOG = new THREE.Color(0x1b1a20);
+function updateHallLighting(dt) {
+  const rain = boss.rainAmt;
+  scene.fog.color.copy(HALL_FOG); scene.fog.near = 22; scene.fog.far = 120;
+  bgColor.copy(HALL_FOG); scene.background = bgColor;
+  const grade = `saturate(${(0.86 - 0.12 * rain).toFixed(3)}) brightness(1) contrast(1.06)`;
+  if (canvas.style.filter !== grade) canvas.style.filter = grade;
+  if (pipeline && lastMood !== 'dusk') { pipeline.setMood('dusk'); lastMood = 'dusk'; }
+  sun.color.copy(NOON).lerp(STORM_LIGHT, 0.6 + 0.4 * rain);
+  sun.intensity = 1.1 - 0.6 * rain;
+  hemi.intensity = 0.5;
+  scene.environmentIntensity = 0.14;
+  sun.position.set(player.x + SUN_DIR.x * 160, HALL.y + SUN_DIR.y * 160, player.z + SUN_DIR.z * 160);
+  sun.target.position.set(player.x, HALL.y, player.z);
+  if (sun.shadow.camera.right !== 30) { Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 320 }); sun.shadow.camera.updateProjectionMatrix(); }
+  if (audio.ctx) {
+    const now = audio.ctx.currentTime;
+    audio.wind.g.gain.setTargetAtTime(0.04 + rain * 0.05, now, 0.4);
+    audio.wind.f.frequency.setTargetAtTime(220, now, 0.4);
+    audio.rain.g.gain.setTargetAtTime(rain * 0.2, now, 0.4);
+  }
+}
 function updateLighting(dt) {
+  if (hallMode) return updateHallLighting(dt);
   const k = S.stormAmt, kb = Math.max(k, stormBuild() * 0.45);   // 預警期間先暗一半
   camera.getWorldDirection(tmpFwd);
   const facing = Math.max(0, (tmpFwd.x * SUN_DIR.x + tmpFwd.z * SUN_DIR.z) / Math.hypot(SUN_DIR.x, SUN_DIR.z));
@@ -906,19 +1052,25 @@ function frame() {
   if (!S.blocked && view.mode === 'walk') {        // 選單開著或鳥瞰觀測時暫停模擬（只繼續渲染）
     if (player.active && !S.won) S.runTime += dt;
     S.simT += dt;
-    updateWeather(dt);
+    if (!hallMode) updateWeather(dt);
     updateCombat(dt);
     updatePlayer(dt);
     updateScent(dt);
-    updateLightning(dt);
-    const events = packs.update({
-      dt, t: S.simT, player: [player.x, player.z], scent: S.scent, wind: S.wind, trail: S.trail,
-      stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won, camera
-    });
-    handlePackEvents(events);
-    updateObjectives(dt);
-    fx.update(dt, { wolves: packs.packs.flatMap((p) => p.wolves), player, now: S.simT });
+    if (hallMode) {
+      boss.update(dt, S.simT);
+      fx.update(dt, { wolves: boss.wolves, player, now: S.simT });
+    } else {
+      updateLightning(dt);
+      const events = packs.update({
+        dt, t: S.simT, player: [player.x, player.z], scent: S.scent, wind: S.wind, trail: S.trail,
+        stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won, camera
+      });
+      handlePackEvents(events);
+      updateObjectives(dt);
+      fx.update(dt, { wolves: packs.packs.flatMap((p) => p.wolves), player, now: S.simT });
+    }
   }
+  uHallTime.value = t;
   const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash };
   world.update(t, wctx);
   scenery.update(t, wctx);
@@ -926,10 +1078,10 @@ function frame() {
   npcs.update(t, dt, { ...wctx, px: player.x, py: heightAt(player.x, player.z), pz: player.z });
   updateCamera(dt);
   updateLighting(dt);
-  sky.update(t, camera.position, Math.max(S.stormAmt, stormBuild() * 0.55));
+  sky.update(t, camera.position, hallMode ? 0.7 + 0.3 * boss.rainAmt : Math.max(S.stormAmt, stormBuild() * 0.55));
   if (pipeline) pipeline.render(scene, camera); else renderer.render(scene, camera);
   updateHUD();
-  drawMinimap();
+  if (!hallMode) drawMinimap();
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').className = ''; }
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 1) { $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps`; fpsAcc = 0; fpsN = 0; }
@@ -942,7 +1094,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { S, P, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { S, P, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }
@@ -951,7 +1103,8 @@ $('go').onclick = () => {
   initAudio();
   audio.ctx?.resume();
   player.active = true;
-  toast('從遺跡哨出發：讀風、管好自己的氣味');
+  if (!QS.has('boss')) toast('從遺跡哨出發：讀風、管好自己的氣味');
+  if (QS.has('boss')) enterBoss(QS.get('boss') in BOSS_FLAGS ? QS.get('boss') : 'none');
 };
 updateCamera(1); camera.position.set(player.x, heightAt(player.x, player.z) + 4, player.z + 9);
 requestAnimationFrame(frame);

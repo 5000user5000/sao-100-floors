@@ -5,6 +5,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { noiseTexture, paintRock, pebbleGeometry } from './paint.js';
 import { buildCamp } from './camp.js';
 import { buildTown } from './town.js';
+import { inHall, hallHeight } from './boss-hall.js';
 
 export const MAP_HALF = 130;          // 260 m × 260 m 的一小片狼之原（全層直徑 7.3 km）
 export const CAMP = [0, 98];          // 遺跡哨（南側出發點）
@@ -70,6 +71,7 @@ function rawHeight(x, z) {
 }
 
 export function heightAt(x, z) {
+  if (inHall(x, z)) return hallHeight(x, z);          // 狼王的大廳（地圖外的要塞塔內部）
   let h = rawHeight(x, z);
   const s = distToPolyline(x, z, STREAM).d;
   h -= 1.1 * (1 - smooth(2.5, 6.0, s));          // 溪床
@@ -87,7 +89,7 @@ export function waterLevelAt(x, z) {
 
 /** 'water' | 'gravel' | 'grass'（溪水優先：碎石路涉水處算溪水）。 */
 export function surfaceAt(x, z) {
-  if (inTown(x, z)) return 'gravel';                 // 城內不留嗅跡（README §2：城內不累積）
+  if (inTown(x, z) || inHall(x, z)) return 'gravel';   // 城內與大廳石地：不吸氣味                 // 城內不留嗅跡（README §2：城內不累積）
   if (distToPolyline(x, z, STREAM).d < WATER_HALF_W) return 'water';
   if (distToPolyline(x, z, ROAD).d < ROAD_HALF_W) return 'gravel';
   return 'grass';

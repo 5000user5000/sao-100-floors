@@ -688,3 +688,6 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
 
   return out;
 }
+
+// 狼王大廳（boss-hall.js）也用同一套小工具
+export { T, at, boxG, prep };
