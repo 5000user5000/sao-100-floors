@@ -101,9 +101,9 @@ export const CHOSEN = Object.freeze({
   // 技能（id 0/1/2 對應第 1 層共用技能表 palette.js 的水平斬／斜斬／垂直斬；basic＝滑鼠左鍵普通斬）
   skills: {
     basic: { name: '普通斬', dmg: 120, range: 2.5, arcDeg: 100, dur: 0.42, cd: 0.45, push: 2.5, knockdown: false, roll: -20 },
-    0: { name: '水平斬', dmg: 260, range: 2.9, arcDeg: 170, dur: 0.55, cd: 3.0, push: 5.0, knockdown: false, roll: 0 },
-    1: { name: '斜斬', dmg: 310, range: 3.0, arcDeg: 110, dur: 0.46, cd: 2.2, push: 7.0, knockdown: false, roll: -38 },
-    2: { name: '垂直斬', dmg: 480, range: 3.4, arcDeg: 55, dur: 0.7, cd: 4.0, push: 2.0, knockdown: true, roll: -90 }
+    0: { name: '水平斬', dmg: 260, range: 2.9, arcDeg: 170, dur: 0.55, cd: 1.8, push: 5.0, knockdown: false, roll: 0 },
+    1: { name: '斜斬', dmg: 310, range: 3.0, arcDeg: 110, dur: 0.46, cd: 1.3, push: 7.0, knockdown: false, roll: -38 },
+    2: { name: '垂直斬', dmg: 480, range: 3.4, arcDeg: 55, dur: 0.7, cd: 2.4, push: 2.0, knockdown: true, roll: -90 }
   }
 });
 
