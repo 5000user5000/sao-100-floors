@@ -5,7 +5,7 @@
 <style>
 /* hallmark: custom (washi paper, sumi ink, torii vermilion, bamboo) genre: playful/game HUD; signature: woodblock offset-shadow paper tags over the bamboo scene. critique: removed glass-dark panels, gradient bars/toast, yellow-bold-everywhere. waivers: HP three-stage colours stay per the-seed spec disclosed in-page; HUD word count exceeds marketing-page floor because it is a working game screen. */
 :root{
---paper:#f4ecd9;--paper-2:#e7d9ba;--paper-dim:rgba(244,236,217,.94);
+--paper:#f4ecd9;--paper-2:#e7d9ba;--paper-dim:rgba(244,236,217,.88);
 --ink:#23281f;--ink-soft:#4c5344;--bamboo:#3f6b3a;--bamboo-deep:#27452a;
 --vermilion:#b03a24;--gold:#8a6a1c;--scene:#16241a;
 --font-display:"Noto Serif TC","Songti TC","PMingLiU",serif;
@@ -13,16 +13,16 @@
 --shadow:4px 4px 0 rgba(20,26,18,.45);
 }
 html,body{margin:0;height:100%;background:var(--scene);color:var(--ink);font-family:var(--font-body);overflow:hidden;overflow-x:clip;touch-action:none}
-#gl{position:absolute;inset:0}#c{position:absolute;inset:0;width:100%;height:100%;display:none}
+#gl{position:absolute;inset:0}#vig{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 58%,rgba(10,18,12,.34) 100%)}#c{position:absolute;inset:0;width:100%;height:100%;display:none}
 .panel{box-sizing:border-box;position:absolute;background:var(--paper-dim);border:1.5px solid var(--ink);border-radius:2px;box-shadow:var(--shadow);padding:10px 13px;font-size:13px;line-height:1.6;z-index:3}
-#ui{top:12px;left:12px;max-width:384px;border-top:6px solid var(--bamboo)}
-#ui>b:first-child{font-family:var(--font-display);font-size:17px;letter-spacing:.02em}
-#obj{top:12px;right:12px;min-width:230px;max-width:320px;border-left:6px solid var(--vermilion)}
+#ui{top:10px;left:10px;max-width:332px;font-size:12px;border-top:6px solid var(--bamboo)}
+#ui>b:first-child{font-family:var(--font-display);font-size:15px;white-space:nowrap;letter-spacing:.02em}
+#obj{top:10px;right:10px;min-width:210px;max-width:284px;font-size:12px;border-left:6px solid var(--vermilion)}
 #obj>b{font-family:var(--font-display);font-size:15px}
 #dlg{z-index:6;left:50%;transform:translateX(-50%);bottom:86px;width:min(620px,92vw);display:none;border-top:6px solid var(--vermilion);padding:14px 18px}
 #dlgName{font-family:var(--font-display);font-size:16px}
 #dlgText{margin:6px 0 10px}
-#bossbar{top:10px;left:50%;transform:translateX(-50%);width:min(360px,40vw);padding:7px 12px 9px;font-size:12px;text-align:center;display:none;border-top:6px solid var(--vermilion)}
+#bossbar{top:8px;left:50%;transform:translateX(-50%);width:min(320px,36vw);padding:7px 12px 9px;font-size:12px;text-align:center;display:none;border-top:6px solid var(--vermilion)}
 #bossbar>b{font-family:var(--font-display);font-size:15px}
 .bar{height:8px;background:var(--paper-2);border:1px solid var(--ink);overflow:hidden;margin:3px 0}
 .bar>i{display:block;height:100%;background:var(--vermilion)}
@@ -54,7 +54,7 @@ button:focus-visible{outline:3px solid var(--vermilion);outline-offset:2px}
 @media(pointer:coarse){#touch{display:flex}}
 @media(max-width:760px){#touch{display:flex;padding:8px}#joy{width:92px;height:92px}#stick{left:26px;top:26px}#tbtns button{width:54px;height:54px;padding:8px 4px;font-size:12px}#ui{max-width:47vw;font-size:11px;line-height:1.45;padding:6px 8px}#ui>b:first-child{font-size:13px}#obj{display:block;top:12px;right:12px;min-width:0;width:45vw;font-size:11px;line-height:1.45;padding:6px 8px}#ui button{padding:4px 6px;font-size:11px}#msg{min-height:0}#fps,#seedState,.keys-help,.hide-m{display:none}#info{max-width:92vw;max-height:42vh;z-index:5}#bossbar{top:auto;bottom:196px;width:72vw}#dlg{bottom:132px}}
 </style></head><body>
-<div id="gl"></div><canvas id="c"></canvas>
+<div id="gl"></div><div id="vig"></div><canvas id="c"></canvas>
 <div class="panel" id="ui"><b>第 010 層・和風竹林與武士之城</b><span class="hide-m">《靜與鋒》劇情主線</span>（<span id="modeLabel">3D</span>）<br>
 <span class="keys-help">WASD／方向鍵移動・拖曳轉視角・<b>E</b> 對話・<b>J</b> 劍技・<b>K</b> 佯攻・<b>Space</b> 閃避・<b>F</b> 補給</span>
 <div id="msg">竹取町南門。先去道場找師範宗一郎。</div>
@@ -290,18 +290,30 @@ function contactShadow(r=1){const c=document.createElement('canvas');c.width=c.h
   transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
  m.rotation.x=-Math.PI/2;m.position.y=.03;return m}
 function applyWeather(){if(!T||!scene)return;const w=Seed.weather;
- scene.fog.density=w.fog;scene.background.set(w.sky);
- if(sunLight)sunLight.intensity=w.sun*(Seed.hour()>=19||Seed.hour()<5?.35:Seed.hour()>=17?.7:1);
- if(hemiLight)hemiLight.intensity=.75+w.sun*.3;
+ scene.fog.density=w.fog;scene.background.set(w.sky);scene.fog.color.set(w.sky); // 霧天同色
+ if(sunLight)sunLight.intensity=w.sun*1.55*(Seed.hour()>=19||Seed.hour()<5?.35:Seed.hour()>=17?.7:1);
+ if(hemiLight)hemiLight.intensity=.5+w.sun*.22;
  wetMats.forEach(m=>m.roughness=m.userData.baseRough*(1-w.wet*.55))} // 雨濕降低粗糙度（鏡面反光）
 function setMode(m,why){S.mode=m;$('modeLabel').textContent=m.toUpperCase();
  $('gl').style.display=m==='3d'?'block':'none';$('c').style.display=m==='2d'?'block':'none';
  $('mode3d').classList.toggle('active',m==='3d');$('mode2d').classList.toggle('active',m==='2d');
  if(why)msg(why)}
 $('mode2d').onclick=()=>setMode('2d');$('mode3d').onclick=()=>{if(T)setMode('3d');else msg('3D 模組未載入，維持 2D。')};
-function noiseTex(base,stripe){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
+function noiseTex(base,stripe,rx=1,ry=1){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
  g.fillStyle=base;g.fillRect(0,0,128,128);for(let i=0;i<900;i++){g.fillStyle=`rgba(${stripe},${Math.random()*.25})`;
- g.fillRect(Math.random()*128,Math.random()*128,2,8)}const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;return t}
+ g.fillRect(Math.random()*128,Math.random()*128,2,8)}const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.colorSpace=T.SRGBColorSpace;return t}
+function leafTex(){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
+ g.clearRect(0,0,128,128);let sd=13;const rr=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+ for(let i=0;i<46;i++){const x=14+rr()*100,y=8+rr()*112,a=rr()*6.28,l=13+rr()*20;
+  g.save();g.translate(x,y);g.rotate(a);g.fillStyle=`rgba(${52+rr()*40|0},${105+rr()*45|0},52,.96)`;
+  g.beginPath();g.moveTo(0,-l/2);g.quadraticCurveTo(3.4,0,0,l/2);g.quadraticCurveTo(-3.4,0,0,-l/2);g.fill();g.restore()}
+ const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;return t}
+function sandTex(){const cv=document.createElement('canvas');cv.width=cv.height=512;const g=cv.getContext('2d');
+ g.fillStyle='#e6dfc9';g.fillRect(0,0,512,512);
+ for(let i=0;i<5200;i++){g.fillStyle=`rgba(178,166,134,${Math.random()*.3})`;g.fillRect(Math.random()*512,Math.random()*512,2,2)}
+ g.strokeStyle='rgba(150,138,108,.55)';g.lineWidth=3;
+ for(let r=26;r<380;r+=26){g.beginPath();g.arc(256,256,r,0,7);g.stroke()} // 枯山水耙紋同心圓
+ const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;return t}
 function humanoid(color,hat){const grp=new T.Group();const mat=new T.MeshStandardMaterial({color,roughness:.8});
  const body=new T.Mesh(new T.CylinderGeometry(.32,.42,1.05,10),mat);body.position.y=1.05;grp.add(body);
  const head=new T.Mesh(new T.SphereGeometry(.24,12,10),new T.MeshStandardMaterial({color:0xe8c39a}));head.position.y=1.82;grp.add(head);
@@ -311,46 +323,52 @@ function humanoid(color,hat){const grp=new T.Group();const mat=new T.MeshStandar
  const sword=new T.Mesh(new T.BoxGeometry(.05,1.15,.02),new T.MeshStandardMaterial({color:0xdfe8ee,metalness:.8,roughness:.25}));
  sword.position.set(.72,1.35,.15);sword.rotation.z=-.7;grp.add(sword);grp.userData.sword=sword;
  const legs=new T.Mesh(new T.CylinderGeometry(.3,.36,.55,10),new T.MeshStandardMaterial({color:0x2c3440}));legs.position.y=.28;grp.add(legs);
- return grp}
+ grp.traverse(o=>{if(o.isMesh)o.castShadow=true});return grp}
 async function init3D(){try{
  T=await import('../floor-041/three.module.min.js');
  ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,1.5));
  ren.setSize(innerWidth,innerHeight);$('gl').appendChild(ren.domElement);
- scene=new T.Scene();scene.background=new T.Color(0xbcd3c0);scene.fog=new T.FogExp2(0xc4d8c8,.016);
+ ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap; // R1 光影：柔和陰影
+ ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.12; // 電影級色調映射，壓高光保暗部
+ ren.outputColorSpace=T.SRGBColorSpace;
+ scene=new T.Scene();scene.background=new T.Color(0xbcd3c0);scene.fog=new T.FogExp2(0xbcd3c0,.016); // 霧色=天色，遠景不泛白邊
  cam=new T.PerspectiveCamera(58,innerWidth/innerHeight,.1,300);
- hemiLight=new T.HemisphereLight(0xeaf4ff,0x3a5a34,1.05);scene.add(hemiLight);
- sunLight=new T.DirectionalLight(0xfff2d8,1.6);sunLight.position.set(30,50,20);scene.add(sunLight);
- const groundMat=injectWorldWeathering(new T.MeshStandardMaterial({map:noiseTex('#5d7a4a','40,70,35'),roughness:1}));groundMat.userData.baseRough=1;wetMats.push(groundMat);
+ hemiLight=new T.HemisphereLight(0xeaf4ff,0x3a5a34,.85);scene.add(hemiLight);
+ sunLight=new T.DirectionalLight(0xfff2d8,2.1);sunLight.position.set(30,50,20);
+ sunLight.castShadow=true;sunLight.shadow.mapSize.set(2048,2048);
+ Object.assign(sunLight.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:5,far:140});
+ sunLight.shadow.bias=-.0004;sunLight.shadow.normalBias=.03;scene.add(sunLight);scene.add(sunLight.target);
+ const groundMat=injectWorldWeathering(new T.MeshStandardMaterial({map:noiseTex('#6d8c57','52,84,44',26,40),roughness:1}));groundMat.userData.baseRough=1;wetMats.push(groundMat);
  const ground=new T.Mesh(new T.PlaneGeometry(110,170),groundMat);
- ground.rotation.x=-Math.PI/2;ground.position.z=-20;scene.add(ground);
- const sand=new T.Mesh(new T.CircleGeometry(20,40),new T.MeshStandardMaterial({map:noiseTex('#e8e2d0','190,180,150')}));
- sand.rotation.x=-Math.PI/2;sand.position.set(0,.02,-72);scene.add(sand);
+ ground.rotation.x=-Math.PI/2;ground.position.z=-20;ground.receiveShadow=true;scene.add(ground);
+ const sand=new T.Mesh(new T.CircleGeometry(20,40),new T.MeshStandardMaterial({map:sandTex(),roughness:.96}));
+ sand.rotation.x=-Math.PI/2;sand.position.set(0,.02,-72);sand.receiveShadow=true;scene.add(sand);
  const toriiMat=injectWorldWeathering(new T.MeshStandardMaterial({map:noiseTex('#b03a28','90,25,18'),roughness:.6}));toriiMat.userData.baseRough=.6;wetMats.push(toriiMat);
  function torii(x,z,s=1){const g=new T.Group();
   [-1.6,1.6].forEach(dx=>{const p=new T.Mesh(new T.CylinderGeometry(.22,.26,5.2,10),toriiMat);p.position.set(dx,2.6,0);g.add(p)});
   const top=new T.Mesh(new T.BoxGeometry(5,.42,.5),toriiMat);top.position.y=5.2;g.add(top);
   const mid=new T.Mesh(new T.BoxGeometry(4,.3,.36),toriiMat);mid.position.y=4.1;g.add(mid);
-  g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g)}
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g)}
  for(let i=0;i<9;i++)torii(0,20-i*4.2,1);
  [[-14,-58],[14,-58],[-14,-86],[14,-86]].forEach(p=>torii(p[0],p[1],.8));
  const wallM=injectWorldWeathering(new T.MeshStandardMaterial({map:noiseTex('#e6dcc4','160,140,105'),roughness:.9}));wallM.userData.baseRough=.9;wetMats.push(wallM);
  const roofM=new T.MeshStandardMaterial({map:noiseTex('#4a5560','30,36,44'),roughness:.9});
  BOXES.forEach((b,i)=>{const w=b[2]-b[0],d=b[3]-b[1];
-  const h=new T.Mesh(new T.BoxGeometry(w,4.2,d),wallM);h.position.set((b[0]+b[2])/2,2.1,(b[1]+b[3])/2);scene.add(h);
+  const h=new T.Mesh(new T.BoxGeometry(w,4.2,d),wallM);h.position.set((b[0]+b[2])/2,2.1,(b[1]+b[3])/2);h.castShadow=h.receiveShadow=true;scene.add(h);
   const r=new T.Mesh(new T.ConeGeometry(Math.max(w,d)*.72,1.8,4),i===0?new T.MeshStandardMaterial({color:0x7a3b4f}):roofM);
-  r.position.set(h.position.x,5.1,h.position.z);r.rotation.y=Math.PI/4;scene.add(r)});
+  r.position.set(h.position.x,5.1,h.position.z);r.rotation.y=Math.PI/4;r.castShadow=true;scene.add(r)});
  const bGeo=new T.CylinderGeometry(.09,.13,9,6);
- const bMat=injectWorldWeathering(new T.MeshStandardMaterial({map:noiseTex('#6f9a52','50,90,40'),roughness:.55}));bMat.userData.baseRough=.55;wetMats.push(bMat);
+ const bMat=injectWorldWeathering(new T.MeshStandardMaterial({map:noiseTex('#6f9a52','50,90,40',1,7),roughness:.55}));bMat.userData.baseRough=.55;wetMats.push(bMat);
  const pts=[];let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
  while(pts.length<900){const x=-46+rnd()*92,z=26-rnd()*118;
   if(Math.abs(x)<4&&z>-56)continue;if(z>26)continue;
   if(Math.hypot(x,z+72)<22)continue;pts.push([x,z])}
  const inst=new T.InstancedMesh(bGeo,bMat,pts.length);const m4=new T.Matrix4(),col=new T.Color();
  pts.forEach((p,i)=>{m4.makeTranslation(p[0],4.5,p[1]);inst.setMatrixAt(i,m4);
-  inst.setColorAt(i,col.setHSL(.26+rnd()*.05,.45,.3+rnd()*.18))});
- scene.add(inst);
- const lInst=new T.InstancedMesh(new T.PlaneGeometry(2.4,1.4),
-  new T.MeshStandardMaterial({color:0x4d7a3a,side:T.DoubleSide,transparent:true,opacity:.85}),pts.length);
+  inst.setColorAt(i,col.setHSL(.25+rnd()*.06,.42,.4+rnd()*.2))});
+ inst.castShadow=true;scene.add(inst);
+ const lInst=new T.InstancedMesh(new T.PlaneGeometry(3.3,2.0),
+  new T.MeshStandardMaterial({map:leafTex(),alphaTest:.45,side:T.DoubleSide,roughness:.9}),pts.length);
  pts.forEach((p,i)=>{m4.makeRotationY(rnd()*3.14);m4.setPosition(p[0],7.6+rnd()*1.6,p[1]);lInst.setMatrixAt(i,m4)});
  scene.add(lInst);
  for(let i=0;i<6;i++){[-3.4,3.4].forEach(x=>{const l=new T.Mesh(new T.BoxGeometry(.5,1.4,.5),
@@ -427,8 +445,9 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   for(let i=0;i<lp.count;i++){let y=lp.getY(i)-dt*.7;if(y<0)y=9;
    lp.setY(i,y);lp.setZ(i,lp.getZ(i)+windZ*dt)}
   lp.needsUpdate=true;
-  cam.position.set(S.px-Math.sin(S.yaw)*11,7.5,S.pz-Math.cos(S.yaw)*11);
-  cam.lookAt(S.px,1.6,S.pz-2);ren.render(scene,cam);
+  sunLight.position.set(S.px+30,50,S.pz+20);sunLight.target.position.set(S.px,0,S.pz);
+  cam.position.set(S.px-Math.sin(S.yaw)*9.6,6.1,S.pz-Math.cos(S.yaw)*9.6);
+  cam.lookAt(S.px,1.7,S.pz-2.6);ren.render(scene,cam);
  }else draw2D()}
 const q=new URLSearchParams(location.search);
 if(q.get('shot')){const s=q.get('shot');
