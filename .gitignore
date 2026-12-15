@@ -16,6 +16,3 @@ Thumbs.db
 # Built from the shared UI sources during the Pages build
 /docs/shared/aincrad-ui/aincrad-ui.zip
 
-# Local Colab GPU asset generation scripts (Floor 015)
-tools/colab-floor015/
-
