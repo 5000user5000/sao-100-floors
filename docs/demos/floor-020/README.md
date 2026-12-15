@@ -211,3 +211,70 @@ launchLinkStartLogin({ floorNumber: 20, floorTitle: '太陽平原與古石陣',
   的掃描級模型、動捕與全域光照，本版是把解剖比例、材質、光影與後製推到程序化上限。
 - 後製 Bloom 需 addons CDN；載入失敗自動 fallback 直接渲染。低幀裝置會自動降級。
 - 未做瀏覽器實機遊玩測試（僅語法與靜態檢查），建議部署前本地試玩一輪確認手感與效能。
+
+---
+
+# 🟣 V2：接全服共用資產與引擎（參考第 1／15／41 層做法）
+
+部署到 `docs/demos/floor-020/` 後，3D 版以**相對路徑漸進載入**全服共用資產，
+不複製任何共用引擎檔（CI 禁止同名檔）；LINK START 後顯示載入進度，
+**逾時 8 秒先進遊戲、資產陸續換上**；任一資產失敗即保留程序化版本，
+本地預覽相對路徑不存在時同樣走 fallback，不白屏。玩法／規格／LINK START 不變。
+
+## 接入內容
+
+- **角色 GLB**（`../floor-001/models/`，CC BY-SA）：玩家 `player_swordsman.glb`
+  （1.74m，`loadSmartGlb` 程序化 11 骨自動綁骨步態，`updatePose` 優先、
+  否則 AnimationMixer clip）；NPC 客串共用模型——賽拉斯 `npc_blacksmith.glb`、
+  莉塔 `ally_rapier_fencer.glb`（1.6m）、諾艾爾 `npc_argo.glb`，
+  保留對話泡泡與面向玩家。**身分誠實標示：NPC 外型為全服共用模型客串，
+  非本層專屬建模**；載入失敗 fallback 程序化角色（揮劍／翻滾／劍光邏輯共用）。
+  未使用 town-player 的 46 骨 `player-run.glb`（其註明 town only）。
+- **影鐘鎮環境 GLB**（`env-model-loader.js` 的 `loadEnvGlb`，`models/env/`）：
+  都鐸商店／酒館、鐘樓、噴泉、市集推車、鐵匠攤補強城鎮，
+  門樓與迷宮塔放石門遠景；擺位避開出生點與主路線，碰撞盒同步新增。
+  失敗保留程序建築（補強而非全取代，兩者並存）。
+- **PBR 貼圖**（`../floor-001/textures/pbr/`，CC0 Poly Haven）：廣場／道路 cobble、
+  巨石與石門 castle_stone、鋼鐵外環 dark_iron、鎮屋 plaster、屋頂 roof、木材 oak_wood
+  的 diff／nor／rough 三圖（兩種檔名慣例皆嘗試）；`aincrad_sky_1k.hdr` 經
+  RGBELoader＋PMREM 作環境光，失敗保留程序 PMREM 環境。
+- **光影管線**：優先 `../floor-001/aincrad-lighting.js` 的
+  `createAincradCinemaPipeline(renderer,camera)`（4× MSAA Contact AO＋Bloom＋電影調色），
+  `pipeline.render(scene)` 帶參數（CI 紅線）；接入時 renderer 設 `NoToneMapping`
+  避免雙重 filmic。`setMood` 依循環：晨影 dawn、正午 day、昏影 dusk、Boss warning。
+  載入失敗 fallback 既有 EffectComposer／直接渲染；低 FPS 自適應降級照舊
+  （Level 2 關管線與後製）。
+- **本層 OGG 配樂串流**：`../../../floors/floor-020/audio/` 四首原創配樂
+  （01 影鐘鎮／02 平原／03 石門／04 守晷者）依區域切歌淡入淡出
+  （城鎮／野外／搶時／Boss），與程序合成音效並存，M 一併靜音；
+  載入失敗 fallback 純程序合成。
+- **後續**：`../../sao-vfx.js` 全站碎裂／游標特效 API 未查證，本版不猜 API 硬接，
+  列為後續（現有碎片粒子保留）。
+
+## 資產來源與授權
+
+| 資產 | 來源 | 授權 |
+| :--- | :--- | :--- |
+| 角色／環境 GLB 模型 | 全服共用資產庫（第 1 層 `docs/demos/floor-001/models/`） | CC BY-SA |
+| PBR 貼圖／HDRI | Poly Haven（經共用資產庫引用） | CC0 |
+| aincrad-lighting／glb-rig-loader／env-model-loader／LINK START | 全服共用引擎（相對路徑 import，不複製） | MIT |
+| 四首 OGG 配樂 | 本層原創（`floors/floor-020/audio/`） | 依倉庫內容授權 CC BY-SA 4.0 |
+| 程序化角色／場景／音效（fallback） | 本 Demo 原創程序生成 | 依倉庫授權 |
+
+## 鐵律對照進步（V2 後，部署載入成功時）
+
+| 面向 | V2 進步 | 仍未達標 |
+| :--- | :--- | :--- |
+| 角色動畫 | ⚠️→ 共用 GLB 角色＋11 骨自動綁骨步態 | 非 46 骨動捕／本層專屬模型；揮劍仍程序化 |
+| 動態光影 | ✅ 共用電影管線 Contact AO＋HDRI 環境光 | 無全域光照；上層底盤不投陰影（設計取捨） |
+| NPC 生命感 | ⚠️ 共用 GLB 具象 NPC | 無巡邏／日程；外型為共用模型客串 |
+| 音效空間感 | ⚠️ 本層 OGG 配樂分區切歌＋程序音效空間感 | 無 HRTF／混響 |
+| 資產品質 | ⚠️ CC0 PBR 貼圖組＋共用 GLB 環境建築 | 程序建築與 GLB 並存，風格統一待打磨 |
+| 效能 | 自適應降級保留，管線可關 | GLB 資產增加載入量，未做 LOD |
+
+## V2 已知限制
+
+- 共用資產僅在**部署路徑**下可載入；本地開檔預覽全部走程序化 fallback
+  （畫面與 V1 相同），需部署後實機確認 GLB 朝向／比例與管線色調。
+- GLB 角色朝向假設與程序化角色一致（+Z 面向）；若部署後發現轉向差異需加旋轉修正。
+- 配樂串流需部署路徑下 `floors/floor-020/audio/*.ogg` 存在；失敗自動靜默 fallback。
