@@ -80,7 +80,7 @@
     <option value="medium" selected>中（預設）</option>
     <option value="high">高</option>
   </select><br>
-  太陽高度角：<input id="sunElev" type="range" min="5" max="75" step="1" value="28" style="width:110px;vertical-align:middle;"> <span id="sunElevVal">28°</span><br>
+  天空時刻（JST）：<input id="skyHour" type="range" min="0" max="24" step="0.25" value="7.25" style="width:110px;vertical-align:middle;"> <span id="skyHourVal">—</span> <button id="btnSkyReal">現實時間</button><br>
   垂直誇大：<input id="ex" type="range" min="1" max="3" step="0.25" value="1"> <span id="exv">1.0×</span><br>
   鏡頭：
   <button data-v="top">俯視全圖</button>
@@ -144,6 +144,8 @@ import * as jsyaml from "js-yaml";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
 import { launchLinkStartLogin } from "../../shared/link-start-login.js";
 import { createPropLoader } from "./prop-loader.js";
+import { AincradClock, jstToMs, starInfo, getStarCatalog } from "../../shared/sky/sky-core.js";
+import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
 
 // TD-3h：LINK START 進場流程（帶自動化參數時跳過）
 const _tdIntroQs = new URLSearchParams(location.search);
@@ -483,9 +485,7 @@ THREE.ShaderChunk.lights_fragment_end = `
   }
 }
 `;
-const DAY_BG = new THREE.Color(0.36, 0.41, 0.48);
-const NIGHT_BG = new THREE.Color(0x03060d);
-scene.background = DAY_BG.clone();
+scene.background = null; // F-3s：天空盒（AincradSky）整個蓋滿，包括地平線以下
 scene.fog = null; // TD-4b：改由 compositeMat 以深度重建世界座標計算解析高度霧
 
 // 共用 CC0 HDRI 環境反射（僅作 IBL 反射，天空背景維持平流層深色）
@@ -1707,11 +1707,11 @@ window.__td = {
   sceneSamples: 0,
   debugMode: null,
   post: { ao: true, bloom: true, grade: true, windows: true, props: true, motion: true, shaft: true, sun: true, warning: 0 },
-  shot(name) {
+  shot(name, keepSky = false) { // keepSky：英雄鏡頭／按鈕不鎖定天空時刻，維持現實時間
+    const lockSky = (k) => { if (!keepSky) f80SkyLock(k); };
     _heroBreathing = false;
     if (typeof tdEmberFrame !== "undefined") tdEmberFrame = 0;
-    if (typeof applySunElevation === "function") applySunElevation(28);
-    if (typeof setDayNight === "function") setDayNight(true);
+    lockSky("D28"); // F-3s：預設白天鎖定時刻（各機位下面再換）
     if (camera.fov !== 50) {
       camera.fov = 50;
       camera.updateProjectionMatrix();
@@ -1773,22 +1773,22 @@ window.__td = {
       player.pos.set(-14.0, 0.65 + EYE_H, 1012.0);
       player.velY = 0; player.yaw = -0.304; player.pitch = 0.0645;
       camera.fov = 55; camera.updateProjectionMatrix();
-      if (typeof applySunElevation === "function") applySunElevation(14);
+      lockSky("D14");
       if (!_heroInputDone) _heroBreathing = true;
     } else if (name === "H2") {
       lookAtMap(-20.0, -1030.0, 0.65, -330.0, -1060.0, 0.0, 35.0);
       camera.fov = 60; camera.updateProjectionMatrix();
-      if (typeof applySunElevation === "function") applySunElevation(14);
+      lockSky("D14");
     } else if (name === "N1") {
       setMode("walk");
       player.pos.set(-14.0, 0.65 + EYE_H, 1012.0);
       player.velY = 0; player.yaw = -0.304; player.pitch = 0.0645;
       camera.fov = 55; camera.updateProjectionMatrix();
-      if (typeof setDayNight === "function") setDayNight(false, true);
+      lockSky("NIGHT");
     } else if (name === "N2") {
       lookAtMap(0.0, -980.0, 0.0, 0.0, -600.0, 0.0, 3.0);
       camera.fov = 60; camera.updateProjectionMatrix();
-      if (typeof setDayNight === "function") setDayNight(false, true);
+      lockSky("NIGHT");
     } else if (name === "W1") {
       const b0 = (ww.braziers && ww.braziers[0])
         ? ww.braziers[0]
@@ -1799,7 +1799,7 @@ window.__td = {
       const dS = Math.hypot(dxS, dyS) || 1.0;
       const w1x = b0.x + (dxS / dS) * 15.0, w1y = b0.y + (dyS / dS) * 15.0;
       lookAtMap(w1x, w1y, b0.z, b0.x, b0.y, 0.0, b0.z + 2.0);
-      if (typeof applySunElevation === "function") applySunElevation(14);
+      lockSky("D14");
     } else if (name === "C1") {
       lookAtMap(0, -1070, 0.15, 0, -1140, -0.055, -2.0);
     } else if (name === "C2") {
@@ -1812,72 +1812,103 @@ window.__td = {
     } else if (name === "A01") {
       lookAtMap(-10.0, -985.0, 0.0, 0.0, -1045.0, 0.0, 7.0);
       camera.fov = 60; camera.updateProjectionMatrix();
-      if (typeof applySunElevation === "function") applySunElevation(10);
+      lockSky("D10");
     } else if (name === "A02") {
       tdEmberFrame = 0;
       lookAtMap(52.0, -850.0, 0.0, 40.0, -840.0, 0.0, 1.6);
       camera.fov = 55; camera.updateProjectionMatrix();
-      if (typeof applySunElevation === "function") applySunElevation(10);
+      lockSky("D10");
     } else if (name === "A03") {
       tdEmberFrame = 0;
       lookAtMap(1022.7, -159.4, 6.0, 1031.1, -90.0, 0.0, 7.5);
       camera.fov = 60; camera.updateProjectionMatrix();
-      if (typeof applySunElevation === "function") applySunElevation(10);
+      lockSky("D10");
     } else if (name === "A04") {
       lookAtMap(1.5, -1212.0, 2.0, -1.5, -1100.0, 0.0, 2.5);
       camera.fov = 60; camera.updateProjectionMatrix();
-      if (typeof setDayNight === "function") setDayNight(false, true);
+      lockSky("NIGHT");
     } else if (name === "A05") {
       lookAtMap(-30.0, 300.0, 8.0, 0.0, 560.0, 0.0, 30.0);
       camera.fov = 60; camera.updateProjectionMatrix();
-      if (typeof applySunElevation === "function") applySunElevation(18);
+      lockSky("D18");
     } else if (name === "A06") {
       tdEmberFrame = 0;
       lookAtMap(0.0, 612.0, 82.0, 0.0, 700.0, 0.0, 74.0);
       camera.fov = 65; camera.updateProjectionMatrix();
-      if (typeof applySunElevation === "function") applySunElevation(14);
+      lockSky("D14");
     } else if (name === "U1") {
       lookAtMap(620.0, 500.0, 0.0, 780.0, 650.0, 0.0, 95.0);
       camera.fov = 70; camera.updateProjectionMatrix();
-      if (typeof applySunElevation === "function") applySunElevation(14);
+      lockSky("D14");
     } else if (name === "P1") {
       lookAtMap(-8.0, -1000.0, 0.0, -8.0, -940.0, 0.0, 1.2);
       camera.fov = 60; camera.updateProjectionMatrix();
-      if (typeof setDayNight === "function") setDayNight(false, true);
+      lockSky("NIGHT");
     } else if (name === "P1d") {
       lookAtMap(-8.0, -1000.0, 0.0, -8.0, -940.0, 0.0, 1.2);
       camera.fov = 60; camera.updateProjectionMatrix();
-      if (typeof applySunElevation === "function") applySunElevation(18);
+      lockSky("D18");
     } else if (name === "E1") {
       lookAtMap(40.0, -857.0, 0.0, 40.0, -820.5, 0.0, 4.5);
       camera.fov = 60; camera.updateProjectionMatrix();
-      if (typeof setDayNight === "function") setDayNight(false, true);
+      lockSky("NIGHT");
     } else if (name === "E1d") {
       lookAtMap(40.0, -857.0, 0.0, 40.0, -820.5, 0.0, 4.5);
       camera.fov = 60; camera.updateProjectionMatrix();
-      if (typeof setDayNight === "function") setDayNight(true, true);
-      if (typeof applySunElevation === "function") applySunElevation(14);
+      
+      lockSky("D14");
     } else if (name === "E1u") {
       lookAtMap(40.0, -840.0, 12.7, 40.01, -840.0, -1.553);
       camera.fov = 110; camera.updateProjectionMatrix();
-      if (typeof setDayNight === "function") setDayNight(false, true);
+      lockSky("NIGHT");
     } else if (name === "E2") {
       lookAtMap(53.0, -833.85, 0.4, 1028.5, -41.9, 0.0, 7.4);
       camera.fov = 50; camera.updateProjectionMatrix();
-      if (typeof setDayNight === "function") setDayNight(false, true);
+      lockSky("NIGHT");
       const chkBz = document.getElementById("chkBraziers");
       if (chkBz && !chkBz.checked) { chkBz.checked = true; chkBz.onchange({ target: chkBz }); }
     } else if (name === "X1") {
       lookAtMap(88.0, -880.0, 0.0, 40.0, -842.0, 0.0, 7.0);
       camera.fov = 60; camera.updateProjectionMatrix();
-      if (typeof setDayNight === "function") setDayNight(false, true);
+      lockSky("NIGHT");
     } else if (name === "X1d") {
       lookAtMap(88.0, -880.0, 0.0, 40.0, -842.0, 0.0, 7.0);
       camera.fov = 60; camera.updateProjectionMatrix();
-      if (typeof setDayNight === "function") setDayNight(true, true);
-      if (typeof applySunElevation === "function") applySunElevation(14);
+      lockSky("D14");
+    } else if (name === "SKYN") { // F-3s.8：北緣外側往北看 35°，紅玉星在畫面中央
+      lookAtMap(0.0, 1040.0, 0.0, 0.0, 1100.0, 0.6109);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      lockSky("STAR");
+    } else if (name === "SKYS") { // 南緣往南看 30.5°，空白名板在畫面中央
+      lookAtMap(0.0, -1040.0, 0.0, 0.0, -1100.0, 0.5323);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      lockSky("STAR");
+    } else if (name === "SKY1") { // 懸橋上的星空與遮擋
+      lookAtMap(0.0, -1200.0, 0.0, 0.0, -1400.0, 0.0, 260.0);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      lockSky("STAR");
+    } else if (name === "SKY2") { // 從主城隔著穹頂看外緣
+      lookAtMap(0.0, -800.0, 0.0, 0.0, -1300.0, 0.0, 420.0);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      lockSky("STAR");
+    } else if (name === "HZ1") { // 往南看雲海：體積雲淡出、接上共用雲帶的接縫
+      lookAtMap(0.0, -1040.0, 0.0, 0.0, -1500.0, -0.10);
+      camera.fov = 60; camera.updateProjectionMatrix();
+    } else if (name === "HZ2") { // 往北橫看整層：遠景加霧之後的顏色
+      lookAtMap(0.0, -1040.0, 0.0, 0.0, 0.0, 0.03);
+      camera.fov = 60; camera.updateProjectionMatrix();
+    } else if (name === "SUN1" || name === "SUN1o") { // 正對太陽（方位 80°、仰角 28°）；SUN1o 左轉 60°
+      lookAtMap(1022.7, -159.4, 6.0, 1121.2, -142.0, 0.49);
+      if (name === "SUN1o") player.yaw += Math.PI / 3;
+      camera.fov = 60; camera.updateProjectionMatrix();
+    } else if (name === "H1k") { // H1 的相機，黃昏
+      window.__td.shot("H1");
+      lockSky("DUSK");
     }
-    _tdHoverLock = (name === "A06" || name === "E1u");
+    // ?tdTime=<代號> 覆寫鎖定時刻（F-0.5 的日夜各一張）；沒有 tdTime 時用上面各機位的預設
+    const _tt = new URLSearchParams(location.search).get("tdTime");
+    if (_tt && F80_SKY_T[_tt]) lockSky(_tt);
+    _tdHoverLock = (name === "A06" || name === "E1u" || name === "SKYN" || name === "SKYS" || name === "SUN1");
     if (window.__td?.updatePropLod) window.__td.updatePropLod(true);
     return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch, fov: camera.fov };
   },
@@ -2025,59 +2056,102 @@ cloudBounceLight.target.position.set(0, 240, 0);
 scene.add(cloudBounceLight);
 scene.add(cloudBounceLight.target);
 
-let sunElevationDeg = 28;
-const SUN_AZIMUTH_RAD = -0.68;
-function computeSunDir(deg) {
-  const el = (deg * Math.PI) / 180.0;
-  return new THREE.Vector3(
-    Math.cos(el) * Math.cos(SUN_AZIMUTH_RAD),
-    Math.sin(el),
-    Math.cos(el) * Math.sin(SUN_AZIMUTH_RAD)
-  ).normalize();
-}
-
-// 平流層漸層天空球（日間深藍→黑＋太陽輝光；夜間深黑星空）
-const skyUniforms = {
-  uIsDay: { value: 1.0 },
-  uSunDir: { value: new THREE.Vector3(-900, 1400, 800).normalize() },
+// ───────────────────────── F-3s：接入共用天空（docs/shared/sky/，不改共用檔案）─────────────────────────
+// 方向、太陽、月亮、星星、天空盒全部由 AincradSky／AincradClock 提供；第 80 層自己負責第 81 層底盤、腳下雲海、曝光、霧濃度，
+// 並用 f80SkyApply() 把共用光照換算成本層已校準的亮度（參考時刻 D28／NIGHT 的數值和接入前完全一樣）。
+const F80_SKY_Q = { off: "low", low: "low", medium: "medium", high: "high" };
+const F80_SKY_T = {
+  D28: jstToMs(2026, 6, 21, 7, 17), D18: jstToMs(2026, 6, 21, 6, 26), D14: jstToMs(2026, 6, 21, 6, 6), D10: jstToMs(2026, 6, 21, 5, 45),
+  DUSK: jstToMs(2026, 6, 21, 18, 40), NIGHT: jstToMs(2026, 11, 25, 19, 30), STAR: jstToMs(2026, 11, 6, 21, 0),
 };
-const skyDome = new THREE.Mesh(
-  new THREE.SphereGeometry(13500, 32, 20),
-  new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-    uniforms: skyUniforms,
-    vertexShader: `
-      varying vec3 vWorldDir;
-      void main() {
-        vWorldDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform float uIsDay;
-      uniform vec3 uSunDir;
-      varying vec3 vWorldDir;
-      void main() {
-        float h = clamp(vWorldDir.y, -0.2, 1.0);
-        vec3 dayZenith = vec3(0.04, 0.07, 0.13);
-        vec3 dayHorizon = vec3(0.36, 0.41, 0.48);
-        vec3 nightZenith = vec3(0.005, 0.009, 0.022);
-        vec3 nightHorizon = vec3(0.025, 0.045, 0.09);
-        vec3 col = mix(
-          mix(nightHorizon, nightZenith, smoothstep(0.0, 0.65, h)),
-          mix(dayHorizon, dayZenith, smoothstep(-0.05, 0.45, h)),
-          uIsDay
-        );
-        float sunDot = max(dot(normalize(vWorldDir), uSunDir), 0.0);
-        col += uIsDay * (vec3(1.0, 0.92, 0.78) * pow(sunDot, 220.0) * 1.1 + vec3(1.0, 0.86, 0.66) * pow(sunDot, 16.0) * 0.10);
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
-  })
-);
-scene.add(skyDome);
+await loadStarData(); // 先載星表，否則會退回程序星表
+const f80SkyPreset = await loadPreset("../../shared/sky/presets/floor-080.json");
+const f80Clock = new AincradClock(); // 預設＝現實時間（JST）
+const f80Sky = new AincradSky({ renderer, scene, camera, preset: f80SkyPreset, quality: "medium" });
+let f80SkyLocked = false;
+// 星座：先登記、預設隱藏（連線／名稱屬於 F-3b）
+try {
+  const f80Con = await (await fetch("../../shared/sky/constellations/floor-080.sample.json")).json();
+  f80Sky.setConstellations(f80Con.constellations, { key: "f080" });
+} catch (err) { console.warn("[f80Sky] constellations:", err); }
+let sunElevationDeg = 28; // 唯讀顯示用（由天空更新）
+
+// 校準：參考時刻 D28（day）／NIGHT（night）的共用光照值（sky-core 0.2.0，用 _updateLight 的公式在 Node 算出）
+const F80_SKY_REF = {
+  day: { K: [3.2 * 0.9489, 3.2 * 0.8745, 3.2 * 0.8308], H: [0.0921, 0.1706, 0.3722], F: [0.2522, 0.4589, 0.7960] },
+  night: { K: [0.3474 * 0.55, 0.3474 * 0.65, 0.3474 * 0.95], H: [0.0837, 0.1304, 0.2437], F: [0.0110, 0.0180, 0.0400] },
+};
+// 第 80 層現行線性值（接入前 setDayNight／雲海 shader／composite 的數字）
+const _c = (hex) => { const k = new THREE.Color(hex); return [k.r, k.g, k.b]; };
+const F80_SKY_BASE = {
+  day: {
+    sunCol: [1.0, 0.96, 0.90], sunInt: 2.2, hemiCol: _c(0xb9c1c9), hemiInt: 0.34, cloudSun: [1.0, 0.94, 0.84], cloudAmb: [0.42, 0.54, 0.72],
+    bounceCol: _c(0xb4c0cc), bounceInt: 0.22, haze: [0.36 * 0.72, 0.41 * 0.72, 0.48 * 0.72], hazeSun: [1.0 * 0.60, 0.86 * 0.60, 0.66 * 0.60],
+  },
+  night: {
+    sunCol: _c(0xb8c4d8), sunInt: 1.05, hemiCol: _c(0x46546a), hemiInt: 0.72, cloudSun: [0.22 * 3.2, 0.28 * 3.2, 0.42 * 3.2], cloudAmb: [0.16, 0.20, 0.27],
+    bounceCol: _c(0x8090a8), bounceInt: 0.52, haze: [0.020, 0.026, 0.040], hazeSun: [0.020, 0.026, 0.040],
+  },
+};
+const _f80R = (cur, ref) => cur.map((v, i) => Math.min(3, Math.max(0, v / Math.max(ref[i], 1e-6))));
+function f80SkyRatios() {
+  const L = f80Sky.lighting, mode = isDayMode ? "day" : "night", ref = F80_SKY_REF[mode];
+  const K = [L.keyColor.r * L.keyIntensity, L.keyColor.g * L.keyIntensity, L.keyColor.b * L.keyIntensity];
+  return {
+    mode, K, H: [L.hemiSky.r, L.hemiSky.g, L.hemiSky.b], F: [L.fogColor.r, L.fogColor.g, L.fogColor.b],
+    RK: _f80R(K, ref.K), RH: _f80R([L.hemiSky.r, L.hemiSky.g, L.hemiSky.b], ref.H), RF: _f80R([L.fogColor.r, L.fogColor.g, L.fogColor.b], ref.F),
+  };
+}
+function f80SkyApply() {
+  const L = f80Sky.lighting;
+  f80Sky.applyLighting({ sun: sunLight, distance: 1800, target: sunLight.target.position });
+  const q = f80SkyRatios(), B = F80_SKY_BASE[q.mode];
+  const mul = (base, R) => base.map((v, i) => v * R[i]);
+  sunLight.color.setRGB(...mul(B.sunCol, q.RK)); sunLight.intensity = B.sunInt;
+  hemiLight.color.setRGB(...mul(B.hemiCol, q.RH)); hemiLight.intensity = B.hemiInt;
+  const yR = (0.2126 * q.K[0] + 0.7152 * q.K[1] + 0.0722 * q.K[2]) / Math.max(0.2126 * F80_SKY_REF[q.mode].K[0] + 0.7152 * F80_SKY_REF[q.mode].K[1] + 0.0722 * F80_SKY_REF[q.mode].K[2], 1e-6);
+  cloudBounceLight.color.setRGB(...B.bounceCol); cloudBounceLight.intensity = B.bounceInt * Math.min(3, Math.max(0, yR));
+  cloudUniforms.uCloudSunCol.value.set(...mul(B.cloudSun, q.RK));
+  cloudUniforms.uCloudAmbCol.value.set(...mul(B.cloudAmb, q.RH));
+  compositeMat.uniforms.uHazeCol.value.set(...mul(B.haze, q.RF));
+  compositeMat.uniforms.uHazeSunCol.value.set(...mul(B.hazeSun, q.mode === "day" ? q.RK : q.RF));
+  cloudUniforms.uSunDir.value.copy(L.keyDir);
+  sunElevationDeg = (Math.asin(Math.min(1, Math.max(-1, L.sunDir.y))) * 180) / Math.PI;
+  duskT = Math.max(0, Math.min(1, (26 - sunElevationDeg) / 21));
+  compositeMat.uniforms.uGodRayStrength.value = 0.24 + 0.42 * duskT;
+}
+function f80SkyLock(key) {
+  if (!F80_SKY_T[key]) return false;
+  f80Clock.setMs(F80_SKY_T[key]); f80Clock.setSpeed(0);
+  f80Sky.meteorRateScale = 0; f80SkyLocked = true;
+  setDayNight(!(key === "NIGHT" || key === "STAR"), true);
+  f80Sky._lightTimer = 0;
+  f80Sky.update(F80_SKY_T[key], 0);
+  f80SkyApply();
+  return true;
+}
+// 偵錯與驗收用（F-3s.9）
+window.__td.sky = { clock: f80Clock, sky: f80Sky, lock: f80SkyLock, T: F80_SKY_T };
+window.__td.skyHour = (h) => { f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.setSpeed(1); f80Clock.setHours(h); };
+window.__td.skyLines = (on) => f80Sky.showConstellations("f080", on);
+// R(x) 與即時值對參考值（D28／NIGHT 時刻都應該是 1.00±0.01）
+window.__td.skyCal = () => {
+  const q = f80SkyRatios(), ref = F80_SKY_REF[q.mode];
+  const dev = (cur, r) => Math.max(...cur.map((v, i) => Math.abs(v / Math.max(r[i], 1e-9) - 1)));
+  return { mode: q.mode, RK: q.RK.map((v) => +v.toFixed(4)), RH: q.RH.map((v) => +v.toFixed(4)), RF: q.RF.map((v) => +v.toFixed(4)), maxDevK: +dev(q.K, ref.K).toFixed(4), maxDevH: +dev(q.H, ref.H).toFixed(4), maxDevF: +dev(q.F, ref.F).toFixed(4), ms: f80Clock.ms, T: Object.fromEntries(Object.entries(F80_SKY_T)) };
+};
+// 7 個時刻的紅玉星（HR 6134）與空白名板（HR 8781／8775／15／39）方位仰角
+window.__td.skyCheck = () => {
+  const cat = getStarCatalog(), out = {};
+  for (const [k, ms] of Object.entries(F80_SKY_T)) {
+    const r = starInfo(cat, 6134, ms);
+    const pl = [8781, 8775, 15, 39].map((hr) => starInfo(cat, hr, ms));
+    const v = pl.reduce((acc, i) => { const e = (i.el * Math.PI) / 180, a = (i.az * Math.PI) / 180; acc[0] += Math.cos(e) * Math.sin(a); acc[1] += Math.sin(e); acc[2] += -Math.cos(e) * Math.cos(a); return acc; }, [0, 0, 0]);
+    const n = Math.hypot(...v); const el = (Math.asin(v[1] / n) * 180) / Math.PI; let az = (Math.atan2(v[0], -v[2]) * 180) / Math.PI; if (az < 0) az += 360;
+    out[k] = { ruby: { az: +r.az.toFixed(2), el: +r.el.toFixed(2) }, plate: { az: +az.toFixed(1), el: +el.toFixed(1) } };
+  }
+  return out;
+};
 
 // ───────────────────────── T-34：程序化 3D Worley-Perlin FBM 體積雲紋理（WebGL2） ─────────────────────────
 function buildCloud3DNoiseTexture(size = 64) {
@@ -2160,6 +2234,8 @@ const cloudUniforms = {
   uCloudOffset: { value: new THREE.Vector2(0.0, 0.0) },
   uWindDir: { value: new THREE.Vector2(0.92, 0.38) },
   uSunDir: { value: sunLight.position.clone().normalize() },
+  uCloudSunCol: { value: new THREE.Vector3(1.0, 0.94, 0.84) }, // F-3s：由 f80SkyApply 寫入（參考時刻＝接入前的數值）
+  uCloudAmbCol: { value: new THREE.Vector3(0.42, 0.54, 0.72) },
 };
 
 const CLOUD_PRESETS = {
@@ -2301,6 +2377,8 @@ const cloudRayMat = new THREE.ShaderMaterial({
     uCamWorld: { value: new THREE.Matrix4() },
     uCamPos: { value: new THREE.Vector3() },
     uSunDir: cloudUniforms.uSunDir,
+    uCloudSunCol: cloudUniforms.uCloudSunCol,
+    uCloudAmbCol: cloudUniforms.uCloudAmbCol,
     uCloudOffset: cloudUniforms.uCloudOffset,
     uIsDay: cloudUniforms.uIsDay,
     uFar: { value: camera.far },
@@ -2338,6 +2416,8 @@ const cloudRayMat = new THREE.ShaderMaterial({
     uniform mat4 uCamWorld;
     uniform vec3 uCamPos;
     uniform vec3 uSunDir;
+    uniform vec3 uCloudSunCol;
+    uniform vec3 uCloudAmbCol;
     uniform vec2 uCloudOffset;
     uniform float uIsDay;
     uniform float uFar;
@@ -2429,8 +2509,8 @@ const cloudRayMat = new THREE.ShaderMaterial({
           float stepLen = (tMax - tMin) / float(uSteps);
           float t = tMin + jitter * stepLen;
           float phase = mix(hgPhase(cosTheta, 0.65), hgPhase(cosTheta, -0.25), 0.35);
-          vec3 sunCol = mix(vec3(0.22, 0.28, 0.42) * 3.2, vec3(1.0, 0.94, 0.84), uIsDay);
-          vec3 ambCol = mix(vec3(0.16, 0.20, 0.27), vec3(0.42, 0.54, 0.72), uIsDay);
+          vec3 sunCol = uCloudSunCol;
+          vec3 ambCol = uCloudAmbCol;
 
           for (int i = 0; i < 64; i++) {
             if (i >= uSteps || trans < 0.02) break;
@@ -2848,21 +2928,6 @@ document.getElementById("selCloudQuality").onchange = (e) => {
   compositeMat.uniforms.uGodRaySamples.value = p.godSamples;
 };
 
-// 夜間星點（確定性分布）
-const starPositions = [];
-for (let i = 0; i < 1200; i++) {
-  const u = ((i * 2654435761) >>> 0) / 4294967296;
-  const v = (((i + 97) * 2246822519) >>> 0) / 4294967296;
-  const theta = u * Math.PI * 2;
-  const phi = Math.acos(0.15 + 0.85 * v);
-  const rad = 9000;
-  starPositions.push(rad * Math.sin(phi) * Math.cos(theta), rad * Math.cos(phi), rad * Math.sin(phi) * Math.sin(theta));
-}
-const starGeo = new THREE.BufferGeometry();
-starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPositions, 3));
-const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xdbeeff, size: 18, sizeAttenuation: true, fog: false }));
-stars.visible = false;
-scene.add(stars);
 
 // 高空切風粒子線（WNW → ESE）
 const WIND_COUNT = 220;
@@ -3077,7 +3142,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
   computeEastLOS();
   checkWorldReady();
   if (skipIntro) {
-    if (window.__td?.shot) window.__td.shot("H1");
+    if (window.__td?.shot) window.__td.shot("H1", true);
     if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
   }
 });
@@ -3114,8 +3179,7 @@ function bakeRoofMap() {
     o.visible = false;
   };
   hideObj(f81Node);
-  hideObj(skyDome);
-  hideObj(stars);
+  hideObj(f80Sky?.group);
   hideObj(windLines);
   hideObj(labelGroup);
   root.traverse((o) => {
@@ -3194,8 +3258,10 @@ function tryApplyTdUrlParams() {
   const tdShot = qs.get("tdShot");
   const tdDebug = qs.get("tdDebug");
   const tdPost = qs.get("tdPost");
-  if (!tdQ && !tdShot && !tdDebug && !tdPost) { _tdUrlApplied = true; return; }
+  const tdTimeQ = qs.get("tdTime");
+  if (!tdQ && !tdShot && !tdDebug && !tdPost && !tdTimeQ && !qs.has("tdPerf")) { _tdUrlApplied = true; return; }
   _tdUrlApplied = true;
+  if (!tdShot) f80SkyLock(F80_SKY_T[tdTimeQ] ? tdTimeQ : "D28"); // ?tdPerf= ／ ?tdQ= 沒給 tdTime 時一律 D28，效能數字才能比較
   if (tdPost && window.__td?.post) {
     for (const pair of tdPost.split(",")) {
       const [k, v] = pair.split(":");
@@ -4201,7 +4267,7 @@ function buildEmberHall() {
 
   const winGlassGeo = mergeGeometries(winGlassGeoms, false);
   winGlassGeoms.forEach((g) => g.dispose());
-  const winGlassMat = makeHallGlassMat({ pane: 1, hor: 1, inward: [-1, 0, 0], alpha: 0.2, frostA: 0.7, gain: 0.125, outGain: 2.4, outTint: [1.0, 0.93, 0.78] });
+  const winGlassMat = makeHallGlassMat({ pane: 1, hor: 1, inward: [-1, 0, 0], alpha: 0.2, frostA: 0.7, gain: 0.131, outGain: 2.4, outTint: [1.0, 0.93, 0.78] });
   const winGlassMesh = new THREE.Mesh(winGlassGeo, winGlassMat);
   winGlassMesh.userData.tdSkipRoofBake = true;
   hallShellGroup.add(winGlassMesh);
@@ -7904,20 +7970,9 @@ document.getElementById("chkBraziers").onchange = (e) => {
   for (const pl of brazierLights) pl.visible = pl.userData.always || braziersLit;
 };
 
-function applySunElevation(deg) {
-  sunElevationDeg = Math.max(5, Math.min(75, Number(deg) || 28));
-  document.getElementById("sunElevVal").textContent = `${sunElevationDeg}°`;
-  const dir = computeSunDir(sunElevationDeg);
-  skyUniforms.uSunDir.value.copy(dir);
-  cloudUniforms.uSunDir.value.copy(dir);
-  sunLight.position.copy(sunLight.target.position).addScaledVector(dir, 1800);
-  duskT = Math.max(0, Math.min(1, (26 - sunElevationDeg) / 21));
-  sunLight.color.setRGB(1.0, 0.96 - 0.24 * duskT, 0.90 - 0.46 * duskT);
-  compositeMat.uniforms.uGodRayStrength.value = 0.24 + 0.42 * duskT;
-  setMoodWeights(moodUniforms, { dusk: isDayMode ? duskT : 1.0, dawn: 0, warning: Number(window.__td?.post?.warning || 0) });
-}
-document.getElementById("sunElev").oninput = (e) => applySunElevation(e.target.value);
-applySunElevation(28);
+// F-3s：天空時刻滑桿（不鎖定，從該時刻起照現實速度走）與「現實時間」按鈕
+document.getElementById("skyHour").oninput = (e) => { f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.setSpeed(1); f80Clock.setHours(Number(e.target.value)); };
+document.getElementById("btnSkyReal").onclick = () => { f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.sync(); };
 
 function syncLampNightVisuals(nightFactor) {
   if (window.__td?._procLampHeadMat) {
@@ -7941,38 +7996,22 @@ function setDayNight(isDay, instant = false) {
   isDayMode = isDay;
   document.getElementById("btnDay").classList.toggle("active", isDay);
   document.getElementById("btnNight").classList.toggle("active", !isDay);
-  scene.background = (isDay ? DAY_BG : NIGHT_BG).clone();
+  // F-3s：天空背景、霧色、主光／半球光／雲海反射光的顏色與強度改由 f80SkyApply() 負責；這裡只留霧濃度、曝光、環境光強度
   compositeMat.uniforms.uHazeSigma.value = isDay ? (1.0 / 1400.0) : (1.0 / 2600.0);
-  if (isDay) {
-    compositeMat.uniforms.uHazeCol.value.set(0.36 * 0.72, 0.41 * 0.72, 0.48 * 0.72);
-    compositeMat.uniforms.uHazeSunCol.value.set(1.0 * 0.60, 0.86 * 0.60, 0.66 * 0.60);
-  } else {
-    compositeMat.uniforms.uHazeCol.value.set(0.020, 0.026, 0.040);
-    compositeMat.uniforms.uHazeSunCol.value.set(0.020, 0.026, 0.040);
-  }
   scene.environmentIntensity = isDay ? 0.40 : 0.42;
   renderer.toneMappingExposure = isDay ? 0.82 : 1.75;
-  hemiLight.color.setHex(isDay ? 0xb9c1c9 : 0x46546a);
   hemiLight.groundColor.setHex(isDay ? 0x2a2c30 : 0x101418);
-  hemiLight.intensity = isDay ? 0.34 : 0.72;
-  cloudBounceLight.color.setHex(isDay ? 0xb4c0cc : 0x8090a8);
-  cloudBounceLight.intensity = isDay ? 0.22 : 0.52;
-  sunLight.color.setHex(isDay ? 0xfff4e6 : 0xb8c4d8);
-  sunLight.intensity = isDay ? 2.2 : 1.05;
-  if (isDay) applySunElevation(sunElevationDeg);
   if (moodUniforms.uSat) moodUniforms.uSat.value = isDay ? 0.78 : 0.85;
-  skyUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   tdSetGlassSky(isDay);
   cloudUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   if (instant) {
     TD_LIGHT.uTdLampW.value = isDay ? 0.0 : 70.0;
     syncLampNightVisuals(isDay ? 0.0 : 1.0);
   }
-  stars.visible = !isDay;
   setMoodWeights(moodUniforms, { dusk: isDay ? duskT : 1.0, dawn: 0, warning: Number(window.__td?.post?.warning || 0) });
 }
-document.getElementById("btnDay").onclick = () => setDayNight(true);
-document.getElementById("btnNight").onclick = () => setDayNight(false);
+document.getElementById("btnDay").onclick = () => f80SkyLock("D28");
+document.getElementById("btnNight").onclick = () => f80SkyLock("NIGHT");
 
 const views = {
   top:     { pos: [0, 2600, 1], tgt: [0, 0, 0], flat: true },
@@ -7989,8 +8028,8 @@ document.querySelectorAll("button[data-v]").forEach((b) => b.onclick = () => {
   camera.position.set(v.pos[0], v.pos[1] * s, v.pos[2]);
   controls.target.set(v.tgt[0], v.tgt[1] * s, v.tgt[2]);
 });
-document.getElementById("btnViewH1").onclick = () => { stopHeroBreathing(); window.__td.shot("H1"); };
-document.getElementById("btnViewH2").onclick = () => { stopHeroBreathing(); window.__td.shot("H2"); };
+document.getElementById("btnViewH1").onclick = () => { stopHeroBreathing(); window.__td.shot("H1", true); };
+document.getElementById("btnViewH2").onclick = () => { stopHeroBreathing(); window.__td.shot("H2", true); };
 
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
@@ -8767,8 +8806,23 @@ renderer.setAnimationLoop((now) => {
   updateGroundDetailLOD(refLod.x, refLod.z);
 
   // TD-1Sb：以相機／目標為中心、品質分級與 texel 對齊的陰影貼圖
-  const sunDirNow = computeSunDir(sunElevationDeg);
-  const elRadSh = (sunElevationDeg * Math.PI) / 180.0;
+  // F-3s：天空更新（截圖鎖定時，雲帶漂移、閃爍、時間全部停住）；之後換算成本層的光照
+  const skyDt = f80SkyLocked ? 0 : rawDt;
+  if (f80Sky.qualityName !== F80_SKY_Q[cloudQuality]) f80Sky.setQuality(F80_SKY_Q[cloudQuality]);
+  f80Sky.update(f80Clock.tick(skyDt), skyDt);
+  f80SkyApply();
+  {
+    const tm = f80Clock.time, txt = `${String(tm.hh).padStart(2, "0")}:${String(tm.mm).padStart(2, "0")}` + (f80SkyLocked ? "（鎖定）" : f80Clock.following ? "（現實）" : "");
+    const hv = document.getElementById("skyHourVal");
+    if (hv.textContent !== txt) { hv.textContent = txt; if (document.activeElement?.id !== "skyHour") document.getElementById("skyHour").value = String(tm.hours); }
+  }
+  if (!f80SkyLocked) {
+    const elNow = (Math.asin(Math.min(1, Math.max(-1, f80Sky.lighting.sunDir.y))) * 180) / Math.PI;
+    if (isDayMode && elNow < -4) setDayNight(false);
+    else if (!isDayMode && elNow > -2) setDayNight(true);
+  }
+  const sunDirNow = f80Sky.lighting.keyDir.clone();
+  const elRadSh = Math.asin(Math.min(1, Math.max(-1, sunDirNow.y)));
   const shDist = Math.min(3000.0, 300.0 / Math.max(Math.sin(elRadSh), 0.1));
   const isWalkSh = (mode === "walk");
   const effShQ = window.__td?._debugSaved ? window.__td._debugSaved.cloudQuality : cloudQuality;
@@ -8805,9 +8859,6 @@ renderer.setAnimationLoop((now) => {
   sunLight.shadow.bias = -0.04 / (shFar - 1.0);
   sunLight.shadow.normalBias = 0.6 * shTexel;
   TD_LIGHT.uTdF81On.value = (mode === "walk" && f81Node && f81Node.visible) ? 1.0 : 0.0;
-  if (isDayMode) {
-    sunLight.intensity = 2.2;
-  }
 
   const curPreset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
   window.__cloudState = {
@@ -8907,7 +8958,7 @@ renderer.setAnimationLoop((now) => {
         compositeMat.uniforms.uShaftTex.value = shaftRT.texture;
       }
 
-      _sunProj.copy(cloudUniforms.uSunDir.value).multiplyScalar(5000).add(camera.position).project(camera);
+      _sunProj.copy(f80Sky.lighting.sunDir).multiplyScalar(5000).add(camera.position).project(camera);
       const sunVis = (_sunProj.z < 1.0 && Math.abs(_sunProj.x) <= 1.35 && Math.abs(_sunProj.y) <= 1.35) ? 1.0 : 0.0;
       let sunVisF81 = 1.0;
       if (TD_LIGHT.uTdF81On.value > 0.5 && camera.position.y <= 245.5 && cloudUniforms.uSunDir.value.y >= 0.01) {
@@ -8951,7 +9002,7 @@ renderer.setAnimationLoop((now) => {
 // TD-3h：遮罩期間暖機（compileAsync + H1 預熱 8 幀），完成後進入 H1
 const _tdWarmupDone = worldReady.then(async () => {
   if (skipIntro) return;
-  if (window.__td?.shot) window.__td.shot("H1");
+  if (window.__td?.shot) window.__td.shot("H1", true);
   try {
     if (typeof renderer.compileAsync === "function") {
       await renderer.compileAsync(scene, camera);
@@ -9023,7 +9074,7 @@ Promise.all([introDone, worldReady, _tdWarmupDone]).then(([introRes]) => {
   }
   if (!skipIntro) {
     _heroInputDone = false;
-    if (window.__td?.shot) window.__td.shot("H1");
+    if (window.__td?.shot) window.__td.shot("H1", true);
     _heroBreathing = true;
     if (navigator.userActivation?.hasBeenActive) {
       setSoundscape(true, true);
