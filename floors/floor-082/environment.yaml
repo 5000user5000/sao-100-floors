@@ -26,3 +26,29 @@ claim_status: "claimed"
 atmosphere: "雪見溫泉、湯煙、梅花早櫻與地獄谷蒸汽"
 bgm: "Haruyu"
 theme_color: "#c0392b"
+
+zone_id: "floor-082-yukimi-jigoku"
+zone_name: "雪見地獄與春湯之鄉（春湯町、湯煙雪原與地獄谷）"
+human_curator: "@KevinSinceVol1"
+ai_assisted: true
+ai_role: "人類定調溫泉鄉與地獄谷；AI 協助整理五感規格，經層主人工審校"
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 70.5
+climate:
+  base_temp_c:
+    entrance: -2.0
+    main_town: 12.0
+    hell_valley: 38.0
+lighting:
+  sunlight_kelvin_noon: 6200
+  sunset_kelvin: 3000
+  night_ambient_source: "紅燈籠、湯煙反射與雪地月光"
+sensory_details:
+  olfactory_scents:
+    - source: "春湯町湯渠與梅花"
+      note: "淡硫磺、梅花香、溫泉蛋與檜木"
+    - source: "地獄谷"
+      note: "濃硫磺與沸泉蒸汽"
+  soundscape_layers:
+    ambient_bed: "湯渠水聲、木屐聲、風鈴、間歇泉低鳴"

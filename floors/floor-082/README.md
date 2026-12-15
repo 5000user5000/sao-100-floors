@@ -6,6 +6,7 @@ status: "draft"
 floor_keeper: "@KevinSinceVol1"
 canon_anchor: false
 diameter_km: 1.95
+recommended_level: "106-110"
 biome: "雪見溫泉地獄谷、階梯溫泉町、湯煙雪原"
 ai_assisted: true
 ai_role: "人類定調溫泉鄉主題、雙鬼抉擇與旅館投資；AI 協助整理規格與平衡，經層主人工審校"
