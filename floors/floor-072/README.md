@@ -13,11 +13,6 @@ ai_role: "Muse 協助撰寫 v0.1 骨架、v0.2 迭代與 v0.3 模組，層主審
 human_curator: "@xela0227"
 ---
 
-<!-- ⚠️ DRAFT — 待層主回答 Q4（中文 README 是否同步補第 5 節「道具與情報經濟」與檔案索引，讓中英結構一致）後才決定是否納入 v0.3 PR。
-     若 Q4 答「同步」：刪除本註解即可整檔納入。
-     若 Q4 答「不同步」：整檔不納入 PR（中文 README 維持 v0.2 版），一步丟棄。
-     本檔新增／修訂處：頂部導覽、§1 map.yaml 說明、§4 菁英怪圓規掉落與 Boss 定案、§5 道具與情報經濟（新）、§6 編號（原 §5）、檔案索引（新）。 -->
-
 # 第 072 層：歐茲摩特與密碼之城
 
 > [English](./README.en.md) | [守層 Boss](./boss.md) | [空間地圖](./map.yaml) | [道具](./items/README.md) | [情報經濟](./economy.md) | [五感環境](./environment.yaml) | [音樂規格](./audio.md)
