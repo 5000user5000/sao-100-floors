@@ -667,6 +667,9 @@ export function deepMerge(base, over) {
  *   { shape: 'rect', center, size: [w, d], rotationDeg, show }
  * 'projection' = the floor's artificial dome shows there; 'blocked' = physical structure
  * (drawn by the floor, not by the sky). Anywhere else = the open, real sky.
+ * The open sky is the tower's: with no 'projection' area (only 'blocked', or []), time, atmosphere,
+ * clouds, stars, sun, moon, specials, fog colour/haze and weather particles have no effect; only
+ * dome.areas/heightM, fog.density, weather's extra fog density and edge still apply (p.hasProjection).
  */
 export function resolvePreset(preset = {}) {
   const p = deepMerge(PRESET_DEFAULTS, preset);

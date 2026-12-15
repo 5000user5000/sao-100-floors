@@ -995,9 +995,9 @@ export class AincradSky {
     u.uDeckOff.value.copy(this.deckOffset);
     this.weatherUniforms.uWTime.value = this.elapsed;
 
-    // sky-view LUTs: the real sky always; the projection's only when it differs
+    // sky-view LUTs: the real sky always; the projection's only when there is one and it differs
     this._renderLut(this.lutReal, st.real.sun.dir, 1, 1);
-    const shareLut = st.sameMoment && !this._domeAtmosphereDiffers;
+    const shareLut = !p.hasProjection || (st.sameMoment && !this._domeAtmosphereDiffers);
     if (!shareLut) this._renderLut(this.lutDome, st.dome.sun.dir, p.atmosphere.turbidity, p.atmosphere.rayleigh);
     u.uLutDome.value = shareLut ? this.lutReal.texture : this.lutDome.texture;
 
