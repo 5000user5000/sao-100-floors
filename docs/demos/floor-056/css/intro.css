@@ -1,0 +1,18 @@
+/* 第 56 層 帕尼村與巨樹古道 — 進場畫面（原單檔第 145–161 行） */
+  /* ── intro ── */
+  #intro{position:fixed;z-index:20;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;
+    padding:0 20px calc(34px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:linear-gradient(180deg,transparent,rgba(4,9,15,.55) 46%,rgba(4,9,15,.88));
+    transition:opacity .9s;text-align:center;user-select:none;-webkit-user-select:none}
+  #intro.gone{opacity:0;pointer-events:none}
+  #intro .i1{font-size:11px;letter-spacing:.62em;text-indent:.62em;color:#a9c6d4;text-shadow:0 1px 6px #000}
+  #intro h1{font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;font-weight:900;margin:6px 0 0;font-size:clamp(30px,6vw,52px);
+    letter-spacing:.22em;text-indent:.22em;color:#f4ecdd;text-shadow:0 2px 18px rgba(0,0,0,.85)}
+  #intro .i2{margin-top:8px;font-size:12.5px;letter-spacing:.24em;text-indent:.24em;color:#c3d4df;text-shadow:0 1px 6px #000}
+  #intro .rule{width:min(420px,80vw);height:1px;margin:16px 0 4px;background:linear-gradient(90deg,transparent,#7fd4e8 30%,#7fd4e8 70%,transparent)}
+  #enter{margin-top:14px;appearance:none;cursor:pointer;border:1px solid rgba(150,215,235,.75);color:#eaf7fc;
+    background:linear-gradient(180deg,rgba(26,72,94,.85),rgba(10,32,46,.9));font:700 15px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+    letter-spacing:.42em;text-indent:.42em;padding:13px 44px;min-height:48px;
+    clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);transition:filter .2s}
+  #enter:hover{filter:brightness(1.35)}
+  #intro .i3{margin-top:12px;font-size:11px;color:rgba(185,205,220,.8);letter-spacing:.1em;line-height:1.8}

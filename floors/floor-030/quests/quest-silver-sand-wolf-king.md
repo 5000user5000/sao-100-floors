@@ -32,3 +32,18 @@ human_curator: "@roblox01011"
 ## 4. 旗標與獎勵
 - `flag_f030_silver_sand_pool_safe: true`；`flag_f030_wolf_king_driven_off: true`（分支 A／C）。
 - 獎勵：3,500 Col、湖底銀沙 ×3、狼王利齒 ×1（分支 B）。不越階。
+
+## 5. 深化 v2：flag_rules 狀態機（本計畫原創，引擎可載入）
+
+```yaml
+flag_rules:
+  quest_id: "quest-f030-silver-sand-wolf-king"
+  states: [available, active, branch_chosen, completed, failed_soft]
+  transitions:
+    - {from: available, to: active, on: accept}
+    - {from: active, to: branch_chosen, on: choose_branch}
+    - {from: branch_chosen, to: completed, on: report_back, set_flags: ["flag_f030_silver_sand_pool_safe", "flag_f030_wolf_king_driven_off"]}
+    - {from: active, to: failed_soft, on: abandon, note: "可重新接取，不鎖旗標"}
+  idempotent: true
+  cross_floor: "僅讀寫 flag_f029_*/flag_f030_*，不定義相鄰層"
+```

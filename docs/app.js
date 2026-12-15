@@ -28,11 +28,14 @@ const COPY = {
     btnPlay: '🎮 Link Start · 複製 AI 試玩提示詞',
     btnPlay3D: '⚔️ Link Start · 進入 3D 實機試玩',
     btnPlay3DF003: '🌲 Link Start · 進入第 3 層迷霧森林 3D 漫遊',
+    btnPlay3DF007: '🏟️ Link Start · 試玩第 7 層鬥技場 3D 機關原型',
+    btnPlay3DF010: '🎋 Link Start · 進入第 10 層和風竹林 3D 實機',
     btnPlay3DF011: '🌉 Link Start · 試玩第 11 層載重吊橋互動 Demo',
     btnPlay3DBoss: (n) => `🌊 Link Start · 進入第 ${n} 層 3D 完整世界`,
     btnPlay3DF020: '☀️ Link Start · 試玩第 20 層太陽平原讀影 Demo',
     btnPlay3DF027: '🐉 Link Start · 試玩第 27 層龍眠呼吸週期 Demo',
     btnWhitecat: '進入白貓小鎮 3D 漫遊',
+    btnPlay3DF045: '💧 Link Start · 第 45 層琉璃水都 · 全層探索與三閘街區',
     btnPlay3DF076: '⚡ Link Start · 進入第 76 層弧光之層 3D 世界',
     btnPlay3DF080: '☁️ Link Start · 進入第 80 層雲層穿破點 3D 世界',
     btnPlayCopied: '✓ 已複製！貼給 AI 即可潛行試玩',
@@ -76,16 +79,19 @@ const COPY = {
     btnPlay: '🎮 Link Start · Copy AI Play Prompt',
     btnPlay3D: '⚔️ Link Start · Play 3D Floor 001',
     btnPlay3DF003: '🌲 Link Start · Explore Floor 003 Mist Forest 3D',
+    btnPlay3DF007: '🏟️ Link Start · Play Floor 007 Arena 3D Prototype',
+    btnPlay3DF010: '🎋 Link Start · Play Floor 010 Bamboo Forest 3D',
     btnPlay3DF011: '🌉 Link Start · Play Floor 011 Suspension Bridge Demo',
     btnPlay3DBoss: (n) => `🌊 Link Start · Play 3D Floor ${String(n).padStart(3, '0')} World`,
     btnPlay3DF020: '☀️ Link Start · Play Floor 020 Sunlit Plains Demo',
     btnPlay3DF027: '🐉 Link Start · Play Floor 027 Dragon-Sleep Cycle Demo',
     btnWhitecat: 'Explore Whitecat Coast in 3D',
+    btnPlay3DF045: '💧 Link Start · Floor 045 · Explore Glasswater & the Three Sluices',
     btnPlay3DF076: '⚡ Link Start · Explore Floor 076 Arcturia 3D',
     btnPlay3DF080: '☁️ Link Start · Explore Floor 080 Cloudbreak 3D',
     btnPlayCopied: '✓ Copied! Paste into any AI to play',
     claimTitle: (pad, name) => `[Floor Claim] Claim Floor ${pad}: ${name}`,
-    statusText: (s) => ({ complete: 'Complete', review: 'In Review', draft: 'In Progress', open: 'Open' }[s] || 'Open'),
+    statusText: (s) => ({ complete: 'Aincrad Gold', beta3d: '3D Playable Beta', review: 'Spec Complete', draft: 'In Progress', open: 'Open' }[s] || 'Open'),
     cardAlt: (h) => `SAO 100 Floors Builder Card for @${h}`,
     tierFounder: 'FOUNDER EDITION // ARCHITECT',
     tierLA: (n) => `LAST ATTACK BONUS × ${n}`,
@@ -270,6 +276,10 @@ function selectFloor(f, scrollToAtlas = false) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-001/">${T.btnPlay3D}</a>`);
   } else if (f.floor === 3) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-003/">${T.btnPlay3DF003}</a>`);
+  } else if (f.floor === 7) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-007/">${T.btnPlay3DF007}</a>`);
+  } else if (f.floor === 10) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-010/">${T.btnPlay3DF010}</a>`);
   } else if (f.floor === 11) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-011/">${T.btnPlay3DF011}</a>`);
   } else if (f.floor === 15) {
@@ -285,6 +295,8 @@ function selectFloor(f, scrollToAtlas = false) {
   } else if (f.floor === 41) {
     const suffix = LANG === 'en' ? '?lang=en' : '';
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-${pad}/${suffix}">${T.btnWhitecat}</a>`);
+  } else if (f.floor === 45) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-045/">${T.btnPlay3DF045}</a>`);
   } else if (f.floor === 30) {
     const suffix = LANG === 'en' ? '?lang=en' : '';
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-030/${suffix}">${T.btnPlay3DBoss(30)}</a>`);

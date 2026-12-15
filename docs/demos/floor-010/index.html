@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>第 010 層：和風竹林與武士之城 — 劇情主線 Demo（3D／2D）</title>
+<style>
+/* hallmark: custom (washi paper, sumi ink, torii vermilion, bamboo) genre: playful/game HUD; signature: woodblock offset-shadow paper tags over the bamboo scene. critique: removed glass-dark panels, gradient bars/toast, yellow-bold-everywhere. waivers: HP three-stage colours stay per the-seed spec disclosed in-page; HUD word count exceeds marketing-page floor because it is a working game screen. */
+:root{
+--paper:#f4ecd9;--paper-2:#e7d9ba;--paper-dim:rgba(244,236,217,.88);
+--ink:#23281f;--ink-soft:#4c5344;--bamboo:#3f6b3a;--bamboo-deep:#27452a;
+--vermilion:#b03a24;--gold:#8a6a1c;--scene:#16241a;
+--font-display:"Noto Serif TC","Songti TC","PMingLiU",serif;
+--font-body:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+--shadow:4px 4px 0 rgba(20,26,18,.45);
+}
+html,body{margin:0;height:100%;background:var(--scene);color:var(--ink);font-family:var(--font-body);overflow:hidden;overflow-x:clip;touch-action:none}
+#gl{position:absolute;inset:0}#vig{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 58%,rgba(10,18,12,.34) 100%)}#c{position:absolute;inset:0;width:100%;height:100%;display:none}
+.panel{box-sizing:border-box;position:absolute;background:var(--paper-dim);border:1.5px solid var(--ink);border-radius:2px;box-shadow:var(--shadow);padding:10px 13px;font-size:13px;line-height:1.6;z-index:3}
+#ui{top:10px;left:10px;max-width:332px;font-size:12px;border-top:6px solid var(--bamboo)}
+#ui>b:first-child{font-family:var(--font-display);font-size:15px;white-space:nowrap;letter-spacing:.02em}
+#obj{top:10px;right:10px;min-width:210px;max-width:284px;font-size:12px;border-left:6px solid var(--vermilion)}
+#obj>b{font-family:var(--font-display);font-size:15px}
+#dlg{z-index:6;left:50%;transform:translateX(-50%);bottom:86px;width:min(620px,92vw);display:none;border-top:6px solid var(--vermilion);padding:14px 18px}
+#dlgName{font-family:var(--font-display);font-size:16px}
+#dlgText{margin:6px 0 10px}
+#bossbar{top:8px;left:50%;transform:translateX(-50%);width:min(320px,36vw);padding:7px 12px 9px;font-size:12px;text-align:center;display:none;border-top:6px solid var(--vermilion)}
+#bossbar>b{font-family:var(--font-display);font-size:15px}
+.bar{height:8px;background:var(--paper-2);border:1px solid var(--ink);overflow:hidden;margin:3px 0}
+.bar>i{display:block;height:100%;background:var(--vermilion)}
+#php{height:10px;background:var(--paper-2);border:1px solid var(--ink);overflow:hidden}
+#php>i{display:block;height:100%;background:var(--bamboo)}
+b{color:var(--ink)}
+button{margin:2px 3px 2px 0;padding:6px 11px;border-radius:2px;border:1.5px solid var(--ink);background:var(--paper-2);color:var(--ink);cursor:pointer;font-size:13px;font-family:var(--font-body);transition:background-color .15s,color .15s}
+button:hover{background:var(--bamboo);color:var(--paper)}
+button.active{background:var(--vermilion);border-color:var(--ink);color:var(--paper)}
+button:focus-visible{outline:3px solid var(--vermilion);outline-offset:2px}
+#msg{color:var(--bamboo-deep);min-height:1.5em;margin:4px 0}
+.keys-help{color:var(--ink-soft);font-size:12px}
+#seedToast{position:absolute;top:18%;left:50%;transform:translateX(-50%);z-index:7;pointer-events:none;
+ padding:9px 34px;font-family:var(--font-display);font-size:16px;color:var(--ink);text-align:center;opacity:0;transition:opacity .35s;
+ background:var(--paper-dim);border-top:2px solid var(--vermilion);border-bottom:2px solid var(--vermilion);box-shadow:var(--shadow)}
+#seed-vfx-canvas{position:absolute;inset:0;z-index:8;pointer-events:none}
+#seedState{color:var(--ink-soft);font-size:11px}
+#fps{color:var(--ink-soft);font-size:11px}
+@keyframes hpPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.9)}}
+#php.low>i{animation:hpPulse .8s infinite}
+@media(prefers-reduced-motion:reduce){#php.low>i{animation:none}#seedToast{transition:none}button{transition:none}}
+#info{bottom:10px;left:12px;font-size:11px;max-width:min(680px,60vw);max-height:26vh;overflow:auto}
+#info b{color:var(--vermilion)}
+#touch{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;padding:12px;z-index:4;pointer-events:none}
+#joy{width:110px;height:110px;border-radius:50%;border:2px solid var(--ink);background:rgba(244,236,217,.35);position:relative;pointer-events:auto}
+#stick{width:46px;height:46px;border-radius:50%;background:var(--bamboo);border:2px solid var(--ink);position:absolute;left:32px;top:32px}
+#tbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;pointer-events:auto}
+#tbtns button{padding:14px 10px;border-radius:50%;width:64px;height:64px;background:rgba(244,236,217,.88)}
+@media(pointer:coarse){#touch{display:flex}}
+@media(max-width:760px){#touch{display:flex;padding:8px}#joy{width:92px;height:92px}#stick{left:26px;top:26px}#tbtns button{width:54px;height:54px;padding:8px 4px;font-size:12px}#ui{max-width:47vw;font-size:11px;line-height:1.45;padding:6px 8px}#ui>b:first-child{font-size:13px}#obj{display:block;top:12px;right:12px;min-width:0;width:45vw;font-size:11px;line-height:1.45;padding:6px 8px}#ui button{padding:4px 6px;font-size:11px}#msg{min-height:0}#fps,#seedState,.keys-help,.hide-m{display:none}#info{max-width:92vw;max-height:42vh;z-index:5}#bossbar{top:auto;bottom:196px;width:72vw}#dlg{bottom:132px}}
+</style></head><body>
+<div id="gl"></div><div id="vig"></div><canvas id="c"></canvas>
+<div class="panel" id="ui"><b>第 010 層・和風竹林與武士之城</b><span class="hide-m">《靜與鋒》劇情主線</span>（<span id="modeLabel">3D</span>）<br>
+<span class="keys-help">WASD／方向鍵移動・拖曳轉視角・<b>E</b> 對話・<b>J</b> 劍技・<b>K</b> 佯攻・<b>Space</b> 閃避・<b>F</b> 補給</span>
+<div id="msg">竹取町南門。先去道場找師範宗一郎。</div>
+<button id="mode3d" class="active">3D</button><button id="mode2d">2D</button><button id="restart">重來</button><button id="supplyBtn">補給 F（3）</button><button id="qualityBtn" title="陰影／解析度效能分級">畫質 自動</button><button id="infoBtn">說明 ▾</button>
+<div>玩家 HP<div id="php"><i style="width:100%"></i></div></div></div>
+<div class="panel" id="obj"><b>目標</b><div id="objText"></div><div id="wind"></div><div id="seedState"></div><div id="fps"></div></div>
+<div id="seedToast"></div>
+<div class="panel" id="bossbar"><b>竹海劍聖・一文字</b><span id="phase"></span>
+<div class="bar"><i id="b1"></i></div><div class="bar"><i id="b2"></i></div><div class="bar"><i id="b3"></i></div><div class="bar"><i id="b4"></i></div></div>
+<div class="panel" id="dlg"><b id="dlgName"></b><div id="dlgText"></div><div id="dlgBtns"></div></div>
+<div class="panel" id="info"><b>照表數字</b>（floor-010 README／boss.md）：Lv.17–21、直徑 9.1 km；入林三則（辨風向／記竹節／莫追聲）；風向每 40 秒「南風→北風→無風」循環、提前 3 秒預告；Boss 4 條血、推薦攻略隊 36 人、演武場直徑約 40 m；Phase2 看破正面 120°、8 m 內劍技（Phase3 擴大 10 m），佯攻騙居合後硬直約 3 秒（P3 反擊後 3.5 秒）；高傷招前搖 ≥0.8 秒、視覺＋聽覺雙提示；假捷徑通往竹甲武者巢穴死路、迷路不致死耗補給；師範「他的刀，量的是你的急躁，不是距離」。<br>
+<b>Demo 詮釋</b>：單人縮放（正式為 36 人攻略隊）、玩家/Boss HP 數值、傷害與移動速度、場景尺度、地圖佈局、對話濃縮、分支對 Boss 的具體增減（揭穿→看破圈可見＋硬直延長；誤信→伏擊耗血耗補給＋看破圈不可見）、補給（F 使用回復 HP 30、耗 1 份）皆為展示詮釋，正式規則以樓層文件為準。零 glb、零外部貼圖，程序化人形與材質。渲染畫質自動分級（高：2048 陰影／中：1024／低：512 並關竹幹陰影，依 FPS 與裝置調整，可手動固定）。<br>
+<b>The Seed 整合</b>（waterdolphinkiller/the-seed，引擎碼 MIT／系統文件 CC BY-SA 4.0）：世界狀態內核（遊戲時鐘、天氣狀態機照 environment.yaml 機率 45/30/20/5%、五感總線溫濕風速、結構化 world_flags）、NPC 分級與時段排程（師範 Tier5／阿千代 Tier2，knowledge_scope 知識邊界）、安全圈回復與邊界、安全/危險區、2D 戰爭迷霧測繪（走過才點亮）、HP 三段警戒色（&gt;50% #2EE6A6／20–50% #F5B841／&lt;20% #FF4D5A 脈動）、命中頓幀 60ms 與 160ms 精準閃避（Just Parry 規格改編）、多邊形消散 VFX 與世界空間 PBR 風化/接觸陰影 shader（engine/web3d/optical-vfx.js 4,811B、pbr-weathering.js 2,870B，MIT 改編內嵌並註明出處；原模組 import 'three' 裸規格與本 demo 相對引用不相容，故改編而非直接引用）。dive-login（20,850B）與 glb-rig-loader（19,593B）未整合：前者與 repo 既有 link-start-login 功能重疊，後者需 glb 模型而本 demo 零 glb。時鐘倍率、天氣持續時間、排程座標、回復速率為 demo 詮釋。<br>
+<b>授權</b>：Three.js MIT（repo 既有 ../floor-041/three.module.min.js 相對引用，授權檔 floor-041/LICENSE-three.txt）；WebGL/模組失敗自動切 2D fallback。AI 審校格不勾：層主逐字審校未完成，誠實披露。樓層 🔵 不宣稱完工。</div>
+<div id="touch"><div id="joy"><div id="stick"></div></div>
+<div id="tbtns"><button data-k="KeyE">對話</button><button data-k="KeyJ">劍技</button><button data-k="KeyK">佯攻</button><button data-k="Space">閃避</button></div></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const S={mode:'3d',px:0,pz:44,yaw:Math.PI,php:100,stage:0,flag:null,supply:3,
+ boss:{hp:400,active:false,x:0,z:-72,state:'idle',t:0,face:0},atkT:0,feintT:0,dodgeT:0,hurtT:0,over:false,time:0,dlgOpen:false};
+const NPCS=[{id:'master',name:'神無月宗一郎（道場師範）',x:18,z:36,c:0x33415e,tier:'Tier5 WORLD_UNIQUE',
+  knows:'一文字看破居合、佯攻與風向架勢',notKnows:'假捷徑的真相（需玩家查證）',
+  sched:[[6,18,36,'道場晨練'],[11,12,28,'參道巡視'],[15,18,36,'道場授課'],[19,14,40,'道場靜坐']]},
+ {id:'ochiyo',name:'阿千代（茶屋「霧笛」）',x:-15,z:35,c:0x7a3b4f,tier:'Tier2 VENDOR',
+  knows:'町裡流傳的情報與假捷徑傳聞',notKnows:'一文字的看破範圍數值',
+  sched:[[6,-15,35,'茶屋開店'],[12,-11,31,'茶屋門前招呼'],[17,-15,35,'茶屋晚市'],[21,-17,38,'茶屋打烊收拾']]}];
+/* ===== The Seed 世界狀態內核（kernel/KERNEL_SPEC.md + sensory-bus 規格改編，MIT/CC BY-SA 出處見說明） =====
+   引擎擁有狀態：時鐘/天氣/旗標由內核決定性推進，劇情與渲染只讀取狀態切片。 */
+const WEATHERS=[ // environment.yaml weather_cycle 機率 45/30/20/5
+ {id:'clear_morning_mist',name:'晨霧晴',p:.45,fog:.010,vis:120,temp:19,hum:72,wet:0,sky:0xbcd3c0,sun:1.6},
+ {id:'overcast_bamboo_shade',name:'竹蔭陰天',p:.30,fog:.014,vis:80,temp:18,hum:68,wet:.25,sky:0xaebfb2,sun:1.15},
+ {id:'light_rain',name:'細雨',p:.20,fog:.020,vis:60,temp:16,hum:88,wet:.9,sky:0x93a89b,sun:.8},
+ {id:'dense_fog',name:'濃霧',p:.05,fog:.034,vis:25,temp:15,hum:95,wet:.55,sky:0xc9d6cc,sun:.65}];
+function rollWeather(){let r=Math.random();for(const w of WEATHERS){if((r-=w.p)<=0)return w}return WEATHERS[0]}
+const Seed={clockMin:7*60,weather:rollWeather(),weatherT:90,flags:{},visited:new Set(['竹取町（安全圈）']),
+ hitStop:0,announceT:0,
+ setFlag(k,v){this.flags[k]=v},
+ hour(){return Math.floor(this.clockMin/60)%24},
+ clockText(){const h=this.hour(),m=Math.floor(this.clockMin%60);return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')},
+ phase(){const h=this.hour();return h<5?'深夜':h<9?'清晨':h<12?'上午':h<17?'午後':h<19?'黃昏':'夜晚'},
+ windSpeed(){const base=1.5+((Math.floor(S.time/40)%3)===2?.4:2.2);return Math.min(5,base+(this.weather.id==='light_rain'?.8:0)).toFixed(1)}};
+let toastTimer=null;
+function seedAnnounce(t){const el=$('seedToast');el.textContent=t;el.style.opacity=1;
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.opacity=0,2600)}
+/* The Seed optical-vfx.js（MIT, 4,811B）多邊形消散改編：只在碎片存活時跑 RAF，尊重 reduced-motion */
+const SeedVfx=(()=>{const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const cv=document.createElement('canvas');cv.id='seed-vfx-canvas';cv.setAttribute('aria-hidden','true');
+ document.body.appendChild(cv);const ctx=cv.getContext('2d');let dpr=1;
+ const resize=()=>{dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0)};resize();addEventListener('resize',resize,{passive:true});
+ const PAL={amber:['#F5A623','#FFD980','#F8FAFC','#C9A96E'],emerald:['#34E0A1','#7CEEFF','#F8FAFC','#A7F3D0'],
+  ruby:['#E13D52','#FF8DA1','#F8FAFC','#F5A623']};
+ const shards=[];let raf=0;
+ function render(){ctx.clearRect(0,0,innerWidth,innerHeight);
+  for(let i=shards.length-1;i>=0;i--){const s=shards[i];s.life+=.018;
+   if(s.life>=1){shards.splice(i,1);continue}
+   s.x+=s.vx;s.y+=s.vy;s.vx*=.965;s.vy=s.vy*.96-.06;s.rot+=s.vrot;s.tilt+=s.vtilt;
+   ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.rot);ctx.scale(Math.cos(s.tilt),1);
+   ctx.globalAlpha=(1-s.life)*(1-s.life)*.92;ctx.beginPath();ctx.moveTo(0,-s.size);
+   ctx.lineTo(s.size*.82,s.size*.65);ctx.lineTo(-s.size*.68,s.size*.45);ctx.closePath();
+   ctx.fillStyle=s.color;ctx.fill();ctx.lineWidth=.85;ctx.strokeStyle='rgba(255,255,255,.85)';
+   ctx.stroke();ctx.restore()}
+  if(shards.length)raf=requestAnimationFrame(render);
+  else{raf=0;ctx.clearRect(0,0,innerWidth,innerHeight)}}
+ function burst(x,y,theme='amber',count=16){if(reduced)return;const cols=PAL[theme]||PAL.amber;
+  for(let i=0;i<count;i++){const a=Math.PI*2*i/count+(Math.random()-.5)*.45,sp=1.6+Math.random()*4.2;
+   shards.push({x:x+(Math.random()-.5)*8,y:y+(Math.random()-.5)*8,vx:Math.cos(a)*sp,
+    vy:Math.sin(a)*sp-1.1,size:3.5+Math.random()*5.8,rot:Math.random()*Math.PI*2,
+    vrot:(Math.random()-.5)*.16,tilt:Math.random()*Math.PI,vtilt:.08+Math.random()*.14,
+    color:cols[i%cols.length],life:0})}
+  if(!raf)raf=requestAnimationFrame(render)}
+ document.addEventListener('pointerdown',e=>{const t=e.target?.closest?.('button');
+  if(t)burst(e.clientX,e.clientY,'emerald',10)},{passive:true});
+ return{burst}})();
+function npcActivity(n){let cur=n.sched[0];for(const e of n.sched)if(Seed.hour()>=e[0])cur=e;return cur}
+function updateNpcSchedules(dt){for(const n of NPCS){const[,tx,tz]=npcActivity(n);
+ const dx=tx-n.x,dz=tz-n.z,d=Math.hypot(dx,dz);
+ if(d>.15&&!S.dlgOpen){const step=Math.min(d,.9*dt);n.x+=dx/d*step;n.z+=dz/d*step}}}
+const BOXES=[[-26,32,-20,44],[-10,30,-4,40],[8,30,14,42],[22,30,28,44],[-30,14,-24,24],[24,14,30,24]];
+const WALLS=[[-40,-18,-8,-18],[8,-18,40,-18],[-40,-34,-16,-34],[0,-34,40,-34],[-24,-50,12,-50],[24,-50,40,-50]];
+function zone(){if(S.pz>26)return'竹取町（安全圈）';if(S.pz>-12)return'千本鳥居參道';if(S.pz>-56)return'竹海迷宮';return'演武場'}
+function npcGuide(n){const dx=n.x-S.px,dz=n.z-S.pz,d=Math.hypot(dx,dz),act=npcActivity(n)[3];
+ if(d<3.2)return n.name.split('（')[0]+'就在眼前（'+act+'）[E] 對話';
+ const dirs=['北','東北','東','東南','南','西南','西','西北'];
+ const dir=dirs[Math.round(Math.atan2(dx,-dz)/(Math.PI/4)+8)%8];
+ return n.name.split('（')[0]+'目前在「'+act+'」・'+dir+'方 '+Math.round(d)+'m'}
+function objective(){
+ if(S.stage===0)return'找師範宗一郎：'+npcGuide(NPCS[0]);
+ if(S.stage===1)return'找阿千代查假捷徑：'+npcGuide(NPCS[1]);
+ if(S.stage===2)return S.pz<-56?'已抵演武場外圍：走進淡藍結界圈，迎戰一文字':'穿越竹海迷宮（辨風向・記竹節・莫追聲），往北到演武場';
+ if(S.stage===3)return'演武場對決：一文字 — 佯攻騙看破居合，再真打';
+ return'完成'}
+function msg(t){$('msg').textContent=t}
+function collide(nx,nz){
+ nx=Math.max(-44,Math.min(44,nx));nz=Math.max(-90,Math.min(48,nz));
+ for(const b of BOXES)if(nx>b[0]-.6&&nx<b[2]+.6&&nz>b[1]-.6&&nz<b[3]+.6)return null;
+ for(const w of WALLS){const dx=Math.max(w[0],Math.min(w[2],nx)),dz=Math.max(w[1],Math.min(w[3],nz));
+  if((nx-dx)**2+(nz-dz)**2<.5)return null}
+ if(S.boss.active&&!S.over&&Math.hypot(S.px,S.pz+72)<=19.2&&Math.hypot(nx,nz+72)>19.2)return null; // 結界只擋內往外：圈外永遠可入場，防東側路線 softlock
+ return[nx,nz]}
+const keys={};addEventListener('keydown',e=>{keys[e.code]=1;act(e.code);if(e.code==='Space')e.preventDefault()});
+addEventListener('keyup',e=>keys[e.code]=0);
+let joy={x:0,y:0};
+function act(code){if(S.over||S.dlgOpen)return;
+ if(code==='KeyF')useSupply();
+ if(code==='KeyE')talk();
+ if(code==='KeyJ'&&S.atkT<=0&&S.dodgeT<=0){S.atkT=.9;swordSkill()}
+ if(code==='KeyK'&&S.feintT<=0){S.feintT=.5;feint()}
+ if(code==='Space'&&S.dodgeT<=0){S.dodgeT=.45;S.dodgeAt=S.time;beep(300,.08)}}
+function nearNPC(){return NPCS.find(n=>Math.hypot(S.px-n.x,S.pz-n.z)<3.2)}
+function dlg(name,text,btns){S.dlgOpen=true;for(const k in keys)keys[k]=0;joy.x=joy.y=0;$('dlg').style.display='block';$('dlgName').textContent=name;$('dlgText').textContent=text;
+ const d=$('dlgBtns');d.innerHTML='';btns.forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;
+ b.onclick=()=>{$('dlg').style.display='none';S.dlgOpen=false;f()};d.appendChild(b)})}
+function talk(){const n=nearNPC();if(!n){msg('附近沒有可對話的人。');return}
+ if(n.id==='master'){
+  if(S.stage===0)dlg(n.name,'「剛才那一劍，你看見什麼？」宗一郎看著演武場。「一文字的刀，量的是你的急躁，不是距離。在他正面蓄力，就是把硬直送給他。先佯攻騙出居合，再真打——記住：靜，才有鋒。」',
+   [['「我記住了。」',()=>{S.stage=1;Seed.setFlag('flag_f010_master_lesson',true);seedAnnounce('主線更新：查假捷徑');msg('學會佯攻（K）。去茶屋找阿千代查假捷徑。')}]]);
+  else dlg(n.name,'「不急。竹葉停下來的時候，就是最危險的時候。」',[['離開',()=>{}]])}
+ else{
+  if(S.stage===1)dlg(n.name,'阿千代斟茶：「今天帶來什麼消息？……町裡流傳一條『竹海捷徑』，說直通演武場。已有採集者迷路受傷。你信嗎？」',
+   [['查證並公開澄清',()=>{S.flag='exposed';S.stage=2;Seed.setFlag('flag_f010_shortcut_exposed',true);seedAnnounce('世界旗標：假捷徑已揭穿');msg('你實地驗證：捷徑是通往竹甲武者巢穴的死路。真相公開。Boss 看破範圍將以落葉圈顯示。')}],
+    ['相信捷徑，抄近路',()=>{S.flag='believed';S.stage=2;Seed.setFlag('flag_f010_shortcut_believed',true);S.px=-30;S.pz=-26;S.php-=20;S.supply=Math.max(0,S.supply-1);supplyLabel();msg('捷徑是死路！竹甲武者伏擊，你耗 1 份補給脫身（HP-20，補給剩 '+S.supply+'）。看破圈不會顯示。')}],
+    ['先不決定',()=>{}]]);
+  else if(S.stage===0)dlg(n.name,'「情報不標價，只流通。先去道場見師範吧，他嘴硬，心不硬。」',[['離開',()=>{}]]);
+  else dlg(n.name,'「情報的價格，從來不是 Col，是你願意為它負責到什麼程度。」',[['離開',()=>{}]])}}
+let AC;function beep(f,d=.15,g=.06){try{AC=AC||new(window.AudioContext||webkitAudioContext)();
+ const o=AC.createOscillator(),v=AC.createGain();o.frequency.value=f;v.gain.value=g;o.connect(v).connect(AC.destination);
+ o.start();v.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+const WINDS=['南風','北風','無風'];
+function bossPhase(){return S.boss.hp>280?1:S.boss.hp>140?2:3}
+function counterRange(){return bossPhase()===3?10:8}
+function facingBoss(){return Math.hypot(S.boss.x-S.px,S.boss.z-S.pz)}
+function swordSkill(){const b=S.boss;if(!b.active){msg('揮劍。竹葉沙沙。');return}
+ const d=facingBoss(),ph=bossPhase();
+ if(b.state==='stagger'){b.hp-=34;Seed.hitStop=.06;SeedVfx.burst(innerWidth/2,innerHeight*.45,'amber',18);msg('真打命中！硬直窗口輸出。（命中頓幀 60ms）');beep(700,.1);checkBoss();return}
+ if(ph>=2&&d<=counterRange()&&b.state!=='counter'){b.state='counter';b.t=.8;beep(1200,.12,.09);
+  msg('鞘鳴一響——看破！他讀了你的劍技起手（視覺：刀光／聽覺：鞘鳴）');return}
+ if(d<3.4){b.hp-=10;msg('擦中一劍，但他立刻收刀戒備。搶輸出只會被看破。');checkBoss()}
+ else msg('劍技落空，距離太遠。')}
+function feint(){const b=S.boss;if(!b.active){msg('佯攻：起手即收。');return}
+ const d=facingBoss();
+ if(bossPhase()>=2&&d<=counterRange()+2&&b.state==='idle'){b.state='counter';b.t=.8;b.feinted=true;beep(1200,.12,.09);
+  msg('佯攻騙招！看破居合被引出——閃開後他將硬直！')}
+ else msg('佯攻未引出反應（需在看破範圍附近、Phase2 起）。')}
+function checkBoss(){const b=S.boss;if(b.hp<=0&&!S.over){b.hp=0;S.over=true;b.state='bow';
+ Seed.setFlag('flag_f010_boss_cleared',true);seedAnnounce('主線《靜與鋒》完成');SeedVfx.burst(innerWidth/2,innerHeight*.42,'amber',42);msg('最後的行禮——一文字收刀入鞘，向你行禮。LA：一文字之鞘。主線《靜與鋒》完成！');beep(520,.4)}}
+function supplyLabel(){$('supplyBtn').textContent='補給 F（'+S.supply+'）'}
+function useSupply(){if(S.supply<=0){msg('補給已用完。');return}if(S.php>=100){msg('HP 已滿，不耗補給。');return}S.supply--;S.php=Math.min(100,S.php+30);supplyLabel();beep(660,.12);msg('使用補給：HP+30（補給剩 '+S.supply+'）')}
+function hurt(n,why){if(S.dodgeT>0){ // Just Parry 規格改編：命中前 160ms 內閃避 = 精準閃避，Boss 失衡 1.4s
+  if(S.boss.active&&S.time-(S.dodgeAt??-9)<=.16&&S.boss.state!=='stagger'){
+   S.boss.state='stagger';S.boss.t=1.4;Seed.hitStop=.06;SeedVfx.burst(innerWidth/2,innerHeight*.45,'emerald',22);
+   msg('精準閃避（160ms 窗口）！一文字失衡 1.4 秒——真打窗口！');beep(980,.15,.09);return}
+  msg('閃避成功！'+why);return}S.php-=n;S.hurtT=.4;beep(140,.25,.1);
+ msg(why+' HP-'+n);if(S.php<=0&&!S.over){S.over=true;msg('你倒在白砂上……「你的劍，太急。」按重來再挑戰。')}}
+function update(dt){if(Seed.hitStop>0){Seed.hitStop-=dt;dt*=.08} // 命中頓幀：凍結雙方微幀
+ S.time+=dt;Seed.clockMin=(Seed.clockMin+dt)%1440; // 1 現實秒 = 1 遊戲分鐘（demo 詮釋）
+ Seed.weatherT-=dt;if(Seed.weatherT<=0){const prevW=Seed.weather;Seed.weather=rollWeather();Seed.weatherT=90;
+  if(Seed.weather.id!==prevW.id)seedAnnounce('天氣轉變：'+Seed.weather.name);applyWeather()}
+ updateNpcSchedules(dt);
+ const zn=zone();if(!Seed.visited.has(zn)){Seed.visited.add(zn);seedAnnounce('測繪點亮：'+zn)}
+ if(zn.includes('安全圈')&&!S.over&&S.php<100&&S.php>0)S.php=Math.min(100,S.php+1.2*dt); // 安全圈自然回復（The Seed 規格）
+ let mx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
+ let mz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+joy.y;
+ const L=Math.hypot(mx,mz);if(L>.1&&!S.dlgOpen){mx/=Math.max(1,L);mz/=Math.max(1,L);
+  const sp=S.dodgeT>0?13:7.5,sin=Math.sin(S.yaw),cos=Math.cos(S.yaw);
+  // 前向=(sin,cos)（yaw=π 朝北 -z），右向=(-cos,sin)：D 向右、A 向左
+  const wx=(-mx*cos-mz*sin)*sp*dt,wz=(mx*sin-mz*cos)*sp*dt;
+  let r=collide(S.px+wx,S.pz);if(r)S.px=r[0]; // 軸分離：先 X 後 Z，撞牆沿牆滑動
+  r=collide(S.px,S.pz+wz);if(r)S.pz=r[1]}
+ S.atkT-=dt;S.feintT-=dt;S.dodgeT-=dt;S.hurtT-=dt;
+ if(S.stage===2&&Math.hypot(S.px,S.pz+72)<=19.2){S.stage=3;startBoss()} // 進入結界圈才觸發：東側自然路線不會在圈外開戰卡死
+ const b=S.boss;
+ if(b.active&&!S.over&&!S.dlgOpen){b.face=Math.atan2(S.px-b.x,S.pz-b.z);const d=facingBoss();b.t-=dt;
+  if(b.state==='idle'){if(d>3){b.x+=(S.px-b.x)/d*1.6*dt;b.z+=(S.pz-b.z)/d*1.6*dt;const bd=Math.hypot(b.x,b.z+72);if(bd>17){b.x*=17/bd;b.z=-72+(b.z+72)*17/bd}}
+   if(b.t<=0){b.state='tele';b.t=bossPhase()===1?.9:1.0;beep(900,.18,.07);
+    msg(bossPhase()===3?'竹葉全停，鞘鳴拉長——奧義・竹海一閃前搖！離開直線！':'刀舉至最高點靜止，竹葉聲停頓——一文字斬前搖！（雙提示）')}}
+  else if(b.state==='tele'&&b.t<=0){b.state='slash';b.t=.35;beep(200,.2,.1);
+   if(d<4.2)hurt(bossPhase()===3?26:18,'一文字斬命中！');else{b.state='stagger';b.t=2.5;msg('斬擊落空——收刀硬直 2.5 秒，集火！')}}
+  else if(b.state==='slash'&&b.t<=0){b.state='idle';b.t=1.6}
+  else if(b.state==='counter'&&b.t<=0){beep(220,.18,.1);
+   if(d<4.5&&S.dodgeT<=0){hurt(22,'看破居合反擊！');b.state='idle';b.t=1.4}
+   else{b.state='stagger';b.t=(b.feinted?3:2.5)*(S.flag==='exposed'?1.2:1);b.feinted=false;msg('居合落空——硬直約 3 秒！真打窗口！')}}
+  else if(b.state==='stagger'&&b.t<=0){b.state='idle';b.t=1.2;msg('他收刀重整架勢。')}}
+ $('objText').textContent=objective()+'｜'+zone()+(S.flag?'｜分支:'+(S.flag==='exposed'?'揭穿假捷徑':'誤信捷徑'):'');
+ const wi=Math.floor(S.time/40)%3,wt=40-(S.time%40);
+ $('wind').textContent='風向:'+WINDS[wi]+'（'+wt.toFixed(0)+'s 後轉'+WINDS[(wi+1)%3]+(wt<3?' ⚠竹葉預告':'')+'）補給'+S.supply;
+ const phpBar=document.querySelector('#php>i');phpBar.style.width=Math.max(0,S.php)+'%';
+ phpBar.style.background=S.php>50?'#2EE6A6':S.php>=20?'#F5B841':'#FF4D5A'; // The Seed HP 三段警戒色
+ $('php').classList.toggle('low',S.php<20&&!S.over);
+ $('seedState').textContent='🌱 '+Seed.clockText()+' '+Seed.phase()+'｜'+Seed.weather.name+
+  ' '+Seed.weather.temp+'°C 濕'+Seed.weather.hum+'% 能見'+Seed.weather.vis+'m 風速'+Seed.windSpeed()+'m/s'+
+  (Object.keys(Seed.flags).length?'｜旗標 '+Object.keys(Seed.flags).length:'')+
+  '｜NPC:'+NPCS.map(n=>n.name.split('（')[0]+'·'+npcActivity(n)[3]).join('／');
+ if(b.active){$('bossbar').style.display='block';$('phase').textContent=' Phase'+bossPhase()+'（'+['','上段・試探','中段・看破','下段・誘敵'][bossPhase()]+'）';
+  for(let i=0;i<4;i++)$('b'+(i+1)).style.width=Math.max(0,Math.min(100,b.hp-i*100))+'%'}}
+function startBoss(){const b=S.boss;b.active=true;b.state='idle';b.t=3;
+ msg('演武場。一文字背對你緩慢收刀，轉身、行一禮、按住刀柄。竹葉聲停了一拍——3 秒整隊。');beep(440,.3)}
+$('restart').onclick=()=>location.reload();
+$('supplyBtn').onclick=()=>act('KeyF');supplyLabel();
+let infoOpen=false;
+function applyInfo(){$('info').style.display=infoOpen?'block':'none';$('infoBtn').textContent=infoOpen?'說明 ▾':'說明 ▸'}
+$('infoBtn').onclick=()=>{infoOpen=!infoOpen;applyInfo()};applyInfo();
+</script>
+<script>
+let T=null,scene,cam,ren,playerMesh,bossMesh,teleMesh,ringMesh,barrierMesh,leaves,frames=0,fpsT=performance.now();
+let sunLight,hemiLight,fillLight,skyDome,lanternLights=[],bambooInst,leafInst,npcMeshes=[],wetMats=[];
+const QUALITY_TIERS={
+ high:{label:'高',pr:1.5,shadow:2048,extent:42,bambooShadow:true,contact:.62},
+ medium:{label:'中',pr:1.25,shadow:1024,extent:34,bambooShadow:true,contact:.48},
+ low:{label:'低',pr:1,shadow:512,extent:26,bambooShadow:false,contact:.36}};
+const quality={mode:'auto',tier:(navigator.deviceMemory&&navigator.deviceMemory<=2)?'low':
+ (matchMedia('(pointer:coarse)').matches||innerWidth<760||(navigator.hardwareConcurrency||8)<=4)?'medium':'high',
+ cool:0,goodT:0,prevX:S.px,prevZ:S.pz,move:0};
+function applyQuality(tier,why=''){if(!QUALITY_TIERS[tier])return;quality.tier=tier;quality.cool=5;quality.goodT=0;
+ const q=QUALITY_TIERS[tier],btn=$('qualityBtn');
+ btn.textContent='畫質 '+(quality.mode==='auto'?'自動·':'')+q.label;btn.dataset.tier=tier;btn.dataset.mode=quality.mode;
+ document.documentElement.dataset.renderQuality=tier;
+ if(!ren)return;
+ ren.setPixelRatio(Math.min(devicePixelRatio||1,q.pr));ren.setSize(innerWidth,innerHeight);
+ ren.shadowMap.type=tier==='low'?T.PCFShadowMap:T.PCFSoftShadowMap;
+ if(scene)scene.traverse(o=>{if(o.isMesh&&o.material)o.material.needsUpdate=true});
+ if(sunLight){sunLight.shadow.mapSize.set(q.shadow,q.shadow);
+  if(sunLight.shadow.map){sunLight.shadow.map.dispose();sunLight.shadow.map=null}
+  Object.assign(sunLight.shadow.camera,{left:-q.extent,right:q.extent,top:q.extent,bottom:-q.extent});
+  sunLight.shadow.camera.updateProjectionMatrix()}
+ if(bambooInst)bambooInst.castShadow=q.bambooShadow;
+ if(leafInst)leafInst.castShadow=false;
+ if(why)msg(why)}
+$('qualityBtn').onclick=()=>{const order=['auto','high','medium','low'];
+ quality.mode=order[(order.indexOf(quality.mode)+1)%order.length];
+ if(quality.mode!=='auto')applyQuality(quality.mode,'畫質固定為'+QUALITY_TIERS[quality.mode].label+'（陰影 '+QUALITY_TIERS[quality.mode].shadow+'）。');
+ else applyQuality(quality.tier,'畫質自動分級：依 FPS 調整解析度與陰影。')}
+/* The Seed engine/web3d/pbr-weathering.js（MIT, 2,870B）改編：世界空間反重複風化＋地面接觸 AO＋粗糙度磨損。
+   原模組 import * as THREE from 'three' 與本 demo 相對引用不相容，改為注入 T；shader 本體照原規格。 */
+function injectWorldWeathering(mat,{groundAoH=2.2,groundAoStr=.28,macroStr=.14}={}){
+ mat.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader
+   .replace('#include <common>','#include <common>\nvarying vec3 vWorldP;')
+   .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWorldP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  shader.fragmentShader=shader.fragmentShader
+   .replace('#include <common>','#include <common>\nvarying vec3 vWorldP;')
+   .replace('#include <map_fragment>',`#include <map_fragment>
+float wN1 = sin(vWorldP.x * 0.19 + sin(vWorldP.z * 0.17) * 1.4) * cos(vWorldP.z * 0.21 + vWorldP.y * 0.15);
+float wN2 = sin(vWorldP.x * 0.53 - vWorldP.z * 0.47 + vWorldP.y * 0.31);
+float macroVar = (wN1 * 0.65 + wN2 * 0.35) * ${macroStr.toFixed(3)};
+diffuseColor.rgb *= (1.0 + macroVar);
+float gAo = 1.0 - (1.0 - smoothstep(0.0, ${groundAoH.toFixed(2)}, vWorldP.y)) * ${groundAoStr.toFixed(2)};
+diffuseColor.rgb *= gAo;`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+float rWear = sin(vWorldP.x * 0.27 + vWorldP.z * 0.23) * cos(vWorldP.z * 0.39 - vWorldP.x * 0.18);
+roughnessFactor = clamp(roughnessFactor + rWear * 0.11, 0.18, 0.96);`)};
+ return mat}
+function contactShadow(r=1){const c=document.createElement('canvas');c.width=c.height=128;
+ const g=c.getContext('2d'),gr=g.createRadialGradient(64,64,8,64,64,62);
+ const ca=QUALITY_TIERS[quality.tier].contact;
+ gr.addColorStop(0,`rgba(6,10,18,${ca})`);gr.addColorStop(.55,`rgba(6,10,18,${ca*.42})`);gr.addColorStop(1,'rgba(6,10,18,0)');
+ g.fillStyle=gr;g.fillRect(0,0,128,128);
+ const m=new T.Mesh(new T.PlaneGeometry(r*2,r*2),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),
+  transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
+ m.rotation.x=-Math.PI/2;m.position.y=.03;return m}
+function applyWeather(){if(!T||!scene)return;const w=Seed.weather,h=Seed.hour();
+ scene.fog.density=w.fog;scene.background.set(w.sky);scene.fog.color.set(w.sky); // 霧天同色
+ const dayK=h>=19||h<5?.32:h>=17?.68:h<8?.82:1;
+ if(sunLight){sunLight.intensity=w.sun*1.55*dayK;
+  sunLight.color.set(h>=17&&h<19?0xffb36b:h<8?0xffe3b8:h>=19||h<5?0x9db8e8:0xfff2d8)}
+ if(hemiLight){hemiLight.intensity=.42+w.sun*.24*dayK;
+  hemiLight.color.set(h>=17&&h<19?0xffd9b0:0xeaf4ff);hemiLight.groundColor.set(w.wet>.5?0x2e4636:0x3a5a34)}
+ if(fillLight)fillLight.intensity=(.18+w.sun*.13)*dayK; // 竹林反彈補光，避免背光面死黑
+ if(ren)ren.toneMappingExposure=1.02+w.sun*.07-(w.wet*.05);
+ if(skyDome){skyDome.material.uniforms.top.value.set(w.sky).lerp(new T.Color(0x6f9db8),.30);
+  skyDome.material.uniforms.horizon.value.set(w.sky)}
+ lanternLights.forEach(l=>l.intensity=(h>=17||h<6?26:w.wet>.5?15:7));
+ wetMats.forEach(m=>m.roughness=m.userData.baseRough*(1-w.wet*.55))} // 雨濕降低粗糙度（鏡面反光）
+function setMode(m,why){S.mode=m;$('modeLabel').textContent=m.toUpperCase();
+ $('gl').style.display=m==='3d'?'block':'none';$('c').style.display=m==='2d'?'block':'none';
+ $('mode3d').classList.toggle('active',m==='3d');$('mode2d').classList.toggle('active',m==='2d');
+ if(why)msg(why)}
+$('mode2d').onclick=()=>setMode('2d');$('mode3d').onclick=()=>{if(T)setMode('3d');else msg('3D 模組未載入，維持 2D。')};
+function noiseTex(base,stripe,rx=1,ry=1){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
+ g.fillStyle=base;g.fillRect(0,0,128,128);for(let i=0;i<900;i++){g.fillStyle=`rgba(${stripe},${Math.random()*.25})`;
+ g.fillRect(Math.random()*128,Math.random()*128,2,8)}const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.colorSpace=T.SRGBColorSpace;return t}
+function leafTex(){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
+ g.clearRect(0,0,128,128);let sd=13;const rr=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+ for(let i=0;i<46;i++){const x=14+rr()*100,y=8+rr()*112,a=rr()*6.28,l=13+rr()*20;
+  g.save();g.translate(x,y);g.rotate(a);g.fillStyle=`rgba(${52+rr()*40|0},${105+rr()*45|0},52,.96)`;
+  g.beginPath();g.moveTo(0,-l/2);g.quadraticCurveTo(3.4,0,0,l/2);g.quadraticCurveTo(-3.4,0,0,-l/2);g.fill();g.restore()}
+ const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;return t}
+function sandTex(){const cv=document.createElement('canvas');cv.width=cv.height=512;const g=cv.getContext('2d');
+ g.fillStyle='#e6dfc9';g.fillRect(0,0,512,512);
+ for(let i=0;i<5200;i++){g.fillStyle=`rgba(178,166,134,${Math.random()*.3})`;g.fillRect(Math.random()*512,Math.random()*512,2,2)}
+ g.strokeStyle='rgba(150,138,108,.34)';g.lineWidth=2;
+ for(let r=26;r<380;r+=26){g.beginPath();g.arc(256,256,r,0,7);g.stroke()} // 枯山水耙紋同心圓
+ const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;return t}
+function bambooTex(){const cv=document.createElement('canvas');cv.width=96;cv.height=192;const g=cv.getContext('2d');
+ const grad=g.createLinearGradient(0,0,96,0);grad.addColorStop(0,'#527a3e');grad.addColorStop(.38,'#7fae5d');
+ grad.addColorStop(.58,'#93bd6c');grad.addColorStop(1,'#466b36');g.fillStyle=grad;g.fillRect(0,0,96,192);
+ for(let i=0;i<90;i++){g.fillStyle=`rgba(38,70,32,${.05+Math.random()*.13})`;
+  g.fillRect(Math.random()*96,0,1,192)}
+ [0,64,128,191].forEach(y=>{g.fillStyle='rgba(226,235,190,.78)';g.fillRect(0,y-3,96,5);
+  g.fillStyle='rgba(43,74,36,.82)';g.fillRect(0,y+2,96,3)});
+ const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1,3);
+ t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
+function roofTex(){const cv=document.createElement('canvas');cv.width=cv.height=192;const g=cv.getContext('2d');
+ g.fillStyle='#46525c';g.fillRect(0,0,192,192);
+ for(let y=0;y<192;y+=24){g.fillStyle=y%48?'#525f69':'#3e4a54';g.fillRect(0,y,192,22);
+  g.strokeStyle='rgba(18,24,30,.46)';g.lineWidth=3;g.beginPath();g.moveTo(0,y+22);g.lineTo(192,y+22);g.stroke();
+  for(let x=(y/24%2)*16;x<192;x+=32){g.strokeStyle='rgba(210,222,228,.12)';g.lineWidth=2;
+   g.beginPath();g.arc(x+16,y+22,15,Math.PI,0);g.stroke()}}
+ const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(7,2);
+ t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
+function stonePathTex(){const cv=document.createElement('canvas');cv.width=192;cv.height=192;const g=cv.getContext('2d');
+ g.fillStyle='#6f6d61';g.fillRect(0,0,192,192);
+ for(let y=0;y<4;y++)for(let x=0;x<3;x++){const px=x*64+(y%2)*18-8,py=y*48;
+  g.fillStyle=['#96917f','#878371','#a09b89'][(x+y)%3];g.beginPath();
+  g.roundRect(px+4,py+4,56,40,9);g.fill();g.strokeStyle='rgba(52,50,42,.55)';g.stroke();
+  for(let i=0;i<36;i++){g.fillStyle=`rgba(60,58,48,${Math.random()*.22})`;
+   g.fillRect(px+8+Math.random()*48,py+7+Math.random()*34,2,2)}}
+ const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(2,30);
+ t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
+function clothTex(){const cv=document.createElement('canvas');cv.width=cv.height=96;const g=cv.getContext('2d');
+ g.fillStyle='#f2f2ee';g.fillRect(0,0,96,96);
+ for(let i=0;i<96;i+=3){g.fillStyle=i%6?'rgba(70,76,68,.13)':'rgba(255,255,255,.20)';g.fillRect(i,0,1,96);g.fillRect(0,i,96,1)}
+ for(let i=0;i<260;i++){g.fillStyle=`rgba(60,64,58,${Math.random()*.10})`;g.fillRect(Math.random()*96,Math.random()*96,3,1)}
+ const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(3,3);t.colorSpace=T.SRGBColorSpace;return t}
+let sharedClothTex=null;
+function humanoid(color,hat,accent=0xe7d9ba){const grp=new T.Group();sharedClothTex??=clothTex();
+ const cloth=new T.MeshStandardMaterial({color,map:sharedClothTex,bumpMap:sharedClothTex,bumpScale:.012,roughness:.86});
+ const clothDark=new T.MeshStandardMaterial({color:new T.Color(color).multiplyScalar(.58),map:sharedClothTex,roughness:.92});
+ const trim=new T.MeshStandardMaterial({color:accent,map:sharedClothTex,roughness:.78});
+ const skin=new T.MeshStandardMaterial({color:0xe8c39a,roughness:.62});
+ const hairM=new T.MeshStandardMaterial({color:hat?0x2b2b30:0x3a2d24,roughness:.94});
+ const body=new T.Group();body.position.y=.82;grp.add(body);
+ const torso=new T.Mesh(new T.CylinderGeometry(.30,.43,.82,12),cloth);torso.position.y=.48;torso.scale.z=.78;body.add(torso);
+ const chest=new T.Mesh(new T.CylinderGeometry(.34,.30,.34,12),cloth);chest.position.y=.82;chest.scale.z=.76;body.add(chest);
+ // 交領 V 字與腰帶：背面也看得出和服層次，不再是單色圓柱
+ [-1,1].forEach(s=>{const collar=new T.Mesh(new T.BoxGeometry(.075,.52,.035),trim);
+  collar.position.set(s*.105,.78,.245);collar.rotation.z=s*.48;body.add(collar);
+  const backTrim=new T.Mesh(new T.BoxGeometry(.032,.58,.025),clothDark);
+  backTrim.position.set(s*.035,.70,-.255);backTrim.rotation.z=s*.045;body.add(backTrim)});
+ const obi=new T.Mesh(new T.CylinderGeometry(.435,.445,.20,12),trim);obi.position.y=.16;obi.scale.z=.80;body.add(obi);
+ const knot=new T.Mesh(new T.BoxGeometry(.30,.20,.10),trim);knot.position.set(0,.17,-.35);knot.rotation.x=.12;body.add(knot);
+ const headG=new T.Group();headG.position.y=1.83;grp.add(headG);
+ const head=new T.Mesh(new T.SphereGeometry(.235,16,12),skin);head.scale.set(.92,1.05,.96);headG.add(head);
+ const hair=new T.Mesh(new T.SphereGeometry(.245,16,10,0,Math.PI*2,0,Math.PI*.58),hairM);
+ hair.position.set(0,.035,-.018);hair.scale.set(.96,1,.98);headG.add(hair);
+ const topknot=new T.Mesh(new T.CylinderGeometry(.055,.075,.20,8),hairM);
+ topknot.position.set(0,.27,-.03);topknot.rotation.x=.35;headG.add(topknot);
+ [-1,1].forEach(s=>{const eye=new T.Mesh(new T.SphereGeometry(.018,6,5),hairM);
+  eye.position.set(s*.075,.015,.215);headG.add(eye)});
+ if(hat){const straw=new T.MeshStandardMaterial({color:0xc9a86a,map:sharedClothTex,roughness:.95});
+  const h=new T.Mesh(new T.ConeGeometry(.58,.30,18,1,true),straw);h.position.y=.22;headG.add(h);
+  const rim=new T.Mesh(new T.TorusGeometry(.565,.018,6,24),straw);rim.rotation.x=Math.PI/2;rim.position.y=.075;headG.add(rim);
+  const cord=new T.Mesh(new T.TorusGeometry(.20,.012,5,16),trim);cord.rotation.x=Math.PI/2;cord.position.y=-.13;headG.add(cord)}
+ function arm(side){const a=new T.Group();a.position.set(side*.36,1.55,0);
+  const sleeve=new T.Mesh(new T.CylinderGeometry(.12,.175,.66,10),cloth);sleeve.position.set(side*.10,-.30,0);sleeve.rotation.z=side*.18;a.add(sleeve);
+  const cuff=new T.Mesh(new T.CylinderGeometry(.18,.19,.09,10),trim);cuff.position.set(side*.16,-.58,0);cuff.rotation.z=side*.18;a.add(cuff);
+  const hand=new T.Mesh(new T.SphereGeometry(.085,10,8),skin);hand.position.set(side*.19,-.70,.02);a.add(hand);
+  a.rotation.z=side*.28;grp.add(a);return a}
+ const armL=arm(-1),armR=arm(1);
+ function leg(side){const l=new T.Group();l.position.set(side*.17,.86,0);
+  const hakama=new T.Mesh(new T.CylinderGeometry(.17,.25,.78,10),clothDark);hakama.position.y=-.38;hakama.scale.z=.82;l.add(hakama);
+  const sock=new T.Mesh(new T.CylinderGeometry(.075,.085,.16,8),trim);sock.position.y=-.80;l.add(sock);
+  const sandal=new T.Mesh(new T.BoxGeometry(.16,.045,.34),new T.MeshStandardMaterial({color:0x8a6a42,roughness:.95}));
+  sandal.position.set(0,-.90,.055);l.add(sandal);grp.add(l);return l}
+ const legL=leg(-1),legR=leg(1);
+ // 刀：刀柄纏繩、鍔、刀身與腰間刀鞘分開建模
+ const sword=new T.Group();sword.position.set(.62,1.02,.20);sword.rotation.z=-.72;
+ const blade=new T.Mesh(new T.BoxGeometry(.045,1.08,.016),new T.MeshStandardMaterial({color:0xe8f0f4,metalness:.88,roughness:.20}));
+ blade.position.y=.66;sword.add(blade);
+ const tip=new T.Mesh(new T.ConeGeometry(.035,.16,4),blade.material);tip.position.y=1.27;tip.scale.z=.28;sword.add(tip);
+ const guard=new T.Mesh(new T.CylinderGeometry(.11,.11,.025,14),new T.MeshStandardMaterial({color:0x6d5426,metalness:.65,roughness:.38}));
+ guard.position.y=.10;sword.add(guard);
+ const grip=new T.Mesh(new T.CylinderGeometry(.038,.042,.30,8),new T.MeshStandardMaterial({color:0x27334d,map:sharedClothTex,roughness:.9}));
+ grip.position.y=-.05;sword.add(grip);grp.add(sword);
+ const scabbard=new T.Mesh(new T.CylinderGeometry(.045,.052,.82,8),new T.MeshStandardMaterial({color:0x2e2119,roughness:.55}));
+ scabbard.position.set(-.34,.92,-.10);scabbard.rotation.z=1.08;grp.add(scabbard);
+ grp.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ grp.userData={sword,armL,armR,legL,legR,body,headG};return grp}
+function poseHumanoid(mesh,t,move=0,pose='idle'){const u=mesh.userData;if(!u.armL)return;
+ const swing=Math.sin(t*8.2)*Math.min(1,move)*.52,bob=Math.abs(Math.sin(t*8.2))*.045*Math.min(1,move);
+ mesh.position.y=bob+Math.sin(t*1.7)*.012;
+ u.legL.rotation.x=swing;u.legR.rotation.x=-swing;
+ u.armL.rotation.x=-swing*.72+Math.sin(t*1.7)*.035;
+ u.armR.rotation.x=swing*.55;
+ u.body.rotation.x=move>.1?.06:0;u.headG.rotation.y=Math.sin(t*.55)*.05;
+ if(pose==='tele'){u.armR.rotation.x=-2.55;u.armL.rotation.x=-.75;u.body.rotation.x=-.08}
+ else if(pose==='stagger'){u.armR.rotation.x=.75;u.armL.rotation.x=.45;u.body.rotation.x=-.18}
+ else if(pose==='bow'){u.body.rotation.x=.52;u.headG.rotation.x=.28;u.armL.rotation.x=.25;u.armR.rotation.x=.25}
+ else u.headG.rotation.x=0}
+async function init3D(){try{
+ T=await import('../floor-041/three.module.min.js');
+ ren=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+ ren.setPixelRatio(Math.min(devicePixelRatio||1,QUALITY_TIERS[quality.tier].pr));
+ ren.setSize(innerWidth,innerHeight);$('gl').appendChild(ren.domElement);
+ ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap; // R1 光影：柔和陰影
+ ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.12; // 電影級色調映射，壓高光保暗部
+ ren.outputColorSpace=T.SRGBColorSpace;
+ scene=new T.Scene();scene.background=new T.Color(0xbcd3c0);scene.fog=new T.FogExp2(0xbcd3c0,.016); // 霧色=天色，遠景不泛白邊
+ cam=new T.PerspectiveCamera(58,innerWidth/innerHeight,.1,320);
+ skyDome=new T.Mesh(new T.SphereGeometry(260,24,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,
+  uniforms:{top:{value:new T.Color(0x7fa8bd)},horizon:{value:new T.Color(0xdfe8d2)}},
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'uniform vec3 top;uniform vec3 horizon;varying vec3 vP;void main(){float h=clamp(normalize(vP).y*1.45+.18,0.0,1.0);gl_FragColor=vec4(mix(horizon,top,pow(h,.72)),1.0);}'}));
+ scene.add(skyDome);
+ hemiLight=new T.HemisphereLight(0xeaf4ff,0x3a5a34,.85);scene.add(hemiLight);
+ fillLight=new T.DirectionalLight(0xbcd8c8,.32);fillLight.position.set(-34,26,-42);scene.add(fillLight);
+ lanternLights=[0,1].map(()=>{const l=new T.PointLight(0xffc978,8,19,2);scene.add(l);return l});
+ sunLight=new T.DirectionalLight(0xfff2d8,2.1);sunLight.position.set(30,50,20);
+ sunLight.castShadow=true;sunLight.shadow.mapSize.set(2048,2048);
+ Object.assign(sunLight.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:5,far:140});
+ sunLight.shadow.bias=-.0004;sunLight.shadow.normalBias=.03;scene.add(sunLight);scene.add(sunLight.target);
+ const groundTex=noiseTex('#6d8c57','52,84,44',52,72);
+ const groundMat=injectWorldWeathering(new T.MeshStandardMaterial({map:groundTex,bumpMap:groundTex,bumpScale:.035,roughness:1}));groundMat.userData.baseRough=1;wetMats.push(groundMat);
+ const ground=new T.Mesh(new T.PlaneGeometry(230,310),groundMat);
+ ground.rotation.x=-Math.PI/2;ground.position.z=-35;ground.receiveShadow=true;scene.add(ground);
+ const pathTex=stonePathTex();
+ const pathMat=injectWorldWeathering(new T.MeshStandardMaterial({map:pathTex,bumpMap:pathTex,bumpScale:.025,roughness:.92}));
+ pathMat.userData.baseRough=.92;wetMats.push(pathMat);
+ const path=new T.Mesh(new T.PlaneGeometry(6.4,104),pathMat);
+ path.rotation.x=-Math.PI/2;path.position.set(0,.015,-8);path.receiveShadow=true;scene.add(path);
+ const sandMat=new T.MeshStandardMaterial({map:sandTex(),bumpMap:sandTex(),bumpScale:.012,roughness:.96});
+ sandMat.userData.baseRough=.96;wetMats.push(sandMat);
+ const sand=new T.Mesh(new T.CircleGeometry(20,48),sandMat);
+ sand.rotation.x=-Math.PI/2;sand.position.set(0,.02,-72);sand.receiveShadow=true;scene.add(sand);
+ const sandEdge=new T.Mesh(new T.RingGeometry(19.65,20.55,56),new T.MeshStandardMaterial({color:0x77705f,roughness:1}));
+ sandEdge.rotation.x=-Math.PI/2;sandEdge.position.set(0,.025,-72);sandEdge.receiveShadow=true;scene.add(sandEdge);
+ const toriiTex=noiseTex('#b03a28','90,25,18');
+ const toriiMat=injectWorldWeathering(new T.MeshStandardMaterial({map:toriiTex,bumpMap:toriiTex,bumpScale:.018,roughness:.46}));
+ toriiMat.userData.baseRough=.46;wetMats.push(toriiMat);
+ const toriiDark=new T.MeshStandardMaterial({color:0x6e2418,roughness:.58});
+ function torii(x,z,s=1){const g=new T.Group();
+  [-1.6,1.6].forEach(dx=>{const p=new T.Mesh(new T.CylinderGeometry(.22,.27,5.2,12),toriiMat);p.position.set(dx,2.6,0);g.add(p);
+   const base=new T.Mesh(new T.CylinderGeometry(.38,.46,.34,10),new T.MeshStandardMaterial({color:0x8b8d84,roughness:1}));
+   base.position.set(dx,.17,0);g.add(base);
+   const collar=new T.Mesh(new T.CylinderGeometry(.285,.285,.16,12),toriiDark);collar.position.set(dx,4.62,0);g.add(collar)});
+  const top=new T.Mesh(new T.BoxGeometry(5.25,.42,.54),toriiMat);top.position.y=5.25;g.add(top);
+  const cap=new T.Mesh(new T.BoxGeometry(5.45,.13,.66),toriiDark);cap.position.y=5.52;g.add(cap);
+  const mid=new T.Mesh(new T.BoxGeometry(4,.3,.36),toriiMat);mid.position.y=4.1;g.add(mid);
+  const plaque=new T.Mesh(new T.BoxGeometry(.34,.72,.08),toriiDark);plaque.position.set(0,4.62,.24);g.add(plaque);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g)}
+ for(let i=0;i<9;i++)torii(0,20-i*4.2,1);
+ [[-14,-58],[14,-58],[-14,-86],[14,-86]].forEach(p=>torii(p[0],p[1],.8));
+ const wallTex=noiseTex('#e6dcc4','160,140,105',3,2);
+ const wallM=injectWorldWeathering(new T.MeshStandardMaterial({map:wallTex,bumpMap:wallTex,bumpScale:.02,roughness:.9}));wallM.userData.baseRough=.9;wetMats.push(wallM);
+ const roofTexture=roofTex();
+ const roofM=new T.MeshStandardMaterial({map:roofTexture,bumpMap:roofTexture,bumpScale:.014,roughness:.82});
+ roofM.userData.baseRough=.82;wetMats.push(roofM);
+ const timberM=new T.MeshStandardMaterial({color:0x5a4230,map:noiseTex('#6b4d34','42,28,18'),roughness:.9});
+ const shojiM=new T.MeshStandardMaterial({color:0xffe8bd,emissive:0xffb85c,emissiveIntensity:.28,roughness:.72});
+ BOXES.forEach((b,i)=>{const w=b[2]-b[0],d=b[3]-b[1],cx=(b[0]+b[2])/2,cz=(b[1]+b[3])/2;
+  const h=new T.Mesh(new T.BoxGeometry(w,4.2,d),wallM);h.position.set(cx,2.1,cz);h.castShadow=h.receiveShadow=true;scene.add(h);
+  const plinth=new T.Mesh(new T.BoxGeometry(w+.24,.42,d+.24),new T.MeshStandardMaterial({color:0x8b887c,roughness:1}));
+  plinth.position.set(cx,.21,cz);plinth.receiveShadow=true;scene.add(plinth);
+  // 木柱、橫樑與發光障子窗：城鎮不再是無開口的盒子
+  [b[0]+.14,b[2]-.14].forEach(x=>{const post=new T.Mesh(new T.BoxGeometry(.24,4.25,.24),timberM);
+   post.position.set(x,2.12,b[3]+.05);post.castShadow=true;scene.add(post)});
+  const beam=new T.Mesh(new T.BoxGeometry(w+.18,.28,.28),timberM);beam.position.set(cx,3.92,b[3]+.06);beam.castShadow=true;scene.add(beam);
+  [-w*.25,w*.25].forEach(dx=>{const win=new T.Mesh(new T.PlaneGeometry(1.35,1.55),shojiM);
+   win.position.set(cx+dx,2.35,b[3]+.035);scene.add(win);
+   [-.45,0,.45].forEach(off=>{const bar=new T.Mesh(new T.BoxGeometry(.045,1.58,.035),timberM);
+    bar.position.set(cx+dx+off,2.35,b[3]+.06);scene.add(bar)});
+   const sill=new T.Mesh(new T.BoxGeometry(1.48,.09,.10),timberM);sill.position.set(cx+dx,1.53,b[3]+.07);scene.add(sill)});
+  const door=new T.Mesh(new T.BoxGeometry(1.05,2.35,.08),timberM);door.position.set(cx,1.35,b[3]+.045);scene.add(door);
+  const eave=new T.Mesh(new T.BoxGeometry(w+.82,.17,d+.82),timberM);eave.position.set(cx,4.28,cz);eave.castShadow=true;scene.add(eave);
+  const r=new T.Mesh(new T.ConeGeometry(Math.max(w,d)*.74,1.9,4),i===0?new T.MeshStandardMaterial({color:0x7a3b4f,map:roofTexture,bumpMap:roofTexture,bumpScale:.03,roughness:.85}):roofM);
+  r.position.set(cx,5.28,cz);r.rotation.y=Math.PI/4;r.castShadow=r.receiveShadow=true;scene.add(r);
+  const ridge=new T.Mesh(new T.BoxGeometry(.72,.20,.72),timberM);
+  ridge.position.set(cx,6.22,cz);ridge.rotation.y=Math.PI/4;ridge.castShadow=true;scene.add(ridge)});
+ const bGeo=new T.CylinderGeometry(.09,.13,9,6);
+ const bambooTexture=bambooTex();
+ const bMat=injectWorldWeathering(new T.MeshStandardMaterial({map:bambooTexture,bumpMap:bambooTexture,bumpScale:.018,roughness:.48}));
+ bMat.userData.baseRough=.48;wetMats.push(bMat);
+ const pts=[];let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ while(pts.length<900){const x=-46+rnd()*92,z=26-rnd()*118;
+  if(Math.abs(x)<4&&z>-56)continue;if(z>26)continue;
+  if(Math.hypot(x,z+72)<22)continue;pts.push([x,z])}
+ bambooInst=new T.InstancedMesh(bGeo,bMat,pts.length);const m4=new T.Matrix4(),col=new T.Color();
+ pts.forEach((p,i)=>{m4.makeTranslation(p[0],4.5,p[1]);bambooInst.setMatrixAt(i,m4);
+  bambooInst.setColorAt(i,col.setHSL(.25+rnd()*.06,.42,.72+rnd()*.34))});
+ bambooInst.castShadow=QUALITY_TIERS[quality.tier].bambooShadow;bambooInst.receiveShadow=true;scene.add(bambooInst);
+ leafInst=new T.InstancedMesh(new T.PlaneGeometry(3.3,2.0),
+  new T.MeshStandardMaterial({map:leafTex(),alphaTest:.45,side:T.DoubleSide,roughness:.9,emissive:0x183014,emissiveIntensity:.22}),pts.length);
+ pts.forEach((p,i)=>{m4.makeRotationY(rnd()*3.14);m4.setPosition(p[0],7.6+rnd()*1.6,p[1]);leafInst.setMatrixAt(i,m4)});
+ leafInst.castShadow=false;scene.add(leafInst); // 葉片 alpha 陰影成本高且易成塊，保留竹幹陰影
+ // 竹籬迷宮牆：碰撞牆段第一次有可見實體，InstancedMesh 控制 draw call
+ const fencePts=[];WALLS.forEach(w=>{const len=w[2]-w[0];for(let x=w[0];x<=w[2];x+=.46)fencePts.push([x,w[1]])});
+ const fenceInst=new T.InstancedMesh(new T.CylinderGeometry(.055,.07,2.25,6),
+  new T.MeshStandardMaterial({map:bambooTexture,color:0x9db38a,roughness:.72}),fencePts.length);
+ fencePts.forEach((pt,i)=>{m4.makeTranslation(pt[0],1.12,pt[1]);fenceInst.setMatrixAt(i,m4)});
+ fenceInst.castShadow=quality.tier!=='low';fenceInst.receiveShadow=true;scene.add(fenceInst);
+ const railM=new T.MeshStandardMaterial({color:0x5d6f43,roughness:.85});
+ WALLS.forEach(w=>{[.55,1.55].forEach(y=>{const rail=new T.Mesh(new T.BoxGeometry(w[2]-w[0],.09,.09),railM);
+   rail.position.set((w[0]+w[2])/2,y,w[1]+.09);rail.castShadow=quality.tier!=='low';scene.add(rail)})});
+ const lanternStone=new T.MeshStandardMaterial({color:0x9aa39c,map:noiseTex('#9aa39c','90,96,90'),roughness:.95});
+ const lanternGlow=new T.MeshStandardMaterial({color:0xffd98a,emissive:0xffa63d,emissiveIntensity:1.35,roughness:.4});
+ for(let i=0;i<6;i++){[-3.4,3.4].forEach(x=>{const l=new T.Mesh(new T.BoxGeometry(.5,1.4,.5),lanternStone);
+   l.position.set(x,.7,18-i*6);l.castShadow=l.receiveShadow=true;scene.add(l);
+   const cap=new T.Mesh(new T.ConeGeometry(.48,.34,4),lanternStone);cap.position.set(x,1.92,18-i*6);
+   cap.rotation.y=Math.PI/4;cap.castShadow=true;scene.add(cap);
+   const glow=new T.Mesh(new T.BoxGeometry(.34,.34,.34),lanternGlow);
+   glow.position.set(x,1.55,18-i*6);scene.add(glow)})}
+ const lg=new T.BufferGeometry();const lp=new Float32Array(420*3);
+ for(let i=0;i<420;i++){lp[i*3]=-45+Math.random()*90;lp[i*3+1]=Math.random()*9;lp[i*3+2]=45-Math.random()*135}
+ lg.setAttribute('position',new T.BufferAttribute(lp,3));
+ leaves=new T.Points(lg,new T.PointsMaterial({color:0xb7cf78,size:.24,map:leafTex(),transparent:true,alphaTest:.12,depthWrite:false}));scene.add(leaves);
+ playerMesh=humanoid(0x3a5a8a,false,0xe7d9ba);playerMesh.add(contactShadow(.8));scene.add(playerMesh);
+ bossMesh=humanoid(0x27334d,true,0xb03a24);bossMesh.scale.setScalar(1.12);bossMesh.add(contactShadow(.9));scene.add(bossMesh);
+ npcMeshes=NPCS.map((n,i)=>{const mm=humanoid(n.c,false,i?0xe7d9ba:0x8a6a1c);
+  mm.add(contactShadow(.8));mm.position.set(n.x,0,n.z);scene.add(mm);return mm});
+ teleMesh=new T.Mesh(new T.PlaneGeometry(1.6,9),new T.MeshBasicMaterial({color:0xff3322,transparent:true,opacity:.4,side:T.DoubleSide}));
+ teleMesh.rotation.x=-Math.PI/2;teleMesh.position.y=.05;teleMesh.visible=false;scene.add(teleMesh);
+ ringMesh=new T.Mesh(new T.RingGeometry(7.8,8.05,48),new T.MeshBasicMaterial({color:0xffcc44,transparent:true,opacity:.55,side:T.DoubleSide}));
+ ringMesh.rotation.x=-Math.PI/2;ringMesh.position.y=.06;ringMesh.visible=false;scene.add(ringMesh);
+ barrierMesh=new T.Mesh(new T.CylinderGeometry(19.2,19.2,6,48,1,true),new T.MeshBasicMaterial({color:0x66d9ff,transparent:true,opacity:.16,side:T.DoubleSide,depthWrite:false}));barrierMesh.position.set(0,3,-72);barrierMesh.visible=false;scene.add(barrierMesh);
+ applyWeather();applyQuality(quality.tier);setMode('3d');
+ }catch(e){setMode('2d','3D 模組載入失敗，自動切換 2D fallback。')}}
+let drag=null;addEventListener('pointerdown',e=>{if(e.target.tagName!=='BUTTON')drag={x:e.clientX}});
+addEventListener('pointermove',e=>{if(drag){S.yaw-=(e.clientX-drag.x)*.006;drag.x=e.clientX}});
+addEventListener('pointerup',()=>drag=null);
+const joyEl=$('joy'),stick=$('stick');let joyId=null;
+joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyEl.setPointerCapture(joyId)});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;const r=joyEl.getBoundingClientRect();
+ let dx=(e.clientX-r.left-55)/45,dy=(e.clientY-r.top-55)/45;const l=Math.hypot(dx,dy);
+ if(l>1){dx/=l;dy/=l}joy.x=dx;joy.y=dy;stick.style.left=32+dx*30+'px';stick.style.top=32+dy*30+'px'});
+const joyEnd=()=>{joyId=null;joy.x=joy.y=0;stick.style.left='32px';stick.style.top='32px'};
+joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);
+document.querySelectorAll('#tbtns button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();act(b.dataset.k)}));
+function draw2D(){const cv=$('c'),g=cv.getContext('2d');cv.width=innerWidth;cv.height=innerHeight;
+ const sc=Math.min(innerWidth/100,innerHeight/150),ox=innerWidth/2,oy=innerHeight*.62;
+ const X=x=>ox+x*sc,Y=z=>oy+(z-10)*sc;
+ g.fillStyle='#2c4630';g.fillRect(0,0,cv.width,cv.height);
+ g.fillStyle='#e8e2d0';g.beginPath();g.arc(X(0),Y(-72),20*sc,0,7);g.fill();
+ g.fillStyle='#8a6f4d';BOXES.forEach(b=>g.fillRect(X(b[0]),Y(b[1]),(b[2]-b[0])*sc,(b[3]-b[1])*sc));
+ g.strokeStyle='#3f6b34';g.lineWidth=5;WALLS.forEach(w=>{g.beginPath();g.moveTo(X(w[0]),Y(w[1]));g.lineTo(X(w[2]),Y(w[3]));g.stroke()});
+ g.fillStyle='#b03a28';for(let i=0;i<9;i++)g.fillRect(X(-2.4),Y(20-i*4.2),4.8*sc,3);
+ NPCS.forEach(n=>{g.fillStyle='#ffd98a';g.beginPath();g.arc(X(n.x),Y(n.z),7,0,7);g.fill();
+  g.fillStyle='#fff';g.font='12px sans-serif';g.fillText(n.name.split('（')[0],X(n.x)+9,Y(n.z))});
+ if(S.stage>=2&&!S.over){g.strokeStyle='rgba(102,217,255,.8)';g.lineWidth=3;g.beginPath();g.arc(X(0),Y(-72),19.2*sc,0,7);g.stroke()}
+ if(S.boss.active){g.fillStyle='#27334d';g.beginPath();g.arc(X(S.boss.x),Y(S.boss.z),10,0,7);g.fill();
+  g.fillStyle='#fff';g.fillText('一文字',X(S.boss.x)+12,Y(S.boss.z));
+  if(S.flag==='exposed'){g.strokeStyle='#ffcc44';g.beginPath();g.arc(X(S.boss.x),Y(S.boss.z),counterRange()*sc,0,7);g.stroke()}
+  if(S.boss.state==='tele'||S.boss.state==='counter'){g.strokeStyle='#f33';g.lineWidth=4;g.beginPath();
+   g.moveTo(X(S.boss.x),Y(S.boss.z));g.lineTo(X(S.boss.x+Math.sin(S.boss.face)*9),Y(S.boss.z+Math.cos(S.boss.face)*9));g.stroke()}}
+ g.fillStyle=S.hurtT>0?'#f66':'#7fd4ff';g.beginPath();g.arc(X(S.px),Y(S.pz),8,0,7);g.fill();
+ // 戰爭迷霧測繪（The Seed 規格）：未踏足區域覆霧，走過才點亮
+ const bands=[['竹取町（安全圈）',26,52],['千本鳥居參道',-12,26],['竹海迷宮',-56,-12],['演武場',-92,-56]];
+ bands.forEach(([name,z0,z1])=>{if(!Seed.visited.has(name)){g.fillStyle='rgba(16,26,18,.94)';
+  g.fillRect(0,Y(z1),cv.width,(z1-z0)*sc);g.fillStyle='#9fd8bb';g.font='13px sans-serif';
+  g.fillText('未測繪',ox-20,Y((z0+z1)/2))}});
+ g.fillStyle='rgba(200,220,200,.25)';g.fillRect(0,0,cv.width,cv.height*.18)}
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);
+ frames++;quality.cool=Math.max(0,quality.cool-dt);
+ if(now-fpsT>1000){const fpsNow=frames;$('fps').textContent='FPS '+fpsNow+'（'+S.mode.toUpperCase()+'・畫質'+QUALITY_TIERS[quality.tier].label+'）';
+  frames=0;fpsT=now;applyWeather(); // 時鐘推進後同步日照色溫／燈籠強度
+  if(quality.mode==='auto'&&S.mode==='3d'&&S.time>4&&quality.cool<=0){
+   if(fpsNow<24&&quality.tier!=='low')applyQuality(quality.tier==='high'?'medium':'low');
+   else if(fpsNow>55&&quality.tier!=='high'){if(++quality.goodT>=8)applyQuality(quality.tier==='low'?'medium':'high')}
+   else quality.goodT=0}}
+ if(S.mode==='3d'&&T&&ren){
+  const moveDist=Math.hypot(S.px-quality.prevX,S.pz-quality.prevZ);
+  quality.move=quality.move*.82+Math.min(1,moveDist/Math.max(dt,.001)/6)*.18;
+  quality.prevX=S.px;quality.prevZ=S.pz;
+  playerMesh.position.set(S.px,0,S.pz);playerMesh.rotation.y=S.yaw;
+  poseHumanoid(playerMesh,S.time,quality.move,S.atkT>0?'tele':'idle');
+  npcMeshes.forEach((mm,i)=>{mm.position.set(NPCS[i].x,0,NPCS[i].z);
+   mm.rotation.y=Math.atan2(S.px-NPCS[i].x,S.pz-NPCS[i].z);poseHumanoid(mm,S.time+i*1.7,0,'idle')});
+  playerMesh.userData.sword.rotation.z=S.atkT>0?-1.15:-.7;
+  playerMesh.userData.sword.position.set(S.atkT>0?.48:.62,S.atkT>0?1.72:1.02,.20);
+  bossMesh.position.set(S.boss.x,0,S.boss.z);bossMesh.rotation.y=S.boss.face;
+  poseHumanoid(bossMesh,S.time,S.boss.active&&S.boss.state==='idle'?.35:0,
+   S.boss.state==='bow'?'bow':S.boss.state==='stagger'?'stagger':
+   (S.boss.state==='tele'||S.boss.state==='counter')?'tele':'idle');
+  bossMesh.userData.sword.rotation.z=S.boss.state==='tele'?-1.05:S.boss.state==='stagger'?.4:-.7;
+  bossMesh.userData.sword.position.set(S.boss.state==='tele'?.55:.62,S.boss.state==='tele'?1.62:S.boss.state==='stagger'?.82:1.02,.22);
+  bossMesh.visible=S.pz<-40||S.boss.active;
+  teleMesh.visible=S.boss.active&&(S.boss.state==='tele'||S.boss.state==='counter');
+  if(teleMesh.visible){teleMesh.position.set(S.boss.x+Math.sin(S.boss.face)*4.5,.05,S.boss.z+Math.cos(S.boss.face)*4.5);
+   teleMesh.rotation.z=-S.boss.face}
+  barrierMesh.visible=S.stage>=2&&!S.over;
+  ringMesh.visible=S.boss.active&&S.flag==='exposed'&&bossPhase()>=2;
+  if(ringMesh.visible){ringMesh.position.set(S.boss.x,.06,S.boss.z);
+   const r=counterRange()/8;ringMesh.scale.set(r,r,1)}
+  const wi=Math.floor(S.time/40)%3,windZ=[2.2,-2.2,0][wi];
+  const lp=leaves.geometry.attributes.position;
+  for(let i=0;i<lp.count;i++){let y=lp.getY(i)-dt*.7;if(y<0)y=9;
+   lp.setY(i,y);lp.setZ(i,lp.getZ(i)+windZ*dt)}
+  lp.needsUpdate=true;
+  const snap=QUALITY_TIERS[quality.tier].extent*2/QUALITY_TIERS[quality.tier].shadow*2;
+  const sx=Math.round(S.px/snap)*snap,sz=Math.round(S.pz/snap)*snap; // 陰影相機貼齊 texel，減少移動時陰影爬行
+  sunLight.position.set(sx+30,50,sz+20);sunLight.target.position.set(sx,0,sz);
+  const lanternRow=Math.max(0,Math.min(5,Math.round((18-S.pz)/6)));
+  lanternLights[0].position.set(-3.4,1.65,18-lanternRow*6);
+  lanternLights[1].position.set(3.4,1.65,18-lanternRow*6);
+  if(skyDome)skyDome.position.set(S.px,0,S.pz);
+  cam.position.set(S.px-Math.sin(S.yaw)*9.6,6.1,S.pz-Math.cos(S.yaw)*9.6);
+  cam.lookAt(S.px,1.7,S.pz-2.6);ren.render(scene,cam);
+ }else draw2D()}
+addEventListener('resize',()=>{if(ren&&cam){ren.setSize(innerWidth,innerHeight);
+ cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}},{passive:true});
+const q=new URLSearchParams(location.search);
+if(q.get('quality')&&QUALITY_TIERS[q.get('quality')]){quality.mode=q.get('quality');quality.tier=q.get('quality')}
+else if(q.get('shot'))quality.tier='high'; // 截圖固定高畫質，避免軟體渲染 FPS 觸發自動降級
+if(q.get('shot')){const s=q.get('shot');
+ if(s==='npc'){S.px=11;S.pz=44;S.yaw=Math.PI}
+ if(s==='maze'){S.stage=2;S.flag='exposed';S.px=0;S.pz=-24;S.yaw=Math.PI}
+ if(s==='boss'){S.stage=3;S.flag='exposed';S.px=0;S.pz=-63;S.yaw=Math.PI;startBoss();S.boss.hp=240;S.boss.state='tele';S.boss.t=9}
+ if(s==='seed'){Seed.clockMin=17*60+40;Seed.weather=WEATHERS[2];Seed.setFlag('flag_f010_master_lesson',true);S.stage=1;S.px=0;S.pz=45;S.yaw=Math.PI}
+ if(s==='win'){S.stage=3;S.px=0;S.pz=-66;startBoss();S.boss.hp=0;checkBoss()}}
+init3D().then(()=>{if(q.get('mode')==='2d')setMode('2d')});
+try{import('../../shared/link-start-login.js').then(m=>{if(!q.get('shot'))m.linkStartLogin?.({floorNumber:10,floorName:'和風竹林與武士之城',allowCustomId:true})}).catch(()=>{})}catch(e){}
+requestAnimationFrame(loop);
+</script></body></html>

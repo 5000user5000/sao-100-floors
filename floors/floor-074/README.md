@@ -3,7 +3,8 @@ floor: 74
 name_zh: "第 74 層：卡姆戴特與閃耀魔眼"
 name_en: "Floor 74: Kamdet & The Gleam Eyes"
 status: "review"
-floor_keeper: "@roblox01011"
+floor_keeper: "community-open"
+pioneer_draft: "@roblox01011"
 canon_anchor: true
 diameter_km: 2.7
 recommended_level: "82-88"

@@ -37,3 +37,18 @@ persona:
     afternoon: "接待玩家與隊伍回報"
     evening: "整理未回報名單並等待回報鐘"
 ```
+
+## 5. 深化 v2：package_stack 與知識三級（本計畫原創）
+
+```yaml
+package_stack:
+  base: "sao_npc_base_v2"
+  role_package: "drainage_smith"
+  floor_package: "floor_030_tricampana"
+  persona_package: "char-f030-drainage_smith"
+knowledge_tiers:
+  knows_well: ["排水閘門、鐘錘配重與黑岩重鐵"]
+  heard_of: ["迷宮水位變化（傳聞延遲 1-3 日，confidence 上限 0.6）"]
+  unaware: ["名冊空白的處置決定"]
+rumor_policy: {delay_days: [1, 3], confidence_cap: 0.6, never_invent_canon: true}
+```

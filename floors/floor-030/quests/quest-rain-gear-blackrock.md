@@ -32,3 +32,18 @@ human_curator: "@roblox01011"
 ## 4. 旗標與獎勵
 - `flag_f030_caravan_rain_gear_delivered: true`；`flag_f030_blackrock_route_guarded: true`。
 - 獎勵：3,000 Col、防水斗篷、黑岩重鐵碎片 ×2。維持 Act III 階梯。
+
+## 5. 深化 v2：flag_rules 狀態機（本計畫原創，引擎可載入）
+
+```yaml
+flag_rules:
+  quest_id: "quest-f030-rain-gear-blackrock"
+  states: [available, active, branch_chosen, completed, failed_soft]
+  transitions:
+    - {from: available, to: active, on: accept}
+    - {from: active, to: branch_chosen, on: choose_branch}
+    - {from: branch_chosen, to: completed, on: report_back, set_flags: ["flag_f030_caravan_rain_gear_delivered", "flag_f030_blackrock_route_guarded"]}
+    - {from: active, to: failed_soft, on: abandon, note: "可重新接取，不鎖旗標"}
+  idempotent: true
+  cross_floor: "僅讀寫 flag_f029_*/flag_f030_*，不定義相鄰層"
+```

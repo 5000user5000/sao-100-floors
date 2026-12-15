@@ -1,0 +1,103 @@
+# 全感官環境規格（Sensory Environment Spec v0.1）
+# 第 21 層：赤砂流海與聽振岩城
+floor: 21
+zone_id: "floor-021-crimson-dune-sea"
+zone_name: "赤砂流海與聽振岩城（Crimson Dune Sea & Tremorhold）"
+human_curator: "@jeffery0103"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 94.5
+  air_density_kg_m3: 1.14
+
+climate:
+  base_temp_c:
+    day: 32.0
+    night: 3.5
+  humidity_percent: 25
+  wind:
+    dominant_direction: "SW"
+    speed_m_s_range: [4.5, 16.0]
+    gust_character: "西南側為乾燥勁急的高原山風（挾帶石英細砂），往東北過渡為柔和濕潤的山林涼風；赤砂暴來臨前風聲會於兩秒內詭異靜止"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.60
+    - state: "crimson_sandstorm"
+      probability: 0.25
+    - state: "dry_thunderstorm"
+      probability: 0.15
+  crimson_sandstorm_event:
+    check_interval_min: [90, 120]
+    trigger_probability: 0.20
+    pity_guarantee_min: 180
+    duration_min: [6, 10]
+    visibility_m: 15
+    eye_visibility_m: 10
+    transition_zone_visibility_m: 35
+    headwind_speed_penalty: -0.20
+    sandwyrm_activity_bonus: 0.50
+    precursor_sequence:
+      - "T-30s: 高原山風於 2 秒內完全停歇，鳴沙背景音驟失"
+      - "T-25s: 天穹光色轉為沉鬱暗紅（~2600K），靜電與微弱臭氧味浮現"
+      - "T-15s: 城外共鳴鐵竿提前嗡鳴、銅鈴急顫，聽振廊敲響 3 聲重銅鑼示警"
+      - "T-5s: 西南地平線出現暗紅直立砂牆伴隨無雨乾雷，隨後全面覆蓋地表"
+
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5800
+  sunset_kelvin: 2600
+  night_ambient_source: "人工星幕與聽振岩城地下水井綠洲火塘的暖橘火光（赤砂暴時天穹光色驟壓為暗紅）"
+  steel_castle_visibility: "全層約 75% 為自然與石砌地貌，約 25% 為半埋於沙中的巨型鉚接鋼鐵龍骨島礁、防波鐵樁、主城鋼構基座、天穹邊緣上層底盤陰影與沉骨鋼艦迷宮桁架"
+
+sensory_details:
+  olfactory_scents:
+    - source: "赤金流沙主海"
+      intensity: 0.75
+      note: "被烈日烤燙的乾燥矽砂與氧化赤鐵礦粉塵味，極度乾燥（濕度 <15%）"
+    - source: "鋼鐵龍骨島礁與沉骨鋼艦迷宮"
+      intensity: 0.55
+      note: "濃烈的冷鐵鏽蝕味、被飛砂長年打磨的裸露金屬腥氣，迷宮底層夾雜微焦礦砂高壓燒結味"
+    - source: "赤砂暴遺跡（含北側天然油苗與焦油坑）"
+      intensity: 0.85
+      note: "千年風化砂岩土灰、乾雷臭氧味，以及油苗斷層窪地濃重刺鼻的天然瀝青與原油氣息（順風 30 m 外可聞）"
+    - source: "聽振岩城石窟市集"
+      intensity: 0.60
+      note: "香料烤餅、風乾肉條、燉羊肉根莖湯與地下水井的清涼土氣"
+    - source: "東北礫漠與針葉林緣"
+      intensity: 0.40
+      note: "清冽的耐旱針葉松脂香、微濕苔蘚泥土氣與融雪小湖淡水氣息"
+  tactile_surfaces:
+    - material: "赤金色細流沙（西南主海）"
+      friction: 0.42
+      temperature_feel: "白日 36～39°C 乾熱烘人，天穹轉星幕後半小時內驟降至 2～4°C 刺骨乾冷"
+      footstep_feedback: "深陷及踝且有明顯流體吸滯阻力；每一步會在沙面漾開同心震紋並向沙下傳導低頻震波"
+    - material: "玄武岩露頭與鉚接結構鋼板（鋼鐵龍骨島礁）"
+      friction: 0.82
+      temperature_feel: "向陽面 31～33°C 滾燙，跨入巨型鋼樑背陰處驟降七、八度透出沁骨涼意（夜 3°C）"
+      footstep_feedback: "堅硬紮實且不向流沙層傳導震動，是流沙海中唯一能放心踩穩施展劍技的安全島礁"
+    - material: "古代砂岩磚面與風蝕陷坑（赤砂暴遺跡）"
+      friction: 0.55
+      temperature_feel: "白日 25～28°C，風暴過境與夜間降至 4～6°C"
+      footstep_feedback: "覆著薄沙的硬石面易打滑，石磚之間常藏被風掏空的鬆軟流沙陷坑"
+    - material: "天然焦油坑與硬殼瀝青邊界（第 3 區赤砂暴遺跡北側斷層窪地，直徑 12～25 m）"
+      friction: 0.90
+      temperature_feel: "黑亮坑面極度吸熱，白日表溫 40～42°C 軟化陷落；入夜 3～5°C 迅速凝固為脆硬黑殼"
+      footstep_feedback: "白日踩入移動速度 -65%、無法翻滾與施展需助跑重型劍技；對低頻固體震波具強阻尼衰減且會糊死沙蟲聽孔感覺毛，形成沙蟲迴避的另類安全區"
+    - material: "玄武岩碎礫與松針草甸（東北林緣）"
+      friction: 0.78
+      temperature_feel: "白日清爽 17～20°C，夜間溫和 6～8°C"
+      footstep_feedback: "流沙完全退場，堅實穩固不下陷，奔跑與收劍無須再維持錯步"
+    - material: "傾斜鉚接鋼構桁架與鏤空鐵格柵／濕沙舌（沉骨鋼艦迷宮）"
+      friction: 0.50
+      temperature_feel: "常年陰冷恆溫 11～14°C，金屬扶手觸手冰涼"
+      footstep_feedback: "踩在鐵格柵上腳步清脆回音，踏上堆積的傾斜濕沙舌則極易打滑"
+  soundscape_layers:
+    ambient_bed: "西南高聳沙脊滑落的低頻『鳴沙』共鳴、鋼骨孔洞的高頻風哨，至東北林緣轉為松濤沙沙聲與小湖水波拍岸"
+    midground_events:
+      - "城牆外數百支共鳴鐵竿與銅鈴隨地底震動響起的預警顫音（長鳴巡行／短促連鳴衝刺／驟停三息正下方張顎）"
+      - "甲殼鍛造鋪『敲四錘、停兩息』的不規則打鐵聲"
+      - "巨型沙蟲從沙層下掠過時，不經耳朵直接從靴底竄上胸腔的悶雷低鳴"
+      - "赤砂暴來臨前兩秒萬籟俱寂的詭異風停，隨即化作飛砂抽打與無雨乾雷轟鳴"
+      - "焦油坑面形成『無響吸音帶』，赤砂拍打無聲且偶爾冒出黏稠油泡『啵——咕嚕』低響"
+    spatial_acoustics: "沙海開闊處風沙白噪音易掩蓋聲源；第 3 區焦油坑具強吸音與震波阻尼；聽振岩城石窟具岩壁回音；沉骨鋼艦迷宮風道豎井如巨型金屬共鳴管，將深處沙雷克斯動靜放大為幽長金屬低吟"

@@ -3,7 +3,8 @@ floor: 99
 name_zh: "第 99 層：天頂之門"
 name_en: "Floor 99: The Zenith Gate"
 status: "review"
-floor_keeper: "@roblox01011"
+floor_keeper: "community-open"
+pioneer_draft: "@roblox01011"
 canon_anchor: false
 diameter_km: 1.10
 recommended_level: "126-132"

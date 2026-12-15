@@ -3,7 +3,8 @@ floor: 18
 name_zh: "第 18 層：絆索濕原與結繩驛鎮"
 name_en: "Floor 18: Snaremarsh & Knotford"
 status: "review"
-floor_keeper: "@roblox01011"
+floor_keeper: "community-open"
+pioneer_draft: "@roblox01011"
 canon_anchor: false
 diameter_km: 8.3
 recommended_level: "29-32"

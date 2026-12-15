@@ -37,3 +37,18 @@ persona:
     afternoon: "接待玩家與隊伍回報"
     evening: "整理未回報名單並等待回報鐘"
 ```
+
+## 5. 深化 v2：package_stack 與知識三級（本計畫原創）
+
+```yaml
+package_stack:
+  base: "sao_npc_base_v2"
+  role_package: "bell_keeper"
+  floor_package: "floor_030_tricampana"
+  persona_package: "char-f030-bell_keeper"
+knowledge_tiers:
+  knows_well: ["三十雨鐘校準與回報名冊"]
+  heard_of: ["特里鐘水位與隊伍回報（傳聞延遲 1-3 日，confidence 上限 0.6）"]
+  unaware: ["第 29/31 層未定稿內容、Boss 房內部機關"]
+rumor_policy: {delay_days: [1, 3], confidence_cap: 0.6, never_invent_canon: true}
+```

@@ -1,0 +1,61 @@
+# Floor 007 賭場經濟數值閉環（v0.2 草稿）
+# 標示：canon_anchor = 正史錨點；provisional = 推論可調；unverified = 未查證
+floor: 7
+version: "0.3-draft"
+currency:
+  base_unit: "Col"
+  chip_unit: "VoluptaChip"
+  chip_to_col_rate: 100          # canon_anchor
+  chip_redeem_fee_rate: 0.02     # provisional 兌回損耗，經濟回收第一道
+  daily_chip_purchase_cap_col: 20000  # provisional 防破產閘一：單日購籌上限
+pool_rules:
+  betting_mode: "parimutuel"      # 玩家互賭彩池制
+  house_rake_rate: 0.10          # canon_anchor 抽成歸勝方陣營金庫
+  rake_beneficiary: "winning_faction_treasury"
+  daily_schedule:                # canon_anchor
+    sessions: ["day", "night"]
+    matches_per_session: 5
+  seed_pool_chips_per_side: 500  # provisional NPC 賭客基礎底池，單機與冷門場保底
+  odds_formula: "O_A = ((B_A+seed) + (B_B+seed)) * (1 - rake) / (B_A+seed)"  # seed 各 500，防除以零與贏錢反虧
+  ticket_price_col: { day: 30, night: 80 }  # v0.1 物價錨點沿用
+monster_ranks:
+  range: [1, 12]                 # canon_anchor 分級帶
+  mapping_provisional:
+    - { rank: "1-3", wild_level: "13-14", note: "暖場，草原甲蟲級" }
+    - { rank: "4-6", wild_level: "14-15", note: "毒針蜂群／熱浪鬣犬級" }
+    - { rank: "7-9", wild_level: "15-16", note: "沙灘巨蟹級" }
+    - { rank: "10-12", wild_level: "16-17", note: "藤蔓猿菁英級，稀有場次" }
+  capture_quota_per_day: 10      # provisional 對應每日 10 場消耗
+  quota_overrun_effect: "越界捕捉觸發 flag_f007_elf_patrol_alerted"
+redemption_catalog:
+  - item_id: "pass_vip_beach"
+    type: "access_pass"
+    cost_chips: 400  # provisional 300-500 區間取中             # unverified 正史門檻未查證，推論值
+    alternative_paths: ["海濱任務聲望", "料理攤消費累積"]  # 生活內容不全鎖博弈後
+  - item_id: "weapon_casino_tier7_unique"
+    type: "equipment"
+    cost_chips: 3500  # provisional 2000-5000 區間取中           # provisional 量級推論，名稱原創待定
+    stock_limit: 1
+    power_cap: "不超過 Act I 裝備階梯一階"
+sink_telemetry:
+  rake_split: { burn_rate: 0.04, circulation_rate: 0.06 }  # 4% 場地維護銷毀，6% 陣營金庫與捕捉隊流通
+  formula: "daily_sink_col = daily_total_bet_chips * 0.04 * chip_to_col_rate + redeem_volume_col * chip_redeem_fee_rate"
+  worked_example_provisional:
+    assumption: "日均下注 2,000 枚籌碼、兌回量 50,000 Col"
+    rake_burn_col: 8000          # 2000*0.04*100 真銷毀
+    rake_circulation_col: 12000  # 2000*0.06*100 流通非回收
+    redeem_sink_col: 1000        # 50000*0.02
+    daily_sink_col: 9000
+    note: "銷毀僅場地維護與兌回手續費；流通進捕捉隊報酬與勝方陣營金庫"
+anti_bankruptcy:
+  - "閘一：單日購籌上限（見 currency）"
+  - "閘二：輸光玩家觸發離場引導事件，老麥式滯留者 NPC 主動搭話給零工線"
+  - "閘三：借貸只許旅店小額（上限 500 Col，provisional），不許賭場放貸"
+price_anchors_col:               # v0.1 沿用，事件浮動見 world-flags effects
+  inn_per_night: [90, 140]
+  coconut_drink: 15
+  prairie_guide_per_day: 200
+cross_layer_logistics:
+  inflow: ["耐熱香料（下層商隊經順風之路）", "飼料原料"]
+  outflow: ["抽成採購款（封蠟帳本，物件伏筆）", "甲殼／皮革素材"]
+  note: "只寫物流與物件，不寫上下層劇情；錨點未查證處不命名"
