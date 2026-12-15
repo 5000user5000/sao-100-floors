@@ -2,7 +2,7 @@
 floor: 34
 name_zh: "第 34 層：競獵之森與獸道哨站"
 name_en: "Floor 34: Hunting Grounds of the Beast Roads"
-status: "draft"
+status: "review"
 floor_keeper: "@jacky013579"
 canon_anchor: false
 diameter_km: 6.7
@@ -105,6 +105,7 @@ The guild landscape built on these people — the poaching syndicate and the two
 ## 8. Version Status
 
 - **v0.1**: README theme and map, ecology state machine spec, boss.md, environment.yaml, audio.md, map.yaml, five persona cards in `npcs/`, main quest and four side quests in `quests/`; revised after canon/red-team/sensory review, fields aligned with the link-start text engine health check (environment/persona/world_flags_set/boss). Merged as PR #178.
-- **v0.2 (this version)**: [`monsters.md`](./monsters.md) bestiary (five zones, herbivore/predator/elite tiers, per-band behavior), [`items/`](./items/) six item specs (hunting license, beast whistle, Split-Hoof Throwing Blades, highland mithril, earth dragon scale, ancient amber resin), [`economy.md`](./economy.md) (bid floors, trial-license pricing, waystation fund model, worked weekly ledger), [`guilds/`](./guilds/) three guild files (the Unmarked poaching syndicate, Beast Road Vanguard, Beast Road Wardens — the first guild files in the project, as far as we know), this English edition, [`art-prompts.md`](./art-prompts.md), and the interactive ecology notice-board demo in `docs/demos/floor-034/`.
-- **Further spec evolution**: herbivore/predator twin indices, original soundtrack files (currently audio.md spec only, no audio files), 3D demo (shared assets assembling Waystation Town + ecology notice-board UI).
-- Status remains draft (🟡 skeleton under construction): after v0.2 the spec approaches 🔵 spec-complete but lacks original soundtrack files, so the threshold is not met and no completion is claimed; the ecology notice-board demo is a 2D interactive prototype, not a 🟣 3D build. Tier 2 compatible expansion welcome.
+- **v0.2**: [`monsters.md`](./monsters.md) bestiary (five zones, herbivore/predator/elite tiers, per-band behavior), [`items/`](./items/) six item specs (hunting license, beast whistle, Split-Hoof Throwing Blades, highland mithril, earth dragon scale, ancient amber resin), [`economy.md`](./economy.md) (bid floors, trial-license pricing, waystation fund model, worked weekly ledger), [`guilds/`](./guilds/) three guild files (the Unmarked poaching syndicate, Beast Road Vanguard, Beast Road Wardens — the first guild files in the project, as far as we know), this English edition, [`art-prompts.md`](./art-prompts.md), and the interactive ecology notice-board demo in `docs/demos/floor-034/`.
+- **v1.0 (this version)**: original soundtrack files in [`audio/`](./audio/) — four tracks (Waystation Town theme, Beast Roads field, Beast King Lair, Split-Hoof boss battle; OGG + MIDI, CC BY-SA 4.0, watch-horn motif D–A–F# throughout, deformed to D–A–Ab for the boss); see [`audio.md`](./audio.md) §4.
+- **Further spec evolution**: herbivore/predator twin indices, 3D demo (shared assets assembling Waystation Town + ecology notice-board UI).
+- Status applied as review (🔵 under review): core four files, five full-routine NPCs, world_flags main-quest loop, machine-readable spatial/numeric tables and original soundtrack files are all in place; applying for 🔵 Spec v1.0 zero-filler verification, with tier recognition at the maintainers' discretion — no completion self-claimed. The ecology notice-board demo is a 2D interactive prototype, not a 🟣 3D build. Tier 2 compatible expansion welcome.
