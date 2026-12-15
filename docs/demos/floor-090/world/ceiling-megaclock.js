@@ -1,82 +1,146 @@
 /**
- * 第 90 層《蒼穹迴廊》— 100% 完整無缺口第 91 層圓形底盤、正圓錐斜撐通天巨柱、零穿頂寬幅巨鐘陣與地面斜拉鋼纜錨墩 (Pass 6)
+ * 第 90 層《蒼穹迴廊》— Milestone 1 硬表面精雕版：第 91 層完整圓形桁架底盤、肋骨通天巨柱、工字鋼雙齒圈巨鐘陣與 X 型桁架巨擺
  *
- * Pass 6 核心修復與世界觀強化：
- * 1. 徹底修復天花板「缺一片扇形」與「中央圓洞」：
- *    依艾恩葛朗特「下寬上窄正圓錐」真實幾何，第 91 層承重底盤改為 100% 完整無缺口的實心渾圓鋼鐵巨盤 (r=626m, centerZ=+118m)，
- *    南緣覆蓋主城，北緣自然收於 Z=-508m 使正北《無頂星海圓形劍塚》無遮蔽直通平流層星空，頂面完整無破洞！
- * 2. 數學硬約束 100% 根除斜齒輪穿頂（Zero Ceiling Clipping）：
- *    天花板桁架底面挑高至 Y=314m（頂板 Y=322m），對每一枚傾斜巨輪精算三維傾角最高點抬升量 verticalRise，
- *    強制約束 yOff <= -(verticalRise + 8.5m)，確保所有齒輪上不穿天花板、下不碰地面建築（最低點 Y >= 80.5m）。
- * 3. 天地機械巨構呼應：新增 4 座從天花板外環桁架斜拉繃緊至荒原岩盤的「重型冷鋼張力配重錨定巨墩」。
+ * 100% 對照定稿概念圖 views/02.jpg & aerial.jpg 精雕升級：
+ * 1. 工字鋼雙翼緣精密巨輪（I-Beam Flanged Clock Gears）：
+ *    上下突出拉絲寒銀白鋼翼緣環夾持暗鍛鐵凹陷腹板，搭配環狀加勁鉚釘肋板、內外雙圈精密咬合齒牙、
+ *    雙弦格構輻條與中央多層行星差速軸承座，在 HDRI 環境光下呈現銳利真實的冷白鋼高光層次。
+ * 2. 四柱箱型 X 型交叉斜撐桁架巨擺臂 & 同心浮雕螺栓巨擺錘（對照 views/02.jpg 中央主視覺）：
+ *    由 4 根寒銀白鋼主弦桿與 6 節 X 型交叉斜腹桿組成重工業機械塔臂，下接雙夾板吊耳與 Ø37m 多層同心車削鋼環＋環狀配重螺栓巨擺錘。
+ * 3. 嚴守數學防穿頂硬約束（100% 完整圓盤天花板零破洞、零齒輪穿頂，下方保持 Y >= 80.5m 安全高空淨距）。
  */
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FLOOR_META, METRICS } from '../config/world-data.js';
 import { getTerrainHeight } from '../engine/terrain-collision.js';
 
-function createHollowGear(radius, thickness, spokes, teethCount, steelMat, accentMat, wireMat) {
-  const gear = new THREE.Group();
-
-  const rimWidth = Math.max(2.6, Math.min(24.0, radius * 0.088));
-  const ringShape = new THREE.Shape();
-  ringShape.absarc(0, 0, radius, 0, Math.PI * 2, false);
-  const holePath = new THREE.Path();
-  holePath.absarc(0, 0, radius - rimWidth, 0, Math.PI * 2, true);
-  ringShape.holes.push(holePath);
-
-  const rimGeo = new THREE.ExtrudeGeometry(ringShape, {
-    depth: thickness,
-    bevelEnabled: false,
-    curveSegments: radius > 200 ? 64 : 48
+function mergeStaticGeos(geos) {
+  const clean = geos.map((g) => {
+    const ni = g.index ? g.toNonIndexed() : g.clone();
+    for (const key of Object.keys(ni.attributes)) {
+      if (key !== 'position' && key !== 'normal') ni.deleteAttribute(key);
+    }
+    return ni;
   });
-  rimGeo.rotateX(Math.PI * 0.5);
-  rimGeo.translate(0, thickness * 0.5, 0);
+  return mergeGeometries(clean, false);
+}
 
-  const rimMesh = new THREE.Mesh(rimGeo, accentMat);
-  if (wireMat) {
-    const e = new THREE.EdgesGeometry(rimGeo, 28);
-    rimMesh.add(new THREE.LineSegments(e, wireMat));
+function makeRingExtrudeGeometry(outerR, innerR, depth, curveSegments = 56) {
+  const shape = new THREE.Shape();
+  shape.absarc(0, 0, outerR, 0, Math.PI * 2, false);
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, Math.max(0.5, innerR), 0, Math.PI * 2, true);
+  shape.holes.push(hole);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: false,
+    curveSegments
+  });
+  geo.rotateX(Math.PI * 0.5);
+  geo.translate(0, depth * 0.5, 0);
+  return geo;
+}
+
+/**
+ * 建立對照 views/02.jpg 的精雕工字鋼雙翼緣冷白鋼齒輪（全批次 InstancedMesh 控制 Draw Calls）
+ */
+function createSculptedClockGear(radius, thickness, spokes, teethCount, darkSteelMat, silverSteelMat) {
+  const gear = new THREE.Group();
+  const segs = radius > 200 ? 72 : 52;
+  const rimWidth = Math.max(2.8, Math.min(24.0, radius * 0.092));
+
+  const darkStaticParts = [];
+  const silverStaticParts = [];
+
+  // 1) 中央暗黑鍛鐵凹陷工字腹板 (Recessed Web)
+  const webGeo = makeRingExtrudeGeometry(radius - 0.5, radius - rimWidth + 0.5, thickness * 0.72, segs);
+  darkStaticParts.push(webGeo);
+
+  // 2) 上下突出拉絲寒銀白鋼雙翼緣環 (Top & Bottom I-Beam Flanges)
+  const flangeH = Math.max(0.65, thickness * 0.17);
+  const topFlangeGeo = makeRingExtrudeGeometry(radius, radius - rimWidth, flangeH, segs);
+  topFlangeGeo.translate(0, thickness * 0.5 - flangeH * 0.5, 0);
+  const botFlangeGeo = makeRingExtrudeGeometry(radius, radius - rimWidth, flangeH, segs);
+  botFlangeGeo.translate(0, -thickness * 0.5 + flangeH * 0.5, 0);
+  silverStaticParts.push(topFlangeGeo, botFlangeGeo);
+
+  // 3) 輪圈環狀加勁肋板與內圈副環（呈現 views/02.jpg 密集機械分節感！）
+  const gussetCount = Math.min(48, Math.max(16, Math.round(teethCount * 0.75)));
+  const gussetGeo = new THREE.BoxGeometry(Math.max(0.7, thickness * 0.18), thickness * 0.96, rimWidth * 1.04);
+  const gussetInst = new THREE.InstancedMesh(gussetGeo, silverSteelMat, gussetCount);
+  const dummy = new THREE.Object3D();
+  const midRimR = radius - rimWidth * 0.5;
+  for (let i = 0; i < gussetCount; i++) {
+    const ang = (i / gussetCount) * Math.PI * 2;
+    dummy.position.set(Math.sin(ang) * midRimR, 0, Math.cos(ang) * midRimR);
+    dummy.rotation.set(0, ang, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    gussetInst.setMatrixAt(i, dummy.matrix);
   }
-  gear.add(rimMesh);
+  gussetInst.instanceMatrix.needsUpdate = true;
+  gussetInst.computeBoundingSphere();
+  gear.add(gussetInst);
 
-  if (radius > 45) {
+  if (radius > 48) {
     const innerR = radius * 0.56;
-    const innerShape = new THREE.Shape();
-    innerShape.absarc(0, 0, innerR, 0, Math.PI * 2, false);
-    const innerHole = new THREE.Path();
-    innerHole.absarc(0, 0, innerR - rimWidth * 0.54, 0, Math.PI * 2, true);
-    innerShape.holes.push(innerHole);
-    const innerGeo = new THREE.ExtrudeGeometry(innerShape, {
-      depth: thickness * 0.78,
-      bevelEnabled: false,
-      curveSegments: 44
-    });
-    innerGeo.rotateX(Math.PI * 0.5);
-    innerGeo.translate(0, thickness * 0.39, 0);
-    gear.add(new THREE.Mesh(innerGeo, steelMat));
+    const innerW = rimWidth * 0.62;
+    const innerWeb = makeRingExtrudeGeometry(innerR, innerR - innerW, thickness * 0.80, 48);
+    silverStaticParts.push(innerWeb);
+
+    // 大型主環增設「內向咬合齒牙」（重現 views/02.jpg 仰望時內圈密佈的冷鋼齒牙剪影！）
+    if (radius > 115) {
+      const inTeeth = Math.max(24, Math.round(teethCount * 0.62));
+      const inToothW = Math.max(1.4, (2 * Math.PI * (innerR - innerW)) / (inTeeth * 2.3));
+      const inToothD = Math.max(1.8, Math.min(7.5, radius * 0.032));
+      const inToothGeo = new THREE.BoxGeometry(inToothW, thickness * 0.74, inToothD);
+      const inToothInst = new THREE.InstancedMesh(inToothGeo, darkSteelMat, inTeeth);
+      const trIn = innerR - innerW - inToothD * 0.42;
+      for (let i = 0; i < inTeeth; i++) {
+        const ang = (i / inTeeth) * Math.PI * 2;
+        dummy.position.set(Math.sin(ang) * trIn, 0, Math.cos(ang) * trIn);
+        dummy.rotation.set(0, ang, 0);
+        dummy.updateMatrix();
+        inToothInst.setMatrixAt(i, dummy.matrix);
+      }
+      inToothInst.instanceMatrix.needsUpdate = true;
+      inToothInst.computeBoundingSphere();
+      gear.add(inToothInst);
+    }
   }
 
-  const spokeGeo = new THREE.BoxGeometry(rimWidth * 0.48, thickness * 0.74, (radius - rimWidth * 0.5) * 2);
-  const spokeInst = new THREE.InstancedMesh(spokeGeo, steelMat, spokes);
-  const sDummy = new THREE.Object3D();
+  // 4) 雙弦桁架格構輻條（平行雙鋼樑取代呆板單方棍）
+  const chordSpan = (radius - rimWidth * 0.5) * 2;
+  const chordW = Math.max(0.85, rimWidth * 0.22);
+  const chordSep = Math.max(1.4, rimWidth * 0.36);
+  const spokeGeo = new THREE.BoxGeometry(chordW, thickness * 0.82, chordSpan);
+  const spokeInst = new THREE.InstancedMesh(spokeGeo, darkSteelMat, spokes * 2);
+  let spIdx = 0;
   for (let i = 0; i < spokes; i++) {
-    sDummy.rotation.set(0, (i / spokes) * Math.PI, 0);
-    sDummy.updateMatrix();
-    spokeInst.setMatrixAt(i, sDummy.matrix);
+    const ang = (i / spokes) * Math.PI;
+    const nx = Math.cos(ang);
+    const nz = -Math.sin(ang);
+    for (const side of [-0.5, 0.5]) {
+      dummy.position.set(nx * chordSep * side, 0, nz * chordSep * side);
+      dummy.rotation.set(0, ang, 0);
+      dummy.updateMatrix();
+      spokeInst.setMatrixAt(spIdx++, dummy.matrix);
+    }
   }
   spokeInst.instanceMatrix.needsUpdate = true;
   spokeInst.computeBoundingSphere();
   gear.add(spokeInst);
 
+  // 5) 外緣精密梯形咬合巨齒（倒角雙層質感）
   const toothW = Math.max(1.8, (2 * Math.PI * radius) / (teethCount * 2.25));
   const toothDepth = Math.max(2.2, Math.min(13.5, radius * 0.048));
-  const toothGeo = new THREE.BoxGeometry(toothW, thickness * 0.88, toothDepth);
-  const toothInst = new THREE.InstancedMesh(toothGeo, steelMat, teethCount);
-  const dummy = new THREE.Object3D();
+  const toothGeo = new THREE.BoxGeometry(toothW, thickness * 0.90, toothDepth);
+  const toothInst = new THREE.InstancedMesh(toothGeo, darkSteelMat, teethCount);
   for (let i = 0; i < teethCount; i++) {
     const ang = (i / teethCount) * Math.PI * 2;
-    const tr = radius + toothDepth * 0.42;
+    const tr = radius + toothDepth * 0.44;
     dummy.position.set(Math.sin(ang) * tr, 0, Math.cos(ang) * tr);
     dummy.rotation.set(0, ang, 0);
     dummy.updateMatrix();
@@ -86,18 +150,23 @@ function createHollowGear(radius, thickness, spokes, teethCount, steelMat, accen
   toothInst.computeBoundingSphere();
   gear.add(toothInst);
 
-  const hubGeo = new THREE.CylinderGeometry(rimWidth * 1.05, rimWidth * 1.18, thickness * 1.65, 14);
-  gear.add(new THREE.Mesh(hubGeo, steelMat));
+  // 6) 中央多層行星軸承凸轂（與靜態輪圈合併為單一 Mesh 節省 Draw Calls）
+  const hubOuter = new THREE.CylinderGeometry(rimWidth * 1.25, rimWidth * 1.38, thickness * 1.35, 16);
+  silverStaticParts.push(hubOuter);
+  const hubCore = new THREE.CylinderGeometry(rimWidth * 0.72, rimWidth * 0.78, thickness * 1.85, 8);
+  darkStaticParts.push(hubCore);
+
+  gear.add(new THREE.Mesh(mergeStaticGeos(darkStaticParts), darkSteelMat));
+  gear.add(new THREE.Mesh(mergeStaticGeos(silverStaticParts), silverSteelMat));
 
   return gear;
 }
 
-/** 計算傾斜圓盤在世界 Y 軸上的最大半高抬升量，供防穿天花板硬約束使用 */
 function computeTiltedGearVerticalRise(radius, tubeH, tiltX, tiltZ) {
   const cosTilt = Math.cos(tiltX) * Math.cos(tiltZ);
   const sinTilt = Math.sqrt(Math.max(0, 1.0 - cosTilt * cosTilt));
-  const outerR = radius + Math.min(13.5, radius * 0.05) + 1.5;
-  return outerR * sinTilt + tubeH * 1.1;
+  const outerR = radius + Math.min(13.5, radius * 0.05) + 1.8;
+  return outerR * sinTilt + tubeH * 1.15;
 }
 
 export function buildCeilingAndMegaclock(scene, slotRegistry) {
@@ -108,18 +177,17 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
 
   const trussBottomY = METRICS.floor91TrussBottomYM; // 314m
   const ceilingY = METRICS.floor91CeilingYM;         // 322m
-  const ceilR = METRICS.floor91RadiusM;              // 626m (100% 完整圓盤！)
+  const ceilR = METRICS.floor91RadiusM;              // 626m (100% 完整圓盤)
   const ceilCenterZ = METRICS.floor91CenterZM;       // +118m
 
   // =========================================================================
-  // 1. 100% 完整無缺口第 91 層實心圓形承重底盤（零扇形切口、零中央破洞！）
+  // 1. 100% 完整無缺口第 91 層實心圓形承重底盤與重工業放射鋼桁架
   // =========================================================================
   const ceilingGroup = new THREE.Group();
   ceilingGroup.name = 'f091_complete_circular_slab_deck';
   ceilingGroup.position.set(0, 0, ceilCenterZ);
   root.add(ceilingGroup);
 
-  // 實心渾圓第 91 層承重鋼岩底板（厚 12m，頂面平整厚重，正圓錐微收邊）
   const slabThickness = 12.0;
   const fullDeckGeo = new THREE.CylinderGeometry(ceilR - 4.0, ceilR, slabThickness, 96);
   fullDeckGeo.translate(0, ceilingY + slabThickness * 0.5, 0);
@@ -132,23 +200,16 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
     })
   );
 
-  // 底面雙圈同心承重環樑（外環 r=ceilR, 中環 r=ceilR*0.56）
-  for (const [ringR, ringW, ringH] of [[ceilR, 18.0, 9.5], [ceilR * 0.56, 12.5, 7.5], [125.0, 14.0, 8.5]]) {
-    const rShape = new THREE.Shape();
-    rShape.absarc(0, 0, ringR, 0, Math.PI * 2, false);
-    const rHole = new THREE.Path();
-    rHole.absarc(0, 0, ringR - ringW, 0, Math.PI * 2, true);
-    rShape.holes.push(rHole);
-
-    const beamGeo = new THREE.ExtrudeGeometry(rShape, {
-      depth: ringH,
-      bevelEnabled: false,
-      curveSegments: 84
-    });
-    beamGeo.rotateX(Math.PI * 0.5);
-    beamGeo.translate(0, ceilingY + 0.5, 0);
+  for (const [ringR, ringW, ringH, useSilver] of [
+    [ceilR, 18.0, 9.5, false],
+    [ceilR * 0.72, 10.5, 6.8, true],
+    [ceilR * 0.46, 12.5, 7.8, false],
+    [125.0, 14.0, 8.8, true]
+  ]) {
+    const beamGeo = makeRingExtrudeGeometry(ringR, ringR - ringW, ringH, 84);
+    beamGeo.translate(0, ceilingY - ringH * 0.5 + 0.5, 0);
     ceilingGroup.add(
-      slotRegistry.makeBlockMesh(beamGeo, mats.coldSteel, {
+      slotRegistry.makeBlockMesh(beamGeo, useSilver ? mats.silverSteel : mats.coldSteel, {
         wireframeMat: mats.wireSteel,
         collide: false,
         castShadow: false,
@@ -157,11 +218,10 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
     );
   }
 
-  // 16 道完整 360° 放射狀主承重鋼桁架樑（交匯於中央重型八角機械樞紐座）
-  const centerBossGeo = new THREE.CylinderGeometry(48.0, 38.0, 10.5, 16);
-  centerBossGeo.translate(0, ceilingY - 4.8, 0);
+  const centerBossGeo = new THREE.CylinderGeometry(48.0, 38.0, 11.0, 16);
+  centerBossGeo.translate(0, ceilingY - 5.0, 0);
   ceilingGroup.add(
-    slotRegistry.makeBlockMesh(centerBossGeo, mats.coldSteel, {
+    slotRegistry.makeBlockMesh(centerBossGeo, mats.silverSteel, {
       wireframeMat: mats.wireSteel,
       collide: false,
       castShadow: false,
@@ -172,7 +232,7 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
   for (let i = 0; i < 16; i++) {
     const ang = (i / 16) * Math.PI * 2;
     const ribLen = ceilR - 42.0;
-    const ribGeo = new THREE.BoxGeometry(8.8, 7.8, ribLen);
+    const ribGeo = new THREE.BoxGeometry(8.6, 7.8, ribLen);
     const rib = slotRegistry.makeBlockMesh(ribGeo, mats.coldSteel, {
       wireframeMat: mats.wireSteel,
       collide: false,
@@ -186,16 +246,14 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
   }
 
   // =========================================================================
-  // 2. 外環 8 座正圓錐力學微傾通天冷鋼巨柱（底腳深植第 90 層外緣岩盤，頂端精準托舉第 91 層完整圓盤外環！）
+  // 2. 外環 8 座精雕立體鋼肋正圓錐通天巨柱（帶外露寒銀縱肋與三道鉚釘抱箍環）
   // =========================================================================
   const pillarAnglesDeg = [24, 64, 116, 154, 206, 244, 296, 336];
   for (let i = 0; i < pillarAnglesDeg.length; i++) {
     const rad = (pillarAnglesDeg[i] * Math.PI) / 180;
-    // 頂部精準對齊第 91 層圓盤外環樑中心 (半徑 ceilR - 9m)
     const topX = Math.cos(rad) * (ceilR - 9.0);
     const topZ = ceilCenterZ + Math.sin(rad) * (ceilR - 9.0);
 
-    // 底部向外張開立於第 90 層外圈穩固岩盤（呈現艾恩葛朗特下寬上窄正圓錐巨塔結構力學！）
     let baseX = Math.cos(rad) * 726.0;
     let baseZ = Math.sin(rad) * 726.0;
     const baseR = Math.hypot(baseX, baseZ);
@@ -209,38 +267,59 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
     const plinthTopY = Math.max(surfaceY + 4.5, 8.5);
     const plinthH = plinthTopY - anchorBottomY;
 
-    // 1) 垂直深植岩鐵盤的八角重型橋台基座
     const pBaseGroup = new THREE.Group();
     pBaseGroup.position.set(baseX, 0, baseZ);
     pBaseGroup.rotation.y = -rad;
 
     const deepPlinthGeo = new THREE.CylinderGeometry(15.5, 21.0, plinthH, 8);
     deepPlinthGeo.translate(0, anchorBottomY + plinthH * 0.5, 0);
-    pBaseGroup.add(slotRegistry.makeBlockMesh(deepPlinthGeo, mats.coldSteel, { wireframeMat: mats.wireSteel, castShadow: false }));
+    pBaseGroup.add(slotRegistry.makeBlockMesh(deepPlinthGeo, mats.stone, { wireframeMat: mats.wireStone, castShadow: false }));
 
     const collarGeo = new THREE.CylinderGeometry(12.8, 16.2, 9.0, 8);
     collarGeo.translate(0, plinthTopY + 4.5, 0);
     pBaseGroup.add(slotRegistry.makeBlockMesh(collarGeo, mats.coldSteel, { wireframeMat: mats.wireSteel, castShadow: false }));
+
+    const trimRing = new THREE.CylinderGeometry(14.0, 14.4, 2.2, 8);
+    trimRing.translate(0, plinthTopY + 1.2, 0);
+    pBaseGroup.add(new THREE.Mesh(trimRing, mats.silverSteel));
     root.add(pBaseGroup);
 
-    // 2) 從基座頂點斜向精準頂入第 91 層外環樑底部的通天八角鋼柱主幹（100% 兩端咬合零脫節！）
     const pStart = new THREE.Vector3(baseX, plinthTopY + 5.0, baseZ);
     const pEnd = new THREE.Vector3(topX, ceilingY - 2.0, topZ);
     const shaftVec = pEnd.clone().sub(pStart);
     const shaftLen = shaftVec.length();
     const shaftMid = pStart.clone().add(pEnd).multiplyScalar(0.5);
 
-    const shaftGeo = new THREE.CylinderGeometry(8.2, 10.8, shaftLen, 8);
-    const shaftMesh = slotRegistry.makeBlockMesh(shaftGeo, mats.coldSteel, {
-      wireframeMat: mats.wireSteel,
-      castShadow: false
-    });
-    shaftMesh.position.copy(shaftMid);
-    shaftMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), shaftVec.clone().normalize());
-    root.add(shaftMesh);
+    const shaftGroup = new THREE.Group();
+    shaftGroup.position.copy(shaftMid);
+    shaftGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), shaftVec.clone().normalize());
 
-    // 3) 頂部與第 91 層圓盤咬合的承重柱頭牛腿
-    const capGeo = new THREE.CylinderGeometry(18.5, 9.5, 16.0, 8);
+    const shaftGeo = new THREE.CylinderGeometry(8.0, 10.6, shaftLen, 8);
+    shaftGroup.add(
+      slotRegistry.makeBlockMesh(shaftGeo, mats.coldSteel, {
+        wireframeMat: mats.wireSteel,
+        castShadow: false
+      })
+    );
+
+    // 4 道外露縱向寒銀工字鋼肋樑 + 4 圈橫向鉚釘抱箍鋼環
+    for (let ri = 0; ri < 4; ri++) {
+      const rAng = (ri / 4) * Math.PI * 2;
+      const flangeRib = new THREE.BoxGeometry(1.8, shaftLen * 0.94, 2.6);
+      const ribM = new THREE.Mesh(flangeRib, mats.silverSteel);
+      ribM.position.set(Math.cos(rAng) * 9.2, 0, Math.sin(rAng) * 9.2);
+      ribM.rotation.y = -rAng;
+      shaftGroup.add(ribM);
+    }
+    for (const bandFrac of [-0.34, -0.10, 0.14, 0.36]) {
+      const bRadius = 9.8 - bandFrac * 2.2;
+      const bandGeo = new THREE.CylinderGeometry(bRadius, bRadius + 0.3, 3.2, 8);
+      bandGeo.translate(0, shaftLen * bandFrac, 0);
+      shaftGroup.add(new THREE.Mesh(bandGeo, mats.silverSteel));
+    }
+    root.add(shaftGroup);
+
+    const capGeo = new THREE.CylinderGeometry(19.0, 9.8, 16.0, 8);
     const capMesh = slotRegistry.makeBlockMesh(capGeo, mats.coldSteel, {
       wireframeMat: mats.wireSteel,
       castShadow: false,
@@ -251,32 +330,25 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
   }
 
   // =========================================================================
-  // 3. 寬幅遮天版「大傾角不規則偏心交叉冷白鋼巨鐘陣」（數學防穿頂鎖定：100% 位於天花板底面以下！）
+  // 3. 精雕版寬幅遮天「大傾角不規則偏心交叉冷白鋼巨鐘陣」（零穿頂數學硬約束）
   // =========================================================================
   const clockHub = new THREE.Group();
   clockHub.name = 'f090_irregular_tilted_megaclock';
-  clockHub.position.set(0, trussBottomY, ceilCenterZ + 18.0); // Y = 314m, Z = +136m
+  clockHub.position.set(0, trussBottomY, ceilCenterZ + 18.0);
   root.add(clockHub);
 
   const armillarySpecs = [
-    // 頂部超巨型偏心主母輪 D1（直徑 760m，微傾貼於天花板桁架下方）
-    { ox: 14, yOff: -42, oz: -12, r: 380, tubeH: 7.8, spokes: 9, tiltX: -0.05, tiltZ: 0.06, speed: -0.011 },
-    // 西南偏心巨型副母輪 D2（直徑 530m，往西郊與南城延伸）
-    { ox: -128, yOff: -56, oz: 42, r: 265, tubeH: 6.8, spokes: 7, tiltX: 0.08, tiltZ: -0.10, speed: 0.015 },
-    // 斜切巨環 A（~25° 傾角，r=222m，自動防穿頂鎖定於 Y≈201m，最高點 305m < 314m，最低點 97m！）
-    { ox: -46, yOff: -112, oz: 48, r: 222, tubeH: 6.4, spokes: 5, tiltX: 0.12, tiltZ: 0.43, speed: 0.021 },
-    // 反向交叉巨環 B（~27° 傾角，r=206m，最高點 305m < 314m，最低點 101m！）
-    { ox: 54, yOff: -110, oz: 14, r: 206, tubeH: 6.0, spokes: 7, tiltX: -0.15, tiltZ: -0.45, speed: -0.027 },
-    // 前後縱傾偏心巨環 C（28° 仰角，r=174m）
-    { ox: -16, yOff: -102, oz: 72, r: 174, tubeH: 5.6, spokes: 5, tiltX: 0.47, tiltZ: -0.15, speed: 0.034 },
-    // 內核急傾擒縱大輪 E（-33° 大斜角，r=136m）
-    { ox: 18, yOff: -104, oz: 52, r: 136, tubeH: 5.0, spokes: 3, tiltX: -0.21, tiltZ: 0.56, speed: 0.048 }
+    { ox: 14, yOff: -42, oz: -12, r: 380, tubeH: 8.2, spokes: 9, tiltX: -0.05, tiltZ: 0.06, speed: -0.011 },
+    { ox: -128, yOff: -56, oz: 42, r: 265, tubeH: 7.2, spokes: 7, tiltX: 0.08, tiltZ: -0.10, speed: 0.015 },
+    { ox: -46, yOff: -112, oz: 48, r: 222, tubeH: 6.8, spokes: 5, tiltX: 0.12, tiltZ: 0.43, speed: 0.021 },
+    { ox: 54, yOff: -110, oz: 14, r: 206, tubeH: 6.4, spokes: 7, tiltX: -0.15, tiltZ: -0.45, speed: -0.027 },
+    { ox: -16, yOff: -102, oz: 72, r: 174, tubeH: 5.8, spokes: 5, tiltX: 0.47, tiltZ: -0.15, speed: 0.034 },
+    { ox: 18, yOff: -104, oz: 52, r: 136, tubeH: 5.2, spokes: 3, tiltX: -0.21, tiltZ: 0.56, speed: 0.048 }
   ];
 
   const rotatingRings = [];
   for (const spec of armillarySpecs) {
     const rise = computeTiltedGearVerticalRise(spec.r, spec.tubeH, spec.tiltX, spec.tiltZ);
-    // 數學硬約束：任何傾斜角度下，齒輪最上翹邊緣距離天花板底面至少留出 8.5m 淨空，100% 零穿頂！
     const safeY = Math.min(spec.yOff, -(rise + 8.5));
 
     const ringPivot = new THREE.Group();
@@ -290,21 +362,19 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
     strut.position.set(spec.ox, safeY, spec.oz);
     clockHub.add(strut);
 
-    const gearRing = createHollowGear(
+    const gearRing = createSculptedClockGear(
       spec.r,
       spec.tubeH,
       spec.spokes,
       Math.max(24, Math.round(spec.r * 0.24)),
       mats.coldSteel,
-      mats.silverSteel,
-      mats.wireSteel
+      mats.silverSteel
     );
     ringPivot.add(gearRing);
     clockHub.add(ringPivot);
     rotatingRings.push({ mesh: gearRing, speed: spec.speed });
   }
 
-  // 16 組寬幅蔓延的非對稱偏心副齒輪群（同樣嚴格執行防穿頂與圓盤內收包絡約束！）
   const subGearSpecs = [
     { x: -245, y: -68, z: 105, r: 118, h: 5.2, spokes: 6, teeth: 34, speed: -0.042, tiltX: 0.20, tiltZ: 0.25 },
     { x: -355, y: -62, z: -35, r: 136, h: 5.6, spokes: 7, teeth: 40, speed: 0.031, tiltX: -0.14, tiltZ: 0.19 },
@@ -340,13 +410,12 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
     hanger.position.set(g.x, safeY, g.z);
     clockHub.add(hanger);
 
-    const gear = createHollowGear(g.r, g.h, g.spokes, g.teeth, mats.coldSteel, mats.silverSteel, mats.wireSteel);
+    const gear = createSculptedClockGear(g.r, g.h, g.spokes, g.teeth, mats.coldSteel, mats.silverSteel);
     holder.add(gear);
     clockHub.add(holder);
     subGears.push({ mesh: gear, speed: g.speed });
   }
 
-  // 北端懸垂基準調音錐（位於第 91 層北緣內側 Z = 136 - 560 = -424m，正指遠方劍塚！）
   const northSpireGroup = new THREE.Group();
   northSpireGroup.position.set(0, -18, -545);
   const spireShaftGeo = new THREE.CylinderGeometry(4.6, 3.2, 68, 8);
@@ -359,81 +428,127 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
   clockHub.add(northSpireGroup);
 
   // =========================================================================
-  // 4. 恢宏巨構冷白鋼鐘擺（支點世界高度 Y=196m，最低點 Y≈80.5m 保有充裕高空安全淨距！）
+  // 4. 對照 views/02.jpg 正中央：四柱箱型 X 型交叉斜撐冷白鋼桁架巨擺臂 & Ø37m 同心螺栓巨擺錘
   // =========================================================================
   const pendulumPivot = new THREE.Group();
   pendulumPivot.name = 'f090_12s_giant_pendulum';
-  // trussBottomY = 314 -> 314 - 118 = 196m 世界高度！
-  pendulumPivot.position.set(-4, -118, 105);
+  pendulumPivot.position.set(-4, -118, 105); // 支點世界高度 Y = 196m
   clockHub.add(pendulumPivot);
 
+  // 頂部擒縱樞軸滾筒軸承座
+  const gimbalGeo = new THREE.CylinderGeometry(9.5, 9.5, 16.0, 16);
+  gimbalGeo.rotateZ(Math.PI * 0.5);
+  pendulumPivot.add(new THREE.Mesh(gimbalGeo, mats.coldSteel));
+
   const armLen = 82.0;
-  for (const sx of [-3.4, 3.4]) {
-    const railGeo = new THREE.BoxGeometry(2.6, armLen, 3.6);
-    railGeo.translate(sx, -armLen * 0.5, 0);
-    pendulumPivot.add(
-      slotRegistry.makeBlockMesh(railGeo, mats.silverSteel, {
-        wireframeMat: mats.wireSteel,
-        collide: false,
-        castShadow: false
-      })
-    );
-  }
-  for (let bi = 1; bi <= 4; bi++) {
-    const braceGeo = new THREE.BoxGeometry(9.4, 2.6, 4.0);
-    braceGeo.translate(0, -armLen * (bi / 5), 0);
-    pendulumPivot.add(
-      slotRegistry.makeBlockMesh(braceGeo, mats.coldSteel, {
-        wireframeMat: mats.wireSteel,
-        collide: false,
-        castShadow: false
-      })
-    );
+  const upperTrussLen = 58.0;
+
+  // (A) 上段四柱箱型冷銀鋼桁架塔臂（4 根角弦桿 + 6 節四面 X 型交叉斜腹桿）
+  for (const sx of [-4.4, 4.4]) {
+    for (const sz of [-3.4, 3.4]) {
+      const chordGeo = new THREE.BoxGeometry(1.45, upperTrussLen, 1.45);
+      chordGeo.translate(sx, -upperTrussLen * 0.5, sz);
+      pendulumPivot.add(new THREE.Mesh(chordGeo, mats.silverSteel));
+    }
   }
 
+  const bayCount = 6;
+  const bayH = upperTrussLen / bayCount;
+  const diagLen = Math.hypot(8.8, bayH);
+  const diagAngle = Math.atan2(8.8, bayH);
+  const diagGeo = new THREE.BoxGeometry(0.75, diagLen, 0.75);
+  const diagMats = [];
+  const pDummy = new THREE.Object3D();
+
+  for (let b = 0; b < bayCount; b++) {
+    const midY = -(b + 0.5) * bayH;
+    // 前後兩面 X 型交叉斜撐
+    for (const sz of [-3.4, 3.4]) {
+      for (const sgn of [-1, 1]) {
+        pDummy.position.set(0, midY, sz);
+        pDummy.rotation.set(0, 0, sgn * diagAngle);
+        pDummy.updateMatrix();
+        diagMats.push(pDummy.matrix.clone());
+      }
+    }
+    // 水平橫隔框樑
+    const frameY = -(b + 1) * bayH;
+    const hFrame = new THREE.BoxGeometry(10.2, 1.35, 8.2);
+    hFrame.translate(0, frameY, 0);
+    pendulumPivot.add(new THREE.Mesh(hFrame, mats.coldSteel));
+  }
+
+  const diagInst = new THREE.InstancedMesh(diagGeo, mats.silverSteel, diagMats.length);
+  diagMats.forEach((m, idx) => diagInst.setMatrixAt(idx, m));
+  diagInst.instanceMatrix.needsUpdate = true;
+  diagInst.computeBoundingSphere();
+  pendulumPivot.add(diagInst);
+
+  // (B) 下段漸收雙夾板鍛鐵吊耳（由 -58m 延伸抱持至擺錘中心 -93.5m）
+  const lowerYokeLen = armLen - upperTrussLen + 11.5;
+  for (const sz of [-4.2, 4.2]) {
+    const yokePlate = new THREE.BoxGeometry(5.2, lowerYokeLen, 1.2);
+    yokePlate.translate(0, -upperTrussLen - lowerYokeLen * 0.5, sz);
+    pendulumPivot.add(new THREE.Mesh(yokePlate, mats.coldSteel));
+  }
+  const centerRod = new THREE.CylinderGeometry(1.6, 1.6, armLen + 10.0, 12);
+  centerRod.translate(0, -(armLen + 10.0) * 0.5, 0);
+  pendulumPivot.add(new THREE.Mesh(centerRod, mats.silverSteel));
+
+  // (C) Ø37m 雙凸車削拉絲冷銀白鋼巨型擺錘（帶三層同心階梯環與 16 顆環狀配重六角螺栓）
   const bobRadius = 18.5;
   const bobCenterY = -armLen - 11.5;
-  const bobGeo = new THREE.CylinderGeometry(bobRadius, bobRadius, 7.6, 36);
-  bobGeo.rotateX(Math.PI * 0.5);
-  bobGeo.translate(0, bobCenterY, 0);
-  pendulumPivot.add(
-    slotRegistry.makeBlockMesh(bobGeo, mats.silverSteel, {
-      wireframeMat: mats.wireSteel,
-      collide: false,
-      castShadow: false
-    })
-  );
 
-  const bobCoreGeo = new THREE.CylinderGeometry(bobRadius * 0.55, bobRadius * 0.55, 10.2, 24);
+  const bobMainGeo = new THREE.CylinderGeometry(bobRadius, bobRadius, 7.2, 44);
+  bobMainGeo.rotateX(Math.PI * 0.5);
+  bobMainGeo.translate(0, bobCenterY, 0);
+  pendulumPivot.add(new THREE.Mesh(bobMainGeo, mats.silverSteel));
+
+  const bobBevelGeo = new THREE.CylinderGeometry(bobRadius * 0.80, bobRadius * 0.94, 9.4, 36);
+  bobBevelGeo.rotateX(Math.PI * 0.5);
+  bobBevelGeo.translate(0, bobCenterY, 0);
+  pendulumPivot.add(new THREE.Mesh(bobBevelGeo, mats.silverSteel));
+
+  const bobCoreGeo = new THREE.CylinderGeometry(bobRadius * 0.44, bobRadius * 0.50, 11.4, 24);
   bobCoreGeo.rotateX(Math.PI * 0.5);
   bobCoreGeo.translate(0, bobCenterY, 0);
-  pendulumPivot.add(
-    slotRegistry.makeBlockMesh(bobCoreGeo, mats.coldSteel, {
-      wireframeMat: mats.wireSteel,
-      collide: false,
-      castShadow: false
-    })
-  );
+  pendulumPivot.add(new THREE.Mesh(bobCoreGeo, mats.coldSteel));
 
+  const bobAxleCap = new THREE.CylinderGeometry(3.4, 3.4, 13.0, 16);
+  bobAxleCap.rotateX(Math.PI * 0.5);
+  bobAxleCap.translate(0, bobCenterY, 0);
+  pendulumPivot.add(new THREE.Mesh(bobAxleCap, mats.silverSteel));
+
+  // 環繞擺錘前後表面的 16 顆巨型配重六角鉚釘螺栓
+  const boltGeo = new THREE.CylinderGeometry(0.95, 0.95, 10.6, 6);
+  boltGeo.rotateX(Math.PI * 0.5);
+  const boltInst = new THREE.InstancedMesh(boltGeo, mats.coldSteel, 16);
+  for (let bi = 0; bi < 16; bi++) {
+    const ba = (bi / 16) * Math.PI * 2;
+    const br = bobRadius * 0.66;
+    pDummy.position.set(Math.cos(ba) * br, bobCenterY + Math.sin(ba) * br, 0);
+    pDummy.rotation.set(0, 0, 0);
+    pDummy.updateMatrix();
+    boltInst.setMatrixAt(bi, pDummy.matrix);
+  }
+  boltInst.instanceMatrix.needsUpdate = true;
+  boltInst.computeBoundingSphere();
+  pendulumPivot.add(boltInst);
+
+  // 下方破風調音尖錐指針（最低點 Y ≈ 80.5m，保有充裕高空安全淨距）
   const bobTipGeo = new THREE.ConeGeometry(4.4, 15.0, 12);
   bobTipGeo.rotateX(Math.PI);
   bobTipGeo.translate(0, bobCenterY - bobRadius - 5.5, 0);
-  pendulumPivot.add(
-    slotRegistry.makeBlockMesh(bobTipGeo, mats.coldSteel, {
-      wireframeMat: mats.wireSteel,
-      collide: false,
-      castShadow: false
-    })
-  );
+  pendulumPivot.add(new THREE.Mesh(bobTipGeo, mats.coldSteel));
 
   // =========================================================================
   // 5. 天地巨構呼應：4 座從天花板桁架斜拉繃緊至荒原岩盤的「重型冷鋼張力配重錨定巨墩」
   // =========================================================================
   const tensionAnchors = [
-    { gx: -545, gz: -195, tx: -340, tz: -180 }, // 西北荒原巨型斜拉錨墩
-    { gx: -585, gz: 135,  tx: -380, tz: 145 },  // 西荒原巨型斜拉錨墩
-    { gx: 395,  gz: -285, tx: 250,  tz: -220 }, // 東北荒原巨型斜拉錨墩
-    { gx: 605,  gz: 285,  tx: 430,  tz: 265 }   // 東南高崖巨型斜拉錨墩
+    { gx: -545, gz: -195, tx: -340, tz: -180 },
+    { gx: -585, gz: 135,  tx: -380, tz: 145 },
+    { gx: 395,  gz: -285, tx: 250,  tz: -220 },
+    { gx: 605,  gz: 285,  tx: 430,  tz: 265 }
   ];
 
   for (const ta of tensionAnchors) {
@@ -445,7 +560,6 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
     const cableDir = cableVec.clone().normalize();
     const anchorYaw = Math.atan2(cableDir.x, cableDir.z);
 
-    // 地面重型斜插冷鋼石砌錨定巨墩
     const anchorGroup = new THREE.Group();
     anchorGroup.position.set(ta.gx, gy - 2.5, ta.gz);
     anchorGroup.rotation.y = anchorYaw;
@@ -465,7 +579,6 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
     anchorGroup.add(new THREE.Mesh(pinCyl, mats.silverSteel));
     root.add(anchorGroup);
 
-    // 雙股繃緊斜拉巨型配重鋼纜（直通頭頂巨鐘桁架！）
     const perp = new THREE.Vector3(-cableDir.z, 0, cableDir.x).normalize();
     for (const side of [-2.4, 2.4]) {
       const cGeo = new THREE.CylinderGeometry(0.36, 0.42, cableLen, 6);

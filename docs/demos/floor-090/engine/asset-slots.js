@@ -169,8 +169,9 @@ export function createAssetSlotRegistry(materials) {
   const colliderMeshes = [];
   const slotGroups = new Map();
 
-  let wireframeVisible = true;
-  let labelsVisible = true;
+  // Milestone 1 PBR 實景階段：預設隱藏工程線框與浮動名牌，呈現純淨沉浸畫面（按 [B] / [L] 可隨時一鍵喚出）
+  let wireframeVisible = false;
+  let labelsVisible = false;
 
   /** 將幾何體原點平移至底面正中心（Bottom-Center Pivot y=0） */
   function groundGeometry(geo) {

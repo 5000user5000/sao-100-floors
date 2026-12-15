@@ -245,20 +245,18 @@ export function buildTownAndCorridors(scene, slotRegistry) {
   const buildingObstacles = [];
 
   for (const slot of HERO_LANDMARK_SLOTS) {
+    // Milestone 1：守燈人託付迴廊與正南外懸 45m 觀景長廊已獨立移交至 hero-south-overlook.js 精雕打造
+    if (slot.id === 'keepers-vestibule' || slot.id === 'lantern-rim-overlook') continue;
+
     const wx = slot.mapPos.x;
     const wz = -slot.mapPos.y;
-    const wy =
-      slot.id === 'lantern-rim-overlook' || slot.id === 'keepers-vestibule'
-        ? 2.2
-        : getTerrainHeight(wx, wz);
+    const wy = getTerrainHeight(wx, wz);
 
-    if (slot.id !== 'lantern-rim-overlook' && slot.id !== 'keepers-vestibule') {
-      buildingObstacles.push({
-        x: wx,
-        z: wz,
-        r: Math.hypot(slot.size[0], slot.size[2]) * 0.50 + 2.2
-      });
-    }
+    buildingObstacles.push({
+      x: wx,
+      z: wz,
+      r: Math.hypot(slot.size[0], slot.size[2]) * 0.50 + 2.2
+    });
 
     slotRegistry.mountSlot(
       root,
@@ -267,94 +265,7 @@ export function buildTownAndCorridors(scene, slotRegistry) {
       (g, s) => {
         const [w, h, d] = s.size;
 
-        if (s.id === 'keepers-vestibule') {
-          const centerLocalZ = -764.0;
-          const rInner = 751.8;
-          const rOuter = 773.8;
-          const halfAng = 0.145;
-          const aStart = Math.PI * 0.5 - halfAng;
-          const aEnd = Math.PI * 0.5 + halfAng;
-
-          const arcShape = new THREE.Shape();
-          arcShape.absarc(0, centerLocalZ, rOuter, aStart, aEnd, false);
-          arcShape.absarc(0, centerLocalZ, rInner, aEnd, aStart, true);
-          arcShape.closePath();
-
-          const floorGeo = new THREE.ExtrudeGeometry(arcShape, { depth: 5.8, bevelEnabled: false, curveSegments: 44 });
-          floorGeo.rotateX(Math.PI * 0.5);
-          floorGeo.translate(0, 0.3, 0);
-          g.add(slotRegistry.makeBlockMesh(floorGeo, mats.traversal));
-
-          const roofGeo = new THREE.ExtrudeGeometry(arcShape, { depth: 2.2, bevelEnabled: false, curveSegments: 40 });
-          roofGeo.rotateX(Math.PI * 0.5);
-          roofGeo.translate(0, h, 0);
-          g.add(slotRegistry.makeBlockMesh(roofGeo, mats.monument));
-
-          const colCount = 16;
-          for (let ci = 0; ci <= colCount; ci++) {
-            const ang = aStart + (ci / colCount) * (aEnd - aStart);
-            if (Math.abs(ang - Math.PI * 0.5) < 0.015) continue;
-
-            for (const rad of [rInner + 1.5, rOuter - 1.5]) {
-              const cx = Math.cos(ang) * rad;
-              const cz = centerLocalZ + Math.sin(ang) * rad;
-              const colGeo = new THREE.BoxGeometry(2.4, h - 2.2, 2.4);
-              colGeo.translate(0, (h - 2.2) * 0.5, 0);
-              const col = slotRegistry.makeBlockMesh(colGeo, mats.monument);
-              col.position.set(cx, 0, cz);
-              col.rotation.y = -(ang - Math.PI * 0.5);
-              g.add(col);
-            }
-          }
-        } else if (s.id === 'lantern-rim-overlook') {
-          const halfW = 42.0;
-          const straightExt = 3.0;
-
-          const uShape = new THREE.Shape();
-          uShape.moveTo(-halfW, -4.0);
-          uShape.lineTo(-halfW, straightExt);
-          uShape.absarc(0, straightExt, halfW, Math.PI, 0, true);
-          uShape.lineTo(halfW, -4.0);
-          uShape.closePath();
-
-          const deckGeo = new THREE.ExtrudeGeometry(uShape, {
-            depth: 2.6,
-            bevelEnabled: false,
-            curveSegments: 40
-          });
-          deckGeo.rotateX(Math.PI * 0.5);
-          deckGeo.translate(0, 0.32, 0);
-          g.add(slotRegistry.makeBlockMesh(deckGeo, mats.monument));
-
-          for (const sx of [-22, 0, 22]) {
-            const strutGeo = new THREE.BoxGeometry(3.4, 34.0, 4.4);
-            strutGeo.rotateX(-0.78);
-            strutGeo.translate(sx, -14.5, 16.5);
-            g.add(slotRegistry.makeBlockMesh(strutGeo, mats.coldSteel, { wireframeMat: mats.wireSteel, collide: false }));
-          }
-
-          const railArcGeo = new THREE.CylinderGeometry(halfW - 0.8, halfW - 0.8, 1.2, 36, 1, true, -Math.PI * 0.5, Math.PI);
-          railArcGeo.translate(0, 0.92, straightExt);
-          g.add(slotRegistry.makeBlockMesh(railArcGeo, mats.coldSteel, { wireframeMat: mats.wireSteel }));
-
-          for (const deg of [-78, -52, -26, 26, 52, 78]) {
-            const rad = (deg * Math.PI) / 180;
-            const px = Math.sin(rad) * (halfW - 2.2);
-            const pz = straightExt + Math.cos(rad) * (halfW - 2.2);
-            const pGeo = new THREE.CylinderGeometry(0.85, 0.98, 8.2, 14);
-            pGeo.translate(px, 4.3, pz);
-            g.add(slotRegistry.makeBlockMesh(pGeo, mats.monument));
-          }
-
-          const tipZ = straightExt + halfW - 3.8;
-          const plinthGeo = new THREE.BoxGeometry(2.2, 1.45, 1.6);
-          plinthGeo.translate(0, 1.0, tipZ);
-          g.add(slotRegistry.makeBlockMesh(plinthGeo, mats.monument));
-
-          const lanternGeo = new THREE.CylinderGeometry(0.35, 0.42, 0.85, 8);
-          lanternGeo.translate(-1.4, 0.7, tipZ + 0.5);
-          g.add(new THREE.Mesh(lanternGeo, mats.warmEmissive));
-        } else if (s.id === 'starfire-tavern-inn') {
+        if (s.id === 'starfire-tavern-inn') {
           const floorGeo = new THREE.BoxGeometry(w, 1.4, d);
           floorGeo.translate(0, -0.4, 0);
           g.add(slotRegistry.makeBlockMesh(floorGeo, mats.traversal));
@@ -515,7 +426,7 @@ export function buildTownAndCorridors(scene, slotRegistry) {
           gable.closePath();
           const roofGeo = new THREE.ExtrudeGeometry(gable, { depth: d * 1.05, bevelEnabled: false });
           roofGeo.translate(0, bodyH, -d * 0.525);
-          g.add(slotRegistry.makeBlockMesh(roofGeo, mats.traversal));
+          g.add(slotRegistry.makeBlockMesh(roofGeo, mats.slateRoof || mats.traversal));
 
           // 二樓窗帶
           const winBand = new THREE.BoxGeometry(w * 0.62, 1.8, d * 1.02);
@@ -525,7 +436,7 @@ export function buildTownAndCorridors(scene, slotRegistry) {
           // 一樓正門立體門廊與暖光大門
           const portalFrame = new THREE.BoxGeometry(5.6, 4.4, 1.6);
           portalFrame.translate(0, 2.2, d * 0.5 + 0.5);
-          g.add(slotRegistry.makeBlockMesh(portalFrame, mats.coldSteel, { wireframeMat: mats.wireSteel }));
+          g.add(slotRegistry.makeBlockMesh(portalFrame, mats.darkOak || mats.coldSteel, { wireframeMat: mats.wireSteel }));
 
           const portalDoor = new THREE.BoxGeometry(3.4, 3.4, 0.5);
           portalDoor.translate(0, 1.7, d * 0.5 + 1.2);
@@ -978,9 +889,9 @@ export function buildTownAndCorridors(scene, slotRegistry) {
 
   const hCount = houseEntries.length;
   const houseBodyInst = new THREE.InstancedMesh(unitBoxGeo, mats.stone, hCount);
-  const houseRoofInst = new THREE.InstancedMesh(roofUnitGeo, mats.traversal, hCount);
+  const houseRoofInst = new THREE.InstancedMesh(roofUnitGeo, mats.slateRoof || mats.traversal, hCount);
   const houseWinInst = new THREE.InstancedMesh(winUnitGeo, mats.warmEmissive, hCount);
-  const houseDoorFrameInst = new THREE.InstancedMesh(doorFrameGeo, mats.coldSteel, hCount);
+  const houseDoorFrameInst = new THREE.InstancedMesh(doorFrameGeo, mats.darkOak || mats.coldSteel, hCount);
   const houseDoorGlowInst = new THREE.InstancedMesh(doorGlowGeo, mats.warmEmissive, hCount);
   houseBodyInst.castShadow = true;
   houseBodyInst.receiveShadow = true;

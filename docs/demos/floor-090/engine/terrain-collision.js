@@ -20,6 +20,7 @@ import {
   HERO_LANDMARK_SLOTS
 } from '../config/world-data.js';
 import { injectClayShader } from './asset-slots.js';
+import { loadSharedPbrSuite } from './pbr-materials.js';
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -432,39 +433,83 @@ export function buildTerrainAndSlabGroup(roadPaintItems = []) {
   topGeo.computeBoundingSphere();
 
   const roadTexture = buildWorldRoadColorTexture(roadPaintItems);
+  const cobbleSuite = loadSharedPbrSuite('cobble');
+  const rockSuite = loadSharedPbrSuite('castle_stone');
+
   const topMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.84,
-    metalness: 0.05
+    roughness: 0.82,
+    metalness: 0.05,
+    envMapIntensity: 0.78
   });
 
-  topMat.customProgramCacheKey = () => 'f090-terrain-top-roadmap-v4';
+  topMat.customProgramCacheKey = () => 'f090-terrain-top-pbr-roadmap-m1';
   topMat.onBeforeCompile = (shader) => {
     shader.uniforms.uRoadMap = { value: roadTexture };
+    shader.uniforms.uCobbleDiff = { value: cobbleSuite.diff };
+    shader.uniforms.uCobbleNor = { value: cobbleSuite.nor };
+    shader.uniforms.uRockDiff = { value: rockSuite.diff };
+    shader.uniforms.uRockNor = { value: rockSuite.nor };
+
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vF090WorldPos;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vF090WorldPos;\nvarying vec3 vF090WorldNrm;')
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
-         vF090WorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+         vF090WorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+         vF090WorldNrm = normalize(mat3(modelMatrix) * objectNormal);`
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vF090WorldPos;\nuniform sampler2D uRoadMap;'
+        `#include <common>
+         varying vec3 vF090WorldPos;
+         varying vec3 vF090WorldNrm;
+         uniform sampler2D uRoadMap;
+         uniform sampler2D uCobbleDiff;
+         uniform sampler2D uCobbleNor;
+         uniform sampler2D uRockDiff;
+         uniform sampler2D uRockNor;`
       )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+         float f090RoadAlpha = 0.0;
          vec2 f090RoadUv = (vF090WorldPos.xz + 800.0) / 1600.0;
          if (f090RoadUv.x >= 0.0 && f090RoadUv.x <= 1.0 && f090RoadUv.y >= 0.0 && f090RoadUv.y <= 1.0) {
            vec4 roadSample = texture2D(uRoadMap, f090RoadUv);
-           diffuseColor.rgb = mix(diffuseColor.rgb, roadSample.rgb, roadSample.a);
+           f090RoadAlpha = roadSample.a;
+           // 三級色標道路與廣場自動疊加真實青石板／鵝卵石 PBR 鋪面紋理！
+           vec3 cobCol = texture2D(uCobbleDiff, vF090WorldPos.xz * 0.36).rgb;
+           float cobLuma = dot(cobCol, vec3(0.299, 0.587, 0.114));
+           vec3 pavedRgb = roadSample.rgb * clamp(0.68 + cobLuma * 0.78, 0.48, 1.32);
+           diffuseColor.rgb = mix(diffuseColor.rgb, pavedRgb, f090RoadAlpha);
          }
+         // 斷層陡崖與裸岩區疊加世界空間岩理細節，雪地保留柔細風吹雪波紋
+         float steepMask = 1.0 - smoothstep(0.55, 0.88, abs(normalize(vF090WorldNrm).y));
+         vec3 rockTex = texture2D(uRockDiff, vF090WorldPos.xz * 0.14 + vF090WorldPos.y * 0.18).rgb;
+         float rockMod = clamp(0.72 + dot(rockTex, vec3(0.333)) * 0.65, 0.52, 1.28);
+         diffuseColor.rgb *= mix(1.0, rockMod, steepMask * (1.0 - f090RoadAlpha) * 0.75);
+
          float g1 = sin(vF090WorldPos.x * 0.21 + vF090WorldPos.z * 0.17) * cos(vF090WorldPos.z * 0.23 - vF090WorldPos.y * 0.13);
          float g2 = sin(vF090WorldPos.x * 0.67 - vF090WorldPos.z * 0.59 + vF090WorldPos.y * 0.41);
-         float macro = (g1 * 0.65 + g2 * 0.35) * 0.068;
+         float macro = (g1 * 0.65 + g2 * 0.35) * 0.055;
          diffuseColor.rgb *= (1.0 + macro);`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+         vec2 rUv = (vF090WorldPos.xz + 800.0) / 1600.0;
+         float rAlpha = 0.0;
+         if (rUv.x >= 0.0 && rUv.x <= 1.0 && rUv.y >= 0.0 && rUv.y <= 1.0) {
+           rAlpha = texture2D(uRoadMap, rUv).a;
+         }
+         vec2 cobN = texture2D(uCobbleNor, vF090WorldPos.xz * 0.36).xy * 2.0 - 1.0;
+         vec2 rkN = texture2D(uRockNor, vF090WorldPos.xz * 0.14 + vF090WorldPos.y * 0.18).xy * 2.0 - 1.0;
+         float stp = 1.0 - smoothstep(0.55, 0.88, abs(normalize(vF090WorldNrm).y));
+         vec2 mixN = mix(rkN * (0.14 + stp * 0.32), cobN * 0.42, rAlpha);
+         vec3 vBump = (viewMatrix * vec4(mixN.x, 0.0, mixN.y, 0.0)).xyz;
+         normal = normalize(normal + vBump);`
       );
   };
 

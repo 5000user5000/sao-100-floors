@@ -281,6 +281,8 @@ export function createFloor090Hud({
   const hintEl = $('f090-controls-hint');
   const btnWire = $('btn-toggle-wire');
   const btnLabels = $('btn-toggle-labels');
+  btnWire.classList.toggle('active', slotRegistry.isWireframeVisible());
+  btnLabels.classList.toggle('active', slotRegistry.isLabelsVisible());
   const btnOverlay = $('btn-toggle-overlay');
   const btnMenu = $('btn-open-menu');
   const btnDiag = $('btn-toggle-diag');

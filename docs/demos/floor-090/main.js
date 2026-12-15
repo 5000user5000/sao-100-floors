@@ -1,22 +1,25 @@
 /**
  * 第 90 層《蒼穹迴廊（Floor 090: Celestial Corridor）》— 3D 實機大世界主啟動器
  *
- * Milestone 0：全層 1:1 語義白模（Whitebox Master Blockout）× MeshBVH 立體碰撞 × .glb 熱插拔槽位底座
+ * Milestone 1：霜雪冷鋼世界空間三平面 PBR ＆ HDRI 環境反射 × 硬表面冷白鋼巨鐘精雕 × 正南外懸 45m 白大理石燈火觀景長廊
  *
  * 嚴格複用共用模組（零複製）：
  * - ../../shared/link-start-login.js（五感校準潛行開場）
  * - ../floor-001/aincrad-lighting.js（4× MSAA Depth-Aware Contact AO + Quarter-Res Bloom + Filmic）
+ * - ../floor-001/textures/pbr/（CC0 1K WebP PBR 貼圖套組與 HDRI）
  */
 
 import * as THREE from 'three';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js?v=2';
 import { FLOOR_META } from './config/world-data.js';
-import { createAssetSlotRegistry, createBlockoutMaterials } from './engine/asset-slots.js';
+import { createAssetSlotRegistry } from './engine/asset-slots.js';
+import { createFloor090PbrMaterials, setupSharedHdriEnvironment } from './engine/pbr-materials.js';
 import { buildTerrainAndSlabGroup, createBVHCollisionWorld } from './engine/terrain-collision.js';
 import { createAtmosphereSystem } from './engine/atmosphere.js';
 import { buildCeilingAndMegaclock } from './world/ceiling-megaclock.js';
 import { buildTownAndCorridors } from './world/town-and-corridors.js';
+import { buildHeroSouthOverlook } from './world/hero-south-overlook.js';
 import { buildOutskirtsAndBoss } from './world/outskirts-and-boss.js';
 import { createPlayerAndCameraController } from './gameplay/player-controller.js';
 import { createFloor090Hud } from './ui/hud.js';
@@ -123,15 +126,17 @@ function initFloor090World() {
   worldRoot.name = 'Floor090_CelestialCorridor_WorldRoot';
   scene.add(worldRoot);
 
-  const blockoutMats = createBlockoutMaterials();
-  const slotRegistry = createAssetSlotRegistry(blockoutMats);
+  const pbrMats = createFloor090PbrMaterials();
+  setupSharedHdriEnvironment(scene, renderer);
+  const slotRegistry = createAssetSlotRegistry(pbrMats);
 
   // 2. 建立平流層天穹、翻湧雲海與向外凸 4 層次萬家燈海
   const atmosphere = createAtmosphereSystem(scene, renderer);
 
-  // 3. 先建立全區白模大結構與三級「門口 -> 小路 -> 支巷 -> 主幹道」拓撲，再一次性烘焙進 Ø1,550m 高懸崖地形顏色遮罩！
+  // 3. 建立全區 PBR 巨構／地標與三級「門口 -> 小路 -> 支巷 -> 主幹道」拓撲，再一次性烘焙進 Ø1,550m 高懸崖地形遮罩！
   const megaclock = buildCeilingAndMegaclock(worldRoot, slotRegistry);
   const town = buildTownAndCorridors(worldRoot, slotRegistry);
+  const southOverlook = buildHeroSouthOverlook(worldRoot, slotRegistry);
   const outskirts = buildOutskirtsAndBoss(worldRoot, slotRegistry);
 
   const { group: terrainGroup, topMesh: terrainTopMesh } = buildTerrainAndSlabGroup([
@@ -185,6 +190,11 @@ function initFloor090World() {
 
   if (urlParams.get('nolabels') === '1') {
     slotRegistry.setLabelsVisible(false);
+  } else if (urlParams.get('labels') === '1') {
+    slotRegistry.setLabelsVisible(true);
+  }
+  if (urlParams.get('wire') === '1') {
+    slotRegistry.setWireframeVisible(true);
   }
   const urlPhase = urlParams.get('phase');
   if (urlPhase) {
@@ -235,6 +245,7 @@ function initFloor090World() {
 
     const playerState = controller.update(dt, elapsed);
     const clockState = megaclock.update(elapsed, () => heartbeatAudio.trigger38HzBeat());
+    southOverlook.update(elapsed);
     outskirts.update(elapsed);
     atmosphere.update(dt, elapsed, playerState.focusPos, playerState.zone.windFactor);
 
