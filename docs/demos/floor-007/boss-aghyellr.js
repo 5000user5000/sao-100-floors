@@ -488,5 +488,17 @@ export function buildAegeanBackdrop(THREE, scene) {
     const hill = add(new THREE.SphereGeometry(r, 18, 10), green, x, -r + h, z);
     hill.scale.y = .5;
   }
+  // 遠景道路（視覺引導線，零碰撞）：西往迷宮塔／骸骨草原、東北往萊克西奧。
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 });
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0x8fae6d, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 });
+  const road = (x1, z1, x2, z2, wdt) => {
+    const len = Math.hypot(x2 - x1, z2 - z1), ang = Math.atan2(z2 - z1, x2 - x1);
+    for (const [w2, m, y] of [[wdt + 2.4, edgeMat, .015], [wdt, roadMat, .035]]) {
+      const p = add(new THREE.PlaneGeometry(len, w2), m, (x1 + x2) / 2, y, (z1 + z2) / 2);
+      p.rotation.set(-Math.PI / 2, 0, -ang); p.receiveShadow = true;
+    }
+  };
+  road(-40, -14, -136, -29, 7);   // 逆風之路（西）
+  road(40, -34, 110, -100, 7);    // 順風之路（東北）
   return g;
 }
