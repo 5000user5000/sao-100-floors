@@ -13,7 +13,7 @@ weaknesses:
   - "路線 2：雙徽超載連擊結束後的 2.5 秒散熱硬直窗口，以及第三階段精準彈反破防"
 last_attack_bonus: "雙徽平衡之戒（Ring of Twin-Crest Equilibrium）"
 ai_assisted: true
-ai_role: "AI 依 Act IV 規範與層主設計（雙徽把柄反轉、秩序勝出對戰隱藏 Boss 夜鴉、黑市勝出對戰高攻速發狂女城主沈霜）擴寫完整雙路線機制、數值表與攻略組分工，已由層主審校（2026-12-15）"
+ai_role: "AI 依 Act IV 規範與層主設計（雙徽秘密反轉、秩序勝出對戰隱藏 Boss 夜鴉、黑市勝出逼宮對戰高攻速狂暴女城主沈霜）擴寫完整雙路線機制、數值表與攻略組分工，已由層主審校（2026-12-16）"
 human_curator: "@angbp833-dotcom"
 original_pioneer: "@james941022"
 ---
