@@ -257,7 +257,7 @@ human_curator: "@BearTechnician"
   - 環境：全域風場 `uWind`（北風 0.3–2.2 m/s）驅動葉片、披風、落葉與霧；天氣依 `weather_cycle` 機率抽選（細雨會讓路面變濕反光、濃霧外溢能見度 −25%）。
   - 系統：IndexedDB 自動存檔，格式通過 [`systems/save-schema.json`](../../systems/save-schema.json) v1.0 驗證，可下載／複製／匯入 `.sao.json`；探索模式（轉移門廣場復活、扣 10% Col）與硬核死亡遊戲（一命、存檔封存並刻上生命之碑）；`snapshot()` 輸出 Entity Snapshot；中英雙語切換；鍵鼠＋手把（含震動）＋觸控。
   - 進場：人眼高度英雄構圖（主角前景、茲姆福特三棵巨樹中景、燈籠與飛鳥微動態）。
-- **與第一層的連貫性**：戰鬥 HUD 沿用第一層守層戰（[`boss.html`](../../docs/demos/floor-001/boss.html)）的 SAO 階梯血條、結晶菱形、Switch 計量、LOCK ON 標示、大教堂式 Boss 四段血條、過場橫幅、劍技光帶標語與按鍵提示列；操作鍵位相同（左鍵連斬、右鍵彈反、E 劍技、Space 翻滾、Q Switch、F 回復結晶、Tab 鎖敵）；技能快捷欄直接引用第一層的 [`palette.js`](../../docs/demos/floor-001/palette.js)，欄位與改鍵跨層共用；畫質、音量與動態偏好會沿用第一層的設定；名牌顯示玩家在 LINK START 輸入的 ID。
+- **與第一層的連貫性**：進入枯根之廳前會跳出第一層同款的「確認裝備／攻略規則」淺色卡片（選武器與探索／鐵人模式），陣亡與通關結算也改用第一層的結算卡（評等、通關時間、完美彈反、Switch 次數）；戰鬥 HUD 沿用第一層守層戰（[`boss.html`](../../docs/demos/floor-001/boss.html)）的 SAO 階梯血條、結晶菱形、Switch 計量、LOCK ON 標示、大教堂式 Boss 四段血條、過場橫幅、劍技光帶標語與按鍵提示列；操作鍵位相同（左鍵連斬、右鍵彈反、E 劍技、Space 翻滾、Q Switch、F 回復結晶、Tab 鎖敵）；技能快捷欄直接引用第一層的 [`palette.js`](../../docs/demos/floor-001/palette.js)，欄位與改鍵跨層共用；畫質、音量與動態偏好會沿用第一層的設定；名牌顯示玩家在 LINK START 輸入的 ID。
 - **配樂**：四首樓層配樂依關卡切換（Boss 吸氣時配樂會壓低）；音效以 Web Audio 即時合成。
 - **操作**（與第一層守層戰相同）：WASD＋滑鼠拖曳視角、左鍵連斬（長按蓄力放開＝劍技）、E 劍技、1／2／3 技能快捷欄、右鍵彈反、Space 翻滾、Q Switch、F 回復結晶、Tab 鎖敵；本層另有 T 解毒結晶、V 切換視角；M 選單、I 裝備、K 技能、J 日誌、Esc 關閉；手機右下角觸控鍵與第一層相同。
 

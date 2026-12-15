@@ -589,6 +589,258 @@
   dialog.ac-menu #slot-editor [aria-pressed=true] { background:#295772; color:white }
   dialog.ac-menu #slot-editor select { width:40px; padding-left:4px; background:#ffedcb; border:none; cursor:pointer; color:#784b10 }
   dialog.ac-menu #assignment, dialog.ac-menu #binding { font-size:12px; color:var(--mute); margin:4px 0 }
+
+  /* ===== 第一層守層戰卡片（boss.html 的 modal-card／weapon-grid／mode-row／結算卡） ===== */
+/* ============================================================
+     * EDITORIAL GLASS OVERLAYS (LOADOUT / VICTORY / DEFEAT)
+     * ============================================================ */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(8, 10, 15, 0.38), rgba(5, 7, 11, 0.82));
+      backdrop-filter: blur(4px);
+      padding: 20px;
+      transition: opacity 0.38s ease;
+    }
+.modal-backdrop.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+.modal-card {
+      width: min(700px, 100%);
+      background: linear-gradient(165deg, rgba(14, 17, 24, 0.92), rgba(8, 10, 15, 0.95));
+      border: 1px solid var(--brass-dim);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.78);
+      padding: 36px 38px 32px;
+      position: relative;
+      backdrop-filter: blur(14px);
+    }
+.modal-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--brass), transparent);
+    }
+.eyebrow {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.24em;
+      color: var(--brass);
+      margin-bottom: 10px;
+    }
+.modal-title {
+      font-family: var(--font-display);
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 600;
+      line-height: 1.18;
+      color: var(--ivory);
+      margin-bottom: 10px;
+      letter-spacing: 0.04em;
+    }
+.modal-desc {
+      font-size: 13.5px;
+      line-height: 1.8;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+.sec-head {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      color: var(--brass);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--brass-line);
+      padding-bottom: 6px;
+    }
+.weapon-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+.weapon-btn {
+      text-align: left;
+      padding: 14px 15px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(243, 239, 230, 0.11);
+      color: var(--ivory);
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, transform 0.2s;
+      font-family: var(--font-serif);
+    }
+.weapon-btn:hover {
+      border-color: rgba(212, 180, 124, 0.52);
+      transform: translateY(-1px);
+    }
+.weapon-btn.selected {
+      border-color: var(--brass);
+      background: linear-gradient(180deg, rgba(212, 180, 124, 0.13), rgba(212, 180, 124, 0.04));
+    }
+.w-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+.weapon-name { font-size: 15px; font-weight: 600; }
+.weapon-en { font-family: var(--font-mono); font-size: 9.5px; color: var(--brass); letter-spacing: 0.1em; margin-bottom: 8px; }
+.weapon-meta { font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+.mode-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+.mode-btn {
+      flex: 1;
+      padding: 11px 14px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(243, 239, 230, 0.11);
+      color: var(--muted);
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-serif);
+      transition: border-color 0.2s, background 0.2s;
+    }
+.mode-btn.selected {
+      border-color: var(--brass);
+      background: rgba(212, 180, 124, 0.09);
+      color: var(--ivory-soft);
+    }
+.mode-btn.iron.selected {
+      border-color: var(--ruby);
+      background: rgba(201, 42, 66, 0.15);
+    }
+.mode-btn strong { display: block; font-size: 13px; color: var(--ivory); margin-bottom: 2px; letter-spacing: 0.04em; }
+.mode-btn span { font-size: 11.5px; }
+.modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding-top: 18px;
+      border-top: 1px solid rgba(243, 239, 230, 0.08);
+    }
+@media (max-width: 960px) {
+      .weapon-grid { grid-template-columns: 1fr; }
+      .mode-row { flex-direction: column; }
+      .boss-hud { top: 96px; width: calc(100vw - 36px); min-width: 0; }
+      .player-hud { width: 220px; top: 16px; left: 16px; }
+      .util-bar { top: 16px; right: 16px; }
+    }
+.glb-note { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
+.glb-note code { color: var(--brass); }
+.btn-ivory {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 12px 26px;
+      background: linear-gradient(135deg, rgba(250, 252, 255, 0.96), rgba(226, 232, 240, 0.9));
+      color: #090b10;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+.btn-ivory:hover { background: linear-gradient(135deg, #ffd87d, #f5a623); border-color: #ffe4a3; transform: translateY(-2px); }
+.btn-brass {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      background: rgba(15, 20, 30, 0.65);
+      color: var(--ivory);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+.btn-brass:hover { border-color: #f5a623; background: rgba(245, 166, 35, 0.22); }
+/* Victory / Defeat Layout */
+    .reward-strip {
+      padding: 16px 18px;
+      background: linear-gradient(135deg, rgba(212, 180, 124, 0.12), rgba(14, 17, 24, 0.72));
+      border: 1px solid var(--brass-dim);
+      border-left: 2px solid var(--brass);
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+.reward-strip strong { color: var(--brass); font-size: 14.5px; letter-spacing: 0.06em; display: block; margin-bottom: 3px; }
+.reward-strip span { font-size: 12px; color: var(--muted); }
+.rank-letter {
+      font-family: var(--font-display);
+      font-size: 46px;
+      font-weight: 700;
+      color: var(--brass);
+      line-height: 1;
+      padding: 0 10px;
+    }
+.stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+.stat-box {
+      padding: 11px 12px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(243, 239, 230, 0.08);
+      text-align: center;
+    }
+.stat-box dt { font-family: var(--font-mono); font-size: 9.5px; color: var(--muted); letter-spacing: 0.16em; margin-bottom: 4px; }
+.stat-box dd { font-family: var(--font-mono); font-size: 18px; color: var(--ivory); }
+.defeat-card::before { background: linear-gradient(90deg, transparent, var(--ruby), transparent); }
+.defeat-title { color: #f43f5e; letter-spacing: 0.2em; }
+  /* 第三層：結算／陣亡卡沿用 .overlay 開關，內容用第一層 modal-card */
+  .overlay .modal-card { max-height:92vh; overflow:auto }
+  .modal-backdrop.hidden { display:none }
+  #loadout a { color:var(--muted) }
+  .modal-desc details summary, details.modal-desc summary { cursor:pointer; color:var(--brass); font-size:12px; letter-spacing:.08em }
+  .modal-card .memorial { font-size:13px; color:var(--ivory-soft) }
+
+  /* 第一層 interface.css 的守層大廳淺色卡（#menu-overlay → 本層 #loadout） */
+  #loadout { --ui:"Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif; --ink:#253241; --mute:#526477; --amber:#efa633; --paper:linear-gradient(125deg,rgba(255,255,255,.98),rgba(231,238,243,.96)); padding:76px 14px 18px }
+  #loadout .modal-card { background:var(--paper); color:var(--ink); font-family:var(--ui); border-top:3px solid var(--amber); padding:24px 28px; clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+    --ivory:var(--ink); --brass:#87591a; --muted:var(--mute); --brass-line:#b9c6d1; --brass-dim:#d8b878; max-height:100%; overflow:auto }
+  #loadout .modal-title { font:600 26px var(--ui); color:var(--ink) }
+  #loadout .modal-desc { color:var(--mute); font:14px/1.65 var(--ui); margin-bottom:14px }
+  #loadout .sec-head { color:#725022; margin:14px 0 9px }
+  #loadout :is(.weapon-btn,.mode-btn) { background:#e1e8ee; border:1px solid #ced8e1; color:var(--ink); font-family:var(--ui); padding:12px }
+  #loadout :is(.weapon-btn,.mode-btn):hover { background:#ffeed3 }
+  #loadout :is(.weapon-btn,.mode-btn).selected { background:#ffe2b3; border:1px solid #d59a37; box-shadow:inset 3px 0 #dd9120 }
+  #loadout .weapon-btn svg { stroke:#845d1e }
+  #loadout .weapon-meta, #loadout .mode-btn span { color:#445362; font-size:12px }
+  #loadout .modal-footer { margin-top:15px; gap:12px }
+  #loadout .glb-note a { color:var(--mute); font:14px var(--ui); padding:10px }
+  #lo-start { background:#263f52; color:white; min-height:48px; font:600 15px var(--ui); letter-spacing:.12em; clip-path:none; border:none }
+  #lo-start:hover { background:#166e91 }
+  @media (max-width:640px) {
+    #loadout .modal-card { padding:18px } #loadout .weapon-grid { grid-template-columns:1fr; gap:6px }
+    #loadout .weapon-en, #loadout .weapon-meta br, #loadout .weapon-meta { display:none } #loadout .w-top { margin:0 }
+    #loadout .mode-row { gap:6px } #loadout .modal-title { font-size:21px } #loadout .modal-footer { flex-wrap:wrap } #lo-start { padding:8px 14px }
+  }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -726,20 +978,60 @@
 <dialog id="window"></dialog>
 <input type="file" id="f-import" accept=".json,application/json" hidden>
 
-<div class="overlay" id="death"><div class="card glass">
-  <h1 id="dtitle">HP 0</h1>
-  <div class="settle" id="dbody"></div>
-  <div class="row"><button type="button" class="primary" id="b-revive" data-i18n="death.revive">在轉移門廣場復活</button><button type="button" id="b-newgame" data-i18n="death.newgame" style="display:none">以新角色重新開始</button></div>
+<!-- 守層戰前裝備卡（與第一層 boss.html 同款） -->
+<div class="modal-backdrop hidden" id="loadout">
+  <div class="modal-card">
+    <div class="eyebrow">FLOOR 03　 /　 守層大廳</div>
+    <h1 class="modal-title">邪惡樹人・涅里烏斯</h1>
+    <p class="modal-desc">枯根之門就在前方。確認隨身裝備與攻略規則，再與隊友一同進入。</p>
+    <div class="sec-head"><span>01　/　確認裝備</span><span id="lo-ally">隊友待命中</span></div>
+    <div class="weapon-grid" id="lo-weapons">
+        <button type="button" class="weapon-btn" data-weapon="0">
+          <div class="w-top"><span class="weapon-name">新手單手直劍</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d4b47c" stroke-width="1.6"><path d="M18 4L6 16M15 4h3v3M4 14l6 6M5 19l2-2"/></svg></div>
+          <div class="weapon-en">STRAIGHT SWORD</div>
+          <div class="weapon-meta">劍技：垂直四方斬<br/>蒼藍光軌 · 均衡收招</div>
+        </button>
+        <button type="button" class="weapon-btn" data-weapon="1">
+          <div class="w-top"><span class="weapon-name">精鋼細劍</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d4b47c" stroke-width="1.6"><path d="M20 4L5 19M8 14c1.5 1.5 2 3.5.5 5"/></svg></div>
+          <div class="weapon-en">TEMPERED RAPIER</div>
+          <div class="weapon-meta">劍技：線性連刺<br/>櫻粉光軌 · 極速硬直</div>
+        </button>
+        <button type="button" class="weapon-btn" data-weapon="2">
+          <div class="w-top"><span class="weapon-name">單手曲刀</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d4b47c" stroke-width="1.6"><path d="M19 4c-4 2-9 7-13 13M4 15l5 5"/></svg></div>
+          <div class="weapon-en">CURVED SABRE</div>
+          <div class="weapon-meta">劍技：奪命弧斬<br/>琥珀光軌 · 高傷重斬</div>
+        </button>
+    </div>
+    <div class="sec-head"><span>02　/　攻略規則</span></div>
+    <div class="mode-row" id="lo-modes">
+      <button type="button" class="mode-btn" data-mode="explorer"><strong>探索模式 · Explorer</strong><span>標準攻略，陣亡後可在轉移門廣場復活，扣 10% Col。</span></button>
+      <button type="button" class="mode-btn iron" data-mode="ironman"><strong>鐵人一命模式 · Ironman</strong><span>HP 歸零時播放碎裂與生命之碑劃線演出，存檔作廢。</span></button>
+    </div>
+    <div class="modal-footer">
+      <span class="glb-note"><a href="#" id="lo-back">返回探索</a></span>
+      <button type="button" class="btn-ivory" id="lo-start">推開枯根之門　›</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="death"><div class="modal-card defeat-card">
+  <div class="eyebrow" style="color:#fb7185;">SYSTEM ALERT // HP DEPLETED</div>
+  <h1 class="modal-title defeat-title" id="dtitle">YOU ARE DEAD</h1>
+  <div class="settle modal-desc" id="dbody"></div>
+  <div class="modal-footer"><button type="button" id="b-revive" class="btn-ivory" data-i18n="death.revive">在轉移門廣場復活</button><button type="button" class="btn-brass" id="b-newgame" data-i18n="death.newgame" style="display:none">以新角色重新開始</button></div>
 </div></div>
 
-<div class="overlay" id="end"><div class="card glass">
-  <h1 id="endtitle">FLOOR CLEAR</h1>
-  <div class="settle" id="endbody"></div>
-  <div class="row"><button type="button" class="primary" id="b-again" data-i18n="end.again">再玩一次</button><button type="button" id="b-walk" data-i18n="end.walk">自由漫遊模式</button></div>
+<div class="overlay" id="end"><div class="modal-card">
+  <div class="eyebrow">FLOOR 003 CLEARED // CONGRATULATIONS</div>
+  <h1 class="modal-title" id="endtitle">涅里烏斯已化為多邊形消散</h1>
+  <div class="reward-strip"><div><strong id="end-title-name">稱號</strong><span>第 3 層守層戰果 · 已登錄攻略記錄</span></div><div class="rank-letter" id="vic-rank">S</div></div>
+  <dl class="stats-grid"><div class="stat-box"><dt>CLEAR TIME</dt><dd id="vic-time">00:00</dd></div><div class="stat-box"><dt>PERFECT PARRY</dt><dd id="vic-parries">0</dd></div><div class="stat-box"><dt>SWITCH COUNT</dt><dd id="vic-switches">0</dd></div></dl>
+  <details class="settle modal-desc"><summary>攻略記錄明細</summary><div id="endbody"></div></details>
+  <div class="modal-footer"><button type="button" class="btn-brass" id="b-again" data-i18n="end.again">再玩一次</button><button type="button" class="btn-ivory" id="b-walk" data-i18n="end.walk">自由漫遊模式</button></div>
 </div></div>
 
 <script type="module">
-  import { startGame } from './game.js?v=5';
+  import { startGame } from './game.js?v=6';
   { // film-grain tile (2% 35mm grain overlay, Ultra/High only)
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), im = g.createImageData(128, 128);
     for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }

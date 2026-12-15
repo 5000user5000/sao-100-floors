@@ -299,6 +299,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     case 'w1': case 'w2': case 'w3': if (P.state === 'idle' && !P.dead) setWeapon(+code[1] - 1); break; case 'wnext': if (P.state === 'idle' && !P.dead) setWeapon((P.weapon + 1) % 3); break; case 'view': toggleView(); break; } };
   addEventListener('keydown', (e) => {
     if (e.repeat) { if (['Space', 'Tab'].includes(e.code)) e.preventDefault(); return; }
+    if (G.loadoutOpen) return;
     if (sheet.open) { if (['KeyM', 'KeyP'].includes(e.code)) togglePause(false); else if (MENU_KEYS[e.code]) openMenu(MENU_KEYS[e.code]); return; }
     keys.add(e.code); ensureAudio();
     if (MENU_KEYS[e.code] || e.code === 'KeyM' || e.code === 'KeyP' || e.code === 'Escape') { if (G.playing && !G.ended) openMenu(MENU_KEYS[e.code] || null); return; }
@@ -644,9 +645,25 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     $('hud-layer').classList.toggle('visible', on); document.querySelector('.touch-actions').hidden = !on;
     const strip = document.querySelector('.controls-strip'); strip.classList.remove('faded'); clearTimeout(stripTimer); if (on) stripTimer = setTimeout(() => strip.classList.add('faded'), 8500);
   }
+  // ---- 守層戰前裝備卡（第一層 boss.html 同款）：選武器與攻略規則後才推開枯根之門
+  let loadoutPick = 0;
+  function showLoadout() {
+    if (G.loadoutOpen || G.fading) return; G.loadoutOpen = true; G.paused = true; applyPrefs(); loadoutPick = P.weapon; syncLoadout(); $('loadout').classList.remove('hidden'); menuChime('open');
+  }
+  function syncLoadout() {
+    document.querySelectorAll('#lo-weapons .weapon-btn').forEach(b => b.classList.toggle('selected', +b.dataset.weapon === loadoutPick));
+    document.querySelectorAll('#lo-modes .mode-btn').forEach(b => b.classList.toggle('selected', b.dataset.mode === G.mode));
+    $('lo-ally').textContent = G.faction ? `${T(G.faction === 'dark' ? 'fac.dark' : 'fac.forest')}隊友待命中` : '隊友待命中';
+  }
+  document.querySelectorAll('#lo-weapons .weapon-btn').forEach(b => b.addEventListener('click', () => { loadoutPick = +b.dataset.weapon; menuChime('note' + loadoutPick); syncLoadout(); }));
+  document.querySelectorAll('#lo-modes .mode-btn').forEach(b => b.addEventListener('click', () => { G.mode = b.dataset.mode; menuChime('select'); syncLoadout(); }));
+  const closeLoadout = () => { $('loadout').classList.add('hidden'); G.loadoutOpen = false; G.paused = false; applyPrefs(); };
+  on('lo-back', (e) => { e?.preventDefault?.(); menuChime('back'); closeLoadout(); const away = P.pos.clone().sub(spirit.position).setY(0); if (away.lengthSq() < 0.01) away.set(0, 0, 1); away.setLength(8); placePlayer(spirit.position.x + away.x, spirit.position.z + away.z, Math.atan2(-away.x, -away.z)); });
+  on('lo-start', () => { menuChime('confirm'); closeLoadout(); setWeapon(loadoutPick); G.flags.add('flag_f003_dark_camp_access'); FX.aura('teleport', P.pos.clone()); sfx.teleport(); fade(() => beginStage(3)); });
   function newRun() { G.time = 0; G.dmgTaken = 0; beginStage(1, true); }
   function beginStage(n, hero = false) {
     showHud(true);
+    if (n === 3) G.bossStartT = G.time;
     G.stage = n; G.playing = true; G.ended = false; G.returnTo = 0; P.state = 'idle'; P.stun = 0; P.poison = 0; P.dead = false; P.h.g.visible = true;
     clearEnemies(); FX.clear(); $('boss').hidden = true;
     if (n <= 2) { G.weather = pickWeather(); FW.setWeather(G.weather); G.visMul = G.weather === 'heavy_mist_surge' ? 0.75 : 1; }
@@ -751,7 +768,9 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     G.flags.add(G.bellType === 'bronze' ? 'flag_f003_mist_bells_hung' : 'flag_f003_mist_bells_muffled'); G.flags.add('flag_f003_boss_cleared');
     const mm = Math.floor(G.time / 60), ss = Math.floor(G.time % 60), dmgPct = G.dmgTaken / CFG.maxHp;
     const title = G.potionsUsed + G.crystalsUsed === 0 && dmgPct < 0.6 ? 'title.dancer' : G.parries >= 5 ? 'title.parry' : G.bellType === 'muffled' ? 'title.quiet' : G.switches >= 4 ? 'title.switch' : 'title.survivor';
-    $('endtitle').textContent = T('end.clear');
+    $('endtitle').textContent = settings.lang === 'en' ? 'Nerius has shattered into polygons' : '涅里烏斯已化為多邊形消散';
+    const fightT = G.time - (G.bossStartT ?? 0), rank = fightT < 150 && G.parries >= 2 && dmgPct < 0.6 ? 'S' : fightT < 240 ? 'A' : 'B';
+    $('vic-rank').textContent = rank; $('vic-time').textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`; $('vic-parries').textContent = G.parries; $('vic-switches').textContent = G.switches; $('end-title-name').textContent = T(title);
     $('endbody').innerHTML = T('end.body', { t: T('end.time', { m: mm, s: String(ss).padStart(2, '0') }), d: Math.round(G.dmgTaken), p: Math.round(dmgPct * 100), pot: G.potionsUsed, cry: G.crystalsUsed, sw: G.switches, par: G.parries,
       fac: T(G.faction === 'forest' ? 'fac.forest' : 'fac.dark'), bell: T('bell.' + G.bellType), exp: CFG.expYield.toLocaleString(), title: T(title), flags: [...G.flags].map(f => `<code>${f}</code>`).join('、') });
     autosave(); setTimeout(() => { $('end').classList.add('on'); showHud(false); }, 2600);
@@ -1066,7 +1085,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
         if (dc < 13) { G.paused = true; $('choose').classList.add('on'); D.triggered = true; }
       }
       if (spirit.visible) { portal.material.opacity = 0.6 + Math.sin(G.now * 3) * 0.2; spiritLight.intensity = 30 + Math.sin(G.now * 3) * 10;
-        if (P.pos.distanceTo(spirit.position) < 5.2 && !G.fading) { G.flags.add('flag_f003_dark_camp_access'); FX.aura('teleport', P.pos.clone()); sfx.teleport(); fade(() => beginStage(3)); } }
+        if (P.pos.distanceTo(spirit.position) < 5.2 && !G.fading) { G.flags.add('flag_f003_dark_camp_access'); FX.aura('teleport', P.pos.clone()); sfx.teleport(); showLoadout(); } }
     }
     if (G.returnTo && !hall.visible && Math.hypot(P.pos.x - GATE.x, P.pos.z - GATE.z) < 3 && !G.fading) teleportBack();
   }
@@ -1174,7 +1193,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     { id: 'player', kind: 'player', handle: String(playerId), pos: P.pos.toArray().map(v => +v.toFixed(2)), yaw: +P.yaw.toFixed(3), hp: Math.ceil(P.hp), hp_max: CFG.maxHp, state: P.state, skill_id: P.state === 'skill' ? 'f003_vertical_sword_skill' : null },
     ...(G.ally ? [{ id: 'ally', kind: 'ally', faction: G.ally.kind, pos: G.ally.pos.toArray().map(v => +v.toFixed(2)), yaw: +G.ally.h.g.rotation.y.toFixed(3) }] : []),
     ...enemies.filter(e => e.alive).map(e => ({ id: e.id, kind: e.kind, pos: e.pos.toArray().map(v => +v.toFixed(2)), yaw: +e.g.rotation.y.toFixed(3), hp: Math.ceil(e.hp), hp_max: e.maxHp, action: e.act?.kind || e.state || null, aggro: e.aggro ? { ...e.aggro } : null, target: e.targetWho || 'player' }))] });
-  window.__floor003game = { colliders: () => [...grid.values()].flat(), camera,  renderer, G, P, setWeapon, toggleView, WPN, get boss() { return boss; }, enemies, beginStage, chooseFaction, placePlayer, snapshot, buildSave, tier: () => tierName, FX, die };
+  window.__floor003game = { showLoadout: () => showLoadout(), colliders: () => [...grid.values()].flat(), camera,  renderer, G, P, setWeapon, toggleView, WPN, get boss() { return boss; }, enemies, beginStage, chooseFaction, placePlayer, snapshot, buildSave, tier: () => tierName, FX, die };
   (async () => {
     loadedSave = await dbGet('saves', SAVE_KEY);
     if (autostart) { const n = Number(autostart) || 1; if (n >= 2) G.faction = 'dark'; beginStage(n, n === 1); if (n === 2) placePlayer(CLEARING.x + 2, CLEARING.z - 20, 0); return; }
