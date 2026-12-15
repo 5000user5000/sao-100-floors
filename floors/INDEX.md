@@ -27,7 +27,7 @@
 | 006 | 謎題與黃昏鐘樓 (Stachion) | ⭐ 原著錨點 | 9.5 km | 🔵 審核中 | @yuna1212-a | [`floor-006/`](./floor-006/) |
 | 007 | 常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔） | ⭐ 原著錨點 | 9.4 km | 🟣 3D 實機演進中 | @kttcat | [`floor-007/`](./floor-007/) |
 | 008 | 風車高台／雲海崖 | ✨ 自由原創 | 9.3 km | 🟡 建設中 | @tsengpo | [`floor-008/`](./floor-008/) |
-| 009 | 月霧沼澤與螢火村（Moonmist Marsh & Firefly Village） | ✨ 自由原創 | 9.2 km | 🟡 建設中 | @lunuvie | [`floor-009/`](floor-009/) |
+| 009 | 月霧沼澤與螢火村（Moonmist Marsh & Firefly Village） | ✨ 自由原創 | 9.2 km | 🟡 建設中 | @lunuvie | [`floor-009/`](./floor-009/) |
 | 010 | 和風竹林與武士之城 | ⭐ 原著錨點 | 9.1 km | 🟣 3D 實機演進中 | @james941022 | [`floor-010/`](./floor-010/) |
 | 011 | 塔夫特主城與鋼鐵橋谷（Taft） | ⭐ 原著錨點 | 9.0 km | 🔵 審核中 | @james941022 | [`floor-011/`](./floor-011/) |
 | 012 | 風琴峽谷與風棲鎮（Windrest） | ✨ 自由原創 | 8.9 km | 🟡 建設中 | @p2586033 | [`floor-012/`](./floor-012/) |

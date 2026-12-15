@@ -145,20 +145,20 @@
   },
   {
     "floor": 9,
-    "name": "自由創作區（建議：霧氣沼澤與螢火村）",
+    "name": "月霧沼澤與螢火村（Moonmist Marsh & Firefly Village）",
     "canon_anchor": false,
     "diameter_km": 9.2,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@lunuvie",
+    "folder": "floor-009",
+    "biome": "溫帶淺水沼澤、霧氣蘆葦原、螢火蟲棲地、木棧道村落與沉水石塔迷宮",
+    "recommended_level": "17-21",
     "modules": {
-      "map": false,
-      "boss": false,
-      "env": false,
-      "audio": false
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
     }
   },
   {
@@ -346,8 +346,8 @@
     "name": "太陽平原與古石陣",
     "canon_anchor": false,
     "diameter_km": 8.1,
-    "status": "review",
-    "status_label": "🔵 規格完備",
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "keeper": "@SYZBZ",
     "folder": "floor-020",
     "biome": "金色草原、巨石環陣、長影帶城鎮與東側迷宮塔",
@@ -361,20 +361,20 @@
   },
   {
     "floor": 21,
-    "name": "自由創作區",
+    "name": "赤砂流海與聽振岩城（Crimson Dune Sea & Tremorhold）",
     "canon_anchor": false,
     "diameter_km": 8.0,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@jeffery0103",
+    "folder": "floor-021",
+    "biome": "高原冷沙海 / 鉚接鋼骨島礁 / 邊境石砌岩城",
+    "recommended_level": "34-37",
     "modules": {
-      "map": false,
-      "boss": false,
-      "env": false,
-      "audio": false
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
     }
   },
   {
@@ -415,8 +415,8 @@
   },
   {
     "floor": 24,
-    "name": "自由創作區",
-    "canon_anchor": false,
+    "name": "帕納雷澤與決鬥小島（Panareze）",
+    "canon_anchor": true,
     "diameter_km": 7.7,
     "status": "open",
     "status_label": "⬜ 待認領",
@@ -469,7 +469,7 @@
   },
   {
     "floor": 27,
-    "name": "龍眠溪谷與羅恩堡（Ronbaru）",
+    "name": "隆貝爾（Ronbaru）",
     "canon_anchor": true,
     "diameter_km": 7.4,
     "status": "review",
@@ -488,7 +488,7 @@
   {
     "floor": 28,
     "name": "狼人森林與黑岩山道",
-    "canon_anchor": true,
+    "canon_anchor": false,
     "diameter_km": 7.3,
     "status": "draft",
     "status_label": "🟡 建設中",
@@ -703,20 +703,20 @@
   },
   {
     "floor": 40,
-    "name": "艾恩葛朗特的攻略前線",
-    "canon_anchor": false,
+    "name": "監獄都市傑伊雷烏姆（Jaileum）",
+    "canon_anchor": true,
     "diameter_km": 6.1,
     "status": "draft",
     "status_label": "🟡 建設中",
     "keeper": "@chiaomao666",
     "folder": "floor-040",
-    "biome": "高地林緣、岩壁狹道與石造迷宮",
+    "biome": "高地草原、湖畔林緣、岩壁狹道與石造迷宮",
     "recommended_level": "55-58",
     "modules": {
       "map": true,
       "boss": true,
-      "env": false,
-      "audio": false
+      "env": true,
+      "audio": true
     }
   },
   {
@@ -1048,17 +1048,17 @@
     "name": "丹納克與風之高原（Danac）",
     "canon_anchor": true,
     "diameter_km": 4.2,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@andyy0216",
+    "folder": "floor-059",
+    "biome": "高空風車高原主城、青翠微風草坡、強風剪裂峽谷與鍛鐵風脊迷宮塔",
+    "recommended_level": "77-79",
     "modules": {
-      "map": false,
-      "boss": false,
-      "env": false,
-      "audio": false
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
     }
   },
   {
@@ -1189,7 +1189,7 @@
   },
   {
     "floor": 67,
-    "name": "貿易前線樞紐（前線中繼城）",
+    "name": "攻略會議",
     "canon_anchor": true,
     "diameter_km": 3.4,
     "status": "open",
@@ -1286,8 +1286,8 @@
     "status_label": "🟡 建設中",
     "keeper": "@xela0227",
     "folder": "floor-072",
-    "biome": "高地石造密碼城、符號石林與機關遺跡",
-    "recommended_level": "68-72",
+    "biome": "寒帶高空石造密碼城、符號石林與機關遺跡（Act VII 前線決意與絕望試煉）",
+    "recommended_level": "88-92",
     "modules": {
       "map": true,
       "boss": true,
