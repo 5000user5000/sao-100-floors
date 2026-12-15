@@ -78,10 +78,11 @@ human_curator: "@andyy0216"
 
 ## 3. 關鍵人物與 NPC（Characters）
 
-本層共收錄 4 位完整 AI NPC 人格卡（皆為本計畫原創）：
+本層共收錄 5 位完整 AI NPC 人格卡（皆為本計畫原創）：
 
 - [**安迪・測風者（Andy Vanekeeper）**](./npcs/npc-andy-vanekeeper.md) — **層主專屬常駐角色（`@andyy0216`）**。丹納克大風車鐵軸技師與風速測繪師，負責維護全鎮冷鋼軸承並繪製野外「無風盲區圖」。
 - [**赫爾嘉（Helga Hearth）**](./npcs/npc-helga-hearth.md) — 丹納克暖石餐館老闆娘，能從玩家點餐時的手勢一眼看出誰剛從前線鬼門關走回來。
+- [**克勞斯・鐵衛（Klaus Ironward）**](./npcs/npc-klaus-ironward.md) — 前線支援隊老盾衛，《四月風停的半小時》關鍵角色；連日高壓防務讓他手腕微顫，卻仍硬撐不肯卸甲。
 - [**索倫（Soren Kitewatch）**](./npcs/npc-soren-kitewatch.md) — 蓄風哨站的前線斥候，靠施放布質測風鳶掌握剪風峽谷氣流與可疑紅名偵察隊的動線。
 - [**塔莉亞（Talia Coldsteel）**](./npcs/npc-talia-coldsteel.md) — 來自 F055 格朗札姆的暗銀鍛造學徒，專程來本層收購黑曜晶石並追查 F058「無名試作刃・鏡水」的鍛造銘文。
 

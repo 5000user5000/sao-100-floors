@@ -14,6 +14,7 @@ import { createTownPBRMaterials } from '../floor-001/town-assets.js';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import { buildDanacTown } from './danac-town.js';
 import { buildDanacNature } from './danac-nature.js';
+import { createDanacQuestSystem } from './danac-quests.js';
 
 const PBR_BASE = '../floor-001/textures/pbr/';
 const MODEL_BASE = '../floor-001/models/';
@@ -62,57 +63,6 @@ const MOODS = {
     sssColor: 0x86b89a, windBase: 12.8, exposure: 0.96
   }
 };
-
-const INTERACTABLES = [
-  {
-    id: 'andy',
-    pos: new THREE.Vector3(-19.5, 0, -25.5),
-    radius: 5.2,
-    label: '與「安迪・測風者（@andyy0216）」對話',
-    speaker: '安迪・測風者 // FLOOR 059 KEEPER (@andyy0216)',
-    text: '「歡迎來到第 59 層丹納克。在五十九層，順風走省力，逆風走保命——別讓自己背對風口。我剛校準完三號大風車的冷鋼軸承，如果你最近在前線繃得太緊，不妨出南門去靜憩大榆樹下吹十分鐘風。」'
-  },
-  {
-    id: 'helga',
-    pos: new THREE.Vector3(-15.5, 0, 21.0),
-    radius: 5.5,
-    label: '與暖石餐館老闆娘「赫爾嘉」對話',
-    speaker: '赫爾嘉・暖爐 // 暖石餐館',
-    text: '「先把劍靠牆放著，這兒是安全區，湯涼了才真要命！剛烤好的黑麥麵包和慢燉牛肉湯都還熱著。對了——最近天黑以後別在巷口跟陌生人買來路不明的打折結晶，安迪和索倫都在盯這件事呢。」'
-  },
-  {
-    id: 'talia',
-    pos: new THREE.Vector3(21.5, 0, -21.5),
-    radius: 5.2,
-    label: '與鍛造學徒「塔莉亞・冷鋼」對話',
-    speaker: '塔莉亞・冷鋼 // 磨坊街風力鼓風爐（F55 格朗札姆出身）',
-    text: '「別跟我報帳面攻擊力！好劍要看重心回彈和劍技共振——我從第 58 層『鏡水』拍賣會帶來的殘缺拓片說，利用這層高空冷風鼓風淬火就能做出逆風不偏心的刃身。你若有空去西郊剪風峽谷，幫我多留意黑曜晶石！」'
-  },
-  {
-    id: 'soren',
-    pos: new THREE.Vector3(-67.5, 0, 4.0),
-    radius: 5.8,
-    label: '與蓄風哨站斥候「索倫・風鳶」對話',
-    speaker: '索倫・風鳶 // 西郊蓄風哨站',
-    text: '「風從西邊來，味兒不對——看到頭頂那支測風鳶了嗎？只要它開始劇烈左右甩尾，就代表剪風峽谷底部的陣風超過每秒 12 公尺。要進谷挖礦或偵察的話，記得壓低重心，別背對下風口。」'
-  },
-  {
-    id: 'elm',
-    pos: new THREE.Vector3(6.0, 0, 86.0),
-    radius: 7.5,
-    label: '在「靜憩大榆樹」下小憩片刻',
-    speaker: '回憶錨點 // 2024 年 4 月 11 日・風之高原',
-    text: '你靠著粗壯的榆樹幹坐下。高空橫風在坡頂被枝葉柔化成輕緩的四月微風，白三葉草與蒲公英隨風起伏沙響——頭頂鉛灰雲隙後仍是第 60 層龐大的冷鋼底盤，但至少在這半小時裡，你不必握緊劍柄。'
-  },
-  {
-    id: 'overlook',
-    pos: new THREE.Vector3(0.0, 3.2, -112.0),
-    radius: 6.5,
-    label: '俯瞰雲海與仰望第 60 層鋼鐵底盤',
-    speaker: '北側石砌觀測廊道 // STEEL VISIBILITY 50%',
-    text: '你扶著石砌女牆與鍛鐵欄杆望向北方雲海。抬頭即是第 60 層的巨型鉚接承重桁架與天穹人工光盤；遠方東北角，風脊迷宮塔正靜靜佇立在強風之中。'
-  }
-];
 
 function terrainHeight(x, z) {
   if (z < -94) {
@@ -293,6 +243,24 @@ export async function startDanacWorld(canvas) {
     { x: -72, z: 4, r: 4.1 }     // Kitewatch Outpost
   ];
   const nature = buildDanacNature(scene, sharedTownMats, pbr, terrainHeight, MOODS.spring);
+  const questListEl = document.getElementById('quest-list');
+  const resetQuestsBtn = document.getElementById('btn-reset-quests');
+
+  let questSys = null;
+  function renderQuestTracker() {
+    if (!questSys || !questListEl) return;
+    questListEl.innerHTML = questSys.getQuestSummary().map((q) =>
+      `<div class="q-item ${q.done ? 'done' : ''}"><span class="q-title">${q.done ? '✓' : '◆'} ${q.title}</span>：${q.step}</div>`
+    ).join('');
+  }
+  questSys = createDanacQuestSystem(scene, pbr, walkHeight, () => renderQuestTracker());
+  renderQuestTracker();
+  if (resetQuestsBtn) {
+    resetQuestsBtn.addEventListener('click', () => {
+      questSys.resetFlags();
+      showZoneBanner('QUESTS RESET · 支線旗標已重置', '第 59 層三條支線與 3D 場景狀態已回復初始');
+    });
+  }
 
   // Overhead Floor 60 Colossal Steel Underside & Artificial Light Disc
   {
@@ -346,8 +314,13 @@ export async function startDanacWorld(canvas) {
   playerRoot.rotation.y = p.yaw;
 
   let playerGlbRig = null;
-  const npcGlbRigs = [];
-  const npcCursors = [];
+  const npcEntities = [];
+  const KLAUS_TOWN_POS = new THREE.Vector3(-13.2, walkHeight(-13.2, 20.5), 20.5);
+  const KLAUS_ELM_POS  = new THREE.Vector3(8.2, walkHeight(8.2, 84.5), 84.5);
+
+  function getKlausCurrentPos() {
+    return questSys.flags.flag_f059_shieldman_rested ? KLAUS_ELM_POS : KLAUS_TOWN_POS;
+  }
 
   // Placeholder until GLB finishes decoding
   const playerFallback = new THREE.Mesh(
@@ -387,12 +360,13 @@ export async function startDanacWorld(canvas) {
       }
     }
 
-    // 2. All 4 Danac Resident NPCs upgraded to Asuna-grade 360° PBR GPU-rigged models!
+    // 2. All 5 Danac Resident NPCs (including Klaus Ironward!) upgraded to 360° PBR GPU-rigged models
     const npcConfigs = [
-      { x: -19.5, z: -25.5, yaw: 0.25,          file: 'player_swordsman.glb',  height: 1.75, role: 'player', cursorCol: 0x7deaff }, // Andy (@andyy0216)
-      { x: -15.5, z:  21.0, yaw: Math.PI * 0.85,file: 'ally_rapier_fencer.glb',height: 1.66, role: 'ally',   cursorCol: 0x34e0a1 }, // Helga
-      { x:  21.5, z: -21.5, yaw: -0.45,         file: 'ally_rapier_fencer.glb',height: 1.60, role: 'ally',   cursorCol: 0x34e0a1 }, // Talia
-      { x: -67.5, z:   4.0, yaw: Math.PI * 0.5, file: 'player_swordsman.glb',  height: 1.72, role: 'player', cursorCol: 0x34e0a1 }  // Soren
+      { id: 'andy',  x: -19.5, z: -25.5, yaw: 0.25,           file: 'player_swordsman.glb',  height: 1.75, role: 'player' },
+      { id: 'helga', x: -15.5, z:  21.0, yaw: Math.PI * 0.85, file: 'ally_rapier_fencer.glb',height: 1.66, role: 'ally' },
+      { id: 'klaus', x: -13.2, z:  20.5, yaw: Math.PI * 0.92, file: 'player_swordsman.glb',  height: 1.80, role: 'player' },
+      { id: 'talia', x:  21.5, z: -21.5, yaw: -0.45,          file: 'ally_rapier_fencer.glb',height: 1.60, role: 'ally' },
+      { id: 'soren', x: -67.5, z:   4.0, yaw: Math.PI * 0.5,  file: 'player_swordsman.glb',  height: 1.72, role: 'player' }
     ];
     for (let i = 0; i < npcConfigs.length; i++) {
       const cfg = npcConfigs[i];
@@ -402,12 +376,14 @@ export async function startDanacWorld(canvas) {
         holder.position.set(cfg.x, walkHeight(cfg.x, cfg.z), cfg.z);
         holder.rotation.y = cfg.yaw;
         holder.add(nRes.group);
-        const cursor = makeSaoColorCursor(cfg.cursorCol);
-        cursor.position.y = cfg.height + 0.34;
+        const cursor = makeSaoColorCursor(0x34e0a1);
+        cursor.position.y = cfg.height + 0.36;
         holder.add(cursor);
         scene.add(holder);
-        npcGlbRigs.push({ rig: nRes, phaseOffset: i * 1.9 });
-        npcCursors.push({ cursor, baseY: cfg.height + 0.34, phase: i * 1.3 });
+        npcEntities.push({
+          id: cfg.id, holder, rig: nRes, cursor,
+          baseYaw: cfg.yaw, baseY: cfg.height + 0.36, phaseOffset: i * 1.7
+        });
       }
     }
 
@@ -459,7 +435,7 @@ export async function startDanacWorld(canvas) {
   const dlgBox = document.getElementById('dialogue-box');
   const dlgSpeaker = document.getElementById('dialogue-speaker');
   const dlgText = document.getElementById('dialogue-text');
-  const dlgClose = document.getElementById('dialogue-close');
+  const dlgChoices = document.getElementById('dialogue-choices');
   const zoneEl = document.getElementById('hud-zone');
   const windEl = document.getElementById('hud-wind');
   const bannerEl = document.getElementById('zone-banner');
@@ -478,16 +454,29 @@ export async function startDanacWorld(canvas) {
   let activeTarget = null;
   let dialogueOpen = false;
   function openDialogue(item) {
+    const dlg = questSys.getDialogue(item.id);
+    if (!dlg) return;
     dialogueOpen = true;
-    dlgSpeaker.textContent = item.speaker;
-    dlgText.textContent = item.text;
+    dlgSpeaker.textContent = dlg.speaker;
+    dlgText.textContent = dlg.text;
+    dlgChoices.innerHTML = '';
+    for (const ch of (dlg.choices || [{ label: '關閉對話', action: () => {} }])) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `dlg-choice-btn${ch.accent === 'gold' ? ' gold' : ''}`;
+      btn.textContent = ch.label;
+      btn.addEventListener('click', () => {
+        if (ch.action) ch.action();
+        closeDialogue();
+      });
+      dlgChoices.appendChild(btn);
+    }
     dlgBox.classList.add('show');
   }
   function closeDialogue() {
     dialogueOpen = false;
     dlgBox.classList.remove('show');
   }
-  dlgClose.addEventListener('click', closeDialogue);
 
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
@@ -659,37 +648,62 @@ export async function startDanacWorld(canvas) {
       });
     }
 
-    // 2. Drive Idle Breathing Animations on all 4 High-Detail PBR NPCs + SAO Color Cursors
-    for (const item of npcGlbRigs) {
-      if (item.rig.updatePose) {
-        item.rig.updatePose({
-          speed: 0, walkPhase: 0, time: t + item.phaseOffset, combatReady: false, turnBank: 0
+    // 2. Drive Living NPCs: Breathing Idle + Smooth Head/Body Turn Toward Nearby Player + Dynamic Quest Markers!
+    const klausTargetPos = getKlausCurrentPos();
+    for (const npc of npcEntities) {
+      if (npc.id === 'klaus') {
+        npc.holder.position.copy(klausTargetPos);
+      }
+      if (npc.rig.updatePose) {
+        npc.rig.updatePose({
+          speed: 0, walkPhase: 0, time: t + npc.phaseOffset, combatReady: false, turnBank: 0
         });
       }
-    }
-    for (const c of npcCursors) {
-      c.cursor.rotation.y = t * 1.5;
-      c.cursor.position.y = c.baseY + Math.sin(t * 2.4 + c.phase) * 0.06;
+      // Smoothly turn toward player when within 8 meters
+      const dist = npc.holder.position.distanceTo(playerRoot.position);
+      const desiredYaw = dist < 8.0
+        ? Math.atan2(playerRoot.position.x - npc.holder.position.x, playerRoot.position.z - npc.holder.position.z)
+        : npc.baseYaw;
+      let dYaw = desiredYaw - npc.holder.rotation.y;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      npc.holder.rotation.y += dYaw * Math.min(1, dt * 5.0);
+
+      // Dynamic SAO Color Cursor tint: Gold (available), Cyan (turn-in), Emerald (idle)
+      const mState = questSys.getNpcMarkerState(npc.id);
+      const colHex = mState === 'available' ? 0xfbbf24 : (mState === 'turnin' ? 0x38bdf8 : 0x34e0a1);
+      npc.cursor.children[0].material.color.setHex(colHex);
+      npc.cursor.rotation.y = t * (mState === 'idle' ? 1.5 : 3.0);
+      npc.cursor.position.y = npc.baseY + Math.sin(t * 2.6 + npc.phaseOffset) * 0.07;
     }
 
-    // 3. Windmills, Forge Flicker & Highland Nature
+    // 3. Windmills (Windmill #3 index 1 reflects Q1 broken/braked/repaired state!), Forge & Nature
     const windFactor = currentWindSpeed / 6.4;
-    for (const w of windmillRotors) {
-      w.rotor.rotation.z -= dt * 0.55 * windFactor * w.speedMul;
-    }
+    const q1Fixed = !!questSys.flags.flag_f059_windmill_three_repaired;
+    const q1Braked = !!questSys.flags.q1_braked && !q1Fixed;
+    windmillRotors.forEach((w, idx) => {
+      if (idx === 1) {
+        if (q1Braked) return; // Stopped cleanly while braked!
+        const stutter = q1Fixed ? 1.0 : (0.32 + Math.max(0, Math.sin(t * 7.5)) * 0.18);
+        w.rotor.rotation.z -= dt * 0.55 * windFactor * w.speedMul * stutter;
+      } else {
+        w.rotor.rotation.z -= dt * 0.55 * windFactor * w.speedMul;
+      }
+    });
+    const forgeBoost = q1Fixed ? 1.35 : 1.0;
     for (const fl of forgeLights) {
-      fl.intensity = 12.5 + Math.sin(t * 11.0) * 2.2 + Math.cos(t * 17.3) * 1.4;
+      fl.intensity = (12.5 + Math.sin(t * 11.0) * 2.2 + Math.cos(t * 17.3) * 1.4) * forgeBoost;
     }
     town.updateFountain(t);
+    questSys.updateProps(dt, t);
     nature.update(dt, t, currentWindSpeed, windFactor, playerRoot.position);
 
-    // 4. Proximity Interact & Zone Transition Banner
+    // 4. Proximity Interact (Dynamic NPCs + 3D Quest Props) & Zone Transition Banner
     activeTarget = null;
-    for (const item of INTERACTABLES) {
-      if (playerRoot.position.distanceTo(item.pos) <= item.radius) {
-        activeTarget = item;
-        break;
-      }
+    let bestD = Infinity;
+    for (const item of questSys.getActiveInteractables(klausTargetPos)) {
+      const d = playerRoot.position.distanceTo(item.pos);
+      if (d <= item.radius && d < bestD) { bestD = d; activeTarget = item; }
     }
     if (activeTarget && !dialogueOpen) {
       labelEl.textContent = activeTarget.label;
