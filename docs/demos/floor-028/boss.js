@@ -30,7 +30,7 @@ export const BOSS_DESIGN = Object.freeze({
   p2Window: 2.5,                                     // 灌雨結束：踩進濕地失衡約 2.5 秒
   charge: { tele: 1.2, count: 2, gap: 1.5, w: 4, base: 1767, per: 0.06, cap: 3213 }, // 裂陣突進
   spin: { tele: 1.3, r: 3.5, dmg: 2410 },            // 孤狼迴旋：設計檔甩尾 0.9 秒、半徑 7 m（從中心量，側面等於身體外 5.5 m）；試玩回饋 → 前搖 1.3 秒、身體邊緣外 3.5 m；30%
-  scentHunt: { tele: 1.0, dmg: 2571 },               // 嗅跡追獵：嗅地 1.0 秒；32%
+  scentHunt: { tele: 1.4, dmg: 1300, r: 2.5, lockAt: 0.5 }, // 嗅跡追獵：設計檔嗅地 1.0 秒、32%（2,571）；試玩回饋（沒預警的指定攻擊）→ 一開始就點名＋目標腳下紅圈 2.5 m（判定前 0.5 秒鎖定位置）、前搖 1.4 秒、約 16%（1,300）
   p3Window: 2.5,                                     // 突進撞牆失衡約 2.5 秒
   length: 9, shoulder: 4,                            // §1：體長約 9 m、肩高約 4 m
   expPool: 1620000, colPool: 216000, laExp: 0.15
@@ -1062,9 +1062,14 @@ export function createBossFight(scene, opts) {
     alliesEvade((x, z) => { const cd = capDist(x, z); if (cd.d > D.spin.r + 0.2) return null; const dx = x - cd.px, dz = z - cd.pz, d = Math.hypot(dx, dz) || 1; return [cd.px + dx / d * (D.spin.r + 2), cd.pz + dz / d * (D.spin.r + 2)]; });
   }
   function startScentHunt() {
+    const who = highestScent();
+    if (!who) return;
     B.cds.scentHunt = C.scentHuntCd;
-    startAct('scent', D.scentHunt.tele, { who: null });
-    sfx.growl(0.6);
+    startAct('scent', D.scentHunt.tele, { who, lx: who.x, lz: who.z, decal: decals.circle(who.x, HALL.y, who.z, D.scentHunt.r) });
+    sfx.growl(0.9);
+    call(`嗅跡追獵——鎖定${who.isPlayer ? '你' : who.name}（嗅跡最高）：離開紅圈或閃避！`, 'danger', 1.6);
+    // 被點名的隊友：鎖定前往外走
+    alliesEvade((x, z, a) => { if (a !== who) return null; const d = dist(a, king) || 1; return [x + (x - king.x) / d * 4.5, z + (z - king.z) / d * 4.5]; });
   }
   function actP3(A, dt) {
     if (['leap', 'pounce', 'maul', 'fstomp', 'circle', 'sweep'].includes(A.name)) return actP2(A, dt);
@@ -1112,11 +1117,15 @@ export function createBossFight(scene, opts) {
     } else if (A.name === 'scent') {
       if (A.phase === 'tele') {
         king.sniff = 1; pose.neck = 0.4;
-        const m = highestScent(); if (m) faceTo(m.x, m.z, dt, 3);
+        // 紅圈跟著被點名的人，判定前 lockAt 秒鎖在原地（之後走出去或閃避就躲得掉）
+        if (A.t < A.tele - D.scentHunt.lockAt && A.who && !A.who.down) { A.lx = A.who.x; A.lz = A.who.z; }
+        A.decal.mesh.position.set(A.lx, HALL.y + 0.05, A.lz);
+        A.decal.mat.uniforms.uProg.value = Math.min(1, A.t / A.tele);
+        faceTo(A.lx, A.lz, dt, 3);
         if (A.t >= A.tele) {
-          A.who = highestScent(); A.phase = 'dash'; A.t = 0;
-          if (A.who) { const d = dist(A.who, king); A.hx = (A.who.x - king.x) / d; A.hz = (A.who.z - king.z) / d; A.len = Math.max(0, d - 1.05 * C.scale - 1.2); king.heading = Math.atan2(A.hx, A.hz); }
-          call(`嗅跡追獵——鼻尖轉向${A.who?.isPlayer ? '你' : A.who?.name}（嗅跡最高）`, 'danger', 1.4);
+          A.phase = 'dash'; A.t = 0;
+          const d = Math.hypot(A.lx - king.x, A.lz - king.z) || 1;
+          A.hx = (A.lx - king.x) / d; A.hz = (A.lz - king.z) / d; A.len = Math.max(0, d - 1.12 * C.scale); king.heading = Math.atan2(A.hx, A.hz);
           sfx.snarl(0.5);
         }
       } else if (A.phase === 'dash') {
@@ -1125,7 +1134,8 @@ export function createBossFight(scene, opts) {
         if (A.len <= 0.01 || A.t > 1.2) {
           A.phase = 'bite'; A.t = 0;
           const h = headPt();
-          if (A.who && !A.who.down && Math.hypot(A.who.x - h.x, A.who.z - h.z) < 3.2) hit(A.who, D.scentHunt.dmg, '嗅跡追獵');
+          decals.free(A.decal);
+          for (const m of members()) if (!m.down && Math.hypot(m.x - A.lx, m.z - A.lz) < D.scentHunt.r) hit(m, D.scentHunt.dmg, '嗅跡追獵');
         }
       } else if (A.t > 0.5) B.act = null;
     }
