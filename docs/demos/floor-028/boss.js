@@ -38,7 +38,7 @@ export const BOSS_DESIGN = Object.freeze({
 // ---------------- 數值：本原型自選（設計檔沒寫；「數值來源」面板逐條列出） ----------------
 export const BOSS_CHOSEN = Object.freeze({
   party: 6,                                  // 你＋5 名隊友
-  hp: 90000,                                 // 試玩回饋：3 條血、每條 30,000（依人數比例原為 80,000；曾試 45,000，太快）
+  hp: 60000,                                 // 試玩回饋：3 條血、每條 20,000（依人數比例原為 80,000；曾試 45,000、90,000）
   scale: 4.1,                                // 狼模型放大 4.1 倍 ≈ 肩高 4 m、含尾體長 9 m
   armorMult: 0.6, windowMult: 1.5, p3Mult: 1.0, p3WindowMult: 1.8, // 鏈甲減傷／Switch 窗口暴露部位加傷／第三階段防禦歸零、頸側斬擊加成
   summonEveryS: 30, firstSummonS: 10, p1Wave: 3,          // 第一階段：朔牙在場上跑，每 30 秒召集嚎叫一次、放一欄 3 隻小狼（只穿插，不是主菜）
