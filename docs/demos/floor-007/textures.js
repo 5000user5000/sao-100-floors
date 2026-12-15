@@ -28,13 +28,14 @@ export function makeTextures(THREE) {
   }, 2);
 
   const sand = canvasTexture(THREE, 256, (g, s) => {
-    g.fillStyle = '#dec698'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#efe7d3'; // 冷白海濱沙（去沙漠黃）
+    g.fillRect(0, 0, s, s);
     const r = rng(7002);
     for (let i = 0; i < 7000; i++) {
-      g.fillStyle = r() > .5 ? 'rgba(190,155,100,.35)' : 'rgba(245,225,180,.4)';
+      g.fillStyle = r() > .5 ? 'rgba(196,180,150,.30)' : 'rgba(252,248,238,.42)';
       g.fillRect(r() * s, r() * s, 1.4, 1.4);
     }
-    g.strokeStyle = 'rgba(175,140,90,.28)'; g.lineWidth = 2;
+    g.strokeStyle = 'rgba(176,164,140,.24)'; g.lineWidth = 2;
     for (let y = 8; y < s; y += 18) {
       g.beginPath();
       for (let x = 0; x <= s; x += 8) g.lineTo(x, y + Math.sin(x * .09 + y) * 3);

@@ -13,6 +13,24 @@ export function createGeometryBaker(THREE) {
   };
   return {
     get count() { return chunks.length; },
+    // 連續曲面 panel（借 041 panel 工法）：四角共用同一曲面函式取樣，接縫連續。
+    addPanel(a, b, c, d, { color = 0xffffff, shade = 1, groundY = 0, aoStrength = .3 } = {}) {
+      const base = new THREE.Color(color);
+      const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a)).normalize();
+      const verts = [a, b, c, a, c, d];
+      const positions = new Float32Array(18), normals = new Float32Array(18);
+      const uvs = new Float32Array(12), colors = new Float32Array(18);
+      verts.forEach((v, i) => {
+        positions.set([v.x, v.y, v.z], i * 3);
+        normals.set([n.x, n.y, n.z], i * 3);
+        const groundAO = (1 - aoStrength) + aoStrength * smoothstep(groundY, groundY + 1.4, v.y);
+        const ao = groundAO * shade;
+        colors.set([base.r * ao, base.g * ao, base.b * ao], i * 3);
+      });
+      chunks.push({ positions, normals, uvs, colors });
+      triangles += 2;
+      return this;
+    },
     get triangles() { return triangles; },
     add(geometry, { matrix = null, color = 0xffffff, groundY = 0, aoStrength = .38 } = {}) {
       const geo = geometry.index ? geometry.toNonIndexed() : geometry;
