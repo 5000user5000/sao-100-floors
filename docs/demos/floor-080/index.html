@@ -197,7 +197,22 @@ const TD_LIGHT = {
   uTdHall:      { value: Array.from({ length: 22 }, () => new THREE.Vector4(0, 0, 0, 0)) },
   uTdHallR:     { value: new THREE.Vector3(12.0, 4.0, 14.0) },
   uTdHallOn:    { value: 0.0 },
+  uTdHallAmb:   { value: 0.14 },
+  uTdSkylightTint: { value: new THREE.Vector3(0.88, 1.00, 1.30) },
 };
+// TD-4l-2-fix：大廳玻璃（天窗／東窗）專用 uniform；天空色隨日夜切換
+const TD_GLASS = {
+  uGlassZen: { value: new THREE.Vector3(0.04, 0.07, 0.13) },
+  uGlassHor: { value: new THREE.Vector3(0.36, 0.41, 0.48) },
+  uTdFrostTint: { value: new THREE.Vector3(0.62, 0.74, 1.00) },
+  uTdFrostMix: { value: 0.3 },
+  uGlassSkyBoost: { value: 12.0 },
+};
+window.__tdTune = { TD_GLASS, TD_LIGHT };
+function tdSetGlassSky(isDay) {
+  if (isDay) { TD_GLASS.uGlassZen.value.set(0.04, 0.07, 0.13); TD_GLASS.uGlassHor.value.set(0.36, 0.41, 0.48); TD_GLASS.uGlassSkyBoost.value = 12.0; }
+  else { TD_GLASS.uGlassZen.value.set(0.005, 0.009, 0.022); TD_GLASS.uGlassHor.value.set(0.025, 0.045, 0.09); TD_GLASS.uGlassSkyBoost.value = 60.0; }
+}
 function tdAttachLight(mat) {
   if (!mat || mat.userData.tdLight) return;
   mat.userData.tdLight = true;
@@ -276,8 +291,32 @@ uniform vec3 uTdPlazaLamps[4];
 uniform vec4 uTdHall[22];
 uniform vec3 uTdHallR;
 uniform float uTdHallOn;
+uniform float uTdHallAmb;
+uniform vec3 uTdSkylightTint;
 float tdSunVisOut = 1.0;
 float tdAmbVisOut = 1.0;
+float tdOpenOut = 0.0;
+bool tdInHallAABB(vec3 p) {
+  return uTdHallOn > 0.5 && p.x > 23.7 && p.x < 56.3 && p.z > 818.7 && p.z < 861.3 && p.y < 15.0;
+}
+vec3 tdHallIrr(vec3 wp, vec3 n) {
+  vec3 hLamp = vec3(0.0);
+  vec3 hEmb = vec3(0.0);
+  for (int i = 0; i < 22; i++) {
+    vec4 h = uTdHall[i];
+    if (h.w <= 0.0) continue;
+    vec3 L = h.xyz - wp;
+    float d2 = dot(L, L);
+    float rr = (i == 10) ? uTdHallR.z : ((i < 10) ? uTdHallR.x : uTdHallR.y);
+    if (d2 > rr * rr) continue;
+    float d = sqrt(d2);
+    float win = pow(clamp(1.0 - pow(d / rr, 4.0), 0.0, 1.0), 2.0);
+    float ndl = max(dot(n, L / max(d, 0.001)), 0.0) * 0.8 + 0.2;
+    float e = h.w * win / (1.0 + d2) * ndl;
+    if (i < 8) hLamp += e; else hEmb += e;
+  }
+  return hLamp * uTdLampCol + hEmb * uTdEmberCol * uTdEmberFlicker;
+}
 float tdF81SunVis(vec3 wp, vec3 L) {
   if (uTdF81On < 0.5 || wp.y > 245.5 || L.y < 0.01) return 1.0;
   float t = (246.0 - wp.y) / L.y;
@@ -296,7 +335,8 @@ float tdAmbVis(vec3 wp, vec3 nW) {
   float c = 0.40 * tdRoofCover(p, y)
           + 0.15 * (tdRoofCover(p + vec2( 4.0, 0.0), y) + tdRoofCover(p + vec2(-4.0, 0.0), y)
                   + tdRoofCover(p + vec2( 0.0, 4.0), y) + tdRoofCover(p + vec2( 0.0,-4.0), y));
-  return mix(1.0, uTdIndoorAmb, c);
+  tdOpenOut = 1.0 - c;
+  return mix(1.0, tdInHallAABB(wp) ? uTdHallAmb : uTdIndoorAmb, c);
 }
 `;
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin
@@ -330,8 +370,14 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
 THREE.ShaderChunk.lights_fragment_end = `
 {
   irradiance *= tdAmbVisOut;
+  vec3 tdSkyTint = vec3(1.0);
+  {
+    vec3 tdHwp = cameraPosition + transpose(mat3(viewMatrix)) * geometryPosition;
+    if (tdInHallAABB(tdHwp)) tdSkyTint = mix(vec3(1.0), uTdSkylightTint, tdOpenOut);
+  }
+  irradiance *= tdSkyTint;
   #if defined( RE_IndirectSpecular )
-    iblIrradiance *= tdAmbVisOut;
+    iblIrradiance *= tdAmbVisOut * tdSkyTint;
     radiance *= mix(tdAmbVisOut, 1.0, 0.15);
   #endif
 }
@@ -342,16 +388,20 @@ THREE.ShaderChunk.lights_fragment_end = `
   vec3 tdEmWp = cameraPosition + tdEmV2W * geometryPosition;
   vec3 tdEmN = normalize(tdEmV2W * normal);
   vec3 emb = vec3(0.0);
+  bool tdInHallE = tdInHallAABB(tdEmWp);
   for (int i = 0; i < 16; i++) {
     vec4 e = uTdEmbers[i];
-    if (e.w <= 0.0) continue;
+    float ew = e.w;
+    if (ew < 0.0) { if (tdInHallE) continue; ew = -ew; }
+    if (ew <= 0.0) continue;
     vec3 L = e.xyz - tdEmWp;
     float d2 = dot(L, L);
     if (d2 > 196.0) continue;
     float d = sqrt(d2);
     float win = pow(clamp(1.0 - pow(d / 14.0, 4.0), 0.0, 1.0), 2.0);
     float ndl = max(dot(tdEmN, L / d), 0.0) * 0.8 + 0.2;
-    emb += e.w * win / (1.0 + d2) * ndl;
+    if (e.w < 0.0) ndl = max(tdEmN.y, 0.0) * 0.85 + 0.12; // 窗光斑：主要落在地面，牆面幾乎不吃
+    emb += ew * win / (1.0 + d2) * ndl;
   }
   reflectedLight.directDiffuse += emb * uTdEmberCol * diffuseColor.rgb * uTdEmberFlicker;
   // TD-4m：路燈光池（規則網格解析光，不佔 uTdEmbers）
@@ -413,23 +463,8 @@ THREE.ShaderChunk.lights_fragment_end = `
     reflectedLight.directDiffuse += lampAcc * uTdLampCol * diffuseColor.rgb;
   }
   // TD-4l-2：餘燼亭室內解析光（0..7 掛燈、8..9 火盆、10 副爐、11..20 提燈；只在室內 AABB 內計算，白天也開）
-  if (uTdHallOn > 0.5 && tdEmWp.x > 23.7 && tdEmWp.x < 56.3 && tdEmWp.z > 818.7 && tdEmWp.z < 861.3 && tdEmWp.y < 15.0) {
-    vec3 hLamp = vec3(0.0);
-    vec3 hEmb = vec3(0.0);
-    for (int i = 0; i < 22; i++) {
-      vec4 h = uTdHall[i];
-      if (h.w <= 0.0) continue;
-      vec3 L = h.xyz - tdEmWp;
-      float d2 = dot(L, L);
-      float rr = (i == 10) ? uTdHallR.z : ((i < 10) ? uTdHallR.x : uTdHallR.y);
-      if (d2 > rr * rr) continue;
-      float d = sqrt(d2);
-      float win = pow(clamp(1.0 - pow(d / rr, 4.0), 0.0, 1.0), 2.0);
-      float ndl = max(dot(tdEmN, L / max(d, 0.001)), 0.0) * 0.8 + 0.2;
-      float e = h.w * win / (1.0 + d2) * ndl;
-      if (i < 8) hLamp += e; else hEmb += e;
-    }
-    reflectedLight.directDiffuse += (hLamp * uTdLampCol + hEmb * uTdEmberCol * uTdEmberFlicker) * diffuseColor.rgb;
+  if (tdInHallAABB(tdEmWp)) {
+    reflectedLight.directDiffuse += tdHallIrr(tdEmWp, tdEmN) * diffuseColor.rgb;
   }
 }
 `;
@@ -1725,6 +1760,10 @@ window.__td = {
       camera.fov = 60; camera.updateProjectionMatrix();
       if (typeof setDayNight === "function") setDayNight(true, true);
       if (typeof applySunElevation === "function") applySunElevation(14);
+    } else if (name === "E1u") {
+      lookAtMap(40.0, -840.0, 12.7, 40.01, -840.0, -1.553);
+      camera.fov = 110; camera.updateProjectionMatrix();
+      if (typeof setDayNight === "function") setDayNight(false, true);
     } else if (name === "E2") {
       lookAtMap(53.0, -833.85, 0.4, 1028.5, -41.9, 0.0, 7.4);
       camera.fov = 50; camera.updateProjectionMatrix();
@@ -1741,7 +1780,7 @@ window.__td = {
       if (typeof setDayNight === "function") setDayNight(true, true);
       if (typeof applySunElevation === "function") applySunElevation(14);
     }
-    _tdHoverLock = (name === "A06");
+    _tdHoverLock = (name === "A06" || name === "E1u");
     if (window.__td?.updatePropLod) window.__td.updatePropLod(true);
     return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch, fov: camera.fov };
   },
@@ -2893,7 +2932,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
           if (r >= 1.0) discard;
           float core = exp(-r * r * 7.5);
           float glow = pow(1.0 - r, 2.0) * 0.90;
-          vec3 col = vec3(1.0, 0.34, 0.04) * (core * 4.5 + glow * 1.4);
+          vec3 col = vec3(1.0, 0.15, 0.008) * (core * 3.0 + glow * 1.4);
           gl_FragColor = vec4(col, clamp(core + glow, 0.0, 1.0));
         }
       `,
@@ -3986,9 +4025,7 @@ function buildEmberHall() {
   skyGeo.setAttribute("position", new THREE.Float32BufferAttribute(skyPos, 3));
   skyGeo.setIndex(skyIdx);
   skyGeo.computeVertexNormals();
-  const skyMat = new THREE.MeshStandardMaterial({
-    color: 0xc9d4dc, roughness: 0.55, metalness: 0.1, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide,
-  });
+  const skyMat = makeHallGlassMat({ pane: 0, hor: 0, inward: [0, -1, 0], alpha: 0.55, gain: 0.24, outGain: 1.0 });
   const skyMesh = new THREE.Mesh(skyGeo, skyMat);
   skyMesh.userData.tdSkipRoofBake = true;
   hallShellGroup.add(skyMesh);
@@ -4053,22 +4090,7 @@ function buildEmberHall() {
 
   const winGlassGeo = mergeGeometries(winGlassGeoms, false);
   winGlassGeoms.forEach((g) => g.dispose());
-  const winGlassMat = new THREE.MeshStandardMaterial({
-    color: 0xd4e2ee, roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide,
-  });
-  winGlassMat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <dithering_fragment>",
-      `#ifdef USE_UV
-        vec2 paneUv = fract(vec2(vUv.x * 6.0, vUv.y * 11.0));
-        float edgeD = min(min(paneUv.x, 1.0 - paneUv.x), min(paneUv.y, 1.0 - paneUv.y));
-        float frost = smoothstep(0.35, 0.0, edgeD);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.86, 0.91, 0.96), frost * 0.55);
-        gl_FragColor.a = clamp(gl_FragColor.a + frost * 0.35, 0.14, 0.65);
-      #endif
-      #include <dithering_fragment>`
-    );
-  };
+  const winGlassMat = makeHallGlassMat({ pane: 1, hor: 1, inward: [-1, 0, 0], alpha: 0.2, frostA: 0.7, gain: 0.11, outGain: 2.4 });
   const winGlassMesh = new THREE.Mesh(winGlassGeo, winGlassMat);
   winGlassMesh.userData.tdSkipRoofBake = true;
   hallShellGroup.add(winGlassMesh);
@@ -4184,6 +4206,63 @@ function buildEmberHall() {
 }
 
 
+// TD-4l-2-fix：大廳玻璃。從室內看＝透射另一側（天空）的冷光；從室外看＝透射室內的暖光（tdHallIrr）。
+function makeHallGlassMat(o) {
+  const uniforms = Object.assign({}, TD_LIGHT, TD_GLASS, {
+    uGlassGain: { value: o.gain }, uGlassOutGain: { value: o.outGain }, uGlassAlpha: { value: o.alpha },
+    uUseHor: { value: o.hor }, uPane: { value: o.pane }, uGlassFrostA: { value: o.frostA ?? 0.35 }, uInward: { value: new THREE.Vector3(...o.inward) },
+  });
+  const m = new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec3 vWp;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vWp = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+        #include <logdepthbuf_vertex>
+      }
+    `,
+    fragmentShader: /* glsl */`
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      uniform vec3 uGlassZen, uGlassHor, uTdFrostTint, uInward;
+      uniform float uGlassSkyBoost;
+      uniform float uGlassFrostA;
+      uniform float uTdFrostMix, uGlassGain, uGlassOutGain, uGlassAlpha, uUseHor, uPane;
+      varying vec3 vWp;
+      varying vec2 vUv;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float frost = 0.0;
+        if (uPane > 0.5) {
+          vec2 pu = fract(vec2(vUv.x * 6.0, vUv.y * 11.0));
+          float e = min(min(pu.x, 1.0 - pu.x), min(pu.y, 1.0 - pu.y));
+          frost = smoothstep(0.35, 0.0, e);
+        }
+        vec3 col; float a;
+        if (tdInHallAABB(cameraPosition)) {
+          vec3 sky = mix(uGlassZen, uGlassHor, uUseHor);
+          float fm = clamp(uTdFrostMix + 0.2 * frost, 0.0, 1.0);
+          col = 0.55 * mix(sky * uGlassSkyBoost, uTdFrostTint, fm) * uGlassGain * (1.0 + 0.3 * frost);
+          a = clamp(uGlassAlpha + frost * uGlassFrostA, 0.14, 0.92);
+        } else {
+          col = tdHallIrr(vWp, uInward) * 0.8 * uGlassOutGain;
+          a = 0.85;
+        }
+        gl_FragColor = vec4(col, a);
+      }
+    `,
+  });
+  m.userData.tdSkipRoofBake = true;
+  (window.__td.glassMats || (window.__td.glassMats = [])).push(m);
+  return m;
+}
+
 // TD-4l-2：餘燼亭室內照明燈具（8 掛燈、2 懸吊火盆、副爐爐門、10 提燈）與解析光槽位
 function buildHallLighting() {
   const hallArr = TD_LIGHT.uTdHall.value;
@@ -4204,16 +4283,74 @@ function buildHallLighting() {
   const shadeMat = new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.7, metalness: 0.7, side: THREE.DoubleSide });
   tdAttachLight(shadeMat);
   const shadeInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.30, 0.30, 14, 1, true), shadeMat, 8);
-  const bulbInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.70, 0.42).multiplyScalar(5.0) }), 8);
+  const bulbInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.62, 0.30).multiplyScalar(2.0) }), 8);
   let li = 0;
   for (const my of lampYs) for (const x of lampXs) {
     m4.makeTranslation(x, 6.0 + 0.55 - 0.15, -my); shadeInst.setMatrixAt(li, m4);
     m4.makeTranslation(x, 6.0 + 0.15, -my); bulbInst.setMatrixAt(li, m4);
     addChain(new THREE.Vector3(x, 6.55, -my), new THREE.Vector3(x, chordY(x) - 0.05, -my));
-    slot(li, x, 6.08, my, 45.0);
+    slot(li, x, 6.08, my, 58.0);
     li++;
   }
   hallShellGroup.add(shadeInst, bulbInst);
+  // 掛燈光暈：8 片 billboard（直徑 0.9 m，以公尺計），AdditiveBlending
+  const lampHaloMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+    uniforms: { uTdLampCol: TD_LIGHT.uTdLampCol },
+    vertexShader: /* glsl */`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 cv = viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        cv.z += 0.3;
+        cv.xy += position.xy * 0.45;
+        gl_Position = projectionMatrix * cv;
+        #include <logdepthbuf_vertex>
+      }
+    `,
+    fragmentShader: /* glsl */`
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      varying vec2 vUv;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float r = length(vUv - 0.5) * 2.0;
+        if (r >= 1.0) discard;
+        float k = exp(-r * r * 6.0);
+        gl_FragColor = vec4(vec3(1.0, 0.62, 0.30) * 0.9 * k, k);
+      }
+    `,
+  });
+  const lampHalo = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), lampHaloMat, 8);
+  lampHalo.renderOrder = 11;
+  lampHalo.userData.tdSkipRoofBake = true;
+  lampHalo.frustumCulled = false;
+  { let hi = 0; for (const my of lampYs) for (const x of lampXs) { m4.makeTranslation(x, 6.4, -my); lampHalo.setMatrixAt(hi++, m4); } }
+  lampHalo.instanceMatrix.needsUpdate = true;
+  hallShellGroup.add(lampHalo);
+  const lampPts = [];
+  for (const my of lampYs) for (const x of lampXs) lampPts.push(new THREE.Vector3(x, 6.4, -my));
+  const occluders = () => { const arr = []; hallShellGroup.traverse((o) => { if ((o.isMesh) && o !== shadeInst && o !== bulbInst && o !== lampHalo && !(o.material && o.material.isShaderMaterial)) arr.push(o); }); return arr; };
+  window.__td.hallLampVis = (shotName) => {
+    const shots = {
+      E1: { eye: [40.0, EYE_H, 857.0], yaw: 0.0, pitch: Math.atan2(4.5 - EYE_H, 36.5), fov: 60 },
+      E1u: { eye: [40.0, 12.7 + EYE_H, 840.0], yaw: -Math.PI / 2, pitch: -1.553, fov: 110 },
+    };
+    const sh = shots[shotName]; if (!sh) return null;
+    const cam = new THREE.PerspectiveCamera(sh.fov, 16 / 9, 0.1, 2000);
+    cam.position.set(...sh.eye); cam.rotation.order = 'YXZ'; cam.rotation.set(sh.pitch, sh.yaw, 0); cam.updateMatrixWorld(true); cam.updateProjectionMatrix();
+    const rc = new THREE.Raycaster(); const objs = occluders(); const vis = [];
+    lampPts.forEach((p, i) => {
+      const ndc = p.clone().project(cam);
+      if (Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1 || ndc.z > 1) return;
+      const dir = p.clone().sub(cam.position); const dist = dir.length(); dir.normalize();
+      rc.set(cam.position, dir); rc.far = dist - 0.3;
+      if (rc.intersectObjects(objs, false).length === 0) vis.push(i);
+    });
+    return vis;
+  };
 
   // 懸吊火盆 ×2
   const bowlInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.30, 0.40, 14), ironMat, 2);
@@ -4226,7 +4363,7 @@ function buildHallLighting() {
       const a = Math.PI / 2 + k * Math.PI * 2 / 3;
       addChain(new THREE.Vector3(x + 0.42 * Math.cos(a), 6.0, -my + 0.42 * Math.sin(a)), new THREE.Vector3(x, apexY, -my));
     }
-    slot(8 + i, x, 6.3, my, 90.0);
+    slot(8 + i, x, 6.3, my, 117.0);
   });
   hallShellGroup.add(bowlInst, coalInst);
 
@@ -4252,7 +4389,7 @@ function buildHallLighting() {
     m4.makeTranslation(l.x, l.h + 0.15, -l.y); lanBody.setMatrixAt(i, m4); lanGlow.setMatrixAt(i, m4);
     if (l.wall) addChain(new THREE.Vector3(l.wall, l.h + 0.32, -l.y), new THREE.Vector3(l.x, l.h + 0.32, -l.y));
     if (l.post) addChain(new THREE.Vector3(l.x, 0.405, -l.y), new THREE.Vector3(l.x, l.h, -l.y));
-    slot(11 + i, l.x, l.h + 0.2, l.y, 6.0);
+    slot(11 + i, l.x, l.h + 0.2, l.y, 8.0);
   });
   hallShellGroup.add(lanBody, lanGlow);
 
@@ -5836,8 +5973,8 @@ function buildEmberPoolSources() {
     tdEmberSources.push({ x: bz.x, y: (Number(bz.z) || 6.0) + 1.4, z: -bz.y, w: 60.0 });
   }
   // TD-4l-2：餘燼亭東窗與南正門溢光（只在夜間）
-  for (const my of [-849.0, -840.0, -831.0]) tdEmberSources.push({ x: 58.2, y: 3.5, z: -my, w: 25.0, night: true });
-  tdEmberSources.push({ x: 40.0, y: 2.5, z: 863.5, w: 30.0, night: true });
+  for (const my of [-849.0, -840.0, -831.0]) tdEmberSources.push({ x: 60.5, y: 1.2, z: -my, w: 40.0, night: true, outsideOnly: true });
+  tdEmberSources.push({ x: 40.0, y: 1.2, z: 865.0, w: 40.0, night: true, outsideOnly: true });
   // 在破雲外甲板放置兩座可見炭盆幾何（A06，地板 y = 68.0 m）
   const deckBrazierBowls = window.__td._deckBrazierBowls || (window.__td._deckBrazierBowls = []);
   deckBrazierBowls.length = 0;
@@ -5871,7 +6008,7 @@ function updateEmberPools(w) {
   for (let i = 0; i < 16; i++) {
     if (i < sorted.length) {
       const p = sorted[i].s;
-      arr[i].set(p.x, p.y, p.z, (p.night && isDayMode) ? 0.0 : p.w);
+      arr[i].set(p.x, p.y, p.z, (p.night && isDayMode) ? 0.0 : (p.outsideOnly ? -p.w : p.w));
     } else {
       arr[i].set(0, 0, 0, 0);
     }
@@ -7327,6 +7464,7 @@ function setDayNight(isDay, instant = false) {
   if (isDay) applySunElevation(sunElevationDeg);
   if (moodUniforms.uSat) moodUniforms.uSat.value = isDay ? 0.78 : 0.85;
   skyUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
+  tdSetGlassSky(isDay);
   cloudUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   if (instant) {
     TD_LIGHT.uTdLampW.value = isDay ? 0.0 : 70.0;
