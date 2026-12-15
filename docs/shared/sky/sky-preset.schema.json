@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://waterdolphinkiller.github.io/sao-100-floors/shared/sky/sky-preset.schema.json",
   "title": "Aincrad Shared Sky — Floor Preset",
-  "description": "Per-floor overrides for the shared sky (docs/shared/sky). Every field is optional except floor. Time, sun, moon, stars and meteors are the tower's and cannot be moved here; a preset only changes how this floor's projection shows them, and where its overhead is projection or physical structure. Everything that styles the projection (time, atmosphere, fog.color, fog.horizonHaze, clouds, weather particles, stars, sun, moon, specials, dome.edgeFeatherM, dome.seams, dome.lightingFrom) acts only where a 'projection' area exists. With no projection area (only 'blocked' areas, or []) those fields have no effect: the open sky is the tower's and a floor cannot restyle it. What still applies then: dome.areas and dome.heightM (where the floor's own structure is), fog.density, weather.type/intensity (floor fog density only, no rain or snow particles) and edge; the floor is lit by the real sun.",
+  "description": "Per-floor overrides for the shared sky (docs/shared/sky). Every field is optional except floor. Time, sun, moon, stars and meteors are the tower's and cannot be moved here; a preset only changes how this floor's projection shows them, and where its overhead is projection or physical structure. Everything that styles the projection (time, atmosphere, fog.color, fog.horizonHaze, clouds, weather particles, stars except stars.twinkle, sun, moon, specials, dome.edgeFeatherM, dome.seams, dome.lightingFrom) acts only where a 'projection' area exists. With no projection area (only 'blocked' areas, or []) those fields have no effect: the open sky is the tower's and a floor cannot restyle it. What still applies then: dome.areas and dome.heightM (where the floor's own structure is), fog.density, weather.type/intensity (floor fog density only, no rain or snow particles), stars.twinkle and edge; the floor is lit by the real sun.",
   "type": "object",
   "required": [
     "floor"
@@ -332,9 +332,15 @@
           "type": "number",
           "minimum": 0,
           "maximum": 4
+        },
+        "twinkle": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "Scintillation (twinkling) of the OPEN SKY's stars: 1 = realistic (default), 0 = off. Unlike the other stars fields it works with or without a projection area. The projection itself never twinkles (no air between it and the eye)."
         }
       },
-      "description": "Projection only: no effect without a 'projection' area. Brightness of the projection's stars and Milky Way. Star positions are the tower's and cannot change here. Constellation lines and names are NOT part of the sky and are never shown by default; each floor decides when to show them (e.g. a star chart or a story scene) through AincradSky.setConstellations() / showConstellations()."
+      "description": "brightness/milkyWay are projection only (no effect without a 'projection' area): brightness of the projection's stars and Milky Way. twinkle acts on the open sky. Star positions are the tower's and cannot change here. Constellation lines and names are NOT part of the sky and are never shown by default; each floor decides when to show them (e.g. a star chart or a story scene) through AincradSky.setConstellations() / showConstellations()."
     },
     "sun": {
       "type": "object",

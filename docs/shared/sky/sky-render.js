@@ -44,10 +44,11 @@ const LIGHT_JUMP_MS = 5 * 60000;   // a tower-clock jump bigger than this recomp
 export const SKY_QUALITY = {
   // steps/lightSteps run only in the small sky-view LUT, so they are cheap on every tier
   // envSize/envEvery: the sky's image-based light (cube face px, refresh seconds); 0 = off
-  high: { steps: 20, lightSteps: 8, lut: [256, 128], octaves: 5, auroraSteps: 24, starMag: 99, weather: 9000, pixelRatioCap: 2, post: true, envSize: 128, envEvery: 1 },
-  medium: { steps: 16, lightSteps: 6, lut: [256, 128], octaves: 4, auroraSteps: 16, starMag: 99, weather: 5000, pixelRatioCap: 1.5, post: true, envSize: 64, envEvery: 2 },
-  low: { steps: 12, lightSteps: 5, lut: [192, 96], octaves: 3, auroraSteps: 10, starMag: 5.8, weather: 2500, pixelRatioCap: 1, post: false, envSize: 32, envEvery: 4 },
-  mobile: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 8, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0 }
+  // twinkle: star scintillation, 2 = full (4 noise bands, colour), 1 = simple (2 bands, white), 0 = off
+  high: { steps: 20, lightSteps: 8, lut: [256, 128], octaves: 5, auroraSteps: 24, starMag: 99, weather: 9000, pixelRatioCap: 2, post: true, envSize: 128, envEvery: 1, twinkle: 2 },
+  medium: { steps: 16, lightSteps: 6, lut: [256, 128], octaves: 4, auroraSteps: 16, starMag: 99, weather: 5000, pixelRatioCap: 1.5, post: true, envSize: 64, envEvery: 2, twinkle: 2 },
+  low: { steps: 12, lightSteps: 5, lut: [192, 96], octaves: 3, auroraSteps: 10, starMag: 5.8, weather: 2500, pixelRatioCap: 1, post: false, envSize: 32, envEvery: 4, twinkle: 1 },
+  mobile: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 8, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0, twinkle: 1 }
 };
 
 /** Pick a quality tier from the device. Floors may override. */
@@ -522,13 +523,43 @@ void main() {
 
 // stars: drawn twice — the projection's (weight w) and the open sky's (weight 1 − w).
 // Unless a floor locks its hour, both land on the same pixels and add up: no seam.
+//
+// Scintillation (twinkling) of the open sky's stars — the atmosphere's turbulence, so the
+// projection (the floor above's underside, no air in the way) never twinkles:
+//   - strength: for small apertures like the eye the scintillation index grows as σ_I² ∝ X³
+//     (X = airmass; Reiger 1963, AJ 68, 395, confirmed by Young 1967, AJ 72, 747, whose
+//     approximation also gives the exp(−h / 8000 m) drop with the observer's altitude). So the
+//     zenith barely twinkles and the horizon a lot; past σ_I ≈ 1 it saturates (strong scintillation).
+//   - statistics: intensity is log-normal (Dravins, Lindegren, Mezey & Young 1997, PASP 109, 173):
+//     I = exp(σ_ln·n − σ_ln²/2), σ_ln² = ln(1 + σ_I²), n ≈ unit Gaussian.
+//   - waveform: n is noise in several bands (~4–27 Hz, the flicker the eye follows), a different
+//     phase for every star — not a sine.
+//   - colour: atmospheric dispersion pulls the red and blue paths apart near the horizon and their
+//     flicker decorrelates (Dravins et al. 1997, PASP 109, 725), so low bright stars flash colours.
+//   - every visible star twinkles; faint ones near the threshold come and go.
+// TWINKLE_MODE (quality tier): 2 = full (4 bands, colour), 1 = simple (2 bands, white), 0 = off.
+// uTwinkle = preset stars.twinkle (1 = real, 0 = off). Airmass: Kasten & Young 1989.
 const STAR_VERT = /* glsl */ `
 attribute vec3 aCol;
 attribute vec2 aInfo;   // x: magnitude
-attribute vec2 aTw;     // x: ω, y: φ
+attribute vec2 aTw;     // per-star seeds
 uniform float uMode;    // 0 = projection, 1 = open sky
 uniform float uPxScale;
+uniform float uTwinkle;
 varying vec3 vCol;
+float twNoise(float t, float seed) {   // 1D value noise in [-1, 1]
+  float i = floor(t), f = fract(t);
+  float u = f * f * (3.0 - 2.0 * f);
+  return mix(hash12(vec2(i, seed)), hash12(vec2(i + 1.0, seed)), u) * 2.0 - 1.0;
+}
+// unit-variance band-limited noise (value noise of uniform [-1,1] has σ ≈ 0.498)
+float twBands(float t, float seed) {
+#if TWINKLE_MODE >= 2
+  return (twNoise(t * 3.7, seed) + 0.8 * twNoise(t * 7.9, seed + 17.0) + 0.55 * twNoise(t * 15.3, seed + 31.0) + 0.35 * twNoise(t * 27.1, seed + 47.0)) / (0.498 * 1.437);
+#else
+  return (twNoise(t * 4.3, seed) + 0.8 * twNoise(t * 11.0, seed + 17.0)) / (0.498 * 1.281);
+#endif
+}
 void main() {
   mat3 cel = uMode < 0.5 ? uCelDome : uCelReal;
   vec3 dir = normalize(cel * position);
@@ -542,15 +573,33 @@ void main() {
   float el = max(dir.y, 0.03);
   m += min(1.5, 0.25 * (1.0 / el - 1.0));                   // atmospheric extinction
   float L = 0.05 * pow(10.0, -0.3 * (m - 6.5));
-  float tw = 0.0;                                            // only bright stars low in the sky
-  if (aInfo.x < 3.0 && dir.y < 0.643) {
-    float a = 0.18 * (1.0 - dir.y / 0.643);
-    tw = a * (0.6 * sin(aTw.x * uTime + aTw.y) + 0.4 * sin(1.7 * aTw.x * uTime + 2.3 * aTw.y));
+  vec3 tw = vec3(1.0);
+#if TWINKLE_MODE > 0
+  if (uMode > 0.5 && uTwinkle > 0.0) {
+    float hDeg = degrees(asin(clamp(dir.y, 0.0, 1.0)));
+    float X = 1.0 / (max(dir.y, 0.0) + 0.50572 * pow(hDeg + 6.07995, -1.6364));   // airmass
+    float sI = min(0.07 * pow(X, 1.5) * exp(-uAlt / 8000.0), 1.0) * uTwinkle;    // σ_I: 0.07 at the zenith, sea level
+    float sL = sqrt(log(1.0 + sI * sI));
+    float seed = aTw.y * 13.17 + aTw.x * 3.1;
+    float t = uTime + aTw.y;
+    float n = twBands(t, seed);
+#if TWINKLE_MODE >= 2
+    // colour: channels share n at the zenith and drift apart toward the horizon
+    float rho = exp(-pow(max(X - 1.0, 0.0) / 2.6, 1.2));
+    float k = sqrt(max(0.0, 1.0 - rho * rho));
+    vec3 nc = rho * vec3(n) + k * vec3(twBands(t, seed + 101.0), twBands(t, seed + 211.0), twBands(t, seed + 307.0));
+    tw = exp(sL * nc - 0.5 * sL * sL);
+#else
+    tw = vec3(exp(sL * n - 0.5 * sL * sL));
+#endif
   }
-  L *= (1.0 + tw) * vis;
+#endif
+  L *= vis;
+  vec3 Lc = L * tw;
+  float Ly = dot(Lc, vec3(0.2126, 0.7152, 0.0722));
   // keep colour in bright stars: cap the core, spend the rest on a wider glow
-  vCol = aCol * min(L, 1.3);
-  float size = clamp(1.6 + 0.55 * (4.5 - aInfo.x), 1.6, 5.2) * (1.0 + 0.45 * max(0.0, log2(max(L, 1.0)))) * uPxScale;
+  vCol = aCol * min(Lc, vec3(1.3));
+  float size = clamp(1.6 + 0.55 * (4.5 - aInfo.x), 1.6, 5.2) * (1.0 + 0.45 * max(0.0, log2(max(Ly, 1.0)))) * uPxScale;
   vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * dir * 100.0, 1.0);
   p.z = p.w * 0.99999;
   bool on = vis > 0.0005;
@@ -799,7 +848,7 @@ export class AincradSky {
       uTint: V(), uGradZen: V(), uGradHor: V(), uFogDome: V(), uFogReal: V(),
       uCloudCov: F(0.3), uCloudDen: F(0.8), uCloudAlt: F(1800),
       uCloudOff: { value: new THREE.Vector2() }, uDeckOff: { value: new THREE.Vector2() }, uCloudColor: V(),
-      uStarBright: F(1), uMilky: F(1),
+      uStarBright: F(1), uMilky: F(1), uTwinkle: F(1),
       uSunTint: V(), uMoonTint: V(), uSunScale: F(1), uSunInt: F(1), uMoonScale: F(1), uMoonGlow: F(1),
       uAurora: F(0), uAuroraSpeed: F(1), uAuroraA: V(), uAuroraB: V(),
       uGalPole: V(), uGalE1: V(), uGalE2: V(),
@@ -827,7 +876,7 @@ export class AincradSky {
 
   _defines() {
     const q = this.quality;
-    return { SKY_STEPS: q.steps, SKY_LIGHT_STEPS: q.lightSteps, SKY_OCTAVES: q.octaves, AURORA_STEPS: q.auroraSteps };
+    return { SKY_STEPS: q.steps, SKY_LIGHT_STEPS: q.lightSteps, SKY_OCTAVES: q.octaves, AURORA_STEPS: q.auroraSteps, TWINKLE_MODE: q.twinkle ?? 2 };
   }
 
   _buildLut() {
@@ -1066,6 +1115,7 @@ export class AincradSky {
     u.uCloudColor.value.copy(hexToLinear(p.clouds.color));
     u.uStarBright.value = p.stars.brightness;
     u.uMilky.value = p.stars.milkyWay;
+    u.uTwinkle.value = p.stars.twinkle;   // open sky only (the projection never twinkles)
     u.uSunTint.value.copy(hexToLinear(p.sun.tint));
     u.uSunScale.value = p.sun.scale;
     u.uSunInt.value = p.sun.intensity;

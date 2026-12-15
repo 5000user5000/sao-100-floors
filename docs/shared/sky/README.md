@@ -75,6 +75,15 @@ sky.showConstellations('f080', true);                             // 星圖打�
   - `getStarCatalog({ mode: 'earth' })`／`sky.setStarMode('earth')` 可以切回原始地球星空來比較。
 - **星座**：位置共用、名字各層自取。用 `resolveConstellation(cat, { stars: [{ hr, name }], lines })` 以 HR 編號綁定真實星；`starsNear()` 幫忙找候選星，`constellationAltAz()`、`nextCulminationMs()` 算某時刻的位置和中天時刻。
 - **流星雨**：8 個年度流星雨（太陽黃經決定日期，跟真實年份走）＋偶發流星，用時間雜湊決定，每層在同一刻看到同一顆流星。真實頻率（十二月流星雨極大約每小時 70 顆可見）；`meteorRateScale` 只給預覽用。
+- **星星閃爍（v0.3，大氣湍流造成的閃爍）**：只有外緣真正天空的星會閃；天幕（上一層的底盤）和觀察者之間沒有大氣，所以不閃。
+  - **強度看 airmass X**：人眼這種小口徑，閃爍指數 σ_I² ∝ X³（Reiger 1963, AJ 68, 395；Young 1967, AJ 72, 747 證實），也就是亮度起伏 σ_I ∝ X^1.5。天頂幾乎不閃，越靠近地平線越強；σ_I 超過約 1 就飽和。
+    - 再乘上觀測高度的衰減 exp(−h / 8000 m)，用的是 Young 近似式裡的高度項，h 是天空所在的大氣高度。
+    - 海平面的天頂取 σ_I = 0.07。第 22 層（3.1 km）是天頂 0.05、仰角 10° 約 0.6；第 100 層（10.9 km）是天頂 0.02、仰角 10° 約 0.24。
+  - **統計和波形**：亮度是對數常態分布（Dravins, Lindegren, Mezey & Young 1997, PASP 109, 173）。起伏用四個頻段的雜訊（約 4、8、15、27 Hz），每顆星的相位都不同，不是正弦波。
+  - **所有看得到的星都會閃**，接近肉眼極限的暗星會時隱時現。
+  - **色彩閃爍**：接近地平線時，大氣色散讓紅光和藍光走不同路徑，三個色頻的起伏漸漸不同步（Dravins et al. 1997, PASP 109, 725），低空亮星會閃出不同顏色。
+  - 月亮不閃。目前沒有畫行星。
+  - 截圖：`screenshots/twinkle-horizon-vs-zenith.webp`，第 100 層，仰角 6.4° 和 73° 的星，每格間隔 1/15 秒。
 - **外緣**：第 75／76 層之間的高空雲層、第 1 層底下的雲海、雲隙下的虛空，全塔共用。高空雲層的位置出自 upstream `lore/STRATA_BIBLE.md` 第 VIII 幕（第 76 層起「衝出雲層頂端」），不是原作設定。
 - **日月蝕（v0.3）**：
   - 依 NASA 公開的 2001～2100 年日月蝕表（`data/eclipses.json`，見 `CREDITS.md`），到時刻全塔一起看到。
@@ -104,19 +113,21 @@ sky.showConstellations('f080', true);                             // 星圖打�
 | `dome.lightingFrom` | 樓層被天幕的太陽還是外緣真正的太陽照亮 |
 | `time.lock` | 鎖定天幕的時刻（`midnight` 等或 0～24 時）。只影響天幕，外緣仍跟塔鐘，交界在 `edgeFeatherM` 內漸變 |
 | `atmosphere`、`fog`、`clouds`、`weather` | 色調、漸層、霧、天幕上自己的雲層、雨／雪／霧 |
-| `stars`、`sun`、`moon` | 天幕上的亮度、銀河強度、日月色調和大小；`moon.forcePhase`（例如永遠滿月的血月） |
+| `stars`、`sun`、`moon` | 天幕上的亮度、銀河強度、日月色調和大小；`moon.forcePhase`（例如永遠滿月的血月）。`stars.twinkle` 是**外緣真正天空**的星星閃爍倍率（1＝真實，預設；0＝關，例如需要平靜星空的劇情，或對畫面閃動敏感的玩家）；天幕本身永遠不閃 |
 | `specials.aurora` | 極光 |
 
-**沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`weather`（只會加濃樓層的霧）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。
+**沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`weather`（只會加濃樓層的霧）、`stars.twinkle`（外緣星星的閃爍倍率，唯一能調整外緣天空的欄位）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。
 
 ## 畫質分級
 
-| tier | sky-view LUT | 雲 fbm 層數 | 星（星等上限） | 雨雪粒子 | 像素比上限 | 環境光照（cube 邊長／更新間隔） |
-|---|---|---|---|---|---|---|
-| high | 256×128，20×8 步 | 5 | 全部 9,096 顆 | 9000 | 2 | 128 px／1 秒 |
-| medium | 256×128，16×6 步 | 4 | 全部 | 5000 | 1.5 | 64 px／2 秒 |
-| low | 192×96，12×5 步 | 3 | ≤ 5.8 等 | 2500 | 1 | 32 px／4 秒 |
-| mobile | 128×64，10×4 步 | 3 | ≤ 5.0 等 | 1200 | 1 | 關閉 |
+| tier | sky-view LUT | 雲 fbm 層數 | 星（星等上限） | 雨雪粒子 | 像素比上限 | 環境光照（cube 邊長／更新間隔） | 星星閃爍 |
+|---|---|---|---|---|---|---|---|
+| high | 256×128，20×8 步 | 5 | 全部 9,096 顆 | 9000 | 2 | 128 px／1 秒 | 完整（4 個頻段＋色彩） |
+| medium | 256×128，16×6 步 | 4 | 全部 | 5000 | 1.5 | 64 px／2 秒 | 完整 |
+| low | 192×96，12×5 步 | 3 | ≤ 5.8 等 | 2500 | 1 | 32 px／4 秒 | 簡化（2 個頻段、白光） |
+| mobile | 128×64，10×4 步 | 3 | ≤ 5.0 等 | 1200 | 1 | 關閉 | 簡化 |
+
+閃爍在星點的 vertex shader 裡計算，每顆星每幀 2～16 次 1D value noise（簡化 2 次、完整 16 次），成本可以忽略。要完全關掉，把 tier 的 `twinkle` 設成 0（`SKY_QUALITY.mobile.twinkle = 0`，在建立天空之前設定），或把 preset 的 `stars.twinkle` 設成 0。
 
 大氣散射只在 LUT 裡算（每幀一到兩張小圖；樓層沒有投影區，或天幕和外緣同一刻、大氣也相同時，只畫一張）。RTX 4060 筆電 1600×900 high 約 2 ms／幀。
 
@@ -126,6 +137,7 @@ sky.showConstellations('f080', true);                             // 星圖打�
   - 開啟後，半球光只保留 30%（`envHemiShare`），環境光強度是 `envIntensity` 1.0。
   - 樓層呼叫 `applyLighting({ ..., scene })` 就會啟用，`sky.setEnvironment(false)` 可以關掉。
 - **流星**：從 1 px 的線改成沿軌跡的 quad，有亮的頭、會淡出的尾巴和光暈；寬度依亮度而定，越亮的偏綠白色。
+- **星星閃爍**：從「只有 3 等以上、仰角 40° 以下的亮星用兩個正弦波 ±18%」，改成上面說明的大氣閃爍模型。
 - **日月的大小**：太陽、月亮的視直徑改用真實值，隨距離變化，例如超級月亮。
 
 ## 已知限制
