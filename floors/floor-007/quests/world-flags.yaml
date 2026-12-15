@@ -1,7 +1,7 @@
-# Floor 007 World Flags 登記表（v0.2 草稿）
+# Floor 007 World Flags 登記表（v1.0）
 # 規則：程式管狀態、AI 只敘事；旗標只能由任務 world_flags_set 或登記表 set_by 明列的 NPC 事件寫入，敘事層不得自創。
 floor: 7
-version: "0.2"
+version: "1.0"
 provisional: true
 flags:
   - id: "flag_f007_arena_strike"
@@ -18,7 +18,7 @@ flags:
     mutually_exclusive_with: ["flag_f007_arena_strike"]
   - id: "flag_f007_feed_tampered"
     default: false
-    set_by: ["quest_odds_night_hush_money_taken"]
+    set_by: ["quest_odds_night_hush_money"]
     effects: ["夜賽指定怪物移速 -15%", "冷門爆冷機率上升", "獸醫組聲望下降"]
     duration_days: 1
   - id: "flag_f007_cheat_exposed"
@@ -82,6 +82,11 @@ flags:
     effects: ["賭場街布幔換橄欖綠", "港口進飼料與藥材", "環場衛兵由聯盟制服站崗", "NPC 抱怨聯盟週稅"]
     duration_days: 7
     mutually_exclusive_with: ["flag_f007_faction_casino_ascendant"]
+  - id: "flag_f007_spice_supply_cut"
+    default: false
+    set_by: ["quest_ecology_caravan_interrupted"]
+    effects: ["耐熱料理漲價 40%", "逆風之路補給漲價 25%"]
+    duration_days: null
   - id: "flag_f007_black_market_known"
     default: false
     set_by: ["npc_tribra_cook_chip_refused", "quest_odds_night_dark_alley"]
