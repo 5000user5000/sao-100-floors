@@ -739,7 +739,7 @@
 </div></div>
 
 <script type="module">
-  import { startGame } from './game.js?v=4';
+  import { startGame } from './game.js?v=5';
   { // film-grain tile (2% 35mm grain overlay, Ultra/High only)
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), im = g.createImageData(128, 128);
     for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }

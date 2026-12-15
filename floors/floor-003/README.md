@@ -248,7 +248,7 @@ human_curator: "@BearTechnician"
 - **光影系統**：共用 [`aincrad-lighting.js`](../../docs/demos/floor-001/aincrad-lighting.js) 電影管線（4×MSAA、接觸 AO、Bloom、動畫調色），依關卡切換 `dawn`／`dusk`／狂暴時 `warning`；跟隨玩家的即時陰影太陽、林冠光柱、螢火蟲、樹屋窗燈與燈籠點光源；Boss 廳有 8 支閃爍火炬、天頂裂縫聚光燈、節瘤紅色脈動光、毒霧綠光；共用 CC0 PBR 石材／鐵／橡木貼圖。
 - **美術精緻化（[`art.js`](../../docs/demos/floor-003/art.js)）**：玩家原創劍士重做為 7.5 頭身——雕塑頭模（顴骨、鼻樑、下顎）、程序繪製臉部貼圖（眼睛、眉毛、腮紅）、頭皮殼＋分層髮束（頭頂旋、側分瀏海、鬢角、後頸髮尾），服裝加上立領、雙層披肩、斜背劍帶與扣環、袖口、靴口、護膝與下擺內襯；依本層四張概念插圖重建場景——有機樹幹與板根、林冠葉片卡與懸垂苔、苔蘚著色器、高度霧與霧堤雜訊；茲姆福特樹屋城加上拱窗、環樹陽台、吊橋、燈籠與石砌台地；指標鈴改為木托架＋麻繩＋銅綠鈴；灌木蜘蛛改為長節肢；涅里烏斯改為扭曲根束構成的人形樹人與鹿角樹冠；枯根之廳加上雙層拱廊、鉚釘鐵柱與纏繞樹根。用到的 three.js 擴充：ImprovedNoise、BufferGeometryUtils、HDRLoader（共用 HDR 環境光）、GLTFLoader＋MeshoptDecoder（共用新手單手直劍模型）。玩家是原創劍士造型，不使用原作角色外貌。
 - **對照 [`TECH_STACK_AND_ENGINE_MANUAL.md`](../../TECH_STACK_AND_ENGINE_MANUAL.md)（r187 嚴格版）**：
-  - 引擎：three.js 0.187；`THREE.Timer`（取代已棄用的 Clock，dt 上限 0.05）；像素比上限 1.55（手機 1.25）；人眼高度 1.62 m；底色限制在 #14161A–#EBE7DF；靜態合併網格與 InstancedMesh 一律 `matrixAutoUpdate = false`；第三人稱鏡頭六段掃描防穿模（被樹幹或牆擋住時拉近）。
+  - 引擎：three.js 0.187；`THREE.Timer`（取代已棄用的 Clock，dt 上限 0.05）；像素比上限 1.55（手機 1.25）；人眼高度 1.62 m；底色限制在 #14161A–#EBE7DF；靜態合併網格與 InstancedMesh 一律 `matrixAutoUpdate = false`；第三人稱鏡頭六段掃描防穿模（被樹幹或牆擋住時拉近）；樹幹碰撞半徑直接量取網格在人身高度的外緣，巨樹板根與倒木沿管身放置碰撞圓並帶高度，走不進樹裡、鏡頭也不會穿進樹內。
   - F003 迷霧森林配方：球面樹冠法線（葉卡像一團葉球受光）、風吹 instanced 草叢（沿小徑、受 `uWind` 推動）、兩階 FBM 霧堤，以及**劍氣撥霧**——揮劍處撕開半徑 8 m 的局部霧洞（`environment.yaml` 的 `combat_disperse_radius_m`），20 秒後回聚；林冠光柱依視角與距離柔邊淡出。
   - 共用系統選單：暫停畫面改用 [`docs/shared/aincrad-ui`](../../docs/shared/aincrad-ui/)，分頁名稱、頁面版型（角色剪影與量條、裝備列表、技能快捷欄登錄與改鍵、日誌、地圖、操作手冊、觀測工具）、快捷鍵與選單音都和第一層城鎮選單一致。
   - 效能：每幀 Draw Calls 實測 23–49（含陰影；手冊上限城鎮 120、戰鬥 150）——角色／蜘蛛／Boss 各合併成單一 SkinnedMesh，場景依材質靜態合併，樹木依霧距剔除＋遠景 LOD；Ultra／High／Performance 三檔畫質自動判定，持續掉幀自動降一檔，系統選單可手動切換。

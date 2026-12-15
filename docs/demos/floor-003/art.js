@@ -282,6 +282,18 @@ function branchFan(base, dir, len, depth, thick, sd, out, tips, radial = 8) {
   if (depth > 1) for (let k = 0; k < 2; k++) { const nd = d.clone().add(V((rnd() - 0.5) * 1.6, 0.25 + rnd() * 0.4, (rnd() - 0.5) * 1.6)); branchFan(pts[2 + k].clone(), nd, len * 0.55, depth - 1, thick * 0.45, sd + k * 3.3 + 1, out, tips, radial); }
   else tips.push(pts[4]);
 }
+// 碰撞半徑取自實際網格：掃描人身高度（0.1–2.2 m）內最外側的頂點，避免走進樹幹或鏡頭穿進樹裡看到內部
+function maxRadius(geo, y0 = 0.1, y1 = 2.2) { const p = geo.attributes.position; let r = 0; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y >= y0 && y <= y1) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); } return r; }
+// 沿著管狀網格（巨樹板根、倒木）放一串碰撞圓：只要管身伸進人身高度就擋住，避免走進去看到內部
+function tubeColliders(points, rf, M, addCollider, { bump = 0.16, step = 1.1 } = {}) {
+  const curve = new THREE.CatmullRomCurve3(points.map(p => p.clone().applyMatrix4(M)), false, 'centripetal'), sc = new THREE.Vector3().setFromMatrixScale(M).x, p = new THREE.Vector3();
+  const n = Math.max(4, Math.ceil(curve.getLength() / step));
+  for (let i = 0; i <= n; i++) {
+    const t = i / n; curve.getPointAt(t, p); const rr = rf(t) * sc * (1 + bump * 2);
+    const dy = p.y < 0 ? -p.y : p.y > 2.2 ? p.y - 2.2 : 0, hw = dy >= rr ? 0 : Math.sqrt(rr * rr - dy * dy);
+    if (p.y + rr > 0.45 && hw > 0.15) addCollider({ x: p.x, z: p.z, r: hw + 0.05, h: p.y + rr, kind: 'root' });
+  }
+}
 function forestTreeVariant(sd, H, lod = 0) {
   const parts = [], tips = [];
   const trunkPts = []; for (let i = 0; i <= 6; i++) { const t = i / 6; trunkPts.push(V(PERLIN.noise(sd, t * 2, 0) * 1.2 * t, -0.6 + t * H, PERLIN.noise(t * 2, sd, 1) * 1.2 * t)); }
@@ -298,7 +310,8 @@ function forestTreeVariant(sd, H, lod = 0) {
     branchFan(base, V(Math.cos(a), 0.55 + rnd() * 0.4, Math.sin(a)), 6 + rnd() * 4, lod ? 1 : 2, R * 0.42, sd + k * 5.1, parts, tips, lod ? 5 : 8);
   }
   tips.push(trunkPts[6].clone().add(V(0, 1, 0)));
-  return { geo: merge(parts), tips };
+  const trunkR = maxRadius(parts[0]);
+  return { geo: merge(parts), tips, trunkR };
 }
 
 // ------------------------------------------------------------------ loaders (data: URLs decoded in-page so single-file builds work)
@@ -411,10 +424,12 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
     const prof = (t) => { const y = t * 60; return (y < 3 ? 17 - y * 0.4 : 15.2 + Math.sin(t * 3.4) * 0.6) * (1 - Math.max(0, t - 0.72) * 2.3); };
     const surf = (t, a) => prof(t) * (1 + PERLIN.noise(Math.cos(a) * 1.4 + sd, Math.sin(a) * 1.4 + sd * 0.7, t * 60 * 0.9 * 0.35 + sd * 3.1) * 0.12);
     const B = at(V(b.x, 0, b.z), 0, b.s);
-    BAOBAB.add(organicTube([V(0, -1, 0), V(0.6, 20, 0.3), V(-0.4, 40, 0.2), V(0, 60, 0)], (t) => prof(t), { radial: perf ? 28 : 40, seg: perf ? 30 : 46, bump: 0.06, sd, uRep: 8 }), 0xffffff, B);
-    addCollider({ x: b.x, z: b.z, r: 17.4 * b.s });
+    const trunk = organicTube([V(0, -1, 0), V(0.6, 20, 0.3), V(-0.4, 40, 0.2), V(0, 60, 0)], (t) => prof(t), { radial: perf ? 28 : 40, seg: perf ? 30 : 46, bump: 0.06, sd, uRep: 8 });
+    BAOBAB.add(trunk, 0xffffff, B);
+    addCollider({ x: b.x, z: b.z, r: maxRadius(trunk, 0.1, 3) * b.s + 0.2 });
     for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283 + sd, reach = 24 + rnd() * 6;
-      ROOTS.add(organicTube([V(Math.cos(a) * 12, 9, Math.sin(a) * 12), V(Math.cos(a) * 16.5, 3.4, Math.sin(a) * 16.5), V(Math.cos(a + 0.08) * 20.5, 0.6, Math.sin(a + 0.08) * 20.5), V(Math.cos(a + 0.12) * reach, -0.6, Math.sin(a + 0.12) * reach)], (t) => 2.6 * (1 - t * 0.82) + 0.2, { radial: 12, seg: 16, bump: 0.16, sd: sd + k, uRep: 2 }), 0xffffff, B); }
+      const rp = [V(Math.cos(a) * 12, 9, Math.sin(a) * 12), V(Math.cos(a) * 16.5, 3.4, Math.sin(a) * 16.5), V(Math.cos(a + 0.08) * 20.5, 0.6, Math.sin(a + 0.08) * 20.5), V(Math.cos(a + 0.12) * reach, -0.6, Math.sin(a + 0.12) * reach)], rrf = (t) => 2.6 * (1 - t * 0.82) + 0.2;
+      ROOTS.add(organicTube(rp, rrf, { radial: 12, seg: 16, bump: 0.16, sd: sd + k, uRep: 2 }), 0xffffff, B); tubeColliders(rp, rrf, B, addCollider, { bump: 0.16, step: 1.2 }); }
     const crownTips = [], crownParts = [];
     for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283 + sd; branchFan(V(Math.cos(a) * 3, 52, Math.sin(a) * 3), V(Math.cos(a), 1.1, Math.sin(a)), 22 + rnd() * 6, 2, 2.6, sd + k * 2, crownParts, crownTips); }
     for (const g of crownParts) BAOBAB.add(g, 0xffffff, B);
@@ -468,7 +483,7 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
     trunkMats[vi].push(tm); allTrunks.push(tm);
     for (const tp of variants[vi].tips) { if (rnd() < 0.12) continue; const p = tp.clone().applyMatrix4(tm), k = 2.6 + rnd() * 1.6; leafMats.push(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.7, rnd() * 6.28, (rnd() - 0.5) * 0.7)), V(k, k * 0.75, k)));
       if (rnd() < 0.35 && Math.abs(x - pathX(z)) < 70) { const sp = p.clone(); sp.y -= 0.4; strandMats.push(new THREE.Matrix4().compose(sp, new THREE.Quaternion().setFromAxisAngle(up, rnd() * 6.28), V(1, 1.4 + rnd() * 1.6, 1))); } }
-    addCollider({ x, z, r: 1.25 * s }); placed++;
+    addCollider({ x, z, r: variants[vi].trunkR * s + 0.12, kind: 'tree' }); placed++;
   }
   for (const b of baobabs) leafMats.push(...b.leafMats);
   const leafGeo = merge([0, 1, 2].map(k => { const p = new THREE.PlaneGeometry(2, 2); p.rotateY(k * Math.PI / 3); p.rotateX((k - 1) * 0.35); return p; }));
@@ -481,7 +496,7 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
     const side = i % 2 ? 1 : -1, tx = pathX(z) + side * 5.4, dir = -side;
     const tv = forestTreeVariant(40 + i * 3.7, 30); BARK.add(tv.geo, 0xffffff, at(V(tx, 0, z), 0, 1.15));
     for (const tp of tv.tips) leafMats.push(new THREE.Matrix4().compose(tp.clone().multiplyScalar(1.15).add(V(tx, 0, z)), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())), V(3.4, 2.6, 3.4)));
-    addCollider({ x: tx, z, r: 1.6 });
+    addCollider({ x: tx, z, r: tv.trunkR * 1.15 + 0.12 });
     const T = (x, y, zz) => TR(tx + x, y, z + zz);
     WOOD.add(new THREE.BoxGeometry(0.34, 1.8, 0.3), 0xffffff, T(dir * 1.15, 3.2, 0));
     WOOD.add(new THREE.BoxGeometry(1.9, 0.3, 0.3), 0xffffff, T(dir * 1.95, 3.95, 0));
@@ -511,8 +526,8 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
   const frond = new THREE.PlaneGeometry(0.42, 1.25, 1, 3); frond.translate(0, 0.62, 0); { const p = frond.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, y * y * 0.35); } }
   const fernGeo = merge([0, 1, 2, 3, 4, 5].map(k => { const f = frond.clone(); f.rotateX(-0.55); f.rotateY((k / 6) * 6.283); return f; }));
   const rockGeo = new THREE.IcosahedronGeometry(1, 3); { const p = rockGeo.attributes.position; for (let i = 0; i < p.count; i++) { const v = V(p.getX(i), p.getY(i), p.getZ(i)); v.multiplyScalar(1 + PERLIN.noise(v.x * 1.7, v.y * 1.7, v.z * 1.7) * 0.35); v.y = Math.max(v.y, -0.3) * 0.62; p.setXYZ(i, v.x, v.y, v.z); } rockGeo.computeVertexNormals(); }
-  for (let i = 0; i < 160; i++) { const z = -10 + rnd() * 400, x = pathX(z) + (rnd() < 0.5 ? -1 : 1) * (3.2 + rnd() * 40), s = 0.4 + rnd() * 1.4; rockMats.push(new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6.28, 0)), V(s * (1 + rnd()), s, s))); if (s > 1.2) addCollider({ x, z, r: s * 1.1 }); }
-  for (let i = 0; i < 22; i++) { const z = 20 + rnd() * 360, x = pathX(z) + (rnd() < 0.5 ? -1 : 1) * (6 + rnd() * 22), L = 5 + rnd() * 6; ROOTS.add(organicTube([V(-L / 2, 0.45, 0), V(0, 0.55, 0.2), V(L / 2, 0.4, 0)], (t) => 0.5 - t * 0.12, { radial: 10, seg: 8, sd: i }), 0xffffff, at(V(x, 0, z), rnd() * 6.28)); }
+  for (let i = 0; i < 160; i++) { const z = -10 + rnd() * 400, x = pathX(z) + (rnd() < 0.5 ? -1 : 1) * (3.2 + rnd() * 40), s = 0.4 + rnd() * 1.4; rockMats.push(new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6.28, 0)), V(s * (1 + rnd()), s, s))); if (s > 1.2) addCollider({ x, z, r: s * 1.1, h: s * 0.8, kind: 'rock' }); }
+  for (let i = 0; i < 22; i++) { const z = 20 + rnd() * 360, x = pathX(z) + (rnd() < 0.5 ? -1 : 1) * (6 + rnd() * 22), L = 5 + rnd() * 6; const lp = [V(-L / 2, 0.45, 0), V(0, 0.55, 0.2), V(L / 2, 0.4, 0)], lrf = (t) => 0.5 - t * 0.12, LM = at(V(x, 0, z), rnd() * 6.28); ROOTS.add(organicTube(lp, lrf, { radial: 10, seg: 8, sd: i }), 0xffffff, LM); tubeColliders(lp, lrf, LM, addCollider, { bump: 0.12, step: 0.9 }); }
   // shafts, tents
   const shaftGeo = new THREE.CylinderGeometry(1.0, 4.4, 36, 14, 1, true); shaftGeo.translate(0, 18, 0);
   for (let i = 0; i < 18; i++) { const z = 6 + i * 22 + rnd() * 10, x = pathX(z) + (rnd() - 0.5) * 22; SHAFT.add(shaftGeo, 0xffffff, new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0, 0.15)), sc)); }
@@ -566,7 +581,7 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
   const portal = new THREE.Mesh(new THREE.CircleGeometry(1.9, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.0, 2.4), toneMapped: false, transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
   portal.position.set(0, 2.4, -2.9); spirit.add(portal);
   const spiritLight = new THREE.PointLight(0x7fe3ff, 0, 24, 2); spiritLight.position.set(0, 3, -4); spirit.add(spiritLight);
-  spirit.visible = false; forest.add(spirit); addCollider({ x: spirit.position.x, z: spirit.position.z, r: 2.4 });
+  spirit.visible = false; forest.add(spirit); addCollider({ x: spirit.position.x, z: spirit.position.z, r: Math.max(2.4, sv.trunkR + 0.12) });
 
   const weather = { state: 'canopy_dappled' };
   function setWeather(state) { weather.state = state; rain.visible = state === 'drizzle_under_canopy'; M.dirt.roughness = rain.visible ? 0.35 : 0.9; M.ground.roughness = rain.visible ? 0.62 : 0.97; }

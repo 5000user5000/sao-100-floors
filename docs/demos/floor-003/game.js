@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js?v=2';
-import * as ART from './art.js?v=3';
+import * as ART from './art.js?v=4';
 import { createFx } from './fx.js?v=1';
 import { tr, applyDom } from './i18n.js?v=2';
 import { createMenu, settingsPanel, syncSettings, paintVolume, symbol } from '../../shared/aincrad-ui/menu.js?v=1'; // 共用系統選單
@@ -1104,7 +1104,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       return false;
     }
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const list = grid.get(`${cx + i},${cz + j}`); if (!list) continue; for (const c of list) if (Math.hypot(x - c.x, z - c.z) < c.r + cr && y < (c.r > 10 ? 60 : 28)) return true; }
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const list = grid.get(`${cx + i},${cz + j}`); if (!list) continue; for (const c of list) if (Math.hypot(x - c.x, z - c.z) < c.r + cr && y < (c.h != null ? c.h + cr : c.r > 10 ? 60 : 28)) return true; }
     return false;
   }
   function updateCamera(dt) {
@@ -1174,7 +1174,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     { id: 'player', kind: 'player', handle: String(playerId), pos: P.pos.toArray().map(v => +v.toFixed(2)), yaw: +P.yaw.toFixed(3), hp: Math.ceil(P.hp), hp_max: CFG.maxHp, state: P.state, skill_id: P.state === 'skill' ? 'f003_vertical_sword_skill' : null },
     ...(G.ally ? [{ id: 'ally', kind: 'ally', faction: G.ally.kind, pos: G.ally.pos.toArray().map(v => +v.toFixed(2)), yaw: +G.ally.h.g.rotation.y.toFixed(3) }] : []),
     ...enemies.filter(e => e.alive).map(e => ({ id: e.id, kind: e.kind, pos: e.pos.toArray().map(v => +v.toFixed(2)), yaw: +e.g.rotation.y.toFixed(3), hp: Math.ceil(e.hp), hp_max: e.maxHp, action: e.act?.kind || e.state || null, aggro: e.aggro ? { ...e.aggro } : null, target: e.targetWho || 'player' }))] });
-  window.__floor003game = { renderer, G, P, setWeapon, toggleView, WPN, get boss() { return boss; }, enemies, beginStage, chooseFaction, placePlayer, snapshot, buildSave, tier: () => tierName, FX, die };
+  window.__floor003game = { colliders: () => [...grid.values()].flat(), camera,  renderer, G, P, setWeapon, toggleView, WPN, get boss() { return boss; }, enemies, beginStage, chooseFaction, placePlayer, snapshot, buildSave, tier: () => tierName, FX, die };
   (async () => {
     loadedSave = await dbGet('saves', SAVE_KEY);
     if (autostart) { const n = Number(autostart) || 1; if (n >= 2) G.faction = 'dark'; beginStage(n, n === 1); if (n === 2) placePlayer(CLEARING.x + 2, CLEARING.z - 20, 0); return; }
