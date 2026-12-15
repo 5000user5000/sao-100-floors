@@ -1,19 +1,19 @@
-# 第 90 層「蒼穹迴廊」引擎可載入總規格（Floor 90 Engine Design Spec v2.2）
-# 出處分層：原作正典於第 75 層結束，76–100 層原作未描寫；本檔全部座標、數值、幀數據、經濟、狀態機與 NPC 行為樹均為【本計畫原創】，對齊 CORE_MECHANICS_SPEC.md、progression-curve.yaml 與 v2.2 終極設計定案。
+# 第 90 層「蒼穹迴廊」引擎可載入總規格（Floor 90 Engine Design Spec v3.0）
+# 出處分層：原作正典於第 75 層結束，76–100 層原作未描寫；本檔全部座標、數值、幀數據、經濟、狀態機與 NPC 行為樹均為【本計畫原創】，對齊 CORE_MECHANICS_SPEC.md、progression-curve.yaml 與 v3.0 空間與美術定案。
 floor: 90
 spec_id: "design-spec-floor-090"
-version: "2.2"
+version: "3.0"
 human_curator: "@tommykm"
 ai_assisted: true
-ai_role: "依層主 @tommykm 封板之 v2.2 設計聖經更新白鋼巡禮者幀數據、48人極難／0.01%單人奇蹟規則、4步實機交互主線與劍技共鳴門鎖芯參數"
+ai_role: "依層主 @tommykm 封板之 v3.0 空間與美術規格同步更新壓頂冷白鋼巨鐘、重慶 8D 活城、250° 城外物資站、白鋼巡禮者幀數據、48人極難／0.01%單人奇蹟規則與 4 步實機主線"
 canon_status: "original_hero_floor"
 frame_rate_basis: 60
 units: { length: "m", time: "s", frame: "1/60s", currency: "Col", pressure: "kPa", frequency: "Hz" }
 
 timeline_integrity:
   arrival_model: "option_a_vanguard_established"
-  system_native: ["守燈廊建築群", "系統原住民 NPC（海倫、塞巴斯）", "遠景百公尺鍛金巨擺", "北面《無銘試劍原》上古試劍遺跡與無銘古劍碑林"]
-  pioneer_installed: ["轉移門啟動", "TOMMYKM 定居守燈與出征立約青銅牌傳統", "星火大酒館營業與雲帆單線貨運礦車吊籃", "守燈人託付迴廊"]
+  system_native: ["守燈廊重慶 8D 無高樓山城建築群", "系統原住民 NPC（海倫、塞巴斯）", "頭頂遮天不規則冷白鋼壓頂巨鐘與低垂巨擺", "北面《無銘試劍原》上古試劍遺跡與西側《覆霜斷拱荒原》"]
+  pioneer_installed: ["轉移門啟動", "TOMMYKM 定居守燈與出征立約青銅牌傳統", "250° 城外懸崖《蒼穹外懸物資匯集站》與亮燈石拱高架運輸道", "星火大酒館營業、雲帆東谷單線礦車吊籃與 3 處城外孤寂微地標"]
   death_rules:
     lore_canon: "100% 永久死亡（無復活魔法、無常規人類復活道具）"
     playable_3d_modes:
@@ -75,7 +75,7 @@ boss_spec:
   adaptive_switch_punish: true       # Phase 2–3 具備學習型仇恨判讀，會預判慣性 Switch 突刺補位隊友
   phases:
     - phase: 1
-      hp_range_percent: [100, 70]
+      hp_range_percent: [100, 60]
       bars: [10, 7]
       weapons_drawn: "單手白鋼直劍 ＋ 鍛金重盾（One-Handed Sword & Heavy Shield）"
       signature_moves:
@@ -83,7 +83,7 @@ boss_spec:
         - { id: "aegis_bash_wave",      name: "白鋼重盾壓陣", telegraph_s: 1.50, telegraph_frames: 90, damage_hp_pct: [30, 38], type: "blunt_knockback", counter: "盾面蓄力微沉 1.5s，前排側滑避開衝擊，防盾牌耐久暴跌" }
         - { id: "cairn_pierce",         name: "試劍突刺連段", telegraph_s: 1.25, telegraph_frames: 75, damage_hp_pct: [28, 36], type: "pierce", counter: "完美彈反可觸發 1.25s 失衡破綻供劍士隊輪番輸出" }
     - phase: 2
-      hp_range_percent: [70, 35]
+      hp_range_percent: [60, 30]
       bars: [6, 4]
       weapons_drawn: "棄盾拔出雙劍／長細劍（Dual Blades & Rapier — 高速預判反制 Switch）"
       signature_moves:
@@ -91,7 +91,7 @@ boss_spec:
         - { id: "twin_frost_flurry",   name: "霜刃六連閃",                 telegraph_s: 1.35, telegraph_frames: 81, damage_hp_pct: [16, 22], hits: 6, type: "slash", counter: "兩名主坦於第 3 段強制換手分攤耐久消耗，第 6 段收招露 1.35s 破綻" }
         - { id: "blade_ring_sweep",    name: "劍塚雙旋斬",                 telegraph_s: 1.50, telegraph_frames: 90, damage_hp_pct: [42, 52], type: "slash", counter: "半徑 20m 雙弧橫掃，外圈後撤或內圈低身翻滾躲避" }
     - phase: 3
-      hp_range_percent: [35, 0]
+      hp_range_percent: [30, 0]
       bars: [3, 1]
       weapons_drawn: "場地中央刻滿 89 層徽紋之巨型白鋼大劍（Monumental 89-Floor Greatsword）"
       signature_moves:
@@ -172,4 +172,4 @@ npcs:
     aggro_switch_threshold_hp_pct: 40
     anti_switch_feint_delay_s: 0.30
     durability_swap_threshold_pct: 20
-    crystal_throw_rule: "僅於反轉移禁區外投擲回復結晶；星海劍塚 Boss 房內改為遞交高壓恢復藥劑與強制嘲諷幫補位隊友撤離"
+    crystal_throw_rule: "僅於反轉移禁區外常規投擲回復結晶；星海劍塚 Boss 房內僅禁用轉移結晶，因最上級回復結晶冷卻極長且語音易引發空間殘響干擾指揮，改為優先遞交高壓恢復藥劑與強制嘲諷幫補位隊友撤離"

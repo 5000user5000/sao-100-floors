@@ -1,0 +1,17 @@
+/* Shared navigation for the atlas and the canal district. */
+.routes{display:flex;gap:4px;pointer-events:auto;margin-top:6px;text-shadow:none}
+.routes a{display:grid;place-items:center;color:#ffdf9f;font:600 14px system-ui,sans-serif;
+ background:#0c2939ed;border:1px solid #f3cf9166;border-radius:10px;
+ padding:0 12px;min-height:40px;text-decoration:none}
+.routes a:hover,.routes a:focus-visible{background:#ffdf9f;color:#103140}
+@media(max-width:930px),(pointer:coarse),(max-height:530px){
+ header h1,header svg{display:none}
+ header{padding:0;left:10px;top:max(6px,env(safe-area-inset-top))}
+ header b,header small{font-size:11px;letter-spacing:.08em}
+ .routes{margin-top:2px}
+ .routes a{font-size:13px;min-height:36px;padding:0 7px}
+}
+@media(max-width:360px){
+ header{left:4px}
+ .routes a{font-size:12px;padding:0 5px}
+}

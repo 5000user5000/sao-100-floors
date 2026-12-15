@@ -1,4 +1,4 @@
-import { lessons as patterns, bindEditor } from './palette.js?v=1';
+import { lessons as patterns, bindEditor } from './palette.js?v=2';
 const storeKey = 'f001.practice.v1';
 const get = id => document.getElementById(id);
 

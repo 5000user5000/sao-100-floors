@@ -1,8 +1,7 @@
 // Procedural assets + shared CC0 PBR textures / GLB models from ../floor-001 (zero duplicate binaries).
 // Scene dressing is [Original to this project]; texture/model credits stay with floor-001 CREDITS_CC0.json.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loadSmartGlb } from '../floor-001/glb-rig-loader.js'; // shared rig loader, relative import only (no copy)
 
 export const PBR_BASE = new URL('../floor-001/textures/pbr/', import.meta.url).href;
 export const MODELS_BASE = new URL('../floor-001/models/', import.meta.url).href;
@@ -72,6 +71,51 @@ export function buildTown(scene, data) {
   const tower = box(4, 17, 4, stone, 16, 8.5, 14); group.add(tower);
   const bell = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.2, 14), mat(0xc9a24d, 0.35, 0.9));
   bell.position.set(16, 18.2, 14); bell.castShadow = true; group.add(bell);
+
+  // --- Flagship detail pass [Original]: thirty rain-bell posts ring, market awnings,
+  // drainage channels with flowing water strips, lamps, signposts, bridges ---
+  const bellGold = mat(0xc9a24d, 0.32, 0.92);
+  const postGeo = new THREE.CylinderGeometry(0.09, 0.13, 3.1, 7);
+  const bellGeo = new THREE.ConeGeometry(0.42, 0.62, 12);
+  const posts = new THREE.InstancedMesh(postGeo, wood, 30);
+  const bells = new THREE.InstancedMesh(bellGeo, bellGold, 30);
+  for (let i = 0; i < 30; i++) {
+    const a = (i / 30) * Math.PI * 2;
+    dummy.position.set(Math.cos(a) * 21.5, 1.55, Math.sin(a) * 21.5); dummy.rotation.set(0, -a, 0); dummy.scale.setScalar(1);
+    dummy.updateMatrix(); posts.setMatrixAt(i, dummy.matrix);
+    dummy.position.y = 3.35; dummy.updateMatrix(); bells.setMatrixAt(i, dummy.matrix);
+  }
+  posts.castShadow = bells.castShadow = true; group.add(posts, bells);
+  const awningCols = [0x2e6f6a, 0x8a4a3a, 0x3a5a8a, 0x6a5a2e];
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2 + 0.4, x = Math.cos(a) * 15, z = Math.sin(a) * 15;
+    const stall = box(3.2, 1.1, 1.8, wood, x, 0.55, z, -a);
+    const awn = box(3.6, 0.12, 2.4, mat(awningCols[i % 4], 0.85), x, 2.35, z, -a); awn.rotation.x = 0.18;
+    group.add(stall, awn);
+    for (const dx of [-1.5, 1.5]) group.add(box(0.12, 2.3, 0.12, wood, x + Math.cos(-a) * dx, 1.15, z - Math.sin(-a) * dx));
+  }
+  const waterMat = new THREE.MeshStandardMaterial({ color: 0x3a7ca8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.82, emissive: 0x1a3a52, emissiveIntensity: 0.35 });
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4;
+    const chan = box(46, 0.18, 1.6, stone, Math.cos(a) * 44, 0.09, Math.sin(a) * 44, -a);
+    const water = box(46, 0.1, 1.15, waterMat, Math.cos(a) * 44, 0.22, Math.sin(a) * 44, -a);
+    const bridge = box(3.4, 0.35, 2.6, wood, Math.cos(a) * 30, 0.55, Math.sin(a) * 30, -a);
+    group.add(chan, water, bridge);
+  }
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb45e, emissiveIntensity: 1.6, roughness: 0.4 });
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2, x = Math.cos(a) * 18.5, z = Math.sin(a) * 18.5;
+    group.add(box(0.14, 3.4, 0.14, mat(0x3a3f46, 0.5, 0.8), x, 1.7, z));
+    const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), lampMat);
+    lamp.position.set(x, 3.6, z); group.add(lamp);
+    if (i % 3 === 0) { const pl = new THREE.PointLight(0xffc98a, 9, 20, 1.9); pl.position.set(x, 3.6, z); group.add(pl); }
+  }
+  // stepped rain terraces (east) with water sheen + retaining walls
+  for (let t = 0; t < 5; t++) {
+    const terr = box(38 - t * 3, 0.9, 9, mat(0x4a6a52, 0.95), 62, 0.45 + t * 0.9, -34 + t * 9.5);
+    const sheen = box(38 - t * 3, 0.08, 8.2, waterMat, 62, 0.95 + t * 0.9, -34 + t * 9.5);
+    group.add(terr, sheen);
+  }
   scene.add(group); return group;
 }
 export function buildNature(scene, data) {
@@ -136,22 +180,12 @@ export function makeMonster(def) {
   [-0.1, 0.1].forEach(x => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat); e.position.set(x, 1.9, 0.24); g.add(e); });
   return g;
 }
-let _loader = null, _manifest = null;
 export async function loadSharedModel(filename, targetHeight = 1.78) {
-  try {
-    if (!_manifest) _manifest = fetch(`${MODELS_BASE}manifest.json`).then(r => r.ok ? r.json() : { enabled: [] }).catch(() => ({ enabled: [] }));
-    const man = await _manifest;
-    if (Array.isArray(man.enabled) && man.enabled.length && !man.enabled.includes(filename)) return null;
-    if (!_loader) { _loader = new GLTFLoader(); _loader.setMeshoptDecoder(MeshoptDecoder); }
-    const gltf = await _loader.loadAsync(`${MODELS_BASE}${filename}`);
-    const model = gltf.group || gltf.scene; // maintainer convention: root node m.group||m.scene
-    if (!model || !model.isObject3D) return null;
-    const box3 = new THREE.Box3().setFromObject(model);
-    const size = new THREE.Vector3(); box3.getSize(size);
-    if (size.y > 0.01) { const s = targetHeight / size.y; model.scale.setScalar(s); model.position.y = -box3.min.y * s; }
-    model.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
-    const wrap = new THREE.Group(); wrap.add(model); return wrap;
-  } catch { return null; }
+  const m = await loadSmartGlb(filename, { targetHeight, role: 'npc' });
+  const root = m && (m.group || m.scene || m); // maintainer convention
+  if (!root || !root.isObject3D) { console.warn('[F030] shared model unavailable:', filename); return null; }
+  root.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  const wrap = new THREE.Group(); wrap.add(root); return wrap;
 }
 export function buildBossArena(scene, data) {
   const group = new THREE.Group();
