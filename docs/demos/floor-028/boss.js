@@ -1225,6 +1225,14 @@ export function createBossFight(scene, opts) {
     prepare, start, exit, update, targets, inArc, damage, playerDown,
     /** Boss 頁開戰前先把大廳與趴著的狼王顯示出來（隊友與血狼等開戰才出場）。 */
     preview() { if (!built) return; setVisible(true); for (const a of allies) a.group.visible = false; },
+    // 預先編譯血狼、隊友、碎片的著色器（含陰影）：暫時全部顯示，交給 compile 回呼後恢復——避免第一波開欄時卡一下
+    warmup(compile) {
+      if (!built) return;
+      const was = [...wolves.map((w) => w.mesh.group.visible), ...allies.map((a) => a.group.visible), debris.mesh.count];
+      wolves.forEach((w) => { w.mesh.group.visible = true; }); allies.forEach((a) => { a.group.visible = true; }); debris.mesh.count = 1;
+      compile();
+      wolves.forEach((w, i) => { w.mesh.group.visible = was[i]; }); allies.forEach((a, i) => { a.group.visible = was[wolves.length + i]; }); debris.mesh.count = was.at(-1);
+    },
     get active() { return B.active; }, get state() { return B; }, get wolves() { return wolves; }, get king() { return king; },
     get rainAmt() { return B.active ? B.rainAmt : 0; }, get raining() { return B.active && B.rainPhase === 'rain'; }, get allies() { return allies; },
     get built() { return built; }, hallRoot: () => hall && hall.root

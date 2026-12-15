@@ -1153,7 +1153,11 @@ if (BOSS_PAGE) {
   cam.yaw = player.heading + Math.PI; cam.pitch = 0.14; cam.dist = 10;
   const f = QS.get('flag');
   if (f && f in BOSS_FLAGS) { const r = document.querySelector(`input[name="bflag"][value="${f}"]`); if (r) r.checked = true; }
-  prepareOnce((msg) => { $('loading').textContent = msg; }).then(() => { boss.preview(); $('loading').classList.add('hide'); $('bossBrief').classList.add('show'); });
+  prepareOnce((msg) => { $('loading').textContent = msg; }).then(() => {
+    boss.preview();
+    boss.warmup(() => renderer.compile(scene, camera));
+    $('loading').classList.add('hide'); $('bossBrief').classList.add('show');
+  });
 } else if (QS.get('from') === 'boss') {
   // 從 Boss 頁回來：跳過登入與說明卡，站在黑岩關廣場西側、面向北城門
   player.x = TOWN.plaza[0] - 6; player.z = TOWN.plaza[1] - 2; player.heading = Math.PI; cam.yaw = 0; cam.pitch = 0.12; cam.dist = 6.2;
