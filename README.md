@@ -42,7 +42,7 @@
 | **🌉 第 11 層《鋼鐵橋谷》載重吊橋互動原型** | `@james941022` 打造：即時載重傾角物理與單人檢修棧道承重試玩 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** |
 | **🐉 第 27 層《龍眠溪谷與羅恩堡》呼吸週期原型** | `@james941022` 打造：240 秒龍眠呼吸相位、震動倍率與守望鈴聲試玩 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** |
 | **💧 第 16 層《鹽脈濕木》輕量原型** | `@roblox01011` × `@isc777` 共創：汲脈鎮與換殼隱者輕量原型 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/)** |
-| **🏮 第 49 層《邁延山丘與暗夜交易道》提燈三態原型** | 層主 `@dimon-kee` 打造，**直接讀 `floors/floor-049/` 原始檔（非副本）驅動**：180 分鐘光照循環、提燈三態驅動桁架蛛 AI（熄燈靜止才安全）、眩光四層與巨柱柱影 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-049/)** |
+| **🏮 第 49 層《邁延山丘與暗夜交易道》可通關層** | 層主 `@dimon-kee` 打造，**戰鬥數值運行時讀 `floors/floor-049/boss.md` 與 `environment.yaml` 原始檔（非副本）**：谷底行走（提燈三態驅動桁架蛛 AI）→ 白燈窪與脊上共四名 NPC → 支線《試片》的簡化版（單趟正照讀數，三種處置）→ 曦喚者四階段 Boss 戰。**封存數據會真的改變 Boss**：鎖死第四柱後「正照」落點由 4 m 縮為 2.6 m、前搖由 1.8 s 延長至 2.3 s（只公開則不鎖）。中英雙語、localStorage 存檔 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-049/)** · [`docs/demos/floor-049/`](./docs/demos/floor-049/) |
 
 </details>
 
