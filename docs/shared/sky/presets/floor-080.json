@@ -1,0 +1,50 @@
+{
+  "$schema": "../sky-preset.schema.json",
+  "id": "floor-080",
+  "floor": 80,
+  "sample": true,
+  "name": {
+    "zh": "第 80 層・雲海之上",
+    "en": "Floor 80 · Above the clouds"
+  },
+  "notes": "Act VIII: no projection overhead. Floor 81's underside (radius 1000 m and ceiling 260 m from Floor 80's current draft, may change) is physical structure, declared as a 'blocked' area; the floor draws it (the demo uses createBlockedProxy as a placeholder). Past it, from the outer ring (1000–1050 m) and the catwalk, the open sky above the white cloud sea. Lit by the real sun.",
+  "dome": {
+    "heightM": 260,
+    "areas": [
+      {
+        "shape": "disk",
+        "center": [
+          0,
+          0
+        ],
+        "radiusM": 1000,
+        "show": "blocked"
+      }
+    ],
+    "lightingFrom": "real"
+  },
+  "atmosphere": {
+    "turbidity": 0.6,
+    "rayleigh": 0.9,
+    "exposure": 1.0
+  },
+  "fog": {
+    "density": 0.00018,
+    "horizonHaze": 0.2
+  },
+  "clouds": {
+    "coverage": 0.2,
+    "density": 0.6,
+    "speed": 2.2,
+    "altitudeM": 2400,
+    "windDeg": 95
+  },
+  "weather": {
+    "type": "clear",
+    "intensity": 0
+  },
+  "stars": {
+    "brightness": 1.5,
+    "milkyWay": 1.6
+  }
+}

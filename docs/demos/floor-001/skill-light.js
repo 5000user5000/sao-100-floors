@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { lessons, highlight } from './palette.js?v=1';
+import { lessons, highlight } from './palette.js?v=2';
 
 // 光軌、折光碎片與腳下波紋共用一條時間軸。只建一次幾何，閒置時整組隱藏。
 export function skillLight(scene) {

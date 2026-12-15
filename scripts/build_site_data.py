@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent.parent
 FLOORS_DIR = ROOT / "floors"
@@ -137,12 +138,45 @@ def enrich_from_floor_dirs(floors: dict[int, dict]) -> None:
                 }.get(rec["status"], "🟡 建設中")
 
 
+def package_menu() -> None:
+    """從正式選單產生可獨立取用的素材包，避免另存一套圖示或腳本。"""
+    folder = ROOT / "docs/shared/aincrad-ui"
+    script = (folder / "menu.js").read_text(encoding="utf-8")
+    demo = (folder / "index.html").read_text(encoding="utf-8")
+    paths = script.partition("const paths = {")[2].partition("};")[0]
+    icons = dict(re.findall(r"\b(\w+):\s*'([Mm][0-9a-zA-Z., +\-]+)'", paths))
+    if not icons or len(icons) != paths.count(":"):
+        raise ValueError("Unable to export all shared menu SVG paths")
+    # 內嵌模組後可透過 file:// 開啟，不需本地伺服器。
+    offline, count = re.subn(
+        r"import\s*\{[^}]+\}\s*from\s*['\"]\./menu\.js[^'\"]*['\"];",
+        lambda _: script, demo,
+    )
+    if count != 1:
+        raise ValueError("Expected one menu.js import in the shared UI preview")
+    with ZipFile(folder / "aincrad-ui.zip", "w", compression=ZIP_DEFLATED) as bundle:
+        for name in ("menu.js", "menu.css", "index.html", "README.md"):
+            bundle.write(folder / name, name)
+        bundle.write(ROOT / "LICENSE-CODE", "LICENSE-CODE")
+        bundle.writestr("preview.html", offline)
+        for name, path in sorted(icons.items()):
+            bundle.writestr(
+                f"icons/{name}.svg",
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
+                'width="24" height="24" fill="none" stroke="#42576b" '
+                'stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'
+                f'<path d="{path}"/></svg>\n',
+            )
+    print(f"Packaged shared menu with {len(icons)} SVG icons")
+
+
 def main() -> int:
     floors = parse_index()
     enrich_from_floor_dirs(floors)
     ordered = [floors[k] for k in sorted(floors.keys())]
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUT_FILE.write_text(json.dumps(ordered, ensure_ascii=False, indent=2), encoding="utf-8")
+    package_menu()
     lit = sum(1 for f in ordered if f["status"] != "open")
     print(f"Wrote {len(ordered)} floors ({lit} illuminated) to {OUT_FILE.relative_to(ROOT)}")
     return 0

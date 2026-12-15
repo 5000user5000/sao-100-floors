@@ -1,4 +1,4 @@
-# SAO 100 Floors — Global Shared 3D Asset & PBR Registry
+# SAO 100 Floors — Shared UI, 3D Asset & PBR Registry
 # Machine-readable catalog of all open-source 3D models (.glb), CC0 photogrammetry PBR suites,
 # HDRI environments, and shared Three.js utilities available for Floors 001–100 demos.
 #
@@ -7,11 +7,21 @@
 # instead of duplicating binary files!
 
 schema_version: "1.0"
-updated_at: "2026-12-14"
+updated_at: "2026-12-15"
 base_pages_url: "https://waterdolphinkiller.github.io/sao-100-floors"
 optimization_pipeline: "gltf-transform (1024px WebP PBR + UV-locked simplify + EXT_meshopt_compression)"
 
 shared_engine_modules:
+  - id: aincrad_system_menu
+    path: "docs/shared/aincrad-ui/menu.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/menu.js"
+    demo_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/"
+    stylesheet: "docs/shared/aincrad-ui/menu.css"
+    documentation: "docs/shared/aincrad-ui/README.md"
+    preview_image: "assets/aincrad-ui.jpg"
+    download_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/aincrad-ui.zip"
+    license: "MIT"
+    description: "Native dialog navigation and settings controls. Include the adjacent menu.css and connect your own floor state, renderer, persistence and audio."
   - id: shared_link_start_login
     path: "docs/shared/link-start-login.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-login.js"
@@ -259,3 +269,503 @@ hdri_environments_cc0:
     size_kb: 1402
     license: "CC0 1.0 Universal (Public Domain)"
     usage: "Real 360° sunlit European sky IBL via Three.js RGBELoader + PMREMGenerator"
+
+shared_3d_library_v2:
+  # 35 cross-floor PBR .glb models + WebP previews (added 2026-12-15)
+  # Every .glb embeds full-color sRGB BaseColor + Normal + MetallicRoughness (WebP) + EXT_meshopt_compression.
+  base_path: "docs/shared/models/"
+  relative_from_demo: "../../shared/models/"
+  catalog_readme: "docs/shared/models/README.md"
+  catalog_json: "docs/shared/models/manifest.json"
+  license: "CC BY-SA 4.0 (original non-commercial fan creation)"
+  models:
+    - id: npc_assault_light_knight
+      category: "npcs"
+      name: "攻略組制式輕甲騎士 NPC (Assault Team Light-Armored Knight NPC)"
+      path: "docs/shared/models/npcs/npc_assault_light_knight.glb"
+      relative_from_demo: "../../shared/models/npcs/npc_assault_light_knight.glb"
+      preview_image: "docs/shared/models/previews/npc_assault_light_knight.webp"
+      size_kb: 2622
+      target_height_m: 1.76
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "深海軍藍披風與罩袍、亮銀鍛鋼肩甲與胸鎧、深棕皮革腰帶與長靴"
+      palette_hex: ["#262935", "#583926", "#989796", "#787878"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: npc_female_blacksmith_classic
+      category: "npcs"
+      name: "城鎮女性鍛造師／工匠 NPC (Town Female Blacksmith / Artisan NPC)"
+      path: "docs/shared/models/npcs/npc_female_blacksmith_classic.glb"
+      relative_from_demo: "../../shared/models/npcs/npc_female_blacksmith_classic.glb"
+      preview_image: "docs/shared/models/previews/npc_female_blacksmith_classic.webp"
+      size_kb: 2528
+      target_height_m: 1.64
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "栗棕色長髮、米白襯衫與圍裙、森林綠束腰馬甲、深棕皮靴"
+      palette_hex: ["#998977", "#593827", "#26252B", "#C68B76"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-075"]
+      license: "CC BY-SA 4.0"
+    - id: npc_female_blacksmith_lisbeth
+      category: "npcs"
+      name: "莉茲貝特風格女性鍛造師 NPC（主城武器工坊） (Lisbeth-Style Female Blacksmith NPC)"
+      path: "docs/shared/models/npcs/npc_female_blacksmith_lisbeth.glb"
+      relative_from_demo: "../../shared/models/npcs/npc_female_blacksmith_lisbeth.glb"
+      preview_image: "docs/shared/models/previews/npc_female_blacksmith_lisbeth.webp"
+      size_kb: 2535
+      target_height_m: 1.62
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "櫻花粉短髮、潔白蓬袖上衣、深棕皮革鍛造圍裙與金屬扣環、黑棕工坊短靴"
+      palette_hex: ["#391809", "#B5765B", "#59321B", "#BBAA94"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-075", "048"]
+      license: "CC BY-SA 4.0"
+    - id: npc_kob_shield_guard
+      category: "npcs"
+      name: "攻略組白紅騎士團盾衛 NPC（血盟騎士團風格） (KoB White-and-Crimson Shield Knight NPC)"
+      path: "docs/shared/models/npcs/npc_kob_shield_guard.glb"
+      relative_from_demo: "../../shared/models/npcs/npc_kob_shield_guard.glb"
+      preview_image: "docs/shared/models/previews/npc_kob_shield_guard.webp"
+      size_kb: 2558
+      target_height_m: 1.8
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "純白聖騎士板甲與長袍、緋紅十字紋飾與滾邊、亮銀重盾與鋼製護手"
+      palette_hex: ["#E6D9C8", "#989596", "#660707", "#3A2319"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: npc_potion_crystal_merchant
+      category: "npcs"
+      name: "藥水＆結晶道具商人 NPC（每層主城道具店通用） (Potion & Crystal Item Merchant NPC)"
+      path: "docs/shared/models/npcs/npc_potion_crystal_merchant.glb"
+      relative_from_demo: "../../shared/models/npcs/npc_potion_crystal_merchant.glb"
+      preview_image: "docs/shared/models/previews/npc_potion_crystal_merchant.webp"
+      size_kb: 2525
+      target_height_m: 1.7
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "暖棕皮革與布袍、腰間翠綠／冰藍藥水瓶與結晶掛飾、黃銅扣具"
+      palette_hex: ["#0C2932", "#473419", "#291608", "#29444A"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: npc_intel_ranger
+      category: "npcs"
+      name: "情報游俠 NPC（偵察與迷宮情報商） (Intel Ranger / Scout NPC)"
+      path: "docs/shared/models/npcs/npc_intel_ranger.glb"
+      relative_from_demo: "../../shared/models/npcs/npc_intel_ranger.glb"
+      preview_image: "docs/shared/models/previews/npc_intel_ranger.webp"
+      size_kb: 2379
+      target_height_m: 1.72
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "深橄欖綠／灰褐兜帽斗篷、深棕輕革護甲與收納袋、暗鋼配件"
+      palette_hex: ["#482918", "#564935", "#797457", "#988B73"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: npc_town_gate_guard
+      category: "npcs"
+      name: "主城城門衛兵 NPC (Main Town Gate Guard NPC)"
+      path: "docs/shared/models/npcs/npc_town_gate_guard.glb"
+      relative_from_demo: "../../shared/models/npcs/npc_town_gate_guard.glb"
+      preview_image: "docs/shared/models/previews/npc_town_gate_guard.webp"
+      size_kb: 2682
+      target_height_m: 1.82
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件"
+      palette_hex: ["#470A18", "#583628", "#170C09", "#795746"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-075"]
+      license: "CC BY-SA 4.0"
+    - id: monster_frenzied_boar
+      category: "monsters"
+      name: "狂暴野豬（Frenzy Boar — 起始草原經典小怪） (Frenzy Boar)"
+      path: "docs/shared/models/monsters/monster_frenzied_boar.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_frenzied_boar.glb"
+      preview_image: "docs/shared/models/previews/monster_frenzied_boar.webp"
+      size_kb: 2617
+      target_height_m: 1.35
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "深炭褐粗鬃毛皮、象牙白彎曲獠牙、暗紅粉鼻吻與暗灰蹄爪"
+      palette_hex: ["#352C25", "#564B45", "#75655B", "#CAB696"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-015"]
+      license: "CC BY-SA 4.0"
+    - id: monster_labyrinth_skeleton_swordsman
+      category: "monsters"
+      name: "迷宮骷髏劍士（不死系迷宮雜兵） (Labyrinth Skeleton Swordsman)"
+      path: "docs/shared/models/monsters/monster_labyrinth_skeleton_swordsman.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_labyrinth_skeleton_swordsman.glb"
+      preview_image: "docs/shared/models/previews/monster_labyrinth_skeleton_swordsman.webp"
+      size_kb: 2632
+      target_height_m: 1.82
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "風化象牙白骨骼、鏽蝕古銅鐵肩甲與殘破胸鎧、暗灰破布披風、赤紅點綴"
+      palette_hex: ["#A69B86", "#484646", "#C4BBA7", "#776758"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-099"]
+      license: "CC BY-SA 4.0"
+    - id: monster_wasteland_dire_wolf
+      category: "monsters"
+      name: "荒原巨狼（原野／雪原／森林通用狼型魔物） (Wasteland Dire Wolf)"
+      path: "docs/shared/models/monsters/monster_wasteland_dire_wolf.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_wasteland_dire_wolf.glb"
+      preview_image: "docs/shared/models/previews/monster_wasteland_dire_wolf.webp"
+      size_kb: 1948
+      target_height_m: 1.45
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "銀灰與炭黑漸層狼毛、淺灰腹毛、琥珀／赤紅兇眼與象牙尖牙"
+      palette_hex: ["#2C2724", "#756C64", "#544C46", "#A9A39B"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-090"]
+      license: "CC BY-SA 4.0"
+    - id: monster_maneater_flytrap
+      category: "monsters"
+      name: "食人捕蠅花（森林／沼澤系植物魔物） (Maneater Flytrap Plant)"
+      path: "docs/shared/models/monsters/monster_maneater_flytrap.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_maneater_flytrap.glb"
+      preview_image: "docs/shared/models/previews/monster_maneater_flytrap.webp"
+      size_kb: 2701
+      target_height_m: 2.4
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "深翠綠藤蔓與葉片、猩紅／紫紅捕蟲口器內壁、骨白色尖刺齒列"
+      palette_hex: ["#746A57", "#564B38", "#959878", "#ABB498"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-075"]
+      license: "CC BY-SA 4.0"
+    - id: monster_living_heavy_knight
+      category: "monsters"
+      name: "迷宮活體重甲騎士（高階迷宮守衛／中 Boss） (Labyrinth Living Heavy Knight)"
+      path: "docs/shared/models/monsters/monster_living_heavy_knight.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_living_heavy_knight.glb"
+      preview_image: "docs/shared/models/previews/monster_living_heavy_knight.webp"
+      size_kb: 2757
+      target_height_m: 2.35
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "暗鐵黑曜重型板甲、古銅／冷銀雕紋鑲邊、深紅殘破戰裙"
+      palette_hex: ["#1A1917", "#393836", "#5A5855", "#777674"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["010-100"]
+      license: "CC BY-SA 4.0"
+    - id: monster_armored_cave_spider
+      category: "monsters"
+      name: "迷宮洞窟鎧甲巨蛛（洞窟／地下迷宮魔物） (Armored Cave Spider)"
+      path: "docs/shared/models/monsters/monster_armored_cave_spider.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_armored_cave_spider.glb"
+      preview_image: "docs/shared/models/previews/monster_armored_cave_spider.webp"
+      size_kb: 1964
+      target_height_m: 1.9
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "黑曜紫黑幾丁質甲殼、暗紅／毒綠斑紋與多眼點綴、骨刺節肢"
+      palette_hex: ["#484646", "#696664", "#352C26", "#88817B"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-099"]
+      license: "CC BY-SA 4.0"
+    - id: monster_canyon_wyvern
+      category: "monsters"
+      name: "峽谷雙足飛龍（高層峽谷／浮空飛行魔物） (Canyon Wyvern)"
+      path: "docs/shared/models/monsters/monster_canyon_wyvern.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_canyon_wyvern.glb"
+      preview_image: "docs/shared/models/previews/monster_canyon_wyvern.webp"
+      size_kb: 2034
+      target_height_m: 4.2
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "暗青灰／青銅龍鱗、古褐皮質翼膜、象牙骨刺與翼爪"
+      palette_hex: ["#463C34", "#66574A", "#877766", "#2B231C"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["020-100"]
+      license: "CC BY-SA 4.0"
+    - id: monster_ancient_gargoyle
+      category: "monsters"
+      name: "古代石像鬼（神殿／尖塔／哥德迷宮守衛） (Ancient Stone Gargoyle)"
+      path: "docs/shared/models/monsters/monster_ancient_gargoyle.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_ancient_gargoyle.glb"
+      preview_image: "docs/shared/models/previews/monster_ancient_gargoyle.webp"
+      size_kb: 2708
+      target_height_m: 2.8
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "風化花崗岩青灰石質、微青苔暗影縫隙、深邃石雕羽翼與利爪"
+      palette_hex: ["#332C25", "#1A130C", "#5B5447", "#7B7466"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: monster_goblin_raider
+      category: "monsters"
+      name: "迷宮地精掠奪者（低～中層洞窟與迷宮雜兵） (Labyrinth Goblin Raider)"
+      path: "docs/shared/models/monsters/monster_goblin_raider.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_goblin_raider.glb"
+      preview_image: "docs/shared/models/previews/monster_goblin_raider.webp"
+      size_kb: 1946
+      target_height_m: 1.38
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "橄欖暗綠皮膚、粗褐皮革護具與腰包、生鏽鍛鐵短兵"
+      palette_hex: ["#695647", "#887867", "#A59987", "#493629"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-050"]
+      license: "CC BY-SA 4.0"
+    - id: monster_dark_elf_swordswoman
+      category: "monsters"
+      name: "暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人） (Dark Elf Swordswoman)"
+      path: "docs/shared/models/monsters/monster_dark_elf_swordswoman.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_dark_elf_swordswoman.glb"
+      preview_image: "docs/shared/models/previews/monster_dark_elf_swordswoman.webp"
+      size_kb: 1816
+      target_height_m: 1.7
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "古銅麥色肌膚、銀白長髮、深紫黑與銀邊輕盈精靈戰甲"
+      palette_hex: ["#FAF9F9", "#373738", "#181816", "#555758"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["003-075"]
+      license: "CC BY-SA 4.0"
+    - id: weapon_elucidator_obsidian_sword
+      category: "weapons"
+      name: "闡釋者風格・黑曜鍛鋼單手劍（Elucidator Style） (Elucidator-Style Obsidian One-Handed Sword)"
+      path: "docs/shared/models/weapons/weapon_elucidator_obsidian_sword.glb"
+      relative_from_demo: "../../shared/models/weapons/weapon_elucidator_obsidian_sword.glb"
+      preview_image: "docs/shared/models/previews/weapon_elucidator_obsidian_sword.webp"
+      size_kb: 747
+      target_height_m: 1.22
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "純黑曜石鍛鋼劍身、亮銀鋒利刃口與護手鑲邊、黑革纏柄"
+      palette_hex: ["#36383A", "#55575A", "#161618", "#737577"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: weapon_dark_repulser_dragon_sword
+      category: "weapons"
+      name: "逐暗者風格・海藍龍晶長劍（Dark Repulser Style） (Dark Repulser-Style Aquamarine Dragon-Crystal Sword)"
+      path: "docs/shared/models/weapons/weapon_dark_repulser_dragon_sword.glb"
+      relative_from_demo: "../../shared/models/weapons/weapon_dark_repulser_dragon_sword.glb"
+      preview_image: "docs/shared/models/previews/weapon_dark_repulser_dragon_sword.webp"
+      size_kb: 559
+      target_height_m: 1.24
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "湖水綠／海藍龍晶半光澤劍身、白銀護手與菱形劍鍔、淺青握柄"
+      palette_hex: ["#A8A8A9", "#777879", "#292724", "#58595A"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["048-100"]
+      license: "CC BY-SA 4.0"
+    - id: weapon_lambent_light_rapier
+      category: "weapons"
+      name: "閃爍之光風格・象牙銀細劍（Lambent Light Style） (Lambent Light-Style Ivory-Silver Rapier)"
+      path: "docs/shared/models/weapons/weapon_lambent_light_rapier.glb"
+      relative_from_demo: "../../shared/models/weapons/weapon_lambent_light_rapier.glb"
+      preview_image: "docs/shared/models/previews/weapon_lambent_light_rapier.webp"
+      size_kb: 773
+      target_height_m: 1.26
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "象牙白與流銀細長劍身、精緻銀白鏤空護手、冰藍寶石鑲嵌點綴"
+      palette_hex: ["#939699", "#787A7B", "#323335", "#B6B2AB"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: weapon_liberator_paladin_shield
+      category: "weapons"
+      name: "解放者風格・聖騎士十字重盾（Liberator Style） (Liberator-Style Paladin Cross Tower Shield)"
+      path: "docs/shared/models/weapons/weapon_liberator_paladin_shield.glb"
+      relative_from_demo: "../../shared/models/weapons/weapon_liberator_paladin_shield.glb"
+      preview_image: "docs/shared/models/previews/weapon_liberator_paladin_shield.webp"
+      size_kb: 1841
+      target_height_m: 1.35
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "聖白琺瑯盾面、緋紅與金邊十字紋章、厚重精鋼包邊與鉚釘"
+      palette_hex: ["#765B46", "#C4AB79", "#957B57", "#943C3C"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: weapon_klein_crimson_katana
+      category: "weapons"
+      name: "克萊因風格・緋紅打刀（風林火山武士刀） (Klein-Style Crimson Katana)"
+      path: "docs/shared/models/weapons/weapon_klein_crimson_katana.glb"
+      relative_from_demo: "../../shared/models/weapons/weapon_klein_crimson_katana.glb"
+      preview_image: "docs/shared/models/previews/weapon_klein_crimson_katana.webp"
+      size_kb: 423
+      target_height_m: 1.28
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "冷銀彎曲鍛鋼刀刃、緋紅菱紋柄卷與漆鞘、古銅金雕紋刀鍔"
+      palette_hex: ["#868889", "#751418", "#A5A7A7", "#68696B"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: weapon_agil_heavy_battleaxe
+      category: "weapons"
+      name: "艾基爾風格・重型雙手戰斧 (Agil-Style Heavy Two-Handed Battleaxe)"
+      path: "docs/shared/models/weapons/weapon_agil_heavy_battleaxe.glb"
+      relative_from_demo: "../../shared/models/weapons/weapon_agil_heavy_battleaxe.glb"
+      preview_image: "docs/shared/models/previews/weapon_agil_heavy_battleaxe.webp"
+      size_kb: 1339
+      target_height_m: 1.75
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "深鐵灰鍛造寬刃斧頭、亮銀刃緣、深棕硬木長柄與皮革纏帶"
+      palette_hex: ["#373637", "#744A2A", "#565758", "#A6A8AA"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: landmark_teleport_gate_arch
+      category: "landmarks"
+      name: "轉移門巨型石拱（每層主城廣場必備跨層傳送門） (Teleport Gate Monumental Stone Arch)"
+      path: "docs/shared/models/landmarks/landmark_teleport_gate_arch.glb"
+      relative_from_demo: "../../shared/models/landmarks/landmark_teleport_gate_arch.glb"
+      preview_image: "docs/shared/models/previews/landmark_teleport_gate_arch.webp"
+      size_kb: 2421
+      target_height_m: 14
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "淺灰白雕花巨石拱門、古銅符文鑲嵌線條、冰藍能量紋飾點綴"
+      palette_hex: ["#7A7A79", "#979796", "#66635C", "#484745"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: landmark_boss_room_bronze_doors
+      category: "landmarks"
+      name: "守層 Boss 房青銅雙開巨門（每層迷宮終點標配） (Floor Boss Room Giant Bronze Double Doors)"
+      path: "docs/shared/models/landmarks/landmark_boss_room_bronze_doors.glb"
+      relative_from_demo: "../../shared/models/landmarks/landmark_boss_room_bronze_doors.glb"
+      preview_image: "docs/shared/models/previews/landmark_boss_room_bronze_doors.webp"
+      size_kb: 2501
+      target_height_m: 10.5
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "厚重古銅與氧化青綠銅鏽浮雕門扇、深灰花崗岩門框、金銅立體徽記"
+      palette_hex: ["#7A7467", "#474949", "#694729", "#A69888"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: landmark_f022_lakeside_cabin
+      category: "landmarks"
+      name: "第 22 層湖畔林間原木小屋（桐人與亞絲娜新婚小屋） (Floor 022 Lakeside Forest Log Cabin)"
+      path: "docs/shared/models/landmarks/landmark_f022_lakeside_cabin.glb"
+      relative_from_demo: "../../shared/models/landmarks/landmark_f022_lakeside_cabin.glb"
+      preview_image: "docs/shared/models/previews/landmark_f022_lakeside_cabin.webp"
+      size_kb: 2915
+      target_height_m: 7.8
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "溫潤原木棕圓木牆壁、深褐／青灰斜坡瓦頂、暖灰石砌煙囪與木質露台"
+      palette_hex: ["#986948", "#55575A", "#978569", "#B6AA96"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["022", "001-075"]
+      license: "CC BY-SA 4.0"
+    - id: landmark_f048_lisbeth_smithshop
+      category: "landmarks"
+      name: "第 48 層莉茲貝特鍛造工坊（琳達司武器店） (Floor 048 Lisbeth Smithshop (Lindarth))"
+      path: "docs/shared/models/landmarks/landmark_f048_lisbeth_smithshop.glb"
+      relative_from_demo: "../../shared/models/landmarks/landmark_f048_lisbeth_smithshop.glb"
+      preview_image: "docs/shared/models/previews/landmark_f048_lisbeth_smithshop.webp"
+      size_kb: 2615
+      target_height_m: 10.2
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "米白石灰泥牆、深棕都鐸半木桁架、紅陶／赤褐瓦頂、石造鍛造煙囪與木質店招"
+      palette_hex: ["#694A34", "#88847B", "#94473B", "#766858"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["048", "001-075"]
+      license: "CC BY-SA 4.0"
+    - id: landmark_f100_ruby_palace
+      category: "landmarks"
+      name: "第 100 層紅玉宮（Ruby Palace — 艾恩葛朗特最終決戰殿堂） (Floor 100 Ruby Palace)"
+      path: "docs/shared/models/landmarks/landmark_f100_ruby_palace.glb"
+      relative_from_demo: "../../shared/models/landmarks/landmark_f100_ruby_palace.glb"
+      preview_image: "docs/shared/models/previews/landmark_f100_ruby_palace.webp"
+      size_kb: 2762
+      target_height_m: 42
+      textures: "360° full-color PBR 768px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "象牙白大理石尖塔與列柱、深紅寶石色穹頂與彩窗、鎏金哥德尖頂裝飾"
+      palette_hex: ["#EAE9E4", "#D9C8A8", "#A8A7A6", "#B66956"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["100"]
+      license: "CC BY-SA 4.0"
+    - id: landmark_f050_agil_antique_shop
+      category: "landmarks"
+      name: "第 50 層艾基爾古董雜貨店（阿爾格特商業街名店） (Floor 050 Agil Antique & Sundries Shop (Algade))"
+      path: "docs/shared/models/landmarks/landmark_f050_agil_antique_shop.glb"
+      relative_from_demo: "../../shared/models/landmarks/landmark_f050_agil_antique_shop.glb"
+      preview_image: "docs/shared/models/previews/landmark_f050_agil_antique_shop.webp"
+      size_kb: 2904
+      target_height_m: 10.8
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "暖米黃泥牆與深胡桃木樑柱、紅褐石板屋頂、古銅吊牌與陳列櫥窗"
+      palette_hex: ["#484D52", "#9A876A", "#64462B", "#C8B595"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["050", "001-075"]
+      license: "CC BY-SA 4.0"
+    - id: landmark_labyrinth_ruins_entrance
+      category: "landmarks"
+      name: "迷宮入口神殿遺跡（野外迷宮塔／遺跡入口建築） (Labyrinth Entrance Temple Ruins)"
+      path: "docs/shared/models/landmarks/landmark_labyrinth_ruins_entrance.glb"
+      relative_from_demo: "../../shared/models/landmarks/landmark_labyrinth_ruins_entrance.glb"
+      preview_image: "docs/shared/models/previews/landmark_labyrinth_ruins_entrance.webp"
+      size_kb: 1985
+      target_height_m: 16
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "風化青灰與暖沙色古代巨石斷柱、苔蘚深綠點綴、陰暗拱門深處"
+      palette_hex: ["#1A1A16", "#AAA588", "#8A8767", "#63584A"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: landmark_monument_of_life_chapel
+      category: "landmarks"
+      name: "復活紀念碑小禮拜堂（安全區石造教堂／生命之碑聖堂） (Monument of Life Small Chapel)"
+      path: "docs/shared/models/landmarks/landmark_monument_of_life_chapel.glb"
+      relative_from_demo: "../../shared/models/landmarks/landmark_monument_of_life_chapel.glb"
+      preview_image: "docs/shared/models/previews/landmark_monument_of_life_chapel.webp"
+      size_kb: 2142
+      target_height_m: 12.5
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "冷灰白哥德石牆與尖拱、深石板藍灰尖頂、彩繪花窗與石雕十字架"
+      palette_hex: ["#797C77", "#C3BCA9", "#84B4AA", "#989688"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: prop_labyrinth_iron_chest_closed
+      category: "props"
+      name: "迷宮鍛鐵寶箱（關閉版） (Labyrinth Forged-Iron Treasure Chest (Closed))"
+      path: "docs/shared/models/props/prop_labyrinth_iron_chest_closed.glb"
+      relative_from_demo: "../../shared/models/props/prop_labyrinth_iron_chest_closed.glb"
+      preview_image: "docs/shared/models/previews/prop_labyrinth_iron_chest_closed.webp"
+      size_kb: 1808
+      target_height_m: 0.95
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "深橡木箱體、黑灰鍛鐵包邊與鉚釘、古銅鎖扣與雕花紋飾"
+      palette_hex: ["#57473A", "#76665A", "#AB8367", "#452C1A"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: prop_labyrinth_iron_chest_open
+      category: "props"
+      name: "迷宮鍛鐵寶箱（開啟版） (Labyrinth Forged-Iron Treasure Chest (Open))"
+      path: "docs/shared/models/props/prop_labyrinth_iron_chest_open.glb"
+      relative_from_demo: "../../shared/models/props/prop_labyrinth_iron_chest_open.glb"
+      preview_image: "docs/shared/models/previews/prop_labyrinth_iron_chest_open.webp"
+      size_kb: 2568
+      target_height_m: 1.15
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "深橡木開蓋箱體、黑灰鍛鐵包邊、古銅鎖件、內襯深紅／金光寶藏質感"
+      palette_hex: ["#794825", "#46423C", "#9A6338", "#EAB866"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: prop_guild_quest_board
+      category: "props"
+      name: "主城公會任務佈告欄（每層主城廣場任務互動看板） (Main Town Guild Quest Bulletin Board)"
+      path: "docs/shared/models/props/prop_guild_quest_board.glb"
+      relative_from_demo: "../../shared/models/props/prop_guild_quest_board.glb"
+      preview_image: "docs/shared/models/previews/prop_guild_quest_board.webp"
+      size_kb: 1999
+      target_height_m: 2.8
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "深棕橡木支架與雨棚、泛黃羊皮紙懸賞單、緋紅蠟封與黑鐵掛燈"
+      palette_hex: ["#775B45", "#35373B", "#857C73", "#5D422B"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: prop_polyhedron_crystal
+      category: "props"
+      name: "多面體轉移／回復結晶（SAO 經典棱柱結晶道具） (Polyhedron Teleport / Healing Crystal)"
+      path: "docs/shared/models/props/prop_polyhedron_crystal.glb"
+      relative_from_demo: "../../shared/models/props/prop_polyhedron_crystal.glb"
+      preview_image: "docs/shared/models/previews/prop_polyhedron_crystal.webp"
+      size_kb: 964
+      target_height_m: 0.45
+      textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
+      colors: "冰藍／青碧半透感多面體結晶體、高光切面稜線（可在材質中調色切換轉移藍／回復綠／解毒黃）"
+      palette_hex: ["#077BB5", "#858786", "#6B6B6B", "#4A7E99"]
+      compression: "EXT_meshopt_compression"
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
