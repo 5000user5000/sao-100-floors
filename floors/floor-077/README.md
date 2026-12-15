@@ -32,7 +32,7 @@ ai_role: "AI assisted with workflow and formatting; concept selected by contribu
 - **代表任務**：玩家可透過打怪後到驛站兌換修橋材料，或自行採集材料（例如砍樹）。兩種修橋路線都需要 6 塊防潮木板、3 束濕地韌纖維繩與 8 個金屬連接件；付費委託另付施工費，只有親自修復才可獲得稱號「最會修橋之人」。詳見[修橋任務](./quests/quest-f077-bridge-repair.md)。
 
 ## 3. 關鍵人物與 NPC（Characters）
-- **代表性 NPC**：[慧傑（Jackson）](./npcs/npc-jackson-material-exchange.md)負責鑑定與兌換第 77 層怪物掉落物；修橋委託 NPC 的名稱與個性待構思。
+- **代表性 NPC**：[慧傑（Jackson）](./npcs/npc-jackson-material-exchange.md) 負責鑑定與兌換第 77 層怪物掉落物；[歸桂（Guigui）](./npcs/npc-guigui-bridge-repair.md) 負責修橋委託施工。歸桂檔案另載有麻將露西的彩蛋設定；麻將露西是露西群體中的一隻特殊變種，也會在濕地出沒。
 
 ## 4. 怪物生態與守層 Boss（Ecosystem & Floor Boss）
 - **怪物圖鑑**：見[第 77 層怪物與掉落規格](./monsters.md)。
