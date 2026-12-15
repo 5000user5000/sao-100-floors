@@ -22,14 +22,14 @@ export const BOSS_DESIGN = Object.freeze({
   wolfBite: { tele: 0.8, dmg: 643 },                 // 血狼撲咬：伏低 0.8 秒；8%
   mark: { tele: 1.0 },                               // 獵物標記：低吼 1.0 秒
   pounce: { tele: 1.0, dmg: 2731, slide: 2.0 },      // 追獵撲擊：伏低 1.0 秒、直線爪痕；34%；撲空後滑行約 2 秒
-  sweep: { tele: 0.9, dmg: 1928, r: 5 },             // 鏈甲橫甩：轉身 0.9 秒；近身 360°、24%＋擊退；退出 5 m
+  sweep: { tele: 1.3, dmg: 1928, r: 3.5 },           // 鏈甲橫甩：設計檔轉身 0.9 秒、退出 5 m；試玩回饋（範圍太大太快、走路躲不掉）→ 前搖 1.3 秒、身體邊緣外 3.5 m；近身 360°、24%＋擊退
   maul: { tele: 0.8, dmg: 2249 },                    // 撕咬：張口 0.8 秒、嘴邊紅光；單體 28%
   hunt: { tele: 1.2, wolves: 4 },                    // 群狼圍獵：長嚎 1.2 秒、兩欄同開（設計檔 6 隻；試玩回饋小狼只穿插，減為 4 隻）
   leap: { tele: 1.0, r: 4.5, dmg: 2249, air: 0.8, window: 1.6 }, // 躍擊（本原型新增）：伏低 1.0 秒、落點紅圈 4.5 m、28%＋擊退；落地硬直 1.6 秒
-  fstomp: { tele: 0.8, r: 7, half: 50, dmg: 1767 },  // 前爪踏擊（王座踏擊移到場上）：前方扇形 7 m、22%＋擊退
+  fstomp: { tele: 1.2, r: 5.5, half: 40, dmg: 1767 }, // 前爪踏擊（王座踏擊移到場上）：試玩回饋 7 m／±50°／0.8 秒 → 5.5 m／±40°／1.2 秒；22%＋擊退
   p2Window: 2.5,                                     // 灌雨結束：踩進濕地失衡約 2.5 秒
   charge: { tele: 1.2, count: 2, gap: 1.5, w: 4, base: 1767, per: 0.06, cap: 3213 }, // 裂陣突進
-  spin: { tele: 0.9, r: 7, dmg: 2410 },              // 孤狼迴旋：尾巴甩動 0.9 秒、半徑 7 m、30%
+  spin: { tele: 1.3, r: 3.5, dmg: 2410 },            // 孤狼迴旋：設計檔甩尾 0.9 秒、半徑 7 m（從中心量，側面等於身體外 5.5 m）；試玩回饋 → 前搖 1.3 秒、身體邊緣外 3.5 m；30%
   scentHunt: { tele: 1.0, dmg: 2571 },               // 嗅跡追獵：嗅地 1.0 秒；32%
   p3Window: 2.5,                                     // 突進撞牆失衡約 2.5 秒
   length: 9, shoulder: 4,                            // §1：體長約 9 m、肩高約 4 m
@@ -705,7 +705,7 @@ export function createBossFight(scene, opts) {
         B.nextCharge -= dt;
         const p = highestScent() || P;
         faceTo(p.x, p.z, dt, 3);
-        const near = members().filter((m) => Math.hypot(m.x - king.x, m.z - king.z) < D.spin.r);
+        const near = members().filter((m) => capDist(m.x, m.z).d < D.spin.r - 0.5);
         if (B.window <= 0) {
           if (B.nextCharge <= 0) { B.chargeRound = (B.flag.charges || D.charge.count); startCharge(); }
           else if (near.length >= 2 && B.cds.spin <= 0) startSpin();
@@ -876,7 +876,7 @@ export function createBossFight(scene, opts) {
     const mid = { x: (c.ax + c.bx) / 2, z: (c.az + c.bz) / 2 }, half = Math.hypot(c.bx - c.ax, c.bz - c.az) / 2;
     startAct('sweep', D.sweep.tele, { decal: decals.capsule(mid.x, HALL.y, mid.z, king.heading, half, c.r + D.sweep.r) });
     sfx.chain(D.sweep.tele, 0.7);
-    call('鏈甲橫甩——近戰退出 5 m！', 'danger', 1.3);
+    call('鏈甲橫甩——近戰退開 4 m！', 'danger', 1.3);
     alliesEvade((x, z) => { const cd = capDist(x, z); if (cd.d > D.sweep.r + 0.2) return null; const dx = x - cd.px, dz = z - cd.pz, d = Math.hypot(dx, dz) || 1; return [cd.px + dx / d * (D.sweep.r + 2), cd.pz + dz / d * (D.sweep.r + 2)]; });
   }
   function startMaul(m) {
@@ -1054,10 +1054,12 @@ export function createBossFight(scene, opts) {
   }
   function startSpin() {
     B.cds.spin = C.spinCd;
-    startAct('spin', D.spin.tele, { decal: decals.circle(king.x, HALL.y, king.z, D.spin.r) });
+    const c = capsule();
+    const mid = { x: (c.ax + c.bx) / 2, z: (c.az + c.bz) / 2 }, half = Math.hypot(c.bx - c.ax, c.bz - c.az) / 2;
+    startAct('spin', D.spin.tele, { decal: decals.capsule(mid.x, HALL.y, mid.z, king.heading, half, c.r + D.spin.r) });
     sfx.wind(1.2);
-    call('孤狼迴旋——退出 7 m！', 'danger', 1.2);
-    alliesEvade((x, z) => { const dx = x - king.x, dz = z - king.z, d = Math.hypot(dx, dz) || 1; return d < D.spin.r + 0.5 ? [king.x + dx / d * (D.spin.r + 2), king.z + dz / d * (D.spin.r + 2)] : null; });
+    call('孤狼迴旋——退開 4 m！', 'danger', 1.2);
+    alliesEvade((x, z) => { const cd = capDist(x, z); if (cd.d > D.spin.r + 0.2) return null; const dx = x - cd.px, dz = z - cd.pz, d = Math.hypot(dx, dz) || 1; return [cd.px + dx / d * (D.spin.r + 2), cd.pz + dz / d * (D.spin.r + 2)]; });
   }
   function startScentHunt() {
     B.cds.scentHunt = C.scentHuntCd;
@@ -1103,7 +1105,7 @@ export function createBossFight(scene, opts) {
     } else if (A.name === 'spin') {
       if (A.phase === 'tele') { pose.tailSwing = 1; pose.crouch = 0.2; A.decal.mat.uniforms.uProg.value = A.t / A.tele; if (A.t >= A.tele) {
         A.phase = 'spin'; A.t = 0; decals.free(A.decal);
-        for (const m of members()) if (Math.hypot(m.x - king.x, m.z - king.z) < D.spin.r) hit(m, D.spin.dmg, '孤狼迴旋', king, 3);
+        for (const m of members()) if (capDist(m.x, m.z).d < D.spin.r) hit(m, D.spin.dmg, '孤狼迴旋', king, 3);
         sfx.wind(0.5); opts.shake(0.3);
       } }
       else { king.heading += dt * 12; pose.tailSwing = 1; if (A.t > 0.55) B.act = null; }
