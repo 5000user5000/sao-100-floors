@@ -4,7 +4,7 @@
 // 全部程序化幾何；石塊、立石、經幡三角旗、燈籠都用 InstancedMesh（每個實例自帶顏色）。AI-assisted（Claude），human_curator: @clktease。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { paintRock, woodTexture, pebbleGeometry, flameMaterial } from './paint.js';
+import { paintRock, weatherStone, woodTexture, pebbleGeometry, flameMaterial } from './paint.js';
 import { ropeGeometry, ropeMaterial } from './camp.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -24,7 +24,7 @@ export function buildWindShrine(scene, { center, heightAt, colliders, anim, rand
   const toRoad = 2.5;                                      // 台階朝西南（碎石路與遺跡哨那側）；角度 a → 方向 (cos a, sin a)
 
   // ----- 石材（共用岩面著色：三平面岩紋＋頂面苔＋底部濕暗） -----
-  const stoneMat = paintRock(new THREE.MeshStandardMaterial({ color: 0x9c9a96, roughness: 0.92 }), { scale: 0.22, moss: 0.55, mossColor: 0x5d6b2c, wet: 0.35, mossFrom: 0.55 });
+  const stoneMat = weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0x9c9a96, roughness: 0.92 }), { scale: 0.22, moss: 0.55, mossColor: 0x5d6b2c, wet: 0.35, mossFrom: 0.55 }), { base: lo });
   // 切石：方塊加輕微雜訊推擠（不是圓卵石），稜角保留
   const cutStone = (seed) => {
     const g = new THREE.BoxGeometry(1, 1, 1, 3, 2, 2), p = g.attributes.position;

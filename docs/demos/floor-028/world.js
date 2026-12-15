@@ -123,15 +123,21 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   tg.translate(0, 0, SOUTH / 2);
   const pos = tg.attributes.position;
   const col = new Float32Array(pos.count * 3);
+  const roadOff = new Float32Array(pos.count);   // 到碎石路中線的有號距離（給著色器畫車轍與路中草）
   const cGrassA = new THREE.Color(0x4a6a2e), cGrassB = new THREE.Color(0x6e783a), cGrassC = new THREE.Color(0x36532a), cHeath = new THREE.Color(0x5a4448);
-  const cGravel = new THREE.Color(0x8d877b), cGravelDark = new THREE.Color(0x6b665e);
+  const cGravel = new THREE.Color(0x8f8a76), cGravelDark = new THREE.Color(0x6b665e);
   const cBed = new THREE.Color(0x4a4537), cBank = new THREE.Color(0x5d5a3c), cTown = new THREE.Color(0x6a5c4a), cTownWet = new THREE.Color(0x4a4036), cTownDust = new THREE.Color(0x857864);
   const tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     pos.setY(i, heightAt(x, z));
     const n = noise2(x * 0.08, z * 0.08), n2 = noise2(x * 0.5 + 40, z * 0.5);
-    const sd = distToPolyline(x, z, STREAM).d, rd = distToPolyline(x, z, ROAD).d;
+    const sd = distToPolyline(x, z, STREAM).d, rq = distToPolyline(x, z, ROAD), rd = rq.d;
+    {
+      const [ax, az] = ROAD[rq.i], [bx, bz] = ROAD[rq.i + 1];
+      const side = Math.sign((bx - ax) * (z - az) - (bz - az) * (x - ax)) || 1;
+      roadOff[i] = Math.min(6, rd) * side;
+    }
     tmp.copy(cGrassA).lerp(cGrassB, smooth(0.35, 0.8, n)).lerp(cGrassC, smooth(0.55, 0.95, n2) * 0.5);
     tmp.lerp(cHeath, smooth(0.62, 0.9, noise2(x * 0.03 + 71, z * 0.03 - 13)) * 0.55);   // 石楠叢的紫褐色塊
     if (rd < ROAD_HALF_W + 0.7) {
@@ -151,13 +157,14 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
   }
   tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  tg.setAttribute('aRoad', new THREE.BufferAttribute(roadOff, 1));
   tg.computeVertexNormals();
   const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0 });
   // 手繪地面：三個尺度的雜訊在世界座標上調變頂點色（大塊明暗、草叢斑駁、細碎顆粒），碎石路多一層卵石紋
   terrainMat.onBeforeCompile = (sh) => {
     sh.uniforms.uNoise = { value: noiseTexture() };
-    sh.vertexShader = 'varying vec2 vGroundW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGroundW = position.xz;');
-    sh.fragmentShader = 'varying vec2 vGroundW;\nuniform sampler2D uNoise;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.vertexShader = 'attribute float aRoad;\nvarying float vRoad;\nvarying vec2 vGroundW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGroundW = position.xz;\nvRoad = aRoad;');
+    sh.fragmentShader = 'varying float vRoad;\nvarying vec2 vGroundW;\nuniform sampler2D uNoise;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       {
         float n1 = texture2D(uNoise, vGroundW * 0.013).r;
         float n2 = texture2D(uNoise, vGroundW * 0.09).g;
@@ -166,6 +173,15 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
         float gravel = 1.0 - smoothstep(0.04, 0.12, grey);
         diffuseColor.rgb *= 0.74 + 0.42 * n1 + 0.28 * (n2 - 0.5) + mix(0.18, 0.5, gravel) * (n3 - 0.5);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.04, 0.8), smoothstep(0.6, 0.85, n2) * 0.35 * (1.0 - gravel));
+        // 碎石路：兩道壓實偏濕的車轍、路中央一條稀疏的草、路緣被草吃進來（有號距離內插後取絕對值）
+        float off = abs(vRoad);
+        float onRoad = 1.0 - smoothstep(2.1, 2.7, off);
+        float rut = (1.0 - smoothstep(0.1, 0.4, abs(off - 0.92 - (n2 - 0.5) * 0.25))) * onRoad;
+        diffuseColor.rgb *= 1.0 - 0.3 * rut;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.86, 0.92, 1.0), rut * 0.45);
+        float crown = (1.0 - smoothstep(0.12, 0.42, off)) * smoothstep(0.42, 0.7, n3 * 0.6 + n2 * 0.6) * onRoad;
+        float edge = smoothstep(1.55, 2.3, off + (n3 - 0.5) * 0.9 + (n2 - 0.5) * 0.6) * onRoad;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.34, 0.13) * (0.8 + 0.5 * n3), max(crown * 0.6, edge * 0.55));
       }`);
   };
   const terrain = new THREE.Mesh(tg, terrainMat);
@@ -190,6 +206,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
         const t = rand(), off = (rand() * 2 - 1) * (ROAD_HALF_W - 0.2);
         const x = ax + (bx - ax) * t + nx * off, z = az + (bz - az) * t + nz * off;
         if (surfaceAt(x, z) !== 'gravel') continue;
+        if (Math.abs(Math.abs(off) - 0.92) < 0.3 && rand() < 0.88) continue;   // 車轍裡少碎石
         p.set(x, heightAt(x, z) + 0.02, z);
         q.setFromEuler(new THREE.Euler(rand() * 0.6, rand() * 6.28, rand() * 0.6));
         const sc = 0.4 + rand() * rand() * 1.8; s.set(sc * (0.75 + rand() * 0.5), sc * (0.7 + rand() * 0.6), sc * (0.75 + rand() * 0.5));
@@ -500,7 +517,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     const g = new THREE.CylinderGeometry(430, 470, 90, 180, 12, true);
     const pp = g.attributes.position;
     const colr = new Float32Array(pp.count * 3);
-    const cBase = new THREE.Color(0x5a5a78), cTop = new THREE.Color(0x7e7896), cSnow = new THREE.Color(0xe2d6de), cc = new THREE.Color();
+    const cBase = new THREE.Color(0x4f6684), cTop = new THREE.Color(0x8299b8), cSnow = new THREE.Color(0xf0f3f8), cc = new THREE.Color();
     for (let i = 0; i < pp.count; i++) {
       const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i), a = Math.atan2(z, x);
       const v = (y + 45) / 90;

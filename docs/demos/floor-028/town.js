@@ -4,7 +4,7 @@
 // 全部程序化幾何；同材質的靜態零件合併成一個網格（每種材質一次 draw call）。AI-assisted（Claude），human_curator: @clktease。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { paintRock, woodTexture, barkTexture, clothTexture, noiseTexture, pebbleGeometry } from './paint.js';
+import { paintRock, weatherStone, woodTexture, barkTexture, clothTexture, noiseTexture, pebbleGeometry } from './paint.js';
 import {
   ashlarTexture, shingleTexture, plankTexture, cobbleTexture, windowTexture, noticeBoardTexture, signTexture,
   guildBannerTexture, formationTexture, portalMaterial, puffTexture
@@ -45,8 +45,8 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
   // ---------------- 材質 ----------------
   const ash = ashlarTexture();
   const M = {
-    wall: paintRock(new THREE.MeshStandardMaterial({ color: 0x75747a, roughness: 0.93 }), { tex: ash, scale: 0.5, moss: 0.8, mossFrom: 0.5, wet: 0.4 }),
-    quoin: paintRock(new THREE.MeshStandardMaterial({ color: 0x9c978d, roughness: 0.9 }), { tex: ash, scale: 0.9, moss: 0.55, mossFrom: 0.6, wet: 0.3 }),
+    wall: weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0x8e8982, roughness: 0.93 }), { tex: ash, scale: 0.5, moss: 0.8, mossFrom: 0.5, wet: 0.4 }), { base: Y }),
+    quoin: weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0xb2aa9a, roughness: 0.9 }), { tex: ash, scale: 0.9, moss: 0.55, mossFrom: 0.6, wet: 0.3 }), { base: Y, warmCool: 0.6 }),
     roof: new THREE.MeshStandardMaterial({ map: shingleTexture(), roughness: 0.95 }),
     plank: new THREE.MeshStandardMaterial({ map: plankTexture(), roughness: 0.95 }),
     beam: new THREE.MeshStandardMaterial({ map: woodTexture(), color: 0x5e4c3e, roughness: 0.9 }),
@@ -57,7 +57,7 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
     glass: new THREE.MeshStandardMaterial({ map: windowTexture(), emissiveMap: windowTexture(), emissive: 0xffffff, emissiveIntensity: 1.25, roughness: 0.35 }),
     glassDim: new THREE.MeshStandardMaterial({ map: windowTexture(), emissiveMap: windowTexture(), emissive: 0xffffff, emissiveIntensity: 0.18, roughness: 0.35, color: 0x777777 }),
     lamp: new THREE.MeshStandardMaterial({ color: 0x5a3a20, emissive: 0xff9a40, emissiveIntensity: 1.1, roughness: 0.3 }),
-    kerb: paintRock(new THREE.MeshStandardMaterial({ color: 0x8e8980, roughness: 0.9 }), { tex: ash, scale: 1.2, moss: 0.12, mossFrom: 0.8, wet: 0.2 }),
+    kerb: weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: 0.9 }), { tex: ash, scale: 1.2, moss: 0.12, mossFrom: 0.8, wet: 0.2 }), { base: Y, streak: 0 }),
     slit: new THREE.MeshBasicMaterial({ color: 0x0c0b0b }),
     cobble: new THREE.MeshStandardMaterial({ map: cobbleTexture(), roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     cloth: new THREE.MeshStandardMaterial({ map: clothTexture(), color: 0xb07a5a, roughness: 0.95, side: THREE.DoubleSide }),

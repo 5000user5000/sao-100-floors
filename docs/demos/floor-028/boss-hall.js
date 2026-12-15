@@ -4,7 +4,7 @@
 // 全部程序化幾何；同材質的靜態零件合併成一個網格。AI-assisted（Claude），human_curator: @clktease。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { paintRock, woodTexture, noiseTexture, canvasTexture, flameMaterial, pebbleGeometry, clothTexture } from './paint.js';
+import { paintRock, weatherStone, woodTexture, noiseTexture, canvasTexture, flameMaterial, pebbleGeometry, clothTexture } from './paint.js';
 import { ashlarTexture } from './town-paint.js';
 import { T, at, boxG, prep } from './town.js';
 
@@ -108,9 +108,9 @@ export function buildHall(scene, { uTime }) {
   const ash = ashlarTexture();
   const uRain = { value: 0 }, uDark = { value: 0 };
   const M = {
-    wall: paintRock(new THREE.MeshStandardMaterial({ color: 0x5a585c, roughness: 0.92 }), { tex: ash, scale: 0.42, moss: 0.25, mossFrom: 0.6, wet: 0.55, mossColor: 0x323a26 }),
-    dark: paintRock(new THREE.MeshStandardMaterial({ color: 0x3e3c40, roughness: 0.95 }), { tex: ash, scale: 0.5, moss: 0.1, mossFrom: 0.7, wet: 0.6 }),
-    trim: paintRock(new THREE.MeshStandardMaterial({ color: 0x7a766e, roughness: 0.9 }), { tex: ash, scale: 0.9, moss: 0.3, mossFrom: 0.65, wet: 0.35, mossColor: 0x323a26 }),
+    wall: weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0x66625f, roughness: 0.92 }), { tex: ash, scale: 0.42, moss: 0.25, mossFrom: 0.6, wet: 0.55, mossColor: 0x323a26 }), { base: HALL.y, streak: 1.3 }),
+    dark: weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0x3e3c40, roughness: 0.95 }), { tex: ash, scale: 0.5, moss: 0.1, mossFrom: 0.7, wet: 0.6 }), { base: HALL.y }),
+    trim: weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0x86807a, roughness: 0.9 }), { tex: ash, scale: 0.9, moss: 0.3, mossFrom: 0.65, wet: 0.35, mossColor: 0x323a26 }), { base: HALL.y, warmCool: 0.6 }),
     iron: new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.45, metalness: 0.85 }),
     rust: new THREE.MeshStandardMaterial({ color: 0x4a362c, roughness: 0.62, metalness: 0.55 }),
     beam: new THREE.MeshStandardMaterial({ map: woodTexture(), color: 0x4a3c32, roughness: 0.9 }),
@@ -499,8 +499,8 @@ export function buildTrailhead(scene, heightAt, { uTime } = {}) {
   const put = (mat, geo, m) => { let l = buckets.get(mat); if (!l) buckets.set(mat, (l = [])); l.push(prep(geo).applyMatrix4(m)); };
   const ash = ashlarTexture();
   const M = {
-    wall: paintRock(new THREE.MeshStandardMaterial({ color: 0x5a585c, roughness: 0.92 }), { tex: ash, scale: 0.42, moss: 0.45, mossFrom: 0.5, wet: 0.4, mossColor: 0x3a4628 }),
-    trim: paintRock(new THREE.MeshStandardMaterial({ color: 0x7a766e, roughness: 0.9 }), { tex: ash, scale: 0.9, moss: 0.4, mossFrom: 0.55, wet: 0.3, mossColor: 0x3a4628 }),
+    wall: weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0x66625f, roughness: 0.92 }), { tex: ash, scale: 0.42, moss: 0.45, mossFrom: 0.5, wet: 0.4, mossColor: 0x3a4628 }), { base: y }),
+    trim: weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0x86807a, roughness: 0.9 }), { tex: ash, scale: 0.9, moss: 0.4, mossFrom: 0.55, wet: 0.3, mossColor: 0x3a4628 }), { base: y, warmCool: 0.6 }),
     iron: new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.45, metalness: 0.85 }),
     wood: new THREE.MeshStandardMaterial({ map: woodTexture(), color: 0x5a4636, roughness: 0.9 }),
     void: new THREE.MeshBasicMaterial({ color: 0x0b0a0c }),

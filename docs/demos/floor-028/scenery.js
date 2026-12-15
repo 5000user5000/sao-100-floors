@@ -2,7 +2,7 @@
 // AI-assisted（Claude），human_curator: @clktease。
 // 全部程序生成（ShaderMaterial／InstancedMesh），不用貼圖或模型檔；手法參考 docs/demos/floor-041。
 import * as THREE from 'three';
-import { paintRock, needleTexture, barkTexture } from './paint.js';
+import { paintRock, weatherStone, needleTexture, barkTexture } from './paint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine } from './world.js';
 
@@ -33,13 +33,16 @@ export function buildScenery(scene) {
 
   // ================= 黑岩崖壁（北側＝黑岩山道方向、西北與東北山脊） =================
   // 崖面：三平面投影的柱狀節理岩紋＋頂面與突出處的苔蘚（paint.js），平滑著色
-  const basalt = paintRock(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8, metalness: 0.04 }), { scale: 0.07, moss: 1, mossFrom: 0.3, mossColor: 0x4a5a28, wet: 0.35 });
+  // 再疊一層世界座標風化：冷暖岩色交錯、鐵鏽色垂直流痕、頂面日曬褪色（崖面高低差大，不做返潮）
+  const basalt = weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8, metalness: 0.04 }), { scale: 0.07, moss: 1, mossFrom: 0.3, mossColor: 0x56692c, wet: 0.35 }),
+    { base: -1e3, streak: 1.5, stain: 0x7a4f30, bleach: 0.6 });
   const cliffLines = [
     // 法線朝向草原內側；外側會往外傾、加頂面，鳥瞰時看起來是一整塊岩山
     [[-150, -20], [-132, -52], [-126, -84], [-110, -110], [-72, -128], [-34, -134], [-14, -130]],
     [[10, -132], [42, -138], [78, -132], [108, -116], [128, -92], [150, -70]]
   ];
-  const cDark = new THREE.Color(0x26262b), cMid = new THREE.Color(0x3e3d42), cWet = new THREE.Color(0x4c4f57), cMoss = new THREE.Color(0x3a4628);
+  // 玄武岩：藍灰底、層理帶一點赭黃（參考第 41 層冷暖交錯的岩色）；崖腳頂點色預先壓暗（烘焙的環境遮蔽）
+  const cDark = new THREE.Color(0x353a44), cMid = new THREE.Color(0x5f6570), cWet = new THREE.Color(0x48525f), cMoss = new THREE.Color(0x4a5a2c), cOchre = new THREE.Color(0x7d6c52);
   for (const line of cliffLines) {
     const S = samplePolyline(line, 2.2);
     const ROWS = 12;
@@ -66,7 +69,9 @@ export function buildScenery(scene) {
         pos.push(x, y, z);
         const v = Math.min(1, r / ROWS);
         const strata = noise2(p.x * 0.4 + y * 0.9, p.z * 0.4) ;
-        const c = cDark.clone().lerp(cMid, strata * 0.8).lerp(cWet, Math.max(0, Math.sin(i * 0.7 + y * 0.15)) * 0.25 * (1 - v));
+        const c = cDark.clone().lerp(cMid, strata * 0.85).lerp(cWet, Math.max(0, Math.sin(i * 0.7 + y * 0.15)) * 0.25 * (1 - v));
+        c.lerp(cOchre, Math.max(0, noise2(p.x * 0.05 + 30, y * 0.22) - 0.55) * 1.6);          // 赭黃層理帶
+        c.multiplyScalar(0.62 + 0.38 * Math.min(1, v * 4));                                        // 崖腳壓暗
         if (r > ROWS || v > 0.92) c.lerp(cMoss, 0.45);
         colr.push(c.r, c.g, c.b);
       }
@@ -126,7 +131,7 @@ export function buildScenery(scene) {
     for (const line of cliffLines) samplePolyline(line, 9).forEach((p) => cluster(p.x, p.z, 7, 5, 1.5, 7));
     // 黑岩高點（落雷點）旁邊
     OUTCROPS.forEach((o) => cluster(o.pos[0], o.pos[1], 34, 6.5, 1.2, 5.5));
-    const hexMat = paintRock(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.06, flatShading: true }), { scale: 0.3, moss: 0.95, mossFrom: 0.45 });
+    const hexMat = weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.06, flatShading: true }), { scale: 0.3, moss: 0.95, mossFrom: 0.45 }), { base: -1e3, stain: 0x7a4f30, bleach: 0.6 });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
     hexes.forEach((hex, kind) => {
       const mine = cols.filter((_, i) => i % 3 === kind);

@@ -328,6 +328,41 @@ export function paintRock(mat, { scale = 0.12, moss = 0.8, mossColor = 0x4c5a2a,
   return mat;
 }
 
+/**
+ * 世界座標風化（疊在 paintRock 之後，參考第 41 層 harbour.js 的 onBeforeCompile 做舊）：
+ * 大尺度冷暖石色交錯、牆腳返潮（偏暗偏綠）、雨水垂直流痕（或鐵鏽色流痕）、朝上面日曬褪色。
+ * base＝地面高度（返潮從這裡往上 1–1.7 m）；base 很低（如 -1e3）時等於關掉返潮。
+ */
+export function weatherStone(mat, { base = 0, damp = 1, streak = 1, stain = 0x000000, warmCool = 1, bleach = 0.5 } = {}) {
+  const u = {
+    uWBase: { value: base }, uWDamp: { value: damp }, uWStreak: { value: streak }, uWStain: { value: new THREE.Color(stain) },
+    uWWarm: { value: warmCool }, uWBleach: { value: bleach }
+  };
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);       // 需要 paintRock 先宣告 vRockW／vRockN／uNoise
+    Object.assign(sh.uniforms, u);
+    sh.fragmentShader = 'uniform float uWBase;\nuniform float uWDamp;\nuniform float uWStreak;\nuniform vec3 uWStain;\nuniform float uWWarm;\nuniform float uWBleach;\n'
+      + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        float hb = vRockW.y - uWBase;
+        float nA = texture2D(uNoise, vRockW.xz * 0.031 + vRockW.y * 0.013).r;
+        float nB = texture2D(uNoise, vRockW.zx * 0.011 - vRockW.y * 0.007).g;
+        float nS = texture2D(uNoise, vec2((vRockW.x + vRockW.z) * 0.37, vRockW.y * 0.018)).g;
+        float side = 1.0 - abs(vRockN.y);
+        diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.9, 0.96, 1.08), vec3(1.1, 1.0, 0.84), smoothstep(0.32, 0.68, nA * 0.7 + nB * 0.6)), uWWarm);
+        float dampK = (1.0 - smoothstep(0.0, 1.0 + 0.7 * nA, hb)) * side * uWDamp;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.6, 0.66, 0.56), dampK);
+        float st = smoothstep(0.56, 0.82, nS) * side * smoothstep(0.4, 2.2, hb) * uWStreak;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(0.72), uWStain * 1.6, step(0.001, uWStain.r + uWStain.g)), st * 0.6);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.16 + 0.015, smoothstep(0.55, 0.95, vRockN.y) * uWBleach);
+      }`);
+  };
+  const key = mat.customProgramCacheKey;
+  mat.customProgramCacheKey = () => 'w' + (key ? key() : '') + (stain ? 's' : '');
+  return mat;
+}
+
 /** 風化木：灰褐木紋、節眼、乾裂（柵欄、桿、木箱）。 */
 export const woodTexture = () => once('wood', () => canvasTexture(256, 512, (c, w, h) => {
   const g = c.createLinearGradient(0, 0, w, 0);

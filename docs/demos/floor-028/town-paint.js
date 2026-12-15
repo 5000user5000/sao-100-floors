@@ -24,10 +24,11 @@ export const ashlarTexture = () => once('ashlar', () => canvasTexture(512, 512, 
     const start = x;
     while (x < start + w) {
       const bw = 150 + rnd() * 150;
-      const g = 112 + rnd() * 44, tint = (rnd() - 0.5) * 14;
+      // 石色：中性灰、偏暖的砂岩、偏冷的青石三種交錯（參考第 41 層冷暖交錯的石牆）
+      const g = 118 + rnd() * 46, kind = rnd(), tint = kind < 0.3 ? 14 + rnd() * 10 : kind < 0.55 ? -10 - rnd() * 6 : (rnd() - 0.5) * 8;
       const x0 = x + 3, y0 = y + 3, ww = bw - 6, hh = rh - 6;
       wrapXY(c, w, h, () => {
-        c.fillStyle = `rgb(${g + tint | 0},${g | 0},${g - tint * 0.6 + 4 | 0})`;
+        c.fillStyle = `rgb(${g + tint | 0},${g + tint * 0.35 | 0},${g - tint * 0.9 + 4 | 0})`;
         c.beginPath();
         const ch = () => 2 + rnd() * 7;
         c.moveTo(x0 + ch(), y0); c.lineTo(x0 + ww - ch(), y0); c.lineTo(x0 + ww, y0 + ch()); c.lineTo(x0 + ww, y0 + hh - ch());
@@ -54,7 +55,9 @@ export const shingleTexture = () => once('shingle', () => canvasTexture(256, 256
     while (x < w + 10) {
       const sw = 22 + rnd() * 18;
       const fresh = rnd() < 0.06;
-      const base = fresh ? [120, 92, 62] : [70 + rnd() * 26, 62 + rnd() * 20, 56 + rnd() * 16];
+      // 雪松木瓦：多數是曬過的紅褐色，夾雜褪成銀灰的舊瓦與剛換上的淺色新瓦
+      const silver = rnd() < 0.22;
+      const base = fresh ? [168, 120, 80] : silver ? [112 + rnd() * 20, 106 + rnd() * 18, 100 + rnd() * 14] : [128 + rnd() * 34, 66 + rnd() * 20, 46 + rnd() * 14];
       wrapXY(c, w, h, () => {
         const g = c.createLinearGradient(0, r * rh, 0, r * rh + rh + 6);
         g.addColorStop(0, `rgb(${base[0] * 0.7 | 0},${base[1] * 0.7 | 0},${base[2] * 0.7 | 0})`);
