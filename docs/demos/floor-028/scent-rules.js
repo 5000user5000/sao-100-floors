@@ -51,6 +51,9 @@ export const CHOSEN = Object.freeze({
   waterSpeedMult: 0.45,
   walkSpeed: 3.4,              // m/s
   runSpeed: 6.2,               // m/s
+  // 空白鍵閃避（本原型自選；試玩回饋：躲範圍招要另外按住 Shift 太忙）：往移動方向（沒按方向就往後）低身滑步，
+  // 前 0.28 秒無敵（Boss 招式與血狼撲咬都不吃傷害、不被擊退）；可以取消揮劍。
+  dodge: { dist: 4.5, dur: 0.32, iframe: 0.28, cd: 0.8 },
   // 「上風」判定：狼→玩家方向與「風的來向」夾角 ≤ 60° 視為玩家在上風。
   upwindConeDeg: 60,
   // 本片狼之原的狼群規模（全層設計 12 隻血狼＋2 隻首領，原型只切一小片）。

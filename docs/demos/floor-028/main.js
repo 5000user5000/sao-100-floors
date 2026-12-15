@@ -182,7 +182,8 @@ const S = {
 // 戰鬥狀態（數值見 scent-rules.js 的 DESIGN／CHOSEN）
 const P = {
   hp: DESIGN.playerHp, maxHp: DESIGN.playerHp, lostAcc: 0, combatT: 99, hurt: 0,
-  atk: null, cds: { basic: 0, 0: 0, 1: 0, 2: 0 }
+  atk: null, cds: { basic: 0, 0: 0, 1: 0, 2: 0 },
+  dodge: null, dodgeCd: 0, iframe: 0
 };
 const inCombat = () => P.combatT < CHOSEN.combatWindowS;
 const combatGain = () => DESIGN.combatPerS - (armed() ? WPN.combatScentCut : 0);   // 逆鬃：樹脂封味
@@ -198,6 +199,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyH' && !e.repeat) toggleClean();
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
+  if (e.code === 'Space') { startDodge(); return; }
   if (e.code === 'KeyO') { setView(view.mode === 'bird' ? 'walk' : 'bird'); return; }
   if (e.code === 'KeyE' && view.mode === 'walk' && npcs.tryTalk(player.x, player.z)) { e.preventDefault(); npcShown = ''; return; }
   if (e.code === 'KeyE' && view.mode === 'walk' && nearTrailhead()) { e.preventDefault(); keys.clear(); $('bossBrief').classList.add('show'); return; }
@@ -506,7 +508,7 @@ const BOSS_STUB = { active: false, state: {}, wolves: [], allies: [], rainAmt: 0
 const boss = !BOSS_PAGE ? BOSS_STUB : createBossFight(scene, {
   fx, heightAt, uTime: uHallTime, camera, sfx,
   player: () => ({ x: player.x, z: player.z, hp: P.hp, maxHp: P.maxHp, scent: S.scent, active: player.active, name: $('pName').textContent }),
-  hurtPlayer: (dmg, { kbx = 0, kbz = 0, label = '' } = {}) => { player.kbx += kbx; player.kbz += kbz; hurtPlayer(dmg, null, label); },
+  hurtPlayer: (dmg, { kbx = 0, kbz = 0, label = '' } = {}) => { if (P.iframe <= 0) { player.kbx += kbx; player.kbz += kbz; } hurtPlayer(dmg, null, label); },
   healPlayer: (amt) => { if (P.hp <= 0) return; P.hp = Math.min(P.maxHp, P.hp + amt); fx.number(player.x, heightAt(player.x, player.z) + 2.1, player.z, '+' + amt, 'heal'); },
   setPlayerScent: (v) => { S.scent = v; S.trail.length = 0; },
   shake: (v) => { S.shake = Math.max(S.shake, v); },
@@ -535,7 +537,7 @@ async function enterBoss(flagKey) {
   [player.x, player.z] = ENTRY.inside;
   player.heading = Math.atan2(HALL.x - player.x, HALL.z - 12 - player.z);
   cam.yaw = player.heading + Math.PI; cam.pitch = 0.14; cam.dist = 10;
-  P.hp = P.maxHp; P.lostAcc = 0; P.atk = null; P.combatT = 99; P.hurt = 0; for (const k in P.cds) P.cds[k] = 0;
+  P.hp = P.maxHp; P.lostAcc = 0; P.atk = null; P.combatT = 99; P.hurt = 0; P.dodge = null; P.dodgeCd = 0; P.iframe = 0; for (const k in P.cds) P.cds[k] = 0;
   S.scent = 0; S.trail.length = 0; player.active = true; player.stun = 0; player.kbx = player.kbz = 0;
   fx.clear(); highlight(null);
   boss.start(flagKey);
@@ -692,8 +694,33 @@ function startAttack(key) {
   setSwordInHand(true);
   if (key !== 'basic') { highlight(key); uiSound('note' + key); }
 }
+/** 空白鍵閃避：往目前按的方向（相機座標）低身滑步；沒按方向就往後跳一步。 */
+function startDodge() {
+  const D = CHOSEN.dodge;
+  if (!player.active || S.won || S.blocked || view.mode !== 'walk' || player.stun > 0 || P.hp <= 0 || P.dodge || P.dodgeCd > 0 || !player.rig) return;
+  let ix = 0, iz = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
+  if (touchMove.id !== null) { ix += touchMove.x; iz -= touchMove.y; }
+  let dx, dz, back = false;
+  if (Math.hypot(ix, iz) > 0.05) {
+    const fX = -Math.sin(cam.yaw), fZ = -Math.cos(cam.yaw), rX = -fZ, rZ = fX;
+    dx = fX * iz + rX * ix; dz = fZ * iz + rZ * ix;
+    const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+    player.heading = Math.atan2(dx, dz);
+  } else { dx = -Math.sin(player.heading); dz = -Math.cos(player.heading); back = true; }
+  P.atk = null;                                          // 閃避可以取消揮劍
+  P.dodge = { t: 0, dx, dz, back, shown: false };
+  P.dodgeCd = D.cd; P.iframe = D.iframe;
+  player.kbx = 0; player.kbz = 0; player.speed = 0;
+  fx.burst(player.x, heightAt(player.x, player.z) + 0.15, player.z, 10, { color: '#b9ad9a', speed: 2.2, life: 0.4, size: 0.45, up: 0.6 });
+  footstep(S.surface);
+}
 function updateCombat(dt) {
   for (const k in P.cds) P.cds[k] = Math.max(0, P.cds[k] - dt);
+  P.dodgeCd = Math.max(0, P.dodgeCd - dt); P.iframe = Math.max(0, P.iframe - dt);
   P.combatT += dt;
   if (P.hurt > 0) P.hurt = Math.max(0, P.hurt - dt);
   const a = P.atk;
@@ -749,6 +776,10 @@ function updateCombat(dt) {
 }
 function hurtPlayer(dmg, wolf, label = '') {
   if (!player.active || P.hp <= 0) return;
+  if (P.iframe > 0) {                                   // 閃避無敵：不吃傷害，頭頂跳一次「閃避」
+    if (!P.dodge?.shown) { fx.number(player.x, heightAt(player.x, player.z) + 2.3, player.z, '閃避', 'label'); if (P.dodge) P.dodge.shown = true; }
+    return;
+  }
   if (label) fx.number(player.x, heightAt(player.x, player.z) + 2.7, player.z, label, 'label');
   P.hp = Math.max(0, P.hp - dmg);
   P.combatT = 0; P.hurt = 0.45; S.shake = Math.max(S.shake, 0.22);
@@ -777,7 +808,7 @@ function respawn(caught, full = false) {
   player.kbx = player.kbz = 0;
   player.x = CAMP[0] + 1; player.z = CAMP[1] - 3; player.heading = Math.PI; player.speed = 0; player.stun = 0;
   S.scent = 0; S.trail.length = 0; S.idleTime = 0; S.level = 0;
-  P.hp = P.maxHp; P.lostAcc = 0; P.combatT = 99; P.atk = null; P.hurt = 0; for (const k in P.cds) P.cds[k] = 0;
+  P.hp = P.maxHp; P.lostAcc = 0; P.combatT = 99; P.atk = null; P.hurt = 0; P.dodge = null; P.dodgeCd = 0; P.iframe = 0; for (const k in P.cds) P.cds[k] = 0;
   highlight(null); fx.clear();
   packs.resetAll();
   if (full) { S.markers.clear(); world.markers.forEach((m) => { m.done = false; }); S.runTime = 0; S.maxScent = 0; S.caught = 0; S.kills = 0; S.won = false; }
@@ -849,6 +880,16 @@ function updateLightning(dt) {
   }
 }
 
+/** 閃避姿勢：重心壓低、上身前傾（往後跳時微後仰）、雙臂往後帶。 */
+function dodgePose(bones, u, back) {
+  const { hips, spine, leftArm: lArm, rightArm: rArm } = bones;
+  if (!hips || !spine) return;
+  const w = Math.sin(Math.PI * u);
+  hips.position.y -= 0.22 * w;
+  spine.rotation.x += (back ? -0.22 : 0.55) * w;
+  if (lArm) lArm.rotation.x += 0.7 * w;
+  if (rArm) rArm.rotation.x += 0.7 * w;
+}
 // 三招各自的揮劍動作：在共用骨架的 updatePose 之後覆寫右臂／脊椎（不改共用模組）
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const lerp = THREE.MathUtils.lerp;
@@ -906,7 +947,14 @@ function updatePlayer(dt) {
   player.speed += (target - player.speed) * Math.min(1, dt * (target > player.speed ? 7 : 10));
   if (player.stun > 0) { player.stun -= dt; player.speed *= 0.8; }
   const mvA = P.atk && len > 0.05 ? Math.atan2(mx, mz) : player.heading;
-  const vx = Math.sin(mvA) * player.speed, vz = Math.cos(mvA) * player.speed;
+  let vx = Math.sin(mvA) * player.speed, vz = Math.cos(mvA) * player.speed;
+  if (P.dodge) {                                         // 閃避：前快後慢的滑步，覆蓋一般移動
+    const Dg = CHOSEN.dodge, d = P.dodge;
+    d.t += dt;
+    const u = Math.min(1, d.t / Dg.dur), v = Dg.dist / Dg.dur * 2 * (1 - u);
+    vx = d.dx * v; vz = d.dz * v; player.speed = 0;
+    if (d.t >= Dg.dur) P.dodge = null;
+  }
   const ox = player.x, oz = player.z;
   player.x += vx * dt; player.z += vz * dt;
   player.x += player.kbx * dt; player.z += player.kbz * dt;     // 擊退（Boss 招式）
@@ -950,6 +998,7 @@ function updatePlayer(dt) {
       attackProg: a ? Math.min(1, a.t / a.def.dur) : 0
     });
     if (a && a.key !== 'basic' && player.rig.bones) skillPose(player.rig.bones, a.key, Math.min(1, a.t / a.def.dur));
+    if (P.dodge && player.rig.bones) dodgePose(player.rig.bones, Math.min(1, P.dodge.t / CHOSEN.dodge.dur), P.dodge.back);
   }
   if (player.stun > 0) player.group.rotation.z = Math.sin(player.stun * 20) * 0.08; else player.group.rotation.z = 0;
 }
