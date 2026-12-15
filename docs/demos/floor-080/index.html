@@ -8952,6 +8952,8 @@ window.__td.f10Reset = () => {
   _hasPrevViewProj = false;
   window._prevCamPos = undefined; // 雲海的 camMoved 判斷用的上一幀相機
   tdEmberFrame = 0; // 炭火光池每 30 幀更新一次，要跟擷取幀數對齊
+  // 路燈的發光材質是 GLB 道具載入完才登記的；freeze 的 dt = 0，燈光斜率不會再觸發 syncLampNightVisuals，所以 reset 時補一次
+  if (typeof syncLampNightVisuals === "function") syncLampNightVisuals(TD_LIGHT.uTdLampW.value / 70.0);
   cloudUniforms.uTime.value = TD_FREEZE_T;
   return { frameNo: _tdPerfFrameIdx, freeze: TD_FREEZE };
 };
