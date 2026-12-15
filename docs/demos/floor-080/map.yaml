@@ -19,7 +19,7 @@ dimensions:
   diameter_m: 2100.0
   radius_m: 1050.0
   slab_bottom_z_m: -25.0
-  ceiling_z_m: 260.0                # 對齊 environment.yaml sky_dome_ceiling_height_m
+  ceiling_z_m: 260.0                # 對齊 environment.yaml sky_dome_ceiling_height_m；＝第 81 層底盤底面
   floor_81_radius_m: 1000.0         # 依 floors/INDEX.md，第 81 層直徑 2.0 km（外圈 1000–1050 m 可直視星空）
   floor_81_truss_bottom_z_m: 240.0
   steel_visibility_percent: 80
@@ -218,7 +218,7 @@ zones:
     floor_81_stairwell:
       center: { x: 0.0, y: 740.0 }  # 位於破雲外甲板北緣缺口外，以 4 m 連接鋼橋銜接，通往第 81 層
       floor_z: 68.0
-      top_z: 260.0
+      top_z: 285.0                # 第 81 層地面（暫定）：假設第 81 層底盤厚 25 m（底面 260 m），B1 定案後再調
       radius_m: 8.0
     labyrinth_levels:
       - { level: "L1", name: "進風整備廳", floor_z: 0.0, corridor_width_m: 10.0, note: "南入口寬 14 m、環形外廊與 4 根內承重柱" }
