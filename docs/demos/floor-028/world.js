@@ -6,10 +6,14 @@ import { noiseTexture, paintRock, pebbleGeometry } from './paint.js';
 import { buildCamp } from './camp.js';
 import { buildTown } from './town.js';
 import { inHall, hallHeight } from './boss-hall.js';
+import { buildWindShrine, buildCairns } from './shrine.js';
 
 export const MAP_HALF = 130;          // 260 m × 260 m 的一小片狼之原（全層直徑 7.3 km）
 export const CAMP = [0, 98];          // 遺跡哨（南側出發點）
 export const GOAL = [-2, -112];       // 北側半倒石拱門（終點）
+// 風信祠【本計畫原創】：遺跡哨北方小丘上的主視覺地標（shrine.js），從出生點往北就看得到
+export const SHRINE = [14, 64];
+export const nearShrine = (x, z, pad = 0) => Math.hypot(x - SHRINE[0], z - SHRINE[1]) < 6.2 + pad;
 // 主城黑岩關【本計畫原創】：在遺跡哨南方的山腳台地上（README §1 地形由南往北爬升、主城在南側山腳）。
 // 城內地面整平在 y 高度；北牆中央是城門，城門外一段緩坡接回碎石路。
 export const TOWN = { x0: -36, x1: 36, z0: 140, z1: 200, y: 1.2, plaza: [0, 168], gateHalf: 2.9 };
@@ -327,7 +331,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
       const x = (rand() * 2 - 1) * (MAP_HALF + 8), z = (rand() * 2 - 1) * (MAP_HALF + 8);
       if (surfaceAt(x, z) !== 'grass') continue;
       if (distToPolyline(x, z, STREAM).d < WATER_HALF_W + 0.8) continue;
-      if (Math.hypot(x - CAMP[0], z - CAMP[1]) < 7) continue;
+      if (Math.hypot(x - CAMP[0], z - CAMP[1]) < 7 || nearShrine(x, z, -0.3)) continue;
       p.set(x, heightAt(x, z) - 0.03, z);
       q.setFromEuler(e.set(0, rand() * 6.283, 0));
       const sc = 0.75 + rand() * 0.75; s.set(sc, sc * (0.8 + rand() * 0.6), sc);
@@ -471,6 +475,25 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
 
   // --- 主城黑岩關（town.js） ---
   const town = buildTown(scene, { town: TOWN, colliders, boxes, anim, rand, uTime: worldTime });
+
+  // --- 風信祠（主視覺地標）與碎石路兩側的路標石堆（shrine.js） ---
+  const shrine = buildWindShrine(scene, { center: SHRINE, heightAt, colliders, anim, rand, uTime: worldTime });
+  {
+    const spots = [];
+    let acc = 0, side = 1;
+    for (let i = 0; i < ROAD.length - 1; i++) {
+      const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], len = Math.hypot(bx - ax, bz - az);
+      const nx = -(bz - az) / len, nz = (bx - ax) / len;
+      for (let d = 0; d < len; d += 1) {
+        if ((acc += 1) < 21) continue;
+        const x = ax + (bx - ax) * d / len + nx * side * (ROAD_HALF_W + 1.1), z = az + (bz - az) * d / len + nz * side * (ROAD_HALF_W + 1.1);
+        if (z > 118 || Math.hypot(x - CAMP[0], z - CAMP[1]) < 12 || Math.hypot(x - GOAL[0], z - GOAL[1]) < 7 || z < -118) continue;
+        if (distToPolyline(x, z, STREAM).d < WATER_HALF_W + 2.5 || nearShrine(x, z, 1)) continue;
+        spots.push([x, z]); colliders.push({ x, z, r: 0.45 }); acc = 0; side = -side;
+      }
+    }
+    buildCairns(scene, { spots, heightAt, rand, anim });
+  }
 
   // --- 遠山（雪頂、越高越被空氣染藍；顏色已預先混入天際霧色，不再吃場景霧） ---
   {

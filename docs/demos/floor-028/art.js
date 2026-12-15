@@ -4,7 +4,7 @@
 // 大量小物件一律 InstancedMesh；所有貼圖都由 paint.js 在執行時畫出，不放圖片檔。
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt, surfaceAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN } from './world.js';
+import { heightAt, surfaceAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine } from './world.js';
 import {
   noiseTexture, barkTexture, ringTexture, treelineTexture, flowerAtlas, fernTexture, bannerTexture, runeTexture, paintRock
 } from './paint.js';
@@ -148,7 +148,7 @@ export function buildProps(scene, { colliders = [], stoneMat = null } = {}) {
   const clearOf = (x, z, road = 3.2, water = WATER_HALF_W + 1.2) => {
     if (Math.abs(x) > MAP_HALF + 4 || Math.abs(z) > MAP_HALF + 4) return false;
     if (distToPolyline(x, z, ROAD).d < road || distToPolyline(x, z, STREAM).d < water) return false;
-    if (Math.hypot(x - CAMP[0], z - CAMP[1]) < 11.5) return false;
+    if (Math.hypot(x - CAMP[0], z - CAMP[1]) < 11.5 || nearShrine(x, z, 0.4)) return false;
     if (Math.hypot(x - GOAL[0], z - GOAL[1]) < 5) return false;
     if (MARKERS.some((m) => Math.hypot(x - m.pos[0], z - m.pos[1]) < 2.5)) return false;
     if (OUTCROPS.some((o) => Math.hypot(x - o.pos[0], z - o.pos[1]) < 6)) return false;

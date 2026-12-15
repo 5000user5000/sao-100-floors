@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { paintRock, needleTexture, barkTexture } from './paint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN } from './world.js';
+import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine } from './world.js';
 
 function mulberry(seed) {
   let a = seed >>> 0;
@@ -188,7 +188,7 @@ export function buildScenery(scene) {
     const tryAdd = (x, z, s) => {
       if (behindCliff(x, z)) return;
       if (Math.abs(x) < TOWN.x1 + 6 && z > 110 && z < TOWN.z1 + 6) return;   // 主城與城門前緩坡
-      if (Math.hypot(x - GOAL[0], z - GOAL[1]) < 16 || Math.hypot(x - CAMP[0], z - CAMP[1]) < 18) return;
+      if (Math.hypot(x - GOAL[0], z - GOAL[1]) < 16 || Math.hypot(x - CAMP[0], z - CAMP[1]) < 18 || nearShrine(x, z, 9)) return;
       if (distToPolyline(x, z, ROAD).d < 5 || distToPolyline(x, z, STREAM).d < 6.5) return;
       if (MARKERS.some((m) => Math.hypot(x - m.pos[0], z - m.pos[1]) < 10)) return;
       if (OUTCROPS.some((o) => Math.hypot(x - o.pos[0], z - o.pos[1]) < o.r * 0.7)) return;
