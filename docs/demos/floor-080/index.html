@@ -139,6 +139,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as jsyaml from "js-yaml";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
 import { launchLinkStartLogin } from "../../shared/link-start-login.js";
@@ -451,6 +452,24 @@ function loadPBRSuite(key) {
   };
   return pbrSuites[key];
 }
+
+// TD-4l：餘燼亭室內大廳尺寸總表（map (x, y) = Three.js (x, -z)；y_abs 為絕對高度，townY = 0.4）
+const HALL = {
+  xMin: 23.0, xMax: 57.0, yMin: -862.0, yMax: -818.0, wallThick: 0.8,
+  inXMin: 23.8, inXMax: 56.2, inYMin: -861.2, inYMax: -818.8,
+  wallBot: 0.4, wallTop: 9.4, springY: 7.0, archInnerTop: 13.2, archOuterTop: 14.0,
+  archRInner: 24.26, archROuter: 25.06,
+  archesY: [-860.0, -853.5, -844.5, -835.5, -826.5],
+  skylight: { xMin: 37.0, xMax: 43.0, yMin: -857.5, yMax: -822.5, ridgeY: 14.9 },
+  chimney: { x: 40.0, y: -820.5, r: 0.30, topY: 20.0 },
+  southDoor: { x: 40.0, y: -862.0, w: 4.8, h: 4.2, vestibuleDepth: 3.2, innerW: 3.0, innerH: 3.4 },
+  westDoor: { x: 23.0, y: -840.0, w: 3.8, h: 3.6 },
+  neDoor: { x: 48.5, y: -818.0, w: 4.2, h: 3.8, openW: 2.1 },
+  eastWindowsY: [-849.0, -840.0, -831.0],
+  eastWin: { w: 2.8, sillAbs: 1.6, topAbs: 6.8, archR: 1.4 },
+  mainStove: { x: 40.0, y: -840.0, r: 2.0, colR: 2.3, h: 1.1 },
+  auxStove: { x: 40.0, y: -820.5, sx: 3.2, sy: 2.0, h: 1.6, colHx: 1.9, colHy: 1.4 },
+};
 
 // 抄自 map.yaml ground_surfaces，YAML 改了要同步
 const GROUND_REGIONS = {
@@ -1663,6 +1682,30 @@ window.__td = {
       lookAtMap(-8.0, -1000.0, 0.0, -8.0, -940.0, 0.0, 1.2);
       camera.fov = 60; camera.updateProjectionMatrix();
       if (typeof applySunElevation === "function") applySunElevation(18);
+    } else if (name === "E1") {
+      lookAtMap(40.0, -857.0, 0.0, 40.0, -820.5, 0.0, 4.5);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof setDayNight === "function") setDayNight(false, true);
+    } else if (name === "E1d") {
+      lookAtMap(40.0, -857.0, 0.0, 40.0, -820.5, 0.0, 4.5);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof setDayNight === "function") setDayNight(true, true);
+      if (typeof applySunElevation === "function") applySunElevation(14);
+    } else if (name === "E2") {
+      lookAtMap(53.0, -834.5, 0.0, 1028.5, -41.9, 0.0, 7.4);
+      camera.fov = 50; camera.updateProjectionMatrix();
+      if (typeof setDayNight === "function") setDayNight(false, true);
+      const chkBz = document.getElementById("chkBraziers");
+      if (chkBz && !chkBz.checked) { chkBz.checked = true; chkBz.onchange({ target: chkBz }); }
+    } else if (name === "X1") {
+      lookAtMap(88.0, -880.0, 0.0, 40.0, -842.0, 0.0, 7.0);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof setDayNight === "function") setDayNight(false, true);
+    } else if (name === "X1d") {
+      lookAtMap(88.0, -880.0, 0.0, 40.0, -842.0, 0.0, 7.0);
+      camera.fov = 60; camera.updateProjectionMatrix();
+      if (typeof setDayNight === "function") setDayNight(true, true);
+      if (typeof applySunElevation === "function") applySunElevation(14);
     }
     _tdHoverLock = (name === "A06");
     if (window.__td?.updatePropLod) window.__td.updatePropLod(true);
@@ -2668,7 +2711,19 @@ for (let i = 0; i < WIND_COUNT; i++) {
 }
 const windGeo = new THREE.BufferGeometry();
 windGeo.setAttribute("position", new THREE.BufferAttribute(windPos, 3));
-const windLines = new THREE.LineSegments(windGeo, new THREE.LineBasicMaterial({ color: 0xcce6ff, transparent: true, opacity: 0.34 }));
+const windLineMat = new THREE.LineBasicMaterial({ color: 0xcce6ff, transparent: true, opacity: 0.34 });
+windLineMat.onBeforeCompile = (shader) => {
+  shader.vertexShader = "varying vec3 vWindWp;\n" + shader.vertexShader.replace(
+    "#include <begin_vertex>",
+    "#include <begin_vertex>\nvWindWp = (modelMatrix * vec4(transformed, 1.0)).xyz;"
+  );
+  shader.fragmentShader = "varying vec3 vWindWp;\n" + shader.fragmentShader.replace(
+    "#include <clipping_planes_fragment>",
+    `#include <clipping_planes_fragment>
+    if (vWindWp.x >= 23.0 && vWindWp.x <= 57.0 && vWindWp.z >= 818.0 && vWindWp.z <= 862.0 && vWindWp.y < 15.0) discard;`
+  );
+};
+const windLines = new THREE.LineSegments(windGeo, windLineMat);
 scene.add(windLines);
 
 // 暖爐燈光由載入的 GLB brazier_glow_* 節點包圍盒中心自動建立
@@ -2758,10 +2813,9 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
         stoveGrp.add(pot);
         const mouthMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.45, 0.12).multiplyScalar(6.0) });
         const mouth = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), mouthMat);
-        const dxM = 52.0 - center.x;
-        const dzM = 850.0 - center.z;
-        const yawM = Math.atan2(dxM, dzM);
-        mouth.position.set(Math.sin(yawM) * 2.02, 0.48, Math.cos(yawM) * 2.02);
+        // TD-4l：主爐爐口朝正南（+z）
+        const yawM = 0.0;
+        mouth.position.set(0.0, 0.48, 2.02);
         mouth.rotation.y = yawM;
         stoveGrp.add(mouth);
         scene.add(stoveGrp);
@@ -2771,6 +2825,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       }
     }
 });
+  buildEmberHall();
   buildInstancedDetails();
   bakeRoofMap();
   root.traverse((obj) => {
@@ -2782,6 +2837,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
   tdAttachLight(pbrMats.f81Ceiling);
   window.__loaded = true;
   _glbLoaded = true;
+  computeEastLOS();
   checkWorldReady();
   if (skipIntro) {
     if (window.__td?.shot) window.__td.shot("H1");
@@ -3291,6 +3347,7 @@ function buildTownSilhouettes() {
 
   for (const b of blocks) {
     const id = String(b.id || "blk");
+    if (id === "ember-pavilion") continue;
     const bx = Number(b.center?.x);
     const by = Number(b.center?.y);
     const bh = Number(b.height_m) || 10.0;
@@ -3567,6 +3624,590 @@ function buildTownSilhouettes() {
 
 // TD-4g：赫利奧斯防風穹頂（半徑 300 m、頂高 42 m、36 經線×8 緯線鋼肋 + 磨砂玻璃 + 南端 24×18 m 防風門框）
 let heliosDomeGroup = null;
+// TD-4l-1：餘燼亭室內大廳外殼、5 榀鋼拱、屋面、天窗、門窗、碰撞與檢驗
+let hallShellGroup = null;
+const tdHallWallSegs = [];
+function tdHallAddSeg(x0, y0, x1, y1) {
+  tdHallWallSegs.push({ x0, z0: -y0, x1, z1: -y1 });
+}
+
+function buildEmberHall() {
+  if (hallShellGroup) {
+    scene.remove(hallShellGroup);
+    hallShellGroup.traverse((o) => {
+      if (o.isMesh || o.isInstancedMesh) o.geometry?.dispose();
+    });
+    hallShellGroup = null;
+  }
+  tdHallWallSegs.length = 0;
+  hallShellGroup = new THREE.Group();
+  hallShellGroup.name = "TD4l_EmberHall";
+  scene.add(hallShellGroup);
+
+  const stoneGeoms = [];
+  const addStoneBox = (x0, x1, my0, my1, y0, y1) => {
+    const sx = x1 - x0, sy = y1 - y0, sz = my1 - my0;
+    if (sx <= 1e-4 || sy <= 1e-4 || sz <= 1e-4) return;
+    const g = new THREE.BoxGeometry(sx, sy, sz);
+    g.translate((x0 + x1) * 0.5, (y0 + y1) * 0.5, -(my0 + my1) * 0.5);
+    stoneGeoms.push(g);
+  };
+
+  // 1. 南牆（x ∈ [23, 57], y_map ∈ [-862, -861.2]）＋玄關（y_map ∈ [-861.2, -858.0]）
+  const sdHalf = HALL.southDoor.w * 0.5;
+  const sdTop = HALL.wallBot + HALL.southDoor.h;
+  addStoneBox(HALL.xMin, HALL.southDoor.x - sdHalf, HALL.yMin, HALL.inYMin, HALL.wallBot, HALL.wallTop);
+  addStoneBox(HALL.southDoor.x + sdHalf, HALL.xMax, HALL.yMin, HALL.inYMin, HALL.wallBot, HALL.wallTop);
+  addStoneBox(HALL.southDoor.x - sdHalf, HALL.southDoor.x + sdHalf, HALL.yMin, HALL.inYMin, sdTop, HALL.wallTop);
+  // 玄關側牆與內門牆
+  const vestY1 = HALL.inYMin + HALL.southDoor.vestibuleDepth;
+  const inHalf = HALL.southDoor.innerW * 0.5;
+  const inTop = HALL.wallBot + HALL.southDoor.innerH;
+  addStoneBox(HALL.southDoor.x - sdHalf - 0.3, HALL.southDoor.x - sdHalf, HALL.inYMin, vestY1, HALL.wallBot, sdTop);
+  addStoneBox(HALL.southDoor.x + sdHalf, HALL.southDoor.x + sdHalf + 0.3, HALL.inYMin, vestY1, HALL.wallBot, sdTop);
+  addStoneBox(HALL.southDoor.x - sdHalf, HALL.southDoor.x - inHalf, vestY1 - 0.3, vestY1, HALL.wallBot, sdTop);
+  addStoneBox(HALL.southDoor.x + inHalf, HALL.southDoor.x + sdHalf, vestY1 - 0.3, vestY1, HALL.wallBot, sdTop);
+  addStoneBox(HALL.southDoor.x - inHalf, HALL.southDoor.x + inHalf, vestY1 - 0.3, vestY1, inTop, sdTop);
+  addStoneBox(HALL.southDoor.x - sdHalf - 0.3, HALL.southDoor.x + sdHalf + 0.3, HALL.inYMin, vestY1, sdTop, sdTop + 0.3);
+
+  // 2. 北牆（y_map ∈ [-818.8, -818.0]）＋東北貨運門（x=48.5, w=4.2, h=3.8）
+  const ndHalf = HALL.neDoor.w * 0.5;
+  const ndTop = HALL.wallBot + HALL.neDoor.h;
+  addStoneBox(HALL.xMin, HALL.neDoor.x - ndHalf, HALL.inYMax, HALL.yMax, HALL.wallBot, HALL.wallTop);
+  addStoneBox(HALL.neDoor.x + ndHalf, HALL.xMax, HALL.inYMax, HALL.yMax, HALL.wallBot, HALL.wallTop);
+  addStoneBox(HALL.neDoor.x - ndHalf, HALL.neDoor.x + ndHalf, HALL.inYMax, HALL.yMax, ndTop, HALL.wallTop);
+
+  // 3. 西牆（x ∈ [23.0, 23.8]）＋西側門（y=-840, w=3.8, h=3.6）
+  const wdHalf = HALL.westDoor.w * 0.5;
+  const wdTop = HALL.wallBot + HALL.westDoor.h;
+  addStoneBox(HALL.xMin, HALL.inXMin, HALL.inYMin, HALL.westDoor.y - wdHalf, HALL.wallBot, HALL.wallTop);
+  addStoneBox(HALL.xMin, HALL.inXMin, HALL.westDoor.y + wdHalf, HALL.inYMax, HALL.wallBot, HALL.wallTop);
+  addStoneBox(HALL.xMin, HALL.inXMin, HALL.westDoor.y - wdHalf, HALL.westDoor.y + wdHalf, wdTop, HALL.wallTop);
+
+  // 4. 東牆（x ∈ [56.2, 57.0]）＋3 扇窗（y=-849, -840, -831, w=2.8, y_abs 1.6..6.8）
+  const ewHalf = HALL.eastWin.w * 0.5;
+  addStoneBox(HALL.inXMax, HALL.xMax, HALL.inYMin, HALL.inYMax, HALL.wallBot, HALL.eastWin.sillAbs);
+  addStoneBox(HALL.inXMax, HALL.xMax, HALL.inYMin, HALL.inYMax, HALL.eastWin.topAbs, HALL.wallTop);
+  let prevY = HALL.inYMin;
+  for (const wy of HALL.eastWindowsY) {
+    addStoneBox(HALL.inXMax, HALL.xMax, prevY, wy - ewHalf, HALL.eastWin.sillAbs, HALL.eastWin.topAbs);
+    prevY = wy + ewHalf;
+  }
+  addStoneBox(HALL.inXMax, HALL.xMax, prevY, HALL.inYMax, HALL.eastWin.sillAbs, HALL.eastWin.topAbs);
+
+  // 5. 壁柱（5 榀拱 × 2 側，0.9 × 0.5 m，y_abs 0.4→7.0，頂設 0.3 m 石托）
+  for (const ay of HALL.archesY) {
+    addStoneBox(HALL.inXMin, HALL.inXMin + 0.5, ay - 0.45, ay + 0.45, HALL.wallBot, HALL.springY);
+    addStoneBox(HALL.inXMin, HALL.inXMin + 0.65, ay - 0.5, ay + 0.5, HALL.springY - 0.3, HALL.springY);
+    addStoneBox(HALL.inXMax - 0.5, HALL.inXMax, ay - 0.45, ay + 0.45, HALL.wallBot, HALL.springY);
+    addStoneBox(HALL.inXMax - 0.65, HALL.inXMax, ay - 0.5, ay + 0.5, HALL.springY - 0.3, HALL.springY);
+  }
+
+  // 6. 副爐石砌基座（(40, -820.5), 3.2 × 2.0 × 1.6 m）
+  const ax0 = HALL.auxStove.x - HALL.auxStove.sx * 0.5;
+  const ax1 = HALL.auxStove.x + HALL.auxStove.sx * 0.5;
+  const ay0 = HALL.auxStove.y - HALL.auxStove.sy * 0.5;
+  const ay1 = HALL.auxStove.y + HALL.auxStove.sy * 0.5;
+  addStoneBox(ax0, ax1, ay0, ay1, HALL.wallBot, HALL.wallBot + HALL.auxStove.h);
+
+  // 6b. 南北山牆封頂（y_abs 9.4 → 屋頂弧面，封閉大廳兩端三角縫）
+  const gableCy = HALL.archInnerTop - HALL.archRInner;
+  const gableR = HALL.archROuter + 0.05;
+  const gableSlices = 18;
+  const gableW = (HALL.xMax - HALL.xMin) / gableSlices;
+  for (let i = 0; i < gableSlices; i++) {
+    const gx0 = HALL.xMin + i * gableW;
+    const gx1 = gx0 + gableW;
+    const gxm = (gx0 + gx1) * 0.5;
+    const dx = Math.abs(gxm - 40.0);
+    const roofH = (dx < 3.0)
+      ? (HALL.skylight.ridgeY - (HALL.skylight.ridgeY - (gableCy + Math.sqrt(gableR * gableR - 9.0))) * (dx / 3.0))
+      : (gableCy + Math.sqrt(Math.max(0, gableR * gableR - dx * dx))) * (1.0 - Math.max(0, Math.min(1, (dx - 3.0) / 14.0)) * 0.25) + HALL.wallTop * (Math.max(0, Math.min(1, (dx - 3.0) / 14.0)) * 0.25);
+    if (roofH > HALL.wallTop + 0.05) {
+      addStoneBox(gx0, gx1, HALL.yMin, HALL.inYMin, HALL.wallTop, roofH);
+      addStoneBox(gx0, gx1, HALL.inYMax, HALL.yMax, HALL.wallTop, roofH);
+    }
+  }
+
+  const wallGeo = mergeGeometries(stoneGeoms, false);
+  stoneGeoms.forEach((g) => g.dispose());
+  const stoneMat = makeSurfaceMat({
+    key: "castle_stone", tileM: 2.0, metalness: 0.05, roughMin: 0.74, roughMax: 0.92,
+    useVertexColors: false, modeUp: 1, modeSide: 1,
+    rivetsUp: 0, rivetsSide: 0, seamHalfWUp: 0, seamHalfWSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0,
+    age: 0.45, ageRimBoost: 0.0, grimeAmt: 0.55, vertexSat: 0.25, upAlbedoScale: 0.85, baseY: 0.4,
+  });
+  stoneMat.color.setHex(0x73777c);
+  tdAttachLight(stoneMat);
+  const wallMesh = new THREE.Mesh(wallGeo, stoneMat);
+  wallMesh.castShadow = true;
+  wallMesh.receiveShadow = true;
+  hallShellGroup.add(wallMesh);
+
+  // 南門外石鋼引道斜坡（8.0 m 寬 × 2.0 m 長，貼地）
+  const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.12, 2.0), stoneMat);
+  rampMesh.position.set(HALL.southDoor.x, HALL.wallBot - 0.04, -(HALL.yMin - 1.0));
+  rampMesh.receiveShadow = true;
+  hallShellGroup.add(rampMesh);
+
+  // 7. 5 榀鋼拱（InstancedMesh，420 個實例，1 draw call）
+  const archCy = HALL.archInnerTop - HALL.archRInner; // 13.2 - 24.26 = -11.06
+  const angW = Math.atan2(HALL.springY - archCy, HALL.inXMin - 40.0);
+  const angE = Math.atan2(HALL.springY - archCy, HALL.inXMax - 40.0);
+  const nSeg = 28;
+  const archInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pbrMats.instancedSteel, HALL.archesY.length * 84);
+  archInst.castShadow = true;
+  archInst.receiveShadow = true;
+  const _ad = new THREE.Object3D();
+  const _ap0 = new THREE.Vector3();
+  const _ap1 = new THREE.Vector3();
+  const _adir = new THREE.Vector3();
+  const _aq = new THREE.Quaternion();
+  const _az = new THREE.Vector3(0, 0, 1);
+  let aIdx = 0;
+  const pushStrut = (p0, p1, thick) => {
+    _adir.subVectors(p1, p0);
+    const len = _adir.length();
+    if (len < 1e-4) return;
+    _adir.divideScalar(len);
+    _aq.setFromUnitVectors(_az, _adir);
+    _ad.position.copy(p0).add(p1).multiplyScalar(0.5);
+    _ad.quaternion.copy(_aq);
+    _ad.scale.set(thick, thick, len + 0.04);
+    _ad.updateMatrix();
+    archInst.setMatrixAt(aIdx++, _ad.matrix);
+  };
+  for (const ay of HALL.archesY) {
+    const zPos = -ay;
+    for (let i = 0; i < nSeg; i++) {
+      const a0 = angW + (angE - angW) * (i / nSeg);
+      const a1 = angW + (angE - angW) * ((i + 1) / nSeg);
+      const am = (a0 + a1) * 0.5;
+      // 下弦
+      _ap0.set(40.0 + HALL.archRInner * Math.cos(a0), archCy + HALL.archRInner * Math.sin(a0), zPos);
+      _ap1.set(40.0 + HALL.archRInner * Math.cos(a1), archCy + HALL.archRInner * Math.sin(a1), zPos);
+      pushStrut(_ap0, _ap1, 0.30);
+      // 上弦
+      _ap0.set(40.0 + HALL.archROuter * Math.cos(a0), archCy + HALL.archROuter * Math.sin(a0), zPos);
+      _ap1.set(40.0 + HALL.archROuter * Math.cos(a1), archCy + HALL.archROuter * Math.sin(a1), zPos);
+      pushStrut(_ap0, _ap1, 0.30);
+      // Warren 腹桿
+      if (i % 2 === 0) {
+        _ap0.set(40.0 + HALL.archRInner * Math.cos(a0), archCy + HALL.archRInner * Math.sin(a0), zPos);
+        _ap1.set(40.0 + HALL.archROuter * Math.cos(a1), archCy + HALL.archROuter * Math.sin(a1), zPos);
+      } else {
+        _ap0.set(40.0 + HALL.archROuter * Math.cos(a0), archCy + HALL.archROuter * Math.sin(a0), zPos);
+        _ap1.set(40.0 + HALL.archRInner * Math.cos(a1), archCy + HALL.archRInner * Math.sin(a1), zPos);
+      }
+      pushStrut(_ap0, _ap1, 0.12);
+    }
+  }
+  archInst.count = aIdx;
+  archInst.instanceMatrix.needsUpdate = true;
+  hallShellGroup.add(archInst);
+
+  // 8. 屋面（內面橡木板 ＋ 外面 roof 雪地，只在 |x - 40| >= 3.0，16 × 44 段）
+  const buildWingRoofGeo = (yOff) => {
+    const geoms = [];
+    const rRoof = HALL.archROuter + 0.05 + yOff;
+    const roofYAtX = (x) => {
+      const dx = Math.abs(x - 40.0);
+      const t = Math.max(0, Math.min(1, (dx - 3.0) / 14.0));
+      const cylY = archCy + Math.sqrt(Math.max(0, rRoof * rRoof - dx * dx));
+      return cylY * (1.0 - t * 0.25) + (HALL.wallTop + yOff) * (t * 0.25);
+    };
+    const nx = 16, ny = 44;
+    for (const side of [-1, 1]) {
+      const pos = [];
+      const uvs = [];
+      const idx = [];
+      for (let iy = 0; iy <= ny; iy++) {
+        const my = HALL.yMin + (HALL.yMax - HALL.yMin) * (iy / ny);
+        for (let ix = 0; ix <= nx; ix++) {
+          const dx = 3.0 + 14.0 * (ix / nx);
+          const x = 40.0 + side * dx;
+          pos.push(x, roofYAtX(x), -my);
+          uvs.push(x * 0.5, my * 0.5);
+        }
+      }
+      for (let iy = 0; iy < ny; iy++) {
+        for (let ix = 0; ix < nx; ix++) {
+          const a = iy * (nx + 1) + ix;
+          const b = a + 1;
+          const c = a + (nx + 1);
+          const d = c + 1;
+          if (side > 0) idx.push(a, b, c, b, d, c);
+          else idx.push(a, c, b, b, c, d);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      geoms.push(g);
+    }
+    const merged = mergeGeometries(geoms, false);
+    geoms.forEach((g) => g.dispose());
+    return merged;
+  };
+  const oakMat = makeSurfaceMat({
+    key: "oak_wood", tileM: 0.5, metalness: 0.02, roughMin: 0.72, roughMax: 0.88,
+    useVertexColors: false, modeUp: 1, modeSide: 1,
+    rivetsUp: 0, rivetsSide: 0, seamHalfWUp: 0, seamHalfWSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0,
+    age: 0.3, upAlbedoScale: 0.65, baseY: 9.0,
+  });
+  oakMat.color.setHex(0x6b5642);
+  oakMat.side = THREE.BackSide;
+  tdAttachLight(oakMat);
+  const innerRoofMesh = new THREE.Mesh(buildWingRoofGeo(0.0), oakMat);
+  innerRoofMesh.receiveShadow = true;
+  hallShellGroup.add(innerRoofMesh);
+
+  const outerRoofMat = makeSurfaceMat({
+    key: "roof", tileM: 1.5, metalness: 0.25, roughMin: 0.58, roughMax: 0.80,
+    useVertexColors: false, modeUp: 1, modeSide: 1,
+    rivetsUp: 0, rivetsSide: 0, seamHalfWUp: 0.004, secPlateSizeUp: [3.0, 3.0],
+    rustAmt: 0.35, streakAmt: 0.45, snowBase: 0.38, frostAmt: 0.15, enableFrostSector: 0,
+    age: 0.55, upAlbedoScale: 0.72, baseY: 9.4,
+  });
+  outerRoofMat.color.setHex(0x7c848c);
+  tdAttachLight(outerRoofMat);
+  const outerRoofMesh = new THREE.Mesh(buildWingRoofGeo(0.14), outerRoofMat);
+  outerRoofMesh.castShadow = true;
+  outerRoofMesh.receiveShadow = true;
+  hallShellGroup.add(outerRoofMesh);
+
+  // 9. 採光天窗（x 37..43, y_map -857.5..-822.5, ridgeY 14.9）
+  const skyEaveY = archCy + Math.sqrt(HALL.archROuter * HALL.archROuter - 3.0 * 3.0) + 0.05;
+  const skyW = HALL.skylight.xMax - HALL.skylight.xMin;
+  const skyL = HALL.skylight.yMax - HALL.skylight.yMin;
+  const skyPos = [];
+  const skyIdx = [];
+  const skyNy = 14;
+  for (let iy = 0; iy <= skyNy; iy++) {
+    const my = HALL.skylight.yMin + skyL * (iy / skyNy);
+    skyPos.push(37.0, skyEaveY, -my, 40.0, HALL.skylight.ridgeY, -my, 43.0, skyEaveY, -my);
+  }
+  for (let iy = 0; iy < skyNy; iy++) {
+    const r0 = iy * 3, r1 = r0 + 3;
+    skyIdx.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1, r0 + 1, r1 + 1, r0 + 2, r0 + 2, r1 + 1, r1 + 2);
+  }
+  const skyGeo = new THREE.BufferGeometry();
+  skyGeo.setAttribute("position", new THREE.Float32BufferAttribute(skyPos, 3));
+  skyGeo.setIndex(skyIdx);
+  skyGeo.computeVertexNormals();
+  const skyMat = new THREE.MeshStandardMaterial({
+    color: 0xc9d4dc, roughness: 0.55, metalness: 0.1, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+  skyMesh.userData.tdSkipRoofBake = true;
+  hallShellGroup.add(skyMesh);
+
+  // 天窗 45° 斜交鋼骨格框
+  const diagBars = [];
+  for (let s = -40; s <= 40; s += 1.2) {
+    for (const dirSign of [-1, 1]) {
+      const yA = -840.0 + s - 3.0 * dirSign;
+      const yB = -840.0 + s + 3.0 * dirSign;
+      if (Math.max(yA, yB) < HALL.skylight.yMin || Math.min(yA, yB) > HALL.skylight.yMax) continue;
+      diagBars.push({ p0: new THREE.Vector3(37.0, skyEaveY, -Math.max(HALL.skylight.yMin, Math.min(HALL.skylight.yMax, yA))),
+                      p1: new THREE.Vector3(40.0, HALL.skylight.ridgeY, -Math.max(HALL.skylight.yMin, Math.min(HALL.skylight.yMax, (yA + yB) * 0.5))) });
+      diagBars.push({ p0: new THREE.Vector3(40.0, HALL.skylight.ridgeY, -Math.max(HALL.skylight.yMin, Math.min(HALL.skylight.yMax, (yA + yB) * 0.5))),
+                      p1: new THREE.Vector3(43.0, skyEaveY, -Math.max(HALL.skylight.yMin, Math.min(HALL.skylight.yMax, yB))) });
+    }
+  }
+  if (diagBars.length > 0) {
+    const skyRibs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pbrMats.instancedSteel, diagBars.length);
+    diagBars.forEach((b, i) => {
+      _adir.subVectors(b.p1, b.p0);
+      const len = Math.max(0.05, _adir.length());
+      _adir.divideScalar(len);
+      _aq.setFromUnitVectors(_az, _adir);
+      _ad.position.copy(b.p0).add(b.p1).multiplyScalar(0.5);
+      _ad.quaternion.copy(_aq);
+      _ad.scale.set(0.10, 0.10, len);
+      _ad.updateMatrix();
+      skyRibs.setMatrixAt(i, _ad.matrix);
+    });
+    skyRibs.instanceMatrix.needsUpdate = true;
+    hallShellGroup.add(skyRibs);
+  }
+
+  // 10. 東窗 ×3（鐵欞 InstancedMesh ＋ 雙層結霜玻璃）
+  const winBars = [];
+  const winGlassGeoms = [];
+  const wH = HALL.eastWin.topAbs - HALL.eastWin.sillAbs;
+  for (const wy of HALL.eastWindowsY) {
+    for (let dx = -1.4; dx <= 1.401; dx += 0.466) {
+      winBars.push({ x: 56.6, y: (HALL.eastWin.sillAbs + HALL.eastWin.topAbs) * 0.5, z: -(wy + dx), sx: 0.06, sy: wH, sz: 0.06 });
+    }
+    for (let dy = HALL.eastWin.sillAbs; dy <= HALL.eastWin.topAbs + 0.01; dy += 0.47) {
+      winBars.push({ x: 56.6, y: dy, z: -wy, sx: 0.06, sy: 0.06, sz: HALL.eastWin.w });
+    }
+    const wg = new THREE.PlaneGeometry(HALL.eastWin.w, wH);
+    wg.rotateY(Math.PI * 0.5);
+    wg.translate(56.6, (HALL.eastWin.sillAbs + HALL.eastWin.topAbs) * 0.5, -wy);
+    winGlassGeoms.push(wg);
+  }
+  const winMullions = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pbrMats.instancedSteel, winBars.length);
+  winBars.forEach((b, i) => {
+    _ad.position.set(b.x, b.y, b.z);
+    _ad.quaternion.identity();
+    _ad.scale.set(b.sx, b.sy, b.sz);
+    _ad.updateMatrix();
+    winMullions.setMatrixAt(i, _ad.matrix);
+  });
+  winMullions.instanceMatrix.needsUpdate = true;
+  hallShellGroup.add(winMullions);
+
+  const winGlassGeo = mergeGeometries(winGlassGeoms, false);
+  winGlassGeoms.forEach((g) => g.dispose());
+  const winGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xd4e2ee, roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide,
+  });
+  winGlassMat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <dithering_fragment>",
+      `#ifdef USE_UV
+        float edgeD = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+        float frost = smoothstep(0.35, 0.0, edgeD);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.86, 0.91, 0.96), frost * 0.65);
+        gl_FragColor.a = clamp(gl_FragColor.a + frost * 0.42, 0.15, 0.72);
+      #endif
+      #include <dithering_fragment>`
+    );
+  };
+  const winGlassMesh = new THREE.Mesh(winGlassGeo, winGlassMat);
+  winGlassMesh.userData.tdSkipRoofBake = true;
+  hallShellGroup.add(winGlassMesh);
+
+  // 11. 門（固定角度、不做動畫）
+  const doorMat = makeSurfaceMat({
+    key: "oak_wood", tileM: 0.5, metalness: 0.12, roughMin: 0.65, roughMax: 0.85,
+    useVertexColors: false, modeUp: 1, modeSide: 1, rivetsUp: 0, rivetsSide: 0, seamHalfWUp: 0, seamHalfWSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0, age: 0.35, baseY: 0.4,
+  });
+  doorMat.color.setHex(0x5a4634);
+  tdAttachLight(doorMat);
+  const addDoorLeaf = (hx, hy, hz, w, h, thick, ry) => {
+    const g = new THREE.BoxGeometry(w, h, thick);
+    g.translate(w * 0.5, h * 0.5, 0);
+    const m = new THREE.Mesh(g, doorMat);
+    m.position.set(hx, hy, hz);
+    m.rotation.y = ry;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    hallShellGroup.add(m);
+  };
+  // 南外門雙扇（各 2.4 × 4.2 m，固定朝內開 100°）
+  addDoorLeaf(HALL.southDoor.x - 2.4, HALL.wallBot, -(HALL.inYMin), 2.4, 4.2, 0.12, Math.PI * (100 / 180));
+  addDoorLeaf(HALL.southDoor.x + 2.4, HALL.wallBot, -(HALL.inYMin), 2.4, 4.2, 0.12, Math.PI - Math.PI * (100 / 180));
+  // 西門雙扇（各 1.9 × 3.6 m，固定開 90°）
+  addDoorLeaf(HALL.inXMin, HALL.wallBot, -(HALL.westDoor.y - 1.9), 1.9, 3.6, 0.10, 0.0);
+  addDoorLeaf(HALL.inXMin, HALL.wallBot, -(HALL.westDoor.y + 1.9), 1.9, 3.6, 0.10, 0.0);
+  // 東北滑軌鐵門（拉開一半）
+  const neDoorMesh = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.8, 0.14), pbrMats.instancedSteel);
+  neDoorMesh.position.set(HALL.neDoor.x - 2.1, HALL.wallBot + 1.9, -(HALL.inYMax + 0.12));
+  neDoorMesh.castShadow = true;
+  hallShellGroup.add(neDoorMesh);
+
+  // 12. 地板（cobble，tile 1.5 m，y_abs 0.405，主爐 3 m 內炭灰加深 + 排灰格柵）
+  const floorGeo = new THREE.PlaneGeometry(HALL.inXMax - HALL.inXMin, HALL.inYMax - HALL.inYMin, 24, 32);
+  floorGeo.rotateX(-Math.PI * 0.5);
+  const fPos = floorGeo.attributes.position;
+  const fCol = new Float32Array(fPos.count * 3);
+  for (let i = 0; i < fPos.count; i++) {
+    const wx = 40.0 + fPos.getX(i);
+    const wz = 840.0 + fPos.getZ(i);
+    const dStove = Math.hypot(wx - HALL.mainStove.x, wz + HALL.mainStove.y);
+    const shade = (dStove < 3.0) ? 0.70 : 1.0;
+    fCol[i * 3] = shade; fCol[i * 3 + 1] = shade; fCol[i * 3 + 2] = shade;
+  }
+  floorGeo.setAttribute("color", new THREE.BufferAttribute(fCol, 3));
+  const floorMat = makeSurfaceMat({
+    key: "cobble", tileM: 1.5, metalness: 0.05, roughMin: 0.75, roughMax: 0.92,
+    useVertexColors: true, modeUp: 1, modeSide: 1,
+    rivetsUp: 0, rivetsSide: 0, seamHalfWUp: 0, seamHalfWSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0,
+    age: 0.4, upAlbedoScale: 0.50, baseY: 0.405,
+  });
+  floorMat.polygonOffset = true;
+  floorMat.polygonOffsetFactor = -1;
+  floorMat.polygonOffsetUnits = -1;
+  tdAttachLight(floorMat);
+  const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+  floorMesh.position.set(40.0, 0.405, 840.0);
+  floorMesh.receiveShadow = true;
+  hallShellGroup.add(floorMesh);
+
+  // 主爐前方排灰格柵 (40, -842.6), 1.2 × 0.6 m
+  const grateMesh = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.6), pbrMats.instancedSteel);
+  grateMesh.position.set(40.0, 0.415, 842.6);
+  grateMesh.receiveShadow = true;
+  hallShellGroup.add(grateMesh);
+
+  // 13. 副爐爐門、錐形集煙罩（y_abs 3.6→5.6）與煙囪（y_abs 5.6→20.0）
+  const auxDoor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.7, 0.4, 0.08),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.45, 0.12).multiplyScalar(4.0) })
+  );
+  auxDoor.position.set(HALL.auxStove.x, HALL.wallBot + 0.55, -(HALL.auxStove.y - HALL.auxStove.sy * 0.5 - 0.04));
+  hallShellGroup.add(auxDoor);
+
+  const hoodGeo = new THREE.CylinderGeometry(0.30, 2.0, 2.0, 20, 1, true);
+  const hoodMesh = new THREE.Mesh(hoodGeo, pbrMats.instancedSteel);
+  hoodMesh.position.set(HALL.auxStove.x, 4.6, -HALL.auxStove.y);
+  hoodMesh.castShadow = true;
+  hallShellGroup.add(hoodMesh);
+
+  const chimMat = makeSurfaceMat({
+    key: "dark_iron", tileM: 0.6, metalness: 0.65, roughMin: 0.45, roughMax: 0.72,
+    useVertexColors: false, modeUp: 1, modeSide: 1, rivetsUp: 0, rivetsSide: 0, seamHalfWUp: 0, seamHalfWSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.45, streakAmt: 0.35, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0, age: 0.65, baseY: 5.6,
+  });
+  tdAttachLight(chimMat);
+  const chimMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 14.4, 16), chimMat);
+  chimMesh.position.set(HALL.chimney.x, 5.6 + 7.2, -HALL.chimney.y);
+  chimMesh.castShadow = true;
+  hallShellGroup.add(chimMesh);
+
+  // 14. 註冊 2D 碰撞線段（牆扣掉門洞）
+  // 南牆 + 玄關
+  tdHallAddSeg(HALL.xMin, HALL.yMin, HALL.southDoor.x - sdHalf, HALL.yMin);
+  tdHallAddSeg(HALL.southDoor.x + sdHalf, HALL.yMin, HALL.xMax, HALL.yMin);
+  tdHallAddSeg(HALL.southDoor.x - sdHalf, HALL.inYMin, HALL.southDoor.x - sdHalf, vestY1);
+  tdHallAddSeg(HALL.southDoor.x + sdHalf, HALL.inYMin, HALL.southDoor.x + sdHalf, vestY1);
+  tdHallAddSeg(HALL.southDoor.x - sdHalf, vestY1, HALL.southDoor.x - inHalf, vestY1);
+  tdHallAddSeg(HALL.southDoor.x + inHalf, vestY1, HALL.southDoor.x + sdHalf, vestY1);
+  // 北牆（東北門留一半開度：48.5..50.6 可通行）
+  tdHallAddSeg(HALL.xMin, HALL.inYMax, HALL.neDoor.x, HALL.inYMax);
+  tdHallAddSeg(HALL.neDoor.x + ndHalf, HALL.inYMax, HALL.xMax, HALL.inYMax);
+  // 西牆
+  tdHallAddSeg(HALL.inXMin, HALL.inYMin, HALL.inXMin, HALL.westDoor.y - wdHalf);
+  tdHallAddSeg(HALL.inXMin, HALL.westDoor.y + wdHalf, HALL.inXMin, HALL.inYMax);
+  // 東牆
+  tdHallAddSeg(HALL.inXMax, HALL.inYMin, HALL.inXMax, HALL.inYMax);
+}
+
+function tdHallCollide(pos) {
+  if (pos.y - EYE_H > HALL.wallTop + 1.0) return;
+  const r = 0.30;
+  // 2D 線段推回
+  for (const s of tdHallWallSegs) {
+    const abx = s.x1 - s.x0, abz = s.z1 - s.z0;
+    const ab2 = abx * abx + abz * abz;
+    if (ab2 < 1e-8) continue;
+    const t = Math.max(0, Math.min(1, ((pos.x - s.x0) * abx + (pos.z - s.z0) * abz) / ab2));
+    const cx = s.x0 + abx * t, cz = s.z0 + abz * t;
+    const dx = pos.x - cx, dz = pos.z - cz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < r * r) {
+      const d = Math.sqrt(d2);
+      if (d > 1e-5) {
+        pos.x = cx + (dx / d) * r;
+        pos.z = cz + (dz / d) * r;
+      } else {
+        const len = Math.sqrt(ab2);
+        pos.x = cx + (-abz / len) * r;
+        pos.z = cz + (abx / len) * r;
+      }
+    }
+  }
+  // 主爐圓柱碰撞 r = 2.3 m
+  const msx = HALL.mainStove.x, msz = -HALL.mainStove.y;
+  const mdx = pos.x - msx, mdz = pos.z - msz;
+  const md2 = mdx * mdx + mdz * mdz;
+  const mr = HALL.mainStove.colR + r;
+  if (md2 < mr * mr && md2 > 1e-8) {
+    const md = Math.sqrt(md2);
+    pos.x = msx + (mdx / md) * mr;
+    pos.z = msz + (mdz / md) * mr;
+  }
+  // 副爐矩形碰撞 1.9 × 1.4 half-extents
+  const asx = HALL.auxStove.x, asz = -HALL.auxStove.y;
+  const hx = HALL.auxStove.colHx + r, hz = HALL.auxStove.colHy + r;
+  const adx = pos.x - asx, adz = pos.z - asz;
+  if (Math.abs(adx) < hx && Math.abs(adz) < hz) {
+    const ox = hx - Math.abs(adx), oz = hz - Math.abs(adz);
+    if (ox < oz) pos.x = asx + (adx >= 0 ? hx : -hx);
+    else pos.z = asz + (adz >= 0 ? hz : -hz);
+  }
+}
+
+window.__td.hallClear = () => {
+  const hel = runtime.zones?.helios || { x: 0, y: -740, r: 300 };
+  const sphR = (hel.r * hel.r + 42.0 * 42.0) / (2 * 42.0);
+  const sphCy = 42.0 - sphR;
+  const domeHAt = (x, y) => {
+    const d = Math.hypot(x - hel.x, y - hel.y);
+    if (d >= hel.r) return 0;
+    return sphCy + Math.sqrt(Math.max(0, sphR * sphR - d * d));
+  };
+  const corners = [
+    [HALL.xMin, HALL.yMin, 9.4], [HALL.xMax, HALL.yMin, 9.4],
+    [HALL.xMin, HALL.yMax, 9.4], [HALL.xMax, HALL.yMax, 9.4],
+    [40.0, -840.0, 14.9], [HALL.chimney.x, HALL.chimney.y, HALL.chimney.topY],
+  ];
+  const domeOk = corners.every(([x, y, h]) => (domeHAt(x, y) - h) >= 10.0);
+
+  const aabbDist = (x0, x1, y0, y1) => {
+    const dx = Math.max(HALL.xMin - x1, x0 - HALL.xMax, 0);
+    const dy = Math.max(HALL.yMin - y1, y0 - HALL.yMax, 0);
+    return Math.hypot(dx, dy);
+  };
+  const blocks = (hel.townLayout?.blocks || []).filter((b) => b.id !== "ember-pavilion");
+  const blocksOk = blocks.every((b) => {
+    if (b.radius_m) {
+      const dx = Math.max(HALL.xMin - b.center.x, b.center.x - HALL.xMax, 0);
+      const dy = Math.max(HALL.yMin - b.center.y, b.center.y - HALL.yMax, 0);
+      return (Math.hypot(dx, dy) - b.radius_m) >= 15.0;
+    }
+    const hx = b.size_m.x * 0.5, hy = b.size_m.y * 0.5;
+    return aabbDist(b.center.x - hx, b.center.x + hx, b.center.y - hy, b.center.y + hy) >= 15.0;
+  });
+
+  const ptDist = (mx, my) => aabbDist(mx, mx, my, my);
+  const lampsOk = (window.__td._lampCoords || []).every((p) => ptDist(p.mx, p.my) >= 10.0);
+  const stovesOk = (window.__td._townStoves || []).every((s) => ptDist(s.mx, s.my) >= 8.0);
+  const flagsOk = (window.__td._flagCoords || []).every((f) => ptDist(f.mx, f.my) >= 10.0);
+  const walkersOk = (window.__td._npcSpecs || []).filter((n) => n.walker).every((w) => {
+    const wyMin = -(w.maxZ ?? w.z), wyMax = -(w.minZ ?? w.z);
+    return w.x < HALL.xMin || w.x > HALL.xMax || wyMax < HALL.yMin || wyMin > HALL.yMax;
+  });
+  return { dome: domeOk, blocks: blocksOk, lamps: lampsOk, stoves: stovesOk, flags: flagsOk, walkers: walkersOk };
+};
+
+function computeEastLOS() {
+  const eye = new THREE.Vector3(53.0, 2.1, 834.5);
+  const targets = outerBrazierCenters.length >= 3
+    ? outerBrazierCenters.slice(0, 3).map((b) => new THREE.Vector3(b.mx, 7.4, -b.my))
+    : [
+        new THREE.Vector3(1026.8, 7.4, 129.7),
+        new THREE.Vector3(1031.1, 7.4, -89.9),
+        new THREE.Vector3(988.9, 7.4, -305.4),
+      ];
+  const rc = new THREE.Raycaster();
+  const objs = [...walkColliders];
+  if (heliosDomeGroup) {
+    heliosDomeGroup.traverse((o) => { if (o.isInstancedMesh) objs.push(o); });
+  }
+  const res = [];
+  for (const tgt of targets) {
+    const dir = tgt.clone().sub(eye);
+    const dist = dir.length();
+    dir.divideScalar(dist);
+    rc.set(eye, dir);
+    rc.far = dist;
+    const hits = rc.intersectObjects(objs, false).filter((h) => h.distance > 1.0);
+    res.push(hits.length === 0);
+  }
+  window.__td.eastLOS = res;
+  return res;
+}
+
 function buildHeliosDome() {
   if (heliosDomeGroup) {
     scene.remove(heliosDomeGroup);
@@ -3778,6 +4419,7 @@ function buildTownProps() {
   let awningIdx = 0;
 
   for (const b of blocks) {
+    if (b.id === "ember-pavilion") continue;
     const bx = Number(b.center?.x);
     const by = Number(b.center?.y);
     const sx = Number(b.size_m?.x);
@@ -4415,6 +5057,11 @@ function buildTownProps() {
     townPropsGroup.add(redMesh);
   }
   if (window.__td && procLampHeadMat) window.__td._procLampHeadMat = procLampHeadMat;
+  if (window.__td) {
+    window.__td._lampCoords = procLampPosts.map((p) => ({ mx: p.x, my: -p.z }));
+    window.__td._townStoves = placedRoadStoves;
+    window.__td._flagCoords = validFlagPoles;
+  }
 
   // 依 tdPropPlaceOk 與防呆（模型不低於甲板、無 rx 翻轉、不超出外緣欄杆）過濾所有戶外道具
   let propViolations = 0;
@@ -4798,7 +5445,7 @@ function buildMotionActors() {
 
   // 4. 暖爐煙（7 煙源 × 24 貼片 = 168 個，解析式軟圓 * tdNoise，無貼圖）
   motionSmokeSources = [
-    { x: 40.0, y: 20.0, z: 840.0 },
+    { x: 40.0, y: 20.0, z: 820.5 },
     { x: -44.0, y: 17.5, z: 524.0 },
     { x: -85.0, y: 17.5, z: 790.0 },
     { x: -135.0, y: 12.0, z: 860.0 },
@@ -5447,6 +6094,7 @@ function buildNPCs() {
   }
   npcBodyStateAttr = new THREE.InstancedBufferAttribute(bodyData, 4);
   npcLimbStateAttr = new THREE.InstancedBufferAttribute(limbData, 4);
+  if (window.__td) window.__td._npcSpecs = npcSpecs;
 
   const attachNpcShader = (mat, mode) => {
     tdAttachLight(mat);
@@ -7046,6 +7694,7 @@ function stepSimulation(dt) {
       player.pos.x = Math.max(-cwHalf, Math.min(cwHalf, player.pos.x));
       if (player.pos.z > cwEndZ) player.pos.z = cwEndZ;
     }
+    tdHallCollide(player.pos);
   }
 
   if (_tdHoverLock) {
