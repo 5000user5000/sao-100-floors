@@ -38,7 +38,8 @@ import {
 const D2R = Math.PI / 180;
 const MAX_AREAS = 8;
 const MAX_METEORS = 24;
-const ENV_LAYER = 29;   // the sky mesh is also on this layer: the environment capture sees only the sky
+const ENV_LAYER = 29;
+const LIGHT_JUMP_MS = 5 * 60000;   // a tower-clock jump bigger than this recomputes the floor lighting at once   // the sky mesh is also on this layer: the environment capture sees only the sky
 
 export const SKY_QUALITY = {
   // steps/lightSteps run only in the small sky-view LUT, so they are cheap on every tier
@@ -758,6 +759,11 @@ export class AincradSky {
     this.envHemiShare = 0.3;      // what is left of the hemisphere light beside it
     this.envTexture = null;
     this._envTimer = 0;
+    // floor lighting is recomputed every lightingInterval real seconds (setLightingInterval),
+    // at once when the tower time jumps, or on refreshLighting()
+    this.lightingInterval = 0.1;
+    this._lightTimer = -1;
+    this._lightMs = null;
     this.lighting = {
       sunDir: new THREE.Vector3(0, 1, 0), keyDir: new THREE.Vector3(0, 1, 0),
       keyColor: new THREE.Color(), keyIntensity: 1, isMoon: false,
@@ -1159,13 +1165,47 @@ export class AincradSky {
     this._updateMeteors(ms, previewSpeed);
 
     this._lightTimer -= dt;
-    if (this._lightTimer <= 0) { this._lightTimer = 0.1; this._updateLight(st); }
+    const jumped = this._lightMs == null || Math.abs(ms - this._lightMs) > LIGHT_JUMP_MS;
+    if (this._lightTimer <= 0 || jumped) {
+      this._lightTimer = this.lightingInterval;
+      this._lightMs = ms;
+      this._updateLight(st);
+      if (jumped) this._envTimer = 0;
+    }
 
     this._envTimer -= dt;
     if (this._envTimer <= 0 && this.environmentEnabled && this.quality.envSize) {
       this._envTimer = this.quality.envEvery;
       this._updateEnvironment();
     }
+  }
+
+  /**
+   * Recompute the floor lighting (sky.lighting, used by applyLighting) for the current moment
+   * right now, instead of at the next lighting tick; the environment map too, unless
+   * { environment: false }. Call it after update() when you set the clock and need the light
+   * of that exact moment in the same frame (e.g. a fixed reference time for a test shot).
+   * Before the first update() it just makes the next update() compute the lighting.
+   */
+  refreshLighting({ environment = true } = {}) {
+    this._lightTimer = this.lightingInterval;
+    if (!this.state) { this._lightTimer = -1; return this.lighting; }
+    this._lightMs = this.ms;
+    this._updateLight(this.state);
+    if (environment && this.environmentEnabled && this.quality.envSize) {
+      this._envTimer = this.quality.envEvery;
+      this._updateEnvironment();
+    }
+    return this.lighting;
+  }
+
+  /**
+   * How often update() recomputes the floor lighting, in real seconds (default 0.1;
+   * 0 = every frame). A jump of the tower clock of more than 5 minutes always recomputes it.
+   */
+  setLightingInterval(seconds) {
+    this.lightingInterval = Math.max(0, Number(seconds) || 0);
+    this._lightTimer = Math.min(this._lightTimer, this.lightingInterval);
   }
 
   /**

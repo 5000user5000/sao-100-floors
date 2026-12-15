@@ -34,6 +34,24 @@ sky.applyLighting({ sun: dirLight, hemi: hemiLight, fog: scene.fog, scene });   
 
 天空是跟著相機的盒子（深度在最遠處，不寫深度），樓層的任何物件都會自然擋住它；星星、流星、星座線也一樣。
 
+### 樓層光照什麼時候更新
+
+`applyLighting()` 用的光照（`sky.lighting`）不會每幀重算：
+- **平常**：每隔 `lightingInterval` 秒（真實時間，預設 0.1）重算一次。
+- **塔鐘一次跳超過 5 分鐘**（例如 `clock.setMs()` 跳到別的時刻）：下一次 `update()` 會立刻重算，環境光照也會一起重拍。
+- 要在同一幀拿到某個時刻的光照，先 `update()` 再 `refreshLighting()`。例如測試時把時鐘固定在參考時刻，或時間只差幾分鐘、不會觸發自動重算時。
+
+```js
+clock.setMs(refMs);
+sky.update(refMs, 0);
+sky.refreshLighting();           // 現在就依 refMs 重算；{ environment: false } 則不重拍環境光照
+sky.applyLighting({ sun, hemi, fog: scene.fog, scene });
+
+sky.setLightingInterval(0);      // 每幀都重算（秒；預設 0.1）
+```
+
+不要再直接改 `_lightTimer` 等私有欄位，之後的版本可能會改名。
+
 ### 星座連線與名稱：遊戲預設不顯示
 
 天空只畫星星本身。**星座連線和名稱不屬於天空，遊戲預設一律不顯示**；由各層自己決定什麼時候顯示（例如打開星圖、某段劇情），樓層名稱也由各層的 UI 負責：
