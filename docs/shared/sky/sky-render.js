@@ -826,10 +826,12 @@ export class AincradSky {
   }
 
   /**
-   * Draw constellation lines over the open sky (a viewing aid, off by default in floors).
-   * @param {Array} defs  resolved constellations (sky-core resolveConstellation) or raw defs with stars[].hr
+   * Constellation lines: an optional aid. The sky never draws lines or names on its own;
+   * a floor decides when to show them (a star-chart UI, a story scene) and calls
+   * showConstellations(key, true). Names/labels are the floor's UI, not the sky's.
+   * @param {Array} defs  constellation defs with stars[].hr and lines (see sky-core resolveConstellation)
    */
-  setConstellations(defs, { key = 'default', visible = true, color = 0x7fe3ff, opacity = 0.55 } = {}) {
+  setConstellations(defs, { key = 'default', visible = false, color = 0x7fe3ff, opacity = 0.55 } = {}) {
     this._lineSets = this._lineSets || new Map();
     this.constellationLines = this.constellationLines || new Map();
     this._lineSets.set(key, { defs, opts: { visible, color, opacity } });
@@ -859,6 +861,14 @@ export class AincradSky {
     this.group.add(lines);
     this.constellationLines.set(key, lines);
     return lines;
+  }
+
+  /** Show or hide a line set added with setConstellations(). */
+  showConstellations(key, on = true) {
+    const lines = this.constellationLines?.get(key);
+    if (lines) lines.visible = on;
+    const set = this._lineSets?.get(key);
+    if (set) set.opts.visible = on;
   }
 
   /** 'aincrad' (the tower's sky) or 'earth' (the untouched real catalogue, to compare). */

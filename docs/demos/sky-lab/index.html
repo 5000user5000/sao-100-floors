@@ -53,7 +53,7 @@
   <canvas id="view"></canvas>
   <div id="panel">
     <h1>SKY LAB · 全塔共用天空</h1>
-    <div class="sub">共用底座（時鐘・日月・星表・外緣）＋ 樓層預設 JSON · prototype v0.1</div>
+    <div class="sub">共用底座（時鐘・日月・真實星表・外緣）＋ 樓層預設 JSON · prototype v0.2</div>
 
     <div class="row">
       <div class="label"><span>樓層預設 Floor preset</span><span>1–6</span></div>
@@ -85,7 +85,7 @@
         <button data-stars="earth">地球原始</button>
       </div>
       <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--dim);font-size:11.5px">
-        <input id="lines" type="checkbox" checked> 星座線：紅玉星、空白名板（藍）＋地球星座（橘，比較用）
+        <input id="lines" type="checkbox"> 對照用星座線與名稱（藍＝紅玉星、空白名板；橘＝地球星座）。遊戲預設不顯示
       </label>
       <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
         <input id="meteorBoost" type="checkbox"> 流星預覽 ×20（只是預覽，正式是真實頻率）
@@ -459,7 +459,7 @@
       $('starSrc').textContent = s;
       document.querySelectorAll('[data-stars]').forEach((b) => b.classList.toggle('on', b.dataset.stars === sky.starMode));
     }
-    $('lines').checked = params.get('lines') !== '0';
+    $('lines').checked = params.get('lines') === '1';
     $('lines').addEventListener('change', applyConstellations);
     document.querySelectorAll('[data-stars]').forEach((b) => b.addEventListener('click', () => { sky.setStarMode(b.dataset.stars); applyConstellations(); }));
     $('meteorBoost').checked = sky.meteorRateScale > 1;

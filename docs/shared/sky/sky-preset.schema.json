@@ -328,7 +328,8 @@
           "minimum": 0,
           "maximum": 4
         }
-      }
+      },
+      "description": "Brightness of the projection's stars and Milky Way. Star positions are the tower's and cannot change here. Constellation lines and names are NOT part of the sky and are never shown by default; each floor decides when to show them (e.g. a star chart or a story scene) through AincradSky.setConstellations() / showConstellations()."
     },
     "sun": {
       "type": "object",

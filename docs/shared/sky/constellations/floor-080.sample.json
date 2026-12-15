@@ -1,5 +1,5 @@
 {
-  "note": "Sample: how Floor 80 (S-11b) binds its names to real catalogue stars by HR number. Names and lore belong to Floor 80; other floors may name the same stars differently. Only the two anchors used to fix the tower transform are bound here; the other constellations will be re-picked from the transformed catalogue.",
+  "note": "Sample: how Floor 80's constellation draft binds its names to real catalogue stars by HR number. Names and lore belong to Floor 80; other floors may name the same stars differently. Only the two anchors used to fix the tower transform are bound here; the other constellations will be re-picked from the transformed catalogue.",
   "floor": 80,
   "constellations": [
     {

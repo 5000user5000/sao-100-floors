@@ -228,7 +228,7 @@ export function moonState(ms, forcePhase = null) {
 /**
  * Fixed tower-wide transform of the real catalogue (rotation + mirror), chosen so that:
  *   1. a bright, deep-red real star sits on the north celestial pole — Floor 80's 紅玉星
- *      (S-11b). Chosen: HR 6134 (Antares, V 0.96, B−V 1.83). It never moves; from the
+ *      (its constellation draft). Chosen: HR 6134 (Antares, V 0.96, B−V 1.83). It never moves; from the
  *      tower it stands due north at 35° elevation.
  *   2. a real four-star asterism with an empty interior culminates due south at about
  *      31° at 21:00 JST on the tower's anniversary (11-06) — Floor 80's 空白名板.
