@@ -1,0 +1,103 @@
+# 第 5 層引擎可載入數值規格（Floor 5 Design Spec v0.1）
+# 出處分層：卡爾路因、地下遺跡、遺物為原著錨點；其餘（菌毯、無菌圈、培養系統、Boss、數值）為本計畫原創。
+# 全部數值為 v0.1 暫定，對齊 systems/progression-curve.yaml 第一幕（F001–F010）與鄰層 F009/F010 的 Boss 規模；未實機驗證。
+floor: 5
+spec_id: "design-spec-floor-005"
+version: "0.1"
+human_curator: "@Dawnowo1101"
+ai_assisted: true
+ai_role: "AI 協助整理數值表與一致性核對，經層主審校"
+canon_status: "canon_anchor_with_original_content"
+magic_allowed: false
+
+progression:
+  strata_act: 1
+  recommended_level: [13, 18]
+  boss_level: 18
+  boss_hp_bars: 4
+  raid_size_standard: 36
+  raid_size_min_viable: 18
+  formulas_ref: "公式沿用 floor-090/design-spec.yaml 的 hp_max 與 exp_to_next（全塔統一）"
+  level_table:        # hp_max = round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)；exp_to_next = round(120 * Lv^1.85)
+    - { level: 13, hp_max: 2183, exp_to_next: 13803 }
+    - { level: 14, hp_max: 2356, exp_to_next: 15831 }
+    - { level: 15, hp_max: 2530, exp_to_next: 17987 }
+    - { level: 16, hp_max: 2706, exp_to_next: 20268 }
+    - { level: 17, hp_max: 2882, exp_to_next: 22673 }
+    - { level: 18, hp_max: 3060, exp_to_next: 25202 }
+  boss_hp_total: 72000       # 每條 18,000；F010 約 96,000（Lv17–21），本層略低以符合曲線
+  exp_pool_total: 243000   # 依 F010 比例（324,000 / 96,000 ≈ 3.375 EXP 每 HP）換算；總池依貢獻分配，見 systems/CORE_MECHANICS_SPEC.md
+
+mycelium_system:
+  cycle_minutes: 360
+  phases: ["receded:100", "creeping:140", "bloom:80", "sporing:40"]
+  colony_pressure:
+    scale: [0, 100]
+    per_region: ["north_pass", "maze_west_corridor", "labyrinth_tower_lobby", "outer_wet_quarter"]
+    gain_per_cycle: { receded: 0, creeping: 10, bloom: 8, sporing: -15 }
+    thresholds:
+      - { at: 40, effect: "窄道被菌毯覆蓋，移動 -25%；怪物表由『螢鬚鼠』加入『纏絲蛛』" }
+      - { at: 70, effect: "通道完全堵塞，需抑制劑才能通行；加入菁英『覆菌礦工人偶』" }
+      - { at: 90, effect: "噴孢期汙染增量 ×1.5" }
+    reduced_by: "抑制劑（-8／單位，僅限當前區域）、消毒結晶（-3／顆）、焚毯（-20 但觸發二次盛放 +25，7 天後）"
+  inhibitor:
+    item: "培養抑制劑"
+    unit_price_col: 180          # 全服可買的標準貨（滴定廳）；自培養可降至約 70 Col 成本
+    self_culture_cost_col: 70
+    open_road_rule: "投入 N 單位於堵塞點（見 map.yaml blockage_points）後保持通行至 stay_open_hours"
+
+contamination:      # 與 environment.yaml gameplay_modifiers.contamination 一致
+  mask_filter: { item: "濾孔面罩", price_col: 120, durability_hours: 6 }
+  sterilizer_crystal: { item: "消毒結晶", price_col: 260, effect: "汙染 -30；破碎後半徑 4 m 菌毯停止生長 10 秒" }
+
+culture_system:
+  vat_rental:
+    small_per_day_col: 60
+    large_per_day_col: 150
+    slots_small: 1
+    slots_large: 3
+    max_rentals_per_player: 2
+  strains:
+    - { id: "glowcup", name_zh: "螢盞菌", source: "螢光菌毯外環", culture_hours: 4, yields: "照明燈（持續 8 小時）／發光標記液" }
+    - { id: "bittercap", name_zh: "苦帽菌", source: "外環林緣", culture_hours: 6, yields: "解毒藥劑（解除輕度毒與汙染 -15）" }
+    - { id: "rustthread", name_zh: "鐵鏽絲", source: "遺物挖掘場 D1–D2", culture_hours: 8, yields: "礦脈探測液（顯示 20 m 內金屬礦點 10 分鐘）" }
+    - { id: "redlace", name_zh: "血紅網", source: "孢子霧迷宮", culture_hours: 8, yields: "毒劑（武器塗層，持續傷害；對守層 Boss 效果減半）" }
+    - { id: "stillmoss", name_zh: "靜苔", source: "外環北隘口岩縫", culture_hours: 12, yields: "培養抑制劑（主線關鍵）" }
+  failure_rules:
+    cross_contamination: "同槽放入不相容菌株（見 npc-nell 筆記）→ 雜菌，整批報廢，退還一半材料"
+    outside_sterile_ring: "離開無菌圈開蓋 → 批次報廢；培養槽本身只能在圈內開啟"
+
+blockage_points: "見 map.yaml blockage_points（B1 12 單位／B2 20 單位／B3 30 單位）"
+
+excavation:
+  strata:
+    - { id: "D1", depth_m: [0, 30], mob_level: [13, 14], spawn_multiplier: 1.0, elite_rate: 0.05, rewards: "鐵鏽絲、粗鐵礦、碎陶片" }
+    - { id: "D2", depth_m: [30, 70], mob_level: [15, 16], spawn_multiplier: 1.4, elite_rate: 0.12, rewards: "古銅飾件、遺物碎片、迷宮灰石" }
+    - { id: "D3", depth_m: [70, 120], mob_level: [17, 18], spawn_multiplier: 1.9, elite_rate: 0.22, rewards: "要塞遺構石刻拓本、遺物完整件（可換 Col）" }
+    - { id: "D4", depth_m: [120, 180], mob_level: [19, 20], spawn_multiplier: 2.6, elite_rate: 0.35, rewards: "選配高難度區；稀有遺物與鋼梁露頭觀景點（不影響主線）" }
+  dig_rule: "挖掘需消耗體力與工具耐久；每次挖掘產生噪音，吸引半徑內怪物（見 environment.yaml dig_noise_aggro_radius_m）"
+
+logout_monolith:
+  id: "karluin_logout_monolith"
+  location: "logout_monolith (map.yaml)"
+  canon_note: "本層安全登出點與輕鬆彩蛋：按下按鈕先跳搞笑系統訊息＋趣味稱號，隨後真的執行安全登出（存檔並登出本次遊玩、回到 LINK START 標題／結束節點，隨時可用、無懲罰、不卡死玩家）；與原著設定的張力屬本層彩蛋尺度，請維護者確認。"
+  safe_point:
+    radius_m: 12
+    functions: ["安全登出（按下按鈕先跳搞笑訊息＋稱號，隨即存檔並安全登出本次遊玩、回到 LINK START 標題／結束節點，隨時可用、無懲罰）", "安全休息（等同旅店休息，不可 PK、無怪）", "回城（Return to Karluin gate）"]
+    cost_col: 0
+  press_cooldown_sec: 8          # 僅防同頁洗頻；不阻擋隨時安全登出
+  messages_rotating: 8           # 內容見 quests/quest-f005-logout-monolith.md
+  titles:
+    - { press_count: 1, title_zh: "登出申請人", title_en: "Logout Applicant" }
+    - { press_count: 10, title_zh: "資深申請人", title_en: "Seasoned Applicant" }
+    - { press_count: 50, title_zh: "申請簿常客", title_en: "Fixture of the Ledger" }
+  title_effects: "純稱號，無數值加成，無任何付費或戰鬥影響"
+
+economy_anchors_col:    # Act I base_inn_night_col [40,180]
+  inn_night: 120
+  basic_meal: 18
+  inhibitor_flask: 180
+  mask_filter: 120
+  sterilizer_crystal: 260
+  vat_rental_small_day: 60
+  vat_rental_large_day: 150
