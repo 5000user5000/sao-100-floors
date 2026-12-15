@@ -486,3 +486,82 @@ export function buildHall(scene, { uTime }) {
 
   return { root, update, pens, throneLights, floor, gates: openings.map((o) => o.rec) };
 }
+
+/**
+ * 黑岩山道登山口【本計畫原創】：狼之原北側崖壁缺口、碎石路盡頭的石造關門。兩根砌石門柱＋門楣、左右接到崖壁的翼牆、
+ * 放下的鐵柵（柵後看得到往北爬升的石階）、門前兩座火盆與一盞點光、指向「黑石要塞塔」的木牌。
+ * 主頁用它當 Boss 戰入口（走近按 E）；回傳 { x, z, colliders, update }。
+ */
+export function buildTrailhead(scene, heightAt, { uTime } = {}) {
+  const x = 0, z = -127.6, y = heightAt(x, z) - 0.05;
+  const root = new THREE.Group(); root.name = 'trailhead'; scene.add(root);
+  const buckets = new Map();
+  const put = (mat, geo, m) => { let l = buckets.get(mat); if (!l) buckets.set(mat, (l = [])); l.push(prep(geo).applyMatrix4(m)); };
+  const ash = ashlarTexture();
+  const M = {
+    wall: paintRock(new THREE.MeshStandardMaterial({ color: 0x5a585c, roughness: 0.92 }), { tex: ash, scale: 0.42, moss: 0.45, mossFrom: 0.5, wet: 0.4, mossColor: 0x3a4628 }),
+    trim: paintRock(new THREE.MeshStandardMaterial({ color: 0x7a766e, roughness: 0.9 }), { tex: ash, scale: 0.9, moss: 0.4, mossFrom: 0.55, wet: 0.3, mossColor: 0x3a4628 }),
+    iron: new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.45, metalness: 0.85 }),
+    wood: new THREE.MeshStandardMaterial({ map: woodTexture(), color: 0x5a4636, roughness: 0.9 }),
+    void: new THREE.MeshBasicMaterial({ color: 0x0b0a0c }),
+    coal: new THREE.MeshStandardMaterial({ color: 0x2a1a12, emissive: 0xff5a1a, emissiveIntensity: 1.4, roughness: 0.9 })
+  };
+  const F = T(x, y, z);
+  // 門柱（勒腳＋柱身＋柱頭）與門楣、楔形拱心石
+  for (const s of [-1, 1]) {
+    put(M.trim, boxG(1.7, 0.6, 1.7, 0.5), at(F, s * 2.95, 0.3, 0));
+    put(M.wall, boxG(1.3, 5.0, 1.3, 0.5), at(F, s * 2.95, 3.1, 0));
+    put(M.trim, boxG(1.6, 0.4, 1.6, 0.5), at(F, s * 2.95, 5.6, 0));
+    // 翼牆：從門柱往外接到崖壁，頂上一排雉堞
+    put(M.wall, boxG(8.6, 3.6, 1.0, 0.5), at(F, s * 8.0, 1.8, -0.4, s * 0.08));
+    for (let k = 0; k < 4; k++) put(M.trim, boxG(1.0, 0.7, 1.1, 0.5), at(F, s * (4.6 + k * 2.1), 3.95, -0.4 - (4.6 + k * 2.1 - 8) * 0.08, s * 0.08));
+  }
+  put(M.trim, boxG(7.4, 0.95, 1.5, 0.5), at(F, 0, 6.25, 0));
+  put(M.trim, new THREE.CylinderGeometry(0.5, 0.32, 1.1, 4).rotateY(Math.PI / 4), at(F, 0, 6.3, 0.78, 0, Math.PI / 2));
+  // 門洞內：深色背板、往北爬升的石階
+  put(M.void, new THREE.PlaneGeometry(4.6, 5.6).translate(0, 2.8, 0), at(F, 0, 0, -3.6));
+  for (let i = 0; i < 9; i++) put(M.trim, boxG(4.4, 0.32 * (i + 1), 0.45), at(F, 0, 0.16 * (i + 1), -0.9 - i * 0.42));
+  // 鐵柵（放下）：豎條＋三道橫條＋下緣尖刺
+  const gw = 4.4, gh = 5.2, parts = [];
+  for (let gx = -gw / 2 + 0.2; gx < gw / 2; gx += 0.4) { parts.push(prep(boxG(0.09, gh, 0.09)).translate(gx, gh / 2, 0)); parts.push(prep(new THREE.ConeGeometry(0.07, 0.25, 4)).rotateX(Math.PI).translate(gx, -0.05, 0)); }
+  for (const gy of [0.6, gh * 0.5, gh - 0.35]) parts.push(prep(boxG(gw, 0.12, 0.14)).translate(0, gy, 0));
+  put(M.iron, mergeGeometries(parts), at(F, 0, 0.15, -0.2));
+  // 木牌：門柱旁的柱子＋指向北方的箭形牌面
+  const signTex = canvasTexture(512, 128, (c, w, h) => {
+    c.fillStyle = '#3a2c20'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#1e1610'; c.lineWidth = 6; c.strokeRect(6, 6, w - 12, h - 12);
+    c.fillStyle = '#e8d6b4'; c.font = 'bold 54px "Microsoft JhengHei", sans-serif'; c.textBaseline = 'middle';
+    c.fillText('黑岩山道 ▲ 黑石要塞塔', 28, h / 2 + 2);
+  }, { repeat: false });
+  const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.85 });
+  put(M.wood, new THREE.CylinderGeometry(0.09, 0.11, 2.4, 8), at(F, 4.4, 1.2, 1.6));
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.55, 0.08), [M.wood, M.wood, M.wood, M.wood, signMat, M.wood]);
+  sign.position.copy(new THREE.Vector3(4.4, 2.05, 1.66).applyMatrix4(F)); sign.rotation.y = -0.25; sign.castShadow = true; root.add(sign);
+  // 火盆（三腳鐵架＋鐵碗＋火焰）
+  const flames = [];
+  for (const s of [-1, 1]) {
+    const B = at(F, s * 2.95, 0, 1.6);
+    for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2; put(M.iron, boxG(0.06, 1.15, 0.5), at(B, Math.cos(a) * 0.25, 0.55, Math.sin(a) * 0.25, 0, Math.sin(a) * 0.25, -Math.cos(a) * 0.25)); }
+    put(M.iron, new THREE.CylinderGeometry(0.42, 0.25, 0.32, 12, 1, true), at(B, 0, 1.2, 0));
+    put(M.coal, new THREE.CylinderGeometry(0.37, 0.37, 0.05, 12), at(B, 0, 1.28, 0));
+    if (uTime) {
+      const fl = flameMaterial(uTime), fg = new THREE.Group();
+      fg.position.copy(new THREE.Vector3(0, 1.3, 0).applyMatrix4(B));
+      for (let k = 0; k < 3; k++) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2).translate(0, 0.6, 0), fl); pl.rotation.y = k * Math.PI / 3; fg.add(pl); }
+      root.add(fg); flames.push(fg);
+    }
+  }
+  const light = new THREE.PointLight(0xff8a3a, 9, 16, 1.8);
+  light.position.copy(new THREE.Vector3(0, 2.2, 1.9).applyMatrix4(F)); root.add(light);
+  for (const [mat, list] of buckets) {
+    const mesh = new THREE.Mesh(mergeGeometries(list), mat);
+    mesh.castShadow = mat !== M.void; mesh.receiveShadow = true; root.add(mesh);
+  }
+  const colliders = [];
+  for (const s of [-1, 1]) { colliders.push({ x: x + s * 2.95, z, r: 1.0 }); for (let k = 0; k < 5; k++) colliders.push({ x: x + s * (4.4 + k * 1.9), z: z - 0.4, r: 1.0 }); }
+  for (let k = -2; k <= 2; k++) colliders.push({ x: x + k * 0.9, z: z - 0.2, r: 0.6 });
+  return {
+    x, z: z + 1.6, colliders,
+    update(t) { light.intensity = 9 * (0.85 + 0.15 * Math.sin(t * 11) * Math.sin(t * 6.3)); }
+  };
+}

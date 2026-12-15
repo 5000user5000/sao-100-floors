@@ -1143,7 +1143,10 @@ export function createBossFight(scene, opts) {
   // ---------------- 每幀 ----------------
   const proj = new THREE.Vector3();
   function update(dt, t) {
-    if (!B.active) return;
+    if (!B.active) {                                   // 開戰前（Boss 頁說明卡）：大廳已顯示時，讓狼王趴在王座台上呼吸
+      if (built && hall.root.visible) { king.mesh.update(king, dt, t, { dt, heightAt, camera, lookAt: 0 }); hall.update(t, dt, { rain: 0, chainShake: 0, dark: 0, pens: {}, door: 0, entry: 0 }); }
+      return;
+    }
     B.t += dt;
     syncPlayer();
     if (!B.result) {
@@ -1220,6 +1223,8 @@ export function createBossFight(scene, opts) {
 
   return {
     prepare, start, exit, update, targets, inArc, damage, playerDown,
+    /** Boss 頁開戰前先把大廳與趴著的狼王顯示出來（隊友與血狼等開戰才出場）。 */
+    preview() { if (!built) return; setVisible(true); for (const a of allies) a.group.visible = false; },
     get active() { return B.active; }, get state() { return B; }, get wolves() { return wolves; }, get king() { return king; },
     get rainAmt() { return B.active ? B.rainAmt : 0; }, get raining() { return B.active && B.rainPhase === 'rain'; }, get allies() { return allies; },
     get built() { return built; }, hallRoot: () => hall && hall.root

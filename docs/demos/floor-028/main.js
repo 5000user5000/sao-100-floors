@@ -11,7 +11,7 @@ import {
 } from './scent-rules.js';
 import { createNpcs } from './npcs.js';
 import { createBossFight, BOSS_FLAGS } from './boss.js';
-import { HALL, ENTRY, hallCollide } from './boss-hall.js';
+import { HALL, ENTRY, hallCollide, buildTrailhead } from './boss-hall.js';
 import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown } from './world.js';
 import { createPacks } from './wolves.js';
 import { createCombatFx } from './combat.js';
@@ -27,7 +27,11 @@ const SHARED = {
   skyHdr: '../floor-001/textures/pbr/aincrad_sky_1k.hdr'
 };
 const QS = new URLSearchParams(location.search);
-const $ = (id) => document.getElementById(id);
+// boss.html 與 index.html 共用這支程式：Boss 頁（body[data-page=boss]）不建狼之原與黑岩關，只建狼王的大廳
+const BOSS_PAGE = document.body.dataset.page === 'boss';
+// Boss 頁只放用得到的介面元素；找不到的 id 回傳一個不在畫面上的空元素（canvas，連 getContext 都能呼叫），寫入無害
+const NO_EL = document.createElement('canvas');
+const $ = (id) => document.getElementById(id) || NO_EL;
 
 // ---------------- 渲染器、場景、相機 ----------------
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -67,14 +71,22 @@ new RGBELoader().load(SHARED.skyHdr, (hdr) => {
   scene.environmentIntensity = 0.4;
 });
 
-const world = buildWorld(scene, { pbrBase: SHARED.pbrBase, maxAniso: renderer.capabilities.getMaxAnisotropy() });
-const scenery = buildScenery(scene);
+const uHallTime = { value: 0 };                      // 大廳與登山口火盆的時間（每幀更新）
+// Boss 頁用的空殼：介面與 update 呼叫照常，但不產生任何網格
+const NOOP = { update() {} };
+const world = BOSS_PAGE
+  ? { colliders: [], boxes: [], markers: [], strikePoints: [], town: null, update() {}, showStrikeWarning() {}, showBolt() {} }
+  : buildWorld(scene, { pbrBase: SHARED.pbrBase, maxAniso: renderer.capabilities.getMaxAnisotropy() });
+const scenery = BOSS_PAGE ? NOOP : buildScenery(scene);
 const sky = buildSky(scene);
-buildBackdrop(scene);
-const props = buildProps(scene, { colliders: world.colliders, stoneMat: world.stoneMat });
+if (!BOSS_PAGE) buildBackdrop(scene);
+const props = BOSS_PAGE ? NOOP : buildProps(scene, { colliders: world.colliders, stoneMat: world.stoneMat });
+// 黑岩山道登山口（北側崖壁缺口、碎石路盡頭）：走近按 E → Boss 說明卡 → 前往 boss.html
+const trailhead = BOSS_PAGE ? null : buildTrailhead(scene, heightAt, { uTime: uHallTime });
+if (trailhead) world.colliders.push(...trailhead.colliders);
 // 黑岩關五位 NPC：走近出現提示，E 對話（再按 E 下一句），走開就結束
 let npcShown = '';
-const npcs = createNpcs(scene, {
+const npcs = BOSS_PAGE ? { list: [], update() {}, tryTalk: () => false } : createNpcs(scene, {
   town: world.town, heightAt,
   onUI: (near, talking, text) => {
     const key = talking ? 'T' + talking.key + talking.line : near ? 'P' + near.key : '';
@@ -88,7 +100,9 @@ const npcs = createNpcs(scene, {
   }
 });
 for (const n of npcs.list) world.colliders.push({ x: n.n.group.position.x, z: n.n.group.position.z, r: 0.55 });
-const packs = createPacks(scene, { heightAt });
+const packs = BOSS_PAGE
+  ? { packs: [], centroid: () => [0, 0], alive: () => false, inArc: () => [], damage: () => null, update: () => [], resetAll() {} }
+  : createPacks(scene, { heightAt });
 
 // ---------------- 視角：步行（第三人稱跟隨）／鳥瞰（觀測，時間暫停） ----------------
 const SPOTS = {
@@ -135,7 +149,7 @@ loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' }).the
     player.sword = { group: sword.group, back, hand, inHand: null };
     setSwordInHand(false);
   }
-  $('loading').classList.add('hide');
+  if (!BOSS_PAGE) $('loading').classList.add('hide');
 });
 
 // ---------------- 遊戲狀態 ----------------
@@ -168,6 +182,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'KeyO') { setView(view.mode === 'bird' ? 'walk' : 'bird'); return; }
   if (e.code === 'KeyE' && view.mode === 'walk' && npcs.tryTalk(player.x, player.z)) { e.preventDefault(); npcShown = ''; return; }
+  if (e.code === 'KeyE' && view.mode === 'walk' && nearTrailhead()) { e.preventDefault(); keys.clear(); $('bossBrief').classList.add('show'); return; }
   if (e.code === 'KeyK' || e.code === 'KeyJ' || e.code === 'KeyI') {
     e.preventDefault(); keys.clear();
     menu.show({ KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile' }[e.code]);
@@ -434,9 +449,10 @@ function drawMinimap() {
 const ROAD_W_MM = 2.5, WATER_W_MM = 3.5;
 
 // ---------------- 守層 Boss 戰：黑岩狼王・朔牙（boss.js、boss-hall.js） ----------------
-let hallMode = false;
-const uHallTime = { value: 0 };
-const boss = createBossFight(scene, {
+let hallMode = BOSS_PAGE;
+if (BOSS_PAGE) document.body.classList.add('hall');
+const BOSS_STUB = { active: false, state: {}, wolves: [], allies: [], rainAmt: 0, raining: false, targets: () => [], inArc: () => [], update() {}, playerDown() {} };
+const boss = !BOSS_PAGE ? BOSS_STUB : createBossFight(scene, {
   fx, heightAt, uTime: uHallTime, camera, sfx,
   player: () => ({ x: player.x, z: player.z, hp: P.hp, maxHp: P.maxHp, scent: S.scent, active: player.active, name: $('pName').textContent }),
   hurtPlayer: (dmg, { kbx = 0, kbz = 0, label = '' } = {}) => { player.kbx += kbx; player.kbz += kbz; hurtPlayer(dmg, null, label); },
@@ -455,7 +471,7 @@ async function enterBoss(flagKey) {
   $('bossBrief').classList.remove('show');
   $('bossEnd').classList.remove('show');
   const ld = $('loading'); ld.classList.remove('hide');
-  await boss.prepare((msg) => { ld.textContent = msg; });
+  await prepareOnce((msg) => { ld.textContent = msg; });
   ld.classList.add('hide');
   if (!hallMode) worldLights(false);
   hallMode = true; document.body.classList.add('hall');
@@ -469,15 +485,14 @@ async function enterBoss(flagKey) {
   boss.start(flagKey);
   camera.position.set(player.x + Math.sin(cam.yaw) * 9, 4, player.z + Math.cos(cam.yaw) * 9);
 }
-function exitBoss() {
-  if (hallMode) worldLights(true);
-  hallMode = false; document.body.classList.remove('hall');
-  boss.exit(); fx.clear();
-  $('bossEnd').classList.remove('show');
-  player.x = TOWN.plaza[0] - 6; player.z = TOWN.plaza[1] - 2; player.heading = Math.PI; cam.yaw = 0; cam.pitch = 0.3; cam.dist = 6.5;   // 廣場西側、面向北城門（相機不卡進旗桿或轉移門）
-  P.hp = P.maxHp; P.lostAcc = 0; S.scent = 0; player.active = true; player.kbx = player.kbz = 0;
-  toast('回到黑岩關');
-}
+// 離開 Boss 頁：回主頁的黑岩關（?from=boss 讓主頁跳過登入與說明卡、直接站在城內廣場）
+function exitBoss() { location.assign('./index.html?from=boss'); }
+// 主頁：前往 boss.html（帶分支旗標）
+function gotoBoss(flagKey) { location.assign(`./boss.html?flag=${encodeURIComponent(flagKey)}`); }
+let prepP = null;
+const prepareOnce = (cb) => (prepP ||= boss.prepare(cb));
+const TRAILHEAD_R = 3.2;
+function nearTrailhead() { return !!trailhead && !hallMode && Math.hypot(player.x - trailhead.x, player.z - trailhead.z) < TRAILHEAD_R; }
 function showBossEnd(r) {
   const m = Math.floor(r.time / 60), s = Math.floor(r.time % 60);
   $('beTitle').textContent = r.won ? '討伐成功：黑岩狼王・朔牙' : '攻略隊撤退';
@@ -492,8 +507,8 @@ function showBossEnd(r) {
   setTimeout(() => $('bossEnd').classList.add('show'), r.won ? 600 : 1200);
 }
 $('bossBtn').onclick = () => { if (!hallMode) $('bossBrief').classList.add('show'); };
-$('bossGo').onclick = () => enterBoss(bossFlag());
-$('bossCancel').onclick = () => $('bossBrief').classList.remove('show');
+$('bossGo').onclick = () => { if (BOSS_PAGE) { initAudio(); audio.ctx?.resume(); enterBoss(bossFlag()); } else gotoBoss(bossFlag()); };
+$('bossCancel').onclick = () => { if (BOSS_PAGE && !boss.active) exitBoss(); else $('bossBrief').classList.remove('show'); };
 $('beRetry').onclick = () => enterBoss(boss.state.flagKey || 'none');
 $('beLeave').onclick = () => exitBoss();
 
@@ -598,7 +613,7 @@ function hurtPlayer(dmg, wolf, label = '') {
 
 // ---------------- 遊戲邏輯 ----------------
 function respawn(caught, full = false) {
-  if (hallMode) { hallMode = false; document.body.classList.remove('hall'); boss.exit(); $('bossEnd').classList.remove('show'); }
+  if (BOSS_PAGE) { enterBoss(boss.state.flagKey || 'none'); return; }   // Boss 頁的「重新開始」＝重打這一場
   player.kbx = player.kbz = 0;
   player.x = CAMP[0] + 1; player.z = CAMP[1] - 3; player.heading = Math.PI; player.speed = 0; player.stun = 0;
   S.scent = 0; S.trail.length = 0; S.idleTime = 0; S.level = 0;
@@ -1071,6 +1086,17 @@ function frame() {
     }
   }
   uHallTime.value = t;
+  if (trailhead) {
+    trailhead.update(t);
+    const near = nearTrailhead() && view.mode === 'walk' && player.active;
+    if (near !== S.nearGate) {
+      S.nearGate = near;
+      const pr = document.getElementById('npcPrompt');
+      pr.hidden = !near;
+      if (near) pr.innerHTML = '<kbd>E</kbd> 登上黑岩山道・<b>黑石要塞塔</b><span>守層 Boss 戰</span>';
+      else npcShown = '';
+    }
+  }
   const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash };
   world.update(t, wctx);
   scenery.update(t, wctx);
@@ -1103,12 +1129,29 @@ $('go').onclick = () => {
   initAudio();
   audio.ctx?.resume();
   player.active = true;
-  if (!QS.has('boss')) toast('從遺跡哨出發：讀風、管好自己的氣味');
-  if (QS.has('boss')) enterBoss(QS.get('boss') in BOSS_FLAGS ? QS.get('boss') : 'none');
+  toast('從遺跡哨出發：讀風、管好自己的氣味');
 };
-updateCamera(1); camera.position.set(player.x, heightAt(player.x, player.z) + 4, player.z + 9);
+// 舊網址 ?boss=旗標 → 直接轉到 boss.html
+if (!BOSS_PAGE && QS.has('boss')) location.replace(`./boss.html?flag=${encodeURIComponent(QS.get('boss'))}`);
+if (BOSS_PAGE) {
+  // Boss 頁：站在入口內側，先在背景蓋好大廳，說明卡選分支旗標後開打
+  [player.x, player.z] = ENTRY.inside;
+  player.heading = Math.atan2(HALL.x - player.x, HALL.z - 12 - player.z);
+  cam.yaw = player.heading + Math.PI; cam.pitch = 0.14; cam.dist = 10;
+  const f = QS.get('flag');
+  if (f && f in BOSS_FLAGS) { const r = document.querySelector(`input[name="bflag"][value="${f}"]`); if (r) r.checked = true; }
+  prepareOnce((msg) => { $('loading').textContent = msg; }).then(() => { boss.preview(); $('loading').classList.add('hide'); $('bossBrief').classList.add('show'); });
+} else if (QS.get('from') === 'boss') {
+  // 從 Boss 頁回來：跳過登入與說明卡，站在黑岩關廣場西側、面向北城門
+  player.x = TOWN.plaza[0] - 6; player.z = TOWN.plaza[1] - 2; player.heading = Math.PI; cam.yaw = 0; cam.pitch = 0.3; cam.dist = 6.5;
+  player.active = true;
+  addEventListener('pointerdown', () => { initAudio(); audio.ctx?.resume(); }, { once: true });
+  toast('回到黑岩關');
+}
+updateCamera(1); camera.position.set(player.x + Math.sin(cam.yaw) * cam.dist, heightAt(player.x, player.z) + 4, player.z + Math.cos(cam.yaw) * cam.dist);
 requestAnimationFrame(frame);
-if (QS.has('nologin')) showBriefing();
+if (BOSS_PAGE || QS.get('from') === 'boss') { /* 不走 LINK START */ }
+else if (QS.has('nologin')) showBriefing();
 else {
   import(SHARED.linkStartLogin)
     .then((m) => m.launchLinkStartLogin({
