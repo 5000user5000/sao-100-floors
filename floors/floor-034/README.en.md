@@ -2,7 +2,7 @@
 floor: 34
 name_zh: "第 34 層：競獵之森與獸道哨站"
 name_en: "Floor 34: Hunting Grounds of the Beast Roads"
-status: "review"
+status: "beta3d"
 floor_keeper: "@jacky013579"
 canon_anchor: false
 diameter_km: 6.7
@@ -106,6 +106,7 @@ The guild landscape built on these people — the poaching syndicate and the two
 
 - **v0.1**: README theme and map, ecology state machine spec, boss.md, environment.yaml, audio.md, map.yaml, five persona cards in `npcs/`, main quest and four side quests in `quests/`; revised after canon/red-team/sensory review, fields aligned with the link-start text engine health check (environment/persona/world_flags_set/boss). Merged as PR #178.
 - **v0.2**: [`monsters.md`](./monsters.md) bestiary (five zones, herbivore/predator/elite tiers, per-band behavior), [`items/`](./items/) six item specs (hunting license, beast whistle, Split-Hoof Throwing Blades, highland mithril, earth dragon scale, ancient amber resin), [`economy.md`](./economy.md) (bid floors, trial-license pricing, waystation fund model, worked weekly ledger), [`guilds/`](./guilds/) three guild files (the Unmarked poaching syndicate, Beast Road Vanguard, Beast Road Wardens — the first guild files in the project, as far as we know), this English edition, [`art-prompts.md`](./art-prompts.md), and the interactive ecology notice-board demo in `docs/demos/floor-034/`.
-- **v1.0 (this version)**: original soundtrack files in [`audio/`](./audio/) — four tracks (Waystation Town theme, Beast Roads field, Beast King Lair, Split-Hoof boss battle; OGG + MIDI, CC BY-SA 4.0, watch-horn motif D–A–F# throughout, deformed to D–A–Ab for the boss); see [`audio.md`](./audio.md) §4.
-- **Further spec evolution**: herbivore/predator twin indices, 3D demo (shared assets assembling Waystation Town + ecology notice-board UI).
-- Status applied as review (🔵 under review): core four files, five full-routine NPCs, world_flags main-quest loop, machine-readable spatial/numeric tables and original soundtrack files are all in place; applying for 🔵 Spec v1.0 zero-filler verification, with tier recognition at the maintainers' discretion — no completion self-claimed. The ecology notice-board demo is a 2D interactive prototype, not a 🟣 3D build. Tier 2 compatible expansion welcome.
+- **v1.0**: original soundtrack files in [`audio/`](./audio/) — four tracks (Waystation Town theme, Beast Roads field, Beast King Lair, Split-Hoof boss battle; OGG + MIDI, CC BY-SA 4.0, watch-horn motif D–A–F# throughout, deformed to D–A–Ab for the boss); see [`audio.md`](./audio.md) §4.
+- **v1.1 (this version)**: `docs/demos/floor-034/` upgraded to a WebGL 3D Waystation Town, phase 1 (LINK START, nine landmarks, physical ecology notice board with live settlement, five NPCs on schedules with dialogue, main-quest act 1 hunting license, town soundtrack, SAO HUD, three quality tiers); the 2D notice-board prototype is kept as `board.html`, sharing the `ecology.js` state-machine module with the 3D build; scene scaled 0.38 (town radius 450m → 171m playable density), spec coordinates unchanged.
+- **Further spec evolution**: herbivore/predator twin indices, 3D phase 2 hunting zones and ecology visualization, phase 3 Beast King lair and boss.
+- Status applied as beta3d (🟣 3D in progress): the spec side (core four files, five full-routine NPCs, world_flags main-quest loop, machine-readable spatial/numeric tables, original soundtrack files) is complete and was submitted for 🔵 review at v1.0; this version ships the 3D Waystation Town phase 1 and applies for 🟣 recognition, with tier recognition at the maintainers' discretion — no completion self-claimed. Tier 2 compatible expansion welcome.

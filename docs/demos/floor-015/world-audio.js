@@ -17,6 +17,8 @@ export class Floor015WorldAudio {
     this.ambBus = null;
     this.sfxBus = null;
     this.muted = false;
+    this.effectsLevel = 0.7;
+    this.ambientLevel = 0.8;
     this.mode = 'town'; // 'town' | 'field_low' | 'field_surge' | 'labyrinth'
     this.bgmTimer = null;
     this.step = 0;
@@ -38,15 +40,15 @@ export class Floor015WorldAudio {
       this.master.connect(this.ctx.destination);
 
       this.bgmBus = this.ctx.createGain();
-      this.bgmBus.gain.value = 0.24;
+      this.bgmBus.gain.value = 0.24 * this.ambientLevel;
       this.bgmBus.connect(this.master);
 
       this.ambBus = this.ctx.createGain();
-      this.ambBus.gain.value = 0.26;
+      this.ambBus.gain.value = 0.26 * this.ambientLevel;
       this.ambBus.connect(this.master);
 
       this.sfxBus = this.ctx.createGain();
-      this.sfxBus.gain.value = 0.80;
+      this.sfxBus.gain.value = 0.80 * this.effectsLevel;
       this.sfxBus.connect(this.master);
 
       this._initContinuousBeds();
@@ -110,6 +112,16 @@ export class Floor015WorldAudio {
     }
   }
 
+  setLevels(effects = 0.7, ambient = 0.8) {
+    this.effectsLevel = Math.max(0, Math.min(1, Number(effects) || 0));
+    this.ambientLevel = Math.max(0, Math.min(1, Number(ambient) || 0));
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this.sfxBus) this.sfxBus.gain.setTargetAtTime(0.80 * this.effectsLevel, now, 0.04);
+    if (this.ambBus) this.ambBus.gain.setTargetAtTime(0.26 * this.ambientLevel, now, 0.04);
+    if (this.bgmBus) this.bgmBus.gain.setTargetAtTime(0.24 * this.ambientLevel, now, 0.04);
+  }
+
   /** Update real-time environmental acoustics based on zone, water height, wind & flags */
   updateEnvironment({ zone, waterY, windSpeed, pillarHz, nearHollow, calibrated, elapsed }) {
     if (!this.ctx || this.ctx.state !== 'running') return;
@@ -170,8 +182,8 @@ export class Floor015WorldAudio {
     if (!ctx) return;
     // Briefly duck BGM like audio.md spec so bronze bell cuts cleanly
     if (this.bgmBus) {
-      this.bgmBus.gain.setTargetAtTime(0.09, ctx.currentTime, 0.08);
-      this.bgmBus.gain.setTargetAtTime(0.24, ctx.currentTime + strikes * 1.1 + 1.6, 0.4);
+      this.bgmBus.gain.setTargetAtTime(0.09 * this.ambientLevel, ctx.currentTime, 0.08);
+      this.bgmBus.gain.setTargetAtTime(0.24 * this.ambientLevel, ctx.currentTime + strikes * 1.1 + 1.6, 0.4);
     }
     const partials = [
       { r: 1.0, a: 0.24, d: 3.1 },

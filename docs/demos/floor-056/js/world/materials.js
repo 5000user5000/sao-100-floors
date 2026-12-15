@@ -1,0 +1,57 @@
+/**
+ * 第 56 層 帕尼村與巨樹古道 — 材質庫
+ * 職責：全場共用材質定義
+ * 來源：原單檔 index.html 第 776–779 行（逐字保留，只改模組邊界）
+ * 依賴（kernel 共享）：SOFTWARE, awningC, bannerC, barkC, chiselC, doorC, flowerC, grassC, leafC, logC, pineC, rockC, shingleC, signC, slateC, steelC, stoneC, tex, windowC, woodC
+ * 匯出（kernel 共享）：MAT, std
+ */
+
+let kernel;
+
+
+
+/* ══════════ materials ══════════ */
+function std(c,o){o=Object.assign({},o||{});const useBump=o.bump!==false;delete o.bump;
+  const m=new kernel.THREE.MeshStandardMaterial(Object.assign({map:kernel.tex(c),roughness:.92,metalness:0},o));
+  if(!kernel.SOFTWARE&&useBump){m.bumpMap=m.map;m.bumpScale=o.bumpScale||.6}return m}
+
+/** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */
+export function register(context) {
+  kernel = context;
+  kernel.std = std;
+}
+
+/** 依原單檔順序執行本模組的頂層敘述。 */
+export async function init(context) {
+  kernel = context;
+
+kernel.MAT = {
+  rock:   kernel.std(kernel.rockC,{roughness:.97,flatShading:true,bumpScale:1.4}),
+  chisel: kernel.std(kernel.chiselC,{roughness:.95,bumpScale:1.1}),
+  stone:  kernel.std(kernel.stoneC,{roughness:.94,bumpScale:.9,color:0xb4bcc4}),
+  wood:   kernel.std(kernel.woodC,{roughness:.88,bumpScale:.5}),
+  log:    kernel.std(kernel.logC,{roughness:.92,bumpScale:.7}),
+  woodDark:kernel.std(kernel.woodC,{roughness:.9,color:0x9a7c62,bumpScale:.5}),
+  bark:   kernel.std(kernel.barkC,{roughness:.98,bumpScale:1.6}),
+  steel:  kernel.std(kernel.steelC,{roughness:.48,metalness:.62,bumpScale:.35}),
+  iron:   kernel.std(kernel.steelC,{roughness:.56,metalness:.58,color:0x8d97a1,bumpScale:.3}),
+  shingle:kernel.std(kernel.shingleC,{roughness:.94,bumpScale:.8}),
+  slate:  kernel.std(kernel.slateC,{roughness:.7,metalness:.08,bumpScale:.5}),
+  door:   kernel.std(kernel.doorC,{roughness:.86,bumpScale:.4}),
+  awning: kernel.std(kernel.awningC,{roughness:.96,side:kernel.THREE.DoubleSide,bump:false}),
+  banner: (()=>{const m=kernel.std(kernel.bannerC,{roughness:.94,side:kernel.THREE.DoubleSide,bump:false});m.map.wrapS=m.map.wrapT=kernel.THREE.ClampToEdgeWrapping;return m})(),
+  sign:   (()=>{const m=kernel.std(kernel.signC,{roughness:.85,bump:false});m.map.wrapS=m.map.wrapT=kernel.THREE.ClampToEdgeWrapping;return m})(),
+  window: new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.windowC,false),emissive:0xffb45e,emissiveMap:kernel.tex(kernel.windowC,false),
+             emissiveIntensity:.85,roughness:.4}),
+  dark:   new kernel.THREE.MeshStandardMaterial({color:0x171310,roughness:1}),
+  rope:   new kernel.THREE.MeshStandardMaterial({color:0x8a764f,roughness:1}),
+  brass:  new kernel.THREE.MeshStandardMaterial({color:0xb08a4a,roughness:.34,metalness:.9}),
+  snow:   new kernel.THREE.MeshStandardMaterial({color:0xc7d0d6,roughness:.82,flatShading:true}),
+  cloth:  new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.12}),
+  fabric: new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0,side:kernel.THREE.DoubleSide}),
+  leaf:   new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.leafC,false),alphaTest:.42,side:kernel.THREE.DoubleSide,roughness:.95}),
+  pine:   new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.pineC,false),alphaTest:.4,side:kernel.THREE.DoubleSide,roughness:.97}),
+  grass:  new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.grassC,false),alphaTest:.3,side:kernel.THREE.DoubleSide,roughness:1}),
+  flower: new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.flowerC,false),alphaTest:.28,side:kernel.THREE.DoubleSide,roughness:1}),
+};
+}
