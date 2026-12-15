@@ -154,6 +154,51 @@ export function loadCachedGlb(relativeUrlFromDemoRoot, { frostStrength = 0.34, e
  * 掛載多處獨立 Clone 實例（適合 1~20 件精雕英雄構件、雕花火盆、市集攤車、古典石柱與帶燈具道具）
  * placements: Array<{ x, y, z, rotY?, tiltX?, tiltZ?, scale? }>
  */
+let _softWindowGlowMat = null;
+let _brightFireGlowMat = null;
+
+/**
+ * 將第 90 層專屬 Blender / Tripo 建築 .glb 內的語義材質名稱自動綁定至倉庫 1K 三平面霜雪 PBR 材質套組
+ */
+export function resolveSemanticF090Material(mat, f090Mats) {
+  if (!mat || !f090Mats || !mat.name) return mat;
+  const n = mat.name;
+  if (n.includes('StoneWall')) return f090Mats.stone;
+  if (n.includes('MarblePaving')) return f090Mats.marblePaving || f090Mats.traversal;
+  if (n.includes('WeatheredMarble')) return f090Mats.monument;
+  if (n.includes('SlateRoof')) return f090Mats.slateRoof || f090Mats.traversal;
+  if (n.includes('DarkOak')) return f090Mats.darkOak || f090Mats.stone;
+  if (n.includes('ForgedDarkIron')) return f090Mats.coldSteel;
+  if (n.includes('SilverSteel')) return f090Mats.silverSteel || f090Mats.coldSteel;
+  if (n.includes('AntiqueBronze')) return f090Mats.bronzeAccent;
+  if (n.includes('GlassDome')) return f090Mats.glassDome;
+  if (n.includes('WarmWindowGlow')) {
+    if (!_softWindowGlowMat) {
+      _softWindowGlowMat = new THREE.MeshStandardMaterial({
+        color: 0xffcf86,
+        emissive: new THREE.Color(0xf09d42),
+        emissiveIntensity: 1.55,
+        roughness: 0.32,
+        metalness: 0.05
+      });
+    }
+    return _softWindowGlowMat;
+  }
+  if (n.includes('ForgeFireGlow')) {
+    if (!_brightFireGlowMat) {
+      _brightFireGlowMat = new THREE.MeshStandardMaterial({
+        color: 0xffe09e,
+        emissive: new THREE.Color(0xff7e24),
+        emissiveIntensity: 2.95,
+        roughness: 0.22,
+        metalness: 0.0
+      });
+    }
+    return _brightFireGlowMat;
+  }
+  return mat;
+}
+
 export async function spawnGlbClones(
   container,
   relativeUrlFromDemoRoot,
@@ -162,6 +207,8 @@ export async function spawnGlbClones(
     targetHeight = null,
     targetWidth = null,
     sinkY = 0.03,
+    preserveOriginY = false,
+    f090Materials = null,
     frostStrength = 0.34,
     envMapIntensity = 1.15,
     castShadow = true,
@@ -187,14 +234,23 @@ export async function spawnGlbClones(
       if (n.isMesh) {
         n.castShadow = castShadow;
         n.receiveShadow = receiveShadow;
+        if (f090Materials) {
+          n.material = Array.isArray(n.material)
+            ? n.material.map((m) => resolveSemanticF090Material(m, f090Materials))
+            : resolveSemanticF090Material(n.material, f090Materials);
+        }
       }
     });
     clone.scale.setScalar(sc);
-    clone.position.set(
-      -asset.center.x * sc,
-      -asset.box.min.y * sc - sinkY,
-      -asset.center.z * sc
-    );
+    if (preserveOriginY) {
+      clone.position.set(0, -sinkY, 0);
+    } else {
+      clone.position.set(
+        -asset.center.x * sc,
+        -asset.box.min.y * sc - sinkY,
+        -asset.center.z * sc
+      );
+    }
 
     const holder = new THREE.Group();
     holder.position.set(p.x, p.y, p.z);
@@ -216,6 +272,8 @@ export async function spawnGlbInstanced(
   placements,
   {
     targetHeight = null,
+    fitBoxSize = false,
+    f090Materials = null,
     sinkY = 0.04,
     frostStrength = 0.32,
     envMapIntensity = 1.18,
@@ -233,11 +291,19 @@ export async function spawnGlbInstanced(
     baseScale = targetHeight / asset.size.y;
   }
 
-  // 建立歸一化基準矩陣（將模型中心 X/Z 置零、底面 min.y 對齊 y=0）
+  // 建立歸一化基準矩陣（將模型中心 X/Z 置零、底面 min.y 對齊 y=0；若 fitBoxSize 為 true 則先歸一化為 1x1x1 包絡！）
   const normPrims = asset.primitives.map((prim) => {
     const g = prim.geometry.clone();
     g.translate(-asset.center.x, -asset.box.min.y, -asset.center.z);
-    g.scale(baseScale, baseScale, baseScale);
+    if (fitBoxSize) {
+      g.scale(
+        1.0 / Math.max(0.1, asset.size.x),
+        1.0 / Math.max(0.1, asset.size.y),
+        1.0 / Math.max(0.1, asset.size.z)
+      );
+    } else {
+      g.scale(baseScale, baseScale, baseScale);
+    }
 
     if (invertSwordTipDown) {
       // 自動偵測十字護手端（橫向寬度較寬的一端）確保護手與劍柄永遠朝天 (+Y)、劍尖深深刺入雪原 (-Y)！
@@ -271,7 +337,12 @@ export async function spawnGlbInstanced(
     } else if (sinkY !== 0) {
       g.translate(0, -sinkY, 0);
     }
-    return { geometry: g, material: prim.material };
+    const resolvedMat = f090Materials
+      ? Array.isArray(prim.material)
+        ? prim.material.map((m) => resolveSemanticF090Material(m, f090Materials))
+        : resolveSemanticF090Material(prim.material, f090Materials)
+      : prim.material;
+    return { geometry: g, material: resolvedMat };
   });
 
   const dummy = new THREE.Object3D();
@@ -279,7 +350,11 @@ export async function spawnGlbInstanced(
     if (p.isMatrix4) return p;
     dummy.position.set(p.x, p.y, p.z);
     dummy.rotation.set(p.tiltX || 0, p.rotY || 0, p.tiltZ || 0);
-    dummy.scale.setScalar(p.scale ?? 1.0);
+    if (p.scaleXYZ) {
+      dummy.scale.set(p.scaleXYZ[0], p.scaleXYZ[1], p.scaleXYZ[2]);
+    } else {
+      dummy.scale.setScalar(p.scale ?? 1.0);
+    }
     dummy.updateMatrix();
     return dummy.matrix.clone();
   });

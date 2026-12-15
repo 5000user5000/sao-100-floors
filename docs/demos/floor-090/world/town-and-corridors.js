@@ -267,121 +267,98 @@ export function buildTownAndCorridors(scene, slotRegistry) {
         const [w, h, d] = s.size;
 
         if (s.id === 'starfire-tavern-inn') {
-          const floorGeo = new THREE.BoxGeometry(w, 1.4, d);
-          floorGeo.translate(0, -0.4, 0);
-          g.add(slotRegistry.makeBlockMesh(floorGeo, mats.traversal));
+          // 1) 隱藏簡潔物理碰撞殼（留出南面 13m 敞開迎賓三連拱門，讓玩家可真實走進一樓玻璃穹頂暖廳！）
+          const addInvisibleHull = (geo) => {
+            const m = new THREE.Mesh(geo, mats.monument);
+            m.visible = false;
+            g.add(m);
+            slotRegistry.registerCollider(m);
+          };
+          const floorGeo = new THREE.BoxGeometry(w, 1.2, d);
+          floorGeo.translate(0, -0.02, 0);
+          addInvisibleHull(floorGeo);
 
           const wallH = 10.5;
           const backWall = new THREE.BoxGeometry(w, wallH, 1.6);
           backWall.translate(0, wallH * 0.5, -d * 0.5 + 0.8);
-          g.add(slotRegistry.makeBlockMesh(backWall, mats.monument));
-
-          const leftWall = new THREE.BoxGeometry(1.6, wallH, d);
-          leftWall.translate(-w * 0.5 + 0.8, wallH * 0.5, 0);
-          g.add(slotRegistry.makeBlockMesh(leftWall, mats.monument));
-
-          const rightWall = new THREE.BoxGeometry(1.6, wallH, d);
-          rightWall.translate(w * 0.5 - 0.8, wallH * 0.5, 0);
-          g.add(slotRegistry.makeBlockMesh(rightWall, mats.monument));
-
-          const doorGap = 10.0;
-          const frontWingW = (w - doorGap) * 0.5;
-          for (const side of [-1, 1]) {
-            const fw = new THREE.BoxGeometry(frontWingW, wallH, 1.6);
-            fw.translate(side * (w * 0.5 - frontWingW * 0.5), wallH * 0.5, d * 0.5 - 0.8);
-            g.add(slotRegistry.makeBlockMesh(fw, mats.monument));
+          addInvisibleHull(backWall);
+          for (const sx of [-1, 1]) {
+            const sw = new THREE.BoxGeometry(1.6, wallH, d);
+            sw.translate(sx * (w * 0.5 - 0.8), wallH * 0.5, 0);
+            addInvisibleHull(sw);
+            const fwW = (w - 13.0) * 0.5;
+            const fw = new THREE.BoxGeometry(fwW, wallH, 1.6);
+            fw.translate(sx * (w * 0.5 - fwW * 0.5), wallH * 0.5, d * 0.5 - 0.8);
+            addInvisibleHull(fw);
           }
-          const lintel = new THREE.BoxGeometry(doorGap + 0.8, 2.6, 1.8);
-          lintel.translate(0, wallH - 1.3, d * 0.5 - 0.8);
-          g.add(slotRegistry.makeBlockMesh(lintel, mats.monument));
+          // 室內中央馬蹄形吧台與黃銅高壓湯爐碰撞圓柱
+          const barCol = new THREE.CylinderGeometry(9.6, 9.6, 2.2, 16);
+          barCol.translate(0, 1.1, -8.2);
+          addInvisibleHull(barCol);
 
-          const glowCoreGeo = new THREE.CylinderGeometry(w * 0.36, w * 0.38, wallH * 0.72, 24, 1, true);
-          glowCoreGeo.translate(0, wallH * 0.4, 0);
-          const glowMat = mats.warmEmissive.clone();
-          glowMat.transparent = true;
-          glowMat.opacity = 0.42;
-          glowMat.side = THREE.DoubleSide;
-          g.add(new THREE.Mesh(glowCoreGeo, glowMat));
+          // 2) 掛載 Blender 5.3 獨立精雕 18,204 面《星火大酒館 16 肋拱玻璃穹頂暖廳 & 黃銅高壓巨型湯爐》.glb！
+          spawnGlbClones(g, './models/landmarks/f090_starfire_tavern.glb', [{ x: 0, y: 0, z: 0 }], {
+            preserveOriginY: true,
+            sinkY: 0.0,
+            f090Materials: mats
+          });
 
-          const domeR = Math.min(w, d) * 0.48;
-          const domeGeo = new THREE.SphereGeometry(domeR, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.5);
-          const dome = new THREE.Mesh(domeGeo, mats.glassDome);
-          dome.scale.set(w / (domeR * 2.02), (h - wallH) / domeR, d / (domeR * 2.02));
-          dome.position.y = wallH;
-          g.add(dome);
+          // 3) 一樓暖廳室內陳設：實木餐桌、長凳與橡木酒桶 .glb + 溫暖壁爐／湯爐點光源 (對照 views/03.jpg！)
+          const tableSpots = [
+            [-15, 2, 0.08], [-15, 10, -0.05], [-9, 6, 1.57],
+            [15, 2, -0.08], [15, 10, 0.05], [9, 6, 1.57]
+          ];
+          spawnGlbInstanced(
+            g,
+            '../floor-080/models/props/WoodenTable_03.glb',
+            tableSpots.map(([tx, tz, rotY]) => ({ x: tx, y: 0.58, z: tz, rotY })),
+            { targetHeight: 0.88, frostStrength: 0.0 }
+          );
+          const benchIndoor = [];
+          for (const [tx, tz] of tableSpots) {
+            benchIndoor.push({ x: tx, y: 0.58, z: tz - 1.15, rotY: 0 });
+            benchIndoor.push({ x: tx, y: 0.58, z: tz + 1.15, rotY: Math.PI });
+          }
+          spawnGlbInstanced(g, '../floor-080/models/props/painted_wooden_bench.glb', benchIndoor, {
+            targetHeight: 0.52,
+            frostStrength: 0.0
+          });
 
-          const domeRibs = new THREE.LineSegments(new THREE.EdgesGeometry(domeGeo, 6), mats.wireSteel);
-          domeRibs.scale.copy(dome.scale);
-          domeRibs.position.y = wallH;
-          g.add(domeRibs);
-
-          const barGeo = new THREE.CylinderGeometry(8.5, 8.5, 1.3, 24, 1, true, 0, Math.PI);
-          barGeo.translate(0, 0.65, -5.0);
-          g.add(slotRegistry.makeBlockMesh(barGeo, mats.stone));
-
-          const boilerGeo = new THREE.CylinderGeometry(2.2, 2.5, 5.6, 20);
-          boilerGeo.translate(0, 2.8, -9.5);
-          g.add(slotRegistry.makeBlockMesh(boilerGeo, mats.bronzeAccent));
+          const hearthLight = new THREE.PointLight(0xff8e36, 14.0, 26.0, 1.35);
+          hearthLight.position.set(-w * 0.5 + 4.5, 2.6, 2.0);
+          const boilerLight = new THREE.PointLight(0xffaa4c, 16.0, 32.0, 1.25);
+          boilerLight.position.set(0, 5.2, -5.5);
+          g.add(hearthLight, boilerLight);
         } else if (s.id === 'barometric-clocktower') {
-          const baseH = 9.0;
-          const baseGeo = new THREE.BoxGeometry(w, baseH, d);
-          baseGeo.translate(0, baseH * 0.5, 0);
-          g.add(slotRegistry.makeBlockMesh(baseGeo, mats.monument));
+          // 隱藏碰撞柱 + 掛載 Blender 5.3 精雕 10,940 面《八角氣壓報時鐘樓》(四面立體指針刻度大鐘盤) .glb
+          const towerCol = new THREE.Mesh(new THREE.BoxGeometry(15.2, h, 15.2), mats.monument);
+          towerCol.position.y = h * 0.5;
+          towerCol.visible = false;
+          g.add(towerCol);
+          slotRegistry.registerCollider(towerCol);
 
-          const shaftH = h - baseH - 6.5;
-          const towerGeo = new THREE.CylinderGeometry(w * 0.38, w * 0.46, shaftH, 8);
-          towerGeo.translate(0, baseH + shaftH * 0.5, 0);
-          g.add(slotRegistry.makeBlockMesh(towerGeo, mats.monument));
-
-          const roofGeo = new THREE.ConeGeometry(w * 0.44, 6.8, 8);
-          roofGeo.translate(0, h - 3.2, 0);
-          g.add(slotRegistry.makeBlockMesh(roofGeo, mats.coldSteel, { wireframeMat: mats.wireSteel }));
-
-          const dialGeo = new THREE.CylinderGeometry(2.4, 2.4, 0.4, 20);
-          dialGeo.rotateX(Math.PI * 0.5);
-          for (let a = 0; a < 4; a++) {
-            const dial = new THREE.Mesh(dialGeo, mats.warmEmissive);
-            dial.position.set(
-              Math.sin(a * Math.PI * 0.5) * (w * 0.38),
-              h - 10.5,
-              Math.cos(a * Math.PI * 0.5) * (w * 0.38)
-            );
-            dial.rotation.y = a * Math.PI * 0.5;
-            g.add(dial);
-          }
+          spawnGlbClones(g, './models/landmarks/f090_clocktower.glb', [{ x: 0, y: 0, z: 0 }], {
+            targetHeight: h,
+            sinkY: 0.12,
+            f090Materials: mats
+          });
         } else if (s.id === 'whitesteel-foundry') {
-          const terraceGeo = new THREE.BoxGeometry(w + 16, 4.5, d + 26);
-          terraceGeo.translate(0, -2.0, 9.0);
-          g.add(slotRegistry.makeBlockMesh(terraceGeo, mats.traversal));
+          // 隱藏崖台碰撞板 + 掛載 Blender 5.3 精雕 17,644 面《三連拱白鋼鑄鐘坊大鍛廳 & 三高爐紅熱鐵砧》.glb (對照 views/04.jpg)
+          const terraceCol = new THREE.Mesh(new THREE.BoxGeometry(w + 14, 4.2, d + 22), mats.traversal);
+          terraceCol.position.set(0, -1.9, 7.0);
+          terraceCol.visible = false;
+          g.add(terraceCol);
+          slotRegistry.registerCollider(terraceCol);
 
-          for (const sideX of [-(w + 14) * 0.5, (w + 14) * 0.5]) {
-            const parapetGeo = new THREE.BoxGeometry(2.4, 2.2, d + 24);
-            parapetGeo.translate(sideX, 1.1, 9.0);
-            g.add(slotRegistry.makeBlockMesh(parapetGeo, mats.stone));
-          }
+          spawnGlbClones(g, './models/landmarks/f090_whitesteel_foundry.glb', [{ x: 0, y: 0, z: 0 }], {
+            preserveOriginY: true,
+            sinkY: 0.0,
+            f090Materials: mats
+          });
 
-          for (let ix = -1; ix <= 1; ix += 2) {
-            for (let iz = 0; iz < 4; iz++) {
-              const px = -w * 0.42 + (iz / 3) * (w * 0.84);
-              const pz = ix * (d * 0.38);
-              const colGeo = new THREE.BoxGeometry(2.8, h - 3.6, 2.8);
-              colGeo.translate(px, (h - 3.6) * 0.5, pz);
-              g.add(slotRegistry.makeBlockMesh(colGeo, mats.monument));
-            }
-          }
-          const roofSlab = new THREE.BoxGeometry(w, 3.6, d);
-          roofSlab.translate(0, h - 1.8, 0);
-          g.add(slotRegistry.makeBlockMesh(roofSlab, mats.monument));
-
-          for (const cx of [-12, 0, 12]) {
-            const chimGeo = new THREE.CylinderGeometry(1.5, 2.1, 10.5, 10);
-            chimGeo.translate(cx, h + 5.0, -d * 0.25);
-            g.add(slotRegistry.makeBlockMesh(chimGeo, mats.coldSteel, { wireframeMat: mats.wireSteel }));
-
-            const fireGeo = new THREE.BoxGeometry(4.2, 3.4, 2.4);
-            fireGeo.translate(cx, 2.2, -d * 0.22);
-            g.add(new THREE.Mesh(fireGeo, mats.warmEmissive));
-          }
+          const forgeLight = new THREE.PointLight(0xff7b24, 15.0, 28.0, 1.35);
+          forgeLight.position.set(0, 3.6, -4.0);
+          g.add(forgeLight);
         } else if (s.id === 'cloudmist-bathhouse') {
           const baseGeo = new THREE.CylinderGeometry(w * 0.48, w * 0.52, h * 0.54, 16);
           baseGeo.translate(0, h * 0.27, 0);
@@ -868,74 +845,50 @@ export function buildTownAndCorridors(scene, slotRegistry) {
   addInstancedBatch(stepMats, mats.traversal, false);
 
   // =========================================================================
-  // 8. 實例化全城白石屋群 + 每棟正面一樓「立體出入門口（門框挑簷＋暖光大門）」與二樓亮燈窗
+  // 8. 全城民居 100% 獨立 .glb 化：以 3 款 Blender 5.3 精雕歐風半木構斜頂白石屋 .glb 替換所有方塊白模屋！
+  //    （保留隱藏簡潔碰撞殼供 MeshBVH 零延遲物理碰撞，視覺全走 3 款高精細 .glb GPU InstancedMesh！）
   // =========================================================================
-  const gableShape = new THREE.Shape();
-  gableShape.moveTo(-0.55, 0);
-  gableShape.lineTo(0.55, 0);
-  gableShape.lineTo(0, 0.56);
-  gableShape.closePath();
-  const roofUnitGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 1.08, bevelEnabled: false });
-  roofUnitGeo.translate(0, 0, -0.54);
-
-  // 二樓窗戶（移至局部 y=0.66，把一樓正中央留給出入門口！）
-  const winUnitGeo = new THREE.BoxGeometry(0.46, 0.18, 1.03);
-  winUnitGeo.translate(0, 0.68, 0);
-
-  // 一樓正面（局部 +Z = +0.5）立體深色門框挑簷與門內暖光門扉
-  const doorFrameGeo = new THREE.BoxGeometry(2.1, 2.85, 0.46);
-  doorFrameGeo.translate(0, 1.42, 0.18);
-  const doorGlowGeo = new THREE.BoxGeometry(1.35, 2.35, 0.24);
-  doorGlowGeo.translate(0, 1.18, 0.34);
-
   const hCount = houseEntries.length;
-  const houseBodyInst = new THREE.InstancedMesh(unitBoxGeo, mats.stone, hCount);
-  const houseRoofInst = new THREE.InstancedMesh(roofUnitGeo, mats.slateRoof || mats.traversal, hCount);
-  const houseWinInst = new THREE.InstancedMesh(winUnitGeo, mats.warmEmissive, hCount);
-  const houseDoorFrameInst = new THREE.InstancedMesh(doorFrameGeo, mats.darkOak || mats.coldSteel, hCount);
-  const houseDoorGlowInst = new THREE.InstancedMesh(doorGlowGeo, mats.warmEmissive, hCount);
-  houseBodyInst.castShadow = true;
-  houseBodyInst.receiveShadow = true;
-  houseRoofInst.castShadow = true;
-  houseRoofInst.receiveShadow = true;
-  houseDoorFrameInst.castShadow = true;
+  const houseColliderInst = new THREE.InstancedMesh(unitBoxGeo, mats.stone, hCount);
+  houseColliderInst.visible = false;
 
+  const houseBuckets = [[], [], []];
   for (let i = 0; i < hCount; i++) {
     const h = houseEntries[i];
-    const bodyH = h.h * 0.62;
-    const roofH = h.h - bodyH;
-
     pDummy.position.set(h.x, h.y, h.z);
     pDummy.rotation.set(0, h.rotY, 0);
-    pDummy.scale.set(h.w, bodyH, h.d);
+    pDummy.scale.set(h.w, h.h * 0.72, h.d);
     pDummy.updateMatrix();
-    houseBodyInst.setMatrixAt(i, pDummy.matrix);
-    houseWinInst.setMatrixAt(i, pDummy.matrix);
+    houseColliderInst.setMatrixAt(i, pDummy.matrix);
 
-    pDummy.position.set(h.x, h.y + bodyH, h.z);
-    pDummy.scale.set(h.w, roofH / 0.56, h.d);
-    pDummy.updateMatrix();
-    houseRoofInst.setMatrixAt(i, pDummy.matrix);
-
-    // 出入門口精準釘在房屋一樓正面（局部 +Z 外壁）門檻高度！
-    const doorWorldX = h.x + Math.sin(h.rotY) * (h.d * 0.5);
-    const doorWorldZ = h.z + Math.cos(h.rotY) * (h.d * 0.5);
-    pDummy.position.set(doorWorldX, h.doorY, doorWorldZ);
-    pDummy.rotation.set(0, h.rotY, 0);
-    pDummy.scale.set(1, 1, 1);
-    pDummy.updateMatrix();
-    houseDoorFrameInst.setMatrixAt(i, pDummy.matrix);
-    houseDoorGlowInst.setMatrixAt(i, pDummy.matrix);
+    const variantIdx = h.h > 11.8 ? 1 : h.w > h.d * 1.04 ? 2 : i % 3;
+    houseBuckets[variantIdx].push({
+      x: h.x,
+      y: h.y + 0.55,
+      z: h.z,
+      rotY: h.rotY,
+      scaleXYZ: [h.w * 1.08, h.h * 1.06, h.d * 1.08]
+    });
   }
+  houseColliderInst.instanceMatrix.needsUpdate = true;
+  houseColliderInst.computeBoundingSphere();
+  houseColliderInst.matrixAutoUpdate = false;
+  houseColliderInst.updateMatrix();
+  root.add(houseColliderInst);
+  slotRegistry.registerCollider(houseColliderInst);
 
-  for (const inst of [houseBodyInst, houseRoofInst, houseWinInst, houseDoorFrameInst, houseDoorGlowInst]) {
-    inst.instanceMatrix.needsUpdate = true;
-    inst.computeBoundingSphere();
-    inst.matrixAutoUpdate = false;
-    inst.updateMatrix();
-    root.add(inst);
+  const houseGlbFiles = [
+    './models/houses/f090_alpine_house_a.glb',
+    './models/houses/f090_alpine_house_b.glb',
+    './models/houses/f090_alpine_house_c.glb'
+  ];
+  for (let vi = 0; vi < 3; vi++) {
+    spawnGlbInstanced(root, houseGlbFiles[vi], houseBuckets[vi], {
+      fitBoxSize: true,
+      sinkY: 0.0,
+      f090Materials: mats
+    });
   }
-  slotRegistry.registerCollider(houseBodyInst);
 
   // =========================================================================
   // 9. Batch 1 真實獨立精雕 .glb 街景道具掛載（取代原本代碼積木火盆，注入滿滿人間煙火！）

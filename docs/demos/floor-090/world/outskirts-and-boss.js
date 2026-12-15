@@ -48,22 +48,13 @@ function buildResonanceGateProxy(
   const clearOpening = 6.4;
   const pillarW = (width - clearOpening) * 0.5;
 
+  // 隱藏左右雙門墩物理碰撞盒（保留中間 6.4m 暢通穿行門道）
   for (const side of [-1, 1]) {
-    const pGeo = new THREE.BoxGeometry(pillarW, height + 3.5, depth);
-    pGeo.translate(side * (clearOpening * 0.5 + pillarW * 0.5), (height - 3.5) * 0.5, 0);
-    container.add(slotRegistry.makeBlockMesh(pGeo, mats.monument));
-
-    const leafGeo = new THREE.BoxGeometry(2.7, height - 1.4, 0.95);
-    leafGeo.translate(side * 1.35, (height - 1.4) * 0.5, 0);
-    const leaf = slotRegistry.makeBlockMesh(leafGeo, mats.coldSteel, { wireframeMat: mats.wireSteel });
-    leaf.position.set(side * (clearOpening * 0.5 + 0.2), 0, 0);
-    leaf.rotation.y = side * 0.42;
-    container.add(leaf);
-
-    const gearMarkGeo = new THREE.CylinderGeometry(1.2, 1.2, 1.15, 16);
-    gearMarkGeo.rotateX(Math.PI * 0.5);
-    gearMarkGeo.translate(side * 1.35, height * 0.48, 0);
-    leaf.add(new THREE.Mesh(gearMarkGeo, mats.bronzeAccent));
+    const pCol = new THREE.Mesh(new THREE.BoxGeometry(pillarW, height + 2.0, depth), mats.monument);
+    pCol.position.set(side * (clearOpening * 0.5 + pillarW * 0.5), height * 0.5, 0);
+    pCol.visible = false;
+    container.add(pCol);
+    slotRegistry.registerCollider(pCol);
 
     if (addFlankWalls) {
       const flankSegments = [
@@ -83,11 +74,12 @@ function buildResonanceGateProxy(
     }
   }
 
-  for (const side of [-1, 1]) {
-    const corbelGeo = new THREE.BoxGeometry(pillarW + 2.2, 2.4, depth + 0.8);
-    corbelGeo.translate(side * (clearOpening * 0.5 + pillarW * 0.5 - 0.8), height + 1.1, 0);
-    container.add(slotRegistry.makeBlockMesh(corbelGeo, mats.monument));
-  }
+  // 掛載 Blender 5.3 獨立精雕《雙峰尖削白石門墩 & 13.6m 暗鍛鐵雙星盤咬合齒輪巨門扇》.glb (對照 views/05.jpg！)
+  spawnGlbClones(container, './models/landmarks/f090_resonance_gate.glb', [{ x: 0, y: 0, z: 0 }], {
+    targetHeight: height + 3.2,
+    sinkY: 0.45,
+    f090Materials: mats
+  });
 }
 
 /** 建立低矮斜頂背風石棚 */
