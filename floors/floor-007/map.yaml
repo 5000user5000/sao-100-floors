@@ -111,4 +111,4 @@ routes:
     waypoints: [[0, 24], [0, 48]]
     width_m: 10
     provisional: true
-    note: "鬥技場北門至賭場高台石階，料理攤與情報販子活動帶"
+    note: "鬥技場北門至賭場高台石階，料理攤活動帶；情報商灰帽駐點為鬥技場貴賓席東側第三排（npc-informant），不在此街"
