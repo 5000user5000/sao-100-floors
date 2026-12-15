@@ -329,6 +329,8 @@ function nearestInteract() {
   if (bd < 5.2 && bd < bestD + 1) best = { kind: "board", label: "查看獵場告示板" };
   return best;
 }
+const isTouch = matchMedia("(pointer: coarse)").matches;
+$("interact-btn").addEventListener("click", () => interact());
 function interact() {
   if (!started) return;
   const hit = nearestInteract();
@@ -467,8 +469,13 @@ function frame(now) {
 
     const hit = panelOpen ? null : nearestInteract();
     const prompt = $("prompt");
-    if (hit) { prompt.innerHTML = `<b>E</b>　${hit.label}`; prompt.style.display = "block"; }
-    else prompt.style.display = "none";
+    const ibtn = $("interact-btn");
+    if (hit) {
+      prompt.innerHTML = isTouch ? hit.label : `<b>E</b>　${hit.label}`;
+      prompt.style.display = "block";
+      ibtn.textContent = hit.kind === "npc" ? "對話" : "查看";
+      ibtn.hidden = false;
+    } else { prompt.style.display = "none"; ibtn.hidden = true; }
     drawMinimap();
   }
   updateNpcs(dt);

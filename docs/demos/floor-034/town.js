@@ -223,9 +223,12 @@ export function buildTown(THREE, scene, onNotice) {
     new THREE.MeshBasicMaterial({ color: 0x9fd4e8, transparent: true, opacity: 0.34, side: THREE.DoubleSide })
   );
   portal.position.y = 3.4;
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 5, 0.7, 8), mat(PAL.stone, 1));
-  plinth.position.y = 0.35; plinth.receiveShadow = true;
-  gate.add(ring, portal, plinth);
+  // 基座為平面石盤（貼地圓盤＋環紋），無突起、人物腳不穿透
+  const plinth = new THREE.Mesh(new THREE.CircleGeometry(5, 40), mat(PAL.stone, 1));
+  plinth.rotation.x = -Math.PI / 2; plinth.position.y = 0.03; plinth.receiveShadow = true;
+  const plinthRing = new THREE.Mesh(new THREE.RingGeometry(4.55, 5, 40), ringMat);
+  plinthRing.rotation.x = -Math.PI / 2; plinthRing.position.y = 0.045;
+  gate.add(ring, portal, plinth, plinthRing);
   group.add(gate);
   colliders.push({ x: 0, z: 0, r: 3.4 });
 
