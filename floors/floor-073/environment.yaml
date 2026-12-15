@@ -1,0 +1,63 @@
+# 全感官環境規格（Sensory Environment Spec）
+floor: 73
+zone_id: "floor-073-whisper-market"
+zone_name: "低語書市（回聲書塔主城區）"
+human_curator: "@Themaximum929"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 94.6
+  air_density_kg_m3: 1.158
+
+climate:
+  base_temp_c:
+    day: 13.5
+    night: 7.0
+  humidity_percent: 78
+  wind:
+    dominant_direction: "NNE"
+    speed_m_s_range: [1.5, 5.2]
+    gust_character: "穿過高聳書架縫隙時會發出如人低語或快速翻頁般的氣流摩擦聲"
+  weather_cycle:
+    - state: "dense_library_mist"
+      probability: 0.50
+    - state: "overcast_drizzle"
+      probability: 0.30
+    - state: "clear_twilight"
+      probability: 0.20
+
+lighting:
+  sky_dome_ceiling_height_m: 310
+  sunlight_kelvin_noon: 4600
+  sunset_kelvin: 2700
+  night_ambient_source: "書架間懸掛的黃銅油燈與記憶公證處的琥珀色玻璃燈罩微光"
+  steel_castle_visibility: "濃霧散開時，頭頂 310 公尺處與城邦外圍清楚可見第 74 層底部的冷灰色鋼鐵桁架與巨型齒輪管線"
+
+sensory_details:
+  olfactory_scents:
+    - source: "低語書市中央迴廊"
+      intensity: 0.7
+      note: "微潮的舊羊皮紙、乾燥墨水與松木書架混雜的氣味"
+    - source: "校對鐘樓與發條工坊"
+      intensity: 0.45
+      note: "加熱後的黃銅潤滑油與微微焦糊的金屬摩擦氣息"
+    - source: "外圍迷霧書頁林"
+      intensity: 0.55
+      note: "高空濕冷霧氣與微弱的臭氧金屬冷意"
+  tactile_surfaces:
+    - material: "刻有校對線的青灰石板地面"
+      friction: 0.68
+      temperature_feel: "終年偏涼，霧氣濃厚時表面會凝結一層細微水氣"
+      footstep_feedback: "清脆且帶有明顯回音，鞋底踩過黃銅嵌條時會有輕微金屬震動"
+    - material: "書架迴廊橡木棧道"
+      friction: 0.76
+      temperature_feel: "乾燥微溫，比石板地面更能吸收腳步聲"
+      footstep_feedback: "低沉厚實的木質悶響，踩到特定機關木板時會發出極輕的彈簧喀噠聲"
+  soundscape_layers:
+    ambient_bed: "遠處不斷翻動書頁的沙沙聲、低頻鐘擺滴答聲與霧氣流過拱門的輕鳴"
+    midground_events:
+      - "校對鐘樓每 15 分鐘一次的黃銅報時聲"
+      - "留聲機工坊偶爾傳出的測試蠟筒人聲與齒輪上鍊聲"
+      - "路邊巡邏機兵規律而沉重的金屬關節摩擦聲"
+    spatial_acoustics: "石造書塔迴廊具有強烈且清晰的長尾殘響（約 1.8 秒），在真偽迴廊內講話會產生多角度回聲，容易干擾玩家對真實聲源方向的判斷"
