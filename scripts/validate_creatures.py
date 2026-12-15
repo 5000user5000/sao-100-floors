@@ -1,9 +1,10 @@
-"""ACL v0.1. AI-assisted draft, human-reviewed."""
+"""ACL v0.1. AI-assisted revision, human-reviewed."""
 import argparse
 import json
 import math
 import re
 import unicodedata
+from decimal import Decimal
 from pathlib import Path
 
 import yaml
@@ -30,12 +31,22 @@ def finite(token):
     value = float(token)
     if not math.isfinite(value):
         raise ValueError(f"non-finite number: {token}")
+    if value == 0:
+        if re.search("[1-9]", token.lower().split("e")[0]):
+            raise ValueError(f"number underflow: {token}")
+        return value
+    # Preserve fractions that binary floating point would round to an integer.
+    if value.is_integer() and Decimal(token) != value:
+        return Decimal(token)
     return value
 
 
 def read(path):
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=distinct,
-                      parse_float=finite, parse_constant=finite)
+    try:
+        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=distinct,
+                          parse_float=finite, parse_constant=finite)
+    except RecursionError as exc:
+        raise ValueError("JSON nested too deeply") from exc
 
 
 def allowed_floors(model):
@@ -69,19 +80,52 @@ def reachable(start, graph):
 EXIT = {
     "watch": ("timeout",),
     "chase": ("lose_target",),
+    "attack": ("timeout",),
     "return": ("arrive",),
     "flee": ("timeout", "lose_target"),
 }
 
 
+# Reject explicit direction controls, not Arabic or Hebrew text.
+BIDI_CONTROLS = frozenset("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+PLACEHOLDERS = {"@example", "example", "pending", "unknown", "tbd", "todo", "n/a",
+                "待確認", "未定", "請填投稿者"}
+
+
+def require_text(value, field):
+    # Hangul fillers count as letters. NFKC also maps U+3164 and U+FFA0 to U+1160.
+    if any(unicodedata.category(c) in {"Cc", "Cs"} or c in BIDI_CONTROLS for c in value):
+        raise ValueError(f"{field}: control character or unpaired surrogate")
+    text = unicodedata.normalize("NFKC", value)
+    if field.startswith("credit.") or field == "human_curator":
+        if text.strip().casefold() in PLACEHOLDERS:
+            raise ValueError(f"{field}: replace placeholder attribution")
+    if not any(c.isalnum() and c not in "\u115f\u1160" for c in text):
+        raise ValueError(f"{field}: expected visible letters or digits")
+
+
 def validate(data, models):
     error = next(VALIDATOR.iter_errors(data), None)
     if error:
+        if error.json_path == "$.creature_version":
+            raise ValueError("creature_version: expected three numbers, e.g. 1.0.0 (max 64 characters)")
         raise ValueError(f"{error.json_path}: {error.message}")
 
-    for key in ("name_zh", "name_en"):
-        if key in data and not any(unicodedata.category(c)[0] in "LN" for c in data[key]):
-            raise ValueError(f"{key}: expected visible letters or digits")
+    # API callers can supply NaN even though the JSON reader rejects it.
+    for field, value in data["body"].items():
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"body.{field}: non-finite number")
+    for i, row in enumerate(data["drops"]):
+        if not math.isfinite(row["chance"]):
+            raise ValueError(f"drops[{i}].chance: non-finite number")
+
+    for key in ("name_zh", "name_en", "human_curator", "ai_role", "description"):
+        if key in data:
+            require_text(data[key], key)
+    for key in ("credit", "ecology"):
+        for field, value in data.get(key, {}).items():
+            for part in value if isinstance(value, list) else [value]:
+                require_text(part, f"{key}.{field}")
     items = [row["item_id"] for row in data["drops"]]
     if len(set(items)) != len(items):
         raise ValueError("drops: duplicate item_id")
@@ -117,7 +161,7 @@ def validate(data, models):
     matches = [m for m in models if m["id"] == model_id]
     if len(matches) != 1:
         raise ValueError(f"model_id: expected one manifest entry for {model_id}")
-    if matches[0].get("role") not in {"minion", "creature", "wildlife"}:
+    if matches[0].get("role") != "minion":
         raise ValueError(f"model_id: unsupported role for {model_id}")
     floors = allowed_floors(matches[0])
     for i, habitat in enumerate(data["habitats"]):
@@ -125,31 +169,70 @@ def validate(data, models):
             raise ValueError(f"habitats[{i}].floor: outside {model_id} floors_usable")
 
 
-def check_files(paths, models):
+def check_files(paths, models, root=HERE):
     seen = set()
+    problems = []
+    root = root.resolve()
     for path in paths:
         try:
+            if path.is_symlink():
+                raise ValueError("symbolic links are not allowed")
             data = read(path)
             validate(data, models)
-        except ValueError as exc:
-            raise ValueError(f"{path}: {exc}") from exc
-        key = data["creature_id"], data["creature_version"]
-        if key in seen:
-            raise ValueError(f"{path}: duplicate creature {key}")
-        if path.name != key[0] + ".json":
-            raise ValueError(f"{path}: expected {key[0]}.json")
-        seen.add(key)
+            key = data["creature_id"], data["creature_version"]
+            if key in seen:
+                raise ValueError(f"duplicate creature {key}")
+            if path.name != key[0] + ".json":
+                raise ValueError(f"expected {key[0]}.json")
+            resolved = path.resolve()
+            if resolved.is_relative_to(root):
+                rel = resolved.relative_to(root)
+                record = Path("records") / key[1] / path.name
+                if rel not in (Path("examples") / path.name, record):
+                    raise ValueError(f"expected examples/{path.name} or {record.as_posix()}")
+                if rel == record and "credit" not in data:
+                    raise ValueError("credit: records require authors, source and license")
+            seen.add(key)
+        except RecursionError:
+            problems.append(f"{path}: JSON nested too deeply")
+        except (OSError, ValueError) as exc:
+            problems.append(f"{path}: {exc}")
+    if problems:
+        raise ValueError("\n".join(problems))
+
+
+def catalog_files(root=HERE):
+    paths = []
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"{path}: symbolic links are not allowed")
+        if path.suffix.lower() == ".json" and path != root / "creature.schema.json":
+            paths.append(path)
+    return sorted(paths)
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("files", type=Path, nargs="*", default=[EXAMPLE])
+    parser.add_argument("files", type=Path, nargs="*")
     parser.add_argument("--manifest", type=Path, default=MANIFEST)
     args = parser.parse_args()
+    if not args.files:
+        try:
+            args.files = catalog_files()
+        except ValueError as exc:
+            parser.error(str(exc))
+        if EXAMPLE not in args.files:
+            parser.error(f"missing example: {EXAMPLE}")
     try:
         manifest = yaml.safe_load(args.manifest.read_text(encoding="utf-8"))
-        check_files(args.files, manifest["characters_and_monsters"])
-    except (OSError, ValueError, yaml.YAMLError, KeyError, TypeError, AttributeError) as exc:
+        models = manifest.get("characters_and_monsters") if isinstance(manifest, dict) else None
+        if not isinstance(models, list) or not all(isinstance(m, dict) and "id" in m for m in models):
+            raise ValueError("expected characters_and_monsters list with IDs")
+    except (OSError, ValueError, yaml.YAMLError, RecursionError) as exc:
+        parser.error(f"{args.manifest}: {exc}")
+    try:
+        check_files(args.files, models)
+    except ValueError as exc:
         parser.error(str(exc))
     print("OK", *args.files)
 

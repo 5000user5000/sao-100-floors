@@ -1,8 +1,7 @@
 {
   "ai_assisted": true,
-  "ai_role": "Codex 協助建立測試資料",
-  "human_curator": "@CyberNovaPixelPulse",
-  "human_reviewed": true,
+  "ai_role": "Codex 協助建立測試資料，供試填，審閱欄位預設為未審",
+  "human_reviewed": false,
   "schema_version": "0.1",
   "creature_id": "test_ruin_sentinel",
   "creature_version": "0.1.0",
