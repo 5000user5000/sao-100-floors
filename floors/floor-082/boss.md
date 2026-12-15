@@ -1,3 +1,17 @@
+---
+floor: 82
+name_zh: "第 82 層：雪見地獄與春湯之鄉"
+name_en: "Floor 82: Yukimi Jigoku"
+status: "draft"
+floor_keeper: "@KevinSinceVol1"
+canon_anchor: false
+diameter_km: 1.95
+biome: "雪見溫泉地獄谷、階梯溫泉町、湯煙雪原"
+ai_assisted: true
+ai_role: "人類定調溫泉鄉主題、雙鬼抉擇與旅館投資；AI 協助整理規格與平衡，經層主人工審校"
+human_curator: "@KevinSinceVol1"
+---
+
 # Boss：地獄谷守・赤硫鬼（Akaryu）＋青硫鬼（Aoryu）
 
 ## 赤硫鬼（主王）

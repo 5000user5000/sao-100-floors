@@ -22,3 +22,7 @@ weather_events:
   - 地熱活躍日：間歇泉頻率上升，地獄谷掉落加倍
   - 梅花盛開週：全城 Buff
 magic: none  # 純物理：蒸汽、間歇泉、冷卻閥、礦殼
+claim_status: "claimed"
+atmosphere: "雪見溫泉、湯煙、梅花早櫻與地獄谷蒸汽"
+bgm: "Haruyu"
+theme_color: "#c0392b"
