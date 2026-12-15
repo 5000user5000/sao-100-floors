@@ -98,10 +98,12 @@
   }
   @media (prefers-reduced-motion:reduce) { #vignette, .fade { transition:none; } }
 </style>
+<link rel="stylesheet" href="../../shared/aincrad-ui/menu.css?v=1">
+<style>dialog.ac-menu .keys { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; padding:0 12px; } dialog.ac-menu .keys b { color:#765119; } body.still #grain { display:none; }</style>
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
 } }
 </script>
 </head>
@@ -161,15 +163,8 @@
   <div class="row"><button type="button" id="b-dark" data-i18n="choose.dark"></button><button type="button" id="b-forest" data-i18n="choose.forest"></button></div>
 </div></div>
 
-<div class="overlay" id="pause"><div class="card glass">
-  <h1 data-i18n="pause.title">暫停</h1>
-  <div class="row"><button type="button" class="primary" id="b-resume" data-i18n="pause.resume">繼續</button><button type="button" id="b-restart" data-i18n="pause.restart">從目前關卡重來</button></div>
-  <h2 data-i18n="pause.quality">畫質</h2>
-  <div class="row small" id="qpick"><button type="button" data-q="auto" data-i18n="q.auto">自動</button><button type="button" data-q="ultra">Ultra</button><button type="button" data-q="high">High</button><button type="button" data-q="performance">Performance</button></div>
-  <h2 data-i18n="pause.save">存檔</h2>
-  <div class="row small"><button type="button" id="b-export" data-i18n="pause.export">下載存檔</button><button type="button" id="b-copy" data-i18n="pause.copy">複製存檔 JSON</button><button type="button" id="b-import" data-i18n="pause.import">匯入存檔</button></div>
-  <input type="file" id="f-import" accept=".json,application/json" hidden>
-</div></div>
+<dialog id="window"></dialog>
+<input type="file" id="f-import" accept=".json,application/json" hidden>
 
 <div class="overlay" id="death"><div class="card glass">
   <h1 id="dtitle">HP 0</h1>
@@ -184,7 +179,7 @@
 </div></div>
 
 <script type="module">
-  import { startGame } from './game.js?v=2';
+  import { startGame } from './game.js?v=3';
   { // film-grain tile (2% 35mm grain overlay, Ultra/High only)
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), im = g.createImageData(128, 128);
     for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
@@ -192,7 +187,8 @@
   }
   const params = new URLSearchParams(location.search);
   const opts = { quality: params.get('q') || null, weather: params.get('weather') || null };
-  if (params.has('skip')) {
+  let skipPref = false; try { skipPref = !!JSON.parse(localStorage.getItem('sao100.f003.prefs') || '{}').skip; } catch { }
+  if (params.has('skip') || skipPref) {
     startGame({ playerId: params.get('id') || 'GUEST', autostart: params.get('stage') || null, ...opts });
   } else {
     let started = false;

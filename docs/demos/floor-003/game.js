@@ -6,9 +6,10 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js?v=2';
-import * as ART from './art.js?v=2';
+import * as ART from './art.js?v=3';
 import { createFx } from './fx.js?v=1';
 import { tr, applyDom } from './i18n.js?v=1';
+import { createMenu, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js?v=1'; // 共用系統選單
 
 const RAW = 'https://raw.githubusercontent.com/waterdolphinkiller/sao-100-floors/main/floors/floor-003/audio/';
 const TRACKS = { town: '01-zumfut-heartbeat.ogg', mist: '02-mist-listens.ogg', war: '03-black-and-white.ogg', boss: '04-withered-root-hall.ogg' };
@@ -31,7 +32,7 @@ const CFG = {
   inputBuffer: 0.12, hitstop: { combo: 0.045, skill: 0.06, parry: 0.07, kill: 0.12 },
   switchCd: 9, switchBonus: 1.5,
   potionHealPct: 0.35, potions: 0, healCrystals: 3, healCrystalPct: 0.38, antidotes: 3, col: 2400,
-  vis: { zumfut: 190, edge: 70, deep: 24, clearing: 36, hall: 80 }, regroupDelay: 20, regroupDur: 6, stirMult: 3.0,
+  vis: { zumfut: 190, edge: 70, deep: 24, clearing: 36, hall: 80 }, regroupDelay: 20, regroupDur: 6, stirMult: 1.6, disperseR: 8, // environment.yaml combat_disperse_radius_m / regroup_delay_s
   bellHold: 2.4, safeZ: -18,
   spider: { hp: 420, speed: 4.6, sense: 15, biteTel: 0.8, bitePct: 0.05 },
   knight: { hp: 2000, speed: 4.2 },
@@ -39,7 +40,7 @@ const CFG = {
   expYield: 23700,
 };
 const WEATHER = [['canopy_dappled', 0.48], ['drizzle_under_canopy', 0.30], ['heavy_mist_surge', 0.22]]; // environment.yaml weather_cycle
-const TIERS = { ultra: { dpr: 2, shadow: 2048, pipeline: true, grain: 0.05 }, high: { dpr: 1.5, shadow: 2048, pipeline: true, grain: 0.035 }, performance: { dpr: 1, shadow: 1024, pipeline: false, grain: 0 } };
+const TIERS = { ultra: { dpr: 1.55, shadow: 2048, pipeline: true, grain: 0.05 }, high: { dpr: 1.4, shadow: 2048, pipeline: true, grain: 0.035 }, performance: { dpr: 1, shadow: 1024, pipeline: false, grain: 0 } }; // 手冊：像素比上限 1.55（行動端 1.25）
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -55,6 +56,11 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   if (quality) settings.quality = quality;
   const T = (k, v) => tr(settings.lang, k, v);
   const saveSettings = () => store.set('sao100.f003.settings', settings);
+  // shared aincrad-ui preferences (quality auto/detail/smooth, toggles, volumes)
+  const prefs = Object.assign({ quality: 'auto', show: false, skip: false, quiet: false, radar: true, muted: false, effects: 80, ambient: 70 }, store.get('sao100.f003.prefs', {}));
+  const prefQ = { auto: 'auto', detail: 'ultra', smooth: 'performance' };
+  if (!quality) settings.quality = prefQ[prefs.quality] || 'auto';
+  const savePrefs = () => store.set('sao100.f003.prefs', prefs);
 
   // ------------------------------------------------------------------ renderer, quality tiers, lighting
   const canvas = $('game'), mobile = matchMedia('(pointer:coarse)').matches;
@@ -89,7 +95,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   const grainEl = $('grain');
   function applyTier(name) {
     tierName = name; const t = TIERS[name];
-    renderer.setPixelRatio(Math.min(devicePixelRatio, t.dpr));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, t.dpr, mobile ? 1.25 : 1.55));
     if (sun.shadow.mapSize.x !== t.shadow) { sun.shadow.mapSize.set(t.shadow, t.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     grainEl.style.opacity = t.grain;
   }
@@ -139,20 +145,20 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
 
   // ------------------------------------------------------------------ state
   const G = { stage: 0, playing: false, paused: false, ended: false, time: 0, now: 0, hitstop: 0, bellType: 'bronze', mode: 'explorer', faction: null, ally: null, foeKnight: null, duel: null,
-    stirredAt: -999, vis: CFG.vis.zumfut, visMul: 1, weather: 'canopy_dappled', dmgTaken: 0, potionsUsed: 0, crystalsUsed: 0, deaths: 0, switches: 0, parries: 0, hurtFlash: 0, shake: 0,
+    stirredAt: -999, stirAt: new THREE.Vector2(), vis: CFG.vis.zumfut, visMul: 1, weather: 'canopy_dappled', dmgTaken: 0, potionsUsed: 0, crystalsUsed: 0, deaths: 0, switches: 0, parries: 0, hurtFlash: 0, shake: 0,
     camYaw: Math.PI, camPitch: 0.32, camDist: 6.8, camDistCur: 6.8, camPitchCur: 0.32, hero: 0, lock: null, objective: null, objSpec: null, checkpoint: null, returnTo: 0,
     mood: '', flags: new Set(), view: 'fp', fpPitch: -0.06, skillT: 0, expo: 1, buf: null, fpsAcc: 0, fpsN: 0, fpsT: 0, hpLowT: 0, bossDefeated: false, fading: false };
   const enemies = []; let boss = null, nextId = 1;
 
   // ------------------------------------------------------------------ audio (Web Audio; floor OGG tracks + synthesized SFX)
-  let ac = null, master = null, lowpass = null, sfxBus = null, muted = false, curTrack = null; const music = {};
+  let ac = null, master = null, lowpass = null, sfxBus = null, curTrack = null; const music = {};
   function ensureAudio() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
       lowpass = ac.createBiquadFilter(); lowpass.type = 'lowpass'; lowpass.frequency.value = 20000; lowpass.connect(ac.destination);
-      master = ac.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(lowpass);
-      sfxBus = ac.createGain(); sfxBus.gain.value = 0.8; sfxBus.connect(master);
+      master = ac.createGain(); master.gain.value = prefs.muted ? 0 : 0.9; master.connect(lowpass);
+      sfxBus = ac.createGain(); sfxBus.gain.value = 0.8 * prefs.effects / 100; sfxBus.connect(master);
       for (const [k, f] of Object.entries(TRACKS)) {
         const el = new Audio(); el.crossOrigin = 'anonymous'; el.loop = true; el.preload = 'auto'; el.src = RAW + f;
         try { const src = ac.createMediaElementSource(el), lp = ac.createBiquadFilter(), g = ac.createGain(); lp.type = 'lowpass'; lp.frequency.value = 9000; g.gain.value = 0; src.connect(lp).connect(g).connect(master); music[k] = { el, lp, g }; } catch { }
@@ -164,11 +170,11 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   function playTrack(k, force = false) {
     if (!ac) { curTrack = k; return; } if (curTrack === k && !force) return; curTrack = k;
     for (const [name, m] of Object.entries(music)) {
-      if (name === k) { m.el.play().catch(() => { }); m.g.gain.setTargetAtTime(0.32, ac.currentTime, 1.2); }
+      if (name === k) { m.el.play().catch(() => { }); m.g.gain.setTargetAtTime(0.32 * prefs.ambient / 100, ac.currentTime, 1.2); }
       else { m.g.gain.setTargetAtTime(0, ac.currentTime, 0.8); setTimeout(() => { if (curTrack !== name) m.el.pause(); }, 3000); }
     }
   }
-  const duckMusic = (v, tc) => { if (ac && music[curTrack]) music[curTrack].g.gain.setTargetAtTime(v, ac.currentTime, tc); };
+  const duckMusic = (v, tc) => { if (ac && music[curTrack]) music[curTrack].g.gain.setTargetAtTime(v * prefs.ambient / 100, ac.currentTime, tc); };
   function noiseBuf(sec) { const b = ac.createBuffer(1, ac.sampleRate * sec, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
   function tone(f, dur, type = 'sine', vol = 0.2, delay = 0) { if (!ac) return; const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(sfxBus); o.start(t); o.stop(t + dur + 0.05); }
   function noise(dur, f0, f1, vol = 0.4, type = 'bandpass') { if (!ac) return; const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noiseBuf(dur + 0.05); const bp = ac.createBiquadFilter(); bp.type = type; bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(bp).connect(g).connect(sfxBus); s.start(t); }
@@ -280,6 +286,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     case 'w1': case 'w2': case 'w3': if (P.state === 'idle' && !P.dead) setWeapon(+code[1] - 1); break; case 'wnext': if (P.state === 'idle' && !P.dead) setWeapon((P.weapon + 1) % 3); break; case 'view': toggleView(); break; } };
   addEventListener('keydown', (e) => {
     if (e.repeat) { if (['Space', 'Tab'].includes(e.code)) e.preventDefault(); return; }
+    if (sheet.open) { if (e.code === 'KeyP') togglePause(false); return; }
     keys.add(e.code); ensureAudio();
     const map = { KeyE: 'skill', KeyK: 'skill', Space: 'dodge', KeyC: 'parry', KeyQ: 'switch', KeyR: 'crystal', KeyT: 'anti', Tab: 'lock', KeyP: 'pause', Escape: 'pause', Digit1: 'w1', Digit2: 'w2', Digit3: 'w3', KeyV: 'view' };
     if (e.code === 'KeyF' || e.code === 'KeyJ') atkDown(); else if (map[e.code]) instant(map[e.code]);
@@ -327,29 +334,70 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   // ------------------------------------------------------------------ overlays & buttons
   const on = (id, fn) => $(id).addEventListener('click', fn);
   on('b-pause', () => togglePause());
-  on('b-mute', () => { ensureAudio(); muted = !muted; if (master) master.gain.value = muted ? 0 : 0.9; refreshDom(); });
+  on('b-mute', () => { ensureAudio(); prefs.muted = !prefs.muted; savePrefs(); applyPrefs(); refreshDom(); });
   on('b-lang', () => { settings.lang = settings.lang === 'zh' ? 'en' : 'zh'; saveSettings(); refreshDom(); });
   on('b-view', () => toggleView());
   function toggleView() { G.view = G.view === 'fp' ? 'tp' : 'fp'; FX.trailStart(); refreshDom(); toast(T(G.view === 'fp' ? 'p.viewFp' : 'p.viewTp'), 1.2); }
-  on('b-resume', () => togglePause(false));
-  on('b-restart', () => { togglePause(false); restartStage(); });
   on('b-again', () => location.reload());
   on('b-walk', () => { location.href = './walk.html'; });
   document.querySelectorAll('#bellpick button').forEach(b => b.addEventListener('click', () => { G.bellType = b.dataset.bell; document.querySelectorAll('#bellpick button').forEach(x => x.classList.toggle('sel', x === b)); }));
   document.querySelectorAll('#modepick button').forEach(b => b.addEventListener('click', () => { G.mode = b.dataset.mode; document.querySelectorAll('#modepick button').forEach(x => x.classList.toggle('sel', x === b)); }));
-  document.querySelectorAll('#qpick button').forEach(b => b.addEventListener('click', () => { settings.quality = b.dataset.q; saveSettings(); applyTier(b.dataset.q === 'auto' ? detectTier() : b.dataset.q); refreshQuality(); prompt(T('p.quality', { q: T('q.' + tierName) })); }));
   on('b-start', () => { ensureAudio(); $('intro').classList.remove('on'); newRun(); });
   on('b-continue', () => { ensureAudio(); $('intro').classList.remove('on'); if (loadedSave) applySave(loadedSave); });
   on('b-dark', () => chooseFaction('dark'));
   on('b-forest', () => chooseFaction('forest'));
-  on('b-export', () => exportSave(false)); on('b-copy', () => exportSave(true));
-  on('b-import', () => $('f-import').click());
   $('f-import').addEventListener('change', async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const s = JSON.parse(await f.text()); if (!validSave(s)) throw new Error('schema'); await dbPut('saves', s, SAVE_KEY); togglePause(false); applySave(s); prompt(T('p.imported', { n: s.demo_f003?.stage || 1 })); } catch { prompt(T('p.importBad')); } e.target.value = ''; });
   on('b-revive', () => { $('death').classList.remove('on'); respawnAtGate(); });
   on('b-newgame', async () => { await dbDelete('saves', SAVE_KEY); location.reload(); });
-  function refreshQuality() { document.querySelectorAll('#qpick button').forEach(x => x.classList.toggle('sel', x.dataset.q === settings.quality)); }
-  function refreshDom() { applyDom(settings.lang); $('b-mute').textContent = T(muted ? 'btn.soundOff' : 'btn.soundOn'); $('b-view').textContent = T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'); renderWeaponHud(); renderObjective(); if (boss) $('bname').textContent = T('name.boss'); refreshQuality(); if (loadedSave && $('b-continue').style.display !== 'none') $('b-continue').textContent = T('intro.continue', { n: loadedSave.demo_f003?.stage || 1 }); }
-  function togglePause(force) { if (!G.playing || G.ended) return; G.paused = force ?? !G.paused; $('pause').classList.toggle('on', G.paused); if (ac) G.paused ? ac.suspend() : ac.resume(); }
+  function refreshDom() { applyDom(settings.lang); $('b-mute').textContent = T(prefs.muted ? 'btn.soundOff' : 'btn.soundOn'); $('b-view').textContent = T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'); renderWeaponHud(); renderObjective(); if (boss) $('bname').textContent = T('name.boss'); if (loadedSave && $('b-continue').style.display !== 'none') $('b-continue').textContent = T('intro.continue', { n: loadedSave.demo_f003?.stage || 1 }); }
+  // ---- shared aincrad-ui system menu (docs/shared/aincrad-ui) doubles as the pause screen
+  const sheet = $('window'), TABS = { profile: ['角色', 'STATUS'], storage: ['裝備', 'EQUIPMENT'], skills: ['劍技', 'SKILLS'], journal: ['日誌', 'JOURNAL'], map: ['地圖', 'MAP'], settings: ['設定', 'SYSTEM'] };
+  const menu = createMenu(sheet, TABS, '03'); let menuPage = 'settings';
+  const esc = (v) => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function applyPrefs() {
+    if (master) master.gain.value = prefs.muted ? 0 : 0.9; if (sfxBus) sfxBus.gain.value = 0.8 * prefs.effects / 100;
+    if (ac && music[curTrack]) music[curTrack].g.gain.setTargetAtTime(0.32 * prefs.ambient / 100, ac.currentTime, 0.2);
+    $('mini').style.display = prefs.radar ? '' : 'none'; document.body.classList.toggle('still', !!prefs.quiet);
+    grainEl.style.opacity = prefs.quiet ? 0 : TIERS[tierName].grain;
+  }
+  function renderMenu(id) {
+    menuPage = id; const sub = id === 'tools' || id === 'help'; let heading = TABS[id], html = '';
+    const row = (k, v) => `<div class="ac-line"><span>${k}</span><b style="margin-left:auto">${v}</b></div>`;
+    if (id === 'profile') html = `<section class="ac-settings">${row('ID', esc(String(playerId).toUpperCase()))}${row('LV', CFG.level)}${row('HP', `${Math.ceil(P.hp)} / ${CFG.maxHp}`)}${row('Col', P.col)}${row(T('hud.heal'), P.heals)}${row(T('hud.anti'), P.antidotes)}${row('Weapon', esc(T(W().nameKey)))}${G.faction ? row('Faction', esc(T(G.faction === 'dark' ? 'fac.dark' : 'fac.forest'))) : ''}</section>`;
+    else if (id === 'storage') html = `<section class="ac-settings">${WPN.map((w, i) => `<button type="button" class="ac-line" data-action="equip-${i}" aria-pressed="${i === P.weapon}"><span style="color:${w.css}">◆</span>${esc(T(w.nameKey))}<small style="margin-left:auto;opacity:.75">${w.light} / ${w.skill}${i === P.weapon ? ' ✓' : ''}</small></button>`).join('')}</section>`;
+    else if (id === 'skills') html = `<section class="ac-settings">${WPN.map(w => row(`<span style="color:${w.css}">${esc(T(w.skillKey))}</span>`, `${w.skill}`)).join('')}${row('Switch', 'Q')}${row('Parry', 'C / RMB')}</section>`;
+    else if (id === 'journal') { const o = G.objSpec; html = `<p><b>${o ? esc(T(o.stageKey)) : ''}</b></p><p>${o ? T(o.key, o.vars ? Object.fromEntries(Object.entries(o.vars).map(([k, v]) => [k, typeof v === 'string' && /^[a-z0-9]+\.[a-z0-9.]+$/i.test(v) ? T(v) : v])) : null) : ''}</p><p><small>${[...G.flags].map(f => `<code>${esc(f)}</code>`).join(' ') || '—'}</small></p>
+      <div class="ac-links"><button type="button" data-action="restart">${esc(T('pause.restart'))}</button><button type="button" data-action="export">${esc(T('pause.export'))}</button><button type="button" data-action="copy">${esc(T('pause.copy'))}</button><button type="button" data-action="import">${esc(T('pause.import'))}</button></div>`; }
+    else if (id === 'map') html = `<p style="text-align:center"><img alt="" src="${$('mini').toDataURL()}" style="width:min(300px,72vw);border-radius:50%"></p><p><small>◆ ${esc(T('obj.s1.stage'))} · ${bells.filter(b => b.hung).length}/3　◆ Gate ${hall.visible ? '' : Math.round(Math.hypot(P.pos.x - GATE.x, P.pos.z - GATE.z)) + ' m'}</small></p>`;
+    else if (id === 'settings') html = settingsPanel(prefs) + `<div class="ac-links"><button type="button" data-action="lang">${esc(T('btn.lang'))}</button><button type="button" data-action="view">${esc(T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'))}</button></div>`;
+    else if (id === 'tools') { heading = ['觀測工具', 'OBSERVE']; const i = renderer.info; html = `<section class="ac-settings">${row('Tier', tierName)}${row('FPS', G.fpsShow || '—')}${row('Draw calls', G.calls || '—')}${row('Triangles', (G.tris || 0).toLocaleString())}${row('Geometries', i.memory.geometries)}${row('Textures', i.memory.textures)}</section>`; }
+    else if (id === 'help') { heading = ['操作手冊', 'GUIDE']; html = `<div class="keys">${T('intro.keylist')}</div>`; }
+    menu.render({ id, heading, html, nav: !sub, hasBack: sub, info: G.objSpec ? T(G.objSpec.stageKey) : 'F003', animate: !prefs.quiet });
+  }
+  sheet.addEventListener('click', (e) => {
+    const action = e.target.closest('[data-action]')?.dataset.action; if (!action) return;
+    if (action === 'close') return togglePause(false);
+    if (action === 'home') return location.assign('https://waterdolphinkiller.github.io/sao-100-floors/');
+    if (action === 'back') return renderMenu('settings');
+    if (Object.hasOwn(TABS, action) || action === 'tools' || action === 'help') return renderMenu(action);
+    if (action.startsWith('equip-')) { setWeapon(+action.slice(6)); return renderMenu('storage'); }
+    if (action === 'restart') { togglePause(false); return restartStage(); }
+    if (action === 'export') return exportSave(false); if (action === 'copy') return exportSave(true); if (action === 'import') return $('f-import').click();
+    if (action === 'lang') { settings.lang = settings.lang === 'zh' ? 'en' : 'zh'; saveSettings(); refreshDom(); return renderMenu('settings'); }
+    if (action === 'view') { toggleView(); return renderMenu('settings'); }
+    const [type, k] = action.split('-');
+    if (type === 'toggle') prefs[k] = !prefs[k];
+    if (type === 'quality') { prefs.quality = k; settings.quality = prefQ[k]; saveSettings(); applyTier(k === 'auto' ? detectTier() : prefQ[k]); prompt(T('p.quality', { q: T('q.' + tierName) }), 1.2); }
+    savePrefs(); applyPrefs(); syncSettings(sheet, prefs); refreshDom();
+  });
+  sheet.addEventListener('input', (e) => { const k = e.target.dataset.level; if (!k) return; prefs[k] = e.target.valueAsNumber; paintVolume(e.target); applyPrefs(); });
+  sheet.addEventListener('change', (e) => { if (e.target.dataset.level) savePrefs(); });
+  sheet.addEventListener('close', () => { if (G.paused) { G.paused = false; if (ac) ac.resume(); } });
+  function togglePause(force) {
+    if (!G.playing || G.ended) return; const want = force ?? !G.paused;
+    if (want && !sheet.open) { G.paused = true; if (ac) ac.suspend(); renderMenu(menuPage === 'tools' || menuPage === 'help' ? 'settings' : menuPage); sheet.showModal(); }
+    else if (!want) { G.paused = false; if (sheet.open) sheet.close(); if (ac) ac.resume(); }
+  }
 
   // ------------------------------------------------------------------ save system (systems/save-schema.json v1.0 + IndexedDB + .sao.json)
   const SAVE_KEY = 'f003-slot1'; let dbp = null, loadedSave = null, saveOk = true;
@@ -395,7 +443,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     if (P.hp <= 0) die();
   }
   const heal = (amount) => { P.hp = Math.min(CFG.maxHp, P.hp + amount); };
-  const stir = () => { if (!hall.visible) G.stirredAt = G.now; };
+  const stir = () => { if (!hall.visible) { G.stirredAt = G.now; G.stirAt.set(P.pos.x, P.pos.z); } };
   const addAggro = (e, who, amt) => { if (e && e.aggro) e.aggro[who] += amt; };
   function currentFoe() { if (G.stage === 3) return boss && boss.alive && boss.state !== 'rise' ? boss : null; return G.foeKnight && G.foeKnight.alive ? G.foeKnight : null; }
   function damageEnemy(e, base, isSkill, who = 'player') {
@@ -946,11 +994,14 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       if (G.stage === 2 && P.pos.distanceTo(CLEARING) < 30) base = lerp(base, CFG.vis.clearing, 0.7);
       const t = G.now - G.stirredAt; const mult = t < 0.4 ? lerp(1, CFG.stirMult, t / 0.4) : t < CFG.regroupDelay ? CFG.stirMult : t < CFG.regroupDelay + CFG.regroupDur ? lerp(CFG.stirMult, 1, (t - CFG.regroupDelay) / CFG.regroupDur) : 1;
       base *= mult * G.visMul;
+      // F003 recipe — 劍氣撥霧：在揮劍處撕開半徑 8 m 的局部霧洞，20 s 後回聚
+      const hk = t < 0.35 ? t / 0.35 : t < CFG.regroupDelay ? 1 : t < CFG.regroupDelay + CFG.regroupDur ? 1 - (t - CFG.regroupDelay) / CFG.regroupDur : 0;
+      ART.fogHole.value.set(G.stirAt.x, G.stirAt.y, CFG.disperseR * (0.55 + 0.45 * Math.min(1, t / 0.35)), 0.9 * hk);
       if (t > CFG.regroupDelay && t < CFG.regroupDelay + 0.1) prompt(T('p.regroup'), 1.6);
       const ws = lerp(0.3, 2.2, 0.5 + 0.5 * Math.sin(G.now * 0.11) * Math.sin(G.now * 0.037 + 1)); ART.uWind.value.set(Math.sin(G.now * 0.05) * 0.2, ws); // 全域風場：北風陣風
     }
     G.vis = lerp(G.vis, base, 1 - Math.exp(-dt * 2.5)); scene.fog.density = 1.73 / G.vis;
-    if (hall.visible) { scene.fog.color.setHex(0x1a1612); scene.background.setHex(0x0e0c0a); } else { scene.fog.color.copy(fogColor); scene.background.copy(fogColor); }
+    if (hall.visible) { ART.fogHole.value.w = 0; scene.fog.color.setHex(0x1a1612); scene.background.setHex(0x14161a); } else { scene.fog.color.copy(fogColor); scene.background.copy(fogColor); }
     G.expo = lerp(G.expo, 1, 1 - Math.exp(-dt / 0.27));
     hemi.intensity = lightBase.hemi * G.expo; sun.intensity = lightBase.sun * G.expo; scene.environmentIntensity = lightBase.env * G.expo;
     if (forest.visible) FW.update(dt, G.now, P.pos, G.vis); else { HW.update(dt, G.now); HW.setExposure(G.expo); }
@@ -958,13 +1009,25 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     if (pipeline) pipeline.setMood(G.mood);
   }
   const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+  function cameraHits(x, y, z) {
+    const cr = 0.35;
+    if (hall.visible) {
+      const od = Math.hypot(x - HALL.x, z - HALL.z); if (od > CFG.boss.arena - 0.6) return true;
+      if (Math.hypot(x - HALL.x, z - (HALL.z - 14)) < 2.3 + cr) return true;
+      if (boss && boss.alive && y < 10 && Math.hypot(x - boss.pos.x, z - boss.pos.z) < boss.r + 0.4) return true;
+      return false;
+    }
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const list = grid.get(`${cx + i},${cz + j}`); if (!list) continue; for (const c of list) if (Math.hypot(x - c.x, z - c.z) < c.r + cr && y < (c.r > 10 ? 60 : 28)) return true; }
+    return false;
+  }
   function updateCamera(dt) {
     if (G.view === 'fp' && !P.dead) {
       const L = G.lock && G.lock.alive && G.lock.state !== 'rise' ? G.lock : null;
-      if (L) { G.camYaw += angDiff(Math.atan2(P.pos.x - L.pos.x, P.pos.z - L.pos.z), G.camYaw) * Math.min(1, dt * 4.5); const ty = L.kind === 'boss' ? 5 : 1.0, d = Math.max(1, Math.hypot(L.pos.x - P.pos.x, L.pos.z - P.pos.z)); G.fpPitch += (clamp(Math.atan2(ty - 1.58, d), -0.6, 0.6) - G.fpPitch) * Math.min(1, dt * 3); }
+      if (L) { G.camYaw += angDiff(Math.atan2(P.pos.x - L.pos.x, P.pos.z - L.pos.z), G.camYaw) * Math.min(1, dt * 4.5); const ty = L.kind === 'boss' ? 5 : 1.0, d = Math.max(1, Math.hypot(L.pos.x - P.pos.x, L.pos.z - P.pos.z)); G.fpPitch += (clamp(Math.atan2(ty - 1.62, d), -0.6, 0.6) - G.fpPitch) * Math.min(1, dt * 3); }
       const f = G.camYaw + Math.PI, pch = G.hero > 0 ? 0.04 : G.fpPitch, bob = P.speed > 0.5 ? Math.abs(Math.sin(G.now * (6 + P.speed) * 0.5)) * 0.03 : 0;
-      camera.position.set(P.pos.x, 1.58 + bob, P.pos.z);
-      camLook.set(P.pos.x + Math.sin(f) * Math.cos(pch), 1.58 + bob + Math.sin(pch), P.pos.z + Math.cos(f) * Math.cos(pch));
+      camera.position.set(P.pos.x, 1.62 + bob, P.pos.z);
+      camLook.set(P.pos.x + Math.sin(f) * Math.cos(pch), 1.62 + bob + Math.sin(pch), P.pos.z + Math.cos(f) * Math.cos(pch));
       if (G.shake > 0) { camera.position.x += (Math.random() - 0.5) * G.shake * 0.5; camera.position.y += (Math.random() - 0.5) * G.shake * 0.5; G.shake = Math.max(0, G.shake - dt * 1.6); }
       camera.lookAt(camLook); return;
     }
@@ -975,17 +1038,20 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     G.camDistCur = lerp(G.camDistCur, dist, 1 - Math.exp(-dt * 4)); G.camPitchCur = lerp(G.camPitchCur, pitch, 1 - Math.exp(-dt * 4));
     const yaw = G.camYaw, p = G.camPitchCur, D = G.camDistCur;
     camPos.set(P.pos.x + Math.sin(yaw) * Math.cos(p) * D, 1.6 + Math.sin(p) * D, P.pos.z + Math.cos(yaw) * Math.cos(p) * D);
-    if (hall.visible) { const ox = camPos.x - HALL.x, oz = camPos.z - HALL.z, od = Math.hypot(ox, oz), lim = CFG.boss.arena - 0.6; if (od > lim) { camPos.x = HALL.x + ox / od * lim; camPos.z = HALL.z + oz / od * lim; } }
-    camera.position.lerp(camPos, 1 - Math.exp(-dt * 10));
+    // 6-step analytic camera anti-clipping sweep (trunks, baobabs, rocks, hall wall, iron pillar, boss)
+    let blocked = false; const px0 = P.pos.x, pz0 = P.pos.z, py0 = 1.6;
+    for (let i = 1; i <= 6; i++) { const t = i / 6, x = lerp(px0, camPos.x, t), y = lerp(py0, camPos.y, t), z = lerp(pz0, camPos.z, t);
+      if (cameraHits(x, y, z)) { const tb = Math.max(0.12, (i - 1) / 6 + 0.02); camPos.set(lerp(px0, camPos.x, tb), lerp(py0, camPos.y, tb), lerp(pz0, camPos.z, tb)); blocked = true; break; } }
+    camera.position.lerp(camPos, 1 - Math.exp(-dt * (blocked ? 28 : 10)));
     camLook.set(P.pos.x, lookY, P.pos.z); if (L) camLook.lerp(v3.set(L.pos.x, L.kind === 'boss' ? 5 : 1.2, L.pos.z), L.kind === 'boss' ? 0.3 : 0.15);
-    if (G.shake > 0) { camera.position.x += (Math.random() - 0.5) * G.shake; camera.position.y += (Math.random() - 0.5) * G.shake; G.shake = Math.max(0, G.shake - dt * 1.6); }
+    if (G.shake > 0) { const s = prefs.quiet ? 0.25 : 1; camera.position.x += (Math.random() - 0.5) * G.shake * s; camera.position.y += (Math.random() - 0.5) * G.shake * s; G.shake = Math.max(0, G.shake - dt * 1.6); }
     camera.lookAt(camLook);
   }
 
   // ------------------------------------------------------------------ main loop
-  const clock = new THREE.Clock();
-  function frame() {
-    const dt = Math.min(clock.getDelta(), 0.05);
+  const timer = new THREE.Timer(); timer.connect(document); // r183+: THREE.Clock 已棄用
+  function frame(ts) {
+    timer.update(ts); const dt = Math.min(timer.getDelta(), 0.05);
     pollGamepad(dt);
     if (G.playing && !G.paused && !G.ended) {
       G.now += dt;
@@ -1004,17 +1070,19 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     if (promptT > 0) { promptT -= dt; if (promptT <= 0) $('prompt').classList.remove('on'); }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
     updateHud(); drawMini(); updateMarkers();
-    if (TIERS[tierName].grain) grainEl.style.backgroundPosition = `${(Math.random() * 128) | 0}px ${(Math.random() * 128) | 0}px`;
+    if (TIERS[tierName].grain && !prefs.quiet) grainEl.style.backgroundPosition = `${(Math.random() * 128) | 0}px ${(Math.random() * 128) | 0}px`;
+    renderer.info.autoReset = false; renderer.info.reset();
     if (TIERS[tierName].pipeline && pipeline) pipeline.render(scene); else renderer.render(scene, camera);
+    G.calls = renderer.info.render.calls; G.tris = renderer.info.render.triangles;
     G.fpsAcc += dt; G.fpsN++; G.fpsT += dt;
-    if (G.fpsT > 3) { const fps = G.fpsN / G.fpsAcc; if (settings.quality === 'auto' && fps < 40 && tierName !== 'performance' && G.time > 5) { applyTier(tierName === 'ultra' ? 'high' : 'performance'); toast(T('p.autoDown', { q: T('q.' + tierName) }), 3); } G.fpsT = G.fpsAcc = G.fpsN = 0; }
+    if (G.fpsT > 3) { const fps = G.fpsN / G.fpsAcc; G.fpsShow = fps.toFixed(1); if (settings.quality === 'auto' && fps < 40 && tierName !== 'performance' && G.time > 5) { applyTier(tierName === 'ultra' ? 'high' : 'performance'); toast(T('p.autoDown', { q: T('q.' + tierName) }), 3); } G.fpsT = G.fpsAcc = G.fpsN = 0; }
     requestAnimationFrame(frame);
   }
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
   // ------------------------------------------------------------------ boot
   $('pid').textContent = String(playerId).toUpperCase().slice(0, 18);
-  setWeapon(0, true); refreshDom(); setWorld('forest'); placePlayer(0, -62, Math.PI); G.camYaw = 0;
+  setWeapon(0, true); refreshDom(); applyPrefs(); setWorld('forest'); placePlayer(0, -62, Math.PI); G.camYaw = 0;
   const snapshot = () => ({ schema: 'sao100.entity_snapshot.v1', floor: 3, t: +G.time.toFixed(3), entities: [
     { id: 'player', kind: 'player', handle: String(playerId), pos: P.pos.toArray().map(v => +v.toFixed(2)), yaw: +P.yaw.toFixed(3), hp: Math.ceil(P.hp), hp_max: CFG.maxHp, state: P.state, skill_id: P.state === 'skill' ? 'f003_vertical_sword_skill' : null },
     ...(G.ally ? [{ id: 'ally', kind: 'ally', faction: G.ally.kind, pos: G.ally.pos.toArray().map(v => +v.toFixed(2)), yaw: +G.ally.h.g.rotation.y.toFixed(3) }] : []),

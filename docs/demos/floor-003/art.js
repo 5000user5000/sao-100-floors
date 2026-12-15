@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'; // r180+：RGBELoader 已更名
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -21,8 +21,12 @@ export const uWind = { value: new THREE.Vector2(0, 0.6) }; // 全域風場 uGlob
 
 // ------------------------------------------------------------------ height fog (ShaderChunk patch)
 let fogPatched = false;
+// F003 recipe — 劍氣撥霧：xz 圓心、半徑、強度 (w)。由 game.js 在揮劍/撥霧時寫入，20 s 後回聚。
+export const fogHole = { value: new THREE.Vector4(0, 0, 0, 0) };
 export function installHeightFog() {
   if (fogPatched) return; fogPatched = true;
+  // 每個材質（含未打補丁者）都拿到同一個 fogHole uniform；未提供者預設為 0 = 無洞。
+  THREE.Material.prototype.onBeforeCompile = function (sh) { sh.uniforms.fogHole = fogHole; };
   const C = THREE.ShaderChunk;
   C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n varying vec3 vFogWorld;');
   C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', `vFogDepth = - mvPosition.z;
@@ -33,6 +37,7 @@ export function installHeightFog() {
     vFogWorld = ( modelMatrix * fogWP ).xyz;`);
   C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', `varying float vFogDepth;
   varying vec3 vFogWorld;
+  uniform vec4 fogHole;
   float fogHash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
   float fogNoise( vec3 x ) { vec3 i = floor( x ); vec3 f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
     return mix( mix( mix( fogHash( i ), fogHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( fogHash( i + vec3( 0, 1, 0 ) ), fogHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
@@ -40,9 +45,23 @@ export function installHeightFog() {
   C.fog_fragment = `#ifdef USE_FOG
     #ifdef FOG_EXP2
       float fogH = max( vFogWorld.y, 0.0 );
-      float fogBank = 0.8 + 0.36 * fogNoise( vFogWorld * vec3( 0.035, 0.12, 0.035 ) );
+      // FBM 霧堤（兩階）
+      vec3 fogQ = vFogWorld * vec3( 0.035, 0.12, 0.035 );
+      float fogBank = 0.74 + 0.48 * ( 0.62 * fogNoise( fogQ ) + 0.38 * fogNoise( fogQ * 2.3 + 7.1 ) );
       float fogLayer = mix( 0.38, 0.82, exp( - fogH * 0.09 ) ) * fogBank;
-      float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth * fogLayer );
+      // 劍氣撥霧：扣掉視線穿過撥開圓柱的那一段（邊緣以 FBM 撕碎）
+      float fogD = vFogDepth;
+      if ( fogHole.w > 0.001 ) {
+        vec2 fro = cameraPosition.xz, frd = vFogWorld.xz - fro; float fL = length( frd );
+        if ( fL > 0.01 ) {
+          frd /= fL; vec2 foc = fro - fogHole.xy;
+          float fr = fogHole.z * ( 0.78 + 0.44 * fogNoise( vec3( vFogWorld.xz * 0.21, fogH * 0.3 ) ) );
+          float fb = dot( foc, frd ), fh = fb * fb - ( dot( foc, foc ) - fr * fr );
+          if ( fh > 0.0 ) { fh = sqrt( fh ); float t0 = max( - fb - fh, 0.0 ), t1 = min( - fb + fh, fL );
+            fogD *= 1.0 - fogHole.w * clamp( ( t1 - t0 ) / fL, 0.0, 1.0 ); }
+        }
+      }
+      float fogFactor = 1.0 - exp( - fogDensity * fogDensity * fogD * fogD * fogLayer );
     #else
       float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
     #endif
@@ -58,7 +77,7 @@ const NOISE_GLSL = `
                 mix( mix( mHash( i + vec3( 0, 0, 1 ) ), mHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( mHash( i + vec3( 0, 1, 1 ) ), mHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
   float mFbm( vec3 p ) { return 0.55 * mNoise( p ) + 0.3 * mNoise( p * 2.1 ) + 0.15 * mNoise( p * 4.3 ); }`;
 export function patchMat(mat, key, patches) {
-  mat.onBeforeCompile = (sh) => { for (const p of patches) p(sh, mat); };
+  mat.onBeforeCompile = (sh) => { sh.uniforms.fogHole = fogHole; for (const p of patches) p(sh, mat); };
   mat.customProgramCacheKey = () => key;
   return mat;
 }
@@ -114,9 +133,24 @@ const PATCH = {
 };
 export function charUniforms() { return { uRim: { value: new THREE.Color(0, 0, 0) }, uTint: { value: new THREE.Color(0, 0, 0) }, uFlash: { value: 0 } }; }
 export const mossify = (mat, opts = {}) => patchMat(mat, 'moss_' + (opts.key || 'm'), [PATCH.moss(opts)]);
+// F003 recipe — 柔邊光柱：依視角（掠射邊緣淡出）與離鏡頭距離淡出，避免光柱出現硬邊與穿臉
+const softShaft = (sh) => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSN; varying vec3 vSV;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+      vSN = normalize( normalMatrix * normal );
+      vSV = - mvPosition.xyz;`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSN; varying vec3 vSV;')
+    .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+      float sEdge = abs( dot( normalize( vSN ), normalize( vSV ) ) );
+      diffuseColor.a *= smoothstep( 0.05, 0.6, sEdge ) * smoothstep( 2.0, 9.0, length( vSV ) );`);
+};
 const windify = (mat, opts = {}) => patchMat(mat, 'wind_' + (opts.key || 'w'), [PATCH.wind(opts)]);
 
 // ------------------------------------------------------------------ canvas textures
+function grassCanvas() { return canvas(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); let gs = 303; const r = () => ((gs = (gs * 16807) % 2147483647) - 1) / 2147483646;
+  for (let i = 0; i < 26; i++) { const x0 = 6 + r() * (w - 12), lean = (r() - 0.5) * 34, tall = h * (0.45 + r() * 0.55), wd = 2.5 + r() * 3.5, c = 70 + r() * 60;
+    const gr = g.createLinearGradient(0, h, 0, h - tall); gr.addColorStop(0, `rgb(${c * 0.45 | 0},${c * 0.62 | 0},${c * 0.3 | 0})`); gr.addColorStop(1, `rgb(${c * 1.05 | 0},${c * 1.25 | 0},${c * 0.7 | 0})`);
+    g.fillStyle = gr; g.beginPath(); g.moveTo(x0 - wd, h); g.quadraticCurveTo(x0 + lean * 0.3, h - tall * 0.6, x0 + lean, h - tall); g.quadraticCurveTo(x0 + lean * 0.3 + wd * 0.4, h - tall * 0.6, x0 + wd, h); g.fill(); } }); }
 function canvas(w, h, paint) { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d', { willReadFrequently: true }), w, h); return c; }
 export function tex(c, rep = [1, 1], srgb = true) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 export const makeCanvas = canvas;
@@ -227,7 +261,7 @@ function prep(g, color = 0xffffff, m = null) {
   for (const k of Object.keys(x.morphAttributes)) delete x.morphAttributes[k];
   return x;
 }
-class Batch { constructor() { this.list = []; } add(g, color, m) { this.list.push(prep(g, color, m)); return this; } build(mat, { cast = true, receive = true } = {}) { if (!this.list.length) return null; const mesh = new THREE.Mesh(mergeGeometries(this.list, false), mat); mesh.castShadow = cast; mesh.receiveShadow = receive; return mesh; } }
+class Batch { constructor() { this.list = []; } add(g, color, m) { this.list.push(prep(g, color, m)); return this; } build(mat, { cast = true, receive = true } = {}) { if (!this.list.length) return null; const mesh = new THREE.Mesh(mergeGeometries(this.list, false), mat); mesh.castShadow = cast; mesh.receiveShadow = receive; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); return mesh; } }
 function rootBundle(a, b, { count = 5, spread = 0.35, thick = 0.16, twist = 1.4, sd = 0, seg = 14, taper = 0.75 } = {}) {
   const axis = b.clone().sub(a), L = axis.length(); axis.normalize();
   const side = Math.abs(axis.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0);
@@ -274,7 +308,7 @@ function bufferFrom(url) {
 }
 export function loadHdrEnvironment(renderer, scene, url, intensity = 0.55) {
   return bufferFrom(url).then((buf) => {
-    const d = new RGBELoader().parse(buf);
+    const d = new HDRLoader().parse(buf);
     const hdr = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat, d.type);
     Object.assign(hdr, { colorSpace: THREE.LinearSRGBColorSpace, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, flipY: true, mapping: THREE.EquirectangularReflectionMapping }); hdr.needsUpdate = true;
     const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(hdr).texture; scene.environmentIntensity = intensity; hdr.dispose(); pm.dispose(); return true;
@@ -295,7 +329,7 @@ function loadSwordGlb(url, len = 1.05) {
 }
 // procedural blades (fallback and the curved sabre): grip at origin, blade along +y
 function proceduralWeapon(kind, len = 1.05) {
-  const b = new Batch(), steel = kind === 'rapier' ? 0xedf2f7 : 0xdbe4ef, trim = kind === 'curved' ? 0xc9a24e : kind === 'rapier' ? 0xc8ccd4 : 0x9a8a6a, L = len - 0.12;
+  const b = new Batch(), steel = kind === 'rapier' ? 0xe2e5df : 0xd6dbdf, trim = kind === 'curved' ? 0xc9a24e : kind === 'rapier' ? 0xc8ccd4 : 0x9a8a6a, L = len - 0.12;
   const blade = new THREE.Shape();
   if (kind === 'curved') { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push([0.11 * t * t, t * L]); }
     blade.moveTo(-0.03, 0); for (const [x, y] of pts) blade.lineTo(x - 0.03 + (y > L * 0.92 ? (y - L * 0.92) * 0.6 : 0), y); for (let i = 12; i >= 0; i--) { const [x, y] = pts[i]; blade.lineTo(x + 0.035 - (i === 12 ? 0.03 : 0), y); } blade.closePath(); }
@@ -320,7 +354,7 @@ class Culled {
   constructor(parent, geo, mat, mats, { cast = false, receive = true } = {}) {
     this.mats = mats; this.xz = new Float32Array(mats.length * 2); mats.forEach((m, i) => { this.xz[i * 2] = m.elements[12]; this.xz[i * 2 + 1] = m.elements[14]; });
     this.mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, mats.length)); this.mesh.count = 0; this.mesh.castShadow = cast; this.mesh.receiveShadow = receive;
-    this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); parent.add(this.mesh);
+    this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); this.mesh.matrixAutoUpdate = false; parent.add(this.mesh);
   }
   update(cx, cz, r0, r1) {
     let n = 0; const a0 = r0 * r0, a1 = r1 * r1, xz = this.xz;
@@ -341,13 +375,14 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
     leaf: windify(new THREE.MeshStandardMaterial({ map: tex(leafCanvas()), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, color: 0xc4d1b0 }), { strength: 0.05, key: 'leaf' }),
     strand: windify(new THREE.MeshStandardMaterial({ map: tex(strandCanvas()), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1 }), { strength: -0.12, key: 'strand' }),
     fern: windify(new THREE.MeshStandardMaterial({ map: tex(fernCanvas()), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }), { strength: 0.16, key: 'fern' }),
+    grass: patchMat(new THREE.MeshStandardMaterial({ map: tex(grassCanvas()), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.95, color: 0xc2cca4 }), 'grass', [PATCH.wind({ strength: 0.32 }), (sh) => { sh.fragmentShader = sh.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'); }]), // 草葉兩面同光（法線朝上）
     ground: new THREE.MeshStandardMaterial({ map: tex(groundCanvas(), [170, 140]), roughness: 0.97 }),
     dirt: new THREE.MeshStandardMaterial({ map: tex(dirtCanvas(), [1, 1]), transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }),
     wood: new THREE.MeshStandardMaterial({ ...pbr('oak_wood', [1, 1]), vertexColors: true, roughness: 0.82 }),
     stone: mossify(new THREE.MeshStandardMaterial({ ...pbr('castle_stone', [1, 1]), vertexColors: true, roughness: 0.9 }), { amount: 0.8, low: 0.8, key: 'stone' }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     bronze: new THREE.MeshStandardMaterial({ map: tex(patinaCanvas()), vertexColors: true, metalness: 0.85, roughness: 0.38 }),
-    shaft: new THREE.MeshBasicMaterial({ color: 0xfff2d2, alphaMap: shaftTex(), transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+    shaft: patchMat(new THREE.MeshBasicMaterial({ color: 0xfff2d2, alphaMap: shaftTex(), transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 'shaftSoft', [softShaft]),
     rock: mossify(new THREE.MeshStandardMaterial({ ...pbr('castle_stone', [0.6, 0.6]), color: 0xb8b4a8, roughness: 0.95 }), { amount: 1.1, low: 0.3, key: 'rock' }),
     tent: new THREE.MeshStandardMaterial({ color: 0x3b3350, roughness: 0.9, side: THREE.DoubleSide }),
   };
@@ -437,6 +472,9 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
   }
   for (const b of baobabs) leafMats.push(...b.leafMats);
   const leafGeo = merge([0, 1, 2].map(k => { const p = new THREE.PlaneGeometry(2, 2); p.rotateY(k * Math.PI / 3); p.rotateX((k - 1) * 0.35); return p; }));
+  { // F003 recipe — 球面樹冠法線：卡片法線改指向樹冠球心外側，光照像一團葉球而非一片片紙
+    const p = leafGeo.attributes.position, n = leafGeo.attributes.normal, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i) + 0.55, p.getZ(i)).normalize(); n.setXYZ(i, v.x, v.y, v.z); } n.needsUpdate = true; }
   // bell trees + brackets (插圖 02)
   const bellShape = [[0, 0.62], [0.08, 0.61], [0.15, 0.56], [0.19, 0.46], [0.21, 0.3], [0.25, 0.14], [0.34, 0.04], [0.37, 0]].map(([r, y]) => new THREE.Vector2(r, y));
   const bells = [70, 170, 270].map((z, i) => {
@@ -462,7 +500,13 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
     ring.rotation.x = -Math.PI / 2; ring.position.set(bx, 0.06, z); forest.add(ring);
     return { x: bx, z, bell: pivot, ring, hung: false, hold: 0, swing: 0 };
   });
-  // ground cover
+  // ground cover — F003 recipe：風吹草叢（instanced，沿小徑兩側，受 uWind 推動）
+  const grassMats = [];
+  for (let i = 0; i < (perf ? 1600 : 3600); i++) { const z = -16 + rnd() * 400, side = rnd() < 0.5 ? -1 : 1, x = pathX(z) + side * (2.2 + Math.pow(rnd(), 1.3) * 16), s = 0.55 + rnd() * 0.6;
+    if (Math.hypot(x - CLEARING.x, z - CLEARING.z) < 6) continue; grassMats.push(new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(up, rnd() * 6.28), V(s, s * (0.8 + rnd() * 0.6), s))); }
+  const blade = new THREE.PlaneGeometry(0.9, 0.75, 1, 3); blade.translate(0, 0.375, 0); { const p = blade.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, y * y * 0.25); } }
+  const grassGeo = merge([0, 1, 2].map(k => { const b = blade.clone(); b.rotateY(k * Math.PI / 3); return b; }));
+  { const p = grassGeo.attributes.position, n = grassGeo.attributes.normal; for (let i = 0; i < p.count; i++) n.setXYZ(i, 0, 1, 0); n.needsUpdate = true; }
   for (let i = 0; i < (perf ? 1100 : 2200); i++) { const z = -20 + rnd() * 410, x = pathX(z) + (rnd() < 0.5 ? -1 : 1) * (3.6 + Math.pow(rnd(), 1.6) * 30), s = 0.38 + rnd() * 0.5; fernMats.push(new THREE.Matrix4().compose(V(x, 0, z), new THREE.Quaternion().setFromAxisAngle(up, rnd() * 6.28), V(s, s, s))); }
   const frond = new THREE.PlaneGeometry(0.42, 1.25, 1, 3); frond.translate(0, 0.62, 0); { const p = frond.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, y * y * 0.35); } }
   const fernGeo = merge([0, 1, 2, 3, 4, 5].map(k => { const f = frond.clone(); f.rotateX(-0.55); f.rotateY((k / 6) * 6.283); return f; }));
@@ -485,6 +529,7 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
     leafFar: new Culled(forest, leafGeo, M.leaf, leafMats, { cast: false }),
     strand: new Culled(forest, strandGeo, M.strand, strandMats),
     fern: new Culled(forest, fernGeo, M.fern, fernMats),
+    grass: new Culled(forest, grassGeo, M.grass, grassMats),
     rock: new Culled(forest, rockGeo, M.rock, rockMats, { cast: true }),
   };
   let lastCull = { x: 1e9, z: 1e9, r: 0, t: 0 };
@@ -494,7 +539,7 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
     const NEAR = Math.min(R, perf ? 40 : 55);
     C.near.forEach(c => c.update(px, pz, 0, NEAR)); C.far.update(px, pz, NEAR, R);
     C.leafNear.update(px, pz, 0, NEAR); C.leafFar.update(px, pz, NEAR, R);
-    C.strand.update(px, pz, 0, Math.min(R, 45)); C.fern.update(px, pz, 0, Math.min(R, perf ? 32 : 48)); C.rock.update(px, pz, 0, Math.min(R, 90));
+    C.strand.update(px, pz, 0, Math.min(R, 45)); C.fern.update(px, pz, 0, Math.min(R, perf ? 32 : 48)); C.grass.update(px, pz, 0, Math.min(R, perf ? 22 : 34)); C.rock.update(px, pz, 0, Math.min(R, 90));
   }
   // particles: fireflies, ground mist, falling leaves, drizzle (weather_cycle), birds over Zumfut
   const dot = softDotTex();
@@ -513,7 +558,7 @@ export function buildForest({ forest, pbr, pathX, CLEARING, addCollider, tier = 
   rnGeo.setAttribute('position', new THREE.BufferAttribute(rnPos, 3));
   const rain = new THREE.Points(rnGeo, new THREE.PointsMaterial({ color: 0xc8d6dc, size: 0.06, transparent: true, opacity: 0.6, depthWrite: false })); rain.visible = false; forest.add(rain);
   const birdGeo = new THREE.BufferGeometry(); birdGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.25, -0.6, 0.1, -0.1, 0, 0, -0.1, 0, 0, 0.25, 0.6, 0.1, -0.1, 0, 0, -0.1], 3)); birdGeo.computeVertexNormals();
-  const birds = new THREE.InstancedMesh(birdGeo, new THREE.MeshBasicMaterial({ color: 0x2a2a28, side: THREE.DoubleSide }), 14); birds.frustumCulled = false; forest.add(birds);
+  const birds = new THREE.InstancedMesh(birdGeo, new THREE.MeshBasicMaterial({ color: 0x2a2a28, side: THREE.DoubleSide }), 14); birds.frustumCulled = false; birds.matrixAutoUpdate = false; forest.add(birds);
   // spirit tree portal (stage 2 → 3)
   const spirit = new THREE.Group(); spirit.position.set(CLEARING.x - 4, 0, CLEARING.z + 17);
   const sv = forestTreeVariant(77, 24);
@@ -597,9 +642,73 @@ function swordMesh(steel, trim) {
   b.add(new THREE.SphereGeometry(0.03, 8, 6), trim, new THREE.Matrix4().makeTranslation(0, -0.11, 0));
   const m = b.build(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.95, roughness: 0.22 })); return m;
 }
+// ---- 原創劍士精緻化：雕塑頭模（7.5 頭身）＋程序化臉部貼圖＋分層髮束
+const HEAD = { RX: 0.08, RY: 0.107, RZ: 0.089 };
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const gauss = (a, b, sa, sb) => Math.exp(-(a * a) / (sa * sa) - (b * b) / (sb * sb));
+function headGeo(inflate = 0) {
+  const g = new THREE.SphereGeometry(1, 36, 26), p = g.attributes.position;
+  const RX = HEAD.RX + inflate, RY = HEAD.RY + inflate * 1.1, RZ = HEAD.RZ + inflate;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const lon = Math.atan2(x, z), jaw = sstep(-0.05, -0.95, y);
+    let w = 1 - 0.27 * Math.pow(jaw, 1.2) + 0.03 * gauss(y + 0.1, 0, 0.22, 1) - 0.05 * sstep(0.45, 1, y) * Math.abs(Math.sin(lon)); x *= w;
+    if (z > 0 && !inflate) {
+      z = Math.pow(z, 0.86); z -= jaw * jaw * 0.12 * z;
+      z += 0.028 * gauss(lon, y - 0.16, 0.6, 0.14) - 0.02 * gauss(Math.abs(lon) - 0.4, y - 0.02, 0.2, 0.14) + 0.022 * gauss(Math.abs(lon) - 0.68, y + 0.24, 0.3, 0.22)
+        + 0.095 * gauss(lon, y + 0.3, 0.13, 0.14) + 0.04 * gauss(lon, y + 0.1, 0.1, 0.3) + 0.03 * gauss(lon, y + 0.58, 0.22, 0.1) + 0.03 * gauss(lon, y + 0.88, 0.3, 0.14);
+    } else if (z > 0) { z = Math.pow(z, 0.9); z -= jaw * jaw * 0.12 * z; } else z *= 1.05;
+    if (y < -0.93) y = -0.93 + (y + 0.93) * 0.72;
+    p.setXYZ(i, x * RX, y * RY, z * RZ);
+  }
+  g.computeVertexNormals(); return g;
+}
+// 頭皮殼：沿真實髮際線切開（額頭留白、鬢角下探、後腦覆蓋到頸）
+function scalpGeo() {
+  const g = headGeo(0.008), p = g.attributes.position, idx = g.index.array, keep = [];
+  for (let i = 0; i < idx.length; i += 3) {
+    let x = 0, y = 0, z = 0; for (let j = 0; j < 3; j++) { x += p.getX(idx[i + j]) / 3; y += p.getY(idx[i + j]) / 3; z += p.getZ(idx[i + j]) / 3; }
+    const lon = Math.atan2(x, z), c = Math.cos(lon); let thr = c > 0 ? 0.004 + 0.06 * Math.pow(c, 1.4) : 0.004 - 0.085 * (-c);
+    if (Math.abs(Math.abs(lon) - 1.25) < 0.22) thr -= 0.03;
+    if (y > thr) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+  }
+  g.setIndex(keep); return g;
+}
+const headSurf = (lon, y, lift = 0.01) => { const t = Math.max(-1, Math.min(1, y / HEAD.RY)), r = Math.sqrt(1 - t * t); return V(Math.sin(lon) * r * (HEAD.RX + lift), y, Math.cos(lon) * r * (HEAD.RZ + lift)); };
+function faceTexture(skinHex, hairHex, irisHex = 0x4a6b55) {
+  const W = 512, H = 256, cx = W * 0.25, hex = (n) => '#' + new THREE.Color(n).getHexString();
+  const U = (lon) => cx + lon / (Math.PI * 2) * W, Vv = (y) => H * Math.acos(Math.max(-1, Math.min(1, y))) / Math.PI; // canvas 頂端 = 頭頂（flipY）
+  const blob = (g, x, y, rx, ry, col, a) => { g.save(); g.translate(x, y); g.scale(1, ry / rx); const gr = g.createRadialGradient(0, 0, 0, 0, 0, rx); const c = new THREE.Color(col); gr.addColorStop(0, `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},${a})`); gr.addColorStop(1, `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},0)`); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore(); };
+  const c = canvas(W, H, (g) => {
+    const gr = g.createLinearGradient(0, 0, 0, H); const sk = new THREE.Color(skinHex);
+    gr.addColorStop(0, hex(sk.clone().lerp(new THREE.Color(1, 1, 1), 0.08))); gr.addColorStop(0.5, hex(sk)); gr.addColorStop(1, hex(sk.clone().lerp(new THREE.Color(0xb47a5c), 0.3))); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    blob(g, cx + W * 0.5, H * 0.55, 110, 120, 0x9a6a52, 0.22);                         // 後腦轉暗
+    blob(g, cx, Vv(0.55), 60, 26, 0xffffff, 0.16);                                      // 額頭高光
+    for (const sx of [-1, 1]) {
+      blob(g, U(sx * 0.62), Vv(-0.28), 26, 16, 0xd77a6a, 0.22);                          // 腮紅
+      blob(g, U(sx * 0.4), Vv(0.05), 20, 9, 0x8a5a48, 0.25);                             // 眼窩
+      // 眉毛
+      g.strokeStyle = hex(new THREE.Color(hairHex).multiplyScalar(0.8)); g.lineCap = 'round'; g.lineWidth = 3.4;
+      g.beginPath(); g.moveTo(U(sx * 0.2), Vv(0.24)); g.quadraticCurveTo(U(sx * 0.42), Vv(0.31), U(sx * 0.62), Vv(0.22)); g.stroke();
+      // 眼睛：眼白、虹膜、瞳孔、高光、上睫線
+      const ex = U(sx * 0.4), ey = Vv(0.04);
+      g.fillStyle = '#f2ece4'; g.beginPath(); g.ellipse(ex, ey, 9.5, 4.6, 0, 0, 7); g.fill();
+      g.fillStyle = hex(irisHex); g.beginPath(); g.arc(ex + sx * 0.6, ey + 0.3, 4.2, 0, 7); g.fill();
+      g.fillStyle = '#141414'; g.beginPath(); g.arc(ex + sx * 0.6, ey + 0.3, 1.9, 0, 7); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ex + sx * 0.6 - 1.3, ey - 1.1, 1.1, 0, 7); g.fill();
+      g.strokeStyle = '#2a1a14'; g.lineWidth = 2.2; g.beginPath(); g.ellipse(ex, ey + 0.6, 10, 5.4, 0, Math.PI * 1.08, Math.PI * 1.92); g.stroke();
+    }
+    blob(g, cx, Vv(-0.33), 9, 5, 0x7a4a3a, 0.35);                                        // 鼻下陰影
+    g.strokeStyle = 'rgba(150,80,70,.85)'; g.lineWidth = 2.2; g.lineCap = 'round';                // 嘴
+    g.beginPath(); g.moveTo(cx - 10, Vv(-0.56)); g.quadraticCurveTo(cx, Vv(-0.6), cx + 10, Vv(-0.56)); g.stroke();
+    blob(g, cx, Vv(-0.62), 10, 4, 0xc07a6a, 0.35);
+    blob(g, cx, Vv(-0.9), 30, 8, 0x9a6a52, 0.3);                                         // 下巴陰影
+  });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 export function makeHumanoid(preset = 'swordsman', { swordUrl = null } = {}) {
   const S = STYLES[preset] || STYLES.swordsman, bones = [], parts = [];
-  const root = bone('root', null, 0, 0, 0, bones), hips = bone('hips', root, 0, 0.95, 0, bones), torso = bone('torso', hips, 0, 0, 0, bones), head = bone('head', torso, 0, 0.79, 0, bones);
+  const fine = !S.helm; // 原創劍士：7.5 頭身雕塑頭模；騎士維持頭盔
+  const root = bone('root', null, 0, 0, 0, bones), hips = bone('hips', root, 0, 0.95, 0, bones), torso = bone('torso', hips, 0, 0, 0, bones), head = bone('head', torso, 0, fine ? 0.713 : 0.79, 0, bones);
   const arms = [], elbows = [], legs = [], knees = [], panels = [];
   for (const sx of [-1, 1]) { const sh = bone('sh', torso, sx * 0.235, 0.5, 0, bones); arms.push(sh); elbows.push(bone('el', sh, 0, -0.3, 0, bones)); const hp = bone('hip', hips, sx * 0.095, 0, 0, bones); legs.push(hp); knees.push(bone('kn', hp, 0, -0.43, 0, bones)); }
   for (let k = 0; k < 4; k++) { const p = bone('panel', hips, 0, 0.05, 0, bones); p.rotation.order = 'YXZ'; p.rotation.y = k * Math.PI / 2 + Math.PI / 4; panels.push(p); }
@@ -615,20 +724,29 @@ export function makeHumanoid(preset = 'swordsman', { swordUrl = null } = {}) {
   P(new THREE.BoxGeometry(0.06, 0.05, 0.02), torso, S.steel, steelP, T(0, 0.06, 0.135));
   for (const sx of [-1, 1]) P(new THREE.BoxGeometry(0.07, 0.09, 0.05), torso, S.leather, leatherP, T(sx * 0.13, 0, 0.08).multiply(new THREE.Matrix4().makeRotationY(sx * 0.6)));
   for (let k = 0; k < 4; k++) { const g = new THREE.CylinderGeometry(0.19, 0.29, S.skirt, 7, 2, true, -Math.PI / 4 + 0.03, Math.PI / 2 - 0.06); g.scale(1, 1, 0.85); const gb = g.clone(); gb.scale(0.97, 1, 0.97); const ia = gb.index.array; for (let i = 0; i < ia.length; i += 3) { const t = ia[i + 1]; ia[i + 1] = ia[i + 2]; ia[i + 2] = t; } gb.computeVertexNormals(); const c = k % 2 ? S.coat2 : S.coat; P(g, panels[k], c, rough, T(0, -S.skirt / 2, 0)); P(gb, panels[k], c, rough, T(0, -S.skirt / 2, 0)); }
-  P(new THREE.CylinderGeometry(0.055, 0.065, 0.1, 8), torso, S.skin, skinP, T(0, 0.66, 0));
-  const skull = new THREE.SphereGeometry(0.11, 18, 14); skull.scale(0.92, 1.12, 1); P(skull, head, S.skin, skinP);
+  P(new THREE.CylinderGeometry(0.048, 0.06, fine ? 0.12 : 0.1, 10), torso, S.skin, skinP, T(0, fine ? 0.63 : 0.66, 0));
+  if (fine) { const sk = headGeo(-0.003); P(sk, head, S.skin, skinP); } else { const skull = new THREE.SphereGeometry(0.11, 18, 14); skull.scale(0.92, 1.12, 1); P(skull, head, S.skin, skinP); }
   if (S.helm) {
     const hg = new THREE.SphereGeometry(0.128, 18, 12, 0, 6.283, 0, 2.0); hg.scale(0.95, 1.12, 1.05); P(hg, head, S.helm, steelP, T(0, 0.01, 0));
-    P(new THREE.BoxGeometry(0.16, 0.018, 0.02), head, 0x0b0b10, [0.5, 0.2], T(0, 0.02, 0.125));
+    P(new THREE.BoxGeometry(0.16, 0.018, 0.02), head, 0x17181d, [0.5, 0.2], T(0, 0.02, 0.125));
     P(new THREE.BoxGeometry(0.02, 0.07, 0.24), head, S.helm, steelP, T(0, 0.13, -0.01));
     P(new THREE.ConeGeometry(0.04, 0.34, 7), head, S.plume, [1, 0], T(0, 0.2, -0.14).multiply(new THREE.Matrix4().makeRotationX(-1.9)));
   } else {
-    const cap = new THREE.SphereGeometry(0.118, 16, 10, 0, 6.283, 0, 1.75); cap.scale(0.98, 1.1, 1.06); P(cap, head, S.hair, [0.75, 0], T(0, 0.025, -0.01).multiply(new THREE.Matrix4().makeRotationX(-0.32)));
-    for (let k = 0; k < 13; k++) { const a = -1.8 + k * 0.3; P(new THREE.ConeGeometry(0.036, 0.14, 5), head, S.hair, [0.75, 0], T(Math.sin(a) * 0.1, 0.06 - Math.abs(a) * 0.02, Math.cos(a) * 0.09).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(1.9, 0, -a * 0.6)))); }
-    for (const sx of [-1, 1]) P(new THREE.SphereGeometry(0.012, 6, 4), head, 0x2a3a44, [0.3, 0], T(sx * 0.037, 0, 0.1));
+    // 分層髮型：頭皮殼 → 頭頂旋向後掃 → 側分瀏海 → 鬢角 → 後頸髮尾（各束為漸細管，深淺兩色交錯）
+    const hairA = S.hair, hairB = new THREE.Color(S.hair).multiplyScalar(1.28).getHex(), HP = [0.72, 0];
+    P(scalpGeo(), head, hairA, HP);
+    const lock = (A, B, r0, col, bend = V(0, 0, 0)) => { const M = A.clone().lerp(B, 0.5).add(bend); P(organicTube([A, M, B], (t) => r0 * (1 - t * 0.85), { radial: 6, seg: 7, bump: 0 }), head, col, HP); };
+    for (let k = 0; k < 9; k++) { const lon = -2.6 + k * 0.65 + 0.1; lock(headSurf(lon * 0.15, HEAD.RY * 0.97, -0.002), headSurf(lon, HEAD.RY * 0.05, 0.014), 0.024, k % 2 ? hairA : hairB, V(0, 0.008, 0)); }
+    const fr = [[-0.75, 0.62, -0.05], [-0.45, 0.5, 0.02], [-0.15, 0.4, 0.12], [0.12, 0.38, 0.2], [0.38, 0.44, 0.32], [0.62, 0.52, 0.45], [0.85, 0.62, 0.55]];
+    fr.forEach(([lon, yEnd, drift], k) => lock(headSurf(lon * 0.4 - 0.25, HEAD.RY * 0.92, 0.006), headSurf(lon + drift, HEAD.RY * yEnd * 0.9, 0.012), 0.024, k % 2 ? hairB : hairA, V(0, 0.012, 0.018)));
+    for (const sx of [-1, 1]) { lock(headSurf(sx * 1.1, HEAD.RY * 0.6, 0.006), headSurf(sx * 1.28, -HEAD.RY * 0.32, 0.01), 0.022, hairA); lock(headSurf(sx * 1.55, HEAD.RY * 0.7, 0.006), headSurf(sx * 1.7, -HEAD.RY * 0.2, 0.012), 0.024, hairB); }
+    for (let k = 0; k < 6; k++) { const lon = Math.PI + (k - 2.5) * 0.32; lock(headSurf(lon, HEAD.RY * 0.55, 0.006), headSurf(lon * 1.0, -HEAD.RY * 0.85, 0.02), 0.028, k % 2 ? hairA : hairB, V(0, 0, -0.012)); }
+    // 耳朵
+    for (const sx of [-1, 1]) { const ear = new THREE.SphereGeometry(0.022, 8, 6); ear.scale(0.45, 1, 0.75); P(ear, head, S.skin, skinP, T(sx * HEAD.RX * 0.96, -0.005, -0.004)); }
   }
-  const mantle = new THREE.SphereGeometry(0.25, 14, 6, 0, 6.283, 0, 1.15); mantle.scale(1, 0.7, 0.85); P(mantle, torso, S.cloak, [0.95, 0], T(0, 0.5, 0));
-  if (S.hood) P(new THREE.TorusGeometry(0.12, 0.06, 6, 12, Math.PI * 1.3), torso, S.cloak, [0.95, 0], T(0, 0.64, -0.08).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.5, 0, Math.PI * 0.85 + 0.6))));
+  const mantle = fine ? new THREE.SphereGeometry(0.25, 18, 6, 0, 6.283, 0.5, 0.68) : new THREE.SphereGeometry(0.25, 14, 6, 0, 6.283, 0, 1.15); mantle.scale(1, 0.7, 0.85); P(mantle, torso, S.cloak, [0.95, 0], T(0, fine ? 0.46 : 0.5, 0));
+  if (fine) { const mi = mantle.clone(); mi.scale(0.97, 1, 0.97); const ia = mi.index.array; for (let i = 0; i < ia.length; i += 3) { const t = ia[i + 1]; ia[i + 1] = ia[i + 2]; ia[i + 2] = t; } mi.computeVertexNormals(); P(mi, torso, new THREE.Color(S.cloak).multiplyScalar(0.8), [0.95, 0], T(0, 0.46, 0)); }
+  if (S.hood) P(new THREE.TorusGeometry(0.12, 0.06, 6, 12, Math.PI * 1.3), torso, S.cloak, [0.95, 0], T(0, fine ? 0.6 : 0.64, fine ? -0.11 : -0.08).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.5, 0, Math.PI * 0.85 + 0.6))));
   // cape: two-sided plane weighted along three chained bones
   const capeGeo = new THREE.PlaneGeometry(0.5, L, 3, 9); capeGeo.translate(0, -L / 2, 0); const capeBack = capeGeo.clone(); capeBack.rotateY(Math.PI); capeBack.translate(0, 0, -0.004);
   const capeW = (lp) => { const s = Math.min(2.999, Math.max(0, -lp.y / (L / 3))), i = Math.floor(s), f = s - i, bs = [cape0, cape1, cape2]; return i < 2 ? [[bs[i], 1 - f], [bs[i + 1], f]] : [[cape2, 1]]; };
@@ -646,10 +764,28 @@ export function makeHumanoid(preset = 'swordsman', { swordUrl = null } = {}) {
     if (S.helm) P(new THREE.CylinderGeometry(0.066, 0.06, 0.22, 8), knees[i], S.steel, steelP, T(0, -0.18, 0));
   }
   P(new THREE.BoxGeometry(0.07, 0.85, 0.03), torso, S.leather, leatherP, T(0.08, 0.3, -0.19).multiply(new THREE.Matrix4().makeRotationZ(0.55)));
+  if (fine) { // 分層服裝：立領、前襟翻領、斜背帶（劍帶）與扣環、袖口、靴口、護膝、下擺內襯
+    const collar = new THREE.CylinderGeometry(0.075, 0.1, 0.075, 14, 1, true, Math.PI * 0.62, Math.PI * 1.76); P(collar, torso, S.coat2, rough, T(0, 0.6, -0.006));
+    const collarIn = collar.clone(); collarIn.scale(0.96, 1, 0.96); { const ia = collarIn.index.array; for (let i = 0; i < ia.length; i += 3) { const t = ia[i + 1]; ia[i + 1] = ia[i + 2]; ia[i + 2] = t; } } collarIn.computeVertexNormals(); P(collarIn, torso, S.coat2, rough, T(0, 0.6, -0.006));
+    P(new THREE.BoxGeometry(0.045, 0.62, 0.018), torso, S.leather, leatherP, T(-0.02, 0.32, 0.158).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.08, 0, -0.62))));
+    P(new THREE.TorusGeometry(0.022, 0.007, 5, 10), torso, S.steel, steelP, T(-0.04, 0.34, 0.172));
+    for (let k = 0; k < 3; k++) P(new THREE.SphereGeometry(0.009, 6, 4), torso, S.steel, steelP, T(0.075, 0.2 + k * 0.08, 0.15));
+    const hem = new THREE.CylinderGeometry(0.235, 0.31, 0.06, 18, 1, true); P(hem, hips, S.leather, leatherP, T(0, -S.skirt + 0.06, 0).multiply(new THREE.Matrix4().makeScale(1, 1, 0.85)));
+    for (const [i, sx] of [-1, 1].entries()) {
+      P(new THREE.TorusGeometry(0.055, 0.012, 5, 12), elbows[i], S.coat2, rough, T(0, -0.225, 0).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)));
+      P(new THREE.TorusGeometry(0.073, 0.014, 5, 12), knees[i], S.leather, leatherP, T(0, -0.17, 0).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)));
+      const kp = new THREE.SphereGeometry(0.055, 10, 6, 0, Math.PI * 2, 0, 1.3); kp.scale(1, 1.1, 0.7); P(kp, knees[i], S.leather, leatherP, T(0, -0.02, 0.05).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)));
+      P(new THREE.BoxGeometry(0.03, 0.05, 0.02), legs[i], S.steel, steelP, T(sx * 0.07, -0.05, 0.05));
+    }
+  }
   const mat = charMaterial();
   const body = skinnedFromParts(root, bones, parts, mat);
-  const g = new THREE.Group(); g.add(body); g.scale.setScalar(S.height / 1.74);
-  const sword = new THREE.Group(); const sw = swordMesh(S.helm ? S.steel : 0xd8dde6, S.helm ? S.steel : 0x9a8a6a); sword.add(sw);
+  if (fine) { // 臉部貼圖：獨立網格掛在 head 骨上，共用受擊閃白／邊緣光 uniforms
+    const fm = patchMat(new THREE.MeshStandardMaterial({ map: faceTexture(S.skin, S.hair), roughness: 0.62 }), 'charface', [PATCH.char(mat.userData.U)]);
+    const face = new THREE.Mesh(headGeo(0), fm); face.castShadow = true; face.receiveShadow = true; head.add(face);
+  }
+  const g = new THREE.Group(); g.add(body); g.scale.setScalar(S.height / (fine ? 1.79 : 1.74));
+  const sword = new THREE.Group(); const sw = swordMesh(S.helm ? S.steel : 0xd6dbdf, S.helm ? S.steel : 0x9a8a6a); sword.add(sw);
   sword.position.y = -0.3; sword.rotation.x = Math.PI / 2; elbows[1].add(sword);
   if (swordUrl && !S.helm) loadSwordGlb(swordUrl).then(obj => { if (!obj) return; sword.remove(sw); sword.add(obj); sword.userData.glb = true; }).catch(() => {});
   let tipLen = 1.0;
@@ -778,7 +914,7 @@ export function buildHall({ hall, pbr, arena, tier = 'high' }) {
     ST.add(new THREE.BoxGeometry(1.5, 7.4, 1.5).translate(0, 3.7, 0), 0xffffff, new THREE.Matrix4().compose(V(Math.cos(a) * rr, 0, Math.sin(a) * rr), q.setFromAxisAngle(up, -a), V(1, 1, 1)));
     const span = 2 * rr * Math.sin(Math.PI / bays) - 1.5, half = span / 2;
     ST.add(new THREE.TorusGeometry(1, 0.36, 6, 14, Math.PI), 0xffffff, new THREE.Matrix4().compose(V(Math.cos(a2) * rr, 7.4, Math.sin(a2) * rr), q.setFromAxisAngle(up, Math.PI / 2 - a2), V(half, half * 0.9, 1)));
-    ST.add(new THREE.PlaneGeometry(1, 7.2).translate(0, 3.6, 0), 0x0d0b09, new THREE.Matrix4().compose(V(Math.cos(a2) * (rr + 1.9), 0, Math.sin(a2) * (rr + 1.9)), q.setFromAxisAngle(up, -Math.PI / 2 - a2), V(span, 1, 1)));
+    ST.add(new THREE.PlaneGeometry(1, 7.2).translate(0, 3.6, 0), 0x17161a, new THREE.Matrix4().compose(V(Math.cos(a2) * (rr + 1.9), 0, Math.sin(a2) * (rr + 1.9)), q.setFromAxisAngle(up, -Math.PI / 2 - a2), V(span, 1, 1)));
     for (let k = 0; k < 7; k++) { const ab = a + ((k + 0.5) / 7) * (6.283 / bays); ST.add(new THREE.CylinderGeometry(0.1, 0.13, 1.1, 6), 0xffffff, TR(Math.cos(ab) * (rr - 0.2), 11.4, Math.sin(ab) * (rr - 0.2))); }
   }
   const ledge = new THREE.TorusGeometry(R + 0.1, 0.45, 6, 64); ledge.rotateX(Math.PI / 2); ledge.scale(1, 0.6, 1); ST.add(ledge, 0xffffff, TR(0, 10.6, 0));
@@ -803,7 +939,7 @@ export function buildHall({ hall, pbr, arena, tier = 'high' }) {
     torches.push({ light, phase: rnd() * 6 });
   }
   hall.add(ST.build(stoneM)); hall.add(IR.build(ironM));
-  const flames = new THREE.InstancedMesh(new THREE.ConeGeometry(0.2, 0.62, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 1.7, 0.5), toneMapped: false }), flamePos.length); hall.add(flames);
+  const flames = new THREE.InstancedMesh(new THREE.ConeGeometry(0.2, 0.62, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 1.7, 0.5), toneMapped: false }), flamePos.length); flames.matrixAutoUpdate = false; flames.computeBoundingSphere(); hall.add(flames);
   const crack = new THREE.SpotLight(0xe8e2d4, 70, 40, 0.34, 0.75, 1.6); crack.position.set(4, 21.5, 2); crack.target.position.set(0, 0, 0);
   crack.castShadow = true; crack.shadow.mapSize.set(perf ? 512 : 1024, perf ? 512 : 1024); hall.add(crack, crack.target);
   const poisonLight = new THREE.PointLight(0x7dff5a, 0, 30, 2); poisonLight.position.y = 2; hall.add(poisonLight);
