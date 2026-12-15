@@ -112,7 +112,7 @@
         "areas": {
           "type": "array",
           "maxItems": 8,
-          "description": "Painted in order on the plane y = heightM, floor map coordinates [x, z] (−z = north). Omit for one projection disk the size of the floor above; [] = open sky everywhere (Floor 100).",
+          "description": "Painted in order on the plane y = heightM, floor map coordinates [x, z] (−z = north). Omit for one projection disk the size of the floor above; [] = open sky everywhere (e.g. the suggested Floor 100 sample).",
           "items": {
             "type": "object",
             "additionalProperties": false,

@@ -595,14 +595,19 @@ export function floorRadiusM(floor) {
 }
 /**
  * Nominal vertical spacing used ONLY to place the shared cloud layers relative to a floor.
- * Floor-to-floor height belongs to the (separate) tower-structure proposal; follow it here.
+ * Provisional. A secondary source (pixiv 百科, probably citing light novel vol. 2 〈朝露的少女〉,
+ * not checked against the book) puts the canon outer pillars at about 100 m; but the floors'
+ * environment.yaml dome heights are 120–420 m, which does not match 100 m. Floor-to-floor
+ * height is outside this proposal; change only this constant once it is decided.
  */
 export const NOMINAL_FLOOR_STEP_M = 100;
 export const TOWER_BASE_ALTITUDE_M = 1000;
 export function floorAltitudeM(floor) { return TOWER_BASE_ALTITUDE_M + (floor - 1) * NOMINAL_FLOOR_STEP_M; }
 /**
- * The edge view, the same for every floor: the high cloud deck between Floors 75 and 76
- * (Act VIII "breaks through the clouds"), the cloud sea under Floor 1, the void below.
+ * The edge view, the same for every floor: the high cloud deck between Floors 75 and 76,
+ * the cloud sea under Floor 1, the void below. The deck's position comes from upstream
+ * lore/STRATA_BIBLE.md Act VIII (from Floor 76 the tower "breaks through the clouds"),
+ * not from the original novels.
  */
 export const HIGH_DECK_BETWEEN = 75.5;
 export const LOW_SEA_BETWEEN = 0.3;
@@ -623,7 +628,7 @@ export const PRESET_DEFAULTS = Object.freeze({
   time: { lock: null, offsetHours: 0 },
   dome: {
     heightM: 380,            // environment.yaml sky_dome_ceiling_height_m (plane the areas live on)
-    areas: null,             // null → one projection disk the size of the floor above (none on F100)
+    areas: null,             // null → one projection disk the size of the floor above (none on F100, which has no floor above)
     edgeFeatherM: 250,       // overrides fade out toward the open sky over this width: no seam
     seams: 0,                // projector panel seams (a look, e.g. Act VI 天穹人工光盤)
     lightingFrom: null       // 'dome' | 'real' | null (→ dome if any projection area)
@@ -668,6 +673,8 @@ export function resolvePreset(preset = {}) {
   const act = actOf(p.floor);
   p.act = act.act;
   if (p.dome.areas == null) {
+    // Floor 100 has no floor above to project onto, so it gets no default dome. What its sky
+    // really is (open sky, a glass vault…) is for Floor 100's co-creation to decide via dome.areas.
     p.dome.areas = p.floor < 100 ? [{ shape: 'disk', center: [0, 0], radiusM: floorRadiusM(p.floor + 1), show: 'projection' }] : [];
   }
   p.dome.areas = p.dome.areas.map((a) => ({ center: [0, 0], rotationDeg: 0, ...a }));
