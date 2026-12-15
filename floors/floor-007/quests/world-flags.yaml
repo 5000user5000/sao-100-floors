@@ -1,24 +1,24 @@
-# Floor 007 World Flags 登記表（v0.2 草稿）
+# Floor 007 World Flags 登記表（v1.0）
 # 規則：程式管狀態、AI 只敘事；旗標只能由任務 world_flags_set 或登記表 set_by 明列的 NPC 事件寫入，敘事層不得自創。
 floor: 7
-version: "0.2"
+version: "1.0"
 provisional: true
 flags:
   - id: "flag_f007_arena_strike"
     default: false
-    set_by: ["quest_odds_night_mediation_fail", "npc_dora_price_floor_breach"]
+    set_by: ["quest_f007_mediation_cage_fail", "npc_dora_price_floor_breach"]
     effects: ["鬥技場停賽 3 天", "聲景失去歡呼與鐵鏈聲（audio 回寫）", "海濱旅店降價 20%", "情報價上漲 30%"]
     duration_days: 3
     mutually_exclusive_with: ["flag_f007_arena_festival"]
   - id: "flag_f007_arena_festival"
     default: false
-    set_by: ["quest_odds_night_mediation_success"]
+    set_by: ["quest_f007_mediation_cage_success"]
     effects: ["夜賽加開表演場", "旅店漲價 15%", "捕捉隊收購價鎖定 7 天"]
     duration_days: 7
     mutually_exclusive_with: ["flag_f007_arena_strike"]
   - id: "flag_f007_feed_tampered"
     default: false
-    set_by: ["quest_odds_night_hush_money_taken"]
+    set_by: ["quest_odds_night_hush_money", "quest_odds_night_delay"]
     effects: ["夜賽指定怪物移速 -15%", "冷門爆冷機率上升", "獸醫組聲望下降"]
     duration_days: 1
   - id: "flag_f007_cheat_exposed"
@@ -82,9 +82,23 @@ flags:
     effects: ["賭場街布幔換橄欖綠", "港口進飼料與藥材", "環場衛兵由聯盟制服站崗", "NPC 抱怨聯盟週稅"]
     duration_days: 7
     mutually_exclusive_with: ["flag_f007_faction_casino_ascendant"]
+  - id: "flag_f007_spice_supply_cut"
+    default: false
+    set_by: ["quest_f007_ecology_caravan_spice_cut"]
+    provisional: true
+    note: "任務檔只寫香料斷供後果，未明列觸發路線；事件名 provisional，待商隊段路線定案後對齊，不自創分支"
+    effects: ["耐熱料理漲價 40%", "逆風之路補給漲價 25%"]
+    duration_days: null
+  - id: "flag_f007_steward_defied_casino"
+    default: false
+    set_by: ["npc_heran_defies_casino_pressure"]
+    effects: ["赫朗公開結算結果，賭場聲望事件開啟（npc-heran 壓力測試）"]
+    duration_days: null
+    provisional: true
+    note: "npc-heran.md 已引用但登記表缺漏，本次補登；聲望數值未定，provisional"
   - id: "flag_f007_black_market_known"
     default: false
-    set_by: ["npc_tribra_cook_chip_refused", "quest_odds_night_dark_alley"]
+    set_by: ["npc_tribra_cook_chip_refused"]
     effects: ["海濱暗巷裝備抵押對話開啟", "只知情不改任何經濟參數"]
     duration_days: null
 flag_rules:

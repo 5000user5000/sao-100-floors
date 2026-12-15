@@ -121,13 +121,14 @@
   {
     "handle": "james941022",
     "display_name": "james941022",
-    "level": 13,
+    "level": 15,
     "exp_percent": 65,
     "titles": [
       "Beater",
       "Floor 010 Keeper",
       "Bard of Aincrad",
-      "Interactive Prototype Crafter"
+      "Interactive Prototype Crafter",
+      "3D Forge Crafter"
     ],
     "floors": [
       10,
@@ -141,7 +142,7 @@
       "boss": 82,
       "map_env": 88,
       "audio": 76,
-      "code": 68
+      "code": 82
     },
     "quote": "第 10 層開拓層主 — 共同築起鋼鐵之城。"
   },
@@ -220,13 +221,14 @@
   {
     "handle": "SYZBZ",
     "display_name": "SYZBZ",
-    "level": 11,
+    "level": 15,
     "exp_percent": 65,
     "titles": [
       "Beater",
       "Floor 020 Keeper",
       "Bard of Aincrad",
-      "3D Forge Crafter"
+      "3D Forge Crafter",
+      "3D World Architect"
     ],
     "floors": [
       20
@@ -237,7 +239,7 @@
       "boss": 82,
       "map_env": 88,
       "audio": 76,
-      "code": 82
+      "code": 95
     },
     "quote": "第 20 層開拓層主 — 共同築起鋼鐵之城。"
   },
@@ -696,12 +698,13 @@
   {
     "handle": "jimmy77733",
     "display_name": "jimmy77733",
-    "level": 7,
+    "level": 15,
     "exp_percent": 65,
     "titles": [
       "Beater",
       "Floor 056 Keeper",
-      "Bard of Aincrad"
+      "Bard of Aincrad",
+      "3D World Architect"
     ],
     "floors": [
       56
@@ -712,7 +715,7 @@
       "boss": 82,
       "map_env": 88,
       "audio": 76,
-      "code": 35
+      "code": 95
     },
     "quote": "第 56 層開拓層主 — 共同築起鋼鐵之城。"
   },

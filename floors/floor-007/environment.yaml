@@ -120,7 +120,7 @@ state_writebacks:
     services: { intel_supply: "斷供 1 天" }
   flag_f007_elf_patrol_alerted:
     sensory_markers: ["焚香皮革味增強", "冷色燈火", "遠處鈴聲"]
-  spice_supply_cut:
+  flag_f007_spice_supply_cut:
     prices: { heat_resist_meal: "+40%", reverse_wind_supply: "+25%" }
 sensory_signals:  # 五感轉玩法訊號
   - signal: "觀眾聲浪異常寂靜"

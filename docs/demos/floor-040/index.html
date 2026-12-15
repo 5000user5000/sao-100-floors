@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>第 040 層｜艾恩葛朗特的攻略前線 · 3D 試作 v1.0</title>
+<title>第 040 層｜艾恩葛朗特的攻略前線 · 3D 試作 v1.0.1</title>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","meshopt-simplifier":"https://cdn.jsdelivr.net/gh/zeux/meshoptimizer@v0.23/js/meshopt_simplifier.module.js"}}
@@ -70,7 +70,7 @@
 <footer>WASD　移動　／　Shift　跑步　／　拖曳　轉向　／　滾輪　縮放</footer>
 <div id="touch"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <dialog id="panel" aria-labelledby="heading">
- <small>FLOOR 040　 /　共創試作 v1.0</small>
+ <small>FLOOR 040　 /　共創試作 v1.0.1</small>
  <h2 id="heading"></h2><p id="report"></p>
  <div id="entries"></div>
  <div id="options"></div>
@@ -88,7 +88,7 @@
  <div class="caption">拖曳旋轉　·　滾輪或雙指縮放　·　共創造型</div>
 </div>
 <dialog id="mapSheet">
- <div class="row"><small>AINCRAD　/　40　·　共創場景 v1.0</small><button id="closeMap">關閉　×</button></div>
+ <div class="row"><small>AINCRAD　/　40　·　共創場景 v1.0.1</small><button id="closeMap">關閉　×</button></div>
  <h2>樓層地圖</h2>
  <div class="spread"><canvas id="plan" width="620" height="690"></canvas><div id="stops"></div></div>
 </dialog>
@@ -97,7 +97,16 @@
 <script type="module">
  import('./roam.js').catch(err=>{
    console.error(err);
-   document.querySelector('#loading').textContent='載入失敗。請用本機伺服器開啟，確認網路及瀏覽器 WebGL 2 支援。';
+   const status=document.querySelector('#loading');
+   if(!status)return;
+   const message=String(err?.message||err);
+   if(location.protocol==='file:'&&!document.querySelector('#models040')&&/fetch|cors/i.test(message)){
+     status.textContent='請用本機伺服器開啟網頁版，或下載獨立離線版。';
+   }else if(/does not provide an export|not exported/i.test(message)){
+     status.textContent='場景與共用模組版本不相容，請重新整理。若仍無法進入，請回報以下錯誤。 '+message.slice(0,180);
+   }else{
+     status.textContent='第 040 層啟動失敗。'+message.slice(0,180);
+   }
  });
 </script>
 </body>
