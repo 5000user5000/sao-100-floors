@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HERO_LANDMARK_SLOTS } from '../config/world-data.js';
+import { spawnGlbClones } from '../engine/glb-batch-spawner.js';
 
 function mergeStaticGeos(geos) {
   const clean = geos.map((g) => {
@@ -439,24 +440,42 @@ export function buildHeroSouthOverlook(scene, slotRegistry) {
           g.add(strutGroup);
         }
 
-        // (C) 8 座古典分段式霜白大理石圓柱（精確對位 views/01.jpg 前景斜對角雙柱構圖！）
+        // (C) 8 座 Blender 5.3 獨立精雕 20 凹槽古典大理石圓柱 & 巴洛克鍛鐵捲花街燈 (.glb, 16,556 tris)
         const colAnglesDeg = [-82, -58, -34, -12, 12, 34, 58, 82];
         const colR = halfW - 0.62;
+        const colPlacements = [];
         for (const deg of colAnglesDeg) {
           const rad = (deg * Math.PI) / 180;
           const cx = Math.sin(rad) * colR;
           const cz = straightExt + Math.cos(rad) * colR;
-          const colGroup = buildClassicalMarbleColumn(mats, 8.6, 0.78);
-          colGroup.position.set(cx, 0.44, cz);
-          colGroup.rotation.y = rad;
-          g.add(colGroup);
-          // 註冊簡易碰撞柱體
+          colPlacements.push({ x: cx, y: 0.44, z: cz, rotY: rad });
+
           const colCollider = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 8.5, 8), mats.monument);
           colCollider.position.set(cx, 4.5, cz);
           colCollider.visible = false;
           g.add(colCollider);
           slotRegistry.registerCollider(colCollider);
         }
+
+        spawnGlbClones(g, './models/arch/f090_overlook_column.glb', colPlacements, {
+          targetHeight: 9.8,
+          sinkY: 0.02,
+          frostStrength: 0.36
+        }).then((holders) => {
+          for (const h of holders) {
+            h.traverse((n) => {
+              if (!n.isMesh) return;
+              const applyMatSwap = (m) => {
+                if (!m || !m.name) return m;
+                if (m.name.includes('WeatheredMarble')) return mats.monument;
+                if (m.name.includes('ForgedDarkIron')) return mats.coldSteel;
+                if (m.name.includes('AntiqueBronze')) return mats.bronzeAccent;
+                return m;
+              };
+              n.material = Array.isArray(n.material) ? n.material.map(applyMatSwap) : applyMatSwap(n.material);
+            });
+          }
+        });
 
         // (D) 100% 還原 views/01.jpg：結霜暗黑鍛鐵雙橫樑雕花欄杆 + 鍛鐵小圓環 + 260 枚隨風搖曳出征青銅名牌！
         const railR = halfW - 0.55;
@@ -606,23 +625,43 @@ export function buildHeroSouthOverlook(scene, slotRegistry) {
         plaquePlate.translate(0, 1.58, -0.05);
         keeperMonument.add(new THREE.Mesh(plaquePlate, mats.bronzeAccent));
 
-        const tipLantern = buildGroundHurricaneLantern(mats, true);
-        tipLantern.position.set(-1.65, 0.02, 0.45);
-        tipLantern.rotation.y = 0.32;
-        keeperMonument.add(tipLantern);
+        spawnGlbClones(keeperMonument, './models/props/f090_hurricane_lantern.glb', [
+          { x: -1.65, y: 0.02, z: 0.45, rotY: 0.32 }
+        ], {
+          targetHeight: 1.02,
+          sinkY: 0.01,
+          frostStrength: 0.22
+        });
+        const tipLight = new THREE.PointLight(0xff9d3b, 6.8, 13.0, 1.45);
+        tipLight.position.set(-1.65, 0.52, 0.45);
+        keeperMonument.add(tipLight);
         g.add(keeperMonument);
 
-        // (F) 100% 還原 views/01.jpg 前景構圖點（西側 -34° 與 -58° 雙柱之間鐵欄杆腳下）：守燈人巡夜四角黑鐵玻璃孤燈！
+        // (F) 100% 還原 views/01.jpg 前景構圖點：Blender 5.3 精雕四角捲腳鍛鐵提手玻璃孤燈 (.glb, 4,840 tris) + 暖琥珀光！
         const view01Deg = (-43.5 * Math.PI) / 180;
         const view01R = halfW - 1.55;
-        const view01Lantern = buildGroundHurricaneLantern(mats, true);
-        view01Lantern.position.set(
-          Math.sin(view01Deg) * view01R,
-          0.46,
-          straightExt + Math.cos(view01Deg) * view01R
-        );
-        view01Lantern.rotation.y = -0.45;
-        g.add(view01Lantern);
+        const lx = Math.sin(view01Deg) * view01R;
+        const lz = straightExt + Math.cos(view01Deg) * view01R;
+        spawnGlbClones(g, './models/props/f090_hurricane_lantern.glb', [
+          { x: lx, y: 0.46, z: lz, rotY: -0.45 }
+        ], {
+          targetHeight: 1.05,
+          sinkY: 0.01,
+          frostStrength: 0.22
+        });
+        const view01WarmLight = new THREE.PointLight(0xff9d3b, 9.6, 17.5, 1.42);
+        view01WarmLight.position.set(lx, 0.96, lz);
+        g.add(view01WarmLight);
+
+        // 觀景長廊北側入口兩翼擺設共用精雕「鍛鐵捲花橡木長椅＋雕刻石槽」(env_bench_planter.glb, 1.79 MB)
+        spawnGlbClones(g, '../floor-001/models/env/env_bench_planter.glb', [
+          { x: -16.5, y: 0.32, z: 4.5, rotY: 0.15 },
+          { x: 16.5, y: 0.32, z: 4.5, rotY: -0.15 }
+        ], {
+          targetWidth: 3.6,
+          sinkY: 0.02,
+          frostStrength: 0.38
+        });
 
         // (G) 東西兩翼共 12 組《萬家燈火導光稜鏡古青銅觀測儀》
         for (const side of [-1, 1]) {

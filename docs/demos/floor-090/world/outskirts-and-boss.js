@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { METRICS, OUTSKIRTS_AND_BOSS_SLOTS } from '../config/world-data.js';
 import { getGorgeFactor, getTerrainHeight } from '../engine/terrain-collision.js';
 import { injectClayShader } from '../engine/asset-slots.js';
+import { spawnGlbClones, spawnGlbInstanced } from '../engine/glb-batch-spawner.js';
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -819,34 +820,38 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
           buildResonanceGateProxy(southGateGroup, slotRegistry, 24.0, 14.5, 6.2, { addFlankWalls: false });
           g.add(southGateGroup);
 
+          // 劍塚內圈 64 柄真實精雕冷兵器古劍碑林 (.glb 倒插凍土岩面，GPU InstancedMesh 合批)
           const swordRingCount = 64;
-          const bladeGeo = new THREE.BoxGeometry(0.18, 2.35, 0.08);
-          bladeGeo.translate(0, 1.15, 0);
-          const hiltGeo = new THREE.BoxGeometry(0.68, 0.12, 0.14);
-          hiltGeo.translate(0, 1.72, 0);
-
-          const bladeInst = new THREE.InstancedMesh(bladeGeo, mats.silverSteel, swordRingCount);
-          const hiltInst = new THREE.InstancedMesh(hiltGeo, mats.coldSteel, swordRingCount);
-          const dummy = new THREE.Object3D();
+          const cairnSwordsA = [];
+          const cairnSwordsB = [];
           for (let i = 0; i < swordRingCount; i++) {
             const ang = (i / swordRingCount) * Math.PI * 2;
-            if (Math.cos(ang) > 0.96) {
-              dummy.scale.set(0, 0, 0);
-            } else {
-              const sr = 34.0 + ((i % 3) - 1) * 1.8;
-              dummy.position.set(Math.sin(ang) * sr, 0, Math.cos(ang) * sr);
-              dummy.rotation.set(((i % 5) - 2) * 0.05, ang, ((i % 3) - 1) * 0.06);
-              dummy.scale.setScalar(0.85 + (i % 4) * 0.14);
-            }
-            dummy.updateMatrix();
-            bladeInst.setMatrixAt(i, dummy.matrix);
-            hiltInst.setMatrixAt(i, dummy.matrix);
+            if (Math.cos(ang) > 0.96) continue;
+            const sr = 34.0 + ((i % 3) - 1) * 1.8;
+            const entry = {
+              x: Math.sin(ang) * sr,
+              y: 0,
+              z: Math.cos(ang) * sr,
+              tiltX: ((i % 5) - 2) * 0.055,
+              rotY: ang,
+              tiltZ: ((i % 3) - 1) * 0.065,
+              scale: 0.88 + (i % 4) * 0.14
+            };
+            if (i % 3 === 0) cairnSwordsB.push(entry);
+            else cairnSwordsA.push(entry);
           }
-          bladeInst.instanceMatrix.needsUpdate = true;
-          hiltInst.instanceMatrix.needsUpdate = true;
-          bladeInst.computeBoundingSphere();
-          hiltInst.computeBoundingSphere();
-          g.add(bladeInst, hiltInst);
+          spawnGlbInstanced(g, '../floor-001/models/weapon_straight_sword.glb', cairnSwordsA, {
+            targetHeight: 2.35,
+            invertSwordTipDown: true,
+            frostStrength: 0.34,
+            envMapIntensity: 1.65
+          });
+          spawnGlbInstanced(g, '../floor-001/models/weapon_nodachi.glb', cairnSwordsB, {
+            targetHeight: 2.75,
+            invertSwordTipDown: true,
+            frostStrength: 0.34,
+            envMapIntensity: 1.65
+          });
         } else if (s.id === 'boss-hundred-blade-pilgrim') {
           const legsGeo = new THREE.BoxGeometry(1.25, 2.5, 0.75);
           legsGeo.translate(0, 1.25, 0);
@@ -1730,10 +1735,8 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
     [225, 385, 28, 7], [248, 175, 34, 8], [535, 325, 36, 9], [595, 185, 38, 10], [465, 95, 34, 8], [635, 485, 34, 8]
   ];
 
-  const trunkMats = [];
-  const lowerTierMats = [];
-  const upperTierMats = [];
-  const snowCapMats = [];
+  const pineAMats = [];
+  const pineBMats = [];
   const shrubMats = [];
 
   for (const [gx, gz, gRadius, treeTarget] of groveCenters) {
@@ -1746,33 +1749,31 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
       if (!isClearOutskirtsSpot(tx, tz, 4.2)) continue;
 
       placed++;
-      const ty = getTerrainHeight(tx, tz) - 0.35;
-      // 主松 (1.35~1.95 -> 高 10.5~15.2m) 與幼松 (0.58~1.05 -> 高 4.5~8.2m) 自然混生！
+      const ty = getTerrainHeight(tx, tz) - 0.18;
+      // 主松 (0.95~1.35 -> 高 11.4~16.2m) 與幼松／迎風雙幹蒼松 (0.48~0.88 -> 高 4.8~10.2m) 真實 .glb 混生！
       const isElderPine = placed <= 3;
-      const hScale = isElderPine ? 1.35 + rRand() * 0.62 : 0.60 + rRand() * 0.55;
-      const leanX = (rRand() - 0.35) * 0.11;
-      const leanZ = (rRand() - 0.35) * 0.11;
+      const useWindBentVariant = !isElderPine && rRand() < 0.36;
+      const hScale = isElderPine ? 0.96 + rRand() * 0.38 : 0.48 + rRand() * 0.42;
+      const leanX = (rRand() - 0.45) * 0.08;
+      const leanZ = (rRand() - 0.45) * 0.08;
       const yaw = rRand() * Math.PI * 2;
-      const isDeadTree = !isElderPine && rRand() < 0.20;
 
       vDummy.position.set(tx, ty, tz);
       vDummy.rotation.set(leanX, yaw, leanZ);
-      vDummy.scale.set(hScale * 0.95, hScale * (isDeadTree ? 1.15 : 1.0), hScale * 0.95);
+      vDummy.scale.set(hScale, hScale * (0.94 + rRand() * 0.14), hScale);
       vDummy.updateMatrix();
-      trunkMats.push(vDummy.matrix.clone());
-
-      if (!isDeadTree) {
-        lowerTierMats.push(vDummy.matrix.clone());
-        upperTierMats.push(vDummy.matrix.clone());
-        snowCapMats.push(vDummy.matrix.clone());
+      if (useWindBentVariant) {
+        pineBMats.push(vDummy.matrix.clone());
+      } else {
+        pineAMats.push(vDummy.matrix.clone());
       }
 
       // 林緣伴生低矮覆雪凍原灌木球
-      if (rRand() < 0.75) {
+      if (rRand() < 0.72) {
         const sx = tx + (rRand() - 0.5) * 8.5;
         const sz = tz + (rRand() - 0.5) * 8.5;
         if (getGorgeFactor(sx, sz) < 0.03) {
-          const bScale = 1.1 + rRand() * 1.5;
+          const bScale = 1.1 + rRand() * 1.4;
           vDummy.position.set(sx, getTerrainHeight(sx, sz) + bScale * 0.25, sz);
           vDummy.rotation.set(0, rRand() * Math.PI, 0);
           vDummy.scale.set(bScale * 1.3, bScale * 0.72, bScale * 1.2);
@@ -1783,48 +1784,17 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
     }
   }
 
-  if (trunkMats.length > 0) {
-    const trunkGeo = new THREE.CylinderGeometry(0.18, 0.42, 4.8, 6);
-    trunkGeo.translate(0, 2.4, 0);
-    const trunkInst = new THREE.InstancedMesh(trunkGeo, deadwoodTrunkMat, trunkMats.length);
-    trunkInst.castShadow = true;
-    trunkMats.forEach((m, i) => trunkInst.setMatrixAt(i, m));
-    trunkInst.instanceMatrix.needsUpdate = true;
-    trunkInst.computeBoundingSphere();
-    trunkInst.matrixAutoUpdate = false;
-    trunkInst.updateMatrix();
-    root.add(trunkInst);
-  }
-
-  if (lowerTierMats.length > 0) {
-    const lowConeGeo = new THREE.ConeGeometry(2.35, 3.8, 7);
-    lowConeGeo.translate(0, 3.8, 0);
-    const upConeGeo = new THREE.ConeGeometry(1.68, 3.4, 7);
-    upConeGeo.translate(0, 5.7, 0);
-    const capConeGeo = new THREE.ConeGeometry(1.18, 2.1, 7);
-    capConeGeo.translate(0, 6.65, 0);
-
-    const lowInst = new THREE.InstancedMesh(lowConeGeo, frostPineFoliageMat, lowerTierMats.length);
-    const upInst = new THREE.InstancedMesh(upConeGeo, frostPineFoliageMat, upperTierMats.length);
-    const capInst = new THREE.InstancedMesh(capConeGeo, pineSnowCapMat, snowCapMats.length);
-    lowInst.castShadow = true;
-    lowInst.receiveShadow = true;
-    upInst.castShadow = true;
-    capInst.receiveShadow = true;
-
-    for (let i = 0; i < lowerTierMats.length; i++) {
-      lowInst.setMatrixAt(i, lowerTierMats[i]);
-      upInst.setMatrixAt(i, upperTierMats[i]);
-      capInst.setMatrixAt(i, snowCapMats[i]);
-    }
-    for (const inst of [lowInst, upInst, capInst]) {
-      inst.instanceMatrix.needsUpdate = true;
-      inst.computeBoundingSphere();
-      inst.matrixAutoUpdate = false;
-      inst.updateMatrix();
-      root.add(inst);
-    }
-  }
+  // 批次掛載 Blender 5.3 獨立建模的兩款高海拔覆雪寒松 .glb（徹底取代舊版圓錐積木假樹！）
+  spawnGlbInstanced(root, './models/foliage/f090_alpine_pine_a.glb', pineAMats, {
+    targetHeight: 12.0,
+    sinkY: 0.05,
+    frostStrength: 0.18
+  });
+  spawnGlbInstanced(root, './models/foliage/f090_alpine_pine_b.glb', pineBMats, {
+    targetHeight: 9.6,
+    sinkY: 0.05,
+    frostStrength: 0.18
+  });
 
   if (shrubMats.length > 0) {
     const shrubInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.0, 0), frostPineFoliageMat, shrubMats.length);
@@ -1880,23 +1850,19 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
   }
 
   // =========================================================================
-  // 6. 北中軸《無銘試劍原》320 柄覆霜無銘古劍碑林
+  // 6. 北中軸《無銘試劍原》320 柄真實冷兵器古劍 .glb 碑林（直劍 / 細劍 / 野太刀三款混插凍土！）
   // =========================================================================
   const wildSwordCount = 320;
-  const wBladeGeo = new THREE.BoxGeometry(0.28, 3.2, 0.1);
-  wBladeGeo.translate(0, 1.4, 0);
-  const wCrossGeo = new THREE.BoxGeometry(1.05, 0.16, 0.2);
-  wCrossGeo.translate(0, 2.35, 0);
-
-  const wBladeInst = new THREE.InstancedMesh(wBladeGeo, mats.silverSteel, wildSwordCount);
-  const wCrossInst = new THREE.InstancedMesh(wCrossGeo, mats.coldSteel, wildSwordCount);
   let sSeed = 90320;
   const sRand = () => {
     sSeed = (sSeed * 1664525 + 1013904223) >>> 0;
     return sSeed / 4294967296;
   };
 
-  const dummy = new THREE.Object3D();
+  const wildStraightSwords = [];
+  const wildRapiers = [];
+  const wildNodachis = [];
+
   for (let i = 0; i < wildSwordCount; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     const sx = side * (8.5 + Math.pow(sRand(), 1.35) * 145);
@@ -1906,24 +1872,57 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
         sz += 8.5;
       }
     }
-    const sy = getTerrainHeight(sx, sz) - 0.35;
+    const sy = getTerrainHeight(sx, sz);
     const isMonumental = i % 19 === 0;
-    const sc = isMonumental ? 1.85 + sRand() * 0.9 : 0.65 + sRand() * 0.6;
+    const sc = isMonumental ? 1.85 + sRand() * 0.85 : 0.78 + sRand() * 0.58;
+    const entry = {
+      x: sx,
+      y: sy,
+      z: sz,
+      tiltX: (sRand() - 0.5) * 0.28,
+      rotY: sRand() * Math.PI * 2,
+      tiltZ: (sRand() - 0.5) * 0.32,
+      scale: sc
+    };
+    if (isMonumental || i % 5 === 0) wildNodachis.push(entry);
+    else if (i % 3 === 0) wildRapiers.push(entry);
+    else wildStraightSwords.push(entry);
+  }
 
-    dummy.position.set(sx, sy, sz);
-    dummy.rotation.set((sRand() - 0.5) * 0.28, sRand() * Math.PI * 2, (sRand() - 0.5) * 0.32);
-    dummy.scale.setScalar(sc);
-    dummy.updateMatrix();
-    wBladeInst.setMatrixAt(i, dummy.matrix);
-    wCrossInst.setMatrixAt(i, dummy.matrix);
-  }
-  for (const inst of [wBladeInst, wCrossInst]) {
-    inst.instanceMatrix.needsUpdate = true;
-    inst.computeBoundingSphere();
-    inst.matrixAutoUpdate = false;
-    inst.updateMatrix();
-    root.add(inst);
-  }
+  spawnGlbInstanced(root, '../floor-001/models/weapon_straight_sword.glb', wildStraightSwords, {
+    targetHeight: 2.35,
+    invertSwordTipDown: true,
+    frostStrength: 0.36,
+    envMapIntensity: 1.65,
+    castShadow: false
+  });
+  spawnGlbInstanced(root, '../floor-001/models/weapon_rapier.glb', wildRapiers, {
+    targetHeight: 2.45,
+    invertSwordTipDown: true,
+    frostStrength: 0.36,
+    envMapIntensity: 1.70,
+    castShadow: false
+  });
+  spawnGlbInstanced(root, '../floor-001/models/weapon_nodachi.glb', wildNodachis, {
+    targetHeight: 2.95,
+    invertSwordTipDown: true,
+    frostStrength: 0.36,
+    envMapIntensity: 1.68,
+    castShadow: false
+  });
+
+  // 前線營地精雕 .glb 道具補強（8 人斷拱守風營 & 北門劍前最後孤營）
+  spawnGlbClones(root, '../floor-001/models/env/env_gothic_brazier.glb', [
+    { x: -12.5, y: getTerrainHeight(-12.5, -372), z: -372, rotY: 0.3 },
+    { x: -374, y: getTerrainHeight(-374, 128), z: 128, rotY: 0.8 }
+  ], { targetHeight: 2.05, frostStrength: 0.26 });
+
+  spawnGlbInstanced(root, '../floor-080/models/props/wooden_military_crate.glb', [
+    { x: -16.5, y: getTerrainHeight(-16.5, -375), z: -375, rotY: 0.2, scale: 1.0 },
+    { x: -15.1, y: getTerrainHeight(-15.1, -375.4), z: -375.4, rotY: 0.7, scale: 0.92 },
+    { x: -386, y: getTerrainHeight(-386, 102), z: 102, rotY: 0.4, scale: 1.05 },
+    { x: -384.5, y: getTerrainHeight(-384.5, 102.5), z: 102.5, rotY: -0.3, scale: 0.95 }
+  ], { targetHeight: 0.95, frostStrength: 0.34 });
 
   function update(elapsed) {
     for (const c of craneCrates) {

@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { HERO_LANDMARK_SLOTS, TOWN_PLAZAS } from '../config/world-data.js';
 import { getGorgeFactor, getTerrainHeight } from '../engine/terrain-collision.js';
+import { spawnGlbClones, spawnGlbInstanced } from '../engine/glb-batch-spawner.js';
 
 function createArchedBridgeGeometry(span, deckTopY, archRadius, width) {
   const halfSpan = span * 0.5;
@@ -936,22 +937,102 @@ export function buildTownAndCorridors(scene, slotRegistry) {
   }
   slotRegistry.registerCollider(houseBodyInst);
 
-  // 6 處街角青銅暖火盆錨點
+  // =========================================================================
+  // 9. Batch 1 真實獨立精雕 .glb 街景道具掛載（取代原本代碼積木火盆，注入滿滿人間煙火！）
+  // =========================================================================
+  // (A) 8 座精雕哥德雕花鍛鐵大火盆 (env_gothic_brazier.glb, 2.68 MB) + 溫暖跳動火光
   const brazierCoords = [
-    [16, 672], [-14, 622], [56, 632], [-172, 582], [148, 542], [18, 368]
+    [16, 672], [-16, 672], [-14, 622], [56, 632], [-172, 582], [148, 542], [18, 368], [-18, 368]
   ];
-  for (const [bx, bz] of brazierCoords) {
+  const brazierPlacements = brazierCoords.map(([bx, bz], idx) => {
     const by = getTerrainHeight(bx, bz);
-    const bowlGeo = new THREE.CylinderGeometry(1.25, 0.75, 1.25, 12);
-    bowlGeo.translate(0, 0.62, 0);
-    const bowl = slotRegistry.makeBlockMesh(bowlGeo, mats.coldSteel, { wireframeMat: mats.wireSteel });
-    bowl.position.set(bx, by, bz);
+    if (idx < 4) {
+      const fLight = new THREE.PointLight(0xff9a3c, 6.2, 16.0, 1.5);
+      fLight.position.set(bx, by + 1.85, bz);
+      root.add(fLight);
+    }
+    return { x: bx, y: by, z: bz, rotY: idx * 0.78 };
+  });
+  spawnGlbClones(root, '../floor-001/models/env/env_gothic_brazier.glb', brazierPlacements, {
+    targetHeight: 2.15,
+    sinkY: 0.03,
+    frostStrength: 0.24
+  });
 
-    const flameGeo = new THREE.ConeGeometry(0.78, 1.25, 8);
-    flameGeo.translate(0, 1.55, 0);
-    bowl.add(new THREE.Mesh(flameGeo, mats.warmEmissive));
-    root.add(bowl);
+  // (B) 6 輛歐式條紋帆布麵包／熱飲市集攤車 (env_market_cart.glb, 1.56 MB，對照 views/08.jpg 主街與西門市集)
+  const marketCartSpots = [
+    [11.5, 646, -1.35],
+    [-11.8, 612, 1.42],
+    [62, 686, -0.55],
+    [-176, 566, 0.85],
+    [-208, 594, -0.45],
+    [-184, 608, 2.15]
+  ].map(([x, z, rotY]) => ({ x, y: getTerrainHeight(x, z), z, rotY }));
+  spawnGlbClones(root, '../floor-001/models/env/env_market_cart.glb', marketCartSpots, {
+    targetHeight: 3.35,
+    sinkY: 0.03,
+    frostStrength: 0.36
+  });
+
+  // (C) 3 座鐵匠武器鍛造與磨刀攤 (env_blacksmith_stall.glb, 1.52 MB：東城鑄鐘坊、天橋磨刀攤與北門誓師廣場)
+  const smithSpots = [
+    [146, 554, -1.57],
+    [-22, 536, 1.15],
+    [26, 372, -2.35]
+  ].map(([x, z, rotY]) => ({ x, y: getTerrainHeight(x, z), z, rotY }));
+  spawnGlbClones(root, '../floor-001/models/env/env_blacksmith_stall.glb', smithSpots, {
+    targetHeight: 3.6,
+    sinkY: 0.04,
+    frostStrength: 0.34
+  });
+
+  // (D) 三大廣場鍛鐵捲花橡木長椅＋雕刻石槽 (env_bench_planter.glb, 1.79 MB)
+  const benchSpots = [
+    [-24, 696, 0.45], [24, 696, -0.45], [-26, 672, 2.55], [26, 672, -2.55],
+    [48, 636, 0.9], [-28, 344, 0.35], [28, 344, -0.35]
+  ].map(([x, z, rotY]) => ({ x, y: getTerrainHeight(x, z), z, rotY }));
+  spawnGlbClones(root, '../floor-001/models/env/env_bench_planter.glb', benchSpots, {
+    targetWidth: 3.5,
+    sinkY: 0.03,
+    frostStrength: 0.38
+  });
+
+  // (E) 中央主街與廣場環道 22 盞真實歐式鍛鐵街燈 (street_lamp_01.glb, GPU InstancedMesh 合批)
+  const streetLampSpots = [];
+  for (let lz = 664; lz >= 376; lz -= 28) {
+    for (const side of [-1, 1]) {
+      const lx = side * 8.4;
+      streetLampSpots.push({ x: lx, y: getTerrainHeight(lx, lz), z: lz, rotY: side < 0 ? 0 : Math.PI });
+    }
   }
+  spawnGlbInstanced(root, '../floor-080/models/props/street_lamp_01.glb', streetLampSpots, {
+    targetHeight: 4.35,
+    sinkY: 0.03,
+    frostStrength: 0.30
+  });
+
+  // (F) 酒館外、雲帆倉棧與西門市集橡木酒桶 & 補給木箱簇 (Barrel_01.glb & wooden_crate_01.glb, GPU InstancedMesh)
+  const barrelSpots = [
+    [52, 588, 0.2], [53.2, 588.6, 1.1], [52.5, 587.2, 2.4],
+    [66, 676, 0.5], [67.1, 676.4, 1.8],
+    [-170, 568, 0.3], [-171.2, 568.5, 1.7], [-170.5, 569.6, 0.9],
+    [-146, 496, 0.4], [-147.3, 496.5, 1.5], [-146.5, 497.7, 2.1]
+  ].map(([x, z, rotY]) => ({ x, y: getTerrainHeight(x, z), z, rotY }));
+  spawnGlbInstanced(root, '../floor-080/models/props/Barrel_01.glb', barrelSpots, {
+    targetHeight: 1.12,
+    sinkY: 0.02,
+    frostStrength: 0.34
+  });
+
+  const crateSpots = [
+    [-142, 494, 0.15, 1.0], [-140.6, 494.3, 0.45, 0.92], [-141.3, 500.2, -0.3, 1.08],
+    [-204, 588, 0.25, 1.0], [-202.7, 588.4, -0.2, 0.95], [154, 548, 0.6, 1.05]
+  ].map(([x, z, rotY, scale]) => ({ x, y: getTerrainHeight(x, z), z, rotY, scale }));
+  spawnGlbInstanced(root, '../floor-080/models/props/wooden_crate_01.glb', crateSpots, {
+    targetHeight: 1.05,
+    sinkY: 0.02,
+    frostStrength: 0.36
+  });
 
   return { root, houseCount: hCount, roadPaintData };
 }
