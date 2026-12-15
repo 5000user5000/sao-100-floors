@@ -15,33 +15,40 @@
 
 ---
 
-## 🎮 不只文檔，現在就能玩！精選實機 3D 世界 & 開發者入口
+## 🎮 不只文檔，現在就能玩！19 座實機可玩世界（15 座真 3D＋4 座互動原型）& 開發者入口
 
-本計畫採用 **Data-Driven（資料驅動遊戲）** 架構：倉庫內的樓層檔案是引擎可直接解析的結構化關卡資料庫（`environment.yaml` / `map.yaml` / `frame-data.json` / NPC 作息與任務旗標），目前已上線 **8 座精選 3D 實機世界**、**4 座互動機制原型** 與 **1 套文字潛行引擎**：
+本計畫採用 **Data-Driven（資料驅動遊戲）** 架構：倉庫內的樓層檔案是引擎可直接解析的結構化關卡資料庫（`environment.yaml` / `map.yaml` / `frame-data.json` / NPC 作息與任務旗標），目前已上線 **15 座免安裝瀏覽器 3D 實機世界**、**4 座互動機制原型** 與 **1 套文字潛行引擎**：
 
-| 實機入口 | 亮點特色 | 立刻體驗 / 原始碼 |
+| 實機入口（15 座真 3D WebGL 世界） | 亮點特色 | 立刻體驗 / 原始碼 |
 | :--- | :--- | :--- |
-| **🏰 第 1 層《起點之鎮與翡翠草原》3D 世界＋Boss 戰** | 旗艦實機展示：13 座精雕 PBR 建築與 NPC、4× MSAA Contact AO＋HDRI、8 萬株翡翠草海、拔劍彈反與 `Switch!` 對戰伊爾方 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/)** · [`docs/demos/floor-001/`](./docs/demos/floor-001/) |
-| **🏖️ 第 41 層《永夏海岸與白貓小鎮》3D 實機漫遊** | 社群樓主 `@michaelthwan` 精雕力作：電影級接觸陰影與光影調色、地中海海港白貓小鎮、純物理機關解謎 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/)** · [`docs/demos/floor-041/`](./docs/demos/floor-041/) |
+| **🏰 第 1 層《起點之鎮與翡翠草原》3D 世界＋Boss 戰** | 旗艦實機展示：全新黑鐵宮彩繪玫瑰窗、六棟歐洲半木構街屋市集、13 座 PBR 建築與 NPC、4× MSAA Contact AO＋HDRI、8 萬株翡翠草海、拔劍彈反與 `Switch!` 對戰伊爾方 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/)** · [`docs/demos/floor-001/`](./docs/demos/floor-001/) |
+| **🏖️ 第 41 層《永夏海岸與白貓小鎮》3D 實機漫遊** | 社群樓主 `@michaelthwan` 精雕力作：電影級接觸陰影與光影調色、開放八區步行、南岸吊橋、地中海白貓小鎮與 **歸港獸・澪單人試煉** | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/)** · [`docs/demos/floor-041/`](./docs/demos/floor-041/) |
+| **🌬️ 第 59 層《丹納克與風之高原》3D 實機世界** | 社群樓主 `@andyy0216` 打造：14 棟半木構建築、8 座轉動冷鋼風車、55,000 株 GPU 草海、4 位 360° PBR 綁骨 NPC 與三種天候切換 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-059/)** · [`docs/demos/floor-059/`](./docs/demos/floor-059/) |
 | **🌊 第 15 層《潮汐鹽峽與懸索渡口》3D 完整世界＋Boss 戰** | 社群樓主 `@Lun8211` 萬行程式碼打造：完整鹽峽探索、5/5 互動 NPC、克萊斯 Boss 戰、手機觸控與中英雙語 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/)** · [`docs/demos/floor-015/`](./docs/demos/floor-015/) |
-| **☁️ 第 80 層《雲層穿破點》3D 電影光影版（v0.11）** | 社群樓主 `@jeffery0103` 打造：v0.11 大升級真實比例風化材質、電影級光影陰影、高空體積雲與共用 LINK START 開場 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)** · [`docs/demos/floor-080/`](./docs/demos/floor-080/) |
+| **☁️ 第 80 層《雲層穿破點》3D 電影光影版（v0.12）** | 社群樓主 `@jeffery0103` 打造：v0.12 還原概念圖寫實渲染、CC0 道具模型、電影級光影陰影、高空體積雲與共用 LINK START 開場 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)** · [`docs/demos/floor-080/`](./docs/demos/floor-080/) |
+| **🏟️ 第 7 層《常夏賭場與怪物鬥技場》3D 世界＋Boss 戰** | 社群樓主 `@kttcat` 打造：聖托里尼地形高差、電影鏡頭、友好動物、升降鐵盤鬥技場、原創音軌與亞格耶爾 Boss 戰 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/)** · [`docs/demos/floor-007/`](./docs/demos/floor-007/) |
+| **🪨 第 56 層《帕尼村》3D 實機世界** | 社群樓主 `@jimmy77733` 打造：岩鑿村落與不可破木門、巨樹螺旋棧道瞭望台、夜間聽露露搖籃曲入眠的 Geocrawler 與 13 位作息 NPC | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-056/)** · [`docs/demos/floor-056/`](./docs/demos/floor-056/) |
+| **☀️ 第 20 層《太陽平原與古石陣》3D 實機版** | 社群樓主 `@SYZBZ` 打造：升級 WebGL 寫實風角色、真實影子日晷循環、日照熱壓管理與守晷者影楔戰 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/)** · [`docs/demos/floor-020/`](./docs/demos/floor-020/) |
 | **⚡ 第 76 層《弧光之層 Arcturia》3D 探索與可玩主線** | 社群樓主 `@STYATSD` 打造未竟上層首發實機：90 秒實時弧流光帶、避弧銅柱洩電積電機制、可玩主線《未完名冊的第一頁》 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/)** · [`docs/demos/floor-076/`](./docs/demos/floor-076/) |
-| **☀️ 第 20 層《太陽平原與古石陣》讀影熱壓可玩 Demo** | LA 終結者 `@SYZBZ` 打造：讀影路線、日照熱壓管理、守晷者影楔戰與共用 LINK START 開場 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-020/)** · [`docs/demos/floor-020/`](./docs/demos/floor-020/) |
+| **💧 第 45 層《琉璃水都與千瀑花園》3D 全層探索（v0.3.1）** | 社群樓主 `@KuoBoss` 打造：5.6 km 全層探索原型、塔圖導航與三閘街區 3D 漫遊 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-045/)** · [`docs/demos/floor-045/`](./docs/demos/floor-045/) |
+| **⛓️ 第 40 層《監獄都市傑伊雷烏姆》3D 探索試作** | 社群樓主 `@chiaomao666` 打造：3D 探索試作、擴大地圖、天候切換與迷宮戰鬥練習 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-040/)** · [`docs/demos/floor-040/`](./docs/demos/floor-040/) |
 | **☔ 第 30 層《聽雨驛特里鐘與三十雨鐘》3D 世界＋Boss 戰** | 社群樓主 `@roblox01011` 打造：雨鐘主城 3D 探索、聲景系統與 Boss 廳 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-030/)** · [`docs/demos/floor-030/`](./docs/demos/floor-030/) |
+| **🌿 第 16 層《鹽脈濕木與換殼隱者》3D 世界＋Boss 廳** | `@roblox01011` × `@isc777` 共創：汲脈鎮、雨林沼澤與換殼隱者 5 血條 Boss 廳 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/)** · [`docs/demos/floor-016/`](./docs/demos/floor-016/) |
+| **🎋 第 10 層《和風竹林與武士之城》3D 實機原型** | 社群樓主 `@james941022` 打造：和風竹林小徑與武士城 3D 探索 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-010/)** · [`docs/demos/floor-010/`](./docs/demos/floor-010/) |
 | **🌲 第 3 層《迷霧森林與巨樹之城》3D 漫遊原型** | 社群樓主 `@BearTechnician` 打造：霧會記仇機制、銅鈴與消音鈴互動、南緣霧瀑探索 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
-| **⚡ Link Start 文字潛行遊戲引擎** | `@HentaiP` 打造「引擎算世界狀態、模型只負責敘事」Python 原型，直接載入已點亮 42+ 層真實氣候／NPC／旗標開玩 | **[📂 查看引擎與試玩教學](./prototypes/link-start/README.md)** |
-| **🛠️ 認領樓層＆共用 3D 資產庫** | 想開發你的專屬樓層？一鍵認領（含 F047/048/055/061/074/075 等開放認領黃金層！）＋取用 21 個共用 3D 模型與光影模組 | **[⚔️ 認領樓層](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord 社群](https://discord.gg/B5aDevWKFs)** · **[🎨 3D 資產庫](./assets/README.md)** · **[📢 開發者公告 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **⚡ Link Start 文字潛行遊戲引擎** | `@HentaiP` 打造「引擎算世界狀態、模型只負責敘事」Python 原型，直接載入已點亮 49 層真實氣候／NPC／旗標開玩 | **[📂 查看引擎與試玩教學](./prototypes/link-start/README.md)** |
+| **🛠️ 認領樓層＆共用 3D 資產庫** | 想開發你的專屬樓層？一鍵認領（含開放認領黃金層！）＋取用 **56 個共用全彩 PBR 3D 模型**（含 35 款全新 NPC／魔物／武器／地標／道具）與光影模組 | **[⚔️ 認領樓層](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord 社群](https://discord.gg/B5aDevWKFs)** · **[🎨 3D 資產庫](./assets/README.md)** · **[🧊 全彩 PBR 圖鑑](./docs/shared/models/README.md)** · **[📢 開發者公告 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
 | **共用系統選單 UI** | 六個導覽入口、設定面板與 19 個 SVG 圖示 | [互動預覽](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/) · [下載素材包](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/aincrad-ui.zip) · [開發文件](./docs/shared/aincrad-ui/README.md) |
 
 <details>
-<summary>🧪 展開更多社群互動機制原型（第 7 層鬥技場、第 11 層吊橋、第 16 層鹽脈濕木、第 27 層龍眠週期）</summary>
+<summary>🧪 展開另外 4 座社群 2D／資料驅動互動機制原型（第 49 層提燈三態、第 34 層競獵之森、第 27 層龍眠週期、第 11 層載重吊橋）</summary>
 
 | 機制原型 | 亮點特色 | 試玩入口 |
 | :--- | :--- | :--- |
-| **🏟️ 第 7 層《常夏賭場與怪物鬥技場》3D 機關原型** | `@kttcat` 打造：升降鐵盤、水霧、灑水、雙籠門、日夜賽與賠率情報互動 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/)** |
-| **🌉 第 11 層《鋼鐵橋谷》載重吊橋互動原型** | `@james941022` 打造：即時載重傾角物理與單人檢修棧道承重試玩 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** |
+| **🏮 第 49 層《邁延山丘與暗夜交易道》提燈三態原型** | 層主 `@dimon-kee` 打造，**直接讀 `floors/floor-049/` 原始檔（非副本）驅動**：180 分鐘光照循環、提燈三態驅動桁架蛛 AI（熄燈靜止才安全）、眩光四層與巨柱柱影 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-049/)** |
+| **🏹 第 34 層《競獵之森與獸道哨站》互動原型** | 層主 `@jacky013579` 打造：獸道追蹤與競獵之森機制試玩 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-034/)** |
 | **🐉 第 27 層《龍眠溪谷與羅恩堡》呼吸週期原型** | `@james941022` 打造：240 秒龍眠呼吸相位、震動倍率與守望鈴聲試玩 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-027/)** |
-| **💧 第 16 層《鹽脈濕木》輕量原型** | `@roblox01011` × `@isc777` 共創：汲脈鎮與換殼隱者輕量原型 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-016/)** |
+| **🌉 第 11 層《鋼鐵橋谷》載重吊橋互動原型** | `@james941022` 打造：即時載重傾角物理與單人檢修棧道承重試玩 | **[▶️ 試玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/)** |
 
 </details>
 

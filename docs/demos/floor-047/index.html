@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>SAO 第47層繁花之城 3D 原型</title>
+<link rel="stylesheet" href="./css/base.css" />
+<link rel="stylesheet" href="./css/hud.css" />
+<link rel="stylesheet" href="./css/dialogue.css" />
+<link rel="stylesheet" href="./css/touch.css" />
+<link rel="stylesheet" href="./css/intro.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="gl"></div>
+<div class="layer" id="labels"></div>
+<div class="layer" id="fx"></div>
+<div class="layer" id="hud">
+  <div id="hpwrap">
+    <div id="hpname"><b>Jimmy</b><span>Lv.47</span></div>
+    <div id="hpbar"><div id="hpfill"></div><div id="hpnum">8450 / 8450</div></div>
+    <div id="stbar"><div id="stfill"></div></div>
+    <div id="colrow"><div class="chip"><i class="dot"></i><span id="colnum">12,480</span> Col</div><div class="chip" id="flowerchip" style="display:none"><i class="fl"></i><span id="flowername">花束</span></div></div>
+  </div>
+  <div id="quest"><small>QUEST</small><div id="questt">花之庭園</div><em id="questd">在噴泉廣場走走，聽聽人們的故事</em></div>
+  <div id="mapwrap"><canvas id="minimap" width="236" height="236"></canvas><div id="zonename">弗洛莉亞</div><div id="clock">AM 10:24</div></div>
+  <div id="sysbtns">
+    <button class="sysb" id="btnDay" aria-label="切換晝夜" title="晝夜切換 (N)"><svg viewBox="0 0 24 24"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z"/></svg></button>
+    <button class="sysb" id="btnSound" aria-label="聲音開關" title="聲音"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7.5 7.5 0 0 1 0 10"/></svg></button>
+    <button class="sysb" id="btnCam" aria-label="觀景視角" title="觀景視角 (C)"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-2.5h6L17 8h4v11H3z"/><circle cx="12" cy="13.5" r="3.6"/></svg></button>
+  </div>
+  <div id="toasts"></div>
+  <div id="zoneflash"><small id="zfsub">47TH FLOOR</small><h2 id="zfname">弗洛莉亞</h2><div class="rule"></div></div>
+  <div id="prompt"><span class="key">E</span><span id="promptt">互動</span></div>
+  <div id="dlg"><div id="dlgname"></div><div id="dlgtext"></div><div id="dlgnext">▼ 繼續</div></div>
+</div>
+<div class="layer" id="touch">
+  <div id="joy"><div id="joyk"></div></div>
+  <button class="tbtn" id="btnRun">衝刺</button>
+  <button class="tbtn" id="btnAct">互動</button>
+  <button class="tbtn" id="btnJump">跳躍</button>
+  <button class="tbtn" id="btnAtk">劍技</button>
+</div>
+<div class="layer" id="start">
+  <div id="startcard">
+    <small>AINCRAD · 47TH FLOOR</small>
+    <h1>弗洛莉亞<span>繁花之城</span></h1>
+    <div class="en">FLORIA — THE FLOWER GARDEN</div>
+    <p>全塔最溫柔的一層。花瓣終年飄在空中，北邊的<b>回憶之丘</b>頂上，白色石床裡沉睡著能讓使魔回來的<b>靈魂之花</b>——失去的，還能挽回。</p>
+    <button id="btnStart">連結開始</button>
+    <div id="ctrls"><b>W A S D</b> 移動　<b>拖曳</b> 轉向　<b>Shift</b> 衝刺　<b>Space</b> 跳躍・二段跳・空中衝刺<br><b>左鍵 / J</b> 三段劍技　<b>E</b> 互動與對話　<b>N</b> 晝夜　<b>C</b> 觀景</div>
+  </div>
+  <div id="legal">粉絲非營利共創原型 · 無官方素材，全部程式生成<br>《刀劍神域》為川原礫／電擊文庫之作品</div>
+</div>
+<div id="loading"><div id="loadbox"><div class="ring"></div><div class="t">NOW LOADING</div><small id="loadmsg">正在種花…</small></div></div>
+<div id="err"></div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -70,6 +70,23 @@ flags:
     set_by: ["npc_heran_bribe_attempt"]
     effects: ["玩家下注被觀察", "大額下注觸發結算員盤查"]
     duration_days: 3
+  - id: "flag_f007_faction_casino_ascendant"
+    default: false
+    set_by: ["weekly_rake_settlement_casino_wins"]
+    effects: ["賭場街布幔換鈷藍", "港口進香料與酒", "環場衛兵由商會制服站崗", "NPC 抱怨商會週稅"]
+    duration_days: 7
+    mutually_exclusive_with: ["flag_f007_faction_capture_ascendant"]
+  - id: "flag_f007_faction_capture_ascendant"
+    default: false
+    set_by: ["weekly_rake_settlement_capture_wins"]
+    effects: ["賭場街布幔換橄欖綠", "港口進飼料與藥材", "環場衛兵由聯盟制服站崗", "NPC 抱怨聯盟週稅"]
+    duration_days: 7
+    mutually_exclusive_with: ["flag_f007_faction_casino_ascendant"]
+  - id: "flag_f007_black_market_known"
+    default: false
+    set_by: ["npc_tribra_cook_chip_refused", "quest_odds_night_dark_alley"]
+    effects: ["海濱暗巷裝備抵押對話開啟", "只知情不改任何經濟參數"]
+    duration_days: null
 flag_rules:
   - "互斥旗標同日只能成立一個，先成立者優先，後者寫入被引擎拒絕並記錄"
   - "duration_days 到期自動清除，清除時回寫 audio/environment 恢復常態聲景"

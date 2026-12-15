@@ -119,3 +119,4 @@ ai_role: "AI 協助考據整理、設計草案與文件撰寫；由層主 @jimmy
 - 技術：借共用 Contact AO、InstancedMesh、LINK START 模組；
   Draw Calls <120、60 fps、圖片 ≤500 KB、.glb 壓縮後 ≤3 MB
 - 交付前截圖與參考作並排自評；真實 GPU 幀率以實機測試為準
+> 3D Demo PR #247 實機品管中，模組拆分與共用模組沿用排入後續優化。
