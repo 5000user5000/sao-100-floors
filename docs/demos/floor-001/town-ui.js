@@ -1,6 +1,6 @@
 import { createPractice } from './practice.js?v=3';
 import { mountBar, lessons, slotSummary } from './palette.js?v=2';
-import { Floor001TownWorld } from './town-world.js?v=32';
+import { Floor001TownWorld } from './town-world.js?v=33';
 import { createMenu, quality, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js?v=1';
 import { registry } from './town-assets.js?v=16';
 import { runCanonLinkStart } from './link-start-sequence.js?v=15';
@@ -45,7 +45,9 @@ const places = {
   plains:['翡翠草原','背對黑鐵宮，從南門出城。'],
   gate:['迷宮之塔','沿草原石道前往南端的青銅巨門。']
 };
-const skies = { dawn:'晨曦', afternoon:'晴空', dusk:'黃昏', warning:'警報預覽' };
+const skies = {
+  realtime:'即時 (JST)', dawn:'晨曦', afternoon:'晴空', dusk:'黃昏', night:'夜空流星', warning:'警報預覽'
+};
 const coarse = matchMedia('(any-pointer: coarse)');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const key = 'f001.journey.v1';
@@ -88,7 +90,7 @@ function sync() {
   document.querySelector('.sao-radar-wrap').hidden = !prefs.radar;
   document.querySelector('.sao-hp-lv').textContent = `LV. ${level()}`;
   document.querySelector('.sao-hp-num').textContent = `${hp()} / ${hp()}`;
-  world?.budget.choose(prefs.quality);
+  world?.setQuality?.(prefs.quality);
   world?.setMuted(prefs.muted);
   world?.audio.setLevels(prefs.effects / 100, prefs.ambient / 100);
 }
@@ -175,7 +177,13 @@ function mapPage() {
     <p>${prefs.show ? '觀測模式 · 全區開放' : '新地標需先步行抵達。'}　X ${x.toFixed(1)}　Z ${z.toFixed(1)}</p>`;
 }
 function tools() {
+  const sky = world?.getSkySummary?.();
+  const shower = sky?.meteors?.length ? ` · ☄️ ${sky.meteors.join('、')}` : '';
+  const info = sky?.realTime
+    ? `<p style="margin-bottom:10px">🗼 日本時間 ${sky.realTime} · 🌙 月相照明 ${Math.round((sky.moonIllum || 0) * 100)}%${shower}</p>`
+    : '';
   return `${caption('SKY　/　天色')}
+    ${info}
     <div class="sky">${Object.entries(skies).map(([id,name]) =>
       `<button data-action="sky-${id}" aria-pressed="${world.timeKey===id}">${name}</button>`).join('')}</div>
     ${exploring() ? row('map','自由轉移','全部地標可用','map') : '<p>登入後可使用自由轉移。</p>'}
@@ -331,13 +339,13 @@ function use(action) {
   const [type,k] = action.split('-');
   if (type === 'quality' && Object.hasOwn(quality,k)) {
     prefs.quality = k;
-    world?.budget.choose(k);
+    world?.setQuality?.(k);
     save();
     syncSettings(sheet,prefs);
     play('select');
   } else if (type === 'toggle') {
     prefs[k] = !prefs[k];
-    if (k === 'show' && !prefs.show) world?.setTimeOfDay('afternoon');
+    if (k === 'show' && !prefs.show) world?.setTimeOfDay('realtime');
     sync();
     save();
     play('select');
