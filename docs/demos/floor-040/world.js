@@ -1,6 +1,6 @@
 // F040 co-creation | AI assisted. Reuse the Floor 001 PBR library without changing it.
 import * as T from 'three';
-import {createTownPBRMaterials, buildOrganicOakTree, buildMedievalTownHouse,
+import {createTownPBRMaterials, buildOrganicOakTree,
   buildLabyrinthCitadel, buildStreetLamp, buildMossyBoulder} from '../floor-001/town-assets.js';
 import {buildMeadow} from './meadow.js';
 import {fork,join,profile,crossing,door} from './routes.mjs';
@@ -81,6 +81,44 @@ function strip(root,mat,start,end,edge){
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setIndex(faces);g.computeVertexNormals();
   return shape(root,g,mat,0,0,0);
+}
+// Floor 040 owns its narrow plaza lots. The facade faces local -Z.
+function plazaHouse(m,h,slate){
+  const g=new T.Group(),wood=m.oakWoodMat,roof=slate?m.slateRoofMat:m.terracottaMat;
+  const glass=m.windowGlassMat||m.warmLanternMat||m.brassMat;
+  const cloth=slate?m.awningAzureMat:m.awningCrimsonMat;
+  box(g,m.limestoneMat,0,1.75,0,8.6,3.5,6.6);
+  box(g,m.tudorMat,0,(3.5+h)/2,0,9,h-3.5,7);
+  for(const y of [3.48,h])box(g,wood,0,y,0,9.22,.28,7.24);
+  for(const x of [-4.38,-1.46,1.46,4.38]){
+    box(g,wood,x,(3.5+h)/2,-3.51,.21,h-3.5,.22);
+    box(g,wood,x*.95,1.74,-3.31,.24,3.48,.26);
+  }
+  for(const side of [-1,1]){
+    box(g,roof,0,h+1.1,side*1.94,9.68,.26,4.78).rotation.x=side*.56;
+    for(let i=0;i<10;i++){
+      box(g,m.tudorMat,side*4.43,h+i*.24,0,.15,.26,6.94-i*.69);
+    }
+    box(g,wood,side*4.55,h+1.22,0,.18,2.56,.18);
+    box(g,wood,side*2.94,4.24,-3.6,2.28,.16,.6);
+    box(g,glass,side*2.94,1.93,-3.33,1.92,1.52,.12);
+    box(g,wood,side*2.94,1.93,-3.41,.1,1.6,.1);
+  }
+  box(g,wood,0,h+2.42,0,9.75,.22,.26);
+  box(g,m.limestoneMat,2.83,h+1.67,1,.84,3.45,.86);
+  box(g,wood,2.83,h+3.4,1,1.04,.22,1.04);
+  for(const x of [-2.94,0,2.94]){
+    const y=(h+3.5)/2;
+    box(g,wood,x,y,-3.54,1.8,2.42,.18);
+    box(g,glass,x,y,-3.65,1.51,2.12,.1);
+    box(g,wood,x,y,-3.74,.09,2.17,.09);
+    box(g,wood,x,y+.21,-3.74,1.55,.09,.09);
+  }
+  box(g,wood,0,1.35,-3.35,1.83,2.7,.19);
+  box(g,cloth||roof,0,3.03,-3.96,2.85,.13,1.68).rotation.x=-.32;
+  for(const y of [.48,2.21])box(g,m.wroughtIronMat,0,y,-3.47,1.77,.12,.06);
+  sphere(g,m.brassMat,.58,1.33,-3.52,.09,.09,.09);
+  return g;
 }
 export {put, shape, box, sphere, paint, lit, beam, tile, batch, createTownPBRMaterials};
 export function buildWorld(scene,wind,m=createTownPBRMaterials(wind)){
@@ -274,7 +312,7 @@ export function buildWorld(scene,wind,m=createTownPBRMaterials(wind)){
   // Buildings face the plaza; the approach narrows between two guild banners.
   for(const side of [-1,1]){
     for(let i=0;i<3;i++){
-      const house=buildMedievalTownHouse(m,{w:9,d:7,h:7.6+rand()*2.3,useSlate:i%2===1});
+      const house=plazaHouse(m,7.6+rand()*2.3,i%2===1);
       put(root,house,side*13.5,0,4-10*i).rotation.y=side*Math.PI/2;
     }
     for(const s of [-5,5,16,join+3,join+12]){

@@ -14,9 +14,11 @@ ai_role: "協助構思、撰寫初稿、製作 3D 試作與測試。新增內容
 
 # 第 40 層　艾恩葛朗特的攻略前線
 
-## 3D 試作 v1.0 · 建設中
+## 3D 試作 v1.0.1 · 建設中
 
-「艾恩葛朗特的攻略前線」沿用 [v0.1 提案](https://github.com/waterdolphinkiller/sao-100-floors/pull/85)的名稱。v1.0 指可玩試作的版本，樓層正式名稱與建設狀態以[總表](../INDEX.md)為準。
+「艾恩葛朗特的攻略前線」沿用 [v0.1 提案](https://github.com/waterdolphinkiller/sao-100-floors/pull/85)的名稱。版本號指可玩試作的版本，樓層正式名稱與建設狀態以[總表](../INDEX.md)為準。
+
+v1.0.1 修復第一層共用模組更新後無法進入廣場的問題。第 040 層自行建立街屋，繼續共用第一層的材質。離線打包器也會一併收錄新版材質所需的建築模組。
 
 [開啟場景](../../docs/demos/floor-040/index.html) · [地圖與模型](map.md) · [環境設定](environment.yaml) · [音樂與聲景](audio.md) · [守層戰練習](boss.md)
 
@@ -69,7 +71,7 @@ ai_role: "協助構思、撰寫初稿、製作 3D 試作與測試。新增內容
 以下指令均從倉庫根目錄手動執行。一般遊玩不需要執行這些工具。
 
 - 執行 `node --test floors/floor-040/tools/test_floor_040_roam.mjs floors/floor-040/tools/test_floor_040_combat.mjs`，在本機檢查地圖通行、NPC 互動與迷宮戰鬥。測試不需連網。
-- 執行 `python floors/floor-040/tools/build_floor_040.py ../Floor040-v1.0.html` 可打包獨立離線版。打包器只建立指定的新檔，不覆寫既有檔案。成品內含共用模型、貼圖與授權文字，開啟時不需網路。
+- 執行 `python floors/floor-040/tools/build_floor_040.py ../Floor040-v1.0.1.html` 可打包獨立離線版。打包器只建立指定的新檔，不覆寫既有檔案。成品內含共用模型、貼圖與授權文字，開啟時不需網路。
 
 預設打包時會透過 HTTPS 從 jsDelivr 取得 Three.js r170、meshoptimizer v0.23 的模組及授權文字。打包器會比對 JavaScript 模組的 SHA-256，若不符便停止。
 
