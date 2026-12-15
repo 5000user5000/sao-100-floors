@@ -209,8 +209,17 @@ addEventListener('keydown', (e) => {
     return;
   }
   const id = readSlot(e.code);
-  if (id !== null) { e.preventDefault(); startAttack(id); }
+  if (id !== null) { e.preventDefault(); startAttack(id); return; }
+  // 左手不離 WASD 的備用鍵：Q／E／F＝技能欄第 1／2／3 格（E、F 只在上面的交談／採集／訂製都不成立時才放技能）
+  const alt = { KeyQ: 0, KeyE: 1, KeyF: 2 }[e.code];
+  if (alt !== undefined) { e.preventDefault(); castSlot(alt); }
 });
+/** 依技能欄第 i 格目前綁的按鍵取技能（玩家在 K 改過欄位或按鍵也一致）。 */
+function castSlot(i) {
+  const b = document.querySelector(`#skill-bar button[data-slot="${i}"]`);
+  const id = b ? readSlot(b.getAttribute('aria-keyshortcuts') || String(i + 1)) : null;
+  if (id !== null) startAttack(id);
+}
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 const cam = { yaw: 0, pitch: 0.12, dist: 6.2 };   // 人眼高度、略過肩：地平線在畫面中上、天空約佔三成（參考第 41 層）
@@ -218,7 +227,23 @@ let dragId = null, lastX = 0, lastY = 0;
 const touchMove = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 const canvas = renderer.domElement;
 let clickStart = null; // 左鍵點擊（不拖曳）＝揮劍；拖曳＝環視
+// 滑鼠：右鍵點一下（不拖曳）＝技能 1、側鍵「上一頁」＝技能 2、「下一頁」＝技能 3。
+// 用 mouse 事件而不是 pointer 事件：按著左鍵拖曳環視時再按其他鍵，pointerdown 不會觸發，mousedown 會。
+let rClick = null;
+canvas.addEventListener('mousedown', (e) => {
+  if (S.blocked || craftOpen) return;
+  if (e.button === 2) rClick = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+  else if (e.button === 3 || e.button === 4) { e.preventDefault(); castSlot(e.button === 3 ? 1 : 2); }
+});
+addEventListener('mouseup', (e) => {
+  if (e.button === 3 || e.button === 4) { e.preventDefault(); return; }    // 不讓側鍵觸發瀏覽器上一頁／下一頁
+  if (e.button === 2 && rClick) {
+    const c = rClick; rClick = null;
+    if (!S.blocked && !craftOpen && Math.hypot(e.clientX - c.x, e.clientY - c.y) < 6 && e.timeStamp - c.t < 300) castSlot(0);
+  }
+});
 canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && (e.button === 3 || e.button === 4)) return;
   if (e.pointerType === 'touch' && e.clientX < innerWidth / 2) {
     Object.assign(touchMove, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
   } else {

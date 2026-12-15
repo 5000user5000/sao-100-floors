@@ -61,6 +61,11 @@ b,.gold{color:#ffd27a}
 /* ---- 第二版：戰鬥 HUD ---- */
 #hud-layer{position:fixed;inset:0;pointer-events:none;z-index:4}
 #hud-layer #skill-bar{left:50%;right:auto;transform:translateX(-50%);bottom:26px}
+/* 技能欄鍵帽旁標出左手備用鍵（Q／E／F；main.js 的 castSlot） */
+#skill-bar button[data-slot] kbd::after{font-size:.78em;opacity:.7;margin-left:.25em}
+#skill-bar button[data-slot="0"] kbd::after{content:"/Q"}
+#skill-bar button[data-slot="1"] kbd::after{content:"/E"}
+#skill-bar button[data-slot="2"] kbd::after{content:"/F"}
 #fxLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
 .dmg{position:absolute;left:0;top:0;font:800 19px/1 "Segoe UI",system-ui,sans-serif;color:#fff;text-shadow:0 0 6px #3ad0ff,0 2px 3px #000;white-space:nowrap;will-change:transform}
 .dmg.crit{color:#ffe08a;font-size:24px;text-shadow:0 0 8px #ffb020,0 2px 3px #000}
