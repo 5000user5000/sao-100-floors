@@ -1,45 +1,71 @@
 /**
- * SAO 100 Floors — Floor 001 Spatial Web Audio Engine (Town of Beginnings & Emerald Plains)
- * Zero-dependency procedural soundscape:
- * - LINK START hyper-tunnel sweep + Teleport Gate arrival chime
- * - Safe-Area sunlit D-major harp arpeggios & distant bell resonance
- * - Dynamic crossfade into Emerald Plains wind rush & open pastoral chords
- * - Proximity-based Plaza Fountain water trickle + subtle UI/NPC chimes
+ * SAO 100 Floors — Floor 001 Spatial Web Audio & Adaptive BGM Engine
+ * Combines compressed Ogg Vorbis zone/combat themes (with equal-power crossfades)
+ * and Web Audio API spatial ambience & UI SFX:
+ * - Safe Area (Town of Beginnings / Black Iron Palace): `floor-001-town-beginnings.ogg`
+ * - Outer Field (Emerald Plains): `floor-001-emerald-plains.ogg`
+ * - Field Monster Combat / Skill Practice outside Town: `floor-001-field-combat.ogg`
+ * - Fallback procedural D-major harp + wind/water loops if audio streaming fails
  */
+
+import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
 
 export class TownAudioEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
     this.running = false;
+    this.ambienceStarted = false;
     this.zone = 'town'; // 'town' | 'plains'
+    this.inCombat = false;
     this.fountainProx = 0.3;
     this.bgmTimer = null;
+    this._combatTimer = null;
     this.step = 0;
     this.windGain = null;
     this.waterGain = null;
+    this.bgm = new BgmCrossfader({
+      tracks: {
+        town: './audio/floor-001-town-beginnings.ogg',
+        plains: './audio/floor-001-emerald-plains.ogg',
+        combat: './audio/floor-001-field-combat.ogg',
+        boss: './audio/floor-001-boss-illfang.ogg',
+      },
+      baseVolumes: {
+        town: 0.44,
+        plains: 0.48,
+        combat: 0.52,
+        boss: 0.56,
+      },
+      fadeInMs: 1800,
+      fadeOutMs: 1400,
+      onFallback: () => this._startProceduralBgmFallback(),
+    });
   }
 
   init() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      this.ctx = new AC();
-      this.effects = this.ctx.createGain();
-      this.ambient = this.ctx.createGain();
-      this.effects.connect(this.ctx.destination);
-      this.ambient.connect(this.ctx.destination);
-      this.setLevels();
-      this._setupAmbientLoops();
+      if (AC) {
+        this.ctx = new AC();
+        this.effects = this.ctx.createGain();
+        this.ambient = this.ctx.createGain();
+        this.effects.connect(this.ctx.destination);
+        this.ambient.connect(this.ctx.destination);
+        this.setLevels();
+        this._setupAmbientLoops();
+      }
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx?.state === 'suspended') {
       this.ctx.resume();
     }
+    this.bgm.unlock();
   }
 
   setLevels(effects = this.effectLevel ?? 0.7, ambient = this.ambientLevel ?? 0.8) {
     this.effectLevel = effects;
     this.ambientLevel = ambient;
+    this.bgm.setMasterVolume(ambient);
     if (!this.ctx) return;
     this.effects.gain.setTargetAtTime(this.muted ? 0 : effects, this.ctx.currentTime, 0.025);
     this.ambient.gain.setTargetAtTime(this.muted ? 0 : ambient, this.ctx.currentTime, 0.025);
@@ -47,21 +73,102 @@ export class TownAudioEngine {
 
   setMuted(flag) {
     this.muted = !!flag;
+    this.bgm.setMuted(this.muted, 240);
     this.setLevels();
     if (this.windGain && this.ctx) {
-      this.windGain.gain.setTargetAtTime(this.muted ? 0 : (this.zone === 'plains' ? 0.095 : 0.025), this.ctx.currentTime, 0.25);
+      this.windGain.gain.setTargetAtTime(this.muted ? 0 : (this.zone === 'plains' ? 0.085 : 0.02), this.ctx.currentTime, 0.25);
     }
     if (this.waterGain && this.ctx) {
       this.waterGain.gain.setTargetAtTime(this.muted ? 0 : this.fountainProx * 0.065, this.ctx.currentTime, 0.2);
     }
   }
 
-  setZone(zone) {
-    if (this.zone === zone) return;
-    this.zone = zone;
-    if (this.windGain && this.ctx && !this.muted) {
-      this.windGain.gain.setTargetAtTime(zone === 'plains' ? 0.095 : 0.025, this.ctx.currentTime, 0.6);
+  _clearCombatTimer() {
+    if (this._combatTimer) {
+      clearTimeout(this._combatTimer);
+      this._combatTimer = null;
     }
+  }
+
+  _trackForZone(zone = this.zone) {
+    return zone === 'plains' ? 'plains' : 'town';
+  }
+
+  setZone(zone) {
+    const normalized = zone === 'plains' ? 'plains' : 'town';
+    const zoneChanged = this.zone !== normalized;
+    this.zone = normalized;
+
+    // Entering Town Safe Zone ends wild combat music immediately and crossfades back to town theme.
+    if (normalized === 'town' && this.inCombat) {
+      this.inCombat = false;
+      this._clearCombatTimer();
+    }
+
+    if (this.windGain && this.ctx && !this.muted) {
+      this.windGain.gain.setTargetAtTime(normalized === 'plains' ? 0.085 : 0.02, this.ctx.currentTime, 0.6);
+    }
+
+    if (this.ambienceStarted && !this.inCombat && (zoneChanged || this.bgm.activeId !== normalized)) {
+      this.bgm.play(normalized, { fadeInMs: 1800, fadeOutMs: 1400 });
+    }
+  }
+
+  /**
+   * Crossfades to Emerald Plains monster/combat BGM (`floor-001-field-combat.ogg`)
+   * and restores the ambient zone track cleanly after inactivity.
+   */
+  enterCombat(durationMs = 18000) {
+    this.init();
+    this.ambienceStarted = true;
+    this.inCombat = true;
+    this._clearCombatTimer();
+    this.bgm.play('combat', { fadeInMs: 900, fadeOutMs: 1100 });
+    if (durationMs > 0) {
+      this._combatTimer = setTimeout(() => {
+        this.exitCombat({ fadeInMs: 1800, fadeOutMs: 1600 });
+      }, durationMs);
+    }
+  }
+
+  exitCombat({ fadeInMs = 1800, fadeOutMs = 1500 } = {}) {
+    this._clearCombatTimer();
+    if (!this.inCombat) return;
+    this.inCombat = false;
+    if (this.ambienceStarted) {
+      this.bgm.play(this._trackForZone(), { fadeInMs, fadeOutMs });
+    }
+  }
+
+  fadeOutBgm(fadeMs = 450) {
+    this._clearCombatTimer();
+    this.bgm.stop({ fadeMs });
+  }
+
+  playFieldSlash() {
+    this.init();
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const dur = 0.22;
+    const sr = this.ctx.sampleRate;
+    const buf = this.ctx.createBuffer(1, Math.floor(sr * dur), sr);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.4);
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1900, t);
+    bp.frequency.exponentialRampToValueAtTime(420, t + dur);
+    bp.Q.value = 1.6;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.18, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(bp).connect(g).connect(this.effects);
+    src.start(t);
   }
 
   setFountainProximity(p) {
@@ -200,13 +307,22 @@ export class TownAudioEngine {
 
   startAmbience() {
     this.init();
+    this.ambienceStarted = true;
+
+    if (this.ctx && !this.muted) {
+      this.windGain?.gain.setTargetAtTime(this.zone === 'plains' ? 0.085 : 0.02, this.ctx.currentTime, 0.4);
+      this.waterGain?.gain.setTargetAtTime(this.fountainProx * 0.065, this.ctx.currentTime, 0.4);
+    }
+
+    const target = this.inCombat ? 'combat' : this._trackForZone();
+    if (!this.bgm.play(target, { fadeInMs: 2200, fadeOutMs: 1200 })) {
+      this._startProceduralBgmFallback();
+    }
+  }
+
+  _startProceduralBgmFallback() {
     if (this.running || !this.ctx) return;
     this.running = true;
-
-    if (!this.muted) {
-      this.windGain.gain.setTargetAtTime(0.028, this.ctx.currentTime, 0.4);
-      this.waterGain.gain.setTargetAtTime(this.fountainProx * 0.065, this.ctx.currentTime, 0.4);
-    }
 
     // Gentle SAO Aincrad Pastoral Harp & String Motifs (D Major / B Minor)
     const townHarp = [293.66, 369.99, 440.0, 587.33, 659.25, 587.33, 440.0, 369.99,
@@ -218,7 +334,6 @@ export class TownAudioEngine {
       const t = this.ctx.currentTime;
       const note = townHarp[this.step % townHarp.length];
 
-      // Plucked Harp Voice
       const osc = this.ctx.createOscillator();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(note, t);
@@ -234,7 +349,6 @@ export class TownAudioEngine {
       osc.start(t);
       osc.stop(t + 0.95);
 
-      // Sweeping Pastoral Pad on every 4th beat (stronger in Emerald Plains)
       if (this.step % 4 === 0) {
         const padFreq = this.zone === 'plains'
           ? plainsLead[(this.step / 4) % plainsLead.length] * 0.5

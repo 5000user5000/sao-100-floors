@@ -1,6 +1,6 @@
 import { createPractice } from './practice.js?v=3';
 import { mountBar, lessons, slotSummary } from './palette.js?v=2';
-import { Floor001TownWorld } from './town-world.js?v=29';
+import { Floor001TownWorld } from './town-world.js?v=30';
 import { createMenu, quality, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js?v=1';
 import { registry } from './town-assets.js?v=16';
 import { runCanonLinkStart } from './link-start-sequence.js?v=15';
@@ -303,6 +303,7 @@ for (const d of [sheet,ask]) {
 function gate() {
   question('前往守層大廳？','挑戰使用 Lv.4、1,000 HP 的預設數值，保留目前裝備。', () => {
     try { sessionStorage.setItem('f001.return',exploring() ? 'gate' : 'title'); } catch {}
+    world?.audio?.fadeOutBgm?.(240);
     document.body.classList.add('depart');
     setTimeout(() => location.assign('./boss.html'), motion() ? 195 : 0);
   });

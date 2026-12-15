@@ -17,7 +17,7 @@ import { readSlot } from './palette.js?v=2';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { TownAudioEngine } from './town-audio.js?v=3';
+import { TownAudioEngine } from './town-audio.js?v=4';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 import { loadTownPlayer } from './town-player.js?v=1';
 import { buildMarketStreet } from './market-street.js';
@@ -1975,6 +1975,9 @@ export class Floor001TownWorld {
     const snapZ = t.z + Math.cos(t.camYaw) * Math.cos(t.camPitch) * this.camDist;
     this.camera.position.set(snapX, Math.max(0.8, snapY), snapZ);
     this.camera.lookAt(t.x, this.player.y + 1.85, t.z);
+    const nextZone = t.z < -33.0 ? 'palace' : (t.z > 27.5 ? 'plains' : 'town');
+    this.zone = nextZone;
+    this.audio.setZone(nextZone === 'plains' ? 'plains' : 'town');
     this.audio.playNpcPing();
     this.hud.arrive(spot);
   }
@@ -2061,6 +2064,10 @@ export class Floor001TownWorld {
     if (this.lightTrace.active && this.lightTrace.age<.55) return;
     this.arrivalCamTimer=0;
     this.lightTrace.start(id,this.player,document.body.classList.contains('still'));
+    if (this.zone === 'plains') {
+      this.audio.enterCombat?.(18000);
+      this.audio.playFieldSlash?.();
+    }
     this.hud.preview(id);
   }
 

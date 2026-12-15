@@ -22,7 +22,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SaoAudioEngine } from './audio-engine.js?v=2';
+import { SaoAudioEngine } from './audio-engine.js?v=3';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 
 const WEAPONS = {
@@ -1414,7 +1414,7 @@ export class Floor001SliceGame {
   startFight() {
     this.audio.init();
     this.audio.setPhase(1);
-    this.audio.startBgm();
+    this.audio.startBgm({ track: 'boss', fadeInMs: 1200, restart: true });
 
     this.state = 'playing';
     this.inputBuffer=null;
@@ -1664,7 +1664,7 @@ export class Floor001SliceGame {
       this.state = 'victory';
       this.bossRig.root.visible = false;
       this.telegraphRing.material.opacity = 0;
-      this.audio.stopBgm();
+      this.audio.stopBgm({ fadeMs: 1200 });
       this.audio.playPolygonShatter();
       setTimeout(() => this.audio.playVictoryChord(), 380);
       this._spawnPolygonShatter(this.boss.x, this.boss.z);
@@ -1712,7 +1712,7 @@ export class Floor001SliceGame {
 
     if (this.player.hp <= 0) {
       this.state = 'defeat';
-      this.audio.stopBgm();
+      this.audio.stopBgm({ fadeMs: 1200 });
       this.audio.playPolygonShatter();
       this._spawnPolygonShatter(this.player.x, this.player.z);
       this.hud.onDefeat(this.ironman);

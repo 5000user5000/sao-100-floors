@@ -137,7 +137,19 @@
 - **`../../shared/link-start-login.js`（⭐ 推薦全樓層沿用！）**：**零依賴即插即用「LINK START 帳號登入過場」**——把第 1 層的純白光學五感校準、半透明 NerveGear 帳號登入玻璃窗（支援自動登入或讓玩家自訂帳號 ID 並跨層記憶）、彩虹光環潛行與自訂樓層名稱揭示抽成獨立模組，不佔 WebGL 上下文，3 行程式碼即可套用到第 2～100 層！👉 [線上試看示範頁](https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html)
 - `../floor-001/glb-rig-loader.js`：內建 `MeshoptDecoder` 與 **GPU 11 骨骼程序化自動綁骨（含真實膝蓋彎曲與腳步鎖地步態）**，把靜態 A-Pose `.glb` 直接轉成會跑步、揮劍、呼吸的 `THREE.SkinnedMesh`。
 - `../floor-001/aincrad-lighting.js`：單通道 WebGL2 4× MSAA **深度接觸陰影（Contact AO）＋四分之一解析度線性 Bloom ＋ 四段晝夜調色**電影後製管線。
+- `../../shared/audio/bgm-player.js`（⭐ 推薦全樓層沿用！）：**零依賴 Ogg 串流音樂交叉淡化引擎（`BgmCrossfader`）**——內建餘弦平滑淡入淡出、快速切換安全區／原野防抖、瀏覽器 Autoplay 首次互動補播及靜音／音量滑桿連動；搭配下方第 1 層 4 首壓縮 Ogg Vorbis 配樂（`floor-001-town-beginnings.ogg` / `floor-001-emerald-plains.ogg` / `floor-001-field-combat.ogg` / `floor-001-boss-illfang.ogg`，皆 ≤ 1.7 MB），詳見 [`docs/shared/audio/README.md`](../docs/shared/audio/README.md) 與 [`audio/bgm/README.md`](../audio/bgm/README.md)。
 - `../../sao-vfx.js`：全站統一的 **SAO 多邊形碎裂點擊特效＋雙層菱形 Color Cursor 游標＋橫向光束系統公告**。
+
+### 3.5 🎵 全服共用原創音樂套件（4 首壓縮 OGG Vorbis ＋ 淡入淡出規範，第 1～100 層即插即用！）
+- **授權**：`CC BY-SA 4.0`（44.1 kHz 立體聲 `Ogg Vorbis`，已裁切尾端靜音與 `-1.0 dB` 防削峰，單檔全數 ≤ 1.7 MB，合計僅 `5.69 MB`）
+- **目錄**：`docs/demos/floor-001/audio/`（在第 2～100 層 `docs/demos/floor-XXX/` 用 `../floor-001/audio/<檔名>` 引用，**不需重複提交二進位檔**）
+
+| 曲目檔名 | 場景定位（對應原始素材） | 時長 | 壓縮後大小 | 遊戲內建議淡入／淡出 |
+| :--- | :--- | :---: | :---: | :--- |
+| `floor-001-town-beginnings.ogg` | 進入遊戲＆起點之鎮安全區（`进入游戏在城镇内`） | `169.1 s` | `1,630 KB` | 開場進入城鎮 `2200 ms` 淡入；進出城門交叉淡化 `1800 ms / 1400 ms` |
+| `floor-001-emerald-plains.ogg` | 踏出城鎮外／翡翠草原探索（`出了城镇范围`） | `170.0 s` | `1,613.6 KB` | 離城進入原野 `1800 ms` 淡入（同步 `1400 ms` 淡出城鎮曲） |
+| `floor-001-field-combat.ogg` | 野外打怪＆城外劍技實戰（`打怪音效`） | `172.0 s` | `1,707.3 KB` | 進入戰鬥 `900 ms` 淡入；結束戰鬥或回安全區 `1500 ms` 平滑淡回 |
+| `floor-001-boss-illfang.ogg` | 守層 Boss 死鬥主題曲（`打boss音效`） | `64.1 s` | `869.0 KB` | 開戰自 `0:00` `1200 ms` 淡入；二階段漸強；勝敗結算 `1200 ms` 淡出 |
 
 ```js
 // 在任何 docs/demos/floor-XXX/index.html 中，3 行即可沿用全站統一的 LINK START 帳號登入過場：
