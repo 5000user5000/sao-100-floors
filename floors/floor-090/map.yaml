@@ -1,4 +1,4 @@
-# 第 90 層空間拓撲與 3D 座標規格（Floor 90 Spatial Map Spec v3.0）
+# 第 90 層空間拓撲與 3D 座標規格（Floor 90 Spatial Map Spec）
 # 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
 # glTF / Three.js 統一轉換：X = map.x（東）、Y = map.floor_z（上）、Z = -map.y（北為 -Z）
 floor: 90
@@ -28,10 +28,10 @@ dimensions:
   tower_cone_geometry: "艾恩葛朗特為下寬（10 km）上窄（1.55 km）開放通風正圓錐，南緣俯瞰下方 1–89 層必呈向外凸（Convex）階梯外坡"
 
 area_ratio_budget:
-  lampwatch_bastion_town_pct: 25         # 升級為重慶 8D 無高樓立體千人山城（12 地標 × 3 廣場）
-  overlook_and_starlight_rim_pct: 9      # 正南外懸 B 區長廊＋外環星海帶＋250° 外懸物資站接口
+  lampwatch_bastion_town_pct: 25         # 層疊立體無高樓千人山城（12 地標 × 3 廣場）
+  overlook_and_starlight_rim_pct: 9      # 正南外懸觀景長廊＋外環星海帶＋250° 外懸物資站接口
   nameless_crucible_and_clock_pct: 16    # 正北中軸無銘試劍原＋頭頂壓頂冷白鋼巨鐘陰影軸
-  frost_arch_barrens_west_pct: 22        # 方案 B 極致留白荒原（取消 24 面定日鏡，保留孤寂呼吸感）
+  frost_arch_barrens_west_pct: 22        # 西側覆霜斷拱留白荒原（保留孤寂呼吸感）
   counterweight_cable_gorge_pct: 16      # 東側封底冰霧開裂深谷（-10m）＋單線貨運礦車吊籃
   starlight_blade_cairn_boss_pct: 7      # 正北 Ø96 m 無頂星海圓形劍塚
   tuning_vault_and_outposts_pct: 5       # -18m 調音夾層＋3 處城外孤寂微地標
@@ -49,17 +49,16 @@ art_scale_compliance:
 
 blueprint_preview:
   file: "floors/floor-090/assets/preview-map.png"
-  overview_file: "floors/floor-090/assets/map-overview.jpg"
   aerial_hero: "floors/floor-090/assets/aerial.jpg"
   aerial_layout: "floors/floor-090/assets/aerial-layout.jpg"
-  generated_by: "v4.5 重慶 8D 無高樓活城零重疊封板圖（188 棟矮屋 × 6 主街 × 14 提燈天橋 × 3 廣場 × 12 地標）"
-  fog_of_war_default: "初抵解鎖守燈廊活城與 B 區觀景長廊；無銘試劍原、西荒原與東裂谷須實地探索或向克洛伊購買測繪卷軸解鎖"
+  generated_by: "守燈廊層疊立體山城平面藍圖（188 棟矮屋 × 6 主街 × 14 提燈天橋 × 3 廣場 × 12 地標）"
+  fog_of_war_default: "初抵解鎖守燈廊山城與白大理石燈火觀景長廊；無銘試劍原、西荒原與東裂谷須實地探索或向克洛伊購買測繪卷軸解鎖"
 
 zones:
   - id: "lampwatch-bastion"
     recommended_level: "111-116"
     sub_zone_id: "floor-090-lampwatch-bastion"
-    name_zh: "守燈廊・重慶 8D 立體千人山城（無高樓最後人間煙火）"
+    name_zh: "守燈廊・層疊立體千人山城（無高樓最後人間煙火）"
     name_en: "Lampwatch Bastion (Tiered Mountain Sanctuary)"
     type: "main_town"
     zone_tag: "safe_zone"
@@ -87,7 +86,7 @@ zones:
       - { id: "cloudsail-terminal", name: "雲帆商會大倉棧（承接 250° 城外懸崖物資運輸道）", pos: { x: -145.0, y: -485.0, floor_z: 12.0 } }
       - { id: "vanguard-conclave-hall", name: "公會聯合前哨總部（3D 戰術沙盤 & 克洛伊星圖測繪閣）", pos: { x: 0.0, y: -435.0, floor_z: 18.0 } }
       - { id: "north-apothecary-gate", name: "星樞北門檢哨（塞巴斯衛隊安全圈界碑 & 急救藥鋪）", pos: { x: 0.0, y: -355.0, floor_z: 22.0 } }
-    ore_cableway_plan_b:
+    ore_cableway:
       mode: "single_line_freight_only"
       start_depot: { x: 112.0, y: -555.0, z: 18.0 }
       mid_pylon: { x: 295.0, y: -265.0, z: 26.0 }
@@ -118,7 +117,7 @@ zones:
   - id: "lantern-rim-overlook"
     recommended_level: "111-116"
     sub_zone_id: "floor-090-lantern-rim"
-    name_zh: "B 區白大理石燈火觀景長廊 & 出征名牌鐵欄"
+    name_zh: "白大理石燈火觀景長廊 & 出征名牌鐵欄"
     name_en: "Lantern Rim Colonnade & Pledge Nameplate Railing"
     type: "overhang_landmark"
     zone_tag: "safe_zone"
@@ -133,7 +132,7 @@ zones:
     concept_art_status: "FINALIZED (assets/views/01.jpg)"
     landmarks:
       - { id: "tommykm-keeper-plaque", name: "第 90 層開拓層主青銅銘牌（TOMMYKM）& 孤燈", pos: { x: 0.0, y: -818.0, floor_z: 2.0 } }
-      - { id: "pledge-nameplate-railing", name: "出征立約青銅名牌鐵欄（方案 1：生還取回，陣亡永留）", pos: { x: -46.0, y: -788.0, floor_z: 2.0 } }
+      - { id: "pledge-nameplate-railing", name: "出征立約青銅名牌鐵欄（生還取回，陣亡永留）", pos: { x: -46.0, y: -788.0, floor_z: 2.0 } }
       - { id: "prism-mirror-array", name: "12 組萬家燈火導光稜鏡陣列（俯瞰向外凸 1–89 層燈海）", pos: { x: 46.0, y: -788.0, floor_z: 2.0 } }
 
   - id: "starlight-rim-ring"
@@ -173,7 +172,7 @@ zones:
   - id: "frost-arch-barrens"
     recommended_level: "111-113"
     sub_zone_id: "floor-090-frost-arch-barrens"
-    name_zh: "覆霜斷拱荒原（西側方案 B 極致留白）"
+    name_zh: "覆霜斷拱荒原（西側留白荒原）"
     name_en: "Frost-Arch Barrens (West Breathing Expanse)"
     type: "field"
     zone_tag: "field"
@@ -182,7 +181,7 @@ zones:
     floor_z: 16.0
     top_z: 58.0
     radius_m: 235.0
-    note: "v3.0 正式採方案 B 極致留白：取消 24 面定日鏡陣列，改為空曠覆霜冷石裂隙地（透出鋼格柵）與稀疏純白大理石神殿斷拱"
+    note: "開闊覆霜冷石裂隙地（透出鋼格柵）與稀疏純白大理石神殿斷拱，保留全層約 35% 荒涼留白呼吸空間"
     landmarks:
       - { id: "windbreak-arch-camp", name: "斷拱守風營（城外孤寂微地標 #1：2–3 頂背風石棚與炭爐，接克洛伊與葛倫支線）", pos: { x: -390.0, y: -110.0, floor_z: 16.0 } }
       - { id: "crystal-seam-west", name: "星海共振晶簇裂隙露頭", pos: { x: -565.0, y: 65.0, floor_z: 16.0 } }
@@ -241,7 +240,7 @@ zones:
 
 routes:
   - { from: "sky-winch-supply-depot", to: "lampwatch-bastion", distance_m: 290, walk_s: 205, run_s: 72, note: "沿 250° 亮燈白石拱橋高架運輸道直入西門自由市集廣場" }
-  - { from: "lampwatch-bastion", to: "lantern-rim-overlook", distance_m: 165, walk_s: 118, run_s: 42, note: "經託付迴廊直通 B 區純白觀景長廊" }
+  - { from: "lampwatch-bastion", to: "lantern-rim-overlook", distance_m: 165, walk_s: 118, run_s: 42, note: "經託付迴廊直通白大理石觀景長廊" }
   - { from: "lampwatch-bastion", to: "nameless-crucible", distance_m: 360, walk_s: 257, run_s: 90, note: "自 +22m 北門誓師廣場踏入覆霜無銘試劍原" }
   - { from: "lampwatch-bastion", to: "frost-arch-barrens", distance_m: 480, walk_s: 342, run_s: 120, note: "經西側石坡抵《斷拱守風營》與覆霜神殿斷拱荒原" }
   - { from: "lampwatch-bastion", to: "counterweight-cable-gorge", distance_m: 550, walk_s: 392, run_s: 138, note: "沿單線礦車吊籃線與懸索橋直達東側裂谷與《深谷礦索中途驛》" }
