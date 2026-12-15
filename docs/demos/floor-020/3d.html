@@ -127,6 +127,12 @@ body.touch #note{display:none}
 .card{padding:22px 18px}.card h1{font-size:21px}.card .cols{grid-template-columns:1fr}
 #pid{font-size:11px}#sysbtns{top:48px}#dialogue{bottom:250px;font-size:13px}
 }
+#assetLoad{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:40;
+display:none;padding:8px 18px;font-size:12px;letter-spacing:.12em;color:#eaf4ff;
+background:rgba(10,18,30,.72);border:1px solid rgba(160,210,255,.45);
+clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);pointer-events:none}
+#assetLoadBar{height:3px;background:rgba(255,255,255,.18);margin-top:6px;overflow:hidden}
+#assetLoadFill{height:100%;width:0%;background:#ffd76a;transition:width .35s}
 </style>
 <script type="importmap">
 {"imports":{
@@ -167,6 +173,7 @@ WASD 移動 · Shift 衝刺 · Space 翻滾 · J / 左鍵揮劍<br>
 <div id="bannerSub"></div><div class="rule"></div></div>
 <div class="hud panel" id="dialogue"></div>
 <div class="hud panel" id="pauseTag">暫 停<small>P / Esc 恢復</small></div>
+<div id="assetLoad"><span id="assetLoadText">共用資產載入中…</span><div id="assetLoadBar"><div id="assetLoadFill"></div></div></div>
 <div id="stick"><div id="knob"></div></div>
 <button class="tbtn" id="atkBtn" type="button">揮劍</button>
 <button class="tbtn" id="rollBtn" type="button">翻滾</button>
@@ -215,6 +222,9 @@ Floor 020 太陽平原與古石陣 — 3D 實機版 Demo（Three.js 單檔）
 共用 LINK START 登入模組以 import 引用（不複製其程式碼）；
 本地預覽 import 失敗時 fallback 為訪客 ID。
 Three.js 以 import map 自 CDN 載入，載入失敗顯示友善錯誤卡。
+V2：部署後以相對路徑漸進載入全服共用資產（第 1 層 GLB 角色/環境、PBR 貼圖、
+HDRI、aincrad-lighting 光影管線）與本層 OGG 配樂；任一載入失敗或逾時皆
+fallback 回程序化版本，本地預覽相對路徑不存在時同樣走 fallback，不白屏。
 ============================================================ */
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -247,6 +257,8 @@ let bossGroup,bossArm,bossCore,bossWedge,bossTele,bossShield;
 let stars,sunDisc,sunGlow,clouds=[],windowMats=[],runeMats=[];
 let skyDome,rimLight,dustMotes,deckLights=[];
 let composer=null,bloomPass=null,grassShader=null;
+const MATREFS={};
+const SHARED={started:false,done:0,total:0,pipeline:null,pipelineMood:'',pipelineOff:false};
 const QUALITY={level:0,lowT:0,dpr:1.75};
 let fragments=[],trailPts=[];
 const keys=new Set();
@@ -626,13 +638,15 @@ roughness:0.42,metalness:0.86,envMapIntensity:1.15});
 const matSteelDark=new THREE.MeshStandardMaterial({color:0x46505c,roughness:0.5,metalness:0.85});
 const matGold=new THREE.MeshStandardMaterial({color:0xd9a94e,roughness:0.32,metalness:0.9,
 emissive:0x6a4408,emissiveIntensity:0.5});
+MATREFS.ground=matGround;MATREFS.stone=matStone;MATREFS.steel=matSteel;MATREFS.steelDark=matSteelDark;
 
 /* 金色平原 */
 const ground=new THREE.Mesh(new THREE.CircleGeometry(116,72),matGround);
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 /* 石陣圓盤與道路 */
-const plaza=new THREE.Mesh(new THREE.CircleGeometry(42,56),
-new THREE.MeshStandardMaterial({map:stoneTex,color:0xcbb894,roughness:1}));
+const matPlaza=new THREE.MeshStandardMaterial({map:stoneTex,color:0xcbb894,roughness:1});
+MATREFS.plaza=matPlaza;
+const plaza=new THREE.Mesh(new THREE.CircleGeometry(42,56),matPlaza);
 plaza.rotation.x=-Math.PI/2;plaza.position.y=0.03;plaza.receiveShadow=true;scene.add(plaza);
 const plazaRing=new THREE.Mesh(new THREE.RingGeometry(40.6,42,72),matGold);
 plazaRing.rotation.x=-Math.PI/2;plazaRing.position.y=0.06;plazaRing.receiveShadow=true;scene.add(plazaRing);
@@ -727,6 +741,7 @@ const matRoof=new THREE.MeshStandardMaterial({map:roofTileTexture('#8a4a34','rgb
 const matRoof2=new THREE.MeshStandardMaterial({map:roofTileTexture('#5d6b7a','rgba(28,36,46,0.85)'),roughness:0.62,metalness:0.34,envMapIntensity:0.8});
 const woodTex=woodTexture();
 const matWood=new THREE.MeshStandardMaterial({map:woodTex,bumpMap:woodTex,bumpScale:0.5,roughness:0.94});
+MATREFS.wall=matWall;MATREFS.wall2=matWall2;MATREFS.roof=matRoof;MATREFS.roof2=matRoof2;MATREFS.wood=matWood;MATREFS.path=matPath;
 function house(x,z,w,d,h,rotY,wallMat,roofMat){
 const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotY;
 addContactShadow(0,0,Math.max(w,d)*0.78,0.42,g,0.06);
@@ -1827,6 +1842,11 @@ rimLight.color.setHex(sun.night?0x7fa8e8:0xbfe0ff);
 }
 deckLights.forEach(m=>{m.opacity=0.1+winI*0.34;});
 if(AU.windGain)AU.windGain.gain.value=phaseInfo(t).wind*(AU.muted?0:1);
+if(SHARED.pipeline&&!SHARED.pipelineOff){
+const mood=S.stage===2?'warning':(t<25?'dawn':(t>=60&&t<85?'dusk':'day'));
+if(mood!==SHARED.pipelineMood){SHARED.pipelineMood=mood;
+try{SHARED.pipeline.setMood(mood);}catch(e){SHARED.pipelineOff=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;}}
+}
 }
 /* 影子方向與長度（影子投向太陽反方向） */
 function shadowVec(sun,height){
@@ -2083,7 +2103,7 @@ if('ontouchstart' in window)document.body.classList.add('touch');
 $('muteBtn').addEventListener('click',()=>{audioInit();toggleMute();});
 $('pauseBtn').addEventListener('click',togglePause);
 $('startBtn').addEventListener('click',()=>{
-audioInit();
+audioInit();startMusic();
 $('intro').style.display='none';
 S.intro=false;S.playing=true;
 showBanner('對 錶','站進刻痕石的影線尖端 — 影子同時是地圖與時鐘',3);
@@ -2094,6 +2114,7 @@ $('ov-btn').addEventListener('click',resetGame);
 function toggleMute(){
 AU.muted=!AU.muted;
 if(AU.master)AU.master.gain.value=AU.muted?0:0.9;
+applyMusicVolume();
 $('muteBtn').textContent=AU.muted?'音效 關':'音效 開';
 }
 function togglePause(){
@@ -2568,6 +2589,7 @@ if(rig.backSword)rig.backSword.visible=!swinging;
 if(P.rollT>=0){
 const t=P.rollT/0.48;
 rig.inner.rotation.x=t*TAU;
+if(rig.glbWrap){rig.glbWrap.rotation.x=t*TAU;rig.glbWrap.position.y=Math.sin(t*Math.PI)*0.3;}
 rig.inner.position.y=Math.sin(t*Math.PI)*0.3;
 rig.armL.rotation.x=-2.3;rig.armR.rotation.x=-2.3;
 rig.elbowL.rotation.x=-0.9;rig.elbowR.rotation.x=-0.9;
@@ -2576,6 +2598,8 @@ rig.kneeL.rotation.x=1.9;rig.kneeR.rotation.x=1.9;
 rig.headG.rotation.x=0.55;
 }else{
 rig.inner.rotation.x=0;
+if(rig.glbWrap){rig.glbWrap.rotation.x=0;
+rig.glbWrap.position.y=Math.abs(Math.cos(P.runPhase))*0.06*clamp(P.speed/10.2,0,1);}
 /* 步頻與移動速度綁定，避免滑步 */
 if(P.speed>0.25)P.runPhase+=dt*P.speed*2.55;
 else P.runPhase+=dt*1.6;
@@ -2664,6 +2688,7 @@ if(trailPts.length>TRAIL_MAX)trailPts.pop();
 trailPts.pop();trailPts.pop();
 }
 updateTrail();
+updateSharedActors(dt);
 }
 function updateCamera(dt){
 if(S.intro||!S.started)CAM.yaw+=dt*0.07;
@@ -2721,12 +2746,243 @@ st.gem.position.y=st.h+1.35+Math.sin(S.time*2+i*2)*0.18;
 }
 });
 }
+
+/* ============================================================
+V2 共用資產層（漸進增強）：部署路徑 docs/demos/floor-020/ 下
+以相對路徑引用第 1 層共用資產與引擎，不複製任何共用檔案。
+任一資產載入失敗/逾時 → 保留程序化版本；本地預覽走 fallback。
+============================================================ */
+function withTimeout(promise,ms){
+return Promise.race([promise,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
+}
+function assetProgress(label){
+SHARED.done++;
+const el=$('assetLoad');
+if(el){el.style.display='block';
+$('assetLoadText').textContent='共用資產 '+SHARED.done+'/'+SHARED.total+(label?' · '+label:'');
+$('assetLoadFill').style.width=Math.round(SHARED.done/Math.max(1,SHARED.total)*100)+'%';
+if(SHARED.done>=SHARED.total)setTimeout(()=>{el.style.display='none';},1600);}
+}
+function shadowify(root){
+root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+if(o.material&&o.material.transparent)o.castShadow=false;}});
+}
+function attachGlb(rig,res){
+const node=(res&&(res.group||res.model))||null;
+if(!node)return false;
+const wrap=new THREE.Group();
+wrap.add(node);shadowify(node);
+rig.group.add(wrap);
+rig.glbWrap=wrap;rig.glb=res;rig.glbPoseBroken=false;
+if(rig.inner)rig.inner.visible=false;
+/* 動畫 clip（若有）：挑 walk/run/idle，否則第一個；updatePose 優先於 mixer */
+try{
+const clips=res.animations||[];
+if(clips.length&&THREE.AnimationMixer){
+rig.mixer=new THREE.AnimationMixer(node);
+const clip=clips.find(c=>/walk|run|idle/i.test(c.name||''))||clips[0];
+rig.mixer.clipAction(clip).play();
+}
+}catch(e){rig.mixer=null;}
+return true;
+}
+function updateSharedActors(dt){
+const speedRatio=clamp(P.speed/10.2,0,1);
+const drive=(rig,isPlayer)=>{
+if(!rig||!rig.glbWrap)return;
+const res=rig.glb;
+if(res&&typeof res.updatePose==='function'&&!rig.glbPoseBroken){
+try{res.updatePose(dt,isPlayer?speedRatio:0,S.time);}
+catch(e){rig.glbPoseBroken=true;}
+}else if(rig.mixer){
+rig.mixer.timeScale=isPlayer?0.35+speedRatio*1.5:0.6;
+rig.mixer.update(dt);
+}
+};
+drive(playerRig,true);
+for(const npc of npcs)drive(npc.rig,false);
+}
+async function loadSharedCharacters(){
+let mod=null;
+try{mod=await withTimeout(import('../floor-001/glb-rig-loader.js'),8000);}
+catch(e){for(let i=0;i<4;i++)assetProgress('角色模型 fallback 程序化');return;}
+if(!mod||typeof mod.loadSmartGlb!=='function'){for(let i=0;i<4;i++)assetProgress('角色模型 fallback 程序化');return;}
+const jobs=[
+{rig:playerRig,file:'player_swordsman.glb',h:1.74,role:'player',label:'玩家模型'},
+];
+const npcMap={'賽拉斯':{file:'npc_blacksmith.glb',h:1.72,role:'npc'},
+'莉塔':{file:'ally_rapier_fencer.glb',h:1.6,role:'ally'},
+'諾艾爾':{file:'npc_argo.glb',h:1.66,role:'npc'}};
+for(const npc of npcs){
+const m=npcMap[npc.def.name];
+if(m)jobs.push({rig:npc.rig,file:m.file,h:m.h,role:m.role,label:npc.def.name+'模型'});
+}
+await Promise.all(jobs.map(async j=>{
+try{
+const res=await withTimeout(mod.loadSmartGlb(j.file,{targetHeight:j.h,role:j.role}),8000);
+assetProgress(attachGlb(j.rig,res)?j.label:j.label+' fallback');
+}catch(e){assetProgress(j.label+' fallback');}
+}));
+}
+async function loadSharedEnv(){
+let mod=null;
+try{mod=await withTimeout(import('../floor-001/env-model-loader.js'),8000);}
+catch(e){for(let i=0;i<8;i++)assetProgress('城鎮建築 fallback 程序化');return;}
+if(!mod||typeof mod.loadEnvGlb!=='function'){for(let i=0;i<8;i++)assetProgress('城鎮建築 fallback 程序化');return;}
+/* 補強影鐘鎮（避開出生點 -62,30 與主路線），迷宮塔放石門遠景 */
+const defs=[
+{file:'env_tudor_shop_red.glb',x:-58,z:48,rot:-0.5,h:7.5,box:4.4,label:'商店'},
+{file:'env_tudor_tavern_blue.glb',x:-88,z:45,rot:0.25,h:8.5,box:4.8,label:'酒館'},
+{file:'env_clocktower.glb',x:-95,z:30,rot:0.4,h:19,box:3.2,label:'鐘樓'},
+{file:'env_fountain.glb',x:-63,z:24.5,rot:0,h:3.2,r:2.4,label:'噴泉'},
+{file:'env_market_cart.glb',x:-59,z:19,rot:0.7,h:3,r:1.9,label:'市集推車'},
+{file:'env_blacksmith_stall.glb',x:-71,z:51,rot:-0.3,h:4.2,r:2.4,label:'鐵匠攤'},
+{file:'env_south_gatehouse.glb',x:90,z:17,rot:-Math.PI/2,h:10,box:5,label:'門樓'},
+{file:'env_labyrinth_tower.glb',x:99,z:-24,rot:0.3,h:36,box:6,label:'迷宮塔遠景'}
+];
+await Promise.all(defs.map(async d=>{
+try{
+const res=await withTimeout(mod.loadEnvGlb(d.file,{targetHeight:d.h}),8000);
+if(res&&res.group){
+res.group.position.set(d.x,0,d.z);res.group.rotation.y=d.rot;
+shadowify(res.group);scene.add(res.group);
+addContactShadow(d.x,d.z,(d.box||d.r)*1.25,0.42);
+if(d.box)boxes.push({x:d.x,z:d.z,hx:d.box,hz:d.box});
+else colliders.push({x:d.x,z:d.z,r:d.r});
+assetProgress(d.label);
+}else assetProgress(d.label+' fallback');
+}catch(e){assetProgress(d.label+' fallback');}
+}));
+}
+async function loadSharedPbr(){
+const base='../floor-001/textures/pbr/';
+const loader=new THREE.TextureLoader();
+const loadTex=async(file,srgb,rep)=>{
+let t;
+try{t=await withTimeout(loader.loadAsync(base+file),8000);}
+catch(e){t=await withTimeout(loader.loadAsync(base+file.replace('_','/')),8000);}
+t.wrapS=t.wrapT=THREE.RepeatWrapping;
+if(rep)t.repeat.set(rep,rep);
+if(srgb)t.colorSpace=THREE.SRGBColorSpace;
+t.anisotropy=8;return t;
+};
+const applySet=async(mat,name,rep)=>{
+if(!mat)return false;
+try{
+const[diff,nor,rough]=await Promise.all([
+loadTex(name+'_diff.webp',true,rep),
+loadTex(name+'_nor.webp',false,rep),
+loadTex(name+'_rough.webp',false,rep)]);
+mat.map=diff;mat.normalMap=nor;mat.roughnessMap=rough;
+mat.bumpMap=null;mat.color&&mat.color.setHex(0xffffff);
+mat.needsUpdate=true;return true;
+}catch(e){return false;}
+};
+const jobs=[
+[MATREFS.plaza,'cobble',14,'廣場石板 PBR'],
+[MATREFS.path,'cobble',6,'道路 PBR'],
+[MATREFS.stone,'castle_stone',2,'巨石/石門 PBR'],
+[MATREFS.steel,'dark_iron',10,'鋼鐵外環 PBR'],
+[MATREFS.wall,'plaster',2,'鎮屋牆面 PBR'],
+[MATREFS.roof,'roof',3,'屋頂 PBR'],
+[MATREFS.wood,'oak_wood',2,'木材 PBR']
+];
+await Promise.all(jobs.map(async j=>{
+assetProgress((await applySet(j[0],j[1],j[2]))?j[3]:j[3]+' fallback');
+}));
+/* HDRI 環境光（CC0），失敗保留程序 PMREM 環境 */
+try{
+const{RGBELoader}=await withTimeout(import('three/addons/loaders/RGBELoader.js'),8000);
+const hdr=await withTimeout(new RGBELoader().loadAsync(base+'aincrad_sky_1k.hdr'),8000);
+const pmrem=new THREE.PMREMGenerator(renderer);
+scene.environment=pmrem.fromEquirectangular(hdr).texture;
+hdr.dispose();pmrem.dispose();
+assetProgress('HDRI 環境光');
+}catch(e){assetProgress('HDRI fallback 程序環境');}
+}
+function loadSharedAssets(){
+if(SHARED.started)return;SHARED.started=true;
+SHARED.total=4+8+7+1;SHARED.done=0; /* 角色4+環境8+PBR7+HDRI1 */
+const el=$('assetLoad');
+if(el){el.style.display='block';$('assetLoadText').textContent='共用資產載入中…（逾時自動 fallback）';}
+loadSharedCharacters();
+loadSharedEnv();
+loadSharedPbr();
+/* 8 秒後先進遊戲：載入提示收起，資產陸續換上（漸進增強） */
+setTimeout(()=>{const e2=$('assetLoad');if(e2)e2.style.display='none';},8000);
+}
+/* ---------- 本層 OGG 配樂串流（城鎮/野外/石門/Boss 切歌淡入淡出） ---------- */
+const MUSIC={started:false,failed:false,cur:'',els:{},vol:0.5,timer:0,
+tracks:{town:'../../../floors/floor-020/audio/01-shadeclock-town.ogg',
+field:'../../../floors/floor-020/audio/02-sun-plain-field.ogg',
+gate:'../../../floors/floor-020/audio/03-calibration-gate.ogg',
+boss:'../../../floors/floor-020/audio/04-gnomon-warden.ogg'}};
+function musicZone(){
+if(S.stage===2)return'boss';
+if(S.stage===1)return'gate';
+return(P.x<-50&&P.z>2&&P.z<56)?'town':'field';
+}
+function applyMusicVolume(){
+for(const k in MUSIC.els){
+const el=MUSIC.els[k];
+el.volume=AU.muted?0:MUSIC.vol*(k===MUSIC.cur?1:0);
+}
+}
+function startMusic(){
+if(MUSIC.started||MUSIC.failed)return;MUSIC.started=true;
+try{
+for(const k in MUSIC.tracks){
+const el=new Audio(MUSIC.tracks[k]);
+el.loop=true;el.preload='auto';el.volume=0;
+el.addEventListener('error',()=>{MUSIC.failed=true;},{once:true});
+MUSIC.els[k]=el;
+}
+MUSIC.cur=musicZone();
+const p=MUSIC.els[MUSIC.cur].play();
+if(p&&p.catch)p.catch(()=>{MUSIC.failed=true;/* fallback 程序合成音效 */});
+applyMusicVolume();
+}catch(e){MUSIC.failed=true;}
+}
+function updateMusic(dt){
+if(!MUSIC.started||MUSIC.failed)return;
+MUSIC.timer-=dt;if(MUSIC.timer>0)return;MUSIC.timer=0.8;
+const zone=musicZone();
+if(zone!==MUSIC.cur){
+const old=MUSIC.els[MUSIC.cur],next=MUSIC.els[zone];
+MUSIC.cur=zone;
+if(next){const p=next.play();if(p&&p.catch)p.catch(()=>{MUSIC.failed=true;});}
+if(old)setTimeout(()=>{try{old.pause();old.currentTime=0;}catch(e){}},1400);
+}
+/* 淡入淡出：每 0.8 秒朝目標音量逼近 */
+for(const k in MUSIC.els){
+const el=MUSIC.els[k];
+const target=AU.muted?0:(k===MUSIC.cur?MUSIC.vol:0);
+el.volume=clamp(el.volume+(target-el.volume)*0.45,0,1);
+}
+}
+
 /* ---------- 後製：Bloom（克制）＋自適應效能 ---------- */
 function renderFrame(){
+if(SHARED.pipeline&&!SHARED.pipelineOff&&QUALITY.level<2){
+try{SHARED.pipeline.render(scene);return;}
+catch(e){SHARED.pipelineOff=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;}}
 if(composer&&QUALITY.level<2){try{composer.render();return;}catch(e){composer=null;}}
 renderer.render(scene,camera);
 }
 async function initPost(){
+/* V2：優先全服共用 aincrad-lighting（4x MSAA Contact AO＋Bloom＋電影調色），
+失敗 fallback 既有 EffectComposer；不複製共用引擎檔，僅相對路徑 import。 */
+try{
+const mod=await withTimeout(import('../floor-001/aincrad-lighting.js'),8000);
+if(mod&&typeof mod.createAincradCinemaPipeline==='function'){
+const pipe=mod.createAincradCinemaPipeline(renderer,camera);
+if(pipe&&typeof pipe.render==='function'){
+SHARED.pipeline=pipe;SHARED.pipelineMood='';
+renderer.toneMapping=THREE.NoToneMapping; /* 管線內部 filmic+gamma，避免雙重 */
+return;
+}
+}
+}catch(e){SHARED.pipeline=null;}
 try{
 const[{EffectComposer},{RenderPass},{UnrealBloomPass},{OutputPass}]=await Promise.all([
 import('three/addons/postprocessing/EffectComposer.js'),
@@ -2801,6 +3057,7 @@ updateAmbient(dt);
 updateBeacon(sun);
 updateCamera(dt);
 applySky(S.cycle,sun);
+updateMusic(dt);
 mapT-=dt;
 if(mapT<=0){mapT=0.12;drawMinimap(sun);}
 updateHUD();
@@ -2819,6 +3076,7 @@ S.started=true;S.playerId=playerId||'GUEST';
 $('pid').textContent='PLAYER '+S.playerId;
 $('intro').style.display='flex';
 updateHUD();updateBossBars();
+loadSharedAssets(); /* LINK START 後漸進載入共用資產，不擋開場卡 */
 }
 async function boot(){
 try{
