@@ -68,13 +68,13 @@ export function buildChamber(THREE, mat, tex, mesh, scene) {
     chipBoxLid = mesh(new THREE.BoxGeometry(1.95, .2, 1.5), mat.iron, -1.2, -3.36, 4.7, chamber);
     chipBoxLid.name = 'vaultChipBoxLid';
     mesh(new THREE.TorusGeometry(.42, .07, 8, 24), mat.gold, -1.2, -3.2, 4.7, chamber).rotation.x = Math.PI / 2;
-    // 跨層彩蛋＋二選一：與籌碼箱並排，位置避開右側鐵籠與寶石（外部建議座標會撞籠）。
+    // 香料箱查封條：與籌碼箱並排，位置避開右側鐵籠與寶石（外部建議座標會撞籠）。
     spiceCrate = mesh(new THREE.BoxGeometry(1.55, 1.0, 1.2),
       new THREE.MeshStandardMaterial({ color: 0xb85d28, emissive: 0x6b2808, emissiveIntensity: .32, roughness: .72 }),
       1.25, -3.95, 4.7, chamber);
     spiceCrate.name = 'spiceCrate';
     mesh(new THREE.BoxGeometry(1.65, .16, 1.3), mat.iron, 1.25, -3.38, 4.7, chamber);
-    mesh(new THREE.BoxGeometry(.9, .34, .04), vaultMat.ledger, 1.25, -3.85, 5.32, chamber); // 第6層→第8層封條牌
+    mesh(new THREE.BoxGeometry(.9, .34, .04), vaultMat.ledger, 1.25, -3.85, 5.32, chamber); // 商隊封條牌（來源樓層與日期，規格未指定樓層號）
 
     chamberTorch = new THREE.PointLight(0xff9436, 60, 34, 1.6);
     chamberTorch.position.set(0, 2.5, 0);
@@ -110,7 +110,7 @@ export function buildChamber(THREE, mat, tex, mesh, scene) {
 export function createChamberStory() {
   let act = 0;
   let heatResist = false;
-  let choice = null; // 'chips' | 'spice'
+  let choice = null; // 'chips'（香料只查封條，依規格不私自交易）
   const hints = {
     1: '第一幕・潛入：點左側發光染色桶，查地下廄舍的黑幕',
     2: '第二幕・黑幕：染色劑證據確鑿，核對封蠟與外頁編碼（不拆封）',
@@ -136,7 +136,7 @@ export function createChamberStory() {
     },
     inspectSpice() {
       // 規格：封蠟帳本護送至轉移門、香料由商隊運入料理攤；此處只查封條，不自創交易。
-      return { ok: false, message: '📦 貨箱封條寫著「第 6 層商隊 → 第 8 層」，耐熱香料屬商隊貨，不私自取用。' };
+      return { ok: false, message: '📦 貨箱封條標有來源樓層與日期，耐熱香料屬商隊貨，只查封條、不私自取用。' };
     },
     claim() {
       if (act === 3) { act = 4; choice = 'chips'; return { ok: true, message: '🎁 黑幕曝光！查扣籌碼 +300 VC 已入帳' }; }

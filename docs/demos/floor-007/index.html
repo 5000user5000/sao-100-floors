@@ -190,6 +190,7 @@
     body.exploring #saoHud, body.bossfight #saoHud{display:block;left:10px;top:auto;bottom:calc(158px + env(safe-area-inset-bottom));transform:scale(.68);transform-origin:bottom left}
   }
 </style>
+<!-- three 本地 floor-041 為 r170，與 addons r170 同版，非混版本 -->
 <script type="importmap">
 {"imports":{"three":"../floor-041/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
@@ -401,7 +402,7 @@ function mesh(geometry, material, x = 0, y = 0, z = 0, parent = scene) {
 const seaFx = buildSea(THREE, mat, mesh, scene);
 const skyFx = buildSky(THREE, scene); // 漸層天空球取代單色背景
 { // 艾恩葛朗特上層鋼鐵桁架剪影（fog:false 防遠霧吃掉，低透明保藍天）
-  const g = new THREE.Group(); g.position.y = 230;
+  const g = new THREE.Group(); g.position.y = 380; // environment.yaml sky_dome_ceiling_height_m
   const m = new THREE.MeshBasicMaterial({ color: 0x3b5366, transparent: true, opacity: .16, depthWrite: false, fog: false });
   for (const [r, tube] of [[180, 1.8], [290, 2.6]]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, 48), m); ring.rotation.x = Math.PI / 2; g.add(ring); }
   const beamGeo = new THREE.BoxGeometry(2.2, 2.2, 290);
@@ -865,7 +866,7 @@ let rescuePending = false;
 function checkBankruptcy() {
   if (chips > 0 || rescuePending) return;
   rescuePending = true;
-  setStatus('🍺 老麥搭話：「輸光了吧？別跟賭場借錢。幫我去木棧道搬趟椰子水，給你 100 VC 東山再起。」');
+  setStatus('🍺 老麥搭話：「輸光了吧？別跟賭場借錢。Demo 試玩補給 100 VC，東山再起。」');
   setTimeout(() => { chips += 100; rescuePending = false; renderOdds(); setStatus('📦 零工完成，Demo 試玩補給 +100 VC（防破產閘二機制；金額為 Demo 專用、非 economy-spec 數值，provisional）'); }, 2200);
 }
 function redeemVipBeach() {
@@ -879,6 +880,7 @@ const lifeSkills = createLifeSkills({
   onStatus: setStatus,
   onHeatBuff: (on) => { lifeHeatBuff = Boolean(on); },
   onChips: (delta) => { chips += delta; renderOdds(); },
+  getChips: () => chips,
 });
 document.querySelector('#capLife').onclick = () => lifeSkills.openPanel();
 document.querySelector('#capBroker').onclick = () => lifeSkills.openNpcDialogue();
@@ -1021,7 +1023,7 @@ function bossDodge() {
 function bossParry() {
   if (bossIntroTimer > 0) return; // 登場運鏡中不接受戰鬥輸入
   if (!combat.on || performance.now() < combat.stunUntil) return;
-  combat.parryUntil = performance.now() + 280; combat.parries++; // 彈反窗口 0.28s，對齊前搖閱讀
+  combat.parryUntil = performance.now() + 280; combat.parries++; // 精準窗口：命中前 0.28s 內按下才有效，太早按會過期（provisional）
   setStatus('🛡️ 彈反架勢——爪擊／掃尾命中瞬間格擋');
 }
 function bossSwitch() {
@@ -1143,6 +1145,7 @@ addEventListener('keydown', (e) => {
 // 桌機鍵鼠：左鍵揮劍、右鍵彈反。Shift 已是快走、Q 已是彈反、R 已是 Switch，不照外部鍵位硬改衝突。
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (!combat.on || !matchMedia('(pointer:fine)').matches) return;
+  if (explore.on && !pointerLook.locked) return; // 首次點擊只鎖鼠（click 事件），不出招
   if (e.button === 0) bossAttack();
   else if (e.button === 2) bossParry();
 });

@@ -28,11 +28,17 @@ return base;
 }
 }
 
+function safeStorage() {
+try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } // 封鎖儲存時存取本身會拋 SecurityError
+}
+
 export function createLifeSkills({
 onStatus = () => {},
 onHeatBuff = () => {},
 onChips = () => {},
-storage = typeof localStorage!== 'undefined'? localStorage: null,
+getChips = () => Infinity,
+heatBuffMs = 180000, // provisional 3 分鐘，規格未定時長
+storage = safeStorage(),
 random = Math.random,
 } = {}) {
 const state = loadState(storage);
@@ -95,11 +101,14 @@ panel.append(head);
 panel.style.display = 'block';
 }
 
+let heatTimer = null;
 function cookMeal() {
 state.cook = clampSkill(state.cook + 12);
 save();
 onHeatBuff(true);
-onStatus(`🍲 自炊耐熱料理完成（食材成本未登記 price_anchors，provisional），料理熟練度 ${state.cook}。火龍吐息傷害減半（🔥 耐熱中）`);
+clearTimeout(heatTimer);
+heatTimer = setTimeout(() => { onHeatBuff(false); onStatus('🔥 耐熱料理效果結束（3 分鐘 provisional）'); }, heatBuffMs);
+onStatus(`🍲 自炊耐熱料理完成（食材成本未登記 price_anchors，provisional），料理熟練度 ${state.cook}。火龍吐息傷害減半 3 分鐘（provisional）`);
 if (isOpen()) openPanel();
 return state.cook;
 }
@@ -141,6 +150,10 @@ panel.append(dex);
 const INTEL_PRICE = 50; // provisional，規格只定先報價、附可信度，未定金額
 function chooseNpc(option) {
 // 灰帽規格：先報價、後內容，每句情報附可信度；不免費、不倒貼籌碼。
+if ((option === 'intel' || option === 'caravan') && getChips() < INTEL_PRICE) {
+onStatus(`🕵️ 灰帽：「${INTEL_PRICE} VC 都拿不出來？先去賺籌碼。」（目前 ${getChips()} VC，未扣款）`);
+return false;
+}
 if (option === 'intel') {
 onChips(-INTEL_PRICE);
 onStatus(`🕵️ 灰帽收 ${INTEL_PRICE} VC（provisional）：「冷門注碼在最後一分鐘暴增，別追。」可信度 70%`);

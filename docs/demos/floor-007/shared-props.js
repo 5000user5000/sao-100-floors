@@ -2,9 +2,9 @@
 // 授權：repo 雙授權，程式 MIT、創作資產 CC BY-SA 4.0（見 repo LICENSE）；本檔自寫。
 // eco 跳過、idle 延後、逐件失敗靜默降級。外部建議的 docs/shared/models/* 路徑實查不存在，不引用。
 // 快取在 env-model-loader 的 _rawCache（單次下載＋clone）；本檔不重複快取，避免骨骼模型 clone 失真。
+// 香料攤用市集推車（鐵匠攤語意不符）；迷宮塔程序化版已在正確位置，不再疊共用塔模型
 const ENV = [
-  { id: 'labyrinthTower', file: 'env_labyrinth_tower.glb', opts: { targetHeight: 42, sinkY: 0, preset: 'prop' }, pos: [-120, 0, -150], rotY: 0.4 },
-  { id: 'spiceStall', file: 'env_blacksmith_stall.glb', opts: { targetHeight: 3.2, sinkY: 0.04, preset: 'prop' }, pos: [18, 0.04, 24], rotY: -0.8 },
+  { id: 'spiceStall', file: 'env_market_cart.glb', opts: { targetHeight: 3.2, sinkY: 0.04, preset: 'prop' }, pos: [18, 0.04, 24], rotY: -0.8 },
 ];
 export function initSharedProps(scene, { eco = false } = {}) {
   const loaded = {};
