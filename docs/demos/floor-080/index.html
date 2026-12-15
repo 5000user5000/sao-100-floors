@@ -554,6 +554,18 @@ const TD_HALL_DIMS = {
 function tdHallInside(mx, my) {
   return mx > HALL.inXMin && mx < HALL.inXMax && my > HALL.inYMin && my < HALL.inYMax;
 }
+// TD-4l-4：大廳混合係數 hallBlend（0 戶外～1 廳內；每幀由 updateAcousticState 更新）
+// 廳內（扣掉玄關）=1；南門玄關從外門洞口 my=inYMin 到內門洞口（深 vestibuleDepth）線性 0→1；
+// 西門、東北門以門洞內外各 1.5 m 漸變；其他 = 0。
+function tdHallBlend(mx, my) {
+  const sd = HALL.southDoor, vy0 = HALL.inYMin, vy1 = HALL.inYMin + sd.vestibuleDepth;
+  if (Math.abs(mx - sd.x) < sd.w * 0.5 && my >= vy0 - 1e-6 && my < vy1) return Math.max(0, Math.min(1, (my - vy0) / sd.vestibuleDepth));
+  const wd = HALL.westDoor;
+  if (Math.abs(my - wd.y) < wd.w * 0.5 && Math.abs(mx - wd.x) < 1.5) return Math.max(0, Math.min(1, (mx - (wd.x - 1.5)) / 3.0));
+  const nd = HALL.neDoor;
+  if (Math.abs(mx - nd.x) < nd.w * 0.5 && Math.abs(my - nd.y) < 1.5) return Math.max(0, Math.min(1, ((nd.y + 1.5) - my) / 3.0));
+  return (tdHallInside(mx, my) && my >= vy1) ? 1 : 0;
+}
 // 室內分支（TECH TD-4l-3，不套 §7.4 戶外規則；以道具中心判定）：
 // ① 主軸淨空 ② 東西走道 ③ 門內 2.0 m 半圓 ④ 離牆 ≥ 0.6（exempt：櫃台／倉儲灣） ⑤ 離主爐圓心 ≥ 2.4；玄關內不可放
 function tdHallPlaceOk(mx, my, exempt = false) {
@@ -4891,6 +4903,15 @@ window.__td.hallClear = () => {
   return { dome: domeOk, blocks: blocksOk, lamps: lampsOk, stoves: stovesOk, flags: flagsOk, walkers: walkersOk };
 };
 
+// TD-4l-4 驗收：音訊節點即時快照（lowpass／atten／reverb／床聲增益／hallBlend）
+window.__td.audio = () => audioNodes ? {
+  hallBlend: window.__td.hallBlend ?? 0,
+  lowpassHz: audioNodes.domeFilter.frequency.value, atten: audioNodes.domeGain.gain.value,
+  reverbSend: audioNodes.reverbSend.gain.value, crackle: audioNodes.crackleGain.gain.value, murmur: audioNodes.murmurGain.gain.value,
+  windGain: audioNodes.windGain.gain.value, t: audioCtx.currentTime,
+} : null;
+window.__td.tdHallBlend = tdHallBlend;
+
 // TD-4l-3 驗收：道具違規、道具互撞、NPC 與道具包圍盒交集（NPC 以半徑 0.3 m 圓、porter 取整條路徑）
 window.__td.hallPropAudit = () => {
   const items = TD_HALL_PLAN.items;
@@ -7217,7 +7238,7 @@ function updateNPCs(dt, w) {
   npcUniforms.uNpcTime.value = cloudUniforms.uTime.value;
   npcUniforms.uWindDirX.value = w.dirX;
   npcUniforms.uWindDirZ.value = w.dirZ;
-  npcUniforms.uCloakAmp.value = (0.03 + 0.004 * w.speed) * (w.gust > 0.5 ? 2.0 : 1.0);
+  npcUniforms.uCloakAmp.value = (0.03 + 0.004 * w.speed) * (w.gust > 0.5 ? 2.0 : 1.0) * ((window.__td?.hallBlend ?? 0) > 0.5 ? 0.0 : 1.0); // TD-4l-4：廳內有效風速 × 0
 
   const castSh = (cloudQuality === "high");
   if (npcMeshes.headMesh.castShadow !== castSh) {
@@ -8060,6 +8081,9 @@ let manualGustRem = 0.0;
 let gustPrecursorRem = 0.0;
 let screechRem = 0.0;
 let screechCooldown = 3.0;
+let crackleNextT = 0.0;
+let crackleSeed = 80041;
+const crackleRand = () => { crackleSeed = (crackleSeed * 48271) % 2147483647; return (crackleSeed - 1) / 2147483646; };
 let clangCooldown = 6.0;
 let clangEnvRem = 0.0;
 const audioMixer = { wind: 1.0, cable: 1.0, groan: 1.0, creak: 1.0, screech: 1.0, clang: 1.0 };
@@ -8067,7 +8091,7 @@ const audioMixer = { wind: 1.0, cable: 1.0, groan: 1.0, creak: 1.0, screech: 1.0
 window.__audioState = {
   enabled: false, damper: "default",
   humGain: 0, chimeGain: 0, chimeFreq: 220, windGain: 0, whistleGain: 0,
-  windSpeed: 18.0, gustActive: false, isIndoor: false, domeLowpassHz: 18000, domeAtten: 1.0, proxGain: 1.0,
+  windSpeed: 18.0, gustActive: false, hallBlend: 0, isIndoor: false, domeLowpassHz: 18000, domeAtten: 1.0, proxGain: 1.0,
   windBodyGain: 0, cableGain: 0, cableSemitoneShift: 0, groanGain: 0, creakGain: 0, screechGain: 0, clangGain: 0,
   mixer: { ...audioMixer },
 };
@@ -8161,6 +8185,38 @@ function initAudioGraph() {
     pCh[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11));
     b6 = white * 0.115926;
   }
+
+  // TD-4l-4：餘燼亭室內聲床（程序化，不經 domeFilter，直接進 master）
+  // 爐火劈啪：白噪音 → 帶通 2.5 kHz Q1.2 → 突波包絡（updateAcousticState 排程）→ gain 0.16×hallBlend
+  const crackleSrc = ctx.createBufferSource();
+  crackleSrc.buffer = whiteBuf;
+  crackleSrc.loop = true;
+  const crackleBp = ctx.createBiquadFilter();
+  crackleBp.type = "bandpass"; crackleBp.frequency.value = 2500.0; crackleBp.Q.value = 1.2;
+  const crackleEnv = ctx.createGain();
+  crackleEnv.gain.value = 0.0;
+  const crackleGain = ctx.createGain();
+  crackleGain.gain.value = 0.0;
+  crackleSrc.connect(crackleBp).connect(crackleEnv).connect(crackleGain).connect(master);
+  crackleSrc.start();
+  // 人聲嘈雜：粉紅噪音 → 帶通 300～1200 Hz（中心 600、Q 0.5）→ 0.3 Hz 慢速調變 → gain 0.05×hallBlend
+  const murmurSrc = ctx.createBufferSource();
+  murmurSrc.buffer = pinkBuf;
+  murmurSrc.loop = true;
+  const murmurBp = ctx.createBiquadFilter();
+  murmurBp.type = "bandpass"; murmurBp.frequency.value = 600.0; murmurBp.Q.value = 0.5;
+  const murmurMod = ctx.createGain();
+  murmurMod.gain.value = 0.7;
+  const murmurLfo = ctx.createOscillator();
+  murmurLfo.frequency.value = 0.3;
+  const murmurLfoDepth = ctx.createGain();
+  murmurLfoDepth.gain.value = 0.3;
+  murmurLfo.connect(murmurLfoDepth).connect(murmurMod.gain);
+  const murmurGain = ctx.createGain();
+  murmurGain.gain.value = 0.0;
+  murmurSrc.connect(murmurBp).connect(murmurMod).connect(murmurGain).connect(master);
+  murmurSrc.start();
+  murmurLfo.start();
 
   // Layer 0a: 52 Hz 外殼鋼樑低頻共振 + 104 Hz / 156 Hz 泛音（保留既有層）
   const humGain = ctx.createGain();
@@ -8311,7 +8367,8 @@ function initAudioGraph() {
 
   audioCtx = ctx;
   audioNodes = {
-    master, domeFilter, domeGain,
+    master, domeFilter, domeGain, reverbSend,
+    crackleEnv, crackleGain, murmurGain,
     humGain, chimeOsc, chimeFilter, chimeGain, whistleOsc, whistleGain,
     rumbleGain, windFilter, windGain,
     cableFilters, cableGain,
@@ -8380,6 +8437,8 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
   const isIndoor = (subZoneId === runtime.zones.helios.subId);
   const isGearwork = (subZoneId === runtime.zones.gearwork.subId);
   const proxGain = computeStructureProximity(mx, my);
+  const hallBlend = tdHallBlend(mx, my); // TD-4l-4
+  if (window.__td) window.__td.hallBlend = hallBlend;
 
   // 由現有風速範圍、陣風脈衝與 20 秒換向週期驅動即時風速
   const gustWave = 0.5 + 0.5 * Math.sin(windClock * 0.45) * Math.cos(windClock * 0.19);
@@ -8401,10 +8460,11 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
   const chimeAlertOn = (damper === "tuned_chime" && falconAlertRem > 0);
   const chimeFreq = chimeAlertOn ? 233.1 : 220.0;
 
-  const windBodyTarget = (0.04 + 0.24 * windNorm * (0.7 + 0.3 * gustWave)) * audioMixer.wind;
-  const rumbleTarget = (0.05 + 0.26 * windNorm) * audioMixer.wind;
+  const windIn = 1.0 - hallBlend; // 廳內風聲淡出
+  const windBodyTarget = (0.04 + 0.24 * windNorm * (0.7 + 0.3 * gustWave)) * audioMixer.wind * windIn;
+  const rumbleTarget = (0.05 + 0.26 * windNorm) * audioMixer.wind * windIn;
   const windFreq = Math.min(900.0, Math.max(300.0, 300.0 + 480.0 * windNorm));
-  const cableTarget = (0.02 + 0.16 * windNorm) * audioMixer.cable;
+  const cableTarget = (0.02 + 0.16 * windNorm) * audioMixer.cable * windIn;
 
   const nearReversal = (cycleRem <= 1.5 || cycleRem >= 18.5);
   const groanTarget = ((gustWave > 0.70 || nearReversal || manualGustRem > 0) ? (0.08 + 0.14 * windNorm) : 0.015) * proxGain * audioMixer.groan;
@@ -8412,8 +8472,11 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
   const screechTarget = (gustActive && screechRem > 0 ? 0.14 * windNorm : 0.0) * audioMixer.screech;
   const clangTarget = (clangEnvRem > 0 ? 0.20 : 0.0) * audioMixer.clang;
 
-  const domeLowpassHz = isIndoor ? 400.0 : 18000.0;
-  const domeAtten = isIndoor ? 0.38 : 1.0;
+  const domeLowpassHz = isIndoor ? 400.0 + (220.0 - 400.0) * hallBlend : 18000.0;
+  const domeAtten = isIndoor ? 0.38 + (0.20 - 0.38) * hallBlend : 1.0;
+  const reverbTarget = isIndoor ? 0.12 + 0.13 * hallBlend : 0.28;
+  const crackleTarget = 0.16 * hallBlend;
+  const murmurTarget = 0.05 * hallBlend;
 
   // AA-2：20 秒洩氣哨音為迷宮專屬機制，迷宮外歸零 0.0
   const whistleActive = isGearwork && (cycleRem <= 3.0);
@@ -8433,6 +8496,7 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
     isIndoor,
     domeLowpassHz,
     domeAtten,
+    hallBlend: Number(hallBlend.toFixed(3)),
     proxGain: Number(proxGain.toFixed(4)),
     windBodyGain: Number(windBodyTarget.toFixed(4)),
     cableGain: Number(cableTarget.toFixed(4)),
@@ -8449,12 +8513,27 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
     locked: "52 Hz 降噪 -60% + 鋼鐵聲景 (locked)",
     tuned_chime: chimeAlertOn ? "⚠ 預警上移 233.1 Hz (+1 半音)" : "220 Hz 風鳴預警 + 鋼鐵聲景",
   };
-  hudAcoustic.textContent = `${labelMap[damper]} · ${effectiveWind.toFixed(1)} m/s${isIndoor ? " · 穹頂低通400Hz" : ""}（${audioEnabled ? "播放中" : "靜音"}）`;
+  hudAcoustic.textContent = `${labelMap[damper]} · ${effectiveWind.toFixed(1)} m/s${isIndoor ? (hallBlend > 0.5 ? " · 室內低通220Hz" : " · 穹頂低通400Hz") : ""}（${audioEnabled ? "播放中" : "靜音"}）`;
 
   if (audioEnabled && audioCtx && audioNodes) {
     const t = audioCtx.currentTime;
-    audioNodes.domeFilter.frequency.setTargetAtTime(domeLowpassHz, t, 0.15);
-    audioNodes.domeGain.gain.setTargetAtTime(domeAtten, t, 0.15);
+    audioNodes.domeFilter.frequency.setTargetAtTime(domeLowpassHz, t, 0.35);
+    audioNodes.domeGain.gain.setTargetAtTime(domeAtten, t, 0.35);
+    audioNodes.reverbSend.gain.setTargetAtTime(reverbTarget, t, 0.35);
+    audioNodes.crackleGain.gain.setTargetAtTime(crackleTarget, t, 0.35);
+    audioNodes.murmurGain.gain.setTargetAtTime(murmurTarget, t, 0.35);
+    // 劈啪突波：每秒 3～7 次、各 15～40 ms，往前排程 0.25 s
+    if (hallBlend > 0.02) {
+      if (crackleNextT < t) crackleNextT = t;
+      while (crackleNextT < t + 0.25) {
+        const dur = 0.015 + 0.025 * crackleRand();
+        const peak = 0.5 + 0.5 * crackleRand();
+        audioNodes.crackleEnv.gain.setValueAtTime(0.0, crackleNextT);
+        audioNodes.crackleEnv.gain.linearRampToValueAtTime(peak, crackleNextT + dur * 0.2);
+        audioNodes.crackleEnv.gain.linearRampToValueAtTime(0.0, crackleNextT + dur);
+        crackleNextT += dur + 1.0 / (3.0 + 4.0 * crackleRand());
+      }
+    }
     audioNodes.humGain.gain.setTargetAtTime(humTarget, t, 0.08);
     audioNodes.chimeGain.gain.setTargetAtTime(chimeTarget, t, 0.08);
     audioNodes.chimeOsc.frequency.setTargetAtTime(chimeFreq, t, 0.08);
@@ -8775,7 +8854,7 @@ renderer.setAnimationLoop((now) => {
     const nearLitBrazier = braziersLit && outerBrazierCenters.some((b) => Math.hypot(mx - b.mx, my - b.my) <= runtime.warm.brazierRadius);
     const activeLabels = [];
     if (zInfo.id === runtime.zones.helios.subId) {
-      activeLabels.push(`暖爐防風圈(${runtime.warm.townRate}/s)`);
+      activeLabels.push(`暖爐防風圈(${runtime.warm.townRate}/s)` + (tdHallBlend(mx, my) > 0.5 ? "・餘燼亭室內（無風）" : ""));
     } else if (nearLitBrazier) {
       activeLabels.push(`暖爐防風圈(${runtime.warm.brazierRate}/s)`);
     } else if (potionRem > 0) {
