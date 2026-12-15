@@ -1,8 +1,8 @@
 # 第 27 層全感官環境規格（Floor 27 Sensory Environment Spec）
-# 錨點：原著錨點只有主城羅恩堡（Ronbaru）、直徑 7.4 km；參數數值為規格
+# 錨點：原著錨點只有主城隆貝爾（Ronbaru）、直徑 7.4 km；參數數值為規格
 floor: 27
 zone_id: "floor-027-ronbaru"
-zone_name: "羅恩堡主城與龍眠溪谷（溫霧淺灘／針葉林坡／銀沙溪段／黑岩採掘面／龍眠迴廊）"
+zone_name: "隆貝爾主城與龍眠溪谷（溫霧淺灘／針葉林坡／銀沙溪段／黑岩採掘面／龍眠迴廊）"
 human_curator: "@james941022"
 ai_assisted: true
 ai_role: "AI 依 Act III 規範與認領承諾（issue #145）建立環境參數，待人類逐字審校，送交社群審核（🔵社群校對期）"
@@ -54,16 +54,16 @@ lighting:
   sky_dome_ceiling_height_m: 380
   sunlight_kelvin_noon: 5600
   sunset_kelvin: 3000
-  night_ambient_source: "人工星幕微光、羅恩堡街燈與溪聲亭燈火；溪谷夜間只有守望台鈴陣的微光與溪面霧光"
-  steel_castle_visibility: "約 25%（Act III）。守望台鋼骨瞭望架、溪上鐵索步橋、採掘面鋼軌與迴廊熱氣閥為鋼鐵錨點；羅恩堡城內以原木、黑石與針葉林建材為主"
+  night_ambient_source: "人工星幕微光、隆貝爾街燈與溪聲亭燈火；溪谷夜間只有守望台鈴陣的微光與溪面霧光"
+  steel_castle_visibility: "約 25%（Act III）。守望台鋼骨瞭望架、溪上鐵索步橋、採掘面鋼軌與迴廊熱氣閥為鋼鐵錨點；隆貝爾城內以原木、黑石與針葉林建材為主"
 
 zones:
   - zone_id: "floor-027-ronbaru-town"
-    name_zh: "羅恩堡主城（谷口台地）"
+    name_zh: "隆貝爾主城（谷口台地）"
     canon_status: "城名為原著錨點；分區【本計畫原創】"
     temp_c_range: [13.0, 23.0]
     safe_zone: true
-    note: "羅恩堡全境為安全圈：轉移門廣場、守望台、測溫所、銀紋鍛冶坊、旅店溪聲亭、道具屋、公會聯絡所；城內震動不計入驚擾計量"
+    note: "隆貝爾全境為安全圈：轉移門廣場、守望台、測溫所、銀紋鍛冶坊、旅店溪聲亭、道具屋、公會聯絡所；城內震動不計入驚擾計量"
   - zone_id: "floor-027-warm-shoal"
     name_zh: "龍眠溪谷・溫霧淺灘"
     canon_status: "【本計畫原創】"
@@ -105,7 +105,7 @@ zones:
 
 sensory_details:
   olfactory_scents:
-    - source: "羅恩堡轉移門廣場（清晨）"
+    - source: "隆貝爾轉移門廣場（清晨）"
       intensity: 0.5
       note: "溪水蒸氣的硫磺淡味混著針葉松脂與溪聲亭的早餐煙火"
     - source: "銀紋鍛冶坊"
@@ -118,7 +118,7 @@ sensory_details:
       intensity: 0.6
       note: "熱石、機油與霧源深處傳來的、無法形容的溫暖氣息"
   tactile_surfaces:
-    - material: "羅恩堡台地黑石板"
+    - material: "隆貝爾台地黑石板"
       friction: 0.7
       temperature_feel: "被溪霧長期浸潤，終日微涼潮潤"
       footstep_feedback: "靴底敲擊沉實，呼吸刻度環的銀紋嵌線處有細微凹槽可感"

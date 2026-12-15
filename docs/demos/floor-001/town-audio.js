@@ -25,6 +25,11 @@ export class TownAudioEngine {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
+      this.effects = this.ctx.createGain();
+      this.ambient = this.ctx.createGain();
+      this.effects.connect(this.ctx.destination);
+      this.ambient.connect(this.ctx.destination);
+      this.setLevels();
       this._setupAmbientLoops();
     }
     if (this.ctx.state === 'suspended') {
@@ -32,8 +37,17 @@ export class TownAudioEngine {
     }
   }
 
+  setLevels(effects = this.effectLevel ?? 0.7, ambient = this.ambientLevel ?? 0.8) {
+    this.effectLevel = effects;
+    this.ambientLevel = ambient;
+    if (!this.ctx) return;
+    this.effects.gain.setTargetAtTime(this.muted ? 0 : effects, this.ctx.currentTime, 0.025);
+    this.ambient.gain.setTargetAtTime(this.muted ? 0 : ambient, this.ctx.currentTime, 0.025);
+  }
+
   setMuted(flag) {
     this.muted = !!flag;
+    this.setLevels();
     if (this.windGain && this.ctx) {
       this.windGain.gain.setTargetAtTime(this.muted ? 0 : (this.zone === 'plains' ? 0.095 : 0.025), this.ctx.currentTime, 0.25);
     }
@@ -80,7 +94,7 @@ export class TownAudioEngine {
     windFilter.Q.value = 1.6;
     this.windGain = this.ctx.createGain();
     this.windGain.gain.value = 0.001;
-    windSrc.connect(windFilter).connect(this.windGain).connect(this.ctx.destination);
+    windSrc.connect(windFilter).connect(this.windGain).connect(this.ambient);
     windSrc.start();
 
     // Fountain Water Trickle (high sparkly bandpass)
@@ -93,7 +107,7 @@ export class TownAudioEngine {
     waterFilter.Q.value = 2.4;
     this.waterGain = this.ctx.createGain();
     this.waterGain.gain.value = 0.001;
-    waterSrc.connect(waterFilter).connect(this.waterGain).connect(this.ctx.destination);
+    waterSrc.connect(waterFilter).connect(this.waterGain).connect(this.ambient);
     waterSrc.start();
   }
 
@@ -114,7 +128,7 @@ export class TownAudioEngine {
       g.gain.linearRampToValueAtTime(0.11 / (1 + idx * 0.14), st + 0.03);
       g.gain.exponentialRampToValueAtTime(0.0005, st + 0.85);
 
-      osc.connect(g).connect(this.ctx.destination);
+      osc.connect(g).connect(this.effects);
       osc.start(st);
       osc.stop(st + 0.9);
     });
@@ -132,7 +146,7 @@ export class TownAudioEngine {
       g.gain.setValueAtTime(0.001, t);
       g.gain.linearRampToValueAtTime(0.065 / (1 + i * 0.18), t + 0.12);
       g.gain.exponentialRampToValueAtTime(0.0005, t + 2.4);
-      osc.connect(g).connect(this.ctx.destination);
+      osc.connect(g).connect(this.effects);
       osc.start(t);
       osc.stop(t + 2.45);
     });
@@ -149,7 +163,7 @@ export class TownAudioEngine {
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.075, st);
       g.gain.exponentialRampToValueAtTime(0.0006, st + 0.24);
-      osc.connect(g).connect(this.ctx.destination);
+      osc.connect(g).connect(this.effects);
       osc.start(st);
       osc.stop(st + 0.26);
     });
@@ -178,7 +192,7 @@ export class TownAudioEngine {
       g.gain.setValueAtTime(0.0008, t);
       g.gain.linearRampToValueAtTime(p.amp, t + 0.018);
       g.gain.exponentialRampToValueAtTime(0.0004, t + p.dur);
-      osc.connect(g).connect(this.ctx.destination);
+      osc.connect(g).connect(this.effects);
       osc.start(t);
       osc.stop(t + p.dur + 0.05);
     });
@@ -216,7 +230,7 @@ export class TownAudioEngine {
       g.gain.setValueAtTime(0.001, t);
       g.gain.linearRampToValueAtTime(this.zone === 'town' ? 0.048 : 0.026, t + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0006, t + 0.92);
-      osc.connect(lp).connect(g).connect(this.ctx.destination);
+      osc.connect(lp).connect(g).connect(this.ambient);
       osc.start(t);
       osc.stop(t + 0.95);
 
@@ -232,7 +246,7 @@ export class TownAudioEngine {
         pg.gain.setValueAtTime(0.001, t);
         pg.gain.linearRampToValueAtTime(this.zone === 'plains' ? 0.055 : 0.032, t + 0.45);
         pg.gain.exponentialRampToValueAtTime(0.0008, t + 2.3);
-        pad.connect(pg).connect(this.ctx.destination);
+        pad.connect(pg).connect(this.ambient);
         pad.start(t);
         pad.stop(t + 2.35);
       }

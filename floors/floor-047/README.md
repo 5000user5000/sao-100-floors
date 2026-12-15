@@ -3,7 +3,8 @@ floor: 47
 name_zh: "第 47 層：回憶之丘與繁花之城"
 name_en: "Floor 47: Floria, the Flower Garden & Hill of Memories"
 status: "review"
-floor_keeper: "@roblox01011"
+floor_keeper: "community-open"
+pioneer_draft: "@roblox01011"
 canon_anchor: true
 diameter_km: 5.4
 recommended_level: "62-66"

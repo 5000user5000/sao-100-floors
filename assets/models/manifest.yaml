@@ -1,4 +1,4 @@
-# SAO 100 Floors — Global Shared 3D Asset & PBR Registry
+# SAO 100 Floors — Shared UI, 3D Asset & PBR Registry
 # Machine-readable catalog of all open-source 3D models (.glb), CC0 photogrammetry PBR suites,
 # HDRI environments, and shared Three.js utilities available for Floors 001–100 demos.
 #
@@ -12,6 +12,16 @@ base_pages_url: "https://waterdolphinkiller.github.io/sao-100-floors"
 optimization_pipeline: "gltf-transform (1024px WebP PBR + UV-locked simplify + EXT_meshopt_compression)"
 
 shared_engine_modules:
+  - id: aincrad_system_menu
+    path: "docs/shared/aincrad-ui/menu.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/menu.js"
+    demo_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/"
+    stylesheet: "docs/shared/aincrad-ui/menu.css"
+    documentation: "docs/shared/aincrad-ui/README.md"
+    preview_image: "assets/aincrad-ui.jpg"
+    download_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/aincrad-ui.zip"
+    license: "MIT"
+    description: "Native dialog navigation and settings controls. Include the adjacent menu.css and connect your own floor state, renderer, persistence and audio."
   - id: shared_link_start_login
     path: "docs/shared/link-start-login.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-login.js"
@@ -23,6 +33,11 @@ shared_engine_modules:
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/aincrad-lighting.js"
     license: "MIT"
     description: "Lightweight WebGL2 4x MSAA Depth-Aware Contact AO + quarter-res linear Bloom + 4-mood SAO anime cinema color grading pipeline."
+  - id: env_model_loader
+    path: "docs/demos/floor-001/env-model-loader.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/env-model-loader.js"
+    license: "MIT"
+    description: "Cached Meshopt architectural & prop .glb loader with automatic meter grounding, shared geometry cloning, and world-space ground-contact weathering injection."
   - id: glb_rig_loader
     path: "docs/demos/floor-001/glb-rig-loader.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/glb-rig-loader.js"
@@ -125,6 +140,86 @@ weapons:
     floors_usable: ["001", "010", "boss-reference"]
 
 floor_environments:
+  - id: env_black_iron_palace
+    name: "哥德式黑鐵宮（Black Iron Palace — 玫瑰花窗＋穹頂尖塔）"
+    path: "docs/demos/floor-001/models/env/env_black_iron_palace.glb"
+    relative_from_demo: "../floor-001/models/env/env_black_iron_palace.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001"]
+  - id: env_south_gatehouse
+    name: "雙圓塔紅頂中世紀南城門樓（Medieval Twin-Tower Gatehouse）"
+    path: "docs/demos/floor-001/models/env/env_south_gatehouse.glb"
+    relative_from_demo: "../floor-001/models/env/env_south_gatehouse.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_tudor_shop_red
+    name: "紅瓦都鐸半木商店屋 A（Tudor Half-Timbered Shop）"
+    path: "docs/demos/floor-001/models/env/env_tudor_shop_red.glb"
+    relative_from_demo: "../floor-001/models/env/env_tudor_shop_red.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_tudor_tavern_blue
+    name: "藍石板瓦三層八角都鐸酒館 B（Octagonal Tudor Tavern）"
+    path: "docs/demos/floor-001/models/env/env_tudor_tavern_blue.glb"
+    relative_from_demo: "../floor-001/models/env/env_tudor_tavern_blue.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_clocktower
+    name: "中世紀歐式石造大鐘樓（Town Clocktower）"
+    path: "docs/demos/floor-001/models/env/env_clocktower.glb"
+    relative_from_demo: "../floor-001/models/env/env_clocktower.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_labyrinth_tower
+    name: "哥德多層石造迷宮之塔（Labyrinth Citadel Tower）"
+    path: "docs/demos/floor-001/models/env/env_labyrinth_tower.glb"
+    relative_from_demo: "../floor-001/models/env/env_labyrinth_tower.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_fountain
+    name: "巴洛克三層獅鷲雕花噴水池（Griffin Marble Fountain）"
+    path: "docs/demos/floor-001/models/env/env_fountain.glb"
+    relative_from_demo: "../floor-001/models/env/env_fountain.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_gothic_brazier
+    name: "哥德雕花鍛鐵火盆（Gothic Forged-Iron Brazier）"
+    path: "docs/demos/floor-001/models/env/env_gothic_brazier.glb"
+    relative_from_demo: "../floor-001/models/env/env_gothic_brazier.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-099"]
+  - id: env_bench_planter
+    name: "鍛鐵捲花橡木長椅＋雕刻石花槽（Plaza Bench & Flower Planter）"
+    path: "docs/demos/floor-001/models/env/env_bench_planter.glb"
+    relative_from_demo: "../floor-001/models/env/env_bench_planter.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_market_cart
+    name: "藍白條紋麵包／雜貨市集推車（Striped Market Cart Stall）"
+    path: "docs/demos/floor-001/models/env/env_market_cart.glb"
+    relative_from_demo: "../floor-001/models/env/env_market_cart.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: env_blacksmith_stall
+    name: "紅棚鐵匠鍛造與武器攤（Blacksmith Armory Stall）"
+    path: "docs/demos/floor-001/models/env/env_blacksmith_stall.glb"
+    relative_from_demo: "../floor-001/models/env/env_blacksmith_stall.glb"
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: npc_argo
+    name: "情報販「老鼠」阿爾戈（Argo the Rat — Information Broker NPC）"
+    path: "docs/demos/floor-001/models/npc_argo.glb"
+    relative_from_demo: "../floor-001/models/npc_argo.glb"
+    target_height_m: 1.58
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
+  - id: npc_blacksmith
+    name: "城鎮鐵匠大叔 NPC（Town Blacksmith NPC）"
+    path: "docs/demos/floor-001/models/npc_blacksmith.glb"
+    relative_from_demo: "../floor-001/models/npc_blacksmith.glb"
+    target_height_m: 1.78
+    license: "CC BY-SA 4.0"
+    floors_usable: ["001-075"]
   - id: floor_080_greybox
     name: "第 80 層雲層穿破點 3D 灰盒地形與建築（Floor 080 Greybox）"
     path: "docs/demos/floor-080/floor-080-greybox.glb"

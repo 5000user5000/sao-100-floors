@@ -16,7 +16,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
-const ASSET_VER = '13';
+const ASSET_VER = '14';
+const MODELS_BASE_URL = new URL('./models/', import.meta.url);
 
 let _sharedLoader = null;
 let _manifestPromise = null;
@@ -31,7 +32,8 @@ export function getSmartGltfLoader() {
 
 export async function getEnabledModelSet() {
   if (!_manifestPromise) {
-    _manifestPromise = fetch(`./models/manifest.json?v=${ASSET_VER}`, { cache: 'no-store' })
+    const manifestUrl = new URL(`manifest.json?v=${ASSET_VER}`, MODELS_BASE_URL).href;
+    _manifestPromise = fetch(manifestUrl, { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : { enabled: [] }))
       .then(d => new Set(Array.isArray(d.enabled) ? d.enabled : []))
       .catch(() => new Set());
@@ -42,6 +44,8 @@ export async function getEnabledModelSet() {
 const ROLE_TUNE = {
   player:         { envMap: 1.25, normalScale: 1.05, isWeapon: false, autoRig: true,  armLineBase: 0.100, armSlope: 0.21, relaxZ: 0.44, shoulderY: 0.77 },
   ally:           { envMap: 1.28, normalScale: 1.05, isWeapon: false, autoRig: true,  armLineBase: 0.098, armSlope: 0.24, relaxZ: 0.48, shoulderY: 0.76 },
+  npc_argo:       { envMap: 1.18, normalScale: 1.05, isWeapon: false, autoRig: true,  armLineBase: 0.112, armSlope: 0.24, relaxZ: 0.40, shoulderY: 0.76 },
+  npc_blacksmith: { envMap: 1.15, normalScale: 1.08, isWeapon: false, autoRig: true,  armLineBase: 0.128, armSlope: 0.22, relaxZ: 0.34, shoulderY: 0.76 },
   boss:           { envMap: 1.18, normalScale: 1.15, isWeapon: false, autoRig: true,  armLineBase: 0.145, armSlope: 0.22, relaxZ: 0.20, shoulderY: 0.75, emissiveTint: 0xffcc55, emissiveIntensity: 4.6 },
   minion:         { envMap: 1.12, normalScale: 1.12, isWeapon: false, autoRig: true,  armLineBase: 0.140, armSlope: 0.22, relaxZ: 0.22, shoulderY: 0.75 },
   weapon_sword:   { envMap: 1.65, normalScale: 1.05, isWeapon: true,  autoRig: false },
@@ -438,8 +442,9 @@ export async function loadSmartGlb(filename, { targetHeight = 1.72, role = 'play
   const cfg = ROLE_TUNE[role] || ROLE_TUNE.player;
 
   return new Promise((resolve) => {
+    const modelUrl = new URL(`${filename}?v=${ASSET_VER}`, MODELS_BASE_URL).href;
     loader.load(
-      `./models/${filename}?v=${ASSET_VER}`,
+      modelUrl,
       (gltf) => {
         const model = gltf.scene;
         model.updateMatrixWorld(true);

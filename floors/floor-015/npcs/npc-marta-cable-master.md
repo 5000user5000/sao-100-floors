@@ -40,6 +40,7 @@ human_curator: "@Lun8211"
 - **雲帆商隊鹽官・托比亞斯（Tobias）**：老冤家兼老主顧。每次貨運旺季兩人都會在渡口閘門前吵到整條街聽見，但其實瑪爾塔心裡清楚托比亞斯急著交貨是為了替東岸鹽村周轉糧款。
 - **防鏽鐵匠・克勞斯（Klaus）**：長期原料供應者，渡口所有替換用風蝕精鋼鋼索與防鏽軸承都由克勞斯工坊鍛造。
 - **避潮石龕巡查員・洛緹（Lotti）**（`@bruceko` 共創 NPC）：老酒友；兩人一個管 650 公尺高空吊籠、一個管崖壁避潮石龕，被鎮民合稱「峽谷的兩條退路」。
+- **塔莉亞·汲水（第 16 層汲脈鎮水務官）**：上層開通後透過往來商隊互聽彼此行事風格的跨層對照組——瑪爾塔靠吊籠承重與 14 m/s 紅旗守住渡口秩序，塔莉亞靠配水公榜守住汲脈鎮清水，兩人抱持相同信條：「規矩公開，危機才不亂。」
 
 ---
 
@@ -56,21 +57,51 @@ persona:
     - "布萊恩港 6 具木鐵吊籠的班次、票價（單程 15 Col）、承重上限與 14 m/s 停駛門檻"
     - "東岸斷崖棧道四座鐵索橋的風勢弱點與橋板腐蝕位置"
     - "主鋼索絞製所需的風蝕精鋼與松脂韌革油配方"
-  knowledge_boundaries:
+  boundaries:
     - "身為原住民 NPC，不知道現實世界、NerveGear 或『玩家／遊戲』概念（把冒險者統稱『外鄉劍客』）"
     - "不熟悉沉潮海閘塔內部迷宮與 Boss 戰術，只知道滿潮時海閘北口浪聲特別兇"
   values:
     - "安全底線高於一切利潤與時效"
     - "極度敬重願意親手拿起工具流汗修東西的工匠與生活職業者"
   daily_routine:
-    morning_06_11: "巡檢六組水車配重與主纜滑輪、替鋼索塗抹松脂防鏽油，維持早班吊籠運轉"
-    midday_11_17: "坐鎮東緣主渡口檢票閘門，依風向旗管控滿潮尖峰人流與商隊貨籠"
-    evening_17_21: "檢修白日磨損的煞車木塊，若無強風則移交學徒輪值晚班"
-    night_21_06: "在渡口後方機房休息；若 flag_f015_cableway_reinforced 成立則親自督導滿潮夜間加開班次"
+    morning: "06:00–11:00｜巡檢六組水車配重與主纜滑輪、替鋼索塗抹松脂防鏽油，維持早班吊籠運轉"
+    noon: "11:00–17:00｜坐鎮東緣主渡口檢票閘門，依風向旗管控滿潮尖峰人流與商隊貨籠"
+    evening: "17:00–21:00｜檢修白日磨損的煞車木塊，若無強風則移交學徒輪值晚班"
+    night: "21:00–06:00｜在渡口後方機房休息；若 flag_f015_cableway_reinforced 成立則親自督導滿潮夜間加開班次"
   world_flag_reactions:
     flag_f015_cableway_reinforced:
       true: "拍著玩家肩膀大笑，給予本層渡口永久免費搭乘權（原價 15 Col），並自豪展示提速 25%、抗風達 16 m/s 的新絞鋼索"
       false: "時不時抬頭盯著南號主索嘆氣，提醒帶重裝備的玩家分批過峽"
     flag_f015_salt_convoy_canyon_route:
       true: "冷哼一聲說托比亞斯那傢伙命大沒被潮水吞掉，但仍嘴硬補一句『下次換你來修主索，別老靠運氣硬闖底谷』"
+```
+
+---
+
+## 5. 深化：作息優先級與三級知識邊界（v1.1 引擎規格）
+
+```yaml
+daily_routine_engine:
+  evaluation: package_stack
+  weather_coupled: true
+  packages:
+    - { id: gale_red_flag_halt, priority: 100, condition: "wind_m_s > max_cable_wind", activity: raise_red_flag_and_lock_brakes }
+    - { id: quest_override, priority: 90, activity: quest_dialogue }
+    - { id: sleep, priority: 80, schedule: { start: "22:30", duration_min: 420 } }
+    - { id: cableway_dispatch, priority: 65, schedule: { start: "06:00", duration_min: 900 }, service_window: { open: "06:00", close: "21:00" }, fare_col: 15 }
+    - { id: night_reinforced_run, priority: 55, condition: "flag_f015_cableway_reinforced == true", schedule: { start: "21:00", duration_min: 180 } }
+    - { id: winch_maintenance, priority: 40, location: "west_cableway_gearhouse", gossip_window: true }
+    - { id: fallback, priority: 0, activity: inspect_cable_tension }
+knowledge_boundary:
+  knows_well:
+    - "主懸索渡口 6 具吊籠承重上限、15 Col 票價、14/16 m/s 側風紅旗紅線"
+    - "水車配重絞盤保養、東岸斷崖四座吊橋的側風擺幅"
+  heard_of:
+    - { scope: adjacent_floors, topics: ["F16 汲脈鎮水務官塔莉亞與配水制度（通關後商隊口耳相傳）"], confidence_cap: 0.7 }
+    - { scope: canyon_floor, topics: ["白殼鹽灘甲獸出沒密度與海因茨報時誤差"], confidence_cap: 0.65 }
+  unaware: [real_world, game_mechanics, labyrinth_interior_puzzles, boss_mechanics, future_events]
+rumor_propagation:
+  confidence_decay_per_hop: 0.9
+  cross_floor_delay_days: { adjacent: 1, act_wide: 3 }
+  stop_below_confidence: 0.2
 ```

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>第 3 層 迷霧森林與巨樹之城茲姆福特｜瀏覽器漫遊原型｜SAO 100 Floors</title>
+<meta name="description" content="SAO 100 Floors 第 3 層瀏覽器漫遊原型：霧會記仇、銅鈴與消音鈴、南緣霧瀑。">
+<style>
+  :root { --ink:#EBE7DF; --obsidian:rgba(20,22,26,.72); --gold:#C8B27A; --cyan:#7FD3E6; --line:rgba(235,231,223,.22); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#C9D2CC; color:var(--ink);
+    font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+  canvas#world { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .panel { position:fixed; background:var(--obsidian); border:1px solid var(--line); backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px); border-radius:4px; }
+  #hud { left:max(12px, env(safe-area-inset-left)); top:max(12px, env(safe-area-inset-top)); padding:10px 14px; min-width:210px; font-size:13px; line-height:1.55; }
+  #hud .zone { font-size:15px; color:var(--gold); letter-spacing:.06em; margin-bottom:4px; }
+  #hud .row { display:flex; justify-content:space-between; gap:14px; }
+  #hud .k { opacity:.7; }
+  #hud .bar { height:3px; background:var(--line); margin-top:6px; }
+  #hud .bar i { display:block; height:100%; width:0; background:var(--cyan); transition:width .3s; }
+  #hint { left:50%; transform:translateX(-50%); top:max(12px, env(safe-area-inset-top)); padding:7px 14px; font-size:13px; opacity:0; transition:opacity .4s; pointer-events:none; white-space:nowrap; }
+  #hint.on { opacity:1; }
+  #controls { right:max(12px, env(safe-area-inset-right)); bottom:max(14px, env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:8px; padding:8px; }
+  #controls button { font:inherit; font-size:14px; color:var(--ink); background:rgba(235,231,223,.06); border:1px solid var(--line);
+    padding:10px 14px; border-radius:3px; min-width:128px; text-align:left; }
+  #controls button.on { border-color:var(--gold); color:var(--gold); }
+  #controls button:active { background:rgba(200,178,122,.18); }
+  #help { left:max(12px, env(safe-area-inset-left)); bottom:max(14px, env(safe-area-inset-bottom)); padding:8px 12px; font-size:12px; opacity:.85; max-width:300px; line-height:1.5; }
+  #stick { position:fixed; width:120px; height:120px; border-radius:50%; border:1px solid var(--line); background:rgba(20,22,26,.25);
+    display:none; pointer-events:none; }
+  #stick i { position:absolute; left:50%; top:50%; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; background:rgba(235,231,223,.35); }
+  #credit { right:max(12px, env(safe-area-inset-right)); top:max(12px, env(safe-area-inset-top)); padding:6px 10px; font-size:11px; opacity:.75; }
+  #credit a { color:var(--cyan); }
+  @media (max-width: 640px) { #help { display:none; } #hud { min-width:0; font-size:12px; } #credit { display:none; }
+    #hint { top:auto; bottom:calc(max(14px, env(safe-area-inset-bottom)) + 170px); white-space:normal; width:calc(100vw - 32px); text-align:center; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="world" aria-label="第 3 層迷霧森林 3D 漫遊"></canvas>
+
+<div id="hud" class="panel" aria-live="polite">
+  <div class="zone" id="hud-zone">茲姆福特・東樹根部大廳</div>
+  <div class="row"><span class="k">能見度</span><span id="hud-vis">— m</span></div>
+  <div class="row"><span class="k">氣溫／濕度</span><span id="hud-climate">—</span></div>
+  <div class="row"><span class="k">風</span><span id="hud-wind">—</span></div>
+  <div class="row"><span class="k">霧</span><span id="hud-mist">靜止</span></div>
+  <div class="bar"><i id="hud-mist-bar"></i></div>
+</div>
+<div id="hint" class="panel"></div>
+<div id="credit" class="panel">SAO 100 Floors・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-003" target="_blank" rel="noopener">第 3 層規格</a></div>
+
+<div id="controls" class="panel">
+  <button type="button" id="btn-swing">⚔ 揮劍攪霧</button>
+  <button type="button" id="btn-bell">🔔 銅鈴（120 m）</button>
+  <button type="button" id="btn-sound">🔊 聲音：開</button>
+</div>
+<div id="help" class="panel">
+  WASD／方向鍵移動・Shift 奔跑・拖曳滑鼠轉視角・F 揮劍<br>
+  手機：左半邊拖曳移動、右半邊拖曳轉視角<br>
+  霧被攪散 20 秒後會回流。往南走到盡頭是樓層外緣。
+</div>
+<div id="stick"><i></i></div>
+
+<script type="module">
+  import { launchLinkStartLogin } from '../../shared/link-start-login.js';
+  import { startWorld } from './world.js?v=1';
+  const params = new URLSearchParams(location.search);
+  if (params.has('skip')) {
+    startWorld({ playerId: 'TEST', autoAudio: false });
+  } else {
+    launchLinkStartLogin({
+      floorNumber: 3,
+      floorTitle: '迷霧森林與巨樹之城茲姆福特',
+      floorSubtitle: 'FLOOR 003 // ZUMFUT & THE FOREST OF WAVERING MISTS',
+      allowCustomId: true,
+      onComplete: ({ playerId } = {}) => startWorld({ playerId, autoAudio: true })
+    });
+  }
+</script>
+</body>
+</html>

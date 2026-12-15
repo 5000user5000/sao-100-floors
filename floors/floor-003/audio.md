@@ -4,6 +4,8 @@ audio_pack_id: "audio-floor-003"
 composer_or_curator: "@BearTechnician"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
+ai_role: "人類層主定聲音核心（霧吞掉聲音）；AI 編寫配樂規格、作曲並以 FluidSynth 渲染 MIDI／OGG，經層主試聽審校"
+human_curator: "@BearTechnician"
 ---
 
 # 🎵 第 3 層音樂與聲景規格（Floor 3 Audio Spec）

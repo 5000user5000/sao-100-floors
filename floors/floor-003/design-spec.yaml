@@ -1,0 +1,238 @@
+# 第 3 層「迷霧森林與巨樹之城茲姆福特」引擎可載入深化規格（層主深耕）
+# 出處分層：⭐ 原作正典（SAO Progressive）只確立地理、聚落、精靈戰爭、公會成立、Boss 名與戰況；
+# 本檔全部座標、數值、幀數據、作息、價格與觸發條件均為【本計畫原創】校準值，
+# 供 Unreal/Godot/XR/Three.js 載入與試玩調整，不得宣稱為原作設定。考據見 rumors/canon-and-rumors.md。
+floor: 3
+spec_id: "design-spec-floor-003"
+version: "1.1-deepening"
+human_curator: "@BearTechnician"
+ai_assisted: true
+ai_role: "AI 依 STRATA_BIBLE、CORE_MECHANICS_SPEC 與 progression-curve 將本層 Markdown 規格轉為引擎可載入數據並做數值校準，經層主審校"
+canon_status: "canon_anchor_with_original_extension"
+frame_rate_basis: 60
+units: {length: "m", time: "s", frame: "1/60s", currency: "Col", temperature: "°C"}
+source_tiers:
+  canon: "古代巨木覆蓋全層；南部迷霧森林（霧在戰鬥後回聚）；北部迷宮區以山脈相隔、隘口有野外 Boss；茲姆福特由三棵掏空的巨型猴麵包樹構成（最高約二十層）；代塞爾最接近迷宮；精靈戰爭選邊不可逆、延續到第 9 層；公會成立任務；女王蜘蛛巢穴；Boss 涅里烏斯於 2022-12-21 被 42 人零陣亡擊破、正式版新增廣域毒技"
+  conflicting_sources: "野外 Boss 名稱（The Indolent Treent／巨型蜘蛛）並陳，主文採前者"
+  original: "本檔其餘全部內容"
+
+progression:
+  strata_act: 1
+  act_class: "Signature"
+  signature_hook: "霧會記仇（mist regroups after combat）"
+  diameter_km: 9.8
+  steel_visibility_percent: 10
+  recommended_level: [14, 20]
+  canon_level_anchor: "黑暗精靈騎士 2022-12-18 為 Lv.15"
+  raid_size: 42
+  boss_hp_bars: 4
+  formulas:
+    exp_to_next: "round(120 * Lv^1.85)"
+    hp_max: "round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)"
+    attributes: ["STR", "AGI"]
+    points_per_level: 3
+  level_table:
+    - {level: 14, hp_max: 2356, exp_to_next: 15831}
+    - {level: 15, hp_max: 2530, exp_to_next: 17987}
+    - {level: 16, hp_max: 2706, exp_to_next: 20268}
+    - {level: 17, hp_max: 2882, exp_to_next: 22673}
+    - {level: 18, hp_max: 3060, exp_to_next: 25202}
+  exp_decay: {below_player_by_8: 0.10, below_player_by_12: 0.0, last_attack_bonus_exp_mult: 1.15}
+  metal_tier: "生鐵 / 鍛鐵 / 青銅"
+  key_materials: ["迷宮灰石", "古樹硬木芯", "女王蜘蛛毒牙", "初級結晶碎片"]
+  crystals_available: ["低階回復結晶", "解毒結晶", "轉移結晶（昂貴稀有）"]
+  inn_night_col: [60, 160]
+
+map:
+  coordinate_system: {origin: "樓層中心", x: "東正", z: "南正", y_up: true, scale: "1 unit = 1 m"}
+  radius_m: 4900
+  regions:
+    - {id: southern_forest, name_zh: "迷霧森林（南半部）", zone_tag: field, bounds_z: [-1400, 4900], note: "mist_system 主要作用區"}
+    - {id: northern_mountains, name_zh: "北部山脈", zone_tag: field, bounds_z: [-1900, -1400], note: "唯一通道為山間隘口"}
+    - {id: northern_plain, name_zh: "北部林間地帶", zone_tag: field, bounds_z: [-4900, -1900]}
+  nodes:
+    - {id: teleport_gate, name_zh: "轉移門（東樹根部大廳）", pos: [1600, 0, 900], zone_tag: safe_zone, radius_m: 14}
+    - {id: zumfut_east_tree, name_zh: "東樹「轉移門之樹」", pos: [1600, 0, 900], zone_tag: safe_zone, trunk_diameter_m: 46, floors: 20, height_m: 92}
+    - {id: zumfut_north_tree, name_zh: "北樹「工匠之樹」", pos: [1540, 0, 830], zone_tag: safe_zone, trunk_diameter_m: 42, floors: 18, height_m: 86}
+    - {id: zumfut_west_tree, name_zh: "西樹「旅人之樹」", pos: [1520, 0, 920], zone_tag: safe_zone, trunk_diameter_m: 44, floors: 20, height_m: 90}
+    - {id: east_tree_lookout, name_zh: "東樹頂層瞭望台（鋼鐵視覺錨點）", pos: [1600, 92, 900], zone_tag: safe_zone, radius_m: 8}
+    - {id: mist_edge_path, name_zh: "霧緣小徑入口", pos: [1350, 0, 1200], zone_tag: field, radius_m: 20}
+    - {id: owen_marker_trees, name_zh: "十二棵指標樹", pos: [900, 0, 1700], zone_tag: field, spread_radius_m: 600, count: 12}
+    - {id: forest_elf_base, name_zh: "森林精靈據點（北端，副本化）", pos: [-900, 0, -1000], zone_tag: field, instanced: true, relocates_after_quest: true}
+    - {id: dark_elf_camp, name_zh: "黑暗精靈營地（南端，副本化）", pos: [-600, 0, 3800], zone_tag: safe_zone, instanced: true, access_flag: flag_f003_dark_camp_access}
+    - {id: western_spirit_tree, name_zh: "西方靈樹（黑暗精靈專用傳送點）", pos: [-3100, 0, 1500], zone_tag: field, faction_lock: dark}
+    - {id: eastern_spirit_tree, name_zh: "東方靈樹（森林精靈專用傳送點）", pos: [3200, 0, 600], zone_tag: field, faction_lock: forest}
+    - {id: queen_spider_nest, name_zh: "女王蜘蛛巢穴（位置隨機）", zone_tag: field, spawn_candidates: [[400, 0, 2300], [-1500, 0, 900], [2200, 0, 2800]], boss_respawn_min_h: 3}
+    - {id: northern_pass, name_zh: "北部山脈隘口（野外 Boss）", pos: [300, 40, -1650], zone_tag: field, width_m: 24}
+    - {id: dessel, name_zh: "代塞爾", pos: [200, 0, -2600], zone_tag: safe_zone, radius_m: 160, sky_visible: true}
+    - {id: labyrinth_entrance, name_zh: "石化巨樹迷宮入口", pos: [0, 0, -4200], zone_tag: labyrinth}
+    - {id: boss_room, name_zh: "枯根之廳", pos: [0, 180, -4200], zone_tag: labyrinth, diameter_m: 55, ceiling_m: 22, anti_crystal: false}
+    - {id: southern_rim, name_zh: "南緣霧瀑（外緣）", pos: [0, 0, 4850], zone_tag: field, railing: "鋼鐵護欄＋外掛桁架"}
+  edges:
+    - {from: teleport_gate, to: mist_edge_path, distance_m: 390, walk_s: 280, run_s: 98}
+    - {from: mist_edge_path, to: owen_marker_trees, distance_m: 640, walk_s: 520, run_s: 190, note: "霧中步速 -10%"}
+    - {from: teleport_gate, to: dark_elf_camp, distance_m: 3600, walk_s: 2900, run_s: 1050, note: "需穿霧"}
+    - {from: teleport_gate, to: northern_pass, distance_m: 2900, walk_s: 2100, run_s: 760}
+    - {from: northern_pass, to: dessel, distance_m: 960, walk_s: 690, run_s: 250}
+    - {from: dessel, to: labyrinth_entrance, distance_m: 1620, walk_s: 1170, run_s: 420}
+  labyrinth: {corridor_width_m: [4, 6], floors: 18, landmark: "貫穿上下層的鉚接鋼柱"}
+
+economy:
+  faucets_col: {quest_main_chain: 1800, quest_side_range: [300, 900], gathering_sale_per_hour: [180, 320]}
+  sinks_col:
+    inn_night: {west_tree_floors_1_5: 60, floors_6_12: 100, floors_13_20: 160}
+    lift_fare: {default: 5, with_flag_f003_lift_counterweight_built: 2}
+    weapon_upgrade_labor: [80, 240]
+    muffled_bell_craft: 120
+    antidote_crystal: {price: 260, per_player_limit_before_boss: 3, stock_players: 40}
+    potion_low: 50
+    rope: 30
+    torch: 10
+  market_reference: {queen_spider_fang: 850, treant_heartwood: 320}
+  drop_tables:
+    floor_boss_common: [{item: "item-f003-treant-heartwood", chance: 0.60}, {item: "黑樹皮", chance: 0.80}, {item: "樹人節瘤碎片", chance: 0.35}]
+    queen_spider: [{item: "item-f003-queen-spider-fang", chance: 1.0}]
+    last_attack: {item: null, note: "原作有記載，名稱待核對；不編造"}
+
+quests:
+  - quest_id: quest-f003-jade-key-two-knights
+    canon_anchor: true
+    state_machine: [unavailable, available, active, faction_locked, completed]
+    stages: [hear_clash_in_mist, mist_clearing_fight, choose_side, escort_to_base]
+    branch_flags: {faction: [flag_f003_elfwar_side_dark, flag_f003_elfwar_side_forest]}
+    flags_set: [flag_f003_kizmel_survived, flag_f003_dark_camp_access]
+    irreversible: true
+    mist_rule: "觀望過久霧洞收縮 → 騎士脫離接觸，給第二次選擇（僅一次）"
+    rewards_col: 600
+  - quest_id: quest-f003-guild-charter
+    canon_anchor: true
+    state_machine: [unavailable, available, active, waiting_respawn, ready_to_turn_in, completed]
+    stages: [receive_charter, reach_nest, race_or_share, defeat_queen, register_guild]
+    branches: {A_race: "搶先進洞；ALS 態度 -1 階", B_share: "等待下次重生 ≥3h；ALS 友好成員 +1"}
+    flags_set: [flag_f003_guild_founded, flag_f003_nest_raced_als, flag_f003_nest_shared_with_als]
+    rewards_col: 500
+  - quest_id: quest-f003-mist-bells
+    state_machine: [unavailable, available, active, ready_to_turn_in, completed]
+    stages: [test_bell_in_mist, confront_owen, hang_twelve_bells, twelfth_tree_backpack]
+    branches: {A_bronze: "傳 120 m；霧緣蜘蛛出沒 +30%", B_muffled: "傳 40 m；不引蜘蛛；需鍛造＋木工"}
+    flags_set: [flag_f003_mist_bells_hung, flag_f003_mist_bells_muffled, flag_f003_owen_son_map_found]
+    rewards: {col: 400, item: "霧緣小徑音標圖（地圖卷軸，解開霧緣戰爭迷霧）"}
+  - quest_id: quest-f003-last-pull
+    state_machine: [unavailable, available, active, ready_to_turn_in, completed]
+    stages: [stalled_lift, sketch, build_or_shift, last_haul]
+    branches: {A_counterweight: "車資 5→2；拉姆退休", B_take_shift: "三晚夜班；車資不變"}
+    flags_set: [flag_f003_lift_counterweight_built, flag_f003_lift_shift_taken]
+    rewards_col: 300
+
+npcs:
+  five_class_mapping:
+    merchant_smith_tailor: ["瑪蒂達（代塞爾補給官）", "工匠之樹鐵匠（未命名服務模板）"]
+    informant: ["歐文（兼賣霧緣測繪圖）"]
+    quest_resident: ["歐文", "拉姆", "托爾"]
+    town_guard: ["茲姆福特根部大廳守衛模板（游標顏色判定）"]
+    ai_raid_partner: ["基滋梅爾（僅 flag_f003_elfwar_side_dark；原作角色，行為只依原作已知事實）"]
+  schedules:
+    - character_id: char-f003-owen-cartographer
+      traits: {warmth: 0.48, patience: 0.86, directness: 0.62, humor: 0.20}
+      knowledge: {known: ["霧緣各區能見度", "青苔／水聲辨路", "指標樹位置"], unknown: ["精靈戰爭內情", "兒子下落"]}
+      routine:
+        - {time: "06:30-08:00", at: zumfut_west_tree, activity: "搭升降籃上班", service: dialogue_only, priority: 2}
+        - {time: "08:00-17:30", at: zumfut_north_tree, activity: "製圖室重畫霧緣小徑", service: open, priority: 4}
+        - {time: "17:30-19:00", at: east_tree_lookout, activity: "看霧從南方漫上來", service: dialogue_only, priority: 3}
+        - {time: "19:00-06:30", at: zumfut_west_tree, activity: "回家", service: closed, priority: 1}
+    - character_id: char-f003-ram-ropepuller
+      traits: {warmth: 0.55, patience: 0.40, directness: 0.90, humor: 0.35}
+      knowledge: {known: ["升降籃路線", "乘客裝備重量", "居民閒話"], unknown: ["前線攻略", "Boss 情報"]}
+      routine:
+        - {time: "05:30-06:00", at: zumfut_west_tree, activity: "敲地板聽濕度、上油", service: limited, priority: 3}
+        - {time: "06:00-21:00", at: zumfut_west_tree, activity: "拉升降籃", service: open, priority: 5}
+        - {time: "21:00-22:00", at: zumfut_west_tree, activity: "熱水泡手腕（不讓托爾看見）", service: closed, priority: 1}
+    - character_id: char-f003-matilda-dessel
+      traits: {warmth: 0.45, patience: 0.70, directness: 0.92, humor: 0.55}
+      knowledge: {known: ["補給庫存／價格", "攻略組進出時間", "隘口路況", "靴底泥土判讀"], unknown: ["Boss 具體招式"]}
+      routine:
+        - {time: "07:00-09:00", at: dessel, activity: "趁天穹光最亮清點庫存", service: limited, priority: 3}
+        - {time: "09:00-20:00", at: dessel, activity: "接待整補隊伍", service: open, priority: 5}
+        - {time: "20:00-23:00", at: dessel, activity: "對著帳本坐很久", service: dialogue_only, priority: 2}
+  behavior_trees:
+    town_npc_priority: ["生命危險", "任務事件", "玩家互動", "警戒", "作息", "idle"]
+    ai_partner: "玩家硬直或 HP<50% 時 Switch 拉仇恨；毒霧蓄力時優先喊撤並把暈眩隊友拖出範圍"
+
+boss:
+  boss_id: boss-floor-003
+  name_en: "Nerius the Evil Treant"
+  arena: {diameter_m: 55, ceiling_m: 22, mud_patches: 6, friction: {stone: 0.72, mud: 0.38}}
+  phases:
+    - {hp_bars: [1, 2], name: "封測熟悉的樹人"}
+    - {hp_bars: [3, 3], name: "正式版毒霧", canon_note: "廣域毒技為正式版新增"}
+    - {hp_bars: [4, 4], name: "枯萎狂暴"}
+  attacks:
+    - {id: branch_sweep, telegraph_s: 1.0, damage_pct_hp: 0.18, shape: "扇形 120° 6 m", knockback_m: 3, recovery_s: 1.1}
+    - {id: root_spike, telegraph_s: 1.2, damage_pct_hp: 0.22, shape: "3 點圓 r=2 m（Phase 3 為 5 點）", recovery_s: 0.9}
+    - {id: uproot_stomp, telegraph_s: 0.9, damage_pct_hp: 0.15, shape: "圓 r=4 m", effect: "knockdown 1.5 s", punish_window_s: 2.0}
+    - {id: rotleaf_poison_mist, telegraph_s: 1.5, damage_pct_hp_per_tick: 0.03, tick_s: 2, radius_m: 18, linger_s: 12, cure: "解毒結晶", punish_window: "蓄力 1.5 s 軀幹正面無防備"}
+    - {id: root_net, telegraph_s: 1.0, effect: "及膝根網，移速 -40%，可砍斷（耐久 3 擊）"}
+  enrage: {at_hp_bar: 4, mist_interval_mult: 0.7, post_mist_stagger_s: 2.0}
+  balance_guardrails: {min_telegraph_s: 0.8, switch_window_each_phase: true, target_clear_min: [45, 60], canon_reference: "53 分鐘、零陣亡"}
+
+environment_engine:
+  gravity_m_s2: 9.81
+  pressure_kpa: 100.2
+  mist_system:
+    visibility_m: {edge_zone: [40, 80], deep_forest: [15, 25], surge: [5, 10]}
+    combat_disperse_radius_m: 8
+    regroup_delay_s: 20
+    regroup_duration_s: 6
+    sound_attenuation_db_per_10m: 4.5
+    fog_exp2_density_hint: "density = 1.73 / visibility_m（95% 遮蔽距離）"
+  acoustics_rt60_s: {zumfut_trunk_hall: 1.6, west_tree_lift_shaft: 2.2, mist_forest: 0.4, spider_nest: 0.9, boss_room: 2.5}
+  scent_intensity_0_1: {mist_forest: 0.72, zumfut_interior: 0.60, spider_nest: 0.80, boss_poison: 0.85}
+  friction: {zumfut_floor: 0.70, rope_bridge: 0.64, leaf_litter: 0.55, slug_slime: 0.18, bark_climb: 0.82, boss_stone: 0.72, boss_mud: 0.38}
+  bells: {bronze_range_m: 120, muffled_range_m: 40, spider_hearing_radius_m: 30}
+
+music_triggers:
+  - {zone: zumfut, track: "audio/01-zumfut-heartbeat.ogg", bpm: 76, key: "F major", intensity: 0.25}
+  - {zone: southern_forest, track: "audio/02-mist-listens.ogg", bpm: 52, key: "D phrygian", intensity: 0.40, dsp: "lowpass cutoff 跟隨霧濃度：surge 1.2 kHz／deep 2.5 kHz／edge 8 kHz"}
+  - {event: elf_war_choice, track: "audio/03-black-and-white.ogg", bpm: 88, key: "C minor ↔ C major", intensity: 0.55}
+  - {boss: nerius, track: "audio/04-withered-root-hall.ogg", bpm: [128, 140], key: "G minor", intensity: [0.70, 1.0], stinger: "毒霧蓄力 1.5 s 全曲淡出"}
+
+tech_art:
+  renderer: "Three.js r170 WebGL2（WebGPU 待引擎層統一後升級）"
+  demo: "docs/demos/floor-003/（瀏覽器漫遊原型：霧回流、銅鈴／消音鈴、南緣霧瀑）"
+  budgets: {draw_calls_max: 120, target_fps: 60, instanced_trees: 900}
+  style: "日系半寫實電影級 3D、PBR；Albedo 禁純黑/純白；霧色 #C9D2CC"
+  save_flags: [flag_f003_elfwar_side_dark, flag_f003_elfwar_side_forest, flag_f003_kizmel_survived, flag_f003_dark_camp_access, flag_f003_guild_founded, flag_f003_nest_raced_als, flag_f003_nest_shared_with_als, flag_f003_mist_bells_hung, flag_f003_mist_bells_muffled, flag_f003_owen_son_map_found, flag_f003_lift_counterweight_built, flag_f003_lift_shift_taken]
+  cross_floor:
+    below: "第 2 層：承接「封測情報會說謊」主題（第 2 層尚無旗標）"
+    above: "第 4 層：翡翠秘鑰運送、『水上的城』地圖、水車草圖（不預寫第 4 層內容）"
+    threads: ["長線四《精靈戰爭：翡翠秘鑰之路》F003→F009"]
+
+exp_yield:  # 【本計畫原創設計】Act I 旅程模擬：本層 Lv.14 → Lv.16
+  level_span: [14, 16]
+  exp_required: 33818
+  one_time:
+    quest_main_chain: 9000
+    quest_side_total: 7500
+    field_boss_milestone: 3000
+    floor_boss_milestone: 4200
+    one_time_total: 23700
+    coverage_percent: 70
+  repeatable: {name_zh: "迷霧森林野外狩獵", exp_per_hour: 5100, hours_to_fill_remainder: 2.0}
+
+income_baseline:  # 【本計畫原創設計】統一規格
+  formula: "expected_income_per_player = inn_median_col * 50"
+  inn_median_col: 100
+  expected_income_col: 5000
+  breakdown_col: {quest_rewards: 1800, boss_and_field_col: 1300, material_sale: 1200, gathering_services: 700}
+  lodging_7_nights_percent: 14
+
+acceptance_tests:
+  - "validate_floors.py 通過；design-spec.yaml 可被 YAML parser 載入"
+  - "Link Start --audit 本層 11/11"
+  - "霧中戰鬥結束 20 s 後霧開始回流、6 s 內恢復原能見度"
+  - "銅鈴 120 m／消音鈴 40 m 可聞；銅鈴觸發 30 m 內蜘蛛仇恨，消音鈴不觸發"
+  - "精靈戰爭選邊寫入後不可回滾；另一陣營巡邏兵敵對"
+  - "Boss 房直徑 55 m／挑高 22 m；所有高威脅招式 telegraph ≥ 0.8 s"
+  - "NPC 作息依時間切換座標與服務狀態；基滋梅爾不生成原作未描寫台詞"
+
+six_dimension_self_eval: {strata_fit: 19, sensory_physics: 19, narrative_tension: 17, interactivity: 14, cross_floor_ecology: 14, density: 9, total: 92}

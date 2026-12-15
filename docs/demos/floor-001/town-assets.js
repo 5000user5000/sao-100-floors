@@ -559,8 +559,17 @@ export function createTownPBRMaterials(windTimeUniform) {
 
 /* =========================================================
  * LIVE 2048x1024 CANON MONUMENT OF LIFE WALL TEXTURE
- * (All 10,000 SAO Players + Struck-Through Fallen Names + Live Repo Builders!)
+ * 開服時刻的名錄節錄與建造者銘牌
  * ========================================================= */
+// 開服時刻的碑文快照，與查詢視窗共用同一份名錄。
+export const registry = ['Agil', 'Argo', 'Asuna', 'Caynz', 'Coper', 'Corvatz', 'Diavel', 'Ducker', 'Egbert', 'Fuujin', 'Godfree', 'Grimlock', 'Griselda', 'Heathcliff', 'Hafner', 'Keita', 'Kibaou', 'Kirito', 'Klein', 'Kobatz', 'Kuradeel', 'Lind', 'Lisbeth', 'Morte', 'Nautilus', 'Nezha', 'Nishida', 'PoH', 'Rosalia', 'Sachi', 'Sasha', 'Sasamaru', 'Schmitt', 'Shivata', 'Silica', 'Tetsuo', 'Thinker', 'Yolko', 'Yulier', 'Yuna'];
+const roots = ['Ael','Bel','Cal','Dor','Eri','Fal','Gar','Hal','Ira','Jin','Kai','Leo','Mir','Nox','Orv','Pax','Ren','Sol','Tor','Val','Wyr','Xan','Yor','Zen'];
+for (const suffix of ['ric','win','den']) {
+  for (const root of roots) registry.push(root + suffix);
+}
+registry.sort();
+registry.length = Math.min(registry.length, 108);
+
 export function buildMonumentOfLifeTexture(builders = []) {
   const c = document.createElement('canvas');
   c.width = 2048;
@@ -601,72 +610,20 @@ export function buildMonumentOfLifeTexture(builders = []) {
 
   ctx.fillStyle = 'rgba(145, 224, 255, 0.85)';
   ctx.font = '500 22px monospace';
-  ctx.fillText('AINCRAD CARDINAL SYSTEM REGISTRY   |   ALIVE: 9,853   |   DECEASED: 147   |   TOTAL PLAYERS: 10,000', 1024, 146);
+  ctx.fillText('AINCRAD CARDINAL SYSTEM REGISTRY   |   OPENING RECORD   |   2022.11.06 13:00   |   TOTAL PLAYERS: 10,000', 1024, 146);
 
   ctx.strokeStyle = 'rgba(216, 184, 120, 0.45)';
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(140, 170); ctx.lineTo(1908, 170); ctx.stroke();
 
-  // Authentic SAO Canon Roster (Alphabetized columns with sharp horizontal strike-through on fallen players!)
-  const canonRoster = [
-    { name: 'Agil', dead: false },
-    { name: 'Argo', dead: false },
-    { name: 'Asuna', dead: false },
-    { name: 'Caynz', dead: false },
-    { name: 'Coper', dead: true, note: '2022.11.06  F001' },
-    { name: 'Corvatz', dead: true, note: '2024.10.17  F074' },
-    { name: 'Diavel', dead: true, note: '2022.12.04  F001 BOSS' },
-    { name: 'Ducker', dead: true, note: '2023.06.22  F027 TRAP' },
-    { name: 'Egbert', dead: false },
-    { name: 'Fuujin', dead: false },
-    { name: 'Godfree', dead: true, note: '2024.10.23  F055' },
-    { name: 'Grimlock', dead: false },
-    { name: 'Griselda', dead: true, note: '2023.10.04  F057' },
-    { name: 'Heathcliff', dead: false },
-    { name: 'Hafner', dead: false },
-    { name: 'Keita', dead: true, note: '2023.06.22  F027' },
-    { name: 'Kibaou', dead: false },
-    { name: 'Kirito', dead: false },
-    { name: 'Klein', dead: false },
-    { name: 'Kobatz', dead: true, note: '2024.10.17  F074' },
-    { name: 'Kuradeel', dead: true, note: '2024.10.23  F055' },
-    { name: 'Lind', dead: false },
-    { name: 'Lisbeth', dead: false },
-    { name: 'Morte', dead: false },
-    { name: 'Nautilus', dead: false },
-    { name: 'Nezha', dead: false },
-    { name: 'Nishida', dead: false },
-    { name: 'PoH', dead: false },
-    { name: 'Rosalia', dead: false },
-    { name: 'Sachi', dead: true, note: '2023.06.22  F027 TRAP' },
-    { name: 'Sasha', dead: false },
-    { name: 'Sasamaru', dead: true, note: '2023.06.22  F027 TRAP' },
-    { name: 'Schmitt', dead: false },
-    { name: 'Shivata', dead: false },
-    { name: 'Silica', dead: false },
-    { name: 'Tetsuo', dead: true, note: '2023.06.22  F027 TRAP' },
-    { name: 'Thinker', dead: false },
-    { name: 'Yolko', dead: false },
-    { name: 'Yulier', dead: false },
-    { name: 'Yuna', dead: true, note: '2024.04.12  F040' }
-  ];
-
-  const fillerPrefixes = ['Ael', 'Bel', 'Cal', 'Dor', 'Eri', 'Fal', 'Gar', 'Hal', 'Ira', 'Jin', 'Kai', 'Leo', 'Mir', 'Nox', 'Orv', 'Pax', 'Ren', 'Sol', 'Tor', 'Val', 'Wyr', 'Xan', 'Yor', 'Zen'];
-  const fillerSuffixes = ['ric', 'win', 'den', 'vos', 'lin', 'mar', 'tek', 'sor', 'van', 'kuro', 'hime', 'blade', 'fang', 'ward'];
-  const fullList = [...canonRoster];
-  for (let i = 0; i < 86; i++) {
-    const nm = fillerPrefixes[i % fillerPrefixes.length] + fillerSuffixes[(i * 7) % fillerSuffixes.length];
-    const dead = (i % 13 === 4);
-    fullList.push({ name: nm, dead, note: dead ? `2023.0${(i % 8) + 1}.1${i % 9}  F0${(i % 25) + 2}` : '' });
-  }
-  fullList.sort((a, b) => a.name.localeCompare(b.name));
+  const fullList = registry;
 
   ctx.textAlign = 'left';
   const cols = 6;
-  const rowsPerCol = 21;
+  const rowsPerCol = 18;
   const colW = 312;
   const startX = 96;
-  const startY = 214;
+  const startY = 212;
   const rowH = 29;
 
   for (let i = 0; i < Math.min(fullList.length, cols * rowsPerCol); i++) {
@@ -674,50 +631,43 @@ export function buildMonumentOfLifeTexture(builders = []) {
     const row = i % rowsPerCol;
     const x = startX + col * colW;
     const y = startY + row * rowH;
-    const entry = fullList[i];
-
-    ctx.font = entry.dead ? '400 20px monospace' : '500 21px monospace';
-    ctx.fillStyle = entry.dead ? 'rgba(175, 148, 152, 0.56)' : 'rgba(218, 240, 255, 0.92)';
-    ctx.fillText(entry.name, x, y);
-
-    if (entry.dead) {
-      // Iconic SAO Sharp Horizontal Death Strike-Through Line!
-      const tw = ctx.measureText(entry.name).width;
-      ctx.strokeStyle = 'rgba(242, 72, 92, 0.92)';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(x - 4, y - 6);
-      ctx.lineTo(x + tw + 8, y - 6);
-      ctx.stroke();
-
-      if (entry.note) {
-        ctx.font = '400 13px monospace';
-        ctx.fillStyle = 'rgba(242, 108, 122, 0.72)';
-        ctx.fillText(entry.note, x + tw + 14, y - 1);
-      }
-    }
+    ctx.font = '500 21px monospace';
+    ctx.fillStyle = 'rgba(218, 240, 255, 0.92)';
+    ctx.fillText(fullList[i], x, y);
   }
 
-  // Bottom Golden Honor Plaque: LIVE REAL GITHUB BUILDERS OF THIS REPOSITORY!
-  ctx.strokeStyle = 'rgba(216, 184, 120, 0.55)';
+  // Bottom Golden Honor Plaque: LIVE REAL GITHUB BUILDERS OF THIS REPOSITORY (auto-scales for 23..100+ builders!)
+  ctx.strokeStyle = 'rgba(216, 184, 120, 0.58)';
   ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(120, 834); ctx.lineTo(1928, 834); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(120, 744); ctx.lineTo(1928, 744); ctx.stroke();
+
+  const list = Array.isArray(builders) && builders.length
+    ? builders.map(b => `@${b.handle}`)
+    : [
+        '@waterdolphinkiller', '@7766846', '@BearTechnician', '@kttcat', '@tsengpo', '@james941022',
+        '@p2586033', '@roblox01011', '@Lun8211', '@SYZBZ', '@hozircon', '@chiaomao666',
+        '@michaelthwan', '@dimon-kee', '@dominickwan1025', '@jeffrey14023', '@jeffery0103', '@sanxian-4348',
+        '@tommykm', '@BlackShadowLimit', '@bruceko', '@HentaiP', '@tony54812026'
+      ];
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f3d89b';
   ctx.font = '600 24px Georgia, serif';
-  ctx.fillText('ARCHITECTS OF AINCRAD  //  LIVE OPEN-SOURCE FLOOR KEEPERS', 1024, 874);
+  ctx.fillText(`ARCHITECTS OF AINCRAD  //  LIVE OPEN-SOURCE BUILDERS (${list.length})`, 1024, 782);
 
-  const list = Array.isArray(builders) && builders.length
-    ? builders.map(b => `@${b.handle}`)
-    : ['@waterdolphinkiller', '@7766846', '@tsengpo', '@BearTechnician', '@roblox01011', '@jeffery0103', '@SYZBZ', '@kttcat', '@Lun8211'];
-
-  ctx.font = '600 24px monospace';
+  const perRow = list.length <= 18 ? 6 : (list.length <= 28 ? 6 : (list.length <= 42 ? 7 : 8));
+  const maxRows = 5;
+  const rows = [];
+  for (let i = 0; i < list.length && rows.length < maxRows; i += perRow) {
+    rows.push(list.slice(i, i + perRow).join('   ·   '));
+  }
+  const fontSize = rows.length <= 3 ? 21 : (rows.length === 4 ? 19 : 17);
+  const lineGap = rows.length <= 3 ? 42 : (rows.length === 4 ? 38 : 33);
+  ctx.font = `600 ${fontSize}px monospace`;
   ctx.fillStyle = '#ffe9b2';
-  const row1 = list.slice(0, 5).join('    ·    ');
-  const row2 = list.slice(5, 11).join('    ·    ');
-  ctx.fillText(row1, 1024, 920);
-  if (row2) ctx.fillText(row2, 1024, 956);
+  rows.forEach((line, idx) => {
+    ctx.fillText(line, 1024, 828 + idx * lineGap, 1860);
+  });
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

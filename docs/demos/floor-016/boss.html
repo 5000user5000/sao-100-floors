@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Floor 16 Boss — 換殼隱者 The Strike Hermit</title>
+<style>body{margin:0;overflow:hidden;background:#1a2226;font-family:system-ui;color:#eafff5}
+#hud{position:fixed;top:12px;left:50%;transform:translateX(-50%);text-align:center;z-index:2}
+.bar{width:min(640px,86vw);height:14px;background:#333;border:1px solid #9fd8c9;margin:3px auto;border-radius:7px;overflow:hidden}
+.fill{height:100%;background:linear-gradient(90deg,#57cc99,#c7f9cc);transition:width .3s}
+#msg{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.65);padding:12px 18px;border-radius:14px;z-index:2}</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
+</head><body>
+<div id="hud"><div>換殼隱者 The Strike Hermit（5 血條）</div><div id="bars"></div>
+<div id="phase">Phase 1 鹽殼（100–60%）</div></div>
+<div id="msg">Space 劍技《測脈突刺》· Q Switch 隊友掩護 · 前搖 ≥0.8s 看鹽線閃爍閃避 · LA：汲脈長槍</div>
+<script type="module">
+import * as THREE from 'three';
+for (const p of ['../../shared/link-start-login.js','../floor-001/aincrad-lighting.js','../../sao-vfx.js'])
+  import(p).catch(()=>console.info('[floor-016] shared optional:',p));
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x24333a);
+scene.fog=new THREE.Fog(0x24333a,40,160);
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,400);
+camera.position.set(0,16,42);camera.lookAt(0,4,0);
+const sun=new THREE.DirectionalLight(0xffe8c9,2.4);sun.position.set(30,60,20);
+sun.castShadow=true;scene.add(sun);scene.add(new THREE.HemisphereLight(0xbfe3dd,0x554433,.8));
+const floor=new THREE.Mesh(new THREE.CircleGeometry(34,40),
+ new THREE.MeshStandardMaterial({color:0x9db8ad,roughness:.35,metalness:.1}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const boss=new THREE.Group();
+const shell=new THREE.Mesh(new THREE.SphereGeometry(6,20,14),
+ new THREE.MeshStandardMaterial({color:0xe9e2cf,roughness:.85}));
+shell.scale.y=.72;shell.position.y=4.4;shell.castShadow=true;boss.add(shell);
+for(const s of[-1,1]){const claw=new THREE.Mesh(new THREE.SphereGeometry(2.2,14,10),
+ new THREE.MeshStandardMaterial({color:0xd8cdb2,roughness:.8}));
+ claw.position.set(s*7,2.6,3);claw.castShadow=true;boss.add(claw);}
+scene.add(boss);
+const player=new THREE.Mesh(new THREE.CapsuleGeometry(.5,1.2,4,10),
+ new THREE.MeshStandardMaterial({color:0x2b3a55}));player.position.set(0,1.2,20);scene.add(player);
+let hp=5000,allyCd=0;const bars=document.getElementById('bars');
+for(let i=0;i<5;i++){const b=document.createElement('div');b.className='bar';
+ b.innerHTML='<div class="fill"></div>';bars.appendChild(b);}
+const msg=document.getElementById('msg'),phaseEl=document.getElementById('phase');
+function render(){const pct=hp/50;[...bars.children].forEach((b,i)=>{
+ b.firstChild.style.width=Math.max(0,Math.min(100,pct-i*20)*5)+'%';});
+ const ph=pct>60?['Phase 1 鹽殼（100–60%）',0xe9e2cf]:pct>25?['Phase 2 濕木殼（60–25%）',0x6b7f4e]:['Phase 3 裸核（25–0%）',0xb5654d];
+ phaseEl.textContent=ph[0];shell.material.color.setHex(ph[1]);}
+render();
+addEventListener('keydown',e=>{
+ if(e.key===' '&&hp>0){hp=Math.max(0,hp-170);boss.position.z-=0.4;
+  msg.textContent=hp>0?'《測脈突刺》命中殼縫！硬直窗口——Switch！':'換殼隱者擊破！LA 獎勵：汲脈長槍 Veinwell Spear（skill-f016-vein-probe）';
+  if(hp===0){boss.visible=false;
+   const s=JSON.parse(localStorage.getItem('sao_floor016_save')||'{"flags":{}}');
+   s.flags.flag_f016_water_ledger_to_f017=true;
+   localStorage.setItem('sao_floor016_save',JSON.stringify(s));}
+  render();}
+ if(e.key.toLowerCase()==='q'&&allyCd<=0){allyCd=6;hp=Math.max(0,hp-90);
+  msg.textContent='Switch！隊友掩護硬直，追擊命中。';render();}
+});
+let last=performance.now(),t=0;
+(function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;
+ allyCd-=dt;boss.rotation.y=Math.sin(t*.6)*.35;boss.position.y=Math.abs(Math.sin(t*1.4))*.5;
+ player.position.x=Math.sin(t*.8)*6;renderer.render(scene,camera);})(last);
+</script></body></html>

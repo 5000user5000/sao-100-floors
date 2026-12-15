@@ -44,6 +44,7 @@ human_curator: "@Lun8211"
 - **防鏽鐵匠・克勞斯（Klaus）**：舊識酒友。海因茨的兩支精準定音黃銅音叉便是克勞斯親手校音鍛造的。
 - **避潮石龕巡查員・洛緹（Lotti）**（`@bruceko` 共創 NPC）：定期互相校對潮時與石龕退路狀況——她信海因茨的耳朵，海因茨信她巡查簿上的每一面黃銅牌。
 - **DKB 與 ALS 前線偵察隊**：兩大公會起初都輕視這名低等弱視測繪師，直到第一支強闖海閘的先遣隊險些團滅後，雙方領隊才開始在每次總攻前固定向他購買校準潮汐表。
+- **希婭·根讀者（第 16 層濕木林嚮導）**：攻略通關第 15 層、商路連通上層後透過雲帆商隊情報站互換測量紀錄的跨層同行——海因茨聽鋼柱判潮、希婭聽樹根判水脈，兩人共用同一套「以聲音讀水」的無魔法生存語彙。
 
 ---
 
@@ -61,7 +62,7 @@ persona:
     - "白殼鹽灘所有海拔 +20 m 避潮石龕的精確間距與鐵梯狀況"
     - "空心防鏽鋼桁架柱的聲學共鳴頻率與布萊恩港主懸索張力檢修"
     - "2023 年春 DKB 與 ALS 在第 15 層開荒期的路線分歧"
-  knowledge_boundaries:
+  boundaries:
     - "不知道第 16 層以上任何樓層的實際地形與 Boss"
     - "不知道血盟騎士團（2023 年春尚未成立）或第 25 層以後的未來事件"
     - "對艾恩葛朗特背後的系統真相只有工程師直覺（覺得那六根鋼柱不像自然造物），但不具備官方內部機密"
@@ -69,7 +70,7 @@ persona:
     - "極度看重實測數據與工匠尊嚴，厭惡憑封測舊記憶盲目硬衝的傲慢"
     - "相信生活與測繪玩家跟前線劍士同等重要"
   daily_routine:
-    pre_low_tide_1h: "駐守索橋鎮雙擺青銅潮鐘樓南階，販售當日手抄校準潮汐表（30 Col）"
+    ebbing_drain_1h: "退水期（低潮前 1 小時）駐守索橋鎮雙擺青銅潮鐘樓南階，販售當日手抄校準潮汐表（30 Col）"
     low_tide_4h: "坐鎮西岸南側懸崖聽音亭，貼著青銅回音管記錄底谷水位變化並提醒返程隊伍"
     rising_surge_1h: "協助鐘樓敲響 45 / 20 / 5 分鐘三段警鐘，盯緊最後一批爬出白殼鹽灘的玩家"
     high_tide_6h: "在酒館『潮痕亭』靠窗位喝熱薑鹽湯、整理測繪日誌並與情報商校對地圖"
@@ -83,4 +84,35 @@ persona:
       true: "微微皺眉，提醒玩家底谷鹽灘最近多了許多甲殼刮石聲，採礦務必兩人同行"
     flag_f015_boss_cleared:
       true: "輕敲音叉露出一絲久違的笑意：『這層的潮鐘以後不會再是催命鐘，只是這座海港的日常節拍了。』"
+```
+
+---
+
+## 5. 深化：作息優先級與三級知識邊界（v1.1 引擎規格）
+
+```yaml
+daily_routine_engine:
+  evaluation: package_stack
+  tide_coupled: true
+  packages:
+    - { id: tide_alarm_override, priority: 100, condition: "min_to_surge <= 45", activity: bell_tower_warning_and_evac }
+    - { id: quest_override, priority: 90, activity: quest_dialogue }
+    - { id: sleep, priority: 80, schedule: { start: "00:00", duration_min: 360 } }
+    - { id: tide_chart_service, priority: 65, condition: "phase == ebbing_drain", service_window: { open: "ebbing_start", close: "low_tide_start" }, price_col: 30 }
+    - { id: acoustic_monitoring, priority: 60, condition: "phase == low_tide", location: "west_cliff_listening_pavilion" }
+    - { id: tavern_evening_log, priority: 40, condition: "phase == high_tide", location: "tidemark_inn", gossip_window: true }
+    - { id: fallback, priority: 0, activity: tune_brass_fork_at_steps }
+knowledge_boundary:
+  knows_well:
+    - "第 15 層 12 小時潮汐曲線、18 分鐘正式版相位差與海閘 9 分 15 秒提前湧潮"
+    - "68 Hz → 132 Hz 空心鋼柱聲學水位判讀與布萊恩港懸索張力音高"
+    - "白殼鹽灘所有 +20 m 避潮石龕間距與潮鐘 45/20/5 分鐘預警"
+  heard_of:
+    - { scope: adjacent_floors, topics: ["F16 汲脈鎮測脈師與濕木嚮導希婭借鏡聽水技法（Boss 通關後商隊轉傳）", "F08 雲帆商隊風車高台補給線"], confidence_cap: 0.7 }
+    - { scope: frontline_politics, topics: ["DKB 與 ALS 在中下層的路線競合"], confidence_cap: 0.65 }
+  unaware: [real_world_post_2022_news, game_internal_code, other_floor_boss_mechanics, future_events_after_2023_spring]
+rumor_propagation:
+  confidence_decay_per_hop: 0.9
+  cross_floor_delay_days: { adjacent: 1, act_wide: 3 }
+  stop_below_confidence: 0.2
 ```

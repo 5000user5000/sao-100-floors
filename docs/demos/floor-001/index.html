@@ -2,7 +2,8 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23efa633' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%23213648' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E">
   <title>第 1 層：起點之鎮與翡翠草原（3D 實機世界）| SAO 100 Floors</title>
   <meta name="description" content="SAO 100 Floors 第 1 層開局實機 3D 世界：Link Start 穿雲降臨起點之鎮轉移門廣場，仰望黑鐵宮尖塔與頭頂倒懸的第 2 層鋼鐵天穹，漫步焦散波光噴水池與 75,000 株 GPU 風浪互動翡翠草原，直通迷宮青銅巨門迎戰守層 Boss 伊爾方。" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/" />
@@ -286,6 +287,7 @@
     }
 
     #ls-skip {
+      min-height:44px;
       position: absolute;
       bottom: 26px; right: 32px;
       z-index: 55;
@@ -301,165 +303,6 @@
       transition: color 0.2s, border-color 0.2s;
     }
     #ls-skip:hover { color: #0f172a; border-color: #0f172a; }
-
-    /* ============================================================
-     * CANON SAO TOP-RIGHT CIRCULAR ORB MENU & PULL-DOWN DRAWERS
-     * (Replaces all flat dark rectangles with authentic SAO orbs!)
-     * ============================================================ */
-    .top-right {
-      position: fixed;
-      top: 22px; right: 26px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      z-index: 32;
-    }
-    .sao-orb-wrap { position: relative; }
-    .sao-orb {
-      width: 42px; height: 42px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      background: rgba(244, 248, 254, 0.16);
-      border: 1.5px solid rgba(255, 255, 255, 0.45);
-      color: #f8fafc;
-      cursor: pointer;
-      text-decoration: none;
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32), inset 0 0 0 2px rgba(255, 255, 255, 0.08);
-      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .sao-orb:hover, .sao-orb.active {
-      background: linear-gradient(135deg, #ffd87d, #f5a623);
-      border-color: #fff2cc;
-      color: #0b0e14;
-      transform: scale(1.08);
-      box-shadow: 0 0 22px rgba(245, 166, 35, 0.55);
-    }
-    .sao-orb.boss-orb {
-      border-color: rgba(251, 113, 133, 0.72);
-      background: rgba(180, 28, 52, 0.38);
-      color: #ffe4e8;
-    }
-    .sao-orb.boss-orb:hover {
-      background: linear-gradient(135deg, #fb7185, #e11d48);
-      border-color: #fecdd3;
-      color: #fff;
-      box-shadow: 0 0 22px rgba(225, 29, 72, 0.6);
-    }
-    .sao-orb.muted { opacity: 0.55; }
-
-    /* Frosted Pearl Tooltip below orb */
-    .sao-orb-tip {
-      position: absolute;
-      top: 52px; left: 50%;
-      transform: translateX(-50%) translateY(-4px);
-      padding: 4px 10px;
-      background: rgba(248, 250, 254, 0.94);
-      color: #0f172a;
-      font-family: var(--font-serif);
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      white-space: nowrap;
-      border-radius: 3px;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.22s ease;
-    }
-    .sao-orb-tip::before {
-      content: "";
-      position: absolute;
-      top: -5px; left: 50%;
-      transform: translateX(-50%);
-      border-left: 5px solid transparent;
-      border-right: 5px solid transparent;
-      border-bottom: 5px solid rgba(248, 250, 254, 0.94);
-    }
-    .sao-orb:hover .sao-orb-tip { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-    /* Canon SAO Frosted Pearl-White Pull-Down Drawer with Triangle Notch */
-    .sao-drawer {
-      position: absolute;
-      top: 54px; right: 0;
-      min-width: 196px;
-      padding: 6px;
-      background: rgba(246, 249, 253, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.95);
-      border-top: 2px solid #f5a623;
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      opacity: 0;
-      transform: translateY(-10px) scaleY(0.92);
-      transform-origin: top right;
-      pointer-events: none;
-      transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .sao-drawer::before {
-      content: "";
-      position: absolute;
-      top: -8px; right: 15px;
-      border-left: 6px solid transparent;
-      border-right: 6px solid transparent;
-      border-bottom: 7px solid #f5a623;
-    }
-    .sao-drawer.open {
-      opacity: 1;
-      transform: translateY(0) scaleY(1);
-      pointer-events: auto;
-    }
-    .sao-drawer-head {
-      font-family: var(--font-mono);
-      font-size: 9px;
-      letter-spacing: 0.18em;
-      color: #64748b;
-      padding: 4px 10px 6px;
-      border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-      margin-bottom: 2px;
-    }
-    .tod-btn, .vista-btn {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      width: 100%;
-      text-align: left;
-      font-family: var(--font-serif);
-      font-size: 12.5px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      color: #1e293b;
-      background: transparent;
-      border: none;
-      padding: 8px 12px;
-      cursor: pointer;
-      transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
-    }
-    .tod-btn:hover, .vista-btn:hover {
-      background: rgba(245, 166, 35, 0.18);
-      color: #0f172a;
-      transform: translateX(3px);
-    }
-    .tod-btn.active {
-      background: linear-gradient(90deg, #f5a623, #f7b84b);
-      color: #0b0e14;
-      box-shadow: 0 2px 12px rgba(245, 166, 35, 0.35);
-    }
-    .tod-btn.warn-btn { color: #be123c; }
-    .tod-btn.warn-btn.active {
-      background: linear-gradient(90deg, #e11d48, #fb7185);
-      color: #fff;
-    }
-
-    /* ============================================================
-     * LIVE EXPLORATION CANON SAO NERVEGEAR HUD
-     * ============================================================ */
     #hud-layer {
       position: fixed;
       inset: 0;
@@ -553,61 +396,16 @@
       font-weight: 600;
       color: #f8fafc;
       letter-spacing: 0.04em;
+      white-space: nowrap;
     }
     .sao-hp-lv {
       font-size: 10.5px;
       font-weight: 700;
       color: #fde68a;
       letter-spacing: 0.08em;
+      white-space: nowrap;
     }
 
-    /* Compact Canon Floating Status Sub-Strip (Safe Area Diamond + Equipped Blade) */
-    .sao-status-strip {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 7px;
-      padding-left: 6px;
-    }
-    .zone-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-family: var(--font-mono);
-      font-size: 9.5px;
-      letter-spacing: 0.14em;
-      padding: 3px 12px 3px 9px;
-      background: rgba(15, 23, 42, 0.56);
-      border-left: 2px solid var(--emerald);
-      clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
-      color: #a7f3d0;
-      backdrop-filter: blur(8px);
-      transition: border-color 0.3s, color 0.3s;
-    }
-    .zone-dot {
-      width: 6px; height: 6px;
-      transform: rotate(45deg);
-      background: var(--emerald);
-      box-shadow: 0 0 8px var(--emerald);
-    }
-    .zone-pill.plains {
-      border-left-color: #f5a623;
-      color: #fde68a;
-    }
-    .zone-pill.plains .zone-dot {
-      background: #f5a623;
-      box-shadow: 0 0 8px #f5a623;
-    }
-    .weapon-tag {
-      font-family: var(--font-mono);
-      font-size: 9.5px;
-      letter-spacing: 0.08em;
-      color: #f1f5f9;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
-      opacity: 0.88;
-    }
-
-    /* Canon SAO Slanted Frosted Pearl Horizontal Light-Beam Zone Banner */
     #zone-banner {
       position: absolute;
       top: 94px; left: 50%;
@@ -739,224 +537,9 @@
     }
 
     /* Bottom-Right Minimal Translucent Pill Controls Hint */
-    .controls-hint {
-      position: absolute;
-      bottom: 24px; right: 26px;
-      display: flex;
-      gap: 10px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: rgba(248, 250, 252, 0.88);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92);
-    }
-    .cap {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.52);
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      color: #fde68a;
-      margin-right: 4px;
-      backdrop-filter: blur(6px);
-    }
-
-    /* ============================================================
-     * FLOATING TITLE ARRIVAL OVERLAY (SHOWS SUNLIT TOWN BEHIND!)
-     * ============================================================ */
-    #title-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 25;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-end;
-      padding: 0 24px 58px;
-      background: linear-gradient(180deg, rgba(10, 16, 26, 0.14) 0%, rgba(10, 16, 26, 0.06) 45%, rgba(8, 11, 18, 0.84) 100%);
-      transition: opacity 0.45s ease;
-    }
-    #title-overlay.hidden { opacity: 0; pointer-events: none; }
-
-    .hero-block {
-      text-align: center;
-      max-width: 760px;
-    }
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      letter-spacing: 0.26em;
-      color: var(--brass);
-      margin-bottom: 10px;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
-    }
-    .hero-title {
-      font-family: var(--font-display);
-      font-size: clamp(32px, 5.2vw, 54px);
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      color: var(--ivory);
-      line-height: 1.14;
-      margin-bottom: 12px;
-      text-shadow: 0 4px 28px rgba(0, 0, 0, 0.72);
-    }
-    .hero-sub {
-      font-size: 14px;
-      line-height: 1.75;
-      color: var(--ivory-soft);
-      margin-bottom: 24px;
-      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
-    }
-    .cta-row {
-      display: flex;
-      gap: 14px;
-      justify-content: center;
-      flex-wrap: wrap;
-    }
-    .btn-ivory, .btn-outline {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 26px;
-      font-family: var(--font-serif);
-      font-size: 14px;
-      letter-spacing: 0.12em;
-      cursor: pointer;
-      text-decoration: none;
-      overflow: hidden;
-      clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
-      transition: all 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .btn-ivory {
-      background: linear-gradient(135deg, rgba(250, 252, 255, 0.96), rgba(226, 232, 240, 0.9));
-      color: #0b0e14;
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      font-weight: 700;
-      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.36);
-    }
-    .btn-ivory:hover {
-      background: linear-gradient(135deg, #ffd87d, #f5a623);
-      border-color: #ffe4a3;
-      transform: translateY(-2px);
-    }
-    .btn-outline {
-      background: rgba(15, 20, 30, 0.68);
-      color: #f8fafc;
-      border: 1px solid rgba(255, 255, 255, 0.34);
-      font-weight: 600;
-      backdrop-filter: blur(12px);
-    }
-    .btn-outline:hover {
-      border-color: #f5a623;
-      background: rgba(245, 166, 35, 0.22);
-      transform: translateY(-2px);
-    }
-    .cta-ring {
-      width: 24px; height: 24px;
-      border-radius: 50%;
-      border: 1.5px solid currentColor;
-      display: grid;
-      place-items: center;
-      font-size: 11px;
-      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .btn-ivory:hover .cta-ring, .btn-outline:hover .cta-ring { transform: rotate(90deg); }
-
-    /* Canon SAO Frosted Pearl-White NPC Dialog Panel */
-    #npc-modal {
-      position: fixed;
-      inset: 0;
-      z-index: 35;
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 0 20px 44px;
-      background: rgba(6, 9, 15, 0.35);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-    }
-    #npc-modal.open { opacity: 1; pointer-events: auto; }
-    .npc-card {
-      width: min(680px, 100%);
-      background: rgba(246, 249, 253, 0.94);
-      border: 1px solid rgba(255, 255, 255, 0.96);
-      border-top: 3px solid #f5a623;
-      clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
-      padding: 24px 28px 22px;
-      backdrop-filter: blur(18px);
-      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
-      color: #0f172a;
-    }
-    .npc-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 10px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid rgba(15, 23, 42, 0.1);
-    }
-    .npc-name { font-size: 17px; font-weight: 700; letter-spacing: 0.08em; color: #0f172a; }
-    .npc-role { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.18em; color: #b45309; font-weight: 700; }
-    .npc-text { font-size: 14px; line-height: 1.85; color: #334155; margin-bottom: 18px; }
-    .npc-weapons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-    .wep-pick {
-      padding: 7px 14px;
-      border-radius: 999px;
-      border: 1px solid rgba(15, 23, 42, 0.22);
-      background: rgba(255, 255, 255, 0.8);
-      color: #1e293b;
-      font-family: var(--font-serif);
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .wep-pick.selected, .wep-pick:hover {
-      background: #f5a623;
-      border-color: #f5a623;
-      color: #0b0e14;
-    }
-    .npc-actions { display: flex; justify-content: flex-end; gap: 10px; }
-    .glass-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      color: #0f172a;
-      background: rgba(226, 232, 240, 0.85);
-      border: 1px solid rgba(15, 23, 42, 0.18);
-      clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-      padding: 8px 16px;
-      cursor: pointer;
-      text-decoration: none;
-      transition: all 0.2s;
-    }
-    .glass-btn:hover { background: #f5a623; border-color: #f5a623; color: #0b0e14; }
-    .glass-btn.boss-cta { background: #e11d48; border-color: #e11d48; color: #fff; }
-    .glass-btn.boss-cta:hover { background: #be123c; }
-
-    /* SAO Polygon Shatter Overlay & Floating Diamond Cursor */
-    #sao-vfx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 95; pointer-events: none; }
-    .sao-cursor { position: fixed; top: 0; left: 0; width: 18px; height: 18px; margin-left: 11px; margin-top: 11px; z-index: 96; pointer-events: none; opacity: 0; will-change: transform, opacity; transition: opacity 0.22s; }
-    .sao-cursor.visible { opacity: 0.92; }
-    .sao-cursor-outer { position: absolute; inset: 0; border: 1.5px solid #34e0a1; transform: rotate(45deg); box-shadow: 0 0 10px rgba(52, 224, 161, 0.5); transition: transform 0.24s, border-color 0.2s; }
-    .sao-cursor-inner { position: absolute; inset: 5px; background: #34e0a1; transform: rotate(45deg); transition: transform 0.24s, background 0.2s; }
-    .sao-cursor.hovering .sao-cursor-outer { border-color: #f5a623; transform: rotate(135deg) scale(1.22); box-shadow: 0 0 14px rgba(245, 166, 35, 0.55); }
-    .sao-cursor.hovering .sao-cursor-inner { background: #f5a623; transform: rotate(135deg) scale(0.8); }
-    .sao-sys-toast { display: none; }
-    @media (pointer: coarse), (max-width: 900px) { .sao-cursor { display: none; } }
-    .npc-weapons[hidden] { display: none; }
-
-    @media (max-width: 900px) {
-      .controls-hint { display: none; }
-      .top-right { top: 14px; right: 14px; }
-      .player-hud { top: 14px; left: 14px; width: 220px; }
-    }
   </style>
+  <link rel="stylesheet" href="./interface.css?v=4">
+  <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css?v=1">
 </head>
 <body>
   <canvas id="world-canvas" aria-label="Floor 001 Town of Beginnings and Emerald Plains 3D World"></canvas>
@@ -993,74 +576,24 @@
     </div>
     <button type="button" id="ls-skip">SKIP ▸</button>
   </div>
-
-  <!-- Canon SAO Top-Right Circular Menu Orbs & Frosted Pull-Down Drawers -->
-  <div class="top-right" id="sao-top-menu">
-    <!-- 1. Sky / Time Circular Orb + Pull-Down Drawer -->
-    <div class="sao-orb-wrap">
-      <button type="button" class="sao-orb" id="orb-sky" aria-label="切換天色與紅蓮警告">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/></svg>
-        <span class="sao-orb-tip">天色與紅蓮警告</span>
-      </button>
-      <div class="sao-drawer" id="drawer-sky" role="menu" aria-label="切換天色">
-        <div class="sao-drawer-head">SKY SYSTEM // 艾恩葛朗特天色</div>
-        <button type="button" class="tod-btn active" data-tod="afternoon"><span>☀ 午後晴空</span><span>14:00</span></button>
-        <button type="button" class="tod-btn" data-tod="dawn"><span>◐ 晨曦薄霧</span><span>06:30</span></button>
-        <button type="button" class="tod-btn" data-tod="dusk"><span>◑ 黃昏金雲</span><span>17:45</span></button>
-        <button type="button" class="tod-btn warn-btn" data-tod="warning"><span>⚠ 紅蓮警告（第 1 集）</span><span>ALERT</span></button>
-      </div>
+  <main id="arrival">
+    <div class="horizon">
+      <div class="overline">AINCRAD <i></i> FLOOR 01</div>
+      <h1>起點之鎮</h1>
+      <div class="subtitle">TOWN OF BEGINNINGS</div>
+      <button id="enter" class="entry" disabled><span data-icon="seal"></span>LINK START</button>
+      <div id="boot" role="status">連接中…</div>
     </div>
-
-    <!-- 2. Teleport / Map Circular Orb + Pull-Down Drawer -->
-    <div class="sao-orb-wrap">
-      <button type="button" class="sao-orb" id="orb-warp" aria-label="快速傳送地標">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
-        <span class="sao-orb-tip">快速傳送地標</span>
-      </button>
-      <div class="sao-drawer" id="drawer-warp" role="menu" aria-label="快速傳送地標">
-        <div class="sao-drawer-head">TELEPORT // 快速傳送</div>
-        <button type="button" class="vista-btn" data-spot="plaza"><span>◇ 轉移門廣場</span><span>SAFE</span></button>
-        <button type="button" class="vista-btn" data-spot="palace"><span>🏛 黑鐵宮與生命之碑</span><span>NORTH</span></button>
-        <button type="button" class="vista-btn" data-spot="plains"><span>🌿 翡翠草原（8萬草海）</span><span>FIELD</span></button>
-        <button type="button" class="vista-btn" data-spot="gate"><span>⛩ 迷宮青銅巨門</span><span>BOSS</span></button>
-      </div>
+    <div class="corners">
+      <a href="../../" aria-label="回到百層觀測塔"><span data-icon="tower"></span>觀測塔</a>
+      <button data-action="settings"><span data-icon="settings"></span>體驗設定</button>
     </div>
-
-    <!-- 3. Crystal Audio Orb -->
-    <div class="sao-orb-wrap">
-      <button type="button" class="sao-orb" id="btn-mute" aria-label="切換音效">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-          <path id="audio-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.5a9.5 9.5 0 0 1 0 13"></path>
-        </svg>
-        <span class="sao-orb-tip" id="mute-label">音效開啟</span>
-      </button>
-    </div>
-
-    <!-- 4. Boss Chamber Sword Orb -->
-    <div class="sao-orb-wrap">
-      <a class="sao-orb boss-orb" href="./boss.html" aria-label="直達伊爾方 Boss 房">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/></svg>
-        <span class="sao-orb-tip">直達伊爾方 Boss 房</span>
-      </a>
-    </div>
-
-    <!-- 5. Observatory Return Orb -->
-    <div class="sao-orb-wrap">
-      <a class="sao-orb" href="../../" aria-label="返回 100 層觀測塔">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 6v12H4V9l8-6z"/><path d="M9 21v-6h6v6"/></svg>
-        <span class="sao-orb-tip">返回百層觀測塔</span>
-      </a>
-    </div>
-  </div>
-
-  <!-- Live Exploration Canon SAO NerveGear HUD -->
-  <div id="hud-layer">
-    <!-- Top-Left ICONIC ANIME SAO TAPERED-STEP HP BAR -->
+  </main>
+  <div id="hud-layer" inert>
     <div class="player-hud">
       <div class="sao-hp-shell">
         <div class="sao-hp-nameplate">
-          <span class="sao-hp-crest" aria-hidden="true">⚔</span>
+          <span class="sao-hp-crest" aria-hidden="true"><span data-icon="seal"></span></span>
           <span class="sao-hp-name">Kirito</span>
         </div>
         <div class="sao-hp-gauge-col">
@@ -1073,25 +606,22 @@
           </div>
         </div>
       </div>
-      <div class="sao-status-strip">
-        <div class="zone-pill" id="zone-pill">
-          <span class="zone-dot"></span>
-          <span id="zone-label">SAFE AREA · 起點之鎮</span>
-        </div>
-        <div class="weapon-tag" id="hud-weapon">EQUIPPED · 新手單手直劍</div>
-      </div>
     </div>
-
-    <div id="zone-banner">
+    <button id="system" data-action="profile" aria-label="主選單 M" aria-haspopup="dialog"><span data-icon="menu"></span></button>
+    <div id="waypoint" hidden><span data-icon="jump" id="needle"></span><span id="range"></span></div>
+    <div id="notice" role="status"></div>
+    <div id="guide"></div>
+    <button id="jump" aria-label="跳躍"><span data-icon="jump"></span></button>
+    <div id="zone-banner" role="status">
       <div id="zb-title"></div>
       <div id="zb-sub"></div>
     </div>
 
-    <button type="button" id="interact-prompt"></button>
+    <button type="button" id="interact-prompt" disabled></button>
 
     <!-- Bottom-Left Canon SAO Circular Mini-Radar -->
-    <div class="sao-radar-wrap">
-      <div class="sao-radar" id="sao-radar" title="點擊開啟快速傳送選單">
+    <div class="sao-radar-wrap" hidden>
+      <div class="sao-radar" id="sao-radar" role="button" tabindex="0" aria-label="開啟地圖" data-action="map">
         <span class="sao-radar-n">N</span>
         <span class="radar-blip palace" title="黑鐵宮"></span>
         <span class="radar-blip plaza" title="轉移門廣場"></span>
@@ -1102,240 +632,9 @@
       <div class="radar-coords" id="coords-text">X 0.0 · Z 0.0</div>
     </div>
 
-    <div class="controls-hint">
-      <span><span class="cap">WASD</span>移動</span>
-      <span><span class="cap">SHIFT</span>奔跑</span>
-      <span><span class="cap">拖曳滑鼠</span>轉視角</span>
-      <span><span class="cap">SPACE</span>跳躍</span>
-      <span><span class="cap">E</span>互動</span>
-    </div>
   </div>
-
-  <!-- Arrival Title Overlay over Live Sunlit Town & Overhead Floor 002 Panorama -->
-  <div id="title-overlay">
-    <div class="hero-block">
-      <div class="eyebrow">AINCRAD FLOOR 001 // TOWN OF BEGINNINGS &amp; EMERALD PLAINS</div>
-      <h1 class="hero-title">起點之鎮與翡翠草原</h1>
-      <p class="hero-sub">
-        按下 LINK START 降臨轉移門廣場——仰望頭頂倒懸的第 2 層鋼鐵巨盤與黑鐵宮尖塔，走過陽光焦散噴水池，踏入 80,000 株 GPU 風浪互動翡翠草海，親手推開遠方迷宮塔的青銅巨門迎戰守層 Boss 伊爾方。
-      </p>
-      <div class="cta-row">
-        <button type="button" class="btn-ivory" id="btn-link-start">
-          <span class="cta-ring" aria-hidden="true">○</span>
-          <span>LINK START · 降臨起點之鎮</span>
-        </button>
-        <a class="btn-outline" href="./boss.html">
-          <span class="cta-ring" aria-hidden="true">⚔</span>
-          <span>直接傳送至第 1 層 Boss 決戰廳 ↗</span>
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- NPC Dialog Modal -->
-  <div id="npc-modal">
-    <div class="npc-card">
-      <div class="npc-head">
-        <span class="npc-name" id="npc-name"></span>
-        <span class="npc-role" id="npc-role"></span>
-      </div>
-      <p class="npc-text" id="npc-text"></p>
-      <div class="npc-weapons" id="npc-weapons" hidden>
-        <button type="button" class="wep-pick" data-wep="sword">新手單手直劍</button>
-        <button type="button" class="wep-pick" data-wep="rapier">精鋼細劍</button>
-        <button type="button" class="wep-pick" data-wep="curved">單手曲刀</button>
-      </div>
-      <div class="npc-actions">
-        <a class="glass-btn boss-cta" id="npc-go-boss" href="./boss.html" hidden>帶著此武器直赴 Boss 房 ↗</a>
-        <button type="button" class="glass-btn" id="btn-close-npc">關閉對話</button>
-      </div>
-    </div>
-  </div>
-
-  <script type="module">
-    import { Floor001TownWorld } from './town-world.js?v=20';
-    import { runCanonLinkStart } from './link-start-sequence.js?v=14';
-    import { initSaoVfx } from '../../sao-vfx.js?v=4';
-
-    try { initSaoVfx(); } catch {}
-
-    const $ = (id) => document.getElementById(id);
-    const titleOverlay = $('title-overlay');
-    const hudLayer = $('hud-layer');
-    const zoneBanner = $('zone-banner');
-    const interactBtn = $('interact-prompt');
-    const npcModal = $('npc-modal');
-    const worldCanvas = $('world-canvas');
-    const lsOverlay = $('ls-overlay');
-    const lsCanvas = $('ls-canvas');
-
-    const WEP_LABELS = {
-      sword: '新手單手直劍',
-      rapier: '精鋼細劍',
-      curved: '單手曲刀'
-    };
-
-    let bannerTimer = null;
-    let muted = false;
-
-    const hud = {
-      playHyperTunnel(cb, audioEngine) {
-        titleOverlay.classList.add('hidden');
-        runCanonLinkStart({
-          overlayEl: lsOverlay,
-          canvasEl: lsCanvas,
-          audioEngine,
-          onComplete: () => {
-            worldCanvas.classList.remove('eye-open');
-            void worldCanvas.offsetWidth;
-            worldCanvas.classList.add('eye-open');
-            cb();
-          }
-        });
-      },
-      onEnterWorld() {
-        hudLayer.classList.add('visible');
-      },
-      showZoneBanner(title, sub) {
-        $('zb-title').textContent = title;
-        $('zb-sub').textContent = sub;
-        zoneBanner.classList.add('show');
-        clearTimeout(bannerTimer);
-        bannerTimer = setTimeout(() => zoneBanner.classList.remove('show'), 3200);
-      },
-      setZone(z) {
-        const pill = $('zone-pill');
-        pill.classList.toggle('plains', z === 'plains');
-        $('zone-label').textContent = z === 'palace'
-          ? 'SANCTUARY · 黑鐵宮主殿'
-          : (z === 'plains' ? 'FIELD · 翡翠草原' : 'SAFE AREA · 起點之鎮');
-      },
-      updateCoords(x, z) {
-        $('coords-text').textContent = `X ${x.toFixed(1)} · Z ${z.toFixed(1)}`;
-        const dot = $('radar-player');
-        if (dot) {
-          // Map world x ∈ [-60..60], z ∈ [-60..115] cleanly onto the circular SAO mini-radar!
-          const px = Math.max(14, Math.min(86, 50 + (x / 68) * 38));
-          const py = Math.max(14, Math.min(86, 44 + (z / 115) * 42));
-          dot.style.left = `${px.toFixed(1)}%`;
-          dot.style.top = `${py.toFixed(1)}%`;
-        }
-      },
-      setInteractPrompt(text) {
-        if (text) {
-          interactBtn.textContent = text;
-          interactBtn.classList.add('show');
-        } else {
-          interactBtn.classList.remove('show');
-        }
-      },
-      openNpcDialog(npc) {
-        $('npc-name').textContent = npc.name;
-        $('npc-role').textContent = npc.role;
-        $('npc-text').textContent = npc.dialog;
-        $('npc-weapons').hidden = !npc.isBlacksmith;
-        $('npc-go-boss').hidden = !npc.isBlacksmith;
-        document.querySelectorAll('.wep-pick').forEach(b => {
-          b.classList.toggle('selected', b.dataset.wep === world?.weaponKey);
-        });
-        npcModal.classList.add('open');
-      }
-    };
-
-    let world = null;
-    try {
-      world = new Floor001TownWorld({
-        canvas: $('world-canvas'),
-        hud
-      });
-      $('hud-weapon').textContent = `EQUIPPED · ${WEP_LABELS[world.weaponKey] || '新手單手直劍'}`;
-    } catch (err) {
-      console.error('[SAO Floor 001] WebGL world init error:', err);
-      const subEl = document.querySelector('.hero-sub');
-      if (subEl) {
-        subEl.textContent = '偵測到瀏覽器 WebGL 3D 渲染初始化異常（請開啟瀏覽器「硬體加速」或重整頁面），您仍可直接點選下方按鈕或前往第 1 層 Boss 決戰廳。';
-      }
-    }
-
-    $('btn-link-start').addEventListener('click', () => {
-      if (world) {
-        world.startLinkStart();
-      } else {
-        hud.playHyperTunnel(() => {
-          hud.onEnterWorld();
-          hud.showZoneBanner('WEBGL FALLBACK · 請開啟瀏覽器硬體加速', 'CHROME SETTINGS → SYSTEM → HARDWARE ACCELERATION');
-        }, null);
-      }
-    });
-    interactBtn.addEventListener('click', () => world?.triggerInteract());
-    $('btn-close-npc').addEventListener('click', () => npcModal.classList.remove('open'));
-    npcModal.addEventListener('click', (e) => { if (e.target === npcModal) npcModal.classList.remove('open'); });
-
-    document.querySelectorAll('.wep-pick').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const key = btn.dataset.wep;
-        world?.setWeapon(key);
-        $('hud-weapon').textContent = `EQUIPPED · ${WEP_LABELS[key]}`;
-        document.querySelectorAll('.wep-pick').forEach(b => b.classList.toggle('selected', b.dataset.wep === key));
-      });
-    });
-
-    // Canon SAO Circular Pull-Down Drawer Controls (Sky & Teleport)
-    const orbSky = $('orb-sky'), drawerSky = $('drawer-sky');
-    const orbWarp = $('orb-warp'), drawerWarp = $('drawer-warp');
-    function closeDrawers() {
-      orbSky.classList.remove('active'); drawerSky.classList.remove('open');
-      orbWarp.classList.remove('active'); drawerWarp.classList.remove('open');
-    }
-    orbSky.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const willOpen = !drawerSky.classList.contains('open');
-      closeDrawers();
-      if (willOpen) { orbSky.classList.add('active'); drawerSky.classList.add('open'); }
-      world?.audio?.playNpcPing?.();
-    });
-    orbWarp.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const willOpen = !drawerWarp.classList.contains('open');
-      closeDrawers();
-      if (willOpen) { orbWarp.classList.add('active'); drawerWarp.classList.add('open'); }
-      world?.audio?.playNpcPing?.();
-    });
-    $('sao-radar')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const willOpen = !drawerWarp.classList.contains('open');
-      closeDrawers();
-      if (willOpen) { orbWarp.classList.add('active'); drawerWarp.classList.add('open'); }
-      world?.audio?.playNpcPing?.();
-    });
-    document.addEventListener('click', (e) => {
-      const el = e.target && e.target.nodeType === 1 ? e.target : e.target?.parentElement;
-      if (!el?.closest?.('#sao-top-menu') && !el?.closest?.('#sao-radar')) closeDrawers();
-    });
-
-    document.querySelectorAll('.vista-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        world?.teleportTo(btn.dataset.spot);
-        closeDrawers();
-      });
-    });
-
-    document.querySelectorAll('.tod-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tod-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        world?.setTimeOfDay(btn.dataset.tod);
-        closeDrawers();
-      });
-    });
-
-    $('btn-mute').addEventListener('click', () => {
-      muted = !muted;
-      world?.setMuted(muted);
-      $('btn-mute').classList.toggle('muted', muted);
-      $('mute-label').textContent = muted ? '已靜音' : '音效開啟';
-      $('audio-waves').style.opacity = muted ? '0.18' : '1';
-    });
-  </script>
+  <dialog id="window" aria-labelledby="heading"></dialog>
+  <dialog id="confirm" aria-labelledby="question"></dialog>
+  <script type="module" src="./town-ui.js?v=5"></script>
 </body>
 </html>

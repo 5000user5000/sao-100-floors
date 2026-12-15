@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" role="img" aria-labelledby="t d"><title id="t">第7層鬥技場剖面藍圖（原創）</title><desc id="d">三層看台、中央升降鐵盤、四象限石柱、水溝、地下通道與舊場的剖面</desc>
+<style>text{font-family:sans-serif;fill:#17313a}.s{font-size:15px}.m{font-size:19px;font-weight:700}.l{font-size:26px;font-weight:800}.ln{stroke:#176b87;stroke-width:2;fill:none}.stone{fill:#e9dcc2;stroke:#8a6d3b;stroke-width:2}.sand{fill:#f2dfae;stroke:#b98a44;stroke-width:2}.iron{fill:#9aa3a8;stroke:#444;stroke-width:2}.water{fill:#9fd8ea}.dark{fill:#4a4038}</style>
+<rect width="1200" height="680" fill="#fbf7ec"/><text x="40" y="48" class="l">FLOOR 007 — 鬥技場剖面 A–A′</text><text x="40" y="76" class="s">原創剖面 · 戰鬥面 Ø42 m · 中央鐵盤 Ø10 m／升降 0–3 m · 無魔法：絞盤、配重、滑輪、水壓</text>
+<path d="M90 470 L300 300 H390 L430 470Z" class="stone"/><path d="M1110 470 L900 300 H810 L770 470Z" class="stone"/>
+<g class="ln"><path d="M150 430H405M205 390H410M260 350H400M795 430H1050M790 390H995M800 350H940"/></g>
+<text x="150" y="285" class="m">三層環形看台</text><text x="900" y="285" class="m">約 3,000 席</text>
+<rect x="390" y="455" width="420" height="28" class="sand"/><text x="520" y="445" class="m">壓實砂土混碎石</text>
+<rect x="545" y="390" width="110" height="18" class="iron"/><path d="M575 408V500M625 408V500" class="ln"/><rect x="555" y="500" width="90" height="42" class="dark"/><text x="505" y="375" class="s">中央鐵盤（升起示意）</text><text x="520" y="568" class="s">配重井／絞盤</text>
+<rect x="405" y="430" width="34" height="38" class="water"/><rect x="761" y="430" width="34" height="38" class="water"/><text x="360" y="505" class="s">外圈水溝</text><text x="760" y="505" class="s">退場警告線</text>
+<rect x="455" y="360" width="26" height="95" class="stone"/><rect x="719" y="360" width="26" height="95" class="stone"/><text x="400" y="345" class="s">石柱水霧</text><text x="700" y="345" class="s">石柱水霧</text>
+<path d="M300 500 H900 V600 H300Z" fill="#e8e2d4" stroke="#8a6d3b" stroke-width="2"/><path d="M330 550H870" class="ln"/><text x="345" y="535" class="m">地下通道：怪物／馴獸師（與觀眾動線分離）</text><text x="345" y="585" class="s">飼育欄 · 獸醫站 · 封存舊場（地下二層，支線開啟）</text>
+<path d="M90 470H1110" class="ln"/><text x="90" y="640" class="s">剖面讀法：看台聲音向中央匯聚；籠門 3 秒鐵鏈前搖先於怪物出現；灑水後砂土摩擦下降，急停滑移半步。</text>
+</svg>
