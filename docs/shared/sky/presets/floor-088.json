@@ -10,8 +10,6 @@
   "notes": "Sample only (floor unclaimed). Act IX: almost looking straight into the star sea, deep stratospheric blue by day, and at night the dome replays aurora curtains (STRATA_BIBLE Act IX climate). Thin air → darker zenith.",
   "dome": {
     "heightM": 300,
-    "projection": 1.0,
-    "steel": 0.16,
     "seams": 0.25
   },
   "atmosphere": {

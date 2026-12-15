@@ -10,8 +10,6 @@
   "notes": "Act VI: low lead-grey overcast and steady snow over Granzam. The dome's projector panels and exposed girders are clearly visible (steel visibility 50%). Ceiling 360 m.",
   "dome": {
     "heightM": 360,
-    "projection": 0.92,
-    "steel": 0.22,
     "seams": 0.42
   },
   "atmosphere": {

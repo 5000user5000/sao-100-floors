@@ -13,9 +13,8 @@
   },
   "dome": {
     "heightM": 340,
-    "projection": 1.0,
-    "steel": 0.22,
-    "seams": 0.3
+    "seams": 0.3,
+    "edgeFeatherM": 600
   },
   "atmosphere": {
     "turbidity": 2.0,

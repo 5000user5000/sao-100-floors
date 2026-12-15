@@ -9,11 +9,7 @@
   },
   "notes": "Act X: the only floor with nothing overhead. No projection, no seams — the real sky of the tower clock, with a faint ruby-gold glow low on the horizon at dawn and dusk (eternal-dawn mood via haze, not via locking time).",
   "dome": {
-    "ceiling": false,
-    "projection": 0.0,
-    "steel": 0.0,
-    "seams": 0.0,
-    "lightingFrom": "real"
+    "areas": []
   },
   "atmosphere": {
     "turbidity": 0.5,

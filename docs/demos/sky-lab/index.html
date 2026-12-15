@@ -33,6 +33,10 @@
     #fps { position: fixed; top: 14px; right: 14px; padding: 5px 9px; background: var(--glass); border: 1px solid var(--line); border-radius: 6px; font: 12px/1.2 ui-monospace, Consolas, monospace; color: var(--cyan); }
     #presetNote { color: var(--dim); font-size: 11px; margin-top: 5px; min-height: 30px; }
     #help { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); color: rgba(232,241,255,0.7); font-size: 11.5px; background: rgba(0,0,0,0.28); padding: 4px 12px; border-radius: 20px; pointer-events: none; }
+    .skylabel { position: fixed; transform: translate(8px, -50%); font-size: 11.5px; color: #bff3ff; text-shadow: 0 0 4px #000, 0 0 2px #000; pointer-events: none; white-space: nowrap; }
+    .skylabel.earth { color: #ffd38a; }
+    .skylabel.ruby { color: #ff9a8a; }
+    input[type=date] { font: inherit; color: var(--ink); background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; color-scheme: dark; }
     #err { position: fixed; inset: auto 14px 14px auto; max-width: 420px; color: #ffb4b4; font-size: 12px; white-space: pre-wrap; }
     @media (max-width: 700px) { #panel { width: calc(100vw - 28px); max-height: 52vh; overflow: auto; } #help { display: none; } }
   </style>
@@ -58,15 +62,34 @@
     </div>
 
     <div class="row">
-      <div class="label"><span>塔鐘時間 Tower clock</span><b id="timeLabel">--:--</b></div>
-      <input id="time" type="range" min="0" max="24" step="0.01" value="12">
+      <div class="label"><span>塔鐘（日本時間，跟現實同步）</span><b id="timeLabel">--:--</b></div>
+      <div class="btns" style="align-items:center"><input id="date" type="date" style="flex:1"><button id="sync" title="回到現在的真實時間">現在</button></div>
+      <input id="time" type="range" min="0" max="24" step="0.01" value="12" style="margin-top:6px">
       <div class="btns" style="margin-top:6px">
         <button data-speed="0">⏸</button>
         <button data-speed="1">×1</button>
         <button data-speed="60">×60</button>
         <button data-speed="600">×600</button>
-        <button id="sync" title="回到全塔共用時鐘（現實時間換算）">同步塔鐘</button>
+        <button data-speed="3600">×3600</button>
       </div>
+      <div class="btns" style="margin-top:6px">
+        <button id="jumpPlate" title="空白名板在正南中天（每年 11/6 21:00）">名板中天 11/6 21:00</button>
+        <button id="jumpMeteor" title="十二月流星雨極大（12/14 02:00）">流星雨 12/14</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="label"><span>星空 Star field</span><span id="starSrc"></span></div>
+      <div class="btns">
+        <button data-stars="aincrad">艾恩葛朗特（旋轉＋鏡像）</button>
+        <button data-stars="earth">地球原始</button>
+      </div>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--dim);font-size:11.5px">
+        <input id="lines" type="checkbox" checked> 星座線：紅玉星、空白名板（藍）＋地球星座（橘，比較用）
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <input id="meteorBoost" type="checkbox"> 流星預覽 ×20（只是預覽，正式是真實頻率）
+      </label>
     </div>
 
     <div class="row">
@@ -75,6 +98,7 @@
         <button data-view="mid">天幕下・樓層中央</button>
         <button data-view="rim">外緣・向外眺望</button>
         <button data-view="rimUp">外緣・仰望上層</button>
+        <button data-view="north">南端・回望北天</button>
       </div>
     </div>
 
@@ -93,16 +117,17 @@
     </div>
 
     <div id="info"></div>
-    <div id="note">天幕是系統投影在上一層底盤的擬真天空（不是魔法）；越過外緣看到的是真正的天空，永遠跟隨塔鐘。</div>
+    <div id="note">天幕是系統投影在上一層底盤的擬真天空（不是魔法），和外緣看到的是同一片天空；各層只加自己的色調、天氣和特殊天象，往外緣漸漸淡出，沒有接縫。</div>
   </div>
   <div id="fps">-- fps</div>
   <div id="help">拖曳：環顧 · WASD：走動（Shift 加速）· 滾輪：視角 · 1–6：預設 · V：站位 · H：隱藏面板</div>
+  <div id="labels"></div>
   <div id="err"></div>
 
   <script type="module">
     import * as THREE from 'three';
-    import { AincradClock, resolvePreset, floorRadiusM, starStats } from '../../shared/sky/sky-core.js';
-    import { AincradSky, loadPreset, detectQuality, SKY_QUALITY } from '../../shared/sky/sky-render.js';
+    import { AincradClock, resolvePreset, floorRadiusM, starStats, jstToMs, describeTime, resolveConstellation, getStarCatalog, SKY_TRANSFORM_SPEC } from '../../shared/sky/sky-core.js';
+    import { AincradSky, loadPreset, loadStarData, detectQuality, createBlockedProxy, SKY_QUALITY } from '../../shared/sky/sky-render.js';
     import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 
     const $ = (id) => document.getElementById(id);
@@ -180,6 +205,7 @@
     function fbm(x, y) { let s = 0, a = 0.5; for (let i = 0; i < 4; i++) { s += a * vnoise(x, y); x *= 2.03; y *= 2.03; a *= 0.5; } return s; }
 
     // demo-only ground looks per floor (the sky module does not own terrain)
+    const FLOOR_RADIUS = { 80: 1050 };  // floor-080 map.yaml
     const GROUND = {
       22: { a: [0.20, 0.30, 0.12], b: [0.10, 0.18, 0.07], c: [0.42, 0.40, 0.36] },
       55: { a: [0.86, 0.88, 0.92], b: [0.70, 0.73, 0.78], c: [0.40, 0.40, 0.42] },
@@ -228,7 +254,7 @@
     function buildWorld(preset) {
       if (world) { scene.remove(world.group); world.group.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== groundTex) o.material.dispose?.(); }); }
       const p = resolvePreset(preset);
-      const R = p.radiusM;
+      const R = FLOOR_RADIUS[p.floor] || floorRadiusM(p.floor);   // demo terrain only
       const look = GROUND[p.floor] || GROUND[22];
       const group = new THREE.Group();
       const ground = new THREE.Mesh(polarDisk(R, look), new THREE.MeshPhysicalMaterial({ map: groundTex, vertexColors: true, roughness: 1, metalness: 0, specularIntensity: 0.12 }));
@@ -237,10 +263,10 @@
 
       // the floor's own slab, seen from the rim
       const slab = new THREE.Mesh(
-        new THREE.CylinderGeometry(R, R - 6, p.dome.slabM, 720, 1, true),
+        new THREE.CylinderGeometry(R, R - 6, 40, 720, 1, true),
         new THREE.MeshStandardMaterial({ color: 0x4a4a4e, roughness: 0.7, metalness: 0.45, side: THREE.DoubleSide })
       );
-      slab.position.y = -p.dome.slabM / 2 - 0.05;
+      slab.position.y = -20.05;
       group.add(slab);
 
       const stone = new THREE.MeshStandardMaterial({ color: 0xb9b0a2, roughness: 0.85 });
@@ -321,23 +347,8 @@
         }
       }
 
-      // outer-shell steel columns rising to the floor above (the "steel castle" anchor)
-      if (p.dome.ceiling) {
-        const R1 = floorRadiusM(p.floor + 1);
-        const colG = new THREE.CylinderGeometry(3.2, 3.6, p.dome.heightM, 16, 1);
-        const capG = new THREE.BoxGeometry(14, 6, 14);
-        for (let k = -3; k <= 3; k++) {
-          if (k === 0) continue;
-          const a = rimA + k * (70 / R1);
-          const x = Math.sin(a) * (R1 - 16), z = -Math.cos(a) * (R1 - 16);
-          const c = new THREE.Mesh(colG, darkSteel);
-          c.position.set(x, p.dome.heightM / 2, z);
-          c.castShadow = true;
-          const cap = new THREE.Mesh(capG, darkSteel);
-          cap.position.set(x, p.dome.heightM - 3, z);
-          group.add(c, cap);
-        }
-      }
+      // physical structure overhead is the floor's job; the demo uses the sky module's plain placeholder
+      if (p.dome.areas.some((a) => a.show === 'blocked')) group.add(createBlockedProxy(p));
       scene.add(group);
       world = { group, R, preset: p, rimA };
     }
@@ -355,9 +366,14 @@
         camera.position.set(Math.sin(a) * (R - 2.4), 1.7, -Math.cos(a) * (R - 2.4));
         ctl.yaw = -a; ctl.pitch = THREE.MathUtils.degToRad(-2.5);
         camera.fov = 70;
-      } else {
+      } else if (v === 'rimUp') {
         camera.position.set(Math.sin(a) * (R - 2.4), 1.7, -Math.cos(a) * (R - 2.4));
         ctl.yaw = -a + Math.PI * 0.82; ctl.pitch = THREE.MathUtils.degToRad(38);
+        camera.fov = 70;
+      } else {
+        // the south end of the rim, turning back to the north sky (Floor 80's catwalk legend)
+        camera.position.set(0, 1.7, R - 2.4);
+        ctl.yaw = 0; ctl.pitch = THREE.MathUtils.degToRad(30);
         camera.fov = 70;
       }
       camera.updateProjectionMatrix();
@@ -382,7 +398,7 @@
       if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
       ctl.keys.add(e.code);
       if (e.code === 'KeyH') $('panel').classList.toggle('hidden');
-      if (e.code === 'KeyV') setView({ mid: 'rim', rim: 'rimUp', rimUp: 'mid' }[ctl.view]);
+      if (e.code === 'KeyV') setView({ mid: 'rim', rim: 'rimUp', rimUp: 'north', north: 'mid' }[ctl.view]);
       const n = Number(e.key);
       if (n >= 1 && n <= presetIds.length) selectPreset(presetIds[n - 1]);
     });
@@ -414,8 +430,52 @@
 
     const params = new URLSearchParams(location.search);
     const startPreset = presetIds.includes(params.get('preset')) ? params.get('preset') : presetIds[0];
-    const sky = new AincradSky({ renderer, scene, camera, preset: presets[startPreset], quality: params.get('q') || autoQuality });
+    await loadStarData();
+    const sky = new AincradSky({ renderer, scene, camera, preset: presets[startPreset], quality: params.get('q') || autoQuality, starMode: params.get('stars') === 'earth' ? 'earth' : 'aincrad' });
     const clock = new AincradClock();
+    sky.meteorRateScale = params.get('meteors') === '20' ? 20 : 1;
+
+    // constellations: Floor 80's anchors (by HR number) + Earth asterisms for comparison
+    const conBase = '../../shared/sky/constellations/';
+    const f80 = await (await fetch(conBase + 'floor-080.sample.json')).json();
+    const earthRef = await (await fetch(conBase + 'earth-reference.json')).json();
+    let labelDefs = [];
+    function applyConstellations() {
+      const on = $('lines').checked;
+      sky.setConstellations(f80.constellations, { key: 'tower', visible: on, color: 0x7fe3ff, opacity: 0.6 });
+      sky.setConstellations(earthRef.constellations, { key: 'earth', visible: on, color: 0xffb347, opacity: 0.45 });
+      const cat = getStarCatalog({ mode: sky.starMode });
+      labelDefs = [];
+      for (const c of [...f80.constellations.map((x) => ({ ...x, kind: x.id === 'ruby-star' ? 'ruby' : 'tower' })), ...earthRef.constellations.map((x) => ({ ...x, kind: 'earth' }))]) {
+        const r = resolveConstellation(cat, c);
+        if (!r.ok) continue;
+        const v = r.stars.reduce((acc, st) => [acc[0] + st.eq[0], acc[1] + st.eq[1], acc[2] + st.eq[2]], [0, 0, 0]);
+        const l = Math.hypot(...v);
+        labelDefs.push({ text: c.name.zh, kind: c.kind, eq: v.map((x) => x / l) });
+      }
+      $('labels').innerHTML = labelDefs.map((d, i) => `<div class="skylabel ${d.kind}" id="lbl${i}"></div>`).join('');
+      labelDefs.forEach((d, i) => { $('lbl' + i).textContent = d.text; });
+      const s = sky.starSource === 'BSC5' ? `BSC5 ${sky.starCount} 顆` : `程序星表 ${sky.starCount}（缺星表檔）`;
+      $('starSrc').textContent = s;
+      document.querySelectorAll('[data-stars]').forEach((b) => b.classList.toggle('on', b.dataset.stars === sky.starMode));
+    }
+    $('lines').checked = params.get('lines') !== '0';
+    $('lines').addEventListener('change', applyConstellations);
+    document.querySelectorAll('[data-stars]').forEach((b) => b.addEventListener('click', () => { sky.setStarMode(b.dataset.stars); applyConstellations(); }));
+    $('meteorBoost').checked = sky.meteorRateScale > 1;
+    $('meteorBoost').addEventListener('change', () => { sky.meteorRateScale = $('meteorBoost').checked ? 20 : 1; });
+    function updateLabels() {
+      if (!$('lines').checked) { $('labels').style.display = 'none'; return; }
+      $('labels').style.display = '';
+      labelDefs.forEach((d, i) => {
+        const el = $('lbl' + i);
+        const p = sky.projectEq(d.eq);
+        if (!p || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) { el.style.display = 'none'; return; }
+        el.style.display = '';
+        el.style.left = `${(p.x * 0.5 + 0.5) * innerWidth}px`;
+        el.style.top = `${(-p.y * 0.5 + 0.5) * innerHeight}px`;
+      });
+    }
 
     function selectPreset(id) {
       sel.value = id;
@@ -449,20 +509,25 @@
       document.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', !clock.following && Number(b.dataset.speed) === speed));
       $('sync').classList.toggle('on', clock.following);
     }
-    timeInput.addEventListener('input', () => { clock.setTimeOfDay(Number(timeInput.value) / 24); clock.setSpeed(speed); markSpeed(); });
+    timeInput.addEventListener('input', () => { clock.setHours(Number(timeInput.value)); clock.setSpeed(speed); markSpeed(); });
+    $('date').addEventListener('change', () => { const [y, m, d] = $('date').value.split('-').map(Number); if (y) { clock.setDate(y, m, d); clock.setSpeed(speed); markSpeed(); } });
     document.querySelectorAll('[data-speed]').forEach((b) => b.addEventListener('click', () => { speed = Number(b.dataset.speed); clock.setSpeed(speed); markSpeed(); }));
     $('sync').addEventListener('click', () => { clock.sync(); speed = 1; markSpeed(); });
+    function jumpTo(ms, view, look) { clock.setMs(ms); speed = 1; clock.setSpeed(1); markSpeed(); if (view) setView(view); if (look) { ctl.yaw = THREE.MathUtils.degToRad(look[0]); ctl.pitch = THREE.MathUtils.degToRad(look[1]); } }
+    const thisYear = describeTime(Date.now()).year;
+    $('jumpPlate').addEventListener('click', () => jumpTo(jstToMs(thisYear, 11, 6, 21, 0), 'rim', [180, 24]));
+    $('jumpMeteor').addEventListener('click', () => { $('meteorBoost').checked = true; sky.meteorRateScale = 20; jumpTo(jstToMs(thisYear, 12, 14, 2, 0), 'rim', [-60, 40]); });
     document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
-    const startHour = params.has('h') ? Number(params.get('h')) : 15.5;
-    clock.setTimeOfDay(startHour / 24);
-    clock.setSpeed(0);
+    if (params.has('h')) { clock.setHours(Number(params.get('h'))); clock.setSpeed(0); }
+    if (params.has('date')) { const [y, m, d] = params.get('date').split('-').map(Number); clock.setDate(y, m, d); clock.setSpeed(0); }
 
     selectPreset(startPreset);
     setView(params.get('view') || 'mid');
     $('quality').value = params.get('q') || 'auto';
     setQuality(params.get('q') || 'auto');
     markSpeed();
+    applyConstellations();
 
     // ── HUD ──────────────────────────────────────────────────────────────────
     const PHASES = ['新月', '眉月', '上弦月', '盈凸月', '滿月', '虧凸月', '下弦月', '殘月'];
@@ -471,15 +536,20 @@
     function updateHud() {
       const d = sky.describe();
       const s = sky.state;
-      $('timeLabel').textContent = `第 ${d.day} 日 ${d.realTime}`;
-      if (document.activeElement !== timeInput) timeInput.value = (s.real.time.tod * 24).toFixed(2);
+      $('timeLabel').textContent = `${s.real.time.month}/${s.real.time.day} ${d.realTime}`;
+      if (document.activeElement !== timeInput) timeInput.value = s.real.time.hours.toFixed(2);
+      const iso = `${s.real.time.year}-${String(s.real.time.month).padStart(2, '0')}-${String(s.real.time.day).padStart(2, '0')}`;
+      if (document.activeElement !== $('date')) $('date').value = iso;
+      const blocked = sky.preset.dome.areas.filter((a) => a.show === 'blocked').length;
+      const proj = sky.preset.dome.areas.filter((a) => a.show === 'projection').length;
       const rows = [
-        ['樓層 / 幕', `F${d.floor} · Act ${d.act} · 半徑 ${Math.round(sky.preset.radiusM)} m`],
-        ['天幕時間', d.locked ? `${d.domeTime}（鎖定）` : `${d.domeTime}（跟隨塔鐘）`],
-        ['照明來源', sky.preset.dome.ceiling && sky.preset.dome.lightingFrom !== 'real' ? '天幕投影的太陽' : '真正的太陽（外緣）'],
+        ['樓層 / 幕', `F${d.floor} · Act ${d.act}`],
+        ['艾恩葛朗特曆', `第 ${d.aincradDay} 日`],
+        ['頭頂', `${proj ? '天幕投影' : ''}${proj && blocked ? '＋' : ''}${blocked ? '實體結構遮擋' : ''}${!proj && !blocked ? '真正的天空' : ''}`],
+        ['天幕時間', d.locked ? `${d.domeTime}（鎖定，外緣 ${d.realTime}）` : `${d.domeTime}（同一片天空）`],
         ['太陽', `${compass(d.sunAz)} ${d.sunAz.toFixed(0)}° · 仰角 ${d.sunEl.toFixed(1)}°`],
-        ['月相', `${phaseName(d.moonPhase)} ${(d.moonIllum * 100).toFixed(0)}%`],
-        ['星數', `${sky.starCount}（固定種子）`],
+        ['月相（真實）', `${phaseName(d.moonPhase)} ${(d.moonIllum * 100).toFixed(0)}%`],
+        ['流星雨', d.meteors.length ? `${d.meteors.join('、')}${d.meteorsNow ? ` · 現在 ${d.meteorsNow} 顆` : ''}` : '無（偶發流星）'],
         ['畫質', `${sky.qualityName}${pipeline ? ' + aincrad-lighting' : ''}`]
       ];
       $('info').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
@@ -503,13 +573,14 @@
       fpsFrames++; fpsTime += dt; hudTime += dt;
       if (fpsTime >= 0.5) { fps = fpsFrames / fpsTime; fpsFrames = 0; fpsTime = 0; $('fps').textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} draws`; }
       if (hudTime > 0.2) { hudTime = 0; updateHud(); }
+      updateLabels();
     }
     function renderFrame(dt) {
       renderer.info.reset();
       moveCamera(dt);
       applyCamera();
       const abs = clock.tick(dt);
-      sky.update(abs, dt);
+      sky.update(abs, dt, { previewSpeed: clock.following ? 1 : clock.speed });
       sky.applyLighting({ sun, hemi, fog: scene.fog, distance: 400, target: sun.target.position.set(camera.position.x, 0, camera.position.z) });
       renderer.toneMappingExposure = 1.0;
       if (pipeline) {
@@ -525,11 +596,34 @@
     window.__skyLab = {
       sky, clock, camera, starStats,
       setPreset: selectPreset,
-      setHour(h) { clock.setTimeOfDay(h / 24); clock.setSpeed(0); speed = 0; markSpeed(); },
+      setHour(h) { clock.setHours(h); clock.setSpeed(0); speed = 0; markSpeed(); },
+      setMs(ms) { clock.setMs(ms); clock.setSpeed(0); speed = 0; markSpeed(); },
+      jst: jstToMs,
+      setStars(mode) { sky.setStarMode(mode); applyConstellations(); },
+      setLines(on) { $('lines').checked = on; applyConstellations(); },
+      updateLabels,
       setView,
       look(yawDeg, pitchDeg) { ctl.yaw = THREE.MathUtils.degToRad(yawDeg); ctl.pitch = THREE.MathUtils.degToRad(pitchDeg); },
       /** Render one frame now and return it as a PNG data URL (for screenshot sets). */
-      capture() { renderFrame(0); return canvas.toDataURL('image/png'); },
+      capture() {
+        renderFrame(0); updateLabels();
+        const out = document.createElement('canvas');
+        out.width = canvas.width; out.height = canvas.height;
+        const g = out.getContext('2d');
+        g.drawImage(canvas, 0, 0);
+        if ($('lines').checked) {
+          const k = canvas.width / innerWidth;
+          g.font = `${Math.round(12 * k)}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+          g.textBaseline = 'middle'; g.shadowColor = '#000'; g.shadowBlur = 4 * k;
+          labelDefs.forEach((d, i) => {
+            const el = $('lbl' + i);
+            if (el.style.display === 'none') return;
+            g.fillStyle = d.kind === 'earth' ? '#ffd38a' : d.kind === 'ruby' ? '#ff9a8a' : '#bff3ff';
+            g.fillText(d.text, (parseFloat(el.style.left) + 8) * k, parseFloat(el.style.top) * k);
+          });
+        }
+        return out.toDataURL('image/png');
+      },
       hideUi(v = true) { for (const id of ['panel', 'help', 'fps']) $(id).style.display = v ? 'none' : ''; },
       get fps() { return fps; },
       get info() { return { ...sky.describe(), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; }
