@@ -82,6 +82,19 @@ function distToPolyline(x, z, line) {
   return best;
 }
 
+// 遠景地標台地（map.yaml provisional 座標，Demo 壓縮呈現）：
+// 地標建築基座在 y=0，但原高度場在塔／萊克西奧為 -6.5（島嶼遮罩外海床）、
+// 特里布拉 +28.4、哈林 +11.5（2026-12-15 Node 實測 heightAt），
+// 建築分別懸空與埋地。台地把地標範圍壓到 -0.15（同競技場台地、防 z-fighting），
+// core 半徑依建築實際範圍（萊克西奧環屋 r26＋屋半寬、特里布拉屋群約 22×20），
+// blend 依高差放寬，避免切出垂直崖面。台地只改高度場，建築仍零碰撞、不可達。
+export const LANDMARK_PADS = [
+  { id: 'labyrinth_tower', x: -150, z: -30, core: 20, blend: 26, y: -0.15 },
+  { id: 'lexio', x: 128, z: -118, core: 34, blend: 28, y: -0.15 },
+  { id: 'tribra_village', x: -107, z: -98, core: 17, blend: 34, y: -0.15 },
+  { id: 'harin_tree_palace', x: -60, z: -150, core: 16, blend: 32, y: -0.15 },
+];
+
 export function createTerrainField(seed = TERRAIN_SEED) {
   const P = TERRAIN_PARAMS;
   const noise = makeNoise(seed);
@@ -146,7 +159,7 @@ export function createTerrainField(seed = TERRAIN_SEED) {
     const coreFlat = 1 - smoothstep(64, 64 + P.terraceBlendM, coreR);
     const casinoD = Math.hypot(x / 34, (z + 58) / 26);
     const casinoFlat = 1 - smoothstep(0.8, 1.5, casinoD);
-    const deposition = Math.max(coreFlat, casinoFlat);
+    let deposition = Math.max(coreFlat, casinoFlat);
     h = lerp(h, P.arenaTerraceM, deposition);
     // 海岸沉積：近海平面收成沙灘緩坡，水下續降
     const beach = smoothstep(P.beachBandM, 0, Math.abs(h - P.seaLevelM)) * (1 - deposition);
@@ -167,6 +180,16 @@ export function createTerrainField(seed = TERRAIN_SEED) {
     const fracture = (fbm(x * 0.11 + 31, z * 0.11, 3) - 0.5) * P.fractureStrength
       * smoothstep(6, 20, h) * (1 - deposition);
     h += fracture;
+
+    // 5) 地標台地：最後套用，蓋過脊線／海床，保證地標基座落地；
+    // deposition 同步拉高，台地著色走沉積石地、scatter 不進台地。
+    for (const p of LANDMARK_PADS) {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d >= p.core + p.blend) continue;
+      const w = 1 - smoothstep(p.core, p.core + p.blend, d);
+      h = lerp(h, p.y, w);
+      deposition = Math.max(deposition, w * 0.85);
+    }
 
     return {
       height: h, ridge, spur, drainage: channel, moisture, deposition, beach, fracture,
@@ -347,6 +370,11 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   // ---- lore 路線與密度（README 空間結構對齊）----
   // 順風之路：沃爾普塔海濱平坦帶往東南港灣（平、緩）；逆風之路：往西北陡坡特里布拉方向（陡、短）。
   // Demo 壓縮偏差：賭場在競技場北側，lore 為賭場帶環繞鬥技場帶；海在南、港灣在西南與 lore 一致。
+  // 路線命名 provisional 說明（2026-12-15 核源頭）：lore 雙路線終點同為迷宮塔
+  // （順風經草原南緣、逆風經特里布拉），此處石板只畫島內起訖段；
+  // map.yaml 的 tailwind/headwind 是遠景連接線（往萊克西奧／往塔），
+  // 由 boss-aghyellr.js buildAegeanBackdrop 分段貼地繪製。兩套皆純視覺：
+  // index.html exploreBlocked 半徑 84 封頂，玩家走不到任一條路線的遠段，無路線碰撞。
   const ROUTES = {
     fairWind: [[26, 34], [30, 52], [18, 66], [-20, 66]],       // 順風：南側海濱平坦帶往西南港灣
     headWind: [[-30, -34], [-52, -58], [-72, -82], [-88, -104]], // 逆風：西北陡坡

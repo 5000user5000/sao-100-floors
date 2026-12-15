@@ -512,7 +512,7 @@ export function buildAudience(THREE, scene) {
   scene.add(bodies, heads, arms);
   let excitement = 0, frame = 0, pendingDt = 0;
   return {
-    bodies, heads, count: seats.length,
+    bodies, heads, arms, count: seats.length,
     cheer() { excitement = 1; },
     update(t, dt) {
       // 觀眾降頻：420 人 × 3 實例改約 20Hz 更新（歡呼時 30Hz），矩陣運算降約 2/3。
