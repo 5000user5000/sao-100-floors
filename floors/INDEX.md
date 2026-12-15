@@ -37,7 +37,7 @@
 | 016 | 鹽脈濕木與換殼隱者（Venasaltus Wetwood） | ✨ 自由原創 | 8.5 km | 🤝 開放認領共創 | 開放認領（初稿：@roblox01011） | [`floor-016/`](./floor-016/) |
 | 017 | 熔潮林與回音驛站（Eruptide Volcanic Forest） | ✨ 自由原創 | 8.4 km | 🔵 審核中 | @roblox01011 | [`floor-017/`](./floor-017/) |
 | 018 | 絆索濕原與結繩驛鎮（Snaremarsh & Knotford） | ✨ 自由原創 | 8.3 km | 🤝 開放認領共創 | 開放認領（初稿：@roblox01011） | [`floor-018/`](./floor-018/) |
-| 019 | 自由創作區 | ✨ 自由原創 | 8.2 km | ⬜ 待認領 | — | — |
+| 019 | 哥布林巢穴與陷阱森林（Goblin Warren & Trapwood） | ✨ 自由原創 | 8.2 km | 🟡 建設中（v0.1 骨架） | @ben-tang-hk | [`floor-019/`](./floor-019/) |
 | 020 | 太陽平原與古石陣 | ✨ 自由原創 | 8.1 km | 🟣 3D 實機演進中 | @SYZBZ | [`floor-020/`](./floor-020/) |
 | 021 | 赤砂流海與聽振岩城（Crimson Dune Sea & Tremorhold） | ✨ 自由原創 | 8.0 km | 🟡 建設中 | @jeffery0103 | [`floor-021/`](./floor-021/) |
 | 022 | 針葉林與碧湖木屋區（Coral） | ⭐ 原著錨點 | 7.9 km | ⬜ 待認領 | — | — |
