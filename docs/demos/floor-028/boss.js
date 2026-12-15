@@ -344,9 +344,11 @@ export function createBossFight(scene, opts) {
     return out;
   }
   /** main.js 打中東西時呼叫。回傳 'kill' | 'hit' | null；實際傷害寫進 t.lastDealt。 */
-  function damage(t, amount, fromX, fromZ, { push = 0, knockdown = false, now = 0, who = 'player' } = {}) {
+  function damage(t, amount, fromX, fromZ, { push = 0, knockdown = false, now = 0, who = 'player', windowExt = 0 } = {}) {
     if (t === kingTarget) {
       const dealt = damageBoss(amount, who);
+      // 逆鬃「勾住不放」：持逆鬃者在 Switch 窗口內命中，窗口延長一次（floors/floor-028/items/item-f028-counter-mane.md）
+      if (windowExt > 0 && dealt > 0 && B.window > 0 && !B.winExt) { B.window += windowExt; B.winExt = true; }
       t.lastDealt = dealt; t.window = B.window > 0;
       const c = capDist(fromX, fromZ); t.hx = c.px; t.hz = c.pz;
       return dealt > 0 ? 'hit' : 'immune';
@@ -646,6 +648,7 @@ export function createBossFight(scene, opts) {
     king.sniff *= 1 - Math.min(1, dt * 3);
     if (king.howl > 0) king.howl = Math.max(0, king.howl - dt);
     let move = null;                      // { x, z, speed }
+    if (B.window <= 0) B.winExt = false;
     if (B.window > 0) { B.window -= dt; king.fall = Math.max(king.fall, 0.22); }
     else king.fall += (0 - king.fall) * Math.min(1, dt * 3);
     const A = B.act;

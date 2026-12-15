@@ -104,6 +104,53 @@ export const CHOSEN = Object.freeze({
   }
 });
 
+// ---- 素材與托爾格訂製劍「逆鬃」（第八版新增）----
+// 數值照 floors/floor-028/items/（README.md 機讀區塊、item-f028-counter-mane.md）；本原型所有素材／採集／武器數值只寫在這裡。
+export const CRAFT = Object.freeze({
+  storageKey: 'f028-craft-v1',          // localStorage：素材與武器帶到 boss.html
+  materials: {
+    hide: { name: '血狼硬皮', short: '皮', color: '#c98a5a' },
+    fang: { name: '狼王利齒', short: '牙', color: '#efe3c4' },
+    iron: { name: '黑岩重鐵', short: '鐵', color: '#9aa3ad' },
+    resin: { name: '霧杉樹脂', short: '脂', color: '#e8a640' }
+  },
+  // 擊倒掉落：[素材, 機率, 數量]，逐條擲骰
+  drops: {
+    wolf: [['hide', 0.65, 1], ['fang', 0.15, 1]],
+    leader: [['hide', 1, 2], ['fang', 1, 2], ['fang', 0.5, 1]]
+  },
+  // 採集點：站定 workS 秒（移動、揮劍、被咬、被雷震倒即中斷）；採集中嗅跡每秒 +scentPerS（暴風雨中不累積）
+  gather: {
+    iron: { name: '黑岩落石堆', verb: '敲礦', workS: 3, yield: [2, 2], scentPerS: 4, respawnS: 300, reachM: 2.6 },
+    resin: { name: '雷劈老霧杉', verb: '刮脂', workS: 4, yield: [1, 2], scentPerS: 3, respawnS: 300, reachM: 2.6 }
+  },
+  screeOffsetM: 6.4,                     // 落石堆在黑岩高點中心往草原方向 6.4 m（落雷半徑內：雷落點在中心 ±3 m、震倒半徑 5 m）
+  resinTrees: [[97, 14], [96, -50], [-106, 44]],   // 東側人狼森林林緣兩棵、西側疏林一棵
+  recipe: { hide: 6, fang: 3, iron: 4, resin: 2 },
+  feeCol: 2400,                          // 規格的工錢；本原型沒有 Col，只在對話裡提
+  weapon: {
+    name: '逆鬃', nameEn: 'Counter-Mane',
+    wolfDmgMult: 1.15,                   // 倒齒勾毛：對狼類（血狼／首領／朔牙）斬擊 +15%
+    knockdownExtraS: 0.5,                // 勾住不放：擊倒 +0.5 秒
+    bossWindowExtraS: 0.5,               // 朔牙的 Switch 窗口：持逆鬃者命中時 +0.5 秒，每個窗口一次
+    combatScentCut: 1,                   // 樹脂封味：戰鬥嗅跡 +3/s → +2/s
+    wolfPushMult: 0.8                    // 代價：倒齒吃掉擊退，對狼擊退 −20%
+  }
+});
+
+/** 擊倒一隻狼的掉落。kind: 'wolf' | 'leader'。回傳 { hide: n, ... }（沒掉的不列）。 */
+export function rollDrops(kind, rand = Math.random) {
+  const out = {};
+  for (const [m, p, n] of CRAFT.drops[kind] || []) if (rand() < p) out[m] = (out[m] || 0) + n;
+  return out;
+}
+/** 配方還缺什麼：回傳 { hide: 2, ... }，空物件＝素材齊全。 */
+export function missingFor(inv, recipe = CRAFT.recipe) {
+  const out = {};
+  for (const [m, n] of Object.entries(recipe)) if ((inv[m] || 0) < n) out[m] = n - (inv[m] || 0);
+  return out;
+}
+
 const BEARINGS = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
 export const DIR_ZH = { N: '北', NE: '東北', E: '東', SE: '東南', S: '南', SW: '西南', W: '西', NW: '西北' };
 
@@ -116,10 +163,10 @@ export function windFromVector(dir) {
 }
 
 /** 每秒嗅跡變化率。surface: 'grass' | 'gravel' | 'water'。 */
-export function scentRate({ surface, moving, running, idleTime, inStorm, inCombat = false }) {
+export function scentRate({ surface, moving, running, idleTime, inStorm, inCombat = false, combatPerS = DESIGN.combatPerS }) {
   if (inStorm) return 0; // 雨中不累積（歸零在進入暴風雨時處理）
   let gain = 0;
-  if (inCombat) gain = DESIGN.combatPerS;
+  if (inCombat) gain = combatPerS;
   else if (moving && surface !== 'water') {
     if (running) gain = DESIGN.runPerS;
     else if (surface === 'grass') gain = DESIGN.grassWalkPerS;

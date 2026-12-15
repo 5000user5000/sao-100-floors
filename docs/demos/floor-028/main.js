@@ -7,8 +7,10 @@ import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import {
   DESIGN, CHOSEN, DIR_ZH, scentRate, stepScent, scentLevel, windFromVector, bearingOf,
-  buildStormSchedule, stormPhaseAt, windAt, windForSlot, isUpwind, bleedScent
+  buildStormSchedule, stormPhaseAt, windAt, windForSlot, isUpwind, bleedScent, mulberry32,
+  CRAFT, rollDrops, missingFor
 } from './scent-rules.js';
+import { loadCraft, saveCraft, buildGatherPoints, decorateSword, stripHtml, craftPanelHtml } from './craft.js';
 import { createNpcs } from './npcs.js';
 import { createBossFight, BOSS_FLAGS } from './boss.js';
 import { HALL, ENTRY, hallCollide, buildTrailhead } from './boss-hall.js';
@@ -98,12 +100,19 @@ const npcs = BOSS_PAGE ? { list: [], update() {}, tryTalk: () => false } : creat
     npcShown = key;
     const pr = document.getElementById('npcPrompt'), tk = document.getElementById('npcTalk');
     pr.hidden = !(near && !talking);
-    if (near && !talking) pr.innerHTML = `<kbd>E</kbd> 交談・<b>${near.info.name}</b><span>${near.info.role}</span>`;
+    if (near && !talking) pr.innerHTML = `<kbd>E</kbd> 交談・<b>${near.info.name}</b><span>${near.info.role}</span>${near.key === 'torg' ? '　<kbd>F</kbd> 訂製' : ''}`;
     tk.hidden = !talking;
-    if (talking) tk.innerHTML = `<div class="who"><b>${talking.info.name}</b><span>${talking.info.role}</span></div><p>${text}</p><div class="hint"><kbd>E</kbd> 下一句・走開結束</div>`;
+    if (talking) tk.innerHTML = `<div class="who"><b>${talking.info.name}</b><span>${talking.info.role}</span></div><p>${text}</p><div class="hint">${talking.key === 'torg' ? '<kbd>F</kbd> 訂製「逆鬃」・' : ''}<kbd>E</kbd> 下一句・走開結束</div>`;
   }
 });
 for (const n of npcs.list) world.colliders.push({ x: n.n.group.position.x, z: n.n.group.position.z, r: 0.55 });
+// 素材與托爾格訂製劍「逆鬃」（floors/floor-028/items/；數值在 scent-rules.js 的 CRAFT）
+const CR = loadCraft();
+const WPN = CRAFT.weapon;
+const armed = () => CR.crafted && CR.equipped;
+const gathers = BOSS_PAGE ? [] : buildGatherPoints(scene, { heightAt, colliders: world.colliders, outcrops: OUTCROPS, rand: mulberry32(2828) });
+const G = { near: null, act: null, t: 0, shown: '' };
+let craftOpen = false;
 const packs = BOSS_PAGE
   ? { packs: [], centroid: () => [0, 0], alive: () => false, inArc: () => [], damage: () => null, update: () => [], resetAll() {} }
   : createPacks(scene, { heightAt });
@@ -151,6 +160,8 @@ loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' }).the
       res.rightHandBone.add(hand);
     }
     player.sword = { group: sword.group, back, hand, inHand: null };
+    sword.group.updateWorldMatrix(true, true);
+    decorateSword(sword.group, armed());
     setSwordInHand(false);
   }
   if (!BOSS_PAGE) $('loading').classList.add('hide');
@@ -174,11 +185,13 @@ const P = {
   atk: null, cds: { basic: 0, 0: 0, 1: 0, 2: 0 }
 };
 const inCombat = () => P.combatT < CHOSEN.combatWindowS;
+const combatGain = () => DESIGN.combatPerS - (armed() ? WPN.combatScentCut : 0);   // 逆鬃：樹脂封味
 const fx = createCombatFx(scene, camera);
 
 // ---------------- 輸入（WASD＋滑鼠拖曳環視＋滾輪縮放；觸控：左半拖曳移動、右半拖曳環視） ----------------
 const keys = new Set();
 addEventListener('keydown', (e) => {
+  if (craftOpen) { if ((e.code === 'KeyF' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCraft(); } return; }
   if (S.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
   keys.add(e.code);
   if (e.code === 'KeyM') toggleMute();
@@ -188,6 +201,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyO') { setView(view.mode === 'bird' ? 'walk' : 'bird'); return; }
   if (e.code === 'KeyE' && view.mode === 'walk' && npcs.tryTalk(player.x, player.z)) { e.preventDefault(); npcShown = ''; return; }
   if (e.code === 'KeyE' && view.mode === 'walk' && nearTrailhead()) { e.preventDefault(); keys.clear(); $('bossBrief').classList.add('show'); return; }
+  if (e.code === 'KeyE' && view.mode === 'walk' && startGather()) { e.preventDefault(); return; }
+  if (e.code === 'KeyF' && view.mode === 'walk' && nearTorg()) { e.preventDefault(); openCraft(); return; }
   if (e.code === 'KeyK' || e.code === 'KeyJ' || e.code === 'KeyI') {
     e.preventDefault(); keys.clear();
     menu.show({ KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile' }[e.code]);
@@ -445,6 +460,7 @@ function drawMinimap() {
     mctx.beginPath(); mctx.moveTo(a, b); mctx.arc(a, b, range * mmScale, windAng - cone, windAng + cone); mctx.closePath(); mctx.fill();
     p.wolves.forEach((w) => { if (!w.active || w.dead) return; const [wa, wb] = toMM(w.x, w.z); mctx.fillStyle = w.leader ? '#ff5533' : (chasing ? '#ffb347' : '#d9cfc4'); mctx.fillRect(wa - 1.6, wb - 1.6, 3.2, 3.2); });
   });
+  gathers.forEach((g) => { const [a, b] = toMM(g.x, g.z); const ready = S.simT >= g.readyAt; mctx.fillStyle = ready ? (g.kind === 'iron' ? '#aeb8c4' : '#f0a63a') : 'rgba(120,120,120,0.6)'; mctx.beginPath(); mctx.moveTo(a, b - 3); mctx.lineTo(a + 3, b); mctx.lineTo(a, b + 3); mctx.lineTo(a - 3, b); mctx.closePath(); mctx.fill(); });
   world.markers.forEach((m) => { const [a, b] = toMM(...m.pos); mctx.strokeStyle = m.done ? '#557788' : '#9fe6ff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(a, b, 4, 0, 7); mctx.stroke(); });
   { const [a, b] = toMM(...GOAL); mctx.fillStyle = S.markers.size === 3 ? '#ffd27a' : '#8b8b8b'; mctx.fillRect(a - 4, b - 2, 8, 4); }
   { const [a, b] = toMM(...CAMP); mctx.strokeStyle = '#c99a5b'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(a, b, 10 * mmScale + 1, 0, 7); mctx.stroke(); }
@@ -504,6 +520,10 @@ const prepareOnce = (cb) => (prepP ||= boss.prepare(cb));
 const TRAILHEAD_R = 3.2;
 function nearTrailhead() { return !!trailhead && !hallMode && Math.hypot(player.x - trailhead.x, player.z - trailhead.z) < TRAILHEAD_R; }
 function showBossEnd(r) {
+  if (r.won) {                                       // 朔牙的常規掉落裡有兩種逆鬃素材：收進背包
+    for (const [n, k] of r.drops) { const m = Object.keys(CRAFT.materials).find((x) => CRAFT.materials[x].name === n); if (m) CR.inv[m] += k; }
+    saveCraft(CR); refreshCraft();
+  }
   const m = Math.floor(r.time / 60), s = Math.floor(r.time % 60);
   $('beTitle').textContent = r.won ? '討伐成功：黑岩狼王・朔牙' : '攻略隊撤退';
   $('beTitle').className = r.won ? 'gold' : 'danger';
@@ -521,6 +541,103 @@ $('bossGo').onclick = () => { if (BOSS_PAGE) { initAudio(); audio.ctx?.resume();
 $('bossCancel').onclick = () => { if (BOSS_PAGE && !boss.active) exitBoss(); else $('bossBrief').classList.remove('show'); };
 $('beRetry').onclick = () => enterBoss(boss.state.flagKey || 'none');
 $('beLeave').onclick = () => exitBoss();
+
+// ---------------- 素材：掉落、採集、背包、托爾格訂製 ----------------
+function refreshCraft() {
+  $('craftStrip').innerHTML = stripHtml(CR);
+  $('pName').textContent = armed() ? '劍士・逆鬃' : '劍士';
+  if (player.sword) decorateSword(player.sword.group, armed());
+}
+function gainMats(got, x, y, z) {
+  const parts = Object.entries(got).filter(([, n]) => n > 0);
+  if (!parts.length) return;
+  parts.forEach(([m, n], i) => { CR.inv[m] += n; fx.number(x, y + 2.4 + i * 0.35, z, `+${n} ${CRAFT.materials[m].name}`, 'label'); });
+  saveCraft(CR); refreshCraft();
+  tone({ freq: 660, dur: 0.12, gain: 0.06 }); tone({ freq: 990, dur: 0.18, gain: 0.05, delay: 0.08 });
+  const done = !CR.crafted && !Object.keys(missingFor(CR.inv)).length;
+  if (done) setTimeout(() => toast('素材齊了——回黑岩關找鍛冶場的托爾格（F 訂製）', 'ok'), 900);
+}
+function dropLoot(w, y) {
+  const got = rollDrops(w.leader ? 'leader' : 'wolf');
+  gainMats(got, w.x, y, w.z);
+}
+function startGather() {
+  const g = G.near;
+  if (!g || G.act || !player.active || P.atk) return false;
+  if (S.simT < g.readyAt) { toast(`${CRAFT.gather[g.kind].name}已採空，約 ${Math.ceil(g.readyAt - S.simT)} 秒後再來`); return true; }
+  G.act = g; G.t = 0; keys.clear();
+  if (g.kind === 'resin') player.heading = Math.atan2(g.treeX - player.x, g.treeZ - player.z);
+  return true;
+}
+function updateGather(dt) {
+  // 最近的採集點
+  let near = null, bd = Infinity;
+  if (player.active && view.mode === 'walk') for (const g of gathers) { const d = Math.hypot(player.x - g.x, player.z - g.z); if (d < CRAFT.gather[g.kind].reachM && d < bd) { bd = d; near = g; } }
+  G.near = near;
+  for (const g of gathers) if (!g.full.visible && S.simT >= g.readyAt) g.setFull(true);
+  const a = G.act;
+  if (a) {
+    const def = CRAFT.gather[a.kind];
+    const broke = S.moving || P.atk || P.hurt > 0.3 || player.stun > 0 || !player.active || near !== a;
+    if (broke) { G.act = null; toast(`${def.verb}中斷（要站定不動）`); }
+    else {
+      G.t += dt;
+      if (Math.floor((G.t - dt) / 0.55) !== Math.floor(G.t / 0.55)) a.kind === 'iron' ? tone({ freq: 1500 + Math.random() * 300, type: 'square', dur: 0.05, gain: 0.05, filter: 2400 }) : tone({ freq: 340, type: 'sawtooth', dur: 0.12, gain: 0.03, filter: 900 });
+      if (a.kind === 'iron' && Math.random() < dt * 6) fx.burst(a.x, heightAt(a.x, a.z) + 0.4, a.z, 3, { color: '#ffcf8a', speed: 2.2, life: 0.3, size: 0.35, up: 1.5 });
+      if (G.t >= def.workS) {
+        const [lo, hi] = def.yield, n = lo + Math.floor(Math.random() * (hi - lo + 1));
+        G.act = null; a.readyAt = S.simT + def.respawnS; a.setFull(false);
+        gainMats({ [a.kind]: n }, player.x, heightAt(player.x, player.z), player.z);
+        toast(`${def.verb}完成：${CRAFT.materials[a.kind].name} +${n}（${def.name}約 ${Math.round(def.respawnS / 60)} 分鐘後恢復）`, 'ok');
+      }
+    }
+  }
+  // 提示
+  const def = near && CRAFT.gather[near.kind];
+  const key = G.act ? 'act' : near ? (S.simT < near.readyAt ? 'empty' : 'p') + near.kind + (S.stormPhase === 'storm' ? 's' : '') : '';
+  if (key !== G.shown) {
+    G.shown = key;
+    const el = $('gatherPrompt');
+    el.hidden = !key || key === 'act';
+    if (near && key !== 'act') {
+      const storm = S.stormPhase === 'storm';
+      const risk = near.kind === 'iron' ? (storm ? '雨中嗅跡不累積・⚡ 這裡是落雷點' : `嗅跡 +${def.scentPerS}/s・雨中不累積`) : `嗅跡 +${def.scentPerS}/s`;
+      el.innerHTML = S.simT < near.readyAt ? `<b>${def.name}</b><span>已採空・約 ${Math.ceil((near.readyAt - S.simT) / 60)} 分鐘後恢復</span>`
+        : `<kbd>E</kbd> ${def.verb}・<b>${def.name}</b><span>站定 ${def.workS} 秒・${risk}</span>`;
+    }
+  }
+  $('gatherHold').style.display = G.act ? 'block' : 'none';
+  if (G.act) { $('gatherLabel').textContent = `${CRAFT.gather[G.act.kind].verb}中…（移動即中斷）`; $('gatherFill').style.width = `${Math.min(100, G.t / CRAFT.gather[G.act.kind].workS * 100)}%`; }
+}
+function nearTorg() {
+  const t = npcs.list.find((n) => n.key === 'torg');
+  return !!t && Math.hypot(player.x - t.n.group.position.x, player.z - t.n.group.position.z) < 3.4;
+}
+function renderCraft() {
+  $('craftCard').innerHTML = craftPanelHtml(CR);
+  const make = $('craftMake'), eqb = $('craftEquip');
+  if (make) make.onclick = () => {
+    if (Object.keys(missingFor(CR.inv)).length || CR.crafted) return;
+    for (const [m, n] of Object.entries(CRAFT.recipe)) CR.inv[m] -= n;
+    CR.crafted = true; CR.equipped = true; saveCraft(CR); refreshCraft(); renderCraft();
+    for (let k = 0; k < 4; k++) tone({ freq: 1800 - k * 120, type: 'square', dur: 0.06, gain: 0.06, filter: 3000, delay: k * 0.32 });
+    toast('托爾格把「逆鬃」交給你——已裝備（劍根的倒齒朝向握柄）', 'ok');
+  };
+  if (eqb) eqb.onclick = () => { CR.equipped = !CR.equipped; saveCraft(CR); refreshCraft(); renderCraft(); };
+  $('craftClose').onclick = closeCraft;
+}
+function openCraft() {
+  if (craftOpen) return;
+  craftOpen = true; S.blocked = true; keys.clear(); G.act = null;
+  renderCraft();
+  $('craftPanel').classList.add('show');
+}
+function closeCraft() {
+  craftOpen = false; S.blocked = false; keys.clear();
+  $('craftPanel').classList.remove('show');
+}
+$('craftStrip').onclick = () => { if (!hallMode && nearTorg()) openCraft(); };
+refreshCraft();
 
 // ---------------- 戰鬥 ----------------
 const skillDef = (key) => CHOSEN.skills[key];
@@ -565,23 +682,26 @@ function updateCombat(dt) {
       const hits = hallMode ? boss.inArc(player.x, player.z, player.heading, a.def.range, a.def.arcDeg) : packs.inArc(player.x, player.z, player.heading, a.def.range, a.def.arcDeg);
       for (const w of hits) {
         const crit = Math.random() < 0.12;
-        const dmg = Math.round(a.def.dmg * (0.9 + Math.random() * 0.2) * (crit ? 1.5 : 1));
+        // 逆鬃：本原型的敵人全是狼類（血狼、首領、朔牙與大廳的血狼），倒齒加成一律適用
+        const dmg = Math.round(a.def.dmg * (0.9 + Math.random() * 0.2) * (crit ? 1.5 : 1) * (armed() ? WPN.wolfDmgMult : 1));
+        const push = a.def.push * (armed() ? WPN.wolfPushMult : 1);
         if (w.isBoss) {                                   // 狼王：鏈甲減傷／Switch 窗口加傷在 boss.js
-          const res = boss.damage(w, dmg, player.x, player.z, { now: S.simT, who: 'player' });
+          const res = boss.damage(w, dmg, player.x, player.z, { now: S.simT, who: 'player', windowExt: armed() ? WPN.bossWindowExtraS : 0 });
           const y = heightAt(w.hx, w.hz) + 2.4;
           if (res === 'immune') fx.number(w.hx, y, w.hz, '無效', 'immune');
           else { fx.number(w.hx, y, w.hz, String(w.lastDealt), crit || w.window ? 'crit' : ''); fx.burst(w.hx, y - 0.6, w.hz, 12, { color: a.tint, speed: 3.5, life: 0.5, size: 0.8, up: 1.5 }); hitSound(false); }
           continue;
         }
-        const res = hallMode ? boss.damage(w, dmg, player.x, player.z, { push: a.def.push, knockdown: a.def.knockdown, now: S.simT })
-          : packs.damage(w, dmg, player.x, player.z, { push: a.def.push, knockdown: a.def.knockdown, now: S.simT });
+        const res = hallMode ? boss.damage(w, dmg, player.x, player.z, { push, knockdown: a.def.knockdown, now: S.simT })
+          : packs.damage(w, dmg, player.x, player.z, { push, knockdown: a.def.knockdown, now: S.simT });
+        if (res === 'hit' && a.def.knockdown && armed()) w.stagger += WPN.knockdownExtraS;   // 勾住不放
         const y = heightAt(w.x, w.z);
         fx.number(w.x, y + (w.leader ? 2.0 : 1.5), w.z, String(dmg), crit ? 'crit' : '');
         fx.burst(w.x, y + 0.9, w.z, 10, { color: a.tint, speed: 3, life: 0.45, size: 0.7, up: 1.5 });
         if (res === 'kill') {
           S.kills++;
           fx.shatter(w.x, y, w.z, w.leader);
-          if (!hallMode) toast(`擊倒${w.name}（${w.leader ? 600 : 180} 秒後在巢穴重生）`);
+          if (!hallMode) { toast(`擊倒${w.name}（${w.leader ? 600 : 180} 秒後在巢穴重生）`); dropLoot(w, y); }
         }
         hitSound(res === 'kill');
       }
@@ -806,7 +926,8 @@ function updatePlayer(dt) {
 
 function updateScent(dt) {
   const inStorm = hallMode ? boss.raining : S.stormPhase === 'storm';
-  S.rate = player.active && !inTown(player.x, player.z) ? scentRate({ surface: S.surface, moving: S.moving, running: S.running, idleTime: S.idleTime, inStorm, inCombat: inCombat() }) : 0;
+  S.rate = player.active && !inTown(player.x, player.z) ? scentRate({ surface: S.surface, moving: S.moving, running: S.running, idleTime: S.idleTime, inStorm, inCombat: inCombat(), combatPerS: combatGain() }) : 0;
+  if (G.act && !inStorm && player.active && !inTown(player.x, player.z)) S.rate += CRAFT.gather[G.act.kind].scentPerS;   // 採集：敲擊聲與新鮮樹脂味
   S.scent = stepScent(S.scent, S.rate, dt);
   if (inStorm) S.scent = 0;
   S.maxScent = Math.max(S.maxScent, S.scent);
@@ -878,7 +999,8 @@ function updateHUD() {
   $('scentRate').textContent = (r > 0 ? '+' : r < 0 ? '−' : '±') + Math.abs(r).toFixed(1) + '/s';
   $('scentRate').className = r > 0 ? 'up' : r < 0 ? 'down' : '';
   const why = S.stormPhase === 'storm' ? '雨中不累積'
-    : inCombat() ? (S.surface === 'water' ? '戰鬥中 +3−4/s' : S.surface === 'gravel' && S.moving ? '戰鬥中 +3−1/s' : '戰鬥中 +3/s')
+    : G.act ? `${CRAFT.gather[G.act.kind].verb}中 +${CRAFT.gather[G.act.kind].scentPerS}/s`
+    : inCombat() ? (S.surface === 'water' ? `戰鬥中 +${combatGain()}−4/s` : S.surface === 'gravel' && S.moving ? `戰鬥中 +${combatGain()}−1/s` : `戰鬥中 +${combatGain()}/s`)
     : S.surface === 'water' ? '站在溪水裡 −4/s'
     : S.surface === 'gravel' ? (S.running ? '碎石路奔跑 +2−1' : S.moving ? '碎石路 −1/s' : (S.idleTime >= 10 ? '靜止 10 秒 −1/s' : `靜止 ${Math.floor(S.idleTime)}/10 秒`))
     : S.running ? '奔跑 +2/s' : S.moving ? '走草地 +1/s' : (S.idleTime >= 10 ? '靜止 10 秒 −1/s' : `靜止 ${Math.floor(S.idleTime)}/10 秒`);
@@ -924,6 +1046,7 @@ function updateHUD() {
   $('hpFill').className = hpPct <= 20 ? 'red' : hpPct <= 50 ? 'amber' : '';
   $('hpNum').textContent = `${Math.ceil(P.hp)} / ${P.maxHp}`;
   $('combatTag').classList.toggle('on', inCombat() && S.stormPhase !== 'storm');
+  $('combatTag').textContent = `戰鬥中・+${combatGain()}/s`;
   $('hurt').style.opacity = String(Math.min(1, P.hurt * 1.6 + (hpPct < 25 && player.active ? 0.25 : 0)));
   // 技能欄：冷卻環（沿用第 1 層 #skill-bar.busy 的 --ready 樣式）
   let busy = !!P.atk;
@@ -1095,6 +1218,7 @@ function frame() {
       });
       handlePackEvents(events);
       updateObjectives(dt);
+      updateGather(dt);
       fx.update(dt, { wolves: packs.packs.flatMap((p) => p.wolves), player, now: S.simT });
     }
   }
@@ -1133,7 +1257,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { S, P, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }
