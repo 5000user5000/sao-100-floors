@@ -44,12 +44,37 @@ class WhitecatCoast(unittest.TestCase):
     def tearDown(self):
         self.assertEqual(self.errors, [])
 
+    def test_market_clearance(self):
+        problems = self.page.evaluate("""() => {
+          const {free} = f041, errors = []
+          // Cross the hall, walk behind the bottles and approach every shop label.
+          for (const z of [-3, 0.22, 3.92]) {
+            for (let i = 80; i <= 260; i++)
+              if (!free(i/10, z)) errors.push(['aisle', i/10, z])
+          }
+          for (const x of [11, 15, 19, 23]) {
+            for (const u of [-1.33, -0.44, 0.45, 1.34])
+              if (!free(x+u, 3.21)) errors.push(['shop', x+u])
+            for (const z of [-4.77, -1.14, 1.85])
+              if (free(x, z)) errors.push(['counter', x, z])
+          }
+          for (const x of [9, 13, 17, 21, 25])
+            if (free(x, 3.26)) errors.push(['post', x])
+          return errors
+        }""")
+        self.assertEqual(problems, [])
+
     def test_routes(self):
         # Flood-fill from the square, using the same collision check as the player.
         # Testing exact grid lines also catches gaps at the shared edges of platforms.
         missing = self.page.evaluate("""() => {
           const {warp, pos, passable, surfaceY, zoneAt} = f041
-          const targets = [[0,-46],[-64,-10],[-59,11],[70,30],[0,24],[46.5,6],[-73,-7.5]]
+          const targets = [
+            [0,-46],[70,30],[0,24],[46.5,6],
+            // Both ends of the orchard switchback, the café junction and both piers.
+            [-58,-10],[-44,-14],[-59,-18.2],[-42,-18.2],
+            [-46.2,3.4],[-46,13.8],[-39.7,26.8],[-37.5,40.6],[-27.8,28.8],
+          ]
           for (let i=0; i<8; i++) {
             warp(i)
             if (zoneAt(pos.x,pos.z) !== i) throw Error('Wrong zone ' + i)
@@ -68,6 +93,32 @@ class WhitecatCoast(unittest.TestCase):
           return targets.filter(([x,z]) => !visited.has(Math.round(x*5)*1000+Math.round(z*5)))
         }""")
         self.assertEqual(missing, [])
+
+    def test_west_shore(self):
+        # Walk the route itself. Flood fill could hide an obstruction by taking a detour.
+        self.page.evaluate("""() => {
+          const {passable, surfaceY, zoneAt} = f041
+          const junction = [-46.2, 3.4]
+          const walk = points => {
+            let [x,z] = points[0]
+            for (const [u,v] of points.slice(1)) {
+              const n = Math.ceil(Math.hypot(u-x, v-z) / 0.15)
+              const dx = (u-x)/n, dz = (v-z)/n
+              for (let i=0; i<n; i++) {
+                if (!passable(x+dx, z+dz, surfaceY(x,z))) throw Error('Blocked at ' + [x,z])
+                x += dx
+                z += dz
+              }
+            }
+          }
+          walk([[-23.4,3.4], junction])
+          walk([[-46.8,-10], [-46.8,-7.5], [-45.25,-4], [-46.2,0], junction,
+                [-45,9], [-46,13.8], [-43.5,18.8], [-39.7,23.8], [-39.7,28.8],
+                [-37.5,28.8], [-37.5,40.5]])
+          walk([[-37.5,28.8], [-27.8,28.8]])
+          if (zoneAt(-46.8,-10)!==3 || zoneAt(...junction)!==6 || zoneAt(-37.5,28.8)!==5)
+            throw Error('Unexpected west shore district')
+        }""")
 
     def test_ferry(self):
         p = self.page
@@ -103,7 +154,7 @@ class WhitecatCoast(unittest.TestCase):
         pins = p.locator("#pins button")
         self.assertEqual(pins.count(), 8)
         pins.nth(3).click()
-        self.assertTrue(p.evaluate("f041.pos.x < -70"))
+        self.assertTrue(p.evaluate("f041.zoneAt(f041.pos.x, f041.pos.z) === 3 && f041.pos.z <= -9"))
         p.keyboard.press("c")
         p.keyboard.press("l")
         actions = p.evaluate("""() => {
@@ -149,6 +200,19 @@ class WhitecatCoast(unittest.TestCase):
         self.assertEqual(p.locator("#rings button:enabled").count(), 3)
         p.keyboard.press("Escape")
         self.assertTrue(p.locator("#trial").is_hidden())
+
+    def test_view_links(self):
+        p = self.page
+        p.goto(self.url + "&view=market")
+        p.wait_for_function("!!window.f041 && f041.cam.rotation.y < 0", timeout=90000)
+        self.assertIn("市集外廊", p.locator("#survey").text_content())
+        # A reversed camera here frames the harbour instead of the stalls.
+        self.assertTrue(p.evaluate("f041.cam.getWorldDirection(f041.cam.position.clone()).z < -0.8"))
+        for label in ["玻璃市集", "白浪瀑布", "東岸疊瀑", "燈塔公會旗"]:
+            p.keyboard.press("v")
+            self.assertIn(label, p.locator("#survey").text_content())
+        p.keyboard.press("f")
+        self.assertTrue(p.locator("#survey").is_hidden())
 
 
 if __name__ == "__main__":

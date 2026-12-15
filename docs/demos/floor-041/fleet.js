@@ -311,17 +311,6 @@ export function fleet({ T, scene, texture, twilight }) {
     polygonOffset: true,
     polygonOffsetFactor: -1,
   })
-  const wake = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-pi / 2), waveMat, 19)
-  wake.frustumCulled = false
-  wake.renderOrder = 3
-  scene.add(wake)
-  const hawser = new T.InstancedMesh(
-    new T.CylinderGeometry(1, 1, 1, 6, 1, true),
-    new T.MeshLambertMaterial({ color: rope }),
-    120,
-  )
-  hawser.frustumCulled = false
-  scene.add(hawser)
   const move = new T.Object3D(),
     up = new T.Vector3(0, 1, 0)
   const docked = [
@@ -336,8 +325,10 @@ export function fleet({ T, scene, texture, twilight }) {
     [21.22, 14.23, 0.31, teal],
     [26.44, 14.18, 0.68, coral],
     // Moored off the Net Wharf pier, lines made fast to its piles.
-    [-56.2, 6.2, 0.05, coral, [-57.9, 1.0, 6.2]],
-    [-56.1, 10.6, -0.08, teal, [-57.9, 1.0, 9.4]],
+    [-34.16, 34, 0.07, coral, [-35.9, 1, 31.7]],
+    [-34.07, 40, -0.05, teal, [-35.9, 1, 38.1]],
+    [-40.98, 35.3, -0.08, indigo, [-39.1, 1, 31.7]],
+    [-30.9, 25.45, 1.52, teal, [-32.9, 1, 27.4]],
   ]
   for (let [i, [x, z, yaw, paint, line]] of docked.entries()) {
     const o = skiff(i, paint, false)
@@ -345,8 +336,8 @@ export function fleet({ T, scene, texture, twilight }) {
     floats.push({ o, x, z, yaw, anchor })
   }
   for (let [i, [x, z, speed, size, paint]] of [
-    [-39, 41, 0.31, 1.55, indigo],
-    [-21, 32, -0.38, 1.2, coral],
+    [-38, 50, 0.31, 1.55, indigo],
+    [-18, 37, -0.38, 1.2, coral],
     [-9, 59, 0.25, 1.69, teal],
     [8, 39, -0.48, 1.11, gold],
     [29, 53, 0.56, 1.7, indigo],
@@ -357,6 +348,17 @@ export function fleet({ T, scene, texture, twilight }) {
     o.scale.setScalar(size)
     drift.push({ o, x, z, speed, size })
   }
+  const wake = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-pi / 2), waveMat, floats.length + drift.length)
+  wake.frustumCulled = false
+  wake.renderOrder = 3
+  scene.add(wake)
+  const hawser = new T.InstancedMesh(
+    new T.CylinderGeometry(1, 1, 1, 6, 1, true),
+    new T.MeshLambertMaterial({ color: rope }),
+    floats.length * 10,
+  )
+  hawser.frustumCulled = false
+  scene.add(hawser)
   function foam(o, id, t) {
     move.position.copy(o.position)
     move.position.y = waterline + 0.017

@@ -6,7 +6,7 @@ import { coastLight } from './lighting.js'
 import { buildAir } from './air.js'
 import { keeper } from './mio.js'
 import { buildCoast, causeway, northGround, southGround } from './scenery.js'
-import { buildDistricts, districtGround, districtBlocked, districtClearing, clearRock, railGap } from './districts.js'
+import { buildDistricts, districtGround, districtBlocked, districtClearing, gradeHill, clearRock, railGap } from './districts.js'
 const $ = (s) => document.querySelector(s),
   pi = Math.PI,
   sin = Math.sin,
@@ -38,8 +38,8 @@ const resize = () => {
 resize()
 window.onresize = resize
 scene.fog = new T.FogExp2(0x9bc0e7, 0.0071)
-const hemi = new T.HemisphereLight(0xdcecff, 0xffdec6, 1.13),
-  sun = new T.DirectionalLight(0xfff2df, 3.09)
+const hemi = new T.HemisphereLight(0xd2eaff, 0xffe1cc, 1.34),
+  sun = new T.DirectionalLight(0xfff3de, 3.19)
 scene.add(hemi, sun)
 sun.position.set(-44, 41, 28)
 r.shadowMap.enabled = true
@@ -304,6 +304,10 @@ let water = mesh(
  vec2 st=(a+vec2(.43,-.27)+q*.69-V.xz*1.02)/164.+vec2(.5,.270833);
  vec3 bed=texture2D(shelf,st).rgb;
  float harbor=max(abs(a.x)-40.,a.y-10.);
+ // Continue the shallow shelf around the west bend to Net Wharf.
+ float bank=-44.7+6.85*smoothstep(13.,26.8,a.y);
+ float coveEdge=max(abs(a.x-bank)-1.8,abs(a.y-18.)-9.);
+ harbor=min(harbor,min(coveEdge,max(abs(a.x+39.9)-4.1,abs(a.y-29.05)-2.25)));
  float headland=length(a-vec2(64.,30.))-10.85;
  float edge=min(harbor,headland);
  vec2 av=a-vec2(27.,6.4);
@@ -336,6 +340,9 @@ let water = mesh(
  // Project the wooden deck, its T-shaped landing and the bridge onto the shallows.
  float jetty=max(abs(a.x-.62)-1.97,abs(a.y-15.31)-6.5);
  float landing=max(abs(a.x-.64)-6.85,abs(a.y-23.78)-2.44);
+ float netPier=max(abs(a.x+37.5)-1.5,abs(a.y-36.1)-4.8);
+ float netFinger=max(abs(a.x+31.6)-4.2,abs(a.y-28.75)-1.35);
+ landing=min(landing,min(netPier,netFinger));
  float causeway=max(abs(offset-1.65)-2.,abs(along-17.)-17.);
  float shade=smoothstep(-1.22,.95,min(min(jetty,landing),causeway)+q.x*.58);
  col*=mix(vec3(.46,.62,.71),vec3(1.),shade);
@@ -571,11 +578,17 @@ for (let i = -40; i < 40; i++) {
   box(blue, i + 0.5, 0.01, 8.9, 0.98, 0.025, 0.19)
   box(blue, i + 0.5, 0.01, 8.5, 0.98, 0.025, 0.06)
 }
+// Break the rope at the lamps, citrus pots and planters. Each span has two anchors.
+const quayBeds = [-28, -16, -8, 8, 16]
+const quayLamps = [-21, -13, -6, 3, 12, 21]
 for (let x = -38; x < 40; x += 4) {
   if (x === 30 || x === 34) continue
-  cyl(x, 0.4, 9.74, 0.1, 0.8, iron)
-  ball(gold, x, 0.86, 9.74, 0.14, 0.14, 0.14)
-  if (x !== -2 && x !== 26 && x < 38)
+  if (!quayLamps.includes(x)) {
+    cyl(x, 0.4, 9.74, 0.1, 0.8, iron)
+    ball(gold, x, 0.86, 9.74, 0.14, 0.14, 0.14)
+  }
+  if (x !== -2 && x !== 26 && x < 38 && !quayBeds.includes(x + 2) &&
+      !quayLamps.some(u => u >= x && u <= x + 4) && ![-6, 2, 18].includes(x))
     for (let i = 0; i < 6; i++)
       rod(
         [x + (i * 2) / 3, 0.67 - 0.24 * sin((i * pi) / 6), 9.74],
@@ -751,27 +764,26 @@ function foliage() {
       emissive: ornamental ? 0x231724 : 0x251814,
     })
     // A curved canopy scatters light evenly when viewed from the reverse side.
-    if (ornamental)
-      mat.onBeforeCompile = (sh) => {
-        sh.uniforms.season = twilight
-        sh.uniforms.clock = seaTime
-        sh.vertexShader =
-          'uniform float clock;\n' +
-          sh.vertexShader.replace(
-            '#include <begin_vertex>',
-            `#include <begin_vertex>
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.season = twilight
+      sh.uniforms.clock = seaTime
+      sh.vertexShader =
+        'uniform float clock;\n' +
+        sh.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
     transformed.x+=sin(clock*1.38+instanceMatrix[3].x+position.y*4.)*.009*(.63+position.y);
    `,
-          )
-        sh.fragmentShader =
-          'uniform float season;\n' +
-          sh.fragmentShader.replace(
-            '#include <opaque_fragment>',
-            `
+        )
+      sh.fragmentShader =
+        'uniform float season;\n' +
+        sh.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
     outgoingLight=mix(outgoingLight,diffuseColor.rgb*mix(vec3(1.15,1.04,1.04),vec3(.54,.32,.52),season),.51);
     #include <opaque_fragment>`,
-          )
-      }
+        )
+    }
     let cells = new Map()
     for (const mt of matrices) {
       const e = mt.elements
@@ -999,15 +1011,17 @@ for (let x of [-19, -13]) {
   for (let s of [-1, 1]) {
     let q = x + s * 1.42
     cyl(q, 0.47, 0.35, 0.42, 0.13, wood)
-    box(wood, q + s * 0.37, 0.88, 0.35, 0.09, 0.74, 0.72)
     for (let a of [-0.23, 0.23]) for (let b of [-0.21, 0.21]) cyl(q + a, 0.24, 0.35 + b, 0.043, 0.48, wood)
   }
-  cyl(x + 0.33, 0.99, 0.58, 0.14, 0.18, white)
 }
-for (let x of [-22, -8.3, 25]) {
+for (let x of [-22, -8.3]) {
   pot(x, 2.7)
   tree(x, 0, 4.6, 1.06)
 }
+tree(26.65, 0, 2.2, 1.06)
+// Open a through aisle on both sides of the bottle displays.
+const hallRows = [-1.14, -4.77]
+const stallRows = [1.85, -6.04]
 // Glazed market
 const glass = new T.MeshPhongMaterial({
   color: 0x81cdd9,
@@ -1020,9 +1034,9 @@ const glass = new T.MeshPhongMaterial({
 let vault = mesh(new T.CylinderGeometry(4.5, 4.5, 16, 36, 1, true, 0, pi), glass, 17, 3.54, -3)
 vault.rotation.set(0, 0, pi / 2)
 for (let x = 9; x <= 25; x += 2) {
-  for (let s of [-1, 1]) {
+  if (x % 4 === 1) for (let s of [-1, 1]) {
     box(iron, x, 1.8, -3 + s * 4.5, 0.16, 3.6, 0.16)
-    cyl(x, 0.27, -3 + s * 4.5, 0.22, 0.54, gold)
+    cyl(x, 0.27, -3 + s * 4.5, 0.18, 0.54, gold)
   }
   for (let j = 0; j < 18; j++) {
     let a = (j * pi) / 18,
@@ -1039,7 +1053,7 @@ ball(0x648da2, 17, 8.28, -3, 1.68, 1.16, 1.68)
 cyl(17, 9.5, -3, 0.09, 1, gold)
 for (let j = 0; j < 4; j++) {
   let x = 11 + j * 4
-  for (let z of [1.85, -5.9]) {
+  for (let z of stallRows) {
     box(wood, x, 0.58, z, 3.58, 1.16, 1.32)
     for (let i = 0; i < 4; i++) {
       box(0xc4884a, x, 0.22 + i * 0.27, z + 0.66, 3.58, 0.21, 0.05)
@@ -1064,16 +1078,12 @@ for (let i = 0; i < 14; i++) {
   let x = -21.35 + i * 0.97
   box(wood, x, 7.58, -2.75, 0.13, 0.21, 0.95)
 }
-for (let x of [-22, -17, -11, -8, 8, 24]) {
+for (let x of [-22, -17, -11, -8]) {
   flowers(x, 5.78, -2.78, 0.62)
-  if (x < 0) pot(x, -2)
+  pot(x, -2)
 }
 for (let x of [-24.5, 36]) tree(x, 0, 7.9, 1.3)
-for (let i = 0; i < 4; i++) {
-  let x = 10.8 + i * 4
-  pot(x, 2.94)
-}
-for (let x of [-21, -13, -6, 3, 12, 21]) {
+for (let x of quayLamps) {
   cyl(x, 1.68, 9.64, 0.07, 3.36, iron)
   cyl(x, 0.3, 9.64, 0.2, 0.6, iron)
   cyl(x, 3.36, 9.64, 0.19, 0.5, 0xffdc8e)
@@ -1305,8 +1315,12 @@ for (let x of [-19, -13]) {
   for (let s of [-1, 1]) {
     let u = x + s * 1.42
     cyl(u, 0.544, 0.35, 0.394, 0.072, blue)
-    for (let a of [-0.28, 0.28]) cyl(u + s * 0.38, 0.932, 0.35 + a, 0.04, 0.92, wood)
-    for (let j = 0; j < 6; j++) cyl(u + s * 0.418, 0.944, 0.065 + j * 0.115, 0.018, 0.61, 0xcb8b52)
+    // Bentwood hoops connect directly to the seat and replace the solid chair panel.
+    for (const r of [0.33, 0.217]) {
+      const point = a => [u + s * (0.37 + 0.06 * sin(a)), 1 + r * sin(a), 0.35 + r * cos(a)]
+      for (let i = 0; i < 12; i++) rod(point(i * pi / 12), point((i + 1) * pi / 12), 0.031, wood)
+      for (const a of [0, pi]) rod([u + s * 0.26, 0.48, 0.35 + r * cos(a)], point(a), 0.033, wood)
+    }
     for (let a of [-0.3, 0.3]) box(0xcb8855, u, 0.38, 0.35 + a, 0.51, 0.042, 0.066)
   }
   for (let [dx, dz] of [
@@ -1332,8 +1346,8 @@ swags([-8.7, 6.45, -2.18], [-4.45, 4.18, -6.75], 0.56, 12, true)
 // Produce awnings, joinery and ironwork
 for (let j = 0; j <= 8; j++) {
   let x = 9 + 2 * j
-  for (let z of [1.5, -7.5]) {
-    for (let y of [0.16, 0.35, 0.68, 2.85, 3.22, 3.48]) cyl(x, y, z, y < 0.4 ? 0.25 : 0.15, 0.095, gold)
+  if (j % 2 === 0) for (let z of [1.5, -7.5]) {
+    for (let y of [0.16, 0.35, 0.68, 2.85, 3.22, 3.48]) cyl(x, y, z, y < 0.4 ? 0.19 : 0.15, 0.095, gold)
     for (let s of [-1, 1]) rod([x, 2.55, z], [x + s * 0.86, 3.48, z], 0.048, iron)
   }
   for (let i = 0; i <= 12; i++) {
@@ -1368,7 +1382,7 @@ for (let j = 0; j < 4; j++) {
   const prices = ['Orchard   /   04', 'Riviera   /   06', 'Bouquets   /   09', 'Pane   /   05']
   plaque(x, 2.119, 3.31, 1.38, 0.48, names[j], prices[j])
   for (let s of [-1, 1]) cyl(x + 0.58 * s, 2.409, 3.29, 0.012, 0.34, gold)
-  for (let z of [1.85, -5.9]) {
+  for (let z of stallRows) {
     for (let k = 0; k < 5; k++) {
       let u = x - 1.78 + k * 0.889
       box(0x713818, u, 0.84, z + 0.728, 0.084, 1.14, 0.09)
@@ -1383,11 +1397,6 @@ for (let j = 0; j < 4; j++) {
     }
   }
   swags([x - 2, 4.86, 1.62], [x + 2, 4.86, 1.62], 0.68, 12, true)
-  for (let z of [-1.65, -4.5]) {
-    let u = x - 0.2
-    box(0x77411f, u, 0.52, z, 2.57, 1.04, 0.84)
-    box(stone, u, 1.066, z, 2.73, 0.083, 0.94)
-  }
 }
 for (let i = 0; i < 24; i++) {
   let a = (i * pi) / 12
@@ -1396,7 +1405,7 @@ for (let i = 0; i < 24; i++) {
 rim(17, 8.24, -3, 1.76, 0.086, gold, pi / 2)
 for (let i = 0; i < 5; i++) cyl(17, 9.42 + i * 0.105, -3, 0.61 - 0.092 * i, 0.115, iron)
 ball(brass, 17, 10.11, -3, 0.19, 0.19, 0.19)
-for (let x of [-21, -13, -6, 3, 12, 21]) {
+for (let x of quayLamps) {
   for (let j = 0; j < 4; j++)
     cyl(x + 0.176 * sin((j * pi) / 2), 3.365, 9.64 + 0.176 * cos((j * pi) / 2), 0.019, 0.544, iron)
   for (let h of [0.28, 0.61, 2.75, 3.08, 3.61, 3.94])
@@ -1466,9 +1475,9 @@ function fiesta(a, b, dip, count) {
   }
 }
 fiesta([-8.8, 7.78, -2.51], [9, 8.19, -2.96], 1.17, 32)
-fiesta([9, 6.78, 0.08], [24.6, 6.36, 5.4], 1.22, 26)
-fiesta([-22, 6.31, 4.4], [-8.3, 6.11, 4.6], 1.37, 24)
-for (let x of [-22, -8.3, 24.7]) {
+fiesta([9, 6.78, 0.08], [24.7, 6.36, 5.4], 1.22, 26)
+fiesta([-22.56, 6.31, 4.6], [-7.74, 6.11, 4.6], 1.37, 24)
+for (let x of [-22.56, -7.74, 24.7]) {
   let z = x > 0 ? 5.4 : 4.6
   cyl(x, 3.2, z, 0.068, 6.4, iron)
   ball(gold, x, 6.42, z, 0.138, 0.18, 0.138)
@@ -1514,22 +1523,16 @@ for (let x of [-19.1, -15, -10.9]) {
 for (let x of [-19, -13]) {
   for (let s of [-1, 1]) {
     let u = x + s * 1.42
-    for (let k = 0; k < 5; k++) box(0xa96a41, u + s * 0.44, 0.72 + 0.113 * k, 0.35, 0.06, 0.074, 0.71)
-    for (let side of [-1, 1])
-      rod([u + s * 0.365, 1.245, 0.35 + side * 0.35], [u - s * 0.32, 0.65, 0.35 + side * 0.35], 0.027, wood)
+    for (let side of [-1, 1]) {
+      const z = 0.35 + side * 0.33
+      rod([u + s * 0.33, 0.855, z], [u - s * 0.18, 0.76, z], 0.03, wood)
+      rod([u - s * 0.18, 0.76, z], [u - s * 0.18, 0.51, z], 0.029, wood)
+    }
   }
   for (let j = 0; j < 12; j++) {
     let a = ((j + 0.5) * pi) / 6
     box(j % 2 ? blue : white, x + 1.961 * sin(a), 2.416, 0.35 + 1.961 * cos(a), 1.052, 0.222, 0.029, 0, a)
     box(0xe3c38a, x + 1.962 * sin(a), 2.321, 0.35 + 1.962 * cos(a), 1.057, 0.032, 0.037, 0, a)
-  }
-}
-for (let i = 0; i < 4; i++) wallLamp(10.8 + i * 4, 3.3, -1)
-for (let j = 0; j < 7; j++) {
-  let x = 11 + j * 2
-  for (let s of [-1, 1]) {
-    box(iron, x, 1.8, -3 + s * 4.37, 0.086, 3.61, 0.1)
-    cyl(x, 0.35, -3 + s * 4.37, 0.124, 0.66, gold)
   }
 }
 for (let i = 0; i < 8; i++) {
@@ -1637,17 +1640,12 @@ for (let x = 9; x <= 25; x += 4) {
 }
 for (let j = 0; j < 4; j++) {
   const x = 11 + j * 4
-  for (let s of [-1, 1]) {
-    const u = x + 1.79 * s
-    for (let z of [-4.952, -1.048]) {
-      box(iron, u, 3.791, z, 0.112, 0.757, 0.116)
-      for (let y of [0.37, 1.47, 3.29, 3.89]) cyl(u, y, z, 0.124, 0.061, brass)
-      rod([u, 3.421, z], [u + 0.519 * s, 4.187, z], 0.029, gold)
-    }
-  }
-  for (let z of [-4.952, -1.048]) {
-    box(iron, x, 4.18, z, 4.035, 0.119, 0.139)
-    rod([x, 4.19, z], [x, 7.63, z], 0.028, iron)
+  // Hang the two brass galleries from the roof ribs instead of planting posts in the aisles.
+  for (let z of hallRows) {
+    box(iron, x, 4.18, z, 4.01, 0.119, 0.139)
+    const ceiling = 3.54 + Math.sqrt(4.5 ** 2 - (z + 3) ** 2)
+    rod([x, 4.19, z], [x, ceiling, z], 0.033, iron)
+    for (let s of [-1, 1]) rod([x, 5.05, z], [x + s * 0.86, 4.18, z], 0.028, gold)
   }
 }
 for (let x of [-19.1, -15, -10.9]) {
@@ -1795,8 +1793,11 @@ for (let i = 0; i < 8; i++) {
 for (let j = 0; j < 4; j++) {
   let x = 11 + 4 * j
   for (let side of [1, -1]) {
-    let z = -3.075 + 1.425 * side
-    box(0x613111, x, 0.568, z, 2.567, 1.024, 0.83)
+    const z = hallRows[side === 1 ? 0 : 1]
+    box(wood, x, 0.065, z, 2.59, 0.13, 0.855)
+    box(0x613111, x, 0.562, z, 2.567, 0.94, 0.83)
+    box(stone, x, 1.068, z, 2.73, 0.086, 0.94)
+    for (let s of [-1, 1]) cyl(x + s * 1.272, 0.55, z - side * 0.426, 0.05, 0.93, wood)
     for (let k = 0; k < 11; k++)
       box(k % 3 ? wood : 0xab6031, x - 1.18 + k * 0.236, 0.562, z - side * 0.427, 0.224, 0.887, 0.042)
     for (let y of [0.13, 0.94]) box(brass, x, y, z - side * 0.452, 2.63, 0.048, 0.048)
@@ -1833,23 +1834,10 @@ for (let j = 0; j < 4; j++) {
       }
     }
   }
-  for (let z of [-7.97, -0.123]) {
-    for (let k = 0; k < 4; k++) {
-      let a = x - 1.267 + 0.847 * k
-      box(0xe1a859, a, 0.7, z, 0.756, 0.66, 0.502)
-      for (let h of [0.5, 0.72, 0.96]) box(0x78432a, a, h, z, 0.78, 0.044, 0.538)
-    }
-  }
   for (let y of [3.984, 4.566]) cyl(x, y, -3, 0.296, 0.088, iron)
   for (let k = 0; k < 6; k++)
     cyl(x + 0.326 * cos((k * pi) / 3), 4.27, -3 + 0.326 * sin((k * pi) / 3), 0.021, 0.622, iron)
-  for (let side of [-1, 1]) {
-    let u = x + side * 1.79
-    cyl(u, 1.726, -3 + side * 1.952, 0.07, 3.517, iron)
-    cyl(u, 0.22, -3 + side * 1.952, 0.14, 0.441, brass)
-  }
-  swags([x - 2, 4.68, -5.58], [x + 2, 4.68, -5.58], 1.24, 10, true)
-  swags([x - 2, 4.68, -0.49], [x + 2, 4.68, -0.49], 1.24, 10, true)
+  for (let z of hallRows) swags([x - 2, 4.18, z], [x + 2, 4.18, z], 0.72, 10, true)
 }
 for (let side of [-1, 1]) {
   box(blue, 16.9, 0.016, -3 + side * 0.723, 16.4, 0.025, 0.096)
@@ -2004,6 +1992,10 @@ for (let i = 0; i < 420; i++) {
 }
 const twilight = { value: 0 }
 const coast = buildCoast({
+  gradeHill,
+  waves,
+  quayBeds,
+  quayLamps,
   T,
   scene,
   noiseField,
@@ -2024,9 +2016,15 @@ const coast = buildCoast({
 })
 const animateHarbour = harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, noiseField })
 // The west shore districts replace the thicket on their own ground, then build over it.
-for (const [kind, list] of garden) garden.set(kind, list.filter((m) => !districtClearing(m.elements[12], m.elements[13], m.elements[14])))
+for (const [kind, list] of garden) garden.set(kind, list.filter((m) => {
+  const e = m.elements
+  return !districtClearing(e[12], e[13], e[14], Math.max(0.6, Math.hypot(e[0], e[1], e[2]) * 0.51))
+}))
 for (const [g, list] of batches) batches.set(g, list.filter(([m]) => !districtClearing(m.elements[12], m.elements[13], m.elements[14])))
-const animateDistricts = buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit: coast.kit })
+const animateDistricts = buildDistricts({
+  T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit: coast.kit,
+  clock: seaTime, noiseField, twilight,
+})
 foliage()
 const sail = fleet({ T, scene, texture, twilight })
 // Grain and salt pitting, mapped in world space to preserve scale on instances
@@ -2050,14 +2048,14 @@ material.onBeforeCompile = (sh) => {
  vec2 uvS=vec2(p.x+.47*p.z,p.y+.37*p.z+.2*p.x);
  float grain=texture2D(coastNoise,uvS*.69).g-.5;
  vec3 fleck=texture2D(coastNoise,uvS*.085).rgb-.5;
- float patina=grain*.69+fleck.g*.48+fleck.r*.24;
+ float patina=grain*.29+fleck.g*.37+fleck.r*.23;
  // Vary plaster, timber and painted iron by exposure and by individual piece.
  float fade=smoothstep(.015,.19,fleck.b+grain*.46);
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87,.76,.58),.082*fade);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87,.76,.58),.043*fade);
  float stain=(1.-smoothstep(.02,1.21,p.y))*smoothstep(-.16,.16,fleck.r+grain*.42);
  diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.63,.61),stain*.65);
  if(diffuseColor.r>diffuseColor.g*1.65 && diffuseColor.g>diffuseColor.b*1.4){
-   patina+=.57*(texture2D(coastNoise,uvS*vec2(.03,1.15)).b-.5);
+   patina+=.38*(texture2D(coastNoise,uvS*vec2(.03,1.15)).b-.5);
  }
  diffuseColor.rgb*=1.+patina;
  diffuseColor.rgb*=.68+.32*smoothstep(-.1,.86,p.y);
@@ -2069,6 +2067,9 @@ material.onBeforeCompile = (sh) => {
         '#include <opaque_fragment>',
         `
  vec3 base=vColor.rgb;
+ // Sun-facing edges pick up warm skylight. Cool fill keeps shaded joinery legible.
+ float edgeLight=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+ outgoingLight+=mix(vec3(.009,.017,.032),vec3(.075,.061,.037),edgeLight)*(1.-dusk);
  if(base.r>.97 && base.g>.60 && base.b>.13 && base.b<.46 && site.y>1.93)
    outgoingLight+=vec3(.24,.18,.076)+dusk*vec3(1.,.66,.19);
  if(distance(base,vec3(.008,.055,.1384))<.007 && (site.z< -2.6 || site.z>60.))
@@ -2097,6 +2098,24 @@ const districtKey = (value, width) => Math.floor(value / width + 0.5)
 // leave the near rails, bells and wheels fully rounded.
 const slimDowel = new T.CylinderGeometry(1, 1, 1, 6, 1, true)
 const lowRings = new Map()
+// A single instanced bevel profile for short pieces of joinery and stonework.
+// Keep flat bearing surfaces and avoid rounding adjacent structural seams.
+const eased = new T.BoxGeometry(1, 1, 1, 3, 3, 3)
+{
+  const { position, normal } = eased.attributes
+  const p = new T.Vector3(), n = new T.Vector3()
+  const inner = 0.46
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i)
+    n.set(Math.abs(p.x) > 0.4 ? Math.sign(p.x) : 0,
+      Math.abs(p.y) > 0.4 ? Math.sign(p.y) : 0,
+      Math.abs(p.z) > 0.4 ? Math.sign(p.z) : 0).normalize()
+    p.set(Math.sign(p.x) * inner, Math.sign(p.y) * inner, Math.sign(p.z) * inner)
+    p.addScaledVector(n, 0.5 - inner)
+    position.setXYZ(i, p.x, p.y, p.z)
+    normal.setXYZ(i, n.x, n.y, n.z)
+  }
+}
 const cells = new Map()
 for (let [g, arr] of batches) {
   for (let item of arr) {
@@ -2111,6 +2130,10 @@ for (let [g, arr] of batches) {
       const gauge = Math.max(0.025, Math.round(g.parameters.tube * 32) / 32)
       if (!lowRings.has(gauge)) lowRings.set(gauge, new T.TorusGeometry(1, gauge, 4, 12))
       geom = lowRings.get(gauge)
+    }
+    if (g === cube && !far && h >= 0.075 && h < 2 && sz >= 0.1 && sz < 4) {
+      const depth = Math.hypot(e[8], e[9], e[10])
+      if (depth >= 0.1 && depth < 3 && Math.max(sz, h, depth) < 7 * Math.min(sz, h, depth)) geom = eased
     }
     if (g === sphere && sz < 0.235) geom = sz < 0.069 ? pebble : bead
     if (g === cylinder) {
@@ -2286,12 +2309,12 @@ gl_FragColor=vec4(pow(max(vec3(0.),mix(col,night,dusk)),vec3(2.2)),1.);`,
 function changeLight() {
   let on = twilight.value === 0
   twilight.value = on ? 1 : 0
-  hemi.color.set(on ? 0x9cb6ff : 0xdcecff)
-  hemi.groundColor.set(on ? 0xe3a293 : 0xffdec6)
-  hemi.intensity = on ? 0.88 : 1.13
+  hemi.color.set(on ? 0x9cb6ff : 0xd2eaff)
+  hemi.groundColor.set(on ? 0xe3a293 : 0xffe1cc)
+  hemi.intensity = on ? 0.88 : 1.34
   sun.position.set(...(on ? [-58, 12, 21] : [-44, 41, 28]))
-  sun.color.set(on ? 0xff8664 : 0xfff2df)
-  sun.intensity = on ? 0.99 : 3.09
+  sun.color.set(on ? 0xff8664 : 0xfff3de)
+  sun.intensity = on ? 0.99 : 3.19
   scene.fog.color.set(on ? 0x855d89 : 0x9bc0e7)
   r.shadowMap.needsUpdate = true
   prior.makeScale(0, 0, 0)
@@ -2316,10 +2339,10 @@ const views = [
   [-0.3, 9, 0.004, 0.17],
   [-16.92, 8.45, -0.17, 0.148],
   [7.91, 8.85, -1.006, 0.106],
-  [-72.6, -4.6, -1.8, 0.03],
+  [-58.4, -10, -1.53, 0.02],
   [36.4, 6.1, -1.62, 0.04],
-  [-65, 0.7, -2.36, 0.06],
-  [-37.6, 0.1, 1.62, 0.02],
+  [-42.4, 28.12, -2.14, 0.015],
+  [-46.2, 2.65, -0.064, 0.21],
   [48.2, 19.92, -2.139, 0.151],
 ]
 let yaw = 0,
@@ -2420,12 +2443,18 @@ const surveys = [
   [8, 13.51, 3.27, -0.17, 0.092, '屋頂花園', 'Roof gardens'],
   [-7.53, 2.95, 2.18, 1.001, 0.084, '三拱咖啡屋', 'Café terrace'],
   [0.08, 1.68, 3.92, pi, 0.086, '望海棧橋', 'Fishing pier'],
-  [-42, 16, 14, 1.15, -0.45, '晚霞巷與晾網埠', 'Sunset lane'],
-  [-55, 14, 8, 0.9, -0.5, '檸檬梯田', 'Lemon terraces'],
+  [-18, 28, 48, 0.615, -0.558, '晚霞巷與晾網埠', 'Sunset lane', 'west'],
+  [-35, 20, 0, 0.82, -0.55, '檸檬梯田', 'Lemon terraces', 'orchard'],
+  [-26, 10, 44, 0.76, -0.47, '晾網埠', 'Net Wharf', 'wharf'],
   [34, 12, 18, -0.75, -0.55, '霧泉浴台', 'Mist springs'],
   [0, 16.9, -46.6, pi, -0.28, '山城眺台', 'Hill lookout'],
   [25, 26, 106, -0.29, -0.69, '南岸吊橋', 'South crossing'],
   [33, 29, 47, 0.68, -0.39, '海岸鳥瞰', 'Bay aerial'],
+  [14, 4.55, 13.6, -0.245, -0.23, '市集外廊', 'Market frontage', 'market'],
+  [8, 1.75, -3, -pi / 2, -0.032, '玻璃市集', 'Market hall', 'hall'],
+  [-49, 11, 31, 1.056, -0.076, '白浪瀑布', 'Whitewater Falls', 'falls'],
+  [65, 26, 17, -1.698, -0.342, '東岸疊瀑', 'Eastern cascades', 'streams'],
+  [57, 32, 30, -1.713, -0.21, '燈塔公會旗', 'Guild pennant', 'flag'],
 ]
 let survey = -1
 const surveyButton = document.createElement('button')
@@ -2482,8 +2511,8 @@ const pins = document.createElement('div')
 pins.id = 'pins'
 document.body.append(pins)
 const sites = [
-  [0, 0, 3], [-16, 6, -5], [17, 7, -3], [-70, 8, -9],
-  [42, 2, 4], [-60, 0.35, 9], [-48, 3, 0], [64, 8, 30],
+  [0, 0, 3], [-16, 6, -5], [17, 7, -3], [-50, 9, -16],
+  [42, 2, 4], [-37.5, 0.35, 31.3], [-46.2, 2, 2], [64, 8, 30],
 ]
 for (const [i, tab] of tabs.entries()) {
   const pin = document.createElement('button')
@@ -2493,9 +2522,9 @@ for (const [i, tab] of tabs.entries()) {
 }
 function frameBay() {
   const tall = cam.aspect < 1
-  const distance = Math.max(88, (tall ? Math.max(119, 44 / cam.aspect) : 87 / cam.aspect) / Math.tan(cam.fov * pi / 360))
-  cam.position.set(-3, distance, tall ? 5.01 : 5 + distance * 0.36)
-  cam.lookAt(-3, 0, 5)
+  const distance = Math.max(84, (tall ? Math.max(110, 46 / cam.aspect) : 82 / cam.aspect) / Math.tan(cam.fov * pi / 360))
+  cam.position.set(0, distance, tall ? 9.01 : 9 + distance * 0.36)
+  cam.lookAt(0, 0, 9)
   if (tall) cam.rotateZ(-pi / 2)
   cam.updateMatrixWorld()
   sites.forEach((point, i) => {
@@ -2644,19 +2673,21 @@ pad.onpointerup = pad.onpointercancel = () => {
 const blocks = [
   [4.01, 4.85, 9, 9.95],
   [-4.63, -3.67, 8.99, 9.98],
-  [19.74, 20.5, 9.03, 10],
+  [19.12, 20.08, 8.95, 10],
   [-22, -8, -11, -7.01],
   [-4.5, 4.5, -10, -5.3],
-  [8.65, 25.35, 0.76, 2.91],
-  [8.65, 25.35, -9.7, -4.84],
+  [8.65, 25.35, stallRows[0] - 0.97, stallRows[0] + 1.07],
+  [8.65, 25.35, -9.7, stallRows[1] + 1.07],
+  [26.19, 27.11, 1.74, 2.66],
+  [24.42, 24.98, 5.12, 5.68],
   [-21, -17, -0.91, 1.65],
   [-15, -11, -0.91, 1.65],
 ]
 for (let x of [-21.15, -17.05, -12.95, -8.85]) blocks.push([x - 0.72, x + 0.72, -3.72, -2.28])
-for (let x of [-22, -8.3, 25]) blocks.push([x - 0.68, x + 0.68, 1.97, 5.22])
-for (let x of [10.8, 14.8, 18.8, 22.8]) blocks.push([x - 0.64, x + 0.64, 2.2, 3.62])
+for (let x of [-22, -8.3]) blocks.push([x - 0.68, x + 0.68, 1.97, 5.22])
+for (let x of quayBeds) blocks.push([x - 1.3, x + 1.3, 9.25, 10])
 for (let x of [-23, -7, 6, 24]) blocks.push([x - 1.25, x + 1.25, 7.63, 8.93])
-for (let x of [11, 15, 19, 23]) for (let z of [-1.65, -4.5]) blocks.push([x - 1.65, x + 1.65, z - 0.78, z + 0.78])
+for (let x of [11, 15, 19, 23]) for (let z of hallRows) blocks.push([x - 1.65, x + 1.65, z - 0.78, z + 0.78])
 for (let x of [9, 13, 17, 21, 25]) blocks.push([x - 0.29, x + 0.29, 2.85, 3.57])
 blocks.push([-10.61, -9.18, 0.35, 1.22])
 for (let s of [-1, 1]) {
@@ -2665,13 +2696,8 @@ for (let s of [-1, 1]) {
 }
 blocks.push([-1.6, 1.6, -48, -47.04])
 for (let x of [-21.3, -8.65]) blocks.push([x - 0.4, x + 0.4, -8.98, -5.93])
-for (let j = 0; j < 4; j++) {
-  const u = 11 + 4 * j
-  for (let d of [-1, 1])
-    blocks.push([u + d * 1.79 - 0.29, u + d * 1.79 + 0.29, -3 + d * 1.952 - 0.29, -3 + d * 1.952 + 0.29])
-}
-for (let x of [-22, -17, -11, -8, 8, 24]) blocks.push([x - 0.61, x + 0.61, -2.59, -1.41])
-for (let x of [-21, -13, -6, 3, 12, 21]) blocks.push([x - 0.31, x + 0.31, 9.19, 10])
+for (let x of [-22, -17, -11, -8]) blocks.push([x - 0.61, x + 0.61, -2.59, -1.41])
+for (let x of quayLamps) blocks.push([x - 0.31, x + 0.31, 9.19, 10])
 blocks.push(
   [4.65, 6.78, 21.94, 23.99],
   [-5.88, -3.82, 24.886, 26.8],
@@ -2835,4 +2861,12 @@ if (englishUI) {
     (label, i) => (tabs[i].lastChild.textContent = label),
   )
   $('#hint').innerHTML = standardHint()
+}
+// Stable links to inspection views also work without exposing the debug camera.
+const requestedView = new URLSearchParams(location.search).get('view')
+const viewIndex = surveys.findIndex(view => view[7] === requestedView)
+if (requestedView === 'map') mode(true)
+else if (viewIndex >= 0) {
+  survey = viewIndex - 1
+  nextSurvey()
 }
