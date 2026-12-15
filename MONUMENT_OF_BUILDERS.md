@@ -41,7 +41,7 @@
 | [@CyberNovaPixelPulse](https://github.com/CyberNovaPixelPulse) | Beater · Floor 032 Keeper · Bard of Aincrad | `Lv. 7` | Floor 032 | [檢視狀態卡](./docs/cards/CyberNovaPixelPulse.svg) |
 | [@KuoBoss](https://github.com/KuoBoss) | Beater · Floor 045 Keeper · Interactive Prototype Crafter · 3D Forge Crafter | `Lv. 8` | Floor 045 | [檢視狀態卡](./docs/cards/KuoBoss.svg) |
 | [@clktease](https://github.com/clktease) | Beater · Floor 028 Keeper · Bard of Aincrad | `Lv. 7` | Floor 028 | [檢視狀態卡](./docs/cards/clktease.svg) |
-| [@jimmy77733](https://github.com/jimmy77733) | Beater · Floor 056 Keeper · Bard of Aincrad | `Lv. 7` | Floor 056 | [檢視狀態卡](./docs/cards/jimmy77733.svg) |
+| [@jimmy77733](https://github.com/jimmy77733) | Beater · Floor 056 Keeper · Bard of Aincrad · 3D World Architect | `Lv. 15` | Floor 056 | [檢視狀態卡](./docs/cards/jimmy77733.svg) |
 | [@xela0227](https://github.com/xela0227) | Beater · Floor 072 Keeper · Bard of Aincrad | `Lv. 7` | Floor 072 | [檢視狀態卡](./docs/cards/xela0227.svg) |
 | [@yuna1212-a](https://github.com/yuna1212-a) | Beater · Floor 006 Keeper · Bard of Aincrad | `Lv. 7` | Floor 006 | [檢視狀態卡](./docs/cards/yuna1212-a.svg) |
 | [@lunuvie](https://github.com/lunuvie) | Beater · Floor 009 Keeper · Bard of Aincrad | `Lv. 7` | Floor 009 | [檢視狀態卡](./docs/cards/lunuvie.svg) |
