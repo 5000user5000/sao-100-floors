@@ -19,6 +19,9 @@ export class SaoAudioEngine {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
+      this.effects = this.ctx.createGain();
+      this.effects.gain.value = this.muted ? 0 : this.level ?? 0.7;
+      this.effects.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume();
@@ -27,6 +30,7 @@ export class SaoAudioEngine {
 
   setMuted(m) {
     this.muted = m;
+    if (this.ctx) this.effects.gain.setTargetAtTime(m ? 0 : this.level ?? 0.7, this.ctx.currentTime, 0.02);
   }
 
   _now() {
@@ -57,7 +61,7 @@ export class SaoAudioEngine {
     gain.gain.setValueAtTime(heavy ? 0.36 : 0.22, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
-    src.connect(filter).connect(gain).connect(this.ctx.destination);
+    src.connect(filter).connect(gain).connect(this.effects);
     src.start(t);
   }
 
@@ -76,7 +80,7 @@ export class SaoAudioEngine {
       g.gain.linearRampToValueAtTime(0.09 / (idx + 1), t + 0.05);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
 
-      osc.connect(g).connect(this.ctx.destination);
+      osc.connect(g).connect(this.effects);
       osc.start(t);
       osc.stop(t + 0.3);
     });
@@ -98,7 +102,7 @@ export class SaoAudioEngine {
     lp.type = 'lowpass';
     lp.frequency.value = critical ? 900 : 520;
 
-    osc.connect(lp).connect(g).connect(this.ctx.destination);
+    osc.connect(lp).connect(g).connect(this.effects);
     osc.start(t);
     osc.stop(t + 0.15);
   }
@@ -118,7 +122,7 @@ export class SaoAudioEngine {
       g.gain.setValueAtTime(0.18 / (i + 1), t);
       g.gain.exponentialRampToValueAtTime(0.0008, t + 0.48);
 
-      osc.connect(g).connect(this.ctx.destination);
+      osc.connect(g).connect(this.effects);
       osc.start(t);
       osc.stop(t + 0.5);
     });
@@ -135,7 +139,7 @@ export class SaoAudioEngine {
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.13, t + i * 0.055);
       g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.055 + 0.45);
-      osc.connect(g).connect(this.ctx.destination);
+      osc.connect(g).connect(this.effects);
       osc.start(t + i * 0.055);
       osc.stop(t + i * 0.055 + 0.46);
     });
@@ -151,7 +155,7 @@ export class SaoAudioEngine {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.16, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-    osc.connect(g).connect(this.ctx.destination);
+    osc.connect(g).connect(this.effects);
     osc.start(t);
     osc.stop(t + 0.24);
   }
@@ -170,7 +174,7 @@ export class SaoAudioEngine {
     const bg = this.ctx.createGain();
     bg.gain.setValueAtTime(0.35, t);
     bg.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
-    boom.connect(lp).connect(bg).connect(this.ctx.destination);
+    boom.connect(lp).connect(bg).connect(this.effects);
     boom.start(t);
     boom.stop(t + 0.82);
 
@@ -183,7 +187,7 @@ export class SaoAudioEngine {
     rg.gain.setValueAtTime(0.001, t + 0.25);
     rg.gain.linearRampToValueAtTime(0.14, t + 0.35);
     rg.gain.exponentialRampToValueAtTime(0.001, t + 0.95);
-    ring.connect(rg).connect(this.ctx.destination);
+    ring.connect(rg).connect(this.effects);
     ring.start(t + 0.25);
     ring.stop(t + 1.0);
   }
@@ -201,7 +205,7 @@ export class SaoAudioEngine {
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.08, t + delay);
       g.gain.exponentialRampToValueAtTime(0.0008, t + delay + 0.34);
-      osc.connect(g).connect(this.ctx.destination);
+      osc.connect(g).connect(this.effects);
       osc.start(t + delay);
       osc.stop(t + delay + 0.36);
     }
@@ -219,7 +223,7 @@ export class SaoAudioEngine {
       g.gain.setValueAtTime(0.001, t);
       g.gain.linearRampToValueAtTime(0.075 / (1 + idx * 0.15), t + 0.45);
       g.gain.exponentialRampToValueAtTime(0.001, t + 3.2);
-      osc.connect(g).connect(this.ctx.destination);
+      osc.connect(g).connect(this.effects);
       osc.start(t);
       osc.stop(t + 3.3);
     });
@@ -253,7 +257,7 @@ export class SaoAudioEngine {
         const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.09, t);
         g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-        osc.connect(lp).connect(g).connect(this.ctx.destination);
+        osc.connect(lp).connect(g).connect(this.effects);
         osc.start(t);
         osc.stop(t + 0.25);
 
@@ -265,7 +269,7 @@ export class SaoAudioEngine {
           const lg = this.ctx.createGain();
           lg.gain.setValueAtTime(0.045, t);
           lg.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
-          lead.connect(lg).connect(this.ctx.destination);
+          lead.connect(lg).connect(this.effects);
           lead.start(t);
           lead.stop(t + 0.34);
         }

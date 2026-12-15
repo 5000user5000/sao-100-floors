@@ -1,0 +1,57 @@
+floor: 12
+zone_id: "floor-012-main-town"
+zone_name: "風棲鎮"
+ai_assisted: true
+human_curator: "@p2586033"
+human_review: completed
+ai_role: "環境參數與事件連動草案"
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 94.0
+  air_density_kg_m3: 1.12
+climate:
+  base_temp_c: {day: 19.0, night: 10.0}
+  humidity_percent: 74
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [1.5, 4.5]
+    gust_character: "西風越過屋脊才落到曬台，先聽見布帆拍響。"
+  weather_cycle:
+    - {state: clear, probability: 0.45}
+    - {state: light_rain, probability: 0.20}
+    - {state: high_altitude_mist, probability: 0.35}
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5500
+  sunset_kelvin: 3050
+  night_ambient_source: "屋簷下的黃銅油燈，旗桿底部另有遮雨燈。"
+  steel_castle_visibility: "約 20%，谷底霧散時可見舊鉚道下的鋼桁架。"
+sensory_details:
+  olfactory_scents:
+    - {source: "曬台", intensity: 0.55, note: "乾草和揉碎的穗殼"}
+    - {source: "麵包坊後門", intensity: 0.4, note: "黑麥焦皮"}
+  tactile_surfaces:
+    - material: "鎮口木板"
+      friction: 0.7
+      temperature_feel: "午後有日曬餘溫"
+      footstep_feedback: "中段有彈性，靠牆處悶響"
+    - material: "岩廊濕石灰岩"
+      friction: 0.48
+      temperature_feel: "冷霧在袖口凝水"
+      footstep_feedback: "鞋跟短滑，轉閘前改鋪粗石"
+  soundscape_layers:
+    ambient_bed: "風拂草梗與屋下低語"
+    midground_events: ["曬架木扣敲擊", "岩燕掠過", "傍晚三音報時"]
+    spatial_acoustics: "崖壁回音比直達聲輕，保留風孔方向感。"
+zone_overrides:
+  silver_slope: {wind_m_s_range: [5, 11], mist_visibility_m: 35}
+  organ_gallery: {temp_c: 12, humidity_percent: 92, mist_visibility_m: 18}
+  arena: {wind_from: W, wind_m_s_range: [7, 10], min_visibility_m: 60}
+wind_pillars:
+  - {stripes: 1, pitch: D4}
+  - {stripes: 2, pitch: A4, requires_flag: flag_f012_middle_pipe_open}
+  - {stripes: 3, pitch: "F#4"}
+gallery_bellows:
+  repeat_seconds: 12
+  stripe_order: [1, 2, 3]
+  requires_flag: null

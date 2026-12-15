@@ -1,0 +1,82 @@
+/* 第 34 層 3D 哨站鎮 — SAO 光學 HUD
+   ai_assisted: true | human_curator: @jacky013579 */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:#eef2f4}
+#scene{position:fixed;inset:0;display:block;touch-action:none}
+.hud{position:fixed;z-index:10;pointer-events:none}
+#hud-topleft{top:14px;left:16px}
+#player-name{font-size:15px;font-weight:700;letter-spacing:.12em;text-shadow:0 1px 6px #000}
+#player-name .lv{color:#ffd98a;font-weight:600;margin-left:8px}
+.hp-wrap{margin-top:5px;width:280px;height:16px;transform:skewX(-24deg);
+  background:rgba(10,16,20,.62);border:1px solid rgba(255,255,255,.75);overflow:hidden}
+#hp-bar{height:100%;width:100%;background:linear-gradient(90deg,#57d95e,#b8f06a)}
+.hp-num{font-size:11px;letter-spacing:.1em;margin-top:3px;text-shadow:0 1px 4px #000}
+#hud-topright{top:14px;right:16px;text-align:right}
+#clock{font-size:14px;letter-spacing:.18em;text-shadow:0 1px 6px #000}
+#route{font-size:12px;margin-top:2px;text-shadow:0 1px 6px #000}
+#route.drive{color:#a8dd8a}#route.rest{color:#9fc7e8}#route.assault{color:#ffab91}
+#minimap{margin-top:8px;width:132px;height:132px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.55);background:rgba(8,14,12,.55)}
+#objective{top:118px;left:16px;max-width:320px;background:rgba(8,14,18,.58);
+  border-left:3px solid #ffd98a;padding:8px 12px;font-size:13px;line-height:1.55}
+#objective b{color:#ffd98a;letter-spacing:.1em}
+#prompt{left:50%;bottom:118px;transform:translateX(-50%);background:rgba(8,14,18,.72);
+  border:1px solid rgba(255,255,255,.5);border-radius:99px;padding:7px 18px;font-size:14px;display:none}
+#prompt b{color:#ffd98a}
+#toast{left:50%;bottom:170px;transform:translateX(-50%);background:rgba(20,30,24,.88);
+  border:1px solid #8fbf6f;border-radius:8px;padding:10px 20px;font-size:15px;display:none;text-align:center}
+#status-line{left:16px;bottom:14px;font-size:12px;color:#cfd8dc;text-shadow:0 1px 5px #000;max-width:46vw}
+#controls-help{right:16px;bottom:14px;font-size:12px;color:#cfd8dc;text-align:right;text-shadow:0 1px 5px #000;line-height:1.7}
+#toolbar{top:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
+#toolbar button,#toolbar select{font:inherit;font-size:13px;color:#eef2f4;cursor:pointer;
+  background:rgba(8,14,18,.66);border:1px solid rgba(255,255,255,.5);border-radius:6px;padding:6px 12px}
+#toolbar button:hover{background:rgba(40,60,70,.8)}
+.panel{position:fixed;z-index:20;left:50%;bottom:26px;transform:translateX(-50%);
+  width:min(680px,94vw);max-height:78vh;overflow:auto;display:none;
+  background:rgba(10,17,20,.93);border:1px solid rgba(255,255,255,.55);border-radius:10px;
+  padding:18px 22px;box-shadow:0 18px 60px rgba(0,0,0,.65)}
+.panel.open{display:block}
+.panel h2{margin:0 0 2px;font-size:19px;letter-spacing:.1em}
+.panel .role{color:#ffd98a;font-size:13px;margin-bottom:10px}
+.panel .line{font-size:15px;line-height:1.75;white-space:pre-wrap}
+.panel .choices{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.panel .choices button{font:inherit;font-size:14px;cursor:pointer;color:#10201a;
+  background:#e8f2e4;border:none;border-radius:6px;padding:9px 16px}
+.panel .choices button:hover{background:#fff}
+.panel .choices button.ghost{background:transparent;color:#eef2f4;border:1px solid rgba(255,255,255,.55)}
+.panel .close-x{position:absolute;top:10px;right:14px;background:none;border:none;color:#cfd8dc;
+  font-size:19px;cursor:pointer}
+#board-panel{bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(860px,96vw)}
+#board-panel .zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px;margin-top:12px}
+#board-panel .zone{border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:11px 13px;background:rgba(255,255,255,.04)}
+#board-panel .zone h3{margin:0 0 2px;font-size:15px}
+#board-panel .meta{font-size:11px;color:#b9c6cc}
+#board-panel .popnum{font-size:26px;font-weight:700}
+#board-panel .band{font-size:12px;border:1px solid currentColor;border-radius:99px;padding:1px 8px;margin-left:7px}
+#board-panel .bar{height:10px;border:1px solid rgba(255,255,255,.4);border-radius:99px;overflow:hidden;margin:7px 0}
+#board-panel .bar i{display:block;height:100%}
+#board-panel input[type=range]{width:100%;accent-color:#d8c98a}
+#board-panel label{font-size:12px;display:flex;justify-content:space-between}
+#board-panel .restrow{justify-content:flex-start;gap:7px;margin-top:6px;align-items:center}
+#board-panel .note{font-size:11px;color:#b9c6cc;line-height:1.5}
+#board-log{margin-top:12px;font-size:13px;line-height:1.7;color:#cfd8dc;min-height:42px;
+  border-top:1px dashed rgba(255,255,255,.35);padding-top:10px}
+#start-overlay{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:16px;text-align:center;
+  background:radial-gradient(ellipse at 50% 38%,rgba(38,64,58,.88),rgba(5,9,12,.96) 72%)}
+#start-overlay h1{margin:0;font-size:34px;letter-spacing:.22em}
+#start-overlay .sub{color:#cfd8dc;letter-spacing:.3em;font-size:13px}
+#start-overlay .desc{max-width:560px;line-height:1.8;font-size:14px;color:#e3ebee;padding:0 18px}
+#link-start-btn{font:inherit;font-size:19px;letter-spacing:.28em;cursor:pointer;
+  color:#0d1a12;background:linear-gradient(180deg,#c9f2b8,#8fbf6f);border:none;border-radius:8px;
+  padding:15px 46px 15px 54px;box-shadow:0 10px 34px rgba(143,191,111,.4)}
+#link-start-btn:hover{filter:brightness(1.08)}
+#start-overlay .fine{font-size:12px;color:#9fb2ba;line-height:1.7}
+#joystick{position:fixed;z-index:15;left:26px;bottom:86px;width:118px;height:118px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.45);background:rgba(8,14,18,.4);display:none;touch-action:none}
+#joystick-knob{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;
+  transform:translate(-50%,-50%);background:rgba(255,255,255,.35)}
+@media (pointer:coarse){#joystick{display:block}#controls-help{display:none}}
+@media (max-width:640px){.hp-wrap{width:190px}#objective{max-width:230px;font-size:12px}
+  #minimap{width:92px;height:92px}#start-overlay h1{font-size:25px}}

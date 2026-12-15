@@ -3,31 +3,55 @@
     "floor": 1,
     "name": "起點之鎮與翡翠草原（Town of Beginnings）",
     "canon_anchor": true,
-    "diameter_km": 10,
-    "status": "draft",
-    "status_label": "🟡 示範樣板",
+    "diameter_km": 10.0,
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
     "keeper": "社群共維護",
-    "folder": "floor-001"
+    "folder": "floor-001",
+    "biome": "中世紀石砌王都、開闊溫帶草原、丘陵林地與古塔迷宮",
+    "recommended_level": "1-10",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 2,
     "name": "烏爾巴斯與紅牛高原（Urbus）",
     "canon_anchor": true,
     "diameter_km": 9.9,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@7766846",
+    "folder": "floor-002",
+    "biome": "赤紅高原草原、牛群牧場、石砌城鎮烏爾巴斯與巨牛迷宮塔",
+    "recommended_level": "10-18",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 3,
     "name": "森林精靈戰役與巨樹林（Zumfut）",
     "canon_anchor": true,
     "diameter_km": 9.8,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "keeper": "@BearTechnician",
+    "folder": "floor-003",
+    "biome": "古代巨木覆蓋的樓層、南部濃霧森林、掏空巨型猴麵包樹建成的樹洞城、精靈族據點",
+    "recommended_level": "14-20",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 4,
@@ -37,7 +61,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 5,
@@ -47,87 +79,159 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 6,
-    "name": "謎題與黃昏鐘樓（Stachion）",
+    "name": "謎題與黃昏鐘樓 (Stachion)",
     "canon_anchor": true,
     "diameter_km": 9.5,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "review",
+    "status_label": "🔵 審核中",
+    "keeper": "@yuna1212-a",
+    "folder": "floor-006",
+    "biome": "益智機關城鎮、荒漠前線、黑暗精靈要塞、洞窟城市、湖泊",
+    "recommended_level": "14-19",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 7,
-    "name": "鬥技場與礦脈都市（Rovina）",
+    "name": "常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔）",
     "canon_anchor": true,
     "diameter_km": 9.4,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "keeper": "@kttcat",
+    "folder": "floor-007",
+    "biome": "常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔",
+    "recommended_level": "13-17",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 8,
-    "name": "自由創作區（建議：風車高台／雲海崖）",
+    "name": "風車高台／雲海崖",
     "canon_anchor": false,
     "diameter_km": 9.3,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@tsengpo",
+    "folder": "floor-008",
+    "biome": "強風梯田高台、吊橋群、雲海斷崖與巨型風車塔群",
+    "recommended_level": "14-18",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 9,
-    "name": "自由創作區（建議：霧氣沼澤與螢火村）",
+    "name": "月霧沼澤與螢火村（Moonmist Marsh & Firefly Village）",
     "canon_anchor": false,
     "diameter_km": 9.2,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@lunuvie",
+    "folder": "floor-009",
+    "biome": "溫帶淺水沼澤、霧氣蘆葦原、螢火蟲棲地、木棧道村落與沉水石塔迷宮",
+    "recommended_level": "17-21",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 10,
     "name": "和風竹林與武士之城",
     "canon_anchor": true,
     "diameter_km": 9.1,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "keeper": "@james941022",
+    "folder": "floor-010",
+    "biome": "無邊竹海、和風城下町、山溪參道與竹海迷宮",
+    "recommended_level": "17-21",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 11,
     "name": "塔夫特主城與鋼鐵橋谷（Taft）",
     "canon_anchor": true,
-    "diameter_km": 9,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "diameter_km": 9.0,
+    "status": "review",
+    "status_label": "🔵 審核中",
+    "keeper": "@james941022",
+    "folder": "floor-011",
+    "biome": "橋頭台地主城、三段鋼索吊橋與深峽谷、橋塔垂直迷宮",
+    "recommended_level": "21-24",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 12,
-    "name": "自由創作區",
+    "name": "風琴峽谷與風棲鎮（Windrest）",
     "canon_anchor": false,
     "diameter_km": 8.9,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@p2586033",
+    "folder": "floor-012",
+    "biome": "強風石灰岩高台、霧谷與崖壁聚落",
+    "recommended_level": "22-26",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 13,
-    "name": "自由創作區",
+    "name": "熔火荒原與灰窯鎮（Cinder Wastes & Ashkiln）",
     "canon_anchor": false,
     "diameter_km": 8.8,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "review",
+    "status_label": "🔵 審核中",
+    "keeper": "@roblox01011",
+    "folder": "floor-013",
+    "biome": "火山熔火荒原、灰燼窯鎮、地熱噴口與冷卻水道迷宮",
+    "recommended_level": "24-28",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 14,
@@ -137,47 +241,87 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 15,
-    "name": "自由創作區",
+    "name": "潮汐鹽峽與懸索渡口（Brinehold）",
     "canon_anchor": false,
     "diameter_km": 8.6,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "keeper": "@Lun8211",
+    "folder": "floor-015",
+    "biome": "深切內陸鹹水峽灣、結晶鹽灘、懸崖木石渡口城、高空鐵索吊籠網與沉潮海閘迷宮",
+    "recommended_level": "26-30",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 16,
-    "name": "自由創作區",
+    "name": "鹽脈濕木與換殼隱者（Venasaltus Wetwood）",
     "canon_anchor": false,
     "diameter_km": 8.5,
     "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status_label": "🤝 開放認領共創",
+    "keeper": "開放認領（初稿：@roblox01011）",
+    "folder": "floor-016",
+    "biome": "鹽殼熱原、地下水脈、濕木林與蒸餾水道",
+    "recommended_level": "28-32",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 17,
-    "name": "自由創作區",
+    "name": "熔潮林與回音驛站（Eruptide Volcanic Forest）",
     "canon_anchor": false,
     "diameter_km": 8.4,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "review",
+    "status_label": "🔵 審核中",
+    "keeper": "@roblox01011",
+    "folder": "floor-017",
+    "biome": "火山沃土、茂密熔潮林、地熱蒸汽脈、玄武岩回音管與灰燼驛站",
+    "recommended_level": "29-33",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 18,
-    "name": "自由創作區",
+    "name": "絆索濕原與結繩驛鎮（Snaremarsh & Knotford）",
     "canon_anchor": false,
     "diameter_km": 8.3,
     "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status_label": "🤝 開放認領共創",
+    "keeper": "開放認領（初稿：@roblox01011）",
+    "folder": "floor-018",
+    "biome": "淺水濕原、草甸浮毯、繩橋與結繩標記獵徑",
+    "recommended_level": "29-32",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 19,
@@ -187,27 +331,51 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 20,
     "name": "太陽平原與古石陣",
     "canon_anchor": false,
     "diameter_km": 8.1,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "keeper": "@SYZBZ",
+    "folder": "floor-020",
+    "biome": "金色草原、巨石環陣、長影帶城鎮與東側迷宮塔",
+    "recommended_level": "32-35",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 21,
-    "name": "自由創作區",
+    "name": "赤砂流海與聽振岩城（Crimson Dune Sea & Tremorhold）",
     "canon_anchor": false,
-    "diameter_km": 8,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "diameter_km": 8.0,
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@jeffery0103",
+    "folder": "floor-021",
+    "biome": "高原冷沙海 / 鉚接鋼骨島礁 / 邊境石砌岩城",
+    "recommended_level": "34-37",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 22,
@@ -217,27 +385,51 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 23,
-    "name": "自由創作區",
+    "name": "鍛冶橫丁與山茶花原（Forge Alley & Camellia Fields）",
     "canon_anchor": false,
     "diameter_km": 7.8,
     "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status_label": "🤝 開放認領共創",
+    "keeper": "開放認領（初稿：@roblox01011）",
+    "folder": "floor-023",
+    "biome": "和風鍛冶街、山茶花原、黑岩丘陵與炭窯林",
+    "recommended_level": "37-40",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 24,
-    "name": "自由創作區",
-    "canon_anchor": false,
+    "name": "帕納雷澤與決鬥小島（Panareze）",
+    "canon_anchor": true,
     "diameter_km": 7.7,
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 25,
@@ -247,7 +439,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 26,
@@ -257,27 +457,51 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 27,
-    "name": "龍眠溪谷與羅恩堡（Ronbaru）",
+    "name": "隆貝爾（Ronbaru）",
     "canon_anchor": true,
     "diameter_km": 7.4,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "review",
+    "status_label": "🔵 審核中",
+    "keeper": "@james941022",
+    "folder": "floor-027",
+    "biome": "溪谷主城、針葉林坡、溫霧溪流、黑岩採掘面與龍眠迴廊迷宮",
+    "recommended_level": "40-44",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 28,
     "name": "狼人森林與黑岩山道",
-    "canon_anchor": true,
+    "canon_anchor": false,
     "diameter_km": 7.3,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@clktease",
+    "folder": "floor-028",
+    "biome": "黑石要塞主城、狼之原丘陵草原與石造遺跡、針葉人狼森林、霧杉湖、之字形黑岩山道與黑石要塞塔迷宮",
+    "recommended_level": "42-46",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 29,
@@ -287,37 +511,69 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 30,
-    "name": "自由創作區",
+    "name": "聽雨驛特里鐘與三十雨鐘（Tricampana）",
     "canon_anchor": false,
     "diameter_km": 7.1,
     "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status_label": "🤝 開放認領共創",
+    "keeper": "優先保留：#61 @Weiqueren（初稿：@roblox01011）",
+    "folder": "floor-030",
+    "biome": "針葉林、雨幕梯田、黑岩排水峽、湖底銀沙沉澱池與排水鐘樓迷宮",
+    "recommended_level": "42-48",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 31,
-    "name": "自由創作區",
+    "name": "界碑深林與墨線驛市",
     "canon_anchor": false,
-    "diameter_km": 7,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "diameter_km": 7.0,
+    "status": "review",
+    "status_label": "🔵 審核中",
+    "keeper": "@james941022",
+    "folder": "floor-031",
+    "biome": "界碑深林、墨線驛市、秘銀礦脈谷與界碑陣迷宮",
+    "recommended_level": "46-50",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 32,
-    "name": "自由創作區",
+    "name": "虹瀑群峰與藏風谷",
     "canon_anchor": false,
     "diameter_km": 6.9,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@CyberNovaPixelPulse",
+    "folder": "floor-032",
+    "biome": "巨木山城、霧瀑群峰、幽光深林與地下河湖",
+    "recommended_level": "46-50",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 33,
@@ -327,27 +583,51 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 34,
-    "name": "自由創作區",
+    "name": "競獵之森與獸道哨站",
     "canon_anchor": false,
     "diameter_km": 6.7,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "review",
+    "status_label": "🔵 審核中",
+    "keeper": "@jacky013579",
+    "folder": "floor-034",
+    "biome": "受管制獵場：疏林、獸道草原、溪谷、岩脊與古森邊緣",
+    "recommended_level": "46-50",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 35,
-    "name": "迷途之森與龍之巢（Mishe）",
+    "name": "密歇與迷路森林（Mishe）",
     "canon_anchor": true,
     "diameter_km": 6.6,
     "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status_label": "🤝 開放認領共創",
+    "keeper": "開放認領（初稿：@roblox01011）",
+    "folder": "floor-035",
+    "biome": "中世紀歐式紅瓦白牆主街區密歇、北側廣大迷路森林（棋盤狀分區與一分鐘換位）、巨型樅樹、迷宮塔",
+    "recommended_level": "48-52",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 36,
@@ -357,7 +637,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 37,
@@ -367,17 +655,33 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 38,
-    "name": "自由創作區",
+    "name": "巨構峽谷／機偶神殿",
     "canon_anchor": false,
     "diameter_km": 6.3,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@hozircon",
+    "folder": "floor-038",
+    "biome": "高台俯瞰的河谷全景、河岸平原與原始叢林、東段高地峽谷、不可抵達的超巨型懸吊空橋與嵌入山體的巨構神殿",
+    "recommended_level": "52-58",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": false
+    }
   },
   {
     "floor": 39,
@@ -387,27 +691,51 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 40,
-    "name": "自由創作區",
-    "canon_anchor": false,
+    "name": "監獄都市傑伊雷烏姆（Jaileum）",
+    "canon_anchor": true,
     "diameter_km": 6.1,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@chiaomao666",
+    "folder": "floor-040",
+    "biome": "高地草原、湖畔林緣、岩壁狹道與石造迷宮",
+    "recommended_level": "55-58",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 41,
-    "name": "自由創作區",
+    "name": "永夏海岸與白貓小鎮（Eversummer Coast）",
     "canon_anchor": false,
-    "diameter_km": 6,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "diameter_km": 6.0,
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "keeper": "@michaelthwan",
+    "folder": "floor-041",
+    "biome": "內海、石灰岩丘陵、果園與溫泉",
+    "recommended_level": "41-45",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 42,
@@ -417,7 +745,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 43,
@@ -427,7 +763,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 44,
@@ -437,17 +781,33 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 45,
-    "name": "自由創作區",
+    "name": "琉璃水都與千瀑花園",
     "canon_anchor": false,
     "diameter_km": 5.6,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "keeper": "@KuoBoss",
+    "folder": "floor-045",
+    "biome": "階梯運河、懸崖花園、溪谷濕地與瀑後水工遺跡",
+    "recommended_level": "60-65",
+    "modules": {
+      "map": true,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 46,
@@ -457,37 +817,69 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 47,
     "name": "回憶之丘與繁花之城（Floria）",
     "canon_anchor": true,
     "diameter_km": 5.4,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "keeper": "@jimmy77733（初稿：@roblox01011）",
+    "folder": "floor-047",
+    "biome": "繁花草丘、情侶主街區、回憶之丘、巨大花之森與東北迷宮塔",
+    "recommended_level": "62-66",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 48,
-    "name": "琳達斯溫泉與工匠之街（Lindas）",
+    "name": "琳達斯水車與工匠之街（Lindarth）",
     "canon_anchor": true,
     "diameter_km": 5.3,
     "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status_label": "🤝 開放認領共創",
+    "keeper": "開放認領（初稿：@roblox01011）",
+    "folder": "floor-048",
+    "biome": "運河水車城鎮、支援系商店街、緩丘草地與水閘迷宮塔",
+    "recommended_level": "62-66",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 49,
     "name": "邁延山丘與暗夜交易道（Myujen）",
     "canon_anchor": true,
     "diameter_km": 5.2,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "review",
+    "status_label": "🔵 審核中",
+    "keeper": "@dimon-kee",
+    "folder": "floor-049",
+    "biome": "黃金暮色的梯田山丘、終年長昏的谷底商路、鉚接巨柱與夜梁的深影帶、谷西端關隘迷宮塔",
+    "recommended_level": "66-70",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 50,
@@ -497,17 +889,33 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 51,
     "name": "自由創作區",
     "canon_anchor": false,
-    "diameter_km": 5,
+    "diameter_km": 5.0,
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 52,
@@ -517,7 +925,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 53,
@@ -527,7 +943,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 54,
@@ -537,77 +961,141 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 55,
     "name": "鋼鐵要塞格朗札姆（Grandzam）",
     "canon_anchor": true,
     "diameter_km": 4.6,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "keeper": "@jimmy77733（初稿：@roblox01011）",
+    "folder": "floor-055",
+    "biome": "丘陵草原鋼鐵主城、乾旱峽谷迷宮區、西部雪原與西山水晶柱",
+    "recommended_level": "72-76",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 56,
     "name": "帕尼村與巨樹古道（Pani）",
     "canon_anchor": true,
     "diameter_km": 4.5,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "keeper": "@jimmy77733",
+    "folder": "floor-056",
+    "biome": "高山岩鑿村落 / 木樁圍牆 / 峽谷巢穴 / 巨樹棧道",
+    "recommended_level": "73-77",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 57,
     "name": "瑪汀城與圈內事件（Marten）",
     "canon_anchor": true,
     "diameter_km": 4.4,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "review",
+    "status_label": "🔵 審核中",
+    "keeper": "@tony54812026",
+    "folder": "floor-057",
+    "biome": "觀光餐飲基地城／疏林草原／河谷村／北側山地迷宮",
+    "recommended_level": "74-78",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 58,
-    "name": "自由創作區",
+    "name": "琉璃汐城・霧鎖鏡湖",
     "canon_anchor": false,
     "diameter_km": 4.3,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@dominickwan1025",
+    "folder": "floor-058",
+    "biome": "高鹽度鏡面內海 / 白色石柱海上神殿群島 / 潮汐平流低霧迷宮",
+    "recommended_level": "76-78",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 59,
     "name": "丹納克與風之高原（Danac）",
     "canon_anchor": true,
     "diameter_km": 4.2,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@andyy0216",
+    "folder": "floor-059",
+    "biome": "高空風車高原主城、青翠微風草坡、強風剪裂峽谷與鍛鐵風脊迷宮塔",
+    "recommended_level": "77-79",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 60,
-    "name": "自由創作區",
+    "name": "築夢之城",
     "canon_anchor": false,
     "diameter_km": 4.1,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@rg147258",
+    "folder": "floor-060",
+    "biome": "建造前線 / 半成品城鎮與工地",
+    "recommended_level": "58-62",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 61,
-    "name": "賽爾姆堡與美食之街（Selmburg）",
+    "name": "湖心城堡賽爾姆堡與昆蟲之湖（Selmburg）",
     "canon_anchor": true,
-    "diameter_km": 4,
+    "diameter_km": 4.0,
     "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status_label": "🤝 開放認領共創",
+    "keeper": "開放認領（初稿：@roblox01011）",
+    "folder": "floor-061",
+    "biome": "近乎海洋的巨湖、山地小島群、湖心白花崗岩城堡城市、昆蟲型怪物生態與迷宮島",
+    "recommended_level": "78-83",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 62,
@@ -617,7 +1105,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 63,
@@ -627,7 +1123,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 64,
@@ -637,7 +1141,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 65,
@@ -647,7 +1159,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 66,
@@ -657,17 +1177,33 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 67,
-    "name": "貿易前線樞紐（前線中繼城）",
+    "name": "攻略會議",
     "canon_anchor": true,
     "diameter_km": 3.4,
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 68,
@@ -677,7 +1213,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 69,
@@ -687,7 +1231,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 70,
@@ -697,27 +1249,51 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 71,
     "name": "自由創作區",
     "canon_anchor": false,
-    "diameter_km": 3,
+    "diameter_km": 3.0,
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 72,
-    "name": "自由創作區",
+    "name": "歐茲摩特與密碼之城",
     "canon_anchor": false,
     "diameter_km": 2.9,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@xela0227",
+    "folder": "floor-072",
+    "biome": "寒帶高空石造密碼城、符號石林與機關遺跡（Act VII 前線決意與絕望試煉）",
+    "recommended_level": "88-92",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 73,
@@ -727,17 +1303,33 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 74,
-    "name": "冰岩迷宮與閃耀魔眼（Kamdet）",
+    "name": "卡姆戴特與閃耀魔眼（Kamdet）",
     "canon_anchor": true,
     "diameter_km": 2.7,
     "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status_label": "🤝 開放認領共創",
+    "keeper": "開放認領（初稿：@roblox01011）",
+    "folder": "floor-074",
+    "biome": "褐色丘陵與平原、迷宮外圍老林、藍花草甸、黑曜石質迷宮與圓頂 Boss 房",
+    "recommended_level": "82-88",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 75,
@@ -745,29 +1337,53 @@
     "canon_anchor": true,
     "diameter_km": 2.6,
     "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status_label": "🤝 開放認領共創",
+    "keeper": "開放認領（初稿：@roblox01011）",
+    "folder": "floor-075",
+    "biome": "白石灰岩羅馬風主城、競技場與寬闊水道、高空前線迷宮",
+    "recommended_level": "90-96",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 76,
     "name": "弧光之層（Arcturia — 邁向上層的新起點）",
     "canon_anchor": false,
     "diameter_km": 2.5,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "keeper": "@STYATSD",
+    "folder": "floor-076",
+    "biome": "雲海之上的鋼鐵工廠都市爐心市、停工多年的工廠與齒輪管線、弧流光帶、廢棄工廠與名冊牆",
+    "recommended_level": "94-98",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 77,
-    "name": "自由創作區",
+    "name": "第 77 層：濕地交通驛站（Wetland Transit Station）",
     "canon_anchor": false,
     "diameter_km": 2.4,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@jeffrey14023",
+    "folder": "floor-077",
+    "biome": "濕地",
+    "recommended_level": "10-14",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 78,
@@ -777,7 +1393,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 79,
@@ -787,27 +1411,51 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 80,
     "name": "雲層穿破點（高空強風與外殼鋼架之層）",
     "canon_anchor": false,
     "diameter_km": 2.1,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "beta3d",
+    "status_label": "🟣 3D 實機演進中",
+    "keeper": "@jeffery0103",
+    "folder": "floor-080",
+    "biome": "雲海穿破高空、裸露外殼鋼架、低氣壓星穹懸橋與齒輪風道",
+    "recommended_level": "100-104",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 81,
-    "name": "自由創作區",
+    "name": "霜爐星穹與白鹿原（Frostforge Whitehart）",
     "canon_anchor": false,
-    "diameter_km": 2,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "diameter_km": 2.0,
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@KevinSinceVol1",
+    "folder": "floor-081",
+    "biome": "高空霜原、暖氣鋼構聚落、天空懸橋與星穹冰塔迷宮",
+    "recommended_level": "101-105",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 82,
@@ -817,17 +1465,33 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 83,
-    "name": "自由創作區",
+    "name": "密鑰之層與千鎖堡（Thousandlock Keep）",
     "canon_anchor": false,
     "diameter_km": 1.9,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@sanxian-4348",
+    "folder": "floor-083",
+    "biome": "高空鋼殼內壁城塞、黃銅轉子鎖街區、齒輪風道主軸與外殼檢修夾層",
+    "recommended_level": "104-107",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 84,
@@ -837,7 +1501,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 85,
@@ -847,7 +1519,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 86,
@@ -857,7 +1537,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 87,
@@ -867,7 +1555,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 88,
@@ -877,7 +1573,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 89,
@@ -887,17 +1591,33 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 90,
     "name": "蒼穹迴廊（最終十層前哨要塞）",
     "canon_anchor": false,
     "diameter_km": 1.55,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status": "review",
+    "status_label": "🔵 規格完備",
+    "keeper": "@tommykm",
+    "folder": "floor-090",
+    "biome": "平流層星海與遮天冷白鋼壓頂巨鐘・純白大理石柱廊 × 重慶 8D 無高樓千人奇幻山城（鋼鐵可見度 90%）",
+    "recommended_level": "111-116",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 91,
@@ -907,7 +1627,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 92,
@@ -917,7 +1645,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 93,
@@ -927,7 +1663,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 94,
@@ -937,7 +1681,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 95,
@@ -947,7 +1699,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 96,
@@ -957,7 +1717,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 97,
@@ -967,7 +1735,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 98,
@@ -977,7 +1753,15 @@
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   },
   {
     "floor": 99,
@@ -985,18 +1769,34 @@
     "canon_anchor": false,
     "diameter_km": 1.1,
     "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null
+    "status_label": "🤝 開放認領共創",
+    "keeper": "開放認領（初稿：@roblox01011）",
+    "folder": "floor-099",
+    "biome": "高空環形終焉之鎮、白石階梯台地、強風外環迴廊與中央五連戰競技場",
+    "recommended_level": "126-132",
+    "modules": {
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
+    }
   },
   {
     "floor": 100,
     "name": "紅玉宮（Ruby Palace — 鋼鐵之城的頂點）",
     "canon_anchor": true,
-    "diameter_km": 1,
+    "diameter_km": 1.0,
     "status": "open",
     "status_label": "⬜ 待認領",
     "keeper": "",
-    "folder": null
+    "folder": null,
+    "biome": "",
+    "recommended_level": "",
+    "modules": {
+      "map": false,
+      "boss": false,
+      "env": false,
+      "audio": false
+    }
   }
 ]

@@ -1,0 +1,31 @@
+# The Seed World-Pack Manifest — Community World #001
+# Declares compatibility with https://github.com/waterdolphinkiller/the-seed
+
+schema: "the-seed/world-pack/v1"
+
+world_id: "sao-100-floors"
+display_name: "SAO 100 Floors (Community Fan World #001)"
+version: "0.28.0"
+engine_repo: "https://github.com/waterdolphinkiller/the-seed"
+license_content: "CC-BY-SA-4.0"
+license_code: "MIT"
+non_commercial: true
+
+topology:
+  type: "vertical_tower"
+  total_zones: 100
+  scale_unit: "meters"
+
+ruleset:
+  combat_model: "melee_skill_frames"
+  magic_system: "none"
+  permadeath_mode: "optional_ironman"
+  currency_name: "Col"
+  skill_proficiency_cap: 1000
+
+nexus_compatibility:
+  accepts_inbound_avatars: true
+  exports_outbound_avatars: true
+  conversion_profile: "floating_tower_melee"
+  strip_world_exclusive_items: true
+  preserve_skill_proficiency_ratio: 0.85

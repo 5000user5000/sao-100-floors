@@ -1,0 +1,61 @@
+# 【本計畫原創】本檔環境參數（物理、氣候、光照、地理、水系、感官細節）皆為本計畫原創設計值。
+# 原著地標與基調只作背景氛圍引用，不使用原作台詞與官方素材，不複製原著案件的兇手與手法；
+# 不新增繞過圈內保護的機制，不呈現圈內殺人手法。非營利同人，CC BY-SA 4.0。
+floor: 57
+zone_id: floor-057-marten
+zone_name: 瑪汀城與圈內事件
+name_zh: 瑪汀城與圈內事件
+name_en: Marten
+status: review
+floor_keeper: tony54812026
+canon_anchor: true
+diameter_km: 4.4
+recommended_level: "74-78"
+biome: 觀光餐飲基地城／疏林草原／河谷村／北側山地迷宮
+ai_assisted: true
+ai_role: 發想與撰寫協助
+human_curator: "@tony54812026"
+physics:
+  gravity_m_s2: 9.8
+  pressure_kpa: 101.3
+  air_density_kg_m3: 1.2
+  walk_speed_m_s: 1.4
+  run_speed_m_s: 6.0
+  uphill_factor: 0.85
+climate:
+  temperature_c: {day: 21, dusk: 17, night: 12}
+  humidity_pct: 55
+  wind_m_s: 2.5
+  weather_probability: {clear: 0.55, cloudy: 0.25, rain: 0.15, fog_morning: 0.05}
+lighting:
+  sky_dome_height_m: 300
+  color_temperature_k: {day: 5600, dusk: 3200, night_lamp: 2700}
+  steel_visibility_weighted_pct: 45.0
+  steel_note: 來源《F057原作深學與設計結論》分區表；面積加權 6.843/15.205=45.0%，集中北側迷宮護欄，市中心低可見；本層設計值45%，與設計聖經Act VI標示50%差異待維護者裁示
+  palette: {roof_tile: "#A84A32", warm_stone_material: "#D8C7A8", stone_paving: "#8A8378", park_green: "#5F7D4A", lamp_amber: "#E8A33D", dusk_purple: "#4B3A5E", night_blue_purple: "#2E3350"}
+  cold_mist_scope: 僅雨天/夜晚/瀑布與迷宮方向
+geography:
+  diameter_m: 4400
+  area_km2: 15.21
+  city_diameter_m: 900
+  plaza_m: [180, 140]
+  village_diameter_m: 300
+  old_oak_hill_radius_m: 90
+  investigation_route_m: 2069
+  investigation_walk_min: 24.6
+water_system:
+  waterfall: {cliff_lip: [-360, 1140], pool_center: [-320, 1080], drop_m: 55, width_m: 16, pool_m: [40, 24], flow_m3_s: 2.5, flow_rain_m3_s: 4.0, flow_dry_m3_s: 1.5, mist_radius_m: 80, sound_radius_m: 250}
+  stream: {path_note: "瀑布至河谷村水車往南，繞主城東側不入圈內", length_m: 3186.9, width_m: [6, 10], depth_m: [0.4, 1.2], speed_m_s: [0.8, 1.5], sound_radius_m: 60}
+  waterwheel: {position: [860, -620], diameter_m: 6, rpm: 4}
+  bridges: [{name: 溪橋, position: [715, -395], length_m: 18, width_m: 6}, {name: 攻略道溪橋, position: [-58.7, 811.5], length_m: 14, width_m: 6}, {name: 村西小橋, position: [848.0, -601.5], length_m: 14, width_m: 5}]
+microclimate_waterfall:
+  pool_temp_delta_c: -2
+  mist_humidity_delta_pct: 15
+  visibility_in_mist_m: 120
+  scope_radius_m: 80
+sensory_details:
+  friction: {stone_paving: 0.65, dirt_road: 0.55, grass: 0.45, wet_stone_bridge: 0.4}
+  scents: [{source: 拱廊餐飲, intensity: 0.7}, {source: 草原與溪流, intensity: 0.4}, {source: 老橡樹丘泥土, intensity: 0.5}]
+  surfaces: {city: 石板, outside_east_gate: 土路加石界標, plaza: 石板與草坪}
+  soundscape: [{layer: 噴泉與市集人聲, radius_m: 120}, {layer: 教堂鐘聲, radius_m: 900}, {layer: 溪聲, radius_m: 60}, {layer: 瀑聲, radius_m: 250}]
+  accessibility: 聲音配方向性視覺提示；訊號形狀圖示文字三通道；閃爍設上限並提供輔助選項

@@ -60,3 +60,17 @@ human_curator: "@SYZBZ"
 - **Phase 3（昏影逆轉）**：144 BPM 並轉 A 小調，守晷者旋轉方向反轉，影線動機也跟著鏡像——三個音的順序倒置（高、中、低），玩家用耳朵就能確認方向感已經翻面。最終校準的光環收縮期間全曲抽空，只剩棘輪整齊劃一的聲響與鋼柱受熱的低鳴；機關過載停轉的 5 秒，以完整動機的銅管齊奏宣告總輸出窗口開啟。
 - **結尾**：Boss 倒下後不接勝利號角，只回到主城主題的魯特琴單音撥弦與一聲石磬——影子照常移動，時間沒有為任何人停下。
 - **AI / 編曲參考 Prompt**：`Epic boss battle against a colossal clockwork stone guardian, driving string ostinato, war drums locked to gear mechanisms, brass stabbing a three-note motif as warning before the safe shadow zone rotates, searing high string harmonics for blinding sunlight that vanish inside shadow, sudden silence before heavy attacks, no choir, no magic sparkle, 126 BPM, G minor`
+
+
+## 5. 實作檔案（Implementation）
+
+依上述規格完成的原創實作（CC BY-SA 4.0），影線動機定為 D4→G4→D5（四度＋五度）：
+
+| 曲目 | MIDI | OGG 試聽 | 規格 |
+| :--- | :--- | :--- | :--- |
+| 《長影帶的早市》主城主題 | [`audio/01-shadeclock-town.mid`](./audio/01-shadeclock-town.mid) | [`audio/01-shadeclock-town.ogg`](./audio/01-shadeclock-town.ogg) | 100 BPM · 4/4 · D 大調 · 16 小節循環 |
+| 《影線以西》野外氛圍 | [`audio/02-sun-plain-field.mid`](./audio/02-sun-plain-field.mid) | [`audio/02-sun-plain-field.ogg`](./audio/02-sun-plain-field.ogg) | 84 BPM · 3/4 · A 大調 · 16 小節循環 |
+| 《石門校準》迷宮氛圍 | [`audio/03-calibration-gate.mid`](./audio/03-calibration-gate.mid) | [`audio/03-calibration-gate.ogg`](./audio/03-calibration-gate.ogg) | 60 BPM · 4/4 · G 小調 · 16 小節，第三音只在石門開啟時響起 |
+| 《守晷者》Boss 戰 | [`audio/04-gnomon-warden.mid`](./audio/04-gnomon-warden.mid) | [`audio/04-gnomon-warden.ogg`](./audio/04-gnomon-warden.ogg) | 126→138→144 BPM 三階段，Phase 3 動機倒置，結尾回到魯特琴＋石磬 |
+
+> 說明：本版為單一循環實作，主城/野外的四時段動態分層（晨影/正午/昏影/夜幕）為後續擴充；音色為合成實現，旋律、和聲與動機依規格。

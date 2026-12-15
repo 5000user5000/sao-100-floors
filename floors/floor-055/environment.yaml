@@ -1,0 +1,114 @@
+# 第 55 層全感官環境規格（Floor 55 Sensory Environment Spec）
+# 原作錨點：主城丘陵草原、迷宮區乾旱峽谷、西部雪原與西山水晶柱；參數數值為本計畫原創規格
+floor: 55
+zone_id: "floor-055-granzam"
+zone_name: "格朗札姆主城與三氣候野外（草原／峽谷／雪原）"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依原作地貌與 Act VI 規範建立環境參數，待人類審閱"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 94.5
+  air_density_kg_m3: 1.12
+
+climate:
+  base_temp_c:
+    day: 16.0
+    night: 6.0
+  humidity_percent: 42
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [3.0, 9.0]
+    gust_character: "西門風口常有雪原冷風灌入主街，穿過城牆縫隙時帶金屬哨音；峽谷區揚塵風向多變，雪原區陣風會抹去腳印並推動暴風雪"
+  weather_cycle:
+    - state: "clear_cold_wind"
+      probability: 0.45
+    - state: "overcast"
+      probability: 0.25
+    - state: "canyon_dust"
+      probability: 0.15
+    - state: "west_snow"
+      probability: 0.15
+
+lighting:
+  sky_dome_ceiling_height_m: 360
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2800
+  night_ambient_source: "人工星幕冷白微光、KoB 總部塔樓燈火與主街鍛鐵路燈暖光；西山水晶柱在月光下呈灰紫色反光"
+  steel_castle_visibility: "約 50%（Act VI）。格朗札姆鋼鐵高塔、西牆鋼鐵護欄、峽谷鋼鐵支撐柱與上層底盤陰影清晰可見；西山山頂接近上層底部，水晶柱幾乎觸及天穹"
+
+zones:
+  - zone_id: "floor-055-granzam-town"
+    name_zh: "格朗札姆主城"
+    canon_status: "原作地點；分區原創"
+    temp_c_range: [10.0, 20.0]
+    note: "丘陵草原上的鋼鐵要塞都市，KoB 總部所在地；冷風、鐵鏽與鍛爐焦味"
+  - zone_id: "floor-055-canyon-labyrinth"
+    name_zh: "乾旱峽谷與迷宮區"
+    canon_status: "原作地貌；內部結構原創"
+    temp_c_range: [18.0, 32.0]
+    note: "無植被荒野與多重峽谷，揚塵降低索敵；迷宮機關只用配重、風道與熱脹冷縮"
+  - zone_id: "floor-055-west-mountain"
+    name_zh: "西部雪原與西山"
+    canon_status: "原作地點"
+    temp_c_range: [-8.0, 4.0]
+    note: "初夏仍雪冰覆蓋；西山略低於 100 m，峰頂水晶柱與直徑約 10 m 白龍巢穴深洞"
+  - zone_id: "floor-055-north-hamlet"
+    name_zh: "北方無名小村"
+    canon_status: "原作地點（無名）；村名與居民原創"
+    temp_c_range: [2.0, 12.0]
+    note: "白龍任務接取點，防寒補給與嚮導"
+
+sensory_details:
+  olfactory_scents:
+    - source: "格朗札姆要塞大道"
+      intensity: 0.65
+      note: "鐵鏽、皮革、馬廄草料與遠處鍛爐焦味，西門冷風會把雪原的清冽一起帶進來"
+    - source: "乾旱峽谷"
+      intensity: 0.5
+      note: "曬熱岩石、塵土與淡淡金屬味，揚塵時鼻腔先於眼睛知道風向變了"
+    - source: "西山水晶柱區"
+      intensity: 0.35
+      note: "雪、冰與礦物的冷冽氣味，接近巢穴時多一絲野獸巢穴的悶味"
+    - source: "北麓小村食堂"
+      intensity: 0.55
+      note: "熱湯、黑麥麵包與木柴煙味，是雪原歸來者最先聞到的安全感"
+  tactile_surfaces:
+    - material: "鋼邊石板（主城）"
+      friction: 0.72
+      temperature_feel: "清晨冰涼，正午微溫；排水溝蓋夜裡結薄冰，摩擦驟降"
+      footstep_feedback: "清脆堅硬，鋼邊處有細微金屬聲，公告板前石板被磨得最亮"
+    - material: "峽谷紅褐岩壁與砂地"
+      friction: 0.58
+      temperature_feel: "向陽面燙手，陰影面驟涼；砂地陷腳約一公分"
+      footstep_feedback: "碎石滑動聲掩蓋不了行蹤，揚塵時腳印很快被抹平"
+    - material: "西山厚雪與冰面"
+      friction: 0.38
+      temperature_feel: "雪面鬆軟冰涼，冰面滑溜；水晶柱表面光滑寒冷"
+      footstep_feedback: "踩雪的咯吱聲與冰面細裂聲是雪原索敵的一部分"
+    - material: "丘陵草原土層"
+      friction: 0.64
+      temperature_feel: "表層被風吹乾，下層保留涼意"
+      footstep_feedback: "草莖折斷的沙沙聲，風大時與小型怪物接近聲難以分辨"
+  soundscape_layers:
+    ambient_bed: "高空冷風為底，主城有旗幟拍打與鍛爐節奏，峽谷有風穿岩縫的低鳴，雪原只剩風雪與偶爾的冰裂聲"
+    midground_events:
+      - "KoB 總部換哨的鐘聲與鎧甲碰撞聲（原創聲景，非原作描寫）"
+      - "鍛爐巷打鐵聲在冷風中傳得格外遠"
+      - "峽谷揚塵前岩壁碎石滾落的預警聲"
+      - "西山遠處白龍的嘯聲（夜間較頻繁，呼應夜行性）"
+    spatial_acoustics: "主城街道有石牆與鋼鐵回音；峽谷聲音被岩壁多次反射，方向易誤判；雪原聲音衰減快，距離感被風雪壓縮"
+
+gameplay_modifiers:
+  cold_pressure:
+    note: "西部雪原／西山原創玩法參數：無防寒裝備時累積寒壓，先降低手指靈活與劍技判定，再扣體力；回村、熱湯或防寒斗篷可消退。不直接致死，逼玩家做補給決策"
+    max_stacks: 5
+  canyon_dust:
+    detection_range_modifier: -0.25
+    note: "峽谷揚塵時段索敵距離下降，測繪標記與聲音情報價值上升"
+  heat_pressure:
+    note: "峽谷向陽地與 Boss 房熱風區累積熱壓，上限 5 層，退入陰影或冷卻區消退"
+    max_stacks: 5
+  anti_crystal_nest:
+    note: "白龍巢穴事件依原作呈現：轉移水晶無法直接脫困，需以任務給定的替代方式離巢；不擴大為全層禁用"

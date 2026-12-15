@@ -1,0 +1,193 @@
+# 第 11 層全感官環境規格（Floor 11 Sensory Environment Spec）
+# 錨點：原著錨點只有主城塔夫特（Taft）、直徑 9.0 km、Act II 開幕；參數數值為【本計畫原創】規格
+floor: 11
+zone_id: "floor-011-taft"
+zone_name: "塔夫特主城與鋼鐵橋谷（三段吊橋／檢修棧道／橋塔迷宮）"
+human_curator: "@james941022"
+ai_assisted: true
+ai_role: "AI 依 Act II 規範與認領承諾（issue #132）建立環境參數，待人類審閱，送交社群審核（🔵社群校對期）"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.225
+
+climate:
+  base_temp_c:
+    day: 22.0
+    night: 14.0
+  humidity_percent: 52
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [2.0, 7.0]
+    gust_character: "西風沿峽谷長軸灌入，穿過鋼索時形成低鳴並使橋面微顫；風只作背景氛圍與聽覺情報，不做主機制——本層主機制為載重"
+  weather_cycle:
+    - state: "clear_canyon_light"
+      probability: 0.50
+    - state: "overcast_steel_grey"
+      probability: 0.28
+    - state: "light_rain"
+      probability: 0.17
+    - state: "canyon_updraft_fog"
+      probability: 0.05
+
+lighting:
+  sky_dome_ceiling_height_m: 390
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 3000
+  night_ambient_source: "人工星幕微光、塔夫特街燈與懸橋亭燈火；橋谷夜間只有橋欄導引燈與老錨小屋的更燈"
+  steel_castle_visibility: "約 20%（Act II 起始）。橋索、橋塔、鉚釘與橋面鋼構為鋼鐵錨點；塔夫特城內仍以石砌台地與木構建築為主"
+
+zones:
+  - zone_id: "floor-011-taft-town"
+    name_zh: "塔夫特主城（橋頭台地）"
+    canon_status: "城名為原著錨點；分區【本計畫原創】"
+    temp_c_range: [15.0, 25.0]
+    safe_zone: true
+    note: "塔夫特全境為安全圈：轉移門廣場、秤重所、橋稅所、鉚工坊、挑夫行會、旅店懸橋亭、道具屋、橋頭測繪台"
+  - zone_id: "floor-011-bridge-near"
+    name_zh: "鋼鐵橋谷・近橋段"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [14.0, 24.0]
+    safe_zone: false
+    load_limit_kg: 4000
+    note: "第一段吊橋，載重教學段；兩側岩壁有採集點，峽谷岩猿 Lv.21 出沒"
+  - zone_id: "floor-011-bridge-mid"
+    name_zh: "鋼鐵橋谷・中索段"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [13.0, 23.0]
+    safe_zone: false
+    load_limit_kg: 2500
+    note: "峽谷最深處上方，橋面晃動最明顯；索道蝠 Lv.22 以橋索震動索敵"
+  - zone_id: "floor-011-bridge-far"
+    name_zh: "鋼鐵橋谷・遠塔段"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [13.0, 23.0]
+    safe_zone: false
+    load_limit_kg: 1800
+    note: "連接橋塔的最脆弱一段，攻略隊必須分批；橋頭小屋為夜橋守更夫老錨據點"
+  - zone_id: "floor-011-maintenance-walkway"
+    name_zh: "檢修棧道與峽谷底採集區"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [12.0, 22.0]
+    safe_zone: false
+    load_limit_kg: 300
+    note: "棧道單人通行、承重 300kg；谷底少量峽谷精鋼原礦（Act II 材質），峽谷岩猿棲地"
+  - zone_id: "floor-011-bridge-tower-labyrinth"
+    name_zh: "橋塔迷宮（鉚釘柱層／配重井層）"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [13.0, 21.0]
+    safe_zone: false
+    note: "垂直結構：鉚釘柱升降梯需分散站位平衡；配重井絞盤與 Boss 砸配重機制同源；鉚釘甲蟲 Lv.22、橋塔守衛構裝 Lv.23 菁英、配重井傀儡 Lv.24"
+  - zone_id: "floor-011-boss-platform"
+    name_zh: "塔頂懸吊平台（Boss 房）"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [13.0, 23.0]
+    safe_zone: false
+    diameter_m: 44
+    clearance_m: 18
+    note: "露天懸吊平台，直徑 44m、淨空 ≥18m；守層 Boss 鐵索巨猿・磐負，傾角與配重下沉機制在此生效"
+
+sensory_details:
+  olfactory_scents:
+    - source: "塔夫特轉移門廣場（清晨）"
+      intensity: 0.45
+      note: "台地石面曬暖的氣味混著懸橋亭的早餐煙火與遠處鉚工坊的煤煙"
+    - source: "鉚工坊"
+      intensity: 0.75
+      note: "高碳鋼爐火、熱鐵與鉚釘冷卻水的味道，越靠近爐口越濃"
+    - source: "鋼鐵橋谷橋面"
+      intensity: 0.35
+      note: "鋼索防鏽油、冷風與谷底濕岩的氣味；雨後鏽味加重"
+    - source: "橋塔迷宮・配重井層"
+      intensity: 0.55
+      note: "機油、鐵鏽與井底積水的悶味，絞盤轉動時揚起金屬粉塵"
+  tactile_surfaces:
+    - material: "塔夫特台地石板"
+      friction: 0.72
+      temperature_feel: "正午微溫，入夜涼意沿石縫升起"
+      footstep_feedback: "靴底敲擊沉實，廣場承重刻度線處有細微凹槽可感"
+    - material: "吊橋鋼製橋面板"
+      friction: 0.58
+      temperature_feel: "日曬後發燙邊緣、陰影處冰涼；雨天摩擦下降須放慢"
+      footstep_feedback: "每一步都傳回空洞的鋼鳴與微顫，腳步聲即載重情報"
+    - material: "檢修棧道木板與鋼格柵"
+      friction: 0.46
+      temperature_feel: "木板潮涼、鋼格柵冰冷，縫隙透上谷底冷風"
+      footstep_feedback: "木板吱呀與格柵輕響交替，超重時鉚釘呻吟作聽覺警告"
+    - material: "峽谷底碎石與濕岩"
+      friction: 0.38
+      temperature_feel: "終日陰涼，濕岩表面滑膩"
+      footstep_feedback: "碎石滾動聲在谷底回響，驚動岩猿的風險以聲音傳遞"
+    - material: "塔頂懸吊平台鋼板"
+      friction: 0.62
+      temperature_feel: "風口處冰涼，中央日曬微溫"
+      footstep_feedback: "平台隨站位分布輕微傾斜，腳底傾角變化即站位情報"
+  taste_profiles:
+    - source: "旅店懸橋亭挑夫定食"
+      intensity: 0.55
+      note: "高熱量鹽味燉菜與粗麥餅，為挑夫與攻略隊設計的味覺地標【原創】"
+    - source: "秤重所旁的鹽茶攤"
+      intensity: 0.4
+      note: "微鹹的熱茶，過秤排隊時的人情味；傳聞交換點【原創】"
+  soundscape_layers:
+    ambient_bed: "鋼索低鳴為全層底噪，隨風速與橋面載重變化音高；主城疊加市集人聲、秤錘輕響與鉚工坊錘聲，橋谷深處只剩索鳴與谷底水聲"
+    midground_events:
+      - "秤重所銅秤平衡時的清脆定音——秤平了，橋才讓你過（原創聲景）"
+      - "鉚工坊打鉚聲沿台地傳播，與橋塔方向的絞盤聲呼應"
+      - "挑夫行會的號子與貨擔木架吱呀聲"
+      - "索道蝠振翅與橋索受擾的嗡鳴——與傾斜警告索鳴刻意區分音色，避免情報混淆"
+    spatial_acoustics: "峽谷形成長軸回音，橋面腳步聲沿鋼構傳導比空氣更快；橋塔內部聲音被鋼壁多次反射，絞盤與配重聲是方位錨"
+    sound_attenuation_db_per_10m: 2.8
+
+mist_system:
+  visibility_m:
+    clear_canyon_light: 400
+    overcast_steel_grey: 250
+    light_rain: 120
+    canyon_updraft_fog: 45
+  note: "能見度依 weather_cycle 狀態切換；上升霧只影響視野不改變載重判定【原創參數】"
+
+gameplay_modifiers:
+  bridge_load_limit:
+    trigger: "任一橋段（近 4000kg／中 2500kg／遠 1800kg）同側站位總重（含玩家＋裝備＋背包貨物）超過該段上限 60%"
+    effect: "傾斜警告第一檔：橋面傾角 3°，刻度線亮起（視覺）＋鋼索低鳴升高（聽覺）雙提示"
+    duration_s: 0
+    note: "duration_s 0 表示持續至觸發條件解除；總重降回 60% 以下即回復"
+  bridge_tilt_escalation:
+    trigger: "同側總重超過上限 80%，繼而超過 100%（傾角達 9°）"
+    effect: "80% 傾角 6°、移動速度下降、貨物滑移；100% 傾角 9° 觸發滑落判定，站位最外側者被甩向低側護欄，挑夫鉤／繩索固定或分散站位可解除"
+    duration_s: 5
+    note: "總重回落後傾角於 5 秒內逐檔回復；任何滑落判定前必經 3°→6° 雙提示階段，無無預警滑落"
+  cargo_weight_in_backpack:
+    trigger: "玩家背包內持有貨物踏上橋段或棧道"
+    effect: "貨物重量全額計入個人負重與橋段總重；秤重所過秤讀數即判定依據"
+    duration_s: 0
+    note: "常駐規則，duration_s 0 表示不計時；卸貨於橋頭暫存可降低總重"
+  maintenance_walkway_single:
+    trigger: "檢修棧道同時站位 ≥2 人或總重超過 300kg"
+    effect: "棧道劇烈搖晃、鉚釘呻吟（聽覺提示），超重者被系統緩推回入口，不直接墜落"
+    duration_s: 3
+    note: "搖晃 3 秒後回復；棧道設計為單人魚貫通行"
+  boss_platform_tilt:
+    trigger: "Boss 攀索改傾角或砸配重使平台段落下沉（見 boss.md 三階段）"
+    effect: "平台傾角改變，分散站位可穩橋並開啟集火 Switch 窗口；斷索前搖 1.2 秒視覺＋聽覺雙提示"
+    duration_s: 8
+    note: "主線分支場地修正：flag_f011_main_porters_charter 首輪傾斜上限降一檔；flag_f011_main_forced_toll 開場傾角 +3°；flag_f011_main_tax_compromise 常態＋首輪傾角預報"
+
+sensory_hooks:
+  - hook_id: "hook_f011_scale_chime"
+    field: "sensory_details.soundscape_layers.midground_events"
+    note: "秤重所銅秤定音，可被主線秤重教學與支線《秤上的手》引用：秤音不對，即是秤被人動過的聽覺線索"
+  - hook_id: "hook_f011_cable_hum_pitch"
+    field: "sensory_details.soundscape_layers.ambient_bed"
+    note: "鋼索低鳴音高隨載重與索傷變化，可被支線《鋼索的聲音》與載重警告引用"
+  - hook_id: "hook_f011_bridge_deck_tremor"
+    field: "sensory_details.tactile_surfaces"
+    note: "橋面板腳步鋼鳴與微顫，可被主線過橋與支線《過橋的貨》引用作載重情報"
+  - hook_id: "hook_f011_counterweight_well_smell"
+    field: "sensory_details.olfactory_scents"
+    note: "配重井機油與鐵鏽味，可被迷宮探索與 Boss 前置劇情引用"
+  - hook_id: "hook_f011_night_guide_lamps"
+    field: "lighting.night_ambient_source"
+    note: "橋欄導引燈與老錨更燈，可被支線《夜橋通行證》引用作夜間通行視覺錨"

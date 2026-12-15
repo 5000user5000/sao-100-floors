@@ -1,0 +1,175 @@
+# 第 90 層「蒼穹迴廊」引擎可載入總規格（Floor 90 Engine Design Spec v3.0）
+# 出處分層：原作正典於第 75 層結束，76–100 層原作未描寫；本檔全部座標、數值、幀數據、經濟、狀態機與 NPC 行為樹均為【本計畫原創】，對齊 CORE_MECHANICS_SPEC.md、progression-curve.yaml 與 v3.0 空間與美術定案。
+floor: 90
+spec_id: "design-spec-floor-090"
+version: "3.0"
+human_curator: "@tommykm"
+ai_assisted: true
+ai_role: "依層主 @tommykm 封板之 v3.0 空間與美術規格同步更新壓頂冷白鋼巨鐘、重慶 8D 活城、250° 城外物資站、白鋼巡禮者幀數據、48人極難／0.01%單人奇蹟規則與 4 步實機主線"
+canon_status: "original_hero_floor"
+frame_rate_basis: 60
+units: { length: "m", time: "s", frame: "1/60s", currency: "Col", pressure: "kPa", frequency: "Hz" }
+
+timeline_integrity:
+  arrival_model: "option_a_vanguard_established"
+  system_native: ["守燈廊重慶 8D 無高樓山城建築群", "系統原住民 NPC（海倫、塞巴斯）", "頭頂遮天不規則冷白鋼壓頂巨鐘與低垂巨擺", "北面《無銘試劍原》上古試劍遺跡與西側《覆霜斷拱荒原》"]
+  pioneer_installed: ["轉移門啟動", "TOMMYKM 定居守燈與出征立約青銅牌傳統", "250° 城外懸崖《蒼穹外懸物資匯集站》與亮燈石拱高架運輸道", "星火大酒館營業、雲帆東谷單線礦車吊籃與 3 處城外孤寂微地標"]
+  death_rules:
+    lore_canon: "100% 永久死亡（無復活魔法、無常規人類復活道具）"
+    playable_3d_modes:
+      explorer_default: "多邊形碎裂消散後於守燈廊轉移門復活，扣除 10% 隨身 Col 或 15% 武器耐久"
+      aincrad_ironman_optional: "一命永久封存存檔，並於黑鐵宮生命之碑與第 90 層結霜鐵欄青銅名牌牆永久刻名"
+
+progression:
+  strata_act: 9
+  act_name: "蒼穹古紀與極限試煉（Celestial Trials）"
+  act_class: "Hero"
+  diameter_km: 1.55
+  steel_visibility_percent: 90
+  recommended_level: [111, 116]
+  raid_size_standard: 48
+  raid_size_hardcore_min: 8
+  solo_clear_theoretical_chance_pct: 0.01
+  boss_hp_bars: 10
+  formulas:
+    exp_to_next: "round(120 * Lv^1.85)"
+    hp_max: "round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)"
+    attributes: ["STR", "AGI"]
+    points_per_level: 3
+  level_table:
+    - { level: 111, hp_max: 23001, exp_to_next: 729506 }
+    - { level: 112, hp_max: 23243, exp_to_next: 741711 }
+    - { level: 113, hp_max: 23485, exp_to_next: 754009 }
+    - { level: 114, hp_max: 23728, exp_to_next: 766400 }
+    - { level: 115, hp_max: 23971, exp_to_next: 778883 }
+    - { level: 116, hp_max: 24215, exp_to_next: 791459 }
+  exp_decay:
+    below_player_by_8: 0.10
+    below_player_by_12: 0.0
+    last_attack_bonus_exp_mult: 1.15
+  metal_tier: "蒼穹隕鐵 / 鍛金白鋼（Celestial Meteoric Steel）"
+  key_materials: ["天穹隕鐵錠", "星海共振晶體", "純白神殿大理石核"]
+  inn_night_col: [10800, 12500]
+
+resonance_gates_spec:
+  gate_count: 4
+  impulse_window_s: 6.0
+  hard_headcount_lock: false         # 絕不強制人數鎖，避免單／小隊軟鎖
+  native_borrowed_weapons: true      # 門旁遺跡原生插有臨時無銘古劍／古錘可供缺武器類型的隊伍借用
+  pass_paths:
+    squad_switch: "8–48 人輪流打出 Switch 劍技於 3–4 秒內震開"
+    solo_mastery: "對守門試劍偶打出完美彈反推滿大半衝量，接續高階連技或借起古劍補擊於 6 秒內震開"
+
+boss_spec:
+  boss_id: "boss-floor-090-hundred-blade-pilgrim"
+  name_zh: "萬劍之樞・白鋼巡禮者"
+  name_en: "The Hundred-Blade Pilgrim"
+  height_m: 5.8
+  hp_bars: 10
+  total_hp_48_raid: 21500000
+  arena_diameter_m: 96.0
+  arena_type: "unroofed_starlight_cairn"
+  anti_crystal_zone: true
+  sealed_on_entry: true
+  durability_drain_mult: 2.8         # 連續硬格重擊極耗武器／盾牌耐久，逼出滿修、備武與 T·KM 校準
+  adaptive_switch_punish: true       # Phase 2–3 具備學習型仇恨判讀，會預判慣性 Switch 突刺補位隊友
+  phases:
+    - phase: 1
+      hp_range_percent: [100, 60]
+      bars: [10, 7]
+      weapons_drawn: "單手白鋼直劍 ＋ 鍛金重盾（One-Handed Sword & Heavy Shield）"
+      signature_moves:
+        - { id: "vanguard_cross_slash", name: "正統十字重斬", telegraph_s: 1.40, telegraph_frames: 84, damage_hp_pct: [24, 32], type: "slash", counter: "雙盾錯步格擋或精準彈反，切入持盾側死角 Switch" }
+        - { id: "aegis_bash_wave",      name: "白鋼重盾壓陣", telegraph_s: 1.50, telegraph_frames: 90, damage_hp_pct: [30, 38], type: "blunt_knockback", counter: "盾面蓄力微沉 1.5s，前排側滑避開衝擊，防盾牌耐久暴跌" }
+        - { id: "cairn_pierce",         name: "試劍突刺連段", telegraph_s: 1.25, telegraph_frames: 75, damage_hp_pct: [28, 36], type: "pierce", counter: "完美彈反可觸發 1.25s 失衡破綻供劍士隊輪番輸出" }
+    - phase: 2
+      hp_range_percent: [60, 30]
+      bars: [6, 4]
+      weapons_drawn: "棄盾拔出雙劍／長細劍（Dual Blades & Rapier — 高速預判反制 Switch）"
+      signature_moves:
+        - { id: "switch_feint_lunge",  name: "逆拍斷換刺（反制 Switch）", telegraph_s: 0.95, telegraph_frames: 57, damage_hp_pct: [36, 46], type: "pierce", counter: "聽見細劍拖地清鳴即延後 0.3s 切入或由副坦假動作誘刺，切忌機械化背公式換手" }
+        - { id: "twin_frost_flurry",   name: "霜刃六連閃",                 telegraph_s: 1.35, telegraph_frames: 81, damage_hp_pct: [16, 22], hits: 6, type: "slash", counter: "兩名主坦於第 3 段強制換手分攤耐久消耗，第 6 段收招露 1.35s 破綻" }
+        - { id: "blade_ring_sweep",    name: "劍塚雙旋斬",                 telegraph_s: 1.50, telegraph_frames: 90, damage_hp_pct: [42, 52], type: "slash", counter: "半徑 20m 雙弧橫掃，外圈後撤或內圈低身翻滾躲避" }
+    - phase: 3
+      hp_range_percent: [30, 0]
+      bars: [3, 1]
+      weapons_drawn: "場地中央刻滿 89 層徽紋之巨型白鋼大劍（Monumental 89-Floor Greatsword）"
+      signature_moves:
+        - { id: "eighty_nine_cleave",  name: "八十九層銘劍・斷空劈", telegraph_s: 1.80, telegraph_frames: 108, damage_hp_pct: [58, 74], type: "slash_impact", counter: "大劍舉過星海 1.8s 伴隨空氣尖嘯；絕不可單盾硬接（必碎盾），須雙排重盾交錯格擋或全隊側切，落地產生 1.65s 拔劍過衝大破綻" }
+        - { id: "pilgrim_final_chain", name: "百層巡禮・三段壓境",   telegraph_s: 1.50, telegraph_frames: 90, damage_hp_pct: [34, 44], hits: 3, type: "slash", counter: "每段均重創耐久，須四組小隊錯峰 Switch 並由後排即時遞交高壓恢復藥劑；第三段後露 1.70s 終極爆發與 LA 窗口" }
+  drops:
+    common:
+      - { item: "天穹隕鐵錠", quantity: [5, 9], chance: 1.0 }
+      - { item: "星海共振晶體", quantity: [3, 6], chance: 0.85 }
+      - { item: "巡禮者白鋼劍胚（Act IX 高階鍛材）", quantity: [1, 2], chance: 0.45 }
+    last_attack_bonus:
+      item_id: "item-f090-la-pilgrim-mantle"
+      name_zh: "無銘巡禮者披風"
+      name_en: "Mantle of the Nameless Pilgrim"
+      tier_leap_check: 0
+      effects: ["肩甲刻有 89 層微縮劍紋，完整抵抗高空低壓寒害", "劍技收招後搖硬直微幅縮減 5%", "結霜與斜坡地形防滑摩擦係數 +0.18"]
+
+economy:
+  faucets_col:
+    quest_main: 26000
+    quest_side_range: [15000, 22000]
+    field_farming_per_hour: [18000, 29000]
+    boss_clear_share_per_player: 18000
+  sinks_col:
+    inn_night_standard: 10800
+    inn_night_hearth_suite: 12500
+    full_repair_48_raid: 216000
+    top_recovery_crystal: 24000
+    high_pressure_stew_meal: 2200
+    fog_of_war_map_scroll: 4800
+  flag_modifiers:
+    flag_f090_pressure_hearth_lit: { supply_discount_pct: 12, fatigue_clear_rate_mult: 1.5 }
+    flag_f090_lantern_rim_preserved: { inn_fatigue_recovery_mult: 1.15, shield_durability_loss_mult: 0.75 }
+    flag_f090_lantern_rim_cannibalized: { boss_p1_damage_taken_mult: 0.92, shield_durability_loss_mult: 0.80 }
+
+quests:
+  - quest_id: "quest-f090-ten-floors-left"
+    type: "main_playable_4step"
+    state_machine: [unavailable, step1_investigate, step2_repair_and_pledge, step3_sandtable_branch, step4_pilgrim_clear, completed]
+    exclusive_branch_flags:
+      - "flag_f090_lantern_rim_preserved"
+      - "flag_f090_lantern_rim_cannibalized"
+    milestone_flags:
+      - "flag_f090_vanguard_clues_found"
+      - "flag_f090_player_nameplate_hung"
+      - "flag_f090_vanguard_accord_signed"
+    rewards_col: 26000
+  - quest_id: "quest-f090-nameplates-in-the-wind"
+    type: "side_cross_floor"
+    cross_floor_thread: "長線三：前線攻略組的未完名冊"
+    soft_input_flags: ["flag_f080_unwritten_roster_engraved"]
+    exclusive_branch_flags:
+      - "flag_f090_roster_promise_engraved"
+      - "flag_f090_roster_promise_blank"
+    completion_flag: "flag_f090_nameplate_hung"
+    rewards_col: 18000
+  - quest_id: "quest-f090-caravan-last-hearth"
+    type: "side_life_skill"
+    cross_floor_thread: "長線二：雲帆商隊經濟史"
+    completion_flag: "flag_f090_pressure_hearth_lit"
+    rewards_col: 20000
+  - quest_id: "quest-f090-zero-degree-resonance"
+    type: "hidden_puzzle"
+    cross_floor_thread: "長線一：無名鍛造大師的五把試作劍（指向 F094 歸零）"
+    completion_flag: "flag_f090_tuning_clue_found"
+    rewards_col: 15000
+
+npcs:
+  five_class_mapping:
+    quest_resident_keeper: "npc-tommykm-keeper (TOMMYKM / KM，is_ai_npc: false，層主常駐角色)"
+    merchant_blacksmith: "npc-helene-bellsmith (海倫，is_ai_npc: true，系統原住民)"
+    informant: "npc-chloe-chartmaker (克洛伊，is_ai_npc: false)"
+    town_guard: "npc-sebas-warden (塞巴斯，is_ai_npc: true，系統原住民)"
+    ai_raid_partner: "npc-noah-halberdier (諾亞，is_ai_npc: false)"
+  ai_partner_behavior_tree:
+    partner_id: "char-f090-noah-halberdier"
+    weapon_type: "two_handed_halberd"
+    aggro_switch_threshold_hp_pct: 40
+    anti_switch_feint_delay_s: 0.30
+    durability_swap_threshold_pct: 20
+    crystal_throw_rule: "僅於反轉移禁區外常規投擲回復結晶；星海劍塚 Boss 房內僅禁用轉移結晶，因最上級回復結晶冷卻極長且語音易引發空間殘響干擾指揮，改為優先遞交高壓恢復藥劑與強制嘲諷幫補位隊友撤離"

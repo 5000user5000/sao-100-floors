@@ -1,0 +1,75 @@
+# Floor 047 引擎可載設計規格（深化 Tier 2，本計畫原創；正典錨點見 README 考據表）
+floor: 47
+name_zh: "回憶之丘與繁花之城"
+name_en: "Hill of Memories & Floria, the Flower City"
+act: 5
+tier_class: "Hero"
+diameter_km: 5.4
+steel_visibility_percent: 35
+recommended_level: [62, 66]
+level_center: 64
+exp_to_next: {62: 248374, 63: 255836, 64: 263399, 65: 271063, 66: 278829}
+hp_max: {62: 11790, 63: 12005, 64: 12221, 65: 12437, 66: 12654}
+economy:
+  inn_night_col: [900, 2200]
+  inn_median_col: 1550
+  per_floor_income_baseline_col: 77500
+  base_col_per_mob: 146
+  faucet_sink_ratio: [1.05, 1.15]
+  price_caliber: "inn=repo progression Act V band; mob drops=30*1.035^(floor-1); do not mix"
+boss:
+  boss_id: "boss-floor-047"
+  name_en: "Leia the Legion Butterfly"
+  canon_tier: "game_noncanon_integral_factor"
+  hp_bars: 7
+  raid_size: [36, 48]
+  arena_diameter_m: 52
+  arena_height_m: 22
+  phases: [{phase: 1, hp_pct: [100, 60]}, {phase: 2, hp_pct: [60, 25]}, {phase: 3, hp_pct: [25, 0]}]
+  damage_pct_hp:
+    wing_blade_low_sweep: {tank: 0.08, non_tank: 0.22, telegraph_s: 1.2}
+    scale_powder_fan_raidwide: {all: 0.30, telegraph_s: 2.5}
+    shadow_glide_tankbuster_unmitigated: {tank: 0.80, non_tank: ">=1.0", telegraph_s: 1.5}
+  enrage: {type: soft, per_hp_bar: "+10-15% dmg/atk_speed", canon_tier: original}
+sword_skill_la:
+  skill_id: "skill-f047-petal-heart-thrust"
+  weapon_type: "rapier"
+  required_proficiency: 650
+  pre_motion_ms: 420
+  post_motion_delay_ms: 900
+  post_motion_delay_ms_weakpoint_hit: 450
+  hits: [{at_ms: 420, damage_mult: 2.4, damage_type: "Thrust", hitstop_ms: 55}]
+npcs:
+  - {character_id: "npc-f047-mira-fenn", category: "quest_resident"}
+  - {character_id: "npc-f047-seren-voss", category: "ai_companion_escort"}
+  - {character_id: "npc-f047-otto-glynn", category: "information_broker"}
+  - {character_id: "npc-f047-iris-kahn", category: "town_guard"}
+npc_routine_evaluation: "package_stack"
+knowledge_boundary_levels: ["knows_well", "heard_of", "unaware"]
+quest_state_machines:
+  quest-f047-three-days: [available, escorting, hill_reached, returning, completed, expired]
+  quest-f047-flowerbeds-keep-secrets: [available, investigating, choice_privacy, choice_security, completed]
+  quest-f047-garden-tarantula: [available, tracking, boss_engaged, ecology_choice, completed]
+  quest-f047-shadow-of-the-legion: [available, intel_gathering, labyrinth, boss_ready, completed]
+zone_tags:
+  floria_town: "safe_zone"
+  hill_of_memories: "field"
+  giant_flower_forest: "field"
+  labyrinth: "labyrinth"
+cross_floor:
+  below: "Floor 46 unbuilt at writing; south supply line connects by INDEX theme"
+  above: "Floor 48 Lindarth craftsmen process flower materials; Floor 50 Algade market"
+  threads: ["cloud-sail-caravan flower supply (existing node, not altered)"]
+tech:
+  renderer: "Three.js WebGPURenderer + TSL, WebGL2 fallback, await renderer.init()"
+  physics: "Rapier3D WASM, Kinematic Character Controller capsule, swept-capsule sword hit"
+  streaming: "single-shell engine, per-floor load, dispose on transfer, world.free()"
+  targets: {fps: 60, draw_calls_max: 120}
+  art_scale: {unit_m: 1, corridor_width_min_m: 3.6, door_m: [2.3, 1.3], character_heads: [7.2, 7.5]}
+  pbr: {workflow: "Metallic-Roughness ORM KTX2/WebP", albedo_forbidden: ["#000000", "#FFFFFF"]}
+  lighting_kelvin: {noon_key: 5600, window_fill: 2700, torch_fill: 1800}
+  asset_budget: {concept_image_max_kb: 500, boss_glb_mb: [2, 5]}
+six_dimension_self_eval: {strata_fit: 19, sensory_physics: 19, narrative_tension: 19, interactivity: 14, cross_floor: 14, density: 10, total: 95}
+ai_assisted: true
+ai_role: "深化規格整理與數值對照"
+human_curator: "@roblox01011"

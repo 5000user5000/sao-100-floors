@@ -1,0 +1,134 @@
+# 第 76 層全感官環境規格（Floor 76 Sensory Environment Spec）
+# 弧流基準（全層統一）：90 分鐘週期——靜弧 30 分／漲弧 20 分／滿弧 15 分／退弧 25 分
+# 弧流是本層的路與時鐘：光帶位置決定安全路線、積電壓力、怪物活動與迷宮導光機關狀態
+# 無魔法：弧流是爐心市工廠動力系統失控後的週期性放電——導光鰭片陣列的折射光束被高空電離氣流束縛成光帶，屬建築機關與氣象物理
+floor: 76
+zone_id: "floor-076-furnaceheart-city"
+zone_name: "爐心市與鰭片林周邊（弧光之層）"
+human_curator: "@STYATSD"
+ai_assisted: true
+ai_role: "AI 協助建立弧流週期參數與五感規格，待層主人工審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 84.6
+  air_density_kg_m3: 1.01
+
+climate:
+  base_temp_c:
+    day: 11.0
+    night: 1.5
+  humidity_percent: 41
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [5.0, 13.0]
+    gust_character: "雲海邊緣的持續高空風，穿過導光鰭片陣列時被收束成帶電的哨音，音高隨弧流時段升高；滿弧時段陣風可達 16 m/s，輕裝玩家在外緣棧道需扶欄前進，斗篷與旗幟被吹得筆直"
+  weather_cycle:
+    - state: "clear_above_clouds"
+      probability: 0.55
+    - state: "cloud_sea_surge"
+      probability: 0.25
+    - state: "thin_ice_mist"
+      probability: 0.15
+    - state: "arc_storm_edge"
+      probability: 0.05
+
+lighting:
+  sky_dome_ceiling_height_m: 310
+  sunlight_kelvin_noon: 6200
+  sunset_kelvin: 3100
+  night_ambient_source: "人工星幕的冷白微光、爐心市避弧銅柱頂端的油燈暖光，以及退弧後鰭片根部蒼穹風晶的微弱青白餘光"
+  steel_castle_visibility: "約 80%（第八幕基準）。爐心市本就是鋼鐵工廠都市：石砌建築僅剩迎風面薄殼，背風面直接露出鉚接鋼樑、齒輪風道、蒸汽管線與導光鰭片；抬頭可見上一層底盤的巨型桁架與導光陣列，走到外緣護欄能看見環形鋼架帶與下方雲海，護欄鉚釘刻有建造編號"
+  arc_current_cycle_90min:
+    - phase: "still_arc"
+      name_zh: "靜弧"
+      duration_min: 30
+      kelvin_range: [5200, 6000]
+      temp_c_range: [8.0, 13.0]
+      arc_band_position: "outer_rim"
+      note: "光帶退至樓層外緣，電弧稀疏，全層移動與採集最安全的時段；雲海生物退回外緣棲地，爐心市市集在此時段最熱鬧"
+    - phase: "rising_arc"
+      name_zh: "漲弧"
+      duration_min: 20
+      kelvin_range: [6000, 6600]
+      temp_c_range: [10.0, 15.0]
+      arc_band_position: "advancing_to_center"
+      note: "光帶向中央推進，風壓上升，鋼橋與棧道開始積電；弧羽燕群沿光帶邊緣活躍，導光機關逐格充能，弧鐘敲出漲弧音高"
+    - phase: "full_arc"
+      name_zh: "滿弧"
+      duration_min: 15
+      kelvin_range: [6600, 7200]
+      temp_c_range: [12.0, 17.0]
+      arc_band_position: "across_center"
+      note: "光帶橫貫樓層中央，細小電弧沿金屬表面爬行，頭髮與斗篷邊緣會因靜電浮起；迷宮塔導光門在此窗口開啟，裸露金屬持續積電"
+    - phase: "ebbing_arc"
+      name_zh: "退弧"
+      duration_min: 25
+      kelvin_range: [3800, 5200]
+      temp_c_range: [4.0, 10.0]
+      arc_band_position: "retreating_to_rim"
+      note: "光帶緩退、餘電消散，動力核心碎片（蒼穹風晶）在鰭片根部凝結，採集效率最高；溫度驟降，鰭片基座夾層入口在此時段冷卻露出"
+
+sensory_details:
+  olfactory_scents:
+    - source: "弧流光帶邊緣"
+      intensity: 0.65
+      note: "臭氧的清冽氣味混著冷鐵味，漲弧時逐漸變濃，是光帶接近的嗅覺預警；退入銅柱接地影區後氣味明顯變淡"
+    - source: "爐心市避弧主街"
+    - source: "廢棄工廠深處"
+      intensity: 0.45
+      note: "陳年機油、鏽鐵與冷卻蒸汽的味道；守冊機・零號的播報聲以固定間隔傳來，主線記名與擊破後播報內容改變"
+      intensity: 0.55
+      note: "油燈煙、皮革、熱湯與鍛造鋪淬火的水汽味，沿接地銅柱連線聚集；滿弧時段全鎮的人都擠在這條街上，氣味也最濃"
+    - source: "雲緣草甸"
+      intensity: 0.4
+      note: "被高空風壓貼的銀青草葉青澀氣息，帶一點雲海水氣的冷甜；草葉泛起電光時，青澀味裡會混入細微的焦味"
+    - source: "外緣鋼架帶"
+      intensity: 0.5
+      note: "鉚接鋼樑的鐵鏽與潤滑油味，腳下雲海翻湧帶來潮濕冷氣；強風時氣味被吹散，只剩金屬與臭氧"
+  tactile_surfaces:
+    - material: "爐心市石板主街"
+      friction: 0.71
+      temperature_feel: "白天被弧光曬得微溫，入夜迅速轉涼；接地銅柱周邊的石板因洩電而帶著幾乎察覺不到的細微震顫"
+      footstep_feedback: "堅硬清脆，兩側石牆與鋼樑之間有短促回音；滿弧時靴底偶爾傳來靜電的輕微刺麻"
+    - material: "雲緣草甸土層"
+      friction: 0.58
+      temperature_feel: "表層被風吹得乾燥冰涼，下層保留濕氣，踩下去先脆後軟；漲弧時草葉電光掃過腳踝，有細密的麻癢感"
+      footstep_feedback: "貼地草葉在靴底連續折斷的沙沙聲，被高空風聲蓋過大半，掩蓋不了逐弧狼群的接近"
+    - material: "導光鰭片基座鋼板"
+      friction: 0.44
+      temperature_feel: "滿弧時溫熱且帶電，裸手觸碰會被電得縮手；退弧後迅速冷卻，凝結一層薄霜，抓握濕滑"
+      footstep_feedback: "空心鋼板的沉悶回響，腳步聲會沿基座傳到相鄰鰭片，驚動鰭片伏蛛"
+    - material: "外緣檢修棧道格柵"
+      friction: 0.66
+      temperature_feel: "常年冰涼，強風時整段棧道震鳴，震動從靴底一路傳到膝蓋"
+      footstep_feedback: "金屬格柵的鏗鏘聲與風哨聲交疊，低頭能從格柵縫隙看見腳下翻湧的雲海"
+  soundscape_layers:
+    ambient_bed: "高空風穿過導光鰭片陣列的哨音為底，音高隨弧流時段緩慢爬升，整層像一台正在充能的巨大樂器；退弧時哨音沉降，只剩雲海翻湧的低沉濤聲"
+    midground_events:
+      - "爐心市弧鐘塔的四片鋼片在時段交界依序震鳴，音高即時段：靜弧低、漲弧中、滿弧高、退弧沉"
+      - "廢棄工廠方向守冊機・零號的播報聲，靜弧時段最清晰：「遠征人數八十名，歸還人數零名，任務尚未完成。」"
+      - "滿弧時段金屬表面電弧爬行的滋滋聲遍布鰭片林，靠近光帶時聲壓明顯上升"
+      - "繫風營絕緣帳篷的繫繩在強風中繃緊的吱嘎聲，與測弧風箏線軸的棘輪聲"
+      - "夜間外緣鋼架帶熱脹冷縮的低沉金屬聲，與雲海之下隱約傳來的下層城鎮鐘聲"
+    spatial_acoustics: "開闊草甸上聲音被風切碎、方向感偏移，逆風喊話傳不遠；鰭片林內部則因鋼鰭反射形成多重回聲，電弧聲的來源會被誤判一個方位，與光帶位置一樣需要校準"
+
+# 玩法連動參數（與 README 的弧流紀律、boss.md 的積電機制共用同一套數字）
+gameplay_modifiers:
+  charge_stack:
+    max_stacks: 5
+    gain: "滿弧時段在光帶內或充能金屬表面每 5 秒 +1 層；漲弧時段在光帶邊緣每 15 秒 +1 層；靜弧不累積"
+    decay: "退入避弧銅柱接地影區或踩上接地溝槽後每 3 秒 -1 層；使用絕緣裝備使累積速度減半"
+    effects:
+      - stacks: "1-2"
+        note: "僅髮梢與斗篷邊緣浮起、視野邊緣細小電弧，作為警告"
+      - stacks: "3-4"
+        note: "劍技硬直後搖判定變鈍、索敵距離 -15%；攻略紀律線是三層就退回銅柱洩電"
+      - stacks: 5
+        note: "持續扣減體力並隨機觸發短暫肌肉痙攣（打斷蓄力中劍技）；積電本身不直接致死，逼玩家移動改道"
+  arc_band_movement:
+    note: "光帶位置是全層共用狀態，野外、迷宮機關與 Boss 房共用同一套時段語言；學會讀弧流的人，整層都是路"
+  arc_puzzle_hooks:
+    - "導光鰭片與感光鎖：轉動鰭片把光束引到感光鎖，滿弧充能時電磁鎖扣釋放（純光學與電磁機關，無魔法）"
+    - "接地踏板：踩下踏板洩掉走廊積電，隊友才能通過充能金屬走廊，天然要求分工"
+    - "鰭片基座夾層：退弧冷卻收縮時入口開啟，漲弧積電後艙門封閉"

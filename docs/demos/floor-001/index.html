@@ -2,7 +2,8 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23efa633' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%23213648' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E">
   <title>第 1 層：起點之鎮與翡翠草原（3D 實機世界）| SAO 100 Floors</title>
   <meta name="description" content="SAO 100 Floors 第 1 層開局實機 3D 世界：Link Start 穿雲降臨起點之鎮轉移門廣場，仰望黑鐵宮尖塔與頭頂倒懸的第 2 層鋼鐵天穹，漫步焦散波光噴水池與 75,000 株 GPU 風浪互動翡翠草原，直通迷宮青銅巨門迎戰守層 Boss 伊爾方。" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/" />
@@ -55,6 +56,7 @@
       inset: 0;
       width: 100%; height: 100%;
       display: block;
+      background: #080b12;
       cursor: grab;
     }
     #world-canvas:active { cursor: grabbing; }
@@ -154,6 +156,64 @@
       background: rgba(16, 185, 129, 0.08);
     }
 
+    /* Authentic SAO Episode 1 Translucent NerveGear Login Glass Panel */
+    #ls-login {
+      position: absolute;
+      left: 50%; top: 50%;
+      transform: translate(-50%, -44%) scale(0.94);
+      width: min(360px, 84vw);
+      padding: 20px 24px 18px;
+      z-index: 54;
+      background: rgba(255, 255, 255, 0.84);
+      border: 1px solid rgba(14, 165, 233, 0.42);
+      border-top: 2px solid #0ea5e9;
+      box-shadow: 0 18px 54px rgba(14, 165, 233, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      font-family: var(--font-mono);
+      color: #0f172a;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #ls-login.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .ls-login-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.5px;
+      letter-spacing: 0.16em;
+      color: #0284c7;
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(14, 165, 233, 0.22);
+    }
+    .ls-login-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 9px;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+    }
+    .ls-login-lbl { width: 42px; color: #64748b; font-weight: 600; }
+    .ls-login-val {
+      flex: 1;
+      padding: 5px 10px;
+      background: rgba(241, 245, 249, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      color: #0f172a;
+      font-weight: 600;
+      min-height: 26px;
+    }
+    .ls-login-status {
+      margin-top: 10px;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-align: center;
+      color: #64748b;
+      transition: color 0.2s ease;
+    }
+    .ls-login-status.ok { color: #059669; font-weight: 700; }
+
     /* Razor-sharp LINK START Hyper-Dive Title */
     #ls-link-banner {
       position: absolute;
@@ -227,6 +287,7 @@
     }
 
     #ls-skip {
+      min-height:44px;
       position: absolute;
       bottom: 26px; right: 32px;
       z-index: 55;
@@ -242,81 +303,6 @@
       transition: color 0.2s, border-color 0.2s;
     }
     #ls-skip:hover { color: #0f172a; border-color: #0f172a; }
-
-    /* ============================================================
-     * TOP-RIGHT PERSISTENT UTILITIES (TIME OF DAY + AUDIO + BOSS)
-     * ============================================================ */
-    .top-right {
-      position: fixed;
-      top: 22px; right: 28px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      z-index: 30;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-    .tod-group {
-      display: inline-flex;
-      background: rgba(11, 15, 24, 0.56);
-      border: 1px solid rgba(245, 241, 232, 0.22);
-      backdrop-filter: blur(10px);
-    }
-    .tod-btn {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.1em;
-      color: var(--ivory-soft);
-      background: transparent;
-      border: none;
-      padding: 6px 10px;
-      cursor: pointer;
-      transition: background 0.2s, color 0.2s;
-    }
-    .tod-btn.active {
-      background: rgba(216, 184, 126, 0.25);
-      color: #fff;
-    }
-    .tod-btn.warn-btn { color: #fda4af; }
-    .tod-btn.warn-btn.active {
-      background: rgba(201, 30, 52, 0.65);
-      color: #fff;
-      box-shadow: inset 0 0 12px rgba(255, 70, 90, 0.5);
-    }
-
-    .glass-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      letter-spacing: 0.1em;
-      color: var(--ivory);
-      background: rgba(11, 15, 24, 0.58);
-      border: 1px solid rgba(245, 241, 232, 0.22);
-      padding: 6px 12px;
-      cursor: pointer;
-      text-decoration: none;
-      backdrop-filter: blur(10px);
-      transition: border-color 0.2s, background 0.2s, color 0.2s;
-    }
-    .glass-btn:hover {
-      border-color: var(--brass);
-      background: rgba(216, 184, 126, 0.2);
-    }
-    .glass-btn.boss-cta {
-      border-color: rgba(224, 58, 82, 0.65);
-      background: rgba(160, 24, 44, 0.45);
-      color: #ffe4e8;
-    }
-    .glass-btn.boss-cta:hover {
-      border-color: #ff6b81;
-      background: rgba(201, 42, 66, 0.72);
-    }
-
-    /* ============================================================
-     * LIVE EXPLORATION SAO NERVEGEAR HUD
-     * ============================================================ */
     #hud-layer {
       position: fixed;
       inset: 0;
@@ -327,132 +313,151 @@
     }
     #hud-layer.visible { opacity: 1; }
 
-    /* Top-Left SAO Safe Area & Winged Status Bar */
+    /* Top-Left ICONIC ANIME SAO TAPERED-STEP HP BAR */
     .player-hud {
       position: absolute;
-      top: 22px; left: 28px;
-      width: 295px;
+      top: 20px; left: 24px;
+      width: 348px;
+      filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.48));
     }
-    .zone-pill {
+    .sao-hp-shell {
+      display: flex;
+      align-items: center;
+      gap: 0;
+    }
+    /* Iconic SAO Frosted Metallic Name Plate + Sword Crest */
+    .sao-hp-nameplate {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.16em;
-      padding: 3px 10px;
-      background: rgba(10, 15, 24, 0.55);
-      border: 1px solid rgba(52, 224, 161, 0.48);
-      color: #a7f3d0;
-      margin-bottom: 10px;
-      backdrop-filter: blur(8px);
-      transition: border-color 0.3s, color 0.3s;
+      gap: 8px;
+      height: 36px;
+      padding: 0 14px 0 10px;
+      background: linear-gradient(135deg, rgba(248, 250, 254, 0.28), rgba(148, 163, 184, 0.22));
+      border: 1.5px solid rgba(255, 255, 255, 0.65);
+      border-right: none;
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 8px) 100%, 0 100%, 0 10px);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
-    .zone-dot {
-      width: 6px; height: 6px;
+    .sao-hp-crest {
+      width: 20px; height: 20px;
       border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 8px var(--emerald);
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      background: rgba(52, 224, 161, 0.22);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 10px;
     }
-    .zone-pill.plains {
-      border-color: rgba(216, 184, 126, 0.6);
-      color: #fde68a;
-    }
-    .zone-pill.plains .zone-dot {
-      background: #fbbf24;
-      box-shadow: 0 0 8px #fbbf24;
+    .sao-hp-name {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
     }
 
-    .player-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 6px;
-      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+    /* Iconic SAO Stepped-Trapezoid HP Gauge right beside Name Plate */
+    .sao-hp-gauge-col {
+      flex: 1;
+      margin-left: -6px;
     }
-    .player-id {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      letter-spacing: 0.14em;
-      color: var(--ivory);
-    }
-    .player-coords {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--ivory-soft);
-      font-variant-numeric: tabular-nums;
-    }
-    .sao-bar {
-      height: 9px;
-      padding: 1.5px;
-      background: rgba(10, 14, 22, 0.72);
-      border: 1px solid rgba(245, 241, 232, 0.32);
-      clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
-      margin-bottom: 7px;
+    .sao-hp-frame {
+      position: relative;
+      height: 20px;
+      padding: 3px 4px 3px 6px;
+      background: rgba(15, 23, 42, 0.62);
+      border-top: 1.5px solid rgba(255, 255, 255, 0.68);
+      border-bottom: 1.5px solid rgba(255, 255, 255, 0.42);
+      border-right: 1.5px solid rgba(255, 255, 255, 0.55);
+      clip-path: polygon(6px 0, 100% 0, calc(100% - 14px) 100%, 58% 100%, 52% 72%, 0 72%);
+      backdrop-filter: blur(10px);
     }
     .sao-bar-fill {
-      height: 100%; width: 100%;
-      background: linear-gradient(180deg, #74f5c7 0%, #24c98f 55%, #149669 100%);
-      clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(180deg, #a7f3d0 0%, #34d399 32%, #16a34a 100%);
+      clip-path: polygon(4px 0, 100% 0, calc(100% - 12px) 100%, 58% 100%, 52% 68%, 0 68%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
     }
-    .weapon-tag {
+    .sao-hp-subrow {
+      display: flex;
+      justify-content: flex-end;
+      align-items: baseline;
+      gap: 10px;
+      padding-right: 12px;
+      margin-top: -4px;
       font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.1em;
-      color: var(--brass);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.92);
+    }
+    .sao-hp-num {
+      font-size: 11px;
+      font-weight: 600;
+      color: #f8fafc;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .sao-hp-lv {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #fde68a;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
     }
 
-    /* Cinematic Zone Arrival Banner */
     #zone-banner {
       position: absolute;
-      top: 104px; left: 50%;
-      transform: translate(-50%, -8px);
+      top: 94px; left: 50%;
+      transform: translateX(-50%) scaleX(0.42);
       text-align: center;
-      padding: 14px 44px;
-      background: linear-gradient(90deg, transparent, rgba(10, 14, 22, 0.72) 20%, rgba(10, 14, 22, 0.72) 80%, transparent);
-      border-top: 1px solid var(--brass-dim);
-      border-bottom: 1px solid var(--brass-dim);
+      padding: 12px 46px;
+      background: linear-gradient(90deg, rgba(246, 249, 253, 0.88), rgba(255, 255, 255, 0.95), rgba(246, 249, 253, 0.88));
+      border-top: 2px solid #f5a623;
+      border-bottom: 2px solid #f5a623;
+      clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+      box-shadow: 0 16px 46px rgba(0, 0, 0, 0.38), 0 0 28px rgba(245, 166, 35, 0.25);
       opacity: 0;
-      transition: opacity 0.45s ease, transform 0.45s ease;
-      min-width: 420px;
+      transition: opacity 0.35s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+      min-width: 390px;
     }
-    #zone-banner.show { opacity: 1; transform: translate(-50%, 0); }
+    #zone-banner.show { opacity: 1; transform: translateX(-50%) scaleX(1); }
     #zb-title {
       font-family: var(--font-serif);
-      font-size: 20px;
-      font-weight: 600;
-      letter-spacing: 0.18em;
-      color: var(--ivory);
-      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: #0f172a;
     }
     #zb-sub {
       font-family: var(--font-mono);
-      font-size: 10.5px;
-      letter-spacing: 0.22em;
-      color: var(--brass);
-      margin-top: 4px;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      color: #b45309;
+      margin-top: 3px;
     }
 
-    /* Interactive Prompt Pill (NPC / Labyrinth Gate) */
+    /* Canon SAO Interactive Prompt (45° Chamfered Pearl Blade) */
     #interact-prompt {
       position: absolute;
       bottom: 84px; left: 50%;
       transform: translate(-50%, 8px);
-      pointer-events: auto;
-      padding: 9px 22px;
-      background: rgba(10, 14, 22, 0.78);
-      border: 1px solid var(--brass);
-      color: var(--ivory);
+      pointer-events: none;
+      padding: 10px 26px;
+      background: rgba(246, 249, 253, 0.92);
+      border-top: 2px solid #f5a623;
+      border-bottom: 2px solid #f5a623;
+      clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+      color: #0f172a;
       font-family: var(--font-serif);
       font-size: 13px;
+      font-weight: 700;
       letter-spacing: 0.1em;
       cursor: pointer;
-      backdrop-filter: blur(10px);
+      backdrop-filter: blur(12px);
       opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.22s ease, transform 0.22s ease;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
     }
     #interact-prompt.show {
       opacity: 1;
@@ -460,195 +465,81 @@
       transform: translate(-50%, 0);
     }
 
-    /* Bottom-Left Quick Landmark Teleport Strip */
-    .vista-dock {
+    /* Bottom-Left Canon SAO Translucent Circular Mini-Radar */
+    .sao-radar-wrap {
       position: absolute;
-      bottom: 22px; left: 28px;
-      display: flex;
-      gap: 7px;
-      flex-wrap: wrap;
-      pointer-events: auto;
-    }
-    .vista-btn {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.08em;
-      color: var(--ivory-soft);
-      background: rgba(10, 14, 22, 0.58);
-      border: 1px solid rgba(245, 241, 232, 0.2);
-      padding: 6px 11px;
-      cursor: pointer;
-      backdrop-filter: blur(8px);
-      transition: border-color 0.2s, background 0.2s, color 0.2s;
-    }
-    .vista-btn:hover {
-      border-color: var(--brass);
-      background: rgba(216, 184, 126, 0.22);
-      color: #fff;
-    }
-
-    /* Bottom-Right Minimal Keybind Hint */
-    .controls-hint {
-      position: absolute;
-      bottom: 24px; right: 28px;
-      display: flex;
-      gap: 12px;
-      font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--ivory-soft);
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-    }
-    .cap {
-      padding: 1px 5px;
-      border: 1px solid rgba(216, 184, 126, 0.45);
-      color: var(--brass);
-      margin-right: 4px;
-    }
-
-    /* ============================================================
-     * FLOATING TITLE ARRIVAL OVERLAY (SHOWS SUNLIT TOWN BEHIND!)
-     * ============================================================ */
-    #title-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 25;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-end;
-      padding: 0 24px 58px;
-      background: linear-gradient(180deg, rgba(10, 16, 26, 0.14) 0%, rgba(10, 16, 26, 0.06) 45%, rgba(8, 11, 18, 0.84) 100%);
-      transition: opacity 0.45s ease;
-    }
-    #title-overlay.hidden { opacity: 0; pointer-events: none; }
-
-    .hero-block {
-      text-align: center;
-      max-width: 760px;
-    }
-    .eyebrow {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      letter-spacing: 0.26em;
-      color: var(--brass);
-      margin-bottom: 10px;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
-    }
-    .hero-title {
-      font-family: var(--font-display);
-      font-size: clamp(32px, 5.2vw, 54px);
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      color: var(--ivory);
-      line-height: 1.14;
-      margin-bottom: 12px;
-      text-shadow: 0 4px 28px rgba(0, 0, 0, 0.72);
-    }
-    .hero-sub {
-      font-size: 14px;
-      line-height: 1.75;
-      color: var(--ivory-soft);
-      margin-bottom: 24px;
-      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
-    }
-    .cta-row {
-      display: flex;
-      gap: 14px;
-      justify-content: center;
-      flex-wrap: wrap;
-    }
-    .btn-ivory {
-      padding: 13px 32px;
-      background: var(--ivory);
-      color: #090c14;
-      border: 1px solid var(--ivory);
-      font-family: var(--font-serif);
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      cursor: pointer;
-      text-decoration: none;
-      transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
-    }
-    .btn-ivory:hover { background: #fff; transform: translateY(-2px); box-shadow: 0 12px 32px rgba(245, 241, 232, 0.3); }
-
-    .btn-outline {
-      padding: 13px 24px;
-      background: rgba(10, 14, 22, 0.62);
-      color: var(--ivory);
-      border: 1px solid var(--brass-dim);
-      font-family: var(--font-serif);
-      font-size: 13.5px;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      cursor: pointer;
-      text-decoration: none;
-      backdrop-filter: blur(8px);
-      transition: border-color 0.2s, background 0.2s;
-    }
-    .btn-outline:hover { border-color: var(--brass); background: rgba(216, 184, 126, 0.18); }
-
-    /* NPC Dialog Overlay */
-    #npc-modal {
-      position: fixed;
-      inset: 0;
-      z-index: 35;
+      bottom: 22px; left: 24px;
       display: flex;
       align-items: flex-end;
-      justify-content: center;
-      padding: 0 20px 44px;
-      background: rgba(6, 9, 15, 0.35);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
+      gap: 12px;
+      pointer-events: auto;
     }
-    #npc-modal.open { opacity: 1; pointer-events: auto; }
-    .npc-card {
-      width: min(680px, 100%);
-      background: linear-gradient(170deg, rgba(14, 18, 28, 0.94), rgba(9, 12, 18, 0.96));
-      border: 1px solid var(--brass-dim);
-      border-top: 2px solid var(--brass);
-      padding: 24px 28px 22px;
-      backdrop-filter: blur(14px);
-      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
-    }
-    .npc-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 10px;
-    }
-    .npc-name { font-size: 17px; font-weight: 600; letter-spacing: 0.08em; color: var(--ivory); }
-    .npc-role { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.18em; color: var(--brass); }
-    .npc-text { font-size: 14px; line-height: 1.85; color: var(--ivory-soft); margin-bottom: 18px; }
-    .npc-weapons {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 16px;
-      flex-wrap: wrap;
-    }
-    .npc-weapons[hidden] { display: none; }
-    .wep-pick {
-      flex: 1;
-      min-width: 140px;
-      padding: 9px 12px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(245, 241, 232, 0.18);
-      color: var(--ivory);
-      font-family: var(--font-serif);
-      font-size: 12.5px;
+    .sao-radar {
+      position: relative;
+      width: 112px; height: 112px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(16, 26, 40, 0.62) 0%, rgba(10, 16, 26, 0.78) 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.48);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(56, 189, 248, 0.14);
+      backdrop-filter: blur(12px);
       cursor: pointer;
-      transition: border-color 0.2s, background 0.2s;
+      overflow: hidden;
+      transition: border-color 0.24s, box-shadow 0.24s;
     }
-    .wep-pick.selected { border-color: var(--brass); background: rgba(216, 184, 126, 0.18); }
-    .npc-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    .sao-radar:hover {
+      border-color: #f5a623;
+      box-shadow: 0 0 22px rgba(245, 166, 35, 0.38);
+    }
+    .sao-radar::before {
+      content: "";
+      position: absolute;
+      inset: 22px;
+      border-radius: 50%;
+      border: 1px dashed rgba(255, 255, 255, 0.22);
+    }
+    .sao-radar-n {
+      position: absolute;
+      top: 4px; left: 50%;
+      transform: translateX(-50%);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      color: #f5a623;
+    }
+    .radar-blip {
+      position: absolute;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .radar-blip.palace { top: 20%; left: 50%; background: #fde68a; box-shadow: 0 0 8px #fde68a; }
+    .radar-blip.plaza  { top: 44%; left: 50%; background: #7ceeff; box-shadow: 0 0 8px #7ceeff; }
+    .radar-blip.plains { top: 68%; left: 50%; background: #34e0a1; box-shadow: 0 0 8px #34e0a1; }
+    .radar-blip.gate   { top: 86%; left: 50%; background: #fb7185; border-radius: 1px; transform: translate(-50%, -50%) rotate(45deg); box-shadow: 0 0 8px #fb7185; }
+    .radar-player {
+      position: absolute;
+      top: 44%; left: 50%;
+      width: 0; height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-bottom: 10px solid #34e0a1;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 0 6px #34e0a1);
+      transition: top 0.15s linear, left 0.15s linear;
+    }
+    .radar-coords {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.1em;
+      color: rgba(248, 250, 252, 0.84);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+      margin-bottom: 6px;
+    }
 
-    @media (max-width: 900px) {
-      .controls-hint { display: none; }
-      .top-right { top: 14px; right: 14px; }
-      .player-hud { top: 14px; left: 14px; width: 220px; }
-    }
+    /* Bottom-Right Minimal Translucent Pill Controls Hint */
   </style>
+  <link rel="stylesheet" href="./interface.css?v=4">
+  <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css?v=1">
 </head>
 <body>
   <canvas id="world-canvas" aria-label="Floor 001 Town of Beginnings and Emerald Plains 3D World"></canvas>
@@ -658,6 +549,21 @@
   <div id="ls-overlay" aria-hidden="true">
     <canvas id="ls-canvas"></canvas>
     <div id="ls-senses"></div>
+    <div id="ls-login" aria-hidden="true">
+      <div class="ls-login-head">
+        <span>NERVEGEAR OS v1.01</span>
+        <span>2022.11.06 13:00</span>
+      </div>
+      <div class="ls-login-row">
+        <span class="ls-login-lbl">ID</span>
+        <span class="ls-login-val" id="ls-id-val"></span>
+      </div>
+      <div class="ls-login-row">
+        <span class="ls-login-lbl">PASS</span>
+        <span class="ls-login-val" id="ls-pw-val"></span>
+      </div>
+      <div class="ls-login-status" id="ls-login-status">CONNECTING TO AINCRAD-01...</div>
+    </div>
     <div id="ls-link-banner">
       <div class="ls-link-text">LINK START</div>
       <div class="ls-link-sub">NERVEGEAR // FULL-DIVE NEURAL SYNCHRONIZATION</div>
@@ -670,217 +576,65 @@
     </div>
     <button type="button" id="ls-skip">SKIP ▸</button>
   </div>
-
-  <!-- Top-Right Persistent Controls -->
-  <div class="top-right">
-    <div class="tod-group" role="group" aria-label="切換天色">
-      <button type="button" class="tod-btn active" data-tod="afternoon">午後</button>
-      <button type="button" class="tod-btn" data-tod="dawn">晨曦</button>
-      <button type="button" class="tod-btn" data-tod="dusk">黃昏</button>
-      <button type="button" class="tod-btn warn-btn" data-tod="warning">紅蓮警告</button>
+  <main id="arrival">
+    <div class="horizon">
+      <div class="overline">AINCRAD <i></i> FLOOR 01</div>
+      <h1>起點之鎮</h1>
+      <div class="subtitle">TOWN OF BEGINNINGS</div>
+      <button id="enter" class="entry" disabled><span data-icon="seal"></span>LINK START</button>
+      <div id="boot" role="status">連接中…</div>
     </div>
-    <button type="button" class="glass-btn" id="btn-mute" aria-label="Toggle Audio">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-        <path id="audio-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.5a9.5 9.5 0 0 1 0 13"></path>
-      </svg>
-      <span id="mute-label">AUDIO ON</span>
-    </button>
-    <a class="glass-btn boss-cta" href="./boss.html">直達伊爾方 Boss 房 ↗</a>
-    <a class="glass-btn" href="../../">← 觀測塔</a>
-  </div>
-
-  <!-- Live Exploration NerveGear HUD -->
-  <div id="hud-layer">
+    <div class="corners">
+      <a href="../../" aria-label="回到百層觀測塔"><span data-icon="tower"></span>觀測塔</a>
+      <button data-action="settings"><span data-icon="settings"></span>體驗設定</button>
+    </div>
+  </main>
+  <div id="hud-layer" inert>
     <div class="player-hud">
-      <div class="zone-pill" id="zone-pill">
-        <span class="zone-dot"></span>
-        <span id="zone-label">SAFE AREA · 起點之鎮</span>
+      <div class="sao-hp-shell">
+        <div class="sao-hp-nameplate">
+          <span class="sao-hp-crest" aria-hidden="true"><span data-icon="seal"></span></span>
+          <span class="sao-hp-name">Kirito</span>
+        </div>
+        <div class="sao-hp-gauge-col">
+          <div class="sao-hp-frame">
+            <div class="sao-bar-fill"></div>
+          </div>
+          <div class="sao-hp-subrow">
+            <span class="sao-hp-num">1000 / 1000</span>
+            <span class="sao-hp-lv">LV: 4</span>
+          </div>
+        </div>
       </div>
-      <div class="player-meta">
-        <span class="player-id">SWORDSMAN // LV.04</span>
-        <span class="player-coords" id="coords-text">X 0.0 · Z 0.0</span>
-      </div>
-      <div class="sao-bar"><div class="sao-bar-fill"></div></div>
-      <div class="weapon-tag" id="hud-weapon">EQUIPPED · 新手單手直劍</div>
     </div>
-
-    <div id="zone-banner">
+    <button id="system" data-action="profile" aria-label="主選單 M" aria-haspopup="dialog"><span data-icon="menu"></span></button>
+    <div id="waypoint" hidden><span data-icon="jump" id="needle"></span><span id="range"></span></div>
+    <div id="notice" role="status"></div>
+    <div id="guide"></div>
+    <button id="jump" aria-label="跳躍"><span data-icon="jump"></span></button>
+    <div id="zone-banner" role="status">
       <div id="zb-title"></div>
       <div id="zb-sub"></div>
     </div>
 
-    <button type="button" id="interact-prompt"></button>
+    <button type="button" id="interact-prompt" disabled></button>
 
-    <div class="vista-dock" aria-label="快速傳送地標">
-      <button type="button" class="vista-btn" data-spot="plaza">轉移門廣場</button>
-      <button type="button" class="vista-btn" data-spot="palace">黑鐵宮與生命之碑</button>
-      <button type="button" class="vista-btn" data-spot="plains">翡翠草原（8萬草海與野花）</button>
-      <button type="button" class="vista-btn" data-spot="gate">迷宮青銅巨門</button>
+    <!-- Bottom-Left Canon SAO Circular Mini-Radar -->
+    <div class="sao-radar-wrap" hidden>
+      <div class="sao-radar" id="sao-radar" role="button" tabindex="0" aria-label="開啟地圖" data-action="map">
+        <span class="sao-radar-n">N</span>
+        <span class="radar-blip palace" title="黑鐵宮"></span>
+        <span class="radar-blip plaza" title="轉移門廣場"></span>
+        <span class="radar-blip plains" title="翡翠草原"></span>
+        <span class="radar-blip gate" title="迷宮之塔"></span>
+        <span class="radar-player" id="radar-player"></span>
+      </div>
+      <div class="radar-coords" id="coords-text">X 0.0 · Z 0.0</div>
     </div>
 
-    <div class="controls-hint">
-      <span><span class="cap">WASD</span>移動</span>
-      <span><span class="cap">SHIFT</span>奔跑</span>
-      <span><span class="cap">拖曳滑鼠</span>轉視角</span>
-      <span><span class="cap">SPACE</span>跳躍</span>
-      <span><span class="cap">E</span>互動</span>
-    </div>
   </div>
-
-  <!-- Arrival Title Overlay over Live Sunlit Town & Overhead Floor 002 Panorama -->
-  <div id="title-overlay">
-    <div class="hero-block">
-      <div class="eyebrow">AINCRAD FLOOR 001 // TOWN OF BEGINNINGS &amp; EMERALD PLAINS</div>
-      <h1 class="hero-title">起點之鎮與翡翠草原</h1>
-      <p class="hero-sub">
-        按下 LINK START 降臨轉移門廣場——仰望頭頂倒懸的第 2 層鋼鐵巨盤與黑鐵宮尖塔，走過陽光焦散噴水池，踏入 75,000 株 GPU 風浪互動翡翠草海，親手推開遠方迷宮塔的青銅巨門迎戰守層 Boss 伊爾方。
-      </p>
-      <div class="cta-row">
-        <button type="button" class="btn-ivory" id="btn-link-start">LINK START · 降臨起點之鎮</button>
-        <a class="btn-outline" href="./boss.html">直接傳送至第 1 層 Boss 決戰廳 ↗</a>
-      </div>
-    </div>
-  </div>
-
-  <!-- NPC Dialog Modal -->
-  <div id="npc-modal">
-    <div class="npc-card">
-      <div class="npc-head">
-        <span class="npc-name" id="npc-name"></span>
-        <span class="npc-role" id="npc-role"></span>
-      </div>
-      <p class="npc-text" id="npc-text"></p>
-      <div class="npc-weapons" id="npc-weapons" hidden>
-        <button type="button" class="wep-pick" data-wep="sword">新手單手直劍</button>
-        <button type="button" class="wep-pick" data-wep="rapier">精鋼細劍</button>
-        <button type="button" class="wep-pick" data-wep="curved">單手曲刀</button>
-      </div>
-      <div class="npc-actions">
-        <a class="glass-btn boss-cta" id="npc-go-boss" href="./boss.html" hidden>帶著此武器直赴 Boss 房 ↗</a>
-        <button type="button" class="glass-btn" id="btn-close-npc">關閉對話</button>
-      </div>
-    </div>
-  </div>
-
-  <script type="module">
-    import { Floor001TownWorld } from './town-world.js?v=9';
-    import { runCanonLinkStart } from './link-start-sequence.js?v=8';
-
-    const $ = (id) => document.getElementById(id);
-    const titleOverlay = $('title-overlay');
-    const hudLayer = $('hud-layer');
-    const zoneBanner = $('zone-banner');
-    const interactBtn = $('interact-prompt');
-    const npcModal = $('npc-modal');
-    const worldCanvas = $('world-canvas');
-    const lsOverlay = $('ls-overlay');
-    const lsCanvas = $('ls-canvas');
-
-    const WEP_LABELS = {
-      sword: '新手單手直劍',
-      rapier: '精鋼細劍',
-      curved: '單手曲刀'
-    };
-
-    let bannerTimer = null;
-    let muted = false;
-
-    const hud = {
-      playHyperTunnel(cb, audioEngine) {
-        titleOverlay.classList.add('hidden');
-        runCanonLinkStart({
-          overlayEl: lsOverlay,
-          canvasEl: lsCanvas,
-          audioEngine,
-          onComplete: () => {
-            worldCanvas.classList.remove('eye-open');
-            void worldCanvas.offsetWidth;
-            worldCanvas.classList.add('eye-open');
-            cb();
-          }
-        });
-      },
-      onEnterWorld() {
-        hudLayer.classList.add('visible');
-      },
-      showZoneBanner(title, sub) {
-        $('zb-title').textContent = title;
-        $('zb-sub').textContent = sub;
-        zoneBanner.classList.add('show');
-        clearTimeout(bannerTimer);
-        bannerTimer = setTimeout(() => zoneBanner.classList.remove('show'), 3200);
-      },
-      setZone(z) {
-        const pill = $('zone-pill');
-        pill.classList.toggle('plains', z === 'plains');
-        $('zone-label').textContent = z === 'palace'
-          ? 'SANCTUARY · 黑鐵宮主殿'
-          : (z === 'plains' ? 'FIELD · 翡翠草原' : 'SAFE AREA · 起點之鎮');
-      },
-      updateCoords(x, z) {
-        $('coords-text').textContent = `X ${x.toFixed(1)} · Z ${z.toFixed(1)}`;
-      },
-      setInteractPrompt(text) {
-        if (text) {
-          interactBtn.textContent = text;
-          interactBtn.classList.add('show');
-        } else {
-          interactBtn.classList.remove('show');
-        }
-      },
-      openNpcDialog(npc) {
-        $('npc-name').textContent = npc.name;
-        $('npc-role').textContent = npc.role;
-        $('npc-text').textContent = npc.dialog;
-        $('npc-weapons').hidden = !npc.isBlacksmith;
-        $('npc-go-boss').hidden = !npc.isBlacksmith;
-        document.querySelectorAll('.wep-pick').forEach(b => {
-          b.classList.toggle('selected', b.dataset.wep === world.weaponKey);
-        });
-        npcModal.classList.add('open');
-      }
-    };
-
-    const world = new Floor001TownWorld({
-      canvas: $('world-canvas'),
-      hud
-    });
-
-    $('hud-weapon').textContent = `EQUIPPED · ${WEP_LABELS[world.weaponKey] || '新手單手直劍'}`;
-
-    $('btn-link-start').addEventListener('click', () => world.startLinkStart());
-    interactBtn.addEventListener('click', () => world.triggerInteract());
-    $('btn-close-npc').addEventListener('click', () => npcModal.classList.remove('open'));
-    npcModal.addEventListener('click', (e) => { if (e.target === npcModal) npcModal.classList.remove('open'); });
-
-    document.querySelectorAll('.wep-pick').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const key = btn.dataset.wep;
-        world.setWeapon(key);
-        $('hud-weapon').textContent = `EQUIPPED · ${WEP_LABELS[key]}`;
-        document.querySelectorAll('.wep-pick').forEach(b => b.classList.toggle('selected', b.dataset.wep === key));
-      });
-    });
-
-    document.querySelectorAll('.vista-btn').forEach(btn => {
-      btn.addEventListener('click', () => world.teleportTo(btn.dataset.spot));
-    });
-
-    document.querySelectorAll('.tod-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tod-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        world.setTimeOfDay(btn.dataset.tod);
-      });
-    });
-
-    $('btn-mute').addEventListener('click', () => {
-      muted = !muted;
-      world.setMuted(muted);
-      $('mute-label').textContent = muted ? 'MUTED' : 'AUDIO ON';
-      $('audio-waves').style.opacity = muted ? '0.18' : '1';
-    });
-  </script>
+  <dialog id="window" aria-labelledby="heading"></dialog>
+  <dialog id="confirm" aria-labelledby="question"></dialog>
+  <script type="module" src="./town-ui.js?v=6"></script>
 </body>
 </html>

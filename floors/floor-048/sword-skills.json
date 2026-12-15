@@ -1,0 +1,107 @@
+{
+  "spec_id": "sword-skills-floor-048",
+  "floor": 48,
+  "version": "2.0-deepening",
+  "source_tiers": {
+    "canon": "莉茲單手棍專家、劍技/Switch 原作規則、無魔法",
+    "design_reference": "Silent Blow/Upper Swing/Strike Heart/Variable Blow 技名",
+    "original": "全部 ms/倍率/門檻數值，原作未公開 ms 數據"
+  },
+  "ai_assisted": true,
+  "human_curator": "@roblox01011",
+  "rules": {
+    "no_magic": true,
+    "no_cooldown_bar": true,
+    "proficiency_range": [
+      0,
+      1000
+    ],
+    "post_delay_band_ms": [
+      400,
+      1800
+    ],
+    "no_new_unique_skill": true
+  },
+  "skills": [
+    {
+      "skill_id": "skill-f048-mace-silent-blow",
+      "name_zh": "寂靜打擊",
+      "name_en": "Silent Blow",
+      "weapon": "one_hand_mace",
+      "proficiency_required": 350,
+      "pre_ms": 150,
+      "hits": [
+        {
+          "multiplier": 1.35,
+          "hitstop_ms": 90
+        }
+      ],
+      "post_ms": 380,
+      "light_color": "amber",
+      "notes": "基礎1連，pre 120-180/post 250-400 帶【本計畫原創】"
+    },
+    {
+      "skill_id": "skill-f048-mace-upper-swing",
+      "name_zh": "上挑揮擊",
+      "name_en": "Upper Swing",
+      "weapon": "one_hand_mace",
+      "proficiency_required": 500,
+      "pre_ms": 220,
+      "hits": [
+        {
+          "multiplier": 0.9,
+          "hitstop_ms": 70
+        },
+        {
+          "multiplier": 1.15,
+          "hitstop_ms": 90
+        }
+      ],
+      "post_ms": 620,
+      "light_color": "pale_gold",
+      "notes": "中段2連，post 500-750 帶"
+    },
+    {
+      "skill_id": "skill-f048-mace-strike-heart",
+      "name_zh": "穿心打擊",
+      "name_en": "Strike Heart",
+      "weapon": "one_hand_mace",
+      "proficiency_required": 700,
+      "pre_ms": 340,
+      "hits": [
+        {
+          "multiplier": 2.6,
+          "hitstop_ms": 140
+        }
+      ],
+      "post_ms": 1450,
+      "light_color": "deep_amber",
+      "notes": "重單發，post 1200-1800 帶；Switch 窗口配合守輪隊"
+    },
+    {
+      "skill_id": "skill-f048-mace-variable-blow",
+      "name_zh": "變奏打擊",
+      "name_en": "Variable Blow",
+      "weapon": "one_hand_mace",
+      "proficiency_required": 850,
+      "pre_ms": 280,
+      "hits": [
+        {
+          "multiplier": 0.8,
+          "hitstop_ms": 60
+        },
+        {
+          "multiplier": 0.95,
+          "hitstop_ms": 70
+        },
+        {
+          "multiplier": 1.25,
+          "hitstop_ms": 100
+        }
+      ],
+      "post_ms": 980,
+      "light_color": "copper",
+      "notes": "高段3連，post 900-1300 帶"
+    }
+  ]
+}

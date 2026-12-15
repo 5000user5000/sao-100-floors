@@ -1,0 +1,173 @@
+# 第 47 層全感官環境規格（Floor 47 Sensory Environment Spec）
+# 考據邊界：芙洛莉亞、轉移門廣場紅磚花壇、南門銀白花拱、回憶之丘南側、巨大花之森北端為原作錨點。
+# 以下溫度、濕度、風速、花粉濃度與玩法修正值均為本計畫原創規格，不是原作正典數字。
+floor: 47
+zone_id: "floor-047-floria"
+zone_name: "芙洛莉亞、回憶之丘與巨大花之森（繁花之城）"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依原作地景錨點與 Act V 規格建立五感參數，待 gg 逐字審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 99.4
+  air_density_kg_m3: 1.18
+
+climate:
+  base_temp_c:
+    day: 23.5
+    night: 15.0
+  humidity_percent: 62
+  wind:
+    dominant_direction: "S"
+    speed_m_s_range: [1.5, 5.5]
+    gust_character: "南風沿回憶之丘溪谷吹向芙洛莉亞，帶著花粉、濕土與溪水涼意；穿過南門銀白花拱時被藤蔓切碎，發出細密的葉片摩擦聲。巨大花之森內風速被巨花莖幹削弱，花瓣開合會造成局部上升氣流，落瓣常逆著地面風向飄移，是判讀假路的線索"
+  weather_cycle:
+    - state: "clear_spring"
+      probability: 0.58
+    - state: "pollen_haze"
+      probability: 0.22
+    - state: "light_rain"
+      probability: 0.14
+    - state: "high_altitude_mist"
+      probability: 0.06
+
+lighting:
+  sky_dome_ceiling_height_m: 390
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2950
+  night_ambient_source: "人工星幕冷白微光、芙洛莉亞花壇邊的暖色石燈、回憶之丘白石的微弱反光；夜間花色退去，只剩香氣與溪聲標示道路"
+  steel_visibility_percent: 35
+  steel_castle_visibility: "35%（Act V 規格，明寫）。南門銀白花拱的金屬骨架、樓層外緣鋼鐵護欄、東北迷宮塔外露鉚接鋼環與上層底盤陰影共同構成鋼鐵錨點；花海越盛，抬頭看見的鉚釘與桁架越提醒玩家這不是自然花園"
+
+sensory_details:
+  olfactory_scents:
+    - source: "芙洛莉亞轉移門廣場花壇"
+      intensity: 0.78
+      note: "多種花香混在一起，先甜後粉，久站會讓鼻腔發癢；紅磚被曬暖後帶出濕土與礦物氣味，雨後最明顯"
+    - source: "南門銀白花拱"
+      intensity: 0.55
+      note: "白花清香與藤蔓青澀味壓過金屬冷意；走出拱門後香氣突然變淡，野外草丘的泥土與怪物腥氣開始混入"
+    - source: "回憶之丘跨溪橋"
+      intensity: 0.48
+      note: "溪水、濕石與兩旁花壇的香氣交界；橋上風向改變時，能聞到丘頂林木的陰涼氣息"
+    - source: "巨大花之森"
+      intensity: 0.86
+      note: "濃花香、腐殖土與蛛絲的乾燥氣味疊在一起；香氣越甜，越可能接近捕蠅草型怪物的伏擊區"
+    - source: "蜜鐘村花材工坊"
+      intensity: 0.64
+      note: "蜂蜜、曬乾花瓣、香料與銅鐘金屬味；與芙洛莉亞的鮮花香不同，這裡是加工與保存的味道"
+  tactile_surfaces:
+    - material: "廣場窄石路與紅磚花壇邊"
+      friction: 0.72
+      temperature_feel: "正午紅磚微燙，石路陰影處涼爽；花葉擦過褲管時有輕微濕意"
+      footstep_feedback: "腳步聲短而清脆，花壇邊的碎土會讓鞋底打滑半步"
+    - material: "南行草丘道路"
+      friction: 0.64
+      temperature_feel: "表層草葉曬暖，下層土壤保留溪谷涼意；雨後泥濘黏鞋"
+      footstep_feedback: "草莖折斷聲連續，掩蓋小型怪物接近聲，但大型植物怪的根部移動會讓地面傳來低震"
+    - material: "回憶之丘紅磚陡路"
+      friction: 0.68
+      temperature_feel: "坡面紅磚被花壇遮影，觸感涼而潮；丘頂白石附近溫度略低"
+      footstep_feedback: "上坡腳步聲被兩旁花壇吸掉一半，陸生海葵型怪物潛伏處的花瓣異常平整、踩下回彈較慢"
+    - material: "巨大花之森落瓣地面"
+      friction: 0.52
+      temperature_feel: "落瓣厚而濕滑，莖幹表面有黏液與蛛絲殘留"
+      footstep_feedback: "腳步陷落約兩公分，聲音被落瓣吞掉；蛛絲受力時會傳來細微弦音"
+    - material: "Boss 房精雕花磚"
+      friction: 0.74
+      temperature_feel: "乾磚溫潤，水道沖洗後迅速變涼且濕滑"
+      footstep_feedback: "乾磚腳步聲清晰，水道邊緣有水聲與鱗粉被沖走的沙沙聲；濕磚急停會留下長刮痕"
+  soundscape_layers:
+    ambient_bed: "風拂花海的連續沙沙聲為底，遠處溪水與蜜蜂振翅聲交錯；芙洛莉亞城內混入人聲、杯盤聲與花壇澆水聲"
+    midground_events:
+      - "南門花拱藤蔓在陣風中摩擦金屬骨架，發出細密鈴聲般的輕響"
+      - "回憶之丘跨溪橋下水聲穩定，橋面木板在多人通過時有低沉共振"
+      - "巨大花之森巨花開合時，莖幹發出緩慢的纖維拉伸聲，花瓣邊緣掃過蛛絲會撥出單音"
+      - "蜜鐘村銅鐘依花期與工坊班次敲響，不是整點報時，而是提醒花材翻曬與商隊裝貨"
+      - "夜間芙洛莉亞人聲退去，只剩石燈油煙味、遠處溪聲與偶爾的使魔鳴叫"
+    spatial_acoustics: "芙洛莉亞廣場開闊但花壇吸音，人聲距離感比實際更近；回憶之丘陡路兩旁花壇形成窄聲道，腳步與怪物根部摩擦聲會被放大；巨大花之森聲音被巨花與落瓣多重吸收，方向判讀必須結合花影與落瓣飄移"
+
+# 玩法連動參數（本計畫原創；與 README、boss.md、quests 共用同一套語言）
+gameplay_modifiers:
+  pollen_density:
+    scale: "0-5"
+    gain: "巨大花之森、Boss 房蝶群集結、花粉霧天氣中逐漸上升；芙洛莉亞主街區與回憶之丘紅磚路維持低濃度"
+    decay: "退到上風側、水道沖洗、降雨或離開花粉區後逐漸下降"
+    effects:
+      - stacks: "1-2"
+        note: "視野邊緣有漂浮花粉，僅作警告；花香變濃，索敵距離小幅下降"
+      - stacks: "3-4"
+        note: "索敵距離 -20%，劍技前搖判定變鈍，呼吸聲放大；攻略紀律線是三層就輪替退場"
+      - stacks: 5
+        note: "持續消耗體力並降低移動速度；花粉本身不直接致死，危險來自看不清怪物與隊友位置"
+  pneuma_flower_rule:
+    canon_boundary: "只能復活使魔；必須由失去使魔的馴獸師本人到場才綻放；使魔死亡三天後心道具變成遺物便不能復活"
+    design_rule: "任務與 NPC 不得提供代採、囤貨、販售或保證復活服務；護送只能保護本人抵達"
+  safe_town_boundary:
+    floria: "芙洛莉亞主街區與轉移門廣場為安全區；南門銀白花拱是視覺邊界，拱門外進入野外規則"
+    patrol_rule: "南門巡邏隊可提供同行與路線情報，不得盤問回程者是否取得靈魂之花"
+  steel_anchor_hooks:
+    - "南門銀白花拱金屬骨架：花藤越盛，越能看見人工編織的鋼網"
+    - "東北迷宮塔鉚接鋼環與檢修梯：藤蔓覆蓋下仍露出工業結構"
+    - "Boss 房外圈鋼鐵護欄與上層底盤陰影：軍團蝶真影判讀的一部分"
+
+# 引擎載入補充（深化備稿，本計畫原創）
+mist_system:
+  type: "pollen_haze"
+  visibility_m_range: [35, 220]
+  density_range: [0.0, 0.65]
+  note: "花粉霧降低能見度並放大呼吸聲；降雨與水道沖洗可降低濃度"
+sub_zones:
+  - zone_id: "floor-047-floria-town"
+    zone_tag: "safe_zone"
+    name_zh: "芙洛莉亞主街區"
+  - zone_id: "floor-047-hill-of-memories"
+    zone_tag: "field"
+    name_zh: "回憶之丘"
+  - zone_id: "floor-047-giant-flower-forest"
+    zone_tag: "field"
+    name_zh: "巨大花之森"
+  - zone_id: "floor-047-labyrinth"
+    zone_tag: "labyrinth"
+    name_zh: "花冠迷宮塔"
+acoustic_attenuation_db_per_10m:
+  open_hills: 6
+  floria_plaza: 4
+  giant_flower_forest: 11
+  labyrinth: 3
+zones:
+  - zone_id: "floor-047-floria-town"
+    zone_tag: "safe_zone"
+    name_zh: "芙洛莉亞主街區"
+    name_en: "Floria Town"
+    spawn: true
+    spawn_point: "Floria Teleport Gate Plaza"
+  - zone_id: "floor-047-honeybell-village"
+    zone_tag: "safe_zone"
+    name_zh: "蜜鐘村"
+    name_en: "Honeybell Village"
+    spawn: false
+  - zone_id: "floor-047-hill-of-memories"
+    zone_tag: "field"
+    name_zh: "回憶之丘"
+    name_en: "Hill of Memories"
+    spawn: false
+  - zone_id: "floor-047-giant-flower-forest"
+    zone_tag: "field"
+    name_zh: "巨大花之森"
+    name_en: "Forest of Giant Flowers"
+    spawn: false
+  - zone_id: "floor-047-labyrinth"
+    zone_tag: "labyrinth"
+    name_zh: "花冠迷宮塔"
+    name_en: "Coronet Labyrinth"
+    spawn: false
+map_space:
+  topology: "Floria center-south; Hill of Memories south; Giant Flower Forest north; labyrinth northeast"
+  diameter_km: 5.4
+  steel_visibility_percent: 35
+  connections:
+    - {from: "floor-047-floria-town", to: "floor-047-hill-of-memories", via: "south gate arch, stream bridge, red-brick path"}
+    - {from: "floor-047-floria-town", to: "floor-047-giant-flower-forest", via: "north flower hills"}
+    - {from: "floor-047-floria-town", to: "floor-047-labyrinth", via: "northeast supply road"}

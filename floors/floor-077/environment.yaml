@@ -1,0 +1,43 @@
+# 全感官環境規格模板（Sensory Environment Spec v0.1）
+# 專為未來的物理環境模擬與全感官潛行引擎設計
+floor: 77
+zone_id: "floor-077-main-town"
+zone_name: "交通驛站（名稱待定）"
+human_curator: "@jeffrey14023"
+ai_assisted: true
+ai_role: "AI helped with workflow and formatting; concept selected by contributor"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.225
+
+climate:
+  base_temp_c:
+    day: 24.0
+    night: 20.0
+  humidity_percent: 78
+  wind:
+    dominant_direction: "冬季偏东北风，夏季偏西南风"
+    speed_m_s_range: []
+    gust_character: ""
+  weather_cycle: []
+
+lighting:
+  sky_dome_ceiling_height_m: null
+  sunlight_kelvin_noon: null
+  sunset_kelvin: null
+  night_ambient_source: ""
+
+sensory_details:
+  olfactory_scents: []
+
+  tactile_surfaces:
+    - material: "木棧道"
+      friction: null
+      temperature_feel: ""
+      footstep_feedback: "濕地環境下容易打滑"
+  soundscape_layers:
+    ambient_bed: "雨天可听见雨落在木棧道上的聲音；雷雨天偶發雷聲；無雨時不播放雨聲。"
+    midground_events: []
+    spatial_acoustics: ""

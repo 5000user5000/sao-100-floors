@@ -1,0 +1,160 @@
+# 第 16 層全感官環境規格（Floor 16 Sensory Environment Spec）
+# 考據分層：Integral Factor 遊戲版僅提供「極端炎熱、飲用水取得困難」與 Venasaxum Water Vein / Venasaltus Wetwood 區名；
+# 以下數值、城鎮、玩法參數全為本計畫原創規格，非原作或遊戲版數值。
+floor: 16
+zone_id: "floor-016-veinwell-town"
+zone_name: "汲脈鎮、水脈裂隙帶與濕木林（鹽脈濕木）"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依遊戲版主題錨點與 Act II 規範建立環境參數；原作未描寫第 16 層"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 98.6
+  air_density_kg_m3: 1.18
+
+climate:
+  base_temp_c:
+    day: 33.0
+    night: 18.0
+  humidity_percent: 38
+  wind:
+    dominant_direction: "SE"
+    speed_m_s_range: [3.0, 8.0]
+    gust_character: "東南熱風穿過鹽殼裂縫時帶鹽粉與低沉哨音，吹入濕木林後被樹冠切碎成潮濕的沙沙聲；午後陣風會把蒸發池的鹹汽推向汲脈鎮，遮陽布與集露布同時拍打"
+  weather_cycle:
+    - state: "salt_glare"
+      probability: 0.45
+    - state: "hot_wind_salt_dust"
+      probability: 0.25
+    - state: "wetwood_mist"
+      probability: 0.20
+    - state: "brief_condensation_rain"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 400
+  sunlight_kelvin_noon: 5900
+  sunset_kelvin: 2750
+  night_ambient_source: "人工星幕冷白微光、汲脈鎮蒸餾棚銅槽反光與棧道鹽磚燈暖光；濕木林葉面凝露在夜裡形成細碎亮點"
+  steel_castle_visibility: "約 20%（Act II）。汲脈鎮汲水塔鉚接鋼柱直貫上層底盤陰影，外緣鋼鐵護欄與迷宮水閘鋼門在鹽原反光中清晰可見；濕木林深處抬頭可見上層底盤邊緣與外掛桁架"
+
+zones:
+  - zone_id: "floor-016-veinwell-town"
+    name_zh: "汲脈鎮"
+    zone_tag: safe_zone
+    spawn: true
+    canon_status: "本計畫原創"
+    temp_c_range: [24.0, 36.0]
+    humidity_percent_range: [30, 48]
+    note: "鹽殼台地上的配水主城；鹽粉、蒸餾白汽、集露布與汲水塔鋼柱"
+  - zone_id: "floor-016-venasaxum-water-vein"
+    name_zh: "維納薩克薩姆水脈"
+    zone_tag: field
+    spawn: false
+    canon_status: "Integral Factor 遊戲版區名；地形原創"
+    temp_c_range: [28.0, 39.0]
+    humidity_percent_range: [22, 40]
+    note: "鹽殼裂隙帶，地下水聲可聞而不可直飲；鹽花與高空水晶砂沉積"
+  - zone_id: "floor-016-venasaltus-wetwood"
+    name_zh: "維納薩爾圖斯濕木林"
+    zone_tag: field
+    spawn: false
+    canon_status: "Integral Factor 遊戲版區名；地形原創"
+    temp_c_range: [21.0, 31.0]
+    humidity_percent_range: [62, 86]
+    note: "樹根棧橋、葉面凝露與根道空洞；鹽塵低但足下不穩"
+  - zone_id: "floor-016-wetwood-rainmarsh"
+    name_zh: "雨林沼澤子區"
+    zone_tag: field
+    spawn: false
+    canon_status: "社群貢獻 @isc777 Issue #112，Tier 2 整合"
+    temp_c_range: [23.0, 32.0]
+    humidity_percent_range: [78, 95]
+    note: "濕木林南端低窪，六至七成水面覆蓋、倒木成橋；環境聲隨危險度由鳥鳴轉為寂靜，鱷群接近時鳥鳴驟停"
+  - zone_id: "floor-016-salt-mirror-heatplain"
+    name_zh: "鹽鏡熱原"
+    zone_tag: field
+    spawn: false
+    canon_status: "本計畫原創"
+    temp_c_range: [32.0, 42.0]
+    humidity_percent_range: [16, 28]
+    note: "蒸發池與熱擾動造成假湖景象；熱壓與鹽塵遮蔽最強"
+  - zone_id: "floor-016-underground-aqueduct"
+    name_zh: "地下汲水廊與鹽閘迷宮塔"
+    zone_tag: labyrinth
+    spawn: false
+    canon_status: "本計畫原創"
+    temp_c_range: [18.0, 27.0]
+    humidity_percent_range: [55, 80]
+    note: "配重水閘、鹽堵清淤點與鋼鐵支撐柱；水位決定支道開閉"
+
+sensory_details:
+  olfactory_scents:
+    - source: "鹽殼熱原"
+      intensity: 0.55
+      note: "曬熱鹽殼、鹹汽與礦物的乾澀氣味，正午最濃，吸入時鼻腔先感到刺癢"
+    - source: "汲脈鎮蒸餾棚巷"
+      intensity: 0.65
+      note: "鹽鍋焦香、濕布、銅槽水汽與根菜湯味混在一起，是清水被製造出來的味道"
+    - source: "濕木林清晨"
+      intensity: 0.5
+      note: "樹皮、腐葉、凝露與微鹹地下水的潮味；走出林緣，鹽塵味會突然回來"
+    - source: "地下汲水廊"
+      intensity: 0.4
+      note: "冷石、鐵鏽與流動地下水的氣味，水位上升前空氣會先變悶"
+  tactile_surfaces:
+    - material: "鹽殼地表"
+      friction: 0.66
+      temperature_feel: "正午燙腳且反光刺眼，裂縫邊緣鋒利；夜間迅速轉涼並凝結薄露"
+      footstep_feedback: "每一步都連續脆裂，聲音能暴露行蹤，也能預警怪物接近"
+    - material: "濕木根橋"
+      friction: 0.52
+      temperature_feel: "清晨覆凝露而濕滑，正午樹蔭下涼爽；根面有細鹽結晶，抓握時刺手"
+      footstep_feedback: "木質悶響與水滴聲交替，空洞根道下方回音明顯"
+    - material: "汲脈鎮棧道石板"
+      friction: 0.7
+      temperature_feel: "遮陽處溫潤，向陽處燙腳；集露布下方石板常年微濕"
+      footstep_feedback: "石板與木棧交界有輕微彈性，配水廣場水位線刻痕可由靴底讀出"
+    - material: "地下汲水廊鹽泥"
+      friction: 0.45
+      temperature_feel: "冰涼黏稠，水位下降後露出鹽泥與舊刻痕"
+      footstep_feedback: "腳步陷落約兩公分，拔腳時有吸吮聲，掩蓋不了行蹤"
+  soundscape_layers:
+    ambient_bed: "熱風與鹽殼細碎脆響為底，汲脈鎮有蒸餾水滴與量水銅牌碰撞聲，濕木林有凝露滴落與根蛙叫聲，地下水道有持續水流低鳴"
+    midground_events:
+      - "配水廣場水位公告的銅鑼聲：正常一聲、配給兩聲、警戒三聲"
+      - "鹽殼營地測脈錘敲擊裂縫的回音，空洞與實心音高不同"
+      - "濕木林清晨凝露從葉面落入根窪的連續滴聲"
+      - "迷宮水閘轉動時配重鐵鏈與齒輪的低沉咬合聲"
+    spatial_acoustics: "鹽原開闊、聲音傳得遠但方向被熱擾動扭曲；濕木林聲音被樹冠吸收，距離感壓縮；地下汲水廊回音長，水聲會掩蓋步足與鑿擊聲"
+
+gameplay_modifiers:
+  heat_pressure:
+    note: "本計畫原創玩法：熱原、天窗熱光與 Boss 房熱區累積熱壓；退入陰影、濕木林、冷凝棚旁或淺水池邊消退。不直接致死，逼玩家輪替與補給"
+    max_stacks: 5
+    gain: "鹽鏡熱原正午每 10 秒 +1 層；一般鹽原每 25 秒 +1 層；濕木林與地下水道不累積"
+    decay: "退入陰影或冷凝區後每 3 秒 -1 層"
+    effects:
+      - stacks: "1-2"
+        note: "視野邊緣泛白、口渴感上升，作為警告"
+      - stacks: "3-4"
+        note: "索敵距離 -20%、劍技前搖判定變鈍；攻略紀律線是三層就退回陰影"
+      - stacks: 5
+        note: "持續扣減體力並降低移動速度；熱壓本身不直接致死"
+  salt_dust:
+    detection_range_modifier: -0.20
+    note: "鹽塵陣風時索敵距離下降，防鹽塵面巾可減輕視野遮蔽；聲音情報價值上升"
+  water_level:
+    note: "地下汲水廊與 Boss 蓄水廳共用原創水位語言：低水位利於斬濕木根索，中水位利於冷卻鹽殼，高水位強化濕木殼並封閉部分支道"
+    states: ["low", "middle", "high"]
+  crystal_rules:
+    note: "不移植 Integral Factor Chapter 2 道具不可用設定；本層回復與轉移結晶依一般規則使用"
+
+world_flag_hooks:
+  - flag: "flag_f015_cableway_reinforced"
+    effect: "承接第 15 層：懸索渡口提速使峽鹽與防鏽油補給穩定，汲脈鎮蒸餾棚維護價格下降"
+  - flag: "flag_f015_salt_convoy_canyon_route"
+    effect: "承接第 15 層：鹽貨準時抵達但商隊改走鹽殼大道，假泉情報熱度與護送報酬上升"
+  - flag: "flag_f016_water_ledger_to_f017"
+    effect: "啟向第 17 層：Boss 擊破後水位帳本、根脈地圖與商隊清水補給送往上層測繪隊；不預設第 17 層主題"

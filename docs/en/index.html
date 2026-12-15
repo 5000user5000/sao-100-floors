@@ -39,7 +39,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../styles.css" />
+  <link rel="stylesheet" href="../styles.css?v=3" />
 
   <!-- 2026 Unified @graph JSON-LD (English) -->
   <script type="application/ld+json">
@@ -145,6 +145,11 @@
         <a href="../" lang="zh-Hant" hreflang="zh-Hant">繁中</a>
         <a href="./" class="active" aria-current="page">EN</a>
       </div>
+      <button type="button" class="sao-sfx-btn" id="sao-sfx-toggle" aria-pressed="false" title="Toggle SAO Crystal Menu Chime SFX">
+        <span class="sfx-dot" aria-hidden="true"></span>
+        <span>SFX</span>
+      </button>
+      <a class="nav-cta nav-discord" href="https://discord.gg/B5aDevWKFs" target="_blank" rel="noopener" title="Join Official Discord Community">Discord ↗</a>
       <a class="nav-cta" href="https://github.com/waterdolphinkiller/sao-100-floors" target="_blank" rel="noopener">GitHub ↗</a>
     </nav>
   </header>
@@ -170,8 +175,24 @@
         </p>
 
         <div class="hero-actions">
-          <a class="btn-ivory" href="#atlas">Explore 100-Floor Atlas ↓</a>
-          <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml" target="_blank" rel="noopener">Claim a Floor ↗</a>
+          <a class="btn-ivory sao-cta-primary" href="#atlas">
+            <span class="sao-medallion" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="7"/></svg>
+            </span>
+            <span>Explore 100-Floor Atlas</span>
+          </a>
+          <a class="btn-brass sao-cta-dive" href="../demos/floor-001/">
+            <span class="sao-medallion dive" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/></svg>
+            </span>
+            <span>LINK START · 3D Floor 001</span>
+          </a>
+          <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml" target="_blank" rel="noopener">
+            <span class="sao-medallion" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 3 15 9 21 10 16.5 14.5 17.5 21 12 18 6.5 21 7.5 14.5 3 10 9 9 12 3"/></svg>
+            </span>
+            <span>Claim a Floor ↗</span>
+          </a>
         </div>
 
         <div class="hero-metrics" aria-label="Live Progress Metrics">
@@ -192,16 +213,19 @@
 
       <div class="scene-hud">
         <div class="hover-telemetry" id="scene-telemetry">
-          <div class="t-code" id="t-code">FLOOR 001 · Ø 10.00 KM</div>
-          <div class="t-name" id="t-name">Town of Beginnings &amp; Emerald Plains</div>
-          <div class="t-hint">Move cursor for optical depth · Click floor pins to inspect</div>
+          <div class="telemetry-core" aria-hidden="true"><span></span></div>
+          <div class="telemetry-body">
+            <div class="t-code" id="t-code">FLOOR 001 · Ø 10.00 KM</div>
+            <div class="t-name" id="t-name">Town of Beginnings &amp; Emerald Plains</div>
+            <div class="t-hint">Move cursor for optical depth · Click floor pins to inspect</div>
+          </div>
         </div>
         <div class="time-controls" role="group" aria-label="Aincrad Sky Time-of-Day Controls">
-          <button class="time-btn" data-time="dawn">Dawn</button>
-          <button class="time-btn" data-time="day">Day</button>
-          <button class="time-btn active" data-time="dusk">Dusk</button>
-          <button class="time-btn" data-time="night">Night</button>
-          <button class="time-btn" data-time="live">Live Clock</button>
+          <button type="button" class="time-btn" data-time="dawn"><i class="t-ico" aria-hidden="true">◐</i><span>Dawn</span></button>
+          <button type="button" class="time-btn" data-time="day"><i class="t-ico" aria-hidden="true">☀</i><span>Day</span></button>
+          <button type="button" class="time-btn active" data-time="dusk"><i class="t-ico" aria-hidden="true">◑</i><span>Dusk</span></button>
+          <button type="button" class="time-btn" data-time="night"><i class="t-ico" aria-hidden="true">☽</i><span>Night</span></button>
+          <button type="button" class="time-btn" data-time="live"><i class="t-ico" aria-hidden="true">◈</i><span>Live</span></button>
         </div>
       </div>
     </section>
@@ -363,22 +387,66 @@
           </div>
         </div>
 
-        <div class="monument-box reveal">
-          <div>
-            <div class="section-num">MONUMENT OF BUILDERS // HONORS &amp; CARDS</div>
-            <h3 style="font-family:'Cormorant Garamond',serif;font-size:28px;margin-bottom:14px;">Floor Keeper Credit, Last Attack Bonus &amp; SVG Player Cards</h3>
-            <p style="font-size:14.5px;color:var(--ink-stone);margin-bottom:22px;">
-              Merge your first PR to engrave your handle on the Monument of Builders and generate an embeddable NerveGear SVG Player Card for your GitHub profile. Complete a floor's final missing spec to claim its unique <strong>Last Attack Bonus</strong> honor.
-            </p>
-            <div style="display:flex;flex-wrap:wrap;gap:12px;">
+        <div class="sao-monument-shell reveal" id="monument-panel">
+          <div class="sao-monument-head">
+            <div>
+              <div class="section-num">MONUMENT OF BUILDERS // HONORS &amp; CARDS</div>
+              <h3>Floor Keeper Credit, Last Attack Bonus &amp; SVG Player Cards</h3>
+              <p>
+                Merge your first PR to engrave your handle on the Monument of Builders and generate an embeddable NerveGear SVG Player Card. Filter or search any builder on the left to inspect their full holographic card and jump directly to their floors.
+              </p>
+            </div>
+            <div class="sao-monument-links">
               <a class="btn-ivory" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/MONUMENT_OF_BUILDERS.md" target="_blank" rel="noopener">View Monument ↗</a>
-              <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/docs/REWARDS.md" target="_blank" rel="noopener">Rewards &amp; Cards Guide</a>
+              <a class="btn-brass" href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/docs/REWARDS.md" target="_blank" rel="noopener">Rewards Guide</a>
             </div>
           </div>
-          <div class="builders-cards" id="builders-cards">
-            <a href="https://github.com/waterdolphinkiller" target="_blank" rel="noopener">
-              <img src="../cards/waterdolphinkiller.svg" alt="SAO 100 Floors Builder Card for @waterdolphinkiller" width="560" height="210" loading="lazy" />
-            </a>
+
+          <div class="sao-monument-toolbar">
+            <div class="sao-bfilter-group" role="tablist" aria-label="Filter Builders by Tier">
+              <button type="button" class="sao-bfilter active" data-bfilter="all">All <span id="bf-count-all">0</span></button>
+              <button type="button" class="sao-bfilter" data-bfilter="founder">👑 Founder</button>
+              <button type="button" class="sao-bfilter" data-bfilter="la">🏆 Last Attack</button>
+              <button type="button" class="sao-bfilter" data-bfilter="keeper">🏰 Floor Keepers</button>
+            </div>
+            <input class="sao-bsearch" id="builder-search" type="search" placeholder="Search @handle or floor (e.g. 48, SYZBZ)..." aria-label="Search builders" />
+          </div>
+
+          <div class="sao-monument-drawer">
+            <div class="builder-roster" id="builder-roster" role="listbox" aria-label="Monument of Builders Roster"></div>
+
+            <div class="builder-stage" id="builder-stage" aria-live="polite">
+              <div class="builder-progress-track" aria-hidden="true"><div class="builder-progress-bar" id="builder-progress-bar"></div></div>
+              <div class="builder-stage-meta">
+                <span class="builder-tier-badge" id="bs-tier">FOUNDER EDITION</span>
+                <span class="builder-index-num" id="bs-index">01 / 01</span>
+              </div>
+
+              <div class="builder-card-3d" id="builder-card-3d">
+                <a id="builder-card-link" href="https://github.com/waterdolphinkiller" target="_blank" rel="noopener">
+                  <img id="builder-card-img" src="../cards/waterdolphinkiller.svg" alt="SAO 100 Floors Builder Card for @waterdolphinkiller" width="560" height="210" />
+                </a>
+                <div class="builder-card-sheen" aria-hidden="true"></div>
+              </div>
+
+              <div class="builder-stage-quote" id="bs-quote">"It must be a real floating castle of steel."</div>
+
+              <div class="builder-floor-row">
+                <span class="builder-floor-label">FLOORS</span>
+                <div class="builder-floor-chips" id="builder-floor-chips"></div>
+              </div>
+
+              <div class="builder-controls">
+                <div class="builder-nav-btns">
+                  <button type="button" class="sao-circle-nav" id="btn-builder-prev" aria-label="Previous builder">◀</button>
+                  <button type="button" class="sao-circle-nav" id="btn-builder-next" aria-label="Next builder">▶</button>
+                </div>
+                <div class="builder-action-btns">
+                  <button type="button" class="btn-brass sao-copy-btn" id="btn-copy-card">📋 Copy Card Markdown</button>
+                  <a class="btn-ivory sao-profile-btn" id="btn-builder-gh" href="https://github.com/waterdolphinkiller" target="_blank" rel="noopener">GitHub ↗</a>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -424,6 +492,30 @@
     </section>
   </main>
 
+  <!-- Canon SAO Floating Circular Spine Navigation -->
+  <nav class="sao-spine" id="sao-spine" aria-label="SAO Quick Circular Menu">
+    <a class="sao-spine-btn active" href="#top" data-section="top" aria-label="Aincrad Observatory">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l8 6v12H4V9l8-6z"/><path d="M9 21v-6h6v6"/></svg>
+      <span class="sao-spine-tip">Observatory</span>
+    </a>
+    <a class="sao-spine-btn" href="#architecture" data-section="architecture" aria-label="7 World Modules">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      <span class="sao-spine-tip">7 World Modules</span>
+    </a>
+    <a class="sao-spine-btn" href="#atlas" data-section="atlas" aria-label="100-Floor Atlas">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+      <span class="sao-spine-tip">100-Floor Atlas</span>
+    </a>
+    <a class="sao-spine-btn" href="#governance" data-section="governance" aria-label="Monument of Builders">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2l3 7h7l-5.5 4.2L18.5 21 12 16.8 5.5 21l2-7.8L2 9h7l3-7z"/></svg>
+      <span class="sao-spine-tip">Monument &amp; Cards</span>
+    </a>
+    <a class="sao-spine-btn sao-spine-dive" href="../demos/floor-001/" aria-label="Link Start to Floor 001 3D World">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>
+      <span class="sao-spine-tip">LINK START · Floor 001 3D</span>
+    </a>
+  </nav>
+
   <footer>
     <div class="footer-inner">
       <div>
@@ -432,6 +524,7 @@
       </div>
       <div class="footer-links">
         <a href="../">繁體中文</a>
+        <a href="https://discord.gg/B5aDevWKFs" target="_blank" rel="noopener">Discord</a>
         <a href="https://github.com/waterdolphinkiller/sao-100-floors" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/waterdolphinkiller/sao-100-floors/discussions" target="_blank" rel="noopener">Discussions</a>
         <a href="../llms.txt">llms.txt</a>
@@ -441,6 +534,6 @@
     </div>
   </footer>
 
-  <script type="module" src="../app.js"></script>
+  <script type="module" src="../app.js?v=3"></script>
 </body>
 </html>

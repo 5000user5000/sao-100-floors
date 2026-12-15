@@ -1,0 +1,84 @@
+# 第 38 層全感官環境規格（Floor 38 Sensory Environment Spec）
+# 對齊 STRATA_BIBLE 第 4 幕：原始密林幽光、高地雷雲；鋼鐵可見度 30%
+floor: 38
+zone_id: "floor-038-colossal-gorge"
+zone_name: "巨構峽谷／機偶神殿（科里基昂與厄利達諾斯河谷全域）"
+human_curator: "@hozircon"
+ai_assisted: true
+ai_role: "AI 依層主企劃整理參數初稿（v0.1），待人工審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 97.9
+  air_density_kg_m3: 1.17
+
+climate:
+  base_temp_c:
+    day: 21.0
+    night: 13.0
+  humidity_percent: 78
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [2.0, 6.0]
+    gust_character: "河谷沿河道吹送的穩定濕潤氣流；東段峽谷與並橋古道受地形收束影響可達 10-12 m/s，並帶動比夫羅斯特的懸吊索發出低頻嗡鳴；中段叢林樹冠下幾乎無風"
+  weather_cycle:
+    - state: "canopy_shafts"      # 晴日，林間光柱
+      probability: 0.40
+    - state: "valley_mist"        # 河谷晨霧，能見度 20-40 m
+      probability: 0.30
+    - state: "highland_thunder"   # 高地雷雲，雷聲在峽谷與纜索間反覆回響
+      probability: 0.20
+    - state: "drizzle"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 340
+  sunlight_kelvin_noon: 5400
+  sunset_kelvin: 2700
+  night_ambient_source: "科里基昂山洞內整夜不熄的燈火從洞口透出，河岸區碼頭點著漁燈；比夫羅斯特的懸吊纜索在月光下反出冷白細線，是夜間辨認方位的地標"
+  steel_castle_visibility: "約 30%。整層視覺以原始林與風化巨石為主；鋼鐵只出現在三處：吊起比夫羅斯特的合金懸吊索、科里基昂洞底配重井內的配重齒輪組、配重井夾層頂端可見的第 39 層底盤桁架"
+  scale_landmarks:
+    - name: "比夫羅斯特（Bifröst，不可抵達）"
+      note: "橋身斷面高約 33 m（約 10 層樓）、全長約 1.4 km，沿東段峽谷上空縱向橫越；與並橋古道水平相隔約 300 m；從赫利德斯基亞夫高台遠眺仍清晰可見。白天橋身在古道上投下長達數百公尺的陰影帶"
+    - name: "阿特拉斯神殿立面"
+      note: "立面高 50 m 以上（約 15 層樓），正門單扇高約 36 m；石塊紋路與模數與比夫羅斯特一致"
+
+sensory_details:
+  olfactory_scents:
+    - source: "科里基昂洞內區"
+      intensity: 0.5
+      note: "山洞內恆溫乾燥的岩石氣息，混著油燈煙、皮革與炭粉（拓本坊）；走到洞口就換成河水與魚市的濕氣"
+    - source: "赫利德斯基亞夫高台"
+      intensity: 0.35
+      note: "高處乾冷的風，帶著遠方河谷的水氣與草原的青草味；是全層空氣最清的地方"
+    - source: "中段叢林"
+      intensity: 0.6
+      note: "濕潤腐葉土、青苔、樹脂與林下菌類的悶甜氣味"
+    - source: "懸吊索金屬錨點"
+      intensity: 0.4
+      note: "冷金屬與潤滑油脂，靠近時空氣明顯偏涼"
+  tactile_surfaces:
+    - material: "風化青苔巨石"
+      friction: 0.55
+      temperature_feel: "陰面終日濕涼，陽面正午微溫"
+      footstep_feedback: "苔面吸音、略軟，雨後極滑"
+    - material: "河岸平原卵石淺灘"
+      friction: 0.48
+      temperature_feel: "河水冰涼，及踝深"
+      footstep_feedback: "卵石滾動、水花聲明顯，潛行困難"
+    - material: "並橋古道山壁石路"
+      friction: 0.64
+      temperature_feel: "走進比夫羅斯特的陰影帶時體感驟降數度，出了陰影才回暖"
+      footstep_feedback: "一側是山壁回音、一側是斷崖的空曠，腳步聲只往一邊傳"
+    - material: "阿特拉斯神殿刻紋石板"
+      friction: 0.72
+      temperature_feel: "乾燥、帶細微持續震動（底層配重齒輪運轉）"
+      footstep_feedback: "沉悶厚實，腳底能感到低頻共鳴；巨人尺度台階每級約 1.2 m，需攀爬"
+  soundscape_layers:
+    ambient_bed: "高空強風吹過樹冠的沙沙聲、瀑布水霧聲，底層混著比夫羅斯特深處傳來的低頻機械運轉共鳴（越往東越清楚，但沒有人知道那是什麼在運轉）"
+    midground_events:
+      - "懸吊索在陣風中的長音嗡鳴（音高隨風速上升）"
+      - "配重齒輪組每隔數分鐘一次的沉重咬合聲"
+      - "遊蕩修繕機偶補石時的細碎敲擊"
+      - "高地雷雲時，雷聲在峽谷兩壁與纜索間來回反射數秒"
+    spatial_acoustics: "峽谷呈長條形回音廊，聲音沿河道傳得極遠；古木林內高頻被樹冠吸收，只剩低沉聲響；並橋古道上喊話會在約 2 秒後從比夫羅斯特橋身反彈回來；阿特拉斯神殿大殿殘響極長，Boss 腳步聲比視線先到"

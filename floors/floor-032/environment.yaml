@@ -1,0 +1,139 @@
+# 第 32 層原創環境草案。物理與混音數值待場景測試。
+floor: 32
+zone_id: "floor-032-main-town"
+zone_name: "藏風谷"
+human_curator: "@CyberNovaPixelPulse"
+ai_assisted: true
+ai_role: "試擬地圖配置、五感、五帶微氣候與支線旗標，已由作者審閱"
+
+# 以下主城基準取自轉移門市集。高度以市集地面為 0 m，風向為來向。
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 100.0
+  air_density_kg_m3: 1.19
+
+climate:
+  base_temp_c: {day: 21, night: 15}
+  humidity_percent: 78
+  wind:
+    dominant_direction: "SW"
+    speed_m_s_range: [0.5, 3.5]
+    gust_character: "巷內背風，出石拱時涼風從左頰掃過，近瀑處有細密水珠。"
+  weather_cycle:
+    - {state: clear, probability: 0.50}
+    - {state: light_rain, probability: 0.30}
+    - {state: mist, probability: 0.20}
+
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 3100
+  night_ambient_source: "市集暖燈沿拱廊延伸，透過橋板可見谷底微弱的藍綠藻光。"
+  steel_castle_visibility: "第四幕約三成。北脊雲隙露出上層底盤的鉚接桁架，外緣鋼欄投影橫穿礦棚。"
+
+sensory_details:
+  visual_cues:
+    - "天瀑從兩排赭瓦間露出，向東走到外廊可見全幅。"
+    - "近處樹皮有深裂、舊釘孔和溼苔，遠峰依水氣深淺退成灰藍色。"
+  olfactory_scents:
+    - {source: "轉移門早餐攤", intensity: 0.6, note: "微焦梨皮、蜂蜜和黑麥麵包"}
+    - {source: "雨棚與樹橋", intensity: 0.4, note: "浸水的木頭和被踩碎的香草"}
+  gustatory_notes:
+    - {source: "蜂蜜烤梨", note: "梨皮微苦，切開後熱汁帶酸，尾韻是淡淡蜜甜。"}
+    - {source: "長桌烤銀鱒", note: "外皮脆鹹，魚肉有檸檬香草的清味。"}
+  tactile_surfaces:
+    - material: "市集磨石板"
+      friction: 0.72
+      temperature_feel: "日曬微溫，靠排水槽處涼濕"
+      footstep_feedback: "鞋底輕蹭，拱廊內有短回音"
+    - material: "雨後樹橋木板"
+      friction: 0.60
+      temperature_feel: "木紋吸水後微微隆起"
+      footstep_feedback: "空腔低響，靠近樹幹時轉實"
+    - material: "集水庭粗鑿石面"
+      friction: 0.76
+      temperature_feel: "冷硬，板縫排水"
+      footstep_feedback: "外圈靴聲乾脆，進入薄水區才有濺水聲"
+  soundscape_layers:
+    ambient_bed: "遠瀑低鳴，近處有市場人聲與風動布棚。"
+    midground_events: ["簷下滴水", "索輪轉動", "北脊遠雷"]
+    spatial_acoustics: "離開石拱，瀑聲由窄轉寬。走進住宅巷後，樹幹擋住市集人聲。"
+
+# 各測點代表局部體感。雷暴限北脊，主城天氣機率獨立。
+microclimates:
+  - {band: "天穹", site: "北脊礦棚", elevation_m: 210, temp_c: {day: 14, night: 9}, humidity_percent: 83, wind_m_s: [4, 11], cue: "局部雷暴前旗繩繃緊，鐵欄上結滿水珠。"}
+  - {band: "雲上", site: "南鞍剪毛棚", elevation_m: 140, temp_c: {day: 18, night: 12}, humidity_percent: 72, wind_m_s: [2, 7], cue: "短草順風伏倒，棚裡有乾草和羊毛脂味。"}
+  - {band: "群峰", site: "藏風谷市集", elevation_m: 0, temp_c: {day: 21, night: 15}, humidity_percent: 78, wind_m_s: [0.5, 3.5], cue: "背風簷下乾暖，露臺護欄沾著瀑霧。"}
+  - {band: "深林", site: "螢溪回水灣", elevation_m: -120, temp_c: {day: 17, night: 14}, humidity_percent: 93, wind_m_s: [0.2, 1.4], cue: "苔地回彈，腐葉味裡混著一點樹脂香。"}
+  - {band: "地底", site: "沉階湖", elevation_m: -165, temp_c: {day: 15, night: 15}, humidity_percent: 97, wind_m_s: [0, 0.6], cue: "手扶水尺時指尖發涼，滴水聲沿洞壁繞回。"}
+
+landmarks:
+  skyfall:
+    name: "天瀑"
+    view: "市集外廊"
+    trigger: "北脊蓄水湖常年溢流。雨後光源在觀者身後時，僅瀑霧內顯虹。"
+  cloud_tide:
+    name: "雲海潮汐"
+    view: "南鞍觀景台"
+    trigger: "晨昏谷霧雲頂由市集下方 60 m 緩升至上方 20 m 再回落，保留近處路標輪廓。"
+  living_night:
+    name: "生命之夜"
+    view: "螢溪回水灣、住宅橋"
+    trigger: "入夜後擾動的藻群沿渦流微亮，根邊蕈光常亮，螢蟲疏密不一。"
+  rising_mist:
+    name: "逆流霧瀑"
+    view: "南鞍觀景台"
+    trigger: "東壁迎西南風時，局部風速達 5 m/s 即捲起外緣細霧，主水柱方向不變。"
+
+# 支線只改變個人回訪所見所聞。缺值採下列預設，不參與迷宮或 Boss 判定。
+world_flags:
+  flag_f032_ticket_restored: false
+  flag_f032_first_cart: "undecided"
+  flag_f032_lamp_shaded: false
+flag_effects:
+  flag_f032_ticket_restored:
+    when_true: "市場船票翻面，展出拼合的兩處船印和舊航線。"
+  flag_f032_first_cart:
+    undecided: "礦棚木牌上並列兩會訂單。"
+    iron: "鐵轍排第一。次晨先聽見車軸磨響，再聽見腳步。"
+    eaves: "青簷排第一。次晨先聽見背籃輕碰，再聽見車輪。"
+  flag_f032_lamp_shaded:
+    when_true: "住宅橋燈光收至階面，回水灣的倒影變暗，長桌多一份烤梨。"
+
+# 標籤沿用共用系統。路線、試煉不讀取任何支線旗標。
+sub_zones:
+  - {id: town, tag: safe_zone, sites: [市集, 住宅橋, 觀景環廊, 公用菜畦, 共用烤爐, 主城站]}
+  - {id: villages, tag: safe_zone, sites: [林村, 牧村, 漁村]}
+  - {id: east, tag: field, sites: [曬索坪, 舊運材橋]}
+  - {id: north, tag: field, sites: [林內棧道, 南鞍, 西稜, 北脊礦棚, 公共礦道]}
+  - {id: lower, tag: field, sites: [西根道, 東水車階梯, 螢溪, 乾碼頭, 根廳, 沉階湖, 舊引水坡道]}
+  - {id: tower, tag: labyrinth, sites: [塔基東門, 塔基水門, 礦道塔門, 寬水渠, 濾池檢修梯, 前庭, 集水庭], anti_crystal_zone: false}
+
+# B 試點。由區域權威端計算，不寫入個人支線旗標。欄位供後續實作。
+ecology_pilot:
+  id: f032-firefly-creek
+  species: 芽角兔
+  predator: 灰頸貂
+  sites: [螢溪回水灣, 西根道, 東水車外林地]
+  window_minutes: 10
+  count_at: 螢溪回水灣
+  unique_player_caused_defeats_to_shift: 8
+  recover_below: 3
+  consecutive_quiet_windows: 2
+  normal_slots: [4, 4, 4]
+  shifted_slots: [2, 5, 5]
+  respawn_seconds: [45, 75]
+  move_existing_animals: false
+  price_effect: false
+  progression_effect: false
+
+# 首次空間試排，垂直座標以市集為零，平面投影不代表通路相交。
+layout_draft:
+  maps: [map-plan.svg, map-section.svg]
+  diameter_km: 6.9
+  peaks: {large: 12, medium: 43, small: 30, city_subset: 6}
+  town_area_km2: 1.2
+  outposts: [北脊礦棚, 南鞍驛站, 森林獵人營地, 地底研究營地, 瀑布觀景站]
+  elevations_m: {highest_rock: 240, high_housing: 60, hillside: -60, cave_bottom: -200}
+  skyfall_m: {lip: 110, pool: -120}
+  cave_area_km2: [6, 8]

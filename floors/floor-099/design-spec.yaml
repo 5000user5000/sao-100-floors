@@ -1,0 +1,316 @@
+# 第 99 層「天頂之門」引擎可載入深化規格（Tier 2 相容擴寫）
+# 出處分層：原作正典未描寫 99 層；Boss 連戰結構/LA 為
+# 《虛空斷章》Hollow Fragment 非正典考據；Integral Factor 記憶群島僅見異聞錄對照；
+# 本檔全部座標、數值、幀數據、作息與觸發條件均為【本計畫原創】校準值，
+# 供 Unreal/Godot/XR/Three.js 載入與試玩調整，不得宣稱為原作或遊戲原設定。
+floor: 99
+spec_id: "design-spec-floor-099"
+version: "2.0-deepening"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依聖經與 progression-curve 做 Tier 2 相容深化與數值校準，經層主審校"
+canon_status: "original_design_reference"
+frame_rate_basis: 60
+units: {length: "m", time: "s", frame: "1/60s", currency: "Col"}
+source_tiers:
+  canon: "75 層結束、76-100 未描寫、無魔法、74 層起 Boss 房結晶無效、75 層起封閉、擊敗後約 2h 開門"
+  hollow_fragment_non_canon: "99 層無獨立主城（76-100 層據點 Arc Sofia）、純 Boss 連戰、末 Boss Rulers of Hades/Lords of Hell、LA Sleipnir Ring；逐隻 Boss 名待複核"
+  integral_factor_non_canon: "Archipelago of Memories / Derek the Discipline Dragoon，僅異聞錄並列，不載入本規格"
+  original: "本檔其餘全部內容"
+progression:
+  strata_act: 10
+  act_class: "Signature"
+  diameter_km: 1.10
+  steel_visibility_percent: 100
+  recommended_level: [126, 132]
+  raid_size: 48
+  formulas:
+    exp_to_next: "round(120 * Lv^1.85)"
+    hp_max: "round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)"
+    attributes: ["STR", "AGI"]
+    points_per_level: 3
+  level_table:
+    - {level: 126, hp_max: 26678, exp_to_next: 922288}
+    - {level: 128, hp_max: 27176, exp_to_next: 949554}
+    - {level: 130, hp_max: 27675, exp_to_next: 977184}
+    - {level: 132, hp_max: 28177, exp_to_next: 1005178}
+  exp_decay: {below_player_by_8: 0.10, below_player_by_12: 0.0, last_attack_bonus_exp_mult: 1.15}
+  metal_tier: "紅玉隕金 / 終末純鋼"
+  key_materials: ["紅玉宮星核金屬", "終極純鋼錠"]
+  inn_night_col: [12000, 20000]
+map:
+  coordinate_system: {origin: "五連戰競技場中心", x: "東正", z: "南正", y_up: true, scale: "1 unit = 1 m"}
+  radius_m: 550
+  nodes:
+    - {id: teleport_gate, name_zh: "轉移門", pos: [0, 0, 470], zone_tag: safe_zone, radius_m: 18}
+    - {id: town_of_endings, name_zh: "終焉之鎮/門前驛", pos: [0, 2, 400], zone_tag: safe_zone, radius_m: 95}
+    - {id: farewell_plaza, name_zh: "送行廣場", pos: [0, 3, 330], zone_tag: safe_zone, radius_m: 42}
+    - {id: letter_room, name_zh: "留信室", pos: [-38, 3, 372], zone_tag: safe_zone, radius_m: 12}
+    - {id: supply_shop, name_zh: "最後補給所", pos: [36, 3, 376], zone_tag: safe_zone, radius_m: 14}
+    - {id: forge, name_zh: "鍛造維修間", pos: [72, 3, 402], zone_tag: safe_zone, radius_m: 16}
+    - {id: windbell_tower, name_zh: "聽風鐘塔", pos: [-430, 18, 80], zone_tag: field, radius_m: 26, height_m: 64}
+    - {id: hall_of_names, name_zh: "刻名迴廊", pos: [300, 6, 60], zone_tag: safe_zone, radius_m: 55}
+    - {id: stillwind_court, name_zh: "靜風庭院", pos: [238, 4, 168], zone_tag: safe_zone, radius_m: 34}
+    - {id: white_terraces, name_zh: "白石階梯台地", pos: [0, 10, 190], zone_tag: field, radius_m: 150}
+    - {id: outer_wind_ring, name_zh: "外環強風迴廊", pos: [0, 8, 0], zone_tag: field, ring_radius_m: 515, width_m: 7.2}
+    - {id: arena_gate, name_zh: "競技場入口", pos: [0, 14, 96], zone_tag: anti_crystal_zone, radius_m: 16}
+    - {id: fivefold_arena, name_zh: "五連戰競技場", pos: [0, 14, 0], zone_tag: anti_crystal_zone, diameter_m: 120, ceiling_m: 36}
+  edges:
+    - {from: teleport_gate, to: town_of_endings, distance_m: 78, walk_s: 56, run_s: 20}
+    - {from: town_of_endings, to: farewell_plaza, distance_m: 82, walk_s: 59, run_s: 21}
+    - {from: farewell_plaza, to: white_terraces, distance_m: 150, walk_s: 107, run_s: 38}
+    - {from: white_terraces, to: arena_gate, distance_m: 118, walk_s: 84, run_s: 30}
+    - {from: town_of_endings, to: windbell_tower, distance_m: 548, walk_s: 391, run_s: 137, note: "強風時段有效速度 x0.72"}
+    - {from: town_of_endings, to: hall_of_names, distance_m: 452, walk_s: 323, run_s: 113}
+    - {from: hall_of_names, to: stillwind_court, distance_m: 126, walk_s: 90, run_s: 32}
+    - {from: farewell_plaza, to: stillwind_court, distance_m: 286, walk_s: 204, run_s: 72}
+  art_scale: {corridor_min_width_m: 3.6, door_m: [2.3, 1.3], boss_room_min_diameter_m: 40, boss_room_min_ceiling_m: 18, male_height_m: 1.72, female_height_m: 1.62, eye_height_m: 1.58}
+  fog_of_war: "初抵僅亮轉移門與終焉之鎮；台地/迴廊/鐘塔親踏或購買情報圖解鎖"
+  spawn_policy:
+    field_mobs: "none"
+    quest_event_encounters:
+      - {id: wind_gargoyle, level: 124, quest: quest-f099-last-supper, count: [2, 4], respawn_s: null}
+      - {id: white_stone_sentinel, level: 127, quest: quest-f099-ninety-nine-bells, count: [3, 5], respawn_s: null}
+      - {id: bell_tower_bats, level: 128, quest: quest-f099-ninety-nine-bells, count: [6, 10], respawn_s: null}
+    gathering_nodes:
+      - {id: terrace_copper_scrap, zone: white_terraces, respawn_s: 900, yield: "銅材 1-3"}
+      - {id: ring_herbs, zone: outer_wind_ring, respawn_s: 1200, yield: "野蔥/岩耳/鹽晶花，強風時段品質 +1 階"}
+economy:
+  faucets_col: {quest_main: 30000, quest_side_range: [15000, 25000], gathering_sale_per_hour: [6000, 11000]}
+  sinks_col: {inn_night: [12000, 20000], full_repair_48_raid: 240000, potion_high: 8500, tomorrow_meal: 1200, bell_chart_copy: 500, wind_ribbon: 300}
+  supply_plan_branch:
+    durability: {repair_percent: 100, potions_per_player: 6}
+    recovery: {repair_percent: 80, potions_per_player: 10}
+  drop_tables:
+    boss_rush_common: [{item: "紅玉宮星核金屬碎片", chance: 0.65}, {item: "終極純鋼錠", chance: 0.35}]
+    last_attack: {item: "Sleipnir Ring", source_tier: "hollow_fragment_non_canon", note: "原遊戲屬性；本計畫換算待維護者核定，不編造"}
+quests:
+  - quest_id: quest-f099-final-preparation
+    state_machine: [unavailable, available, active, ready_to_turn_in, completed]
+    stages: [briefing, supply_decision, roster_decision, warning_decision, sign_roster]
+    branch_flags: {flag_f099_supply_plan_chosen: ["durability", "recovery"]}
+    flags_set: [flag_f099_raid_prepared, flag_f099_roster_locked]
+    fail_policy: "soft_fail_forward：決策不可逆但不鎖死主線"
+    rewards_col: 30000
+  - quest_id: quest-f099-ninety-nine-bells
+    state_machine: [unavailable, available, active, ready_to_turn_in, completed]
+    stages: [inspect_bells, obtain_copper, repair, hang_in_strong_wind, calibrate]
+    branches: {A_force: "快，巨蝠遭遇率 +35%", B_life_skill: "慢，預警判讀容錯 +0.4s", C_buy_copper: "抽主線維修配額 12%"}
+    flags_set: [flag_f099_bells_repaired]
+    effect: {wind_warning_s: [3, 5]}
+    rewards_col: 25000
+  - quest_id: quest-f099-last-supper
+    state_machine: [unavailable, available, active, ready_to_turn_in, completed]
+    stages: [missing_ingredients, gather_or_buy, cook, farewell_meal]
+    branches: {A_strong_wind: "全份額", B_weak_wind: "湯份額 50%", C_caravan: "價格 x3，商隊上桌劇情"}
+    flags_set: [flag_f099_last_supper_shared]
+    rewards_col: 20000
+  - quest_id: quest-f099-letter-to-floor1
+    state_machine: [unavailable, available, active, completed, declined_recoverable]
+    stages: [rules, write_or_decline, seal_and_mount]
+    flags_set: [flag_f099_letter_left]
+    rewards_col: 15000
+npcs:
+  five_class_mapping:
+    merchant_smith_tailor: ["米菈（商人）", "鍛造維修間服務員（未命名服務模板）"]
+    informant: ["風見（風勢/鐘聲情報）"]
+    quest_resident: ["賽門（留信/刻名/名冊）"]
+    town_guard: ["門前驛守望輪值模板（游標顏色判定，safe_zone 邊界巡邏）"]
+    ai_raid_partner: ["層主角色為被困玩家 is_ai_npc=false；AI 夥伴行為樹見 behavior_trees"]
+  schedules:
+    - character_id: char-f099-simon-gatekeeper
+      traits: {warmth: 0.82, patience: 0.94, directness: 0.55, humor: 0.30}
+      knowledge: {known: ["留信登記", "刻名規矩", "送行報到"], unknown: ["100 層內容", "信件內容"]}
+      routine:
+        - {time: "06:00-12:00", at: letter_room, activity: "清點信件/描金刻名", service: open, priority: 3}
+        - {time: "12:00-18:00", at: farewell_plaza, activity: "接待報到", service: open, priority: 3}
+        - {time: "18:00-02:00", at: letter_room, activity: "值夜留燈", service: open, priority: 4}
+        - {time: "02:00-06:00", at: hall_of_names, activity: "深夜巡廊（深談窗口）", service: dialogue_only, priority: 2}
+    - character_id: char-f099-mira-supplier
+      traits: {warmth: 0.78, patience: 0.62, directness: 0.88, humor: 0.71}
+      knowledge: {known: ["庫存/價格浮動", "維修排程", "送行餐食材"], unknown: ["100 層內容"]}
+      routine:
+        - {time: "05:30-11:00", at: supply_shop, activity: "盤點/熬湯/維修登記", service: open, priority: 4}
+        - {time: "11:00-17:00", at: supply_shop, activity: "採購配給諮詢", service: open, priority: 4}
+        - {time: "17:00-22:00", at: supply_shop, activity: "熱飯尖峰", service: open, priority: 5}
+        - {time: "22:00-05:30", at: supply_shop, activity: "留燈溫湯/盤應急結晶", service: limited, priority: 2}
+    - character_id: char-f099-kazami-windwatcher
+      traits: {warmth: 0.66, patience: 0.58, directness: 0.80, humor: 0.45}
+      knowledge: {known: ["鐘聲音高判讀", "外環風勢週期", "啞鐘位置"], unknown: ["100 層內容", "亂流時保證判讀"]}
+      routine:
+        - {time: "06:00-10:00", at: windbell_tower, activity: "校準風向帶/晨報", service: open, priority: 4}
+        - {time: "10:00-16:00", at: outer_wind_ring, activity: "巡檢鐵環錨點", service: field_dialogue, priority: 3}
+        - {time: "16:00-23:00", at: windbell_tower, activity: "強風值守預警", service: open, priority: 5}
+        - {time: "23:00-06:00", at: windbell_tower, activity: "夜間聽鐘班", service: dialogue_only, priority: 3}
+  behavior_trees:
+    town_npc_priority: ["生命危險", "任務事件", "玩家互動", "警戒", "作息", "idle"]
+    ai_partner: "玩家硬直或 HP<50% 時自動 Switch 拉仇恨；HP<20% 掩護喝藥（結晶無效區不用結晶）"
+boss_rush:
+  rules: {anti_crystal_zone: true, sealed_after_entry: true, rest_between: false, auto_teleport_between: true, gate_opens_after_s: 7200}
+  wind_pulse: {period_s: [38, 52], warning_s: 3, warning_s_bells_repaired: 5, push_force_m_s: 6.5, counter: "鐵環錨點/背風石柱/停止輸出穩站位"}
+  calibration: {standard_bar_hp: 12000000, total_bars: 11, target_duration_min: [55, 75], damage_unit: "Lv130 HP 27675 百分比；秒殺技前搖 >=0.8s"}
+  bosses:
+    - {order: 1, name: "Radiance Rebirth", form: "蟻獅型", bars: 2, hp: 24000000, phases: ["100-60% 流沙牽引", "60-25% 沙暴噴吐加入", "25-0% 牽引加速"]}
+    - {order: 2, name: "Blazing Rebirth", form: "騎士型", bars: 2, hp: 24000000, phases: ["100-60% 三連斬", "60-25% 盾牆推進", "25-0% 蓄力斬頻率上升"]}
+    - {order: 3, name: "Death Rebirth", form: "骷髏型", bars: 2, hp: 24000000, phases: ["100-60% 部位破壞", "60-25% 碎骨雨", "25-0% 假死重組（情報差）"]}
+    - {order: 4, name: "Chaos Rebirth", form: "龍型", bars: 2, hp: 24000000, phases: ["100-60% 空中俯衝", "60-25% 高壓吐息", "25-0% 落地窗口縮短"]}
+    - {order: 5, name: "Rulers of Deities", form: "雙刀聖騎士型", bars: 3, hp: 36000000, phases: ["100-60% 雙刀連斬", "60-25% 假動作逆袈裟", "25-0% 雙刀解放，風壓停止"]}
+  attacks:
+    - {boss: 1, name_zh: "流沙牽引", startup: 90, active: 240, recovery: 60, telegraph_s: 1.5, hitbox: "圓 r=34m 向心", damage_pct_hp: 0, effect: "位移/失衡", counter: "鐵環錨點"}
+    - {boss: 1, name_zh: "巨顎咬合", startup: 90, active: 8, recovery: 72, telegraph_s: 1.5, hitbox: "扇形 70deg r=14m", damage_pct_hp: 42, counter: "側滾+Switch"}
+    - {boss: 1, name_zh: "沙暴噴吐", startup: 66, active: 36, recovery: 84, telegraph_s: 1.1, hitbox: "錐形 90deg r=40m", damage_pct_hp: 18, effect: "視野遮蔽", counter: "背風站位聽鐘"}
+    - {boss: 2, name_zh: "熾焰三連斬", startup: 36, active: 18, recovery: 66, telegraph_s: 0.6, hitbox: "扇形 100deg r=9m x3", damage_pct_hp: 16, note: "單段；非秒殺技", counter: "逐段彈反，第三段後 Switch"}
+    - {boss: 2, name_zh: "盾牆推進", startup: 60, active: 150, recovery: 54, telegraph_s: 1.0, hitbox: "矩形 12x20m", damage_pct_hp: 12, effect: "擊退", counter: "分散+繞背"}
+    - {boss: 2, name_zh: "跪地蓄力斬", startup: 90, active: 10, recovery: 108, telegraph_s: 1.5, hitbox: "扇形 140deg r=18m", damage_pct_hp: 55, counter: "退出扇形，集火背部"}
+    - {boss: 3, name_zh: "骨臂橫掃", startup: 48, active: 14, recovery: 78, telegraph_s: 0.8, hitbox: "環形 r=8-22m", damage_pct_hp: 30, counter: "跳躍/伏身，打肘關節"}
+    - {boss: 3, name_zh: "碎骨雨", startup: 84, active: 60, recovery: 90, telegraph_s: 1.4, hitbox: "落點圓 r=3m x24", damage_pct_hp: 22, counter: "看地面影子移動"}
+    - {boss: 3, name_zh: "假死重組", startup: 180, active: 0, recovery: 0, telegraph_s: 3.0, hitbox: "機制", damage_pct_hp: 0, counter: "集火頭骨核心阻止重組"}
+    - {boss: 4, name_zh: "俯衝掠擊", startup: 90, active: 16, recovery: 84, telegraph_s: 1.5, hitbox: "直線 8x70m", damage_pct_hp: 48, counter: "橫向散開，追打尾部"}
+    - {boss: 4, name_zh: "高壓吐息", startup: 90, active: 48, recovery: 96, telegraph_s: 1.5, hitbox: "扇形 80deg r=45m", damage_pct_hp: 26, effect: "氣流+碎石（非魔法）", counter: "石柱背風+鐵環"}
+    - {boss: 4, name_zh: "落地碾壓", startup: 90, active: 12, recovery: 120, telegraph_s: 1.5, hitbox: "圓 r=20m+震波 r=34m", damage_pct_hp: 50, counter: "退出落點，Switch 集火翼根"}
+    - {boss: 5, name_zh: "雙刀交錯連斬", startup: 30, active: 24, recovery: 60, telegraph_s: 0.5, hitbox: "扇形 90deg r=7m x4", damage_pct_hp: 14, note: "單段；非秒殺技", counter: "雙坦交錯，第三擊後 Switch"}
+    - {boss: 5, name_zh: "假動作・逆袈裟", startup: 90, active: 8, recovery: 96, telegraph_s: 1.5, hitbox: "扇形 60deg r=10m", damage_pct_hp: 58, counter: "勿提前彈反，聽刀風"}
+    - {boss: 5, name_zh: "聖騎士衝鋒", startup: 90, active: 20, recovery: 84, telegraph_s: 1.5, hitbox: "直線 5x55m", damage_pct_hp: 44, counter: "側閃追背"}
+    - {boss: 5, name_zh: "終局・雙刀解放", startup: 60, active: 300, recovery: 120, telegraph_s: 1.0, hitbox: "全場連段模式", damage_pct_hp: 18, note: "單段；風壓停止，鐘聲全停", counter: "全隊輪替 Switch"}
+sword_skills:
+  - skill_id: "f099-example-1h-4hit"
+    weapon_type: "單手直劍"
+    required_proficiency: 600
+    trail_color: "青藍銀白"
+    pre_motion_ms: 320
+    post_motion_delay_ms: 700
+    hits:
+      - {at_ms: 0, damage_mult: 1.0, damage_type: slash, hitstop_ms: 55}
+      - {at_ms: 220, damage_mult: 1.1, damage_type: slash, hitstop_ms: 55}
+      - {at_ms: 440, damage_mult: 1.2, damage_type: slash, hitstop_ms: 60}
+      - {at_ms: 700, damage_mult: 1.6, damage_type: thrust, hitstop_ms: 70}
+  - skill_id: "f099-example-rapier-thrust"
+    weapon_type: "細劍"
+    required_proficiency: 600
+    trail_color: "淡粉金白"
+    pre_motion_ms: 260
+    post_motion_delay_ms: 650
+    hits:
+      - {at_ms: 0, damage_mult: 1.4, damage_type: thrust, hitstop_ms: 50}
+      - {at_ms: 300, damage_mult: 1.8, damage_type: thrust, hitstop_ms: 65}
+  - skill_id: "f099-example-2h-heavy"
+    weapon_type: "雙手巨劍"
+    required_proficiency: 850
+    trail_color: "琥珀深紅"
+    pre_motion_ms: 520
+    post_motion_delay_ms: 1600
+    hits:
+      - {at_ms: 0, damage_mult: 2.6, damage_type: slash, hitstop_ms: 70}
+sword_skill_rules:
+  switch_window: {party_switch_s: 3.0, residual_image_s: 0.25, note: "硬直 0.4-1.8s、無冷卻條"}
+environment_engine:
+  gravity_m_s2: 9.81
+  pressure_kpa: 94.5
+  mist_system: {cloud_sea_surge_visibility_m: [60, 180], clear_visibility_m: 1200}
+  acoustics_rt60_s: {letter_room: 0.7, supply_shop: 1.1, hall_of_names: 2.8, arena: 3.6, stillwind_court: 0.5}
+  scent_intensity_0_1: {supply_shop: 0.50, outer_ring: 0.35, stillwind_court: 0.45, arena: 0.40}
+  friction: {white_stone: 0.78, hall_wall: 0.65, arena_sand: 0.45, wet_stone: 0.52}
+music_triggers:
+  - {zone: town_of_endings, bpm: 72, key: "F major", intensity: 0.25, stems: [piano, guitar, bell_overtones, strings]}
+  - {zone: outer_wind_ring, bpm: null, key: "生成式鐘聲", intensity: 0.40, stems: [wind, bells_99]}
+  - {boss: 1, bpm: 96, key: "A minor", intensity: 0.65}
+  - {boss: 2, bpm: 124, key: "D minor", intensity: 0.78}
+  - {boss: 3, bpm: 84, key: "極簡低音鋼琴", intensity: 0.60, stinger: "假死重組全曲驟停 2s"}
+  - {boss: 4, bpm: 138, key: "銅管+風聲", intensity: 0.88}
+  - {boss: 5, bpm: 144, key: "終焉之鎮主題變奏到全管弦", intensity: 1.0, final_bar: "風聲鐘聲全停，僅鋼琴/小提琴/劍聲"}
+music_sfx:
+  sfx_ids_reused: ["combat-switch-dash", "combat-parry-clang", "sys-teleport-gate", "ui-hp-warning"]
+tech_art:
+  renderer: "Three.js WebGPURenderer + TSL（降級 WebGL2）"
+  physics: "Rapier3D WASM，friction 對接 environment.yaml"
+  assets: "Tripo3D/Meshy 減面、Mixamo 綁骨、gltf-transform .glb；Boss 2-5MB；圖 <=500KB"
+  budgets: {draw_calls_max: 120, target_fps: 60, npc_tris: [15000, 30000], crowd_tris: [5000, 10000]}
+  style: "日系半寫實電影級 3D、PBR、Albedo 禁純黑/純白、UI 曜石黑/象牙白/香檳金/星銀青"
+  save_flags: [flag_f099_raid_prepared, flag_f099_supply_plan_chosen, flag_f099_roster_locked, flag_f099_bells_repaired, flag_f099_letter_left, flag_f099_last_supper_shared, flag_f099_gate_opened]
+  cross_floor:
+    below: "98 層來客經轉移門抵達（不定義 98 層主題）"
+    above: "100 層紅玉宮：gate_opened 後 2h 開門，名冊留白交 100 層接力"
+    threads: ["未完名冊 F099 送行匯聚", "雲帆商隊最後補給隊"]
+acceptance_tests:
+  - "validate_floors.py 通過；design-spec.yaml 可被 YAML parser 載入"
+  - "五連戰全程 anti_crystal + sealed；任一秒殺技 telegraph >=0.8s"
+  - "flag_f099_bells_repaired 前後風壓預警 3s 到 5s，鐘聲音高同步改變"
+  - "四任務狀態機存讀檔/離區/拒絕分支不 softlock"
+  - "NPC 作息依時間切換座標與服務狀態，知識邊界不劇透 100 層"
+  - "競技場直徑 120m/挑高 36m，走廊 >=3.6m，60fps / draw calls <120"
+
+reference_pack_2_calibration:  # 第二輪深挖 C 組【設計參考/原創校準】
+  naming_style: "城鎮=歐洲造語（終焉之鎮為原創描述名+Town of Endings 英文並行）；高層 Boss 傾向 The 式現象名，沿用 Rebirth 名待複核；劍技名與連擊數/軌跡可互相推導"
+  price_anchor: "以本層旅館一晚 12000-20000 Col 為 1 單位：餐食約 0.2-0.3 單位、修理約 1-2 單位；結晶 NPC 售價原作未明示，本層浮動定價標原創"
+  sword_skill_frame_ranges: "原作未公開 ms 幀數據；中段 2-4 連擊 post 500-750ms、重單發 post 1200-1800ms，本檔範例已對齊"
+  npc_class_note: "五類中商人/情報商/任務居民有原作實例；城鎮衛兵與 AI 攻略夥伴為專案設計擴充，非正典"
+  pbr_materials:
+    polished_blade: {roughness: [0.05, 0.20], metalness: 1.0}
+    forged_steel: {roughness: [0.25, 0.45], metalness: 1.0}
+    oxidized_iron: {roughness: [0.55, 0.80], metalness: [0.85, 1.0]}
+    dry_stone: {roughness: [0.80, 0.95], metalness: 0}
+    leather: {roughness: [0.50, 0.80], metalness: 0}
+    crystal: {roughness: [0.10, 0.25], metalness: 0, emissive: true}
+    albedo_range: ["#14161A", "#EBE7DF"]
+    textures: "BaseColor sRGB + Normal + ORM (R=AO,G=Roughness,B=Metalness linear), KTX2/WebP"
+  lighting_kelvin: {main_noon: 6200, dawn_ruby_glow: 2400, inn_window: 2900, forge_fire: 1800, boss_arena_cold: 7500}
+  tech_implementation:
+    threejs: "three/webgpu 入口、await renderer.init()、TSL NodeMaterial；ShaderMaterial/onBeforeCompile/EffectComposer 不相容，改 TSL/PostProcessing；鎖定 three 版本"
+    rapier: "Kinematic Character Controller offset 0.01、capsule 角色、劍柄-劍尖膠囊掃掠防漏判、換層 world.free() 釋放 WASM 記憶體"
+
+exp_yield:  # 【本計畫原創設計】旅程模擬：Act X 每層 +3.4 級
+  floor_99_to_100_increment: 3936822
+  level_interpolation: [129.9, 133.3]
+  one_time:
+    quest_main: 450000
+    quest_side_total: 520000
+    boss_rush_milestone: [300000, 320000, 340000, 380000, 460000]
+    boss_rush_total: 1800000
+    last_attack_bonus_mult: 1.15
+    one_time_total: 2770000
+    coverage_percent: 70
+  repeatable:
+    name_zh: "朝聖試煉（競技場回響戰）"
+    note: "可重複事件，非守層 Boss、非野外常駐刷怪；避免終盤刷怪牆"
+    exp_per_hour: 200000
+    hours_to_fill_remainder: 5.8
+  boss_damage_rule: "以玩家 HP 百分比設計（attacks.damage_pct_hp），不用絕對值外推"
+income_baseline:  # 【本計畫原創設計】統一規格
+  formula: "expected_income_per_player = inn_median_col * 50"
+  inn_median_col: 16000
+  expected_income_col: 800000
+  breakdown_col: {quest_rewards: 80000, boss_rush_col: 420000, material_sale: 180000, gathering_services: 120000}
+  lodging_7_nights_percent: 14
+six_dimension_self_eval: {strata_fit: 19, sensory_physics: 19, narrative_tension: 19, interactivity: 15, cross_floor_ecology: 14, density: 9, total: 95}
+
+reference_pack_3_calibration:  # 第三輪統一規格【設計參考/本計畫原創】
+  exp_formula: "EXP_h_target = REQ_CORE(L) / target_hours; REQ_CORE(L)=round(120*L^1.85)"
+  target_hours_per_level: {lv125_130: 2.0, lv131_135: 2.5}
+  exp_per_hour_target:
+    - {level: 126, req_core: 922288, exp_h: 461144}
+    - {level: 128, req_core: 949554, exp_h: 474777}
+    - {level: 130, req_core: 977184, exp_h: 488592}
+    - {level: 132, req_core: 1005178, exp_h: 402071}
+  milestone_share_of_req: [0.25, 0.35]
+  milestone_exp:
+    floor_first_clear: "0.30*REQ"
+    boss_rush_first_clear_total: 1200000
+    quest_chain_total: 970000
+    one_time_total_v3: 2170000
+    note: "取代 v2 里程碑 1,800,000（佔增量 46% 過高）；v3 一次性佔 99->100 增量約 55%，其中里程碑保底落在每級 REQ 25-35% 帶"
+  repeatable:
+    name_zh: "朝聖試煉（競技場回響戰）"
+    base_exp_per_hour: 342000
+    remainder_exp: 1766822
+    hours_to_fill: 5.2
+  rested: {bonus: 0.50, cap_bars: 1.0, note: "旅館/靜風庭院休息累積【原創設計】"}
+  catchup: {bonus: 0.50, condition: "L < 124.9（樓層中心 129.9-5）", rule: "只追趕不超越樓層中心"}
+  boss_damage_pct_hp:  # 分母=同層合格裝備最大 HP，減傷前
+    auto_attack: {tank: [0.05, 0.12], non_tank: [0.15, 0.30]}
+    raidwide: [0.25, 0.40]
+    tankbuster_unmitigated: {tank: [0.70, 0.95], non_tank: ">=1.0"}
+    tankbuster_mitigated_tank: [0.35, 0.60]
+    mechanic_fail: [0.50, 1.00]
+    telegraph_s: {light: [0.3, 0.6], heavy_tankbuster_min: 1.5, arena: [2.5, 4.0], bible_floor: 0.8}
+    enrage: {type: soft, per_hp_bar: "+10% dmg/atk_speed", note: "正典查無 enrage，標原創；不用 hard enrage"}
+  durability_anchor: "五連戰總耐久 11 條（2+2+2+2+3）"

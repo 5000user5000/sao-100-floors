@@ -1,8 +1,9 @@
 # 第 99 層全感官環境規格（Floor 99 Sensory Environment Spec）
-# 感官核心：風、鐘、靜。外環強風與鐘聲，內環近乎無聲。
+# 感官核心（本計畫原創）：風、鐘、靜。外環強風與鐘聲，內環近乎無聲。
+# 考據錨點：Boss 連戰（虛空斷章，99 層無獨立主城，76-100 層據點為 Arc Sofia）；終焉之鎮為本計畫原創。
 floor: 99
-zone_id: "floor-099-gatewatch-post"
-zone_name: "天頂之門與門前驛"
+zone_id: "floor-099-town-of-endings"
+zone_name: "終焉之鎮與天頂之門"
 human_curator: "@roblox01011"
 ai_assisted: true
 
@@ -19,7 +20,7 @@ climate:
   wind:
     dominant_direction: "W"
     speed_m_s_range: [4.0, 14.0]
-    gust_character: "外環強風呈週期性脈衝，來臨前 3 秒聽風鐘塔鐘聲音高上升、風向帶先行揚起；內環與靜風庭院風速近乎為零，形成強烈的聲音與體感落差"
+    gust_character: "外環強風呈週期性脈衝，來臨前 3 秒聽風鐘塔鐘聲音高上升、風向帶先行揚起（支線《九十九枚鐘》完成後預警延長至 5 秒）；內環與靜風庭院風速近乎為零，形成強烈的聲音與體感落差"
   weather_cycle:
     - state: "high_altitude_clear"
       probability: 0.70
@@ -32,12 +33,43 @@ lighting:
   sky_dome_ceiling_height_m: 260
   sunlight_kelvin_noon: 6200
   sunset_kelvin: 2400
-  night_ambient_source: "人工星幕、門前驛的暖黃燈火、彩繪玻璃天穹的微光，以及天穹裂縫中紅玉宮漏下的微弱紅光"
+  night_ambient_source: "人工星幕、終焉之鎮的暖黃燈火、彩繪玻璃天穹的微光，以及天穹裂縫中紅玉宮漏下的微弱紅光"
   steel_castle_visibility: "100%（Act X 鋼鐵與神殿合一）：鍛金鋼骨拱門與彩繪玻璃天穹無處不在，抬頭即可看見第 100 層紅玉宮的底部結構與紅光裂縫；俯瞰外緣可見雲海與下方九十八層的鋼鐵骨架"
+
+# 多區域感官規格（本計畫原創分區；主城名與連戰結構為考據）
+zones:
+  - zone_id: "floor-099-town-of-endings"
+    zone_name: "終焉之鎮（Town of Endings，本計畫原創）主城與門前驛"
+    wind_speed_m_s_range: [2.0, 6.0]
+    ambient_temp_c: 14.0
+    dominant_sounds: ["鍛造間打鐵聲", "補給所人聲", "風向帶輕響", "遠處鐘塔混響"]
+    dominant_scents: ["熱湯與烤餅", "炭火", "皮革護甲油"]
+    tactile_note: "弧形擋風石牆內側溫暖乾燥，石板路被無數靴底磨得發亮"
+  - zone_id: "floor-099-windbell-tower"
+    zone_name: "聽風鐘塔與外環強風迴廊"
+    wind_speed_m_s_range: [8.0, 14.0]
+    ambient_temp_c: 8.0
+    dominant_sounds: ["九十九枚銅鐘混響", "強風呼嘯", "鐵環錨點金屬聲"]
+    dominant_scents: ["高空臭氧味", "白石灰塵"]
+    tactile_note: "護欄斷裂處須抓緊冰冷鐵環，風壓推擠感明顯，耳膜受壓"
+  - zone_id: "floor-099-quiet-areas"
+    zone_name: "刻名迴廊與靜風庭院"
+    wind_speed_m_s_range: [0.0, 0.5]
+    ambient_temp_c: 15.0
+    dominant_sounds: ["呼吸聲", "衣物摩擦", "井水滴落", "香草葉沙沙聲"]
+    dominant_scents: ["迷迭香", "井水濕石味"]
+    tactile_note: "刻名石牆被手掌摸過處光滑溫潤，庭院土壤柔軟微濕"
+  - zone_id: "floor-099-boss-arena"
+    zone_name: "五連戰競技場（The Fivefold Arena）"
+    wind_speed_m_s_range: [4.0, 12.0]
+    ambient_temp_c: 12.0
+    dominant_sounds: ["鐘聲預警", "劍技破空聲", "石室長殘響", "最終戰時鐘聲全停的靜默"]
+    dominant_scents: ["白石灰塵", "金屬摩擦的焦味", "冷汗與皮革"]
+    tactile_note: "白石地面冰涼堅硬，風壓脈衝時須抓緊鐵環；流沙戰地面鬆軟下陷、熱浪戰石板燙腳（場地變化為本計畫原創）"
 
 sensory_details:
   olfactory_scents:
-    - source: "門前驛補給所"
+    - source: "終焉之鎮補給所"
       intensity: 0.5
       note: "熱湯、烤餅與鍛造間炭火的混合氣味，在冷風中格外鮮明"
     - source: "外環強風迴廊"
@@ -46,19 +78,52 @@ sensory_details:
     - source: "靜風庭院"
       intensity: 0.45
       note: "香草園的迷迭香與井水濕潤的石頭味，全層最『像家』的角落"
+    - source: "五連戰競技場"
+      intensity: 0.4
+      note: "白石灰塵與金屬摩擦焦味，隨連戰推進逐漸混入汗味與血腥味的錯覺"
   tactile_surfaces:
     - material: "白石階梯與平台"
       friction: 0.78
       temperature_feel: "終年冰涼，正午也僅微溫；夜間寒意透過靴底傳上來"
-      footstep_feedback: "腳步聲在空曠台地上帶有長長的回音，越靠近中央巨門回音越短、越沉"
+      footstep_feedback: "腳步聲在空曠台地上帶有長長的回音，越靠近中央競技場回音越短、越沉"
     - material: "刻名迴廊石牆"
       friction: 0.65
       temperature_feel: "被無數手掌摸過的刻名處異常光滑溫潤"
       footstep_feedback: "迴廊內腳步聲被石牆吸收，只剩下衣物摩擦與呼吸聲"
+    - material: "競技場流沙區（第一戰）"
+      friction: 0.45
+      temperature_feel: "沙粒乾燥微溫，持續向中心流動"
+      footstep_feedback: "靴底下陷並被緩慢拖向中央，站穩需要持續調整重心"
   soundscape_layers:
-    ambient_bed: "外環永不停歇的風聲與九十九枚銅鐘的遠距混響；內環則驟然安靜，只剩旗幟與風向帶的輕響"
+    ambient_bed: "外環永不停歇的風聲與九十九枚銅鐘的遠距混響；內環驟然安靜，只剩旗幟與風向帶輕響"
     midground_events:
-      - "聽風鐘塔的鐘聲隨風勢改變音高，是全層的天然預警系統"
-      - "門前驛鍛造間規律的打鐵聲與補給所的人聲"
-      - "九重鎖迴廊深處偶爾傳來的巨型機關轉動與鎖鏈拖曳聲"
-    spatial_acoustics: "外環聲音被強風撕扯、方向感模糊；內環與刻名迴廊吸音極強，說話聲近得像耳語；Boss 房為巨大圓形石室，鐘聲與劍擊帶有莊嚴的長殘響"
+      - "聽風鐘塔鐘聲隨風勢改變音高，是全層與連戰風壓的天然預警系統"
+      - "終焉之鎮鍛造間規律打鐵聲與補給所人聲"
+      - "競技場方向偶爾傳來的巨型機關轉動與鎖鏈拖曳聲（連戰場地切換）"
+    spatial_acoustics: "外環聲音被強風撕扯、方向感模糊；內環與刻名迴廊吸音極強，說話聲近得像耳語；競技場為巨大圓形石室，鐘聲與劍擊帶莊嚴長殘響，最終戰最後一條血時鐘聲全停、只剩劍聲"
+
+# --- v2.0 深化：引擎欄位【本計畫原創】 ---
+sub_zones:
+  - {zone_id: "floor-099-town-of-endings", zone_tag: "safe_zone", center_m: [0, 2, 400], radius_m: 95}
+  - {zone_id: "floor-099-windbell-tower", zone_tag: "field", center_m: [-430, 18, 80], radius_m: 26}
+  - {zone_id: "floor-099-quiet-areas", zone_tag: "safe_zone", center_m: [270, 5, 115], radius_m: 70}
+  - {zone_id: "floor-099-boss-arena", zone_tag: "anti_crystal_zone", center_m: [0, 14, 0], radius_m: 60}
+mist_system:
+  cloud_sea_surge_visibility_m: [60, 180]
+  clear_visibility_m: 1200
+spatial_acoustics_rt60_s:
+  letter_room: 0.7
+  supply_shop: 1.1
+  hall_of_names: 2.8
+  boss_arena: 3.6
+  stillwind_court: 0.5
+wind_pulse:
+  period_s: [38, 52]
+  warning_s: 3
+  warning_s_bells_repaired: 5
+  push_force_m_s: 6.5
+tech:
+  renderer: "Three.js WebGPURenderer + TSL (fallback WebGL2)"
+  physics: "Rapier3D WASM; friction from tactile_surfaces"
+  audio: "Web Audio HRTF; rt60 from spatial_acoustics_rt60_s"
+  budgets: {draw_calls_max: 120, target_fps: 60}

@@ -12,6 +12,11 @@
   --brass-soft: rgba(201, 169, 110, 0.09);
   --ruby: #B3283B;
   --ruby-bright: #D94B5F;
+  --sao-amber: #F5A623;
+  --sao-amber-soft: rgba(245, 166, 35, 0.14);
+  --sao-amber-glow: rgba(245, 166, 35, 0.42);
+  --sao-pearl: rgba(246, 249, 253, 0.94);
+  --sao-green: #34E0A1;
   --line-subtle: rgba(243, 239, 230, 0.1);
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -115,49 +120,71 @@ body {
 }
 .nav a.nav-link:hover { color: var(--ink-ivory); }
 
-/* Prominent Refined Top-Right Language Switcher */
+/* Canon SAO Frosted Optical Pill Language Switcher */
 .lang-switch {
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--brass-hairline);
-  background: rgba(15, 17, 21, 0.72);
-  backdrop-filter: blur(8px);
-  overflow: hidden;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(243, 239, 230, 0.2);
+  background: rgba(14, 17, 24, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  gap: 2px;
 }
 .lang-switch a {
-  padding: 6px 11px;
+  padding: 5px 12px;
+  border-radius: 999px;
   font-family: "JetBrains Mono", "Inter", monospace;
-  font-size: 11px;
+  font-size: 10.5px;
   letter-spacing: 0.08em;
   text-decoration: none;
   color: var(--ink-stone);
-  transition: all 0.22s var(--ease-editorial);
+  transition: all 0.24s var(--ease-editorial);
 }
 .lang-switch a:hover {
   color: var(--ink-ivory);
-  background: rgba(201, 169, 110, 0.1);
+  background: rgba(245, 166, 35, 0.14);
 }
 .lang-switch a.active {
-  background: var(--brass);
-  color: #08090B;
-  font-weight: 600;
+  background: linear-gradient(135deg, #ffd176, var(--sao-amber));
+  color: #090b10;
+  font-weight: 700;
+  box-shadow: 0 0 14px rgba(245, 166, 35, 0.35);
 }
 
+/* Canon SAO 45° Chamfered Blade GitHub CTA */
 .nav-cta {
-  padding: 7px 16px;
-  border: 1px solid var(--brass-hairline);
-  color: var(--brass-bright);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 18px;
+  background: rgba(246, 249, 253, 0.08);
+  border: 1px solid rgba(243, 239, 230, 0.28);
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  color: var(--ink-ivory);
   text-decoration: none;
   font-family: "JetBrains Mono", monospace;
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+  backdrop-filter: blur(10px);
   transition: all 0.28s var(--ease-editorial);
 }
 .nav-cta:hover {
-  border-color: var(--brass-bright);
-  background: var(--brass-soft);
-  color: var(--ink-ivory);
+  border-color: var(--sao-amber);
+  background: rgba(245, 166, 35, 0.2);
+  color: #fff8ea;
+}
+.nav-cta.nav-discord {
+  background: rgba(88, 101, 242, 0.18);
+  border-color: rgba(124, 137, 255, 0.45);
+  color: #e6e9ff;
+}
+.nav-cta.nav-discord:hover {
+  border-color: #8b98ff;
+  background: rgba(88, 101, 242, 0.36);
+  color: #ffffff;
 }
 @media (max-width: 860px) {
   .nav a.nav-link { display: none; }
@@ -369,47 +396,101 @@ body {
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  margin-bottom: 42px;
+  gap: 12px;
+  margin-bottom: 40px;
 }
-.btn-ivory {
+
+/* Canon SAO 45° Chamfered Blade Optical Buttons (Zero flat AI rectangles!) */
+.btn-ivory,
+.btn-brass {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 13px 26px;
-  background: var(--ink-ivory);
-  color: #090A0C;
+  padding: 11px 22px;
   font-size: 13.5px;
-  font-weight: 600;
   letter-spacing: 0.05em;
   text-decoration: none;
-  border: 1px solid var(--ink-ivory);
-  transition: all 0.3s var(--ease-editorial);
+  overflow: hidden;
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  transition: transform 0.28s var(--ease-editorial), background 0.28s var(--ease-editorial), color 0.25s, border-color 0.25s, box-shadow 0.28s;
+}
+/* Sword Skill Diagonal Light-Blade Sweep on Hover */
+.btn-ivory::after,
+.btn-brass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 28%, rgba(255, 255, 255, 0.34) 48%, transparent 66%);
+  transform: translateX(-125%);
+  transition: transform 0.62s var(--ease-editorial);
+  pointer-events: none;
+}
+.btn-ivory:hover::after,
+.btn-brass:hover::after {
+  transform: translateX(130%);
+}
+
+/* Primary: Canon Pearl Frosted Optical Glass -> ignites Amber-Gold on hover */
+.btn-ivory {
+  background: linear-gradient(135deg, rgba(248, 250, 254, 0.96), rgba(226, 232, 240, 0.90));
+  color: #0b0e14;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
 }
 .btn-ivory:hover {
-  background: var(--brass-bright);
-  border-color: var(--brass-bright);
+  background: linear-gradient(135deg, #ffd680, var(--sao-amber));
+  border-color: #ffe2a4;
+  color: #090b10;
   transform: translateY(-2px);
 }
+
+/* Secondary: Translucent Obsidian Optical Glass with Rim Hairline */
 .btn-brass {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 13px 24px;
-  background: rgba(8, 9, 11, 0.58);
+  background: rgba(14, 18, 26, 0.68);
   color: var(--ink-ivory);
-  font-size: 13.5px;
   font-weight: 500;
-  letter-spacing: 0.05em;
-  text-decoration: none;
-  border: 1px solid var(--brass-hairline);
-  backdrop-filter: blur(10px);
-  transition: all 0.3s var(--ease-editorial);
+  border: 1px solid rgba(243, 239, 230, 0.26);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 .btn-brass:hover {
-  border-color: var(--brass);
-  background: var(--brass-soft);
+  border-color: var(--sao-amber);
+  background: rgba(245, 166, 35, 0.18);
+  color: #fff9ec;
   transform: translateY(-2px);
+}
+
+/* Emerald Crystal Highlight for Direct 3D Floor 001 LINK START CTA */
+.sao-cta-dive {
+  border-color: rgba(52, 224, 161, 0.52);
+  background: rgba(10, 28, 26, 0.66);
+}
+.sao-cta-dive:hover {
+  border-color: var(--sao-green);
+  background: rgba(52, 224, 161, 0.22);
+}
+
+/* Iconic SAO Double-Ring Circular Medallion embedded inside Hero CTAs */
+.sao-medallion {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.12);
+  transition: transform 0.45s var(--ease-editorial), border-color 0.25s, color 0.25s;
+}
+.sao-medallion.dive {
+  color: var(--sao-green);
+  border-color: var(--sao-green);
+}
+.btn-ivory:hover .sao-medallion,
+.btn-brass:hover .sao-medallion {
+  transform: rotate(90deg) scale(1.06);
 }
 
 .hero-metrics {
@@ -436,11 +517,11 @@ body {
   margin-top: 6px;
 }
 
-/* Floating 3D Telemetry HUD & Camera Presets */
+/* Canon SAO Floating Optical Telemetry Ribbon & Circular Celestial Sky Medallions */
 .scene-hud {
   position: absolute;
   right: clamp(20px, 4vw, 56px);
-  bottom: 30px;
+  bottom: 28px;
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -449,23 +530,59 @@ body {
   pointer-events: none;
 }
 .hover-telemetry {
-  background: rgba(11, 13, 18, 0.78);
-  border: 1px solid var(--brass-hairline);
-  border-right: 2px solid var(--brass);
-  padding: 11px 16px;
-  backdrop-filter: blur(12px);
-  text-align: right;
-  min-width: 255px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(135deg, rgba(16, 20, 30, 0.82), rgba(10, 13, 20, 0.72));
+  border: 1px solid rgba(243, 239, 230, 0.22);
+  border-top: 1.5px solid rgba(245, 166, 35, 0.65);
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 16px);
+  padding: 12px 20px 12px 18px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  text-align: left;
+  min-width: 288px;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.45);
+}
+.telemetry-core {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(52, 224, 161, 0.65);
+  transform: rotate(45deg);
+  background: rgba(52, 224, 161, 0.12);
+  box-shadow: 0 0 14px rgba(52, 224, 161, 0.32);
+  transition: border-color 0.3s, background 0.3s, box-shadow 0.3s;
+}
+.telemetry-core span {
+  width: 9px;
+  height: 9px;
+  background: var(--sao-green);
+  box-shadow: 0 0 10px var(--sao-green);
+  transition: background 0.3s, box-shadow 0.3s;
+}
+.hover-telemetry.ruby-mode .telemetry-core {
+  border-color: var(--ruby-bright);
+  background: rgba(217, 75, 95, 0.22);
+  box-shadow: 0 0 18px rgba(217, 75, 95, 0.55);
+}
+.hover-telemetry.ruby-mode .telemetry-core span {
+  background: var(--ruby-bright);
+  box-shadow: 0 0 12px var(--ruby-bright);
 }
 .hover-telemetry .t-code {
   font-family: "JetBrains Mono", monospace;
   font-size: 10.5px;
-  letter-spacing: 0.14em;
-  color: var(--brass-bright);
+  letter-spacing: 0.15em;
+  color: var(--sao-amber);
 }
 .hover-telemetry .t-name {
   font-family: "Noto Serif TC", "Cormorant Garamond", serif;
-  font-size: 14.5px;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--ink-ivory);
   margin-top: 2px;
 }
@@ -477,28 +594,45 @@ body {
 .cam-controls, .time-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   pointer-events: auto;
 }
 .cam-btn, .time-btn {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 7px 12px;
-  background: rgba(11, 13, 18, 0.76);
-  border: 1px solid rgba(243, 239, 230, 0.14);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "JetBrains Mono", "Inter", monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(14, 17, 24, 0.76);
+  border: 1px solid rgba(243, 239, 230, 0.20);
   color: var(--ink-stone);
   cursor: pointer;
-  backdrop-filter: blur(10px);
-  transition: all 0.24s var(--ease-editorial);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: all 0.26s var(--ease-editorial);
 }
-.cam-btn:hover, .cam-btn.active,
-.time-btn:hover, .time-btn.active {
-  border-color: var(--brass);
-  color: var(--brass-bright);
-  background: rgba(201, 169, 110, 0.16);
+.time-btn .t-ico {
+  font-style: normal;
+  font-size: 12px;
+  opacity: 0.82;
 }
+.cam-btn:hover, .time-btn:hover {
+  border-color: var(--sao-amber);
+  color: var(--ink-ivory);
+  background: rgba(245, 166, 35, 0.16);
+  transform: translateY(-2px);
+}
+.cam-btn.active, .time-btn.active {
+  border-color: #ffd680;
+  color: #0b0d12;
+  font-weight: 700;
+  background: linear-gradient(135deg, #ffd680, var(--sao-amber));
+  box-shadow: 0 0 18px var(--sao-amber-glow);
+}
+.time-btn.active .t-ico { opacity: 1; }
 @media (max-width: 960px) {
   .scene-hud { position: relative; right: auto; bottom: auto; align-items: flex-start; margin-top: 32px; }
   .hover-telemetry { text-align: left; border-right: 1px solid var(--brass-hairline); border-left: 2px solid var(--brass); }
@@ -685,6 +819,14 @@ section.band {
   background: linear-gradient(90deg, rgba(201,169,110,0.45), var(--brass-bright), rgba(201,169,110,0.45));
   box-shadow: 0 0 12px rgba(201, 169, 110, 0.4);
 }
+.tier-bar.review {
+  background: linear-gradient(90deg, rgba(94, 152, 198, 0.35), #6CC4FF, rgba(94, 152, 198, 0.35));
+  box-shadow: 0 0 12px rgba(108, 196, 255, 0.45);
+}
+.tier-bar.beta3d {
+  background: linear-gradient(90deg, rgba(167, 107, 255, 0.45), #5EEBFF, rgba(167, 107, 255, 0.45));
+  box-shadow: 0 0 14px rgba(130, 180, 255, 0.6);
+}
 .tier-bar.complete {
   background: linear-gradient(90deg, var(--brass), #FFF6E0, var(--brass));
   box-shadow: 0 0 14px rgba(229, 205, 155, 0.65);
@@ -790,23 +932,533 @@ section.band {
 }
 .gov-card p { font-size: 13.5px; color: var(--ink-stone); line-height: 1.75; }
 
-.monument-box {
-  background: var(--bg-surface);
-  border: 1px solid var(--line-subtle);
-  padding: 32px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 32px;
+/* Topbar SAO Crystal Chime SFX Toggle — Circular Optical Pill */
+.sao-sfx-btn {
+  display: inline-flex;
   align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(14, 17, 24, 0.72);
+  border: 1px solid rgba(243, 239, 230, 0.2);
+  color: var(--ink-stone);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: border-color 0.25s var(--ease-editorial), color 0.25s, background 0.25s, box-shadow 0.25s;
 }
-@media (max-width: 860px) { .monument-box { grid-template-columns: 1fr; } }
-.builders-cards { display: flex; flex-wrap: wrap; gap: 14px; }
-.builders-cards img {
+.sao-sfx-btn .sfx-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+  transition: background 0.25s, box-shadow 0.25s;
+}
+.sao-sfx-btn:hover {
+  border-color: var(--sao-amber);
+  color: var(--ink-ivory);
+}
+.sao-sfx-btn.on {
+  border-color: var(--sao-amber);
+  color: var(--sao-amber);
+  background: var(--sao-amber-soft);
+  box-shadow: 0 0 14px rgba(245, 166, 35, 0.18);
+}
+.sao-sfx-btn.on .sfx-dot {
+  background: var(--sao-green);
+  box-shadow: 0 0 8px var(--sao-green);
+}
+
+/* ============================================================================
+   CANON SAO MONUMENT OF BUILDERS — FIXED-HEIGHT MASTER-DETAIL DRAWER
+   Never stretches vertically whether 10 or 500 builders are engraved!
+   ============================================================================ */
+.sao-monument-shell {
+  background: linear-gradient(165deg, rgba(17, 20, 27, 0.94), rgba(10, 12, 16, 0.97));
+  border: 1px solid rgba(243, 239, 230, 0.12);
+  border-top: 2px solid var(--sao-amber);
+  padding: clamp(22px, 3vw, 34px);
+  position: relative;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+}
+.sao-monument-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line-subtle);
+}
+.sao-monument-head h3 {
+  font-family: "Noto Serif TC", "Cormorant Garamond", serif;
+  font-size: clamp(21px, 2.2vw, 26px);
+  font-weight: 700;
+  color: var(--ink-ivory);
+  margin-bottom: 8px;
+}
+.sao-monument-head p {
+  font-size: 14px;
+  color: var(--ink-stone);
+  max-width: 680px;
+  line-height: 1.75;
+}
+.sao-monument-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sao-monument-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 0;
+}
+.sao-bfilter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sao-bfilter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(243, 239, 230, 0.04);
+  border: 1px solid var(--line-subtle);
+  color: var(--ink-stone);
+  font-family: "JetBrains Mono", "Inter", sans-serif;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 0.24s var(--ease-editorial);
+}
+.sao-bfilter span {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-ivory);
+}
+.sao-bfilter:hover {
+  border-color: var(--sao-amber);
+  color: var(--ink-ivory);
+}
+.sao-bfilter.active {
+  background: var(--sao-amber);
+  border-color: var(--sao-amber);
+  color: #0b0d12;
+  font-weight: 600;
+  box-shadow: 0 0 18px var(--sao-amber-glow);
+}
+.sao-bfilter.active span {
+  background: rgba(11, 13, 18, 0.22);
+  color: #0b0d12;
+}
+.sao-bsearch {
+  background: rgba(8, 10, 14, 0.78);
+  border: 1px solid var(--line-subtle);
+  color: var(--ink-ivory);
+  padding: 8px 14px;
+  font-size: 12.5px;
+  min-width: 240px;
+  outline: none;
+  transition: border-color 0.22s, box-shadow 0.22s;
+}
+.sao-bsearch:focus {
+  border-color: var(--sao-amber);
+  box-shadow: 0 0 0 2px rgba(245, 166, 35, 0.16);
+}
+
+.sao-monument-drawer {
+  display: grid;
+  grid-template-columns: minmax(270px, 0.86fr) minmax(0, 1.34fr);
+  gap: 22px;
+  align-items: stretch;
+}
+@media (max-width: 900px) {
+  .sao-monument-drawer { grid-template-columns: 1fr; }
+}
+
+/* Left Roster: Fixed-height silky scrollable list */
+.builder-roster {
+  height: 432px;
+  overflow-y: auto;
+  padding-right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(245, 166, 35, 0.45) rgba(255, 255, 255, 0.04);
+}
+.builder-roster::-webkit-scrollbar { width: 5px; }
+.builder-roster::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); }
+.builder-roster::-webkit-scrollbar-thumb { background: rgba(245, 166, 35, 0.42); border-radius: 3px; }
+@media (max-width: 900px) {
+  .builder-roster { height: 220px; }
+}
+
+.builder-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   width: 100%;
-  max-width: 480px;
+  text-align: left;
+  padding: 11px 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(243, 239, 230, 0.08);
+  border-left: 3px solid transparent;
+  color: var(--ink-ivory);
+  cursor: pointer;
+  transition: background 0.22s var(--ease-editorial), border-color 0.22s, transform 0.22s var(--ease-editorial);
+}
+.builder-row:hover {
+  background: rgba(245, 166, 35, 0.08);
+  border-color: rgba(245, 166, 35, 0.32);
+  transform: translateX(3px);
+}
+.builder-row.active {
+  background: linear-gradient(90deg, rgba(245, 166, 35, 0.18), rgba(245, 166, 35, 0.05));
+  border-color: rgba(245, 166, 35, 0.52);
+  border-left: 3px solid var(--sao-amber);
+  box-shadow: 0 4px 18px rgba(245, 166, 35, 0.12);
+}
+/* Iconic SAO Right-Pointing Triangle Notch connecting Roster to Showcase Drawer */
+.builder-row.active::after {
+  content: "";
+  position: absolute;
+  right: -7px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-left: 6px solid var(--sao-amber);
+}
+@media (max-width: 900px) {
+  .builder-row.active::after { display: none; }
+}
+.builder-row-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.builder-emblem {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.builder-emblem.founder { border-color: var(--ruby-bright); background: rgba(179, 40, 59, 0.22); }
+.builder-emblem.la { border-color: var(--sao-amber); background: rgba(245, 166, 35, 0.20); }
+.builder-emblem.keeper { border-color: rgba(125, 211, 252, 0.45); background: rgba(56, 189, 248, 0.12); }
+
+.builder-row-text { min-width: 0; }
+.builder-handle {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-ivory);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.builder-sub {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.builder-row.active .builder-sub { color: var(--brass-bright); }
+.builder-lv {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  padding: 2px 7px;
+  border: 1px solid rgba(243, 239, 230, 0.14);
+  color: var(--ink-stone);
+  flex: 0 0 auto;
+}
+.builder-row.active .builder-lv {
+  border-color: var(--sao-amber);
+  color: var(--sao-amber);
+}
+.builder-empty {
+  padding: 36px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-muted);
+  border: 1px dashed var(--line-subtle);
+}
+
+/* Right Showcase Stage: Single Full-Size 3D Holographic Card */
+.builder-stage {
+  position: relative;
+  background: radial-gradient(circle at 50% 24%, rgba(245, 166, 35, 0.08), rgba(8, 10, 14, 0.92) 70%);
+  border: 1px solid rgba(245, 166, 35, 0.24);
+  padding: 22px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  overflow: hidden;
+}
+.builder-progress-track {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.builder-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--brass), var(--sao-amber));
+}
+.builder-stage-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+}
+.builder-tier-badge {
+  color: var(--sao-amber);
+  padding: 3px 9px;
+  border: 1px solid rgba(245, 166, 35, 0.36);
+  background: rgba(245, 166, 35, 0.08);
+}
+.builder-index-num { color: var(--ink-muted); }
+
+.builder-card-3d {
+  position: relative;
+  perspective: 900px;
+  transform-style: preserve-3d;
+  transition: transform 0.28s var(--ease-editorial);
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(245, 166, 35, 0.30);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+}
+.builder-card-3d.switching {
+  animation: saoDrawerIn 0.36s var(--ease-editorial);
+}
+@keyframes saoDrawerIn {
+  0% { opacity: 0.25; transform: translateX(16px) scale(0.985); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+.builder-card-3d a { display: block; }
+.builder-card-3d img {
+  width: 100%;
   height: auto;
   display: block;
-  border: 1px solid var(--brass-hairline);
+}
+.builder-card-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 250, 240, 0.14) 48%, transparent 65%);
+  transform: translateX(-120%);
+}
+.builder-card-3d.switching .builder-card-sheen {
+  animation: saoGlassSweep 0.65s var(--ease-editorial);
+}
+@keyframes saoGlassSweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(130%); }
+}
+
+.builder-stage-quote {
+  font-family: "Noto Serif TC", "Cormorant Garamond", serif;
+  font-size: 13.5px;
+  font-style: italic;
+  color: var(--ink-stone);
+  line-height: 1.5;
+}
+
+.builder-floor-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.builder-floor-label {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--ink-muted);
+}
+.builder-floor-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.builder-floor-chip {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  padding: 3px 9px;
+  background: rgba(243, 239, 230, 0.05);
+  border: 1px solid rgba(201, 169, 110, 0.32);
+  color: var(--brass-bright);
+  cursor: pointer;
+  transition: all 0.2s var(--ease-editorial);
+}
+.builder-floor-chip:hover {
+  background: var(--sao-amber);
+  border-color: var(--sao-amber);
+  color: #0b0d12;
+  font-weight: 600;
+}
+
+.builder-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-subtle);
+}
+.builder-nav-btns, .builder-action-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sao-circle-nav {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(243, 239, 230, 0.05);
+  border: 1px solid var(--line-subtle);
+  color: var(--ink-ivory);
+  font-size: 12px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: all 0.22s var(--ease-editorial);
+}
+.sao-circle-nav:hover {
+  background: var(--sao-amber);
+  border-color: var(--sao-amber);
+  color: #0b0d12;
+  box-shadow: 0 0 16px var(--sao-amber-glow);
+}
+.sao-copy-btn, .sao-profile-btn {
+  padding: 8px 15px !important;
+  font-size: 12px !important;
+  cursor: pointer;
+}
+
+/* ============================================================================
+   CANON SAO FLOATING CIRCULAR SPINE NAVIGATION (Desktop Right Edge)
+   Authentic circular orb menu with Amber-Gold focus & Pearl-White Notch Tooltip
+   ============================================================================ */
+.sao-spine {
+  position: fixed;
+  right: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.sao-spine::before {
+  content: "";
+  position: absolute;
+  top: 20px;
+  bottom: 20px;
+  left: 50%;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(243, 239, 230, 0.22), rgba(245, 166, 35, 0.35), transparent);
+  z-index: -1;
+}
+.sao-spine-btn {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(14, 17, 24, 0.80);
+  border: 1px solid rgba(243, 239, 230, 0.22);
+  color: var(--ink-stone);
+  text-decoration: none;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+  transition: all 0.26s var(--ease-editorial);
+}
+.sao-spine-btn:hover,
+.sao-spine-btn.active {
+  background: var(--sao-amber);
+  border-color: #ffd37a;
+  color: #0b0d12;
+  transform: scale(1.09);
+  box-shadow: 0 0 22px var(--sao-amber-glow);
+}
+.sao-spine-dive {
+  border-color: rgba(52, 224, 161, 0.55);
+  color: var(--sao-green);
+}
+.sao-spine-dive:hover {
+  background: var(--sao-green);
+  border-color: #a7f3d0;
+  color: #062016;
+  box-shadow: 0 0 22px rgba(52, 224, 161, 0.48);
+}
+
+/* Canon Frosted Pearl-White Tooltip with SAO Triangle Pointer Notch */
+.sao-spine-tip {
+  position: absolute;
+  right: 54px;
+  top: 50%;
+  transform: translateY(-50%) translateX(10px);
+  padding: 6px 13px;
+  background: var(--sao-pearl);
+  color: #0f172a;
+  font-family: "Inter", "Noto Serif TC", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  border-radius: 3px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s var(--ease-editorial), transform 0.26s var(--ease-editorial);
+}
+.sao-spine-tip::after {
+  content: "";
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 6px solid var(--sao-pearl);
+}
+.sao-spine-btn:hover .sao-spine-tip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+@media (max-width: 1120px) {
+  .sao-spine { display: none; }
 }
 
 /* Visible 2026 GEO/SEO FAQ */
@@ -880,4 +1532,120 @@ footer {
 }
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; transition: none; }
+  .sao-cursor, #sao-vfx-canvas { display: none !important; }
+}
+
+/* ============================================================================
+   SIGNATURE SAO GLOBAL VFX LAYERS
+   1. Polygon Shatter Glass Shard Canvas (#sao-vfx-canvas)
+   2. Aincrad Floating Double-Diamond Color Cursor (#sao-cursor)
+   3. Canon Horizontal Light-Beam System Announcement Toast (#sao-sys-toast)
+   ============================================================================ */
+#sao-vfx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 95;
+  pointer-events: none;
+}
+
+.sao-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  margin-left: 11px;
+  margin-top: 11px;
+  z-index: 96;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity 0.25s ease;
+}
+.sao-cursor.visible { opacity: 0.92; }
+.sao-cursor-outer {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--sao-green);
+  transform: rotate(45deg);
+  box-shadow: 0 0 10px rgba(52, 224, 161, 0.45);
+  transition: transform 0.26s var(--ease-editorial), border-color 0.22s, box-shadow 0.22s;
+}
+.sao-cursor-inner {
+  position: absolute;
+  inset: 5px;
+  background: var(--sao-green);
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px var(--sao-green);
+  transition: transform 0.26s var(--ease-editorial), background 0.22s, box-shadow 0.22s;
+}
+.sao-cursor.hovering .sao-cursor-outer {
+  border-color: var(--sao-amber);
+  transform: rotate(135deg) scale(1.22);
+  box-shadow: 0 0 16px var(--sao-amber-glow);
+}
+.sao-cursor.hovering .sao-cursor-inner {
+  background: var(--sao-amber);
+  transform: rotate(135deg) scale(0.82);
+  box-shadow: 0 0 12px var(--sao-amber);
+}
+.sao-cursor.ruby .sao-cursor-outer {
+  border-color: var(--ruby-bright);
+  box-shadow: 0 0 18px rgba(217, 75, 95, 0.72);
+}
+.sao-cursor.ruby .sao-cursor-inner {
+  background: var(--ruby-bright);
+  box-shadow: 0 0 12px var(--ruby-bright);
+}
+@media (pointer: coarse), (max-width: 900px) {
+  .sao-cursor { display: none; }
+}
+
+/* Canon Horizontal Light-Beam System Announcement Toast */
+.sao-sys-toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%) scaleX(0.32);
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 22px;
+  background: rgba(246, 249, 253, 0.92);
+  color: #0b0e14;
+  border-top: 1.5px solid var(--sao-amber);
+  border-bottom: 1.5px solid var(--sao-amber);
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42), 0 0 24px rgba(245, 166, 35, 0.28);
+  backdrop-filter: blur(14px);
+  font-family: "JetBrains Mono", "Inter", sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s ease, transform 0.32s var(--ease-editorial);
+}
+.sao-sys-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) scaleX(1);
+}
+.sao-sys-toast .toast-gem {
+  width: 8px;
+  height: 8px;
+  background: var(--sao-amber);
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px var(--sao-amber);
+}
+.sao-sys-toast.ruby {
+  border-color: var(--ruby-bright);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), 0 0 28px rgba(217, 75, 95, 0.45);
+}
+.sao-sys-toast.ruby .toast-gem {
+  background: var(--ruby-bright);
+  box-shadow: 0 0 10px var(--ruby-bright);
 }

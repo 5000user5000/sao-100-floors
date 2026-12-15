@@ -1,0 +1,141 @@
+# 第 10 層全感官環境規格（Floor 10 Sensory Environment Spec）
+# 錨點：INDEX 既定主題「和風竹林與武士之城」、直徑 9.1 km、Act I；參數數值為【本計畫原創】規格
+floor: 10
+zone_id: "floor-010-taketori"
+zone_name: "竹取町主城與竹海野外（近郊竹林／竹海迷宮／千本鳥居參道）"
+human_curator: "@james941022"
+ai_assisted: true
+ai_role: "AI 依 Act I 規範與認領承諾建立環境參數，待人類審閱，送交社群審核（🔵社群校對期）"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.225
+
+climate:
+  base_temp_c:
+    day: 21.0
+    night: 13.0
+  humidity_percent: 68
+  wind:
+    dominant_direction: "S"
+    speed_m_s_range: [1.5, 5.0]
+    gust_character: "南風沿溪谷入町，穿過竹海時形成層層聲浪；竹葉聲浪的方向與密度是竹海導航與 Boss 戰看破範圍的聽覺情報"
+  weather_cycle:
+    - state: "clear_morning_mist"
+      probability: 0.45
+    - state: "overcast_bamboo_shade"
+      probability: 0.30
+    - state: "light_rain"
+      probability: 0.20
+    - state: "dense_fog"
+      probability: 0.05
+
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2900
+  night_ambient_source: "人工星幕微光與町家紙窗透出的暖黃燈火；竹海深處只有螢火與溪面反光"
+  steel_castle_visibility: "約 10%（Act I）。只在外緣護欄、聽風崖、迷宮深處與千本鳥居鋼鐵基座偶爾露面；其餘時間被竹海與町家屋簷遮蔽"
+
+zones:
+  - zone_id: "floor-010-taketori-town"
+    name_zh: "竹取町主城"
+    canon_status: "樓層主題為 INDEX 錨點；城名與分區【本計畫原創】"
+    temp_c_range: [14.0, 24.0]
+    note: "城下町格局，參道、水道、道場、鍛冶町、茶屋；晨霧沿水道流動"
+  - zone_id: "floor-010-takenoko-village"
+    name_zh: "筍芽村（第二聚落）"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [13.0, 23.0]
+    safe_zone: true
+    note: "近郊竹林邊緣採集者小村，約三十戶；村口小祠與公告板、簡易旅宿（60 Col/晚）、採集工具店構成小型安全圈；與竹取町以溪畔小徑相連（步行約二十分鐘，小徑本身為圈外）"
+  - zone_id: "floor-010-bamboo-outskirts"
+    name_zh: "近郊竹林採集區"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [13.0, 23.0]
+    note: "竹材、筍、藥草與粗鐵礦露頭；怪物 Lv.17-18"
+  - zone_id: "floor-010-bamboo-sea-labyrinth"
+    name_zh: "竹海迷宮（中圈）"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [12.0, 21.0]
+    note: "霧氣終日不散；竹節刻痕、風向、溪流聲為三大導航線索"
+  - zone_id: "floor-010-torii-approach"
+    name_zh: "千本鳥居參道與演武場"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [13.0, 22.0]
+    note: "朱紅鳥居連綿，基座為鋼鐵鉚接（鋼鐵錨點）；參道無怪物生成，安靜即警告"
+
+sensory_details:
+  olfactory_scents:
+    - source: "竹取町參道（清晨）"
+      intensity: 0.55
+      note: "雨後竹葉、濕石板與水道清水的氣味，混著茶屋焙茶香"
+    - source: "鍛冶町"
+      intensity: 0.7
+      note: "竹炭火、淬火蒸氣與熱鐵的味道，越靠近溪邊越淡"
+    - source: "竹海迷宮"
+      intensity: 0.45
+      note: "腐殖土、青竹汁液與霧氣的潮味；霧越濃，氣味越悶"
+    - source: "茶屋「霧笛」"
+      intensity: 0.6
+      note: "抹茶、焙茶與烤筍的香氣，是町內最容易辨認的嗅覺地標"
+  tactile_surfaces:
+    - material: "參道石板"
+      friction: 0.68
+      temperature_feel: "清晨帶霧涼意，正午微溫；雨後略滑"
+      footstep_feedback: "木屐與靴底敲擊清脆，水道邊石板有細微水聲回音"
+    - material: "竹林腐殖土與落葉層"
+      friction: 0.55
+      temperature_feel: "鬆軟潮涼，陷腳約兩公分"
+      footstep_feedback: "落葉沙沙聲掩蓋不了行蹤——也是霧行者索敵的依據"
+    - material: "竹節表面"
+      friction: 0.42
+      temperature_feel: "涼滑，晨霧時凝著水珠"
+      footstep_feedback: "扶竹借力時有輕微吱呀聲，刻痕處可摸到凹槽"
+    - material: "演武場白砂"
+      friction: 0.6
+      temperature_feel: "日曬後微溫，入夜迅速轉涼"
+      footstep_feedback: "足跡與拖痕清晰留存，是 Boss 讀砂機制的物理基礎"
+  taste_profiles:
+    - source: "茶屋「霧笛」抹茶與和菓子"
+      intensity: 0.6
+      note: "抹茶微苦回甘、和菓子豆沙甜；筍料理清甜帶竹香，是本層味覺地標【原創】"
+    - source: "筍芽村新筍與山泉"
+      intensity: 0.45
+      note: "新筍清甜、泉水帶礦物涼感；採集季限定"
+  soundscape_layers:
+    ambient_bed: "竹葉聲浪為全層底噪，隨風向移動；主城疊加溪水、木屐與市集人聲，竹海深處只剩風與遠處溪聲"
+    midground_events:
+      - "道場木劍交擊與師範的短喝（原創聲景）"
+      - "鍛冶町水車與打鐵聲，沿溪傳播"
+      - "茶屋風鈴與紙門開合聲"
+      - "竹海中竹節受風爆裂的脆響——與 Boss 鞘鳴刻意區分音色，避免情報混淆"
+    spatial_acoustics: "參道兩側町家形成輕微回音；竹海中聲音被竹幹多次散射，方向感鈍化，溪流聲是唯一穩定的方位錨"
+    sound_attenuation_db_per_10m: 3.5
+mist_system:
+  visibility_m:
+    clear_morning_mist: 120
+    overcast_bamboo_shade: 80
+    light_rain: 60
+    dense_fog: 25
+  note: "能見度依 weather_cycle 狀態切換，供體積霧與索敵距離計算【原創參數】"
+gameplay_modifiers:
+  bamboo_fog:
+    detection_range_modifier: -0.3  # -30%（相對值）
+    trigger: "進入竹海迷宮中圈且天氣為霧氣時段"
+    effect: "索敵距離 -30%；竹節刻痕與風向情報價值上升"
+    duration_s: 0  # 0＝持續至離開中圈或霧散
+    note: "竹海迷宮霧氣時段索敵距離下降；竹節刻痕與風向情報價值上升【本計畫原創】"
+  wind_reading:
+    period_s: 40
+    trigger: "Boss 房內每 40 秒循環切換風向；野外隨機緩變"
+    effect: "落葉飄向指示風向；竹葉聲浪密度指示 Boss 看破範圍"
+    duration_s: 40
+    note: "風向每 40 秒循環切換（Boss 房）／野外隨機緩變；落葉飄向即風向，竹葉聲浪密度即 Boss 看破範圍提示"
+  sand_footprints:
+    retention_s: 60
+    trigger: "演武場白砂上移動"
+    effect: "足跡保留 60 秒；重複路線進攻被 Boss 讀砂反制，風吹平後重置"
+    duration_s: 60
+    note: "演武場白砂保留足跡 60 秒；重複路線進攻會被 Boss 讀砂反制，風吹平後重置"

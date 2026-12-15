@@ -19,8 +19,13 @@ jobs:
           python-version: "3.11"
 
       - name: Run floor spec validator and site generators
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python scripts/validate_floors.py
+          python scripts/validate_demos.py
+          python scripts/test_sync_builders.py
+          python scripts/test_check_floor_claims.py
           python scripts/build_site_data.py
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
