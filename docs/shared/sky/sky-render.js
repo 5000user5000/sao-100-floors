@@ -32,6 +32,7 @@ import {
   getStarCatalog, resolvePreset, skyState, skyRadiance, sunTransmittance, validatePreset,
   loadStarCatalog, skyTransformFor, raDecToVec, mul3, meteorsBetween, celestialMatrix,
   loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg,
+  windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR,
   GALACTIC_POLE, GALACTIC_CENTER
 } from './sky-core.js';
 
@@ -132,7 +133,10 @@ uniform float uDeckY, uSeaY, uAlt;
 uniform float uExposure, uGradMix, uHaze, uSeams;
 uniform vec3 uTint, uGradZen, uGradHor, uFogDome, uFogReal;
 uniform float uCloudCov, uCloudDen, uCloudAlt;
-uniform vec2 uCloudOff, uDeckOff;
+// wind: per-layer, per-octave noise offsets (CPU, from the tower clock; wrapped by the noise period)
+// layers: 0 floor clouds (/1900 m), 1 deck seen from below (/6000, ×(1, 0.35)), 2 deck from above
+// (/2600), 3 cloud sea (/9000), 4 cloud sea large scale (×0.23)
+uniform vec2 uOct[25];
 uniform vec3 uCloudColor;
 uniform float uStarBright, uMilky;
 uniform vec3 uSunTint, uMoonTint;
@@ -156,6 +160,27 @@ float fbm(vec2 p) {
   float s = 0.0, a = 0.5;
   mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
   for (int i = 0; i < SKY_OCTAVES; i++) { s += a * vnoise(p); p = r * p * 2.03 + 17.1; a *= 0.5; }
+  return s;
+}
+// periodic value noise (period NOISE_PERIOD cells) for the moving cloud layers: a wind offset of
+// any size reduces exactly modulo the period, octave by octave, so there is no float drift in years
+#define NOISE_PERIOD 289.0
+float vnoiseP(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  vec2 a = mod(i, NOISE_PERIOD), b = mod(i + 1.0, NOISE_PERIOD);
+  return mix(mix(hash12(a), hash12(vec2(b.x, a.y)), u.x), mix(hash12(vec2(a.x, b.y)), hash12(b), u.x), u.y);
+}
+float fbmL(vec2 p, int L) {
+  float s = 0.0, a = 0.5;
+  mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
+  for (int i = 0; i < SKY_OCTAVES; i++) { s += a * vnoiseP(p + uOct[L * 5 + i]); p = r * p * 2.03 + 17.1; a *= 0.5; }
+  return s;
+}
+float fbm3L(vec2 p, int L) {
+  float s = 0.0, a = 0.5;
+  mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
+  for (int i = 0; i < 3; i++) { s += a * vnoiseP(p + uOct[L * 5 + i]); p = r * p * 2.03 + 17.1; a *= 0.5; }
   return s;
 }
 float fbm3(vec2 p) {
@@ -192,16 +217,16 @@ float domeWeight(vec3 ro, vec3 rd, out vec2 q) {
 // cloud cover of the floor's projected cloud layer for a direction — shared with the stars
 float domeCloudAlpha(vec3 rd) {
   if (rd.y < 0.01 || uCloudCov <= 0.001) return 0.0;
-  vec2 p = (uCam.xz + rd.xz * (uCloudAlt / rd.y) + uCloudOff) / 1900.0;
-  float d = smoothstep(1.0 - uCloudCov - 0.12, 1.0 - uCloudCov + 0.3, fbm3(p)) * uCloudDen;
+  vec2 p = (uCam.xz + rd.xz * (uCloudAlt / rd.y)) / 1900.0;
+  float d = smoothstep(1.0 - uCloudCov - 0.12, 1.0 - uCloudCov + 0.3, fbm3L(p, 0)) * uCloudDen;
   return (1.0 - exp(-d * 2.4)) * smoothstep(0.01, 0.1, rd.y);
 }
 // the shared high deck above floors 1–75, seen from below
 float deckAlphaAbove(vec3 rd) {
   if (uDeckY <= uCam.y || rd.y <= 0.0) return 0.0;
   float t = (uDeckY - uCam.y) / rd.y;
-  vec2 p = (uCam.xz + rd.xz * t + uDeckOff) / 6000.0 * vec2(1.0, 0.35);
-  float n = fbm3(p);
+  vec2 p = (uCam.xz + rd.xz * t) / 6000.0 * vec2(1.0, 0.35);
+  float n = fbm3L(p, 1);
   return smoothstep(0.45, 0.8, n) * 0.5 * exp(-t / 90000.0);
 }
 `;
@@ -456,9 +481,8 @@ vec3 realSky(vec3 ro, vec3 rd) {
     // shared high deck overhead (floors 1–75): thin cirrostratus
     float tD = (uDeckY - ro.y) / max(rd.y, 1e-4);
     if (uDeckY > ro.y) {
-      vec2 pD = ro.xz + rd.xz * tD + uDeckOff;
-      vec2 sp = pD / 6000.0 * vec2(1.0, 0.35);
-      vec4 deck = shadeClouds(fbm(sp), fbm(sp + sd.xz * 0.1), rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 0.5, 0.45);
+      vec2 sp = (ro.xz + rd.xz * tD) / 6000.0 * vec2(1.0, 0.35);
+      vec4 deck = shadeClouds(fbmL(sp, 1), fbmL(sp + sd.xz * 0.1, 1), rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 0.5, 0.45);
       deck.rgb = mix(deck.rgb, col, 0.35);
       float aD = deck.a * exp(-tD / 90000.0);
       col = mix(col, deck.rgb, aD);
@@ -476,15 +500,15 @@ vec3 realSky(vec3 ro, vec3 rd) {
     col = mix(uFogReal, vec3(0.006, 0.010, 0.022) + uAmbReal * 0.15, depth);
     // the cloud sea under Floor 1
     float tS = (uSeaY - ro.y) / rd.y;
-    vec2 sp = (ro.xz + rd.xz * tS) / 9000.0 + uDeckOff / 20000.0;
-    float big = fbm3(sp * 0.23 + 5.0);
-    vec4 sea = shadeTop(fbm(sp) * 0.75 + big * 0.35, fbm(sp + sd.xz * 0.06) * 0.75 + big * 0.35, rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 1.8, 0.82);
+    vec2 sp = (ro.xz + rd.xz * tS) / 9000.0;
+    float big = fbm3L(sp * 0.23 + 5.0, 4);
+    vec4 sea = shadeTop(fbmL(sp, 3) * 0.75 + big * 0.35, fbmL(sp + sd.xz * 0.06, 3) * 0.75 + big * 0.35, rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 1.8, 0.82);
     col = mix(col, sea.rgb, sea.a * exp(-tS / 260000.0));
     // the high deck from above (floors 76+): a white sea right under the rim
     if (uDeckY < ro.y) {
       float tD = (uDeckY - ro.y) / rd.y;
-      vec2 pD = (ro.xz + rd.xz * tD + uDeckOff) / 2600.0;
-      vec4 deck = shadeTop(fbm(pD), fbm(pD + sd.xz * 0.1), rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 1.6, 0.84);
+      vec2 pD = (ro.xz + rd.xz * tD) / 2600.0;
+      vec4 deck = shadeTop(fbmL(pD, 2), fbmL(pD + sd.xz * 0.1, 2), rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 1.6, 0.84);
       col = mix(col, deck.rgb, deck.a * exp(-tD / 140000.0));
     }
   }
@@ -508,8 +532,8 @@ vec3 domeSky(vec3 ro, vec3 rd, vec2 q, vec2 fw) {
   col += sunDisc(r, sd, uSunLightDome, uSunTint, uSunScale, uSunInt, uSunRadDome, uSunVisDome, uOccDome, md, uMoonRadDome);
   col += moonDisc(r, md, sd, uMoonIllumDome, uNightDome, uMoonTint, uMoonScale, uMoonGlow, uMoonRadDome, uShadowDome, uShadowRDome, uMoonBrightDome);
   if (r.y > 0.01 && uCloudCov > 0.001) {
-    vec2 p = (uCam.xz + r.xz * (uCloudAlt / r.y) + uCloudOff) / 1900.0;
-    vec4 cl = shadeClouds(fbm(p), fbm(p + sd.xz * 0.12), r, sd, uSunLightDome * uSunVisDome, uAmbDome, uCloudDen, uCloudCov);
+    vec2 p = (uCam.xz + r.xz * (uCloudAlt / r.y)) / 1900.0;
+    vec4 cl = shadeClouds(fbmL(p, 0), fbmL(p + sd.xz * 0.12, 0), r, sd, uSunLightDome * uSunVisDome, uAmbDome, uCloudDen, uCloudCov);
     cl.rgb *= uCloudColor;
     cl.rgb += uMoonTint * uMoonIllumDome * uMoonBrightDome * uNightDome * smoothstep(-0.05, 0.2, md.y) * (0.012 + 0.08 * pow(max(dot(r, md), 0.0), 6.0));
     float aC = cl.a * smoothstep(0.01, 0.1, r.y);
@@ -951,8 +975,10 @@ export class AincradSky {
    * @param {number}  [o.twinkle=1]          star twinkle 0..1 (1 = realistic)
    * @param {boolean} [o.reduceFlicker=false] reduce flicker: no twinkle, slow aurora shimmer, soft meteors, still dither
    * @param {boolean} [o.nightVision=true]   Purkinje shift in the dark (blue-grey, colour fades)
+   * @param {number}  [o.northDeg=0]  where true north is in this floor's world: degrees from −Z toward +X
+   *                                   (0 = the shared convention, −Z north; 90 = north at +X)
    */
-  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = false, nightVision = true }) {
+  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = false, nightVision = true, northDeg = 0 }) {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
@@ -960,8 +986,6 @@ export class AincradSky {
     this.group.name = 'AincradSky';
     scene.add(this.group);
     this.elapsed = 0;
-    this.cloudOffset = new THREE.Vector2();
-    this.deckOffset = new THREE.Vector2();
     this.starMode = starMode;
     this.meteorRateScale = 1;
     // image-based light from the live sky (applyLighting({ scene }) installs it)
@@ -982,6 +1006,7 @@ export class AincradSky {
       fogColor: new THREE.Color(), fogDensity: 0.0004, night: 0, scotopic: 0
     };
     this.uniforms = this._makeUniforms();
+    this.setNorth(northDeg);
     this._comfort = { twinkle: 1, reduceFlicker: false, nightVision: true };
     this.setTwinkle(twinkle); this.setReduceFlicker(reduceFlicker); this.setNightVision(nightVision);
     this.qualityName = quality === 'auto' ? detectQuality(renderer) : quality;
@@ -1011,7 +1036,7 @@ export class AincradSky {
       uExposure: F(1), uGradMix: F(0), uHaze: F(0.3), uSeams: F(0),
       uTint: V(), uGradZen: V(), uGradHor: V(), uFogDome: V(), uFogReal: V(),
       uCloudCov: F(0.3), uCloudDen: F(0.8), uCloudAlt: F(1800),
-      uCloudOff: { value: new THREE.Vector2() }, uDeckOff: { value: new THREE.Vector2() }, uCloudColor: V(),
+      uOct: { value: Array.from({ length: 25 }, () => new THREE.Vector2()) }, uCloudColor: V(),
       uStarBright: F(1), uMilky: F(1), uTwinkle: F(1),
       uSunTint: V(), uMoonTint: V(), uSunScale: F(1), uSunInt: F(1), uMoonScale: F(1), uMoonGlow: F(1),
       uAurora: F(0), uAuroraSpeed: F(1), uAuroraA: V(), uAuroraB: V(),
@@ -1211,7 +1236,7 @@ export class AincradSky {
     const cat = this.catalog;
     const pts = [], alpha = [];
     for (const d of defs) {
-      const idx = d.stars.map((s) => cat.byHr.get(s.hr));
+      const idx = d.stars.map((s) => cat.byHr.get(s.ref === 'POLE_STAR' ? POLE_STAR.hr : s.hr));
       for (const [a, b] of d.lines) {
         const ia = idx[a], ib = idx[b];
         if (ia == null || ib == null) continue;
@@ -1307,6 +1332,7 @@ export class AincradSky {
     this.weatherUniforms.uWIntensity.value = w.intensity;
     this._lightTimer = -1;
     this._envTimer = 0;
+    this._floorWind = floorWindLayer(p);
     return p;
   }
 
@@ -1344,15 +1370,16 @@ export class AincradSky {
     u.uPxScale.value = db.y / 720;
     this.meteorUniforms.uViewport.value.set(db.x / 2, db.y / 2);
 
-    u.uSunDome.value.copy(v3(st.dome.sun.dir));
-    u.uMoonDome.value.copy(v3(st.dome.moon.dir));
-    u.uSunReal.value.copy(v3(st.real.sun.dir));
-    u.uMoonReal.value.copy(v3(st.real.moon.dir));
+    // sky-frame directions (−Z north) → this floor's world (setNorth)
+    u.uSunDome.value.copy(v3(this._w(st.dome.sun.dir)));
+    u.uMoonDome.value.copy(v3(this._w(st.dome.moon.dir)));
+    u.uSunReal.value.copy(v3(this._w(st.real.sun.dir)));
+    u.uMoonReal.value.copy(v3(this._w(st.real.moon.dir)));
     u.uMoonIllumDome.value = st.dome.moon.illumination;
     u.uMoonIllumReal.value = st.real.moon.illumination;
-    u.uCelDome.value.fromArray(st.dome.celestial);
-    u.uCelReal.value.fromArray(st.real.celestial);
-    const eclPole = (t, C) => { const e = obliquityDeg(t) * D2R; return v3(mul3(C, [0, -Math.sin(e), Math.cos(e)])); };
+    u.uCelDome.value.fromArray(this._wm(st.dome.celestial));
+    u.uCelReal.value.fromArray(this._wm(st.real.celestial));
+    const eclPole = (t, C) => { const e = obliquityDeg(t) * D2R; return v3(this._w(mul3(C, [0, -Math.sin(e), Math.cos(e)]))); };
     u.uEclPoleReal.value.copy(eclPole(ms, st.real.celestial));
     u.uEclPoleDome.value.copy(st.sameMoment ? u.uEclPoleReal.value : eclPole(st.dome.time.ms, st.dome.celestial));
     this._setEclipseUniforms(st.real, 'Real');
@@ -1365,18 +1392,14 @@ export class AincradSky {
     u.uStarFadeReal.value = fadeOf(st.real);
     u.uAurora.value = this._auroraBase * (this._auroraNightOnly ? u.uNightDome.value : 1);
 
-    const wind = p.clouds.windDeg * D2R, sp = 12 * p.clouds.speed * dt * 60;
-    this.cloudOffset.x += Math.sin(wind) * sp;
-    this.cloudOffset.y -= Math.cos(wind) * sp;
-    u.uCloudOff.value.copy(this.cloudOffset);
-    this.deckOffset.x += 25 * dt * 60; // the shared decks drift with the tower-wide westerlies
-    u.uDeckOff.value.copy(this.deckOffset);
+    // clouds move with the wind of the tower clock (same clouds on every floor at the same moment)
+    this._updateWind(ms);
     this.weatherUniforms.uWTime.value = this.elapsed;
 
     // sky-view LUTs: the real sky always; the projection's only when there is one and it differs
-    this._renderLut(this.lutReal, st.real.sun.dir, 1, 1);
+    this._renderLut(this.lutReal, this._w(st.real.sun.dir), 1, 1);
     const shareLut = !p.hasProjection || (st.sameMoment && !this._domeAtmosphereDiffers);
-    if (!shareLut) this._renderLut(this.lutDome, st.dome.sun.dir, p.atmosphere.turbidity, p.atmosphere.rayleigh);
+    if (!shareLut) this._renderLut(this.lutDome, this._w(st.dome.sun.dir), p.atmosphere.turbidity, p.atmosphere.rayleigh);
     u.uLutDome.value = shareLut ? this.lutReal.texture : this.lutDome.texture;
 
     this._updateMeteors(ms, previewSpeed);
@@ -1453,6 +1476,28 @@ export class AincradSky {
     return this.envTexture;
   }
 
+  // ── this floor's north ───────────────────────────────────────────────────
+  /**
+   * Tell the sky where true north is in this floor's world, if the floor was built with another
+   * north than the shared one (−Z). Degrees from −Z toward +X, seen from above: 0 = −Z north
+   * (default), 90 = +X north, 180 = +Z north. Sun, moon, stars, wind and the floor light all turn
+   * with it. (Rotating sky.group does nothing: the sky is drawn from directions, not a mesh pose.)
+   */
+  setNorth(deg) {
+    this.northDeg = Number(deg) || 0;
+    const t = this.northDeg * D2R, c = Math.cos(t), s = Math.sin(t);
+    this._R = this.northDeg ? [c, 0, s, 0, 1, 0, -s, 0, c] : null;   // column-major: x→(c,0,s), z→(−s,0,c)
+    this._lightTimer = -1;
+    this._envTimer = 0;
+  }
+  _w(v) { return this._R ? mul3(this._R, v) : v; }
+  _wm(C) {
+    if (!this._R) return C;
+    const R = this._R, o = new Array(9);
+    for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) o[c * 3 + r] = R[r] * C[c * 3] + R[3 + r] * C[c * 3 + 1] + R[6 + r] * C[c * 3 + 2];
+    return o;
+  }
+
   // ── player display settings (comfort / accessibility) ─────────────────────
   /**
    * Star twinkle strength, 0..1 (1 = realistic scintillation, 0 = steady stars). A player
@@ -1491,6 +1536,32 @@ export class AincradSky {
     this._envTimer = 0;
   }
 
+  /**
+   * Wind offsets for the cloud layers at tower moment `ms`. Features move WITH the wind, so the
+   * noise is sampled at position − displacement; each octave's offset is reduced modulo the
+   * noise period here, in double precision.
+   */
+  _updateWind(ms) {
+    const fl = this._floorWind || (this._floorWind = floorWindLayer(this.preset));
+    const toWorld = (d) => { const w = this._w([d[0], 0, d[1]]); return [w[0], w[2]]; };
+    const dF = toWorld(windDisplacementM(ms, fl)), dD = toWorld(windDisplacementM(ms, WIND_LAYERS.deck)), dS = toWorld(windDisplacementM(ms, WIND_LAYERS.sea));
+    const oct = this.uniforms.uOct.value, P = 289;
+    const wrap = (v) => ((v % P) + P) % P;
+    const layer = (L, x, z) => {
+      for (let k = 0; k < 5; k++) {
+        oct[L * 5 + k].set(wrap(x), wrap(z));
+        const nx = 2.03 * (0.8 * x - 0.6 * z), nz = 2.03 * (0.6 * x + 0.8 * z);   // the fbm octave transform (GLSL mat2 is column-major)
+        x = nx; z = nz;
+      }
+    };
+    layer(0, -dF[0] / 1900, -dF[1] / 1900);
+    layer(1, -dD[0] / 6000, -dD[1] / 6000 * 0.35);
+    layer(2, -dD[0] / 2600, -dD[1] / 2600);
+    layer(3, -dS[0] / 9000, -dS[1] / 9000);
+    layer(4, -dS[0] / 9000 * 0.23, -dS[1] / 9000 * 0.23);
+    this.wind = { floor: windAt(ms, fl), deck: windAt(ms, WIND_LAYERS.deck), sea: windAt(ms, WIND_LAYERS.sea) };
+  }
+
   /** Sun/moon sizes and eclipse geometry of one sky ('Real' or 'Dome') into the shader. */
   _setEclipseUniforms(s, k) {
     const u = this.uniforms, sol = s.eclipse?.solar, lun = s.eclipse?.lunar;
@@ -1499,7 +1570,7 @@ export class AincradSky {
     u['uSunVis' + k].value = eclipseSun(s);
     u['uOcc' + k].value = sol ? 1 : 0;
     if (lun) {
-      const d = mul3(s.celestial, lun.shadowEq);
+      const d = this._w(mul3(s.celestial, lun.shadowEq));
       u['uShadow' + k].value.set(d[0], d[1], d[2], 1);
       u['uShadowR' + k].value.set(lun.umbraRad, lun.penumbraRad);
       u['uMoonBright' + k].value = lun.moonBrightness;
@@ -1516,7 +1587,7 @@ export class AincradSky {
     const night = this.uniforms.uStarFadeReal.value;
     if (Math.abs(previewSpeed) <= 4 && night > 0.05) {
       const list = meteorsBetween(ms, ms, { rateScale: this.meteorRateScale }).slice(0, MAX_METEORS);
-      const C = this.state.real.celestial;
+      const C = this._wm(this.state.real.celestial);
       list.forEach((m, i) => {
         const t = (ms - m.startMs) / m.durationMs;
         if (t < 0 || t > 1) return;
@@ -1595,20 +1666,20 @@ export class AincradSky {
     const sunUp = Math.max(0, lit.sun.dir[1]) * eclipseSun(lit);
     const night = Math.max(1 - smoothstep(-0.16, 0.06, lit.sun.dir[1]), eclipseDark(lit));
     const L = this.lighting;
-    L.sunDir.copy(v3(lit.sun.dir));
+    L.sunDir.copy(v3(this._w(lit.sun.dir)));
     L.night = night;
     const moonUp = smoothstep(-0.02, 0.1, lit.moon.dir[1]) * (0.25 + 0.75 * lit.moon.illumination) * eclipseMoon(lit);
     const tint = litDome ? hexToLinear(p.sun.tint) : new THREE.Vector3(1, 1, 1);
     const cloudDim = litDome ? 1 - 0.75 * Math.min(1, p.clouds.coverage * p.clouds.density) : 1;
     if ((lit.sun.dir[1] > -0.02 && eclipseDark(lit) < 0.5) || moonUp < 0.01) {
       L.isMoon = false;
-      const sd = v3(lit.sun.dir);
+      const sd = v3(this._w(lit.sun.dir));
       L.keyDir.copy(sd.y < 0.02 ? sd.setY(0.02).normalize() : sd);
       L.keyColor.setRGB(sunL.x * tint.x, sunL.y * tint.y, sunL.z * tint.z);
       L.keyIntensity = 3.2 * smoothstep(-0.02, 0.06, lit.sun.dir[1]) * cloudDim * (litDome ? p.sun.intensity : 1) * eclipseSun(lit);
     } else {
       L.isMoon = true;
-      L.keyDir.copy(v3(lit.moon.dir));
+      L.keyDir.copy(v3(this._w(lit.moon.dir)));
       const mt = litDome ? hexToLinear(p.moon.tint) : new THREE.Vector3(1, 1, 1);
       L.keyColor.setRGB(0.55 * mt.x, 0.65 * mt.y, 0.95 * mt.z);
       L.keyIntensity = 0.35 * moonUp * night * (0.5 + 0.5 * cloudDim) * Math.min(2, litDome ? p.moon.glow : 1);
@@ -1660,7 +1731,7 @@ export class AincradSky {
 
   /** Screen position (NDC) of a tower-equatorial direction, for labels. null if behind. */
   projectEq(eq) {
-    const d = v3(mul3(celestialMatrix(this.ms), eq));
+    const d = v3(this._w(mul3(celestialMatrix(this.ms), eq)));
     const p = d.multiplyScalar(1000).add(this.camera.position).project(this.camera);
     return p.z < 1 ? p : null;
   }

@@ -476,12 +476,12 @@
       sky.setConstellations(earthRef.constellations, { key: 'earth', visible: on, color: 0xffb347, opacity: 0.45 });
       const cat = getStarCatalog({ mode: sky.starMode });
       labelDefs = [];
-      for (const c of [...f80.constellations.map((x) => ({ ...x, kind: x.id === 'ruby-star' ? 'ruby' : 'tower' })), ...earthRef.constellations.map((x) => ({ ...x, kind: 'earth' }))]) {
+      for (const c of [...f80.constellations.map((x) => ({ ...x, kind: x.ref === 'POLE_STAR' ? 'ruby' : 'tower' })), ...earthRef.constellations.map((x) => ({ ...x, kind: 'earth' }))]) {
         const r = resolveConstellation(cat, c);
         if (!r.ok) continue;
         const v = r.stars.reduce((acc, st) => [acc[0] + st.eq[0], acc[1] + st.eq[1], acc[2] + st.eq[2]], [0, 0, 0]);
         const l = Math.hypot(...v);
-        labelDefs.push({ text: c.name.zh, kind: c.kind, eq: v.map((x) => x / l) });
+        labelDefs.push({ text: r.name.zh, kind: c.kind, eq: v.map((x) => x / l) });   // the pole star's name comes from POLE_STAR
       }
       $('labels').innerHTML = labelDefs.map((d, i) => `<div class="skylabel ${d.kind}" id="lbl${i}"></div>`).join('');
       labelDefs.forEach((d, i) => { $('lbl' + i).textContent = d.text; });
@@ -624,6 +624,7 @@
         ['月相（真實）', `${phaseName(d.moonPhase)} ${(d.moonIllum * 100).toFixed(0)}%`],
         ['流星雨', d.meteors.length ? `${d.meteors.join('、')}${d.meteorsNow ? ` · 現在 ${d.meteorsNow} 顆` : ''}` : '無（偶發流星）'],
         ['日月蝕', eclipseRow(d)],
+        ['風（雲的移動）', sky.wind ? `${sky.preset.hasProjection ? `天幕雲 ${compass(sky.wind.floor.fromDeg)}風 ${sky.wind.floor.speedMs.toFixed(0)} m/s · ` : ''}高空雲層 ${compass(sky.wind.deck.fromDeg)}風 ${sky.wind.deck.speedMs.toFixed(0)} m/s` : '—'],
         ['層高', `F${d.floor} 地面 ${(d.floorAltitudeM / 1000).toFixed(1)} km（天幕 ${Math.round(domeHeightM(d.floor))}＋底盤 ${d.slabThicknessM} m）· 雲層 ${d.deckY >= 0 ? '+' : ''}${(d.deckY / 1000).toFixed(2)} km`],
         ['畫質', `${sky.qualityName}${sky.envTexture && $('env').checked ? ' + 環境光照' : ''}${pipeline ? ' + aincrad-lighting' : ''}`]
       ];

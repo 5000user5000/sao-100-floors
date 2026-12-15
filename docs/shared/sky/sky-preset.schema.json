@@ -283,7 +283,8 @@
         "speed": {
           "type": "number",
           "minimum": 0,
-          "maximum": 20
+          "maximum": 20,
+          "description": "Wind speed multiplier for this projection's clouds: 1 = 8 m/s (a typical low/mid-level wind). Clouds move with the tower clock, so every floor sees them in the same place at the same moment."
         },
         "altitudeM": {
           "type": "number",
@@ -293,7 +294,8 @@
         "windDeg": {
           "type": "number",
           "minimum": 0,
-          "maximum": 360
+          "maximum": 360,
+          "description": "Direction the wind blows FROM, degrees clockwise from north (meteorological: 270 = a westerly). It wanders slowly around this over hours to days."
         },
         "color": {
           "$ref": "#/$defs/hex"

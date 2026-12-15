@@ -221,6 +221,11 @@ export function celestialMatrix(ms, latDeg = OBSERVER.latDeg, lonDeg = OBSERVER.
   return [-sL, cp * cL, sp * cL, cL, cp * sL, sp * sL, 0, sp, -cp];
 }
 export function eqToWorld(ms, eq) { return mul3(celestialMatrix(ms), eq); }
+/** The tower-equatorial direction that stands at azimuth/elevation (degrees) at moment `ms` (inverse of eqToWorld). */
+export function altAzToEq(azDeg, elDeg, ms) {
+  const C = celestialMatrix(ms), d = azElToDir(azDeg, elDeg);
+  return [C[0] * d[0] + C[1] * d[1] + C[2] * d[2], C[3] * d[0] + C[4] * d[1] + C[5] * d[2], C[6] * d[0] + C[7] * d[1] + C[8] * d[2]];
+}
 
 function sunGeoEq(ms) { return eclipticToEq(sunEclipticLonDeg(ms), 0, obliquityDeg(ms)); }
 export function sunState(ms, observer = OBSERVER) {
@@ -494,8 +499,20 @@ export function eclipseCircumstances(e, observer = OBSERVER) {
  *      With Antares at the pole, Earth's Orion lands near the hidden south pole.
  * Anchor coordinates are J2000 (BSC5); precession is ignored (≈0.36° since 2000).
  */
+/**
+ * The tower's pole star. Its NAME is shared tower-wide: no floor renames it or puts it into its
+ * own constellation under another name (legends may mention it, by this name). Every other star
+ * and constellation is named freely by each floor. The name is provisional: to be checked
+ * against the original novels and agreed in RFC #305.
+ */
+export const POLE_STAR = Object.freeze({
+  hr: 6134,
+  name: Object.freeze({ zh: '紅玉星', en: 'the Ruby Star' }),
+  provisional: true
+});
+
 export const SKY_TRANSFORM_SPEC = Object.freeze({
-  poleStar: { hr: 6134, raDeg: 247.3519, decDeg: -26.4320 },
+  poleStar: { hr: POLE_STAR.hr, raDeg: 247.3519, decDeg: -26.4320 },
   referenceAsterism: [
     { hr: 8781, raDeg: 346.1902, decDeg: 15.2053 },
     { hr: 8775, raDeg: 345.9436, decDeg: 28.0828 },
@@ -666,13 +683,23 @@ export function starsNear(cat, eq, radiusDeg, maxMag = 4.5) {
  * list of HR numbers it could not find.
  */
 export function resolveConstellation(cat, def) {
-  const missing = [];
-  const stars = def.stars.map((s) => {
+  const missing = [], warnings = [];
+  const isPole = def.ref === 'POLE_STAR';
+  const stars = def.stars.map((s0) => {
+    let s = s0;
+    if (s.ref === 'POLE_STAR') s = { ...s, hr: POLE_STAR.hr, name: POLE_STAR.name.zh };
+    else if (s.hr === POLE_STAR.hr) {
+      // the pole star keeps its shared name everywhere
+      if (s.name && s.name !== POLE_STAR.name.zh) warnings.push(`HR ${POLE_STAR.hr} is the tower's pole star (${POLE_STAR.name.zh}); its name is shared, "${s.name}" is not allowed`);
+      s = { ...s, name: POLE_STAR.name.zh };
+    }
     const info = starInfo(cat, s.hr);
     if (!info) missing.push(s.hr);
     return { ...s, ...(info || {}) };
   });
-  return { ...def, stars, missing, ok: missing.length === 0 };
+  const name = isPole ? POLE_STAR.name : def.name;
+  if (isPole && def.name && (def.name.zh !== POLE_STAR.name.zh)) warnings.push(`a POLE_STAR entry takes the shared name ${POLE_STAR.name.zh}`);
+  return { ...def, name, stars, missing, warnings, ok: missing.length === 0 && warnings.length === 0 };
 }
 /** az/el of every star of a resolved constellation at moment `ms`. */
 export function constellationAltAz(con, ms) {
@@ -945,6 +972,75 @@ export function edgeView(floor) {
   };
 }
 
+// ─── Wind: cloud motion from the tower clock (v0.3) ──────────────────────────
+/*
+ * Clouds drift with the wind, and the wind is a pure function of the tower clock: every floor
+ * sees the same clouds at the same moment, a time-lapse (AincradClock.setSpeed) speeds them up,
+ * a jump moves them, and a screenshot of a moment is reproducible. The displacement since a fixed
+ * origin (Aincrad's launch) is ∫ wind dt in closed form: a steady wind, an annual cycle (the
+ * jet stream is strongest in winter) and a few slow deterministic wobbles (hours to days), so
+ * direction and speed wander without any state.
+ *   Typical Earth winds: low and middle cloud ~5–15 m/s; cirrus in the upper troposphere rides
+ *   the jet-stream westerlies, ~30–60 m/s at the core, strongest in winter (over Japan the winter
+ *   jet often passes 70 m/s) (Wallace & Hobbs 2006, Atmospheric Science, 2nd ed., ch. 7).
+ * Directions are meteorological: fromDeg = where the wind blows FROM (270 = a westerly).
+ */
+export const WIND_ORIGIN_MS = AINCRAD_LAUNCH_MS;
+export const WIND_LAYERS = Object.freeze({
+  deck: Object.freeze({ fromDeg: 265, speedMs: 45, seasonal: 0.35, drift: 0.25, seed: 11 }),   // shared cirrostratus deck (Floors 75/76)
+  sea: Object.freeze({ fromDeg: 310, speedMs: 8, seasonal: 0.15, drift: 0.35, seed: 23 }),     // stratocumulus sea under Floor 1
+  floorBaseMs: 8                                                                               // a floor's own projection clouds: clouds.speed × 8 m/s
+});
+const YEAR_S = 365.2422 * 86400;
+const SEASON_PEAK_MS = Date.UTC(2023, 0, 25);   // the annual cycle peaks in late January
+const windTermCache = new Map();
+function windTerms(seed) {
+  if (windTermCache.has(seed)) return windTermCache.get(seed);
+  const rng = mulberry32(0x77100 + seed);
+  // three wobbles, periods ~5–9 h, ~16–28 h, ~2–4 days; amplitudes share the layer's drift
+  const t = [[5, 9, 0.30], [16, 28, 0.40], [48, 96, 0.30]].map(([a, b, share]) => ({
+    w: TAU / (3600 * (a + (b - a) * rng())), share,
+    ax: 0.5 + rng(), az: 0.5 + rng(), px: TAU * rng(), pz: TAU * rng()
+  }));
+  windTermCache.set(seed, t);
+  return t;
+}
+function windBase(layer) {
+  const a = (layer.fromDeg + 180) * D2R;              // blowing toward
+  return [layer.speedMs * Math.sin(a), -layer.speedMs * Math.cos(a)];   // world x (east), z (south)
+}
+/** Wind of a layer at moment `ms`: { fromDeg, speedMs, vx, vz } (m/s, world x east / z south). */
+export function windAt(ms, layer) {
+  const t = (ms - WIND_ORIGIN_MS) / 1000, [bx, bz] = windBase(layer);
+  const season = 1 + (layer.seasonal || 0) * Math.cos(TAU * (ms - SEASON_PEAK_MS) / 1000 / YEAR_S);
+  let vx = bx * season, vz = bz * season;
+  for (const k of windTerms(layer.seed || 0)) {
+    const amp = layer.speedMs * (layer.drift || 0) * k.share;
+    vx += amp * k.ax * Math.cos(k.w * t + k.px);
+    vz += amp * k.az * Math.cos(k.w * t + k.pz);
+  }
+  const speedMs = Math.hypot(vx, vz);
+  return { vx, vz, speedMs, fromDeg: mod360(Math.atan2(vx, -vz) * R2D + 180) };
+}
+/** How far a layer's air has moved since WIND_ORIGIN_MS, [x, z] metres (closed form, double precision). */
+export function windDisplacementM(ms, layer) {
+  const t = (ms - WIND_ORIGIN_MS) / 1000, [bx, bz] = windBase(layer);
+  const W = TAU / YEAR_S, ph = W * (WIND_ORIGIN_MS - SEASON_PEAK_MS) / 1000;
+  const s = (layer.seasonal || 0) * (Math.sin(W * t + ph) - Math.sin(ph)) / W;
+  let x = bx * (t + s), z = bz * (t + s);
+  for (const k of windTerms(layer.seed || 0)) {
+    const amp = layer.speedMs * (layer.drift || 0) * k.share;
+    x += amp * k.ax * (Math.sin(k.w * t + k.px) - Math.sin(k.px)) / k.w;
+    z += amp * k.az * (Math.sin(k.w * t + k.pz) - Math.sin(k.pz)) / k.w;
+  }
+  return [x, z];
+}
+/** The wind layer of a floor's own projection clouds (preset clouds.speed × 8 m/s from clouds.windDeg). */
+export function floorWindLayer(preset) {
+  const p = preset.act ? preset : resolvePreset(preset);
+  return { fromDeg: p.clouds.windDeg, speedMs: WIND_LAYERS.floorBaseMs * p.clouds.speed, seasonal: 0, drift: 0.3, seed: 100 + p.floor };
+}
+
 // ─── Floor presets ────────────────────────────────────────────────────────────
 export const PRESET_DEFAULTS = Object.freeze({
   id: 'default',
@@ -960,7 +1056,7 @@ export const PRESET_DEFAULTS = Object.freeze({
   },
   atmosphere: { turbidity: 1.0, rayleigh: 1.0, exposure: 1.0, tint: '#ffffff', gradient: null },
   fog: { color: null, density: 0.00035, horizonHaze: 0.35 },
-  clouds: { coverage: 0.35, density: 0.8, speed: 1.0, altitudeM: 1800, windDeg: 70, color: '#ffffff' },
+  clouds: { coverage: 0.35, density: 0.8, speed: 1.0, altitudeM: 1800, windDeg: 70, color: '#ffffff' },   // speed × 8 m/s; windDeg = wind FROM
   weather: { type: 'clear', intensity: 0 },
   stars: { brightness: 1.0, milkyWay: 1.0 },
   sun: { tint: '#ffffff', scale: 1.0, intensity: 1.0 },
