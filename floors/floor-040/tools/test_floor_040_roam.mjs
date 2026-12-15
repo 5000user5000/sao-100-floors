@@ -19,6 +19,22 @@ test('the live preview does not import the previous story or scouting modules',(
   for(const module of ['main.js','atlas.js','relay.mjs','field.mjs','outpost.js'])assert.ok(!seen.has(module));
 });
 
+test('the plaza imports only available Floor 001 town helpers',()=>{
+  const base=new URL('../../../docs/demos/floor-040/',import.meta.url);
+  const world=readFileSync(new URL('world.js',base),'utf8');
+  const shared=readFileSync(new URL('../floor-001/town-assets.js',base),'utf8');
+  const helpers=new Set(Array.from(shared.matchAll(/export\s+(?:function|const|class)\s+(\w+)/g),m=>m[1]));
+  for(const [,list] of shared.matchAll(/export\s*\{([^}]+)\}/g)){
+    for(const item of list.split(','))helpers.add(item.trim().split(/\s+as\s+/).at(-1));
+  }
+  for(const [,list] of world.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]\.\.\/floor-001\/town-assets\.js['"]/g)){
+    for(const item of list.split(',')){
+      const name=item.trim().split(/\s+as\s+/)[0];
+      if(name)assert.ok(helpers.has(name),'Missing Floor 001 export: '+name);
+    }
+  }
+});
+
 test('both paths reach the tower without a quest record or a companion',()=>{
   for(const x of [-1,1]){
     let p={x,s:3,y:0,lane:null};

@@ -40,6 +40,13 @@ def build(target, vendor):
              'weather.mjs', 'score.mjs', 'practice.mjs', 'gallery.js', 'plaza.mjs',
              '../floor-001/town-assets.js', '../floor-001/town-audio.js',
              '../floor-001/audio-engine.js']
+    # Newer shared town materials import the palace facade and its geometry helpers.
+    # Older checkouts have neither module. Only follow imports the town actually uses.
+    for parent, child in [('town-assets.js', 'palace-front.js'),
+                          ('palace-front.js', 'architecture.js')]:
+        shared_parent = '../floor-001/' + parent
+        if shared_parent in files and './' + child in (DEMO / shared_parent).read_text(encoding='utf-8'):
+            files.append('../floor-001/' + child)
     aliases = {name: 'demo/' + Path(name).name for name in files}
     modules = {'three': engine}
     for addon, checksum in ADDONS.items():
@@ -60,7 +67,10 @@ def build(target, vendor):
                                     "new URL('https://offline.invalid/models/')")
         for path, specifier in aliases.items():
             original = path if path.startswith('../') else './' + path
-            source = source.replace("'" + original + "'", "'" + specifier + "'")
+            if name.startswith('../floor-001/') and path.startswith('../floor-001/'):
+                original = './' + Path(path).name
+            for quote in ("'", '"'):
+                source = source.replace(quote + original + quote, quote + specifier + quote)
         modules[aliases[name]] = source.encode()
     imports = {key: 'data:text/javascript;base64,' + base64.b64encode(data).decode()
                for key, data in modules.items()}
