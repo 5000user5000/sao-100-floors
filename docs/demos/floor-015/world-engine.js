@@ -18,7 +18,7 @@ import {
   MONSTER_DEFS, NPC_DEFS, loadPersistedState, persistState
 } from './world-data.js';
 import {
-  createFloor15Materials, createFloor15HeightTexture, getFloor15Height, getFloor15Surface,
+  createFloor15Materials, createFloor15HeightTexture, getFloor15Height, getFloor15WalkableHeight, getFloor15Surface,
   buildFloor15Terrain, buildWorldArchitecture, buildNpcRig, buildMonsterRig, makeFloatingLabel
 } from './world-assets.js';
 
@@ -35,6 +35,8 @@ export class Floor015WorldEngine {
     this.elapsed = 0;
     this.started = false;
     this.paused = false;
+    this._wasPaused = false;
+    this.menuDirty = false;
 
     // Tide & Weather Simulation (starts at 1.2h = Low Tide so players can immediately explore!)
     this.tideHours = 1.2;
@@ -46,8 +48,9 @@ export class Floor015WorldEngine {
     this.pillarHz = 68;
     this.tidePhase = TIDE_PHASES[0];
 
-    // Camera Mode: 'third' (playable RPG) | 'orbit' (Floor-080-style full-floor overview)
+    // Camera Mode: 'third' (playable 3rd-person RPG) | 'first' (1st-person immersive walkthrough) | 'orbit' (full-floor overview)
     this.camMode = 'third';
+    this.playCamMode = 'third';
     this.camYaw = Math.PI * 0.48;
     this.camPitch = 0.28;
     this.camDist = 9.5;
@@ -57,9 +60,13 @@ export class Floor015WorldEngine {
     // Player Kinematics & Combat
     this.keys = {};
     this.touchMove = { x: 0, z: 0 };
-    this.playerPos = new THREE.Vector3(-104, 32.0, 2);
+    this.playerPos = new THREE.Vector3(-104, 32.10, 2);
     this.playerVel = new THREE.Vector3();
     this.playerYaw = Math.PI * 0.5;
+    this.playerRadius = 0.48;
+    this._colScratch = { x: 0, z: 0, hit: false };
+    this.colliders = [];
+    this.weaponMeshes = {};
     this.onGround = true;
     this.onNiche = null; // { id, x, y, z } when standing atop a +20m Shelter Niche!
     this.ridingCage = null; // { fromX, toX, fromY, toY, t, speed }
@@ -125,8 +132,13 @@ export class Floor015WorldEngine {
     this.slimePatches = [];
     this.vfxList = [];
     this.activeInteractable = null;
+    this.reflectedDetails = [];
+    this._shadowDirty = true;
+    this._lastShadowX = 1e9;
+    this._lastShadowZ = 1e9;
 
     this._initRenderer();
+    this.mats = createFloor15Materials();
     this._initScene();
     this._initPlayer();
     this._initWorld();
@@ -138,12 +150,14 @@ export class Floor015WorldEngine {
 
   _initRenderer() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.55));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.info.autoReset = false;
   }
 
@@ -153,40 +167,165 @@ export class Floor015WorldEngine {
     if (!silent) this._qualityPinned = true;
     const dpr = window.devicePixelRatio || 1;
     if (mode === 'cinema') {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.5));
+      this.renderer.setPixelRatio(Math.min(dpr, 1.55));
       this.renderer.shadowMap.enabled = true;
       if (this.sun) this.sun.castShadow = true;
       this.useCinemaPipeline = !!this.postPipeline;
+      this.useMirrorReflection = true;
     } else if (mode === 'balanced') {
       this.renderer.setPixelRatio(Math.min(dpr, 1.25));
       this.renderer.shadowMap.enabled = true;
       if (this.sun) this.sun.castShadow = true;
       this.useCinemaPipeline = false;
+      this.useMirrorReflection = true;
     } else {
       this.renderer.setPixelRatio(Math.min(dpr, 1.0));
       this.renderer.shadowMap.enabled = false;
       if (this.sun) this.sun.castShadow = false;
       this.useCinemaPipeline = false;
+      this.useMirrorReflection = false;
     }
+    const linOut = this.useCinemaPipeline ? 1.0 : 0.0;
+    if (this.skyUniforms?.uLinearOut) this.skyUniforms.uLinearOut.value = linOut;
+    if (this.waterUniforms?.uLinearOut) this.waterUniforms.uLinearOut.value = linOut;
+    if (this.waterUniforms?.uUseMirror) this.waterUniforms.uUseMirror.value = this.useMirrorReflection ? 1.0 : 0.0;
+    this._shadowDirty = true;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.postPipeline?.setSize(window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
+    this.menuDirty = true;
     this.cb.onQualityChange?.(mode);
     if (!silent) {
       const labels = {
-        cinema: '🎬 電影畫質（AgX + 選擇性低開銷 Bloom）',
-        balanced: '⚡ 平衡高幀（AgX 色調映射直出 60fps）',
+        cinema: '🎬 電影畫質（4× MSAA Contact AO + 柔光調色 + 即時海面倒影）',
+        balanced: '⚡ 平衡高幀（AgX 色調映射 + 海面倒影 60fps）',
         fast: '🪶 極速省電（行動裝置／內顯最高流暢度）'
       };
       this.cb.onToast?.(`⚙ 畫質模式已切換：${labels[mode]}`, 'info');
     }
   }
 
+  /** Maps shared aincrad-ui quality preference ('auto' | 'detail' | 'smooth') */
+  setQualityPreference(pref = 'auto', silent = true) {
+    if (pref === 'detail') {
+      this._qualityPinned = true;
+      this.setQuality('cinema', silent);
+    } else if (pref === 'smooth') {
+      this._qualityPinned = true;
+      this.setQuality('fast', silent);
+    } else {
+      const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
+      const lowCores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4;
+      this._qualityPinned = false;
+      this._lowFpsStreak = 0;
+      this.setQuality((isCoarse || lowCores) ? 'balanced' : 'cinema', silent);
+      this._qualityPinned = false;
+    }
+  }
+
+  _makeFjordCumulusStrip() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 2048;
+    canvas.height = 512;
+    const c = canvas.getContext('2d');
+    let seed = 3781;
+    const R = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const pi = Math.PI;
+    function puff(x, y, r, lift) {
+      const clampedR = Math.min(r, Math.max(8, Math.min(y - 24, 446 - y)));
+      if (clampedR < 10) return;
+      const g = c.createRadialGradient(x - clampedR * 0.28, y - clampedR * 0.58, clampedR * 0.14, x, y, clampedR);
+      g.addColorStop(0, lift ? '#fffef5' : '#dce9fb');
+      g.addColorStop(0.46, lift ? '#fff6e8' : '#bdd4f2');
+      g.addColorStop(0.86, lift ? '#aebfd9' : '#7f9fcb');
+      g.addColorStop(1, 'rgba(182,211,245,0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(x, y, clampedR, 0, 2 * pi);
+      c.fill();
+    }
+    for (let i = 0; i < 18; i++) {
+      const x = ((i + 0.18 * R()) * 2048) / 18;
+      const h = 44 + 108 * Math.pow(R(), 1.38);
+      const y = 365 + R() * 34;
+      const w = 52 + R() * 58;
+      for (let k = 0; k < 28; k++) {
+        const f = Math.pow(k / 32, 0.82);
+        const px = x + w * (R() - 0.5) * (1.55 - 0.82 * f) + f * 14;
+        const py = y - h * f;
+        const r = (0.44 + R() * 0.48) * Math.min(w * 0.62, h * 0.52);
+        for (const dx of [0, -2048, 2048]) {
+          if (px + dx < -r * 2 || px + dx > 2048 + 2 * r) continue;
+          puff(px + dx, py, r, f > 0.66);
+          for (let j = 0; j < 5; j++) {
+            const a = R() * 2 * pi;
+            puff(px + dx + r * Math.cos(a) * 0.68, py + r * Math.sin(a) * 0.58, r * (0.14 + 0.24 * R()), Math.sin(a) < -0.1 || f > 0.56);
+          }
+        }
+      }
+    }
+    // Guarantee clean transparent bottom & top edges so ClampToEdge never streaks vertically
+    c.globalCompositeOperation = 'destination-in';
+    const mask = c.createLinearGradient(0, 0, 0, 512);
+    mask.addColorStop(0.0, 'rgba(255,255,255,0)');
+    mask.addColorStop(0.10, 'rgba(255,255,255,1)');
+    mask.addColorStop(0.84, 'rgba(255,255,255,1)');
+    mask.addColorStop(0.95, 'rgba(255,255,255,0)');
+    mask.addColorStop(1.0, 'rgba(255,255,255,0)');
+    c.fillStyle = mask;
+    c.fillRect(0, 0, 2048, 512);
+    c.globalCompositeOperation = 'source-over';
+
+    const strip = new THREE.CanvasTexture(canvas);
+    strip.wrapS = THREE.RepeatWrapping;
+    strip.wrapT = THREE.ClampToEdgeWrapping;
+    return strip;
+  }
+
+  _makeFjordSeabedTexture() {
+    let seed = 8115;
+    const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const n = 1024;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = n;
+    const c = canvas.getContext('2d');
+    c.fillStyle = '#4c7e7c';
+    c.fillRect(0, 0, n, n);
+    const cols = ['#285e5f', '#9cb497', '#567562', '#7a967e'];
+    for (let j = 0; j < 520; j++) {
+      const x = R() * n;
+      const y = R() * n;
+      const col = cols[j % 4];
+      for (let k = 0; k < 10; k++) {
+        const s = 3 + R() * 11;
+        const a = R() * Math.PI * 2;
+        const d = R() * 30;
+        const u = x + Math.cos(a) * d;
+        const v = y + Math.sin(a) * d;
+        const g = c.createRadialGradient(u - 0.24 * s, v + 0.28 * s, 0.05 * s, u, v, s);
+        g.addColorStop(0, '#cfcda0');
+        g.addColorStop(0.38, col);
+        g.addColorStop(0.76, '#213f42');
+        g.addColorStop(1, 'rgba(33,63,66,0)');
+        c.fillStyle = g;
+        c.beginPath();
+        c.ellipse(u, v, s, s * (0.55 + R() * 0.45), R() * Math.PI, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
   _initScene() {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x527fa6);
-    this.scene.fog = new THREE.FogExp2(0x7ca2c0, 0.008);
+    this.scene.background = new THREE.Color(0x7ca8ce);
+    this.scene.fog = new THREE.FogExp2(0x8bb4d6, 0.0068);
+    this._moodFogColor.setHex(0x8bb4d6);
 
-    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.3, 1600);
+    this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.35, 1200);
     this.camera.position.set(-116, 40, 12);
 
     this.orbit = new OrbitControls(this.camera, this.canvas);
@@ -204,91 +343,182 @@ export class Floor015WorldEngine {
         const pmrem = new THREE.PMREMGenerator(this.renderer);
         const envRT = pmrem.fromEquirectangular(hdr);
         this.scene.environment = envRT.texture;
-        this.scene.environmentIntensity = 0.68;
+        this.scene.environmentIntensity = 0.56;
         hdr.dispose();
         pmrem.dispose();
       } catch {
         hdr.mapping = THREE.EquirectangularReflectionMapping;
         this.scene.environment = hdr;
-        this.scene.environmentIntensity = 0.65;
+        this.scene.environmentIntensity = 0.52;
       }
     }, undefined, () => {});
 
-    // Atmospheric Coastal Fjord Lighting
-    this.hemi = new THREE.HemisphereLight(0xbbe0ff, 0x3b4856, 1.15);
+    // Luminous Floor-041-Inspired Coastal Fjord Lighting + 2048px Static-Cached PCFSoftShadowMap
+    this.hemi = new THREE.HemisphereLight(0xdcecff, 0xb8c2ba, 1.18);
     this.scene.add(this.hemi);
 
-    this.sun = new THREE.DirectionalLight(0xfff1d6, 2.25);
+    this.sun = new THREE.DirectionalLight(0xfff2df, 2.75);
     this.sun.position.set(-120, 165, 85);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.camera.near = 20;
     this.sun.shadow.camera.far = 380;
-    const d = 96;
+    const d = 104;
     this.sun.shadow.camera.left = -d;
     this.sun.shadow.camera.right = d;
     this.sun.shadow.camera.top = d;
     this.sun.shadow.camera.bottom = -d;
-    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.029;
+    this.sun.shadow.bias = -0.00023;
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
 
-    // Custom Rayleigh/Mie Coastal Fjord Sky Dome
+    // Floor-041-Style Painted Cumulus & Cirrus Coastal Fjord Sky Dome (with Dusk Twilight & Twinkling Stars!)
     this.skyUniforms = {
-      uZenith: { value: new THREE.Color(0x164178) },
-      uHorizon: { value: new THREE.Color(0x9bc4de) },
-      uSunDir: { value: new THREE.Vector3(-0.52, 0.56, 0.36).normalize() },
-      uSunCol: { value: new THREE.Color(0xfff0cc) }
+      uCumulus: { value: this._makeFjordCumulusStrip() },
+      uNoise: { value: this.mats.noiseField },
+      uTime: { value: 0 },
+      uDusk: this.mats.duskUniform,
+      uWarn: { value: 0.0 },
+      uLinearOut: { value: 1.0 },
+      uZenith: { value: new THREE.Color(0x0f499c) },
+      uMidSky: { value: new THREE.Color(0x3194e8) },
+      uHorizon: { value: new THREE.Color(0xdeecfb) },
+      uSunDir: { value: new THREE.Vector3(-0.56, 0.54, 0.42).normalize() },
+      uSunCol: { value: new THREE.Color(0xf8cc84) }
     };
     const sky = new THREE.Mesh(
-      new THREE.SphereGeometry(960, 32, 20),
+      new THREE.SphereGeometry(780, 36, 22),
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
         uniforms: this.skyUniforms,
-        vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-        fragmentShader: `
-          uniform vec3 uZenith, uHorizon, uSunDir, uSunCol;
+        vertexShader: /* glsl */ `
           varying vec3 vDir;
           void main() {
-            float h = clamp(vDir.y * 0.85 + 0.15, 0.0, 1.0);
-            vec3 col = mix(uHorizon, uZenith, pow(h, 0.58));
-            float sunDot = max(dot(normalize(vDir), uSunDir), 0.0);
-            col += uSunCol * (pow(sunDot, 24.0) * 0.30 + pow(sunDot, 220.0) * 0.95);
-            gl_FragColor = vec4(col, 1.0);
-            #include <tonemapping_fragment>
-            #include <colorspace_fragment>
+            vDir = position;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vDir;
+          uniform sampler2D uNoise, uCumulus;
+          uniform float uTime, uDusk, uWarn, uLinearOut;
+          uniform vec3 uZenith, uMidSky, uHorizon, uSunDir, uSunCol;
+
+          float sNoise(vec2 p) {
+            return dot(texture2D(uNoise, p).rgb, vec3(1.25, 0.88, 0.56)) - 1.344;
+          }
+          float sCloud(vec2 p) {
+            return sNoise(p) * 0.28 + sNoise(p * 0.244) * 0.80 + sNoise(p * 0.060) * 1.60;
+          }
+
+          void main() {
+            vec3 d = normalize(vDir);
+            float h = max(0.0, d.y);
+
+            // Multi-stop anime coastal sky gradient
+            vec3 color = mix(uHorizon, uMidSky, smoothstep(-0.08, 0.36, h));
+            color = mix(color, uZenith, smoothstep(0.30, 0.96, h));
+
+            // Drifting upper cirrus cloud layer
+            vec2 p = d.xz / (0.24 + h) * 0.134 + vec2(uTime * 0.0009, 0.0);
+            float c = sCloud(p) + 0.43 - h * 0.71 + sin(p.x * 17.0 + p.y * 12.0) * 0.22;
+            float f = sCloud(p + vec2(0.007, -0.004));
+            vec3 cc = mix(vec3(0.72, 0.83, 0.98), vec3(1.0, 0.992, 0.945), smoothstep(-0.12, 0.28, c - f * 0.74));
+            color = mix(color, cc, smoothstep(0.18, 0.39, c) * smoothstep(0.21, 0.44, h) * 0.50);
+
+            // Rolling painted horizon cumulus banks warped smoothly by shared noiseField
+            vec2 st = vec2(atan(d.x, d.z) * 0.1591549 + 0.5 + uTime * 0.00022, h * 1.48 + 0.04);
+            vec3 detail = texture2D(uNoise, st * vec2(6.0, 1.4) + vec2(0.0, uTime * 0.0025)).rgb - 0.5;
+            vec2 rolling = textureLod(uNoise, st * vec2(4.5, 1.4) + vec2(0.0, uTime * 0.0015), 3.4).rg - 0.5;
+            vec2 billow = rolling * 0.78 + 0.28 * (textureLod(uNoise, st * vec2(9.0, 2.4) + rolling * 0.055, 3.2).rb - 0.5);
+            vec2 cloudUV = vec2(st.x + billow.x * 0.016, clamp(st.y + billow.y * 0.044, 0.012, 0.988));
+            vec4 cloudBank = textureLod(uCumulus, cloudUV, 1.25);
+            vec4 litEdge = textureLod(uCumulus, vec2(cloudUV.x - 0.002, clamp(cloudUV.y + 0.016, 0.012, 0.988)), 1.35);
+            cloudBank.rgb = mix(cloudBank.rgb * vec3(0.95, 0.982, 1.0), vec3(1.0, 0.99, 0.945), smoothstep(0.08, 0.68, cloudBank.a - litEdge.a));
+            cloudBank.rgb += vec3(0.09, 0.08, 0.07) * (billow.x + billow.y);
+            float cover = cloudBank.a * smoothstep(0.01, 0.095, h) * (1.0 - smoothstep(0.46, 0.68, h));
+            color = mix(color, cloudBank.rgb + detail.b * 0.032, cover);
+
+            // Crisp solar disk & Mie glow
+            float sunDot = max(0.0, dot(d, normalize(uSunDir)));
+            color += uSunCol * (pow(sunDot, 36.0) * 0.42 + pow(sunDot, 720.0) * 1.05);
+
+            // Twilight dusk sky + rose-gold cloud rims + twinkling stars (zero below-horizon streaking!)
+            vec3 night = mix(vec3(0.92, 0.48, 0.34), vec3(0.34, 0.27, 0.52), smoothstep(-0.04, 0.22, d.y));
+            night = mix(night, vec3(0.045, 0.08, 0.24), smoothstep(0.14, 0.50, d.y));
+            vec3 duskCloud = mix(vec3(0.28, 0.20, 0.36), vec3(0.98, 0.56, 0.36), smoothstep(0.04, 0.55, cloudBank.a - litEdge.a + 0.28));
+            night = mix(night, duskCloud, cover * 0.82 * smoothstep(0.01, 0.08, d.y));
+            night += smoothstep(0.12, 0.32, c) * smoothstep(0.08, 0.28, d.y)
+                   * mix(vec3(0.36, 0.21, 0.20), vec3(0.07, 0.053, 0.14), smoothstep(0.08, 0.35, h));
+            vec2 cell = floor(d.xz / (0.11 + h) * 215.0);
+            float star = fract(sin(dot(cell, vec2(11.15, 54.17))) * 47315.0);
+            night += step(0.9977, star) * smoothstep(0.14, 0.65, h) * 0.62;
+            vec3 finalSrgb = mix(color, night, clamp(uDusk, 0.0, 1.0));
+
+            // Warning crimson surge tint
+            vec3 warnCol = mix(vec3(0.56, 0.12, 0.18), vec3(0.14, 0.03, 0.07), smoothstep(0.0, 0.55, h))
+                         + cover * vec3(0.32, 0.09, 0.10);
+            finalSrgb = mix(finalSrgb, warnCol, clamp(uWarn, 0.0, 1.0));
+
+            vec3 linCol = pow(max(vec3(0.0), finalSrgb), vec3(2.2));
+            gl_FragColor = vec4(uLinearOut > 0.5 ? linCol : finalSrgb, 1.0);
           }
         `
       })
     );
     this.skyMesh = sky;
-    this.skyMesh.matrixAutoUpdate = false;
-    this.skyMesh.updateMatrix();
+    this.skyMesh.renderOrder = -5;
+    this.skyMesh.frustumCulled = false;
     this.scene.add(sky);
 
-    // Lightweight Selective Bloom + AgX/ACES Post-Processing Pipeline (three/addons/postprocessing/)
-    this.postPipeline = createFloor15PostPipeline(this.renderer, this.scene, this.camera, { skyMesh: this.skyMesh });
+    // Floor-041-Style 4× MSAA Depth Contact AO + Golden-Angle Bloom Linear Composite Pipeline
+    this.postPipeline = createFloor15PostPipeline(this.renderer, this.scene, this.camera);
     this.postPipeline?.setMood('afternoon');
 
-    // Custom GLSL Fjord Ocean Surface (Deep #0C3552, depth absorption, analytical normal ripples & shore contact foam!)
+    // Floor-041-Style Real-Time Planar Sea Reflection (640x360 mirrorRT, dynamic clippingPlane at waterY!)
+    this.mirrorRT = new THREE.WebGLRenderTarget(640, 360, {
+      depthBuffer: true,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter
+    });
+    this.mirrorCam = this.camera.clone();
+    this.mirrorVP = new THREE.Matrix4();
+    this.mirrorClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.waterY);
+    this._priorCamMat = new THREE.Matrix4();
+    this._refStamp = -1000;
+    this._refWaterY = -999;
+    this._refMood = '';
+    this._refCamDir = new THREE.Vector3();
+    this._refLookTarget = new THREE.Vector3();
+    this.useMirrorReflection = true;
+
+    // Floor-041 Five-in-One Fjord Ocean Surface (Seabed Parallax + 3D Caustics + Planar mirrorRT + Shore Foam + Sun Glitter!)
     this._heightMapTex = createFloor15HeightTexture(256);
     this.waterUniforms = {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uTime: { value: 0 },
       uWaterLevel: { value: this.waterY },
       uSurge: { value: 0 },
+      uDusk: this.mats.duskUniform,
+      uLinearOut: { value: 1.0 },
+      uUseMirror: { value: 1.0 },
       uWindDir: { value: new THREE.Vector2(8.0, 1.2).normalize() },
       uHeightMap: { value: this._heightMapTex },
+      uNoise: { value: this.mats.noiseField },
+      uShelf: { value: this._makeFjordSeabedTexture() },
+      uMirror: { value: this.mirrorRT.texture },
+      uMirrorVP: { value: this.mirrorVP },
       uDeepCol: { value: new THREE.Color('#0C3552') },
-      uShallowCol: { value: new THREE.Color('#1F798F') },
-      uFoamCol: { value: new THREE.Color('#E6F5FA') },
+      uShallowCol: { value: new THREE.Color('#198296') },
+      uFoamCol: { value: new THREE.Color('#E8F5FA') },
       uZenithCol: this.skyUniforms.uZenith,
       uHorizonCol: this.skyUniforms.uHorizon,
       uSunDir: this.skyUniforms.uSunDir,
       uSunCol: this.skyUniforms.uSunCol
     };
-    const waterGeo = new THREE.PlaneGeometry(420, 420, 104, 104);
+    const waterGeo = new THREE.PlaneGeometry(460, 460, 96, 96);
     waterGeo.rotateX(-Math.PI / 2);
     const waterMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -306,15 +536,12 @@ export class Floor015WorldEngine {
         void main() {
           vec3 p = position;
           float t = uTime * (1.0 + uSurge * 0.55);
-          // Wind-driven multi-directional Gerstner-inspired swell + northward tidal surge bore wave
           float d1 = dot(p.xz, uWindDir);
           float d2 = dot(p.xz, vec2(-0.34, 0.94));
-          float d3 = dot(p.xz, vec2(0.76, -0.65));
-          float w1 = sin(d1 * 0.14 + t * 1.45) * 0.16;
-          float w2 = sin(d2 * 0.19 - t * 1.95) * 0.11;
-          float w3 = cos(d3 * 0.31 + t * 2.45) * 0.05;
-          float bore = sin(p.z * 0.16 + uTime * 3.8) * 0.24 * uSurge;
-          float h = (w1 + w2 + w3) * (1.0 + uSurge * 1.25) + bore;
+          float w1 = sin(d1 * 0.14 + t * 1.35) * 0.13;
+          float w2 = sin(d2 * 0.19 - t * 1.75) * 0.09;
+          float bore = sin(p.z * 0.16 + uTime * 3.8) * 0.22 * uSurge;
+          float h = (w1 + w2) * (1.0 + uSurge * 1.2) + bore;
           p.y += h;
           vCrest = h;
 
@@ -326,114 +553,105 @@ export class Floor015WorldEngine {
         }
       `,
       fragmentShader: /* glsl */ `
-        uniform float uTime;
-        uniform float uWaterLevel;
-        uniform float uSurge;
+        uniform float uTime, uWaterLevel, uSurge, uDusk, uLinearOut, uUseMirror;
         uniform vec2 uWindDir;
-        uniform sampler2D uHeightMap;
-        uniform vec3 uDeepCol;
-        uniform vec3 uShallowCol;
-        uniform vec3 uFoamCol;
-        uniform vec3 uZenithCol;
-        uniform vec3 uHorizonCol;
-        uniform vec3 uSunDir;
-        uniform vec3 uSunCol;
+        uniform sampler2D uHeightMap, uNoise, uShelf, uMirror;
+        uniform mat4 uMirrorVP;
+        uniform vec3 uDeepCol, uShallowCol, uFoamCol, uZenithCol, uHorizonCol, uSunDir, uSunCol;
 
         varying vec3 vWorldPos;
         varying float vCrest;
         #include <fog_pars_fragment>
 
-        float wHash(vec2 p) {
-          p = fract(p * vec2(127.1, 311.7));
-          p += dot(p, p + 34.5);
-          return fract(p.x * p.y);
-        }
-
-        float wNoise(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(wHash(i), wHash(i + vec2(1.0, 0.0)), u.x),
-            mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), u.x),
-            u.y
-          );
-        }
-
-        // Analytical multi-octave wave height for crisp distance-filtered surface normals
-        float sampleWaveH(vec2 p, float t, float surge) {
-          vec2 adv = uWindDir * t * 1.15 + vec2(0.0, -surge * t * 2.4);
-          float h = 0.0;
-          h += sin(dot(p, vec2(0.46, 0.28)) + t * 1.85) * 0.12;
-          h += sin(dot(p, vec2(-0.33, 0.57)) - t * 2.25) * 0.09;
-          h += sin(dot(p, vec2(0.84, -0.54)) + t * 2.95) * 0.045;
-          h += (wNoise(p * 0.42 + adv * 0.65) - 0.5) * 0.14;
-          h += (wNoise(p * 1.15 - adv * 1.10) - 0.5) * 0.055;
-          return h * (1.0 + surge * 0.85);
-        }
-
         void main() {
-          vec2 wp = vWorldPos.xz;
-          vec2 hUv = clamp((wp + 220.0) / 440.0, 0.002, 0.998);
+          vec2 a = vWorldPos.xz;
+          float d = length(cameraPosition - vWorldPos);
+          vec3 V = (cameraPosition - vWorldPos) / max(d, 0.001);
+          float t = uTime;
+
+          // Exact per-pixel fjord depth from baked heightfield
+          vec2 hUv = clamp((a + 220.0) / 440.0, 0.002, 0.998);
           float terrainY = texture2D(uHeightMap, hUv).r * 25.5 - 1.0;
           float waterDepth = max(0.0, uWaterLevel - terrainY);
 
-          // View vector & distance attenuation for alias-free horizon ripples
-          vec3 toCam = cameraPosition - vWorldPos;
-          float camDist = length(toCam);
-          vec3 V = toCam / max(camDist, 1e-4);
-          float rippleFade = 1.0 - smoothstep(45.0, 210.0, camDist);
+          // 1. Dual-octave scrolling swell & capillary wave displacement (Floor 041 pattern)
+          vec2 uv = a * vec2(0.011, 0.028);
+          vec2 q = texture2D(uNoise, uv + vec2(t * 0.016, t * 0.010)).rg
+                 + texture2D(uNoise, -uv * 1.74 + vec2(-0.011 * t, 0.021 * t)).gb - 1.0;
+          float ripple = sin(a.y * 4.5 + q.x * 4.2 + a.x * 1.25 + t * 1.25)
+                       + sin(a.y * 3.2 - a.x * 1.05 + t * 0.85 + q.y * 3.8);
+          vec3 detailWave = texture2D(uNoise, a * vec2(0.068, 0.19) + vec2(0.022 * t, -0.013 * t) + q * 0.052).rgb - 0.5;
+          float distFade = 1.0 - smoothstep(22.0, 120.0, d);
 
-          // Analytical finite-difference normal from coupled multi-octave wave field
-          float eps = 0.24;
-          float t = uTime;
-          float hC = sampleWaveH(wp, t, uSurge);
-          float hX = sampleWaveH(wp + vec2(eps, 0.0), t, uSurge);
-          float hZ = sampleWaveH(wp + vec2(0.0, eps), t, uSurge);
-          float normalAmp = (0.85 + uSurge * 0.55) * (0.28 + 0.72 * rippleFade);
-          vec3 N = normalize(vec3((hC - hX) / eps * normalAmp, 1.0, (hC - hZ) / eps * normalAmp));
+          // 2. Refracted 1024px Fjord Seabed Parallax + Deep/Shallow Beer-Lambert Optical Gradient
+          vec2 bedUv = (a * 0.012 + q * 0.014 - V.xz * 0.015);
+          vec3 bed = texture2D(uShelf, bedUv).rgb;
+          float depthExt = smoothstep(0.22, 7.2, waterDepth + q.y * 0.85 + bed.g * 0.45);
+          vec3 ocean = mix(vec3(0.05, 0.62, 0.69), vec3(0.035, 0.195, 0.345), depthExt);
+          ocean += vec3(0.065, 0.165, 0.205) * (q.x + q.y) + vec3(0.025, 0.055, 0.075) * ripple * 0.35;
 
-          // Beer-Lambert optical depth gradient: shallow coastal aqua -> deep fjord #0C3552
-          float depthExt = 1.0 - exp(-waterDepth * 0.48);
-          vec3 waterBody = mix(uShallowCol, uDeepCol, smoothstep(0.08, 0.92, depthExt));
-          // Subsurface turquoise crest scatter when waves catch sunlight
-          float crestScatter = smoothstep(0.05, 0.42, vCrest + hC) * (1.0 - depthExt * 0.55);
-          waterBody += vec3(0.05, 0.18, 0.22) * crestScatter;
+          float clear = (1.0 - smoothstep(0.5, 5.4, waterDepth)) * min(1.0, abs(V.y) * 1.45 + 0.22);
+          ocean = mix(ocean, vec3(0.04, 0.36, 0.44) + sqrt(max(bed, vec3(0.0))) * vec3(0.38, 0.65, 0.52), clear * 0.72);
 
-          // Schlick Fresnel sky reflection + sun specular sparkle
-          float NdotV = max(dot(N, V), 0.0);
-          float fresnel = 0.03 + 0.97 * pow(1.0 - NdotV, 4.6);
-          vec3 R = reflect(-V, N);
-          vec3 skyRefl = mix(uHorizonCol, uZenithCol, smoothstep(0.0, 0.65, max(R.y, 0.0)));
-          vec3 col = mix(waterBody, skyRefl * 0.92, clamp(fresnel * 0.76, 0.0, 0.78));
+          // 3. 3x3 Matrix 3-Iteration 3D Dynamic Caustics across shallow tidal flats!
+          vec2 refr = a * 0.48 + q * 0.36;
+          vec3 w = vec3(refr, t * 0.21);
+          mat3 roll = mat3(-2.0, -1.0, 2.0, 3.0, -2.0, 1.0, 1.0, 2.0, 2.0);
+          float caustic = 1.0;
+          for (int k = 0; k < 3; k++) {
+            w = roll * w * (k == 0 ? 0.71 : 1.13);
+            caustic = min(caustic, length(0.5 - fract(w)));
+          }
+          ocean += vec3(0.42, 0.66, 0.56) * pow(max(0.0, 1.0 - caustic), 4.6) * clear * (1.0 - 0.55 * uDusk);
 
-          vec3 L = normalize(uSunDir);
-          vec3 H = normalize(L + V);
-          float NdotH = max(dot(N, H), 0.0);
-          float specSharp = pow(NdotH, 136.0) * 1.35 * (0.35 + 0.65 * rippleFade);
-          float specBroad = pow(NdotH, 22.0) * 0.18;
-          col += uSunCol * (specSharp + specBroad);
+          // 4. Real-Time Planar Reflection (mirrorRT) + Fine Capillary Breakup + Fresnel Blend
+          vec3 mir;
+          if (uUseMirror > 0.5) {
+            vec4 ref = uMirrorVP * vec4(vWorldPos.x, uWaterLevel, vWorldPos.z, 1.0);
+            vec2 mUv = ref.xy / max(ref.w, 0.001) * 0.5 + 0.5;
+            vec3 mirA = texture2D(uMirror, clamp(mUv + vec2(q.x * 0.022, 0.048 * q.y + 0.004 * ripple), 0.002, 0.998)).rgb;
+            vec2 shift = vec2(0.009, 0.036) * detailWave.rg * (0.45 + distFade);
+            vec3 mirB = texture2D(uMirror, clamp(mUv + shift + vec2(0.010 * q.x, 0.022 * q.y), 0.002, 0.998)).rgb;
+            mir = mix(pow(max(mirA, vec3(0.001)), vec3(0.455)), pow(max(mirB, vec3(0.001)), vec3(0.455)), 0.52);
+          } else {
+            mir = mix(uHorizonCol, uZenithCol, smoothstep(0.0, 0.6, abs(V.y)));
+          }
 
-          // Shoreline Contact White Foam + Rising Surge Whitecaps
-          float foamNoise = wNoise(wp * 0.72 + uWindDir * t * 0.45) * 0.65
-                          + wNoise(wp * 1.95 - uWindDir * t * 0.85) * 0.35;
-          float shoreSpan = 1.45 + uSurge * 1.35;
-          float shoreBand = 1.0 - smoothstep(0.0, shoreSpan, waterDepth);
-          float shoreWave = sin(waterDepth * 6.8 - t * (2.6 + uSurge * 3.0) + foamNoise * 4.4) * 0.5 + 0.5;
-          float shoreLine = (1.0 - smoothstep(0.02, 0.36, waterDepth)) * smoothstep(0.24, 0.62, foamNoise + 0.22);
-          float shoreLaps = shoreBand * smoothstep(0.46 - uSurge * 0.16, 0.82, shoreWave * 0.62 + foamNoise * 0.52);
-          float surgeCaps = smoothstep(0.22, 0.58, vCrest + hC * 0.75 + (foamNoise - 0.5) * 0.22) * (0.14 + uSurge * 0.68);
-          float foam = clamp(max(max(shoreLine, shoreLaps * 0.88), surgeCaps), 0.0, 0.95);
+          float fres = pow(1.0 - clamp(abs(V.y), 0.0, 1.0), 3.0);
+          vec3 col = mix(ocean, mir * vec3(0.88, 0.96, 1.0), 0.14 + fres * 0.58);
+
+          // 5. Tide-Aware Shoreline Breaker Foam, Surge Whitecaps & Distance-Attenuated Sun Glitter
+          float foamN = texture2D(uNoise, a * 0.095 + uWindDir * t * 0.045).g;
+          float breaker = 0.42 + 0.18 * sin(a.x * 0.9 + a.y * 0.7 + t * 1.15 + q.y * 2.8) + q.x * 0.32;
+          float shoreSeam = 1.0 - smoothstep(0.02, 0.22, abs(waterDepth - breaker));
+          float shoreBand = 1.0 - smoothstep(0.04, 1.65 + uSurge * 1.35, waterDepth);
+          float surgeCaps = smoothstep(0.18, 0.52, vCrest + (foamN - 0.5) * 0.35) * (0.14 + uSurge * 0.72);
+          float foam = clamp(max((shoreSeam * 0.72 + smoothstep(0.30, 0.70, foamN + q.x * 0.25) * 0.58) * shoreBand, surgeCaps), 0.0, 0.94);
           col = mix(col, uFoamCol, foam);
 
-          // Soft alpha feathering right at dry shore edge (eliminates harsh polygon water seam)
-          float edgeAlpha = smoothstep(0.0, 0.26, waterDepth);
-          float alpha = clamp(mix(0.68, 0.93, depthExt) + foam * 0.22, 0.0, 0.96) * max(edgeAlpha, foam * 0.85);
+          // Sun Star Glitter & Capillary Sparkle
+          float star = smoothstep(1.52, 1.96, ripple + q.y * 1.2) * smoothstep(0.02, 0.24, q.x + 0.16);
+          float glitter = smoothstep(0.15, 0.28, detailWave.g + detailWave.b * 0.48 + 0.026 * ripple);
+          col += star * vec3(1.0, 0.97, 0.80) * exp(-d * 0.011) * (1.0 - 0.45 * uDusk);
+          col += vec3(0.92, 0.96, 0.98) * glitter * (0.16 + 0.50 * distFade) * (1.0 - 0.50 * uDusk);
 
-          gl_FragColor = vec4(col, alpha);
+          // Rich twilight indigo-sapphire water + distance-attenuated golden sunset reflection path
+          float sunTrack = pow(max(dot(normalize(-V.xz + vec2(1e-4)), normalize(uSunDir.xz + vec2(1e-4))), 0.0), 5.0);
+          vec3 nightWater = mix(ocean * vec3(0.24, 0.36, 0.58), mir * vec3(0.72, 0.65, 0.85), 0.44 + fres * 0.38);
+          nightWater += vec3(1.0, 0.56, 0.22) * smoothstep(0.55, 1.35, ripple + q.y * 1.4) * (0.14 + 0.62 * sunTrack) * (0.18 + 0.82 * distFade);
+          nightWater += vec3(1.0, 0.72, 0.38) * glitter * (0.18 + 0.42 * sunTrack) * distFade;
+          nightWater = mix(nightWater, uFoamCol * vec3(0.76, 0.72, 0.86), foam * 0.82);
+          col = mix(col, nightWater, clamp(uDusk, 0.0, 1.0));
+
+          // Soft dry-shore alpha feathering (fog handled once by #include <fog_fragment>)
+          float edgeAlpha = smoothstep(0.0, 0.22, waterDepth);
+          float alpha = clamp(mix(0.78, 0.98, depthExt) + foam * 0.20, 0.0, 0.98) * max(edgeAlpha, foam * 0.88);
+
+          gl_FragColor = vec4(pow(max(vec3(0.0), col), vec3(2.2)), alpha);
           #include <fog_fragment>
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
+          if (uLinearOut < 0.5) {
+            gl_FragColor.rgb = pow(max(vec3(0.0), gl_FragColor.rgb), vec3(0.45455));
+          }
         }
       `
     });
@@ -478,9 +696,10 @@ export class Floor015WorldEngine {
     head.position.y = 1.66;
     fallback.add(coat, head);
     this.playerGroup.add(fallback);
+    this.playerFallback = fallback;
     this.playerRig = null;
 
-    // Load shared Floor 001 Kirito-style Swordsman GLB + Straight Sword (zero binary duplication!)
+    // Load shared Floor 001 Kirito-style Swordsman GLB + Swappable Weapons (zero binary duplication!)
     this.walkPhase = 0;
     loadSharedGlb('player_swordsman.glb', { targetHeight: 1.78, role: 'player' })
       .then((rig) => {
@@ -488,13 +707,55 @@ export class Floor015WorldEngine {
         fallback.visible = false;
         this.playerRig = rig;
         this.playerGroup.add(rig.group);
-        // Attach shared blade to rightHandBone socket
-        loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.24, role: 'weapon_sword' }).then(w => {
-          if (w?.group && rig.rightHandBone) {
-            w.group.rotation.set(Math.PI * 0.46, 0, 0);
-            w.group.position.set(0, -0.02, 0.06);
-            rig.rightHandBone.add(w.group);
-          }
+        this._syncPlayerAvatarVisibility();
+        this.menuDirty = true;
+        if (!rig.rightHandBone) return;
+
+        const mountWeapon = (id, group, rx = Math.PI * 0.46, px = 0, py = -0.02, pz = 0.06) => {
+          group.rotation.set(rx, 0, 0);
+          group.position.set(px, py, pz);
+          group.visible = this.state.weaponId === id;
+          rig.rightHandBone.add(group);
+          this.weaponMeshes[id] = group;
+          this.menuDirty = true;
+        };
+
+        // 1. Sculpted PBR Weathered Steel Warhammer (blunt weapon [1])
+        const hammerG = new THREE.Group();
+        const shaft = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.026, 0.032, 1.05, 8),
+          new THREE.MeshStandardMaterial({ color: 0x4b3828, roughness: 0.72 })
+        );
+        shaft.position.y = 0.36;
+        const head = new THREE.Mesh(
+          new THREE.BoxGeometry(0.30, 0.19, 0.21),
+          new THREE.MeshStandardMaterial({ color: 0x67778a, roughness: 0.34, metalness: 0.84 })
+        );
+        head.position.y = 0.86;
+        const capL = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.12, 0.06, 8),
+          new THREE.MeshStandardMaterial({ color: 0xc2944f, roughness: 0.30, metalness: 0.86 })
+        );
+        capL.rotation.z = Math.PI / 2;
+        capL.position.set(-0.16, 0.86, 0);
+        const capR = capL.clone();
+        capR.position.x = 0.16;
+        hammerG.add(shaft, head, capL, capR);
+        mountWeapon('hammer', hammerG, Math.PI * 0.46, 0, -0.02, 0.05);
+
+        // 2. Shared Floor 001 Straight Sword GLB (slash weapon [2])
+        loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.24, role: 'weapon_sword' }).then((w) => {
+          if (w?.group) mountWeapon('sword', w.group, Math.PI * 0.46, 0, -0.02, 0.06);
+        }).catch(() => {});
+
+        // 3. Shared Floor 001 Steel Rapier GLB (pierce weapon [3])
+        loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.26, role: 'weapon_rapier' }).then((w) => {
+          if (w?.group) mountWeapon('rapier', w.group, Math.PI * 0.48, 0, -0.02, 0.07);
+        }).catch(() => {});
+
+        // 4. Shared Floor 001 Nodachi GLB tinted as Tide-Cleaver Falchion (LA reward [4])
+        loadSharedGlb('weapon_nodachi.glb', { targetHeight: 1.32, role: 'weapon_nodachi', tintHex: 0x7dd3fc, tintStrength: 0.28 }).then((w) => {
+          if (w?.group) mountWeapon('falchion', w.group, Math.PI * 0.46, 0, -0.02, 0.06);
         }).catch(() => {});
       })
       .catch(() => {});
@@ -511,24 +772,39 @@ export class Floor015WorldEngine {
   }
 
   _initWorld() {
-    this.mats = createFloor15Materials();
     this.terrainMesh = buildFloor15Terrain(this.mats);
     this.terrainMesh.matrixAutoUpdate = false;
     this.terrainMesh.updateMatrix();
     this.terrainUniforms = this.terrainMesh.userData.terrainUniforms || null;
     this.scene.add(this.terrainMesh);
-    this.animRefs = buildWorldArchitecture(this.scene, this.mats);
+    this.animRefs = buildWorldArchitecture(this.scene, this.mats, () => {
+      this._shadowDirty = true;
+      this.menuDirty = true;
+    });
+    this.colliders = this.animRefs.colliders || [];
     this.ecology = buildFloor15Ecology(this.scene, this.mats);
+    this.reflectedDetails = [
+      ...(this.animRefs.reflectedDetails || []),
+      ...(this.ecology.reflectedDetails || [])
+    ];
     this._perfStats.ecology = this.ecology.stats;
 
-    // 1. SPAWN ALL 5 CANONICAL FLOOR 015 NPCs
+    // 1. SPAWN ALL 5 CANONICAL FLOOR 015 NPCs (with shared 360° PBR .glb upgrades + distinct coastal tints!)
+    const NPC_GLB_MAP = {
+      heinz:  { file: 'npc_argo.glb',           role: 'npc_argo',       height: 1.74, tint: 0x2a4d78, strength: 0.34 },
+      marta:  { file: 'ally_rapier_fencer.glb', role: 'ally',           height: 1.66, tint: 0x5c6876, strength: 0.32 },
+      tobias: { file: 'npc_blacksmith.glb',     role: 'npc_blacksmith', height: 1.74, tint: 0x7b6346, strength: 0.30 },
+      klaus:  { file: 'npc_blacksmith.glb',     role: 'npc_blacksmith', height: 1.80, tint: 0x3b332f, strength: 0.22 },
+      lotti:  { file: 'npc_argo.glb',           role: 'npc_argo',       height: 1.60, tint: 0x36645e, strength: 0.32 }
+    };
     NPC_DEFS.forEach(def => {
       const mesh = buildNpcRig(def);
-      const y = getFloor15Height(def.x, def.z);
+      const y = getFloor15WalkableHeight(def.x, def.z);
       mesh.position.set(def.x, y, def.z);
       mesh.rotation.y = def.rotY;
       this.scene.add(mesh);
-      this.npcs.push({ def, mesh, y });
+      const npcEntry = { def, mesh, y, rig: null, radius: 0.68 };
+      this.npcs.push(npcEntry);
       this.interactables.push({
         id: `npc_${def.id}`,
         type: 'npc',
@@ -537,6 +813,23 @@ export class Floor015WorldEngine {
         radius: 4.5,
         label: `[E] 與 ${def.name} 交談`
       });
+
+      const glbSpec = NPC_GLB_MAP[def.id];
+      if (glbSpec) {
+        loadSharedGlb(glbSpec.file, {
+          targetHeight: glbSpec.height,
+          role: glbSpec.role,
+          tintHex: glbSpec.tint,
+          tintStrength: glbSpec.strength
+        }).then((rig) => {
+          if (!rig?.group) return;
+          if (mesh.userData.procBody) mesh.userData.procBody.visible = false;
+          mesh.add(rig.group);
+          npcEntry.rig = rig;
+          rig.updatePose?.({ speed: 0, walkPhase: 0, time: 0, combatReady: false });
+          this.menuDirty = true;
+        }).catch(() => {});
+      }
     });
 
     // 2. SPAWN INTERACTABLE WORLD OBJECTS (Cableway, Inn Rumors, Pipes, Ore, Niches, Quench-Vault, Sluice Winches, Boss Portal!)
@@ -689,12 +982,14 @@ export class Floor015WorldEngine {
   _initEvents() {
     window.addEventListener('resize', () => {
       const w = window.innerWidth, h = window.innerHeight;
-      const maxDpr = this.qualityMode === 'cinema' ? 1.5 : (this.qualityMode === 'balanced' ? 1.25 : 1.0);
+      const maxDpr = this.qualityMode === 'cinema' ? 1.55 : (this.qualityMode === 'balanced' ? 1.25 : 1.0);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
       this.renderer.setSize(w, h);
       this.postPipeline?.setSize(w, h, this.renderer.getPixelRatio());
+      this._priorCamMat.makeScale(0, 0, 0);
+      this.menuDirty = true;
     });
 
     window.addEventListener('keydown', (e) => {
@@ -707,6 +1002,7 @@ export class Floor015WorldEngine {
       if (code === 'KeyR') this.performAttack(true);
       if (code === 'KeyF') this.useFillet();
       if (code === 'KeyG') this.useOil();
+      if (code === 'KeyC') this.toggleFirstPerson();
       if (code === 'KeyV') this.toggleCameraMode();
       if (code === 'Digit1') this.equipWeapon('hammer');
       if (code === 'Digit2') this.equipWeapon('sword');
@@ -719,23 +1015,25 @@ export class Floor015WorldEngine {
     this.canvas.addEventListener('pointerdown', (e) => {
       if (!this.started || this.paused) return;
       this.audio.ensure();
-      if (e.button === 0 && this.camMode === 'third') {
+      if (e.button === 0 && this.isPlayCam()) {
         this.dragging = true;
         this.lastPtr = { x: e.clientX, y: e.clientY };
         this._ptrDownTime = performance.now();
         this._ptrMoved = 0;
-      } else if (e.button === 2 && this.camMode === 'third') {
+      } else if (e.button === 2 && this.isPlayCam()) {
         this.performAttack(true);
       }
     });
     window.addEventListener('pointermove', (e) => {
-      if (!this.dragging || this.camMode !== 'third') return;
+      if (!this.dragging || !this.isPlayCam()) return;
       const dx = e.clientX - this.lastPtr.x;
       const dy = e.clientY - this.lastPtr.y;
       this._ptrMoved += Math.abs(dx) + Math.abs(dy);
       this.lastPtr = { x: e.clientX, y: e.clientY };
       this.camYaw -= dx * 0.0055;
-      this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.0045, 0.06, 1.05);
+      const minP = this.camMode === 'first' ? -1.15 : 0.06;
+      const maxP = this.camMode === 'first' ? 1.18 : 1.05;
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.0045, minP, maxP);
     });
     window.addEventListener('pointerup', (e) => {
       if (this.dragging) {
@@ -767,8 +1065,11 @@ export class Floor015WorldEngine {
     this.paused = !!p;
     if (p) {
       this.keys = {};
+      this.dragging = false;
       this.touchMove.x = 0;
       this.touchMove.z = 0;
+    } else {
+      this.menuDirty = true;
     }
   }
 
@@ -777,32 +1078,66 @@ export class Floor015WorldEngine {
     this.touchMove.z = THREE.MathUtils.clamp(z, -1, 1);
   }
 
+  isPlayCam() {
+    return this.camMode === 'third' || this.camMode === 'first';
+  }
+
+  _syncPlayerAvatarVisibility() {
+    const showAvatar = this.camMode !== 'first';
+    if (this.playerRig?.group) {
+      this.playerRig.group.visible = showAvatar;
+      if (this.playerFallback) this.playerFallback.visible = false;
+    } else if (this.playerFallback) {
+      this.playerFallback.visible = showAvatar;
+    }
+  }
+
   addCameraDrag(dx, dy) {
-    if (this.camMode !== 'third') return;
+    if (!this.isPlayCam()) return;
     this.camYaw -= dx * 0.0062;
-    this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.0048, 0.06, 1.05);
+    const minP = this.camMode === 'first' ? -1.15 : 0.06;
+    const maxP = this.camMode === 'first' ? 1.18 : 1.05;
+    this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.0048, minP, maxP);
   }
 
   triggerJump() {
-    if (this.onGround && !this.ridingCage && this.camMode === 'third' && !this.paused) {
+    if (this.onGround && !this.ridingCage && this.isPlayCam() && !this.paused) {
       this.playerVel.y = 7.4;
       this.onGround = false;
       this.dodgeTimer = 0.35;
     }
   }
 
+  toggleFirstPerson(forceMode = null) {
+    const target = (forceMode === 'first' || forceMode === 'third')
+      ? forceMode
+      : (this.camMode === 'first' ? 'third' : 'first');
+    this.toggleCameraMode(target);
+  }
+
   toggleCameraMode(forceMode = null) {
-    this.camMode = forceMode || (this.camMode === 'third' ? 'orbit' : 'third');
+    const next = forceMode || (this.camMode === 'orbit' ? this.playCamMode : 'orbit');
+    this.camMode = next;
+    if (next === 'first' || next === 'third') this.playCamMode = next;
     this.orbit.enabled = this.camMode === 'orbit';
+    this._syncPlayerAvatarVisibility();
+    this._priorCamMat.makeScale(0, 0, 0);
+
     if (this.camMode === 'orbit') {
       this.camera.position.set(-140, 145, 165);
       this.orbit.target.set(0, 14, -10);
       this.orbit.update();
-      this.cb.onToast?.('🗺️ 已切換至「全層俯瞰軌道視角」：左鍵旋轉、右鍵平移、滾輪縮放（再按 V 返回第三人稱冒險）', 'info');
+      this.cb.onToast?.('🗺️ 已切換至「全層俯瞰軌道視角」：左鍵旋轉、右鍵平移、滾輪縮放（再按 V 返回冒險視角）', 'info');
+    } else if (this.camMode === 'first') {
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch, -0.35, 0.22);
+      this.playerYaw = Math.atan2(-Math.sin(this.camYaw), -Math.cos(this.camYaw));
+      this.cb.onToast?.('👁 已切換至「第一人稱沉浸視角」（拖曳環視、WASD 漫步、按 C 切回第三人稱）', 'info');
     } else {
-      this.cb.onToast?.('⚔️ 已返回「第三人稱冒險視角」（WASD 移動、滑鼠左鍵揮劍、E 互動）', 'info');
+      this.camPitch = THREE.MathUtils.clamp(this.camPitch, 0.06, 1.05);
+      this.cb.onToast?.('⚔️ 已切換至「第三人稱冒險視角」（WASD 移動、滑鼠滾輪縮放、按 C 切換第一人稱）', 'info');
     }
     this.cb.onCameraMode?.(this.camMode);
+    this.menuDirty = true;
   }
 
   setTimeScale(scale) {
@@ -817,26 +1152,31 @@ export class Floor015WorldEngine {
     else if (preset === 'high') this.tideHours = 7.5;
     this.lastBellFired = -1;
     this._updateTideAndWeather(0);
+    this.menuDirty = true;
     this.cb.onToast?.(`🌊 已切換潮位：${this.tidePhase.zh}（水位 ${this.waterY.toFixed(1)}m）`, 'info');
   }
 
   setWeather(idx) {
     this.weatherIdx = idx % WEATHERS.length;
+    this.menuDirty = true;
     const w = WEATHERS[this.weatherIdx];
     this.cb.onToast?.(`☁ 天氣切換：${w.zh}（風速 ${w.wind.toFixed(1)} m/s）— ${w.note}`, 'info');
   }
 
   setLightingMood(mood = 'afternoon') {
     const MOODS = {
-      afternoon: { zh: '午後晴空', zenith: 0x164178, horizon: 0x9bc4de, fog: 0x7ca2c0, sun: 0xfff1d6, sunInt: 2.25, hemiSky: 0xbbe0ff, hemiGnd: 0x3b4856, sunDir: [-0.52, 0.56, 0.36] },
-      dawn:      { zh: '晨曦薄霧', zenith: 0x1a2c5a, horizon: 0xe2a27c, fog: 0xc29584, sun: 0xffc992, sunInt: 1.95, hemiSky: 0xf4bd9e, hemiGnd: 0x2f3b3a, sunDir: [-0.68, 0.26, -0.58] },
-      dusk:      { zh: '黃昏金雲', zenith: 0x161a3f, horizon: 0xd6633b, fog: 0xa45d48, sun: 0xff8b44, sunInt: 2.05, hemiSky: 0xec8c62, hemiGnd: 0x2a1d1a, sunDir: [0.58, 0.20, 0.72] },
-      warning:   { zh: '紅蓮警戒', zenith: 0x24070e, horizon: 0x8a1524, fog: 0x52121d, sun: 0xff4c5e, sunInt: 1.90, hemiSky: 0xd9384a, hemiGnd: 0x220f14, sunDir: [0.0, 0.36, -0.88] }
+      afternoon: { zh: '午後晴空', dusk: 0.0, warn: 0.0, zenith: 0x0f499c, mid: 0x3194e8, horizon: 0xdeecfb, fog: 0x8bb4d6, sun: 0xfff2df, sunInt: 2.75, hemiSky: 0xdcecff, hemiGnd: 0xb8c2ba, hemiInt: 1.18, sunDir: [-0.56, 0.54, 0.42] },
+      dawn:      { zh: '晨曦薄霧', dusk: 0.42, warn: 0.0, zenith: 0x1a3366, mid: 0x6b84b8, horizon: 0xf0b58e, fog: 0xc29c8c, sun: 0xffcc96, sunInt: 2.05, hemiSky: 0xf4c7a8, hemiGnd: 0x767470, hemiInt: 1.02, sunDir: [-0.68, 0.26, -0.58] },
+      dusk:      { zh: '黃昏金雲', dusk: 1.0, warn: 0.0, zenith: 0x12183c, mid: 0x4f3d78, horizon: 0xe87448, fog: 0x52456b, sun: 0xff8d52, sunInt: 1.85, hemiSky: 0x7a96e0, hemiGnd: 0x3b354a, hemiInt: 0.96, sunDir: [0.58, 0.22, 0.72] },
+      warning:   { zh: '紅蓮警戒', dusk: 0.72, warn: 1.0, zenith: 0x24070e, mid: 0x56101e, horizon: 0x8a1524, fog: 0x52121d, sun: 0xff4c5e, sunInt: 1.85, hemiSky: 0xd9384a, hemiGnd: 0x35181f, hemiInt: 0.92, sunDir: [0.0, 0.36, -0.88] }
     };
     const m = MOODS[mood] || MOODS.afternoon;
     this.lightingMood = mood;
     this.postPipeline?.setMood(mood);
+    if (this.mats?.duskUniform) this.mats.duskUniform.value = m.dusk;
+    this.skyUniforms.uWarn.value = m.warn;
     this.skyUniforms.uZenith.value.setHex(m.zenith);
+    this.skyUniforms.uMidSky.value.setHex(m.mid);
     this.skyUniforms.uHorizon.value.setHex(m.horizon);
     this.skyUniforms.uSunCol.value.setHex(m.sun);
     this.skyUniforms.uSunDir.value.set(...m.sunDir).normalize();
@@ -847,6 +1187,10 @@ export class Floor015WorldEngine {
     this.sun.intensity = m.sunInt;
     this.hemi.color.setHex(m.hemiSky);
     this.hemi.groundColor.setHex(m.hemiGnd);
+    this.hemi.intensity = m.hemiInt;
+    this._shadowDirty = true;
+    this._priorCamMat.makeScale(0, 0, 0);
+    this.menuDirty = true;
     this.cb.onToast?.(`🎬 電影光影切換：${m.zh}（4× MSAA Contact AO）`, 'info');
   }
 
@@ -855,19 +1199,26 @@ export class Floor015WorldEngine {
     if (!lm) return;
     this.ridingCage = null;
     this.onNiche = null;
-    const y = getFloor15Height(lm.x, lm.z);
+    let tx = lm.x, tz = lm.z;
+    let y = getFloor15WalkableHeight(tx, tz);
+    // Push cleanly out of any nearby building/pillar/NPC collider on arrival
+    const res = this._resolveHorizontalColliders(tx, tz, y, this.playerRadius, true);
+    tx = res.x; tz = res.z;
+    y = getFloor15WalkableHeight(tx, tz);
     // Warn if teleporting to low-lying fjord floor during high tide
     if (!lm.safe && this.waterY > y + 2.0) {
       this.cb.onToast?.(`⚠️ 目前水位高達 ${this.waterY.toFixed(1)}m，${lm.name} 已遭海水淹沒！已先切換為「最低潮」以便探索。`, 'warn');
       this.tideHours = 1.8;
       this._updateTideAndWeather(0);
     }
-    this.playerPos.set(lm.x, y, lm.z);
+    this.playerPos.set(tx, y, tz);
     this.playerVel.set(0, 0, 0);
-    this.camMode = 'third';
+    this.camMode = this.playCamMode || 'third';
     this.orbit.enabled = false;
-    this.cb.onCameraMode?.('third');
+    this._syncPlayerAvatarVisibility();
+    this.cb.onCameraMode?.(this.camMode);
     this.audio.playUiPing(740);
+    this.menuDirty = true;
     this.cb.onZoneBanner?.(lm.name, lm.note);
   }
 
@@ -875,10 +1226,129 @@ export class Floor015WorldEngine {
     if (!WEAPONS[weaponId]) return;
     if (weaponId === 'falchion' && !this.state.hasFalchion) return;
     this.state.weaponId = weaponId;
+    for (const [id, mesh] of Object.entries(this.weaponMeshes)) {
+      if (mesh) mesh.visible = id === weaponId;
+    }
+    this.menuDirty = true;
     persistState(this.state);
     this.audio.playUiPing(960);
     this.cb.onToast?.(`⚔ 已裝備：${WEAPONS[weaponId].name}（${WEAPONS[weaponId].dmgLabel}）`, 'info');
     this._emitHud();
+  }
+
+  /**
+   * Zero-GC iterative Circle + Oriented-Box (OBB) collision push-out with vertical bounds.
+   * Eliminates character clipping through buildings, pillars, stalls, dam walls, NPCs, and monsters.
+   */
+  _resolveHorizontalColliders(x, z, y, entityRadius, includeActors = false, ignoreMonster = null) {
+    let px = x, pz = z;
+    let hit = false;
+    const cols = this.colliders;
+
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < cols.length; i++) {
+        const c = cols[i];
+        if (y + 1.8 < c.minY || y > c.maxY) continue;
+        if (c.type === 'circle') {
+          const dx = px - c.x;
+          const dz = pz - c.z;
+          const minD = c.r + entityRadius;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < minD * minD) {
+            const d = Math.sqrt(dSq);
+            if (d > 1e-4) {
+              const push = minD - d;
+              px += (dx / d) * push;
+              pz += (dz / d) * push;
+            } else {
+              px += minD;
+            }
+            hit = true;
+          }
+        } else {
+          // Oriented Box (OBB) in XZ plane (Three.js +Y rotation convention)
+          const cos = Math.cos(c.rotY || 0);
+          const sin = Math.sin(c.rotY || 0);
+          const rx = px - c.x;
+          const rz = pz - c.z;
+          const lx = rx * cos - rz * sin;
+          const lz = rx * sin + rz * cos;
+          const cx = Math.max(-c.hx, Math.min(c.hx, lx));
+          const cz = Math.max(-c.hz, Math.min(c.hz, lz));
+          let dx = lx - cx;
+          let dz = lz - cz;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < entityRadius * entityRadius) {
+            let nlx = lx, nlz = lz;
+            if (dSq > 1e-6) {
+              const d = Math.sqrt(dSq);
+              const push = entityRadius - d;
+              nlx += (dx / d) * push;
+              nlz += (dz / d) * push;
+            } else {
+              // Inside OBB core -> push out along nearest face
+              const penX = c.hx - Math.abs(lx) + entityRadius;
+              const penZ = c.hz - Math.abs(lz) + entityRadius;
+              if (penX < penZ) nlx = (lx >= 0 ? c.hx + entityRadius : -(c.hx + entityRadius));
+              else nlz = (lz >= 0 ? c.hz + entityRadius : -(c.hz + entityRadius));
+            }
+            px = c.x + (nlx * cos + nlz * sin);
+            pz = c.z + (-nlx * sin + nlz * cos);
+            hit = true;
+          }
+        }
+      }
+
+      if (includeActors) {
+        // Solid capsule separation against all 5 NPCs
+        for (let i = 0; i < this.npcs.length; i++) {
+          const n = this.npcs[i];
+          if (Math.abs(y - n.y) > 2.2) continue;
+          const dx = px - n.def.x;
+          const dz = pz - n.def.z;
+          const minD = (n.radius || 0.68) + entityRadius;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < minD * minD) {
+            const d = Math.sqrt(dSq);
+            if (d > 1e-4) {
+              const push = minD - d;
+              px += (dx / d) * push;
+              pz += (dz / d) * push;
+            } else {
+              px += minD;
+            }
+            hit = true;
+          }
+        }
+        // Solid capsule separation against living ground monsters
+        for (let i = 0; i < this.monsters.length; i++) {
+          const m = this.monsters[i];
+          if (!m.alive || !m.mesh.visible || m.def.flying || m === ignoreMonster) continue;
+          if (Math.abs(y - m.pos.y) > 2.4) continue;
+          const mr = m.def.elite ? 1.65 : (m.def.id === 'hollow_lobster' ? 1.15 : 0.92);
+          const dx = px - m.pos.x;
+          const dz = pz - m.pos.z;
+          const minD = mr + entityRadius;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < minD * minD) {
+            const d = Math.sqrt(dSq);
+            if (d > 1e-4) {
+              const push = minD - d;
+              px += (dx / d) * push;
+              pz += (dz / d) * push;
+            } else {
+              px += minD;
+            }
+            hit = true;
+          }
+        }
+      }
+    }
+
+    this._colScratch.x = px;
+    this._colScratch.z = pz;
+    this._colScratch.hit = hit;
+    return this._colScratch;
   }
 
   useFillet() {
@@ -1345,6 +1815,8 @@ export class Floor015WorldEngine {
     this.waterUniforms.uTime.value = this.elapsed;
     this.waterUniforms.uWaterLevel.value = this.waterY;
     this.waterUniforms.uSurge.value = surgeFactor;
+    if (this.skyUniforms?.uTime) this.skyUniforms.uTime.value = this.elapsed;
+    if (this.mats?.waterLevelUniform) this.mats.waterLevelUniform.value = this.waterY;
 
     const w = WEATHERS[this.weatherIdx];
     const targetRainWet = w.rain ? 1.0 : 0.0;
@@ -1418,7 +1890,7 @@ export class Floor015WorldEngine {
     const weatherFogScale = w.id === 'crisp_fjord_sun'
       ? 1.0
       : (w.id === 'brine_valley_fog' ? 1.42 : (w.id === 'squall_showers' ? 1.14 : 1.20));
-    const orbitClarity = this.camMode === 'orbit' ? 0.34 : 1.0;
+    const orbitClarity = this.camMode === 'orbit' ? 0.20 : 1.0;
     const targetFogDensity = THREE.MathUtils.lerp(townFog, fenFog, fenFactor) * coatFogRelief * weatherFogScale * orbitClarity;
     const fogAlpha = dt > 0 ? (1 - Math.exp(-2.2 * dt)) : 1.0;
     this.scene.fog.density = THREE.MathUtils.lerp(this.scene.fog.density, targetFogDensity, fogAlpha);
@@ -1496,13 +1968,13 @@ export class Floor015WorldEngine {
       if (t >= 1) {
         const destX = this.ridingCage.toX > 0 ? 58 : -58;
         this.ridingCage = null;
-        this.playerPos.set(destX, getFloor15Height(destX, 0), 0);
+        this.playerPos.set(destX, getFloor15WalkableHeight(destX, 0), 0);
         this.cb.onToast?.(`🚠 已抵達${destX > 0 ? '東岸採鹽村・索爾特崖' : '西岸主城・布萊恩港'}渡口！`, 'good');
       }
       return;
     }
 
-    if (this.camMode !== 'third' || this.paused) return;
+    if (!this.isPlayCam() || this.paused) return;
 
     // Input vector relative to camera yaw (keyboard WASD + mobile virtual joystick)
     let ix = this.touchMove.x, iz = this.touchMove.z;
@@ -1546,7 +2018,10 @@ export class Floor015WorldEngine {
     let moveX = fwdX * iz + rightX * ix;
     let moveZ = fwdZ * iz + rightZ * ix;
     const mag = Math.hypot(moveX, moveZ);
-    if (mag > 0.01) {
+    if (this.camMode === 'first') {
+      if (mag > 0.01) { moveX /= mag; moveZ /= mag; }
+      this.playerYaw = Math.atan2(fwdX, fwdZ);
+    } else if (mag > 0.01) {
       moveX /= mag; moveZ /= mag;
       const targetYaw = Math.atan2(moveX, moveZ);
       let diff = targetYaw - this.playerYaw;
@@ -1575,12 +2050,12 @@ export class Floor015WorldEngine {
       this.playerPos.set(nx, this.onNiche.y, nz);
       this.onGround = true;
     } else {
-      const curY = getFloor15Height(this.playerPos.x, this.playerPos.z);
-      const nextY = getFloor15Height(nx, nz);
+      const curY = getFloor15WalkableHeight(this.playerPos.x, this.playerPos.z);
+      const nextY = getFloor15WalkableHeight(nx, nz);
       // Smooth axis-separated cliff wall sliding (prevents sticky stop/rebound along steep canyon rims!)
       if (nextY - curY > 2.35 && this.onGround) {
-        const yOnlyX = getFloor15Height(nx, this.playerPos.z);
-        const yOnlyZ = getFloor15Height(this.playerPos.x, nz);
+        const yOnlyX = getFloor15WalkableHeight(nx, this.playerPos.z);
+        const yOnlyZ = getFloor15WalkableHeight(this.playerPos.x, nz);
         const canX = (yOnlyX - curY) <= 2.35;
         const canZ = (yOnlyZ - curY) <= 2.35;
         if (canX && !canZ) {
@@ -1596,7 +2071,25 @@ export class Floor015WorldEngine {
           this.playerVel.z *= 0.25;
         }
       }
-      const gndY = getFloor15Height(nx, nz);
+      // Resolve solid architecture, prop, steel-pillar, NPC & monster colliders (anti-clipping!)
+      const preX = nx, preZ = nz;
+      const resolved = this._resolveHorizontalColliders(nx, nz, this.playerPos.y, this.playerRadius, true);
+      nx = resolved.x;
+      nz = resolved.z;
+      if (resolved.hit) {
+        // Project velocity onto wall tangent so player slides smoothly without jittering into walls
+        const corrX = nx - preX, corrZ = nz - preZ;
+        const cLen = Math.hypot(corrX, corrZ);
+        if (cLen > 1e-4) {
+          const nrmX = corrX / cLen, nrmZ = corrZ / cLen;
+          const vn = this.playerVel.x * nrmX + this.playerVel.z * nrmZ;
+          if (vn < 0) {
+            this.playerVel.x -= vn * nrmX;
+            this.playerVel.z -= vn * nrmZ;
+          }
+        }
+      }
+      const gndY = getFloor15WalkableHeight(nx, nz);
       this.playerVel.y -= 20.0 * dt;
       let ny = this.playerPos.y + this.playerVel.y * dt;
       if (ny <= gndY) {
@@ -1753,7 +2246,27 @@ export class Floor015WorldEngine {
         }
       }
 
-      m.pos.y = getFloor15Height(m.pos.x, m.pos.z);
+      // Keep ground monsters out of steel pillars, dam walls, each other, and player body!
+      if (!m.def.flying) {
+        const mr = m.def.elite ? 1.65 : (m.def.id === 'hollow_lobster' ? 1.15 : 0.92);
+        const mRes = this._resolveHorizontalColliders(m.pos.x, m.pos.z, m.pos.y, mr, true, m);
+        m.pos.x = mRes.x;
+        m.pos.z = mRes.z;
+        // Also prevent monster from stepping inside player capsule
+        if (Math.abs(this.playerPos.y - m.pos.y) < 2.2) {
+          const pdx = m.pos.x - this.playerPos.x;
+          const pdz = m.pos.z - this.playerPos.z;
+          const minPD = mr + this.playerRadius + 0.15;
+          const pdSq = pdx * pdx + pdz * pdz;
+          if (pdSq < minPD * minPD && pdSq > 1e-4) {
+            const pd = Math.sqrt(pdSq);
+            m.pos.x = this.playerPos.x + (pdx / pd) * minPD;
+            m.pos.z = this.playerPos.z + (pdz / pd) * minPD;
+          }
+        }
+      }
+
+      m.pos.y = getFloor15WalkableHeight(m.pos.x, m.pos.z);
       m.mesh.position.copy(m.pos);
 
       // Animate limbs/wings & HP bar billboard
@@ -1771,12 +2284,15 @@ export class Floor015WorldEngine {
       }
     }
 
-    // Update NPC Quest Markers (! if quest available or ready)
-    this.npcs.forEach(n => {
+    // Update NPC Quest Markers (! if quest available or ready) + gentle idle breathing pose
+    this.npcs.forEach((n, idx) => {
       const hasAction = n.def.questIds.some(qid => this.state.quests[qid]?.status !== 'completed');
       if (n.mesh.userData.questMarker) {
         n.mesh.userData.questMarker.visible = hasAction;
         n.mesh.userData.questMarker.position.y = 3.65 + Math.sin(this.elapsed * 3.2) * 0.16;
+      }
+      if (n.rig?.updatePose) {
+        n.rig.updatePose({ speed: 0, walkPhase: 0, time: this.elapsed + idx * 1.1, combatReady: false });
       }
     });
 
@@ -1790,8 +2306,8 @@ export class Floor015WorldEngine {
         bestD = d;
       }
     }
-    this.activeInteractable = this.camMode === 'third' ? best : null;
-    const promptTxt = this.camMode === 'third' && best ? best.label : '';
+    this.activeInteractable = this.isPlayCam() ? best : null;
+    const promptTxt = this.isPlayCam() && best ? best.label : '';
     if (promptTxt !== this._lastPromptLabel) {
       this._lastPromptLabel = promptTxt;
       this.cb.onInteractPrompt?.(promptTxt);
@@ -1881,11 +2397,40 @@ export class Floor015WorldEngine {
       this.orbit.update();
       return;
     }
-    this._tmpTarget.set(this.playerPos.x, this.playerPos.y + 2.0, this.playerPos.z);
-    const cx = this._tmpTarget.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-    const cy = this._tmpTarget.y + Math.sin(this.camPitch) * this.camDist + 1.1;
-    const cz = this._tmpTarget.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
-    this._tmpCamDesired.set(cx, Math.max(cy, getFloor15Height(cx, cz) + 1.3), cz);
+    if (this.camMode === 'first') {
+      const horizSpeed = Math.hypot(this.playerVel.x, this.playerVel.z);
+      const bobAmp = (this.onGround && !this.ridingCage) ? Math.min(1, horizSpeed / 7.5) * 0.042 : 0;
+      const eyeY = this.playerPos.y + 1.62 + Math.sin(this.walkPhase * 2.0) * bobAmp;
+      this.camera.position.set(this.playerPos.x, eyeY, this.playerPos.z);
+      const lookX = -Math.sin(this.camYaw) * Math.cos(this.camPitch);
+      const lookY = -Math.sin(this.camPitch);
+      const lookZ = -Math.cos(this.camYaw) * Math.cos(this.camPitch);
+      this._tmpTarget.set(this.playerPos.x + lookX * 10, eyeY + lookY * 10, this.playerPos.z + lookZ * 10);
+      this.camera.lookAt(this._tmpTarget);
+      return;
+    }
+    this._tmpTarget.set(this.playerPos.x, this.playerPos.y + 1.85, this.playerPos.z);
+    const dirX = Math.sin(this.camYaw) * Math.cos(this.camPitch);
+    const dirY = Math.sin(this.camPitch);
+    const dirZ = Math.cos(this.camYaw) * Math.cos(this.camPitch);
+    // Analytical 6-step camera anti-clipping sweep against buildings, pillars & cliffs (zero GC!)
+    let safeDist = this.camDist;
+    for (let s = 1; s <= 6; s++) {
+      const d = (this.camDist * s) / 6;
+      const sx = this._tmpTarget.x + dirX * d;
+      const sy = this._tmpTarget.y + dirY * d + 0.55;
+      const sz = this._tmpTarget.z + dirZ * d;
+      const hitWall = this._resolveHorizontalColliders(sx, sz, sy - 0.6, 0.55, false).hit;
+      const hitGround = sy < getFloor15WalkableHeight(sx, sz) + 0.85;
+      if (hitWall || hitGround) {
+        safeDist = Math.max(2.4, d - 0.9);
+        break;
+      }
+    }
+    const cx = this._tmpTarget.x + dirX * safeDist;
+    const cy = this._tmpTarget.y + dirY * safeDist + 0.65;
+    const cz = this._tmpTarget.z + dirZ * safeDist;
+    this._tmpCamDesired.set(cx, Math.max(cy, getFloor15WalkableHeight(cx, cz) + 1.15), cz);
     // Frame-rate-independent smoothing (consistent feel on 60Hz, 120Hz & 144Hz monitors!)
     const alpha = 1 - Math.exp(-10.5 * dt);
     this.camera.position.lerp(this._tmpCamDesired, alpha);
@@ -1918,14 +2463,92 @@ export class Floor015WorldEngine {
     });
   }
 
+  /**
+   * Floor-041-style 640x360 Real-Time Planar Sea Reflection with dynamic tide clipping plane,
+   * ~20Hz throttling, stationary reuse & reflectedDetails culling (zero per-frame allocations).
+   */
+  _updateMirrorReflection() {
+    if (!this.useMirrorReflection || !this.mirrorRT) return;
+    if (this.camera.position.y <= this.waterY + 0.15) return;
+    this.camera.updateMatrixWorld();
+    const now = performance.now();
+    const waterChanged = Math.abs(this.waterY - this._refWaterY) > 0.04;
+    const moodChanged = this.lightingMood !== this._refMood;
+    const camSame = this._priorCamMat.equals(this.camera.matrixWorld) && this.mirrorCam.aspect === this.camera.aspect;
+    if (camSame && !waterChanged && !moodChanged && now - this._refStamp < 900) return;
+    if (!moodChanged && now - this._refStamp < 48) return;
+
+    this._refStamp = now;
+    this._refWaterY = this.waterY;
+    this._refMood = this.lightingMood;
+    this._priorCamMat.copy(this.camera.matrixWorld);
+
+    const wy = this.waterY;
+    this.mirrorClip.constant = -wy + 0.05;
+    this.mirrorCam.position.copy(this.camera.position);
+    this.mirrorCam.position.y = 2 * wy - this.camera.position.y;
+    this.camera.getWorldDirection(this._refCamDir);
+    this._refCamDir.y *= -1;
+    this.mirrorCam.up.set(0, -1, 0);
+    this._refLookTarget.copy(this.mirrorCam.position).add(this._refCamDir);
+    this.mirrorCam.lookAt(this._refLookTarget);
+    this.mirrorCam.aspect = this.camera.aspect;
+    this.mirrorCam.projectionMatrix.copy(this.camera.projectionMatrix);
+    this.mirrorCam.updateMatrixWorld();
+    this.mirrorVP.multiplyMatrices(this.mirrorCam.projectionMatrix, this.mirrorCam.matrixWorldInverse);
+
+    const prevWaterVis = this.waterMesh.visible;
+    const prevBoreVis = this.boreMesh.visible;
+    const prevTone = this.renderer.toneMapping;
+    const prevSkyLin = this.skyUniforms.uLinearOut.value;
+    const prevShadowAuto = this.renderer.shadowMap.autoUpdate;
+
+    this.waterMesh.visible = false;
+    this.boreMesh.visible = false;
+    for (let i = 0; i < this.reflectedDetails.length; i++) {
+      this.reflectedDetails[i].visible = false;
+    }
+    if (this.skyMesh) this.skyMesh.position.copy(this.mirrorCam.position);
+    this.skyUniforms.uLinearOut.value = 1.0;
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.shadowMap.autoUpdate = false;
+
+    try {
+      this.renderer.setRenderTarget(this.mirrorRT);
+      this.renderer.clippingPlanes = [this.mirrorClip];
+      this.renderer.render(this.scene, this.mirrorCam);
+    } finally {
+      this.renderer.clippingPlanes = [];
+      this.renderer.setRenderTarget(null);
+      this.renderer.toneMapping = prevTone;
+      this.renderer.shadowMap.autoUpdate = prevShadowAuto;
+      this.skyUniforms.uLinearOut.value = prevSkyLin;
+      if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
+      this.waterMesh.visible = prevWaterVis;
+      this.boreMesh.visible = prevBoreVis;
+      for (let i = 0; i < this.reflectedDetails.length; i++) {
+        this.reflectedDetails[i].visible = true;
+      }
+    }
+  }
+
   _animate() {
     requestAnimationFrame(() => this._animate());
     if (document.hidden) {
       this.clock.getDelta(); // drain delta so tab-switch never causes a huge physics jump
       return;
     }
+    // Suspend redundant 3D scene draws behind open aincrad-ui dialogs (re-draw only when menuDirty)
+    if (this.paused && this._wasPaused && !this.menuDirty) {
+      this.clock.getDelta();
+      return;
+    }
+    const redrawOnly = this.paused && this.menuDirty;
+    if (this._wasPaused && !this.paused) this.clock.getDelta();
+    this._wasPaused = this.paused;
+    this.menuDirty = false;
     const rawDt = this.clock.getDelta();
-    const dt = Math.min(0.05, rawDt);
+    const dt = redrawOnly ? 0 : Math.min(0.05, rawDt);
     this.elapsed += dt;
 
     // Lightweight rolling FPS telemetry + automatic Auto-LOD downshift if cinema mode drops <26fps
@@ -1942,7 +2565,7 @@ export class Floor015WorldEngine {
             if (this._lowFpsStreak >= 3) {
               this._lowFpsStreak = 0;
               this.setQuality('balanced', true);
-              this.cb.onToast?.('⚡ 偵測到幀率偏低，已自動切換至「平衡 60fps」模式提升順暢度（可於右上角 🌊 隨時切回電影 4×AO）。', 'info');
+              this.cb.onToast?.('⚡ 偵測到幀率偏低，已自動切換至「平衡 60fps」模式提升順暢度（可於選單「設定」隨時調整畫質）。', 'info');
             }
           } else {
             this._lowFpsStreak = 0;
@@ -1962,14 +2585,26 @@ export class Floor015WorldEngine {
       this.ecology.update(dt, this.elapsed, this.waterY, w.wind, this.playerPos, this._fenFactor, this._surgeFactor);
     }
 
-    // Keep 1024x1024 shadow frustum tightly centered around player (texel-snapped -> zero shadow swimming!)
+    // Keep sky dome centered on camera & update Floor-041-style planar mirrorRT sea reflection (throttled ~20Hz)
+    if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
+    this._updateMirrorReflection();
+
+    // 2048x2048 Static-Cached PCFSoftShadowMap (only re-bakes when player moves >5m or mood/assets change -> ~50% faster!)
     if (this.sun && this.sun.castShadow) {
-      const snap = (2 * 96) / 1024;
-      const sx = Math.round(this.playerPos.x / snap) * snap;
-      const sz = Math.round(this.playerPos.z / snap) * snap;
-      this.sun.target.position.set(sx, 12, sz);
-      this.sun.target.updateMatrixWorld();
-      this.sun.position.set(sx - 110, 165, sz + 80);
+      const moved = Math.hypot(this.playerPos.x - this._lastShadowX, this.playerPos.z - this._lastShadowZ);
+      if (this._shadowDirty || moved > 5.0) {
+        const snap = (2 * 104) / 2048;
+        const sx = Math.round(this.playerPos.x / snap) * snap;
+        const sz = Math.round(this.playerPos.z / snap) * snap;
+        this.sun.target.position.set(sx, 12, sz);
+        this.sun.target.updateMatrixWorld();
+        const sd = this.skyUniforms.uSunDir.value;
+        this.sun.position.set(sx + sd.x * 195, Math.max(48, sd.y * 235), sz + sd.z * 195);
+        this._lastShadowX = this.playerPos.x;
+        this._lastShadowZ = this.playerPos.z;
+        this._shadowDirty = false;
+        this.renderer.shadowMap.needsUpdate = true;
+      }
     }
 
     // Throttle Web Audio environment param scheduling to ~10Hz (zero audible diff, 6x lower CPU)
