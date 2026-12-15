@@ -168,6 +168,7 @@ Act III 旅店基準為每晚 350–650 Col；黑岩關取區間中後段。以�
 | 防水皮革斗篷 | `coat_armor` | 3.1 | 540 | 重心落在肩背，下擺加重不被風掀起；體感厚實乾燥，塗油後嗅跡累積 -10% | 霧杉湖伐木營監製 | +6（耐久） |
 | 碎石步靴 | `boots` | 0.9 | 440 | 鞋底硬、鞋尖包鐵，踩碎石穩；在碎石路上嗅跡衰減額外每秒 -0.5 | 黑岩鍛冶場・托爾格 | +5（輕量） |
 | 孤狼之牙（LA 掉落） | `main_hand` | 1.2 | 600 | 黑岩鋼短劍，重心近護手，出劍快；劍柄纏朔牙的黑鬃，揮砍聲很輕，詳見 [`boss.md`](./boss.md) | 朔牙 | +7（輕量） |
+| 逆鬃（訂製） | `main_hand` | 1.5 | 620 | 重心在護手前 12 cm，收劍快；刀根嵌狼王利齒倒齒，對狼類斬擊 +15%、擊倒 +0.5 秒，樹脂封味使戰鬥嗅跡 −1/s；素材與配方見 [`items/`](./items/README.md) | 黑岩鍛冶場・托爾格 | +7（鋒利） |
 
 ### 守層 Boss 摘要
 
@@ -201,4 +202,5 @@ Act III 旅店基準為每晚 350–650 Col；黑岩關取區間中後段。以�
 | [`quests/quest-wolf-fang-price.md`](./quests/quest-wolf-fang-price.md) | 支線《狼王利齒的價格》 |
 | [`quests/quest-oars-on-fir-lake.md`](./quests/quest-oars-on-fir-lake.md) | 支線《霧杉湖上的槳聲》 |
 | [`npcs/`](./npcs/) | 5 張原創 NPC 人物卡（含 AI 人格卡）：[索爾維](./npcs/npc-solvi.md)、[葛雷](./npcs/npc-gray.md)、[凜](./npcs/npc-rin.md)、[托爾格](./npcs/npc-torg.md)、[赫爾嘉](./npcs/npc-helga.md) |
+| [`items/`](./items/README.md) | 4 種狼之原素材（血狼硬皮／狼王利齒／黑岩重鐵／霧杉樹脂）掉落與採集點，托爾格訂製劍「逆鬃」規格與配方 |
 | [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md) | 考據分層與異聞辨偽 |
