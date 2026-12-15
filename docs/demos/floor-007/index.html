@@ -89,6 +89,94 @@
   #bossScore span{background:rgba(11,41,71,.72);border:1px solid rgba(255,209,102,.65);padding:3px 12px;font-size:12px;font-weight:700;transform:skewX(-14deg)}
   #bossScore b{color:#ffd166;font-variant-numeric:tabular-nums}
   #debugBadge{display:none;position:fixed;left:16px;bottom:calc(52px + env(safe-area-inset-bottom));z-index:8;color:#0b2b1a;background:rgba(155,225,93,.92);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700}
+  /* === Floor 007 手機版 UI/UX 專屬優化（<= 640px，2026-12-15 診斷套用，本地草稿） === */
+  @media (max-width: 640px) {
+    /* 1. 頂部防撞車：隱藏長標題，頂部膠囊置頂橫滑 */
+    .hud { display: none !important; }
+    #topCapsule {
+      left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top));
+      display: flex; justify-content: flex-start; overflow-x: auto;
+      scrollbar-width: none; white-space: nowrap;
+    }
+    #topCapsule::-webkit-scrollbar { display: none; }
+    #topCapsule button { flex: 0 0 auto; font-size: 12px; padding: 6px 10px; min-height: 44px; } /* 觸控目標 ≥44px */
+    .views button { min-height: 44px !important; }
+    button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    /* 底部景點膠囊回到底部（覆蓋舊 media 的 top:8px，避免上下同時定位拉伸） */
+    .views { top: auto; }
+
+    /* 2. 狀態列下移對齊，避免壓到頂部膠囊；SAO HUD 手機維持既有隱藏 */
+    #saoHud { display: none; }
+    #status {
+      left: 10px; right: 10px; top: calc(54px + env(safe-area-inset-top));
+      max-width: none; text-align: center; font-size: 11px; padding: 5px 10px;
+    }
+
+    /* 3. 龍戰 HUD 瘦身：血條置頂、狀態列移到底部、隱藏計分板 */
+    #bossHud { top: calc(54px + env(safe-area-inset-top)); width: calc(100vw - 24px); }
+    #bossHud .bname { font-size: 14px; }
+    #bossHud .bphase { font-size: 11px; }
+    #bossScore { display: none; }
+    body.bossfight #status { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); }
+
+    /* 4. 右手戰鬥鈕 2x2 拇指熱區（特異性須蓋過 body.bossfight 的 flex 直排） */
+    #combatBtns { right: 14px; bottom: calc(28px + env(safe-area-inset-bottom)); }
+    body.bossfight #combatBtns { display: grid; grid-template-columns: repeat(2, 58px); gap: 10px; }
+    #combatBtns button { width: 58px; height: 58px; font-size: 12px; }
+    body.bossfight #interactBtn { display: none !important; }
+    #interactBtn { right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); width: 56px; height: 56px; }
+
+    /* 5. 步行模式隱藏底部景點膠囊，防止搖桿誤觸 */
+    body.exploring .views { display: none !important; }
+    #joystick { left: 18px; bottom: calc(28px + env(safe-area-inset-bottom)); }
+  }
+
+  /* === UI 減法（2026-12-15，本地草稿）：常駐只留頂膠囊＋底景點 ===
+     賠率/機關只在 drawer、龍戰 HUD/戰鬥鈕只在 bossfight、SAO HUD 只在步行/龍戰。
+     status 改事件型短暫提示，不再常駐佔畫面。 */
+  .hud, #lightingBadge { display:none !important; }
+  #status { opacity:0; visibility:hidden; pointer-events:none; transition:opacity .25s, visibility .25s; }
+  #status.show, body.drawer #status, body.bossfight #status, body.exploring #status { opacity:1; visibility:visible; }
+  #saoHud { display:none; }
+  body.exploring #saoHud, body.bossfight #saoHud { display:block; }
+  body.exploring .views { display:none !important; }
+  body.clean #status, body.clean #saoHud { display:none !important; }
+  @media (max-width:640px) {
+    /* 手機維持 SAO HUD 隱藏；status 只在事件/模式中出現，避免頂部疊字 */
+    body.exploring #saoHud, body.bossfight #saoHud { display:none; }
+    #status { opacity:0; visibility:hidden; }
+    #status.show, body.drawer #status, body.bossfight #status, body.exploring #status { opacity:1; visibility:visible; }
+  }
+
+  /* === 極簡膠囊對齊（2026-12-15，本地草稿）：只補 UI 減法缺口，不重複既有規則 ===
+     已有：.hud/#lightingBadge 隱藏、#status 3 秒 toast、#saoHud 模式浮現、
+     頂/底膠囊深藍毛玻璃、手機橫滑、步行隱藏景點列。
+     不照套：#debugBadge !important 隱藏會廢掉碰撞除錯顯示，維持 JS 控制。 */
+  body::before, body::after { content:''; position:fixed; left:0; right:0; height:72px; z-index:5; pointer-events:none; }
+  body::before { top:0; background:linear-gradient(to bottom, rgba(11,41,71,.28), transparent); }
+  body::after { bottom:0; background:linear-gradient(to top, rgba(11,41,71,.28), transparent); }
+  body.clean::before, body.clean::after { display:none; }
+  #topCapsule { top:calc(14px + env(safe-area-inset-top)); right:16px; gap:3px; z-index:12; background:rgba(11,41,71,.76); border-color:rgba(255,255,255,.38); }
+  #topCapsule button { padding:7px 13px; font-size:13px; font-weight:600; white-space:nowrap; }
+  #topCapsule button:hover { background:rgba(255,255,255,.22); color:#fff; }
+  #topCapsule button.active { background:#fff8e6; color:#143b5c; }
+  .views { bottom:calc(16px + env(safe-area-inset-bottom)); gap:3px; z-index:12; background:rgba(11,41,71,.76); border-color:rgba(255,255,255,.38); }
+  .views button { font-weight:600; white-space:nowrap; }
+  body.bossfight #saoHud { top:64px; left:16px; transform:scale(.78); transform-origin:top left; }
+  @media (max-width:640px) {
+    #topCapsule { left:10px; right:10px; top:calc(10px + env(safe-area-inset-top)); }
+    #topCapsule button, .views button { padding:6px 10px; font-size:12px; }
+    .views { max-width:calc(100vw - 20px); overflow-x:auto; scrollbar-width:none; }
+    .views::-webkit-scrollbar { display:none; }
+    /* 手機龍戰維持 SAO HUD 隱藏（覆蓋上方桌機定位，避免頂部疊字） */
+    body.bossfight #saoHud { display:none; }
+  }
+  /* === 火龍登場電影黑邊（2026-12-15，本地草稿） === */
+  .cinema-bar{position:fixed;left:0;width:100%;height:0;background:#000;z-index:18;pointer-events:none;transition:height .35s ease}
+  #cinema-top{top:0}#cinema-bot{bottom:0}
+  body.boss-intro .cinema-bar{height:9vh}
+  body.clean .cinema-bar{display:none}
+  @media(max-width:640px){body.boss-intro .cinema-bar{height:7vh}}
 </style>
 <script type="importmap">
 {"imports":{"three":"../floor-041/three.module.min.js"}}
@@ -96,6 +184,8 @@
 </head>
 <body>
 <div id="app" aria-label="第 7 層沃爾普塔怪物鬥技場 3D 場景"></div>
+<div id="cinema-top" class="cinema-bar" aria-hidden="true"></div>
+<div id="cinema-bot" class="cinema-bar" aria-hidden="true"></div>
 <section class="hud">
   <h1>第 7 層：常夏賭場與怪物鬥技場</h1>
   <p>沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。</p>
@@ -128,6 +218,8 @@
   <div class="oddsrow"><button id="betCrab">押巨蟹 <span id="oddsCrab">1.80x</span></button><button id="betHound">押鬣犬 <span id="oddsHound">1.80x</span></button></div>
   <p>體驗籌碼：<strong id="chips">500</strong> VC　<span id="betInfo">未下注</span></p>
   <div class="oddsrow"><button id="anomaly">異常聲浪</button><button id="settle" class="primary">開賽結算</button></div>
+  <p id="oddsIntel">情報判讀：機關全關，雙方五五波。</p>
+  <p id="oddsForecast">下一場機關預告：中央鐵盤升降（絞盤組已就位）</p>
   <p id="oddsNote">讀機關狀態，再下注；彩池抽成 10%。</p>
 </aside>
 <nav class="bar" aria-label="鬥技場機關">
@@ -143,13 +235,15 @@
 <script type="module">
 import * as THREE from 'three';
 import { makeTextures } from './textures.js';
-import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces } from './scenery.js';
+import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT } from './scenery.js';
 import { createFloorLighting } from './lighting.js';
 import { buildChamber, createChamberStory, CHAMBER_VIEW } from './chamber.js';
 import { createGeometryBaker } from './baker.js';
 import { createSoundscape, createWindField } from './soundscape.js';
 import { createPointerLook, smoothAngle, advanceStride } from './player-controls.js';
 import { createAghyellrBoss, buildAegeanBackdrop } from './boss-aghyellr.js';
+import { buildFriendlyAnimals } from './friendly-animals.js';
+import { buildTerrain } from './terrain.js';
 
 
 // 本地 Three（../floor-041 共用檔，相對路徑不複製）無 addons：自研輕量 Orbit（拖曳旋轉／滾輪縮放／雙指捏合）。
@@ -199,7 +293,13 @@ const SHARED = {
 };
 
 const statusEl = document.querySelector('#status');
-const setStatus = (text) => { statusEl.textContent = text; };
+let statusTimer = 0;
+const setStatus = (text) => {
+  statusEl.textContent = text;
+  statusEl.classList.add('show');
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => statusEl.classList.remove('show'), 3000);
+};
 
 const ecoMode = new URLSearchParams(location.search).get('eco') === '1';
 const pixelCap = () => Math.min(devicePixelRatio || 1, ecoMode ? 1.25 : 1.55);
@@ -218,11 +318,11 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fc9de);
 scene.fog = new THREE.Fog(0xc4e2ea, 110, 300);
 
-const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.5, 600);
-camera.position.set(46, 34, 58);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.8, 600); // 電影鏡頭：基礎 FOV 55（衝刺64／龍戰68動態拉廣）；near 0.8 深度精度，far 600 保天空球
+camera.position.set(28, 9, 86); // 開場低空海面仰角：前景海浪木棧道→鬥技場→賭場圓頂，不用沙盤俯視
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 3, 0);
+controls.target.set(0, 8, -20); // 開場望向鬥技場與抬高後的賭場圓頂
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.495;
 controls.minDistance = 8;
@@ -284,18 +384,26 @@ const seaFx = buildSea(THREE, mat, mesh, scene);
 const skyFx = buildSky(THREE, scene); // 漸層天空球取代單色背景
 buildTerraceAvenue(THREE, mat, mesh, scene); // 賭場前高台大道
 buildBoardwalk(THREE, mat, mesh, scene);     // 南側陽傘木棧道
+const harbourBoats = buildHarbourBoats(THREE, mesh, scene, { eco: ecoMode }); // 南海帆船/遊艇，摩納哥港味
+const friendlyAnimals = buildFriendlyAnimals(THREE, scene, { eco: ecoMode, onPet: (msg) => setStatus(msg) }); // 愛琴海小貓／寄居蟹／海豚
 buildLifeTraces(THREE, mat, tex, mesh, scene); // 招牌／菜單／木箱酒桶等生活痕跡（批次化）
 const monsters = buildMonsters(THREE, mat, mesh, scene); // 巨蟹 vs 鬣犬入場對峙
 const grounding = buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBaker); // 懸鏈線彩旗＋腳底陰影貼花（接地 B 包）
 buildBakedArchitecture(THREE, scene, createGeometryBaker); // baker 手刻：石塊牆／拱肋／條紋棚／屋簷線腳（合併 1 draw call）
 buildLifeProps(THREE, scene, createGeometryBaker); // 生活小物：窗框／花盆／門階／曬衣繩／牆腳污漬（烘焙合併）
 buildTerrainTerraces(THREE, mat, mesh, scene, createGeometryBaker); // 三層高差：護岸石階＋台地環＋賭場台階
+// 地形場（#300 方法）：脊線→排水→沉積→裂縫，heightAt 單一真相源；核心台地壓平不動玩法。
+const terrainFx = buildTerrain(THREE, scene, {
+  eco: ecoMode,
+  debugField: new URLSearchParams(location.search).get('terrain'),
+});
+window.__f007Terrain = terrainFx; // 驗收用：seed／heightAt／stats
 const backdrop = buildAegeanBackdrop(THREE, scene); // world-map 遠景：迷宮塔／樹宮／特里布拉／萊克西奧／草原丘陵（可玩區外、零碰撞）
 backdrop.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); // 遠景 LOD：靜態矩陣不逐幀更新
-const ground = mesh(new THREE.CircleGeometry(82, 72), mat.beach, 0, -0.05, 0); // 沙面外圈縮小（90→82）
+const ground = mesh(new THREE.CircleGeometry(73, 72), mat.beach, 0, -0.08, 0); // 沙面縮至護岸外緣（82→73），與海面北緣z=70只重疊護岸下、不再大面積互穿
 ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
 // 石地廣場環：城區地面以石地為主，沙只留外圈海濱，降低沙漠佔比。
-const plaza = mesh(new THREE.RingGeometry(44.5, 68, 72), mat.stone, 0, -0.02, 0);
+const plaza = mesh(new THREE.RingGeometry(44.5, 68, 72), mat.stone, 0, 0.02, 0); // 與ground高差0.03→0.10，消除整片Z-fighting
 plaza.rotation.x = -Math.PI / 2; plaza.castShadow = false;
 
 // 鬥技場：Ø42m 戰鬥面、三層看台、外圈水溝。
@@ -435,10 +543,10 @@ function toggleChamber(force) {
     setStatus('🔓 ' + chamberStory.enter());
     beep(660, .25);
     if (explore.on) { // 步行潛入：主角落到密室南門內，親自走過去按 E 互動
-      explore.pos.set(0, -16.8, -32.6); explore.yaw = 0; explore.pitch = -.06;
+      explore.pos.set(0, -16.8, -32.6); explore.yaw = 0; camSnap = true; explore.pitch = -.06;
     } else flyTo(CHAMBER_VIEW); // 鏡頭停在南牆（z=-30）內側
   } else {
-    if (explore.on) { explore.pos.set(0, 1.7, -36); explore.yaw = Math.PI; }
+    if (explore.on) { explore.pos.set(0, 1.7, -36); explore.yaw = Math.PI; camSnap = true; }
     else flyTo(VIEWS.bird);
     setStatus('已返回沃爾普塔地表');
   }
@@ -488,8 +596,15 @@ addEventListener('keydown', (event) => {
 
 // ---- 散步模式（explore）：第一人稱 WASD／方向鍵＋拖曳環視＋碰撞 ----
 // 碰撞：鬥技場環牆（南北大道缺口可入）、大賭場圓體、石柱與棕櫚圓體；手機拖曳環視、雙擊前進。
-const explore = { on: false, yaw: 0, pitch: -.04, keys: new Set(), pos: new THREE.Vector3(0, 1.7, 48), lastDist: 0, turnBank: 0 };
+const explore = { on: false, yaw: 0, pitch: -.04, keys: new Set(), pos: new THREE.Vector3(0, 2.1, 58), lastDist: 0, turnBank: 0 };
 let stepAcc = 0; // 腳步聲距離累積（每 2.1m 一步）
+// 電影鏡頭：平滑跟拍阻尼＋動態 FOV＋微震（震動為渲染前暫時偏移，渲染後還原不漂移）。
+let camShakePower = 0, camSnap = true;
+const camDesired = new THREE.Vector3(), camShakeOffset = new THREE.Vector3();
+function triggerCamShake(power = .25) { camShakePower = Math.max(camShakePower, ecoMode ? power * .5 : power); }
+// 火龍登場運鏡狀態（2.6s 三段，結束自動歸還跟拍；見 toggleBossFight 前的控制器）。
+let bossIntroTimer = 0, introShook = false, introTargetFov = 68; // 登場 FOV 曲線目標（46→60±1.4→68）
+const introLookTarget = new THREE.Vector3(), introCamTarget = new THREE.Vector3();
 // 第二階段碰撞：圓體＋AABB 雙型，涵蓋賭場、白屋、拱門柱、環境件、怪物與 NPC。
 const colliders = [
   { x: 0, z: -58, r: 13.2 },
@@ -500,14 +615,12 @@ const colliders = [
   { x: -8.5, z: 0, r: 2.6 }, { x: 8.5, z: 0, r: 2.4 },   // 巨蟹／鬣犬
   { x: 0, z: 0, r: 5.4 }              // 中央鐵盤
 ];
-// 白屋 AABB：與 scenery buildHouses 同一放置公式，逐棟登記（旋轉屋以包圍盒近似）。
-const boxColliders = [];
-for (let i = 0; i < 20; i++) {
-  const a = (i / 20) * Math.PI * 2 + .12;
-  if (Math.sin(a) > .68 || Math.sin(a) < -.86) continue;
-  const r = 52 + (i % 3) * 7, w = 7.5 + (i % 3);
-  boxColliders.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, hw: w / 2 + .4, hd: 3.65 });
-}
+// 白屋 AABB：共用 HOUSE_LAYOUT，依旋轉角算軸對齊包圍盒半寬。
+const boxColliders = HOUSE_LAYOUT.map(hse => ({
+  x: hse.x, z: hse.z,
+  hw: Math.abs(Math.cos(hse.ry)) * hse.w / 2 + Math.abs(Math.sin(hse.ry)) * hse.d / 2 + .4,
+  hd: Math.abs(Math.sin(hse.ry)) * hse.w / 2 + Math.abs(Math.cos(hse.ry)) * hse.d / 2 + .4
+}));
 // 八出口拱門雙柱圓體（缺口中央可通行）。
 for (let i = 0; i < 8; i++) {
   const a = i / 8 * Math.PI * 2, cx = Math.cos(a) * 36, cz = Math.sin(a) * 36;
@@ -545,10 +658,11 @@ function setExplore(on) {
   flight = null;
   if (on) {
     if (chamberOpen) applyChamberState(false);
-    explore.pos.set(0, 1.7, 48); explore.yaw = 0; explore.pitch = -.04;
-    camera.position.copy(explore.pos);
+    explore.pos.set(0, 2.1, 58); explore.yaw = 0; explore.pitch = .02; // 出生南側木棧道：第一眼收進鬥技場拱門＋賭場鈷藍圓頂
+    camera.position.copy(explore.pos); camSnap = true;
     setStatus('🚶 散步：WASD 移動、點畫面鎖滑鼠環視（Esc 釋放）、Shift 快走、空白翻滾、C 碰撞箱除錯');
   } else {
+    if (bossIntroTimer > 0) endBossIntroCutscene(); // 運鏡中離開步行先歸還鏡頭
     controls.target.set(0, 3, 0);
     flyTo(VIEWS.bird);
   }
@@ -604,21 +718,23 @@ function updateExplore(dt) {
   }
   const onAvenue = Math.abs(explore.pos.x) < 6 && explore.pos.z < -33 && explore.pos.z > -44;
   const onBoardwalk = Math.abs(explore.pos.z - 62) < 2.6 || (Math.abs(explore.pos.x) < 2.6 && explore.pos.z > 46 && explore.pos.z < 62);
-  // 賭場階梯貼合：z -42.4→-46.8 五階平滑爬升（入口前停步，碰撞圓擋主體）。
-  const stair = Math.abs(explore.pos.x) < 4.4 && explore.pos.z < -42.4
-    ? Math.min(1, (-42.4 - explore.pos.z) / 3.2) * 1.9 : 0;
+  // 賭場大石階貼合：z -35→-44.6 平滑爬升 0.55→4.0m（高台前停步，碰撞圓擋主體）。
+  const stair = Math.abs(explore.pos.x) < 4.4 && explore.pos.z < -35
+    ? .55 + Math.min(1, (-35 - explore.pos.z) / 9.6) * 3.45 : 0;
   explore.pos.y = chamberOpen ? -16.8 : 1.7 + Math.max(onAvenue ? .55 : 0, onBoardwalk ? .4 : 0, stair);
   // 第三人稱：鏡頭退到主角身後 4.6m，46 骨主角入鏡（無主角時退化為近第一人稱）。
   // Spring-Arm 鏡頭防穿牆：沿臂逐段探測碰撞體，撞牆自動縮距（解析式，零 raycast 成本）。
-  let back = sharedFx.player?.group ? 4.6 : 0;
+  let back = sharedFx.player?.group ? (typeof combat !== 'undefined' && combat.on ? 7.2 : 4.6) : 0; // 龍戰退後 7.2m 收進雙翼與影環
   if (back) {
     const bx = Math.sin(explore.yaw), bz = Math.cos(explore.yaw);
     for (let d = .8; d <= back; d += .4) {
       if (pointBlocked(explore.pos.x + bx * d, explore.pos.z + bz * d, .25)) { back = Math.max(.7, d - .45); break; }
     }
   }
-  camera.position.set(explore.pos.x + Math.sin(explore.yaw) * back,
+  camDesired.set(explore.pos.x + Math.sin(explore.yaw) * back,
     explore.pos.y + (back ? 1.1 : 0), explore.pos.z + Math.cos(explore.yaw) * back);
+  if (camSnap) { camera.position.copy(camDesired); camSnap = false; }
+  else camera.position.lerp(camDesired, 1 - Math.exp(-10 * dt)); // 平滑跟拍阻尼，轉向急停有慣性
   if (!chamberOpen) camera.position.y = Math.max(camera.position.y, .7);
   camera.rotation.order = 'YXZ';
   camera.rotation.set(explore.pitch, explore.yaw, 0);
@@ -629,7 +745,7 @@ const VIEWS = {
   bird:   { pos: [46, 34, 58],  target: [0, 3, 0],    label: '鳥瞰全場' },
   vip:    { pos: [0, 9, 34],    target: [0, 2, -8],   label: '貴賓看台' },
   arena:  { pos: [13, 4.5, 13], target: [0, 1.5, 0],  label: '場中鐵盤' },
-  casino: { pos: [0, 4, -26],   target: [0, 8, -58],  label: '賭場門前' }
+  casino: { pos: [0, 6, -24],   target: [0, 12, -58],  label: '賭場門前' }
 };
 let flight = null;
 function flyTo(view) {
@@ -712,19 +828,19 @@ const boss = createAghyellrBoss(THREE, scene, { eco: ecoMode, onEvent: (type, d)
   else if (type === 'gazeEvaded') setStatus('✅ 視線紀律成立，凝視落空');
   else if (type === 'clawPrep') setStatus('🐾 爪擊橫掃前搖 1.0 秒——彈反（Q）或閃避（空白）');
   else if (type === 'tailPrep') setStatus('🦎 尾擊掃場前搖 0.8 秒——離開尾巴正後方');
-  else if (type === 'headDown') { showBossBanner('BREAK', '斷腳破勢！低頭 6 秒，頭部 1.75x 集火'); setStatus('⚔️ 破勢低頭 6 秒——打頭 1.75x！'); }
+  else if (type === 'headDown') { triggerCamShake(.25); showBossBanner('BREAK', '斷腳破勢！低頭 6 秒，頭部 1.75x 集火'); setStatus('⚔️ 破勢低頭 6 秒——打頭 1.75x！'); }
   else if (type === 'frenzyTail') { showBossBanner('FRENZY', '第三次斷腳不再低頭——狂暴掃尾！'); setStatus('🌀 狂暴掃尾三圈——閃避 i-frames 穿過'); }
   else if (type === 'phase') { showBossBanner('PHASE ' + d.phase, d.phase === 2 ? '首飛：看影子判落點' : '熔火狂暴：視線連續點名、兩段俯衝'); }
   else if (type === 'gate') { state.gatesOpen = true; gates.forEach((g, gi) => soundscape.chain(gi, [g.position.x, 2.5, g.position.z])); setStatus('⛓️ 階段籠門開啟——鐵鏈聲辨位'); }
   else if (type === 'airborne') setStatus('🪽 阿吉埃拉起飛——看影子判落點！');
   else if (type === 'dive') setStatus('☄️ 俯衝！離開影子正下方');
-  else if (type === 'land') { soundscape.tone({ pos, freq: 64, dur: .7, vol: .22, type: 'triangle' }); if (d.dive) setStatus('⚔️ 落地喘息 5 秒——破勢窗口'); }
-  else if (type === 'parried') { showBossBanner('PARRY', '完美彈反！前腳破勢進度上升', 1.4); }
+  else if (type === 'land') { triggerCamShake(bossIntroTimer > 0 ? .45 : d.dive ? .35 : .18); if (bossIntroTimer > 0) introShook = true; soundscape.tone({ pos, freq: 64, dur: .7, vol: .22, type: 'triangle' }); if (d.dive) setStatus('⚔️ 落地喘息 5 秒——破勢窗口'); }
+  else if (type === 'parried') { triggerCamShake(.12); showBossBanner('PARRY', '完美彈反！前腳破勢進度上升', 1.4); }
   else if (type === 'playerDamage') {
     const now = performance.now();
     if (now < combat.iframesUntil) { setStatus('💨 閃避 i-frames 穿過攻擊'); return; }
     if (now < combat.parryUntil && ['claw', 'tail', 'frenzyTail'].includes(d.kind) && boss.applyParry()) return;
-    combat.hp -= d.amount; syncPlayerHp();
+    combat.hp -= d.amount; syncPlayerHp(); triggerCamShake(.22);
     soundscape.tone({ freq: 140, dur: .3, vol: .16, type: 'square' });
     setStatus(`🩸 受擊 -${d.amount}（${d.kind}）HP ${Math.max(0, Math.round(combat.hp))}`);
     if (combat.hp <= 0) {
@@ -745,6 +861,7 @@ const slash = new THREE.Mesh(new THREE.RingGeometry(1.1, 2.5, 20, 1, 0, 1.9),
 slash.visible = false; scene.add(slash);
 let slashT = 99;
 function bossAttack() {
+  if (bossIntroTimer > 0) return; // 登場運鏡中不接受戰鬥輸入
   const now = performance.now();
   if (!combat.on || now < combat.attackCdUntil || now < combat.stunUntil) return;
   combat.attackCdUntil = now + 450; combat.combo = (combat.combo + 1) % 3;
@@ -761,11 +878,12 @@ function bossAttack() {
   const hit = cands[0];
   if (hit && hit.d < 5.2) {
     const res = boss.applyPlayerHit(95, hit.part);
-    if (res) { combat.hits++; combat.combo++; combat.dmgDealt += res.dmg; }
+    if (res) { combat.hits++; combat.combo++; combat.dmgDealt += res.dmg; triggerCamShake(.08); }
     if (res) setStatus(`⚔️ 命中${hit.part === 'forelegs' ? '前腳' : hit.part === 'head' ? '頭部' : '龍身'} -${res.dmg}${res.mult > 1 ? '（1.75x）' : ''}　Boss HP ${res.hp}`);
   } else setStatus('⚔️ 揮空——貼近前腳或低頭時的頭部');
 }
 function bossDodge() {
+  if (bossIntroTimer > 0) return; // 登場運鏡中不接受戰鬥輸入
   const now = performance.now();
   if (!combat.on || now < combat.dodgeCdUntil || now < combat.stunUntil) return;
   combat.dodgeCdUntil = now + 900; combat.iframesUntil = now + 380; // i-frames 0.38s
@@ -776,11 +894,13 @@ function bossDodge() {
   setStatus('💨 翻滾閃避（i-frames）');
 }
 function bossParry() {
+  if (bossIntroTimer > 0) return; // 登場運鏡中不接受戰鬥輸入
   if (!combat.on || performance.now() < combat.stunUntil) return;
   combat.parryUntil = performance.now() + 280; combat.parries++; // 彈反窗口 0.28s，對齊前搖閱讀
   setStatus('🛡️ 彈反架勢——爪擊／掃尾命中瞬間格擋');
 }
 function bossSwitch() {
+  if (bossIntroTimer > 0) return; // 登場運鏡中不接受戰鬥輸入
   const now = performance.now();
   if (!combat.on || now < combat.switchCdUntil) { if (combat.on) setStatus('Switch 冷卻中'); return; }
   combat.switchCdUntil = now + 12000;
@@ -791,6 +911,48 @@ function bossSwitch() {
   showBossBanner('Switch!', interrupted ? '打斷凝視，仇恨輪換' : '隊友輪換輸出', 1.6);
   if (res) setStatus(`🔁 Switch 命中${target === 'head' ? '頭部' : '前腳'} -${res.dmg}`);
 }
+// 火龍登場三段運鏡：0–1.4s 低機位仰望俯衝（長焦 46° 壓縮）→ 1.4–2.2s 推近龍頭特寫
+// （60°±1.4° 咆哮呼吸脈動，落地強震由 land 事件同步觸發）→ 2.2–2.6s 黑邊收起、
+// 拉廣至開戰 68° 退回玩家身後 7.2m 跟拍位。只接管 camera，不碰戰鬥/碰撞邏輯。
+function startBossIntroCutscene() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // 減動效偏好直接開戰
+  bossIntroTimer = 2.6; introShook = false; camSnap = false; flight = null;
+  document.body.classList.add('boss-intro');
+}
+function endBossIntroCutscene() {
+  bossIntroTimer = 0;
+  document.body.classList.remove('boss-intro');
+}
+function updateBossIntroCutscene(dt) {
+  if (bossIntroTimer <= 0) return false;
+  bossIntroTimer -= dt;
+  const elapsed = 2.6 - Math.max(0, bossIntroTimer);
+  explore.lastDist = 0; // 運鏡中凍結玩家移動，衝刺 FOV 不誤觸
+  if (elapsed < 1.4) {
+    introCamTarget.set(6.5, 2.0, 15.5);
+    camera.position.lerp(introCamTarget, Math.min(1, dt * 6));
+    introLookTarget.copy(boss.group.position); introLookTarget.y += 2.5;
+    introTargetFov = 46; // 長焦壓縮，俯衝巨物壓迫感
+  } else if (elapsed < 2.2) {
+    introCamTarget.set(4.2, 2.4, 7.2);
+    camera.position.lerp(introCamTarget, Math.min(1, dt * 5));
+    introLookTarget.copy(boss.group.position); introLookTarget.y += 3.6; introLookTarget.z += 2.2;
+    introTargetFov = 60 + Math.sin(elapsed * 18) * 1.4; // 咆哮呼吸脈動
+  } else {
+    document.body.classList.remove('boss-intro'); // 黑邊先收，鏡頭再退回
+    introCamTarget.set(explore.pos.x + Math.sin(explore.yaw) * 7.2,
+      explore.pos.y + 1.1, explore.pos.z + Math.cos(explore.yaw) * 7.2);
+    camera.position.lerp(introCamTarget, Math.min(1, dt * 6));
+    introLookTarget.copy(boss.group.position); introLookTarget.y += 2.6;
+    introTargetFov = 68; // 對齊開戰廣角，無縫交棒
+  }
+  // FOV 平滑跟隨曲線（主迴圈龍戰 68° 在運鏡期間讓位，見 animate 動態 FOV 段）。
+  camera.fov += (introTargetFov - camera.fov) * Math.min(1, dt * 7);
+  camera.updateProjectionMatrix();
+  camera.lookAt(introLookTarget);
+  if (bossIntroTimer <= 0) endBossIntroCutscene();
+  return true;
+}
 function toggleBossFight(force) {
   const on = force ?? !combat.on;
   combat.on = on;
@@ -798,12 +960,12 @@ function toggleBossFight(force) {
   document.querySelector('#capBoss').classList.toggle('active', on);
   if (on) {
     if (!explore.on) setExplore(true);
-    explore.pos.set(0, 1.7, 17); explore.yaw = 0; explore.pitch = -.02;
+    explore.pos.set(0, 1.7, 17); explore.yaw = 0; explore.pitch = -.02; camSnap = true;
     combat.hp = 1000; combat.stunUntil = 0; combat.slowUntil = 0; combat.combo = 0; combat.hits = 0; combat.dmgDealt = 0; combat.parries = 0; combat.startedAt = performance.now(); syncPlayerHp();
-    boss.start(); soundscape.unlock();
+    boss.start(); startBossIntroCutscene(); soundscape.unlock();
     setStatus('🐉 火龍阿吉埃拉登場！J 揮劍・空白閃避・Q 彈反・R Switch');
   } else {
-    boss.stop(); setStatus('龍戰結束，回到鬥技場日常');
+    endBossIntroCutscene(); boss.stop(); setStatus('龍戰結束，回到鬥技場日常');
   }
   if (typeof window !== 'undefined' && window.__F007_SHARED__) window.__F007_SHARED__.bossFight = on;
 }
@@ -854,17 +1016,28 @@ document.querySelector('#capSound').onclick = (e) => {
   soundscape.setMuted(muted);
   setStatus(muted ? '聲景靜音' : '聲景開啟：海浪／歡呼／籠門鐵鏈空間定位');
 };
+let matchRound = 0;
+const GIMMICK_FORECAST = [
+  { key: 'platform', label: '中央鐵盤升降', read: '高低差利重甲巨蟹站盤' },
+  { key: 'mist', label: '石柱水霧', read: '遮蔽視線利鬣犬繞後' },
+  { key: 'wet', label: '地面灑水', read: '泥濘降速，高速鬣犬吃虧' },
+  { key: 'gates', label: '雙籠門開啟', read: '混戰節奏快，鬣犬先手佔便宜' },
+];
 function calcOdds() {
   let crab = 50, hound = 50;
-  if (state.platformUp) crab += 18;
-  if (state.wet) hound -= 20;
-  if (state.mist) hound += 15;
-  if (state.night) hound += 10;
-  if (anomaly) hound += 12;
-  if (state.rain) { hound -= 14; crab += 6; } // 驟雨泥濘：高速鬣犬吃虧、重甲巨蟹佔便宜
-  if (state.sand) { hound -= 10; crab += 4; } // 風沙遮眼：靠速度與視野的鬣犬吃虧
+  const factors = [];
+  if (state.platformUp) { crab += 18; factors.push('鐵盤升起利巨蟹'); }
+  if (state.wet) { hound -= 20; factors.push('灑水泥濘剋鬣犬'); }
+  if (state.mist) { hound += 15; factors.push('水霧遮眼利鬣犬'); }
+  if (state.gatesOpen) { hound += 8; factors.push('雙籠門混戰利鬣犬先手'); }
+  if (state.night) { hound += 10; factors.push('夜賽鬣犬夜視佔便宜'); }
+  if (anomaly) { hound += 12; factors.push('異常聲浪注碼湧向鬣犬'); }
+  if (state.rain) { hound -= 14; crab += 6; factors.push('驟雨泥濘利巨蟹'); }
+  if (state.sand) { hound -= 10; crab += 4; factors.push('風沙遮眼剋鬣犬'); }
   const total = crab + hound, rake = .9;
-  return { crab: Math.max(1.15, total * rake / crab), hound: Math.max(1.15, total * rake / hound), crabPower: crab, houndPower: hound };
+  return { crab: Math.max(1.15, total * rake / crab), hound: Math.max(1.15, total * rake / hound),
+    crabPower: crab, houndPower: hound, factors,
+    crabWinPct: Math.round(crab / total * 100), houndWinPct: Math.round(hound / total * 100) };
 }
 function renderOdds() {
   const o = calcOdds();
@@ -873,13 +1046,25 @@ function renderOdds() {
   document.querySelector('#chips').textContent = chips;
   const hudCol = document.querySelector('#hudCol'); if (hudCol) hudCol.textContent = chips;
   document.querySelector('#betInfo').textContent = bet ? `已押 ${bet === 'crab' ? '巨蟹' : '鬣犬'} 100 VC` : '未下注';
+  const intelEl = document.querySelector('#oddsIntel');
+  if (intelEl) {
+    const read = o.factors.length ? o.factors.join('；') : '機關全關，雙方五五波';
+    const edge = bet ? `你押的${bet === 'crab' ? '巨蟹' : '鬣犬'}勝率約 ${bet === 'crab' ? o.crabWinPct : o.houndWinPct}%，命中派彩 ${Math.round(100 * (bet === 'crab' ? o.crab : o.hound))} VC。`
+      : `勝率判讀：巨蟹 ${o.crabWinPct}%／鬣犬 ${o.houndWinPct}%。`;
+    intelEl.textContent = `情報判讀：${read}。${edge}`;
+  }
+  const fcEl = document.querySelector('#oddsForecast');
+  if (fcEl) {
+    const fc = GIMMICK_FORECAST[matchRound % GIMMICK_FORECAST.length];
+    fcEl.textContent = `下一場機關預告：${fc.label}（${fc.read}）`;
+  }
 }
 function beep(freq, dur = .18) {
   soundscape.unlock();
   soundscape.tone({ freq, dur, vol: .1 });
 }
-document.querySelector('#betCrab').onclick = () => { if (chips >= 100 && !bet) { chips -= 100; bet = 'crab'; chipRain.burst(.7); renderOdds(); setStatus('已押巨蟹 100 VC'); } };
-document.querySelector('#betHound').onclick = () => { if (chips >= 100 && !bet) { chips -= 100; bet = 'hound'; chipRain.burst(.7); renderOdds(); setStatus('已押鬣犬 100 VC'); } };
+document.querySelector('#betCrab').onclick = () => { if (chips >= 100 && !bet) { chips -= 100; bet = 'crab'; chipRain.burst(.7); renderOdds(); const o = calcOdds(); setStatus(`已押巨蟹 100 VC，勝率約 ${o.crabWinPct}%，命中派彩 ${Math.round(100 * o.crab)} VC`); } };
+document.querySelector('#betHound').onclick = () => { if (chips >= 100 && !bet) { chips -= 100; bet = 'hound'; chipRain.burst(.7); renderOdds(); const o = calcOdds(); setStatus(`已押鬣犬 100 VC，勝率約 ${o.houndWinPct}%，命中派彩 ${Math.round(100 * o.hound)} VC`); } };
 const anomalyBtn = document.querySelector('#anomaly');
 anomalyBtn.onclick = () => {
   anomaly = !anomaly;
@@ -896,12 +1081,13 @@ document.querySelector('#settle').onclick = () => {
   const o = calcOdds();
   const winner = Math.random() * (o.crabPower + o.houndPower) < o.crabPower ? 'crab' : 'hound';
   beep(880, .35); audience.cheer(); soundscape.cheer([0, 6, 0]); chipRain.burst(1.25);
+  const why = o.factors.length ? `本場判讀因子：${o.factors.join('；')}。` : '本場無機關因子，純五五波。';
   if (bet === winner) {
     const pay = Math.round(100 * (winner === 'crab' ? o.crab : o.hound));
     chips += pay;
-    setStatus(`結算：${winner === 'crab' ? '巨蟹' : '鬣犬'}勝，派彩 ${pay} VC`);
-  } else setStatus(`結算：${winner === 'crab' ? '巨蟹' : '鬣犬'}勝${bet ? '，注碼沒收' : ''}`);
-  bet = null; anomaly = false; anomalyBtn.classList.remove('active');
+    setStatus(`結算：${winner === 'crab' ? '巨蟹' : '鬣犬'}勝，派彩 ${pay} VC。${why}`);
+  } else setStatus(`結算：${winner === 'crab' ? '巨蟹' : '鬣犬'}勝${bet ? '，注碼沒收' : ''}。${why}`);
+  bet = null; anomaly = false; anomalyBtn.classList.remove('active'); matchRound++;
   document.querySelector('#oddsNote').textContent = '讀機關狀態，再下注；彩池抽成 10%。';
   renderOdds();
 };
@@ -957,6 +1143,7 @@ document.querySelector('.bar').addEventListener('click', (event) => {
     lighting.setNight(state.night);
     renderer.shadowMap.needsUpdate = true;
     skyFx.setNight(state.night);
+    terrainFx.setNight(state.night); // 場邊水晶冷光（縮小版，不進場中央）
     applyEnvIntensity(state.night ? .25 : 1); // 夜賽壓低天空環境光，避免金屬在夜裡過亮
     btn.textContent = state.night ? '切換日賽' : '切換夜賽';
     setStatus(state.night ? '夜賽：水晶燈串與火盆暖光' : '日賽：常夏烈日');
@@ -1058,7 +1245,7 @@ if (!ecoMode) {
 // 優先複用共用 glb（相對路徑零複製）；載入前／失敗時程序化人形替身站場，呼吸待機、靠近轉頭、E 對話。
 const NPCS = [
   { id: 'heran', name: '賽事總管・赫朗', file: 'npc_blacksmith.glb', role: 'npc_blacksmith', h: 1.78,
-    x: -4.6, z: -40.5, yaw: Math.PI, coat: 0x5b4632, accent: 0xd9a441, line: 0,
+    x: -7.6, z: -38.5, // 大石階西側地面（避開階梯） yaw: Math.PI, coat: 0x5b4632, accent: 0xd9a441, line: 0,
     lines: ['🎩 赫朗：賽事可信，旅店才有客。賠率牌先看機關，再看注碼。',
             '🎩 赫朗：抽成進勝方金庫，街上布幔換色你就知道誰當家。',
             '🎩 赫朗：停賽一天，全城空一天。弊端要查，順序不能反。',
@@ -1160,6 +1347,8 @@ function nearestInteract() {
   } else {
     cands.push({ x: secretCrystal.position.x, z: secretCrystal.position.z, r: 5, label: '潛入地下密室', run: () => toggleChamber(true) });
     cands.push({ x: hatch.position.x, z: hatch.position.z, r: 4, label: '潛入地下密室', run: () => toggleChamber(true) });
+    for (const cp of friendlyAnimals.catPositions) cands.push({ x: cp.x, z: cp.z, r: 2.6, label: '撫摸愛琴海小貓', run: () => { friendlyAnimals.petNearestCat({ x: px, z: pz }); beep(880, .12); } });
+    for (const cp of friendlyAnimals.crabPositions) cands.push({ x: cp.x, z: cp.z, r: 3.2, label: '蹲下觀察寄居蟹', run: () => { friendlyAnimals.observeNearestCrab({ x: px, z: pz }); beep(660, .12); } });
     for (const n of NPCS) cands.push({ x: n.x, z: n.z, r: 3.4, label: `與${n.name.split('・')[1]}對話`, run: () => { showNpcLine(n); n.line++; beep(740, .15); } });
   }
   let best = null;
@@ -1273,7 +1462,7 @@ async function loadSharedModels() {
     const { loadTownPlayer } = await import('../floor-001/town-player.js');
     const player = await loadTownPlayer();
     if (player?.group) {
-      player.group.position.set(0, 0, 48);
+      player.group.position.set(0, .4, 58);
       player.group.rotation.y = Math.PI; // 面向鬥技場（北）
       scene.add(player.group);
       sharedFx.player = player;
@@ -1375,6 +1564,7 @@ function animate() {
   windNow = windField.update(t, dt, state); // 統一風場：棕櫚／彩旗／橫幅／海風聲同源
   banners.forEach((b, i) => { b.rotation.z = Math.sin(t * 2 + i) * .08 * (.6 + windNow.strength); b.rotation.x = windNow.z * .18; });
   palms.update(t, windNow);
+  terrainFx.update(t, windNow); // 植被層風場搖曳與棕櫚同源
   crystalLights.forEach((c, i) => { c.rotation.y = t * .8 + i; });
   if (state.night) braziers.forEach((b, i) => {
     b.light.intensity = 50 + Math.sin(t * 11 + i * 2) * 8;
@@ -1400,6 +1590,8 @@ function animate() {
   chamberFx.update(t, chipBoxClaimed);
   updateInteractPrompt(t);
   seaFx.update(t);
+  harbourBoats.update(t, dt, windNow);
+  friendlyAnimals.update(t, explore.on ? explore.pos : camera.position);
   skyFx.update(dt);
   monsters.update(t, state, anomaly);
   grounding.update(t, windNow);
@@ -1420,8 +1612,9 @@ function animate() {
     gates.some((gate, i) => Math.abs((state.gatesOpen && i % 2 === 0 ? 4.7 : 0) - gate.position.y) > .02);
   if (shadowWarmup > 0) { renderer.shadowMap.needsUpdate = true; shadowWarmup--; }
   else if (shadowMoving && t - lastShadowAt > .25) { renderer.shadowMap.needsUpdate = true; lastShadowAt = t; }
-  updateExplore(dt);
-  if (!explore.on) { controls.update();
+  const introActive = updateBossIntroCutscene(dt);
+  if (!introActive) updateExplore(dt); // 登場運鏡接管時暫停跟拍與移動
+  if (!explore.on && !introActive) { controls.update();
     if (!chamberOpen) { // 軌道鏡頭不鑽地、不穿賭場主體
       camera.position.y = Math.max(camera.position.y, .7);
       const cd = Math.hypot(camera.position.x, camera.position.z + 58);
@@ -1447,7 +1640,7 @@ function animate() {
   const focus = explore.on ? explore.pos : controls.target;
   const fr = Math.hypot(focus.x, focus.z);
   soundscape.setZone(combat.on || chamberOpen ? 'boss' : fr < 37.2 ? 'arena' : (focus.z > 44 || fr > 68) ? 'field' : 'town');
-  soundscape.update(camera, dt, { crowd: anomaly ? .05 : state.gatesOpen ? .95 : .5, wind: windNow.strength });
+  soundscape.update(camera, dt, { crowd: anomaly ? .05 : state.gatesOpen ? .95 : state.night ? .75 : .5, wind: windNow.strength }); // 夜賽人聲較盛（environment.yaml soundscape_layers）
   if (typeof window !== 'undefined' && window.__F007_SHARED__) {
     window.__F007_SHARED__.soundscape = soundscape.unlocked;
     window.__F007_SHARED__.musicZone = soundscape.zone;
@@ -1459,7 +1652,37 @@ function animate() {
     sun.position.set(shadowFocus.x + 45, 70, shadowFocus.z + 25);
     renderer.shadowMap.needsUpdate = true;
   }
+  // 動態 FOV：步行55→衝刺64→龍戰68，平滑過渡不跳變。登場運鏡期間由 FOV 曲線接管。
+  const sprinting = explore.on && (explore.keys.has('ShiftLeft') || explore.keys.has('ShiftRight')) && explore.lastDist > 0;
+  const targetFov = combat.on ? 68 : sprinting ? 64 : 55;
+  if (!introActive && Math.abs(camera.fov - targetFov) > .05) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
+    camera.updateProjectionMatrix();
+  }
+  // 微震：暫時偏移渲染，渲染後還原，軌道／跟拍基準不漂移。
+  camShakeOffset.set(0, 0, 0);
+  if (camShakePower > .005) {
+    camShakeOffset.set((Math.random() - .5) * camShakePower, (Math.random() - .5) * camShakePower, 0);
+    camera.position.add(camShakeOffset);
+    camShakePower *= Math.exp(-12 * dt);
+  }
   lighting.render();
+  camera.position.sub(camShakeOffset);
+}
+// proof stills 固定機位（P0 規格 V1/V2/V3）：?proof=v1|v2|v3，淨景截圖用
+const proofView = new URLSearchParams(location.search).get('proof');
+if (proofView) {
+  const PROOF = {
+    v1: { pos: [150, 98, 168], target: [-6, 2, -24] },
+    v2: { pos: [0, 2.4, 54], target: [0, 3.2, 18] },
+    v3: { pos: [27, 15, 35], target: [0, 1, -12], night: true },
+  }[proofView];
+  if (PROOF) {
+    document.body.classList.add('clean');
+    camera.position.set(...PROOF.pos);
+    controls.target.set(...PROOF.target);
+    if (PROOF.night && !state.night) document.querySelector('[data-gimmick="daynight"]')?.click();
+  }
 }
 animate();
 
