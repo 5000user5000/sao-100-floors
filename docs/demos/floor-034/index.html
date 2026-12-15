@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 34 層・獵場告示板（生態狀態機互動原型）— 競獵之森與獸道哨站</title>
+<!-- ai_assisted: true | ai_role: 人類層主定生態狀態機，AI 協助互動原型實作，待層主逐字審校 | human_curator: @jacky013579 -->
+<!-- 本頁為 2D 生態狀態機互動原型，非 WebGL 3D 世界，不構成 beta3d 段位 -->
+<style>
+  :root{
+    --board:#2e3a33; --board2:#26302a; --chalk:#f2efe4; --chalk-dim:#c9c4ae;
+    --wood:#6d5136; --wood-dark:#4e3823;
+    --over:#e0a458; --stable:#8fbf6f; --depleted:#e3d264; --collapsed:#eda08d;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:24px 14px 40px; background:#1c1712;
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; color:var(--chalk);
+  }
+  .frame{
+    max-width:880px; margin:0 auto; background:linear-gradient(160deg,var(--wood),var(--wood-dark));
+    padding:14px; border-radius:10px; box-shadow:0 18px 50px rgba(0,0,0,.6);
+  }
+  .board{
+    background:
+      radial-gradient(ellipse at 20% 10%, rgba(255,255,255,.05), transparent 55%),
+      radial-gradient(ellipse at 85% 90%, rgba(255,255,255,.04), transparent 50%),
+      linear-gradient(165deg,var(--board),var(--board2));
+    border-radius:6px; padding:26px 28px 22px;
+  }
+  h1{margin:0; font-size:26px; letter-spacing:.14em; text-align:center}
+  .subtitle{margin:6px 0 2px; text-align:center; color:var(--chalk-dim); font-size:13px; letter-spacing:.2em}
+  .motto{margin:10px 0 18px; text-align:center; font-size:15px; color:var(--chalk)}
+  .motto b{border-bottom:2px dashed rgba(242,239,228,.45); padding-bottom:2px}
+  .statusbar{
+    display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+    border-top:1px dashed rgba(242,239,228,.35); border-bottom:1px dashed rgba(242,239,228,.35);
+    padding:10px 2px; margin-bottom:16px; font-size:14px;
+  }
+  .route{font-weight:700}
+  .route.drive{color:var(--stable)} .route.rest{color:#9fc7e8} .route.assault{color:var(--collapsed)}
+  .zones{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px}
+  .zone{
+    border:1px solid rgba(242,239,228,.28); border-radius:8px; padding:14px 16px 12px;
+    background:rgba(0,0,0,.14);
+  }
+  .zone.collapsed{border-color:var(--collapsed); box-shadow:inset 0 0 0 1px rgba(217,106,87,.5)}
+  .zone h2{margin:0 0 2px; font-size:17px; letter-spacing:.06em}
+  .zone .meta{font-size:12px; color:var(--chalk-dim); margin-bottom:10px}
+  .poprow{display:flex; align-items:baseline; gap:8px}
+  .popnum{font-size:30px; font-weight:700; line-height:1}
+  .band{font-size:13px; padding:2px 9px; border-radius:99px; border:1px solid currentColor}
+  .band.over{color:var(--over)} .band.stable{color:var(--stable)}
+  .band.depleted{color:var(--depleted)} .band.collapsed{color:var(--collapsed)}
+  .bar{height:12px; border:1px solid rgba(242,239,228,.4); border-radius:99px; margin:9px 0 4px; overflow:hidden}
+  .bar i{display:block; height:100%; transition:width .45s ease}
+  .bar i.over{background:var(--over)} .bar i.stable{background:var(--stable)}
+  .bar i.depleted{background:var(--depleted)} .bar i.collapsed{background:var(--collapsed)}
+  .scale{display:flex; justify-content:space-between; font-size:10px; color:var(--chalk-dim)}
+  .ctrl{margin-top:12px; font-size:13px}
+  .ctrl label{display:flex; justify-content:space-between; margin-bottom:4px}
+  .ctrl input[type=range]{width:100%; accent-color:#d8c98a}
+  .restrow{display:flex; align-items:center; gap:8px; margin-top:8px; font-size:13px}
+  .restrow input{accent-color:#9fc7e8; width:22px; height:22px}
+  .note{font-size:11px; color:var(--chalk-dim); margin-top:6px; line-height:1.5}
+  .actions{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:20px 0 6px}
+  button{
+    font:inherit; font-size:15px; letter-spacing:.08em; cursor:pointer;
+    color:var(--board2); background:var(--chalk); border:none; border-radius:6px; padding:10px 22px;
+  }
+  button:hover{background:#fff}
+  button.ghost{background:transparent; color:var(--chalk); border:1px solid rgba(242,239,228,.55)}
+  button.ghost:hover{background:rgba(242,239,228,.12)}
+  .log{
+    margin-top:16px; border-top:1px dashed rgba(242,239,228,.35); padding-top:12px;
+    font-size:13px; line-height:1.75; color:var(--chalk-dim); min-height:64px;
+  }
+  .log b{color:var(--chalk)}
+  .log .warn{color:var(--collapsed); font-weight:700}
+  .formula{margin-top:14px; font-size:12px; color:var(--chalk-dim); line-height:1.7; text-align:center; overflow-wrap:anywhere}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="board">
+    <h1>獵 場 告 示 板</h1>
+    <p class="subtitle">第 34 層・競獵之森與獸道哨站（生態狀態機互動原型）</p>
+    <p class="motto">獵場不是無主之地，<b>獵得太狠，整層樓會反過來獵你。</b></p>
+
+    <div class="statusbar">
+      <span>第 <b id="day">0</b> 天（每日結算）</span>
+      <span class="route drive" id="route">獸王路線：驅趕（drive）</span>
+    </div>
+
+    <div class="zones" id="zones"></div>
+
+    <div class="actions">
+      <button id="settle" type="button">粉筆結算一天</button>
+      <button id="settle7" type="button" class="ghost">結算七天</button>
+      <button id="reset" type="button" class="ghost">擦掉重寫</button>
+    </div>
+
+    <div class="log" id="log" aria-live="polite">告示板每小時更新族群指數。調整各區獵壓（加權擊殺當量／日；滑桿上限 400 為壓力測試值），再結算看看獵場如何回應。E 區為禁獵緩衝帶，獵壓鎖定為 0。休獵依制度僅枯竭／崩落區（指數 &lt;40）可提案、同時最多一區、需評議會投票與補償、脫離枯竭後冷卻四週，本板僅模擬生態效果（不含投票、補償與冷卻）。</div>
+
+    <p class="formula">
+      結算公式（<code>environment.yaml</code> ecology 段，確定性、無隨機項）<br>
+      <code>pop_next = clamp(pop + growth − harvest − migration_out + migration_in, 0, 100)</code><br>
+      <code>growth = 0.08 × max(pop, 6) × (1 − pop/100)</code>（休獵 ×2；歸零區靠鄰區滲入以週計回復）・<code>harvest = 加權擊殺當量 × 0.02</code>・
+      崩落區（中間值 &lt;20 且非休獵中）遷徙 <code>0.15 × 中間值</code> 等分流入相鄰獵區（守恆；哨站鎮為守鎮事件衝擊點，不接收遷徙量；流入已達 100 的區超出部分不計；休獵區不遷徙流出）<br>
+      分帶：70–100 繁盛／40–69 穩定／20–39 枯竭／0–19 崩落。獸王路線：任一區崩落＝強攻（assault）；無崩落且休獵中＝休獵（rest）；否則驅趕（drive）。
+    </p>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* 第 34 層生態狀態機 — 參考實作
+   參數對齊 floors/floor-034/environment.yaml 的 ecology 段：
+   growth_rate 0.08、harvest_per_kill 0.02、migration_threshold 20、
+   migration_rate 0.15、rest_rotation_growth_multiplier 2.0、growth_floor_pop 6.0 */
+const PARAMS = {
+  growthRate: 0.08,
+  harvestPerKill: 0.02,
+  migrationThreshold: 20,
+  migrationRate: 0.15,
+  restGrowthMultiplier: 2.0,
+  growthFloorPop: 6.0
+};
+const ZONE_DEFS = [
+  { id: "A", name: "A 區・疏林",       compass: "西北", level: "Lv.46–47", init: 62, adjacent: ["B"],       defaultKills: 85, noHunting: false },
+  { id: "B", name: "B 區・獸道草原",   compass: "北",   level: "Lv.46–48", init: 68, adjacent: ["A", "C"],  defaultKills: 90, noHunting: false },
+  { id: "C", name: "C 區・溪谷",       compass: "東北", level: "Lv.47–49", init: 44, adjacent: ["B", "E"],  defaultKills: 80, noHunting: false },
+  { id: "D", name: "D 區・岩脊",       compass: "西南", level: "Lv.48–50", init: 55, adjacent: ["E"],       defaultKills: 80, noHunting: false },
+  { id: "E", name: "E 區・古森邊緣",   compass: "南",   level: "Lv.49–50", init: 71, adjacent: ["C", "D"],  defaultKills: 0,  noHunting: true  }
+];
+const BANDS = [
+  { min: 70, key: "over",      label: "繁盛" },
+  { min: 40, key: "stable",    label: "穩定" },
+  { min: 20, key: "depleted",  label: "枯竭" },
+  { min: 0,  key: "collapsed", label: "崩落" }
+];
+function bandOf(pop) { return BANDS.find(b => pop >= b.min); }
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+
+/* 純函數結算：輸入 {pop, kills, rest} 三個以 zone id 為鍵的物件，
+   回傳 {pop: 新指數, flows: [{from,to,amount}], collapsed: [zoneId]} */
+function settleDay(pop, kills, rest) {
+  const inter = {};
+  for (const z of ZONE_DEFS) {
+    const growth = PARAMS.growthRate * Math.max(pop[z.id], PARAMS.growthFloorPop) * (1 - pop[z.id] / 100)
+      * (rest[z.id] ? PARAMS.restGrowthMultiplier : 1);
+    const harvest = rest[z.id] ? 0 : kills[z.id] * PARAMS.harvestPerKill;
+    inter[z.id] = pop[z.id] + growth - harvest;
+  }
+  const delta = {}; ZONE_DEFS.forEach(z => { delta[z.id] = 0; });
+  const flows = [];
+  for (const z of ZONE_DEFS) {
+    if (inter[z.id] < PARAMS.migrationThreshold && !rest[z.id]) {
+      let out = PARAMS.migrationRate * Math.max(inter[z.id], 0);
+      out = Math.min(out, Math.max(inter[z.id], 0));
+      if (out <= 0) continue;
+      const share = out / z.adjacent.length;
+      delta[z.id] -= out;
+      for (const n of z.adjacent) {
+        delta[n] += share;
+        flows.push({ from: z.id, to: n, amount: share });
+      }
+    }
+  }
+  const next = {};
+  for (const z of ZONE_DEFS) next[z.id] = clamp(inter[z.id] + delta[z.id], 0, 100);
+  const collapsed = ZONE_DEFS.filter(z => next[z.id] < PARAMS.migrationThreshold).map(z => z.id);
+  return { pop: next, flows, collapsed };
+}
+/* 獸王路線判定（boss.md 第 3 節，優先序寫死） */
+function bossRoute(pop, rest) {
+  if (ZONE_DEFS.some(z => pop[z.id] < PARAMS.migrationThreshold))
+    return { key: "assault", label: "獸王路線：強攻（assault）— 有獵區崩落，覆寫一切" };
+  if (ZONE_DEFS.some(z => rest[z.id]))
+    return { key: "rest", label: "獸王路線：休獵（rest）— 無崩落且休獵決議生效中" };
+  return { key: "drive", label: "獸王路線：驅趕（drive）" };
+}
+
+/* ---------- UI ---------- */
+const state = { day: 0, pop: {}, kills: {}, rest: {} };
+const zonesEl = document.getElementById("zones");
+const logEl = document.getElementById("log");
+const dayEl = document.getElementById("day");
+const routeEl = document.getElementById("route");
+const cards = {};
+
+function buildCards() {
+  for (const z of ZONE_DEFS) {
+    const card = document.createElement("section");
+    card.className = "zone";
+    card.innerHTML =
+      "<h2>" + z.name + "</h2>" +
+      "<div class='meta'>" + z.compass + "・" + z.level + (z.noHunting ? "・禁獵緩衝帶" : "") +
+      "・遷徙相鄰 " + z.adjacent.join("、") + " 區</div>" +
+      "<div class='poprow'><span class='popnum'></span><span class='band'></span></div>" +
+      "<div class='bar'><i></i></div>" +
+      "<div class='scale'><span>0 崩落</span><span>20</span><span>40</span><span>70</span><span>100</span></div>" +
+      (z.noHunting
+        ? "<div class='note'>禁獵區：獵壓鎖定為 0、不可休獵；自衛擊殺不罰但無經驗與掉落。指數長期繁盛是獸王的屏障。</div>"
+        : "<div class='ctrl'><label for='kills-" + z.id + "'><span>獵壓（加權隻／日）</span><b class='killval'></b></label>" +
+          "<input type='range' id='kills-" + z.id + "' min='0' max='400' step='5' aria-label='" + z.name + " 獵壓（加權隻／日）'></div>" +
+          "<label class='restrow'><input type='checkbox'><span>休獵（回復 ×2、本區合法獵壓歸零、不遷徙流出）</span></label>");
+    zonesEl.appendChild(card);
+    const slider = card.querySelector("input[type=range]");
+    const restBox = card.querySelector("input[type=checkbox]");
+    cards[z.id] = {
+      card,
+      popnum: card.querySelector(".popnum"),
+      band: card.querySelector(".band"),
+      fill: card.querySelector(".bar i"),
+      killval: card.querySelector(".killval"),
+      slider, restBox
+    };
+    if (slider) slider.addEventListener("input", () => {
+      state.kills[z.id] = Number(slider.value);
+      render();
+    });
+    if (restBox) restBox.addEventListener("change", () => {
+      state.rest[z.id] = restBox.checked;
+      render();
+    });
+  }
+}
+function render() {
+  dayEl.textContent = state.day;
+  for (const z of ZONE_DEFS) {
+    const c = cards[z.id];
+    const pop = state.pop[z.id];
+    const band = bandOf(pop);
+    c.popnum.textContent = pop.toFixed(1);
+    c.band.textContent = band.label;
+    c.band.className = "band " + band.key;
+    c.fill.className = band.key;
+    c.fill.style.width = pop + "%";
+    c.card.classList.toggle("collapsed", band.key === "collapsed");
+    if (c.slider) {
+      c.slider.value = state.kills[z.id];
+      c.slider.disabled = state.rest[z.id];
+      c.killval.textContent = state.rest[z.id] ? "休獵中" : state.kills[z.id] + " 加權隻";
+    }
+    if (c.restBox) {
+      c.restBox.checked = state.rest[z.id];
+      const restEligible = pop < 40 &&
+        !ZONE_DEFS.some(o => o.id !== z.id && state.rest[o.id]);
+      c.restBox.disabled = !state.rest[z.id] && !restEligible;
+    }
+  }
+  const route = bossRoute(state.pop, state.rest);
+  routeEl.textContent = route.label;
+  routeEl.className = "route " + route.key;
+}
+function describe(result, prevPop) {
+  const parts = [];
+  if (result.flows.length) {
+    const seen = {};
+    for (const f of result.flows) {
+      const k = f.from + "→" + f.to;
+      if (f.amount >= 0.05) seen[k] = (seen[k] || 0) + f.amount;
+    }
+    parts.push("遷徙：" + Object.keys(seen).map(k => k + " 區 " + seen[k].toFixed(1)).join("、"));
+  }
+  const sensory = {
+    A: ["獸騷味蓋過松脂，菁英開始巡獵。", "疏林先安靜下來，只剩松濤。"],
+    B: ["蹄聲成片，菁英開始巡獵獸道。", "草原蹄聲消失，只剩風過草莖。"],
+    C: ["水邊獸鳴密集，銀背水鹿可能現身。", "先聽不見水邊獸鳴，只剩水聲。"],
+    D: ["岩脊熱風裡獸騷濃重，菁英巡獵全境。", "碎石聲停了，岩脊只剩熱風。"],
+    E: ["樹脂甜香與獸騷最濃，守望猿巡邏密度最高。", "古森獸鳴抽掉，只剩樹冠摩擦聲。"]
+  };
+  for (const z of ZONE_DEFS) {
+    const p = state.pop[z.id];
+    const prev = prevPop[z.id];
+    if (p >= 70 && prev < 70) parts.push(z.id + " 區進入繁盛：" + sensory[z.id][0]);
+    else if (p < 20 && prev >= 20) parts.push(z.id + " 區跌入崩落：" + sensory[z.id][1]);
+  }
+  if (result.collapsed.length) {
+    parts.push("<span class='warn'>崩落警示：" + result.collapsed.join("、") +
+      " 區指數跌破 20，獸群沿獸道遷徙（鄰接哨站鎮的區衝擊鎮外護欄線、觸發守鎮事件）；停權依獵壓分帳歸因判定，未登記獵壓造成者持有者不連帶。</span>");
+  }
+  return parts;
+}
+function settle(days) {
+  const lines = [];
+  for (let i = 0; i < days; i++) {
+    const prevPop = Object.assign({}, state.pop);
+    const result = settleDay(state.pop, state.kills, state.rest);
+    state.pop = result.pop;
+    state.day += 1;
+    const notes = describe(result, prevPop);
+    lines.push("<b>第 " + state.day + " 天</b>：" +
+      ZONE_DEFS.map(z => z.id + " " + state.pop[z.id].toFixed(1)).join("・") +
+      (notes.length ? "<br>" + notes.join("<br>") : ""));
+  }
+  logEl.innerHTML = lines.join("<br>");
+  render();
+}
+function reset() {
+  state.day = 0;
+  for (const z of ZONE_DEFS) {
+    state.pop[z.id] = z.init;
+    state.kills[z.id] = z.defaultKills;
+    state.rest[z.id] = false;
+  }
+  logEl.innerHTML = "告示板已擦掉重寫，回到初始指數（A62・B68・C44・D55・E71）。預設獵壓下多數區會緩慢養向繁盛——平衡點隨指數移動，這正是養殖玩法的入口。把 C 區獵壓拉到 300，約第 6 天崩落。";
+  render();
+}
+document.getElementById("settle").addEventListener("click", () => settle(1));
+document.getElementById("settle7").addEventListener("click", () => settle(7));
+document.getElementById("reset").addEventListener("click", reset);
+buildCards();
+reset();
+</script>
+</body>
+</html>
