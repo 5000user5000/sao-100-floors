@@ -780,6 +780,10 @@ function makeSurfaceMat(opts) {
       }
 
       void evalPlateSeamRivets(vec2 pc, vec2 pSize, float seamHW, float doRivets, float rOffset, float rPitch, float rRad, float fNear, float fFar, float camDist, float dualRow, float cornerMode, out float seamOut, out float rivetOut, out float seamNearOut, out vec2 rivetGradOut, out float dSeamOut, out float dRivetOut) {
+        if (seamHW <= 0.0001 && doRivets < 0.5) {
+          seamOut = 0.0; rivetOut = 0.0; seamNearOut = 0.0; rivetGradOut = vec2(0.0); dSeamOut = 10.0; dRivetOut = 10.0;
+          return;
+        }
         vec2 cell = pc / pSize;
         vec2 local = (fract(cell) - 0.5) * pSize;
         vec2 toEdge = 0.5 * pSize - abs(local);
@@ -1105,9 +1109,10 @@ function makeSurfaceMat(opts) {
             float grRustNear = max(grWeld, (camDist < 4.0) ? grInter : 0.0);
             rustSeam = max(rustSeam, grRustNear * pow(ageW, 1.1));
           }
-          rustMask = clamp(max(rustSeam, rustRiv) + 0.5 * wm.lee * rustSeam * upMix, 0.0, 1.0) * (1.0 - 0.7 * abrasionOut) * (1.0 - worn);
+          float rustEnable = smoothstep(0.0, 0.02, uRustAmt);
+          rustMask = clamp(max(rustSeam, rustRiv) + 0.5 * wm.lee * rustSeam * upMix, 0.0, 1.0) * (1.0 - 0.7 * abrasionOut) * (1.0 - worn) * rustEnable;
           vec3 rustCol = mix(vec3(0.075, 0.028, 0.013), uRustColor, 0.35 * wm.wet);
-          diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, 0.10 * macroA * ageW * effRustMacro);
+          diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, 0.10 * macroA * ageW * effRustMacro * rustEnable);
           if (isGrating && camDist >= 4.0) {
             diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, 0.08 * ageW * grInter);
           }
@@ -1696,7 +1701,7 @@ window.__td = {
       if (typeof setDayNight === "function") setDayNight(true, true);
       if (typeof applySunElevation === "function") applySunElevation(14);
     } else if (name === "E2") {
-      lookAtMap(53.0, -834.5, 0.0, 1028.5, -41.9, 0.0, 7.4);
+      lookAtMap(53.0, -833.85, 0.4, 1028.5, -41.9, 0.0, 7.4);
       camera.fov = 50; camera.updateProjectionMatrix();
       if (typeof setDayNight === "function") setDayNight(false, true);
       const chkBz = document.getElementById("chkBraziers");
@@ -2829,7 +2834,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
           o.material.emissiveIntensity = 5.0;
         }
         glowNodes.push(o);
-        outerBrazierCenters.push({ mx: center.x, my: -center.z });
+        outerBrazierCenters.push({ mx: center.x, my: -center.z, y: center.y });
       }
     }
 });
@@ -2839,24 +2844,31 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */`
+        #include <common>
+        #include <logdepthbuf_pars_vertex>
         varying vec2 vUv;
         void main() {
           vUv = uv;
           vec4 centerView = viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
           float d = length(centerView.xyz);
-          float sz = max(6.0, d * 0.014);
+          centerView.z += min(2.8, d * 0.25);
+          float sz = max(5.0, d * 0.018);
           centerView.xy += position.xy * sz;
           gl_Position = projectionMatrix * centerView;
+          #include <logdepthbuf_vertex>
         }
       `,
       fragmentShader: /* glsl */`
+        #include <common>
+        #include <logdepthbuf_pars_fragment>
         varying vec2 vUv;
         void main() {
+          #include <logdepthbuf_fragment>
           float r = length(vUv - 0.5) * 2.0;
           if (r >= 1.0) discard;
-          float core = exp(-r * r * 8.0);
-          float glow = pow(1.0 - r, 2.2) * 0.85;
-          vec3 col = vec3(1.0, 0.26, 0.03) * (core * 3.0 + glow * 0.95);
+          float core = exp(-r * r * 7.5);
+          float glow = pow(1.0 - r, 2.0) * 0.90;
+          vec3 col = vec3(1.0, 0.34, 0.04) * (core * 4.5 + glow * 1.4);
           gl_FragColor = vec4(col, clamp(core + glow, 0.0, 1.0));
         }
       `,
@@ -2865,7 +2877,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
     ohm.renderOrder = 10;
     const od = new THREE.Object3D();
     outerBrazierCenters.forEach((b, i) => {
-      od.position.set(b.mx, 7.4, -b.my);
+      od.position.set(b.mx, b.y ?? 8.2, -b.my);
       od.updateMatrix();
       ohm.setMatrixAt(i, od.matrix);
     });
@@ -3785,7 +3797,7 @@ function buildEmberHall() {
     key: "castle_stone", tileM: 2.0, metalness: 0.05, roughMin: 0.74, roughMax: 0.92,
     useVertexColors: false, modeUp: 1, modeSide: 1,
     rivetsUp: 0, rivetsSide: 0, seamHalfWUp: 0, seamHalfWSide: 0, secPlateSizeUp: [0, 0],
-    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0,
+    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0, noSnow: 1,
     age: 0.45, ageRimBoost: 0.0, grimeAmt: 0.55, vertexSat: 0.25, upAlbedoScale: 0.85, baseY: 0.4,
   });
   stoneMat.color.setHex(0x73777c);
@@ -3994,7 +4006,8 @@ function buildEmberHall() {
     for (let dx = -1.4; dx <= 1.401; dx += 0.466) {
       winBars.push({ x: 56.6, y: (HALL.eastWin.sillAbs + HALL.eastWin.topAbs) * 0.5, z: -(wy + dx), sx: 0.06, sy: wH, sz: 0.06 });
     }
-    for (let dy = HALL.eastWin.sillAbs; dy <= HALL.eastWin.topAbs + 0.01; dy += 0.47) {
+    winBars.push({ x: 56.6, y: HALL.eastWin.sillAbs, z: -wy, sx: 0.06, sy: 0.06, sz: HALL.eastWin.w });
+    for (let dy = HALL.eastWin.sillAbs + 0.25; dy <= HALL.eastWin.topAbs + 0.01; dy += 0.47) {
       winBars.push({ x: 56.6, y: dy, z: -wy, sx: 0.06, sy: 0.06, sz: HALL.eastWin.w });
     }
     const wg = new THREE.PlaneGeometry(HALL.eastWin.w, wH);
@@ -4022,10 +4035,11 @@ function buildEmberHall() {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <dithering_fragment>",
       `#ifdef USE_UV
-        float edgeD = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+        vec2 paneUv = fract(vec2(vUv.x * 6.0, vUv.y * 11.0));
+        float edgeD = min(min(paneUv.x, 1.0 - paneUv.x), min(paneUv.y, 1.0 - paneUv.y));
         float frost = smoothstep(0.35, 0.0, edgeD);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.86, 0.91, 0.96), frost * 0.65);
-        gl_FragColor.a = clamp(gl_FragColor.a + frost * 0.42, 0.15, 0.72);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.86, 0.91, 0.96), frost * 0.55);
+        gl_FragColor.a = clamp(gl_FragColor.a + frost * 0.35, 0.14, 0.65);
       #endif
       #include <dithering_fragment>`
     );
@@ -4084,6 +4098,7 @@ function buildEmberHall() {
     rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0, noSnow: 1,
     age: 0.4, upAlbedoScale: 0.50, baseY: 0.405,
   });
+  floorMat.color.setHex(0x90949a);
   floorMat.polygonOffset = true;
   floorMat.polygonOffsetFactor = -1;
   floorMat.polygonOffsetUnits = -1;
@@ -4230,13 +4245,13 @@ window.__td.hallClear = () => {
 };
 
 function computeEastLOS() {
-  const eye = new THREE.Vector3(53.0, 2.1, 834.5);
+  const eye = new THREE.Vector3(53.0, 2.1, 833.85);
   const targets = outerBrazierCenters.length >= 3
-    ? outerBrazierCenters.slice(0, 3).map((b) => new THREE.Vector3(b.mx, 7.4, -b.my))
+    ? outerBrazierCenters.slice(0, 3).map((b) => new THREE.Vector3(b.mx, b.y ?? 8.2, -b.my))
     : [
-        new THREE.Vector3(1026.8, 7.4, 129.7),
-        new THREE.Vector3(1031.1, 7.4, -89.9),
-        new THREE.Vector3(988.9, 7.4, -305.4),
+        new THREE.Vector3(1026.8, 8.2, 129.7),
+        new THREE.Vector3(1031.1, 8.2, -89.9),
+        new THREE.Vector3(988.9, 8.2, -305.4),
       ];
   const rc = new THREE.Raycaster();
   const objs = [...walkColliders];

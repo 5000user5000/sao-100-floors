@@ -370,10 +370,13 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     hx, hy = float(ho["center"]["x"]), float(ho["center"]["y"])
     hr = float(ho["radius_m"])
     hz = float(ho["floor_z"])
-    # 主城微凸鋼石基座（+0.4 m）與防風外牆環
+    # 主城微凸鋼石基座（+0.4 m）與防風外牆環（南正門 + 東側貨運出城閘口 route-town-to-outer-walkway (290,-665) 留開口）
     m_town.add_cylinder(hx, hy, hz, hz + 0.4, hr, 48, "#6a6e75", "#7a7d82")
-    m_town.add_hollow_ring(hx, hy, hz + 0.4, hz + 9.0, hr - 5.0, hr, 48, "#556272", "#707e8f",
-                           start_angle=-math.pi / 2.0 + 0.12, end_angle=1.5 * math.pi - 0.12, closed=False)
+    ang_east_gate = math.atan2(-665.0 - hy, 290.0 - hx)
+    m_town.add_hollow_ring(hx, hy, hz + 0.4, hz + 9.0, hr - 5.0, hr, 16, "#556272", "#707e8f",
+                           start_angle=-math.pi / 2.0 + 0.12, end_angle=ang_east_gate - 0.03, closed=False)
+    m_town.add_hollow_ring(hx, hy, hz + 0.4, hz + 9.0, hr - 5.0, hr, 32, "#556272", "#707e8f",
+                           start_angle=ang_east_gate + 0.03, end_angle=1.5 * math.pi - 0.12, closed=False)
     # 防風穹頂鋼骨肋條（8 條拱肋）
     for i in range(8):
         ang = i * (math.pi / 4.0)
@@ -520,7 +523,14 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     for idx_b, b in enumerate(ow["brazier_stations"], start=1):
         bx, by, bz = float(b["pos"]["x"]), float(b["pos"]["y"]), float(b["pos"]["floor_z"])
         ang = math.atan2(by, bx)
-        m_walk.add_box(bx, by, bz, 8.0, 10.0, bz + 4.5, "#556272", "#707e8f", yaw_rad=ang)
+        ca, sa = math.cos(ang), math.sin(ang)
+        # 開放式防風避難棚（外側 +lx 與北側 +ly 防風鋼牆＋頂棚，朝鎮內 -lx 與南側 -ly 開放，不包死暖爐）
+        # 外側防風牆（lx=+3.7, ly=0, 0.6×10.0×4.5 m）
+        m_walk.add_box(bx + 3.7 * ca, by + 3.7 * sa, bz, 0.6, 10.0, bz + 4.5, "#556272", "#707e8f", yaw_rad=ang)
+        # 北側防風牆（lx=0, ly=+4.7, 8.0×0.6×4.5 m）
+        m_walk.add_box(bx - 4.7 * sa, by + 4.7 * ca, bz, 8.0, 0.6, bz + 4.5, "#556272", "#707e8f", yaw_rad=ang)
+        # 頂棚（z = bz+4.1..bz+4.5, 8.0×10.0 m）
+        m_walk.add_box(bx, by, bz + 4.1, 8.0, 10.0, bz + 4.5, "#556272", "#707e8f", yaw_rad=ang)
         # T-27：三座鑄鐵暖爐底座、爐膛外罩與防風煙囪
         m_walk.add_cylinder(bx, by, bz, bz + 1.2, 2.5, 12, "#3d3f42", "#525559")
         m_walk.add_cylinder(bx, by, bz + 3.0, bz + 3.8, 2.6, 12, "#4a4d52", "#656970")
