@@ -48,6 +48,10 @@
   #joyDot{position:absolute;left:38px;top:38px;width:36px;height:36px;border-radius:50%;background:rgba(255,249,225,.95);pointer-events:none}
   body.exploring #joystick{display:block}
   body.clean #topCapsule,body.clean #joystick{display:none!important}
+  #jumpBtn{display:none;position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:8;width:64px;height:64px;min-width:64px;min-height:64px;border-radius:50%;background:rgba(11,41,71,.85);color:#fff8e6;border:2px solid rgba(255,255,255,.85);font-size:15px;font-weight:800;touch-action:manipulation}
+  body.exploring #jumpBtn{display:block}
+  body.clean #jumpBtn,body.bossfight #jumpBtn{display:none!important}
+  @media(max-width:640px){#jumpBtn{right:16px;bottom:calc(156px + env(safe-area-inset-bottom));width:60px;height:60px}}
   @media(max-width:640px){.hud{top:12px!important}.hud p{display:none}#odds{bottom:calc(128px + env(safe-area-inset-bottom))!important}}
   /* UI 收斂（041 留白規格）：頂部膠囊＋底部景點膠囊為主，說明文字與 badge 不佔畫面。 */
   .hud{top:12px}.hud h1{font-size:16px;margin:0}.hud p{display:none}
@@ -108,7 +112,8 @@
     /* 2. 狀態列下移對齊，避免壓到頂部膠囊；SAO HUD 手機維持既有隱藏 */
     #saoHud { display: none; }
     #status {
-      left: 10px; right: 10px; top: calc(54px + env(safe-area-inset-top));
+      left: 10px; right: 10px; top: calc(54px + env(safe-area-inset-top)); bottom: auto;
+      height: auto; max-height: 48px; overflow: hidden;
       max-width: none; text-align: center; font-size: 11px; padding: 5px 10px;
     }
 
@@ -209,6 +214,7 @@
 <div id="argoBubble" aria-live="polite"></div>
 <div id="npcBubble" aria-live="polite"></div>
 <button id="interactBtn" aria-label="互動">互動</button>
+<button id="jumpBtn" aria-label="跳躍">跳</button>
 <div id="bossHud" aria-label="Boss 血條"><div class="bname">火龍阿吉埃拉 Aghyellr</div><div class="bphase" id="bossPhase">Phase 1 ・ 地面威壓</div><div class="bossbars"><div class="bossbar"><div class="bossfill"></div></div><div class="bossbar"><div class="bossfill"></div></div><div class="bossbar"><div class="bossfill"></div></div><div class="bossbar"><div class="bossfill"></div></div></div><div id="bossScore" aria-label="戰鬥計分板"><span>連段 <b id="scCombo">0</b></span><span>命中 <b id="scHits">0</b></span><span>傷害 <b id="scDmg">0</b></span><span>彈反 <b id="scParry">0</b></span><span>用時 <b id="scTime">0:00</b></span></div></div>
 <div id="bossBanner" role="status"><div class="big" id="bossBannerBig">CONGRATULATIONS</div><div class="sub" id="bossBannerSub"></div></div>
 <div id="combatBtns"><button id="btnAttack">揮劍</button><button id="btnDodge">閃避</button><button id="btnParry">彈反</button><button id="btnSwitch">Switch</button></div>
@@ -596,7 +602,15 @@ addEventListener('keydown', (event) => {
 
 // ---- 散步模式（explore）：第一人稱 WASD／方向鍵＋拖曳環視＋碰撞 ----
 // 碰撞：鬥技場環牆（南北大道缺口可入）、大賭場圓體、石柱與棕櫚圓體；手機拖曳環視、雙擊前進。
-const explore = { on: false, yaw: 0, pitch: -.04, keys: new Set(), pos: new THREE.Vector3(0, 2.1, 58), lastDist: 0, turnBank: 0 };
+const explore = { on: false, yaw: 0, pitch: -.04, keys: new Set(), pos: new THREE.Vector3(0, 2.1, 58), lastDist: 0, turnBank: 0, vy: 0, jumpY: 0, grounded: true };
+// 跳躍物理：起跳速度由目標高度反推 v=sqrt(2gh)，g=18 手感較俐落，最高約 1.2m、滯空約 0.73s。
+const JUMP = { gravity: 18, height: 1.2, get v0() { return Math.sqrt(2 * this.gravity * this.height); } };
+function tryJump() {
+  if (!explore.on || explore.grounded !== true) return false;
+  if (typeof combat !== 'undefined' && combat.on) return false; // 龍戰空白鍵維持閃避
+  explore.vy = JUMP.v0; explore.grounded = false;
+  return true;
+}
 let stepAcc = 0; // 腳步聲距離累積（每 2.1m 一步）
 // 電影鏡頭：平滑跟拍阻尼＋動態 FOV＋微震（震動為渲染前暫時偏移，渲染後還原不漂移）。
 let camShakePower = 0, camSnap = true;
@@ -658,9 +672,9 @@ function setExplore(on) {
   flight = null;
   if (on) {
     if (chamberOpen) applyChamberState(false);
-    explore.pos.set(0, 2.1, 58); explore.yaw = 0; explore.pitch = .02; // 出生南側木棧道：第一眼收進鬥技場拱門＋賭場鈷藍圓頂
+    explore.pos.set(0, 2.1, 58); explore.vy = 0; explore.jumpY = 0; explore.grounded = true; explore.yaw = 0; explore.pitch = .02; // 出生南側木棧道：第一眼收進鬥技場拱門＋賭場鈷藍圓頂
     camera.position.copy(explore.pos); camSnap = true;
-    setStatus('🚶 散步：WASD 移動、點畫面鎖滑鼠環視（Esc 釋放）、Shift 快走、空白翻滾、C 碰撞箱除錯');
+    setStatus('🚶 散步：WASD 移動、點畫面鎖滑鼠環視（Esc 釋放）、Shift 快走、空白跳躍、C 碰撞箱除錯');
   } else {
     if (bossIntroTimer > 0) endBossIntroCutscene(); // 運鏡中離開步行先歸還鏡頭
     controls.target.set(0, 3, 0);
@@ -668,7 +682,11 @@ function setExplore(on) {
   }
   document.querySelectorAll('.views button').forEach(b => b.classList.toggle('active', on ? b.dataset.view === 'explore' : b.dataset.view === 'bird'));
 }
-addEventListener('keydown', (e) => { if (explore.on) explore.keys.add(e.code); });
+addEventListener('keydown', (e) => {
+  if (explore.on) explore.keys.add(e.code);
+  if (e.code === 'Space' && explore.on && !e.repeat && !(typeof combat !== 'undefined' && combat.on)) { e.preventDefault(); tryJump(); }
+});
+document.querySelector('#jumpBtn')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); tryJump(); });
 addEventListener('keyup', (e) => explore.keys.delete(e.code));
 let lookDrag = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { if (explore.on) lookDrag = { x: e.clientX, y: e.clientY }; });
@@ -709,7 +727,7 @@ function updateExplore(dt) {
   // 材質腳步聲：依落點地表切換（水溝水花／泥濘黏響／木棧道／石地／沙地）。
   explore.lastDist = Math.hypot(explore.pos.x - prevX, explore.pos.z - prevZ);
   stepAcc += explore.lastDist;
-  if (stepAcc > 2.1) {
+  if (stepAcc > 2.1 && explore.grounded) {
     stepAcc = 0;
     const onWood = Math.abs(explore.pos.z - 62) < 2.6 || (Math.abs(explore.pos.x) < 2.6 && explore.pos.z > 46 && explore.pos.z < 62);
     const surface = chamberOpen ? 'stone' : inDitch ? 'ditch' : muddy ? 'mud' : onWood ? 'wood'
@@ -721,7 +739,15 @@ function updateExplore(dt) {
   // 賭場大石階貼合：z -35→-44.6 平滑爬升 0.55→4.0m（高台前停步，碰撞圓擋主體）。
   const stair = Math.abs(explore.pos.x) < 4.4 && explore.pos.z < -35
     ? .55 + Math.min(1, (-35 - explore.pos.z) / 9.6) * 3.45 : 0;
-  explore.pos.y = chamberOpen ? -16.8 : 1.7 + Math.max(onAvenue ? .55 : 0, onBoardwalk ? .4 : 0, stair);
+  // 落地貼地：核心台地 heightAt=-0.18 為基準，地形起伏以 +0.18 歸零後與大道/棧道/石階取高。
+  const terrainLift = chamberOpen ? 0 : Math.max(0, (terrainFx?.heightAt?.(explore.pos.x, explore.pos.z) ?? -0.18) + 0.18);
+  const groundEyeY = chamberOpen ? -16.8 : 1.7 + Math.max(onAvenue ? .55 : 0, onBoardwalk ? .4 : 0, stair, terrainLift);
+  if (!explore.grounded) {
+    explore.vy -= JUMP.gravity * dt;
+    explore.jumpY += explore.vy * dt;
+    if (explore.jumpY <= 0) { explore.jumpY = 0; explore.vy = 0; explore.grounded = true; }
+  }
+  explore.pos.y = groundEyeY + explore.jumpY;
   // 第三人稱：鏡頭退到主角身後 4.6m，46 骨主角入鏡（無主角時退化為近第一人稱）。
   // Spring-Arm 鏡頭防穿牆：沿臂逐段探測碰撞體，撞牆自動縮距（解析式，零 raycast 成本）。
   let back = sharedFx.player?.group ? (typeof combat !== 'undefined' && combat.on ? 7.2 : 4.6) : 0; // 龍戰退後 7.2m 收進雙翼與影環

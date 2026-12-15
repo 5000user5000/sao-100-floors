@@ -220,6 +220,15 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
       // 梯田面偏乾草色、岩屑裙偏碎石色，身份由地形場決定
       c.lerp(new THREE.Color(0xb7a86e), clamp01(f.terrace ?? 0) * 0.45);
       c.lerp(new THREE.Color(0xa2937a), clamp01(f.talus ?? 0) * 0.55);
+      // 地表色塊層次：種子化斑塊打破大面積單色，乾草／灌木／土色依高度與濕度分佈
+      const patchN = 0.5 + 0.5 * Math.sin(x * 0.31 + Math.sin(z * 0.23) * 2.4)
+        * Math.sin(z * 0.27 + Math.sin(x * 0.19) * 2.1);
+      const patchN2 = 0.5 + 0.5 * Math.sin(x * 0.83 + z * 0.41) * Math.sin(z * 0.71 - x * 0.33);
+      if (f.height > 0.4 && slope < 0.75) {
+        c.lerp(new THREE.Color(0x7c8a4e), clamp01(patchN - 0.42) * 0.55 * clamp01(f.moisture + 0.35));
+        c.lerp(new THREE.Color(0xb59a68), clamp01(patchN2 - 0.5) * 0.5 * clamp01(1 - f.moisture));
+        c.lerp(new THREE.Color(0x8f8268), clamp01(patchN * patchN2 - 0.38) * 0.45);
+      }
       if (f.deposition > 0.5) c.lerp(new THREE.Color(0xc9bda3), f.deposition * 0.85);
     }
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
@@ -926,6 +935,125 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   scatterStats.vegetationInstances = vegStats.cypress * 2 + vegStats.palms * 2
     + vegStats.oliveBranches + vegStats.oliveUpperCanopy + vegStats.shrubs
     + vegStats.grassTufts + vegStats.wildflowers + vegStats.vines;
+
+
+  // ---- 地表補滿層（空白區加密，依地形場分佈）----
+  // 量測（4m 網格、物件 6m 覆蓋）：台地邊緣 35%、海岸 64%、陡坡 65%、高地 68% 最空。
+  // 補法：地表色塊貼片、碎石、乾草簇、灌木叢、海岸礁石浮木小船，全批次、seed 固定。
+  const fillRng = seededRng(TERRAIN_SEED + ':ground-fill');
+  const fillSample = (count, accept) => {
+    const pts = [];
+    let guard = count * 90;
+    while (pts.length < count && guard-- > 0) {
+      const x = (fillRng() - 0.5) * 330, z = (fillRng() - 0.5) * 330 - 8;
+      const f = field.fieldsAt(x, z);
+      const slope = field.slopeAt(x, z);
+      if (accept(x, z, f, slope)) pts.push({ x, z, f, slope, rot: fillRng() * Math.PI * 2, s: 0.7 + fillRng() * 0.9 });
+    }
+    return pts;
+  };
+  const fillScale = eco ? 0.55 : 1;
+  const fillCount = (n) => Math.round(n * fillScale);
+
+  // 地表色塊貼片：草色／土色／沙色／碎石色薄片貼地，補大面積單色空白
+  const patchPts = fillSample(fillCount(950), (x, z, f, slope) =>
+    f.height > -0.15 && slope < 0.6 && Math.hypot(x, z) > 33
+    && fillRng() < 0.35 + f.deposition * 0.5 + (f.height < 1.4 ? 0.3 : 0) + f.moisture * 0.3);
+  for (const b of buildings) {
+    for (let k = 0; k < 3; k++) {
+      const x = b.x + (fillRng() - 0.5) * 13, z = b.z + (fillRng() - 0.5) * 13;
+      patchPts.push({ x, z, f: field.fieldsAt(x, z), slope: 0, rot: fillRng() * Math.PI * 2, s: 0.8 + fillRng() });
+    }
+  }
+  const patchGeo = new THREE.CircleGeometry(1, 7);
+  patchGeo.rotateX(-Math.PI / 2);
+  makeIM(patchGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }),
+    patchPts.map((p) => ({
+      x: p.x, y: Math.max(p.f.height, -0.1) + 0.045, z: p.z, rot: p.rot,
+      sx: 1.7 * p.s + 0.8, sy: 1, sz: 1.35 * p.s + 0.6,
+      color: new THREE.Color().setHSL(
+        p.f.height < 1.2 ? 0.11 : 0.19 + fillRng() * 0.09,
+        0.32 + fillRng() * 0.2, 0.34 + fillRng() * 0.17),
+    })), { shadow: false });
+
+  // 碎石與岩屑：陡坡、岩屑裙、海岸礁石同批，大小依坡度
+  const stonePts = fillSample(fillCount(850), (x, z, f, slope) =>
+    f.height > -0.7 && Math.hypot(x, z) > 36
+    && fillRng() < 0.16 + slope * 0.75 + (f.talus ?? 0) * 0.5 + (f.height < 0.8 ? 0.35 : 0));
+  makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.97, flatShading: true }),
+    stonePts.map((p) => {
+      const sc = p.s * (0.32 + p.slope * 0.75 + (p.f.height < 0.4 ? 0.35 : 0));
+      return {
+        x: p.x, y: p.f.height + sc * 0.22, z: p.z, rot: p.rot,
+        sx: sc * 1.25, sy: sc * 0.55, sz: sc,
+        color: new THREE.Color().setHSL(0.09 + fillRng() * 0.03, 0.14 + fillRng() * 0.12, 0.42 + fillRng() * 0.2),
+      };
+    }), { shadow: false });
+
+  // 乾草簇與低灌木：台地邊緣、坡面、路線兩側加密
+  const tuftPts = fillSample(fillCount(1000), (x, z, f, slope) =>
+    f.height > 0.15 && f.height < 24 && slope < 0.72 && Math.hypot(x, z) > 34
+    && fillRng() < 0.22 + f.deposition * 0.45 + f.moisture * 0.5 + (1 - slope) * 0.2);
+  for (const line of Object.values(ROUTES)) {
+    for (let i = 0; i < line.length - 1; i++) {
+      const [ax, az] = line[i], [bx, bz] = line[i + 1];
+      const steps = Math.round(Math.hypot(bx - ax, bz - az) / 2.6);
+      for (let k = 0; k < steps; k++) {
+        const t = k / steps, side = fillRng() < 0.5 ? -1 : 1;
+        const x = ax + (bx - ax) * t + side * (2.1 + fillRng() * 2.6);
+        const z = az + (bz - az) * t + (fillRng() - 0.5) * 2.4;
+        tuftPts.push({ x, z, f: field.fieldsAt(x, z), slope: 0, rot: fillRng() * Math.PI * 2, s: 0.7 + fillRng() * 0.7 });
+      }
+    }
+  }
+  makeIM(new THREE.ConeGeometry(0.4, 0.8, 4),
+    swayMat({ color: 0xffffff, roughness: 1, flatShading: true }, 0.26),
+    tuftPts.map((p) => ({
+      x: p.x, y: Math.max(p.f.height, -0.05) + 0.3 * p.s, z: p.z, rot: p.rot,
+      sx: p.s, sy: p.s * (0.85 + fillRng() * 0.5), sz: p.s,
+      color: new THREE.Color().setHSL(0.16 + fillRng() * 0.1, 0.4, 0.34 + fillRng() * 0.18),
+    })), { shadow: false });
+  const scrubPts = fillSample(fillCount(520), (x, z, f, slope) =>
+    f.height > 0.3 && f.height < 26 && slope < 0.8 && Math.hypot(x, z) > 40
+    && fillRng() < 0.14 + f.moisture * 0.55 + (f.terrace ?? 0) * 0.4 + f.deposition * 0.3);
+  makeIM(new THREE.IcosahedronGeometry(0.68, 0),
+    swayMat({ color: 0xffffff, roughness: 0.97, flatShading: true }, 0.09),
+    scrubPts.map((p) => ({
+      x: p.x, y: p.f.height + 0.36 * p.s, z: p.z, rot: p.rot,
+      sx: 1.2 * p.s, sy: 0.66 * p.s, sz: 1.2 * p.s,
+      color: new THREE.Color().setHSL(0.24 + fillRng() * 0.08, 0.38, 0.25 + fillRng() * 0.13),
+    })), { shadow: false });
+
+  // 海岸小件：浮木（沙灘）與小船（近岸水面），木件同批、船體帆面同批
+  const driftPts = fillSample(fillCount(80), (x, z, f) =>
+    f.height > -0.35 && f.height < 1.0 && Math.hypot(x, z) > 55);
+  const boatPts = fillSample(fillCount(22), (x, z, f) =>
+    f.height < -0.7 && f.height > -4.5 && f.islandR > 0.78 && f.islandR < 1.22 && z > -30);
+  const woodPts = driftPts.map((p) => ({
+    x: p.x, y: Math.max(p.f.height, -0.2) + 0.16, z: p.z, rot: p.rot, rz: Math.PI / 2 - 0.08,
+    sx: 1, sy: 2.2 * p.s, sz: 1,
+  }));
+  for (const p of boatPts) {
+    woodPts.push({ x: p.x, y: 0.55, z: p.z, rot: p.rot, sx: 1, sy: 2.6, sz: 1 });
+  }
+  makeIM(new THREE.CylinderGeometry(0.13, 0.17, 1, 6),
+    new THREE.MeshStandardMaterial({ color: 0x8a7355, roughness: 1 }), woodPts, { shadow: false });
+  const hullPts = [];
+  for (const p of boatPts) {
+    hullPts.push({
+      x: p.x, y: -0.12, z: p.z, rot: p.rot, sx: 1.25, sy: 0.55, sz: 3.4,
+      color: new THREE.Color().setHSL([0.58, 0.02, 0.1][Math.floor(fillRng() * 3)], 0.45, 0.5),
+    });
+    hullPts.push({
+      x: p.x, y: 1.15, z: p.z, rot: p.rot, sx: 0.08, sy: 1.7, sz: 1.25,
+      color: new THREE.Color(0xf2ead6),
+    });
+  }
+  makeIM(unitBox, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), hullPts, { shadow: false });
+  scatterStats.groundFill = {
+    patches: patchPts.length, stones: stonePts.length, tufts: tuftPts.length,
+    scrub: scrubPts.length, driftwood: driftPts.length, boats: boatPts.length,
+  };
 
   // ---- 遠景層：可玩島外圍遠山與遠島剪影環 ----
   // 程序化脊線剪影由同一 seed 衍生，低面數錐體拉長成山脊，霧效融合進天際；
