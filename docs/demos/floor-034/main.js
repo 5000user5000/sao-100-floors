@@ -444,9 +444,10 @@ function frame(now) {
       const sprint = keys.ShiftLeft || keys.ShiftRight;
       player.speed = sprint ? 7.4 : 4.1;
       const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
-      // camYaw=π 時鏡頭在南、面向北：前進 = -Z
-      const mx = -ix * cos + iz * sin;
-      const mz = -ix * sin - iz * cos;
+      // 鏡頭相對：前進方向 = 鏡頭面向 (sin, cos)，右移 = (-cos, sin)；
+      // 輸入 iz<0 為前進（W／搖桿上撥）、ix>0 為右移（D／搖桿右撥）
+      const mx = -iz * sin - ix * cos;
+      const mz = -iz * cos + ix * sin;
       player.pos.x += mx * player.speed * dt;
       player.pos.z += mz * player.speed * dt;
       const targetYaw = Math.atan2(mx, mz);
