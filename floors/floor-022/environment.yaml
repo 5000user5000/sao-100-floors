@@ -1,0 +1,71 @@
+# 第 22 層全感官環境規格（Floor 22 Sensory Environment Spec）
+floor: 22
+zone_id: "floor-022-coral-village-and-lake"
+zone_name: "針葉林與碧湖木屋區"
+human_curator: "@skmcarmen"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 100.9
+  air_density_kg_m3: 1.220
+
+climate:
+  base_temp_c:
+    day: 19.5
+    night: 11.2
+  humidity_percent: 66
+  wind:
+    dominant_direction: "W-SW"
+    speed_m_s_range: [1.5, 4.2]
+    gust_character: "穿過針葉林後帶著松脂清香的柔和微風；靠近湖面時轉為微涼的水氣，靠近外環雲崖時則帶有高空的涼意"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.62
+    - state: "passing_clouds"
+      probability: 0.26
+    - state: "gentle_drizzle"
+      probability: 0.12
+
+lighting:
+  sky_dome_ceiling_height_m: 395
+  sunlight_kelvin_noon: 5550
+  sunset_kelvin: 2750
+  night_ambient_source: "人工天幕星海與 Coral 村木屋窗戶透出的暖黃燈光"
+  steel_castle_visibility: "白天湖面倒映著上層底盤的淡淡陰影；黃昏逆光或靠近邊界護欄時，可清晰看見上方樓層的鋼鐵護欄與外露鉚釘桁架"
+
+sensory_details:
+  olfactory_scents:
+    - source: "Coral 村木屋區"
+      intensity: 0.58
+      note: "松木煙囪的炊煙、新鮮黑麥麵包與湖魚煎烤混合的生活氣息"
+    - source: "針葉林"
+      intensity: 0.72
+      note: "清新松脂、濕潤泥土與踩碎針葉的微甜芬芳"
+    - source: "碧湖岸邊"
+      intensity: 0.48
+      note: "乾淨的湖水與水草的淡淡青味"
+    - source: "迷宮塔入口附近"
+      intensity: 0.55
+      note: "潮濕木苔與淡淡的金屬鏽氣"
+  tactile_surfaces:
+    - material: "湖畔木棧道"
+      friction: 0.70
+      temperature_feel: "白天微暖，入夜後透出木頭的涼意"
+      footstep_feedback: "硬底皮靴踩踏時輕柔有彈性，木板微微回彈、聲響沉穩"
+    - material: "針葉林落葉地"
+      friction: 0.60
+      temperature_feel: "柔軟微涼，清晨帶有露水濕意"
+      footstep_feedback: "鞋底略微下陷，沙沙作響，奔跑時阻力適中"
+    - material: "湖邊淺水區石塊"
+      friction: 0.45
+      temperature_feel: "清涼濕滑"
+      footstep_feedback: "踩下去有輕微水花聲，容易滑步"
+  soundscape_layers:
+    ambient_bed: "湖面微浪聲、遠處鳥鳴、風吹過針葉林的沙沙聲"
+    midground_events:
+      - "木屋區規律輕柔的木工敲擊聲"
+      - "湖邊釣魚玩家的低聲交談"
+      - "林間小徑上偶爾的腳步與落葉聲"
+      - "遠處迷宮塔方向偶爾傳來的低沉風聲"
+    spatial_acoustics: "湖面完全開闊，聲音隨風快速衰減；針葉林內有輕微自然吸音；木屋內部則有溫暖的木質殘響"

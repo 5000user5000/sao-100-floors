@@ -49,3 +49,5 @@ persona:
 
 - **類型**：2 情報商（情報傳遞）（CORE_MECHANICS_SPEC §4）
 - **數據對接**：persona YAML 由引擎直接載入；world_flags 讀寫見牽連任務。
+
+- **同名註明**：與第 30 層雨棚賽門、第 99 層老門房賽門（Simon）為不同人；引擎以 character_id 為準。

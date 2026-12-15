@@ -60,3 +60,30 @@ persona:
     - "不描寫第 50 層阿爾格特內部（留給該層層主）"
     - "不販售原作專屬裝備"
 ```
+
+## 5. 深化：五類歸屬、作息與知識邊界【本計畫原創規格】
+
+**深化註記【本計畫原創】**：雲帆商隊長線二節點，旗標供 50 層讀取。
+
+- **五類歸屬【設計參考】**：商人（商隊）。營業窗／作息時刻正典查無，下列時刻為【本計畫原創】。
+
+```yaml
+deepening:
+  npc_category: "商人（商隊）"
+  daily_routine:
+    evaluation: package_stack
+    variants: {priority: [world_flag_event, festival, rain, quest_stage, weekday, default]}
+    packages:
+      - {id: quest_override, priority: 100, activity: quest_dialogue, schedule: {start: "00:00", duration_min: 1440}, conditions: ["quest_stage(quest-f048-craft-corridor-caravan) in [available, in_progress]"], must_complete: true}
+      - {id: sleep, priority: 80, activity: sleep, schedule: {start: "23:00", duration_min: 420}, interruptible_by: [combat, world_flag_event]}
+      - {id: open_service, priority: 60, activity: work, schedule: {start: "07:00", duration_min: 600}, service_window: {open: "07:00", close: "21:00"}}
+      - {id: lunch, priority: 50, activity: eat, schedule: {start: "12:30", duration_min: 45}, flexibility: 0.6}
+      - {id: evening_social, priority: 40, activity: sandbox, schedule: {start: "18:30", duration_min: 150}, gossip_window: true}
+      - {id: fallback_home, priority: 0, activity: sandbox, schedule: {start: "00:00", duration_min: 1440}, conditions: []}
+  knowledge_boundary:
+    knows_well: ["F048↔F050 路線行情/貨源排程/護衛損耗"]
+    heard_of: ["阿爾格特接貨端行情（延遲1日、confidence cap 0.7）"]
+    unaware: ["50層內部描寫/長線一真相/原作專屬裝備", "real_world", "game_mechanics", "future_events"]
+    rumor_propagation: {confidence_decay_per_hop: 0.9, cross_floor_delay_days: {same_floor: 0, adjacent: 1, distant_3plus: 3}, confidence_cap_adjacent: 0.7, confidence_cap_distant: 0.4, stop_below_confidence: 0.2}
+    unknown_response: {style: in_character_confusion, never: [admit_ai_or_system_prompt, invent_facts_outside_scope, reveal_quest_solution_beyond_role]}
+```

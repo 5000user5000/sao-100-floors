@@ -1,0 +1,111 @@
+# 第 35 層「密歇與迷路森林」引擎可載入深化規格（Tier 2 相容擴寫）
+# 出處分層：密歇/迷路森林/風見雞亭/醉狂猿人/尼可拉斯/泰坦之手為原作正典；
+# IF 35F（Stig 等）為非正典且不採用；本檔座標、數值、幀數據均為【本計畫原創】校準值，
+# 供 Unreal/Godot/XR/Three.js 載入，不得宣稱為原作設定。靈魂之花在第 47 層。
+floor: 35
+spec_id: "design-spec-floor-035"
+version: "1.3-audit-bundle"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依聖經與 progression-curve 做 Tier 2 相容深化與數值校準，經層主審校"
+canon_status: "canon_anchor_with_original_completion"
+frame_rate_basis: 60
+units: {length: "m", time: "s", frame: "1/60s", currency: "Col"}
+source_tiers:
+  canon: "密歇、迷路森林一分鐘換位、風見雞亭、醉狂猿人、尼可拉斯聖誕事件、還魂聖晶石十秒、泰坦之手、靈魂之花在47層"
+  integral_factor_non_canon: "Path of Sunlight/Moonlight、Scholar's Cloister、Stig the Sticky Thing——不採用"
+  original: "守層Boss巴魯加、迷宮塔、4支線、4 NPC、本檔全部數值座標"
+progression:
+  strata_act: 4
+  act_class: "Core Epic"
+  diameter_km: 6.6
+  steel_visibility_percent: 30
+  recommended_level: [48, 52]
+  level_bands:
+    field: [44, 52]
+    labyrinth: [48, 54]
+    boss_raid_safe: [50, 56]
+    event_boss_nicholas: [65, 72]
+  raid_size: 36
+  formulas:
+    exp_to_next: "round(120 * Lv^1.85)"
+    hp_max: "round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)"
+    attributes: ["STR", "AGI"]
+    points_per_level: 3
+  level_table:
+    - {level: 44, hp_max: 8033, exp_to_next: 131695}
+    - {level: 48, hp_max: 8848, exp_to_next: 154695}
+    - {level: 50, hp_max: 9260, exp_to_next: 166831}
+    - {level: 51, hp_max: 9467, exp_to_next: 173056}
+    - {level: 52, hp_max: 9675, exp_to_next: 179386}
+  exp_decay: {below_player_by_8: 0.10, below_player_by_12: 0.0, last_attack_bonus_exp_mult: 1.15}
+  metal_tier: "精鍊秘銀 / 龍骨鋼"
+  key_materials: ["高地秘銀", "地龍鱗片", "古森琥珀樹脂"]
+  inn_night_col: [600, 1100]
+  inn_median_col: 850
+  expected_daily_income_col: 42500
+map:
+  coordinate_system: {origin: "密歇轉移門廣場中心", x: "東正", z: "南正", y_up: true, scale: "1 unit = 1 m"}
+  radius_m: 3300
+  safe_spawn: {id: mishe_teleport_gate, pos: [0, 0, 0], zone_tag: safe_zone}
+  zones:
+    - {id: mishe, name_zh: "密歇", pos: [0, 0, 0], zone_tag: safe_zone, radius_m: 420}
+    - {id: weathercock_pavilion, name_zh: "風見雞亭", pos: [60, 0, -40], zone_tag: safe_zone, radius_m: 30}
+    - {id: map_shop_board, name_zh: "地圖店與告示板", pos: [85, 0, -40], zone_tag: safe_zone, radius_m: 18}
+    - {id: wandering_forest, name_zh: "迷路森林", pos: [0, 0, -1600], zone_tag: field, radius_m: 1400, warp_interval_s: 60, crystal_escape: "forest_section_only"}
+    - {id: giant_fir, name_zh: "巨型樅樹", pos: [-300, 0, -1900], zone_tag: field, radius_m: 60, event_boss_spawn: "nicholas_the_renegade_christmas_only"}
+    - {id: labyrinth_tower, name_zh: "迷宮塔", pos: [1500, 0, -1200], zone_tag: labyrinth, radius_m: 220, room_link_warp_interval_s: 60}
+    - {id: boss_room, name_zh: "巴魯加樹冠競技場", pos: [1500, 40, -1200], zone_tag: labyrinth, diameter_m: 48, ceiling_m: 20, anti_crystal_zone: false}
+  art_scale: {corridor_min_width_m: 3.6, door_m: [2.3, 1.3], boss_room_min_diameter_m: 40, boss_room_min_ceiling_m: 18, male_height_m: 1.72, female_height_m: 1.62}
+  fog_of_war: "初抵僅亮密歇；森林區塊親踏或購買測繪圖解鎖，換位不重置已解鎖"
+boss:
+  boss_id: "boss-floor-035-baruga"
+  name_zh: "迷森古猿王・巴魯加"
+  source_tier: "original"
+  level: 52
+  hp_bars: 5
+  frame_data_file: "frame-data.json"
+  damage_pct_hp_basis: "同層合格裝備最大HP，減傷前"
+  enrage: {type: soft, per_hp_bar: "+10-15% dmg/atk_speed"}
+  last_attack_bonus: {item_zh: "巴魯加的古森琥珀壺", type: equipment, source_tier: original}
+event_boss:
+  boss_id: "nicholas-the-renegade"
+  source_tier: "canon"
+  level_band: [65, 72]
+  note: "聖誕活動Boss，非守層Boss；正典等級/HP查無"
+quests:
+  - {quest_id: quest-only-one-map, flags_set: [flag_f035_map_sharing_learned]}
+  - {quest_id: quest-weathercock-cheesecake, flags_set: [flag_f035_cheesecake_supply_secured]}
+  - {quest_id: quest-green-cursor, flags_set: [flag_f035_green_cursor_warned]}
+  - {quest_id: quest-ten-seconds, flags_set: [flag_f035_ten_seconds_understood]}
+world_flags:
+  - flag_f035_boss_cleared
+  - flag_f035_map_sharing_learned
+  - flag_f035_cheesecake_supply_secured
+  - flag_f035_green_cursor_warned
+  - flag_f035_ten_seconds_understood
+  - flag_f035_forest_map_registered
+  - flag_f035_giant_fir_visited
+  - flag_f035_labyrinth_entered
+  - flag_f035_caravan_node_active
+  - flag_f035_tamer_corner_joined
+npcs:
+  - {character_id: char-f035-marta-kazami, npc_type: 3, same_name_note: "與55層瑪爾塔不同人"}
+  - {character_id: char-f035-jeff-mapkeeper, npc_type: [1, 2]}
+  - {character_id: char-f035-rin-tamer, npc_type: [3, 5], weapon: "dagger + throwing blades + traps", same_name_note: "與29層凜不同人"}
+  - {character_id: char-f035-simon-silverflag, npc_type: 2, same_name_note: "與30/99層賽門不同人"}
+tech:
+  renderer: "Three.js WebGPURenderer + TSL (WebGL2 fallback)"
+  physics: "Rapier3D WASM"
+  asset_pipeline: "Tripo3D/Meshy -> retopology -> Mixamo -> gltf-transform (Meshopt/Draco+KTX2) -> .glb"
+  streaming: "single-shell on-demand floor streaming"
+# RFC-0002 選填資料契約欄位（Draft 討論中，向下相容、選填）【原創】
+flag_rules:
+  - {flag: flag_f035_boss_cleared, set_when: "baruga_hp_bars_zero", scope: world, persistent: true}
+  - {flag: flag_f035_map_sharing_learned, set_when: "quest-only-one-map completed", scope: player, persistent: true}
+  - {flag: flag_f035_green_cursor_warned, set_when: "quest-green-cursor branch A/B", scope: player, persistent: true}
+npc_contract_optional:
+  - {character_id: char-f035-marta-kazami, aliases: ["瑪塔", "Marta"], appears_when: "always (weathercock_pavilion)"}
+  - {character_id: char-f035-jeff-mapkeeper, aliases: ["老傑夫", "Jeff"], appears_when: "always (map_shop_board)"}
+  - {character_id: char-f035-rin-tamer, aliases: ["凜", "Rin"], appears_when: "flag_f035_tamer_corner_joined or daytime"}
+  - {character_id: char-f035-simon-silverflag, aliases: ["賽門", "Simon"], appears_when: "after flag_f035_green_cursor_warned or rumor stage"}

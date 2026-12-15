@@ -1,0 +1,86 @@
+# 第 83 層全感官環境規格（Floor 83 Sensory Environment Spec）
+# 對應第 VIII 幕：雲海穿破與鋼鐵覺醒（鋼鐵可見度 80%、直徑 1.90 km）
+floor: 83
+zone_id: "floor-083-thousandlock-keep"
+zone_name: "千鎖堡（五坊街區、符契市集、外殼檢修夾層與傳聲橋）"
+strata_act: 8
+steel_visibility_percent: 80
+human_curator: "@sanxian-4348"
+ai_assisted: true
+ai_role: "參照第 80 層高空低壓基準與十幕總綱推算氣壓、溫度與五感參數，經層主逐項審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 70.6   # 比第 80 層（72.4）再低一些；系統設定的可玩高空值，體感耳壓明顯但不致缺氧
+  air_density_kg_m3: 0.92
+
+climate:
+  base_temp_c:
+    day: -6.5
+    night: -15.0
+  humidity_percent: 24
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [3.0, 22.0]
+    gust_character: "城內有外殼鋼牆擋著，風只有 3–6 m/s，但會從地面格柵往上灌，把斗篷下擺掀起來。傳聲橋與檢修夾層完全外露，常風 16–22 m/s；陣風來之前，橋欄上的傳聲管會先發出一聲低沉的嗚鳴。"
+  weather_cycle:
+    - state: "stratosphere_clear"
+      probability: 0.45
+    - state: "cloud_deck_surge"
+      probability: 0.20
+    - state: "dead_calm"          # 無風：主軸停轉、換鎖卡住（支線〈無風的第六時〉觸發條件）
+      probability: 0.15
+    - state: "shear_gale_front"
+      probability: 0.15
+    - state: "diamond_dust_frost"
+      probability: 0.05
+
+rekey_cycle:
+  interval_hours: 6
+  clutch_engage_sound: "全城同時一聲短促的「喀」，接著地面格柵震動約 1 秒"
+  gear_silence_seconds: 4        # 離合鬆開時鏽齒坡齒輪停轉的時間（猞猁失去掩護）
+  visual_cue_for_deaf_players: "換鎖前 10 秒，每扇公用門上方的紅漆指針會跳到最頂端"
+  stalls_when_weather: "dead_calm"
+
+lighting:
+  sky_dome_ceiling_height_m: 245
+  sunlight_kelvin_noon: 6900
+  sunset_kelvin: 3100
+  night_ambient_source: "窄巷裡的黃銅防風提燈，光打在刻輪的白鉛漆刻度上，整條街的門像一排排微微發亮的錶盤"
+  steel_castle_visibility: "80% 外露。千鎖堡的城牆就是外殼鋼板的內面，牆上一列列一公尺寬的鉚釘清楚可見；抬頭 245 m 是第 84 層底盤的鉚接鋼板，換鎖鐘就吊在其中一根橫樑下。檢修夾層的格柵底下，是一整片白色雲海。"
+
+sensory_details:
+  olfactory_scents:
+    - source: "各坊門鎖"
+      intensity: 0.5
+      note: "羊毛脂混著亞麻籽油的鎖油味，微甜、有點像濕羊毛，摸過門把的手套會沾上一整天"
+    - source: "鑰骸谷"
+      intensity: 0.6
+      note: "成堆銅綠的酸金屬味，舌根會先嚐到，像含著一枚舊銅幣"
+    - source: "符契市集"
+      intensity: 0.7
+      note: "炭爐烤栗子的焦甜，和刻契師刨下來的黃楊木屑的清香"
+    - source: "檢修夾層"
+      intensity: 0.3
+      note: "乾冷、幾乎沒有味道的空氣，帶一點臭氧和主軸潤滑脂的氣味"
+  tactile_surfaces:
+    - material: "黃銅包邊鋼格柵（街道與夾層）"
+      friction: 0.58
+      temperature_feel: "隔著靴底也冷；徒手握住欄杆三秒就開始刺痛"
+      footstep_feedback: "每一步都有清脆的金屬回響，鞋跟偶爾卡進格柵縫，有一點頓"
+    - material: "黃銅轉子刻輪"
+      friction: 0.45
+      temperature_feel: "清晨最冷時刻輪會因收縮變緊，要先用掌心捂熱才轉得動"
+      footstep_feedback: "（手感）每轉一格有明確的棘輪段落感，符紋凸起約 1.5 mm，閉著眼也能摸讀"
+    - material: "符契硬木條"
+      friction: 0.70
+      temperature_feel: "比周圍所有東西都溫，是全城唯一摸起來不冰的東西"
+      footstep_feedback: "（手感）兩半對合時缺口卡進去的那一下很紮實，對不上會明顯錯位"
+  soundscape_layers:
+    ambient_bed: "全城數千組轉子在風中微微顫動的細碎棘輪聲，遠聽像下著小雨"
+    midground_events:
+      - "換鎖鐘：低沉的單音，餘音拖得很長，頭頂鋼板跟著共振"
+      - "主軸離合的「喀」，緊接著所有門同時輕響一聲"
+      - "傳聲橋上管口傳出模糊、悶在銅管裡的人聲"
+      - "錯三次時落下鐵柵的撞擊聲與該坊的手搖警鈴"
+    spatial_acoustics: "鋼牆窄巷有短而帶金屬振鈴的回音；符契市集是五坊交界的開闊廣場，聲音散得很快；檢修夾層幾乎沒有回音，只有風聲和腳下雲海的空曠感"

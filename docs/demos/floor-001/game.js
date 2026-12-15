@@ -1,3 +1,7 @@
+import { createBudget } from './frame-budget.js?v=1';
+import { mountBar, lessons, readSlot } from './palette.js?v=2';
+import { skillLight } from './skill-light.js?v=2';
+import { chime } from './controls.js?v=3';
 /**
  * SAO 100 Floors — Floor 001 Playable 3D Vertical Slice Engine (Cathedral PBR Edition)
  * Encounter: Illfang the Kobold Lord (Moonlit Gothic Labyrinth Boss Rotunda)
@@ -18,8 +22,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SaoAudioEngine } from './audio-engine.js';
-import { loadSmartGlb } from './glb-rig-loader.js?v=14';
+import { SaoAudioEngine } from './audio-engine.js?v=5';
+import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 
 const WEAPONS = {
   sword: {
@@ -738,6 +742,10 @@ export class Floor001SliceGame {
     this._projVec = new THREE.Vector3();
 
     this._initRenderer();
+    this.lightTrace=skillLight(this.scene);
+    mountBar(id=>{
+      if (this.state==='playing') this._queueAction('skill',id);
+    });
     this._buildArena();
     this._initEntities();
     this._initVfxPools();
@@ -745,12 +753,12 @@ export class Floor001SliceGame {
     this._tryLoadCustomGlbs();
 
     this.clock = new THREE.Clock();
-    this._loop();
+    this._loop = this._loop.bind(this);
+    this._loop(performance.now());
   }
 
   _initRenderer() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -765,6 +773,10 @@ export class Floor001SliceGame {
     this.camera = new THREE.PerspectiveCamera(46, 1, 0.1, 120);
     this.camera.position.set(0, 5.8, 16.0);
     this.camLook = new THREE.Vector3(0, 2.0, -4);
+    this.desiredPos = new THREE.Vector3();
+    this.desiredLook = new THREE.Vector3();
+    this.camForward = new THREE.Vector3();
+    this.camRight = new THREE.Vector3();
 
     // Post-Processing Composer with Selective HDR UnrealBloom
     const initW = this.canvas.clientWidth || window.innerWidth;
@@ -779,15 +791,12 @@ export class Floor001SliceGame {
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(new OutputPass());
 
-    const onResize = () => {
-      const w = this.canvas.clientWidth || window.innerWidth;
-      const h = this.canvas.clientHeight || window.innerHeight;
-      this.renderer.setSize(w, h, false);
-      this.camera.aspect = w / h;
+    this.budget = createBudget(this.renderer, (w,h,ratio) => {
+      this.camera.aspect = w/h;
       this.camera.updateProjectionMatrix();
-      this.composer.setSize(w, h);
-    };
-    window.addEventListener('resize', onResize);
+      this.composer.setPixelRatio(ratio);
+      this.composer.setSize(w,h);
+    });
   }
 
   _buildArena() {
@@ -800,7 +809,7 @@ export class Floor001SliceGame {
     const moonKey = new THREE.DirectionalLight(0xd4e6ff, 1.65);
     moonKey.position.set(5, 24, 6);
     moonKey.castShadow = true;
-    moonKey.shadow.mapSize.set(2048, 2048);
+    moonKey.shadow.mapSize.setScalar(matchMedia("(pointer:coarse)").matches ? 1024 : 2048);
     moonKey.shadow.bias = -0.0004;
     moonKey.shadow.camera.near = 2;
     moonKey.shadow.camera.far = 60;
@@ -1405,14 +1414,18 @@ export class Floor001SliceGame {
   startFight() {
     this.audio.init();
     this.audio.setPhase(1);
-    this.audio.startBgm();
+    this.audio.startBgm({ track: 'boss', fadeInMs: 1200, restart: true });
 
     this.state = 'playing';
+    this.inputBuffer=null;
+    this.lightTrace.clear();
     this.elapsedFight = 0;
     this.parryCount = 0;
     this.switchCount = 0;
     this.hitstopTimer = 0;
     this.shakeAmp = 0;
+    this._lastStepHalf = 0;
+    this._lastBossStepHalf = 0;
     this.portalGroup.visible = false;
 
     Object.assign(this.player, {
@@ -1438,43 +1451,55 @@ export class Floor001SliceGame {
 
   _bindInputs() {
     window.addEventListener('keydown', (e) => {
-      const code = e.code;
-      this.keys[code] = true;
-      if (this.state !== 'playing') return;
-      if (code === 'Space') { e.preventDefault(); this._queueAction('dodge'); }
-      if (code === 'KeyE') { this._queueAction('skill'); }
-      if (code === 'KeyQ') { this._triggerSwitch(); }
-      if (code === 'KeyF') { this._triggerHeal(); }
-      if (code === 'Tab') { e.preventDefault(); this.lockOn = !this.lockOn; this.hud.setLockOn(this.lockOn); }
+      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat || this.state !== 'playing') return;
+      if (e.target.closest?.('button,a') && ['Space','Enter'].includes(e.code)) return;
+      if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+      this.keys[e.code] = true;
+      this.press(e.code);
     });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.state !== 'playing') return;
+      if (e.pointerType === 'touch') return;
       if (e.button === 0) this._queueAction('attack');
       if (e.button === 2) this._queueAction('parry');
     });
   }
 
-  _queueAction(action) {
-    this.inputBuffer = { action, expires: performance.now() + 140 };
+  press(code) {
+    if (this.state !== 'playing') return;
+    const id=readSlot(code);
+    if (id!==null) return this._queueAction('skill',id);
+    const action = {Space:'dodge', KeyE:'skill', guard:'parry', strike:'attack'}[code];
+    if (action) this._queueAction(action);
+    if (code === 'KeyQ') this._triggerSwitch();
+    if (code === 'KeyF') this._triggerHeal();
+    if (code === 'Tab') {
+      this.lockOn = !this.lockOn;
+      this.hud.setLockOn(this.lockOn);
+    }
+  }
+
+  _queueAction(action, lesson=null) {
+    this.inputBuffer = { action, lesson, expires: this.elapsedFight + .14 };
   }
 
   _consumeBuffer() {
     if (!this.inputBuffer) return;
-    if (performance.now() > this.inputBuffer.expires) {
+    if (this.elapsedFight > this.inputBuffer.expires) {
       this.inputBuffer = null;
       return;
     }
-    const act = this.inputBuffer.action;
+    const {action:act,lesson} = this.inputBuffer;
     if (this.player.action === 'idle') {
       this.inputBuffer = null;
-      this._startPlayerAction(act);
+      this._startPlayerAction(act,lesson);
     }
   }
 
-  _startPlayerAction(act) {
+  _startPlayerAction(act,lesson) {
     const spec = WEAPONS[this.weaponKey];
     if (act === 'attack') {
       this.player.action = 'attack';
@@ -1482,24 +1507,35 @@ export class Floor001SliceGame {
       this.player.comboStep = (this.player.comboStep + 1) % 3;
       this.player.hitApplied = false;
       this._faceBoss(this.player);
-      this.audio.playSlash(false);
+      this.audio.playSlash(false, this.player.comboStep);
     } else if (act === 'skill') {
       this.player.action = 'skill';
       this.player.timer = 0.46;
       this.player.hitApplied = false;
       this._faceBoss(this.player);
       this.audio.playSkillCharge();
-      this.audio.playSlash(true);
-      this.hud.showCallout(spec.skillName, spec.trailCss);
+      this.audio.playSlash(true, lesson ?? this.player.comboStep);
+      if (lesson!==null) {
+        this.trailPoints.length=0;
+        const [en,zh,,,,color]=lessons[lesson];
+        this.lightTrace.start(lesson,this.player,this.still);
+        this.hud.showCallout(`${en.toUpperCase()} · ${zh}`, color);
+        chime(this.audio,'note'+lesson);
+      } else {
+        this.lightTrace.clear();
+        this.hud.showCallout(spec.skillName, spec.trailCss);
+      }
     } else if (act === 'parry') {
       this.player.action = 'parry';
       this.player.timer = 0.38;
       this.player.parryWindow = 0.28;
       this._faceBoss(this.player);
+      this.audio.playParryRaise?.();
     } else if (act === 'dodge') {
       this.player.action = 'dodge';
       this.player.timer = 0.38;
       this.player.invuln = 0.34;
+      this.audio.playDodge?.();
       this._spawnSparks(this.player.x, 0.25, this.player.z, 0xd8bd86, 16, 3.6);
     }
   }
@@ -1632,7 +1668,7 @@ export class Floor001SliceGame {
       this.state = 'victory';
       this.bossRig.root.visible = false;
       this.telegraphRing.material.opacity = 0;
-      this.audio.stopBgm();
+      this.audio.stopBgm({ fadeMs: 1200 });
       this.audio.playPolygonShatter();
       setTimeout(() => this.audio.playVictoryChord(), 380);
       this._spawnPolygonShatter(this.boss.x, this.boss.z);
@@ -1680,7 +1716,7 @@ export class Floor001SliceGame {
 
     if (this.player.hp <= 0) {
       this.state = 'defeat';
-      this.audio.stopBgm();
+      this.audio.stopBgm({ fadeMs: 1200 });
       this.audio.playPolygonShatter();
       this._spawnPolygonShatter(this.player.x, this.player.z);
       this.hud.onDefeat(this.ironman);
@@ -1715,18 +1751,18 @@ export class Floor001SliceGame {
 
     this._consumeBuffer();
 
-    let mx = 0, mz = 0;
+    let mx = this.stickX || 0, mz = -this.stickZ || 0;
     if (this.keys.KeyW || this.keys.ArrowUp) mz -= 1;
     if (this.keys.KeyS || this.keys.ArrowDown) mz += 1;
     if (this.keys.KeyA || this.keys.ArrowLeft) mx -= 1;
     if (this.keys.KeyD || this.keys.ArrowRight) mx += 1;
     const mag = Math.hypot(mx, mz);
 
-    const camFwd = new THREE.Vector3();
+    const camFwd = this.camForward;
     this.camera.getWorldDirection(camFwd);
     camFwd.y = 0;
     camFwd.normalize();
-    const camRight = new THREE.Vector3(-camFwd.z, 0, camFwd.x);
+    const camRight = this.camRight.set(-camFwd.z, 0, camFwd.x);
 
     if (p.action === 'idle') {
       if (mag > 0.01) {
@@ -1798,6 +1834,10 @@ export class Floor001SliceGame {
     }
 
     this._constrainToArena(p, 0.55);
+    const cycle = .46 + spec.recovery;
+    const progress = p.action==='skill' ? (.46-p.timer)/cycle :
+      p.action==='recovery' ? 1-p.timer/cycle : 0;
+    this.lightTrace.busy(p.action!=='idle', progress);
     this.playerRig.root.position.set(p.x, 0, p.z);
     this.playerRig.root.rotation.y = p.yaw;
     this.playerRig.cape.rotation.x = 0.18 + (mag > 0 ? 0.35 : 0.05) + Math.sin(this.elapsedFight * 5.2) * 0.06;
@@ -1805,6 +1845,11 @@ export class Floor001SliceGame {
     // Drive Kirito's GPU 9-bone skeletal stride & full-arm sword slash animation!
     if (mag > 0.01 && p.action === 'idle') {
       p.walkPhase = (p.walkPhase || 0) + dt * 11.5;
+      const stepHalf = Math.floor(p.walkPhase / Math.PI);
+      if (stepHalf !== this._lastStepHalf) {
+        this._lastStepHalf = stepHalf;
+        this.audio.playFootstep?.(stepHalf % 2 === 0 ? -0.09 : 0.09);
+      }
     }
     const targetSpd = (mag > 0.01 && p.action === 'idle') ? 0.85 : (p.action === 'dodge' ? 1.0 : 0.0);
     this._pAnimSpeed = (this._pAnimSpeed || 0) + (targetSpd - (this._pAnimSpeed || 0)) * Math.min(1, dt * 12);
@@ -1823,7 +1868,7 @@ export class Floor001SliceGame {
       });
     }
 
-    if (p.action === 'attack' || p.action === 'skill') {
+    if (p.action === 'attack' || (p.action === 'skill' && !this.lightTrace.active)) {
       const tip = new THREE.Vector3();
       const base = new THREE.Vector3();
       this.playerRig.bladeTip.getWorldPosition(tip);
@@ -1948,6 +1993,11 @@ export class Floor001SliceGame {
         if (Math.abs(stepWave) < 0.09 && this.shakeAmp < 0.04) {
           this.shakeAmp = 0.05;
         }
+        const bossStepHalf = Math.floor((this.elapsedFight * 5.2) / Math.PI);
+        if (bossStepHalf !== this._lastBossStepHalf) {
+          this._lastBossStepHalf = bossStepHalf;
+          this.audio.playBossStep?.(b.x - this.player.x);
+        }
       }
       this.bossRig.rightArm.rotation.set(Math.sin(this.elapsedFight * 4) * 0.15, 0, 0);
       if (dist < (b.phase === 2 ? 7.2 : 5.8) || b.timer <= 0) {
@@ -1980,6 +2030,7 @@ export class Floor001SliceGame {
         b.hitApplied = true;
         if (b.attackType === 'slam') {
           this._spawnShockwave(b.x, b.z, 0xe13d52, 10.5);
+          this.audio.playBossSlam?.(b.x - this.player.x);
           this.shakeAmp = 0.35;
         }
         const pDist = Math.hypot(this.player.x - b.x, this.player.z - b.z);
@@ -2116,14 +2167,14 @@ export class Floor001SliceGame {
 
   _updateCamera(dt, t) {
     if (this.state === 'menu') {
-      const a = t * 0.14;
+      const a = this.still ? 0 : t * 0.14;
       // Low-angle cinematic orbit looking UP at the towering 4.55m Kobold Lord!
       this.camera.position.set(Math.sin(a) * 11.8, 2.35, Math.cos(a) * 11.8);
       this.camera.lookAt(0, 2.95, -6.2);
       return;
     }
 
-    let desiredPos, desiredLook;
+    const {desiredPos, desiredLook} = this;
     if (this.lockOn && this.boss.state !== 'dead') {
       const dx = this.boss.x - this.player.x;
       const dz = this.boss.z - this.player.z;
@@ -2131,21 +2182,21 @@ export class Floor001SliceGame {
       const nx = dx / dist, nz = dz / dist;
       // Souls-like heroic low-angle over-shoulder camera: looks UP past Kirito at towering 4.55m Illfang!
       const camBack = 5.3 + Math.min(2.4, dist * 0.11);
-      desiredPos = new THREE.Vector3(this.player.x - nx * camBack + nz * 1.15, 2.15, this.player.z - nz * camBack - nx * 1.15);
-      desiredLook = new THREE.Vector3(
+      desiredPos.set(this.player.x - nx * camBack + nz * 1.15, 2.15, this.player.z - nz * camBack - nx * 1.15);
+      desiredLook.set(
         this.player.x * 0.26 + this.boss.x * 0.74,
         2.68,
         this.player.z * 0.26 + this.boss.z * 0.74
       );
     } else {
-      desiredPos = new THREE.Vector3(this.player.x, 3.1, this.player.z + 7.2);
-      desiredLook = new THREE.Vector3(this.player.x, 2.2, this.player.z - 5);
+      desiredPos.set(this.player.x, 3.1, this.player.z + 7.2);
+      desiredLook.set(this.player.x, 2.2, this.player.z - 5);
     }
 
-    this.camera.position.lerp(desiredPos, Math.min(1, dt * 6.5));
-    this.camLook.lerp(desiredLook, Math.min(1, dt * 8.0));
+    this.camera.position.lerp(desiredPos, -Math.expm1(-dt * 6.5));
+    this.camLook.lerp(desiredLook, -Math.expm1(-dt * 8.0));
 
-    if (this.shakeAmp > 0.005) {
+    if (this.shakeAmp > 0.005 && !this.still) {
       this.camera.position.x += (Math.random() - 0.5) * this.shakeAmp;
       this.camera.position.y += (Math.random() - 0.5) * this.shakeAmp;
       this.shakeAmp *= Math.pow(0.05, dt);
@@ -2153,8 +2204,11 @@ export class Floor001SliceGame {
     this.camera.lookAt(this.camLook);
   }
 
-  _loop() {
-    requestAnimationFrame(() => this._loop());
+  _loop(now) {
+    requestAnimationFrame(this._loop);
+    if (document.hidden) return;
+    if (this.state === 'playing') this.budget.sample(now);
+    else this.budget.reset();
     const rawDt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.getElapsedTime();
 
@@ -2171,6 +2225,7 @@ export class Floor001SliceGame {
       this._updateBoss(rawDt);
     }
 
+    this.lightTrace.update(rawDt,this.player);
     this._updateVfx(rawDt, t);
     this._updateCamera(rawDt, t);
 

@@ -111,6 +111,6 @@ ai_assisted: true
 
 - **HP 校準**：標準血條 12,000,000 HP；Radiance／Blazing／Death／Chaos 各 2 條（24,000,000）、Rulers of Deities 3 條（36,000,000），總耐久 11 條對齊 Act X 10–12 基準。目標總時長 55–75 分鐘，無休息、結晶無效、封閉。
 - **階段**：每隻依模板三階段 100–60%／60–25%／25–0% 切換行為（第三戰假死重組、最終戰雙刀解放為 25% 情報差點）。
-- **幀數據**：16 招全表含 startup/active/recovery（60fps）、telegraph 秒數、hitbox 形狀、傷害（以 Lv130 HP 百分比）、應對。秒殺級招式（巨顎咬合 0.9s、蓄力斬 1.2s、俯衝 1.1s、落地碾壓 1.2s、逆袈裟 1.4s、衝鋒 0.9s）前搖一律 ≥0.8s；快速連段單段傷害 ≤16% HP 且有 Switch 窗口。
+- **幀數據**：16 招全表含 startup/active/recovery（60fps）、telegraph 秒數、hitbox 形狀、傷害（以 Lv130 HP 百分比）、應對。秒殺級/tankbuster 招式（巨顎咬合、蓄力斬、俯衝、落地碾壓、逆袈裟、衝鋒）前搖一律 **≥1.5s**（第三輪標竿，高於聖經下限 0.8s）；傷害分坦/非坦 HP% 表（tankbuster 未減傷坦 70–95%、非坦 ≥100%，減傷後坦 35–60%），soft enrage 每掉一條血 +10% 攻速/傷害【本計畫原創，正典查無 enrage】；快速連段單段傷害 ≤16% HP 且有 Switch 窗口。
 - **風壓機關**：週期 38–52 秒、推力 6.5 m/s、鐘聲預警 3 秒（修鐘後 5 秒）；最終戰最後一條血風壓停止。
 - **仇恨/Switch**：坦組 Switch 輪替承接，Party Switch 約 3 秒；AI 夥伴於玩家硬直或 HP<50% 自動 Switch（見 design-spec behavior_trees）。

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 027 層：龍眠溪谷與羅恩堡 — 呼吸週期 Demo</title>
+<style>
+html,body{margin:0;height:100%;background:#0d161c;color:#e6eef2;font-family:"Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+.panel{position:absolute;background:rgba(10,18,24,.88);border:1px solid rgba(140,180,190,.3);border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.65;max-width:360px}
+#ui{top:12px;left:12px}#hud{top:12px;right:12px;min-width:270px;font-family:ui-monospace,monospace}
+b{color:#ffd27a}button{margin:2px 3px 2px 0;padding:4px 9px;border-radius:4px;border:1px solid #4d627a;background:#1c2c38;color:#e6eef2;cursor:pointer}
+button.active{background:#b45a1b;border-color:#ffae52;color:#fff}
+.bar{height:11px;background:#22333f;border-radius:5px;overflow:hidden;margin:3px 0 7px;position:relative}
+.fill{height:100%;width:0;transition:width.15s}
+#vfill{background:linear-gradient(90deg,#4cc3ff,#ffb347,#ff4747)}
+#hfill{background:linear-gradient(90deg,#ffd27a,#ff7a3c,#ff2e2e)}
+.tick{position:absolute;top:0;bottom:0;width:2px;background:#fff9}
+#warn{font-weight:bold;min-height:1.4em}
+#info{bottom:10px;left:12px;font-size:12px;max-width:min(640px,92vw);max-height:38vh;overflow:auto}
+@media(max-width:760px){#hud{display:none}.panel{max-width:80vw}#info{max-width:92vw;font-size:11px;line-height:1.5;max-height:34vh}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="panel" id="ui">
+<b>第 027 層・龍眠溪谷與羅恩堡</b><br>沉睡與守望 — 呼吸週期試玩（正式 240 秒／輪）<br>
+速度：<button data-sp="1" class="sp">1× 正式（240s/輪）</button><button data-sp="10" class="sp active">10× 展示（24s/輪）</button><button data-sp="60" class="sp">60×（4s/輪）</button><br>
+製造震動：<button data-act="run">奔跑</button><button data-act="fight">戰鬥</button><button data-act="metal">金屬撞擊</button><button data-act="mine">採掘</button><br>
+位置：<button id="shore">岸邊（安全）</button><button id="shallow">溫霧淺灘（熱源）</button><br>
+<button id="bell">🔔 啟用守望鈴聲</button>
+<div id="warn"></div>
+</div>
+<div class="panel" id="hud">
+相位 <b id="phase">—</b> <span id="clock"></span><br>
+溪水 <span id="temp"></span>・震動倍率 <span id="mult"></span><br>
+震動計量（全隊共享）<span id="vnum"></span>
+<div class="bar"><div class="fill" id="vfill"></div><div class="tick" style="left:40%"></div><div class="tick" style="left:70%"></div></div>
+熱計量（個人）<span id="hnum"></span>
+<div class="bar"><div class="fill" id="hfill"></div><div class="tick" style="left:60%"></div></div>
+<span id="state"></span>
+</div>
+<div class="panel" id="info">
+<b>照表數字</b>（floor-027 README §2／environment.yaml）：正式呼吸週期 <b>240 秒／輪</b>，吸息／屏息／呼息／餘震各 60 秒，溪水 18／24／34／26°C；吸息震動累積 +50%、呼息 −50%；震動 40 鈴示警、70 索敵、100 驚擾歸零＋冷卻 120 秒（累積減半）；熱 60 移速下降、100 燙傷掉血（約 1% HP/s）。衰減照表：停震 5 秒後 −2/s（餘震 −4/s），離熱源 10 秒後熱 −10/s。<br>
+<b>Demo 詮釋</b>（README 未定值，僅供試玩手感）：各行為基礎震動值——奔跑 8／戰鬥 14／金屬撞擊 18／採掘 22 點，再乘相位倍率；熱累積速率——呼息期淺灘 +4/s、非呼息期淺灘 +1.2/s（照表觸發為呼息期停留淺灘／熱氣閥旁，速率本身為詮釋）。<br>
+<b>加速說明</b>：1× 為正式速度（240 秒走完一輪）；預設 10× 展示＝24 秒一輪，60×＝4 秒一輪。加速只縮短等待，相位比例與閾值不變。巨龍不登場——牠只是時鐘。
+</div>
+<script>
+"use strict";
+// 純邏輯（可單元測試）
+const PHASES=[
+ {id:"inhale",name:"吸息 Inhale",temp:18,mult:1.5,fog:.18},
+ {id:"hold",name:"屏息 Hold",temp:24,mult:1.0,fog:.45},
+ {id:"exhale",name:"呼息 Exhale",temp:34,mult:0.5,fog:.92},
+ {id:"stir",name:"餘震 Stir",temp:26,mult:1.0,fog:.55}];
+const ACT={run:8,fight:14,metal:18,mine:22};
+function phaseAt(t){return PHASES[Math.floor(((t%240)+240)%240/60)];}
+function vibAdd(base,phase,cooling){return base*phase.mult*(cooling?0.5:1);}
+function vibDecay(dt,phase,idle){if(idle<5)return 0;return dt*(phase.id==="stir"?4:2);}
+function heatRate(phase,inShallow){return inShallow?(phase.id==="exhale"?4:1.2):0;}
+if(typeof module!=="undefined")module.exports={PHASES,ACT,phaseAt,vibAdd,vibDecay,heatRate};
+// 狀態
+const QS=new URLSearchParams(location.search);
+let t=Math.max(0,+QS.get("t")||0),speed=[1,10,60].includes(+QS.get("speed"))?+QS.get("speed"):10,vib=0,heat=0,idle=99,cool=0,inShallow=false,lastPhase="",audio=null,disturb=0;
+const $=id=>document.getElementById(id);
+document.querySelectorAll(".sp").forEach(b=>b.classList.toggle("active",+b.dataset.sp===speed));
+document.querySelectorAll(".sp").forEach(b=>b.onclick=()=>{speed=+b.dataset.sp;document.querySelectorAll(".sp").forEach(x=>x.classList.toggle("active",x===b));});
+document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
+ const p=phaseAt(t);vib=Math.min(100,vib+vibAdd(ACT[b.dataset.act],p,cool>0));idle=0;
+ if(vib>=100){disturb=6;vib=0;cool=120;$("warn").textContent="⚠ 驚擾！地底翻身微震，霧源守衛構裝甦醒——計量歸零，冷卻 120 秒（累積減半）";ring(196,.6);}
+ else if(vib>=70){$("warn").textContent="⚠ 震動 ≥70：霧棲生物轉為主動索敵";ring(330,.3);}
+ else if(vib>=40){$("warn").textContent="🔔 震動 ≥40：守望鈴示警";ring(660,.25);}
+ else $("warn").textContent="";
+});
+$("shore").onclick=()=>{inShallow=false;$("shore").classList.add("active");$("shallow").classList.remove("active");};
+$("shallow").onclick=()=>{inShallow=true;$("shallow").classList.add("active");$("shore").classList.remove("active");};
+$("shore").classList.add("active");
+$("bell").onclick=()=>{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();audio.resume();ring(880,.3);$("bell").textContent="🔔 守望鈴聲已啟用";};
+function ring(f,d){if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.type="sine";g.gain.setValueAtTime(.12,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d);}
+let away=99,last=performance.now();
+function step(now){
+ const dt=Math.min(.1,(now-last)/1000)*speed;last=now;t+=dt;idle+=dt;
+ if(cool>0)cool-=dt; if(disturb>0)disturb-=dt;
+ const p=phaseAt(t);
+ if(p.id!==lastPhase){lastPhase=p.id;ring(p.id==="exhale"?392:523,.35);}
+ vib=Math.max(0,vib-vibDecay(dt,p,idle));
+ const hr=heatRate(p,inShallow);
+ if(hr>0){heat=Math.min(100,heat+hr*dt);away=0;}else{away+=dt;if(away>=10)heat=Math.max(0,heat-10*dt);}
+ // HUD
+ $("phase").textContent=p.name;$("clock").textContent=Math.floor(t%240)+"s / 240s";
+ $("temp").textContent=p.temp+"°C";$("mult").textContent="×"+p.mult;
+ $("vnum").textContent=Math.round(vib);$("hnum").textContent=Math.round(heat);
+ $("vfill").style.width=vib+"%";$("hfill").style.width=heat+"%";
+ $("state").textContent=(cool>0?"驚擾冷卻 "+Math.ceil(cool)+"s ":"")+(heat>=100?"燙傷掉血中（~1% HP/s）":heat>=60?"熱≥60：移速下降、結晶減半":"")+(inShallow?"・淺灘中":"・岸邊");
+ draw(p);requestAnimationFrame(step);
+}
+// 程序化霧谷
+const cv=$("c"),ctx=cv.getContext("2d");
+function draw(p){
+ const W=cv.width=innerWidth,H=cv.height=innerHeight,shake=disturb>0?Math.sin(performance.now()/30)*4:(p.id==="stir"?Math.sin(performance.now()/200)*1.2:0);
+ ctx.save();ctx.translate(shake,0);
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,p.id==="exhale"?"#5a4a3a":"#33485a");sky.addColorStop(1,"#16222a");
+ ctx.fillStyle=sky;ctx.fillRect(-10,0,W+20,H);
+ // 岩壁山脊（霧源方向，不定義巨龍本體）
+ ctx.fillStyle="#22333d";ctx.beginPath();ctx.moveTo(0,H*.62);
+ for(let x=0;x<=W;x+=40)ctx.lineTo(x,H*.62-Math.sin(x/W*5+1)*H*.16-Math.sin(x/W*13)*H*.03);
+ ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+ // 針葉林
+ ctx.fillStyle="#14251e";
+ for(let i=0;i<70;i++){const x=(i*137)%W,y=H*.66+((i*53)%40),s=26+((i*29)%30);
+  ctx.beginPath();ctx.moveTo(x,y-s);ctx.lineTo(x-s*.32,y);ctx.lineTo(x+s*.32,y);ctx.fill();}
+ // 溪流
+ const warm=(p.temp-18)/16;
+ ctx.fillStyle=`rgb(${40+warm*90},${90+warm*40},${110-warm*30})`;
+ ctx.beginPath();ctx.moveTo(0,H*.86);
+ for(let x=0;x<=W;x+=30)ctx.lineTo(x,H*.86+Math.sin(x/90+performance.now()/900)*5);
+ ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+ if(p.id==="exhale"){ctx.fillStyle="rgba(255,220,190,.5)";
+  for(let i=0;i<26;i++){const x=(i*173+performance.now()/14)%W;ctx.beginPath();ctx.ellipse(x,H*.84-((performance.now()/40+i*37)%70),26,9,0,0,7);ctx.fill();}}
+ // 守望鈴陣
+ for(let i=0;i<5;i++){const x=W*.78+i*34,y=H*.34+Math.sin(performance.now()/500+i)*3;
+  ctx.strokeStyle="#8aa";ctx.beginPath();ctx.moveTo(x,H*.2);ctx.lineTo(x,y);ctx.stroke();
+  ctx.fillStyle=vib>=40?"#ffd27a":"#9db4bd";ctx.beginPath();ctx.arc(x,y+7,7,0,7);ctx.fill();}
+ // 霧層（量隨相位）
+ const fog=p.fog*(disturb>0?1.25:1);
+ for(let i=0;i<46;i++){const sp=6+i%5,x=((i*211+performance.now()/1000*sp*(p.id==="inhale"?-14:9))%(W+320))-160;
+  const y=H*.3+((i*67)%(H*.55));ctx.fillStyle=`rgba(225,238,242,${fog*.16})`;
+  ctx.beginPath();ctx.ellipse(x,y,150,30,0,0,7);ctx.fill();}
+ ctx.restore();
+}
+requestAnimationFrame(step);
+import("../../shared/link-start-login.js").then(m=>m.launchLinkStartLogin({
+floorNumber:27,floorTitle:"龍眠溪谷與羅恩堡",
+floorSubtitle:"FLOOR 027 // DRAGON-SLEEP VALLEY & RONBARU",allowCustomId:true,onComplete:()=>{}
+})).catch(()=>console.info("link-start-login.js 未就緒（本地 pilot），略過登入過場"));
+</script></body></html>

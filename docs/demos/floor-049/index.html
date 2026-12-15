@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Floor 049 Demo</title>
+<style>
+
+html,body{margin:0;height:100%;display:flex;flex-direction:column;background:#0b0e14;color:#e8e3d8;font-family:"Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
+#stage{display:flex;flex:1;min-height:0;overflow:hidden}
+#view{position:relative;flex:1;min-width:0}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+.panel{position:absolute;background:rgba(10,12,18,.88);border:1px solid rgba(190,160,110,.28);border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.65;max-width:370px}
+#ui{position:static;max-width:none;flex:none;border-radius:0;border-width:0 0 1px;padding:8px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
+#ctl{display:flex;flex-wrap:wrap;gap:4px 18px}
+.grp{white-space:nowrap}
+#side{--side-w:clamp(380px,28vw,480px);flex:none;margin:12px 12px 12px 0;width:var(--side-w);display:flex;flex-direction:column;gap:8px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+#side .panel{position:static;max-width:none;box-sizing:border-box;width:100%;flex:none;max-height:40vh;overflow-y:auto}
+#side #hud{position:sticky;top:0;z-index:1;max-height:none;overflow:visible;font-family:ui-monospace,monospace;white-space:nowrap}
+#info{position:static;max-width:none;border-radius:0;border-width:1px 0 0;font-size:12px;max-height:22vh;overflow:auto;flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 18px}
+b{color:#ffd27a}
+button{margin:2px 3px 2px 0;padding:4px 9px;border-radius:4px;border:1px solid #5a4b38;background:#1d1a16;color:#e8e3d8;cursor:pointer;font-family:inherit}
+button.active{background:#8a5a1b;border-color:#ffae52;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.bar{height:11px;background:#241f1a;border-radius:5px;overflow:hidden;margin:3px 0 7px;position:relative}
+.fill{height:100%;width:0;transition:width .15s}
+#gfill{background:linear-gradient(90deg,#ffe9a8,#ffc14d,#ff7a2e,#ff3b2e)}
+#pfill{background:linear-gradient(90deg,#6ea8ff,#9ad7ff)}
+.tick{position:absolute;top:0;bottom:0;width:2px;background:#fff8}
+#msg{flex:1 0 100%;font-weight:bold;min-height:1.4em;color:#ffb36b}
+#src{font-size:11px;color:#9a9388;white-space:normal}
+.lamp-amber{color:#ffb44a}.lamp-white{color:#eef3ff}.lamp-dark{color:#7d8794}
+.hidden{display:none!important}
+#lang{margin-left:auto;white-space:nowrap}
+#lang button.active{background:#8a5a1b;border-color:#ffae52;color:#fff}
+#overlay-root{position:fixed;inset:0;pointer-events:none}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.7);pointer-events:auto}
+</style></head><body>
+<div class="panel" id="ui">
+<div id="intro"><b data-i18n="core.ui.title"></b> <span data-i18n="core.ui.goal"></span></div>
+<div id="ctl" data-scene="valley">
+<span class="grp"><span data-i18n="core.ui.lamp"></span><button data-lamp="coloured" data-i18n="core.lamp.coloured.btn"></button><button data-lamp="white" data-i18n="core.lamp.white.btn"></button><button data-lamp="dark" data-i18n="core.lamp.dark.btn"></button></span>
+<span class="grp"><span data-i18n="core.ui.action"></span><button id="move" data-i18n="core.ui.move"></button><span data-i18n="core.ui.moveHint"></span></span>
+<span class="grp"><span data-i18n="core.ui.start"></span><button data-start="0" data-i18n="core.start.dusk"></button><button data-start="55" data-i18n="core.start.noon"></button><button data-start="145" data-i18n="core.start.night"></button></span>
+<span class="grp"><span data-i18n="core.ui.speed"></span><button data-sp="60" data-i18n="core.speed.60"></button><button data-sp="300" data-i18n="core.speed.300"></button><button data-sp="1" data-i18n="core.speed.1"></button></span>
+</div>
+<button id="reset" data-i18n="core.ui.reset"></button>
+<div id="lang"><button data-lang="zh">中文</button><button data-lang="en">EN</button></div>
+<div id="msg"></div>
+</div>
+
+<div id="stage">
+<div id="view"><canvas id="c"></canvas></div>
+
+<div id="side">
+<div class="panel" id="hud">
+<span data-i18n="core.hud.phase"></span> <b id="phase">—</b> <span id="clock"></span><br>
+<span data-i18n="core.hud.valley"></span> <span id="temp"></span>・<span data-i18n="core.hud.vis"></span> <span id="vis"></span><br>
+<span data-i18n="core.hud.lamp"></span> <span id="lamp"></span><br>
+<span data-i18n="core.hud.pos"></span> <span id="pos"></span><br>
+<div data-scene="valley">
+<span id="glabel"></span> <span id="gnum"></span>
+<div class="bar"><div class="fill" id="gfill"></div><div class="tick" style="left:75%"></div></div>
+<span data-i18n="core.hud.trip"></span> <span id="pnum"></span>
+<div class="bar"><div class="fill" id="pfill"></div></div>
+<span id="state"></span><br>
+</div>
+<span id="src"></span>
+</div>
+</div>
+
+</div>
+
+<div class="panel" id="info" data-scene="valley">
+<div data-i18n-html="core.info.numbers"></div>
+<div data-i18n-html="core.info.lamps"></div>
+<div data-i18n-html="core.info.demo"></div>
+<div data-i18n-html="core.info.pillars"></div>
+</div>
+
+<div id="overlay-root"></div>
+
+<script type="module">
+// ?selftest=1 runs the assertions on this very page; otherwise the game boots.
+import(new URLSearchParams(location.search).get("selftest") ? "./selftest.js" : "./game.js");
+</script>
+</body></html>

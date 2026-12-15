@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SAO 100 Floors — Playable Floor Demo</title>
+<meta name="description" content="Playable 3D floor demo: explorable town/field, NPCs, quest chain, monster combat, boss hall. Original demo content labeled in world-data.js." />
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b121c; color: #f3efe6;
+    font-family: 'Noto Serif TC', 'Microsoft JhengHei', Georgia, serif; user-select: none; }
+  #world-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  .glass { background: rgba(12,20,31,.86); border: 1px solid rgba(214,168,90,.42); border-radius: 12px; backdrop-filter: blur(10px); }
+  #title-overlay { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(11,18,28,.35), rgba(11,18,28,.88)); }
+  #title-overlay.hidden { display: none; }
+  .title-card { max-width: min(620px, 92vw); padding: 34px 38px; text-align: center; }
+  .title-card h1 { font-size: clamp(26px, 5vw, 42px); letter-spacing: .06em; margin: 8px 0; }
+  .title-card .sub { color: #d6a85a; font-family: ui-monospace, monospace; font-size: 13px; letter-spacing: .18em; }
+  .title-card p { color: #c8d4e2; line-height: 1.75; margin: 14px 0; font-size: 15px; }
+  button, .btn { display: inline-block; margin: 6px 4px; padding: 11px 22px; border-radius: 8px; cursor: pointer;
+    border: 1px solid rgba(214,168,90,.6); background: rgba(214,168,90,.16); color: #f3efe6; font-size: 15px; text-decoration: none; }
+  button:hover, .btn:hover { background: rgba(214,168,90,.34); }
+  #hud { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0; transition: opacity .4s; }
+  #hud.visible { opacity: 1; }
+  #hud .panel { position: absolute; padding: 12px 16px; pointer-events: auto; }
+  #hud-status { top: 14px; left: 14px; min-width: 240px; }
+  #hud-status .name { font-size: 17px; letter-spacing: .05em; }
+  .bar { height: 12px; background: rgba(255,255,255,.14); border-radius: 6px; overflow: hidden; margin: 6px 0; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, #34e0a1, #7fe8c0); transition: width .25s; }
+  .bar.low > div { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+  #hud-quest { top: 14px; right: 14px; max-width: min(360px, 70vw); font-size: 14px; line-height: 1.6; }
+  #hud-quest .flags { color: #8fb8d8; font-family: ui-monospace, monospace; font-size: 11px; word-break: break-all; }
+  #hud-help { bottom: 14px; left: 14px; font-size: 12.5px; color: #c8d4e2; line-height: 1.7; }
+  #hud-actions { bottom: 14px; right: 14px; text-align: right; }
+  #toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 30; padding: 10px 20px;
+    opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 92vw; text-align: center; }
+  #toast.show { opacity: 1; }
+  #dialogue { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 32; width: min(680px, 94vw);
+    padding: 16px 20px; display: none; }
+  #dialogue.show { display: block; }
+  #dialogue .who { color: #d6a85a; margin-bottom: 6px; }
+  #dialogue .text { line-height: 1.75; white-space: pre-line; }
+  #damage-layer { position: fixed; inset: 0; pointer-events: none; z-index: 25; overflow: hidden; }
+  .dmg-pop { position: absolute; font-family: ui-monospace, monospace; font-weight: 700; font-size: 20px;
+    color: #ffe9a8; text-shadow: 0 2px 8px rgba(0,0,0,.9); transform: translate(-50%,-50%);
+    animation: dmgFloat .9s ease-out forwards; white-space: nowrap; }
+  .dmg-pop.hurt { color: #fb7185; }
+  @keyframes dmgFloat { to { transform: translate(-50%,-160%); opacity: 0; } }
+  #joystick { position: fixed; left: 22px; bottom: 110px; width: 118px; height: 118px; border-radius: 50%; z-index: 28;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); display: none; touch-action: none; }
+  #joystick-knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%;
+    background: rgba(214,168,90,.55); }
+  @media (pointer: coarse) { #joystick { display: block; } #hud-help { display: none; } }
+  #sao-vfx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 95; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="world-canvas"></canvas>
+<div id="damage-layer"></div>
+
+<div id="title-overlay">
+  <div class="title-card glass">
+    <div class="sub" id="t-sub">FLOOR</div>
+    <h1 id="t-title">Loading…</h1>
+    <p id="t-desc"></p>
+    <button id="btn-enter">⚔️ LINK START · 進入世界</button>
+    <button id="btn-orbit">俯瞰漫遊（免登入）</button>
+    <a class="btn" href="boss.html">直達 Boss 廳</a>
+    <p style="font-size:12.5px;color:#8fa4ba">原創 demo 內容已於 world-data.js 標註；正典錨點與原創分層見樓層 README。AI 輔助製作，層主審校。</p>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="panel glass" id="hud-status">
+    <div class="name"><span id="hud-player">PLAYER</span> · <span id="hud-zone">—</span></div>
+    <div class="bar" id="hp-bar"><div id="hp-fill" style="width:100%"></div></div>
+    <div id="hud-nums" style="font-size:13px;color:#c8d4e2"></div>
+  </div>
+  <div class="panel glass" id="hud-quest">
+    <div id="quest-text"></div>
+    <div class="flags" id="quest-flags"></div>
+  </div>
+  <div class="panel glass" id="hud-help">
+    WASD 移動 · 拖曳/雙擊鎖定指標轉視角 · Shift 疾跑 · V 俯瞰<br>
+    E 對話/互動 · J 普攻 · K 劍技 · Q Switch · B 買藥水 · R 喝藥水
+  </div>
+  <div class="panel glass" id="hud-actions">
+    <button id="btn-quality">畫質：平衡</button>
+    <button id="btn-mute">🔊</button>
+    <a class="btn" href="boss.html">Boss 廳 →</a>
+  </div>
+</div>
+
+<div id="toast" class="glass"></div>
+<div id="dialogue" class="glass"><div class="who" id="dlg-who"></div><div class="text" id="dlg-text"></div>
+  <button id="dlg-close">關閉</button></div>
+<div id="joystick"><div id="joystick-knob"></div></div>
+
+<script type="module">
+import { DATA } from './world-data.js';
+import { WorldEngine } from './world-engine.js';
+
+const $ = id => document.getElementById(id);
+const en = new URLSearchParams(location.search).get('lang') === 'en';
+document.title = `第 ${DATA.floor} 層：${DATA.titleZh}（可玩 3D 世界）| SAO 100 Floors`;
+$('t-sub').textContent = DATA.subtitle;
+$('t-title').textContent = en ? DATA.titleEn : `第 ${DATA.floor} 層：${DATA.titleZh}`;
+$('t-desc').textContent = en
+  ? `Explore the town, talk to all ${DATA.npcs.length} NPCs, run the quest chain, fight field monsters, then face ${DATA.boss.nameEn} (${DATA.boss.bars} HP bars).`
+  : `探索主城與野外、與 ${DATA.npcs.length} 名 NPC 對話、跑通任務鏈、即時戰鬥，再挑戰守層 Boss「${DATA.boss.nameZh}」（${DATA.boss.bars} 條血）。建議等級 Lv.${DATA.levelBand[0]}–${DATA.levelBand[1]}。`;
+
+let toastTimer = null;
+const ui = {
+  toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3400); },
+  dialogue(who, text) { $('dlg-who').textContent = who; $('dlg-text').textContent = text; $('dialogue').classList.add('show'); },
+  damage(pos, dmg) {
+    const el = document.createElement('div');
+    el.className = 'dmg-pop' + (dmg < 0 ? ' hurt' : '');
+    el.textContent = dmg < 0 ? String(dmg) : `-${dmg}`;
+    el.style.left = (innerWidth / 2 + (Math.random() - 0.5) * 160) + 'px';
+    el.style.top = (innerHeight / 2 - 60 + (Math.random() - 0.5) * 60) + 'px';
+    $('damage-layer').appendChild(el); setTimeout(() => el.remove(), 950);
+  },
+  hud(h) {
+    $('hp-fill').style.width = Math.max(0, h.hp / h.hpMax * 100) + '%';
+    $('hp-bar').classList.toggle('low', h.hp / h.hpMax < 0.3);
+    $('hud-zone').textContent = h.zone;
+    $('hud-nums').textContent = `HP ${h.hp}/${h.hpMax} · ${h.col} Col · EXP ${h.exp} · 藥水×${h.potions} · ${h.fps} FPS`;
+    $('quest-text').textContent = '📜 ' + h.quest;
+    $('quest-flags').textContent = h.flags.join(' · ');
+  },
+};
+const engine = new WorldEngine($('world-canvas'), DATA, ui);
+window.__demoEngine = engine;
+$('hud-player').textContent = localStorage.getItem('sao_player_id') || 'PLAYER';
+
+try { const { initSaoVfx } = await import('../../sao-vfx.js'); initSaoVfx(); } catch {}
+
+function enter() {
+  $('title-overlay').classList.add('hidden');
+  $('hud').classList.add('visible');
+  engine.start();
+}
+$('btn-enter').addEventListener('click', async () => {
+  try {
+    const { launchLinkStartLogin } = await import('../../shared/link-start-login.js');
+    $('title-overlay').classList.add('hidden');
+    launchLinkStartLogin({
+      floorNumber: DATA.floor, floorTitle: DATA.titleZh, floorSubtitle: DATA.subtitle,
+      allowCustomId: true,
+      onComplete: ({ playerId }) => {
+        if (playerId) $('hud-player').textContent = playerId;
+        $('hud').classList.add('visible'); engine.start();
+      },
+    });
+  } catch { enter(); }
+});
+$('btn-orbit').addEventListener('click', () => { enter(); engine.overview = true; });
+$('dlg-close').addEventListener('click', () => $('dialogue').classList.remove('show'));
+const qualities = [['balanced', '平衡'], ['cinema', '電影'], ['eco', '極速']];
+let qi = 0;
+$('btn-quality').addEventListener('click', () => {
+  qi = (qi + 1) % qualities.length;
+  engine.setQuality(qualities[qi][0]);
+  $('btn-quality').textContent = '畫質：' + qualities[qi][1];
+});
+let muted = false;
+$('btn-mute').addEventListener('click', () => {
+  muted = !muted; engine.audio.setMuted(muted);
+  $('btn-mute').textContent = muted ? '🔇' : '🔊';
+});
+// touch joystick
+const joy = $('joystick'), knob = $('joystick-knob');
+let joyId = null;
+joy.addEventListener('pointerdown', e => { joyId = e.pointerId; joy.setPointerCapture(joyId); });
+joy.addEventListener('pointermove', e => {
+  if (e.pointerId !== joyId) return;
+  const r = joy.getBoundingClientRect();
+  let dx = (e.clientX - r.left - r.width / 2) / (r.width / 2);
+  let dy = (e.clientY - r.top - r.height / 2) / (r.height / 2);
+  const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
+  knob.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
+  engine.setTouchMove(dx, dy);
+});
+const joyEnd = e => { if (e.pointerId === joyId) { joyId = null; knob.style.transform = ''; engine.setTouchMove(0, 0); } };
+joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
+// touch action buttons reuse HUD actions area via double-tap canvas = interact
+$('world-canvas').addEventListener('touchstart', e => { engine.audio.ensure(); }, { passive: true });
+if (new URLSearchParams(location.search).get('autostart') === '1') enter();
+</script>
+<div id="lighting-badge" style="position:fixed;left:14px;bottom:52px;z-index:21;font:11px ui-monospace,monospace;color:#9fd8c9;background:rgba(8,16,24,.55);padding:4px 8px;border-radius:6px;pointer-events:none">aincrad-lighting: …</div>
+<script>setInterval(()=>{const b=document.getElementById("lighting-badge");const L=window.__F030_LIGHTING__;if(b&&L)b.textContent="aincrad-lighting: "+(L.pipeline?"ON ("+L.mood+")":"fallback");},600);</script>
+</body>
+</html>

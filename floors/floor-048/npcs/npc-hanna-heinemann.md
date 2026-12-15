@@ -2,6 +2,7 @@
 character_id: "char-f048-hanna-heinemann"
 name_zh: "Hanna Heinemann"
 name_en: "Hanna Heinemann"
+name_zh_note: "保留原名 Hanna Heinemann：原作角色名，中文譯名未定版，避免自創譯名冒充原作；name_zh 與 name_en 同值為刻意保留"
 role: "莉茲貝特武器店 NPC 店員"
 home_floor: 48
 faction_or_guild: "系統 NPC（莉茲貝特武器店）"
@@ -58,4 +59,31 @@ persona:
   boundaries:
     - "不販售 Crystallite Ingot 或逐暗者"
     - "不透露莉茲貝特的私人行程"
+```
+
+## 5. 深化：五類歸屬、作息與知識邊界【本計畫原創規格】
+
+**深化註記【正典】**：2024-06-24 研磨 Lambent Light 服務費 100 Col 為服務價錨；2024-11-07 通關宣告後 NPC 開始消失，僅作結局註記、不寫成任務事件。
+
+- **五類歸屬【設計參考】**：商人／任務居民。營業窗／作息時刻正典查無，下列時刻為【本計畫原創】。
+
+```yaml
+deepening:
+  npc_category: "商人／任務居民"
+  daily_routine:
+    evaluation: package_stack
+    variants: {priority: [world_flag_event, festival, rain, quest_stage, weekday, default]}
+    packages:
+      - {id: quest_override, priority: 100, activity: quest_dialogue, schedule: {start: "00:00", duration_min: 1440}, conditions: ["quest_stage(quest-f048-order-of-water-and-hammer) in [available, in_progress]"], must_complete: true}
+      - {id: sleep, priority: 80, activity: sleep, schedule: {start: "23:00", duration_min: 420}, interruptible_by: [combat, world_flag_event]}
+      - {id: open_service, priority: 60, activity: work, schedule: {start: "08:00", duration_min: 600}, service_window: {open: "08:00", close: "18:00"}}
+      - {id: lunch, priority: 50, activity: eat, schedule: {start: "12:30", duration_min: 45}, flexibility: 0.6}
+      - {id: evening_social, priority: 40, activity: sandbox, schedule: {start: "18:30", duration_min: 150}, gossip_window: true}
+      - {id: fallback_home, priority: 0, activity: sandbox, schedule: {start: "00:00", duration_min: 1440}, conditions: []}
+  knowledge_boundary:
+    knows_well: ["訂單簿/保養強化窗口/南區水位表"]
+    heard_of: ["傳送門事件當晚訂單時間戳"]
+    unaware: ["莉茲私人行程/結晶錠販售/通關日之後的世界（2024-11-07 NPC 消失【正典】，僅知識邊界註記）", "real_world", "game_mechanics", "future_events"]
+    rumor_propagation: {confidence_decay_per_hop: 0.9, cross_floor_delay_days: {same_floor: 0, adjacent: 1, distant_3plus: 3}, confidence_cap_adjacent: 0.7, confidence_cap_distant: 0.4, stop_below_confidence: 0.2}
+    unknown_response: {style: in_character_confusion, never: [admit_ai_or_system_prompt, invent_facts_outside_scope, reveal_quest_solution_beyond_role]}
 ```

@@ -1,0 +1,173 @@
+# 第 34 層空間拓撲與座標規格（Floor 34 Spatial Map Spec）
+# 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
+# 高度使用 floor_z（可行走地面高度）與 top_z（結構頂部高度）；schema 對齊第 80 層 map.yaml
+floor: 34
+map_version: "0.1"
+name_zh: "第 34 層：競獵之森與獸道哨站"
+name_en: "Floor 34: Hunting Grounds of the Beast Roads"
+strata_act: 4
+ai_assisted: true
+ai_role: "人類層主定五獵區拓撲與方位；AI 協助座標化與鄰接一致性檢查，經三視角審查修訂，待層主逐字審校"
+human_curator: "@jacky013579"
+
+coordinate_system:
+  origin: "樓層圓盤中心 (0, 0, 0)，即哨站鎮中心"
+  axes: "x 向東、y 向北、z 向上（公尺）"
+  z_zero: "哨站鎮廣場地面"
+  gltf_axes: "X = 東、Y = 上、-Z = 北"
+
+dimensions:
+  diameter_m: 6700.0
+  radius_m: 3350.0
+  ceiling_z_m: 340.0            # 對齊 environment.yaml sky_dome_ceiling_height_m
+  floor_35_radius_m: 3300.0     # 依 floors/INDEX.md，第 35 層直徑 6.6 km，上層底盤陰影壓在古森樹冠之上
+  steel_visibility_percent: 30  # Act IV 標準：獵場外緣鋼鐵護欄與鉚接哨塔
+  steel_fence_ring_radius_m: 3200.0
+
+zones:
+  - id: "waystation-town"
+    sub_zone_id: "floor-034-waystation-town"
+    name_zh: "哨站鎮"
+    name_en: "Waystation Town"
+    type: "main_town"
+    safe_zone: true
+    compass: "center"
+    center: { x: 0.0, y: 0.0 }
+    floor_z: 0.0
+    top_z: 48.0                  # 哨塔頂
+    radius_m: 450.0
+    landmarks:
+      - name: "轉移門廣場"
+        pos: { x: 0.0, y: 0.0, floor_z: 0.0 }
+      - name: "獵場告示板（族群指數與獵權歸屬，每小時更新）"
+        pos: { x: 30.0, y: 40.0, floor_z: 0.0 }
+      - name: "競標所"
+        pos: { x: 120.0, y: 80.0, floor_z: 0.0 }
+      - name: "獵獲秤重所"
+        pos: { x: 160.0, y: -60.0, floor_z: 0.0 }
+      - name: "皮革工坊（圖克・皮）"
+        pos: { x: 200.0, y: -110.0, floor_z: 0.0 }
+      - name: "旅店（700–900 Col／晚）"
+        pos: { x: -90.0, y: -70.0, floor_z: 0.0 }
+      - name: "生態紀錄所與幼獸收容棚（凜・錄）"
+        pos: { x: -180.0, y: 60.0, floor_z: 0.0 }
+      - name: "獵場監辦公室（哈洛・芬恩）"
+        pos: { x: 60.0, y: 130.0, floor_z: 0.0 }
+      - name: "哨塔（米拉・哨，整點號角）"
+        pos: { x: -350.0, y: 350.0, floor_z: 0.0, top_z: 48.0 }
+    note: "安全圈，怪物不得進入；守鎮事件發生在鎮外護欄線與獸道上（半徑 450–600 m 環帶）"
+
+  - id: "zone-a-sparse-forest"
+    sub_zone_id: "floor-034-zone-a-sparse-forest"
+    name_zh: "A 區・疏林"
+    name_en: "Zone A: Sparse Forest"
+    type: "hunting_zone"
+    safe_zone: false
+    compass: "NW"
+    recommended_level: "46-47"
+    center: { x: -1750.0, y: 1400.0 }
+    floor_z: 12.0
+    top_z: 38.0                  # 松樹冠層
+    radius_m: 950.0
+    initial_population_index: 62
+    sensory_anchor: "松脂味最濃，逆風時獸騷先於身影到；松針厚，腳步聲被吃掉一半"
+
+  - id: "zone-b-beast-road-grassland"
+    sub_zone_id: "floor-034-zone-b-beast-road-grassland"
+    name_zh: "B 區・獸道草原"
+    name_en: "Zone B: Beast Road Grassland"
+    type: "hunting_zone"
+    safe_zone: false
+    compass: "N"
+    recommended_level: "46-48"
+    center: { x: 0.0, y: 2150.0 }
+    floor_z: 6.0
+    top_z: 10.0
+    radius_m: 1000.0
+    initial_population_index: 68
+    sensory_anchor: "獸群遷徙主幹道，蹄聲是背景音"
+
+  - id: "zone-c-stream-valley"
+    sub_zone_id: "floor-034-zone-c-stream-valley"
+    name_zh: "C 區・溪谷"
+    name_en: "Zone C: Stream Valley"
+    type: "hunting_zone"
+    safe_zone: false
+    compass: "NE"
+    recommended_level: "47-49"
+    center: { x: 1750.0, y: 1400.0 }
+    floor_z: -8.0                # 溪谷低於鎮廣場，地下水滲入獸王巢穴水窪
+    top_z: 30.0
+    radius_m: 950.0
+    initial_population_index: 44
+    sensory_anchor: "比鎮上涼約三度，靴底永遠是濕的；崩落徵兆是先聽不見獸鳴，只剩水聲"
+
+  - id: "zone-d-rock-ridge"
+    sub_zone_id: "floor-034-zone-d-rock-ridge"
+    name_zh: "D 區・岩脊"
+    name_en: "Zone D: Rock Ridge"
+    type: "hunting_zone"
+    safe_zone: false
+    compass: "SW"
+    recommended_level: "48-50"
+    center: { x: -1750.0, y: -1500.0 }
+    floor_z: 55.0                # 高地秘銀露頭與岩棲地龍亞種
+    top_z: 95.0
+    radius_m: 950.0
+    initial_population_index: 55
+    sensory_anchor: "正午岩面燙手，碎石滑動聲藏不住行蹤，潛行不成立"
+    landmarks:
+      - name: "舊哨站遺址（隱藏區域，Cardinal 預置偽歷史）"
+        pos: { x: -2250.0, y: -1900.0, floor_z: 62.0 }
+      - name: "高地秘銀露頭（獵權涵蓋採礦配額）"
+        pos: { x: -1600.0, y: -1350.0, floor_z: 58.0 }
+
+  - id: "zone-e-ancient-forest-edge"
+    sub_zone_id: "floor-034-zone-e-ancient-forest-edge"
+    name_zh: "E 區・古森邊緣（禁獵緩衝帶）"
+    name_en: "Zone E: Ancient Forest Edge (No-Hunting Buffer)"
+    type: "hunting_zone"
+    safe_zone: false
+    compass: "S"
+    recommended_level: "49-50"
+    center: { x: 550.0, y: -2150.0 }
+    floor_z: 4.0
+    top_z: 60.0                  # 古森樹冠遮天
+    radius_m: 1000.0
+    initial_population_index: 71
+    sensory_anchor: "盤根與落葉，樹冠壓住上層底盤陰影；通行走廊自衛擊殺不罰但掉落沒收"
+
+  - id: "beast-king-lair"
+    sub_zone_id: "floor-034-beast-king-lair"
+    name_zh: "獸王巢穴（迷宮區與 Boss 房）"
+    name_en: "Beast King Lair (Labyrinth and Boss Room)"
+    type: "labyrinth_and_boss"
+    safe_zone: false
+    compass: "S"
+    recommended_level: "46-50"
+    center: { x: 550.0, y: -2650.0 }
+    floor_z: -4.0
+    top_z: 42.0
+    radius_m: 260.0
+    boss_arena:
+      diameter_m: 60.0
+      center: { x: 550.0, y: -2750.0, floor_z: -4.0 }
+      beast_road_entrances: 5    # 對應五獵區方向，寬度足以讓獸群並行湧入，無法封堵
+      central_puddle: true       # 溪谷地下水滲入，踩水聲暴露位置
+    note: "通道沿天然獸道分岔，機關以落石、獸群驚擾與氣味誘導為主，無魔法"
+
+# 獸道連接：與 environment.yaml ecology.zones.adjacent 完全一致（哨站鎮為節點）
+beast_roads:
+  - { from: "waystation-town", to: "zone-a-sparse-forest", width_m: 8.0 }
+  - { from: "waystation-town", to: "zone-b-beast-road-grassland", width_m: 10.0 }
+  - { from: "waystation-town", to: "zone-d-rock-ridge", width_m: 7.0 }
+  - { from: "zone-a-sparse-forest", to: "zone-b-beast-road-grassland", width_m: 8.0 }
+  - { from: "zone-b-beast-road-grassland", to: "zone-c-stream-valley", width_m: 8.0 }
+  - { from: "zone-c-stream-valley", to: "zone-e-ancient-forest-edge", width_m: 6.0 }
+  - { from: "zone-d-rock-ridge", to: "zone-e-ancient-forest-edge", width_m: 6.0 }
+  - { from: "zone-e-ancient-forest-edge", to: "beast-king-lair", width_m: 9.0, note: "禁獵緩衝帶通行走廊" }
+
+ecology_link:
+  state_machine: "environment.yaml ecology（族群指數、獵壓、遷徙守恆流動）"
+  migration_routes: "沿 beast_roads 在相鄰區之間流動，單日流量上限見 environment.yaml migration_daily_cap"
+  collapse_impact: "崩落獸群沿獸道衝擊相鄰區與哨站鎮外護欄線（半徑 450–600 m 環帶），不進入安全圈"

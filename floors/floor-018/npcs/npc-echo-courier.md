@@ -34,3 +34,29 @@ persona:
   price_or_service:
     - {item: "聽樁判讀教學", price_col: 0, note: "任務進行中免費"}
 ```
+
+## 作息與知識邊界（深化 v2）【本計畫原創】
+```yaml
+persona:
+  daily_routine:
+    evaluation: package_stack
+    variants: {priority: [world_flag_event, festival, rain, quest_stage, weekday, default]}
+    packages:
+      - {id: quest_override, priority: 100, activity: quest_dialogue, must_complete: true}
+      - {id: sleep, priority: 80, activity: sleep, schedule: {start: "23:00", duration_min: 420}}
+      - {id: work, priority: 60, activity: work, schedule: {start: "08:00", duration_min: 600}, service_window: {open: "08:00", close: "18:00"}}
+      - {id: fallback_home, priority: 0, activity: sandbox, conditions: []}
+    morning: "05:30 校聽樁"
+    afternoon: "送回音帳本、測繪空心"
+    evening: "整理判讀紀錄"
+  knowledge_boundary:
+    knows_well: [{scope: own_floor_town, topics: [local_prices, town_layout, profession]}]
+    heard_of: [{scope: adjacent_floors, topics: [floor_cleared, famous_players], confidence_cap: 0.7}, {scope: distant_floors, topics: [boss_names], confidence_cap: 0.4}]
+    unaware: [real_world, game_mechanics, future_events, other_floor_boss_mechanics]
+  rumor_propagation: {confidence_decay_per_hop: 0.9, cross_floor_delay_days: {same_floor: 0, adjacent: 1, distant_3plus: 3}, stop_below_confidence: 0.2}
+```
+| 時段 | 行為 |
+|---|---|
+| 清晨 | 05:30 校聽樁 |
+| 白天 | 送回音帳本、測繪空心 |
+| 傍晚 | 整理判讀紀錄 |

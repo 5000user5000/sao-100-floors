@@ -16,6 +16,7 @@
  */
 
 import * as THREE from 'three';
+import { buildPalaceFront } from './palace-front.js';
 
 /* =========================================================
  * SOBEL NORMAL MAP GENERATOR FROM CANVAS LUMINANCE
@@ -72,6 +73,7 @@ function finalizeColorTex(canvas, repeatX = 1, repeatY = 1) {
  * and subtle roughness wear variation directly into MeshStandardMaterial!
  */
 function injectWorldWeathering(mat, { isPlaza = false, groundAoH = 2.2, groundAoStr = 0.28, macroStr = 0.14 } = {}) {
+  mat.customProgramCacheKey = () => [isPlaza, groundAoH, groundAoStr, macroStr].join(",");
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorldP;')
@@ -301,17 +303,17 @@ export function createTownPBRMaterials(windTimeUniform) {
   lc.strokeStyle = '#3d2b1c';
   lc.lineWidth = 4;
   lc.beginPath(); lc.moveTo(128, 245); lc.quadraticCurveTo(124, 150, 132, 46); lc.stroke();
-  for (let i = 0; i < 68; i++) {
-    const ang = (i / 68) * Math.PI * 2 + Math.random() * 0.4;
+  for (let i = 0; i < 260; i++) {
+    const ang = (i / 260) * Math.PI * 2 + Math.random() * 0.4;
     const dist = 16 + Math.pow(Math.random(), 0.65) * 90;
     const lx = 128 + Math.cos(ang) * dist;
     const ly = 126 + Math.sin(ang) * dist;
-    const r = 13 + Math.random() * 14;
+    const r = 5 + Math.random() * 7;
     // Deep forest core transitioning to sunlit golden-emerald leaf tips
     const outer = dist / 105;
-    const rr = Math.round(28 + outer * 52 + Math.random() * 16);
-    const gg = Math.round(78 + outer * 72 + Math.random() * 22);
-    const bb = Math.round(24 + outer * 18 + Math.random() * 10);
+    const rr = Math.round(32 + outer * 53 + Math.random() * 16);
+    const gg = Math.round(55 + outer * 51 + Math.random() * 22);
+    const bb = Math.round(42 + outer * 17 + Math.random() * 10);
     lc.save();
     lc.translate(lx, ly);
     lc.rotate(ang + (Math.random() - 0.5) * 0.7);
@@ -347,7 +349,11 @@ export function createTownPBRMaterials(windTimeUniform) {
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-         vec4 wpLeaf = modelMatrix * vec4(transformed, 1.0);
+         vec4 localLeaf = vec4(transformed, 1.0);
+         #ifdef USE_INSTANCING
+           localLeaf = instanceMatrix * localLeaf;
+         #endif
+         vec4 wpLeaf = modelMatrix * localLeaf;
          float rustle = sin(uWindTime * 2.4 + wpLeaf.x * 0.7 + wpLeaf.z * 0.6) * 0.14;
          transformed.x += rustle * (uv.y);
          transformed.z += cos(uWindTime * 1.9 + wpLeaf.z * 0.8) * 0.09 * (uv.y);`
@@ -361,40 +367,34 @@ export function createTownPBRMaterials(windTimeUniform) {
   const rcx = 256, rcy = 256;
   rctx.fillStyle = '#0d111a';
   rctx.fillRect(0, 0, 512, 512);
-  // Radial stained-glass petal wedges (sapphire, ruby, gold, emerald)
-  const glassColors = ['#1e4ea8', '#9e1c34', '#d8a644', '#1d7a64', '#2c68c9', '#b82840'];
-  for (let i = 0; i < 16; i++) {
-    const a0 = (i / 16) * Math.PI * 2;
-    const a1 = ((i + 1) / 16) * Math.PI * 2;
-    const grad = rctx.createRadialGradient(rcx, rcy, 18, rcx, rcy, 240);
-    grad.addColorStop(0, '#fff2c4');
-    grad.addColorStop(0.28, glassColors[(i + 2) % glassColors.length]);
-    grad.addColorStop(0.68, glassColors[i % glassColors.length]);
-    grad.addColorStop(1, '#182442');
-    rctx.fillStyle = grad;
-    rctx.beginPath();
-    rctx.moveTo(rcx, rcy);
-    rctx.arc(rcx, rcy, 242, a0, a1);
-    rctx.closePath();
-    rctx.fill();
-    rctx.strokeStyle = '#11141c';
-    rctx.lineWidth = 6;
-    rctx.stroke();
+  // Enamel, lead and glass share the twelve axes of the physical tracery.
+  rctx.translate(rcx, rcy);
+  const colors = ['#183860', '#4080a4', '#80c9cf', '#e5bd7a', '#315281', '#1c6d86'];
+  rctx.lineWidth = 2.6;
+  rctx.strokeStyle = '#152238';
+  for (let i=0; i<12; i++) {
+    for (let j=0; j<11; j++) {
+      const r = 21 + j*22;
+      for (let side of [-1,1]) {
+        rctx.fillStyle = colors[(i%2 + j*2 + (side+1)) % colors.length];
+        rctx.beginPath();
+        rctx.arc(0,0,r,0,side*Math.PI/12,side<0);
+        rctx.arc(0,0,r+23,side*Math.PI/12,0,side>0);
+        rctx.closePath();
+        rctx.fill();
+        rctx.stroke();
+      }
+    }
+    rctx.rotate(Math.PI/6);
   }
-  // Concentric gothic stone tracery rings & lancet trefoils
-  [64, 138, 204, 242].forEach((rad, idx) => {
-    rctx.strokeStyle = idx === 3 ? '#c8a66a' : '#12151e';
-    rctx.lineWidth = idx === 3 ? 12 : 8;
-    rctx.beginPath(); rctx.arc(rcx, rcy, rad, 0, Math.PI * 2); rctx.stroke();
-  });
-  for (let i = 0; i < 16; i++) {
-    const a = ((i + 0.5) / 16) * Math.PI * 2;
-    rctx.fillStyle = i % 2 === 0 ? '#ffe59c' : '#7ae2ff';
-    rctx.beginPath();
-    rctx.arc(rcx + Math.cos(a) * 172, rcy + Math.sin(a) * 172, 16, 0, Math.PI * 2);
-    rctx.fill();
-    rctx.strokeStyle = '#12151e'; rctx.lineWidth = 4; rctx.stroke();
+  rctx.fillStyle = '#ffde98';
+  rctx.beginPath();
+  for (let i=0; i<24; i++) {
+    const a=i*Math.PI/12, r=i%2 ? 23 : 56;
+    rctx.lineTo(r*Math.cos(a),r*Math.sin(a));
   }
+  rctx.fill();
+  rctx.stroke();
   const roseTex = new THREE.CanvasTexture(roseC);
   roseTex.colorSpace = THREE.SRGBColorSpace;
   const roseGlassMat = new THREE.MeshStandardMaterial({
@@ -491,16 +491,45 @@ export function createTownPBRMaterials(windTimeUniform) {
   });
 
   const contactShadowMat = createContactShadowMaterial();
-  // Reflective Physical Medieval Casement Window Glass (catches live sky & warm sunlit envMap!)
+  // Reflective Physical Medieval Casement Window Glass (catches live sky + warm amber interior glow at dusk/dawn!)
   const windowGlassMat = new THREE.MeshPhysicalMaterial({
     color: 0x263a52,
-    emissive: new THREE.Color(0x5a4222),
-    emissiveIntensity: 0.24,
+    emissive: new THREE.Color(0xffb454),
+    emissiveIntensity: 0.22,
     roughness: 0.09,
     metalness: 0.18,
     clearcoat: 1.0,
     clearcoatRoughness: 0.06
   });
+
+  // Shared Warm Lantern Glass Material (triggers soft golden halo in aincrad-lighting.js linear bloom!)
+  const warmLanternMat = new THREE.MeshStandardMaterial({
+    color: 0xfff3d4,
+    emissive: new THREE.Color(0xffc05c),
+    emissiveIntensity: 1.15,
+    roughness: 0.2,
+    metalness: 0.05
+  });
+
+  // Procedural Striped European Market Awning Textures (crimson/ivory & sapphire/ivory)
+  function makeAwningTex(stripeHex) {
+    const ac = document.createElement('canvas');
+    ac.width = 256; ac.height = 128;
+    const actx = ac.getContext('2d');
+    const stripeW = 32;
+    for (let x = 0; x < 256; x += stripeW) {
+      actx.fillStyle = (x / stripeW) % 2 === 0 ? stripeHex : '#f3ebd8';
+      actx.fillRect(x, 0, stripeW, 128);
+    }
+    // Subtle woven fabric horizontal texture & dark bottom trim
+    actx.fillStyle = 'rgba(20, 14, 10, 0.12)';
+    for (let y = 0; y < 128; y += 6) actx.fillRect(0, y, 256, 1);
+    actx.fillStyle = '#d4aa58';
+    actx.fillRect(0, 118, 256, 10);
+    return finalizeColorTex(ac, 2, 1);
+  }
+  const awningCrimsonMat = new THREE.MeshStandardMaterial({ map: makeAwningTex('#9c2332'), roughness: 0.78 });
+  const awningAzureMat = new THREE.MeshStandardMaterial({ map: makeAwningTex('#234c75'), roughness: 0.78 });
 
   return {
     plazaCobbleMat,
@@ -521,14 +550,26 @@ export function createTownPBRMaterials(windTimeUniform) {
     boulderMat,
     contactShadowMat,
     windowGlassMat,
+    warmLanternMat,
+    awningCrimsonMat,
+    awningAzureMat,
     fireMat
   };
 }
 
 /* =========================================================
  * LIVE 2048x1024 CANON MONUMENT OF LIFE WALL TEXTURE
- * (All 10,000 SAO Players + Struck-Through Fallen Names + Live Repo Builders!)
+ * 開服時刻的名錄節錄與建造者銘牌
  * ========================================================= */
+// 開服時刻的碑文快照，與查詢視窗共用同一份名錄。
+export const registry = ['Agil', 'Argo', 'Asuna', 'Caynz', 'Coper', 'Corvatz', 'Diavel', 'Ducker', 'Egbert', 'Fuujin', 'Godfree', 'Grimlock', 'Griselda', 'Heathcliff', 'Hafner', 'Keita', 'Kibaou', 'Kirito', 'Klein', 'Kobatz', 'Kuradeel', 'Lind', 'Lisbeth', 'Morte', 'Nautilus', 'Nezha', 'Nishida', 'PoH', 'Rosalia', 'Sachi', 'Sasha', 'Sasamaru', 'Schmitt', 'Shivata', 'Silica', 'Tetsuo', 'Thinker', 'Yolko', 'Yulier', 'Yuna'];
+const roots = ['Ael','Bel','Cal','Dor','Eri','Fal','Gar','Hal','Ira','Jin','Kai','Leo','Mir','Nox','Orv','Pax','Ren','Sol','Tor','Val','Wyr','Xan','Yor','Zen'];
+for (const suffix of ['ric','win','den']) {
+  for (const root of roots) registry.push(root + suffix);
+}
+registry.sort();
+registry.length = Math.min(registry.length, 108);
+
 export function buildMonumentOfLifeTexture(builders = []) {
   const c = document.createElement('canvas');
   c.width = 2048;
@@ -569,72 +610,20 @@ export function buildMonumentOfLifeTexture(builders = []) {
 
   ctx.fillStyle = 'rgba(145, 224, 255, 0.85)';
   ctx.font = '500 22px monospace';
-  ctx.fillText('AINCRAD CARDINAL SYSTEM REGISTRY   |   ALIVE: 9,853   |   DECEASED: 147   |   TOTAL PLAYERS: 10,000', 1024, 146);
+  ctx.fillText('AINCRAD CARDINAL SYSTEM REGISTRY   |   OPENING RECORD   |   2022.11.06 13:00   |   TOTAL PLAYERS: 10,000', 1024, 146);
 
   ctx.strokeStyle = 'rgba(216, 184, 120, 0.45)';
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(140, 170); ctx.lineTo(1908, 170); ctx.stroke();
 
-  // Authentic SAO Canon Roster (Alphabetized columns with sharp horizontal strike-through on fallen players!)
-  const canonRoster = [
-    { name: 'Agil', dead: false },
-    { name: 'Argo', dead: false },
-    { name: 'Asuna', dead: false },
-    { name: 'Caynz', dead: false },
-    { name: 'Coper', dead: true, note: '2022.11.06  F001' },
-    { name: 'Corvatz', dead: true, note: '2024.10.17  F074' },
-    { name: 'Diavel', dead: true, note: '2022.12.04  F001 BOSS' },
-    { name: 'Ducker', dead: true, note: '2023.06.22  F027 TRAP' },
-    { name: 'Egbert', dead: false },
-    { name: 'Fuujin', dead: false },
-    { name: 'Godfree', dead: true, note: '2024.10.23  F055' },
-    { name: 'Grimlock', dead: false },
-    { name: 'Griselda', dead: true, note: '2023.10.04  F057' },
-    { name: 'Heathcliff', dead: false },
-    { name: 'Hafner', dead: false },
-    { name: 'Keita', dead: true, note: '2023.06.22  F027' },
-    { name: 'Kibaou', dead: false },
-    { name: 'Kirito', dead: false },
-    { name: 'Klein', dead: false },
-    { name: 'Kobatz', dead: true, note: '2024.10.17  F074' },
-    { name: 'Kuradeel', dead: true, note: '2024.10.23  F055' },
-    { name: 'Lind', dead: false },
-    { name: 'Lisbeth', dead: false },
-    { name: 'Morte', dead: false },
-    { name: 'Nautilus', dead: false },
-    { name: 'Nezha', dead: false },
-    { name: 'Nishida', dead: false },
-    { name: 'PoH', dead: false },
-    { name: 'Rosalia', dead: false },
-    { name: 'Sachi', dead: true, note: '2023.06.22  F027 TRAP' },
-    { name: 'Sasha', dead: false },
-    { name: 'Sasamaru', dead: true, note: '2023.06.22  F027 TRAP' },
-    { name: 'Schmitt', dead: false },
-    { name: 'Shivata', dead: false },
-    { name: 'Silica', dead: false },
-    { name: 'Tetsuo', dead: true, note: '2023.06.22  F027 TRAP' },
-    { name: 'Thinker', dead: false },
-    { name: 'Yolko', dead: false },
-    { name: 'Yulier', dead: false },
-    { name: 'Yuna', dead: true, note: '2024.04.12  F040' }
-  ];
-
-  const fillerPrefixes = ['Ael', 'Bel', 'Cal', 'Dor', 'Eri', 'Fal', 'Gar', 'Hal', 'Ira', 'Jin', 'Kai', 'Leo', 'Mir', 'Nox', 'Orv', 'Pax', 'Ren', 'Sol', 'Tor', 'Val', 'Wyr', 'Xan', 'Yor', 'Zen'];
-  const fillerSuffixes = ['ric', 'win', 'den', 'vos', 'lin', 'mar', 'tek', 'sor', 'van', 'kuro', 'hime', 'blade', 'fang', 'ward'];
-  const fullList = [...canonRoster];
-  for (let i = 0; i < 86; i++) {
-    const nm = fillerPrefixes[i % fillerPrefixes.length] + fillerSuffixes[(i * 7) % fillerSuffixes.length];
-    const dead = (i % 13 === 4);
-    fullList.push({ name: nm, dead, note: dead ? `2023.0${(i % 8) + 1}.1${i % 9}  F0${(i % 25) + 2}` : '' });
-  }
-  fullList.sort((a, b) => a.name.localeCompare(b.name));
+  const fullList = registry;
 
   ctx.textAlign = 'left';
   const cols = 6;
-  const rowsPerCol = 21;
+  const rowsPerCol = 18;
   const colW = 312;
   const startX = 96;
-  const startY = 214;
+  const startY = 212;
   const rowH = 29;
 
   for (let i = 0; i < Math.min(fullList.length, cols * rowsPerCol); i++) {
@@ -642,50 +631,43 @@ export function buildMonumentOfLifeTexture(builders = []) {
     const row = i % rowsPerCol;
     const x = startX + col * colW;
     const y = startY + row * rowH;
-    const entry = fullList[i];
-
-    ctx.font = entry.dead ? '400 20px monospace' : '500 21px monospace';
-    ctx.fillStyle = entry.dead ? 'rgba(175, 148, 152, 0.56)' : 'rgba(218, 240, 255, 0.92)';
-    ctx.fillText(entry.name, x, y);
-
-    if (entry.dead) {
-      // Iconic SAO Sharp Horizontal Death Strike-Through Line!
-      const tw = ctx.measureText(entry.name).width;
-      ctx.strokeStyle = 'rgba(242, 72, 92, 0.92)';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(x - 4, y - 6);
-      ctx.lineTo(x + tw + 8, y - 6);
-      ctx.stroke();
-
-      if (entry.note) {
-        ctx.font = '400 13px monospace';
-        ctx.fillStyle = 'rgba(242, 108, 122, 0.72)';
-        ctx.fillText(entry.note, x + tw + 14, y - 1);
-      }
-    }
+    ctx.font = '500 21px monospace';
+    ctx.fillStyle = 'rgba(218, 240, 255, 0.92)';
+    ctx.fillText(fullList[i], x, y);
   }
 
-  // Bottom Golden Honor Plaque: LIVE REAL GITHUB BUILDERS OF THIS REPOSITORY!
-  ctx.strokeStyle = 'rgba(216, 184, 120, 0.55)';
+  // Bottom Golden Honor Plaque: LIVE REAL GITHUB BUILDERS OF THIS REPOSITORY (auto-scales for 23..100+ builders!)
+  ctx.strokeStyle = 'rgba(216, 184, 120, 0.58)';
   ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(120, 834); ctx.lineTo(1928, 834); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(120, 744); ctx.lineTo(1928, 744); ctx.stroke();
+
+  const list = Array.isArray(builders) && builders.length
+    ? builders.map(b => `@${b.handle}`)
+    : [
+        '@waterdolphinkiller', '@7766846', '@BearTechnician', '@kttcat', '@tsengpo', '@james941022',
+        '@p2586033', '@roblox01011', '@Lun8211', '@SYZBZ', '@hozircon', '@chiaomao666',
+        '@michaelthwan', '@dimon-kee', '@dominickwan1025', '@jeffrey14023', '@jeffery0103', '@sanxian-4348',
+        '@tommykm', '@BlackShadowLimit', '@bruceko', '@HentaiP', '@tony54812026'
+      ];
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f3d89b';
   ctx.font = '600 24px Georgia, serif';
-  ctx.fillText('ARCHITECTS OF AINCRAD  //  LIVE OPEN-SOURCE FLOOR KEEPERS', 1024, 874);
+  ctx.fillText(`ARCHITECTS OF AINCRAD  //  LIVE OPEN-SOURCE BUILDERS (${list.length})`, 1024, 782);
 
-  const list = Array.isArray(builders) && builders.length
-    ? builders.map(b => `@${b.handle}`)
-    : ['@waterdolphinkiller', '@7766846', '@tsengpo', '@BearTechnician', '@roblox01011', '@jeffery0103', '@SYZBZ', '@kttcat', '@Lun8211'];
-
-  ctx.font = '600 24px monospace';
+  const perRow = list.length <= 18 ? 6 : (list.length <= 28 ? 6 : (list.length <= 42 ? 7 : 8));
+  const maxRows = 5;
+  const rows = [];
+  for (let i = 0; i < list.length && rows.length < maxRows; i += perRow) {
+    rows.push(list.slice(i, i + perRow).join('   ·   '));
+  }
+  const fontSize = rows.length <= 3 ? 21 : (rows.length === 4 ? 19 : 17);
+  const lineGap = rows.length <= 3 ? 42 : (rows.length === 4 ? 38 : 33);
+  ctx.font = `600 ${fontSize}px monospace`;
   ctx.fillStyle = '#ffe9b2';
-  const row1 = list.slice(0, 5).join('    ·    ');
-  const row2 = list.slice(5, 11).join('    ·    ');
-  ctx.fillText(row1, 1024, 920);
-  if (row2) ctx.fillText(row2, 1024, 956);
+  rows.forEach((line, idx) => {
+    ctx.fillText(line, 1024, 828 + idx * lineGap, 1860);
+  });
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -815,89 +797,7 @@ export function buildBlackIronPalace(mats) {
   northWall.receiveShadow = true;
   g.add(northWall);
 
-  // Front South Fortress Facade (z = +18.2) WITH 10.4m-WIDE × 12m-TALL OPEN WALK-IN GATEWAY!
-  [-12.5, 12.5].forEach(fx => {
-    const frontWall = new THREE.Mesh(new THREE.BoxGeometry(14.6, 23, 2.4), blackIronMat);
-    frontWall.position.set(fx, 11.5, 18.2);
-    frontWall.castShadow = true;
-    frontWall.receiveShadow = true;
-    g.add(frontWall);
-  });
-  const frontHeader = new THREE.Mesh(new THREE.BoxGeometry(10.8, 11.2, 2.4), blackIronMat);
-  frontHeader.position.set(0, 17.4, 18.2);
-  frontHeader.castShadow = true;
-  g.add(frontHeader);
-
-  // --- MONUMENTAL 3D GOTHIC FRONT BUTTRESSES, PORTICO ARCHIVOLTS & ROOFLINE BATTLEMENT ---
-  // 4 Stepped Sculpted Gothic Buttresses projecting forward (+Z) to break flat facade silhouette!
-  [-15.2, -6.5, 6.5, 15.2].forEach((bx, idx) => {
-    const isInner = idx === 1 || idx === 2;
-    const bw = isInner ? 2.1 : 2.5;
-    const lowerPier = new THREE.Mesh(new THREE.BoxGeometry(bw, 13.5, 2.2), glossyIronMat);
-    lowerPier.position.set(bx, 6.75, 19.7);
-    lowerPier.castShadow = true;
-    lowerPier.receiveShadow = true;
-    g.add(lowerPier);
-
-    const upperPier = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.78, 11.2, 1.55), blackIronMat);
-    upperPier.position.set(bx, 18.6, 19.45);
-    upperPier.castShadow = true;
-    g.add(upperPier);
-
-    // Brass belt courses & pointed gothic pinnacle finials
-    [5.2, 13.4, 23.6].forEach(ry => {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.32, 0.34, 2.35), brassMat);
-      band.position.set(bx, ry, 19.55);
-      g.add(band);
-    });
-    const pinnacle = new THREE.Mesh(new THREE.ConeGeometry(bw * 0.56, 4.6, 4), wroughtIronMat);
-    pinnacle.position.set(bx, 26.4, 19.45);
-    pinnacle.rotation.y = Math.PI / 4;
-    pinnacle.castShadow = true;
-    g.add(pinnacle);
-  });
-
-  // Recessed 3-Tier Concentric Gothic Portal Archivolts + Twin Heraldic Columns!
-  [
-    { r: 5.55, t: 0.44, z: 20.15, mat: glossyIronMat },
-    { r: 5.20, t: 0.34, z: 19.72, mat: brassMat },
-    { r: 4.85, t: 0.30, z: 19.35, mat: wroughtIronMat }
-  ].forEach(a => {
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(a.r, a.t, 12, 36, Math.PI), a.mat);
-    arch.position.set(0, 8.15, a.z);
-    arch.castShadow = true;
-    g.add(arch);
-  });
-  [-5.4, 5.4].forEach(px => {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.54, 8.2, 12), glossyIronMat);
-    col.position.set(px, 4.1, 19.95);
-    col.castShadow = true;
-    g.add(col);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.55, 1.35), brassMat);
-    cap.position.set(px, 8.2, 19.95);
-    g.add(cap);
-  });
-
-  // Horizontal Cornice & Battlement Crenellations along top of front fortress facade (y = 23.6)
-  const frontCornice = new THREE.Mesh(new THREE.BoxGeometry(39.6, 0.9, 3.2), glossyIronMat);
-  frontCornice.position.set(0, 23.4, 18.7);
-  frontCornice.castShadow = true;
-  g.add(frontCornice);
-  for (let mx = -17.5; mx <= 17.5; mx += 2.5) {
-    const merlon = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.45, 0.9), wroughtIronMat);
-    merlon.position.set(mx, 24.55, 19.75);
-    merlon.castShadow = true;
-    g.add(merlon);
-  }
-  // Twin Pointed Blind Clerestory Niche Arches flanking the Rose Window
-  [-10.8, 10.8].forEach(nx => {
-    const nicheFrame = new THREE.Mesh(new THREE.BoxGeometry(3.4, 7.6, 0.7), wroughtIronMat);
-    nicheFrame.position.set(nx, 15.6, 19.55);
-    g.add(nicheFrame);
-    const nichePane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 6.8), mats.windowGlassMat);
-    nichePane.position.set(nx, 15.6, 19.92);
-    g.add(nichePane);
-  });
+  g.add(buildPalaceFront(mats));
 
   [-5.1, 5.1].forEach((gx, idx) => {
     const openDoor = new THREE.Mesh(new THREE.BoxGeometry(0.45, 11.4, 4.8), glossyIronMat);
@@ -906,27 +806,6 @@ export function buildBlackIronPalace(mats) {
     openDoor.castShadow = true;
     g.add(openDoor);
   });
-
-  // Deeply Recessed 3D Sculpted Gothic Stained-Glass Rose Window (with 8 3D brass tracery ribs!)
-  const roseHood = new THREE.Mesh(new THREE.TorusGeometry(3.75, 0.44, 12, 36), glossyIronMat);
-  roseHood.position.set(0, 17.8, 19.75);
-  roseHood.castShadow = true;
-  g.add(roseHood);
-  const roseOuter = new THREE.Mesh(new THREE.TorusGeometry(3.38, 0.28, 12, 36), brassMat);
-  roseOuter.position.set(0, 17.8, 19.92);
-  g.add(roseOuter);
-  const roseInnerRing = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.14, 8, 28), brassMat);
-  roseInnerRing.position.set(0, 17.8, 19.94);
-  g.add(roseInnerRing);
-  for (let i = 0; i < 8; i++) {
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.14, 0.22), wroughtIronMat);
-    spoke.position.set(0, 17.8, 19.86);
-    spoke.rotation.z = (i / 8) * Math.PI;
-    g.add(spoke);
-  }
-  const roseGlass = new THREE.Mesh(new THREE.CircleGeometry(3.25, 36), mats.roseGlassMat);
-  roseGlass.position.set(0, 17.8, 19.65);
-  g.add(roseGlass);
 
   // --- C. BYZANTINE HAGIA-SOPHIA INSPIRED MASSIVE RIBBED BLACK-IRON DOME + 4 FORTRESS TOWERS ---
   const roofDeck = new THREE.Mesh(new THREE.BoxGeometry(40, 1.4, 41), blackIronMat);
@@ -941,7 +820,7 @@ export function buildBlackIronPalace(mats) {
 
   const domeCap = new THREE.Mesh(
     new THREE.SphereGeometry(14.8, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),
-    new THREE.MeshStandardMaterial({ color: 0x222938, roughness: 0.28, metalness: 0.86, side: THREE.DoubleSide })
+    new THREE.MeshStandardMaterial({ color: 0x3d5367, roughness: 0.48, metalness: 0.67, side: THREE.DoubleSide })
   );
   domeCap.position.set(0, 28.2, -1.0);
   domeCap.castShadow = true;
@@ -964,7 +843,7 @@ export function buildBlackIronPalace(mats) {
   domeSpire.position.set(0, 52.0, -1.0);
   g.add(domeSpire);
 
-  [[-19.2, 18.2], [19.2, 18.2], [-19.2, -20.2], [19.2, -20.2]].forEach(([tx, tz]) => {
+  [[-19.2, -20.2], [19.2, -20.2]].forEach(([tx, tz]) => {
     const shaft = new THREE.Mesh(new THREE.BoxGeometry(6.2, 31, 6.2), blackIronMat);
     shaft.position.set(tx, 15.5, tz);
     shaft.castShadow = true;
@@ -1100,244 +979,6 @@ export function buildBlackIronPalace(mats) {
 }
 
 /* =========================================================
- * 3. MEDIEVAL EUROPEAN HALF-TIMBERED TOWN HOUSE BUILDER
- * ========================================================= */
-export function buildMedievalTownHouse(mats, { w = 9.5, h = 9.5, d = 8.4, useSlate = false, hasAwning = true } = {}) {
-  const g = new THREE.Group();
-  const { limestoneMat, tudorMat, terracottaMat, slateRoofMat, oakWoodMat, wroughtIronMat, brassMat, windowGlassMat, contactShadowMat } = mats;
-
-  // Soft Baked Contact Shadow Apron under building footprint (grounds architecture cleanly on cobbles!)
-  if (contactShadowMat) {
-    const aoApron = new THREE.Mesh(new THREE.PlaneGeometry(w + 3.2, d + 3.2), contactShadowMat);
-    aoApron.rotation.x = -Math.PI / 2;
-    aoApron.position.y = 0.055;
-    g.add(aoApron);
-  }
-
-  // Ground Floor: Heavy Carved Limestone Base + Corner Stone Quoins
-  const groundH = h * 0.42;
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w, groundH, d), limestoneMat);
-  base.position.y = groundH / 2;
-  base.castShadow = true;
-  base.receiveShadow = true;
-  g.add(base);
-  [-w / 2, w / 2].forEach(qx => {
-    const quoin = new THREE.Mesh(new THREE.BoxGeometry(0.42, groundH, 0.44), limestoneMat);
-    quoin.position.set(qx, groundH / 2, d / 2);
-    g.add(quoin);
-  });
-
-  // Cantilevered Upper Half-Timbered Tudor Story (overhangs ground story authentically!)
-  const upperH = h * 0.58;
-  const uw = w + 0.7;
-  const ud = d + 0.7;
-  const upper = new THREE.Mesh(new THREE.BoxGeometry(uw, upperH, ud), tudorMat);
-  upper.position.y = groundH + upperH / 2;
-  upper.castShadow = true;
-  upper.receiveShadow = true;
-  g.add(upper);
-
-  // TRUE 3D PROTRUDING TUDOR OAK TIMBER RELIEF + DEEP RECESSED PHYSICAL REFLECTIVE WINDOWS!
-  const frontZ = ud / 2 + 0.05;
-  // Horizontal oak stringcourses & vertical structural timber posts
-  [groundH + 0.14, groundH + upperH * 0.5, h - 0.12].forEach(by => {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(uw + 0.12, 0.24, 0.18), oakWoodMat);
-    rail.position.set(0, by, frontZ);
-    rail.castShadow = true;
-    g.add(rail);
-  });
-  [-uw / 2 + 0.14, -uw * 0.18, uw * 0.18, uw / 2 - 0.14].forEach(px => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, upperH + 0.06, 0.18), oakWoodMat);
-    post.position.set(px, groundH + upperH / 2, frontZ);
-    post.castShadow = true;
-    g.add(post);
-  });
-
-  // Deeply Recessed 3D Casement Windows (Reflective Physical Glass catching live sky + 3D sills & mullions!)
-  [-uw * 0.33, 0, uw * 0.33].forEach((wx, idx) => {
-    const ww = idx === 1 ? 1.85 : 1.35;
-    const wh = 1.95;
-    const wy = groundH + upperH * 0.55;
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.28, wh + 0.28, 0.22), oakWoodMat);
-    frame.position.set(wx, wy, frontZ + 0.02);
-    frame.castShadow = true;
-    g.add(frame);
-
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), windowGlassMat);
-    glass.position.set(wx, wy, frontZ + 0.14);
-    g.add(glass);
-
-    // 3D Cross Mullions & Protruding Oak Window Sill
-    const mV = new THREE.Mesh(new THREE.BoxGeometry(0.08, wh, 0.08), oakWoodMat);
-    mV.position.set(wx, wy, frontZ + 0.16);
-    const mH = new THREE.Mesh(new THREE.BoxGeometry(ww, 0.08, 0.08), oakWoodMat);
-    mH.position.set(wx, wy, frontZ + 0.16);
-    const sill = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.44, 0.16, 0.38), oakWoodMat);
-    sill.position.set(wx, wy - wh / 2 - 0.12, frontZ + 0.12);
-    g.add(mV, mH, sill);
-  });
-
-  // Dark Oak Corbel Beams supporting the overhang
-  for (let i = -2; i <= 2; i++) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, d + 1.05), oakWoodMat);
-    beam.position.set(i * (w * 0.2), groundH + 0.04, 0);
-    beam.castShadow = true;
-    g.add(beam);
-  }
-
-  // True Half-Timbered Triangular Gable Walls (Plaster with properly normalized architectural UVs — ZERO tiling bug!)
-  const roofH = h * 0.56;
-  const halfW = uw * 0.5;
-  const gableShape = new THREE.Shape();
-  gableShape.moveTo(-halfW, 0);
-  gableShape.lineTo(halfW, 0);
-  gableShape.lineTo(0, roofH);
-  gableShape.closePath();
-  const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: ud, bevelEnabled: false });
-  gableGeo.translate(0, 0, -ud / 2);
-  // Normalize ExtrudeGeometry world-unit UVs so real Poly Haven lime plaster renders at natural 1:1 scale!
-  const gUv = gableGeo.attributes.uv;
-  for (let i = 0; i < gUv.count; i++) {
-    gUv.setXY(i, gUv.getX(i) * 0.14, gUv.getY(i) * 0.14);
-  }
-  gUv.needsUpdate = true;
-  const gableMesh = new THREE.Mesh(gableGeo, tudorMat);
-  gableMesh.position.y = h - 0.08;
-  gableMesh.castShadow = true;
-  gableMesh.receiveShadow = true;
-  g.add(gableMesh);
-
-  // Real 3D Diagonal Tudor Corner X-Braces on Upper Story Facade (no flat painted lines!)
-  const bayW = uw * 0.32;
-  const bayH = upperH * 0.48;
-  const diagLen = Math.hypot(bayW * 0.85, bayH * 0.85);
-  const diagAng = Math.atan2(bayH, bayW);
-  [-uw * 0.33, uw * 0.33].forEach(cx => {
-    [-1, 1].forEach(dir => {
-      const strut = new THREE.Mesh(new THREE.BoxGeometry(diagLen, 0.16, 0.14), oakWoodMat);
-      strut.position.set(cx, groundH + upperH * 0.26, frontZ - 0.01);
-      strut.rotation.z = dir * diagAng;
-      g.add(strut);
-    });
-  });
-
-  // 3D Gable King-Post, Collar Beam, Diagonal Gable Struts & Attic Window
-  const kingPost = new THREE.Mesh(new THREE.BoxGeometry(0.24, roofH * 0.90, 0.18), oakWoodMat);
-  kingPost.position.set(0, h + roofH * 0.45, frontZ);
-  g.add(kingPost);
-  const collarBeam = new THREE.Mesh(new THREE.BoxGeometry(halfW * 1.12, 0.22, 0.18), oakWoodMat);
-  collarBeam.position.set(0, h + roofH * 0.44, frontZ);
-  g.add(collarBeam);
-  [-1, 1].forEach(side => {
-    const gStrut = new THREE.Mesh(new THREE.BoxGeometry(halfW * 0.52, 0.16, 0.16), oakWoodMat);
-    gStrut.position.set(side * halfW * 0.34, h + roofH * 0.22, frontZ);
-    gStrut.rotation.z = side * 0.72;
-    g.add(gStrut);
-  });
-  const atticWin = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.35, 0.22), oakWoodMat);
-  atticWin.position.set(0, h + roofH * 0.34, frontZ + 0.02);
-  g.add(atticWin);
-  const atticGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.05), windowGlassMat);
-  atticGlass.position.set(0, h + roofH * 0.34, frontZ + 0.14);
-  g.add(atticGlass);
-
-  // Two Overhanging Sloped Shingle Roof Slabs + Carved Oak Gable Bargeboards
-  const roofMat = useSlate ? slateRoofMat : terracottaMat;
-  const slopeLen = Math.hypot(halfW + 0.65, roofH + 0.35);
-  const slopeAng = Math.atan2(roofH, halfW);
-  const roofLenZ = d + 2.0;
-  [-1, 1].forEach(side => {
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.26, roofLenZ), roofMat);
-    slab.position.set(side * (halfW * 0.5 + 0.12), h + roofH * 0.5 + 0.08, 0);
-    slab.rotation.z = -side * slopeAng;
-    slab.castShadow = true;
-    slab.receiveShadow = true;
-    g.add(slab);
-
-    [-roofLenZ / 2, roofLenZ / 2].forEach(fz => {
-      const fascia = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.1, 0.34, 0.24), oakWoodMat);
-      fascia.position.set(side * (halfW * 0.5 + 0.12), h + roofH * 0.5 + 0.05, fz);
-      fascia.rotation.z = -side * slopeAng;
-      g.add(fascia);
-    });
-  });
-  const ridgeBeam = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, roofLenZ + 0.3), oakWoodMat);
-  ridgeBeam.position.set(0, h + roofH + 0.18, 0);
-  g.add(ridgeBeam);
-
-  // Window Flower Boxes overflowing with Crimson & Gold Blossoms under Upper Casements!
-  const boxFoliageMat = new THREE.MeshStandardMaterial({ color: 0x2d6428, roughness: 0.85 });
-  const redBloomMat = new THREE.MeshStandardMaterial({ color: 0xc92a3e, roughness: 0.7 });
-  const goldBloomMat = new THREE.MeshStandardMaterial({ color: 0xf2bc38, roughness: 0.7 });
-  [-1.0, 1.0].forEach((side, idx) => {
-    const fbx = side * (uw * 0.33);
-    const fby = groundH + upperH * 0.22;
-    const fbz = frontZ + 0.24;
-    const planter = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.28, 0.36), oakWoodMat);
-    planter.position.set(fbx, fby, fbz);
-    g.add(planter);
-    for (let k = -2; k <= 2; k++) {
-      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), k % 2 === 0 ? boxFoliageMat : (idx === 0 ? redBloomMat : goldBloomMat));
-      bush.position.set(fbx + k * 0.28, fby + 0.22, fbz);
-      g.add(bush);
-    }
-  });
-
-  // Stone Chimney Stack rising through roof
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.15, roofH * 0.92, 1.15), limestoneMat);
-  chimney.position.set(w * 0.28, h + roofH * 0.52, -d * 0.22);
-  chimney.castShadow = true;
-  g.add(chimney);
-
-  // Ground-Floor Arched Stone Doorway, Recessed Oak Door & Stone Entry Step
-  const step = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.22, 1.0), limestoneMat);
-  step.position.set(0, 0.11, d / 2 + 0.45);
-  step.receiveShadow = true;
-  g.add(step);
-  const doorArch = new THREE.Mesh(new THREE.BoxGeometry(2.65, 3.3, 0.42), limestoneMat);
-  doorArch.position.set(0, 1.65, d / 2 + 0.08);
-  g.add(doorArch);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.95, 2.85, 0.46), oakWoodMat);
-  door.position.set(0, 1.42, d / 2 + 0.10);
-  g.add(door);
-
-  if (hasAwning) {
-    const awnMat = new THREE.MeshStandardMaterial({
-      color: useSlate ? 0x2a4d6e : 0x8f2230,
-      roughness: 0.76
-    });
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 0.14, 1.9), awnMat);
-    awning.position.set(0, groundH - 0.25, d / 2 + 0.88);
-    awning.rotation.x = 0.26;
-    awning.castShadow = true;
-    g.add(awning);
-
-    // Authentic Hanging Wrought-Iron Medieval Guild Signboard!
-    const signArm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.35), wroughtIronMat);
-    signArm.position.set(-w * 0.36, groundH + 0.1, d / 2 + 0.65);
-    g.add(signArm);
-    const signPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.96), oakWoodMat);
-    signPlaque.position.set(-w * 0.36, groundH - 0.42, d / 2 + 0.92);
-    signPlaque.castShadow = true;
-    g.add(signPlaque);
-    const signCrest = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.11, 12), brassMat);
-    signCrest.rotation.z = Math.PI / 2;
-    signCrest.position.set(-w * 0.36, groundH - 0.42, d / 2 + 0.92);
-    g.add(signCrest);
-  }
-
-  // Wrought-Iron Wall Lantern with Warm Glowing Glass
-  const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.72), wroughtIronMat);
-  bracket.position.set(w * 0.34, groundH - 0.45, d / 2 + 0.34);
-  g.add(bracket);
-  const bulb = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), new THREE.MeshBasicMaterial({ color: 0xffe49e }));
-  bulb.position.set(w * 0.34, groundH - 0.72, d / 2 + 0.62);
-  g.add(bulb);
-
-  return g;
-}
-
-/* =========================================================
  * 4. ORGANIC FORKED-BRANCH ALPHA-CARD OAK TREE (2026 REALISM!)
  * ========================================================= */
 export function buildOrganicOakTree(mats, seed = 1) {
@@ -1348,7 +989,7 @@ export function buildOrganicOakTree(mats, seed = 1) {
 
   // Tapered Gnarled Main Trunk with Flared Roots
   const trunkH = 3.6 + rand() * 1.1;
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.48, trunkH, 9), barkMat);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.31, trunkH, 10), barkMat);
   trunk.position.y = trunkH / 2;
   trunk.castShadow = true;
   trunk.receiveShadow = true;
@@ -1382,12 +1023,14 @@ export function buildOrganicOakTree(mats, seed = 1) {
   }
   boughEnds.push(new THREE.Vector3(0, trunkH + 1.0, 0));
 
-  // 58 Intersecting Alpha-Tested Leaf-Cluster Cards packed organically around bough ends!
+  // One draw per canopy, including the shadow pass.
   const cardGeo = new THREE.PlaneGeometry(2.15, 2.15);
-  const clusterCount = 58;
+  const clusterCount = 88;
+  const foliage = new THREE.InstancedMesh(cardGeo, leafCardMat, clusterCount);
+  foliage.castShadow = foliage.receiveShadow = true;
+  const card = new THREE.Object3D();
   for (let i = 0; i < clusterCount; i++) {
     const anchor = boughEnds[i % boughEnds.length];
-    const card = new THREE.Mesh(cardGeo, leafCardMat);
     const spread = 1.65;
     card.position.set(
       anchor.x + (rand() - 0.5) * spread * 2.0,
@@ -1401,10 +1044,10 @@ export function buildOrganicOakTree(mats, seed = 1) {
       rand() * Math.PI * 2,
       (rand() - 0.5) * 1.4
     );
-    card.castShadow = true;
-    card.receiveShadow = true;
-    g.add(card);
+    card.updateMatrix();
+    foliage.setMatrixAt(i, card.matrix);
   }
+  g.add(foliage);
 
   return g;
 }
@@ -1728,4 +1371,68 @@ export function makePetalFlowerTexture() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/* =========================================================
+ * 9. SAO LAUNCH-DAY FESTIVAL PENNANT BUNTING & WARM LANTERN GARLANDS
+ *    (Draped along East & West Tudor streetscapes — framing the sky cleanly!)
+ * ========================================================= */
+export function buildPlazaBuntingGarlands(mats) {
+  const g = new THREE.Group();
+  const cableMat = mats.wroughtIronMat;
+  const bulbGeo = new THREE.SphereGeometry(0.14, 8, 6);
+  const flagGeo = new THREE.ConeGeometry(0.22, 0.56, 3);
+  flagGeo.rotateX(Math.PI);
+
+  const flagPalette = [0xc9313d, 0xf2e4c4, 0xd8a33a, 0x2d6aa6].map(
+    (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.72, side: THREE.DoubleSide })
+  );
+
+  // Overhead catenary spans along the East & West Tudor facades (never crossing center Black Iron Palace sightline!)
+  const spans = [-16.5,16.5].flatMap(x => [
+    { a: [x, 7.6, -14], b: [x, 7.6, -4], sag: 1.1 },
+    { a: [x, 7.6, -4], b: [x, 7.6, 9.5], sag: 1.2 },
+    { a: [x, 7.6, 9.5], b: [x, 7.6, 17], sag: .8 }
+  ]);
+
+  const pA = new THREE.Vector3();
+  const pB = new THREE.Vector3();
+  const pt = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+
+  spans.forEach((sp, sIdx) => {
+    pA.set(...sp.a);
+    pB.set(...sp.b);
+    const steps = 12;
+    let prev = null;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      pt.lerpVectors(pA, pB, t);
+      pt.y -= Math.sin(t * Math.PI) * sp.sag;
+
+      if (prev) {
+        const segLen = prev.distanceTo(pt);
+        const mid = prev.clone().lerp(pt, 0.5);
+        const dir = pt.clone().sub(prev).normalize();
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, segLen, 5), cableMat);
+        seg.position.copy(mid);
+        seg.quaternion.setFromUnitVectors(up, dir);
+        g.add(seg);
+      }
+      if (i > 0 && i < steps) {
+        if (i % 2 === 0) {
+          const bulb = new THREE.Mesh(bulbGeo, mats.warmLanternMat);
+          bulb.position.set(pt.x, pt.y - 0.14, pt.z);
+          g.add(bulb);
+        } else {
+          const flag = new THREE.Mesh(flagGeo, flagPalette[(i + sIdx) % flagPalette.length]);
+          flag.position.set(pt.x, pt.y - 0.28, pt.z);
+          g.add(flag);
+        }
+      }
+      prev = pt.clone();
+    }
+  });
+
+  return g;
 }

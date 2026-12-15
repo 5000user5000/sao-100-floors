@@ -1,0 +1,174 @@
+{
+  "boss_skills": [
+    {
+      "active_s": 0.3,
+      "counter": "pillar cover / lateral move; shield block then Switch",
+      "damage_mult": 1.6,
+      "damage_pct_hp": {
+        "non_tank": 0.32,
+        "tank": 0.18
+      },
+      "hits": 1,
+      "hitstop_s": 0.08,
+      "id": "alaz_slag_bolt",
+      "name_zh": "熔渣彈",
+      "phase": [
+        1,
+        2,
+        3
+      ],
+      "post_motion_delay_ms": 800,
+      "pre_motion_ms": 1200,
+      "switch_window_s": 0.8,
+      "telegraph": "throat_sac_inflate + shell seams light tail-to-head + inhale audio"
+    },
+    {
+      "active_s": 2.4,
+      "counter": "cooling channel / behind pillar; burst throat sac in recovery",
+      "damage_mult": 0.55,
+      "damage_pct_hp_raidwide": [
+        0.25,
+        0.4
+      ],
+      "hits": 6,
+      "hitstop_s": 0.04,
+      "id": "alaz_sweep_spray",
+      "name_zh": "掃射噴吐",
+      "phase": [
+        1,
+        2,
+        3
+      ],
+      "post_motion_delay_ms": 1200,
+      "pre_motion_ms": 1000,
+      "switch_window_s": 1.2,
+      "telegraph": "head lowers, long inhale"
+    },
+    {
+      "active_s": 0.25,
+      "counter": "back-jump or shield brace, Switch out",
+      "damage_mult": 1.1,
+      "damage_pct_hp": {
+        "non_tank": 0.22,
+        "tank": 0.12
+      },
+      "hits": 1,
+      "hitstop_s": 0.06,
+      "id": "alaz_stomp",
+      "name_zh": "跺地震波",
+      "phase": [
+        1,
+        2,
+        3
+      ],
+      "post_motion_delay_ms": 600,
+      "pre_motion_ms": 800,
+      "switch_window_s": 0.6,
+      "telegraph": "foreleg raised"
+    },
+    {
+      "active_s": 1.5,
+      "counter": "tank orbits pillar; DPS Switch to throat sac",
+      "damage_mult": 1.3,
+      "damage_pct_hp": {
+        "non_tank": 0.45,
+        "tank": 0.28
+      },
+      "hits": 3,
+      "hitstop_s": 0.08,
+      "id": "alaz_triple_shot",
+      "name_zh": "蓄壓連射",
+      "phase": [
+        2,
+        3
+      ],
+      "post_motion_delay_ms": 1000,
+      "pre_motion_ms": 1000,
+      "switch_window_s": 1.0,
+      "telegraph": "seams pulse three times, targets top aggro"
+    },
+    {
+      "active_s": 1.0,
+      "counter": "channel/pillar shelter or interrupt",
+      "damage_mult": 3.2,
+      "damage_pct_hp_unmitigated": {
+        "non_tank": ">=1.0",
+        "tank": [
+          0.7,
+          0.95
+        ]
+      },
+      "hits": 1,
+      "hitstop_s": 0.12,
+      "id": "alaz_final_blast",
+      "interruptible": "focus throat sac during pre_motion -> 6s stagger (LA window)",
+      "name_zh": "全場蓄壓噴吐",
+      "phase": [
+        3
+      ],
+      "post_motion_delay_ms": 6000,
+      "pre_motion_ms": 2000,
+      "switch_window_s": 6.0,
+      "telegraph": "all seams blaze, music drops out, inhale only"
+    }
+  ],
+  "cooldown_bars": "none (post-motion is the cost)",
+  "floor": 13,
+  "fps": 60,
+  "note": "Frame data original design; no magic. Boss name anchor Integral Factor non-canon. fps basis 60. pre_motion_ms/post_motion_delay_ms in milliseconds (converted from seconds per cross-floor audit 2026-12-14); other *_s fields remain seconds. Player skill_id format skill-f013-<slug>.",
+  "player_sword_skills_recommended": [
+    {
+      "active_s": 0.35,
+      "damage_mult": 1.8,
+      "glow_color": "amber",
+      "hits": 1,
+      "hitstop_s": 0.1,
+      "id": "mace_silent_blow_ref",
+      "skill_id": "skill-f013-silent-blow",
+      "name_zh": "單手棍 Silent Blow（正典技能名，幀數據為本計畫設計參考）",
+      "note": "鈍擊碎熔渣甲殼，對應IF弱點鈍擊（非正典）之物理轉譯",
+      "post_motion_delay_ms": 700,
+      "pre_motion_ms": 450,
+      "proficiency_min": 200,
+      "weapon_class": "one_hand_mace"
+    },
+    {
+      "active_s": 0.2,
+      "damage_mult": 0.9,
+      "glow_color": "pale_cyan",
+      "hits": 1,
+      "hitstop_s": 0.03,
+      "id": "thrown_blade_quench",
+      "skill_id": "skill-f013-thrown-blade-quench",
+      "name_zh": "投擲刃・淬火點射",
+      "note": "命中水槽閘門機關或喉囊；遠程僅投擲刃，無弓箭",
+      "post_motion_delay_ms": 500,
+      "pre_motion_ms": 350,
+      "proficiency_min": 150,
+      "weapon_class": "throwing_blade"
+    },
+    {
+      "active_s": 0.5,
+      "damage_mult": 0,
+      "hits": 0,
+      "hitstop_s": 0.05,
+      "id": "shield_switch_brace",
+      "skill_id": "skill-f013-shield-switch-brace",
+      "name_zh": "盾衛 Switch 頂盾",
+      "note": "格擋熔渣彈後交棒近戰組推進",
+      "post_motion_delay_ms": 600,
+      "pre_motion_ms": 300,
+      "proficiency_min": 100,
+      "switch_window_s": 0.6,
+      "weapon_class": "shield"
+    }
+  ],
+  "proficiency_range": [
+    0,
+    1000
+  ],
+  "stagger_rule_s": [
+    0.4,
+    1.8
+  ]
+}

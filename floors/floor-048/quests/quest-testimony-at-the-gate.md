@@ -17,6 +17,7 @@ world_flags_set:
 ai_assisted: true
 ai_workflow: "AI 依原作考據（2024 年 4 月圈內事件後聖龍聯合於傳送門圍堵桐人）擴寫餘波；任務為本計畫原創，不改寫原作結局"
 human_curator: "@roblox01011"
+ai_role: "AI 依原作考據與計畫規範原創任務與深化狀態機，待人類層主審校；不改寫原作結局"
 ---
 
 # 📜 劇本與任務：傳送門前的證言
@@ -57,3 +58,25 @@ human_curator: "@roblox01011"
 - **World Flags**：見上三旗標，影響居民／公會態度與市集價格帶內波動。
 - **合規獎勵**：經驗、居民或公會好感、情報費（分支 C，金額於 Act V 經濟帶內）；無裝備獎勵——這條任務的報酬是信任。
 - **跨層伏筆**：證言紀錄中提到「有人在問舊水道的走法」——指向本層隱藏區域舊水道維修廊，也為紅名陰影的跨層氛圍留一筆（不認領長線節點）。
+
+## 5. 深化：分支狀態機與獎勵量化【本計畫原創】
+
+```yaml
+state_machine:
+  # 註：guard 欄的 branch_choice_locked／party_wipe_or_timeout 等為 quest 內部狀態、非 World Flag；只有 writes／flags_write 的 flag_f048_* 為 World Flag。
+  flow: "available -> investigation -> testimony_compiled -> disposition(protected|shared|sold) -> complete"
+  states: [available, in_progress, branch_pending, complete, failed_retryable]
+  transitions:
+    - {from: available, to: in_progress, guard: "prerequisites_met"}
+    - {from: in_progress, to: branch_pending, guard: "branch_point_reached"}
+    - {from: branch_pending, to: complete, guard: "branch_choice_locked", writes: "flag_f048_gate_testimony_*（三選一互斥）"}
+    - {from: in_progress, to: failed_retryable, guard: "party_wipe_or_timeout", note: "不寫入完成旗標，可重試；已消耗素材不返還須事前明示"}
+  flags_read: ["flag_f047_giant_forest_route_open", "flag_f047_water_channel_tactic_known", "flag_f047_escort_route_trusted"]
+  flags_write: "flag_f048_gate_testimony_*（三選一互斥）"
+  repeatable: false
+  save_schema: "quest_stage + branch_id + flags 持久化"
+reward_quantified:
+  col: 2500  # 五任務合計 23,250 ≈ 收入基準 77,500 的 30% 任務份額（reference-pack-3 口徑）
+  exp: "里程碑保底：約當 Lv64 EXP_to_Next 263,399 的 2-4%（主線取高、支線取低），標原創校準"
+  note: "獎勵不超 Act V 幕；高額分支以好感/價格後果平衡，不另增總池"
+```

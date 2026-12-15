@@ -103,6 +103,14 @@ human_curator: "@roblox01011"
 | 長線二《雲帆商隊》 | `lore/CROSS_FLOOR_THREADS.md`（既有節點 F008／F022 等） | 〈灰裡的信〉〈窯火不熄〉商路接力 |
 | 本層 Flags | 本層任務檔 | `flag_f013_sluice_repaired`／`flag_f013_sluice_bypassed`、`flag_f013_letter_delivered`、`flag_f013_supply_fair_price`、`flag_f013_inscription_read` 等，供上層引用 |
 
+## 深化規格索引（Tier 2，引擎可載入）
+
+- `design-spec.yaml`：tech 段（Three.js WebGPU+TSL/Rapier3D/Tripo3D）、EXP/HP 實算、Boss 傷害 %HP、收入與 base_col、zone tags/anti_crystal、world_flags
+- `data/frame-data.json`：Boss 五招＋推薦劍技幀數據（pre_motion_ms/post_motion_delay_ms 毫秒、damage_mult、hitstop、Switch 窗口；玩家劍技 skill_id 為 `skill-f013-<slug>`）【本計畫原創】
+- `deepening-modules.md`：任務狀態機/有代價分支、NPC 五類＋package_stack＋知識三級、空間地圖尺規、音樂狀態觸發
+- `bible-compliance-and-self-score.md`：聖經逐項對照表＋NARRATIVE 六維自評 95/100
+- `environment.yaml`：修復縮排並補 7 個 sub_zones
+
 ## AI 協作揭露
 
 本層由 AI 協助考據整理與結構化撰寫（`ai_assisted: true`），原創內容已就地標註，遊戲版來源已分層標明非正典；送交社群審核，歡迎校對與改寫。無官方拆包素材、無侵權音訊／圖片。

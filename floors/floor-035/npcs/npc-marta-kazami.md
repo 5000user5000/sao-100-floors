@@ -49,3 +49,5 @@ persona:
 
 - **類型**：3 任務與日常居民（旅店經營）（CORE_MECHANICS_SPEC §4）
 - **數據對接**：persona YAML 由引擎直接載入；world_flags 讀寫見牽連任務。
+
+- **同名註明**：與第 55 層瑪爾塔・鐵帳（Marta，中譯不同）為不同人；引擎以 character_id 為準。

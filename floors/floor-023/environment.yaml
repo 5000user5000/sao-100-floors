@@ -1,0 +1,46 @@
+# 第 23 層全感官環境規格【本計畫原創】
+floor: 23
+zone_id: "floor-023-forge-alley"
+zone_name: "鍛冶橫丁與山茶花原"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 協助建立環境參數表，經層主方向整合"
+physics: {gravity_m_s2: 9.81, atmospheric_pressure_kpa: 97.5, air_density_kg_m3: 1.15}
+climate:
+  base_temp_c: {day: 23.0, night: 14.0}
+  humidity_percent: 62
+  wind: {dominant_direction: "SE", speed_m_s_range: [1.0, 4.5], gust_character: "花原風緩，吹過工坊煙囪時錘聲與煙柱一起偏斜；炭窯村窯煙方向是全層天氣指標"}
+  weather_cycle:
+    - {state: "clear", probability: 0.55}
+    - {state: "overcast", probability: 0.25}
+    - {state: "brief_shower", probability: 0.15}
+    - {state: "ash_haze", probability: 0.05}
+lighting:
+  sky_dome_ceiling_height_m: 390
+  sunlight_kelvin_noon: 5700
+  sunset_kelvin: 2800
+  night_ambient_source: "工坊爐火與街燈籠；夜裡仍有零星錘聲——趕工的工坊不熄火"
+  steel_castle_visibility: "約 25%。血眼塔外露鉚接鋼柱、花原邊緣鋼鐵護欄與上層底盤陰影"
+sensory_details:
+  olfactory_scents:
+    - {source: "鍛冶橫丁", intensity: 0.7, note: "炭火、淬火水汽、鐵鏽與山茶花淡香混合"}
+    - {source: "炭窯村", intensity: 0.6, note: "針葉木炭的松脂煙香，承接第 22 層木材"}
+    - {source: "山茶花原", intensity: 0.45, note: "花香與黑土氣息，花季最濃"}
+  tactile_surfaces:
+    - {material: "工坊前石板", friction: 0.72, temperature_feel: "被爐火烘得溫熱，淬火水漬處濕滑", footstep_feedback: "堅實，混著鐵屑沙沙聲"}
+    - {material: "花原土層", friction: 0.6, temperature_feel: "鬆軟微濕，花瓣鋪地處更滑", footstep_feedback: "悶軟，掩蓋小型怪物接近聲"}
+    - {material: "黑岩丘陵", friction: 0.78, temperature_feel: "日曬後燙手，夜裡迅速轉涼", footstep_feedback: "清脆，碎石滾落聲是掘鼠警訊"}
+  soundscape_layers:
+    ambient_bed: "百座工坊錘聲錯落成潮為底，花原風與窯火聲在遠處"
+    midground_events: ["整街停錘的寂靜（主線事件）", "商隊到站的鈴聲", "夜裡趕工的零星錘聲"]
+    spatial_acoustics: "工坊街聲音密集但方向可辨；花原開闊衰減快；Boss 房錘聲節奏即機關週期"
+gameplay_modifiers:
+  forge_orders:
+    note: "鍛冶訂單交期影響工坊價格與 NPC 態度（主線旗標連動）【本計畫原創】"
+  charcoal_supply:
+    interface_flag: "flag_f022_cloudsail_order_fulfilled"
+    note: "第 22 層木材／湖產供應影響炭價；未觸發時炭價上漲但不鎖死攻略"
+zones:
+  - {zone_id: "loc_f023_forge_alley", name_zh: "鍛冶橫丁", tag: "safe_zone", spawn: true}
+  - {zone_id: "loc_f023_camellia_fields", name_zh: "山茶花原", tag: "field", spawn: false}
+  - {zone_id: "loc_f023_blood_eye_tower", name_zh: "血眼塔", tag: "labyrinth", spawn: false}

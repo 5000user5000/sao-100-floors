@@ -1,0 +1,218 @@
+# 第 27 層全感官環境規格（Floor 27 Sensory Environment Spec）
+# 錨點：原著錨點只有主城隆貝爾（Ronbaru）、直徑 7.4 km；參數數值為規格
+floor: 27
+zone_id: "floor-027-ronbaru"
+zone_name: "隆貝爾主城與龍眠溪谷（溫霧淺灘／針葉林坡／銀沙溪段／黑岩採掘面／龍眠迴廊）"
+human_curator: "@james941022"
+ai_assisted: true
+ai_role: "AI 依 Act III 規範與認領承諾（issue #145）建立環境參數，待人類逐字審校，送交社群審核（🔵社群校對期）"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.225
+
+climate:
+  base_temp_c:
+    day: 20.0
+    night: 11.0
+  humidity_percent: 68
+  wind:
+    dominant_direction: "SE"
+    speed_m_s_range: [0.5, 3.0]
+    gust_character: "谷口微風沿溪谷長軸緩流，只影響霧的流向與守望鈴輕響；風只作背景氛圍，不做主機制——本層主機制為呼吸週期驅動的熱與震動，與第 012 層風聲主題區隔"
+  weather_cycle:
+    - state: "warm_mist_breath"
+      probability: 0.45
+    - state: "clear_pine_light"
+      probability: 0.30
+    - state: "light_rain"
+      probability: 0.17
+    - state: "cold_fog_still"
+      probability: 0.08
+  breath_cycle:
+    period_s: 240
+    phases:
+      - phase: "inhale"
+        duration_s: 60
+        creek_temp_c: 18
+        note: "霧向谷底退去、能見度最高；聲音傳得最遠，震動累積 +50%"
+      - phase: "hold"
+        duration_s: 60
+        creek_temp_c: 24
+        note: "霧面靜止、全谷最安靜；守望鈴最敏感，金屬撞擊清晰可聞"
+      - phase: "exhale"
+        duration_s: 60
+        creek_temp_c: 34
+        note: "熱霧湧出、能見度最低；霧與溪聲掩蓋腳步，震動累積 -50%，熱計量快速累積"
+      - phase: "stir"
+        duration_s: 60
+        creek_temp_c: 26
+        note: "地底緩慢微震、守望鈴無風自響；震動計量衰減加倍（每秒 -4，基準每秒 -2）"
+
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 3000
+  night_ambient_source: "人工星幕微光、隆貝爾街燈與溪聲亭燈火；溪谷夜間只有守望台鈴陣的微光與溪面霧光"
+  steel_castle_visibility: "約 25%（Act III）。守望台鋼骨瞭望架、溪上鐵索步橋、採掘面鋼軌與迴廊熱氣閥為鋼鐵錨點；隆貝爾城內以原木、黑石與針葉林建材為主"
+
+zones:
+  - zone_id: "floor-027-ronbaru-town"
+    name_zh: "隆貝爾主城（谷口台地）"
+    canon_status: "城名為原著錨點；分區【本計畫原創】"
+    temp_c_range: [13.0, 23.0]
+    safe_zone: true
+    note: "隆貝爾全境為安全圈：轉移門廣場、守望台、測溫所、銀紋鍛冶坊、旅店溪聲亭、道具屋、公會聯絡所；城內震動不計入驚擾計量"
+  - zone_id: "floor-027-warm-shoal"
+    name_zh: "龍眠溪谷・溫霧淺灘"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [14.0, 30.0]
+    safe_zone: false
+    note: "熱計量教學區；霧棲蛙 Lv.40、溪鱗蜥 Lv.41 出沒，呼息期淺灘冒蒸氣"
+  - zone_id: "floor-027-pine-slope"
+    name_zh: "龍眠溪谷・針葉林坡"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [10.0, 20.0]
+    safe_zone: false
+    note: "震動傳得最遠，潛行時機練習場；針葉林梟 Lv.42 以震動索敵"
+  - zone_id: "floor-027-silver-sand-creek"
+    name_zh: "龍眠溪谷・銀沙溪段"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [15.0, 32.0]
+    safe_zone: false
+    note: "湖底銀沙（Act III 素材）採集點；吸息期下水、呼息前上岸，採集即計時"
+  - zone_id: "floor-027-blackrock-face"
+    name_zh: "龍眠溪谷・黑岩採掘面與霧源岩壁前"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [12.0, 28.0]
+    safe_zone: false
+    note: "黑岩重鐵採掘面與鋼軌，採掘震動為全層最大驚擾來源；黑岩採掘傀儡 Lv.43、驚擾事件霧源守衛構裝 Lv.44 菁英；霧源岩壁不可攀登、不可攻擊，不定義巨龍本體"
+  - zone_id: "floor-027-dragon-sleep-corridor"
+    name_zh: "龍眠迴廊（靜默鈴段／熱氣閥段）"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [14.0, 32.0]
+    safe_zone: false
+    note: "環形迴廊：配重石門開門震動計入計量，須呼息期操作；熱氣閥開關改變熱計量累積速率；霧源守衛構裝 Lv.44、熱氣閥守衛構裝 Lv.44"
+  - zone_id: "floor-027-vigil-terrace"
+    name_zh: "守望台（Boss 房）"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [13.0, 30.0]
+    safe_zone: false
+    diameter_m: 46
+    clearance_m: 18
+    note: "露天守望台，直徑 46m、淨空 ≥18m；守層 Boss 龍眠守望者・磐瞳，呼吸相位與熱／震動計量在此生效"
+
+sensory_details:
+  olfactory_scents:
+    - source: "隆貝爾轉移門廣場（清晨）"
+      intensity: 0.5
+      note: "溪水蒸氣的硫磺淡味混著針葉松脂與溪聲亭的早餐煙火"
+    - source: "銀紋鍛冶坊"
+      intensity: 0.65
+      note: "黑岩鋼爐火壓得極低，熱鐵與包布錘的焦布味；鍛冶聲刻意壓低是本層日常"
+    - source: "龍眠溪谷溫霧淺灘"
+      intensity: 0.55
+      note: "溫泉般的礦物味與濕苔，呼息期隨熱霧濃度升高"
+    - source: "龍眠迴廊・熱氣閥段"
+      intensity: 0.6
+      note: "熱石、機油與霧源深處傳來的、無法形容的溫暖氣息"
+  tactile_surfaces:
+    - material: "隆貝爾台地黑石板"
+      friction: 0.7
+      temperature_feel: "被溪霧長期浸潤，終日微涼潮潤"
+      footstep_feedback: "靴底敲擊沉實，呼吸刻度環的銀紋嵌線處有細微凹槽可感"
+    - material: "溫霧淺灘溪床卵石"
+      friction: 0.44
+      temperature_feel: "吸息期冰涼、呼息期溫熱，溫度即相位情報"
+      footstep_feedback: "卵石滾動聲在屏息期格外清晰，潛行須等呼息的溪聲掩蓋"
+    - material: "針葉林坡松針層"
+      friction: 0.58
+      temperature_feel: "松針層下黑土潮涼，坡面背陰處結薄霜"
+      footstep_feedback: "松針吸音但枯枝脆響，震動沿坡面傳得最遠"
+    - material: "黑岩採掘面碎石"
+      friction: 0.4
+      temperature_feel: "黑岩日曬後發燙，鋼軌冰涼"
+      footstep_feedback: "碎石滑動聲與鋼軌共鳴，採掘震動的聽覺來源"
+    - material: "守望台黑岩台面"
+      friction: 0.64
+      temperature_feel: "內圈近熱氣噴口溫熱、外圈冷霧微涼，站位即熱情報"
+      footstep_feedback: "銀紋刻線隨相位微亮，腳底溫度變化即噴口狀態情報"
+  taste_profiles:
+    - source: "旅店溪聲亭守望定食"
+      intensity: 0.5
+      note: "溫熱的溪魚湯與松子餅，為守望排班與攻略隊設計的味覺地標"
+    - source: "測溫所旁的霧茶攤"
+      intensity: 0.38
+      note: "以呼息期溪水沖泡的淡茶，傳聞交換點"
+  soundscape_layers:
+    ambient_bed: "溪聲與地底呼吸低鳴為全層底噪，隨呼吸相位漲落；主城疊加市集人聲、守望鈴輕響與鍛冶坊壓低的錘聲，溪谷深處只剩溪聲、霧滴與四分鐘一輪的呼吸"
+    midground_events:
+      - "守望鈴陣的示警鈴聲——震動計量跨越閾值的聽覺情報（原創聲景）"
+      - "銀紋鍛冶坊包布錘的悶響，與守望台的巡溪哨聲呼應"
+      - "公會聯絡所的排程爭論聲與互助會委託牆前的交談"
+      - "霧棲蛙鳴與林梟振翅——與守望鈴刻意區分音色，避免情報混淆"
+    spatial_acoustics: "溪谷形成長軸回音，屏息期聲音沿谷壁傳得最遠；迴廊內聲音被黑岩壁多次反射，守望鈴聲是方位錨"
+    sound_attenuation_db_per_10m: 2.4
+
+mist_system:
+  visibility_m:
+    warm_mist_breath: 60
+    clear_pine_light: 350
+    light_rain: 140
+    cold_fog_still: 35
+  breath_phase_visibility_m:
+    inhale: 320
+    hold: 180
+    exhale: 45
+    stir: 140
+  note: "能見度依 weather_cycle 與呼吸相位雙重切換；呼息期霧面掩護降低震動累積但推高熱計量"
+
+gameplay_modifiers:
+  breath_cycle_clock:
+    trigger: "進入龍眠溪谷野外、龍眠迴廊或 Boss 守望台"
+    effect: "240 秒呼吸週期運轉（吸息 60／屏息 60／呼息 60／餘震 60）：霧量、溪水溫度（18／24／34／26°C）與能見度隨相位切換，刻度盤與鈴聲同步提示"
+    duration_s: 240
+  note: "巨龍本體不作為可戰鬥單位登場，呼吸以環境參數呈現；Boss 戰後非戰鬥現身（霧散約 5 秒、谷底巨影翻身、鱗光一閃即沉回霧中）僅為演出參數，不定義本體；Boss Phase 3 週期縮短為 180 秒（各相位 45 秒）"
+  vibration_meter:
+    trigger: "奔跑、戰鬥、金屬撞擊、採掘（吸息期累積 +50%、呼息期 -50%、包布潛行靴 -15%、LA 守望鈴 -10%，疊加後累積倍率下限 0.3）"
+    effect: "全隊共享震動計量 0–100，隊伍 UI 計量條以分段色塊即時顯示貢獻來源（奔跑／戰鬥／金屬撞擊／採掘）並浮現最新貢獻者名字；停止製造震動 5 秒後每秒衰減 2 點、餘震期每秒衰減 4 點；40 守望鈴示警（鈴陣亮起＋鈴聲雙提示）；70 霧棲生物主動索敵；100 觸發驚擾事件（地底翻身微震＋霧源守衛構裝甦醒，Boss 房另觸發驚擾咆哮前搖 1.2 秒），計量歸零、120 秒冷卻（累積減半）"
+    duration_s: 120
+  note: "衰減：停止製造震動 5 秒後每秒 -2、餘震期每秒 -4；貢獻來源於隊伍 UI 可見；城內不計入；驚擾不秒殺、不喚醒巨龍本體"
+  heat_meter:
+    trigger: "呼息期停留溫霧淺灘／熱氣閥旁／Boss 房內圈噴口區，或銀沙溪段下水逾時"
+    effect: "個人熱計量 0–100：60 移速下降、回復結晶效果減半（熱霧扭曲＋溪水沸聲雙提示）；100 燙傷持續掉血（每秒約 1% HP），離開熱源 10 秒後每秒衰減 10 點"
+    duration_s: 10
+  note: "熱氣閥機關可關閉對應象限噴口一輪週期（60 秒冷卻）"
+  stealth_timing_window:
+    trigger: "呼息期於溪谷野外移動"
+    effect: "霧面與溪聲掩蓋腳步，震動累積 -50%（潛行窗口），但熱計量同步累積；吸息期視野最佳但震動累積 +50%"
+    duration_s: 60
+  note: "兩個相位互相拉扯，無免費最優解；與第 012 層風聲辨位區隔：本層情報為溫度與震動的量"
+  boss_arena_modifiers:
+    trigger: "Boss 戰開場依主線分支旗標判定場地狀態（見 boss.md 第 2 節）"
+    effect: "flag_f027_main_quiet_covenant 鈴陣校準、示警閾值提前至 30、首輪驚擾冷卻 180 秒；flag_f027_main_surveyed_quota 常態＋相位切換提前 5 秒預告；flag_f027_main_forced_mining 開場計量 40、內圈噴口首輪常開"
+    duration_s: 0
+  note: "duration_s 0 表示整場 Boss 戰適用；三分支互斥"
+  vigil_bell_night_threshold:
+    trigger: "支線《夜裡的守望鈴》分支 B 寫入 flag_f027_vigil_bell_watch_kept 後，夜間於龍眠溪谷野外（城內不計入震動計量，不適用）"
+    effect: "守望鈴陣的夜間公開示警閾值由震動計量 40 升至 50（計量達 50 才鈴陣亮起＋鈴聲雙提示）；僅夜間溪谷野外適用，白天野外維持 40，70 霧棲生物主動索敵與 100 驚擾閾值不變，Boss 房示警閾值亦不受影響（主線分支 A 校準的 30 照常）；與 LA 守望鈴個人預警（固定跨越 40／70 前 3 秒輕響、僅佩戴者可聞）為兩套獨立系統，不因本旗標改為 50／70"
+    duration_s: 0
+  note: "duration_s 0 表示旗標寫入後常駐生效（夜間限定）。與 LA 掉落「磐瞳的守望鈴」的個人預警是兩套獨立系統、不互相覆寫：LA 守望鈴固定於震動計量跨越 40／70 閾值前 3 秒輕響預警（僅佩戴者可聞），不因本旗標改為 50／70；因此分支 B 後夜間會出現計量 40–49 只有 LA 佩戴者先聽見私人預警、公開鈴陣到 50 才示警的落差——這正是調降敏感度的風險代價，兩套閾值並行不打架"
+
+sensory_hooks:
+  - hook_id: "hook_f027_vigil_bell_warning"
+    field: "sensory_details.soundscape_layers.midground_events"
+    note: "守望鈴示警聲，可被主線讀呼吸教學與支線《夜裡的守望鈴》引用：鈴聲不對，即是有人在夜裡製造震動的聽覺線索"
+  - hook_id: "hook_f027_breath_mist_rise"
+    field: "mist_system.breath_phase_visibility_m"
+    note: "呼吸相位霧量與能見度，可被主線與支線《溪水為什麼變燙》引用作相位判讀情報"
+  - hook_id: "hook_f027_creek_stone_temp"
+    field: "sensory_details.tactile_surfaces"
+    note: "淺灘卵石溫度隨相位變化，可被支線《溪水為什麼變燙》與銀沙採集引用作溫度情報"
+  - hook_id: "hook_f027_forge_muffled_hammer"
+    field: "sensory_details.olfactory_scents"
+    note: "銀紋鍛冶坊壓低的爐火與包布錘，可被支線《銀沙與黑岩》引用作日常守望細節"
+  - hook_id: "hook_f027_inn_letter_wall"
+    field: "lighting.night_ambient_source"
+    note: "溪聲亭燈火與未寄出的信牆，可被支線《沒有寄出的信》引用作夜間情感錨點"

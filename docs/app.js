@@ -27,6 +27,17 @@ const COPY = {
     btnPolicy: '設定修改規則',
     btnPlay: '🎮 Link Start · 複製 AI 試玩提示詞',
     btnPlay3D: '⚔️ Link Start · 進入 3D 實機試玩',
+    btnPlay3DF003: '🌲 Link Start · 進入第 3 層迷霧森林 3D 漫遊',
+    btnPlay3DF007: '🏟️ Link Start · 試玩第 7 層鬥技場 3D 機關原型',
+    btnPlay3DF010: '🎋 Link Start · 進入第 10 層和風竹林 3D 實機',
+    btnPlay3DF011: '🌉 Link Start · 試玩第 11 層載重吊橋互動 Demo',
+    btnPlay3DBoss: (n) => `🌊 Link Start · 進入第 ${n} 層 3D 完整世界`,
+    btnPlay3DF020: '☀️ Link Start · 試玩第 20 層太陽平原讀影 Demo',
+    btnPlay3DF027: '🐉 Link Start · 試玩第 27 層龍眠呼吸週期 Demo',
+    btnWhitecat: '進入白貓小鎮 3D 漫遊',
+    btnPlay3DF045: '💧 Link Start · 第 45 層琉璃水都 · 全層探索與澄階上城',
+    btnPlay3DF076: '⚡ Link Start · 進入第 76 層弧光之層 3D 世界',
+    btnPlay3DF080: '☁️ Link Start · 進入第 80 層雲層穿破點 3D 世界',
     btnPlayCopied: '✓ 已複製！貼給 AI 即可潛行試玩',
     claimTitle: (pad, name) => `[Floor Claim] 認領第 ${pad} 層：${name}`,
     statusText: (s, raw) => raw,
@@ -67,9 +78,20 @@ const COPY = {
     btnPolicy: 'Lore Edit Policy',
     btnPlay: '🎮 Link Start · Copy AI Play Prompt',
     btnPlay3D: '⚔️ Link Start · Play 3D Floor 001',
+    btnPlay3DF003: '🌲 Link Start · Explore Floor 003 Mist Forest 3D',
+    btnPlay3DF007: '🏟️ Link Start · Play Floor 007 Arena 3D Prototype',
+    btnPlay3DF010: '🎋 Link Start · Play Floor 010 Bamboo Forest 3D',
+    btnPlay3DF011: '🌉 Link Start · Play Floor 011 Suspension Bridge Demo',
+    btnPlay3DBoss: (n) => `🌊 Link Start · Play 3D Floor ${String(n).padStart(3, '0')} World`,
+    btnPlay3DF020: '☀️ Link Start · Play Floor 020 Sunlit Plains Demo',
+    btnPlay3DF027: '🐉 Link Start · Play Floor 027 Dragon-Sleep Cycle Demo',
+    btnWhitecat: 'Explore Whitecat Coast in 3D',
+    btnPlay3DF045: '💧 Link Start · Floor 045 · Explore Glasswater & the Upper City',
+    btnPlay3DF076: '⚡ Link Start · Explore Floor 076 Arcturia 3D',
+    btnPlay3DF080: '☁️ Link Start · Explore Floor 080 Cloudbreak 3D',
     btnPlayCopied: '✓ Copied! Paste into any AI to play',
     claimTitle: (pad, name) => `[Floor Claim] Claim Floor ${pad}: ${name}`,
-    statusText: (s) => ({ complete: 'Complete', review: 'In Review', draft: 'In Progress', open: 'Open' }[s] || 'Open'),
+    statusText: (s) => ({ complete: 'Aincrad Gold', beta3d: '3D Playable Beta', review: 'Spec Complete', draft: 'In Progress', open: 'Open' }[s] || 'Open'),
     cardAlt: (h) => `SAO 100 Floors Builder Card for @${h}`,
     tierFounder: 'FOUNDER EDITION // ARCHITECT',
     tierLA: (n) => `LAST ATTACK BONUS × ${n}`,
@@ -252,9 +274,39 @@ function selectFloor(f, scrollToAtlas = false) {
   const actions = [];
   if (f.floor === 1) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-001/">${T.btnPlay3D}</a>`);
+  } else if (f.floor === 3) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-003/">${T.btnPlay3DF003}</a>`);
+  } else if (f.floor === 7) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-007/">${T.btnPlay3DF007}</a>`);
+  } else if (f.floor === 10) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-010/">${T.btnPlay3DF010}</a>`);
+  } else if (f.floor === 11) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-011/">${T.btnPlay3DF011}</a>`);
+  } else if (f.floor === 15) {
+    const suffix = LANG === 'en' ? '?lang=en' : '';
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-015/${suffix}">${T.btnPlay3DBoss(15)}</a>`);
+  } else if (f.floor === 16) {
+    const suffix = LANG === 'en' ? '?lang=en' : '';
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-016/${suffix}">${T.btnPlay3DBoss(16)}</a>`);
+  } else if (f.floor === 20) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-020/">${T.btnPlay3DF020}</a>`);
+  } else if (f.floor === 27) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-027/">${T.btnPlay3DF027}</a>`);
+  } else if (f.floor === 41) {
+    const suffix = LANG === 'en' ? '?lang=en' : '';
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-${pad}/${suffix}">${T.btnWhitecat}</a>`);
+  } else if (f.floor === 45) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-045/">${T.btnPlay3DF045}</a>`);
+  } else if (f.floor === 30) {
+    const suffix = LANG === 'en' ? '?lang=en' : '';
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-030/${suffix}">${T.btnPlay3DBoss(30)}</a>`);
+  } else if (f.floor === 76) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-076/">${T.btnPlay3DF076}</a>`);
+  } else if (f.floor === 80) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-080/">${T.btnPlay3DF080}</a>`);
   }
   if (f.folder) {
-    actions.push(`<a class="${f.floor === 1 ? 'btn-brass' : 'btn-ivory'}" href="${REPO_URL}/tree/main/floors/${f.folder}" target="_blank" rel="noopener">${T.btnView(f.floor)}</a>`);
+    actions.push(`<a class="${actions.length ? 'btn-brass' : 'btn-ivory'}" href="${REPO_URL}/tree/main/floors/${f.folder}" target="_blank" rel="noopener">${T.btnView(f.floor)}</a>`);
     actions.push(`<button type="button" class="btn-brass" id="btn-link-start" style="cursor:pointer;">${T.btnPlay}</button>`);
   } else {
     const title = encodeURIComponent(T.claimTitle(pad, f.name));
@@ -623,7 +675,8 @@ async function bootstrap() {
 
     initBuilderShowcase(builders);
     renderElevation();
-    selectFloor(allFloors.find(f => f.floor === 1) || allFloors[0], false);
+    const initialFloor = Number(new URLSearchParams(location.search).get('floor')) || 1;
+    selectFloor(allFloors.find(f => f.floor === initialFloor) || allFloors[0], false);
 
     const tCode = document.getElementById('t-code');
     const tName = document.getElementById('t-name');

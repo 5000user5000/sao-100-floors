@@ -1,0 +1,197 @@
+# 第 61 層「湖心城堡賽爾姆堡與昆蟲之湖」引擎可載入深化規格（Tier 2 相容擴寫）
+# 出處分層：巨湖/昆蟲之地/賽爾姆堡/亞絲娜住處為原作正典錨點；Integral Factor 61F
+# （Nasya the Nine-Life Snake 等）為非正典，本層不採用；Boss「漣漪蜻王」與本檔
+# 全部座標、數值、幀數據、作息與觸發條件均為【本計畫原創】校準值，
+# 供 Unreal/Godot/XR/Three.js 載入與試玩調整，不得宣稱為原作或遊戲原設定。
+floor: 61
+spec_id: "design-spec-floor-061"
+version: "1.1-engine-loadable"
+human_curator: "@roblox01011"
+ai_assisted: true
+ai_role: "AI 依聖經與 progression-curve 做 Tier 2 相容深化與數值校準；原創內容逐處標註【本計畫原創】，非原作設定"
+canon_status: "canon_anchor_with_original_expansion"
+frame_rate_basis: 60
+units: {length: "m", time: "s", frame: "1/60s", currency: "Col"}
+sword_skills_file: "sword-skills.json"
+source_tiers:
+  canon: "第61層湖泊主題、暱稱 Insect Land、巨湖如海、山地小島、主城島與迷宮島為兩座最大島；賽爾姆堡為湖中央島白花崗岩城堡城市、房屋極貴、亞絲娜複式住宅約4,000,000 Cor、拉格兔燉肉晚餐與求婚事件；已知怪物 Bull Slug"
+  integral_factor_non_canon: "61F 湖畔城鎮/岩岸海灘/開放洞窟、Nasya the Nine-Life Snake、Margaret the Naughty Mermaid、Rosso 系列武器，僅異聞錄對照，不載入本規格"
+  original: "Boss漣漪蜻王、渡湖航線與島嶼據點、氣味與燈光紀律、4支線、4名NPC、環境與音樂規格及本檔全部數值"
+progression:
+  strata_act: 7
+  act_class: "Hero Floor"
+  diameter_km: 4.0
+  steel_visibility_percent: 65
+  recommended_level: [78, 83]
+  level_bands:
+    field: [75, 81]
+    labyrinth: [78, 84]
+    boss_raid_safe: [80, 86]
+  raid_size: [42, 48]
+  formulas:
+    exp_to_next: "round(120 * Lv^1.85)"
+    hp_max: "round(250 + (Lv-1)*140 + (Lv-1)^1.52 * 5.8)"
+    attributes: ["STR", "AGI"]
+    points_per_level: 3
+    note: "repo 專案公式，非原作公式【本計畫原創校準】"
+  level_table:
+    - {level: 78, hp_max: 15305, exp_to_next: 379801}
+    - {level: 80, hp_max: 15754, exp_to_next: 398013}
+    - {level: 83, hp_max: 16434, exp_to_next: 426065}
+  exp_decay: {below_player_by_8: 0.10, below_player_by_12: 0.0, last_attack_bonus_exp_mult: 1.15}
+  inn_night_col: [3200, 6500]
+map_space:
+  coordinate_system: {origin: "賽爾姆堡轉移門廣場", x: "東正", z: "南正", y_up: true, scale: "1 unit = 1 m"}
+  radius_m: 2000
+  nodes:
+    - {id: selmburg-teleport-gate-plaza, name_zh: "賽爾姆堡轉移門廣場", pos: [0, 42, 0], zone_tag: safe_zone, radius_m: 36, spawn: true}
+    - {id: selmburg-castle-city, name_zh: "賽爾姆堡城堡城市", pos: [0, 48, 120], zone_tag: town, radius_m: 420}
+    - {id: selmburg-ferry-pier, name_zh: "賽爾姆堡渡船碼頭", pos: [380, 6, 260], zone_tag: safe_zone, radius_m: 48}
+    - {id: lake-wind-stove, name_zh: "共用廚房「湖風灶」", pos: [-90, 44, 180], zone_tag: safe_zone, radius_m: 24}
+    - {id: net-drying-islet, name_zh: "晾網島", pos: [980, 18, -620], zone_tag: field, radius_m: 180}
+    - {id: still-lamp-islet, name_zh: "靜燈島", pos: [-860, 14, -980], zone_tag: field, radius_m: 130}
+    - {id: insect-lake-surface, name_zh: "昆蟲之湖湖面", pos: [0, 0, -700], zone_tag: field, radius_m: 1500}
+    - {id: labyrinth-island, name_zh: "迷宮島整隊平台", pos: [1240, 36, -1420], zone_tag: field, radius_m: 220}
+    - {id: floor-061-labyrinth, name_zh: "迷宮區地下水道", pos: [1320, -12, -1500], zone_tag: labyrinth, radius_m: 520}
+    - {id: ripplewing-boss-room, name_zh: "漣漪蜻王 Boss 房", pos: [1420, 8, -1640], zone_tag: boss_room, diameter_m: 64, ceiling_m: 24, anti_crystal: false}
+  edges:
+    - {from: selmburg-teleport-gate-plaza, to: selmburg-ferry-pier, mode: walk, distance_m: 460}
+    - {from: selmburg-ferry-pier, to: net-drying-islet, mode: ferry, distance_m: 1080, ferry_min: 18}
+    - {from: selmburg-ferry-pier, to: still-lamp-islet, mode: ferry, distance_m: 1760, ferry_min: 30}
+    - {from: selmburg-ferry-pier, to: labyrinth-island, mode: ferry, distance_m: 1900, ferry_min: 34}
+    - {from: labyrinth-island, to: floor-061-labyrinth, mode: walk, distance_m: 160}
+    - {from: floor-061-labyrinth, to: ripplewing-boss-room, mode: walk, distance_m: 180}
+  art_scale: {corridor_min_width_m: 3.6, door_m: [2.3, 1.3], boss_room_min_diameter_m: 40, boss_room_min_ceiling_m: 18, boss_room_diameter_m: 64, boss_room_ceiling_m: 24}
+  fog_of_war: "初抵僅亮賽爾姆堡與轉移門廣場；島嶼與迷宮親踏、搭渡船經過或購買情報圖解鎖【本計畫原創】"
+  spawn_policy:
+    safe_zone_spawn: selmburg-teleport-gate-plaza
+    field_mobs: "昆蟲型怪物與 Bull Slug 依氣味/燈光紀律調整索敵【本計畫原創】"
+    gathering_nodes:
+      - {id: lake_fish, zone: net-drying-islet, respawn_s: 900}
+      - {id: slug_mucus_sac, zone: floor-061-labyrinth, respawn_s: 1800, note: "解毒用品原料，生態分支影響產量"}
+sensory_environment:
+  source_file: "environment.yaml"
+  lighting_kelvin: {noon: 5700, sunset: 2800, window_warm: 2700, lake_mist_fill: [6000, 6500]}
+  steel_visibility_percent: 65
+  scent_light_discipline:
+    state_machine: [calm, noticed, hunted, swarming]
+    gain: "野外生火烹飪、氣味濃烈料理或夜間強光照明使索敵範圍擴大、增援機率上升"
+    decay: "熄火、收起食物、改用無味冷光石後隨時間消退；進城鎮或共用廚房完全解除"
+    note: "純生態與物理（氣味擴散、趨光性、振翅索敵），不含魔法【本計畫原創】"
+  friction: {white_granite_street: 0.72, wet_ferry_deck: 0.58, labyrinth_shallow_stone: 0.44, mountain_islet_slope: 0.6}
+boss:
+  boss_id: "boss-floor-061"
+  name_zh: "漣漪蜻王"
+  name_en: "Ripplewing, the Lake Strider"
+  hp_bars: 7
+  recommended_raid_size: [42, 48]
+  anti_crystal: false
+  anti_crystal_note: "結晶無效化原作首次出現於第74層，本層 Boss 房不設置，不提前混寫"
+  weaknesses: ["翅根關節", "腹側氣門", "複眼下方的口器基部"]
+  last_attack_bonus: {item_zh: "湖光", item_en: "Lakelight", type: equipment, weapon_type: rapier, source_tier: original}
+  phases:
+    - {phase: 1, hp_range_percent: [100, 60], name_zh: "掠水試探"}
+    - {phase: 2, hp_range_percent: [60, 25], name_zh: "黏液水面"}
+    - {phase: 3, hp_range_percent: [25, 0], name_zh: "斷翅狂掠"}
+  attacks:
+    - {id: skimming_dive, name_zh: "掠水俯衝", phase: 1, telegraph_s: 1.2, damage_pct_hp: {tank: [0.35, 0.55], non_tank: [0.60, 0.90]}, switch_window_s: 2.0, counter: "橫向離開 V 形漣漪軸線，Switch 集火翅根"}
+    - {id: wingbeat_water_curtain, name_zh: "振翅水幕", phase: 1, telegraph_s: 1.4, damage_pct_hp: {tank: [0.15, 0.25], non_tank: [0.20, 0.35]}, switch_window_s: 2.0, counter: "退至石柱後方，水幕後打口器基部"}
+    - {id: mucus_low_skim, name_zh: "黏液低掠", phase: 2, telegraph_s: 1.3, damage_pct_hp: {raidwide: [0.25, 0.40]}, switch_window_s: 3.0, counter: "貼石柱站位，低掠後翅根沾黏窗口"}
+    - {id: egg_sac_drop, name_zh: "卵囊投放", phase: 2, telegraph_s: 1.1, damage_pct_hp: {mechanic_fail: [0.50, 1.00]}, switch_window_s: 0, counter: "外圍組優先打碎卵囊"}
+    - {id: tail_stinger_hook, name_zh: "尾刺倒鉤", phase: 2, telegraph_s: 1.0, damage_pct_hp: {tank_unmitigated: [0.70, 0.95], non_tank: ">=1.0"}, switch_window_s: 2.5, counter: "後排聽嗡鳴轉向換位，Switch 繞側打腹側氣門"}
+    - {id: arc_triple_skim, name_zh: "弧線三連掠", phase: 3, telegraph_s: 0.9, hits: 3, damage_pct_hp: {per_hit: [0.20, 0.35]}, switch_window_s: 4.0, counter: "小步換位，位移劍技留給第三段"}
+    - {id: final_skim_shadow, name_zh: "最終掠影", phase: 3, telegraph_s: 2.0, damage_pct_hp: {mechanic_fail: [0.50, 1.00]}, switch_window_s: 5.0, counter: "躲八根石柱正後方，撞擊停轉總輸出"}
+  damage_pct_hp_note: "分母=同層合格裝備最大 HP，減傷前【本計畫原創規格】"
+sword_skills:
+  - skill_id: "skill-f061-ripple-thrust"
+    name_zh: "漣漪突刺"
+    name_en: "Ripple Thrust"
+    weapon_type: "rapier"
+    weapon_type_zh: "單手細劍"
+    hits: 3
+    pre_motion_ms: 220
+    hits_ms: [260, 440, 620]
+    post_motion_delay_ms: 620
+    post_motion_delay_ms_on_weak_point_hit: 310
+    damage_mult_per_hit: [1.0, 1.05, 1.15]
+    hitstop_ms: 45
+    trail_color: "#7FD4C8"
+    source_tier: "original"
+    note: "【本計畫原創】湖光專屬劍技；命中弱點下一段硬直減半；無投射劍氣、無元素傷害"
+quests:
+  - quest_id: "quest-f061-ferry-rules"
+    title_zh: "渡湖的規矩"
+    state_machine: [unavailable, available, active, ready_to_turn_in, completed]
+    prerequisites: []
+    flags_set: ["flag_f061_ferry_route_learned"]
+  - quest_id: "quest-f061-white-granite-rent"
+    title_zh: "白花崗岩的房租"
+    state_machine: [unavailable, available, active, ready_to_turn_in, completed]
+    prerequisites: []
+    flags_set: ["flag_f061_housing_registry_helped"]
+  - quest_id: "quest-f061-insect-night-patrol"
+    title_zh: "昆蟲之地的夜巡"
+    state_machine: [unavailable, available, active, ready_to_turn_in, completed]
+    prerequisites: ["quest-f061-ferry-rules"]
+    flags_set: ["flag_f061_waterway_cleared"]
+  - quest_id: "quest-f061-wet-map"
+    title_zh: "迷宮島的濕地圖"
+    state_machine: [unavailable, available, active, ready_to_turn_in, completed]
+    prerequisites: ["quest-f061-ferry-rules"]
+    flags_set: ["flag_f061_labyrinth_mapped"]
+npcs:
+  five_class_mapping:
+    merchant_smith_tailor: ["char-f061-tobin-whitewall（住宅仲介/共用廚房）"]
+    informant: ["char-f061-ivy-wingmark（生態情報）", "char-f061-glen-wetboot（測繪地圖）"]
+    quest_resident: ["char-f061-mara-lakeline（渡船）", "char-f061-tobin-whitewall", "char-f061-ivy-wingmark", "char-f061-glen-wetboot"]
+    town_guard: []
+    ai_raid_partner: []
+  class_note: "五類中商人/情報商/任務居民有原作實例；城鎮衛兵與 AI 攻略夥伴為專案設計擴充，本層不設置，非正典"
+  routine_model:
+    evaluation: "package_stack"
+    variant_priority: [world_flag_event, festival, rain, quest_stage, weekday, default]
+    package_priority: {quest_override: 100, sleep: 80, work: 60, lunch: 50, evening_social: 40, fallback: 0}
+    note: "作息時刻正典查無，一律【本計畫原創】；各 NPC daily_routine 見 npcs/*.md persona 區塊"
+  knowledge_boundary:
+    knows_well: "本層本業（航線/名冊/生態/測繪）"
+    heard_of: {adjacent_floors_confidence_cap: 0.7, distant_floors_confidence_cap: 0.4}
+    unaware: ["real_world", "game_mechanics", "future_events", "other_floor_boss_mechanics"]
+    rumor_propagation: {confidence_decay_per_hop: 0.9, cross_floor_delay_days: {same_floor: 0, adjacent: 1, distant_3plus: 3}}
+  roster:
+    - {character_id: "char-f061-mara-lakeline", name_zh: "瑪拉・湖繩", classes: [3]}
+    - {character_id: "char-f061-tobin-whitewall", name_zh: "托賓・白牆", classes: [1, 3]}
+    - {character_id: "char-f061-ivy-wingmark", name_zh: "伊薇・翅紋", classes: [2, 3]}
+    - {character_id: "char-f061-glen-wetboot", name_zh: "葛倫・濕靴", classes: [2, 3], note: "與第17層葛倫（黑曜）為不同人"}
+economy:
+  price_caliber: "以 repo progression-curve 為準【本計畫原創】；公式口徑僅作對照註記，勿混用"
+  inn_night_col: [3200, 6500]
+  inn_median_col: 4850
+  expected_income_per_player_col: 242500
+  income_formula: "expected_income_per_player = inn_median_col * 50"
+  faucet_sink_ratio: [1.05, 1.15]
+  housing_anchor_col: 4000000
+  housing_anchor_note: "亞絲娜賽爾姆堡複式住宅房間加家具約 4,000,000 Cor（正典錨點）"
+music_soundscape:
+  source_file: "audio.md"
+  motif: "湖光動機：三音（中、高、低）"
+  tracks:
+    - {id: selmburg_theme, name_zh: "湖心的晚餐", bpm: 88, time_signature: "3/4", key: "F major", zone_tag: town}
+    - {id: lake_crossing, name_zh: "渡湖野外", bpm: 72, time_signature: "4/4", key: "D minor", zone_tag: field}
+    - {id: labyrinth_waterway, name_zh: "迷宮水道", bpm: 56, time_signature: "4/4", key: "G minor", zone_tag: labyrinth}
+    - {id: boss_phase_1, bpm: 132, key: "G minor", zone_tag: boss_room}
+    - {id: boss_phase_2, bpm: 142, key: "G minor", zone_tag: boss_room}
+    - {id: boss_phase_3, bpm: 148, key: "A minor", zone_tag: boss_room}
+tech:
+  renderer: "Three.js WebGPURenderer + TSL（await renderer.init()，降級 WebGL2；禁 ShaderMaterial/onBeforeCompile/EffectComposer，鎖 three 版本）"
+  physics: "Rapier3D（@dimforge/rapier3d-compat，await RAPIER.init()；Kinematic Character Controller offset 0.01；劍技膠囊掃掠；換層 world.free()；friction 對接 environment.yaml）"
+  assets: "Tripo3D 生成後人工修拓撲、Mixamo 綁骨、gltf-transform .glb；圖 <=500KB、大模型外部託管 manifest"
+  budgets: {draw_calls_max: 140, target_fps: 60, npc_tris: [15000, 30000], crowd_tris: [5000, 10000]}
+  pbr:
+    white_granite_dry: {roughness: [0.80, 0.95], metalness: 0}
+    wet_stone_slab: {roughness: [0.10, 0.30], metalness: 0}
+    lake_water: {roughness: [0.02, 0.10], metalness: 0}
+    wet_wood_deck: {roughness: [0.55, 0.70], metalness: 0}
+    membrane_wing: {roughness: [0.10, 0.25], metalness: 0, emissive: true}
+    albedo_range: ["#14161A", "#EBE7DF"]
+    tone_mapping: "ACES Filmic"
+  save_flags: ["flag_f061_ferry_route_learned", "flag_f061_housing_registry_helped", "flag_f061_waterway_cleared", "flag_f061_labyrinth_mapped"]
