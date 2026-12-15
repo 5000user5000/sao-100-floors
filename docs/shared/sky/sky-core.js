@@ -963,22 +963,26 @@ export function atmosphereAltitudeM(floor) {
  *   Act VII F061–F075 (line 30): 高空低壓、凜冽風雪 — deep inside it;
  *   Act VIII F076–F085 (line 31): 衝出雲層頂端！極致通透蒼穹 — its top lies between F75 and F76;
  *   Act IX  F086–F095 (line 32): 幾乎直視星海與平流層深藍 — far above it.
- * One thick layer (a nimbostratus/altostratus deck several km deep), base between F50 and F51,
- * top between F75 and F76, heights from the floor stack. Column optical depth ~30 with
- * occasional gaps (thin patches); inside it visibility drops from ~1.5 km near its edges to
- * ~250 m in its core.
+ * One thick layer, base between F50 and F51, top between F75 and F76, heights from the floor
+ * stack. Broken: ~35% of it is gaps, so from the low floors it is a high cloud layer with blue
+ * sky and sunshine between (Act I 溫帶晴朗); column optical depth ~30 where it is solid; inside
+ * it visibility drops from ~1.5 km near its edges to ~250 m in its core. Not in the original
+ * novels. (Below it all lies the sea of clouds under Floor 1, which is canon: see edgeView.)
  */
 export const CLOUD_LAYER = Object.freeze({
   baseFloor: 50.5,            // Strata Act VI (F051–F060) 鉛灰雲層
   topFloor: 75.5,             // Strata Act VIII (F076–F085) 衝出雲層頂端
-  tau: 30,                    // mean column optical depth (thick overcast; gaps where thin)
+  tau: 30,                    // column optical depth where the layer is solid
+  gapShare: 0.35,             // share of the layer that is gaps (sky, sun and stars show through)
   edgeVisibilityM: 1500,      // inside, near the base or top
   coreVisibilityM: 250        // inside, deep in the layer
 });
 export const HIGH_DECK_BETWEEN = CLOUD_LAYER.topFloor;   // v0.2 name of the layer top
 /**
  * The edge view of a floor: the main cloud layer (base, top, where the floor is relative to
- * it), distant low clouds under Floor 1, the void below. All heights relative to the floor's ground.
+ * it) and the sunlit sea of clouds under Floor 1 (canon: Aincrad floats above a sea of clouds and,
+ * at the end of light novel vol. 1, sinks into it — secondary sources, not checked against the
+ * book; also the tower picture on the upstream home page). All heights relative to the floor's ground.
  *   regime: 'below' (F1–50: an overcast ceiling overhead), 'inside' (F51–75: fog at the rim),
  *           'above' (F76+: a sea of cloud below the rim, clear sky)
  */

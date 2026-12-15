@@ -227,8 +227,8 @@ float domeCloudAlpha(vec3 rd) {
 }
 // the main cloud layer (Strata Acts VI–VII): column optical depth at a point, gaps where the noise is low
 float layerTau(vec2 xz, out float n) {
-  n = fbm3L(xz / 6000.0 * vec2(1.0, 0.35), 1);              // n ≈ N(0.44, 0.14): gaps (n < 0.22) cover ~6%
-  return uLayerTau * smoothstep(0.22, 0.46, n) * (0.6 + 0.8 * n);
+  n = fbm3L(xz / 6000.0 * vec2(1.0, 0.35), 1);              // n ≈ N(0.44, 0.14): gaps (n < 0.38) cover ~35%
+  return uLayerTau * smoothstep(0.38, 0.58, n) * (0.6 + 0.8 * n);
 }
 float layerTDiff(float tau) { return 1.0 / (1.0 + 0.1125 * tau); }   // diffuse transmission (two-stream, g ≈ 0.85)
 // direct transmittance from the camera along rd through the main layer (stars, meteors, sun)
@@ -493,20 +493,26 @@ vec3 openSky(vec3 r) {
 vec3 layerLightAbove() {
   return (uSunLightReal * uSunVisReal * max(uSunReal.y, 0.0) * 0.9 + uAmbReal * 1.5) * vec3(0.86, 0.89, 0.95);
 }
-// below the horizon from under the layer: the void and distant broken low cloud in the murk
-// (v0.2's solid sea under Floor 1 made low floors look like they were above the clouds)
+// below the horizon from under the main layer: the void and the sea of clouds under Floor 1
+// (canon: Aincrad floats above a sea of clouds; see README). The sea is sunlit, dappled by the
+// shadows the main layer's thicker patches cast on it along the sun's direction.
 vec3 underWorld(vec3 ro, vec3 rd, vec3 Lo) {
   vec3 sd = uSunReal;
   float depth = smoothstep(0.0, -0.55, rd.y);
-  vec3 under = Lo * layerTDiff(uLayerTau);
-  // looking down through kilometres of hazy air under an overcast: murky, darker than the sky
-  vec3 col = mix(uFogReal * 0.72, vec3(0.006, 0.010, 0.022) + under * 0.25, depth);
+  vec3 col = mix(uFogReal, vec3(0.006, 0.010, 0.022) + uAmbReal * 0.15, depth);
   float tS = (uSeaY - ro.y) / min(rd.y, -1e-4);
-  vec2 sp = (ro.xz + rd.xz * tS) / 9000.0;
+  vec2 xz = ro.xz + rd.xz * tS;
+  vec2 sp = xz / 9000.0;
   float big = fbm3L(sp * 0.23 + 5.0, 4);
-  vec4 low = shadeTop(fbmL(sp, 3) * 0.75 + big * 0.35, fbmL(sp + sd.xz * 0.06, 3) * 0.75 + big * 0.35, rd, sd,
-                      uSunLightReal * uSunVisReal * 0.08, under * 0.8, 1.0, 0.28);   // sparse, dim low cumulus
-  return mix(col, low.rgb, low.a * exp(-tS / 25000.0));
+  float sunT = 1.0;
+  if (sd.y > 0.02) {                       // the main layer between the sea and the sun
+    float nS;
+    float tauS = layerTau(xz + sd.xz * ((uLayerBaseY - uSeaY) / sd.y), nS);
+    sunT = mix(0.6, 1.0, exp(-tauS / sd.y));   // shadowed parts still get skylight and light through the cloud
+  }
+  vec4 sea = shadeTop(fbmL(sp, 3) * 0.75 + big * 0.35, fbmL(sp + sd.xz * 0.06, 3) * 0.75 + big * 0.35, rd, sd,
+                      uSunLightReal * uSunVisReal * sunT, uAmbReal, 1.8, 0.82);
+  return mix(col, sea.rgb, sea.a * exp(-tS / 260000.0));
 }
 // inside the layer (Floors 51–75): fog all round, the sun a diffuse bright spot, clearer near the top
 vec3 inCloud(vec3 ro, vec3 rd, vec3 Lo) {
@@ -532,7 +538,7 @@ vec3 realSky(vec3 ro, vec3 rd) {
   vec3 Lo = layerLightAbove();
   vec3 col;
   if (ro.y < uLayerBaseY) {
-    // under the main layer (Floors 1–50): an overcast ceiling with thinner patches and gaps
+    // under the main layer (Floors 1–50): a high broken cloud layer, blue sky and sun in its gaps
     if (rd.y > 0.0) {
       float t = (uLayerBaseY - ro.y) / rd.y, n;
       vec2 xz = ro.xz + rd.xz * t;
@@ -1737,10 +1743,12 @@ export class AincradSky {
     const tdiff = (tau) => 1 / (1 + 0.1125 * tau);
     let realKey = 1, realAmb = ambA, realDensity = null;
     if (e.regime === 'below') {
+      // a high, broken layer (~35% gaps): mostly fair with partial cloud, not an overcast
+      const gap = CLOUD_LAYER.gapShare;
       const under = Lo.clone().multiplyScalar(tdiff(CLOUD_LAYER.tau));
-      fogReal = fogReal.clone().lerp(under.clone().multiplyScalar(1.05), 0.85);   // an overcast horizon
-      realKey = 0.15;                                                          // the sun only through gaps
-      realAmb = under.clone().multiplyScalar(0.7);
+      fogReal = fogReal.clone().lerp(under.clone().multiplyScalar(1.05), 0.3);
+      realKey = gap + (1 - gap) * 0.15;                                        // sun through gaps and thin cloud, on average
+      realAmb = ambA.clone().multiplyScalar(gap).add(under.clone().multiplyScalar(0.7 * (1 - gap)));
     } else if (e.regime === 'inside') {
       const tauAbove = CLOUD_LAYER.tau * e.layerTopY / (e.layerTopY - e.layerBaseY);
       fogReal = Lo.clone().multiplyScalar(tdiff(tauAbove));                  // the cloud's own light, brighter near the top
@@ -1748,7 +1756,7 @@ export class AincradSky {
       realAmb = fogReal.clone().multiplyScalar(0.8);
       realDensity = 1.73 / Math.max(this._cloudVisM || 1500, 1);             // FogExp2: ~5% contrast at the visibility
     }
-    this._meteorT = e.regime === 'below' ? 0.1 : e.regime === 'inside' ? Math.exp(-3.912 * e.layerTopY / Math.max(this._cloudVisM || 1500, 1)) : 1;
+    this._meteorT = e.regime === 'below' ? CLOUD_LAYER.gapShare : e.regime === 'inside' ? Math.exp(-3.912 * e.layerTopY / Math.max(this._cloudVisM || 1500, 1)) : 1;
     u.uFogReal.value.copy(fogReal);
     let fogDome = this._horizonFor(st.dome, at.turbidity, at.rayleigh, at.exposure);
     if (this._grad) fogDome.lerp(u.uGradHor.value, u.uGradMix.value);
