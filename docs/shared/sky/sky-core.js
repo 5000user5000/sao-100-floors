@@ -962,7 +962,7 @@ export const PRESET_DEFAULTS = Object.freeze({
   fog: { color: null, density: 0.00035, horizonHaze: 0.35 },
   clouds: { coverage: 0.35, density: 0.8, speed: 1.0, altitudeM: 1800, windDeg: 70, color: '#ffffff' },
   weather: { type: 'clear', intensity: 0 },
-  stars: { brightness: 1.0, milkyWay: 1.0, twinkle: 1.0 },   // twinkle: open-sky scintillation scale (1 real, 0 off)
+  stars: { brightness: 1.0, milkyWay: 1.0 },
   sun: { tint: '#ffffff', scale: 1.0, intensity: 1.0 },
   moon: { tint: '#ffffff', scale: 1.0, glow: 1.0, forcePhase: null },
   specials: { aurora: null },
@@ -1001,10 +1001,9 @@ export function deepMerge(base, over) {
  * 'projection' = the floor's artificial dome shows there; 'blocked' = physical structure
  * (drawn by the floor, not by the sky). Anywhere else = the open, real sky.
  * The open sky is the tower's: with no 'projection' area (only 'blocked', or []), time, atmosphere,
- * clouds, stars (but stars.twinkle), sun, moon, specials, fog colour/haze and weather particles have
- * no effect; only dome.areas/heightM, fog.density, weather's extra fog density, stars.twinkle and edge
- * still apply (p.hasProjection). stars.twinkle is the one knob on the open sky: how much its stars
- * scintillate (e.g. 0 for a calm-sky scene or motion-sensitive players); the projection never twinkles.
+ * clouds, stars, sun, moon, specials, fog colour/haze and weather particles have no effect; only
+ * dome.areas/heightM, fog.density, weather's extra fog density and edge still apply (p.hasProjection).
+ * Star twinkle is a player display setting (AincradSky.setTwinkle / setReduceFlicker), not a preset.
  */
 export function resolvePreset(preset = {}) {
   const p = deepMerge(PRESET_DEFAULTS, preset);
@@ -1064,7 +1063,7 @@ export function validatePreset(preset) {
   if (g) for (const k of ['day', 'dusk', 'night']) if (g[k]) { hex(`atmosphere.gradient.${k}.zenith`, g[k].zenith); hex(`atmosphere.gradient.${k}.horizon`, g[k].horizon); }
   const au = preset.specials?.aurora;
   if (au) { num('specials.aurora.intensity', au.intensity, 0, 3); hex('specials.aurora.colorA', au.colorA); hex('specials.aurora.colorB', au.colorB); }
-  num('stars.brightness', preset.stars?.brightness, 0, 4); num('stars.milkyWay', preset.stars?.milkyWay, 0, 4); num('stars.twinkle', preset.stars?.twinkle, 0, 3);
+  num('stars.brightness', preset.stars?.brightness, 0, 4); num('stars.milkyWay', preset.stars?.milkyWay, 0, 4);
   return errs;
 }
 

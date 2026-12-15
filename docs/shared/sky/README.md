@@ -5,6 +5,16 @@
 
 > 世界觀：第 1～99 層頭頂的「天空」是系統投影在上一層底盤的**擬真天幕**（`lore/world-charter.md` §1）。第 100 層上方沒有樓層，本提案**建議**它直接面對真正的天空；實際怎麼做由第 100 層共創決定。天幕和外緣看到的是**同一片天空**，各層只多一層自己的色調和天氣，走到外緣不會看到接縫。天幕上的血月、極光、永夜都是投影出來的模擬天象，**不是魔法**。
 
+> ⚠️ **健康提醒（光敏感、癲癇體質、容易暈眩的玩家）**
+> 星星閃爍與色彩閃爍可能讓光敏感、癲癇體質或容易暈眩的玩家感到不適。**各樓層務必在設定選單提供關閉選項。**
+> 一個開關就能全部關掉：`sky.setReduceFlicker(true)`（或建立天空時傳 `reduceFlicker: true`）。它會關掉的閃動效果如下：
+> - **星星閃爍**（亮度）與**色彩閃爍**（地平線附近的亮星閃出不同顏色）：完全關閉。
+> - **極光**的光束抖動：放慢到約 1/7，整體的緩慢飄動保留。
+> - **流星**：亮度上限壓低，不會出現突然的亮光（大火球）。
+> - **畫面抖色**（dither）：改成靜止的圖樣，不再逐幀變化。
+>
+> 共用天空本身**沒有閃電**。樓層自己做的閃電、爆炸、閃光等效果，也請一起接到同一個開關。設定方式見下方「玩家顯示設定」。
+
 ## 檔案
 
 | 檔案 | 內容 |
@@ -52,6 +62,21 @@ sky.setLightingInterval(0);      // 每幀都重算（秒；預設 0.1）
 
 不要再直接改 `_lightTimer` 等私有欄位，之後的版本可能會改名。
 
+### 玩家顯示設定（閃爍、夜視）：放進樓層的設定選單
+
+這些是**玩家**的顯示偏好，不是樓層 preset 的欄位。樓層要把它們放進自己的設定選單；sky-lab 的「顯示與舒適度」面板是示範。
+
+```js
+const sky = new AincradSky({ renderer, scene, camera, preset, twinkle: 1, reduceFlicker: false, nightVision: true });
+sky.setTwinkle(0.5);           // 星星閃爍強度 0～1（1＝真實，預設；0＝星星不閃）
+sky.setReduceFlicker(true);    // 減少閃爍：一次關掉所有閃動（見上方健康提醒），優先於 setTwinkle
+sky.setNightVision(false);     // 夜視（浦金野效應），預設開
+sky.comfort;                   // 目前的設定 { twinkle, reduceFlicker, nightVision }
+```
+
+- **建議**：設定選單預設「星星閃爍：開」，並在旁邊放一個醒目的「減少閃爍」選項；如果遊戲或作業系統有「減少動態效果」的偏好，可以直接拿來決定 `reduceFlicker` 的預設值。
+- 夜視效果只套用在天空上。`sky.lighting.scotopic`（0～1）和 `sky.lighting.illuminanceLux` 會提供給樓層，讓樓層自己的後處理也能做同樣的處理。
+
 ### 星座連線與名稱：遊戲預設不顯示
 
 天空只畫星星本身。**星座連線和名稱不屬於天空，遊戲預設一律不顯示**；由各層自己決定什麼時候顯示（例如打開星圖、某段劇情），樓層名稱也由各層的 UI 負責：
@@ -83,7 +108,25 @@ sky.showConstellations('f080', true);                             // 星圖打�
   - **所有看得到的星都會閃**，接近肉眼極限的暗星會時隱時現。
   - **色彩閃爍**：接近地平線時，大氣色散讓紅光和藍光走不同路徑，三個色頻的起伏漸漸不同步（Dravins et al. 1997, PASP 109, 725），低空亮星會閃出不同顏色。
   - 月亮不閃。目前沒有畫行星。
+  - 閃爍強度是**玩家設定**（`setTwinkle`、`setReduceFlicker`），不是 preset 的欄位，預設開；見上方健康提醒。
   - 截圖：`screenshots/twinkle-horizon-vs-zenith.webp`，第 100 層，仰角 6.4° 和 73° 的星，每格間隔 1/15 秒。
+- **薄雲與光學現象（v0.3）**：
+  - **薄雲下的星**：星不再是被雲「一刀切」地蓋掉。星光先依雲的透光率變暗，再加上一圈被小角度前向散射出來的柔和光暈；雲薄的時候光暈最明顯（佔比 0.6·τ·e^−τ，τ 是雲的光學厚度），雲厚到一定程度就整顆看不見。截圖：`screenshots/thin-cloud-stars.webp`。
+  - **月華（corona）**：天幕的雲是水滴雲。薄雲飄到月亮或太陽前面時，水滴的繞射會形成藍白色的內圈和紅褐色的外緣，外面還有較淡的彩環。
+    - 原理：Airy 繞射圖形 [2·J1(x)/x]²，x = π·d·sinθ/λ。水滴直徑 d 約 18 µm，所以第一圈紅環在約 2.5°；再對一個範圍的水滴大小取平均（Laven 2003, Applied Optics 42, 436；Gedzelman & Lock 2003, Applied Optics 42）。
+    - 截圖：`screenshots/moon-corona.webp`。
+  - **22° 暈與幻日、幻月**：第 75／76 層之間的共用雲層是卷層雲（冰晶）。從外緣看出去、雲層夠薄的地方，太陽和月亮周圍會出現 22° 暈。
+    - 22° 暈：冰的六角柱是 60° 的稜鏡，最小偏向角從紅光 21.54°（n = 1.306）到藍光 22.37°（n = 1.317），所以內緣銳利偏紅、外側偏藍而模糊、暈內的天空比較暗（Greenler 1980, *Rainbows, Halos, and Glories*；Tape 1994, *Atmospheric Halos*）。
+    - 幻日、幻月：由板狀冰晶產生，依 Bravais 定律，斜射光線看到的折射率 n' = sqrt(n² − sin²e) / cos e，所以太陽越高，幻日離太陽越遠，約 60° 以上就消失。
+    - 截圖：`screenshots/moon-halo-22.webp`。
+  - 暈和月華的亮度都依雲的光學厚度乘上 τ·e^−τ：沒有雲就沒有，雲太厚光線出不來也沒有，只出現在薄雲處。
+- **自然夜空（v0.3）**：
+  - 各成分依 Leinert et al. 1998（A&AS 127, 1, *The 1997 reference of diffuse night sky brightness*）與 Jensen et al. 2001（SIGGRAPH, *A Physically-Based Night Sky Model*）。
+  - **大氣輝光**：約 90 km 高的氧原子發光，呈淡綠色。依 van Rhijn 函數 1/sqrt(1 − (R/(R+h))² sin²z) 往地平線變亮，又被消光壓低，所以最亮的帶在仰角十幾度。消光每 airmass 約 0.23 等（海平面），塔越高消光越少。
+  - **黃道光**：太陽系塵埃散射的陽光。天文暮光結束後（太陽低於約 −18°），沿黃道從太陽那一側的地平線升起一道光錐；反日點附近另有淡淡的對日照。亮度依 Leinert 的 S10 表簡化。由於北緯 35° 的黃道角度，春天傍晚的西方和秋天清晨的東方最明顯。截圖：`screenshots/zodiacal-light.webp`。
+  - **夜視（浦金野效應）**：暗處由桿細胞接手，桿細胞的感光峰值約在 507 nm，色彩會變淡，暗的部分偏藍灰；月亮和亮星還在明視覺範圍，不受影響（Jensen et al. 2001；Thompson, Shirley & Ferwerda 2002, J. Graphics Tools 7(1), 1）。
+    - 適應程度依真實的水平照度：日落約 400 lux、太陽 −6° 約 3 lux、−12° 約 0.008 lux、滿月約 0.25 lux、星光加大氣輝光約 0.0007 lux。高於約 3 lux 是明視覺，低於約 0.01 lux 是暗視覺，滿月的夜晚介於兩者之間（中間視覺）。
+    - 可以用 `setNightVision(false)` 關掉。截圖：`screenshots/night-vision-purkinje.webp`。
 - **外緣**：第 75／76 層之間的高空雲層、第 1 層底下的雲海、雲隙下的虛空，全塔共用。高空雲層的位置出自 upstream `lore/STRATA_BIBLE.md` 第 VIII 幕（第 76 層起「衝出雲層頂端」），不是原作設定。
 - **日月蝕（v0.3）**：
   - 依 NASA 公開的 2001～2100 年日月蝕表（`data/eclipses.json`，見 `CREDITS.md`），到時刻全塔一起看到。
@@ -113,21 +156,23 @@ sky.showConstellations('f080', true);                             // 星圖打�
 | `dome.lightingFrom` | 樓層被天幕的太陽還是外緣真正的太陽照亮 |
 | `time.lock` | 鎖定天幕的時刻（`midnight` 等或 0～24 時）。只影響天幕，外緣仍跟塔鐘，交界在 `edgeFeatherM` 內漸變 |
 | `atmosphere`、`fog`、`clouds`、`weather` | 色調、漸層、霧、天幕上自己的雲層、雨／雪／霧 |
-| `stars`、`sun`、`moon` | 天幕上的亮度、銀河強度、日月色調和大小；`moon.forcePhase`（例如永遠滿月的血月）。`stars.twinkle` 是**外緣真正天空**的星星閃爍倍率（1＝真實，預設；0＝關，例如需要平靜星空的劇情，或對畫面閃動敏感的玩家）；天幕本身永遠不閃 |
+| `stars`、`sun`、`moon` | 天幕上的亮度、銀河強度、日月色調和大小；`moon.forcePhase`（例如永遠滿月的血月）。星星閃爍不在這裡，是玩家設定（見「玩家顯示設定」） |
 | `specials.aurora` | 極光 |
 
-**沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`weather`（只會加濃樓層的霧）、`stars.twinkle`（外緣星星的閃爍倍率，唯一能調整外緣天空的欄位）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。
+**沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`weather`（只會加濃樓層的霧）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。
 
 ## 畫質分級
 
-| tier | sky-view LUT | 雲 fbm 層數 | 星（星等上限） | 雨雪粒子 | 像素比上限 | 環境光照（cube 邊長／更新間隔） | 星星閃爍 |
-|---|---|---|---|---|---|---|---|
-| high | 256×128，20×8 步 | 5 | 全部 9,096 顆 | 9000 | 2 | 128 px／1 秒 | 完整（4 個頻段＋色彩） |
-| medium | 256×128，16×6 步 | 4 | 全部 | 5000 | 1.5 | 64 px／2 秒 | 完整 |
-| low | 192×96，12×5 步 | 3 | ≤ 5.8 等 | 2500 | 1 | 32 px／4 秒 | 簡化（2 個頻段、白光） |
-| mobile | 128×64，10×4 步 | 3 | ≤ 5.0 等 | 1200 | 1 | 關閉 | 簡化 |
+| tier | sky-view LUT | 雲 fbm 層數 | 星（星等上限） | 雨雪粒子 | 像素比上限 | 環境光照（cube 邊長／更新間隔） | 星星閃爍 | 薄雲光學（`optics`） | 夜空（`nightGlow`） |
+|---|---|---|---|---|---|---|---|---|---|
+| high | 256×128，20×8 步 | 5 | 全部 9,096 顆 | 9000 | 2 | 128 px／1 秒 | 完整（4 個頻段＋色彩） | 22° 暈＋幻日幻月＋月華（3 種水滴大小） | 大氣輝光＋黃道光＋對日照 |
+| medium | 256×128，16×6 步 | 4 | 全部 | 5000 | 1.5 | 64 px／2 秒 | 完整 | 同上 | 同上 |
+| low | 192×96，12×5 步 | 3 | ≤ 5.8 等 | 2500 | 1 | 32 px／4 秒 | 簡化（2 個頻段、白光） | 22° 暈＋月華（1 種水滴大小），沒有幻日 | 同上 |
+| mobile | 128×64，10×4 步 | 3 | ≤ 5.0 等 | 1200 | 1 | 關閉 | 簡化 | 同 low | 只有大氣輝光 |
 
-閃爍在星點的 vertex shader 裡計算，每顆星每幀 2～16 次 1D value noise（簡化 2 次、完整 16 次），成本可以忽略。要完全關掉，把 tier 的 `twinkle` 設成 0（`SKY_QUALITY.mobile.twinkle = 0`，在建立天空之前設定），或把 preset 的 `stars.twinkle` 設成 0。
+每個效果都可以在 tier 裡設成 0 關掉（`twinkle`、`optics`、`nightGlow`），在建立天空之前修改 `SKY_QUALITY`，或之後呼叫 `setQuality()` 重建。
+
+閃爍在星點的 vertex shader 裡計算，每顆星每幀 2～16 次 1D value noise（簡化 2 次、完整 16 次），成本可以忽略。要完全關掉，把 tier 的 `twinkle` 設成 0（例如 `SKY_QUALITY.mobile.twinkle = 0`），或讓玩家用 `setTwinkle(0)`／`setReduceFlicker(true)` 關掉。
 
 大氣散射只在 LUT 裡算（每幀一到兩張小圖；樓層沒有投影區，或天幕和外緣同一刻、大氣也相同時，只畫一張）。RTX 4060 筆電 1600×900 high 約 2 ms／幀。
 
@@ -147,4 +192,7 @@ sky.showConstellations('f080', true);                             // 星圖打�
 - 星表是 J2000，沒有算歲差（2026 年約差 0.36°）。**刻意不加**：歲差會讓天極慢慢離開紅玉星（每年約 50″），和「紅玉星永遠在天極」的設定衝突。
 - 日月蝕表只涵蓋 2001～2100 年。日蝕在塔上的時刻是由表和低精度公式推出來的，跟 NASA 自己算的塔上（35°N 135°E）當地情況（JSEX）比對 35 次：時刻差中位數 17～30 秒，95% 在 1.3 分鐘以內，食分極小的擦邊日蝕最多差 3.5 分鐘；食分差都在 0.012 以內；看得到的日蝕兩邊都是 35 次。月蝕各階段的時長差 2 分鐘以內。
 - 本影的亮度（`UMBRA_BRIGHTNESS`）是為了看得見而調的值，實際的月全蝕暗得多。
+- 22° 暈只會出現在共用的卷層雲（第 1～75 層，從外緣看出去的方向）；第 76 層以上頭頂沒有雲，所以沒有暈。月華只出現在天幕自己的（水滴）雲。卷層雲的薄厚是固定的雜訊圖樣，還沒有天氣系統去控制。
+- 黃道光和大氣輝光的亮度是依文獻的相對比例，再對齊這個模組原本的夜空亮度；絕對亮度沒有校正到 cd/m²。
+- 夜視效果只套用在天空；樓層的物件要用 `sky.lighting.scotopic` 自己處理。
 - 天幕的投影雲目前還是 2D 的 fbm，不是體積雲。

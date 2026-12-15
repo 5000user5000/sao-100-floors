@@ -35,6 +35,28 @@
 - **檔案**：`data/dome-heights.json`。由 `scripts/build_sky_dome_heights.py` 從各層 `floors/floor-XXX/environment.yaml` 的 `sky_dome_ceiling_height_m` 收集而來，第 57 層用的是舊鍵 `sky_dome_height_m`，也一併讀取。數值屬於各層作者，這裡只是彙整。
 - 底盤厚度預設 25 m，是暫定值，取自第 80 層草案（`floors/floor-080/map.yaml` 的 `slab_bottom_z_m: -25`）。全塔還沒有定案。
 
+## 物理模型的文獻（v0.3，只參考公式與數值，沒有收錄任何資料檔）
+
+- **星星閃爍**：
+  - Reiger, S. H. 1963, AJ 68, 395。
+  - Young, A. T. 1967, *Photometric error analysis. VI. Confirmation of Reiger's theory of scintillation*, AJ 72, 747。
+  - Dravins, D., Lindegren, L., Mezey, E. & Young, A. T. 1997, *Atmospheric Intensity Scintillation of Stars*：I（PASP 109, 173）、II（PASP 109, 725）；III 1998（PASP 110, 610）。
+- **大氣質量（airmass）**：Kasten, F. & Young, A. T. 1989, Applied Optics 28, 4735。
+- **月華（水滴繞射）**：
+  - Laven, P. 2003, *Simulation of rainbows, coronas, and glories by use of Mie theory*, Applied Optics 42, 436。
+  - Gedzelman, S. D. & Lock, J. A. 2003, *Simulating coronas in color*, Applied Optics 42。
+- **22° 暈、幻日（冰晶折射）**：
+  - Greenler, R. 1980, *Rainbows, Halos, and Glories*, Cambridge University Press。
+  - Tape, W. 1994, *Atmospheric Halos*, AGU Antarctic Research Series 64。
+  - 冰的折射率：紅光 1.306、藍光 1.317（最小偏向角 21.54°～22.37°）。
+- **自然夜空（大氣輝光、黃道光、對日照、van Rhijn 函數）**：
+  - Leinert, Ch. et al. 1998, *The 1997 reference of diffuse night sky brightness*, A&AS 127, 1。
+  - Jensen, H. W., Durand, F., Stark, M. M., Premože, S., Dorsey, J. & Shirley, P. 2001, *A Physically-Based Night Sky Model*, SIGGRAPH 2001。
+- **夜視（浦金野效應）**：
+  - Jensen et al. 2001（同上）。
+  - Thompson, W. B., Shirley, P. & Ferwerda, J. A. 2002, *A Spatial Post-Processing Algorithm for Images of Night Scenes*, Journal of Graphics Tools 7(1), 1。
+  - 照度的參考值（日落約 400 lux、民用曙暮光結束約 3 lux、滿月約 0.25 lux、星光約 0.001 lux 以下）是常用的天文與照明數值。
+
 ## 其他
 
 - 流星雨的輻射點、極大日（以太陽黃經表示）和 ZHR：取整後的公開天文常識數值（International Meteor Organization 年度流星雨表的常用值），只用來排程與決定方向。

@@ -124,6 +124,19 @@
     </div>
 
     <div class="row">
+      <div class="label"><span>顯示與舒適度（玩家設定）</span></div>
+      <label style="display:flex;gap:6px;align-items:center;color:var(--dim);font-size:11.5px">
+        <input id="twinkle" type="checkbox" checked> 星星閃爍（大氣閃爍、色彩閃爍）
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <input id="calm" type="checkbox"> 減少閃爍（光敏感、癲癇體質、易暈眩）
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <input id="nightVision" type="checkbox" checked> 夜視（浦金野效應：暗處偏藍灰、色彩變淡）
+      </label>
+    </div>
+
+    <div class="row">
       <div class="label"><span>層高（天幕高＋底盤厚度）</span><b id="slabLabel">25 m</b></div>
       <input id="slab" type="range" min="0" max="120" step="1" value="25">
       <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--dim);font-size:11.5px">
@@ -555,6 +568,11 @@
     $('slab').addEventListener('input', applyStack);
     $('atmoStack').addEventListener('change', applyStack);
     $('env').addEventListener('change', () => sky.setEnvironment($('env').checked));
+    // player display settings: in a floor these belong in its settings menu
+    $('twinkle').addEventListener('change', () => sky.setTwinkle($('twinkle').checked ? 1 : 0));
+    $('calm').addEventListener('change', () => sky.setReduceFlicker($('calm').checked));
+    $('nightVision').addEventListener('change', () => sky.setNightVision($('nightVision').checked));
+    if (params.get('calm') === '1') { $('calm').checked = true; sky.setReduceFlicker(true); }
     document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
     if (params.has('h')) { clock.setHours(Number(params.get('h'))); clock.setSpeed(0); }
@@ -662,6 +680,9 @@
       setSlab(m) { $('slab').value = m; applyStack(); },
       setAtmosphereFollowsStack(on) { $('atmoStack').checked = on; applyStack(); },
       setEnv(on) { $('env').checked = on; sky.setEnvironment(on); },
+      setTwinkle(x) { $('twinkle').checked = x > 0; sky.setTwinkle(x); },
+      setReduceFlicker(on) { $('calm').checked = on; sky.setReduceFlicker(on); },
+      setNightVision(on) { $('nightVision').checked = on; sky.setNightVision(on); },
       updateLabels,
       setView,
       look(yawDeg, pitchDeg) { ctl.yaw = THREE.MathUtils.degToRad(yawDeg); ctl.pitch = THREE.MathUtils.degToRad(pitchDeg); },
