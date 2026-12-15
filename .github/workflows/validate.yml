@@ -48,3 +48,20 @@ jobs:
         run: python scripts/validate_creatures.py
       - name: Test creature validation
         run: python scripts/test_validate_creatures.py -v
+
+  cardinal-converter:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install converter dependencies
+        run: |
+          python -m pip install --only-binary=:all: PyYAML==6.0.3
+      - name: Test the floor-001 demonstration converter (Seed audit tests skip until The Seed SDK is available here)
+        run: python systems/cardinal/test_convert_floors.py -v
