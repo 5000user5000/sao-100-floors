@@ -8655,7 +8655,8 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
 
   const domeLowpassHz = isIndoor ? 400.0 + (220.0 - 400.0) * hallBlend : 18000.0;
   const domeAtten = isIndoor ? 0.38 + (0.20 - 0.38) * hallBlend : 1.0;
-  const reverbTarget = isIndoor ? 0.12 + 0.13 * hallBlend : 0.28;
+  // T-48：只有大廳內（hallBlend > 0）變乾；穹頂街道維持 0.28。門檻處不連續，由 setTargetAtTime(0.35 s) 抹平（TECH TD-4l-4，D-113）
+  const reverbTarget = (isIndoor && hallBlend > 0) ? 0.12 + 0.13 * hallBlend : 0.28;
   const crackleTarget = 0.16 * hallBlend;
   const murmurTarget = 0.05 * hallBlend;
 
@@ -8678,6 +8679,8 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
     domeLowpassHz,
     domeAtten,
     hallBlend: Number(hallBlend.toFixed(3)),
+    reverbTarget: Number(reverbTarget.toFixed(4)), // T-48 驗收用（不需要開聲景也讀得到）
+    hudWindSpeed: Number((effectiveWind * (1.0 - hallBlend)).toFixed(2)),
     proxGain: Number(proxGain.toFixed(4)),
     windBodyGain: Number(windBodyTarget.toFixed(4)),
     cableGain: Number(cableTarget.toFixed(4)),
@@ -8694,7 +8697,7 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
     locked: "52 Hz 降噪 -60% + 鋼鐵聲景 (locked)",
     tuned_chime: chimeAlertOn ? "⚠ 預警上移 233.1 Hz (+1 半音)" : "220 Hz 風鳴預警 + 鋼鐵聲景",
   };
-  hudAcoustic.textContent = `${labelMap[damper]} · ${effectiveWind.toFixed(1)} m/s${isIndoor ? (hallBlend > 0.5 ? " · 室內低通220Hz" : " · 穹頂低通400Hz") : ""}（${audioEnabled ? "播放中" : "靜音"}）`;
+  hudAcoustic.textContent = `${labelMap[damper]} · ${(effectiveWind * (1.0 - hallBlend)).toFixed(1)} m/s${isIndoor ? (hallBlend > 0.5 ? " · 室內低通220Hz" : " · 穹頂低通400Hz") : ""}（${audioEnabled ? "播放中" : "靜音"}）`;
 
   if (audioEnabled && audioCtx && audioNodes) {
     const t = audioCtx.currentTime;
