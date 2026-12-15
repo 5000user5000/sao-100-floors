@@ -8952,7 +8952,6 @@ window.__td.f10Reset = () => {
   _hasPrevViewProj = false;
   window._prevCamPos = undefined; // 雲海的 camMoved 判斷用的上一幀相機
   tdEmberFrame = 0; // 炭火光池每 30 幀更新一次，要跟擷取幀數對齊
-  lastLodX = 1e9; lastLodZ = 1e9; // 地面細節 LOD 移動不到 6 m 就不重算，會留著上一個機位的結果；reset 時強制重算
   cloudUniforms.uTime.value = TD_FREEZE_T;
   return { frameNo: _tdPerfFrameIdx, freeze: TD_FREEZE };
 };
