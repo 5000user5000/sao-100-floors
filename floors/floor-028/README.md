@@ -4,7 +4,7 @@ name_zh: "第 28 層：狼人森林與黑岩山道"
 name_en: "Floor 28: Wolf Plains and the Blackrock Pass"
 status: "draft"
 floor_keeper: "@clktease"
-canon_anchor: true
+canon_anchor: false
 diameter_km: 7.3
 recommended_level: "42-46"
 biome: "黑石要塞主城、狼之原丘陵草原與石造遺跡、針葉人狼森林、霧杉湖、之字形黑岩山道與黑石要塞塔迷宮"
@@ -19,7 +19,7 @@ human_curator: "@clktease"
 
 ## 考據分層（先讀這張表）
 
-本層在專案 INDEX 標記為 ⭐原著錨點，原著錨點**只有「第 28 層的野外區域狼之原（狼ヶ原 / Wolf Plains）、在那裡出沒的血狼首領（Blood Wolf Leader）＋直徑 7.3 km」**；狼之原只出現在動畫，原作沒有交代第 28 層主城、迷宮區與守層 Boss。全文採三層標註，**未標註的細節若涉及地名、價格、NPC 姓名與任務流程，一律視為【本計畫原創】**，不得反過來當原作證據。完整考據見 [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md)。
+本層在專案 INDEX 標記為 ✨ 自由原創（2026-12-14 維護者由 ⭐原著錨點 改列），本層取用的原著錨點**只有「第 28 層的野外區域狼之原（狼ヶ原 / Wolf Plains）、在那裡出沒的血狼首領（Blood Wolf Leader）＋直徑 7.3 km」**；狼之原只出現在動畫，原作沒有交代第 28 層主城、迷宮區與守層 Boss。全文採三層標註，**未標註的細節若涉及地名、價格、NPC 姓名與任務流程，一律視為【本計畫原創】**，不得反過來當原作證據。完整考據見 [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md)。
 
 | 分層 | 本層採用內容 | 處理原則 |
 |:--- |:--- |:--- |
