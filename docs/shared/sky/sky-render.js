@@ -32,7 +32,7 @@ import {
   getStarCatalog, resolvePreset, skyState, skyRadiance, sunTransmittance, validatePreset,
   loadStarCatalog, skyTransformFor, raDecToVec, mul3, meteorsBetween, celestialMatrix,
   loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg,
-  windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR,
+  windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR, CLOUD_LAYER, cloudVisibilityM,
   GALACTIC_POLE, GALACTIC_CENTER
 } from './sky-core.js';
 
@@ -40,6 +40,7 @@ const D2R = Math.PI / 180;
 const MAX_AREAS = 8;
 const MAX_METEORS = 24;
 const ENV_LAYER = 29;
+const TAU_JS = Math.PI * 2;
 const LIGHT_JUMP_MS = 5 * 60000;   // a tower-clock jump bigger than this recomputes the floor lighting at once   // the sky mesh is also on this layer: the environment capture sees only the sky
 
 export const SKY_QUALITY = {
@@ -128,7 +129,10 @@ uniform float uDomeH, uFeather, uAreaCount;
 uniform vec4 uAreaA[${MAX_AREAS}];   // kind (1 disk, 2 ring, 3 rect), cx, cz, target (1 projection, 0 blocked)
 uniform vec4 uAreaB[${MAX_AREAS}];   // disk: r · ring: rin, rout · rect: half w, half d, rotation
 // shared edge view
-uniform float uDeckY, uSeaY, uAlt;
+uniform float uDeckY, uSeaY, uAlt;                // main cloud layer TOP, low clouds under Floor 1, atmosphere altitude
+uniform float uLayerBaseY, uLayerTau;            // main cloud layer BASE (rel. to the floor), mean column optical depth
+uniform float uCloudSigma;                       // extinction (1/m) at the camera when inside the layer (0 outside)
+uniform float uStarExt;                          // star extinction scale (thinner, cleaner air above the layer)
 // floor overrides (projection only)
 uniform float uExposure, uGradMix, uHaze, uSeams;
 uniform vec3 uTint, uGradZen, uGradHor, uFogDome, uFogReal;
@@ -221,13 +225,21 @@ float domeCloudAlpha(vec3 rd) {
   float d = smoothstep(1.0 - uCloudCov - 0.12, 1.0 - uCloudCov + 0.3, fbm3L(p, 0)) * uCloudDen;
   return (1.0 - exp(-d * 2.4)) * smoothstep(0.01, 0.1, rd.y);
 }
-// the shared high deck above floors 1–75, seen from below
-float deckAlphaAbove(vec3 rd) {
-  if (uDeckY <= uCam.y || rd.y <= 0.0) return 0.0;
-  float t = (uDeckY - uCam.y) / rd.y;
-  vec2 p = (uCam.xz + rd.xz * t) / 6000.0 * vec2(1.0, 0.35);
-  float n = fbm3L(p, 1);
-  return smoothstep(0.45, 0.8, n) * 0.5 * exp(-t / 90000.0);
+// the main cloud layer (Strata Acts VI–VII): column optical depth at a point, gaps where the noise is low
+float layerTau(vec2 xz, out float n) {
+  n = fbm3L(xz / 6000.0 * vec2(1.0, 0.35), 1);              // n ≈ N(0.44, 0.14): gaps (n < 0.22) cover ~6%
+  return uLayerTau * smoothstep(0.22, 0.46, n) * (0.6 + 0.8 * n);
+}
+float layerTDiff(float tau) { return 1.0 / (1.0 + 0.1125 * tau); }   // diffuse transmission (two-stream, g ≈ 0.85)
+// direct transmittance from the camera along rd through the main layer (stars, meteors, sun)
+float layerTransmit(vec3 rd) {
+  if (uCam.y < uLayerBaseY) {
+    if (rd.y <= 0.0) return 1.0;
+    float n;
+    return exp(-layerTau(uCam.xz + rd.xz * ((uLayerBaseY - uCam.y) / rd.y), n) / max(rd.y, 0.02));
+  }
+  if (uCam.y < uDeckY) return exp(-(rd.y > 0.0005 ? (uDeckY - uCam.y) / rd.y : 1e7) * uCloudSigma);
+  return 1.0;
 }
 `;
 
@@ -406,10 +418,9 @@ float hexEdgeDist(vec2 h) {
   return 0.5 - max(dot(h, s * 0.5), h.x);
 }
 
-// ── the one sky of the tower (also what the rim shows) ──
 // ── optics of thin clouds (v0.3) ──
 // 22° halo: sunlight / moonlight refracted through 60° prisms of hexagonal ice crystals in thin
-// cirrostratus. Minimum deviation 2·asin(n·sin30°) − 60°: 21.54° red (n_ice 1.306) … 22.37° blue
+// cirrostratus (here: where the main layer thins out). Minimum deviation 2·asin(n·sin30°) − 60°: 21.54° red (n_ice 1.306) … 22.37° blue
 // (n 1.317), so a sharp red inner edge, a bluish diffuse outside, darker sky inside (Greenler 1980,
 // "Rainbows, Halos, and Glories"; Tape 1994, "Atmospheric Halos"). Parhelia (sun / moon dogs):
 // plate crystals, Bravais' law — skew rays see n' = sqrt(n² − sin²e)/cos e, so the dogs move out
@@ -463,53 +474,99 @@ vec3 corona(vec3 rd, vec3 src, float dUm) {
   return c * (0.55 / lam) * (0.55 / lam);
 }
 
+// the open sky above everything: what a gap in the clouds shows
+vec3 openSky(vec3 r) {
+  vec3 sd = uSunReal, md = uMoonReal;
+  vec3 col = skyLut(r, false) * max(uSunVisReal, 0.0006);   // a solar eclipse dims the sky
+  // totality: twilight colours all round the horizon (sunlight from outside the moon's shadow)
+  col += skyLut(normalize(vec3(r.x, 0.04, r.z)), false) * vec3(1.0, 0.72, 0.5) * 0.035 * uOccReal * (1.0 - smoothstep(0.0, 0.03, uSunVisReal)) * exp(-r.y * 7.0);
+  col += nightBase(r, md, uMoonIllumReal * uMoonBrightReal, uNightReal);
+#if SKY_NIGHTGLOW >= 2
+  col += zodiacal(r, sd, uEclPoleReal);
+#endif
+  col += milkyWay(r, uCelReal) * uStarFadeReal;
+  col += sunDisc(r, sd, uSunLightReal, vec3(1.0), 1.0, 1.0, uSunRadReal, uSunVisReal, uOccReal, md, uMoonRadReal);
+  col += moonDisc(r, md, sd, uMoonIllumReal, uNightReal, vec3(1.0), 1.0, 1.0, uMoonRadReal, uShadowReal, uShadowRReal, uMoonBrightReal);
+  return col;
+}
+// light falling on the main layer from above (sun + sky), leaden tint
+vec3 layerLightAbove() {
+  return (uSunLightReal * uSunVisReal * max(uSunReal.y, 0.0) * 0.9 + uAmbReal * 1.5) * vec3(0.86, 0.89, 0.95);
+}
+// below the horizon from under the layer: the void and distant broken low cloud in the murk
+// (v0.2's solid sea under Floor 1 made low floors look like they were above the clouds)
+vec3 underWorld(vec3 ro, vec3 rd, vec3 Lo) {
+  vec3 sd = uSunReal;
+  float depth = smoothstep(0.0, -0.55, rd.y);
+  vec3 under = Lo * layerTDiff(uLayerTau);
+  // looking down through kilometres of hazy air under an overcast: murky, darker than the sky
+  vec3 col = mix(uFogReal * 0.72, vec3(0.006, 0.010, 0.022) + under * 0.25, depth);
+  float tS = (uSeaY - ro.y) / min(rd.y, -1e-4);
+  vec2 sp = (ro.xz + rd.xz * tS) / 9000.0;
+  float big = fbm3L(sp * 0.23 + 5.0, 4);
+  vec4 low = shadeTop(fbmL(sp, 3) * 0.75 + big * 0.35, fbmL(sp + sd.xz * 0.06, 3) * 0.75 + big * 0.35, rd, sd,
+                      uSunLightReal * uSunVisReal * 0.08, under * 0.8, 1.0, 0.28);   // sparse, dim low cumulus
+  return mix(col, low.rgb, low.a * exp(-tS / 25000.0));
+}
+// inside the layer (Floors 51–75): fog all round, the sun a diffuse bright spot, clearer near the top
+vec3 inCloud(vec3 ro, vec3 rd, vec3 Lo) {
+  vec3 sd = uSunReal;
+  float d = rd.y > 0.0005 ? (uDeckY - ro.y) / rd.y : (rd.y < -0.0005 ? (uLayerBaseY - ro.y) / rd.y : 1e7);
+  float T = exp(-d * uCloudSigma);
+  vec3 beyond = rd.y > 0.0 ? openSky(rd) : underWorld(ro, rd, Lo);
+  // denser and thinner cloud a little way off, drifting with the tower clock
+  float vis = 3.912 / max(uCloudSigma, 1e-5);
+  vec2 wp = (ro.xz + rd.xz * min(vis, 3000.0) * 0.6) / 6000.0 * vec2(1.0, 0.35) * 6.0 + vec2(rd.y * 3.0, 0.0);
+  float wisp = fbm3L(wp, 1);
+  vec3 fogc = uFogReal * (0.86 + 0.32 * wisp);
+  vec3 col = mix(fogc, beyond, T);
+  float tauSun = uCloudSigma * max(uDeckY - ro.y, 0.0) / max(sd.y, 0.05);
+  float c = max(dot(rd, sd), 0.0);
+  col += uSunLightReal * uSunVisReal * exp(-tauSun * 0.35) * (pow(c, 48.0) * 1.2 + pow(c, 6.0) * 0.18) * smoothstep(-0.05, 0.02, sd.y);
+  return col;
+}
+
+// ── the one sky of the tower (also what the rim shows) ──
 vec3 realSky(vec3 ro, vec3 rd) {
   vec3 sd = uSunReal, md = uMoonReal;
+  vec3 Lo = layerLightAbove();
   vec3 col;
-  if (rd.y >= 0.0) {
-    vec3 r = rd;
-    col = skyLut(r, false) * max(uSunVisReal, 0.0006);   // a solar eclipse dims the sky
-    // totality: twilight colours all round the horizon (sunlight from outside the moon's shadow)
-    col += skyLut(normalize(vec3(r.x, 0.04, r.z)), false) * vec3(1.0, 0.72, 0.5) * 0.035 * uOccReal * (1.0 - smoothstep(0.0, 0.03, uSunVisReal)) * exp(-r.y * 7.0);
-    col += nightBase(r, md, uMoonIllumReal * uMoonBrightReal, uNightReal);
-#if SKY_NIGHTGLOW >= 2
-    col += zodiacal(r, sd, uEclPoleReal);
+  if (ro.y < uLayerBaseY) {
+    // under the main layer (Floors 1–50): an overcast ceiling with thinner patches and gaps
+    if (rd.y > 0.0) {
+      float t = (uLayerBaseY - ro.y) / rd.y, n;
+      vec2 xz = ro.xz + rd.xz * t;
+      float tau = layerTau(xz, n);
+#if SKY_OCTAVES >= 4
+      float nd = fbmL(xz / 6000.0 * vec2(1.0, 0.35), 1);              // finer detail of the base
+#else
+      float nd = n;
 #endif
-    col += milkyWay(r, uCelReal) * uStarFadeReal;
-    col += sunDisc(r, sd, uSunLightReal, vec3(1.0), 1.0, 1.0, uSunRadReal, uSunVisReal, uOccReal, md, uMoonRadReal);
-    col += moonDisc(r, md, sd, uMoonIllumReal, uNightReal, vec3(1.0), 1.0, 1.0, uMoonRadReal, uShadowReal, uShadowRReal, uMoonBrightReal);
-    // shared high deck overhead (floors 1–75): thin cirrostratus
-    float tD = (uDeckY - ro.y) / max(rd.y, 1e-4);
-    if (uDeckY > ro.y) {
-      vec2 sp = (ro.xz + rd.xz * tD) / 6000.0 * vec2(1.0, 0.35);
-      vec4 deck = shadeClouds(fbmL(sp, 1), fbmL(sp + sd.xz * 0.1, 1), rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 0.5, 0.45);
-      deck.rgb = mix(deck.rgb, col, 0.35);
-      float aD = deck.a * exp(-tD / 90000.0);
-      col = mix(col, deck.rgb, aD);
+      vec3 base = Lo * layerTDiff(tau) * (0.8 + 0.4 * smoothstep(0.25, 0.75, nd));
+      float T = exp(-tau / max(rd.y, 0.02));
+      col = mix(base, openSky(rd), T);
 #if SKY_OPTICS > 0
-      // the deck is cirrostratus (ice): where it is thin it makes halos (τ·e^−τ: no deck, no halo; too thick, no light)
-      float tauD = -log(max(1.0 - aD, 1e-3));
-      float thinD = tauD * exp(-tauD);
-      col += iceHalo(rd, sd) * uSunLightReal * uSunVisReal * thinD * 1.5 * smoothstep(-0.03, 0.02, sd.y);   // ~ the thin deck's own sunlit brightness at the inner edge
-      col += iceHalo(rd, md) * vec3(0.8, 0.88, 1.0) * thinD * 0.12 * uMoonIllumReal * uMoonBrightReal * smoothstep(-0.03, 0.02, md.y) * (0.3 + 0.7 * uNightReal);
+      // halos where the layer thins out (τ·e^−τ): none under the thick deck, none in a clear gap
+      float thinL = tau * exp(-tau);
+      col += iceHalo(rd, sd) * uSunLightReal * uSunVisReal * thinL * 1.5 * smoothstep(-0.03, 0.02, sd.y);
+      col += iceHalo(rd, md) * vec3(0.8, 0.88, 1.0) * thinL * 0.12 * uMoonIllumReal * uMoonBrightReal * smoothstep(-0.03, 0.02, md.y) * (0.3 + 0.7 * uNightReal);
 #endif
-    }
+      col = mix(col, uFogReal, 1.0 - exp(-t / 120000.0));
+    } else col = underWorld(ro, rd, Lo);
+  } else if (ro.y < uDeckY) {
+    col = inCloud(ro, rd, Lo);
   } else {
-    // the void below the tower: dark blue depth fading up into the horizon haze
-    float depth = smoothstep(0.0, -0.55, rd.y);
-    col = mix(uFogReal, vec3(0.006, 0.010, 0.022) + uAmbReal * 0.15, depth);
-    // the cloud sea under Floor 1
-    float tS = (uSeaY - ro.y) / rd.y;
-    vec2 sp = (ro.xz + rd.xz * tS) / 9000.0;
-    float big = fbm3L(sp * 0.23 + 5.0, 4);
-    vec4 sea = shadeTop(fbmL(sp, 3) * 0.75 + big * 0.35, fbmL(sp + sd.xz * 0.06, 3) * 0.75 + big * 0.35, rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 1.8, 0.82);
-    col = mix(col, sea.rgb, sea.a * exp(-tS / 260000.0));
-    // the high deck from above (floors 76+): a white sea right under the rim
-    if (uDeckY < ro.y) {
-      float tD = (uDeckY - ro.y) / rd.y;
-      vec2 pD = (ro.xz + rd.xz * tD) / 2600.0;
-      vec4 deck = shadeTop(fbmL(pD, 2), fbmL(pD + sd.xz * 0.1, 2), rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 1.6, 0.84);
-      col = mix(col, deck.rgb, deck.a * exp(-tD / 140000.0));
+    // above the layer (Floors 76+): clear sky, a sea of cloud tops below the rim
+    if (rd.y >= 0.0) col = openSky(rd);
+    else {
+      float t = (uDeckY - ro.y) / rd.y, n;
+      vec2 xz = ro.xz + rd.xz * t;
+      float tau = layerTau(xz, n);
+      vec2 pD = xz / 2600.0;
+      vec4 top = shadeTop(fbmL(pD, 2), fbmL(pD + sd.xz * 0.1, 2), rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 1.6, 0.84);
+      vec3 gap = Lo * 0.2 + vec3(0.004, 0.006, 0.012);                 // a gap: down into the darker layer
+      col = mix(gap, top.rgb, max(top.a, 1.0 - exp(-tau * 0.5)));
+      col = mix(col, uFogReal, 1.0 - exp(-t / 140000.0));
     }
   }
   float hz = 0.35 * exp(-abs(rd.y) * 14.0);
@@ -715,7 +772,7 @@ void main() {
   vec2 q;
   float w = domeWeight(uCam, dir, q);
   float vis;
-  float cloudA = uMode < 0.5 ? domeCloudAlpha(dir) : deckAlphaAbove(dir);
+  float cloudA = uMode < 0.5 ? domeCloudAlpha(dir) : 1.0 - layerTransmit(dir);
   if (uMode < 0.5) vis = w * uStarFadeDome * uStarBright;
   else vis = (1.0 - w) * uStarFadeReal;
   vis *= smoothstep(-0.04, 0.03, dir.y);
@@ -730,7 +787,7 @@ void main() {
   vis *= vT + aureole;
   float m = aInfo.x;
   float el = max(dir.y, 0.03);
-  m += min(1.5, 0.25 * (1.0 / el - 1.0));                   // atmospheric extinction
+  m += min(1.5, 0.25 * (1.0 / el - 1.0)) * (uMode > 0.5 ? uStarExt : 1.0);   // atmospheric extinction (less above the clouds)
   float L = 0.05 * pow(10.0, -0.3 * (m - 6.5));
   vec3 tw = vec3(1.0);
 #if TWINKLE_MODE > 0
@@ -1032,7 +1089,7 @@ export class AincradSky {
       uDomeH: F(380), uFeather: F(250), uAreaCount: F(0),
       uAreaA: { value: Array.from({ length: MAX_AREAS }, () => new THREE.Vector4()) },
       uAreaB: { value: Array.from({ length: MAX_AREAS }, () => new THREE.Vector4()) },
-      uDeckY: F(), uSeaY: F(), uAlt: F(2000),
+      uDeckY: F(), uSeaY: F(), uAlt: F(2000), uLayerBaseY: F(-1e6), uLayerTau: F(30), uCloudSigma: F(0), uStarExt: F(1),
       uExposure: F(1), uGradMix: F(0), uHaze: F(0.3), uSeams: F(0),
       uTint: V(), uGradZen: V(), uGradHor: V(), uFogDome: V(), uFogReal: V(),
       uCloudCov: F(0.3), uCloudDen: F(0.8), uCloudAlt: F(1800),
@@ -1292,7 +1349,9 @@ export class AincradSky {
       else if (kind === 2) u.uAreaB.value[i].set(a.innerM, a.outerM, 0, 0);
       else u.uAreaB.value[i].set(a.size[0] / 2, a.size[1] / 2, (a.rotationDeg || 0) * D2R, 0);
     });
-    u.uDeckY.value = p.edge.highDeckY;
+    u.uDeckY.value = p.edge.layerTopY;
+    u.uLayerBaseY.value = p.edge.layerBaseY;
+    u.uLayerTau.value = CLOUD_LAYER.tau;
     u.uSeaY.value = p.edge.lowSeaY;
     u.uAlt.value = p.edge.altitudeM;
     u.uSeams.value = p.dome.seams;
@@ -1324,7 +1383,10 @@ export class AincradSky {
       dusk: g.dusk ? [hexToLinear(g.dusk.zenith), hexToLinear(g.dusk.horizon)] : null,
       night: g.night ? [hexToLinear(g.night.zenith), hexToLinear(g.night.horizon)] : null
     } : null;
-    this._domeAtmosphereDiffers = p.atmosphere.turbidity !== 1 || p.atmosphere.rayleigh !== 1;
+    // above the main layer the air is clean (aerosols stay under the cloud tops): deeper blue, less extinction
+    this._turbReal = 1 - 0.7 * smoothstep(0, 4000, p.edge.aboveLayerM);
+    u.uStarExt.value = 0.5 + 0.5 * this._turbReal;
+    this._domeAtmosphereDiffers = p.atmosphere.turbidity !== this._turbReal || p.atmosphere.rayleigh !== 1;
     const w = p.weather;
     this.rain.visible = w.type === 'rain' && w.intensity > 0 && p.hasProjection;
     this.snow.visible = w.type === 'snow' && w.intensity > 0 && p.hasProjection;
@@ -1394,10 +1456,11 @@ export class AincradSky {
 
     // clouds move with the wind of the tower clock (same clouds on every floor at the same moment)
     this._updateWind(ms);
+    this._updateCloudFog();
     this.weatherUniforms.uWTime.value = this.elapsed;
 
     // sky-view LUTs: the real sky always; the projection's only when there is one and it differs
-    this._renderLut(this.lutReal, this._w(st.real.sun.dir), 1, 1);
+    this._renderLut(this.lutReal, this._w(st.real.sun.dir), this._turbReal, 1);
     const shareLut = !p.hasProjection || (st.sameMoment && !this._domeAtmosphereDiffers);
     if (!shareLut) this._renderLut(this.lutDome, this._w(st.dome.sun.dir), p.atmosphere.turbidity, p.atmosphere.rayleigh);
     u.uLutDome.value = shareLut ? this.lutReal.texture : this.lutDome.texture;
@@ -1545,6 +1608,7 @@ export class AincradSky {
     const fl = this._floorWind || (this._floorWind = floorWindLayer(this.preset));
     const toWorld = (d) => { const w = this._w([d[0], 0, d[1]]); return [w[0], w[2]]; };
     const dF = toWorld(windDisplacementM(ms, fl)), dD = toWorld(windDisplacementM(ms, WIND_LAYERS.deck)), dS = toWorld(windDisplacementM(ms, WIND_LAYERS.sea));
+    this._deckDisp = dD;
     const oct = this.uniforms.uOct.value, P = 289;
     const wrap = (v) => ((v % P) + P) % P;
     const layer = (L, x, z) => {
@@ -1560,6 +1624,21 @@ export class AincradSky {
     layer(3, -dS[0] / 9000, -dS[1] / 9000);
     layer(4, -dS[0] / 9000 * 0.23, -dS[1] / 9000 * 0.23);
     this.wind = { floor: windAt(ms, fl), deck: windAt(ms, WIND_LAYERS.deck), sea: windAt(ms, WIND_LAYERS.sea) };
+  }
+
+  /**
+   * Inside the main cloud layer: visibility at the camera from its depth in the layer, with
+   * occasional clearings as the air mass drifts by (deterministic in the tower clock).
+   */
+  _updateCloudFog() {
+    const e = this.preset.edge, y = this.camera.position.y;
+    const depth = Math.min(y - e.layerBaseY, e.layerTopY - y);
+    if (depth <= 0) { this.uniforms.uCloudSigma.value = 0; this._cloudVisM = Infinity; return; }
+    const x = this._deckDisp ? this._deckDisp[0] : 0;
+    const ph = 0.5 + 0.5 * Math.sin(TAU_JS * x / 9100) * Math.sin(TAU_JS * x / 3700 + 1.3);
+    const clearing = 1 + 5 * smoothstep(0.8, 0.97, ph);
+    this._cloudVisM = cloudVisibilityM(depth) * clearing;
+    this.uniforms.uCloudSigma.value = 3.912 / this._cloudVisM;
   }
 
   /** Sun/moon sizes and eclipse geometry of one sky ('Real' or 'Dome') into the shader. */
@@ -1598,7 +1677,7 @@ export class AincradSky {
           const isHead = v >= 2, k = i * 4 + v;
           pos.set(isHead ? head : tail, k * 3);
           oth.set(isHead ? tail : head, k * 3);
-          al[k] = Math.min(this._comfort.reduceFlicker ? 0.6 : 3, b * 1.6);   // softer, no bright flashes when reducing flicker
+          al[k] = Math.min(this._comfort.reduceFlicker ? 0.6 : 3, b * 1.6) * (this._meteorT ?? 1);   // behind the cloud layer   // softer, no bright flashes when reducing flicker
         }
       });
       this.activeMeteors = list;
@@ -1636,9 +1715,10 @@ export class AincradSky {
 
   _updateLight(st) {
     const u = this.uniforms, p = this.preset, at = p.atmosphere;
-    u.uSunLightReal.value.copy(this._sunLightFor(st.real, 1, 1));
+    const tr = this._turbReal;
+    u.uSunLightReal.value.copy(this._sunLightFor(st.real, tr, 1));
     u.uSunLightDome.value.copy(this._sunLightFor(st.dome, at.turbidity, at.rayleigh));
-    u.uAmbReal.value.copy(this._ambientFor(st.real, 1, 1, 1));
+    u.uAmbReal.value.copy(this._ambientFor(st.real, tr, 1, 1));
     u.uAmbDome.value.copy(this._ambientFor(st.dome, at.turbidity, at.rayleigh, at.exposure));
 
     if (this._grad) {
@@ -1649,7 +1729,26 @@ export class AincradSky {
       u.uGradHor.value.copy(day[1]).lerp(dusk[1], tDusk).lerp(night[1], tNight);
     }
 
-    const fogReal = this._horizonFor(st.real, 1, 1, 1);
+    let fogReal = this._horizonFor(st.real, tr, 1, 1);
+    // the main cloud layer: what the real sky's light becomes on this floor (Strata Acts VI–VIII)
+    const e = p.edge, sunA = u.uSunLightReal.value, ambA = u.uAmbReal.value;
+    const sy = Math.max(st.real.sun.dir[1], 0) * eclipseSun(st.real);
+    const Lo = new THREE.Vector3(sunA.x * sy * 0.9 + ambA.x * 1.5, sunA.y * sy * 0.9 + ambA.y * 1.5, sunA.z * sy * 0.9 + ambA.z * 1.5).multiply(new THREE.Vector3(0.86, 0.89, 0.95));
+    const tdiff = (tau) => 1 / (1 + 0.1125 * tau);
+    let realKey = 1, realAmb = ambA, realDensity = null;
+    if (e.regime === 'below') {
+      const under = Lo.clone().multiplyScalar(tdiff(CLOUD_LAYER.tau));
+      fogReal = fogReal.clone().lerp(under.clone().multiplyScalar(1.05), 0.85);   // an overcast horizon
+      realKey = 0.15;                                                          // the sun only through gaps
+      realAmb = under.clone().multiplyScalar(0.7);
+    } else if (e.regime === 'inside') {
+      const tauAbove = CLOUD_LAYER.tau * e.layerTopY / (e.layerTopY - e.layerBaseY);
+      fogReal = Lo.clone().multiplyScalar(tdiff(tauAbove));                  // the cloud's own light, brighter near the top
+      realKey = Math.exp(-tauAbove / Math.max(sy, 0.1));
+      realAmb = fogReal.clone().multiplyScalar(0.8);
+      realDensity = 1.73 / Math.max(this._cloudVisM || 1500, 1);             // FogExp2: ~5% contrast at the visibility
+    }
+    this._meteorT = e.regime === 'below' ? 0.1 : e.regime === 'inside' ? Math.exp(-3.912 * e.layerTopY / Math.max(this._cloudVisM || 1500, 1)) : 1;
     u.uFogReal.value.copy(fogReal);
     let fogDome = this._horizonFor(st.dome, at.turbidity, at.rayleigh, at.exposure);
     if (this._grad) fogDome.lerp(u.uGradHor.value, u.uGradMix.value);
@@ -1660,8 +1759,8 @@ export class AincradSky {
     // lighting hand-off for floor geometry
     const litDome = st.lit === st.dome && p.hasProjection;
     const lit = st.lit;
-    const sunL = litDome ? u.uSunLightDome.value : u.uSunLightReal.value;
-    const amb = litDome ? u.uAmbDome.value : u.uAmbReal.value;
+    const sunL = litDome ? u.uSunLightDome.value : u.uSunLightReal.value.clone().multiplyScalar(realKey);
+    const amb = litDome ? u.uAmbDome.value : realAmb;
     const fog = litDome ? fogDome : fogReal;
     const sunUp = Math.max(0, lit.sun.dir[1]) * eclipseSun(lit);
     const night = Math.max(1 - smoothstep(-0.16, 0.06, lit.sun.dir[1]), eclipseDark(lit));
@@ -1686,13 +1785,17 @@ export class AincradSky {
     }
     L.hemiSky.setRGB(amb.x * 3.0 + 0.03, amb.y * 3.0 + 0.035, amb.z * 3.0 + 0.05);
     L.hemiGround.setRGB(sunL.x * sunUp * 0.25 + amb.x * 0.6 + 0.01, sunL.y * sunUp * 0.22 + amb.y * 0.6 + 0.01, sunL.z * sunUp * 0.18 + amb.z * 0.6 + 0.012);
+    if (!litDome && e.regime === 'above') {   // the white sea of cloud below throws light back up
+      const k = 0.3 * Math.exp(-e.aboveLayerM / 6000);
+      L.hemiGround.r += sunA.x * sy * k; L.hemiGround.g += sunA.y * sy * k; L.hemiGround.b += sunA.z * sy * k;
+    }
     L.hemiIntensity = 1.0;
     L.fogColor.setRGB(fog.x, fog.y, fog.z);
     let density = p.fog.density;
     if (p.weather.type === 'fog') density += 0.004 * p.weather.intensity;
     if (p.weather.type === 'snow') density += 0.0012 * p.weather.intensity;
     if (p.weather.type === 'rain') density += 0.0008 * p.weather.intensity;
-    L.fogDensity = density;
+    L.fogDensity = !litDome && realDensity != null ? Math.max(density, realDensity) : density;
     // dark adaptation: 1 = scotopic (rods only). From the real horizontal illuminance (lux):
     // twilight sun ~400 lx at sunset, ~3 at −6°, ~0.008 at −12°, ~0.0007 at −18°; full moon
     // ~0.25 lx, quarter ~0.03; starlight + airglow ~0.0007. Photopic above ~3 lx, scotopic below ~0.01.

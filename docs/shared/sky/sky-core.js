@@ -956,21 +956,51 @@ export function atmosphereAltitudeM(floor) {
   return STACK.atmosphereFollowsStack ? floorAltitudeM(floor) : STACK.towerBaseAltitudeM + (clamp(floor, 1, 100) - 1) * STACK.atmosphereStepM;
 }
 /**
- * The edge view, the same for every floor: the high cloud deck between Floors 75 and 76,
- * the cloud sea under Floor 1, the void below. The deck's position comes from upstream
- * lore/STRATA_BIBLE.md Act VIII (from Floor 76 the tower "breaks through the clouds"),
- * not from the original novels. Heights follow the floor stack above.
+ * The main cloud layer around the tower (v0.3), after upstream lore/STRATA_BIBLE.md, table
+ * "艾恩葛朗特十幕垂直總表" (not the original novels):
+ *   Act V   F041–F050 (line 28): 暖陽花海、溫泉霧氣、黃金暮色 — still under the cloud;
+ *   Act VI  F051–F060 (line 29): 高空冷風、鉛灰雲層 — the leaden layer begins (base ~F50/51);
+ *   Act VII F061–F075 (line 30): 高空低壓、凜冽風雪 — deep inside it;
+ *   Act VIII F076–F085 (line 31): 衝出雲層頂端！極致通透蒼穹 — its top lies between F75 and F76;
+ *   Act IX  F086–F095 (line 32): 幾乎直視星海與平流層深藍 — far above it.
+ * One thick layer (a nimbostratus/altostratus deck several km deep), base between F50 and F51,
+ * top between F75 and F76, heights from the floor stack. Column optical depth ~30 with
+ * occasional gaps (thin patches); inside it visibility drops from ~1.5 km near its edges to
+ * ~250 m in its core.
  */
-export const HIGH_DECK_BETWEEN = 75.5;
+export const CLOUD_LAYER = Object.freeze({
+  baseFloor: 50.5,            // Strata Act VI (F051–F060) 鉛灰雲層
+  topFloor: 75.5,             // Strata Act VIII (F076–F085) 衝出雲層頂端
+  tau: 30,                    // mean column optical depth (thick overcast; gaps where thin)
+  edgeVisibilityM: 1500,      // inside, near the base or top
+  coreVisibilityM: 250        // inside, deep in the layer
+});
+export const HIGH_DECK_BETWEEN = CLOUD_LAYER.topFloor;   // v0.2 name of the layer top
+/**
+ * The edge view of a floor: the main cloud layer (base, top, where the floor is relative to
+ * it), distant low clouds under Floor 1, the void below. All heights relative to the floor's ground.
+ *   regime: 'below' (F1–50: an overcast ceiling overhead), 'inside' (F51–75: fog at the rim),
+ *           'above' (F76+: a sea of cloud below the rim, clear sky)
+ */
 export function edgeView(floor) {
   const base = floorBaseM(floor);
+  const layerBaseY = floorBaseM(CLOUD_LAYER.baseFloor) - base, layerTopY = floorBaseM(CLOUD_LAYER.topFloor) - base;
+  const regime = layerBaseY > 0 ? 'below' : layerTopY > 0 ? 'inside' : 'above';
   return {
-    highDeckY: floorBaseM(HIGH_DECK_BETWEEN) - base,
+    layerBaseY, layerTopY, regime,
+    highDeckY: layerTopY,                     // v0.2 name
+    depthInLayerM: regime === 'inside' ? Math.min(-layerBaseY, layerTopY) : 0,
+    aboveLayerM: Math.max(0, -layerTopY),
     lowSeaY: -STACK.seaBelowFloor1M - base,
-    aboveHighDeck: floor > HIGH_DECK_BETWEEN,
+    aboveHighDeck: regime === 'above',
     altitudeM: atmosphereAltitudeM(floor),   // what the atmosphere is drawn for
     floorAltitudeM: floorAltitudeM(floor)    // where the floor stands in the stack
   };
+}
+/** Visibility (m) inside the main cloud layer at `depthM` from its nearest edge (before gaps). */
+export function cloudVisibilityM(depthM) {
+  const t = clamp(depthM / 2000, 0, 1);
+  return CLOUD_LAYER.edgeVisibilityM + (CLOUD_LAYER.coreVisibilityM - CLOUD_LAYER.edgeVisibilityM) * t * t * (3 - 2 * t);
 }
 
 // ─── Wind: cloud motion from the tower clock (v0.3) ──────────────────────────
