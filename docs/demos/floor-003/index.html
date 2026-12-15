@@ -16,35 +16,12 @@
   #vignette { position:fixed; inset:0; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center,transparent 48%,rgba(120,0,0,.75) 100%); transition:opacity .08s; z-index:4; }
   #damage { position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle,transparent 55%,rgba(200,30,20,.55)); opacity:0; transition:opacity .25s; }
   #poisonfx { position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle,transparent 50%,rgba(120,60,170,.28) 80%,rgba(90,190,60,.35)); opacity:0; transition:opacity .4s; }
-  #pbox { left:max(12px,env(safe-area-inset-left)); top:max(12px,env(safe-area-inset-top)); padding:8px 12px; width:min(310px,54vw); z-index:5; }
-  #pname { font-size:13px; letter-spacing:.08em; display:flex; justify-content:space-between; }
-  #pname b { color:var(--gold); font-weight:600; }
-  .bar { height:9px; background:rgba(255,255,255,.12); margin-top:5px; position:relative; overflow:hidden; clip-path:polygon(0 0,100% 0,97% 100%,0 100%); }
-  .bar i { position:absolute; inset:0; width:100%; transform-origin:left; background:linear-gradient(90deg,#5fd36a,#9bea6f); transition:transform .15s; }
-  .bar.st i { background:linear-gradient(90deg,#6cc9e6,#a6e6f5); }
-  .bar.low i { background:linear-gradient(90deg,#d9b343,#f0d36b); }
-  .bar.crit i { background:linear-gradient(90deg,#d6473d,#f06a5d); }
-  #pstat { font-size:11px; opacity:.88; margin-top:4px; display:flex; gap:9px; flex-wrap:wrap; }
-  #pstat .poison { color:#c9a6ff; }
-  #wpnbox { left:max(12px,env(safe-area-inset-left)); top:calc(max(12px,env(safe-area-inset-top)) + 84px); padding:5px 10px; font-size:12px; display:flex; flex-direction:column; gap:1px; min-width:min(220px,50vw); z-index:5; }
-  #wpnbox b { font-size:13px; letter-spacing:.06em; } #wpnbox small { opacity:.7; font-size:10px; } #wpnbox .keys123 { color:var(--gold); opacity:.8; }
-  #skillname { left:50%; top:22%; transform:translate(-50%,-50%) scale(.9); font-size:26px; font-weight:800; letter-spacing:.18em; opacity:0; white-space:nowrap; z-index:6; }
-  #skillname.on { animation:skillflash 1.3s ease-out; }
   @keyframes skillflash { 0% { opacity:0; transform:translate(-50%,-50%) scale(1.25); } 12% { opacity:1; transform:translate(-50%,-50%) scale(1); } 70% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-60%) scale(1); } }
   #obj { right:max(12px,env(safe-area-inset-right)); top:max(12px,env(safe-area-inset-top)); padding:8px 12px; max-width:min(330px,44vw); font-size:13px; line-height:1.5; z-index:5; }
   #obj .stage { color:var(--gold); font-size:12px; letter-spacing:.12em; }
   #obj small.wx { color:var(--cyan); opacity:.85; }
   #mini { position:fixed; right:max(12px,env(safe-area-inset-right)); top:calc(max(12px,env(safe-area-inset-top)) + 96px); width:132px; height:132px; border-radius:50%; pointer-events:none; z-index:5; }
-  #boss { left:50%; transform:translateX(-50%); top:max(12px,env(safe-area-inset-top)); width:min(560px,92vw); text-align:center; display:none; z-index:5; }
-  #boss .name { font-size:14px; letter-spacing:.16em; color:#f2d9cf; text-shadow:0 1px 6px #000; }
-  #boss .bars { display:flex; gap:4px; margin-top:5px; }
-  #boss .bars .bar { flex:1; height:8px; margin:0; }
-  #boss .bars .bar i { background:linear-gradient(90deg,#c94136,#ef7a5a); }
   #btarget { font-size:11px; color:#f2b3a8; margin-top:3px; text-shadow:0 1px 4px #000; }
-  #banner { left:50%; top:34%; transform:translate(-50%,-50%); text-align:center; opacity:0; transition:opacity .5s; width:94vw; z-index:6; }
-  #banner .rule { height:1px; width:min(560px,86vw); margin:10px auto; background:linear-gradient(90deg,transparent,var(--gold),transparent); }
-  #bmain { font-size:34px; letter-spacing:.4em; text-indent:.4em; font-weight:700; text-shadow:0 2px 18px rgba(0,0,0,.6); }
-  #bsub { font-size:14px; letter-spacing:.2em; opacity:.9; }
   #prompt { left:50%; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 160px); transform:translateX(-50%); padding:7px 14px; font-size:14px; opacity:0; transition:opacity .25s; max-width:92vw; text-align:center; z-index:6; }
   #prompt.on, #toast.on { opacity:1; }
   #toast { right:max(12px,env(safe-area-inset-right)); bottom:calc(max(12px,env(safe-area-inset-bottom)) + 8px); padding:5px 10px; font-size:12px; opacity:0; transition:opacity .3s; z-index:6; }
@@ -56,12 +33,6 @@
   #aggro { position:fixed; pointer-events:none; display:none; transform:translate(-50%,-100%); color:#ff6a5a; font-size:15px; text-shadow:0 0 6px #000; z-index:5; }
   .dmg { position:fixed; pointer-events:none; font:700 18px system-ui; text-shadow:0 1px 4px #000; transform:translate(-50%,-50%); z-index:5; }
   .fade { position:fixed; inset:0; background:#cfeaf2; opacity:0; transition:opacity .6s; z-index:15; pointer-events:none; }
-  #pad { position:fixed; right:max(10px,env(safe-area-inset-right)); bottom:max(12px,env(safe-area-inset-bottom)); display:grid; grid-template-columns:repeat(3,58px); grid-auto-rows:58px; gap:8px; z-index:7; }
-  #pad button { width:58px; height:58px; border-radius:50%; font:inherit; font-size:12px; color:var(--ink); background:rgba(18,20,24,.6); border:1px solid var(--line); line-height:1.1; padding:0; touch-action:none; }
-  #pad button small { display:block; font-size:9px; opacity:.7; }
-  #pad button.big { grid-column:3; grid-row:2 / span 3; height:132px; border-radius:30px; font-size:14px; border-color:var(--gold); }
-  #pad button.wide { grid-column:1 / span 2; width:auto; border-radius:29px; }
-  #pad button:active, #pad button.on { background:rgba(217,194,127,.25); }
   #stick { position:fixed; width:120px; height:120px; border-radius:50%; border:1px solid var(--line); background:rgba(18,20,24,.25); display:none; pointer-events:none; z-index:7; }
   #stick i { position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%; background:rgba(235,231,223,.35); }
   #topbtns { position:fixed; left:50%; transform:translateX(-50%); bottom:max(12px,env(safe-area-inset-bottom)); display:flex; gap:8px; z-index:7; }
@@ -87,17 +58,540 @@
   .memorial li { border-bottom:1px solid var(--line); padding:4px 0; }
   #credit { position:fixed; left:max(12px,env(safe-area-inset-left)); bottom:max(12px,env(safe-area-inset-bottom)); font-size:11px; opacity:.6; z-index:7; }
   #credit a { color:var(--cyan); }
-  @media (hover:hover) and (pointer:fine) { #pad { display:none; } }
+  @media (hover:hover) and (pointer:fine) { }
   @media (max-width:640px) {
-    #bmain { font-size:22px; letter-spacing:.25em; } #obj { font-size:12px; } #mini { width:100px; height:100px; top:calc(max(12px,env(safe-area-inset-top)) + 146px); } #credit { display:none; }
     #topbtns { left:12px; transform:none; } #prompt { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 300px); }
-    #boss { left:12px; transform:none; width:calc(100vw - 136px); top:calc(max(12px,env(safe-area-inset-top)) + 150px); text-align:left; } #boss .name { font-size:12px; letter-spacing:.06em; }
     #toast { bottom:calc(max(12px,env(safe-area-inset-bottom)) + 44px); left:12px; right:auto; }
-    #pbox { width:calc(56vw - 16px); padding:6px 8px; } #wpnbox { top:calc(max(12px,env(safe-area-inset-top)) + 74px); min-width:0; width:calc(56vw - 16px); font-size:11px; } #skillname { font-size:18px; top:30%; } #obj { max-width:calc(44vw - 16px); padding:6px 8px; } #pstat { gap:6px; font-size:10px; }
-    #pad { grid-template-columns:repeat(3,52px); grid-auto-rows:52px; gap:7px; } #pad button { width:52px; height:52px; font-size:11px; } #pad button.big { height:118px; } #pad button.wide { width:auto; }
   }
   @media (prefers-reduced-motion:reduce) { #vignette, .fade { transition:none; } }
+
+  /* ===== 第一層守層戰 HUD（docs/demos/floor-001/boss.html，逐條沿用） ===== */
+  :root { --bg:#080a0f; --ivory:#f3efe6; --ivory-soft:rgba(243,239,230,0.72); --muted:#9b978d; --brass:#d4b47c; --brass-dim:rgba(212,180,124,0.34); --brass-line:rgba(212,180,124,0.18); --ruby:#c92a42; --ruby-glow:rgba(201,42,66,0.65); --cyan:#7de8ff; --emerald:#34e0a1; --amber:#f5ab35;
+    --font-display:'Cormorant Garamond','Noto Serif TC',Georgia,serif; --font-serif:'Noto Serif TC',Georgia,serif; --font-mono:'JetBrains Mono',ui-monospace,monospace; }
+@keyframes pulseDanger {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 0.88; }
+    }
+@keyframes reticleSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+@keyframes dmgRise {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.8); }
+      18% { opacity: 1; transform: translate(-50%, -55%) scale(1.06); }
+      100% { opacity: 0; transform: translate(-50%, -135%) scale(0.96); }
+    }
+/* ============================================================
+     * REFINED SAO PROGRESSIVE NERVEGEAR HUD (ZERO CLUNKY BOXES)
+     * ============================================================ */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+#hud-layer.visible { opacity: 1; }
+/* Top-Left ICONIC ANIME SAO TAPERED-STEP PLAYER HP BAR */
+    .player-hud {
+      position: absolute;
+      top: 22px;
+      left: 26px;
+      width: 356px;
+      filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.52));
+    }
+.sao-hp-shell {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+.sao-hp-nameplate {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 14px 0 10px;
+      background: linear-gradient(135deg, rgba(248, 250, 254, 0.24), rgba(148, 163, 184, 0.18));
+      border: 1.5px solid rgba(255, 255, 255, 0.62);
+      border-right: none;
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 8px) 100%, 0 100%, 0 10px);
+      backdrop-filter: blur(12px);
+    }
+.sao-hp-crest {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      background: rgba(52, 224, 161, 0.22);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 10px;
+    }
+.sao-hp-name {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+.sao-hp-gauge-col {
+      flex: 1;
+      margin-left: -6px;
+    }
+.sao-bar-shell {
+      position: relative;
+      height: 20px;
+      padding: 3px 4px 3px 6px;
+      background: rgba(12, 18, 30, 0.72);
+      border-top: 1.5px solid rgba(255, 255, 255, 0.68);
+      border-bottom: 1.5px solid rgba(255, 255, 255, 0.42);
+      border-right: 1.5px solid rgba(255, 255, 255, 0.55);
+      clip-path: polygon(6px 0, 100% 0, calc(100% - 14px) 100%, 58% 100%, 52% 72%, 0 72%);
+      backdrop-filter: blur(10px);
+    }
+.sao-bar-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      clip-path: polygon(4px 0, 100% 0, calc(100% - 12px) 100%, 58% 100%, 52% 68%, 0 68%);
+      overflow: hidden;
+    }
+.sao-hp-subrow {
+      display: flex;
+      justify-content: flex-end;
+      align-items: baseline;
+      gap: 10px;
+      padding-right: 12px;
+      margin-top: -3px;
+      font-family: var(--font-mono);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+    }
+.player-hp-readout {
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #f8fafc;
+      letter-spacing: 0.04em;
+    }
+.lv-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #fde68a;
+      letter-spacing: 0.08em;
+    }
+/* Threshold micro-ticks at 20% & 50% */
+    .sao-bar-inner::before,
+    .sao-bar-inner::after {
+      content: "";
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 1px;
+      background: rgba(8, 10, 15, 0.55);
+      z-index: 4;
+    }
+.sao-bar-inner::before { left: 20%; }
+.sao-bar-inner::after { left: 50%; }
+.hp-ghost {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: linear-gradient(90deg, rgba(243, 239, 230, 0.55), rgba(255, 250, 235, 0.92));
+      transition: width 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 1;
+    }
+.hp-live {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: linear-gradient(180deg, #74f5c7 0%, #24c98f 48%, #159469 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      transition: width 0.11s ease-out, background 0.25s ease;
+      z-index: 2;
+    }
+.hp-live.amber {
+      background: linear-gradient(180deg, #fde08d 0%, #f59e0b 52%, #b45309 100%);
+    }
+.hp-live.red {
+      background: linear-gradient(180deg, #fda4af 0%, #e11d48 48%, #881337 100%);
+    }
+/* Sub-status row: Crystal Diamonds + Switch Gauge + Lock status */
+    .player-subrow {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--ivory-soft);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+.crystal-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+.crystal-gem {
+      width: 11px;
+      height: 15px;
+      transition: opacity 0.25s, transform 0.25s, filter 0.25s;
+    }
+.crystal-gem.on {
+      opacity: 1;
+      filter: drop-shadow(0 0 5px rgba(52, 224, 161, 0.7));
+    }
+.crystal-gem.off {
+      opacity: 0.22;
+      transform: scale(0.85);
+      filter: none;
+    }
+.switch-meter {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+.switch-track {
+      width: 54px;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+.switch-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #38bdf8, var(--cyan));
+      box-shadow: 0 0 8px rgba(125, 232, 255, 0.7);
+      transition: width 0.1s linear;
+    }
+.switch-label.ready { color: var(--cyan); }
+.switch-label.cd { color: var(--muted); }
+.lock-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--brass);
+      opacity: 0.88;
+    }
+/* Top-Center Floating Souls × SAO Cathedral Boss Gauge */
+    .boss-hud {
+      position: absolute;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(560px, calc(100vw - 660px));
+      min-width: 340px;
+    }
+.boss-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+      padding: 0 6px;
+    }
+.boss-name-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+.boss-name-zh {
+      font-family: var(--font-serif);
+      font-size: 16.5px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: var(--ivory);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+    }
+.boss-name-en {
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      color: var(--brass);
+      text-transform: uppercase;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+    }
+.boss-phase-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.14em;
+      color: var(--brass);
+      text-transform: uppercase;
+      white-space: nowrap;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+    }
+.boss-phase-label.p2 {
+      color: #fda4af;
+      text-shadow: 0 0 12px var(--ruby-glow);
+    }
+/* Razor-sharp Boss HP Rail with Sculpted Diamond Endcaps */
+    .boss-rail-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+.rail-diamond {
+      width: 7px;
+      height: 7px;
+      transform: rotate(45deg);
+      border: 1px solid var(--brass);
+      background: rgba(212, 180, 124, 0.25);
+      flex: 0 0 auto;
+      box-shadow: 0 0 8px rgba(212, 180, 124, 0.45);
+    }
+.boss-rail {
+      position: relative;
+      flex: 1;
+      height: 8px;
+      background: rgba(10, 12, 18, 0.78);
+      border-top: 1px solid rgba(243, 239, 230, 0.28);
+      border-bottom: 1px solid rgba(212, 180, 124, 0.24);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+.boss-hp-ghost {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: linear-gradient(90deg, rgba(243, 239, 230, 0.5), rgba(255, 245, 220, 0.95));
+      transition: width 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 1;
+    }
+.boss-hp-live {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      background: linear-gradient(90deg, #7f1d28 0%, #c92a42 58%, #e3a252 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 235, 210, 0.42);
+      transition: width 0.12s ease-out;
+      z-index: 2;
+    }
+.boss-hp-live.p2 {
+      background: linear-gradient(90deg, #5e0c18 0%, #dc2644 65%, #ff6b81 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 210, 220, 0.5), 0 0 14px rgba(220, 38, 68, 0.65);
+    }
+/* Classic SAO 4-Bar Reserve Crystals + Clean Numeric Readout */
+    .boss-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+    }
+.bar-crystals {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+.bar-seg {
+      width: 26px;
+      height: 3.5px;
+      background: rgba(243, 239, 230, 0.12);
+      transform: skewX(-28deg);
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+.bar-seg.lit {
+      background: linear-gradient(90deg, var(--brass), #f3dfc0);
+      box-shadow: 0 0 8px rgba(212, 180, 124, 0.55);
+    }
+.bar-seg.ruby {
+      background: linear-gradient(90deg, #e11d48, #fda4af);
+      box-shadow: 0 0 10px rgba(225, 29, 72, 0.8);
+    }
+.boss-bars-count {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--brass);
+      margin-left: 6px;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+.boss-hp-num {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--ivory-soft);
+      letter-spacing: 0.06em;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+/* Cinematic Encounter Banner (No Box — Hairline Filigree) */
+    #cinematic-banner {
+      position: absolute;
+      top: 122px;
+      left: 50%;
+      transform: translate(-50%, -8px);
+      text-align: center;
+      padding: 14px 44px;
+      background: linear-gradient(90deg, transparent, rgba(8, 10, 15, 0.78) 22%, rgba(8, 10, 15, 0.78) 78%, transparent);
+      border-top: 1px solid var(--brass-dim);
+      border-bottom: 1px solid var(--brass-dim);
+      opacity: 0;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      pointer-events: none;
+      min-width: 420px;
+    }
+#cinematic-banner.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+#banner-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      color: var(--brass);
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.9);
+    }
+#banner-sub {
+      font-size: 13px;
+      color: var(--ivory);
+      margin-top: 4px;
+      letter-spacing: 0.14em;
+    }
+/* Sleek Action Callout Ribbon */
+    #callout-toast {
+      position: absolute;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(6px);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      padding: 6px 22px;
+      background: linear-gradient(90deg, transparent, rgba(8, 10, 15, 0.82) 18%, rgba(8, 10, 15, 0.82) 82%, transparent);
+      border-top: 1px solid currentColor;
+      border-bottom: 1px solid currentColor;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      pointer-events: none;
+      white-space: nowrap;
+      text-shadow: 0 0 12px currentColor;
+    }
+#callout-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+/* Whisper-Thin Bottom Keybind Strip */
+    .controls-strip {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 7px 20px;
+      background: linear-gradient(90deg, transparent, rgba(9, 11, 16, 0.68) 12%, rgba(9, 11, 16, 0.68) 88%, transparent);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.06em;
+      color: var(--ivory-soft);
+      max-width: calc(100vw - 32px);
+    }
+.key-pair { display: inline-flex; align-items: center; gap: 6px; }
+.cap {
+      padding: 1px 6px;
+      border: 1px solid rgba(212, 180, 124, 0.36);
+      color: var(--brass);
+      background: rgba(212, 180, 124, 0.07);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+    }
+@media (max-width: 960px) {
+      .weapon-grid { grid-template-columns: 1fr; }
+      .mode-row { flex-direction: column; }
+      .boss-hud { top: 96px; width: calc(100vw - 36px); min-width: 0; }
+      .player-hud { width: 220px; top: 16px; left: 16px; }
+      .util-bar { top: 16px; right: 16px; }
+    }
+
+  [hidden] { display:none!important }
+  /* --- 以下取自 floor-001/interface.css（HUD 覆寫、技能快捷欄、觸控按鈕），選單內容樣式限定在 dialog.ac-menu 內 --- */
+  #hud-layer { --ui:"Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif; --ink:#253241; --mute:#526477; --top:max(18px,env(safe-area-inset-top)); --bottom:max(20px,env(safe-area-inset-bottom)); }
+  .sao-hp-crest svg { width:14px; height:14px }
+  #hud-layer .player-hud { width:min(320px,68vw); top:var(--top); left:max(16px,env(safe-area-inset-left)) }
+  #hud-layer .sao-hp-nameplate { background:linear-gradient(110deg,#202f43b0,#28313b66) }
+  #hud-layer .sao-hp-name { font:600 14px var(--ui); letter-spacing:.08em }
+  #hud-layer .sao-hp-subrow { text-shadow:0 1px 3px #081420,0 1px 6px black }
+  #hud-layer .boss-hud { min-width:0; width:min(550px,calc(100vw - 720px)) }
+  .switch-label, .lock-pill { white-space:nowrap }
+  #hud-layer .boss-name-en { font-size:9.5px }
+  .controls-strip { width:max-content; max-width:95vw; transition:opacity .4s }
+  .controls-strip.faded { opacity:0 }
+  #player-hp-fill.red { background:linear-gradient(0deg,#c8273b,#ff7f66) }
+  #player-hp-fill.amber { background:linear-gradient(0deg,#c99319,#ffe078) }
+  @media (max-width:1240px) { #hud-layer .boss-name-en { display:none } }
+  @media (max-width:1050px) { #hud-layer .boss-hud { top:96px; width:min(490px,93vw) } .controls-strip { display:none } #cinematic-banner { top:34%; max-width:90vw } }
+  @media (max-width:640px) {
+    #hud-layer .player-hud { left:10px }
+    #hud-layer .player-subrow { gap:5px; padding-left:0; font-size:10px }
+    #hud-layer .boss-name-zh { font-size:13px } #hud-layer .boss-phase-label { font-size:10px; letter-spacing:0 }
+    #hud-layer .boss-bars-count { font-size:9px } #hud-layer .boss-hud { top:112px; width:calc(100vw - 24px) }
+    #obj { top:calc(max(12px,env(safe-area-inset-top)) + 176px) !important; max-width:58vw !important } #mini { top:calc(max(12px,env(safe-area-inset-top)) + 270px) !important } #hud-layer .boss-title-row { gap:3px }
+    #hud-layer .player-hp-readout { font-size:10px } #hud-layer .switch-track { width:26px }
+    #cinematic-banner { top:36%; width:95%; min-width:0 } #banner-title { font-size:17px }
+  }
+  .touch-actions button { width:48px; height:48px; border-radius:50%; background:#15253d91; border:1px solid #ffffffbe; box-shadow:0 3px 14px #14223140,inset 0 0 0 3px #ffffff1c; color:white; pointer-events:auto; }
+  .touch-actions button:active, .touch-actions button.on { color:#253241; background:#ffbf57 }
+  .touch-actions button:disabled { opacity:.55 }
+  .touch-actions { display:none }
+  @media (any-pointer:coarse) {
+    .controls-strip { display:none }
+    .touch-actions:not([hidden]) { position:fixed; right:max(12px,env(safe-area-inset-right)); bottom:max(20px,env(safe-area-inset-bottom)); z-index:20; display:grid; grid-template-columns:repeat(3,48px); gap:6px; pointer-events:none; }
+    .touch-actions button { font:600 12px "Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif; touch-action:none; text-shadow:0 1px 5px #142231 }
+    .touch-actions button:last-child { grid-column:3; background:#95581adb }
+    #skill-bar { bottom:calc(max(20px,env(safe-area-inset-bottom)) + 236px) !important; right:max(12px,env(safe-area-inset-right)) !important; gap:8px !important }
+  }
+  #skill-bar { position:absolute; display:flex; gap:12px; right:max(30px,env(safe-area-inset-right)); bottom:calc(var(--bottom) + 10px); font-family:var(--ui); pointer-events:none; transition:opacity .2s; }
+  #hud-layer:not(.visible) #skill-bar, body:has(dialog[open]) #skill-bar { visibility:hidden; opacity:0 }
+  #skill-bar button { position:relative; width:54px; height:54px; border-radius:50%; pointer-events:auto; touch-action:none; border:1px solid #ffffffc9; background:radial-gradient(ellipse at 47% 70%,#34526b,#122237e8 72%); color:var(--accent); box-shadow:inset 0 0 0 3px #15253c, inset 0 0 0 4px #acd6e766,0 3px 12px #10213b57; display:grid; place-items:center; user-select:none; padding:0; cursor:pointer; }
+  #skill-bar svg { width:80%; height:80%; filter:drop-shadow(0 0 4px currentColor); pointer-events:none }
+  #skill-bar kbd { position:absolute; left:-3px; top:-3px; color:#fff; font:650 11px/17px var(--ui); width:19px; border:1px solid #ffffffb0; background:#1a2b41; border-radius:4px; }
+  #skill-bar span { position:absolute; bottom:-7px; white-space:nowrap; padding:1px 6px; font:600 10px/15px var(--ui); background:#152337ec; color:white; border-radius:2px; letter-spacing:.04em; }
+  #skill-bar button:disabled { opacity:.52; pointer-events:none }
+  #skill-bar button.lit { box-shadow:0 0 17px var(--accent),inset 0 0 17px var(--accent); border-color:var(--accent); scale:1.065 }
+  #skill-bar .lit kbd { background:var(--accent); color:#11233c }
+  /* 第三層補充：解毒結晶、體力細條、Col／中毒列（沿用同一套字體與線條） */
+  .crystal-group.anti { margin-left:2px }
+  .st-track { height:2px; margin:3px 0 0; background:#ffffff1f; transform:skewX(-25deg); width:86% }
+  .st-track i { display:block; height:100%; background:#d4b47ccc; transform-origin:left; }
+  .player-subrow.extra { margin-top:4px; gap:10px; font-family:var(--font-mono); font-size:10.5px; color:var(--ivory-soft) }
+  .player-subrow.extra b { color:var(--brass) } #wname { letter-spacing:.06em }
+  .poison { color:#c58bff }
+  #btarget { text-align:center; font:500 10px var(--font-mono); color:#f4c6b8; margin-top:2px; letter-spacing:.1em }
+  /* 系統選單內容（floor-001 town 選單同款列、標籤、角色頁與量條） */
+  dialog.ac-menu { --ui:"Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif; --ink:#253241; --mute:#526477; --amber:#efa633; }
+  dialog.ac-menu .label { font-size:12px; font-weight:700; letter-spacing:.18em; margin:6px 0 12px; color:#8c5816 }
+  dialog.ac-menu #body-panel h3 { font-size:16px; font-weight:600; letter-spacing:.06em; margin:10px 0 4px }
+  dialog.ac-menu #body-panel p { margin:8px 0 18px; color:var(--mute); font-size:14px; line-height:1.8 }
+  dialog.ac-menu .row { display:flex; align-items:center; background:#dee6ec99; min-height:48px; padding:10px 14px; justify-content:space-between; width:100%; text-align:left; border:none; border-left:3px solid transparent; margin-bottom:6px; gap:8px; font:inherit; color:var(--ink); cursor:pointer }
+  dialog.ac-menu .row:hover, dialog.ac-menu .row:focus-visible { background-color:#ffe4b3; border-left-color:var(--amber) }
+  dialog.ac-menu .row[aria-current] { background:#ffebc9; border-color:#df9015 }
+  dialog.ac-menu .row small { color:var(--mute); font:500 12px/1.55 var(--ui); display:block; margin-top:2px; letter-spacing:.03em }
+  dialog.ac-menu .row svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.6 }
+  dialog.ac-menu .character { display:flex; gap:6%; padding:5px 0 15px; font-size:13px; color:var(--mute) }
+  dialog.ac-menu .figure-slot { width:40%; border:none; background:none; padding:0; cursor:pointer }
+  dialog.ac-menu .character .figure { width:100%; height:168px; stroke:none; color:#758999 }
+  dialog.ac-menu .character>div { width:50% }
+  dialog.ac-menu .character strong { display:block; font:600 24px var(--ui); color:var(--ink) }
+  dialog.ac-menu .character .label, dialog.ac-menu .character p { margin:3px 0 }
+  dialog.ac-menu .meter { margin:8px 0 3px; height:6px; background:#d1dbe3; transform:skewX(-25deg) }
+  dialog.ac-menu .meter b { display:block; background:#299673; height:100% }
+  dialog.ac-menu .meter.xp b { background:#de9e34 } dialog.ac-menu .meter.st b { background:#d4b47c }
+  dialog.ac-menu .keys { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; }
+  dialog.ac-menu #slot-editor { display:flex; gap:6px; margin:8px 0 }
+  dialog.ac-menu #slot-editor > div { display:flex; flex:1 }
+  dialog.ac-menu #slot-editor button { flex:1; min-height:40px; border:none; background:#dee6ec; font:inherit; color:var(--ink); cursor:pointer }
+  dialog.ac-menu #slot-editor [aria-pressed=true] { background:#295772; color:white }
+  dialog.ac-menu #slot-editor select { width:40px; padding-left:4px; background:#ffedcb; border:none; cursor:pointer; color:#784b10 }
+  dialog.ac-menu #assignment, dialog.ac-menu #binding { font-size:12px; color:var(--mute); margin:4px 0 }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css?v=1">
 <style>dialog.ac-menu .keys { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px; padding:0 12px; } dialog.ac-menu .keys b { color:#765119; } body.still #grain { display:none; }</style>
 <script type="importmap">
@@ -111,33 +605,99 @@
 <canvas id="game" aria-label="Floor 3 3D quest"></canvas>
 <div id="grain"></div><div id="damage"></div><div id="poisonfx"></div><div id="vignette"></div>
 
-<div class="hud glass" id="pbox">
-  <div id="pname"><b id="pid">PLAYER</b><span>LV 4</span></div>
-  <div class="bar" id="hpbar"><i id="hpfill"></i></div>
-  <div class="bar st"><i id="stfill"></i></div>
-  <div id="pstat"><span id="hptext">1000 / 1000</span><span><span data-i18n="hud.heal">回復水晶</span> <b id="cheal">3</b></span><span><span data-i18n="hud.anti">解毒結晶</span> <b id="cant">3</b></span><span>Col <b id="ccol">2400</b></span><span id="pois" class="poison"></span></div>
+<!-- 第一層守層戰同款 NerveGear HUD（docs/demos/floor-001/boss.html） -->
+<div id="hud-layer">
+  <div class="player-hud">
+    <div class="sao-hp-shell">
+      <div class="sao-hp-nameplate">
+        <span class="sao-hp-crest" aria-hidden="true">◇</span>
+        <span class="sao-hp-name" id="pid">PLAYER</span>
+      </div>
+      <div class="sao-hp-gauge-col">
+        <div class="sao-bar-shell">
+          <div class="sao-bar-inner">
+            <div class="hp-ghost" id="player-hp-ghost"></div>
+            <div class="hp-live" id="player-hp-fill"></div>
+          </div>
+        </div>
+        <div class="st-track" aria-hidden="true"><i id="stfill"></i></div>
+        <div class="sao-hp-subrow">
+          <span class="player-hp-readout" id="player-hp-text">1,000 / 1,000</span>
+          <span class="lv-tag">LV: 4</span>
+        </div>
+      </div>
+    </div>
+    <div class="player-subrow">
+      <div class="crystal-group" title="Healing Crystals (F)">
+        <svg class="crystal-gem on" id="gem-0" viewBox="0 0 14 20" fill="none"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg><svg class="crystal-gem on" id="gem-1" viewBox="0 0 14 20" fill="none"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg><svg class="crystal-gem on" id="gem-2" viewBox="0 0 14 20" fill="none"><polygon points="7,1 13,7 7,19 1,7" fill="#34e0a1" fill-opacity="0.88" stroke="#c8fff0" stroke-width="1"/></svg>
+        <span id="hud-crystals" style="margin-left:2px;">×3</span>
+      </div>
+      <div class="switch-meter">
+        <span class="switch-label ready" id="hud-switch">Q SWITCH</span>
+        <div class="switch-track"><div class="switch-fill" id="switch-fill"></div></div>
+      </div>
+      <span class="lock-pill" id="hud-lock">LOCK OFF</span>
+    </div>
+    <div class="player-subrow extra"><div class="crystal-group anti" title="Antidote Crystals (T)">
+        <svg class="crystal-gem on" id="agem-0" viewBox="0 0 14 20" fill="none"><polygon points="7,1 13,7 7,19 1,7" fill="#b58cff" fill-opacity="0.88" stroke="#efe3ff" stroke-width="1"/></svg><svg class="crystal-gem on" id="agem-1" viewBox="0 0 14 20" fill="none"><polygon points="7,1 13,7 7,19 1,7" fill="#b58cff" fill-opacity="0.88" stroke="#efe3ff" stroke-width="1"/></svg><svg class="crystal-gem on" id="agem-2" viewBox="0 0 14 20" fill="none"><polygon points="7,1 13,7 7,19 1,7" fill="#b58cff" fill-opacity="0.88" stroke="#efe3ff" stroke-width="1"/></svg>
+        <span id="hud-antidotes" style="margin-left:2px;">×3</span>
+      </div><span class="col-tag">Col <b id="ccol">2400</b></span><span id="wname"></span><span id="pois" class="poison"></span></div>
+  </div>
+
+  <div class="boss-hud" id="boss" hidden>
+    <div class="boss-title-row">
+      <div class="boss-name-wrap">
+        <span class="boss-name-zh">邪惡樹人・涅里烏斯</span>
+        <span class="boss-name-en">Nerius the Evil Treant</span>
+      </div>
+      <span class="boss-phase-label" id="boss-phase-tag">PHASE I · 枝臂根刺</span>
+    </div>
+    <div class="boss-rail-wrap">
+      <span class="rail-diamond"></span>
+      <div class="boss-rail">
+        <div class="boss-hp-ghost" id="boss-hp-ghost"></div>
+        <div class="boss-hp-live" id="boss-hp-fill"></div>
+      </div>
+      <span class="rail-diamond"></span>
+    </div>
+    <div class="boss-foot">
+      <div class="bar-crystals" id="boss-pips">
+        <span class="bar-seg lit"></span><span class="bar-seg lit"></span><span class="bar-seg lit"></span><span class="bar-seg lit"></span>
+        <span class="boss-bars-count" id="boss-bars-label">BARS ×4</span>
+      </div>
+      <span class="boss-hp-num" id="boss-hp-text"></span>
+    </div>
+    <div id="btarget"></div>
+  </div>
+
+  <div id="cinematic-banner"><div id="banner-title"></div><div id="banner-sub"></div></div>
+  <div id="callout-toast"></div>
+
+  <div class="controls-strip" aria-label="戰鬥操作提示">
+    <span class="key-pair"><span class="cap">WASD</span><span data-i18n="ks.move">移動</span></span>
+    <span class="key-pair"><span class="cap">LMB</span><span data-i18n="ks.atk">連斬</span></span>
+    <span class="key-pair"><span class="cap">E</span><span data-i18n="ks.skill">劍技</span></span>
+    <span class="key-pair"><span class="cap">1·2·3</span><span data-i18n="ks.slots">技能快捷欄</span></span>
+    <span class="key-pair"><span class="cap">RMB</span><span data-i18n="ks.parry">彈反</span></span>
+    <span class="key-pair"><span class="cap">SPACE</span><span data-i18n="ks.dodge">翻滾</span></span>
+    <span class="key-pair"><span class="cap">Q</span>SWITCH</span>
+    <span class="key-pair"><span class="cap">F</span><span data-i18n="ks.heal">回復結晶</span></span>
+    <span class="key-pair"><span class="cap">T</span><span data-i18n="ks.anti">解毒結晶</span></span>
+    <span class="key-pair"><span class="cap">TAB</span><span data-i18n="ks.lock">鎖敵</span></span>
+    <span class="key-pair"><span class="cap">M</span><span data-i18n="ks.menu">選單</span></span>
+  </div>
 </div>
-<div class="hud glass" id="wpnbox"><b id="wname">—</b><span id="wskill"></span><small id="wsrc"></small><small class="keys123">1 · 2 · 3</small></div>
-<div class="hud" id="skillname"></div>
 <div class="hud glass" id="obj"><div class="stage" id="ostage">STAGE 1</div><div id="otext">—</div></div>
 <canvas id="mini" width="264" height="264"></canvas>
-<div class="hud" id="boss"><div class="name" id="bname"></div><div class="bars" id="bbars"></div><div id="btarget"></div></div>
-<div class="hud" id="banner"><div class="rule"></div><div id="bmain"></div><div id="bsub"></div><div class="rule"></div></div>
 <div class="hud glass" id="prompt"></div>
 <div class="hud glass" id="toast"></div>
 <div id="arrowWrap"><div id="arrow"></div><div id="arrowd"></div></div>
 <div id="lock"></div><div id="aggro">▼</div>
 
-<div id="pad">
-  <button type="button" id="b-lock" data-i18n="pad.lock">鎖定</button>
-  <button type="button" id="b-anti" data-i18n="pad.anti">解毒</button>
-  <button type="button" id="b-wpn" data-i18n="pad.wpn">換武</button>
-  <button type="button" id="b-switch" data-i18n="pad.switch">Switch</button>
-  <button type="button" id="b-crys" data-i18n="pad.crys">結晶</button>
-  <button type="button" class="big" id="b-atk" data-i18n-html="pad.atk">攻擊</button>
-  <button type="button" id="b-skill" data-i18n="pad.skill">劍技</button>
-  <button type="button" id="b-parry" data-i18n="pad.parry">彈反</button>
-  <button type="button" class="wide" id="b-dodge" data-i18n="pad.dodge">閃避</button>
+<div class="touch-actions" hidden>
+  <button type="button" data-key="KeyQ" data-i18n="ta.switch">換手</button><button type="button" data-key="KeyF" data-i18n="ta.heal">回復</button><button type="button" data-key="Tab" data-i18n="ta.lock">鎖定</button>
+  <button type="button" data-key="KeyT" data-i18n="ta.anti">解毒</button><button type="button" data-key="Space" data-i18n="ta.dodge">翻滾</button><button type="button" data-key="guard" data-i18n="ta.parry">彈反</button><button type="button" data-key="KeyE" data-i18n="ta.skill">劍技</button>
+  <button type="button" data-key="strike" data-i18n="ta.atk">連斬</button>
 </div>
 <div id="topbtns"><button type="button" id="b-pause" data-i18n="btn.pause">暫停</button><button type="button" id="b-mute">音效 開</button><button type="button" id="b-view">第三人稱</button><button type="button" id="b-lang" data-i18n="btn.lang">EN</button></div>
 <div id="stick"><i></i></div>
@@ -179,7 +739,7 @@
 </div></div>
 
 <script type="module">
-  import { startGame } from './game.js?v=3';
+  import { startGame } from './game.js?v=4';
   { // film-grain tile (2% 35mm grain overlay, Ultra/High only)
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), im = g.createImageData(128, 128);
     for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }

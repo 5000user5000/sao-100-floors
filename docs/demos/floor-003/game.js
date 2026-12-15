@@ -8,8 +8,10 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js?v=2';
 import * as ART from './art.js?v=3';
 import { createFx } from './fx.js?v=1';
-import { tr, applyDom } from './i18n.js?v=1';
-import { createMenu, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js?v=1'; // 共用系統選單
+import { tr, applyDom } from './i18n.js?v=2';
+import { createMenu, settingsPanel, syncSettings, paintVolume, symbol } from '../../shared/aincrad-ui/menu.js?v=1'; // 共用系統選單
+import { lessons, readSlot, mountBar, highlight, slotSummary, bindEditor } from '../floor-001/palette.js?v=2'; // 與第一層共用技能快捷欄（同一組欄位與改鍵）
+import { chime } from '../floor-001/controls.js?v=2'; // 第一層選單音
 
 const RAW = 'https://raw.githubusercontent.com/waterdolphinkiller/sao-100-floors/main/floors/floor-003/audio/';
 const TRACKS = { town: '01-zumfut-heartbeat.ogg', mist: '02-mist-listens.ogg', war: '03-black-and-white.ogg', boss: '04-withered-root-hall.ogg' };
@@ -57,7 +59,9 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   const T = (k, v) => tr(settings.lang, k, v);
   const saveSettings = () => store.set('sao100.f003.settings', settings);
   // shared aincrad-ui preferences (quality auto/detail/smooth, toggles, volumes)
-  const prefs = Object.assign({ quality: 'auto', show: false, skip: false, quiet: false, radar: true, muted: false, effects: 80, ambient: 70 }, store.get('sao100.f003.prefs', {}));
+  const f001 = store.get('f001.journey.v1', {}); // 第一層的設定：跨樓層沿用畫質、音量與動態偏好
+  const prefs = Object.assign({ quality: 'auto', show: false, skip: false, quiet: false, radar: true, muted: false, effects: 70, ambient: 80 },
+    Object.fromEntries(['quality', 'skip', 'quiet', 'muted', 'effects', 'ambient'].filter(k => f001[k] !== undefined).map(k => [k, f001[k]])), store.get('sao100.f003.prefs', {}));
   const prefQ = { auto: 'auto', detail: 'ultra', smooth: 'performance' };
   if (!quality) settings.quality = prefQ[prefs.quality] || 'auto';
   const savePrefs = () => store.set('sao100.f003.prefs', prefs);
@@ -141,7 +145,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     renderWeaponHud(); w.tp.info.onChange = w.fp.info.onChange = renderWeaponHud;
     if (!silent) { sfx.equip?.(); toast(T('p.weapon', { w: T(w.nameKey) }), 1.4); }
   }
-  function renderWeaponHud() { const w = W(); $('wname').textContent = T(w.nameKey); $('wname').style.color = w.css; $('wskill').textContent = T(w.skillKey); $('wsrc').textContent = T(w.fp.info.source === 'glb' ? 'src.glb' : 'src.proc'); }
+  function renderWeaponHud() { const w = W(); $('wname').textContent = T(w.nameKey); $('wname').style.color = w.css; }
 
   // ------------------------------------------------------------------ state
   const G = { stage: 0, playing: false, paused: false, ended: false, time: 0, now: 0, hitstop: 0, bellType: 'bronze', mode: 'explorer', faction: null, ally: null, foeKnight: null, duel: null,
@@ -205,8 +209,10 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   const rumble = (strong, weak, ms) => { try { gamepad?.vibrationActuator?.playEffect?.('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) })?.catch?.(() => { }); } catch { } };
 
   // ------------------------------------------------------------------ HUD
-  let bannerT = 0, promptT = 0, toastT = 0;
-  function banner(main, sub = '', t = 2.6) { $('bmain').textContent = main; $('bsub').textContent = sub; $('banner').style.opacity = 1; bannerT = t; }
+  let bannerT = 0, promptT = 0, toastT = 0; const HUD = {};
+  function banner(main, sub = '', t = 2.6) { $('banner-title').textContent = main; $('banner-sub').textContent = sub; $('cinematic-banner').classList.add('show'); bannerT = t; }
+  let calloutT = 0;
+  function callout(text, color = '#f3efe6') { const el = $('callout-toast'); el.textContent = text; el.style.color = color; el.classList.add('show'); calloutT = 1.45; }
   function prompt(text, t = 2.4) { $('prompt').textContent = text; $('prompt').classList.add('on'); promptT = t; }
   function toast(text, t = 2.4) { $('toast').textContent = text; $('toast').classList.add('on'); toastT = t; }
   function setObjective(stageKey, key, vars = null, pos = null, hideFar = false) { G.objSpec = { stageKey, key, vars }; G.objective = pos ? { pos: pos.clone(), hideFar } : null; renderObjective(); }
@@ -216,10 +222,17 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     $('otext').innerHTML = T(o.key, vars) + (hall.visible ? '' : `<br><small class="wx">${T('weather.' + G.weather)}</small>`);
   }
   function updateHud() {
-    const k = P.hp / CFG.maxHp; $('hpfill').style.transform = `scaleX(${k})`;
-    $('hpbar').className = 'bar' + (k < 0.2 ? ' crit' : k < 0.5 ? ' low' : '');
+    const k = P.hp / CFG.maxHp, pct = `${(Math.max(0, Math.min(1, k)) * 100).toFixed(1)}%`, fmt = (n) => Math.ceil(n).toLocaleString('en-US');
+    if (HUD.hp !== P.hp) { HUD.hp = P.hp; const f = $('player-hp-fill'); f.style.width = pct; $('player-hp-ghost').style.width = pct; f.classList.toggle('amber', k < 0.5 && k >= 0.2); f.classList.toggle('red', k < 0.2); $('player-hp-text').textContent = `${fmt(P.hp)} / ${fmt(CFG.maxHp)}`; }
     $('stfill').style.transform = `scaleX(${P.st / CFG.staminaMax})`;
-    $('hptext').textContent = `${Math.ceil(P.hp)} / ${CFG.maxHp}`; $('cheal').textContent = P.heals; $('cant').textContent = P.antidotes; $('ccol').textContent = P.col;
+    if (HUD.heals !== P.heals) { HUD.heals = P.heals; for (let i = 0; i < 3; i++) { $('gem-' + i).classList.toggle('on', i < P.heals); $('gem-' + i).classList.toggle('off', i >= P.heals); } $('hud-crystals').textContent = `×${P.heals}`; }
+    if (HUD.anti !== P.antidotes) { HUD.anti = P.antidotes; for (let i = 0; i < 3; i++) { $('agem-' + i).classList.toggle('on', i < P.antidotes); $('agem-' + i).classList.toggle('off', i >= P.antidotes); } $('hud-antidotes').textContent = `×${P.antidotes}`; }
+    const swCd = P.switchCd > 0.05 ? Math.ceil(P.switchCd * 20) : 0;
+    if (HUD.sw !== swCd) { HUD.sw = swCd; const L = $('hud-switch'), F = $('switch-fill'), cd = P.switchCd > 0.05, partner = document.querySelector('.touch-actions [data-key=KeyQ]');
+      L.textContent = cd ? `SWITCH ${P.switchCd.toFixed(1)}s` : 'Q SWITCH'; L.classList.toggle('ready', !cd); L.classList.toggle('cd', cd); F.style.width = cd ? `${Math.max(0, Math.min(100, (1 - P.switchCd / CFG.switchCd) * 100)).toFixed(1)}%` : '100%';
+      partner.disabled = cd; partner.textContent = cd ? Math.ceil(P.switchCd) + 's' : T('ta.switch'); }
+    const lk = !!(G.lock && G.lock.alive); if (HUD.lock !== lk) { HUD.lock = lk; $('hud-lock').textContent = lk ? 'LOCK ON' : 'LOCK OFF'; $('hud-lock').style.opacity = lk ? '0.92' : '0.38'; }
+    $('ccol').textContent = P.col;
     $('pois').textContent = P.poison > 0 ? T('hud.poison', { s: Math.ceil(P.poison) }) : '';
     $('poisonfx').style.opacity = P.poison > 0 ? 1 : 0; $('damage').style.opacity = clamp(G.hurtFlash, 0, 1);
     // low-HP heartbeat vignette (§3.12)
@@ -276,7 +289,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
 
   // ------------------------------------------------------------------ input: keyboard / mouse / touch / gamepad, 120 ms buffer, hold-to-charge
   const keys = new Set(); let move = { x: 0, y: 0 }, padMove = { x: 0, y: 0 };
-  const queue = (a) => { G.buf = { a, t: realNow() }; };
+  const queue = (a, lesson = null) => { G.buf = { a, lesson, t: realNow() }; };
   const atk = { down: false, t0: 0, cancelled: false };
   const atkDown = () => { if (atk.down) return; atk.down = true; atk.t0 = realNow(); atk.cancelled = false; P.chargeReady = false; if (G.hero > 0) G.hero = 0; };
   const atkUp = () => { if (!atk.down) return; atk.down = false; const held = realNow() - atk.t0; P.charging = false; P.h.setGlow(0); if (atk.cancelled) return; queue(held >= CFG.chargeTime ? 'skill' : 'attack'); };
@@ -286,14 +299,16 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     case 'w1': case 'w2': case 'w3': if (P.state === 'idle' && !P.dead) setWeapon(+code[1] - 1); break; case 'wnext': if (P.state === 'idle' && !P.dead) setWeapon((P.weapon + 1) % 3); break; case 'view': toggleView(); break; } };
   addEventListener('keydown', (e) => {
     if (e.repeat) { if (['Space', 'Tab'].includes(e.code)) e.preventDefault(); return; }
-    if (sheet.open) { if (e.code === 'KeyP') togglePause(false); return; }
+    if (sheet.open) { if (['KeyM', 'KeyP'].includes(e.code)) togglePause(false); else if (MENU_KEYS[e.code]) openMenu(MENU_KEYS[e.code]); return; }
     keys.add(e.code); ensureAudio();
-    const map = { KeyE: 'skill', KeyK: 'skill', Space: 'dodge', KeyC: 'parry', KeyQ: 'switch', KeyR: 'crystal', KeyT: 'anti', Tab: 'lock', KeyP: 'pause', Escape: 'pause', Digit1: 'w1', Digit2: 'w2', Digit3: 'w3', KeyV: 'view' };
-    if (e.code === 'KeyF' || e.code === 'KeyJ') atkDown(); else if (map[e.code]) instant(map[e.code]);
+    if (MENU_KEYS[e.code] || e.code === 'KeyM' || e.code === 'KeyP' || e.code === 'Escape') { if (G.playing && !G.ended) openMenu(MENU_KEYS[e.code] || null); return; }
+    const slot = readSlot(e.code); if (slot !== null) { if (G.hero > 0) G.hero = 0; queue('skill', slot); return; }
+    const map = { KeyE: 'skill', Space: 'dodge', KeyQ: 'switch', KeyF: 'crystal', KeyT: 'anti', Tab: 'lock', KeyV: 'view', KeyC: 'parry' };
+    if (map[e.code]) instant(map[e.code]);
     if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     if (/Key[WASD]|Arrow/.test(e.code)) G.hero = 0;
   });
-  addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyJ' || e.code === 'KeyF') atkUp(); });
+  addEventListener('keyup', (e) => { keys.delete(e.code); });
   const stickEl = $('stick'), knob = stickEl.firstElementChild; let moveId = null, lookId = null, origin = null; const last = {};
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
@@ -318,7 +333,9 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   canvas.addEventListener('wheel', (e) => { G.camDist = clamp(G.camDist + e.deltaY * 0.004, 4.5, 11); }, { passive: true });
   const bindPad = (id, code) => { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); b.classList.add('on'); if (code === 'attack') atkDown(); else instant(code); });
     const upF = () => { b.classList.remove('on'); if (code === 'attack') atkUp(); }; b.addEventListener('pointerup', upF); b.addEventListener('pointercancel', upF); b.addEventListener('pointerleave', upF); };
-  [['b-atk', 'attack'], ['b-skill', 'skill'], ['b-dodge', 'dodge'], ['b-parry', 'parry'], ['b-switch', 'switch'], ['b-crys', 'crystal'], ['b-wpn', 'wnext'], ['b-anti', 'anti'], ['b-lock', 'lock']].forEach(([i, c]) => bindPad(i, c));
+  const TA = { KeyQ: 'switch', KeyF: 'crystal', Tab: 'lock', KeyT: 'anti', Space: 'dodge', guard: 'parry', KeyE: 'skill', strike: 'attack' };
+  document.querySelectorAll('.touch-actions [data-key]').forEach(b => { b.id = b.id || 'ta-' + b.dataset.key; bindPad(b.id, TA[b.dataset.key]); });
+  mountBar((id) => { if (G.playing && !G.ended && !P.dead) queue('skill', id); }, () => openMenu('skills')); // 與第一層同一條技能快捷欄
   let gpPrev = [];
   function pollGamepad(dt) {
     const pads = navigator.getGamepads ? [...navigator.getGamepads()] : []; const gp = pads.find(p => p && p.connected); gamepad = gp || null; padMove = { x: 0, y: 0 }; if (!gp) return;
@@ -349,54 +366,103 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   $('f-import').addEventListener('change', async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const s = JSON.parse(await f.text()); if (!validSave(s)) throw new Error('schema'); await dbPut('saves', s, SAVE_KEY); togglePause(false); applySave(s); prompt(T('p.imported', { n: s.demo_f003?.stage || 1 })); } catch { prompt(T('p.importBad')); } e.target.value = ''; });
   on('b-revive', () => { $('death').classList.remove('on'); respawnAtGate(); });
   on('b-newgame', async () => { await dbDelete('saves', SAVE_KEY); location.reload(); });
-  function refreshDom() { applyDom(settings.lang); $('b-mute').textContent = T(prefs.muted ? 'btn.soundOff' : 'btn.soundOn'); $('b-view').textContent = T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'); renderWeaponHud(); renderObjective(); if (boss) $('bname').textContent = T('name.boss'); if (loadedSave && $('b-continue').style.display !== 'none') $('b-continue').textContent = T('intro.continue', { n: loadedSave.demo_f003?.stage || 1 }); }
-  // ---- shared aincrad-ui system menu (docs/shared/aincrad-ui) doubles as the pause screen
-  const sheet = $('window'), TABS = { profile: ['角色', 'STATUS'], storage: ['裝備', 'EQUIPMENT'], skills: ['劍技', 'SKILLS'], journal: ['日誌', 'JOURNAL'], map: ['地圖', 'MAP'], settings: ['設定', 'SYSTEM'] };
-  const menu = createMenu(sheet, TABS, '03'); let menuPage = 'settings';
+  function refreshDom() { applyDom(settings.lang); document.querySelector('.boss-name-zh').textContent = tr('zh', 'name.boss'); document.querySelector('.boss-name-en').textContent = tr('en', 'name.boss'); HUD.bossHp = undefined; HUD.sw = undefined; updateBossBars(); $('b-mute').textContent = T(prefs.muted ? 'btn.soundOff' : 'btn.soundOn'); $('b-view').textContent = T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'); renderWeaponHud(); renderObjective(); if (loadedSave && $('b-continue').style.display !== 'none') $('b-continue').textContent = T('intro.continue', { n: loadedSave.demo_f003?.stage || 1 }); }
+  // ---- 系統選單：共用 docs/shared/aincrad-ui，頁面版型、分頁名稱、快捷鍵與選單音沿用第一層（floor-001/town-ui.js）
+  const sheet = $('window');
+  const TABS = { profile: ['角色', 'STATUS'], storage: ['裝備', 'EQUIPMENT'], skills: ['技能', 'SKILLS'], journal: ['日誌', 'JOURNAL'], map: ['地圖', 'MAP'], settings: ['設定', 'SYSTEM'] };
+  const EXTRAS = { help: ['操作手冊', 'CONTROLS'], tools: ['觀測工具', 'OBSERVATORY'] };
+  const GEAR = { sword: ['新手單手直劍', 'STRAIGHT SWORD'], rapier: ['精鋼細劍', 'TEMPERED RAPIER'], curved: ['單手曲刀', 'CURVED SABRE'] };
+  const MENU_KEYS = { KeyI: 'storage', KeyK: 'skills', KeyJ: 'journal' }; // 第一層：M 選單、I 裝備、K 技能、J 日誌
+  const menu = createMenu(sheet, TABS, '03'); let menuPage = null, lastTab = 'profile', skillPick = 0; const stack = [];
   const esc = (v) => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ICON = { next: 'm9 5 7 7-7 7', check: 'M4 12l5 5L20 6', close: 'M6 6l12 12M18 6 6 18', tower: 'M3 20h18M5 16h14L16 6H8zM12 2v4M4 11h16M9 20v-4m6 4v-4' };
+  const icon = (k) => ICON[k] ? `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${ICON[k]}"/></svg>` : symbol(k);
+  const rowB = (action, name, sub = '', mark = 'next', selected = false) => `<button type="button" class="row" data-action="${action}" ${selected ? 'aria-current="true"' : ''}><span>${name}${sub ? `<small>${sub}</small>` : ''}</span>${icon(mark)}</button>`;
+  const caption = (t) => `<div class="label">${t}</div>`;
+  let menuBus = null;
+  function menuChime(kind) { if (!ac || prefs.muted) return; if (!menuBus) { menuBus = ac.createGain(); menuBus.connect(ac.destination); } menuBus.gain.value = prefs.effects / 100; chime({ ctx: ac, muted: prefs.muted, effects: menuBus }, kind); }
   function applyPrefs() {
-    if (master) master.gain.value = prefs.muted ? 0 : 0.9; if (sfxBus) sfxBus.gain.value = 0.8 * prefs.effects / 100;
+    if (master) master.gain.value = prefs.muted || G.paused ? 0 : 0.9; if (sfxBus) sfxBus.gain.value = 0.8 * prefs.effects / 100;
     if (ac && music[curTrack]) music[curTrack].g.gain.setTargetAtTime(0.32 * prefs.ambient / 100, ac.currentTime, 0.2);
     $('mini').style.display = prefs.radar ? '' : 'none'; document.body.classList.toggle('still', !!prefs.quiet);
     grainEl.style.opacity = prefs.quiet ? 0 : TIERS[tierName].grain;
   }
-  function renderMenu(id) {
-    menuPage = id; const sub = id === 'tools' || id === 'help'; let heading = TABS[id], html = '';
-    const row = (k, v) => `<div class="ac-line"><span>${k}</span><b style="margin-left:auto">${v}</b></div>`;
-    if (id === 'profile') html = `<section class="ac-settings">${row('ID', esc(String(playerId).toUpperCase()))}${row('LV', CFG.level)}${row('HP', `${Math.ceil(P.hp)} / ${CFG.maxHp}`)}${row('Col', P.col)}${row(T('hud.heal'), P.heals)}${row(T('hud.anti'), P.antidotes)}${row('Weapon', esc(T(W().nameKey)))}${G.faction ? row('Faction', esc(T(G.faction === 'dark' ? 'fac.dark' : 'fac.forest'))) : ''}</section>`;
-    else if (id === 'storage') html = `<section class="ac-settings">${WPN.map((w, i) => `<button type="button" class="ac-line" data-action="equip-${i}" aria-pressed="${i === P.weapon}"><span style="color:${w.css}">◆</span>${esc(T(w.nameKey))}<small style="margin-left:auto;opacity:.75">${w.light} / ${w.skill}${i === P.weapon ? ' ✓' : ''}</small></button>`).join('')}</section>`;
-    else if (id === 'skills') html = `<section class="ac-settings">${WPN.map(w => row(`<span style="color:${w.css}">${esc(T(w.skillKey))}</span>`, `${w.skill}`)).join('')}${row('Switch', 'Q')}${row('Parry', 'C / RMB')}</section>`;
-    else if (id === 'journal') { const o = G.objSpec; html = `<p><b>${o ? esc(T(o.stageKey)) : ''}</b></p><p>${o ? T(o.key, o.vars ? Object.fromEntries(Object.entries(o.vars).map(([k, v]) => [k, typeof v === 'string' && /^[a-z0-9]+\.[a-z0-9.]+$/i.test(v) ? T(v) : v])) : null) : ''}</p><p><small>${[...G.flags].map(f => `<code>${esc(f)}</code>`).join(' ') || '—'}</small></p>
-      <div class="ac-links"><button type="button" data-action="restart">${esc(T('pause.restart'))}</button><button type="button" data-action="export">${esc(T('pause.export'))}</button><button type="button" data-action="copy">${esc(T('pause.copy'))}</button><button type="button" data-action="import">${esc(T('pause.import'))}</button></div>`; }
-    else if (id === 'map') html = `<p style="text-align:center"><img alt="" src="${$('mini').toDataURL()}" style="width:min(300px,72vw);border-radius:50%"></p><p><small>◆ ${esc(T('obj.s1.stage'))} · ${bells.filter(b => b.hung).length}/3　◆ Gate ${hall.visible ? '' : Math.round(Math.hypot(P.pos.x - GATE.x, P.pos.z - GATE.z)) + ' m'}</small></p>`;
-    else if (id === 'settings') html = settingsPanel(prefs) + `<div class="ac-links"><button type="button" data-action="lang">${esc(T('btn.lang'))}</button><button type="button" data-action="view">${esc(T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'))}</button></div>`;
-    else if (id === 'tools') { heading = ['觀測工具', 'OBSERVE']; const i = renderer.info; html = `<section class="ac-settings">${row('Tier', tierName)}${row('FPS', G.fpsShow || '—')}${row('Draw calls', G.calls || '—')}${row('Triangles', (G.tris || 0).toLocaleString())}${row('Geometries', i.memory.geometries)}${row('Textures', i.memory.textures)}</section>`; }
-    else if (id === 'help') { heading = ['操作手冊', 'GUIDE']; html = `<div class="keys">${T('intro.keylist')}</div>`; }
-    menu.render({ id, heading, html, nav: !sub, hasBack: sub, info: G.objSpec ? T(G.objSpec.stageKey) : 'F003', animate: !prefs.quiet });
+  const silhouette = () => `<svg class="figure" viewBox="0 0 160 214" aria-hidden="true"><g fill="none" stroke="currentColor" opacity=".28"><circle cx="80" cy="106" r="70"/><circle cx="80" cy="106" r="61" stroke-dasharray="2 5"/><path d="M0 106h160M80 0v214M17 25l126 162M17 187 143 25"/></g>
+    <g fill="currentColor"><path d="M68 23l4-9 9-3 10 6 1 10-4 12-8 4-9-6Z"/><path d="M68 42l12 6 12-6 12 9-9 31-3 13H68l-3-13-9-31Z"/><path d="M53 53l9 22-13 26-7 26-8 2-1-10 9-30ZM107 53l-9 22 13 26 7 26 8 2 1-10-9-30Z"/><path d="M68 99h24l7 35 3 56 7 11H91l-11-78-11 78H51l7-11 3-56Z"/></g>
+    <g stroke="#ca8721" stroke-width="1.5" fill="white"><path d="M28 124h-14V98M96 64h42V46" fill="none"/><circle cx="34" cy="124" r="5"/><circle cx="94" cy="64" r="5"/></g></svg>`;
+  function pageHtml(id) {
+    const hp = `${Math.ceil(P.hp).toLocaleString('en-US')} / ${CFG.maxHp.toLocaleString('en-US')}`, wk = W().id;
+    switch (id) {
+      case 'profile': return `<div class="character"><button type="button" data-action="storage" aria-label="檢視隨身裝備" class="figure-slot">${silhouette()}</button><div>
+          ${caption('LEVEL　' + CFG.level)}<strong>${esc(String(playerId))}</strong>
+          <div class="meter"><b style="width:${(P.hp / CFG.maxHp * 100).toFixed(1)}%"></b></div>HP　${hp}
+          <div class="meter st"><b style="width:${(P.st / CFG.staminaMax * 100).toFixed(0)}%"></b></div>${T('ks.dodge')}　${Math.round(P.st / CFG.staminaMax * 100)}%
+          <p>${hall.visible ? '枯根之廳' : P.pos.z < -15 ? '茲姆福特' : '迷霧森林'}　·　Col ${P.col}${G.faction ? '　·　' + esc(T(G.faction === 'dark' ? 'fac.dark' : 'fac.forest')) : ''}</p></div></div>
+          ${rowB('storage', GEAR[wk][0], '目前裝備')}${rowB('skills', '技能快捷欄', slotSummary(), 'skills')}${rowB('journal', '攻略記錄', G.objSpec ? T(G.objSpec.stageKey) : '')}`;
+      case 'storage': return caption('隨身物品　/　3') + Object.entries(GEAR).map(([k, [name, en]], i) => rowB('equip-' + i, name, (wk === k ? '已裝備　' : '') + en + '　·　' + T(WEAPONS[i].skillKey), wk === k ? 'check' : 'next', wk === k)).join('')
+          + caption('結晶　/　CRYSTALS') + `<p>回復結晶 ×${P.heals}　·　解毒結晶 ×${P.antidotes}　·　Col ${P.col}</p><p>選擇項目即換裝，裝備會保留到下一次換裝。</p>`;
+      case 'skills': return caption('技能快捷欄　/　與第一層共用') + lessons.map(([en, zh, , ms, tempo, color], i) => `<button type="button" class="row" data-action="lesson-${i}" ${i === skillPick ? 'aria-current="true"' : ''} style="border-left-color:${color}"><span><b style="color:${color}">◆</b> ${zh}<small>${en}　·　${tempo}　·　${(ms / 1000).toFixed(2)} s</small></span>${icon('next')}</button>`).join('')
+          + `<div id="binding"></div><div id="slot-editor"></div><p id="assignment" role="status"></p>` + caption('武器劍技　/　E') + WEAPONS.map(w => `<p style="margin:4px 0"><b style="color:${w.css};text-shadow:0 0 1px #253241">◆</b> <b>${esc(T(w.skillKey))}</b>　${esc(T(w.nameKey))}</p>`).join('');
+      case 'journal': { const o = G.objSpec, vars = o?.vars ? Object.fromEntries(Object.entries(o.vars).map(([k, v]) => [k, typeof v === 'string' && /^[a-z0-9]+\.[a-z0-9.]+$/i.test(v) ? T(v) : v])) : null;
+        return `${caption('第三層攻略　/　STAGE ' + G.stage)}<h3>${o ? esc(T(o.stageKey)) : ''}</h3><p>${o ? T(o.key, vars) : ''}</p>
+          ${rowB('map', '地標記錄', `指標鈴 ${bells.filter(b => b.hung).length} / 3`, 'map')}${rowB('help', '操作手冊', '移動、劍技、結晶與選單快捷鍵', 'journal')}
+          ${rowB('restart', T('pause.restart'), '', 'next')}${rowB('copy', T('pause.copy'), 'systems/save-schema.json v1.0', 'next')}${rowB('export', T('pause.export'), '.sao.json', 'next')}${rowB('import', T('pause.import'), '', 'next')}
+          <p><small>${[...G.flags].map(f => `<code>${esc(f)}</code>`).join(' ') || ''}</small></p>`; }
+      case 'map': return `<p style="text-align:center;margin:4px 0 8px"><img alt="" src="${$('mini').toDataURL()}" style="width:min(260px,64vw);border-radius:50%"></p>`
+          + rowB('noop', '茲姆福特', '巨樹之城・轉移門廣場', P.pos.z < -15 ? 'check' : 'next', P.pos.z < -15 && !hall.visible)
+          + bells.map((b, i) => rowB('noop', `指標鈴 ${i + 1}`, b.hung ? '已掛上' : Math.round(Math.hypot(P.pos.x - b.x, P.pos.z - b.z)) + ' m', b.hung ? 'check' : 'seal')).join('')
+          + rowB('noop', '枯根之廳', G.stage >= 3 ? '守層 Boss' : '需先完成前兩段', G.stage >= 3 ? 'tower' : 'seal', hall.visible)
+          + `<p>${prefs.show ? '觀測模式' : '探索模式'}　X ${P.pos.x.toFixed(1)}　Z ${P.pos.z.toFixed(1)}</p>`;
+      case 'settings': return settingsPanel(prefs) + rowB('lang', T('btn.lang') === 'EN' ? 'English' : '中文', 'LANGUAGE') + rowB('view', T(G.view === 'fp' ? 'btn.toTp' : 'btn.toFp'), 'V');
+      case 'tools': { const i = renderer.info; return `${caption('RENDER　/　效能')}<p>畫質 ${tierName}　·　FPS ${G.fpsShow || '—'}　·　Draw Calls ${G.calls || '—'}　·　三角面 ${(G.tris || 0).toLocaleString()}　·　幾何 ${i.memory.geometries}　·　貼圖 ${i.memory.textures}</p>`
+          + rowB('stage-2', '直接前往第二段', '兩名騎士', 'next') + rowB('stage-3', '守層挑戰', '直接前往枯根之廳', 'tower'); }
+      case 'help': return `<h3>移動與視角</h3><p>WASD 移動，滑鼠拖曳轉動視角，滾輪縮放，V 切換第一／第三人稱。</p>
+          <h3>戰鬥</h3><p>左鍵連斬（長按蓄力放開＝劍技），E 發動目前武器的劍技，右鍵彈反，空白鍵翻滾，Q 與夥伴 Switch，Tab 鎖敵。</p>
+          <h3>技能快捷欄</h3><p>預設 1、2、3 或點按圖示發動水平斬、斜斬、垂直斬。欄位與快捷鍵和第一層共用，在「技能」頁可登錄與改鍵。</p>
+          <h3>結晶</h3><p>F 回復結晶，T 解毒結晶。在霧中喊出結晶名稱會被蜘蛛聽到。</p>
+          <h3>呼出選單</h3><p>M 開啟選單。I 開啟裝備，K 管理技能，J 查看日誌，Esc 返回。</p>
+          <h3>觸控操作</h3><p>左半邊拖動行走，右半邊轉向；右下角按鈕與第一層守層戰相同。</p>`;
+    }
+    return '';
+  }
+  function renderMenu(id, update = false) {
+    if (!update && menuPage && menuPage !== id) { if (!TABS[id] || !TABS[menuPage]) stack.push(menuPage); else stack.length = 0; }
+    menuPage = id; if (TABS[id]) lastTab = id;
+    const [name, en] = TABS[id] || EXTRAS[id];
+    menu.render({ id, heading: [name, en], html: pageHtml(id), nav: !!TABS[id], hasBack: stack.length > 0, info: prefs.show ? '觀測模式' : '探索模式', animate: !update && !prefs.quiet });
+    if (id === 'skills') bindEditor(sheet, () => skillPick, (title, sub, yes) => { yes(); menuChime('confirm'); toast(title.replace('？', ''), 1.4); }, () => { });
+  }
+  function openMenu(id = null) {
+    if (!G.playing || G.ended) return;
+    if (!sheet.open) { G.paused = true; applyPrefs(); stack.length = 0; menuPage = null; renderMenu(id || lastTab); sheet.showModal(); menuChime('open'); }
+    else { renderMenu(id || lastTab); menuChime('select'); }
   }
   sheet.addEventListener('click', (e) => {
     const action = e.target.closest('[data-action]')?.dataset.action; if (!action) return;
     if (action === 'close') return togglePause(false);
     if (action === 'home') return location.assign('https://waterdolphinkiller.github.io/sao-100-floors/');
-    if (action === 'back') return renderMenu('settings');
-    if (Object.hasOwn(TABS, action) || action === 'tools' || action === 'help') return renderMenu(action);
-    if (action.startsWith('equip-')) { setWeapon(+action.slice(6)); return renderMenu('storage'); }
+    if (action === 'back') { menuChime('back'); const prev = stack.pop() || 'settings'; menuPage = null; return renderMenu(prev, true); }
+    if (Object.hasOwn(TABS, action) || Object.hasOwn(EXTRAS, action)) { menuChime('select'); return renderMenu(action); }
+    if (action.startsWith('equip-')) { setWeapon(+action.slice(6)); menuChime('confirm'); return renderMenu('storage', true); }
+    if (action.startsWith('lesson-')) { skillPick = +action.slice(7); menuChime('note' + skillPick); return renderMenu('skills', true); }
+    if (action.startsWith('stage-')) { togglePause(false); return beginStage(+action.slice(6)); }
+    if (action === 'noop') return;
     if (action === 'restart') { togglePause(false); return restartStage(); }
     if (action === 'export') return exportSave(false); if (action === 'copy') return exportSave(true); if (action === 'import') return $('f-import').click();
-    if (action === 'lang') { settings.lang = settings.lang === 'zh' ? 'en' : 'zh'; saveSettings(); refreshDom(); return renderMenu('settings'); }
-    if (action === 'view') { toggleView(); return renderMenu('settings'); }
+    if (action === 'lang') { settings.lang = settings.lang === 'zh' ? 'en' : 'zh'; saveSettings(); refreshDom(); return renderMenu('settings', true); }
+    if (action === 'view') { toggleView(); return renderMenu('settings', true); }
     const [type, k] = action.split('-');
     if (type === 'toggle') prefs[k] = !prefs[k];
     if (type === 'quality') { prefs.quality = k; settings.quality = prefQ[k]; saveSettings(); applyTier(k === 'auto' ? detectTier() : prefQ[k]); prompt(T('p.quality', { q: T('q.' + tierName) }), 1.2); }
-    savePrefs(); applyPrefs(); syncSettings(sheet, prefs); refreshDom();
+    menuChime('select'); savePrefs(); applyPrefs(); syncSettings(sheet, prefs); refreshDom();
   });
   sheet.addEventListener('input', (e) => { const k = e.target.dataset.level; if (!k) return; prefs[k] = e.target.valueAsNumber; paintVolume(e.target); applyPrefs(); });
   sheet.addEventListener('change', (e) => { if (e.target.dataset.level) savePrefs(); });
-  sheet.addEventListener('close', () => { if (G.paused) { G.paused = false; if (ac) ac.resume(); } });
+  sheet.addEventListener('close', () => { if (G.paused) { G.paused = false; applyPrefs(); } menuPage = null; });
   function togglePause(force) {
     if (!G.playing || G.ended) return; const want = force ?? !G.paused;
-    if (want && !sheet.open) { G.paused = true; if (ac) ac.suspend(); renderMenu(menuPage === 'tools' || menuPage === 'help' ? 'settings' : menuPage); sheet.showModal(); }
-    else if (!want) { G.paused = false; if (sheet.open) sheet.close(); if (ac) ac.resume(); }
+    if (want && !sheet.open) openMenu(null);
+    else if (!want) { G.paused = false; if (sheet.open) { menuChime('back'); sheet.close(); } applyPrefs(); }
   }
 
   // ------------------------------------------------------------------ save system (systems/save-schema.json v1.0 + IndexedDB + .sao.json)
@@ -549,11 +615,19 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     boss = { id: 'boss-nerius', kind: 'boss', nameKey: 'name.boss', T: Tm, U: Tm.U, g: Tm.g, pos: Tm.g.position, hp: total, maxHp: total, r: CFG.boss.radius, state: 'rise', t: 0, cd: 2.2, act: null, actT: 0, weak: 0, flash: 0, alive: true, phase: 1,
       mistActive: 0, mistPos: new THREE.Vector3(), mistMesh: null, nets: [], introT: 2.4, aggro: { player: 0, ally: 0 }, targetWho: 'player', lastMist: -99 };
     enemies.push(boss);
-    $('bname').textContent = T('name.boss');
-    $('bbars').innerHTML = Array.from({ length: CFG.boss.bars }, (_, i) => `<div class="bar" data-i="${i}"><i></i></div>`).join('');
-    $('boss').style.display = 'block'; updateBossBars();
+    HUD.bossBars = CFG.boss.bars; HUD.bossHp = HUD.bossPh = undefined; $('boss-hp-ghost').style.width = '100%';
+    $('boss').hidden = false; updateBossBars();
   }
-  function updateBossBars() { if (!boss) return; const els = $('bbars').children; for (let i = 0; i < els.length; i++) els[i].firstChild.style.transform = `scaleX(${clamp((boss.hp - i * CFG.boss.barHp) / CFG.boss.barHp, 0, 1)})`; }
+  function updateBossBars() {
+    if (!boss || (HUD.bossHp === boss.hp && HUD.bossPh === boss.phase)) return; HUD.bossHp = boss.hp; HUD.bossPh = boss.phase;
+    const size = CFG.boss.barHp, left = boss.hp <= 0 ? 0 : Math.ceil(boss.hp / size), cur = boss.hp <= 0 ? 0 : ((boss.hp - 1) % size) + 1, pct = `${(boss.hp <= 0 ? 0 : cur / size * 100).toFixed(1)}%`;
+    const F = $('boss-hp-fill'), Gh = $('boss-hp-ghost');
+    if (left !== HUD.bossBars) { Gh.style.transition = 'none'; Gh.style.width = '100%'; void Gh.offsetWidth; Gh.style.transition = ''; HUD.bossBars = left; }
+    F.style.width = pct; Gh.style.width = pct; const hot = boss.phase >= 2; F.classList.toggle('p2', hot);
+    const tag = $('boss-phase-tag'); tag.textContent = T('ph.' + Math.min(3, boss.phase || 1)); tag.classList.toggle('p2', hot);
+    $('boss-pips').querySelectorAll('.bar-seg').forEach((seg, i) => { seg.classList.toggle('lit', i < left && !hot); seg.classList.toggle('ruby', i < left && hot); });
+    $('boss-bars-label').textContent = `BARS ×${left}`; $('boss-hp-text').textContent = `${Math.ceil(boss.hp).toLocaleString('en-US')} / ${boss.maxHp.toLocaleString('en-US')}`;
+  }
 
   // ------------------------------------------------------------------ stages
   function placePlayer(x, z, yaw) { P.pos.set(x, 0, z); P.yaw = yaw; G.camYaw = yaw + Math.PI; P.h.g.position.copy(P.pos); P.lastStep.copy(P.pos); }
@@ -565,10 +639,16 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   }
   function pickWeather() { if (weather) return weather; let r = Math.random(); for (const [s, p] of WEATHER) { if ((r -= p) <= 0) return s; } return WEATHER[0][0]; }
   function snapshotCheckpoint() { G.checkpoint = { hp: P.hp, potions: P.potions, heals: P.heals, antidotes: P.antidotes }; }
+  let stripTimer;
+  function showHud(on) { // 第一層 hud.onStart：顯示 HUD、觸控鍵，8.5 秒後淡出按鍵提示
+    $('hud-layer').classList.toggle('visible', on); document.querySelector('.touch-actions').hidden = !on;
+    const strip = document.querySelector('.controls-strip'); strip.classList.remove('faded'); clearTimeout(stripTimer); if (on) stripTimer = setTimeout(() => strip.classList.add('faded'), 8500);
+  }
   function newRun() { G.time = 0; G.dmgTaken = 0; beginStage(1, true); }
   function beginStage(n, hero = false) {
+    showHud(true);
     G.stage = n; G.playing = true; G.ended = false; G.returnTo = 0; P.state = 'idle'; P.stun = 0; P.poison = 0; P.dead = false; P.h.g.visible = true;
-    clearEnemies(); FX.clear(); $('boss').style.display = 'none';
+    clearEnemies(); FX.clear(); $('boss').hidden = true;
     if (n <= 2) { G.weather = pickWeather(); FW.setWeather(G.weather); G.visMul = G.weather === 'heavy_mist_surge' ? 0.75 : 1; }
     if (n === 1) {
       setWorld('forest');
@@ -625,7 +705,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
         $('dtitle').textContent = T('death.title'); $('dbody').innerHTML = T('death.explorer', { col: loss });
         $('b-revive').style.display = ''; $('b-newgame').style.display = 'none';
       }
-      $('death').classList.add('on');
+      $('death').classList.add('on'); showHud(false);
     }, 1500);
   }
   function respawnAtGate() {
@@ -666,7 +746,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     G.foeKnight = null; autosave();
   }
   function onBossDefeated() {
-    $('boss').style.display = 'none'; G.ended = true; G.bossDefeated = true; clearTels(); sfx.victory(); G.mood = ''; rumble(1, 1, 700);
+    $('boss').hidden = true; G.ended = true; G.bossDefeated = true; clearTels(); sfx.victory(); G.mood = ''; rumble(1, 1, 700);
     banner(T('b.clear'), T('b.clearSub'), 4);
     G.flags.add(G.bellType === 'bronze' ? 'flag_f003_mist_bells_hung' : 'flag_f003_mist_bells_muffled'); G.flags.add('flag_f003_boss_cleared');
     const mm = Math.floor(G.time / 60), ss = Math.floor(G.time % 60), dmgPct = G.dmgTaken / CFG.maxHp;
@@ -674,7 +754,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     $('endtitle').textContent = T('end.clear');
     $('endbody').innerHTML = T('end.body', { t: T('end.time', { m: mm, s: String(ss).padStart(2, '0') }), d: Math.round(G.dmgTaken), p: Math.round(dmgPct * 100), pot: G.potionsUsed, cry: G.crystalsUsed, sw: G.switches, par: G.parries,
       fac: T(G.faction === 'forest' ? 'fac.forest' : 'fac.dark'), bell: T('bell.' + G.bellType), exp: CFG.expYield.toLocaleString(), title: T(title), flags: [...G.flags].map(f => `<code>${f}</code>`).join('、') });
-    autosave(); setTimeout(() => $('end').classList.add('on'), 2600);
+    autosave(); setTimeout(() => { $('end').classList.add('on'); showHud(false); }, 2600);
   }
 
   // ------------------------------------------------------------------ items & switch
@@ -864,12 +944,12 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     if (mag > 0.05) { const n = Math.hypot(fx, fz), lx = fx / n, lz = fz / n; wx = Math.sin(camF) * lz + Math.sin(camF - Math.PI / 2) * lx; wz = Math.cos(camF) * lz + Math.cos(camF - Math.PI / 2) * lx; }
     return { mag, wx, wz };
   }
-  function tryAct(a) {
+  function tryAct(a, lesson = null) {
     const free = P.state === 'idle';
     if (a === 'attack' && (free || (P.state === 'attack' && P.stateT < CFG.inputBuffer))) {
       P.combo = P.comboWin > 0 ? (P.combo + 1) % 3 : 0; P.state = 'attack'; P.stateT = comboT(P.combo); P.comboWin = comboT(P.combo) + 0.35; P.hit.clear(); P.swingStyle = P.combo === 2 ? 1 : P.combo; P.swingHit = false; sfx.swing(); FX.trailStart(); return true;
     }
-    if (a === 'skill' && free) { if (P.skillCd > 0) { prompt(T('p.skillCd'), 0.8); return true; } P.state = 'skill'; P.stateT = CFG.skill.t + CFG.skill.stiff; P.skillCd = CFG.skill.cd; P.hit.clear(); P.swingStyle = W().skillStyle; P.skillHit = false; sfx.skill(); FX.trailStart(); showSkillName(); return true; }
+    if (a === 'skill' && free) { if (P.skillCd > 0) { prompt(T('p.skillCd'), 0.8); return true; } P.state = 'skill'; P.stateT = CFG.skill.t + CFG.skill.stiff; P.skillCd = CFG.skill.cd; P.hit.clear(); P.lesson = lesson; P.swingStyle = lesson === null ? W().skillStyle : LESSON_STYLE[lesson]; P.skillHit = false; sfx.skill(); FX.trailStart(); showSkillName(lesson); return true; }
     if (a === 'dodge' && P.st >= CFG.dodgeCost && (free || P.state === 'attack' || (P.state === 'parry' && P.parryT <= 0))) {
       P.state = 'dodge'; P.stateT = CFG.dodge.t; P.iframe = CFG.dodge.iframe; P.st -= CFG.dodgeCost; sfx.dodge();
       const mv = moveVector(); P.dodgeDir = mv.mag > 0.05 ? Math.atan2(mv.wx, mv.wz) : P.yaw + Math.PI; if (mv.mag > 0.05) P.yaw = P.dodgeDir; return true;
@@ -879,6 +959,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   }
   function stepPlayer(dt) {
     if (P.dead) return;
+    if (P.state !== 'skill' && P.lesson != null) { P.lesson = null; highlight(null); }
     P.stateT -= dt; P.skillCd -= dt; P.iframe -= dt; P.stun -= dt; P.comboWin -= dt; P.switchCd -= dt; P.bonus -= dt; P.parryT -= dt; P.parryCd -= dt;
     if (P.poison > 0) { P.poison -= dt; P.poisonTick -= dt; if (P.poisonTick <= 0) { P.poisonTick = 2; hurt(CFG.maxHp * 0.03); } }
     if (P.regen > 0) { P.regen -= dt; heal(CFG.maxHp * CFG.potionHealPct / 3 * dt); }
@@ -886,7 +967,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     // hold-to-charge sword skill（長按蓄力劍技）
     if (atk.down && !atk.cancelled) { const held = realNow() - atk.t0; if (held > CFG.tapMax) { P.charging = true; const k = clamp((held - CFG.tapMax) / (CFG.chargeTime - CFG.tapMax), 0, 1); P.h.setGlow(k * 0.7); if (k >= 1 && !P.chargeReady) { P.chargeReady = true; sfx.charge(); prompt(T('p.charged'), 0.8); } } }
     // 120 ms input buffer: always try the queued action on the next simulated frame, then expire it (frame-rate independent)
-    if (G.buf) { if (P.stun <= 0 && tryAct(G.buf.a)) G.buf = null; else if (realNow() - G.buf.t > CFG.inputBuffer && G.buf.tried) G.buf = null; else G.buf.tried = true; }
+    if (G.buf) { if (P.stun <= 0 && tryAct(G.buf.a, G.buf.lesson)) G.buf = null; else if (realNow() - G.buf.t > CFG.inputBuffer && G.buf.tried) G.buf = null; else G.buf.tried = true; }
     if (P.stun > 0) P.state = 'stun'; else if (P.state === 'stun') P.state = 'idle';
     if (P.stateT <= 0 && ['attack', 'skill', 'dodge', 'parry'].includes(P.state)) P.state = 'idle';
     const mv = moveVector(); let speed = 0;
@@ -917,7 +998,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     if (!P.charging) P.h.setGlow(P.state === 'skill' ? 1 : 0);
     // sword ribbon trail (§3.1)
     updateViewModel(dt, swing);
-    if ((P.state === 'attack' || P.state === 'skill') && swing > 0.12 && swing < 0.92) { g.updateMatrixWorld(true); FX.trailSample(swordTipWorld(v3), swordBaseWorld(v3b), G.now, P.state === 'skill' ? 'skill' : 'sword', P.state === 'skill' ? W().pal : [W().pal[0].clone().multiplyScalar(0.8), W().pal[1].clone().multiplyScalar(0.7)]); }
+    if ((P.state === 'attack' || P.state === 'skill') && swing > 0.12 && swing < 0.92) { g.updateMatrixWorld(true); FX.trailSample(swordTipWorld(v3), swordBaseWorld(v3b), G.now, P.state === 'skill' ? 'skill' : 'sword', P.state === 'skill' ? (P.lesson != null ? lessonPal[P.lesson] : W().pal) : [W().pal[0].clone().multiplyScalar(0.8), W().pal[1].clone().multiplyScalar(0.7)]); }
     // status shaders & particles (§3.10)
     const U = P.h.U, pulse = 0.5 + 0.5 * Math.sin(G.now * 6);
     if (P.poison > 0) { U.uTint.value.setRGB(0.16 * pulse + 0.06, 0.45 * pulse + 0.1, 0.12 * pulse); FX.setStatus('poison', g); }
@@ -948,7 +1029,12 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
     const a = 1 - Math.exp(-dt * 30); vmPivot.rotation.x += (rx - vmPivot.rotation.x) * a; vmPivot.rotation.y += (ry - vmPivot.rotation.y) * a; vmPivot.rotation.z += (rz - vmPivot.rotation.z) * a;
     vmPivot.position.lerp(v3.set(px, py, pz), a);
   }
-  function showSkillName() { const el = $('skillname'), w = W(); el.textContent = T(w.skillKey); el.style.color = w.css; el.style.textShadow = `0 0 18px ${w.css}`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
+  const LESSON_STYLE = [2, 0, 1]; // Horizontal → 橫斬、Slant → 斜斬、Vertical → 縱斬
+  const lessonPal = lessons.map(l => [new THREE.Color(l[5]), new THREE.Color(l[5]).lerp(new THREE.Color(0xffffff), 0.45)]);
+  function showSkillName(lesson = null) {
+    if (lesson !== null) { const [en, zh, , , , color] = lessons[lesson]; callout(`${en.toUpperCase()} · ${zh}`, color); highlight(lesson); menuChime('note' + lesson); return; }
+    const w = W(); callout(T(w.skillKey), w.css); highlight(null);
+  }
 
   // ------------------------------------------------------------------ stage logic
   function stageLogic(dt) {
@@ -1066,7 +1152,8 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
       }
     } else if (G.ended) G.now += dt;
     updateWorldFx(dt); FX.update(dt, G.now); updateCamera(dt); updateDmg(dt);
-    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').style.opacity = 0; }
+    if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('cinematic-banner').classList.remove('show'); }
+    if (calloutT > 0) { calloutT -= dt; if (calloutT <= 0) $('callout-toast').classList.remove('show'); }
     if (promptT > 0) { promptT -= dt; if (promptT <= 0) $('prompt').classList.remove('on'); }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
     updateHud(); drawMini(); updateMarkers();
@@ -1081,7 +1168,7 @@ export function startGame({ playerId = 'GUEST', autostart = null, quality = null
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
   // ------------------------------------------------------------------ boot
-  $('pid').textContent = String(playerId).toUpperCase().slice(0, 18);
+  $('pid').textContent = String(playerId).slice(0, 18); // 名牌顯示玩家在 LINK START 輸入的 ID
   setWeapon(0, true); refreshDom(); applyPrefs(); setWorld('forest'); placePlayer(0, -62, Math.PI); G.camYaw = 0;
   const snapshot = () => ({ schema: 'sao100.entity_snapshot.v1', floor: 3, t: +G.time.toFixed(3), entities: [
     { id: 'player', kind: 'player', handle: String(playerId), pos: P.pos.toArray().map(v => +v.toFixed(2)), yaw: +P.yaw.toFixed(3), hp: Math.ceil(P.hp), hp_max: CFG.maxHp, state: P.state, skill_id: P.state === 'skill' ? 'f003_vertical_sword_skill' : null },
