@@ -132,7 +132,7 @@
 <div id="crosshair"></div>
 <div id="interactPrompt"></div>
 <div id="toast"></div>
-<div id="info">軌道：左鍵旋轉・右鍵平移・滾輪縮放 ｜ 步行：點畫面鎖定視角、WASD 移動（1.4 m/s）、Shift 跑步（5 m/s）、E 鍵攀爬維修爬梯、Esc 釋放 ｜ 灰盒階段不做牆面碰撞</div>
+<div id="info">軌道：左鍵旋轉・右鍵平移・滾輪縮放 ｜ 步行：點畫面鎖定視角、WASD 移動（1.4 m/s）、Shift 跑步（5 m/s）、E 鍵攀爬維修爬梯、Esc 釋放 ｜ 餘燼亭室內已啟用牆體與暖爐碰撞</div>
 
 <script type="module">
 import * as THREE from "three";
@@ -539,6 +539,7 @@ function makeSurfaceMat(opts) {
     snowBase = 0.06,
     frostAmt = 0.10,
     enableFrostSector = 1,
+    noSnow = 0,
     upAlbedoScale = 1.0,
     age = 0.70,
     ageRimBoost = 0.0,
@@ -620,6 +621,7 @@ function makeSurfaceMat(opts) {
     uSnowBase: { value: snowBase },
     uFrostAmt: { value: frostAmt },
     uEnableFrostSector: { value: enableFrostSector },
+    uNoSnow: { value: noSnow },
     uQMacroC: { value: 1.0 },
     uQDriftCount: { value: 6 },
     uQStreak: { value: 1.0 },
@@ -721,7 +723,7 @@ function makeSurfaceMat(opts) {
       uniform float uSeamHalfWSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, uRivetsSide;
       uniform float uPolarPlateUp, uCylR, uCaravanOverlay, uCatwalkMask, uF81Split;
       uniform float uRustAmt, uGrimeAmt, uStreakAmt, uWalkArcR, uWalkHalfW;
-      uniform float uSnowBase, uFrostAmt, uEnableFrostSector;
+      uniform float uSnowBase, uFrostAmt, uEnableFrostSector, uNoSnow;
       uniform float uQMacroC, uQDriftCount, uQStreak, uQVoronoi, uQRivetsUp, uQRivetsSide;
       uniform vec4 uDriftRings[6];
       uniform vec3 uRustColor;
@@ -1201,6 +1203,7 @@ function makeSurfaceMat(opts) {
           }
 
           // TD-4e：雪依風向堆積（背風遮蔽 + 路緣積雪 + 順風條紋 + 柔邊 ±0.07）
+          if (uNoSnow < 0.5) {
           float frostSec = 0.0;
           if (uEnableFrostSector > 0.5) {
             float azS = degrees(atan(vTriPos.x, -vTriPos.z));
@@ -1259,6 +1262,7 @@ function makeSurfaceMat(opts) {
           float effFrost = mix(uFrostAmt, 0.35, frostSec);
           dryFrost = effFrost * smoothstep(0.4, 0.8, tdNoise(wp / 0.9 + vTriPos.y * 0.7));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.62), dryFrost * 0.45);
+          }
         }
         #endif`
       )
@@ -2820,11 +2824,57 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
         stoveGrp.add(mouth);
         scene.add(stoveGrp);
       } else {
+        if (o.material) {
+          o.material.emissive = new THREE.Color(1.0, 0.50, 0.16);
+          o.material.emissiveIntensity = 5.0;
+        }
         glowNodes.push(o);
-        outerBrazierCenters.push({ mx: center.x, my: -center.z});
+        outerBrazierCenters.push({ mx: center.x, my: -center.z });
       }
     }
 });
+  if (outerBrazierCenters.length > 0) {
+    const outerHaloMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */`
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec4 centerView = viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float d = length(centerView.xyz);
+          float sz = max(6.0, d * 0.014);
+          centerView.xy += position.xy * sz;
+          gl_Position = projectionMatrix * centerView;
+        }
+      `,
+      fragmentShader: /* glsl */`
+        varying vec2 vUv;
+        void main() {
+          float r = length(vUv - 0.5) * 2.0;
+          if (r >= 1.0) discard;
+          float core = exp(-r * r * 8.0);
+          float glow = pow(1.0 - r, 2.2) * 0.85;
+          vec3 col = vec3(1.0, 0.26, 0.03) * (core * 3.0 + glow * 0.95);
+          gl_FragColor = vec4(col, clamp(core + glow, 0.0, 1.0));
+        }
+      `,
+    });
+    const ohm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), outerHaloMat, outerBrazierCenters.length);
+    ohm.renderOrder = 10;
+    const od = new THREE.Object3D();
+    outerBrazierCenters.forEach((b, i) => {
+      od.position.set(b.mx, 7.4, -b.my);
+      od.updateMatrix();
+      ohm.setMatrixAt(i, od.matrix);
+    });
+    ohm.instanceMatrix.needsUpdate = true;
+    ohm.frustumCulled = false;
+    ohm.visible = braziersLit;
+    scene.add(ohm);
+    glowNodes.push(ohm);
+  }
   buildEmberHall();
   buildInstancedDetails();
   bakeRoofMap();
@@ -3626,9 +3676,9 @@ function buildTownSilhouettes() {
 let heliosDomeGroup = null;
 // TD-4l-1：餘燼亭室內大廳外殼、5 榀鋼拱、屋面、天窗、門窗、碰撞與檢驗
 let hallShellGroup = null;
-const tdHallWallSegs = [];
-function tdHallAddSeg(x0, y0, x1, y1) {
-  tdHallWallSegs.push({ x0, z0: -y0, x1, z1: -y1 });
+const tdHallBoxes = [];
+function tdHallAddBox(x0, x1, y0, y1) {
+  tdHallBoxes.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(-y0, -y1), z1: Math.max(-y0, -y1) });
 }
 
 function buildEmberHall() {
@@ -3639,7 +3689,7 @@ function buildEmberHall() {
     });
     hallShellGroup = null;
   }
-  tdHallWallSegs.length = 0;
+  tdHallBoxes.length = 0;
   hallShellGroup = new THREE.Group();
   hallShellGroup.name = "TD4l_EmberHall";
   scene.add(hallShellGroup);
@@ -3856,7 +3906,7 @@ function buildEmberHall() {
     key: "oak_wood", tileM: 0.5, metalness: 0.02, roughMin: 0.72, roughMax: 0.88,
     useVertexColors: false, modeUp: 1, modeSide: 1,
     rivetsUp: 0, rivetsSide: 0, seamHalfWUp: 0, seamHalfWSide: 0, secPlateSizeUp: [0, 0],
-    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0,
+    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0, noSnow: 1,
     age: 0.3, upAlbedoScale: 0.65, baseY: 9.0,
   });
   oakMat.color.setHex(0x6b5642);
@@ -3988,7 +4038,7 @@ function buildEmberHall() {
   const doorMat = makeSurfaceMat({
     key: "oak_wood", tileM: 0.5, metalness: 0.12, roughMin: 0.65, roughMax: 0.85,
     useVertexColors: false, modeUp: 1, modeSide: 1, rivetsUp: 0, rivetsSide: 0, seamHalfWUp: 0, seamHalfWSide: 0, secPlateSizeUp: [0, 0],
-    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0, age: 0.35, baseY: 0.4,
+    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0, noSnow: 1, age: 0.35, baseY: 0.4,
   });
   doorMat.color.setHex(0x5a4634);
   tdAttachLight(doorMat);
@@ -4002,9 +4052,9 @@ function buildEmberHall() {
     m.receiveShadow = true;
     hallShellGroup.add(m);
   };
-  // 南外門雙扇（各 2.4 × 4.2 m，固定朝內開 100°）
-  addDoorLeaf(HALL.southDoor.x - 2.4, HALL.wallBot, -(HALL.inYMin), 2.4, 4.2, 0.12, Math.PI * (100 / 180));
-  addDoorLeaf(HALL.southDoor.x + 2.4, HALL.wallBot, -(HALL.inYMin), 2.4, 4.2, 0.12, Math.PI - Math.PI * (100 / 180));
+  // 南外門雙扇（各 2.35 × 4.2 m，固定朝玄關內側開 84° 不穿玄關側牆）
+  addDoorLeaf(HALL.southDoor.x - 2.36, HALL.wallBot, -(HALL.inYMin), 2.35, 4.2, 0.12, Math.PI * (84 / 180));
+  addDoorLeaf(HALL.southDoor.x + 2.36, HALL.wallBot, -(HALL.inYMin), 2.35, 4.2, 0.12, Math.PI * (96 / 180));
   // 西門雙扇（各 1.9 × 3.6 m，固定開 90°）
   addDoorLeaf(HALL.inXMin, HALL.wallBot, -(HALL.westDoor.y - 1.9), 1.9, 3.6, 0.10, 0.0);
   addDoorLeaf(HALL.inXMin, HALL.wallBot, -(HALL.westDoor.y + 1.9), 1.9, 3.6, 0.10, 0.0);
@@ -4031,7 +4081,7 @@ function buildEmberHall() {
     key: "cobble", tileM: 1.5, metalness: 0.05, roughMin: 0.75, roughMax: 0.92,
     useVertexColors: true, modeUp: 1, modeSide: 1,
     rivetsUp: 0, rivetsSide: 0, seamHalfWUp: 0, seamHalfWSide: 0, secPlateSizeUp: [0, 0],
-    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0,
+    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0, noSnow: 1,
     age: 0.4, upAlbedoScale: 0.50, baseY: 0.405,
   });
   floorMat.polygonOffset = true;
@@ -4074,45 +4124,44 @@ function buildEmberHall() {
   chimMesh.castShadow = true;
   hallShellGroup.add(chimMesh);
 
-  // 14. 註冊 2D 碰撞線段（牆扣掉門洞）
-  // 南牆 + 玄關
-  tdHallAddSeg(HALL.xMin, HALL.yMin, HALL.southDoor.x - sdHalf, HALL.yMin);
-  tdHallAddSeg(HALL.southDoor.x + sdHalf, HALL.yMin, HALL.xMax, HALL.yMin);
-  tdHallAddSeg(HALL.southDoor.x - sdHalf, HALL.inYMin, HALL.southDoor.x - sdHalf, vestY1);
-  tdHallAddSeg(HALL.southDoor.x + sdHalf, HALL.inYMin, HALL.southDoor.x + sdHalf, vestY1);
-  tdHallAddSeg(HALL.southDoor.x - sdHalf, vestY1, HALL.southDoor.x - inHalf, vestY1);
-  tdHallAddSeg(HALL.southDoor.x + inHalf, vestY1, HALL.southDoor.x + sdHalf, vestY1);
+  // 14. 註冊 2D 實心 AABB 碰撞（含 0.8 m 牆體完整厚度與玄關側牆，扣掉門洞）
+  tdHallAddBox(HALL.xMin, HALL.southDoor.x - sdHalf, HALL.yMin, HALL.inYMin);
+  tdHallAddBox(HALL.southDoor.x + sdHalf, HALL.xMax, HALL.yMin, HALL.inYMin);
+  tdHallAddBox(HALL.southDoor.x - sdHalf - 0.3, HALL.southDoor.x - sdHalf, HALL.inYMin, vestY1);
+  tdHallAddBox(HALL.southDoor.x + sdHalf, HALL.southDoor.x + sdHalf + 0.3, HALL.inYMin, vestY1);
+  tdHallAddBox(HALL.southDoor.x - sdHalf, HALL.southDoor.x - inHalf, vestY1 - 0.3, vestY1);
+  tdHallAddBox(HALL.southDoor.x + inHalf, HALL.southDoor.x + sdHalf, vestY1 - 0.3, vestY1);
   // 北牆（東北門留一半開度：48.5..50.6 可通行）
-  tdHallAddSeg(HALL.xMin, HALL.inYMax, HALL.neDoor.x, HALL.inYMax);
-  tdHallAddSeg(HALL.neDoor.x + ndHalf, HALL.inYMax, HALL.xMax, HALL.inYMax);
+  tdHallAddBox(HALL.xMin, HALL.neDoor.x, HALL.inYMax, HALL.yMax);
+  tdHallAddBox(HALL.neDoor.x + ndHalf, HALL.xMax, HALL.inYMax, HALL.yMax);
   // 西牆
-  tdHallAddSeg(HALL.inXMin, HALL.inYMin, HALL.inXMin, HALL.westDoor.y - wdHalf);
-  tdHallAddSeg(HALL.inXMin, HALL.westDoor.y + wdHalf, HALL.inXMin, HALL.inYMax);
+  tdHallAddBox(HALL.xMin, HALL.inXMin, HALL.inYMin, HALL.westDoor.y - wdHalf);
+  tdHallAddBox(HALL.xMin, HALL.inXMin, HALL.westDoor.y + wdHalf, HALL.inYMax);
   // 東牆
-  tdHallAddSeg(HALL.inXMax, HALL.inYMin, HALL.inXMax, HALL.inYMax);
+  tdHallAddBox(HALL.inXMax, HALL.xMax, HALL.inYMin, HALL.inYMax);
 }
 
 function tdHallCollide(pos) {
   if (pos.y - EYE_H > HALL.wallTop + 1.0) return;
   const r = 0.30;
-  // 2D 線段推回
-  for (const s of tdHallWallSegs) {
-    const abx = s.x1 - s.x0, abz = s.z1 - s.z0;
-    const ab2 = abx * abx + abz * abz;
-    if (ab2 < 1e-8) continue;
-    const t = Math.max(0, Math.min(1, ((pos.x - s.x0) * abx + (pos.z - s.z0) * abz) / ab2));
-    const cx = s.x0 + abx * t, cz = s.z0 + abz * t;
+  // 2D 實心 AABB 推回（涵蓋雙面牆厚）
+  for (const b of tdHallBoxes) {
+    const cx = Math.max(b.x0, Math.min(b.x1, pos.x));
+    const cz = Math.max(b.z0, Math.min(b.z1, pos.z));
     const dx = pos.x - cx, dz = pos.z - cz;
     const d2 = dx * dx + dz * dz;
     if (d2 < r * r) {
-      const d = Math.sqrt(d2);
-      if (d > 1e-5) {
+      if (d2 > 1e-8) {
+        const d = Math.sqrt(d2);
         pos.x = cx + (dx / d) * r;
         pos.z = cz + (dz / d) * r;
       } else {
-        const len = Math.sqrt(ab2);
-        pos.x = cx + (-abz / len) * r;
-        pos.z = cz + (abx / len) * r;
+        const dl = pos.x - b.x0, dr = b.x1 - pos.x, dt = pos.z - b.z0, db = b.z1 - pos.z;
+        const m = Math.min(dl, dr, dt, db);
+        if (m === dl) pos.x = b.x0 - r;
+        else if (m === dr) pos.x = b.x1 + r;
+        else if (m === dt) pos.z = b.z0 - r;
+        else pos.z = b.z1 + r;
       }
     }
   }
