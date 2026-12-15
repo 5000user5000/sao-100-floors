@@ -194,6 +194,9 @@ const TD_LIGHT = {
   uTdLampCol:   { value: new THREE.Vector3(1.0, 0.70, 0.42) },
   uTdLampY:     { value: 4.35 },
   uTdPlazaLamps:{ value: Array.from({ length: 4 }, () => new THREE.Vector3(0, -1000, 0)) },
+  uTdHall:      { value: Array.from({ length: 22 }, () => new THREE.Vector4(0, 0, 0, 0)) },
+  uTdHallR:     { value: new THREE.Vector3(12.0, 4.0, 14.0) },
+  uTdHallOn:    { value: 0.0 },
 };
 function tdAttachLight(mat) {
   if (!mat || mat.userData.tdLight) return;
@@ -270,6 +273,9 @@ uniform float uTdLampW;
 uniform vec3 uTdLampCol;
 uniform float uTdLampY;
 uniform vec3 uTdPlazaLamps[4];
+uniform vec4 uTdHall[22];
+uniform vec3 uTdHallR;
+uniform float uTdHallOn;
 float tdSunVisOut = 1.0;
 float tdAmbVisOut = 1.0;
 float tdF81SunVis(vec3 wp, vec3 L) {
@@ -405,6 +411,25 @@ THREE.ShaderChunk.lights_fragment_end = `
       }
     }
     reflectedLight.directDiffuse += lampAcc * uTdLampCol * diffuseColor.rgb;
+  }
+  // TD-4l-2：餘燼亭室內解析光（0..7 掛燈、8..9 火盆、10 副爐、11..20 提燈；只在室內 AABB 內計算，白天也開）
+  if (uTdHallOn > 0.5 && tdEmWp.x > 23.7 && tdEmWp.x < 56.3 && tdEmWp.z > 818.7 && tdEmWp.z < 861.3 && tdEmWp.y < 15.0) {
+    vec3 hLamp = vec3(0.0);
+    vec3 hEmb = vec3(0.0);
+    for (int i = 0; i < 22; i++) {
+      vec4 h = uTdHall[i];
+      if (h.w <= 0.0) continue;
+      vec3 L = h.xyz - tdEmWp;
+      float d2 = dot(L, L);
+      float rr = (i == 10) ? uTdHallR.z : ((i < 10) ? uTdHallR.x : uTdHallR.y);
+      if (d2 > rr * rr) continue;
+      float d = sqrt(d2);
+      float win = pow(clamp(1.0 - pow(d / rr, 4.0), 0.0, 1.0), 2.0);
+      float ndl = max(dot(tdEmN, L / max(d, 0.001)), 0.0) * 0.8 + 0.2;
+      float e = h.w * win / (1.0 + d2) * ndl;
+      if (i < 8) hLamp += e; else hEmb += e;
+    }
+    reflectedLight.directDiffuse += (hLamp * uTdLampCol + hEmb * uTdEmberCol * uTdEmberFlicker) * diffuseColor.rgb;
   }
 }
 `;
@@ -4139,6 +4164,8 @@ function buildEmberHall() {
   chimMesh.castShadow = true;
   hallShellGroup.add(chimMesh);
 
+  buildHallLighting();
+
   // 14. 註冊 2D 實心 AABB 碰撞（含 0.8 m 牆體完整厚度與玄關側牆，扣掉門洞）
   tdHallAddBox(HALL.xMin, HALL.southDoor.x - sdHalf, HALL.yMin, HALL.inYMin);
   tdHallAddBox(HALL.southDoor.x + sdHalf, HALL.xMax, HALL.yMin, HALL.inYMin);
@@ -4154,6 +4181,98 @@ function buildEmberHall() {
   tdHallAddBox(HALL.xMin, HALL.inXMin, HALL.westDoor.y + wdHalf, HALL.inYMax);
   // 東牆
   tdHallAddBox(HALL.inXMax, HALL.xMax, HALL.inYMin, HALL.inYMax);
+}
+
+
+// TD-4l-2：餘燼亭室內照明燈具（8 掛燈、2 懸吊火盆、副爐爐門、10 提燈）與解析光槽位
+function buildHallLighting() {
+  const hallArr = TD_LIGHT.uTdHall.value;
+  hallArr.forEach((v) => v.set(0, 0, 0, 0));
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.78, metalness: 0.65 });
+  tdAttachLight(ironMat);
+  const archCy = HALL.archInnerTop - HALL.archRInner;
+  const chordY = (x) => archCy + Math.sqrt(HALL.archRInner * HALL.archRInner - (x - 40.0) * (x - 40.0));
+  const chains = [];
+  const addChain = (a, b) => chains.push([a, b]);
+  // TECH 的 W 為名目值；實測以 A-02 亮度分位數校準（p50 +21%、p90 +11%、下半部 R/B 1.60），乘上 0.12
+  const HALL_LIGHT_GAIN = 0.12;
+  const slot = (i, x, y, my, w) => hallArr[i].set(x, y, -my, w * HALL_LIGHT_GAIN);
+  const m4 = new THREE.Matrix4();
+
+  // 掛燈 ×8：拱 y_map × x = 29/51，燈底 y_abs 6.0
+  const lampXs = [29.0, 51.0], lampYs = [-853.5, -844.5, -835.5, -826.5];
+  const shadeMat = new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.7, metalness: 0.7, side: THREE.DoubleSide });
+  tdAttachLight(shadeMat);
+  const shadeInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.30, 0.30, 14, 1, true), shadeMat, 8);
+  const bulbInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.70, 0.42).multiplyScalar(5.0) }), 8);
+  let li = 0;
+  for (const my of lampYs) for (const x of lampXs) {
+    m4.makeTranslation(x, 6.0 + 0.55 - 0.15, -my); shadeInst.setMatrixAt(li, m4);
+    m4.makeTranslation(x, 6.0 + 0.15, -my); bulbInst.setMatrixAt(li, m4);
+    addChain(new THREE.Vector3(x, 6.55, -my), new THREE.Vector3(x, chordY(x) - 0.05, -my));
+    slot(li, x, 6.08, my, 45.0);
+    li++;
+  }
+  hallShellGroup.add(shadeInst, bulbInst);
+
+  // 懸吊火盆 ×2
+  const bowlInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.30, 0.40, 14), ironMat, 2);
+  const coalInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.40, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.48, 0.14).multiplyScalar(4.0) }), 2);
+  [[35.0, -844.5], [45.0, -835.5]].forEach(([x, my], i) => {
+    m4.makeTranslation(x, 5.8, -my); bowlInst.setMatrixAt(i, m4);
+    m4.makeScale(1, 0.4, 1); m4.setPosition(x, 6.0, -my); coalInst.setMatrixAt(i, m4);
+    const apexY = chordY(x) - 0.1;
+    for (let k = 0; k < 3; k++) {
+      const a = Math.PI / 2 + k * Math.PI * 2 / 3;
+      addChain(new THREE.Vector3(x + 0.42 * Math.cos(a), 6.0, -my + 0.42 * Math.sin(a)), new THREE.Vector3(x, apexY, -my));
+    }
+    slot(8 + i, x, 6.3, my, 90.0);
+  });
+  hallShellGroup.add(bowlInst, coalInst);
+
+  // 副爐爐門自發光 0.7×0.4（貼在副爐南面），HDR 5.0
+  const asv = HALL.auxStove;
+  const doorMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.4), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.56, 0.24).multiplyScalar(5.0), side: THREE.DoubleSide }));
+  doorMesh.position.set(asv.x, 1.0, -(asv.y - asv.sy * 0.5) + 0.03);
+  doorMesh.userData.tdSkipRoofBake = true;
+  hallShellGroup.add(doorMesh);
+  slot(10, asv.x, 1.0, asv.y - asv.sy * 0.5 - 0.6, 150.0);
+
+  // 提燈 ×10（壁鉤 4、桌上 4、櫃台兩端 2；桌與櫃台由 TD-4l-3 補上，之前先用細鐵架撐住）
+  const lanterns = [
+    { x: 24.25, y: -853.5, h: 2.8, wall: 23.8 }, { x: 24.25, y: -844.5, h: 2.8, wall: 23.8 },
+    { x: 55.75, y: -853.5, h: 2.8, wall: 56.2 }, { x: 55.75, y: -826.5, h: 2.8, wall: 56.2 },
+    { x: 50.5, y: -844.0, h: 1.27, post: 1 }, { x: 51.0, y: -833.5, h: 1.27, post: 1 },
+    { x: 29.5, y: -844.0, h: 1.27, post: 1 }, { x: 34.0, y: -833.5, h: 1.27, post: 1 },
+    { x: 29.4, y: -836.2, h: 1.455, post: 1 }, { x: 29.4, y: -827.1, h: 1.455, post: 1 },
+  ];
+  const lanBody = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.30, 0.22), ironMat, lanterns.length);
+  const lanGlow = new THREE.InstancedMesh(new THREE.BoxGeometry(0.15, 0.20, 0.15), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.56, 0.24).multiplyScalar(3.0) }), lanterns.length);
+  lanterns.forEach((l, i) => {
+    m4.makeTranslation(l.x, l.h + 0.15, -l.y); lanBody.setMatrixAt(i, m4); lanGlow.setMatrixAt(i, m4);
+    if (l.wall) addChain(new THREE.Vector3(l.wall, l.h + 0.32, -l.y), new THREE.Vector3(l.x, l.h + 0.32, -l.y));
+    if (l.post) addChain(new THREE.Vector3(l.x, 0.405, -l.y), new THREE.Vector3(l.x, l.h, -l.y));
+    slot(11 + i, l.x, l.h + 0.2, l.y, 6.0);
+  });
+  hallShellGroup.add(lanBody, lanGlow);
+
+  // 鐵鍊／支臂／鐵架共用 InstancedMesh（Ø0.03 圓柱）
+  const chainInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.015, 0.015, 1.0, 5), ironMat, chains.length);
+  const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), sc = new THREE.Vector3(), mid = new THREE.Vector3(), dir = new THREE.Vector3();
+  chains.forEach(([a, b], i) => {
+    dir.subVectors(b, a); const len = dir.length();
+    dir.divideScalar(len); q.setFromUnitVectors(up, dir); mid.addVectors(a, b).multiplyScalar(0.5); sc.set(1, len, 1);
+    m4.compose(mid, q, sc); chainInst.setMatrixAt(i, m4);
+  });
+  hallShellGroup.add(chainInst);
+  [shadeInst, bulbInst, bowlInst, coalInst, lanBody, lanGlow, chainInst].forEach((m) => {
+    m.instanceMatrix.needsUpdate = true; m.frustumCulled = false;
+    m.userData.tdSkipRoofBake = true;
+  });
+  const hallBaseW = hallArr.map((v) => v.w);
+  window.__td.setHallGain = (k) => { hallArr.forEach((v, i) => { v.w = hallBaseW[i] * k; }); };
+  TD_LIGHT.uTdHallOn.value = 1.0;
+  window.__td.hallLights = { slots: hallArr.filter((v) => v.w > 0).length, lamps: 8, braziers: 2, lanterns: lanterns.length, aux: 1 };
 }
 
 function tdHallCollide(pos) {
@@ -5716,6 +5835,9 @@ function buildEmberPoolSources() {
   for (const bz of braziers) {
     tdEmberSources.push({ x: bz.x, y: (Number(bz.z) || 6.0) + 1.4, z: -bz.y, w: 60.0 });
   }
+  // TD-4l-2：餘燼亭東窗與南正門溢光（只在夜間）
+  for (const my of [-849.0, -840.0, -831.0]) tdEmberSources.push({ x: 58.2, y: 3.5, z: -my, w: 25.0, night: true });
+  tdEmberSources.push({ x: 40.0, y: 2.5, z: 863.5, w: 30.0, night: true });
   // 在破雲外甲板放置兩座可見炭盆幾何（A06，地板 y = 68.0 m）
   const deckBrazierBowls = window.__td._deckBrazierBowls || (window.__td._deckBrazierBowls = []);
   deckBrazierBowls.length = 0;
@@ -5749,7 +5871,7 @@ function updateEmberPools(w) {
   for (let i = 0; i < 16; i++) {
     if (i < sorted.length) {
       const p = sorted[i].s;
-      arr[i].set(p.x, p.y, p.z, p.w);
+      arr[i].set(p.x, p.y, p.z, (p.night && isDayMode) ? 0.0 : p.w);
     } else {
       arr[i].set(0, 0, 0, 0);
     }
