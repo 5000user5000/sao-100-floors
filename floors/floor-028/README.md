@@ -4,7 +4,7 @@ name_zh: "第 28 層：狼人森林與黑岩山道"
 name_en: "Floor 28: Wolf Plains and the Blackrock Pass"
 status: "draft"
 floor_keeper: "@clktease"
-canon_anchor: true
+canon_anchor: false
 diameter_km: 7.3
 recommended_level: "42-46"
 biome: "黑石要塞主城、狼之原丘陵草原與石造遺跡、針葉人狼森林、霧杉湖、之字形黑岩山道與黑石要塞塔迷宮"
@@ -19,7 +19,7 @@ human_curator: "@clktease"
 
 ## 考據分層（先讀這張表）
 
-本層在專案 INDEX 標記為 ⭐原著錨點，原著錨點**只有「第 28 層的野外區域狼之原（狼ヶ原 / Wolf Plains）、在那裡出沒的血狼首領（Blood Wolf Leader）＋直徑 7.3 km」**；狼之原只出現在動畫，原作沒有交代第 28 層主城、迷宮區與守層 Boss。全文採三層標註，**未標註的細節若涉及地名、價格、NPC 姓名與任務流程，一律視為【本計畫原創】**，不得反過來當原作證據。完整考據見 [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md)。
+本層在專案 INDEX 標記為 ✨ 自由原創（2026-12-14 維護者由 ⭐原著錨點 改列），本層取用的原著錨點**只有「第 28 層的野外區域狼之原（狼ヶ原 / Wolf Plains）、在那裡出沒的血狼首領（Blood Wolf Leader）＋直徑 7.3 km」**；狼之原只出現在動畫，原作沒有交代第 28 層主城、迷宮區與守層 Boss。全文採三層標註，**未標註的細節若涉及地名、價格、NPC 姓名與任務流程，一律視為【本計畫原創】**，不得反過來當原作證據。完整考據見 [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md)。
 
 | 分層 | 本層採用內容 | 處理原則 |
 |:--- |:--- |:--- |
@@ -168,6 +168,7 @@ Act III 旅店基準為每晚 350–650 Col；黑岩關取區間中後段。以�
 | 防水皮革斗篷 | `coat_armor` | 3.1 | 540 | 重心落在肩背，下擺加重不被風掀起；體感厚實乾燥，塗油後嗅跡累積 -10% | 霧杉湖伐木營監製 | +6（耐久） |
 | 碎石步靴 | `boots` | 0.9 | 440 | 鞋底硬、鞋尖包鐵，踩碎石穩；在碎石路上嗅跡衰減額外每秒 -0.5 | 黑岩鍛冶場・托爾格 | +5（輕量） |
 | 孤狼之牙（LA 掉落） | `main_hand` | 1.2 | 600 | 黑岩鋼短劍，重心近護手，出劍快；劍柄纏朔牙的黑鬃，揮砍聲很輕，詳見 [`boss.md`](./boss.md) | 朔牙 | +7（輕量） |
+| 逆鬃（訂製） | `main_hand` | 1.5 | 620 | 重心在護手前 12 cm，收劍快；刀根嵌狼王利齒倒齒，對狼類斬擊 +15%、擊倒 +0.5 秒，樹脂封味使戰鬥嗅跡 −1/s；素材與配方見 [`items/`](./items/README.md) | 黑岩鍛冶場・托爾格 | +7（鋒利） |
 
 ### 守層 Boss 摘要
 
@@ -201,4 +202,5 @@ Act III 旅店基準為每晚 350–650 Col；黑岩關取區間中後段。以�
 | [`quests/quest-wolf-fang-price.md`](./quests/quest-wolf-fang-price.md) | 支線《狼王利齒的價格》 |
 | [`quests/quest-oars-on-fir-lake.md`](./quests/quest-oars-on-fir-lake.md) | 支線《霧杉湖上的槳聲》 |
 | [`npcs/`](./npcs/) | 5 張原創 NPC 人物卡（含 AI 人格卡）：[索爾維](./npcs/npc-solvi.md)、[葛雷](./npcs/npc-gray.md)、[凜](./npcs/npc-rin.md)、[托爾格](./npcs/npc-torg.md)、[赫爾嘉](./npcs/npc-helga.md) |
+| [`items/`](./items/README.md) | 4 種狼之原素材（血狼硬皮／狼王利齒／黑岩重鐵／霧杉樹脂）掉落與採集點，托爾格訂製劍「逆鬃」規格與配方 |
 | [`rumors/canon-and-rumors.md`](./rumors/canon-and-rumors.md) | 考據分層與異聞辨偽 |
