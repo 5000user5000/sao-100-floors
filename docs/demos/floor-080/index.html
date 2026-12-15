@@ -935,7 +935,9 @@ function makeSurfaceMat(opts) {
       }
 
       void evalPlateSeamRivets(vec2 pc, vec2 pSize, float seamHW, float doRivets, float rOffset, float rPitch, float rRad, float fNear, float fFar, float camDist, float dualRow, float cornerMode, out float seamOut, out float rivetOut, out float seamNearOut, out vec2 rivetGradOut, out float dSeamOut, out float dRivetOut) {
-        if (seamHW <= 0.0001 && doRivets < 0.5) {
+        // T-43: skip the plate-grid evaluation only when nothing downstream uses it; a material with
+        // rustAmt > 0 still needs dSeam/dRivet for its rust and grime, so only rustAmt = 0 turns them off.
+        if (seamHW <= 0.0001 && doRivets < 0.5 && uRustAmt <= 0.001) {
           seamOut = 0.0; rivetOut = 0.0; seamNearOut = 0.0; rivetGradOut = vec2(0.0); dSeamOut = 10.0; dRivetOut = 10.0;
           return;
         }
