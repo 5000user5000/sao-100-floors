@@ -1,6 +1,7 @@
 ---
 quest_id: "quest-f058-salt-etched-rubbing"
 floor: 58
+version: "v0.6"
 title_zh: "鹽蝕的銘文拓本與 11:58 的懷錶"
 title_en: "The Salt-Etched Rubbing & The 11:58 Pocket Watch"
 type: "side_quest_state_machine"
