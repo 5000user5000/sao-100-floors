@@ -4,7 +4,7 @@
 // 大量小物件一律 InstancedMesh；所有貼圖都由 paint.js 在執行時畫出，不放圖片檔。
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt, surfaceAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine } from './world.js';
+import { heightAt, surfaceAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine, SHRINE } from './world.js';
 import {
   noiseTexture, barkTexture, ringTexture, treelineTexture, flowerAtlas, fernTexture, bannerTexture, runeTexture, paintRock
 } from './paint.js';
@@ -161,14 +161,36 @@ export function buildProps(scene, { colliders = [], stoneMat = null } = {}) {
     const g2 = g1.clone(); g2.rotateY(Math.PI / 2);
     const geo = mergeGeometries([g1, g2]);
     const spots = [];
-    for (let c = 0; c < 340; c++) {
+    const patch = (cx, cz, kind, n, spread, stretch = 1, ang = 0) => {
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      for (let i = 0; i < n; i++) {
+        // 高斯狀分佈（中心密、邊緣疏），可沿某方向拉長成一條花帶
+        const u = (rand() + rand() + rand() - 1.5) * spread * stretch, w = (rand() + rand() + rand() - 1.5) * spread;
+        const x = cx + u * ca - w * sa, z = cz + u * sa + w * ca;
+        if (!clearOf(x, z, 2.8, WATER_HALF_W + 0.6) || surfaceAt(x, z) !== 'grass') continue;
+        spots.push([x, z, rand() < 0.88 ? kind : Math.floor(rand() * 4)]);
+      }
+    };
+    // 零星小叢
+    for (let c = 0; c < 360; c++) {
+      const cx = (rand() * 2 - 1) * MAP_HALF, cz = (rand() * 2 - 1) * MAP_HALF;
+      if (surfaceAt(cx, cz) === 'grass') patch(cx, cz, Math.floor(rand() * 4), 6 + Math.floor(rand() * 18), 1.2 + rand() * 2);
+    }
+    // 大片花帶（參考第 41 層一整片同色的花，遠看也讀得出顏色）：沿等高方向拉長；溪岸偏風鈴草與柳蘭
+    for (let c = 0; c < 80; c++) {
       const cx = (rand() * 2 - 1) * MAP_HALF, cz = (rand() * 2 - 1) * MAP_HALF;
       if (surfaceAt(cx, cz) !== 'grass') continue;
-      const kind = Math.floor(rand() * 4), n = 6 + Math.floor(rand() * 22), spread = 1.5 + rand() * 3.5;
-      for (let i = 0; i < n; i++) {
-        const x = cx + (rand() - 0.5) * spread * 2, z = cz + (rand() - 0.5) * spread * 2;
-        if (!clearOf(x, z, 2.8, WATER_HALF_W + 0.6) || surfaceAt(x, z) !== 'grass') continue;
-        spots.push([x, z, rand() < 0.85 ? kind : Math.floor(rand() * 4)]);
+      const nearWater = distToPolyline(cx, cz, STREAM).d < 14;
+      const kind = nearWater ? (rand() < 0.6 ? 2 : 0) : Math.floor(rand() * 4);
+      patch(cx, cz, kind, 50 + Math.floor(rand() * 90), 2.2 + rand() * 2, 2 + rand() * 2, rand() * 3.14);
+    }
+    // 風信祠台腳一圈、碎石路兩側斷續的花邊
+    for (let a = 0; a < 6.28; a += 0.5) patch(SHRINE[0] + Math.cos(a) * 7.6, SHRINE[1] + Math.sin(a) * 7.6, [0, 3, 1, 2][Math.floor(a * 2) % 4], 14, 0.9, 1.6, a + 1.57);
+    for (let i = 0; i < ROAD.length - 1; i++) {
+      const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], len = Math.hypot(bx - ax, bz - az);
+      for (let d = 4; d < len; d += 9 + rand() * 8) {
+        const side = rand() < 0.5 ? -1 : 1, t = d / len;
+        patch(ax + (bx - ax) * t - (bz - az) / len * side * 4, az + (bz - az) * t + (bx - ax) / len * side * 4, Math.floor(rand() * 4), 10, 0.8, 2.2, Math.atan2(bz - az, bx - ax));
       }
     }
     const mat = addSway(new THREE.MeshStandardMaterial({ map: flowerAtlas(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }), 0.35);
@@ -180,7 +202,7 @@ export function buildProps(scene, { colliders = [], stoneMat = null } = {}) {
     const im = new THREE.InstancedMesh(geo, mat, spots.length);
     const cells = new Float32Array(spots.length);
     spots.forEach(([x, z, k], i) => {
-      const sc = 0.42 + rand() * 0.3;
+      const sc = 0.5 + rand() * 0.36;
       m4.compose(v.set(x, heightAt(x, z) - 0.03, z), q.setFromEuler(e.set(0, rand() * 3.14, 0)), s.set(sc, sc * (0.9 + rand() * 0.4), sc));
       im.setMatrixAt(i, m4); cells[i] = k;
     });

@@ -338,23 +338,58 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.55, 1.08, vTip);\ndiffuseColor.rgb = mix(diffuseColor.rgb, uSheen * mix(1.0, 0.55, uStorm), vWave * vTip * vTip * 0.42);')
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.15, 1.0, 0.1, 0.0)).xyz);'); // 草葉正反面都用朝上的法線，避免背面全黑
     };
-    const COUNT = 80000;
+    // 成簇分佈（參考第 41 層的手繪密度）：先撒「草叢中心」，每叢 6–24 片葉往外張開；
+    // 大尺度雜訊決定哪裡是茂密草甸、哪裡是短草皮。顏色依地勢：溪邊濕地翠綠、坡地黃綠、高處乾草金黃，每叢一個色調
+    const COUNT = 140000, CLUMPED = 76000;   // 成簇的高草叢＋均勻鋪底的短草
     const im = new THREE.InstancedMesh(geo, mat, COUNT);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
-    const c = new THREE.Color();
+    const c = new THREE.Color(), cLush = new THREE.Color(), cDry = new THREE.Color(), cMid = new THREE.Color();
+    cLush.setHSL(0.27, 0.55, 0.3, THREE.SRGBColorSpace); cMid.setHSL(0.2, 0.55, 0.36, THREE.SRGBColorSpace); cDry.setHSL(0.125, 0.6, 0.43, THREE.SRGBColorSpace);
+    const okBlade = (x, z) => surfaceAt(x, z) === 'grass' && distToPolyline(x, z, STREAM).d >= WATER_HALF_W + 0.8
+      && Math.hypot(x - CAMP[0], z - CAMP[1]) >= 7 && !nearShrine(x, z, -0.3);
     let k = 0, tries = 0;
+    while (k < CLUMPED && tries < COUNT * 4) {
+      tries++;
+      const x0 = (rand() * 2 - 1) * (MAP_HALF + 8), z0 = (rand() * 2 - 1) * (MAP_HALF + 8);
+      if (!okBlade(x0, z0)) continue;
+      const dens = noise2(x0 * 0.045 + 11, z0 * 0.045 - 7);
+      if (rand() > 0.45 + dens * 0.9) continue;
+      const roadD = distToPolyline(x0, z0, ROAD).d, sd = distToPolyline(x0, z0, STREAM).d;
+      const n = 6 + Math.floor(rand() * (8 + 16 * dens)), rad = 0.25 + rand() * (0.5 + 0.7 * dens);
+      const tall = (0.7 + rand() * 0.45 + dens * 0.45) * (0.55 + 0.45 * Math.min(1, (roadD - ROAD_HALF_W) / 4));
+      const wet = 1 - smooth(5, 16, sd), dry = smooth(0.45, 0.85, noise2(x0 * 0.02 - 40, z0 * 0.02 + 9) * 0.6 + Math.max(0, heightAt(x0, z0) - 2) * 0.05);
+      const base = c.copy(cMid).lerp(cDry, dry * 0.85).lerp(cLush, wet * 0.8).clone();
+      const hj = (rand() - 0.5) * 0.06;
+      for (let j = 0; j < n && k < CLUMPED; j++) {
+        const a = rand() * 6.283, r = rad * Math.sqrt(rand());
+        const x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r;
+        if (!okBlade(x, z)) continue;
+        p.set(x, heightAt(x, z) - 0.03, z);
+        const tilt = 0.08 + 0.28 * r / (rad + 0.01);                 // 外圈的葉往外張開
+        q.setFromEuler(e.set(Math.sin(a) * tilt, rand() * 6.283, -Math.cos(a) * tilt, 'XZY'));
+        const sc = tall * (0.75 + rand() * 0.45) * (1 - 0.35 * r / (rad + 0.01));
+        s.set(0.9 + rand() * 0.4, sc * (0.85 + rand() * 0.4), 0.9 + rand() * 0.4);
+        im.setMatrixAt(k, m4.compose(p, q, s));
+        const hsl = {}; base.getHSL(hsl);
+        im.setColorAt(k, c.setHSL(hsl.h + hj + (rand() - 0.5) * 0.025, hsl.s * (0.85 + rand() * 0.3), hsl.l * (0.85 + rand() * 0.3)));
+        k++;
+      }
+    }
+    // 鋪底：均勻撒短草，補滿草叢之間的地面
+    tries = 0;
     while (k < COUNT && tries < COUNT * 3) {
       tries++;
       const x = (rand() * 2 - 1) * (MAP_HALF + 8), z = (rand() * 2 - 1) * (MAP_HALF + 8);
-      if (surfaceAt(x, z) !== 'grass') continue;
-      if (distToPolyline(x, z, STREAM).d < WATER_HALF_W + 0.8) continue;
-      if (Math.hypot(x - CAMP[0], z - CAMP[1]) < 7 || nearShrine(x, z, -0.3)) continue;
+      if (!okBlade(x, z)) continue;
+      const sd = distToPolyline(x, z, STREAM).d, wet = 1 - smooth(5, 16, sd);
+      const dry = smooth(0.45, 0.85, noise2(x * 0.02 - 40, z * 0.02 + 9) * 0.6 + Math.max(0, heightAt(x, z) - 2) * 0.05);
+      c.copy(cMid).lerp(cDry, dry * 0.7).lerp(cLush, wet * 0.8);
+      const hsl = {}; c.getHSL(hsl);
       p.set(x, heightAt(x, z) - 0.03, z);
-      q.setFromEuler(e.set(0, rand() * 6.283, 0));
-      const sc = 0.75 + rand() * 0.75; s.set(sc, sc * (0.8 + rand() * 0.6), sc);
+      q.setFromEuler(e.set((rand() - 0.5) * 0.3, rand() * 6.283, (rand() - 0.5) * 0.3));
+      const sc = 0.55 + rand() * 0.45; s.set(1, sc, 1);
       im.setMatrixAt(k, m4.compose(p, q, s));
-      const n = noise2(x * 0.08, z * 0.08);
-      im.setColorAt(k, c.setHSL(0.15 + n * 0.08 - rand() * 0.05, 0.36 + rand() * 0.18, 0.3 + n * 0.1 + rand() * 0.1, THREE.SRGBColorSpace));
+      im.setColorAt(k, c.setHSL(hsl.h + (rand() - 0.5) * 0.03, hsl.s * (0.8 + rand() * 0.3), hsl.l * (0.8 + rand() * 0.25)));
       k++;
     }
     im.count = k;

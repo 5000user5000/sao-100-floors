@@ -24,7 +24,7 @@ export function buildWindShrine(scene, { center, heightAt, colliders, anim, rand
   const toRoad = 2.5;                                      // 台階朝西南（碎石路與遺跡哨那側）；角度 a → 方向 (cos a, sin a)
 
   // ----- 石材（共用岩面著色：三平面岩紋＋頂面苔＋底部濕暗） -----
-  const stoneMat = weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0x9c9a96, roughness: 0.92 }), { scale: 0.22, moss: 0.55, mossColor: 0x5d6b2c, wet: 0.35, mossFrom: 0.55 }), { base: lo });
+  const stoneMat = weatherStone(paintRock(new THREE.MeshStandardMaterial({ color: 0x9c9a96, roughness: 0.92 }), { scale: 0.22, moss: 0.55, mossColor: 0x5d6b2c, wet: 0.35, mossFrom: 0.55 }), { base: lo, warmCool: 0.5, bleach: 0.25 });
   // 切石：方塊加輕微雜訊推擠（不是圓卵石），稜角保留
   const cutStone = (seed) => {
     const g = new THREE.BoxGeometry(1, 1, 1, 3, 2, 2), p = g.attributes.position;
