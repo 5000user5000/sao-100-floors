@@ -17,7 +17,7 @@
 
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { getFloor15Height } from './world-assets.js';
+import { getFloor15Height, extractGlbInstancedAsset } from './world-assets.js';
 
 // Deterministic seeded PRNG (Mulberry32) so biome layouts are repeatable & stratified
 function createSeededRng(seed = 15015) {
@@ -743,8 +743,30 @@ export function buildFloor15Ecology(scene, mats) {
     }
   });
 
-  makeStaticInstanced(buildPineTrunkGeo(), pineTrunkMat, pineList, null, true, true, true);
-  makeStaticInstanced(plumeGeo, pinePlumeMat, pineCardList, null, true, true, true);
+  const pineTrunkIm = makeStaticInstanced(buildPineTrunkGeo(), pineTrunkMat, pineList, null, true, true, true);
+  const pinePlumeIm = makeStaticInstanced(plumeGeo, pinePlumeMat, pineCardList, null, true, true, true);
+  // Upgrade Coastal Pines from procedural fallback to Cycles-baked coastal_pine_baked.glb InstancedMesh (+ wind shader & uv1 aoMap)
+  if (pineList.length > 0) {
+    extractGlbInstancedAsset('coastal_pine_baked.glb', {
+      targetHeight: 7.5,
+      sinkY: 0.25,
+      aoMapIntensity: 0.95,
+      envMapIntensity: 1.05
+    }).then((asset) => {
+      if (!asset) return;
+      applyWindShader(asset.material, windUniforms, {
+        bendStrength: 0.22,
+        flutterStrength: 0.06,
+        heightScale: 7.5,
+        key: 'glb-coastal-pine'
+      });
+      const bakedPineIm = makeStaticInstanced(asset.geometry, asset.material, pineList, null, false, true, true);
+      if (bakedPineIm) {
+        if (pineTrunkIm) pineTrunkIm.visible = false;
+        if (pinePlumeIm) pinePlumeIm.visible = false;
+      }
+    }).catch(() => {});
+  }
   const shrubIm = makeStaticInstanced(plumeGeo, shrubPlumeMat, shrubCardList, null, false, true, true);
   const flowerIm = makeStaticInstanced(plumeGeo, flowerPlumeMat, flowerCardList, null, false, true, true);
   const reedIm = makeStaticInstanced(buildReedClumpGeo(), reedMat, reedList, [0x506844, 0x677346, 0x40593e, 0x7a784a], false, false, true);
@@ -802,6 +824,32 @@ export function buildFloor15Ecology(scene, mats) {
   crabIm.receiveShadow = true;
   crabIm.userData.skipBloomOcclusion = true;
   scene.add(crabIm);
+
+  // Upgrade Intertidal Shore Crabs from procedural fallback to Cycles-baked tidal_shore_crab_baked.glb InstancedMesh (uv1 aoMap)
+  if (placedCrabs > 0) {
+    extractGlbInstancedAsset('tidal_shore_crab_baked.glb', {
+      targetHeight: 0.45,
+      sinkY: 0.02,
+      aoMapIntensity: 0.90,
+      envMapIntensity: 1.12
+    }).then((asset) => {
+      if (!asset) return;
+      const oldGeo = crabIm.geometry;
+      const oldMat = crabIm.material;
+      asset.material.color.setHex(0xffffff);
+      crabIm.geometry = asset.geometry;
+      crabIm.material = asset.material;
+      // Preserve gentle natural tonal variation per crab instance without overpowering baked PBR albedo
+      const subtleTints = [0xffffff, 0xf2ece4, 0xe8edf2, 0xf5efe6];
+      for (let i = 0; i < placedCrabs; i++) {
+        colorTmp.setHex(subtleTints[i % subtleTints.length]);
+        crabIm.setColorAt(i, colorTmp);
+      }
+      if (crabIm.instanceColor) crabIm.instanceColor.needsUpdate = true;
+      oldGeo.dispose();
+      oldMat.dispose();
+    }).catch(() => {});
+  }
 
   // --------------------------------------------------------------------------
   // 4. SOARING COASTAL SEABIRDS (22 BIRDS — 1 InstancedMesh + GPU Wing Flap!)

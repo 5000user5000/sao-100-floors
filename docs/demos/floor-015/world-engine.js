@@ -337,21 +337,45 @@ export class Floor015WorldEngine {
 
     this.lightingMood = 'afternoon';
 
-    // Shared CC0 HDRI environment from Floor 001 with PMREM pre-filtering (zero duplication & faster IBL!)
-    new RGBELoader().load(`${PBR_BASE}aincrad_sky_1k.hdr`, (hdr) => {
+    // Floor 015 dedicated 2K 5500K Salt-Fjord HDRI via relative path (PMREM environment + skybox background)
+    const f15HdriUrl = './assets/textures/floor15_fjord_sky.hdr';
+    const applyEnvHdri = (hdr, intensity = 0.72, setAsBackground = true) => {
       try {
         const pmrem = new THREE.PMREMGenerator(this.renderer);
         const envRT = pmrem.fromEquirectangular(hdr);
         this.scene.environment = envRT.texture;
-        this.scene.environmentIntensity = 0.56;
+        this.scene.environmentIntensity = intensity;
+        if (setAsBackground) {
+          this.scene.background = envRT.texture;
+          this.scene.backgroundIntensity = 0.92;
+          this.scene.backgroundBlurriness = 0.015;
+          if (this.skyMesh && this.lightingMood === 'afternoon') {
+            this.skyMesh.visible = false;
+          }
+        }
         hdr.dispose();
         pmrem.dispose();
       } catch {
         hdr.mapping = THREE.EquirectangularReflectionMapping;
         this.scene.environment = hdr;
-        this.scene.environmentIntensity = 0.52;
+        this.scene.environmentIntensity = intensity * 0.9;
+        if (setAsBackground) {
+          this.scene.background = hdr;
+          if (this.skyMesh && this.lightingMood === 'afternoon') {
+            this.skyMesh.visible = false;
+          }
+        }
       }
-    }, undefined, () => {});
+    };
+    const rgbeLoader = new RGBELoader();
+    rgbeLoader.load(
+      f15HdriUrl,
+      (hdr) => applyEnvHdri(hdr, 0.72, true),
+      undefined,
+      () => {
+        rgbeLoader.load(`${PBR_BASE}aincrad_sky_1k.hdr`, (hdr) => applyEnvHdri(hdr, 0.56, false), undefined, () => {});
+      }
+    );
 
     // Luminous Floor-041-Inspired Coastal Fjord Lighting + 2048px Static-Cached PCFSoftShadowMap
     this.hemi = new THREE.HemisphereLight(0xdcecff, 0xb8c2ba, 1.18);
@@ -1180,7 +1204,12 @@ export class Floor015WorldEngine {
     this.skyUniforms.uHorizon.value.setHex(m.horizon);
     this.skyUniforms.uSunCol.value.setHex(m.sun);
     this.skyUniforms.uSunDir.value.set(...m.sunDir).normalize();
-    this.scene.background.setHex(m.fog);
+    if (this.scene.background?.isColor) {
+      this.scene.background.setHex(m.fog);
+    } else {
+      this.scene.backgroundIntensity = mood === 'afternoon' ? 0.92 : (mood === 'dawn' ? 0.62 : 0.36);
+      if (this.skyMesh) this.skyMesh.visible = mood !== 'afternoon';
+    }
     this._moodFogColor.setHex(m.fog);
     this.scene.fog.color.setHex(m.fog);
     this.sun.color.setHex(m.sun);
