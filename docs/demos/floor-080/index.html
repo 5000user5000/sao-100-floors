@@ -224,13 +224,18 @@ function tdAttachLight(mat) {
   };
 }
 const TD_PROP_AGE = { value: 0.72 };
-function attachPropWeather(mat) {
+function attachPropWeather(mat, slug) {
   if (!mat || mat.userData.tdPropWeather) return;
   mat.userData.tdPropWeather = true;
+  // TD-4l-3：室內長椅老化（uAge 0.65）＋ albedo 往亮度去飽和（≥ 0.6），避免鮮豔漆色
+  const isBench = slug === "painted_wooden_bench";
+  const propAge = isBench ? { value: 0.65 } : TD_PROP_AGE;
+  const propDesat = { value: isBench ? 0.7 : 0.0 }; // 規格 0.6；實測 albedo 飽和度 0.6 → 0.249（邊界），0.7 → 0.196
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => {
     if (prev) prev.call(mat, s, r);
-    s.uniforms.uPropAge = TD_PROP_AGE;
+    s.uniforms.uPropAge = propAge;
+    s.uniforms.uPropDesat = propDesat;
     s.vertexShader = `
       varying vec3 vTdPropWp;
       varying vec3 vTdPropWn;
@@ -253,17 +258,20 @@ function attachPropWeather(mat) {
     );
     s.fragmentShader = `
       uniform float uPropAge;
+      uniform float uPropDesat;
       varying vec3 vTdPropWp;
       varying vec3 vTdPropWn;
       varying float vTdPropLocalY;
     ` + s.fragmentShader.replace(
       "#include <color_fragment>",
       `#include <color_fragment>
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), uPropDesat);
       vec3 tdPn = normalize(vTdPropWn);
       float tdRoofCov = (uTdRoofOn > 0.5) ? tdRoofCover(vTdPropWp.xz, vTdPropWp.y) : 0.0;
       float tdGrime = (1.0 - smoothstep(0.0, 0.38, vTdPropLocalY)) * (0.28 + 0.16 * uPropAge);
       diffuseColor.rgb *= (1.0 - tdGrime);
       float tdSnow = smoothstep(0.35, 0.78, tdPn.y) * (1.0 - tdRoofCov * 0.92) * (0.45 + 0.35 * uPropAge);
+      if (tdInHallAABB(vTdPropWp)) tdSnow = 0.0;
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.79, 0.84), tdSnow * 0.65);`
     );
   };
@@ -272,7 +280,7 @@ function attachPropWeather(mat) {
 const tdPropLoader = createPropLoader({
   basePath: "./models/props/",
   version: "td4j2v4",
-  onMaterial: attachPropWeather,
+  onMaterial: (mat, slug) => attachPropWeather(mat, slug),
 });
 THREE.ShaderChunk.common += `
 uniform float uTdF81On;
@@ -536,6 +544,86 @@ const HALL = {
   eastWin: { w: 2.8, sillAbs: 1.6, topAbs: 6.8, archR: 1.4 },
   mainStove: { x: 40.0, y: -840.0, r: 2.0, colR: 2.3, h: 1.1 },
   auxStove: { x: 40.0, y: -820.5, sx: 3.2, sy: 2.0, h: 1.6, colHx: 1.9, colHy: 1.4 },
+};
+
+// TD-4l-3：餘燼亭室內道具擺放計畫（map 座標 y；Three.js z = -y）。尺寸 = prop-loader 實測（含 targetHeight 的未縮放 w × d）。
+const TD_HALL_DIMS = {
+  table: [1.247, 0.541], bench: [0.655, 0.279], crate: [1.9, 0.938], mil: [1.737, 0.727],
+  barrel: [0.563, 0.563], toolbox: [0.552, 0.373], pipes: [1.148, 0.251], sack: [0.75, 0.45],
+};
+function tdHallInside(mx, my) {
+  return mx > HALL.inXMin && mx < HALL.inXMax && my > HALL.inYMin && my < HALL.inYMax;
+}
+// 室內分支（TECH TD-4l-3，不套 §7.4 戶外規則；以道具中心判定）：
+// ① 主軸淨空 ② 東西走道 ③ 門內 2.0 m 半圓 ④ 離牆 ≥ 0.6（exempt：櫃台／倉儲灣） ⑤ 離主爐圓心 ≥ 2.4；玄關內不可放
+function tdHallPlaceOk(mx, my, exempt = false) {
+  if (!tdHallInside(mx, my)) return false;
+  if (my < -858.0) return false;
+  if (Math.abs(mx - 40.0) < 1.8 && my < -842.5) return false;
+  if (my >= -843.3 && my <= -836.2 && mx < 37.5) return false;
+  if (my > -858.0 && Math.hypot(mx - 40.0, my + 858.0) < 2.0) return false;
+  if (Math.hypot(mx - HALL.inXMin, my + 840.0) < 2.0) return false;
+  if (Math.hypot(mx - 48.5, my - HALL.inYMax) < 2.0) return false;
+  if (!exempt && (mx < HALL.inXMin + 0.6 || mx > HALL.inXMax - 0.6 || my > HALL.inYMax - 0.6 || my < -858.0 + 0.6)) return false;
+  if (Math.hypot(mx - 40.0, my + 840.0) < 2.4) return false;
+  return true;
+}
+const TD_HALL_COUNTER = {
+  long: { x0: 28.3, x1: 30.5, y0: -836.5, y1: -826.8 },
+  short: { x0: 24.0, x1: 28.3, y0: -836.5, y1: -834.3 },
+  topAbs: 1.455,
+};
+const TD_HALL_PLAN = (() => {
+  const items = [];
+  const add = (kind, slug, x, my, ry, o = {}) => {
+    const sx = o.sx ?? 1, sy = o.sy ?? 1, sz = o.sz ?? 1;
+    const d = TD_HALL_DIMS[kind];
+    items.push({ kind, slug, x, my, ry, sx, sy, sz, dy: o.dy ?? 0, fw: d[0] * sx, fd: d[1] * sz, exempt: !!o.exempt });
+  };
+  const HP = Math.PI / 2;
+  // 長桌 8 + 長椅 16（長軸南北；桌 1.9 × 0.70 m、椅 1.6 × 0.36 m × 0.45 m，離桌緣 0.25 m）
+  const tables = [[46.0, -845.0], [50.5, -845.0], [46.0, -834.5], [51.0, -834.5], [29.5, -845.0], [34.0, -845.0], [34.0, -834.5], [34.5, -850.0]];
+  for (const [tx, ty] of tables) {
+    add("table", "WoodenTable_03", tx, ty, HP, { sx: 1.52, sz: 1.3 });
+    for (const side of [-1, 1]) add("bench", "painted_wooden_bench", tx + side * 0.78, ty, HP, { sx: 2.45, sy: 0.9, sz: 1.3 });
+  }
+  // 圍爐矮座 5（r = 2.9 m，面向爐心；偏離規格的 165°／205° 以避開東西走道，見 HANDOFF）
+  for (const deg of [25, 75, 115, 143, 228]) {
+    const a = (deg * Math.PI) / 180;
+    add("crate", "wooden_crate_01", 40.0 + 2.9 * Math.cos(a), -840.0 + 2.9 * Math.sin(a), Math.atan2(Math.cos(a), -Math.sin(a)), { sx: 0.55, sy: 0.55, sz: 0.55 });
+  }
+  // 西北倉儲灣：軍用箱 4 疊 × 2 層、油桶 4、麵粉袋 6
+  for (const [bx, by] of [[25.5, -819.95], [25.5, -821.15], [28.8, -819.95], [28.8, -821.15]]) {
+    add("mil", "wooden_military_crate", bx, by, 0.0, { exempt: true });
+    add("mil", "wooden_military_crate", bx + 0.05, by, 0.08, { exempt: true, dy: 0.63 });
+  }
+  for (const [bx, by] of [[25.3, -823.3], [26.15, -823.8], [25.3, -824.3], [29.4, -823.3]]) add("barrel", "Barrel_01", bx, by, 0.0, { exempt: true });
+  for (const [bx, by, dy, ry] of [[27.3, -824.1, 0, 0.05], [28.15, -824.1, 0, -0.04], [27.3, -824.75, 0, 0.0], [28.15, -824.75, 0, 0.06], [27.72, -824.1, 0.2, 0.1], [27.72, -824.75, 0.2, -0.08]]) {
+    add("sack", null, bx, by, ry, { exempt: true, dy });
+  }
+  // 東北貨運門內側油桶 2、工具箱 2（副爐旁、櫃台後方）、副爐兩側管路組 2
+  add("barrel", "Barrel_01", 52.8, -820.3, 0.0);
+  add("barrel", "Barrel_01", 54.5, -820.2, 0.0);
+  add("toolbox", "metal_toolbox", 42.6, -821.0, 0.1);
+  add("toolbox", "metal_toolbox", 25.2, -827.6, 0.3, { exempt: true });
+  add("pipes", "modular_industrial_pipes_01", 37.6, -819.6, 0.0);
+  add("pipes", "modular_industrial_pipes_01", 42.4, -819.6, 0.0);
+  return { items };
+})();
+// S-10 第 4 節固定站位（座標一個都不能改）＋ 8 名一般客人（站桌端或圍爐，poseType 1，不新增坐姿）
+const TD_HALL_NPCS = {
+  fixed: [
+    { id: "reinhart", x: 41.8, my: -841.5, yaw: 0.0 },
+    { id: "supply", x: 26.5, my: -831.0, yaw: Math.PI / 2 },
+    { id: "stoker", x: 39.5, my: -823.5, yaw: Math.PI },
+    { id: "porter", x: 45.5, my: -821.5, yaw: 0.0, poseType: 2, walker: true },
+    { id: "shu", x: 52.5, my: -832.0, yaw: -Math.PI / 2 },
+    { id: "karen", x: 33.5, my: -836.0, yaw: Math.PI / 2 },
+  ],
+  guests: [
+    ...[[0, 3.8], [50, 3.8], [95, 3.8], [120, 4.0]].map(([deg, r]) => ({ x: 40.0 + r * Math.cos((deg * Math.PI) / 180), my: -840.0 + r * Math.sin((deg * Math.PI) / 180) })),
+    { x: 46.0, my: -843.45 }, { x: 50.5, my: -846.55 }, { x: 29.5, my: -846.55 }, { x: 34.0, my: -832.95 },
+  ],
 };
 
 // 抄自 map.yaml ground_surfaces，YAML 改了要同步
@@ -1648,6 +1736,8 @@ window.__td = {
         ? Math.atan2(mz1 - (mz0 + EYE_H), Math.hypot(dx, dz))
         : pitch;
     };
+    window.__td._lookAtMap = lookAtMap; // 除錯用：任意機位
+    window.__td._cam = { camera, controls, setMode, player }; // 除錯用
     const ww = runtime.zones.walkway;
     const spW = spawnPoints.walkway;
     const spG = spawnPoints.gate;
@@ -1903,6 +1993,7 @@ window.__td = {
     return true;
   },
 };
+window.__td._propLoader = tdPropLoader;
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 25000);
 camera.position.set(1250, 980, 1550);
@@ -2911,20 +3002,25 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
 });
   if (outerBrazierCenters.length > 0) {
     const outerHaloMat = new THREE.ShaderMaterial({
-      uniforms: { uHaloK: { value: new THREE.Vector2(1.0, 0.7) }, uHaloCol: { value: new THREE.Vector3(1.0, 0.10, 0.003) } },
+      // TD-4l-3（第 86 輪 🟡#2）：核心（x）與近光暈（y）維持 d05984a 的大小與色相（R/B ≥ 2），另加一圈更大、橘色的外暈（z，色 uHaloWide）讓遠景光點看起來更大更橘；
+      // 外暈尺寸 uHaloSz = (最小 m, 倍距離)；核心 px 大小不隨外暈變大（vK 補償）
+      uniforms: { uHaloK: { value: new THREE.Vector3(1.0, 0.7, 0.6) }, uHaloCol: { value: new THREE.Vector3(1.0, 0.10, 0.003) }, uHaloWide: { value: new THREE.Vector3(1.0, 0.22, 0.01) }, uHaloSz: { value: new THREE.Vector2(6.5, 0.026) } },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */`
         #include <common>
         #include <logdepthbuf_pars_vertex>
+        uniform vec2 uHaloSz;
         varying vec2 vUv;
+        varying float vK;
         void main() {
           vUv = uv;
           vec4 centerView = viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
           float d = length(centerView.xyz);
           centerView.z += min(2.8, d * 0.25);
-          float sz = max(5.0, d * 0.018);
+          float sz = max(uHaloSz.x, d * uHaloSz.y);
+          vK = sz / max(5.0, d * 0.018);
           centerView.xy += position.xy * sz;
           gl_Position = projectionMatrix * centerView;
           #include <logdepthbuf_vertex>
@@ -2933,17 +3029,21 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       fragmentShader: /* glsl */`
         #include <common>
         #include <logdepthbuf_pars_fragment>
-        uniform vec2 uHaloK;
+        uniform vec3 uHaloK;
         uniform vec3 uHaloCol;
+        uniform vec3 uHaloWide;
         varying vec2 vUv;
+        varying float vK;
         void main() {
           #include <logdepthbuf_fragment>
           float r = length(vUv - 0.5) * 2.0;
           if (r >= 1.0) discard;
-          float core = exp(-r * r * 7.5);
-          float glow = pow(1.0 - r, 2.0) * 0.90;
-          vec3 col = uHaloCol * (core * uHaloK.x + glow * uHaloK.y);
-          gl_FragColor = vec4(col, clamp(core + glow, 0.0, 1.0));
+          float rk = min(r * vK, 1.0);
+          float core = exp(-rk * rk * 7.5);
+          float glow = pow(1.0 - rk, 2.0) * 0.90;
+          float wide = pow(1.0 - r, 1.6) * smoothstep(0.10, 0.45, r); // 中心不加，核心 R/B 不受影響
+          vec3 col = uHaloCol * (core * uHaloK.x + glow * uHaloK.y) + uHaloWide * (wide * uHaloK.z);
+          gl_FragColor = vec4(col, clamp(core + glow + wide * uHaloK.z, 0.0, 1.0));
         }
       `,
     });
@@ -4101,7 +4201,7 @@ function buildEmberHall() {
 
   const winGlassGeo = mergeGeometries(winGlassGeoms, false);
   winGlassGeoms.forEach((g) => g.dispose());
-  const winGlassMat = makeHallGlassMat({ pane: 1, hor: 1, inward: [-1, 0, 0], alpha: 0.2, frostA: 0.7, gain: 0.125, outGain: 2.4 });
+  const winGlassMat = makeHallGlassMat({ pane: 1, hor: 1, inward: [-1, 0, 0], alpha: 0.2, frostA: 0.7, gain: 0.125, outGain: 2.4, outTint: [1.0, 0.93, 0.78] });
   const winGlassMesh = new THREE.Mesh(winGlassGeo, winGlassMat);
   winGlassMesh.userData.tdSkipRoofBake = true;
   hallShellGroup.add(winGlassMesh);
@@ -4220,7 +4320,7 @@ function buildEmberHall() {
 // TD-4l-2-fix：大廳玻璃。從室內看＝透射另一側（天空）的冷光；從室外看＝透射室內的暖光（tdHallIrr）。
 function makeHallGlassMat(o) {
   const uniforms = Object.assign({}, TD_LIGHT, TD_GLASS, {
-    uGlassGain: { value: o.gain }, uGlassOutGain: { value: o.outGain }, uGlassAlpha: { value: o.alpha },
+    uGlassGain: { value: o.gain }, uGlassOutGain: { value: o.outGain }, uGlassOutTint: { value: new THREE.Vector3(...(o.outTint ?? [1, 1, 1])) }, uGlassAlpha: { value: o.alpha },
     uUseHor: { value: o.hor }, uPane: { value: o.pane }, uGlassFrostA: { value: o.frostA ?? 0.35 }, uGlassFrostW: { value: o.frostW ?? 0.35 }, uGlassCenterK: { value: o.centerK ?? 1.0 }, uInward: { value: new THREE.Vector3(...o.inward) },
   });
   const m = new THREE.ShaderMaterial({
@@ -4241,7 +4341,7 @@ function makeHallGlassMat(o) {
     fragmentShader: /* glsl */`
       #include <common>
       #include <logdepthbuf_pars_fragment>
-      uniform vec3 uGlassZen, uGlassHor, uTdFrostTint, uInward;
+      uniform vec3 uGlassZen, uGlassHor, uTdFrostTint, uInward, uGlassOutTint;
       uniform float uGlassSkyBoost;
       uniform float uGlassFrostA, uGlassFrostW, uGlassCenterK;
       uniform float uTdFrostMix, uGlassGain, uGlassOutGain, uGlassAlpha, uUseHor, uPane;
@@ -4262,7 +4362,7 @@ function makeHallGlassMat(o) {
           col = 0.55 * mix(sky * uGlassSkyBoost, uTdFrostTint, fm) * uGlassGain * (uPane > 0.5 ? (uGlassCenterK + (1.3 - uGlassCenterK) * frost) : 1.0);
           a = clamp(uGlassAlpha + frost * uGlassFrostA, 0.14, 0.92);
         } else {
-          col = tdHallIrr(vWp, uInward) * 0.8 * uGlassOutGain;
+          col = tdHallIrr(vWp, uInward) * 0.8 * uGlassOutGain * uGlassOutTint;
           a = 0.85;
         }
         gl_FragColor = vec4(col, a);
@@ -4387,20 +4487,19 @@ function buildHallLighting() {
   hallShellGroup.add(doorMesh);
   slot(10, asv.x, 1.0, asv.y - asv.sy * 0.5 - 0.6, 150.0);
 
-  // 提燈 ×10（壁鉤 4、桌上 4、櫃台兩端 2；桌與櫃台由 TD-4l-3 補上，之前先用細鐵架撐住）
+  // 提燈 ×10（壁鉤 4、桌上 4、櫃台兩端 2）。TD-4l-3：桌與櫃台都有了，拿掉之前的細鐵架；桌上提燈放在桌面（y_abs 1.17）、離桌心 0.5 m
   const lanterns = [
     { x: 24.25, y: -853.5, h: 2.8, wall: 23.8 }, { x: 24.25, y: -844.5, h: 2.8, wall: 23.8 },
     { x: 55.75, y: -853.5, h: 2.8, wall: 56.2 }, { x: 55.75, y: -826.5, h: 2.8, wall: 56.2 },
-    { x: 50.5, y: -844.0, h: 1.27, post: 1 }, { x: 51.0, y: -833.5, h: 1.27, post: 1 },
-    { x: 29.5, y: -844.0, h: 1.27, post: 1 }, { x: 34.0, y: -833.5, h: 1.27, post: 1 },
-    { x: 29.4, y: -836.2, h: 1.455, post: 1 }, { x: 29.4, y: -827.1, h: 1.455, post: 1 },
+    { x: 50.5, y: -844.5, h: 1.17 }, { x: 51.0, y: -834.0, h: 1.17 },
+    { x: 29.5, y: -844.5, h: 1.17 }, { x: 34.0, y: -834.0, h: 1.17 },
+    { x: 29.4, y: -836.2, h: 1.455 }, { x: 29.4, y: -827.1, h: 1.455 },
   ];
   const lanBody = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.30, 0.22), ironMat, lanterns.length);
   const lanGlow = new THREE.InstancedMesh(new THREE.BoxGeometry(0.15, 0.20, 0.15), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.56, 0.24).multiplyScalar(3.0) }), lanterns.length);
   lanterns.forEach((l, i) => {
     m4.makeTranslation(l.x, l.h + 0.15, -l.y); lanBody.setMatrixAt(i, m4); lanGlow.setMatrixAt(i, m4);
     if (l.wall) addChain(new THREE.Vector3(l.wall, l.h + 0.32, -l.y), new THREE.Vector3(l.x, l.h + 0.32, -l.y));
-    if (l.post) addChain(new THREE.Vector3(l.x, 0.405, -l.y), new THREE.Vector3(l.x, l.h, -l.y));
     slot(11 + i, l.x, l.h + 0.2, l.y, 8.0);
   });
   hallShellGroup.add(lanBody, lanGlow);
@@ -4423,6 +4522,219 @@ function buildHallLighting() {
   window.__td.setHallGain = (k) => { hallArr.forEach((v, i) => { v.w = hallBaseW[i] * k; }); };
   TD_LIGHT.uTdHallOn.value = 1.0;
   window.__td.hallLights = { slots: hallArr.filter((v) => v.w > 0).length, lamps: 8, braziers: 2, lanterns: lanterns.length, aux: 1 };
+  buildHallProps();
+}
+
+// TD-4l-3：粉筆黑板貼圖（CanvasTexture，無檔案）
+function tdChalkTexture(title, rows, foot, W = 512, H = 384) {
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const c = cv.getContext("2d");
+  c.fillStyle = "#1c2622"; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 46; i++) {
+    c.fillStyle = `rgba(150,160,150,${0.02 + ((i * 37) % 7) * 0.006})`;
+    c.fillRect(((i * 89) % W) - 40, ((i * 53) % H) - 10, 120 + ((i * 29) % 90), 14 + ((i * 17) % 22));
+  }
+  const FONT = '"Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",sans-serif';
+  c.textBaseline = "middle"; c.fillStyle = "#e6e2d2"; c.textAlign = "center";
+  c.font = `700 ${Math.round(H * 0.11)}px ${FONT}`;
+  c.fillText(title, W / 2, H * 0.12);
+  c.strokeStyle = "rgba(230,226,210,0.7)"; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(W * 0.08, H * 0.21); c.lineTo(W * 0.92, H * 0.21); c.stroke();
+  c.font = `600 ${Math.round(H * 0.085)}px ${FONT}`;
+  rows.forEach(([a, b], i) => {
+    const y = H * (0.31 + i * 0.125);
+    c.textAlign = "left"; c.fillText(a, W * 0.07, y);
+    if (b) { c.textAlign = "right"; c.fillText(b, W * 0.93, y); }
+  });
+  c.textAlign = "center"; c.font = `600 ${Math.round(H * 0.08)}px ${FONT}`;
+  foot.forEach((t, i) => c.fillText(t, W / 2, H * (0.80 + i * 0.1)));
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// TD-4l-3：櫃台（L 形）、櫃台陳設、倉儲灣麵粉袋、大黑板、門外小黑板（程序化；GLB 道具由 buildTownProps 併進現有清單）
+function buildHallProps() {
+  const grp = hallShellGroup;
+  const FLOOR = 0.405;
+  const colGeo = (geo, hex) => {
+    const c = new THREE.Color(hex);
+    const n = geo.attributes.position.count;
+    const a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+    geo.setAttribute("color", new THREE.BufferAttribute(a, 3));
+    return geo;
+  };
+  const bx = (x0, x1, y0, y1, z0, z1) => {
+    const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
+    g.translate((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
+    return g;
+  };
+  const cyl = (r0, r1, h, x, y, z, seg = 10) => {
+    const g = new THREE.CylinderGeometry(r0, r1, h, seg);
+    g.translate(x, y, z);
+    return g;
+  };
+  const finish = (m) => { m.userData.tdSkipRoofBake = true; grp.add(m); return m; };
+  const C = TD_HALL_COUNTER;
+  const top = C.topAbs;
+  const zN = (my) => -my;
+  const L = C.long, S = C.short;
+
+  // --- 櫃台本體（oak_wood）＋ dark_iron 角鋼包邊 ---
+  const oak = makeSurfaceMat({
+    key: "oak_wood", tileM: 0.5, metalness: 0.08, roughMin: 0.62, roughMax: 0.82,
+    useVertexColors: false, modeUp: 1, modeSide: 1, rivetsUp: 0, rivetsSide: 0, seamHalfWUp: 0, seamHalfWSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.0, streakAmt: 0.0, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0, noSnow: 1, age: 0.4, baseY: 0.4,
+  });
+  oak.color.setHex(0x7a6247);
+  tdAttachLight(oak);
+  const oakGeos = [
+    bx(L.x0 + 0.02, L.x1 - 0.02, FLOOR, top - 0.055, zN(L.y1) + 0.02, zN(L.y0) - 0.02),
+    bx(S.x0 + 0.02, S.x1 + 0.1, FLOOR, top - 0.055, zN(S.y1) + 0.02, zN(S.y0) - 0.02),
+    bx(L.x0, L.x1 + 0.06, top - 0.055, top, zN(L.y1) - 0.06, zN(L.y0) + 0.06),
+    bx(S.x0 - 0.06, S.x0 + (S.x1 - S.x0), top - 0.055, top, zN(S.y1) - 0.06, zN(S.y0) + 0.06),
+  ];
+  const oakMesh = finish(new THREE.Mesh(mergeGeometries(oakGeos, false), oak));
+  oakMesh.castShadow = true; oakMesh.receiveShadow = true;
+  oakGeos.forEach((g) => g.dispose());
+
+  const iron = makeSurfaceMat({
+    key: "dark_iron", tileM: 0.6, metalness: 0.65, roughMin: 0.45, roughMax: 0.72,
+    useVertexColors: false, modeUp: 1, modeSide: 1, rivetsUp: 0, rivetsSide: 0, seamHalfWUp: 0, seamHalfWSide: 0, secPlateSizeUp: [0, 0],
+    rustAmt: 0.30, streakAmt: 0.2, snowBase: 0.0, frostAmt: 0.0, enableFrostSector: 0, noSnow: 1, age: 0.6, baseY: 0.4,
+  });
+  iron.color.setHex(0x2b2d31);
+  tdAttachLight(iron);
+  const zA = zN(L.y1) - 0.06, zB = zN(L.y0) + 0.06;       // 長臂北端／南端（含檯面出沿）
+  const xA = S.x0 - 0.06, xB = L.x1 + 0.06;
+  const zS = zN(S.y1) - 0.06;                              // 短臂北緣
+  const t0 = top - 0.06, t1 = top + 0.012;
+  const ironGeos = [
+    bx(xB, xB + 0.025, t0, t1, zA - 0.025, zB + 0.025),           // 長臂東面（客人側）
+    bx(L.x0, xB + 0.025, t0, t1, zA - 0.025, zA),                // 長臂北端
+    bx(L.x0 - 0.025, L.x0, t0, t1, zA - 0.025, zS),             // 長臂西面（店員側）
+    bx(xA, L.x0, t0, t1, zS - 0.025, zS),                       // 短臂北緣
+    bx(xA - 0.025, xA, t0, t1, zS - 0.025, zB + 0.025),         // 短臂西端
+    bx(xA - 0.025, xB + 0.025, t0, t1, zB, zB + 0.025),         // 南面
+  ];
+  for (const zc of [828.2, 830.6, 833.0, 835.4]) ironGeos.push(bx(L.x1 - 0.005, L.x1 + 0.03, FLOOR, top - 0.06, zc - 0.03, zc + 0.03));
+  for (const [cx0, cz0] of [[L.x1, zN(L.y0) - 0.02], [L.x1, zN(L.y1) + 0.02], [S.x0 + 0.02, zN(S.y0) - 0.02]]) ironGeos.push(bx(cx0 - 0.05, cx0 + 0.05, FLOOR, top - 0.06, cz0 - 0.05, cz0 + 0.05));
+  const ironMesh = finish(new THREE.Mesh(mergeGeometries(ironGeos, false), iron));
+  ironMesh.castShadow = false; ironMesh.receiveShadow = true;
+  ironGeos.forEach((g) => g.dispose());
+
+  // --- 櫃台陳設：布垛 3、黃銅磅秤、帳冊木牌、牆邊藥瓶架（單一頂點色 mesh）＋ 24 個玻璃瓶（InstancedMesh）---
+  const dg = [];
+  const cx = 29.4;
+  [[829.4, 0x5a4e44], [833.0, 0x56504a], [834.7, 0x5e5046]].forEach(([zc, hex]) => {
+    for (let k = 0; k < 3; k++) {
+      const off = (k % 2 ? 0.03 : -0.02);
+      dg.push(colGeo(bx(cx - 0.28 + off, cx + 0.28 + off, top + k * 0.07, top + (k + 1) * 0.07 - 0.006, zc - 0.38 + off, zc + 0.38 + off), hex));
+    }
+  });
+  const BRASS = 0xb08d57, zs = 831.2;
+  dg.push(colGeo(cyl(0.13, 0.15, 0.03, cx, top + 0.015, zs, 14), BRASS));
+  dg.push(colGeo(cyl(0.02, 0.02, 0.34, cx, top + 0.2, zs, 8), BRASS));
+  dg.push(colGeo(bx(cx - 0.012, cx + 0.012, top + 0.36, top + 0.385, zs - 0.27, zs + 0.27), BRASS));
+  for (const sgn of [-1, 1]) {
+    dg.push(colGeo(cyl(0.11, 0.09, 0.015, cx, top + 0.13, zs + sgn * 0.25, 14), BRASS));
+    for (const dz of [-0.07, 0.07]) dg.push(colGeo(bx(cx - 0.003, cx + 0.003, top + 0.135, top + 0.37, zs + sgn * 0.25 + dz - 0.003, zs + sgn * 0.25 + dz + 0.003), BRASS));
+  }
+  dg.push(colGeo(bx(cx - 0.015, cx + 0.015, top + 0.10, top + 0.40, 828.1 - 0.26, 828.1 + 0.26), 0x4a3828));
+  for (const dz of [-0.2, 0.2]) dg.push(colGeo(bx(cx - 0.05, cx + 0.05, top, top + 0.10, 828.1 + dz - 0.015, 828.1 + dz + 0.015), 0x3a2c20));
+  // 牆邊藥瓶架（西牆內面 x = 23.8，z 829～832）
+  for (const y of [1.5, 1.9, 2.3]) dg.push(colGeo(bx(23.8, 24.3, y, y + 0.04, 828.93, 832.07), 0x4a3828));
+  for (const z of [828.93, 832.03]) dg.push(colGeo(bx(23.8, 24.3, FLOOR, 2.6, z, z + 0.04), 0x4a3828));
+  const dispMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.12 });
+  tdAttachLight(dispMat);
+  const dispMesh = finish(new THREE.Mesh(mergeGeometries(dg, false), dispMat));
+  dispMesh.receiveShadow = true;
+  dg.forEach((g) => g.dispose());
+
+  const botMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.14, metalness: 0.0 });
+  tdAttachLight(botMat);
+  const bottles = finish(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 8), botMat, 24));
+  const pal = [0x5f7f72, 0x8a6a34, 0x4e6b7a, 0x6e5a74];
+  const m4 = new THREE.Matrix4();
+  const bc = new THREE.Color();
+  let bi = 0;
+  for (const y of [1.5, 1.9, 2.3]) {
+    for (let i = 0; i < 8; i++) {
+      m4.makeTranslation(24.04 + (i % 2) * 0.12, y + 0.04 + 0.1, 829.15 + i * 0.37);
+      bottles.setMatrixAt(bi, m4);
+      bottles.setColorAt(bi, bc.setHex(pal[(bi * 5 + (i >> 1)) % pal.length]));
+      bi++;
+    }
+  }
+  bottles.instanceMatrix.needsUpdate = true;
+  if (bottles.instanceColor) bottles.instanceColor.needsUpdate = true;
+
+  // --- 倉儲灣麵粉麻袋 6（壓扁的膠囊體）---
+  const sacks = TD_HALL_PLAN.items.filter((it) => it.kind === "sack");
+  const sackMat = new THREE.MeshStandardMaterial({ color: 0x8a7a62, roughness: 0.95, metalness: 0.0 });
+  tdAttachLight(sackMat);
+  const sackMesh = finish(new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.16, 0.34, 4, 8), sackMat, sacks.length));
+  const qz = new THREE.Quaternion(), qy = new THREE.Quaternion();
+  const vS = new THREE.Vector3(0.62, 1.0, 1.35), vP = new THREE.Vector3();
+  sacks.forEach((it, i) => {
+    qz.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+    qy.setFromAxisAngle(new THREE.Vector3(0, 1, 0), it.ry);
+    qy.multiply(qz);
+    vP.set(it.x, FLOOR + 0.11 + it.dy, -it.my);
+    m4.compose(vP, qy, vS);
+    sackMesh.setMatrixAt(i, m4);
+    sackMesh.setColorAt(i, bc.setHex(0x8a7a62).offsetHSL(0, 0, ((i * 7) % 5 - 2) * 0.012));
+  });
+  sackMesh.instanceMatrix.needsUpdate = true;
+  if (sackMesh.instanceColor) sackMesh.instanceColor.needsUpdate = true;
+
+  // --- 大黑板（37.0, -822.0）1.4 × 1.0 m，板底 y_abs 1.5；門外小黑板（西牆外面 (22.95, -837.0)）0.8 × 0.6 m，板底 1.4 ---
+  const woodG = [];
+  const WD = 0x4a3a2a;
+  for (const px of [36.2, 37.8]) woodG.push(colGeo(bx(px - 0.045, px + 0.045, FLOOR, 2.62, 821.93, 822.03), WD));
+  woodG.push(colGeo(bx(36.25, 37.75, 1.45, 1.50, 821.96, 822.05), WD));
+  woodG.push(colGeo(bx(36.25, 37.75, 2.50, 2.55, 821.96, 822.05), WD));
+  woodG.push(colGeo(bx(36.25, 36.30, 1.50, 2.50, 821.96, 822.05), WD));
+  woodG.push(colGeo(bx(37.70, 37.75, 1.50, 2.50, 821.96, 822.05), WD));
+  woodG.push(colGeo(bx(36.40, 37.60, 1.42, 1.45, 822.0, 822.10), WD));
+  woodG.push(colGeo(bx(22.97, 23.0, 1.37, 2.03, 836.57, 837.43), WD));
+  woodG.push(colGeo(bx(22.94, 22.97, 1.37, 1.40, 836.57, 837.43), WD));
+  woodG.push(colGeo(bx(22.94, 22.97, 2.00, 2.03, 836.57, 837.43), WD));
+  woodG.push(colGeo(bx(22.94, 22.97, 1.40, 2.00, 836.57, 836.60), WD));
+  woodG.push(colGeo(bx(22.94, 22.97, 1.40, 2.00, 837.40, 837.43), WD));
+  const woodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.0 });
+  tdAttachLight(woodMat);
+  const woodMesh = finish(new THREE.Mesh(mergeGeometries(woodG, false), woodMat));
+  woodMesh.receiveShadow = true;
+  woodG.forEach((g) => g.dispose());
+
+  const PRESS = "72.4";   // floors/floor-080/environment.yaml atmospheric_pressure_kpa
+  const bigTex = tdChalkTexture("今日價目", [
+    ["熱香料湯", "1,400 Col"], ["抗低壓緩衝藥劑", "4,800 Col"], ["一般防風斗篷", "14,000 Col"], ["三爐點亮 88 折", "棄護 +15%"],
+  ], [`氣壓 ${PRESS} kPa`]);
+  const bigBoard = finish(new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.0), new THREE.MeshStandardMaterial({ map: bigTex, roughness: 0.92, metalness: 0.0 })));
+  tdAttachLight(bigBoard.material);
+  bigBoard.position.set(37.0, 2.0, 822.06);
+  const smallTex = tdChalkTexture("東側高危", [["東側三爐常亮", ""]], [`氣壓 ${PRESS} kPa`], 512, 384);
+  const smallBoard = finish(new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.6), new THREE.MeshStandardMaterial({ map: smallTex, roughness: 0.92, metalness: 0.0 })));
+  tdAttachLight(smallBoard.material);
+  smallBoard.position.set(22.93, 1.7, 837.0);
+  smallBoard.rotation.y = -Math.PI / 2;
+
+  // --- 碰撞：櫃台、長桌、軍用箱、油桶、工具箱（長椅、矮座、麻袋、管路不擋）---
+  tdHallAddBox(L.x0, L.x1, L.y0, L.y1);
+  tdHallAddBox(S.x0, S.x1, S.y0, S.y1);
+  for (const it of TD_HALL_PLAN.items) {
+    if (!["table", "barrel", "toolbox"].includes(it.kind) && !(it.kind === "mil" && it.dy === 0)) continue;
+    const hx = it.fw * 0.5, hz = it.fd * 0.5, c = Math.abs(Math.cos(it.ry)), sn = Math.abs(Math.sin(it.ry));
+    const ex = c * hx + sn * hz, ez = sn * hx + c * hz;
+    tdHallAddBox(it.x - ex, it.x + ex, it.my - ez, it.my + ez);
+  }
+  window.__td.hallPropMeshes = { oakMesh, ironMesh, dispMesh, bottles, sackMesh, woodMesh, bigBoard, smallBoard };
 }
 
 function tdHallCollide(pos) {
@@ -4506,11 +4818,69 @@ window.__td.hallClear = () => {
   const lampsOk = (window.__td._lampCoords || []).every((p) => ptDist(p.mx, p.my) >= 10.0);
   const stovesOk = (window.__td._townStoves || []).every((s) => ptDist(s.mx, s.my) >= 8.0);
   const flagsOk = (window.__td._flagCoords || []).every((f) => ptDist(f.mx, f.my) >= 10.0);
-  const walkersOk = (window.__td._npcSpecs || []).filter((n) => n.walker).every((w) => {
+  const walkersOk = (window.__td._npcSpecs || []).filter((n) => n.walker && !n.hall).every((w) => {
     const wyMin = -(w.maxZ ?? w.z), wyMax = -(w.minZ ?? w.z);
     return w.x < HALL.xMin || w.x > HALL.xMax || wyMax < HALL.yMin || wyMin > HALL.yMax;
   });
   return { dome: domeOk, blocks: blocksOk, lamps: lampsOk, stoves: stovesOk, flags: flagsOk, walkers: walkersOk };
+};
+
+// TD-4l-3 驗收：道具違規、道具互撞、NPC 與道具包圍盒交集（NPC 以半徑 0.3 m 圓、porter 取整條路徑）
+window.__td.hallPropAudit = () => {
+  const items = TD_HALL_PLAN.items;
+  const violationList = items.filter((it) => !tdHallPlaceOk(it.x, it.my, it.exempt)).map((it) => `${it.kind}@${it.x.toFixed(2)},${it.my.toFixed(2)}`);
+  const mkObb = (cx, cz, hx, hz, ry) => ({ cx, cz, hx, hz, ry });
+  const rectObb = (r) => mkObb((r.x0 + r.x1) / 2, -(r.y0 + r.y1) / 2, (r.x1 - r.x0) / 2, Math.abs(r.y1 - r.y0) / 2, 0);
+  const obbs = items.map((it) => ({ ...mkObb(it.x, -it.my, it.fw / 2, it.fd / 2, it.ry), dy: it.dy, tag: it.kind }));
+  obbs.push({ ...rectObb(TD_HALL_COUNTER.long), dy: 0, tag: "counter" }, { ...rectObb(TD_HALL_COUNTER.short), dy: 0, tag: "counter" });
+  const axes = (o) => [[Math.cos(o.ry), -Math.sin(o.ry)], [Math.sin(o.ry), Math.cos(o.ry)]];
+  const rad = (o, n) => { const [u, v] = axes(o); return o.hx * Math.abs(n[0] * u[0] + n[1] * u[1]) + o.hz * Math.abs(n[0] * v[0] + n[1] * v[1]); };
+  const hit = (a, b) => {
+    for (const n of [...axes(a), ...axes(b)]) {
+      const d = Math.abs((a.cx - b.cx) * n[0] + (a.cz - b.cz) * n[1]);
+      if (d >= rad(a, n) + rad(b, n) - 1e-6) return false;
+    }
+    return true;
+  };
+  const pairs = [];
+  const circHitStove = (o) => { const [u, v] = axes(o); const dx = 40.0 - o.cx, dz = 840.0 - o.cz; const lx = Math.max(-o.hx, Math.min(o.hx, dx * u[0] + dz * u[1])); const lz = Math.max(-o.hz, Math.min(o.hz, dx * v[0] + dz * v[1])); const qx = o.cx + lx * u[0] + lz * v[0], qz = o.cz + lx * u[1] + lz * v[1]; return Math.hypot(40.0 - qx, 840.0 - qz) < 2.0; };
+  for (let i = 0; i < obbs.length; i++) for (let j = i + 1; j < obbs.length; j++) {
+    if (Math.abs(obbs[i].dy - obbs[j].dy) > 0.05) continue;
+    if (obbs[i].tag === "counter" && obbs[j].tag === "counter") continue;
+    if (hit(obbs[i], obbs[j])) pairs.push(`${obbs[i].tag}/${obbs[j].tag}`);
+  }
+  for (const o of obbs) if (o.dy < 0.3 && circHitStove(o)) pairs.push(`${o.tag}/stove`);
+  const circHit = (px, pz, r, o) => {
+    const [u, v] = axes(o);
+    const dx = px - o.cx, dz = pz - o.cz;
+    const lx = Math.max(-o.hx, Math.min(o.hx, dx * u[0] + dz * u[1]));
+    const lz = Math.max(-o.hz, Math.min(o.hz, dx * v[0] + dz * v[1]));
+    const qx = o.cx + lx * u[0] + lz * v[0], qz = o.cz + lx * u[1] + lz * v[1];
+    return Math.hypot(px - qx, pz - qz) < r;
+  };
+  const npcs = (window.__td._npcSpecs || []).filter((n) => n.hall);
+  const npcHits = [];
+  let inWall = 0;
+  for (const n of npcs) {
+    if (!tdHallInside(n.x, -n.z)) inWall++;
+    const zs = n.walker ? [n.minZ, (n.minZ + n.maxZ) / 2, n.maxZ] : [n.z];
+    for (let z = n.walker ? n.minZ : n.z; z <= (n.walker ? n.maxZ : n.z) + 1e-6; z += 0.25) zs.push(z);
+    for (const z of zs) {
+      if (Math.hypot(n.x - 40.0, z - 840.0) < 2.0 + 0.3) npcHits.push(`${n.id}/stove`);
+    }
+    for (const z of zs) for (const o of obbs) {
+      if (o.tag === "sack" || o.dy > 0.3) continue;
+      if (circHit(n.x, z, 0.3, o)) npcHits.push(`${n.id}/${o.tag}`);
+    }
+  }
+  const fixedRef = TD_HALL_NPCS.fixed;
+  const s10Err = Math.max(...fixedRef.map((f) => { const n = npcs.find((q) => q.id === f.id); if (!n) return 9; return f.walker ? Math.max(Math.abs(n.x - f.x), Math.abs(n.minZ - 821.5), Math.abs(n.maxZ - 826.0)) : Math.hypot(n.x - f.x, n.z - (-f.my)); }));
+  return {
+    propCount: items.length, violations: violationList.length, violationList,
+    propOverlaps: pairs.length, propOverlapList: [...new Set(pairs)],
+    npcHits: [...new Set(npcHits)].length, npcHitList: [...new Set(npcHits)], npcInWall: inWall,
+    s10MaxErrM: +s10Err.toFixed(3), hallNpcs: npcs.length, totalNpcs: (window.__td._npcSpecs || []).length,
+  };
 };
 
 function computeEastLOS() {
@@ -5253,6 +5623,8 @@ function buildTownProps() {
 
   // §7.4 tdPropPlaceOk(mx, my, footR)
   const tdPropPlaceOk = (mx, my, footR = 0.45) => {
+    // TD-4l-3：室內大廳走室內分支（不套戶外規則）
+    if (tdHallInside(mx, my)) return tdHallPlaceOk(mx, my, false);
     // 1. 通行區不能放
     if (my >= -1020.0 && my <= -460.0 && Math.abs(mx) < 10.0 + footR + 0.5) return false;
     if (Math.abs(my + 740.0) < 10.0 + footR + 0.5) return false;
@@ -5282,16 +5654,11 @@ function buildTownProps() {
     return nearWall || nearStove || nearRailing;
   };
 
-  const lanternInsts = [
-    { x: 39.2, y: townY + 0.78, z: 836.0, ry: 0.5 },
-    { x: 42.8, y: townY + 0.78, z: 840.5, ry: 1.4 },
-  ];
+  // TD-4l-3：餘燼亭舊道具（2 提燈、2 吊燈、1 工具箱、2 桌、2 木箱座位）已清除，室內道具改由 TD_HALL_PLAN 擺放
+  const lanternInsts = [];
   const HANGING_LAMP_H = 0.55;
   // T-41：吊燈只能吊在真實結構下（y = 吊點 - 模型高度），移除大道中央無結構懸空燈與外緣懸空燈
-  const hangingLampInsts = [
-    { x: 37.0, y: townY + 4.2 - HANGING_LAMP_H, z: 837.0, ry: 0.0 },
-    { x: 43.0, y: townY + 4.2 - HANGING_LAMP_H, z: 843.0, ry: 0.0 },
-  ];
+  const hangingLampInsts = [];
   const pipeInsts = [
     { x: -75.0, y: townY, z: 860.0, ry: 0.0 },
     { x: 75.0, y: townY, z: 860.0, ry: Math.PI },
@@ -5301,26 +5668,17 @@ function buildTownProps() {
     { x: -115.0, y: townY, z: 740.0, ry: -Math.PI * 0.5 },
   ];
   const toolboxInsts = [
-    { x: 38.4, y: townY, z: 838.4, ry: 0.6 },
     { x: 135.0, y: townY, z: 670.0, ry: -0.4 },
     { x: 136.4, y: townY, z: 671.5, ry: 0.9 },
     { x: -58.0, y: townY, z: 790.0, ry: 0.3 },
   ];
   const tableInsts = [
-    { x: 39.2, y: townY, z: 836.0, ry: 0.0 },
-    { x: 42.8, y: townY, z: 840.5, ry: Math.PI * 0.5 },
     { x: 138.0, y: townY, z: 672.0, ry: 0.2 },
   ];
 
-  // §7.4 暖爐歇腳處（4 組：餘燼亭 (40, -840) 補 2 座位 + 3 座路邊暖爐各 3～4 件）
-  // 1. 餘燼亭 (40, -840) 補 2 個木箱座位
-  for (const ang of [2.1, -2.2]) {
-    const r = 1.95;
-    const mx = 40.0 + Math.cos(ang) * r;
-    const my = -840.0 + Math.sin(ang) * r;
-    const ry = Math.atan2(40.0 - mx, 840.0 - (-my)) + (rand() - 0.5) * 0.4;
-    woodenCrates.push({ x: mx, y: townY, z: -my, ry });
-  }
+  // §7.4 暖爐歇腳處（3 座路邊暖爐各 3～4 件；餘燼亭的 2 個木箱座位已由 TD-4l-3 取代）
+  // （保留 rand() 消耗次數，避免其他歇腳處的隨機擺位改變）
+  for (let _i = 0; _i < 2; _i++) rand();
   // 2. 3 座路邊暖爐各 1 組（背對大道 150° 扇形、距暖爐 1.6～2.4 m、相鄰 >= 1.0 m）
   for (const st of placedRoadStoves) {
     const outAng = st.mx < 0 ? Math.PI : 0.0;
@@ -5413,16 +5771,23 @@ function buildTownProps() {
   };
   const validLamps = procLampPosts.filter((p) => isPropSafe(p) && inTownRim(p.x, -p.z, 3.0));
   const validHangingLamps = hangingLampInsts.filter((h) => isPropSafe(h) && inTownRim(h.x, -h.z, 3.0));
-  const validWoodenCrates = filterPropList(woodenCrates, 0.55);
-  const validMilitaryCrates = filterPropList(militaryCrates, 0.50);
-  const validBarrels = filterPropList(barrelInsts, 0.35);
-  const validToolboxes = filterPropList(toolboxInsts, 0.30);
-  const validTables = filterPropList(tableInsts, 0.70);
+  // TD-4l-3：大廳道具併進同 slug 的清單（只附加在戶外清單後面，戶外 LOD 的 proc 索引不受影響）
+  const hallGlb = (kind) => TD_HALL_PLAN.items.filter((it) => it.kind === kind).map((it) => ({
+    x: it.x, y: townY + it.dy, z: -it.my, ry: it.ry, sx: it.sx, sy: it.sy, sz: it.sz, lodR2: 80.0 * 80.0, hall: true,
+  }));
+  const hallViolations = TD_HALL_PLAN.items.filter((it) => !tdHallPlaceOk(it.x, it.my, it.exempt)).length;
+  const validWoodenCrates = [...filterPropList(woodenCrates, 0.55), ...hallGlb("crate")];
+  const validMilitaryCrates = [...filterPropList(militaryCrates, 0.50), ...hallGlb("mil")];
+  const validBarrels = [...filterPropList(barrelInsts, 0.35), ...hallGlb("barrel")];
+  const validToolboxes = [...filterPropList(toolboxInsts, 0.30), ...hallGlb("toolbox")];
+  const validTables = [...filterPropList(tableInsts, 0.70), ...hallGlb("table")];
+  const validBenches = hallGlb("bench");
   const validLanterns = filterPropList(lanternInsts, 0.25);
+  pipeInsts.push(...hallGlb("pipes"));
   if (propViolations > 0) {
     console.warn(`[TD-4j2b] Filtered ${propViolations} prop placement(s) violating §7.4 tdPropPlaceOk.`);
   }
-  window.__td.propViolations = 0; // 過濾後場上違規數為 0
+  window.__td.propViolations = hallViolations; // 戶外違規已被過濾（0）；室內大廳道具照室內分支計數，必須為 0
   window.__td.propFilteredCount = propViolations;
 
   const propJobs = [
@@ -5436,6 +5801,7 @@ function buildTownProps() {
     ["modular_industrial_pipes_01", pipeInsts, { targetHeight: 1.6, sinkY: 0.02 }],
     ["metal_toolbox", validToolboxes, { targetHeight: 0.42, sinkY: 0.01 }],
     ["WoodenTable_03", validTables, { targetHeight: 0.78, sinkY: 0.02 }],
+    ["painted_wooden_bench", validBenches, { targetHeight: 0.5, sinkY: 0.02 }],
   ];
   const targetGroup = townPropsGroup;
   window.__td.propsReady = Promise.all(
@@ -5490,6 +5856,7 @@ function buildTownProps() {
     registerLod(results[7], pipeInsts, null, null, null, null, 60.0);
     registerLod(results[8], validToolboxes, null, null, null, null, 45.0);
     registerLod(results[9], validTables, null, null, null, null, 45.0);
+    registerLod(results[10], validBenches, null, null, null, null, 45.0);
 
     const _lodTmp = new THREE.Object3D();
     const _lodCol = new THREE.Color();
@@ -5506,10 +5873,10 @@ function buildTownProps() {
         for (let i = 0; i < e.allItems.length; i++) {
           const t = e.allItems[i];
           const dx = t.x - cx, dz = t.z - cz;
-          if (dx * dx + dz * dz <= e.r2) {
+          if (dx * dx + dz * dz <= (t.lodR2 ?? e.r2)) {
             _lodTmp.position.set(t.x, t.y, t.z);
             _lodTmp.rotation.set(t.rx || 0, t.ry || 0, t.rz || 0);
-            _lodTmp.scale.set(1, 1, 1);
+            _lodTmp.scale.set(t.sx ?? t.s ?? 1, t.sy ?? t.s ?? 1, t.sz ?? t.s ?? 1);
             _lodTmp.updateMatrix();
             for (const gm of e.glbMeshes) gm.setMatrixAt(nearN, _lodTmp.matrix);
             nearN++;
@@ -5592,6 +5959,8 @@ let motionWindsocks = [];
 let motionSmokeMesh = null;
 let motionSmokeParticles = [];
 let motionSmokeSources = [];
+let motionSteamMesh = null; // TD-4l-3 熱湯蒸氣
+let motionSteamParticles = [];
 const motionDummy = new THREE.Object3D();
 
 function buildMotionActors() {
@@ -5608,6 +5977,8 @@ function buildMotionActors() {
   motionSmokeParticles = [];
   motionSmokeSources = [];
   motionSmokeMesh = null;
+  motionSteamMesh = null;
+  motionSteamParticles = [];
 
   motionGroup = new THREE.Group();
   motionGroup.name = "TD3e_MotionActors";
@@ -5860,6 +6231,88 @@ function buildMotionActors() {
     motionSmokeMesh = sm;
     motionGroup.add(sm);
   }
+
+  // 4b. TD-4l-3 熱湯蒸氣：鍋口 (40, y_abs 1.9, z 840) 往上 12 片，升到 y_abs 8 淡出；偏白，亮度跟著大廳的解析光走（不加自發光）
+  {
+    const steamMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: Object.assign({}, TD_LIGHT),
+      vertexShader: /* glsl */`
+        #include <common>
+        #include <logdepthbuf_pars_vertex>
+        varying vec2 vUv;
+        varying float vAlpha;
+        varying float vSeed;
+        varying vec3 vWp;
+        void main() {
+          vUv = uv;
+          #ifdef USE_INSTANCING_COLOR
+            vAlpha = instanceColor.r;
+            vSeed = instanceColor.g * 37.0;
+          #else
+            vAlpha = 0.1;
+            vSeed = 0.0;
+          #endif
+          vec4 wc = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          vWp = wc.xyz;
+          vec4 centerView = viewMatrix * wc;
+          float sx = length(vec3(instanceMatrix[0].xyz));
+          float sy = length(vec3(instanceMatrix[1].xyz));
+          centerView.xy += position.xy * vec2(sx, sy);
+          gl_Position = projectionMatrix * centerView;
+          #include <logdepthbuf_vertex>
+        }
+      `,
+      fragmentShader: /* glsl */`
+        #include <common>
+        #include <logdepthbuf_pars_fragment>
+        varying vec2 vUv;
+        varying float vAlpha;
+        varying float vSeed;
+        varying vec3 vWp;
+        float tdHash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+        float tdNoise2(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(tdHash2(i), tdHash2(i + vec2(1.0, 0.0)), u.x), mix(tdHash2(i + vec2(0.0, 1.0)), tdHash2(i + vec2(1.0, 1.0)), u.x), u.y);
+        }
+        void main() {
+          #include <logdepthbuf_fragment>
+          float r = length(vUv - 0.5) * 2.0;
+          if (r >= 1.0) discard;
+          float n = tdNoise2(vUv * 3.5 + vec2(vSeed, vSeed * 0.7));
+          float a = (1.0 - smoothstep(0.2, 1.0, r)) * (0.55 + 0.45 * n) * vAlpha;
+          vec3 irr = tdHallIrr(vWp, vec3(0.0, 1.0, 0.0)) + vec3(0.012);
+          // 主爐／暖爐餘燼光（與 lights_fragment_end 同一組 uTdEmbers）
+          float emb = 0.0;
+          for (int i = 0; i < 16; i++) {
+            vec4 e = uTdEmbers[i];
+            float ew = abs(e.w);
+            if (e.w <= 0.0) continue;
+            vec3 L = e.xyz - vWp;
+            float d2 = dot(L, L);
+            if (d2 > 196.0) continue;
+            float win = pow(clamp(1.0 - pow(sqrt(d2) / 14.0, 4.0), 0.0, 1.0), 2.0);
+            emb += ew * win / (1.0 + d2) * 0.7;
+          }
+          irr += emb * uTdEmberCol * uTdEmberFlicker;
+          gl_FragColor = vec4(vec3(0.86, 0.88, 0.92) * irr, a);
+        }
+      `,
+    });
+    const STEAM_N = 12;
+    const st = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), steamMat, STEAM_N);
+    st.castShadow = false;
+    st.receiveShadow = false;
+    st.frustumCulled = false;
+    st.userData.tdSkipRoofBake = true;
+    for (let i = 0; i < STEAM_N; i++) {
+      motionSteamParticles.push({ age: (i / STEAM_N) * 6.1, seed: ((i * 17 + 5) % 23) / 23, jx: (((i * 7) % 11) / 11 - 0.5) * 0.5, jz: (((i * 13) % 9) / 9 - 0.5) * 0.5 });
+    }
+    motionSteamMesh = st;
+    motionGroup.add(st);
+    window.__td._steam = { mesh: st, mat: steamMat, particles: motionSteamParticles };
+  }
 }
 
 const motionColorTmp = new THREE.Color();
@@ -5945,6 +6398,26 @@ function updateMotion(dt) {
     }
     motionSmokeMesh.instanceMatrix.needsUpdate = true;
     if (motionSmokeMesh.instanceColor) motionSmokeMesh.instanceColor.needsUpdate = true;
+  }
+
+  // 4b. TD-4l-3 熱湯蒸氣（12 片；y_abs 1.9 → 8，生命 6.1 s）
+  if (motionSteamMesh && motionSteamParticles.length > 0) {
+    const sm = (t0, t1, x) => { const u = Math.min(1, Math.max(0, (x - t0) / (t1 - t0))); return u * u * (3 - 2 * u); };
+    for (let i = 0; i < motionSteamParticles.length; i++) {
+      const p = motionSteamParticles[i];
+      p.age = (p.age + dt) % 6.1;
+      const y = 1.9 + p.age * 1.0;
+      const sz = 0.55 + 0.30 * p.age;
+      motionDummy.position.set(40.0 + p.jx + 0.25 * Math.sin(p.age * 0.9 + p.seed * 6.0), y, 840.0 + p.jz + 0.2 * Math.cos(p.age * 0.7 + p.seed * 6.0));
+      motionDummy.rotation.set(0, 0, 0);
+      motionDummy.scale.set(sz, sz, 1);
+      motionDummy.updateMatrix();
+      motionSteamMesh.setMatrixAt(i, motionDummy.matrix);
+      motionColorTmp.setRGB(0.20 * sm(0.0, 0.8, p.age) * (1.0 - sm(4.4, 6.1, p.age)), p.seed, 0.0);
+      motionSteamMesh.setColorAt(i, motionColorTmp);
+    }
+    motionSteamMesh.instanceMatrix.needsUpdate = true;
+    if (motionSteamMesh.instanceColor) motionSteamMesh.instanceColor.needsUpdate = true;
   }
 
   // 5. 帆布棚擺動
@@ -6335,7 +6808,7 @@ function buildNPCs() {
     return (seed - 1) / 2147483646;
   };
 
-  // 19 人配置：8 大道行人 + 5 餘燼亭烤火 + 4 碼頭（2 搬貨 + 2 站立） + 1 鍛造坊 + 1 星穹懸橋盡頭
+  // 28 人配置：8 大道行人 + 4 碼頭（2 搬貨 + 2 站立） + 1 鍛造坊 + 1 星穹懸橋盡頭 + 14 餘燼亭室內大廳（TD-4l-3：S-10 六名＋一般客人八名）
   const addNpc = (cfg) => {
     const h = 1.62 + rand() * 0.20;
     const gy = sampleNpcGroundY(cfg.x, cfg.z, cfg.fallbackY ?? 0.4);
@@ -6354,6 +6827,8 @@ function buildNPCs() {
       turnRem: 0.0,
       cloakHex: [0x2a2f36, 0x3b3029, 0x45392c, 0x30363a][npcSpecs.length % 4],
       scarfHex: (npcSpecs.length % 2 === 0) ? 0x8a3a22 : 0xa0702a,
+      hall: Boolean(cfg.hall),
+      id: cfg.id ?? null,
     });
   };
 
@@ -6376,17 +6851,8 @@ function buildNPCs() {
   npcSpecs[1].z = 945; npcSpecs[1].minZ = 910; npcSpecs[1].maxZ = 990;
   npcSpecs[1].y = sampleNpcGroundY(npcSpecs[1].x, npcSpecs[1].z, npcSpecs[1].y);
 
-  // 2. 餘燼亭頂棚下 5 人（面向暖爐 (40, -840) 烤火，半徑 2.8..3.4 m）
-  for (let i = 0; i < 5; i++) {
-    const a = -0.8 + i * 0.55;
-    const r = 2.9 + (i % 2) * 0.45;
-    const px = 40.0 + Math.cos(a) * r;
-    const pz = 840.0 + Math.sin(a) * r;
-    addNpc({
-      x: px, z: pz, yaw: Math.atan2(40.0 - px, 840.0 - pz),
-      poseType: 1, walker: false,
-    });
-  }
+  // 2. （原餘燼亭頂棚下 5 人已移除；室內大廳 14 人排在最後。保留 10 次 rand() 讓其他 NPC 的身高／相位不變）
+  for (let _i = 0; _i < 10; _i++) rand();
 
   // 3. 商隊貨運碼頭 4 人（讀 town_layout.blocks caravan-dock，2 人來回 6 m 搬貨，2 人站立）
   const dockBlocks = runtime.zones?.helios?.townLayout?.blocks || [];
@@ -6411,6 +6877,24 @@ function buildNPCs() {
 
   // 5. 星穹懸橋盡頭、名板旁（地圖 (1.2, -1214) -> (1.2, z=1214)）1 人，背對主城面向雲海
   addNpc({ x: 1.2, z: 1214.0, yaw: 0.0, walker: false });
+
+  // 6. 餘燼亭室內大廳 14 人（TD-4l-3）：S-10 第 4 節 6 名固定站位（座標不可改）＋ 8 名一般客人（poseType 1：兩手靠近爐火）
+  for (const n of TD_HALL_NPCS.fixed) {
+    addNpc({
+      x: n.x, z: -n.my, yaw: n.yaw, hall: true, id: n.id,
+      poseType: n.poseType ?? 0, walker: Boolean(n.walker),
+      ...(n.walker ? { minZ: 821.5, maxZ: 826.0, dir: 1 } : {}),
+    });
+  }
+  TD_HALL_NPCS.guests.forEach((g, gi) => {
+    addNpc({
+      x: g.x, z: -g.my, yaw: Math.atan2(40.0 - g.x, 840.0 - (-g.my)) + (gi >= 4 ? 0.0 : 0.0), hall: true, id: `guest${gi + 1}`,
+      poseType: 1, walker: false,
+    });
+  });
+  // 桌端客人面向桌子（不是面向爐）
+  const guestFace = { guest5: 0.0, guest6: Math.PI, guest7: Math.PI, guest8: 0.0 };
+  for (const sp of npcSpecs) if (sp.id && guestFace[sp.id] !== undefined) { sp.yaw = guestFace[sp.id]; sp.baseYaw = sp.yaw; }
 
   const N = npcSpecs.length;
   const bodyData = new Float32Array(N * 4);
