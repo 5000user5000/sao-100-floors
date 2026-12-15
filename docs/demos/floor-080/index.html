@@ -671,6 +671,10 @@ let duskT = 0.0;
 let isDayMode = true;
 const moodUniforms = createAincradMoodUniforms();
 const tdSharedTime = { value: 0.0 };
+// F-10a：?tdFreeze=1 回歸基準模式。uTime 固定 100.0、模擬 dt = 0（NPC、遊隼、冰晶、風線、閃爍都停在 uTime = 100 的狀態）、
+// 每幀 dt 固定 1/60、天空鎖定時刻、雲海品質自動降級關閉；配合 __td.f10Reset() 讓同一機位每次拍到完全一樣的畫面。
+const TD_FREEZE = new URLSearchParams(location.search).get("tdFreeze") === "1";
+const TD_FREEZE_T = 100.0;
 const tdSharedIsDay = { value: 1.0 };
 
 // 像素尺寸換算：像素寬(m) = 2 * d * tan(39.66°) / 1600 ≈ 0.00104 * d；圖案週期 < 2 px 淡出
@@ -3375,7 +3379,7 @@ function tryApplyTdUrlParams() {
   const tdDebug = qs.get("tdDebug");
   const tdPost = qs.get("tdPost");
   const tdTimeQ = qs.get("tdTime");
-  if (!tdQ && !tdShot && !tdDebug && !tdPost && !tdTimeQ && !qs.has("tdPerf")) { _tdUrlApplied = true; return; }
+  if (!tdQ && !tdShot && !tdDebug && !tdPost && !tdTimeQ && !qs.has("tdPerf") && !TD_FREEZE) { _tdUrlApplied = true; return; }
   _tdUrlApplied = true;
   if (!tdShot) f80SkyLock(F80_SKY_T[tdTimeQ] ? tdTimeQ : "D28"); // ?tdPerf= ／ ?tdQ= 沒給 tdTime 時一律 D28，效能數字才能比較
   if (tdPost && window.__td?.post) {
@@ -8932,8 +8936,27 @@ function pollGpuTimerQueries() {
   }
 }
 
+// F-10a：清掉時間累積用的歷史（雲海、體積光的上一幀貼圖、frame 計數、上一幀的 viewProj），讓同一機位從同樣的起點開始累積。
+// 用法：__td.shot(name); __td.f10Reset(); 然後等 N 幀（f10Hook 在第 N 幀擷取）。
+window.__td.f10Reset = () => {
+  const _oc = new THREE.Color(), _oa = renderer.getClearAlpha();
+  renderer.getClearColor(_oc);
+  for (const rt of [cloudRT, cloudPrevRT, shaftRT, shaftPrevRT]) {
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, true);
+  }
+  renderer.setClearColor(_oc, _oa);
+  renderer.setRenderTarget(null);
+  cloudFrame = 0;
+  _prevViewProj.identity();
+  _hasPrevViewProj = false;
+  window._prevCamPos = undefined; // 雲海的 camMoved 判斷用的上一幀相機
+  tdEmberFrame = 0; // 炭火光池每 30 幀更新一次，要跟擷取幀數對齊
+  cloudUniforms.uTime.value = TD_FREEZE_T;
+  return { frameNo: _tdPerfFrameIdx, freeze: TD_FREEZE };
+};
+window.__td.tdFreeze = TD_FREEZE;
 renderer.setAnimationLoop((now) => {
-  const rawDt = Math.min((now - lastT) / 1000, 1.0);
+  const rawDt = TD_FREEZE ? 1 / 60 : Math.min((now - lastT) / 1000, 1.0);
   lastT = now;
   fpsFrames += 1;
   fpsAccum += rawDt;
@@ -8951,7 +8974,7 @@ renderer.setAnimationLoop((now) => {
       const gMs = window.__td.perf.gpuMs;
       hudPerf.textContent = `GPU ${gMs !== null ? gMs.toFixed(1) : "--"} ms · ${_tdGpuRendererName}`;
     }
-    const gateEnabled = !_tdGateDisabledByUrl && !_tdManualQualityChosen && document.visibilityState === "visible" && cloudQuality !== "off" && now > 10000;
+    const gateEnabled = !TD_FREEZE && !_tdGateDisabledByUrl && !_tdManualQualityChosen && document.visibilityState === "visible" && cloudQuality !== "off" && now > 10000;
     const gpuMsNow = window.__td.perf.gpuMs;
     const overBudget = (_tdGpuExt && gpuMsNow !== null)
       ? (gpuMsNow > 22.0)
@@ -8992,7 +9015,8 @@ renderer.setAnimationLoop((now) => {
     fpsAccum = 0;
   }
   const steps = Math.max(1, Math.ceil(rawDt / 0.05));
-  const subDt = rawDt / steps;
+  const subDt = TD_FREEZE ? 0 : rawDt / steps;
+  if (TD_FREEZE) cloudUniforms.uTime.value = TD_FREEZE_T;
   for (let i = 0; i < steps; i++) stepSimulation(subDt);
 
   const cw = windClock < 20.0;
@@ -9000,7 +9024,7 @@ renderer.setAnimationLoop((now) => {
   hudWindCycle.textContent = (cw ? "順時針" : "逆時針") + ` · ${rem.toFixed(1)} s` + (rem <= 3.0 ? " ⚠ 洩氣哨音！" : "");
   hudWindCycle.style.color = rem <= 3.0 ? "#ffb347" : "#a8d8ff";
 
-  if (mode === "walk" && _heroBreathing && !_heroInputDone) {
+  if (mode === "walk" && _heroBreathing && !_heroInputDone && !TD_FREEZE) { // F-10a：freeze 時不做呼吸機位（用 performance.now）
     const bt = performance.now() * 0.001;
     player.yaw = -0.304 + 0.010 * Math.sin(bt * 0.21);
     player.pitch = 0.0645 + 0.004 * Math.sin(bt * 0.17);
@@ -9137,6 +9161,7 @@ renderer.setAnimationLoop((now) => {
 
   pollGpuTimerQueries();
   _tdPerfFrameIdx++;
+  window.__td.frameNo = _tdPerfFrameIdx;
   let _activeGpuQuery = null;
   if (_tdGpuExt && _tdGl && (_tdPerfFrameIdx % 4 === 0) && _tdGpuPendingQueries.length < 3) {
     _activeGpuQuery = _tdGl.createQuery();
@@ -9257,6 +9282,7 @@ renderer.setAnimationLoop((now) => {
   }
   lastSceneRenderInfo.roofBakeMs = window.__td.roofBakeMs || 0;
   window.__td.renderInfo = lastSceneRenderInfo;
+  if (window.__td.f10Hook) window.__td.f10Hook(_tdPerfFrameIdx); // F-10a：畫完這一幀之後呼叫（drawing buffer 還有效），回歸截圖在這裡擷取
 });
 
 // TD-3h：遮罩期間暖機（compileAsync + H1 預熱 8 幀），完成後進入 H1
