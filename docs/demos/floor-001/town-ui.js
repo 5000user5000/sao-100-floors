@@ -1,10 +1,10 @@
 import { createPractice } from './practice.js?v=3';
 import { mountBar, lessons, slotSummary } from './palette.js?v=2';
-import { Floor001TownWorld } from './town-world.js?v=30';
+import { Floor001TownWorld } from './town-world.js?v=31';
 import { createMenu, quality, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js?v=1';
 import { registry } from './town-assets.js?v=16';
 import { runCanonLinkStart } from './link-start-sequence.js?v=15';
-import { bindField, chime } from './controls.js?v=2';
+import { bindField, chime } from './controls.js?v=3';
 
 const $ = id => document.getElementById(id);
 const sheet = $('window'), ask = $('confirm'), canvas = $('world-canvas');
@@ -66,6 +66,7 @@ const motion = () => !(reduced.matches || prefs.quiet);
 function play(action) {
   if (!world || prefs.muted) return;
   if (!world.audio.ctx) {
+    if (action === 'hover') return;
     try { world.audio.init(); } catch { return; }
   }
   chime(world.audio,action);
@@ -262,7 +263,7 @@ function show(id, update = false) {
   if (first) lock();
   const focus=sheet.querySelector(rail?'nav [aria-pressed=true]':'[data-action=close]');
   if (focus!==document.activeElement) focus.focus({preventScroll:true});
-  if (!update) play(first ? 'open' : 'select');
+  if (!update) play(first ? ((id === 'npc' || id === 'monument') ? 'npc' : 'open') : 'select');
 }
 function closeWindow() {
   if (!sheet.open) return;
@@ -303,9 +304,10 @@ for (const d of [sheet,ask]) {
 function gate() {
   question('前往守層大廳？','挑戰使用 Lv.4、1,000 HP 的預設數值，保留目前裝備。', () => {
     try { sessionStorage.setItem('f001.return',exploring() ? 'gate' : 'title'); } catch {}
-    world?.audio?.fadeOutBgm?.(240);
+    world?.audio?.fadeOutBgm?.(280);
+    setTimeout(() => play('gate'), 35);
     document.body.classList.add('depart');
-    setTimeout(() => location.assign('./boss.html'), motion() ? 195 : 0);
+    setTimeout(() => location.assign('./boss.html'), motion() ? 420 : 140);
   });
 }
 function use(action) {
@@ -343,6 +345,7 @@ function use(action) {
     if (k==='show') menu.mode(prefs.show?'觀測模式':'探索模式');
   } else if (type === 'sky' && prefs.show) {
     world.setTimeOfDay(k);
+    if (k !== 'warning') play('select');
     if (exploring()) closeWindow();
     else show(page,true);
   } else if (type === 'spot') {
@@ -370,6 +373,17 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-action]');
   if (el) use(el.dataset.action);
 });
+let lastHoverTarget = null;
+document.addEventListener('pointerover', e => {
+  if (e.pointerType === 'touch') return;
+  const el = e.target.closest?.('button:not(:disabled), [role="button"], .row, .sao-radar');
+  if (!el || el === lastHoverTarget) return;
+  lastHoverTarget = el;
+  play('hover');
+}, { passive: true });
+document.addEventListener('pointerout', e => {
+  if (lastHoverTarget && !lastHoverTarget.contains(e.relatedTarget)) lastHoverTarget = null;
+}, { passive: true });
 sheet.addEventListener('input', e => {
   if (e.target.id==='query') return filterList();
   const key = e.target.dataset.level;

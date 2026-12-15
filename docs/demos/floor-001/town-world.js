@@ -17,7 +17,7 @@ import { readSlot } from './palette.js?v=2';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { TownAudioEngine } from './town-audio.js?v=4';
+import { TownAudioEngine } from './town-audio.js?v=5';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 import { loadTownPlayer } from './town-player.js?v=1';
 import { buildMarketStreet } from './market-street.js';
@@ -1978,7 +1978,7 @@ export class Floor001TownWorld {
     const nextZone = t.z < -33.0 ? 'palace' : (t.z > 27.5 ? 'plains' : 'town');
     this.zone = nextZone;
     this.audio.setZone(nextZone === 'plains' ? 'plains' : 'town');
-    this.audio.playNpcPing();
+    this.audio.playTeleportSeal();
     this.hud.arrive(spot);
   }
 
@@ -1995,7 +1995,7 @@ export class Floor001TownWorld {
     this.playerRig.root.traverse(skipCast);
     this.scene.add(this.playerRig.root);
     this._tryLoadPlayerGlb();
-    this.audio.playNpcPing();
+    this.audio.playEquipWeapon();
   }
 
   setTimeOfDay(key) {
@@ -2064,17 +2064,28 @@ export class Floor001TownWorld {
     if (this.lightTrace.active && this.lightTrace.age<.55) return;
     this.arrivalCamTimer=0;
     this.lightTrace.start(id,this.player,document.body.classList.contains('still'));
+    this.audio.playSkillSlash?.(id);
     if (this.zone === 'plains') {
       this.audio.enterCombat?.(18000);
-      this.audio.playFieldSlash?.();
     }
     this.hud.preview(id);
+  }
+
+  _surfaceAt(x, z) {
+    const onRoad = z >= 25.5 && z <= 108.5 && Math.abs(x - getRoadCenterX(z)) <= 2.7;
+    const onFootway = Math.abs(x) >= 15.85 && Math.abs(x) < 29.35 && z > -21.5 && z < 23.5;
+    if (Math.hypot(x, z - 12.2) < 5.6) return 'water';
+    if (Math.hypot(x, z) < 6.0 || z <= -33.2) return 'marble';
+    if ((z < -23.0 && z > -33.2) || onFootway) return 'bridge';
+    if (z >= 26.5 && !onRoad) return 'grass';
+    return 'cobble';
   }
 
   jump() {
     if (this.mode === 'explore' && !this.blocked && this.player.grounded) {
       this.player.vy = 6.8;
       this.player.grounded = false;
+      this.audio.playJump?.();
     }
   }
 
@@ -2198,7 +2209,14 @@ export class Floor001TownWorld {
     if (!p.grounded) {
       p.vy -= 18.5 * dt;
       p.y += p.vy * dt;
-      if (p.y <= groundY) { p.y = groundY; p.vy = 0; p.grounded = true; }
+      if (p.y <= groundY) {
+        const impactVy = Math.abs(p.vy);
+        p.y = groundY; p.vy = 0; p.grounded = true;
+        this._lastStepHalf = Math.floor(p.walkPhase / Math.PI);
+        if (impactVy > 1.8) {
+          this.audio.playLand?.(this._surfaceAt(p.x, p.z), impactVy);
+        }
+      }
     } else {
       p.y = groundY;
     }
@@ -2212,6 +2230,17 @@ export class Floor001TownWorld {
       : THREE.MathUtils.lerp(2.05, 3.10, pace);
     if (actualMoved > 0.0005) {
       p.walkPhase += (actualMoved / cycleMeters) * Math.PI * 2;
+    }
+    if (p.grounded && horizSpeed > 0.55 && actualMoved > 0.004) {
+      const stepHalf = Math.floor(p.walkPhase / Math.PI);
+      if (stepHalf !== this._lastStepHalf) {
+        this._lastStepHalf = stepHalf;
+        const surface = this._surfaceAt(p.x, p.z);
+        this.audio.playFootstep?.(surface, {
+          sprint,
+          pan: stepHalf % 2 === 0 ? -0.09 : 0.09,
+        });
+      }
     }
 
     if (this.footShadow) {

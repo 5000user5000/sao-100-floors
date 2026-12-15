@@ -9,6 +9,23 @@
  */
 
 import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
+import { Floor001SfxBank } from './sfx-bank.js?v=1';
+
+const STEP_GROUPS = {
+  cobble: ['step_cobble_01', 'step_cobble_02', 'step_cobble_03'],
+  marble: ['step_marble_01', 'step_marble_02', 'step_marble_03'],
+  bridge: ['step_bridge_01', 'step_bridge_02', 'step_bridge_03'],
+  grass: ['step_grass_01', 'step_grass_02', 'step_grass_03'],
+  water: ['step_water_01', 'step_water_02'],
+};
+
+const STEP_GAINS = {
+  cobble: 0.42,
+  marble: 0.38,
+  bridge: 0.42,
+  grass: 0.34,
+  water: 0.46,
+};
 
 export class TownAudioEngine {
   constructor() {
@@ -24,6 +41,7 @@ export class TownAudioEngine {
     this.step = 0;
     this.windGain = null;
     this.waterGain = null;
+    this.sfx = new Floor001SfxBank();
     this.bgm = new BgmCrossfader({
       tracks: {
         town: './audio/floor-001-town-beginnings.ogg',
@@ -56,8 +74,13 @@ export class TownAudioEngine {
         this._setupAmbientLoops();
       }
     }
-    if (this.ctx?.state === 'suspended') {
-      this.ctx.resume();
+    if (this.ctx) {
+      this.sfx.attach(this.ctx, this.effects);
+      this.sfx.preloadGroup('ui');
+      this.sfx.preloadGroup('world');
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
     }
     this.bgm.unlock();
   }
@@ -169,6 +192,60 @@ export class TownAudioEngine {
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     src.connect(bp).connect(g).connect(this.effects);
     src.start(t);
+  }
+
+  playFootstep(surface = 'cobble', { sprint = false, pan = 0 } = {}) {
+    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+    const keys = STEP_GROUPS[surface] || STEP_GROUPS.cobble;
+    const baseGain = STEP_GAINS[surface] ?? 0.40;
+    this.sfx.play(keys, {
+      gain: baseGain * (sprint ? 1.24 : 1.0),
+      rate: sprint ? 1.08 : 0.98,
+      rateJitter: 0.045,
+      pan,
+      minIntervalMs: sprint ? 160 : 210,
+      groupTag: `step_${surface}`,
+    });
+  }
+
+  playJump() {
+    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+    this.sfx.play('jump_whoosh', { gain: 0.44, rateJitter: 0.04, minIntervalMs: 180 });
+  }
+
+  playLand(surface = 'cobble', impactSpeed = 5.0) {
+    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+    const gain = Math.max(0.34, Math.min(0.72, 0.25 + impactSpeed * 0.065));
+    const key = surface === 'grass' ? 'land_grass' : 'land_stone';
+    this.sfx.play(key, { gain, rateJitter: 0.035, minIntervalMs: 120 });
+    if (surface === 'water') {
+      this.sfx.play(STEP_GROUPS.water, { gain: gain * 0.72, rateJitter: 0.05, groupTag: 'step_water_land' });
+    }
+  }
+
+  playEquipWeapon() {
+    this.init();
+    if (!this.ctx || this.muted) return;
+    if (!this.sfx.play('equip_weapon', { gain: 0.60, rateJitter: 0.025 })) {
+      this.playNpcPing();
+    }
+  }
+
+  playTeleportSeal() {
+    this.init();
+    if (!this.ctx || this.muted) return;
+    if (!this.sfx.play('teleport_seal', { gain: 0.56, rateJitter: 0.02 })) {
+      this.playNpcPing();
+    }
+  }
+
+  playSkillSlash(slotIndex = 0) {
+    this.init();
+    if (!this.ctx || this.muted) return;
+    const key = `skill_slash_${(Math.abs(slotIndex | 0) % 3) + 1}`;
+    if (!this.sfx.play(key, { gain: 0.56, rateJitter: 0.03 })) {
+      this.playFieldSlash();
+    }
   }
 
   setFountainProximity(p) {
