@@ -1,0 +1,498 @@
+/* 離線入口。原圖、讀本、試走和建鎮使用同一套標頭。 */
+body>header{flex-wrap:wrap}
+#routes{gap:3px;border-radius:27px;padding:3px;background:#e4eeef;border:1px solid #cbdfe1;flex-wrap:nowrap}
+#routes button{font-weight:650;background:transparent;border:0;padding:7px 15px;min-height:44px;color:#365765;white-space:nowrap}
+#routes button[aria-pressed=true]{background:#245f76;color:#fff;box-shadow:0 2px 4px #17394c21}
+#routes button:hover:not([aria-pressed=true]){background:white}
+#routes #walk{background:#fff7df;color:#734710;border:1px solid #d6bb80}
+#routes #walk:hover{background:#ffe7ab}
+#legend{display:block;font-size:13px;color:#456573;line-height:1.4;margin:8px auto 0;text-align:center}
+#legend+main{margin-top:12px}
+body>header nav:last-child{margin-left:auto}
+.hub [data-street-enter]{background:#f9edd0;color:#764821;border-color:#d8b481}
+@media(min-width:1120px){body>header{display:grid;grid-template-columns:1fr auto 1fr}body>header nav:last-child{justify-content:flex-end}}
+@media(max-width:1119px){body>header nav:last-child{width:100%;justify-content:center}#routes{margin-left:auto}}
+@media(max-width:620px){body>header{justify-content:center;gap:6px}#routes{width:100%}#routes button{flex:1;padding:6px 2px;font-size:14px}
+ #legend{font-size:12px}#legend+main{margin-top:8px}
+ .spread .sceneBar{padding:9px 12px;gap:6px}
+ .spread .sceneBar .place{font-size:15px;letter-spacing:.06em}
+ .spread .trail-enter{min-height:44px;padding-inline:11px}
+}
+@media(max-height:500px) and (min-width:660px) and (max-width:1119px){
+ body>header{gap:5px 8px}
+ body>header .brand .seal{width:36px;height:36px;line-height:32px;font-size:21px}
+ body>header .brand{gap:7px}body>header .brand b{font-size:16px}body>header .brand small{font-size:10px}
+ #routes{gap:1px}#routes button{font-size:13px;padding:4px 8px}
+ body>header nav:last-child{width:auto;gap:2px}body>header nav:last-child button{font-size:12px;min-height:40px;padding:4px 7px}
+ #legend{margin-top:3px;font-size:12px}#legend+main{margin-top:5px}
+}
+/* 五句、插圖和選擇留在同一頁。只有初遇收緊留白，文字放大仍由整頁捲讀。 */
+@media(max-width:480px){
+ body:has(.spread.meeting){padding-top:6px}
+ body:has(.spread.meeting)>header{gap:4px 6px}
+ body:has(.spread.meeting)>header .brand{gap:6px;line-height:1.4}
+ body:has(.spread.meeting)>header .brand .seal{width:31px;height:31px;line-height:27px;font-size:18px;border-width:2px}
+ body:has(.spread.meeting)>header .brand>div{display:flex;align-items:center;gap:9px}
+ body:has(.spread.meeting)>header .brand small{font-size:11px;letter-spacing:.04em}
+ body:has(.spread.meeting)>header .brand b{font-size:17px;letter-spacing:.12em}
+ body:has(.spread.meeting) #legend{margin-top:3px}
+ #legend+main:has(.meeting){margin-top:5px}
+ .spread.meeting .sceneBar{padding:4px 11px}
+ .spread.meeting .copy{padding:7px 12px 12px}
+ .spread.meeting h1{margin:0 0 3px;font-size:21px;line-height:1.32}
+ .spread.meeting .copy>p{margin:3px 0 6px;line-height:1.48}
+ .spread.meeting .copy blockquote{line-height:1.39;font-size:16px;margin:6px 0 8px}
+ .spread.meeting .utterance{margin:1px 0}
+ .spread.meeting .gesture{font-size:14px;line-height:1.48;margin:4px 0}
+ .spread.meeting .copy .kicker{font-size:12px}
+ .spread.meeting .steps{margin-top:7px}
+}
+
+@media(min-width:761px) and (max-height:500px){
+ .spread.meeting{grid-template-columns:45% 55%;align-items:start}
+ .spread.meeting .copy{padding:7px 12px 12px}
+ .spread.meeting .copy>p,.spread.meeting .copy blockquote{line-height:1.36;margin:4px 0}
+ .spread.meeting .sceneBar{padding:4px 12px}
+ .spread.meeting .sceneBar .trail-enter{min-height:42px;padding-block:5px}
+ .spread.meeting h1{line-height:1.25;margin:2px 0}
+ .spread.meeting .copy .choices{margin-top:5px}
+}
+/* 讀本的兩份進度和試走位於遊戲導覽之前。對話窗和內層導覽沿用共用程式。 */
+@media(max-width:1119px){
+ body>header{display:flex;flex-wrap:wrap}
+ body>header nav:last-child{gap:5px}
+}
+@media(min-width:761px) and (max-width:1119px) and (max-height:520px){
+ body>header{gap:4px 8px;justify-content:space-between}
+ body>header nav:last-child{flex:1 0 auto;justify-content:flex-end;gap:3px}
+ body>header nav:last-child button{min-height:40px;font-size:12px;padding:4px 6px}
+ #routes{margin:0 auto}
+ #routes button,#routes #walk{min-height:40px;padding:4px 7px;font-size:13px}
+}
+@media(max-width:620px){
+ body>header nav:last-child{justify-content:space-between;gap:1px}
+ body>header nav:last-child button{font-size:13px;padding:4px 6px;min-width:44px;min-height:44px}
+}
+@media(max-width:350px){
+ body>header nav:last-child button{font-size:12px;padding:3px}
+}
+
+/* 讀檔跟著存檔移動，兩側保留各自的最小寬度。 */
+@media(min-width:1120px){
+ body>header{grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);gap:clamp(10px,1.1vw,16px);align-items:center}
+ body>header nav:last-child{display:flex;flex-wrap:nowrap;gap:6px;justify-content:end}
+ body>header nav:last-child button{white-space:nowrap;min-height:44px;padding-inline:clamp(8px,.98vw,13px)}
+}
+@media(min-width:761px) and (max-width:1119px) and (max-height:520px){
+ body>header .brand small{letter-spacing:.04em}
+ body>header nav:last-child{flex:1 0 max-content}
+ body>header nav:last-child button{min-width:44px;min-height:44px}
+ #routes button,#routes #walk{min-height:44px}
+}
+@media(min-width:761px) and (max-width:824px) and (max-height:520px){
+ body>header .brand small{font-size:10px}
+ body>header{gap:4px}
+ #routes button,#routes #walk{font-size:13px;padding:4px 4px}
+ body>header nav:last-child button{padding-inline:4px}
+}
+
+/* 讀本只在搬窗的第一頁合排。文字放大時卡片可自然變高，保留原垂直捲動。 */
+body:has(.meeting)>header nav:last-child button{white-space:nowrap}
+@media(max-width:351px),(min-width:481px) and (max-height:579px) and (max-width:1119px){
+ .meeting .choices{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:5px}
+ .meeting .choices button.choice{display:flex;gap:3px;justify-content:center;margin:0;font-size:14px;padding:6px 2px;min-height:44px;text-align:center;text-wrap:balance;line-break:strict}
+ .meeting .choices .choice small{min-width:17px;font-size:11px;line-height:17px;flex-shrink:0}
+ .meeting .choices .choice:nth-child(n+3){grid-column:1/-1}
+}
+@media(max-width:351px){
+ html body:has(.meeting){width:96%;padding-top:4px}
+ html body:has(.meeting)>header{gap:3px}
+ html body:has(.meeting)>header nav:last-child{display:flex;flex-wrap:nowrap;width:100%;gap:2px}
+ html body:has(.meeting)>header nav:last-child button{padding-inline:2px;font-size:12px;min-width:40px;flex:1}
+ html body:has(.meeting)>header nav:last-child :is(#traveler,#sound){flex:1.65}
+ .spread.meeting .copy{padding:5px 9px 8px}
+ .meeting .copy>p,.meeting .copy blockquote{font-size:15px;margin:4px 0;line-height:1.36}
+ .meeting .copy h1{font-size:20px;margin:0}
+ .meeting .copy .gesture{font-size:14px;margin:3px 0}
+ .meeting .copy blockquote{padding-left:9px}
+ .meeting .choices button.choice{font-size:13px}
+}
+@media(max-width:480px) and (max-height:770px),(min-width:399px) and (max-width:480px) and (max-height:844px){
+ .spread.meeting figure{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch}
+ .meeting figure .art{align-self:center}
+ .spread.meeting figure .sceneBar:has(.trail-enter){flex-direction:column;justify-content:center;padding:6px;gap:7px}
+ .meeting .sceneBar .place{font-size:14px}
+ .meeting figure .trail-enter{font-size:13px;padding-inline:6px}
+}
+@media(min-width:352px) and (max-width:480px) and (min-height:771px) and (max-height:879px){
+ html body:has(.meeting){max-width:clamp(327px,calc(150vh - 851px),440px)}
+}
+@media(min-width:481px) and (max-width:760px) and (max-height:510px){
+ html body:has(.meeting){width:97%;max-width:none;padding:4px 0 14px}
+ html body:has(.meeting)>header{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 5px;align-items:center}
+ html body:has(.meeting)>header .brand{grid-column:1/-1;grid-row:2;font-size:13px;line-height:1.2;padding:1px 3px;gap:6px}
+ html body:has(.meeting)>header .brand .seal{width:20px;height:20px;font-size:13px;line-height:17px;border-width:2px}
+ html body:has(.meeting)>header .brand>div{display:flex;align-items:center;gap:6px}
+ html body:has(.meeting)>header .brand b{font-size:14px;letter-spacing:.06em}
+ html body:has(.meeting)>header .brand small{letter-spacing:0;font-size:11px}
+ html body:has(.meeting) #legend{margin:-20px 4px 0 235px;text-align:right;line-height:18px;font-size:12px}
+ html body:has(.meeting)>header #routes{margin:0;padding:2px;gap:1px;width:auto}
+ html body:has(.meeting)>header #routes button{flex:none;min-width:44px;min-height:44px;padding-inline:clamp(3px,3.2vw - 13px,14px);font-size:13px}
+ html body:has(.meeting)>header nav:last-child{display:flex;margin:0;width:100%;gap:2px;flex-wrap:nowrap;justify-content:space-between}
+ html body:has(.meeting)>header nav:last-child button{flex:1 0 auto;padding-inline:2px;font-size:clamp(12px,2.1vw,14px);min-width:44px;min-height:44px}
+ html body:has(.meeting) #legend+main{margin-top:4px}
+ .spread.meeting{display:grid;grid-template-columns:min(40%,calc(100% - 310px),calc(150vh - 216px)) minmax(0,1fr);align-items:start;border-radius:16px}
+ .spread.meeting figure{position:static;align-self:start}
+ .spread.meeting figure .sceneBar:has(.trail-enter){padding:3px 6px;gap:4px;flex-wrap:wrap;justify-content:space-evenly}
+ .spread.meeting .sceneBar .place{font-size:13px;letter-spacing:.03em}
+ .spread.meeting .sceneBar .trail-enter{min-height:44px;padding-inline:6px;font-size:13px}
+ .spread.meeting .copy{padding:6px 10px 8px;line-height:1.3}
+ .spread.meeting .copy .kicker{font-size:12px}
+ .spread.meeting .copy h1{font-size:19px;line-height:1.2;margin:1px 0 2px}
+ .spread.meeting .copy>p,.spread.meeting .copy blockquote{font-size:14px;line-height:1.31;margin:3px 0}
+ .spread.meeting .copy blockquote{padding-inline-start:9px}
+ .spread.meeting .copy .utterance{margin:0}
+ .spread.meeting .copy .gesture{font-size:14px;margin:2px 0}
+ .spread.meeting .choices .choice{font-size:clamp(13px,2.48vw,15px);padding-inline:3px}
+ .spread.meeting .copy .steps{margin-top:6px}
+}
+@media(min-width:761px) and (max-width:1119px) and (min-height:521px) and (max-height:579px){
+ html body:has(.meeting){padding-top:10px}
+ .spread.meeting{grid-template-columns:47% 53%;align-items:center}
+ .spread.meeting .copy{padding:12px 15px}
+ .spread.meeting .copy h1{font-size:23px;margin:1px 0 4px}
+ .spread.meeting .copy>p,.spread.meeting .copy blockquote{font-size:16px;margin:5px 0 9px;line-height:1.42}
+ .spread.meeting .copy .steps{margin-top:6px}
+}
+
+/* 短邊只將章名與頁名合併在同一行。訊息、地名與選擇維持原本的閱讀順序。 */
+@media(max-width:480px) and (max-height:674px),(min-width:481px) and (max-width:760px) and (max-height:370px){
+ .spread.meeting .copy{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:7px;align-items:center;padding:4px 9px 7px}
+ .spread.meeting .copy>:not(h1,.kicker){grid-column:1/-1}
+ .spread.meeting .copy .kicker{font-size:12px;letter-spacing:0}
+ .spread.meeting .copy h1{font-size:18px;line-height:1.26;margin:0}
+ .spread.meeting .copy>p,.spread.meeting .copy blockquote{font-size:14px;line-height:1.34;margin:2px 0}
+ .spread.meeting .copy .utterance{margin:0}
+ .spread.meeting .copy .gesture{font-size:13px;line-height:1.33;margin:3px 0}
+ .spread.meeting .copy .choices{margin-top:4px}
+ .spread.meeting .copy .choice{padding-block:4px}
+}
+@media(min-width:481px) and (max-width:760px) and (max-height:341px){
+ .spread.meeting .copy blockquote,.spread.meeting .copy>p{line-height:1.25}
+ .spread.meeting .copy .choices{margin-top:3px}
+ .spread.meeting .copy .gesture{font-size:13px;margin:2px 0}
+ .spread.meeting .sceneBar .place{font-size:13px;letter-spacing:0}
+ .spread.meeting figure .sceneBar:has(.trail-enter){gap:2px;padding:3px}
+}
+@media(min-width:481px) and (max-width:518px) and (max-height:510px){
+ html body:has(.meeting){width:99%}
+ html body:has(.meeting)>header #routes button{font-size:12px;padding-inline:2px}
+ html body:has(.meeting)>header nav:last-child button{padding-inline:1px}
+}
+@media(min-width:761px) and (max-width:900px) and (max-height:369px){
+ .spread.meeting .copy{padding:5px 10px 8px}
+ .spread.meeting .copy>p,.spread.meeting .copy blockquote{margin:3px 0}
+ .spread.meeting .copy .gesture{margin:2px 0}
+ .spread.meeting .sceneBar{padding:3px 9px}
+}
+
+@media(min-width:481px) and (max-width:760px) and (max-height:341px){
+ html body:has(.meeting){padding-top:1px}
+ html body:has(.meeting)>header{row-gap:1px}
+ html body:has(.meeting)>header .brand{padding-block:0;line-height:17px}
+ html body:has(.meeting)>header .brand .seal{width:17px;height:17px;line-height:14px;border-width:1px}
+ html body:has(.meeting) #legend{margin-top:-17px;line-height:17px}
+ html body:has(.meeting) #legend+main{margin-top:2px}
+ html body:has(.meeting)>header #routes{padding:1px}
+ .spread.meeting .copy{padding-top:2px}
+ .spread.meeting .copy .choices{margin-top:2px}
+ .spread.meeting .copy .kicker{line-height:1.2}
+ .spread.meeting .copy h1{font-size:17px}
+}
+@media(max-width:480px) and (min-height:764px) and (max-height:805px){
+ .spread.meeting .copy blockquote{line-height:1.36;margin-top:4px}
+ .spread.meeting .copy .gesture{margin:3px 0}
+}
+
+body>header nav:last-child button,.spread.meeting .sceneBar .trail-enter{min-height:44px}
+@media(min-width:761px) and (max-width:888px) and (max-height:387px){
+ .spread.meeting{grid-template-columns:43% 57%}
+ .spread.meeting .copy{padding:5px 9px 8px}
+ .spread.meeting .copy>p,.spread.meeting .copy blockquote{margin:3px 0;line-height:1.32}
+ .spread.meeting .copy .gesture{margin:1px 0;line-height:1.3}
+ .spread.meeting .copy h1{font-size:19px}
+ .spread.meeting .sceneBar{padding:3px 9px}
+}
+
+/* 俯瞰入口沿投影線落在原門口，標籤保留觸控高度。 */
+#terrace .air #sills:not([hidden]) button[data-walk]{min-height:44px;border:1px solid #42776d;box-shadow:0 2px 6px #14383d36}
+#terrace .air #sills:not([hidden]) button[data-walk]:focus-visible{outline-offset:1px}
+@media(max-height:495px) and (max-width:620px){
+ #terrace .air #sills:not([hidden]) button[data-walk]{font-size:12px;padding:3px 5px}
+}
+/* 浮動提示在橫向短視窗會蓋到門牌，沿用寬版俯瞰已採用的收起方式。 */
+@media(max-width:509px) and (max-height:495px){
+ #terrace .air:has(#sills:not([hidden])) #walkMessage{display:none}
+}
+#terrace .air #sills:not([hidden]) button[data-walk]{min-width:44px}
+@media(max-width:509px) and (max-height:495px){
+ #terrace .air #sills:not([hidden]) button[data-walk]{
+  box-sizing:border-box;width:clamp(44px,calc(100vw / 6 - 6px),76px);min-height:44px;
+  font-size:12px;line-height:1.25;padding:2px 1px;white-space:normal;text-wrap:balance;border-radius:12px
+ }
+ #terrace .air #sills button[data-walk]::before{display:none}
+}
+
+
+/* 觀測是選填工具。畫面矮時跟著提示一起往上讓，關閉後沿用原本位置。 */
+@media(max-width:930px) and (min-height:491px),(max-width:539px){
+ .townObserve #journey .hud:not(.reading){
+   display:flex;flex-direction:column;align-items:center;justify-content:flex-end;box-sizing:border-box;
+   padding-bottom:calc(var(--ring) + 12px);gap:5px
+ }
+ .townObserve #journey .hud:not(.reading) :is(.townReading,.talkBack){
+   position:relative;inset:auto;transform:none;flex:none;max-width:100%
+ }
+ .townObserve #journey .hud:not(.reading) .townReading{padding:4px 6px}
+}
+/* 現城要容下七個動作。淨景鍵與系統並排，第二行可直接按整排工具。 */
+#terrace:not(.onOrder) .air .tools:has([data-work=list]:not([hidden])) button{
+ min-width:44px;min-height:44px;padding-inline:clamp(3px,.47vw,11px)
+}
+@media(max-width:680px) and (min-height:496px),(max-width:509px){
+ #terrace:not(.onOrder) .air .over{row-gap:3px}
+ #terrace:not(.onOrder) .air .over button.tag{width:calc(100% - 50px);min-height:44px}
+ #terrace:not(.onOrder) .air #quiet{top:var(--gap);bottom:auto;min-height:44px;width:44px}
+ #terrace:not(.onOrder) .air .over .tools,
+ #terrace:not(.onOrder) .air .over .tools:has([data-work=list]:not([hidden])){
+   min-height:48px;width:100%;max-width:100%;padding:1px;gap:0;box-sizing:border-box
+ }
+ #terrace:not(.onOrder) .air .over .tools button,
+ #terrace:not(.onOrder) .air .over .tools:has([data-work=list]:not([hidden])) button{
+   font-size:clamp(12px,3.3vw,14px);flex:1 1 0;letter-spacing:0;min-width:44px;min-height:44px;padding:2px 3px
+ }
+}
+@media(max-width:335px),(max-width:509px) and (max-height:495px){
+ #terrace:not(.onOrder) .air .over{inset:4px 4px auto;row-gap:2px}
+ #terrace:not(.onOrder) .air #quiet{top:4px;right:4px}
+}
+@media(max-height:495px) and (min-width:510px){
+ #terrace:not(.onOrder) .air .tools:has([data-work=list]:not([hidden])) button{font-size:12px;letter-spacing:0;padding-inline:3px}
+}
+/* 同一個可選的觀測讀值在不同鏡位靠邊，保留路標、時間提示與按鈕可讀。 */
+.townObserve #terrace:not(.still) .air .townReading{
+ top:calc(var(--gap) + 110px);bottom:auto;font-size:12px;line-height:1.3;padding:3px 7px;
+ border-radius:9px;font-variant-numeric:tabular-nums
+}
+.townObserve #terrace:not(.still) .air:has(#sills:not([hidden])) .townReading{top:calc(var(--gap) + 66px)}
+#terrace .air #quiet,#terrace.still .air #quiet{min-height:44px;min-width:44px}
+@media(max-width:680px) and (min-height:496px),(max-width:509px){
+ .townObserve #terrace:not(.still) .air .townReading,
+ .townObserve #terrace:not(.still) .air:has(#sills:not([hidden])) .townReading{
+  font-size:11px;top:110px;max-width:calc(100% - 10px);padding:3px 6px
+ }
+}
+@media(max-height:495px) and (max-width:509px){
+ .townObserve #terrace:not(.still) .air .townReading{top:102px}
+ .townObserve #terrace:not(.still) .air:has(#sills:not([hidden])) .townReading{top:auto;bottom:149px;padding-block:2px}
+}
+@media(max-height:495px) and (min-width:510px){
+ .townObserve #terrace:not(.still) .air .townReading{top:calc(var(--gap) + 92px);font-size:11px;padding:3px 6px}
+ .townObserve #terrace:not(.still) .air:has(#sills[hidden]) .townReading{
+    left:var(--gap);transform:none;top:calc(var(--gap) + 112px)
+ }
+ .townObserve #terrace:not(.still) .air:has(#sills:not([hidden])) .townReading{top:calc(var(--gap) + 53px)}
+}
+/* 最矮的分割視窗。讓方向盤上方留兩行提示，目標及地圖按鍵保有點按高度。 */
+@media(max-width:539px) and (max-height:390px){
+ #journey .hud:not(.reading) .talkBack{font-size:13px;padding:3px 7px;line-height:1.25;max-width:100%;bottom:calc(var(--ring) + 6px)}
+ #journey .mapBox{gap:3px}
+ #journey .mapBox button.mini{width:73px;height:73px}
+ #journey .hud .goal{padding:4px 6px;font-size:13px}
+ #journey .hud .goal :is(strong,small){line-height:1.23;margin-block:0}
+ .townObserve #journey .hud:not(.reading){gap:3px;padding-bottom:calc(var(--ring) + 6px)}
+ .townObserve #journey .hud:not(.reading) .townReading{
+    align-self:flex-start;font-size:11px;line-height:1.25;letter-spacing:-.1px;
+    padding:2px 3px;max-width:calc(100% - 86px);border-radius:5px
+ }
+}
+
+/* 轉向可能早於官方第一個動畫畫格。掛上原處理器後，只有略過按鈕需要提前接收觸碰。 */
+body .sao-ls-overlay[data-demo-auth="accept"] .sao-ls-skip{pointer-events:auto;touch-action:manipulation}
+body .sao-ls-overlay[data-demo-auth="leaving"]{pointer-events:none;opacity:0}
+body .sao-ls-overlay[data-demo-auth="leaving"] .sao-ls-skip{pointer-events:none}
+
+/* 操作列避開秤臺與樣窗。沿用同一組地標、導覽順序、收合、觀測和觸控事件。
+   標頭加住宅名稱後換行以語意分隔，時段與天氣保持同一組。 */
+@media(max-width:680px) and (min-height:496px),(max-width:509px){
+ #terrace .air .over .tag #era{
+   text-wrap:balance;word-break:keep-all;overflow-wrap:normal;
+   letter-spacing:.005em;line-height:1.28
+ }
+ #terrace .air .over .tag b{letter-spacing:.03em}
+ #terrace .air .over .tag #windRose{gap:4px}
+}
+@media(min-width:768px) and (min-height:350px) and (max-height:495px){
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])){
+    --gap:round(nearest,clamp(10px,1.6vw,23px),1px);--wheel:130px
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .compass{
+    height:var(--wheel);width:var(--wheel);bottom:var(--gap)
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .angles{
+    inset:auto auto var(--gap) calc(var(--gap) + var(--wheel) + 8px);
+    display:grid;grid-template-columns:repeat(2,49px);grid-template-rows:repeat(2,44px);
+    padding:3px;gap:2px;border-radius:18px
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .angles button{
+    font-size:13px;letter-spacing:0;padding-inline:2px;width:49px;min-width:44px;min-height:44px
+ }
+}
+@media(min-width:820px) and (min-height:350px) and (max-height:495px){
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])){
+    --hot:286px;--shelf:292px;--place:190px
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .over>.tag{
+    min-height:48px;max-width:var(--place);padding:4px 8px;column-gap:4px
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .over>.tools{
+    min-height:48px;width:var(--hot);padding:1px;gap:0;justify-content:space-between
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .tools button{
+    font-size:12px;min-height:44px;min-width:44px;letter-spacing:0;padding:1px 3px
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .tools:has([data-work=list]:not([hidden])){
+    width:322px
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .routes{
+    inset:var(--gap) calc(var(--gap) + var(--hot) + 9px) auto auto;
+    width:var(--shelf);min-height:48px;gap:0;padding:1px;justify-content:space-around;
+    border-radius:19px;isolation:isolate
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .routes button{
+    font-size:13px;min-width:44px;min-height:44px;padding:1px 3px;letter-spacing:0
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .routes button[data-walk=beacon]{
+    min-width:63px;font-size:12px;font-variant-numeric:tabular-nums
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) #walkMessage{
+    inset:calc(var(--gap) + 56px) auto auto var(--gap);max-width:253px;
+    line-height:1.34;transform:none;text-wrap:balance;text-align:center
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-zone="公用備料間"]):not([inert]):has(#sills[hidden])) #walkMessage{
+    inset:auto auto calc(var(--gap) + 138px) var(--gap);max-width:240px
+ }
+}
+@media(min-width:820px) and (max-width:856px) and (min-height:350px) and (max-height:495px){
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:has(.tools [data-work=list]:not([hidden])):where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])){
+    --hot:322px;--gap:8px;--place:166px;--shelf:292px
+ }
+}
+@media(min-width:857px) and (min-height:350px) and (max-height:495px){
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:has(.tools [data-work=list]:not([hidden])){--hot:322px}
+}
+/* 手指離開後，觸控瀏覽器保留的滑入狀態不把最後一次點選誤當成新的預覽。 */
+@media(hover:none){
+ #terrace .air .tools button[data-walk]:hover:enabled:not(:active):not([aria-pressed=true]){color:#fffdf1}
+ #terrace .air .tools button[data-walk=bazaar]:hover:enabled:not(:active):not([aria-pressed=true]){color:#ffdc96}
+ #terrace.folded .air .tools button[data-walk=fold]:hover:enabled:not(:active):not([aria-pressed=true]){color:#21444e}
+}
+
+/* 同一套方向與地圖按鈕保留原本的滑動邏輯，外圈接觸面和中央分開。 */
+@media (hover:none){
+ #terrace .air .tools button[data-walk=fold][aria-expanded=true]:hover:enabled:not(:active):not([aria-pressed=true]){color:#fff1bf}
+}
+@media (min-width:768px) and (min-height:350px) and (max-height:495px){
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])){--wheel:132px}
+}
+@media (min-width:320px) and (max-width:680px) and (min-height:496px){
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])){
+    --cut:calc(138px + var(--gap));--stack:96px;--rail:calc(var(--stack) + 7px + var(--gap))
+ }
+ #terrace .air:where(:not([inert]):has(#sills[hidden])) .compass{
+    width:132px;height:132px;bottom:var(--gap)
+ }
+ #terrace:not(.folded,.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .viewStrip{
+    left:var(--cut)
+ }
+ #terrace:not(.folded,.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) :is(#walkMessage,#knock){
+    bottom:var(--rail);max-width:calc(100% - var(--cut) - var(--gap));transform:none;right:var(--gap)
+ }
+ #terrace:not(.folded,.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) #walkMessage{
+    left:var(--cut);width:auto;line-height:1.4;text-align:center;text-wrap:balance
+ }
+ #terrace.folded:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) :is(.angles,#walkMessage){left:var(--cut)}
+ #terrace.folded:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) #knock{max-width:calc(100% - var(--cut) - var(--gap))}
+}
+@media (min-width:320px) and (max-width:379px) and (min-height:496px){
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])){
+    --stack:138px;--cut:calc(138px + var(--gap));--gap:round(nearest,clamp(5px,1.8vw,7px),1px)
+ }
+ #terrace:not(.folded,.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .viewStrip{
+    display:grid;position:absolute;right:var(--gap);bottom:var(--gap);
+    grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(3,44px);
+    row-gap:1px;column-gap:0;padding:1px;border:1px solid var(--rim);border-radius:16px;
+    background:linear-gradient(transparent 33%,#d2eeed61 33.5%,transparent 34%,transparent 66%,#d2eeed61 66.5%,transparent 67%),var(--sea-glass);
+    box-shadow:var(--air-shadow)
+ }
+ #terrace:not(.folded,.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .viewStrip :is(.angles,.routes){
+    display:contents;position:static
+ }
+ #terrace:not(.folded,.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .viewStrip :is(.angles,.routes) button{
+    grid-column:span 4;grid-row:auto;min-height:44px;min-width:0;line-height:1.2;border-radius:12px;padding:0;
+    letter-spacing:0;white-space:normal;text-wrap:balance
+ }
+ #terrace:not(.folded,.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .viewStrip .angles button{
+    grid-column:span 3
+ }
+}
+@media(min-width:320px) and (max-width:353px) and (min-height:496px){
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])){--gap:5px}
+ #terrace .air .tools button{min-height:44px;padding-inline:3px}
+ #terrace .air #quiet{width:44px;min-height:44px}
+}
+
+/* 收起後仍能讀到展開。觸控裝置的 :hover 可能一直持續到下一次點按。 */
+#terrace .air .tools button[data-walk=fold][aria-expanded=false]:enabled:not(:active){
+   color:#21444e;background:#ffefc9
+}
+@media(hover:none){
+ #terrace .air .routes button[data-walk=beacon]:hover:enabled:not(:active):not([aria-pressed=true]){color:#ffdf96}
+}
+@media(min-width:320px) and (max-width:329px) and (min-height:496px){
+ #terrace:not(.folded,.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .viewStrip{
+    left:min(var(--cut),calc(100% - 182px));right:2px
+ }
+}
+@media(min-width:380px) and (max-width:509px) and (max-height:495px){
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) :is(.viewStrip,#walkMessage){
+    left:calc(var(--gap) + 138px)
+ }
+ #terrace.folded .air .angles{left:calc(var(--gap) + 138px)}
+}
+@media(min-width:380px) and (max-width:767px) and (max-height:495px){
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .compass{width:132px;height:132px;bottom:var(--gap)}
+}
+@media(min-width:510px) and (max-width:767px) and (max-height:495px){
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])){
+   --gap:8px
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .over>.tag{
+   padding:3px 7px;min-height:48px;column-gap:5px
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) :is(.tools,.angles,.routes){gap:1px;padding:1px}
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) :is(.tools,.angles,.routes) button{
+   min-width:44px;min-height:44px;padding:2px 4px;letter-spacing:0;font-size:12px
+ }
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .angles{
+   bottom:calc(var(--gap) + 53px)
+ }
+}
+@media(min-width:720px) and (max-width:767px) and (max-height:495px){
+ #terrace:not(.still,.onOrder,.at-desk,.onRide) .air:where(:has(canvas[data-stage="3"]):not([inert]):has(#sills[hidden])) .angles{
+    inset:auto auto var(--gap) calc(var(--gap) + 138px)
+ }
+}
+@media (pointer:coarse) and (min-width:1020px) and (min-height:496px){
+ #terrace .air :is(.angles,.routes,.tools) button{min-height:44px}
+}
