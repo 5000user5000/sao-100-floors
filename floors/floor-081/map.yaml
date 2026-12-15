@@ -1,0 +1,32 @@
+# 第 81 層機讀地圖表
+floor: 81
+name_zh: "霜爐星穹與白鹿原"
+name_en: "Frostforge Whitehart"
+diameter_km: 2.0
+steel_visibility: 0.8
+ai_assisted: true
+ai_role: "人類定調拓撲與機關；AI 協助結構化整理，經層主逐項人工審稿"
+human_curator: "@KevinSinceVol1"
+nodes:
+  - {id: frostforge-station, name_zh: "霜爐驛站", type: main_town, teleport_gate: true}
+  - {id: heating-avenue, name_zh: "暖管大道", type: road}
+  - {id: white-hart-watch, name_zh: "白鹿牧哨", type: satellite}
+  - {id: migration-path, name_zh: "霜原遷徙道", type: wilderness}
+  - {id: frost-iron-forest, name_zh: "霜鐵林", type: wilderness}
+  - {id: sky-bridge, name_zh: "天空懸橋", type: bridge}
+  - {id: outer-gathering, name_zh: "外緣採集點", type: gathering}
+  - {id: hidden-canteen, name_zh: "暖管夾層食堂", type: hidden}
+  - {id: starvault-spire, name_zh: "星穹冰塔", type: labyrinth}
+  - {id: maintenance-yard, name_zh: "遷徙閘門檢修場", type: boss_room, boss: "蒼穹霜角・白馴鹿王"}
+edges:
+  - [frostforge-station, heating-avenue]
+  - [heating-avenue, white-hart-watch]
+  - [white-hart-watch, migration-path]
+  - [migration-path, starvault-spire]
+  - [starvault-spire, maintenance-yard]
+  - [frostforge-station, sky-bridge]
+  - [sky-bridge, outer-gathering]
+  - [white-hart-watch, frost-iron-forest]
+  - [frost-iron-forest, hidden-canteen]
+sled_route: {winch_stations: 3, traction: "cable_winch_and_counterweight"}
+world_flags: [heating_pressure, pipe_repair_stage, caravan_supply, herd_migration_state, boss_gate_unlocked]
