@@ -1,3 +1,4 @@
+import { streetLamp } from './assets/street/lamp.js'
 // West shore. Sunset Lane runs downhill from the orchard, passes the café
 // approach and follows the cove to the fishing quay. All distances in metres.
 const { sin, cos, atan2, hypot, PI: pi } = Math
@@ -212,7 +213,7 @@ export function gradeHill(x, y, z) {
   return y
 }
 
-export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit, clock, noiseField, twilight }) {
+export function buildDistricts({ plant, T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit, clock, noiseField, twilight }) {
   let seed = 4141
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const chalk = 0xffefd4,
@@ -337,18 +338,12 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
   parapet(steps.filter(p => p.z > 11.3 && p.z < 26.5), 1, 0.73)
   parapet(steps.filter(p => p.z > 16 && p.z < 26), -1, 0.56)
 
-  // Lamp posts in the pattern of the harbour piles: navy shaft, honey bands, lantern and cap.
-  function lamp(x, y, z) {
-    cyl(x, y + 0.12, z, 0.2, 0.24, navy)
-    cyl(x, y + 1.6, z, 0.073, 3.1, navy)
-    for (const h of [0.5, 0.64, 2.84, 3.03, 3.68]) cyl(x, y + h, z, 0.133, 0.072, honey)
-    cyl(x, y + 3.35, z, 0.206, 0.56, 0xffde91)
-    for (const s of [-1, 1]) for (const t of [-1, 1]) cyl(x + s * 0.151, y + 3.35, z + t * 0.151, 0.019, 0.61, navy)
-    cyl(x, y + 3.025, z, 0.27, 0.08, navy)
-    obj(cone, navy, x, y + 3.82, z, 0.376, 0.424, 0.376)
-    ball(honey, x, y + 4.06, z, 0.077, 0.1, 0.077)
-    circles.push([x, z, 0.26])
+  const placeLamp = streetLamp({cyl,ball,obj,cone})
+  function lamp(x,y,z) {
+    placeLamp(x,y,z)
+    circles.push([x,z,0.26])
   }
+
   for (const s of laneLamps) {
     const p = steps.find(q => q.s >= s)
     const side = s === 15 ? -1 : 1
@@ -586,20 +581,7 @@ export function buildDistricts({ T, scene, box, cyl, rod, ball, cluster, swags, 
     for (let x = x0 + 1.3; x < x1 - 0.9; x += 2.4) {
       if (crosses[i].some(([a, b]) => x > a - 0.8 && x < b + 0.8)) continue
       const z = z0 + 1.3 + rand() * 0.3
-      const height = 2.14 + 0.32 * sin(9 * x)
-      const stem = [x + 0.095 * sin(x), y + height * 0.52, z]
-      rod([x, y, z], stem, 0.104, 0x70432b)
-      for (let k = 0; k < 5; k++) {
-        const a = 2.4 * k + x
-        const tx = x + 0.49 * cos(a), tz = z + 0.32 * sin(a)
-        const ty = y + height + 0.24 * cos(k * 2.2)
-        rod(stem, [tx, ty, tz], 0.048, oak)
-        cluster('lemon', tx, ty, tz, 1.86, 1.41, a, 0.14 * cos(a))
-        const fruit = [tx + 0.24 * cos(a), ty - 0.48, tz + 0.36]
-        rod([tx, ty, tz], fruit, 0.016, 0x46702d)
-        ball(0xffc21b, ...fruit, 0.092, 0.133, 0.093, 0.17, 0, 0.36 * cos(a))
-        ball(0x729434, fruit[0] + 0.08, fruit[1] + 0.119, fruit[2], 0.136, 0.027, 0.06, 0, a, -0.31)
-      }
+      plant('lemon',x,y,z,0.56 + 0.04*sin(x*9))
       for (let k = 0; k < 3; k++)
         cluster(k === 0 ? 'pink' : 'grove', x + (k - 1) * 0.54, y + 0.28, z + 0.29, 0.92, 0.63, k, 0.1)
       circles.push([x, z, 0.35])

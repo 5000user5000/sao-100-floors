@@ -120,6 +120,42 @@ class WhitecatCoast(unittest.TestCase):
             throw Error('Unexpected west shore district')
         }""")
 
+    def test_forest_levels(self):
+        p = self.page
+        p.evaluate("f041.warp(3)")
+        p.wait_for_function("f041.treeCounts()[0] > 0")
+        near = p.evaluate("f041.treeCounts()")
+        p.evaluate("f041.look(-15, 105, 22, 0, -1.3)")
+        p.wait_for_function("f041.treeCounts()[0] === 0")
+        far = p.evaluate("f041.treeCounts()")
+        self.assertEqual(sum(near), sum(far))
+        self.assertGreater(far[3], near[3])
+        p.evaluate("f041.warp(0)")
+
+    def test_gallery(self):
+        gallery = self.page.context.browser.new_page()
+        self.addCleanup(gallery.close)
+        gallery.on("pageerror", lambda e: self.errors.append(str(e)))
+        gallery.on("console", lambda m: self.errors.append(m.text) if m.type == "error" else None)
+        gallery.goto(self.url.replace("?debug", "showcase.html"))
+        gallery.wait_for_selector("#stage canvas")
+        choices = gallery.locator("nav button")
+        self.assertGreaterEqual(choices.count(), 8)
+        for button in choices.all():
+            button.click()
+            gallery.wait_for_function("name => document.querySelector('h1').textContent === name",
+                                      arg=button.inner_text().strip())
+            self.assertGreater(int(gallery.locator("#tris").inner_text().replace(",", "")), 0)
+        gallery.set_viewport_size({"width": 390, "height": 844})
+        choices.first.click()
+        gallery.locator("#forms button").nth(3).click()
+        distance = gallery.locator("#distance")
+        distance.press("End")
+        self.assertIn("LOD 3", gallery.locator("#metres").inner_text())
+        gallery.locator("#lod button").nth(1).click()
+        self.assertIn("LOD 0", gallery.locator("#metres").inner_text())
+        self.assertTrue(gallery.evaluate("document.body.scrollWidth <= innerWidth"))
+
     def test_ferry(self):
         p = self.page
         p.keyboard.press("1")

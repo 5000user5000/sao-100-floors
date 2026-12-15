@@ -1,3 +1,4 @@
+import { forest } from './assets/vegetation/forest.js'
 import { harbourLine } from './harbour.js'
 import { coastalCats } from './cats.js'
 import * as T from './three.module.min.js'
@@ -835,77 +836,11 @@ function pot(x, z) {
   cyl(x, 0.82, z, 0.365, 0.14, wood)
   flowers(x, 0.9, z, 0.8)
 }
-// A lemon tree: a tapered trunk, a crown of soft rounded masses, and small leaf sprays on
-// the outside so the silhouette stays leafy without spiking. The world stream rnd is drawn
-// the same number of times as before, so every later seeded placement stays put; extra
-// variation comes from a fixed hash of the tree's position.
-function tree(x, y, z, s) {
-  const hash = (k) => {
-    const v = sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453
-    return v - Math.floor(v)
-  }
-  cyl(x, y + 0.16 * s, z, 0.25 * s, 0.32 * s, 0x6a3b24)
-  cyl(x, y + 0.95 * s, z, 0.19 * s, 1.3 * s, 0x74422a)
-  cyl(x, y + 2.05 * s, z, 0.15 * s, 1.0 * s, 0x74422a)
-  const greens = [0x3d6a27, 0x497a2d, 0x56872f, 0x35602a]
-  for (let i = 0; i < 7; i++) {
-    let a = i * 2.4,
-      dx = cos(a) * s,
-      dz = sin(a) * s
-    // Short limbs that disappear into the crown.
-    rod([x, y + 1.9 * s, z], [x + 0.5 * dx, y + 2.85 * s, z + 0.5 * dz], 0.1 * s, 0x724128)
-    let l = 1 + rnd() * 0.45,
-      h = 3.15 + rnd() * 0.9
-    const r = (0.72 + 0.22 * hash(i)) * s,
-      cx = x + dx * 0.62 * l,
-      cy = y + (h - 0.2) * s,
-      cz = z + dz * 0.62 * l
-    ball(greens[i % 4], cx, cy, cz, r, r * 0.78, r, 0, a, 0)
-    for (let j = 0; j < 3; j++) {
-      // Sprays sit on the outside of each mass and face outwards.
-      const b = a + (j - 1) * 0.55,
-        lift = rnd() * 0.39 - 0.2
-      cluster(
-        'lemon',
-        cx + cos(b) * r * 0.82,
-        cy + s * lift * 1.6,
-        cz + sin(b) * r * 0.82,
-        1.25 * s,
-        1.1 * s,
-        pi / 2 - b,
-        (rnd() - 0.5) * 0.6,
-      )
-    }
-  }
-  // The crown's top and its lighter sunlit cap.
-  ball(0x4f8230, x, y + 3.95 * s, z, 1.05 * s, 0.72 * s, 1.05 * s)
-  ball(0x6a9a38, x - 0.2 * s, y + 4.3 * s, z + 0.1 * s, 0.6 * s, 0.4 * s, 0.6 * s)
-  for (let k = 0; k < 6; k++) {
-    const b = k * 1.05 + hash(10 + k)
-    cluster(
-      'lemon',
-      x + cos(b) * 0.75 * s,
-      y + (4.2 + 0.25 * hash(20 + k)) * s,
-      z + sin(b) * 0.75 * s,
-      1.15 * s,
-      1 * s,
-      pi / 2 - b,
-      0,
-      -0.35,
-    )
-  }
-  for (let i = 0; i < 11; i++) {
-    let a = i * 2.4
-    ball(
-      0xffbd0a,
-      x + cos(a) * 1.41 * s,
-      y + (2.8 + rnd() * 0.72) * s,
-      z + sin(a) * 1.4 * s,
-      0.092 * s,
-      0.117 * s,
-      0.092 * s,
-    )
-  }
+const trees = forest(scene)
+function tree(x,y,z,s) {
+  trees.plant('lemon',x,y,z,s)
+  // Preserve the layout seed consumed by the former seven boughs and eleven fruits.
+  for (let i=0; i<7*8+11; i++) rnd()
 }
 // Gate
 for (let i = 0; i < 4; i++) box(cream, 0, 0.09 + 0.17 * i, -7.75, 8 - i * 0.55, 0.18, 4.5 - 0.66 * i)
@@ -1992,6 +1927,7 @@ for (let i = 0; i < 420; i++) {
 }
 const twilight = { value: 0 }
 const coast = buildCoast({
+  plant: trees.plant,
   gradeHill,
   waves,
   quayBeds,
@@ -2021,7 +1957,9 @@ for (const [kind, list] of garden) garden.set(kind, list.filter((m) => {
   return !districtClearing(e[12], e[13], e[14], Math.max(0.6, Math.hypot(e[0], e[1], e[2]) * 0.51))
 }))
 for (const [g, list] of batches) batches.set(g, list.filter(([m]) => !districtClearing(m.elements[12], m.elements[13], m.elements[14])))
+trees.clear(districtClearing)
 const animateDistricts = buildDistricts({
+  plant: trees.plant,
   T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit: coast.kit,
   clock: seaTime, noiseField, twilight,
 })
@@ -2817,6 +2755,7 @@ function tick(now) {
   animateDistricts(t)
   sky.material.uniforms.t.value = t
   dust.position.y = 0.53 + 0.23 * sin(t * 1.4)
+  trees.update(cam)
   reflect()
   illustrate(scene)
   requestAnimationFrame(tick)
@@ -2828,6 +2767,7 @@ tick(last)
 // ?debug exposes the camera for layout checks and screenshots.
 if (/[?&]debug\b/.test(location.search))
   window.f041 = {
+    treeCounts: trees.counts,
     cam,
     pos,
     warp,
