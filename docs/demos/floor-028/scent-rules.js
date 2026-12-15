@@ -86,8 +86,9 @@ export const CHOSEN = Object.freeze({
   regenPctPerS: 0.015,
   wolfHp: 900,
   leaderHp: 2200,
-  wolfBite: 360,               // 約 Lv.44 HP 的 4.5%
-  leaderBite: 620,
+  // 狼之原的小怪咬傷（試玩回饋：小怪太痛）：從 360／620 減半。只影響狼之原，Boss 頁血狼撲咬 643 在 boss.js 另算
+  wolfBite: 180,               // 約 Lv.44 HP 的 2.2%：滿血約 45 口
+  leaderBite: 310,
   biteRangeM: 1.9,
   biteWindupS: 0.35,           // 撲咬前搖（低頭蓄力）
   biteCooldownS: [1.4, 1.9],
