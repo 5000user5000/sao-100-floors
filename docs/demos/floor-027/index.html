@@ -1,19 +1,21 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>第 027 層：龍眠溪谷與隆貝爾 — M1 可走通版</title>
+<title>第 027 層：龍眠溪谷與隆貝爾 — M2 機制完整版</title>
 <style>
 html,body{margin:0;height:100%;background:#0d161c;color:#e6eef2;font-family:"Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
 .panel{position:absolute;background:rgba(10,18,24,.9);border:1px solid rgba(140,180,190,.35);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.6}
 #ui{top:10px;left:10px;max-width:380px}#hud{top:10px;right:10px;width:280px;font-family:ui-monospace,monospace}
-#dlg{left:50%;transform:translateX(-50%);bottom:14px;width:min(680px,94vw);display:none}
-#info{left:10px;bottom:10px;max-width:min(560px,92vw);max-height:30vh;overflow:auto;font-size:12px}
+#dlg{z-index:5;left:50%;transform:translateX(-50%);bottom:14px;width:min(680px,94vw);display:none}
+#info{z-index:1;left:10px;bottom:10px;max-width:min(560px,92vw);max-height:30vh;overflow:auto;font-size:12px}
 b{color:#ffd27a}button{margin:2px;padding:5px 10px;border-radius:4px;border:1px solid #4d627a;background:#1c2c38;color:#e6eef2;cursor:pointer}
 button.active{background:#b45a1b;border-color:#ffae52}
 .bar{height:11px;background:#22333f;border-radius:5px;overflow:hidden;margin:3px 0 7px;position:relative}
 .fill{height:100%;width:0}#vfill{background:linear-gradient(90deg,#4cc3ff,#ffb347,#ff4747)}#hfill{background:linear-gradient(90deg,#ffd27a,#ff7a3c,#ff2e2e)}
 #bossbar{height:14px;background:#22333f;border-radius:5px;overflow:hidden}#bossfill{height:100%;background:#c0392b;width:100%}
+#dmgbar{display:flex;height:10px;background:#22333f;border-radius:5px;overflow:hidden;margin:3px 0}#dmgbar div{height:100%;width:0}
+#dmgP{background:#ffd27a}#dmgA0{background:#4cc3ff}#dmgA1{background:#2ee6a6}#dmgA2{background:#c792ff}
 #warn{font-weight:bold;min-height:1.4em;color:#ffb347}
 .touch{display:none}
 @media(max-width:760px){.panel{font-size:12px;padding:8px}#ui{left:8px;right:8px;max-width:none}
@@ -21,25 +23,25 @@ button.active{background:#b45a1b;border-color:#ffae52}
 #info{display:none}#dlg{bottom:190px}.touch{display:inline-block}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div class="panel" id="ui"><b>第 027 層・龍眠溪谷與隆貝爾</b> 🔵 M1 可走通版（未完工）<br>
+<div class="panel" id="ui"><b>第 027 層・龍眠溪谷與隆貝爾</b> 🔵 M2 機制完整版（未完工）<br>
 <span id="objective">目標：前往守望台找沈守拙</span><br>
 移動 WASD／方向鍵・<b>F</b> 對話／互動・<b>E</b> 近距離攻擊（命中開集火窗）・<b>Shift</b> 閃避<br>
 呼吸：<button id="sp120" class="active">demo 120s/輪</button><button id="sp240">正式 240s/輪</button>
 <button id="viewBtn">2D fallback</button>
 <div class="touch"><button data-k="left">◀</button><button data-k="right">▶</button><button data-k="f">對話</button><button data-k="e">攻擊</button></div>
-<div id="warn"></div></div>
+<div id="price"></div><div id="town"></div><div id="side"></div><div id="warn"></div></div>
 <div class="panel" id="hud">相位 <b id="phase">—</b> <span id="clock"></span><br>
 溪水 <span id="temp"></span>・震動倍率 <span id="mult"></span><span id="forecast"></span><br>
 震動（全隊共享）<span id="vnum"></span>／示警 <span id="vth">40</span>
 <div class="bar"><div class="fill" id="vfill"></div></div>
 熱（個人）<span id="hnum"></span><div class="bar"><div class="fill" id="hfill"></div></div>
 玩家 HP <span id="php"></span>・AI 隊友 3 名<span id="focus"></span><br>
-<div id="bossWrap" style="display:none">磐瞳 <span id="bossHp"></span><div id="bossbar"><div id="bossfill"></div></div></div>
+<div id="bossWrap" style="display:none">磐瞳 <span id="bossHp"></span><div id="bossbar"><div id="bossfill"></div></div>貢獻分色（同率）<div id="dmgbar"><div id="dmgP"></div><div id="dmgA0"></div><div id="dmgA1"></div><div id="dmgA2"></div></div><span id="dmgLegend"></span></div>
 <span id="state"></span></div>
 <div class="panel" id="dlg"><b id="dlgName"></b><div id="dlgText"></div><div id="dlgBtns"></div></div>
 <div class="panel" id="info"><b>照表／紅線</b>：正式呼吸 <b>240 秒／輪</b>（四相位各 60 秒，Boss Phase3 正式 180 秒）；demo 預設壓縮 <b>120 秒／輪</b>（各 30 秒，Phase3 90 秒），比例不變、介面明寫兩者。震動 40 示警／70 索敵／100 驚擾；熱 60 減速／100 燙傷，離熱源 10 秒後 −10/s（現實秒計，倍速不吃懲罰）。<br>
 本 demo 為單人＋AI 隊友縮放版：正式設定磐瞳 5 血 420,000 HP、約 36 人攻略；demo HP 縮放為 46,667，機制不變，人數與數值經詮釋。<br>
-<b>紅線</b>：不定義鄰層內容；巨龍不戰鬥、不露全貌（僅呼吸時鐘與結尾巨影非戰鬥演出）；🔵 待六維評審，不宣稱完工／🟢。價格標籤、支線 1.5 條屬 M2，光影素材屬 M3，本版未做。</div>
+<b>紅線</b>：不定義鄰層內容；巨龍不戰鬥、不露全貌（僅呼吸時鐘與結尾巨影非戰鬥演出）；🔵 待六維評審，不宣稱完工／🟢。價格標籤、支線 1.5 條（守望鈴完整＋未寄出的信對話鏈）已於 M2 落實；《溪水為什麼變燙》《銀沙與黑岩》僅廣場佈告欄呈現、標示完整版內容不假裝可玩；光影素材屬 M3，本版未做。支線 EXP／Col 照表結算，<b>demo 內僅作結案顯示，無升級／購物用途</b>；守望交接完成後震動／熱／HP 計量凍結、不再結算燙傷。</div>
 <script>
 "use strict";
 const PHASES=[{id:"inhale",name:"吸息",temp:18,mult:1.5,fog:.18},{id:"hold",name:"屏息",temp:24,mult:1,fog:.45},
@@ -58,23 +60,44 @@ function warnText(vib,heat,th){if(vib>=100)return"⚠ 驚擾！計量歸零冷�
 if(vib>=th)return"🔔 守望鈴示警（閾值 "+th+"）";if(heat>=100)return"🔥 熱 ≥100：燙傷中";if(heat>=60)return"🔥 熱 ≥60：移速下降";return"";}
 function heatStep(heat,hot,gameDt,realDt,away){if(hot)return[Math.min(100,heat+4*gameDt),0];
 away+=realDt;if(away>=10)heat=Math.max(0,heat-10*realDt);return[heat,away];}
+function priceInfo(b){if(b==="A")return{weapon:"8,400–15,600",inn:"480／560",note:"黑岩鋼武器 +20%，旅店不漲"};
+if(b==="C")return{weapon:"5,950–11,050",inn:"480／560（上限 650）",note:"黑岩鋼武器 −15%，一般物價 +10%，旅店排除不漲"};
+return{weapon:"7,000–13,000",inn:"480／560",note:b==="B"?"全部維持基準":"談判前基準價"};}
+function townInfo(b){if(b==="A")return"守望信任最高・潛行小物折扣；公會聯絡所態度轉冷、委託不加碼";
+if(b==="B")return"兩邊公事公辦；後續委託全開；測繪墊付保證金退還";
+if(b==="C")return"守望服務關閉・生活玩家敵對；攻略補給一次性加碼；野外驚擾頻率上升";
+return"靜默公約談判前：守望與聯絡所維持現狀";}
+function epilogue(b){if(b==="A")return"沈守拙：「鈴還守得住，信任也守住了。」顧長夜只留下公文——聯絡所態度轉冷、委託不加碼。黑岩鋼武器 8,400–15,600 Col，溪聲亭仍 480／560。";
+if(b==="B")return"顧長夜：「定額照測繪走，保證金退還，後續委託全開。」沈守拙點頭收下相位紀錄。武器 7,000–13,000 Col、旅店 480／560，全部維持基準。";
+return"守望台的服務窗口關上了，生活玩家繞道而行；攻略補給一次性加碼送到前線。黑岩鋼武器跌至 5,950–11,050 Col，旅店排除漲價、仍 480／560（上限 650）。";}
 const S={x:120,y:0,t:0,cycle:120,vib:0,heat:0,away:99,idle:99,flags:{},branch:null,th:40,
-php:7630,bossHp:46667,bossOn:false,bossT:0,tele:0,dodge:0,atkCd:0,ended:false,shadow:0,view:"3d",keys:{},steps:0,vent:false,focus:0,corrStep:0,dlgOpen:false};
+php:7630,bossHp:46667,bossOn:false,bossT:0,tele:0,dodge:0,atkCd:0,ended:false,shadow:0,view:"3d",keys:{},steps:0,vent:false,focus:0,corrStep:0,dlgOpen:false,bellStep:-1,letterStep:0,exp:0,col:0,dmgP:0,dmgAI:[0,0,0]};
 const $=id=>document.getElementById(id);
 function objective(){const f=S.flags;
-if(S.ended)return"守望交接完成（M1 通關）";
+if(S.ended)return"守望交接完成（M2 通關）";
 if(!f.breath)return"目標：守望台找沈守拙學讀呼吸";
 if(!f.heat)return"目標：測溫所找阿霧學熱計量";
 if(!f.survey)return"目標：溪谷巡查點按 F 巡查";
 if(!S.branch)return"目標：公會聯絡所找顧長夜三分支談判";
 if(!f.corridor)return S.corrStep===0?"目標：龍眠迴廊靜默鈴處按 F（先鈴）":"目標：龍眠迴廊熱氣閥處按 F（後閥）";
 return"目標：擊敗磐瞳（屏息集火、看前搖閃避）";}
-function closeDlg(){$("dlg").style.display="none";S.dlgOpen=false;}
-function say(name,text,btns){S.dlgOpen=true;S.keys={};$("dlg").style.display="block";$("dlgName").textContent=name;$("dlgText").textContent=text;
+function closeDlg(){$("dlg").style.display="none";S.dlgOpen=false;S.choiceOpen=false;}
+function say(name,text,btns){S.dlgOpen=true;S.choiceOpen=!!(btns&&btns.length>1);S.keys={};$("dlg").style.display="block";$("dlgName").textContent=name;$("dlgText").textContent=text;
 const b=$("dlgBtns");b.innerHTML="";(btns||[["關閉",closeDlg]]).forEach(([t,fn])=>{
 const btn=document.createElement("button");btn.textContent=t;btn.onclick=fn;b.appendChild(btn);});}
 function nearestNpc(){let best=null,bd=70;for(const n of NPCS){const d=Math.abs(n.x-S.x);if(d<bd){bd=d;best=n;}}return best;}
-function interact(){const n=nearestNpc();
+function interact(){if(S.ended){say("守望交接完成","M2 已通關，震動／熱／HP 計量已凍結，不再結算。支線 EXP／Col 為 demo 結案顯示，無升級／購物用途。");return;}
+const n=nearestNpc();
+if(Math.abs(S.x-120)<40&&!S.bossOn){say("隆貝爾廣場佈告欄","《溪水為什麼變燙》——完整版內容，M2 僅佈告欄呈現、不可玩，不假裝可玩。\n《銀沙與黑岩》——完整版內容，M2 僅佈告欄呈現、不可玩，不假裝可玩。\n可玩支線：《夜裡的守望鈴》找沈守拙；《沒有寄出的信》找白芷→陸小舟→白芷。");return;}
+if(S.bellStep>=0&&S.bellStep<3){const pts=[620,700,780],pt=pts[S.bellStep];
+ if(Math.abs(S.x-pt)>70){say("夜裡的守望鈴","守望點 "+(S.bellStep+1)+"/3 在溪岸 x≈"+pt+"。屏息期不移動、呼息期借霧換位、吸息期觀察記錄；靠近後按 F 值守。");return;}
+ const p=phaseAt(S.t,S.cycle);
+ if(p.id==="hold"){S.vib=Math.min(100,S.vib+30);say("夜裡的守望鈴","屏息期動了——鈴聲出賣你，震動 +30（現 "+Math.round(S.vib)+"／70 索敵）。等呼息借霧再值守，不鎖死。");return;}
+ const add=p.id==="exhale"?5:p.id==="inhale"?12:18;S.vib=Math.min(100,S.vib+add);S.bellStep++;
+ if(S.vib>=70){S.bellStep=0;S.vib=35;say("夜裡的守望鈴","震動跨越 70，霧棲生物索敵——值守失敗重來（震動冷卻至 35），不鎖死支線。");return;}
+ if(S.bellStep<3){say("夜裡的守望鈴","守望點 "+S.bellStep+"/3 完成（"+p.name+"，震動 +"+add+"，現 "+Math.round(S.vib)+"）。前往下一守望點 x≈"+pts[S.bellStep]+"。");return;}
+ say("鈴聲的來源","循聲潛行至銀沙溪段——夜行者是陸小舟，他夜裡替未寄出的信的收信人送藥。巡查隊同時逼近：抓人，制度有交代；放人，安靜與秘密保得住，但示警敏感度將被調降。無免費最優解。",
+ [["抓出夜行者",()=>bellEnd("caught")],["守住這一夜",()=>bellEnd("kept")]]);return;}
 if(S.branch&&!S.flags.corridor&&S.x>1040&&S.x<1220){
  if(S.corrStep===0){if(Math.abs(S.x-1080)>70){say("龍眠迴廊","先到靜默鈴（迴廊前段）按 F，順序不可反。");return;}
   S.corrStep=1;S.vib=Math.max(0,S.vib-10);say("靜默鈴","鈴聲壓住震動（−10）。再往前到熱氣閥按 F。");return;}
@@ -90,19 +113,47 @@ if(n.name==="顧長夜"&&!S.branch){
  if(!(S.flags.breath&&S.flags.heat&&S.flags.survey)){say(n.name,"教學與巡查未齊，沈守拙會擋下補課。先完成前置旗標。");return;}
  say(n.name,"三分支互斥，選定不可改：A 守約限採（示警閾值 30）／B 測繪定額（相位提前 5 秒預告）／C 強行開採（開場計量 40＋噴口常開）。",
  [["A 守約限採",()=>choose("A")],["B 測繪定額",()=>choose("B")],["C 強行開採",()=>choose("C")]]);return;}
+if(n.name==="沈守拙"&&S.flags.breath&&S.bellStep<0&&!S.flags.flag_f027_vigil_bell_ringer_caught&&!S.flags.flag_f027_vigil_bell_watch_kept){
+ say(n.name,"守望鈴在屏息期響了三次，巡溪的人什麼都沒找到。今夜你編入守望排班：三個溪岸守望點（x≈620／700／780），屏息不動、呼息借霧、吸息觀察；震動跨 70 索敵、值守重來不鎖死。",
+ [["接取《夜裡的守望鈴》",()=>{S.bellStep=0;closeDlg();say("夜裡的守望鈴","已接取。前往守望點 1/3（x≈620），看相位再按 F。");}],["稍後",closeDlg]]);return;}
+if(n.name==="白芷"){
+ if(S.letterStep===0){S.letterStep=1;say(n.name,"信牆的規矩：只釘、不拆、不退。這封不一樣——收信人還活著，就住溪對岸。他不來領，也沒人敢送。去問陸小舟，他夜裡送藥，卻不敢送信。（信牆）");return;}
+ if(S.letterStep===1){say(n.name,"先去問陸小舟（x≈860）：藥是活下去，信是回頭看。問完再回來決定。");return;}
+ if(S.letterStep===2){say(n.name,"信在你手上。送達：他的安靜被打破，信牆空出一格；封存：信永遠不會被讀，牆還沒滿。兩種都是守望，無正確答案。",
+  [["送達",()=>letterEnd("delivered")],["封存",()=>letterEnd("sealed")]]);return;}
+ say(n.name+"・"+n.role,(S.flags.flag_f027_letter_sealed?"牆還沒滿。":S.flags.flag_f027_letter_delivered?"信牆空出一格，櫃檯多了一枚守望鈴紙鎮。":"")+"旅店 "+priceInfo(S.branch).inn+" Col。"+townInfo(S.branch));return;}
+if(n.name==="陸小舟"){
+ if(S.letterStep===1){S.letterStep=2;say(n.name,"我夜裡替他送藥，只放門口。信和藥不一樣——藥是活下去，信是回頭看。你若決定，就回溪聲亭找白芷，我不替你選。");return;}
+ if(S.letterStep===0){say(n.name,"潛行貼溪岸、聽鈴比看霧準。信牆的事，先去溪聲亭找白芷（反序觸發也可以，兩支線互為加成非門票）。");return;}
+ say(n.name+"・"+n.role,n.lines.join(" ")+(S.flags.flag_f027_vigil_bell_watch_kept?"（他記得你守住的那一夜）":S.flags.flag_f027_vigil_bell_ringer_caught?"（他對你態度轉冷）":""));return;}
+if(n.name==="陶銀紋"){const pr=priceInfo(S.branch);say(n.name+"・"+n.role,"黑岩鋼武器 "+pr.weapon+" Col（"+pr.note+"）。採集時機看相位，別在吸息亂敲。");return;}
+if(n.name==="顧長夜"&&S.branch){say(n.name+"・"+n.role,townInfo(S.branch)+"。");return;}
+if(n.name==="沈守拙"&&S.branch){say(n.name+"・"+n.role,townInfo(S.branch)+"。");return;}
 say(n.name+"・"+n.role,n.lines.join(" "));}
+function bellEnd(k){closeDlg();S.bellStep=3;
+if(k==="caught"){S.flags.flag_f027_vigil_bell_ringer_caught=1;S.exp+=14500;S.col+=2800;
+say("夜裡的守望鈴・結案","攔下陸小舟帶回守望台：鈴陣敏感度維持、守望威信鞏固。代價：退役者的秘密曝光、陸小舟信任破裂、信牆寄放關閉（既有信仍可處置）。flag_f027_vigil_bell_ringer_caught；EXP +14,500、Col +2,800（每位完成者各得）（demo 僅作結案顯示，無升級／購物用途）。");}
+else{S.flags.flag_f027_vigil_bell_watch_kept=1;S.exp+=14500;S.col+=2800;
+say("夜裡的守望鈴・結案","掩護陸小舟借呼息霧面離開，回報「鈴陣誤報、已校準」，夜間送藥改走正式路線計入震動預算。代價：你背負誤報紀錄，夜間示警閾值由 40 升至 50（僅夜間，主線示警閾值不變）。flag_f027_vigil_bell_watch_kept；EXP +14,500、Col +2,800（每位完成者各得）（demo 僅作結案顯示，無升級／購物用途）。");}}
+function letterEnd(k){closeDlg();S.letterStep=3;S.exp+=17500;S.col+=4200;
+if(k==="delivered"){S.flags.flag_f027_letter_delivered=1;
+say("沒有寄出的信・結案","敲門親手交信。他沉默很久收下，沒有邀你進屋；隔天溪聲亭收到一枚守望鈴紙鎮，信牆空出一格。代價：他的安靜被打破。flag_f027_letter_delivered；EXP +17,500、Col +4,200（demo 僅作結案顯示，無升級／購物用途）、守望鈴紙鎮（紀念品，無戰鬥數值）。");}
+else{S.flags.flag_f027_letter_sealed=1;
+say("沒有寄出的信・結案","不敲門，把信帶回重新釘上，多壓一枚紙鎮。白芷只說「牆還沒滿」。代價：信永遠不會被讀。flag_f027_letter_sealed；EXP +17,500、Col +4,200（demo 僅作結案顯示，無升級／購物用途）、守望鈴紙鎮（紀念品，無戰鬥數值）。");}}
 function choose(b){S.branch=b;closeDlg();
 if(b==="A")S.th=30; if(b==="C"){S.vib=40;S.vent=true;}
-say("談判結案","分支 "+b+" 已結案，效果即時生效（價格標籤屬 M2）。前往龍眠迴廊。");}
+const pr=priceInfo(b);say("談判結案","分支 "+b+" 已結案，效果即時生效：黑岩鋼武器 "+pr.weapon+" Col、旅店 "+pr.inn+" Col（"+pr.note+"）。城鎮狀態："+townInfo(b)+"。前往龍眠迴廊。");}
 function attack(){if(!S.bossOn||S.atkCd>0||S.ended||S.dlgOpen)return;
 if(Math.abs(S.x-1340)>60){$("warn").textContent="⚔ 距磐瞳太遠（需 ≤60），靠近再攻擊";return;}
 S.atkCd=.5;S.focus=4;S.idle=0;const p=phaseAt(S.t,S.cycle);
-const dmg=p.id==="hold"?1400:800;S.bossHp=Math.max(0,S.bossHp-dmg);S.vib=Math.min(100,S.vib+6*p.mult);checkBoss();}
+const dmg=p.id==="hold"?1400:800;S.dmgP+=Math.min(dmg,S.bossHp);S.bossHp=Math.max(0,S.bossHp-dmg);S.vib=Math.min(100,S.vib+6*p.mult);checkBoss();}
 function checkBoss(){if(S.bossHp<=0&&!S.ended){S.bossOn=false;S.shadow=5;
 say("石門開啟","磐瞳退回霧中。石門後巨影翻身——非戰鬥演出，巨龍不登場、不露全貌。");}}
-function retry(){S.focus=0;S.php=7630;S.bossHp=46667;S.vib=S.branch==="C"?40:0;S.heat=0;S.bossOn=true;
+function retry(){S.dmgP=0;S.dmgAI=[0,0,0];S.focus=0;S.php=7630;S.bossHp=46667;S.vib=S.branch==="C"?40:0;S.heat=0;S.bossOn=true;
 say("重試","分支修正保留（"+S.branch+"），計量依規則重置。");}
-function update(dt){if(S.dlgOpen)return;S.steps++;S.focus=Math.max(0,S.focus-dt);S.t+=dt;S.idle+=dt;S.atkCd=Math.max(0,S.atkCd-dt);S.dodge=Math.max(0,S.dodge-dt);
+function update(dt){if(S.dlgOpen)return;
+if(S.ended){$("warn").textContent="守望交接完成・計量已凍結";$("objective").textContent=objective();return;} // 結案後凍結 t/steps/震動/熱/HP，不再結算燙傷或衰減
+S.steps++;S.focus=Math.max(0,S.focus-dt);S.t+=dt;S.idle+=dt;S.atkCd=Math.max(0,S.atkCd-dt);S.dodge=Math.max(0,S.dodge-dt);
 const sp=(S.heat>=60?70:130)*dt;
 if(S.keys.left)S.x-=sp; if(S.keys.right)S.x+=sp;
 S.x=Math.max(40,Math.min(1420,S.x));
@@ -115,15 +166,16 @@ if(S.heat>=100)S.php-=7630*.01*dt;
 if(S.x>1260&&S.branch&&!S.bossOn&&!S.ended&&S.shadow<=0){S.bossOn=true;$("bossWrap").style.display="block";}
 if(S.bossOn){const phase=S.bossHp>46667*.7?1:S.bossHp>46667*.4?2:3;
 if(phase===3&&S.cycle===120)S.cycleEff=90;else S.cycleEff=S.cycle;
-if(S.focus>0)S.bossHp=Math.max(0,S.bossHp-3*250*dt); // AI 隊友 3 名：僅玩家命中開啟的集火窗內輸出，掛機不打
+if(S.focus>0){const ad=Math.min(3*250*dt,S.bossHp);for(let i=0;i<3;i++)S.dmgAI[i]+=ad/3;S.bossHp=Math.max(0,S.bossHp-ad);} // AI 隊友 3 名：僅玩家命中開啟的集火窗內輸出，掛機不打
 S.bossT+=dt;const interval=phase===1?4:phase===2?3:2.4;
 if(S.bossT>interval-0.9&&S.tele===0)S.tele=0.9;
 if(S.tele>0){S.tele-=dt;if(S.tele<=0){S.bossT=0;
 if(S.dodge<=0){S.php-=phase===3?900:600;say("磐瞳","咆哮前搖命中！看雙提示用 Shift 閃避。",[["繼續",closeDlg]]);}}}
 checkBoss();
 if(S.php<=0){S.bossOn=false;say("敗北","可重試，分支修正保留。",[["重試 Boss",retry]]);}}
-if(S.shadow>0){S.shadow-=dt;if(S.shadow<=0){S.ended=true;
-say("守望交接","分支 "+S.branch+" 後日談：守望交接完成。M1 通關，🔵 不宣稱完工。");}}
+if(S.shadow>0){S.shadow-=dt;if(S.shadow<=0){S.ended=true;S.keys={};S.focus=0;
+$("warn").textContent="守望交接完成・計量已凍結"; // 立即清掉熱/震動殘留警告，不等關閉對話
+say("守望交接・分支 "+S.branch+" 後日談",epilogue(S.branch)+" 守望交接完成，計量已凍結。支線 EXP "+S.exp+"、Col +"+S.col+" 為 demo 結案顯示，無升級／購物用途。M2 通關，🔵 待六維評審，不宣稱完工。");}}
 // HUD
 $("phase").textContent=p.name;$("clock").textContent=Math.floor(S.t%(S.cycleEff||S.cycle))+"s / "+(S.cycleEff||S.cycle)+"s（正式 240s）";
 $("temp").textContent=p.temp+"°C";$("mult").textContent="×"+p.mult;
@@ -136,10 +188,17 @@ $("php").textContent=Math.max(0,Math.round(S.php));
 $("focus").textContent=S.bossOn?(S.focus>0?"・🔥集火窗 "+S.focus.toFixed(1)+"s":"・集火未觸發（先命中）"):"";
 $("bossHp").textContent=Math.round(S.bossHp)+" / 46,667（5 條）";
 $("bossfill").style.width=(S.bossHp/46667*100)+"%";
-$("warn").textContent=warnText(S.vib,S.heat,S.th);
+$("warn").textContent=S.ended?"守望交接完成・計量已凍結":warnText(S.vib,S.heat,S.th);
 $("objective").textContent=objective();
 $("state").textContent=ZONES.reduce((a,z)=>Math.abs(z.x-S.x)<Math.abs(a.x-S.x)?z:a).name+(S.vent?"・噴口常開":"");
-document.body.dataset.state=JSON.stringify({x:Math.round(S.x),branch:S.branch,flags:S.flags,bossHp:Math.round(S.bossHp),ended:S.ended,th:S.th,vib:Math.round(S.vib),focus:+S.focus.toFixed(2),corrStep:S.corrStep,dlgOpen:S.dlgOpen});
+const pr2=priceInfo(S.branch);
+$("price").textContent="🏷 黑岩鋼武器 "+pr2.weapon+" Col・旅店 "+pr2.inn+" Col（"+pr2.note+"）";
+$("town").textContent="🏘 城鎮狀態："+townInfo(S.branch);
+$("side").textContent="支線：守望鈴 "+(S.flags.flag_f027_vigil_bell_ringer_caught?"已結案（抓出）":S.flags.flag_f027_vigil_bell_watch_kept?"已結案（守住）":S.bellStep>=0&&S.bellStep<3?"值守 "+S.bellStep+"/3":"未接取（沈守拙）")+"・未寄出的信 "+(S.letterStep>=3?"已結案":S.letterStep===0?"未接取（白芷）":S.letterStep===1?"問陸小舟":"回白芷決定")+"・EXP "+S.exp+"・Col +"+S.col+"（demo 結案顯示，無升級／購物用途）";
+const tot=S.dmgP+S.dmgAI[0]+S.dmgAI[1]+S.dmgAI[2];
+if(tot>0){$("dmgP").style.width=(S.dmgP/tot*100)+"%";for(let i=0;i<3;i++)$("dmgA"+i).style.width=(S.dmgAI[i]/tot*100)+"%";
+$("dmgLegend").textContent="玩家 "+Math.round(S.dmgP)+"／AI隊友 "+S.dmgAI.map(v=>Math.round(v)).join("・")+"（3名固定、同率分色）";}
+document.body.dataset.state=JSON.stringify({x:Math.round(S.x),branch:S.branch,flags:S.flags,bossHp:Math.round(S.bossHp),ended:S.ended,th:S.th,vib:Math.round(S.vib),focus:+S.focus.toFixed(2),corrStep:S.corrStep,dlgOpen:S.dlgOpen,price:pr2.weapon,inn:pr2.inn,town:townInfo(S.branch),bellStep:S.bellStep,letterStep:S.letterStep,exp:S.exp,col:S.col,dmgP:Math.round(S.dmgP),dmgAI:S.dmgAI.map(v=>Math.round(v))});
 }
 const cv=$("c"),ctx=cv.getContext("2d");
 function draw(){const W=cv.width=innerWidth,H=cv.height=innerHeight,p=phaseAt(S.t,S.cycle);
@@ -176,7 +235,7 @@ function frame(now){let dt=Math.min(.25,(now-last)/1000);last=now;acc+=dt;let n=
 while(acc>=STEP&&n<5){update(STEP);acc-=STEP;n++;}if(n===5)acc=0;draw();requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
 addEventListener("keydown",e=>{const k=e.key.toLowerCase();
-if(S.dlgOpen){if((k==="f"||k==="enter")&&!(!S.branch&&S.flags.survey&&nearestNpc()&&nearestNpc().name==="顧長夜"))closeDlg();return;}
+if(S.dlgOpen){if((k==="f"||k==="enter")&&!S.choiceOpen)closeDlg();return;}
 if(k==="a"||k==="arrowleft")S.keys.left=1;if(k==="d"||k==="arrowright")S.keys.right=1;
 if(k==="f")interact();if(k==="e"||k==="j")attack();
 if(k==="shift"||k===" "){S.dodge=.35;S.idle=0;}});
@@ -189,12 +248,19 @@ $("sp120").onclick=()=>{S.cycle=120;$("sp120").classList.add("active");$("sp240"
 $("sp240").onclick=()=>{S.cycle=240;$("sp240").classList.add("active");$("sp120").classList.remove("active");};
 $("viewBtn").onclick=()=>{S.view=S.view==="3d"?"2d":"3d";$("viewBtn").textContent=S.view==="3d"?"2D fallback":"3D 主畫面";};
 // 驗證掛鉤：三分支自動通關模擬（同狀態機）
-window.__M1__={S,interact,attack,choose,update,closeDlg,
-simulate(branch){const go=x=>{S.x=x;interact();closeDlg();};
-go(320);go(520);go(720);S.x=920;interact();choose(branch);closeDlg();
-const startVib=S.vib,th=S.th;go(1080);go(1160);S.x=1340;update(STEP);closeDlg();
+window.__M2__={S,interact,attack,choose,update,closeDlg,bellEnd,letterEnd,priceInfo,townInfo,epilogue,
+simulate(branch,bell="kept",letter="delivered"){const go=x=>{S.x=x;interact();closeDlg();};
+go(320);go(520);go(720);
+// 支線1.5：守望鈴（呼息期值守）＋未寄出的信（白芷→陸小舟→白芷）
+S.x=320;interact();document.querySelectorAll; // 接取對話以按鈕進行，模擬直接置狀態等同按下接取
+S.bellStep=0;closeDlg();S.t=65; // 120s輪呼息期（60-90s）
+go(620);go(700);go(780);bellEnd(bell);closeDlg();
+go(180);go(860);S.x=180;interact();letterEnd(letter);closeDlg();
+S.x=920;interact();choose(branch);closeDlg();
+const startVib=S.vib,th=S.th,price=priceInfo(branch),town=townInfo(branch);go(1080);go(1160);S.x=1340;update(STEP);closeDlg();
 for(let i=0;i<60*180&&!S.ended;i++){closeDlg();if(i%30===0)attack();S.dodge=.35;update(STEP);}
-return{branch,startVib,th,forecast:branch==="B",vent:S.vent,ended:S.ended,bossHp:Math.round(S.bossHp),php:Math.round(S.php),flags:S.flags};}};
+return{branch,startVib,th,forecast:branch==="B",vent:S.vent,ended:S.ended,bossHp:Math.round(S.bossHp),php:Math.round(S.php),flags:S.flags,price,town,epilogue:epilogue(branch),exp:S.exp,col:S.col,dmgP:Math.round(S.dmgP),dmgAI:S.dmgAI.map(v=>Math.round(v))};}};
+window.__M1__=window.__M2__;
 if(new URLSearchParams(location.search).get("branch")){
 const r=window.__M1__.simulate(new URLSearchParams(location.search).get("branch"));
 document.body.dataset.result=JSON.stringify(r);}
