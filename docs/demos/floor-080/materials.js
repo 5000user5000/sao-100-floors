@@ -95,6 +95,8 @@ function loadPBRSuite(key) {
 
 // 像素尺寸換算：像素寬(m) = 2 * d * tan(39.66°) / 1600 ≈ 0.00104 * d；圖案週期 < 2 px 淡出
 // 統一表面 shader（TD-1c）：一個共用 shader，靠 uniform 切換 M1～M7 模式
+// M-2b：表面 shader 的版本只在開機時決定一次。lite 給手機（M-1c 接上分級之前，用 ?tdSurf=lite 強制）
+const SURFACE_BUILD = new URLSearchParams(location.search).get("tdSurf") === "lite" ? "lite" : "full";
 const allSurfaceMats = [];
 function makeSurfaceMat(opts) {
   const {
@@ -177,11 +179,14 @@ function makeSurfaceMat(opts) {
     roughnessMap: suite.rough,
     metalness,
     roughness: 1.0,
-    vertexColors: useVertexColors,
+    // M-2b：一律開頂點色，少一個 program 變體；不吃頂點色的材質由 uUseVCol = 0 忽略 vColor
+    vertexColors: true,
     color: useVertexColors ? 0xffffff : 0x98a6b8,
 });
+  mat.userData.tdUseVCol = useVertexColors; // 需要「原本吃不吃頂點色」時讀這個，不要讀 mat.vertexColors
 
   const tdUniforms = {
+    uUseVCol: { value: useVertexColors ? 1.0 : 0.0 }, // 只乘 rgb：灰盒頂點色是 VEC3，表面材質不透明
     uTriScale: { value: uTriScaleVal },
     uTexMeanLum: { value: realSpec.meanLum },
     uDetailStrength: { value: detailStrength },
@@ -279,7 +284,8 @@ function makeSurfaceMat(opts) {
     modeUp, modeSide, age, ageRimBoost, vertexSat,
   };
   mat.userData.tdUniforms = tdUniforms;
-  mat.customProgramCacheKey = () => `td-surf-v1-${key}-${useVertexColors}`;
+  // M-2b：原始碼不隨 key／useVertexColors 改變（差別全在 uniform），所以 cache key 只分開機版本
+  mat.customProgramCacheKey = () => `td-surf-v2-${SURFACE_BUILD}`;
 
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, tdUniforms);
@@ -339,6 +345,13 @@ function makeSurfaceMat(opts) {
       uniform float uRustWet, uRustMacro, uAbrasionAmt, uFlakeAmt, uBaseY, uQRustTail, uQFlake;
       uniform float uZincPatina, uRailPolish, uBrassVerdi, uWarrenTruss, uArchedWin, uGearLouvers, uChainLinks;
       uniform float uWindowOn, uTdWinPost, uDusk, uTime, uIsDay;
+      uniform float uUseVCol;
+      // M-2b：精簡版少掉低畫質本來就關掉的功能（鉚釘、冰裂 voronoi、鏽尾、剝漆、水痕、3 圈以後的積雪環）
+      #ifdef TD_SURF_LITE
+        #define TD_DRIFT_RINGS 2
+      #else
+        #define TD_DRIFT_RINGS 6
+      #endif
       varying vec3 vTriPos;
       varying vec3 vTriNorm;
       varying float vInstBaseY;
@@ -400,6 +413,7 @@ function makeSurfaceMat(opts) {
         rivetOut = 0.0;
         dRivetOut = 10.0;
         rivetGradOut = vec2(0.0);
+        #ifndef TD_SURF_LITE
         if (doRivets > 0.5) {
           if (cornerMode > 0.5) {
             vec2 cOff = toEdge - vec2(rOffset);
@@ -427,6 +441,7 @@ function makeSurfaceMat(opts) {
           }
           rivetOut *= tdFade(camDist, fNear, fFar);
         }
+        #endif
       }
       float tdCatwalkBridgeMask(vec3 wp3) {
         if (uCatwalkMask < 0.5) return 1.0;
@@ -442,6 +457,9 @@ function makeSurfaceMat(opts) {
       }
 
       float tdEvalIceVoronoi(vec2 wp, float camDist) {
+      #ifdef TD_SURF_LITE
+        return smoothstep(0.65, 0.85, tdNoise(wp / 2.5)) * 0.35 * tdFade(camDist, 15.0, 40.0);
+      #else
         if (uQVoronoi < 0.5) return smoothstep(0.65, 0.85, tdNoise(wp / 2.5)) * 0.35 * tdFade(camDist, 15.0, 40.0);
         vec2 g = floor(wp / 2.5), f = fract(wp / 2.5);
         float f1 = 8.0, f2 = 8.0;
@@ -454,6 +472,7 @@ function makeSurfaceMat(opts) {
           }
         }
         return tdLine((f2 - f1) * 2.5, 0.004) * tdFade(camDist, 15.0, 40.0);
+      #endif
       }
 
       // tdFbm2 的分位數表（TD 以 40 萬點實測；T(c) = 讓面積等於 c 的門檻）
@@ -495,8 +514,9 @@ function makeSurfaceMat(opts) {
         return m;
       }
     `;
-    shader.fragmentShader = shader.fragmentShader
+    shader.fragmentShader = (SURFACE_BUILD === "lite" ? "#define TD_SURF_LITE\n" : "") + shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${triFn}`)
+      .replace("#include <color_fragment>", "diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb, uUseVCol);")
       .replace(
         "#include <map_fragment>",
         `#ifdef USE_MAP
@@ -691,6 +711,7 @@ function makeSurfaceMat(opts) {
             wm.wet = max(wm.wet, 0.6 * lugEdge);
             lugTop = smoothstep(0.97, 0.995, nIz) * worn * ironW;
           }
+          #ifndef TD_SURF_LITE
           if (!isGrating && uQRustTail > 0.5 && effModeUp > 0.5 && effModeUp < 1.5 && uRivetsUp * uQRivetsUp > 0.5 && upMix > 0.5) {
             float tail = 0.0;
             for (int i = 1; i <= 2; i++) {
@@ -702,6 +723,7 @@ function makeSurfaceMat(opts) {
             }
             wm.wet = max(wm.wet, 0.8 * tail);
           }
+          #endif
 
           float isM3Side = (effModeSide > 0.5 && effModeSide < 1.5) ? (1.0 - upMix) : 0.0;
           float effRustWet = mix(uRustWet, 1.0, isM3Side);
@@ -731,10 +753,12 @@ function makeSurfaceMat(opts) {
           diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, rustMask);
           seamDebugOut = clamp(max(1.0 - dSeam / 0.15, 1.0 - dRivet / 0.15), 0.0, 1.0);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.107, 0.110), abrasionOut * 0.8);
+          #ifndef TD_SURF_LITE
           if (!isGrating && uQFlake > 0.5 && effFlakeAmt > 0.01) {
             float flake = (1.0 - step(0.3, abs(wNorm.y))) * seamNear * smoothstep(0.62, 0.78, tdNoise(pcSide / 0.12)) * ageW * effFlakeAmt;
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.040, 0.036, 0.034), flake);
           }
+          #endif
           diffuseColor.rgb *= mix(1.0, 0.72, grimeMask);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), worn * 0.45);
           if (lugTop > 0.01) {
@@ -751,12 +775,14 @@ function makeSurfaceMat(opts) {
             rustMask *= (1.0 - polishOut);
           }
 
+          #ifndef TD_SURF_LITE
           if (!isGrating && abs(vTriNorm.y) < 0.3 && uStreakAmt * uQStreak > 0.01) {
             float below = uPlateSizeSide.y - fract(pcSide.y / uPlateSizeSide.y) * uPlateSizeSide.y;
             float streak = tdNoise(vec2(pcSide.x * 9.0, pcSide.y * 0.35)) * tdNoise(vec2(pcSide.x * 2.3 + 3.1, 0.0));
             streakOut = smoothstep(0.35, 0.75, streak) * (1.0 - smoothstep(0.0, 1.2, below)) * smoothstep(0.20, 0.40, rustSeam) * uStreakAmt * uQStreak * (0.4 + 0.6 * wm.lee) * (ageW / 0.7);
             diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, clamp(streakOut * 0.85, 0.0, 1.0));
           }
+          #endif
           if (uWindowOn > 0.5 && abs(vTriNorm.y) < 0.3) {
             float hBot = max(0.0, vTriPos.y - uBaseY);
             botGrimeOut = 1.0 - smoothstep(0.0, 1.5, hBot);
@@ -857,7 +883,7 @@ function makeSurfaceMat(opts) {
           vec3 wPerpS = vec3(-TD_WIND.z, 0.0, TD_WIND.x);
           float snowNoise = tdFbm2(vec2(dot(vTriPos, wPerpS) / 2.2, dot(vTriPos, TD_WIND) / 9.0));
           float drift = 0.0;
-          for (int i = 0; i < 6; i++) {
+          for (int i = 0; i < TD_DRIFT_RINGS; i++) {
             if (float(i) >= uQDriftCount) break;
             vec4 drRing = uDriftRings[i];
             if (drRing.w <= 0.0) continue;
@@ -1158,4 +1184,4 @@ const pbrMats = {
 
 const TD_MATS = Object.fromEntries(Object.entries(pbrMats).map(([k, m]) => [k, m.userData.tdParams]));
 
-export { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdPropLoader };
+export { SURFACE_BUILD, TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdPropLoader };
