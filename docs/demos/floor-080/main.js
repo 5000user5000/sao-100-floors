@@ -19,7 +19,7 @@ import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRe
 import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=f10f";
 import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=f10f";
 import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=f10f";
-import { TD_HALL_NPCS, buildMotionActors, updateMotion } from "./actors.js?v=f10f";
+import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=f10f";
 import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=f10f";
 import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=v1a";
 import { updateGroundDetailLOD } from "./zones/main-slab.js?v=f10f";
@@ -241,17 +241,26 @@ const windGeo = new THREE.BufferGeometry();
 windGeo.setAttribute("position", new THREE.BufferAttribute(windPos, 3));
 const windLineMat = new THREE.LineBasicMaterial({ color: 0xcce6ff, transparent: true, opacity: 0.34 });
 windLineMat.onBeforeCompile = (shader) => {
+  Object.assign(shader.uniforms, F80_FX_SKY);
   shader.vertexShader = "varying vec3 vWindWp;\n" + shader.vertexShader.replace(
     "#include <begin_vertex>",
     "#include <begin_vertex>\nvWindWp = (modelMatrix * vec4(transformed, 1.0)).xyz;"
   );
-  shader.fragmentShader = "varying vec3 vWindWp;\n" + shader.fragmentShader.replace(
+  shader.fragmentShader = "varying vec3 vWindWp;\n" + F80_FX_SKY_GLSL + shader.fragmentShader.replace(
+    "#include <opaque_fragment>",
+    `#include <opaque_fragment>
+    { // F-2b：一般混合，畫面 = 天空 + a × (src − 天空)，所以 src 上限是天空 × (1 + cap / a)
+      float s = normalize(vWindWp - cameraPosition).y;
+      gl_FragColor.rgb *= f80FxScale(gl_FragColor.rgb, f80FxSkyLum(s) * (1.0 + uFxCap / max(gl_FragColor.a, 1e-3)), s);
+    }`
+  ).replace(
     "#include <clipping_planes_fragment>",
     `#include <clipping_planes_fragment>
     if (vWindWp.x >= 23.0 && vWindWp.x <= 57.0 && vWindWp.z >= 818.0 && vWindWp.z <= 862.0 && vWindWp.y < 15.0) discard;`
   );
 };
 const windLines = new THREE.LineSegments(windGeo, windLineMat);
+windLines.onBeforeRender = f80FxSkyUpdate;
 scene.add(windLines);
 
 // 暖爐燈光由載入的 GLB brazier_glow_* 節點包圍盒中心自動建立

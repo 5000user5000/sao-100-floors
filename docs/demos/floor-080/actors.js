@@ -525,6 +525,31 @@ function updateMotion(dt) {
   updateEmberPools(w);
 }
 
+// F-2b（D-108 第 6 點）：風線和冰晶在天空前的亮度上限。上限用「背後天空有多亮」的估計值算：
+// 白天和黃昏隨仰角下降（共用天空在 sceneRT 的線性亮度實測擬合），夜晚各仰角接近常數；地平線以下不套，維持原樣。
+// uFxCap 是場景線性值的增量比例；ACES 在暗部會把比值放大約 1.5 倍，所以比規格的 0.15／0.35 緊。
+const F80_FX_SKY = { uFxSky: { value: 0.43 }, uFxNight: { value: 0 }, uFxCap: { value: 0.08 } };
+function f80FxSkyUpdate() {
+  const L = ctx.f80Sky?.lighting;
+  if (L) {
+    F80_FX_SKY.uFxSky.value = 0.2126 * L.fogColor.r + 0.7152 * L.fogColor.g + 0.0722 * L.fogColor.b;
+    F80_FX_SKY.uFxNight.value = L.night;
+  }
+  F80_FX_SKY.uFxCap.value = ctx.weather?.state === "shear" ? 0.18 : 0.08;
+}
+const F80_FX_SKY_GLSL = /* glsl */`
+  uniform float uFxSky, uFxNight, uFxCap;
+  float f80FxSkyLum(float s) {
+    float day = uFxSky * min(0.95, 0.088 / (max(s, 0.0) + 0.05));
+    return mix(day, uFxSky * 0.9, uFxNight);
+  }
+  // 回傳顏色的縮放量：src 亮度超過 limit 時壓回去；仰角 s ≤ 地平線時不壓
+  float f80FxScale(vec3 rgb, float limit, float s) {
+    float l = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+    return mix(1.0, min(1.0, limit / max(l, 1e-5)), smoothstep(-0.02, 0.0, s));
+  }
+`;
+
 // TD-3f：棧道冰晶氣流粒子（1500 點，R > 980 m 顯示）
 let iceMotesPoints = null;
 let iceMotesMat = null;
@@ -573,14 +598,17 @@ function buildIceMotes() {
         uPixelRatio: { value: renderer.getPixelRatio() },
         uSunDir: cloudUniforms.uSunDir,
         uDusk: moodUniforms.uDusk,
+        ...F80_FX_SKY,
       },
       vertexShader: /* glsl */`
         attribute float aHash;
         uniform float uPixelRatio;
         uniform vec3 uSunDir;
         varying float vGlint;
+        varying vec3 vMoteRay;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
+          vMoteRay = wp.xyz - cameraPosition;
           vec3 viewDir = normalize(cameraPosition - wp.xyz);
           vGlint = 1.0 + 3.0 * pow(max(0.0, dot(viewDir, normalize(uSunDir))), 24.0);
           gl_PointSize = mix(2.0, 3.0, aHash) * uPixelRatio;
@@ -590,12 +618,16 @@ function buildIceMotes() {
       fragmentShader: /* glsl */`
         uniform float uDusk;
         varying float vGlint;
+        varying vec3 vMoteRay;
+        ${F80_FX_SKY_GLSL}
         void main() {
           vec2 d = gl_PointCoord - 0.5;
           if (dot(d, d) > 0.25) discard;
           float nightMult = mix(1.0, 0.4, uDusk);
           vec3 col = vec3(0.85, 0.92, 1.0) * vGlint * nightMult;
-          gl_FragColor = vec4(col, 0.82 * nightMult);
+          float a = 0.82 * nightMult, s = normalize(vMoteRay).y;
+          col *= f80FxScale(col, uFxCap * f80FxSkyLum(s) / a, s); // 加色混合：增量 = col × a
+          gl_FragColor = vec4(col, a);
         }
       `,
     });
@@ -604,6 +636,7 @@ function buildIceMotes() {
   iceMotesPoints.name = "TD3f_IceMotes";
   iceMotesPoints.frustumCulled = false;
   iceMotesPoints.visible = false;
+  iceMotesPoints.onBeforeRender = f80FxSkyUpdate;
   scene.add(iceMotesPoints);
 }
 
@@ -1262,4 +1295,4 @@ function updateNPCs(dt, w) {
   }
 }
 
-export { TD_HALL_NPCS, buildMotionActors, updateMotion };
+export { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion };
