@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>第 027 層：龍眠溪谷與隆貝爾 — M2 機制完整版</title>
+<title>第 027 層：龍眠溪谷與隆貝爾 — M3 光影霧效版</title>
 <style>
 html,body{margin:0;height:100%;background:#0d161c;color:#e6eef2;font-family:"Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -23,7 +23,7 @@ button.active{background:#b45a1b;border-color:#ffae52}
 #info{display:none}#dlg{bottom:190px}.touch{display:inline-block}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div class="panel" id="ui"><b>第 027 層・龍眠溪谷與隆貝爾</b> 🔵 M2 機制完整版（未完工）<br>
+<div class="panel" id="ui"><b>第 027 層・龍眠溪谷與隆貝爾</b> 🔵 M3 光影霧效版（未完工）<br>
 <span id="objective">目標：前往守望台找沈守拙</span><br>
 移動 WASD／方向鍵・<b>F</b> 對話／互動・<b>E</b> 近距離攻擊（命中開集火窗）・<b>Shift</b> 閃避<br>
 呼吸：<button id="sp120" class="active">demo 120s/輪</button><button id="sp240">正式 240s/輪</button>
@@ -41,7 +41,7 @@ button.active{background:#b45a1b;border-color:#ffae52}
 <div class="panel" id="dlg"><b id="dlgName"></b><div id="dlgText"></div><div id="dlgBtns"></div></div>
 <div class="panel" id="info"><b>照表／紅線</b>：正式呼吸 <b>240 秒／輪</b>（四相位各 60 秒，Boss Phase3 正式 180 秒）；demo 預設壓縮 <b>120 秒／輪</b>（各 30 秒，Phase3 90 秒），比例不變、介面明寫兩者。震動 40 示警／70 索敵／100 驚擾；熱 60 減速／100 燙傷，離熱源 10 秒後 −10/s（現實秒計，倍速不吃懲罰）。<br>
 本 demo 為單人＋AI 隊友縮放版：正式設定磐瞳 5 血 420,000 HP、約 36 人攻略；demo HP 縮放為 46,667，機制不變，人數與數值經詮釋。<br>
-<b>紅線</b>：不定義鄰層內容；巨龍不戰鬥、不露全貌（僅呼吸時鐘與結尾巨影非戰鬥演出）；🔵 待六維評審，不宣稱完工／🟢。價格標籤、支線 1.5 條（守望鈴完整＋未寄出的信對話鏈）已於 M2 落實；《溪水為什麼變燙》《銀沙與黑岩》僅廣場佈告欄呈現、標示完整版內容不假裝可玩；光影素材屬 M3，本版未做。支線 EXP／Col 照表結算，<b>demo 內僅作結案顯示，無升級／購物用途</b>；守望交接完成後震動／熱／HP 計量凍結、不再結算燙傷。</div>
+<b>紅線</b>：不定義鄰層內容；巨龍不戰鬥、不露全貌（僅呼吸時鐘與結尾巨影非戰鬥演出）；🔵 待六維評審，不宣稱完工／🟢。價格標籤、支線 1.5 條（守望鈴完整＋未寄出的信對話鏈）已於 M2 落實；《溪水為什麼變燙》《銀沙與黑岩》僅廣場佈告欄呈現、標示完整版內容不假裝可玩；M3：呼吸四相位霧效/色溫連動（吸息霧退冷藍、屏息霧靜、呼息霧起暖橙溪光、餘震霧沉），霧層不遮擋巨影與 HUD；效能遙測 __M3__.perf（frame p50/p95、drawOps）。素材逐件重看 shared35：佈告欄/結晶/迷宮寶箱列候選（CC BY-SA 4.0 署名），glb 接入待全專案引擎統一，本版未接入不假裝。支線 EXP／Col 照表結算，<b>demo 內僅作結案顯示，無升級／購物用途</b>；守望交接完成後震動／熱／HP 計量凍結、不再結算燙傷。</div>
 <script>
 "use strict";
 const PHASES=[{id:"inhale",name:"吸息",temp:18,mult:1.5,fog:.18},{id:"hold",name:"屏息",temp:24,mult:1,fog:.45},
@@ -71,7 +71,7 @@ function epilogue(b){if(b==="A")return"沈守拙：「鈴還守得住，信任�
 if(b==="B")return"顧長夜：「定額照測繪走，保證金退還，後續委託全開。」沈守拙點頭收下相位紀錄。武器 7,000–13,000 Col、旅店 480／560，全部維持基準。";
 return"守望台的服務窗口關上了，生活玩家繞道而行；攻略補給一次性加碼送到前線。黑岩鋼武器跌至 5,950–11,050 Col，旅店排除漲價、仍 480／560（上限 650）。";}
 const S={x:120,y:0,t:0,cycle:120,vib:0,heat:0,away:99,idle:99,flags:{},branch:null,th:40,
-php:7630,bossHp:46667,bossOn:false,bossT:0,tele:0,dodge:0,atkCd:0,ended:false,shadow:0,view:"3d",keys:{},steps:0,vent:false,focus:0,corrStep:0,dlgOpen:false,bellStep:-1,letterStep:0,exp:0,col:0,dmgP:0,dmgAI:[0,0,0]};
+php:7630,bossHp:46667,bossOn:false,bossT:0,tele:0,dodge:0,atkCd:0,ended:false,shadow:0,view:"3d",keys:{},steps:0,vent:false,focus:0,corrStep:0,dlgOpen:false,menuOpen:false,bellStep:-1,letterStep:0,exp:0,col:0,dmgP:0,dmgAI:[0,0,0]};
 const $=id=>document.getElementById(id);
 function objective(){const f=S.flags;
 if(S.ended)return"守望交接完成（M2 通關）";
@@ -86,9 +86,9 @@ function say(name,text,btns){S.dlgOpen=true;S.choiceOpen=!!(btns&&btns.length>1)
 const b=$("dlgBtns");b.innerHTML="";(btns||[["關閉",closeDlg]]).forEach(([t,fn])=>{
 const btn=document.createElement("button");btn.textContent=t;btn.onclick=fn;b.appendChild(btn);});}
 function nearestNpc(){let best=null,bd=70;for(const n of NPCS){const d=Math.abs(n.x-S.x);if(d<bd){bd=d;best=n;}}return best;}
-function interact(){if(S.ended){say("守望交接完成","M2 已通關，震動／熱／HP 計量已凍結，不再結算。支線 EXP／Col 為 demo 結案顯示，無升級／購物用途。");return;}
+function interact(){if(S.menuOpen)return;if(S.ended){say("守望交接完成","已通關，震動／熱／HP 計量已凍結，不再結算。支線 EXP／Col 為 demo 結案顯示，無升級／購物用途。");return;}
 const n=nearestNpc();
-if(Math.abs(S.x-120)<40&&!S.bossOn){say("隆貝爾廣場佈告欄","《溪水為什麼變燙》——完整版內容，M2 僅佈告欄呈現、不可玩，不假裝可玩。\n《銀沙與黑岩》——完整版內容，M2 僅佈告欄呈現、不可玩，不假裝可玩。\n可玩支線：《夜裡的守望鈴》找沈守拙；《沒有寄出的信》找白芷→陸小舟→白芷。");return;}
+if(Math.abs(S.x-120)<40&&!S.bossOn){say("隆貝爾廣場佈告欄","《溪水為什麼變燙》——完整版內容，本版僅佈告欄呈現、不可玩，不假裝可玩。\n《銀沙與黑岩》——完整版內容，本版僅佈告欄呈現、不可玩，不假裝可玩。\n可玩支線：《夜裡的守望鈴》找沈守拙；《沒有寄出的信》找白芷→陸小舟→白芷。");return;}
 if(S.bellStep>=0&&S.bellStep<3){const pts=[620,700,780],pt=pts[S.bellStep];
  if(Math.abs(S.x-pt)>70){say("夜裡的守望鈴","守望點 "+(S.bellStep+1)+"/3 在溪岸 x≈"+pt+"。屏息期不移動、呼息期借霧換位、吸息期觀察記錄；靠近後按 F 值守。");return;}
  const p=phaseAt(S.t,S.cycle);
@@ -143,7 +143,7 @@ say("沒有寄出的信・結案","不敲門，把信帶回重新釘上，多壓
 function choose(b){S.branch=b;closeDlg();
 if(b==="A")S.th=30; if(b==="C"){S.vib=40;S.vent=true;}
 const pr=priceInfo(b);say("談判結案","分支 "+b+" 已結案，效果即時生效：黑岩鋼武器 "+pr.weapon+" Col、旅店 "+pr.inn+" Col（"+pr.note+"）。城鎮狀態："+townInfo(b)+"。前往龍眠迴廊。");}
-function attack(){if(!S.bossOn||S.atkCd>0||S.ended||S.dlgOpen)return;
+function attack(){if(!S.bossOn||S.atkCd>0||S.ended||S.dlgOpen||S.menuOpen)return;
 if(Math.abs(S.x-1340)>60){$("warn").textContent="⚔ 距磐瞳太遠（需 ≤60），靠近再攻擊";return;}
 S.atkCd=.5;S.focus=4;S.idle=0;const p=phaseAt(S.t,S.cycle);
 const dmg=p.id==="hold"?1400:800;S.dmgP+=Math.min(dmg,S.bossHp);S.bossHp=Math.max(0,S.bossHp-dmg);S.vib=Math.min(100,S.vib+6*p.mult);checkBoss();}
@@ -151,7 +151,7 @@ function checkBoss(){if(S.bossHp<=0&&!S.ended){S.bossOn=false;S.shadow=5;
 say("石門開啟","磐瞳退回霧中。石門後巨影翻身——非戰鬥演出，巨龍不登場、不露全貌。");}}
 function retry(){S.dmgP=0;S.dmgAI=[0,0,0];S.focus=0;S.php=7630;S.bossHp=46667;S.vib=S.branch==="C"?40:0;S.heat=0;S.bossOn=true;
 say("重試","分支修正保留（"+S.branch+"），計量依規則重置。");}
-function update(dt){if(S.dlgOpen)return;
+function update(dt){if(S.dlgOpen||S.menuOpen)return; // 對話/系統選單開啟全凍結：時間/計量/Boss/移動不推進
 if(S.ended){$("warn").textContent="守望交接完成・計量已凍結";$("objective").textContent=objective();return;} // 結案後凍結 t/steps/震動/熱/HP，不再結算燙傷或衰減
 S.steps++;S.focus=Math.max(0,S.focus-dt);S.t+=dt;S.idle+=dt;S.atkCd=Math.max(0,S.atkCd-dt);S.dodge=Math.max(0,S.dodge-dt);
 const sp=(S.heat>=60?70:130)*dt;
@@ -227,12 +227,20 @@ if(S.bossOn||S.shadow>0){const a=S.shadow>0?.35:.95;ctx.fillStyle="rgba(20,26,30
 ctx.beginPath();ctx.ellipse(W/2+220,H*.55,S.shadow>0?260:90,S.shadow>0?70:120,0,0,7);ctx.fill();
 ctx.fillStyle="#ff6b5e";if(S.bossOn)ctx.fillText(S.tele>0?"磐瞳 前搖！":"磐瞳",W/2+190,H*.4);}
 }
-for(let i=0;i<40;i++){const x=((i*211+performance.now()/90)%(W+300))-150,y=H*.3+((i*67)%(H*.5));
-ctx.fillStyle="rgba(225,238,242,"+(p.fog*.15)+")";ctx.beginPath();ctx.ellipse(x,y,150,28,0,0,7);ctx.fill();}
+// M3 霧效：相位密度/色溫/流速連動，alpha 上限確保巨影與 HUD 可讀
+const FOGC={inhale:[170,205,230],hold:[205,225,232],exhale:[240,205,165],stir:[190,200,205]}[p.id];
+const fogN=Math.round(14+p.fog*30),drift=p.id==="hold"?8:p.id==="exhale"?55:26;
+for(let layer=0;layer<3;layer++){const ly=H*(.34+layer*.2),la=p.fog*(.018+layer*.016);
+for(let i=0;i<fogN;i++){const x=((i*211+performance.now()/1000*drift*(1+layer*.6))%(W+340))-170,y=ly+((i*67)%(H*.16));
+ctx.fillStyle="rgba("+FOGC[0]+","+FOGC[1]+","+FOGC[2]+","+la+")";ctx.beginPath();ctx.ellipse(x,y,300-layer*50,44-layer*8,0,0,7);ctx.fill();}}
+if(p.id==="exhale"){const g=ctx.createRadialGradient(W/2,H*.86,10,W/2,H*.86,W*.45);g.addColorStop(0,"rgba(255,140,60,.20)");g.addColorStop(1,"rgba(255,140,60,0)");ctx.fillStyle=g;ctx.fillRect(0,H*.4,W,H*.6);}
+const vg=ctx.createRadialGradient(W/2,H/2,H*.42,W/2,H/2,H*.95);vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(4,10,14,.42)");ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+document.body.dataset.fog=p.id+":"+p.fog;PERF.ops=fogN*3+8;
 }
+const PERF={buf:new Float64Array(240),i:0,n:0,ops:0};
 let last=performance.now(),acc=0;const STEP=1/60;
 function frame(now){let dt=Math.min(.25,(now-last)/1000);last=now;acc+=dt;let n=0;
-while(acc>=STEP&&n<5){update(STEP);acc-=STEP;n++;}if(n===5)acc=0;draw();requestAnimationFrame(frame);}
+while(acc>=STEP&&n<5){update(STEP);acc-=STEP;n++;}if(n===5)acc=0;const t0=performance.now();draw();PERF.buf[PERF.i]=performance.now()-t0;PERF.i=(PERF.i+1)%240;if(PERF.n<240)PERF.n++;requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
 addEventListener("keydown",e=>{const k=e.key.toLowerCase();
 if(S.dlgOpen){if((k==="f"||k==="enter")&&!S.choiceOpen)closeDlg();return;}
@@ -247,12 +255,13 @@ b.onpointerup=()=>{if(S.keys[k])S.keys[k]=0;};});
 $("sp120").onclick=()=>{S.cycle=120;$("sp120").classList.add("active");$("sp240").classList.remove("active");};
 $("sp240").onclick=()=>{S.cycle=240;$("sp240").classList.add("active");$("sp120").classList.remove("active");};
 $("viewBtn").onclick=()=>{S.view=S.view==="3d"?"2d":"3d";$("viewBtn").textContent=S.view==="3d"?"2D fallback":"3D 主畫面";};
+window.__M3__={perf(){const a=Array.from(PERF.buf.slice(0,PERF.n)).sort((x,y)=>x-y);const q=f=>a.length?+a[Math.min(a.length-1,Math.floor(a.length*f))].toFixed(3):0;return{frames:PERF.n,drawMsP50:q(.5),drawMsP95:q(.95),drawOps:PERF.ops,fog:document.body.dataset.fog};}};
 // 驗證掛鉤：三分支自動通關模擬（同狀態機）
 window.__M2__={S,interact,attack,choose,update,closeDlg,bellEnd,letterEnd,priceInfo,townInfo,epilogue,
 simulate(branch,bell="kept",letter="delivered"){const go=x=>{S.x=x;interact();closeDlg();};
 go(320);go(520);go(720);
 // 支線1.5：守望鈴（呼息期值守）＋未寄出的信（白芷→陸小舟→白芷）
-S.x=320;interact();document.querySelectorAll; // 接取對話以按鈕進行，模擬直接置狀態等同按下接取
+S.x=320;interact(); // 接取對話以按鈕進行，模擬直接置狀態等同按下接取
 S.bellStep=0;closeDlg();S.t=65; // 120s輪呼息期（60-90s）
 go(620);go(700);go(780);bellEnd(bell);closeDlg();
 go(180);go(860);S.x=180;interact();letterEnd(letter);closeDlg();
@@ -264,4 +273,28 @@ window.__M1__=window.__M2__;
 if(new URLSearchParams(location.search).get("branch")){
 const r=window.__M1__.simulate(new URLSearchParams(location.search).get("branch"));
 document.body.dataset.result=JSON.stringify(r);}
-</script></body></html>
+</script>
+<link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
+<dialog id="sysmenu"></dialog>
+<script type="module">
+/* 共用系統選單（docs/shared/aincrad-ui，相對引用不複製；載入失敗不影響遊戲） */
+try{
+ const {createMenu,settingsPanel,syncSettings,paintVolume}=await import('../../shared/aincrad-ui/menu.js');
+ const dlg=document.getElementById('sysmenu');
+ const prefs={quality:'auto',show:true,skip:false,quiet:false,radar:true,muted:false,effects:70,ambient:50};
+ const menu=createMenu(dlg,{settings:['設定','SYSTEM']},'27');
+ menu.render({id:'settings',html:'<p role="note" style="margin:0 0 10px;padding:8px 10px;border:1px solid #d8a84e;border-radius:8px;color:#ffd27a">⚠ demo 設定標示：僅本頁 prefs 狀態，畫質／靜音／音量尚未接實際渲染與音效；選單開啟時遊戲已暫停。</p>'+settingsPanel(prefs),info:'選單開啟：遊戲暫停中'});
+ dlg.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;
+  if(a==='close')dlg.close();
+  if(a.startsWith('quality-')){prefs.quality=a.slice(8);syncSettings(dlg,prefs);menu.mode('畫質：'+prefs.quality);}
+  if(a.startsWith('toggle-')){const k=a.slice(7);if(k in prefs){prefs[k]=!prefs[k];syncSettings(dlg,prefs);}}});
+ dlg.addEventListener('input',e=>{if(e.target.type==='range')paintVolume(e.target);});
+ const btn=document.createElement('button');btn.textContent='系統選單';btn.id='sysmenu-btn';
+ const setPaused=v=>{if(window.__M2__&&window.__M2__.S){window.__M2__.S.menuOpen=v;if(v)window.__M2__.S.keys={};}document.body.dataset.sysmenuOpen=v?'1':'0';};
+ dlg.addEventListener('close',()=>setPaused(false));
+ btn.onclick=()=>{if(!dlg.open){setPaused(true);dlg.showModal();}};
+ document.body.appendChild(btn);
+ document.body.dataset.sysmenu='loaded';
+}catch(err){document.body.dataset.sysmenu='unavailable';}
+</script>
+</body></html>
