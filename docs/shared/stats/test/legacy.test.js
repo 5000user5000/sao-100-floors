@@ -146,4 +146,13 @@ describe('base_speed in a legacy profile', () => {
     assert.equal(S.moveSpeed('run', d, R), 4.5 * d.move_mult);
     assert.deepEqual(R.base_speed, { walk_m_s: 2.0, run_m_s: 4.5, sprint_m_s: 6.5 });
   });
+
+  test('keys left out come from the shared values, but the result must stay in order', () => {
+    const L = fromLegacy(R, { base_speed: { walk_m_s: 1.4 } });
+    assert.deepEqual(L.rules.base_speed, { walk_m_s: 1.4, run_m_s: 4.5, sprint_m_s: 6.5 });
+    // a floor whose only fast speed is 8.5 must say what sprint is, or sprint would be slower than run
+    assert.throws(() => fromLegacy(R, { base_speed: { walk_m_s: 4.2, run_m_s: 8.5 } }), /walk <= run <= sprint/);
+    const ok = fromLegacy(R, { base_speed: { walk_m_s: 4.2, run_m_s: 8.5, sprint_m_s: 8.5 } });
+    assert.equal(ok.rules.base_speed.sprint_m_s, 8.5);
+  });
 });

@@ -7,7 +7,8 @@ export interface LegacyProfile {
   /** Fixed HP max (e.g. a demo that always has 1000 HP). */
   hp_max?: number;
   /** The floor's own base speeds (state the reason in the floor docs). */
-  base_speed?: BaseSpeed;
+  /** Keys left out come from the shared values; the merged result must keep walk ≤ run ≤ sprint or fromLegacy throws. */
+  base_speed?: Partial<BaseSpeed>;
   durability?: {
     low_ratio?: number;
     low_damage_mult?: number;

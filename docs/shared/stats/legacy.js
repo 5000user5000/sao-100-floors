@@ -19,7 +19,8 @@ export function withRules(rules, patch = {}) {
 /**
  * profile = {
  *   hp_max,                       // fixed HP max (e.g. a demo that always has 1000 HP)
- *   base_speed: { walk_m_s, run_m_s, sprint_m_s },  // the floor's own base speeds (state the reason in the floor docs)
+ *   base_speed: { walk_m_s, run_m_s, sprint_m_s },  // the floor's own base speeds (state the reason in the floor docs);
+ *                                 // keys left out come from the shared values, and the result must keep walk <= run <= sprint
  *   durability: { low_ratio, low_damage_mult, min_ratio, percent_decimals },  // percent_decimals: round the % like the old code
  *   stamina: {
  *     sp_max, regen_per_s, regen_delay_s,  // fixed values instead of the attribute formulas
@@ -42,6 +43,12 @@ export function fromLegacy(rules, profile = {}) {
       ...(st.costs ? { costs: st.costs } : {}),
     },
   });
+  if (profile.base_speed) {
+    const b = patched.base_speed;
+    if (!(b.walk_m_s <= b.run_m_s && b.run_m_s <= b.sprint_m_s)) {
+      throw new Error(`fromLegacy: base_speed must keep walk <= run <= sprint after filling missing keys from the shared values (got ${b.walk_m_s} / ${b.run_m_s} / ${b.sprint_m_s}); set the missing keys in the profile`);
+    }
+  }
 
   function adjust(d) {
     const o = { ...d };
