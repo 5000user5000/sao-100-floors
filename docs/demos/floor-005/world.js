@@ -943,19 +943,35 @@ export async function startWorld() {
     }
   }
 
+  function setButtonLabel(id, icon, fullText, shortText) {
+    const btn = $(id);
+    if (!btn) return;
+    const icoEl = btn.querySelector('.ico');
+    const fullEl = btn.querySelector('.lbl-full');
+    const shortEl = btn.querySelector('.lbl-short');
+    if (icoEl && fullEl && shortEl) {
+      icoEl.textContent = icon;
+      fullEl.textContent = ` ${fullText}`;
+      shortEl.textContent = ` ${shortText}`;
+    } else {
+      btn.textContent = `${icon} ${fullText}`;
+    }
+    btn.setAttribute('aria-label', fullText);
+  }
+
   function updateBgmHud() {
     const label = currentBgmTrack === 'plains' ? '外環（plains）' : '無菌圈（town）';
     if (!audioActivated) {
       $('hud-bgm').textContent = '待點擊啟動';
-      $('btn-sound').textContent = '🔈 聲音：點擊啟動';
+      setButtonLabel('btn-sound', '🔈', '聲音：點擊啟動', '啟動');
       $('btn-sound').classList.remove('on');
     } else if (!soundOn) {
       $('hud-bgm').textContent = '已靜音';
-      $('btn-sound').textContent = '🔇 聲音：靜音';
+      setButtonLabel('btn-sound', '🔇', '聲音：靜音', '靜音');
       $('btn-sound').classList.remove('on');
     } else {
       $('hud-bgm').textContent = fallbackActive ? `${label}·合成備援` : label;
-      $('btn-sound').textContent = '🔊 聲音：開';
+      setButtonLabel('btn-sound', '🔊', '聲音：開', '開');
       $('btn-sound').classList.add('on');
     }
   }
@@ -964,6 +980,7 @@ export async function startWorld() {
     if (audioActivated) return;
     audioActivated = true;
     $('audio-banner').classList.add('hidden');
+    document.body.classList.add('audio-activated');
     ensureWebAudio();
     bgm.unlock();
     bgm.play(currentBgmTrack, { fadeInMs: 2200 });
@@ -1117,6 +1134,23 @@ export async function startWorld() {
   }
 
   // ─── HUD & Buttons ───────────────────────────────────────────────────────
+  const hudEl = $('hud');
+  const hudToggle = $('hud-toggle');
+  if (hudEl && hudToggle) {
+    const setHudExpanded = (expanded) => {
+      hudEl.classList.toggle('expanded', expanded);
+      hudToggle.setAttribute('aria-expanded', String(expanded));
+      hudToggle.setAttribute('aria-label', expanded ? '收合環境詳細資訊' : '展開環境詳細資訊');
+      const ico = hudToggle.querySelector('.hud-toggle-icon');
+      if (ico) ico.textContent = expanded ? '▴' : '▾';
+    };
+    hudToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setHudExpanded(!hudEl.classList.contains('expanded'));
+    });
+    setHudExpanded(false);
+  }
+
   let hintTimer = 0;
   function showHint(text, ms = 4200) {
     const h = $('hint');
@@ -1146,17 +1180,17 @@ export async function startWorld() {
     skyPreviewMode = (skyPreviewMode + 1) % 3;
     if (skyPreviewMode === 0) {
       skyClock.sync();
-      $('btn-sky').textContent = '🕒 天幕：現實 JST';
+      setButtonLabel('btn-sky', '🕒', '天幕：現實 JST', 'JST');
       $('btn-sky').classList.remove('on');
     } else if (skyPreviewMode === 1) {
       skyClock.setHours(22.5);
       skyClock.setSpeed(1);
-      $('btn-sky').textContent = '🌙 預覽：深夜天幕';
+      setButtonLabel('btn-sky', '🌙', '預覽：深夜天幕', '深夜');
       $('btn-sky').classList.add('on');
     } else {
       skyClock.setHours(12.5);
       skyClock.setSpeed(1);
-      $('btn-sky').textContent = '☀ 預覽：正午天幕';
+      setButtonLabel('btn-sky', '☀', '預覽：正午天幕', '正午');
       $('btn-sky').classList.add('on');
     }
   });
