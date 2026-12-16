@@ -19,11 +19,11 @@ import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRe
 import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=f10f";
 import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=f10f";
 import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=f10f";
-import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=f10f";
+import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=m3";
 import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=f10f";
-import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m2a";
+import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m3";
 import { updateGroundDetailLOD } from "./zones/main-slab.js?v=f10f";
-import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=v1a";
+import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=m3";
 import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=f10f";
 import { FIELD_FALLBACK } from "./zones/fields.js?v=f10f";
 import { createQuickTwins } from "./core/quickmat.js?v=m2a";
@@ -1962,11 +1962,11 @@ function sendProxies() {
 async function bootDraw() {
   _progress("載入地形");
   const proxy = _parallel ? sendProxies() : null;
-  // NPC、遊隼、冰晶、炭盆光池第一次更新時才建立。原本是第一個畫面幀（GLB／YAML 到之前）就建，
-  // 照舊在這個時間點呼叫一次：建好的內容和材質順序才跟原本一樣，也能跟著這批一起編
-  updateMotion(0);
   await worldReady;
   performance.mark("f11:world");
+  // NPC、遊隼、冰晶、炭盆光池在第一次 updateMotion 時建立，之後不重建。要等 GLB 和 YAML 都到了才呼叫：
+  // NPC 高度靠射線打 walkColliders，棧道火盆座標在 map.yaml。要在換替身材質和編譯之前呼叫
+  updateMotion(0);
   if (!skipIntro && window.__td?.shot) window.__td.shot("H1", true);
   _progress("準備材質");
   const propsShown = (window.__td.propsReady || Promise.resolve()).catch((e) => console.warn("props", e));

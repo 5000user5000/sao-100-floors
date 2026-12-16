@@ -840,7 +840,8 @@ const npcDummy = new THREE.Object3D();
 
 function sampleNpcGroundY(x, z, fallback = 0.4) {
   if (!walkColliders || walkColliders.length === 0) return fallback;
-  raycaster.set(new THREE.Vector3(x, 12.0, z), new THREE.Vector3(0, -1, 0));
+  // 起點只比基準高度高 2 m：從 12 m 往下打會先打到鍛造坊門口上方的構件，NPC 會站到 10 m 上
+  raycaster.set(new THREE.Vector3(x, fallback + 2.0, z), new THREE.Vector3(0, -1, 0));
   raycaster.far = 25.0;
   const hits = raycaster.intersectObjects(walkColliders, false);
   return hits.length > 0 ? hits[0].point.y : fallback;
