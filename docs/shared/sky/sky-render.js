@@ -86,6 +86,11 @@ export function detectQuality(renderer) {
 
 // ─── Loading (v0.3): which shared data is on its way, and how long it took ───
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+// the next animation frame (or 100 ms, for a hidden page that draws none)
+const nextFrame = () => new Promise((res) => {
+  const t = setTimeout(res, 100);
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { clearTimeout(t); res(); });
+});
 const DATA_LOAD = { stars: null, eclipses: null, heights: null };   // { promise, ms (null while loading) }
 function trackLoad(key, start) {
   if (DATA_LOAD[key]) return DATA_LOAD[key].promise;                 // once per page
@@ -309,13 +314,11 @@ float layerTau(vec2 xz, out float n) {
 float layerTDiff(float tau) { return 1.0 / (1.0 + 0.1125 * tau); }   // diffuse transmission (two-stream, g ≈ 0.85)
 // direct transmittance from the camera along rd through the main layer (stars, meteors, sun)
 float layerTransmit(vec3 rd) {
+  float T = 1.0, n = 0.0;   // one return: D3D's compiler warns about early ones around a loop
   if (uCam.y < uLayerBaseY) {
-    if (rd.y <= 0.0) return 1.0;
-    float n;
-    return exp(-layerTau(uCam.xz + rd.xz * ((uLayerBaseY - uCam.y) / rd.y), n) / max(rd.y, 0.02));
-  }
-  if (uCam.y < uDeckY) return exp(-(rd.y > 0.0005 ? (uDeckY - uCam.y) / rd.y : 1e7) * uCloudSigma);
-  return 1.0;
+    if (rd.y > 0.0) T = exp(-layerTau(uCam.xz + rd.xz * ((uLayerBaseY - uCam.y) / rd.y), n) / max(rd.y, 0.02));
+  } else if (uCam.y < uDeckY) T = exp(-(rd.y > 0.0005 ? (uDeckY - uCam.y) / rd.y : 1e7) * uCloudSigma);
+  return T;
 }
 `;
 
@@ -396,6 +399,7 @@ vec3 sunDisc(vec3 rd, vec3 sd, vec3 light, vec3 tint, float scale, float intensi
   vec3 c = light * tint * intensity;
   vec3 col = c * disc * (0.55 + 0.45 * limb) * 60.0 * (1.0 - hide) * (1.0 - uEnvPass);
   col += c * vis * (exp(-ang / (r * 2.2)) * 1.2 + exp(-ang / 0.04) * 0.35 + exp(-ang / 0.25) * 0.06);
+#if SKY_QUICK != 1   // (the quick sky has no corona: it is on screen a few seconds while the rest compiles)
   // totality: the corona comes out around the black disc
   float tot = occ * (1.0 - smoothstep(0.0005, 0.012, vis));
   if (tot > 0.0 && ang > r * 0.97) {
@@ -407,6 +411,7 @@ vec3 sunDisc(vec3 rd, vec3 sd, vec3 light, vec3 tint, float scale, float intensi
     float x = max(ang / r, 1.0);
     col += vec3(0.92, 0.95, 1.0) * max(light, vec3(0.25)) * tot * 1.4 * pow(1.0 / x, 3.2 + 1.6 * (1.0 - streak)) * streak * (1.0 - hide) * (1.0 - uEnvPass);
   }
+#endif
   return col;
 }
 
@@ -438,9 +443,17 @@ vec3 moonDisc(vec3 rd, vec3 md, vec3 sd, float illum, float night, vec3 tint, fl
   float z = sqrt(max(0.0, 1.0 - d * d));
   vec3 n = normalize(right * uv.x + up * uv.y - md * z);
   float lit = smoothstep(-0.04, 0.12, dot(n, sd)) * smoothstep(0.0, 0.02, illum);   // a hair-thin crescent near new moon (or in a solar eclipse) is invisible
+  vec3 ecl = vec3(1.0);
+#if SKY_QUICK == 1
+  // the quick sky (a few seconds while the rest compiles): no surface detail, a plain umbra
+  float maria = 0.8, crater = 1.0;
+  if (shadow.w > 0.5) {
+    vec2 so = vec2(dot(shadow.xyz - md, right), dot(shadow.xyz - md, up));
+    ecl = mix(vec3(0.04, 0.012, 0.004), vec3(1.0), smoothstep(shR.x, shR.y, length(uv * rad - so)));
+  }
+#else
   float maria = 0.62 + 0.38 * smoothstep(0.35, 0.65, vnoise(uv * 2.2 + 3.0) * 0.7 + vnoise(uv * 6.0) * 0.3);
   float crater = 1.0 - 0.18 * smoothstep(0.75, 0.95, vnoise(uv * 14.0));
-  vec3 ecl = vec3(1.0);
   if (shadow.w > 0.5) {   // a lunar eclipse: Earth's shadow on the disc (geometry from sky-core.js)
     vec2 so = vec2(dot(shadow.xyz - md, right), dot(shadow.xyz - md, up));
     float d = length(uv * rad - so);
@@ -449,6 +462,7 @@ vec3 moonDisc(vec3 rd, vec3 md, vec3 sd, float illum, float night, vec3 tint, fl
     copper += vec3(-0.15, 0.10, 0.22) * exp(-pow((d - shR.x * 0.985) / (shR.x * 0.04), 2.0)) * 0.6;   // faint turquoise rim
     ecl = copper * b;
   }
+#endif
   // earthshine lights the dark side at night; it fades toward full moon (so it never brightens an eclipse)
   return tint * maria * crater * (lit * 2.4 * ecl * (0.45 + 0.55 * night) + 0.035 * (1.0 - illum) * night) * mask + glow;
 }
@@ -1292,10 +1306,10 @@ export class AincradSky {
     this.uniforms.uIntro.value = 0;
     this.uniforms.uStarIntro.value = 0;
     this._envReady = false;
-    // the big shaders after the quick sky's first frame, so it does not wait behind them for a
-    // compile thread (or after 300 ms if nothing is drawn yet)
+    // the big shaders after the quick sky's first frame, so it does not wait behind them
     this._compileKick = () => { this._compileKick = null; this._startCompile().then(() => this._markReady(false)); };
-    setTimeout(() => this._compileKick?.(), 300);
+    // (a page that draws nothing yet: in the compile threads meanwhile, where the browser has them)
+    if (this._parallelCompile()) setTimeout(() => this._compileKick?.(), 300);
   }
 
   // like renderer.compileAsync, but a material disposed meanwhile (a quality change) just drops out
@@ -1313,25 +1327,53 @@ export class AincradSky {
     });
   }
 
+  _parallelCompile() {
+    try { return this.renderer.extensions.has('KHR_parallel_shader_compile'); } catch { return false; }
+  }
+
+  // every program of these materials linked now (what three.js does on their first draw)
+  _linkNow(mats) {
+    for (const m of mats) for (const prog of this.renderer.properties?.get(m).programs?.values() ?? []) prog.getUniforms?.();
+  }
+
   _startCompile() {
     if (this._compiling) return this._compiling;
     const r = this.renderer, t0 = now();
     this._compiling = (async () => {
       if (r.compile) {
-        const mats = new Set();
-        for (const o of this.group.children) {
-          // never drawn to the screen: the light's sky, and the projection while the low-resolution image stands in
-          if (o === this.skyEnvMesh || (o === this.skyProjMesh && this.skyScale < 1)) continue;
-          for (const m of r.compile(o, this.camera, this.scene)) mats.add(m);   // hidden objects included
-        }
-        if (this.skyScale < 1) {
-          // the small image of the sky (skyScale) is drawn into a render target as well
+        // one step per object drawn to the screen (hidden ones included), then the small image of
+        // the sky (skyScale), drawn into a render target. Never on screen: the light's sky, and the
+        // projection while the low-resolution image stands in for it.
+        const steps = [];
+        this.group.traverse((o) => {
+          if (!o.material || o === this.skyEnvMesh || (o === this.skyProjMesh && this.skyScale < 1)) return;
+          steps.push(() => {
+            for (let p = o; p !== this.group; p = p.parent) if (!p) return [];   // rebuilt meanwhile (the stars)
+            return r.compile(o, this.camera, this.scene);
+          });
+        });
+        if (this.skyScale < 1) steps.push(() => {
           const prev = r.getRenderTarget(), size = r.getDrawingBufferSize(_lowSize);
           r.setRenderTarget(this._lowTarget(Math.max(1, Math.round(size.x * this.skyScale)), Math.max(1, Math.round(size.y * this.skyScale))));
-          for (const m of r.compile(this._lowScene, this.camera)) mats.add(m);
+          const mats = r.compile(this._lowScene, this.camera);
           r.setRenderTarget(prev);
+          return mats;
+        });
+        if (this._parallelCompile()) {
+          // all at once, in the browser's compile threads
+          const mats = new Set();
+          for (const step of steps) for (const m of step()) mats.add(m);
+          await this._whenCompiled(mats);
+        } else {
+          // no parallel compiling (the Android phones measured): a shader blocks the page while it
+          // compiles, whenever that happens. One at a time, a frame between the slow ones, so the
+          // quick sky keeps moving instead of one long freeze.
+          for (const step of steps) {
+            const t = now();
+            this._linkNow(step());
+            if (now() - t > 30) await nextFrame();
+          }
         }
-        await this._whenCompiled(mats);
       }
       this._timing.compileMs = now() - t0;
       // then the image-based light's sky (into a render target: its own variant). Until it is built
@@ -1342,7 +1384,8 @@ export class AincradSky {
           r.setRenderTarget(this.lutReal);
           const envMats = r.compile(this.skyEnvMesh, this.camera, this.scene);
           r.setRenderTarget(prev);
-          await this._whenCompiled(envMats);
+          if (this._parallelCompile()) await this._whenCompiled(envMats);
+          else { await nextFrame(); this._linkNow(envMats); }
         }
         this._envReady = true;
       })();
@@ -1548,7 +1591,12 @@ export class AincradSky {
     const screen = (r) => r.getRenderTarget() === null;
     this.skyQuickMesh.onAfterRender = (r) => {
       if (!screen(r)) return;
-      if (this._compileKick) setTimeout(() => this._compileKick?.(), 0);
+      // the compiling starts two frames later: the quick sky's frame is on the screen by then (a
+      // compile in the browser's GPU process can hold up the frame before it)
+      if (this._compileKick && !this._kickQueued) {
+        this._kickQueued = true;
+        nextFrame().then(nextFrame).then(() => { this._kickQueued = false; this._compileKick?.(); });
+      }
       this._quickDrawn = true;
       this._timing.firstFrameMs ??= now() - this._t0;
     };

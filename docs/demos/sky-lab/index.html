@@ -41,10 +41,14 @@
     #err { position: fixed; inset: auto 14px 14px auto; max-width: 420px; color: #ffb4b4; font-size: 12px; white-space: pre-wrap; }
     @media (max-width: 700px) { #panel { width: calc(100vw - 28px); max-height: 52vh; overflow: auto; } #help { display: none; } }
   </style>
+  <!-- the sky's shared data starts downloading with the page, alongside three.js (loadSkyData picks it up) -->
+  <link rel="preload" href="../../shared/sky/data/bsc5.bin" as="fetch" crossorigin>
+  <link rel="preload" href="../../shared/sky/data/eclipses.json" as="fetch" crossorigin>
+  <link rel="preload" href="../../shared/sky/data/dome-heights.json" as="fetch" crossorigin>
   <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
       "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
     }
   }
@@ -480,6 +484,12 @@
     }
 
     // ── sky ──────────────────────────────────────────────────────────────────
+    // every download at once, first thing: the shared data (star catalogue, NASA eclipse table, every
+    // floor's dome height) and the constellation files. Nothing below waits for the shared data before
+    // the first frame: the sky picks it up as it arrives (progressive loading, v0.3).
+    const skyData = loadSkyData();
+    const conBase = '../../shared/sky/constellations/';
+    const conFiles = Promise.all(['floor-080.sample.json', 'earth-reference.json'].map(async (f) => (await fetch(conBase + f)).json()));
     const presetBase = '../../shared/sky/presets/';
     const presetIds = (await (await fetch(presetBase + 'index.json')).json()).presets;
     const presets = {};
@@ -489,18 +499,12 @@
 
     const params = new URLSearchParams(location.search);
     const startPreset = presetIds.includes(params.get('preset')) ? params.get('preset') : presetIds[0];
-    // progressive loading (v0.3): start the shared data, create the sky at once (it compiles its shaders
-    // in parallel and picks the data up as it arrives); only the constellation lines below need the catalogue
-    const skyData = loadSkyData();   // star catalogue, NASA eclipse table, every floor's dome height
     const sky = new AincradSky({ renderer, scene, camera, preset: presets[startPreset], quality: params.get('q') || autoQuality, starMode: params.get('stars') === 'earth' ? 'earth' : 'aincrad' });
-    await skyData;
     const clock = new AincradClock();
     sky.meteorRateScale = params.get('meteors') === '20' ? 20 : 1;
 
     // constellations: Floor 80's anchors (by HR number) + Earth asterisms for comparison
-    const conBase = '../../shared/sky/constellations/';
-    const f80 = await (await fetch(conBase + 'floor-080.sample.json')).json();
-    const earthRef = await (await fetch(conBase + 'earth-reference.json')).json();
+    const [f80, earthRef] = await conFiles;
     let labelDefs = [];
     function applyConstellations() {
       const on = $('lines').checked;
@@ -925,17 +929,30 @@
       await showResult(box, res);
     }
     // ?load=1: only the loading times of this page (sky.loadTimings), a few seconds instead of a minute;
-    // open it twice to see a cold and a warm shader cache
+    // open it twice to see a cold and a warm shader cache. The sky loads as on a floor without a
+    // loading screen (quick sky first, the full one when compiled); the longest pauses are timed too.
     async function showLoad() {
       const box = resultBox('等天空載入完成…');
-      await sky.precompile();
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));   // its first full frame
+      const gaps = [];
+      let last = performance.now(), watching = true;
+      const watch = () => { const t = performance.now(); if (t - last > 200) gaps.push(Math.round(t - last)); last = t; if (watching) requestAnimationFrame(watch); };
+      requestAnimationFrame(watch);
+      const t0 = performance.now();
+      while (performance.now() - t0 < 120000) {
+        const l = sky.loadTimings;
+        if (l.fullFrameMs != null && l.starsMs != null && Object.values(l.data).every((x) => x != null)) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      await new Promise((r) => setTimeout(r, 1500));   // the fade-in, and the light's sky after it
+      watching = false;
       const gl = renderer.getContext();
       let gpu = '';
       try { const ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''; } catch { /* restricted */ }
       const load = sky.loadTimings, ms = (x) => (x == null ? '—' : `${x} ms`);
       const device = { gpu, ua: navigator.userAgent, dpr: devicePixelRatio, detected: autoQuality, quality: sky.qualityName, hidden: document.hidden };
-      const markdown = `裝置：${gpu || '（瀏覽器不提供 GPU 名稱）'} · 畫質 ${sky.qualityName}\n載入：頁面開始後 ${ms(load.createdAt)} 建立天空（含下載 three.js）· 下載 星表 ${ms(load.data.stars)}、日月蝕表 ${ms(load.data.eclipses)}、層高 ${ms(load.data.heights)}\n從建立天空算起：shader 編譯 ${ms(load.compileMs)}（平行編譯 ${load.parallelCompile ? '有' : '沒有'}）、完整天空就緒 ${ms(load.readyMs)}、第一幀 ${ms(load.firstFrameMs)}、完整天空第一幀 ${ms(load.fullFrameMs)}、星星開始淡入 ${ms(load.starsMs)}`;
+      load.pausesMs = gaps.sort((a, b) => b - a).slice(0, 6);
+      load.pageFirstFrameMs = load.firstFrameMs == null ? null : load.createdAt + load.firstFrameMs;
+      const markdown = `裝置：${gpu || '（瀏覽器不提供 GPU 名稱）'} · 畫質 ${sky.qualityName}\n從頁面開始：第一幀 ${ms(load.pageFirstFrameMs)}・畫面停住超過 0.2 秒的地方 ${gaps.length ? load.pausesMs.map(ms).join('、') : '沒有'}\n載入：頁面開始後 ${ms(load.createdAt)} 建立天空（含下載 three.js）· 下載 星表 ${ms(load.data.stars)}、日月蝕表 ${ms(load.data.eclipses)}、層高 ${ms(load.data.heights)}\n從建立天空算起：shader 編譯 ${ms(load.compileMs)}（平行編譯 ${load.parallelCompile ? '有' : '沒有'}）、完整天空就緒 ${ms(load.readyMs)}、第一幀 ${ms(load.firstFrameMs)}、完整天空第一幀 ${ms(load.fullFrameMs)}、星星開始淡入 ${ms(load.starsMs)}`;
       await showResult(box, { kind: 'load', device, load, markdown });
     }
     async function showResult(box, res) {
@@ -958,6 +975,11 @@
     if (params.get('bench') === '1') setTimeout(showBench, 800);
     else if (params.get('load') === '1') showLoad();
     $('benchBtn').addEventListener('click', () => showBench());
+
+    // the shared data: the constellations need the real catalogue, the next eclipse the NASA table
+    await skyData.catch(() => {});
+    applyConstellations();
+    nextEclCache.key = -1;
 
     // ── automation hooks (screenshots, regression checks) ───────────────────
     window.__skyLab = {
