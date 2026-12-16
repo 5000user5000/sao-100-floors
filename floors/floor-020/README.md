@@ -26,7 +26,7 @@ human_curator: "@SYZBZ"
 | 昏影 | 25 分 | 長影向東，色溫轉暖 | 往西的回程路線有陰影走廊；迷宮石門的校準窗口在此時段開啟 |
 | 夜幕 | 35 分 | 人工星幕亮起，石陣冷卻，影子消失 | 溫度驟降，夜行怪物接管草原；鋼柱維修夾層只在此時段可進入 |
 
-> 🤝 **想一起建設這一層？** 本層層主 @SYZBZ（🟣 3D 實機演進中），歡迎以 Tier 2 相容擴寫加入——開放任務清單與快速加入步驟見 [`COLLABORATION.md`](./COLLABORATION.md)。
+> 🤝 **想一起建設這一層？** 本層層主 @SYZBZ（🟣 3D 實機演進中），歡迎以 Tier 2 相容擴寫加入——開放任務清單與快速加入步驟見 [`collaboration.md`](./collaboration.md)。
 
 ## 1. 空間結構與地圖拓撲（Map & Spatial Layout）
 
@@ -116,7 +116,7 @@ human_curator: "@SYZBZ"
 | [`boss.md`](./boss.md) | 守晷者（5 血條）階段機制、前搖 0.9–1.8 秒、LA 子午線 |
 | [`environment.yaml`](./environment.yaml) | 120 分鐘光照循環、熱壓 5 層、五感與玩法參數 |
 | [`audio.md`](./audio.md) | 四首配樂規格、影線動機 D4→G4→D5、四階段動態 stem 設計 |
-| [`COLLABORATION.md`](./COLLABORATION.md) | Tier 2 協作邀請、開放任務、已定案不可推翻清單 |
+| [`collaboration.md`](./collaboration.md) | Tier 2 協作邀請、開放任務、已定案不可推翻清單 |
 | [`quests/quest-shadow-last-inch.md`](./quests/quest-shadow-last-inch.md) | 主線《影子走完最後一寸》 |
 | [`quests/quest-sandlight-noon.md`](./quests/quest-sandlight-noon.md) | 支線《砂光村的正午》 |
 | [`quests/quest-apprentice-error.md`](./quests/quest-apprentice-error.md) | 支線《學徒的誤差》 |
