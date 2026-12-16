@@ -542,12 +542,31 @@ function buildTownProps() {
   const barrels = []; // { x, y, z, color }
 
   // 1. 英雄前景組（H1 專用）
-  steelCyls.push({ x: -14.2, y: townY + 1.5, z: 1006.7, r: 0.07, h: 3.0, rx: 0, ry: 0, rz: 0 });
+  // 燈桿和門框貼著炭盆光源，用跟大廳燈具一樣的深色鐵，才不會整枝被照成白色；只有燈頭自己發光
+  const heroIron = new THREE.MeshStandardMaterial({ color: 0x383a3e, roughness: 0.75, metalness: 0.65 });
+  tdAttachLight(heroIron);
+  const addHeroIron = (geo, list) => {
+    const m = new THREE.InstancedMesh(geo, heroIron, list.length);
+    m.castShadow = false;
+    m.receiveShadow = true;
+    list.forEach((s, i) => {
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.set(0, s.ry || 0, 0);
+      dummy.scale.set(s.sx || 1, s.sy || 1, s.sz || 1);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+    townPropsGroup.add(m);
+  };
+  addHeroIron(new THREE.CylinderGeometry(0.07, 0.07, 3.0, 8), [{ x: -14.2, y: townY + 1.5, z: 1006.7 }]);
   halos.push({ x: -14.2, y: townY + 2.6, z: 1006.7, size: 2.0 });
-  steelBoxes.push({ x: -9.6, y: townY + 2.1, z: 1005.0, sx: 0.18, sy: 4.2, sz: 0.18, rx: 0, ry: 0, rz: 0 });
-  steelBoxes.push({ x: -8.4, y: townY + 2.1, z: 1007.9, sx: 0.18, sy: 4.2, sz: 0.18, rx: 0, ry: 0, rz: 0 });
   const beamYaw = Math.atan2(1007.9 - 1005.0, -8.4 - (-9.6));
-  steelBoxes.push({ x: -9.0, y: townY + 4.1, z: 1006.45, sx: 3.2, sy: 0.22, sz: 0.18, rx: 0, ry: -beamYaw, rz: 0 });
+  addHeroIron(new THREE.BoxGeometry(1, 1, 1), [
+    { x: -9.6, y: townY + 2.1, z: 1005.0, sx: 0.18, sy: 4.2, sz: 0.18 },
+    { x: -8.4, y: townY + 2.1, z: 1007.9, sx: 0.18, sy: 4.2, sz: 0.18 },
+    { x: -9.0, y: townY + 4.1, z: 1006.45, sx: 3.2, sy: 0.22, sz: 0.18, ry: -beamYaw },
+  ]);
 
   // 2 & 3. 建築物衍生：防風帆布棚、桁架斜撐、窗帶光暈、店門口貨箱
   const awningPalette = [0x6e2f26, 0x8a6a2e, 0x3d4a55, 0x4f5a3a];
@@ -1372,11 +1391,11 @@ export { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup,
 
 // 主城其他炭盆（A01 轉移門廣場前景兩座燈籠籃 + 廣場四側，餘燼亭以外）；lighting.js 依原順序串接
 export const EMBERS_TOWN = [
-  // A01 轉移門廣場前景兩座燈籠籃 + 廣場四側
-  { x: -9.0, y: 1.5, z: 1006.5, w: 320.0 },
-  { x: -14.2, y: 2.6, z: 1006.7, w: 320.0 },
-  { x: 11.0, y: 1.4, z: 1016.0, w: 180.0 },
-  { x: -11.0, y: 1.4, z: 1020.0, w: 180.0 },
+  // A01 轉移門廣場前景兩座燈籠籃 + 廣場四側（強度跟大廳燈具同一級；原本 320／180 會把地面和旁邊的結構照到全白）
+  { x: -9.0, y: 1.5, z: 1006.5, w: 24.0 },
+  { x: -14.2, y: 2.6, z: 1006.7, w: 24.0 },
+  { x: 11.0, y: 1.4, z: 1016.0, w: 24.0 },
+  { x: -11.0, y: 1.4, z: 1020.0, w: 24.0 },
   // 主城其他炭盆（餘燼亭以外）
   { x: -41.5, y: 1.4, z: 528.0, w: 60.0 },
   { x: -62.0, y: 1.4, z: 790.0, w: 60.0 },
