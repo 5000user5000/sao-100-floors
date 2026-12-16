@@ -463,7 +463,7 @@ float lunarShadow(float d, vec2 R) {
 
 vec3 moonDisc(vec3 rd, vec3 md, vec3 sd, float illum, float night, vec3 tint, float scale, float glowK, float rad, vec4 shadow, vec2 shR, float bright) {
   float r = rad * scale;
-  if (uEnvPass > 0.5) return vec3(0.0);
+  if (uEnvPass > 0.5 || dot(rd, md) < 0.0) return vec3(0.0);   // (first: half the sky needs nothing below)
   vec3 right = normalize(cross(md, abs(md.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
   vec3 up = cross(right, md);
   vec3 dv = rd - md * dot(rd, md);
@@ -471,7 +471,6 @@ vec3 moonDisc(vec3 rd, vec3 md, vec3 sd, float illum, float night, vec3 tint, fl
   float ang = acos(clamp(dot(rd, md), -1.0, 1.0));
   float halo = exp(-ang / (r * 3.5)) * 0.05 + exp(-ang / 0.12) * 0.012;
   vec3 glow = tint * (0.15 + illum) * halo * glowK * (0.3 + 0.7 * night) * bright;
-  if (dot(rd, md) < 0.0) return vec3(0.0);
   float d = length(uv);
   float mask = 1.0 - smoothstep(0.96, 1.04, d);
   if (mask <= 0.0) return glow;
@@ -574,8 +573,9 @@ float hexEdgeDist(vec2 h) {
 // plate crystals, Bravais' law — skew rays see n' = sqrt(n² − sin²e)/cos e, so the dogs move out
 // from 22° as the source climbs and vanish above ~60°.
 vec3 iceHalo(vec3 rd, vec3 src) {
-  float th = degrees(acos(clamp(dot(rd, src), -1.0, 1.0)));
-  if (th > 60.0) return vec3(0.0);
+  float cs = dot(rd, src);
+  if (cs < 0.5) return vec3(0.0);                          // more than 60° away (before the acos)
+  float th = degrees(acos(min(cs, 1.0)));
   const vec3 D = vec3(21.54, 21.84, 22.37);
   vec3 h = smoothstep(D - 0.3, D + 0.15, vec3(th)) * exp(-max(vec3(th) - D, 0.0) / 3.0);
 #if SKY_OPTICS >= 2
@@ -608,8 +608,9 @@ float airy(float x) {
   return a * a;
 }
 vec3 corona(vec3 rd, vec3 src, float dUm) {
-  float th = acos(clamp(dot(rd, src), -1.0, 1.0));
-  if (th > 0.16) return vec3(0.0);
+  float cs = dot(rd, src);
+  if (cs < 0.98723) return vec3(0.0);                      // more than 0.16 rad away: cos 0.16 (before the acos)
+  float th = acos(min(cs, 1.0));
   float s = sin(th) * PI * dUm;
   const vec3 lam = vec3(0.65, 0.55, 0.45);
   vec3 c = vec3(0.0);
@@ -628,17 +629,17 @@ vec3 openSky(vec3 r) {
   vec3 col = skyLut(r, false) * max(uSunVisReal, 0.0006);   // a solar eclipse dims the sky
   // totality: twilight colours all round the horizon (sunlight from outside the moon's shadow)
 #if SKY_QUICK != 1   // (not in the quick sky: the twilight ring of a total eclipse)
-  col += skyLut(normalize(vec3(r.x, 0.04, r.z)), false) * vec3(1.0, 0.72, 0.5) * 0.035 * uOccReal * (1.0 - smoothstep(0.0, 0.03, uSunVisReal)) * exp(-r.y * 7.0);
+  if (uOccReal > 0.0) col += skyLut(normalize(vec3(r.x, 0.04, r.z)), false) * vec3(1.0, 0.72, 0.5) * 0.035 * uOccReal * (1.0 - smoothstep(0.0, 0.03, uSunVisReal)) * exp(-r.y * 7.0);
 #endif
   col += nightBase(r, md, uMoonIllumReal * uMoonBrightReal, uNightReal);
 #if SKY_NIGHTGLOW >= 2 && SKY_QUICK != 1
-  col += zodiacal(r, sd, uEclPoleReal);
+  if (sd.y < -0.2) col += zodiacal(r, sd, uEclPoleReal);   // (zero while the sun is above about −11.5°)
 #endif
   // discs and the Milky Way are drawn among the true places: refraction lifts the lower limb more
   // than the upper one, so a disc low on the horizon comes out flattened
   vec3 rT = refrDrop(r), sT = refrDrop(sd), mT = refrDrop(md);
 #if !SKY_QUICK
-  col += milkyWay(rT, uCelReal) * uStarFadeReal;
+  if (uStarFadeReal > 0.0) col += milkyWay(rT, uCelReal) * uStarFadeReal;
 #endif
 #if SKY_QUICK == 1
   col += gQuickDiscs;                        // the quick sky draws its discs once (see main)
@@ -764,16 +765,16 @@ vec3 domeSky(vec3 ro, vec3 rd, vec2 q, vec2 fw) {
   vec3 r = normalize(vec3(rd.x, max(rd.y, 0.0), rd.z));
   vec3 col = skyLut(r, true) * uExposure * max(uSunVisDome, 0.0006);
 #if SKY_QUICK != 1   // (not in the quick sky: the twilight ring of a total eclipse)
-  col += skyLut(normalize(vec3(r.x, 0.04, r.z)), true) * vec3(1.0, 0.72, 0.5) * 0.035 * uOccDome * (1.0 - smoothstep(0.0, 0.03, uSunVisDome)) * exp(-r.y * 7.0);
+  if (uOccDome > 0.0) col += skyLut(normalize(vec3(r.x, 0.04, r.z)), true) * vec3(1.0, 0.72, 0.5) * 0.035 * uOccDome * (1.0 - smoothstep(0.0, 0.03, uSunVisDome)) * exp(-r.y * 7.0);
 #endif
   col += nightBase(r, md, uMoonIllumDome * uMoonBrightDome, uNightDome);
 #if SKY_NIGHTGLOW >= 2 && SKY_QUICK != 1
-  col += zodiacal(r, sd, uEclPoleDome);
+  if (sd.y < -0.2) col += zodiacal(r, sd, uEclPoleDome);
 #endif
   col = mix(col, mix(uGradHor, uGradZen, pow(clamp(r.y, 0.0, 1.0), 0.45)), uGradMix);
   vec3 rT = refrDrop(r), sT = refrDrop(sd), mT = refrDrop(md);   // see openSky
 #if !SKY_QUICK
-  col += milkyWay(rT, uCelDome) * uMilky * uStarFadeDome;
+  if (uMilky * uStarFadeDome > 0.0) col += milkyWay(rT, uCelDome) * uMilky * uStarFadeDome;
   col += aurora(r);
 #endif
 #if SKY_QUICK == 1
@@ -832,6 +833,12 @@ void main() {
   vec2 fw = fwidth(qAll);
   vec2 q;
   float w = domeWeight(ro, rd, q);
+#if SKY_PART == 1
+  // the projection covers this pixel (it is drawn over it next): nothing of the real sky shows, so
+  // stop here. Under a dome that is most of the screen; without this the whole pass (tone mapping,
+  // dither, the write) ran for pixels no one sees (README, "跟 v0.2 比").
+  if (w >= 0.999) discard;
+#endif
   vec3 col = vec3(0.0);
 #if SKY_QUICK == 1
   // the quick sky draws the sun and moon once, as the part that covers this pixel most shows them
