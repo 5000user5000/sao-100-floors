@@ -1440,7 +1440,8 @@ export function validatePreset(preset) {
  * smooth curve that wraps round midnight. The curve runs through every point and never overshoots
  * them (monotone cubic, PCHIP), and is drawn in log(density), so visibility changes evenly. The
  * hours are the tower clock's, not a locked or shifted dome's. Weather fog adds on top; a floor can
- * take over for a story or weather event with sky.setFogOverride() (sky-render.js).
+ * take over for a story or weather event with sky.setFogOverride() (sky-render.js), or keep the
+ * curve's shape and scale its strength with sky.setFogScale().
  * fog.heightM (default null) makes the floor fog a layer that deep above the ground: the sky, stars and
  * meteors are then veiled by the fog on the slant path up through it. Without it the floor fog only
  * reaches the floor's own geometry (as in v0.2) and the sky stays clear however thick the fog.
@@ -1481,11 +1482,28 @@ export function fogCurveDensity(curve, hours) {
   const y = (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h * m1;
   return Math.exp(y);
 }
-/** The floor's own fog density at tower moment `ms` (before weather and overrides): the curve, else fog.density. */
-export function fogDensityAt(preset, ms) {
+/**
+ * The floor's own fog density at tower moment `ms` (before weather and overrides): the curve, else
+ * fog.density, times `scale` (sky.setFogScale(): the curve keeps its shape, its strength scales;
+ * at most FOG_DENSITY_MAX).
+ */
+export function fogDensityAt(preset, ms, { scale = 1 } = {}) {
   const f = preset.fog || {};
-  if (Array.isArray(f.densityCurve) && f.densityCurve.length) return fogCurveDensity(f.densityCurve, ((ms / 3600000 + 9) % 24 + 24) % 24);
-  return f.density ?? PRESET_DEFAULTS.fog.density;
+  const d = Array.isArray(f.densityCurve) && f.densityCurve.length
+    ? fogCurveDensity(f.densityCurve, ((ms / 3600000 + 9) % 24 + 24) % 24)
+    : f.density ?? PRESET_DEFAULTS.fog.density;
+  return scale === 1 ? d : Math.min(d * Math.max(Number(scale) || 0, 0), FOG_DENSITY_MAX);
+}
+/**
+ * A fog fade (sky.setFogOverride(), sky.setFogScale()): the value `t` seconds into a fade from
+ * `from` to `to` over `fadeS` seconds. Smoothstep in log(value), so visibility changes evenly; a 0
+ * at either end is reached exactly at the end (FOG_LOG_FLOOR stands in for it during the fade).
+ */
+export function fogFade(from, to, t, fadeS) {
+  if (!(fadeS > 0) || t >= fadeS) return to;
+  const x = Math.min(Math.max(t / fadeS, 0), 1), k = x * x * (3 - 2 * x);
+  const lg = (v) => Math.log(Math.max(v, FOG_LOG_FLOOR));
+  return Math.exp(lg(from) + (lg(to) - lg(from)) * k);
 }
 
 /** Moment shown by a floor's dome (a locked dome pins the JST hour of the current day). */

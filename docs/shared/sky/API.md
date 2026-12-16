@@ -93,6 +93,8 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setPlanets(on)`、`planetsOn` | 畫不畫行星（預設畫）。`planetState` 是最近一次算的 `planetsState()`（每過塔鐘 1 分鐘更新一次）；`describe().planets` 列出地平線上的行星（折射後的方位角、仰角和星等）。 |
 | `setFogOverride(density, { fadeS = 0 })` | 劇情或天氣事件時暫時接管樓層的霧：`density`（FogExp2，跟 `fog.density` 同單位）取代 preset 的 `fog.density`／`fog.densityCurve`，在 `fadeS` 秒內漸變。`null` 把霧還給 preset，同樣會漸變。天氣的霧照樣疊加。 |
 | `fogOverride` | 目前覆寫的目標密度；沒有覆寫時是 `null`（唯讀）。 |
+| `setFogScale(scale, { fadeS = 0 })` | 保留樓層的霧的形狀（`fog.densityCurve` 一天裡的起落，或固定的 `fog.density`），只把濃度乘上 `scale`（0 = 沒有樓層的霧，2 = 兩倍濃、能見度減半），在 `fadeS` 秒內漸變（跟 `setFogOverride` 一樣在 log 上漸變）。`null` 或 1 回到 preset 原本的濃度，同樣會漸變。`setFogOverride()` 的絕對濃度優先，交還時回到乘過倍數的曲線。天氣的霧和主雲層的霧不乘倍數。 |
+| `fogScale` | `setFogScale()` 的目標倍數；沒設是 1（唯讀）。`info().fogScale` 是目前漸變到的倍數。 |
 | `freezeAnimation(seconds)` | 把天空的動畫時間（星星閃爍、極光抖動、抖色、雨雪）固定在 `seconds`；`null` 恢復。其他東西本來就跟著塔鐘（日月星、雲和風、流星），所以塔鐘也固定時，每一幀都一樣：給截圖和回歸測試用。 |
 | `setConstellations(defs, { key, visible, color, opacity })` | 登記一組星座連線（預設隱藏）。`defs` 的格式見 README「樓層星座與傳說」。 |
 | `showConstellations(key, on)` | 顯示或隱藏一組星座連線。 |
@@ -273,7 +275,8 @@ new AincradSky({ renderer, scene, camera, preset,
 | `fogDensityForVisibility(m, contrast = 0.05)` | 能見度（公尺）→ FogExp2 密度：√(ln(1/contrast)) / m，約 1.731 / m。 |
 | `fogVisibilityM(density, contrast = 0.05)` | 反過來：密度 → 能見度（公尺）。 |
 | `fogCurveDensity(curve, hours)` | `fog.densityCurve` 在某個時刻（JST 的小時，跨 24 小時循環）的密度。 |
-| `fogDensityAt(preset, ms)` | 這一層在塔鐘時刻 `ms` 的霧密度（不含天氣與覆寫）：有曲線用曲線，沒有就用 `fog.density`。 |
+| `fogDensityAt(preset, ms, { scale = 1 })` | 這一層在塔鐘時刻 `ms` 的霧密度（不含天氣與覆寫）：有曲線用曲線，沒有就用 `fog.density`；再乘上 `scale`（`setFogScale` 的倍數，不超過 `FOG_DENSITY_MAX`）。 |
+| `fogFade(from, to, t, fadeS)` | 霧的漸變（`setFogOverride`、`setFogScale` 共用）：從 `from` 到 `to`、共 `fadeS` 秒的漸變，在第 `t` 秒的值。在 log 上做 smoothstep，能見度均勻變化；兩端是 0 也會剛好到。 |
 | `skyState(ms, preset, { refraction = true })` | 這一刻的完整狀態：真實天空與天幕各自的太陽、月亮、星空矩陣、日月蝕、流星。日月預設是折射後看到的位置（`apparentBody`）；日月蝕用真位置算。 |
 
 ---
@@ -315,4 +318,5 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
 19. **最低畫質 `minimal`（新增）**：`SKY_QUALITY_ORDER` 多了最後一級 `minimal`（mobile 再加上天空半解析度），`setAutoQuality` 預設最低降到它。樓層自己用等級名稱判斷的地方（例如 `name === 'mobile'` 才關陰影）要把 `minimal` 也算進去；只想降到 mobile 的樓層，傳 `minTier: 'mobile'`。
 21. **低階手機一開始就是 `minimal`，自動降級變快**：`detectQuality()` 對低階手機（GPU 在低階名單上，或記憶體 2 GB 以下）回傳 `minimal`，不再是所有手機都 `mobile`；判斷依據用新的 `deviceProfile()` 看。`setAutoQuality` 改成完整天空就緒後才開始量，每段 1.5 秒而不是 90 幀，太慢（超過目標兩倍）一段就降。低階手機想用 mobile 的樓層，建立天空時直接指定 `quality: 'mobile'`。
 22. **建立天空時就先編第一幀的 shader（內部改動，不用改程式）**：LUT 和簡化版天空在建構時就交給瀏覽器編，跟樓層建場景的時間重疊。簡化版的 shader 跟場景的燈光、陰影設定有關，所以建議**先加燈光、設好 `renderer.shadowMap.enabled`，再建立天空**；順序反過來也能跑，只是第一幀會再編一次（`loadTimings.earlyCompile` 是 `'miss'`）。
+23. **霧的倍數（新增，向下相容）**：`sky.setFogScale(k, { fadeS })` 保留霧曲線的起落、只調濃淡（第 9 層在 #305 的需求）。`fogDensityAt()` 多了選用的第三個參數 `{ scale }`；sky-core 多了 `fogFade()`。
 20. **第一次打開的編譯時間（內部改動，不用改程式）**：完整天空改成兩個 mesh 分兩次畫（真實天空 `skyMesh`，再用混合疊上本層投影的那一個，緊接在真實天空之後、跟不透明物件一起畫）；環境光改用簡化版天空的 shader 拍，而且在完整天空就緒之後才開始。樓層沒有直接動 `sky.group` 裡的 mesh 就不受影響。原因和量測見 README「放進樓層的載入流程」。

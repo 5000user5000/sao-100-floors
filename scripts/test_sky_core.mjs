@@ -168,6 +168,36 @@ describe('floor fog over the day', () => {
     assert.equal(core.fogDensityAt(core.resolvePreset({ floor: 9 }), 0), core.PRESET_DEFAULTS.fog.density);
     assert.equal(core.PRESET_DEFAULTS.fog.densityCurve, null);
   });
+  test('fogDensityAt scale (setFogScale): the curve keeps its shape, only its strength changes', () => {
+    const p = core.resolvePreset({ floor: 9, fog: { densityCurve: CURVE } });
+    const at = (h, scale) => core.fogDensityAt(p, Date.UTC(2026, 11, 16, h - 9 + 24, 30), scale == null ? undefined : { scale });
+    for (const k of [0.25, 0.5, 2]) {
+      for (let h = 0; h < 24; h++) {
+        assert.ok(Math.abs(at(h, k) / at(h) - k) < 1e-12, `${h} h × ${k}`);   // every hour by the same factor
+      }
+      // so the rise and fall keep their timing: the densest and clearest hours stay where they were
+      const hrs = [...Array(24).keys()];
+      const maxH = (f) => hrs.reduce((b, h) => (f(h) > f(b) ? h : b), 0);
+      assert.equal(maxH((h) => at(h, k)), maxH((h) => at(h)));
+    }
+    assert.equal(at(6, 1), at(6), 'scale 1 is the preset');
+    assert.equal(at(6, 0), 0, 'scale 0: no floor fog');
+    assert.equal(at(6, 1e6), core.FOG_DENSITY_MAX, 'never past FOG_DENSITY_MAX');
+    const q = core.resolvePreset({ floor: 9, fog: { density: 0.002 } });
+    assert.ok(Math.abs(core.fogDensityAt(q, 0, { scale: 0.5 }) - 0.001) < 1e-15, 'a static fog.density scales too');
+  });
+  test('fogFade: smooth, even in log terms, exact at both ends', () => {
+    assert.equal(core.fogFade(1, 0.25, 0, 10), 1);
+    assert.equal(core.fogFade(1, 0.25, 10, 10), 0.25);
+    assert.equal(core.fogFade(1, 0.25, 99, 10), 0.25);
+    assert.equal(core.fogFade(1, 0.25, 0, 0), 0.25, 'no fade: at once');
+    assert.ok(Math.abs(core.fogFade(1, 0.25, 5, 10) - 0.5) < 1e-12, 'half way = the geometric mean');
+    let last = 1;
+    for (let t = 0; t <= 10; t += 0.25) { const v = core.fogFade(1, 0.25, t, 10); assert.ok(v <= last + 1e-15, `${t} s`); last = v; }
+    assert.equal(core.fogFade(0.5, 0, 10, 10), 0, 'fading out ends at exactly 0');
+    assert.ok(core.fogFade(0.5, 0, 9.9, 10) < 1e-4, 'and is nearly there before');
+    assert.ok(core.fogFade(0, 0.01, 0.1, 10) < 1e-5, 'fading in from 0 starts from (nearly) nothing');
+  });
   test('validatePreset checks the curve', () => {
     assert.deepEqual(core.validatePreset({ floor: 9, fog: { densityCurve: CURVE } }), []);
     assert.deepEqual(core.validatePreset({ floor: 9, fog: { densityCurve: null } }), []);

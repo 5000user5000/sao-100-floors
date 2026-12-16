@@ -31,7 +31,7 @@ import * as THREE from 'three';
 import {
   getStarCatalog, resolvePreset, skyState, skyRadiance, sunTransmittance, validatePreset,
   loadStarCatalog, skyTransformFor, raDecToVec, mul3, meteorsBetween, celestialMatrix,
-  loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg,
+  loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg, fogFade,
   windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR, CLOUD_LAYER, cloudVisibilityM,
   GALACTIC_POLE, GALACTIC_CENTER, refractionScale, fogDensityAt, fogVisibilityM, FOG_DENSITY_MAX,
   planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights
@@ -1298,6 +1298,8 @@ export class AincradSky {
     this._planetsOn = !!planets;
     this._planetMs = null;      // the moment the planet points were last placed for
     this._fogOverride = null;   // setFogOverride(): { from, to (null = back to the preset), fadeS, t }
+    this._fogScale = null;      // setFogScale(): { from, to (1 = back to the preset), fadeS, t, now }; null = 1
+    this._fogScaleNow = 1;      // the scale applied last (part way through a fade, or 1)
     this._fogBase = null;       // the floor fog density last applied (curve or override), before weather
     this._fogFloor = null;      // inside the main cloud layer: the cloud's own fog, a lower bound
     this.starMode = starMode;
@@ -2244,7 +2246,7 @@ export class AincradSky {
       if (jumped) this._envTimer = 0;
     }
 
-    if (this._fogOverride) this._updateFog(dt);   // a fade runs every frame; otherwise the lighting tick is enough
+    if (this._fogOverride || this._fogScale) this._updateFog(dt);   // a fade runs every frame; otherwise the lighting tick is enough
 
     this._envTimer -= dt;
     if (this._envTimer <= 0 && this.environmentEnabled && this.quality.envSize && this._ready && this._envReady) {
@@ -2402,25 +2404,49 @@ export class AincradSky {
   setFogOverride(density, { fadeS = 0 } = {}) {
     const to = density == null ? null : Math.min(Math.max(Number(density) || 0, 0), FOG_DENSITY_MAX);
     if (to == null && !this._fogOverride) return;
-    const from = this._fogBase ?? (this.state ? fogDensityAt(this.preset, this.ms) : to ?? 0);
+    const from = this._fogBase ?? (this.state ? fogDensityAt(this.preset, this.ms, { scale: this._fogScaleNow ?? 1 }) : to ?? 0);
     this._fogOverride = { from, to, fadeS: Math.max(0, Number(fadeS) || 0), t: 0 };
     if (this.state) this._updateFog(0);
   }
   /** The fog density a setFogOverride() is heading for, or null when the preset sets the fog. */
   get fogOverride() { return this._fogOverride ? this._fogOverride.to : null; }
 
+  /**
+   * Keep the shape of the floor's fog (fog.densityCurve: its rise and fall through the day, or the
+   * static fog.density) and scale its strength: density × `scale` (0 = no floor fog, 2 = twice as
+   * dense, visibility halved), fading over `fadeS` seconds (in log terms, as setFogOverride). null
+   * (or 1) goes back to the preset's strength, fading the same way. A setFogOverride() density wins
+   * while it is set, and hands the fog back to the scaled curve. Weather fog and the main cloud
+   * layer's own fog are not scaled. For a floor whose fog comes in levels (light, medium, dense) that
+   * should keep the curve's daily rhythm.
+   */
+  setFogScale(scale, { fadeS = 0 } = {}) {
+    const n = Number(scale);
+    const to = scale == null || !Number.isFinite(n) ? 1 : Math.min(Math.max(n, 0), 1000);
+    if (to === 1 && !this._fogScale) return;
+    const from = this._fogScaleNow ?? 1;
+    this._fogScale = { from, to, fadeS: Math.max(0, Number(fadeS) || 0), t: 0, now: from };
+    if (this.state) this._updateFog(0);
+  }
+  /** The fog strength a setFogScale() is heading for (1 = the preset's own). */
+  get fogScale() { return this._fogScale ? this._fogScale.to : 1; }
+
   _updateFog(dt) {
     const p = this.preset;
-    const preset = fogDensityAt(p, this.ms);
+    const s = this._fogScale;
+    if (s) {
+      s.t += dt;
+      s.now = fogFade(s.from, s.to, s.t, s.fadeS);
+      if (s.t >= s.fadeS && s.to === 1) this._fogScale = null;
+    }
+    this._fogScaleNow = s ? s.now : 1;
+    const preset = fogDensityAt(p, this.ms, { scale: this._fogScaleNow });
     let base = preset;
     const o = this._fogOverride;
     if (o) {
       o.t += dt;
-      const target = o.to ?? preset;
-      const k = o.fadeS > 0 ? smoothstep(0, 1, Math.min(o.t / o.fadeS, 1)) : 1;
-      const lg = (x) => Math.log(Math.max(x, 1e-6));
-      base = k >= 1 ? target : Math.exp(lg(o.from) + (lg(target) - lg(o.from)) * k);
-      if (k >= 1 && o.to == null) this._fogOverride = null;
+      base = fogFade(o.from, o.to ?? preset, o.t, o.fadeS);
+      if (o.t >= o.fadeS && o.to == null) this._fogOverride = null;
     }
     this._fogBase = base;
     let density = base;
@@ -2690,6 +2716,7 @@ export class AincradSky {
       floorAltitudeM: this.preset.edge.floorAltitudeM, atmosphereAltitudeM: this.preset.edge.altitudeM,
       fogDensity: this.lighting.fogDensity, fogVisibilityM: fogVisibilityM(this.lighting.fogDensity),
       fogFrom: this._fogOverride ? 'override' : this.preset.fog.densityCurve?.length ? 'curve' : 'density',
+      fogScale: this._fogScaleNow ?? 1,
       planets: !this._planetsOn || !this.planetState ? [] : this.planetState
         .map((pl) => (this._refraction ? apparentBody(pl, this.preset.edge.altitudeM) : pl))
         .filter((pl) => pl.el > 0)

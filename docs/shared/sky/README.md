@@ -27,7 +27,7 @@
 | `data/bsc5.bin` | Yale Bright Star Catalogue 5（9,096 顆，91 KB，真實、未旋轉的 J2000 資料），見 `CREDITS.md` |
 | `data/eclipses.json` | NASA 2001～2100 年日蝕 224 次、月蝕 228 次（33 KB），見 `CREDITS.md` |
 | `data/dome-heights.json` | 各層 `environment.yaml` 的天幕高度，由 `scripts/build_sky_dome_heights.py` 產生（樓層改了天幕高度後要重跑） |
-| `regress/` | 回歸截圖：`scenes.json`（19 個場景）、`baseline/`（基準圖，320×180 PNG）、`index.html`（比對頁）。用 `scripts/sky_regress.py` 執行，見下方「回歸截圖」 |
+| `regress/` | 回歸截圖：`scenes.json`（20 個場景）、`baseline/`（基準圖，320×180 PNG）、`index.html`（比對頁）。用 `scripts/sky_regress.py` 執行，見下方「回歸截圖」 |
 | `scripts/test_sky_core.mjs`（repo 根目錄） | 數值回歸測試，不需要瀏覽器：`node scripts/test_sky_core.mjs`（Node 20.19 以上）。比對 Meeus 的日月位置範例、NASA 日月蝕表每一筆的食分與時長、NASA JSEX 在塔上（35°N 135°E）的 35 次當地日蝕、層高、風、紅玉星的位置、預設不被改動。CI 的 `shared-sky` 工作會跑它和 `build_sky_dome_heights.py --check` |
 | `constellations/` | `floor-080.sample.json`（第 80 層用 HR 編號綁定紅玉星和空白名板的範例）、`earth-reference.json`（地球星座，只用來比對「認不出來」） |
 
@@ -153,7 +153,7 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
 | `q=low` | 畫質；沒寫就是自動（含自動降級） |
 | `stars=earth`、`lines=1`、`meteors=20`、`post=1` | 地球原始星空、星座線、流星預覽 ×20、電影後處理 |
 | `calm=1`、`tw=0`、`nv=0`、`env=0`、`refr=0`、`planets=0` | 減少閃爍、星星不閃、關夜視、關環境光照、關大氣折射、不畫行星 |
-| `fog=6:15,12:300,18:15@30`、`fog=f9` | 試樓層的霧曲線（時刻:能見度 m，`@` 後是霧層厚度 m）；`f9` 是第 9 層的例子 |
+| `fog=6:15,12:300,18:15@30`、`fog=f9`、`fogScale=0.5` | 試樓層的霧曲線（時刻:能見度 m，`@` 後是霧層厚度 m）；`f9` 是第 9 層的例子；`fogScale` 是霧的濃淡倍數（`setFogScale`，0～3） |
 | `slab=40`、`atmo=1` | 樓板厚度、大氣跟著層高 |
 | `freeze=1`、`ft=2.5` | 固定動畫時間（`sky.freezeAnimation(2.5)`）：塔鐘也暫停時，每一幀都一樣，截圖可以重現 |
 | `bench=1`、`report=/路徑` | 開啟後自動跑效能量測（跑完網址會拿掉這個參數）；有 `report` 時把結果 POST 回同一個網站的這個路徑 |
@@ -418,8 +418,9 @@ const visible = pole.el > edgeEl;                              // false：從懸
 - **沒寫曲線**就照舊用 `fog.density`（向下相容）。有曲線時 `fog.density` 不起作用。
 - **天氣**（`weather.type: 'fog'` 等）的霧照樣疊加上去；在主雲層裡（第 51～75 層外緣），雲本身的霧是下限。
 - **劇情或天氣事件**：`sky.setFogOverride(密度, { fadeS: 20 })` 在 20 秒內換成指定的濃度，`sky.setFogOverride(null, { fadeS: 20 })` 再交還給曲線。不要直接改 `scene.fog.density`：`applyLighting()` 每次都會把它設回來。
+- **只調濃淡、保留起落**：`sky.setFogScale(0.5, { fadeS: 20 })` 讓整條曲線的密度乘上 0.5（每個時刻的能見度都變成 2 倍），清晨、黃昏的起落時間和形狀不變，20 秒內漸變；`sky.setFogScale(null, { fadeS: 20 })`（或 1）回到 preset 原本的濃度。0 是沒有樓層的霧，2 是兩倍濃，最濃不超過上限 0.5。沒有曲線、只有 `fog.density` 的樓層，就是那個固定值乘上倍數。`setFogOverride()` 的絕對濃度優先：覆寫期間倍數不起作用，覆寫交還時回到乘過倍數的曲線。天氣的霧和主雲層的霧不乘倍數。這是為第 9 層在 #305 的需求加的（霧潮分輕、中、濃三級，又要保留晨昏的起落）。
 - **霧層的厚度 `fog.heightM`（選用）**：寫了以後，霧就是貼著地面、這麼厚的一層，天空、星星和流星也會被遮住（看的方向越低，穿過的霧越長）。沒寫（預設）就跟 v0.2 一樣，霧只作用在樓層自己的物件上，天空不管霧多濃都是清楚的；能見度只剩幾十公尺的樓層，建議寫上。例如 30 m 厚、能見度 15 m 時，天頂完全看不到；能見度 300 m 時，天頂幾乎不受影響，地平線附近 5° 以下會被霧吃掉。
-- 沒有投影區的樓層也有效。sky-lab 的資訊欄「霧（樓層）」會顯示目前的能見度和來源；面板的「樓層的霧隨時刻」可以直接試曲線（`時刻:能見度,…@霧層厚度`），網址參數 `fog=f9` 是第 9 層的例子。
+- 沒有投影區的樓層也有效。sky-lab 的資訊欄「霧（樓層）」會顯示目前的能見度和來源；面板的「樓層的霧隨時刻」可以直接試曲線（`時刻:能見度,…@霧層厚度`），網址參數 `fog=f9` 是第 9 層的例子；下面的「霧的濃淡（倍數）」滑桿就是 `setFogScale()`（2 秒漸變），網址參數 `fogScale=0.5`。
 
 ## 畫質分級
 
