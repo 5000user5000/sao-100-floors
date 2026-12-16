@@ -94,7 +94,7 @@ export function createTouchHud(opt = {}) {
   const noteLag = ts => { const d = performance.now() - ts; if (d >= 0 && d < 1000) { discreteLag.push(d); if (discreteLag.length > 16) discreteLag.shift(); } };
   const holdGrace = () => Math.min(150, Math.round(Math.max(0, ...discreteLag)));
   let lastAction = '';
-  bridge.onDispatch((evt, result) => {
+  const offDispatch = bridge.onDispatch((evt, result) => {
     if (evt.type === 'reset') {
       counters.resets[evt.reason] = (counters.resets[evt.reason] || 0) + 1;
       log.unshift(`${(evt.time / 1000).toFixed(2)} reset(${evt.reason})`);
@@ -450,11 +450,13 @@ export function createTouchHud(opt = {}) {
     if (!mouseOk(e)) return;
     e.preventDefault(); e.stopPropagation();
     if (wheelState) closeWheel(null);                  // 保險：理論上不會發生
+    // RFC-0004 ui.wheel：按住開（start），放開確認（stop 附選到的方向與動作，沒選＝取消）。
+    // start 沒被受理（rejected／unsupported）：不展開、不提交任何選項，這根手指放開時什麼都不送。
+    const r = send({ type:'phase', id:'ui.wheel', phase:'start', time:e.timeStamp });
+    if (r !== 'accepted') { track(e, { role:'none' }); feedback(btn.wheel, r); return; }
     track(e, { role:'wheel' });
     btn.wheel.classList.add('down');
-    // RFC-0004 ui.wheel：按住開（start），放開確認（stop 附選到的方向與動作，沒選＝取消）。
-    const r = send({ type:'phase', id:'ui.wheel', phase:'start', time:e.timeStamp });
-    wheelState = { pid:e.pointerId, sel:null, accepted:r === 'accepted' };
+    wheelState = { pid:e.pointerId, sel:null, accepted:true };
     wheel.classList.add('open');
     el.classList.add('wheel-open');
   });
@@ -479,7 +481,7 @@ export function createTouchHud(opt = {}) {
     const r = node.getBoundingClientRect();
     return x < r.left - SLOP || x > r.right + SLOP || y < r.top - SLOP || y > r.bottom + SLOP;
   };
-  addEventListener('pointermove', e => {
+  const onMove = e => {
     const p = pointers.get(e.pointerId);
     if (!p) return;
     p.x = e.clientX; p.y = e.clientY;
@@ -508,7 +510,8 @@ export function createTouchHud(opt = {}) {
       if (Math.hypot(vx, vy) < 22) selectWheel(null);
       else selectWheel(Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'down' : 'up'));
     }
-  }, { passive:true });
+  };
+  addEventListener('pointermove', onMove, { passive:true });
 
   // 釋放一根手指（type = touchend 或 touchcancel）。只影響這根手指持有的操作。
   function dropPointer(pid, type, time = performance.now()) {
@@ -537,13 +540,27 @@ export function createTouchHud(opt = {}) {
       counters.rightLiftChecks++;
       const holder = stickPid;
       requestAnimationFrame(() => {
+        if (destroyed) return;
         if (pointers.has(holder) && !bridge.activeMoves().length) counters.rightLiftFails++;
       });
     }
     lastTouch = performance.now();
   }
-  addEventListener('pointerup', e => dropPointer(e.pointerId, 'touchend', e.timeStamp));
-  addEventListener('pointercancel', e => dropPointer(e.pointerId, 'touchcancel', e.timeStamp));
+  // 放開時用放開座標再和按鈕「當下」的範圍比一次：中間沒有 pointermove、或按鈕（例如跟著角色走的互動提示）
+  // 自己移走時，同樣算在外面放開＝作廢。已滑出的手指維持作廢，滑回也不復活。
+  const onUp = e => {
+    const p = pointers.get(e.pointerId);
+    if (p && (p.role === 'sprint' || p.role === 'interact') && !p.dead && (!p.node.isConnected || outside(p.node, e.clientX, e.clientY))) {
+      p.dead = true;
+      counters.slideOut++;
+      p.node.classList.remove('down');
+      send({ type:'touchmove', pointerId:e.pointerId, inside:false, time:e.timeStamp });
+    }
+    dropPointer(e.pointerId, 'touchend', e.timeStamp);
+  };
+  const onCancel = e => dropPointer(e.pointerId, 'touchcancel', e.timeStamp);
+  addEventListener('pointerup', onUp);
+  addEventListener('pointercancel', onCancel);
   el.addEventListener('contextmenu', e => e.preventDefault());
 
   // ---------- 整體重設（旋轉、切頁、失焦） ----------
@@ -584,13 +601,15 @@ export function createTouchHud(opt = {}) {
   // 改成排到下一個工作，讓排隊中的輸入先以自己的 e.timeStamp 處理；若瀏覽器回報仍有輸入待處理，就留到下一幀。
   const tickChan = new MessageChannel();
   let tickTime = null;
+  let destroyed = false;
   tickChan.port1.onmessage = () => {
     const t = tickTime; tickTime = null;
-    if (t === null) return;
+    if (t === null || destroyed) return;
     if (navigator.scheduling?.isInputPending?.()) return;
     send({ type:'tick', time:t, grace:holdGrace() });
   };
   function frame(now) {
+    if (destroyed) return;
     tickTime = now;
     tickChan.port2.postMessage(0);
     // 事件時間戳到下一幀開始的差距 = 輸入等待畫面處理的時間。
@@ -803,13 +822,28 @@ export function createTouchHud(opt = {}) {
       });
     },
     get safeArea() { return { ...layout.sa }; },
+    /**
+     * 卸載：先取消這個 HUD 持有的所有輸入（按著的手指、展開的輪盤），以整體重設 `reset('destroy')` 通知橋接器，
+     * 不補送 stop（和旋轉、失焦相同，樓層在 adapter.reset 結算）；再解除所有全域監聽、onDispatch 訂閱與排程。
+     * 之後同一個 pointerId 放開不會再送任何事件。可重複呼叫。
+     */
     destroy() {
-      cancelAnimationFrame(raf);
-      removeEventListener('resize', onResize); removeEventListener('orientationchange', onOrient);
+      if (destroyed) return;
       if (edit) editLayout(false);
+      if (pointers.size || wheelState) reset('destroy');
+      destroyed = true;
+      cancelAnimationFrame(raf);
+      tickTime = null;
+      tickChan.port1.onmessage = null;
+      tickChan.port1.close(); tickChan.port2.close();
+      offDispatch();
+      removeEventListener('pointermove', onMove, { passive:true });
+      removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onCancel);
+      removeEventListener('resize', onResize); removeEventListener('orientationchange', onOrient);
       document.removeEventListener('visibilitychange', onVis); removeEventListener('blur', onBlur);
       removeEventListener('pointerdown', armBack, true); removeEventListener('popstate', onPop);
       el.remove();
     },
+    get destroyed() { return destroyed; },
   };
 }

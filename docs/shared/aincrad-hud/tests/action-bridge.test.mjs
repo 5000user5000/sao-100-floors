@@ -157,3 +157,24 @@ test('adapter 丟例外或回傳未知值：分別當成 rejected／unsupported'
   } finally { console.error = err; }
   assert.deepEqual(results, ['rejected', 'unsupported']);
 });
+
+test('hold 分開記錄判定門檻、grace 與實際送出時間', () => {
+  const { bridge, log } = setup();
+  bridge.send({ type:'touchstart', pointerId:2, role:'sprint', time:0 });
+  bridge.send({ type:'tick', time:210, grace:20 });
+  const hold = log.find(e => e.phase === 'hold');
+  assert.deepEqual([hold.thresholdMs, hold.graceMs, hold.heldMs], [180, 20, 210]);
+});
+
+test('只有鍵盤 Shift 按著時，觸控延遲再高也不延後 hold', () => {
+  const { bridge, ids } = setup(undefined, { scheme:'a' });
+  bridge.send({ type:'keydown', code:'ShiftLeft', time:0 });
+  bridge.send({ type:'tick', time:181, grace:150 });
+  assert.deepEqual(ids(), ['move.sprint:hold']);
+  // 觸控與 Shift 一起按著時仍等 grace（觸控的放開事件可能晚到）
+  const both = setup(undefined, { scheme:'a' });
+  both.bridge.send({ type:'touchstart', pointerId:2, role:'sprint', time:0 });
+  both.bridge.send({ type:'keydown', code:'ShiftLeft', time:1 });
+  both.bridge.send({ type:'tick', time:181, grace:150 });
+  assert.deepEqual(both.ids(), []);
+});

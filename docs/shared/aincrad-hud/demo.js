@@ -129,6 +129,7 @@ function floorDispatch(e) {
     case 'ui.back':
       // 試驗場把「測試清單」當主選單。系統返回時：清單關著＝打開；清單開著（沒有其他面板）＝回 rejected，讓瀏覽器離開頁面。
       // 畫面上的選單鍵與 Esc：開關清單。
+      if (hud.editing) { hud.editLayout(false); return 'accepted'; }   // 編輯按鍵配置中：Esc＝完成
       if (e.via === 'system-back' && testsOpen) return 'rejected';
       toggleTests(); return 'accepted';
     case 'party.select': {
@@ -151,7 +152,8 @@ const bridge = createActionBridge({ dispatch:floorDispatch, reset:floorReset }, 
 
 // ---------- 共用 HUD（所有按鈕由它畫） ----------
 const hud = createTouchHud({ bridge, debug:DEBUG, trapBack:true });
-bindKeyboard(bridge, { getInteractTarget:() => hud.firstInteract });
+// 編輯按鍵配置或測試清單（主選單）開著時停用遊戲鍵；Esc 仍可關閉。
+bindKeyboard(bridge, { getInteractTarget:() => hud.firstInteract, isEnabled:() => !hud.editing && !testsOpen });
 if (DEBUG) { window.__touchHud = hud; window.__bridge = bridge; }   // 方便在主控台檢查
 const dispatchLog = [];
 bridge.onDispatch((e, r) => { if (e.id !== 'camera.look' && e.id !== undefined) dispatchLog.push(`${Math.round(e.time)} ${e.id} ${e.phase}${r === 'accepted' ? '' : ' ' + r}`); else if (e.type === 'reset') dispatchLog.push(`${Math.round(e.time)} reset(${e.reason})`); if (dispatchLog.length > 200) dispatchLog.shift(); });

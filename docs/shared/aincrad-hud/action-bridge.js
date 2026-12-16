@@ -71,9 +71,12 @@ export function createActionBridge(adapter, opt = {}) {
     Object.assign(sprint, { t0:time, holdSent:false, holdAccepted:false });
     if (scheme === 'b') return dispatch({ id:'move.sprint', phase:'tap', time });
   }
-  function sprintHold(time) {
+  // hold 附三個數字，判定門檻和實際派送延遲分開記錄：
+  // thresholdMs＝判定門檻（holdMs）；graceMs＝這次為了等晚到的放開事件多等的時間；
+  // heldMs＝送出當下距按下的時間（≥ thresholdMs，超過門檻的部分＝派送延遲）。
+  function sprintHold(time, grace = 0) {
     sprint.holdSent = true;
-    const r = dispatch({ id:'move.sprint', phase:'hold', time, heldMs:Math.round(time - sprint.t0) });
+    const r = dispatch({ id:'move.sprint', phase:'hold', time, heldMs:Math.round(time - sprint.t0), thresholdMs:holdMs, graceMs:Math.round(grace) });
     sprint.holdAccepted = r === 'accepted';
     return r;
   }
@@ -192,7 +195,12 @@ export function createActionBridge(adapter, opt = {}) {
       case 'tick':
         // grace：觸控端回報的事件送達延遲。手指可能已在 180 ms 前放開、只是放開事件還沒送到；
         // 多等這段時間再送 hold，短長按仍只依事件時間戳判定（放開時已達門檻會先補 hold）。
-        if (sprint.sources.size && !sprint.holdSent && time - sprint.t0 >= holdMs + (msg.grace || 0)) return sprintHold(time);
+        if (!sprint.sources.size || sprint.holdSent) return;
+        {
+          // grace 只等觸控來源：只有鍵盤（Shift）按著時，觸控延遲再高也不延後 hold。
+          const grace = [...sprint.sources].some(src => src[0] === 'p') ? (msg.grace || 0) : 0;
+          if (time - sprint.t0 >= holdMs + grace) return sprintHold(time, grace);
+        }
         return;
       case 'reset': {
         // 清空所有來源，不派送 stop；樓層自行結算到重設當下。
@@ -220,15 +228,56 @@ export function createActionBridge(adapter, opt = {}) {
   };
 }
 
-/** 桌面試用：把鍵盤（WASD、F、左 Shift、Space、Esc）接到橋接器。回傳解除函式。 */
-export function bindKeyboard(bridge, { getInteractTarget } = {}) {
+/** 遊戲鍵：bindKeyboard 會攔截（preventDefault）並送給橋接器的按鍵。 */
+const GAME_KEYS = ['KeyW','KeyA','KeyS','KeyD','KeyF','ShiftLeft','Space'];
+/** 這些元素有焦點時，按鍵屬於元素本身（RFC-0004 焦點規則），不當成遊戲鍵。 */
+const CONTROL_SEL = [
+  'input', 'textarea', 'select', 'button', 'a[href]', 'summary', 'iframe',
+  '[contenteditable]:not([contenteditable="false"])',
+  ...['button','checkbox','combobox','listbox','menu','menubar','menuitem','menuitemcheckbox','menuitemradio','option',
+      'radio','scrollbar','searchbox','slider','spinbutton','switch','tab','textbox','tree','treeitem','grid','gridcell']
+    .map(r => `[role="${r}"]`),
+].join(',');
+const isControl = n => !!(n && n.nodeType === 1 && (n.isContentEditable || n.closest?.(CONTROL_SEL)));
+
+/**
+ * 桌面試用：把鍵盤（WASD、F、左 Shift、Space、Esc）接到橋接器。回傳解除函式。
+ * 依 RFC-0004 焦點規則，下列情況完全不處理（不 preventDefault、不送動作）：
+ * 瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）、輸入法組字中（isComposing 或 keyCode 229）、
+ * 焦點在可編輯內容或任何控制項（表單元素、按鈕、連結、ARIA 控制項角色）。
+ * `isEnabled()` 回 false 時（例如 HUD 編輯模式或面板開著）停用遊戲鍵，只保留 Esc（`ui.back`，用來關閉面板）。
+ * 焦點移到控制項、視窗失焦或停用時，放開所有仍按著的遊戲鍵（送 `cancel`），避免卡鍵。
+ */
+export function bindKeyboard(bridge, { getInteractTarget, isEnabled } = {}) {
+  const held = new Set();                          // 由這裡送出 keydown、還沒放開的遊戲鍵
+  const releaseAll = time => {
+    const t = time ?? performance.now();
+    for (const code of [...held]) { held.delete(code); bridge.send({ type:'cancel', code, time:t }); }
+  };
+  const ignored = e => e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.keyCode === 229
+    || isControl(e.target) || isControl(document.activeElement);
   const down = e => {
-    if (e.target.closest?.('input,textarea,select')) return;
-    if (['KeyW','KeyA','KeyS','KeyD','KeyF','ShiftLeft','Space'].includes(e.code)) e.preventDefault();
+    if (ignored(e)) { if (held.size) releaseAll(e.timeStamp); return; }
+    if (e.code === 'Escape') { bridge.send({ type:'keydown', code:e.code, repeat:e.repeat, time:e.timeStamp }); return; }
+    if (!GAME_KEYS.includes(e.code)) return;
+    if (isEnabled && !isEnabled()) { if (held.size) releaseAll(e.timeStamp); return; }
+    e.preventDefault();
+    held.add(e.code);
     bridge.send({ type:'keydown', code:e.code, repeat:e.repeat, time:e.timeStamp, target:e.code === 'KeyF' ? getInteractTarget?.() : undefined });
   };
-  const up = e => bridge.send({ type:'keyup', code:e.code, time:e.timeStamp });
+  const up = e => {
+    if (!held.delete(e.code)) return;              // 只放開自己按下的鍵
+    bridge.send({ type:'keyup', code:e.code, time:e.timeStamp });
+  };
+  const onFocus = e => { if (held.size && isControl(e.target)) releaseAll(e.timeStamp); };
+  const onBlur = e => { if (held.size) releaseAll(e.timeStamp); };
   addEventListener('keydown', down);
   addEventListener('keyup', up);
-  return () => { removeEventListener('keydown', down); removeEventListener('keyup', up); };
+  addEventListener('focusin', onFocus);
+  addEventListener('blur', onBlur);
+  return () => {
+    releaseAll();
+    removeEventListener('keydown', down); removeEventListener('keyup', up);
+    removeEventListener('focusin', onFocus); removeEventListener('blur', onBlur);
+  };
 }

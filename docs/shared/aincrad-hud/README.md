@@ -49,7 +49,10 @@ const bridge = createActionBridge({
 }, { scheme:'b', holdMs:180, deadzone:.18 });
 
 const hud = createTouchHud({ bridge, trapBack:true });
-bindKeyboard(bridge, { getInteractTarget:() => hud.firstInteract });   // 桌面：WASD、F、左 Shift、Space、Esc
+bindKeyboard(bridge, {                // 桌面：WASD、F、左 Shift、Space、Esc
+  getInteractTarget:() => hud.firstInteract,
+  isEnabled:() => !hud.editing && !menuOpen,   // 編輯按鍵配置或面板開著時停用遊戲鍵（Esc 仍有效）
+});
 
 hud.registerInteract({ id:'ladder', label:['攀爬','Climb'], icon:'up' });
 hud.setSkills([{ id:'slash', label:['劍技','Skill'] }, { id:'nova', label:['爆發','Burst'] }]);
@@ -61,18 +64,23 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 
 `createTouchHud` 選項：`bridge`（必填）、`root`、`stickRadius`（56）、`idleMs`（3500）、`debug`、`trapBack`、`minimapSize`（96）、`storage`（預設 `localStorage`；`null` 不存）、`onEditEnd`。
 
+`hud.destroy()`：先取消這個 HUD 持有的所有輸入（以 `reset('destroy')` 通知橋接器，不補送 `stop`），再解除全域監聽、`onDispatch` 訂閱與每幀排程；之後同一根手指放開不會再送任何事件。可重複呼叫。
+
+**鍵盤焦點規則（RFC-0004）**：`bindKeyboard` 遇到瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）、輸入法組字中（`isComposing`、`keyCode` 229）、焦點在可編輯內容或任何控制項（表單元素、按鈕、連結、ARIA 控制項角色）時完全不處理，不 `preventDefault` 也不送動作；`isEnabled()` 回 `false` 時停用遊戲鍵，只保留 Esc。焦點移到控制項、視窗失焦或停用時，放開所有仍按著的遊戲鍵，避免卡鍵。
+
 ## 動作約定（對照表 v0.1）
 
 | 動作 | 觸控 | 派送 |
 | --- | --- | --- |
 | `move.forward/left/back/right` | 左半邊浮動搖桿 | 各軸除以半徑並夾在 [−1,1]（右正、下正），長度 ≤ 0.18 歸零，正規化後分量 ≥ sin(π/8) 即啟用該軸，八向。方向改變時依 forward、left、back、right 順序先送所有 `stop` 再送 `start`。多個來源（觸控、WASD）同一方向時，第一個來源送 `start`、最後一個離開才送 `stop`。被拒的 `start` 不送孤立 `stop`。 |
 | `camera.look` | 右半邊空白處拖曳 | 按下只記起點；每筆非零位移送 `fire`，附 `dx`、`dy`（CSS px，右正下正，不乘裝置像素比或幀時間）；放開不送。 |
-| `world.interact` | 角色旁的提示 | 只認第一個來源。觸控在同一顆按鈕內放開才送一次 `fire`（附 `target`）；滑出即作廢，滑回不復活。鍵盤 F 按下立即送 `fire`。按著的目標消失時 HUD 先撤銷這根手指。 |
+| `world.interact` | 角色旁的提示 | 只認第一個來源。觸控在同一顆按鈕內放開才送一次 `fire`（附 `target`）；滑出即作廢，滑回不復活；放開時再用放開座標和按鈕當下的範圍核對一次，在外面放開（包括手指沒動、提示跟著角色移走）同樣作廢。鍵盤 F 按下立即送 `fire`。按著的目標消失時 HUD 先撤銷這根手指。 |
 | `move.sprint` | 閃避鍵 | 首按到最後放開共用計時。**B**（預設）：按下送 `tap`，達 180 ms 送 `hold`，最後放開時若 `hold` 已受理送 `stop`。**A**：達 180 ms 送 `hold`、放開送 `stop`；未達門檻放開才送 `tap`。滑出按鈕即取消該來源。 |
 
 - 沒有 `cancel` 階段。旋轉、切到背景、失焦時送 `{type:'reset', reason}`（`orientation`／`hidden`／`blur`），橋接器清空所有來源後呼叫 `adapter.reset(reason)`，不再派送 `stop`。
 - 單一手指的系統取消（`pointercancel`）只釋放這根手指持有的操作。
-- 手指「滑出」以按鈕外框再加 12 px 判定。
+- 手指「滑出」以按鈕外框再加 12 px 判定；閃避鍵在外面放開等同滑出。
+- `move.sprint` 的 `hold` 附 `thresholdMs`（判定門檻）、`graceMs`（這次多等的時間）、`heldMs`（送出當下距按下的時間），判定門檻和實際派送延遲分開記錄。`grace` 只用在觸控來源：只有鍵盤 Shift 按著時不延後。
 - **與對照表的差異（待討論）**：低階手機主執行緒忙時，放開事件可能晚 30–100 ms 才送到。HUD 量測最近 16 筆按下／放開的送達延遲，`tick` 附上 `grace`（上限 150 ms），橋接器等到 `180 + grace` ms 才主動送 `hold`；短長按仍只依事件時間戳判定。
 
 ### 表外的動作（依 RFC-0004，還沒進 v0.1 對照表）
@@ -80,7 +88,7 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 - **跳躍** `move.jump`：按下送 `start`，最後一個來源放開才送 `stop`（只在 `start` 被受理時）；觸控鍵與 Space 共用來源。按住期間滑出不中斷，讓支援飛行的樓層可以「按住上升」。
 - **攻擊** `combat.attack`：按下送 `fire`。
 - **技能鍵 2 顆，對齊 RFC-0004 的 E／Q**：劍技 `combat.skill`、爆發 `combat.burst`，按下各送 `fire`。樓層用 `setSkills([劍技, 爆發])` 登記圖示與名稱；沒登記的鍵半透明。三格以上的快捷欄不佔觸控鍵，由輪盤或樓層自己處理。
-- **輪盤** `ui.wheel`：按住輪盤鍵就在畫面中央展開；超過 22 px 死區後只看相對按下點的角度（四個 90° 扇區）。按下送 `start`；放開送 `stop`（附 `dir`、`select`，沒選到時為 `null`＝取消），選到時再對該動作送 `fire`（附 `via:'wheel'`）。
+- **輪盤** `ui.wheel`：按住輪盤鍵就在畫面中央展開；超過 22 px 死區後只看相對按下點的角度（四個 90° 扇區）。按下送 `start`；放開送 `stop`（附 `dir`、`select`，沒選到時為 `null`＝取消），選到時再對該動作送 `fire`（附 `via:'wheel'`）。`start` 被回 `rejected` 或 `unsupported` 時不展開、不提交任何選項。
 - **隊友** `party.select`：只有樓層用 `setParty([{slot, id, label, active}])` 登記了隊伍才出現。最多 4＋特殊第 5 位，點頭像送 `fire`（附 `slot`、`member`）。
 - **選單與返回** `ui.back`：左上角選單鍵與 Esc 送 `fire`。`trapBack:true` 時，Android 系統返回手勢也改送 `ui.back`（附 `via:'system-back'`）：使用者觸控時 `history.pushState` 多放一層，樓層回 `accepted` 就留在頁面，回其他值才照瀏覽器原本行為離開。限制：Chrome 會略過沒有使用者操作就加入的歷史紀錄，所以連按兩次返回、中間沒碰螢幕時，第二次會直接離開；iOS 邊緣滑動不保證觸發。
 
@@ -104,7 +112,7 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 
 ## 測試
 
-- 單元測試（不需要安裝套件，Node 18 以上）：`node --test "docs/shared/aincrad-hud/tests/*.test.mjs"`。涵蓋橋接器（八向、多來源、短長按 A／B、grace、滑出、跳躍、互動、`ui.back`、重設、adapter 例外）與版面偏好（讀寫、壞資料、範圍、直橫分開、恢復預設、夾在畫面內）。
+- 測試（不需要安裝套件，Node 22 以上；HUD 與鍵盤的測試會用本機的 Chrome 無頭模式跑，找不到 Chrome 時自動略過，可用 `CHROME_PATH` 指定）：`node --test "docs/shared/aincrad-hud/tests/*.test.mjs"`。涵蓋橋接器（八向、多來源、短長按 A／B、grace、滑出、跳躍、互動、`ui.back`、重設、adapter 例外）、版面偏好（讀寫、壞資料、範圍、直橫分開、恢復預設、夾在畫面內），以及 HUD 與鍵盤（放開座標核對、輪盤開啟被拒、按住時銷毀再重建、組合鍵／組字／控制項焦點、編輯模式停用遊戲鍵、焦點切換不卡鍵）。
 - 試驗頁：`?debug=1` 顯示指標、派送紀錄、safe-area、重設次數；`?party=0` 單人樓層；`?radar=0` 關閉小地圖；`?dodge=a` 切換閃避方案；`?edit=1` 直接進入編輯模式。
 
 ## 尚未包含
