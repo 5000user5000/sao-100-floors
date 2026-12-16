@@ -29,6 +29,10 @@
  #startcard h1{font-size:29px}#startcard p{font-size:12.5px;line-height:1.7}
  #ctrls{display:none}#legal{display:none}
  #minimap{width:86px;height:86px}#sysbtns{top:calc(148px + env(safe-area-inset-top,0px))}
- #quest{top:calc(96px + env(safe-area-inset-top,0px));max-width:196px}#quest div{font-size:12px}
+ /* Gemini：手機 QUEST 框縮小，不遮建築 */
+ #quest{top:calc(92px + env(safe-area-inset-top,0px));left:12px;max-width:158px;padding:5px 14px 6px 8px}
+ #quest small{font-size:8.5px;letter-spacing:.26em}
+ #quest div{font-size:11px;line-height:1.35}
+ #quest em{font-size:10px;line-height:1.35}
  #dlgtext{font-size:15px}
 }

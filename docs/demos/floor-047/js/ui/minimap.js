@@ -73,6 +73,17 @@ function drawMinimap(dt){
     g.strokeStyle="#ffd23e";g.lineWidth=2.4;
     g.beginPath();g.arc(mx,mz,8*pu,0,7);g.stroke();
     g.fillStyle="#ffd23e";g.beginPath();g.arc(mx,mz,3.4,0,7);g.fill();}
+  // 探索標記（世界擴充）：寶箱/花種/觀景點/特色建築
+  if(kernel.explore&&kernel.expansionState){
+    const dot=(x,z,col,r)=>{const [mx,mz]=toM(x,z);
+      if(Math.hypot(mx-118,mz-118)>112)return;
+      g.fillStyle=col;g.strokeStyle="rgba(0,0,0,.55)";g.lineWidth=1.2;
+      g.beginPath();g.arc(mx,mz,r,0,7);g.fill();g.stroke();};
+    for(const c of kernel.explore.chests)if(!kernel.expansionState.chests.includes(c.id))dot(c.x,c.z,"#ffd23e",3.6);
+    for(const s of kernel.explore.seeds)if(!kernel.expansionState.seeds.includes(s.id))dot(s.x,s.z,"#ff8fb8",3.2);
+    for(const v of kernel.explore.viewpoints)dot(v.x,v.z,"#8ad4f2",3.2);
+    for(const b of kernel.buildings||[])if(b.featured)dot(b.x,b.z,"#ffffff",2.6);
+  }
   // 玩家箭頭
   g.translate(118,118);g.rotate(Math.atan2(Math.sin(kernel.player.yaw),-Math.cos(kernel.player.yaw))+Math.PI);
   g.fillStyle="#fff";g.strokeStyle="#1c2c3c";g.lineWidth=2;
@@ -95,9 +106,9 @@ function updateZone(dt){
   const name=best?best[3]:"弗洛莉亞";
   if(name!==kernel.zoneCur){
     kernel.zoneCur=name;kernel.$("zonename").textContent=name;
-    if(kernel.started&&best)kernel.flashZone(best[3],best[4]);
+    // 切換即觸發新區名（flashZone 內先取消前一標題淡出 timer）；淡出由該 timer 負責
+    if(kernel.started)kernel.flashZone(name,best?best[4]:"47TH FLOOR · FLORIA");
   }
-  if(kernel.zoneT>0){kernel.zoneT-=dt;if(kernel.zoneT<=0)kernel.$("zoneflash").style.opacity=0}
 }
 
 function buildMarker(){
@@ -140,6 +151,7 @@ ZONES = [
   [0,-8,17,"花街","FLOWER STREET"],
   [0,41,11,"轉移門","TELEPORT GATE"],
   [0,-52,30,"花丘草原","FLOWER FIELDS"],
+  [0,-146,27,"巨花競技場","GIANT BLOOM ARENA"],
   [0,-120,44,"巨大花森林","FOREST OF GIANT FLOWERS"],
 ];
 }

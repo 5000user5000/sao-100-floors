@@ -11,7 +11,7 @@ let kernel;
 
 function openChoices(title,items){
   kernel.closeChoices();
-  kernel.choiceEl=document.createElement("div");
+  kernel.choiceEl=document.createElement("div");kernel.choiceEl.dataset.scrollable="1"; /* 窄屏可捲，touchmove 放行 */
   kernel.choiceEl.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;"+
     "background:linear-gradient(160deg,rgba(22,30,42,.94),rgba(12,17,25,.95));border:1px solid rgba(255,255,255,.45);"+
     "border-left:4px solid #f2a81d;padding:18px 20px;width:min(340px,90vw);box-shadow:0 20px 60px rgba(0,0,0,.6);"+
@@ -26,14 +26,14 @@ function openChoices(title,items){
     b.innerHTML=label+"<span style='font-size:10.5px;color:#9fc6de;letter-spacing:.1em'>"+(sub||"")+"</span>";
     b.onmouseenter=()=>b.style.background="rgba(242,168,29,.85)";
     b.onmouseleave=()=>b.style.background="rgba(255,255,255,.07)";
-    b.onclick=()=>{kernel.closeChoices();fn()};
+    b.onclick=()=>{b.blur();kernel.closeChoices();fn()};
     kernel.choiceEl.appendChild(b);
   });
   const c=document.createElement("button");
   c.textContent="取消";
   c.style.cssText="width:100%;margin-top:9px;padding:9px;background:transparent;border:1px solid rgba(255,255,255,.3);"+
     "color:#cfe3f2;font-family:inherit;font-weight:700;letter-spacing:.3em;cursor:pointer";
-  c.onclick=kernel.closeChoices;kernel.choiceEl.appendChild(c);
+  c.onclick=()=>{c.blur();kernel.closeChoices()};kernel.choiceEl.appendChild(c);
   document.body.appendChild(kernel.choiceEl);kernel.Snd.ui();
 }
 

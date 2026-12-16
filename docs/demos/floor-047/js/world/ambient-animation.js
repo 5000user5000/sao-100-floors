@@ -19,6 +19,11 @@ function updateAmbient(t,dt){
     kernel.cloudMesh.setMatrixAt(i,kernel.M(c.x,c.y+Math.sin(t*.05+i)*1.4,c.z,c.ry,0,0,c.s,c.s*.72,c.s));
   });
   kernel.cloudMesh.instanceMatrix.needsUpdate=true;
+  // 雲底 #B8C4E0（47 overlay；共用 sky-system 不改以維持三層一致，FBM 雲底未套用）
+  if(kernel.cloudMesh.material&&kernel.cloudMesh.material.emissive){
+    const n=kernel.nightT||0;
+    kernel.cloudMesh.material.emissive.setRGB(.72+(.25-.72)*n,.77+(.30-.77)*n,.88+(.45-.88)*n);
+  }
   // 噴泉
   if(kernel.anim.fountainWater){kernel.anim.fountainWater.map.offset.set(t*.018,t*.011)}
   if(window.__pond)window.__pond.material.map.offset.set(t*.006,-t*.004);
@@ -53,6 +58,7 @@ function updateAmbient(t,dt){
     }
     p.needsUpdate=true;b.m.geometry.computeVertexNormals();
   }
+  if(kernel.updateArtPolish)kernel.updateArtPolish(t,dt); // 棚架飄落花瓣（InstancedMesh）
   // 花瓣
   const P=kernel.anim.petals;
   P.dat.forEach((s,i)=>{

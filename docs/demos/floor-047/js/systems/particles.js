@@ -13,11 +13,14 @@ let kernel;
 /* ---------- 粒子：花瓣 / 花粉 / 螢火蟲 / 蝴蝶 / 蜜蜂 / 鳥 ---------- */
 function makeParticles(){
   // 飄落花瓣（跟隨玩家循環）
-  const N=kernel.reduced?260:750,pos=new Float32Array(N*3),dat=[];
+  const N=kernel.reduced?180:380,pos=new Float32Array(N*3),dat=[]; // 減量抵銷 art-polish InstancedMesh 花瓣
   for(let i=0;i<N;i++){dat.push({x:kernel.rr(-46,46),y:kernel.rr(0,17),z:kernel.rr(-46,46),ph:kernel.rr(0,kernel.TAU),sp:kernel.rr(.35,.95),sw:kernel.rr(.6,1.8)});
     pos.set([dat[i].x,dat[i].y,dat[i].z],i*3)}
   const g=new kernel.THREE.BufferGeometry();g.setAttribute("position",new kernel.THREE.BufferAttribute(pos,3));
-  const petals=new kernel.THREE.Points(g,new kernel.THREE.PointsMaterial({size:.24,map:kernel.tex(kernel.petalC,false),transparent:true,opacity:.95,depthWrite:false,sizeAttenuation:true}));
+  {const pc=new Float32Array(N*3),cc=new kernel.THREE.Color(),pcols=[0xff6b9d,0xfff9f0,0xffc83d,0xffb7cf];
+   for(let i=0;i<N;i++){cc.set(pcols[i%4]);pc.set([cc.r,cc.g,cc.b],i*3)}
+   g.setAttribute("color",new kernel.THREE.BufferAttribute(pc,3));}
+  const petals=new kernel.THREE.Points(g,new kernel.THREE.PointsMaterial({size:.24,map:kernel.tex(kernel.petalC,false),transparent:true,opacity:.95,depthWrite:false,sizeAttenuation:true,vertexColors:true}));
   petals.frustumCulled=false;kernel.scene.add(petals);
   // 花粉光塵
   const N2=420,pos2=new Float32Array(N2*3),dat2=[];

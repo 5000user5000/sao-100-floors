@@ -12,8 +12,8 @@ let kernel;
 /* ---------- 頭髮：髮蓋 + 冠部髮束 + 瀏海 + 動態長髮/雙馬尾/馬尾 ---------- */
 function hairCols(o){
   const b=kernel.CC(o.hair);
-  return [kernel.cShade(b,-.085,.02), kernel.cShade(b,.05,.01),
-          kernel.cMix(kernel.cShade(b,.17,.02),0xd8e4ff,.20)];
+  return [kernel.cShade(b,-.12,.02), kernel.cShade(b,.05,.01), // 內層降明度 12%
+          kernel.cMix(kernel.cShade(b,.17,.02),0xffffff,.32)]; // 天使環 mix 白 0.32
 }
 
 function hairlineY(a,o){
@@ -32,7 +32,7 @@ function scalpGeo(o,C,cols){
       const a=kernel.lerp(-Math.PI,Math.PI,i/NA);
       const yu=kernel.lerp(.997,hairlineY(a,o),Math.pow(t,.92));
       const back=kernel.clamp(-Math.cos(a),0,1);
-      const off=.0075+.013*Math.sin(kernel.clamp(t*1.15,0,1)*Math.PI*.72)+back*.010*t+(o.female?.004:0);
+      const off=.012+.008*Math.sin(kernel.clamp(t*1.15,0,1)*Math.PI*.72)+back*.016*t+(o.female?.002:0); // 髮蓋 +0.012、後腦 +0.016
       const p=kernel.onHead(a,yu,o,off,C);
       P.push(p.x,p.y,p.z);U.push(i/NA*8,t);
       const hi=Math.exp(-Math.pow((t-.42)/.16,2));
@@ -96,20 +96,20 @@ function buildHair(o,C,R,head){
   }
   /* 瀏海 */
   if(fringe==="straight"){
-    for(let i=-6;i<=6;i++){
-      const a=i*.142, edge=Math.abs(i)/6;
-      const tipYu=(o.kid?.13:.175)-edge*.13+((i*37)%3)*.035-(Math.abs(i)===1?.06:0)+(i===0?.05:0);
+    for(let i=-4;i<=4;i++){ // 瀏海 9 片
+      const a=i*.19, edge=Math.abs(i)/4;
+      const tipYu=(o.kid?.13:.175)-edge*.13+((i*37)%3)*.035+(Math.abs(i)===1||Math.abs(i)===3?.055:0)+(i===0?.05:0); // V 縫 2–3
       stat.push([kernel.lockGeo([
         kernel.onHead(a*.42,.95,o,.018,C), kernel.onHead(a*.78,.74,o,.034,C),
         kernel.onHead(a,.48,o,.040,C), kernel.onHead(a*1.03,tipYu+.10,o,.040,C),
         kernel.onHead(a*1.05,tipYu,o,.034,C).add(new kernel.V3(0,-.014,.006)),
-      ],.037,cols,{nrm:out(a,.25),hiAt:.36}),kernel.M()]);
+      ],.042,cols,{nrm:out(a,.25),hiAt:.36}),kernel.M()]); // 寬 0.042（0.036–0.048 內）
     }
     stat.push([kernel.lockGeo([kernel.onHead(0,.96,o,.018,C),kernel.onHead(.02,.7,o,.03,C),kernel.onHead(.03,.44,o,.036,C),
       kernel.onHead(.04,.30,o,.034,C)],.016,cols,{nrm:out(0,.2),hiAt:.3}),kernel.M()]); // 呆毛下束
   }else if(fringe==="sweep"){
-    for(let i=0;i<11;i++){
-      const t=i/10, a=kernel.lerp(-.92,.78,t);
+    for(let i=0;i<9;i++){
+      const t=i/8, a=kernel.lerp(-.92,.78,t);
       const tipYu=kernel.lerp(.02,.34,Math.pow(t,1.3))+((i*29)%3)*.02;
       stat.push([kernel.lockGeo([
         kernel.onHead(a*.35+.18,.95,o,.016,C), kernel.onHead(a*.7+.10,.74,o,.027,C),
@@ -118,8 +118,8 @@ function buildHair(o,C,R,head){
       ],.033,cols,{nrm:out(a,.25),hiAt:.34}),kernel.M()]);
     }
   }else if(fringe==="part"){
-    for(const s of [-1,1])for(let i=0;i<6;i++){
-      const t=i/5, a=s*kernel.lerp(.16,1.02,t);
+    for(const s of [-1,1])for(let i=0;i<4;i++){
+      const t=i/3, a=s*kernel.lerp(.16,1.02,t);
       const tipYu=kernel.lerp(.30,-.28,Math.pow(t,1.2));
       stat.push([kernel.lockGeo([
         kernel.onHead(s*.06,.97,o,.017,C), kernel.onHead(a*.55,.80,o,.028,C),
@@ -128,16 +128,16 @@ function buildHair(o,C,R,head){
       ],.0335,cols,{nrm:out(a,.25),hiAt:.36}),kernel.M()]);
     }
   }else{ /* spiky 男生：層次碎瀏海 + 頂部後梳束 */
-    for(let i=-6;i<=6;i++){
-      const a=i*.15+((i*13)%3-1)*.02, edge=Math.abs(i)/6;
+    for(let i=-4;i<=4;i++){ // 外翹碎瀏海 9 片
+      const a=i*.20+((i*13)%3-1)*.02, edge=Math.abs(i)/4;
       const tipYu=.30-edge*.06+((i*41)%4)*.045-(Math.abs(i)<=1?.07:0);
       stat.push([kernel.lockGeo([
         kernel.onHead(a*.4,.94,o,.020,C), kernel.onHead(a*.8,.78,o,.040,C),
         kernel.onHead(a,.56,o,.046,C), kernel.onHead(a*1.04,tipYu+.12,o,.042,C),
-        kernel.onHead(a*1.08,tipYu,o,.028,C).add(new kernel.V3(Math.sin(a)*.008,-.006,.010)),
+        kernel.onHead(a*1.08,tipYu,o,.028,C).add(new kernel.V3(Math.sin(a)*.022,-.006,.010+Math.cos(a)*.012)), // 外翹 bend≈0.022
       ],.037,cols,{nrm:out(a,.3),hiAt:.3}),kernel.M()]);
     }
-    for(let i=0;i<9;i++){const a=-1.2+i*.3;
+    for(let i=0;i<7;i++){const a=-1.2+i*.4; // 頂部外翹 7 束
       stat.push([kernel.lockGeo([
         kernel.onHead(a*.7,.88,o,.02,C), kernel.onHead(a,.96,o,.034,C),
         kernel.onHead(a*1.25,.78,o,.036,C), kernel.onHead(a*1.4,.55,o,.032,C),
@@ -146,7 +146,7 @@ function buildHair(o,C,R,head){
   /* 鬢角側髮（框住臉） */
   if(F)for(const s of [-1,1]){
     const long=o.style==="long"||o.style==="twin";
-    [[1.02,long?-.40:-.28,.034],[1.24,long?-.50:-.36,.040],[1.46,-.32,.036]].forEach(([aa,tip,w],k)=>{
+    [[1.02,long?-.30:-.24,.028],[1.30,long?-.38:-.30,.032]].forEach(([aa,tip,w],k)=>{ // 鬢角各 2、寬≈0.024–0.032、至下巴下
       const a=s*aa;
       const pts=[kernel.onHead(a*.82,.72,o,.02,C),kernel.onHead(a,.34,o,.028,C),kernel.onHead(a,-.05,o,.030,C)];
       if(tip<-.4){pts.push(new kernel.V3(s*(.102+k*.012),C.y-.17,.050-k*.03));
@@ -164,7 +164,7 @@ function buildHair(o,C,R,head){
   if(o.style==="long"||o.style==="bob"){
     const bob=o.style==="bob", g=dynGroup(0,C.y+.06,-.02,0,bob?.45:1);
     const items=[], len=bob?.30:(o.hairLen||.60);
-    const layers=bob?[[15,1,.040,0]]:[[16,1,.044,0],[12,.82,.038,.020]];
+    const layers=bob?[[11,1,.046,0]]:[[9,1,.054,0],[7,.82,.046,.020]]; // 動態長髮外 9／內 7 片（密度取捨）
     for(const [n,lf,w,inset] of layers)for(let i=0;i<n;i++){
       const t=n>1?i/(n-1):.5, a=Math.PI+kernel.lerp(-1.32,1.32,t)+(lf<1?.09:0);
       const L=len*lf*(0.86+.22*Math.sin(t*Math.PI))+((i*31)%3)*.018;
@@ -172,7 +172,7 @@ function buildHair(o,C,R,head){
       const rad=.126-inset+Math.abs(sx)*.016;
       const p0=kernel.onHead(a,.74,o,.018,C).sub(g.position);
       const p1=kernel.onHead(a,.22,o,.032,C).sub(g.position);
-      const wave=(i%2?1:-1)*.016;
+      const wave=(i%2?1:-1)*.022; // 6 節 sin 波浪
       items.push([kernel.lockGeo([p0,p1,
         new kernel.V3(sx*rad,C.y-.16-g.position.y,cz*rad-.018-g.position.z),
         new kernel.V3(sx*(rad+.012)+wave,C.y-L*.58-g.position.y,cz*(rad+.006)-.030-g.position.z),
@@ -193,8 +193,8 @@ function buildHair(o,C,R,head){
       const tie=new kernel.V3(s*.094,C.y+.062,-.018);
       const g=dynGroup(tie.x,tie.y,tie.z,s*1.7,1.15);
       const items=[];
-      for(let i=0;i<11;i++){
-        const t=i/10, ang=kernel.lerp(-1.15,1.15,t);
+      for(let i=0;i<9;i++){
+        const t=i/8, ang=kernel.lerp(-1.15,1.15,t);
         const oz=Math.sin(ang)*.058, ox=Math.cos(ang)*.024;
         const L=.50+Math.sin(t*Math.PI)*.11+((i*37)%3)*.022;
         const wv=(i%2?1:-1)*.016;
@@ -220,8 +220,8 @@ function buildHair(o,C,R,head){
     stat.push(...back);
     const g=dynGroup(0,C.y+.105,-.082,.6,1.2);
     const items=[];
-    for(let i=0;i<12;i++){
-      const t=i/11, ang=kernel.lerp(-1.15,1.15,t);
+    for(let i=0;i<9;i++){
+      const t=i/8, ang=kernel.lerp(-1.15,1.15,t);
       const ox=Math.sin(ang)*.058, oz=-Math.cos(ang)*.026;
       const L=.52+Math.sin(t*Math.PI)*.09+((i*29)%3)*.018, wv=(i%2?1:-1)*.018;
       items.push([kernel.lockGeo([
@@ -261,10 +261,16 @@ function buildHair(o,C,R,head){
     }
   }
   /* 呆毛 */
-  if(o.ahoge)stat.push([kernel.lockGeo([
-    new kernel.V3(0,C.y+kernel.headDims(o).ry+.016,-.005), new kernel.V3(.012,C.y+kernel.headDims(o).ry+.085,.008),
-    new kernel.V3(.055,C.y+kernel.headDims(o).ry+.115,.030), new kernel.V3(.098,C.y+kernel.headDims(o).ry+.082,.042),
-  ],.0095,cols,{nrm:new kernel.V3(0,.3,1).normalize(),hiAt:.5,seg:9}),kernel.M()]);
+  if(o.ahoge){ // 呆毛 2 根
+    stat.push([kernel.lockGeo([
+      new kernel.V3(0,C.y+kernel.headDims(o).ry+.016,-.005), new kernel.V3(.012,C.y+kernel.headDims(o).ry+.085,.008),
+      new kernel.V3(.055,C.y+kernel.headDims(o).ry+.115,.030), new kernel.V3(.098,C.y+kernel.headDims(o).ry+.082,.042),
+    ],.0095,cols,{nrm:new kernel.V3(0,.3,1).normalize(),hiAt:.5,seg:9}),kernel.M()]);
+    stat.push([kernel.lockGeo([
+      new kernel.V3(-.012,C.y+kernel.headDims(o).ry+.014,-.008), new kernel.V3(-.030,C.y+kernel.headDims(o).ry+.062,-.002),
+      new kernel.V3(-.062,C.y+kernel.headDims(o).ry+.070,.012),
+    ],.0075,cols,{nrm:new kernel.V3(0,.3,1).normalize(),hiAt:.5,seg:8}),kernel.M()]);
+  }
   /* 帽子 / 花冠 / 頭紗 */
   if(o.hat==="straw"){
     const hy=C.y+.108, tilt=kernel.M(0,hy,-.008,0,.10,.07);
