@@ -124,7 +124,7 @@
 | 081 | 霜爐星穹與白鹿原（Frostforge Whitehart） | ✨ 自由原創 | 2.0 km | 🟡 建設中 | @KevinSinceVol1 | [`floor-081/`](./floor-081/) |
 | 082 | 雪見地獄與春湯之鄉（Yukimi Jigoku） | ✨ 自由原創 | 1.95 km | 🟡 建設中 | @KevinSinceVol1 | [`floor-082/`](./floor-082/) |
 | 083 | 密鑰之層與千鎖堡（Thousandlock Keep） | ✨ 自由原創 | 1.90 km | 🟡 建設中 | @sanxian-4348 | [`floor-083/`](./floor-083/) |
-| 084 | 星穹鋼鐵之城（Astral Steel Citadel） | ✨ 自由原創 | 1.85 km | 🟡 建設中 | @Angus20030 | [`floor-084/`](./floor-084/) |
+| 084 | 星穹鋼鐵之城（Astral Steel Citadel） | ✨ 自由原創 | 1.85 km | 🟣 3D 實機演進中 | @Angus20030 | [`floor-084/`](./floor-084/) |
 | 085 | 自由創作區 | ✨ 自由原創 | 1.80 km | ⬜ 待認領 | — | — |
 | 086 | 自由創作區 | ✨ 自由原創 | 1.75 km | ⬜ 待認領 | — | — |
 | 087 | 自由創作區 | ✨ 自由原創 | 1.70 km | ⬜ 待認領 | — | — |

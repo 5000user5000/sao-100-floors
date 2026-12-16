@@ -2,8 +2,8 @@
 floor: 84
 name_zh: "第 84 層：星穹鋼鐵之城"
 name_en: "Floor 84: Astral Steel Citadel"
-status: "draft"
-version: "0.1"
+status: "beta3d"
+version: "1.0"
 floor_keeper: "@Angus20030"
 canon_anchor: false
 diameter_km: 1.85
@@ -12,14 +12,16 @@ biome: "高空鋼構城鎮、外殼承重棧道、機械觀星設施"
 ai_assisted: true
 human_curator: "@Angus20030"
 human_review: pending
-ai_role: "依認領提案起草樓層拓撲、任務與 Boss 機制"
+ai_role: "依認領提案起草樓層設計與可玩實機，並協助瀏覽器驗證"
 ---
 
 # 第 084 層｜星穹鋼鐵之城
 
 > 轉移門後是一道半裸露的鋼環。觀星台把鏡面轉向夜空時，環上成排的風旗猛然貼向扶欄，鐵橋在腳下低低響了一聲。
 
-[認領提案 #333](https://github.com/waterdolphinkiller/sao-100-floors/issues/333) · 第八幕「雲海穿破與鋼鐵覺醒」 · v0.1
+[認領提案 #333](https://github.com/waterdolphinkiller/sao-100-floors/issues/333) · 第八幕「雲海穿破與鋼鐵覺醒」 · 可玩 v1.0
+
+[開啟第 084 層 3D 實機](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-084/) · [實機操作與技術資料](../../docs/demos/floor-084/README.md)
 
 星穹王城建在外殼內側的承重環上。天文塔的巨鏡和全城的工作吊橋共用配重井。風向改變後，觀星員得先把鏡台停在安全角度，工人才能解開橋鎖。最近，守層機械把塔判定為超載，鎖死東側天梯。市民在橋頭擺出空運框，等著有人把一整晚擱在對岸的補給送回來。
 
