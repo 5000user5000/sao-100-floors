@@ -6,7 +6,43 @@ import * as THREE from 'three';
 import { createWolfBody } from './wolf-body.js';
 import { dressAlly, recolorAlly } from './ally-gear.js';
 import { HALL, PENS, ENTRY, THRONE, hallCollide, buildHall, polar } from './boss-hall.js';
-import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
+import { loadSmartGlb, getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
+
+// 朔牙的 3D 模型：Tripo 產生的靜態網格（沒有骨架、沒有動畫），壓成 1K WebP＋Meshopt 放在 ./models/。
+// 載入後轉成浮點座標、放大對齊到 wolf-body.js 的狼身座標，再用同一套程序化骨架逐頂點變形（走、跑、轉身、低頭、嚎叫）。
+// ?bossmodel=procedural 改回原本的程序化狼王；模型載入失敗時也自動退回。
+const KING_MODEL_URL = './models/boss-sakuga-tripo.glb';
+const KING_MODEL_FIT = { scale: 2.25, dz: -0.33 };       // 模型原點在腳底中心、頭朝 +z、長 1.0：放大後肩高約 0.98，頸部對到 z≈0.42
+const KING_MODEL_RIG = {                                 // 放大後的座標：四個腳掌（模型站姿略為跨步）、前後腿分界、腿高、頸權重範圍
+  paws: [[-0.27, -0.69], [-0.46, 0.39], [0.38, -0.755], [0.29, 0.29]],
+  split: -0.19, legR: 0.15, legTopF: 0.55, legTopH: 0.6, neck: [0.42, 0.62, 0.35, 0.6]
+};
+async function loadKingModel() {
+  const gltf = await getSmartGltfLoader().loadAsync(KING_MODEL_URL);
+  gltf.scene.updateMatrixWorld(true);
+  let src = null;
+  gltf.scene.traverse((o) => { if (o.isMesh && !src) src = o; });
+  if (!src) throw new Error('模型裡沒有網格');
+  // 量化（Int16／Int8）的屬性轉成 Float32，才能每幀改寫頂點
+  const g = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv']) {
+    const a = src.geometry.attributes[name];
+    if (!a) continue;
+    const out = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
+    g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
+  if (src.geometry.index) g.setIndex(src.geometry.index.clone());
+  g.applyMatrix4(src.matrixWorld);
+  g.scale(KING_MODEL_FIT.scale, KING_MODEL_FIT.scale, KING_MODEL_FIT.scale);
+  g.translate(0, 0, KING_MODEL_FIT.dz);
+  g.computeBoundingSphere();
+  const material = src.material;
+  material.side = THREE.FrontSide;
+  if (!material.emissive) material.emissive = new THREE.Color(0);
+  return { geometry: g, material, rig: KING_MODEL_RIG };
+}
+const USE_KING_MODEL = new URLSearchParams(location.search).get('bossmodel') !== 'procedural';
 import { DESIGN, bleedScent } from './scent-rules.js';
 
 // ---------------- 數值：照 boss.md ----------------
@@ -195,7 +231,12 @@ export function createBossFight(scene, opts) {
     decals = makeDecals(scene, uTime);
     onProgress('雕塑黑岩狼王・朔牙…');
     await new Promise((r) => setTimeout(r, 30));
-    const body = createWolfBody({ king: true, seed: 7 });
+    let model = null;
+    if (USE_KING_MODEL) {
+      onProgress('載入朔牙模型…');
+      model = await loadKingModel().catch((e) => { console.warn('[f028] 朔牙模型載入失敗，改用程序化狼王', e); return null; });
+    }
+    const body = createWolfBody({ king: true, seed: 7, model });
     body.group.scale.setScalar(C.scale);
     scene.add(body.group);
     king = { mesh: body, x: THRONE.x, z: THRONE.z, heading: 0, speedNow: 0, gait: 0, lie: 1, sniff: 0, howl: 0, fall: 0, flash: 0,
@@ -1295,7 +1336,7 @@ export function createBossFight(scene, opts) {
     el('bPhase').textContent = ph;
     const rain = B.rainPhase === 'rain' ? `灌雨中・${Math.ceil(B.rainLeft)} 秒` : B.rainPhase === 'warn' ? '屋頂鐵鍊震響！' : `下次灌雨 ${Math.ceil(Math.max(0, B.rainT))} 秒`;
     el('bRain').textContent = rain; el('bRain').className = B.rainPhase === 'clear' ? '' : 'storm';
-    el('bWin').textContent = B.window > 0 ? `Switch 窗口 ${B.window.toFixed(1)} 秒・${B.windowKind}` : B.phase === 1 ? `下一波放狼 ${Math.ceil(Math.max(0, B.penT))} 秒` : B.phase === 2 ? (prey() ? `獵物：${prey().isPlayer ? '你' : prey().name}` : '獵物：—') : '';
+    el('bWin').textContent = B.window > 0 ? `Switch 窗口 ${B.window.toFixed(1)} 秒・${B.windowKind}` : B.phase === 1 ? `下一波放狼 ${Math.ceil(Math.max(0, B.summonT))} 秒` : B.phase === 2 ? (prey() ? `獵物：${prey().isPlayer ? '你' : prey().name}` : '獵物：—') : '';
     el('bWin').className = B.window > 0 ? 'ok' : '';
     el('bMult').textContent = bossMult() > 0 ? `受傷倍率 ×${bossMult()}` : '無法造成傷害';
     // 小隊

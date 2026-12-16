@@ -352,6 +352,50 @@ function prepare(g) {
   return { leg, wLeg, wPaw, wNeck, wKnee, flexT };
 }
 
+/**
+ * 外部模型（例如 Tripo 產生的靜態網格，沒有骨架）的蒙皮權重：跟 prepare() 同一套欄位，
+ * 但腿的位置取模型自己的四個腳掌（rig.paws：[L hind, L front, R hind, R front] 的 [x, z]），
+ * 前後腿以 rig.split 分界；頸權重的範圍也由 rig 給。頭、尾都長在同一塊網格上，跟著身體走。
+ */
+export function prepareModel(g, rig) {
+  const P = g.attributes.position, n = P.count;
+  const leg = new Uint8Array(n), wLeg = new Float32Array(n), wPaw = new Float32Array(n), wNeck = new Float32Array(n), wKnee = new Float32Array(n);
+  const flexT = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    const front = z > rig.split;
+    const li = (x < 0 ? 0 : 2) + (front ? 1 : 0);
+    const [px, pz] = rig.paws[li];
+    leg[i] = li;
+    const top = front ? rig.legTopF : rig.legTopH;
+    // 離腳掌中心的水平距離：腳掌附近全權重、往外與往上漸弱（不吃到腹部與另一條腿）
+    const d = Math.hypot((x - px) * 1.2, z - pz);
+    const near = 1 - smoothstep(d, rig.legR, rig.legR * 1.9);
+    wLeg[i] = near * (1 - smoothstep(y, top * 0.55, top));
+    wPaw[i] = near * (1 - smoothstep(y, 0.04, 0.12));
+    wKnee[i] = near * smoothstep(y, 0.1, 0.22) * (1 - smoothstep(y, top * 0.5, top * 0.85));
+    wNeck[i] = smoothstep(z, rig.neck[0], rig.neck[1]) * smoothstep(y, rig.neck[2], rig.neck[3]);
+    flexT[i] = Math.tanh((z - rig.split * 0.5) * 4);
+  }
+  // 同位置的頂點（貼圖接縫處被拆開的點）分成一組，重算法線後取平均，免得接縫出現折痕
+  const key = new Map(), dup = [];
+  for (let i = 0; i < n; i++) {
+    const k = `${Math.round(P.getX(i) * 2e4)},${Math.round(P.getY(i) * 2e4)},${Math.round(P.getZ(i) * 2e4)}`;
+    const j = key.get(k);
+    if (j === undefined) key.set(k, i); else dup.push(i, j);
+  }
+  return { leg, wLeg, wPaw, wNeck, wKnee, flexT, dup: new Uint32Array(dup) };
+}
+function weldNormals(g, dup) {
+  if (!dup || !dup.length) return;
+  const N = g.attributes.normal.array;
+  for (let k = 0; k < dup.length; k += 2) {
+    const a = dup[k] * 3, b = dup[k + 1] * 3;
+    const x = N[a] + N[b], y = N[a + 1] + N[b + 1], z = N[a + 2] + N[b + 2], l = Math.hypot(x, y, z) || 1;
+    N[a] = N[b] = x / l; N[a + 1] = N[b + 1] = y / l; N[a + 2] = N[b + 2] = z / l;
+  }
+}
+
 // ---------------- 尾巴：環狀 loft，每幀重算中心線 ----------------
 const TAIL_RINGS = 20, TAIL_SIDES = 10;
 function tailGeometry(coat, tip) {
@@ -395,7 +439,11 @@ const PALETTE = {
  * 建一隻狼。回傳 { group, eyeMat, update(w, dt, t, ctx) }。
  * group 由 wolves.js 放到世界座標（位置＝兩前後腳中間的地面、rotation.y＝朝向、首領 scale 1.3）。
  */
-export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) {
+/**
+ * @param {object} [o.model]  換用外部網格當身體：{ geometry（已對齊本檔的狼身座標：腳在 y=0、頭朝 +z、頸部樞紐在 (0, 0.92, 0.42) 附近）,
+ *   material, rig（見 prepareModel）}。程序化的頭、耳、尾與鏈甲隱藏，骨架動作照舊驅動網格。
+ */
+export function createWolfBody({ leader = false, king = false, seed = 0, model = null } = {}) {
   const G = geometries(leader, king);
   const pal = king ? PALETTE.king : leader ? PALETTE.leader : PALETTE.wolf;
   const colors = {
@@ -422,10 +470,20 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
     group.add(m);
     return { mesh: m, w: G.prep.get(bind) };
   }
-  const bodyNear = skin(G.near), bodyFar = skin(G.far);
+  let bodyNear, bodyFar;
+  if (model) {
+    const g = model.geometry.clone();
+    g.setAttribute('rest', model.geometry.attributes.position);
+    g.attributes.position.setUsage(THREE.DynamicDrawUsage);
+    g.attributes.normal.setUsage(THREE.DynamicDrawUsage);
+    const m = new THREE.Mesh(g, model.material);
+    m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+    group.add(m);
+    bodyNear = bodyFar = { mesh: m, w: prepareModel(model.geometry, model.rig) };
+  } else { bodyNear = skin(G.near); bodyFar = skin(G.far); }
   // 狼王的鏈甲：同一套蒙皮權重，跟著身體一起彎
   let armor = null;
-  if (king) {
+  if (king && !model) {
     const g = G.armor.clone();
     g.setAttribute('rest', G.armor.attributes.position);
     g.attributes.position.setUsage(THREE.DynamicDrawUsage); g.attributes.normal.setUsage(THREE.DynamicDrawUsage);
@@ -458,6 +516,7 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
   // 尾巴
   const tailGeo = tailGeometry(pal.coat, pal.tip);
   const tail = new THREE.Mesh(tailGeo, mats.tail); tail.castShadow = true; tail.frustumCulled = false; group.add(tail);
+  if (model) { neckPivot.visible = false; tail.visible = false; }   // 外部模型自帶頭與尾：程序化的照算但不畫
 
   // 接觸陰影
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1.45).rotateX(-PI / 2),
@@ -499,6 +558,7 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
     const hx = Math.sin(w.heading), hz = Math.cos(w.heading);
     const rootX = w.x, rootZ = w.z, rootY = group.position.y;
     flash.value = Math.max(0, w.flash);
+    if (model && model.material.emissive) model.material.emissive.setRGB(0.55 * flash.value, 0.1 * flash.value, 0.06 * flash.value);   // 受擊閃紅
     // ---- 可見度與遠近細節 ----
     sphere.center.set(rootX, rootY + 0.8 * s, rootZ); sphere.radius = 1.2 * s;
     vp.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse);
@@ -507,8 +567,7 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
     const visible = frustum.intersectsSphere(sphere) && d2 < 260 * 260;
     const close = d2 < (king ? 45 * 45 : 18 * 18);
     if (visible || !state.ready) {           // 看不到時保留上一幀的模型（鳥瞰暫停時也有東西可看）
-      bodyNear.mesh.visible = close;
-      bodyFar.mesh.visible = !close;
+      if (bodyFar !== bodyNear) { bodyNear.mesh.visible = close; bodyFar.mesh.visible = !close; }
     }
 
     // ---- 姿勢參數 ----
@@ -641,7 +700,7 @@ export function createWolfBody({ leader = false, king = false, seed = 0 } = {}) 
       }
       out.needsUpdate = true;
       // 法線每兩幀重算一次（各隻錯開），身體姿勢的變化在一幀內看不出差別
-      if (every) g.computeVertexNormals();
+      if (every) { g.computeVertexNormals(); weldNormals(g, body.w.dup); }
     };
     if (body) {
       deform(body, ((state.frame++ + (seed | 0)) & 1) === 0 || body !== state.lastBody);

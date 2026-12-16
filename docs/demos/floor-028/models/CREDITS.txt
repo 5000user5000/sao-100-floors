@@ -1,0 +1,7 @@
+boss-sakuga-tripo.glb — 第 28 層守層 Boss「黑岩狼王・朔牙」模型
+
+來源：James（@clktease）以 Tripo（https://www.tripo3d.ai/）AI 生成的 3D 模型（原檔 black wolf 3d model.glb，195 MB，約 500 萬三角面、4K 貼圖，無骨架、無動畫）。
+處理：gltf-transform 4 weld → simplify（約 6 萬三角面）→ 貼圖縮到 1024 → WebP → Meshopt，859 KB。原檔不進 Git。
+動作：沒有骨架；由 wolf-body.js 的程序化骨架逐頂點變形（prepareModel）。
+
+授權：待確認。生成時使用 Tripo 免費方案；本專案素材以 CC BY-SA 4.0 釋出，送 PR 前需由提供者確認 Tripo 的服務條款允許以 CC BY-SA 4.0 公開散布此模型。
