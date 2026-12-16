@@ -101,14 +101,14 @@ function footGeo(o,opts){ // 靴/鞋面放樣（踝關節為原點，鞋底 y=-.
 }
 
 function makeChar(o){
-  o=Object.assign({skin:0xf6cdb2,hair:0x4a3226,style:"long",top:0x7a9ab0,top2:0xf4ecd8,
+  o=Object.assign({skin:0xffe4d2, // 皮膚基色 #FFE4D2（無噪點）hair:0x4a3226,style:"long",top:0x7a9ab0,top2:0xf4ecd8,
     bottom:0x5a4a3c,boots:0x4a3626,eyes:"#4a6e8a",face:"kind",female:true,scale:1},o);
   o.seed=o.seed||(((o.hair^ (o.top<<3) ^ (o.bottom<<1))>>>0)%90000);
   if(!o.female&&!o.vest&&!o.coat)o.robe=true;
   const F=o.female, R=kernel.mulberry(52000+o.seed);
   const rig=o.kid?
     {hipsY:.84,torsoY:.075,headY:.35,headC:.146,shY:.325,shX:.142,ua:.235,fa:.205,hipX:.082,thigh:.37,shin:.35,sy:.82}:
-    {hipsY:.95,torsoY:.09,headY:.405,headC:.152,shY:.398,shX:F?.163:.179,ua:.285,fa:.255,hipX:F?.091:.097,thigh:.43,shin:.41,sy:1};
+    {hipsY:.96,torsoY:.09,headY:.465,headC:.172,shY:.39,shX:F?.162:.198,ua:.285,fa:.255,hipX:F?.091:.097,thigh:.46,shin:.38,sy:1}; // 7.5頭身 crown≈1.80 chin≈1.57 肩y1.44 骨盆y0.96 膝y0.48
   const root=new kernel.THREE.Group();
   const hips=new kernel.THREE.Group();hips.position.y=rig.hipsY;root.add(hips);
   const torso=new kernel.THREE.Group();torso.position.y=rig.torsoY;hips.add(torso);
@@ -118,7 +118,7 @@ function makeChar(o){
     const col=o.dress?(o.top2||0xf4ecd8):o.bottom;
     const rings=[[.13,.128,.092],[.075,.150,.103],[.01,.162,.110],[-.055,.156,.106],
       [-.11,.136,.094],[-.15,.104,.078],[-.17,.062,.058]].map(([y,rx,rz])=>
-      ({y:y*rig.sy,rx:rx*(F?1:.96),rz,cz:-.004}));
+      ({y:y*rig.sy,rx:rx*(F?.94:.98),rz,cz:-.004})); // 骨盆半寬 女≈0.152／男≈0.159
     hips.add(kernel.meshOf([[kernel.ringsGeo(rings,28,{
       deform:(x,y,z,a)=>{ if(z<0)z-=.012*Math.exp(-Math.pow((y+.02)/.09,2))*Math.pow(Math.abs(Math.cos(a)),2);
         return [x,y,z]},
@@ -133,7 +133,7 @@ function makeChar(o){
       [[-.16,.147,.104],[-.08,.154,.109],[-.02,.145,.101],[.04,.137,.097],[.10,.139,.097],
        [.17,.151,.103],[.24,.165,.109],[.30,.167,.107],[.36,.159,.099],[.405,.137,.087],
        [.44,.089,.067],[.465,.050,.044],[.48,.038,.034]];
-    const rings=prof.map(([y,rx,rz])=>({y:y*rig.sy,rx:rx*(o.kid?.88:1),rz:rz*(o.kid?.88:1),
+    const rings=prof.map(([y,rx,rz])=>({y:y*rig.sy,rx:rx*(o.kid?.88:F?1.06:1.10),rz:rz*(o.kid?.88:1), // 胸半寬 女≈0.150／男≈0.184、腰 女≈0.120／男≈0.151
       v:(y-kernel.TOR_Y0)/(kernel.TOR_Y1-kernel.TOR_Y0)}));
     const geo=kernel.ringsGeo(rings,36,{deform:(x,y,z,a)=>{
       const yy=y/rig.sy;
@@ -145,7 +145,7 @@ function makeChar(o){
       return [x,y,z];
     }});
     const ttex=kernel.tex(kernel.torsoCanvas(o),false);ttex.anisotropy=8;
-    const tm=new kernel.THREE.Mesh(geo,new kernel.THREE.MeshStandardMaterial({map:ttex,roughness:.84,envMapIntensity:.5}));
+    const tm=new kernel.THREE.Mesh(geo,new kernel.THREE.MeshStandardMaterial({map:ttex,roughness:.85,metalness:0,envMapIntensity:.5})); // 布 0.85/0
     tm.castShadow=true;torso.add(tm);
   }
   /* 脖子與軀幹配件 */
@@ -156,7 +156,7 @@ function makeChar(o){
       {col:limbCol(kernel.cShade(o.skin,-.035),{aoTop:.1})}),kernel.M()]);
     if(o.coat){
       /* 立領 + 銀邊 + 肩章 */
-      items.push([kernel.ringsGeo([[.405,.082,.072],[.45,.074,.066],[.50,.070,.062],[.525,.074,.066]]
+      items.push([kernel.ringsGeo([[.405,.094,.084],[.45,.086,.078],[.50,.082,.074],[.525,.086,.078]] // 領口 +0.012
         .map(([y,rx,rz])=>({y,rx,rz,cz:-.002})),26,{a0:.55,a1:kernel.TAU-.55,
         col:limbCol(kernel.cShade(o.top,.02))}),kernel.M()]);
       items.push([tubeGeo(Array.from({length:13},(_,i)=>{
@@ -185,7 +185,7 @@ function makeChar(o){
           o.scarf,kernel.cShade(o.scarf,.06),{nrm:new kernel.V3(.25,0,1).normalize(),ridge:.2,seg:12}),kernel.M()],
         [kernel.clothStrip([[-.008,-.008,-.006],[-.038,-.09,.020],[-.030,-.18,.036],[-.048,-.24,.030]],.029,
           kernel.cShade(o.scarf,-.06),o.scarf,{nrm:new kernel.V3(-.2,0,1).normalize(),ridge:.18,seg:12}),kernel.M()],
-      ],new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,side:kernel.THREE.DoubleSide})));
+      ],new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0,side:kernel.THREE.DoubleSide}))); // 圍巾布 0.85/0
       /* 腰間藥水瓶 + 錢袋 */
       items.push([kernel.lathe([[.001,0],[.026,.004],[.030,.035],[.014,.068],[.014,.085],[.018,.09]],14),
         kernel.M(-.150,-.108,.062,0,0,.12),0x3fae8a]);
@@ -232,7 +232,7 @@ function makeChar(o){
     const flare=o.flare||.3;
     const hemRx=o.coat?.252:o.robe?.235:(.188+flare*.30+len*.055);
     const stex=kernel.tex(kernel.skirtCanvas(o),false);stex.anisotropy=8;
-    const smat=new kernel.THREE.MeshStandardMaterial({map:stex,roughness:o.hat==="veil"?.58:.86,
+    const smat=new kernel.THREE.MeshStandardMaterial({map:stex,roughness:o.hat==="veil"?.58:.80,metalness:0, // 呢 0.80/0
       side:kernel.THREE.DoubleSide,envMapIntensity:.55});
     const prof=t=>{ // t 0 腰 → 1 襬
       const hip=Math.exp(-Math.pow((t-.13)/.13,2));
@@ -284,9 +284,8 @@ function makeChar(o){
       const q=kernel.headPoint(u,o);p.setXYZ(i,q.x+C.x,q.y+C.y,q.z+C.z)}
     hg.computeVertexNormals();
     const items=[[kernel.paintVC(hg,(x,y,z)=>{
-      let c=kernel.CC(o.skin);
-      c.multiplyScalar(.94+.08*kernel.clamp((y-C.y)*4+.5,0,1));                 // 下巴/頸影
-      if(z<-.04)c.multiplyScalar(.96);
+      let c=kernel.CC(o.skin); // 基色→陰影 #E8B29A（平滑漸層、無噪點）
+      c.lerp(kernel.CC(0xe8b29a),.45*(1-kernel.clamp((y-C.y)*4+.5,0,1))+(z<-.04?.12:0));
       return c;
     }),kernel.M()]];
     for(const s of [-1,1]){ /* 耳朵 */
@@ -294,7 +293,7 @@ function makeChar(o){
       for(let i=0;i<ep.count;i++){let x=ep.getX(i),y=ep.getY(i),z=ep.getZ(i);
         ep.setXYZ(i,x*.38,y*1.25,z*.72-Math.abs(y)*.18)}
       eg.computeVertexNormals();
-      items.push([kernel.paintVC(eg,(x,y,z)=>kernel.cMix(o.skin,0xe8a898,kernel.clamp(.5-z*9,0,.55))),
+      items.push([kernel.paintVC(eg,(x,y,z)=>kernel.cMix(o.skin,0xe8b29a,kernel.clamp(.5-z*9,0,.55))),
         kernel.M(s*(kernel.headDims(o).rx-.004),C.y-.012,-.004,0,0,s*.10)]);
       if(F&&!o.kid&&o.style!=="bob"){
         items.push([kernel.sball(.006,8,7),kernel.M(s*(kernel.headDims(o).rx+.002),C.y-.048,-.002),0xe8c96a]);
@@ -306,7 +305,7 @@ function makeChar(o){
     faceOpen=kernel.tex(kernel.faceCanvas(o,false),false);faceClosed=kernel.tex(kernel.faceCanvas(o,true),false);
     faceOpen.anisotropy=8;faceClosed.anisotropy=8;
     faceMesh=new kernel.THREE.Mesh(kernel.facePatchGeo(o,C),new kernel.THREE.MeshStandardMaterial({
-      map:faceOpen,transparent:true,roughness:.52,depthWrite:false,envMapIntensity:.45,
+      map:faceOpen,transparent:true,roughness:.72,metalness:0,depthWrite:false,envMapIntensity:.45, // 皮膚 0.72/0
       polygonOffset:true,polygonOffsetFactor:-2}));
     faceMesh.renderOrder=2;head.add(faceMesh);
     dyn.push(...kernel.buildHair(o,C,R,head));
@@ -323,6 +322,10 @@ function makeChar(o){
       cg.computeVertexNormals();
       items.push([kernel.paintVC(cg,(x,y,z)=>kernel.CC(sleeve).multiplyScalar(.9+.14*kernel.clamp(y*7+.5,0,1))),
         kernel.M(side*.002,-.012,0,0,0,side*-.12)]); }
+    if(o.coat){ // 肩甲 +0.025 外擴（合併進手臂 mesh，不加 draw call）
+      items.push([kernel.sball(.068,16,12),kernel.M(side*.025,.038,0,0,0,side*-.18,1.05,.52,1.18),0x8a9aa8]);
+      items.push([kernel.TOR(.062,.006),kernel.M(side*.025,.012,0,0,Math.PI/2,0,1,1.15,1),0xc9a04d]);
+    }
     if(o.puff){
       const pg=kernel.sball(.061,22,17),p=pg.attributes.position;
       for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);
@@ -423,10 +426,10 @@ function makeChar(o){
         .map(([y,r])=>({y,rx:r,rz:r*1.13,cz:-.007})),22,
         {deform:(x,y,z,a,t)=>{ if(z>0)z+=.004*Math.pow(Math.cos(a),6);return [x,y,z]},
          col:limbCol(o.boots,{aoBot:.12})}),kernel.M()]);
-      items.push([kernel.ringsGeo([[topY+.045,.068],[topY+.018,.066],[topY-.012,.062]]
+      items.push([kernel.ringsGeo([[topY+.045,.076],[topY+.018,.072],[topY-.012,.066]] // 靴筒外翻 +0.008（目標 +0.015 取捨）
         .map(([y,r])=>({y,rx:r,rz:r*1.06,cz:-.004})),22,
         {col:limbCol(kernel.cShade(o.boots,.07))}),kernel.M()]);                        // 靴口翻邊
-      items.push([kernel.TOR(.066,.005),kernel.M(0,topY+.042,-.004,0,Math.PI/2,0,1,1.06,1),o.boots2||0xe8c98a]);
+      items.push([kernel.TOR(.074,.005),kernel.M(0,topY+.042,-.004,0,Math.PI/2,0,1,1.06,1),o.boots2||0xe8c98a]);
       /* 前綁帶 + 側釦帶 */
       for(let i=0;i<6;i++){const y=kernel.lerp(topY-.03,-.33,i/5),z=.058-i*.0032;
         items.push([tubeGeo([[-.020,y,z],[0,y-.016,z+.008],[.020,y-.032,z]],.0034,.0034,6,5),kernel.M(),
@@ -472,7 +475,7 @@ function makeChar(o){
     hairExtra:dyn.length?dyn[0].g:new kernel.THREE.Group(),
     armL:arm(-1),armR:arm(1),legL:leg(-1),legR:leg(1),
     phase:kernel.rng()*9,opt:o,breath:kernel.rng()*9,blinkT:1+kernel.rng()*3,blink:0};
-  root.scale.setScalar(o.scale);
+  root.scale.setScalar(o.scale*(F&&!o.kid&&o.scale===1?.94:1)); // 女 scale 0.94（明示 scale 者不重複縮）
   root.traverse(m=>{if(m.isMesh&&m!==faceMesh)m.castShadow=true});
   return ch;
 }
@@ -538,12 +541,13 @@ function poseChar(ch,t,dt,p){
     /* 跑動時裙襬張開上揚、坐下時覆住大腿，避免穿模 */
     ch.skirt.scale.set(1+walk*.07+run*.10, p.sit?.94:1-run*.07, 1+walk*.16+run*.26+(p.sit?.12:0));
   }
-  // 手臂（預設擺動）
+  // 手臂（預設擺動；Gemini：待機自然下垂 armZ .08–.12、肘彎 .15，消除 A-pose；
+  //       走路/跑步擺幅維持原值，動作覆寫 talk/wave/sit 等在下方不變）
   for(const [a,sgn] of [[ch.armL,-1],[ch.armR,1]]){
     a.sh.rotation.x=s*sgn*amp*.82+idle*br*.05;
-    a.sh.rotation.z=a.side*(.085+run*.09+idle*.035+(ch.opt.dress?.025:0))+idle*shift*.03*a.side;
+    a.sh.rotation.z=a.side*(.10+run*.09*walk+(ch.opt.dress?.01:0))+idle*shift*.008*a.side;
     a.sh.rotation.y=0;
-    a.el.rotation.x=-(.28+walk*.35+run*.75)+c*sgn*.22*walk-idle*.1;
+    a.el.rotation.x=-(.15+walk*.48+run*.75)+c*sgn*.22*walk;
     a.el.rotation.z=0;
   }
   const A=p.action, at=p.actionT!==undefined?p.actionT:t;

@@ -129,62 +129,32 @@ export function scout(color=0x175468){
 }
 
 export function beast(kind){
-  const wolf=kind==='wolf',root=new T.Group(),body=joint(root,0,wolf?.77:.76,0);
-  const fur=paint(wolf?0x627992:0x794535),mane=paint(wolf?0xc8e4e5:0x382f38);
-  const snout=paint(wolf?0xe1e6de:0x473033),eye=lit(0xff623d);
-  const bulk=(p,m,x,y,z,a,b,c)=>{
-    const o=shape(p,new T.IcosahedronGeometry(1,1),m,x,y,z);o.scale.set(a,b,c);return o;
-  };
-  bulk(body,fur,0,0,0,wolf?.323:.49,wolf?.355:.55,.80);
-  const neck=joint(body,0,.056,.57),head=joint(neck,0,.12,.21);
-  bulk(neck,mane,0,.04,-.076,wolf?.39:.505,wolf?.46:.55,.41);
-  bulk(head,fur,0,0,0,.29,.31,.385);
-  bulk(head,snout,0,-.107,.308,.199,.137,.252);
-  bulk(head,dark,0,-.078,.497,.132,.085,.085);
-  const legs=[];
-  for(const side of [-1,1]){
-    const ear=cone(head,fur,side*.19,.316,-.05,.132,wolf?.35:.22,4);ear.rotation.z=-side*.25;
-    bulk(head,dark,side*.177,.04,.257,.076,.055,.045);
-    bulk(head,eye,side*.176,.038,.284,.049,.028,.028);
-    const brow=bulk(head,fur,side*.171,.092,.257,.094,.038,.074);
-    brow.rotation.z=side*.32;
-    if(wolf){
-      const inside=cone(head,paint(0x34435a),side*.19,.316,.007,.076,.198,4);
-      inside.rotation.z=-side*.25;
-    }
-    for(const lift of [-1,1]){
-      bulk(body,mane,side*(wolf?.261:.392),.103,.28+lift*.118,.059,.091,.16).rotation.x=-.36;
-    }
-    if(!wolf){
-      cone(head,ivory,side*.217,-.017,.41,.059,.398).rotation.z=-side*.38;
-      cone(head,gold,side*.328,.178,.042,.098,.57).rotation.set(-.93,0,-side*.74);
-    }
-    for(let i=0;i<4;i++){
-      const tuft=cone(neck,mane,side*(.26+i*.021),.24-i*.109,-.242,.172,.49,5);
-      tuft.rotation.set(-1.96,0,-side*.54);
-    }
-    for(const end of [-1,1]){
-      const upper=joint(body,side*(wolf?.205:.30),-.073,end*.484);
-      const lower=joint(upper,0,-.317,end*.054);
-      bulk(upper,fur,0,-.141,0,.132,.262,.149);
-      tube(lower,dark,0,-.152,0,.082,.056,.309,7);
-      bulk(lower,mane,0,-.311,.04,.083,.064,.125);
-      legs.push({upper,lower,side,end});
-    }
+  const root=new T.Group(),body=joint(root,0,0,0);
+  const eye=lit(0xffc557);
+  if(kind==='slime'){
+    const gel=paint(0x51988d,{roughness:.18,metalness:.21});
+    sphere(body,gel,0,.47,0,.73,.68,.72);
+    for(let i=0;i<7;i++)sphere(body,gel,.55*Math.cos(i*.898),.21,.55*Math.sin(i*.898),.28,.24,.28);
+    for(const k of [-1,1])sphere(body,eye,.21*k,.64,.651,.062,.098,.05);
+    sphere(body,ivory,-.35,.93,.33,.075,.052,.078);
+    return {root,pose(t,stride,pace){const a=Math.sin(4*t);body.scale.set(1+.08*a,1-.14*a,1+.08*a);body.position.y=pace*.18*Math.max(0,a)}};
   }
-  for(let i=0;i<5;i++)cone(body,mane,0,(wolf?.33:.495)-i*.013,.313-i*.181,.115,wolf?.22:.31).rotation.x=-.72;
-  const tail=joint(body,0,.081,-.65);
-  bulk(tail,fur,0,-.103,-.243,.125,.136,.39);
-  cone(tail,mane,0,-.18,-.56,.124,.327).rotation.x=-1.91;
-  return {root,pose(t,stride,pace,attention=0){
-    body.position.y=(wolf?.77:.76)+Math.abs(Math.cos(stride))*.045*pace+.014*Math.sin(t*3);
-    neck.rotation.x=(wolf?.08:.21)+.16*Math.sin(t*2)+.06*pace;
-    neck.rotation.x+=attention*(wolf?-.43:.79);
-    neck.rotation.y=.14*Math.sin(t*.93)+attention*(wolf?.38:.08);tail.rotation.y=.41*Math.sin(t*3);
-    for(const {upper,lower,side,end} of legs){
-      const f=side*end;
-      upper.rotation.x=f*Math.sin(stride)*.45*pace;
-      lower.rotation.x=Math.max(0,f*Math.cos(stride))*.52*pace;
-    }
+  const fur=paint(0x7d594c),coat=paint(0x472c31),legs=[];
+  tube(body,coat,0,.82,0,.32,.27,.65);
+  sphere(body,fur,0,1.38,.04,.35,.34,.35);
+  sphere(body,fur,0,1.32,.32,.21,.14,.26);
+  sphere(body,dark,0,1.365,.561,.121,.075,.065);
+  tube(body,steel,0,1.13,0,.31,.35,.107);
+  for(const k of [-1,1]){
+    cone(body,fur,.23*k,1.75,0,.13,.34).rotation.z=-.42*k;
+    sphere(body,eye,k*.134,1.47,.343,.052,.036,.043);
+    const leg=joint(body,k*.178,.57,0);
+    legs.push(leg);tube(leg,fur,0,-.225,0,.11,.09,.51);
+    sphere(leg,boot,0,-.49,.047,.136,.086,.184);
+    tube(body,fur,k*.38,.78,.035,.118,.087,.61).rotation.z=k*.19;
+    sphere(body,steel,k*.336,1.051,0,.17,.15,.2);
+  }
+  return {root,pose(t,stride,pace){
+    body.position.y=.028*Math.sin(t*4);legs.forEach((l,i)=>l.rotation.x=(i?-1:1)*Math.sin(stride)*pace*.49);
   }};
 }

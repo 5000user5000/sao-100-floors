@@ -3,7 +3,7 @@
  * 職責：幾何合併批次（壓 Draw Calls）
  * 來源：原單檔 index.html 第 582–656 行（逐字保留，只改模組邊界）
  * 依賴（kernel 共享）：MAT, V3, fbm, groundH, scene
- * 匯出（kernel 共享）：BOX, CAP, CONE, CYL, M, MM, RBOX, SPH, TOR, _c, blobGeo, flushBatches, gableGeo, lathe, partMesh, prepGeo, put, ribbonGeo, scaleUV, tube
+ * 匯出（kernel 共享）：BOX, CAP, CONE, CYL, M, MM, RBOX, SPH, TOR, _c, blobGeo, flushBatches, gableGeo, hedgeGeo, lathe, partMesh, prepGeo, put, ribbonGeo, scaleUV, tube
  */
 
 let kernel;
@@ -76,12 +76,17 @@ function lathe(pts,seg){return new kernel.THREE.LatheGeometry(pts.map(p=>new ker
 function tube(pts,r,seg){const c=new kernel.THREE.CatmullRomCurve3(pts.map(p=>new kernel.V3(...p)));
   return new kernel.THREE.TubeGeometry(c,seg||20,r,7,false)}
 
-function blobGeo(r,seed,amp){ // 噪聲位移樹冠
-  const g=new kernel.THREE.IcosahedronGeometry(r,2), p=g.attributes.position, v=new kernel.V3();
+function blobGeo(r,seed,amp,detail){ // 噪聲位移樹冠/籬球（Gemini：detail=1、擾動振幅 .22–.32）
+  const g=new kernel.THREE.IcosahedronGeometry(r,detail===undefined?2:detail), p=g.attributes.position, v=new kernel.V3();
   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);
     const n=kernel.fbm(v.x*1.4/r+seed,v.y*1.4/r+v.z*1.1/r,3);
     v.multiplyScalar(1+(n-.5)*(amp||.55));p.setXYZ(i,v.x,v.y*.86,v.z)}
   g.computeVertexNormals();return g;
+}
+
+let _hedgeIx=0;
+function hedgeGeo(){ // 共享單位籬球幾何（4 種子輪替、detail=1、振幅 .27）：呼叫端以 M 縮放定尺寸，不新增 draw call
+  return _cached("hedge"+(_hedgeIx++%4),()=>blobGeo(1,470+(_hedgeIx%4)*17,.27,1));
 }
 
 function ribbonGeo(pts,width,yOff,uvScale,closed){
@@ -115,6 +120,7 @@ export function register(context) {
   kernel.lathe = lathe;
   kernel.tube = tube;
   kernel.blobGeo = blobGeo;
+  kernel.hedgeGeo = hedgeGeo;
   kernel.ribbonGeo = ribbonGeo;
 }
 

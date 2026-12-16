@@ -3,7 +3,41 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {partyNames,residents,conversation,avoidResidents,closestResident} from '../../../docs/demos/floor-040/plaza.mjs';
 import {battleRecord} from '../../../docs/demos/floor-040/practice.mjs';
-import {advance,gate,fork,join,crossing,door,extent,barriers,trails,meadowY,district,mirror,piers} from '../../../docs/demos/floor-040/routes.mjs';
+import {flightPose,turnView,fly} from '../../../docs/demos/floor-040/flight.mjs';
+import {advance,walkable,fieldY,places,door,trails,district} from '../../../docs/demos/floor-040/jaileum.mjs';
+
+const startView=(inside=false)=>flightPose(Object.freeze({x:0,y:2,z:-3}),{x:0,y:0,z:-1},inside);
+
+test('free camera travels with its heading independently of the original pose',()=>{
+  const view=startView();
+  fly(view,new Set(['KeyW']),1);
+  assert.equal(view.s,15);
+  turnView(view,Math.PI/.01,0);
+  fly(view,new Set(['KeyW']),1);
+  assert.ok(Math.abs(view.x-12)<1e-8);
+  assert.ok(Math.abs(view.s-15)<1e-8);
+});
+
+test('boost respects diagonal speed and lift can be reversed',()=>{
+  const view=startView();
+  fly(view,new Set(['KeyD','KeyW','ShiftLeft']),1);
+  assert.ok(Math.abs(Math.hypot(view.x,view.s-3)-36)<1e-8);
+  fly(view,new Set(['KeyE']),1);
+  assert.equal(view.y,14);
+  fly(view,new Set(['KeyQ']),1);
+  assert.equal(view.y,2);
+});
+
+test('indoor flight is slower and looking straight up cannot flip the camera',()=>{
+  const view=startView(true);
+  assert.equal(view.speed,4);
+  turnView(view,0,-10000);
+  assert.ok(view.elevation>1.5&&view.elevation<Math.PI/2);
+  fly(view,new Set(['KeyW']),30);
+  assert.equal(view.y,40);
+  fly(view,new Set(['KeyC']),30);
+  assert.equal(view.y,-5);
+});
 
 test('the live preview does not import the previous story or scouting modules',()=>{
   const seen=new Set();
@@ -15,7 +49,7 @@ test('the live preview does not import the previous story or scouting modules',(
     for(const [,dep] of src.matchAll(/(?:from\s+|import\()['"]\.\/([\w.-]+)['"]/g))visit(dep);
   }
   visit('index.html');
-  for(const module of ['roam.js','gallery.js','weather.mjs','practice.mjs'])assert.ok(seen.has(module));
+  for(const module of ['roam.js','hud.js','gallery.js','weather.mjs','practice.mjs','flight.mjs'])assert.ok(seen.has(module));
   for(const module of ['main.js','atlas.js','relay.mjs','field.mjs','outpost.js'])assert.ok(!seen.has(module));
 });
 
@@ -35,17 +69,14 @@ test('the plaza imports only available Floor 001 town helpers',()=>{
   }
 });
 
-test('both paths reach the tower without a quest record or a companion',()=>{
-  for(const x of [-1,1]){
-    let p={x,s:3,y:0,lane:null};
-    while(p.s<join){
-      const next=advance(p,0,.5);
-      assert.ok(next.s>p.s);
-      if(next.s===crossing)assert.equal(next.y,x<0?8:-2);
-      p=next;
-    }
-    assert.equal(p.lane,null);assert.equal(p.y,0);
+test('each map destination starts in the advertised district on walkable ground',()=>{
+  assert.equal(places.length,16);
+  for(const [name,s,x=0] of places){
+    if(typeof s==='string')continue;
+    assert.ok(walkable(x,s),name);
+    assert.equal(district({x,s}),name);
   }
+  assert.equal(trails[0].at(-1)[1],door-3);
 });
 
 test('all marked trails work in both directions without hitting a barrier',()=>{
@@ -57,48 +88,33 @@ test('all marked trails work in both directions without hitting a barrier',()=>{
       for(let i=0;i<steps;i++){
         const next=advance(p,dx,ds);
         assert.ok(Math.hypot(next.x-p.x-dx,next.s-p.s-ds)<1e-6,`blocked at ${p.x},${p.s}`);
-        assert.ok(Math.abs(next.y-meadowY(next.x,next.s))<1e-6);
+        assert.ok(Math.abs(next.y-fieldY(next.x,next.s))<1e-6);
         p=next;
       }
     }
   }
 });
 
-test('the meadow allows cross-country travel and meets both flat entrances',()=>{
-  assert.equal(door-3,502);
-  assert.equal(fork-gate,400);
-  for(const s of [gate,fork])for(const x of [-6,0,6])assert.ok(meadowY(x,s)===0);
-  let p={x:-55,s:99,lane:null};
-  for(let i=0;i<140;i++)p=advance(p,.5,0);
-  assert.equal(p.x,15);
-  assert.equal(p.s,99);
-  assert.equal(p.lane,null);
-  assert.equal(advance(p,80,0).x,extent(99));
-  assert.equal(advance(p,-80,0).x,-extent(99));
+test('the city has traversable back streets and a single gate',()=>{
+  for(const x of [-18.5,0,18.5])assert.ok(walkable(x,25));
+  for(const x of [-12,12])assert.ok(!walkable(x,25));
+  assert.ok(walkable(0,64));
+  assert.ok(!walkable(14,64));
 });
 
-test('both lakes, towers, stone pillars and rock formations keep the player outside their footprints',()=>{
-  for(const {x,s,r} of barriers)for(const dir of [-1,1]){
-    let p={x:x+dir*(r+1),s,lane:null};
-    for(let i=0;i<20;i++)p=advance(p,-dir*.25,0);
-    assert.ok((p.x-x)*dir>=r+.379);
-    assert.ok(Math.abs(p.s-s)<1e-6);
-  }
+test('the prison grille closes both ways and unlocks from the rear',()=>{
+  const p={x:-62,s:226};
+  assert.ok(advance(p,0,-10,true).s>222);
+  assert.ok(advance({x:-62,s:218},0,9,true).s<222);
+  const q=advance(p,0,28,true);
+  assert.ok(Math.abs(q.s-250.5)<3.6);
+  assert.ok(advance(q,0,-40,false).s<222);
 });
 
-test('expanded field destinations are walkable and all five arches are open',()=>{
-  assert.equal(extent(mirror.s)*2,212.2);
-  for(const [x,s,name] of [[-33,173,'金葉鐘丘'],[52,225,'碧鏡湖'],[5,281,'五拱水道'],[-5,359,'赤岩隘口']]){
-    const p=advance({x,s,lane:null},0,0);
-    assert.deepEqual([p.x,p.s,district(p)],[x,s,name]);
-  }
-  for(const pier of piers.slice(1)){
-    const x=pier.x-9;
-    let p={x,s:pier.s-8,lane:null};
-    for(let i=0;i<64;i++)p=advance(p,0,.25);
-    assert.equal(p.s,pier.s+8);
-    assert.equal(p.x,x);
-  }
+test('sprinting will not pass through the cliffs or the prison walls',()=>{
+  assert.ok(advance({x:0,s:85},0,70).s<109);
+  assert.ok(advance({x:-62,s:235},24,0).x< -52);
+  assert.ok(advance({x:-62,s:235},-24,0).x> -72);
 });
 
 test('training times never read or change a v0.4 save',()=>{
@@ -157,6 +173,6 @@ test('training, weather-aware travel and both creature displays have distinct de
   const actions=id=>conversation(id,2,'高地雷雨')[1].map(row=>row[1]);
   assert.deepEqual(actions('training'),['guard','stairs']);
   assert.match(conversation('travel',2,'高地雷雨')[0],/高地雷雨/);
-  assert.deepEqual(actions('travel'),['bridge','creek']);
-  assert.deepEqual(actions('creatures'),['wolf','boar']);
+  assert.deepEqual(actions('travel'),['prison','tower']);
+  assert.deepEqual(actions('creatures'),['kobold','slime']);
 });

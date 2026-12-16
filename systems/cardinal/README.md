@@ -51,5 +51,4 @@ python systems/cardinal/test_convert_floors.py                                  
 
 - 來源與版本記在 [`UPSTREAM.json`](./UPSTREAM.json)（repository、commit、每個檔案的 SHA-256）。
 - **不要直接改 `seed/` 底下的檔案**：要改請改 The Seed，再用 `python systems/cardinal/sync_seed.py --from <The Seed checkout> --commit <SHA>` 同步。CI 會用 `sync_seed.py --check` 確認副本與 `UPSTREAM.json` 逐檔一致。
-- 目前釘住的 commit 在 The Seed 合併前位於作者的 fork；上游合併後會再同步一次，改釘上游的 commit。
 

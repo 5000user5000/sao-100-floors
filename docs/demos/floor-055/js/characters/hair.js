@@ -2,7 +2,7 @@
  * 第 55 層 鋼鐵要塞格朗札姆 — 髮型
  * 職責：髮蓋、分層髮束、動態長髮/馬尾
  * 來源：原單檔 index.html 第 2251–2287 行（逐字保留，只改模組邊界）
- * 依賴（kernel 共享）：CPart, bladeGeo, clamp, gauss, headRings, lerp, ringAt, shadeHex, smooth, tubeGeo
+ * 依賴（kernel 共享）：CPart, bladeGeo, clamp, gauss, headRings, lerp, ringAt, shadeHex, smooth, tinted, tubeGeo
  * 匯出（kernel 共享）：buildHair
  */
 
@@ -24,8 +24,9 @@ function capGeo(fem,front,side,back,vol,topY){
     for(var i=0;i<rows;i++){var s=i/(rows-1);
       var y=kernel.lerp(topY,hl,Math.pow(s,0.92));
       var r=kernel.ringAt(rings,kernel.clamp(y,0.03,0.282));
-      var off=(0.007+vol*(0.35+0.65*Math.sin(Math.min(1,s*1.15)*Math.PI*0.72)))*
-        (1+0.5*kernel.gauss(th,Math.PI,1.1));
+      /* 髮蓋 +0.012、後腦 +0.016 (Gemini) */
+      var off=vol*(0.35+0.65*Math.sin(Math.min(1,s*1.15)*Math.PI*0.72))
+        +0.004*kernel.gauss(th,Math.PI,1.1);
       if(i===0)off=0.001;
       pos.push((r[1]+off)*Math.sin(th),y,r[3]+(r[2]+off)*Math.cos(th));
       uv.push(j/seg*0.999,1-s);}}
@@ -39,7 +40,15 @@ function capGeo(fem,front,side,back,vol,topY){
 
 function clumpShade(len,tint){
   return function(x,y,z){var s=kernel.clamp(-y/len,0,1);
-    return tint*(0.60+0.42*s+0.20*Math.exp(-Math.pow((s-0.34)/0.17,2)))};}
+    return tint*(0.60+0.42*s)};}
+/* 天使環: 65% 處 mix 白 0.32 (Gemini) */
+function angelShade(color,len,tint){
+  var base=clumpShade(len,tint);
+  return function(x,y,z){
+    var c=kernel.tinted(color,base(x,y,z));
+    var s=kernel.clamp(-y/len,0,1);
+    var ring=0.32*Math.exp(-Math.pow((s-0.65)/0.10,2));
+    return [c[0]+(1-c[0])*ring,c[1]+(1-c[1])*ring,c[2]+(1-c[2])*ring];};}
 
 function addClump(p,color,fem,th,y,len,w,o){
   o=o||{};var r=kernel.ringAt(kernel.headRings(fem),kernel.clamp(y,0.03,0.282));
@@ -48,7 +57,7 @@ function addClump(p,color,fem,th,y,len,w,o){
   p.add(kernel.bladeGeo(len,w,o.t||0.020,o.bend!==undefined?o.bend:0.018,o.sway||0,o.prof),
     color,o.x!==undefined?o.x:x,y,o.z!==undefined?o.z:z,
     {k:"hair",eo:"YXZ",ry:o.ry!==undefined?o.ry:th,rx:o.rx||0,rz:o.rz||0,
-     shade:clumpShade(len,o.tint||1)});
+     shade:angelShade(color,len,o.tint||1)});
 }
 
 function buildHair(head,o,fem,R){
@@ -74,27 +83,31 @@ function buildHair(head,o,fem,R){
         trim,0,0.300-Math.abs(t-0.42)*0.05,kernel.lerp(0.075,-0.115,t),
         {k:"heavy",rx:2.55-t*0.9,shade:clumpShade(0.18,0.95+R()*0.15)});}
     p.box(0xb08a3e,0,0.298,-0.018,0.018,0.022,0.20,{k:"polished",rx:0.06});
-    head.add(p.mesh());return null;
+    head.add(p.mesh());head.scale.set(1,0.9375,1);return null;
   }
-  var hoodC=o.hood,front=0.216,side=0.122,back=0.058,vol=0.012;
+  var hoodC=o.hood,front=0.216,side=0.122,back=0.058,vol=0.012; /* 髮蓋 +0.012 */
   if(style==="slick"){front=0.234;side=0.136;vol=0.010;}
-  if(fem){front=0.220;side=0.112;back=0.052;vol=0.014;}
+  if(fem){front=0.220;side=0.112;back=0.052;vol=0.012;}
   if(hoodC){vol=0.008;}
+  /* 四層髮型之一/二: 外髮蓋 + 內層 (降明度 12%, 髮際略低露出內層邊) */
+  p.add(capGeo(fem,front-0.007,side-0.007,back-0.007,vol-0.0045,0.293),hair,0,0,0,
+    {k:"hair",shade:function(){return 0.88}});
   p.add(capGeo(fem,front,side,back,vol,0.297),hair,0,0,0,{k:"hair",
     shade:function(x,y,z){return 0.68+0.36*kernel.clamp((y-0.05)/0.24,0,1)+
-      0.14*Math.exp(-Math.pow((y-0.255)/0.035,2))}});
+      0.20*Math.exp(-Math.pow((y-0.235)/0.035,2))}}); /* 天使環帶 */
   /* fringe */
   var sweep=(o.seed||0)%2?1:-1;
   if(style!=="slick"&&style!=="bun"){
-    var n=fem?13:12;
+    var n=8; /* 瀏海 7-9 片 */
     for(var f=0;f<n;f++){var ft=f/(n-1)*2-1,th=ft*(fem?0.92:0.98);
       var len,rz=0,bend=0.020;
       if(fem){len=0.092-Math.abs(ft)*0.010+((f%2)?0.012:0);
-        if(Math.abs(ft)<0.16)len*=0.86;}
+        if(Math.abs(ft)<0.16)len*=0.86;
+        if(f===2||f===5)len*=0.70;} /* V 縫 x2 */
       else{len=0.088+ (ft*sweep)*0.016-Math.abs(ft)*0.006+((f%2)?0.010:0);
         rz=sweep*0.26*(1-Math.abs(ft)*0.4);bend=0.016;}
-      addClump(p,hair,fem,th,0.260-Math.abs(ft)*0.018,len,fem?0.056:0.060,
-        {rx:-0.10-Math.abs(ft)*0.06,rz:rz,bend:bend,t:0.030,off:0.015,
+      addClump(p,hair,fem,th,0.260-Math.abs(ft)*0.018,len,0.042,
+        {rx:-0.10-Math.abs(ft)*0.06,rz:rz,bend:bend,t:0.018,off:0.015,
          tint:0.92+R()*0.2,sway:fem?ft*0.012:sweep*0.02});}
     /* second, higher layer for volume */
     for(var f2=0;f2<6;f2++){var ft2=f2/5*2-1;
@@ -116,16 +129,16 @@ function buildHair(head,o,fem,R){
   /* side locks / sideburns */
   [-1,1].forEach(function(s){
     if(fem&&style!=="bun"){
-      addClump(p,hair,fem,s*1.02,0.205,style==="long"?0.34:0.24,0.042,
+      addClump(p,hair,fem,s*1.02,0.205,style==="long"?0.34:0.24,0.030,
         {rx:-0.06,bend:0.030,t:0.018,off:0.014,tint:1.02});
-      addClump(p,hair,fem,s*1.22,0.195,style==="long"?0.40:0.26,0.046,
+      addClump(p,hair,fem,s*1.22,0.195,style==="long"?0.40:0.26,0.034,
         {rx:-0.04,bend:0.026,t:0.02,off:0.015,tint:0.94});
-      addClump(p,hair,fem,s*0.86,0.215,0.17,0.032,
+      addClump(p,hair,fem,s*0.86,0.215,0.17,0.024,
         {rx:-0.10,bend:0.024,t:0.014,off:0.013,tint:1.08});
     }else if(!fem){
-      addClump(p,hair,fem,s*1.18,0.175,o.beard?0.13:0.085,0.034,
+      addClump(p,hair,fem,s*1.18,0.175,o.beard?0.15:0.11,0.024,
         {rx:-0.05,bend:0.012,t:0.014,off:0.011,tint:0.95});
-      addClump(p,hair,fem,s*1.45,0.185,0.11,0.042,
+      addClump(p,hair,fem,s*1.45,0.185,0.13,0.028,
         {rx:-0.08,bend:0.014,t:0.016,off:0.012,tint:0.9});
     }});
   if(style==="long"){
@@ -134,16 +147,16 @@ function buildHair(head,o,fem,R){
       [-0.28,0.112,0.066,-0.058],[-0.46,0.104,0.056,-0.070],[-0.60,0.082,0.044,-0.078],
       [-0.70,0.048,0.030,-0.082]],{seg:22,th0:Math.PI-1.18,th1:Math.PI+1.18}),
       hair,0,0,0,{k:"hair",shade:function(x,y,z){return 0.55+0.4*kernel.clamp(-y/0.7,0,1)}});
-    for(var L=0;L<17;L++){var lt=L/16*2-1,th3=Math.PI+lt*1.12;
+    for(var L=0;L<7;L++){var lt=L/6*2-1,th3=Math.PI+lt*1.12;
       var len2=0.66-Math.abs(lt)*0.13+((L%3)-1)*0.035;
-      dp.add(kernel.bladeGeo(len2,0.052,0.022,0.055,lt*0.03),hair,
+      dp.add(kernel.bladeGeo(len2,0.078,0.022,0.055,Math.sin(lt*2.4)*0.035),hair,
         Math.sin(th3)*0.096,0.035-Math.abs(lt)*0.03,-0.020+Math.cos(th3)*0.062,
-        {k:"hair",eo:"YXZ",ry:th3,rx:-0.05,shade:clumpShade(len2,0.9+R()*0.24)});}
-    for(var L2=0;L2<9;L2++){var lt2=L2/8*2-1,th4=Math.PI+lt2*0.85;
+        {k:"hair",eo:"YXZ",ry:th3,rx:-0.05,shade:angelShade(hair,len2,0.9+R()*0.24)});}
+    for(var L2=0;L2<5;L2++){var lt2=L2/4*2-1,th4=Math.PI+lt2*0.85;
       var len3=0.52-Math.abs(lt2)*0.08;
-      dp.add(kernel.bladeGeo(len3,0.046,0.02,0.07,lt2*0.02),hair,
+      dp.add(kernel.bladeGeo(len3,0.066,0.02,0.07,Math.sin(lt2*2.1)*0.028),hair,
         Math.sin(th4)*0.102,0.055,-0.016+Math.cos(th4)*0.070,
-        {k:"hair",eo:"YXZ",ry:th4,rx:-0.09,shade:clumpShade(len3,1.02+R()*0.18)});}
+        {k:"hair",eo:"YXZ",ry:th4,rx:-0.09,shade:angelShade(hair,len3,1.02+R()*0.18)});}
     dg.add(dp.mesh());
   }
   if(style==="ponytail"){
@@ -170,6 +183,16 @@ function buildHair(head,o,fem,R){
     p.cyl(0xb08a3e,0.02,0.305,-0.06,0.004,0.004,0.17,{k:"polished",rz:1.35,ry:0.3});
     [-1,1].forEach(function(s){
       addClump(p,hair,fem,s*1.05,0.20,0.15,0.034,{rx:-0.06,bend:0.02,t:0.014,off:0.013});});
+  }
+  if(!hoodC&&style!=="bun"){ /* 外翹 7 片 bend0.018-0.026 + 呆毛 2 */
+    for(var fk=0;fk<7;fk++){var ft3=fk/6*2-1;
+      addClump(p,hair,fem,ft3*2.3,0.252-Math.abs(ft3)*0.03,0.10,0.038,
+        {rx:-0.42,rz:ft3*0.35,bend:0.018+Math.abs(ft3)*0.008,t:0.016,off:0.016,
+         tint:1.02+R()*0.12});}
+    [-1,1].forEach(function(s){
+      p.add(kernel.bladeGeo(0.075,0.013,0.007,0.030,s*0.012),hair,
+        s*0.012,0.292,-0.01,{k:"hair",eo:"YXZ",rx:2.65,rz:s*0.45,
+        shade:angelShade(hair,0.075,1.05)});});
   }
   if(o.beard){
     var bc=o.beard,full=o.old?1:0.82;
@@ -213,6 +236,8 @@ function buildHair(head,o,fem,R){
     p.cyl(0x8a6a34,0,0.166,0.100,0.0026,0.0026,0.026,{k:"polished",rz:Math.PI/2});
   }
   head.add(p.mesh());
+  /* 7.5 頭身: 頭高 0.256 -> 0.24 (crown1.80/chin1.56, hips0.96+head0.576) */
+  head.scale.set(1,0.9375,1);
   return dyn;
 }
 

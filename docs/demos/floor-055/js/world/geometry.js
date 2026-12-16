@@ -69,7 +69,7 @@ function flushBuckets(){
     var merged=kernel.THREE.BufferGeometryUtils.mergeGeometries(geos,false);
     var mesh=new kernel.THREE.Mesh(merged,kernel.MAT[k]);
     mesh.castShadow=true;mesh.receiveShadow=true;
-    if(k==="crystal"||k==="lampGlow")mesh.castShadow=false;
+    if(k==="crystal"||k==="lampGlow"||k==="glass"||k==="winLit")mesh.castShadow=false;
     kernel.scene.add(mesh);
   });
   buckets={};

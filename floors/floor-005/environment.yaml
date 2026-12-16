@@ -1,6 +1,6 @@
-# 第 5 層全感官環境規格（Floor 5 Sensory Environment Spec v0.1）
+# 第 5 層全感官環境規格（Floor 5 Sensory Environment Spec v0.2）
 # 本層是一只「活的培養皿」：地下遺跡被菌絲網路覆蓋，菌毯依 360 分鐘週期退縮／蔓延／盛放／噴孢。
-# 兩套時鐘並行：① lighting.dome_cycle_24h（人工天穹日夜）② mycelium_front.phases（菌毯擴散週期，引擎會當成額外環境週期讀取）
+# 兩套時鐘並行：① lighting.dome_cycle_24h（人工天穹日夜，3D 端由全塔共用天空預設 docs/shared/sky/presets/floor-005.json 驅動）② mycelium_front.phases（菌毯擴散週期，引擎會當成額外環境週期讀取）
 # 無魔法：所有「發光、噴霧、生長」都由菌類生物學、濕度、通風與劍技／結晶道具解釋。
 floor: 5
 zone_id: "floor-005-karluin-petri-ruins"
@@ -53,11 +53,17 @@ microclimates:
     temp_c: 20.0
     humidity_percent: 86
 
+# 共用天空 v0.2 預設：docs/shared/sky/presets/floor-005.json（已登記於 docs/shared/sky/presets/index.json）
+# - 天幕遮擋（dome.areas，heightM: 360）：半徑 150–4750 m 環帶設為 blocked（地下遺跡岩頂與第 6 層底盤遮蔽天空），主要光源維持螢光菌毯生物發光與無菌圈燈火；
+#   僅於無菌圈轉移門天井（[0, 0]，半徑 150 m）與卡爾路因大坑開口（[0, 1500]，半徑 700 m，對應 map.yaml karluin_basin x=0, y=-1500 轉 Three.js -z=北）設為 projection，
+#   使現實時間同步（JST）、真實月相、星空與流星雨只在開口處抬頭可見。
+# - 孢子霧覆寫：preset 採冷藍綠霧色 #1b3d42、基準密度 0.0055 + weather fog 0.4（有效 0.0071）作為潮濕遺跡基準；
+#   孢子霧迷宮內依下方 mycelium_front.phases（退縮 22 m／蔓延 14 m／盛放 9 m／噴孢 5 m）由本層區域邏輯動態加密，無菌圈內（濕度 28%）則局部降霧。
 lighting:
   sky_dome_ceiling_height_m: 360
   sunlight_kelvin_noon: 5400
   sunset_kelvin: 2800
-  night_ambient_source: "螢光菌毯的冷藍綠生物發光為主，無菌圈街燈與窯爐為暖橘；無月無星，整層夜間像沉在水底"
+  night_ambient_source: "螢光菌毯的冷藍綠生物發光為主，無菌圈街燈與窯爐為暖橘；大部分地下遺跡區受天幕結構遮擋而無月無星、夜間像沉在水底，僅無菌圈天井與卡爾路因大坑開口處抬頭可見共用天空（現實時間同步、月相、星空與流星雨）"
   steel_castle_visibility: "約 10%。挖掘場最深層位（約 -150 m 以下）會挖到整面鉚接鋼梁——本層的地基，也是上一層的天花板；其餘地區只在大坑邊緣抬頭時，偶爾看見天穹裂口後的巨柱陰影"
   dome_cycle_24h:
     - phase: "morning"

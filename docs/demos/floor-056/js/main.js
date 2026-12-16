@@ -40,6 +40,11 @@ import * as m24 from './characters/figure-builder.js';
 import * as m25 from './characters/npcs.js';
 import * as m26 from './characters/creatures.js';
 import * as m27 from './world/assemble.js';
+import * as m27a0 from './world/loft.js';
+import * as m27a from './world/interiors.js';
+import * as m27b from './world/well.js';
+import * as m27c from './world/exploration.js';
+import * as mArt from './world/art-polish.js';
 import * as m28 from './systems/particles.js';
 import * as m29 from './systems/audio.js';
 import * as m30 from './characters/player.js';
@@ -50,15 +55,22 @@ import * as m34 from './systems/combat.js';
 import * as m35 from './systems/movement.js';
 import * as m36 from './characters/npc-ai.js';
 import * as m37 from './systems/dialogue.js';
+import * as m37a from './systems/village-life.js';
+import * as m37b from './ui/expansion-ui.js';
+import * as m37c from './systems/minigames.js';
 import * as m38 from './characters/monster-ai.js';
 import * as m39 from './characters/geocrawler-ai.js';
 import * as m40 from './systems/daynight.js';
+import * as mSky from './systems/sky-system.js';
+import * as mSkyBridge from './systems/sky-bridge.js';
 import * as m41 from './systems/camera.js';
 import * as m42 from './core/quality.js';
 import * as m43 from './ui/start.js';
 import * as m44 from './systems/loop.js';
+import * as m45 from './characters/boss-colossus.js';
+import * as m46 from './systems/boss.js';
 
-const modules = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44];
+const modules = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m27a0, m27a, m27b, m27c, mArt, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m37a, m37b, m37c, m38, m39, m40, mSky, mSkyBridge, m41, m42, m43, m44, m45, m46];
 
 // 原單檔把 Three.js 與 addons 打包成全域 THREE；模組版用 importmap 載入，
 // 再組回同形狀的物件，場景程式碼一行不用改。

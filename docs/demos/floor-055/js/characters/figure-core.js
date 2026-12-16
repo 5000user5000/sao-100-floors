@@ -70,11 +70,13 @@ function tubeGeo(rings,o){
 /* tapered, bent blade — hair clumps, scarf tails, skirt points. Hangs down -y,
    curving toward +z by `bend`, sideways by `sway`. */
 function bladeGeo(len,w,t,bend,sway,prof){
-  var rings=8,seg=8,pos=[],uv=[],idx=[];
-  var P=prof||[0.5,0.92,1,0.94,0.8,0.6,0.36,0.05];
+  var rings=7,seg=8,pos=[],uv=[],idx=[]; /* 6 節 (Gemini 動態髮束) */
+  var P=prof||[0.5,0.92,1,0.94,0.8,0.6,0.36,0.12]; /* 末梢 0.12 */
   for(var i=0;i<rings;i++){var s=i/(rings-1);
     var y=-len*s,z=(bend||0)*s*s,x=(sway||0)*s*s;
-    var ww=w/2*P[i],tt=t/2*(0.35+0.65*P[i]);
+    var pf=s*(P.length-1),pi=Math.min(P.length-2,Math.floor(pf)),
+        pv=P[pi]+(P[pi+1]-P[pi])*(pf-pi);
+    var ww=w/2*pv,tt=t/2*(0.35+0.65*pv);
     for(var j=0;j<=seg;j++){var th=j/seg*Math.PI*2;
       pos.push(x+Math.sin(th)*ww,y,z+Math.cos(th)*tt);uv.push(j/seg,1-s);}}
   for(var i2=0;i2<rings-1;i2++)for(var j2=0;j2<seg;j2++){
@@ -141,7 +143,7 @@ kernel.Part.prototype.mesh=function(mat){
   m.castShadow=true;return m;
 };
 
-kernel.SKIN = [0xe8c39a,0xd9a97e,0xc08a5e,0xf0cfa8];
+kernel.SKIN = [0xffe4d2,0xecc39e,0xc99068,0xf7d7ba]; /* Gemini 基色 #FFE4D2 */
 
 CKIND = {cloth:0,leather:1,metal:2,hair:3,skin:4,quilt:5,heavy:6,polished:7};
 
@@ -205,11 +207,9 @@ charAtlas = (function(){
       for(var j=0;j<60;j++){var x2=R()*S;g.strokeStyle="rgba(20,18,24,"+(0.12+R()*0.16)+")";
         g.lineWidth=2.5+R()*3;g.beginPath();g.moveTo(x2,-10);
         g.bezierCurveTo(x2+8,S*0.3,x2-8,S*0.7,x2+4,S+10);g.stroke();}});
-    cell(g,4,function(g){/* skin: near-flat, pores and warmth only */
-      g.fillStyle="#f6f2ee";g.fillRect(0,0,S,S);
-      blotch(g,30,["#e8d5c4","#ffffff","#e2cbb6"],0.3,30,140);
-      for(var i=0;i<1800;i++){g.globalAlpha=0.04+R()*0.07;g.fillStyle=R()<0.5?"#b08a6e":"#fff";
-        g.fillRect(R()*S,R()*S,1.3,1.3);}g.globalAlpha=1;});
+    cell(g,4,function(g){/* skin: flat, no pore noise (Gemini: 移除皮膚噪點) */
+      g.fillStyle="#f8f3ee";g.fillRect(0,0,S,S);
+      blotch(g,14,["#f0ddcc","#ffffff"],0.16,40,160);});
     cell(g,5,function(g){/* quilted gambeson diamonds */
       g.fillStyle="#e4e4e4";g.fillRect(0,0,S,S);var d=86;
       for(var i=-1;i<8;i++)for(var j=-1;j<8;j++){var x=i*d+((j%2)?d/2:0),y=j*d*0.72;
@@ -246,13 +246,15 @@ charAtlas = (function(){
         g.globalAlpha=0.25+R()*0.4;g.fillRect(R()*S,R()*S,2+R()*9,2+R()*5);}
       g.globalAlpha=1;});
     var t=new kernel.THREE.CanvasTexture(c);t.anisotropy=8;return t;}
+  /* Gemini 服裝材質 rough/metal: 布.85/0 皮.46/.06 鋼甲.24/.86 髮.51/.08
+     皮膚.72/0 絎縫布.85/0 呢.80/0 黃銅.22/.90 (x255) */
   return {map:col,
-    rough:dataTex([238,168,112,128,142,232,244,62],[10,34,34,26,16,12,10,18]),
-    metal:dataTex([0,6,196,0,0,0,0,236],[0,0,14,0,0,0,0,0])};
+    rough:dataTex([217,117,61,131,184,217,204,56],[8,26,22,14,3,10,8,14]),
+    metal:dataTex([0,15,219,20,0,0,0,230],[0,0,12,0,0,0,0,0])};
 })();
 
 charMat = new kernel.THREE.MeshStandardMaterial({vertexColors:true,map:charAtlas.map,
-  roughnessMap:charAtlas.rough,metalnessMap:charAtlas.metal,bumpMap:charAtlas.map,bumpScale:0.12,
+  roughnessMap:charAtlas.rough,metalnessMap:charAtlas.metal,bumpMap:charAtlas.map,bumpScale:0.05,
   roughness:1,metalness:1,side:kernel.THREE.DoubleSide,envMapIntensity:1.05});
 
 kernel.CPart.prototype.add=function(geo,color,x,y,z,o){

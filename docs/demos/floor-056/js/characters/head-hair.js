@@ -11,17 +11,18 @@ let kernel;
 
 
 /* shaped head: cranium, cheekbones, tapered jaw, brow, nose, lips, chin */
-function headGeo(o,inflate){
+function headGeo(o,inflate,backInflate){
   const fem=o.female,child=o.child;
-  const RX=(child?.091:fem?.086:.089)+(inflate||0), RY=(child?.122:fem?.126:.128)+(inflate||0)*1.15,
-        RZ=(child?.094:fem?.094:.098)+(inflate||0);
+  // Gemini 頭模：男 RX.088/RY.120/RZ.096、女 .085/.117/.092（RY/RX 1.36–1.38）；兒童保留大頭比
+  const RX=(child?.091:fem?.085:.088)+(inflate||0), RY=(child?.122:fem?.117:.120)+(inflate||0)*1.15,
+        RZ=(child?.094:fem?.092:.096)+(inflate||0);
   const g=new kernel.THREE.SphereGeometry(1,38,28),p=g.attributes.position,u=g.attributes.uv;
   const gauss=(a,b,sa,sb)=>Math.exp(-(a*a)/(sa*sa)-(b*b)/(sb*sb));
   for(let i=0;i<p.count;i++){
     let x=p.getX(i),y=p.getY(i),z=p.getZ(i);
     const y0=y, lon=Math.atan2(x,z);
     const jaw=kernel.sstep(-.02,-.95,y);
-    let w=1-(child?.30:fem?.40:.255)*Math.pow(jaw,1.25);
+    let w=1-(child?.30:fem?.44:.255)*Math.pow(jaw,1.25); // 女下顎收尖 0.44
     w+=.035*gauss(y+.08,0,.22,1);                         // cheekbones
     w-=.05*kernel.sstep(.45,1,y)*Math.abs(Math.sin(lon));         // temples
     x*=w;
@@ -31,12 +32,13 @@ function headGeo(o,inflate){
       z+=.030*gauss(lon,y-.16,.62,.15);                   // brow
       z-=.022*gauss(Math.abs(lon)-.40,y-.02,.20,.15);      // eye sockets
       z+=.026*gauss(Math.abs(lon)-.68,y+.24,.30,.22);      // cheeks
-      z+=.105*gauss(lon,y+.31,.135,.15);                   // nose tip
-      z+=.045*gauss(lon,y+.10,.10,.30);                    // bridge
+      z+=.075*gauss(lon,y+.31,.135,.15);                   // 鼻尖突起 z+=0.075（Gemini）
+      z+=.028*gauss(lon,y+.10,.10,.30);                    // 鼻樑 0.028 減弱（Gemini）
       z+=.034*gauss(lon,y+.58,.24,.10);                    // lips
       z+=.030*gauss(lon,y+.88,.30,.14);                    // chin
     }else z*=1.05;                                         // back of the skull
     if(y<-.93)y=-.93+(y+.93)*.72;
+    if(backInflate!=null&&z<0)z*=(RZ-inflate+backInflate)/RZ; // 髮蓋後腦 inflate+0.016
     p.setXYZ(i,x*RX,y*RY,z*RZ);
     u.setY(i,(y0+1)/2);
   }
@@ -47,7 +49,7 @@ function headGeo(o,inflate){
 
 /* scalp shell: the head inflated, cut along a real hairline */
 function scalpGeo(o,back){
-  const g=headGeo(o,.011),p=g.attributes.position,idx=g.index.array,keep=[];
+  const g=headGeo(o,.012,.016),p=g.attributes.position,idx=g.index.array,keep=[]; // 髮蓋 inflate+0.012、後腦+0.016
   for(let i=0;i<idx.length;i+=3){
     let x=0,y=0,z=0;
     for(let j=0;j<3;j++){x+=p.getX(idx[i+j])/3;y+=p.getY(idx[i+j])/3;z+=p.getZ(idx[i+j])/3}
@@ -66,13 +68,13 @@ function scalpGeo(o,back){
    separate flow group (long back hair, braids, beard) that sways on its own */
 function hairBuild(o){
   const fem=o.female,child=o.child,style=o.hairStyle||"short";
-  const base=o.hair||kernel.HAIR, col=kernel.shadeC(base,1.55,8), colD=kernel.shadeC(base,1.18,4);
-  const RX=(child?.091:fem?.086:.089)+.010, RY=(child?.122:fem?.126:.128)+.012,
-        RZ=(child?.094:fem?.094:.098)+.010;
+  const base=o.hair||kernel.HAIR, col=kernel.shadeC(base,1.55,8), colD=kernel.shadeC(base,1.04,4); // 內層降明度 12%
+  const RX=(child?.091:fem?.085:.088)+.012, RY=(child?.122:fem?.117:.120)+.014,
+        RZ=(child?.094:fem?.092:.096)+.012;
   const R=kernel.mulberry((o.seed||7)*977+5);
   function surf(lon,y,out){
     const t=kernel.clamp(y/RY,-.97,.97),r=Math.sqrt(1-t*t);
-    const jaw=kernel.sstep(-.02,-.95,t),w=1-(child?.30:fem?.40:.255)*Math.pow(jaw,1.25);
+    const jaw=kernel.sstep(-.02,-.95,t),w=1-(child?.30:fem?.44:.255)*Math.pow(jaw,1.25);
     const zz=RZ*r*(Math.cos(lon)>0?1-.10*jaw*jaw:1.04);
     return new kernel.V3(Math.sin(lon)*(RX*r*w+(out||0)),y,Math.cos(lon)*(zz+(out||0)));
   }
@@ -87,7 +89,8 @@ function hairBuild(o){
     const xA=new kernel.V3().crossVectors(yA,zA);
     const m=new kernel.THREE.Matrix4().makeBasis(xA,yA,zA);m.setPosition(A);
     c.putM(kernel.lockGeo(len*(opt.stretch||1.04),wid,opt.th||.026,
-      opt.bend==null?.010:opt.bend,opt.side||0),opt.col||col,m,{k:kernel.K.hair});
+      opt.bend==null?.010:opt.bend,opt.side||0,opt.taper==null?.12:opt.taper,opt.wave||0),
+      opt.col||col,m,{k:kernel.K.hair}); // 末梢收斂 0.12
   }
   function SL(c,lon0,y0,lon1,y1,wid,opt){
     opt=opt||{};
@@ -123,9 +126,10 @@ function hairBuild(o){
       const d=lon-part;
       let tip=(opt.tip==null?.030:opt.tip)+Math.abs(lon)*.018
         +((i%2)?-.007:.005)+(R()-.5)*.006
-        +(opt.partGap?Math.exp(-d*d/.014)*opt.partGap:0);
+        +(opt.partGap?Math.exp(-d*d/.014)*opt.partGap:0)
+        +Math.exp(-Math.pow(lon-.45,2)/.006)*.012+Math.exp(-Math.pow(lon+.45,2)/.006)*.012; // V 字縫 2 處
       SL(c,lon*.82+part*.18,.112,lon+kernel.clamp(d,-1,1)*(opt.sweep||.06),tip,opt.wid||.042,
-        {th:.024,bend:.012,out0:-.002,out1:.016,col:i%4===2?colD:col,zUp:.25});
+        {th:.018,bend:.012,out0:-.002,out1:.016,col:i%4===2?colD:col,zUp:.25}); // 瀏海厚 0.018
     }
     for(let i=0;i<5;i++){                               // fine strands over the top
       const lon=kernel.lerp(-.72,.72,i/4)+(R()-.5)*.12;
@@ -142,15 +146,16 @@ function hairBuild(o){
     });
   }
   function back(tipY,n,wid){
+    /* Gemini 二包：後腦髮片寬 1.35x、髮尾外翹 .15rad（兩側各外展）貼合後腦曲面 */
     for(let i=0;i<(n||8);i++){
       const t=i/((n||8)-1),lon=Math.PI+kernel.lerp(-1.15,1.15,t);
-      SL(c,lon,.095,lon+(t-.5)*.14,tipY+((i%2)?-.012:.008)+(R()-.5)*.008,wid||.054,
-        {th:.028,bend:.016,out1:.012,col:i%3?col:colD});
+      SL(c,lon,.095,lon+(t-.5)*.14+(t-.5)*2*.15,tipY+((i%2)?-.012:.008)+(R()-.5)*.008,(wid||.054)*1.35,
+        {th:.028,bend:.016,out1:.030,col:i%3?col:colD});
     }
   }
   if(style==="hero"){                                // the swordsman: swept layers, windswept points
     crown(10,.028,.30,.42,.076);
-    fringe({n:9,part:-.24,partGap:.020,tip:.010,sweep:.10,wid:.052});
+    fringe({n:8,part:-.24,partGap:.020,tip:.010,sweep:.10,wid:.046});
     sides(-.055,.038,1.06);
     back(-.055,8,.056);
     [-1,1].forEach(s=>{                                 // two loose points at the nape
@@ -160,12 +165,12 @@ function hairBuild(o){
     SL(c,-.5,.12,-.95,.075,.030,{th:.016,bend:.03,out1:.03,zUp:.5});  // cowlick
   }else if(style==="neat"){
     crown(10,.032,.42,.5,.074);
-    fringe({n:9,part:-.58,partGap:.028,tip:.022,sweep:.16,wid:.052});
+    fringe({n:8,part:-.58,partGap:.028,tip:.022,sweep:.16,wid:.046});
     sides(-.04,.036,1.10);
     back(-.045,8,.054);
   }else if(style==="crop"){
     crown(11,.040,.18,.38,.070);
-    fringe({n:9,part:0,tip:.032,sweep:.04,wid:.050});
+    fringe({n:8,part:0,tip:.032,sweep:.04,wid:.044});
     sides(-.025,.034,1.12);
     back(-.035,8,.052);
   }else if(style==="old"){
@@ -177,28 +182,28 @@ function hairBuild(o){
     back(-.085,8,.056);
   }else if(style==="long"){
     crown(10,.026,.22,.4,.074);
-    fringe({n:9,part:0,partGap:.034,tip:.008,sweep:.14,wid:.050});
+    fringe({n:8,part:0,partGap:.034,tip:.008,sweep:.14,wid:.044});
     [-1,1].forEach(s=>{                                 // face-framing locks to the chest
       lockAB(fc,surf(s*.92,.10,.002),new kernel.V3(s*.118,-.30,.055),s*1.05,.040,
-        {th:.022,bend:.02});
+        {th:.022,bend:.02,wave:.008});
       lockAB(fc,surf(s*1.2,.095,.002),new kernel.V3(s*.132,-.36,-.01),s*1.3,.046,
-        {th:.026,bend:.025,col:colD});
+        {th:.026,bend:.025,col:colD,wave:.008});
     });
-    for(let i=0;i<11;i++){                              // back sheet, two layers
-      const t=i/10,lon=Math.PI+kernel.lerp(-1.12,1.12,t);
+    for(let i=0;i<7;i++){                               // 動態長髮 7 片、6 節 sin 波浪（flow 組擺動）
+      const t=i/6,lon=Math.PI+kernel.lerp(-1.12,1.12,t);
       const end=new kernel.V3(Math.sin(lon)*.128,-.46+Math.abs(t-.5)*.13-((i%2)?.035:0),
         Math.cos(lon)*.132);
-      lockAB(fc,surf(lon,.085,.004),end,lon,.062,{th:.030,bend:.035,col:i%3?col:colD});
+      lockAB(fc,surf(lon,.085,.004),end,lon,.088,{th:.030,bend:.035,col:i%3?col:colD,wave:.012});
     }
-    for(let i=0;i<9;i++){
-      const t=i/8,lon=Math.PI+kernel.lerp(-.95,.95,t);
+    for(let i=0;i<6;i++){
+      const t=i/5,lon=Math.PI+kernel.lerp(-.95,.95,t);
       const end=new kernel.V3(Math.sin(lon)*.138,-.34+Math.abs(t-.5)*.09-((i%2)?.025:0),
         Math.cos(lon)*.142);
-      lockAB(fc,surf(lon,.11,.010),end,lon,.054,{th:.026,bend:.04});
+      lockAB(fc,surf(lon,.11,.010),end,lon,.072,{th:.026,bend:.04,wave:.010});
     }
   }else if(style==="bun"){
     crown(10,.030,.30,.4,.072);
-    fringe({n:9,part:0,partGap:.040,tip:.012,sweep:.17,wid:.049});
+    fringe({n:8,part:0,partGap:.040,tip:.012,sweep:.17,wid:.043});
     sides(-.09,.030,1.06);
     back(-.04,8,.052);
     c.put(kernel.SPH(.056,20,14),col,0,.132,-.078,{k:kernel.K.hair,sx:1.14,sy:.94,sz:1.02});
@@ -213,7 +218,7 @@ function hairBuild(o){
       new kernel.V3(s*.05,-.10,-.135),Math.PI+s*.3,.026,{th:.016,bend:.04}));
   }else if(style==="braids"){                        // Lulu
     crown(10,.030,.2,.4,.072);
-    fringe({n:9,part:0,tip:.014,sweep:.05,wid:.052});
+    fringe({n:8,part:0,tip:.014,sweep:.05,wid:.046});
     sides(-.03,.032,1.04);
     back(-.045,8,.054);
     [-1,1].forEach(s=>{
@@ -231,9 +236,27 @@ function hairBuild(o){
     });
   }else{
     crown(10,.032,.26,.45,.074);
-    fringe({n:10,part:((o.seed||7)%3-1)*.32,partGap:.02,tip:.016,sweep:.08,wid:.051});
+    fringe({n:8,part:((o.seed||7)%3-1)*.32,partGap:.02,tip:.016,sweep:.08,wid:.045});
     sides(-.048,.037,1.08);
     back(-.05,8,.055);
+  }
+  if(style!=="old"){
+    [-1,1].forEach(s=>{                                 // 鬢角各 2 束：寬 0.024、長至下巴下 0.04
+      lockAB(fc,surf(s*1.02,.02,.008),new kernel.V3(s*.080,-.158,.030),s*1.05,.024,
+        {th:.016,bend:.014,wave:.004});
+      lockAB(fc,surf(s*1.22,.03,.006),new kernel.V3(s*.088,-.148,.002),s*1.25,.024,
+        {th:.016,bend:.016,col:colD,wave:.004});
+    });
+    for(let i=0;i<7;i++){                               // 外翹束 7 束 bend 0.018–0.026
+      const lon=kernel.lerp(-2.4,2.4,i/6)+((o.seed||7)%3-1)*.12;
+      if(Math.abs(lon)<.55)continue;
+      SL(c,lon*.86,.108,lon,.045+(i%2)*.02,.028,
+        {th:.015,bend:.018+(i%3)*.004,out0:.004,out1:.038,col:i%3?col:colD,zUp:.4});
+    }
+    lockAB(c,surf(.18,.124,.002),new kernel.V3(.035,.190,-.015),.2,.016,
+      {th:.010,bend:.022,zUp:.6});                      // 呆毛
+    if((o.seed||7)%2)lockAB(c,surf(-.12,.126,.002),new kernel.V3(-.028,.178,-.028),-.15,.013,
+      {th:.009,bend:.018,col:colD,zUp:.6});
   }
   /* beard: locks along the jaw, a moustache, lips left clear */
   if(o.beard){
@@ -256,7 +279,18 @@ function hairBuild(o){
       const A=surf(s*.10,-.060,.018);
       lockAB(c,A,new kernel.V3(s*.052,-.108,.098),s*.3,.030,{th:.018,bend:.014,col:bc});
       SL(c,s*1.14,.02,s*1.10,-.075,.032,{th:.020,bend:.010,out1:.010,col:bc});
+      /* Gemini 二包：鬍鬚接縫——鬢角→下顎→鬍體三束橋接，消守門人/馬伕頰邊斷層 */
+      const B1=surf(s*1.22,.015,.006), B2=surf(s*1.08,-.085,.012), B3=surf(s*.92,-.105,.014);
+      lockAB(fc,B1,new kernel.V3(B2.x*1.02,B2.y-bl*.55,B2.z+.012),s*1.15,.040,
+        {th:.026,bend:.020,col:bc});
+      lockAB(fc,B2,new kernel.V3(B3.x,B3.y-bl*.72,B3.z+.022),s*1.0,.042,
+        {th:.028,bend:.022,col:bcD});
+      lockAB(fc,B3,new kernel.V3(B3.x*.92,B3.y-bl*.88,B3.z+.030),s*.85,.040,
+        {th:.026,bend:.024,col:bc});
     });
+    /* 頷下收束：鬍底中央一束往內收，長鬍（守門人）不散開露頸 */
+    {const A=surf(0,-.10,.020);
+     lockAB(fc,A,new kernel.V3(0,A.y-bl*1.02,A.z+.018),0,.046,{th:.030,bend:.026,col:bcD});}
   }
   hair.add(c.mesh());
   if(fc.list.length)flow.add(fc.mesh());

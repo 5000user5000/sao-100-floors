@@ -2,7 +2,7 @@
  * 第 47 層 回憶之丘與繁花之城 — 互動系統
  * 職責：互動點、護送任務、靈魂之花事件
  * 來源：原單檔 index.html 第 4514–4643 行（逐字保留，只改模組邊界）
- * 依賴（kernel 共享）：$, FOUNTAIN, GATE, INN, SHRINE, Snd, anim, bouquetMesh, burst, cam, choiceEl, dlgState, flashZone, groundH, makeLabel, npcs, openChoices, openDialogue, pathX, pick, player, quest, rr, setQuest, toast, updateHUD, warpTo
+ * 依賴（kernel 共享）：$, ExpansionLogic, FOUNTAIN, GATE, INN, SHRINE, Snd, anim, bouquetMesh, burst, cam, choiceEl, dlgState, flashZone, groundH, makeLabel, npcs, openChoices, openDialogue, pathX, pick, player, quest, rr, setQuest, toast, updateHUD, warpTo
  * 匯出（kernel 共享）：bellCd, bloomEvent, nearestInteract, showBubble, startBloomEvent, wishCd
  */
 
@@ -10,11 +10,15 @@ let kernel;
 
 
 function nearestInteract(){
-  if(kernel.dlgState||kernel.choiceEl)return null;
+  if(kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen)return null;
   const p=kernel.player.pos;let best=null;
-  function cand(x,z,r,label,fn){
+  // cand 第 6 參數 y＝互動點高度（室內/樓層點必傳）；未傳以該點地面高度計。
+  // 垂直容差 |Δy|<1.8：旅館 2F 不再觸發 1F 門/櫃檯等跨樓層互動。
+  function cand(x,z,r,label,fn,y){
+    const ty=y===undefined?kernel.groundH(x,z):y;
+    if(!kernel.ExpansionLogic.interactHeightOK(kernel.player.y,ty))return;
     const d=Math.hypot(p.x-x,p.z-z);
-    if(d<r&&(!best||d<best.d))best={d,label,fn};
+    if(d<=r&&(!best||d<best.d))best={d,label,fn};
   }
   if(kernel.player.sitting)return {d:0,label:"站起來",fn:()=>{kernel.player.sitting=null;kernel.Snd.ui()}};
   for(const n of kernel.npcs){
@@ -27,17 +31,20 @@ function nearestInteract(){
   cand(-20.6,-4,3.2,"敲響教堂鐘",ringBell);
   cand(kernel.GATE.x,kernel.GATE.z-4.6,3.4,"轉移門",openGate);
   cand(kernel.INN.x-7.4,kernel.INN.z,3,"在庭園旅館休息",restInn);
-  cand(kernel.SHRINE.x,kernel.SHRINE.z+3.4,3.4,kernel.quest.stage>=3?"凝望靈魂之花":"白石花床",pneumaInteract);
+  if(kernel.quest.stage!==2&&!kernel.bloomEvent) /* 綻放中隱藏花床提示，防重複觸發 */
+    cand(kernel.SHRINE.x,kernel.SHRINE.z+3.4,3.4,kernel.quest.stage>=3?"凝望靈魂之花":"白石花床",pneumaInteract);
   for(const b of kernel.anim.benches){
     if(Math.hypot(b.x+6.8,b.z-13.4)<1)continue;
     cand(b.x,b.z,1.7,"坐在長椅上看風景",()=>sitBench(b));
   }
+  if(kernel.bossInteract)kernel.bossInteract(cand);
   cand(30.5,-44.5,3,"池畔蓮花",()=>{
     kernel.openDialogue("花田池塘","",[
       "蓮花開得正好，水面倒映著整片花田和遠處的迷宮塔。",
       "奧托說，池裡的魚是某個玩家放的，現在已經變成弗洛莉亞的吉祥物了。",
     ]);
   });
+  if(kernel.expansionInteract)kernel.expansionInteract(cand); /* 世界擴充：門/特色玩法/探索 */
   return best;
 }
 
@@ -67,7 +74,7 @@ function buyFlower(){
 
 function wishFountain(){
   if(kernel.wishCd>0){kernel.toast("願望已經收下了，明天再來吧","FOUNTAIN");return}
-  if(kernel.player.col<10)return;
+  if(kernel.player.col<10){kernel.toast("Col 不足","");return}
   kernel.player.col-=10;kernel.wishCd=45;kernel.player.buff=90;kernel.updateHUD();kernel.Snd.coin();
   kernel.burst(kernel.FOUNTAIN.x+kernel.rr(-1,1),1.6,kernel.FOUNTAIN.z+kernel.rr(-1,1),42,0xffe6a8,2.6,1.2,-1.5,2.4);
   kernel.player.hp=Math.min(kernel.player.maxhp,kernel.player.hp+900);kernel.updateHUD();
@@ -89,9 +96,11 @@ function openGate(){
   kernel.openChoices("弗洛莉亞轉移門",[
     ["回憶之丘・丘腳","HILL OF MEMORIES",()=>kernel.warpTo(kernel.pathX(-30),-28,Math.PI)],
     ["花田池塘","POND",()=>kernel.warpTo(29,-43,2.4)],
+    ["巨大花森林・花門","BOSS GATE",()=>kernel.warpTo(0,-114,Math.PI)],
     ["婚禮教堂","CHAPEL",()=>kernel.warpTo(-17,-4,-Math.PI/2)],
     ["庭園旅館","GARDEN INN",()=>kernel.warpTo(17.5,-2,Math.PI/2)],
-    ["第 56 層 帕尼村","尚未連結",()=>kernel.toast("帕尼村的轉移門尚未連結——那是另一層的故事","TELEPORT")],
+    ["第 55 層 格朗札姆","GRANZAM",()=>{location.href="../floor-055/"}],
+    ["第 56 層 帕尼村","PANI",()=>{location.href="../floor-056/"}],
   ]);
 }
 
@@ -101,7 +110,7 @@ function restInn(){
   kernel.openDialogue("庭園旅館","",[
     "花茶的香氣、溫室的暖意、遠處隱約的鐘聲。HP 完全回復了。",
     "瑪莉安在櫃檯後揮揮手：「路上小心，花田裡的捕蠅草可不認熟客。」",
-  ]);
+  ],null,null,{autoClose:{x:kernel.player.pos.x,z:kernel.player.pos.z}});
 }
 
 function sitBench(b){
@@ -114,6 +123,7 @@ function sitBench(b){
 }
 
 function pneumaInteract(){
+  if(kernel.quest.stage===2||kernel.bloomEvent)return; /* 綻放進行中防重複觸發 */
   if(kernel.quest.stage>=3){
     kernel.openDialogue("靈魂之花","PNEUMA FLOWER",[
       "花還開著，淡淡地發著光。據說它會一直開到下一個主人帶著思念走上來為止。",

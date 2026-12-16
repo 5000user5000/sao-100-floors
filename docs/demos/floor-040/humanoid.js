@@ -5,7 +5,7 @@ import {MeshoptSimplifier} from 'meshopt-simplifier';
 import {box,shape,paint,lit} from './world.js';
 import {scout} from './figures.js';
 import {arts} from './encounter.mjs';
-import {clamp} from './routes.mjs';
+import {clamp} from './jaileum.mjs';
 
 const roster=['player_swordsman.glb','ally_rapier_fencer.glb'];
 const templates=[];

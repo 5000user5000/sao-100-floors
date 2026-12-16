@@ -1,7 +1,9 @@
+import {proceduralAudio} from './score.mjs';
+import {showHealth} from './hud.js';
 import {partyNames} from './plaza.mjs';
 import * as T from 'three';
 import {SaoAudioEngine} from '../floor-001/audio-engine.js';
-import {clamp} from './routes.mjs';
+import {clamp} from './jaileum.mjs';
 import {actor} from './humanoid.js';
 import {arts,swordPhase,encounter,step,input,threatened,gap,heading,wrap,landings,stairMove,stairTarget,stairsHeight,rivets,pillars} from './encounter.mjs';
 import {stairwell,chamber,guardian,effects} from './vault.js';
@@ -9,13 +11,13 @@ import {stairwell,chamber,guardian,effects} from './vault.js';
 
 const $=id=>document.getElementById(id);
 const bindings={KeyJ:'slash',KeyE:'combo',Space:'roll',KeyQ:'swap',KeyF:'heal',KeyR:'parry'};
-const zones={stairs:'迴轉石階',guard:'守門廳',hall:'整備廳',boss:'守層王房',cleared:'上層通道'};
+const zones={stairs:'塔內 23F · 火炬廊',guard:'獄吏長關口',hall:'整備廳',boss:'典獄長王房',cleared:'上層通道'};
 const hint='J 或左鍵短擊，E 三連擊。\n看到紅色扇形時，按 R 彈反、空白鍵翻滾，或按 Q 請 '+partyNames.ally+' 接手。連擊硬直時仍可切換。\nF 使用回復結晶。';
 const approach=(a,b,d)=>a+Math.sign(b-a)*Math.min(Math.abs(b-a),d);
 const format=n=>Math.max(0,n).toFixed(1)+'s';
 
-export function interior({renderer,camera,mats,keys,menu,exit,town,score,book}){
-  const rooms={},audio=new SaoAudioEngine(),panel=$('panel');
+export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,book}){
+  const rooms={},audio=proceduralAudio(new SaoAudioEngine()),panel=$('panel');
   let zone='',room,f,clock=0,auto=false,hold=false,ending=0;
   let pathIndex=1,visited=new Set(),position,other,walk=0;
   let yaw=0,tilt=.48,radius=6.1,dragged=false;
@@ -43,11 +45,15 @@ export function interior({renderer,camera,mats,keys,menu,exit,town,score,book}){
   }
   function enter(next){
     keys.clear();hold=false;auto=false;ending=0;dragged=false;
-    zone=next;yaw=0;tilt=.48;radius=6.1;
+    zone=next;yaw=0;tilt=next==='stairs'?.23:.48;radius=6.1;
     clearTimeout(flash);$('notice').textContent='';
     document.body.classList.toggle('inside',!!zone);
+    $('places').disabled=!!zone;
     document.body.classList.toggle('fight',fighting());
-    $('reset').textContent=zone?'暫停':'返回廣場';
+    // Outdoor regeneration uses fractions. Carry the displayed HP into integer combat.
+    if(!zone)health.hp=health.max;
+    else if(fighting())health.hp=Math.ceil(health.hp);
+    showHealth(health);
     document.querySelector('header small').textContent=zone?'AINCRAD　 /　迷宮攻略':'AINCRAD　 /　第 40 層';
     legend.textContent=zone?'W A S D　移動　　E　互動／導引　　拖曳　轉向　　Q　重設鏡頭':regular;
     if(!zone){syncAudio(sounding);exit();return}
@@ -68,15 +74,15 @@ export function interior({renderer,camera,mats,keys,menu,exit,town,score,book}){
       visited=new Set();pathIndex=1;
       position={x:-12,y:0,z:12,yaw:Math.PI};
       other={x:-13,y:0,z:13,yaw:Math.PI};
-      $('goal').textContent='迴轉石階';
+      $('goal').textContent='塔內 23F · 火炬廊';
     }else{
       room.foe.root.visible=fighting();room.gate.visible=zone!=='cleared';room.portal.visible=zone==='cleared';
       if(fighting()){
-        f=encounter(zone==='guard','',proficiency);
+        f=encounter(zone==='guard','',proficiency,health);
         f.hero.potions=book.crystals;
         audio.setPhase(1);
         $('segments').innerHTML='<span><i></i></span>'.repeat(f.guard?1:5);
-        $('foeTitle').textContent=f.guard?'巡階石衛':'鉚鎧巨像';
+        $('foeTitle').textContent=f.guard?'冷酷的獄吏長':'典獄長布拉肯';
       }else{
         position={x:0,y:0,z:zone==='hall'?3:0,yaw:Math.PI};
         other={x:-2,y:0,z:position.z+.8,yaw:Math.PI};
@@ -86,26 +92,30 @@ export function interior({renderer,camera,mats,keys,menu,exit,town,score,book}){
     syncAudio(sounding);
   }
   function quick(){
-    menu('迷宮區','可自由選擇入口，戰鬥為獨立練習。',[
-      ['迴轉石階',()=>enter('stairs')],
-      ['練習戰鬥 · 巡階石衛',()=>start(false)],
-      ['直接挑戰 · 鉚鎧巨像',()=>start(true)],
+    menu('迷宮區','進入迷宮會保留目前 HP。重試本場或返回廣場可補滿 HP。',[
+      ['塔內 23F · 火炬廊',()=>enter('stairs')],
+      ['練習戰鬥 · 冷酷的獄吏長',()=>start(false)],
+      ['直接挑戰 · 典獄長布拉肯',()=>start(true)],
       ['取消',()=>{}]
     ]);
   }
   function start(boss){
-    menu(boss?'鉚鎧巨像　／　五條血':'巡階石衛　／　切換練習',
-      (boss?'巨像轉動腳跟時還有一次追擊。等它停頓再連擊。':'擊破石衛即可進入整備廳，體力與補給會在王房前重置。')+'\n\n'+loadout(),[
-        [boss?'推開王房大門':'迎戰石衛',()=>enter(boss?'boss':'guard')],
+    menu(boss?'典獄長布拉肯　／　五條血':'冷酷的獄吏長　／　切換練習',
+      (boss?'典獄長轉動腳跟時還有一次追擊。等它停頓再連擊。':'擊破獄吏長即可進入整備廳，進入王房會保留剩餘 HP 並補充結晶。')+'\n\n'+loadout(),[
+        [boss?'推開王房大門':'迎戰獄吏長',()=>enter(boss?'boss':'guard')],
         ['稍後再戰',()=>{}]
       ]);
+  }
+  function retry(){
+    health.hp=health.max;
+    enter(zone);
   }
   function pause(){
     if(panel.open||!zone)return;
     hold=false;auto=false;score.enable(false);
     menu('暫停探索',fighting()?loadout():'已暫停，返回廣場會結束本次迷宮探索。',[
       ['繼續',()=>syncAudio(sounding)],
-      ...(fighting()?[['重試本場',()=>enter(zone)]]:[]),
+      ...(fighting()?[['重試本場',retry]]:[]),
       ['返回廣場',()=>enter('')]
     ]);
   }
@@ -117,12 +127,12 @@ export function interior({renderer,camera,mats,keys,menu,exit,town,score,book}){
   }
   function interact(){
     if(!zone||panel.open||fighting())return;
-    if(zone==='stairs' && gap(position,{x:12,z:-12})<3){start(false);return}
+    if(zone==='stairs' && gap(position,{x:12,z:-20})<3){start(false);return}
     if(zone==='hall'&&gap(position,nextPoint())<3){start(true);return}
     if(zone==='cleared'&&gap(position,nextPoint())<3){
       const summary='王房練習結算';
       menu('第 040 層突破','通往第 041 層的道路已開啟。\n'+report+'\n\n'+summary+'\n此試作到出口為止。',[
-        ['返回廣場',()=>enter('')],['再次挑戰巨像',()=>enter('boss')]
+        ['返回廣場',()=>enter('')],['再次挑戰典獄長',()=>enter('boss')]
       ]);return;
     }
     auto=!auto;dragged=false;
@@ -185,9 +195,9 @@ export function interior({renderer,camera,mats,keys,menu,exit,town,score,book}){
     }
     const target=nextPoint(),near=gap(p,target)<3;
     const door=zone!=='stairs'||pathIndex===5;
-    $('goal').textContent=zone==='stairs'?'石階　'+Math.round(p.y)+' m':zone==='hall'?'整備完成 · 補給已補滿':'第 041 層出口已開啟';
-    $('detail').textContent=zone==='stairs'&&!door?'沿階梯自由移動，或按 E 前往守門廳。':zone==='hall'?'前往大門，與 '+partyNames.ally+' 進入王房。':zone==='cleared'?'走入青色光環，結算本次攻略。':'前往石階盡頭的守門廳。';
-    pointer.textContent='E　'+(auto?'停止導引':door&&near?(zone==='stairs'?'進入守門廳':zone==='hall'?'挑戰守層王':'穿越出口'):'跟隨導引');
+    $('goal').textContent=zone==='stairs'?'監廊　'+Math.round(p.y)+' m':zone==='hall'?'整備完成 · 補給已補滿':'第 041 層出口已開啟';
+    $('detail').textContent=zone==='stairs'&&!door?'沿鐵橋自由移動，或按 E 前往獄吏長關口。':zone==='hall'?'前往大門，與 '+partyNames.ally+' 進入王房。':zone==='cleared'?'走入青色光環，結算本次攻略。':'前往監廊盡頭的獄吏長關口。';
+    pointer.textContent='E　'+(auto?'停止導引':door&&near?(zone==='stairs'?'進入獄吏長關口':zone==='hall'?'挑戰守層王':'穿越出口'):'跟隨導引');
     $('height').textContent='距目標 '+Math.round(gap(p,target))+' m';
     const c=$('radar').getContext('2d');
     c.clearRect(0,0,340,340);c.save();c.translate(170,170);
@@ -209,11 +219,10 @@ export function interior({renderer,camera,mats,keys,menu,exit,town,score,book}){
     const flat=heading(yaw);
     let length=dist*Math.cos(angle);
     if(zone==='stairs'){
-      // Keep the camera on the player's side of the inner shaft columns.
+      // Keep the camera on the player's side of the gallery walls.
       for(let k=.65;k<length;k+=.25){
         const x=p.x+flat.x*k,z=p.z+flat.z*k;
-        if(Math.abs(x)>16||Math.abs(z)>16||
-          Math.abs(Math.abs(x)-6)<1.22&&Math.abs(z-Math.round(z/7.5)*7.5)<1.2&&Math.abs(z)<9){
+        if(Math.abs(x)>16||z>15.3||z< -22){
           length=k-.25;break;
         }
       }
@@ -284,10 +293,11 @@ export function interior({renderer,camera,mats,keys,menu,exit,town,score,book}){
       warning?(e.mode==='turn'?'轉身追擊':'抬肩橫掃')+'　'+format(e.left)+'　'+(f.cover?partyNames.ally+' 掩護':threatened(f)?'翻滾或切換':'範圍外'):
       e.mode==='rest'?'收招停頓　'+format(e.left)+'　傷害 ×1.35':'接近中　'+dist.toFixed(1)+' m';
     tell.style.color=warning?'#ffbe87':'#a0f2ef';
-    $('foeTitle').textContent=(near?'巡階石衛':'鉚鎧巨像　·　階段 '+e.phase)+'　'+e.hp+' / '+e.max;
+    $('foeTitle').textContent=near?'冷酷的獄吏長':'典獄長布拉肯';
+    $('phase').textContent=near?'MID BOSS':'PHASE '+['','I','II','III'][e.phase];
+    $('bossLife').textContent=e.hp+' / '+e.max;
     $('segments').querySelectorAll('i').forEach((el,i)=>el.style.width=clamp(e.hp-i*100,0,100)+'%');
-    $('life').textContent=partyNames.player+'　'+h.hp+' / 100 HP';
-    $('party').querySelector('i').style.width=h.hp+'%';
+    showHealth(health);
     const phase=swordPhase(h);
     const state=h.roll?'翻滾中':h.parry?'彈反中':phase==='硬直'?'硬直'+(h.swapCD?'':' · 可切換'):
       phase==='預備'?'劍技預備':phase?arts[h.move].label+' '+h.hit+'/'+arts[h.move].hits.length:h.lock?'收招中':'可行動';
@@ -298,26 +308,28 @@ export function interior({renderer,camera,mats,keys,menu,exit,town,score,book}){
       const name=b.dataset.move;
       const cd=h[name+'CD']||0;
       b.classList.toggle('cool',cd>0||name==='heal'&&!h.potions||name!=='swap'&&(h.lock>0||h.roll>0));
-      b.textContent=cd>0?b.dataset.label.split('　')[0]+' '+format(cd):b.dataset.label+(name==='heal'?' ×'+h.potions:'');
+      const value=cd>0?format(cd):b.dataset.label+(name==='heal'?' ×'+h.potions:'');
+      if(b.lastElementChild.textContent!==value)b.lastElementChild.textContent=value;
+      b.classList.toggle('active',h.move===name||!!(name==='roll'&&h.roll||name==='parry'&&h.parry||name==='swap'&&f.cover));
     }
     if(ending>0&&(ending-=dt)<=0){
       const boss=zone==='boss';
       report='用時 '+Math.round(f.clock)+' 秒　·　切換 '+f.switches+' 次　·　剩餘 '+h.hp+' HP';
       if(f.result==='loss'){
         menu('隊伍撤退','體力耗盡。可在紅色扇形即將消失時翻滾，或在硬直時按 Q 叫隊友接替。',[
-          ['重試本場',()=>enter(zone)],['返回廣場',()=>enter('')]
+          ['重試本場',retry],['返回廣場',()=>enter('')]
         ]);
       }else if(boss){
         const best=book.clearTime(f.clock);
         report+='\n'+(best?'新紀錄！　':'')+'王房最佳 '+book.best.toFixed(1)+' 秒';
         enter('cleared');message('守層王擊破　·　出口已開啟');
       }else{
-        enter('hall');message('石衛已解除　·　進入整備廳');
+        enter('hall');message('獄吏長已解除　·　進入整備廳');
       }
     }
   }
   for(const b of document.querySelectorAll('[data-move]')){
-    b.dataset.label=b.textContent;
+
     b.onpointerdown=ev=>{
       b.setPointerCapture(ev.pointerId);
       hold=b.dataset.move==='slash';doMove(b.dataset.move);
@@ -330,9 +342,11 @@ export function interior({renderer,camera,mats,keys,menu,exit,town,score,book}){
     if(zone&&fighting()&&f.result)ev.preventDefault();
   });
   panel.addEventListener('close',()=>{if(zone&&!panel.open)syncAudio(sounding)});
-  addEventListener('blur',()=>{if(fighting()&&!panel.open&&!f.result)pause()});
+  addEventListener('blur',()=>{if(!document.body.classList.contains('flying')&&fighting()&&!panel.open&&!f.result)pause()});
   return {
     get active(){return !!zone},
+    get scene(){return room?.scene},
+    get finished(){return fighting()&&!!f?.result},
     get fighting(){return fighting()},
     enter,interact,pause,syncAudio,
     moveKey(){auto=false},
