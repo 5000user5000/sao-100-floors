@@ -26,6 +26,7 @@
 | `data/bsc5.bin` | Yale Bright Star Catalogue 5（9,096 顆，91 KB，真實、未旋轉的 J2000 資料），見 `CREDITS.md` |
 | `data/eclipses.json` | NASA 2001～2100 年日蝕 224 次、月蝕 228 次（33 KB），見 `CREDITS.md` |
 | `data/dome-heights.json` | 各層 `environment.yaml` 的天幕高度，由 `scripts/build_sky_dome_heights.py` 產生（樓層改了天幕高度後要重跑） |
+| `scripts/test_sky_core.mjs`（repo 根目錄） | 數值回歸測試，不需要瀏覽器：`node scripts/test_sky_core.mjs`（Node 20.19 以上）。比對 Meeus 的日月位置範例、NASA 日月蝕表每一筆的食分與時長、NASA JSEX 在塔上（35°N 135°E）的 35 次當地日蝕、層高、風、紅玉星的位置、預設不被改動。CI 的 `shared-sky` 工作會跑它和 `build_sky_dome_heights.py --check` |
 | `constellations/` | `floor-080.sample.json`（第 80 層用 HR 編號綁定紅玉星和空白名板的範例）、`earth-reference.json`（地球星座，只用來比對「認不出來」） |
 
 ## 接入

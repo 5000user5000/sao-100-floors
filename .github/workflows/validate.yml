@@ -48,3 +48,22 @@ jobs:
         run: python scripts/validate_creatures.py
       - name: Test creature validation
         run: python scripts/test_validate_creatures.py -v
+
+  shared-sky:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Shared sky numeric tests (sun, moon, NASA eclipses, floor stack, wind)
+        run: node scripts/test_sky_core.mjs
+      - name: Dome heights table is up to date
+        run: python scripts/build_sky_dome_heights.py --check

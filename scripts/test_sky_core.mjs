@@ -1,0 +1,304 @@
+// Numeric regression tests for the shared sky core (docs/shared/sky/sky-core.js).
+// No browser and no packages: run with `node scripts/test_sky_core.mjs` (Node 20.19+ or 22+).
+//
+// What is checked, and against what:
+//   - sun and moon places against Meeus, Astronomical Algorithms (2nd ed.), examples 25.a and 47.a
+//   - every eclipse in data/eclipses.json against NASA's own columns (magnitudes, phase durations)
+//   - the eclipses the tower sees against NASA's JSEX local circumstances at 35°N 135°E (UTC+9),
+//     scripts/fixtures/sky/jsex-35n135e-utc9.json ("Eclipse Predictions by Fred Espenak, NASA's GSFC")
+//   - the floor stack, the wind (closed-form displacement vs. its derivative), the pole star,
+//     meteor determinism and that presets never change the shared defaults
+// Tolerances sit a little above what v0.3.0 reaches, so a real regression fails and rounding does not.
+
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SKY = path.join(ROOT, 'docs', 'shared', 'sky');
+const core = await import(pathToFileURL(path.join(SKY, 'sky-core.js')).href);
+const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
+
+const ECLIPSES = readJson(path.join(SKY, 'data', 'eclipses.json'));
+const DOMES = readJson(path.join(SKY, 'data', 'dome-heights.json'));
+const JSEX = readJson(path.join(ROOT, 'scripts', 'fixtures', 'sky', 'jsex-35n135e-utc9.json'));
+core.setEclipseTable(ECLIPSES);
+
+const DELTA_T_1992_S = 59;   // TD − UT in 1992 (Meeus table 10.A), for the textbook examples given in TD
+const angDiff = (a, b) => ((a - b + 540) % 360) - 180;
+const stats = (xs) => {
+  const s = xs.map(Math.abs).sort((p, q) => p - q);
+  return { n: s.length, median: s[s.length >> 1], p95: s[Math.floor(s.length * 0.95)], max: s[s.length - 1] };
+};
+/** First moment in [t0, t1] where pred flips from false to true (dir 1) or true to false (dir −1), to ~1 s. */
+function crossing(pred, t0, t1, dir, step = 60e3) {
+  let prev = pred(t0);
+  for (let t = t0 + step; t <= t1; t += step) {
+    const v = pred(t);
+    if (v !== prev && (dir > 0 ? v : !v)) {
+      let a = t - step, b = t;
+      while (b - a > 1000) { const m = (a + b) / 2; if (pred(m) === v) b = m; else a = m; }
+      return b;
+    }
+    prev = v;
+  }
+  return null;
+}
+
+describe('sun and moon', () => {
+  test('sun matches Meeus example 25.a (1992-10-13 0h TD) within 0.02°', () => {
+    const ms = Date.UTC(1992, 9, 13) - DELTA_T_1992_S * 1000;
+    const s = core.sunState(ms);
+    assert.ok(Math.abs(angDiff(core.sunEclipticLonDeg(ms), 199.90895)) < 0.02, `λ ${core.sunEclipticLonDeg(ms)}`);
+    assert.ok(Math.abs(angDiff(s.raDeg, 198.38083)) < 0.02, `α ${s.raDeg}`);
+    assert.ok(Math.abs(s.decDeg - -7.78507) < 0.02, `δ ${s.decDeg}`);
+    assert.ok(Math.abs(s.distAu - 0.99766) < 0.0005, `R ${s.distAu}`);
+  });
+  test('moon matches Meeus example 47.a (1992-04-12 0h TD) within the stated ~0.3°', () => {
+    const m = core.moonEcliptic(Date.UTC(1992, 3, 12) - DELTA_T_1992_S * 1000);
+    assert.ok(Math.abs(angDiff(m.lonDeg, 133.162655)) < 0.3, `λ ${m.lonDeg}`);
+    assert.ok(Math.abs(m.latDeg - -3.229126) < 0.3, `β ${m.latDeg}`);
+    assert.ok(Math.abs(m.distKm - 368409.7) < 500, `Δ ${m.distKm}`);
+  });
+  test('moon parallax at the tower stays under 1.1°', () => {
+    for (let k = 0; k < 400; k++) {
+      const ms = Date.UTC(2026, 0, 1) + k * 0.73 * 86400e3;
+      const m = core.moonState(ms);
+      const geo = core.mul3(core.celestialMatrix(ms), m.geoEq);
+      const d = core.angularDistanceDeg(geo, m.dir);
+      assert.ok(d < 1.1, `parallax ${d}° at ${new Date(ms).toISOString()}`);
+    }
+  });
+});
+
+describe('eclipse table (NASA 2001–2100)', () => {
+  const all = core.eclipsesBetween(-Infinity, Infinity);
+  const solar = all.filter((e) => e.kind === 'solar'), lunar = all.filter((e) => e.kind === 'lunar');
+
+  test('has every catalogued eclipse, in time order, with the acknowledgment', () => {
+    assert.equal(solar.length, 224);
+    assert.equal(lunar.length, 228);
+    for (let i = 1; i < all.length; i++) assert.ok(all[i].utMs >= all[i - 1].utMs);
+    const info = core.eclipseTableInfo();
+    assert.match(info.acknowledgment.solar, /Fred Espenak/);
+    assert.match(info.acknowledgment.lunar, /Jean Meeus/);
+  });
+
+  test('lunar magnitudes and phase durations match NASA', (t) => {
+    const dU = [], dP = [], dur = [];
+    for (const e of lunar) {
+      const st = (t) => core.eclipseState(core.sunState(t), core.moonState(t)).lunar;
+      const g = st(e.utMs);
+      dU.push(g.umbralMagnitude - e.umbralMag);
+      dP.push(g.penumbralMagnitude - e.penumbralMag);
+      const t0 = e.utMs - 4.5 * 3600e3, t1 = e.utMs + 4.5 * 3600e3;
+      for (const [key, pred] of [['penumbralMin', (x) => x.penumbralMagnitude > 0], ['partialMin', (x) => x.umbralMagnitude > 0], ['totalMin', (x) => x.umbralMagnitude >= 1]]) {
+        if (e[key] == null) continue;
+        const p = (t) => pred(st(t));
+        const a = crossing(p, t0, e.utMs, 1, 30e3), b = crossing(p, e.utMs, t1, -1, 30e3);
+        if (a != null && b != null) dur.push((b - a) / 60e3 - e[key]);
+      }
+    }
+    const u = stats(dU), p = stats(dP), d = stats(dur);
+    t.diagnostic(`umbral Δ max ${u.max.toFixed(4)} · penumbral Δ max ${p.max.toFixed(4)} · duration Δ max ${d.max.toFixed(2)} min (n ${d.n})`);
+    assert.ok(u.max < 0.002, `umbral magnitude Δ max ${u.max}`);
+    assert.ok(p.max < 0.002, `penumbral magnitude Δ max ${p.max}`);
+    assert.ok(d.n > 400, `durations checked ${d.n}`);
+    assert.ok(d.max < 3, `phase duration Δ max ${d.max} min`);
+  });
+
+  test('solar magnitude at NASA\'s point of greatest eclipse matches', (t) => {
+    const dM = [], dA = [];
+    for (const e of solar) {
+      const obs = { latDeg: e.greatestLatDeg, lonDeg: e.greatestLonDeg };
+      const sun = core.sunState(e.utMs, obs), s = core.eclipseState(sun, core.moonState(e.utMs, null, obs)).solar;
+      if (e.sunAltDeg >= 5) dM.push(s.magnitude - e.magnitude);
+      dA.push(sun.el - e.sunAltDeg);
+    }
+    const m = stats(dM), a = stats(dA);
+    t.diagnostic(`magnitude Δ median ${m.median.toFixed(4)} p95 ${m.p95.toFixed(4)} · sun altitude Δ p95 ${a.p95.toFixed(2)}°`);
+    assert.ok(m.median < 0.003, `magnitude Δ median ${m.median}`);
+    assert.ok(m.p95 < 0.03, `magnitude Δ p95 ${m.p95}`);
+    // NASA lists whole-degree positions, so the sun's altitude there agrees to about a degree
+    assert.ok(a.p95 < 1.5, `sun altitude Δ p95 ${a.p95}°`);
+  });
+
+  test('what the tower sees matches NASA JSEX at 35°N 135°E', (tc) => {
+    const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+    const hms = /^\d\d:\d\d:\d\d$/;
+    const toMs = (y, m, d, s) => { const [h, mi, se] = s.split(':').map(Number); return Date.UTC(y, m - 1, d, h, mi, se) - 9 * 3600e3; };
+    const at = (t) => core.eclipseState(core.sunState(t), core.moonState(t))?.solar;
+    const dT = [], dMag = [];
+    for (const r of JSEX) {
+      const [ys, mo, ds] = r[0].split('-'); const y = +ys, m = MON[mo], d = +ds;
+      const noon = Date.UTC(y, m - 1, d, 12) - 9 * 3600e3;
+      const e = solar.find((x) => Math.abs(x.utMs - noon) < 36 * 3600e3);
+      assert.ok(e, `JSEX ${r[0]} not in the table`);
+      const inside = (t) => { const x = at(t); return !!x && x.obscuration > 0; };
+      const t0 = e.utMs - 4 * 3600e3, t1 = e.utMs + 4 * 3600e3;
+      const start = crossing(inside, t0, t1, 1), end = start != null ? crossing(inside, start, t1, -1) : null;
+      if (hms.test(r[2]) && start != null) dT.push((start - toMs(y, m, d, r[2])) / 1000);
+      if (hms.test(r[9]) && end != null) dT.push((end - toMs(y, m, d, r[9])) / 1000);
+      if (hms.test(r[5])) {
+        let best = -1, tMax = null;
+        for (let t = start; t <= end; t += 5000) { const x = at(t); if (x && x.magnitude > best) { best = x.magnitude; tMax = t; } }
+        dT.push((tMax - toMs(y, m, d, r[5])) / 1000);
+        dMag.push(best - Number(r[11]));
+      }
+    }
+    const t = stats(dT), g = stats(dMag);
+    tc.diagnostic(`contact Δ median ${t.median.toFixed(0)} s p95 ${t.p95.toFixed(0)} s max ${t.max.toFixed(0)} s (n ${t.n}) · magnitude Δ max ${g.max.toFixed(4)}`);
+    assert.ok(t.median < 45, `contact time Δ median ${t.median} s`);
+    assert.ok(t.p95 < 100, `contact time Δ p95 ${t.p95} s`);
+    assert.ok(t.max < 240, `contact time Δ max ${t.max} s (grazing eclipses are the worst)`);
+    assert.ok(g.max < 0.015, `magnitude Δ max ${g.max}`);
+    const visible = solar.filter((e) => core.eclipseCircumstances(e).visible).length;
+    assert.equal(visible, JSEX.length, 'eclipses the tower sees');
+  });
+
+  test('no total or annular solar eclipse at the tower in 2001–2100; deepest is 2035-09-02', () => {
+    let deepest = null;
+    for (const e of solar) {
+      const c = core.eclipseCircumstances(e);
+      if (!c.visible) continue;
+      assert.equal(c.local, 'partial', `${e.date} is ${c.local} at the tower`);
+      if (!deepest || c.obscuration > deepest.c.obscuration) deepest = { e, c };
+    }
+    assert.equal(deepest.e.date, '2035-09-02');
+    assert.ok(deepest.c.obscuration > 0.9 && deepest.c.obscuration < 0.95, `obscuration ${deepest.c.obscuration}`);
+  });
+
+  test('nothing is eclipsed outside the catalogued windows', () => {
+    const ms = Date.UTC(2026, 5, 1, 3);   // no eclipse within days
+    assert.equal(core.moonState(ms).eclipse, null);
+    const s = core.eclipseState(core.sunState(ms), core.moonState(ms));
+    assert.ok(!s?.solar || s.solar.obscuration === 0);
+    assert.ok(!s?.lunar || s.lunar.penumbralMagnitude <= 0);
+  });
+});
+
+describe('floor stack', () => {
+  const withStack = (o, fn) => { const keep = core.floorStack(); try { core.setFloorStack(o); fn(); } finally { core.setFloorStack(keep); } };
+
+  test('data/dome-heights.json values are used as they are', () => {
+    withStack({ ...core.FLOOR_STACK_DEFAULTS, domeHeightsM: DOMES.domeHeightsM }, () => {
+      for (const [f, h] of Object.entries(DOMES.domeHeightsM)) assert.equal(core.domeHeightM(+f), h, `F${f}`);
+    });
+  });
+
+  test('floor bases add up dome height + slab, and grow with the floor', () => {
+    withStack({ ...core.FLOOR_STACK_DEFAULTS, domeHeightsM: DOMES.domeHeightsM }, () => {
+      assert.equal(core.floorBaseM(1), 0);
+      for (let f = 1; f < 100; f++) {
+        const step = core.floorBaseM(f + 1) - core.floorBaseM(f);
+        assert.ok(Math.abs(step - core.floorStepM(f)) < 1e-6, `F${f}`);
+        assert.ok(step > 100, `F${f} step ${step}`);
+      }
+      assert.equal(core.floorStepM(80), core.domeHeightM(80) + core.FLOOR_STACK_DEFAULTS.slabThicknessM);
+      assert.equal(core.floorAltitudeM(1), core.FLOOR_STACK_DEFAULTS.towerBaseAltitudeM);
+    });
+  });
+
+  test('slab thickness moves every floor above by the same amount per floor', () => {
+    withStack({ ...core.FLOOR_STACK_DEFAULTS, domeHeightsM: DOMES.domeHeightsM, slabThicknessM: 0 }, () => {
+      const b0 = core.floorBaseM(80);
+      core.setFloorStack({ slabThicknessM: 40 });
+      assert.ok(Math.abs(core.floorBaseM(80) - b0 - 79 * 40) < 1e-6);
+    });
+  });
+
+  test('atmosphere altitude keeps v0.2 values unless asked to follow the stack', () => {
+    withStack({ ...core.FLOOR_STACK_DEFAULTS, domeHeightsM: DOMES.domeHeightsM }, () => {
+      assert.equal(core.atmosphereAltitudeM(80), 1000 + 79 * 100);
+      core.setFloorStack({ atmosphereFollowsStack: true });
+      assert.equal(core.atmosphereAltitudeM(80), core.floorAltitudeM(80));
+    });
+  });
+
+  test('edge regimes are ordered and the sea of clouds lies below Floor 1', () => {
+    withStack({ ...core.FLOOR_STACK_DEFAULTS, domeHeightsM: DOMES.domeHeightsM }, () => {
+      const order = { below: 0, inside: 1, above: 2 };
+      let last = 0;
+      for (let f = 1; f <= 100; f++) {
+        const e = core.edgeView(f);
+        assert.ok(order[e.regime] >= last, `F${f} ${e.regime}`);
+        last = order[e.regime];
+        assert.ok(e.lowSeaY < -core.floorBaseM(f), `F${f} sea`);
+      }
+    });
+  });
+});
+
+describe('wind', () => {
+  const layers = [core.WIND_LAYERS.deck, core.WIND_LAYERS.sea, { fromDeg: 120, speedMs: 6, seasonal: 0, drift: 0.3, seed: 180 }];
+  test('displacement is the integral of the wind (derivative check)', () => {
+    for (const layer of layers) {
+      for (const ms of [Date.UTC(2023, 0, 1), Date.UTC(2026, 6, 15, 7), Date.UTC(2041, 10, 2, 23)]) {
+        const h = 10e3, a = core.windDisplacementM(ms - h, layer), b = core.windDisplacementM(ms + h, layer);
+        const v = core.windAt(ms, layer);
+        assert.ok(Math.abs((b[0] - a[0]) / 20 - v.vx) < 1e-3, `vx ${layer.seed}`);
+        assert.ok(Math.abs((b[1] - a[1]) / 20 - v.vz) < 1e-3, `vz ${layer.seed}`);
+      }
+    }
+  });
+  test('is a pure function of the tower clock', () => {
+    const ms = Date.UTC(2030, 2, 4, 12, 34, 56);
+    assert.deepEqual(core.windDisplacementM(ms, core.WIND_LAYERS.deck), core.windDisplacementM(ms, core.WIND_LAYERS.deck));
+    assert.deepEqual(core.windDisplacementM(core.WIND_ORIGIN_MS, core.WIND_LAYERS.sea), [0, 0]);
+  });
+  test('the deck wind is a winter jet and a summer breeze', () => {
+    const mean = (y, m) => { let s = 0; for (let d = 0; d < 28; d++) s += core.windAt(Date.UTC(y, m, d + 1, 6), core.WIND_LAYERS.deck).speedMs; return s / 28; };
+    const winter = mean(2027, 0), summer = mean(2027, 6);
+    assert.ok(winter > 50 && winter < 70, `January ${winter}`);
+    assert.ok(summer > 20 && summer < 40, `July ${summer}`);
+  });
+});
+
+describe('stars and presets', () => {
+  const cat = core.parseStarFile(fs.readFileSync(path.join(SKY, 'data', 'bsc5.bin')).buffer.slice(0));
+  core.setStarCatalog(cat);
+
+  test('the pole star stands on the tower\'s celestial pole', () => {
+    const tower = core.getStarCatalog({ mode: 'aincrad' });
+    const i = core.starIndexByHr(tower, core.POLE_STAR.hr);
+    assert.ok(i >= 0, 'pole star in the catalogue');
+    const info = core.starInfo(tower, core.POLE_STAR.hr);
+    const d = core.angularDistanceDeg(info.eq, [0, 0, 1]);
+    assert.ok(d < 0.01, `pole star ${d}° from the pole`);
+  });
+
+  test('POLE_STAR resolves in a floor constellation', () => {
+    const tower = core.getStarCatalog({ mode: 'aincrad' });
+    const def = readJson(path.join(SKY, 'constellations', 'floor-080.sample.json'));
+    const entry = (def.constellations || def).find((c) => c.ref === 'POLE_STAR');
+    assert.ok(entry, 'sample has a POLE_STAR entry');
+    const r = core.resolveConstellation(tower, entry);
+    assert.ok(r.stars.length === 1, 'one star');
+    assert.deepEqual(r.warnings || [], []);
+  });
+
+  test('meteors are the same for the same moment', () => {
+    const a = core.meteorsBetween(Date.UTC(2026, 7, 12, 15), Date.UTC(2026, 7, 12, 16));
+    const b = core.meteorsBetween(Date.UTC(2026, 7, 12, 15), Date.UTC(2026, 7, 12, 16));
+    assert.deepEqual(a, b);
+    assert.ok(a.length > 0, 'Perseids peak has meteors');
+  });
+
+  test('resolving a preset never changes the shared defaults', () => {
+    const before = JSON.stringify(core.PRESET_DEFAULTS);
+    core.resolvePreset({ floor: 80, clouds: { speed: 3 }, stars: { brightness: 2 } });
+    core.resolvePreset({ floor: 12, dome: { heightM: 999 } });
+    assert.equal(JSON.stringify(core.PRESET_DEFAULTS), before);
+  });
+
+  test('every shipped preset validates', () => {
+    const dir = path.join(SKY, 'presets');
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json')) {
+      const res = core.validatePreset(readJson(path.join(dir, f)));
+      const errors = Array.isArray(res) ? res : res.errors || [];
+      assert.deepEqual(errors, [], f);
+    }
+  });
+});

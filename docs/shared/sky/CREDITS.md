@@ -28,7 +28,7 @@
     - 月蝕：本影、半影食分的誤差都在 0.0004 以內；全食時長的誤差最多 0.5 分鐘，偏食時長最多 1.2 分鐘。
     - 日蝕：在表上的食甚點，食分誤差中位數 0.001。表上的經緯度取到整數度，這是主要的誤差來源。
 - 地影大小依 Danjon 法（地球半徑放大 1/85），跟 NASA 月蝕表相同。
-- 驗算用（沒有收進 repo）：NASA 的 JavaScript Solar Eclipse Explorer（`https://eclipse.gsfc.nasa.gov/JSEX/JSEX-AS.html`），在北緯 35°、東經 135°、UTC+9 算出的當地日蝕情況，用來跟塔上算出的初虧、食甚、復圓時刻和食分比對。
+- 驗算用：NASA 的 JavaScript Solar Eclipse Explorer（`https://eclipse.gsfc.nasa.gov/JSEX/JSEX-AS.html`），在北緯 35°、東經 135°、UTC+9 算出的當地日蝕情況（35 次），用來跟塔上算出的初虧、食甚、復圓時刻和食分比對。這 35 列結果收在 `scripts/fixtures/sky/jsex-35n135e-utc9.json`，給 `scripts/test_sky_core.mjs` 自動比對用。Eclipse Predictions by Fred Espenak (NASA's GSFC)。
 
 ## 層高：各層的天幕高度
 
