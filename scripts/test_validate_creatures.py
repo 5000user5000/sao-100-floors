@@ -1,4 +1,4 @@
-"""AI-assisted ACL tests. Model catalog additions pending human review."""
+"""AI-assisted ACL tests. Model catalog additions human-reviewed."""
 import json
 import subprocess
 import sys

@@ -1,4 +1,4 @@
-"""ACL v0.1. AI-assisted model catalog revision, pending human review."""
+"""ACL v0.1. AI-assisted model catalog revision, human-reviewed."""
 import argparse
 import json
 import math

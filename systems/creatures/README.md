@@ -1,7 +1,7 @@
 ---
 ai_assisted: true
-ai_role: "Codex 協助補充新舊模型索引的引用規則與校驗方式，本次修訂待人工審校"
-human_reviewed: false
+ai_role: "Codex 協助補充新舊模型索引的引用規則與校驗方式，本次修訂已由投稿者人工審校"
+human_reviewed: true
 ---
 
 # ACL 物種資料草案 0.1
