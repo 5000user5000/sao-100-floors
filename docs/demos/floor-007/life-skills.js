@@ -38,6 +38,9 @@ onHeatBuff = () => {},
 onChips = () => {},
 getChips = () => Infinity,
 heatBuffMs = 180000, // provisional 3 分鐘，規格未定時長
+fishCooldownMs = 8000, // provisional 拋竿冷卻，規格未定
+fishCost = 10, // provisional 每竿魚餌成本 VC，規格未定
+now = () => Date.now(),
 storage = safeStorage(),
 random = Math.random,
 } = {}) {
@@ -113,13 +116,28 @@ if (isOpen()) openPanel();
 return state.cook;
 }
 
+let lastCastAt = -Infinity;
+const FISH_WEIGHTS = { R: 60, SR: 30, SSR: 10 }; // provisional 稀有度權重，規格未定
 function castLine() {
+const t = now();
+if (t - lastCastAt < fishCooldownMs) {
+onStatus(`🎣 魚還沒靠岸，${Math.ceil((fishCooldownMs - (t - lastCastAt)) / 1000)} 秒後再拋竿（冷卻 provisional）`);
+return false;
+}
+if (getChips() < fishCost) {
+onStatus(`🎣 魚餌要 ${fishCost} VC（provisional），目前 ${getChips()} VC，未扣款`);
+return false;
+}
+lastCastAt = t;
+onChips(-fishCost);
 state.fish = clampSkill(state.fish + 10);
-const pick = FISH_DEX[Math.min(FISH_DEX.length - 1, Math.floor(random() * FISH_DEX.length))];
+const roll = random() * 100;
+const wantRank = roll < FISH_WEIGHTS.R ? 'R' : roll < FISH_WEIGHTS.R + FISH_WEIGHTS.SR ? 'SR' : 'SSR';
+const pick = FISH_DEX.find((fish) => fish.rank === wantRank) ?? FISH_DEX[0];
 const isNew =!state.caught.includes(pick.id);
 if (isNew) state.caught.push(pick.id);
 save();
-onStatus(`🎣 釣到${isNew? '，已登錄稀有魚圖鑑': '，圖鑑已有紀錄'}。釣魚熟練度 ${state.fish}`);
+onStatus(`🎣 釣到${pick.name} [${pick.rank}]${isNew? '，已登錄稀有魚圖鑑': '，圖鑑已有紀錄'}。釣魚熟練度 ${state.fish}`);
 if (isOpen()) openPanel();
 return pick;
 }
