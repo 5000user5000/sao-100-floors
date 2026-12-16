@@ -18,7 +18,9 @@ ai_role: "Codex 協助規劃地圖、任務、環境與守層生物，起草文�
 
 [認領提案 #368](https://github.com/waterdolphinkiller/sao-100-floors/issues/368) · [地圖資料](map.yaml) · [支線規格](quests/late-rivets.md)
 
-v0.1 設計稿。以下描述預定玩法，尚未提供可遊玩的場景。
+v0.2 設計稿。以下描述預定玩法，尚未提供可遊玩的場景。
+
+[港區作息與湖岸生態](ecology.md) · [主線任務規格](quests/bells.md) · [漁港環境參數](environment.yaml)
 
 ## 地圖與路線
 
