@@ -62,7 +62,7 @@ kernel.NEST = {x:-92,z:-16};
   /* dragon nest: crater rim of shattered crystal + deep pit */
   var pit=new kernel.THREE.Mesh(new kernel.THREE.CircleGeometry(9.5,36),kernel.std({color:0x1c2836,roughness:.6}));
   pit.rotation.x=-Math.PI/2;pit.position.set(kernel.NEST.x,0.06,kernel.NEST.z);pit.receiveShadow=true;kernel.scene.add(pit);
-  var rimM=new kernel.THREE.Mesh(new kernel.THREE.RingGeometry(9.5,13.5,36),kernel.std({map:kernel.texSnow,color:0xbcccdc,roughness:.9}));
+  var rimM=new kernel.THREE.Mesh(new kernel.THREE.RingGeometry(9.5,13.5,36),kernel.std({map:kernel.texSnow,color:0x9ec2e6,roughness:.9}) /* snow shadow #9EC2E6 */);
   rimM.rotation.x=-Math.PI/2;rimM.position.set(kernel.NEST.x,0.1,kernel.NEST.z);rimM.receiveShadow=true;kernel.scene.add(rimM);
   for(var i2=0;i2<26;i2++){
     var a=i2/26*6.283+kernel.rr(-.08,.08);
@@ -80,7 +80,7 @@ kernel.NEST = {x:-92,z:-16};
   [[-72,-58],[-80,-63],[-64,-64],[-76,-52]].forEach(function(p,i){
     kernel.box("plaster",p[0],2.0,p[1],6.5,4,5,{ry:i*0.4});
     kernel.put("roof",kernel.prismGeo(7.4,2.4,6),p[0],4,p[1],{ry:i*0.4});
-    kernel.box("lampGlow",p[0]+1.2,1.9,p[1]+2.55,0.7,0.9,0.14,{nouv:1});
+    kernel.box("winLit",p[0]+1.2,1.9,p[1]+2.55,0.7,0.9,0.14,{nouv:1});
     kernel.solid(p[0],p[1],7,5.6,0,6);
   });
   kernel.lampPts.push(kernel.lampPost(-56,0.5,4.8),kernel.lampPost(-56,7.5,4.8),kernel.lampPost(-68,4,4.8));

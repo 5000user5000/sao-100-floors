@@ -1,6 +1,6 @@
 /**
  * 第 55 層 鋼鐵要塞格朗札姆 — 天空
- * 職責：鉛灰雲層天穹與低垂太陽
+ * 職責：晴雪藍天天穹與低垂太陽（Gemini 配色，本地 fallback）
  * 來源：原單檔 index.html 第 264–289 行（逐字保留，只改模組邊界）
  * 依賴（kernel 共享）：V3, scene
  * 匯出（kernel 共享）：skyUni
@@ -21,7 +21,7 @@ export async function init(context) {
 
 
 /* sky dome with lead-grey clouds + low sun */
-kernel.skyUni = {uTop:{value:new kernel.THREE.Color(0x5f7d99)},uMid:{value:new kernel.THREE.Color(0xa9bccb)},uBot:{value:new kernel.THREE.Color(0xd8d3c4)},
+kernel.skyUni = {uTop:{value:new kernel.THREE.Color(0x1f6bc1)},uMid:{value:new kernel.THREE.Color(0x63a8e8)},uBot:{value:new kernel.THREE.Color(0xdff2ff)},
  uSunDir:{value:new kernel.V3(0.55,0.34,0.35).normalize()},uSunCol:{value:new kernel.THREE.Color(0xffd9a6)},uNight:{value:0},uTime:{value:0}};
 
 sky = new kernel.THREE.Mesh(new kernel.THREE.SphereGeometry(760,32,18),new kernel.THREE.ShaderMaterial({side:kernel.THREE.BackSide,depthWrite:false,fog:false,uniforms:kernel.skyUni,
@@ -37,8 +37,8 @@ fragmentShader:[
 "col+=uSunCol*(pow(sd,240.0)*1.6+pow(sd,18.0)*0.38+pow(sd,3.0)*0.13)*(1.0-uNight*0.92);",
 "vec2 cuv=d.xz/(abs(h)+0.22)*1.15+vec2(uTime*0.006,uTime*0.002);",
 "float cl=fbm(cuv*1.6);float cl2=fbm(cuv*4.2+3.7);",
-"float cover=smoothstep(0.38,0.72,cl*0.75+cl2*0.35)*smoothstep(0.005,0.14,h);",
-"vec3 cloudCol=mix(vec3(0.36,0.40,0.46),vec3(0.88,0.89,0.90),cl2);",
+"float cover=smoothstep(0.52,0.82,cl*0.75+cl2*0.35)*smoothstep(0.005,0.14,h);",
+"vec3 cloudCol=mix(vec3(0.62,0.72,0.86),vec3(1.0,1.0,1.0),cl2);",
 "cloudCol+=uSunCol*pow(sd,4.0)*0.30*(1.0-uNight);",
 "cloudCol=mix(cloudCol,vec3(0.07,0.09,0.13),uNight*0.85);",
 "col=mix(col,cloudCol,cover*0.82);",
