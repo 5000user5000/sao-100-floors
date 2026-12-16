@@ -595,14 +595,17 @@ function buildInstancedDetails() {
     shader.uniforms.uSegLen = { value: 1.80 };
     shader.uniforms.uAge = { value: 0.75 };
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vCableUv;\nvarying vec3 vCableNormW;")
+      .replace("#include <common>", "#include <common>\nvarying vec2 vCableUv;\nvarying vec3 vCableNormW;\nvarying float vCableSeed;")
       .replace(
         "#include <worldpos_vertex>",
         `#include <worldpos_vertex>
         vCableUv = uv;
+        vCableSeed = 0.0;
         vec3 cNormL = objectNormal;
         #ifdef USE_INSTANCING
           cNormL = mat3(instanceMatrix) * cNormL;
+          // one integer per cable, so ice beads do not repeat span after span
+          vCableSeed = floor(fract(dot(instanceMatrix[3].xyz, vec3(0.731, 1.913, 0.417))) * 97.0);
         #endif
         vCableNormW = normalize(mat3(modelMatrix) * cNormL);`
       );
@@ -613,6 +616,7 @@ function buildInstancedDetails() {
         uniform float uSegLen, uAge;
         varying vec2 vCableUv;
         varying vec3 vCableNormW;
+        varying float vCableSeed;
         float tdCableHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float tdCableNoise(vec2 p) {
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -626,14 +630,31 @@ function buildInstancedDetails() {
         float strandRust = smoothstep(0.0, 0.12, lay) * (1.0 - smoothstep(0.18, 0.30, lay))
                          * smoothstep(0.35, 0.65, tdCableNoise(vec2(vCableUv.y * uSegLen * 2.0, 0.0))) * uAge;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.028, 0.013), strandRust * 0.8);
-        float iceBead = smoothstep(-0.3, -0.7, normalize(vCableNormW).y)
-                      * smoothstep(0.6, 0.8, tdCableNoise(vec2(vCableUv.y * uSegLen * 4.0, 1.7)));
+        // ice beads: one per 0.22 m cell (4.5 per metre), 35-75 mm long, on the underside only
+        float iceSeed = floor(vCableSeed + 0.5);
+        float iceS = vCableUv.y * uSegLen + iceSeed / 97.0 * 0.22;   // metres along the cable
+        float iceCell = floor(iceS / 0.22);
+        vec2 iceKey = vec2(iceCell, iceSeed);
+        float iceLen = mix(0.035, 0.075, tdCableHash(iceKey));
+        float iceMid = (iceCell + 0.5) * 0.22 + (tdCableHash(iceKey + 17.0) - 0.5) * 0.09;
+        float icePx = fwidth(iceS);
+        float iceMask = clamp((iceLen * 0.5 - abs(iceS - iceMid)) / max(icePx, 0.004) + 0.5, 0.0, 1.0);
+        float iceFar = smoothstep(0.02, 0.06, icePx);
+        iceMask = mix(iceMask, 0.25, iceFar);   // far away: average coverage, no flicker
+        float iceT = (iceS - iceMid) / (iceLen * 0.5);
+        float iceCap = mix(sqrt(max(1.0 - iceT * iceT, 0.0)), 1.0, iceFar);   // rounded ends, not a band of tape
+        float iceBead = smoothstep(-0.3, -0.7, normalize(vCableNormW).y + (1.0 - iceCap) * 0.6) * iceMask;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.70, 0.78), iceBead);`
       )
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.12, iceBead);`
+        roughnessFactor = mix(roughnessFactor, 0.55, iceBead);`
+      )
+      .replace(
+        "#include <metalnessmap_fragment>",
+        `#include <metalnessmap_fragment>
+        metalnessFactor = mix(metalnessFactor, 0.0, iceBead);`
       )
       .replace(
         "#include <opaque_fragment>",
