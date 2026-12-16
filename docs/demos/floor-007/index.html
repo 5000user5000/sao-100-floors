@@ -261,7 +261,7 @@ import { TOWER_TOP, toTowerLocal, clampToDeck, towerBehindPillar, createTowerAre
 import { buildFriendlyAnimals } from './friendly-animals.js';
 import { buildTerrain } from './terrain.js';
 import { createLifeSkills } from './life-skills.js';
-import { createCasino } from './casino.js';
+import { createCasino } from './casino.js';import { createCasinoHall } from './js/world/casino-hall.js';let casinoHall = null; // 建立於 casinoSys 之後; 碰撞/互動函式先宣告避免 TDZ
 import { initSharedProps } from './shared-props.js';
 import { resolveSpatialHit, autoFaceYaw, dodgeVector, attackMoveFactor, dragonPush, clearInput, attachWeaponToRightHand, createInputBuffer, parryGrade, hitFeedback } from './combat-feel.js';
 import { createHitFeel, feelFromBossEvent } from './hit-feel.js';
@@ -708,7 +708,7 @@ const chamberColliders = [ // 密室世界座標（group 0,-14,-40）
   { x: 9.6, z: -45.8, r: 2.2 }, { x: 9.6, z: -39.8, r: 2.2 },
   { x: -9, z: -46, r: 1 }, { x: 9, z: -46, r: 1 }, { x: -9, z: -34, r: 1 }, { x: 9, z: -34, r: 1 }
 ];
-function pointBlocked(x, z, pad = 0) {
+function pointBlocked(x, z, pad = 0) { if (casinoHall && Math.abs(x) < 13 && Math.abs(z + 95) < 10) { if (Math.abs(x) > 12.15 - pad || Math.abs(z + 95) > 9.15 - pad) return true; for (const c of casinoHall.colliders) if (x > c.min[0] - pad && x < c.max[0] + pad && z + 95 > c.min[2] - pad && z + 95 < c.max[2] + pad) return true; return false; }
   if (inTower) { // 塔頂只有四石柱圓體（本地座標換算）
     const lp = toTowerLocal({ x, z });
     return TOWER_TOP.pillars.some(pl => Math.hypot(lp.x - pl.x, lp.z - pl.z) < pl.r + .25 + pad);
@@ -726,7 +726,7 @@ function exploreBlocked(x, z) {
     const lp = toTowerLocal({ x, z });
     return Math.hypot(lp.x, lp.z) > TOWER_TOP.railR - .45 || pointBlocked(x, z, .35);
   }
-  if (chamberOpen) return pointBlocked(x, z, .35);
+  if (Math.abs(x) < 13 && Math.abs(z + 95) < 10) return pointBlocked(x, z, .35); if (chamberOpen) return pointBlocked(x, z, .35);
   const r = Math.hypot(x, z);
   if (r > 84) return true;
   const inRing = r > 20.4 && r < 37.2;
@@ -817,7 +817,7 @@ function updateExplore(dt) {
     ? .55 + Math.min(1, (-35 - explore.pos.z) / 9.6) * 3.45 : 0;
   // 落地貼地：核心台地 heightAt=-0.18 為基準，地形起伏以 +0.18 歸零後與大道/棧道/石階取高。
   const terrainLift = chamberOpen ? 0 : Math.max(0, (terrainFx?.heightAt?.(explore.pos.x, explore.pos.z) ?? -0.18) + 0.18);
-  const groundEyeY = inTower ? TOWER_TOP.floorY + 1.7 : chamberOpen ? -16.8 : 1.7 + Math.max(onAvenue ? .55 : 0, onBoardwalk ? .4 : 0, stair, terrainLift);
+  const inCasinoHall = Math.abs(explore.pos.x) < 13 && Math.abs(explore.pos.z + 95) < 10; const groundEyeY = inTower ? TOWER_TOP.floorY + 1.7 : inCasinoHall ? 1.7 : chamberOpen ? -16.8 : 1.7 + Math.max(onAvenue ? .55 : 0, onBoardwalk ? .4 : 0, stair, terrainLift);
   if (!explore.grounded) {
     explore.vy -= JUMP.gravity * dt;
     explore.jumpY += explore.vy * dt;
@@ -916,7 +916,7 @@ const lifeSkills = createLifeSkills({
 });
 document.querySelector('#capLife').onclick = () => lifeSkills.openPanel();
 document.querySelector('#capBroker').onclick = () => lifeSkills.openNpcDialogue();
-const casinoSys = createCasino({ getChips: () => chips, onChips: d => { chips += d; renderOdds(); }, onStatus: setStatus });
+const casinoSys = createCasino({ getChips: () => chips, onChips: d => { chips += d; renderOdds(); }, onStatus: setStatus }); casinoHall = createCasinoHall(THREE, { casino: casinoSys, onStatus: (msg) => { if (msg !== 'exit-hall') { setStatus(msg); return; } explore.pos.set(0, 5, -44); explore.yaw = Math.PI; explore.pitch = -.05; camSnap = true; setStatus('已離開賭場大廳, 回到正門外'); } }); scene.add(casinoHall.group);
 document.querySelector('#capCasino').onclick = () => casinoSys.openPanel();
 // 第三階段空間聲景：HRTF 定位（籠門／海浪／歡呼）＋材質腳步＋ogg 分區切歌，失敗靜默降級。
 const soundscape = createSoundscape({ eco: ecoMode });
@@ -1557,7 +1557,7 @@ function nearestInteract() {
     cands.push({ x: 1.25, z: -35.3, r: 3.6, label: '查香料箱（商隊封條）', run: takeSpiceDeal });
     cands.push({ x: 0, z: -31.6, r: 1.8, label: '返回地表', run: () => toggleChamber(false) });
   } else {
-    cands.push({ x: secretCrystal.position.x, z: secretCrystal.position.z, r: 5, label: '潛入地下密室', run: () => toggleChamber(true) });
+    cands.push({ x: 0, z: -46.5, r: 2.6, label: '進入賭場大廳', run: () => { explore.pos.set(0, 1, -87); explore.yaw = 0; explore.pitch = -.05; camSnap = true; setStatus('已進入賭場大廳'); } }); const hallHit = casinoHall?.nearestInteract(explore.pos); if (hallHit) cands.push({ x: hallHit.pos[0], z: hallHit.pos[2] - 95, r: 2.6, label: hallHit.label.replace(/^E\s+/, ''), run: hallHit.action }); cands.push({ x: secretCrystal.position.x, z: secretCrystal.position.z, r: 5, label: '潛入地下密室', run: () => toggleChamber(true) });
     cands.push({ x: hatch.position.x, z: hatch.position.z, r: 4, label: '潛入地下密室', run: () => toggleChamber(true) });
     for (const cp of friendlyAnimals.catPositions) cands.push({ x: cp.x, z: cp.z, r: 2.6, label: '撫摸愛琴海小貓', run: () => { friendlyAnimals.petNearestCat({ x: px, z: pz }); beep(880, .12); } });
     for (const cp of friendlyAnimals.crabPositions) cands.push({ x: cp.x, z: cp.z, r: 3.2, label: '蹲下觀察寄居蟹', run: () => { friendlyAnimals.observeNearestCrab({ x: px, z: pz }); beep(660, .12); } });
@@ -1772,7 +1772,7 @@ function animate() {
   if (mist.visible) mist.rotation.y = t * .035;
   windNow = windField.update(t, dt, state); // 統一風場：棕櫚／彩旗／橫幅／海風聲同源
   banners.forEach((b, i) => { b.rotation.z = Math.sin(t * 2 + i) * .08 * (.6 + windNow.strength); b.rotation.x = windNow.z * .18; });
-  palms.update(t, windNow);
+  palms.update(t, windNow); casinoHall?.update(t);
   terrainFx.update(t, windNow); // 植被層風場搖曳與棕櫚同源
   crystalLights.forEach((c, i) => { c.rotation.y = t * .8 + i; });
   if (state.night) braziers.forEach((b, i) => {
