@@ -36,6 +36,7 @@
     .skylabel { position: fixed; transform: translate(8px, -50%); font-size: 11.5px; color: #bff3ff; text-shadow: 0 0 4px #000, 0 0 2px #000; pointer-events: none; white-space: nowrap; }
     .skylabel.earth { color: #ffd38a; }
     .skylabel.ruby { color: #ff9a8a; }
+    input[type=text] { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
     input[type=date] { font: inherit; color: var(--ink); background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; color-scheme: dark; }
     #err { position: fixed; inset: auto 14px 14px auto; max-width: 420px; color: #ffb4b4; font-size: 12px; white-space: pre-wrap; }
     @media (max-width: 700px) { #panel { width: calc(100vw - 28px); max-height: 52vh; overflow: auto; } #help { display: none; } }
@@ -145,6 +146,15 @@
     </div>
 
     <div class="row">
+      <div class="label"><span>樓層的霧隨時刻（fog.densityCurve）</span></div>
+      <input id="fogCurve" type="text" placeholder="時刻:能見度(m)，例如 6:15,12:300,18:15@30" title="塔鐘的 JST 時刻:能見度（公尺），逗號分隔，至少兩點；最後可加 @霧層厚度（公尺），霧就會連天空一起遮住。空白＝用 preset 自己的霧">
+      <div class="btns" style="margin-top:4px">
+        <button id="fogF9" title="#305 第 9 層的霧潮：清晨、黃昏 15 m，正午 300 m">第 9 層的例子</button>
+        <button id="fogClear">清除</button>
+      </div>
+    </div>
+
+    <div class="row">
       <div class="label"><span>層高（天幕高＋底盤厚度）</span><b id="slabLabel">25 m</b></div>
       <input id="slab" type="range" min="0" max="120" step="1" value="25">
       <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--dim);font-size:11.5px">
@@ -168,7 +178,7 @@
 
   <script type="module">
     import * as THREE from 'three';
-    import { AincradClock, resolvePreset, floorRadiusM, starStats, jstToMs, describeTime, resolveConstellation, getStarCatalog, SKY_TRANSFORM_SPEC, nextEclipse, eclipseCircumstances, setFloorStack, floorStack, domeHeightM, sunState, moonState } from '../../shared/sky/sky-core.js';
+    import { AincradClock, resolvePreset, floorRadiusM, starStats, jstToMs, describeTime, resolveConstellation, getStarCatalog, SKY_TRANSFORM_SPEC, nextEclipse, eclipseCircumstances, setFloorStack, floorStack, domeHeightM, sunState, moonState, fogDensityForVisibility, validatePreset } from '../../shared/sky/sky-core.js';
     import { AincradSky, loadPreset, loadSkyData, detectQuality, createBlockedProxy, SKY_QUALITY, SKY_QUALITY_ORDER } from '../../shared/sky/sky-render.js';
     import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 
@@ -522,9 +532,33 @@
       });
     }
 
+    // try a fog curve on any preset: "hour:visibility m" pairs, optional "@depth m" of the fog layer
+    // (sky-lab only; a floor writes fog.densityCurve and fog.heightM in its preset)
+    const FOG_F9 = '0:40,6:15,12:300,18:15,21:25@30';   // #305, Floor 9's fog tide (night values and depth are a guess)
+    let fogSpec = '';
+    function parseFogSpec(spec) {
+      const [list, depth] = String(spec || '').split('@');
+      const pts = list.split(',').map((x) => x.trim()).filter(Boolean).map((x) => x.split(':').map(Number));
+      if (pts.length < 2 || pts.some((q) => q.length !== 2 || !q.every(Number.isFinite) || q[1] <= 0)) return null;
+      const fog = { densityCurve: pts.map(([h, v]) => [h, +fogDensityForVisibility(v).toFixed(5)]) };
+      if (depth != null) fog.heightM = Number(depth);
+      return validatePreset({ floor: 1, fog }).length ? null : fog;
+    }
+    function withFog(preset) {
+      const fog = parseFogSpec(fogSpec);
+      return fog ? { ...preset, fog: { ...(preset.fog || {}), ...fog } } : preset;
+    }
+    function setFogSpec(spec) {
+      const ok = !spec || parseFogSpec(spec);
+      fogSpec = ok ? (spec || '') : fogSpec;
+      $('fogCurve').value = spec || '';
+      $('fogCurve').style.borderColor = ok ? '' : '#e66';
+      if (ok) sky.setPreset(withFog(presets[sel.value]));
+      return !!ok;
+    }
     function selectPreset(id) {
       sel.value = id;
-      sky.setPreset(presets[id]);
+      sky.setPreset(withFog(presets[id]));
       buildWorld(presets[id]);
       setView(ctl.view);
       $('presetNote').textContent = presets[id].notes || '';
@@ -586,12 +620,15 @@
     function applyStack() {
       setFloorStack({ slabThicknessM: Number($('slab').value), atmosphereFollowsStack: $('atmoStack').checked });
       $('slabLabel').textContent = `${$('slab').value} m`;
-      sky.setPreset(presets[sel.value]);
+      sky.setPreset(withFog(presets[sel.value]));
     }
     $('slab').addEventListener('input', applyStack);
     $('atmoStack').addEventListener('change', applyStack);
     $('env').addEventListener('change', () => sky.setEnvironment($('env').checked));
     $('refr').addEventListener('change', () => sky.setRefraction($('refr').checked));
+    $('fogCurve').addEventListener('change', () => setFogSpec($('fogCurve').value.trim()));
+    $('fogF9').addEventListener('click', () => setFogSpec(FOG_F9));
+    $('fogClear').addEventListener('click', () => setFogSpec(''));
     // any floor by number (defaults only), to compare the rim views around the main cloud layer
     function setFloor(n) {
       const id = `floor-${String(n).padStart(3, '0')}`;
@@ -630,6 +667,7 @@
       if (params.get('nv') === '0') { $('nightVision').checked = false; sky.setNightVision(false); }
       if (params.get('env') === '0') { $('env').checked = false; sky.setEnvironment(false); }
       if (params.get('refr') === '0') { $('refr').checked = false; sky.setRefraction(false); }
+      if (params.has('fog')) setFogSpec(params.get('fog') === 'f9' ? FOG_F9 : params.get('fog'));
       if (num('slab') != null) $('slab').value = num('slab');
       if (params.get('atmo') === '1') $('atmoStack').checked = true;
       if (num('slab') != null || params.get('atmo') === '1') applyStack();
@@ -718,6 +756,7 @@
       if (!$('nightVision').checked) q.set('nv', '0');
       if (!$('env').checked) q.set('env', '0');
       if (!$('refr').checked) q.set('refr', '0');
+      if (fogSpec) q.set('fog', fogSpec === FOG_F9 ? 'f9' : fogSpec);
       if ($('slab').value !== $('slab').defaultValue) q.set('slab', $('slab').value);
       if ($('atmoStack').checked) q.set('atmo', '1');
       if (frozenAt != null) { q.set('freeze', '1'); if (frozenAt) q.set('ft', String(frozenAt)); }
@@ -890,6 +929,7 @@
       setAtmosphereFollowsStack(on) { $('atmoStack').checked = on; applyStack(); },
       setEnv(on) { $('env').checked = on; sky.setEnvironment(on); },
       setRefraction(on) { $('refr').checked = on; sky.setRefraction(on); },
+      setFogSpec,
       setFloor,
       setTwinkle(x) { $('twinkle').checked = x > 0; sky.setTwinkle(x); },
       setReduceFlicker(on) { $('calm').checked = on; sky.setReduceFlicker(on); },

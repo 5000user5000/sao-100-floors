@@ -175,6 +175,9 @@ describe('floor fog over the day', () => {
     assert.ok(bad([[0, 0.1], [12, 0.6]]).length, 'density past FOG_DENSITY_MAX');
     assert.ok(bad([[0, 0.1], [12]]).length, 'not a pair');
     assert.ok(bad('dawn').length, 'not an array');
+    assert.deepEqual(core.validatePreset({ floor: 9, fog: { densityCurve: CURVE, heightM: 30 } }), []);
+    assert.ok(core.validatePreset({ floor: 9, fog: { heightM: 0 } }).length, 'heightM below 1 m');
+    assert.equal(core.PRESET_DEFAULTS.fog.heightM, null);
   });
 });
 

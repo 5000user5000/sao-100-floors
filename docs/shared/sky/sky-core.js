@@ -1137,7 +1137,7 @@ export const PRESET_DEFAULTS = Object.freeze({
     lightingFrom: null       // 'dome' | 'real' | null (→ dome if any projection area)
   },
   atmosphere: { turbidity: 1.0, rayleigh: 1.0, exposure: 1.0, tint: '#ffffff', gradient: null },
-  fog: { color: null, density: 0.00035, densityCurve: null, horizonHaze: 0.35 },
+  fog: { color: null, density: 0.00035, densityCurve: null, heightM: null, horizonHaze: 0.35 },
   clouds: { coverage: 0.35, density: 0.8, speed: 1.0, altitudeM: 1800, windDeg: 70, color: '#ffffff' },   // speed × 8 m/s; windDeg = wind FROM
   weather: { type: 'clear', intensity: 0 },
   stars: { brightness: 1.0, milkyWay: 1.0 },
@@ -1235,7 +1235,7 @@ export function validatePreset(preset) {
   if (w.type != null && !['clear', 'rain', 'snow', 'fog'].includes(w.type)) errs.push('weather.type: clear | rain | snow | fog');
   num('weather.intensity', w.intensity, 0, 1);
   const f = preset.fog || {};
-  hex('fog.color', f.color); num('fog.density', f.density, 0, FOG_DENSITY_MAX);
+  hex('fog.color', f.color); num('fog.density', f.density, 0, FOG_DENSITY_MAX); num('fog.heightM', f.heightM, 1, 5000);
   if (f.densityCurve != null) {
     const c = f.densityCurve;
     if (!Array.isArray(c) || c.length < 2 || c.length > 24) errs.push('fog.densityCurve: 2–24 points [hour, density] (one value: use fog.density)');
@@ -1268,6 +1268,9 @@ export function validatePreset(preset) {
  * them (monotone cubic, PCHIP), and is drawn in log(density), so visibility changes evenly. The
  * hours are the tower clock's, not a locked or shifted dome's. Weather fog adds on top; a floor can
  * take over for a story or weather event with sky.setFogOverride() (sky-render.js).
+ * fog.heightM (default null) makes the floor fog a layer that deep above the ground: the sky, stars and
+ * meteors are then veiled by the fog on the slant path up through it. Without it the floor fog only
+ * reaches the floor's own geometry (as in v0.2) and the sky stays clear however thick the fog.
  * Visibility here is where an object's contrast falls to 5% (the meteorological convention):
  * exp(−(density·V)²) = 0.05, so density = √(ln 20) / V ≈ 1.731 / V.
  */

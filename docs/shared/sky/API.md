@@ -289,5 +289,5 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
 15. **大氣折射（新增）**：`skyState()` 的 `sun`、`moon` 預設是折射後的視位置，`el` 在地平線附近會比 v0.2 高最多約 0.5°，日出、日落的時刻也差 1～3 分鐘。
    - 要真位置：讀 `trueEl`、`trueDir`，或 `skyState(ms, preset, { refraction: false })`。
    - 整個關掉：建構參數 `refraction: false` 或 `setRefraction(false)`。
-16. **霧隨時刻變化（新增，向下相容）**：preset 可以寫 `fog.densityCurve`（見 README「霧隨時刻變化」）；沒寫的樓層照舊用 `fog.density`。`fog.density` 的上限從 0.05 放寬到 0.5（能見度約 3.5 m）。
+16. **霧隨時刻變化（新增，向下相容）**：preset 可以寫 `fog.densityCurve`（見 README「霧隨時刻變化」）；沒寫的樓層照舊用 `fog.density`。另有選用的 `fog.heightM`（霧層厚度）：寫了霧才會連天空、星星一起遮住，沒寫跟 v0.2 一樣。`fog.density` 的上限從 0.05 放寬到 0.5（能見度約 3.5 m）。
    - **`applyLighting()` 每次都會設定 `scene.fog.density`**，樓層程式直接改 `scene.fog.density` 會被蓋掉；要暫時改霧，請用 `sky.setFogOverride()`。

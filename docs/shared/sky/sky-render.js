@@ -127,9 +127,22 @@ vec3 refrDrop(vec3 d) {
   return tiltUp(d, -max(0.0, 1.0 / tan(radians(c + 7.31 / (c + 4.4)))) * 2.908882e-4 * uRefrK);
 }
 `;
+// the floor's own fog, when it is a layer fog.heightM deep (v0.3): what of the sky, stars and meteors
+// still shows through it, for a FogExp2 density over the slant path through the layer
+const FLOORFOG_GLSL = /* glsl */ `
+uniform float uFFogK;      // floor fog density; 0 = the floor fog does not reach the sky (no fog.heightM)
+uniform float uFFogAbove;  // metres of the fog layer above the eye
+uniform vec3 uFFogCol;     // the floor fog's colour (lighting.fogColor)
+float floorFogT(vec3 d) {
+  if (uFFogK <= 0.0) return 1.0;
+  float x = uFFogK * (d.y > 1e-3 ? uFFogAbove / d.y : 1e5);
+  return exp(-x * x);
+}
+`;
 const COMMON_GLSL = /* glsl */ `
 #define PI 3.14159265359
 ${REFRACT_GLSL}
+${FLOORFOG_GLSL}
 uniform vec3 uCam;
 uniform float uTime;
 // the one sky (real) and this floor's projection of it (dome; same unless the hour is locked)
@@ -678,6 +691,9 @@ void main() {
   gl_FragColor = vec4(max(col, 0.0), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // a floor fog layer (fog.heightM) veils the sky above it, mixed where three.js mixes its own fog
+  // (fog_fragment, after tone mapping and colour space), so the sky and the floor fade to one colour
+  if (uFFogK > 0.0) gl_FragColor.rgb = mix(uFFogCol, gl_FragColor.rgb, floorFogT(rd));
   // triangular dither: dark gradients must not band on 8-bit outputs
   vec2 dp = gl_FragCoord.xy + fract(uTime * 7.31) * 61.0 * (1.0 - uCalm);   // a still pattern when reducing flicker
   gl_FragColor.rgb += (1.0 - uEnvPass) * (hash12(dp) + hash12(dp + 13.7) - 1.0) / 255.0;
@@ -814,7 +830,7 @@ void main() {
   float cloudA = uMode < 0.5 ? domeCloudAlpha(dir) : 1.0 - layerTransmit(dir);
   if (uMode < 0.5) vis = w * uStarFadeDome * uStarBright;
   else vis = (1.0 - w) * uStarFadeReal;
-  vis *= smoothstep(-0.04, 0.03, dir.y);
+  vis *= smoothstep(-0.04, 0.03, dir.y) * floorFogT(dir);
   // thin cloud: the star fades by its transmittance and spreads into a soft aureole of
   // small-angle forward-scattered light, instead of switching off
   // (aureole share 0.6·τ·e^−τ: none in clear sky, most in thin cloud, gone again in thick cloud)
@@ -906,7 +922,7 @@ void main() {
 `;
 
 // meteors: a screen-space quad along the trail — a bright core with a soft glow, fading to the tail
-const METEOR_VERT = /* glsl */ `
+const METEOR_VERT = FLOORFOG_GLSL + /* glsl */ `
 attribute vec3 aOther;   // the trail's other end (direction)
 attribute vec2 aInfo;    // x: side −1/+1, y: 0 tail … 1 head
 attribute float aAlpha;
@@ -917,7 +933,7 @@ varying float vA;
 void main() {
   vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * normalize(position) * 100.0, 1.0);
   vec4 o = projectionMatrix * vec4(mat3(viewMatrix) * normalize(aOther) * 100.0, 1.0);
-  vQ = aInfo; vA = aAlpha;
+  vQ = aInfo; vA = aAlpha * floorFogT(normalize(position));
   if (p.w <= 0.0 || o.w <= 0.0 || aAlpha <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec2 a = p.xy / p.w * uViewport, b = o.xy / o.w * uViewport;
   float head = step(0.5, aInfo.y);
@@ -1154,7 +1170,8 @@ export class AincradSky {
       uShadowRDome: { value: new THREE.Vector2(0.012, 0.021) }, uShadowRReal: { value: new THREE.Vector2(0.012, 0.021) },
       uMoonBrightDome: F(1), uMoonBrightReal: F(1),
       uEnvPass: F(0), uEnvGround: V(),
-      uCalm: F(0), uScotopic: F(0), uEclPoleDome: V(), uEclPoleReal: V()
+      uCalm: F(0), uScotopic: F(0), uEclPoleDome: V(), uEclPoleReal: V(),
+      uFFogK: F(0), uFFogAbove: F(0), uFFogCol: V()
     };
     return u;
   }
@@ -1314,7 +1331,8 @@ export class AincradSky {
     geo.setAttribute('aAlpha', new THREE.BufferAttribute(new Float32Array(n * 4), 1));
     geo.setIndex(idx);
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
-    this.meteorUniforms = { uViewport: { value: new THREE.Vector2(1, 1) }, uPxScale: this.uniforms.uPxScale };
+    this.meteorUniforms = { uViewport: { value: new THREE.Vector2(1, 1) }, uPxScale: this.uniforms.uPxScale,
+      uFFogK: this.uniforms.uFFogK, uFFogAbove: this.uniforms.uFFogAbove, uFFogCol: this.uniforms.uFFogCol };
     const mat = new THREE.ShaderMaterial({
       name: 'AincradMeteors', uniforms: this.meteorUniforms, vertexShader: METEOR_VERT, fragmentShader: METEOR_FRAG,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide
@@ -1541,6 +1559,7 @@ export class AincradSky {
     this.ms = ms;
     u.uTime.value = this.elapsed;
     u.uCam.value.copy(this.camera.position);
+    u.uFFogAbove.value = this.preset.fog.heightM != null ? Math.max(this.preset.fog.heightM - this.camera.position.y, 0) : 0;
     const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     u.uPxScale.value = db.y / 720;
     this.meteorUniforms.uViewport.value.set(db.x / 2, db.y / 2);
@@ -1773,6 +1792,11 @@ export class AincradSky {
     if (p.weather.type === 'snow') density += 0.0012 * p.weather.intensity;
     if (p.weather.type === 'rain') density += 0.0008 * p.weather.intensity;
     this.lighting.fogDensity = this._fogFloor != null ? Math.max(density, this._fogFloor) : density;
+    // a fog layer fog.heightM deep also veils the sky, stars and meteors above the floor
+    const u = this.uniforms;
+    u.uFFogK.value = p.fog.heightM != null ? density : 0;
+    const fc = this.lighting.fogColor;
+    u.uFFogCol.value.set(fc.r, fc.g, fc.b);
   }
 
   /**
