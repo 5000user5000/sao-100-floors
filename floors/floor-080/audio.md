@@ -62,3 +62,17 @@ human_curator: "@jeffery0103"
 | **5. 金屬撕裂尖嘯** | FM 合成（載波 `1680 Hz` / 調變 `260 Hz`）+ 高共振雜訊 | 僅在有效風速 `≥ 24 m/s` 時偶發 `0.6–1.4 s`（冷卻 `6–13 s`）；帶通 `1850 Hz`（`Q = 10.0`） | 送入殘響並經穹頂總線低通 |
 | **6. 遠方金屬撞擊** | 4 組非倍頻正弦模態（`[1.0, 2.76, 4.13, 5.41]`） | 每 `8–30 s` 隨機觸發一次，基頻 `155–265 Hz`，`2.8–3.6 s` 指數衰減（「哐～～」） | 經 `1.8 s` 衰減雜訊 `ConvolverNode` 殘響 |
 | **空間感與穹頂遮蔽** | `ConvolverNode` 殘響 + 總線 `BiquadFilterNode` | 戶外寬頻直通（`18000 Hz`、`1.0×`）；進入「赫利奧斯破雲站」防風穹頂內自動切換為 `400 Hz` 低通與 `0.38×` 音量衰減 | 全域聲景總線 |
+
+---
+
+## 6. 商隊拉車歌《鐵匠往上走》（Caravan Hauling Song — The Smith Who Went Up）
+
+- **性質**：場景裡的人唱的歌（不是背景音樂）。聲源是拉車的商隊，跟著車移動；玩家離開約 40 m 就聽不清楚。
+- **在哪裡唱**：F6 商隊緩衝裝卸坪的東斜坡 `(760, 0) → (910, 40)`，D-6 拉車上坡的時候。
+- **跟第 21 層原版的關係**：開頭那一句是固定動機：**七個音，前四後三，兩小節，每小節的步子是「三短一停」**。**4/4 拍，七個等長的四分音符，首調唱名 `5 6 1̇ 7｜6 5 3`，第二小節第 4 拍休止**。原版是 D 大調 `A4 B4 D5 C♯5｜B4 A4 F♯4`，約 ♩=88；笛子吹的版本一律是 D 大調。拉車版是人唱的，調和速度由第 80 層定，音和節奏不改。歌詞第一句七個字，一字一音：前四個字一小節，後三個字一小節（沒有名字／的鐵匠）。動機以外改成一句一應。
+- **速度**：**♩=54**，約原版的六成。一拍就是一步，約 1.1 秒，是一隊人拖重物時的短步；每句結尾要拉一下繩；在 72.4 kPa 下唱快了會喘。
+- **拍號與腳步**：4/4。唱動機那兩小節時，拉車的人照「三短一停」踩步、不出力；「嘿——拉！」落在每句結尾後的第一個強拍，用力拉繩就在那一拍。
+- **調**：**降 B 大調**，動機是 `F3 G3 B♭3 A3｜G3 F3 D3`。一群沒受過訓練、邊拉邊唱的男聲唱得舒服（大約 C3～C4），高空喘的時候不破音，最低音 D3 還壓得過風聲；只移調，音程不變，認得出開頭那一句。
+- **配器**：沒有樂器。約 18 歲的男聲領唱（粗、不花俏），六到八人應和；節奏只靠勞動的聲音：繩子拉緊的吱聲、鐵靴踩鋼板、車輪壓過軌縫的喀噠。底下是 F6 原有的聲景：帆布棚啪啪聲、陣風。
+- **動態**：切風鋒面接近時風聲蓋過歌聲，歌不加快。戰鬥音效疊在上面，歌不中斷。車拉到坡道邊的錨環扣好之後，最後的「往上走」拉長收掉，接回一般的風聲。
+- **AI / 編曲參考 Prompt**：`Slow a cappella work song of a caravan hauling heavy carts up an icy steel ramp, one rough male lead voice calls each line and a crew of six to eight answers "hey, pull" on the downbeat, rope creaks, boots on steel plate and wheel clacks land on the pull, canvas flapping and cold high-altitude wind underneath, no instruments, no drums, weary but steady, 4/4, 54 BPM, B-flat major, the opening phrase is seven even quarter notes F3 G3 B-flat3 A3 | G3 F3 D3 with a rest on beat 4`（原創；不得引用或模仿任何現成歌曲的旋律）
