@@ -1,0 +1,81 @@
+# 機讀空間拓撲與座標表（Machine-Readable Spatial Topology v1.0）
+floor: 58
+zone_id: "floor-058-glass-tide-citadel"
+diameter_km: 4.30
+unit: "meter"
+coordinate_system: "right_handed_y_up"
+
+spawn_point:
+  name: "中央神殿安全圈・凌空白石長橋入口"
+  position: [0.0, 1.58, 18.0]
+  look_at: [0.0, 2.2, 0.0]
+
+zones:
+  - id: "central-citadel-safe-zone"
+    name_zh: "琉璃汐城・中央神殿安全圈"
+    name_en: "Glass-Tide Citadel Safe Zone"
+    type: "safe_zone"
+    center: [0.0, 0.0, 0.0]
+    radius_m: 38.0
+    landmarks:
+      - "中央鐘樓聖壇"
+      - "海鹽琉璃圓頂拍賣行"
+      - "驅霧松脂火盆陣列"
+
+  - id: "white-stone-causeway"
+    name_zh: "凌空白石長橋"
+    name_en: "Elevated White-Stone Causeway"
+    type: "field_bridge"
+    start: [-38.0, 0.0, 0.0]
+    end: [-110.0, 0.0, 0.0]
+    width_m: 6.0
+    submerge_threshold_m: 1.15
+    friction: 0.62
+    slide_inertia_m: 0.40
+
+  - id: "west-reef-outpost"
+    name_zh: "西礁柱廊哨站"
+    name_en: "West-Reef Colonnade Outpost"
+    type: "outpost"
+    center: [-128.0, 0.0, 0.0]
+    radius_m: 22.0
+
+  - id: "outer-edge-beacon"
+    name_zh: "外緣斷崖燈塔島"
+    name_en: "Outer-Edge Beacon Islet"
+    type: "landmark"
+    center: [0.0, 0.0, -240.0]
+    radius_m: 26.0
+    fog_horn_interval_minutes: 15
+
+  - id: "mist-locked-labyrinth"
+    name_zh: "霧鎖柱林神殿"
+    name_en: "Mist-Locked Colonnade Labyrinth"
+    type: "labyrinth"
+    center: [140.0, 0.0, -140.0]
+    min_corridor_width_m: 4.0
+
+  - id: "sunken-mirror-hall"
+    name_zh: "沉沒鏡廳（Boss 房）"
+    name_en: "The Sunken Mirror Hall"
+    type: "boss_arena"
+    center: [210.0, 0.0, -210.0]
+    diameter_m: 48.0
+    ceiling_height_m: 22.0
+    water_depth_m: 0.15
+    friction: 0.48
+    destructible_pillars: 8
+
+npcs:
+  - id: "npc-f058-dominic"
+    name_zh: "鐘樓調音師・多米尼克"
+    position: [12.4, 0.0, -8.0]
+    zone: "central-citadel-safe-zone"
+  - id: "npc-f058-victor"
+    name_zh: "維克多・洛朗"
+    position: [-8.5, 0.0, -14.0]
+    zone: "central-citadel-safe-zone"
+  - id: "npc-f058-kael"
+    name_zh: "「灰隼」凱爾"
+    position: [-124.0, 0.0, 4.5]
+    zone: "west-reef-outpost"
