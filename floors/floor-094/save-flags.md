@@ -1,3 +1,10 @@
+---
+floor: 94
+doc_type: "save-flags"
+ai_assisted: true
+ai_role: "依三層主線整理本層讀寫的旗標和型別；經樓主校稿"
+---
+
 # 第 94 層存檔旗標與跨層對應（骨架）
 
 > 對應上游 `systems/save-schema.json`（schema 1.0）。`world_flags` 的值只能是 boolean、string 或 number（`additionalProperties: { "type": ["boolean", "string", "number"] }`）；背包是 `inventory.items[]`，每筆只有 `item_id`、`qty`、`durability`、`enhance_level`、`crafted_by`。
