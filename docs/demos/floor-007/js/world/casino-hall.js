@@ -2,7 +2,8 @@
 // 美術：程序化 Canvas 紋理（大理石棋盤/木紋/紅毯/菱格壁紙/絨布桌布/輪盤數字格/公告板/招牌）、
 // 雙層水晶吊燈（instanced 垂墜）、拱窗+窗簾、凹槽列柱、前景拱門框景+金字招牌、精細籌碼/牌/骰子。
 // 依賴：THREE 注入、config、characters/casino-npcs。匯出：createCasinoHall(THREE, opts)
-// opts: { casino:{openPanel,buyInfo}, onStatus(msg), RoundedBoxGeometry? }
+// opts: { casino:{openPanel,buyInfo}, onStatus(msg), RoundedBoxGeometry?, eco? }
+// eco 降級：關閉大廳 castShadow、3 盞吊燈點光源只留 1 盞、隱藏火焰/燭杯/蠟燭/水晶 instanced 裝飾；互動/NPC/碰撞不變。
 // 回傳 { group, colliders:[{min,max}], interactables:[{id,label,pos,action}], update(t), nearestInteract(pos) }
 // 注意：Lathe/Tube/Instanced/Sprite 等幾何做 feature-detect，精簡 mock THREE 下自動退化為基本幾何。
 import { HALL_CONFIG } from '../config.js';
@@ -875,7 +876,7 @@ export function createCasinoHall(THREE, opts = {}) {
   interactables.push({ id: 'exit', label: 'E 離開賭場大廳', pos: [0, 1, D / 2 - 1.6], action: () => onStatus('exit-hall') });
 
   // ---------- instanced 收尾（籌碼/火焰/燭杯/蠟燭/水晶） ----------
-  const finalizeInstanced = (geo, material, xforms, castShadow = false) => {
+  const finalizeInstanced = (geo, material, xforms, castShadow = false, ecoHide = false) => {
     if (!xforms.length) return;
     if (THREE.InstancedMesh && THREE.Matrix4 && THREE.Quaternion && THREE.Euler && THREE.Vector3) {
       const im = new THREE.InstancedMesh(geo, material, xforms.length);
@@ -884,12 +885,12 @@ export function createCasinoHall(THREE, opts = {}) {
         e.set(...(t.r ?? [0, 0, 0])); q.setFromEuler(e); v.set(...t.p); sc.set(...(t.s ?? [1, 1, 1]));
         m4.compose(v, q, sc); im.setMatrixAt(i, m4);
       });
-      im.castShadow = castShadow; im.receiveShadow = true; group.add(im);
+      im.castShadow = castShadow; im.receiveShadow = true; if (ecoHide) (im.userData ??= {}).ecoHide = true; group.add(im);
     } else for (const t of xforms) {
       const m = add(geo, material, ...t.p);
       if (t.r) { m.rotation.x = t.r[0]; m.rotation.y = t.r[1]; m.rotation.z = t.r[2]; }
       if (t.s) m.scale.set(...t.s);
-      m.castShadow = castShadow;
+      m.castShadow = castShadow; if (ecoHide) (m.userData ??= {}).ecoHide = true;
     }
   };
   const chipGeo = cyl(.11, .11, .035, 20);
@@ -902,12 +903,17 @@ export function createCasinoHall(THREE, opts = {}) {
   const flameGeo = (THREE.LatheGeometry && THREE.Vector2)
     ? new THREE.LatheGeometry([[.001, 0], [.036, .02], [.046, .09], [.02, .18], [.001, .25]].map(p => new THREE.Vector2(p[0], p[1])), 12)
     : sph(.045, 10);
-  finalizeInstanced(flameGeo, flameMat, flameXforms);
-  finalizeInstanced(cyl(.058, .03, .075, 12), brass, cupXforms);
-  finalizeInstanced(cyl(.027, .03, .17, 10), ivory, candleXforms);
-  finalizeInstanced(THREE.OctahedronGeometry ? new THREE.OctahedronGeometry(.07) : sph(.07, 8), crystalMat, crystalXforms);
+  finalizeInstanced(flameGeo, flameMat, flameXforms, false, true);
+  finalizeInstanced(cyl(.058, .03, .075, 12), brass, cupXforms, false, true);
+  finalizeInstanced(cyl(.027, .03, .17, 10), ivory, candleXforms, false, true);
+  finalizeInstanced(THREE.OctahedronGeometry ? new THREE.OctahedronGeometry(.07) : sph(.07, 8), crystalMat, crystalXforms, false, true);
 
   const npcs = createCasinoNpcs(THREE); group.add(npcs.group);
+  const eco = opts.eco ?? (typeof location !== 'undefined' && new URLSearchParams(location.search).get('eco') === '1');
+  if (eco) { // eco 降級（見檔頭）：陰影關、點光源 3→1、裝飾 instanced 隱藏
+    group.traverse(m => { if (m.isMesh) m.castShadow = false; if (m.userData?.ecoHide) m.visible = false; });
+    flickers.forEach((f, i) => { if (i > 0) f.light.visible = false; });
+  }
   for (const n of npcs.npcs) interactables.push({ id: 'npc-' + n.name, label: `E 與${n.name}對話`,
     pos: [n.x, 1, n.z], npc: n, action: () => onStatus(`${n.name}：「${npcs.talk(n)}」`) });
   function nearestInteract(pos) { // pos: 世界座標 {x,y,z}
