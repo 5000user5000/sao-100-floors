@@ -10,8 +10,8 @@ export const FIELD_FALLBACK = [
     { x: 580,  y: 0,    sx: 360, sy: 300, subId: "floor-080-caravan-deck",        name: "商隊緩衝裝卸坪（F6）" },
 ];
 
-// T-53：第 79 層登階塔（中心 (−760, −520)、半徑 16 m）在 F4 方框外，子區仍算 F4
-const TOWER = { x: -760, y: -520, r: 16, subId: "floor-080-sw-retired-truss" };
+// T-53：第 79 層登階塔（中心 (−750, −480)、半徑 16 m）在 F4 方框外，子區仍算 F4
+const TOWER = { x: -750, y: -480, r: 16, subId: "floor-080-sw-retired-truss" };
 const find = (mx, my) => {
   const list = ctx.runtime.fieldZones || [];
   return list.find((fz) => Math.abs(mx - fz.x) <= fz.sx / 2 && Math.abs(my - fz.y) <= fz.sy / 2)
