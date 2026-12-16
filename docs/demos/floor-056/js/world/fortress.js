@@ -47,7 +47,7 @@ function buildFortress(){
     const wx=x+wl[0],wz=z+wl[1],len=wl[2],vert=wl[3];
     kernel.push(wx,y-1,wz,{ry:wl[4]});
     if(wl[0]===-W){ // west wall carries the gate
-      [-1,1].forEach(s=>kernel.put("stone",kernel.RB(len/2-3.4,8.5,2.2,.12),s*(len/4+1.7),4.25,0,{uvx:5,uvy:2,uv:1}));
+      [-1,1].forEach(s=>kernel.put("stone",kernel.RB(len/2-3.4,8.5,2.2,.12),s*(len/4+1.7),4.25,0,kernel.wallUV(len/2-3.4,8.5)));
       kernel.put("stone",kernel.RB(8.6,3.4,2.4,.12),0,6.9,0,{uvx:2.4,uv:1});
       kernel.put("dark",kernel.archPlane(4.6,5.6),0,0,1.16);
       kernel.put("door",kernel.archPlane(4.1,5.3),0,.1,1.24);
@@ -57,7 +57,7 @@ function buildFortress(){
       [-1,1].forEach(s=>{kernel.put("banner",kernel.wavyBanner(2.0,5.2,.3),s*4.6,5.4,1.45);
         kernel.put("iron",kernel.CYL(.05,.05,2.5,7),s*4.6,8.15,1.4,{rz:Math.PI/2});
         kernel.brazier(s*3.4,.4,2.6,1.15)});
-    }else kernel.put("stone",kernel.RB(len,8.5,2.2,.12),0,4.25,0,{uvx:8,uvy:2,uv:1});
+    }else kernel.put("stone",kernel.RB(len,8.5,2.2,.12),0,4.25,0,kernel.wallUV(len,8.5));
     kernel.put("stone",kernel.RB(len,.5,2.9,.06),0,8.7,0,{uvx:8,uv:1});
     for(let i=0;i<len/1.7;i++)kernel.put("stone",kernel.RB(1.0,1.05,.4,.05),-len/2+.8+i*1.7,9.45,1.15,{uv:1.1});
     kernel.pop();
@@ -76,7 +76,7 @@ function buildFortress(){
   tower(x-W,z-6.5,2.5,12,true);tower(x-W,z+6.5,2.5,12,true);
   // keep: stepped mass, great window, twin spires
   kernel.push(x+4,y-1,z,{ry:-.06});
-  kernel.put("stone",kernel.RB(15,13,12,.18),0,6.5,0,{uvx:5,uvy:3,uv:1});
+  kernel.put("stone",kernel.RB(15,13,12,.18),0,6.5,0,kernel.wallUV(15,13));
   kernel.put("stone",kernel.RB(11.5,7,9.5,.15),.6,16.4,0,{uvx:4,uvy:2,uv:1});
   kernel.put("stone",kernel.RB(15.8,.7,12.8,.08),0,13.2,0,{uvx:5,uv:1});
   for(let i=0;i<9;i++)kernel.put("stone",kernel.RB(1.05,1.1,.42,.05),-6.8+i*1.7,14.1,6.1,{uv:1.1});

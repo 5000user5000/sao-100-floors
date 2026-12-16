@@ -286,7 +286,8 @@ function garbMat(o,style,kind){
   if(_garbCache.has(key))return _garbCache.get(key);
   const c=kind==="skirt"?skirtCanvas(o):torsoCanvas(o,style);
   const m=new kernel.THREE.MeshStandardMaterial({map:kernel.tex(c,false),
-    roughness:style==="cuirass"?.34:.92,metalness:style==="cuirass"?.72:0});
+    // Gemini：鋼甲 .24/.86、呢大衣 .80/0、布 .85/0
+    roughness:style==="cuirass"?.24:style==="coat"?.80:.85,metalness:style==="cuirass"?.86:0});
   m.map.anisotropy=8;m.bumpMap=m.map;m.bumpScale=.02;
   _garbCache.set(key,m);return m;
 }
@@ -373,8 +374,8 @@ function bootInto(c,o,opt){
   c.put(kernel.loft([{y:-.005,x:.072,z:.077,zo:-.005},{y:-.07,x:.068,z:.075,zo:-.006},
     {y:-.18,x:.059,z:.067,zo:-.004},{y:-.30,x:.052,z:.058,zo:0},
     {y:-.40,x:.050,z:.056,zo:.004}],16),col,0,0,0,{k:kernel.K.leather});
-  c.put(kernel.loft([{y:.028,x:.080,z:.085,zo:-.005},{y:-.008,x:.077,z:.082,zo:-.005},
-    {y:-.038,x:.071,z:.077,zo:-.005}],16),kernel.shadeC(col,.78),0,0,0,{k:kernel.K.leather});
+  c.put(kernel.loft([{y:.028,x:.095,z:.100,zo:-.005},{y:-.008,x:.092,z:.097,zo:-.005},
+    {y:-.038,x:.086,z:.092,zo:-.005}],16),kernel.shadeC(col,.78),0,0,0,{k:kernel.K.leather}); // 靴筒外翻 +0.015
   [-.10,-.30].forEach((y,i)=>{
     c.put(kernel.TOR(i?.056:.066,.011),kernel.shadeC(col,.62),0,y,-.003,{k:kernel.K.leather,rx:Math.PI/2,sz:1.12});
     c.put(kernel.RB(.030,.024,.010,.004),kernel.BRASS,.052-(i?.008:0),y,.030,{k:kernel.K.metal,ry:.7});
@@ -382,14 +383,14 @@ function bootInto(c,o,opt){
   const foot=kernel.loft([{y:.265,x:.026,z:.017,zo:-.020},{y:.21,x:.044,z:.028,zo:-.031},
     {y:.12,x:.048,z:.038,zo:-.042},{y:.02,x:.046,z:.046,zo:-.050},
     {y:-.055,x:.041,z:.044,zo:-.048}],14,{capTop:.012,capBot:.008,p:.8});
-  c.put(foot,col,0,-.498,-.01,{k:kernel.K.leather,rx:Math.PI/2});
+  c.put(foot,col,0,-.478,-.01,{k:kernel.K.leather,rx:Math.PI/2}); // 膝 y0.48，靴底仍貼地
   const sole=kernel.loft([{y:.27,x:.030,z:.008,zo:-.008},{y:.12,x:.051,z:.008,zo:-.008},
     {y:-.06,x:.044,z:.008,zo:-.008}],12,{capTop:.01,capBot:.008,p:.7});
-  c.put(sole,0x2a1d12,0,-.502,-.01,{k:kernel.K.leather,rx:Math.PI/2});
-  c.put(kernel.RB(.072,.034,.055,.008),0x2a1d12,0,-.484,-.052,{k:kernel.K.leather});
+  c.put(sole,0x2a1d12,0,-.482,-.01,{k:kernel.K.leather,rx:Math.PI/2});
+  c.put(kernel.RB(.072,.034,.055,.008),0x2a1d12,0,-.464,-.052,{k:kernel.K.leather});
   if(opt.steel){                                         // sabaton plates
     for(let i=0;i<4;i++)
-      c.put(kernel.SPH(.052-i*.005,14,9),i%2?kernel.STEELD:kernel.SILVER,0,-.452+i*.006,.035+i*.052,
+      c.put(kernel.SPH(.052-i*.005,14,9),i%2?kernel.STEELD:kernel.SILVER,0,-.432+i*.006,.035+i*.052,
         {k:kernel.K.metal,sx:.96,sy:.52,sz:.72,rx:.22});
     c.put(kernel.loft([{y:.005,x:.066,z:.058,zo:.020},{y:-.14,x:.058,z:.054,zo:.022},
       {y:-.30,x:.048,z:.046,zo:.018},{y:-.39,x:.044,z:.042,zo:.014}],14),

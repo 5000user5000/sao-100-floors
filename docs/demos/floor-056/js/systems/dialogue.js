@@ -16,12 +16,15 @@ function npcLines(n){
 }
 
 function startDialogue(n){
-  kernel.dialogue={npc:n,lines:npcLines(n).slice(),i:0,chars:0};
+  kernel.P.atkBuffered=false;kernel.P.jumpPrep=0; /* 對話鎖跳躍/攻擊：先清已排入的緩衝 */
+  const indoorLines=typeof kernel.dialogueLinesFor==="function"?kernel.dialogueLinesFor(n):null;
+  kernel.dialogue={npc:n,lines:(indoorLines||npcLines(n)).slice(),i:0,chars:0};
   n.talkT=0;n.vel.set(0,0,0);
   kernel.$("dialogueName").textContent=n.name;
   kernel.$("dialogueTitle").textContent=n.title;
   kernel.$("dialogue").style.display="block";
   kernel.SFX.ui();
+  if(kernel.AudioSys&&!(n===kernel.lulu&&kernel.night>.55))kernel.AudioSys.speak(kernel.dialogue.lines[0],n.name,n.title);
   if(n===kernel.lulu&&kernel.night>.55){
     kernel.playLullaby();kernel.lullabyPlayed=true;kernel.snake.sleeping=true;
     setTimeout(()=>{if(kernel.snake.dead===0)kernel.toast("峽谷深處，鐵甲的呼吸慢了下來",4)},5200);
@@ -29,6 +32,7 @@ function startDialogue(n){
 }
 
 function closeDialogue(){
+  if(kernel.AudioSys)kernel.AudioSys.stopVoice();
   kernel.dialogue=null;kernel.$("dialogue").style.display="none";
 }
 
@@ -38,6 +42,7 @@ function advanceDialogue(){
   if(kernel.dialogue.chars<line.length){kernel.dialogue.chars=line.length;return}
   kernel.dialogue.i++;kernel.dialogue.chars=0;kernel.SFX.ui();
   if(kernel.dialogue.i>=kernel.dialogue.lines.length)kernel.closeDialogue();
+  else if(kernel.AudioSys)kernel.AudioSys.speak(kernel.dialogue.lines[kernel.dialogue.i],kernel.dialogue.npc.name,kernel.dialogue.npc.title);
 }
 
 function updateDialogue(dt){
@@ -46,9 +51,14 @@ function updateDialogue(dt){
   if(Math.hypot(kernel.P.pos.x-n.pos.x,kernel.P.pos.z-n.pos.z)>5.4){kernel.closeDialogue();return}
   const line=kernel.dialogue.lines[kernel.dialogue.i]||"";
   kernel.dialogue.chars=Math.min(line.length,kernel.dialogue.chars+dt*46);
-  kernel.$("dialogueText").textContent=line.slice(0,Math.floor(kernel.dialogue.chars));
-  kernel.$("dialogueNext").textContent=kernel.dialogue.chars<line.length?"E · 顯示全文":
+  const shown=Math.floor(kernel.dialogue.chars);
+  const hint=kernel.dialogue.chars<line.length?"E · 顯示全文":
     kernel.dialogue.i>=kernel.dialogue.lines.length-1?"E · 結束":"E ▸";
+  if(kernel.dialogue._shown!==shown||kernel.dialogue._line!==kernel.dialogue.i){
+    kernel.dialogue._shown=shown;kernel.dialogue._line=kernel.dialogue.i;
+    kernel.$("dialogueText").textContent=line.slice(0,shown);
+  }
+  if(kernel.dialogue._hint!==hint){kernel.dialogue._hint=hint;kernel.$("dialogueNext").textContent=hint;}
   const p=kernel.projectPoint(n.pos.x,n.pos.y+n.labelY+.18,n.pos.z);
   const el=kernel.$("dialogue");
   if(!p){el.style.display="none";return}
@@ -110,6 +120,7 @@ function updateNPCRoutine(n,dt){
     showAmbient(n,n.greet,2.8);
   }
   if(n===kernel.lulu&&kernel.night>.55){
+    if(typeof kernel.luluNightExit==="function"&&kernel.luluNightExit(n,dt))return;
     const d=Math.hypot(kernel.LULU.x-n.pos.x,kernel.LULU.z-n.pos.z);
     if(d>.65){
       n.action="walk";
@@ -120,6 +131,8 @@ function updateNPCRoutine(n,dt){
     }
     return;
   }
+  /* 世界擴充作息：進建築/室內/夜間回家/鐘聲集合/護送（露露夜井已在上方接管） */
+  if(typeof kernel.npcSchedule==="function"&&kernel.npcSchedule(n,dt))return;
   if(!n.route.length){kernel.stopActor(n,dt);return}
   if(n.wait>0){
     n.wait-=dt;
@@ -206,7 +219,7 @@ function animateNPC(n,dt,time){
   if(n.waveT>0&&mw<.6){
     aR={x:-2.55,z:.55+Math.sin(time*9)*.28,el:-.25+Math.sin(time*9)*.3};
   }
-  n.hips.position.y=.97
+  n.hips.position.y=.96
     +Math.cos(ph*2)*.018*mw+Math.sin(t*1.4)*.006*(1-mw)
     -(act==="garden"||act==="pick"?.12:0);
   n.hips.position.x=Math.sin(ph)*.012*mw;
