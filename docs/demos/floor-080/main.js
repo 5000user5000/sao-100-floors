@@ -1403,6 +1403,50 @@ addEventListener("resize", () => {
 });
 let lastT = performance.now();
 
+// M-5d：每幀重用的暫存向量（不在迴圈裡 new／clone）
+const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _move = new THREE.Vector3(), _rayFrom = new THREE.Vector3();
+const _sunDirNow = new THREE.Vector3(), _shCenter = new THREE.Vector3(), _shX = new THREE.Vector3(), _shY = new THREE.Vector3(), _shZ = new THREE.Vector3();
+const _upY = new THREE.Vector3(0, 1, 0), _upZ = new THREE.Vector3(0, 0, 1), _clearColor = new THREE.Color();
+// M-5d：HUD 有變才寫 DOM。顏色和寬度瀏覽器會改寫成別的格式，所以記上次寫的值來比
+const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+const setShown = (el, v) => { if (el.style.display !== v) el.style.display = v; };
+const setCss = (el, prop, v) => { const k = `f80_${prop}`; if (el[k] === v) return; el[k] = v; el.style[prop] = v; };
+
+// M-5d：陰影圖只在內容或視角變了才重畫。key＝視角和光的參數；still＝投影物的清單、可見性、數量；
+// motion＝投影物的位移（NPC 走動、門）。low／mobile 只因位移重畫時最多每 4 幀一次
+const shadowCache = { casters: [], geoms: -1, age: 0, frame: 0, key: "", still: 0, motion: 0 };
+window.__td.shadowRedraws = 0;
+function shadowNeedsRedraw(key) {
+  const c = shadowCache;
+  c.frame += 1;
+  c.age += 1;
+  if (renderer.info.memory.geometries !== c.geoms || c.age >= 60) { // 有新幾何（道具到貨），或每 60 幀重新收一次
+    c.geoms = renderer.info.memory.geometries;
+    c.age = 0;
+    c.casters.length = 0;
+    scene.traverse((o) => { if (o.isMesh && o.castShadow) c.casters.push(o); });
+  }
+  let still = c.casters.length, motion = 0;
+  for (let i = 0; i < c.casters.length; i++) {
+    const o = c.casters[i];
+    let p = o;
+    while (p && p.visible) p = p.parent;
+    if (p) { still = (still * 31 + 1) | 0; continue; } // 自己或某一層上面是隱藏的
+    still = (still * 31 + 2 + (o.isInstancedMesh ? o.count : 0)) | 0;
+    if (o.isInstancedMesh) motion += o.instanceMatrix.version;
+    const e = o.matrixWorld.elements;
+    motion += e[0] + 3 * e[2] + 5 * e[5] + 7 * e[12] + 11 * e[13] + 13 * e[14];
+  }
+  const changed = key !== c.key || still !== c.still;
+  const slow = TIER.tier === "low" || TIER.tier === "mobile";
+  if (!changed && (motion === c.motion || (slow && c.frame % 4 !== 0))) return false;
+  c.key = key;
+  c.still = still;
+  c.motion = motion;
+  window.__td.shadowRedraws += 1;
+  return true;
+}
+
 function stepSimulation(dt) {
   cloudUniforms.uTime.value += dt;
   const targetLampW = state.isDayMode ? 0.0 : 70.0;
@@ -1463,9 +1507,9 @@ function stepSimulation(dt) {
   if (mode !== "walk") return;
 
   const speed = (keys["ShiftLeft"] || keys["ShiftRight"]) ? RUN_SPEED : WALK_SPEED;
-  const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
-  const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-  const move = new THREE.Vector3();
+  const fwd = _fwd.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const right = _right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+  const move = _move.set(0, 0, 0);
   if (keys["KeyW"] || keys["ArrowUp"]) move.add(fwd);
   if (keys["KeyS"] || keys["ArrowDown"]) move.sub(fwd);
   if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
@@ -1488,7 +1532,7 @@ function stepSimulation(dt) {
   if (state._tdHoverLock) {
     player.velY = 0;
   } else if (walkColliders.length > 0) {
-    raycaster.set(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), downVec);
+    raycaster.set(_rayFrom.set(player.pos.x, player.pos.y + 1.2, player.pos.z), downVec);
     raycaster.far = 25;
     const hits = raycaster.intersectObjects(walkColliders, false);
     if (hits.length > 0) {
@@ -1563,15 +1607,15 @@ renderer.setAnimationLoop((now) => {
     const fps = Math.round(fpsFrames / fpsAccum);
     lastWallFps = fps;
     window.__td.perf.wallFps = fps;
-    hudFps.textContent = `${fps} fps`;
-    hudFps.style.color = fps >= 45 ? "#7ee787" : "#ffb347";
+    setText(hudFps, `${fps} fps`);
+    setCss(hudFps, "color", fps >= 45 ? "#7ee787" : "#ffb347");
     if (hudRender) {
       const ri = lastSceneRenderInfo;
-      hudRender.textContent = `渲染：${ri.calls} calls · ${(ri.triangles / 1000).toFixed(1)}k tris · aniso ${window.__td.anisotropy || 8}× · MSAA ${window.__td.sceneSamples || 0}×`;
+      setText(hudRender, `渲染：${ri.calls} calls · ${(ri.triangles / 1000).toFixed(1)}k tris · aniso ${window.__td.anisotropy || 8}× · MSAA ${window.__td.sceneSamples || 0}×`);
     }
     if (hudPerf && _tdShowPerfHud) {
       const gMs = window.__td.perf.gpuMs;
-      hudPerf.textContent = `GPU ${gMs !== null ? gMs.toFixed(1) : "--"} ms · ${_tdGpuRendererName}`;
+      setText(hudPerf, `GPU ${gMs !== null ? gMs.toFixed(1) : "--"} ms · ${_tdGpuRendererName}`);
     }
     const gateEnabled = !TD_FREEZE && !_tdGateDisabledByUrl && !_tdManualQualityChosen && document.visibilityState === "visible" && state.cloudQuality !== "off" && now > 10000;
     const gpuMsNow = window.__td.perf.gpuMs;
@@ -1622,8 +1666,8 @@ renderer.setAnimationLoop((now) => {
 
   const cw = windClock < 20.0;
   const rem = cw ? (20.0 - windClock) : (40.0 - windClock);
-  hudWindCycle.textContent = (cw ? "順時針" : "逆時針") + ` · ${rem.toFixed(1)} s` + (rem <= 3.0 ? " ⚠ 洩氣哨音！" : "");
-  hudWindCycle.style.color = rem <= 3.0 ? "#ffb347" : "#a8d8ff";
+  setText(hudWindCycle, (cw ? "順時針" : "逆時針") + ` · ${rem.toFixed(1)} s` + (rem <= 3.0 ? " ⚠ 洩氣哨音！" : ""));
+  setCss(hudWindCycle, "color", rem <= 3.0 ? "#ffb347" : "#a8d8ff");
 
   if (mode === "walk" && state._heroBreathing && !_heroInputDone && !TD_FREEZE) { // F-10a：freeze 時不做呼吸機位（用 performance.now）
     const bt = performance.now() * 0.001;
@@ -1639,25 +1683,25 @@ renderer.setAnimationLoop((now) => {
 
     const mx = player.pos.x, my = -player.pos.z, mz = player.pos.y - EYE_H;
     const zInfo = detectSubZone(mx, my, mz);
-    hudPos.textContent = `x=${mx.toFixed(1)}, y=${my.toFixed(1)}, z=${mz.toFixed(1)} m`;
-    hudZone.textContent = zInfo.label;
-    hudWeather.textContent = formatWeather(zInfo.id);
-    hudTimer.textContent = `${state.walkTimer.toFixed(1)} s`;
+    setText(hudPos, `x=${mx.toFixed(1)}, y=${my.toFixed(1)}, z=${mz.toFixed(1)} m`);
+    setText(hudZone, zInfo.label);
+    setText(hudWeather, formatWeather(zInfo.id));
+    setText(hudTimer, `${state.walkTimer.toFixed(1)} s`);
 
     const bl = runtime.zones.blindspot;
     const nearLadder = Math.hypot(mx - bl.ladderX, my - bl.ladderY) <= 10.0 && mz > -5;
     const inBlind = zInfo.id === bl.subId;
     if (nearLadder) {
-      interactPrompt.textContent = `按 [E] 沿 15 m 維修爬梯下探「${bl.name}」室內`;
-      interactPrompt.style.display = "block";
+      setText(interactPrompt, `按 [E] 沿 15 m 維修爬梯下探「${bl.name}」室內`);
+      setShown(interactPrompt, "block");
     } else if (inBlind) {
-      interactPrompt.textContent = "按 [E] 沿維修爬梯返回「星穹觀測懸橋」";
-      interactPrompt.style.display = "block";
+      setText(interactPrompt, "按 [E] 沿維修爬梯返回「星穹觀測懸橋」");
+      setShown(interactPrompt, "block");
     } else if (Math.hypot(mx - 0.0, my - (-1218.0)) <= 4.0) {
-      interactPrompt.textContent = "未完名冊青銅鉚釘名板（懸橋盡頭）";
-      interactPrompt.style.display = "block";
+      setText(interactPrompt, "未完名冊青銅鉚釘名板（懸橋盡頭）");
+      setShown(interactPrompt, "block");
     } else {
-      interactPrompt.style.display = "none";
+      setShown(interactPrompt, "none");
     }
 
     const nearLitBrazier = state.braziersLit && outerBrazierCenters.some((b) => Math.hypot(mx - b.mx, my - b.my) <= runtime.warm.brazierRadius);
@@ -1675,19 +1719,19 @@ renderer.setAnimationLoop((now) => {
       if (state.braziersLit && zInfo.id === runtime.zones.walkway.subId) activeLabels.push("三爐棧道(×0.5)");
     }
     const rate = window.__lastHypoRate ?? 0;
-    hudHypo.textContent = `${hypo.toFixed(1)} / 720` + (hypo >= 720 ? " ⚠失溫低壓" : "");
-    hudHypo.style.color = hypo >= 720 ? "#ff6b6b" : "#d6e4f2";
-    hudRate.textContent = (rate >= 0 ? "+" : "") + rate.toFixed(4).replace(/0+$/, "").replace(/\.$/, "") + "/s";
-    hypoBar.style.width = `${(hypo / 720) * 100}%`;
-    hudBuffs.textContent = "防護：" + (activeLabels.length ? activeLabels.join(" · ") : "無");
+    setText(hudHypo, `${hypo.toFixed(1)} / 720` + (hypo >= 720 ? " ⚠失溫低壓" : ""));
+    setCss(hudHypo, "color", hypo >= 720 ? "#ff6b6b" : "#d6e4f2");
+    setText(hudRate, (rate >= 0 ? "+" : "") + rate.toFixed(4).replace(/0+$/, "").replace(/\.$/, "") + "/s");
+    setCss(hypoBar, "width", `${((hypo / 720) * 100).toFixed(2)}%`);
+    setText(hudBuffs, "防護：" + (activeLabels.length ? activeLabels.join(" · ") : "無"));
     updateAcousticState(zInfo.id, rem, mx, my);
   } else {
     controls.update();
     const mx = controls.target.x, my = -controls.target.z, mz = controls.target.y;
     const zInfo = detectSubZone(mx, my, mz);
-    hudPos.textContent = `x=${mx.toFixed(1)}, y=${my.toFixed(1)}, z=${mz.toFixed(1)} m`;
-    hudZone.textContent = zInfo.label;
-    hudWeather.textContent = formatWeather(zInfo.id);
+    setText(hudPos, `x=${mx.toFixed(1)}, y=${my.toFixed(1)}, z=${mz.toFixed(1)} m`);
+    setText(hudZone, zInfo.label);
+    setText(hudWeather, formatWeather(zInfo.id));
     updateAcousticState(zInfo.id, rem, mx, my);
   }
   const refLod = (mode === "walk") ? player.pos : controls.target;
@@ -1710,7 +1754,7 @@ renderer.setAnimationLoop((now) => {
     if (state.isDayMode && elNow < -4) setDayNight(false);
     else if (!state.isDayMode && elNow > -2) setDayNight(true);
   }
-  const sunDirNow = f80Sky.lighting.keyDir.clone();
+  const sunDirNow = _sunDirNow.copy(f80Sky.lighting.keyDir);
   const elRadSh = Math.asin(Math.min(1, Math.max(-1, sunDirNow.y)));
   const shDist = Math.min(3000.0, 300.0 / Math.max(Math.sin(elRadSh), 0.1));
   const isWalkSh = (mode === "walk");
@@ -1724,25 +1768,26 @@ renderer.setAnimationLoop((now) => {
     sunLight.shadow.mapSize.set(shMapSize, shMapSize);
     if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
   }
-  sunLight.shadow.autoUpdate = shUpdate && !(TD_OFF.has("shadow") && sunLight.shadow.map);
+  sunLight.shadow.autoUpdate = false; // M-5d：要重畫時才設 needsUpdate（見下面）
   if (shUpdate) sunLight.userData.f80Cleared = null;
   else if (!sunLight.shadow.map) sunLight.shadow.needsUpdate = true; // 先建出陰影圖
   else if (sunLight.userData.f80Cleared !== sunLight.shadow.map) {
-    const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+    const cc = renderer.getClearColor(_clearColor), ca = renderer.getClearAlpha();
     renderer.setRenderTarget(sunLight.shadow.map);
     renderer.setClearColor(0xffffff, 1); // 深度 1＝最遠，看起來沒有陰影
     renderer.clear();
     renderer.setClearColor(cc, ca);
     sunLight.userData.f80Cleared = sunLight.shadow.map;
+    shadowCache.key = ""; // M-5d：清掉之後要恢復更新時一定重畫
   }
   const shCenter = isWalkSh
-    ? new THREE.Vector3(player.pos.x, 0, player.pos.z)
-    : controls.target.clone();
+    ? _shCenter.set(player.pos.x, 0, player.pos.z)
+    : _shCenter.copy(controls.target);
   const shTexel = (2.0 * shHalf) / shMapSize;
-  const shUp = Math.abs(sunDirNow.y) > 0.99 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
-  const shZ = sunDirNow.clone().normalize();
-  const shX = new THREE.Vector3().crossVectors(shUp, shZ).normalize();
-  const shY = new THREE.Vector3().crossVectors(shZ, shX);
+  const shUp = Math.abs(sunDirNow.y) > 0.99 ? _upZ : _upY;
+  const shZ = _shZ.copy(sunDirNow).normalize();
+  const shX = _shX.crossVectors(shUp, shZ).normalize();
+  const shY = _shY.crossVectors(shZ, shX);
   const shU = Math.round(shCenter.dot(shX) / shTexel) * shTexel;
   const shV = Math.round(shCenter.dot(shY) / shTexel) * shTexel;
   const shW = shCenter.dot(shZ);
@@ -1759,6 +1804,12 @@ renderer.setAnimationLoop((now) => {
   }
   sunLight.shadow.bias = -0.04 / (shFar - 1.0);
   sunLight.shadow.normalBias = 0.6 * shTexel;
+  if (shUpdate) {
+    const key = `${Math.round(shU / shTexel)},${Math.round(shV / shTexel)},${shHalf},${shMapSize},${Math.round(shFar)},` +
+      `${sunDirNow.x.toFixed(3)},${sunDirNow.y.toFixed(3)},${sunDirNow.z.toFixed(3)}`;
+    const redraw = shadowNeedsRedraw(key) || !sunLight.shadow.map;
+    if (redraw && !(TD_OFF.has("shadow") && sunLight.shadow.map)) sunLight.shadow.needsUpdate = true;
+  }
   TD_LIGHT.uTdF81On.value = (mode === "walk" && f81Node && f81Node.visible) ? 1.0 : 0.0;
 
   const curPreset = CLOUD_PRESETS[state.cloudQuality] || CLOUD_PRESETS.medium;
