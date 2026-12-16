@@ -1,0 +1,89 @@
+{
+  "_comment": "Floor 020 太陽平原與古石陣 — 共用天空 v0.2 preset 草稿（Discussion #340）。上游正式位置：docs/shared/sky/presets/floor-020.json，並於 docs/shared/sky/presets/index.json 的 presets 陣列登記 \"floor-020\"（作者 chun-yu 確認 loadPreset 吃任意相對路徑，兩種放法皆可，站長決定為準）。本層整合原則：白天（晨影/正午/昏影）人工天穹日晷光循環為權威，影子即地圖與時鐘，不被真實太陽位置覆寫；共用天空僅在夜幕時段接管星空/月相/流星雨呈現（JST 同步、四季、Yale BSC5 9096 星、IMO 流星雨全塔同步）。欄位依公告可覆寫範圍（色調/霧/雲/雨雪/極光/滿月/dome.areas）撰寫，未知欄位若與 v0.2 schema 不符，以作者 schema 為準調整。",
+  "aurora": {
+    "enabled": false,
+    "note": "鋼鐵天幕內無極光；夜幕奇觀由真實星表、月相與流星雨承擔"
+  },
+  "clouds": {
+    "coverage": 0.18,
+    "note": "高空薄雲，不遮蔽日晷影線判讀；正午雲影不得與石陣影子混淆，覆蓋率刻意壓低"
+  },
+  "dome": {
+    "areas": [
+      {
+        "id": "upper-deck",
+        "note": "上層鋼鐵底盤環形遮擋：天頂外緣為鋼鐵盤面與桁架，星空僅在中央天穹開口可見，符合鋼鐵天幕與鋼鐵可見度約 20%",
+        "occlusion": "annulus"
+      },
+      {
+        "id": "central-steel-pillar",
+        "note": "石陣中央鉚接鋼柱貫穿天穹，柱身方向星空遮擋",
+        "occlusion": "pillar"
+      },
+      {
+        "id": "outer-rim",
+        "note": "樓層外緣鋼鐵護欄與外掛桁架，地平線低角度遮擋",
+        "occlusion": "horizon-band"
+      }
+    ]
+  },
+  "floor": 20,
+  "fog": {
+    "color_day": "#d6e6ee",
+    "color_night": "#16223e",
+    "density_day": 0.0028,
+    "density_night": 0.0048,
+    "note": "乾燥高空平原，霧薄；夜幕露水凝結略增"
+  },
+  "integration": {
+    "day_authority": "artificial-sundial",
+    "fade_seconds": 4,
+    "mode": "night-only",
+    "night_window_cycle_seconds": [
+      85,
+      120
+    ],
+    "note": "120 分鐘人工循環（晨影25/正午35/昏影25/夜幕35，Demo 壓縮 1 秒=1 分鐘）；夜幕人工星幕改接真實星表/月相/流星雨，鋼鐵天幕遮擋見 dome.areas"
+  },
+  "moon": {
+    "full_moon_boost": 1.0,
+    "note": "真實月相全塔同步；滿月夜石陣剪影與夜行生態（夜幕石梟）為本層夜間地標",
+    "real_phase": true
+  },
+  "name": "太陽平原與古石陣",
+  "name_en": "Sun Plain & the Ancient Stone Array",
+  "precipitation": {
+    "note": "乾燥平原無雨雪（environment.yaml 天氣機率以晴/熱浪為主）",
+    "rain": 0,
+    "snow": 0
+  },
+  "stars": {
+    "catalog": "Yale BSC5",
+    "count": 9096,
+    "meteor_showers": "IMO",
+    "seasons": true,
+    "sync": "JST"
+  },
+  "tone": {
+    "day": {
+      "horizon": "#ffe0b0",
+      "note": "高空奇觀強光，正午近白熱",
+      "sun": "#ffe2b0",
+      "top": "#6fa8dc"
+    },
+    "dusk": {
+      "horizon": "#f0a56a",
+      "sun": "#ff9a4d",
+      "top": "#7a6a9a"
+    },
+    "night": {
+      "horizon": "#2c3a58",
+      "kelvin_range": [
+        3400,
+        3800
+      ],
+      "note": "人工星幕冷白微光，色溫與 environment.yaml 夜幕一致",
+      "top": "#101c3c"
+    }
+  }
+}
