@@ -187,7 +187,7 @@
   <script type="module">
     import * as THREE from 'three';
     import { AincradClock, resolvePreset, floorRadiusM, starStats, jstToMs, describeTime, resolveConstellation, getStarCatalog, SKY_TRANSFORM_SPEC, nextEclipse, eclipseCircumstances, setFloorStack, floorStack, domeHeightM, sunState, moonState, fogDensityForVisibility, validatePreset } from '../../shared/sky/sky-core.js';
-    import { AincradSky, loadPreset, loadSkyData, detectQuality, createBlockedProxy, SKY_QUALITY, SKY_QUALITY_ORDER } from '../../shared/sky/sky-render.js';
+    import { AincradSky, loadPreset, loadStarData, loadEclipseData, loadFloorHeightData, detectQuality, createBlockedProxy, SKY_QUALITY, SKY_QUALITY_ORDER } from '../../shared/sky/sky-render.js';
     import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 
     const $ = (id) => document.getElementById(id);
@@ -487,7 +487,7 @@
     // every download at once, first thing: the shared data (star catalogue, NASA eclipse table, every
     // floor's dome height) and the constellation files. Nothing below waits for the shared data before
     // the first frame: the sky picks it up as it arrives (progressive loading, v0.3).
-    const skyData = loadSkyData();
+    const skyParts = [loadStarData(), loadEclipseData(), loadFloorHeightData()];   // = loadSkyData(), file by file
     const conBase = '../../shared/sky/constellations/';
     const conFiles = Promise.all(['floor-080.sample.json', 'earth-reference.json'].map(async (f) => (await fetch(conBase + f)).json()));
     const presetBase = '../../shared/sky/presets/';
@@ -977,7 +977,7 @@
     $('benchBtn').addEventListener('click', () => showBench());
 
     // the shared data: the constellations need the real catalogue, the next eclipse the NASA table
-    await skyData.catch(() => {});
+    await Promise.allSettled(skyParts);   // every file, even if one fails (the stars may still arrive)
     applyConstellations();
     nextEclCache.key = -1;
 

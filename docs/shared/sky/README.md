@@ -23,11 +23,11 @@
 | `sky-core.js` | 純邏輯（不依賴 three.js）：塔鐘（現實時間、JST）、真實太陽和月亮（真實月相、月球視差）、日月蝕（NASA 表）、真實星表載入與「旋轉＋鏡像」、用 HR 編號定義星座、流星雨、層高與外緣模型、預設合併與驗證、大氣散射的 CPU 版 |
 | `sky-render.js` | three.js（WebGLRenderer、WebGL2 GLSL）：天空 shader、sky-view LUT、星點、月亮、太陽、日月蝕、雲、極光、流星、雨雪、星座線、畫質分級、給樓層的燈光與霧、天空的環境光照（PMREM）、遮擋區的占位網格 |
 | `sky-preset.schema.json` | 樓層預設的 JSON Schema（draft 2020-12） |
-| `presets/*.json` | 範例：F22 晴空、F55 飄雪、F80 雲海之上、F68 永夜血月（範例）、F88 極光（範例）、F100 真正的天空（本提案的建議，範例） |
+| `presets/*.json` | 範例：F22 晴空、F55 飄雪、F80 雲海之上、F68 永夜血月（範例；第 68 層草案沿用中，最後由層主決定）、F88 極光（範例）、F100 真正的天空（本提案的建議，範例） |
 | `data/bsc5.bin` | Yale Bright Star Catalogue 5（9,096 顆，91 KB，真實、未旋轉的 J2000 資料），見 `CREDITS.md` |
 | `data/eclipses.json` | NASA 2001～2100 年日蝕 224 次、月蝕 228 次（33 KB），見 `CREDITS.md` |
 | `data/dome-heights.json` | 各層 `environment.yaml` 的天幕高度，由 `scripts/build_sky_dome_heights.py` 產生（樓層改了天幕高度後要重跑） |
-| `regress/` | 回歸截圖：`scenes.json`（15 個場景）、`baseline/`（基準圖，320×180 PNG）、`index.html`（比對頁）。用 `scripts/sky_regress.py` 執行，見下方「回歸截圖」 |
+| `regress/` | 回歸截圖：`scenes.json`（19 個場景）、`baseline/`（基準圖，320×180 PNG）、`index.html`（比對頁）。用 `scripts/sky_regress.py` 執行，見下方「回歸截圖」 |
 | `scripts/test_sky_core.mjs`（repo 根目錄） | 數值回歸測試，不需要瀏覽器：`node scripts/test_sky_core.mjs`（Node 20.19 以上）。比對 Meeus 的日月位置範例、NASA 日月蝕表每一筆的食分與時長、NASA JSEX 在塔上（35°N 135°E）的 35 次當地日蝕、層高、風、紅玉星的位置、預設不被改動。CI 的 `shared-sky` 工作會跑它和 `build_sky_dome_heights.py --check` |
 | `constellations/` | `floor-080.sample.json`（第 80 層用 HR 編號綁定紅玉星和空白名板的範例）、`earth-reference.json`（地球星座，只用來比對「認不出來」） |
 
@@ -64,6 +64,7 @@ const skyData = loadSkyData();                          // 開始下載，不用
 const sky = new AincradSky({ renderer, scene, camera, preset });
 // …樓層自己的載入（模型、貼圖）…
 const t = await sky.precompile();                       // 等全部 shader 編好、星表等資料到齊
+// （場景畫進自己的 render target 做後處理的樓層：sky.precompile({ renderTarget: 那個 target })）
 console.log(t);                                         // 每個階段花了多久（sky.loadTimings）
 // 收掉載入畫面，開始每幀 update / render
 ```
@@ -78,6 +79,7 @@ console.log(t);                                         // 每個階段花了多
 - `sky.ready`：完整的天空編好、開始顯示了沒有。
 - `sky.loadTimings`：下載（`data.stars`、`data.eclipses`、`data.heights`）、編譯（`compileMs`）、第一幀（`firstFrameMs`）、完整天空就緒（`readyMs`）、星星開始淡入（`starsMs`），單位都是 ms；`createdAt` 是頁面開始後多久建立天空（包含下載 three.js）。
 - 要跟 v0.2 一樣「第一幀同步編譯全部」：建構參數 `progressive: false`。
+- **場景畫進自己的 render target 的樓層**（後處理）：three.js 在 render target 裡用的是另一組 shader（不做色調映射）。漸進載入會照簡化版天空第一次畫到的地方去編；`precompile()` 在還沒畫過時預設編螢幕用的，所以要傳 `{ renderTarget }`。
 - 換畫質等級（`setQuality`、自動降級）還是同步編譯，切換那一下會頓一下。
 - **沒有平行編譯的裝置**（`loadTimings.parallelCompile` 是 false，量過的兩支 Android 手機都是）：瀏覽器沒辦法在背景編譯，每個 shader 編譯時畫面都會停住。天空會在簡化版出現之後**一次編一個**，中間讓畫面動一下，把一次長停頓拆成幾次短的（真實天空、投影各一次最久）。這類裝置建議放在載入畫面後面 `await sky.precompile()`。
 
@@ -157,7 +159,7 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
 ## 全塔共用（樓層不能改）
 
 - **座標**：map +y＝北，方位角從北順時針。three.js：+X 東、+Y 上、−Z 北。
-- **時鐘**：現實時間，以 JST 為準；觀測點在北緯 35°、東經 135°（日本標準時子午線，平均正午＝12:00）。艾恩葛朗特曆從 2022-11-06 算第 1 天。展示和開發可以預覽任意時刻與倍速（`AincradClock.setMs / setHours / setDate / setSpeed`）。
+- **時鐘**：現實時間，以 JST 為準；觀測點在北緯 35°、東經 135°（日本標準時子午線，平均正午＝12:00；這是本專案的設定，原作沒有寫艾恩葛朗特在地球上的位置）。艾恩葛朗特曆從 2022-11-06 算第 1 天（SAO 正式開服日；fandom〈Sword Art Online〉，二手資料）。展示和開發可以預覽任意時刻與倍速（`AincradClock.setMs / setHours / setDate / setSpeed`）。
 - **太陽、月亮**：Meeus 低精度公式，太陽約 0.01°、月亮約 0.3°，**月相就是今天真實的月相**。
 - **行星（v0.3）**：水星到海王星，**位置和亮度都是真實的**，跟太陽、月亮一樣用真正的天空（不套用星空的旋轉＋鏡像），所以金星永遠在太陽 47° 以內，晨星、昏星的時刻也和現實一致。
   - 位置：JPL〈Approximate Positions of the Planets〉（Standish）的軌道根數表，從地球看並算入光行時，再轉成當天的春分點（和太陽、月亮相同），最後跟日、月、星走**同一個**塔上座標矩陣，所以北方、`setNorth`、各層的旋轉都一樣成立。
@@ -186,7 +188,7 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
   - **統計和波形**：亮度是對數常態分布（Dravins, Lindegren, Mezey & Young 1997, PASP 109, 173）。起伏用四個頻段的雜訊（約 4、8、15、27 Hz），每顆星的相位都不同，不是正弦波。
   - **所有看得到的星都會閃**，接近肉眼極限的暗星會時隱時現。
   - **色彩閃爍**：接近地平線時，大氣色散讓紅光和藍光走不同路徑，三個色頻的起伏漸漸不同步（Dravins et al. 1997, PASP 109, 725），低空亮星會閃出不同顏色。
-  - 月亮不閃。目前沒有畫行星。
+  - 月亮不閃。行星有圓面，幾乎不閃（見上面「行星」）。
   - 閃爍強度是**玩家設定**（`setTwinkle`、`setReduceFlicker`），不是 preset 的欄位，預設開；見上方健康提醒。
   - 截圖：`screenshots/twinkle-horizon-vs-zenith.webp`，第 100 層，仰角 6.4° 和 73° 的星，每格間隔 1/15 秒。
 - **薄雲與光學現象（v0.3）**：
@@ -261,7 +263,7 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
 
 ### 1. 天極在哪裡（最重要）
 
-- **北天極就是 `POLE_STAR`（紅玉星，HR 6134）**。不管在哪一層、什麼時刻，它都在**正北方、仰角 35°**（＝塔的緯度）。名稱為本專案原創，呼應原作第 100 層「紅玉宮（Ruby Palace）」；待 #305 討論期（12/19 12:00）確認。
+- **北天極就是 `POLE_STAR`（紅玉星，HR 6134）**。不管在哪一層、什麼時刻，它都在**正北方、仰角 35°**（＝塔的緯度）。名稱為本專案原創，呼應原作第 100 層「紅玉宮（Ruby Palace）」（原作第 1 集；fandom〈Ruby Palace〉，二手資料）；待 #305 討論期（12/19 12:00）確認。
 - 整片星空以它為中心，每一個恆星日（23 時 56 分 4 秒）轉一圈。面向北方看是**逆時針**：星星從東邊升起，往南邊爬到最高（中天），再從西邊落下。離天極 35° 以內的星（赤緯 +55° 以上）永遠不會落下。
 - **「北」在座標裡是哪個方向**：
   - 地圖：map +y＝北。

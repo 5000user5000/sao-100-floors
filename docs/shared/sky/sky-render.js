@@ -1298,6 +1298,7 @@ export class AincradSky {
     this._intro = 0;
     this._starIntro = 0;
     this._quickDrawn = false;
+    this._drawSeen = { screen: false, target: null };
     this._envReady = true;                     // without progressive loading: compiled on first use (v0.2)
     if (!this._progressive || !this.renderer.compileAsync) { this._markReady(true); return; }
     this.lateGroup.visible = false;
@@ -1336,23 +1337,45 @@ export class AincradSky {
     for (const m of mats) for (const prog of this.renderer.properties?.get(m).programs?.values() ?? []) prog.getUniforms?.();
   }
 
-  _startCompile() {
+  // where the quick sky has been drawn: the screen and/or a render target of the floor's own (its
+  // post-processing; any one stands for all, three.js builds the same shaders for them). Nothing
+  // drawn yet: the screen.
+  _drawTargets() {
+    const t = [];
+    if (this._drawSeen.screen) t.push(null);
+    if (this._drawSeen.target) t.push(this._drawSeen.target);
+    return t.length ? t : [null];
+  }
+
+  // targets: where the floor draws its scene (null = the screen). three.js builds other shaders for
+  // a render target (no tone mapping, linear output), so the ones compiled must be those.
+  _startCompile(targets = this._drawTargets()) {
     if (this._compiling) return this._compiling;
     const r = this.renderer, t0 = now();
+    const under = (target, fn) => () => {
+      if (this._disposed) return [];
+      const prev = r.getRenderTarget();
+      r.setRenderTarget(target);
+      try { return fn(); } finally { r.setRenderTarget(prev); }
+    };
     this._compiling = (async () => {
       if (r.compile) {
-        // one step per object drawn to the screen (hidden ones included), then the small image of
-        // the sky (skyScale), drawn into a render target. Never on screen: the light's sky, and the
-        // projection while the low-resolution image stands in for it.
+        // one step per object the floor draws (hidden ones included) and place, then the small image
+        // of the sky (skyScale), drawn into a render target. Never drawn there: the light's sky, the
+        // quick sky (drawn already, or not needed once precompile has the full sky ready), and the
+        // projection while the low-resolution image stands in for it. What is skipped is decided
+        // when the step runs: the quality may change meanwhile.
         const steps = [];
         this.group.traverse((o) => {
-          if (!o.material || o === this.skyEnvMesh || (o === this.skyProjMesh && this.skyScale < 1)) return;
-          steps.push(() => {
+          if (!o.material || o === this.skyEnvMesh || o === this.skyQuickMesh) return;
+          for (const target of targets) steps.push(under(target, () => {
             for (let p = o; p !== this.group; p = p.parent) if (!p) return [];   // rebuilt meanwhile (the stars)
+            if (o === this.skyProjMesh && this.skyScale < 1) return [];
             return r.compile(o, this.camera, this.scene);
-          });
+          }));
         });
-        if (this.skyScale < 1) steps.push(() => {
+        steps.push(() => {
+          if (this._disposed || this.skyScale >= 1) return [];
           const prev = r.getRenderTarget(), size = r.getDrawingBufferSize(_lowSize);
           r.setRenderTarget(this._lowTarget(Math.max(1, Math.round(size.x * this.skyScale)), Math.max(1, Math.round(size.y * this.skyScale))));
           const mats = r.compile(this._lowScene, this.camera);
@@ -1369,6 +1392,7 @@ export class AincradSky {
           // compiles, whenever that happens. One at a time, a frame between the slow ones, so the
           // quick sky keeps moving instead of one long freeze.
           for (const step of steps) {
+            if (this._disposed) break;
             const t = now();
             this._linkNow(step());
             if (now() - t > 30) await nextFrame();
@@ -1379,13 +1403,17 @@ export class AincradSky {
       // then the image-based light's sky (into a render target: its own variant). Until it is built
       // the floor keeps the light it had; the full sky does not wait for it.
       this._envCompiling = (async () => {
-        if (r.compile && this.quality.envSize) {
+        if (r.compile && this.quality.envSize && !this._disposed) {
+          // seen as the capture sees it: ENV_LAYER only, so none of the floor's lights (they are part
+          // of a shader's identity: compiled with them it would be a shader the capture never uses)
+          const envCam = new THREE.PerspectiveCamera();
+          envCam.layers.set(ENV_LAYER);
           const prev = r.getRenderTarget();
           r.setRenderTarget(this.lutReal);
-          const envMats = r.compile(this.skyEnvMesh, this.camera, this.scene);
+          const envMats = r.compile(this.skyEnvMesh, envCam, this.scene);
           r.setRenderTarget(prev);
           if (this._parallelCompile()) await this._whenCompiled(envMats);
-          else { await nextFrame(); this._linkNow(envMats); }
+          else { await nextFrame(); if (!this._disposed) this._linkNow(envMats); }
         }
         this._envReady = true;
       })();
@@ -1394,6 +1422,7 @@ export class AincradSky {
   }
 
   _markReady(instant) {
+    if (this._disposed) return;
     if (!this._ready) this._timing.readyMs = now() - this._t0;
     this._ready = true;
     this.lateGroup.visible = true;
@@ -1433,11 +1462,13 @@ export class AincradSky {
    * KHR_parallel_shader_compile), and wait for the shared data already on its way (loadSkyData).
    * Await it behind the floor's loading screen: the first frame then has the full sky, with no
    * fade. Without it the sky still works: the quick sky first, the rest fades in when ready.
-   * Resolves with loadTimings.
+   * A floor that draws its scene into a render target of its own (post-processing) passes it as
+   * `renderTarget`: three.js builds other shaders there (no tone mapping). Without it: where the
+   * sky was first drawn, else the screen. Resolves with loadTimings.
    */
-  async precompile() {
+  async precompile({ renderTarget } = {}) {
     this._compileKick = null;
-    await this._startCompile();
+    await this._startCompile(renderTarget !== undefined ? [renderTarget] : this._drawTargets());
     await this._envCompiling;
     await Promise.all(Object.values(DATA_LOAD).filter(Boolean).map((d) => d.promise.catch(() => {})));
     if (this._starsStale()) this._buildStars();
@@ -1567,11 +1598,15 @@ export class AincradSky {
     this.skyMesh.frustumCulled = false;
     this.skyMesh.renderOrder = -100;
     this.group.add(this.skyMesh);
-    // blended (alpha w), so after the floor's opaque objects: where they cover it, it is not drawn
-    this.skyProjMaterial = mat('AincradSkyProjection', { transparent: true });
+    // blended over it (alpha w) but drawn with the opaque objects, right after the real sky and before
+    // the floor's own: three.js's transmission pass (glass, water) sees only opaque objects
+    this.skyProjMaterial = mat('AincradSkyProjection', {
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor
+    });
     this.skyProjMesh = new THREE.Mesh(this.skyMesh.geometry, this.skyProjMaterial);
     this.skyProjMesh.frustumCulled = false;
-    this.skyProjMesh.renderOrder = -102;        // under the quick sky while that fades out (-101), stars on top
+    this.skyProjMesh.renderOrder = -99;         // the quick sky (-101, transparent) fades out over both
     this.group.add(this.skyProjMesh);
     // what the image-based light captures (ENV_LAYER only): the quick sky's shader (SKY_QUICK 2,
     // opaque). Blurred into a small cube it is the same light, and the full shader, the costly one to
@@ -1588,9 +1623,11 @@ export class AincradSky {
     this.skyQuickMesh.renderOrder = -101;
     this.skyQuickMesh.visible = false;
     this.group.add(this.skyQuickMesh);
-    const screen = (r) => r.getRenderTarget() === null;
+    // drawn where the floor draws its scene: the screen, or a render target of its own (its
+    // post-processing). The sky's own targets (light, low-resolution image) use other meshes.
     this.skyQuickMesh.onAfterRender = (r) => {
-      if (!screen(r)) return;
+      const t = r.getRenderTarget();                    // the shaders to compile are for there
+      if (t) this._drawSeen.target ??= t; else this._drawSeen.screen = true;
       // the compiling starts two frames later: the quick sky's frame is on the screen by then (a
       // compile in the browser's GPU process can hold up the frame before it)
       if (this._compileKick && !this._kickQueued) {
@@ -1600,8 +1637,7 @@ export class AincradSky {
       this._quickDrawn = true;
       this._timing.firstFrameMs ??= now() - this._t0;
     };
-    this.skyMesh.onAfterRender = (r) => {
-      if (!screen(r)) return;
+    this.skyMesh.onAfterRender = () => {
       this._timing.firstFrameMs ??= now() - this._t0;
       this._timing.fullFrameMs ??= now() - this._t0;
     };
@@ -2575,6 +2611,8 @@ export class AincradSky {
   }
 
   dispose() {
+    this._disposed = true;                     // loading stops: nothing compiles or allocates any more
+    this._compileKick = null;
     this.lutDome.dispose(); this.lutReal.dispose(); this.lutMaterial.dispose();
     this.envCube?.dispose(); this.envRT?.dispose(); this.pmrem?.dispose();
     this._lowRT?.dispose();

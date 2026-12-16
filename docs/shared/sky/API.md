@@ -86,7 +86,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setEnvironment(on)` | 開關天空的環境光照。 |
 | `setRefraction(on)` | 開關大氣折射，預設開。地平線附近的日、月、星星和星座線抬高（第 1 層約 0.5°，第 100 層約 0.17°），太陽早幾分鐘升起、晚幾分鐘落下，貼著地平線的圓盤會變扁。樓層的光照也跟著改。 |
 | `refraction` | 目前是否開著大氣折射（唯讀）。 |
-| `precompile()` | 編譯天空的全部 shader（能平行就平行），並等 `loadSkyData()` 還在下載的資料。放在樓層的載入畫面後面 `await`：第一幀就是完整的天空、沒有淡入。回傳 `loadTimings`。見 README「放進樓層的載入流程」。 |
+| `precompile({ renderTarget })` | 編譯天空的全部 shader（能平行就平行），並等 `loadSkyData()` 還在下載的資料。放在樓層的載入畫面後面 `await`：第一幀就是完整的天空、沒有淡入。樓層把場景畫進自己的 render target（後處理）的話，把它傳進 `renderTarget`：three.js 在 render target 裡用的是另一組 shader（不做色調映射）。沒傳就用天空第一次畫到的地方，還沒畫過就是螢幕。回傳 `loadTimings`。見 README「放進樓層的載入流程」。 |
 | `ready` | 完整的天空編好、開始顯示了沒有（`progressive: false` 一建立就是 true）。 |
 | `loadTimings` | 載入各階段的時間（ms）：`data`（`stars`、`eclipses`、`heights` 的下載）、`createdAt`（頁面開始後多久建立天空）、`buildMs`、`compileMs`、`firstFrameMs`、`readyMs`、`fullFrameMs`、`starsMs`、`parallelCompile`、`progressive`。 |
 | `setPlanets(on)`、`planetsOn` | 畫不畫行星（預設畫）。`planetState` 是最近一次算的 `planetsState()`（每過塔鐘 1 分鐘更新一次）；`describe().planets` 列出地平線上的行星（折射後的方位角、仰角和星等）。 |
