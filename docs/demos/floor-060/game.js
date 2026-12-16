@@ -7,6 +7,7 @@ try{
 }catch{}
 let key=prefix+mode;
 const demoPlazaSource="plaza.webp";
+const paperSkin=createStoryPaper060(demoPlazaSource);
 document.documentElement.style.setProperty("--demo-plaza",'url("'+demoPlazaSource+'")');
 const sample=()=>decode({"id": "a", "schema": 3, "world": {"history": {"shop": "fixed", "keeper": "guild", "by": "a"}, "retreats": 1, "gates": 1, "rewards": 1}, "players": {"a": {"name": "禾青", "wood": 8, "coin": 13, "guild": false, "s": {"at": "end", "marks": 7, "light": 2, "ledger": true, "route": true, "shop": "fixed", "keeper": "guild", "bridge": 3, "shadow": 1, "cargo": 1, "relay": false, "fast": false, "boss": false, "cut": false, "delivery": "next", "beat": 2, "installed": true}, "slot": null, "mode": "now", "privateNote": null, "claimed": true, "helped": true, "friend": false}, "b": {"name": "北辰", "wood": 8, "coin": 10, "guild": false, "s": {"at": "plaza", "marks": 0, "light": 0}, "slot": null, "mode": "now", "privateNote": null, "claimed": false, "helped": false, "friend": false}, "c": {"name": "雨杉", "wood": 8, "coin": 10, "guild": false, "s": {"at": "plaza", "marks": 0, "light": 0}, "slot": null, "mode": "now", "privateNote": null, "claimed": false, "helped": false, "friend": false}}});
 const initial=()=>mode==="town"?sample():fresh();
@@ -87,7 +88,7 @@ function draw(message="",focus=false){
     return `<button class="choice${path}" data-act="${i}"><small>${i+1}</small>${name}</button>`;
   }).join("");
   $("book").innerHTML=(now?hub():"")+`<article class="spread${panel?" tower":v.scene==="plaza"?" meeting":""}"><figure>
-    <div class="art" role="${panel?'group':'img'}" aria-label="${panel?.alt||v.place}">${v.scene==="plaza"?'<img src="'+demoPlazaSource+'" width="1536" height="1024" alt="銀白短髮的小琉璃雙手捧著薄荷，車伕載著藍色圓窗走過鋼拱下的街道。">':paintScene(v.scene,now?{...state.world.history,installed:true,light:2}:s)}${panel?.lanes||""}</div>${panel?.strip||""}
+    <div class="art" role="${panel?'group':'img'}" aria-label="${panel?.alt||v.place}">${v.scene==="plaza"?'<img src="'+demoPlazaSource+'" width="1536" height="1024" alt="銀白短髮的小琉璃雙手捧著薄荷，車伕載著藍色圓窗走過鋼拱下的街道。">':paperSkin.paint(v.scene,now?{...state.world.history,installed:true,light:2}:s)}${panel?.lanes||""}</div>${panel?.strip||""}
     <figcaption class="sceneBar"><span class="place">${route&&past?"過往篇章 · ":"◇　"}${v.place}</span>${route?'<button class="trail-enter" data-journey type="button">走進主線　3D ›</button>':now?'<button class="trail-enter" data-street-enter type="button">街坊手帳　3D ›</button>':"<small>"+stamp+"</small>"}</figcaption>
     </figure><section class="copy"><div class="kicker">${past?"過往篇章":now?"舊街的新日子":"拆城那天"}　／　${["壹　找地","貳　蓋家","參　交鑰匙","肆　上塔","伍　回鎮"][v.step-1]}</div>
     <h1>${v.title}</h1><p tabindex="-1">${v.text}</p><blockquote>${v.quote}</blockquote>
@@ -177,6 +178,7 @@ document.addEventListener("keydown",e=>{
 
 function render(message="",focus=false){
   draw(message,focus);
+  paperSkin.decorate(currentView(state),me().s);
   const town=mode==="town";
   $("storyMode").setAttribute("aria-pressed",String(!town));
   $("townMode").setAttribute("aria-pressed",String(town));

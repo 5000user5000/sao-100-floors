@@ -2,7 +2,7 @@
 # 專為未來的物理環境模擬與全感官潛行引擎設計
 floor: 77
 zone_id: "floor-077-main-town"
-zone_name: "交通驛站（名稱待定）"
+zone_name: "泥坊驛 (Mirehaven Station)"
 human_curator: "@jeffrey14023"
 ai_assisted: true
 ai_role: "AI helped with workflow and formatting; concept selected by contributor"
@@ -18,26 +18,36 @@ climate:
     night: 20.0
   humidity_percent: 78
   wind:
-    dominant_direction: "冬季偏东北风，夏季偏西南风"
-    speed_m_s_range: []
-    gust_character: ""
-  weather_cycle: []
+    dominant_direction: "冬季偏東北風，夏季偏西南風"
+    speed_m_s_range: [1.0, 4.0]
+    gust_character: "微風沿水道吹動蘆葦；陣風掠過木棧道時帶來短暫的濕冷氣息。"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.45
+    - state: "light_rain"
+      probability: 0.55
 
 lighting:
-  sky_dome_ceiling_height_m: null
-  sunlight_kelvin_noon: null
-  sunset_kelvin: null
-  night_ambient_source: ""
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2900
+  night_ambient_source: "泥坊驛的暖色路燈沿架高木棧道排列，光線映在濕潤木板與淺水上。"
 
 sensory_details:
-  olfactory_scents: []
+  olfactory_scents:
+    - source: "泥坊驛周邊的濕地泥岸"
+      intensity: 0.6
+      note: "潮濕泥土與蘆葦的氣味"
 
   tactile_surfaces:
     - material: "木棧道"
-      friction: null
-      temperature_feel: ""
+      friction: 0.48
+      temperature_feel: "木板表面濕涼，空氣帶著潮氣"
       footstep_feedback: "濕地環境下容易打滑"
   soundscape_layers:
-    ambient_bed: "雨天可听见雨落在木棧道上的聲音；雷雨天偶發雷聲；無雨時不播放雨聲。"
-    midground_events: []
-    spatial_acoustics: ""
+    ambient_bed: "雨天可聽見雨落在木棧道上的聲音；雷雨天偶發雷聲；無雨時不播放雨聲。"
+    midground_events:
+      - "旅人沿木棧道往返的腳步聲與交談聲"
+      - "水鳥掠過水道時的鳴叫"
+      - "蘆葦間偶爾傳來的蟲鳴"
+    spatial_acoustics: "架高木棧道傳來空洞的腳步聲，水道與閘室的水聲在木構間迴響。"
