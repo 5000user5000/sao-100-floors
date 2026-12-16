@@ -7,6 +7,7 @@
 // Materials here have fog: false on purpose: the valley's night fog (8 m visibility) is a valley-floor effect and would hide the whole
 // 52 x 34 m cliff-top arena, its telegraphs and the 480 m drop.
 
+import {lockedOn, tintOpacity, vignetteOpacity} from './lockcue.js';
 // the lock-on tint covers the whole screen: it pulses at 1 Hz at most (flash-safe) and holds still under prefers-reduced-motion
 const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
 const RIG_H = 9;               // tower shaft height (m); the rig stands on top of it
@@ -164,6 +165,8 @@ export function makeBossScene3D(K){
     S.veil = quad(0xfffcf0); S.washQ = quad(0xffffff); S.shadeQ = quad(0x2a6aa8);   // shadeQ: cold tint while standing in a mast shadow
      S.night = quad(0x00000a); S.vig = quad(0xffffff, new T.CanvasTexture(vig));
     S.vig.renderOrder = 999;
+    // lock-on edge darkening above the glare veil: a hue tint vanishes into a white-out, a luminance edge only gets clearer; static (no animation) so reduced motion needs nothing
+    S.lockVig = quad(0x200000, new T.CanvasTexture(vig)); S.lockVig.renderOrder = 1001;
   }
 
   function buildRig(){
@@ -289,10 +292,11 @@ export function makeBossScene3D(K){
     if (rimCol) g.children[1].material.color.setHex(rimCol);
   }
 
+  const inZone = m => { const cp = S.ctx.camera.position; return m.r > 0 && Math.hypot(cp.x - (S.dim.w - m.x), cp.z - (m.y - S.dim.d / 2)) < m.r; };
   function showZone(z, m, op, gray, k){
     // standing inside a column the eye sees its far wall everywhere: keep it a tint, not a white-out (the outside view is the full strength one)
-    const cp = S.ctx.camera.position, inside = m.r > 0 && Math.hypot(cp.x - (S.dim.w - m.x), cp.z - (m.y - S.dim.d / 2)) < m.r, shy = inside ? 0.3 : 1;
-    if (inside && m.locked && !m.fired && m.id !== 'wash') S.lockedIn = true;   // the zone froze on you: the screen flashes (a ring underfoot is out of a first person view)
+    const inside = inZone(m), shy = inside ? 0.3 : 1;
+    if (lockedOn(m, inside)) S.lockedIn = true;   // the zone froze on you: the screen flashes (a ring underfoot is out of a first person view)
     const col = gray ? 0xebebeb : rgb(ZCOL[m.id]), isRect = m.id === 'sweep' || m.id === 'dust';
     z.root.visible = true; z.root.position.set(0, 0, 0);
     z.circ.visible = !isRect && m.r > 0; z.rect.visible = isRect; z.inner.visible = false; z.col.visible = false;
@@ -371,6 +375,8 @@ export function makeBossScene3D(K){
     S.lockedIn = false;
     let zi = 0; const zs = S.zones; zs.forEach(z => { z.root.visible = false; });
     if (f){
+      // the lock-on tint is the accessibility cue for "you stand in the strike": glare hides the marker, never the tint
+      if (lockedOn(m, m && inZone(m))) S.lockedIn = true;
       if (m && vis > 0.01){
         const k = clamp(m.t / m.tele, 0, 1);
         if (m.id !== 'wash') showZone(zs[zi++], m, TELE_FLASH(c) * vis, gray, k);
@@ -453,7 +459,7 @@ export function makeBossScene3D(K){
       q.position.copy(ctx.camera.position).add(S.v3.set(0, 0, -d).applyQuaternion(ctx.camera.quaternion)); q.quaternion.copy(ctx.camera.quaternion);
       q.scale.set(h * ctx.camera.aspect, h, 1); q.material.opacity = a;
     };
-    place(S.veil, 0.6, veil); S.washQ.material.color.setHex(S.lockedIn ? 0xff3a1a : 0xffffff); place(S.washQ, 0.55, S.lockedIn ? 0.2 + (REDUCED_MOTION.matches ? 0 : 0.06 * Math.sin(performance.now() / 1000 * 2 * Math.PI)) : wash); place(S.shadeQ, 0.57, shade); place(S.night, 0.5, dark4 ? 0.6 : 0); place(S.vig, 0.52, lamp === 'dark' ? 0.93 : 0);
+    place(S.veil, 0.6, veil); S.washQ.material.color.setHex(S.lockedIn ? 0xff3a1a : 0xffffff); place(S.washQ, 0.55, S.lockedIn ? tintOpacity(performance.now(), REDUCED_MOTION.matches) : wash); place(S.shadeQ, 0.57, shade); place(S.night, 0.5, dark4 ? 0.6 : 0); place(S.vig, 0.52, lamp === 'dark' ? 0.93 : 0); place(S.lockVig, 0.53, vignetteOpacity(S.lockedIn, veil, GLARE_VEIL[4]));
   }
 
   function animateRig(f, towerTop, p, dt, c, wide, mode){

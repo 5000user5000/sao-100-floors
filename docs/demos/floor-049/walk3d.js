@@ -19,13 +19,20 @@ export function moveBy(T, spec, p, dx, dz, xMax){
 }
 
 // Both axes are blocked (a wall running diagonally to x and z): try the step turned 15, 30 ... 90 degrees either way and
-// take the first free direction, so the player runs along the wall instead of freezing.
+// take the first free direction, so the player runs along the wall instead of freezing. A turned step is shortened by cos(angle):
+// a shallow graze barely slows, and pushing straight into a wall (only 90 degrees is free) stops instead of running sideways.
 const TURNS = [15, 30, 45, 60, 75, 90].flatMap(d => [d, -d]).map(d => d * Math.PI / 180);
 function slide(T, spec, p, vx, vz, xMax){
   for (const a of TURNS){
-    const c = Math.cos(a), s = Math.sin(a), tx = p.x + vx * c - vz * s, tz = p.z + vx * s + vz * c;
+    const c = Math.cos(a), s = Math.sin(a), tx = p.x + (vx * c - vz * s) * c, tz = p.z + (vx * s + vz * c) * c;
     if (tx >= 0 && tx <= xMax && !T.blocked(tx, tz, spec)){ p.x = tx; p.z = tz; return; }
   }
+}
+
+/** Pure. The nearest unblocked z at this x (a save from before a collision box grew, a wall nudged): stay in the same place, not on the valley road. */
+export function freeNear(T, spec, x, z){
+  for (let d = 0.25; d <= 8; d += 0.25) for (const q of [z + d, z - d]) if (!T.blocked(x, q, spec)) return q;
+  return T.roadZ(x);   // shortcut: only looks 8 m either side; a bigger blocker falls back to the valley road
 }
 
 const KEYS = {KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r'};
@@ -54,7 +61,10 @@ export function createWalker(G, cam, T){
     const spec = G.spec, pl = G.state.player, total = totalMetres(spec);
     // z is unset (new game, old save) or the logic moved us (truss spider, restart): stand on the road at x
     const onPurpose = placed && placed.x === pl.metres && placed.z === pl.z;
-    if (!onPurpose && (pl.z == null || (lastX !== null && pl.metres !== lastX) || T.blocked(pl.metres, pl.z, spec))) pl.z = T.roadZ(pl.metres);
+    if (!onPurpose){
+      if (pl.z == null || (lastX !== null && pl.metres !== lastX)) pl.z = T.roadZ(pl.metres);
+      else if (T.blocked(pl.metres, pl.z, spec)) pl.z = freeNear(T, spec, pl.metres, pl.z);
+    }
     const kf = (held.has('f') ? 1 : 0) - (held.has('b') ? 1 : 0), ks = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0);
     const f = kf + pad.f, s = ks + pad.s, len = Math.hypot(f, s), mag = Math.min(1, len);   // keys are full strength, the stick is analog
     const keys = mag > 0.05, auto = !keys && pl.moving;   // the Go/Stop toggle still walks straight ahead

@@ -127,7 +127,7 @@ export function makeHollowScene3D(){
       // the inn (and porters' dorm) and Oren's depot
       for (const [b, hh] of [[HL.inn, 3.8], [HL.depot, 3.2]]){
         const bb = {...b, h: hh, slope: 'x', flip: false}, y0 = groundY((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) - 0.05;
-        if (b === HL.inn){ wall(bb, y0); patched(bb, y0 + hh, 0.7, 1.3); s.box('#17181c', (b.x0 + b.x1) / 2, y0 + 1.1, b.z0 - 0.05, 1.4, 2.2, 0.1); block(b.x0, b.x1, b.z0, b.z1); }
+        if (b === HL.inn){ wall(bb, y0); patched(bb, y0 + hh, 0.7, 1.3); s.box('#17181c', (b.x0 + b.x1) / 2, y0 + 1.1, b.z0 - 0.05, 1.4, 2.2, 0.1); block(b.x0 - 0.3, b.x1 + 0.3, b.z0 - 0.3, b.z1 + 0.3); }
         else {   // open on the gate side: posts, a patched roof, scales, crates, poles
           for (const x of [b.x0, (b.x0 + b.x1) / 2, b.x1]) s.cyl(x, y0 + hh / 2, b.z0, 0.12, hh, '#5a4a38');
           s.box(pick(r, WOOD), (b.x0 + b.x1) / 2, y0 + hh / 2, b.z1, b.x1 - b.x0, hh, 0.2);
@@ -135,7 +135,7 @@ export function makeHollowScene3D(){
           for (let i = 0; i < 9; i++) s.box(pick(r, WOOD), b.x0 + 2 + (i % 4) * 2.2, y0 + 0.4 + Math.floor(i / 4) * 0.8, b.z1 - 1.4, 1.5, 0.8, 1.2);
           s.cyl(b.x1 - 3, y0 + 1.4, b.z0 + 4, 0.06, 2.8, STEEL); s.box(STEEL, b.x1 - 3, y0 + 2.7, b.z0 + 4, 2.2, 0.08, 0.08); s.box('#5a4a38', b.x1 - 4, y0 + 1.6, b.z0 + 4, 0.5, 0.05, 0.5);
           for (let i = 0; i < 5; i++) s.rod([b.x1 - 6 - i * 0.35, y0, b.z1 - 0.5], [b.x1 - 6 - i * 0.35 - 0.2, y0 + 2.3, b.z1 - 0.3], 0.05, '#6a5238');
-          block(b.x0, b.x1, b.z1 - 2.2, b.z1);
+          block(b.x0 - 0.3, b.x1 + 0.3, b.z1 - 2.2, b.z1 + 0.3);
         }
       }
       sign(HL.inn.x0 + 14, groundY(HL.inn.x0, HL.inn.z0) + 3.3, HL.inn.z0 - 0.12, 4.6, 0.9, 'hollow.sign.inn', Math.PI);
@@ -205,7 +205,7 @@ export function makeHollowScene3D(){
         s.box('#2a2018', cx, Y + 1.1, fz, 1.3, 2.2, 0.1);
         for (let k = 0; k < Math.floor(w / 3.5); k++) for (let fl = 0; fl < (b.h > 5.8 ? 2 : 1); fl++)
           if (!(fl === 0 && Math.abs(b.x0 + 1.8 + k * 3.5 - cx) < 1.4)) g.box(WARM, b.x0 + 1.8 + k * 3.5, Y + 1.7 + fl * 3, fz + sg * 0.03, 0.9, 1.1, 0.06);
-        block(b.x0, b.x1, b.z0, b.z1);
+        block(b.x0 - 0.3, b.x1 + 0.3, b.z0 - 0.3, b.z1 + 0.3);
       }
       // lamp posts down the street
       for (let x = X0 + 10; x < X1; x += 26) for (const z of [Z.street0 + 0.8, Z.street1 - 0.8]){ s.cyl(x, Y + 2, z, 0.08, 4, STEEL); g.box(WARM, x, Y + 4.1, z, 0.35, 0.45, 0.35); lampAt(x, Y + 4.1, z, 0xffcf7a, 1); }
@@ -214,6 +214,7 @@ export function makeHollowScene3D(){
       {
         const gz = (Z.street0 + Z.street1) / 2;
         for (const sz of [-1, 1]) s.box('#6a6256', X0 + 0.5, Y + 5, gz + sz * 6.4, 2.4, 10, 2.4);
+        for (const sz of [-1, 1]) block(X0 + 0.5 - 1.7, X0 + 0.5 + 1.7, gz + sz * 6.4 - 1.7, gz + sz * 6.4 + 1.7);   // the posts are solid; 0.5 m clear of the stone
         s.box('#6a6256', X0 + 0.5, Y + 10.3, gz, 2.8, 1.4, 15.6);
         S.portal = new T.Mesh(new T.PlaneGeometry(10.4, 9), new T.MeshBasicMaterial({color: 0x9ed4ff, transparent: true, opacity: 0.35, blending: T.AdditiveBlending, side: T.DoubleSide, depthWrite: false}));
         S.portal.position.set(X0 + 0.5, Y + 4.5, gz); S.portal.rotation.y = Math.PI / 2; group.add(S.portal); fogMats.push(S.portal.material);
@@ -228,7 +229,7 @@ export function makeHollowScene3D(){
         s.box('#2a2018', cx, Y + 1.2, b.z1 + 0.05, 1.8, 2.4, 0.1);
         for (const x of [cx - 6, cx + 6]) g.box(WARM, x, Y + 2.4, b.z1 + 0.03, 1.3, 1.4, 0.06);
         sign(cx, Y + 4.4, b.z1 + 0.1, 6, 1.1, 'hollow.sign.register', 0);
-        block(b.x0, b.x1, b.z0, b.z1);
+        block(b.x0 - 0.3, b.x1 + 0.3, b.z0 - 0.3, b.z1 + 0.3);
         const bx = b.x0 + 3.6, bz = Z.front + 1.3;   // the board
         s.box('#5b4a36', bx, Y + 1.0, bz, 2.4, 1.7, 0.12); s.cyl(bx - 1.0, Y + 0.45, bz, 0.06, 0.9, '#3a2c20'); s.cyl(bx + 1.0, Y + 0.45, bz, 0.06, 0.9, '#3a2c20');
         const tb = makeCanvasTex(T, 512, 360, (c, cw, ch) => {
@@ -246,11 +247,11 @@ export function makeHollowScene3D(){
         const b = RL.reserved.inn, cx = (b.x0 + b.x1) / 2, w = b.x1 - b.x0, d = b.z1 - b.z0;
         s.box('#8a7f6e', cx, Y + 4.5, (b.z0 + b.z1) / 2, w, 9, d); for (const sg of [-1, 1]) s.box('#46505a', cx, Y + 10, (b.z0 + b.z1) / 2 + sg * d * 0.25, w + 1, 0.25, d * 0.55, -sg * 0.4, 0, 0);
         for (let k = 0; k < 6; k++) for (let fl = 0; fl < 3; fl++) g.box(WARM, b.x0 + 3 + k * 4, Y + 1.8 + fl * 2.8, b.z1 + 0.03, 1.1, 1.3, 0.06);
-        s.box('#2a2018', cx, Y + 1.2, b.z1 + 0.05, 1.8, 2.4, 0.1); sign(cx, Y + 3.9, b.z1 + 0.1, 5, 1.0, 'hollow.sign.ridgeinn', 0); block(b.x0, b.x1, b.z0, b.z1);
+        s.box('#2a2018', cx, Y + 1.2, b.z1 + 0.05, 1.8, 2.4, 0.1); sign(cx, Y + 3.9, b.z1 + 0.1, 5, 1.0, 'hollow.sign.ridgeinn', 0); block(b.x0 - 0.3, b.x1 + 0.3, b.z0 - 0.3, b.z1 + 0.3);
         const o = RL.reserved.oil, ox = (o.x0 + o.x1) / 2, ow = o.x1 - o.x0, od = o.z1 - o.z0;
         s.box('#7d766a', ox, Y + 3, (o.z0 + o.z1) / 2, ow, 6, od); for (const sg of [-1, 1]) s.box('#4a4038', ox, Y + 6.8, (o.z0 + o.z1) / 2 + sg * od * 0.25, ow + 1, 0.25, od * 0.55, sg * 0.35, 0, 0);
         for (let k = 0; k < 5; k++) s.box('#5a4a38', o.x0 + 3 + k * 4.5, Y + 7.9, (o.z0 + o.z1) / 2, 2.4, 0.7, 2.2);
-        s.box('#2a2018', ox, Y + 1.2, o.z0 - 0.05, 2, 2.4, 0.1); sign(ox, Y + 4.2, o.z0 - 0.1, 4.6, 0.9, 'hollow.sign.oil', Math.PI); block(o.x0, o.x1, o.z0, o.z1);
+        s.box('#2a2018', ox, Y + 1.2, o.z0 - 0.05, 2, 2.4, 0.1); sign(ox, Y + 4.2, o.z0 - 0.1, 4.6, 0.9, 'hollow.sign.oil', Math.PI); block(o.x0 - 0.3, o.x1 + 0.3, o.z0 - 0.3, o.z1 + 0.3);
         S.steam = Array.from({length: 7}, (_, i) => {
           const m = new T.Mesh(new T.SphereGeometry(1, 8, 6), new T.MeshBasicMaterial({color: 0xf2eee6, transparent: true, opacity: 0, depthWrite: false}));
           m.userData = {i, x: o.x0 + 3 + (i % 5) * 4.5, z: (o.z0 + o.z1) / 2}; group.add(m); fogMats.push(m.material); return m;

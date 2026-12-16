@@ -405,6 +405,8 @@ const HUD = `<style>
 #panel-boss .chain.on{border-color:#ffb36b;color:#ffd9a0}#panel-boss .win{color:#9dffb8;font-weight:bold}
 #panel-boss table{border-collapse:collapse;margin:4px 0}#panel-boss td,#panel-boss th{border:1px solid #4a3f30;padding:2px 10px;text-align:center}
 #panel-boss td.on,#panel-boss th.on{background:#5a3a14;color:#fff;font-weight:bold}
+/* wide layout: the fight card comes first and is never capped, so the call / hit / signal / lamp rows are on screen without scrolling; the info cards follow */
+@media (min-width:701px){body[data-scene="boss"] #panel-boss{order:-1;max-height:none;overflow:visible}body[data-scene="boss"] #side #hud{position:static}}
 </style>
 <div id="bb-prep">
  <div class="big" data-i18n="boss.prep.title"></div>

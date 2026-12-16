@@ -42,7 +42,9 @@ button:disabled{opacity:.4;cursor:default}
 #lang{margin-left:auto;white-space:nowrap}
 #lang button.active{background:#8a5a1b;border-color:#ffae52;color:#fff}
 #overlay-root{position:fixed;inset:0;pointer-events:none}
-.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.7);pointer-events:auto}
+/* a defeat / victory overlay covers every card and the boss drawer */
+body[data-scene="boss"] #overlay-root{z-index:100}
+.overlay{position:fixed;inset:0;display:flex;align-items:safe center;overflow-y:auto;justify-content:center;background:rgba(0,0,0,.7);pointer-events:auto}
 @media (max-width:700px){
 #stage{flex-direction:column;position:relative}
 /* the boss fight needs the view, not the info column: collapse it into a drawer opened by the i button */

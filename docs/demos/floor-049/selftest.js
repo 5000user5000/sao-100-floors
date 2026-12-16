@@ -235,8 +235,11 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   /* ---- 移動：moveBy 是 walk3d 的真實版本 ---- */
   const mv = (x, z, dx, dz) => { const p = {x, z}; W.moveBy(T, S, p, dx, dz, total); return p; };
   const st7 = stones[6];
-  ok("[fix] 朝向 0（vz=0）正面撞石柱 7 能繞過去（曾因 z 軸「沒動也算動」而定住）", mv(st7.x - 3, st7.z, 20, 0).x > st7.x + 2);
-  ok("[fix] 朝向 90°（vx=0）正面撞石柱 7 能繞過去（x 軸同一個毛病）", mv(st7.x, st7.z + 4, 0, -20).z < st7.z - 2);
+  const h0 = mv(st7.x - 3, st7.z, 20, 0), h90 = mv(st7.x, st7.z + 4, 0, -20);
+  ok("[fix] 朝向 0 正面（正中）撞石柱 7 會停住，不被橫推到一側（轉向步按 cos 縮短，90° 那一步為零）", h0.x < st7.x && Math.abs(h0.z - st7.z) < 0.5);
+  ok("[fix] 朝向 90° 正面（正中）撞石柱 7 同樣停住", h90.z > st7.z && Math.abs(h90.x - st7.x) < 0.5);
+  ok("[fix] 朝向 0 偏 1 m 撞石柱 7 能順著繞過去（不是定住）；朝向 90° 同理", mv(st7.x - 3, st7.z + 1, 20, 0).x > st7.x + 2 && mv(st7.x + 1, st7.z + 4, 0, -20).z < st7.z - 2);
+  for (const deg of [15, 30, 45, 60]){ const r = deg * Math.PI / 180, q = mv(300, T.roadZ(300), 200 * Math.cos(r), -200 * Math.sin(r)); ok("[移動] " + deg + "° 斜撞北壁仍順牆滑，沿牆進展約 200·cos(" + deg + "°)", Math.abs((q.x - 300) - 200 * Math.cos(r)) < 6); }
   const diag = mv(0, T.roadZ(0), 200 * Math.SQRT1_2, -200 * Math.SQRT1_2);
   ok("[fix] 45° 貼北壁走 200 m 是順牆滑，不是定住（修復前只走 80 m 就不動；沿牆應有 x 進展 ≥ 130）", diag.x >= 130);
   const diagS = mv(0, T.roadZ(0), 200 * Math.SQRT1_2, 200 * Math.SQRT1_2);
@@ -249,6 +252,11 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   ok("[移動] 對著巨柱斜著走 400 步，不會走進柱子裡", !inside);
   const hp = mv(pillars[0].x, T.roadZ(pillars[0].x), 0, 100);
   ok("[移動] 從路上正面朝巨柱走，停在柱面外", Math.hypot(hp.x - pillars[0].x, hp.z - pillars[0].z) >= pillars[0].radius - 1e-6);
+
+  const SB = {...S, blockers: [{x0: 1000, x1: 1010, z0: 100, z1: 104}]};   // a hut on the floor away from the road, standing 0.1 m inside its box
+  const fz = W.freeNear(T, SB, 1005, 103.9);
+  ok("[移動] 站進碰撞框裡（舊存檔、框被外擴）會被挪到最近的空位，不是丟回谷底的路", !T.blocked(1005, fz, SB) && Math.abs(fz - 103.9) < 3 && Math.abs(fz - T.roadZ(1005)) > 50);
+  ok("[移動] 往外找不到空位（找不到的大塊）才退回路上", W.freeNear(T, {...S, blockers: [{x0: 1000, x1: 1010, z0: 80, z1: 130}]}, 1005, 100) === T.roadZ(1005));
 
   /* ---- 兩個時鐘：腿跑真實時間，不乘 clock.speed；place() 的位置不會被拍回路上 ---- */
   if (typeof addEventListener === "function" && typeof KeyboardEvent === "function"){
@@ -294,6 +302,14 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
     && pillars.every(p => p.x - p.radius >= shadowBand(S)[0] && p.x + p.radius <= shadowBand(S)[1]) && pw.every(p => p.x - p.radius >= bw[0] && p.x + p.radius <= bw[1]));
   ok("[fix] 蛛群判定跟著區段走（間距 500：區段內熄燈移動被抓，舊的 1200–1600 位置不再被抓）", spiderGrabs("full_night", 1700, "dark", true, wide) && !spiderGrabs("full_night", 1300, "dark", true, wide) && !spiderGrabs("full_night", 1700, "dark", false, wide));
   ok("[巨柱] rng 同種子同序列、不同種子不同、落在 [0,1)", (() => { const b1 = [r2(), r2(), r2()]; return a1.every((v, i) => v === b1[i] && v >= 0 && v < 1); })() && r3() !== a1[0]);
+  /* ---- Boss 鎖定提示（無障礙）：純函式在 scenes/lockcue.js ---- */
+  const LC = await import("./scenes/lockcue.js"), still = Array.from({length: 16}, (_, i) => LC.tintOpacity(1000 + i * 37, true)), moving = Array.from({length: 16}, (_, i) => LC.tintOpacity(i * 61, false));
+  // reduced motion means "no animation": the samples must all be identical (not a particular number, so the look may be retuned)
+  ok("[鎖定提示] 減弱動效：染色連續 16 次取值完全相同（沒有動畫，不綁數值）", still.every(v => v === still[0]));
+  ok("[鎖定提示] 一般：染色 1 Hz 柔和呼吸，在 0.14–0.26 之間且確實有變化", moving.every(v => v >= 0.14 - 1e-9 && v <= 0.26 + 1e-9) && Math.max(...moving) - Math.min(...moving) > 0.05);
+  const lockMv = {id: "noon", locked: true, fired: false};
+  ok("[鎖定提示] 區內且已鎖定才亮；挨打那一刻（fired）、區外、未鎖定、洗色一律立刻熄，不留餘暉", LC.lockedOn(lockMv, true) && !LC.lockedOn({...lockMv, fired: true}, true) && !LC.lockedOn(lockMv, false) && !LC.lockedOn({...lockMv, locked: false}, true) && !LC.lockedOn({...lockMv, id: "wash"}, true) && !LC.lockedOn(null, true));
+  ok("[鎖定提示] 暗角隨眩光縮放：眩光 0 時為 0，滿級明顯大於 0，沒鎖定時為 0", LC.vignetteOpacity(true, 0, 0.82) === 0 && LC.vignetteOpacity(true, 0.82, 0.82) > 0.5 && LC.vignetteOpacity(true, 0.4, 0.82) < LC.vignetteOpacity(true, 0.82, 0.82) && LC.vignetteOpacity(false, 0.82, 0.82) === 0);
 }
 
 document.body.innerHTML = "<pre style='padding:20px;font-size:14px;line-height:1.7'>" +
