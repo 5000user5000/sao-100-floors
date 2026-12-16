@@ -42,6 +42,7 @@ const MAX_AREAS = 8;
 const MAX_METEORS = 24;
 const ENV_LAYER = 29;
 const TAU_JS = Math.PI * 2;
+const _lowSize = new THREE.Vector2();
 const LIGHT_JUMP_MS = 5 * 60000;   // a tower-clock jump bigger than this recomputes the floor lighting at once   // the sky mesh is also on this layer: the environment capture sees only the sky
 
 export const SKY_QUALITY = {
@@ -50,14 +51,20 @@ export const SKY_QUALITY = {
   // twinkle: star scintillation, 2 = full (4 noise bands, colour), 1 = simple (2 bands, white), 0 = off
   // optics: thin-cloud optics, 2 = halo + sun/moon dogs + corona over a droplet spread, 1 = halo + simple corona, 0 = off
   // nightGlow: 2 = airglow (van Rhijn) + zodiacal light + gegenschein, 1 = airglow only, 0 = v0.2 night base
+  // skyScale: the sky (gradient, clouds, aurora, sun and moon) is drawn at this fraction of the screen's
+  //   width and height into a small render target and scaled up (1 = full resolution, the default).
+  //   Stars, planets, meteors and rain stay sharp. The sky shader runs per pixel, so on slow phone GPUs
+  //   (fill rate) this is the step that counts: 0.5 draws a quarter of the pixels.
   high: { steps: 20, lightSteps: 8, lut: [256, 128], octaves: 5, auroraSteps: 24, starMag: 99, weather: 9000, pixelRatioCap: 2, post: true, envSize: 128, envEvery: 1, twinkle: 2, optics: 2, nightGlow: 2 },
   medium: { steps: 16, lightSteps: 6, lut: [256, 128], octaves: 4, auroraSteps: 16, starMag: 99, weather: 5000, pixelRatioCap: 1.5, post: true, envSize: 64, envEvery: 2, twinkle: 2, optics: 2, nightGlow: 2 },
   low: { steps: 12, lightSteps: 5, lut: [192, 96], octaves: 3, auroraSteps: 10, starMag: 5.8, weather: 2500, pixelRatioCap: 1, post: false, envSize: 32, envEvery: 4, twinkle: 1, optics: 1, nightGlow: 2 },
-  mobile: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 8, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0, twinkle: 1, optics: 1, nightGlow: 1 }
+  mobile: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 8, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0, twinkle: 1, optics: 1, nightGlow: 1 },
+  // the lowest step, for low-end phones (fill rate): mobile with the sky at half resolution
+  minimal: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 8, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0, twinkle: 1, optics: 1, nightGlow: 1, skyScale: 0.5 }
 };
 
 /** Tiers from the most to the least expensive (setAutoQuality steps along this list). */
-export const SKY_QUALITY_ORDER = Object.freeze(['high', 'medium', 'low', 'mobile']);
+export const SKY_QUALITY_ORDER = Object.freeze(['high', 'medium', 'low', 'mobile', 'minimal']);
 
 /** Pick a quality tier from the device. Floors may override. */
 export function detectQuality(renderer) {
@@ -309,6 +316,10 @@ float layerTransmit(vec3 rd) {
 const SKY_FRAG = /* glsl */ `
 varying vec3 vDir;
 uniform sampler2D uLutDome, uLutReal;
+#if SKY_PASS == 2
+uniform sampler2D uLowSky;   // the sky drawn at skyScale (linear, before tone mapping)
+uniform vec2 uLowInv;        // 1 / the size of the target being drawn (full resolution)
+#endif
 uniform float uIntro;   // 0..1 while the full sky takes over from the quick one (the quick sky fades out on top)
 
 vec3 skyLut(vec3 rd, bool dome) {
@@ -718,6 +729,10 @@ vec3 domeSky(vec3 ro, vec3 rd, vec2 q, vec2 fw) {
 
 void main() {
   vec3 rd = normalize(vDir);
+#if SKY_PASS == 2
+  // the low-resolution sky (skyScale), scaled up; tone mapping, the fog veil and dither stay per pixel
+  vec3 col = texture2D(uLowSky, gl_FragCoord.xy * uLowInv).rgb;
+#else
   vec3 ro = uCam;
   // derivatives in uniform control flow
   vec2 qAll = ro.xz + rd.xz * ((uDomeH - ro.y) / max(abs(rd.y), 1e-4));
@@ -737,6 +752,7 @@ void main() {
     float V = dot(col, vec3(0.04, 0.44, 0.52));
     col = mix(col, V * vec3(0.85, 0.95, 1.2), sc * 0.85);
   }
+#endif
 #if SKY_QUICK
   gl_FragColor = vec4(max(col, 0.0), 1.0 - uIntro);
 #else
@@ -744,12 +760,14 @@ void main() {
 #endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+#if SKY_PASS != 1
   // a floor fog layer (fog.heightM) veils the sky above it, mixed where three.js mixes its own fog
   // (fog_fragment, after tone mapping and colour space), so the sky and the floor fade to one colour
   if (uFFogK > 0.0) gl_FragColor.rgb = mix(uFFogCol, gl_FragColor.rgb, floorFogT(rd));
   // triangular dither: dark gradients must not band on 8-bit outputs
   vec2 dp = gl_FragCoord.xy + fract(uTime * 7.31) * 61.0 * (1.0 - uCalm);   // a still pattern when reducing flicker
   gl_FragColor.rgb += (1.0 - uEnvPass) * (hash12(dp) + hash12(dp + 13.7) - 1.0) / 255.0;
+#endif
 }
 `;
 
@@ -1140,7 +1158,7 @@ export class AincradSky {
    * @param {THREE.Scene} o.scene
    * @param {THREE.Camera} o.camera
    * @param {object} o.preset   floor preset JSON (see sky-preset.schema.json)
-   * @param {'auto'|'high'|'medium'|'low'|'mobile'} [o.quality]
+   * @param {'auto'|'high'|'medium'|'low'|'mobile'|'minimal'} [o.quality]
    * @param {'aincrad'|'earth'} [o.starMode]  'earth' = untouched real sky, for comparison only
    * Player display settings (a floor wires these into its own settings menu; see README):
    * @param {number}  [o.twinkle=1]          star twinkle 0..1 (1 = realistic)
@@ -1245,6 +1263,13 @@ export class AincradSky {
           const prev = r.getRenderTarget();
           r.setRenderTarget(this.lutReal);
           r.compile(this.skyMesh, this.camera, this.scene);
+          r.setRenderTarget(prev);
+        }
+        if (this.skyScale < 1) {
+          // the small image of the sky (skyScale) is drawn into a render target as well
+          const prev = r.getRenderTarget(), size = r.getDrawingBufferSize(_lowSize);
+          r.setRenderTarget(this._lowTarget(Math.max(1, Math.round(size.x * this.skyScale)), Math.max(1, Math.round(size.y * this.skyScale))));
+          for (const m of r.compile(this._lowScene, this.camera)) mats.add(m);
           r.setRenderTarget(prev);
         }
         await new Promise((resolve) => {
@@ -1363,7 +1388,7 @@ export class AincradSky {
       uEnvPass: F(0), uEnvGround: V(),
       uCalm: F(0), uScotopic: F(0), uEclPoleDome: V(), uEclPoleReal: V(),
       uFFogK: F(0), uFFogAbove: F(0), uFFogCol: V(),
-      uIntro: F(1), uStarIntro: F(1)
+      uIntro: F(1), uStarIntro: F(1), uLowSky: F(null), uLowInv: { value: new THREE.Vector2(1, 1) }
     };
     return u;
   }
@@ -1380,7 +1405,7 @@ export class AincradSky {
 
   _defines() {
     const q = this.quality;
-    return { SKY_QUICK: 0, SKY_STEPS: q.steps, SKY_LIGHT_STEPS: q.lightSteps, SKY_OCTAVES: q.octaves, AURORA_STEPS: q.auroraSteps, TWINKLE_MODE: q.twinkle ?? 2, SKY_OPTICS: q.optics ?? 2, SKY_NIGHTGLOW: q.nightGlow ?? 2 };
+    return { SKY_QUICK: 0, SKY_PASS: 0, SKY_STEPS: q.steps, SKY_LIGHT_STEPS: q.lightSteps, SKY_OCTAVES: q.octaves, AURORA_STEPS: q.auroraSteps, TWINKLE_MODE: q.twinkle ?? 2, SKY_OPTICS: q.optics ?? 2, SKY_NIGHTGLOW: q.nightGlow ?? 2 };
   }
 
   _buildLut() {
@@ -1455,6 +1480,74 @@ export class AincradSky {
       this._timing.firstFrameMs ??= now() - this._t0;
       this._timing.fullFrameMs ??= now() - this._t0;
     };
+    // skyScale < 1: the sky mesh only scales up a small image of the sky (SKY_PASS 2), drawn just
+    // before it by the same shader (SKY_PASS 1) into a half-float target, once per frame and camera
+    this.skyUpMaterial = new THREE.ShaderMaterial({
+      name: 'AincradSkyUpscale', uniforms: this.uniforms, defines: { ...this._defines(), SKY_PASS: 2 },
+      vertexShader: SKY_VERT, fragmentShader: COMMON_GLSL + SKY_FRAG,
+      side: THREE.BackSide, depthWrite: false, fog: false
+    });
+    this.skyLowMaterial = new THREE.ShaderMaterial({
+      name: 'AincradSkyLowRes', uniforms: this.uniforms, defines: { ...this._defines(), SKY_PASS: 1 },
+      vertexShader: SKY_VERT, fragmentShader: COMMON_GLSL + SKY_FRAG,
+      side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false
+    });
+    this._lowMesh = new THREE.Mesh(this.skyMesh.geometry, this.skyLowMaterial);
+    this._lowMesh.frustumCulled = false;
+    this._lowScene = new THREE.Scene();
+    this._lowScene.add(this._lowMesh);
+    this.skyMesh.onBeforeRender = (r, scene, camera) => {
+      if (this.skyMesh.material === this.skyUpMaterial) this._drawLowSky(r, camera);
+    };
+    this._applySkyScale();
+  }
+
+  /** Half-float colour targets can be drawn to (EXT_color_buffer_float / _half_float). */
+  _halfFloatTargets() {
+    const ext = this.renderer.extensions;
+    return !!ext && (ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'));
+  }
+
+  /** The tier's skyScale: below 1 the sky mesh scales up a small image of the sky. */
+  _applySkyScale() {
+    const s = this.quality.skyScale ?? 1;
+    this.skyScale = s < 1 && s > 0 && this._halfFloatTargets() ? s : 1;   // no half-float target: full resolution
+    this.skyMesh.material = this.skyScale < 1 ? this.skyUpMaterial : this.skyMaterial;
+    if (this.skyScale === 1) { this._lowRT?.dispose(); this._lowRT = null; }
+    this._lowKey = null;
+  }
+
+  _lowTarget(w, h) {
+    if (!this._lowRT) {
+      this._lowRT = new THREE.WebGLRenderTarget(w, h, {
+        type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false
+      });
+    } else if (this._lowRT.width !== w || this._lowRT.height !== h) this._lowRT.setSize(w, h);
+    return this._lowRT;
+  }
+
+  // inside the floor's render, just before the sky mesh draws (three.js keeps its render state
+  // across a nested render, as for Reflector)
+  _drawLowSky(r, camera) {
+    const target = r.getRenderTarget();
+    if (target?.isWebGLCubeRenderTarget) return;
+    const size = target ? _lowSize.set(target.width, target.height) : r.getDrawingBufferSize(_lowSize);
+    this.uniforms.uLowInv.value.set(1 / size.x, 1 / size.y);
+    // once per renderer.render() and camera: a second pass of the same render (e.g. three.js'
+    // transmission pass) reuses the image, its gl_FragCoord / size lands on the same spot
+    if (this._lowRT && this._lowKey === r.info.render.frame + ':' + camera.uuid) return;
+    const w = Math.max(1, Math.round(size.x * this.skyScale)), h = Math.max(1, Math.round(size.y * this.skyScale));
+    const rt = this._lowTarget(w, h);
+    this.uniforms.uLowSky.value = rt.texture;
+    const autoClear = r.autoClear, autoReset = r.info.autoReset, xr = r.xr.enabled;
+    r.autoClear = false;              // the sky covers every pixel
+    r.info.autoReset = false;         // the floor's draw-call counts stay the frame's
+    r.xr.enabled = false;
+    r.setRenderTarget(rt);
+    r.render(this._lowScene, camera);
+    r.setRenderTarget(target);
+    r.autoClear = autoClear; r.info.autoReset = autoReset; r.xr.enabled = xr;
+    this._lowKey = r.info.render.frame + ':' + camera.uuid;   // render() counts frames, the nested one too
   }
 
   _buildStars() {
@@ -1757,7 +1850,7 @@ export class AincradSky {
    * @param {boolean} on
    * @param {{targetFps?: number, maxTier?: string, minTier?: string, onChange?: Function}} [o]
    */
-  setAutoQuality(on = true, { targetFps = 50, maxTier = this.qualityName, minTier = 'mobile', onChange = null } = {}) {
+  setAutoQuality(on = true, { targetFps = 50, maxTier = this.qualityName, minTier = 'minimal', onChange = null } = {}) {
     if (!on) { this._auto = null; return this.autoQuality; }
     const idx = (n) => Math.max(0, SKY_QUALITY_ORDER.indexOf(n));
     const maxIdx = idx(maxTier);
@@ -1814,6 +1907,11 @@ export class AincradSky {
     this.skyMaterial.needsUpdate = true;
     this.skyQuickMaterial.defines = { ...this._defines(), SKY_QUICK: 1 };
     this.skyQuickMaterial.needsUpdate = true;
+    this.skyUpMaterial.defines = { ...this._defines(), SKY_PASS: 2 };
+    this.skyUpMaterial.needsUpdate = true;
+    this.skyLowMaterial.defines = { ...this._defines(), SKY_PASS: 1 };
+    this.skyLowMaterial.needsUpdate = true;
+    this._applySkyScale();
     this._buildStars();
     for (const o of [this.rain, this.snow]) this.lateGroup.remove(o);
     this.rain.geometry.dispose(); this.rain.material.dispose();
@@ -2346,6 +2444,7 @@ export class AincradSky {
   dispose() {
     this.lutDome.dispose(); this.lutReal.dispose(); this.lutMaterial.dispose();
     this.envCube?.dispose(); this.envRT?.dispose(); this.pmrem?.dispose();
+    this._lowRT?.dispose(); this.skyMaterial.dispose(); this.skyUpMaterial.dispose(); this.skyLowMaterial.dispose();
     this.scene.remove(this.group);
     this.group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
   }

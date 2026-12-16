@@ -115,6 +115,7 @@
         <option value="medium">中 medium</option>
         <option value="low">低 low</option>
         <option value="mobile">行動 mobile</option>
+        <option value="minimal">最低 minimal（天空半解析度）</option>
       </select>
       <div class="btns" style="margin-top:6px">
         <button id="benchBtn" title="每個畫質等級在 4 個場景各畫 60 幀，量每幀的時間（約 1 分鐘，畫面會暫停）">效能量測</button>
@@ -584,7 +585,7 @@
       sky.setQuality(qualityName);
       const q = SKY_QUALITY[qualityName];
       renderer.setPixelRatio(Math.min(devicePixelRatio, q.pixelRatioCap));
-      renderer.shadowMap.enabled = qualityName !== 'mobile';
+      renderer.shadowMap.enabled = !['mobile', 'minimal'].includes(qualityName);
       sun.shadow.mapSize.set(qualityName === 'high' ? 2048 : 1024, qualityName === 'high' ? 2048 : 1024);
       sun.shadow.map?.dispose(); sun.shadow.map = null;
       pipeline?.dispose?.();
@@ -841,7 +842,7 @@
       { id: 'in-cloud', zh: '雲層中（F60）', floor: 60, date: [2026, 3, 20], h: 10, view: 'rim', pitch: 4 },
       { id: 'aurora', zh: '極光（F88）', preset: 'floor-088', date: [2026, 1, 15], h: 22, view: 'mid', pitch: 40 }
     ];
-    async function bench({ tiers = ['high', 'medium', 'low', 'mobile'], frames = 60, warm = 30, rounds = 3, width = 1280, height = 720, scenes = BENCH_SCENES } = {}) {
+    async function bench({ tiers = benchTiers(), frames = 60, warm = 30, rounds = 3, width = 1280, height = 720, scenes = BENCH_SCENES } = {}) {
       await sky.precompile();   // the full sky first (progressive loading), not the quick one
       const gl = renderer.getContext(), px = new Uint8Array(4);
       const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -866,7 +867,9 @@
           if (sc.pitch != null) ctl.pitch = THREE.MathUtils.degToRad(sc.pitch);
           const row = { scene: sc.id, zh: sc.zh, ms: {}, noSky: Infinity };
           for (let k = 0; k < rounds; k++) {
-            for (const t of tiers) {
+            // every other round in reverse: a phone that heats up and slows down partway through
+            // no longer makes the last tiers look slow
+            for (const t of k % 2 ? [...tiers].reverse() : tiers) {
               setQuality(t); size();
               sky.group.visible = true;
               time(warm);
@@ -901,6 +904,11 @@
         ...rows.map((r) => `| ${r.zh} | ${tiers.map((t) => r.ms[t].toFixed(1)).join(' | ')} | ${r.noSky.toFixed(1)} |`), '',
         `載入（這一頁打開時）：頁面開始後 ${ms(load.createdAt)} 建立天空（含下載 three.js）· 下載 星表 ${ms(load.data.stars)}、日月蝕表 ${ms(load.data.eclipses)}、層高 ${ms(load.data.heights)} · 從建立天空算起：shader 編譯 ${ms(load.compileMs)}（平行編譯 ${load.parallelCompile ? '有' : '沒有'}）、完整天空就緒 ${ms(load.readyMs)}、第一幀 ${ms(load.firstFrameMs)}、星星開始淡入 ${ms(load.starsMs)}`].join('\n');
       return { device, rows, load, markdown: md };
+    }
+    // tiers=mobile,minimal: measure only these tiers (a slow phone takes about 2 minutes a tier)
+    function benchTiers() {
+      const all = [...SKY_QUALITY_ORDER], want = (params.get('tiers') || '').split(',').filter((t) => all.includes(t));
+      return want.length ? all.filter((t) => want.includes(t)) : all;
     }
     function resultBox(text) {
       const box = document.createElement('div');

@@ -19,6 +19,8 @@
     { "id": "sunset-f090-no-refraction", "zh": "同上，關掉折射（refr=0）：只剩上緣四分之一", "params": "floor=90&t=2026-12-16T16:46&view=rim&yaw=118.79&pitch=0&fov=2&refr=0" },
     { "id": "planets-venus-2026-12-17", "zh": "行星・晨星金星（-4.7 等）與木星，2026-12-17 05:30 天文晨光開始", "params": "preset=floor-100&t=2026-12-17T05:30&view=mid&yaw=-150&pitch=30&fov=75" },
     { "id": "planets-saturn-2026-12-16", "zh": "行星・土星（0.7 等）在南方高空，2026-12-16 19:00", "params": "preset=floor-100&t=2026-12-16T19:00&view=mid&yaw=177&pitch=55.8&fov=30" },
-    { "id": "calm-nv-off-f100", "zh": "減少閃爍＋關夜視・第 100 層夜空", "params": "preset=floor-100&t=2026-11-06T23:00&view=mid&pitch=60&calm=1&nv=0" }
+    { "id": "calm-nv-off-f100", "zh": "減少閃爍＋關夜視・第 100 層夜空", "params": "preset=floor-100&t=2026-11-06T23:00&view=mid&pitch=60&calm=1&nv=0" },
+    { "id": "minimal-dusk-f022-rim", "zh": "最低畫質 minimal（天空半解析度）・黃昏・第 22 層外緣", "params": "preset=floor-022&t=2026-12-15T16:42&view=rim&q=minimal", "depends305": ["cloud layer"] },
+    { "id": "minimal-aurora-f088", "zh": "最低畫質 minimal（天空半解析度）・天幕極光・第 88 層（範例）", "params": "preset=floor-088&t=2026-01-15T22:00&view=mid&pitch=40&q=minimal" }
   ]
 }
