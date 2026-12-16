@@ -862,6 +862,15 @@
       const close = document.createElement('button');
       close.textContent = '關閉'; close.style.marginLeft = '6px'; close.onclick = () => box.remove();
       box.append(copy, close);
+      // ?report=/path: also POST the result back to the server that served the page (same site only),
+      // for measuring on another device without copying text off it
+      const rep = params.get('report');
+      if (rep && /^\/(?!\/)/.test(rep)) {
+        try {
+          const r = await fetch(rep, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(res) });
+          box.append(document.createTextNode(r.ok ? '　結果已送回。' : `　送回失敗（${r.status}），請按「複製結果」。`));
+        } catch { box.append(document.createTextNode('　送回失敗，請按「複製結果」。')); }
+      }
     }
     if (params.get('bench') === '1') setTimeout(showBench, 800);
     $('benchBtn').addEventListener('click', () => showBench());
