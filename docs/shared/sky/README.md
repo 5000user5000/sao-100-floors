@@ -331,11 +331,37 @@ const visible = pole.el > edgeEl;                              // false：從懸
 | `dome.seams` | 投影面板接縫（外觀，例如第六幕的天穹人工光盤） |
 | `dome.lightingFrom` | 樓層被天幕的太陽還是外緣真正的太陽照亮 |
 | `time.lock` | 鎖定天幕的時刻（`midnight` 等或 0～24 時）。只影響天幕，外緣仍跟塔鐘，交界在 `edgeFeatherM` 內漸變 |
-| `atmosphere`、`fog`、`clouds`、`weather` | 色調、漸層、霧、天幕上自己的雲層、雨／雪／霧。`clouds.speed` 是風速倍率（1＝8 m/s，以前的 preset 照樣可用）；`clouds.windDeg` 是風「吹來」的方向（氣象慣例，270＝西風） |
+| `atmosphere`、`fog`、`clouds`、`weather` | 色調、漸層、霧（`fog.densityCurve` 讓霧隨時刻漲落，見下方）、天幕上自己的雲層、雨／雪／霧。`clouds.speed` 是風速倍率（1＝8 m/s，以前的 preset 照樣可用）；`clouds.windDeg` 是風「吹來」的方向（氣象慣例，270＝西風） |
 | `stars`、`sun`、`moon` | 天幕上的亮度、銀河強度、日月色調和大小；`moon.forcePhase`（例如永遠滿月的血月）。星星閃爍不在這裡，是玩家設定（見「玩家顯示設定」） |
 | `specials.aurora` | 極光 |
 
-**沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`weather`（只會加濃樓層的霧）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。
+**沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`fog.densityCurve`、`weather`（只會加濃樓層的霧）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。
+
+### 霧隨時刻變化（`fog.densityCurve`）
+
+第 9 層在 #305 提的建議：霧在清晨和黃昏漲起、正午散開。`fog.densityCurve` 寫幾個 `[時刻, 密度]` 控制點，中間由共用的程式平滑接起來，樓層不用自己每幀改霧。
+
+```json
+"fog": {
+  "densityCurve": [[0, 0.0433], [6, 0.1154], [12, 0.0058], [18, 0.1154], [21, 0.0692]]
+}
+```
+
+上面這條：0 時能見度 40 m、6 時 15 m、12 時 300 m、18 時 15 m、21 時 25 m。算出來 9 時約 67 m、15 時約 67 m、3 時約 24 m。
+
+- **時刻**是塔鐘的 JST 小時（0～24，可以有小數；24 跟 0 是同一刻，不能重複）。跟天幕的 `time.lock` 無關：霧是樓層自己的天氣。控制點 2～24 個，順序不拘。
+- **密度**是 three.js `FogExp2` 的密度，跟 `fog.density` 同單位，上限 0.5。
+- **從能見度換算**：FogExp2 的霧讓距離 d 的物體只剩 exp(−(密度·d)²) 的對比。以「對比剩 5%」當能見度 V（氣象慣例）：密度 = √(ln 20) / V ≈ 1.731 / V。程式裡用 `fogDensityForVisibility(V)`，反過來用 `fogVisibilityM(密度)`。
+
+  | 能見度 | 15 m | 25 m | 40 m | 300 m | 5 km（預設） |
+  |---|---:|---:|---:|---:|---:|
+  | 密度 | 0.1154 | 0.0692 | 0.0433 | 0.0058 | 0.00035 |
+
+- **曲線**：會通過每一個控制點，跨午夜循環。兩點之間用單調三次插值（PCHIP），不會超出相鄰兩點的範圍（不會比你寫的最濃還濃）。插值在 log(密度) 上做，所以能見度是均勻變化的。
+- **沒寫曲線**就照舊用 `fog.density`（向下相容）。有曲線時 `fog.density` 不起作用。
+- **天氣**（`weather.type: 'fog'` 等）的霧照樣疊加上去；在主雲層裡（第 51～75 層外緣），雲本身的霧是下限。
+- **劇情或天氣事件**：`sky.setFogOverride(密度, { fadeS: 20 })` 在 20 秒內換成指定的濃度，`sky.setFogOverride(null, { fadeS: 20 })` 再交還給曲線。不要直接改 `scene.fog.density`：`applyLighting()` 每次都會把它設回來。
+- 沒有投影區的樓層也有效。sky-lab 的資訊欄「霧（樓層）」會顯示目前的能見度和來源。
 
 ## 畫質分級
 

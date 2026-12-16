@@ -129,6 +129,55 @@ describe('atmospheric refraction', () => {
   });
 });
 
+describe('floor fog over the day', () => {
+  const V = (m) => core.fogDensityForVisibility(m);
+  const CURVE = [[0, V(40)], [6, V(15)], [12, V(300)], [18, V(15)], [21, V(25)]];   // the README example
+  test('visibility ↔ FogExp2 density: exp(−(ρV)²) = 5%', () => {
+    for (const m of [15, 40, 300, 5000]) {
+      assert.ok(Math.abs(Math.exp(-((V(m) * m) ** 2)) - 0.05) < 1e-12);
+      assert.ok(Math.abs(core.fogVisibilityM(V(m)) - m) < 1e-9);
+    }
+    assert.ok(Math.abs(V(15) - 0.1154) < 1e-4 && Math.abs(V(300) - 0.00577) < 1e-5);
+    assert.equal(core.fogVisibilityM(0), Infinity);
+  });
+  test('the curve runs through its points, wraps round midnight and never overshoots', () => {
+    for (const [h, d] of CURVE) assert.ok(Math.abs(core.fogCurveDensity(CURVE, h) - d) < 1e-12, `at ${h} h`);
+    for (let h = 0; h < 24; h += 0.25) assert.ok(Math.abs(core.fogCurveDensity(CURVE, h) - core.fogCurveDensity(CURVE, h + 24)) < 1e-12);
+    assert.ok(Math.abs(core.fogCurveDensity(CURVE, 23.999) - core.fogCurveDensity(CURVE, 0)) < 1e-4, 'jump at midnight');
+    const pts = [...CURVE].sort((a, b) => a[0] - b[0]);
+    pts.forEach(([h0, d0], i) => {
+      const [h1raw, d1] = pts[(i + 1) % pts.length], h1 = h1raw <= h0 ? h1raw + 24 : h1raw;
+      for (let h = h0; h <= h1; h += 0.05) {
+        const d = core.fogCurveDensity(CURVE, h);
+        assert.ok(d >= Math.min(d0, d1) * (1 - 1e-9) && d <= Math.max(d0, d1) * (1 + 1e-9), `${h.toFixed(2)} h: ${d}`);
+      }
+    });
+    // order of the points does not matter; hour 24 is midnight
+    assert.ok(Math.abs(core.fogCurveDensity([...CURVE].reverse(), 9) - core.fogCurveDensity(CURVE, 9)) < 1e-12);
+    assert.ok(Math.abs(core.fogCurveDensity([[24, 0.1], [12, 0.01]], 0) - 0.1) < 1e-12);
+  });
+  test('fogDensityAt: the tower clock (JST) drives the curve; no curve keeps the static fog.density', () => {
+    const p = core.resolvePreset({ floor: 9, fog: { densityCurve: CURVE } });
+    assert.ok(Math.abs(core.fogDensityAt(p, Date.UTC(2026, 11, 16, 3, 0)) - V(300)) < 1e-12, 'noon JST = 03:00 UTC');
+    assert.ok(Math.abs(core.fogDensityAt(p, Date.UTC(2026, 11, 16, 9, 0)) - V(15)) < 1e-12, '18:00 JST');
+    const q = core.resolvePreset({ floor: 9, fog: { density: 0.002 } });
+    assert.equal(core.fogDensityAt(q, Date.UTC(2026, 11, 16, 3, 0)), 0.002);
+    assert.equal(core.fogDensityAt(core.resolvePreset({ floor: 9 }), 0), core.PRESET_DEFAULTS.fog.density);
+    assert.equal(core.PRESET_DEFAULTS.fog.densityCurve, null);
+  });
+  test('validatePreset checks the curve', () => {
+    assert.deepEqual(core.validatePreset({ floor: 9, fog: { densityCurve: CURVE } }), []);
+    assert.deepEqual(core.validatePreset({ floor: 9, fog: { densityCurve: null } }), []);
+    const bad = (c) => core.validatePreset({ floor: 9, fog: { densityCurve: c } });
+    assert.ok(bad([[6, 0.1]]).length, 'one point');
+    assert.ok(bad([[0, 0.1], [24, 0.2]]).length, '0 and 24 are the same hour');
+    assert.ok(bad([[0, 0.1], [25, 0.2]]).length, 'hour past 24');
+    assert.ok(bad([[0, 0.1], [12, 0.6]]).length, 'density past FOG_DENSITY_MAX');
+    assert.ok(bad([[0, 0.1], [12]]).length, 'not a pair');
+    assert.ok(bad('dawn').length, 'not an array');
+  });
+});
+
 describe('eclipse table (NASA 2001–2100)', () => {
   const all = core.eclipsesBetween(-Infinity, Infinity);
   const solar = all.filter((e) => e.kind === 'solar'), lunar = all.filter((e) => e.kind === 'lunar');

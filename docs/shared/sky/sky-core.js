@@ -1137,7 +1137,7 @@ export const PRESET_DEFAULTS = Object.freeze({
     lightingFrom: null       // 'dome' | 'real' | null (→ dome if any projection area)
   },
   atmosphere: { turbidity: 1.0, rayleigh: 1.0, exposure: 1.0, tint: '#ffffff', gradient: null },
-  fog: { color: null, density: 0.00035, horizonHaze: 0.35 },
+  fog: { color: null, density: 0.00035, densityCurve: null, horizonHaze: 0.35 },
   clouds: { coverage: 0.35, density: 0.8, speed: 1.0, altitudeM: 1800, windDeg: 70, color: '#ffffff' },   // speed × 8 m/s; windDeg = wind FROM
   weather: { type: 'clear', intensity: 0 },
   stars: { brightness: 1.0, milkyWay: 1.0 },
@@ -1235,7 +1235,21 @@ export function validatePreset(preset) {
   if (w.type != null && !['clear', 'rain', 'snow', 'fog'].includes(w.type)) errs.push('weather.type: clear | rain | snow | fog');
   num('weather.intensity', w.intensity, 0, 1);
   const f = preset.fog || {};
-  hex('fog.color', f.color); num('fog.density', f.density, 0, 0.05);
+  hex('fog.color', f.color); num('fog.density', f.density, 0, FOG_DENSITY_MAX);
+  if (f.densityCurve != null) {
+    const c = f.densityCurve;
+    if (!Array.isArray(c) || c.length < 2 || c.length > 24) errs.push('fog.densityCurve: 2–24 points [hour, density] (one value: use fog.density)');
+    else {
+      const seen = new Set();
+      c.forEach((pt, i) => {
+        if (!Array.isArray(pt) || pt.length !== 2) { errs.push(`fog.densityCurve[${i}]: [hour, density]`); return; }
+        num(`fog.densityCurve[${i}] hour`, pt[0], 0, 24); num(`fog.densityCurve[${i}] density`, pt[1], 0, FOG_DENSITY_MAX);
+        const h = Number(pt[0]) % 24;
+        if (seen.has(h)) errs.push(`fog.densityCurve[${i}]: hour ${pt[0]} appears twice (24 is 0)`);
+        seen.add(h);
+      });
+    }
+  }
   hex('moon.tint', preset.moon?.tint); hex('sun.tint', preset.sun?.tint); hex('atmosphere.tint', preset.atmosphere?.tint);
   const g = preset.atmosphere?.gradient;
   if (g) for (const k of ['day', 'dusk', 'night']) if (g[k]) { hex(`atmosphere.gradient.${k}.zenith`, g[k].zenith); hex(`atmosphere.gradient.${k}.horizon`, g[k].horizon); }
@@ -1243,6 +1257,59 @@ export function validatePreset(preset) {
   if (au) { num('specials.aurora.intensity', au.intensity, 0, 3); hex('specials.aurora.colorA', au.colorA); hex('specials.aurora.colorB', au.colorB); }
   num('stars.brightness', preset.stars?.brightness, 0, 4); num('stars.milkyWay', preset.stars?.milkyWay, 0, 4);
   return errs;
+}
+
+// ─── Floor fog over the day (v0.3) ───────────────────────────────────────────
+/*
+ * fog.density is the floor's fog: a three.js FogExp2 density for the floor's own geometry, which
+ * fades as 1 − exp(−(density·d)²) with distance d. fog.densityCurve, when set, replaces it with a
+ * density that follows the tower clock: [hour, density] points (JST, 0–24, at least 2), joined by a
+ * smooth curve that wraps round midnight. The curve runs through every point and never overshoots
+ * them (monotone cubic, PCHIP), and is drawn in log(density), so visibility changes evenly. The
+ * hours are the tower clock's, not a locked or shifted dome's. Weather fog adds on top; a floor can
+ * take over for a story or weather event with sky.setFogOverride() (sky-render.js).
+ * Visibility here is where an object's contrast falls to 5% (the meteorological convention):
+ * exp(−(density·V)²) = 0.05, so density = √(ln 20) / V ≈ 1.731 / V.
+ */
+export const FOG_DENSITY_MAX = 0.5;   // visibility ≈ 3.5 m
+const FOG_LOG_FLOOR = 1e-6;           // density 0 is drawn as this in log space (visibility ~1700 km)
+/** FogExp2 density at which an object `visibilityM` away keeps `contrast` (default 5%) of its contrast. */
+export function fogDensityForVisibility(visibilityM, contrast = 0.05) {
+  return Math.sqrt(Math.log(1 / contrast)) / Math.max(visibilityM, 1e-3);
+}
+/** Visibility (m) of a FogExp2 density: the distance where `contrast` (default 5%) is left. */
+export function fogVisibilityM(density, contrast = 0.05) {
+  return density > 0 ? Math.sqrt(Math.log(1 / contrast)) / density : Infinity;
+}
+/** Density of a fog.densityCurve at `hours` (JST, any real number; wraps every 24 h). */
+export function fogCurveDensity(curve, hours) {
+  const pts = curve.map(([h, d]) => [((Number(h) % 24) + 24) % 24, Math.log(Math.max(Number(d), FOG_LOG_FLOOR))]).sort((a, b) => a[0] - b[0]);
+  const n = pts.length;
+  if (n === 0) return null;
+  if (n === 1) return Math.exp(pts[0][1]);
+  // two points either side from the neighbouring days, so every segment has its neighbours
+  const E = [[pts[n - 2][0] - 24, pts[n - 2][1]], [pts[n - 1][0] - 24, pts[n - 1][1]], ...pts, [pts[0][0] + 24, pts[0][1]], [pts[1][0] + 24, pts[1][1]]];
+  const x = ((hours % 24) + 24) % 24;
+  let k = 1;
+  while (E[k + 1][0] <= x) k++;
+  const tangent = (i) => {   // PCHIP (Fritsch & Butland 1984): weighted harmonic mean of the secants, 0 at a turn
+    const h0 = E[i][0] - E[i - 1][0], h1 = E[i + 1][0] - E[i][0];
+    const d0 = (E[i][1] - E[i - 1][1]) / h0, d1 = (E[i + 1][1] - E[i][1]) / h1;
+    if (d0 * d1 <= 0) return 0;
+    const w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
+    return (w1 + w2) / (w1 / d0 + w2 / d1);
+  };
+  const [x0, y0] = E[k], [x1, y1] = E[k + 1], h = x1 - x0, t = (x - x0) / h;
+  const m0 = tangent(k), m1 = tangent(k + 1);
+  const t2 = t * t, t3 = t2 * t;
+  const y = (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h * m1;
+  return Math.exp(y);
+}
+/** The floor's own fog density at tower moment `ms` (before weather and overrides): the curve, else fog.density. */
+export function fogDensityAt(preset, ms) {
+  const f = preset.fog || {};
+  if (Array.isArray(f.densityCurve) && f.densityCurve.length) return fogCurveDensity(f.densityCurve, ((ms / 3600000 + 9) % 24 + 24) % 24);
+  return f.density ?? PRESET_DEFAULTS.fog.density;
 }
 
 /** Moment shown by a floor's dome (a locked dome pins the JST hour of the current day). */

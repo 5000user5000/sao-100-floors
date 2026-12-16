@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://waterdolphinkiller.github.io/sao-100-floors/shared/sky/sky-preset.schema.json",
   "title": "Aincrad Shared Sky — Floor Preset",
-  "description": "Per-floor overrides for the shared sky (docs/shared/sky). Every field is optional except floor. Time, sun, moon, stars and meteors are the tower's and cannot be moved here; a preset only changes how this floor's projection shows them, and where its overhead is projection or physical structure. Everything that styles the projection (time, atmosphere, fog.color, fog.horizonHaze, clouds, weather particles, stars, sun, moon, specials, dome.edgeFeatherM, dome.seams, dome.lightingFrom) acts only where a 'projection' area exists. With no projection area (only 'blocked' areas, or []) those fields have no effect: the open sky is the tower's and a floor cannot restyle it. What still applies then: dome.areas and dome.heightM (where the floor's own structure is), fog.density, weather.type/intensity (floor fog density only, no rain or snow particles) and edge; the floor is lit by the real sun.",
+  "description": "Per-floor overrides for the shared sky (docs/shared/sky). Every field is optional except floor. Time, sun, moon, stars and meteors are the tower's and cannot be moved here; a preset only changes how this floor's projection shows them, and where its overhead is projection or physical structure. Everything that styles the projection (time, atmosphere, fog.color, fog.horizonHaze, clouds, weather particles, stars, sun, moon, specials, dome.edgeFeatherM, dome.seams, dome.lightingFrom) acts only where a 'projection' area exists. With no projection area (only 'blocked' areas, or []) those fields have no effect: the open sky is the tower's and a floor cannot restyle it. What still applies then: dome.areas and dome.heightM (where the floor's own structure is), fog.density and fog.densityCurve, weather.type/intensity (floor fog density only, no rain or snow particles) and edge; the floor is lit by the real sun.",
   "type": "object",
   "required": [
     "floor"
@@ -259,8 +259,40 @@
         "density": {
           "type": "number",
           "minimum": 0,
-          "maximum": 0.05,
-          "description": "FogExp2 density for floor geometry. Applies with or without a projection."
+          "maximum": 0.5,
+          "description": "FogExp2 density for floor geometry (visibility ≈ 1.731 / density metres). Applies with or without a projection. Used when there is no densityCurve."
+        },
+        "densityCurve": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 24,
+              "items": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 24,
+                    "description": "Tower-clock hour (JST); 24 is the same as 0."
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 0.5,
+                    "description": "FogExp2 density at that hour."
+                  }
+                ],
+                "items": false,
+                "minItems": 2
+              }
+            }
+          ],
+          "description": "Fog over the day: [hour, density] points on the tower clock (JST), each hour once, joined by a smooth curve (monotone cubic in log density, never past the points) that wraps round midnight. Replaces fog.density when set; weather fog adds on top; sky.setFogOverride() takes over for an event. Applies with or without a projection."
         },
         "horizonHaze": {
           "$ref": "#/$defs/unit",

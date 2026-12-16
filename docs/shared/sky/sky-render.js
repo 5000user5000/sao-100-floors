@@ -33,7 +33,7 @@ import {
   loadStarCatalog, skyTransformFor, raDecToVec, mul3, meteorsBetween, celestialMatrix,
   loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg,
   windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR, CLOUD_LAYER, cloudVisibilityM,
-  GALACTIC_POLE, GALACTIC_CENTER, refractionScale
+  GALACTIC_POLE, GALACTIC_CENTER, refractionScale, fogDensityAt, fogVisibilityM, FOG_DENSITY_MAX
 } from './sky-core.js';
 
 const D2R = Math.PI / 180;
@@ -1086,6 +1086,9 @@ export class AincradSky {
     this.elapsed = 0;
     this._frozenElapsed = null;
     this._refraction = !!refraction;
+    this._fogOverride = null;   // setFogOverride(): { from, to (null = back to the preset), fadeS, t }
+    this._fogBase = null;       // the floor fog density last applied (curve or override), before weather
+    this._fogFloor = null;      // inside the main cloud layer: the cloud's own fog, a lower bound
     this.starMode = starMode;
     this.meteorRateScale = 1;
     // image-based light from the live sky (applyLighting({ scene }) installs it)
@@ -1586,6 +1589,8 @@ export class AincradSky {
       if (jumped) this._envTimer = 0;
     }
 
+    if (this._fogOverride) this._updateFog(dt);   // a fade runs every frame; otherwise the lighting tick is enough
+
     this._envTimer -= dt;
     if (this._envTimer <= 0 && this.environmentEnabled && this.quality.envSize) {
       this._envTimer = this.quality.envEvery;
@@ -1731,6 +1736,44 @@ export class AincradSky {
     this._lightMs = null;   // the next update() recomputes the floor light
   }
   get refraction() { return this._refraction; }
+
+  /**
+   * Take over the floor's fog for a story or weather event: `density` (FogExp2, as fog.density;
+   * fogDensityForVisibility() converts from metres) replaces the preset's fog.density or
+   * fog.densityCurve, fading over `fadeS` seconds (in log density, so visibility changes evenly).
+   * null hands the fog back to the preset, fading the same way. Weather fog still adds on top, and
+   * inside the main cloud layer the cloud's own fog stays the lower bound.
+   */
+  setFogOverride(density, { fadeS = 0 } = {}) {
+    const to = density == null ? null : Math.min(Math.max(Number(density) || 0, 0), FOG_DENSITY_MAX);
+    if (to == null && !this._fogOverride) return;
+    const from = this._fogBase ?? (this.state ? fogDensityAt(this.preset, this.ms) : to ?? 0);
+    this._fogOverride = { from, to, fadeS: Math.max(0, Number(fadeS) || 0), t: 0 };
+    if (this.state) this._updateFog(0);
+  }
+  /** The fog density a setFogOverride() is heading for, or null when the preset sets the fog. */
+  get fogOverride() { return this._fogOverride ? this._fogOverride.to : null; }
+
+  _updateFog(dt) {
+    const p = this.preset;
+    const preset = fogDensityAt(p, this.ms);
+    let base = preset;
+    const o = this._fogOverride;
+    if (o) {
+      o.t += dt;
+      const target = o.to ?? preset;
+      const k = o.fadeS > 0 ? smoothstep(0, 1, Math.min(o.t / o.fadeS, 1)) : 1;
+      const lg = (x) => Math.log(Math.max(x, 1e-6));
+      base = k >= 1 ? target : Math.exp(lg(o.from) + (lg(target) - lg(o.from)) * k);
+      if (k >= 1 && o.to == null) this._fogOverride = null;
+    }
+    this._fogBase = base;
+    let density = base;
+    if (p.weather.type === 'fog') density += 0.004 * p.weather.intensity;
+    if (p.weather.type === 'snow') density += 0.0012 * p.weather.intensity;
+    if (p.weather.type === 'rain') density += 0.0008 * p.weather.intensity;
+    this.lighting.fogDensity = this._fogFloor != null ? Math.max(density, this._fogFloor) : density;
+  }
 
   /**
    * Wind offsets for the cloud layers at tower moment `ms`. Features move WITH the wind, so the
@@ -1926,11 +1969,8 @@ export class AincradSky {
     }
     L.hemiIntensity = 1.0;
     L.fogColor.setRGB(fog.x, fog.y, fog.z);
-    let density = p.fog.density;
-    if (p.weather.type === 'fog') density += 0.004 * p.weather.intensity;
-    if (p.weather.type === 'snow') density += 0.0012 * p.weather.intensity;
-    if (p.weather.type === 'rain') density += 0.0008 * p.weather.intensity;
-    L.fogDensity = !litDome && realDensity != null ? Math.max(density, realDensity) : density;
+    this._fogFloor = !litDome ? realDensity : null;
+    this._updateFog(0);
     // dark adaptation: 1 = scotopic (rods only). From the real horizontal illuminance (lux):
     // twilight sun ~400 lx at sunset, ~3 at −6°, ~0.008 at −12°, ~0.0007 at −18°; full moon
     // ~0.25 lx, quarter ~0.03; starlight + airglow ~0.0007. Photopic above ~3 lx, scotopic below ~0.01.
@@ -1988,6 +2028,8 @@ export class AincradSky {
       meteors: s.meteors.map((m) => `${m.zh} ${Math.round(m.rate)}/h`), meteorsNow: this.activeMeteors.length,
       eclipse: describeEclipse(s.real.eclipse),
       floorAltitudeM: this.preset.edge.floorAltitudeM, atmosphereAltitudeM: this.preset.edge.altitudeM,
+      fogDensity: this.lighting.fogDensity, fogVisibilityM: fogVisibilityM(this.lighting.fogDensity),
+      fogFrom: this._fogOverride ? 'override' : this.preset.fog.densityCurve?.length ? 'curve' : 'density',
       deckY: this.preset.edge.highDeckY, slabThicknessM: floorStack().slabThicknessM
     };
   }

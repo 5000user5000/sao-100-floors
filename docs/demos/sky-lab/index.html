@@ -682,6 +682,7 @@
         ['流星雨', d.meteors.length ? `${d.meteors.join('、')}${d.meteorsNow ? ` · 現在 ${d.meteorsNow} 顆` : ''}` : '無（偶發流星）'],
         ['日月蝕', eclipseRow(d)],
         ['主雲層', (() => { const e = sky.preset.edge; if (e.regime === 'below') return `在雲層之下：雲底在上方 ${(e.layerBaseY / 1000).toFixed(1)} km`; if (e.regime === 'inside') return `在雲層中：雲頂在上方 ${(e.layerTopY / 1000).toFixed(2)} km，能見度約 ${Math.round(sky._cloudVisM || 0)} m`; return `在雲層之上：雲海在下方 ${(e.aboveLayerM / 1000).toFixed(2)} km`; })()],
+        ['霧（樓層）', (() => { const v = d.fogVisibilityM; return `能見度 ${v >= 1000 ? (v / 1000).toFixed(1) + ' km' : Math.round(v) + ' m'} · 密度 ${d.fogDensity.toFixed(4)}（${{ curve: '隨時刻的曲線', override: '樓層暫時覆寫', density: '固定值' }[d.fogFrom]}）`; })()],
         ['風（雲的移動）', sky.wind ? `${sky.preset.hasProjection ? `天幕雲 ${compass(sky.wind.floor.fromDeg)}風 ${sky.wind.floor.speedMs.toFixed(0)} m/s · ` : ''}高空雲層 ${compass(sky.wind.deck.fromDeg)}風 ${sky.wind.deck.speedMs.toFixed(0)} m/s` : '—'],
         ['層高', `F${d.floor} 地面 ${(d.floorAltitudeM / 1000).toFixed(1)} km（天幕 ${Math.round(domeHeightM(d.floor))}＋底盤 ${d.slabThicknessM} m）· 雲層 ${d.deckY >= 0 ? '+' : ''}${(d.deckY / 1000).toFixed(2)} km`],
         ['畫質', (() => {

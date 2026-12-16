@@ -84,6 +84,8 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setEnvironment(on)` | 開關天空的環境光照。 |
 | `setRefraction(on)` | 開關大氣折射，預設開。地平線附近的日、月、星星和星座線抬高（第 1 層約 0.5°，第 100 層約 0.17°），太陽早幾分鐘升起、晚幾分鐘落下，貼著地平線的圓盤會變扁。樓層的光照也跟著改。 |
 | `refraction` | 目前是否開著大氣折射（唯讀）。 |
+| `setFogOverride(density, { fadeS = 0 })` | 劇情或天氣事件時暫時接管樓層的霧：`density`（FogExp2，跟 `fog.density` 同單位）取代 preset 的 `fog.density`／`fog.densityCurve`，在 `fadeS` 秒內漸變。`null` 把霧還給 preset，同樣會漸變。天氣的霧照樣疊加。 |
+| `fogOverride` | 目前覆寫的目標密度；沒有覆寫時是 `null`（唯讀）。 |
 | `freezeAnimation(seconds)` | 把天空的動畫時間（星星閃爍、極光抖動、抖色、雨雪）固定在 `seconds`；`null` 恢復。其他東西本來就跟著塔鐘（日月星、雲和風、流星），所以塔鐘也固定時，每一幀都一樣：給截圖和回歸測試用。 |
 | `setConstellations(defs, { key, visible, color, opacity })` | 登記一組星座連線（預設隱藏）。`defs` 的格式見 README「樓層星座與傳說」。 |
 | `showConstellations(key, on)` | 顯示或隱藏一組星座連線。 |
@@ -248,6 +250,11 @@ new AincradSky({ renderer, scene, camera, preset,
 | `resolvePreset(json)` | 預設值＋樓層覆寫＋這一層的外緣資料。`dome.heightM` 沒寫時用這一層自己的天幕高度。 |
 | `validatePreset(json)` | 簡易檢查（對應 `sky-preset.schema.json`），回傳錯誤訊息的陣列。 |
 | `domeMs(ms, preset)` | 天幕顯示的時刻（`time.lock` 會固定 JST 的時刻）。 |
+| `FOG_DENSITY_MAX` | 霧密度的上限 0.5（能見度約 3.5 m）。 |
+| `fogDensityForVisibility(m, contrast = 0.05)` | 能見度（公尺）→ FogExp2 密度：√(ln(1/contrast)) / m，約 1.731 / m。 |
+| `fogVisibilityM(density, contrast = 0.05)` | 反過來：密度 → 能見度（公尺）。 |
+| `fogCurveDensity(curve, hours)` | `fog.densityCurve` 在某個時刻（JST 的小時，跨 24 小時循環）的密度。 |
+| `fogDensityAt(preset, ms)` | 這一層在塔鐘時刻 `ms` 的霧密度（不含天氣與覆寫）：有曲線用曲線，沒有就用 `fog.density`。 |
 | `skyState(ms, preset, { refraction = true })` | 這一刻的完整狀態：真實天空與天幕各自的太陽、月亮、星空矩陣、日月蝕、流星。日月預設是折射後看到的位置（`apparentBody`）；日月蝕用真位置算。 |
 
 ---
@@ -282,3 +289,5 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
 15. **大氣折射（新增）**：`skyState()` 的 `sun`、`moon` 預設是折射後的視位置，`el` 在地平線附近會比 v0.2 高最多約 0.5°，日出、日落的時刻也差 1～3 分鐘。
    - 要真位置：讀 `trueEl`、`trueDir`，或 `skyState(ms, preset, { refraction: false })`。
    - 整個關掉：建構參數 `refraction: false` 或 `setRefraction(false)`。
+16. **霧隨時刻變化（新增，向下相容）**：preset 可以寫 `fog.densityCurve`（見 README「霧隨時刻變化」）；沒寫的樓層照舊用 `fog.density`。`fog.density` 的上限從 0.05 放寬到 0.5（能見度約 3.5 m）。
+   - **`applyLighting()` 每次都會設定 `scene.fog.density`**，樓層程式直接改 `scene.fog.density` 會被蓋掉；要暫時改霧，請用 `sky.setFogOverride()`。
