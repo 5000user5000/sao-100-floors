@@ -6,6 +6,8 @@
 //   - every eclipse in data/eclipses.json against NASA's own columns (magnitudes, phase durations)
 //   - the eclipses the tower sees against NASA's JSEX local circumstances at 35°N 135°E (UTC+9),
 //     scripts/fixtures/sky/jsex-35n135e-utc9.json ("Eclipse Predictions by Fred Espenak, NASA's GSFC")
+//   - the planets (places, distances, phase angles, magnitudes, and az/el at 35°N 135°E) against
+//     JPL Horizons, scripts/fixtures/sky/horizons-planets.json
 //   - the floor stack, the wind (closed-form displacement vs. its derivative), the pole star,
 //     meteor determinism and that presets never change the shared defaults
 // Tolerances sit a little above what v0.3.0 reaches, so a real regression fails and rounding does not.
@@ -24,6 +26,7 @@ const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const ECLIPSES = readJson(path.join(SKY, 'data', 'eclipses.json'));
 const DOMES = readJson(path.join(SKY, 'data', 'dome-heights.json'));
 const JSEX = readJson(path.join(ROOT, 'scripts', 'fixtures', 'sky', 'jsex-35n135e-utc9.json'));
+const HORIZONS = readJson(path.join(ROOT, 'scripts', 'fixtures', 'sky', 'horizons-planets.json'));
 core.setEclipseTable(ECLIPSES);
 
 const DELTA_T_1992_S = 59;   // TD − UT in 1992 (Meeus table 10.A), for the textbook examples given in TD
@@ -178,6 +181,56 @@ describe('floor fog over the day', () => {
     assert.deepEqual(core.validatePreset({ floor: 9, fog: { densityCurve: CURVE, heightM: 30 } }), []);
     assert.ok(core.validatePreset({ floor: 9, fog: { heightM: 0 } }).length, 'heightM below 1 m');
     assert.equal(core.PRESET_DEFAULTS.fog.heightM, null);
+  });
+});
+
+describe('planets', () => {
+  // places from JPL's approximate elements: their own stated error is up to ~10′ for Saturn
+  const PLACE_ARCMIN = { mercury: 1.5, venus: 2.5, mars: 1.0, jupiter: 3.5, saturn: 9, uranus: 2.5, neptune: 1.5 };
+  const MAG = { mars: 0.1, saturn: 0.01 };   // Mars: season / rotation terms left out; Saturn: its ring tilt follows the 8′ place
+
+  test('geocentric places, distances, phase angles and magnitudes against JPL Horizons', () => {
+    for (const h of HORIZONS.geocentric.rows) {
+      const s = core.planetState(h.planet, Date.parse(h.utc));
+      const at = `${h.planet} ${h.utc}`;
+      const sep = core.angularDistanceDeg(s.eq, core.raDecToVec(h.raDeg, h.decDeg)) * 60;
+      assert.ok(sep < PLACE_ARCMIN[h.planet], `${at}: ${sep.toFixed(2)}′ off`);
+      assert.ok(Math.abs(s.distAu / h.distAu - 1) < 2e-3, `${at}: Δ ${s.distAu} vs ${h.distAu}`);
+      assert.ok(Math.abs(s.sunDistAu / h.sunDistAu - 1) < 2e-3, `${at}: r ${s.sunDistAu} vs ${h.sunDistAu}`);
+      assert.ok(Math.abs(s.phaseAngleDeg - h.phaseAngleDeg) < 0.05, `${at}: α ${s.phaseAngleDeg} vs ${h.phaseAngleDeg}`);
+      assert.ok(Math.abs(s.mag - h.mag) < (MAG[h.planet] ?? 0.005), `${at}: V ${s.mag.toFixed(3)} vs ${h.mag}`);
+    }
+  });
+
+  test('azimuth and elevation at 35°N 135°E against JPL Horizons', () => {
+    for (const h of HORIZONS.topocentric.rows) {
+      const s = core.planetState(h.planet, Date.parse(h.utc));
+      const sep = core.angularDistanceDeg(s.dir, core.azElToDir(h.azDeg, h.elDeg)) * 60;
+      assert.ok(sep < PLACE_ARCMIN[h.planet] + 0.5, `${h.planet} ${h.utc}: ${sep.toFixed(2)}′ off`);
+    }
+  });
+
+  test('the planets go through the same celestial matrix as the sun, moon and stars', () => {
+    const ms = Date.UTC(2026, 11, 16, 12);
+    for (const s of core.planetsState(ms)) {
+      const d = core.eqToWorld(ms, s.eq);
+      assert.ok(Math.hypot(d[0] - s.dir[0], d[1] - s.dir[1], d[2] - s.dir[2]) < 1e-12, s.name);
+    }
+  });
+
+  test('Saturn\'s rings: widest in October 2017, edge-on to Earth on 2025-03-23', () => {
+    assert.ok(Math.abs(core.planetState('saturn', Date.UTC(2017, 9, 16)).ringTiltDeg) > 26.5);
+    assert.ok(Math.abs(core.planetState('saturn', Date.UTC(2025, 2, 23)).ringTiltDeg) < 0.1);
+  });
+
+  test('Mercury and Venus stay near the sun', () => {
+    let maxM = 0, maxV = 0;
+    for (let ms = Date.UTC(2020, 0, 1); ms < Date.UTC(2032, 0, 1); ms += 2 * 86400000) {
+      maxM = Math.max(maxM, core.planetState('mercury', ms).elongationDeg);
+      maxV = Math.max(maxV, core.planetState('venus', ms).elongationDeg);
+    }
+    assert.ok(maxM > 26 && maxM < 28.5, `Mercury up to ${maxM}°`);
+    assert.ok(maxV > 45.5 && maxV < 47.5, `Venus up to ${maxV}°`);
   });
 });
 

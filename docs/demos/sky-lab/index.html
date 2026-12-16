@@ -130,6 +130,9 @@
       <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
         <input id="refr" type="checkbox" checked> 大氣折射（地平線附近的日月星抬高約半度，圓盤變扁）
       </label>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <input id="planets" type="checkbox" checked> 行星（真實的位置與亮度）
+      </label>
     </div>
 
     <div class="row">
@@ -626,6 +629,7 @@
     $('atmoStack').addEventListener('change', applyStack);
     $('env').addEventListener('change', () => sky.setEnvironment($('env').checked));
     $('refr').addEventListener('change', () => sky.setRefraction($('refr').checked));
+    $('planets').addEventListener('change', () => sky.setPlanets($('planets').checked));
     $('fogCurve').addEventListener('change', () => setFogSpec($('fogCurve').value.trim()));
     $('fogF9').addEventListener('click', () => setFogSpec(FOG_F9));
     $('fogClear').addEventListener('click', () => setFogSpec(''));
@@ -667,6 +671,7 @@
       if (params.get('nv') === '0') { $('nightVision').checked = false; sky.setNightVision(false); }
       if (params.get('env') === '0') { $('env').checked = false; sky.setEnvironment(false); }
       if (params.get('refr') === '0') { $('refr').checked = false; sky.setRefraction(false); }
+      if (params.get('planets') === '0') { $('planets').checked = false; sky.setPlanets(false); }
       if (params.has('fog')) setFogSpec(params.get('fog') === 'f9' ? FOG_F9 : params.get('fog'));
       if (num('slab') != null) $('slab').value = num('slab');
       if (params.get('atmo') === '1') $('atmoStack').checked = true;
@@ -720,6 +725,7 @@
         ['流星雨', d.meteors.length ? `${d.meteors.join('、')}${d.meteorsNow ? ` · 現在 ${d.meteorsNow} 顆` : ''}` : '無（偶發流星）'],
         ['日月蝕', eclipseRow(d)],
         ['主雲層', (() => { const e = sky.preset.edge; if (e.regime === 'below') return `在雲層之下：雲底在上方 ${(e.layerBaseY / 1000).toFixed(1)} km`; if (e.regime === 'inside') return `在雲層中：雲頂在上方 ${(e.layerTopY / 1000).toFixed(2)} km，能見度約 ${Math.round(sky._cloudVisM || 0)} m`; return `在雲層之上：雲海在下方 ${(e.aboveLayerM / 1000).toFixed(2)} km`; })()],
+        ['行星（地平線上）', d.planets.length ? d.planets.map((p) => `${p.zh} ${p.mag.toFixed(1)} 等 · ${compass(p.az)} ${p.el.toFixed(0)}°`).join('、') : '—'],
         ['霧（樓層）', (() => { const v = d.fogVisibilityM; return `能見度 ${v >= 1000 ? (v / 1000).toFixed(1) + ' km' : Math.round(v) + ' m'} · 密度 ${d.fogDensity.toFixed(4)}（${{ curve: '隨時刻的曲線', override: '樓層暫時覆寫', density: '固定值' }[d.fogFrom]}）`; })()],
         ['風（雲的移動）', sky.wind ? `${sky.preset.hasProjection ? `天幕雲 ${compass(sky.wind.floor.fromDeg)}風 ${sky.wind.floor.speedMs.toFixed(0)} m/s · ` : ''}高空雲層 ${compass(sky.wind.deck.fromDeg)}風 ${sky.wind.deck.speedMs.toFixed(0)} m/s` : '—'],
         ['層高', `F${d.floor} 地面 ${(d.floorAltitudeM / 1000).toFixed(1)} km（天幕 ${Math.round(domeHeightM(d.floor))}＋底盤 ${d.slabThicknessM} m）· 雲層 ${d.deckY >= 0 ? '+' : ''}${(d.deckY / 1000).toFixed(2)} km`],
@@ -756,6 +762,7 @@
       if (!$('nightVision').checked) q.set('nv', '0');
       if (!$('env').checked) q.set('env', '0');
       if (!$('refr').checked) q.set('refr', '0');
+      if (!$('planets').checked) q.set('planets', '0');
       if (fogSpec) q.set('fog', fogSpec === FOG_F9 ? 'f9' : fogSpec);
       if ($('slab').value !== $('slab').defaultValue) q.set('slab', $('slab').value);
       if ($('atmoStack').checked) q.set('atmo', '1');
@@ -929,6 +936,7 @@
       setAtmosphereFollowsStack(on) { $('atmoStack').checked = on; applyStack(); },
       setEnv(on) { $('env').checked = on; sky.setEnvironment(on); },
       setRefraction(on) { $('refr').checked = on; sky.setRefraction(on); },
+      setPlanets(on) { $('planets').checked = on; sky.setPlanets(on); },
       setFogSpec,
       setFloor,
       setTwinkle(x) { $('twinkle').checked = x > 0; sky.setTwinkle(x); },

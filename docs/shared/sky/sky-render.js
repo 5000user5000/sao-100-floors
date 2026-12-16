@@ -33,7 +33,8 @@ import {
   loadStarCatalog, skyTransformFor, raDecToVec, mul3, meteorsBetween, celestialMatrix,
   loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg,
   windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR, CLOUD_LAYER, cloudVisibilityM,
-  GALACTIC_POLE, GALACTIC_CENTER, refractionScale, fogDensityAt, fogVisibilityM, FOG_DENSITY_MAX
+  GALACTIC_POLE, GALACTIC_CENTER, refractionScale, fogDensityAt, fogVisibilityM, FOG_DENSITY_MAX,
+  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody
 } from './sky-core.js';
 
 const D2R = Math.PI / 180;
@@ -800,7 +801,7 @@ void main() {
 // uTwinkle = the player's twinkle setting (setTwinkle 0..1; 0 while reduceFlicker). Airmass: Kasten & Young 1989.
 const STAR_VERT = /* glsl */ `
 attribute vec3 aCol;
-attribute vec2 aInfo;   // x: magnitude
+attribute vec2 aInfo;   // x: magnitude, y: disc diameter in arcsec (planets; 0 = a point, a star)
 attribute vec2 aTw;     // per-star seeds
 uniform float uMode;    // 0 = projection, 1 = open sky
 uniform float uPxScale;
@@ -831,6 +832,8 @@ void main() {
   if (uMode < 0.5) vis = w * uStarFadeDome * uStarBright;
   else vis = (1.0 - w) * uStarFadeReal;
   vis *= smoothstep(-0.04, 0.03, dir.y) * floorFogT(dir);
+  // the moon's disc hides what is behind it (occultations of stars and planets)
+  if (dot(dir, uMode < 0.5 ? uMoonDome : uMoonReal) > cos(uMode < 0.5 ? uMoonRadDome * uMoonScale : uMoonRadReal)) vis = 0.0;
   // thin cloud: the star fades by its transmittance and spreads into a soft aureole of
   // small-angle forward-scattered light, instead of switching off
   // (aureole share 0.6·τ·e^−τ: none in clear sky, most in thin cloud, gone again in thick cloud)
@@ -850,6 +853,9 @@ void main() {
     float hDeg = degrees(asin(clamp(dir.y, 0.0, 1.0)));
     float X = 1.0 / (max(dir.y, 0.0) + 0.50572 * pow(hDeg + 6.07995, -1.6364));   // airmass
     float sI = min(0.07 * pow(X, 1.5) * exp(-uAlt / 8000.0), 1.0) * uTwinkle;    // σ_I: 0.07 at the zenith, sea level
+    // a planet's disc averages the twinkle out: beyond ~2″ (a Fresnel zone, ~7 cm, seen from the
+    // turbulence ~10 km up) σ_I falls as (2″/θ)^(7/6), so planets shine steadily except low down
+    if (aInfo.y > 2.0) sI *= pow(2.0 / aInfo.y, 7.0 / 6.0);
     float sL = sqrt(log(1.0 + sI * sI));
     float seed = aTw.y * 13.17 + aTw.x * 3.1;
     float t = uTime + aTw.y;
@@ -1092,7 +1098,7 @@ export class AincradSky {
    * @param {boolean|object} [o.autoQuality=false]  true or setAutoQuality() options: step the tier
    *                                   down on slow devices (see setAutoQuality)
    */
-  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = false, nightVision = true, northDeg = 0, autoQuality = false, refraction = true }) {
+  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = false, nightVision = true, northDeg = 0, autoQuality = false, refraction = true, planets = true }) {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
@@ -1102,6 +1108,8 @@ export class AincradSky {
     this.elapsed = 0;
     this._frozenElapsed = null;
     this._refraction = !!refraction;
+    this._planetsOn = !!planets;
+    this._planetMs = null;      // the moment the planet points were last placed for
     this._fogOverride = null;   // setFogOverride(): { from, to (null = back to the preset), fadeS, t }
     this._fogBase = null;       // the floor fog density last applied (curve or override), before weather
     this._fogFloor = null;      // inside the main cloud layer: the cloud's own fog, a lower bound
@@ -1281,8 +1289,62 @@ export class AincradSky {
     });
     this.starCount = n;
     this.starSource = cat.source;
+    this._buildPlanets();
     if (this._lineSets) for (const [key, v] of this._lineSets) this.setConstellations(v.defs, { ...v.opts, key });
   }
+
+  // the planets: the star shader on a few points of their own, placed from the tower clock
+  _buildPlanets() {
+    if (this.planetMeshes) for (const m of this.planetMeshes) this.group.remove(m);   // the materials are the stars'
+    this.planetGeometry?.dispose();
+    const n = PLANETS.length;
+    const col = new Float32Array(n * 3), tw = new Float32Array(n * 2);
+    PLANETS.forEach((name, i) => {
+      const c = kelvinToLinearRGB(bvToKelvin(PLANET_FACTS[name].bv));
+      for (let k = 0; k < 3; k++) col[i * 3 + k] = 1 + (c[k] - 1) * 0.7;
+      tw[i * 2] = 2.0 + 0.5 * i; tw[i * 2 + 1] = 0.9 * i + 0.3;
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geo.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('aInfo', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    geo.setAttribute('aTw', new THREE.BufferAttribute(tw, 2));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    this.planetGeometry = geo;
+    this.planetMeshes = this.starMeshes.map((stars) => {
+      const pts = new THREE.Points(geo, stars.material);
+      pts.name = 'AincradPlanets';
+      pts.frustumCulled = false;
+      pts.renderOrder = -89;
+      this.group.add(pts);
+      return pts;
+    });
+    this._planetMs = null;
+  }
+
+  _updatePlanets(ms) {
+    if (this._planetMs != null && Math.abs(ms - this._planetMs) < 60000) return;   // ≤ 0.002° a minute
+    this._planetMs = ms;
+    const list = planetsState(ms);
+    this.planetState = list;
+    const pos = this.planetGeometry.attributes.position, info = this.planetGeometry.attributes.aInfo;
+    list.forEach((pl, i) => {
+      pos.setXYZ(i, pl.eq[0], pl.eq[1], pl.eq[2]);
+      // the same magnitude limit as the stars of this quality tier (Neptune, ~7.8, only on high / medium)
+      const shown = this._planetsOn && pl.mag <= this.quality.starMag;
+      info.setXY(i, shown ? pl.mag : 99, pl.diameterArcsec);
+    });
+    pos.needsUpdate = true;
+    info.needsUpdate = true;
+  }
+
+  /** Show or hide the planets (on by default). */
+  setPlanets(on) {
+    this._planetsOn = !!on;
+    this._planetMs = null;
+    if (this.ms != null) this._updatePlanets(this.ms);
+  }
+  get planetsOn() { return this._planetsOn; }
 
   _buildWeather() {
     const n = this.quality.weather, box = 70;
@@ -1597,6 +1659,7 @@ export class AincradSky {
     if (!shareLut) this._renderLut(this.lutDome, this._w(st.dome.sun.dir), p.atmosphere.turbidity, p.atmosphere.rayleigh);
     u.uLutDome.value = shareLut ? this.lutReal.texture : this.lutDome.texture;
 
+    this._updatePlanets(ms);
     this._updateMeteors(ms, previewSpeed);
 
     this._lightTimer -= dt;
@@ -2054,6 +2117,10 @@ export class AincradSky {
       floorAltitudeM: this.preset.edge.floorAltitudeM, atmosphereAltitudeM: this.preset.edge.altitudeM,
       fogDensity: this.lighting.fogDensity, fogVisibilityM: fogVisibilityM(this.lighting.fogDensity),
       fogFrom: this._fogOverride ? 'override' : this.preset.fog.densityCurve?.length ? 'curve' : 'density',
+      planets: !this._planetsOn || !this.planetState ? [] : this.planetState
+        .map((pl) => (this._refraction ? apparentBody(pl, this.preset.edge.altitudeM) : pl))
+        .filter((pl) => pl.el > 0)
+        .map((pl) => ({ name: pl.name, zh: pl.zh, az: pl.az, el: pl.el, mag: pl.mag })),
       deckY: this.preset.edge.highDeckY, slabThicknessM: floorStack().slabThicknessM
     };
   }

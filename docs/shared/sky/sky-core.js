@@ -265,6 +265,175 @@ export function moonState(ms, forcePhase = null, observer = OBSERVER) {
   };
 }
 
+// ─── Planets (v0.3) ───────────────────────────────────────────────────────────
+/*
+ * Where: Keplerian elements and their rates from JPL's "Approximate Positions of the Planets"
+ * (E. M. Standish, table 1: J2000 ecliptic and equinox, fitted to 1800–2050; JPL gives errors up to
+ * ~1′ for the inner planets and ~10′ for Jupiter and Saturn). Seen from Earth (the Earth–Moon
+ * barycentre of the same table), allowing for light time, then turned to the equinox of date
+ * (general precession in longitude) like the sun and moon. Like the sun and moon they are the real
+ * ones — not SKY_TRANSFORM, so Venus never strays more than 47° from the sun — and they go through
+ * the same celestialMatrix as the sun, moon and stars, so the tower's latitude, north, setNorth and
+ * every floor's turn hold for them too. The stars behind them are Aincrad's own.
+ * How bright: Mallama & Hilton (2018), "Computing apparent planetary magnitudes for The
+ * Astronomical Almanac", Astronomy and Computing 25, 10–24:
+ * V = 5·log10(r·Δ) + V(1, α), with the phase angle α, Saturn's rings by how far they are tilted
+ * toward Earth and the sun, and Uranus by the latitudes it shows Earth and the sun. Left out:
+ * Mars's small terms for its season and the side it turns to us. Checked against JPL Horizons in
+ * scripts/test_sky_core.mjs: places within 1–3′ (Saturn 8′), magnitudes within 0.002 (Mars 0.07).
+ */
+// a (AU), e, I, L, ϖ (long. of perihelion), Ω (deg) at J2000, then their rates per Julian century
+const PLANET_ELEMENTS = {
+  mercury: [0.38709927, 0.20563593, 7.00497902, 252.25032350, 77.45779628, 48.33076593,
+    0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081],
+  venus: [0.72333566, 0.00677672, 3.39467605, 181.97909950, 131.60246718, 76.67984255,
+    0.00000390, -0.00004107, -0.00078890, 58517.81538729, 0.00268329, -0.27769418],
+  earth: [1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0,
+    0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0.0],
+  mars: [1.52371034, 0.09339410, 1.84969142, -4.55343205, -23.94362959, 49.55953891,
+    0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343],
+  jupiter: [5.20288700, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909,
+    -0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106],
+  saturn: [9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448,
+    -0.00125060, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794],
+  uranus: [19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.95427630, 74.01692503,
+    -0.00196176, -0.00004397, -0.00242939, 428.48202785, 0.40805281, 0.04240589],
+  neptune: [30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574,
+    0.00026291, 0.00005105, 0.00035372, 218.45945325, -0.32241464, -0.00508664]
+};
+/** The planets the sky draws, from the sun outward. */
+export const PLANETS = Object.freeze(['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']);
+/**
+ * Fixed facts per planet: equatorial radius (km, IAU 2015), the pole of the ring plane / equator
+ * (J2000 RA, Dec, IAU 2015) where the magnitude needs it, the oblateness for planetographic latitude,
+ * and a typical B−V colour index (mean values commonly quoted from photometry).
+ */
+export const PLANET_FACTS = Object.freeze({
+  mercury: { zh: '水星', radiusKm: 2440.53, bv: 0.93 },
+  venus: { zh: '金星', radiusKm: 6051.8, bv: 0.82 },
+  mars: { zh: '火星', radiusKm: 3396.19, bv: 1.36 },
+  jupiter: { zh: '木星', radiusKm: 71492, bv: 0.83 },
+  saturn: { zh: '土星', radiusKm: 60268, bv: 1.04, pole: [40.589, 83.537], flattening: 0.09796 },
+  uranus: { zh: '天王星', radiusKm: 25559, bv: 0.56, pole: [257.311, -15.175], flattening: 0.0229 },
+  neptune: { zh: '海王星', radiusKm: 24764, bv: 0.41 }
+});
+const LIGHT_DAYS_PER_AU = 499.004784 / 86400;
+const OBLIQUITY_J2000 = 23.43928;
+
+/** Heliocentric position (AU, J2000 ecliptic) of a planet, or 'earth' (the Earth–Moon barycentre). */
+export function planetHeliocentric(name, ms) {
+  const el = PLANET_ELEMENTS[name];
+  if (!el) throw new Error(`unknown planet "${name}"`);
+  const T = daysJ2000(ms) / 36525;
+  const [a, e, I, L, w, O] = [0, 1, 2, 3, 4, 5].map((k) => el[k] + el[k + 6] * T);
+  const M = (mod360(L - w + 180) - 180) * D2R;
+  let E = M + e * Math.sin(M);
+  for (let k = 0; k < 8; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  const xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  const om = (w - O) * D2R, Om = O * D2R, i = I * D2R;
+  const co = Math.cos(om), so = Math.sin(om), cO = Math.cos(Om), sO = Math.sin(Om), ci = Math.cos(i), si = Math.sin(i);
+  return [
+    (co * cO - so * sO * ci) * xp + (-so * cO - co * sO * ci) * yp,
+    (co * sO + so * cO * ci) * xp + (-so * sO + co * cO * ci) * yp,
+    so * si * xp + co * si * yp
+  ];
+}
+
+const eclJ2000ToEq = (v) => {
+  const e = OBLIQUITY_J2000 * D2R, c = Math.cos(e), s = Math.sin(e);
+  return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c];
+};
+// the latitude (deg) a planet with this pole shows toward `fromPlanet` (vector away from the planet)
+function subLatitudeDeg(pole, fromPlanet, flattening = 0) {
+  const p = raDecToVec(pole[0], pole[1]);
+  const c = Math.asin(clamp(dot(p, norm(fromPlanet)), -1, 1));         // planetocentric
+  return Math.atan(Math.tan(c) / ((1 - flattening) * (1 - flattening))) * R2D;   // planetographic
+}
+
+/**
+ * Visual magnitude V(1, α) at 1 AU from the sun and from Earth (Mallama & Hilton 2018).
+ * `o.ringDeg` (Saturn): the rings' tilt toward Earth and the sun; `o.subLatDeg` (Uranus): the mean
+ * of the |latitudes| it shows Earth and the sun. Outside the angles seen from Earth the formulas
+ * are held at their last valid value.
+ */
+export function planetAbsMagnitude(name, alphaDeg, o = {}) {
+  const a = Math.max(0, alphaDeg);
+  switch (name) {
+    case 'mercury': {
+      const x = clamp(a, 2, 170);
+      return -0.613 + x * (6.3280e-2 + x * (-1.6336e-3 + x * (3.3644e-5 + x * (-3.4265e-7 + x * (1.6893e-9 + x * -3.0334e-12)))));
+    }
+    case 'venus': {
+      const x = Math.min(a, 179);
+      return x <= 163.7
+        ? -4.384 + x * (-1.044e-3 + x * (3.687e-4 + x * (-2.814e-6 + x * 8.938e-9)))
+        : 236.05828 + x * (-2.81914 + x * 8.39034e-3);
+    }
+    case 'mars':
+      return a <= 50 ? -1.601 + a * (2.267e-2 - 1.302e-4 * a) : -0.367 + a * (-0.02573 + 3.445e-4 * a);
+    case 'jupiter':
+      return -9.395 + a * (-3.7e-4 + 6.16e-4 * a);   // α ≤ 12° from Earth
+    case 'saturn': {
+      const sb = Math.sin(clamp(o.ringDeg ?? 0, 0, 27) * D2R), x = Math.min(a, 6.5);
+      return -8.914 - 1.825 * sb + 0.026 * x - 0.378 * sb * Math.exp(-2.25 * x);
+    }
+    // Uranus and Neptune: from Earth (α ≤ 3.1° / 1.9°) no phase effect; their phase terms are for spacecraft
+    case 'uranus':
+      return -7.110 - 8.4e-4 * (o.subLatDeg ?? 0);
+    case 'neptune':
+      return -7.00;   // since 2000 (it brightened from 1980 to 2000)
+    default: throw new Error(`unknown planet "${name}"`);
+  }
+}
+
+/**
+ * One planet as seen from the tower (geocentric; a planet's parallax is under 0.01°).
+ * `eq` / `dir` / `az` / `el` like sunState (true places: apparentBody adds refraction),
+ * `distAu` (Δ, from Earth), `sunDistAu` (r), `phaseAngleDeg` (sun–planet–Earth), `illumination`
+ * (lit share of the disc), `elongationDeg` (from the sun), `mag` (V), `diameterArcsec`,
+ * and for Saturn `ringTiltDeg` (toward Earth, signed).
+ */
+export function planetState(name, ms, observer = OBSERVER) {
+  if (!PLANET_FACTS[name]) throw new Error(`unknown planet "${name}"`);
+  const earth = planetHeliocentric('earth', ms);
+  let tau = 0, P, g;
+  for (let k = 0; k < 3; k++) {                                          // light time
+    P = planetHeliocentric(name, ms - tau * DAY_MS);
+    g = [P[0] - earth[0], P[1] - earth[1], P[2] - earth[2]];
+    tau = Math.hypot(g[0], g[1], g[2]) * LIGHT_DAYS_PER_AU;
+  }
+  const delta = Math.hypot(g[0], g[1], g[2]), r = Math.hypot(P[0], P[1], P[2]);
+  const alpha = Math.acos(clamp(dot(P, g) / (r * delta), -1, 1)) * R2D;
+  // to the equinox of date: general precession in longitude (IAU 2006, p_A), turning about the ecliptic pole
+  const T = daysJ2000(ms) / 36525, pa = (5028.796195 * T + 1.1054348 * T * T) / 3600 * D2R;
+  const gd = [g[0] * Math.cos(pa) - g[1] * Math.sin(pa), g[0] * Math.sin(pa) + g[1] * Math.cos(pa), g[2]];
+  const e = obliquityDeg(ms) * D2R;
+  const eq = norm([gd[0], gd[1] * Math.cos(e) - gd[2] * Math.sin(e), gd[1] * Math.sin(e) + gd[2] * Math.cos(e)]);
+  const dir = mul3(celestialMatrix(ms, observer.latDeg, observer.lonDeg), eq);
+  const f = PLANET_FACTS[name], extra = {};
+  let ringTiltDeg = null;
+  if (f.pole) {
+    const toEarth = eclJ2000ToEq([-g[0], -g[1], -g[2]]), toSun = eclJ2000ToEq([-P[0], -P[1], -P[2]]);
+    const bE = subLatitudeDeg(f.pole, toEarth, name === 'saturn' ? 0 : f.flattening);
+    const bS = subLatitudeDeg(f.pole, toSun, name === 'saturn' ? 0 : f.flattening);
+    if (name === 'saturn') {
+      ringTiltDeg = bE;
+      // the lit face of the rings is the one turned to the sun: seen from the other side they are dark
+      extra.ringDeg = bE * bS > 0 ? Math.sqrt(bE * bS) : 0;
+    } else extra.subLatDeg = (Math.abs(bE) + Math.abs(bS)) / 2;
+  }
+  const mag = 5 * Math.log10(r * delta) + planetAbsMagnitude(name, alpha, extra);
+  const sun = sunGeoEq(ms);
+  return {
+    name, zh: f.zh, eq, dir, ...dirToAzEl(dir), ...vecToRaDec(eq),
+    distAu: delta, sunDistAu: r, phaseAngleDeg: alpha, illumination: (1 + Math.cos(alpha * D2R)) / 2,
+    elongationDeg: angularDistanceDeg(eq, sun), mag,
+    diameterArcsec: 2 * f.radiusKm / (delta * AU_KM) * 206264.806, ringTiltDeg
+  };
+}
+/** All of PLANETS at moment `ms`. */
+export function planetsState(ms, observer = OBSERVER) { return PLANETS.map((n) => planetState(n, ms, observer)); }
+
 // ─── Atmospheric refraction (v0.3) ───────────────────────────────────────────
 /*
  * Air bends light toward the vertical, so the sun, moon and stars stand a little higher than their
