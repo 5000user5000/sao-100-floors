@@ -8,9 +8,11 @@
 
 let kernel;
 let clockT, lastNow, fpsAcc, fpsN, fpsShow, zoneName;
+let camFocus, camDir, camQ, camDesired; /* updateCamera 暫存向量，逐幀重用不配置 */
 
 
 function zoneAt(x,z){
+  if(kernel.player.pos.y>20&&Math.hypot(x-84,z-2)<30)return "熔爐競技場 · 守層 Boss";
   if(x<-52)return Math.hypot(x-kernel.NEST.x,z-kernel.NEST.z)<20?"西山 · 白龍巢穴":x<-74?"西山水晶柱群":"西部雪原";
   if(x>52)return x>88?"迷宮區 · 裂谷盡頭":"乾旱峽谷";
   if(kernel.player.pos.y>5)return "城牆巡邏道";
@@ -49,7 +51,7 @@ function updatePlayer(t,dt){
   var mag=Math.hypot(ix,iz);
   if(mag>1){ix/=mag;iz/=mag;mag=1;}
   p.sprinting=(kernel.keys.ShiftLeft||kernel.keys.ShiftRight||kernel.touchRun)&&mag>0.15;
-  var maxSp=p.sprinting?9.2:4.6;
+  var maxSp=(p.sprinting?9.2:4.6)*(p.speedMul||1); /* 擴充 Buff 移動倍率 */
   if(p.atkT>0)maxSp*=0.35;
   var fx=Math.sin(kernel.camYaw),fz=Math.cos(kernel.camYaw);
   var rx=-Math.cos(kernel.camYaw),rz=Math.sin(kernel.camYaw);
@@ -74,22 +76,32 @@ function updatePlayer(t,dt){
     if(kernel.dragon.dead<=0&&Math.hypot(kernel.dragon.x-p.pos.x,kernel.dragon.z-p.pos.z)<10)best=kernel.dragon;
     if(best)p.yaw=kernel.angLerp(p.yaw,Math.atan2(best.x-p.pos.x,best.z-p.pos.z),dt*10);
   }
-  p.pos.x+=p.vel.x*dt;p.pos.z+=p.vel.z*dt;
-  p.pos.x=kernel.clamp(p.pos.x,-128,112);p.pos.z=kernel.clamp(p.pos.z,-76,82);
+  /* 子步進防穿牆（比照 56 層 movement.js）：位移切成 <=0.25m 子步，每步解碰撞，
+     高速空中衝刺（17m/s）與低幀率大 dt 都不會一幀跨過薄牆。
+     限制：collide 為 AABB 近似，旋轉障礙（solid 的 ry）只在近 90° 時交換寬深，
+     中間角度的角落精度仍為近似；子步進保證不穿越，OBB 精確解算未做。 */
+  var moveX=p.vel.x*dt,moveZ=p.vel.z*dt;
+  var steps=Math.max(1,Math.min(32,Math.ceil(Math.hypot(moveX,moveZ)/0.25)));
+  var stepX=moveX/steps,stepZ=moveZ/steps;
   var cp={x:p.pos.x,z:p.pos.z};
-  kernel.collide(cp,0.46,p.pos.y);
-  /* NPC bodies are solid too */
-  kernel.npcs.forEach(function(n){
-    if(Math.abs(n.y-p.pos.y)>2.2)return;
-    var dx=cp.x-n.x,dz=cp.z-n.z,d=Math.hypot(dx,dz);
-    if(d<0.86&&d>0.001){cp.x=n.x+dx/d*0.86;cp.z=n.z+dz/d*0.86;}
-  });
-  kernel.monsters.forEach(function(m){
-    if(m.dead>0)return;
-    var dx=cp.x-m.x,dz=cp.z-m.z,d=Math.hypot(dx,dz),r=m.rig.kind==="wolf"?1.1:1.25;
-    if(d<r&&d>0.001){cp.x=m.x+dx/d*r;cp.z=m.z+dz/d*r;}
-  });
-  p.pos.x=cp.x;p.pos.z=cp.z;
+  for(var si=0;si<steps;si++){
+    p.pos.x+=stepX;p.pos.z+=stepZ;
+    p.pos.x=kernel.clamp(p.pos.x,-128,112);p.pos.z=kernel.clamp(p.pos.z,-76,82);
+    cp.x=p.pos.x;cp.z=p.pos.z;
+    kernel.collide(cp,0.46,p.pos.y);
+    /* NPC bodies are solid too */
+    kernel.npcs.forEach(function(n){
+      if(Math.abs(n.y-p.pos.y)>2.2)return;
+      var dx=cp.x-n.x,dz=cp.z-n.z,d=Math.hypot(dx,dz);
+      if(d<0.86&&d>0.001){cp.x=n.x+dx/d*0.86;cp.z=n.z+dz/d*0.86;}
+    });
+    kernel.monsters.forEach(function(m){
+      if(m.dead>0)return;
+      var dx=cp.x-m.x,dz=cp.z-m.z,d=Math.hypot(dx,dz),r=m.rig.kind==="wolf"?1.1:1.25;
+      if(d<r&&d>0.001){cp.x=m.x+dx/d*r;cp.z=m.z+dz/d*r;}
+    });
+    p.pos.x=cp.x;p.pos.z=cp.z;
+  }
   /* vertical */
   var g=kernel.groundAt(p.pos.x,p.pos.z,p.pos.y);
   if(!p.grounded||p.pos.y>g+0.02){
@@ -102,7 +114,7 @@ function updatePlayer(t,dt){
     }else p.grounded=false;
   }else{p.pos.y=g;p.vel.y=0;p.grounded=true;p.jumps=0;p.dashed=false;}
   p.speedNow=Math.hypot(p.vel.x,p.vel.z);
-  if(p.grounded)p.stamina=Math.min(100,p.stamina+dt*46);
+  if(p.grounded)p.stamina=Math.min(100,p.stamina+dt*46*(p.stamMul||1));
   var _st=kernel.$("stfill");
   _st.style.width=p.stamina+"%";
   _st.style.background=p.stamina<30?"linear-gradient(180deg,#ffb09a,#c7503c)":"linear-gradient(180deg,#ffe2a0,#e8a83e 55%,#b87a1e)";
@@ -158,7 +170,7 @@ function updatePlayer(t,dt){
   }else kernel.pc.legPose=0;
   for(var ai=kernel.airRings.length-1;ai>=0;ai--){var ar=kernel.airRings[ai];ar.t-=dt;
     ar.m.scale.addScalar(dt*5.2);ar.m.material.opacity=kernel.clamp(ar.t*2.2,0,1);
-    if(ar.t<=0){kernel.scene.remove(ar.m);kernel.airRings.splice(ai,1);}}
+    if(ar.t<=0){if(kernel.releaseAirRing)kernel.releaseAirRing(ar.m);else{kernel.scene.remove(ar.m);ar.m.material.dispose();}kernel.airRings.splice(ai,1);}}
   kernel.pc.yaw=p.yaw;
   kernel.pc.look=kernel.clamp(kernel.angDiff(p.yaw,kernel.camYaw)*0.35,-0.6,0.6);
   kernel.pc.g.position.copy(p.pos);
@@ -174,23 +186,40 @@ function updatePlayer(t,dt){
 
 function updateCamera(dt){
   var p=kernel.player;
+  if(!camFocus){camFocus=new kernel.V3();camDir=new kernel.V3();camQ=new kernel.V3();camDesired=new kernel.V3();}
+  /* 小遊戲專屬固定特寫機位（釣魚看浮標/打鐵看鐵砧，避柱與欄杆）：
+     minigames 設定 kernel.xCamOverride，結束清除，平滑進出。 */
+  if(kernel.xCamOverride){
+    var ov=kernel.xCamOverride;
+    camDesired.set(ov.pos[0],ov.pos[1],ov.pos[2]);
+    if(!updateCamera.init){kernel.camera.position.copy(camDesired);updateCamera.init=true;}
+    else kernel.camera.position.lerp(camDesired,1-Math.pow(0.0000015,dt));
+    kernel.camera.lookAt(ov.look[0],ov.look[1],ov.look[2]);
+    return;
+  }
+  /* 瞭望塔頂：臂長縮到 2.6m、maxPitch 限制拉入屋簷下（不穿錐頂/柱） */
+  var towerTop=p.pos.y>=9.5&&p.pos.x>-46.4&&p.pos.x<-39.6&&p.pos.z>24.6&&p.pos.z<31.4;
+  var effPitch=towerTop?Math.min(kernel.camPitch,0.22):kernel.camPitch;
   var targetDist=kernel.camDist+(p.sprinting&&p.speedNow>6?1.4:0);
+  if(towerTop)targetDist=Math.min(targetDist,2.6);
   var fovT=p.sprinting&&p.speedNow>6.5?64:55;
   if(Math.abs(kernel.camera.fov-fovT)>0.05){kernel.camera.fov=kernel.lerp(kernel.camera.fov,fovT,dt*4);kernel.camera.updateProjectionMatrix();}
-  var focus=new kernel.V3(p.pos.x,p.pos.y+2.05,p.pos.z);
-  var dir=new kernel.V3(-Math.sin(kernel.camYaw)*Math.cos(kernel.camPitch),Math.sin(kernel.camPitch)+0.16,-Math.cos(kernel.camYaw)*Math.cos(kernel.camPitch)).normalize();
+  /* 暫存向量重用，逐幀零配置；碰撞體仍線性掃描（命中即 break），空間格網未做 */
+  var focus=camFocus.set(p.pos.x,p.pos.y+2.05,p.pos.z);
+  var dir=camDir.set(-Math.sin(kernel.camYaw)*Math.cos(effPitch),Math.sin(effPitch)+0.16,-Math.cos(kernel.camYaw)*Math.cos(effPitch)).normalize();
   var dist=targetDist;
   /* boom collision: pull in before walls */
   for(var s=1.2;s<=targetDist;s+=0.55){
-    var q=focus.clone().addScaledVector(dir,s);
+    var q=camQ.copy(focus).addScaledVector(dir,s);
     var blocked=false;
     for(var i=0;i<kernel.colliders.length;i++){var c=kernel.colliders[i];
       if(c.off)continue;
       if(q.x>c.x1-0.25&&q.x<c.x2+0.25&&q.z>c.z1-0.25&&q.z<c.z2+0.25&&q.y<c.y1&&q.y>c.y0){blocked=true;break;}}
     if(blocked||q.y<kernel.groundAt(q.x,q.z,q.y)+0.5){dist=Math.max(1.6,s-0.7);break;}
   }
-  var desired=focus.clone().addScaledVector(dir,dist);
+  var desired=camDesired.copy(focus).addScaledVector(dir,dist);
   desired.y=Math.max(desired.y,kernel.groundAt(desired.x,desired.z,desired.y)+0.7,0.7);
+  if(towerTop)desired.y=Math.min(desired.y,13.35); /* 屋簷下限高 */
   if(!updateCamera.init){kernel.camera.position.copy(desired);updateCamera.init=true;}
   else kernel.camera.position.lerp(desired,1-Math.pow(0.0000015,dt));
   if(kernel.shake>0.003){
@@ -207,6 +236,7 @@ function updateCamera(dt){
 function updateWorld(t,dt){
   /* flags in the steel-city wind */
   kernel.flagMeshes.forEach(function(f){
+    if(!f.visible)return; /* 距離剔除的旗幟跳過頂點更新 */
     var pos=f.geometry.attributes.position,base=f.userData.base,ph=f.userData.phase,h=f.userData.h;
     for(var i=0;i<pos.count;i++){
       var x=base[i*3],y=base[i*3+1],k=-y/h;
@@ -245,7 +275,7 @@ function updateWorld(t,dt){
   /* forge fire + embers */
   var fl=1+Math.sin(t*11)*0.12+Math.sin(t*23+1)*0.08;
   kernel.forgeFire.scale.set(fl,0.78*(2-fl)*1.02,0.6);
-  kernel.forgeFire.userData.light.intensity=42+Math.sin(t*13)*9;
+  kernel.forgeFire.userData.light.intensity=42*(1+Math.sin(t*2.6)*0.12); /* #FF7A29 強度2.4×17.5 呼吸±12% */
   /* ingots */
   kernel.ingots.forEach(function(ig,i){
     if(ig.taken>0){ig.taken-=dt;if(ig.taken<=0)ig.g.visible=true;return}
@@ -263,11 +293,16 @@ function updateWorld(t,dt){
   }
   sp.needsUpdate=true;
   kernel.dustPts.material.opacity=kernel.clamp((px-30)/40,0,1)*0.5;
-  var dp=kernel.dustPts.geometry.attributes.position;
-  for(var j=0;j<kernel.dustSeed.length;j++){var d=kernel.dustSeed[j];
-    dp.setXYZ(j,px+((d[0]*80+t*(5+d[3]*5))%80)-40,0.3+d[1]*6,pz+(d[2]*70-35)+Math.sin(t*1.4+d[0]*8)*2);
+  if(kernel.dustPts.material.opacity<=0.001){
+    kernel.dustPts.visible=false; /* 不在峽谷：早退，不更新也不上傳粒子緩衝 */
+  }else{
+    kernel.dustPts.visible=true;
+    var dp=kernel.dustPts.geometry.attributes.position;
+    for(var j=0;j<kernel.dustSeed.length;j++){var d=kernel.dustSeed[j];
+      dp.setXYZ(j,px+((d[0]*80+t*(5+d[3]*5))%80)-40,0.3+d[1]*6,pz+(d[2]*70-35)+Math.sin(t*1.4+d[0]*8)*2);
+    }
+    dp.needsUpdate=true;
   }
-  dp.needsUpdate=true;
   var ep=kernel.emberPts.geometry.attributes.position;
   for(var k2=0;k2<kernel.emberSeed.length;k2++){var e=kernel.emberSeed[k2];
     var src=k2<90?[-34.6,15.4]:[k2<125?-44.6:44.6,4];
@@ -287,8 +322,8 @@ function updateWorld(t,dt){
   kernel.updateShards(dt);
   /* sun shadow follows the player */
   var off=kernel.sun.userData.off||new kernel.V3(66,42,34);
-  kernel.sun.position.set(px+off.x,off.y,pz+off.z);
-  kernel.sun.target.position.set(px,0,pz);
+  kernel.sun.position.set(px+off.x,kernel.player.pos.y+off.y,pz+off.z);
+  kernel.sun.target.position.set(px,kernel.player.pos.y,pz);
   kernel.skyUni.uTime.value=t;
 }
 
@@ -303,12 +338,17 @@ function resize(){
 function frame(){
   requestAnimationFrame(frame);
   var now=performance.now();
-  if(kernel.LOWPOWER&&frame.next&&now<frame.next)return; /* software rasterisers: leave idle gaps */
   var dt=kernel.clamp((now-lastNow)/1000,0.001,0.05);lastNow=now;
+  if(kernel.hitstopT>0){kernel.hitstopT-=dt;dt*=0.08;} /* hitstop：命中頓幀 */
+  var frameStart=now;
   clockT+=dt;var t=clockT;
   try{
     if(Math.abs(kernel.nightT-kernel.nightTarget)>0.0005){
       kernel.nightT=kernel.clamp(kernel.nightT+(kernel.nightTarget?dt*0.16:-dt*0.16),0,1);kernel.applySky();
+    }
+    /* 天空系統每幀推導 nightT 時，夜燈/亮窗也要跟著觸發（與 HUD 時間一致） */
+    if(Math.abs((kernel.nightT||0)-(frame.appliedNight==null?-1:frame.appliedNight))>0.01){
+      frame.appliedNight=kernel.nightT||0;kernel.applySky();
     }
     if(kernel.started)updatePlayer(t,dt);
     else{ /* idle cinematic drift behind the title */
@@ -319,7 +359,9 @@ function frame(){
     kernel.npcs.forEach(function(n){kernel.updateNPC(n,t,dt)});
     kernel.monsters.forEach(function(m){kernel.updateMonster(m,t,dt)});
     kernel.updateDragon(t,dt);
+    if(kernel.updateBoss)kernel.updateBoss(t,dt);
     updateWorld(t,dt);
+    if(kernel.updateExpansion)kernel.updateExpansion(t,dt); /* 世界擴充 */
     updateCamera(dt);
     kernel.updateDmgNumbers(dt);
     /* interaction prompt */
@@ -328,10 +370,25 @@ function frame(){
       var pr=kernel.$("prompt");
       if(kernel.currentInteract){pr.style.display="flex";kernel.$("promptText").textContent=kernel.currentInteract.label;}
       else pr.style.display="none";
-    }else kernel.$("prompt").style.display="none";
+    }else{kernel.currentInteract=null;kernel.$("prompt").style.display="none";}
     if((frame.n=(frame.n||0)+1)%3===1)kernel.renderer.shadowMap.needsUpdate=true;
     kernel.renderFrame();
-    if(kernel.LOWPOWER)frame.next=performance.now()+260;
+    /* 依實際幀耗時自適應降級（不節流輸入/物理/互動）：慢→降解析度/關陰影，快→逐步回復 */
+    var cost=performance.now()-frameStart;
+    frame.costEMA=frame.costEMA===undefined?cost:frame.costEMA*.92+cost*.08;
+    if((frame.qn=(frame.qn||0)+1)>=45){
+      frame.qn=0;
+      var lvl=frame.qlvl===undefined?(kernel.LOWPOWER?2:0):frame.qlvl;
+      if(frame.costEMA>26&&lvl<2)lvl++;
+      else if(frame.costEMA<11&&lvl>0)lvl--;
+      if(lvl!==frame.qlvl){
+        frame.qlvl=lvl;
+        kernel.renderer.setPixelRatio(lvl===0?Math.min(window.devicePixelRatio||1,1.5):lvl===1?1:0.6);
+        kernel.renderer.shadowMap.enabled=lvl<2;
+        if(kernel.scene)kernel.scene.traverse(function(o){if(o.material)o.material.needsUpdate=true});
+        resize();
+      }
+    }
     fpsAcc+=dt;fpsN++;
     if(fpsAcc>0.5){fpsShow=Math.round(fpsN/fpsAcc);fpsAcc=0;fpsN=0;
       if(kernel.$("stats").style.display==="block")
@@ -378,7 +435,11 @@ kernel.$("startBtn").textContent="進入鋼鐵之城";
 window.__game={scene:kernel.scene,keys:kernel.keys,jump:kernel.jump,colliders:kernel.colliders,player:kernel.player,npcs:kernel.npcs,monsters:kernel.monsters,dragon:kernel.dragon,renderer:kernel.renderer,
   tp:function(x,z,yaw,y){kernel.player.pos.set(x,y||0,z);kernel.player.vel.set(0,0,0);
     if(yaw!==undefined){kernel.player.yaw=yaw;kernel.camYaw=yaw;}updateCamera.init=false;},
-  night:function(v){kernel.nightTarget=v?1:0;kernel.nightT=v?1:0;kernel.applySky();
+  night:function(v){kernel.nightTarget=v?1:0;kernel.nightT=v?1:0;
+    /* 夜間截圖同步：天空時鐘、HUD 時間、燈光觸發同一時刻，不被 sky RAF 覆寫 */
+    if(kernel.SkyShared&&kernel.SkyShared.clock)kernel.SkyShared.clock.setHours(v?21.35:9.7);
+    else if(kernel.SkySystem)kernel.SkySystem.setHour(v?21.35:9.7);
+    kernel.applySky();
     kernel.$("btnNight").textContent=v?"迎接黎明":"夜幕降臨";},
   start:kernel.startGame,attack:kernel.startAttack,interact:kernel.doInteract,
   cam:function(yaw,pitch,dist){kernel.camYaw=yaw;if(pitch!==undefined)kernel.camPitch=pitch;

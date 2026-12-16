@@ -1,6 +1,21 @@
 /* 第 55 層 鋼鐵要塞格朗札姆 — 手機觸控與操作按鈕（原單檔第 89–127 行） */
 /* controls */
-#btns{position:fixed;z-index:8;right:14px;bottom:calc(86px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:grid;grid-template-columns:repeat(2,58px);gap:9px}
+/* UI 互斥：非觸控裝置預設隱藏右側圓形觸控鈕（跳躍/劍技/互動…），觸控裝置才顯示 */
+#btns{position:fixed;z-index:8;right:14px;bottom:calc(86px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:none;grid-template-columns:repeat(2,58px);gap:9px;transition:opacity .25s}
+body.touch #btns{display:grid}
+/* 非觸控（滑鼠/鍵盤）一律隱藏右側圓鈕與搖桿：body.touch 由 input.js
+   依 pointer:coarse / 首次觸控加上，不再用 media query 直接顯示，
+   避免混合裝置（觸控筆電）桌面模式疊出圓鈕。 */
+body:not(.touch) #btns,body:not(.touch) #joy{display:none!important}
+#inv{right:16px;transition:opacity .25s,visibility .25s} /* 桌面無觸控鈕，柯爾欄貼右下 */
+#help,#topbtns,#joy{transition:opacity .25s,visibility .25s}
+/* modal-open（地圖/面板/小遊戲/對話/介紹，由 dialogue.js syncModalUI 切換，
+   ui-modal 為舊名別名）：隱藏周邊操作列、鍵盤提示、觸控鈕與搖桿 */
+body.modal-open #help,body.modal-open #inv,body.modal-open #btns,
+body.modal-open #joy,body.modal-open #topbtns,body.modal-open #prompt,
+body.ui-modal #help,body.ui-modal #inv,body.ui-modal #btns,
+body.ui-modal #joy,body.ui-modal #topbtns,body.ui-modal #prompt{
+  opacity:0;visibility:hidden;pointer-events:none!important}
 .abtn{width:58px;height:58px;border-radius:50%;border:1px solid rgba(220,235,244,.65);background:rgba(14,22,30,.55);color:#eaf2f7;font-size:11px;letter-spacing:.08em;font-family:inherit;font-weight:700;backdrop-filter:blur(4px);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
 .abtn svg{width:19px;height:19px;stroke:#eaf2f7;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .abtn:active,.abtn.held{background:rgba(224,138,46,.75);border-color:#ffd9a8}
@@ -36,5 +51,10 @@ body.touch #help{display:none}
  #compass{display:none}
  #btns{bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
  #topbtns{top:calc(96px + env(safe-area-inset-top,0px))}
- #intro{bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+ /* 手機標題卡縮小壓低，避免遮住要塞玫瑰窗 */
+ #intro{bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(600px,96vw)}
+ #intro .card{padding:10px 14px 10px}
+ #intro h1{font-size:22px;margin:2px 0 0}
+ #intro p{font-size:11.5px;line-height:1.55;margin:6px auto 8px}
+ #intro .lic{margin-top:6px;font-size:8.5px}
 }

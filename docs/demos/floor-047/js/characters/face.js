@@ -13,7 +13,7 @@ let FACE_A, FACE_Y0, FACE_Y1;
 /* ---------- 頭模雕塑 ---------- */
 function headDims(o){
   if(o.kid)return {rx:.088,ry:.122,rz:.092};
-  return o.female?{rx:.082,ry:.119,rz:.090}:{rx:.085,ry:.121,rz:.093};
+  return o.female?{rx:.085,ry:.117,rz:.092}:{rx:.088,ry:.120,rz:.096}; // Gemini 頭模 RX/RY/RZ
 }
 
 function headPoint(u,o){ // u: 單位向量 -> 頭中心為原點的雕塑座標
@@ -21,8 +21,8 @@ function headPoint(u,o){ // u: 單位向量 -> 頭中心為原點的雕塑座標
   let x=u.x*d.rx, y=u.y*d.ry, z=u.z*d.rz;
   const t=kernel.clamp(-u.y,0,1);
   // 臉頰→下顎→尖下巴（女窄男方；後腦少收）
-  const jaw=o.kid?.28:F?.40:.27;
-  if(u.y<0)y*=.90;   // 下臉壓縮（動畫比例，非長臉）
+  const jaw=o.kid?.28:F?.44:.27; // 女下顎收尖 0.44
+  if(u.y<0)y*=.94;   // 下臉微壓縮（頭長 H≈0.24、chin≈1.56）
   const front=kernel.clamp(u.z*1.4+.55,0,1);
   x*=1-jaw*Math.pow(kernel.sstep(.02,1,t),1.55)*(.45+.55*front);
   x*=1+.075*Math.exp(-Math.pow((u.y+.14)/.26,2))*Math.abs(u.x);         // 顴骨/臉頰
@@ -30,8 +30,8 @@ function headPoint(u,o){ // u: 單位向量 -> 頭中心為原點的雕塑座標
   z+=.006*Math.exp(-Math.pow((u.y-.62)/.3,2))*kernel.clamp(u.z,0,1);            // 額頭
   if(u.z>.05){
     const g=(cx,cy,sx,sy)=>Math.exp(-(Math.pow((u.x-cx)/sx,2)+Math.pow((u.y-cy)/sy,2)));
-    z+= (F?.0105:.0145)*g(0,-.30,.15,.19);                               // 鼻頭
-    z+= .0042*g(0,-.02,.09,.30);                                         // 鼻樑
+    z+= (F?.0135:.0165)*g(0,-.30,.15,.19);                               // 鼻尖（依頭深等比，非字面 +0.075）
+    z+= .0075*g(0,-.02,.09,.30);                                         // 鼻樑（等比加強）
     z+= .0048*g(0,-.585,.20,.10);                                        // 嘴唇
     z+= .005*g(0,-.86,.22,.14);                                          // 下巴尖
     z+= (F?.0018:.0042)*g(0,.20,.62,.13);                                // 眉骨
@@ -66,17 +66,17 @@ function faceCanvas(o,closed){
       u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]]};
     /* 膚色層次：太陽穴/眼窩/鼻側/下唇陰影 + 額頭鼻樑高光（半透明疊在皮膚上） */
     for(const s of [-1,1]){
-      soft(X(s*.86),Y(.34),PX*.30,PY*.34,"rgba(196,128,104,.20)");       // 太陽穴
-      soft(X(s*.44),Y(.16),PX*.26,PY*.13,"rgba(198,132,110,.16)");       // 眼窩
-      soft(X(s*.62),Y(-.34),PX*.20,PY*.26,"rgba(200,134,108,.13)");      // 臉頰側
-      soft(X(s*.30),Y(-.78),PX*.20,PY*.12,"rgba(190,120,98,.15)");       // 下顎
+      soft(X(s*.86),Y(.34),PX*.30,PY*.34,"rgba(232,178,154,.20)");       // 太陽穴
+      soft(X(s*.44),Y(.16),PX*.26,PY*.13,"rgba(232,178,154,.16)");       // 眼窩
+      soft(X(s*.62),Y(-.34),PX*.20,PY*.26,"rgba(232,178,154,.13)");      // 臉頰側
+      soft(X(s*.30),Y(-.78),PX*.20,PY*.12,"rgba(232,178,154,.15)");       // 下顎
     }
     soft(X(0),Y(.52),PX*.34,PY*.22,"rgba(255,240,226,.34)");             // 額頭光
     soft(X(0),Y(-.72),PX*.13,PY*.07,"rgba(186,116,94,.20)");             // 下唇影
     soft(X(0),Y(-.88),PX*.12,PY*.08,"rgba(255,238,224,.26)");            // 下巴光
     /* 腮紅 */
     if(!old||F)for(const s of [-1,1]){
-      const a=o.kid?.42:F?.26:.10;
+      const a=o.kid?.42:F?.32:.10; // 女腮紅 0.32
       soft(X(s*.54),Y(-.31),PX*.32,PY*.11,"rgba(244,128,138,"+a+")");
       soft(X(s*.46),Y(-.26),PX*.16,PY*.08,"rgba(250,150,152,"+(a*.8)+")");
       if(F){g.strokeStyle="rgba(232,110,124,.30)";g.lineWidth=W*.006;
@@ -84,8 +84,8 @@ function faceCanvas(o,closed){
           g.beginPath();g.moveTo(bx-PX*.035,by+PY*.02);g.lineTo(bx+PX*.035,by-PY*.025);g.stroke()}}
     }
     /* 眼睛 */
-    const eyeA=o.kid?.47:.44, eyeY=o.kid?-.03:F?-.015:.012;
-    const eW=(o.kid?.29:F?.272:.232)*PX, eH=(o.kid?.20:F?.188:old?.112:.136)*PY;
+    const eyeA=o.kid?.47:F?.44:.42, eyeY=o.kid?-.03:-.10; // ex≈0.036、ey≈-0.012m（單位換算）
+    const eW=(o.kid?.29:F?.272:.232)*PX, eH=(o.kid?.20:F?.165:old?.112:.135)*PY; // eh 女≈0.037／男≈0.030 全高換算
     for(const s of [-1,1]){
       const cx=X(s*eyeA), cy=Y(eyeY);
       const inner=[cx-s*eW,cy+eH*.14], outer=[cx+s*eW*1.02,cy-eH*.16];
@@ -133,7 +133,7 @@ function faceCanvas(o,closed){
         /* 瞳孔周圍亮環 + 下方反光月牙 */
         g.strokeStyle=kernel.css(kernel.cMix(kernel.cShade(iris,.26,.1),0xffe9c4,.45),.85);g.lineWidth=W*.008;
         g.beginPath();g.ellipse(ix,iy,irx*.46,iry*.46,0,0,7);g.stroke();
-        soft(ix,iy+iry*.72,irx*.72,iry*.34,"rgba(190,240,255,.55)");
+        soft(ix,iy+iry*.72,irx*.72,iry*.34,"rgba(190,240,255,.74)"); // 下月牙 +35%
         soft(ix,iy+iry*.55,irx*.5,iry*.3,kernel.css(kernel.cShade(iris,.3,.05),.5));
         /* 瞳孔 */
         const pg=g.createRadialGradient(ix,iy,1,ix,iy,irx*.42);
@@ -146,13 +146,13 @@ function faceCanvas(o,closed){
         g.beginPath();g.ellipse(ix,iy,irx*.90,iry*.90,0,0,7);g.stroke();
         /* 睫毛投影（上眼瞼壓暗） */
         const sh=g.createLinearGradient(0,cy-eH*1.1,0,cy+eH*.25);
-        sh.addColorStop(0,"rgba(24,10,22,.62)");sh.addColorStop(1,"rgba(24,10,22,0)");
+        sh.addColorStop(0,"rgba(24,10,22,.55)"); // 虹膜上暗壓 55%sh.addColorStop(1,"rgba(24,10,22,0)");
         g.fillStyle=sh;g.fillRect(cx-eW*1.2,cy-eH*1.2,eW*2.4,eH*1.5);
         /* 高光：主光點 + 次光點 + 星芒 */
         g.fillStyle="rgba(255,255,255,.98)";
-        g.beginPath();g.ellipse(ix-irx*.34,iy-iry*.40,irx*.24,iry*.20,-.4,0,7);g.fill();
+        g.beginPath();g.ellipse(ix-irx*.32,iy-iry*.38,irx*.16,iry*.14,-.4,0,7);g.fill(); // 主高光 0.16ir 左上
         g.fillStyle="rgba(255,255,255,.9)";
-        g.beginPath();g.arc(ix+irx*.36,iy+iry*.42,irx*.13,0,7);g.fill();
+        g.beginPath();g.arc(ix+irx*.36,iy+iry*.42,irx*.07,0,7);g.fill(); // 副高光 0.07ir 右下
         g.beginPath();g.arc(ix+irx*.52,iy-iry*.12,irx*.07,0,7);g.fill();
         soft(ix-irx*.34,iy-iry*.40,irx*.5,iry*.36,"rgba(255,255,255,.35)");
         g.restore();

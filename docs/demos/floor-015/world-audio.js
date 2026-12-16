@@ -28,6 +28,9 @@ export class Floor015WorldAudio {
     this._windGain = null;
     this._windFilter = null;
     this._lastDeepPulse = 0;
+    this._critFilter = null;
+    this._criticalHp = false;
+    this._lastHeartbeat = 0;
   }
 
   ensure() {
@@ -39,13 +42,20 @@ export class Floor015WorldAudio {
       this.master.gain.value = this.muted ? 0 : 0.65;
       this.master.connect(this.ctx.destination);
 
+      // SAO Critical HP (<20%) Lowpass Filter Bus (22kHz normal -> 420Hz lowpass tension!)
+      this._critFilter = this.ctx.createBiquadFilter();
+      this._critFilter.type = 'lowpass';
+      this._critFilter.frequency.value = 22000;
+      this._critFilter.Q.value = 0.85;
+      this._critFilter.connect(this.master);
+
       this.bgmBus = this.ctx.createGain();
       this.bgmBus.gain.value = 0.24 * this.ambientLevel;
-      this.bgmBus.connect(this.master);
+      this.bgmBus.connect(this._critFilter);
 
       this.ambBus = this.ctx.createGain();
       this.ambBus.gain.value = 0.26 * this.ambientLevel;
-      this.ambBus.connect(this.master);
+      this.ambBus.connect(this._critFilter);
 
       this.sfxBus = this.ctx.createGain();
       this.sfxBus.gain.value = 0.80 * this.effectsLevel;
@@ -317,15 +327,107 @@ export class Floor015WorldAudio {
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
+    // v4.0 +-120 cents random pitch micro-variation so consecutive strikes sound organic
+    const pitchMult = Math.pow(2, ((Math.random() * 240 - 120) / 1200));
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = armored ? 'square' : 'triangle';
-    osc.frequency.setValueAtTime(armored ? 1120 : 185, now);
-    osc.frequency.exponentialRampToValueAtTime(armored ? 620 : 48, now + 0.14);
+    osc.frequency.setValueAtTime((armored ? 1120 : 185) * pitchMult, now);
+    osc.frequency.exponentialRampToValueAtTime((armored ? 620 : 48) * pitchMult, now + 0.14);
     g.gain.setValueAtTime(armored ? 0.12 : 0.28, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
     osc.connect(g); g.connect(this.sfxBus);
     osc.start(now); osc.stop(now + 0.18);
+  }
+
+  /** Metallic Clash Parry / Just-Evade resonance (+-120 cents pitch variation) */
+  playParryClash() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const pitchMult = Math.pow(2, ((Math.random() * 240 - 120) / 1200));
+    [1480, 2340, 3120].forEach((freq, idx) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = idx === 0 ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(freq * pitchMult, now);
+      o.frequency.exponentialRampToValueAtTime(freq * pitchMult * 0.92, now + 0.34);
+      g.gain.setValueAtTime(0.18 / (idx + 1), now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+      o.connect(g); g.connect(this.sfxBus);
+      o.start(now); o.stop(now + 0.38);
+    });
+  }
+
+  /** SAO Safe-Zone Purple Hex Barrier crystalline deflection chime */
+  playSafeZoneBarrier() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [740, 1110, 1480].forEach((f, idx) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, now + idx * 0.02);
+      g.gain.setValueAtTime(0.11 / (idx + 1), now + idx * 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      o.connect(g); g.connect(this.sfxBus);
+      o.start(now + idx * 0.02); o.stop(now + 0.30);
+    });
+  }
+
+  /** SAO Switch! Phantom Dash whoosh + harmonic cue */
+  playSwitchDash() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this._getNoiseBuffer();
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(620, now);
+    f.frequency.exponentialRampToValueAtTime(2800, now + 0.16);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.24, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    src.connect(f); f.connect(g); g.connect(this.sfxBus);
+    src.start(now, 0, 0.24);
+    [587.33, 880, 1174.66].forEach((freq, i) => {
+      const o = ctx.createOscillator();
+      const og = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, now + i * 0.03);
+      og.gain.setValueAtTime(0.12, now + i * 0.03);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+      o.connect(og); og.connect(this.sfxBus);
+      o.start(now + i * 0.03); o.stop(now + 0.28);
+    });
+  }
+
+  /** SAO Critical HP (<20%) 420Hz Lowpass sweep + subtle heartbeat thump */
+  setCriticalHpMode(active) {
+    const flag = !!active;
+    if (!this.ctx || !this._critFilter) return;
+    const now = this.ctx.currentTime;
+    if (flag !== this._criticalHp) {
+      this._criticalHp = flag;
+      this._critFilter.frequency.setTargetAtTime(flag ? 420 : 22000, now, 0.25);
+    }
+    if (flag && now - this._lastHeartbeat >= 0.92) {
+      this._lastHeartbeat = now;
+      [0, 0.20].forEach((offset, idx) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(idx === 0 ? 64 : 52, now + offset);
+        o.frequency.exponentialRampToValueAtTime(34, now + offset + 0.14);
+        g.gain.setValueAtTime(0.0001, now + offset);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.22 : 0.15, now + offset + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.16);
+        o.connect(g); g.connect(this.sfxBus);
+        o.start(now + offset); o.stop(now + offset + 0.18);
+      });
+    }
   }
 
   playShatter() {

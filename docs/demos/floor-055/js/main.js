@@ -23,6 +23,7 @@ import * as m10 from './world/teleport-gate.js';
 import * as m11 from './world/town.js';
 import * as m12 from './world/snowfield.js';
 import * as m13 from './world/canyon.js';
+import * as mArt from './world/art-polish.js';
 import * as m14 from './systems/particles.js';
 import * as m15 from './characters/figure-core.js';
 import * as m16 from './characters/face.js';
@@ -40,9 +41,18 @@ import * as m27 from './systems/dialogue.js';
 import * as m28 from './systems/interaction.js';
 import * as m29 from './systems/input.js';
 import * as m30 from './systems/daynight.js';
+import * as mSky from './systems/sky-system.js';
+import * as mSkyBridge from './systems/sky-bridge.js';
 import * as m31 from './systems/loop.js';
+import * as x1 from './world/expansion-places.js';
+import * as x2 from './world/exploration.js';
+import * as x3 from './ui/expansion-ui.js';
+import * as x4 from './systems/npc-schedule.js';
+import * as x5 from './systems/expansion.js';
+import * as m32 from './characters/boss-ironlord.js';
+import * as m33 from './systems/boss.js';
 
-const modules = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31];
+const modules = [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, mArt, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, mSky, mSkyBridge, x1, x2, x3, x4, x5, m32, m33, m31];
 
 // 原單檔把 Three.js 與 addons 打包成全域 THREE；模組版用 importmap 載入，
 // 再組回同形狀的物件，場景程式碼一行不用改。

@@ -1,10 +1,11 @@
 // 光影後處理（floor-041 coastLight 移植版，經 upgraded HTML 對照整合）：
 // eye/slope 法線重建＋14 點黃金角接觸 AO＋四分之一解析 bloom＋白牆防過曝曲線＋暗角。
-// 場景先繪進帶 DepthTexture 的 HalfFloat RT（WebGL2 MSAA），再以全螢幕 grade shader 輸出。
+// 場景先繪進帶 DepthTexture 的 RT（WebGL2 MSAA，UnsignedByte，同 main），再以全螢幕 grade shader 輸出。
 // 降級鏈：coast 管線 → 共用 aincrad-lighting → 直繪；eco 直接直繪。badge 明示狀態，不黑畫面。
 export function createFloorLighting(renderer, scene, camera, badgeEl) {
   const ecoParam = new URLSearchParams(location.search).get('eco');
   const lowEnd = Math.min(innerWidth, innerHeight) < 480 && (navigator.hardwareConcurrency || 8) <= 4;
+  const touchNarrow = Math.min(innerWidth, innerHeight) < 640 && matchMedia('(pointer: coarse)').matches; // provisional，待實機 p95 驗
   const eco = ecoParam === '1' || (ecoParam !== '0' && lowEnd);
   let coast = null;      // { render(), resize(), setNight() }
   let pipeline = null;   // aincrad 降級管線
@@ -30,11 +31,13 @@ export function createFloorLighting(renderer, scene, camera, badgeEl) {
     const THREE = await import('three');
     if (!renderer.capabilities.isWebGL2) throw new Error('coast pipeline requires WebGL2');
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    // HalfFloat 撤回：aincrad-lighting 檔頭明示避開 HalfFloat 白屏陷阱；本管線未實機前維持 main 的 UnsignedByte。
+    const rtType = THREE.UnsignedByteType;
     const surface = new THREE.WebGLRenderTarget(size.x, size.y, {
-      samples: Math.min(renderer.capabilities.maxSamples || 0, 4)
+      samples: Math.min(renderer.capabilities.maxSamples || 0, touchNarrow ? 2 : 4), type: rtType
     });
     surface.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType);
-    const lightRT = new THREE.WebGLRenderTarget(Math.ceil(size.x / 4), Math.ceil(size.y / 4), { depthBuffer: false });
+    const lightRT = new THREE.WebGLRenderTarget(Math.ceil(size.x / 4), Math.ceil(size.y / 4), { depthBuffer: false, type: rtType });
     const texel = { value: new THREE.Vector2(1 / size.x, 1 / size.y) };
     const stretch = { value: new THREE.Vector2(2 / camera.projectionMatrix.elements[0], 2 / camera.projectionMatrix.elements[5]) };
     const frustum = { value: new THREE.Vector2(camera.near, camera.far) };
@@ -79,8 +82,8 @@ export function createFloorLighting(renderer, scene, camera, badgeEl) {
         float r=clamp(-p.z*.079,.21,1.96), occ=0.;
         float init=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583))))*3.;
         vec2 dir=vec2(cos(init),sin(init));
-        for(int i=0;i<14;i++){
-          float s=(float(i)+1.)/14.;
+        for(int i=0;i<${touchNarrow ? 8 : 14};i++){
+          float s=(float(i)+1.)/${touchNarrow ? '8.' : '14.'};
           vec2 xy=coord+dir*(.057+s*s*.943)*r/(-p.z*stretch);
           vec3 d=eye(xy)-p;
           float dist=max(.00001,length(d));

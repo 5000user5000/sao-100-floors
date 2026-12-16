@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="830" viewBox="0 0 1600 830" font-family="Noto Sans CJK TC">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#f2c14e"/>
+    </marker>
+    <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7fd1a0"/>
+    </marker>
+    <style>
+      .t{fill:#e8ecf1}
+      .m{fill:#aab4c0}
+      .h{font-weight:700}
+      .mono{font-family:"DejaVu Sans Mono",monospace}
+    </style>
+  </defs>
+  <rect width="1600" height="830" fill="#14181f"/>
+
+<title>The Seed 與百層世界：目前的樓層檢查範圍</title>
+<text x="50" y="67" font-size="44" font-weight="700" fill="#e8ecf1" text-anchor="start">The Seed × SAO 100 Floors</text>
+<text x="1180" y="64" font-size="28" font-weight="400" fill="#bac7d6" text-anchor="start">檢查現況  /  2026-12-16</text>
+<rect x="48" y="110" width="642" height="186" rx="18" fill="#1b2430" stroke="#7fd1a0" stroke-width="2"/>
+<text x="78" y="166" font-size="33" font-weight="700" fill="#7fd1a0" text-anchor="start">The Seed</text>
+<text x="78" y="220" font-size="28" font-weight="400" fill="#e8ecf1" text-anchor="start">定義世界包格式，提供 Python SDK。</text>
+<text x="78" y="264" font-size="26" font-weight="400" fill="#bac7d6" text-anchor="start">ECOSYSTEM.md 登記了百層世界。</text>
+<rect x="910" y="110" width="642" height="186" rx="18" fill="#1b2430" stroke="#90bcff" stroke-width="2"/>
+<text x="940" y="166" font-size="33" font-weight="700" fill="#90bcff" text-anchor="start">SAO 100 Floors  /  World-Pack #001</text>
+<text x="940" y="220" font-size="28" font-weight="400" fill="#e8ecf1" text-anchor="start">社群已建立 56 個樓層目錄。</text>
+<text x="940" y="264" font-size="26" font-weight="400" fill="#bac7d6" text-anchor="start">systems/cardinal/seed/ 存放 SDK 唯讀副本。</text>
+<text x="800" y="181" font-size="25" font-weight="700" fill="#f2c14e" text-anchor="middle">sync_seed.py</text>
+<path d="M710,204 H886" fill="none" stroke="#f2c14e" stroke-width="4" marker-end="url(#arr)"/>
+<text x="800" y="250" font-size="24" font-weight="400" fill="#f2c14e" text-anchor="middle">同步指定版本</text>
+<rect x="48" y="326" width="1504" height="226" rx="18" fill="#1b2430" stroke="none" stroke-width="2"/>
+<text x="80" y="384" font-size="34" font-weight="700" fill="#e8ecf1" text-anchor="start">第一層示範：先轉成世界包，再用 SDK 檢查</text>
+<rect x="80" y="411" width="312" height="111" rx="18" fill="#222e3c" stroke="none" stroke-width="2"/>
+<text x="236" y="455" font-size="27" font-weight="700" fill="#90bcff" text-anchor="middle">樓層原稿</text>
+<text x="236" y="497" font-size="26" font-weight="400" fill="#e8ecf1" text-anchor="middle">floors/floor-001</text>
+<path d="M402,466 h42" fill="none" stroke="#7fd1a0" stroke-width="3" marker-end="url(#arrg)"/>
+<rect x="456" y="411" width="312" height="111" rx="18" fill="#222e3c" stroke="none" stroke-width="2"/>
+<text x="612" y="455" font-size="27" font-weight="700" fill="#90bcff" text-anchor="middle">示範轉換器</text>
+<text x="612" y="497" font-size="26" font-weight="400" fill="#e8ecf1" text-anchor="middle">convert_floors.py</text>
+<path d="M778,466 h42" fill="none" stroke="#7fd1a0" stroke-width="3" marker-end="url(#arrg)"/>
+<rect x="832" y="411" width="312" height="111" rx="18" fill="#222e3c" stroke="none" stroke-width="2"/>
+<text x="988" y="455" font-size="27" font-weight="700" fill="#90bcff" text-anchor="middle">世界包</text>
+<text x="988" y="497" font-size="26" font-weight="400" fill="#e8ecf1" text-anchor="middle">含第一層區域</text>
+<path d="M1154,466 h42" fill="none" stroke="#7fd1a0" stroke-width="3" marker-end="url(#arrg)"/>
+<rect x="1208" y="411" width="312" height="111" rx="18" fill="#203a33" stroke="none" stroke-width="2"/>
+<text x="1364" y="455" font-size="27" font-weight="700" fill="#7fd1a0" text-anchor="middle">SDK 嚴格稽核</text>
+<text x="1364" y="497" font-size="26" font-weight="400" fill="#e8ecf1" text-anchor="middle">seed audit --strict</text>
+<rect x="48" y="582" width="1504" height="206" rx="18" fill="#1b2430" stroke="none" stroke-width="2"/>
+<text x="80" y="640" font-size="34" font-weight="700" fill="#e8ecf1" text-anchor="start">送往 main 的 PR 目前會檢查什麼？</text>
+<text x="80" y="696" font-size="29" font-weight="400" fill="#bac7d6" text-anchor="start">樓層規格、生物資料、SDK 副本是否與指定版本一致，以及第一層示範轉換器的測試。</text>
+<text x="80" y="752" font-size="30" font-weight="700" fill="#f2c14e" text-anchor="start">目前還沒有逐層檢查：每一層交給引擎的世界包，能不能通過嚴格稽核？</text>
+</svg>

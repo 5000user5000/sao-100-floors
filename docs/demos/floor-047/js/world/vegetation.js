@@ -25,18 +25,36 @@ function buildTrees(){
     return kernel.THREE.BufferGeometryUtils.mergeGeometries(items.map(([g,m,c])=>kernel.prepGeo(g,m,c)),false);
   }
   function rr2(R,a,b){return a+R()*(b-a)}
-  function canopyGeo(seed,spread){
+  function canopyGeo(seed,spread,top,inner){
+    /* Gemini 美術審查：Icosahedron detail=1、頂點擾動振幅 .22–.32、每棵 12 簇（9–14 內）
+       半徑 .7–1.6m；頂層 top、內暗層 inner。頂點色存 inner/top 比值、實例色存 top，
+       相乘還原兩色（櫻：頂 #FFB7D5、內暗 #D46A92）；同樹種共用一份幾何 + InstancedMesh。 */
     const R=kernel.mulberry(seed),items=[];
-    items.push([kernel.blobGeo(2.5,seed,.5),kernel.M(0,6.4,0),0xffffff]);
-    for(let i=0;i<8;i++){const a=i/8*kernel.TAU+R()*.7,d=(1.7+R()*1.3)*spread;
-      items.push([kernel.blobGeo(1.35+R()*.8,seed+i*3,.6),
-        kernel.M(Math.cos(a)*d,5.3+R()*1.7-Math.abs(d)*.16,Math.sin(a)*d,R()*3),0xffffff]);}
-    items.push([kernel.blobGeo(1.6,seed+40,.55),kernel.M(rr2(R,-.7,.7),7.9,rr2(R,-.7,.7)),0xffffff]);
+    const tc=new kernel.THREE.Color(top),ic=new kernel.THREE.Color(inner);
+    const innerRatio=new kernel.THREE.Color(ic.r/tc.r,ic.g/tc.g,ic.b/tc.b);
+    const amp=()=>.22+R()*.10; // .22–.32
+    // 內暗層：4 簇低位大簇（半徑 1.2–1.6）
+    for(let i=0;i<4;i++){const a=i/4*kernel.TAU+R()*.8,d=(.7+R()*.8)*spread;
+      items.push([kernel.blobGeo(1.2+R()*.4,seed+i*3,amp(),1),
+        kernel.M(Math.cos(a)*d,5.35+R()*.75,Math.sin(a)*d,R()*3),innerRatio]);}
+    // 頂/外層：7 簇環繞（半徑 .7–1.35）
+    for(let i=0;i<7;i++){const a=i/7*kernel.TAU+R()*.6,d=(1.9+R()*1.0)*spread;
+      items.push([kernel.blobGeo(.7+R()*.65,seed+20+i*3,amp(),1),
+        kernel.M(Math.cos(a)*d,6.15+R()*1.15-Math.abs(d)*.14,Math.sin(a)*d,R()*3),0xffffff]);}
+    // 冠頂：1 簇（半徑 1.1–1.6）
+    items.push([kernel.blobGeo(1.1+R()*.5,seed+40,amp(),1),
+      kernel.M(rr2(R,-.6,.6),7.75,rr2(R,-.6,.6)),0xffffff]);
     return kernel.THREE.BufferGeometryUtils.mergeGeometries(items.map(([g,m,c])=>kernel.prepGeo(g,m,c)),false);
   }
   // 佈點
   const spots=[];
-  function addTree(x,z,kind,s){spots.push({x,z,kind,s:s||kernel.rr(.85,1.3),ry:kernel.rr(0,kernel.TAU)})}
+  function addTree(x,z,kind,s){
+    // 門前淨空：樹不擋建築門口進出（逐棟探針修正）
+    if(kernel.buildings&&kernel.localToWorld)for(const b of kernel.buildings){
+      const dp=kernel.localToWorld(b,b.doorX||0,b.d/2+1.3);
+      if(Math.hypot(x-dp.x,z-dp.z)<3.4)return;
+    }
+    spots.push({x,z,kind,s:s||kernel.rr(.85,1.3),ry:kernel.rr(0,kernel.TAU)})}
   // 城鎮行道櫻
   for(const z of [8,-6,-16])for(const s of [-1,1])addTree(s*9.8,z+kernel.rr(-1,1),"sakura",kernel.rr(.95,1.15));
   for(let i=0;i<7;i++){const a=i/7*kernel.TAU+.5;if(Math.abs(Math.sin(a))>.9)continue;
@@ -59,16 +77,17 @@ function buildTrees(){
     if(Math.hypot(x-kernel.HILL.x,z-kernel.HILL.z)<17)continue;
     if(z<-16&&z>-84&&Math.abs(x-kernel.pathX(z))<9)continue;
     if(Math.hypot(x-kernel.POND.x,z-kernel.POND.z)<kernel.POND.r+3)continue;
+    if(Math.hypot(x,z+146)<36)continue; /* 巨花競技場淨空 */
     if(kernel.fieldAt(x,z)&&kernel.rng()>.22)continue;
     addTree(x,z,kernel.rng()>.52?"green":kernel.rng()>.5?"sakura":"white",kernel.rr(.9,1.7));
   }
   // 池畔垂柳感（綠樹壓低）
   addTree(kernel.POND.x-13,kernel.POND.z-4,"willow",1.35);addTree(kernel.POND.x+12,kernel.POND.z+6,"willow",1.2);addTree(kernel.POND.x+4,kernel.POND.z-13,"sakura",1.25);
-  const kinds={
-    sakura:{c:[0xf78fb4,0xf9a8c2,0xf27da6,0xfbbed2],seed:31},
-    white:{c:[0xf4ecdc,0xefe4d2,0xf8f0e2],seed:47},
-    green:{c:[0x4a6e38,0x3f6332,0x577a40,0x466a36],seed:61},
-    willow:{c:[0x7d9a58,0x6d8f52],seed:73},
+  const kinds={ // top=頂層色（實例色）/ inner=內暗層色（頂點色比值還原）
+    sakura:{top:0xffb7d5,inner:0xd46a92,seed:31}, // Gemini 指定 #FFB7D5 / #D46A92
+    white:{top:0xf8f0e2,inner:0xcdb49c,seed:47},
+    green:{top:0x66b84c,inner:0x3b7a4a,seed:61}, // 草受光/暗部
+    willow:{top:0x66b84c,inner:0x357044,seed:73},
   };
   const trunkG=trunkGeo(301,.7), trunkG2=trunkGeo(307,-.9);
   const byKind={};
@@ -82,12 +101,12 @@ function buildTrees(){
   }
   for(const k in byKind){
     const list=byKind[k], cfg=kinds[k];
-    const cg=canopyGeo(cfg.seed,k==="willow"?1.25:1);
+    const cg=canopyGeo(cfg.seed,k==="willow"?1.25:1,cfg.top,cfg.inner);
     const im=new kernel.THREE.InstancedMesh(cg,kernel.MAT.canopy,list.length);
     const c=new kernel.THREE.Color();
     list.forEach((s2,i)=>{
       im.setMatrixAt(i,kernel.M(s2.x,kernel.groundH(s2.x,s2.z)-.15,s2.z,s2.ry,0,0,s2.s,s2.s*(k==="willow"?.82:1),s2.s));
-      im.setColorAt(i,c.set(kernel.pick(cfg.c)).offsetHSL(kernel.rr(-.012,.012),kernel.rr(-.04,.04),kernel.rr(-.03,.03)));
+      im.setColorAt(i,c.set(cfg.top).offsetHSL(kernel.rr(-.012,.012),kernel.rr(-.04,.04),kernel.rr(-.03,.03)));
       if(Math.hypot(s2.x,s2.z+18)<165)kernel.colCircle(s2.x,s2.z,.55*s2.s);
       kernel.treeSpots.push(s2);
     });
@@ -98,7 +117,8 @@ function buildTrees(){
   for(let i=0;i<46;i++){
     const x=kernel.rr(-135,95),z=kernel.rr(-185,-128)-(Math.abs(x)<30?14:0);
     if(Math.hypot(x-kernel.HILL.x,z-kernel.HILL.z)<46)continue;
-    giantStems.push({x,z,h:kernel.rr(13,26),lean:kernel.rr(-.14,.14),ry:kernel.rr(0,kernel.TAU),col:kernel.pick([0xe86a7a,0xf2a0c0,0x9a7fc9,0xf2c94c,0xf4e3ea,0x6f9fd8,0xff9a3c])});
+    if(Math.hypot(x,z+146)<34)continue; /* 巨花競技場淨空（柱陣自建） */
+    giantStems.push({x,z,h:kernel.rr(13,26),lean:kernel.rr(-.14,.14),ry:kernel.rr(0,kernel.TAU),col:kernel.pick([0xff6b9d,0xffc83d,0xa882f5,0x63b3ff,0xfff9f0])});
   }
   for(const g2 of giantStems){
     const y=kernel.groundH(g2.x,g2.z),base=kernel.M(g2.x,y-1,g2.z,g2.ry,0,g2.lean);
@@ -121,7 +141,7 @@ function buildTrees(){
     for(let i=0;i<12;i++){const a=i/12*kernel.TAU;
       kernel.put("stone",kernel.BOX(2.4,5.5,1.4),kernel.MM(base,kernel.M(Math.cos(a)*15.4,93,Math.sin(a)*15.4,-a)),0x9aa4ae);
       kernel.put("solid",kernel.BOX(1.1,2.6,.3),kernel.MM(base,kernel.M(Math.cos(a+.26)*14.2,30+(i%4)*15,Math.sin(a+.26)*14.2,-a-.26+Math.PI/2)),0x2c343e);}
-    kernel.put("roof",kernel.CONE(9,15,18),kernel.MM(base,kernel.M(0,98,0)),0x4a5d6e);
+    kernel.put("roof",kernel.CONE(9,15,18),kernel.MM(base,kernel.M(0,98,0)),0x5d6f8a);
     kernel.put("crystal",kernel.lathe([[.001,0],[1.1,2.4],[.001,6.4]],10),kernel.MM(base,kernel.M(0,104,0)),0x7fc8f2);
   }
 }

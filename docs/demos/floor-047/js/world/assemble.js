@@ -26,9 +26,11 @@ kernel._mark("preinit");
   const msg=kernel.$("loadmsg");
   const step=async(t,fn)=>{msg.textContent=t;const _a=performance.now();await new Promise(r=>setTimeout(r,16));const _t=performance.now();fn();};
   await step("正在蓋花街與教堂…",kernel.buildTown);
+  await step("正在佈置室內、寶箱與許願池…",kernel.buildExpansion);
   await step("正在鋪回憶之丘的白石…",kernel.buildShrine);
   await step("正在種櫻花與巨大花…",kernel.buildTrees);
   await step("正在灑花海…",()=>{window.__flowers=kernel.buildFlowers()});
+  await step("正在搭攀花棚架…",kernel.buildArtPolish); // 批次合併，須在 flushBatches 前
   await step("正在上漆與光影…",()=>{
     kernel.flushBatches();
     for(let i=0;i<4;i++){const L=new kernel.THREE.PointLight(0xffc06a,0,17,1.9);kernel.scene.add(L);kernel.nightLights.push(L)}

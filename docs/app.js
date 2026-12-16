@@ -34,6 +34,7 @@ const COPY = {
     btnPlay3DBoss: (n) => `🌊 Link Start · 進入第 ${n} 層 3D 完整世界`,
     btnPlay3DF020: '☀️ Link Start · 試玩第 20 層太陽平原讀影 Demo',
     btnPlay3DF027: '🐉 Link Start · 試玩第 27 層龍眠呼吸週期 Demo',
+    btnPlay3DF032: '🌄 Link Start · 試玩第 32 層藏風谷晨市探索機制原型',
     btnWhitecat: '進入白貓小鎮 3D 漫遊',
     btnPlay3DF045: '💧 Link Start · 第 45 層琉璃水都 · 全層探索與澄階上城',
     btnPlay3DF076: '⚡ Link Start · 進入第 76 層弧光之層 3D 世界',
@@ -85,6 +86,7 @@ const COPY = {
     btnPlay3DBoss: (n) => `🌊 Link Start · Play 3D Floor ${String(n).padStart(3, '0')} World`,
     btnPlay3DF020: '☀️ Link Start · Play Floor 020 Sunlit Plains Demo',
     btnPlay3DF027: '🐉 Link Start · Play Floor 027 Dragon-Sleep Cycle Demo',
+    btnPlay3DF032: '🌄 Link Start · Play Floor 032 Morning Market Exploration Prototype',
     btnWhitecat: 'Explore Whitecat Coast in 3D',
     btnPlay3DF045: '💧 Link Start · Floor 045 · Explore Glasswater & the Upper City',
     btnPlay3DF076: '⚡ Link Start · Explore Floor 076 Arcturia 3D',
@@ -292,6 +294,9 @@ function selectFloor(f, scrollToAtlas = false) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-020/">${T.btnPlay3DF020}</a>`);
   } else if (f.floor === 27) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-027/">${T.btnPlay3DF027}</a>`);
+  } else if (f.floor === 32) {
+    const suffix = LANG === 'en' ? '?lang=en' : '';
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-032/${suffix}">${T.btnPlay3DF032}</a>`);
   } else if (f.floor === 41) {
     const suffix = LANG === 'en' ? '?lang=en' : '';
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-${pad}/${suffix}">${T.btnWhitecat}</a>`);
@@ -304,6 +309,8 @@ function selectFloor(f, scrollToAtlas = false) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-076/">${T.btnPlay3DF076}</a>`);
   } else if (f.floor === 80) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-080/">${T.btnPlay3DF080}</a>`);
+  } else if (f.floor === 84) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-084/">${T.btnPlay3DBoss(84)}</a>`);
   }
   if (f.folder) {
     actions.push(`<a class="${actions.length ? 'btn-brass' : 'btn-ivory'}" href="${REPO_URL}/tree/main/floors/${f.folder}" target="_blank" rel="noopener">${T.btnView(f.floor)}</a>`);

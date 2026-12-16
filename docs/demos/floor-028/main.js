@@ -1,0 +1,1507 @@
+// 第 028 層「狼之原」機制原型：主程式（渲染、第三人稱操作、戰鬥、嗅跡／風向／暴風雨循環、HUD、聲景）。
+// AI-assisted（Claude），human_curator: @clktease。
+// 共用模組一律以相對路徑 import，不複製進本樓層資料夾（CONTRIBUTING.md 3D Demo 紅線第 4 條）。
+import * as THREE from 'three';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
+import { AincradClock } from '../../shared/sky/sky-core.js';
+import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
+import { AincradSky, loadStarData, loadPreset } from '../../shared/sky/sky-render.js';
+import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
+import {
+  DESIGN, CHOSEN, DIR_ZH, scentRate, stepScent, scentLevel, windFromVector, bearingOf,
+  buildStormSchedule, stormPhaseAt, windAt, windForSlot, isUpwind, bleedScent, mulberry32,
+  CRAFT, rollDrops, missingFor
+} from './scent-rules.js';
+import { loadCraft, saveCraft, buildGatherPoints, decorateSword, stripHtml, craftPanelHtml } from './craft.js';
+import { createNpcs } from './npcs.js';
+import { createBossFight, BOSS_FLAGS } from './boss.js';
+import { HALL, ENTRY, hallCollide, buildTrailhead } from './boss-hall.js';
+import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown } from './world.js';
+import { createPacks } from './wolves.js';
+import { createCombatFx } from './combat.js';
+import { buildScenery } from './scenery.js';
+import { buildSky, buildBackdrop, buildProps, SUN_DIR } from './art.js';
+import { createMenu } from './menu.js';
+// 技能清單／快捷欄：第 1 層共用模組（與 town-ui.js 相同 URL，才是同一份模組實例）
+import { mountBar, lessons, readSlot, highlight } from '../floor-001/palette.js?v=1';
+
+const SHARED = {
+  linkStartLogin: '../../shared/link-start-login.js',
+  pbrBase: '../floor-001/textures/pbr/',
+  skyHdr: '../floor-001/textures/pbr/aincrad_sky_1k.hdr'
+};
+const QS = new URLSearchParams(location.search);
+// boss.html 與 index.html 共用這支程式：Boss 頁（body[data-page=boss]）不建狼之原與黑岩關，只建狼王的大廳
+const BOSS_PAGE = document.body.dataset.page === 'boss';
+// Boss 頁只放用得到的介面元素；找不到的 id 回傳一個不在畫面上的空元素（canvas，連 getContext 都能呼叫），寫入無害
+const NO_EL = document.createElement('canvas');
+const $ = (id) => document.getElementById(id) || NO_EL;
+
+// ---------------- 渲染器、場景、相機 ----------------
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+// 北境高原的金色時段：背光方向是清透的天藍霧、迎著西斜的太陽偏暖杏色；霧色依視線與太陽的夾角在兩者之間，
+// 並跟天穹地平線同色（指數霧，參考第 41 層），遠景自然溶進天空
+const CLEAR_FOG = new THREE.Color(0x86a6d6), WARM_FOG = new THREE.Color(0xdcb48c), STORM_FOG = new THREE.Color(0x4f5960);
+const FOG_CLEAR = 0.0031, FOG_HALL = 0.011;
+scene.fog = new THREE.FogExp2(CLEAR_FOG.clone(), FOG_CLEAR);
+scene.background = CLEAR_FOG.clone();
+
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 900);
+const fitFov = () => { camera.fov = camera.aspect < 1 ? 76 : 60; };
+fitFov(); camera.updateProjectionMatrix();
+const pipeline = createAincradCinemaPipeline(renderer, camera); // 不支援 WebGL2 時回傳 null → 直接 renderer.render
+// 色調映射由共用管線的合成 pass 負責（它算圖時會關掉 renderer 的 toneMapping）；只有退回直接算圖時才用 ACES
+if (!pipeline) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
+
+const NOON = new THREE.Color(0xffd2a0), STORM_LIGHT = new THREE.Color(0xd9e0ff); // 金色時段暖光約 3600K / 暴風雨 7200K
+const sun = new THREE.DirectionalLight(NOON.clone(), 3.2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+const hemi = new THREE.HemisphereLight(0xc4dcff, 0x9a7d5a, 1.15);   // 天空清藍補光、地面暖褐反光（參考第 41 層 1.13）
+scene.add(hemi);
+
+let skyTex = null;
+new RGBELoader().load(SHARED.skyHdr, (hdr) => {
+  hdr.mapping = THREE.EquirectangularReflectionMapping;
+  skyTex = hdr;
+  scene.environment = hdr;
+  scene.environmentIntensity = 0.4;
+});
+
+const uHallTime = { value: 0 };                      // 大廳與登山口火盆的時間（每幀更新）
+// Boss 頁用的空殼：介面與 update 呼叫照常，但不產生任何網格
+const NOOP = { update() {} };
+const world = BOSS_PAGE
+  ? { colliders: [], boxes: [], markers: [], strikePoints: [], town: null, update() {}, showStrikeWarning() {}, showBolt() {} }
+  : buildWorld(scene, { pbrBase: SHARED.pbrBase, maxAniso: renderer.capabilities.getMaxAnisotropy() });
+const scenery = BOSS_PAGE ? NOOP : buildScenery(scene);
+// 天空：全塔共用天空（docs/shared/sky/，RFC #305）跟塔鐘走——現實時間（JST）、四季、真實月相、星空與流星。
+// 星表載入前（或瀏覽器不支援 WebGL2 時）先用 art.js 的舊天穹墊底；接上後舊天穹隱藏。
+// 開發預覽：?h=21 從今天 21:00 開始走、?date=2026-12-24 換日期、?skyq=low 指定天空畫質、?sky=legacy 改回舊天穹（效能對照）。
+const legacySky = buildSky(scene);
+const skyClock = new AincradClock();
+if (QS.has('date')) { const [y, m, d] = QS.get('date').split('-').map(Number); if (y && m && d) skyClock.setDate(y, m, d); }
+if (QS.has('h') && Number.isFinite(Number(QS.get('h')))) skyClock.setHours(Number(QS.get('h')));
+if (!skyClock.following) skyClock.setSpeed(1);
+let sky = null;
+const SKY_BASE = { cov: 0.42, den: 0.9, exp: 1.0 };
+if (renderer.capabilities.isWebGL2 && QS.get('sky') !== 'legacy') {
+  Promise.all([loadStarData(), loadPreset('./floor-028.json')]).then(([, preset]) => {
+    sky = new AincradSky({ renderer, scene, camera, preset, quality: QS.get('skyq') || 'auto' });
+    Object.assign(SKY_BASE, { cov: sky.preset.clouds.coverage, den: sky.preset.clouds.density, exp: sky.preset.atmosphere.exposure });
+    legacySky.dome.visible = false;
+  }).catch((e) => console.warn('[f028] 共用天空載入失敗，沿用舊天穹', e));
+}
+if (!BOSS_PAGE) buildBackdrop(scene);
+const props = BOSS_PAGE ? NOOP : buildProps(scene, { colliders: world.colliders, stoneMat: world.stoneMat });
+// 黑岩山道登山口（北側崖壁缺口、碎石路盡頭）：走近按 E → Boss 說明卡 → 前往 boss.html
+const trailhead = BOSS_PAGE ? null : buildTrailhead(scene, heightAt, { uTime: uHallTime });
+if (trailhead) world.colliders.push(...trailhead.colliders);
+// 黑岩關五位 NPC：走近出現提示，E 對話（再按 E 下一句），走開就結束
+let npcShown = '';
+const npcs = BOSS_PAGE ? { list: [], update() {}, tryTalk: () => false } : createNpcs(scene, {
+  town: world.town, heightAt,
+  onUI: (near, talking, text) => {
+    const key = talking ? 'T' + talking.key + talking.line : near ? 'P' + near.key : '';
+    if (key === npcShown) return;
+    npcShown = key;
+    const pr = document.getElementById('npcPrompt'), tk = document.getElementById('npcTalk');
+    pr.hidden = !(near && !talking);
+    if (near && !talking) pr.innerHTML = `<kbd>E</kbd> 交談・<b>${near.info.name}</b><span>${near.info.role}</span>${near.key === 'torg' ? '　<kbd>F</kbd> 訂製' : ''}`;
+    tk.hidden = !talking;
+    if (talking) tk.innerHTML = `<div class="who"><b>${talking.info.name}</b><span>${talking.info.role}</span></div><p>${text}</p><div class="hint">${talking.key === 'torg' ? '<kbd>F</kbd> 訂製「逆鬃」・' : ''}<kbd>E</kbd> 下一句・走開結束</div>`;
+  }
+});
+for (const n of npcs.list) world.colliders.push({ x: n.n.group.position.x, z: n.n.group.position.z, r: 0.55 });
+// 素材與托爾格訂製劍「逆鬃」（floors/floor-028/items/；數值在 scent-rules.js 的 CRAFT）
+const CR = loadCraft();
+const WPN = CRAFT.weapon;
+const armed = () => CR.crafted && CR.equipped;
+const gathers = BOSS_PAGE ? [] : buildGatherPoints(scene, { heightAt, colliders: world.colliders, outcrops: OUTCROPS, rand: mulberry32(2828) });
+const G = { near: null, act: null, t: 0, shown: '' };
+let craftOpen = false;
+const packs = BOSS_PAGE
+  ? { packs: [], centroid: () => [0, 0], alive: () => false, inArc: () => [], damage: () => null, update: () => [], resetAll() {} }
+  : createPacks(scene, { heightAt });
+
+// ---------------- 視角：步行（第三人稱跟隨）／鳥瞰（觀測，時間暫停） ----------------
+const SPOTS = {
+  camp: { name: '遺跡哨', pos: CAMP, yaw: 0.5 },
+  plain: { name: '狼之原', pos: [12, 18], yaw: 2.4 },
+  arch: { name: '石拱門', pos: GOAL, yaw: -0.4 },
+  town: { name: '黑岩關', pos: [TOWN.plaza[0], TOWN.plaza[1] - 6], yaw: Math.PI - 0.5 }
+};
+const view = { mode: 'walk', fx: 0, fz: 0, yaw: 0.6, pitch: 0.95, dist: 120, spot: null };
+
+// ---------------- 玩家（共用 player_swordsman.glb ＋ 11 骨程序化綁骨） ----------------
+const player = {
+  x: CAMP[0] + 1, z: CAMP[1] - 3, heading: Math.PI, speed: 0, walkPhase: 0, turnBank: 0, kbx: 0, kbz: 0,
+  group: new THREE.Group(), rig: null, stun: 0, active: false, sword: null
+};
+function setSwordInHand(on) {
+  const sw = player.sword;
+  if (!sw || sw.inHand === on) return;
+  sw.inHand = on;
+  const target = on && sw.hand ? sw.hand : sw.back;
+  target.add(sw.group);
+  sw.group.position.set(0, on && sw.hand ? -0.14 : 0, 0);
+}
+scene.add(player.group);
+loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' }).then(async (res) => {
+  if (!res) { toast('角色模型未載入（manifest 未啟用或網路失敗）', 'warn'); return; }
+  player.rig = res;
+  res.group.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  player.group.add(res.group);
+  const sword = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.18, role: 'weapon_sword' });
+  if (sword) {
+    // 背上劍鞘位置（第 1 層城鎮的背劍參數）與右手握持位置（第 1 層守層戰的握劍參數）
+    const back = new THREE.Group();
+    back.position.set(-0.2, 0.34, -0.055);
+    back.rotation.set(0.06, 0.08, -2.62);
+    (res.backSocket || res.group).add(back);
+    let hand = null;
+    if (res.rightHandBone) {
+      hand = new THREE.Group();
+      hand.position.set(0.01, -0.02, 0.02);
+      hand.rotation.set(Math.PI * 0.44, 0, 0.10);
+      res.rightHandBone.add(hand);
+    }
+    player.sword = { group: sword.group, back, hand, inHand: null };
+    sword.group.updateWorldMatrix(true, true);
+    decorateSword(sword.group, armed());
+    setSwordInHand(false);
+  }
+  if (!BOSS_PAGE) $('loading').classList.add('hide');
+});
+
+// ---------------- 遊戲狀態 ----------------
+const storms = buildStormSchedule(28);
+const S = {
+  weatherT: Math.max(0, +QS.get('t') || 0),
+  speed: CHOSEN.speedOptions.includes(+QS.get('speed')) ? +QS.get('speed') : CHOSEN.defaultSpeed,
+  scent: 0, idleTime: 0, trail: [], lastTrailX: 0, lastTrailZ: 0,
+  surface: 'grass', moving: false, running: false, rate: 0,
+  stormPhase: 'clear', stormAmt: 0, surgeT: 0, windSlot: -1, wind: DESIGN.dominantWind, windSpeed: 6,
+  nextStrike: 3, strike: null, flash: 0, shake: 0,
+  markers: new Set(), markerHold: 0, maxScent: 0, caught: 0, runTime: 0, won: false, level: 0,
+  tracking: false, kills: 0, blocked: false, simT: 0
+};
+// 戰鬥狀態（數值見 scent-rules.js 的 DESIGN／CHOSEN）
+const P = {
+  hp: DESIGN.playerHp, maxHp: DESIGN.playerHp, lostAcc: 0, combatT: 99, hurt: 0,
+  atk: null, cds: { basic: 0, 0: 0, 1: 0, 2: 0 },
+  dodge: null, dodgeCd: 0, iframe: 0
+};
+const inCombat = () => P.combatT < CHOSEN.combatWindowS;
+const combatGain = () => DESIGN.combatPerS - (armed() ? WPN.combatScentCut : 0);   // 逆鬃：樹脂封味
+const fx = createCombatFx(scene, camera);
+
+// ---------------- 輸入（WASD＋滑鼠拖曳環視＋滾輪縮放；觸控：左半拖曳移動、右半拖曳環視） ----------------
+const keys = new Set();
+addEventListener('keydown', (e) => {
+  if (craftOpen) { if ((e.code === 'KeyF' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCraft(); } return; }
+  if (S.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
+  keys.add(e.code);
+  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyH' && !e.repeat) toggleClean();
+  if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'Space') { startDodge(); return; }
+  if (e.code === 'KeyO') { setView(view.mode === 'bird' ? 'walk' : 'bird'); return; }
+  if (e.code === 'KeyE' && view.mode === 'walk' && npcs.tryTalk(player.x, player.z)) { e.preventDefault(); npcShown = ''; return; }
+  if (e.code === 'KeyE' && view.mode === 'walk' && nearTrailhead()) { e.preventDefault(); keys.clear(); $('bossBrief').classList.add('show'); return; }
+  if (e.code === 'KeyE' && view.mode === 'walk' && startGather()) { e.preventDefault(); return; }
+  if (e.code === 'KeyF' && view.mode === 'walk' && nearTorg()) { e.preventDefault(); openCraft(); return; }
+  if (e.code === 'KeyK' || e.code === 'KeyJ' || e.code === 'KeyI') {
+    e.preventDefault(); keys.clear();
+    menu.show({ KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile' }[e.code]);
+    return;
+  }
+  const id = readSlot(e.code);
+  if (id !== null) { e.preventDefault(); startAttack(id); return; }
+  // 左手不離 WASD 的備用鍵：Q／E／F＝技能欄第 1／2／3 格（E、F 只在上面的交談／採集／訂製都不成立時才放技能）
+  const alt = { KeyQ: 0, KeyE: 1, KeyF: 2 }[e.code];
+  if (alt !== undefined) { e.preventDefault(); castSlot(alt); }
+});
+/** 依技能欄第 i 格目前綁的按鍵取技能（玩家在 K 改過欄位或按鍵也一致）。 */
+function castSlot(i) {
+  const b = document.querySelector(`#skill-bar button[data-slot="${i}"]`);
+  const id = b ? readSlot(b.getAttribute('aria-keyshortcuts') || String(i + 1)) : null;
+  if (id !== null) startAttack(id);
+}
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+const cam = { yaw: 0, pitch: 0.12, dist: 6.2 };   // 人眼高度、略過肩：地平線在畫面中上、天空約佔三成（參考第 41 層）
+let dragId = null, lastX = 0, lastY = 0;
+const touchMove = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
+const canvas = renderer.domElement;
+let clickStart = null; // 左鍵點擊（不拖曳）＝揮劍；拖曳＝環視
+// 滑鼠：右鍵點一下（不拖曳）＝技能 1、側鍵「上一頁」＝技能 2、「下一頁」＝技能 3。
+// 用 mouse 事件而不是 pointer 事件：按著左鍵拖曳環視時再按其他鍵，pointerdown 不會觸發，mousedown 會。
+let rClick = null;
+canvas.addEventListener('mousedown', (e) => {
+  if (S.blocked || craftOpen) return;
+  if (e.button === 2) rClick = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+  else if (e.button === 3 || e.button === 4) { e.preventDefault(); castSlot(e.button === 3 ? 1 : 2); }
+});
+addEventListener('mouseup', (e) => {
+  if (e.button === 3 || e.button === 4) { e.preventDefault(); return; }    // 不讓側鍵觸發瀏覽器上一頁／下一頁
+  if (e.button === 2 && rClick) {
+    const c = rClick; rClick = null;
+    if (!S.blocked && !craftOpen && Math.hypot(e.clientX - c.x, e.clientY - c.y) < 6 && e.timeStamp - c.t < 300) castSlot(0);
+  }
+});
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && (e.button === 3 || e.button === 4)) return;
+  if (e.pointerType === 'touch' && e.clientX < innerWidth / 2) {
+    Object.assign(touchMove, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
+  } else {
+    dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY;
+    if (e.button === 0) clickStart = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+  }
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId === touchMove.id) {
+    touchMove.x = Math.max(-1, Math.min(1, (e.clientX - touchMove.ox) / 60));
+    touchMove.y = Math.max(-1, Math.min(1, (e.clientY - touchMove.oy) / 60));
+  } else if (e.pointerId === dragId) {
+    if (view.mode === 'bird') {
+      view.yaw -= (e.clientX - lastX) * 0.006;
+      view.pitch = Math.max(0.45, Math.min(1.45, view.pitch + (e.clientY - lastY) * 0.004));
+    } else {
+      cam.yaw -= (e.clientX - lastX) * 0.006;
+      cam.pitch = Math.max(-0.12, Math.min(1.2, cam.pitch + (e.clientY - lastY) * 0.004));
+    }
+    lastX = e.clientX; lastY = e.clientY;
+  }
+});
+const endPointer = (e) => { if (e.pointerId === touchMove.id) Object.assign(touchMove, { id: null, x: 0, y: 0 }); if (e.pointerId === dragId) dragId = null; };
+canvas.addEventListener('pointerup', (e) => {
+  const c = clickStart;
+  clickStart = null;
+  if (c && c.id === e.pointerId && Math.hypot(e.clientX - c.x, e.clientY - c.y) < 6 && e.timeStamp - c.t < 300) startAttack('basic');
+  endPointer(e);
+});
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('wheel', (e) => {
+  if (view.mode === 'bird') view.dist = Math.max(35, Math.min(240, view.dist + e.deltaY * 0.12));
+  else cam.dist = Math.max(3.5, Math.min(hallMode ? 20 : 16, cam.dist + e.deltaY * 0.01));
+  e.preventDefault();
+}, { passive: false });
+
+// ---------------- 聲景（WebAudio 程序合成，無音檔） ----------------
+const audio = { ctx: null, muted: false };
+// 背景音樂：全塔共用的 BgmCrossfader（MIT）＋暫借第 1 層四首原創音軌（CC BY-SA 4.0，docs/demos/floor-001/audio/）。
+// 本層還沒有自己的配樂（floors/floor-028/audio.md 的「群與獨」動機），先用這四首暫代；合成的風聲、雨聲照舊疊在上面。
+const bgm = new BgmCrossfader({
+  tracks: {
+    town: '../floor-001/audio/floor-001-town-beginnings.ogg',
+    plains: '../floor-001/audio/floor-001-emerald-plains.ogg',
+    combat: '../floor-001/audio/floor-001-field-combat.ogg',
+    boss: '../floor-001/audio/floor-001-boss-illfang.ogg'
+  },
+  baseVolumes: { town: 0.4, plains: 0.42, combat: 0.48, boss: 0.52 },
+  fadeInMs: 1800, fadeOutMs: 1400
+});
+const BGM = { want: null, mult: 1, combatHold: 0 };
+function initAudio() {
+  bgm.unlock();                                   // 第一次點擊或按鍵：解鎖瀏覽器自動播放
+  if (audio.ctx) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  audio.ctx = ctx;
+  audio.master = ctx.createGain(); audio.master.gain.value = 0.8; audio.master.connect(ctx.destination);
+  const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  audio.noise = buf;
+  const mkLoop = (type, freq, q) => {
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain(); g.gain.value = 0;
+    src.connect(f).connect(g).connect(audio.master); src.start();
+    return { f, g };
+  };
+  audio.wind = mkLoop('bandpass', 380, 0.6);   // 冷風穿過山口的低鳴
+  audio.rain = mkLoop('highpass', 2200, 0.3);  // 雨聲
+}
+function toggleMute() {
+  audio.muted = !audio.muted;
+  if (audio.master) audio.master.gain.value = audio.muted ? 0 : 0.8;
+  bgm.setMuted(audio.muted);
+  $('mute').textContent = audio.muted ? '🔇 聲音：關' : '🔊 聲音：開';
+}
+function tone({ freq, type = 'sine', dur = 1, gain = 0.2, delay = 0, glide = null, filter = null, pan = 0 }) {
+  if (!audio.ctx) return;
+  const ctx = audio.ctx, t0 = ctx.currentTime + delay;
+  const o = ctx.createOscillator(), g = ctx.createGain(), p = ctx.createStereoPanner();
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  if (glide) glide.forEach(([f, at]) => o.frequency.linearRampToValueAtTime(f, t0 + at));
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + Math.min(0.08, dur * 0.2));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  p.pan.value = pan;
+  let node = o;
+  if (filter) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filter; node.connect(f); node = f; }
+  node.connect(g).connect(p).connect(audio.master);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+/** 狼嚎：上風處傳來的清亮、下風處的悶（environment.yaml soundscape_layers）。 */
+function howl(pack, delay = 0) {
+  if (!audio.ctx) return;
+  const c = packs.centroid(pack);
+  const packUpwind = isUpwind(c, [player.x, player.z], S.wind); // 狼群在玩家上風 → 聲音順風傳來
+  const ang = Math.atan2(c[0] - player.x, c[1] - player.z) - (cam.yaw + Math.PI);
+  const pan = Math.max(-1, Math.min(1, Math.sin(ang) * -1));
+  const base = pack.wolves[0].leader ? 330 : 420;
+  tone({ freq: base, type: 'sawtooth', dur: 2.6, gain: 0.07, delay, pan, filter: packUpwind ? 2600 : 650,
+    glide: [[base * 1.55, 0.6], [base * 1.45, 1.6], [base * 1.05, 2.5]] });
+  tone({ freq: base * 2, type: 'sine', dur: 2.4, gain: 0.03, delay: delay + 0.05, pan, filter: packUpwind ? 3000 : 700,
+    glide: [[base * 3.1, 0.6], [base * 2.9, 1.6], [base * 2.1, 2.3]] });
+}
+function bells() { [0, 1.1, 2.2].forEach((dl) => { tone({ freq: 523, dur: 2.2, gain: 0.16, delay: dl }); tone({ freq: 1310, dur: 1.4, gain: 0.05, delay: dl }); tone({ freq: 784, dur: 1.8, gain: 0.05, delay: dl }); }); }
+function thunder(dist) {
+  if (!audio.ctx) return;
+  const ctx = audio.ctx, t0 = ctx.currentTime + Math.min(1.5, dist / 340);
+  const src = ctx.createBufferSource(); src.buffer = audio.noise;
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.9, t0 + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.8);
+  src.connect(f).connect(g).connect(audio.master); src.start(t0); src.stop(t0 + 3);
+}
+function footstep(surface) {
+  if (!audio.ctx || audio.muted) return;
+  const ctx = audio.ctx, t0 = ctx.currentTime;
+  const src = ctx.createBufferSource(); src.buffer = audio.noise;
+  const f = ctx.createBiquadFilter();
+  const g = ctx.createGain();
+  const cfg = { gravel: ['highpass', 1800, 0.09, 0.07], grass: ['bandpass', 900, 0.025, 0.12], water: ['bandpass', 600, 0.08, 0.22] }[surface];
+  f.type = cfg[0]; f.frequency.value = cfg[1];
+  g.gain.setValueAtTime(cfg[2], t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + cfg[3]);
+  src.connect(f).connect(g).connect(audio.master);
+  src.start(t0, Math.random()); src.stop(t0 + cfg[3] + 0.02);
+}
+
+/** 揮劍破風聲：帶通噪音快速掃頻。 */
+function whoosh(pitch = 1, dur = 0.22) {
+  if (!audio.ctx || audio.muted) return;
+  const ctx = audio.ctx, t0 = ctx.currentTime;
+  const src = ctx.createBufferSource(); src.buffer = audio.noise;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
+  f.frequency.setValueAtTime(700 * pitch, t0); f.frequency.exponentialRampToValueAtTime(2600 * pitch, t0 + dur * 0.7);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.22, t0 + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f).connect(g).connect(audio.master); src.start(t0, Math.random()); src.stop(t0 + dur + 0.02);
+}
+function hitSound(kill) {
+  tone({ freq: kill ? 1480 : 980, type: 'triangle', dur: kill ? 0.5 : 0.16, gain: 0.12, glide: [[kill ? 2200 : 620, kill ? 0.4 : 0.12]] });
+  tone({ freq: 140, type: 'square', dur: 0.12, gain: 0.08, filter: 600 });
+  if (kill) [0, 0.06, 0.12, 0.18].forEach((d, i) => tone({ freq: 1800 + i * 420, dur: 0.25, gain: 0.04, delay: d }));
+}
+/** 第 1 層選單 play(action) 介面用的提示音（程序合成）。 */
+function uiSound(action) {
+  initAudio();
+  if (audio.ctx?.state === 'suspended') audio.ctx.resume();
+  const m = /^note(\d)$/.exec(action);
+  if (m) { const f = [523, 659, 784][+m[1]] || 523; tone({ freq: f, dur: 0.45, gain: 0.09 }); tone({ freq: f * 1.5, dur: 0.35, gain: 0.04, delay: 0.06 }); return; }
+  const cfg = { select: [[880, 0.08]], open: [[660, 0.12], [990, 0.14, 0.06]], back: [[620, 0.1], [440, 0.12, 0.05]],
+    confirm: [[784, 0.12], [1175, 0.18, 0.07]], discover: [[659, 0.2], [880, 0.2, 0.09], [1319, 0.3, 0.18]], alert: [[440, 0.25], [440, 0.25, 0.3]] }[action];
+  (cfg || []).forEach(([f, d, dl = 0]) => tone({ freq: f, dur: d, gain: 0.07, delay: dl }));
+}
+
+/** 一段濾波噪音（鐵鍊、風、撞擊用）。 */
+function noiseBurst({ type = 'bandpass', freq = 1000, q = 1, dur = 0.3, gain = 0.2, delay = 0, to = null }) {
+  if (!audio.ctx || audio.muted) return;
+  const ctx = audio.ctx, t0 = ctx.currentTime + delay;
+  const src = ctx.createBufferSource(); src.buffer = audio.noise;
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t0); f.Q.value = q;
+  if (to) f.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + Math.min(0.03, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f).connect(g).connect(audio.master); src.start(t0, Math.random()); src.stop(t0 + dur + 0.05);
+}
+// Boss 戰聲音（程序合成）：狼王嚎叫、低吼、鏈甲／鐵鍊震響、撞擊、鐵柵落下、迴旋風聲
+const sfx = {
+  howl(dur = 2, pitch = 1, gain = 0.1, delay = 0) {
+    const b = 260 * pitch;
+    tone({ freq: b, type: 'sawtooth', dur, gain, delay, filter: 1500, glide: [[b * 1.5, dur * 0.25], [b * 1.42, dur * 0.65], [b * 0.92, dur * 0.97]] });
+    tone({ freq: b * 2, type: 'sine', dur: dur * 0.9, gain: gain * 0.35, delay: delay + 0.04, filter: 2400, glide: [[b * 3.05, dur * 0.25], [b * 2.85, dur * 0.65], [b * 1.9, dur * 0.9]] });
+    tone({ freq: b * 0.5, type: 'triangle', dur, gain: gain * 0.5, delay, filter: 500, glide: [[b * 0.75, dur * 0.3], [b * 0.46, dur * 0.97]] });
+  },
+  growl(dur = 1) {
+    tone({ freq: 52, type: 'sawtooth', dur, gain: 0.16, filter: 260, glide: [[60, dur * 0.5], [48, dur]] });
+    for (let k = 0; k < dur * 14; k++) noiseBurst({ type: 'lowpass', freq: 300, dur: 0.09, gain: 0.07, delay: k / 14 });
+  },
+  snarl(dur = 0.8) { tone({ freq: 120, type: 'sawtooth', dur, gain: 0.12, filter: 700, glide: [[220, dur * 0.9]] }); noiseBurst({ type: 'bandpass', freq: 600, q: 2, dur, gain: 0.08, to: 1400 }); },
+  chain(dur = 1, gain = 0.4) { for (let k = 0, t = 0; t < dur; k++, t += 0.045 + Math.random() * 0.06) noiseBurst({ type: 'highpass', freq: 2600 + Math.random() * 2400, dur: 0.05, gain: gain * (0.4 + Math.random() * 0.6) * 0.5, delay: t }); },
+  thud(g = 1) { tone({ freq: 70, type: 'sine', dur: 0.7, gain: 0.35 * g, glide: [[32, 0.6]] }); noiseBurst({ type: 'lowpass', freq: 380, dur: 0.6, gain: 0.25 * g }); },
+  clang(g = 1) { [420, 613, 887, 1290].forEach((f, i) => tone({ freq: f, type: 'triangle', dur: 1.2 - i * 0.2, gain: 0.06 * g })); noiseBurst({ type: 'highpass', freq: 3000, dur: 0.25, gain: 0.12 * g }); },
+  wind(dur = 0.6) { noiseBurst({ type: 'bandpass', freq: 300, q: 0.8, dur, gain: 0.22, to: 1800 }); },
+  bells() { bells(); }
+};
+
+// ---------------- HUD ----------------
+let toastTimer = 0;
+function toast(text, kind = '') {
+  const el = $('toast'); el.textContent = text; el.className = `show ${kind}`; toastTimer = 4.5;
+}
+const SURF_ZH = { grass: '草地', gravel: '碎石路', water: '溪水' };
+const fmtClock = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(ss).padStart(2, '0'); };
+
+document.querySelectorAll('[data-speed]').forEach((b) => {
+  b.classList.toggle('active', +b.dataset.speed === S.speed);
+  b.onclick = () => { S.speed = +b.dataset.speed; document.querySelectorAll('[data-speed]').forEach((x) => x.classList.toggle('active', x === b)); };
+});
+$('skipStorm').onclick = () => {
+  const next = storms.find((s) => s.start > S.weatherT + 1);
+  if (next && S.stormPhase === 'clear') { S.weatherT = next.start - DESIGN.stormWarningLeadS - 1; toast('天氣時鐘跳到雨前 90 秒前一刻'); }
+};
+$('mute').onclick = toggleMute;
+$('restart').onclick = () => respawn(false, true);
+$('infoToggle').onclick = () => $('info').classList.toggle('open');
+// 介面減量：右上詳情、左下操作說明預設收起；H 淨景藏掉全部介面（參考第 41 層）
+function toggleClean() { document.body.classList.toggle('clean'); }
+$('cleanBtn').onclick = toggleClean;
+$('hudMore').onclick = () => { const min = $('hud').classList.toggle('min'); document.body.classList.toggle('more', !min); $('hudMore').textContent = min ? '詳情 ▾' : '收起 ▴'; };
+$('helpToggle').onclick = () => { const min = $('controls').classList.toggle('min'); $('helpToggle').classList.toggle('on', !min); if (min) $('info').classList.remove('open'); };
+$('again').onclick = () => { $('finish').classList.remove('show'); respawn(false, true); };
+$('menuBtn').onclick = () => menu.show('profile');
+
+// ---------------- 選單（左側圓鈕列＋面板）與技能快捷欄（第 1 層共用） ----------------
+const prefs = { get muted() { return audio.muted; }, get info() { return $('info').classList.contains('open'); } };
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const menu = createMenu({
+  play: uiSound,
+  motion: () => !reducedMotion.matches,
+  prefs,
+  status: () => ({ name: $('pName').textContent, lv: DESIGN.playerLevel, hp: P.hp, maxHp: P.maxHp, scent: S.scent,
+    kills: S.kills, downs: S.caught, surface: SURF_ZH[S.surface], combat: inCombat() }),
+  onToggle: (k) => { if (k === 'muted') toggleMute(); if (k === 'info') $('info').classList.toggle('open'); },
+  onDemo: (id) => startAttack(id),
+  onRestart: () => respawn(false, true),
+  onBlock: (on) => { S.blocked = on; keys.clear(); dragId = null; clickStart = null; Object.assign(touchMove, { id: null, x: 0, y: 0 }); }
+});
+mountBar((id) => startAttack(id), (id) => {
+  if (menu.isOpen()) return;
+  menu.show('skills');
+  if (id !== null) menu.practice.select(id);
+});
+const skillBar = $('skill-bar');
+
+// ---------------- 小地圖（含「上風 100 m 嗅得到」扇區：教學輔助） ----------------
+const mm = $('minimap'), mctx = mm.getContext('2d');
+const MM = 180, mmScale = MM / (MAP_HALF * 2 + 10);
+const toMM = (x, z) => [MM / 2 + x * mmScale, MM / 2 + z * mmScale];
+function drawMinimap() {
+  const dpr = Math.min(2, devicePixelRatio);
+  if (mm.width !== MM * dpr) { mm.width = mm.height = MM * dpr; }
+  mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  mctx.clearRect(0, 0, MM, MM);
+  mctx.fillStyle = 'rgba(52,66,42,0.92)'; mctx.fillRect(0, 0, MM, MM);
+  const line = (pts, color, w) => { mctx.strokeStyle = color; mctx.lineWidth = w; mctx.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = toMM(x, z); i ? mctx.lineTo(a, b) : mctx.moveTo(a, b); }); mctx.stroke(); };
+  line(STREAM, '#5fa9c4', WATER_W_MM); line(ROAD, '#b9b2a2', ROAD_W_MM);
+  OUTCROPS.forEach((o) => { const [a, b] = toMM(...o.pos); mctx.fillStyle = '#222'; mctx.beginPath(); mctx.arc(a, b, 3.4, 0, 7); mctx.fill(); });
+  // 嗅得到的扇區（狼巢在下風、玩家在扇區內＝在上風且距離內）
+  const level = scentLevel(S.scent);
+  const range = level === 2 ? DESIGN.huntRangeM : DESIGN.trackRangeM;
+  const [fx, fz] = windFromVector(S.wind);
+  const windAng = Math.atan2(fz, fx), cone = CHOSEN.upwindConeDeg * Math.PI / 180;
+  packs.packs.forEach((p) => {
+    const c = packs.centroid(p); const [a, b] = toMM(...c);
+    const chasing = p.mode === 'track' || p.mode === 'hunt';
+    mctx.fillStyle = chasing ? (p.mode === 'hunt' ? 'rgba(170,20,20,0.32)' : 'rgba(230,150,40,0.28)') : 'rgba(255,255,255,0.10)';
+    mctx.beginPath(); mctx.moveTo(a, b); mctx.arc(a, b, range * mmScale, windAng - cone, windAng + cone); mctx.closePath(); mctx.fill();
+    p.wolves.forEach((w) => { if (!w.active || w.dead) return; const [wa, wb] = toMM(w.x, w.z); mctx.fillStyle = w.leader ? '#ff5533' : (chasing ? '#ffb347' : '#d9cfc4'); mctx.fillRect(wa - 1.6, wb - 1.6, 3.2, 3.2); });
+  });
+  gathers.forEach((g) => { const [a, b] = toMM(g.x, g.z); const ready = S.simT >= g.readyAt; mctx.fillStyle = ready ? (g.kind === 'iron' ? '#aeb8c4' : '#f0a63a') : 'rgba(120,120,120,0.6)'; mctx.beginPath(); mctx.moveTo(a, b - 3); mctx.lineTo(a + 3, b); mctx.lineTo(a, b + 3); mctx.lineTo(a - 3, b); mctx.closePath(); mctx.fill(); });
+  world.markers.forEach((m) => { const [a, b] = toMM(...m.pos); mctx.strokeStyle = m.done ? '#557788' : '#9fe6ff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(a, b, 4, 0, 7); mctx.stroke(); });
+  { const [a, b] = toMM(...GOAL); mctx.fillStyle = S.markers.size === 3 ? '#ffd27a' : '#8b8b8b'; mctx.fillRect(a - 4, b - 2, 8, 4); }
+  { const [a, b] = toMM(...CAMP); mctx.strokeStyle = '#c99a5b'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(a, b, 10 * mmScale + 1, 0, 7); mctx.stroke(); }
+  const [pa, pb] = toMM(player.x, player.z);
+  mctx.save(); mctx.translate(pa, pb); mctx.rotate(-player.heading + Math.PI);
+  mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.moveTo(0, -5); mctx.lineTo(3.5, 4); mctx.lineTo(-3.5, 4); mctx.closePath(); mctx.fill(); mctx.restore();
+  // 風向箭頭（從來向吹往去向）
+  mctx.save(); mctx.translate(MM - 18, 18); mctx.rotate(windAng + Math.PI / 2); // 箭頭指向下風
+  mctx.strokeStyle = '#fff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.moveTo(0, -9); mctx.lineTo(0, 9); mctx.lineTo(-4, 4); mctx.moveTo(0, 9); mctx.lineTo(4, 4); mctx.stroke(); mctx.restore();
+  mctx.fillStyle = '#fff'; mctx.font = '10px system-ui'; mctx.fillText('N', MM / 2 - 3, 10);
+}
+const ROAD_W_MM = 2.5, WATER_W_MM = 3.5;
+
+// ---------------- 守層 Boss 戰：黑岩狼王・朔牙（boss.js、boss-hall.js） ----------------
+let hallMode = BOSS_PAGE;
+if (BOSS_PAGE) document.body.classList.add('hall');
+const BOSS_STUB = { active: false, state: {}, wolves: [], allies: [], rainAmt: 0, raining: false, targets: () => [], inArc: () => [], update() {}, playerDown() {} };
+const boss = !BOSS_PAGE ? BOSS_STUB : createBossFight(scene, {
+  fx, heightAt, uTime: uHallTime, camera, sfx,
+  player: () => ({ x: player.x, z: player.z, hp: P.hp, maxHp: P.maxHp, scent: S.scent, active: player.active, name: $('pName').textContent }),
+  hurtPlayer: (dmg, { kbx = 0, kbz = 0, label = '' } = {}) => { if (P.iframe <= 0) { player.kbx += kbx; player.kbz += kbz; } hurtPlayer(dmg, null, label); },
+  healPlayer: (amt) => { if (P.hp <= 0) return; P.hp = Math.min(P.maxHp, P.hp + amt); fx.number(player.x, heightAt(player.x, player.z) + 2.1, player.z, '+' + amt, 'heal'); },
+  setPlayerScent: (v) => { S.scent = v; S.trail.length = 0; },
+  shake: (v) => { S.shake = Math.max(S.shake, v); },
+  toast, onEnd: (r) => showBossEnd(r)
+});
+// 主線分支旗標：玩家不在說明卡選——固定「標準」。分支照 boss.md 應由野外支線決定（任務還沒做，做了再從存檔帶入）；
+// 測試用網址 ?boss=旗標（或舊的 ?flag=旗標）可以直接切。
+function bossFlag() {
+  const f = QS.get('boss') || QS.get('flag');
+  return f && Object.hasOwn(BOSS_FLAGS, f) ? f : 'none';
+}
+// 廳內只留大廳自己的火盆與光柱：遠處營地／城內的點光關掉，省下每個像素的光源迴圈
+const _lv = new THREE.Vector3();
+function worldLights(on) {
+  scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && o.getWorldPosition(_lv).z > HALL.z + 100) { if (!on) o.userData.hallOff = o.visible; o.visible = on ? (o.userData.hallOff ?? true) : false; } });
+}
+async function enterBoss(flagKey) {
+  $('bossBrief').classList.remove('show');
+  $('bossEnd').classList.remove('show');
+  const ld = $('loading'); ld.classList.remove('hide');
+  await prepareOnce((msg) => { ld.textContent = msg; });
+  ld.classList.add('hide');
+  if (!hallMode) worldLights(false);
+  hallMode = true; document.body.classList.add('hall');
+  setView('walk');
+  [player.x, player.z] = ENTRY.inside;
+  player.heading = Math.atan2(HALL.x - player.x, HALL.z - 12 - player.z);
+  cam.yaw = player.heading + Math.PI; cam.pitch = 0.14; cam.dist = 10;
+  P.hp = P.maxHp; P.lostAcc = 0; P.atk = null; P.combatT = 99; P.hurt = 0; P.dodge = null; P.dodgeCd = 0; P.iframe = 0; for (const k in P.cds) P.cds[k] = 0;
+  S.scent = 0; S.trail.length = 0; player.active = true; player.stun = 0; player.kbx = player.kbz = 0;
+  fx.clear(); highlight(null);
+  boss.start(flagKey);
+  camera.position.set(player.x + Math.sin(cam.yaw) * 9, 4, player.z + Math.cos(cam.yaw) * 9);
+}
+// 離開 Boss 頁：回主頁的黑岩關（?from=boss 讓主頁跳過登入與說明卡、直接站在城內廣場）
+function exitBoss() { location.assign('./index.html?from=boss'); }
+// 主頁：前往 boss.html（帶分支旗標）
+function gotoBoss(flagKey) { location.assign(flagKey === 'none' ? './boss.html' : `./boss.html?boss=${encodeURIComponent(flagKey)}`); }
+let prepP = null;
+const prepareOnce = (cb) => (prepP ||= boss.prepare(cb));
+const TRAILHEAD_R = 3.2;
+function nearTrailhead() { return !!trailhead && !hallMode && Math.hypot(player.x - trailhead.x, player.z - trailhead.z) < TRAILHEAD_R; }
+function showBossEnd(r) {
+  if (r.won) {                                       // 朔牙的常規掉落裡有兩種逆鬃素材：收進背包
+    for (const [n, k] of r.drops) { const m = Object.keys(CRAFT.materials).find((x) => CRAFT.materials[x].name === n); if (m) CR.inv[m] += k; }
+    saveCraft(CR); refreshCraft();
+  }
+  const m = Math.floor(r.time / 60), s = Math.floor(r.time % 60);
+  $('beTitle').textContent = r.won ? '討伐成功：黑岩狼王・朔牙' : '攻略隊撤退';
+  $('beTitle').className = r.won ? 'gold' : 'danger';
+  $('beBody').innerHTML = r.won
+    ? `用時 <b>${m}:${String(s).padStart(2, '0')}</b>・分支 <b>${r.flag}</b>・擊倒血狼 <b>${r.kills}</b> 隻<br>
+       你的傷害貢獻 <b>${(r.mine * 100).toFixed(1)}%</b>・最後一擊 <b>${r.laName}</b>${r.la ? '　→ LA 獎勵 <b class="gold">孤狼之牙（Fang of the Lone Wolf）</b>' : ''}<br>
+       EXP <b>${r.exp.toLocaleString()}</b>・Col <b>${r.col.toLocaleString()}</b><span style="opacity:.7;font-size:12px">（總池 × 6/36 人，依傷害貢獻分配${r.la ? '；LA +15% EXP' : ''}）</span><br>
+       掉落：${r.drops.map(([n, k]) => `${n} ×${k}`).join('、')}<br>
+       <span style="opacity:.75;font-size:12px">北側鐵門升起，通往上層的階梯顯現。</span>`
+    : `用時 <b>${m}:${String(s).padStart(2, '0')}</b>・朔牙剩 <b>${r.bars}</b> 條血・分支 <b>${r.flag}</b><br>你的 HP 歸零。前兩段要靠緊，最後一條血要散開——再試一次。`;
+  setTimeout(() => $('bossEnd').classList.add('show'), r.won ? 600 : 1200);
+}
+$('bossBtn').onclick = () => { if (!hallMode) $('bossBrief').classList.add('show'); };
+$('bossGo').onclick = () => { if (BOSS_PAGE) { initAudio(); audio.ctx?.resume(); enterBoss(bossFlag()); } else gotoBoss(bossFlag()); };
+$('bossCancel').onclick = () => { if (BOSS_PAGE && !boss.active) exitBoss(); else $('bossBrief').classList.remove('show'); };
+$('beRetry').onclick = () => enterBoss(boss.state.flagKey || 'none');
+$('beLeave').onclick = () => exitBoss();
+
+// ---------------- 素材：掉落、採集、背包、托爾格訂製 ----------------
+function refreshCraft() {
+  $('craftStrip').innerHTML = stripHtml(CR);
+  $('pName').textContent = armed() ? '劍士・逆鬃' : '劍士';
+  if (player.sword) decorateSword(player.sword.group, armed());
+}
+function gainMats(got, x, y, z) {
+  const parts = Object.entries(got).filter(([, n]) => n > 0);
+  if (!parts.length) return;
+  parts.forEach(([m, n], i) => { CR.inv[m] += n; fx.number(x, y + 2.4 + i * 0.35, z, `+${n} ${CRAFT.materials[m].name}`, 'label'); });
+  saveCraft(CR); refreshCraft();
+  tone({ freq: 660, dur: 0.12, gain: 0.06 }); tone({ freq: 990, dur: 0.18, gain: 0.05, delay: 0.08 });
+  const done = !CR.crafted && !Object.keys(missingFor(CR.inv)).length;
+  if (done) setTimeout(() => toast('素材齊了——回黑岩關找鍛冶場的托爾格（F 訂製）', 'ok'), 900);
+}
+function dropLoot(w, y) {
+  const got = rollDrops(w.leader ? 'leader' : 'wolf');
+  gainMats(got, w.x, y, w.z);
+}
+function startGather() {
+  const g = G.near;
+  if (!g || G.act || !player.active || P.atk) return false;
+  if (S.simT < g.readyAt) { toast(`${CRAFT.gather[g.kind].name}已採空，約 ${Math.ceil(g.readyAt - S.simT)} 秒後再來`); return true; }
+  G.act = g; G.t = 0; keys.clear();
+  if (g.kind === 'resin') player.heading = Math.atan2(g.treeX - player.x, g.treeZ - player.z);
+  return true;
+}
+function updateGather(dt) {
+  // 最近的採集點
+  let near = null, bd = Infinity;
+  if (player.active && view.mode === 'walk') for (const g of gathers) { const d = Math.hypot(player.x - g.x, player.z - g.z); if (d < CRAFT.gather[g.kind].reachM && d < bd) { bd = d; near = g; } }
+  G.near = near;
+  for (const g of gathers) if (!g.full.visible && S.simT >= g.readyAt) g.setFull(true);
+  const a = G.act;
+  if (a) {
+    const def = CRAFT.gather[a.kind];
+    const broke = S.moving || P.atk || P.hurt > 0.3 || player.stun > 0 || !player.active || near !== a;
+    if (broke) { G.act = null; toast(`${def.verb}中斷（要站定不動）`); }
+    else {
+      G.t += dt;
+      if (Math.floor((G.t - dt) / 0.55) !== Math.floor(G.t / 0.55)) a.kind === 'iron' ? tone({ freq: 1500 + Math.random() * 300, type: 'square', dur: 0.05, gain: 0.05, filter: 2400 }) : tone({ freq: 340, type: 'sawtooth', dur: 0.12, gain: 0.03, filter: 900 });
+      if (a.kind === 'iron' && Math.random() < dt * 6) fx.burst(a.x, heightAt(a.x, a.z) + 0.4, a.z, 3, { color: '#ffcf8a', speed: 2.2, life: 0.3, size: 0.35, up: 1.5 });
+      if (G.t >= def.workS) {
+        const [lo, hi] = def.yield, n = lo + Math.floor(Math.random() * (hi - lo + 1));
+        G.act = null; a.readyAt = S.simT + def.respawnS; a.setFull(false);
+        gainMats({ [a.kind]: n }, player.x, heightAt(player.x, player.z), player.z);
+        toast(`${def.verb}完成：${CRAFT.materials[a.kind].name} +${n}（${def.name}約 ${Math.round(def.respawnS / 60)} 分鐘後恢復）`, 'ok');
+      }
+    }
+  }
+  // 提示
+  const def = near && CRAFT.gather[near.kind];
+  const key = G.act ? 'act' : near ? (S.simT < near.readyAt ? 'empty' : 'p') + near.kind + (S.stormPhase === 'storm' ? 's' : '') : '';
+  if (key !== G.shown) {
+    G.shown = key;
+    const el = $('gatherPrompt');
+    el.hidden = !key || key === 'act';
+    if (near && key !== 'act') {
+      const storm = S.stormPhase === 'storm';
+      const risk = near.kind === 'iron' ? (storm ? '雨中嗅跡不累積・⚡ 這裡是落雷點' : `嗅跡 +${def.scentPerS}/s・雨中不累積`) : `嗅跡 +${def.scentPerS}/s`;
+      el.innerHTML = S.simT < near.readyAt ? `<b>${def.name}</b><span>已採空・約 ${Math.ceil((near.readyAt - S.simT) / 60)} 分鐘後恢復</span>`
+        : `<kbd>E</kbd> ${def.verb}・<b>${def.name}</b><span>站定 ${def.workS} 秒・${risk}</span>`;
+    }
+  }
+  $('gatherHold').style.display = G.act ? 'block' : 'none';
+  if (G.act) { $('gatherLabel').textContent = `${CRAFT.gather[G.act.kind].verb}中…（移動即中斷）`; $('gatherFill').style.width = `${Math.min(100, G.t / CRAFT.gather[G.act.kind].workS * 100)}%`; }
+}
+function nearTorg() {
+  const t = npcs.list.find((n) => n.key === 'torg');
+  return !!t && Math.hypot(player.x - t.n.group.position.x, player.z - t.n.group.position.z) < 3.4;
+}
+function renderCraft() {
+  $('craftCard').innerHTML = craftPanelHtml(CR);
+  const make = $('craftMake'), eqb = $('craftEquip');
+  if (make) make.onclick = () => {
+    if (Object.keys(missingFor(CR.inv)).length || CR.crafted) return;
+    for (const [m, n] of Object.entries(CRAFT.recipe)) CR.inv[m] -= n;
+    CR.crafted = true; CR.equipped = true; saveCraft(CR); refreshCraft(); renderCraft();
+    for (let k = 0; k < 4; k++) tone({ freq: 1800 - k * 120, type: 'square', dur: 0.06, gain: 0.06, filter: 3000, delay: k * 0.32 });
+    toast('托爾格把「逆鬃」交給你——已裝備（劍根的倒齒朝向握柄）', 'ok');
+  };
+  if (eqb) eqb.onclick = () => { CR.equipped = !CR.equipped; saveCraft(CR); refreshCraft(); renderCraft(); };
+  $('craftClose').onclick = closeCraft;
+}
+function openCraft() {
+  if (craftOpen) return;
+  craftOpen = true; S.blocked = true; keys.clear(); G.act = null;
+  renderCraft();
+  $('craftPanel').classList.add('show');
+}
+function closeCraft() {
+  craftOpen = false; S.blocked = false; keys.clear();
+  $('craftPanel').classList.remove('show');
+}
+$('craftStrip').onclick = () => { if (!hallMode && nearTorg()) openCraft(); };
+refreshCraft();
+
+// ---------------- 戰鬥 ----------------
+const skillDef = (key) => CHOSEN.skills[key];
+/** key: 'basic'（左鍵）或 0/1/2（palette.js 的技能 id）。 */
+function startAttack(key) {
+  const def = skillDef(key);
+  if (!def || !player.active || S.won || S.blocked || view.mode !== 'walk' || player.stun > 0 || P.hurt > 0.3 || !player.rig) return;
+  if (P.atk) { if (key === 'basic' || P.atk.t / P.atk.def.dur < 0.7) return; } // 普通斬不打斷；技能可在收招時接
+  if (P.cds[key] > 0) { if (key !== 'basic') toast(`${def.name}冷卻中（${P.cds[key].toFixed(1)} 秒）`); return; }
+  // 軟鎖定：前方 120° 內最近的狼，轉身面向牠
+  let best = null, bd = def.range + 2.5;
+  const cands = hallMode ? boss.targets() : packs.packs.flatMap((p) => p.wolves).filter(packs.alive);
+  for (const w of cands) {
+    const d = Math.hypot(w.x - player.x, w.z - player.z);
+    const a = Math.atan2(w.x - player.x, w.z - player.z) - player.heading;
+    if (d < bd && Math.cos(a) > -0.5) { bd = d; best = w; }
+  }
+  if (best) player.heading = Math.atan2(best.x - player.x, best.z - player.z);
+  const tint = key === 'basic' ? '#cfe9ff' : lessons[key][5];
+  P.atk = { key, def, t: 0, hit: false, tint, slashed: false };
+  P.cds[key] = def.cd;
+  setSwordInHand(true);
+  if (key !== 'basic') { highlight(key); uiSound('note' + key); }
+}
+/** 空白鍵閃避：往目前按的方向（相機座標）低身滑步；沒按方向就往後跳一步。 */
+function startDodge() {
+  const D = CHOSEN.dodge;
+  if (!player.active || S.won || S.blocked || view.mode !== 'walk' || player.stun > 0 || P.hp <= 0 || P.dodge || P.dodgeCd > 0 || !player.rig) return;
+  let ix = 0, iz = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
+  if (touchMove.id !== null) { ix += touchMove.x; iz -= touchMove.y; }
+  let dx, dz, back = false;
+  if (Math.hypot(ix, iz) > 0.05) {
+    const fX = -Math.sin(cam.yaw), fZ = -Math.cos(cam.yaw), rX = -fZ, rZ = fX;
+    dx = fX * iz + rX * ix; dz = fZ * iz + rZ * ix;
+    const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+    player.heading = Math.atan2(dx, dz);
+  } else { dx = -Math.sin(player.heading); dz = -Math.cos(player.heading); back = true; }
+  P.atk = null;                                          // 閃避可以取消揮劍
+  P.dodge = { t: 0, dx, dz, back, shown: false };
+  P.dodgeCd = D.cd; P.iframe = D.iframe;
+  player.kbx = 0; player.kbz = 0; player.speed = 0;
+  fx.burst(player.x, heightAt(player.x, player.z) + 0.15, player.z, 10, { color: '#b9ad9a', speed: 2.2, life: 0.4, size: 0.45, up: 0.6 });
+  footstep(S.surface);
+}
+function updateCombat(dt) {
+  for (const k in P.cds) P.cds[k] = Math.max(0, P.cds[k] - dt);
+  P.dodgeCd = Math.max(0, P.dodgeCd - dt); P.iframe = Math.max(0, P.iframe - dt);
+  P.combatT += dt;
+  if (P.hurt > 0) P.hurt = Math.max(0, P.hurt - dt);
+  const a = P.atk;
+  if (a) {
+    a.t += dt;
+    const prog = a.t / a.def.dur;
+    if (!a.slashed && prog >= 0.18) {
+      a.slashed = true;
+      fx.slash({ x: player.x, y: heightAt(player.x, player.z) + 1.15, z: player.z, heading: player.heading,
+        roll: -a.def.roll, arcDeg: a.key === 2 ? 140 : a.def.arcDeg, range: a.def.range, // 垂直斬：視覺弧從頭頂劈到地面，判定仍是 55°
+        dur: a.def.dur * 0.75, tint: a.tint });
+      whoosh(a.key === 'basic' ? 1 : 0.8, a.key === 'basic' ? 0.2 : 0.32);
+    }
+    if (!a.hit && prog >= 0.45) {
+      a.hit = true;
+      const hits = hallMode ? boss.inArc(player.x, player.z, player.heading, a.def.range, a.def.arcDeg) : packs.inArc(player.x, player.z, player.heading, a.def.range, a.def.arcDeg);
+      for (const w of hits) {
+        const crit = Math.random() < 0.12;
+        // 逆鬃：本原型的敵人全是狼類（血狼、首領、朔牙與大廳的血狼），倒齒加成一律適用
+        const dmg = Math.round(a.def.dmg * (0.9 + Math.random() * 0.2) * (crit ? 1.5 : 1) * (armed() ? WPN.wolfDmgMult : 1));
+        const push = a.def.push * (armed() ? WPN.wolfPushMult : 1);
+        if (w.isBoss) {                                   // 狼王：鏈甲減傷／Switch 窗口加傷在 boss.js
+          const res = boss.damage(w, dmg, player.x, player.z, { now: S.simT, who: 'player', windowExt: armed() ? WPN.bossWindowExtraS : 0 });
+          const y = heightAt(w.hx, w.hz) + 2.4;
+          if (res === 'immune') fx.number(w.hx, y, w.hz, '無效', 'immune');
+          else { fx.number(w.hx, y, w.hz, String(w.lastDealt), crit || w.window ? 'crit' : ''); fx.burst(w.hx, y - 0.6, w.hz, 12, { color: a.tint, speed: 3.5, life: 0.5, size: 0.8, up: 1.5 }); hitSound(false); }
+          continue;
+        }
+        const res = hallMode ? boss.damage(w, dmg, player.x, player.z, { push, knockdown: a.def.knockdown, now: S.simT })
+          : packs.damage(w, dmg, player.x, player.z, { push, knockdown: a.def.knockdown, now: S.simT });
+        if (res === 'hit' && a.def.knockdown && armed()) w.stagger += WPN.knockdownExtraS;   // 勾住不放
+        const y = heightAt(w.x, w.z);
+        fx.number(w.x, y + (w.leader ? 2.0 : 1.5), w.z, String(dmg), crit ? 'crit' : '');
+        fx.burst(w.x, y + 0.9, w.z, 10, { color: a.tint, speed: 3, life: 0.45, size: 0.7, up: 1.5 });
+        if (res === 'kill') {
+          S.kills++;
+          fx.shatter(w.x, y, w.z, w.leader);
+          if (!hallMode) { toast(`擊倒${w.name}（${w.leader ? 600 : 180} 秒後在巢穴重生）`); dropLoot(w, y); }
+        }
+        hitSound(res === 'kill');
+      }
+      if (hits.length) { P.combatT = 0; S.shake = Math.max(S.shake, a.key === 'basic' ? 0.08 : 0.16); }
+    }
+    if (prog >= 1) { P.atk = null; highlight(null); }
+  }
+  // 收劍：脫戰 3 秒後插回背上
+  setSwordInHand(!!P.atk || P.combatT < CHOSEN.combatWindowS + 3);
+  // 脫戰回血；回滿時失血累計歸零
+  if (player.active && P.hp > 0 && P.combatT > CHOSEN.regenDelayS && P.hp < P.maxHp) {
+    P.hp = Math.min(P.maxHp, P.hp + P.maxHp * CHOSEN.regenPctPerS * dt);
+    if (P.hp >= P.maxHp) P.lostAcc = 0;
+  }
+}
+function hurtPlayer(dmg, wolf, label = '') {
+  if (!player.active || P.hp <= 0) return;
+  if (P.iframe > 0) {                                   // 閃避無敵：不吃傷害，頭頂跳一次「閃避」
+    if (!P.dodge?.shown) { fx.number(player.x, heightAt(player.x, player.z) + 2.3, player.z, '閃避', 'label'); if (P.dodge) P.dodge.shown = true; }
+    return;
+  }
+  if (label) fx.number(player.x, heightAt(player.x, player.z) + 2.7, player.z, label, 'label');
+  P.hp = Math.max(0, P.hp - dmg);
+  P.combatT = 0; P.hurt = 0.45; S.shake = Math.max(S.shake, 0.22);
+  const y = heightAt(player.x, player.z);
+  fx.number(player.x, y + 1.9, player.z, String(dmg), 'hurt');
+  // 失血：每累計損失 10% 最大 HP，嗅跡 +10
+  const r = bleedScent(P.lostAcc, dmg / P.maxHp);
+  P.lostAcc = r.acc;
+  if (r.scentGain > 0) {
+    S.scent = Math.min(DESIGN.scentMax, S.scent + r.scentGain);
+    fx.number(player.x, y + 2.3, player.z, `嗅跡 +${r.scentGain}`, 'scent');
+  }
+  tone({ freq: 180, type: 'sawtooth', dur: 0.18, gain: 0.1, filter: 900, glide: [[90, 0.15]] });
+  if (P.atk && P.atk.key === 'basic') { P.atk = null; highlight(null); } // 普通斬會被咬斷，技能不會
+  if (P.hp <= 0 && hallMode) { player.active = false; P.atk = null; highlight(null); boss.playerDown(); return; }
+  if (P.hp <= 0) {
+    player.active = false; P.atk = null; highlight(null);
+    $('caught').classList.add('show');
+    setTimeout(() => { $('caught').classList.remove('show'); respawn(true); player.active = true; }, 2400);
+  }
+}
+
+// ---------------- 遊戲邏輯 ----------------
+function respawn(caught, full = false) {
+  if (BOSS_PAGE) { enterBoss(boss.state.flagKey || 'none'); return; }   // Boss 頁的「重新開始」＝重打這一場
+  player.kbx = player.kbz = 0;
+  player.x = CAMP[0] + 1; player.z = CAMP[1] - 3; player.heading = Math.PI; player.speed = 0; player.stun = 0;
+  S.scent = 0; S.trail.length = 0; S.idleTime = 0; S.level = 0;
+  P.hp = P.maxHp; P.lostAcc = 0; P.combatT = 99; P.atk = null; P.hurt = 0; P.dodge = null; P.dodgeCd = 0; P.iframe = 0; for (const k in P.cds) P.cds[k] = 0;
+  highlight(null); fx.clear();
+  packs.resetAll();
+  if (full) { S.markers.clear(); world.markers.forEach((m) => { m.done = false; }); S.runTime = 0; S.maxScent = 0; S.caught = 0; S.kills = 0; S.won = false; }
+  if (caught) S.caught++;
+  cam.yaw = 0;
+}
+
+function updateWeather(dt) {
+  S.weatherT += dt * S.speed;
+  // 風向：每 15 分鐘（天氣時鐘）更新一次預報
+  const slot = Math.floor(S.weatherT / DESIGN.forecastIntervalS);
+  if (slot !== S.windSlot) {
+    const prev = S.wind;
+    S.windSlot = slot; S.wind = windForSlot(slot);
+    if (prev !== S.wind && S.runTime > 1) toast(`風旗塔更新風向預報：轉為${DIR_ZH[S.wind]}風（從${DIR_ZH[S.wind]}方吹來）`);
+  }
+  const gustBase = (DESIGN.windSpeedRange[0] + DESIGN.windSpeedRange[1]) / 2;
+  const gust = gustBase + Math.sin(S.weatherT * 0.013) * 1.8 + Math.sin(performance.now() * 0.0007) * 0.7;
+  S.windSpeed = Math.min(14, Math.max(DESIGN.windSpeedRange[0], gust) + S.stormAmt * 5);
+  // 暴風雨相位
+  const ph = stormPhaseAt(S.weatherT, storms);
+  if (ph.phase !== S.stormPhase) {
+    const prev = S.stormPhase;
+    S.stormPhase = ph.phase;
+    if (ph.phase === 'warning') { bells(); toast('🔔🔔🔔 風旗塔連敲三聲鐘、升起黑旗：90 秒後暴風雨', 'warn'); }
+    if (ph.phase === 'storm') {
+      S.scent = 0; S.trail.length = 0; S.nextStrike = 2;
+      toast('⛈ 暴風雨：所有人嗅跡歸零、雨中不累積；能見度 20 m、氣溫 −4°C；小心黑岩高點落雷', 'storm');
+    }
+    if (prev === 'storm' && ph.phase === 'clear') {
+      S.surgeT = DESIGN.postStormSurgeS;
+      toast('雨停了——60 秒內狼群全面出巢（血狼數量 +50%）', 'danger');
+      packs.packs.forEach((p, i) => howl(p, i * 0.4));
+    }
+  }
+  S.stormUntil = ph.until; S.nextStorm = ph.next;
+  const targetAmt = ph.phase === 'storm' ? 1 : 0;
+  S.stormAmt += (targetAmt - S.stormAmt) * Math.min(1, dt * 0.6);
+  if (S.surgeT > 0) S.surgeT = Math.max(0, S.surgeT - dt);
+}
+
+function updateLightning(dt) {
+  if (S.stormPhase !== 'storm') { S.strike = null; world.showStrikeWarning(0, 0, 0); return; }
+  S.nextStrike -= dt;
+  if (!S.strike && S.nextStrike <= 0) {
+    const pts = world.strikePoints;
+    const near = pts.slice().sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z));
+    const p = Math.random() < 0.6 ? near[0] : pts[Math.floor(Math.random() * pts.length)];
+    S.strike = { x: p.x + (Math.random() - 0.5) * 6, z: p.z + (Math.random() - 0.5) * 6, warn: DESIGN.lightningWarnS, bolt: 0 };
+    const [a, b] = CHOSEN.lightningIntervalS; S.nextStrike = a + Math.random() * (b - a);
+  }
+  if (S.strike) {
+    const st = S.strike;
+    if (st.warn > 0) {
+      st.warn -= dt;
+      world.showStrikeWarning(st.x, st.z, Math.max(0.001, st.warn));
+      if (st.warn <= 0) {
+        st.bolt = 0.35; S.flash = 1;
+        world.showStrikeWarning(0, 0, 0);
+        const d = Math.hypot(st.x - player.x, st.z - player.z);
+        thunder(d);
+        if (d < CHOSEN.lightningRadiusM && player.active) { player.stun = CHOSEN.lightningStunS; S.shake = 0.6; toast('⚡ 被落雷震倒！黑岩高點在雷雨中很危險', 'danger'); }
+      }
+    } else {
+      st.bolt -= dt;
+      world.showBolt(st.x, st.z, Math.max(0, st.bolt / 0.35));
+      if (st.bolt <= 0) { world.showBolt(st.x, st.z, 0); S.strike = null; }
+    }
+  }
+}
+
+/** 閃避姿勢：重心壓低、上身前傾（往後跳時微後仰）、雙臂往後帶。 */
+function dodgePose(bones, u, back) {
+  const { hips, spine, leftArm: lArm, rightArm: rArm } = bones;
+  if (!hips || !spine) return;
+  const w = Math.sin(Math.PI * u);
+  hips.position.y -= 0.22 * w;
+  spine.rotation.x += (back ? -0.22 : 0.55) * w;
+  if (lArm) lArm.rotation.x += 0.7 * w;
+  if (rArm) rArm.rotation.x += 0.7 * w;
+}
+// 三招各自的揮劍動作：在共用骨架的 updatePose 之後覆寫右臂／脊椎（不改共用模組）
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const lerp = THREE.MathUtils.lerp;
+function skillPose(bones, key, p) {
+  const { hips, spine, leftArm: lArm, leftForeArm: lFore, rightArm: rArm, rightForeArm: rFore } = bones;
+  if (!hips || !spine || !rArm) return;
+  const w = ease(p / 0.25) * (1 - ease((p - 0.72) / 0.28));   // 進入與收招的混合權重
+  const s = ease((p - 0.25) / 0.33);                         // 0 蓄力 → 1 揮完
+  const set = (o, ax, v) => { o.rotation[ax] = lerp(o.rotation[ax], v, w); };
+  if (key === 0) {        // 水平斬：手臂平舉，由右後方橫掃到左前方，身體大幅扭轉
+    set(rArm, 'x', -1.5); set(rArm, 'y', lerp(1.15, -1.1, s)); set(rArm, 'z', 0.15);
+    set(rFore, 'x', -0.12);
+    set(spine, 'y', lerp(0.75, -0.85, s));
+    set(lArm, 'x', -0.55); set(lArm, 'y', lerp(-0.3, 0.5, s));
+  } else if (key === 1) { // 斜斬：從右肩上方斜劈到左腰
+    set(rArm, 'x', lerp(-2.7, -0.45, s)); set(rArm, 'y', lerp(-0.45, 0.85, s)); set(rArm, 'z', lerp(0.55, -0.15, s));
+    set(rFore, 'x', lerp(-0.7, -0.1, s));
+    set(spine, 'y', lerp(0.55, -0.6, s)); set(spine, 'x', lerp(-0.08, 0.22, s));
+  } else if (key === 2) { // 垂直斬：雙手高舉過頭，直劈到地，身體前壓、重心下沉
+    set(rArm, 'x', lerp(-3.0, -0.3, s)); set(rArm, 'y', 0.25); set(rArm, 'z', 0.1);
+    set(rFore, 'x', lerp(-0.5, -0.05, s));
+    set(lArm, 'x', lerp(-2.8, -0.5, s)); set(lArm, 'y', -0.45); set(lFore, 'x', lerp(-0.6, -0.2, s));
+    set(spine, 'x', lerp(-0.18, 0.42, s)); set(spine, 'y', 0);
+    hips.position.y -= 0.07 * s * w;
+  }
+}
+
+function updatePlayer(dt) {
+  let ix = 0, iz = 0;
+  if (player.active && player.stun <= 0 && !S.won && !S.blocked) {
+    if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
+    if (touchMove.id !== null) { ix += touchMove.x; iz -= touchMove.y; }
+  }
+  const len = Math.hypot(ix, iz);
+  S.surface = surfaceAt(player.x, player.z);
+  const inWater = S.surface === 'water';
+  const wantRun = (keys.has('ShiftLeft') || keys.has('ShiftRight') || (touchMove.id !== null && len > 0.95)) && !inWater;
+  let target = 0, mx = 0, mz = 0;
+  if (len > 0.05) {
+    const n = Math.min(1, len);
+    const fX = -Math.sin(cam.yaw), fZ = -Math.cos(cam.yaw);   // 相機前方
+    const rX = -fZ, rZ = fX;                                     // 相機右方
+    mx = (fX * iz + rX * ix) / len; mz = (fZ * iz + rZ * ix) / len;
+    target = (wantRun ? CHOSEN.runSpeed : CHOSEN.walkSpeed) * n * (inWater ? CHOSEN.waterSpeedMult : 1);
+    if (P.atk) target *= 0.35;                     // 揮劍時只能小步移動、不轉身
+    if (hallMode && boss.raining && Math.hypot(player.x - HALL.x, player.z - HALL.z) < HALL.wetR) target *= 0.9; // 灌雨中的中央濕地：位移 −10%
+    const want = Math.atan2(mx, mz);
+    let diff = want - player.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    if (!P.atk) player.heading += diff * Math.min(1, dt * 10);
+    player.turnBank += (Math.max(-1, Math.min(1, diff * 2)) - player.turnBank) * Math.min(1, dt * 6);
+  } else player.turnBank *= 1 - Math.min(1, dt * 6);
+  player.speed += (target - player.speed) * Math.min(1, dt * (target > player.speed ? 7 : 10));
+  if (player.stun > 0) { player.stun -= dt; player.speed *= 0.8; }
+  const mvA = P.atk && len > 0.05 ? Math.atan2(mx, mz) : player.heading;
+  let vx = Math.sin(mvA) * player.speed, vz = Math.cos(mvA) * player.speed;
+  if (P.dodge) {                                         // 閃避：前快後慢的滑步，覆蓋一般移動
+    const Dg = CHOSEN.dodge, d = P.dodge;
+    d.t += dt;
+    const u = Math.min(1, d.t / Dg.dur), v = Dg.dist / Dg.dur * 2 * (1 - u);
+    vx = d.dx * v; vz = d.dz * v; player.speed = 0;
+    if (d.t >= Dg.dur) P.dodge = null;
+  }
+  const ox = player.x, oz = player.z;
+  player.x += vx * dt; player.z += vz * dt;
+  player.x += player.kbx * dt; player.z += player.kbz * dt;     // 擊退（Boss 招式）
+  { const fr = Math.max(0, 1 - dt * 6); player.kbx *= fr; player.kbz *= fr; }
+  if (hallMode) [player.x, player.z] = hallCollide(player.x, player.z, 0.45);
+  else for (const c of world.colliders) {
+    const dx = player.x - c.x, dz = player.z - c.z, d = Math.hypot(dx, dz);
+    if (d < c.r && d > 1e-4) { player.x = c.x + dx / d * c.r; player.z = c.z + dz / d * c.r; }
+  }
+  // 主城的牆與建築（軸對齊方塊）：從最淺的一邊推出去
+  if (!hallMode) for (const b of world.boxes) {
+    if (player.x > b.x0 && player.x < b.x1 && player.z > b.z0 && player.z < b.z1) {
+      const l = player.x - b.x0, r = b.x1 - player.x, n = player.z - b.z0, f = b.z1 - player.z, m = Math.min(l, r, n, f);
+      if (m === l) player.x = b.x0; else if (m === r) player.x = b.x1; else if (m === n) player.z = b.z0; else player.z = b.z1;
+    }
+  }
+  // 可走範圍：狼之原（±lim）＋城門外的緩坡＋城牆內；出界就沿邊滑動
+  const lim = MAP_HALF - 4;
+  const okPos = (x, z) => Math.abs(x) <= lim && z >= -lim && (z <= lim || (z <= TOWN.z1 - 1.6 && Math.abs(x) <= (z > TOWN.z0 ? TOWN.x1 - 1.6 : 60)));
+  if (!hallMode && !okPos(player.x, player.z)) {
+    if (okPos(ox, player.z)) player.x = ox; else if (okPos(player.x, oz)) player.z = oz; else { player.x = ox; player.z = oz; }
+  }
+  S.moving = player.speed > 0.4;
+  S.running = S.moving && wantRun && player.speed > CHOSEN.walkSpeed + 0.4;
+  S.idleTime = S.moving ? 0 : S.idleTime + dt;
+
+  // 步伐
+  const prevPhase = player.walkPhase;
+  player.walkPhase += dt * player.speed * 2.05;
+  if (Math.floor(prevPhase / Math.PI) !== Math.floor(player.walkPhase / Math.PI) && S.moving) footstep(S.surface);
+
+  const ground = heightAt(player.x, player.z);
+  player.group.position.set(player.x, ground, player.z);
+  player.group.rotation.y = player.heading;
+  if (player.rig?.updatePose) {
+    const a = P.atk;
+    player.rig.updatePose({
+      speed: Math.min(1, player.speed / 6.4), walkPhase: player.walkPhase, time: performance.now() / 1000,
+      combatReady: !!a || inCombat(), turnBank: player.turnBank * 0.5,
+      attackType: a ? (a.key === 'basic' ? 'attack' : 'skill') : 'none',
+      attackProg: a ? Math.min(1, a.t / a.def.dur) : 0
+    });
+    if (a && a.key !== 'basic' && player.rig.bones) skillPose(player.rig.bones, a.key, Math.min(1, a.t / a.def.dur));
+    if (P.dodge && player.rig.bones) dodgePose(player.rig.bones, Math.min(1, P.dodge.t / CHOSEN.dodge.dur), P.dodge.back);
+  }
+  if (player.stun > 0) player.group.rotation.z = Math.sin(player.stun * 20) * 0.08; else player.group.rotation.z = 0;
+}
+
+function updateScent(dt) {
+  const inStorm = hallMode ? boss.raining : S.stormPhase === 'storm';
+  S.rate = player.active && !inTown(player.x, player.z) ? scentRate({ surface: S.surface, moving: S.moving, running: S.running, idleTime: S.idleTime, inStorm, inCombat: inCombat(), combatPerS: combatGain() }) : 0;
+  if (G.act && !inStorm && player.active && !inTown(player.x, player.z)) S.rate += CRAFT.gather[G.act.kind].scentPerS;   // 採集：敲擊聲與新鮮樹脂味
+  S.scent = stepScent(S.scent, S.rate, dt);
+  if (inStorm) S.scent = 0;
+  S.maxScent = Math.max(S.maxScent, S.scent);
+  // 嗅跡點：只在草地上留下（碎石不吸氣味、溪水沖掉），雨中不留
+  if (!inStorm && S.moving && S.surface === 'grass' && S.scent > 0 && Math.hypot(player.x - S.lastTrailX, player.z - S.lastTrailZ) >= CHOSEN.trailSpacingM) {
+    S.trail.push({ x: player.x, z: player.z, t: S.runTime });
+    S.lastTrailX = player.x; S.lastTrailZ = player.z;
+  }
+  while (S.trail.length && S.runTime - S.trail[0].t > CHOSEN.trailLifeS) S.trail.shift();
+  if (S.trail.length > 400) S.trail.splice(0, S.trail.length - 400);
+  const lv = scentLevel(S.scent);
+  if (lv !== S.level && hallMode) S.level = lv;
+  if (lv !== S.level) {
+    if (lv > S.level && lv === 1) toast('嗅跡 ≥ 40：在狼群上風 100 m 內就會被循跡', 'warn');
+    if (lv > S.level && lv === 2) toast('嗅跡 ≥ 70：追蹤範圍擴為 200 m，首領會召集合流', 'danger');
+    S.level = lv;
+  }
+}
+
+function updateObjectives(dt) {
+  if (!player.active || S.won) return;
+  let near = null;
+  for (const m of world.markers) if (!m.done && Math.hypot(player.x - m.pos[0], player.z - m.pos[1]) < 2.8) near = m;
+  if (near) {
+    S.markerHold += dt;
+    if (S.markerHold >= 2) {
+      near.done = true; S.markers.add(near.id); S.markerHold = 0;
+      tone({ freq: 880, dur: 0.5, gain: 0.12 }); tone({ freq: 1320, dur: 0.6, gain: 0.08, delay: 0.12 });
+      toast(`拓下「${near.name}」的舊路標（${S.markers.size}/3）`);
+    }
+  } else S.markerHold = 0;
+  $('hold').style.display = near ? 'block' : 'none';
+  $('holdFill').style.width = `${Math.min(100, S.markerHold / 2 * 100)}%`;
+  if (Math.hypot(player.x - GOAL[0], player.z - GOAL[1]) < 5) {
+    if (S.markers.size === 3) win();
+    else if (toastTimer <= 0) toast(`北側石拱門：還差 ${3 - S.markers.size} 枚舊路標`);
+  }
+}
+
+function win() {
+  S.won = true;
+  $('rTime').textContent = fmtClock(S.runTime);
+  $('rMax').textContent = Math.round(S.maxScent);
+  $('rCaught').textContent = S.caught;
+  $('rKills').textContent = S.kills;
+  const title = S.maxScent < 40 ? '無味行者（全程未觸發循跡門檻）' : S.caught === 0 ? '讀風者' : '狼之原生還者';
+  $('rTitle').textContent = title;
+  $('finish').classList.add('show');
+  [523, 659, 784, 1046].forEach((f, i) => tone({ freq: f, dur: 1.2, gain: 0.1, delay: i * 0.18 }));
+}
+
+function handlePackEvents(events) {
+  for (const ev of events) {
+    if (ev.type === 'track') { toast(`⚠ ${ev.pack.name}聞到你了——從下風處循跡包抄（遠方一聲狼嚎）`, 'warn'); howl(ev.pack); }
+    if (ev.type === 'hunt') { toast('⚠ 血狼首領召集嚎叫：200 m 內狼群合流（兩聲連續狼嚎）', 'danger'); const p = packs.packs.find((x) => x.leader) || ev.pack || packs.packs[0]; howl(p); howl(p, 1.9); }
+    if (ev.type === 'lost') toast(`${ev.pack.name}失去你的氣味，回巢了`);
+    if (ev.type === 'surge-spot') { toast(`⚠ 出巢潮中的${ev.pack.name}看見你了！`, 'danger'); howl(ev.pack); }
+    if (ev.type === 'bite') hurtPlayer(ev.dmg, ev.wolf);
+    if (ev.type === 'respawn' && ev.wolf.leader) toast('血狼首領回到了巢穴');
+  }
+}
+
+// ---------------- HUD 更新 ----------------
+function updateHUD() {
+  const sc = Math.round(S.scent);
+  $('scentNum').textContent = sc;
+  $('scentFill').style.width = `${S.scent}%`;
+  const r = S.rate;
+  $('scentRate').textContent = (r > 0 ? '+' : r < 0 ? '−' : '±') + Math.abs(r).toFixed(1) + '/s';
+  $('scentRate').className = r > 0 ? 'up' : r < 0 ? 'down' : '';
+  const why = S.stormPhase === 'storm' ? '雨中不累積'
+    : G.act ? `${CRAFT.gather[G.act.kind].verb}中 +${CRAFT.gather[G.act.kind].scentPerS}/s`
+    : inCombat() ? (S.surface === 'water' ? `戰鬥中 +${combatGain()}−4/s` : S.surface === 'gravel' && S.moving ? `戰鬥中 +${combatGain()}−1/s` : `戰鬥中 +${combatGain()}/s`)
+    : S.surface === 'water' ? '站在溪水裡 −4/s'
+    : S.surface === 'gravel' ? (S.running ? '碎石路奔跑 +2−1' : S.moving ? '碎石路 −1/s' : (S.idleTime >= 10 ? '靜止 10 秒 −1/s' : `靜止 ${Math.floor(S.idleTime)}/10 秒`))
+    : S.running ? '奔跑 +2/s' : S.moving ? '走草地 +1/s' : (S.idleTime >= 10 ? '靜止 10 秒 −1/s' : `靜止 ${Math.floor(S.idleTime)}/10 秒`);
+  $('surface').textContent = `${SURF_ZH[S.surface]}・${why}`;
+  const lv = scentLevel(S.scent);
+  $('scentState').textContent = lv === 2 ? '≥70 合流獵殺範圍 200 m' : lv === 1 ? '≥40 上風 100 m 內會被循跡' : '低於 40：不會被循跡';
+  $('scentState').className = ['ok', 'warn', 'danger'][lv];
+  // 風
+  const b = bearingOf(S.wind);
+  $('windArrow').style.transform = `rotate(${b}deg)`; // 箭頭指向下風（風吹去的方向）
+  $('windText').textContent = `${DIR_ZH[S.wind]}風 ${S.windSpeed.toFixed(1)} m/s`;
+  const nextSlotAt = (S.windSlot + 1) * DESIGN.forecastIntervalS;
+  $('forecast').textContent = `下次預報 ${DIR_ZH[windForSlot(S.windSlot + 1)]}風・${fmtClock((nextSlotAt - S.weatherT) / S.speed)} 後（天氣時鐘 ${fmtClock(nextSlotAt - S.weatherT)}）`;
+  // 暴風雨
+  let st;
+  if (S.stormPhase === 'storm') st = `⛈ 暴風雨中・剩 ${fmtClock(S.stormUntil / S.speed)}（天氣時鐘 ${fmtClock(S.stormUntil)}）`;
+  else if (S.stormPhase === 'warning') st = `🔔 雨前預警・${Math.ceil(S.stormUntil / S.speed)} 秒後下雨（黑旗已升）`;
+  else if (S.surgeT > 0) st = `🐺 雨停出巢潮・剩 ${Math.ceil(S.surgeT)} 秒`;
+  else st = `下一場暴風雨：${fmtClock(S.stormUntil / S.speed)} 後預警（天氣時鐘 ${fmtClock(S.stormUntil)}）`;
+  $('storm').textContent = st;
+  $('storm').className = S.stormPhase === 'clear' ? (S.surgeT > 0 ? 'danger' : '') : S.stormPhase === 'warning' ? 'warn' : 'storm';
+  $('clock').textContent = `${towerClockLabel()}・天氣時鐘 ${fmtClock(S.weatherT)}・${S.speed}×`;
+  $('temp').textContent = `${(THREE.MathUtils.lerp(DESIGN.baseTempDayC, DESIGN.baseTempNightC, DAY.night) - S.stormAmt * DESIGN.stormTempDropC).toFixed(1)}°C`;
+  // 狼群
+  $('packs').innerHTML = packs.packs.map((p) => {
+    const c = packs.centroid(p), d = Math.hypot(c[0] - player.x, c[1] - player.z);
+    const up = isUpwind([player.x, player.z], c, S.wind);
+    const mode = { rest: '休息', track: '循跡中', hunt: '合流獵殺', return: '回巢', surge: '出巢巡獵' }[p.mode];
+    const cls = p.mode === 'hunt' ? 'danger' : p.mode === 'track' || p.mode === 'surge' ? 'warn' : '';
+    const lose = (p.mode === 'track' || p.mode === 'hunt') && p.lowTimer > 0 ? `・失跡 ${Math.ceil(DESIGN.loseTrackS - p.lowTimer)}s` : '';
+    return `<div class="${cls}">${p.name}${p.leader ? '（含首領）' : ''}：${mode}${lose}・${Math.round(d)} m・你在${up ? '<b>上風</b>' : '下風／側風'}</div>`;
+  }).join('');
+  if (hallMode) $('objective').innerHTML = '守層 Boss 戰：<b>黑岩狼王・朔牙</b>（6 人小隊）';
+  else $('objective').innerHTML = `舊路標 ${S.markers.size}/3 ${MARKERS.map((m) => (S.markers.has(m.id) ? '◆' : '◇')).join('')}・${S.markers.size === 3 ? '前往北側石拱門！' : '拓下三根石柱上的舊路標'}・${fmtClock(S.runTime)}`;
+  // 邊緣氣味霧
+  const fog = $('scentfog');
+  const anyHunt = packs.packs.some((p) => p.mode === 'hunt'), anyTrack = packs.packs.some((p) => p.mode === 'track');
+  fog.className = anyHunt ? 'hunt' : anyTrack ? 'track' : '';
+  $('lightning').style.opacity = S.flash;
+  // HP 與戰鬥
+  const hpPct = P.hp / P.maxHp * 100;
+  $('hpFill').style.width = `${hpPct}%`;
+  $('hpFill').className = hpPct <= 20 ? 'red' : hpPct <= 50 ? 'amber' : '';
+  $('hpNum').textContent = `${Math.ceil(P.hp)} / ${P.maxHp}`;
+  $('combatTag').classList.toggle('on', inCombat() && S.stormPhase !== 'storm');
+  $('combatTag').textContent = `戰鬥中・+${combatGain()}/s`;
+  $('hurt').style.opacity = String(Math.min(1, P.hurt * 1.6 + (hpPct < 25 && player.active ? 0.25 : 0)));
+  // 技能欄：冷卻環（沿用第 1 層 #skill-bar.busy 的 --ready 樣式）
+  let busy = !!P.atk;
+  for (const b of skillBar.children) {
+    const id = lessons.findIndex((l) => b.title.startsWith(l[1]));
+    if (id < 0) continue;
+    const cd = P.cds[id], ready = cd > 0 ? (1 - cd / CHOSEN.skills[id].cd) * 100 : 100;
+    if (cd > 0) busy = true;
+    b.style.setProperty('--ready', `${ready.toFixed(1)}%`);
+  }
+  skillBar.classList.toggle('busy', busy);
+}
+
+// ---------------- 相機與光影 ----------------
+const tmpV = new THREE.Vector3();
+const bgColor = new THREE.Color();
+function setView(mode, spot = null) {
+  if (hallMode && mode === 'bird') { toast('Boss 戰中不能切鳥瞰'); return; }
+  view.mode = mode;
+  view.spot = spot;
+  if (mode === 'bird') {
+    const at = spot ? SPOTS[spot].pos : [player.x, player.z];
+    view.fx = at[0]; view.fz = at[1];
+    view.yaw = spot ? SPOTS[spot].yaw : cam.yaw;
+    if (!spot) view.dist = 120;
+    keys.clear(); P.atk = null; highlight(null);
+  }
+  $('vWalk').classList.toggle('on', mode === 'walk');
+  $('vBird').classList.toggle('on', mode === 'bird' && !spot);
+  document.querySelectorAll('[data-spot]').forEach((b) => b.classList.toggle('on', b.dataset.spot === spot));
+  $('birdNote').hidden = mode !== 'bird';
+  document.body.classList.toggle('bird', mode === 'bird');
+}
+$('vWalk').onclick = () => setView('walk');
+$('vBird').onclick = () => setView('bird');
+document.querySelectorAll('[data-spot]').forEach((b) => { b.onclick = () => { setView('bird', b.dataset.spot); view.dist = b.dataset.spot === 'plain' ? 150 : 70; }; });
+
+function updateBirdCamera(dt) {
+  // WASD 平移觀測點（以畫面方向為準）
+  let ix = 0, iz = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) iz -= 1;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
+  if (ix || iz) {
+    const sp = view.dist * 0.9 * dt;
+    const fX = -Math.sin(view.yaw), fZ = -Math.cos(view.yaw);
+    view.fx = Math.max(-MAP_HALF, Math.min(MAP_HALF, view.fx + (fX * iz - fZ * ix) * sp));
+    view.fz = Math.max(-MAP_HALF, Math.min(TOWN.z1, view.fz + (fZ * iz + fX * ix) * sp));
+    if (view.spot) { view.spot = null; document.querySelectorAll('[data-spot]').forEach((b) => b.classList.remove('on')); }
+  }
+  const fy = heightAt(view.fx, view.fz);
+  tmpV.set(view.fx + Math.sin(view.yaw) * Math.cos(view.pitch) * view.dist,
+    fy + Math.sin(view.pitch) * view.dist,
+    view.fz + Math.cos(view.yaw) * Math.cos(view.pitch) * view.dist);
+  camera.position.lerp(tmpV, Math.min(1, dt * 4));
+  camera.lookAt(view.fx, fy, view.fz);
+}
+function updateCamera(dt) {
+  if (view.mode === 'bird') return updateBirdCamera(dt);
+  const py = heightAt(player.x, player.z) + 1.5;
+  const cx = player.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
+  const cz = player.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
+  let cy = py + Math.sin(cam.pitch) * cam.dist;
+  cy = Math.max(cy, heightAt(cx, cz) + 0.6);
+  if (hallMode) {                                   // 相機不穿出圓牆與屋頂
+    const rx = cx - HALL.x, rz = cz - HALL.z, r = Math.hypot(rx, rz), lim = HALL.r - 1.2;
+    if (r > lim) { tmpV.set(HALL.x + rx / r * lim, Math.min(cy, HALL.clearance - 1), HALL.z + rz / r * lim); camera.position.lerp(tmpV, Math.min(1, dt * 10)); }
+    else { tmpV.set(cx, Math.min(cy, HALL.clearance - 1), cz); camera.position.lerp(tmpV, Math.min(1, dt * 10)); }
+    if (S.shake > 0) { S.shake -= dt; camera.position.x += (Math.random() - 0.5) * S.shake; camera.position.y += (Math.random() - 0.5) * S.shake; }
+    const hl = 0.7 * (1 - Math.min(1, cam.pitch / 0.9));
+    camera.lookAt(player.x - Math.sin(cam.yaw) * 1.5 * hl, py + hl, player.z - Math.cos(cam.yaw) * 1.5 * hl);
+    return;
+  }
+  if (S.surface === 'water') cy = Math.max(cy, waterLevelAt(cx, cz) + 0.5);
+  tmpV.set(cx, cy, cz);
+  camera.position.lerp(tmpV, Math.min(1, dt * 10));
+  if (S.shake > 0) { S.shake -= dt; camera.position.x += (Math.random() - 0.5) * S.shake; camera.position.y += (Math.random() - 0.5) * S.shake; }
+  // 注視點放在頭頂上方、略往前：角色落在畫面下三分之一，前方的路與地標佔畫面中央
+  const lift = 0.55 * (1 - Math.min(1, cam.pitch / 0.9));
+  camera.lookAt(player.x - Math.sin(cam.yaw) * 1.2 * lift, py + lift, player.z - Math.cos(cam.yaw) * 1.2 * lift);
+}
+/**
+ * 背景音樂切曲（每幀）：
+ *  城鎮＝town；狼之原＝plains；被狼群循跡／合流獵殺／出巢潮盯上，或戰鬥中＝combat（條件解除後再撐 6 秒，免得來回跳）；
+ *  Boss 大廳開戰＝boss（第二階段起加強、第三階段再加強，死亡演出與結算時淡出）；
+ *  暴風雨把音樂壓到兩成（雨前預警時漸弱）；夜裡（共用天空的塔鐘）plains 降到六成。
+ */
+function updateBgm(dt) {
+  let want = null, mult = 1;
+  if (hallMode) {
+    const B = boss.state;
+    if (boss.active && B.phase < 4 && !B.result) {
+      want = 'boss';
+      mult = B.phase >= 3 ? 1.2 : B.phase >= 2 ? 1.1 : 1;
+    }
+  } else if (player.active || S.won) {
+    const chased = packs.packs.some((p) => p.mode === 'track' || p.mode === 'hunt' || (p.mode === 'surge' && p.aggro > 0));
+    BGM.combatHold = chased || inCombat() ? 6 : Math.max(0, BGM.combatHold - dt);
+    want = inTown(player.x, player.z) ? 'town' : BGM.combatHold > 0 ? 'combat' : 'plains';
+    if (want === 'plains') mult *= 1 - 0.4 * DAY.night;
+    mult *= 1 - 0.8 * Math.max(S.stormAmt, stormBuild() * 0.6);
+  }
+  if (want !== BGM.want) {
+    BGM.want = want;
+    if (want) bgm.play(want, want === 'combat' ? { fadeInMs: 900, fadeOutMs: 1100 } : want === 'boss' ? { fadeInMs: 1200, restart: true } : {});
+    else bgm.stop({ fadeMs: 1600 });
+  }
+  if (Math.abs(mult - BGM.mult) > 0.03) { BGM.mult = mult; bgm.setIntensity(mult, 900); }
+}
+/** 狼群的近距離目視距離：白天 12 m；夜裡縮到 8 m，月光把它拉回（滿月高掛＝12 m）。 */
+function wolfSightNow() {
+  const dark = DAY.night * (1 - DAY.moonLight);
+  return THREE.MathUtils.lerp(CHOSEN.wolfSightM, CHOSEN.nightSightM, dark);
+}
+const MOON_ICON = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
+function towerClockLabel() {
+  if (!sky) return QS.get('sky') === 'legacy' || !renderer.capabilities.isWebGL2 ? '舊天穹（固定黃昏）' : '塔鐘載入中';
+  const h = DAY.hours, hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+  const part = DAY.sunEl > 12 ? '白天' : DAY.sunEl > -6 ? (h < 12 ? '黎明' : '黃昏') : '夜';
+  const moon = MOON_ICON[Math.round(DAY.phase * 8) % 8];
+  return `塔鐘 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}${skyClock.following ? '' : '（預覽）'} ${part} ${moon}`;
+}
+function stormBuild() {
+  // 0..1：雨前 90 秒預警期間雲層逐步壓下
+  if (S.stormPhase === 'warning') return Math.max(0, Math.min(1, 1 - S.stormUntil / DESIGN.stormWarningLeadS));
+  return S.stormPhase === 'storm' ? 1 : 0;
+}
+const tmpFwd = new THREE.Vector3();
+let lastMood = '';
+const HALL_FOG = new THREE.Color(0x1b1a20);
+// 共用天空接上後的「此刻」：夜色 0..1、月光 0..1（月亮高度×亮面比例）、太陽仰角（度）、主光方向（太陽或月亮）
+const DAY = { night: 0, moonLight: 0, sunEl: 20, isMoon: false, hours: 15, phase: 0 };
+const keyDir = SUN_DIR.clone();
+// 夜間可讀性下限（environment.yaml lighting.night_ambient_source「人工星幕微光」）：天幕在夜裡仍投一層冷藍微光
+const NIGHT_HEMI = new THREE.Color(0x36486a), NIGHT_GROUND = new THREE.Color(0x161a22), NIGHT_FOG = new THREE.Color(0x1a2333);
+const MOON_KEY = new THREE.Color(0xa9bde6), HALL_NIGHT = new THREE.Color(0x8fa3cf);
+const _c = new THREE.Color();
+function floorColor(c, min, s) { c.r = Math.max(c.r, min.r * s); c.g = Math.max(c.g, min.g * s); c.b = Math.max(c.b, min.b * s); }
+function stormAmtForSky() { return hallMode ? 0.7 + 0.3 * boss.rainAmt : Math.max(S.stormAmt, stormBuild() * 0.55); }
+function updateSky(t, dt) {
+  const ms = skyClock.tick(dt);
+  if (!sky) { legacySky.update(t, camera.position, stormAmtForSky()); return; }
+  // 暴風雨橋接：共用天空只有整份換設定檔（setPreset），沒有逐步調天氣強度的介面，
+  // 這裡每幀直接調它的雲量、雲密度與曝光 uniform；雨本身仍由本層自己畫
+  const storm = stormAmtForSky(), u = sky.uniforms;
+  u.uCloudCov.value = SKY_BASE.cov + (0.97 - SKY_BASE.cov) * storm;
+  u.uCloudDen.value = SKY_BASE.den + (1.7 - SKY_BASE.den) * storm;
+  u.uExposure.value = SKY_BASE.exp * (1 - 0.45 * storm);
+  sky.update(ms, dt, { previewSpeed: skyClock.following ? 1 : skyClock.speed });
+  const L = sky.lighting, st = sky.state, lit = st.lit;
+  DAY.night = L.night; DAY.isMoon = L.isMoon; DAY.sunEl = lit.sun.el;
+  DAY.moonLight = Math.min(1, Math.max(0, lit.moon.dir[1] * 5)) * lit.moon.illumination;
+  DAY.hours = st.real.time.hours; DAY.phase = st.real.moon.phase;
+  keyDir.copy(L.keyDir);
+}
+function updateHallLighting(dt) {
+  const rain = boss.rainAmt;
+  scene.fog.color.copy(HALL_FOG); scene.fog.density = FOG_HALL;
+  bgColor.copy(HALL_FOG); scene.background = bgColor;
+  const grade = `saturate(${(0.94 - 0.12 * rain).toFixed(3)}) brightness(1.04) contrast(1.05)`;
+  if (canvas.style.filter !== grade) canvas.style.filter = grade;
+  if (pipeline && lastMood !== 'dusk') { pipeline.setMood('dusk'); lastMood = 'dusk'; }
+  // 屋頂開口灑下的天光跟著塔鐘：白天是冷灰的雨天光，夜裡換成月色、變暗，大廳主要靠火盆照明
+  const n = sky ? DAY.night : 0;
+  sun.color.copy(NOON).lerp(STORM_LIGHT, 0.6 + 0.4 * rain).lerp(HALL_NIGHT, n);
+  sun.intensity = (1.1 - 0.6 * rain) * (1 - n * (0.75 - 0.35 * DAY.moonLight));
+  hemi.intensity = (0.78 - 0.2 * rain) * (1 - 0.3 * n);
+  scene.environmentIntensity = 0.14 * (1 - 0.6 * n);
+  sun.position.set(player.x + SUN_DIR.x * 160, HALL.y + SUN_DIR.y * 160, player.z + SUN_DIR.z * 160);
+  sun.target.position.set(player.x, HALL.y, player.z);
+  if (sun.shadow.camera.right !== 30) { Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 320 }); sun.shadow.camera.updateProjectionMatrix(); }
+  if (audio.ctx) {
+    const now = audio.ctx.currentTime;
+    audio.wind.g.gain.setTargetAtTime(0.04 + rain * 0.05, now, 0.4);
+    audio.wind.f.frequency.setTargetAtTime(220, now, 0.4);
+    audio.rain.g.gain.setTargetAtTime(rain * 0.2, now, 0.4);
+  }
+}
+function updateLighting(dt) {
+  if (hallMode) return updateHallLighting(dt);
+  const k = S.stormAmt, kb = Math.max(k, stormBuild() * 0.45);   // 預警期間先暗一半
+  const lx = view.mode === 'bird' ? view.fx : player.x, lz = view.mode === 'bird' ? view.fz : player.z;
+  const ly = heightAt(lx, lz);
+  // 雨中能見度 20 m（README）：指數霧在 20 m 處約 95% 遮蔽 → 密度 √3 / 20
+  const density = THREE.MathUtils.lerp(FOG_CLEAR, Math.sqrt(3) / DESIGN.stormVisibilityM, k * k);
+  let mood;
+  if (sky) {
+    // 共用天空依塔鐘設定主光（太陽或月亮）、半球光與霧色；本層再疊夜間微光下限與暴風雨
+    sky.applyLighting({ sun, hemi, fog: scene.fog, distance: 160, target: sun.target.position.set(lx, ly, lz) });
+    const n = DAY.night, dayB = 1 - 0.8 * n;
+    floorColor(hemi.color, NIGHT_HEMI, n); floorColor(hemi.groundColor, NIGHT_GROUND, n);
+    floorColor(scene.fog.color, NIGHT_FOG, n);
+    if (DAY.isMoon) { sun.color.lerp(MOON_KEY, 0.5); sun.intensity = Math.max(sun.intensity, (0.18 + 0.5 * DAY.moonLight) * n); }
+    scene.fog.color.lerp(_c.copy(STORM_FOG).multiplyScalar(dayB), kb);
+    hemi.color.lerp(_c.copy(STORM_FOG).multiplyScalar(0.9 * dayB + 0.15), kb * 0.55);
+    sun.color.lerp(STORM_LIGHT, k);
+    sun.intensity *= 1 - 0.9 * kb;
+    hemi.intensity = hemi.intensity * (1 - 0.35 * kb) + S.flash * 4;
+    scene.environmentIntensity = THREE.MathUtils.lerp(0.3, 0.12, k) * (1 - 0.85 * n);
+    mood = kb < 0.5 && DAY.sunEl < 12 && DAY.sunEl > -8 ? 'dusk' : 'none';
+  } else {
+    camera.getWorldDirection(tmpFwd);
+    const facing = Math.max(0, (tmpFwd.x * SUN_DIR.x + tmpFwd.z * SUN_DIR.z) / Math.hypot(SUN_DIR.x, SUN_DIR.z));
+    scene.fog.color.copy(CLEAR_FOG).lerp(WARM_FOG, facing * facing).lerp(STORM_FOG, kb);
+    sun.color.copy(NOON).lerp(STORM_LIGHT, k);
+    sun.intensity = THREE.MathUtils.lerp(3.2, 0.3, kb);
+    hemi.intensity = THREE.MathUtils.lerp(1.15, 0.5, kb) + S.flash * 4;
+    scene.environmentIntensity = THREE.MathUtils.lerp(0.3, 0.12, k);
+    sun.position.set(lx + SUN_DIR.x * 160, ly + SUN_DIR.y * 160, lz + SUN_DIR.z * 160);
+    sun.target.position.set(lx, ly, lz);
+    mood = kb < 0.5 ? 'dusk' : 'none';
+  }
+  scene.fog.density = density;
+  if (pipeline && mood !== lastMood) { pipeline.setMood(mood); lastMood = mood; }
+  if (view.mode === 'bird') scene.fog.density = Math.min(scene.fog.density, 0.55 / (view.dist + 120));
+  // 調色：暴風雨降飽和、壓暗、提對比（CSS filter 作用在畫布上，不改共用管線）
+  const grade = kb < 0.005 ? '' : `saturate(${(1 - 0.38 * kb).toFixed(3)}) brightness(${(1 - 0.22 * kb).toFixed(3)}) contrast(${(1 + 0.1 * kb).toFixed(3)})`;
+  if (canvas.style.filter !== grade) canvas.style.filter = grade;
+  bgColor.copy(scene.fog.color); scene.background = bgColor;   // 天空本身由共用天空（或備援天穹）著色
+  const sc = view.mode === 'bird' ? Math.min(140, view.dist * 0.8) : 45;
+  if (sun.shadow.camera.right !== sc) {
+    Object.assign(sun.shadow.camera, { left: -sc, right: sc, top: sc, bottom: -sc, far: 220 + sc * 2 });
+    sun.shadow.camera.updateProjectionMatrix();
+  }
+  if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 3.2);
+  if (audio.ctx) {
+    const now = audio.ctx.currentTime;
+    audio.wind.g.gain.setTargetAtTime(0.05 + S.windSpeed / 14 * 0.12, now, 0.4);
+    audio.wind.f.frequency.setTargetAtTime(260 + S.windSpeed * 30, now, 0.4);
+    audio.rain.g.gain.setTargetAtTime(k * 0.16, now, 0.6);
+  }
+}
+
+// ---------------- 主迴圈 ----------------
+const clock = new THREE.Clock();
+let fpsAcc = 0, fpsN = 0;
+function frame() {
+  const dt = Math.min(0.05, clock.getDelta());
+  const t = clock.elapsedTime;
+  if (!S.blocked && view.mode === 'walk') {        // 選單開著或鳥瞰觀測時暫停模擬（只繼續渲染）
+    if (player.active && !S.won) S.runTime += dt;
+    S.simT += dt;
+    if (!hallMode) updateWeather(dt);
+    updateCombat(dt);
+    updatePlayer(dt);
+    updateScent(dt);
+    if (hallMode) {
+      boss.update(dt, S.simT);
+      fx.update(dt, { wolves: boss.wolves, player, now: S.simT });
+    } else {
+      updateLightning(dt);
+      const events = packs.update({
+        dt, t: S.simT, player: [player.x, player.z], scent: S.scent, wind: S.wind, trail: S.trail,
+        stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won, camera, sightM: wolfSightNow()
+      });
+      handlePackEvents(events);
+      updateObjectives(dt);
+      updateGather(dt);
+      fx.update(dt, { wolves: packs.packs.flatMap((p) => p.wolves), player, now: S.simT });
+    }
+  }
+  uHallTime.value = t;
+  if (trailhead) {
+    trailhead.update(t);
+    const near = nearTrailhead() && view.mode === 'walk' && player.active;
+    if (near !== S.nearGate) {
+      S.nearGate = near;
+      const pr = document.getElementById('npcPrompt');
+      pr.hidden = !near;
+      if (near) pr.innerHTML = '<kbd>E</kbd> 登上黑岩山道・<b>黑石要塞塔</b><span>守層 Boss 戰</span>';
+      else npcShown = '';
+    }
+  }
+  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash };
+  world.update(t, wctx);
+  scenery.update(t, wctx);
+  props.update(t, wctx);
+  npcs.update(t, dt, { ...wctx, px: player.x, py: heightAt(player.x, player.z), pz: player.z });
+  updateCamera(dt);
+  updateSky(t, dt);
+  updateLighting(dt);
+  updateBgm(dt);
+  if (pipeline) pipeline.render(scene, camera); else renderer.render(scene, camera);
+  updateHUD();
+  if (!hallMode) drawMinimap();
+  if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').className = ''; }
+  fpsAcc += dt; fpsN++;
+  if (fpsAcc > 1) { $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps`; fpsAcc = 0; fpsN = 0; }
+  requestAnimationFrame(frame);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; fitFov(); camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// 測試／除錯掛鉤（只讀狀態，不改玩法）
+window.__f028 = { bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+
+// ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
+function showBriefing() { $('brief').classList.add('show'); }
+$('go').onclick = () => {
+  $('brief').classList.remove('show');
+  initAudio();
+  audio.ctx?.resume();
+  player.active = true;
+  toast('從遺跡哨出發：讀風、管好自己的氣味');
+};
+// 主頁網址 ?boss=旗標 → 直接轉到 boss.html（測試用）
+if (!BOSS_PAGE && QS.has('boss')) location.replace(`./boss.html?boss=${encodeURIComponent(QS.get('boss'))}`);
+if (BOSS_PAGE) {
+  // Boss 頁：站在入口內側，先在背景蓋好大廳，說明卡按開戰後開打
+  [player.x, player.z] = ENTRY.inside;
+  player.heading = Math.atan2(HALL.x - player.x, HALL.z - 12 - player.z);
+  cam.yaw = player.heading + Math.PI; cam.pitch = 0.14; cam.dist = 10;
+  const f = bossFlag();
+  if (f !== 'none') { const n = $('bossFlagNote'); n.hidden = false; n.innerHTML = `<b>測試旗標</b>：${BOSS_FLAGS[f].name}（網址參數）`; }
+  prepareOnce((msg) => { $('loading').textContent = msg; }).then(() => {
+    boss.preview();
+    boss.warmup(() => renderer.compile(scene, camera));
+    $('loading').classList.add('hide'); $('bossBrief').classList.add('show');
+  });
+} else if (QS.get('from') === 'boss') {
+  // 從 Boss 頁回來：跳過登入與說明卡，站在黑岩關廣場西側、面向北城門
+  player.x = TOWN.plaza[0] - 6; player.z = TOWN.plaza[1] - 2; player.heading = Math.PI; cam.yaw = 0; cam.pitch = 0.12; cam.dist = 6.2;
+  player.active = true;
+  addEventListener('pointerdown', () => { initAudio(); audio.ctx?.resume(); }, { once: true });
+  toast('回到黑岩關');
+}
+updateCamera(1); camera.position.set(player.x + Math.sin(cam.yaw) * cam.dist, heightAt(player.x, player.z) + 4, player.z + Math.cos(cam.yaw) * cam.dist);
+requestAnimationFrame(frame);
+if (BOSS_PAGE || QS.get('from') === 'boss') { /* 不走 LINK START */ }
+else if (QS.has('nologin')) showBriefing();
+else {
+  import(SHARED.linkStartLogin)
+    .then((m) => m.launchLinkStartLogin({
+      floorNumber: 28,
+      floorTitle: '狼之原・嗅跡與風向（機制原型）',
+      floorSubtitle: 'FLOOR 028 // WOLF PLAINS — SCENT & WIND PROTOTYPE',
+      allowCustomId: true,
+      onComplete: () => showBriefing()
+    }))
+    .catch((err) => { console.warn('LINK START 模組未載入，直接進入說明卡：', err); showBriefing(); });
+}

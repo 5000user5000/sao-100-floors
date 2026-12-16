@@ -76,7 +76,7 @@ function startAttack(){
 
 function applyHit(){
   var range=3.1,arc=1.25,hitAny=false;
-  var base=[1500,1650,2400][kernel.player.combo];
+  var base=[1500,1650,2400][kernel.player.combo]*(kernel.player.atkMul||1); /* 擴充 Buff 攻擊倍率 */
   function inArc(x,z,r){
     var dx=x-kernel.player.pos.x,dz=z-kernel.player.pos.z,d=Math.hypot(dx,dz);
     return d<range+(r||0)&&Math.abs(kernel.angDiff(kernel.player.yaw,Math.atan2(dx,dz)))<arc;
@@ -146,7 +146,7 @@ export async function init(context) {
 
 
 /* ============ HUD / toast / quest ============ */
-kernel.quest = {stage:0,supply:false,board:false};
+kernel.quest = {stage:0,supply:false,board:false,supplyTaken:false};
 
 toastT = null;
 

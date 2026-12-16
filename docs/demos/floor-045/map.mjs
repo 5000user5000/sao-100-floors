@@ -109,6 +109,19 @@ const bins=new Map(), bin=v=>Math.floor(v/64), clearance=.31;
 export function block(x,z,w,d){
  const item=[x,z,w/2,d/2];
  blocks.push(item);
+ indexBlock(item);
+ return item;
+}
+export function moveBlock(item,x,z,w,d){
+ for(const list of bins.values()){
+  const i=list.indexOf(item);
+  if(i>=0)list.splice(i,1);
+ }
+ item.splice(0,4,x,z,w,d);
+ indexBlock(item);
+}
+function indexBlock(item){
+ const [x,z,hw,hd]=item,w=hw*2,d=hd*2;
  for(let i=bin(x-w/2-clearance);i<=bin(x+w/2+clearance);i++){
   for(let j=bin(z-d/2-clearance);j<=bin(z+d/2+clearance);j++){
    const key=i+','+j;
@@ -120,7 +133,11 @@ export function block(x,z,w,d){
 export function canWalk(x,z){
  if(distance(x,z)>R-3||distance(x,z)<151)return false;
  if(wet(x,z)&&!bridge(x,z))return false;
- return !bins.get(bin(x)+","+bin(z))?.some(([a,b,w,d])=>Math.abs(x-a)<w+clearance&&Math.abs(z-b)<d+clearance);
+ return !bins.get(bin(x)+","+bin(z))?.some(item=>{
+  const [a,b,w,d]=item;
+  if(item.bottom!==undefined&&item.bottom>=height(x,z)+eye+.2)return false;
+  return Math.abs(x-a)<w+clearance&&Math.abs(z-b)<d+clearance;
+ });
 }
 export function walk(p,dx,dz){
  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.25));

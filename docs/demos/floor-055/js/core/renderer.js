@@ -46,7 +46,7 @@ if(kernel.LOWPOWER){kernel.renderer.setPixelRatio(0.5);kernel.renderer.shadowMap
 
 kernel.scene = new kernel.THREE.Scene();
 
-kernel.scene.fog=new kernel.THREE.Fog(0xaebfcc,70,330);
+kernel.scene.fog=new kernel.THREE.Fog(0xb8c4d0,55,230); // 城內霧 #B8C4D0 near55 far230，往雪原插值冷白 #DCEBF7/45/180
 
 kernel.camera = new kernel.THREE.PerspectiveCamera(55,1,0.1,900);
 
@@ -57,7 +57,7 @@ if(!kernel.LOWPOWER){
 }
 
 
-kernel.sun = new kernel.THREE.DirectionalLight(0xffe3c2,2.6);
+kernel.sun = new kernel.THREE.DirectionalLight(0xfff0d8,1.8); // 主光 #FFF0D8 1.8（sky preset light.sunI 同步）
 
 kernel.sun.castShadow=true;
 kernel.sun.shadow.mapSize.set(1536,1536);
@@ -75,7 +75,7 @@ kernel.sun.shadow.normalBias=0.05;
 kernel.scene.add(kernel.sun);
 kernel.scene.add(kernel.sun.target);
 
-kernel.hemi = new kernel.THREE.HemisphereLight(0xbdd2e2,0x4a4a42,0.75);
+kernel.hemi = new kernel.THREE.HemisphereLight(0x7aaee8,0x6e8299,0.9); // 天光 #7AAEE8 0.9，地面反光/暗部帶藍 #6E8299
 kernel.scene.add(kernel.hemi);
 
 kernel.rim = new kernel.THREE.DirectionalLight(0x9fc4e8,0.7);

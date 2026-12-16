@@ -134,7 +134,7 @@ const UI_COPY = {
     heroSettings: '體驗設定',
     heroHome: '觀測塔',
     langPill: 'EN',
-    controlsHtml: '<div><kbd>WASD</kbd>移動 <kbd>SHIFT</kbd>奔跑 <kbd>SPACE</kbd>跳/閃 <kbd>M</kbd>選單</div><div><kbd>左鍵/J</kbd>揮劍 <kbd>右鍵/R</kbd>劍技 <kbd>E</kbd>互動 <kbd>C</kbd>1P/3P <kbd>V</kbd>俯瞰</div>',
+    controlsHtml: '<div><kbd>WASD</kbd>移動 <kbd>SHIFT</kbd>奔跑 <kbd>SPACE</kbd>跳/完美閃 <kbd>M</kbd>選單</div><div><kbd>左鍵/J</kbd>揮劍 <kbd>右鍵/R</kbd>劍技 <kbd>Q</kbd>Switch! <kbd>E</kbd>互動 <kbd>C</kbd>1P/3P <kbd>V</kbd>俯瞰</div>',
     hotbar: {
       hammer: ['[1] 打擊', '精鋼戰錘'],
       sword: ['[2] 斬擊', '防鏽直劍'],
@@ -157,7 +157,7 @@ const UI_COPY = {
     heroSettings: 'Settings',
     heroHome: 'Tower',
     langPill: '繁中',
-    controlsHtml: '<div><kbd>WASD</kbd>Move <kbd>SHIFT</kbd>Sprint <kbd>SPACE</kbd>Jump <kbd>M</kbd>Menu</div><div><kbd>LMB/J</kbd>Attack <kbd>RMB/R</kbd>Skill <kbd>E</kbd>Interact <kbd>C</kbd>1P/3P <kbd>V</kbd>Orbit</div>',
+    controlsHtml: '<div><kbd>WASD</kbd>Move <kbd>SHIFT</kbd>Sprint <kbd>SPACE</kbd>Jump/Evade <kbd>M</kbd>Menu</div><div><kbd>LMB/J</kbd>Attack <kbd>RMB/R</kbd>Skill <kbd>Q</kbd>Switch! <kbd>E</kbd>Interact <kbd>C</kbd>1P/3P <kbd>V</kbd>Orbit</div>',
     hotbar: {
       hammer: ['[1] Blunt', 'Warhammer'],
       sword: ['[2] Slash', 'Straight Sword'],
@@ -292,6 +292,8 @@ const wepButtons = Array.from(document.querySelectorAll('.hb-slot[data-wep]'));
 const HUD = {
   title: $('hud-title'),
   lvCol: $('hud-lv-col'),
+  hpTrack: $('hud-hp-track'),
+  hpTrail: $('hud-hp-trail'),
   hpFill: $('hud-hp-fill'),
   hpText: $('hud-hp-text'),
   durText: $('hud-dur-text'),
@@ -310,19 +312,38 @@ const HUD = {
   falchion: $('hb-falchion')
 };
 
+// v4.0 Zero-VDOM 16-Slot Pre-Allocated GPU-Composited Damage Popup Pool (0ms Layout Reflow!)
+const DMG_POOL_SIZE = 16;
+const dmgPoolNodes = [];
+let dmgPoolCursor = 0;
+for (let i = 0; i < DMG_POOL_SIZE; i++) {
+  const span = document.createElement('span');
+  span.className = 'dmg-pop';
+  span.style.cssText = 'position:fixed;left:0;top:0;opacity:0;animation:none;pointer-events:none;will-change:transform,opacity;';
+  damageLayer.appendChild(span);
+  dmgPoolNodes.push(span);
+}
+let _lastHpRatio = -1;
+let _lastHpInt = -1;
+
 const engine = new Floor015WorldEngine({
   canvas: $('world-canvas'),
   callbacks: {
     onToast: addToast,
     onFloatingDamage(x, y, text, color) {
-      const el = document.createElement('div');
-      el.className = 'dmg-pop';
+      const el = dmgPoolNodes[dmgPoolCursor];
+      dmgPoolCursor = (dmgPoolCursor + 1) % DMG_POOL_SIZE;
+      const isHighlight = String(text).includes('!') || color === '#fde047' || color === '#7deaff';
       el.textContent = text;
       el.style.color = color || '#ffffff';
-      el.style.left = `${x.toFixed(1)}px`;
-      el.style.top = `${y.toFixed(1)}px`;
-      damageLayer.appendChild(el);
-      setTimeout(() => el.remove(), 920);
+      el.animate(
+        [
+          { opacity: 0, transform: `translate3d(${x.toFixed(1)}px, ${(y - 8).toFixed(1)}px, 0) translate(-50%,-50%) scale(${isHighlight ? 0.92 : 0.84})` },
+          { opacity: 1, offset: 0.16, transform: `translate3d(${x.toFixed(1)}px, ${(y - 26).toFixed(1)}px, 0) translate(-50%,-50%) scale(${isHighlight ? 1.24 : 1.04})` },
+          { opacity: 0, transform: `translate3d(${x.toFixed(1)}px, ${(y - 72).toFixed(1)}px, 0) translate(-50%,-50%) scale(0.94)` }
+        ],
+        { duration: 760, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' }
+      );
     },
     onQualityChange() {
       if (sheet.open && page === 'tools') show('tools', true);
@@ -368,11 +389,21 @@ const engine = new Floor015WorldEngine({
       const st = d.state;
       HUD.title.textContent = st.title;
       HUD.lvCol.textContent = `LV ${st.lv} · ${st.col.toLocaleString()} Col`;
-      const pct = Math.max(0, Math.min(100, (st.hp / st.hpMax) * 100));
-      HUD.hpFill.style.width = `${pct.toFixed(1)}%`;
-      HUD.hpFill.classList.toggle('warn', pct < 50 && pct >= 25);
-      HUD.hpFill.classList.toggle('crit', pct < 25);
-      HUD.hpText.textContent = `HP ${Math.round(st.hp)} / ${st.hpMax}`;
+      // Pure GPU-composited scaleX() dual-buffer skewed HP bar (0ms Layout reflow, crisp edge at 5% HP!)
+      const ratio = Math.max(0, Math.min(1, st.hp / Math.max(1, st.hpMax)));
+      if (Math.abs(ratio - _lastHpRatio) > 0.0004) {
+        _lastHpRatio = ratio;
+        const scaleStr = `scaleX(${ratio.toFixed(4)})`;
+        HUD.hpFill.style.transform = scaleStr;
+        if (HUD.hpTrail) HUD.hpTrail.style.transform = scaleStr;
+        const zone = ratio <= 0.2 ? 'danger' : (ratio <= 0.5 ? 'warn' : 'ok');
+        if (HUD.hpTrack && HUD.hpTrack.dataset.zone !== zone) HUD.hpTrack.dataset.zone = zone;
+      }
+      const hpInt = Math.round(st.hp);
+      if (hpInt !== _lastHpInt) {
+        _lastHpInt = hpInt;
+        HUD.hpText.textContent = `HP ${hpInt} / ${st.hpMax}`;
+      }
 
       const oilTag = st.oilTimerMin > 0
         ? ` · 防鏽 ${Math.ceil(st.oilTimerMin / 60)}h`
@@ -1339,12 +1370,15 @@ function enterWorldDirect(orbit = false) {
   titleOverlay.inert = true;
   hudLayer.inert = false;
   hudLayer.classList.add('visible');
+  engine.warmupShaders?.();
   engine.startWorld();
   syncPrefs({ applyQuality: false });
   if (orbit) engine.toggleCameraMode('orbit');
 }
 
 $('btn-enter-world').addEventListener('click', () => {
+  // Pre-compile all world/combat shaders during LINK START overlay to eliminate first-slash stutter!
+  engine.warmupShaders?.();
   if (prefs.skip || !motion()) {
     enterWorldDirect(false);
     return;
@@ -1383,6 +1417,7 @@ document.querySelectorAll('.hb-slot[data-wep]').forEach((b) => {
   b.addEventListener('click', () => engine.equipWeapon(b.dataset.wep));
 });
 $('hb-skill').addEventListener('click', () => engine.performAttack(true));
+$('hb-switch')?.addEventListener('click', () => engine.triggerSwitch());
 $('hb-fillet').addEventListener('click', () => engine.useFillet());
 $('hb-oil').addEventListener('click', () => engine.useOil());
 
