@@ -1,37 +1,59 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {swordPhase,encounter,step,input,landings,stairMove,stairTarget,threatened,gap,pillars}
+import {createHunt,playerStats} from '../../../docs/demos/floor-040/hunt.mjs';
+import {swordPhase,encounter,step,input,landings,onWalk,stairMove,stairTarget,threatened,gap,pillars}
   from '../../../docs/demos/floor-040/encounter.mjs';
 
-test('three flights rise 12 metres and meet only at the turns',()=>{
+test('injured players carry their level-based HP through both rooms and crystal healing',()=>{
+  const health=createHunt(playerStats());
+  health.stats.level=59;
+  health.hp=123;
+  const guard=encounter(true,'',350,health);
+  assert.deepEqual([guard.hero.hp,guard.hero.max],[123,130]);
+  assert.equal(guard.enemy.max,100);
+  for(let i=0;i<100&&guard.hero.hp===123;i++)step(guard,.08);
+  assert.equal(health.hp,110);
+  const boss=encounter(false,'',350,health);
+  assert.deepEqual([boss.hero.hp,boss.hero.max],[110,130]);
+  assert.equal(boss.enemy.max,500);
+  assert.ok(input(boss,'heal'));
+  assert.equal(health.hp,130);
+  assert.equal(boss.hero.hp,130);
+  assert.equal(boss.hero.potions,1);
+});
+
+test('a crystal heals at most 42 HP even when the player has over 100 max HP',()=>{
+  const health={hp:62,max:140};
+  const f=encounter(false,'',350,health);
+  assert.ok(input(f,'heal'));
+  assert.equal(health.hp,104);
+  assert.equal(f.hero.max,140);
+});
+
+test('two stairs rise six metres and meet only at the turns',()=>{
   const p={x:-12,z:12,y:0};
   for(const [i,[x,z]] of landings.entries()){
     const dx=(x-p.x)/96,dz=(z-p.z)/96;
     for(let n=0;n<96;n++)stairMove(p,dx,dz);
-    assert.deepEqual(p,{x,z,y:[0,4,4,8,8,12][i]});
+    assert.ok(gap(p,{x,z})<1e-8);assert.equal(p.y,[0,3,3,6,6,6][i]);
   }
-  const side={x:-12,z:0};
+  const side={x:-12,z:8};
   for(let n=0;n<50;n++)stairMove(side,.25,0);
   assert.equal(side.x,-9.5);
 });
 
-test('cutting the second corner no longer routes the final flight across the shaft',()=>{
-  const p={x:-12,z:12};
-  for(const [dx,dz,n] of [[0,-.5,44],[.5,0,20],[0,.5,44],[.5,0,28],[0,-.5,38]]){
-    for(let i=0;i<n;i++){
-      stairMove(p,dx,dz);
-      assert.ok(gap(p,{x:0,z:-12})>2.6);
-    }
-  }
-  assert.equal(stairTarget(p),5);
-  assert.equal(stairTarget({x:9.7,z:-12}),5);
+test('cell rows block direct shortcuts between catwalks',()=>{
+  assert.ok(!onWalk(1,12));
+  assert.ok(!onWalk(12,2));
+  assert.ok(onWalk(1,-7));
+  assert.ok(onWalk(12,-20));
 });
 
-test('guidance reaches the door from each flight, landing and inside edge',()=>{
-  for(let x=-14.5;x<=14.5;x+=.5)for(let z=-14.5;z<=14.5;z+=.5){
+test('guidance reaches the door from every gallery and inside edge',()=>{
+  for(let x=-14.5;x<=14.5;x+=.5)for(let z=-22.5;z<=14.5;z+=.5){
     const p={x,z};
-    if(Math.abs(x)>2.5 && Math.abs(x)<9.5 && (x<0?z>-9.5:z<9.5))continue;
-    const door={x:12,z:-12};
+    if(!onWalk(x,z))continue;
+    const door={x:12,z:-20};
     for(let n=0;n<200&&gap(p,door)>.25;n++){
       const [tx,tz]=landings[stairTarget(p)];
       const k=Math.min(1,.594/Math.hypot(tx-p.x,tz-p.z));

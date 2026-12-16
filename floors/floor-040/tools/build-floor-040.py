@@ -35,9 +35,9 @@ def build(target, vendor):
         raise ValueError('Unexpected Three.js r170 checksum')
     license_text = dependency(vendor, 'LICENSE').decode()
     license_text += '\n' + dependency(vendor, 'LICENSE.md', MESHOPT).decode()
-    files = ['roam.js', 'humanoid.js', '../floor-001/glb-rig-loader.js', 'world.js', 'meadow.js', 'figures.js', 'routes.mjs',
+    files = ['roam.js', 'hud.js', 'hunt.mjs', 'hunting.js', 'humanoid.js', '../floor-001/glb-rig-loader.js', 'world.js', 'meadow.js', 'figures.js', 'jaileum.mjs',
              'encounter.mjs', 'vault.js', 'interior.js', 'entry.js',
-             'weather.mjs', 'score.mjs', 'practice.mjs', 'gallery.js', 'plaza.mjs',
+             'weather.mjs', 'flight.mjs', 'score.mjs', 'practice.mjs', 'gallery.js', 'plaza.mjs',
              '../floor-001/town-assets.js', '../floor-001/town-audio.js',
              '../floor-001/audio-engine.js']
     # Newer shared town materials import the palace facade and its geometry helpers.
@@ -47,6 +47,10 @@ def build(target, vendor):
         shared_parent = '../floor-001/' + parent
         if shared_parent in files and './' + child in (DEMO / shared_parent).read_text(encoding='utf-8'):
             files.append('../floor-001/' + child)
+    # Floor 001 also imports versioned audio modules on newer revisions.
+    for child in ('../floor-001/sfx-bank.js', '../../shared/audio/bgm-player.js'):
+        if (DEMO / child).is_file():
+            files.append(child)
     aliases = {name: 'demo/' + Path(name).name for name in files}
     modules = {'three': engine}
     for addon, checksum in ADDONS.items():
@@ -70,7 +74,8 @@ def build(target, vendor):
             if name.startswith('../floor-001/') and path.startswith('../floor-001/'):
                 original = './' + Path(path).name
             for quote in ("'", '"'):
-                source = source.replace(quote + original + quote, quote + specifier + quote)
+                source = re.sub(re.escape(quote + original) + r'''(?:\?v=[\w.-]+)?''' + quote,
+                                quote + specifier + quote, source)
         modules[aliases[name]] = source.encode()
     imports = {key: 'data:text/javascript;base64,' + base64.b64encode(data).decode()
                for key, data in modules.items()}
