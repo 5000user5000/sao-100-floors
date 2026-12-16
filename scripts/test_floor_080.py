@@ -407,13 +407,17 @@ class TestFloor080Consistency(unittest.TestCase):
         for key in ("three", "three/addons/", "js-yaml"):
             self.assertIn(key, imports)
 
+        # F-10f：程式拆成 main.js、各模組和 zones/*.js；以下檢查看 index.html 加所有模組
+        main_js = (DEMO_DIR / "main.js").read_text(encoding="utf-8")
+        all_code = html + "".join(p.read_text(encoding="utf-8") for p in sorted(DEMO_DIR.rglob("*.js")))
+
         # D-21 / T-21：確保步行分支將 camera.rotation.z 歸零，避免軌道視角殘留翻滾角
         walk_m = re.search(
             r'if\s*\(\s*mode\s*===\s*"walk"\s*\)\s*\{\s*camera\.position\.copy.*?(?=\n\s*const\s+mx\b)',
-            html,
+            main_js,
             re.S,
         )
-        self.assertIsNotNone(walk_m, "Missing walk mode camera branch in index.html")
+        self.assertIsNotNone(walk_m, "Missing walk mode camera branch in main.js")
         self.assertRegex(
             walk_m.group(0),
             r"camera\.rotation\.z\s*=\s*0(?:\.0)?\s*;",
@@ -421,10 +425,10 @@ class TestFloor080Consistency(unittest.TestCase):
         )
 
         # D-29 / T-26：確認 index.html 引用的共用 CC0 PBR 材質、HDRI 與 GLB 路徑皆存在於磁碟上
-        for rel in re.findall(r"\.\./floor-001/textures/pbr/[A-Za-z0-9_.\-]+", html):
+        for rel in re.findall(r"\.\./floor-001/textures/pbr/[A-Za-z0-9_.\-]+", all_code):
             self.assertTrue((DEMO_DIR / rel).is_file(), f"Missing referenced PBR asset: {rel}")
         for key in ("dark_iron", "castle_stone", "oak_wood"):
-            self.assertIn(key, html, f"Missing PBR suite reference: {key}")
+            self.assertIn(key, all_code, f"Missing PBR suite reference: {key}")
             for suf in ("diff", "nor", "rough"):
                 p = DEMO_DIR / f"../floor-001/textures/pbr/{key}_{suf}.webp"
                 self.assertTrue(p.is_file(), f"Missing PBR texture map: {p}")
@@ -468,16 +472,18 @@ class TestFloor080Consistency(unittest.TestCase):
         if not node:
             self.skipTest("node executable not available")
         html = (DEMO_DIR / "index.html").read_text(encoding="utf-8")
-        m = re.search(r'<script type="module">(.*?)</script>', html, re.S)
-        self.assertIsNotNone(m, "Missing <script type=\"module\"> in index.html")
-        with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False, encoding="utf-8") as tmp:
-            tmp.write(m.group(1))
-            tmp_path = Path(tmp.name)
-        try:
-            proc = subprocess.run([node, "--check", str(tmp_path)], capture_output=True, text=True)
-            self.assertEqual(proc.returncode, 0, f"node --check failed:\n{proc.stderr}")
-        finally:
-            tmp_path.unlink(missing_ok=True)
+        self.assertRegex(html, r'<script type="module" src="\./main\.js(\?v=[\w.]+)?"></script>')
+        modules = sorted(DEMO_DIR.rglob("*.js"))
+        self.assertIn(DEMO_DIR / "main.js", modules)
+        for module in modules:
+            with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False, encoding="utf-8") as tmp:
+                tmp.write(module.read_text(encoding="utf-8"))
+                tmp_path = Path(tmp.name)
+            try:
+                proc = subprocess.run([node, "--check", str(tmp_path)], capture_output=True, text=True)
+                self.assertEqual(proc.returncode, 0, f"node --check failed for {module.name}:\n{proc.stderr}")
+            finally:
+                tmp_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

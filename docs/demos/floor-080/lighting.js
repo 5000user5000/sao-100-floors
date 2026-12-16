@@ -1,7 +1,7 @@
 // F-10b：光照（TD_LIGHT 的 ShaderChunk 修補、燈、光池、屋頂遮蔽烘焙、日夜）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
-import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=f10e";
+import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=f10f";
 
 // TD-1S §S3：全域光照遮蔽共用 uniform 與 ShaderChunk 修補
 // T-45-3：第 81 層是 r ≤ 1000、y 246～285 的實心圓柱；光線在這個 y 區間內只要有一點離軸心 ≤ 1000 m 就算被擋。
@@ -358,27 +358,13 @@ function bakeRoofMap() {
 // TD-4c：16 盞解析式炭盆光池清單（轉移門廣場、外殼棧道、破雲外甲板、主城其他炭盆）
 let tdEmberSources = null;
 function buildEmberPoolSources() {
-  tdEmberSources = [
-    // A01 轉移門廣場前景兩座燈籠籃 + 廣場四側
-    { x: -9.0, y: 1.5, z: 1006.5, w: 320.0 },
-    { x: -14.2, y: 2.6, z: 1006.7, w: 320.0 },
-    { x: 11.0, y: 1.4, z: 1016.0, w: 180.0 },
-    { x: -11.0, y: 1.4, z: 1020.0, w: 180.0 },
-    // 主城其他炭盆（餘燼亭以外）
-    { x: -41.5, y: 1.4, z: 528.0, w: 60.0 },
-    { x: -62.0, y: 1.4, z: 790.0, w: 60.0 },
-    { x: 118.0, y: 1.4, z: 670.0, w: 60.0 },
-    // 破雲外甲板炭盆（A06，甲板地板 y = 68.0 m，置於鏡頭中央 (-670)）
-    { x: -12.0, y: 69.5, z: -670.0, w: 240.0 },
-    { x: 12.0, y: 69.5, z: -670.0, w: 240.0 },
-  ];
+  // F-10f：各區的炭盆清單搬到區域檔（helios-outpost、gearwork、ember-hall），這裡依原本順序串接
+  tdEmberSources = [...ctx.emberLists.town, ...ctx.emberLists.deck].map((e) => ({ ...e }));
   const braziers = ctx.runtime.zones?.walkway?.braziers || [];
   for (const bz of braziers) {
     tdEmberSources.push({ x: bz.x, y: (Number(bz.z) || 6.0) + 1.4, z: -bz.y, w: 60.0 });
   }
-  // TD-4l-2：餘燼亭東窗與南正門溢光（只在夜間）
-  for (const my of [-849.0, -840.0, -831.0]) tdEmberSources.push({ x: 60.5, y: 1.2, z: -my, w: 40.0, night: true, outsideOnly: true });
-  tdEmberSources.push({ x: 40.0, y: 1.2, z: 865.0, w: 40.0, night: true, outsideOnly: true });
+  for (const e of ctx.emberLists.spill) tdEmberSources.push({ ...e });
   window.__tdTune.ember = tdEmberSources;
   // 在破雲外甲板放置兩座可見炭盆幾何（A06，地板 y = 68.0 m）
   const deckBrazierBowls = window.__td._deckBrazierBowls || (window.__td._deckBrazierBowls = []);

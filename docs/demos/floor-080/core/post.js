@@ -1,9 +1,9 @@
 // F-10c：後製（品質預設、render target、bloom 鏈、合成）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL } from "../cinema-chunks.js";
-import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=f10e";
-import { sunLight } from "../lighting.js?v=f10e";
-import { pbrMats, pbrSuites } from "../materials.js?v=f10e";
+import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=f10f";
+import { sunLight } from "../lighting.js?v=f10f";
+import { pbrMats, pbrSuites } from "../materials.js?v=f10f";
 
 const cloudUniforms = {
   uTime: tdSharedTime,
@@ -54,8 +54,8 @@ function applySurfaceQuality(tier) {
     if (u.uQFlake) u.uQFlake.value = sp.flake;
   }
   const railCast = (tier === "medium" || tier === "high");
-  if (typeof ctx.tdPostMesh !== "undefined" && ctx.tdPostMesh) ctx.tdPostMesh.castShadow = railCast;
-  if (typeof ctx.tdTopRailMesh !== "undefined" && ctx.tdTopRailMesh) ctx.tdTopRailMesh.castShadow = railCast;
+  if (typeof state.tdPostMesh !== "undefined" && state.tdPostMesh) state.tdPostMesh.castShadow = railCast;
+  if (typeof state.tdTopRailMesh !== "undefined" && state.tdTopRailMesh) state.tdTopRailMesh.castShadow = railCast;
   window.__td.anisotropy = maxA;
   window.__td.surfaceQuality = tier;
 }

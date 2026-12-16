@@ -1,6 +1,6 @@
 // F-10e：步行碰撞（可站立表面、大廳碰撞盒、地面射線）。從 index.html 原樣搬來。
 import * as THREE from "three";
-import { ctx } from "./core/ctx.js?v=f10e";
+import { ctx } from "./core/ctx.js?v=f10f";
 
 const walkColliders = [];
 const tdHallBoxes = [];
