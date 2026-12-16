@@ -8,41 +8,35 @@ import { dressAlly, recolorAlly } from './ally-gear.js';
 import { HALL, PENS, ENTRY, THRONE, hallCollide, buildHall, polar } from './boss-hall.js';
 import { loadSmartGlb, getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 
-// 朔牙的 3D 模型：Tripo 產生的靜態網格（沒有骨架、沒有動畫），壓成 1K WebP＋Meshopt 放在 ./models/。
-// 載入後轉成浮點座標、放大對齊到 wolf-body.js 的狼身座標，再用同一套程序化骨架逐頂點變形（走、跑、轉身、低頭、嚎叫）。
-// ?bossmodel=procedural 改回原本的程序化狼王；模型載入失敗時也自動退回。
-const KING_MODEL_URL = './models/boss-sakuga-tripo.glb';
-const KING_MODEL_FIT = { scale: 2.25, dz: -0.33 };       // 模型原點在腳底中心、頭朝 +z、長 1.0：放大後肩高約 0.98，頸部對到 z≈0.42
-const KING_MODEL_RIG = {                                 // 放大後的座標：四個腳掌（模型站姿略為跨步）、前後腿分界、腿高、頸權重範圍
-  paws: [[-0.27, -0.69], [-0.46, 0.39], [0.38, -0.755], [0.29, 0.29]],
-  split: -0.19, legR: 0.15, legTopF: 0.55, legTopH: 0.6, neck: [0.42, 0.62, 0.35, 0.6]
+// 朔牙的 3D 模型：Tripo 產生的網格，在 Blender 用腳本綁上四足骨架（22 根骨頭、自動權重），壓成 1K WebP＋Meshopt 放在 ./models/。
+// 不帶動畫片段：wolf-body.js 每幀照程序化狼王的步態與招式姿勢算出骨頭變換（見 wolf-rig.js），所以每一招的時間點與預警都不變。
+// ?bossmodel=legacy（或 procedural）改回原本的程序化狼王；模型載入失敗時也自動退回。
+const KING_MODEL_URL = './models/boss-sakuga-rigged.glb';
+const KING_MODEL_FIT = { scale: 0.225, dz: -0.33 };      // 骨架匯出時放大了 10 倍；縮回後肩高約 0.98，頸部對到 z≈0.42
+const KING_MODEL_TIPS = {                                // 模型四個腳掌著地點（Blender 骨架的腳掌末端，已換到狼身座標）
+  LH: [-0.27, 0.011, -0.69], LF: [-0.4725, 0.011, 0.4238], RH: [0.3825, 0.011, -0.7575], RF: [0.2925, 0.011, 0.3225]
 };
+// 步態用的腳位（順序同 wolf-body.js legs：左後、左前、右後、右前）：模型原本站成斜跨步，走起來改成左右對稱
+const KING_MODEL_FEET = [[-0.25, -0.72], [-0.3, 0.38], [0.25, -0.72], [0.3, 0.38]];
 async function loadKingModel() {
   const gltf = await getSmartGltfLoader().loadAsync(KING_MODEL_URL);
-  gltf.scene.updateMatrixWorld(true);
-  let src = null;
-  gltf.scene.traverse((o) => { if (o.isMesh && !src) src = o; });
-  if (!src) throw new Error('模型裡沒有網格');
-  // 量化（Int16／Int8）的屬性轉成 Float32，才能每幀改寫頂點
-  const g = new THREE.BufferGeometry();
-  for (const name of ['position', 'normal', 'uv']) {
-    const a = src.geometry.attributes[name];
-    if (!a) continue;
-    const out = new Float32Array(a.count * a.itemSize);
-    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k);
-    g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
-  }
-  if (src.geometry.index) g.setIndex(src.geometry.index.clone());
-  g.applyMatrix4(src.matrixWorld);
-  g.scale(KING_MODEL_FIT.scale, KING_MODEL_FIT.scale, KING_MODEL_FIT.scale);
-  g.translate(0, 0, KING_MODEL_FIT.dz);
-  g.computeBoundingSphere();
-  const material = src.material;
+  const root = new THREE.Group();
+  root.scale.setScalar(KING_MODEL_FIT.scale);
+  root.position.z = KING_MODEL_FIT.dz;
+  root.add(gltf.scene);
+  let skinned = null;
+  gltf.scene.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    skinned = o;
+    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;   // 骨頭會把網格帶出原本的包圍球
+  });
+  if (!skinned) throw new Error('模型裡沒有蒙皮網格');
+  const material = skinned.material;
   material.side = THREE.FrontSide;
   if (!material.emissive) material.emissive = new THREE.Color(0);
-  return { geometry: g, material, rig: KING_MODEL_RIG };
+  return { root, material, restTips: KING_MODEL_TIPS, feet: KING_MODEL_FEET };
 }
-const USE_KING_MODEL = new URLSearchParams(location.search).get('bossmodel') !== 'procedural';
+const USE_KING_MODEL = !['legacy', 'procedural'].includes(new URLSearchParams(location.search).get('bossmodel'));
 import { DESIGN, bleedScent } from './scent-rules.js';
 
 // ---------------- 數值：照 boss.md ----------------
