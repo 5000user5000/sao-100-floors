@@ -718,14 +718,14 @@ export function eclipseCircumstances(e, observer = OBSERVER) {
 /**
  * The tower's pole star. Its NAME is shared tower-wide: no floor renames it or puts it into its
  * own constellation under another name (legends may mention it, by this name). Every other star
- * and constellation is named freely by each floor. The name is provisional and original to
- * this project, echoing the canon Floor 100 "Ruby Palace" (紅玉宮; fandom 〈Ruby Palace〉, citing
- * light novel vol. 1 ch. 22, 24); to be confirmed in the RFC #305 discussion (until 2026-12-19 12:00 JST).
+ * and constellation is named freely by each floor. The name is original to this project, echoing
+ * the canon Floor 100 "Ruby Palace" (紅玉宮; fandom 〈Ruby Palace〉, citing light novel vol. 1
+ * ch. 22, 24); the maintainer approved it in RFC #305 (issuecomment-7774665990, 2026-12-16).
  */
 export const POLE_STAR = Object.freeze({
   hr: 6134,
   name: Object.freeze({ zh: '紅玉星', en: 'the Ruby Star' }),
-  provisional: true
+  provisional: false
 });
 
 export const SKY_TRANSFORM_SPEC = Object.freeze({
@@ -1113,7 +1113,7 @@ export const FLOOR_STACK_DEFAULTS = Object.freeze({
   towerBaseAltitudeM: 1000,      // Floor 1's ground above sea level
   seaBelowFloor1M: 1570,         // the cloud sea under Floor 1, below Floor 1's ground
   // The atmosphere is still drawn for v0.2's altitudes (1000 m + 100 m per floor) so no floor's
-  // sky changes look. Under the stack Floor 80 stands ~29.6 km up and its zenith is ~13× darker;
+  // sky changes look. Under the stack Floor 80 stands ~30.6 km up and its zenith is ~15× darker;
   // whether the atmosphere should follow the stack is an open question (#305). true = follow it.
   atmosphereFollowsStack: false,
   atmosphereStepM: 100

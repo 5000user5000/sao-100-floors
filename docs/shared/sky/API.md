@@ -195,7 +195,7 @@ new AincradSky({ renderer, scene, camera, preset,
 
 | 名稱 | 說明 |
 |---|---|
-| `POLE_STAR` | 塔的天極星：`{ hr: 6134, name, provisional }`。名稱暫定，依 #305 討論。星座定義裡寫 `ref: 'POLE_STAR'` 就會指到它。 |
+| `POLE_STAR` | 塔的天極星：`{ hr: 6134, name, provisional }`。名稱「紅玉星」已在 [#305](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7774665990) 核准，`provisional` 是 `false`。星座定義裡寫 `ref: 'POLE_STAR'` 就會指到它。 |
 | `SKY_TRANSFORM_SPEC`、`SKY_TRANSFORM` | 真實 J2000 → 塔上赤道座標的「旋轉＋鏡像」規格與矩陣。 |
 | `IDENTITY3`、`skyTransformFor(mode)` | 單位矩陣；`'aincrad'` 或 `'earth'` 用的矩陣。 |
 | `GALACTIC_POLE`、`GALACTIC_CENTER` | 真實銀河北極、銀心（轉換前）。 |
@@ -290,7 +290,7 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
    - 層高改用 `floorStepM(f)`、`floorBaseM(f)`。
    - 第 1 層海拔改用 `floorStack().towerBaseAltitudeM`。
    - 雲海高度改用 `edgeView(f).lowSeaY`。
-3. **`floorAltitudeM(f)` 的意思變了**：v0.2 是「1000 m＋每層 100 m」，v0.3 依層高模型（天幕高度＋樓板）累加，例如第 80 層從 8.9 km 變成約 29.6 km。
+3. **`floorAltitudeM(f)` 的意思變了**：v0.2 是「1000 m＋每層 100 m」，v0.3 依層高模型（天幕高度＋樓板）累加，例如第 80 層從 8.9 km 變成約 30.6 km。
    - 要算天空顏色、陽光的高度，改用 `atmosphereAltitudeM(f)`（預設還是 v0.2 的值）。
 4. **`edgeView(f)`**：
    - `highDeckY`、`lowSeaY` 改由層高模型算出。
