@@ -64,7 +64,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,rng=Math.rando
    p.querySelectorAll('[data-gear]').forEach(b=>b.onclick=()=>{const r=buyGear(b.dataset.gear);msg(r.msg);if(r.bossReady)p.querySelector('#cGate').textContent='✅ 抗火裝集齊，可挑戰火龍。'});
    p.querySelector('#cClose').onclick=closePanel;
    p.querySelector('#cCloseTop').onclick=closePanel;
-   onKey=e=>{if(e.key==='Escape')closePanel();};
+   onKey=e=>{if(e.key==='Escape'&&isOpen()){e.preventDefault?.();e.stopPropagation?.();closePanel();}};
    document.addEventListener('keydown',onKey); }
  return {buyInfo,playTide,dice,blackjack,claimDeterministic,buyGear,openPanel,closePanel,togglePanel,isOpen,getState:()=>({infoUsed,wagered,played,owned:[...owned],claimed:[...claimed]})};
 }
