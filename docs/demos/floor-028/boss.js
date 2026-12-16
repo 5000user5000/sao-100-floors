@@ -1295,7 +1295,7 @@ export function createBossFight(scene, opts) {
     el('bPhase').textContent = ph;
     const rain = B.rainPhase === 'rain' ? `灌雨中・${Math.ceil(B.rainLeft)} 秒` : B.rainPhase === 'warn' ? '屋頂鐵鍊震響！' : `下次灌雨 ${Math.ceil(Math.max(0, B.rainT))} 秒`;
     el('bRain').textContent = rain; el('bRain').className = B.rainPhase === 'clear' ? '' : 'storm';
-    el('bWin').textContent = B.window > 0 ? `Switch 窗口 ${B.window.toFixed(1)} 秒・${B.windowKind}` : B.phase === 1 ? `下一波放狼 ${Math.ceil(Math.max(0, B.penT))} 秒` : B.phase === 2 ? (prey() ? `獵物：${prey().isPlayer ? '你' : prey().name}` : '獵物：—') : '';
+    el('bWin').textContent = B.window > 0 ? `Switch 窗口 ${B.window.toFixed(1)} 秒・${B.windowKind}` : B.phase === 1 ? `下一波放狼 ${Math.ceil(Math.max(0, B.summonT))} 秒` : B.phase === 2 ? (prey() ? `獵物：${prey().isPlayer ? '你' : prey().name}` : '獵物：—') : '';
     el('bWin').className = B.window > 0 ? 'ok' : '';
     el('bMult').textContent = bossMult() > 0 ? `受傷倍率 ×${bossMult()}` : '無法造成傷害';
     // 小隊
