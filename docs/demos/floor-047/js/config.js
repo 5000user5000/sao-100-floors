@@ -29,6 +29,9 @@ function rawGroundH(x,z){
   // 城鎮平台
   const town=(1-kernel.sstep(40,52,Math.abs(x)))*(1-kernel.sstep(30,44,-z))*(1-kernel.sstep(48,62,z));
   h=kernel.lerp(h,0,kernel.clamp(town*1.4,0,1));
+  // 巨花競技場（北方巨大花之森深處，Boss 房）壓平
+  if(kernel.BOSS){const A=kernel.BOSS.arena,da=Math.hypot(x-A.x,z-A.z);
+    h=kernel.lerp(h,A.y,kernel.sstep(A.r+13,A.r+1,da));}
   // 花道走廊壓平（城門到丘腳）
   if(z<-16&&z>-62){const px=kernel.pathX(z),d=Math.abs(x-px);h=kernel.lerp(h,Math.max(0,( -z-40)*.045),kernel.sstep(9,3.2,d)*.92)}
   return h;
@@ -70,6 +73,16 @@ kernel.INN = {x:29,z:-2};
 kernel.POND = {x:40,z:-50,r:11};
 
 kernel.SHRINE = {x:0,z:-86};
+
+/* ---------- 守層 Boss（原創：原作未確認 47 層 Boss，見考據面板） ---------- */
+kernel.BOSS = {
+  name:"繁花女王・維奧拉", en:"VIOLA, QUEEN OF THE GIANT BLOOM",
+  arena:{x:0,z:-146,r:24,y:1.2}, gate:{x:0,z:-119.5},
+  maxhp:18000, bars:3, phase2At:.66, enrageAt:.33, coreMul:2,
+  windupMin:.75, summonCap:[2,2,3],
+  dmg:{sweep:780,bind:420,poisonTick:95,petal:380,shock:950},
+  la:"繁花女王之冠", col:9800, exp:4200,
+};
 
 
 _HG = (()=>{const N=281,EXT=210,g=new Float32Array(N*N);
