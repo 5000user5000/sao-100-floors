@@ -1,5 +1,5 @@
 ---
-rfc_id: "RFC-XXXX" # 編號由維護者合併時指定（討論見 Issue #315；0003、0004 已由 #318、#317 使用）
+rfc_id: "RFC-XXXX" # 編號由維護者合併時指定（討論見 Issue #315；0001–0004、0006 已使用，0005 是 #364 的草案）
 title: "角色數值與體能系統（Character Stats & Stamina）：負重、耐久、攻速、體力與異常狀態的資料規格"
 author: "@jeffery0103"
 status: "Draft" # Draft | Under Review | Accepted | Rejected | Superseded
@@ -485,7 +485,7 @@ export function staminaTick(state, dt, input, d, rules) {
   - `systems/items/WEAPONS_AND_GEAR_SPEC.md` 補選填欄位 `weapon_class`、`damage_type`、`str_required`、`balance`、`indestructible`，以及預留的 `atk`；`durability_max` 改為只對裝備必填，並註明「0 和 1 不代表無限耐久」。
   - 現有物品中寫 `durability_max: 0` 或 `1` 的素材、消耗品、任務道具：驗證程式先只發警告，由各層作者改成「不寫」或 `indestructible: true`（2026-12-16 試跑：9 層 21 件，寫 0 的 12 件、寫 1 的 9 件，全部是素材或消耗品；裝備都有真實耐久）。
   - `systems/combat/README.md` 的異常狀態表連到資料定義。
-  - `systems/save-schema.json` 加入 `$defs/save_extension` 的三個選填欄位（建議版本號升到 1.1）。
+  - `systems/save-schema.json` 加入 `$defs/save_extension` 的三個選填欄位（建議版本號升到 1.1；存檔 v1.1 的遷移方案在 #386 討論，這幾個欄位可以一起處理）。
   - `scripts/validate_floors.py`：選擇性地用 `$defs/item_stats` 檢查物品 frontmatter（呼應 RFC-0002 要 CI 真正解析 YAML 的建議）。[#318](https://github.com/waterdolphinkiller/sao-100-floors/pull/318)（數值曲線校驗）也會改這支程式，兩邊要分開送、依序合併；若 §5 第 1 點決定改等級表，#318 的警告門檻要一起調。
 - **CI**（隨本 PR）：`validate.yml` 新增 `stats` 工作，比照 `creatures` 安裝 `systems/stats/requirements.txt`，執行 `build_stats_rules.py --check`、建置腳本的 Python 測試與 `node --test`。
 - **現有 demo 的遷移**（各層自願）：
