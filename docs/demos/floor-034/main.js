@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { launchLinkStartLogin } from "../../shared/link-start-login.js";
 import { createAincradCinemaPipeline } from "../floor-001/aincrad-lighting.js";
 import { ZONE_DEFS, bandOf, settleDay, bossRoute, describeSettle, createEcologyState } from "./ecology.js";
-import { buildTown, LANDMARKS, FENCE_R } from "./town.js";
+import { buildTown, LANDMARKS, FENCE_R, CITY_GATES, CITY_SHOPS } from "./town.js";
 import { NPC_DEFS, createNpcFigure } from "./npc.js";
 import { createTownAudio } from "./audio.js";
 
@@ -89,12 +89,42 @@ const npcs = NPC_DEFS.map(def => {
   scene.add(fig.group);
   return {
     def, fig, pos: fig.group.position.clone(),
-    routeIdx: 0, dwell: def.route[0][1] * 0.4, speed: 0, talking: false
+    routeIdx: 0, dwell: def.route[0][1] * 0.4, speed: 0, talking: false,
+    glb: null, glbState: "pending", glbVisible: false, phase: Math.random() * 6
   };
 });
+/* NPC 共用 GLB 的距離 LOD：模型每隻 15–22 萬三角形（manifest 實測），
+   36m 內且為最近 2 名才顯示 GLB（同屏 NPC 三角形上限約 42 萬），
+   其餘/遠處/低畫質回程序版。GLB 無骨骼無動畫（skins:0 / animations:0 已查證），
+   移動以輕微起伏＋側傾補步態感；GLB 不投射即時陰影（保留貼地假陰影）。 */
+const NPC_GLB_LOD_DIST = 36;
+const NPC_GLB_MAX_VISIBLE = 2;
+function updateNpcLod(npc, dt) {
+  const d = Math.hypot(npc.pos.x - player.pos.x, npc.pos.z - player.pos.z);
+  let nearer = 0;
+  for (const other of npcs)
+    if (other !== npc && other.glb &&
+        Math.hypot(other.pos.x - player.pos.x, other.pos.z - player.pos.z) < d) nearer++;
+  const useGlb = !!npc.glb && qualityLevel !== "low" &&
+    d < NPC_GLB_LOD_DIST && nearer < NPC_GLB_MAX_VISIBLE;
+  if (useGlb !== npc.glbVisible) {
+    npc.glbVisible = useGlb;
+    if (npc.glb) npc.glb.group.visible = useGlb;
+    for (const part of npc.fig.bodyParts) part.visible = !useGlb;
+    // 身分道具：米拉長槍/哈洛鑰匙圈保留；塞西帳本/圖克圍裙/凜筆記本
+    // 在 GLB 模式隱藏（模型自帶商人包/工匠圍裙/游俠裝備，程序扁盒反而穿模）
+    npc.fig.props.visible = !useGlb || npc.def.id === "mira" || npc.def.id === "harrow";
+  }
+  if (useGlb) {
+    npc.phase += dt * (npc.speed > 0.05 ? npc.speed * 3.6 : 1.1);
+    const moving = npc.speed > 0.05;
+    npc.glb.group.position.y = moving ? Math.abs(Math.sin(npc.phase)) * 0.05 : 0;
+    npc.glb.group.rotation.z = moving ? Math.sin(npc.phase) * 0.035 : Math.sin(npc.phase) * 0.008;
+  }
+}
 function updateNpcs(dt) {
   for (const npc of npcs) {
-    if (npc.talking) { npc.speed = 0; npc.fig.update(dt, 0); continue; }
+    if (npc.talking) { npc.speed = 0; npc.fig.update(dt, 0); updateNpcLod(npc, dt); continue; }
     if (npc.dwell > 0) {
       npc.dwell -= dt; npc.speed = 0;
     } else {
@@ -116,7 +146,77 @@ function updateNpcs(dt) {
     }
     npc.fig.group.position.copy(npc.pos);
     npc.fig.update(dt, npc.speed);
+    updateNpcLod(npc, dt);
   }
+}
+
+/* ---------- NPC 共用模型熱替換（全服擴充模型庫，延遲逐隻載入） ----------
+   路徑依 docs/shared/models/manifest.json：../../shared/models/<分類>/<檔名>，
+   以 ../floor-001/glb-rig-loader.js 的 getSmartGltfLoader()（Meshopt 已接好）載入。
+   注意 loadSmartGlb 只載 floor-001/models/ 內建模並受其 manifest 開關控管，
+   不適用 shared/models，故直接用 loader＋自行尺度校正/貼地。
+   五隻合計約 12.7MB：進鎮後逐隻循序載入（不平行搶頻寬），
+   明確選「流暢」低畫質時整批跳過、保留程序版；失敗保留程序版並明示。 */
+const npcModelStatus = {};
+let _sharedLoaderPromise = null;
+function sharedModelLoader() {
+  if (!_sharedLoaderPromise)
+    _sharedLoaderPromise = import("../floor-001/glb-rig-loader.js")
+      .then(m => m.getSmartGltfLoader());
+  return _sharedLoaderPromise;
+}
+async function loadSharedModel(relPath, targetHeight, castShadow = true) {
+  const loader = await sharedModelLoader();
+  const gltf = await loader.loadAsync("../../shared/models/" + relPath);
+  const model = gltf.scene;
+  let tris = 0;
+  model.traverse(n => {
+    if (n.isMesh) {
+      n.castShadow = castShadow; n.receiveShadow = true;
+      const geo = n.geometry;
+      tris += (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+      const mats = Array.isArray(n.material) ? n.material : [n.material];
+      for (const m of mats) if (m && m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+    }
+  });
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  const size = new THREE.Vector3(), center = new THREE.Vector3();
+  box.getSize(size); box.getCenter(center);
+  const s = targetHeight / Math.max(0.001, size.y);
+  model.scale.setScalar(s);
+  model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+  const group = new THREE.Group();
+  group.add(model);
+  return { group, tris: Math.round(tris), size: { x: size.x * s, y: size.y * s, z: size.z * s } };
+}
+async function loadNpcGlbs() {
+  // 只有使用者明確選「流暢」才跳過下載；auto 自動降檔不跳過（LOD 會隱藏，升回即顯示）
+  if (qualityMode === "low") {
+    for (const npc of npcs) { npc.glbState = "skipped-low"; npcModelStatus[npc.def.id] = "skipped（流暢畫質保留程序版）"; }
+    notice("流暢畫質：跳過 NPC 共用模型（約 10.1MB），保留程序版 NPC");
+    return npcModelStatus;
+  }
+  for (const npc of npcs) {
+    if (!npc.def.model) { npc.glbState = "procedural"; npcModelStatus[npc.def.id] = "程序版（無合適共用模型）"; continue; }
+    const { file, height, label } = npc.def.model;
+    try {
+      const loaded = await loadSharedModel(file, height, false); // 貼地假陰影已足夠，省陰影 pass 三角形
+      loaded.group.visible = false; // LOD 下一幀決定顯示
+      npc.fig.group.add(loaded.group);
+      npc.glb = loaded;
+      npc.glbState = "ok";
+      npcModelStatus[npc.def.id] = `ok ${file}（${label}，${loaded.tris} tris）`;
+    } catch (e) {
+      npc.glbState = "error";
+      npcModelStatus[npc.def.id] = "失敗（保留程序版）：" + e.message;
+    }
+  }
+  const ok = npcs.filter(n => n.glbState === "ok").length;
+  const want = npcs.filter(n => n.def.model).length;
+  notice(`NPC 共用模型載入 ${ok}/${want} 名` + (ok < want ? "，其餘保留程序版" : ""));
+  renderer.shadowMap.needsUpdate = true;
+  return npcModelStatus;
 }
 
 /* ---------- 輸入：鍵盤 / 拖曳視角 / 觸控搖桿 ---------- */
@@ -168,8 +268,8 @@ const joy = { x: 0, y: 0, active: false };
   }
 }
 
-/* ---------- 碰撞 ---------- */
-function resolveCollisions(pos) {
+/* ---------- 碰撞（圓形＋建築矩形＋城牆環） ---------- */
+function resolveCollisions(pos, prev) {
   for (const c of town.colliders) {
     const dx = pos.x - c.x, dz = pos.z - c.z;
     const d = Math.hypot(dx, dz), min = c.r + 0.45;
@@ -178,7 +278,39 @@ function resolveCollisions(pos) {
       pos.z = c.z + dz / d * min;
     }
   }
-  // 護欄環：出口開口外 clamp（第一期活動範圍鎮＋獸道口）
+  // 建築矩形：距離粗分（>18m 跳過）→ 轉 local 夾擠推出（玩家半徑 0.45）
+  for (const b of town.boxColliders) {
+    const dx = pos.x - b.x, dz = pos.z - b.z;
+    if (dx * dx + dz * dz > 324) continue;
+    const cos = Math.cos(b.ry), sin = Math.sin(b.ry);
+    const lx = dx * cos - dz * sin, lz = dx * sin + dz * cos;
+    const px = b.hw + 0.45 - Math.abs(lx), pz = b.hd + 0.45 - Math.abs(lz);
+    if (px > 0 && pz > 0) {
+      let nlx = lx, nlz = lz;
+      if (px < pz) nlx = Math.sign(lx || 1) * (b.hw + 0.45);
+      else nlz = Math.sign(lz || 1) * (b.hd + 0.45);
+      pos.x = b.x + nlx * cos + nlz * sin;
+      pos.z = b.z - nlx * sin + nlz * cos;
+    }
+  }
+  // 城牆環：牆帶 r∈[168.6,173.4] 不可穿越，僅三城門洞（角寬 ±0.034 rad≈±5.8m）可出入；
+  // 依前一幀位置判定在牆內/外，推回原側（不會卡死在牆帶內）
+  {
+    const r = Math.hypot(pos.x, pos.z);
+    if (r > FENCE_R - 2.4 && r < FENCE_R + 2.4 && r > 0.001) {
+      const ang = Math.atan2(pos.z, pos.x);
+      const inGate = CITY_GATES.some(g => {
+        let d = Math.abs(ang - g.ang); if (d > Math.PI) d = Math.PI * 2 - d;
+        return d < 0.034;
+      });
+      if (!inGate) {
+        const prevR = prev ? Math.hypot(prev.x, prev.z) : r;
+        const target = prevR < FENCE_R ? FENCE_R - 2.45 : FENCE_R + 2.45;
+        pos.x *= target / r; pos.z *= target / r;
+      }
+    }
+  }
+  // 活動範圍 clamp（鎮＋城門外獸道口）
   const r = Math.hypot(pos.x, pos.z);
   const maxR = 196;
   if (r > maxR) { pos.x *= maxR / r; pos.z *= maxR / r; }
@@ -378,6 +510,7 @@ function applyQuality(level) {
   renderer.shadowMap.needsUpdate = true;
   scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
   town.setVegetationVisible(q.veg);
+  town.setCityQuality(level); // 人流/裝飾密度（流暢檔減量）
   resize();
   notice("畫質：" + { high: "精細", medium: "均衡", low: "流暢" }[level] +
     (q.pipe ? "（光影管線開）" : "（光影管線關，標準渲染）"));
@@ -449,6 +582,16 @@ function drawMinimap() {
   g.fillStyle = "rgba(56,189,248,.07)"; g.fill();
   g.strokeStyle = "rgba(125,211,252,.9)"; g.lineWidth = 2;
   g.shadowColor = "rgba(56,189,248,.8)"; g.shadowBlur = 7; g.stroke(); g.shadowBlur = 0;
+  // 城牆環（灰色粗環＋三城門缺口/琥珀門標）
+  g.strokeStyle = "rgba(203,213,225,.95)"; g.lineWidth = 3.6;
+  for (const [a0, a1] of [[-Math.PI / 2 + 0.05, -Math.PI * 3 / 4 - 0.05 + Math.PI * 2],
+      [-Math.PI * 3 / 4 + 0.05, Math.PI * 3 / 4 - 0.05],
+      [Math.PI * 3 / 4 + 0.05, Math.PI * 3 / 2 - 0.05]]) {
+    g.beginPath(); g.arc(c, c, FENCE_R * k, a0, a1); g.stroke();
+  }
+  // 商店標記（橘方點）
+  g.fillStyle = "rgba(251,146,60,.95)";
+  for (const shop of CITY_SHOPS) g.fillRect(X(shop.x) - 2.2, Y(shop.z) - 2.2, 4.4, 4.4);
   // 虛線距離圈
   g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 1; g.setLineDash([4, 5]);
   for (const rr of [57, 114]) { g.beginPath(); g.arc(c, c, rr * k, 0, Math.PI * 2); g.stroke(); }
@@ -544,6 +687,7 @@ function frame(now) {
     let iz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0) + joy.y;
     const len = Math.hypot(ix, iz);
     const panelOpen = document.querySelector(".panel.open, .overlay-panel.open");
+    const prevPos = { x: player.pos.x, z: player.pos.z };
     if (len > 0.12 && !panelOpen) {
       ix /= Math.max(1, len); iz /= Math.max(1, len);
       const sprint = keys.ShiftLeft || keys.ShiftRight;
@@ -564,7 +708,7 @@ function frame(now) {
     } else {
       player.speed = 0;
     }
-    resolveCollisions(player.pos);
+    resolveCollisions(player.pos, prevPos);
     // 出護欄切野外曲＋安全區進出（共用同一判定）
     const r = Math.hypot(player.pos.x, player.pos.z);
     const zone = r > FENCE_R + 4 ? "field" : "town";
@@ -661,6 +805,28 @@ function drawWorldMap() {
   g.shadowColor = "rgba(56,189,248,.75)"; g.shadowBlur = 10; g.stroke(); g.shadowBlur = 0;
   g.strokeStyle = "rgba(2,132,199,.45)"; g.lineWidth = 1.4; g.setLineDash([7, 6]);
   g.beginPath(); g.arc(c, c, (FENCE_R - 9) * k, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+  // 分區色塊＋環形街道
+  for (const [a0, a1, tone] of [[-0.75, 0.85, "rgba(214,150,80,.30)"], [0.85, 1.95, "rgba(200,120,90,.26)"],
+      [-1.55, -0.75, "rgba(170,130,90,.26)"], [-2.75, -1.55, "rgba(150,160,170,.26)"],
+      [1.95, 3.15, "rgba(190,175,130,.24)"], [-3.15, -2.75, "rgba(190,175,130,.24)"]]) {
+    g.fillStyle = tone;
+    g.beginPath(); g.moveTo(c, c);
+    g.arc(c, c, FENCE_R * k, a0, a1); g.closePath(); g.fill();
+  }
+  g.strokeStyle = "rgba(122,96,64,.55)"; g.lineWidth = 5.5 * k;
+  for (const rr of [57, 87, 117, 144]) { g.beginPath(); g.arc(c, c, rr * k, 0, Math.PI * 2); g.stroke(); }
+  // 城牆環（灰粗環＋角樓點＋城門缺口）
+  g.strokeStyle = "#5b6068"; g.lineWidth = 7;
+  for (const [a0, a1] of [[-Math.PI / 2 + 0.045, -Math.PI * 3 / 4 - 0.045 + Math.PI * 2],
+      [-Math.PI * 3 / 4 + 0.045, Math.PI * 3 / 4 - 0.045],
+      [Math.PI * 3 / 4 + 0.045, Math.PI * 3 / 2 - 0.045]]) {
+    g.beginPath(); g.arc(c, c, FENCE_R * k, a0, a1); g.stroke();
+  }
+  g.fillStyle = "#43484f";
+  for (let i = 0; i < 12; i++) {
+    const a = (i * 30 + 15) * Math.PI / 180;
+    g.beginPath(); g.arc(c + Math.cos(a) * FENCE_R * k, c + Math.sin(a) * FENCE_R * k, 5.5, 0, Math.PI * 2); g.fill();
+  }
   // 道路（廣場→地標、廣場→三出口、競標→秤重→工坊）
   g.lineCap = "round";
   const road = (a, b, w) => {
@@ -702,6 +868,35 @@ function drawWorldMap() {
     g.beginPath(); g.arc(X(gp.x), Y(gp.z), 10, 0, Math.PI * 2); g.stroke();
     g.fillStyle = "#f59e0b";
     g.beginPath(); g.arc(X(gp.x), Y(gp.z), 4, 0, Math.PI * 2); g.fill();
+  }
+  // 城門名＋商店標記
+  g.textAlign = "center"; g.textBaseline = "middle";
+  for (const gateDef of CITY_GATES) {
+    const gx = c + Math.cos(gateDef.ang) * (FENCE_R - 14) * k;
+    const gy = c + Math.sin(gateDef.ang) * (FENCE_R - 14) * k;
+    g.font = "800 16px 'Noto Sans TC',sans-serif";
+    g.lineWidth = 4; g.strokeStyle = "rgba(253,251,244,.94)";
+    g.strokeText(gateDef.name, gx, gy);
+    g.fillStyle = "#7c2d12"; g.fillText(gateDef.name, gx, gy);
+  }
+  for (const shop of CITY_SHOPS) {
+    const sx = X(shop.x), sy = Y(shop.z);
+    g.fillStyle = "#ea580c"; g.strokeStyle = "#fff"; g.lineWidth = 1.8;
+    g.fillRect(sx - 5, sy - 5, 10, 10); g.strokeRect(sx - 5, sy - 5, 10, 10);
+    g.font = "700 14px 'Noto Sans TC',sans-serif";
+    g.lineWidth = 4; g.strokeStyle = "rgba(253,251,244,.94)";
+    g.strokeText(shop.name, sx, sy + 17);
+    g.fillStyle = "#7c2d12"; g.fillText(shop.name, sx, sy + 17);
+  }
+  // 分區名
+  g.font = "800 17px 'Noto Serif TC',serif";
+  for (const [label, deg, rr] of [["商業街", 8, 122], ["酒吧・民宿區", 78, 126],
+      ["獵人產業區", -62, 132], ["行政・紀錄區", -128, 112], ["民居街區", 142, 128]]) {
+    const a = deg * Math.PI / 180;
+    const lx = c + Math.cos(a) * rr * k, ly = c + Math.sin(a) * rr * k;
+    g.lineWidth = 4; g.strokeStyle = "rgba(253,251,244,.85)";
+    g.strokeText(label, lx, ly);
+    g.fillStyle = "rgba(90,60,30,.92)"; g.fillText(label, lx, ly);
   }
   // 轉移門
   g.fillStyle = "#0284c7"; g.shadowColor = "rgba(56,189,248,.9)"; g.shadowBlur = 12;
@@ -871,7 +1066,10 @@ async function begin(pid) {
   await audio.start();
   toast("歡迎來到哨站鎮。告示板在廣場東北側，哈洛通常在那附近。", 5200);
   // 首幀後延遲載入共用資產
-  town.loadGlbs().then(() => { renderer.shadowMap.needsUpdate = true; });
+  // 循序延遲載入：建築＋轉移門石拱先行，NPC 共用模型逐隻跟上，不平行搶頻寬
+  town.loadGlbs({ skipGateArch: qualityMode === "low" })
+    .then(() => { renderer.shadowMap.needsUpdate = true; return loadNpcGlbs(); })
+    .catch(e => notice("共用模型延遲載入中斷，保留程序版：" + e.message));
   loadPlayerGlb().then(s => { window.__f034.playerGlb = s; });
 }
 $("link-start-btn").onclick = async () => {
@@ -898,8 +1096,8 @@ window.__f034 = {
   get quality() { return qualityLevel; },
   get pipeline() { return !!pipeline; },
   get zone() { return zoneState ?? (Math.hypot(player.pos.x, player.pos.z) > FENCE_R + 4 ? "field" : "town"); },
-  player, ecology, flags, npcs, audio, town,
-  settle, interact, openDialog, begin, renderer, scene, camera,
+  player, ecology, flags, npcs, audio, town, npcModelStatus, loadNpcGlbs,
+  settle, interact, openDialog, begin, renderer, scene, camera, resolveCollisions,
   openMap, toggleMap, openMenu, toggleMenu, showMenuTab, drawWorldMap,
   teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) { player.yaw = yaw; camYaw = yaw + Math.PI; } },
   setCamera(yaw, pitch, dist) { camYaw = yaw; camPitch = pitch; camDist = dist; }

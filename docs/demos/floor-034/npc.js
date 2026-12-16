@@ -1,10 +1,11 @@
-// 第 34 層 3D 哨站鎮 — NPC 具象（全程序化統一風格）與人格卡資料
+// 第 34 層 3D 哨站鎮 — NPC 具象（程序版首幀＋全服擴充模型庫 GLB 延遲熱替換，見 main.js loadNpcGlbs）與人格卡資料
 // ai_assisted: true | ai_role: 人類層主定 NPC 定位，AI 協助人格卡與實作，待層主逐字審校 | human_curator: @jacky013579
 // 資料來源：floors/floor-034/npcs/ 五張人格卡（作息、對話鉤子、知識邊界）
 export const NPC_DEFS = [
   {
     id: "harrow", name: "哈洛・芬恩", role: "獵場監", color: 0x5a6e8c, accent: 0xd8c98a, skin: 0xd9a37e, hair: 0x4a3a28,
     route: [["board", 26], ["office", 20], ["scale", 14], ["auction", 12]],
+    model: { file: "npcs/npc_assault_light_knight.glb", height: 1.76, label: "攻略組制式輕甲騎士" },
     greet: "新面孔。轉移門那頭來的？我是哈洛，獵場監。\n先講清楚：這層樓的獵場不是無主之地，獵得太狠，整層樓會反過來獵你。數字不會說謊——告示板上的族群指數，就是這座鎮的命。",
     topics: [
       { label: "領取獵照與驅獸哨", quest: true },
@@ -17,6 +18,7 @@ export const NPC_DEFS = [
   {
     id: "mira", name: "米拉・哨", role: "哨站長", color: 0x3f5a4a, accent: 0xc0c8cc, skin: 0xc98d64, hair: 0x22201e,
     route: [["tower", 22], ["gateN", 14], ["board", 10], ["gateNW", 14]],
+    model: { file: "npcs/npc_town_gate_guard.glb", height: 1.82, label: "主城城門衛兵" },
     greet: "站住。……新來的，腳步聲沒受過訓練。\n米拉，哨站長。護欄線內歸我管。聽聲音，不要看數字。",
     topics: [
       { label: "獸群動向", lines: "北邊草原，蹄聲成片，速度慢，遷徙主幹道正常。\n東北溪谷——獸鳴比上週少。先聽不見獸鳴，只剩水聲，那就是崩落前兆。告示板要晚半天才寫得出來。" },
@@ -27,6 +29,7 @@ export const NPC_DEFS = [
   {
     id: "ceci", name: "塞西・帳", role: "競標師", color: 0x7a4a5e, accent: 0xe8d8a8, skin: 0xe8b48f, hair: 0x6e3a2a,
     route: [["auction", 30], ["inn", 16], ["board", 10]],
+    model: { file: "npcs/npc_potion_crystal_merchant.glb", height: 1.70, label: "藥水＆結晶道具商人" },
     greet: "歡迎來到競標所。我是塞西，獵權競標由我主持。\n價高者得，童叟無欺。——你剛才是不是想問我各公會的底價？每個人第一次都想問。",
     topics: [
       { label: "競標規則", lines: "密封投標，每週一輪，A 到 D 四區。防壟斷：單一公會同時最多兩區、同區連續持有上限兩週。\n散人有 20% 配額抽籤，不可轉讓；每日試獵照 300 Col 上下，依當日族群狀態浮動。保證金依獵區而定，得標後計入獵權費用。" },
@@ -37,6 +40,7 @@ export const NPC_DEFS = [
   {
     id: "tuck", name: "圖克・皮", role: "皮革工匠", color: 0x6e4a2f, accent: 0x3a2a1c, skin: 0xb57a4e, hair: 0x8a8a86,
     route: [["workshop", 34], ["scale", 10]],
+    model: null, // 圖克約五十歲男性，共用庫無合適模型，保留程序版（層主決定）
     greet: "看皮還是看人？工坊只收帶獵照印記的貨。\n圖克。皮不會說謊，秤會——這句話你遲早會懂。",
     topics: [
       { label: "皮革加工與收購", lines: "合法皮貨依成色計價，防具訂製 1,500 Col 起，依素材階梯浮動。\n走私品不收，任何價格都不行。摸一下邊緣就知道是不是洗白貨——經我手的皮，我認得。" },
@@ -47,6 +51,7 @@ export const NPC_DEFS = [
   {
     id: "rin", name: "凜・錄", role: "生態紀錄員兼獸醫", color: 0x4a7a6e, accent: 0xf0e6cc, skin: 0xe0aa84, hair: 0x2e4a3a,
     route: [["record", 28], ["board", 12], ["gateNW", 12]],
+    model: { file: "npcs/npc_intel_ranger.glb", height: 1.72, label: "情報游俠" },
     greet: "噓，收容棚裡有幼獸在睡。我是凜，生態紀錄員，兼獸醫。\n先說好：我不是馴獸師。救好的幼獸一律野放，不建立夥伴關係。",
     topics: [
       { label: "遷徙情報", lines: "告示板寫的是昨天，獸群走的是今天。我的紀錄比告示板和哨塔都準。\n但情報只給證明過自己的人——公會出多少錢我都不賣。獵團的人看幼獸的眼神是秤重的眼神，我拉門簾就是做給他們看的。" },
@@ -119,7 +124,7 @@ export function createNpcFigure(THREE, def) {
   }
   const armL = arm(-1), armR = arm(1), legL = leg(-1), legR = leg(1);
   // 道具：米拉長槍、哈洛鑰匙串/粉筆袋、塞西帳本、圖克剝皮刀、凜筆記本
-  const props = new THREE.Group();
+  const props = new THREE.Group(); props.name = "npc-props";
   if (def.id === "mira") {
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2.3, 8), mat(0x6d5136));
     shaft.position.set(0.42, 1.15, 0);
@@ -142,12 +147,14 @@ export function createNpcFigure(THREE, def) {
     new THREE.CircleGeometry(0.42, 24),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false })
   );
-  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02;
-  group.add(torso, skirt, belt, scarf, head, hair, hairBack, armL, armR, legL, legR, props, shadow);
-  group.add(makeNameSprite(THREE, def.name, def.role));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; shadow.name = "npc-shadow";
+  const nameSprite = makeNameSprite(THREE, def.name, def.role);
+  nameSprite.name = "npc-name";
+  const bodyParts = [torso, skirt, belt, scarf, head, hair, hairBack, armL, armR, legL, legR];
+  group.add(...bodyParts, props, shadow, nameSprite);
   let phase = Math.random() * 6;
   return {
-    group,
+    group, bodyParts, props, shadow, nameSprite,
     update(dt, speed) {
       phase += dt * (speed > 0.05 ? speed * 3.4 : 1.2);
       const swing = speed > 0.05 ? Math.min(0.65, speed * 0.42) : 0.03;
