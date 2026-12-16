@@ -118,9 +118,16 @@ vec3 tdHallIrr(vec3 wp, vec3 n) {
   return hLamp * uTdLampCol + hEmb * uTdEmberCol * uTdEmberFlicker;
 }
 ${TD_F81_VIS_GLSL("tdF81SunVis")}
-float tdRoofCover(vec2 xz, float y) {
-  vec2 uv = vec2(xz.x + 1060.0, 1060.0 - xz.y) / 2120.0;
+float tdRoofHit(vec2 cell, float y) {
+  vec2 uv = (floor((cell + 0.5) * 2.0) + 0.5) / 2048.0;
   return step(y + uTdRoofTol, texture2D(uTdRoofTex, uv).r - uTdRoofOff);
+}
+// T-49：遮蔽判定做雙線性（比較完再內插），頂上結構的影子不再是 1 texel 的硬邊矩形
+float tdRoofCover(vec2 xz, float y) {
+  vec2 t = vec2(xz.x + 1060.0, 1060.0 - xz.y) / 2120.0 * (2048.0 / 2.0) - 0.75; // 每格取第 2 個 texel 的中心，-0.75 讓內插不偏移
+  vec2 c = floor(t), f = fract(t);
+  return mix(mix(tdRoofHit(c, y), tdRoofHit(c + vec2(1.0, 0.0), y), f.x),
+             mix(tdRoofHit(c + vec2(0.0, 1.0), y), tdRoofHit(c + vec2(1.0, 1.0), y), f.x), f.y);
 }
 float tdAmbVis(vec3 wp, vec3 nW) {
   if (uTdRoofOn < 0.5) return 1.0;
