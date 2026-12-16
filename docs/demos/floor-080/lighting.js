@@ -1,7 +1,7 @@
 // F-10b：光照（TD_LIGHT 的 ShaderChunk 修補、燈、光池、屋頂遮蔽烘焙、日夜）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
-import { ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=f10b";
+import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=f10c";
 
 // TD-1S §S3：全域光照遮蔽共用 uniform 與 ShaderChunk 修補
 // T-45-3：第 81 層是 r ≤ 1000、y 246～285 的實心圓柱；光線在這個 y 區間內只要有一點離軸心 ≤ 1000 m 就算被擋。
@@ -405,7 +405,7 @@ function updateEmberPools(w) {
   const tNow = ctx.cloudUniforms.uTime.value;
   TD_LIGHT.uTdEmberFlicker.value = 0.92 + 0.08 * Math.sin(tNow * (7.0 + w.speed * 0.2));
   if ((state.tdEmberFrame++ % 30) !== 0) return;
-  const cx = ctx.camera.position.x, cy = ctx.camera.position.y, cz = ctx.camera.position.z;
+  const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
   const sorted = tdEmberSources
     .map((s) => ({ s, d2: (s.x - cx) ** 2 + (s.y - cy) ** 2 + (s.z - cz) ** 2 }))
     .sort((a, b) => a.d2 - b.d2);

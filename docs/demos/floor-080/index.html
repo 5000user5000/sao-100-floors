@@ -146,12 +146,13 @@ import { launchLinkStartLogin } from "../../shared/link-start-login.js";
 import { createPropLoader } from "./prop-loader.js";
 import { AincradClock, jstToMs, starInfo, getStarCatalog } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
-import { ctx, moodUniforms, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=f10b";
-import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=f10b";
-import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdPropLoader } from "./materials.js?v=f10b";
+import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=f10c";
+import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=f10c";
+import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdPropLoader } from "./materials.js?v=f10c";
+import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=f10c";
+import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, sunElevationDeg } from "./sky.js?v=f10c";
 // F-10b：lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
-  camera: { get: () => camera },
   compositeMat: { get: () => compositeMat },
   cloudUniforms: { get: () => cloudUniforms },
   f81Node: { get: () => f81Node },
@@ -161,6 +162,10 @@ Object.defineProperties(ctx, {
   f80Sky: { get: () => f80Sky },
   lastSceneRenderInfo: { get: () => lastSceneRenderInfo },
   runtime: { get: () => runtime },
+  cloudRayMat: { get: () => cloudRayMat },
+  shaftMat: { get: () => shaftMat },
+  tdPostMesh: { get: () => tdPostMesh },
+  tdTopRailMesh: { get: () => tdTopRailMesh },
 });
 
 // TD-3h：LINK START 進場流程（帶自動化參數時跳過）
@@ -317,10 +322,6 @@ const GROUND_REGIONS = {
   frostAz: [255.0, 325.0],
   frostR: [260.0, 900.0],
 };
-// F-10a：?tdFreeze=1 回歸基準模式。uTime 固定 100.0、模擬 dt = 0（NPC、遊隼、冰晶、風線、閃爍都停在 uTime = 100 的狀態）、
-// 每幀 dt 固定 1/60、天空鎖定時刻、雲海品質自動降級關閉；配合 __td.f10Reset() 讓同一機位每次拍到完全一樣的畫面。
-const TD_FREEZE = new URLSearchParams(location.search).get("tdFreeze") === "1";
-const TD_FREEZE_T = 100.0;
 window.__td = {
   mats: TD_MATS,
   maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
@@ -561,7 +562,7 @@ window.__td = {
           toneMapping: renderer.toneMapping,
           compositeToneMapped: compositeMat.toneMapped,
           fog: scene.fog,
-          cloudQuality,
+          cloudQuality: state.cloudQuality,
           windVisible: windLines.visible,
         };
       }
@@ -569,7 +570,7 @@ window.__td = {
       compositeMat.toneMapped = false;
       compositeMat.needsUpdate = true;
       scene.fog = null;
-      cloudQuality = "off";
+      state.cloudQuality = "off";
       const selCQ = document.getElementById("selCloudQuality");
       if (selCQ) selCQ.value = "off";
       syncSceneRTQuality();
@@ -587,7 +588,7 @@ window.__td = {
           selCQ.value = this._debugSaved.cloudQuality;
           selCQ.dispatchEvent(new Event("change"));
         } else {
-          cloudQuality = this._debugSaved.cloudQuality;
+          state.cloudQuality = this._debugSaved.cloudQuality;
         }
         windLines.visible = this._debugSaved.windVisible;
         this._debugSaved = null;
@@ -662,89 +663,9 @@ window.__td = {
   },
 };
 window.__td._propLoader = tdPropLoader;
-
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 25000);
-camera.position.set(1250, 980, 1550);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 20, -40);
-
-// ───────────────────────── F-3s：接入共用天空（docs/shared/sky/，不改共用檔案）─────────────────────────
-// 方向、太陽、月亮、星星、天空盒全部由 AincradSky／AincradClock 提供；第 80 層自己負責第 81 層底盤、腳下雲海、曝光、霧濃度，
-// 並用 f80SkyApply() 把共用光照換算成本層已校準的亮度（參考時刻 D28／NIGHT 的數值和接入前完全一樣）。
-const F80_SKY_Q = { off: "low", low: "low", medium: "medium", high: "high" };
-const F80_SKY_T = {
-  D28: jstToMs(2026, 6, 21, 7, 17), D18: jstToMs(2026, 6, 21, 6, 26), D14: jstToMs(2026, 6, 21, 6, 6), D10: jstToMs(2026, 6, 21, 5, 45),
-  DUSK: jstToMs(2026, 6, 21, 18, 40), NIGHT: jstToMs(2026, 11, 25, 19, 30), STAR: jstToMs(2026, 11, 6, 21, 0),
-};
-await loadStarData(); // 先載星表，否則會退回程序星表
-const f80SkyPreset = await loadPreset("../../shared/sky/presets/floor-080.json");
-const f80Clock = new AincradClock(); // 預設＝現實時間（JST）
-const f80Sky = new AincradSky({ renderer, scene, camera, preset: f80SkyPreset, quality: "medium" });
-let f80SkyLocked = false;
-// 星座：先登記、預設隱藏（連線／名稱屬於 F-3b）
-try {
-  const f80Con = await (await fetch("../../shared/sky/constellations/floor-080.sample.json")).json();
-  f80Sky.setConstellations(f80Con.constellations, { key: "f080" });
-} catch (err) { console.warn("[f80Sky] constellations:", err); }
-let sunElevationDeg = 28; // 唯讀顯示用（由天空更新）
-
-// 校準：參考時刻 D28（day）／NIGHT（night）的共用光照值（sky-core 0.2.0，用 _updateLight 的公式在 Node 算出）
-const F80_SKY_REF = {
-  day: { K: [3.2 * 0.9489, 3.2 * 0.8745, 3.2 * 0.8308], H: [0.0921, 0.1706, 0.3722], F: [0.2522, 0.4589, 0.7960] },
-  night: { K: [0.3474 * 0.55, 0.3474 * 0.65, 0.3474 * 0.95], H: [0.0837, 0.1304, 0.2437], F: [0.0110, 0.0180, 0.0400] },
-};
-// 第 80 層現行線性值（接入前 setDayNight／雲海 shader／composite 的數字）
-const _c = (hex) => { const k = new THREE.Color(hex); return [k.r, k.g, k.b]; };
-const F80_SKY_BASE = {
-  day: {
-    sunCol: [1.0, 0.96, 0.90], sunInt: 2.2, hemiCol: _c(0xb9c1c9), hemiInt: 0.34, cloudSun: [1.0, 0.94, 0.84], cloudAmb: [0.42, 0.54, 0.72],
-    bounceCol: _c(0xb4c0cc), bounceInt: 0.22, haze: [0.36 * 0.72, 0.41 * 0.72, 0.48 * 0.72], hazeSun: [1.0 * 0.60, 0.86 * 0.60, 0.66 * 0.60],
-  },
-  night: {
-    sunCol: _c(0xb8c4d8), sunInt: 1.05, hemiCol: _c(0x46546a), hemiInt: 0.72, cloudSun: [0.22 * 3.2, 0.28 * 3.2, 0.42 * 3.2], cloudAmb: [0.16, 0.20, 0.27],
-    bounceCol: _c(0x8090a8), bounceInt: 0.52, haze: [0.020, 0.026, 0.040], hazeSun: [0.020, 0.026, 0.040],
-  },
-};
-const _f80R = (cur, ref) => cur.map((v, i) => Math.min(3, Math.max(0, v / Math.max(ref[i], 1e-6))));
-function f80SkyRatios() {
-  const L = f80Sky.lighting, mode = state.isDayMode ? "day" : "night", ref = F80_SKY_REF[mode];
-  const K = [L.keyColor.r * L.keyIntensity, L.keyColor.g * L.keyIntensity, L.keyColor.b * L.keyIntensity];
-  return {
-    mode, K, H: [L.hemiSky.r, L.hemiSky.g, L.hemiSky.b], F: [L.fogColor.r, L.fogColor.g, L.fogColor.b],
-    RK: _f80R(K, ref.K), RH: _f80R([L.hemiSky.r, L.hemiSky.g, L.hemiSky.b], ref.H), RF: _f80R([L.fogColor.r, L.fogColor.g, L.fogColor.b], ref.F),
-  };
-}
-function f80SkyApply() {
-  const L = f80Sky.lighting;
-  f80Sky.applyLighting({ sun: sunLight, distance: 1800, target: sunLight.target.position });
-  const q = f80SkyRatios(), B = F80_SKY_BASE[q.mode];
-  const mul = (base, R) => base.map((v, i) => v * R[i]);
-  sunLight.color.setRGB(...mul(B.sunCol, q.RK)); sunLight.intensity = B.sunInt;
-  hemiLight.color.setRGB(...mul(B.hemiCol, q.RH)); hemiLight.intensity = B.hemiInt;
-  const yR = (0.2126 * q.K[0] + 0.7152 * q.K[1] + 0.0722 * q.K[2]) / Math.max(0.2126 * F80_SKY_REF[q.mode].K[0] + 0.7152 * F80_SKY_REF[q.mode].K[1] + 0.0722 * F80_SKY_REF[q.mode].K[2], 1e-6);
-  cloudBounceLight.color.setRGB(...B.bounceCol); cloudBounceLight.intensity = B.bounceInt * Math.min(3, Math.max(0, yR));
-  cloudUniforms.uCloudSunCol.value.set(...mul(B.cloudSun, q.RK));
-  cloudUniforms.uCloudAmbCol.value.set(...mul(B.cloudAmb, q.RH));
-  compositeMat.uniforms.uHazeCol.value.set(...mul(B.haze, q.RF));
-  compositeMat.uniforms.uHazeSunCol.value.set(...mul(B.hazeSun, q.mode === "day" ? q.RK : q.RF));
-  cloudUniforms.uSunDir.value.copy(L.keyDir);
-  sunElevationDeg = (Math.asin(Math.min(1, Math.max(-1, L.sunDir.y))) * 180) / Math.PI;
-  state.duskT = Math.max(0, Math.min(1, (26 - sunElevationDeg) / 21));
-  compositeMat.uniforms.uGodRayStrength.value = 0.24 + 0.42 * state.duskT;
-}
-function f80SkyLock(key) {
-  if (!F80_SKY_T[key]) return false;
-  f80Clock.setMs(F80_SKY_T[key]); f80Clock.setSpeed(0);
-  f80Sky.meteorRateScale = 0; f80SkyLocked = true;
-  setDayNight(!(key === "NIGHT" || key === "STAR"), true);
-  f80Sky._lightTimer = 0;
-  if (TD_FREEZE) f80Sky.elapsed = TD_FREEZE_T; // F-10a：共用天空的 elapsed（星閃、極光、抖動相位）每次載入頁面都不同，freeze 時固定
-  if (TD_FREEZE) { f80Sky.deckOffset.set(75, 0); f80Sky.cloudOffset.set(78.89862008886624, 6.902734825614532); } // F-10a：共用天空的雲海漂移在開機鎖定前累加的幀數不固定，freeze 時釘在 F10_base 拍攝時的值（3 幀）
-  f80Sky.update(F80_SKY_T[key], 0);
-  f80SkyApply();
-  return true;
-}
 // 偵錯與驗收用（F-3s.9）
 window.__td.sky = { clock: f80Clock, sky: f80Sky, lock: f80SkyLock, T: F80_SKY_T };
 // T-45 驗收入口（除錯用）：f81VisTest（日照遮擋單元測試）、f81EdgeElev（外緣仰角）、f81StairCheck（鋼梯與外緣鋼板）
@@ -822,7 +743,7 @@ window.__td.sky = { clock: f80Clock, sky: f80Sky, lock: f80SkyLock, T: F80_SKY_T
     return out;
   };
 }
-window.__td.skyHour = (h) => { f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.setSpeed(1); f80Clock.setHours(h); };
+window.__td.skyHour = (h) => { state.f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.setSpeed(1); f80Clock.setHours(h); };
 window.__td.skyLines = (on) => f80Sky.showConstellations("f080", on);
 // R(x) 與即時值對參考值（D28／NIGHT 時刻都應該是 1.00±0.01）
 window.__td.skyCal = () => {
@@ -842,763 +763,24 @@ window.__td.skyCheck = () => {
   }
   return out;
 };
-
-// ───────────────────────── T-34：程序化 3D Worley-Perlin FBM 體積雲紋理（WebGL2） ─────────────────────────
-function buildCloud3DNoiseTexture(size = 64) {
-  const data = new Uint8Array(size * size * size * 4);
-  const hash3 = (ix, iy, iz, period) => {
-    const x = ((ix % period) + period) % period;
-    const y = ((iy % period) + period) % period;
-    const z = ((iz % period) + period) % period;
-    let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
-    h = (h ^ (h >> 13)) * 1274126177;
-    return ((h ^ (h >> 16)) >>> 0) / 4294967296;
-  };
-  const vnoise3 = (px, py, pz, period) => {
-    const fx = px * period, fy = py * period, fz = pz * period;
-    const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
-    const tx = fx - ix, ty = fy - iy, tz = fz - iz;
-    const ux = tx * tx * (3 - 2 * tx), uy = ty * ty * (3 - 2 * ty), uz = tz * tz * (3 - 2 * tz);
-    const c000 = hash3(ix, iy, iz, period), c100 = hash3(ix + 1, iy, iz, period);
-    const c010 = hash3(ix, iy + 1, iz, period), c110 = hash3(ix + 1, iy + 1, iz, period);
-    const c001 = hash3(ix, iy, iz + 1, period), c101 = hash3(ix + 1, iy, iz + 1, period);
-    const c011 = hash3(ix, iy + 1, iz + 1, period), c111 = hash3(ix + 1, iy + 1, iz + 1, period);
-    const x00 = c000 + (c100 - c000) * ux, x10 = c010 + (c110 - c010) * ux;
-    const x01 = c001 + (c101 - c001) * ux, x11 = c011 + (c111 - c011) * ux;
-    const y0 = x00 + (x10 - x00) * uy, y1 = x01 + (x11 - x01) * uy;
-    return y0 + (y1 - y0) * uz;
-  };
-  const worley3 = (px, py, pz, cells) => {
-    const fx = px * cells, fy = py * cells, fz = pz * cells;
-    const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
-    let minD2 = 9.0;
-    for (let dz = -1; dz <= 1; dz++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const cx = ix + dx, cy = iy + dy, cz = iz + dz;
-          const jx = cx + hash3(cx, cy, cz, cells);
-          const jy = cy + hash3(cx + 17, cy + 31, cz + 47, cells);
-          const jz = cz + hash3(cx + 59, cy + 71, cz + 83, cells);
-          const ddx = fx - jx, ddy = fy - jy, ddz = fz - jz;
-          const d2 = ddx * ddx + ddy * ddy + ddz * ddz;
-          if (d2 < minD2) minD2 = d2;
-        }
-      }
-    }
-    return 1.0 - Math.min(1.0, Math.sqrt(minD2));
-  };
-  let ptr = 0;
-  for (let z = 0; z < size; z++) {
-    const pz = z / size;
-    for (let y = 0; y < size; y++) {
-      const py = y / size;
-      for (let x = 0; x < size; x++) {
-        const px = x / size;
-        const pFbm = 0.625 * vnoise3(px, py, pz, 4) + 0.25 * vnoise3(px, py, pz, 8) + 0.125 * vnoise3(px, py, pz, 16);
-        const w1 = worley3(px, py, pz, 4);
-        const w2 = worley3(px, py, pz, 8);
-        const w3 = worley3(px, py, pz, 16);
-        const base = Math.max(0, Math.min(1, pFbm * 0.65 + w1 * 0.35));
-        data[ptr++] = Math.round(base * 255);
-        data[ptr++] = Math.round(w2 * 255);
-        data[ptr++] = Math.round(w3 * 255);
-        data[ptr++] = 255;
-      }
-    }
-  }
-  const tex = new THREE.Data3DTexture(data, size, size, size);
-  tex.format = THREE.RGBAFormat;
-  tex.type = THREE.UnsignedByteType;
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.wrapS = tex.wrapT = tex.wrapR = THREE.RepeatWrapping;
-  tex.unpackAlignment = 1;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-const cloudNoise3D = buildCloud3DNoiseTexture(64);
-const cloudUniforms = {
-  uTime: tdSharedTime,
-  uIsDay: tdSharedIsDay,
-  uCloudOffset: { value: new THREE.Vector2(0.0, 0.0) },
-  uWindDir: { value: new THREE.Vector2(0.92, 0.38) },
-  uSunDir: { value: sunLight.position.clone().normalize() },
-  uCloudSunCol: { value: new THREE.Vector3(1.0, 0.94, 0.84) }, // F-3s：由 f80SkyApply 寫入（參考時刻＝接入前的數值）
-  uCloudAmbCol: { value: new THREE.Vector3(0.42, 0.54, 0.72) },
-};
-
-const CLOUD_PRESETS = {
-  off:    { resScale: 0.0,  steps: 0,  lightSteps: 0, godSamples: 0,  shaftSteps: 0,  shaftMax: 120.0 },
-  low:    { resScale: 0.35, steps: 24, lightSteps: 3, godSamples: 12, shaftSteps: 0,  shaftMax: 120.0 },
-  medium: { resScale: 0.50, steps: 36, lightSteps: 4, godSamples: 0,  shaftSteps: 24, shaftMax: 120.0 },
-  high:   { resScale: 0.75, steps: 56, lightSteps: 5, godSamples: 0,  shaftSteps: 32, shaftMax: 160.0 },
-};
-const SURFACE_PRESETS = {
-  off:    { anisotropy: 2, rivetsSide: 0, rivetsUp: 0, macroC: 0, driftRings: 2, streak: 0, voronoi: 0, samples: 0, rustTail: 0, flake: 0 },
-  low:    { anisotropy: 2, rivetsSide: 0, rivetsUp: 0, macroC: 0, driftRings: 2, streak: 0, voronoi: 0, samples: 0, rustTail: 0, flake: 0 },
-  medium: { anisotropy: 8, rivetsSide: 1, rivetsUp: 1, macroC: 1, driftRings: 6, streak: 1, voronoi: 1, samples: 0, rustTail: 1, flake: 1 },
-  high:   { anisotropy: 8, rivetsSide: 1, rivetsUp: 1, macroC: 1, driftRings: 6, streak: 1, voronoi: 1, samples: 4, rustTail: 1, flake: 1 },
-};
-const POST_PRESETS = {
-  off:    { aoTaps: 0,  bloom: 0, grade: 1, bloomMips: 0 },
-  low:    { aoTaps: 0,  bloom: 1, grade: 1, bloomMips: 4 },
-  medium: { aoTaps: 8,  bloom: 1, grade: 1, bloomMips: 5 },
-  high:   { aoTaps: 14, bloom: 1, grade: 1, bloomMips: 5 },
-};
-function applySurfaceQuality(tier) {
-  const sp = SURFACE_PRESETS[tier] || SURFACE_PRESETS.medium;
-  const maxA = Math.min(sp.anisotropy, renderer.capabilities.getMaxAnisotropy());
-  for (const s of Object.values(pbrSuites)) {
-    for (const tex of [s.diff, s.nor, s.rough]) {
-      if (tex && tex.anisotropy !== maxA) { tex.anisotropy = maxA; tex.needsUpdate = true; }
-    }
-  }
-  for (const m of Object.values(pbrMats)) {
-    const u = m.userData?.tdUniforms;
-    if (!u) continue;
-    u.uQMacroC.value = sp.macroC;
-    u.uQDriftCount.value = sp.driftRings;
-    u.uQStreak.value = sp.streak;
-    u.uQVoronoi.value = sp.voronoi;
-    u.uQRivetsUp.value = sp.rivetsUp;
-    u.uQRivetsSide.value = sp.rivetsSide;
-    if (u.uQRustTail) u.uQRustTail.value = sp.rustTail;
-    if (u.uQFlake) u.uQFlake.value = sp.flake;
-  }
-  const railCast = (tier === "medium" || tier === "high");
-  if (typeof tdPostMesh !== "undefined" && tdPostMesh) tdPostMesh.castShadow = railCast;
-  if (typeof tdTopRailMesh !== "undefined" && tdTopRailMesh) tdTopRailMesh.castShadow = railCast;
-  window.__td.anisotropy = maxA;
-  window.__td.surfaceQuality = tier;
-}
-let cloudQuality = "medium";
-let cloudFrame = 0;
-let cloudAutoDowngraded = false;
 window.__cloudState = {
-  quality: cloudQuality,
+  quality: state.cloudQuality,
   steps: CLOUD_PRESETS.medium.steps,
   resScale: CLOUD_PRESETS.medium.resScale,
   windDir: [0.92, 0.38],
   cloudOffset: [0, 0],
   autoDowngraded: false,
 };
-
-const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-const postGeo = new THREE.PlaneGeometry(2, 2);
-
-function createSceneRT(samples) {
-  const pr = renderer.getPixelRatio();
-  const w = Math.max(1, Math.floor(innerWidth * pr));
-  const h = Math.max(1, Math.floor(innerHeight * pr));
-  const rt = new THREE.WebGLRenderTarget(w, h, {
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-    type: THREE.HalfFloatType,
-    samples,
-});
-  rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
-  rt.depthTexture.format = THREE.DepthFormat;
-  return rt;
-}
-let sceneRT = createSceneRT(0);
 window.__td.sceneSamples = sceneRT.samples;
-
-let cloudRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType});
-let cloudPrevRT = new THREE.WebGLRenderTarget(320, 180, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType});
-const SHAFT_RT_OPTS = { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, type: THREE.HalfFloatType, depthBuffer: false };
-let shaftRT = new THREE.WebGLRenderTarget(320, 180, SHAFT_RT_OPTS);
-let shaftPrevRT = new THREE.WebGLRenderTarget(320, 180, SHAFT_RT_OPTS);
-const _prevViewProj = new THREE.Matrix4();
-let _hasPrevViewProj = false;
-const BLOOM_RT_OPTS = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, type: THREE.HalfFloatType, depthBuffer: false };
-const bloomDownRTs = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(320, 180, BLOOM_RT_OPTS));
-const bloomUpRTs = Array.from({ length: 4 }, () => new THREE.WebGLRenderTarget(320, 180, BLOOM_RT_OPTS));
-const BLOOM_MIP_WEIGHTS = [1.0, 0.85, 0.70, 0.55, 0.45];
-
-function syncSceneRTQuality() {
-  const wantSamples = (cloudQuality === "high") ? 4 : 0;
-  if (sceneRT.samples !== wantSamples) {
-    if (sceneRT.depthTexture) sceneRT.depthTexture.dispose();
-    sceneRT.dispose();
-    sceneRT = createSceneRT(wantSamples);
-    cloudRayMat.uniforms.uDepthTex.value = sceneRT.depthTexture;
-    shaftMat.uniforms.uDepthTex.value = sceneRT.depthTexture;
-    compositeMat.uniforms.uSceneTex.value = sceneRT.texture;
-    compositeMat.uniforms.uDepthTex.value = sceneRT.depthTexture;
-    window.__td.sceneSamples = sceneRT.samples;
-  }
-}
-
-function resizeCloudTargets() {
-  const pr = renderer.getPixelRatio();
-  const w = Math.max(1, Math.floor(innerWidth * pr));
-  const h = Math.max(1, Math.floor(innerHeight * pr));
-  sceneRT.setSize(w, h);
-  for (let i = 0; i < bloomDownRTs.length; i++) {
-    const bw = Math.max(1, Math.ceil(w / (1 << (i + 1))));
-    const bh = Math.max(1, Math.ceil(h / (1 << (i + 1))));
-    bloomDownRTs[i].setSize(bw, bh);
-    if (i < bloomUpRTs.length) bloomUpRTs[i].setSize(bw, bh);
-  }
-  compositeMat.uniforms.uTexel.value.set(1.0 / w, 1.0 / h);
-  compositeMat.uniforms.uStretch.value.set(2.0 / camera.projectionMatrix.elements[0], 2.0 / camera.projectionMatrix.elements[5]);
-  const preset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
-  const sc = Math.max(0.25, preset.resScale || 0.5);
-  const cw = Math.max(160, Math.floor(innerWidth * sc));
-  const ch = Math.max(90, Math.floor(innerHeight * sc));
-  cloudRT.setSize(cw, ch);
-  cloudPrevRT.setSize(cw, ch);
-  shaftRT.setSize(cw, ch);
-  shaftPrevRT.setSize(cw, ch);
-  if (typeof shaftMat !== "undefined") shaftMat.uniforms.uShaftTexel.value.set(1.0 / cw, 1.0 / ch);
-  if (typeof compositeMat !== "undefined") compositeMat.uniforms.uShaftTexel.value.set(1.0 / cw, 1.0 / ch);
-}
-
-const cloudRayMat = new THREE.ShaderMaterial({
-  glslVersion: THREE.GLSL3,
-  depthTest: false,
-  depthWrite: false,
-  uniforms: {
-    uNoise3D: { value: cloudNoise3D },
-    uDepthTex: { value: sceneRT.depthTexture },
-    uPrevCloudTex: { value: cloudPrevRT.texture },
-    uInvProj: { value: new THREE.Matrix4() },
-    uCamWorld: { value: new THREE.Matrix4() },
-    uCamPos: { value: new THREE.Vector3() },
-    uSunDir: cloudUniforms.uSunDir,
-    uCloudSunCol: cloudUniforms.uCloudSunCol,
-    uCloudAmbCol: cloudUniforms.uCloudAmbCol,
-    uCloudOffset: cloudUniforms.uCloudOffset,
-    uIsDay: cloudUniforms.uIsDay,
-    uFar: { value: camera.far },
-    uFrame: { value: 0.0 },
-    uSteps: { value: CLOUD_PRESETS.medium.steps },
-    uLightSteps: { value: CLOUD_PRESETS.medium.lightSteps },
-    uTemporalBlend: { value: 0.45 },
-    uShadowMap: { value: null },
-    uShadowMatrix: { value: new THREE.Matrix4() },
-    uHasShadow: { value: 0.0 },
-    uShaftSteps: { value: CLOUD_PRESETS.medium.shaftSteps },
-    uShaftMax: { value: 200.0 },
-    uShaftStrength: { value: 0.035 },
-    uTdF81On: TD_LIGHT.uTdF81On,
-    uHazeH: { value: 180.0 },
-    uHazeY0: { value: 0.0 },
-  },
-  vertexShader: `
-    out vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position.xy, 0.0, 1.0);
-    }
-  `,
-  fragmentShader: `
-    precision highp float;
-    precision highp sampler3D;
-    in vec2 vUv;
-    out vec4 fragColor;
-
-    uniform sampler3D uNoise3D;
-    uniform sampler2D uDepthTex;
-    uniform sampler2D uPrevCloudTex;
-    uniform mat4 uInvProj;
-    uniform mat4 uCamWorld;
-    uniform vec3 uCamPos;
-    uniform vec3 uSunDir;
-    uniform vec3 uCloudSunCol;
-    uniform vec3 uCloudAmbCol;
-    uniform vec2 uCloudOffset;
-    uniform float uIsDay;
-    uniform float uFar;
-    uniform float uFrame;
-    uniform int uSteps;
-    uniform int uLightSteps;
-    uniform float uTemporalBlend;
-    uniform sampler2D uShadowMap;
-    uniform mat4 uShadowMatrix;
-    uniform float uHasShadow;
-    uniform int uShaftSteps;
-    uniform float uShaftMax, uShaftStrength, uTdF81On, uHazeH, uHazeY0;
-
-    ${TD_F81_VIS_GLSL("tdShaftF81Vis")}
-
-    float evalShaftShadow(vec3 wp) {
-      if (uHasShadow < 0.5) return 1.0;
-      vec4 sc = uShadowMatrix * vec4(wp, 1.0);
-      vec3 p = sc.xyz / sc.w;
-      if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
-      const vec4 UnpackFactors4 = vec4(1.0 / (256.0 * 256.0 * 256.0), 1.0 / (256.0 * 256.0), 1.0 / 256.0, 1.0);
-      float dMap = dot(texture(uShadowMap, p.xy), UnpackFactors4);
-      return (p.z - 0.0025 <= dMap) ? 1.0 : 0.0;
-    }
-
-    float ign(vec2 p) {
-      return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
-    }
-
-    float hgPhase(float cosTheta, float g) {
-      float g2 = g * g;
-      return (1.0 - g2) / (4.0 * 3.14159265 * pow(max(0.001, 1.0 + g2 - 2.0 * g * cosTheta), 1.5));
-    }
-
-    float sampleCloudDensity(vec3 p) {
-      float hNorm = clamp((p.y + 400.0) / 250.0, 0.0, 1.0);
-      float heightMask = smoothstep(0.0, 0.22, hNorm) * (1.0 - smoothstep(0.58, 1.0, hNorm));
-      if (heightMask <= 0.001) return 0.0;
-      vec3 uvw = vec3(p.x * 0.00055 + uCloudOffset.x, hNorm * 0.85, p.z * 0.00055 + uCloudOffset.y);
-      vec4 n = texture(uNoise3D, uvw);
-      float detail = texture(uNoise3D, uvw * 2.4 + vec3(0.17, 0.0, 0.31)).g;
-      float d = n.r * 0.72 + n.g * 0.28 - (1.0 - detail) * 0.22;
-      float radialFade = 1.0 - smoothstep(4500.0, 12500.0, length(p.xz));
-      return clamp((d - 0.34) * 2.1, 0.0, 1.0) * heightMask * radialFade;
-    }
-
-    float marchLight(vec3 p) {
-      float optical = 0.0;
-      float stepL = 42.0;
-      for (int i = 0; i < 5; i++) {
-        if (i >= uLightSteps) break;
-        vec3 lp = p + uSunDir * (float(i) + 0.5) * stepL;
-        if (lp.y > -145.0) break;
-        optical += sampleCloudDensity(lp) * stepL;
-      }
-      return exp(-optical * 0.018);
-    }
-
-    void main() {
-      vec4 clip = vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
-      vec4 viewPos = uInvProj * clip;
-      vec3 rayView = normalize(viewPos.xyz / viewPos.w);
-      vec3 rayDir = normalize((uCamWorld * vec4(rayView, 0.0)).xyz);
-
-      float rawD = texture(uDepthTex, vUv).r;
-      float sceneMaxT = 22000.0;
-      if (rawD < 0.99995) {
-        float viewZ = pow(uFar + 1.0, rawD) - 1.0;
-        sceneMaxT = viewZ / max(0.001, -rayView.z);
-      }
-
-      float jitter = ign(gl_FragCoord.xy + fract(uFrame * 0.6180339) * 64.0);
-      float cosTheta = dot(rayDir, uSunDir);
-
-      vec3 accum = vec3(0.0);
-      float trans = 1.0;
-      if (abs(rayDir.y) >= 0.0005) {
-        float tTop = (-150.0 - uCamPos.y) / rayDir.y;
-        float tBot = (-400.0 - uCamPos.y) / rayDir.y;
-        float tMin = max(0.0, min(tTop, tBot));
-        float tMax = min(sceneMaxT, min(14000.0, max(tTop, tBot)));
-        if (tMax > tMin) {
-          float stepLen = (tMax - tMin) / float(uSteps);
-          float t = tMin + jitter * stepLen;
-          float phase = mix(hgPhase(cosTheta, 0.65), hgPhase(cosTheta, -0.25), 0.35);
-          vec3 sunCol = uCloudSunCol;
-          vec3 ambCol = uCloudAmbCol;
-
-          for (int i = 0; i < 64; i++) {
-            if (i >= uSteps || trans < 0.02) break;
-            vec3 p = uCamPos + rayDir * t;
-            float dens = sampleCloudDensity(p);
-            if (dens > 0.003) {
-              float lightT = marchLight(p);
-              float powder = 1.0 - exp(-dens * 2.2);
-              vec3 sampleCol = ambCol + sunCol * lightT * (0.45 + 1.35 * phase) * (0.55 + 0.45 * powder);
-              float alpha = 1.0 - exp(-dens * stepLen * 0.022);
-              accum += trans * sampleCol * alpha;
-              trans *= (1.0 - alpha);
-            }
-            t += stepLen;
-          }
-        }
-      }
-
-      vec4 cur = vec4(accum, 1.0 - trans);
-      vec4 prev = texture(uPrevCloudTex, vUv);
-      fragColor = mix(cur, prev, uTemporalBlend);
-    }
-  `,
-});
-
-const cloudQuadScene = new THREE.Scene();
-cloudQuadScene.add(new THREE.Mesh(postGeo, cloudRayMat));
-
-// TD-4b3：獨立體積光束 pass（24 步／120 m、逐幀黃金比例 IGN、重投影累積＋3×3 夾住）
-const shaftMat = new THREE.ShaderMaterial({
-  glslVersion: THREE.GLSL3,
-  depthTest: false,
-  depthWrite: false,
-  uniforms: {
-    uDepthTex: { value: sceneRT.depthTexture },
-    uPrevShaftTex: { value: shaftPrevRT.texture },
-    uInvProj: { value: new THREE.Matrix4() },
-    uCamWorld: { value: new THREE.Matrix4() },
-    uPrevViewProj: { value: new THREE.Matrix4() },
-    uCamPos: { value: new THREE.Vector3() },
-    uSunDir: cloudUniforms.uSunDir,
-    uIsDay: cloudUniforms.uIsDay,
-    uFar: { value: camera.far },
-    uFrame: { value: 0.0 },
-    uShadowMap: { value: null },
-    uShadowMatrix: { value: new THREE.Matrix4() },
-    uHasShadow: { value: 0.0 },
-    uShaftSteps: { value: CLOUD_PRESETS.medium.shaftSteps },
-    uShaftMax: { value: CLOUD_PRESETS.medium.shaftMax },
-    uShaftStrength: { value: 0.035 },
-    uShaftBlend: { value: 0.90 },
-    uShaftTexel: { value: new THREE.Vector2(1 / 320, 1 / 180) },
-    uTdF81On: TD_LIGHT.uTdF81On,
-    uHazeH: { value: 180.0 },
-    uHazeY0: { value: 0.0 },
-  },
-  vertexShader: `
-    out vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position.xy, 0.0, 1.0);
-    }
-  `,
-  fragmentShader: `
-    precision highp float;
-    in vec2 vUv;
-    out vec4 fragColor;
-
-    uniform sampler2D uDepthTex;
-    uniform sampler2D uPrevShaftTex;
-    uniform sampler2D uShadowMap;
-    uniform mat4 uInvProj, uCamWorld, uPrevViewProj, uShadowMatrix;
-    uniform vec3 uCamPos, uSunDir;
-    uniform vec2 uShaftTexel;
-    uniform float uIsDay, uFar, uFrame, uHasShadow, uShaftMax, uShaftStrength, uShaftBlend, uTdF81On, uHazeH, uHazeY0;
-    uniform int uShaftSteps;
-
-    ${TD_F81_VIS_GLSL("tdShaftF81Vis")}
-    float evalShaftShadow(vec3 wp) {
-      if (uHasShadow < 0.5) return 1.0;
-      vec4 sc = uShadowMatrix * vec4(wp, 1.0);
-      vec3 p = sc.xyz / sc.w;
-      if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
-      const vec4 UnpackFactors4 = vec4(1.0 / (256.0 * 256.0 * 256.0), 1.0 / (256.0 * 256.0), 1.0 / 256.0, 1.0);
-      float dMap = dot(texture(uShadowMap, p.xy), UnpackFactors4);
-      return (p.z - 0.0025 <= dMap) ? 1.0 : 0.0;
-    }
-    float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-    float hgPhase(float cosTheta, float g) {
-      float g2 = g * g;
-      return (1.0 - g2) / (4.0 * 3.14159265 * pow(max(0.001, 1.0 + g2 - 2.0 * g * cosTheta), 1.5));
-    }
-
-    void main() {
-      if (uIsDay < 0.5 || uShaftSteps <= 0) {
-        fragColor = vec4(0.0);
-        return;
-      }
-      vec4 clip = vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
-      vec4 viewPos = uInvProj * clip;
-      vec3 rayView = normalize(viewPos.xyz / viewPos.w);
-      vec3 rayDir = normalize((uCamWorld * vec4(rayView, 0.0)).xyz);
-
-      float rawD = texture(uDepthTex, vUv).r;
-      float sceneMaxT = 22000.0;
-      if (rawD < 0.99995) {
-        float viewZ = pow(uFar + 1.0, rawD) - 1.0;
-        sceneMaxT = viewZ / max(0.001, -rayView.z);
-      }
-
-      float sEnd = min(sceneMaxT, uShaftMax);
-      float sStep = sEnd / float(uShaftSteps);
-      float sj = fract(ign(gl_FragCoord.xy) + float(uFrame) * 0.61803398875);
-      float st = sj * sStep;
-      float shaft = 0.0;
-      for (int i = 0; i < 32; i++) {
-        if (i >= uShaftSteps) break;
-        vec3 wp = uCamPos + rayDir * st;
-        float vis = evalShaftShadow(wp) * tdShaftF81Vis(wp, uSunDir);
-        float hDens = exp(-max(0.0, wp.y - uHazeY0) / uHazeH);
-        float fade = smoothstep(uShaftMax, uShaftMax - 20.0, st);
-        shaft += vis * hDens * fade;
-        st += sStep;
-      }
-      float cosTheta = dot(rayDir, uSunDir);
-      float curShaft = (shaft / float(uShaftSteps)) * hgPhase(cosTheta, 0.55) * uShaftStrength * 8.0;
-
-      // 重投影＋3×3 鄰域 min/max 夾住
-      float blendW = uShaftBlend;
-      if (blendW > 0.001) {
-        vec3 wpReproj = uCamPos + rayDir * min(sceneMaxT, uShaftMax);
-        vec4 prevClip = uPrevViewProj * vec4(wpReproj, 1.0);
-        vec2 prevUv = (prevClip.xy / prevClip.w) * 0.5 + 0.5;
-        if (prevClip.w > 0.0 && prevUv.x >= 0.0 && prevUv.x <= 1.0 && prevUv.y >= 0.0 && prevUv.y <= 1.0) {
-          // 🟡 BF-1：移除對 uPrevShaftTex 自己做 3×3 clamp 的無效取樣，改對 curShaft 設容差夾限防殘影拖尾
-          float prevS = texture(uPrevShaftTex, prevUv).r;
-          prevS = clamp(prevS, curShaft * 0.5 - 0.02, curShaft * 1.5 + 0.02);
-          curShaft = mix(curShaft, prevS, blendW);
-        }
-      }
-      fragColor = vec4(curShaft, 0.0, 0.0, 1.0);
-    }
-  `,
-});
-const shaftQuadScene = new THREE.Scene();
-shaftQuadScene.add(new THREE.Mesh(postGeo, shaftMat));
-
-const bloomVertShader = `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = vec4(position.xy, 0.0, 1.0);
-  }
-`;
-const bloomDownKarisMat = new THREE.ShaderMaterial({
-  depthTest: false,
-  depthWrite: false,
-  uniforms: {
-    uSrcTex: { value: sceneRT.texture },
-    uTexel: { value: new THREE.Vector2(1 / innerWidth, 1 / innerHeight) },
-    uBloomLo: { value: 0.9 },
-    uBloomHi: { value: 2.4 },
-    uBloomClamp: { value: 8.0 },
-  },
-  vertexShader: bloomVertShader,
-  fragmentShader: `#define THRESHOLD\n#define KARIS\n${AINCRAD_CINEMA_GLSL.bloomDown13}`,
-});
-const bloomDownMat = new THREE.ShaderMaterial({
-  depthTest: false,
-  depthWrite: false,
-  uniforms: {
-    uSrcTex: { value: bloomDownRTs[0].texture },
-    uTexel: { value: new THREE.Vector2(1 / 320, 1 / 180) },
-    uBloomLo: { value: 0.9 },
-    uBloomHi: { value: 2.4 },
-    uBloomClamp: { value: 8.0 },
-  },
-  vertexShader: bloomVertShader,
-  fragmentShader: AINCRAD_CINEMA_GLSL.bloomDown13,
-});
-const bloomUpMat = new THREE.ShaderMaterial({
-  depthTest: false,
-  depthWrite: false,
-  uniforms: {
-    uSrcTex: { value: bloomDownRTs[4].texture },
-    uBaseTex: { value: bloomDownRTs[3].texture },
-    uTexel: { value: new THREE.Vector2(1 / 50, 1 / 29) },
-    uSrcWeight: { value: 0.45 },
-    uBaseWeight: { value: 0.55 },
-  },
-  vertexShader: bloomVertShader,
-  fragmentShader: AINCRAD_CINEMA_GLSL.bloomUpTent,
-});
-const bloomQuadMesh = new THREE.Mesh(postGeo, bloomDownKarisMat);
-const bloomQuadScene = new THREE.Scene();
-bloomQuadScene.add(bloomQuadMesh);
-
-function renderBloomChain(mipCount) {
-  const mips = Math.max(2, Math.min(5, mipCount || 5));
-  bloomDownKarisMat.uniforms.uSrcTex.value = sceneRT.texture;
-  bloomDownKarisMat.uniforms.uTexel.value.set(1.0 / sceneRT.width, 1.0 / sceneRT.height);
-  bloomQuadMesh.material = bloomDownKarisMat;
-  renderer.setRenderTarget(bloomDownRTs[0]);
-  renderer.render(bloomQuadScene, postCam);
-
-  bloomQuadMesh.material = bloomDownMat;
-  for (let i = 1; i < mips; i++) {
-    const src = bloomDownRTs[i - 1];
-    bloomDownMat.uniforms.uSrcTex.value = src.texture;
-    bloomDownMat.uniforms.uTexel.value.set(1.0 / src.width, 1.0 / src.height);
-    renderer.setRenderTarget(bloomDownRTs[i]);
-    renderer.render(bloomQuadScene, postCam);
-  }
-
-  bloomQuadMesh.material = bloomUpMat;
-  for (let i = mips - 2; i >= 0; i--) {
-    const isFirstUp = (i === mips - 2);
-    const src = isFirstUp ? bloomDownRTs[i + 1] : bloomUpRTs[i + 1];
-    bloomUpMat.uniforms.uSrcTex.value = src.texture;
-    bloomUpMat.uniforms.uBaseTex.value = bloomDownRTs[i].texture;
-    bloomUpMat.uniforms.uTexel.value.set(1.0 / src.width, 1.0 / src.height);
-    bloomUpMat.uniforms.uSrcWeight.value = isFirstUp ? BLOOM_MIP_WEIGHTS[i + 1] : 1.0;
-    bloomUpMat.uniforms.uBaseWeight.value = BLOOM_MIP_WEIGHTS[i];
-    renderer.setRenderTarget(bloomUpRTs[i]);
-    renderer.render(bloomQuadScene, postCam);
-  }
-}
-
-const compositeMat = new THREE.ShaderMaterial({
-  depthTest: false,
-  depthWrite: false,
-  uniforms: {
-    uSceneTex: { value: sceneRT.texture },
-    uCloudTex: { value: cloudRT.texture },
-    uShaftTex: { value: shaftRT.texture },
-    uShaftTexel: { value: new THREE.Vector2(1 / 320, 1 / 180) },
-    uShaftOn: { value: 1.0 },
-    uDepthTex: { value: sceneRT.depthTexture },
-    uBloomTex: { value: bloomUpRTs[0].texture },
-    uBloomGain: { value: 0.25 },
-    uNear: { value: 0.25 },
-    uFar: { value: 25000.0 },
-    uStretch: { value: new THREE.Vector2(1.0, 1.0) },
-    uTexel: { value: new THREE.Vector2(1 / innerWidth, 1 / innerHeight) },
-    uAoTaps: { value: POST_PRESETS.medium.aoTaps },
-    uAoOn: { value: 1.0 },
-    uBloomOn: { value: 1.0 },
-    uGradeOn: { value: 1.0 },
-    uCloudOn: { value: 1.0 },
-    uSunUV: { value: new THREE.Vector2(0.5, 0.5) },
-    uSunVisible: { value: 0.0 },
-    uIsDay: cloudUniforms.uIsDay,
-    uGodRaySamples: { value: CLOUD_PRESETS.medium.godSamples },
-    uGodRayStrength: { value: 0.42 },
-    uFrame: { value: 0.0 },
-    uInvView: { value: new THREE.Matrix4() },
-    uCamPos: { value: new THREE.Vector3() },
-    uSunDir: cloudUniforms.uSunDir,
-    uHazeCol: { value: new THREE.Vector3(0.36 * 0.72, 0.41 * 0.72, 0.48 * 0.72) },
-    uHazeSunCol: { value: new THREE.Vector3(1.0 * 0.60, 0.86 * 0.60, 0.66 * 0.60) },
-    uHazeSigma: { value: 1.0 / 1400.0 },
-    uHazeH: { value: 180.0 },
-    uHazeY0: { value: 0.0 },
-    uGroundSigma: { value: 1.0 / 9000.0 },
-    ...moodUniforms,
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = vec4(position.xy, 0.0, 1.0);
-    }
-  `,
-  fragmentShader: `
-    precision highp float;
-    varying vec2 vUv;
-
-    uniform sampler2D uSceneTex;
-    uniform sampler2D uCloudTex;
-    uniform sampler2D uShaftTex;
-    uniform sampler2D uDepthTex;
-    uniform sampler2D uBloomTex;
-    uniform vec2 uShaftTexel;
-    uniform float uShaftOn;
-    uniform float uNear, uFar;
-    uniform vec2 uStretch, uTexel;
-    uniform int uAoTaps;
-    uniform float uAoOn, uBloomOn, uGradeOn, uCloudOn, uBloomGain;
-    uniform vec2 uSunUV;
-    uniform float uSunVisible;
-    uniform float uIsDay;
-    uniform int uGodRaySamples;
-    uniform float uGodRayStrength, uFrame;
-    uniform mat4 uInvView;
-    uniform vec3 uCamPos, uSunDir, uHazeCol, uHazeSunCol;
-    uniform float uHazeSigma, uHazeH, uHazeY0, uGroundSigma;
-    uniform float uDusk, uDawn, uWarning, uSCurve, uSat, uVignette;
-
-    #define AINCRAD_LINEAR_Z(uv) (pow(uFar + 1.0, texture2D(uDepthTex, uv).r) - 1.0)
-    ${AINCRAD_CINEMA_GLSL.contactAO}
-    ${AINCRAD_CINEMA_GLSL.grade}
-    float tdIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-
-    void main() {
-      vec3 sc = texture2D(uSceneTex, vUv).rgb;
-      if (uAoOn > 0.5 && uAoTaps > 0) {
-        float ao = aincradContactAO(vUv, uAoTaps, 88.0, 0.55);
-        vec3 aoTint = mix(vec3(0.88, 0.94, 1.0), vec3(1.0, 0.82, 0.84), uWarning);
-        sc *= mix(aoTint, vec3(1.0), ao) * ao;
-      }
-      // TD-4b：空氣透視與解析高度霧（在 AO 之後、雲合成之前，天空不加霧）
-      float dHaze = texture2D(uDepthTex, vUv).r;
-      if (dHaze < 0.99995) {
-        vec3 eyeP = aincradEyePos(vUv);
-        vec3 wp = (uInvView * vec4(eyeP, 1.0)).xyz;
-        float dist = length(eyeP);
-        float hy0 = uCamPos.y - uHazeY0, hy1 = wp.y - uHazeY0;
-        float k = 1.0 / uHazeH;
-        float dy = hy1 - hy0;
-        float od = uHazeSigma * dist * exp(-k * hy0) * ((abs(dy) > 0.01) ? (1.0 - exp(-k * dy)) / (k * dy) : 1.0);
-        od += uGroundSigma * dist * exp(-max(min(hy0, hy1), 0.0) / 6.0);
-        float T = exp(-od);
-        float mu = max(dot(normalize(wp - uCamPos), uSunDir), 0.0);
-        vec3 inscat = mix(uHazeCol, uHazeSunCol, pow(mu, 8.0) * 0.6);
-        sc = sc * T + inscat * (1.0 - T);
-      }
-      if (uBloomOn > 0.5) {
-        vec3 bloom = texture2D(uBloomTex, vUv).rgb * uBloomGain;
-        sc += bloom * (0.10 + 0.22 * uDusk) * max(vec3(0.0), 1.0 - sc * 0.81);
-      }
-
-      vec3 col = sc;
-      if (uCloudOn > 0.5) {
-        vec4 cl = texture2D(uCloudTex, vUv);
-        col = sc * (1.0 - cl.a) + cl.rgb;
-        if (uShaftOn > 0.5) {
-          // TD-4b3：4-tap 深度感知雙邊放大
-          float zFull = (dHaze < 0.99995) ? (pow(uFar + 1.0, dHaze) - 1.0) : 6000.0;
-          vec2 tc = vUv / uShaftTexel - 0.5;
-          vec2 f = fract(tc);
-          vec2 baseUv = (floor(tc) + 0.5) * uShaftTexel;
-          float sSum = 0.0, wSum = 0.0;
-          for (int j = 0; j < 2; j++) {
-            for (int i = 0; i < 2; i++) {
-              vec2 uvTap = baseUv + vec2(float(i), float(j)) * uShaftTexel;
-              float bw = (i == 0 ? (1.0 - f.x) : f.x) * (j == 0 ? (1.0 - f.y) : f.y);
-              float dHalf = texture2D(uDepthTex, uvTap).r;
-              float zHalf = (dHalf < 0.99995) ? (pow(uFar + 1.0, dHalf) - 1.0) : 6000.0;
-              float dw = exp(-abs(zFull - zHalf) / max(0.01, 0.05 * zFull));
-              float w = bw * dw;
-              sSum += texture2D(uShaftTex, uvTap).r * w;
-              wSum += w;
-            }
-          }
-          float shaftVal = (wSum > 1e-5) ? (sSum / wSum) : texture2D(uShaftTex, vUv).r;
-          col += vec3(1.0, 0.94, 0.84) * shaftVal;
-        }
-        if (uIsDay > 0.5 && uSunVisible > 0.0 && uGodRaySamples > 0) {
-          vec2 delta = (uSunUV - vUv) / float(uGodRaySamples);
-          vec2 uv = vUv + delta * fract(tdIgn(gl_FragCoord.xy) + fract(uFrame * 0.61803398875));
-          float illum = 0.0;
-          float decay = 1.0;
-          float weightSum = 0.0;
-          for (int i = 0; i < 16; i++) {
-            if (i >= uGodRaySamples) break;
-            uv += delta;
-            if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
-            float d = texture2D(uDepthTex, uv).r;
-            float skyOpen = smoothstep(0.9990, 0.99995, d);
-            float cloudGap = 1.0 - texture2D(uCloudTex, uv).a * 0.78;
-            illum += skyOpen * cloudGap * decay;
-            weightSum += decay;
-            decay *= 0.92;
-          }
-          float sunDist = length(vUv - uSunUV);
-          float radialMask = smoothstep(0.95, 0.05, sunDist);
-          col += vec3(1.0, 0.90, 0.72) * (illum / max(weightSum, 1e-5)) * uGodRayStrength * radialMask * uSunVisible;
-        }
-      }
-
-      gl_FragColor = vec4(col, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-      if (uGradeOn > 0.5) {
-        gl_FragColor.rgb = aincradGrade(gl_FragColor.rgb, vUv);
-      }
-      // TD-4k：三角分布 dither，±1/255（兩個錯開的 interleaved gradient noise 相加）
-      float dn = tdIgn(gl_FragCoord.xy) + tdIgn(gl_FragCoord.xy + vec2(47.0, 17.0)) - 1.0;
-      gl_FragColor.rgb = clamp(gl_FragColor.rgb + dn / 255.0, 0.0, 1.0);
-    }
-  `,
-});
-
-const compositeScene = new THREE.Scene();
-compositeScene.add(new THREE.Mesh(postGeo, compositeMat));
 resizeCloudTargets();
 
 document.getElementById("selCloudQuality").onchange = (e) => {
   if (e && e.isTrusted) _tdManualQualityChosen = true;
-  cloudQuality = e.target.value;
-  applySurfaceQuality(cloudQuality);
+  state.cloudQuality = e.target.value;
+  applySurfaceQuality(state.cloudQuality);
   syncSceneRTQuality();
   resizeCloudTargets();
-  const p = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
+  const p = CLOUD_PRESETS[state.cloudQuality] || CLOUD_PRESETS.medium;
   cloudRayMat.uniforms.uSteps.value = p.steps;
   cloudRayMat.uniforms.uLightSteps.value = p.lightSteps;
   shaftMat.uniforms.uShaftSteps.value = p.shaftSteps || 0;
@@ -1962,7 +1144,7 @@ function buildInstancedDetails() {
   }
   const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1.10, 8), pbrMats.instancedPost, postPositions.length);
   tdPostMesh = postMesh;
-  postMesh.castShadow = (cloudQuality === "medium" || cloudQuality === "high");
+  postMesh.castShadow = (state.cloudQuality === "medium" || state.cloudQuality === "high");
   postMesh.receiveShadow = true;
   postPositions.forEach((p, i) => {
     dummy.position.set(p[0], p[1], p[2]);
@@ -1977,7 +1159,7 @@ function buildInstancedDetails() {
   // 2b. 頂端扶手管（h = 1.10 m, 半徑 0.024 m）與雙層扶手鋼索（h = 0.55 / 0.85 m, 半徑 0.014 m）
   const topRailMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.024, 0.024, 1.0, 8), pbrMats.instancedRail, railSpans.length);
   tdTopRailMesh = topRailMesh;
-  topRailMesh.castShadow = (cloudQuality === "medium" || cloudQuality === "high");
+  topRailMesh.castShadow = (state.cloudQuality === "medium" || state.cloudQuality === "high");
   topRailMesh.receiveShadow = true;
   const cableMat = new THREE.MeshStandardMaterial({ color: 0x8a9199, metalness: 0.85, roughness: 0.45 });
   cableMat.onBeforeCompile = (shader) => {
@@ -5715,7 +4897,7 @@ function buildNPCs() {
   npcGroup.name = "TD3i_NPCs";
   scene.add(npcGroup);
 
-  const castSh = (cloudQuality === "high");
+  const castSh = (state.cloudQuality === "high");
 
   // 1. 頭 (y = 1.602；T-46：頭高 0.236 m ＝ 7.29 頭身)
   const headGeo = new THREE.CapsuleGeometry(0.09, 0.056, 4, 8);
@@ -5854,7 +5036,7 @@ function updateNPCs(dt, w) {
   npcUniforms.uWindDirZ.value = w.dirZ;
   npcUniforms.uCloakAmp.value = (0.03 + 0.004 * w.speed) * (w.gust > 0.5 ? 2.0 : 1.0) * ((window.__td?.hallBlend ?? 0) > 0.5 ? 0.0 : 1.0); // TD-4l-4：廳內有效風速 × 0
 
-  const castSh = (cloudQuality === "high");
+  const castSh = (state.cloudQuality === "high");
   if (npcMeshes.headMesh.castShadow !== castSh) {
     for (const m of Object.values(npcMeshes)) m.castShadow = castSh;
   }
@@ -6606,8 +5788,8 @@ document.getElementById("chkBraziers").onchange = (e) => {
 };
 
 // F-3s：天空時刻滑桿（不鎖定，從該時刻起照現實速度走）與「現實時間」按鈕
-document.getElementById("skyHour").oninput = (e) => { f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.setSpeed(1); f80Clock.setHours(Number(e.target.value)); };
-document.getElementById("btnSkyReal").onclick = () => { f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.sync(); };
+document.getElementById("skyHour").oninput = (e) => { state.f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.setSpeed(1); f80Clock.setHours(Number(e.target.value)); };
+document.getElementById("btnSkyReal").onclick = () => { state.f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.sync(); };
 document.getElementById("btnDay").onclick = () => f80SkyLock("D28");
 document.getElementById("btnNight").onclick = () => f80SkyLock("NIGHT");
 
@@ -7333,14 +6515,14 @@ function pollGpuTimerQueries() {
 window.__td.f10Reset = () => {
   const _oc = new THREE.Color(), _oa = renderer.getClearAlpha();
   renderer.getClearColor(_oc);
-  for (const rt of [cloudRT, cloudPrevRT, shaftRT, shaftPrevRT]) {
+  for (const rt of [state.cloudRT, state.cloudPrevRT, state.shaftRT, state.shaftPrevRT]) {
     renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, true);
   }
   renderer.setClearColor(_oc, _oa);
   renderer.setRenderTarget(null);
-  cloudFrame = 0;
+  state.cloudFrame = 0;
   _prevViewProj.identity();
-  _hasPrevViewProj = false;
+  state._hasPrevViewProj = false;
   window._prevCamPos = undefined; // 雲海的 camMoved 判斷用的上一幀相機
   state.tdEmberFrame = 0; // 炭火光池每 30 幀更新一次，要跟擷取幀數對齊
   // 路燈的發光材質是 GLB 道具載入完才登記的；freeze 的 dt = 0，燈光斜率不會再觸發 syncLampNightVisuals，所以 reset 時補一次
@@ -7369,7 +6551,7 @@ renderer.setAnimationLoop((now) => {
       const gMs = window.__td.perf.gpuMs;
       hudPerf.textContent = `GPU ${gMs !== null ? gMs.toFixed(1) : "--"} ms · ${_tdGpuRendererName}`;
     }
-    const gateEnabled = !TD_FREEZE && !_tdGateDisabledByUrl && !_tdManualQualityChosen && document.visibilityState === "visible" && cloudQuality !== "off" && now > 10000;
+    const gateEnabled = !TD_FREEZE && !_tdGateDisabledByUrl && !_tdManualQualityChosen && document.visibilityState === "visible" && state.cloudQuality !== "off" && now > 10000;
     const gpuMsNow = window.__td.perf.gpuMs;
     const overBudget = (_tdGpuExt && gpuMsNow !== null)
       ? (gpuMsNow > 22.0)
@@ -7378,14 +6560,14 @@ renderer.setAnimationLoop((now) => {
       lowFpsAccum += fpsAccum;
       if (lowFpsAccum >= 5.0) {
         const order = ["high", "medium", "low", "off"];
-        const nextIdx = Math.min(order.length - 1, order.indexOf(cloudQuality) + 1);
-        if (order[nextIdx] !== cloudQuality) {
-          const prevQ = cloudQuality;
-          cloudQuality = order[nextIdx];
-          cloudAutoDowngraded = true;
-          document.getElementById("selCloudQuality").value = cloudQuality;
+        const nextIdx = Math.min(order.length - 1, order.indexOf(state.cloudQuality) + 1);
+        if (order[nextIdx] !== state.cloudQuality) {
+          const prevQ = state.cloudQuality;
+          state.cloudQuality = order[nextIdx];
+          state.cloudAutoDowngraded = true;
+          document.getElementById("selCloudQuality").value = state.cloudQuality;
           resizeCloudTargets();
-          const p = CLOUD_PRESETS[cloudQuality];
+          const p = CLOUD_PRESETS[state.cloudQuality];
           cloudRayMat.uniforms.uSteps.value = p.steps;
           cloudRayMat.uniforms.uLightSteps.value = p.lightSteps;
           shaftMat.uniforms.uShaftSteps.value = p.shaftSteps || 0;
@@ -7394,12 +6576,12 @@ renderer.setAnimationLoop((now) => {
           window.__td.perf.downgrades.push({
             t: Number((now / 1000).toFixed(2)),
             from: prevQ,
-            to: cloudQuality,
+            to: state.cloudQuality,
             gpuMs: gpuMsNow,
             wallFps: fps,
           });
           const msLabel = gpuMsNow !== null ? `${gpuMsNow.toFixed(1)} ms` : `${fps} fps`;
-          showToast(`GPU 每幀 ${msLabel}，已將雲海品質降為「${cloudQuality}」`, "rgba(120, 82, 24, 0.92)");
+          showToast(`GPU 每幀 ${msLabel}，已將雲海品質降為「${state.cloudQuality}」`, "rgba(120, 82, 24, 0.92)");
         }
         lowFpsAccum = 0;
       }
@@ -7489,16 +6671,16 @@ renderer.setAnimationLoop((now) => {
 
   // TD-1Sb：以相機／目標為中心、品質分級與 texel 對齊的陰影貼圖
   // F-3s：天空更新（截圖鎖定時，雲帶漂移、閃爍、時間全部停住）；之後換算成本層的光照
-  const skyDt = f80SkyLocked ? 0 : rawDt;
-  if (f80Sky.qualityName !== F80_SKY_Q[cloudQuality]) f80Sky.setQuality(F80_SKY_Q[cloudQuality]);
+  const skyDt = state.f80SkyLocked ? 0 : rawDt;
+  if (f80Sky.qualityName !== F80_SKY_Q[state.cloudQuality]) f80Sky.setQuality(F80_SKY_Q[state.cloudQuality]);
   f80Sky.update(f80Clock.tick(skyDt), skyDt);
   f80SkyApply();
   {
-    const tm = f80Clock.time, txt = `${String(tm.hh).padStart(2, "0")}:${String(tm.mm).padStart(2, "0")}` + (f80SkyLocked ? "（鎖定）" : f80Clock.following ? "（現實）" : "");
+    const tm = f80Clock.time, txt = `${String(tm.hh).padStart(2, "0")}:${String(tm.mm).padStart(2, "0")}` + (state.f80SkyLocked ? "（鎖定）" : f80Clock.following ? "（現實）" : "");
     const hv = document.getElementById("skyHourVal");
     if (hv.textContent !== txt) { hv.textContent = txt; if (document.activeElement?.id !== "skyHour") document.getElementById("skyHour").value = String(tm.hours); }
   }
-  if (!f80SkyLocked) {
+  if (!state.f80SkyLocked) {
     const elNow = (Math.asin(Math.min(1, Math.max(-1, f80Sky.lighting.sunDir.y))) * 180) / Math.PI;
     if (state.isDayMode && elNow < -4) setDayNight(false);
     else if (!state.isDayMode && elNow > -2) setDayNight(true);
@@ -7507,7 +6689,7 @@ renderer.setAnimationLoop((now) => {
   const elRadSh = Math.asin(Math.min(1, Math.max(-1, sunDirNow.y)));
   const shDist = Math.min(3000.0, 300.0 / Math.max(Math.sin(elRadSh), 0.1));
   const isWalkSh = (mode === "walk");
-  const effShQ = window.__td?._debugSaved ? window.__td._debugSaved.cloudQuality : cloudQuality;
+  const effShQ = window.__td?._debugSaved ? window.__td._debugSaved.cloudQuality : state.cloudQuality;
   const shCast = isWalkSh ? (effShQ !== "low") : true;
   const shHalf = isWalkSh ? (effShQ === "high" ? 200.0 : 140.0) : 450.0;
   const shMapSize = (isWalkSh && effShQ === "high") ? 2048 : 1024;
@@ -7542,14 +6724,14 @@ renderer.setAnimationLoop((now) => {
   sunLight.shadow.normalBias = 0.6 * shTexel;
   TD_LIGHT.uTdF81On.value = (mode === "walk" && f81Node && f81Node.visible) ? 1.0 : 0.0;
 
-  const curPreset = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
+  const curPreset = CLOUD_PRESETS[state.cloudQuality] || CLOUD_PRESETS.medium;
   window.__cloudState = {
-    quality: cloudQuality,
+    quality: state.cloudQuality,
     steps: curPreset.steps,
     resScale: curPreset.resScale,
     windDir: [Number(cloudUniforms.uWindDir.value.x.toFixed(3)), Number(cloudUniforms.uWindDir.value.y.toFixed(3))],
     cloudOffset: [Number(cloudUniforms.uCloudOffset.value.x.toFixed(4)), Number(cloudUniforms.uCloudOffset.value.y.toFixed(4))],
-    autoDowngraded: cloudAutoDowngraded,
+    autoDowngraded: state.cloudAutoDowngraded,
     sunElevationDeg,
     f81CeilingVisible: Boolean(f81Node && f81Node.visible),
   };
@@ -7572,10 +6754,10 @@ renderer.setAnimationLoop((now) => {
     renderer.render(scene, camera);
     lastSceneRenderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
   } else {
-    const pp = POST_PRESETS[cloudQuality] || POST_PRESETS.medium;
+    const pp = POST_PRESETS[state.cloudQuality] || POST_PRESETS.medium;
     const pFlags = window.__td.post || {};
-    const curCp = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
-    const shaftOn = (pFlags.shaft !== false && state.isDayMode && (curCp.shaftSteps || 0) > 0 && cloudQuality !== "off");
+    const curCp = CLOUD_PRESETS[state.cloudQuality] || CLOUD_PRESETS.medium;
+    const shaftOn = (pFlags.shaft !== false && state.isDayMode && (curCp.shaftSteps || 0) > 0 && state.cloudQuality !== "off");
     shaftMat.uniforms.uShaftSteps.value = shaftOn ? (curCp.shaftSteps || 0) : 0;
     shaftMat.uniforms.uShaftMax.value = curCp.shaftMax || 120.0;
     compositeMat.uniforms.uShaftOn.value = shaftOn ? 1.0 : 0.0;
@@ -7584,7 +6766,7 @@ renderer.setAnimationLoop((now) => {
     compositeMat.uniforms.uAoOn.value = (pFlags.ao !== false && pp.aoTaps > 0) ? 1.0 : 0.0;
     compositeMat.uniforms.uBloomOn.value = (pFlags.bloom !== false && pp.bloom > 0) ? 1.0 : 0.0;
     compositeMat.uniforms.uGradeOn.value = (pFlags.grade !== false && pp.grade > 0) ? 1.0 : 0.0;
-    compositeMat.uniforms.uCloudOn.value = (cloudQuality !== "off") ? 1.0 : 0.0;
+    compositeMat.uniforms.uCloudOn.value = (state.cloudQuality !== "off") ? 1.0 : 0.0;
     compositeMat.uniforms.uStretch.value.set(2.0 / camera.projectionMatrix.elements[0], 2.0 / camera.projectionMatrix.elements[5]);
     setMoodWeights(moodUniforms, { dusk: state.isDayMode ? state.duskT : 1.0, dawn: 0, warning: Number(pFlags.warning || 0) });
     const winOnVal = (pFlags.windows !== false) ? 1.0 : 0.0;
@@ -7601,8 +6783,8 @@ renderer.setAnimationLoop((now) => {
       renderBloomChain(pp.bloomMips);
     }
 
-    if (cloudQuality !== "off") {
-      cloudFrame += 1;
+    if (state.cloudQuality !== "off") {
+      state.cloudFrame += 1;
       const camMoved = (window._prevCamPos && (window._prevCamPos.distanceToSquared(camera.position) > 0.05 || Math.abs(window._prevCamQuatDot - Math.abs(camera.quaternion.dot(window._prevCamQuat))) > 0.0002));
       if (!window._prevCamPos) {
         window._prevCamPos = camera.position.clone();
@@ -7617,28 +6799,28 @@ renderer.setAnimationLoop((now) => {
       cloudRayMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
       cloudRayMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
       cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
-      cloudRayMat.uniforms.uFrame.value = cloudFrame;
-      cloudRayMat.uniforms.uPrevCloudTex.value = cloudPrevRT.texture;
+      cloudRayMat.uniforms.uFrame.value = state.cloudFrame;
+      cloudRayMat.uniforms.uPrevCloudTex.value = state.cloudPrevRT.texture;
       cloudRayMat.uniforms.uHasShadow.value = (sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
       if (sunLight.shadow.map) cloudRayMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
       cloudRayMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
-      renderer.setRenderTarget(cloudRT);
+      renderer.setRenderTarget(state.cloudRT);
       renderer.render(cloudQuadScene, postCam);
 
       if (compositeMat.uniforms.uShaftOn.value > 0.5) {
         shaftMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
         shaftMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
         shaftMat.uniforms.uCamPos.value.copy(camera.position);
-        shaftMat.uniforms.uFrame.value = cloudFrame;
-        shaftMat.uniforms.uPrevShaftTex.value = shaftPrevRT.texture;
-        shaftMat.uniforms.uShaftBlend.value = !_hasPrevViewProj ? 0.0 : (camMoved ? 0.70 : 0.90);
+        shaftMat.uniforms.uFrame.value = state.cloudFrame;
+        shaftMat.uniforms.uPrevShaftTex.value = state.shaftPrevRT.texture;
+        shaftMat.uniforms.uShaftBlend.value = !state._hasPrevViewProj ? 0.0 : (camMoved ? 0.70 : 0.90);
         shaftMat.uniforms.uPrevViewProj.value.copy(_prevViewProj);
         shaftMat.uniforms.uHasShadow.value = (sunLight.visible && sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
         if (sunLight.shadow.map) shaftMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
         shaftMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
-        renderer.setRenderTarget(shaftRT);
+        renderer.setRenderTarget(state.shaftRT);
         renderer.render(shaftQuadScene, postCam);
-        compositeMat.uniforms.uShaftTex.value = shaftRT.texture;
+        compositeMat.uniforms.uShaftTex.value = state.shaftRT.texture;
       }
 
       _sunProj.copy(f80Sky.lighting.sunDir).multiplyScalar(5000).add(camera.position).project(camera);
@@ -7649,26 +6831,26 @@ renderer.setAnimationLoop((now) => {
       }
       compositeMat.uniforms.uSunUV.value.set(_sunProj.x * 0.5 + 0.5, _sunProj.y * 0.5 + 0.5);
       compositeMat.uniforms.uSunVisible.value = sunVis * sunVisF81;
-      compositeMat.uniforms.uCloudTex.value = cloudRT.texture;
+      compositeMat.uniforms.uCloudTex.value = state.cloudRT.texture;
     }
 
     compositeMat.uniforms.uInvView.value.copy(camera.matrixWorld);
     compositeMat.uniforms.uCamPos.value.copy(camera.position);
-    compositeMat.uniforms.uFrame.value = cloudFrame;
+    compositeMat.uniforms.uFrame.value = state.cloudFrame;
     renderer.setRenderTarget(null);
     renderer.render(compositeScene, postCam);
 
-    if (cloudQuality !== "off") {
-      const tmpRT = cloudPrevRT;
-      cloudPrevRT = cloudRT;
-      cloudRT = tmpRT;
+    if (state.cloudQuality !== "off") {
+      const tmpRT = state.cloudPrevRT;
+      state.cloudPrevRT = state.cloudRT;
+      state.cloudRT = tmpRT;
       if (compositeMat.uniforms.uShaftOn.value > 0.5) {
-        const tmpS = shaftPrevRT;
-        shaftPrevRT = shaftRT;
-        shaftRT = tmpS;
+        const tmpS = state.shaftPrevRT;
+        state.shaftPrevRT = state.shaftRT;
+        state.shaftRT = tmpS;
       }
       _prevViewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      _hasPrevViewProj = true;
+      state._hasPrevViewProj = true;
     }
   }
   if (_activeGpuQuery && _tdGpuExt && _tdGl) {
@@ -7698,51 +6880,51 @@ const _tdWarmupDone = worldReady.then(async () => {
     camera.updateMatrixWorld();
     renderer.setRenderTarget(sceneRT);
     renderer.render(scene, camera);
-    const warmMips = (POST_PRESETS[cloudQuality] || POST_PRESETS.medium).bloomMips || 0;
+    const warmMips = (POST_PRESETS[state.cloudQuality] || POST_PRESETS.medium).bloomMips || 0;
     if (compositeMat.uniforms.uBloomOn.value > 0.5 && warmMips > 0) {
       renderBloomChain(warmMips);
     }
-    if (cloudQuality !== "off") {
-      cloudFrame += 1;
+    if (state.cloudQuality !== "off") {
+      state.cloudFrame += 1;
       cloudRayMat.uniforms.uTemporalBlend.value = 0.42;
       cloudRayMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
       cloudRayMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
       cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
-      cloudRayMat.uniforms.uFrame.value = cloudFrame;
-      cloudRayMat.uniforms.uPrevCloudTex.value = cloudPrevRT.texture;
+      cloudRayMat.uniforms.uFrame.value = state.cloudFrame;
+      cloudRayMat.uniforms.uPrevCloudTex.value = state.cloudPrevRT.texture;
       cloudRayMat.uniforms.uHasShadow.value = (sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
       if (sunLight.shadow.map) cloudRayMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
       cloudRayMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
-      renderer.setRenderTarget(cloudRT);
+      renderer.setRenderTarget(state.cloudRT);
       renderer.render(cloudQuadScene, postCam);
-      compositeMat.uniforms.uCloudTex.value = cloudRT.texture;
+      compositeMat.uniforms.uCloudTex.value = state.cloudRT.texture;
       if (compositeMat.uniforms.uShaftOn.value > 0.5) {
         shaftMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
         shaftMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
         shaftMat.uniforms.uCamPos.value.copy(camera.position);
-        shaftMat.uniforms.uFrame.value = cloudFrame;
-        shaftMat.uniforms.uPrevShaftTex.value = shaftPrevRT.texture;
-        shaftMat.uniforms.uShaftBlend.value = !_hasPrevViewProj ? 0.0 : 0.90;
+        shaftMat.uniforms.uFrame.value = state.cloudFrame;
+        shaftMat.uniforms.uPrevShaftTex.value = state.shaftPrevRT.texture;
+        shaftMat.uniforms.uShaftBlend.value = !state._hasPrevViewProj ? 0.0 : 0.90;
         shaftMat.uniforms.uPrevViewProj.value.copy(_prevViewProj);
         shaftMat.uniforms.uHasShadow.value = (sunLight.visible && sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
         if (sunLight.shadow.map) shaftMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
         shaftMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
-        renderer.setRenderTarget(shaftRT);
+        renderer.setRenderTarget(state.shaftRT);
         renderer.render(shaftQuadScene, postCam);
-        compositeMat.uniforms.uShaftTex.value = shaftRT.texture;
-        const tmpS = shaftPrevRT;
-        shaftPrevRT = shaftRT;
-        shaftRT = tmpS;
+        compositeMat.uniforms.uShaftTex.value = state.shaftRT.texture;
+        const tmpS = state.shaftPrevRT;
+        state.shaftPrevRT = state.shaftRT;
+        state.shaftRT = tmpS;
       }
       _prevViewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      _hasPrevViewProj = true;
-      const tmpRT = cloudPrevRT;
-      cloudPrevRT = cloudRT;
-      cloudRT = tmpRT;
+      state._hasPrevViewProj = true;
+      const tmpRT = state.cloudPrevRT;
+      state.cloudPrevRT = state.cloudRT;
+      state.cloudRT = tmpRT;
     }
     compositeMat.uniforms.uInvView.value.copy(camera.matrixWorld);
     compositeMat.uniforms.uCamPos.value.copy(camera.position);
-    compositeMat.uniforms.uFrame.value = cloudFrame;
+    compositeMat.uniforms.uFrame.value = state.cloudFrame;
     renderer.setRenderTarget(null);
     renderer.render(compositeScene, postCam);
   }

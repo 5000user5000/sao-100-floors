@@ -16,6 +16,16 @@ const scene = new THREE.Scene();
 const moodUniforms = createAincradMoodUniforms();
 const tdSharedTime = { value: 0.0 };
 const tdSharedIsDay = { value: 1.0 };
+// F-10a：?tdFreeze=1 回歸基準模式。uTime 固定 100.0、模擬 dt = 0（NPC、遊隼、冰晶、風線、閃爍都停在 uTime = 100 的狀態）、
+// 每幀 dt 固定 1/60、天空鎖定時刻、雲海品質自動降級關閉；配合 __td.f10Reset() 讓同一機位每次拍到完全一樣的畫面。
+const TD_FREEZE = new URLSearchParams(location.search).get("tdFreeze") === "1";
+const TD_FREEZE_T = 100.0;
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 25000);
+camera.position.set(1250, 980, 1550);
+
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const postGeo = new THREE.PlaneGeometry(2, 2);
 
 // 會被不同模組改寫的狀態（原本是 index.html 裡的 let）
 export const state = { isDayMode: true, duskT: 0.0, tdEmberFrame: 0 };
@@ -23,4 +33,4 @@ export const state = { isDayMode: true, duskT: 0.0, tdEmberFrame: 0 };
 export const ctx = {};
 
 
-export { moodUniforms, renderer, scene, tdSharedIsDay, tdSharedTime };
+export { TD_FREEZE, TD_FREEZE_T, camera, moodUniforms, postCam, postGeo, renderer, scene, tdSharedIsDay, tdSharedTime };
