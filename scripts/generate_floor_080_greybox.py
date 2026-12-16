@@ -370,10 +370,13 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     hx, hy = float(ho["center"]["x"]), float(ho["center"]["y"])
     hr = float(ho["radius_m"])
     hz = float(ho["floor_z"])
-    # 主城微凸鋼石基座（+0.4 m）與防風外牆環
+    # 主城微凸鋼石基座（+0.4 m）與防風外牆環（南正門 + 東側貨運出城閘口 route-town-to-outer-walkway (290,-665) 留開口）
     m_town.add_cylinder(hx, hy, hz, hz + 0.4, hr, 48, "#6a6e75", "#7a7d82")
-    m_town.add_hollow_ring(hx, hy, hz + 0.4, hz + 9.0, hr - 5.0, hr, 48, "#556272", "#707e8f",
-                           start_angle=-math.pi / 2.0 + 0.12, end_angle=1.5 * math.pi - 0.12, closed=False)
+    ang_east_gate = math.atan2(-665.0 - hy, 290.0 - hx)
+    m_town.add_hollow_ring(hx, hy, hz + 0.4, hz + 9.0, hr - 5.0, hr, 16, "#556272", "#707e8f",
+                           start_angle=-math.pi / 2.0 + 0.12, end_angle=ang_east_gate - 0.03, closed=False)
+    m_town.add_hollow_ring(hx, hy, hz + 0.4, hz + 9.0, hr - 5.0, hr, 32, "#556272", "#707e8f",
+                           start_angle=ang_east_gate + 0.03, end_angle=1.5 * math.pi - 0.12, closed=False)
     # 防風穹頂鋼骨肋條（8 條拱肋）
     for i in range(8):
         ang = i * (math.pi / 4.0)
@@ -389,10 +392,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     m_town.add_box(-7.5, -1036.0, 0.4, 2.5, 2.5, 13.0, "#8392a3")
     m_town.add_box(7.5, -1036.0, 0.4, 2.5, 2.5, 13.0, "#8392a3")
     m_town.add_box(0.0, -1036.0, 12.0, 18.0, 3.0, 15.0, "#97a6b8")
-    # 餘燼亭（40, -840）與鍛造坊（-35, -530）維持既有錨點（D-7 #1）
-    m_town.add_cylinder(40.0, -840.0, 0.4, 11.0, 22.0, 20, "#6c6864", "#8a7f74")
-    m_town.add_cylinder(40.0, -840.0, 11.0, 13.5, 23.2, 20, "#5c4a3e", "#785e4c")  # 餘燼亭屋頂簷蓋
-    m_town.add_cylinder(40.0, -840.0, 13.5, 20.0, 3.0, 12, "#464342", "#595553")  # 暖爐主煙囪
+    # 餘燼亭（40, -840）已由 TD-4l buildEmberHall() 建立；鍛造坊（-35, -530）維持既有錨點（D-7 #1）
     m_town.add_box(-35.0, -530.0, 0.4, 34.0, 24.0, 10.0, "#5c6066", "#737880")
     m_town.add_box(-35.0, -530.0, 10.0, 35.6, 22.0, 12.2, "#4a4e54", "#626870")  # 鍛造坊雙坡屋頂
     m_town.add_cylinder(-44.0, -524.0, 10.0, 17.5, 1.8, 10, "#464342", "#595553")  # 加壓鍛爐煙囪
@@ -407,6 +407,8 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
         m_town.add_box(hx, hy, 0.4, av_w, hr * 1.88, 0.58, "#586370", "#768494")
         m_town.add_box(hx, hy, 0.4, hr * 1.88, av_w, 0.58, "#586370", "#768494")
         for blk in tl["blocks"]:
+            if blk.get("id") == "ember-pavilion":
+                continue
             bc = blk["center"]
             bh = float(blk["height_m"])
             if "radius_m" in blk:
@@ -521,7 +523,14 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     for idx_b, b in enumerate(ow["brazier_stations"], start=1):
         bx, by, bz = float(b["pos"]["x"]), float(b["pos"]["y"]), float(b["pos"]["floor_z"])
         ang = math.atan2(by, bx)
-        m_walk.add_box(bx, by, bz, 8.0, 10.0, bz + 4.5, "#556272", "#707e8f", yaw_rad=ang)
+        ca, sa = math.cos(ang), math.sin(ang)
+        # 開放式防風避難棚（外側 +lx 與北側 +ly 防風鋼牆＋頂棚，朝鎮內 -lx 與南側 -ly 開放，不包死暖爐）
+        # 外側防風牆（lx=+3.7, ly=0, 0.6×10.0×4.5 m）
+        m_walk.add_box(bx + 3.7 * ca, by + 3.7 * sa, bz, 0.6, 10.0, bz + 4.5, "#556272", "#707e8f", yaw_rad=ang)
+        # 北側防風牆（lx=0, ly=+4.7, 8.0×0.6×4.5 m）
+        m_walk.add_box(bx - 4.7 * sa, by + 4.7 * ca, bz, 8.0, 0.6, bz + 4.5, "#556272", "#707e8f", yaw_rad=ang)
+        # 頂棚（z = bz+4.1..bz+4.5, 8.0×10.0 m）
+        m_walk.add_box(bx, by, bz + 4.1, 8.0, 10.0, bz + 4.5, "#556272", "#707e8f", yaw_rad=ang)
         # T-27：三座鑄鐵暖爐底座、爐膛外罩與防風煙囪
         m_walk.add_cylinder(bx, by, bz, bz + 1.2, 2.5, 12, "#3d3f42", "#525559")
         m_walk.add_cylinder(bx, by, bz + 3.0, bz + 3.8, 2.6, 12, "#4a4d52", "#656970")
@@ -641,7 +650,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     # Boss Phase 2–3 齒輪風道圓筒中樞（Ø84 m, floor_z=36..top_z=62 m）
     m_gw.add_cylinder(gx, gy, b2_z0 - 2.0, b2_z0, b2_r, 24, "#3b4450", "#5b6878")
     m_gw.add_hollow_ring(gx, gy, b2_z0, b2_z1, b2_r - 2.0, b2_r, 24, "#4b5563", "#b89348")
-    # 通往第 81 層之樓梯井（S-7：(0, 740), z=68 → 260 m）與 4 m 寬連接鋼橋
+    # 通往第 81 層之樓梯井（S-7：(0, 740), z=68 → 285 m；穿過第 81 層底盤〔底面 260 m〕到第 81 層地面，285 m 暫定）與 4 m 寬連接鋼橋
     st = gw["floor_81_stairwell"]
     stx, sty = float(st["center"]["x"]), float(st["center"]["y"])
     st_r = float(st["radius_m"])
