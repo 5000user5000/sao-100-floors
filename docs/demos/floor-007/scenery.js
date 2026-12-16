@@ -78,9 +78,18 @@ export function buildLifeTraces(THREE, mat, tex, mesh, scene) {
 // 大賭場（北側地標）：八角主體、拱形列柱、發光彩窗、階梯入口、鈷藍圓頂＋金色頂尖、雙尖塔。
 export function buildCasino(THREE, mat, mesh) {
   const casino = new THREE.Group();
-  casino.position.set(0, 0, -58);
+  casino.position.set(0, 4, -58); // 南低北高：賭場抬高 4m 成天際線主角，下方高台＋大石階銜接大道（非懸空）
   const crystalLights = [];
 
+  mesh(new THREE.BoxGeometry(30, 4, 28), mat.stone, 0, -2, 0, casino); // 摩納哥式高台：頂面 y=4，南面 z=-44
+  mesh(new THREE.BoxGeometry(31, .5, 29), mat.white, 0, -.25, 0, casino); // 高台簷口
+  // 大石階：自高台南面（local z=14,y=0）向南下到大道（local z=23,y=-3.45），寬 9m
+  for (let st = 0; st < 10; st++)
+    mesh(new THREE.BoxGeometry(9, .38, 1.05), mat.stone, 0, -.19 - st * .36, 14.6 + st * .95, casino);
+  for (const sx of [-4.8, 4.8]) { // 石階兩側欄牆
+    const wall = mesh(new THREE.BoxGeometry(.5, .9, 10.5), mat.white, sx, -1.55, 18.8, casino);
+    wall.rotation.x = Math.atan2(3.45, 9.5);
+  }
   mesh(new THREE.CylinderGeometry(12.5, 13.5, 1.2, 8), mat.stone, 0, .6, 0, casino); // 基座
   mesh(new THREE.CylinderGeometry(11, 12, 10, 8), mat.white, 0, 6.2, 0, casino);    // 八角主體
   mesh(new THREE.CylinderGeometry(11.6, 11.6, .8, 8), mat.stone, 0, 11.5, 0, casino); // 簷口
@@ -127,19 +136,24 @@ export function buildCasino(THREE, mat, mesh) {
   return { group: casino, crystalLights };
 }
 
-// 聖托里尼階梯白屋：錯落平頂、藍門拱窗立面貼圖、露台、部分鈷藍小圓頂。
+// 白屋聚落佈局（單一真相源：建模／接地貼花／index 碰撞共用，避免公式漂移）。
+// 四個窄巷聚落：東 3、西 3、西北 2、東北 2；高低錯落，南側海濱與北側大道留空。
+export const HOUSE_LAYOUT = [
+  { x: 51, z: 20, w: 8.5, d: 6.5, h: 5.7 }, { x: 59, z: 11, w: 7.5, d: 6.5, h: 4.6 }, { x: 52, z: 1, w: 9.5, d: 6.5, h: 6.8 },
+  { x: -51, z: 20, w: 7.5, d: 6.5, h: 6.8 }, { x: -59, z: 11, w: 9.5, d: 6.5, h: 5.7 }, { x: -52, z: 1, w: 8.5, d: 6.5, h: 4.6 },
+  { x: -46, z: -30, w: 8.5, d: 6.5, h: 5.7 }, { x: -56, z: -21, w: 7.5, d: 6.5, h: 7.9 },
+  { x: 46, z: -30, w: 9.5, d: 6.5, h: 4.6 }, { x: 56, z: -21, w: 8.5, d: 6.5, h: 6.8 }
+].map((hse, i) => ({ ...hse, i, ry: Math.atan2(-hse.x, -hse.z) })); // 立面朝向場心
+
+// 聖托里尼階梯白屋：聚落成組、錯落平頂、藍門拱窗立面貼圖、露台、部分鈷藍小圓頂。
 export function buildHouses(THREE, mat, mesh, scene) {
   let placed = 0;
-  for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * Math.PI * 2 + .12;
-    if (Math.sin(a) > .68) continue;            // 南側留海濱
-    if (Math.sin(a) < -.86) continue;           // 北側留大賭場
-    const r = 52 + (i % 3) * 7;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  for (const hse of HOUSE_LAYOUT) {
+    const i = hse.i;
     const g = new THREE.Group();
-    g.position.set(x, 0, z); g.rotation.y = -a + Math.PI / 2;
+    g.position.set(hse.x, 0, hse.z); g.rotation.y = hse.ry;
     scene.add(g);
-    const w = 7.5 + (i % 3), d = 6.5, h1 = 4.6 + (i % 4) * 1.1;
+    const w = hse.w, d = hse.d, h1 = hse.h;
     const bodyMats = [mat.white, mat.white, mat.white, mat.white, mat.facade, mat.white];
     mesh(new THREE.BoxGeometry(w, h1, d), bodyMats, 0, h1 / 2, 0, g);
     // 二層錯落＋露台欄板
@@ -156,10 +170,10 @@ export function buildHouses(THREE, mat, mesh, scene) {
     mesh(new THREE.BoxGeometry(w + .5, .26, d + .5), mat.white, 0, h1 + .12, 0, g);
     mesh(new THREE.BoxGeometry(w2 + .45, .22, d * .72 + .45), mat.cobalt, -w * .1, h1 + h2 + .1, -.4, g);
     for (const wx of [-w * .28, w * .28]) {
-      mesh(new THREE.BoxGeometry(1.05, 1.45, .12), mat.cobalt, wx, h1 * .55, d / 2 + .04, g);
-      mesh(new THREE.BoxGeometry(.82, 1.22, .14), mat.windowGlow, wx, h1 * .55, d / 2 + .05, g);
+      mesh(new THREE.BoxGeometry(1.05, 1.45, .10), mat.cobalt, wx, h1 * .55, d / 2 + .06, g); // 窗框正面+.11
+      mesh(new THREE.BoxGeometry(.80, 1.20, .06), mat.windowGlow, wx, h1 * .55, d / 2 + .12, g); // 發光窗正面+.15，與窗框拉開.02→.04消除閃爍
     }
-    mesh(new THREE.BoxGeometry(1.15, 2.1, .12), mat.cobalt, 0, 1.05, d / 2 + .04, g); // 藍門
+    mesh(new THREE.BoxGeometry(1.15, 2.1, .12), mat.cobalt, 0, 1.05, d / 2 + .07, g); // 藍門正面+.13
     placed++;
   }
   return placed;
@@ -283,7 +297,7 @@ export function buildSea(THREE, mat, mesh, scene) {
         transformed.y += (sin(position.x * .11 + uSeaTime * 1.15) * .16 + cos(position.z * .17 + uSeaTime * .8) * .13) * fade;`);
   };
   mat.sea.customProgramCacheKey = () => 'floor007-sea-gpu-v1';
-  const sea = mesh(geo, mat.sea, 0, -0.32, 165);
+  const sea = mesh(geo, mat.sea, 0, -0.38, 165); // 北緣z=70對齊護岸/泡沫shore=72不南移（南移171會留3m缺口）；降至-0.38，浪峰約-0.09不穿沙面-0.08
   sea.castShadow = false;
   const foam = []; // 白浪改走海面 shader 動態泡沫，不再用長方形 Plane 條。
   const sparkleGeo = new THREE.BufferGeometry();
@@ -299,6 +313,73 @@ export function buildSea(THREE, mat, mesh, scene) {
       seaUniforms.uSeaTime.value = t;
       if (mat.sea.map) { mat.sea.map.offset.x = t * .008; mat.sea.map.offset.y = t * .005; }
       sparkles.material.opacity = .5 + Math.sin(t * 2.2) * .28;
+    }
+  };
+}
+
+
+// 南海帆船與白色遊艇：摩納哥港味的動態焦點。零碰撞、程序化幾何、eco 減量。
+export function buildHarbourBoats(THREE, mesh, scene, { eco = false } = {}) {
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xf7f3e8, roughness: .55 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x2456a6, roughness: .6 });
+  const mastMat = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: .8 });
+  const sailMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85, side: THREE.DoubleSide });
+  const wakeMat = new THREE.MeshBasicMaterial({ color: 0xeafcff, transparent: true, opacity: .28, depthWrite: false });
+  const specs = [
+    { x: -72, z: 112, scale: 1.0, speed: 1.15, dir: 1, yacht: false },
+    { x: -28, z: 132, scale: 1.25, speed: .85, dir: -1, yacht: true },
+    { x: 18, z: 108, scale: .85, speed: 1.35, dir: 1, yacht: false },
+    { x: 58, z: 142, scale: 1.45, speed: .7, dir: -1, yacht: true },
+    { x: 92, z: 118, scale: .95, speed: 1.05, dir: 1, yacht: false },
+    { x: -105, z: 150, scale: 1.15, speed: .75, dir: 1, yacht: false },
+  ].slice(0, eco ? 3 : 6);
+  const boats = specs.map((spec, i) => {
+    const g = new THREE.Group();
+    g.name = spec.yacht ? 'harbourYacht' : 'harbourSailboat';
+    // 船身：拉長半橢球壓扁，船首以圓錐收尖；藍色水線帶貼齊船身。
+    const hull = mesh(new THREE.SphereGeometry(1, 18, 10), hullMat, 0, .18, 0, g);
+    hull.scale.set(3.6, .62, 1.05);
+    const bow = mesh(new THREE.ConeGeometry(.95, 2.2, 12), hullMat, 3.65, .18, 0, g);
+    bow.rotation.z = -Math.PI / 2; bow.scale.z = .72;
+    const stripe = mesh(new THREE.BoxGeometry(6.4, .16, 2.02), trimMat, .15, .48, 0, g);
+    stripe.scale.z = .92;
+    mesh(new THREE.BoxGeometry(3.2, .22, 1.35), hullMat, -.25, .72, 0, g); // 甲板
+    if (spec.yacht) {
+      mesh(new THREE.BoxGeometry(2.7, .85, 1.25), hullMat, -.55, 1.22, 0, g); // 艙室
+      mesh(new THREE.BoxGeometry(2.25, .34, 1.32), trimMat, -.45, 1.48, 0, g); // 玻璃帶
+      mesh(new THREE.BoxGeometry(1.35, .5, 1.0), hullMat, -.8, 1.88, 0, g);
+    } else {
+      mesh(new THREE.CylinderGeometry(.07, .09, 6.8, 8), mastMat, .25, 4.05, 0, g);
+      const sailGeo = new THREE.BufferGeometry();
+      sailGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+        .42, 1.05, 0,  .42, 7.15, 0,  3.15, 1.15, 0,
+        .08, 1.05, 0,  .08, 6.55, 0,  -2.55, 1.18, 0,
+      ], 3));
+      sailGeo.computeVertexNormals();
+      const sails = mesh(sailGeo, sailMat, 0, 0, 0, g);
+      sails.castShadow = false;
+      mesh(new THREE.BoxGeometry(.08, .55, 1.15), trimMat, .25, 7.55, 0, g); // 桅頂小旗
+    }
+    const wake = mesh(new THREE.PlaneGeometry(9.5, 2.6), wakeMat, -5.8, -.18, 0, g);
+    wake.rotation.x = -Math.PI / 2; wake.castShadow = wake.receiveShadow = false;
+    g.scale.setScalar(spec.scale);
+    g.position.set(spec.x, -.05, spec.z);
+    g.rotation.y = spec.dir > 0 ? 0 : Math.PI;
+    scene.add(g);
+    return { group: g, ...spec, phase: i * 1.37 };
+  });
+  return {
+    boats,
+    update(t, dt, wind) {
+      const windBoost = wind ? Math.min(1.6, .75 + wind.strength * .45) : 1;
+      boats.forEach((b, i) => {
+        b.group.position.x += b.dir * b.speed * windBoost * dt;
+        if (b.group.position.x > 135) b.group.position.x = -135;
+        if (b.group.position.x < -135) b.group.position.x = 135;
+        b.group.position.y = -.05 + Math.sin(t * .85 + b.phase) * .16;
+        b.group.rotation.z = Math.sin(t * .7 + b.phase) * .035;
+        b.group.rotation.x = Math.sin(t * .55 + b.phase * 1.7) * .025;
+      });
     }
   };
 }
@@ -431,7 +512,7 @@ export function buildAudience(THREE, scene) {
   scene.add(bodies, heads, arms);
   let excitement = 0, frame = 0, pendingDt = 0;
   return {
-    bodies, heads, count: seats.length,
+    bodies, heads, arms, count: seats.length,
     cheer() { excitement = 1; },
     update(t, dt) {
       // 觀眾降頻：420 人 × 3 實例改約 20Hz 更新（歡呼時 30Hz），矩陣運算降約 2/3。
@@ -749,7 +830,7 @@ export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBak
   // ---- 懸鏈線彩旗 ----
   const spans = [
     [[-6, 4.6, -44], [6, 4.6, -44]], [[-6, 4.6, -34], [6, 4.6, -34]],       // 高台大道兩道
-    [[-9, 9.5, -50], [-20, 7.2, -30]], [[9, 9.5, -50], [20, 7.2, -30]],       // 賭場→鬥技場北出口
+    [[-9, 13.5, -50], [-20, 7.2, -30]], [[9, 13.5, -50], [20, 7.2, -30]],       // 賭場→鬥技場北出口
     [[-25, 6.8, -25], [25, 6.8, -25]],                                        // 鬥技場北側橫跨
     [[-35, 4.2, 58], [-7, 4.2, 58]], [[7, 4.2, 58], [35, 4.2, 58]]           // 海濱棧道
   ];
@@ -827,13 +908,8 @@ export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBak
     [-4.4, -38.5, 1.6, 1.6], [4.4, -38.5, 1.6, 1.6],                               // 大道花槽
     [0, 44, 4.5, 4.5]                                                              // 南側噴泉周邊
   ];
-  // 白屋一圈接地（對齊 buildHouses 佈點公式，跳過南北缺口）
-  for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * Math.PI * 2 + .12;
-    if (Math.sin(a) > .68 || Math.sin(a) < -.86) continue;
-    const r = 52 + (i % 3) * 7;
-    decalSpots.push([Math.cos(a) * r, Math.sin(a) * r, 6.2, 5.2]);
-  }
+  // 白屋聚落接地（共用 HOUSE_LAYOUT）
+  for (const hse of HOUSE_LAYOUT) decalSpots.push([hse.x, hse.z, 6.2, 5.2]);
   const decalGeo = new THREE.CircleGeometry(1, 28);
   const decalMat = new THREE.MeshBasicMaterial({
     color: 0x2e2418, transparent: true, opacity: .26, depthWrite: false,
@@ -938,7 +1014,7 @@ export function buildLifeProps(THREE, scene, createGeometryBaker) {
   // 牆腳污漬貼片（鬥技場外圈＋賭場基座）
   for(let i=0;i<40;i++){ const a=i/40*Math.PI*2;
     baker.add(new THREE.BoxGeometry(2.4,.7,.06),{matrix:M(Math.cos(a)*35.25,.36,Math.sin(a)*35.25,-a+Math.PI/2),color:0x9b8a72}); }
-  for(let i=0;i<12;i++) baker.add(new THREE.BoxGeometry(2.2,.8,.06),{matrix:M(-12+i*2.2,.4,-45.6),color:0x9b8a72});
+  for(let i=0;i<12;i++) baker.add(new THREE.BoxGeometry(2.2,.8,.06),{matrix:M(-12+i*2.2,.4,-43.92),color:0x9b8a72}); // 高台南面 z=-44 外貼
   const mesh=baker.build({roughness:.95}); mesh.name='lifeProps'; scene.add(mesh);
   return mesh;
 }

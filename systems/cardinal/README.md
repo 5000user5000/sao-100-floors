@@ -33,3 +33,22 @@
   - 組隊與公會（左上角半透明 HP 條：綠 → 黃 → 紅三段變色警示）
   - 地圖與任務日誌（僅記錄自己走過或向情報商購買的地圖區域！）
   - 訊息與好友名單（含線上／樓層位置狀態）
+
+---
+
+## 4. 轉成 The Seed 世界包（floor-001 示範轉換器）
+
+[`convert_floors.py`](./convert_floors.py) 把 floor-001 轉成 The Seed 的世界包（`world-pack.yaml` + `zones/floor-001/`），並以 Seed SDK 的 `seed audit --strict` 稽核。它是**示範**：只認得 floor-001 的檔案形狀，其他樓層會被拒收並列出與參考格式的差異。每一層由層主自己轉換——對齊 floor-001 的格式，或複製這支轉換器改寫；The Seed 的格式與 `seed audit --strict` 是目標，也是裁判。欄位對照與層主指南見 [`CONVERSION.md`](./CONVERSION.md)。
+
+```bash
+python systems/cardinal/convert_floors.py --out /path/to/seed-pack --seed-sdk /path/to/the-seed   # 或設定 SEED_SDK
+python systems/cardinal/test_convert_floors.py                                                     # 沒有 SEED_SDK 時，稽核相關的測試會跳過
+```
+
+## 5. The Seed 引擎副本（`seed/`）
+
+`systems/cardinal/seed/` 是 [The Seed](https://github.com/waterdolphinkiller/the-seed) Python SDK 的**唯讀副本**（不含測試），轉換器與它的測試直接用它跑 `seed audit --strict`，不必另外安裝。
+
+- 來源與版本記在 [`UPSTREAM.json`](./UPSTREAM.json)（repository、commit、每個檔案的 SHA-256）。
+- **不要直接改 `seed/` 底下的檔案**：要改請改 The Seed，再用 `python systems/cardinal/sync_seed.py --from <The Seed checkout> --commit <SHA>` 同步。CI 會用 `sync_seed.py --check` 確認副本與 `UPSTREAM.json` 逐檔一致。
+

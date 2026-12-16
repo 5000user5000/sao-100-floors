@@ -17,15 +17,17 @@ import { readSlot } from './palette.js?v=2';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { TownAudioEngine } from './town-audio.js?v=3';
+import { TownAudioEngine } from './town-audio.js?v=6';
 import { loadSmartGlb } from './glb-rig-loader.js?v=17';
 import { loadTownPlayer } from './town-player.js?v=1';
+import { buildMarketStreet } from './market-street.js';
 import { loadEnvGlb } from './env-model-loader.js?v=2';
 import { createAincradCinemaPipeline } from './aincrad-lighting.js?v=2';
+import { AincradClock } from '../../shared/sky/sky-core.js';
+import { AincradSky, loadPreset, loadStarData, detectQuality } from '../../shared/sky/sky-render.js';
 import {
   createTownPBRMaterials,
   buildBlackIronPalace,
-  buildMedievalTownHouse,
   buildSouthGatehouse,
   buildOrganicOakTree,
   buildStreetLamp,
@@ -34,7 +36,7 @@ import {
   buildMossyBoulder,
   buildPlazaBuntingGarlands,
   makePetalFlowerTexture
-} from './town-assets.js?v=15';
+} from './town-assets.js?v=16';
 
 function skipCast(node) { if (node.isMesh) node.castShadow = false; }
 
@@ -46,14 +48,14 @@ const WEAPONS = {
 
 const TIME_PRESETS = {
   afternoon: {
-    sunDir: new THREE.Vector3(0.45, 0.42, -0.78).normalize(),
+    sunDir: new THREE.Vector3(-0.57, 0.77, 0.42).normalize(),
     zenith: new THREE.Color(0x0b2e74),
     horizon: new THREE.Color(0x69aee2),
     sunColor: new THREE.Color(0xffe9b0),
     fogColor: new THREE.Color(0x88b9de),
     fogDensity: 0.0024,
     hemiSky: 0x8bc6f8,
-    hemiGnd: 0x2f4624,
+    hemiGnd: 0x755d51,
     dirColor: 0xfff0cc,
     dirIntensity: 2.35,
     sssColor: new THREE.Color(0x8fc41c),
@@ -100,7 +102,23 @@ const TIME_PRESETS = {
     dirColor: 0xff4d5e,
     dirIntensity: 1.9,
     sssColor: new THREE.Color(0xd92638),
+    grassTint: new THREE.Vector3(0.72, 0.24, 0.28),
     warning: 1.0
+  },
+  night: {
+    sunDir: new THREE.Vector3(0.28, 0.38, -0.88).normalize(),
+    zenith: new THREE.Color(0x050a1c),
+    horizon: new THREE.Color(0x102042),
+    sunColor: new THREE.Color(0x88a8df),
+    fogColor: new THREE.Color(0x131d36),
+    fogDensity: 0.0016,
+    hemiSky: 0x3b5280,
+    hemiGnd: 0x161c2c,
+    dirColor: 0x9ebcff,
+    dirIntensity: 0.38,
+    sssColor: new THREE.Color(0x3a6494),
+    grassTint: new THREE.Vector3(0.22, 0.29, 0.42),
+    warning: 0.0
   }
 };
 
@@ -300,8 +318,18 @@ export class Floor001TownWorld {
 
     this.mode = 'orbit';
     this.weaponKey = this._loadSavedWeapon();
-    this.timeKey = 'afternoon';
+    this.timeKey = 'realtime';
+    this.qualityPref = 'auto';
     this.zone = 'town';
+    this.skyClock = new AincradClock();
+    this.sharedSky = null;
+    this._hdrLoaded = false;
+    this._sunOrigin = new THREE.Vector3(0, 0, 0);
+    this._lastShadowSunDir = new THREE.Vector3(0, 1, 0);
+    this._tmpFog = new THREE.Color();
+    this._tmpSunColor = new THREE.Color();
+    this._tmpGrassTint = new THREE.Vector3(1, 1, 1);
+    this._tmpSssColor = new THREE.Color();
 
     this.keys = {};
     // Default Spawn faces NORTH toward the Black Iron Palace & Teleport Plaza (Episode 1 Canon!)
@@ -344,7 +372,8 @@ export class Floor001TownWorld {
       this._upgradeEnvironmentModels();
     }, 180);
 
-    this.setTimeOfDay('afternoon');
+    this.setTimeOfDay('realtime');
+    this._initSharedSky();
     this.clock = new THREE.Clock();
     this._loop = this._loop.bind(this);
     this._loop(performance.now());
@@ -398,7 +427,8 @@ export class Floor001TownWorld {
         pmrem.compileEquirectangularShader();
         const envRT = pmrem.fromEquirectangular(hdrTex);
         this.scene.environment = envRT.texture;
-        this.scene.environmentIntensity = 1.05;
+        this._hdrLoaded = true;
+        this.scene.environmentIntensity = this._targetEnvIntensity(this.sharedSky?.lighting.night ?? 0, this.timeKey === 'warning');
         hdrTex.dispose();
         pmrem.dispose();
       });
@@ -436,6 +466,7 @@ export class Floor001TownWorld {
     this.sunLight.shadow.camera.right = 58;
     this.sunLight.shadow.camera.top = 58;
     this.sunLight.shadow.camera.bottom = -58;
+    this.sunLight.shadow.camera.updateProjectionMatrix();
     this.scene.add(this.sunLight);
 
   }
@@ -542,7 +573,62 @@ export class Floor001TownWorld {
         }
       `
     });
-    this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(520, 48, 28), skyMat));
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(520, 48, 28), skyMat);
+    skyDome.renderOrder = -100;
+    this.legacySkyMesh = skyDome;
+    this.scene.add(skyDome);
+
+    // Standalone Episode 1 Crimson Hexagonal Warning Overlay (composes cleanly over Aincrad Shared Sky!)
+    const warningMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.BackSide,
+      uniforms: {
+        uTime: this.skyUniforms.uTime,
+        uWarning: this.skyUniforms.uWarning
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uWarning;
+        varying vec3 vDir;
+
+        float hexEdge(vec2 p) {
+          p *= 1.1547;
+          vec2 r = vec2(1.0, 1.73205);
+          vec2 h = r * 0.5;
+          vec2 a = mod(p, r) - h;
+          vec2 b = mod(p - h, r) - h;
+          vec2 gv = dot(a, a) < dot(b, b) ? a : b;
+          float d = max(abs(gv.x), dot(abs(gv), normalize(r)));
+          return smoothstep(0.45, 0.495, d);
+        }
+
+        void main() {
+          vec3 dir = normalize(vDir);
+          if (uWarning <= 0.01 || dir.y < -0.05) discard;
+          vec2 domeUv = vec2(atan(dir.x, dir.z) * 5.2, asin(clamp(dir.y, -1.0, 1.0)) * 9.5);
+          float hx = hexEdge(domeUv * 1.8);
+          float pulse = 0.65 + 0.35 * sin(uTime * 3.8 + dir.y * 8.0);
+          float stripe = smoothstep(0.92, 0.98, abs(sin(dir.y * 18.0 - uTime * 0.7)));
+          vec3 warnCol = vec3(1.15, 0.08, 0.14) * (hx * 0.85 + stripe * 0.55) * pulse;
+          float fade = uWarning * smoothstep(-0.04, 0.12, dir.y);
+          gl_FragColor = vec4(warnCol * fade, fade);
+        }
+      `
+    });
+    const warningMesh = new THREE.Mesh(new THREE.SphereGeometry(480, 48, 28), warningMat);
+    warningMesh.renderOrder = -75;
+    warningMesh.visible = false;
+    this.warningDomeMesh = warningMesh;
+    this.scene.add(warningMesh);
   }
 
   /* =========================================================
@@ -584,8 +670,9 @@ export class Floor001TownWorld {
         varying vec3 vWorldNorm;
 
         void main() {
-          float r = length(vLocalPos.xz);
-          float ang = atan(vLocalPos.z, vLocalPos.x);
+          // The ring lies in local XY before its mesh rotation.
+          float r = length(vLocalPos.xy);
+          float ang = atan(vLocalPos.y, vLocalPos.x);
 
           // Procedural riveted dark-iron plate ribs & concentric structural rings
           float ringRib = smoothstep(0.86, 0.96, abs(sin(r * 0.24)));
@@ -608,7 +695,7 @@ export class Floor001TownWorld {
           col = mix(col, uFogColor * 0.95, clamp(haze * 0.74, 0.18, 0.76));
 
           // Soft outer cloud-veil fade at extreme edge
-          float alpha = smoothstep(235.0, 175.0, r) * 0.92;
+          float alpha = (1.0 - smoothstep(175.0, 235.0, r)) * 0.8;
           gl_FragColor = vec4(col, alpha);
         }
       `
@@ -838,32 +925,12 @@ export class Floor001TownWorld {
       type: 'monument'
     });
 
-    // West & East Multi-Story Half-Timbered Tudor Medieval Streetscape! (Procedural Frame-1 fallback, upgraded to sculpted PBR .glb!)
-    this._procHousesGroup = new THREE.Group();
-    const houses = [
-      { x: -22.5, z: -15, rot: Math.PI / 2, w: 10.5, h: 10.4, d: 8.6, useSlate: false, hasAwning: true },
-      { x: -23.0, z: -1.5, rot: Math.PI / 2, w: 11.2, h: 11.8, d: 9.0, useSlate: true, hasAwning: true },
-      { x: -22.2, z: 12.5, rot: Math.PI / 2, w: 10.2, h: 9.4, d: 8.4, useSlate: false, hasAwning: true },
-      { x: 22.5, z: -15, rot: -Math.PI / 2, w: 10.5, h: 11.2, d: 8.6, useSlate: true, hasAwning: true },
-      { x: 23.0, z: -1.5, rot: -Math.PI / 2, w: 11.2, h: 9.8, d: 9.0, useSlate: false, hasAwning: true },
-      { x: 22.2, z: 12.5, rot: -Math.PI / 2, w: 10.2, h: 11.0, d: 8.4, useSlate: false, hasAwning: true },
-      // Framing corner towers behind plaza
-      { x: -21, z: -27, rot: Math.PI * 0.32, w: 9.2, h: 12.8, d: 8.2, useSlate: true, hasAwning: false },
-      { x: 21, z: -27, rot: -Math.PI * 0.32, w: 9.2, h: 12.8, d: 8.2, useSlate: true, hasAwning: false }
-    ];
-    houses.forEach(cfg => {
-      const h = buildMedievalTownHouse(this.mats, cfg);
-      h.position.set(cfg.x, 0, cfg.z);
-      h.rotation.y = cfg.rot;
-      this._procHousesGroup.add(h);
-      this.colliders.push({ x: cfg.x, z: cfg.z, r: Math.max(cfg.w, cfg.d) * 0.56 });
-    });
-    this.scene.add(this._procHousesGroup);
+    buildMarketStreet(this.mats, this.scene, this.colliders, loadEnvGlb);
 
     // Ornate Wrought-Iron Plaza Streetlamps lining the Teleport Gate Square
     [
       [-12.5, -12, 0], [12.5, -12, Math.PI],
-      [-12.5, 4, 0], [12.5, 4, Math.PI],
+      [-14.3, 1.1, 0], [14.3, 0.6, Math.PI],
       [-12.5, 18, 0], [12.5, 18, Math.PI]
     ].forEach(([lx, lz, rot]) => {
       const lamp = buildStreetLamp(this.mats);
@@ -948,16 +1015,20 @@ export class Floor001TownWorld {
         uniform vec3 uColorB;
         varying vec2 vUv;
         void main() {
-          float border = step(0.11, vUv.x) * step(vUv.x, 0.89);
-          float crest = smoothstep(0.17, 0.13, length((vUv - vec2(0.5, 0.56)) * vec2(1.0, 1.5)));
+          float hem = vUv.y - abs(vUv.x - .5) * .29;
+          if (hem < .0) discard;
+          float border = step(.045, min(vUv.x,1.-vUv.x)) * step(.02,hem);
+          vec2 q = abs((vUv - vec2(.5,.57)) * vec2(1.,4.));
+          float crest = 1.-smoothstep(.46,.49, max(q.x*1.6,q.y)+min(q.x*1.6,q.y)*2.);
+          crest = max(crest,1.-smoothstep(.01,.025,abs(length(q)-.247)));
           vec3 col = mix(uColorB, uColorA, border);
           col = mix(col, uColorB, crest);
-          col *= 0.82 + 0.24 * sin(vUv.y * 10.0);
+          col *= .48 + .12 * sin(vUv.y * 10.0) + .1*cos(15.*vUv.x+vUv.y*4.);
           gl_FragColor = vec4(col, 1.0);
         }
       `
     });
-    // Keep palace banners flush on the Black Iron Palace buttresses; hide legacy South Gate banners once sculpted gatehouse loads!
+    // The temporary gate carries its own banners.
     this._procGateBanners = new THREE.Group();
     [
       [-6.8, 7.8, 22.6], [6.8, 7.8, 22.6]
@@ -967,13 +1038,13 @@ export class Floor001TownWorld {
       this._procGateBanners.add(m);
     });
     this.scene.add(this._procGateBanners);
-    [
-      [-9.2, 11.4, -24.5], [9.2, 11.4, -24.5]
-    ].forEach(([bx, by, bz]) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 4.7, 4, 14), clothMat);
-      m.position.set(bx, by, bz);
-      this.scene.add(m);
-    });
+    for (const x of [-7.3,7.3]) {
+      const rod = new THREE.Mesh(new THREE.BoxGeometry(2,.11,.6),this.mats.brassMat);
+      rod.position.set(x,16,-29.88);
+      const banner = new THREE.Mesh(new THREE.PlaneGeometry(1.56,6.24,8,20),clothMat);
+      banner.position.set(x,12.88,-29.62);
+      this.scene.add(rod,banner);
+    }
   }
 
   /* =========================================================
@@ -1195,7 +1266,8 @@ export class Floor001TownWorld {
       uSunDir: this.skyUniforms.uSunDir,
       uFogColor: { value: TIME_PRESETS.afternoon.fogColor.clone() },
       uFogDensity: { value: TIME_PRESETS.afternoon.fogDensity },
-      uSssColor: { value: TIME_PRESETS.afternoon.sssColor.clone() }
+      uSssColor: { value: TIME_PRESETS.afternoon.sssColor.clone() },
+      uLightTint: { value: new THREE.Vector3(1, 1, 1) }
     };
 
     const grassMat = new THREE.ShaderMaterial({
@@ -1252,6 +1324,7 @@ export class Floor001TownWorld {
         uniform vec3 uFogColor;
         uniform float uFogDensity;
         uniform vec3 uSssColor;
+        uniform vec3 uLightTint;
         varying float vHeight;
         varying float vWave;
         varying float vTint;
@@ -1270,10 +1343,11 @@ export class Floor001TownWorld {
           col *= (.80 + .13 * meadowTone) + .44 * (vWave * .5 + .5) * vHeight;
           col += vec3(.035,.024,.002) * max(0.,meadowTone) * vHeight;
 
-          // Sun-backlit Subsurface Scattering
+          // Sun-backlit Subsurface Scattering + diurnal sky-light tinting (prevents neon grass at night)
           vec3 V = normalize(cameraPosition - vWorldPos);
           float backLight = pow(max(dot(-V, normalize(uSunDir)), 0.0), 3.0);
           col += uSssColor * backLight * vHeight * 0.42;
+          col *= uLightTint;
 
           float fogFactor = 1.0 - exp(-pow(vDist * uFogDensity, 2.0));
           col = mix(col, uFogColor, clamp(fogFactor * 0.82, 0.0, 0.82));
@@ -1338,6 +1412,7 @@ export class Floor001TownWorld {
       alphaTest: 0.42,
       opacity: 0.96
     });
+    this.wildflowerMat = fMat;
     this.scene.add(new THREE.Points(fGeo, fMat));
   }
 
@@ -1351,7 +1426,7 @@ export class Floor001TownWorld {
       [-33, 76], [31, 80], [-21, 92], [23, 95], [-40, 44], [38, 46],
       [-34, 31], [34, 33], [-44, 66], [42, 69],
     // Ornamental courtyard oaks flanking the Moat approach to the Black Iron Palace
-      [-14.5, -20], [14.5, -20]
+      [-14.5, -20], [14.5, -20], [-14.4, -10], [14.4,-9], [-14.3, 15], [14.3,15]
     ];
     treeSpots.forEach(([tx, tz], idx) => {
       const ty = tz < 26 ? 0.04 : getTerrainHeight(tx, tz);
@@ -1557,9 +1632,9 @@ export class Floor001TownWorld {
     this.playerRig.root.traverse(skipCast);
     this.scene.add(this.playerRig.root);
 
-    const cursorGeo = new THREE.OctahedronGeometry(0.18, 0);
-    const greenCursor = new THREE.MeshBasicMaterial({ color: 0x34e0a1 });
-    const goldCursor = new THREE.MeshBasicMaterial({ color: 0xf6c85f });
+    const cursorGeo = new THREE.OctahedronGeometry(0.105, 0);
+    const greenCursor = new THREE.MeshStandardMaterial({ color: 0x42b7aa, emissive: 0x167066, metalness: .3 });
+    const goldCursor = new THREE.MeshStandardMaterial({ color: 0xf6c85f, emissive: 0xa46a22, metalness: .3 });
 
     const npcSpecs = [
       {
@@ -1816,42 +1891,6 @@ export class Floor001TownWorld {
       this.scene.add(res.group);
     });
 
-    // 6. Seamless Half-Timbered Tudor Streetscape (Red-Tile Shop A + Blue-Slate 3-Story Tavern B)
-    Promise.all([
-      loadEnvGlb('env_tudor_shop_red.glb', { targetHeight: 11.8, sinkY: 0.06, preset: 'stone' }),
-      loadEnvGlb('env_tudor_tavern_blue.glb', { targetHeight: 13.6, sinkY: 0.06, preset: 'stone' })
-    ]).then(async ([shopTpl, tavernTpl]) => {
-      if (!shopTpl && !tavernTpl) return;
-      const placements = [
-        // West Row (facing East into Teleport Gate Square)
-        { kind: 'tavern', x: -22.8, z: -17.8, rot: Math.PI / 2, scale: 1.02 },
-        { kind: 'shop',   x: -22.2, z: -6.8,  rot: Math.PI / 2, scale: 1.00 },
-        { kind: 'tavern', x: -22.8, z: 4.5,   rot: Math.PI / 2, scale: 0.96 },
-        { kind: 'shop',   x: -22.2, z: 15.8,  rot: Math.PI / 2, scale: 1.04 },
-        // North-West Corner Anchor balancing North-East Clocktower
-        { kind: 'tavern', x: -23.0, z: -28.0, rot: Math.PI * 0.30, scale: 1.12 },
-        // East Row (facing West into Teleport Gate Square)
-        { kind: 'shop',   x: 22.2,  z: -14.8, rot: -Math.PI / 2, scale: 1.02 },
-        { kind: 'tavern', x: 22.8,  z: -3.5,  rot: -Math.PI / 2, scale: 1.00 },
-        { kind: 'shop',   x: 22.2,  z: 7.8,   rot: -Math.PI / 2, scale: 0.98 },
-        { kind: 'tavern', x: 22.8,  z: 18.2,  rot: -Math.PI / 2, scale: 0.96 }
-      ];
-      const instances = await Promise.all(placements.map((p) => {
-        const file = p.kind === 'tavern' ? 'env_tudor_tavern_blue.glb' : 'env_tudor_shop_red.glb';
-        const h = (p.kind === 'tavern' ? 13.6 : 11.8) * p.scale;
-        return loadEnvGlb(file, { targetHeight: h, sinkY: 0.06, preset: 'stone' }).then((inst) => ({ inst, p }));
-      }));
-      let spawned = 0;
-      for (const { inst, p } of instances) {
-        if (!inst) continue;
-        inst.group.position.set(p.x, 0, p.z);
-        inst.group.rotation.y = p.rot;
-        this.scene.add(inst.group);
-        spawned++;
-      }
-      if (spawned > 0 && this._procHousesGroup) this._procHousesGroup.visible = false;
-    });
-
     // 7. East Plaza Blacksmith Armory Stall (replaces procedural box counter!)
     loadEnvGlb('env_blacksmith_stall.glb', { targetWidth: 5.8, sinkY: 0.04, preset: 'prop' }).then((res) => {
       if (!res) return;
@@ -2025,7 +2064,10 @@ export class Floor001TownWorld {
     const snapZ = t.z + Math.cos(t.camYaw) * Math.cos(t.camPitch) * this.camDist;
     this.camera.position.set(snapX, Math.max(0.8, snapY), snapZ);
     this.camera.lookAt(t.x, this.player.y + 1.85, t.z);
-    this.audio.playNpcPing();
+    const nextZone = t.z < -33.0 ? 'palace' : (t.z > 27.5 ? 'plains' : 'town');
+    this.zone = nextZone;
+    this.audio.setZone(nextZone === 'plains' ? 'plains' : 'town');
+    this.audio.playTeleportSeal();
     this.hud.arrive(spot);
   }
 
@@ -2042,47 +2084,249 @@ export class Floor001TownWorld {
     this.playerRig.root.traverse(skipCast);
     this.scene.add(this.playerRig.root);
     this._tryLoadPlayerGlb();
-    this.audio.playNpcPing();
+    this.audio.playEquipWeapon();
+  }
+
+  _targetEnvIntensity(night = 0, warning = false) {
+    const envBase = this._hdrLoaded ? 1.05 : 0.85;
+    return envBase * THREE.MathUtils.lerp(1.0, 0.24, Math.max(0, Math.min(1, night))) * (warning ? 0.40 : 1.0);
+  }
+
+  _skyQualityFor(pref = this.qualityPref) {
+    if (pref === 'detail') return 'high';
+    if (pref === 'smooth') return 'low';
+    return detectQuality(this.renderer);
+  }
+
+  setQuality(mode) {
+    this.qualityPref = mode || 'auto';
+    this.budget?.choose(this.qualityPref);
+    this.sharedSky?.setQuality(this._skyQualityFor(this.qualityPref));
+  }
+
+  getSkySummary() {
+    if (!this.sharedSky?.state) {
+      return { mode: this.timeKey, realTime: '', moonIllum: 0, meteors: [] };
+    }
+    return {
+      mode: this.timeKey,
+      ...this.sharedSky.describe(),
+      night: this.sharedSky.lighting.night,
+    };
+  }
+
+  async _initSharedSky() {
+    try {
+      const [preset] = await Promise.all([
+        loadPreset('./floor-001.json'),
+        loadStarData()
+      ]);
+      const sky = new AincradSky({
+        renderer: this.renderer,
+        scene: this.scene,
+        camera: this.camera,
+        preset,
+        quality: this._skyQualityFor(this.qualityPref),
+        starMode: 'aincrad'
+      });
+      this.sharedSky = sky;
+      if (this.legacySkyMesh) this.legacySkyMesh.visible = false;
+      this._syncSharedSkyFrame(0.016, true);
+      this.renderer.shadowMap.needsUpdate = true;
+      this.menuDirty = true;
+    } catch (err) {
+      console.warn('[floor-001] fallback to local atmospheric sky:', err);
+    }
+  }
+
+  _jstFallbackKey() {
+    const h = ((Date.now() / 3600000 + 9) % 24 + 24) % 24;
+    if (h >= 4.8 && h < 7.2) return 'dawn';
+    if (h >= 7.2 && h < 16.5) return 'afternoon';
+    if (h >= 16.5 && h < 18.8) return 'dusk';
+    return 'night';
+  }
+
+  _applyWorldMood({
+    mood = 'afternoon',
+    night = 0,
+    warning = false,
+    sunDir,
+    sunColor,
+    fogColor,
+    fogDensity,
+    sssColor,
+    grassTint
+  }) {
+    this._currentMood = mood;
+    this._currentNight = night;
+    this.skyUniforms.uSunDir.value.copy(sunDir);
+    this.skyUniforms.uHorizon.value.copy(fogColor);
+    this.skyUniforms.uSunColor.value.copy(sunColor);
+    this.skyUniforms.uWarning.value = warning ? 1.0 : 0.0;
+
+    this.scene.fog.color.copy(fogColor);
+    this.scene.fog.density = fogDensity;
+    this.floor2HullMat.uniforms.uFogColor.value.copy(fogColor);
+    this.grassUniforms.uFogColor.value.copy(fogColor);
+    this.grassUniforms.uFogDensity.value = fogDensity;
+    this.grassUniforms.uSssColor.value.copy(sssColor);
+    this.grassUniforms.uLightTint.value.copy(grassTint);
+    this.wildflowerMat?.color.setRGB(grassTint.x, grassTint.y, grassTint.z);
+    this.scene.environmentIntensity = this._targetEnvIntensity(night, warning);
+
+    if (this.cinemaPipeline) this.cinemaPipeline.setMood(warning ? 'warning' : mood);
+
+    const evening = warning ? 0.65 : Math.max(night, mood === 'dusk' ? 0.75 : (mood === 'dawn' ? 0.40 : 0));
+    if (this.mats?.windowGlassMat) {
+      this.mats.windowGlassMat.emissiveIntensity = 0.038 + evening * 1.48;
+    }
+    if (this.mats?.warmLanternMat) {
+      this.mats.warmLanternMat.emissiveIntensity = 0.95 + evening * 1.65;
+    }
+    if (this.kayabaGroup) this.kayabaGroup.visible = warning;
+    if (this.warningDomeMesh) this.warningDomeMesh.visible = warning;
+  }
+
+  _syncSharedSkyFrame(dt = 0.016, forceShadow = false) {
+    if (!this.sharedSky) return;
+    const ms = this.skyClock.tick(dt);
+    this.sharedSky.update(ms, dt, { previewSpeed: this.skyClock.following ? 1 : this.skyClock.speed });
+
+    const warning = this.timeKey === 'warning';
+    if (warning) {
+      const wp = TIME_PRESETS.warning;
+      this.hemiLight.color.setHex(wp.hemiSky);
+      this.hemiLight.groundColor.setHex(wp.hemiGnd);
+      this.hemiLight.intensity = 0.96;
+      this.sunLight.color.setHex(wp.dirColor);
+      this.sunLight.intensity = wp.dirIntensity;
+      this.sunLight.position.copy(wp.sunDir).multiplyScalar(110);
+      this._applyWorldMood({
+        mood: 'warning',
+        night: 0.45,
+        warning: true,
+        sunDir: wp.sunDir,
+        sunColor: wp.sunColor,
+        fogColor: wp.fogColor,
+        fogDensity: wp.fogDensity,
+        sssColor: wp.sssColor,
+        grassTint: wp.grassTint
+      });
+      return;
+    }
+
+    this.sharedSky.applyLighting({
+      sun: this.sunLight,
+      hemi: this.hemiLight,
+      fog: this.scene.fog,
+      distance: 110,
+      target: this._sunOrigin
+    });
+
+    const L = this.sharedSky.lighting;
+    const st = this.sharedSky.state;
+    const night = L.night;
+    const elDeg = st?.lit?.sun?.el ?? 35;
+    const azDeg = st?.lit?.sun?.az ?? 180;
+    const mood = elDeg < 12 && elDeg > -8 ? (azDeg < 180 ? 'dawn' : 'dusk') : 'afternoon';
+
+    // Preserve nocturnal readability for cobblestones & plains while dimming daylight IBL cleanly.
+    if (night > 0.05) {
+      this.hemiLight.color.r = Math.max(this.hemiLight.color.r, 0.09 * night);
+      this.hemiLight.color.g = Math.max(this.hemiLight.color.g, 0.12 * night);
+      this.hemiLight.color.b = Math.max(this.hemiLight.color.b, 0.21 * night);
+      this.hemiLight.groundColor.r = Math.max(this.hemiLight.groundColor.r, 0.036 * night);
+      this.hemiLight.groundColor.g = Math.max(this.hemiLight.groundColor.g, 0.048 * night);
+      this.hemiLight.groundColor.b = Math.max(this.hemiLight.groundColor.b, 0.075 * night);
+    }
+    this.sunLight.intensity = Math.min(2.65, this.sunLight.intensity);
+
+    const moonIllum = st?.lit?.moon?.illumination ?? 0.5;
+    const moonBoost = L.isMoon ? (0.3 + 0.7 * moonIllum) : 0;
+    const twilightWeight = elDeg < 12 && elDeg > -6 ? Math.sin(Math.min(1, Math.max(0, (elDeg + 6) / 18)) * Math.PI) : 0;
+
+    this._tmpFog.copy(this.scene.fog.color);
+    this._tmpSunColor.copy(L.keyColor);
+    if (night > 0.5) {
+      this._tmpSunColor.setRGB(0.14 + 0.10 * moonBoost, 0.18 + 0.12 * moonBoost, 0.30 + 0.18 * moonBoost);
+    } else if (this._tmpSunColor.r + this._tmpSunColor.g + this._tmpSunColor.b < 0.05) {
+      this._tmpSunColor.copy(TIME_PRESETS[mood].sunColor);
+    } else {
+      const lum = Math.max(0.25, Math.min(1.15, L.keyIntensity / 2.2));
+      this._tmpSunColor.multiplyScalar(lum);
+    }
+
+    // Diurnal color/brightness modulation for 80,000 Emerald Plains grass blades
+    const gDayR = 1.0 - twilightWeight * 0.06;
+    const gDayG = 1.0 - twilightWeight * 0.28;
+    const gDayB = 1.0 - twilightWeight * 0.44;
+    const gNightR = 0.16 + 0.10 * moonBoost;
+    const gNightG = 0.22 + 0.12 * moonBoost;
+    const gNightB = 0.33 + 0.16 * moonBoost;
+    this._tmpGrassTint.set(
+      THREE.MathUtils.lerp(gDayR, gNightR, night),
+      THREE.MathUtils.lerp(gDayG, gNightG, night),
+      THREE.MathUtils.lerp(gDayB, gNightB, night)
+    );
+    this._tmpSssColor.setHex(0x8fc41c).lerp(new THREE.Color(0xe07b24), twilightWeight * 0.75).lerp(new THREE.Color(0x3a6494), night);
+
+    if (forceShadow || this._lastShadowSunDir.distanceToSquared(L.keyDir) > 0.0008) {
+      this._lastShadowSunDir.copy(L.keyDir);
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+
+    this._applyWorldMood({
+      mood,
+      night,
+      warning: false,
+      sunDir: L.keyDir,
+      sunColor: this._tmpSunColor,
+      fogColor: this._tmpFog,
+      fogDensity: L.fogDensity,
+      sssColor: this._tmpSssColor,
+      grassTint: this._tmpGrassTint
+    });
   }
 
   setTimeOfDay(key) {
-    const p = TIME_PRESETS[key];
-    if (!p) return;
-    this.renderer.shadowMap.needsUpdate = true;
+    const valid = new Set(['realtime', 'dawn', 'afternoon', 'dusk', 'night', 'warning']);
+    if (!valid.has(key)) return;
     this.timeKey = key;
     this.menuDirty = true;
-    this.skyUniforms.uSunDir.value.copy(p.sunDir);
-    this.skyUniforms.uZenith.value.copy(p.zenith);
-    this.skyUniforms.uHorizon.value.copy(p.horizon);
-    this.skyUniforms.uSunColor.value.copy(p.sunColor);
-    this.skyUniforms.uWarning.value = p.warning;
 
-    this.scene.fog.color.copy(p.fogColor);
-    this.scene.fog.density = p.fogDensity;
-    this.floor2HullMat.uniforms.uFogColor.value.copy(p.fogColor);
-    this.grassUniforms.uFogColor.value.copy(p.fogColor);
-    this.grassUniforms.uFogDensity.value = p.fogDensity;
-    this.grassUniforms.uSssColor.value.copy(p.sssColor);
+    if (key === 'realtime') this.skyClock.sync();
+    else if (key === 'dawn') this.skyClock.setHours(5.8);
+    else if (key === 'afternoon') this.skyClock.setHours(14.8);
+    else if (key === 'dusk') this.skyClock.setHours(17.2);
+    else if (key === 'night') this.skyClock.setHours(2.0);
+    else if (key === 'warning') this.skyClock.setHours(17.75);
 
-    this.hemiLight.color.setHex(p.hemiSky);
-    this.hemiLight.groundColor.setHex(p.hemiGnd);
-    this.sunLight.color.setHex(p.dirColor);
-    this.sunLight.intensity = p.dirIntensity;
-    this.sunLight.position.copy(p.sunDir).multiplyScalar(110);
-
-    // Sync Aincrad Cinema Contact AO + Bloom mood & reactive warm medieval town windows/lanterns!
-    if (this.cinemaPipeline) this.cinemaPipeline.setMood(key);
-    if (this.mats && this.mats.windowGlassMat) {
-      this.mats.windowGlassMat.emissiveIntensity =
-        key === 'dusk' ? 1.38 : (key === 'warning' ? 0.96 : (key === 'dawn' ? 0.62 : 0.22));
-    }
-    if (this.mats && this.mats.warmLanternMat) {
-      this.mats.warmLanternMat.emissiveIntensity =
-        key === 'dusk' ? 2.45 : (key === 'warning' ? 1.95 : (key === 'dawn' ? 1.55 : 0.95));
-    }
-
-    if (this.kayabaGroup) {
-      this.kayabaGroup.visible = (key === 'warning');
+    if (this.sharedSky) {
+      this.sharedSky._lightTimer = -1;
+      this._syncSharedSkyFrame(0, true);
+    } else {
+      const fbKey = key === 'realtime' ? this._jstFallbackKey() : key;
+      const p = TIME_PRESETS[fbKey] || TIME_PRESETS.afternoon;
+      this.skyUniforms.uZenith.value.copy(p.zenith);
+      this.hemiLight.color.setHex(p.hemiSky);
+      this.hemiLight.groundColor.setHex(p.hemiGnd);
+      this.hemiLight.intensity = key === 'night' ? 0.92 : 0.96;
+      this.sunLight.color.setHex(p.dirColor);
+      this.sunLight.intensity = p.dirIntensity;
+      this.sunLight.position.copy(p.sunDir).multiplyScalar(110);
+      this.renderer.shadowMap.needsUpdate = true;
+      this._applyWorldMood({
+        mood: fbKey === 'night' ? 'afternoon' : fbKey,
+        night: fbKey === 'night' ? 1.0 : (fbKey === 'dusk' ? 0.35 : 0.0),
+        warning: fbKey === 'warning',
+        sunDir: p.sunDir,
+        sunColor: p.sunColor,
+        fogColor: p.fogColor,
+        fogDensity: p.fogDensity,
+        sssColor: p.sssColor,
+        grassTint: p.grassTint || new THREE.Vector3(1, 1, 1)
+      });
     }
 
     if (key === 'warning') {
@@ -2111,13 +2355,28 @@ export class Floor001TownWorld {
     if (this.lightTrace.active && this.lightTrace.age<.55) return;
     this.arrivalCamTimer=0;
     this.lightTrace.start(id,this.player,document.body.classList.contains('still'));
+    this.audio.playSkillSlash?.(id);
+    if (this.zone === 'plains') {
+      this.audio.enterCombat?.(18000);
+    }
     this.hud.preview(id);
+  }
+
+  _surfaceAt(x, z) {
+    const onRoad = z >= 25.5 && z <= 108.5 && Math.abs(x - getRoadCenterX(z)) <= 2.7;
+    const onFootway = Math.abs(x) >= 15.85 && Math.abs(x) < 29.35 && z > -21.5 && z < 23.5;
+    if (Math.hypot(x, z - 12.2) < 5.6) return 'water';
+    if (Math.hypot(x, z) < 6.0 || z <= -33.2) return 'marble';
+    if ((z < -23.0 && z > -33.2) || onFootway) return 'bridge';
+    if (z >= 26.5 && !onRoad) return 'grass';
+    return 'cobble';
   }
 
   jump() {
     if (this.mode === 'explore' && !this.blocked && this.player.grounded) {
       this.player.vy = 6.8;
       this.player.grounded = false;
+      this.audio.playJump?.();
     }
   }
 
@@ -2216,6 +2475,16 @@ export class Floor001TownWorld {
     }
     for (const c of this.colliders) {
       const dx = p.x - c.x, dz = p.z - c.z;
+      // Houses and return walls use their rectangular footprint, leaving alleys clear.
+      if (c.halfX !== undefined) {
+        const overlapX = c.halfX + .38 - Math.abs(dx);
+        const overlapZ = c.halfZ + .38 - Math.abs(dz);
+        if (overlapX > 0 && overlapZ > 0) {
+          if (overlapX < overlapZ) p.x += (Math.sign(dx) || 1) * overlapX;
+          else p.z += (Math.sign(dz) || 1) * overlapZ;
+        }
+        continue;
+      }
       const d = Math.hypot(dx, dz);
       const minD = c.r + 0.55;
       if (d < minD && d > 0.001) {
@@ -2225,12 +2494,20 @@ export class Floor001TownWorld {
     }
 
     const onRoad = p.z >= 25.5 && p.z <= 108.5 && Math.abs(p.x-getRoadCenterX(p.z)) <= 2.7;
-    const groundY = onRoad ? .08 : p.z < -23 ? .40 : p.z < 26.5
-      ? (Math.hypot(p.x,p.z) < 6 ? .20 : .04) : getTerrainHeight(p.x,p.z);
+    const onFootway = Math.abs(p.x) >= 15.85 && Math.abs(p.x) < 29.35 && p.z > -21.5 && p.z < 23.5;
+    const plazaY = Math.hypot(p.x,p.z) < 6 ? .20 : (onFootway ? .105 : .04);
+    const groundY = onRoad ? .08 : p.z < -23 ? .40 : p.z < 26.5 ? plazaY : getTerrainHeight(p.x,p.z);
     if (!p.grounded) {
       p.vy -= 18.5 * dt;
       p.y += p.vy * dt;
-      if (p.y <= groundY) { p.y = groundY; p.vy = 0; p.grounded = true; }
+      if (p.y <= groundY) {
+        const impactVy = Math.abs(p.vy);
+        p.y = groundY; p.vy = 0; p.grounded = true;
+        this._lastStepHalf = Math.floor(p.walkPhase / Math.PI);
+        if (impactVy > 1.8) {
+          this.audio.playLand?.(this._surfaceAt(p.x, p.z), impactVy);
+        }
+      }
     } else {
       p.y = groundY;
     }
@@ -2244,6 +2521,17 @@ export class Floor001TownWorld {
       : THREE.MathUtils.lerp(2.05, 3.10, pace);
     if (actualMoved > 0.0005) {
       p.walkPhase += (actualMoved / cycleMeters) * Math.PI * 2;
+    }
+    if (p.grounded && horizSpeed > 0.55 && actualMoved > 0.004) {
+      const stepHalf = Math.floor(p.walkPhase / Math.PI);
+      if (stepHalf !== this._lastStepHalf) {
+        this._lastStepHalf = stepHalf;
+        const surface = this._surfaceAt(p.x, p.z);
+        this.audio.playFootstep?.(surface, {
+          sprint,
+          pan: stepHalf % 2 === 0 ? -0.09 : 0.09,
+        });
+      }
     }
 
     if (this.footShadow) {
@@ -2333,6 +2621,7 @@ export class Floor001TownWorld {
 
     this.windTimeUniform.value = t;
     this.skyUniforms.uTime.value = t;
+    this._syncSharedSkyFrame(dt, false);
     this.sealMesh.rotation.z = t * 0.22;
     // Canon SAO: Teleport beam flashes cleanly on arrival and dissolves completely to 0 during exploration (NO fake permanent sky beam!)
     const targetBeam = this.mode === 'explore' ? 0.0 : 0.18;
@@ -2357,7 +2646,7 @@ export class Floor001TownWorld {
       this.blacksmithGlbRig.updatePose({ speed: 0, time: t + 2.7, combatReady: false });
     }
     if (this._brazierLights && this._brazierLights.length) {
-      const duskBoost = this.timeKey === 'dusk' ? 1.8 : (this.timeKey === 'warning' ? 1.5 : 1.0);
+      const duskBoost = this.timeKey === 'warning' ? 1.5 : 1.0 + (this._currentNight || 0) * 0.9 + (this._currentMood === 'dusk' ? 0.8 : 0);
       for (const bl of this._brazierLights) {
         bl.light.intensity = (12.0 + Math.sin(t * 7.2 + bl.phase) * 2.2 + Math.cos(t * 13.1 + bl.phase) * 1.1) * duskBoost;
       }

@@ -2,7 +2,7 @@
 floor: 34
 name_zh: "第 34 層：競獵之森與獸道哨站"
 name_en: "Floor 34: Hunting Grounds of the Beast Roads"
-status: "draft"
+status: "beta3d"
 floor_keeper: "@jacky013579"
 canon_anchor: false
 diameter_km: 6.7
@@ -101,6 +101,8 @@ human_curator: "@jacky013579"
 ## 8. 版本狀態
 
 - **v0.1**：README 主題與地圖、生態狀態機規格、boss.md、environment.yaml、audio.md、map.yaml、`npcs/` 五張 persona 人格卡、`quests/` 主線與四支線；經考據／紅隊／五感三視角審查修訂，欄位對齊 link-start 文字引擎健檢（environment／persona／world_flags_set／boss）。已合併（PR #178）。
-- **v0.2（本版）**：[`monsters.md`](./monsters.md) 五區怪物圖鑑（草食／掠食／菁英分級與分帶行為）、[`items/`](./items/) 六件道具規格（獵照、驅獸哨、裂蹄投擲刃組、高地秘銀、地龍鱗片、古森琥珀樹脂）、[`economy.md`](./economy.md)（競標底價帶、試獵照定價、哨站基金模型與一週帳目範例）、[`guilds/`](./guilds/) 三份公會檔案（無印會偷獵集團、獸道攻略團、獸道守望會，據目前所知為全站首例）、英文版 [`README.en.md`](./README.en.md)、[`art-prompts.md`](./art-prompts.md) 美術提示詞包，以及 `docs/demos/floor-034/` 生態狀態機互動原型（2D 告示板，狀態機可直接操作驗證）。
-- **後續規格演進**：草食／掠食雙子指數、原創配樂實檔（目前僅 audio.md 規格，無音檔）、3D demo（共用資產庫拼哨站鎮＋生態告示板 UI）。
-- 狀態維持 draft（🟡 骨架建設中）：v0.2 後規格面接近 🔵 規格完備，但缺原創配樂實檔，未達門檻、不自封完工；生態告示板 demo 為 2D 互動原型，不構成 🟣 3D 實機。歡迎 Tier 2 相容擴寫。
+- **v0.2**：[`monsters.md`](./monsters.md) 五區怪物圖鑑（草食／掠食／菁英分級與分帶行為）、[`items/`](./items/) 六件道具規格（獵照、驅獸哨、裂蹄投擲刃組、高地秘銀、地龍鱗片、古森琥珀樹脂）、[`economy.md`](./economy.md)（競標底價帶、試獵照定價、哨站基金模型與一週帳目範例）、[`guilds/`](./guilds/) 三份公會檔案（無印會偷獵集團、獸道攻略團、獸道守望會，據目前所知為全站首例）、英文版 [`README.en.md`](./README.en.md)、[`art-prompts.md`](./art-prompts.md) 美術提示詞包，以及 `docs/demos/floor-034/` 生態狀態機互動原型（2D 告示板，狀態機可直接操作驗證）。
+- **v1.0**：原創配樂實檔 [`audio/`](./audio/) 四首（哨站鎮主城主題／獸道獵場野外氛圍／獸王巢穴迷宮氛圍／《裂蹄》Boss 戰，OGG＋MIDI，CC BY-SA 4.0，哨號動機 D–A–F# 貫穿、Boss 變形 D–A–Ab），規格與分段時間點見 [`audio.md`](./audio.md) §4。
+- **v1.1（本版）**：`docs/demos/floor-034/` 升級為 WebGL 3D 哨站鎮第一期（LINK START、9 地標、實體生態告示板即時結算、5 名 NPC 時程對話、主線第一幕領獵照、主城配樂、SAO HUD、三檔畫質）；2D 生態告示板原型保留為 `board.html`，與 3D 共用 `ecology.js` 狀態機模組；場景縮放 0.38（鎮半徑 450m → 171m 可玩密度），規格座標不變。
+- **後續規格演進**：草食／掠食雙子指數、3D 第二期獵區與生態可視化、第三期獸王巢穴與 Boss。
+- 狀態申請 beta3d（🟣 3D 實機演進中）：規格面（核心 4 檔、五名完整作息 NPC、world_flags 主線閉環、機讀空間／數值表、原創配樂實檔）已齊備並於 v1.0 申請 🔵 審核；本版 3D 哨站鎮第一期上線，申請 🟣 認定，段位由維護者裁定、不自封完工。歡迎 Tier 2 相容擴寫。

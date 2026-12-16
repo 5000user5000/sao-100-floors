@@ -171,7 +171,7 @@ export const LANDMARKS = {
     id: 'belltower',
     name: '雙擺青銅潮鐘樓 & 潮痕亭',
     zone: 'brinehold',
-    x: -82, z: 22, elev: 32,
+    x: -86.5, z: 14.5, elev: 32,
     safe: true,
     note: 'E2 青銅大鐘報時 45/20/5m・海因茨與洛緹常駐區'
   },

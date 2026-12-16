@@ -74,7 +74,7 @@ boss_fsm_spec:
   dimensions_m: { length: 10.0, head_height: 4.0 }  # canon_anchor
   states:
     - id: "AIRBORNE_PATROL"
-      condition: "hp_pct > 30"
+      condition: "25 < hp_pct <= 60"  # 只在 Phase 2 首飛（60%~25%）啟動；Phase 1 地面威壓不啟動、Phase 3 狂暴飛行另計，不與 Phase 1 重疊
       mechanics: ["melee_unreachable", "aerial_fireball", "shadow_telegraph"]
       exit_trigger: "dive_slam_or_timer_end"
     - id: "DEADLY_GAZE_CAST"
@@ -102,3 +102,13 @@ boss_fsm_spec:
 
 ## 與封口費分支連動
 收封口費取得的破勢情報只給數值（前腳倍率、空檔秒數），不給飛行階段解法——情報有邊界，灰帽不賣沒人活著賣過的東西。
+
+## 7. Demo 實作狀態（誠實標示，2026-12-15 核對）
+
+| 規格招式 | Demo 狀態 |
+| :--- | :--- |
+| 火焰吐息、威壓的視線、爪擊、尾擊、斷腳破勢、飛行影子判落點 | 已做 |
+| Phase 2 俯衝吐息沿直線噴流掃過場地 | 未做：Demo 俯衝只有落地震波，沒有噴流判定 |
+| 四象限籠門釋放草原甲蟲群 | 未做：Demo 只有開門事件與狀態文字，沒有甲蟲實體與干擾邏輯 |
+| Boss 戰三階段動態音軌（audio.md §4） | 最小實作：soundscape.setBossPhase 接 phase 事件，Phase 2 疊程序化鐵鏈打擊層、Phase 3 降低底層曲音量並疊鼓與鈴鐺鏈（provisional）；ogg 為單一混音檔無分軌 stem，抽掉旋律的完整版未做 |
+| 威壓視線 20 級達標只緩速 | 程式分支已做，Demo 預設等級 15 碰不到；以 `?level=20` 可驗達標分支，門檻與等級帶對齊待維護者裁決 |

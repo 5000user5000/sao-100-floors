@@ -1,0 +1,80 @@
+# 全感官環境規格（Sensory Environment Spec v0.1 骨架）
+# 第 19 層：哥布林巢穴與陷阱森林
+# 原則：全程無魔法；威脅只來自物理陷阱、機關、伏擊與數量。
+floor: 19
+zone_id: "floor-019-goblin-warren-trapwood"
+zone_name: "哥布林巢穴與陷阱森林（Goblin Warren & Trapwood）"
+human_curator: "@ben-tang-hk"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.2
+  magic: "none；不加入魔法設定"
+  hazard_sources:
+    - "捕獸夾、落穴、毒箭等物理陷阱"
+    - "吊籠、滾石、地面陷阱格等機關"
+    - "哥布林伏擊與數量優勢"
+
+climate:
+  base_temp_c:
+    day: 22.0
+    night: 16.0
+  humidity_percent: 75
+  wind:
+    dominant_direction: "variable"
+    speed_m_s_range: [0.5, 3.0]
+    gust_character: "林間風弱，枯葉聲與細微金屬聲比風聲更重要"
+  weather_cycle:
+    - state: "overcast"
+      probability: 0.55
+    - state: "light_rain"
+      probability: 0.30
+    - state: "clear"
+      probability: 0.15
+
+lighting:
+  trap_town: "破落村莊日光，商舖內光線昏暗，方便偽裝哥布林隱藏身分"
+  trapwood: "林間光線斑駁，地面陷阱多藏於枯葉與陰影下"
+  warren: "地下巢穴三層，越深越暗；只靠物理光源與隧道開口透光"
+
+zones:
+  - id: "trap-town"
+    name_zh: "陷阱鎮"
+    role: "主城／人類前哨站；大半商舖由偽裝哥布林經營，包括出售假地圖的黑店"
+    main_event: "假地圖事件：商隊被假地圖引去巢穴，玩家要分辨哪個 NPC 講真話"
+  - id: "trapwood"
+    name_zh: "陷阱森林"
+    role: "地面遍布捕獸夾、落穴、毒箭機關；安全路線靠任務線索與 NPC 提示"
+    warning_cue: "踩中陷阱前有細微金屬聲作為提示"
+  - id: "goblin-warren"
+    name_zh: "地下巢穴"
+    layers:
+      - "第一層：雜兵"
+      - "第二層：薩滿（部落階級稱謂，手段仍限於陷阱、機關、伏擊與數量）"
+      - "第三層：哥布林王"
+    role: "錯綜複雜的隧道網；越深哥布林階級越高"
+
+sensory_details:
+  sight:
+    - "林間光線斑駁"
+    - "破落村莊與偽裝商舖"
+    - "地下隧道逐層變暗"
+  sound:
+    - "遠處哥布林敲擊聲與尖笑"
+    - "腳下枯葉聲"
+    - "陷阱觸發前的細微金屬聲"
+  smell:
+    - "潮濕泥土味"
+    - "腐木味"
+  touch:
+    - "潮濕空氣與泥濘地面"
+    - "枯葉下不平整的陷阱地面"
+
+# ── 全服共用天空（docs/shared/sky）────────────────────────────
+shared_sky:
+  preset: "../../docs/shared/sky/presets/floor-019.json"
+  schema: "../../docs/shared/sky/sky-preset.schema.json"
+  readme: "../../docs/shared/sky/README.md"
+  notes: "濕度 75%、陰天為主；preset 只覆寫霧氣 density 0.0012、雲覆蓋 0.68、星光 0.55，未實機驗證。樹冠屬實體結構，由本層繪製；天幕高度同地圖座標未定，不寫入 preset。"
