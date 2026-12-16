@@ -76,7 +76,7 @@ button:focus-visible{outline:3px solid var(--vermilion);outline-offset:2px}
 "use strict";
 const $=id=>document.getElementById(id);
 const S={mode:'3d',px:0,pz:44,yaw:Math.PI,php:100,stage:0,flag:null,supply:3,
- boss:{hp:400,active:false,x:0,z:-72,state:'idle',t:0,face:0},atkT:0,feintT:0,dodgeT:0,burstT:0,hurtT:0,over:false,time:0,dlgOpen:false,panel:null};
+ boss:{hp:400,active:false,x:0,z:-72,state:'idle',t:0,face:0},atkT:0,feintT:0,dodgeT:0,burstT:0,hurtT:0,over:false,time:0,dlgOpen:false,panel:null,vx:0,vz:0,atkBuf:0,atkBufBurst:false,dodgeBuf:0}; // vx/vz 移動平滑、atkBuf/dodgeBuf 輸入緩衝（手感包）
 const NPCS=[{id:'master',name:'神無月宗一郎（道場師範）',x:18,z:36,c:0x33415e,tier:'Tier5 WORLD_UNIQUE',
   knows:'一文字看破居合、佯攻與風向架勢',notKnows:'假捷徑的真相（需玩家查證）',
   sched:[[6,18,36,'道場晨練'],[11,12,28,'參道巡視'],[15,18,36,'道場授課'],[19,14,40,'道場靜坐']]},
@@ -182,11 +182,11 @@ function act(code){
  if(S.panel||S.over||S.dlgOpen)return; // 面板暫停期間只接受面板切換鍵，不出招／不用補給／不對話
  if(code==='KeyF')talk(); // F 只互動對話，附近無人也不耗補給
  if(code==='KeyR')useSupply(); // R 只補給，近 NPC 也不誤開對話
- if(code==='KeyE'&&S.atkT<=0&&S.dodgeT<=0){S.atkT=.9;sfxWhoosh();swordSkill()} // E 只劍技
- if(code==='KeyJ'&&S.atkT<=0&&S.dodgeT<=0){S.atkT=.9;sfxWhoosh();swordSkill()}
- if(code==='KeyQ'&&S.burstT<=0&&S.dodgeT<=0){S.burstT=6;S.atkT=.9;sfxWhoosh();swordSkill(true)}
+ // 手感包：輸入緩衝 150ms（冷卻尾段先按不吞鍵）＋閃避尾段 150ms 可接劍技，固定步長內消化、決定性不變
+ if(code==='KeyE'||code==='KeyJ'){if(S.atkT<=0&&S.dodgeT<=.15){S.atkT=.9;sfxWhoosh();swordSkill()}else{S.atkBuf=.15;S.atkBufBurst=false}} // E 只劍技
+ if(code==='KeyQ'){if(S.burstT<=0&&S.dodgeT<=.15){S.burstT=6;S.atkT=.9;sfxWhoosh();swordSkill(true)}else if(S.burstT<=.15){S.atkBuf=.15;S.atkBufBurst=true}}
  if(code==='KeyK'&&S.feintT<=0){S.feintT=.5;sfxWhoosh();feint()}
- if((code==='Space'||code==='ShiftLeft'||code==='ShiftRight')&&S.dodgeT<=0){S.dodgeT=.45;S.dodgeAt=S.time;beep(300,.08)}}
+ if(code==='Space'||code==='ShiftLeft'||code==='ShiftRight'){if(S.dodgeT<=0){S.dodgeT=.45;S.dodgeAt=S.time;beep(300,.08)}else S.dodgeBuf=.12}}
 function nearNPC(){return NPCS.find(n=>Math.hypot(S.px-n.x,S.pz-n.z)<3.2)}
 function dlg(name,text,btns){S.dlgOpen=true;for(const k in keys)keys[k]=0;joy.x=joy.y=0;$('dlg').style.display='block';$('dlgName').textContent=name;$('dlgText').textContent=text;
  const d=$('dlgBtns');d.innerHTML='';btns.forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;
@@ -283,13 +283,26 @@ function update(dt){if(S.panel){hudTick(dt,S.boss);return} // 系統面板暫停
  if(zn.includes('安全圈')&&!S.over&&S.php<100&&S.php>0)S.php=Math.min(100,S.php+1.2*dt); // 安全圈自然回復（The Seed 規格）
  let mx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
  let mz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+joy.y;
- const L=Math.hypot(mx,mz);if(L>.1&&!S.dlgOpen){mx/=Math.max(1,L);mz/=Math.max(1,L);
+ const L=Math.hypot(mx,mz);
+ // 手感包：速度平滑（起步/停步 ~90ms 漸入漸出、轉向不瞬切），目標速度不變、極速不變；
+ // 閃避期間加速率加倍保爆發感。固定步長積分，120Hz 與 60Hz 軌跡一致。
+ let tvx=0,tvz=0;
+ if(L>.1&&!S.dlgOpen){mx/=Math.max(1,L);mz/=Math.max(1,L);
   const sp=S.dodgeT>0?13:7.5,sin=Math.sin(S.yaw),cos=Math.cos(S.yaw);
   // 前向=(sin,cos)（yaw=π 朝北 -z），右向=(-cos,sin)：D 向右、A 向左
-  const wx=(-mx*cos-mz*sin)*sp*dt,wz=(mx*sin-mz*cos)*sp*dt;
-  if(collide(S.px+wx,S.pz))S.px+=wx; // 軸分離滑動；collide 回傳布林，熱路徑零陣列分配（憲章鐵律9）
-  if(collide(S.px,S.pz+wz))S.pz+=wz}
+  tvx=(-mx*cos-mz*sin)*sp;tvz=(mx*sin-mz*cos)*sp}
+ const accK=1-Math.exp(-dt*(S.dodgeT>0?22:(tvx||tvz)?11:16)); // 無輸入減速較快，停步滑行 ~0.45m 不黏不滑
+ S.vx+=(tvx-S.vx)*accK;S.vz+=(tvz-S.vz)*accK;
+ if(Math.abs(S.vx)>.01||Math.abs(S.vz)>.01){
+  if(collide(S.px+S.vx*dt,S.pz))S.px+=S.vx*dt;else S.vx=0; // 軸分離滑動；撞牆清該軸速度不黏牆
+  if(collide(S.px,S.pz+S.vz*dt))S.pz+=S.vz*dt;else S.vz=0}
  S.atkT-=dt;S.feintT-=dt;S.dodgeT-=dt;S.burstT-=dt;S.hurtT-=dt;
+ // 輸入緩衝消化：冷卻一結束立刻出招，不必抓幀重按
+ if(S.atkBuf>0){S.atkBuf-=dt;
+  if(S.atkT<=0&&S.dodgeT<=.15&&(!S.atkBufBurst||S.burstT<=0)&&!S.dlgOpen&&!S.over){
+   if(S.atkBufBurst)S.burstT=6;S.atkT=.9;sfxWhoosh();swordSkill(S.atkBufBurst);S.atkBuf=0}}
+ if(S.dodgeBuf>0){S.dodgeBuf-=dt;
+  if(S.dodgeT<=0&&!S.dlgOpen&&!S.over){S.dodgeT=.45;S.dodgeAt=S.time;beep(300,.08);S.dodgeBuf=0}}
  if(S.stage===2&&Math.hypot(S.px,S.pz+72)<=19.2){S.stage=3;startBoss()} // 進入結界圈才觸發：東側自然路線不會在圈外開戰卡死
  const b=S.boss;
  if(b.active&&!S.over&&!S.dlgOpen){b.face=Math.atan2(S.px-b.x,S.pz-b.z);const d=facingBoss();b.t-=dt;
@@ -338,7 +351,7 @@ $('infoBtn').onclick=()=>{if(S.panel){S.panel=null;if(infoHTML!==null)$('info').
 </script>
 <script>
 let T=null,scene,cam,ren,playerMesh,bossMesh,teleMesh,ringMesh,barrierMesh,leaves,frames=0,fpsT=performance.now();
-let sunLight,hemiLight,fillLight,skyDome,envRT=null,qaGrounds=[],qaActors=[],playerTrail=null,bossTrail=null,waterMats=null,lanternLights=[],bambooInst,leafInst,npcMeshes=[],wetMats=[],weatherUniforms=[],post=null,shadowCell='',shadowUpdates=0,lastShadowAt=0;
+let sunLight,hemiLight,fillLight,skyDome,envRT=null,qaGrounds=[],qaActors=[],heavyProps=[],heavyCullT=0,playerTrail=null,bossTrail=null,waterMats=null,lanternLights=[],bambooInst,leafInst,npcMeshes=[],wetMats=[],weatherUniforms=[],post=null,shadowCell='',shadowUpdates=0,lastShadowAt=0;
 const QUALITY_TIERS={ // 工程手記：DPR 硬上限 1.55；高畫質 3072 靜態陰影快取
  high:{label:'高',pr:1.55,shadow:3072,extent:46,bambooShadow:true,contact:.62,ao:14,bloom:.14},
  medium:{label:'中',pr:1.25,shadow:2048,extent:38,bambooShadow:true,contact:.48,ao:10,bloom:.11},
@@ -684,7 +697,7 @@ function renderFrame(){
  post.compMat.uniforms.uExposure.value=1.08+Seed.weather.sun*.05-Seed.weather.wet*.04+(S.boss.active?.07:0);
  for(let i=0;i<weatherUniforms.length;i++)if(weatherUniforms[i].uTime)weatherUniforms[i].uTime.value=S.time;
  if(waterMats)waterMats.forEach(m=>m.uniforms.uTime.value=S.time);
- ren.setRenderTarget(post.sceneRT);ren.render(scene,cam);const sceneCalls=ren.info.render.calls;
+ ren.setRenderTarget(post.sceneRT);ren.render(scene,cam);const sceneCalls=ren.info.render.calls;document.documentElement.dataset.sceneTriangles=ren.info.render.triangles;
  ren.setRenderTarget(post.lightRT);ren.render(post.brightScene,post.quadCam);
  ren.setRenderTarget(null);ren.render(post.compScene,post.quadCam);
  document.documentElement.dataset.drawCalls=sceneCalls+2;
@@ -792,6 +805,10 @@ async function loadAssets(){try{
   m.scale.setScalar(sc);
   m.position.set(-center.x*sc,-box.min.y*sc,-center.z*sc);
   wrap.add(m);scene.add(wrap);qaActors.push(wrap);
+  // 效能包：共用重模型（結晶95k/佈告欄95k/食人花131.8k tris）登記距離剔除，
+  // 霧外不可見者不進場景 pass；半徑隨天氣能見度、遲滯 10m 防邊界閃爍。
+  if(name.startsWith('polyhedron-crystal')||name.startsWith('maneater-flytrap')||name==='quest-board')
+   heavyProps.push({obj:wrap,x,z});
   const clip=!isClone&&gltf.animations&&gltf.animations[0]; // 複製株靜態，避免蒙皮骨骼共用錯位
   if(clip){const mx=new T.AnimationMixer(m);mx.clipAction(clip).play();assetMixers.push(mx)}
   return wrap}
@@ -807,8 +824,9 @@ async function loadAssets(){try{
   else if(name==='polyhedron-crystal'){ // 結晶：竹取町廣場＋迷宮入口＋演武場邊，微發光
    [[4.2,42,1.35],[-4.6,-19,1.1],[11.5,-63,1.5]].forEach(([x,z,h],j)=>{
     const c=placeShared(g,name+'-'+j,x,z,h,j*1.1);
-    c.traverse(o=>{if(o.isMesh&&o.material&&'emissive' in o.material){
-     o.material=o.material.clone();o.material.emissive=new T.Color(0x1d4a3a);o.material.emissiveIntensity=.5}})})}
+    c.traverse(o=>{if(o.isMesh){o.castShadow=false; // 發光結晶不投陰影，省靜態陰影重算成本
+     if(o.material&&'emissive' in o.material){
+     o.material=o.material.clone();o.material.emissive=new T.Color(0x1d4a3a);o.material.emissiveIntensity=.5}}})})}
   else if(name==='quest-board'){ // 公會佈告欄：出生點前方町口，面南迎玩家
    placeShared(g,name,-4.8,40,2.7,Math.PI)}
   else if(name==='maneater-flytrap'){ // 食人花：竹海迷宮伏擊點三株（有動畫自動播）
@@ -1173,7 +1191,7 @@ function snapPrev(){prevPos.px=S.px;prevPos.pz=S.pz;prevPos.bx=S.boss.x;prevPos.
  for(let i=0;i<NPCS.length&&i<4;i++){prevPos.npc[i*2]=NPCS[i].x;prevPos.npc[i*2+1]=NPCS[i].z}}
 snapPrev();
 window.__SIM__={step:STEP,get steps(){return simSteps},get alpha(){return simAlpha},
- get state(){return{px:S.px,pz:S.pz,time:S.time,stage:S.stage,bossState:S.boss.state,bossT:S.boss.t,bossX:S.boss.x,bossZ:S.boss.z,php:S.php}}};
+ get state(){return{px:S.px,pz:S.pz,time:S.time,stage:S.stage,bossState:S.boss.state,bossT:S.boss.t,bossX:S.boss.x,bossZ:S.boss.z,php:S.php,atkT:S.atkT,dodgeT:S.dodgeT,vx:S.vx,vz:S.vz,atkBuf:S.atkBuf,dodgeBuf:S.dodgeBuf}}};
 function loop(now){requestAnimationFrame(loop);const frameDt=Math.min(.25,Math.max(0,(now-last)/1000));last=now;
  acc+=frameDt;let steps=0;
  while(acc>=STEP-1e-9&&steps<MAX_STEPS){snapPrev();update(STEP);acc=Math.max(0,acc-STEP);steps++;simSteps++}
@@ -1254,6 +1272,14 @@ function loop(now){requestAnimationFrame(loop);const frameDt=Math.min(.25,Math.m
    sharedClock.setHours(_skyH);sharedSky.update(sharedClock.ms,dt,{previewSpeed:60});
    const _sh=Math.floor(Seed.clockMin);if(_sh!==sharedSky._lastMin){sharedSky._lastMin=_sh;document.documentElement.dataset.skyHour=_skyH.toFixed(2);document.documentElement.dataset.floorHour=_fh.toFixed(2)}}
   bgmSync(false);
+  heavyCullT-=dt; // 重模型距離剔除 4Hz 檢查即可（玩家極速 13m/s，遲滯帶 10m 不閃爍）
+  if(heavyCullT<=0&&heavyProps.length){heavyCullT=.25;
+   const vis=Seed.weather.vis,rIn=Math.max(34,Math.min(72,vis*.85)),rOut=rIn+10;let shown=0;
+   for(let i=0;i<heavyProps.length;i++){const h=heavyProps[i];
+    const d=Math.hypot(h.x-S.px,h.z-S.pz);
+    h.obj.visible=h.obj.visible?d<rOut:d<rIn;if(h.obj.visible)shown++}
+   document.documentElement.dataset.heavyVisible=shown+'/'+heavyProps.length;
+   document.documentElement.dataset.heavyCullRadius=rIn.toFixed(0)}
   renderFrame();
  }else draw2D()}
 addEventListener('resize',()=>{if(ren&&cam){ren.setSize(innerWidth,innerHeight);resizePost();
