@@ -181,3 +181,7 @@ world_flag_hooks:
     effect: "外殼鋼管發出固定 220 Hz 低鳴，怪物群逼近擾動氣流時音高明顯上移，提供全城 15 秒預警，但迷宮聽覺干擾提高"
   - flag: "flag_f080_unwritten_roster_engraved"
     effect: "星穹觀測懸橋青銅名板新增刻痕紀錄（搭配 flag_f080_roster_name 與 flag_f080_roster_tag：fallen / living_rear），並傳遞至 F090 蒼穹迴廊事件"
+  - flag: "flag_f080_caravan_song_heard"
+    effect: "玩家聽過商隊拉車歌：可跟卡蓮說起拉車歌，萊因哈特會說出歌的來歷（劇情旗標，不改變環境數值）"
+  - flag: "flag_f080_smith_clue_linked"
+    effect: "卡蓮把歌詞和校準記號連起來之後：偶爾問起往上有沒有看到那套記號（劇情旗標，不改變環境數值）"
