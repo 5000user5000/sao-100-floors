@@ -1,0 +1,44 @@
+{
+  "$schema": "../sky-preset.schema.json",
+  "id": "floor-088",
+  "floor": 88,
+  "sample": true,
+  "name": {
+    "zh": "（範例）第 88 層・平流層極光",
+    "en": "(sample) Floor 88 · Stratospheric aurora"
+  },
+  "notes": "Sample only (floor unclaimed). Act IX: almost looking straight into the star sea, deep stratospheric blue by day, and at night the dome replays aurora curtains (STRATA_BIBLE Act IX climate). Thin air → darker zenith.",
+  "dome": {
+    "heightM": 300,
+    "seams": 0.25
+  },
+  "atmosphere": {
+    "turbidity": 0.4,
+    "rayleigh": 0.75,
+    "exposure": 1.05
+  },
+  "fog": {
+    "density": 0.00015,
+    "horizonHaze": 0.2
+  },
+  "clouds": {
+    "coverage": 0.12,
+    "density": 0.5,
+    "speed": 1.5,
+    "altitudeM": 3000,
+    "windDeg": 30
+  },
+  "stars": {
+    "brightness": 1.8,
+    "milkyWay": 2.0
+  },
+  "specials": {
+    "aurora": {
+      "intensity": 1.4,
+      "colorA": "#2dff9a",
+      "colorB": "#b04dff",
+      "speed": 1.0,
+      "nightOnly": true
+    }
+  }
+}

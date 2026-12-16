@@ -37,8 +37,11 @@ export function setupLighting(scene, renderer, camera, data, mood = 'afternoon')
   scene.add(sun);
   const fill = new THREE.DirectionalLight(kelvinColor(data.kelvinSunset), 0.5);
   fill.position.set(80, 30, -60); scene.add(fill);
-  let pipeline = null;
-  try { pipeline = createAincradCinemaPipeline(renderer, camera); pipeline?.setMood(mood); } catch { pipeline = null; }
+  // Red line: shared lighting must really run — no silent try/catch downgrade.
+  const pipeline = createAincradCinemaPipeline(renderer, camera);
+  if (pipeline) { pipeline.setMood(mood); console.info('[F030] aincrad-lighting pipeline active, mood =', mood); }
+  else console.warn('[F030] aincrad-lighting unavailable (WebGL2 required); direct renderer fallback');
+  if (typeof window !== 'undefined') window.__F030_LIGHTING__ = { pipeline: !!pipeline, mood };
   new RGBELoader().load(`${PBR_BASE}aincrad_sky_1k.hdr`, hdr => {
     try {
       const pmrem = new THREE.PMREMGenerator(renderer);
@@ -49,6 +52,16 @@ export function setupLighting(scene, renderer, camera, data, mood = 'afternoon')
   return { pipeline, sun, hemi };
 }
 
+export function makeNameSprite(text) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(8,16,24,0.62)'; g.beginPath(); g.roundRect(18, 10, 220, 44, 12); g.fill();
+  g.strokeStyle = 'rgba(127,212,193,0.85)'; g.stroke();
+  g.fillStyle = '#eef6f2'; g.font = '600 25px "Noto Serif TC", serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 33);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  sp.scale.set(2.6, 0.65, 1); sp.position.y = 2.65; return sp;
+}
 export class WorldEngine {
   constructor(canvas, data, ui) {
     this.data = data; this.ui = ui; this.quality = 'balanced';
@@ -64,12 +77,12 @@ export class WorldEngine {
     this.player = makeFigure(0x22262e, 1); this.player.position.set(0, 0, 18); this.scene.add(this.player);
     loadSharedModel('player_swordsman.glb', 1.78).then(m => { if (m) { this.player.children.forEach(c => c.visible = false); this.player.add(m); } });
     // also connect shared glb-rig-loader manifest check (zero duplicate binaries)
-    import('../floor-001/glb-rig-loader.js').then(m => m.getEnabledModelSet?.()).catch(() => {});
     this.ally = makeFigure(0x8a3324, 1); this.ally.position.set(3, 0, 20); this.scene.add(this.ally);
     this.npcs = data.npcs.map(n => {
       const mesh = makeFigure(n.color, 1); mesh.position.set(n.pos[0], 0, n.pos[1]); this.scene.add(mesh);
       loadSharedModel(n.id === 'bruno' ? 'npc_blacksmith.glb' : 'npc_argo.glb', 1.72)
         .then(m => { if (m) { mesh.children.forEach(c => c.visible = false); mesh.add(m); } });
+      mesh.add(makeNameSprite(n.name)); // flagship: floating NPC nameplate [Original]
       return { def: n, mesh, talkIdx: 0 };
     });
     this.monsters = data.monsters.map(m => {

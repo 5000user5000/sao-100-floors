@@ -1,0 +1,450 @@
+# 第 072 層空間拓撲與 3D 座標規格（Floor 072 Spatial Map Spec）v0.3
+# 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
+# 所有高度皆明確使用 floor_z（可行走地面高度）與 top_z（結構頂部高度）
+# 來源分層：原作正典僅 Ozmalt / Agarla Village 兩個地名；「解析而非純戰鬥、限時壓力」
+#   為官方實境解謎活動非正典借用，世界觀內包裝為機關時序與情報戰；
+#   本檔案全部座標、建築與機關位置皆為本計畫原創。
+# ai_assisted: true（Muse 協助起草，層主 @xela0227 審核定稿）
+
+floor: 72
+map_version: "0.3"
+name_zh: "第 072 層：歐茲摩特與密碼之城"
+name_en: "Floor 072: Ozmalt, the City of Ciphers"
+strata_act: 7
+ai_assisted: true
+human_curator: "@xela0227"
+
+coordinate_system:
+  origin: "樓層圓盤中心 (0, 0, 0)"
+  axes: "x 向東、y 向北、z 向上（公尺）"
+  z_zero: "主城中央偏南石台頂面（轉移門廣場地面）"
+  gltf_axes: "X = 東、Y = 上、-Z = 北（Three.js / glTF 慣例：pos.x → X，floor_z → Y，pos.y → -Z）"
+  angle_convention: "方位角自正北順時針（0° = 北、90° = 東），與符號環刻度一致"
+
+dimensions:
+  diameter_m: 2900.0
+  radius_m: 1450.0
+  slab_bottom_z_m: -40.0
+  ceiling_z_m: 120.0              # 對齊 environment.yaml sky_dome_ceiling_height_m
+  steel_visibility_percent: 65     # Act VII；越往外緣鋼鐵桁架露出越多
+
+# 拓撲總覽（對齊 README ASCII 圖）：
+#   主城中央偏南（廣場 → 主街區 → 解析工坊區，由南向北）
+#   北面符號石林（西北）與倒置鐘塔遺跡（北中），迷宮塔在最北緣
+#   機關橋橫跨石林東側裂谷，連接石林與工坊區北側高地（時序開合）
+#   Agarla 村在西南峽谷，密碼機關門守護，正常地圖不顯示（hidden: true）
+
+zones:
+  - id: "teleport-gate-plaza"
+    sub_zone_id: "floor-072-teleport-plaza"
+    name_zh: "轉移門廣場・符號環"
+    name_en: "Teleport Gate Plaza & Symbol Ring"
+    type: "main_town"
+    safe_zone: true
+    center: { x: 0.0, y: -820.0 }
+    floor_z: 0.0
+    top_z: 18.0                    # 轉移門門框頂部
+    radius_m: 95.0
+    connections: ["ozmalt-main-street", "agarla-cipher-gate"]
+    npcs: ["npc-f072-cyrus"]
+    quests: ["quest-f072-main-unreadable-floor"]
+    note: "放射狀石板廣場，地面符號環是全層機關的時鐘；主線觸發與符號教學場景。灰盒優先範圍。"
+
+  - id: "ozmalt-main-street"
+    sub_zone_id: "floor-072-main-street"
+    name_zh: "歐茲摩特主街區"
+    name_en: "Ozmalt Main Street District"
+    type: "main_town"
+    safe_zone: true
+    center: { x: 0.0, y: -560.0 }
+    floor_z: 0.0
+    top_z: 32.0                    # 石造塔樓屋頂（檔案館最高）
+    size_m: { x: 380.0, y: 340.0 }
+    connections: ["teleport-gate-plaza", "analysts-archive", "intel-exchange", "analyst-workshop-district", "frontline-relay-bastion"]
+    npcs: ["npc-f072-cyrus", "npc-f072-vera"]
+    quests: ["quest-f072-main-unreadable-floor", "quest-f072-side-false-intel"]
+    note: "石造塔樓、檔案館、情報交易所；外牆可讀銘文與機關門，價格牌以符號書寫。灰盒優先範圍（主街一條）。"
+
+  - id: "analysts-archive"
+    sub_zone_id: "floor-072-archive"
+    name_zh: "解析士公會檔案館"
+    name_en: "Analysts' Guild Archive"
+    type: "main_town"
+    safe_zone: true
+    center: { x: -110.0, y: -500.0 }
+    floor_z: 0.0
+    top_z: 32.0
+    size_m: { x: 70.0, y: 55.0 }
+    connections: ["ozmalt-main-street"]
+    npcs: ["npc-f072-cyrus"]
+    quests: ["quest-f072-main-unreadable-floor", "quest-f072-side-false-intel", "quest-f072-side-lost-cipher"]
+    note: "賽勒斯下午接待、夜間二樓整理拓本（窗格燈火對應 environment.yaml 夜間光源）；Boss 情報登記處。"
+
+  - id: "intel-exchange"
+    sub_zone_id: "floor-072-intel-exchange"
+    name_zh: "情報交易所"
+    name_en: "Intel Exchange"
+    type: "main_town"
+    safe_zone: true
+    center: { x: 120.0, y: -520.0 }
+    floor_z: 0.0
+    top_z: 16.0
+    size_m: { x: 80.0, y: 60.0 }
+    connections: ["ozmalt-main-street"]
+    npcs: ["npc-f072-vera"]
+    quests: ["quest-f072-side-false-intel", "quest-f072-main-unreadable-floor"]
+    note: "薇拉攤位在交易所東側；夜間收市，攤位留符號留言牌。"
+
+  - id: "analyst-workshop-district"
+    sub_zone_id: "floor-072-workshop-district"
+    name_zh: "解析工坊區"
+    name_en: "Analyst Workshop District"
+    type: "main_town"
+    safe_zone: true
+    center: { x: 80.0, y: -250.0 }
+    floor_z: 2.0
+    top_z: 20.0
+    radius_m: 150.0
+    connections: ["ozmalt-main-street", "mechanism-bridge", "symbol-stone-forest"]
+    npcs: ["npc-f072-cyrus"]
+    quests: ["quest-f072-main-unreadable-floor", "quest-f072-side-lost-map"]
+    note: "主城北緣；賽勒斯傍晚情報簡報會、測繪者尋人委託發布處；北接機關橋南端高地步道。"
+
+  - id: "frontline-relay-bastion"
+    sub_zone_id: "floor-072-relay-bastion"
+    name_zh: "前線中繼堡壘（補給與簡報設施）"
+    name_en: "Frontline Relay Bastion"
+    type: "main_town"
+    safe_zone: true
+    center: { x: 330.0, y: -620.0 }
+    floor_z: 0.0
+    top_z: 24.0
+    radius_m: 120.0
+    connections: ["ozmalt-main-street", "mechanism-bridge"]
+    npcs: []
+    quests: []
+    note: "街區外圍補給與情報簡報設施、哨戒燈與換班鈴（environment.yaml 聲景）；鋼鐵桁架在此開始外露。"
+
+  - id: "symbol-stone-forest"
+    sub_zone_id: "floor-072-stone-forest"
+    name_zh: "符號石林"
+    name_en: "Symbol Stone Forest"
+    type: "field"
+    safe_zone: false
+    center: { x: -420.0, y: 180.0 }
+    floor_z: 8.0
+    top_z: 34.0                    # 最高銘文石柱
+    size_m: { x: 720.0, y: 680.0 }
+    connections: ["analyst-workshop-district", "mechanism-bridge", "inverted-bell-tower-ruins"]
+    npcs: []
+    quests: ["quest-f072-main-unreadable-floor", "quest-f072-side-lost-cipher", "quest-f072-side-lost-map"]
+    note: "刻滿殘銘的石柱群（柱身薄冰），野外符號情報來源；砂紋蜥（外圍）與齒輪犬（深處/橋一帶）棲地。捷徑開啟後多一條南北縱貫退路。"
+
+  - id: "inverted-bell-tower-ruins"
+    sub_zone_id: "floor-072-bell-tower"
+    name_zh: "倒置鐘塔遺跡"
+    name_en: "Inverted Bell Tower Ruins"
+    type: "field"
+    safe_zone: false
+    center: { x: -80.0, y: 620.0 }
+    floor_z: 18.0
+    top_z: 78.0                    # 半毀鐘塔（鐘面朝下）
+    radius_m: 140.0
+    connections: ["symbol-stone-forest", "labyrinth-tower-entrance"]
+    npcs: []
+    quests: ["quest-f072-main-unreadable-floor", "quest-f072-side-lost-cipher", "quest-f072-side-lost-map"]
+    note: "菁英怪銘文守衛舞台；地圖碎片散落各層（見 interactables）；不規律鐘聲為全層背景音。"
+
+  - id: "mechanism-bridge"
+    sub_zone_id: "floor-072-mechanism-bridge"
+    name_zh: "機關橋（時序開合）"
+    name_en: "Timed Mechanism Bridge"
+    type: "mechanism"
+    safe_zone: false
+    center: { x: 170.0, y: 170.0 }
+    floor_z: 14.0                  # 橋面高於石林地面，跨越東側裂谷
+    top_z: 30.0                    # 橋塔與配重架頂部
+    size_m: { x: 420.0, y: 36.0 }  # 東西向橋身，x = -40..380
+    connections: ["symbol-stone-forest", "bridgehead-stronghold", "analyst-workshop-district"]
+    npcs: []
+    quests: ["quest-f072-main-unreadable-floor", "quest-f072-side-lost-cipher", "quest-f072-side-lost-map"]
+    note: "依廣場符號環時序開合；錯過時序須繞行石林外圍怪物棲地（或走捷徑）。橋墩銘文僅開合空檔可讀。"
+
+  - id: "bridgehead-stronghold"
+    sub_zone_id: "floor-072-bridgehead"
+    name_zh: "機關橋橋頭堡"
+    name_en: "Bridgehead Stronghold"
+    type: "field"
+    safe_zone: false
+    center: { x: 430.0, y: 170.0 }
+    floor_z: 14.0
+    top_z: 26.0
+    radius_m: 55.0
+    connections: ["mechanism-bridge", "frontline-relay-bastion"]
+    npcs: []
+    quests: ["quest-f072-side-lost-map"]
+    note: "機關橋東端；受傷測繪者與最後一片地圖碎片所在（支線三第三幕）。"
+
+  - id: "southwest-canyon"
+    sub_zone_id: "floor-072-sw-canyon"
+    name_zh: "西南峽谷"
+    name_en: "Southwest Canyon"
+    type: "field"
+    safe_zone: false
+    center: { x: -800.0, y: -680.0 }
+    floor_z: -28.0                 # 峽谷底，低於主城石台；擋住西北寒風
+    top_z: 10.0                    # 峽谷兩側岩壁頂部
+    size_m: { x: 580.0, y: 480.0 }
+    connections: ["teleport-gate-plaza", "agarla-cipher-gate"]
+    npcs: []
+    quests: ["quest-f072-side-lost-cipher"]
+    note: "全層少見溫暖角落（炊煙、草木）；入口隱蔽，正常地圖不標示村莊位置。"
+
+  - id: "agarla-cipher-gate"
+    sub_zone_id: "floor-072-agarla-gate"
+    name_zh: "Agarla 村口密碼機關門"
+    name_en: "Agarla Cipher Gate"
+    type: "mechanism"
+    safe_zone: true
+    hidden: true
+    center: { x: -610.0, y: -610.0 }
+    floor_z: -20.0
+    top_z: -4.0
+    radius_m: 30.0
+    connections: ["southwest-canyon", "agarla-village"]
+    npcs: ["npc-f072-toma"]
+    quests: ["quest-f072-side-lost-cipher"]
+    note: "托瑪上午在此檢查符號盤、考驗來訪者讀符；夜間自動落鎖，外來者不得入村。"
+
+  - id: "agarla-village"
+    sub_zone_id: "floor-072-agarla-village"
+    name_zh: "Agarla 村"
+    name_en: "Agarla Village"
+    type: "village"
+    safe_zone: true
+    hidden: true
+    center: { x: -840.0, y: -780.0 }
+    floor_z: -28.0
+    top_z: -14.0                   # 村屋屋頂（峽谷底起算約 14 m）
+    radius_m: 170.0
+    connections: ["agarla-cipher-gate", "agarla-ancestral-shrine"]
+    npcs: ["npc-f072-toma"]
+    quests: ["quest-f072-side-lost-cipher", "quest-f072-main-unreadable-floor"]
+    note: "原作正典地名，村莊細節原創；支線與稀有素材據點，村內 NPC 先考讀符再談交易。"
+
+  - id: "agarla-ancestral-shrine"
+    sub_zone_id: "floor-072-agarla-shrine"
+    name_zh: "Agarla 祖祠"
+    name_en: "Agarla Ancestral Shrine"
+    type: "village"
+    safe_zone: true
+    hidden: true
+    center: { x: -930.0, y: -850.0 }
+    floor_z: -26.0
+    top_z: -8.0
+    radius_m: 45.0
+    connections: ["agarla-village"]
+    npcs: ["npc-f072-toma"]
+    quests: ["quest-f072-side-lost-cipher", "quest-f072-main-unreadable-floor"]
+    note: "機關門三十年未開；開啟後祠內銘文為 Boss 假符號辨識情報來源（flag_f072_agarla_shrine_opened）。"
+
+  - id: "labyrinth-tower-entrance"
+    sub_zone_id: "floor-072-labyrinth-entrance"
+    name_zh: "迷宮塔入口"
+    name_en: "Labyrinth Tower Entrance"
+    type: "labyrinth"
+    safe_zone: false
+    center: { x: 0.0, y: 900.0 }
+    floor_z: 20.0
+    top_z: 44.0                    # 入口門樓（符號時序門）
+    radius_m: 90.0
+    connections: ["inverted-bell-tower-ruins", "labyrinth-tower"]
+    npcs: []
+    quests: ["quest-f072-main-unreadable-floor"]
+    note: "藏在石林最深處以北；門不吃鑰匙、只認符號時序（flag_f072_labyrinth_sequence_known）。"
+
+  - id: "labyrinth-tower"
+    sub_zone_id: "floor-072-labyrinth-tower"
+    name_zh: "迷宮塔與守層 Boss 房"
+    name_en: "Labyrinth Tower & Floor Boss Chamber"
+    type: "labyrinth_and_boss"
+    safe_zone: false
+    center: { x: 0.0, y: 1100.0 }
+    floor_z: 20.0
+    top_z: 120.0                   # 塔頂接天幕（ceiling_z_m）
+    radius_m: 175.0                # 北緣 y = 1275，距圓盤外緣 175 m
+    connections: ["labyrinth-tower-entrance"]
+    npcs: []
+    quests: ["quest-f072-main-unreadable-floor"]
+    boss_id: "boss-floor-072"
+    boss_chamber:
+      name_zh: "解析者・歐茲摩特守門人 Boss 房（圓形石室）"
+      center: { x: 0.0, y: 1100.0 }
+      floor_z: 84.0                # 塔內高層（provisional，待 3D 階段定案）
+      top_z: 108.0                 # 高窗血色暮光斜射入室
+      diameter_m: 64.0
+      ground_symbol_rings_m: [8.0, 16.0, 24.0]   # 三圈可轉動符號環半徑（boss.md）
+      mechanism_pillars: 6         # 牆面六座機關柱，座標見 interactables
+    note: "Boss 房地面三圈符號環與廣場符號環同理；情報完整度決定序列提示與假符號標示。"
+
+  - id: "outer-steel-rim"
+    sub_zone_id: "floor-072-outer-rim"
+    name_zh: "外緣鋼鐵桁架帶"
+    name_en: "Outer Steel Truss Rim"
+    type: "field"
+    safe_zone: false
+    arc_radius_m: 1380.0
+    width_m: 120.0
+    floor_z: -6.0
+    top_z: 36.0
+    connections: ["symbol-stone-forest", "frontline-relay-bastion", "southwest-canyon"]
+    npcs: []
+    quests: []
+    note: "圓盤外緣外露鋼鐵桁架與上下層鋼鐵外壁（鋼鐵可見度 65% 的主要來源）；非主要活動區，灰盒可先以剪影處理。"
+
+routes:
+  - id: "route-plaza-to-main-street"
+    from: "teleport-gate-plaza"
+    to: "ozmalt-main-street"
+    type: "radial_stone_avenue"
+    width_m: 18.0
+    waypoints: [[0.0, -725.0, 0.0], [0.0, -390.0, 0.0]]
+    note: "主街南北軸線；灰盒優先範圍（廣場＋符號環＋主街一條）。"
+  - id: "route-main-street-to-workshop"
+    from: "ozmalt-main-street"
+    to: "analyst-workshop-district"
+    type: "stone_street"
+    width_m: 12.0
+    waypoints: [[40.0, -390.0, 0.0], [80.0, -320.0, 2.0]]
+    note: "主線第一幕限時教學路線：符號環轉到指定位置前抵達工坊。"
+  - id: "route-workshop-to-bridge"
+    from: "analyst-workshop-district"
+    to: "mechanism-bridge"
+    type: "highland_path"
+    width_m: 8.0
+    waypoints: [[160.0, -140.0, 4.0], [260.0, 20.0, 10.0], [330.0, 130.0, 14.0]]
+    note: "工坊區北側高地步道，接機關橋東段南側檢修口。"
+  - id: "route-bridge-crossing"
+    from: "symbol-stone-forest"
+    to: "bridgehead-stronghold"
+    type: "timed_mechanism_bridge"
+    width_m: 10.0
+    waypoints: [[-40.0, 170.0, 14.0], [170.0, 170.0, 14.0], [380.0, 170.0, 14.0]]
+    timing_gate: "flag_f072_symbol_ring_learned"
+    note: "依符號環時序開合；齒輪犬巡邏。錯過時序繞行石林外圍，或走捷徑（flag_f072_stone_forest_shortcut_open）。"
+  - id: "route-workshop-to-stone-forest"
+    from: "analyst-workshop-district"
+    to: "symbol-stone-forest"
+    type: "field_track"
+    width_m: 6.0
+    waypoints: [[-60.0, -160.0, 4.0], [-220.0, -40.0, 8.0], [-330.0, 60.0, 8.0]]
+    note: "石林南緣入口，砂紋蜥棲地；野外情報收集主路線。"
+  - id: "route-stone-forest-to-bell-tower"
+    from: "symbol-stone-forest"
+    to: "inverted-bell-tower-ruins"
+    type: "field_track"
+    width_m: 6.0
+    waypoints: [[-300.0, 420.0, 12.0], [-160.0, 540.0, 18.0]]
+    note: "石林深處北行；銘文守衛活動範圍邊緣。"
+  - id: "route-bell-tower-to-labyrinth"
+    from: "inverted-bell-tower-ruins"
+    to: "labyrinth-tower-entrance"
+    type: "field_track"
+    width_m: 8.0
+    waypoints: [[-40.0, 740.0, 20.0], [0.0, 830.0, 20.0]]
+    note: "迷宮塔入口前最後一段；假情報事件中買過全解的隊伍在此遇險。"
+  - id: "route-plaza-to-agarla"
+    from: "teleport-gate-plaza"
+    to: "agarla-cipher-gate"
+    type: "canyon_path"
+    width_m: 5.0
+    hidden: true
+    waypoints: [[-260.0, -900.0, -4.0], [-470.0, -760.0, -14.0], [-610.0, -610.0, -20.0]]
+    note: "南側石台下切西南峽谷；正常地圖不顯示，讀懂路標符號或完成支線一前置才標示。"
+  - id: "route-stone-forest-shortcut"
+    from: "symbol-stone-forest"
+    to: "bridgehead-stronghold"
+    type: "surveyor_shortcut"
+    width_m: 4.0
+    requires_flag: "flag_f072_stone_forest_shortcut_open"
+    waypoints: [[-120.0, 300.0, 10.0], [120.0, 300.0, 12.0], [380.0, 230.0, 14.0]]
+    note: "支線三完成後開啟的石林捷徑；機關橋錯過時序時的退路。"
+
+# 互動點：供未來 3D 灰盒直接取座標（符號環、機關柱、殘銘、地圖碎片）
+interactables:
+  symbol_ring:
+    zone_id: "teleport-gate-plaza"
+    center: { x: 0.0, y: -820.0, floor_z: 0.0 }
+    rings_m: [12.0, 24.0, 36.0]    # 三圈放射狀刻痕（與 Boss 房地面環同理）
+    segments: 12                   # 每圈 12 格（層主定案 2026-12-16）
+    rotation: "隨時間緩慢轉動一格；全層機關時序以此為準"
+    quests: ["quest-f072-main-unreadable-floor", "quest-f072-side-false-intel"]
+  boss_mechanism_pillars:
+    zone_id: "labyrinth-tower"
+    note: "Boss 房牆面六座機關柱，半徑 26 m 等角分布；依序啟動解鎖（boss.md 三階段序列 4/6/8 格）"
+    pillars:
+      - { id: "pillar-1", pos: { x: 26.0, y: 1100.0, floor_z: 84.0 } }
+      - { id: "pillar-2", pos: { x: 13.0, y: 1122.5, floor_z: 84.0 } }
+      - { id: "pillar-3", pos: { x: -13.0, y: 1122.5, floor_z: 84.0 } }
+      - { id: "pillar-4", pos: { x: -26.0, y: 1100.0, floor_z: 84.0 } }
+      - { id: "pillar-5", pos: { x: -13.0, y: 1077.5, floor_z: 84.0 } }
+      - { id: "pillar-6", pos: { x: 13.0, y: 1077.5, floor_z: 84.0 } }
+  inscription_points:
+    - id: "inscription-stone-forest-deep"
+      name_zh: "石林深處殘銘"
+      pos: { x: -520.0, y: 330.0, floor_z: 8.0 }
+      quests: ["quest-f072-main-unreadable-floor", "quest-f072-side-lost-cipher"]
+    - id: "inscription-bell-tower-mid"
+      name_zh: "倒置鐘塔中層時刻銘文"
+      pos: { x: -80.0, y: 620.0, floor_z: 42.0 }
+      quests: ["quest-f072-main-unreadable-floor", "quest-f072-side-lost-cipher"]
+    - id: "inscription-bridge-pier"
+      name_zh: "機關橋橋墩銘文（開合空檔可讀）"
+      pos: { x: 170.0, y: 150.0, floor_z: 2.0 }
+      quests: ["quest-f072-side-lost-cipher"]
+    - id: "inscription-agarla-shrine"
+      name_zh: "祖祠建村者記錄石板"
+      pos: { x: -930.0, y: -850.0, floor_z: -26.0 }
+      requires_flag: "flag_f072_agarla_shrine_opened"
+      quests: ["quest-f072-side-lost-cipher", "quest-f072-main-unreadable-floor"]
+  map_fragments:
+    note: "支線三地圖碎片四片：三片在倒置鐘塔遺跡各層，一片在橋頭堡"
+    fragments:
+      - { id: "fragment-1", pos: { x: -120.0, y: 580.0, floor_z: 18.0 }, quests: ["quest-f072-side-lost-map"] }
+      - { id: "fragment-2", pos: { x: -50.0, y: 650.0, floor_z: 34.0 }, quests: ["quest-f072-side-lost-map"] }
+      - { id: "fragment-3", pos: { x: -95.0, y: 600.0, floor_z: 52.0 }, quests: ["quest-f072-side-lost-map"] }
+      - { id: "fragment-4", pos: { x: 430.0, y: 170.0, floor_z: 14.0 }, quests: ["quest-f072-side-lost-map"] }
+  cipher_doors:
+    - id: "door-agarla-village-gate"
+      pos: { x: -610.0, y: -610.0, floor_z: -20.0 }
+      note: "村口讀符考驗；夜間落鎖"
+      npcs: ["npc-f072-toma"]
+    - id: "door-agarla-shrine"
+      pos: { x: -905.0, y: -835.0, floor_z: -26.0 }
+      requires_flag: "flag_f072_agarla_shrine_opened"
+      npcs: ["npc-f072-toma"]
+    - id: "door-labyrinth-entrance"
+      pos: { x: 0.0, y: 900.0, floor_z: 20.0 }
+      requires_flag: "flag_f072_labyrinth_sequence_known"
+      note: "只認符號時序，不吃鑰匙"
+
+# NPC 錨點（對齊 npcs/ 人物卡作息；供未來 NPC 模擬與灰盒擺放）
+npc_anchors:
+  - npc_id: "npc-f072-cyrus"
+    anchors:
+      morning: { zone_id: "teleport-gate-plaza", pos: { x: 40.0, y: -800.0, floor_z: 0.0 }, note: "符號環邊記錄晨間位置" }
+      afternoon: { zone_id: "analysts-archive", pos: { x: -110.0, y: -500.0, floor_z: 0.0 }, note: "檔案館接待、情報登記" }
+      evening: { zone_id: "analyst-workshop-district", pos: { x: 80.0, y: -250.0, floor_z: 2.0 }, note: "情報簡報會" }
+      night: { zone_id: "analysts-archive", pos: { x: -110.0, y: -500.0, floor_z: 8.0 }, note: "檔案館二樓整理拓本" }
+  - npc_id: "npc-f072-vera"
+    anchors:
+      morning: { zone_id: "intel-exchange", pos: { x: 145.0, y: -520.0, floor_z: 0.0 }, note: "開市前整理價格牌" }
+      afternoon: { zone_id: "intel-exchange", pos: { x: 145.0, y: -520.0, floor_z: 0.0 }, note: "攤位販售情報" }
+      evening: { zone_id: "intel-exchange", pos: { x: 120.0, y: -500.0, floor_z: 0.0 }, note: "收市後與同行交換消息" }
+      night: { zone_id: "intel-exchange", pos: null, note: "不在交易所；攤位留符號留言牌" }
+  - npc_id: "npc-f072-toma"
+    anchors:
+      morning: { zone_id: "agarla-cipher-gate", pos: { x: -610.0, y: -610.0, floor_z: -20.0 }, note: "村口檢查符號盤、考驗來訪者" }
+      afternoon: { zone_id: "agarla-village", pos: { x: -840.0, y: -780.0, floor_z: -28.0 }, note: "村內交易與講密碼來歷" }
+      evening: { zone_id: "agarla-ancestral-shrine", pos: { x: -905.0, y: -835.0, floor_z: -26.0 }, note: "祖祠門前" }
+      night: { zone_id: "agarla-village", pos: null, note: "回屋休息；機關門落鎖" }

@@ -1,0 +1,162 @@
+# 第 76 層空間拓撲與座標規格（Floor 76 Spatial Map Spec）
+# 座標系：原點 = 樓層圓盤中心，x 向東、y 向北、z 向上（單位：公尺）
+# 3D Demo（docs/demos/floor-076）為等比壓縮灰盒：Demo 1 單位 ≈ 4.8 m，方位與相對位置一致
+floor: 76
+map_version: "0.1"
+name_zh: "第 76 層：弧光之層"
+name_en: "Floor 76: Arcturia — The Arc-Light Stratum"
+strata_act: 8
+ai_assisted: true
+human_curator: "@STYATSD"
+
+coordinate_system:
+  origin: "樓層圓盤中心 (0, 0, 0)"
+  axes: "x 向東、y 向北、z 向上（公尺）"
+  z_zero: "第 76 層主鉚接鋼鐵底板頂面"
+  gltf_axes: "X = 東、Y = 上、-Z = 北"
+  demo_scale: "docs/demos/floor-076 灰盒半徑 260 單位 = 1250 m（約 4.8 m/單位），Demo 座標 (x, z) 對應本規格 (x*4.8, -z*4.8)"
+
+dimensions:
+  diameter_m: 2500.0
+  radius_m: 1250.0
+  slab_bottom_z_m: -30.0
+  ceiling_z_m: 310.0                # 對齊 environment.yaml sky_dome_ceiling_height_m
+  floor_77_radius_m: 1200.0         # Act VIII 直徑 2.5 → 1.8 km 逐層收束
+  floor_77_truss_bottom_z_m: 285.0
+  steel_visibility_percent: 80
+
+arc_current:
+  cycle_minutes: 90
+  phases:
+    - { id: "still",  name_zh: "靜弧", duration_min: 30, band_center_m: -1150, note: "光帶退至西側外緣，全層移動最安全" }
+    - { id: "rising", name_zh: "漲弧", duration_min: 20, band_center_m: -220,  note: "光帶向中央推進，裸露金屬開始積電" }
+    - { id: "full",   name_zh: "滿弧", duration_min: 15, band_center_m: 0,     note: "光帶橫貫中央，導光迷宮塔門開啟窗口" }
+    - { id: "ebbing", name_zh: "退弧", duration_min: 25, band_center_m: 1150,  note: "光帶緩退，蒼穹風晶於鰭片根部凝結" }
+  band_angle_deg: 18.3              # 光帶斜切全層，與正北夾角
+  band_width_m: 240
+  charge_max_stacks: 5
+  safe_route: "避弧銅柱連線：爐心市主街 → 雲緣草甸 → 鰭片林西緣 → 導光迷宮塔門，柱距約 120 m，柱體 9 m 內為接地安全圈"
+
+zones:
+  - id: "furnaceheart-city"
+    name_zh: "爐心市"
+    name_en: "Furnaceheart City"
+    type: "main_town"
+    safe_zone: true
+    recommended_level: "94-96"
+    center: { x: 0.0, y: -700.0 }
+    floor_z: 0.0
+    top_z: 38.0
+    radius_m: 260.0
+    landmarks:
+      - { name: "轉移門廣場", pos: { x: 0.0, y: -700.0, floor_z: 0.0 } }
+      - { name: "名冊牆", pos: { x: 0.0, y: -490.0, floor_z: 0.0 }, note: "廣場北側，遠征隊八十個名字與空白歸還欄；主線《歸還人數》核心地標，持 8 枚風晶方能記名" }
+      - { name: "弧鐘塔", pos: { x: -165.0, y: -575.0, floor_z: 0.0 }, top_z: 64.0, note: "遠征隊工廠報時塔，四片鋼鐘對應弧流四時段，滿弧前敲最高音" }
+      - { name: "星鋼鍛造鋪（葛倫・星鋼）", pos: { x: 280.0, y: -700.0, floor_z: 0.0 } }
+      - { name: "雲棲旅店", pos: { x: -120.0, y: -760.0, floor_z: 0.0 } }
+      - { name: "避弧茶屋／接地放電所", pos: { x: 150.0, y: -620.0, floor_z: 0.0 }, note: "積電洩放與抗低壓飲品" }
+      - { name: "情報板・弧流時刻表", pos: { x: -60.0, y: -540.0, floor_z: 0.0 } }
+
+  - id: "cloudedge-meadow"
+    name_zh: "雲緣草甸"
+    name_en: "Cloudedge Meadow"
+    type: "field"
+    safe_zone: false
+    recommended_level: "94-95"
+    center: { x: -350.0, y: -150.0 }
+    floor_z: 0.0
+    radius_m: 420.0
+    note: "積電甲獸與弧羽燕棲地，銅柱連線穿越草甸中央"
+
+  - id: "tetherwind-camp"
+    name_zh: "繫風營"
+    name_en: "Tetherwind Camp"
+    type: "satellite_camp"
+    safe_zone: true
+    recommended_level: "94-96"
+    center: { x: -855.0, y: -225.0 }
+    floor_z: 0.0
+    radius_m: 130.0
+    landmarks:
+      - { name: "情報商瑟拉・繫風帳篷", pos: { x: -855.0, y: -225.0, floor_z: 0.0 } }
+      - { name: "測弧風箏錨點", pos: { x: -900.0, y: -180.0, floor_z: 0.0 }, top_z: 165.0 }
+
+  - id: "finblade-forest"
+    name_zh: "鰭片林"
+    name_en: "Finblade Forest"
+    type: "field"
+    safe_zone: false
+    recommended_level: "95-97"
+    center: { x: 460.0, y: 250.0 }
+    floor_z: 0.0
+    radius_m: 480.0
+    note: "工廠動力系統外露的導光鰭片陣列，退弧時段鰭片根部凝結動力核心碎片（蒼穹風晶）；鰭片伏蛛與逐弧狼獵場"
+
+  - id: "crystal-sheds"
+    name_zh: "拾晶棚"
+    name_en: "Crystal Pickers' Sheds"
+    type: "satellite_camp"
+    safe_zone: true
+    recommended_level: "95-96"
+    center: { x: 720.0, y: 460.0 }
+    floor_z: 0.0
+    radius_m: 120.0
+    note: "採晶者聚落，退弧採集效率最高，雲帆商隊收購站"
+
+  - id: "lightguide-labyrinth"
+    name_zh: "導光迷宮塔"
+    name_en: "Lightguide Labyrinth Tower"
+    type: "labyrinth"
+    safe_zone: false
+    recommended_level: "96-98"
+    center: { x: 145.0, y: 940.0 }
+    floor_z: 0.0
+    top_z: 210.0
+    radius_m: 190.0
+    landmarks:
+      - { name: "塔門（感光鎖）", pos: { x: 145.0, y: 805.0, floor_z: 0.0 }, note: "僅滿弧 15 分鐘開啟，導光守衛獸盤踞門前" }
+      - { name: "塔頂 Boss 房", pos: { x: 145.0, y: 940.0, floor_z: 150.0 }, note: "直徑 60 m、挑高 24 m，工廠防衛機制裂穹哨兵・弧翼監察者巢位" }
+      - { name: "鰭片基座夾層", pos: { x: 145.0, y: 940.0, floor_z: -18.0 }, note: "檢修夾層，名冊殘頁伏筆埋設點" }
+
+  - id: "abandoned-factory"
+    name_zh: "廢棄工廠（舊鋼架遺跡）"
+    name_en: "Abandoned Factory"
+    type: "ruin"
+    safe_zone: false
+    recommended_level: "94-96"
+    center: { x: -720.0, y: -350.0 }
+    floor_z: 0.0
+    radius_m: 180.0
+    landmarks:
+      - { name: "守冊機・零號", pos: { x: -720.0, y: -350.0, floor_z: 0.0 }, note: "遠征隊記錄員，站在名冊櫃前反覆播報；支線《遠征隊遺物》登記處" }
+      - { name: "停工主廠房", pos: { x: -760.0, y: -300.0, floor_z: 0.0 }, note: "傾斜鋼樑與鏽死齒輪組，遠征隊遺物散落處" }
+    note: "遠征隊當年的主廠房，停工多年；播報聲在靜弧時段傳遍西側外緣"
+
+  - id: "outer-truss-ring"
+    name_zh: "外緣鋼架帶"
+    name_en: "Outer Truss Ring"
+    type: "boundary"
+    safe_zone: false
+    recommended_level: "95-97"
+    center: { x: 0.0, y: 0.0 }
+    floor_z: -6.0
+    radius_m: 1250.0
+    note: "環形桁架與檢修棧道，護欄鉚釘刻遠征隊建造編號；強風時段整段震鳴（城在哼歌）"
+
+routes:
+  - id: "copper-pillar-safe-route"
+    name_zh: "避弧銅柱連線（安全路）"
+    waypoints:
+      - { x: 0.0, y: -700.0 }
+      - { x: -40.0, y: -300.0 }
+      - { x: 60.0, y: 120.0 }
+      - { x: 120.0, y: 480.0 }
+      - { x: 145.0, y: 805.0 }
+    note: "攻略組標準行軍路線；逐弧狼獵道與本路線重疊，走安全路不等於沒有戰鬥"
+  - id: "caravan-route"
+    name_zh: "雲帆商隊補給線"
+    waypoints:
+      - { x: 0.0, y: -700.0 }
+      - { x: 420.0, y: -80.0 }
+      - { x: 720.0, y: 460.0 }
+    note: "爐心市 ↔ 拾晶棚，支線《暖爐還沒點起來》商隊路線"

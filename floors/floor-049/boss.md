@@ -11,6 +11,97 @@ last_attack_bonus: "初片（The First Pane）"
 ai_assisted: true
 ai_role: "AI 協助設計階段機制、前搖秒數與環境互動，並核對 progression-curve act 5 的血條與護欄，經層主人工審校"
 human_curator: "@dimon-kee"
+
+# === 機器可讀戰鬥參數：下列各鍵是下方正文的鏡像，正文為準；改數字時兩邊要一起改 ===
+# 眩光（glare）參數不在此處重複，單一來源是 environment.yaml 的 gameplay_modifiers.glare_blindness
+glare_ref: "environment.yaml#gameplay_modifiers.glare_blindness"
+
+arena:
+  width_m: 52               # 可用戰鬥面寬
+  depth_m: 34               # 進深
+  open_edge: "east"         # 東側無護欄，直接臨空
+  open_edge_drop_m: 480     # 東側臨空落差（至谷底商路）
+  exit_side: "west"         # 通往第 50 層的崖道在基座後方
+
+mirror_shadow:
+  lag_after_ratchet_sec: 2  # 鏈條棘輪聲響起後約 2 秒，鏡柱陰影才開始移動（正文為「約」）
+
+switch_window_default:
+  slack_sec: 3              # 配重鏈鬆弛時間；固定環只在這 3 秒內扣得上
+
+phases:
+  - id: 1
+    name_zh: "鏡列展開"
+    bars: [7, 6]
+    hp_pct: [100, 71.4]
+    moves:
+      - name_zh: "折光掃線"
+        telegraph_sec: 1.4
+        telegraph_cue: "鏈條棘輪聲，地面浮現一條由暗轉亮的引導線"
+        damage_type: "聚光灼熱"
+      - name_zh: "配重墜擊"
+        telegraph_sec: 0.9
+        telegraph_cue: "配重塊被抬到最高點後鏈條停止，塔身微傾"
+        damage_type: "打擊"
+      - name_zh: "塵鏡拂掃"
+        telegraph_sec: 1.1
+        telegraph_cue: "鏡柱低角度橫向旋轉，鏡框邊緣擦過鋼板的尖銳聲"
+        damage_type: "斬擊＋擊退"
+    switch_window:
+      trigger: "配重墜擊落地後"
+      duration_sec: 3            # ＝ switch_window_default.slack_sec
+      exposes: "俯仰軸齒輪"
+  - id: 2
+    name_zh: "仿燈"
+    inherits_moves: true
+    bars: [5, 4]
+    hp_pct: [71.4, 42.9]
+    moves:
+      - name_zh: "洗色"
+        telegraph_sec: 0.8
+        telegraph_cue: "四面葉片同時全開，一聲清脆的快門齊響"
+        damage_type: "無傷害（剝奪辨色）"
+        wash_in_sec: 2           # 場上顏色在 2 秒內被強光洗白（洗白過程，不是持續時間）
+        effect_ends: "葉片合攏（進入 switch window）時"
+    switch_window:
+      trigger: "洗色收尾後（四面葉片同時合攏）"
+      duration_sec: 2.5
+      exposes: "連動軸空轉，塔身無法轉向"
+  - id: 3
+    name_zh: "全照"
+    inherits_moves: true
+    bars: [3, 2]
+    hp_pct: [42.9, 14.3]
+    moves:
+      - name_zh: "正照"
+        telegraph_sec: 1.8
+        telegraph_cue: "鏈條四聲齊響＋空氣受熱的連續爆鳴＋落點鋼板升溫變色"
+        damage_type: "聚光灼熱"
+        impact_diameter_m: 4
+        with_pane_four_locked:   # 完成支線《試片》並鎖死第四柱之後
+          telegraph_sec: 2.3
+          impact_diameter_m: 2.6
+    switch_window:
+      trigger: "正照收束後（四柱同時回正、配重四組齊落）"
+      duration_sec: 4
+      exposes: "鏈條鬆弛期延長，全戰最大輸出窗口"
+  - id: 4
+    name_zh: "過熱與熄"
+    inherits_moves: true
+    bars: [1]
+    hp_pct: [14.3, 0]
+    moves: []                    # 沒有新招式
+    light_cycle:
+      starts_with: "lit"         # 承接 Phase 3 全力燃燒；若從全熄起手，進入 Phase 4 即白送一個輸出窗口
+      lit_sec: 9                 # 正文為「約 9 秒全照」
+      dark_sec: 9                # 正文為「約 9 秒全熄」
+      period_sec: 18
+      lit_glare_gain_multiplier: 2   # 全照期間眩光累積速度加倍（倍率作用於 glare_blindness.gain）
+    switch_window:
+      trigger: "每次由全照轉入全熄的瞬間"
+      duration_sec: 3
+      period_sec: 18             # 固定週期
+      exposes: "散熱擋板開啟，配重鏈空走"
 ---
 
 # 👹 Boss 檔案：曦喚者（The Dawncaller）
@@ -82,7 +173,7 @@ human_curator: "@dimon-kee"
 
 - 場上**不再有任何自然陰影**，眩光只能靠樞紐塔背面與第四柱的固定影子消退——而那兩個位置同時是輸出位，人擠不下。攻略隊必須輪替進出，這是全戰對團隊紀律要求最高的一段。
 - 谷底的伏擊型生態（桁架蛛、吹燈鼬）全部逃離被照亮的區域。對攻略隊沒有直接影響，但對谷底是一件大事：**這是暗夜交易道三十年來最亮的一段時間，而白燈窪的人正站在底下看著。**
-- 新增招式 **「正照」**：四鏡同時聚焦於同一點，前搖 1.8 秒（鏈條四聲齊響＋空氣受熱的連續爆鳴＋落點鋼板肉眼可見的升溫變色），落點直徑 4 m。這是全戰傷害最高的一招，也是前搖最長、最清楚的一招。
+- 新增招式 **「正照」**：四鏡同時聚焦於同一點，前搖 1.8 秒（鏈條四聲齊響＋空氣受熱的連續爆鳴＋落點鋼板肉眼可見的升溫變色），落點直徑 4 m，傷害類型為聚光灼熱。這是全戰傷害最高的一招，也是前搖最長、最清楚的一招。
 - **本階段 Switch 窗口**：正照收束後，四根鏡柱必須同時回正，配重四組齊落——鏈條鬆弛期延長至 4 秒，是全戰最大的一個輸出窗口。代價是它緊接在全戰最痛的一招後面，隊伍得先活下來。
 
 ### Phase 4（第 1 條：過熱與熄）

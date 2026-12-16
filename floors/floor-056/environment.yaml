@@ -1,0 +1,58 @@
+# 全感官環境規格（Sensory Environment Spec v0.1）
+# 第 56 層帕尼村：高山岩鑿村落、木樁圍牆、峽谷巢穴、巨樹棧道
+floor: 56
+zone_id: "floor-056-pani-village"
+zone_name: "帕尼村與西側木門"
+human_curator: "@jimmy77733"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 98.4
+  air_density_kg_m3: 1.16
+
+climate:
+  base_temp_c:
+    day: 16.0
+    night: 4.5
+  humidity_percent: 46
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [3.0, 9.0]
+    gust_character: "山風穿過岩縫與木樁牆縫隙，帶哨音的冷冽陣風；木門受壓吱呀作響"
+  weather_cycle:
+    - state: "overcast_lead_grey"
+      probability: 0.55
+    - state: "clear_cold"
+      probability: 0.30
+    - state: "light_snow_dust"
+      probability: 0.15
+
+lighting:
+  sky_dome_ceiling_height_m: 340
+  sunlight_kelvin_noon: 5200
+  sunset_kelvin: 2700
+  night_ambient_source: "岩鑿屋窗格的暖黃燈火與木門哨台火盆，冷暖對比強烈"
+  steel_castle_visibility: "上層鋼鐵底盤佔據約半片天空，鉛灰逆光；巨樹纏繞鉚接鋼柱，鋼鐵可見度約 50%（Act VI）"
+
+sensory_details:
+  olfactory_scents:
+    - source: "松脂與柴火"
+      intensity: 0.7
+      note: "岩屋煙囪的松木煙，混著石粉的乾燥氣味"
+    - source: "峽谷冷風"
+      intensity: 0.4
+      note: "西門外帶著鐵鏽與潮濕岩壁的冷空氣，Geocrawler 接近時更明顯"
+  tactile_surfaces:
+    - material: "鑿痕岩面"
+      friction: 0.8
+      temperature_feel: "白天蓄熱微溫，入夜迅速透涼"
+      footstep_feedback: "堅硬清脆，碎石區沙沙作響"
+    - material: "老木門與棧道木板"
+      friction: 0.65
+      temperature_feel: "木紋粗糙，雨雪後濕滑"
+      footstep_feedback: "空心吱呀，棧道隨步伐輕微彈動"
+  soundscape_layers:
+    ambient_bed: "山風哨音與遠處村民人聲，木門與棧道的木頭聲響"
+    midground_events: ["守門人牧羊犬的吠聲", "石匠鑿石的節奏聲", "聖龍聯合哨兵換班的鎧甲聲", "入夜後露露的搖籃曲"]
+    spatial_acoustics: "岩鑿屋巷道有短促石牆回音；峽谷口聲音被吸走，Geocrawler 接近時蟲鳴驟停、全場寂靜"

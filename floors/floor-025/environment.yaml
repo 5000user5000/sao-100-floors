@@ -1,0 +1,66 @@
+# 全感官環境規格（Sensory Environment Spec v0.1）
+# 第 25 層：黑石要塞轉移門廣場與斷崖外圍
+floor: 25
+zone_id: "floor-025-blackrock-bastion"
+zone_name: "黑石要塞轉移門廣場與斷崖外圍"
+human_curator: "@complexcattt-1105"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 99.8
+  air_density_kg_m3: 1.210
+
+climate:
+  base_temp_c:
+    day: 13.5
+    night: 6.0
+  humidity_percent: 78
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [4.5, 14.0]
+    gust_character: "掠過黑石城垛與外緣鋼樑時發出低沉嗚咽聲的濕冷山風，暴雨期間峽谷處陣風顯著增強"
+  weather_cycle:
+    - state: "overcast"
+      probability: 0.45
+    - state: "sudden_squall"
+      probability: 0.30
+    - state: "light_rain"
+      probability: 0.15
+    - state: "clear_cold"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 340
+  sunlight_kelvin_noon: 6400
+  sunset_kelvin: 3200
+  night_ambient_source: "厚重雲層間的微弱人工星光，以及要塞城牆上燃燒松脂與煤油的鑄鐵防風火盆"
+  steel_castle_visibility: "透過頻繁裂開的烏雲縫隙，可見上方第 26 層底盤的龐大陰影與貫穿迷宮塔的巨型鉚接鋼柱（鋼鐵可見度約 25%）"
+
+sensory_details:
+  olfactory_scents:
+    - source: "濕潤玄武岩與黑石城牆"
+      intensity: 0.75
+      note: "雨水打在深色火山岩上散發出的冰冷礦石與泥土腥氣"
+    - source: "黑磐鎮鍛造工坊與護欄"
+      intensity: 0.60
+      note: "煤炭煙氣、淬火蒸氣與潮濕空氣下微弱的鐵鏽氣味"
+    - source: "外緣斷崖上升氣流"
+      intensity: 0.35
+      note: "從下層針葉林帶飄上來的稀薄冷杉松脂氣息與高空臭氧味"
+  tactile_surfaces:
+    - material: "粗鑿黑岩條石路面"
+      friction: 0.58
+      temperature_feel: "終年冰涼，即使正午也僅微溫，風吹過表面迅速帶走熱量"
+      footstep_feedback: "沉實低悶的靴底撞擊聲；暴雨打濕後表面光滑，急停轉向時易打滑"
+    - material: "鑄鐵鉚接護欄與吊橋鋼索"
+      friction: 0.65
+      temperature_feel: "觸手冰寒刺骨，表面帶有細微砂礫與防鏽油膜質感"
+      footstep_feedback: "踩踏鐵質棧道時會傳來微弱的金屬共鳴震顫"
+  soundscape_layers:
+    ambient_bed: "烏雲低壓下的持續山風呼嘯聲與遠處懸崖瀑布的悶雷水聲"
+    midground_events:
+      - "黑磐鎮鍛冶爐風箱鼓風與沉重的雙手鐵鎚敲擊聲"
+      - "灰楔哨站絞盤鐵鏈在風中互相碰撞的清脆金屬聲"
+      - "暴雨來臨時雨點密集砸在黑岩屋瓦與重甲肩鎧上的劈啪聲"
+    spatial_acoustics: "要塞狹窄巷道與迷宮石廊具有明顯的硬牆回聲，強化腳步與武器碰撞的壓迫感；斷風峽谷內風聲會產生低頻共鳴"

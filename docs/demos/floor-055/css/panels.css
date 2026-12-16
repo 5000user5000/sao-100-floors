@@ -1,0 +1,18 @@
+/* 第 55 層 鋼鐵要塞格朗札姆 — 面板與選單（原單檔第 72–88 行） */
+/* panels */
+.panel{position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,93vw);max-height:86vh;overflow:auto;background:linear-gradient(180deg,rgba(246,249,251,.98),rgba(208,221,230,.97));color:#1e2c37;border-radius:6px;box-shadow:0 24px 70px rgba(0,0,0,.6);display:none}
+.panel header{padding:16px 20px 10px;border-bottom:1px solid rgba(60,85,105,.25);display:flex;align-items:baseline;gap:12px}
+.panel header b{font-size:16px;letter-spacing:.2em}
+.panel header span{font-size:10.5px;letter-spacing:.18em;color:#607687}
+.panel .body{padding:14px 20px 18px;font-size:13.5px;line-height:1.8}
+.panel h4{margin:14px 0 5px;font-size:12px;letter-spacing:.24em;color:#8a4a16}
+.panel h4:first-child{margin-top:0}
+.panel p{margin:4px 0}
+.panel .x{margin-left:auto;background:none;border:1px solid rgba(60,85,105,.45);border-radius:3px;width:36px;height:36px;font-size:15px;cursor:pointer;color:#33475a}
+.dest{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:rgba(255,255,255,.55);border:1px solid rgba(70,95,115,.28);padding:12px 14px;margin-top:8px;cursor:pointer;border-radius:4px;color:#1e2c37;font-family:inherit;min-height:56px}
+.dest:hover{background:#fff;border-color:#e08a2e}
+.dest .fl{font-size:20px;font-weight:800;letter-spacing:.05em;color:#41586a;min-width:52px}
+.dest b{font-size:14.5px;letter-spacing:.1em;display:block}
+.dest small{font-size:11px;color:#61778a;letter-spacing:.06em;line-height:1.5;display:block;margin-top:2px}
+.dest .tag{margin-left:auto;font-size:10px;letter-spacing:.14em;color:#a85d12;border:1px solid #d99a4e;padding:3px 7px;border-radius:2px;white-space:nowrap}
+.dest[disabled]{opacity:.45;cursor:default}

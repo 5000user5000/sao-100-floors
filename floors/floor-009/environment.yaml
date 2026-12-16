@@ -1,0 +1,124 @@
+floor: 9
+zone_id: "floor-009-moonmist-marsh"
+zone_name: "月霧沼澤與螢火村"
+human_curator: "@lunuvie"
+ai_assisted: true
+ai_role: "協助整理全感官環境與物理參數，由 AI 個人助理 Lunel 在帳號持有人授權下整理與提交，經多代理審查修訂"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.0
+  air_density_kg_m3: 1.225
+
+climate:
+  base_temp_c:
+    dawn: 14.0
+    day: 21.5
+    dusk: 16.0
+    night: 12.5
+  humidity_percent: 82
+  wind:
+    dominant_direction: "E-NE"
+    speed_m_s_range: [0.6, 3.2]
+    gust_character: "低速濕風沿水道移動，吹散局部霧氣時會露出棧道與遠處鈴塔；外緣霧崖風速明顯增強"
+  weather_cycle:
+    - state: "mist_tide"
+      probability: 0.42
+      note: "清晨與黃昏最常見，冷凝霧沿水面漲落，能見度約 15-40 公尺"
+    - state: "clear_sky"
+      probability: 0.38
+      note: "人工天穹晨光穿過蘆葦，水面反射呈銀白色"
+    - state: "gentle_rain"
+      probability: 0.20
+      note: "細雨打在木棧道與荷葉上，泥沼區移動懲罰提高"
+  mist_tide:
+    windows: ["dawn", "dusk"]
+    intensity_levels: ["light", "moderate", "dense"]
+    visibility_m_range_during_mist: [15, 40]
+    visibility_m_clear: 300
+    navigation_rule: "低音鈴與棧道腳步引導螢火蟲群沿安全路徑聚集，高音鈴使牠們散開；雨勢過強、戰鬥驚擾或正午強光下效果減弱"
+
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5600
+  dawn_kelvin: 3200
+  dusk_kelvin: 2700
+  sunset_kelvin: 2700
+  night_ambient_source: "人工天幕星海、螢火蟲生物螢光、村落油燈與水面反射"
+  steel_castle_visibility: "約 10%；主要錨點為外緣霧崖的鋼鐵護欄，霧散時短暫看見上方第 10 層底盤陰影，沉水石塔內僅局部露出鉚接支撐柱"
+
+sensory_details:
+  olfactory_scents:
+    - source: "轉移門與螢火村入口"
+      intensity: 0.58
+      note: "濕木、蘆葦、冷水與旅館煙囪的淡淡木煙"
+    - source: "月光莓濕地"
+      intensity: 0.52
+      note: "清甜莓果、青草汁液與潮濕泥土"
+    - source: "靜水蘆原"
+      intensity: 0.66
+      note: "腐殖質、藻類與被太陽曬暖的淺水氣味"
+    - source: "沉水石塔"
+      intensity: 0.72
+      note: "冷石、青銅鏽、積水與舊木樁的氣味"
+
+  tactile_surfaces:
+    - material: "螢火村木棧道"
+      friction: 0.58
+      temperature_feel: "清晨冰涼潮濕，正午被天穹光曬得微暖"
+      footstep_feedback: "木板輕微下沉，銅鈴隨步伐震動，霧濃時聲音比視野更可靠"
+    - material: "靜水蘆原泥灘"
+      friction: 0.34
+      temperature_feel: "濕冷黏膩，拔腳時有明顯吸附感"
+      footstep_feedback: "移動速度下降，連續奔跑容易滑倒"
+    - material: "月牙丘石徑"
+      friction: 0.71
+      temperature_feel: "夜間透涼，白天保留陽光餘溫"
+      footstep_feedback: "碎石聲清脆，是接近觀測台的聽覺標記"
+
+  soundscape_layers:
+    ambient_bed: "水面輕拍木樁、蘆葦摩擦、遠處銅鈴與村落低語"
+    midground_events:
+      - "螢火蟲群受震動驚起時細碎的翅聲"
+      - "船槳劃開靜水與船身碰到木樁的悶響"
+      - "沉水石塔方向傳來的低沉鈴聲"
+      - "霧沼蛙在黃昏後此起彼落的鳴叫"
+    spatial_acoustics: "霧氣使遠處聲音變得柔和而難以定位；石塔內銅鈴聲有長殘響，水面會放大低頻震動"
+
+sub_zones:
+  - id: "firefly-village"
+    name: "螢火村"
+    safety: "safe_zone"
+    humidity_percent: 76
+    visibility_m: [60, 300]
+    hazards: ["濕滑木棧道"]
+  - id: "moonberry-wetland"
+    name: "月光莓濕地"
+    safety: "field"
+    humidity_percent: 86
+    visibility_m: [25, 180]
+    hazards: ["霧沼蛙", "蘆原水蛇", "淺泥"]
+  - id: "stillwater-reedplain"
+    name: "靜水蘆原"
+    safety: "field"
+    humidity_percent: 90
+    visibility_m: [15, 120]
+    hazards: ["迷路", "深泥減速", "伏擊"]
+  - id: "sunken-wood"
+    name: "沉木林"
+    safety: "field"
+    humidity_percent: 88
+    visibility_m: [20, 140]
+    hazards: ["假鈴聲", "沉木伏擊蟹"]
+  - id: "crescent-observatory"
+    name: "月牙丘觀測台"
+    safety: "safe_zone"
+    humidity_percent: 72
+    visibility_m: [80, 600]
+    hazards: ["夜間低溫", "石徑濕滑"]
+  - id: "sunken-stone-tower"
+    name: "沉水石塔"
+    safety: "labyrinth"
+    humidity_percent: 94
+    visibility_m: [10, 60]
+    hazards: ["水位升降", "滑倒", "怪物伏擊", "Boss 房"]

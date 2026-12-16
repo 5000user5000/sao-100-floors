@@ -1,0 +1,88 @@
+# 第 59 層：丹納克與風之高原（Danac）全感官環境規格
+# 嚴守 Act VI「鋼鐵要塞與圈內暗湧」基調：高空冷風、鉛灰雲層、銳利逆光、鋼鐵可見度 50%
+floor: 59
+zone_id: "floor-059-danac-wind-plateau"
+zone_name: "丹納克風車主城與風之高原（Danac & The Wind Plateau）"
+human_curator: "@andyy0216"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 97.4
+  air_density_kg_m3: 1.168
+
+climate:
+  base_temp_c:
+    day: 17.5
+    night: 8.0
+  humidity_percent: 48
+  wind:
+    dominant_direction: "WSW"
+    speed_m_s_range: [4.5, 13.5]
+    gust_character: "主城南坡與草原上為清冽穩定的四月春風；越靠近西郊剪風峽谷與北緣鋼廊，陣風驟然收束並伴隨穿透鋼樑的銳利哨音"
+  weather_cycle:
+    - state: "crisp_breeze_partly_cloudy"
+      probability: 0.50
+    - state: "lead_gray_overcast_gusts"
+      probability: 0.30
+    - state: "sharp_backlit_sunset"
+      probability: 0.15
+    - state: "high_altitude_squall"
+      probability: 0.05
+
+lighting:
+  sky_dome_ceiling_height_m: 310
+  sunlight_kelvin_noon: 5800
+  sunset_kelvin: 3100
+  night_ambient_source: "人工光盤的冷白殘光、磨坊街防風鍛鐵燈籠，以及暖石餐館窗內透出的琥珀燈火"
+  steel_castle_visibility: "鋼鐵可見度 50%：丹納克 12 座風車背面皆裸露大型要塞冷鋼齒輪與傳動軸；站在北側觀測廊道與高原高處，天穹人工光盤的金屬邊框與第 60 層底盤巨型桁架肉眼清晰可辨"
+
+sensory_details:
+  olfactory_scents:
+    - source: "風之高原青草坡"
+      intensity: 0.70
+      note: "剛被風折斷的草葉青香、微乾泥土與高空清爽無塵的空氣感"
+    - source: "鐵軸磨坊街風車基座"
+      intensity: 0.55
+      note: "冷鋼齒輪潤滑油脂、磨坊黑麥粉塵與微熱煞車木塊的焦香"
+    - source: "暖石餐館區"
+      intensity: 0.65
+      note: "慢燉牛肉濃湯、剛出爐的脆皮麥包與肉桂熱酒的誘人暖香"
+    - source: "剪風峽谷與北緣鋼廊"
+      intensity: 0.42
+      note: "高空冷鐵的乾冽金屬味與黑曜碎岩被強風摩擦後的礦物粉氣"
+  tactile_surfaces:
+    - material: "丹納克防滑暗灰石板（Dark Basalt Paving）"
+      friction: 0.76
+      temperature_feel: "背陰處偏冷，正午受日照處微溫"
+      footstep_feedback: "乾爽扎實、抓地力佳，奔跑時靴底幾乎不打滑"
+    - material: "風之高原厚密草坡（Plateau Turf）"
+      friction: 0.70
+      temperature_feel: "柔軟微涼，躺下時草葉貼臉有輕微搔癢感"
+      footstep_feedback: "沉穩無回音，強風時草浪摩擦護脛發出連續沙響"
+    - material: "風車檢修與北緣冷鋼格柵（Coldsteel Grating）"
+      friction: 0.72
+      temperature_feel: "終年冰冷，徒手扶欄五秒即有刺骨寒意"
+      footstep_feedback: "清脆空曠的金屬敲擊聲，強陣風來襲時腳底能感到結構微震"
+    - material: "剪風峽谷風蝕黑曜岩面（Wind-Carved Obsidian）"
+      friction: 0.54
+      temperature_feel: "冰冷銳利，表面佈滿細密風蝕紋理"
+      footstep_feedback: "偏硬偏滑，順風急停時靴底容易擦出細碎石粉"
+  soundscape_layers:
+    ambient_bed: "大風車木帆切過空氣的規律「呼——呼——」低鳴，與高原草海綿延不斷的風聲"
+    midground_events:
+      - "鐵軸齒輪箱偶爾響起的沉重金屬咬合聲"
+      - "暖石餐館推門瞬間漏出的餐具碰撞與低聲談笑"
+      - "強陣風掠過北緣鋼骨護欄時發出的高頻風哨"
+    spatial_acoustics: "城南背風餐館區收斂安靜；高原草坡開闊無回音，順風方向可聽見 80 公尺外人聲，逆風則 15 公尺即被風吹散"
+
+sensory_hooks:
+  - hook_id: "hook_f059_windmill_repaired"
+    trigger_flag: "flag_f059_windmill_three_repaired"
+    effect: "三號大風車刺耳的金屬摩擦噪音消失，恢復低沉穩定的轉動節拍，磨坊街鍛爐鼓風效率提升"
+  - hook_id: "hook_f059_safezone_watch"
+    trigger_flag: "flag_f059_counterfeit_ring_exposed"
+    effect: "暖石餐館區夜間巡邏燈號增多，街角竊竊私語減少，正規結晶商攤位重開"
+  - hook_id: "hook_f059_quiet_afternoon"
+    trigger_flag: "flag_f059_shieldman_rested"
+    effect: "南坡靜憩古樹下風速柔和 15%，長椅旁多出一壺留給路過前線玩家的溫熱草茶"

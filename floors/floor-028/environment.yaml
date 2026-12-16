@@ -1,0 +1,231 @@
+# 第 28 層全感官環境規格（Floor 28 Sensory Environment Spec）
+# 錨點：原著錨點只有「狼之原（狼ヶ原 / Wolf Plains）」野外與直徑 7.3 km；其餘參數皆為【本計畫原創】規格
+floor: 28
+zone_id: "floor-028-blackrock-gate"
+zone_name: "黑岩關主城與狼之原（狼之原・遺跡哨／針葉人狼森林／霧杉湖伐木營／黑岩山道／黑石要塞塔）"
+human_curator: "@clktease"
+ai_assisted: true
+ai_role: "AI 依 Act III 規範與認領承諾（issue #221）建立環境參數，待人類逐字審校後送交社群審核"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 100.6
+  air_density_kg_m3: 1.25
+
+climate:
+  base_temp_c:
+    day: 11.0
+    night: 3.0
+  humidity_percent: 55
+  wind:
+    dominant_direction: "N"
+    speed_m_s_range: [4.0, 9.0]
+    gust_character: "冷風由北側山口往南灌下，越往北走越常身處上風；黑岩山道之字形彎道會把局部風向翻轉，陣風可達 14 m/s。風是本層主機制（嗅跡的載體），與第 012 層的聽風辨位區隔：那裡用耳朵找聲源，這裡要算自己的氣味飄向哪裡"
+  weather_cycle:
+    - state: "clear_cold_wind"
+      probability: 0.55
+    - state: "cold_fog"
+      probability: 0.25
+    - state: "overcast"
+      probability: 0.12
+    - state: "sudden_storm"
+      probability: 0.08
+  storm_cycle:
+    mean_interval_min: 90
+    duration_min_range: [6, 8]
+    warning_lead_s: 90
+    temp_drop_c: 4.0
+    storm_humidity_percent: 95
+    note: "暴風雨約佔全時段 7–9%，與 weather_cycle 的 sudden_storm 0.08 一致；風旗塔在雨前 90 秒連敲三聲鐘（聽覺）並升起黑旗（視覺）雙提示"
+  wind_forecast:
+    interval_min: 15
+    note: "風旗塔每 15 分鐘更新一次風向預報；轉移門廣場的鐵製風向旗桿即時顯示當下風向"
+
+lighting:
+  sky_dome_ceiling_height_m: 360
+  sunlight_kelvin_noon: 5400
+  sunset_kelvin: 3100
+  storm_kelvin: 7200
+  night_ambient_source: "人工星幕微光、黑岩關城牆火盆與狼燈亭窗光；狼之原夜間只有遺跡哨篝火，晴夜偶見北方山丘上的遠處篝火（紅甲獵隊背景事件）"
+  steel_castle_visibility: "約 25%（Act III）。黑岩關鉚接鋼閘、城牆鋼索絞盤、風旗塔鐵製旗桿、黑岩山道鋼索護欄與要塞獵犬欄鐵柵為鋼鐵錨點；其餘以黑岩、針葉硬木與皮革為主"
+
+zones:
+  - zone_id: "floor-028-blackrock-gate-town"
+    name_zh: "黑岩關主城（南側山腳黑石要塞）"
+    canon_status: "【本計畫原創】（原作未交代第 28 層主城名稱）"
+    temp_c_range: [5.0, 14.0]
+    safe_zone: true
+    note: "黑岩關全境為安全圈：轉移門廣場、風旗塔、黑岩鍛冶場、旅店狼燈亭、道具屋、公會聯絡所與獨行者布告欄；城內嗅跡不累積"
+  - zone_id: "floor-028-wolf-plains"
+    name_zh: "狼之原・遺跡哨"
+    canon_status: "原著錨點（動畫第 3 話）；遺跡哨與分區細節【本計畫原創】"
+    temp_c_range: [2.0, 13.0]
+    safe_zone: false
+    note: "起伏丘陵草原、碎石路、石造遺跡；血狼 Lv.42、血狼首領 Lv.44；遺跡哨僅有木柵與篝火，不是安全圈"
+  - zone_id: "floor-028-werewolf-forest"
+    name_zh: "針葉人狼森林"
+    canon_status: "專案設定（INDEX 層名）＋【本計畫原創】"
+    temp_c_range: [1.0, 11.0]
+    safe_zone: false
+    note: "密集針葉林，風被林冠削弱、氣味滯留時間加倍；人狼斥候 Lv.43、人狼獵頭（菁英）Lv.46"
+  - zone_id: "floor-028-fir-lake-camp"
+    name_zh: "霧杉湖伐木營"
+    canon_status: "【本計畫原創】（刻意不用「碧湖」，避免與第 22 層針葉林與碧湖木屋區混淆）"
+    temp_c_range: [2.0, 12.0]
+    safe_zone: false
+    note: "伐木工與皮革匠營地，出售針葉硬木與防水皮革油；湖邊小碼頭可划船繞開森林東段；站在湖水淺灘裡嗅跡快速下降"
+  - zone_id: "floor-028-blackrock-pass"
+    name_zh: "黑岩山道"
+    canon_status: "專案設定（INDEX 層名）＋【本計畫原創】"
+    temp_c_range: [-1.0, 9.0]
+    safe_zone: false
+    note: "之字形岩壁路、鋼索護欄、落石區；每個彎道局部風向翻轉；巖鬃山羊 Lv.42、黑岩鷲 Lv.44、岩縫中的黑鬃狼 Lv.45"
+  - zone_id: "floor-028-old-den"
+    name_zh: "狼王舊巢（隱藏）"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [4.0, 8.0]
+    safe_zone: false
+    note: "遺跡地下的乾涸水道，無常駐怪，只有足跡與骨堆；主線分支 C 的調查地點"
+  - zone_id: "floor-028-blackstone-fortress"
+    name_zh: "黑石要塞塔（獵犬欄／風洞走廊）"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [0.0, 8.0]
+    safe_zone: false
+    note: "迷宮區：獵犬欄鐵柵機關、風洞走廊強風把氣味吹向下一個房間；要塞獵犬 Lv.45、人狼獵頭 Lv.46"
+  - zone_id: "floor-028-wolf-king-hall"
+    name_zh: "狼王的大廳（Boss 房）"
+    canon_status: "【本計畫原創】"
+    temp_c_range: [-2.0, 8.0]
+    safe_zone: false
+    diameter_m: 48
+    clearance_m: 22
+    note: "圓形石廳直徑 48 m、淨空 22 m（≥18 m）；四面鐵柵狼欄、北側王座台、屋頂開口週期性灌入暴雨；守層 Boss 黑岩狼王・朔牙"
+
+sensory_details:
+  olfactory_scents:
+    - source: "黑岩關轉移門廣場"
+      intensity: 0.45
+      note: "冷風帶下來的松脂與濕苔味，偶爾夾著牆外狼群的腥臊"
+    - source: "黑岩鍛冶場（下風煙囪）"
+      intensity: 0.6
+      note: "煤煙與熱鐵味只在城南下風處聞得到，鍛冶場刻意不讓煙往北飄"
+    - source: "狼之原草地"
+      intensity: 0.5
+      note: "被風壓低的乾草味；狼群走過後留下的腥臊會停留約 60 秒"
+    - source: "霧杉湖湖畔"
+      intensity: 0.4
+      note: "湖面濕苔、杉木屑與皮革油"
+    - source: "暴風雨中的黑岩山道"
+      intensity: 0.7
+      note: "雨打黑岩的礦石味與臭氧，蓋過一切氣味"
+  tactile_surfaces:
+    - material: "黑岩關城牆與台階"
+      friction: 0.68
+      temperature_feel: "整塊黑岩終日冰冷，雨後摸起來像濕的鐵"
+      footstep_feedback: "靴底落地沉實，城門鋼閘旁的鉚釘可用手指數出"
+    - material: "狼之原碎石路"
+      friction: 0.52
+      temperature_feel: "碎石被風吹得乾冷"
+      footstep_feedback: "每一步都喀喀響，但碎石不吸氣味，是本層唯一會降低嗅跡的路面"
+    - material: "狼之原草地"
+      friction: 0.6
+      temperature_feel: "草葉沾霜，清晨會濕透靴子"
+      footstep_feedback: "腳步安靜，但草會留下氣味"
+    - material: "黑岩山道之字形路面"
+      friction: 0.46
+      temperature_feel: "岩面冰冷粗糙，鋼索護欄冷到刺手"
+      footstep_feedback: "暴雨時摩擦降至 0.32，閃避位移縮短；落石區有細碎滾石聲"
+    - material: "狼王的大廳石地"
+      friction: 0.62
+      temperature_feel: "中央雨柱落點濕冷，四周乾冷"
+      footstep_feedback: "地面濕區以深色水痕標示，站在濕區即知閃避會變短"
+  taste_profiles:
+    - source: "狼燈亭煙燻山羊肉"
+      intensity: 0.65
+      note: "鹹香重煙；吃完嗅跡 +15，是本層的小陷阱，菜單上有標示"
+    - source: "狼燈亭松子湯"
+      intensity: 0.4
+      note: "清淡溫熱，不影響嗅跡；暴風雨夜免費供應給滯留的旅人"
+  soundscape_layers:
+    ambient_bed: "冷風穿過山口的持續低鳴為全層底噪；主城疊加城門鋼閘的絞盤聲與市集人聲，狼之原只剩風、草浪與遠方狼嚎"
+    midground_events:
+      - "遠方狼嚎：上風處傳來的嚎聲清亮，下風處的嚎聲被風壓得悶——玩家可用音色判斷狼群在哪一側（原創聲景）"
+      - "風穿過黑岩山道鋼索護欄的低鳴，彎道處音高翻轉，與局部風向翻轉同步"
+      - "風旗塔暴風雨預告：連敲三聲鐘"
+      - "霧杉湖的槳聲與伐木營的斧聲"
+    spatial_acoustics: "順風時聲音傳得遠、逆風時傳得近；森林林冠吸音，山道岩壁產生短回音"
+    sound_attenuation_db_per_10m: 2.1
+
+scent_system:
+  meter_range: [0, 100]
+  scope: "個人"
+  gain_per_s:
+    walk_on_grass: 1.0
+    run: 2.0
+    in_combat: 3.0
+  gain_events:
+    bleeding_per_10_percent_hp_lost: 10
+    eat_smoked_goat: 15
+  decay_per_s:
+    idle_after_10s: 1.0
+    walk_on_gravel_road: 1.0
+    stand_in_water: 4.0
+  item_effects:
+    waterproof_leather_oil: "一次 -30，300 秒內嗅跡累積 -20%，冷卻 300 秒"
+  forest_multiplier: 1.5
+  storm_reset: "暴風雨開始時所有人嗅跡歸零，雨中不累積"
+  note: "嗅跡只在圈外累積；城內不累積"
+
+gameplay_modifiers:
+  scent_tracking:
+    trigger: "嗅跡跨過 40 且身處狼群上風 100 m 內"
+    effect: "附近血狼群開始循跡，從下風處包抄；畫面邊緣浮現氣味霧（視覺）＋遠方一聲狼嚎（聽覺）雙提示"
+    duration_s: 0
+    note: "duration_s 0 表示只要嗅跡維持在 40 以上就持續；降回 40 以下 20 秒後狼群失去追蹤"
+  scent_hunted:
+    trigger: "嗅跡跨過 70"
+    effect: "追蹤範圍擴大為 200 m；血狼首領發出召集嚎叫，附近狼群合流；氣味霧轉為暗紅＋兩聲連續狼嚎雙提示"
+    duration_s: 0
+    note: "嗅跡 100 不另設即死或懲罰，只維持 70 檔效果；沒有無預警懲罰"
+  wind_direction:
+    trigger: "風旗塔每 15 分鐘更新預報"
+    effect: "決定氣味飄向；身處狼群下風時嗅跡不觸發追蹤；山道每個彎道局部風向翻轉"
+    duration_s: 900
+    note: "轉移門廣場風向旗桿與迷宮內的布條風標即時顯示風向"
+  sudden_storm:
+    trigger: "平均每 90 分鐘一次，雨前 90 秒風旗塔三聲鐘＋黑旗雙提示"
+    effect: "所有人嗅跡歸零、雨中不累積；能見度降至 20 m；氣溫 -4°C；黑岩高點落雷（落點先發白光 1.0 秒並伴隨低沉雷鳴）；地面摩擦下降、閃避位移 -10%"
+    duration_s: 420
+    note: "持續 6–8 分鐘（中位 420 秒）；雨停後 60 秒內狼群全面出巢，是全層最危險的時段"
+  post_storm_surge:
+    trigger: "暴風雨結束"
+    effect: "60 秒內各區狼群刷新並主動巡獵，血狼同時存在數量 +50%"
+    duration_s: 60
+    note: "狼燈亭在暴風雨夜點燈，代表建議留在城內等出巢潮結束"
+  boss_arena_rain:
+    trigger: "Boss 戰中每 120 秒，屋頂開口灌入暴雨；灌入前 3 秒屋頂鐵鍊震響（聽覺）＋雨柱落點地面變暗（視覺）"
+    effect: "全員嗅跡歸零、第二階段獵物標記轉移；中央雨柱區地面濕滑，閃避位移 -10%"
+    duration_s: 20
+    note: "第三階段灌雨週期縮短為 90 秒"
+  boss_arena_modifiers:
+    trigger: "Boss 戰開場依主線分支旗標判定場地狀態（見 boss.md 第 2 節）"
+    effect: "flag_f028_main_closed_hunt 第一階段每波血狼 4 減為 3，但灌雨不提前預告（仍有 3 秒雙提示）；flag_f028_main_shared_hours 灌雨前額外 5 秒以遠方鐘聲預告；flag_f028_main_released_leader 四座狼欄只開三座，但第三階段裂陣突進每輪連續 3 次（基準 2 次）"
+    duration_s: 0
+    note: "duration_s 0 表示整場 Boss 戰適用；三分支互斥"
+
+sensory_hooks:
+  - hook_id: "hook_f028_wolf_howl_timbre"
+    field: "sensory_details.soundscape_layers.midground_events"
+    note: "上風與下風狼嚎的音色差異，可被主線第一幕讀風教學與支線《不留氣味的路》引用"
+  - hook_id: "hook_f028_gravel_crunch"
+    field: "sensory_details.tactile_surfaces"
+    note: "碎石路的喀喀聲與不吸氣味的特性，可被支線《不留氣味的路》引用"
+  - hook_id: "hook_f028_storm_bells"
+    field: "climate.storm_cycle"
+    note: "風旗塔暴風雨三聲鐘，可被支線《暴雨夜的狼燈》引用"
+  - hook_id: "hook_f028_smoked_goat"
+    field: "sensory_details.taste_profiles"
+    note: "煙燻山羊肉讓嗅跡上升，可被主線第一幕與狼燈亭對話引用"
+  - hook_id: "hook_f028_red_hunters_fire"
+    field: "lighting.night_ambient_source"
+    note: "晴夜北方山丘的遠處篝火（紅甲獵隊背景事件），只作夜景，不可互動、不寫入旗標"

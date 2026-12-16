@@ -1,0 +1,388 @@
+{
+  "floor": 56,
+  "title": "帕尼村與巨樹古道",
+  "modules": [
+    {
+      "file": "js/utils/math.js",
+      "title": "數學工具",
+      "desc": "clamp/lerp/噪聲/隨機種子等純函數工具",
+      "lines": 55,
+      "from": 285,
+      "to": 299
+    },
+    {
+      "file": "js/config.js",
+      "title": "樓層佈局常數",
+      "desc": "牆半徑、房屋/巨樹/要塞座標等佈局常數（公尺）",
+      "lines": 38,
+      "from": 302,
+      "to": 308
+    },
+    {
+      "file": "js/world/terrain-height.js",
+      "title": "地形高度",
+      "desc": "原始地形函數與高度格網，groundH(x,z) 是全場高度真相來源",
+      "lines": 67,
+      "from": 309,
+      "to": 344
+    },
+    {
+      "file": "js/world/textures.js",
+      "title": "程序化紋理",
+      "desc": "Canvas 繪製的 PBR 紋理（石、木、草、皮革…）",
+      "lines": 314,
+      "from": 352,
+      "to": 612
+    },
+    {
+      "file": "js/world/ground-paint.js",
+      "title": "地面彩繪",
+      "desc": "一張 2048 俯視圖畫完整層地面（含烘焙 AO）",
+      "lines": 92,
+      "from": 614,
+      "to": 680
+    },
+    {
+      "file": "js/core/renderer.js",
+      "title": "渲染器與場景",
+      "desc": "WebGLRenderer、scene、camera、PMREM 環境光",
+      "lines": 79,
+      "from": 682,
+      "to": 702
+    },
+    {
+      "file": "js/world/sky.js",
+      "title": "天空",
+      "desc": "鉛灰雲層天穹、太陽、月亮與星星",
+      "lines": 90,
+      "from": 725,
+      "to": 773
+    },
+    {
+      "file": "js/world/materials.js",
+      "title": "材質庫",
+      "desc": "全場共用材質定義",
+      "lines": 58,
+      "from": 776,
+      "to": 779
+    },
+    {
+      "file": "js/world/geometry.js",
+      "title": "幾何收集器",
+      "desc": "倒角盒、岩石等幾何工具與依材質合併（壓 Draw Calls）",
+      "lines": 136,
+      "from": 810,
+      "to": 871
+    },
+    {
+      "file": "js/systems/collision.js",
+      "title": "碰撞系統",
+      "desc": "碰撞體、支撐面、岩石實測碰撞、滑移解算",
+      "lines": 350,
+      "from": 887,
+      "to": 1153
+    },
+    {
+      "file": "js/world/terrain-mesh.js",
+      "title": "地形網格與天穹",
+      "desc": "地面網格、上層鋼鐵底盤與支柱",
+      "lines": 81,
+      "from": 1157,
+      "to": 1209
+    },
+    {
+      "file": "js/world/props.js",
+      "title": "共用道具",
+      "desc": "燈籠、木桶、柵欄等可重用場景零件",
+      "lines": 106,
+      "from": 1211,
+      "to": 1272
+    },
+    {
+      "file": "js/world/palisade-gate.js",
+      "title": "木樁牆與西門",
+      "desc": "不可破壞木樁牆、牆上走道、瞭望台、木門",
+      "lines": 216,
+      "from": 1279,
+      "to": 1429
+    },
+    {
+      "file": "js/world/village.js",
+      "title": "帕尼村",
+      "desc": "岩鑿屋、市集、鐵匠鋪、羊圈、小門",
+      "lines": 320,
+      "from": 1463,
+      "to": 1728
+    },
+    {
+      "file": "js/world/giant-tree.js",
+      "title": "巨樹古道",
+      "desc": "巨樹、鋼柱、螺旋棧道、瞭望台",
+      "lines": 207,
+      "from": 1741,
+      "to": 1741
+    },
+    {
+      "file": "js/world/fortress.js",
+      "title": "聖龍聯合要塞",
+      "desc": "東側高地要塞與城牆",
+      "lines": 130,
+      "from": 1925,
+      "to": 1952
+    },
+    {
+      "file": "js/world/canyon.js",
+      "title": "峽谷與遠景",
+      "desc": "峽谷岩壁、拱門、落石、遠山",
+      "lines": 104,
+      "from": 2029,
+      "to": 2037
+    },
+    {
+      "file": "js/world/vegetation.js",
+      "title": "植被散佈",
+      "desc": "松樹、岩石、草叢、花、旗幟",
+      "lines": 112,
+      "from": 2107,
+      "to": 2119
+    },
+    {
+      "file": "js/world/story-places.js",
+      "title": "劇情地點",
+      "desc": "會議桌、公告欄、商隊驛站、迷宮塔封印門等",
+      "lines": 454,
+      "from": 2199,
+      "to": 2561
+    },
+    {
+      "file": "js/characters/geocrawler.js",
+      "title": "Geocrawler 模型",
+      "desc": "鐵甲大蛇野外 Boss 的建模",
+      "lines": 159,
+      "from": 2606,
+      "to": 2691
+    },
+    {
+      "file": "js/characters/figure-atlas.js",
+      "title": "人物材質圖集",
+      "desc": "7.5 頭身人物的一張圖集八種材質",
+      "lines": 266,
+      "from": 2727,
+      "to": 2926
+    },
+    {
+      "file": "js/characters/face.js",
+      "title": "臉部繪製",
+      "desc": "虹膜、睫毛、眉毛、鼻影、嘴唇、腮紅的程序化臉",
+      "lines": 257,
+      "from": 2937,
+      "to": 3154
+    },
+    {
+      "file": "js/characters/head-hair.js",
+      "title": "頭模與髮型",
+      "desc": "雕塑頭模、髮蓋、分層髮束、鬍鬚、哨兵盔",
+      "lines": 339,
+      "from": 3164,
+      "to": 3463
+    },
+    {
+      "file": "js/characters/garments.js",
+      "title": "服裝",
+      "desc": "胸甲、罩袍、圍裙、長大衣等彩繪服裝與手腳靴",
+      "lines": 417,
+      "from": 3476,
+      "to": 3825
+    },
+    {
+      "file": "js/characters/figure-builder.js",
+      "title": "人物組裝器",
+      "desc": "主角與所有 NPC 共用的人物建構函數",
+      "lines": 347,
+      "from": 3858,
+      "to": 4168
+    },
+    {
+      "file": "js/characters/npcs.js",
+      "title": "NPC 群像",
+      "desc": "露露、守門人、哨兵、石匠等 13 位 NPC 的建立",
+      "lines": 271,
+      "from": 4173,
+      "to": 4191
+    },
+    {
+      "file": "js/characters/creatures.js",
+      "title": "野外生態",
+      "desc": "岩蜥、山羊、野犬、鐵甲幼蛇與訓練假人",
+      "lines": 248,
+      "from": 4420,
+      "to": 4615
+    },
+    {
+      "file": "js/world/assemble.js",
+      "title": "世界組裝",
+      "desc": "依序建造各區、木門掛載、遠距 LOD",
+      "lines": 124,
+      "from": 4634,
+      "to": 4692
+    },
+    {
+      "file": "js/systems/particles.js",
+      "title": "粒子系統",
+      "desc": "火花、碎片、火、煙、螢火蟲、搖籃曲音符",
+      "lines": 186,
+      "from": 4695,
+      "to": 4813
+    },
+    {
+      "file": "js/systems/audio.js",
+      "title": "程序化音效",
+      "desc": "風、蟲鳴、鋼鐵聲與原創搖籃曲",
+      "lines": 166,
+      "from": 4819,
+      "to": 4946
+    },
+    {
+      "file": "js/characters/player.js",
+      "title": "玩家本體",
+      "desc": "玩家狀態、劍光軌跡、空中衝刺殘影",
+      "lines": 134,
+      "from": 4952,
+      "to": 5015
+    },
+    {
+      "file": "js/characters/animation.js",
+      "title": "人物動畫",
+      "desc": "步態、呼吸、攻擊、披風與髮束次級擺動",
+      "lines": 184,
+      "from": 5026,
+      "to": 5055
+    },
+    {
+      "file": "js/systems/input.js",
+      "title": "輸入",
+      "desc": "鍵盤、滑鼠拖曳、手機搖桿與觸控按鈕",
+      "lines": 98,
+      "from": 5186,
+      "to": 5224
+    },
+    {
+      "file": "js/ui/hud.js",
+      "title": "HUD 工具",
+      "desc": "提示、字幕、傷害數字等介面小工具",
+      "lines": 69,
+      "from": 5248,
+      "to": 5269
+    },
+    {
+      "file": "js/systems/combat.js",
+      "title": "戰鬥動作",
+      "desc": "移動輸入、空中衝刺、劍技判定與傷害",
+      "lines": 338,
+      "from": 5283,
+      "to": 5478
+    },
+    {
+      "file": "js/systems/movement.js",
+      "title": "玩家移動物理",
+      "desc": "加速、跳躍、攻擊時間軸、步頻",
+      "lines": 230,
+      "from": 5558,
+      "to": 5650
+    },
+    {
+      "file": "js/characters/npc-ai.js",
+      "title": "NPC 智能",
+      "desc": "NPC 移動、避讓、名牌與作息",
+      "lines": 164,
+      "from": 5758,
+      "to": 5848
+    },
+    {
+      "file": "js/systems/dialogue.js",
+      "title": "對話系統",
+      "desc": "SAO 風對話泡泡、打字機、環境閒聊",
+      "lines": 322,
+      "from": 5882,
+      "to": 6148
+    },
+    {
+      "file": "js/characters/monster-ai.js",
+      "title": "怪物智能",
+      "desc": "感知狀態機、碎裂、掉落、蝴蝶",
+      "lines": 435,
+      "from": 6162,
+      "to": 6527
+    },
+    {
+      "file": "js/characters/geocrawler-ai.js",
+      "title": "Geocrawler 智能",
+      "desc": "感知、頭部追蹤、身體碰撞、前搖攻擊",
+      "lines": 189,
+      "from": 6533,
+      "to": 6669
+    },
+    {
+      "file": "js/systems/daynight.js",
+      "title": "晝夜",
+      "desc": "天色、燈光與夜間氛圍切換",
+      "lines": 55,
+      "from": 6686,
+      "to": 6690
+    },
+    {
+      "file": "js/systems/camera.js",
+      "title": "相機",
+      "desc": "跟隨相機、碰撞拉近、震動",
+      "lines": 70,
+      "from": 6715,
+      "to": 6717
+    },
+    {
+      "file": "js/core/quality.js",
+      "title": "後製與畫質",
+      "desc": "Bloom 後製、視窗縮放、自適應畫質",
+      "lines": 68,
+      "from": 6758,
+      "to": 6777
+    },
+    {
+      "file": "js/ui/start.js",
+      "title": "開始與按鈕",
+      "desc": "進入樓層、晝夜/音效/樓層誌按鈕",
+      "lines": 53,
+      "from": 6792,
+      "to": 6813
+    },
+    {
+      "file": "js/systems/loop.js",
+      "title": "主迴圈",
+      "desc": "每幀更新順序與驗收掛鉤 window.__floor56",
+      "lines": 170,
+      "from": 6817,
+      "to": 6954
+    }
+  ],
+  "css": [
+    {
+      "file": "css/base.css",
+      "desc": "基礎版面、名牌、對話框、樓層誌",
+      "lines": 56
+    },
+    {
+      "file": "css/hud.css",
+      "desc": "HUD：玩家牌、樓層標題、工具鈕、Boss 血條、提示",
+      "lines": 81
+    },
+    {
+      "file": "css/intro.css",
+      "desc": "進場畫面",
+      "lines": 18
+    },
+    {
+      "file": "css/touch.css",
+      "desc": "手機觸控：搖桿與按鈕",
+      "lines": 31
+    }
+  ]
+}

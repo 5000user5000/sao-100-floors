@@ -3,7 +3,8 @@ floor: 30
 name_zh: "第 30 層：聽雨驛特里鐘與三十雨鐘"
 name_en: "Floor 30: Tricampana & The Thirty Rain Bells"
 status: "review"
-floor_keeper: "@roblox01011"
+floor_keeper: "community-open"
+pioneer_draft: "@roblox01011"
 canon_anchor: false
 diameter_km: 7.1
 recommended_level: "42-48"

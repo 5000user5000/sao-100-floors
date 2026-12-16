@@ -45,7 +45,7 @@ export function coastLight(T, renderer, cam, twilight) {
   uniform vec2 texel,stretch,frustum;
   uniform float dusk;
   float zAt(vec2 uv){
-   float d=texture2D(depth,uv).r;
+   float d=textureLod(depth,uv,0.).r;
    return frustum.x*frustum.y/(frustum.y+d*(frustum.x-frustum.y));
   }
   vec3 eye(vec2 uv){return vec3((uv-.5)*stretch,-1.)*zAt(uv);}

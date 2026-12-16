@@ -33,10 +33,13 @@ REQUIRED_FLOOR_KEYS = {
     "floor", "name_zh", "name_en", "status", "floor_keeper", "canon_anchor",
     "diameter_km", "recommended_level", "biome", "ai_assisted", "ai_role",
 }
-# Status enum documented in templates/floor-template.md.
-FLOOR_STATUSES = {"open", "claimed", "draft", "review", "complete"}
-# INDEX legend values (floors/INDEX.md 狀態圖例); 示範樣板 is floor-001's existing label.
-INDEX_STATUSES = {"⬜ 待認領", "🤝 開放認領共創", "🟡 建設中", "🟡 示範樣板", "🔵 審核中", "🟢 已完工"}
+# Status enum documented in templates/floor-template.md & AINCRAD_GOLD_STANDARD.md.
+FLOOR_STATUSES = {"open", "claimed", "draft", "review", "beta3d", "complete"}
+# INDEX legend values (floors/INDEX.md 五階精雕段位圖例).
+INDEX_STATUSES = {
+    "⬜ 待認領", "🤝 開放認領共創", "🟡 建設中", "🟡 示範樣板",
+    "🔵 審核中", "🔵 規格完備", "🟣 3D 實機演進中", "🟢 已完工", "🟢 攻略級完工"
+}
 MAX_EXCLUSIVE_INCOMPLETE_FLOORS = 3
 # Legacy grandfathering so existing contributors with 4 pre-rule floors aren't blocked on main,
 # while strictly preventing any new claims beyond the cap.
@@ -191,10 +194,10 @@ def validate_index(rows: dict[int, dict[str, str]]) -> list[str]:
             f"floors/INDEX.md floor 100: Ruby Palace is reserved for community co-creation and cannot be exclusively claimed by {f100['keeper']}"
         )
 
-    # 2. Max 3 exclusive incomplete floors (🟡 建設中 / 🔵 審核中) per keeper.
+    # 2. Max 3 exclusive incomplete floors (🟡 / 🔵 / 🟣) per keeper.
     active_by_keeper: dict[str, list[int]] = {}
     for floor_num, row in sorted(rows.items()):
-        if row["status"] in {"🟡 建設中", "🔵 審核中"} and re.fullmatch(r"@[A-Za-z0-9-]+", row["keeper"]):
+        if row["status"] in {"🟡 建設中", "🔵 審核中", "🔵 規格完備", "🟣 3D 實機演進中"} and re.fullmatch(r"@[A-Za-z0-9-]+", row["keeper"]):
             key = row["keeper"].lstrip("@").lower()
             active_by_keeper.setdefault(key, []).append(floor_num)
     for keeper_key, fls in sorted(active_by_keeper.items()):

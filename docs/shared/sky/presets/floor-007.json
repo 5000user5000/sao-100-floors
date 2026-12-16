@@ -1,0 +1,38 @@
+{
+  "$schema": "../sky-preset.schema.json",
+  "id": "floor-007",
+  "floor": 7,
+  "name": {
+    "zh": "第 7 層・常夏賭場都市沃爾普塔",
+    "en": "Floor 7 · Volupta, the ever-summer casino city"
+  },
+  "notes": "Ever-summer Aegean casino city under the shared Aincrad sky; follows the tower clock by default, night races lock to midnight in the demo. Ceiling 380 m.",
+  "dome": {
+    "heightM": 380,
+    "seams": 0
+  },
+  "atmosphere": {
+    "turbidity": 0.8,
+    "rayleigh": 1.05,
+    "exposure": 1.0
+  },
+  "fog": {
+    "density": 0.00022,
+    "horizonHaze": 0.3
+  },
+  "clouds": {
+    "coverage": 0.18,
+    "density": 0.85,
+    "speed": 1.0,
+    "altitudeM": 1600,
+    "windDeg": 60
+  },
+  "weather": {
+    "type": "clear",
+    "intensity": 0
+  },
+  "stars": {
+    "brightness": 1.25,
+    "milkyWay": 1.3
+  }
+}

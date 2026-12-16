@@ -12,3 +12,6 @@ Thumbs.db
 # Large temporary audio/3D drafts (keep repo lightweight)
 *.wav.tmp
 *.blend1
+
+# Built from the shared UI sources during the Pages build
+/docs/shared/aincrad-ui/aincrad-ui.zip

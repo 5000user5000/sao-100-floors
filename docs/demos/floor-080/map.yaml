@@ -19,7 +19,7 @@ dimensions:
   diameter_m: 2100.0
   radius_m: 1050.0
   slab_bottom_z_m: -25.0
-  ceiling_z_m: 260.0                # 對齊 environment.yaml sky_dome_ceiling_height_m
+  ceiling_z_m: 260.0                # 對齊 environment.yaml sky_dome_ceiling_height_m；＝第 81 層底盤底面
   floor_81_radius_m: 1000.0         # 依 floors/INDEX.md，第 81 層直徑 2.0 km（外圈 1000–1050 m 可直視星空）
   floor_81_truss_bottom_z_m: 240.0
   steel_visibility_percent: 80
@@ -44,12 +44,12 @@ zones:
     safe_zone: true
     center: { x: 0.0, y: -740.0 }
     floor_z: 0.0
-    top_z: 42.0
-    radius_m: 300.0                 # 南緣至 y = -1040 m（距雲海護欄正好 10 m），北緣 y = -440 m
+    top_z: 42.0                     # 完整封閉磨砂玻璃球冠＋36經8緯鋼肋防風穹頂（無頂部缺口）；北／東／西南出城車道設於底部石環牆次級氣密門洞
+    radius_m: 300.0                 # 南緣至 y = -1040 m（設 24×18 m 鋼製防風門框，距雲海護欄正好 10 m），北緣 y = -440 m
     landmarks:
-      - name: "轉移門廣場（南緣防風穹頂出口）"
+      - name: "轉移門廣場（南緣防風穹頂出口）" # 廣場 60×45 m 包覆於穹頂南端內部，正對 y = -1040 m 的 24×18 m 鋼製防風門框
         pos: { x: 0.0, y: -1040.0, floor_z: 0.0 }
-      - name: "餘燼亭（雲帆商隊高空暖爐補給站）"
+      - name: "餘燼亭（雲帆商隊高空暖爐補給站）" # 34×44 m 石牆加五榀鋼拱室內暖爐大廳（室內同為 -3.0 點/秒暖區）
         pos: { x: 40.0, y: -840.0, floor_z: 0.0 }
       - name: "壓力校準鍛造坊（卡蓮工坊）"
         pos: { x: -35.0, y: -530.0, floor_z: 0.0 }
@@ -63,9 +63,10 @@ zones:
       gate_plaza: { center: { x: 0.0, y: -1017.5 }, size_m: { x: 60.0, y: 45.0 } } # y = -1040..-995，不超外緣
       avenue_width_m: 16.0
       blocks:
+        - { id: "ember-pavilion", name: "餘燼亭室內大廳", center: { x: 40.0, y: -840.0 }, size_m: { x: 34.0, y: 44.0 }, height_m: 14.5 }
         - { id: "inn-cloudperch", name: "雲棲宿旅店", center: { x: -85.0, y: -790.0 }, size_m: { x: 54.0, y: 38.0 }, height_m: 16.0 }
         - { id: "caravan-dock", name: "商隊貨運碼頭", center: { x: 155.0, y: -670.0 }, size_m: { x: 80.0, y: 52.0 }, height_m: 10.0 }
-        - { id: "wind-tower", name: "測風觀測塔", center: { x: 65.0, y: -550.0 }, radius_m: 9.0, height_m: 26.0 }
+        - { id: "wind-tower", name: "測風觀測塔", center: { x: 65.0, y: -550.0 }, radius_m: 9.0, height_m: 26.0 } # 塔頂 z = 22–26 m 觀測艙與風向標經氣密鋼製頸環穿出防風穹頂殼體
         - { id: "shop-nw-1", name: "抗風皮甲店", center: { x: -95.0, y: -640.0 }, size_m: { x: 28.0, y: 24.0 }, height_m: 11.0 }
         - { id: "shop-nw-2", name: "防滑釘靴鋪", center: { x: -155.0, y: -660.0 }, size_m: { x: 26.0, y: 22.0 }, height_m: 10.0 }
         - { id: "shop-ne-1", name: "緩衝藥劑行", center: { x: 85.0, y: -610.0 }, size_m: { x: 30.0, y: 22.0 }, height_m: 12.0 }
@@ -217,7 +218,7 @@ zones:
     floor_81_stairwell:
       center: { x: 0.0, y: 740.0 }  # 位於破雲外甲板北緣缺口外，以 4 m 連接鋼橋銜接，通往第 81 層
       floor_z: 68.0
-      top_z: 260.0
+      top_z: 285.0                # 第 81 層地面（暫定）：假設第 81 層底盤厚 25 m（底面 260 m），B1 定案後再調
       radius_m: 8.0
     labyrinth_levels:
       - { level: "L1", name: "進風整備廳", floor_z: 0.0, corridor_width_m: 10.0, note: "南入口寬 14 m、環形外廊與 4 根內承重柱" }

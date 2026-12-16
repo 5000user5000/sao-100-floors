@@ -1,44 +1,83 @@
 /**
- * Zero-dependency Web Audio API Procedural Combat SFX & Adaptive 2-Phase Boss BGM
+ * Web Audio API Procedural Combat SFX & Adaptive Streaming Boss BGM
  * Authentic SAO acoustic palette: metallic parry clangs, luminous sword-skill charge,
  * crystal shatter heals, boss footsteps, Phase 2 nodachi unsheathing, and polygon shatter.
+ * Streams compressed `floor-001-boss-illfang.ogg` / `floor-001-field-combat.ogg` with
+ * smooth fade-in, Phase 2 dynamic intensity swell, and victory/defeat fade-out.
  */
+
+import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=2';
+import { Floor001SfxBank } from './sfx-bank.js?v=1';
 
 export class SaoAudioEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.ambientLevel = 0.8;
     this.bgmTimer = null;
     this.phase = 1;
+    this.track = 'boss'; // 'boss' | 'combat'
     this.step = 0;
     this.running = false;
+    this.sfx = new Floor001SfxBank();
+    this.bgm = new BgmCrossfader({
+      tracks: {
+        boss: './audio/floor-001-boss-illfang.ogg',
+        combat: './audio/floor-001-field-combat.ogg',
+      },
+      baseVolumes: {
+        boss: 0.56,
+        combat: 0.50,
+      },
+      fadeInMs: 1200,
+      fadeOutMs: 1200,
+      onFallback: () => this._startProceduralFallback(),
+    });
   }
 
   init() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      this.ctx = new AC();
-      this.effects = this.ctx.createGain();
-      this.effects.gain.value = this.muted ? 0 : this.level ?? 0.7;
-      this.effects.connect(this.ctx.destination);
+      if (AC) {
+        this.ctx = new AC();
+        this.effects = this.ctx.createGain();
+        this.effects.gain.value = this.muted ? 0 : this.level ?? 0.7;
+        this.effects.connect(this.ctx.destination);
+      }
     }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume();
+    if (this.ctx) {
+      this.sfx.attach(this.ctx, this.effects);
+      this.sfx.preloadGroup('boss');
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
     }
+    this.bgm.unlock();
+  }
+
+  setAmbientLevel(ambient = 0.8) {
+    this.ambientLevel = ambient;
+    this.bgm.setMasterVolume(ambient);
   }
 
   setMuted(m) {
-    this.muted = m;
-    if (this.ctx) this.effects.gain.setTargetAtTime(m ? 0 : this.level ?? 0.7, this.ctx.currentTime, 0.02);
+    this.muted = !!m;
+    this.bgm.setMuted(this.muted, 240);
+    if (this.ctx) this.effects.gain.setTargetAtTime(this.muted ? 0 : this.level ?? 0.7, this.ctx.currentTime, 0.02);
   }
 
   _now() {
     return this.ctx ? this.ctx.currentTime : 0;
   }
 
-  playSlash(heavy = false) {
+  playSlash(heavy = false, variant = 0) {
     if (!this.ctx || this.muted) return;
+    const key = `skill_slash_${(Math.abs(variant | 0) % 3) + 1}`;
+    this.sfx.play(key, {
+      gain: heavy ? 0.62 : 0.42,
+      rate: heavy ? 0.96 : 1.08,
+      rateJitter: 0.04,
+    });
     const t = this._now();
     // Filtered noise burst for blade air whoosh
     const dur = heavy ? 0.24 : 0.14;
@@ -58,11 +97,45 @@ export class SaoAudioEngine {
     filter.Q.value = 1.8;
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(heavy ? 0.36 : 0.22, t);
+    gain.gain.setValueAtTime(heavy ? 0.28 : 0.16, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
     src.connect(filter).connect(gain).connect(this.effects);
     src.start(t);
+  }
+
+  playFootstep(pan = 0) {
+    if (!this.ctx || this.muted) return;
+    this.sfx.play(['step_marble_01', 'step_marble_02', 'step_marble_03'], {
+      gain: 0.34,
+      rate: 1.04,
+      rateJitter: 0.05,
+      pan,
+      minIntervalMs: 170,
+      groupTag: 'boss_arena_step',
+    });
+  }
+
+  playDodge() {
+    if (!this.ctx || this.muted) return;
+    this.sfx.play('dodge_dash', { gain: 0.56, rateJitter: 0.04, minIntervalMs: 180 });
+  }
+
+  playParryRaise() {
+    if (!this.ctx || this.muted) return;
+    this.sfx.play('parry_guard', { gain: 0.46, rateJitter: 0.03, minIntervalMs: 180 });
+  }
+
+  playBossStep(relX = 0) {
+    if (!this.ctx || this.muted) return;
+    const pan = Math.max(-0.7, Math.min(0.7, relX / 14));
+    this.sfx.play('boss_step', { gain: 0.58, rateJitter: 0.04, pan, minIntervalMs: 320 });
+  }
+
+  playBossSlam(relX = 0) {
+    if (!this.ctx || this.muted) return;
+    const pan = Math.max(-0.7, Math.min(0.7, relX / 14));
+    this.sfx.play('boss_slam', { gain: 0.84, rateJitter: 0.03, pan, minIntervalMs: 250 });
   }
 
   playSkillCharge() {
@@ -231,9 +304,29 @@ export class SaoAudioEngine {
 
   setPhase(p) {
     this.phase = p;
+    this.bgm.setIntensity(p === 2 ? 1.08 : 0.86, 1200);
   }
 
-  startBgm() {
+  setTrack(track = 'boss', { fadeInMs = 1000, fadeOutMs = 1000 } = {}) {
+    if (!['boss', 'combat'].includes(track)) return;
+    this.track = track;
+    if (this.bgm.activeId || this.running) {
+      this.bgm.play(track, { fadeInMs, fadeOutMs });
+    }
+  }
+
+  startBgm({ track = this.track || 'boss', fadeInMs = 1200, restart = true } = {}) {
+    this.init();
+    this.track = track;
+    this._stopProceduralFallback();
+    this.bgm.setMasterVolume(this.ambientLevel ?? 0.8);
+    this.bgm.setIntensity(this.phase === 2 ? 1.08 : 0.86, 300);
+    if (!this.bgm.play(track, { fadeInMs, restart })) {
+      this._startProceduralFallback();
+    }
+  }
+
+  _startProceduralFallback() {
     if (!this.ctx || this.running) return;
     this.running = true;
     this.step = 0;
@@ -247,7 +340,6 @@ export class SaoAudioEngine {
         const seq = this.phase === 2 ? bassP2 : bassP1;
         const freq = seq[this.step % seq.length];
 
-        // Pulsing string/timpani bass
         const osc = this.ctx.createOscillator();
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(freq, t);
@@ -261,7 +353,6 @@ export class SaoAudioEngine {
         osc.start(t);
         osc.stop(t + 0.25);
 
-        // High dramatic string stab on accent beats in Phase 2
         if (this.phase === 2 && this.step % 4 === 0) {
           const lead = this.ctx.createOscillator();
           lead.type = 'triangle';
@@ -281,11 +372,16 @@ export class SaoAudioEngine {
     tick();
   }
 
-  stopBgm() {
+  _stopProceduralFallback() {
     this.running = false;
     if (this.bgmTimer) {
       clearTimeout(this.bgmTimer);
       this.bgmTimer = null;
     }
+  }
+
+  stopBgm({ fadeMs = 1200 } = {}) {
+    this._stopProceduralFallback();
+    this.bgm.stop({ fadeMs });
   }
 }

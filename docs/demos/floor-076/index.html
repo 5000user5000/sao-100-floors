@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
 <title>第 76 層：弧光之層 Arcturia（3D Demo）| SAO 100 Floors</title>
-<meta name="description" content="SAO 100 Floors 第 76 層「弧光之層」瀏覽器 3D Demo：迎光驛、未完名冊牆、90 分鐘弧流週期（Demo 加速為 90 秒）、鰭片林與導光迷宮塔。門不認鑰匙，只認光。"/>
+<meta name="description" content="SAO 100 Floors 第 76 層「弧光之層」瀏覽器 3D Demo：爐心市、遠征隊名冊牆、90 分鐘弧流週期（Demo 加速為 90 秒）、鰭片林與導光迷宮塔。門不認鑰匙，只認光。"/>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
@@ -31,6 +31,23 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 .dia{width:13px;height:13px;transform:rotate(45deg);border:1px solid var(--line);background:rgba(255,255,255,.06);transition:all .25s}
 .dia.on{background:var(--arc);box-shadow:0 0 12px var(--arc)}
 .dia.danger{background:#ffb35c;box-shadow:0 0 12px #ffb35c;border-color:#ffb35c}
+#minimap{top:104px;left:18px;width:128px;height:128px;border-radius:50%;border:1px solid var(--line);background:rgba(6,12,20,.55);backdrop-filter:blur(6px);pointer-events:none}
+#dashBtn{position:fixed;z-index:12;right:102px;bottom:118px;width:56px;height:56px;border-radius:50%;border:1px solid var(--arc);background:rgba(63,185,221,.22);color:var(--ivory);font-size:13px;display:none;font-family:inherit;touch-action:none;-webkit-tap-highlight-color:transparent}
+@media(pointer:coarse){#dashBtn{display:block}}
+.dmgNum{position:fixed;z-index:13;pointer-events:none;font-family:ui-monospace,monospace;font-weight:700;color:#ffe9a8;text-shadow:0 2px 8px #000;transform:translate(-50%,-50%)}
+#hpBox{left:18px;bottom:118px;width:min(300px,62vw);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px 13px;backdrop-filter:blur(10px);pointer-events:none}
+#hpBox .row{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);letter-spacing:.14em}
+#hpBarWrap{height:9px;background:rgba(255,255,255,.12);border-radius:99px;margin-top:5px;overflow:hidden}
+#hpBar{height:100%;width:100%;background:linear-gradient(90deg,#57e389,#b8f26d);border-radius:99px;transition:width .25s}
+#hpBar.low{background:linear-gradient(90deg,#ff5c5c,#ffb35c)}
+#bossBox{top:16px;left:50%;transform:translateX(-50%);width:min(560px,88vw);text-align:center;pointer-events:none;display:none}
+#bossBox .name{font-size:15px;letter-spacing:.3em;text-shadow:0 2px 12px rgba(0,0,0,.7)}
+#bossBox .sub{font-size:10px;letter-spacing:.34em;color:#ffb3b3;font-family:ui-monospace,monospace;margin-top:2px}
+#bossBarWrap{position:relative;height:12px;background:rgba(10,10,16,.65);border:1px solid rgba(255,120,120,.55);border-radius:4px;margin-top:7px;overflow:hidden}
+#bossBar{height:100%;width:100%;background:linear-gradient(180deg,#ff6b6b,#d92b2b);transition:width .3s}
+#bossBarWrap::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 2px),rgba(10,10,16,.9) calc(12.5% - 2px) 12.5%);pointer-events:none}
+#dmgFx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(ellipse at center,transparent 46%,rgba(255,40,40,.5) 100%)}
+@media(max-width:760px){#hpBox{bottom:196px}}
 #objective{left:18px;bottom:18px;max-width:min(420px,78vw);background:var(--panel);border:1px solid rgba(216,184,126,.4);border-radius:14px;padding:11px 14px;backdrop-filter:blur(10px);pointer-events:none}
 #objective .tag{font-size:10px;letter-spacing:.3em;color:var(--brass);font-family:ui-monospace,monospace}
 #objectiveText{font-size:14px;line-height:1.6;margin-top:3px}
@@ -58,7 +75,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #banner .small{font-size:14px;letter-spacing:.24em;color:var(--muted);margin-top:8px}
 #joy{position:fixed;z-index:12;left:22px;bottom:22px;width:118px;height:118px;border-radius:50%;border:1px solid var(--line);background:rgba(8,14,24,.35);display:none;touch-action:none}
 #joyKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(143,232,255,.35);border:1px solid var(--arc);transform:translate(-50%,-50%)}
-#interactBtn{position:fixed;z-index:12;right:24px;bottom:118px;width:66px;height:66px;border-radius:50%;border:1px solid var(--brass);background:rgba(216,184,126,.25);color:var(--ivory);font-size:22px;display:none;font-family:inherit}
+#interactBtn{position:fixed;z-index:12;right:24px;bottom:118px;width:66px;height:66px;border-radius:50%;border:1px solid var(--brass);background:rgba(216,184,126,.25);color:var(--ivory);font-size:22px;display:none;font-family:inherit;touch-action:none;-webkit-tap-highlight-color:transparent}
 @media(pointer:coarse){#joy{display:block}#interactBtn{display:block}#phaseBtns{bottom:auto;top:196px;flex-direction:column}#muteBtn{bottom:auto;top:330px}}
 #start{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 38%,#16324e 0%,#0a1626 46%,#04070e 100%);text-align:center;padding:24px;transition:opacity .9s}
 #start.gone{opacity:0;pointer-events:none}
@@ -75,7 +92,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 <canvas id="c"></canvas>
 <div class="scrim"></div><div id="chargeFx"></div>
 
-<div class="hud" id="title"><div class="floor">FLOOR 076 // ARCTURIA</div><h1>弧光之層</h1><div class="sub">迎光驛・未完名冊牆・導光迷宮塔</div></div>
+<div class="hud" id="title"><div class="floor">FLOOR 076 // ARCTURIA</div><h1>弧光之層</h1><div class="sub">爐心市・遠征隊名冊牆・導光迷宮塔</div></div>
 
 <div class="hud" id="phaseBox">
   <div id="phaseName">靜弧</div><div id="phaseDesc"></div>
@@ -84,8 +101,13 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
   <div id="chargeRow"><span>積電</span><span class="dia"></span><span class="dia"></span><span class="dia"></span><span class="dia"></span><span class="dia"></span><span id="chargeHint">銅柱旁可洩電</span></div>
 </div>
 
-<div class="hud" id="objective"><div class="tag">QUEST</div><div id="objectiveText">《未完名冊的第一頁》——先去廣場北側的名冊牆前，找測弧員伊恩・維爾。</div></div>
-<div class="hud" id="controlsHint">WASD 移動・拖曳視角・Shift 奔跑・E 互動・點擊/F 揮劍・空白鍵跳躍</div>
+<div id="dmgFx"></div>
+<div class="hud" id="bossBox"><div class="name">裂穹哨兵・弧翼監察者</div><div class="sub">FLOOR BOSS // ARC-WING WARDEN</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
+<div class="hud" id="hpBox"><div class="row"><span>HP</span><span id="hpNum">100 / 100</span><span id="crystalNum">蒼穹風晶 0 / 18</span></div><div id="hpBarWrap"><div id="hpBar"></div></div></div>
+<canvas class="hud" id="minimap" width="256" height="256"></canvas>
+<button id="dashBtn">閃避</button>
+<div class="hud" id="objective"><div class="tag">QUEST</div><div id="objectiveText">《遠征隊名冊的第一頁》——先去廣場北側的名冊牆前，找測弧員伊恩・維爾。</div></div>
+<div class="hud" id="controlsHint">WASD 移動・拖曳視角・Shift 奔跑・Q 閃避衝刺・E 互動・點擊/F 揮劍・空白鍵跳躍</div>
 <div class="hud" id="phaseBtns">
   <button data-phase="0">靜弧</button><button data-phase="1">漲弧</button><button data-phase="2">滿弧</button><button data-phase="3">退弧</button>
 </div>
@@ -95,8 +117,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 <div class="hud" id="banner"><div class="big" id="bannerBig"></div><div class="small" id="bannerSmall"></div></div>
 
 <div id="modal"><div id="modalCard">
-  <div class="tag">UNFINISHED ROSTER</div><h2>未完名冊・第一頁</h2>
-  <p>牆上釘著一本空白名冊，封面只寫了「76–」。牆下有筆，和一盞不熄的油燈。伊恩站在不遠處，沒有催你——「寫不寫都行。門只認光，不認名字。」</p>
+  <div class="tag">UNFINISHED ROSTER</div><h2>遠征隊名冊・第一頁</h2>
+  <p>名冊牆上刻著八十個名字，歸還欄全是空白。牆下刻著一行小字：「持八枚蒼穹風晶者，方能記名。」伊恩站在不遠處——「八十個人，一個都沒回來。先撿八枚風晶，替他們把歸還欄的第一行寫上。」</p>
   <button class="choice" data-choice="fallen">寫下亡者與生者<small>把沒能走上來的同伴，與現役隊員寫在同一頁。帶著他們，繼續往上。</small></button>
   <button class="choice" data-choice="living">只寫生者<small>第一頁只寫現役隊員。亡者的名字，留給下層的紀念。這一頁重新開始。</small></button>
   <button class="choice" data-choice="blank">留白<small>合上名冊，什麼都不寫。等打完 77 層再寫，名字比較齊。</small></button>
@@ -108,7 +130,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 <div id="start">
   <div class="sys">[ SYSTEM NOTICE ] FLOOR 076 UNLOCKED</div>
   <h1>弧光之層</h1><div class="en">ARCTURIA — THE ARC-LIGHT STRATUM</div>
-  <p>踏出轉移門，第一口氣吸不到底。風從腳下的鋼格柵往上頂，帶著臭氧與冷鐵的味道；整片天穹被一道緩慢流動的青白光帶斜切成兩半。<br/>這是 75 層之後的第一步。名冊還是空白的，門只在滿弧時開啟。</p>
+  <p>踏出轉移門，第一口氣吸不到底。整座城市由鋼鐵支架、巨大齒輪與蒸汽管線構成，下方是深不見底的雲海。<br/>工廠深處傳來斷斷續續的播報：「遠征人數八十名，歸還人數零名，任務尚未完成。」</p>
   <button id="startBtn">LINK START</button>
   <div class="foot">WASD / 虛擬搖桿移動・拖曳看四周・E 互動<br/>SAO 100 Floors 開源同人共創・非營利原創內容・CC BY-SA 4.0</div>
 </div>
@@ -120,52 +142,145 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {SMAAPass} from 'three/addons/postprocessing/SMAAPass.js';
 
 /* ============ 基本設定 ============ */
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.94;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.88;
 const scene=new THREE.Scene();
-scene.fog=new THREE.FogExp2(0x9fc4d8,0.0016);
-const camera=new THREE.PerspectiveCamera(66,1,0.1,1600);
+/* 島嶼間距真拉開：島心與水管路徑以爐心市為錨點外推 SPREAD 倍，
+   島上建築/NPC/玩家維持原尺寸（舊版全場景等比放大，島距相對玩家其實沒變） */
+const SPREAD=1.75,ANCHOR={x:0,z:140};
+const SP=(x,z)=>[ANCHOR.x+(x-ANCHOR.x)*SPREAD,ANCHOR.z+(z-ANCHOR.z)*SPREAD];
+const DELTA=(cx,cz)=>{const[nx,nz]=SP(cx,cz);return[nx-cx,nz-cz];};
+scene.fog=new THREE.FogExp2(0x3d4753,0.00062);
+const camera=new THREE.PerspectiveCamera(66,1,0.1,3400);
 scene.add(camera);
 { // 環境反射：讓鋼鐵/銅/鰭片有真實金屬感
   const pmrem=new THREE.PMREMGenerator(renderer);
   scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;
-  scene.environmentIntensity=.3;
+  scene.environmentIntensity=.42;
 }
 /* Bloom 後製：弧光/水晶/油燈發光 */
 const composer=new EffectComposer(renderer);
+composer.setPixelRatio(Math.min(devicePixelRatio,2));
 composer.addPass(new RenderPass(scene,camera));
-const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.32,.55,.88);
+const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.38,.65,.82);
 composer.addPass(bloom);
+composer.addPass(new SMAAPass(innerWidth,innerHeight));
 composer.addPass(new OutputPass());
 
-const hemi=new THREE.HemisphereLight(0xbfe3f5,0x3a4a52,0.95);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xeaf6ff,2.4);
+const hemi=new THREE.HemisphereLight(0x8fa3b5,0x2c2620,0.62);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xd8c9a8,1.55);
 sun.position.set(-140,220,90);sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-300;sun.shadow.camera.right=300;sun.shadow.camera.top=300;sun.shadow.camera.bottom=-300;sun.shadow.camera.far=700;
+sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-0.0004;sun.shadow.normalBias=1.2;sun.shadow.radius=2;
+sun.shadow.camera.left=-900;sun.shadow.camera.right=900;sun.shadow.camera.top=900;sun.shadow.camera.bottom=-900;sun.shadow.camera.far=2000;
 scene.add(sun);
-const arcLight=new THREE.PointLight(0x8fe8ff,0,420,1.4);arcLight.position.set(-240,60,0);scene.add(arcLight);
+const arcLight=new THREE.PointLight(0x8fe8ff,0,900,1.4);arcLight.position.set(-240,60,0);scene.add(arcLight);
+
+
+/* ============ 程序化材質貼圖（磚牆/鋼板/木紋/石材，含凹凸） ============ */
+function makeTexture(draw,size=512,repeat=3){
+  const cv=document.createElement('canvas');cv.width=cv.height=size;
+  draw(cv.getContext('2d'),size);
+  const tex=new THREE.CanvasTexture(cv);
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(repeat,repeat);
+  tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  tex.colorSpace=THREE.SRGBColorSpace;
+  return tex;
+}
+let texSeed=7;const trnd=()=>{texSeed=(texSeed*16807)%2147483647;return(texSeed-1)/2147483646;};
+const brickTex=makeTexture((g,s)=>{
+  g.fillStyle='#7d7268';g.fillRect(0,0,s,s); /* 灰漿 */
+  const bh=32,bw=96;
+  for(let row=0;row<s/bh;row++){
+    const off=(row%2)*bw/2;
+    for(let col=-1;col<s/bw+1;col++){
+      const v=trnd()*.32;
+      g.fillStyle=`rgb(${128+v*90|0},${76+v*52|0},${58+v*36|0})`;
+      g.fillRect(col*bw+off+3,row*bh+3,bw-6,bh-6);
+      g.fillStyle='rgba(255,235,210,.10)';
+      g.fillRect(col*bw+off+3,row*bh+3,bw-6,4);
+      g.fillStyle='rgba(0,0,0,.22)';
+      g.fillRect(col*bw+off+3,row*bh+bh-8,bw-6,5);
+      for(let n=0;n<26;n++){ /* 磚面噪點 */
+        g.fillStyle=trnd()<.5?'rgba(0,0,0,.16)':'rgba(255,240,220,.10)';
+        g.fillRect(col*bw+off+4+trnd()*(bw-10),row*bh+4+trnd()*(bh-10),2.4,2.4);
+      }
+    }
+  }
+  for(let n=0;n<40;n++){ /* 煤煙污漬 */
+    const gr=g.createRadialGradient(trnd()*s,trnd()*s,2,trnd()*s,trnd()*s,60+trnd()*90);
+    gr.addColorStop(0,'rgba(18,16,14,.20)');gr.addColorStop(1,'rgba(18,16,14,0)');
+    g.fillStyle=gr;g.fillRect(0,0,s,s);
+  }
+},512,2.4);
+const steelTex=makeTexture((g,s)=>{
+  g.fillStyle='#5b666e';g.fillRect(0,0,s,s);
+  const plate=128;
+  for(let y=0;y<s/plate;y++)for(let x=0;x<s/plate;x++){
+    const v=trnd()*.16;
+    g.fillStyle=`rgb(${82+v*70|0},${94+v*70|0},${102+v*70|0})`;
+    g.fillRect(x*plate+2,y*plate+2,plate-4,plate-4);
+    g.strokeStyle='rgba(20,26,32,.75)';g.lineWidth=3;
+    g.strokeRect(x*plate+2,y*plate+2,plate-4,plate-4);
+    g.fillStyle='rgba(230,240,248,.35)'; /* 鉚釘高光 */
+    for(const [rx,ry] of [[14,14],[plate-14,14],[14,plate-14],[plate-14,plate-14],[plate/2,14],[plate/2,plate-14]]){
+      g.beginPath();g.arc(x*plate+rx,y*plate+ry,4.4,0,7);g.fill();
+      g.fillStyle='rgba(16,20,24,.6)';
+      g.beginPath();g.arc(x*plate+rx+1.4,y*plate+ry+1.8,3.6,0,7);g.fill();
+      g.fillStyle='rgba(230,240,248,.35)';
+    }
+    for(let n=0;n<14;n++){ /* 鏽痕 */
+      g.fillStyle=`rgba(${140+trnd()*50|0},${76+trnd()*26|0},40,${.05+trnd()*.13})`;
+      g.beginPath();g.arc(x*plate+trnd()*plate,y*plate+trnd()*plate,4+trnd()*22,0,7);g.fill();
+    }
+  }
+},512,2);
+const woodTex=makeTexture((g,s)=>{
+  g.fillStyle='#6e5238';g.fillRect(0,0,s,s);
+  for(let plank=0;plank<6;plank++){
+    const y=plank*s/6,v=trnd()*.2;
+    g.fillStyle=`rgb(${104+v*70|0},${76+v*48|0},${50+v*30|0})`;
+    g.fillRect(0,y+2,s,s/6-4);
+    for(let n=0;n<34;n++){ /* 木紋 */
+      g.strokeStyle=`rgba(46,30,18,${.12+trnd()*.25})`;g.lineWidth=1+trnd()*1.6;
+      g.beginPath();const gy=y+4+trnd()*(s/6-8);
+      g.moveTo(0,gy);g.bezierCurveTo(s*.3,gy+trnd()*5-2.5,s*.7,gy+trnd()*5-2.5,s,gy);g.stroke();
+    }
+    g.fillStyle='rgba(24,16,10,.8)';g.fillRect(0,y,s,3);
+  }
+},512,1.6);
+const stoneTex=makeTexture((g,s)=>{
+  g.fillStyle='#5d6468';g.fillRect(0,0,s,s);
+  for(let n=0;n<2600;n++){
+    const v=trnd();
+    g.fillStyle=v<.5?'rgba(0,0,0,.16)':'rgba(235,242,246,.10)';
+    g.fillRect(trnd()*s,trnd()*s,2+trnd()*5,2+trnd()*5);
+  }
+  g.strokeStyle='rgba(26,32,38,.55)';g.lineWidth=3;
+  for(let i=0;i<=4;i++){g.beginPath();g.moveTo(i*s/4,0);g.lineTo(i*s/4,s);g.stroke();
+    g.beginPath();g.moveTo(0,i*s/4);g.lineTo(s,i*s/4);g.stroke();}
+},512,3);
 
 const M={
-  stone:new THREE.MeshStandardMaterial({color:0x9aa3a8,roughness:.92}),
-  stoneDark:new THREE.MeshStandardMaterial({color:0x6d777d,roughness:.95}),
-  steel:new THREE.MeshStandardMaterial({color:0x76868f,roughness:.42,metalness:.6}),
-  steelDark:new THREE.MeshStandardMaterial({color:0x4d5a63,roughness:.5,metalness:.55}),
+  stone:new THREE.MeshStandardMaterial({map:brickTex,bumpMap:brickTex,bumpScale:.6,roughness:.94}), /* 工業區紅磚 */
+  stoneDark:new THREE.MeshStandardMaterial({map:stoneTex,bumpMap:stoneTex,bumpScale:.5,roughness:.95}),
+  steel:new THREE.MeshStandardMaterial({map:steelTex,bumpMap:steelTex,bumpScale:.35,roughness:.42,metalness:.72}),
+  steelDark:new THREE.MeshStandardMaterial({map:steelTex,color:0x9aa4ac,bumpMap:steelTex,bumpScale:.35,roughness:.5,metalness:.7}),
   copper:new THREE.MeshStandardMaterial({color:0xc47b42,roughness:.42,metalness:.55}),
   brass:new THREE.MeshStandardMaterial({color:0xc9a35c,roughness:.35,metalness:.9}),
-  wood:new THREE.MeshStandardMaterial({color:0x6e5238,roughness:.9}),
-  roof:new THREE.MeshStandardMaterial({color:0x44586b,roughness:.8}),
-  roofRed:new THREE.MeshStandardMaterial({color:0x7d4a42,roughness:.85}),
+  wood:new THREE.MeshStandardMaterial({map:woodTex,bumpMap:woodTex,bumpScale:.4,roughness:.9}),
+  roof:new THREE.MeshStandardMaterial({map:steelTex,color:0x6a747c,roughness:.68,metalness:.55}), /* 石板鐵皮屋頂 */
+  roofRed:new THREE.MeshStandardMaterial({color:0x6e3b32,roughness:.85}),
   canvas:new THREE.MeshStandardMaterial({color:0xb8ac90,roughness:.95,side:THREE.DoubleSide}),
   fin:new THREE.MeshStandardMaterial({color:0x9fc6d4,roughness:.3,metalness:.55,emissive:0x1d4b5e,emissiveIntensity:.55}),
   crystal:new THREE.MeshStandardMaterial({color:0xaeeeff,roughness:.1,metalness:.1,emissive:0x39b9dd,emissiveIntensity:1.6,transparent:true,opacity:.92}),
   lamp:new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xffa63d,emissiveIntensity:2.6}),
-  window:new THREE.MeshStandardMaterial({color:0xffe2b0,emissive:0xffb84d,emissiveIntensity:1.5}),
+  window:new THREE.MeshStandardMaterial({color:0xffe9a8,emissive:0xffc23d,emissiveIntensity:2.6}),
 };
 const colliders=[]; // {x,z,r}
 function box(w,h,d,mat,x,y,z,ry=0,parent=scene,shadow=true){
@@ -186,16 +301,16 @@ function textSprite(text,{size=44,color='#eafaff',bg='rgba(6,14,24,0.55)',pad=18
   g.font=`600 ${size}px "Noto Serif TC","PingFang TC",serif`;g.fillStyle=color;g.textBaseline='middle';
   g.fillText(text,pad,cv.height/2+2);
   const tex=new THREE.CanvasTexture(cv);tex.anisotropy=4;
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:false}));
   sp.scale.set(cv.width/38*scale,cv.height/38*scale,1);return sp;
 }
 let seed=76;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
 const rr=(a,b)=>a+rnd()*(b-a);
 
 /* ============ 天空・雲海・上層底盤 ============ */
-const sky=new THREE.Mesh(new THREE.SphereGeometry(900,32,18),new THREE.ShaderMaterial({
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1700,32,18),new THREE.ShaderMaterial({
   side:THREE.BackSide,depthWrite:false,fog:false,
-  uniforms:{top:{value:new THREE.Color(0x2c5d84)},mid:{value:new THREE.Color(0x9fc9de)},bot:{value:new THREE.Color(0xe8f2f4)}},
+  uniforms:{top:{value:new THREE.Color(0x16222e)},mid:{value:new THREE.Color(0x46586a)},bot:{value:new THREE.Color(0x8a7a66)}},
   vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`varying vec3 vP;uniform vec3 top,mid,bot;
     void main(){float h=normalize(vP).y;
@@ -206,7 +321,7 @@ scene.add(sky);
 
 { // 星幕（退弧/夜間微光）
   const n=700,pos=new Float32Array(n*3);
-  for(let i=0;i<n;i++){const a=rnd()*Math.PI*2,e=rr(.18,1.35),R=840;
+  for(let i=0;i<n;i++){const a=rnd()*Math.PI*2,e=rr(.18,1.35),R=1550;
     pos.set([Math.cos(a)*Math.cos(e)*R,Math.sin(e)*R,Math.sin(a)*Math.cos(e)*R],i*3);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
   scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xdff4ff,size:1.6,sizeAttenuation:false,transparent:true,opacity:.55,fog:false})));
@@ -223,11 +338,13 @@ const cloudSea=new THREE.Mesh(new THREE.CircleGeometry(880,48),new THREE.ShaderM
     void main(){vec2 p=vUv*46.+vec2(uTime*.55,uTime*.18);
       float n=noise(p)*.55+noise(p*2.3)*.3+noise(p*5.1)*.15;
       float d=distance(vUv,vec2(.5));
-      vec3 c=mix(vec3(.78,.86,.92),vec3(1.,1.,1.),smoothstep(.32,.85,n));
-      float a=smoothstep(.16,.34,d)*(.82+.18*n);
+      vec3 c=mix(vec3(.60,.68,.77),vec3(.87,.92,.96),smoothstep(.32,.85,n));
+      float a=(.52+.16*n)*smoothstep(.50,.40,d);
       gl_FragColor=vec4(c,a);}`
 }));
-cloudSea.rotation.x=-Math.PI/2;cloudSea.position.y=-26;scene.add(cloudSea);
+cloudSea.rotation.x=-Math.PI/2;cloudSea.position.y=-20;cloudSea.scale.setScalar(1.9);scene.add(cloudSea);
+const cloudSea2=cloudSea.clone();cloudSea2.position.y=-64;cloudSea2.scale.setScalar(2.8);scene.add(cloudSea2);
+const cloudSea3=cloudSea.clone();cloudSea3.position.y=-130;cloudSea3.scale.setScalar(4.2);scene.add(cloudSea3);
 
 const puffs=[];
 { // 雲團 sprites
@@ -238,7 +355,7 @@ const puffs=[];
   const tex=new THREE.CanvasTexture(cv);
   for(let i=0;i<130;i++){
     const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,opacity:rr(.35,.75),depthWrite:false}));
-    const a=rnd()*Math.PI*2,R=rr(285,720);
+    const a=rnd()*Math.PI*2,R=rr(420,1180);
     sp.position.set(Math.cos(a)*R,rr(-34,6),Math.sin(a)*R);
     const s=rr(70,190);sp.scale.set(s,s*.42,1);sp.userData.v=rr(1.2,3.4);
     scene.add(sp);puffs.push(sp);
@@ -247,23 +364,23 @@ const puffs=[];
 
 { // 上一層底盤鋼骨（抬頭可見）
   const g=new THREE.Group();g.position.y=218;scene.add(g);
-  const cap=new THREE.Mesh(new THREE.CircleGeometry(338,48),
+  const cap=new THREE.Mesh(new THREE.CircleGeometry(640,48),
     new THREE.MeshStandardMaterial({color:0x39454f,roughness:.65,metalness:.75}));
   cap.rotation.x=Math.PI/2;cap.position.y=7;g.add(cap);
-  const disc=new THREE.Mesh(new THREE.CylinderGeometry(330,352,16,48,1,true),
+  const disc=new THREE.Mesh(new THREE.CylinderGeometry(625,665,16,48,1,true),
     new THREE.MeshStandardMaterial({color:0x46525c,roughness:.6,metalness:.8,side:THREE.DoubleSide}));
   g.add(disc);
-  for(const R of[120,210,300]){
+  for(const R of[230,400,570]){
     const ring=new THREE.Mesh(new THREE.TorusGeometry(R,2.6,8,72),M.steelDark);
     ring.rotation.x=Math.PI/2;ring.position.y=-10;g.add(ring);
   }
   for(let i=0;i<24;i++){
     const a=i/24*Math.PI*2;
-    const beam=box(320,3.4,3.4,M.steelDark,Math.cos(a)*160,-12,Math.sin(a)*160,-a,g,false);
+    const beam=box(610,3.4,3.4,M.steelDark,Math.cos(a)*305,-12,Math.sin(a)*305,-a,g,false);
     beam.rotation.z=0;
   }
   for(let i=0;i<60;i++){ // 底盤導光鰭片微光
-    const a=rnd()*Math.PI*2,R=rr(90,320);
+    const a=rnd()*Math.PI*2,R=rr(170,610);
     const f=box(rr(8,20),1.2,3.2,M.fin,Math.cos(a)*R,-14,Math.sin(a)*R,rnd()*3,g,false);
   }
 }
@@ -273,61 +390,362 @@ const R_FLOOR=260;
 {
   const cv=document.createElement('canvas');cv.width=cv.height=1024;const g=cv.getContext('2d');
   const px=v=>(v/R_FLOOR*.5+.5)*1024;
-  g.fillStyle='#7e8b90';g.fillRect(0,0,1024,1024);
-  // 鋼板格紋
-  g.strokeStyle='rgba(40,52,60,.35)';g.lineWidth=2;
+  /* 競技場鋼鐵地面：深色鋼盤＋同心環＋放射接縫 */
+  const bg=g.createRadialGradient(512,512,60,512,512,512);
+  bg.addColorStop(0,'#5d6a72');bg.addColorStop(.7,'#46525b');bg.addColorStop(1,'#2e3941');
+  g.fillStyle=bg;g.fillRect(0,0,1024,1024);
+  g.strokeStyle='rgba(24,34,42,.5)';g.lineWidth=2;
   for(let i=0;i<=1024;i+=64){g.beginPath();g.moveTo(i,0);g.lineTo(i,1024);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(1024,i);g.stroke();}
-  // 雲緣草甸（南側至中央）
-  let gr=g.createRadialGradient(px(0),px(70),40,px(0),px(70),330);
-  gr.addColorStop(0,'rgba(110,160,150,.95)');gr.addColorStop(1,'rgba(110,160,150,0)');
+  for(const R of[90,170,260,360,460]){
+    g.strokeStyle='rgba(190,220,235,.20)';g.lineWidth=R===360?5:2.5;
+    g.beginPath();g.arc(512,512,R,0,Math.PI*2);g.stroke();
+  }
+  g.strokeStyle='rgba(24,34,42,.45)';g.lineWidth=3;
+  for(let i=0;i<24;i++){const a=i/24*Math.PI*2;
+    g.beginPath();g.moveTo(512+Math.cos(a)*70,512+Math.sin(a)*70);
+    g.lineTo(512+Math.cos(a)*505,512+Math.sin(a)*505);g.stroke();}
+  let gr=g.createRadialGradient(px(-60),px(40),30,px(-60),px(40),300);
+  gr.addColorStop(0,'rgba(96,146,138,.55)');gr.addColorStop(1,'rgba(96,146,138,0)');
   g.fillStyle=gr;g.fillRect(0,0,1024,1024);
-  // 鰭片林基座區（東北）
   gr=g.createRadialGradient(px(130),px(-95),30,px(130),px(-95),280);
-  gr.addColorStop(0,'rgba(84,102,112,.95)');gr.addColorStop(1,'rgba(84,102,112,0)');
+  gr.addColorStop(0,'rgba(70,88,100,.8)');gr.addColorStop(1,'rgba(70,88,100,0)');
   g.fillStyle=gr;g.fillRect(0,0,1024,1024);
-  // 迎光驛石板主街與廣場
-  g.fillStyle='#98a0a2';g.fillRect(px(-95),px(104),px(95)-px(-95),px(178)-px(104));
+  g.fillStyle='rgba(152,160,162,.9)';g.fillRect(px(-95),px(104),px(95)-px(-95),px(178)-px(104));
   g.strokeStyle='rgba(60,70,76,.5)';g.lineWidth=1.5;
   for(let x=-95;x<=95;x+=10){g.beginPath();g.moveTo(px(x),px(104));g.lineTo(px(x),px(178));g.stroke();}
   for(let z=104;z<=178;z+=10){g.beginPath();g.moveTo(px(-95),px(z));g.lineTo(px(95),px(z));g.stroke();}
-  // 銅柱連線（安全路）
-  g.strokeStyle='rgba(216,150,80,.85)';g.lineWidth=5;g.setLineDash([14,10]);
-  g.beginPath();g.moveTo(px(-190),px(46));g.lineTo(px(-95),px(120));g.lineTo(px(95),px(120));
-  g.moveTo(px(30),px(104));g.lineTo(px(80),px(10));g.lineTo(px(120),px(-70));g.lineTo(px(40),px(-168));
-  g.stroke();g.setLineDash([]);
-  // 外緣環帶
-  g.strokeStyle='rgba(52,64,72,.9)';g.lineWidth=26;
-  g.beginPath();g.arc(512,512,498,0,Math.PI*2);g.stroke();
+  /* 蜿蜒迷宮路：發光線條如電路般盤繞全層 */
+  const mazePath=(pts,color,width)=>{
+    g.strokeStyle=color;g.lineWidth=width;g.lineCap='round';g.lineJoin='round';
+    g.shadowColor=color;g.shadowBlur=width*1.6;
+    g.beginPath();g.moveTo(px(pts[0][0]),px(pts[0][1]));
+    for(let i=1;i<pts.length-1;i++){
+      const xc=(px(pts[i][0])+px(pts[i+1][0]))/2,yc=(px(pts[i][1])+px(pts[i+1][1]))/2;
+      g.quadraticCurveTo(px(pts[i][0]),px(pts[i][1]),xc,yc);
+    }
+    g.lineTo(px(pts[pts.length-1][0]),px(pts[pts.length-1][1]));g.stroke();g.shadowBlur=0;
+  };
+  mazePath([[0,150],[-38,118],[26,96],[-52,58],[38,26],[-30,-18],[66,-44],[18,-92],[84,-122],[30,-160]],'rgba(255,205,120,.95)',7);
+  mazePath([[0,150],[-38,118],[26,96],[-52,58],[38,26],[-30,-18],[66,-44],[18,-92],[84,-122],[30,-160]],'rgba(255,240,200,.9)',2.5);
+  mazePath([[-60,140],[-118,104],[-96,66],[-150,58],[-178,47]],'rgba(201,160,220,.85)',5);
+  mazePath([[58,146],[104,104],[86,52],[138,8],[118,-52],[150,-96]],'rgba(127,227,255,.85)',5);
+  mazePath([[38,26],[96,44],[128,10],[104,-30]],'rgba(143,232,255,.4)',3.5);
+  mazePath([[-52,58],[-118,30],[-140,-24],[-96,-58],[-128,-104]],'rgba(143,232,255,.4)',3.5);
+  mazePath([[66,-44],[150,-20],[188,-66],[160,-120]],'rgba(143,232,255,.4)',3.5);
+  mazePath([[-30,-18],[-84,-44],[-70,-104],[-118,-140]],'rgba(255,205,120,.35)',3.5);
+  /* Boss 競技場圓環（塔門前） */
+  g.strokeStyle='rgba(255,120,120,.75)';g.lineWidth=6;g.shadowColor='rgba(255,90,90,.8)';g.shadowBlur=12;
+  g.beginPath();g.arc(px(30),px(-150),58/R_FLOOR*512,0,Math.PI*2);g.stroke();g.shadowBlur=0;
+  g.strokeStyle='rgba(255,205,120,.6)';g.lineWidth=3;
+  g.beginPath();g.arc(px(30),px(-150),44/R_FLOOR*512,0,Math.PI*2);g.stroke();
+  g.strokeStyle='rgba(30,40,48,.95)';g.lineWidth=30;
+  g.beginPath();g.arc(512,512,496,0,Math.PI*2);g.stroke();
+  g.strokeStyle='rgba(143,232,255,.55)';g.lineWidth=3;
+  g.beginPath();g.arc(512,512,480,0,Math.PI*2);g.stroke();
   const tex=new THREE.CanvasTexture(cv);tex.anisotropy=8;tex.colorSpace=THREE.SRGBColorSpace;
   const top=new THREE.Mesh(new THREE.CircleGeometry(R_FLOOR,72),
     new THREE.MeshStandardMaterial({map:tex,roughness:.88,metalness:.18}));
-  top.rotation.x=-Math.PI/2;top.receiveShadow=true;scene.add(top);
+  top.rotation.x=-Math.PI/2;top.receiveShadow=true;/* 浮空迷宮：無整片地面，改浮島＋緞帶路 */
   const side=new THREE.Mesh(new THREE.CylinderGeometry(R_FLOOR,R_FLOOR-14,22,72,1,true),M.steelDark);
-  side.position.y=-11;scene.add(side);
-  const keel=new THREE.Mesh(new THREE.ConeGeometry(R_FLOOR-40,90,48),M.steelDark);
-  keel.rotation.x=Math.PI;keel.position.y=-66;scene.add(keel);
+  side.position.y=-11;
+  const keel=new THREE.Mesh(new THREE.ConeGeometry(120,150,32),M.steelDark);
+  keel.rotation.x=Math.PI;keel.position.y=-96;
 }
 
 /* 外緣鋼架帶：環形桁架＋護欄 */
 {
   const rail1=new THREE.Mesh(new THREE.TorusGeometry(R_FLOOR-3,0.55,6,110),M.steel);
-  rail1.rotation.x=Math.PI/2;rail1.position.y=3.4;scene.add(rail1);
-  const rail2=rail1.clone();rail2.position.y=1.8;scene.add(rail2);
+  rail1.rotation.x=Math.PI/2;rail1.position.y=3.4;
+  const rail2=rail1.clone();rail2.position.y=1.8;/* 浮島版：護欄環不加入 */
   const postGeo=new THREE.BoxGeometry(.7,3.6,.7);
   const posts=new THREE.InstancedMesh(postGeo,M.steelDark,110);
   const m4=new THREE.Matrix4();
   for(let i=0;i<110;i++){const a=i/110*Math.PI*2;
     m4.makeRotationY(-a);m4.setPosition(Math.cos(a)*(R_FLOOR-3),1.8,Math.sin(a)*(R_FLOOR-3));
     posts.setMatrixAt(i,m4);}
-  posts.castShadow=true;scene.add(posts);
+  posts.castShadow=true;
   for(let i=0;i<36;i++){ // 外斜撐桁架
     const a=i/36*Math.PI*2;
-    const b=box(2,34,2,M.steelDark,Math.cos(a)*(R_FLOOR+2),-13,Math.sin(a)*(R_FLOOR+2),-a);
-    b.rotation.z=Math.cos(a)*.5;b.rotation.x=-Math.sin(a)*.5;
+    /* 浮島版：外緣斜撐不加入 */
   }
 }
 
-/* ============ 迎光驛 ============ */
+
+/* ============ 競技場鋼鐵巨柱環（動畫風 Boss 房） ============ */
+{
+  const pillarMat=new THREE.MeshStandardMaterial({color:0x4a5864,roughness:.42,metalness:.88});
+  const capMat=new THREE.MeshStandardMaterial({color:0x2c3841,roughness:.5,metalness:.85});
+  const makePillar=(x,z,h,r)=>{
+    const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+    const shaft=new THREE.Mesh(new THREE.CylinderGeometry(r*.82,r,h,10),pillarMat);
+    shaft.position.y=h/2;shaft.castShadow=true;g.add(shaft);
+    const base=new THREE.Mesh(new THREE.CylinderGeometry(r*1.5,r*1.7,5,10),capMat);
+    base.position.y=2.5;g.add(base);
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(r*1.45,r*1.1,6,10),capMat);
+    cap.position.y=h+3;g.add(cap);
+    const tip=new THREE.Mesh(new THREE.OctahedronGeometry(r*.55),M.crystal);
+    tip.position.y=h+9;g.add(tip);
+    for(let i=0;i<4;i++){
+      const a=i/4*Math.PI*2;
+      box(.5,h*.92,.5,M.fin,Math.cos(a)*r*.92,h/2,Math.sin(a)*r*.92,0,g,false);
+    }
+    colliders.push({x,z,r:r+1.6});
+    return g;
+  };
+  /* 外環巨柱改為沿迷宮路懸浮的鋼鐵路標柱（見浮空迷宮區塊） */
+  const[adx,adz]=DELTA(30,-168); /* 競技場島外移量 */
+  for(let i=0;i<12;i++){
+    const a=i/12*Math.PI*2;
+    makePillar(30+adx+Math.cos(a)*58,-150+adz+Math.sin(a)*58,46,3.4);
+  }
+  const arenaBeam=new THREE.Mesh(new THREE.TorusGeometry(58,1.3,8,72),capMat);
+  arenaBeam.rotation.x=Math.PI/2;arenaBeam.position.set(30+adx,52,-150+adz);scene.add(arenaBeam);
+  const arenaGlow=new THREE.Mesh(new THREE.TorusGeometry(58,.45,6,72),
+    new THREE.MeshBasicMaterial({color:0xff9a7a,transparent:true,opacity:.75}));
+  arenaGlow.rotation.x=Math.PI/2;arenaGlow.position.set(30+adx,1.2,-150+adz);scene.add(arenaGlow);
+}
+
+
+/* ============ 浮空迷宮路：浮島＋蜿蜒緞帶路，下方無盡雲層 ============ */
+const ISLANDS=[
+  {x:0,z:140,r:98,name:'爐心市'},        /* 主城浮島（含名冊牆） */
+  {x:-60,z:30,r:72,name:'雲緣草甸',s:.55},
+  {x:105,z:-55,r:82,name:'鰭片林',s:.55},
+  {x:-178,z:47,r:46,name:'繫風營',s:.55},
+  {x:150,z:-96,r:48,name:'拾晶棚',s:.55},
+  {x:30,z:-168,r:74,name:'導光迷宮塔競技場'},
+  {x:-330,z:-210,r:64,name:'測弧觀測島',s:.55},
+  {x:350,z:-250,r:70,name:'風晶礦島',s:.55},
+  {x:330,z:190,r:66,name:'雲帆商隊碼頭',s:.55},
+  {x:-340,z:230,r:62,name:'舊鋼架遺跡',s:.55},
+  {x:0,z:-360,r:58,name:'弧鐘外塔島',s:.55},
+];
+const PATHS=[ /* 蒸汽龐克巨型水管路：全部 90 度轉彎的迷宮管線 */
+  {pts:[[0,110],[0,60],[-52,60],[-52,26],[38,26],[38,-18],[-30,-18],[-30,-64],[66,-64],[66,-110],[18,-110],[18,-140]],w:9},
+  {pts:[[-60,124],[-118,124],[-118,66],[-178,66],[-178,47]],w:8},
+  {pts:[[58,124],[138,124],[138,8],[104,8],[104,-52],[150,-52],[150,-96]],w:8},
+  {pts:[[38,26],[96,26],[96,-30]],w:7},                 /* 迷宮死路 */
+  {pts:[[-30,-18],[-84,-18],[-84,-104],[-128,-104]],w:7}, /* 迷宮死路 */
+  {pts:[[66,-64],[150,-64],[150,-124]],w:7},            /* 迷宮支路 */
+  {pts:[[-52,60],[-52,96],[-96,96]],w:7},               /* 迷宮支路 */
+  {pts:[[-178,47],[-240,47],[-240,-90],[-330,-90],[-330,-210]],w:8},   /* 繫風營→測弧觀測島 */
+  {pts:[[150,-96],[240,-96],[240,-180],[350,-180],[350,-250]],w:8},    /* 拾晶棚→風晶礦島 */
+  {pts:[[138,124],[230,124],[230,190],[330,190]],w:8},                 /* 爐心市東→商隊碼頭 */
+  {pts:[[-118,124],[-220,124],[-220,230],[-340,230]],w:8},             /* 爐心市西→舊鋼架遺跡 */
+  {pts:[[18,-140],[18,-250],[-70,-250],[-70,-360],[0,-360]],w:8},      /* 競技場→弧鐘外塔島 */
+  {pts:[[-240,-90],[-240,-160]],w:7},                                  /* 外環死路 */
+  {pts:[[240,-180],[300,-180]],w:7},                                   /* 外環死路 */
+  {pts:[[230,190],[230,270]],w:7},                                     /* 外環死路 */
+  /* ===== 迷宮加密：迴路捷徑（走錯也能繞回來） ===== */
+  {pts:[[0,60],[64,60],[64,26]],w:7},
+  {pts:[[-52,26],[-52,-18],[-30,-18]],w:7},
+  {pts:[[38,-18],[38,-64],[66,-64]],w:7},
+  {pts:[[-118,66],[-118,26],[-52,26]],w:7},
+  {pts:[[104,8],[104,-64]],w:7},
+  {pts:[[-84,-18],[-84,42],[-118,42]],w:7},
+  {pts:[[96,26],[96,60],[64,60]],w:7},
+  {pts:[[-30,-64],[-84,-64],[-84,-104]],w:7},
+  /* ===== 迷宮加密：死路支管（盡頭有風晶獎勵） ===== */
+  {pts:[[96,-30],[96,-78],[140,-78]],w:7},
+  {pts:[[-128,-104],[-128,-152],[-82,-152]],w:7},
+  {pts:[[150,-124],[198,-124]],w:7},
+  {pts:[[-96,96],[-96,52],[-140,52]],w:7},
+  {pts:[[230,124],[230,58],[288,58]],w:7},
+  {pts:[[-220,124],[-220,58],[-278,58]],w:7},
+  {pts:[[240,-96],[240,-38],[292,-38]],w:7},
+  {pts:[[-240,-90],[-182,-90]],w:7},
+  {pts:[[18,-250],[82,-250],[82,-302]],w:7},
+  {pts:[[-70,-250],[-142,-250]],w:7},
+  {pts:[[138,8],[176,8],[176,58]],w:7},
+  {pts:[[-118,124],[-118,168],[-168,168]],w:7},
+];
+for(const is of ISLANDS)[is.x,is.z]=SP(is.x,is.z);
+for(const p of PATHS)p.pts=p.pts.map(([x,z])=>SP(x,z));
+PATHS[1].pts[0]=[-80,112]; /* 繫風營支線起點留在爐心市島內 */
+PATHS[2].pts[0]=[80,112];  /* 拾晶棚支線起點留在爐心市島內 */
+const pathSamples=PATHS.map(p=>{ /* 直線取樣（90 度管線） */
+  const out=[];
+  for(let i=0;i<p.pts.length-1;i++){
+    const [ax,az]=p.pts[i],[bx,bz]=p.pts[i+1];
+    const n=Math.max(2,Math.ceil(Math.hypot(bx-ax,bz-az)/3));
+    for(let j=0;j<n;j++)out.push({x:ax+(bx-ax)*j/n,z:az+(bz-az)*j/n});
+  }
+  const last=p.pts[p.pts.length-1];out.push({x:last[0],z:last[1]});
+  return out;
+});
+function distToSeg(px,pz,a,b){
+  const vx=b.x-a.x,vz=b.z-a.z,wx=px-a.x,wz=pz-a.z;
+  const L=vx*vx+vz*vz||1;let s=(wx*vx+wz*vz)/L;s=Math.max(0,Math.min(1,s));
+  return Math.hypot(px-(a.x+vx*s),pz-(a.z+vz*s));
+}
+function isWalkable(x,z){
+  for(const is of ISLANDS)if(Math.hypot(x-is.x,z-is.z)<is.r*(is.s||1))return true;
+  for(let i=0;i<PATHS.length;i++){
+    const pts=pathSamples[i],half=PATHS[i].w/2+1.2;
+    for(let j=0;j<pts.length-1;j++)if(distToSeg(x,z,pts[j],pts[j+1])<half)return true;
+  }
+  return false;
+}
+{
+  const islandTopMat=new THREE.MeshStandardMaterial({map:stoneTex,color:0xb8c0c6,bumpMap:stoneTex,bumpScale:.5,roughness:.82,metalness:.3});
+  const islandSideMat=new THREE.MeshStandardMaterial({color:0x39454f,roughness:.55,metalness:.85});
+  for(const is of ISLANDS){
+    const IR=is.r*(is.s||1);
+    const top=new THREE.Mesh(new THREE.CircleGeometry(IR,56),islandTopMat);
+    top.rotation.x=-Math.PI/2;top.position.set(is.x,0,is.z);top.receiveShadow=true;scene.add(top);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(IR-.6,.7,6,72),
+      new THREE.MeshBasicMaterial({color:0x8fe8ff,transparent:true,opacity:.65}));
+    rim.rotation.x=Math.PI/2;rim.position.set(is.x,.4,is.z);scene.add(rim);
+    const skirt=new THREE.Mesh(new THREE.CylinderGeometry(IR,IR*.55,20,56,1,true),islandSideMat);
+    skirt.position.set(is.x,-10,is.z);scene.add(skirt);
+    const keel=new THREE.Mesh(new THREE.ConeGeometry(IR*.55,IR*.95,40),islandSideMat);
+    keel.rotation.x=Math.PI;keel.position.set(is.x,-20-IR*.45,is.z);scene.add(keel);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(IR*.72,1.1,6,56),islandSideMat);
+    ring.rotation.x=Math.PI/2;ring.position.set(is.x,-16,is.z);scene.add(ring);
+  }
+  /* 蒸汽龐克巨型水管路：走在管頂，90 度彎頭、鉚釘環、閥門與蒸汽 */
+  const pipeMat=new THREE.MeshStandardMaterial({color:0x9a7b4f,roughness:.38,metalness:.92});
+  const pipeDark=new THREE.MeshStandardMaterial({color:0x6e5636,roughness:.45,metalness:.9});
+  const copperMat=new THREE.MeshStandardMaterial({color:0xb87347,roughness:.35,metalness:.95});
+  const ironMat=new THREE.MeshStandardMaterial({color:0x4a5058,roughness:.5,metalness:.88});
+  const steamMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.28,depthWrite:false});
+  PATHS.forEach((p)=>{
+    const R=p.w/2;
+    for(let i=0;i<p.pts.length-1;i++){
+      const [ax,az]=p.pts[i],[bx,bz]=p.pts[i+1];
+      const len=Math.hypot(bx-ax,bz-az),mx=(ax+bx)/2,mz=(az+bz)/2;
+      const horiz=Math.abs(bx-ax)>Math.abs(bz-az);
+      const pipe=new THREE.Mesh(new THREE.CylinderGeometry(R,R,len+R*.8,18),pipeMat);
+      pipe.rotation.z=horiz?Math.PI/2:0;
+      pipe.rotation.x=horiz?0:Math.PI/2;
+      pipe.position.set(mx,-R+.4,mz);pipe.castShadow=true;pipe.receiveShadow=true;scene.add(pipe);
+      /* 管頂步道板：平坦的鐵格板鋪在管身上 */
+      const deck=new THREE.Mesh(new THREE.BoxGeometry(horiz?len+R*.8:p.w*.86,.7,horiz?p.w*.86:len+R*.8),ironMat);
+      deck.position.set(mx,.15,mz);deck.receiveShadow=true;scene.add(deck);
+      /* 鉚釘法蘭環 */
+      const rings=Math.max(1,Math.floor(len/17));
+      for(let k=1;k<=rings;k++){
+        const u=k/(rings+1),x=ax+(bx-ax)*u,z=az+(bz-az)*u;
+        const ring=new THREE.Mesh(new THREE.TorusGeometry(R+.45,.85,8,22),copperMat);
+        ring.position.set(x,-R+.4,z);
+        if(horiz)ring.rotation.y=Math.PI/2;
+        scene.add(ring);
+        for(let rv=0;rv<8;rv++){ /* 鉚釘 */
+          const a=rv/8*Math.PI*2;
+          const rivet=new THREE.Mesh(new THREE.SphereGeometry(.42,6,6),pipeDark);
+          rivet.position.set(
+            x+(horiz?0:Math.cos(a)*(R+.8)),
+            -R+.4+Math.sin(a)*(R+.8),
+            z+(horiz?Math.cos(a)*(R+.8):0));
+          scene.add(rivet);
+        }
+      }
+    }
+    /* 90 度彎頭：球形接頭＋垂直支撐管垂入雲海 */
+    p.pts.forEach(([x,z],i)=>{
+      const joint=new THREE.Mesh(new THREE.SphereGeometry(R+.7,16,14),copperMat);
+      joint.position.set(x,-R+.4,z);joint.castShadow=true;scene.add(joint);
+      const collar=new THREE.Mesh(new THREE.TorusGeometry(R+.75,.7,8,22),pipeDark);
+      collar.rotation.x=Math.PI/2;collar.position.set(x,.1,z);scene.add(collar);
+      if(i>0&&i<p.pts.length-1){
+        const support=new THREE.Mesh(new THREE.CylinderGeometry(1.7,2.3,58,10),ironMat);
+        support.position.set(x,-32,z);scene.add(support);
+        const foot=new THREE.Mesh(new THREE.ConeGeometry(4.6,9,10),ironMat);
+        foot.rotation.x=Math.PI;foot.position.set(x,-64,z);scene.add(foot);
+        /* 閥門輪＋蒸汽噴口（每隔一個彎頭） */
+        if(i%2===0){
+          const valve=new THREE.Mesh(new THREE.TorusGeometry(2.1,.38,7,18),
+            new THREE.MeshStandardMaterial({color:0xb03a2e,roughness:.5,metalness:.7}));
+          valve.position.set(x+R+1.6,1.8,z);valve.rotation.y=Math.PI/2;scene.add(valve);
+          const stem=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,3,7),pipeDark);
+          stem.rotation.z=Math.PI/2;stem.position.set(x+R-.2,1.8,z);scene.add(stem);
+          for(let s=0;s<4;s++){
+            const puff=new THREE.Mesh(new THREE.SphereGeometry(1.1+s*.75,10,8),steamMat);
+            puff.position.set(x+R+2.6,3.6+s*2.5,z+((s*37)%5-2)*.5);scene.add(puff);
+          }
+        }
+      }
+    });
+  });
+
+  /* 外環新島道具：觀測儀、礦晶簇、商隊貨箱、遺跡鋼架、外塔弧鐘 */
+  {
+    const stoneMat2=new THREE.MeshStandardMaterial({color:0x8a7f72,roughness:.92});
+    const warmC=new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xffb35c,emissiveIntensity:2.2,roughness:.3});
+    const label=(txt,x,y,z)=>{const s=textSprite(txt,{scale:.9});s.position.set(x,y,z);scene.add(s);};
+    /* 測弧觀測島 */
+    const[o1x,o1z]=DELTA(-330,-210);
+    const scope=new THREE.Mesh(new THREE.CylinderGeometry(1.6,2.4,26,10),M.steelDark);
+    scope.position.set(-330+o1x,13,-218+o1z);scope.rotation.z=.6;scene.add(scope);
+    box(16,9,14,stoneMat2,-318+o1x,4.5,-196+o1z,0,scene);
+    label('測弧觀測島',-330+o1x,26,-210+o1z);
+    /* 風晶礦島 */
+    const[o2x,o2z]=DELTA(350,-250);
+    for(let i=0;i<16;i++){
+      const a=i*2.4,R=12+((i*29)%44);
+      const c=new THREE.Mesh(new THREE.OctahedronGeometry(2+((i*13)%3)),M.crystal);
+      c.position.set(350+o2x+Math.cos(a)*R,3+((i*7)%5),-250+o2z+Math.sin(a)*R);
+      c.rotation.y=i;scene.add(c);
+    }
+    label('風晶礦島',350+o2x,24,-250+o2z);
+    /* 雲帆商隊碼頭 */
+    const[o3x,o3z]=DELTA(330,190);
+    for(let i=0;i<10;i++)box(7,5,7,i%2?M.wood:M.roof,306+o3x+(i%5)*11,2.5,172+o3z+Math.floor(i/5)*13,i*.3,scene);
+    const mast=new THREE.Mesh(new THREE.CylinderGeometry(.6,.9,34,8),M.wood);
+    mast.position.set(352+o3x,17,208+o3z);scene.add(mast);
+    label('雲帆商隊碼頭',330+o3x,28,190+o3z);
+    /* 舊鋼架遺跡 */
+    const[o4x,o4z]=DELTA(-340,230);
+    for(let i=0;i<7;i++){
+      const beam=box(3,26-((i*11)%12),3,M.steelDark,-368+o4x+i*9,10,214+o4z+((i*17)%30),i*.4,scene);
+      beam.rotation.z=((i*23)%10-5)*.05;
+    }
+    label('廢棄工廠',-340+o4x,26,230+o4z);
+    /* 廢棄工廠：停工多年的廠房、巨大齒輪、蒸汽管線 */
+    {
+      const fx=-340+o4x,fz=230+o4z;
+      const wallMat=new THREE.MeshStandardMaterial({map:brickTex,color:0x6e5a4e,roughness:.95});
+      box(34,17,2,wallMat,fx,8.5,fz-15,0,scene);
+      box(2,17,30,wallMat,fx-17,8.5,fz,0,scene);
+      box(2,12,30,wallMat,fx+17,6,fz,0,scene);
+      const roofSlab=box(36,1,20,M.steelDark,fx,18.5,fz-6,0,scene);roofSlab.rotation.x=.18;
+      for(let i=0;i<5;i++){ /* 破窗 */
+        const win=new THREE.Mesh(new THREE.PlaneGeometry(3.4,5),
+          new THREE.MeshStandardMaterial({color:0x1a2028,roughness:.4,metalness:.5}));
+        win.position.set(fx-12+i*6,11,fz-13.9);scene.add(win);
+      }
+      const gear=new THREE.Group();gear.position.set(fx+10,10,fz-13);scene.add(gear);
+      const rim=new THREE.Mesh(new THREE.TorusGeometry(6.5,1,10,28),M.brass);gear.add(rim);
+      for(let i=0;i<12;i++){const a=i/12*Math.PI*2;
+        const tooth=box(1.4,2.2,1,M.brass,Math.cos(a)*7.4,Math.sin(a)*7.4,0,a,gear);}
+      for(let i=0;i<4;i++){const spoke=box(12.4,.8,.8,M.brass,0,0,0,i*Math.PI/4,gear);}
+      window.__factoryGear=gear;
+      const pipe1=cyl(1.6,1.6,30,M.copper||M.brass,fx-14,15,fz-10,12,scene);pipe1.rotation.z=Math.PI/2;
+      const chimney2=cyl(2.2,3,26,wallMat,fx-20,13,fz-18,12,scene);
+      colliders.push({x:fx,z:fz-15,r:16});
+    }
+    /* 弧鐘外塔島 */
+    const[o5x,o5z]=DELTA(0,-360);
+    const tower=new THREE.Mesh(new THREE.CylinderGeometry(7,10,44,10),stoneMat2);
+    tower.position.set(o5x,22,-368+o5z);tower.castShadow=true;scene.add(tower);
+    const bell=new THREE.Mesh(new THREE.OctahedronGeometry(4),warmC);
+    bell.position.set(o5x,49,-368+o5z);scene.add(bell);
+    colliders.push({x:o5x,z:-368+o5z,r:11});
+    label('弧鐘外塔',o5x,58,-360+o5z);
+  }
+  /* 懸浮鋼鐵路標柱：散布雲海間，標示迷宮路走向 */
+  const pillarMat2=new THREE.MeshStandardMaterial({color:0x4a5864,roughness:.42,metalness:.88});
+  for(let i=0;i<22;i++){
+    const a=i/22*Math.PI*2+.2,R=380+((i*37)%140);
+    const x=Math.cos(a)*R,z=Math.sin(a)*R,h=40+((i*53)%46);
+    const shaft=new THREE.Mesh(new THREE.CylinderGeometry(3,4.4,h,9),pillarMat2);
+    shaft.position.set(x,h/2-26,z);scene.add(shaft);
+    const tip=new THREE.Mesh(new THREE.OctahedronGeometry(2.2),M.crystal);
+    tip.position.set(x,h-19,z);scene.add(tip);
+  }
+}
+
+/* ============ 爐心市 ============ */
 function sign(text,w=11){
   const cv=document.createElement('canvas');cv.width=512;cv.height=112;const g=cv.getContext('2d');
   g.fillStyle='#2c3841';g.fillRect(0,0,512,112);
@@ -340,18 +758,68 @@ function sign(text,w=11){
 }
 function building(x,z,w,d,h,roofMat,signText,ry=0){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
-  box(w,h,d,M.stone,0,h/2,0,0,g);                       // 迎風面石殼
-  box(w*.96,h*.92,.8,M.steelDark,0,h*.46,-d/2-.2,0,g);  // 背風面裸露鋼構
-  for(let i=-1;i<=1;i++)box(.7,h,.7,M.steel,i*w*.42,h/2,-d/2-.7,0,g);
-  const roof=new THREE.Mesh(new THREE.CylinderGeometry(0.1,Math.max(w,d)*.72,h*.42,4),roofMat);
-  roof.position.y=h+h*.21;roof.rotation.y=Math.PI/4;roof.scale.set(w/Math.max(w,d),1,d/Math.max(w,d));
-  roof.castShadow=true;g.add(roof);
-  for(let i=0;i<Math.max(2,w/7|0);i++){ // 窗
-    const win=new THREE.Mesh(new THREE.PlaneGeometry(2.2,3),M.window);
-    win.position.set(-w/2+4+i*(w-8)/Math.max(1,(w/7|0)-1||1),h*.55,d/2+.06);g.add(win);
+  const trimMat=new THREE.MeshStandardMaterial({color:0xd8cdb8,roughness:.85});
+  const darkWood=new THREE.MeshStandardMaterial({map:woodTex,color:0x8a6a4c,roughness:.9});
+  /* 地基與主體 */
+  box(w+1.6,1.6,d+1.6,M.stoneDark,0,.8,0,0,g);
+  box(w,h,d,M.stone,0,h/2+1.2,0,0,g);
+  box(w*.96,h*.92,.8,M.steelDark,0,h*.46+1.2,-d/2-.2,0,g);
+  for(let i=-1;i<=1;i++)box(.7,h,.7,M.steel,i*w*.42,h/2+1.2,-d/2-.7,0,g);
+  /* 四角柱與簷口線腳 */
+  for(const sx of[-1,1])for(const sz of[-1,1])
+    box(1.5,h,1.5,trimMat,sx*(w/2-.4),h/2+1.2,sz*(d/2-.4),0,g);
+  box(w+1.8,1.1,d+1.8,trimMat,0,h+1.5,0,0,g);
+  box(w+.9,.7,d+.9,trimMat,0,h*.52+1.2,0,0,g);
+  /* 雙坡屋頂＋屋脊＋煙囪 */
+  const roofH=h*.44;
+  for(const s of[-1,1]){
+    const slope=new THREE.Mesh(new THREE.BoxGeometry(w+2.6,.55,Math.hypot(d/2+1.4,roofH)),roofMat);
+    slope.position.set(0,h+1.9+roofH/2,s*(d/4+.35));
+    slope.rotation.x=s*Math.atan2(roofH,d/2+1.4);
+    slope.castShadow=true;g.add(slope);
   }
-  box(3.4,5.4,.4,M.wood,0,2.7,d/2+.15,0,g);
-  if(signText){const s=sign(signText,Math.min(15,w*.8));s.position.set(0,h-1.6,d/2+.35);g.add(s);}
+  for(const s of[-1,1]){ /* 山牆三角 */
+    const shape=new THREE.Shape();
+    shape.moveTo(-d/2,0);shape.lineTo(d/2,0);shape.lineTo(0,roofH);shape.closePath();
+    const gable=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.6,bevelEnabled:false}),M.stone);
+    gable.rotation.y=Math.PI/2;gable.position.set(s*(w/2)-.3,h+1.9,0);g.add(gable);
+  }
+  box(w+2.8,.8,1.1,M.brass,0,h+2+roofH,0,0,g);
+  const chimney=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.35,5.5,10),M.stone);
+  chimney.position.set(w*.3,h+2+roofH*.72,0);chimney.castShadow=true;g.add(chimney);
+  box(2.7,.7,2.7,M.stoneDark,w*.3,h+4.9+roofH*.72,0,0,g);
+  /* 窗：窗框＋十字格＋窗台＋百葉 */
+  const cols=Math.max(2,w/7|0);
+  for(let floor=0;floor<2;floor++)for(let i=0;i<cols;i++){
+    const wx=-w/2+4+i*(w-8)/Math.max(1,cols-1),wy=h*(floor?.74:.36)+1.2;
+    if(floor===0&&Math.abs(wx)<3.4)continue;
+    box(2.9,3.9,.35,trimMat,wx,wy,d/2+.12,0,g);
+    const win=new THREE.Mesh(new THREE.PlaneGeometry(2.2,3.2),M.window);
+    win.position.set(wx,wy,d/2+.32);g.add(win);
+    box(.22,3.2,.14,darkWood,wx,wy,d/2+.4,0,g);
+    box(2.2,.22,.14,darkWood,wx,wy,d/2+.4,0,g);
+    box(3.4,.45,.9,trimMat,wx,wy-2.05,d/2+.35,0,g);
+    for(const s of[-1,1])box(1,3.6,.18,darkWood,wx+s*2.05,wy,d/2+.22,s*.18,g);
+  }
+  /* 拱形門＋門階＋門燈 */
+  box(4.6,6.6,.5,trimMat,0,4.4,d/2+.14,0,g);
+  box(3.6,5.9,.55,darkWood,0,4.05,d/2+.3,0,g);
+  const archTop=new THREE.Mesh(new THREE.CylinderGeometry(1.8,1.8,.55,16,1,false,0,Math.PI),darkWood);
+  archTop.rotation.x=Math.PI/2;archTop.rotation.z=Math.PI/2;
+  archTop.position.set(0,7,d/2+.3);g.add(archTop);
+  box(6,.7,2.6,M.stoneDark,0,.35,d/2+1.4,0,g);
+  box(5,.7,1.8,M.stoneDark,0,1.05,d/2+1,0,g);
+  for(const s of[-1,1]){
+    const lamp=new THREE.Mesh(new THREE.OctahedronGeometry(.62),M.lamp);
+    lamp.position.set(s*3.4,6.4,d/2+.8);g.add(lamp);
+  }
+  /* 條紋遮陽棚 */
+  if(signText){
+    const awnMat=new THREE.MeshStandardMaterial({color:0x7d4a42,roughness:.9,side:THREE.DoubleSide});
+    const awn=new THREE.Mesh(new THREE.BoxGeometry(Math.min(17,w*.72),.28,4.6),awnMat);
+    awn.position.set(0,h*.52+.6,d/2+2.1);awn.rotation.x=.42;awn.castShadow=true;g.add(awn);
+    const s=sign(signText,Math.min(15,w*.8));s.position.set(0,h-.4,d/2+.55);g.add(s);
+  }
   colliders.push({x,z,r:Math.max(w,d)*.62});
   return g;
 }
@@ -393,10 +861,11 @@ function pillar(x,z){
   pillars.push({x,z,tip,ring});colliders.push({x,z,r:1.1});
 }
 for(let x=-84;x<=84;x+=21){pillar(x,128);pillar(x+10,112);}
-pillar(-120,96);pillar(-152,72);pillar(-178,52);
-pillar(52,62);pillar(78,18);pillar(102,-30);pillar(112,-78);pillar(84,-122);pillar(52,-152);
+for(const[px,pz]of[[-120,96],[-152,72],[-178,52],[52,62],[78,18],[102,-30],[112,-78],[84,-122],[52,-152]]){
+  const[nx,nz]=SP(px,pz);pillar(nx,nz);
+}
 
-/* 未完名冊牆 */
+/* 遠征隊名冊牆 */
 const rosterCanvas=document.createElement('canvas');rosterCanvas.width=1024;rosterCanvas.height=320;
 const rosterTex=new THREE.CanvasTexture(rosterCanvas);rosterTex.colorSpace=THREE.SRGBColorSpace;
 let rosterChoice=null;
@@ -428,8 +897,318 @@ drawRoster();
   const lampLight=new THREE.PointLight(0xffa63d,60,42,1.8);lampLight.position.set(9,3.4,101);scene.add(lampLight);
   cyl(.16,.16,3.2,M.steelDark,9,1.6,101,8);
   const bulb=new THREE.Mesh(new THREE.SphereGeometry(.55,14,12),M.lamp);bulb.position.set(9,3.5,101);scene.add(bulb);
-  const s=textSprite('未完名冊牆',{scale:.95});s.position.set(0,14.6,96);scene.add(s);
+  const s=textSprite('遠征隊名冊牆',{scale:.95});s.position.set(0,14.6,96);scene.add(s);
   colliders.push({x:-10,z:96,r:4},{x:0,z:96,r:4},{x:10,z:96,r:4});
+}
+
+
+/* ============ 爐心市・矮人王國風格（石造拱門、結晶燈、梯田石街） ============ */
+{
+  const stoneMat=new THREE.MeshStandardMaterial({color:0x8a7f72,roughness:.92,metalness:.05});
+  const stoneDark=new THREE.MeshStandardMaterial({color:0x5f564c,roughness:.95,metalness:.05});
+  const warmCrystal=new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xffb35c,emissiveIntensity:2.4,roughness:.3});
+  /* 主城大門：雙塔石拱門（爐心市北口，通往迷宮路） */
+  {
+    const g=new THREE.Group();g.position.set(0,0,96);scene.add(g);
+    for(const s of[-1,1]){
+      const tower=new THREE.Mesh(new THREE.CylinderGeometry(5.5,7,30,10),stoneMat);
+      tower.position.set(s*13,15,0);tower.castShadow=true;g.add(tower);
+      const cap=new THREE.Mesh(new THREE.ConeGeometry(7.6,8,10),M.roofRed);
+      cap.position.set(s*13,34,0);g.add(cap);
+      const lamp=new THREE.Mesh(new THREE.OctahedronGeometry(1.7),warmCrystal);
+      lamp.position.set(s*13,27,5.6);g.add(lamp);
+      colliders.push({x:s*13,z:96,r:7.5});
+    }
+    const arch=new THREE.Mesh(new THREE.TorusGeometry(13,2.6,8,24,Math.PI),stoneDark);
+    arch.position.y=26;g.add(arch);
+    box(30,4.5,5,stoneDark,0,31.5,0,0,g);
+    const gateSign=sign('爐心市',17);gateSign.position.set(0,31.5,2.8);g.add(gateSign);
+    for(let i=-2;i<=2;i++){ /* 拱門垂掛結晶燈 */
+      const lamp=new THREE.Mesh(new THREE.OctahedronGeometry(1.15),warmCrystal);
+      lamp.position.set(i*5.4,25.5-Math.abs(i)*1.1,0);g.add(lamp);
+      const rod=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,3.4,5),stoneDark);
+      rod.position.set(i*5.4,27.6-Math.abs(i)*1.1,0);g.add(rod);
+    }
+  }
+  /* 梯田石街：三層同心石階環繞廣場 */
+  for(const [r,h] of [[64,.9],[76,1.7],[88,2.5]]){
+    const step=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,56,1,false),stoneDark);
+    step.position.set(0,h/2-.55,140);step.receiveShadow=true;scene.add(step);
+  }
+  /* 結晶街燈：主街兩側暖光結晶柱 */
+  const lampPositions=[[-70,140],[-46,128],[-20,146],[20,146],[46,128],[70,140],[-34,112],[34,112],[0,122]];
+  for(const [x,z] of lampPositions){
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(.45,.65,6.4,7),stoneDark);
+    post.position.set(x,3.2,z);scene.add(post);
+    const orb=new THREE.Mesh(new THREE.OctahedronGeometry(1.35),warmCrystal);
+    orb.position.set(x,7.4,z);scene.add(orb);
+    const cage=new THREE.Mesh(new THREE.TorusGeometry(1.7,.16,6,14),M.steelDark);
+    cage.rotation.x=Math.PI/2;cage.position.set(x,7.4,z);scene.add(cage);
+    colliders.push({x,z,r:1.1});
+  }
+  const warmLight=new THREE.PointLight(0xffc98a,900,150,1.9);
+  warmLight.position.set(0,22,138);scene.add(warmLight);
+  const forgeLight=new THREE.PointLight(0xff9a5c,650,95,1.9);
+  forgeLight.position.set(62,16,150);scene.add(forgeLight);
+  /* 鍛造區煙囪群與熔爐火光 */
+  for(const [x,z,h] of [[74,166,22],[84,158,17],[56,170,19]]){
+    const chimney=new THREE.Mesh(new THREE.CylinderGeometry(1.7,2.4,h,9),stoneDark);
+    chimney.position.set(x,h/2,z);chimney.castShadow=true;scene.add(chimney);
+    const glow=new THREE.Mesh(new THREE.CylinderGeometry(1.85,1.85,1.6,9),
+      new THREE.MeshBasicMaterial({color:0xff8a4c,transparent:true,opacity:.85}));
+    glow.position.set(x,h+.4,z);scene.add(glow);
+    colliders.push({x,z,r:3});
+  }
+  /* 石造拱橋：廣場通往名冊牆 */
+  {
+    const bridge=new THREE.Mesh(new THREE.BoxGeometry(13,1.6,26),stoneMat);
+    bridge.position.set(0,.8,113);bridge.receiveShadow=true;scene.add(bridge);
+    for(const s of[-1,1]){
+      const rail=new THREE.Mesh(new THREE.BoxGeometry(1,2.4,26),stoneDark);
+      rail.position.set(s*6,2.4,113);scene.add(rail);
+      for(let i=0;i<4;i++){
+        const lamp=new THREE.Mesh(new THREE.OctahedronGeometry(.85),warmCrystal);
+        lamp.position.set(s*6,4.4,103+i*6.6);scene.add(lamp);
+      }
+    }
+  }
+}
+
+
+/* ============ 爐心市・工業時代工業區小鎮（齒輪、煙囪、鐵匠鋪） ============ */
+const gears=[],factorySmoke=[];
+{
+  const brickMat=new THREE.MeshStandardMaterial({color:0x8f5f4c,roughness:.95});
+  const brickDark=new THREE.MeshStandardMaterial({color:0x6e4638,roughness:.95});
+  const ironMat2=new THREE.MeshStandardMaterial({color:0x3f464e,roughness:.45,metalness:.9});
+  const brassMat=new THREE.MeshStandardMaterial({color:0xa87f45,roughness:.35,metalness:.95});
+  const coalMat=new THREE.MeshStandardMaterial({color:0x1c1e22,roughness:.6,metalness:.3});
+  const makeGear=(x,y,z,r,ry=0,speed=.4)=>{
+    const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;scene.add(g);
+    const disc=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1.1,24),brassMat);
+    disc.rotation.x=Math.PI/2;g.add(disc);
+    const teeth=Math.max(8,Math.round(r*2.2));
+    for(let i=0;i<teeth;i++){
+      const a=i/teeth*Math.PI*2;
+      const tooth=new THREE.Mesh(new THREE.BoxGeometry(r*.34,r*.42,1.1),brassMat);
+      tooth.position.set(Math.cos(a)*(r+r*.16),Math.sin(a)*(r+r*.16),0);
+      tooth.rotation.z=a;g.add(tooth);
+    }
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(r*.3,r*.3,1.8,12),ironMat2);
+    hub.rotation.x=Math.PI/2;g.add(hub);
+    for(let i=0;i<4;i++){
+      const spoke=new THREE.Mesh(new THREE.BoxGeometry(r*1.7,r*.22,.7),ironMat2);
+      spoke.rotation.z=i*Math.PI/4;spoke.position.z=.4;g.add(spoke);
+    }
+    gears.push({g,speed});
+    return g;
+  };
+  /* 工廠排屋：南側一排磚造廠房＋鋸齒屋頂 */
+  const factories=[[-66,196,34,20],[-24,200,30,24],[18,200,30,21],[60,196,34,26]];
+  for(const [x,z,w,h] of factories){
+    box(w,h,20,brickMat,x,h/2,z,0,scene);
+    for(let i=0;i<3;i++){ /* 鋸齒屋頂 */
+      const saw=new THREE.Mesh(new THREE.CylinderGeometry(.1,8,5,4),M.roof);
+      saw.position.set(x-w/2+6+i*(w/3),h+2.5,z);saw.rotation.y=Math.PI/4;
+      saw.scale.set(1.6,1,1.2);scene.add(saw);
+    }
+    for(let i=0;i<5;i++)for(let j=0;j<3;j++){ /* 工廠格窗，暖光 */
+      const win=new THREE.Mesh(new THREE.PlaneGeometry(2.6,3.4),M.window);
+      win.position.set(x-w/2+4+i*(w-8)/4,4.5+j*5.4,z-10.1);win.rotation.y=Math.PI;scene.add(win);
+    }
+    colliders.push({x,z,r:w*.58});
+  }
+  /* 高聳煙囪群＋動態煙霧 */
+  const smokeTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;
+    const g=cv.getContext('2d');const gr=g.createRadialGradient(64,64,4,64,64,62);
+    gr.addColorStop(0,'rgba(220,222,226,.75)');gr.addColorStop(1,'rgba(220,222,226,0)');
+    g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(cv);})();
+  const chimneys=[[-78,204,46],[-36,208,54],[6,208,48],[48,204,58],[76,200,42],[-58,188,38],[34,188,40]];
+  for(const [x,z,h] of chimneys){
+    const ch=new THREE.Mesh(new THREE.CylinderGeometry(2.1,3.4,h,12),brickDark);
+    ch.position.set(x,h/2,z);ch.castShadow=true;scene.add(ch);
+    const band=new THREE.Mesh(new THREE.TorusGeometry(2.5,.5,7,16),ironMat2);
+    band.rotation.x=Math.PI/2;band.position.set(x,h-3,z);scene.add(band);
+    const band2=band.clone();band2.position.y=h*.55;band2.scale.setScalar(1.25);scene.add(band2);
+    colliders.push({x,z,r:4});
+    for(let i=0;i<6;i++){
+      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,opacity:.4,depthWrite:false}));
+      sp.position.set(x,h+2+i*4.5,z);
+      sp.scale.set(6+i*2.4,(6+i*2.4)*.72,1);
+      sp.userData={x,z,baseY:h+2,phase:i/6,speed:.055+((x+z)%5)*.006};
+      scene.add(sp);factorySmoke.push(sp);
+    }
+  }
+  /* 大齒輪陣列：工廠牆面與廣場機械鐘 */
+  makeGear(-24,15,189.4,6.5,0,.35);
+  makeGear(-11,10,189.4,4.2,0,-.55);
+  makeGear(60,17,185.4,7.5,0,-.3);
+  makeGear(74,11,185.4,4.6,0,.5);
+  makeGear(18,13,189.4,5.4,0,.42);
+  makeGear(-66,13,185.4,5.8,0,-.38);
+  /* 廣場中央機械鐘塔座大齒輪（爐心市地標） */
+  const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(4.6,6,7,10),brickDark);
+  pedestal.position.set(-14,3.5,132);scene.add(pedestal);
+  makeGear(-14,12.5,132,5.2,.5,.25);
+  colliders.push({x:-14,z:132,r:6.5});
+  /* 高架蒸汽管線：橫跨主街，連接工廠與鍛造鋪 */
+  const pipeRuns=[[-66,24,192,62,24,164],[62,24,164,62,20,150],[-24,27,196,-24,22,168],[-78,20,150,78,20,150]];
+  for(const [ax,ay,az,bx,by,bz] of pipeRuns){
+    const len=Math.hypot(bx-ax,by-ay,bz-az);
+    const pipe=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.15,len,12),brassMat);
+    pipe.position.set((ax+bx)/2,(ay+by)/2,(az+bz)/2);
+    pipe.lookAt(bx,by,bz);pipe.rotateX(Math.PI/2);scene.add(pipe);
+    for(let i=1;i<4;i++){
+      const u=i/4;
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(1.35,.32,7,14),ironMat2);
+      ring.position.set(ax+(bx-ax)*u,ay+(by-ay)*u,az+(bz-az)*u);
+      ring.lookAt(bx,by,bz);scene.add(ring);
+    }
+  }
+  /* 水塔 */
+  {
+    const g=new THREE.Group();g.position.set(-86,0,168);scene.add(g);
+    for(let i=0;i<4;i++){
+      const a=i/4*Math.PI*2+.78;
+      const leg=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,26,7),ironMat2);
+      leg.position.set(Math.cos(a)*5,13,Math.sin(a)*5);leg.rotation.z=Math.cos(a)*.14;leg.rotation.x=-Math.sin(a)*.14;g.add(leg);
+    }
+    const tank=new THREE.Mesh(new THREE.CylinderGeometry(8,8,11,16),brickMat);
+    tank.position.y=31;g.add(tank);
+    const cone=new THREE.Mesh(new THREE.ConeGeometry(9,6,16),M.roof);
+    cone.position.y=39.5;g.add(cone);
+    makeGear(-86,31,159.6,3.6,0,.6);
+    colliders.push({x:-86,z:168,r:8});
+  }
+  /* 鐵軌：穿過工業區的貨運軌道＋平板車 */
+  for(const s of[-1,1])box(170,.5,.7,ironMat2,0,.55,182+s*2.2,0,scene);
+  for(let x=-84;x<=84;x+=6)box(2.2,.35,6.4,M.wood,x,.3,182,0,scene);
+  {
+    const cart=new THREE.Group();cart.position.set(28,0,182);scene.add(cart);
+    box(15,1.4,7,ironMat2,0,2.2,0,0,cart);
+    for(const [wx,wz] of [[-5.5,-2.2],[5.5,-2.2],[-5.5,2.2],[5.5,2.2]]){
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,.8,14),ironMat2);
+      wheel.rotation.x=Math.PI/2;wheel.position.set(wx,1.5,wz);cart.add(wheel);
+    }
+    box(6,4.5,5.5,M.wood,-3,5.2,0,.15,cart);
+    const coal=new THREE.Mesh(new THREE.ConeGeometry(3.4,3,9),coalMat);
+    coal.position.set(3.6,4.4,0);cart.add(coal);
+    colliders.push({x:28,z:182,r:8});
+  }
+  /* 鐵匠鋪露天鍛造區：鐵砧、熔爐、風箱、煤堆、淬火槽 */
+  {
+    const g=new THREE.Group();g.position.set(48,0,138);scene.add(g);
+    const furnace=new THREE.Mesh(new THREE.CylinderGeometry(3.6,4.4,7,10),brickDark);
+    furnace.position.set(6,3.5,-4);g.add(furnace);
+    const mouth=new THREE.Mesh(new THREE.CircleGeometry(2.1,14),
+      new THREE.MeshBasicMaterial({color:0xffa04c}));
+    mouth.position.set(6,2.8,.55);g.add(mouth);
+    const fLight=new THREE.PointLight(0xff8a4c,420,55,1.9);
+    fLight.position.set(6,5,2);g.add(fLight);
+    box(3.6,1.6,1.6,ironMat2,0,2.2,2,0,g);          /* 鐵砧台面 */
+    box(1.6,1.8,1.4,ironMat2,0,1,2,0,g);
+    const horn=new THREE.Mesh(new THREE.ConeGeometry(.8,2.6,9),ironMat2);
+    horn.rotation.z=-Math.PI/2;horn.position.set(2.9,2.2,2);g.add(horn);
+    const bellows=box(4.4,1.8,3,M.wood,-5,2.6,-3,.5,g); /* 風箱 */
+    box(5,2.6,3.4,M.wood,4,.9,6,0,g);               /* 淬火槽 */
+    const water=new THREE.Mesh(new THREE.PlaneGeometry(4.4,2.8),
+      new THREE.MeshStandardMaterial({color:0x3f7d99,roughness:.15,metalness:.4}));
+    water.rotation.x=-Math.PI/2;water.position.set(4,2.25,6);g.add(water);
+    for(let i=0;i<3;i++){
+      const coal=new THREE.Mesh(new THREE.ConeGeometry(2.6-i*.5,2.4-i*.4,8),coalMat);
+      coal.position.set(-6+i*3.4,1.1,5.5);g.add(coal);
+    }
+    for(let i=0;i<4;i++){ /* 武器架：劍胚 */
+      const blade=box(.28,5.4,.9,ironMat2,-2+i*1.3,3.4,-6.4,0,g);
+      blade.rotation.z=.32;
+    }
+    makeGear(48,10.5,131.2,3.4,0,.7);
+    colliders.push({x:54,z:134,r:5},{x:48,z:140,r:3.4});
+  }
+  /* 煤氣燈柱（工業區暖光）補強主街 */
+  for(const [x,z] of [[-56,176],[-18,176],[18,176],[56,176]]){
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(.4,.6,7.6,7),ironMat2);
+    post.position.set(x,3.8,z);scene.add(post);
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(1.15,12,10),
+      new THREE.MeshStandardMaterial({color:0xffe0b0,emissive:0xffb35c,emissiveIntensity:2.6}));
+    lamp.position.set(x,8.4,z);scene.add(lamp);
+    const cap=new THREE.Mesh(new THREE.ConeGeometry(1.8,1.4,9),ironMat2);
+    cap.position.set(x,9.9,z);scene.add(cap);
+    colliders.push({x,z,r:1});
+  }
+}
+
+
+/* ============ 爐心市・多瓦爾貢式密集工業城（巨型圓筒熔爐塔、暗色樓群、暖黃窗光） ============ */
+{
+  const darkBrick=new THREE.MeshStandardMaterial({color:0x5d4a3e,roughness:.96});
+  const darkBrick2=new THREE.MeshStandardMaterial({color:0x4c3f36,roughness:.96});
+  const furnaceMat=new THREE.MeshStandardMaterial({color:0x7a5a44,roughness:.7,metalness:.45});
+  const ironMat3=new THREE.MeshStandardMaterial({color:0x363d45,roughness:.5,metalness:.88});
+  /* 巨型圓筒熔爐塔：截圖中央那種粗大圓筒建築 */
+  const furnaceTowers=[[-8,214,13,64],[38,222,11,56],[-52,222,10,50],[82,180,9,44],[-92,150,9,42]];
+  for(const [x,z,r,h] of furnaceTowers){
+    const tower=new THREE.Mesh(new THREE.CylinderGeometry(r*.88,r,h,18),furnaceMat);
+    tower.position.set(x,h/2,z);tower.castShadow=true;scene.add(tower);
+    for(let i=1;i<=3;i++){
+      const band=new THREE.Mesh(new THREE.TorusGeometry(r*(1-i*.03)+.5,.8,8,26),ironMat3);
+      band.rotation.x=Math.PI/2;band.position.set(x,h*i/3.4,z);scene.add(band);
+    }
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(r*.6,r*.9,7,18),darkBrick2);
+    cap.position.set(x,h+3.5,z);scene.add(cap);
+    /* 塔身拱形暖窗 */
+    for(let i=0;i<4;i++){
+      const a=i/4*Math.PI*2+.6;
+      const win=new THREE.Mesh(new THREE.PlaneGeometry(2.6,5.2),M.window);
+      win.position.set(x+Math.cos(a)*(r+.15),9+(i%2)*11,z+Math.sin(a)*(r+.15));
+      win.lookAt(x+Math.cos(a)*30,9+(i%2)*11,z+Math.sin(a)*30);scene.add(win);
+    }
+    colliders.push({x,z,r:r+2});
+  }
+  /* 密集暗色樓群：南、東、西三面高樓剪影，窗光點點 */
+  const winGeo=new THREE.PlaneGeometry(1.9,2.8);
+  const winPositions=[];
+  const blocks=[];
+  for(let i=0;i<26;i++){
+    const side=i%3;
+    let x,z;
+    if(side===0){x=-96+(i*37)%192;z=226+((i*53)%26);}        /* 南 */
+    else if(side===1){x=96+((i*41)%20);z=104+((i*47)%110);}   /* 東 */
+    else{x=-116+((i*31)%18);z=104+((i*59)%110);}              /* 西 */
+    const w=15+((i*29)%14),d=15+((i*23)%12),h=26+((i*43)%38);
+    blocks.push([x,z,w,d,h]);
+    box(w,h,d,i%2?darkBrick:darkBrick2,x,h/2,z,0,scene);
+    box(w*.7,4,d*.7,darkBrick2,x,h+2,z,0,scene);
+    if(i%3===0){ /* 樓頂小煙囪 */
+      const ch=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.9,13,9),darkBrick2);
+      ch.position.set(x+w*.28,h+6,z);scene.add(ch);
+    }
+    const cols=Math.max(2,Math.floor(w/5)),rows=Math.max(3,Math.floor(h/7));
+    for(let cx=0;cx<cols;cx++)for(let ry=0;ry<rows;ry++){
+      if((cx*7+ry*13+i)%3===0)continue; /* 部分窗熄燈 */
+      winPositions.push([x-w/2+3+cx*(w-6)/Math.max(1,cols-1),5+ry*6.4,z-d/2-.12,Math.PI]);
+    }
+  }
+  const winMesh=new THREE.InstancedMesh(winGeo,M.window,winPositions.length);
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),one=new THREE.Vector3(1,1,1);
+  winPositions.forEach(([x,y,z,ry],i)=>{
+    e.set(0,ry,0);q.setFromEuler(e);v.set(x,y,z);
+    m4.compose(v,q,one);winMesh.setMatrixAt(i,m4);
+  });
+  scene.add(winMesh);
+  /* 高架管線網：樓群之間橫跨的粗管 */
+  const pipeMat3=new THREE.MeshStandardMaterial({color:0x8a6a42,roughness:.4,metalness:.92});
+  const runs=[[-92,38,150,-8,44,214],[-8,44,214,38,40,222],[38,40,222,82,34,180],
+              [-66,30,196,60,30,196],[-92,26,150,-66,24,192],[82,28,180,62,24,164]];
+  for(const [ax,ay,az,bx,by,bz] of runs){
+    const len=Math.hypot(bx-ax,by-ay,bz-az);
+    const pipe=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,len,13),pipeMat3);
+    pipe.position.set((ax+bx)/2,(ay+by)/2,(az+bz)/2);
+    pipe.lookAt(bx,by,bz);pipe.rotateX(Math.PI/2);scene.add(pipe);
+  }
+  /* 城鎮暖光總開關：讓窗光與燈火成為主光源感 */
+  const townGlow=new THREE.PointLight(0xffbe78,1500,260,1.8);
+  townGlow.position.set(0,34,170);scene.add(townGlow);
 }
 
 /* 弧鐘塔 */
@@ -451,63 +1230,35 @@ const bellPlates=[];
   colliders.push({x:-34,z:120,r:5.5});
 }
 
-/* ============ 雲緣草甸 ============ */
-let grassMat;
-{
-  const blade=new THREE.ConeGeometry(.32,3.4,5);blade.translate(0,1.7,0);
-  grassMat=new THREE.MeshStandardMaterial({color:0x6fae94,roughness:.85,emissive:0x14424e,emissiveIntensity:.35});
-  grassMat.onBeforeCompile=sh=>{
-    sh.uniforms.uTime=cloudUniforms.uTime;
-    sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-      `#include <begin_vertex>
-       #ifdef USE_INSTANCING
-         vec4 ip=instanceMatrix*vec4(0.,0.,0.,1.);
-         float sway=sin(uTime*2.1+ip.x*.24+ip.z*.19)*.34*position.y/3.4;
-         transformed.x+=sway;transformed.z+=sway*.4;
-       #endif`);
-  };
-  const N=6500,grass=new THREE.InstancedMesh(blade,grassMat,N);
-  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();
-  let placed=0,guard=0;
-  while(placed<N&&guard++<N*8){
-    const x=rr(-215,215),z=rr(-70,215);
-    if(Math.hypot(x,z)>R_FLOOR-12)continue;
-    if(z>100&&Math.abs(x)<100)continue;                 // 避開主城
-    if(x>55&&z<-25)continue;                            // 避開鰭片林
-    const d=Math.hypot(x,z-60);if(d>185&&rnd()<.75)continue;
-    e.set(rr(-.16,.16),rnd()*Math.PI,rr(-.16,.16));q.setFromEuler(e);
-    const s=rr(.7,1.7);sc.set(s,s*rr(.8,1.5),s);v.set(x,0,z);
-    m4.compose(v,q,sc);grass.setMatrixAt(placed++,m4);
-  }
-  grass.count=placed;scene.add(grass);
-}
+/* 雲緣草甸：草已移除，保留浮島岩盤 */
 
 /* ============ 鰭片林 ============ */
 const finTips=[];
 {
+  const[fdx,fdz]=DELTA(105,-55); /* 鰭片島外移量 */
   const finGeo=new THREE.BoxGeometry(1,1,.16);finGeo.translate(0,.5,0);
   const N=170,fins=new THREE.InstancedMesh(finGeo,M.fin,N);
   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();
   let placed=0,guard=0;
   while(placed<N&&guard++<N*10){
-    const x=rr(48,228),z=rr(-205,30);
-    if(Math.hypot(x,z)>R_FLOOR-16)continue;
+    const fa=rnd()*Math.PI*2,fr=Math.sqrt(rnd())*68;
+    const x=105+Math.cos(fa)*fr,z=-55+Math.sin(fa)*fr*.82;
     if(Math.hypot(x-178,z+118)<34)continue;            // 拾晶棚空地
     const h=rr(15,42);
     e.set(rr(-.2,.2),rnd()*Math.PI,rr(-.24,.24));q.setFromEuler(e);
     sc.set(rr(6,11),h,rr(1.6,2.6));v.set(x,0,z);
     m4.compose(v,q,sc);fins.setMatrixAt(placed,m4);
-    if(placed%3===0)finTips.push([x,h*.96,z]);
-    if(h>26)colliders.push({x,z,r:2.4});
+    if(placed%3===0)finTips.push([x+fdx,h*.96,z+fdz]);
+    if(h>26)colliders.push({x:x+fdx,z:z+fdz,r:2.4});
     placed++;
   }
-  fins.count=placed;fins.castShadow=true;scene.add(fins);
+  fins.count=placed;fins.castShadow=true;fins.position.set(fdx,0,fdz);scene.add(fins);
   // 鰭片基座＋蒼穹風晶
   for(let i=0;i<46;i++){
-    const x=rr(58,215),z=rr(-195,15);
-    if(Math.hypot(x,z)>R_FLOOR-18)continue;
+    const ca=rnd()*Math.PI*2,cr=Math.sqrt(rnd())*62;
+    const x=105+Math.cos(ca)*cr,z=-55+Math.sin(ca)*cr*.82;
     const c=new THREE.Mesh(new THREE.OctahedronGeometry(rr(.8,1.9)),M.crystal);
-    c.position.set(x,rr(.8,2),z);c.rotation.set(rnd()*3,rnd()*3,0);scene.add(c);
+    c.position.set(x+fdx,rr(.8,2),z+fdz);c.rotation.set(rnd()*3,rnd()*3,0);scene.add(c);
   }
 }
 
@@ -521,28 +1272,30 @@ function tent(x,z,ry,mat=M.canvas){
   colliders.push({x,z,r:5});
   return g;
 }
-tent(-188,38,.5);tent(-172,58,-.4);tent(-196,66,1.1);tent(-164,30,2.2);
+const[cdx,cdz]=DELTA(-178,47); /* 繫風營外移量 */
+tent(-188+cdx,38+cdz,.5);tent(-172+cdx,58+cdz,-.4);tent(-196+cdx,66+cdz,1.1);tent(-164+cdx,30+cdz,2.2);
 { // 測弧風箏
-  const kite=box(4.6,5.6,.18,new THREE.MeshStandardMaterial({color:0xd8b87e,roughness:.8,side:THREE.DoubleSide}),-186,34,20);
+  const kite=box(4.6,5.6,.18,new THREE.MeshStandardMaterial({color:0xd8b87e,roughness:.8,side:THREE.DoubleSide}),-186+cdx,34,20+cdz);
   kite.rotation.set(.4,.6,.7);kite.name='kite';
-  const lineGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-180,3,44),new THREE.Vector3(-186,32,20)]);
+  const lineGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-180+cdx,3,44+cdz),new THREE.Vector3(-186+cdx,32,20+cdz)]);
   scene.add(new THREE.Line(lineGeo,new THREE.LineBasicMaterial({color:0xe8ddc4,transparent:true,opacity:.65})));
-  const s=textSprite('繫風營',{scale:.85});s.position.set(-184,15,48);scene.add(s);
+  const s=textSprite('繫風營',{scale:.85});s.position.set(-184+cdx,15,48+cdz);scene.add(s);
 }
-tent(178,-112,.8);tent(194,-128,-.7);tent(164,-130,1.9);
+const[sdx,sdz]=DELTA(150,-96); /* 拾晶棚外移量 */
+tent(178+sdx,-112+sdz,.8);tent(194+sdx,-128+sdz,-.7);tent(164+sdx,-130+sdz,1.9);
 {
   for(let i=0;i<14;i++){
     const c=new THREE.Mesh(new THREE.OctahedronGeometry(rr(1,2.4)),M.crystal);
-    c.position.set(rr(158,202),rr(.8,2.2),rr(-142,-100));c.rotation.set(rnd()*3,rnd()*3,0);scene.add(c);
+    c.position.set(rr(158,202)+sdx,rr(.8,2.2),rr(-142,-100)+sdz);c.rotation.set(rnd()*3,rnd()*3,0);scene.add(c);
   }
-  const s=textSprite('拾晶棚',{scale:.85});s.position.set(180,15,-120);scene.add(s);
-  box(16,5,10,M.wood,186,2.5,-104,.4);colliders.push({x:186,z:-104,r:8});
+  const s=textSprite('拾晶棚',{scale:.85});s.position.set(180+sdx,15,-120+sdz);scene.add(s);
+  box(16,5,10,M.wood,186+sdx,2.5,-104+sdz,.4);colliders.push({x:186+sdx,z:-104+sdz,r:8});
 }
 
 /* ============ 導光迷宮塔（北） ============ */
 const towerDoors=[];let towerDoorGlow;
 {
-  const g=new THREE.Group();g.position.set(30,0,-196);scene.add(g);
+  const g=new THREE.Group();{const[tdx,tdz]=DELTA(30,-168);g.position.set(30+tdx,0,-196+tdz);}scene.add(g);
   const body=cyl(17,23,86,M.stoneDark,0,43,0,18,g);
   const band1=new THREE.Mesh(new THREE.TorusGeometry(19.5,1.1,8,40),M.steel);
   band1.rotation.x=Math.PI/2;band1.position.y=30;g.add(band1);
@@ -564,31 +1317,204 @@ const towerDoors=[];let towerDoorGlow;
     towerDoors.push({door,side,baseX:side*3.25});
   }
   const s=textSprite('導光迷宮塔',{scale:1});s.position.set(0,92,0);g.add(s);
-  colliders.push({x:30,z:-196,r:24});
+  {const[tdx,tdz]=DELTA(30,-168);colliders.push({x:30+tdx,z:-196+tdz,r:24});}
 }
 
 /* ============ NPC ============ */
 const npcs=[];
-function npc(name,x,z,cloakColor,ry=0){
+function npc(name,x,z,cloakColor,ry=0,style='ian'){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
-  const cloak=new THREE.Mesh(new THREE.ConeGeometry(1.55,4.6,12),
-    new THREE.MeshStandardMaterial({color:cloakColor,roughness:.9}));
-  cloak.position.y=2.3;cloak.castShadow=true;g.add(cloak);
-  const torso=cyl(.78,.95,2.2,new THREE.MeshStandardMaterial({color:0x4a4238,roughness:.9}),0,4.4,0,10,g);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.92,18,14),
-    new THREE.MeshStandardMaterial({color:0xe8c39a,roughness:.65}));
-  head.position.y=6.35;head.castShadow=true;g.add(head);
-  const hair=new THREE.Mesh(new THREE.SphereGeometry(.97,18,12,0,Math.PI*2,0,Math.PI*.52),
-    new THREE.MeshStandardMaterial({color:0x3a2e24,roughness:.95}));
-  hair.position.y=6.5;g.add(hair);
-  const s=textSprite(name,{scale:.62});s.position.y=8.6;g.add(s);
-  const rec={name,g,head,baseY:0,phase:rnd()*6};
+  const skin=new THREE.MeshStandardMaterial({color:0xf0c8a0,roughness:.6});
+  const cloth=new THREE.MeshStandardMaterial({color:cloakColor,roughness:.88});
+  const clothDark=new THREE.MeshStandardMaterial({color:new THREE.Color(cloakColor).multiplyScalar(.62),roughness:.92});
+  const leather=new THREE.MeshStandardMaterial({color:0x4a3626,roughness:.85});
+  /* 腿與靴 */
+  for(const s of[-1,1]){
+    const leg=cyl(.34,.42,2.5,clothDark,s*.48,1.45,0,10,g);
+    box(.72,.55,1.35,leather,s*.48,.28,.22,0,g);
+  }
+  /* 軀幹：收腰外套＋腰帶＋衣襬 */
+  const torso=cyl(.82,1.12,2.9,cloth,0,4.05,0,14,g);
+  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(1.12,1.62,1.7,14,1,true),cloth);
+  skirt.position.y=2.35;skirt.castShadow=true;g.add(skirt);
+  const belt=new THREE.Mesh(new THREE.TorusGeometry(.98,.2,8,18),leather);
+  belt.rotation.x=Math.PI/2;belt.position.y=3.35;g.add(belt);
+  box(.62,.5,.22,M.brass,0,3.35,1.02,0,g);
+  const chest=cyl(.95,.82,1.1,cloth,0,5.65,0,14,g);
+  /* 手臂：肩→上臂→前臂→手，微彎 */
+  for(const s of[-1,1]){
+    const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.52,12,10),cloth);
+    shoulder.position.set(s*1.08,5.95,0);g.add(shoulder);
+    const upper=cyl(.34,.3,1.7,cloth,s*1.28,5.05,.08,10,g);
+    upper.rotation.z=s*.16;
+    const fore=cyl(.27,.24,1.55,cloth,s*1.42,3.65,.42,10,g);
+    fore.rotation.x=-.5;fore.rotation.z=s*.1;
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(.34,10,9),skin);
+    hand.position.set(s*1.5,2.95,.78);g.add(hand);
+  }
+  /* 頭：臉＋眼睛＋鼻＋頭髮 */
+  const headG=new THREE.Group();headG.position.y=6.9;g.add(headG);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.92,22,18),skin);
+  head.scale.set(.94,1.06,.98);head.castShadow=true;headG.add(head);
+  const eyeMat=new THREE.MeshStandardMaterial({color:0x241a12,roughness:.35});
+  for(const s of[-1,1]){
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.115,10,9),eyeMat);
+    eye.position.set(s*.33,.08,.84);headG.add(eye);
+    const brow=box(.34,.07,.08,eyeMat,s*.34,.34,.86,0,headG,false);
+    brow.rotation.z=-s*.14;
+  }
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(.13,.34,8),skin);
+  nose.rotation.x=Math.PI/2.3;nose.position.set(0,-.14,.92);headG.add(nose);
+  const hairColors={ian:0x4a3a2c,sera:0x7a3a52,glen:0x8a8078};
+  const hairMat=new THREE.MeshStandardMaterial({color:hairColors[style]||0x3a2e24,roughness:.92});
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.99,22,14,0,Math.PI*2,0,Math.PI*.55),hairMat);
+  hair.position.set(0,.14,-.06);hair.scale.set(.97,1.02,1);headG.add(hair);
+  if(style==='ian'){ /* 伊恩：圍巾＋護目鏡＋測弧風箏線軸 */
+    const scarf=new THREE.Mesh(new THREE.TorusGeometry(.72,.3,9,18),
+      new THREE.MeshStandardMaterial({color:0xc9a35c,roughness:.95}));
+    scarf.rotation.x=Math.PI/2.25;scarf.position.y=6.05;g.add(scarf);
+    box(.85,1.7,.16,new THREE.MeshStandardMaterial({color:0xc9a35c,roughness:.95}),.55,5.1,.95,.2,g);
+    for(const s of[-1,1]){
+      const lens=new THREE.Mesh(new THREE.TorusGeometry(.3,.11,8,16),M.brass);
+      lens.position.set(s*.34,.62,.78);headG.add(lens);
+      const glass=new THREE.Mesh(new THREE.CircleGeometry(.27,16),
+        new THREE.MeshStandardMaterial({color:0x9feaff,transparent:true,opacity:.55,roughness:.1,metalness:.4}));
+      glass.position.set(s*.34,.62,.79);headG.add(glass);
+    }
+    cyl(.3,.3,1.1,M.wood,1.62,3.4,.9,10,g).rotation.z=Math.PI/2;
+  }else if(style==='sera'){ /* 瑟拉：長髮＋寬簷帽＋情報卷軸 */
+    const longHair=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.18,3.6,14,1,true),hairMat);
+    longHair.position.set(0,-1.15,-.42);headG.add(longHair);
+    const brim=new THREE.Mesh(new THREE.CylinderGeometry(1.85,1.95,.16,22),
+      new THREE.MeshStandardMaterial({color:0x3d2c3a,roughness:.9}));
+    brim.position.y=.72;brim.rotation.z=.07;headG.add(brim);
+    const crown=new THREE.Mesh(new THREE.CylinderGeometry(.82,1.02,1.05,16),
+      new THREE.MeshStandardMaterial({color:0x3d2c3a,roughness:.9}));
+    crown.position.y=1.22;crown.rotation.z=.07;headG.add(crown);
+    const feather=new THREE.Mesh(new THREE.ConeGeometry(.2,1.7,7),M.crystal);
+    feather.position.set(.95,1.5,-.2);feather.rotation.z=-.55;headG.add(feather);
+    const scroll=cyl(.3,.3,1.9,new THREE.MeshStandardMaterial({color:0xe8dcc0,roughness:.9}),-1.62,3.5,.85,12,g);
+    scroll.rotation.z=.5;
+  }else if(style==='glen'){ /* 葛倫：鬍鬚＋皮圍裙＋鐵鎚 */
+    const beard=new THREE.Mesh(new THREE.ConeGeometry(.72,1.65,14),hairMat);
+    beard.position.set(0,-.78,.42);beard.rotation.x=.18;headG.add(beard);
+    box(1.55,2.7,.2,leather,0,4.15,1.02,0,g);
+    box(1.55,.5,.24,M.brass,0,5.35,1.04,0,g);
+    const handle=cyl(.13,.15,2.5,M.wood,1.85,3.1,.95,9,g);
+    handle.rotation.z=.65;
+    box(1.25,.72,.72,M.steelDark,2.55,4.05,.95,.2,g);
+    for(const s of[-1,1]){
+      const strap=box(.34,1.5,.14,leather,s*.55,5.9,.9,s*.35,g);
+    }
+  }
+  const s=textSprite(name,{scale:.62});s.position.y=9.3;g.add(s);
+  const rec={name,g,head:headG,baseY:0,phase:rnd()*6};
   npcs.push(rec);colliders.push({x,z,r:1.6});
   return rec;
 }
-npc('伊恩・維爾',13,103,0x37505e,2.7);
-npc('瑟拉・繫風',-178,47,0x5e3a4e,.8);
-npc('葛倫・星鋼',58,146,0x5e4630,3.4);
+npc('伊恩・維爾',13,103,0x37505e,2.7,'ian');
+{const[ndx,ndz]=DELTA(-178,47);npc('瑟拉・繫風',-178+ndx,47+ndz,0x5e3a4e,.8,'sera');}
+npc('葛倫・星鋼',58,146,0x5e4630,3.4,'glen');
+npc('茶屋老闆娘・阿篠',-66,132,0x6e4a3a,1.2,'sera');
+npc('鐵匠鋪老闆・鐵心',34,128,0x4e3a30,-.6,'glen');
+npc('拾晶人・老陳',-30,150,0x5e5a3a,2.9,'glen');
+{const[ndx,ndz]=DELTA(150,-96);npc('拾晶棚・小滿',150+ndx-8,-96+ndz+6,0x4e6e5a,-2.2,'sera');}
+/* 蒸汽飛船：繞爐心市巡航 */
+const airships=[];
+for(let i=0;i<3;i++){
+  const ship=new THREE.Group();scene.add(ship);
+  const hull=new THREE.Mesh(new THREE.SphereGeometry(9,18,12),
+    new THREE.MeshStandardMaterial({color:0x4a4238,roughness:.8,metalness:.3}));
+  hull.scale.set(2.6,.85,.85);ship.add(hull);
+  for(const bx of[-14,0,14]){
+    const band=new THREE.Mesh(new THREE.TorusGeometry(7.8,.5,8,24),M.brass);
+    band.position.x=bx;band.rotation.y=Math.PI/2;band.scale.set(1,.92,.92);ship.add(band);
+  }
+  const gondola=box(16,3.4,5,M.wood,0,-8.5,0,0,ship);
+  const finTop=box(7,6,.5,M.brass,-21,3,0,0,ship);
+  const finSide=box(7,.5,8,M.brass,-21,0,0,0,ship);
+  const prop=new THREE.Group();prop.position.set(-24.5,0,0);ship.add(prop);
+  box(.4,9,1.1,M.wood,0,0,0,0,prop);box(.4,1.1,9,M.wood,0,0,0,0,prop);
+  const lamp=new THREE.Mesh(new THREE.OctahedronGeometry(1),M.lamp);
+  lamp.position.set(8,-6,0);ship.add(lamp);
+  airships.push({ship,prop,r:230+i*70,h:95+i*26,speed:.014+i*.004,phase:i*2.1});
+}
+/* 守冊機・零號：老舊人形機械（精細建模） */
+{
+  const[mdx,mdz]=DELTA(-340,230);
+  const mx=-340+mdx,mz=230+mdz+10;
+  const g=new THREE.Group();g.position.set(mx,0,mz);g.rotation.y=.4;g.scale.setScalar(1.55);scene.add(g);
+  const rust=new THREE.MeshStandardMaterial({color:0x8a7458,roughness:.8,metalness:.6});
+  const rustDark=new THREE.MeshStandardMaterial({color:0x5e4f3d,roughness:.9,metalness:.5});
+  const darkMetal=new THREE.MeshStandardMaterial({color:0x3d4148,roughness:.55,metalness:.75});
+  const coatMat=new THREE.MeshStandardMaterial({color:0x4e4438,roughness:.95,side:THREE.DoubleSide});
+  /* 腿：大腿裝甲＋膝關節齒輪＋小腿＋寬腳掌 */
+  for(const s of[-1,1]){
+    cyl(.52,.62,1.7,rust,s*.58,2.15,0,12,g);
+    const knee=new THREE.Mesh(new THREE.TorusGeometry(.48,.18,8,16),M.brass);
+    knee.position.set(s*.58,1.28,0);knee.rotation.y=Math.PI/2;g.add(knee);
+    cyl(.4,.5,1.15,darkMetal,s*.58,.72,0,12,g);
+    box(1,.45,1.7,darkMetal,s*.58,.22,.3,0,g);
+    for(let i=0;i<3;i++)box(.28,.3,.5,rustDark,s*.58-.32+i*.32,.15,1.05,0,g);
+  }
+  /* 軀幹：桶形胸甲＋鉚釘＋核心燈＋名冊銘牌 */
+  const torsoM=cyl(1.12,1.38,2.9,rust,0,4.35,0,16,g);
+  const waist=new THREE.Mesh(new THREE.TorusGeometry(1.32,.22,9,20),darkMetal);
+  waist.rotation.x=Math.PI/2;waist.position.y=3.05;g.add(waist);
+  box(1.6,1.25,.32,darkMetal,0,4.75,1.18,0,g);
+  for(const rx of[-.65,.65])for(const ry of[4.25,5.25]){
+    const rivet=new THREE.Mesh(new THREE.SphereGeometry(.11,8,8),M.brass);
+    rivet.position.set(rx,ry,1.36);g.add(rivet);
+  }
+  const coreLight=new THREE.Mesh(new THREE.OctahedronGeometry(.46),
+    new THREE.MeshStandardMaterial({color:0x7fe3ff,emissive:0x39c5ee,emissiveIntensity:2.2}));
+  coreLight.position.set(0,4.85,1.45);g.add(coreLight);
+  window.__machineCore=coreLight;
+  const plate=sign('遠征隊・零號',3.4);plate.position.set(0,3.7,1.42);g.add(plate);
+  /* 背後鍋爐＋蒸汽管 */
+  cyl(.85,.95,2.6,rustDark,0,4.6,-1.35,14,g);
+  const stack=cyl(.3,.38,1.8,darkMetal,.45,6.6,-1.35,10,g);
+  const pipe=cyl(.17,.17,2.2,M.brass,-.7,5.6,-1.1,8,g);pipe.rotation.z=.5;
+  const gauge=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.18,16),M.brass);
+  gauge.rotation.x=Math.PI/2;gauge.position.set(-.85,5.1,1.05);g.add(gauge);
+  /* 肩甲齒輪＋手臂（右臂完好、左臂損壞垂落） */
+  for(const s of[-1,1]){
+    const shoulderGear=new THREE.Group();shoulderGear.position.set(s*1.5,5.55,0);g.add(shoulderGear);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(.72,.24,9,18),M.brass);
+    rim.rotation.y=Math.PI/2;shoulderGear.add(rim);
+    for(let i=0;i<8;i++){const a=i/8*Math.PI*2;
+      box(.3,.5,.3,M.brass,0,Math.cos(a)*.95,Math.sin(a)*.95,0,shoulderGear);}
+    const upper=cyl(.36,.32,1.9,rust,s*1.72,4.35,.1,11,g);
+    upper.rotation.z=s*(s>0?.18:.05);
+    const fore=cyl(.3,.26,1.8,darkMetal,s*(s>0?1.95:1.8),2.7,s>0?.45:.12,11,g);
+    fore.rotation.x=s>0?-.45:-.08;fore.rotation.z=s*.08;
+    for(let f=0;f<3;f++){
+      const finger=box(.16,.75,.16,darkMetal,s*(s>0?2.05:1.85)+ (f-1)*.24,1.72,s>0?.85:.2,(f-1)*.3,g);
+      finger.rotation.x=.5;
+    }
+  }
+  /* 破爛遠征隊大衣下襬 */
+  const coat=new THREE.Mesh(new THREE.CylinderGeometry(1.42,1.95,1.9,16,1,true,Math.PI*.7,Math.PI*1.15),coatMat);
+  coat.position.y=2.6;coat.castShadow=true;g.add(coat);
+  /* 頭：圓頂頭盔＋眼帶＋口部格柵＋天線 */
+  const headG=new THREE.Group();headG.position.y=6.85;g.add(headG);
+  const headM=new THREE.Mesh(new THREE.SphereGeometry(.98,20,16),rust);
+  headM.scale.set(.92,1.05,.98);headM.castShadow=true;headG.add(headM);
+  const helmet=new THREE.Mesh(new THREE.SphereGeometry(1.04,20,12,0,Math.PI*2,0,Math.PI*.48),rustDark);
+  helmet.position.y=.12;headG.add(helmet);
+  box(1.3,.36,.32,new THREE.MeshStandardMaterial({color:0x10151c,emissive:0xffb84d,emissiveIntensity:1.5}),0,.12,.8,0,headG);
+  for(let i=0;i<4;i++)box(.12,.42,.1,darkMetal,-.36+i*.24,-.55,.86,0,headG);
+  for(const s of[-1,1]){
+    const ear=cyl(.34,.34,.24,M.brass,s*.92,0,0,12,headG);ear.rotation.z=Math.PI/2;
+  }
+  const antenna=cyl(.05,.05,1.7,darkMetal,.62,1.15,0,6,headG);antenna.rotation.z=-.3;
+  const antTip=new THREE.Mesh(new THREE.SphereGeometry(.17,8,8),
+    new THREE.MeshStandardMaterial({color:0xffb84d,emissive:0xff9a2d,emissiveIntensity:2}));
+  antTip.position.set(.88,1.95,0);headG.add(antTip);
+  const s=textSprite('守冊機・零號',{scale:.62});s.position.y=9.9;g.add(s);
+  npcs.push({name:'守冊機・零號',g,head:headG,baseY:0,phase:0});
+  colliders.push({x:mx,z:mz,r:2.6});
+}
 
 /* ============ Boss：裂穹哨兵・弧翼監察者（塔頂盤旋） ============ */
 const boss=new THREE.Group();scene.add(boss);
@@ -624,7 +1550,7 @@ function makeBandMaterial(mode){
     vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 vUv;uniform float uTime,uIntensity,uMode;
       void main(){
-        float along=(uMode<.5?vUv.x:vUv.y)*560.;
+        float along=(uMode<.5?vUv.x:vUv.y)*1500.;
         float flow=.72+.28*sin(along*.16-uTime*3.2+sin(along*.05)*2.);
         float filaments=pow(abs(sin(along*.9+sin(along*.35+uTime*2.)*1.6)),18.)*.85;
         float a;
@@ -643,18 +1569,18 @@ function makeBandMaterial(mode){
 const bandMats=[makeBandMaterial(0),makeBandMaterial(1)];
 const arcBand=new THREE.Group();arcBand.rotation.y=BAND_ANGLE;scene.add(arcBand);
 {
-  const curtain=new THREE.Mesh(new THREE.PlaneGeometry(560,150),bandMats[0]);
+  const curtain=new THREE.Mesh(new THREE.PlaneGeometry(1500,150),bandMats[0]);
   curtain.rotation.y=Math.PI/2;curtain.position.y=62;arcBand.add(curtain);
   const curtain2=curtain.clone();curtain2.position.x=16;arcBand.add(curtain2);
   const curtain3=curtain.clone();curtain3.position.x=-16;arcBand.add(curtain3);
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(52,560),bandMats[1]);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(52,1500),bandMats[1]);
   ground.rotation.x=-Math.PI/2;ground.position.y=.55;arcBand.add(ground);
 }
 /* 電弧火花粒子 */
 let sparkGeo,sparkPos;
 {
   const N=420;sparkPos=new Float32Array(N*3);
-  for(let i=0;i<N;i++)sparkPos.set([rr(-24,24),rr(.5,42),rr(-270,270)],i*3);
+  for(let i=0;i<N;i++)sparkPos.set([rr(-24,24),rr(.5,42),rr(-720,720)],i*3);
   sparkGeo=new THREE.BufferGeometry();
   sparkGeo.setAttribute('position',new THREE.BufferAttribute(sparkPos,3));
   const sparks=new THREE.Points(sparkGeo,new THREE.PointsMaterial({
@@ -740,8 +1666,8 @@ let dustPoints,gateParticles,gateParticleData;
   }
   /* 空氣塵光粒子 */
   const dn=550,dpos=new Float32Array(dn*3);
-  for(let i=0;i<dn;i++){const a=rnd()*Math.PI*2,R=Math.sqrt(rnd())*230;
-    dpos.set([Math.cos(a)*R,rr(.5,20),Math.sin(a)*R],i*3);}
+  for(let i=0;i<dn;i++){const a=rnd()*Math.PI*2,R=Math.sqrt(rnd())*520;
+    dpos.set([Math.cos(a)*R,rr(.5,20),Math.sin(a)*R-120],i*3);}
   const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dpos,3));
   dustPoints=new THREE.Points(dg,new THREE.PointsMaterial({color:0xd8f2ff,size:.55,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));
   scene.add(dustPoints);
@@ -767,8 +1693,69 @@ const sword=new THREE.Group();
   sword.scale.setScalar(.58);sword.position.set(.5,-.48,-1.12);sword.rotation.set(.5,-.18,-.62);
   camera.add(sword);
 }
-let swingT=1;
-function swing(){if(started&&swingT>=1){swingT=0;ringBell(880);}}
+let swingT=1,comboIdx=0,comboTimer=0,swingBuffer=false,lungeVel=0,hitstopT=0;
+/* 3D 刀光：扇形弧面體（有厚度與縱深），與劍揮砍軸對齊 */
+const slashTrail=(()=>{
+  const seg=36,rIn=1.08,rOut=1.34,arc=Math.PI*.98,depth=.055; /* 細如劍刃的刀光 */
+  const pos=[],idx=[],col=[];
+  for(let i=0;i<=seg;i++){
+    const a=i/seg*arc,ca=Math.cos(a),sa=Math.sin(a);
+    const taper=Math.sin(i/seg*Math.PI); /* 兩端收尖 */
+    const ro=rIn+(rOut-rIn)*(.35+.65*taper);
+    pos.push(ca*rIn,sa*rIn,depth/2, ca*ro,sa*ro,depth/2,
+             ca*rIn,sa*rIn,-depth/2, ca*ro,sa*ro,-depth/2);
+    const bright=.25+.75*taper;
+    for(let k=0;k<4;k++)col.push(bright,bright,bright);
+    if(i<seg){const b=i*4;
+      idx.push(b,b+1,b+4, b+1,b+5,b+4);       /* 前弧面 */
+      idx.push(b+2,b+6,b+3, b+3,b+6,b+7);     /* 後弧面 */
+      idx.push(b+1,b+3,b+5, b+3,b+7,b+5);     /* 外緣 */
+      idx.push(b,b+4,b+2, b+2,b+4,b+6);       /* 內緣 */
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x9feaff,
+    vertexColors:true,transparent:true,opacity:0,side:THREE.DoubleSide,
+    depthWrite:false,blending:THREE.AdditiveBlending}));
+  mesh.position.set(0,0,-1.35);camera.add(mesh);
+  return mesh;
+})();
+let dashT=0,dashCd=0;
+function dash(){if(started&&dashCd<=0){dashT=.22;dashCd=1.1;hurtCd=Math.max(hurtCd,.3);ringBell(659);}}
+addEventListener('keydown',e=>{if(e.code==='KeyQ')dash();});
+const dashBtnEl=document.getElementById('dashBtn');
+dashBtnEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();dash();});
+dashBtnEl.addEventListener('touchstart',e=>{e.preventDefault();dash();},{passive:false});
+function spawnDmgNum(){
+  const crit=Math.random()<.25;
+  const el=document.createElement('div');el.className='dmgNum';
+  el.textContent=(crit?'CRITICAL ':'')+((crit?18750:12450)*(weaponForged?2:1)).toLocaleString();
+  el.style.left=(50+(Math.random()-.5)*16)+'%';el.style.top=(38+(Math.random()-.5)*10)+'%';
+  el.style.fontSize=crit?'26px':'19px';if(crit)el.style.color='#ffb35c';
+  document.body.appendChild(el);
+  el.animate([{opacity:0,transform:'translate(-50%,-30%) scale(.8)'},
+    {opacity:1,transform:'translate(-50%,-70%) scale(1.08)',offset:.25},
+    {opacity:0,transform:'translate(-50%,-150%) scale(1)'}],{duration:950,easing:'ease-out'})
+   .onfinish=()=>el.remove();
+}
+const COMBOS=[ /* 原神式三段普攻：斜斬→橫斬→縱劈收尾，每段踏步向前 */
+  {dur:.34,lunge:7.5,roll:-.04,trailRot:-.7,tiltX:.5,tiltY:-.35,pitch:660},
+  {dur:.34,lunge:8,roll:.04,trailRot:2.2,tiltX:1.25,tiltY:.2,pitch:740},
+  {dur:.46,lunge:11,roll:0,trailRot:1.57,tiltX:0,tiltY:-1.45,pitch:520}, /* 第三段：垂直縱劈弧面（與第二段橫掃不同） */
+];
+function swing(){
+  if(!started)return;
+  if(swingT<.72){swingBuffer=true;return;} /* 輸入緩衝：連點接招 */
+  if(swingT<1)return;
+  comboIdx=comboTimer>0?(comboIdx+1)%3:0;
+  swingT=0;comboTimer=COMBOS[comboIdx].dur+.55;
+  lungeVel=COMBOS[comboIdx].lunge;
+  ringBell(COMBOS[comboIdx].pitch);
+  setTimeout(()=>{if(bossHitCheck())hitstopT=.055;},COMBOS[comboIdx].dur*380);
+}
 addEventListener('keydown',e=>{if(e.code==='KeyF')swing();});
 
 /* ============ 玩家與操作 ============ */
@@ -808,15 +1795,17 @@ const joyVec={x:0,y:0};
   });
   const end=e=>{if(e.pointerId===joyId){joyId=null;joyVec.x=joyVec.y=0;setKnob(0,0);}};
   joy.addEventListener('pointerup',end);joy.addEventListener('pointercancel',end);
-  document.getElementById('interactBtn').addEventListener('click',()=>interact());
+  const ib=document.getElementById('interactBtn');
+  ib.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();interact();});
+  ib.addEventListener('touchstart',e=>{e.preventDefault();interact();},{passive:false});
 }
 
 /* ============ 弧流週期（90 分鐘 → Demo 90 秒） ============ */
 const PHASES=[
-  {id:'still', name:'靜弧', dur:30, desc:'光帶退至外緣，電弧稀疏。全層移動最安全，市集最熱鬧。', bandFrom:-248,bandTo:-232,intensity:.34,bell:196},
-  {id:'rising',name:'漲弧', dur:20, desc:'光帶向中央推進，風壓上升。鋼橋與棧道開始積電，導光機關逐格充能。', bandFrom:-232,bandTo:-46,intensity:.72,bell:262},
-  {id:'full',  name:'滿弧', dur:15, desc:'光帶橫貫中央——導光迷宮塔的門，現在開著。裸露金屬持續積電。', bandFrom:-46,bandTo:44,intensity:1.25,bell:392},
-  {id:'ebbing',name:'退弧', dur:25, desc:'光帶緩退、餘電消散。蒼穹風晶在鰭片根部凝結，採集效率最高。', bandFrom:44,bandTo:244,intensity:.5,bell:147},
+  {id:'still', name:'靜弧', dur:30, desc:'光帶退至外緣，電弧稀疏。全層移動最安全，市集最熱鬧。', bandFrom:-520,bandTo:-430,intensity:.34,bell:196},
+  {id:'rising',name:'漲弧', dur:20, desc:'光帶向中央推進，風壓上升。鋼橋與棧道開始積電，導光機關逐格充能。', bandFrom:-430,bandTo:-60,intensity:.72,bell:262},
+  {id:'full',  name:'滿弧', dur:15, desc:'光帶橫貫中央——導光迷宮塔的門，現在開著。裸露金屬持續積電。', bandFrom:-60,bandTo:60,intensity:1.25,bell:392},
+  {id:'ebbing',name:'退弧', dur:25, desc:'光帶緩退、餘電消散。蒼穹風晶在鰭片根部凝結，採集效率最高。', bandFrom:60,bandTo:520,intensity:.5,bell:147},
 ];
 let phaseIdx=0,phaseT=0,bandX=PHASES[0].bandFrom;
 const phaseBtns=[...document.querySelectorAll('#phaseBtns button')];
@@ -827,7 +1816,7 @@ function setPhase(i,announce=true){
   document.getElementById('phaseDesc').textContent=p.desc;
   phaseBtns.forEach((b,j)=>b.classList.toggle('active',j===i));
   bellPlates.forEach((pl,j)=>pl.userData.swing=(j===i)?1:.25);
-  if(announce&&started){showBanner(p.name,p.id==='full'?'導光迷宮塔的門開了':p.desc);ringBell(p.bell);}
+  if(announce&&started){showBanner(p.name,p.id==='full'?'導光迷宮塔的門開了——弧流滿盈，靠近銅柱洩放積電':p.desc);ringBell(p.bell);}
   updateObjective();
 }
 phaseBtns.forEach(b=>b.addEventListener('click',()=>setPhase(+b.dataset.phase)));
@@ -895,11 +1884,14 @@ function showBanner(big,small){
 }
 function updateObjective(){
   const el=document.getElementById('objectiveText');
-  if(flags.enteredGate)el.textContent='《未完名冊的第一頁》完成——76 層的門，開了。名冊上的人，一個都沒少。自由探索吧。';
-  else if(!flags.talkedIan)el.textContent='《未完名冊的第一頁》——先去廣場北側的名冊牆前，找測弧員伊恩・維爾。';
-  else if(!flags.roster)el.textContent='《未完名冊的第一頁》——在未完名冊牆前，決定第一頁要寫下誰的名字。';
-  else if(PHASES[phaseIdx].id==='full')el.textContent='滿弧窗口開啟中！沿銅柱連線往北，穿過鰭片林，抵達導光迷宮塔的門。';
-  else el.textContent='名冊已寫。等滿弧時段（可用右下按鈕跳轉），導光迷宮塔的門只在那 15 秒開啟。';
+  if(flags.bossDown)el.textContent='弧翼監察者已墜落——LA「弧光之羽」入手。76 層，攻略完成。名冊上的人，一個都沒少。';
+  else if(flags.enteredGate)el.textContent='守層 Boss 戰——裂穹哨兵・弧翼監察者！躲開俯衝紅圈，牠低飛喘息時揮劍（點擊/F）攻擊核心。銅柱旁可緩慢回復 HP。';
+  else if(!flags.talkedIan)el.textContent='《遠征隊名冊的第一頁》——先去廣場北側的名冊牆前，找測弧員伊恩・維爾。';
+  else if(!flags.roster&&crystalCount<8)el.textContent=`《歸還人數》——收集八枚蒼穹風晶（${crystalCount} / 8，不消耗），才能在遠征隊名冊牆記名。`;
+  else if(!flags.roster)el.textContent='八枚風晶齊了。回爐心市名冊牆前，寫下歸還欄的第一行。';
+  else if(crystalCount<18)el.textContent=`歸還人數：一名。蒼穹風晶能削弱工廠防衛機制（${crystalCount} / 18）——集齊十八枚，弧翼監察者將因核心共振而衰弱；也可直接北上挑戰全盛的牠。`;
+  else if(PHASES[phaseIdx].id==='full')el.textContent='滿弧窗口開啟中，塔門已開！沿水管迷宮往北，進入導光迷宮塔競技場迎戰弧翼監察者。';
+  else el.textContent='名冊已記。沿水管迷宮往北前往競技場——踏入競技場 Boss 即降臨；塔門則只在滿弧那 15 秒開啟。';
 }
 const modal=document.getElementById('modal');
 document.querySelectorAll('.choice').forEach(btn=>btn.addEventListener('click',()=>{
@@ -907,49 +1899,144 @@ document.querySelectorAll('.choice').forEach(btn=>btn.addEventListener('click',(
   modal.style.display='none';
   const lines={
     fallen:['……好。','把沒能走上來的人寫在第一頁，代表我們不是重新開始，是接著走。','瑟拉那邊我打過招呼了，她的窗口情報對你們永久降價一成。她說——帶著死人往上走的人，不會賴帳。'],
-    living:['只寫生者。……也好。','那就別回頭。門開的時候，跑快一點——你們這一頁的人，一個都不准少。'],
-    blank:['留白啊。','也行。等打完 77 層再寫，名字比較齊。牆和燈我會看著，隨時回來補。'],
+    living:['只寫生者。……也好。','那就別回頭。往北去競技場吧——你們這一頁的人，一個都不准少。'],
+    blank:['留白啊。','也行。先去把塔下那隻鳥解決了，等打完 77 層再寫，名字比較齊。牆和燈我會看著。'],
   }[rosterChoice];
   say('伊恩・維爾',lines,()=>showBanner('名冊第一頁','flag_f076_roster_'+rosterChoice+' 已寫入'));
 }));
 const INTERACTS=[
-  {x:0,z:102,r:13,label:'未完名冊牆',action(){
-    if(flags.roster)say('未完名冊牆',['名冊第一頁已經寫下。牆下的油燈還亮著——任何路過的人，都可以再添一行。']);
+  {x:0,z:102,r:13,label:'遠征隊名冊牆',action(){
+    if(flags.roster)say('遠征隊名冊牆',['歸還欄的第一行已經寫下。牆下的油燈還亮著——八十個名字，正在等剩下的人回來。']);
+    else if(crystalCount<8)say('遠征隊名冊牆',[
+      '八十個名字刻在牆上，歸還欄全是空白。牆下刻著一行小字：「持八枚蒼穹風晶者，方能記名。」',
+      `目前持有：${crystalCount} / 8。風晶是工廠動力核心的碎片，不會被消耗。鰭片林、拾晶棚與迷宮死路盡頭都有。`]);
     else modal.style.display='flex';
   }},
   {x:13,z:103,r:11,label:'伊恩・維爾（測弧員）',action(){
-    if(!flags.talkedIan){flags.talkedIan=true;
+    if(!flags.metIan){flags.metIan=true;
       say('伊恩・維爾',[
-        '新面孔。先說好，我左手小指沒知覺了——它先麻，代表光帶比時刻表早到。比任何儀器都準。',
-        '這層的規矩只有一條：讀弧流。靜弧走路、漲弧趕路、滿弧搶門、退弧撿晶。銅柱連線是安全路，離開連線，靜電和狼一起來。',
-        '牆上那本名冊，攻略組抵達第一晚就釘上去了。第一頁寫誰，你們自己決定。寫完，等滿弧——塔門只認光，不認名字。',
+        '新面孔。先說好，我左手小指沒知覺了——它先麻，代表弧流比時刻表早到。比任何儀器都準。',
+        '這座爐心市是八十人遠征隊建的，在我們抵達之前。工廠停工多年，動力系統失控，弧流就是它週期性的放電。八十個人全失蹤了，只剩一具機械在工廠深處播報歸還人數。',
+        '名冊牆上八十個名字，歸還欄全空。要持有八枚蒼穹風晶——工廠動力核心的碎片——才寫得上去，不消耗。還有，北邊塔下那隻弧翼監察者是工廠的防衛機制，怕核心碎片的共振，集齊十八枚牠會大幅衰弱。鰭片林、拾晶棚、迷宮死路盡頭都有。',
       ]);
-    }else say('伊恩・維爾',['時刻表只賣當週期，過期作廢。……開玩笑的，你們免費。滿弧前三分鐘我會敲鐘，聽到最高的那片鋼響，就往北跑。']);
+    }else if(flags.bossDown)say('伊恩・維爾',['播報聲停了，你聽見了嗎？幾十年來第一次。……走吧，77 層見。記得回來添一行。']);
+    else if(crystalCount<8)say('伊恩・維爾',[`風晶 ${crystalCount} / 8。退弧去撿，滿弧躲銅柱。工廠的播報聲……你也聽見了吧。`]);
+    else if(!flags.roster)say('伊恩・維爾',['八枚齊了。去名冊牆，替八十個人把歸還欄的第一行寫上。']);
+    else if(crystalCount<18)say('伊恩・維爾',[`歸還人數：一名。防衛機制還在塔下，風晶 ${crystalCount} / 18，集齊能讓它衰弱。`]);
+    else say('伊恩・維爾',['十八枚齊了，防衛機制現在怕得發抖。往北收拾它，讓播報聲停下來。']);
   }},
-  {x:-178,z:47,r:11,label:'瑟拉・繫風（情報商）',action(){
-    say('瑟拉・繫風',[
-      '情報的價值，等於你少挨的電。伊恩的時刻表精確但貴，我的民間估計便宜一半、誤差大一倍——趕時間的人都買我的。',
-      '免費送你一條：滿弧時站在外緣棧道上喊的話，會被弧流帶得很遠。信不信隨你，反正買的人很多。',
+  {x:-311.5,z:-22.8,r:11,label:'瑟拉・繫風（情報商）',action(){
+    if(!flags.metSera){flags.metSera=true;
+      say('瑟拉・繫風',[
+        '哎呀，新面孔。情報的價值，等於你少挨的電。伊恩的時刻表精確但貴，我的民間估計便宜一半、誤差大一倍——趕時間的人都買我的。',
+        '我以前是攻略組的斥候，61 層那次探路，整隊只回來我一個。從那之後我不進迷宮了，改賣情報——這座工廠八十個人沒回來，我太懂那種感覺了。',
+        '免費送你一條：找風晶別只盯著鰭片林，水管迷宮的死路盡頭藏了好幾枚。還有，記名的時候……如果選了寫亡者那頁，來找我，情報打九折。',
+      ]);
+    }else if(flags.bossDown)say('瑟拉・繫風',['防衛機制墜落的消息，我已經賣給三個商隊了。……開玩笑的，這條免費。播報聲停了，八十個人終於可以休息了。']);
+    else if(crystalCount>=18)say('瑟拉・繫風',['十八枚全齊？我的情報網都沒你快。那隻鳥現在怕得要命，去吧，我在這裡等你的好消息——這條情報，免費。']);
+    else say('瑟拉・繫風',[
+      `風晶 ${crystalCount} / 18。死路盡頭、鰭片林、拾晶棚，就這三個地方。`,
+      '滿弧時站在外緣喊的話會被弧流帶得很遠——信不信隨你，反正買的人很多。',
     ]);
   }},
   {x:58,z:146,r:11,label:'葛倫・星鋼（鍛造師）',action(){
-    say('葛倫・星鋼',[
-      '我只在退弧時段淬火。滿弧時淬的刃，刃口會記住電的脾氣——沒人驗證過，但我的刀確實不電人。',
-      '雲海高壓星鐵加蒼穹風晶，能打雲穹鈦鋼。素材去鰭片林撿，退弧時撿，別在滿弧時逞強。',
+    if(weaponForged){
+      say('葛倫・星鋼',['雲穹鈦鋼劍用得還順手吧？刃口的導光溝槽會自己洩電，砍那隻鳥正好。']);
+    }else if(crystalCount>=6){
+      say('葛倫・星鋼',[
+        `六枚風晶，夠了。退弧淬火，雲穹鈦鋼——看好了。`,
+        '（鍛造聲……）好了。雲穹鈦鋼劍，刃口嵌了風晶粉末，砍中核心的傷害翻倍。不過提醒你：用掉的六枚風晶就不能再壓制那隻鳥了，牠會恢復一部分力量。',
+      ],()=>{
+        weaponForged=true;crystalCount-=6;
+        document.getElementById('crystalNum').textContent=`蒼穹風晶 ${crystalCount} / 18`;
+        sword.traverse(o=>{if(o.material&&o.material.emissive&&o.material.metalness>.8){
+          o.material.emissive.setHex(0x39d5ee);o.material.emissiveIntensity=1.1;}});
+        sword.scale.setScalar(.66);
+        showBanner('雲穹鈦鋼劍','鍛造完成——對 Boss 核心傷害翻倍');
+        ringBell(1046);updateObjective();
+      });
+    }else if(!flags.metGlen){flags.metGlen=true;
+      say('葛倫・星鋼',[
+        '別站太近，火星不長眼。我是葛倫。這座工廠的爐子停了幾十年，只有我這間小鋪子還在燒——我弟弟在 74 層沒回來，現在爐子只剩我一個人看。',
+        '我只在退弧時段淬火。滿弧時淬的刃，刃口會記住電的脾氣——沒人驗證過，但我的刀確實不電人。',
+        `想打雲穹鈦鋼劍，拿六枚蒼穹風晶來。你現在有 ${crystalCount} 枚。打完那隻鳥記得回來，我弟弟的名字……還等著有人念出來。`,
+      ]);
+    }else{
+      say('葛倫・星鋼',[
+        '我只在退弧時段淬火。滿弧時淬的刃，刃口會記住電的脾氣——沒人驗證過，但我的刀確實不電人。',
+        `想打雲穹鈦鋼劍，拿六枚蒼穹風晶來。你現在有 ${crystalCount} 枚。鰭片林、拾晶棚、迷宮死路盡頭都有——退弧去撿，別在滿弧逞強。`,
+        '不過先說好：風晶也是那隻鳥的剋星，集齊十八枚牠就弱得跟雛鳥一樣。拿來鍛劍，還是留著壓制牠，你自己選。',
+      ]);
+    }
+  }},
+  {x:-66,z:132,r:11,label:'茶屋老闆娘・阿篠',action(){
+    if(!flags.metShino){flags.metShino=true;
+      say('阿篠',[
+        '歡迎光臨避弧茶屋。滿弧的時候全鎮的人都擠在我這裡喝茶躲電，熱鬧得很。',
+        '我丈夫是商隊的，雲帆商隊跑上跑下，一年見不到幾次面。所以我把茶屋開在驛站口，他回來第一眼就能看到燈。',
+        '避弧茶一杯 950 Col，喝了低壓不適會輕一點。不過你剛來，這杯我請——活著回來再付。',
+      ]);
+    }else if(flags.bossDown)say('阿篠',['聽說你把那隻鳥打下來了！今晚茶屋免費，我丈夫的商隊也快到了，雙喜臨門。']);
+    else say('阿篠',['茶還熱著。集風晶累了就回來坐坐，滿弧的時候別在外面逞強，銅柱和茶屋都是你的朋友。']);
+  }},
+  {x:34,z:128,r:11,label:'鐵匠鋪老闆・鐵心',action(){
+    if(!flags.metTetsu){flags.metTetsu=true;
+      say('鐵心',[
+        '歡迎來到鐵心鐵匠鋪。葛倫那老傢伙打的是雲穹鈦鋼那種高級貨，我這裡專修日常裝備——磨刀、補甲、換握柄，價格公道。',
+        '我和葛倫是同門師兄弟，他繼承了師父的爐子，我自己出來開店。別看我這樣，年輕時也跟攻略組跑過前線，盾牌就是我打的。',
+        '你的劍刃口有點鈍了。去挑戰那隻鳥之前，先集風晶削弱牠，再來我這裡把劍磨利——順序別搞反。',
+      ]);
+    }else if(flags.bossDown)say('鐵心',['聽說你把弧翼監察者打下來了。劍拿來我看看——刃口還好，葛倫的手藝確實沒話說。下次維修免費，算我請的。']);
+    else say('鐵心',['磨刀補甲，隨到隨修。集風晶的時候小心鰭片伏蛛，牠們的毒腺能腐蝕刃口，沾到要馬上擦。']);
+  }},
+  {x:-30,z:150,r:11,label:'拾晶人・老陳',action(){
+    if(!flags.metChen){flags.metChen=true;
+      say('老陳',[
+        '我在拾晶棚撿了半輩子風晶，年輕時還跟攻略組跑過前線。現在腰不行了，就在鎮上曬曬太陽，給年輕人指指路。',
+        '風晶這東西，退弧的時候在鰭片根部凝結，亮得跟星星一樣。撿的時候輕手輕腳，鰭片伏蛛就在旁邊結網。',
+        '名冊牆那邊……我老伴的名字在下層的牆上。這層的牆，希望寫的都是活人。',
+      ]);
+    }else say('老陳',[`風晶 ${crystalCount} 枚啦？不錯不錯。記住，退弧撿晶，滿弧躲柱，老頭子的經驗談，免費。`]);
+  }},
+  {x:254.5,z:-267,r:11,label:'拾晶棚・小滿',action(){
+    if(!flags.metXiaoman){flags.metXiaoman=true;
+      say('小滿',[
+        '我是小滿，拾晶棚最年輕的採晶者！老陳是我師父，他說我撿晶的速度比逐弧狼還快。',
+        '這附近的風晶我都標記過了，你撿走沒關係——反正退弧之後還會再凝結。',
+        '等我攢夠錢，我要去 80 層看雲海穿破點。聽說那裡的風大到能把人吹回 76 層呢！',
+      ]);
+    }else say('小滿',['退弧快到了，鰭片根部開始發亮了。撿晶的時候小心伏蛛，牠的網在滿弧時會發光，很好認。']);
+  }},
+  {x:-595,z:307.5,r:13,label:'守冊機・零號',action(){
+    if(flags.bossDown)say('守冊機・零號',[
+      '「遠征人數八十名，歸還人數……一名。任務完成。」',
+      '機械緩緩低下頭，胸口的燈光第一次變成溫暖的顏色。「謝謝你們回來。接下來，換我休息了。」',
     ]);
+    else if(flags.roster)say('守冊機・零號',[
+      '「遠征人數八十名，歸還人數一名，任務尚未完成。」',
+      '它的眼帶閃爍了一下。「防衛機制仍在運作。請……小心。回來的人，要活著。」',
+    ]);
+    else if(!flags.metZero){flags.metZero=true;
+      say('守冊機・零號',[
+        '「遠征人數八十名，歸還人數零名，任務尚未完成。」',
+        '老舊的人形機械站在停工的工廠裡，胸口的燈一明一滅。它守著名冊，已經等了不知道多少年。',
+        '「持八枚核心碎片者，方能記名。名冊在爐心市。請……回來。」',
+      ]);
+    }else say('守冊機・零號',['「遠征人數八十名，歸還人數零名，任務尚未完成。」']);
   }},
   {x:-34,z:120,r:13,label:'弧鐘塔・弧流時刻表',action(){
     const p=PHASES[phaseIdx];
     say('弧流時刻表',[`現在是${p.name}。${p.desc}`,`本週期還剩約 ${Math.ceil(p.dur-phaseT)} 秒（Demo 加速換算）。時刻表只賣當週期，過期作廢。`]);
   }},
-  {x:30,z:-168,r:16,label:'導光迷宮塔・塔門',action(){
-    if(PHASES[phaseIdx].id!=='full'){
-      say('導光迷宮塔',['兩扇鋼門以配重與電磁鎖扣固定，紋絲不動。門不認鑰匙，只認光——等滿弧，光帶橫貫塔身的那 15 秒。']);
-    }else if(!flags.roster){
-      say('導光迷宮塔',['門開了。但出發名單還是空白的——先回迎光驛，在名冊牆前決定第一頁寫誰。']);
+  {x:52.5,z:-399,r:16,label:'導光迷宮塔・塔門',action(){
+    if(!flags.roster){
+      say('導光迷宮塔',[crystalCount<18
+        ?`塔門${PHASES[phaseIdx].id==='full'?'在滿弧中緩緩開啟，門後是導光陣列的強光':'以配重與電磁鎖扣固定，只在滿弧那 15 秒開啟'}。但塔頂的弧翼監察者沒有下來——牠在等一個記了名的人。先回爐心市名冊牆記名；想削弱牠，就集齊十八枚蒼穹風晶（目前 ${crystalCount} / 18）。`
+        :'風晶集齊了，牠已經畏縮。但名冊還是空白的——先回爐心市，在名冊牆前決定第一頁寫誰，牠才會下來迎戰。']);
     }else if(!flags.enteredGate){
       flags.enteredGate=true;
-      showBanner('塔門開啟','裂穹哨兵・弧翼監察者在塔頂等著');
+      showBanner('塔門開啟','裂穹哨兵・弧翼監察者——降臨');
+      setTimeout(startBossFight,2600);
       say('伊恩・維爾（遠方）',['76 層的門，開了。名冊上的人，一個都沒少。——去吧，上面見。']);
     }
   }},
@@ -974,12 +2061,231 @@ function updateChargeUI(){
     charge>=5?'積電滿載！快回銅柱洩電':charge>=3?'三層了——攻略紀律線，退回銅柱':'銅柱旁可洩電';
 }
 
+
+/* ============ 玩家 HP・風晶收集・守層 Boss 戰 ============ */
+let playerHP=100;const PLAYER_MAXHP=100;
+function updateHP(){
+  document.getElementById('hpBar').style.width=Math.max(0,playerHP/PLAYER_MAXHP*100)+'%';
+  document.getElementById('hpBar').className=playerHP<=30?'low':'';
+  document.getElementById('hpNum').textContent=Math.ceil(Math.max(0,playerHP))+' / '+PLAYER_MAXHP;
+}
+let hurtCd=0;
+function hurtPlayer(dmg,why){
+  if(!started||hurtCd>0||flags.bossDown&&why==='boss')return;
+  hurtCd=.8;playerHP-=dmg;updateHP();ringBell(98);
+  const fx=document.getElementById('dmgFx');
+  fx.animate([{opacity:1},{opacity:0}],{duration:520,easing:'ease-out'});
+  if(playerHP<=0){
+    playerHP=PLAYER_MAXHP;updateHP();charge=0;updateChargeUI();
+    player.pos.set(10,0,140);player.yaw=.1;
+    showBanner('HP 歸零','在爐心市轉移門前醒來——名冊上的人，還在等你');
+  }
+}
+/* 蒼穹風晶：鰭片林與拾晶棚一帶共 12 枚 */
+const crystals=[];
+{
+  /* 島距拉開後重新沿主線/拾晶棚支線/鰭片島佈點，確保每枚都在可走範圍內 */
+  const spots=[[70,-90],[62,-120],[-20,-213],[60,-221],[119,-250],[111,-285],[186,-130],[178,-170],[220,-192],[184,-201],[262,-273],[275,-260],[245,-242],[-144,-371],[347,-322],[504,-4],[-487,-4],[511,-172]]; /* 後 6 枚藏在迷宮死路盡頭 */
+  for(const[x,z]of spots){
+    const m=new THREE.Mesh(new THREE.OctahedronGeometry(1.5),M.crystal.clone());
+    m.position.set(x,4.6,z);m.castShadow=true;scene.add(m);
+    const glow=new THREE.PointLight(0x7fe3ff,60,26);glow.position.set(x,6,z);scene.add(glow);
+    crystals.push({m,glow,x,z,got:false});
+  }
+}
+let crystalCount=0,weaponForged=false;
+function updateCrystals(dt){
+  for(const c of crystals){
+    if(c.got)continue;
+    c.m.rotation.y+=dt*1.8;c.m.position.y=4.6+Math.sin(elapsed*2+c.x)*.7;
+    if(started&&Math.hypot(player.pos.x-c.x,player.pos.z-c.z)<6.5){
+      c.got=true;c.m.visible=false;c.glow.visible=false;crystalCount++;
+      document.getElementById('crystalNum').textContent=`蒼穹風晶 ${crystalCount} / 18`;
+      ringBell(1318);playerHP=Math.min(PLAYER_MAXHP,playerHP+6);updateHP();
+      if(crystalCount>=18)showBanner('蒼穹風晶・集齊','十八枚齊了——弧翼監察者懼怕這股力量，已大幅衰弱');
+      else showBanner('蒼穹風晶',`${crystalCount} / 18・HP 回復少許`);
+      updateObjective();
+    }
+  }
+}
+/* Boss 戰狀態機 */
+const bossFight={active:false,state:'circle',t:0,hp:24,maxHp:24,tx:52.5,tz:-381,boltT:6,flash:0};
+/* 蒼穹風晶削弱 Boss：集齊前極強，集齊後因懼怕風晶之力而衰弱 */
+const bossPower=()=>1-crystalCount/18;              /* 1=全盛，0=集齊 */
+const bossDmgScale=()=>.45+bossPower()*.95;         /* 傷害倍率 1.4 → 0.45 */
+const telegraphs=[];
+function makeTelegraph(x,z,r,color=0xff4444){
+  const ring=new THREE.Mesh(new THREE.RingGeometry(r-.7,r,40),
+    new THREE.MeshBasicMaterial({color,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2;ring.position.set(x,.35,z);scene.add(ring);
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(r,40),
+    new THREE.MeshBasicMaterial({color,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false}));
+  disc.rotation.x=-Math.PI/2;disc.position.set(x,.3,z);scene.add(disc);
+  const tg={ring,disc,x,z,r,t:0};telegraphs.push(tg);return tg;
+}
+function clearTelegraph(tg){scene.remove(tg.ring);scene.remove(tg.disc);
+  const i=telegraphs.indexOf(tg);if(i>=0)telegraphs.splice(i,1);}
+function startBossFight(){
+  if(bossFight.active||flags.bossDown)return;
+  bossFight.active=true;bossFight.state='descend';bossFight.t=0;
+  bossFight.maxHp=bossFight.hp=Math.round(18+bossPower()*20); /* 血量 38 → 18 */
+  document.getElementById('bossBar').style.width='100%';
+  boss.scale.setScalar(.95+bossPower()*.45);                  /* 體型隨力量膨脹 */
+  if(crystalCount>=18)showBanner('弧翼監察者・畏縮','十八枚風晶的光讓牠顫抖——力量大幅衰弱');
+  else if(crystalCount>=9)showBanner('弧翼監察者・動搖',`風晶 ${crystalCount} / 18——牠的力量已被削弱一部分`);
+  else showBanner('弧翼監察者・全盛',`風晶僅 ${crystalCount} / 18——牠幾乎不受壓制，極度危險`);
+  document.getElementById('bossBox').style.display='block';
+  updateObjective();ringBell(65);
+}
+function bossHitCheck(){
+  if(!bossFight.active||flags.bossDown)return false;
+  const d=boss.position.distanceTo(new THREE.Vector3(player.pos.x,6.3+player.pos.y,player.pos.z));
+  const vulnerable=bossFight.state==='tired'||bossFight.state==='dive';
+  if(d<24&&vulnerable){
+    bossFight.hp-=weaponForged?2:1;bossFight.flash=1;ringBell(523);spawnDmgNum();
+    document.getElementById('bossBar').style.width=Math.max(0,bossFight.hp/bossFight.maxHp*100)+'%';
+    if(bossFight.hp===Math.floor(bossFight.maxHp/2))showBanner('弧翼監察者','翼膜破損——牠開始呼喚弧流落雷了');
+    if(bossFight.hp<=0){
+      flags.bossDown=true;bossFight.active=false;bossFight.state='fall';bossFight.t=0;
+      document.getElementById('bossBox').style.display='none';
+      showBanner('防衛機制停止','「任務……完成。謝謝你們回來。」——76 層，攻略完成');
+      ringBell(1046);updateObjective();
+    }else if(bossFight.state==='tired'&&bossFight.hp%4===0){
+      bossFight.state='hover';bossFight.t=0; /* 受創後拉開距離 */
+    }
+    return true;
+  }
+  return false;
+}
+const bossTarget=new THREE.Vector3();
+function updateBoss(dt){
+  const ba=elapsed*.14;
+  for(const w of bossWings)w.wing.rotation.x=w.side*Math.sin(elapsed*(bossFight.active?4.2:2.6))*(bossFight.active?.55:.38);
+  if(bossFight.flash>0){bossFight.flash-=dt*3;
+    boss.traverse(o=>{if(o.material&&o.material.emissive&&o.material.color.getHex()===0x54626e)
+      o.material.emissive.setRGB(bossFight.flash*.9,bossFight.flash*.15,bossFight.flash*.15);});}
+  if(!bossFight.active&&bossFight.state!=='fall'){
+    /* 踏入競技場且名冊已寫：Boss 主動降臨迎戰（不必等滿弧按門） */
+    if(started&&flags.roster&&!flags.bossDown&&
+       Math.hypot(player.pos.x-52.5,player.pos.z+399)<78){
+      flags.enteredGate=true;
+      showBanner('裂穹哨兵・弧翼監察者','牠察覺了入侵者——降臨迎戰');
+      startBossFight();
+    }
+    boss.position.set(52.5+Math.cos(ba)*78,104+Math.sin(elapsed*.7)*5,-427+Math.sin(ba)*78);
+    boss.rotation.y=-ba-Math.PI/2+Math.PI;boss.rotation.z=.22;return;
+  }
+  bossFight.t+=dt;
+  const px=player.pos.x,pz=player.pos.z;
+  const facePlayer=()=>{boss.rotation.y=Math.atan2(-(pz-boss.position.z),px-boss.position.x);};
+  const moveTo=(x,y,z,speed)=>{bossTarget.set(x,y,z);
+    boss.position.lerp(bossTarget,Math.min(1,dt*speed));};
+  switch(bossFight.state){
+    case 'descend':
+      moveTo(52.5,26,-399,1.1);facePlayer();boss.rotation.z*=.9;
+      if(bossFight.t>2.6){bossFight.state='hover';bossFight.t=0;}
+      break;
+    case 'hover':{
+      const a=elapsed*.55;
+      moveTo(px+Math.cos(a)*34,20+Math.sin(elapsed*1.8)*3,pz+Math.sin(a)*34,1.6);facePlayer();
+      const interval=(bossFight.hp<=bossFight.maxHp/2?3.2:4.4)*(1.25-bossPower()*.45);
+      if(bossFight.t>interval){bossFight.state='telegraph';bossFight.t=0;
+        bossFight.tx=px;bossFight.tz=pz;makeTelegraph(px,pz,11);ringBell(156);}
+      break;}
+    case 'telegraph':
+      moveTo(bossFight.tx,34,bossFight.tz-30,1.8);facePlayer();
+      if(bossFight.t>1.05){bossFight.state='dive';bossFight.t=0;
+        telegraphs.filter(tg=>tg.r===11).forEach(clearTelegraph);ringBell(196);}
+      break;
+    case 'dive':{
+      moveTo(bossFight.tx,6.5,bossFight.tz,4.2);facePlayer();boss.rotation.z=.3;
+      const d=Math.hypot(px-boss.position.x,pz-boss.position.z);
+      if(d<10&&boss.position.y<11)hurtPlayer(Math.round(18*bossDmgScale()),'boss');
+      if(bossFight.t>.85){bossFight.state='tired';bossFight.t=0;boss.rotation.z=.08;
+        showBanner('弧翼監察者・低飛喘息','現在！揮劍攻擊核心');}
+      break;}
+    case 'tired':
+      moveTo(bossFight.tx,7.5+Math.sin(elapsed*3)*.8,bossFight.tz,1.2);facePlayer();
+      if(bossFight.t>3.4){bossFight.state='hover';bossFight.t=0;}
+      break;
+    case 'fall':
+      boss.position.y=Math.max(3,boss.position.y-dt*9);
+      boss.rotation.z+=dt*.7;boss.rotation.y+=dt*.4;
+      if(bossFight.t>6){boss.visible=false;bossFight.state='gone';}
+      break;
+  }
+  /* 半血後：弧流落雷 */
+  if(bossFight.active&&bossFight.hp<=12&&bossFight.state!=='fall'){
+    bossFight.boltT-=dt;
+    if(bossFight.boltT<=0){bossFight.boltT=6.5;
+      for(let i=0;i<3;i++){
+        const bx=px+(Math.random()-.5)*36,bz=pz+(Math.random()-.5)*36;
+        const tg=makeTelegraph(bx,bz,8,0x66d9ff);tg.bolt=true;tg.delay=1.25;
+      }
+      ringBell(262);
+    }
+  }
+  for(const tg of[...telegraphs]){
+    tg.t+=dt;const s=1+Math.sin(elapsed*14)*.04;tg.ring.scale.set(s,s,1);
+    if(tg.bolt&&tg.t>=tg.delay){
+      const d=Math.hypot(px-tg.x,pz-tg.z);
+      const bolt=new THREE.Mesh(new THREE.CylinderGeometry(.5,1.6,90,8),
+        new THREE.MeshBasicMaterial({color:0xbdf1ff,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+      bolt.position.set(tg.x,45,tg.z);scene.add(bolt);
+      setTimeout(()=>scene.remove(bolt),220);ringBell(147);
+      if(d<tg.r)hurtPlayer(Math.round(14*bossDmgScale()),'boss');
+      clearTelegraph(tg);
+    }
+  }
+}
+
+
+/* ============ 小地圖 ============ */
+const mm=document.getElementById('minimap').getContext('2d');
+let mmT=0;
+function drawMinimap(){
+  mmT+=1;if(mmT%4)return; /* 每 4 幀更新 */
+  const S=256,C=S/2,scale=C/830;
+  mm.clearRect(0,0,S,S);
+  mm.beginPath();mm.arc(C,C,C-4,0,7);mm.fillStyle='rgba(20,38,54,.85)';mm.fill();
+  mm.strokeStyle='rgba(143,232,255,.5)';mm.lineWidth=2;mm.stroke();
+  const px=x=>C+x*scale,pz=z=>C+z*scale;
+  /* 弧流光帶 */
+  mm.save();mm.beginPath();mm.arc(C,C,C-4,0,7);mm.clip();
+  mm.translate(C,C);mm.rotate(BAND_ANGLE);
+  mm.fillStyle=`rgba(110,220,255,${.10+PHASES[phaseIdx].intensity*.16})`;
+  mm.fillRect(bandX*scale-25*scale,-C,50*scale,S);
+  mm.restore();
+  mm.strokeStyle='rgba(216,184,126,.55)';mm.lineWidth=2.4;mm.lineCap='round';
+  for(const pth of PATHS){mm.beginPath();
+    pth.pts.forEach(([x,z],i)=>i?mm.lineTo(px(x),pz(z)):mm.moveTo(px(x),pz(z)));
+    mm.stroke();}
+  const dot=(x,z,r,color,label)=>{mm.beginPath();mm.arc(px(x),pz(z),r,0,7);mm.fillStyle=color;mm.fill();
+    if(label){mm.fillStyle='rgba(234,250,255,.85)';mm.font='17px sans-serif';mm.textAlign='center';mm.fillText(label,px(x),pz(z)-r-4);}};
+  dot(0,140,7,'#d8b87e','爐心市');
+  dot(0,102,5,'#fff2cf','名冊牆');
+  dot(-311,-23,5,'#c9a0dc','繫風營');
+  dot(262,-273,5,'#7fe3ff','拾晶棚');
+  dot(52,-427,8,'#ff8a8a','迷宮塔');
+  dot(-577,-472,6,'#c9a0dc','觀測島');dot(612,-542,6,'#7fe3ff','礦島');
+  dot(577,227,6,'#d8b87e','碼頭');dot(-595,297,6,'#b8c4cc','遺跡');
+  dot(0,-735,6,'#ffe9a8','外塔');
+  if(bossFight.active)dot(boss.position.x,boss.position.z,7,'#ff4444','BOSS');
+  /* 玩家箭頭 */
+  mm.save();mm.translate(px(player.pos.x),pz(player.pos.z));mm.rotate(-player.yaw);
+  mm.beginPath();mm.moveTo(0,-11);mm.lineTo(7,8);mm.lineTo(-7,8);mm.closePath();
+  mm.fillStyle='#fff';mm.fill();mm.restore();
+  mm.fillStyle='rgba(234,250,255,.7)';mm.font='16px monospace';mm.textAlign='center';
+  mm.fillText('N',C,22);
+}
+
 /* ============ 主迴圈 ============ */
 const clock=new THREE.Clock();
 let elapsed=0;
 function animate(){
   requestAnimationFrame(animate);
-  const dt=Math.min(clock.getDelta(),.05);elapsed+=dt;
+  let dt=Math.min(clock.getDelta(),.05);
+  if(hitstopT>0){hitstopT-=dt;dt*=.12;} /* 命中頓幀 */elapsed+=dt;
   cloudUniforms.uTime.value=elapsed;
 
   /* 弧流推進 */
@@ -1010,10 +2316,10 @@ function animate(){
   /* 時段色調：霧/天光/太陽隨弧流漸變 */
   {
     const grade={
-      still:{fog:0xa8c8d8,sun:0xf2ead8,hemi:.9,bloom:.2},
-      rising:{fog:0x9fd2e4,sun:0xe8f4ff,hemi:1.0,bloom:.3},
-      full:{fog:0x8fd8ee,sun:0xd8f6ff,hemi:1.12,bloom:.45},
-      ebbing:{fog:0xc4b49a,sun:0xffd9a8,hemi:.82,bloom:.28},
+      still:{fog:0x46525e,sun:0xd8c9a8,hemi:.6,bloom:.34},
+      rising:{fog:0x3f5468,sun:0xcfe4f2,hemi:.68,bloom:.42},
+      full:{fog:0x35566b,sun:0xbfeaff,hemi:.78,bloom:.58},
+      ebbing:{fog:0x5a4a3a,sun:0xffc98a,hemi:.56,bloom:.4},
     }[p.id];
     scene.fog.color.lerp(new THREE.Color(grade.fog),dt*.8);
     sun.color.lerp(new THREE.Color(grade.sun),dt*.8);
@@ -1050,6 +2356,8 @@ function animate(){
   if(started&&chargeTimer>.5){
     chargeTimer=0;
     if(nearPillar&&charge>0){charge--;updateChargeUI();}
+    if(started&&charge>=5)hurtPlayer(3,'charge');
+    if(started&&nearPillar&&playerHP<PLAYER_MAXHP){playerHP=Math.min(PLAYER_MAXHP,playerHP+1.2);updateHP();}
     else if(inBand&&!nearPillar){
       if(p.id==='full'&&charge<5){charge++;updateChargeUI();}
       else if(p.id==='rising'&&charge<5&&Math.random()<.45){charge++;updateChargeUI();}
@@ -1059,7 +2367,7 @@ function animate(){
   /* 移動 */
   if(started&&modal.style.display!=='flex'){
     const run=keys.ShiftLeft||keys.ShiftRight;
-    let speed=run?25:14;
+    let speed=run?22:12;if(dashT>0)speed=48;
     if(charge>=5)speed*=.62;
     let ix=0,iz=0;
     if(keys.KeyW||keys.ArrowUp)iz-=1;
@@ -1067,6 +2375,7 @@ function animate(){
     if(keys.KeyA||keys.ArrowLeft)ix-=1;
     if(keys.KeyD||keys.ArrowRight)ix+=1;
     ix+=joyVec.x;iz+=joyVec.y;
+    if(dashT>0&&Math.abs(ix)<.08&&Math.abs(iz)<.08)iz=-1;
     const len=Math.hypot(ix,iz);
     if(len>.08){
       ix/=Math.max(1,len);iz/=Math.max(1,len);
@@ -1075,17 +2384,35 @@ function animate(){
       player.pos.z+=(iz*cos-ix*sin)*speed*dt;
       player.bob+=dt*speed*.55;
     }
+    if(lungeVel>.4){ /* 踏步向前：揮砍帶動身體前衝 */
+      player.pos.x+=-Math.sin(player.yaw)*lungeVel*dt;
+      player.pos.z+=-Math.cos(player.yaw)*lungeVel*dt;
+      lungeVel*=Math.pow(.0018,dt);
+    }
+    if(comboTimer>0)comboTimer-=dt;
     /* 碰撞與邊界 */
     for(const c of colliders){
       const dx=player.pos.x-c.x,dz=player.pos.z-c.z,d=Math.hypot(dx,dz);
       if(d<c.r&&d>.001){player.pos.x=c.x+dx/d*c.r;player.pos.z=c.z+dz/d*c.r;}
     }
     const dc=Math.hypot(player.pos.x,player.pos.z);
-    if(dc>R_FLOOR-7){player.pos.x*=(R_FLOOR-7)/dc;player.pos.z*=(R_FLOOR-7)/dc;}
+    if(dc>980){player.pos.x*=980/dc;player.pos.z*=980/dc;}
+    /* 浮空迷宮：離開浮島與緞帶路即墜入雲海 */
+    if(!isWalkable(player.pos.x,player.pos.z)&&player.pos.y<=.2&&!player.falling){
+      player.falling=true;player.grounded=false;player.vy=Math.min(player.vy,0);
+    }
+    if(player.falling){
+      if(player.pos.y<-46){
+        player.falling=false;player.vy=0;player.grounded=true;
+        player.pos.set(10,0,140);
+        hurtPlayer(10,'墜入雲海');
+        showBanner('墜入雲海','被弧流捲回爐心市——走迷宮路時看著腳下');
+      }
+    }
     /* 跳躍 */
     if(!player.grounded){
       player.pos.y+=player.vy*dt;player.vy-=30*dt;
-      if(player.pos.y<=0){player.pos.y=0;player.grounded=true;}
+      if(player.pos.y<=0&&!player.falling){player.pos.y=0;player.grounded=true;}
     }
   }
   const shake=charge>=5?Math.sin(elapsed*46)*.045:0;
@@ -1124,27 +2451,55 @@ function animate(){
     gateParticles.geometry.attributes.position.needsUpdate=true;
   }
   if(swingT<1){
-    swingT=Math.min(1,swingT+dt*2.6);
-    const s=Math.sin(swingT*Math.PI);
-    sword.rotation.set(.5-s*1.9,-.18-s*.5,-.62+s*1.5);
-    sword.position.set(.5-s*.3,-.48+s*.26,-1.12-s*.2);
+    const cb=COMBOS[comboIdx];
+    swingT=Math.min(1,swingT+dt/cb.dur);
+    const e=1-Math.pow(1-swingT,3);            /* easeOutCubic：起手快、收招穩 */
+    const s=Math.sin(Math.min(1,swingT*1.15)*Math.PI);
+    if(comboIdx===0){        /* 右上→左下斜斬 */
+      sword.rotation.set(.9-e*2.5,-.5+e*.9,-1.5+e*2.3);
+      sword.position.set(.62-e*.85,-.18-e*.34,-1.18);
+    }else if(comboIdx===1){  /* 左→右橫斬 */
+      sword.rotation.set(.15,-1.25+e*2.1,-.25-e*.5);
+      sword.position.set(-.42+e*1.0,-.4+s*.14,-1.18);
+    }else{                   /* 縱劈收尾 */
+      sword.rotation.set(1.65-e*3.1,0,-.12);
+      sword.position.set(.14,-.05-e*.5,-1.22);
+    }
+    slashTrail.material.opacity=.5*s;
+    slashTrail.rotation.set(cb.tiltX,cb.tiltY,cb.trailRot+e*1.15);
+    slashTrail.scale.setScalar(.8+e*.28);
+    camera.rotation.z=cb.roll*s;
+    camera.fov=(innerHeight>innerWidth?80:66)+s*4.5;camera.updateProjectionMatrix();
+    if(swingT>=1&&swingBuffer){swingBuffer=false;swing();}
   }else{
     sword.rotation.set(.5+Math.sin(elapsed*1.7)*.03,-.18,-.62+Math.sin(player.bob)*.035);
-    sword.position.y=-.48+Math.sin(player.bob)*.02;
+    sword.position.set(.5,-.48+Math.sin(player.bob)*.02,-1.12);
+    slashTrail.material.opacity*=.7;
+    camera.rotation.z*=.8;
   }
   /* NPC 待機・Boss 盤旋・雲團漂移 */
+  if(window.__factoryGear)window.__factoryGear.rotation.z+=dt*.05;
+  for(const a of airships){const ang=elapsed*a.speed+a.phase;
+    a.ship.position.set(Math.cos(ang)*a.r,a.h+Math.sin(elapsed*.4+a.phase)*3,140+Math.sin(ang)*a.r);
+    a.ship.rotation.y=-ang;a.prop.rotation.x+=dt*9;}
+  if(window.__machineCore)window.__machineCore.material.emissiveIntensity=1.6+Math.sin(elapsed*2.2)*.9;
   for(const n of npcs){
     n.g.position.y=Math.sin(elapsed*1.6+n.phase)*.07;
     n.head.rotation.y=Math.sin(elapsed*.5+n.phase)*.4;
   }
-  const ba=elapsed*.14;
-  boss.position.set(30+Math.cos(ba)*78,104+Math.sin(elapsed*.7)*5,-196+Math.sin(ba)*78);
-  boss.rotation.y=-ba-Math.PI/2+Math.PI;
-  boss.rotation.z=.22;
-  for(const w of bossWings)w.wing.rotation.x=w.side*Math.sin(elapsed*2.6)*.38;
+  updateBoss(dt);updateCrystals(dt);drawMinimap();
+  for(const gr of gears)gr.g.rotation.z+=gr.speed*dt;
+  for(const sp of factorySmoke){
+    const u=(elapsed*sp.userData.speed+sp.userData.phase)%1;
+    sp.position.set(sp.userData.x+u*9,sp.userData.baseY+u*30,sp.userData.z+u*3);
+    const s=6+u*22;sp.scale.set(s,s*.72,1);
+    sp.material.opacity=.42*(1-u);
+  }
+  if(dashT>0)dashT-=dt;if(dashCd>0)dashCd-=dt;
+  if(hurtCd>0)hurtCd-=dt;
   for(const sp of puffs){
     sp.position.x+=sp.userData.v*dt;
-    if(sp.position.x>760)sp.position.x=-760;
+    if(sp.position.x>1250)sp.position.x=-1250;
   }
   const kite=scene.getObjectByName('kite');
   if(kite){kite.rotation.z=.7+Math.sin(elapsed*1.3)*.22;kite.position.y=34+Math.sin(elapsed*.9)*2.2;}
@@ -1167,9 +2522,9 @@ animate();
 {
   const q=new URLSearchParams(location.search);
   const views={
-    town:[10,140,.1,-.04],roster:[0,116,0,.02],tower:[30,-104,0,.16],
-    fin:[96,-52,.7,-.02],camp:[-150,66,1.15,0],sheds:[150,-96,-.7,0],
-    gate:[0,158,0,.05],aerial:[0,235,0,-.62,130],
+    town:[10,140,.1,-.04],roster:[0,116,0,.02],tower:[52,-330,0,.16],
+    fin:[175,-145,.7,-.02],camp:[-285,0,1.15,0],sheds:[262,-273,-.7,0],
+    gate:[0,158,0,.05],aerial:[0,520,0,-.55,170],
   };
   if(views[q.get('view')]){const[x,z,yaw,pitch,y=0]=views[q.get('view')];
     player.pos.x=x;player.pos.z=z;player.pos.y=y;player.yaw=yaw;player.pitch=pitch;}
@@ -1177,11 +2532,30 @@ animate();
   if(q.get('autostart'))setTimeout(()=>document.getElementById('startBtn').click(),60);
 }
 
-document.getElementById('startBtn').addEventListener('click',()=>{
+let entering=false;
+function enterWorld(playerId){
+  if(started)return;
   started=true;initAudio();
   document.getElementById('start').classList.add('gone');
-  showBanner('第 76 層','弧光之層 — 門只認光，不認名字');
+  showBanner('第 76 層',playerId?`歡迎，${playerId} — 風晶是弧翼之懼`:'弧光之層 — 風晶是弧翼之懼');
   ringBell(PHASES[phaseIdx].bell);
+}
+document.getElementById('startBtn').addEventListener('click',async()=>{
+  if(entering||started)return;entering=true;
+  const q=new URLSearchParams(location.search);
+  if(q.get('autostart')){enterWorld();return;}
+  try{
+    /* 共用 LINK START 登入模組（五感校準＋帳號登入）；單檔離線開啟時自動略過 */
+    const {launchLinkStartLogin}=await import('../../shared/link-start-login.js');
+    document.getElementById('start').classList.add('gone');
+    launchLinkStartLogin({
+      floorNumber:76,
+      floorTitle:'弧光之層',
+      floorSubtitle:'FLOOR 076 // ARCTURIA — THE ARC-LIGHT STRATUM',
+      allowCustomId:true,
+      onComplete:({playerId}={})=>enterWorld(playerId),
+    });
+  }catch(e){enterWorld();}
 });
 </script>
 </body>

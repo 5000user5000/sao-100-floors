@@ -9,7 +9,7 @@
  */
 
 import * as THREE from 'three';
-import { getSmartGltfLoader } from './glb-rig-loader.js?v=16';
+import { getSmartGltfLoader } from './glb-rig-loader.js?v=17';
 
 const ENV_VER = '2';
 const ENV_MODELS_BASE_URL = new URL('./models/env/', import.meta.url);

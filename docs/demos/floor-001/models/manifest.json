@@ -1,6 +1,7 @@
 {
-  "note": "All 8 Floor 001 native 360-degree PBR .glb models optimized via gltf-transform (1024px WebP Albedo/Normal/MetallicRoughness/Emissive + UV-locked simplify + Meshopt compression: 229 MB -> 10.75 MB, -95.3%).",
+  "note": "Floor 001 native 360-degree PBR .glb models optimized via gltf-transform (1024px WebP Albedo/Normal/MetallicRoughness/Emissive + UV-locked simplify + Meshopt compression: 229 MB -> 10.75 MB, -95.3%).",
   "enabled": [
+    "player-run.glb",
     "player_swordsman.glb",
     "ally_rapier_fencer.glb",
     "npc_argo.glb",

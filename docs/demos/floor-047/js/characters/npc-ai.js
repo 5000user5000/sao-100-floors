@@ -1,0 +1,229 @@
+/**
+ * 第 47 層 回憶之丘與繁花之城 — NPC 智能
+ * 職責：NPC 作息、移動與對話智能
+ * 來源：原單檔 index.html 第 4649–4669 行（逐字保留，只改模組邊界）
+ * 依賴（kernel 共享）：SHRINE, angDiff, angLerp, anim, burst, clamp, damp, dlgState, groundH, makeLabel, npcs, pick, placeLabel, player, poseChar, poseDragon, quest, resolveCollisions, rr, setQuest, showBubble
+ * 匯出（kernel 共享）：updateNPCs
+ */
+
+let kernel;
+let GREETINGS, CHATTER, chatterT;
+const _others=[];const _othersPool=[]; /* 碰撞 extra 重用陣列/物件，避免每 NPC 每幀 filter/map 配置 */
+
+
+
+/* ---------- NPC 智能 ---------- */
+function moveToward(n,tx,tz,speed,dt,stopD){
+  const dx=tx-n.pos.x,dz=tz-n.pos.z,d=Math.hypot(dx,dz);
+  if(d<(stopD||.4)){n.speed=kernel.damp(n.speed,0,8,dt);return true}
+  const desired=Math.atan2(dx,dz);
+  n.yaw=kernel.angLerp(n.yaw,desired,1-Math.exp(-6*dt));
+  const align=kernel.clamp(1-Math.abs(kernel.angDiff(n.yaw,desired))/1.4,.15,1);
+  n.speed=kernel.damp(n.speed,speed*align*kernel.clamp(d/1.4,.35,1),5,dt);
+  n.pos.x+=Math.sin(n.yaw)*n.speed*dt;
+  n.pos.z+=Math.cos(n.yaw)*n.speed*dt;
+  return false;
+}
+
+function updateNPCs(t,dt){
+  chatterT-=dt;
+  if(chatterT<0){
+    chatterT=kernel.rr(9,17);
+    const [a,b,ta,tb]=kernel.pick(CHATTER);
+    const na=kernel.npcs.find(n=>n.id===a),nb=kernel.npcs.find(n=>n.id===b);
+    if(na&&nb&&Math.hypot(na.pos.x-kernel.player.pos.x,na.pos.z-kernel.player.pos.z)<30){
+      kernel.showBubble(na,ta,3.4);
+      setTimeout(()=>{if(nb)kernel.showBubble(nb,tb,3.4)},2100);
+    }
+  }
+  for(const n of kernel.npcs){
+    const dp=Math.hypot(kernel.player.pos.x-n.pos.x,kernel.player.pos.z-n.pos.z);
+    let action=n.action,lookYaw=0,lookPitch=0,crouch=0,lifeAction;
+    n.greeted=Math.max(0,(n.greeted||0)-dt);
+    n.waveT=Math.max(0,(n.waveT||0)-dt);
+    // 看向玩家
+    if(dp<7.5){
+      const toP=Math.atan2(kernel.player.pos.x-n.pos.x,kernel.player.pos.z-n.pos.z);
+      lookYaw=kernel.clamp(kernel.angDiff(n.yaw,toP),-1.1,1.1);
+      lookPitch=kernel.clamp((kernel.player.y+1.55-(kernel.groundH(n.pos.x,n.pos.z)+1.55))/Math.max(1.5,dp),-.3,.3)*-.6;
+      if(dp<5&&n.greeted<=0&&!n.talking&&kernel.quest.stage>=0&&n.id!=="rei"){
+        n.greeted=26;n.waveT=1.7;
+        if(Math.random()<.75)kernel.showBubble(n,kernel.pick(GREETINGS),2.6);
+      }
+    }
+    if(n.talking||(kernel.dlgState&&kernel.dlgState.npc===n)){
+      n.speed=kernel.damp(n.speed,0,9,dt);
+      const toP=Math.atan2(kernel.player.pos.x-n.pos.x,kernel.player.pos.z-n.pos.z);
+      if(!n.sitting)n.yaw=kernel.angLerp(n.yaw,toP,1-Math.exp(-7*dt));
+      lookYaw=kernel.clamp(kernel.angDiff(n.yaw,toP),-1,1);
+      action=n.sitting?"talk":"talk";
+    }else if(kernel.npcLifeControl&&(lifeAction=kernel.npcLifeControl(n,t,dt))!==undefined){
+      action=lifeAction; /* 世界擴充作息接管（進建築/回家） */
+    }else if(n.id==="rei"){
+      if(kernel.quest.stage===1){
+        const back=2.3;
+        const tx=kernel.player.pos.x-Math.sin(kernel.player.yaw)*back+Math.cos(kernel.player.yaw)*.9;
+        const tz=kernel.player.pos.z-Math.cos(kernel.player.yaw)*back-Math.sin(kernel.player.yaw)*.9;
+        const d=Math.hypot(tx-n.pos.x,tz-n.pos.z);
+        if(d>34){n.pos.set(kernel.player.pos.x+2,0,kernel.player.pos.z+2);kernel.resolveCollisions(n.pos,.34)} /* 玲音瞬移後立即解碰撞 */
+        else if(d>1.1)moveToward(n,tx,tz,d>7?7.4:d>3.4?4.6:2.6,dt,1.0);
+        else{n.speed=kernel.damp(n.speed,0,8,dt);
+          if(dp<6)n.yaw=kernel.angLerp(n.yaw,Math.atan2(kernel.player.pos.x-n.pos.x,kernel.player.pos.z-n.pos.z),1-Math.exp(-4*dt));}
+        action=n.speed>.4?null:"carry";
+        // 沿途台詞
+        n.lineT=(n.lineT||14)-dt;
+        if(n.lineT<0&&n.speed>.5){n.lineT=kernel.rr(16,26);
+          kernel.showBubble(n,kernel.pick(["琉璃最喜歡這條櫻花道了。","再一下下就到了……","謝謝你陪我來，真的。",
+            "花瓣好多，像下雪一樣。","小心，前面花田有怪物的味道。","琉璃，等我。"]),3.2)}
+        if(Math.hypot(kernel.player.pos.x-kernel.SHRINE.x,kernel.player.pos.z-kernel.SHRINE.z)<10&&kernel.quest.stage===1)
+          kernel.setQuest("靈魂之花","到白石花床前，讓靈魂之花綻放");
+      }else if(kernel.quest.stage===2){
+        moveToward(n,kernel.SHRINE.x+1.8,kernel.SHRINE.z+3.2,2.4,dt,.3);
+        if(n.speed<.3){n.yaw=kernel.angLerp(n.yaw,Math.atan2(kernel.SHRINE.x-n.pos.x,kernel.SHRINE.z-n.pos.z),1-Math.exp(-5*dt));action="pray"}
+      }else if(kernel.quest.stage>=3){
+        action=n.speed>.4?null:"talk";
+        n.timer-=dt;
+        if(n.timer<0){n.timer=kernel.rr(4,9);
+          n.target={x:kernel.SHRINE.x+kernel.rr(-6,6),z:kernel.SHRINE.z+kernel.rr(2,8)}}
+        if(n.target)moveToward(n,n.target.x,n.target.z,1.7,dt,.5);
+      }else{
+        action="pray";
+        n.yaw=kernel.angLerp(n.yaw,Math.PI+Math.sin(t*.2)*.2,1-Math.exp(-2*dt));
+        n.speed=kernel.damp(n.speed,0,8,dt);
+      }
+    }else if(n.id==="yuma"||n.id==="aoi"){
+      const A=kernel.anim.coupleA;
+      if(n.id==="yuma"){
+        const route=[[2,26],[3,12],[2.4,-2],[3,-15],[0,-19],[-3,-13],[-2.4,2],[-4,14],[-6,24],[0,29.5]];
+        n.timer-=dt;
+        if(n.pauseT>0){n.pauseT-=dt;n.speed=kernel.damp(n.speed,0,7,dt);
+          n.yaw=kernel.angLerp(n.yaw,Math.atan2(kernel.anim.coupleB.pos.x-n.pos.x,kernel.anim.coupleB.pos.z-n.pos.z),1-Math.exp(-4*dt));
+          action="talk";
+        }else if(moveToward(n,route[n.wp%route.length][0],route[n.wp%route.length][1],1.55,dt,.6)){
+          n.wp++;if(Math.random()<.45)n.pauseT=kernel.rr(3,7);
+        }
+        action=n.pauseT>0?action:"hold";n.holdSide=1;
+      }else{
+        const tx=A.pos.x+Math.cos(A.yaw)*.95,tz=A.pos.z-Math.sin(A.yaw)*.95;
+        const d=Math.hypot(tx-n.pos.x,tz-n.pos.z);
+        if(d>.35)moveToward(n,tx,tz,kernel.clamp(d*2.2,1.2,4.4),dt,.25);
+        else{n.speed=kernel.damp(n.speed,0,8,dt);
+          n.yaw=kernel.angLerp(n.yaw,A.pauseT>0?Math.atan2(A.pos.x-n.pos.x,A.pos.z-n.pos.z):A.yaw,1-Math.exp(-5*dt));}
+        action=A.pauseT>0&&n.speed<.4?"talk":"hold";n.holdSide=-1;
+      }
+    }else if(n.id==="pico"){
+      n.timer-=dt;
+      if(n.timer<0){n.timer=kernel.rr(2.5,6);
+        n.target={x:kernel.rr(-18,14),z:kernel.rr(-46,-27)};
+        if(Math.random()<.4)kernel.showBubble(n,kernel.pick(["蝴蝶！等我！","這隻是藍色的！","嘿咻——","花粉沾到鼻子了，哈啾！"]),2.2);}
+      if(n.target&&moveToward(n,n.target.x,n.target.z,3.6,dt,.5)){crouch=.55;action="arrange"}
+    }else if(n.id==="bride"||n.id==="groom"){
+      const other=n.id==="bride"?kernel.anim.groom:kernel.anim.bride;
+      n.speed=kernel.damp(n.speed,0,8,dt);
+      n.yaw=kernel.angLerp(n.yaw,Math.atan2(other.pos.x-n.pos.x,other.pos.z-n.pos.z)+Math.sin(t*.4+(n.id==="bride"?0:2))*.16,1-Math.exp(-3*dt));
+      const cyc=(t*.09+(n.id==="bride"?0:.5))%1;
+      action=cyc<.42?"talk":cyc<.55?"pray":null;
+    }else if(n.route){
+      n.timer-=dt;
+      if(n.pauseT>0){n.pauseT-=dt;n.speed=kernel.damp(n.speed,0,7,dt)}
+      else if(moveToward(n,n.route[n.wp%n.route.length][0],n.route[n.wp%n.route.length][1],n.id==="bard"?1.7:1.45,dt,.55)){
+        n.wp++;n.pauseT=kernel.rr(3.5,8);
+        n.yaw+=kernel.rr(-.8,.8);
+      }
+      if(n.speed>.45)action=n.id==="marian"?"carry":null;
+    }else{
+      n.speed=kernel.damp(n.speed,0,8,dt);
+      if(!n.sitting&&dp>4.5)n.yaw=kernel.angLerp(n.yaw,n.home.yaw+Math.sin(t*.26+n.pos.x)*.3,1-Math.exp(-2*dt));
+    }
+    if(n.waveT>0&&n.speed<2.4)action="wave";
+    if(!n.sitting){
+      _others.length=0;let _oi=0;
+      for(const o of kernel.npcs){if(o===n)continue;
+        const e=_othersPool[_oi]||(_othersPool[_oi]={x:0,z:0,r:.34});_oi++;
+        e.x=o.pos.x;e.z=o.pos.z;e.r=.34;_others.push(e)}
+      kernel.resolveCollisions(n.pos,.34,_others,kernel.groundH(n.pos.x,n.pos.z));
+    }
+    // 卡住偵測：想走卻沒移動就跳過路點並側移
+    n.stuckT=(n.stuckT||0)+dt;
+    if(n.stuckT>1.8&&!(n.life&&n.life.state==='travel')){ /* 作息移動不側移，避免門口被彈開 */
+      if(n.lastPos&&n.speed>.55&&Math.hypot(n.pos.x-n.lastPos[0],n.pos.z-n.lastPos[1])<.22){
+        n.wp++;n.pauseT=0;n.target=null;
+        n.pos.x+=Math.cos(n.yaw)*1.1;n.pos.z-=Math.sin(n.yaw)*1.1;
+        kernel.resolveCollisions(n.pos,.34,null,kernel.groundH(n.pos.x,n.pos.z));
+      }
+      n.lastPos=[n.pos.x,n.pos.z];n.stuckT=0;
+    }
+    const gy=kernel.groundH(n.pos.x,n.pos.z);
+    n.ch.root.position.set(n.pos.x,gy,n.pos.z);
+    n.ch.root.rotation.y=n.yaw;
+    kernel.poseChar(n.ch,t,dt,{speed:n.sitting?0:n.speed,action,actionT:t,lookYaw,lookPitch,
+      sit:!!n.sitting,crouch,holdSide:n.holdSide});
+    // 名牌
+    if(!n.label){
+      n.label=kernel.makeLabel("np");
+      n.label.innerHTML="<div class='dia'></div><div class='nm'>"+n.name+"</div>";
+    }
+    { // 名牌室內過濾（三層統一）：只顯示同室內（室外只看室外）
+      const entB=kernel.buildingAt?kernel.buildingAt(n.pos.x,n.pos.z):n.insideB;
+      const show=kernel.ExpansionLogic
+        ?kernel.ExpansionLogic.labelVisibleForInterior(kernel.playerInside?kernel.playerInside.id:null,entB?entB.id:null)
+        :true;
+      if(!show){n.label.style.display="none";if(n.bubbleEl)n.bubbleEl.style.display="none";}
+      else{
+        kernel.placeLabel(n.label,n.pos.x,gy+1.99*(n.look.scale||1),n.pos.z,26);
+        if(n.bubbleEl){
+          n.bubbleT-=dt;
+          if(n.bubbleT<=0)n.bubbleEl.style.display="none";
+          else kernel.placeLabel(n.bubbleEl,n.pos.x,gy+2.20*(n.look.scale||1),n.pos.z,30);
+        }
+      }
+    }
+  }
+  // 羽龍
+  const ds=kernel.anim.dragonState;
+  if(ds.mode!=="hidden"){
+    ds.t+=dt;
+    const rei=kernel.anim.rei;
+    if(ds.mode==="circle"){
+      const a=ds.t*1.15,r=5.5-Math.min(3,ds.t*.5);
+      ds.pos.set(kernel.SHRINE.x+Math.cos(a)*r,kernel.anim.pneuma.y+4.4+Math.sin(ds.t*2.2)*.7,kernel.SHRINE.z+Math.sin(a)*r);
+      kernel.anim.dragon.root.rotation.y=Math.atan2(-Math.sin(a),Math.cos(a))+(Math.cos(a)>0?0:0);
+      kernel.anim.dragon.root.rotation.y=-a;
+      if(Math.random()<.5)kernel.burst(ds.pos.x,ds.pos.y,ds.pos.z,2,0xa8ecd8,.5,1.1,.5);
+      if(ds.t>6.5)ds.mode="shoulder";
+    }else{
+      const gy=kernel.groundH(rei.pos.x,rei.pos.z);
+      const tx=rei.pos.x+Math.cos(rei.yaw)*.42,tz=rei.pos.z-Math.sin(rei.yaw)*.42;
+      const hover=rei.speed>.5?1.1:0;
+      ds.pos.x=kernel.damp(ds.pos.x,tx+Math.sin(t*.8)*hover,3.2,dt);
+      ds.pos.z=kernel.damp(ds.pos.z,tz+Math.cos(t*.7)*hover,3.2,dt);
+      ds.pos.y=kernel.damp(ds.pos.y,gy+1.72+hover*.8+Math.sin(t*3.2)*.06,3.2,dt);
+      kernel.anim.dragon.root.rotation.y=kernel.angLerp(kernel.anim.dragon.root.rotation.y,rei.yaw,1-Math.exp(-4*dt));
+    }
+    kernel.anim.dragon.root.position.copy(ds.pos);
+    kernel.poseDragon(kernel.anim.dragon,t,ds.mode==="circle"?13:7);
+  }
+}
+
+/** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */
+export function register(context) {
+  kernel = context;
+  kernel.updateNPCs = updateNPCs;
+}
+
+/** 依原單檔順序執行本模組的頂層敘述。 */
+export async function init(context) {
+  kernel = context;
+
+GREETINGS = ["你好呀！","今天的花也開得很好呢。","旅人，歡迎來到弗洛莉亞。","唷！","花瓣沾到你肩膀上了。"];
+
+CHATTER = [
+  ["otto","flora","芙蘿拉，廣場那叢風鈴草我修好了。","謝謝奧托！明天請你喝花茶。"],
+  ["yuma","aoi","累了嗎？要不要去旅館坐坐？","再走一圈嘛，花還沒看夠。"],
+  ["bride","groom","誓詞再練一次？","我、我準備好了！大概！"],
+  ["bard","baba","婆婆，今天想聽哪一首？","就那首回憶之丘的吧。"],
+  ["silas","bride","下週的天氣系統說是晴天。","太好了！花瓣一定很美。"],
+];
+
+chatterT = 7;
+}

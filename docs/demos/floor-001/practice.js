@@ -1,13 +1,9 @@
-// 獨立的節奏練習。只記錄個人校準結果，不改寫決戰廳數值。
-const patterns = [
-  ['Horizontal','水平斬',0,1450,'標準'],
-  ['Slant','斜斬',-38,1150,'輕快'],
-  ['Vertical','垂直斬',-90,1750,'舒緩']
-];
+import { lessons as patterns, bindEditor } from './palette.js?v=2';
 const storeKey = 'f001.practice.v1';
 const get = id => document.getElementById(id);
 
-export function createPractice(play, motion) {
+export function createPractice(play, motion, question, demo) {
+  let refresh;
   let saved;
   try { saved = JSON.parse(localStorage.getItem(storeKey)); } catch {}
   const best = patterns.map((_,i)=>Number.isInteger(saved?.best?.[i]) ? Math.min(100,Math.max(0,saved.best[i])) : 0);
@@ -24,9 +20,9 @@ export function createPractice(play, motion) {
     return `<section id="practice" aria-label="初始技能練習">
       <div class="lesson-tabs">${patterns.map(([name,zh],i)=>
       `<button data-lesson="${i}" aria-pressed="${i===choice}">${zh}<small>${name}</small></button>`).join('')}</div>
-      <div class="lesson-view">
+      <div class="lesson-view" style="--tint:${patterns[choice][5]}">
         <svg class="sigil" viewBox="0 0 152 152" aria-hidden="true">
-          <defs><linearGradient id="trace"><stop stop-color="#55b9dc" stop-opacity="0"/><stop offset=".5" stop-color="#edffff"/><stop offset="1" stop-color="#7feaff"/></linearGradient></defs>
+          <defs><linearGradient id="trace"><stop stop-color="currentColor" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="currentColor"/></linearGradient></defs>
           <g fill="none" stroke="currentColor">
             <circle cx="76" cy="76" r="68" opacity=".3"/>
             <circle cx="76" cy="76" r="61" stroke-dasharray="1 7" stroke-width="4" opacity=".55"/>
@@ -41,10 +37,12 @@ export function createPractice(play, motion) {
           </g>
         </svg>
         <div><small id="tempo">${tempo()}</small><h3 id="lesson-name">${patterns[choice][0]}</h3>
-        <div id="lesson-best">${record()}</div><div id="result" role="status">準備就緒</div></div>
+        <div id="binding"></div><div id="lesson-best">${record()}</div><div id="result" role="status">準備就緒</div></div>
       </div>
-      <button id="beat">開始同步</button>
-      <p>${motion() ? '光環與內圈重合時，再按一次。' : '看見「現在」時，再按一次。'}可點按或按空白鍵。<br>練習紀錄僅存於本機，守層挑戰另用獨立配置。</p>
+      <div id="slot-editor"></div>
+      <p id="assignment" role="status"></p>
+      <div class="lesson-actions"><button id="demo">場景試演</button><button id="beat">開始同步練習</button></div>
+      <p>${motion() ? '光環與內圈重合時，再按一次。' : '看見「現在」時，再按一次。'}可點按或按空白鍵。</p>
     </section>`;
   }
   function record() { return best[choice] ? `最佳同步　${best[choice]}%` : '尚無紀錄'; }
@@ -56,16 +54,20 @@ export function createPractice(play, motion) {
     get('practice').querySelectorAll('[data-lesson]').forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===choice)));
     get('lesson-name').textContent = patterns[index][0];
     get('tempo').textContent = tempo();
+    get('practice').querySelector('.lesson-view').style.setProperty('--tint',patterns[index][5]);
     get('glyph').setAttribute('transform',`rotate(${patterns[choice][2]} 76 76)`);
     get('pulse').style.transform = '';
     get('practice').dataset.state = '';
     get('lesson-best').textContent = record();
-    get('beat').textContent = '開始同步';
+    get('beat').textContent = '開始同步練習';
+    refresh();
     get('result').textContent = '準備就緒';
     play('select');
   }
   function bind() {
     const root = get('practice');
+    refresh=bindEditor(root,()=>choice,question,()=>select(choice));
+    get('demo').onclick=()=>demo(choice);
     root.querySelectorAll('[data-lesson]').forEach((btn,i)=>btn.onclick=()=>select(i));
     const pulse = get('pulse'), button = get('beat'), result = get('result');
     let duration;
@@ -106,5 +108,5 @@ export function createPractice(play, motion) {
       tick(started);
     };
   }
-  return { markup,bind,stop };
+  return { markup,bind,stop,select };
 }

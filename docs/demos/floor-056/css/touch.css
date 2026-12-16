@@ -1,0 +1,31 @@
+/* 第 56 層 帕尼村與巨樹古道 — 手機觸控：搖桿與按鈕（原單檔第 162–191 行） */
+  /* ── touch controls ── */
+  #touch{display:none}
+  body.touch #touch{display:block}
+  body.touch #help{display:none}
+  #joy{position:fixed;z-index:12;left:20px;bottom:calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    width:118px;height:118px;border-radius:50%;border:1px solid rgba(150,205,228,.4);background:rgba(8,18,28,.4);
+    touch-action:none;user-select:none}
+  #joy i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;
+    background:radial-gradient(circle at 38% 32%,rgba(190,230,245,.85),rgba(60,120,150,.75));box-shadow:0 2px 10px rgba(0,0,0,.5)}
+  #tbtns{position:fixed;z-index:12;right:16px;bottom:calc(24px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    width:168px;height:150px;user-select:none}
+  .ab{position:absolute;appearance:none;border-radius:50%;border:1px solid rgba(150,205,228,.5);
+    background:rgba(8,18,28,.55);color:#dcecf4;font:700 12px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;letter-spacing:.08em;
+    display:flex;align-items:center;justify-content:center;touch-action:none;backdrop-filter:blur(4px)}
+  .ab:active{background:rgba(42,110,140,.75)}
+  #bAtk{right:2px;bottom:34px;width:76px;height:76px;font-size:13px;border-color:rgba(255,196,130,.65);color:#ffe2c2}
+  #bJmp{right:88px;bottom:6px;width:58px;height:58px}
+  #bUse{right:80px;bottom:82px;width:58px;height:58px}
+  #bRun{right:6px;bottom:118px;width:50px;height:50px;font-size:11px}
+  .ab.on{background:rgba(42,130,165,.85)}
+  .ab.dashWait{opacity:.36}
+  #err{position:fixed;z-index:99;left:12px;right:12px;top:12px;background:#3a0f14;color:#ffd7dc;border:1px solid #a33;
+    padding:12px 16px;font-size:13px;display:none;white-space:pre-wrap}
+  @media (max-width:640px){
+    #pinfo{min-width:132px}#crest{width:36px;height:36px;flex-basis:36px}
+    #tools{gap:5px}.tbtn{padding:0 8px;font-size:11.5px}.tbtn svg{display:none}
+    #ftitle .f2{font-size:15px}#ftitle{top:calc(66px + env(safe-area-inset-top,0px))}
+    #credit{display:none}
+    #sub{font-size:14.5px}
+  }

@@ -1,0 +1,38 @@
+/* 第 47 層 回憶之丘與繁花之城 — 開始畫面（原單檔第 92–124 行） */
+/* start */
+#start{z-index:20;display:flex;align-items:flex-end;transition:opacity .7s}
+#start.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .7s,visibility 0s linear .7s}
+#start.gone *{pointer-events:none!important} /* 卡片本身 auto，父層 none 擋不住——曾隱形蓋住搖桿 */
+#startcard{pointer-events:auto;margin:0 0 calc(34px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) 34px;max-width:430px;padding:26px 30px 22px;background:linear-gradient(155deg,rgba(16,24,36,.86),rgba(10,15,23,.78));border:1px solid rgba(255,255,255,.38);border-left:4px solid #f2a81d;backdrop-filter:blur(7px);box-shadow:0 22px 60px rgba(0,0,0,.5);clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%)}
+#startcard small{font-size:10.5px;font-weight:900;letter-spacing:.5em;color:#f2b64d}
+#startcard h1{margin:7px 0 2px;font-family:"Noto Serif TC",serif;font-size:40px;font-weight:900;letter-spacing:.14em;line-height:1.15}
+#startcard h1 span{color:#ffb7cf}
+#startcard .en{font-size:11px;letter-spacing:.42em;color:#a9c8de;font-weight:700}
+#startcard p{font-size:13.5px;line-height:1.85;color:#e6eef6;margin:13px 0 4px}
+#startcard p b{color:#ffd98a}
+#btnStart{margin-top:16px;width:100%;padding:13px;border:0;cursor:pointer;background:linear-gradient(180deg,#ffc63e,#f09a12);color:#241603;font-family:inherit;font-size:16px;font-weight:900;letter-spacing:.4em;text-indent:.4em;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);box-shadow:0 8px 24px rgba(240,154,18,.35)}
+#btnStart:hover{filter:brightness(1.1)}
+#ctrls{margin-top:13px;font-size:11px;line-height:1.9;color:#b7cbdd;letter-spacing:.04em}
+#ctrls b{color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);padding:0 6px;border-radius:3px;font-weight:900}
+#legal{position:absolute;right:16px;bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:10px;color:rgba(255,255,255,.75);letter-spacing:.06em;text-shadow:0 1px 4px #000;text-align:right;max-width:46vw}
+#err{position:fixed;z-index:99;left:12px;right:12px;top:12px;display:none;background:#5c1010;color:#ffd9d4;border:1px solid #ff8a7a;padding:12px 16px;font-size:13px;line-height:1.6}
+#loading{position:fixed;inset:0;z-index:30;background:radial-gradient(120% 100% at 50% 110%,#3d2b3f 0%,#16222f 55%,#0b141f 100%);display:grid;place-items:center;transition:opacity .8s}
+#loading.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .8s,visibility 0s linear .8s}
+#loadbox{text-align:center}
+#loadbox .ring{width:74px;height:74px;margin:0 auto;border-radius:50%;border:2px solid rgba(255,255,255,.18);border-top-color:#ff9ec0;border-right-color:#f2a81d;animation:spin 1s linear infinite;position:relative}
+#loadbox .ring:after{content:"";position:absolute;inset:16px;background:#ff8fb8;clip-path:polygon(50% 0,65% 32%,100% 22%,76% 50%,100% 78%,65% 68%,50% 100%,35% 68%,0 78%,24% 50%,0 22%,35% 32%);animation:spin 3.2s linear infinite reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loadbox div.t{margin-top:18px;font-size:12px;font-weight:900;letter-spacing:.5em;text-indent:.5em;color:#ffd9e6}
+#loadbox small{display:block;margin-top:6px;font-size:10.5px;letter-spacing:.2em;color:#8fa9bd}
+@media (max-width:640px){
+ #startcard{margin:0 14px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));padding:19px 20px 17px;max-width:none;width:100%}
+ #startcard h1{font-size:29px}#startcard p{font-size:12.5px;line-height:1.7}
+ #ctrls{display:none}#legal{display:none}
+ #minimap{width:86px;height:86px}#sysbtns{top:calc(148px + env(safe-area-inset-top,0px))}
+ /* Gemini：手機 QUEST 框縮小，不遮建築 */
+ #quest{top:calc(92px + env(safe-area-inset-top,0px));left:12px;max-width:158px;padding:5px 14px 6px 8px}
+ #quest small{font-size:8.5px;letter-spacing:.26em}
+ #quest div{font-size:11px;line-height:1.35}
+ #quest em{font-size:10px;line-height:1.35}
+ #dlgtext{font-size:15px}
+}

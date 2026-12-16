@@ -1,0 +1,23 @@
+{
+  "ai_assisted": true,
+  "ai_role": "Codex 協助建立測試資料，供試填，審閱欄位預設為未審",
+  "human_reviewed": false,
+  "schema_version": "0.1",
+  "creature_id": "test_ruin_sentinel",
+  "creature_version": "0.1.0",
+  "name_zh": "遺跡巡守員（測試）",
+  "body": {"plan": "biped", "height_m": 2.65},
+  "base_hp": 80,
+  "magic_allowed": false,
+  "behavior": {
+    "initial": "patrol",
+    "states": {
+      "patrol": {"action": "walk", "on": {"hear_noise": "alert"}},
+      "alert": {"action": "watch", "on": {"see_target": "pursuit", "timeout": "patrol"}},
+      "pursuit": {"action": "chase", "on": {"lose_target": "patrol"}}
+    }
+  },
+  "drops": [{"item_id": "test_stone", "chance": 0.25, "count": 1}],
+  "habitats": [{"floor": 1, "zone": "labyrinth"}],
+  "model_id": "minion_kobold_sentinel"
+}

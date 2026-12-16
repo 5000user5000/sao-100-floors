@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ACL creature v0.1",
+  "$comment": "AI-assisted revision, human-reviewed. See README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ai_assisted", "schema_version", "creature_id", "creature_version", "name_zh",
+               "body", "base_hp", "magic_allowed", "behavior", "drops", "habitats", "model_id"],
+  "if": {"required": ["human_reviewed"], "properties": {"human_reviewed": {"const": true}}},
+  "then": {"required": ["human_curator"]},
+  "properties": {
+    "ai_assisted": {"type": "boolean"},
+    "ai_role": {"$ref": "#/$defs/text"},
+    "human_curator": {"$ref": "#/$defs/text"},
+    "human_reviewed": {"type": "boolean"},
+    "name_en": {"$ref": "#/$defs/text"},
+    "schema_version": {"const": "0.1"},
+    "creature_id": {"$ref": "#/$defs/id"},
+    "creature_version": {"type": "string", "maxLength": 64, "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?![\\s\\S])"},
+    "name_zh": {"$ref": "#/$defs/text"},
+    "credit": {
+      "type": "object", "additionalProperties": false,
+      "required": ["authors", "source", "license"],
+      "properties": {
+        "authors": {"$ref": "#/$defs/texts"},
+        "source": {"$ref": "#/$defs/text"},
+        "license": {"enum": ["CC-BY-SA-4.0", "CC-BY-4.0", "CC0-1.0"]}
+      }
+    },
+    "description": {"$ref": "#/$defs/text"},
+    "ecology": {
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": {
+        "group": {"$ref": "#/$defs/text"},
+        "movement": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"enum": ["walk", "run", "hop", "crawl", "climb", "burrow", "fly", "glide", "swim"]}
+        },
+        "activity": {"$ref": "#/$defs/texts"},
+        "diet": {"$ref": "#/$defs/text"},
+        "social": {"$ref": "#/$defs/text"},
+        "habits": {"$ref": "#/$defs/text"}
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["plan"],
+      "anyOf": [{"required": ["height_m"]}, {"required": ["length_m"]}, {"required": ["wingspan_m"]}],
+      "properties": {
+        "plan": {"enum": ["biped", "quadruped", "other"]},
+        "height_m": {"$ref": "#/$defs/metres"},
+        "length_m": {"$ref": "#/$defs/metres"},
+        "wingspan_m": {"$ref": "#/$defs/metres"}
+      }
+    },
+    "base_hp": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "magic_allowed": {"const": false},
+    "behavior": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["initial", "states"],
+      "properties": {
+        "initial": {"$ref": "#/$defs/id"},
+        "states": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["action", "on"],
+            "properties": {
+              "action": {"enum": ["idle", "rest", "forage", "walk", "watch", "chase", "attack", "flee", "return"]},
+              "on": {
+                "type": "object",
+                "propertyNames": {"enum": ["damaged", "see_target", "hear_noise", "lose_target", "timeout", "arrive"]},
+                "additionalProperties": {"$ref": "#/$defs/id"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "drops": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["item_id", "chance", "count"],
+        "properties": {
+          "item_id": {"$ref": "#/$defs/id"},
+          "chance": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+          "count": {"type": "integer", "minimum": 1, "maximum": 9007199254740991}
+        }
+      }
+    },
+    "habitats": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["floor", "zone"],
+        "properties": {
+          "floor": {"type": "integer", "minimum": 1, "maximum": 100},
+          "zone": {"enum": ["field", "labyrinth"]}
+        }
+      }
+    },
+    "model_id": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/id"}]}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S"},
+    "texts": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "metres": {"type": "number", "exclusiveMinimum": 0, "maximum": 9007199254740991},
+    "id": {"type": "string", "maxLength": 64, "pattern": "^[a-z][a-z0-9_]*(?![\\s\\S])"}
+  }
+}

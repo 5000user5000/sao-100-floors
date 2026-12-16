@@ -1,0 +1,61 @@
+{
+  "$schema": "../../../shared/sky/sky-preset.schema.json",
+  "id": "floor-047",
+  "floor": 47,
+  "name": {
+    "zh": "第 47 層・繁花之城",
+    "en": "Floor 47 · Floria"
+  },
+  "notes": "Gemini art pass: zenith #2E86DE, cloud lit #FFFDF5 / cloud base #B8C4E0 (base in local overlay; shared schema has single cloud color), fog #D8ECFF, exposure 1.10. Petal clouds, bright stars and meteors at night. Steel underside faintly visible (seams 0.30).",
+  "dome": {
+    "heightM": 300,
+    "seams": 0.3
+  },
+  "atmosphere": {
+    "turbidity": 1.6,
+    "rayleigh": 1.1,
+    "exposure": 1.1,
+    "tint": "#fff0f4",
+    "gradient": {
+      "mix": 0.5,
+      "day": {
+        "zenith": "#2e86de",
+        "horizon": "#fdf0d8"
+      },
+      "dusk": {
+        "zenith": "#4a5aa8",
+        "horizon": "#ffd9a0"
+      },
+      "night": {
+        "zenith": "#081228",
+        "horizon": "#453a63"
+      }
+    }
+  },
+  "fog": {
+    "color": "#d8ecff",
+    "density": 0.0022,
+    "horizonHaze": 0.55
+  },
+  "clouds": {
+    "coverage": 0.3,
+    "density": 0.7,
+    "speed": 0.8,
+    "altitudeM": 1600,
+    "windDeg": 240,
+    "color": "#fffdf5"
+  },
+  "weather": {
+    "type": "clear",
+    "intensity": 0
+  },
+  "stars": {
+    "brightness": 1.35,
+    "milkyWay": 1.2
+  },
+  "moon": {
+    "tint": "#e8efff",
+    "scale": 1.0,
+    "glow": 1.1
+  }
+}

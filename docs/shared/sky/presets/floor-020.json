@@ -1,0 +1,100 @@
+{
+  "$schema": "../sky-preset.schema.json",
+  "id": "floor-020",
+  "floor": 20,
+  "sample": false,
+  "name": {
+    "zh": "第 20 層・太陽平原日晷天幕",
+    "en": "Floor 20 · Sun Plain sundial dome"
+  },
+  "notes": "太陽平原與古石陣：白天人工天穹日晷光循環為權威，影子即地圖與時鐘；共用天空於夜幕接管真實星表、月相與流星雨。乾燥高空平原、正午強光、薄雲不遮影線判讀，鋼鐵天幕遮擋符合鋼鐵可見度約 20%。上游正式位置 docs/shared/sky/presets/floor-020.json，並於 index.json presets 登記 floor-020。",
+  "dome": {
+    "heightM": 450,
+    "areas": [
+      {
+        "shape": "ring",
+        "show": "blocked",
+        "center": [
+          0,
+          0
+        ],
+        "innerM": 2400,
+        "outerM": 3900
+      },
+      {
+        "shape": "disk",
+        "show": "blocked",
+        "center": [
+          0,
+          0
+        ],
+        "radiusM": 60
+      },
+      {
+        "shape": "ring",
+        "show": "blocked",
+        "center": [
+          0,
+          0
+        ],
+        "innerM": 3900,
+        "outerM": 4050
+      }
+    ],
+    "edgeFeatherM": 120,
+    "lightingFrom": "dome"
+  },
+  "atmosphere": {
+    "turbidity": 2,
+    "rayleigh": 1.2,
+    "exposure": 1.15,
+    "tint": "#ffe2b0",
+    "gradient": {
+      "mix": 0.65,
+      "day": {
+        "zenith": "#6fa8dc",
+        "horizon": "#ffe0b0"
+      },
+      "dusk": {
+        "zenith": "#7a6a9a",
+        "horizon": "#f0a56a"
+      },
+      "night": {
+        "zenith": "#101c3c",
+        "horizon": "#2c3a58"
+      }
+    }
+  },
+  "fog": {
+    "color": "#d6e6ee",
+    "density": 0.00035,
+    "horizonHaze": 0.25
+  },
+  "clouds": {
+    "coverage": 0.18,
+    "density": 0.35,
+    "speed": 0.5,
+    "altitudeM": 900,
+    "windDeg": 90,
+    "color": "#ffffff"
+  },
+  "weather": {
+    "type": "clear",
+    "intensity": 0
+  },
+  "stars": {
+    "brightness": 1.2,
+    "milkyWay": 0.6
+  },
+  "sun": {
+    "tint": "#ffe2b0",
+    "scale": 1,
+    "intensity": 1.15
+  },
+  "moon": {
+    "tint": "#dfe8ff",
+    "scale": 1,
+    "glow": 0.5,
+    "forcePhase": null
+  }
+}

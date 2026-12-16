@@ -1,0 +1,39 @@
+{
+  "$schema": "../sky-preset.schema.json",
+  "id": "floor-022",
+  "floor": 22,
+  "sample": true,
+  "name": {
+    "zh": "第 22 層・湖畔晴空",
+    "en": "Floor 22 · Lakeside clear sky"
+  },
+  "notes": "Clear, clean blue dome with soft fair-weather cumulus and a rich night of stars (environment.yaml: night ambient from the dome's star sea). Ceiling 395 m.",
+  "dome": {
+    "heightM": 395,
+    "seams": 0
+  },
+  "atmosphere": {
+    "turbidity": 0.8,
+    "rayleigh": 1.05,
+    "exposure": 1.0
+  },
+  "fog": {
+    "density": 0.00022,
+    "horizonHaze": 0.3
+  },
+  "clouds": {
+    "coverage": 0.32,
+    "density": 0.85,
+    "speed": 1.0,
+    "altitudeM": 1600,
+    "windDeg": 60
+  },
+  "weather": {
+    "type": "clear",
+    "intensity": 0
+  },
+  "stars": {
+    "brightness": 1.25,
+    "milkyWay": 1.3
+  }
+}

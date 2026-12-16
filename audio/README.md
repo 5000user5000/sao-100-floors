@@ -13,5 +13,6 @@
 - **編曲規格書 + DAW / AI 復現 Prompt**（Markdown，直接放倉庫）
 - **開源樂譜與 MIDI 檔案**（`.mid` / `.musicxml`，體積極小，CC BY-SA 4.0）
 - **原創輕量 Demo 音訊**：單檔建議 ≤ **2 MB（OGG Vorbis / Opus）**；無損 WAV / 大型音軌包請託管於 Internet Archive / HuggingFace / GitHub Releases，並在對應目錄以清單連結登記。
+- **跨層即時音訊資產＆淡入淡出播放器**：已實裝於 [`docs/demos/floor-001/audio/`](../docs/demos/floor-001/audio/) 的第 1 層 4 首立體聲 Ogg Vorbis 曲目（`town` / `plains` / `combat` / `boss`）與共用交叉淡化模組 [`docs/shared/audio/bgm-player.js`](../docs/shared/audio/bgm-player.js) 可由第 2～100 層透過相對路徑直接複用，詳細範例見 [`audio/bgm/README.md`](./bgm/README.md) 與 [`docs/shared/audio/README.md`](../docs/shared/audio/README.md)。
 
 > ⚠️ **版權紅線**：嚴禁上傳任何官方動畫、遊戲的原聲帶（OST）、拆包音效或未獲授權的商業翻唱檔案。

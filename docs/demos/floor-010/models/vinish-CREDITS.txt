@@ -1,0 +1,12 @@
+"Torii Gate" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Stone Lantern" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Ronin" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Sword Master" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Source pages: https://vinish.dev/free-3d-models/feudal-japan , https://vinish.dev/free-3d-models/samurai-and-ninja
+Downloaded 2026-12-15. Modified: compressed only (gltf-transform optimize, Meshopt + 512px WebP textures); geometry, colours and animations unchanged.
+Files: vinish-torii.glb (13,948 B), vinish-stone-lantern.glb (52,384 B), vinish-ronin.glb (290,640 B), vinish-sword-master.glb (302,456 B).
+"Swordswoman" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Shoji Sliding Doors" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Taiko Drum" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+Added 2026-12-15. Modified: compressed only (gltf-transform optimize, Meshopt + 512px WebP textures); geometry, colours and animations unchanged.
+Files: vinish-swordswoman.glb (260,220 B), vinish-shoji.glb (131,336 B), vinish-taiko.glb (141,376 B).

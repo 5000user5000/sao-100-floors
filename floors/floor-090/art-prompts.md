@@ -3,49 +3,57 @@ floor: 90
 art_bible_ref: "../../ART_DIRECTION_BIBLE.md"
 human_curator: "@tommykm"
 ai_assisted: true
-ai_role: "依層主 @tommykm 敲定之 B 外圍莊嚴白石長廊 × C 高階奇幻千人大城美學與萬劍巡禮者 Boss 更新全套統一 PBR 畫風鎖定詞"
+ai_role: "依層主 @tommykm 封板之 v3.0 空間與美術概念圖集（views.md）更新全套統一寫實 PBR 鎖定提示詞，嚴禁土黃蒸汽龐克、現代高樓與魔法霓虹"
 ---
 
-# 🎨 第 90 層統一 PBR 美術與 3D 生成提示詞（Floor 90 Art Prompts v2.2）
+# 🎨 第 90 層統一 PBR 美術與 3D 生成提示詞（Floor 90 Art Prompts v3.0）
 
-> 嚴格遵守 [`ART_DIRECTION_BIBLE.md`](../../ART_DIRECTION_BIBLE.md)：環境與機械採 **100% 物理寫實 PBR（FF7R / FF16 質感）**、角色採 **7.3 頭身日系半寫實電影級 3D（SAO 劇場版 Progressive）**；色域控制於 `#14161A` ～ `#EBE7DF`，禁低多邊形塑膠感、禁賽博霓虹、禁寒酸難民營風。
+> 嚴格遵守 [`ART_DIRECTION_BIBLE.md`](../../ART_DIRECTION_BIBLE.md) 與 [`views.md`](./views.md) 已封板之電影質感：環境與機械採 **100% 物理寫實 PBR（FF7 Remake × FF16 質感）**、角色採 **7.3 頭身日系半寫實電影級 3D（SAO 劇場版 Progressive）**；色域鎖定暗黑鍛鐵 `#2D3542`、寒銀白鋼 `#C8D4E0`、霜白大理石 `#ECE8DF`、深靛星海 `#16233B` 與人間煙火暖琥珀 `#F0A854`。**嚴禁土黃蒸汽龐克巨鐘、嚴禁現代高樓、嚴禁寒酸難民營、嚴禁賽博魔法霓虹**。
 
 ---
 
-## 1. 外圍核心奇觀（方向 B）：純白大理石柱廊 × 結霜出征名牌欄 × 89 層萬家燈火
+## 1. 全層鳥瞰母圖基準（對應 `assets/aerial.jpg` & `aerial-layout.jpg`）
 
 ```text
-Wide cinematic shot of a solemn weathered ivory marble colonnade fused seamlessly with colossal dark riveted steel castle trusses at stratospheric altitude, a distant hundred-meter gilded steel pendulum hanging silently in cold drifting mist, frost-rimmed iron railing hung with rows of weathered bronze campaign pledge nameplates beside a lone warm flickering oil lantern on the damp stone floor, parting clouds far below revealing thousands of warm amber lights of eighty-nine conquered city layers like an inverted galaxy, copper-violet twilight shifting to deep indigo starfield, stylized photorealistic Japanese RPG 3D game asset, Final Fantasy VII Remake and Sword Art Online Progressive film material quality, physically based realistic weathered metal, carved limestone, worn leather and organic textures, crisp silhouette, clean topology, muted cinematic natural palette, no cartoon cel-shading, no low-poly, no neon cyberpunk glow, neutral studio lighting for PBR baking
+Cinematic AAA video game wide aerial establishing shot of Floor 90 of a colossal floating medieval-fantasy fortress tower above a sea of clouds at twilight, Final Fantasy VII Remake and Final Fantasy XVI realistic PBR rendering, Unreal Engine 5 lighting, dark atmospheric indigo sky. Massive circular stone-and-iron disc (1.55 km wide) resting on wider stacked cylindrical lower tower tiers expanding outward downward into the cloud sea. Suspended beneath the ceiling covering 65% of the sky is an overwhelming, irregular multi-axis cold brushed-steel and dark-iron astronomical clockwork gear mechanism with a massive heavy dark-steel pendulum (pure gunmetal steel and silver-blue, zero brass/gold). Back half is a flat frost-covered grey rocky plateau with sparse white marble ruin arches on the west, a deep icy mist-filled canyon with a single ore cableway on the east, and a flat roofless circular white-marble Boss arena rim at the far north. Cantilevered far outside the 250-degree far-left cliff stands an industrial 3-crane dark-steel supply hoist station linked diagonally down-right into the city's left gate via a long lantern-lit white-stone arched viaduct bridge. Front 25% hosts a densely packed, organically irregular Chongqing-style tiered European fantasy mountain town (strictly low 2-3 story gabled stone houses, lantern skybridges, glass-domed tavern, 18m stone clock tower, steam-domed bathhouse, NO skyscrapers) glowing warm amber (#F0A854), fronted by a semicircular white-marble cantilevered viewing balcony. 16:9 widescreen.
 ```
 
 ---
 
-## 2. 內城生活核心（方向 C 升級高階奇幻大城）：星火大酒館溫室暖廳 × 白鋼鍛造街 × 單線礦車
+## 2. 重慶 8D 活城煙火窄巷與提燈石拱天橋（對應 `assets/views/08.jpg` & `02.jpg`）
 
 ```text
-Cinematic eye-level view of a grand high-fantasy frontier fortress avenue beneath massive exposed riveted steel trusses and stratospheric dusk sky, refined vaulted white-stone and gilded-brass glass conservatory tavern glowing warmly with 3200K tungsten chandeliers and precision brass high-pressure soup cauldrons, open-arch whitesteel forge glowing with amber sparks and a "T·KM" calibration anvil on the right, a single industrial steel ore cableway overhead hauling glowing meteoric iron baskets from a misty eastern steel gorge, damp inlaid marble flagstones reflecting warm lantern strings, armored fantasy swordsmen and craftsmen gathering on the eve of the final climb, Final Fantasy XIV Ishgard meets Monster Hunter Seliana and Sword Art Online Progressive film material quality, physically based realistic weathered metal, carved limestone, worn leather and organic textures, crisp silhouette, clean topology, muted cinematic natural palette, no cartoon cel-shading, no low-poly, no neon cyberpunk glow, neutral studio lighting for PBR baking
+Cinematic AAA video game street-level concept art, Final Fantasy VII Remake and Final Fantasy XVI realistic PBR rendering, Unreal Engine 5 twilight lighting. Eye-level view walking up a steeply tiered, narrow winding cobblestone alley inside a densely packed, organically irregular medieval-fantasy European mountain fortress town (inspired by Chongqing's vertical hillside density, strictly low 2-3 story gabled white-stone and dark-timber houses stacked across staggered stone terraces—NO skyscrapers). Steaming stone-oven bakery stall, warm bathhouse mist, glowing corner bronze brazier, wooden supply handcarts, adventurers in winter cloaks, and multiple narrow weathered white-stone arched skybridges criss-crossing overhead draped with glowing warm amber lanterns (#F0A854). Through the narrow gap between rooftops opens the deep-indigo twilight sky dominated by overwhelming cold brushed-steel ceiling clockwork gears looming darkly above. Strictly NO brass steampunk clutter, NO neon magic, NO anime cel-shading. 16:9 widescreen.
 ```
 
 ---
 
-## 3. 守層 Boss：萬劍之樞・白鋼巡禮者（The Hundred-Blade Pilgrim）
+## 3. 250° 城外懸崖《蒼穹外懸物資匯集站》與高架石拱運輸道（對應 `assets/views/07.jpg`）
 
 ```text
-Towering 5.8-meter solemn knight boss standing inside an unroofed circular starlight sword cairn filled with frosted ancient steel blades, weathered pale ivory marble layered over dark brushed whitesteel and burnished antique brass plate armor, tattered deep slate-blue wind-swept cloak, stoic knightly helmet with narrow metallic visor slit, drawing a monumental whitesteel greatsword finely engraved with eighty-nine miniature floor emblems from the center stone pedestal, thin stratospheric snow mist and indigo starfield overhead, tragic dignified swordsman silhouette, stylized photorealistic Japanese RPG 3D game asset, Final Fantasy VII Remake and Sword Art Online Progressive film material quality, physically based realistic weathered metal, carved limestone, worn leather and organic textures, crisp silhouette, clean topology, muted cinematic natural palette, no cartoon cel-shading, no low-poly, no neon cyberpunk glow, neutral studio lighting for PBR baking
+Cinematic AAA video game wide concept art, Final Fantasy VII Remake and Final Fantasy XVI realistic PBR rendering, Unreal Engine 5 twilight lighting. Standing on an immense rugged industrial dark-steel and weathered-stone supply hoist platform cantilevered off the far-left outer cliff rim of Floor 90 above a swirling cloud abyss with distant golden lights of lower floors far below. Three towering dark gunmetal-steel winch cranes hoist heavy wooden cargo crates, food barrels, and weapon bundles up from the clouds; hooded porters in fur-lined winter coats work beside warm storm lanterns (#F0A854). Sweeping away across the snowy rim is a long multi-arch white-stone elevated viaduct bridge lined with warm lanterns curving directly into the glowing tiered mountain city (glass-domed tavern and 18m clock tower visible) beneath colossal cold-steel overhead clockwork gears. Strictly NO brass steampunk pipes, NO magic, NO skyscrapers. 16:9 widescreen.
 ```
 
 ---
 
-## 4. 層主常駐角色：蒼穹守燈人 `TOMMYKM`（KM）
+## 4. B 區外懸觀景長廊（對應 `assets/views/01.jpg` — 外凸正圓錐鎖定詞）
 
 ```text
-Full body character design of a calm resilient young East Asian swordsman and master weapon calibrator in his early twenties, standing beside a frost-rimmed marble observatory railing with bronze nameplates, wearing a tailored high-altitude dark slate-blue wool greatcoat with weathered cognac leather shoulder straps and brushed whitesteel forearm bracers, a balanced one-handed whitesteel sword sheathed at his left hip, holding a warm brass storm lantern in one hand and a small precision calibration hammer clipped to his belt, subtle "T·KM" maker stamp engraved on inner steel cuff, steady quiet gaze, stylized semi-realistic anime 3D character model, 7.3 heads tall elegant proportions, Sword Art Online Progressive theatrical film aesthetic meets Final Fantasy VII Remake PBR realism, clean refined Japanese anime facial features with soft subsurface skin shading, realistic woven fabric leather and brushed steel armor textures, T-pose or A-pose ready for Mixamo humanoid rigging, no chibi, no photorealistic western uncanny face
+Cinematic AAA video game first-person wide concept art, Final Fantasy VII Remake and Final Fantasy XVI realistic PBR rendering. Standing on a weathered frosted white-marble cantilevered viewing terrace protruding 45 meters out from Floor 90. Foreground: frost-dusted dark-iron railings hung with hundreds of weathered bronze expedition dog-tags, one lone warm amber iron lantern (#F0A854), weathered marble colonnades and exposed dark-steel trusses. Background (CRITICAL CONVEX GEOMETRY): looking steeply downward and outward past the edge over clouds, the massive stepped outer rims of Floors 89 down to 1 descend like the CONVEX outward-bulging slope of a colossal conical mountain expanding wider outward into the abyss below (strictly convex outward-curving silhouette, NOT concave like a bowl), twinkling with thousands of distant warm golden lights. NO brass steampunk clutter, NO magic glow. 16:9 widescreen.
 ```
 
 ---
 
-## 5. Last Attack Bonus 裝備：無銘巡禮者披風（Mantle of the Nameless Pilgrim）
+## 5. 守層 Boss《萬劍之樞・白鋼巡禮者》與無頂星海圓形劍塚（對應 `assets/views/06.jpg` & `05.jpg`）
 
 ```text
-Close-up hero prop showcase of an ornate high-altitude fantasy swordsman cloak and articulated shoulder pauldrons, heavy weathered slate-navy wool lined with insulating dark fur trim, brushed celestial whitesteel and antique brass shoulder guards delicately acid-etched with eighty-nine miniature sword emblems, small bronze clasp embossed with precision alignment lines, authentic frost dust and anisotropic metal highlights, stylized photorealistic Japanese RPG 3D game asset, Final Fantasy VII Remake and Sword Art Online Progressive film material quality, physically based realistic weathered metal, carved limestone, worn leather and organic textures, crisp silhouette, clean topology, muted cinematic natural palette, no cartoon cel-shading, no low-poly, no neon cyberpunk glow, neutral studio lighting for PBR baking
+Towering 5.8-meter solemn faceless knight boss standing inside an unroofed flat-walled circular white-marble and dark-iron starlight sword cairn (Ø96m, strictly NO gothic spires) open to deep-indigo starry sky and faint silver-blue aurora, surrounded by dozens of frosted upright white-steel weapons. Weathered pale ivory marble layered over dark brushed cold whitesteel armor, tattered deep slate-blue wind-swept cloak, stoic helmet with narrow metallic visor slit, hands resting on a monumental 4.4-meter whitesteel greatsword finely engraved with eighty-nine miniature floor emblems, contrasted against three human-scale adventurers in the foreground. Final Fantasy VII Remake and Final Fantasy XVI realistic PBR quality, strictly NO neon magic, NO brass steampunk tones. 16:9 widescreen.
+```
+
+---
+
+## 6. 層主常駐角色：蒼穹守燈人 `TOMMYKM`（KM）與 LA 獎勵《無銘巡禮者披風》
+
+```text
+Full body character design of a calm resilient young East Asian swordsman and master weapon calibrator in his early twenties, wearing a tailored high-altitude dark slate-blue wool greatcoat with weathered cognac leather shoulder straps and brushed cold whitesteel forearm bracers, a balanced one-handed whitesteel sword at his left hip, holding a warm storm lantern (#F0A854) and a small precision calibration hammer with subtle "T·KM" stamp engraved on inner steel cuff. Stylized semi-realistic anime 3D character model, 7.3 heads tall proportions, Sword Art Online Progressive theatrical film aesthetic meets Final Fantasy VII Remake PBR realism, T-pose/A-pose ready for Mixamo humanoid rigging.
 ```

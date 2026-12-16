@@ -165,9 +165,15 @@ def load_index(path: Path) -> dict[int, IndexRow]:
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) < 6:
             continue
+        status = cells[4]
         keeper = cells[5]
-        keeper = keeper.lstrip("@") if keeper.startswith("@") else ""
-        rows[int(cells[0])] = IndexRow(int(cells[0]), cells[4], keeper)
+        # Floors marked 🤝 開放認領共創 have pioneer drafts preserved for reference,
+        # but are explicitly open for a new Floor Keeper to claim cleanly.
+        if status.startswith("🤝") or "開放認領" in status:
+            keeper = ""
+        else:
+            keeper = keeper.lstrip("@") if keeper.startswith("@") else ""
+        rows[int(cells[0])] = IndexRow(int(cells[0]), status, keeper)
     return rows
 
 

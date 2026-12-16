@@ -1,0 +1,284 @@
+{
+  "floor": 55,
+  "title": "鋼鐵要塞格朗札姆",
+  "modules": [
+    {
+      "file": "js/utils/math.js",
+      "title": "數學工具",
+      "desc": "clamp/lerp/角度/隨機種子等純函數工具",
+      "lines": 53,
+      "from": 220,
+      "to": 230
+    },
+    {
+      "file": "js/core/renderer.js",
+      "title": "渲染器與場景",
+      "desc": "WebGLRenderer、scene、camera、自適應畫質",
+      "lines": 85,
+      "from": 233,
+      "to": 261
+    },
+    {
+      "file": "js/world/sky.js",
+      "title": "天空",
+      "desc": "鉛灰雲層天穹與低垂太陽",
+      "lines": 54,
+      "from": 264,
+      "to": 289
+    },
+    {
+      "file": "js/world/textures.js",
+      "title": "程序化紋理",
+      "desc": "Canvas 繪製的 PBR 紋理",
+      "lines": 342,
+      "from": 292,
+      "to": 557
+    },
+    {
+      "file": "js/world/geometry.js",
+      "title": "幾何收集器",
+      "desc": "靜態幾何依材質合併、屋頂稜柱",
+      "lines": 105,
+      "from": 583,
+      "to": 626
+    },
+    {
+      "file": "js/systems/collision.js",
+      "title": "碰撞系統",
+      "desc": "碰撞體與滑移解算",
+      "lines": 65,
+      "from": 642,
+      "to": 660
+    },
+    {
+      "file": "js/world/terrain.js",
+      "title": "三氣候地形",
+      "desc": "草原主城、道路、排水溝與合併工具",
+      "lines": 91,
+      "from": 676,
+      "to": 714
+    },
+    {
+      "file": "js/world/building-parts.js",
+      "title": "建築零件庫",
+      "desc": "尖頂、燈籠籠、岩石碰撞等共用零件",
+      "lines": 142,
+      "from": 737,
+      "to": 825
+    },
+    {
+      "file": "js/world/walls-gates.js",
+      "title": "城牆與城門",
+      "desc": "環城牆、東西門、塔樓、牆上走道",
+      "lines": 210,
+      "from": 838,
+      "to": 977
+    },
+    {
+      "file": "js/world/fortress.js",
+      "title": "血盟騎士團總部",
+      "desc": "鋼鐵高塔、玫瑰窗、銀槍、雕像騎士",
+      "lines": 154,
+      "from": 1006,
+      "to": 1006
+    },
+    {
+      "file": "js/world/teleport-gate.js",
+      "title": "傳送門",
+      "desc": "傳送廣場與跨層傳送演出",
+      "lines": 70,
+      "from": 1138,
+      "to": 1140
+    },
+    {
+      "file": "js/world/town.js",
+      "title": "城鎮生活區",
+      "desc": "民房、鍛冶巷、訓練場、倉庫、商隊驛站、廣場",
+      "lines": 390,
+      "from": 1183,
+      "to": 1462
+    },
+    {
+      "file": "js/world/snowfield.js",
+      "title": "西側雪原",
+      "desc": "雪丘、水晶柱、白龍巢穴、西山",
+      "lines": 89,
+      "from": 1532,
+      "to": 1533
+    },
+    {
+      "file": "js/world/canyon.js",
+      "title": "東側峽谷",
+      "desc": "乾燥峽谷、迷宮塔、枯樹、遠景",
+      "lines": 116,
+      "from": 1598,
+      "to": 1683
+    },
+    {
+      "file": "js/systems/particles.js",
+      "title": "粒子系統",
+      "desc": "風雪、峽谷塵、碎裂碎片池",
+      "lines": 100,
+      "from": 1689,
+      "to": 1735
+    },
+    {
+      "file": "js/characters/figure-core.js",
+      "title": "人物核心",
+      "desc": "7.5 頭身雕塑人物與材質圖集",
+      "lines": 298,
+      "from": 1748,
+      "to": 1979
+    },
+    {
+      "file": "js/characters/face.js",
+      "title": "頭模與臉部",
+      "desc": "雕塑頭顱、手繪臉部紋理",
+      "lines": 303,
+      "from": 1983,
+      "to": 2241
+    },
+    {
+      "file": "js/characters/hair.js",
+      "title": "髮型",
+      "desc": "髮蓋、分層髮束、動態長髮/馬尾",
+      "lines": 229,
+      "from": 2251,
+      "to": 2287
+    },
+    {
+      "file": "js/characters/garments.js",
+      "title": "服裝與身體",
+      "desc": "胸甲、制服、腰帶裝備、關節四肢、靴子",
+      "lines": 411,
+      "from": 2453,
+      "to": 2803
+    },
+    {
+      "file": "js/characters/weapons.js",
+      "title": "武器",
+      "desc": "劍、盾等武器建模",
+      "lines": 219,
+      "from": 2828,
+      "to": 2916
+    },
+    {
+      "file": "js/ui/labels.js",
+      "title": "名牌與泡泡",
+      "desc": "浮動名牌與對話泡泡",
+      "lines": 56,
+      "from": 3015,
+      "to": 3040
+    },
+    {
+      "file": "js/characters/npcs.js",
+      "title": "NPC 群像與智能",
+      "desc": "作息、感知、對話、避讓",
+      "lines": 318,
+      "from": 3043,
+      "to": 3243
+    },
+    {
+      "file": "js/characters/monsters.js",
+      "title": "怪物",
+      "desc": "霜狼、白狼、鑄鐵蠍等怪物建模與智能",
+      "lines": 335,
+      "from": 3317,
+      "to": 3521
+    },
+    {
+      "file": "js/characters/white-wyrm.js",
+      "title": "白龍 X'rphan",
+      "desc": "夜行白龍建模、翅膀、霜息",
+      "lines": 267,
+      "from": 3611,
+      "to": 3749
+    },
+    {
+      "file": "js/systems/audio.js",
+      "title": "程序化音效",
+      "desc": "風、鋼鐵、鐘聲合成音效",
+      "lines": 93,
+      "from": 3853,
+      "to": 3886
+    },
+    {
+      "file": "js/characters/player.js",
+      "title": "玩家本體",
+      "desc": "玩家狀態、劍光軌跡、傷害數字",
+      "lines": 94,
+      "from": 3915,
+      "to": 3957
+    },
+    {
+      "file": "js/ui/hud.js",
+      "title": "HUD 與任務",
+      "desc": "血條、提示、任務介面",
+      "lines": 155,
+      "from": 3972,
+      "to": 4033
+    },
+    {
+      "file": "js/systems/dialogue.js",
+      "title": "對話系統",
+      "desc": "SAO 風對話窗與打字機",
+      "lines": 168,
+      "from": 4088,
+      "to": 4197
+    },
+    {
+      "file": "js/systems/interaction.js",
+      "title": "互動系統",
+      "desc": "水晶錠採集與互動點",
+      "lines": 102,
+      "from": 4206,
+      "to": 4269
+    },
+    {
+      "file": "js/systems/input.js",
+      "title": "輸入",
+      "desc": "鍵盤、滑鼠、手機觸控、二段跳與空中衝刺",
+      "lines": 161,
+      "from": 4280,
+      "to": 4383
+    },
+    {
+      "file": "js/systems/daynight.js",
+      "title": "晝夜",
+      "desc": "天色與夜間氛圍",
+      "lines": 82,
+      "from": 4386,
+      "to": 4427
+    },
+    {
+      "file": "js/systems/loop.js",
+      "title": "主迴圈",
+      "desc": "每幀更新、戰鬥、相機、驗收掛鉤 window.__game",
+      "lines": 390,
+      "from": 4437,
+      "to": 4773
+    }
+  ],
+  "css": [
+    {
+      "file": "css/base.css",
+      "desc": "基礎版面與 HUD",
+      "lines": 53
+    },
+    {
+      "file": "css/dialogue.css",
+      "desc": "對話框",
+      "lines": 11
+    },
+    {
+      "file": "css/panels.css",
+      "desc": "面板與選單",
+      "lines": 18
+    },
+    {
+      "file": "css/touch.css",
+      "desc": "手機觸控與操作按鈕",
+      "lines": 40
+    }
+  ]
+}

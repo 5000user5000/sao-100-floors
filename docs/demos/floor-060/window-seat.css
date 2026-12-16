@@ -1,0 +1,24 @@
+/* 圖桌使用原本室內的窗、外街與燈具。只保留換位、採光和離開。 */
+#terrace.at-desk .air > :is(.over,.compass,.viewStrip,.routes,.angles,#walkMessage,#knock){display:none}
+#tableViews[hidden],#terrace.still #tableViews{display:none}
+#tableViews{position:absolute;inset:var(--gap);pointer-events:none;color:#fffaf0;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start}
+#tableViews header{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;max-width:calc(100% - 55px)}
+@media(min-width:520px) and (min-aspect-ratio:4/3){
+ #tableViews header{align-self:flex-end;margin-right:57px}
+}
+#tableViews header span{font:600 15px/1.4 "Microsoft JhengHei",system-ui,sans-serif;background:#133846ea;border-left:3px solid #f1ce80;padding:8px 16px;border-radius:3px 14px 14px 3px}
+#tableViews div{display:flex;align-items:center;gap:2px;border-radius:26px;padding:3px;pointer-events:auto;background:#113d4bea;border:1px solid #e3f2e37d;box-shadow:0 2px 12px #1d2e3528}
+#tableViews>div{align-self:center}
+#terrace .air #tableViews button{height:44px;min-width:52px;padding:2px 18px;font-size:15px;border:0;box-shadow:none;color:#fcf8eb;background:transparent;border-radius:24px}
+#terrace .air #tableViews button[aria-pressed=true]{background:#ffe2a4;color:#163949}
+#terrace .air #tableViews button[data-walk=studyUp]{background:#e3f1df;color:#16454b}
+#terrace .air #tableViews button:focus-visible{outline-offset:-4px;outline:3px solid #fff}
+#terrace .air #tableViews button[aria-pressed=true]:focus-visible,#terrace .air #tableViews button[data-walk=studyUp]:focus-visible{outline-color:#124352}
+#terrace.at-desk .air #quiet{position:absolute;top:var(--gap);right:var(--gap);bottom:auto}
+@media(max-width:570px),(max-height:480px){
+ #terrace .air #tableViews button{font-size:14px;padding-inline:13px}
+ #tableViews header span{font-size:13px;padding:6px 10px}
+}
+@media(max-width:360px){
+ #terrace .air #tableViews button{padding-inline:10px}
+}

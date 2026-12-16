@@ -1,0 +1,72 @@
+# Floor 007 概念圖清單（圖檔未作，規格先行）
+# 紅線：主圖 WebP 單檔 <=500 KB、模型單檔 <=3 MB（共用資產庫公告）
+floor: 7
+version: "0.3"
+spec:
+  master: { width: 1920, height: 1080, format: "webp", max_kb: 500 }
+  thumbnail: { width: 640, height: 360, format: "webp", max_kb: 120 }  # provisional
+  total_budget_mb: 5           # provisional，八景主圖加縮圖
+  naming: "floor-007-<scene>-<variant>.webp，縮圖加 -thumb，檔名不帶版本號"
+assets:
+  - id: "lexio-plaza"
+    batch: 1
+    file: "floor-007-lexio-plaza-day.webp"
+    scene_zh: "萊克西奧轉移門廣場"
+    alt_zh: "圓形主街區廣場，白牆遮陽棚與放射環狀街道，烈日下人流往返旅店與市集"
+    status: "spec_only"
+    ai_generated: null         # 實作時填 true/false 並登記工具與授權
+    size_kb: null
+  - id: "arena-day"
+    batch: 1
+    file: "floor-007-arena-day.webp"
+    scene_zh: "沃爾普塔鬥技場日賽"
+    alt_zh: "圓形鬥技場日賽，三層看台、中央鐵盤與四道怪物籠門，砂土戰鬥面"
+    status: "spec_only"
+    ai_generated: null
+    size_kb: null
+  - id: "arena-night"
+    batch: 1
+    file: "floor-007-arena-night.webp"
+    scene_zh: "沃爾普塔鬥技場夜賽"
+    alt_zh: "同機位夜賽，賭場帶燈火與海濱散場人流，鬥技場燈光照亮戰鬥面"
+    status: "spec_only"
+    ai_generated: null
+    size_kb: null
+  - id: "boss-aghyellr"
+    batch: 1
+    file: "floor-007-boss-aghyellr.webp"
+    scene_zh: "守層 Boss 火龍阿吉埃拉"
+    alt_zh: "迷宮塔頂露天圓形競技場，火龍自塔外俯衝入場，影子掠過石場"
+    status: "spec_only"
+    ai_generated: null
+    size_kb: null
+  - id: "volupta-beach-casino"
+    batch: 2
+    file: "floor-007-volupta-beach-casino.webp"
+    scene_zh: "海濱帶與賭場帶"
+    alt_zh: "白沙灘棕櫚林與賭場建築群分帶並列，下注窗口沿環場街道排列"
+    status: "spec_only"
+    ai_generated: null
+    size_kb: null
+  - id: "prairie-capture"
+    batch: 2
+    file: "floor-007-prairie-capture.webp"
+    scene_zh: "韋爾迪亞草原捕捉隊"
+    alt_zh: "常夏草原熱浪扭曲地平線，捕捉隊圍捕草原甲蟲群"
+    status: "spec_only"
+    ai_generated: null
+  - id: "old-arena"
+    batch: 2
+    file: "floor-007-old-arena.webp"
+    scene_zh: "停賽的舊場"
+    alt_zh: "地下二層封存的怪物籠與舊賽程牌，低光與塵埃"
+    status: "spec_only"
+    ai_generated: null
+  - id: "halin-palace-exterior"
+    batch: 2
+    file: "floor-007-halin-palace-exterior.webp"
+    scene_zh: "哈林樹宮外觀"
+    alt_zh: "草原北緣遠望哈林樹宮地標外觀，不畫人物與內部"
+    status: "spec_only"
+    ai_generated: null
+    size_kb: null

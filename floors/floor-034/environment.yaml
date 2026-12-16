@@ -1,4 +1,4 @@
-# 全感官環境規格（Sensory Environment Spec v0.1）
+# 全感官環境規格（Sensory Environment Spec v0.2）
 # 第 34 層：競獵之森與獸道哨站 — 全層規格（主城為基準值，各區差異見 zone 差異表）
 floor: 34
 zone_id: "floor-034-waystation-town"
@@ -85,7 +85,7 @@ sensory_details:
     spatial_acoustics: "疏林中聲音傳播遠且方位清晰，獵人靠聽覺定位獸群；族群崩落區獸鳴層移除，只剩松濤與水聲"
   # 聲景與音樂層依族群分帶切換；跨區移動時以 5 秒淡入淡出過渡，只作用於所在區
   soundscape_by_band:
-    overpopulated:
+    thriving:
       ambient_bed: "松濤＋獸鳴密集，蹄聲頻繁"
       music_layers: 3
     stable:
@@ -100,7 +100,14 @@ sensory_details:
 
 # 生態狀態機：Cardinal 動態刷新配額子系統，引擎每日結算一次，確定性公式無隨機項
 # pop_next = clamp(pop + growth - harvest - migration_out + migration_in, 0, 100)
-# growth = growth_rate * pop * (1 - pop / 100)；harvest = hunting_pressure * harvest_per_kill
+# growth = growth_rate * max(pop, growth_floor_pop) * (1 - pop / 100)（休獵區乘 rest_rotation_growth_multiplier，合法 harvest = 0，未登記獵壓照常結算）
+#   growth_floor_pop 為鄰區個體滲入的最低回復：指數歸零不永久滅絕，休獵下以週計回升
+# harvest = hunting_pressure * harvest_per_kill（hunting_pressure 為加權擊殺當量，含採礦/採集生態破壞值）
+# migration：結算中間值低於 migration_threshold 且非休獵中的區為崩落遷徙源，
+#   migration_out = migration_rate * 中間值（中間值 <20，故單日遷出自然 <3 點）；
+#   等分流入相鄰獵區（守恆流動，哨站鎮為守鎮事件衝擊點、不接收遷徙量；
+#   流入已達 100 的區超出部分不計，為 clamp 損耗）；休獵區不遷徙流出，獸群在原地安定；
+#   五區同時結算，遷徙以中間值計算後一次套用（demo docs/demos/floor-034/ 為參考實作）
 ecology:
   tick: "daily"
   board_update: "hourly"
@@ -109,28 +116,52 @@ ecology:
   harvest_per_kill: 0.02
   migration_threshold: 20
   migration_rate: 0.15
-  migration_daily_cap: 8
   rest_rotation_growth_multiplier: 2.0
+  growth_floor_pop: 6.0
+  harvest_weights:  # 獵壓加權擊殺當量，harvest 以加權隻數計
+    herbivore: 1
+    predator: 2
+    elite: 4
+    rare: 5
+  quota_shares:  # 每區每日平衡擊殺量分配，告示板公開獵壓分帳（系統依獵權類別聚合，不公開身分）
+    rights_holder: 0.50
+    trial_license: 0.30
+    casual_quota: 0.20
+  respawn_decay:  # 當日獵壓接近配額時刷新率即時衰減，堵結算前狂獵
+    start_at_quota_fraction: 0.8
+    min_respawn_fraction: 0.25
+  damage_values:  # 生態破壞值，等同加權隻計入 harvest 與分帳
+    highland_mithril_per_block: 15
+    ancient_amber_resin_per_portion: 10
+  experience_weights:  # 經驗帶同獵壓權重分級（草食為基準）
+    herbivore: 1.0
+    predator: 1.6
+    elite: 6.0
+    rare: 4.0
+  level_diff_decay:  # 玩家高於怪物 3 級以上，經驗與掉落品質每級乘算遞減
+    start_level_gap: 3
+    per_level_multiplier: 0.85
+    floor_fraction: 0.30
   collapse_consequences:
     summon_exp_drop: "none"
-    license_holder_suspension_weeks: 1
+    license_holder_suspension_weeks: 1  # 僅持有者分帳超配額且為最大超額來源時適用；未登記獵壓造成者不連帶
     boss_downhill_event_after_days: 3
   bands:
-    - name: "overpopulated"
+    - name: "thriving"
       name_zh: "繁盛"
-      range: [70, 100]
+      range: "[70, 100]"  # 半開區間，下同
       effect: "怪物密度高、菁英出現率上升、菁英怪領地行為主動獵殺玩家隊伍"
     - name: "stable"
       name_zh: "穩定"
-      range: [40, 69]
+      range: "[40, 70)"
       effect: "正常刷新與掉落"
     - name: "depleted"
       name_zh: "枯竭"
-      range: [20, 39]
+      range: "[20, 40)"
       effect: "刷新變慢、掉落品質下降、稀有種消失、告示板標黃"
     - name: "collapsed"
       name_zh: "崩落"
-      range: [0, 19]
+      range: "[0, 20)"
       effect: "獸群遷徙衝擊相鄰區與哨站鎮外護欄線、獸鳴層移除、影響 Boss 召喚狂暴程度"
   zones:
     - zone_id: "floor-034-waystation-town"

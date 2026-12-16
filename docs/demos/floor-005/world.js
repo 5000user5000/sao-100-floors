@@ -1,0 +1,1311 @@
+// SAO 100 Floors — Floor 005 browser walk prototype v0.3 (MIT)
+// 卡爾路因無菌圈廣場 → 北熏蒸門 → 螢光菌毯外環一小段（感官對比原型）
+// Shared Sky (docs/shared/sky) + Shared BGM (docs/shared/audio/bgm-player.js) via relative imports.
+
+import * as THREE from 'three';
+import { AincradClock } from '../../shared/sky/sky-core.js';
+import { AincradSky, loadStarData, loadPreset, createBlockedProxy } from '../../shared/sky/sky-render.js';
+import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
+
+const SPEC = {
+  eyeHeight: 1.62,
+  walkSpeed: 4.5,
+  runSpeed: 8.2,
+  matSlowdown: 0.78, // environment.yaml: move_speed_modifier_on_mat ~ -25%
+  plazaRadius: 32,
+  gateSouthZ: -30.5,
+  gateNorthZ: -41.5,
+  gateHalfW: 3.6,
+  beltMinZ: -110,
+  beltHalfW: 33,
+  zones: {
+    plaza: {
+      name: '無菌圈・轉移門廣場',
+      cls: '',
+      temp: 22.0,
+      hum: 28,
+      vis: 92,
+      scent: '乾燥石灰與微硫磺',
+      fogColor: 0xd5dcd7,
+      fogDensity: 0.0028,
+    },
+    gate: {
+      name: '北熏蒸門・消毒氣室',
+      cls: 'gate',
+      temp: 26.5,
+      hum: 68,
+      vis: 28,
+      scent: '硫磺蒸氣與煮醋清香',
+      fogColor: 0xbac7c3,
+      fogDensity: 0.048,
+    },
+    belt: {
+      name: '螢光菌毯外環・北段遺跡',
+      cls: 'wet',
+      temp: 17.0,
+      hum: 90,
+      vis: 18,
+      scent: '濕熱土腥與發酵麥糊甜味',
+      fogColor: 0x1b3d42, // matches docs/shared/sky/presets/floor-005.json
+      fogDensity: 0.037,
+    },
+  },
+};
+
+// Deterministic PRNG for consistent ruin / mycelium layout
+let seed = 5005;
+const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = (a, b, x) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+// ─── Procedural Canvas Textures (zero external large image assets) ────────────
+function makeTexture(w, h, paint, repeat = [1, 1], srgb = true) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  paint(g, w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat[0], repeat[1]);
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function limeSlabTexture() {
+  return makeTexture(512, 512, (g, w, h) => {
+    g.fillStyle = '#e4e0d5';
+    g.fillRect(0, 0, w, h);
+    const cols = 4, rows = 4, cw = w / cols, ch = h / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const shade = 222 + Math.floor(rand() * 18);
+        g.fillStyle = `rgb(${shade},${shade - 3},${shade - 10})`;
+        const off = (r % 2) * (cw * 0.5);
+        g.fillRect((c * cw + off) % w + 2, r * ch + 2, cw - 4, ch - 4);
+      }
+    }
+    // Fine chalky dust & dry stone grain
+    for (let i = 0; i < 3600; i++) {
+      const v = 200 + Math.floor(rand() * 52);
+      g.fillStyle = `rgba(${v},${v - 2},${v - 6},0.22)`;
+      g.fillRect(rand() * w, rand() * h, 1 + rand() * 3, 1 + rand() * 3);
+    }
+    g.strokeStyle = 'rgba(135, 130, 118, 0.45)';
+    g.lineWidth = 2;
+    for (let r = 0; r <= rows; r++) {
+      g.beginPath(); g.moveTo(0, r * ch); g.lineTo(w, r * ch); g.stroke();
+    }
+    for (let c = 0; c <= cols; c++) {
+      g.beginPath(); g.moveTo(c * cw, 0); g.lineTo(c * cw, h); g.stroke();
+    }
+  }, [16, 16]);
+}
+
+function limeWallTexture() {
+  return makeTexture(256, 256, (g, w, h) => {
+    g.fillStyle = '#ddd9ce';
+    g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 32) {
+      g.strokeStyle = 'rgba(145,140,128,0.35)';
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+      const shift = ((y / 32) % 2) * 32;
+      for (let x = shift; x < w; x += 64) {
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke();
+      }
+    }
+    for (let i = 0; i < 1600; i++) {
+      const v = 208 + Math.floor(rand() * 44);
+      g.fillStyle = `rgba(${v},${v - 3},${v - 9},0.28)`;
+      g.fillRect(rand() * w, rand() * h, 2, 2);
+    }
+  }, [18, 2]);
+}
+
+function dampRuinGroundTexture() {
+  return makeTexture(512, 512, (g, w, h) => {
+    g.fillStyle = '#182528';
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4200; i++) {
+      const r = rand();
+      g.fillStyle = r < 0.55
+        ? `rgba(${24 + rand() * 20},${38 + rand() * 22},${42 + rand() * 22},0.55)`
+        : r < 0.85
+          ? `rgba(${18 + rand() * 18},${58 + rand() * 34},${52 + rand() * 30},0.45)`
+          : `rgba(${45 + rand() * 35},${175 + rand() * 55},${160 + rand() * 50},0.22)`;
+      g.beginPath();
+      g.ellipse(rand() * w, rand() * h, 1.5 + rand() * 7, 1 + rand() * 4, rand() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    // Fine branching mycelium filaments
+    g.strokeStyle = 'rgba(66, 224, 200, 0.28)';
+    g.lineWidth = 1.4;
+    for (let i = 0; i < 48; i++) {
+      let x = rand() * w, y = rand() * h;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let s = 0; s < 6; s++) {
+        x += (rand() - 0.5) * 42;
+        y += (rand() - 0.5) * 42;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+  }, [16, 18]);
+}
+
+function ruinStoneTexture() {
+  return makeTexture(256, 256, (g, w, h) => {
+    g.fillStyle = '#2d3739';
+    g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 32) {
+      for (let x = 0; x < w; x += 64) {
+        const off = ((y / 32) % 2) * 32;
+        const b = 36 + Math.floor(rand() * 24);
+        g.fillStyle = `rgb(${b},${b + 8},${b + 10})`;
+        g.fillRect((x + off) % w + 2, y + 2, 60, 28);
+      }
+    }
+    for (let i = 0; i < 520; i++) {
+      g.fillStyle = `rgba(${34 + rand() * 25},${110 + rand() * 65},${100 + rand() * 55},0.22)`;
+      g.beginPath();
+      g.arc(rand() * w, h * (0.45 + rand() * 0.55), 2 + rand() * 9, 0, Math.PI * 2);
+      g.fill();
+    }
+  }, [2, 2]);
+}
+
+function signTexture(title, subtitle, bg = '#252c2b', fg = '#efe9d8', accent = '#b8a87e') {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 160;
+  const g = c.getContext('2d');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 512, 160);
+  g.strokeStyle = accent;
+  g.lineWidth = 6;
+  g.strokeRect(10, 10, 492, 140);
+  g.fillStyle = fg;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '600 44px "Noto Sans TC", "PingFang TC", sans-serif';
+  g.fillText(title, 256, 66);
+  g.fillStyle = accent;
+  g.font = '500 22px ui-monospace, Menlo, sans-serif';
+  g.fillText(subtitle, 256, 118);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function softRadialTexture(innerRgba, outerRgba) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, innerRgba);
+  gr.addColorStop(0.45, innerRgba);
+  gr.addColorStop(1, outerRgba);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ─── Main World Entry ────────────────────────────────────────────────────────
+export async function startWorld() {
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('world');
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.02;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(SPEC.zones.plaza.fogColor);
+  scene.fog = new THREE.FogExp2(SPEC.zones.plaza.fogColor, SPEC.zones.plaza.fogDensity);
+
+  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.15, 20000);
+  camera.rotation.order = 'YXZ';
+
+  // Lights driven by AincradSky + local microclimate contrast
+  const hemiLight = new THREE.HemisphereLight(0xeef2ee, 0x8d897c, 1.25);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight(0xfff9ee, 1.45);
+  dirLight.position.set(45, 95, 35);
+  scene.add(dirLight);
+  scene.add(dirLight.target);
+
+  // Local neutral-warm Sterile Ring overhead fill (keeps plaza clean & dry even at real JST night)
+  const plazaFill = new THREE.PointLight(0xfff6e5, 1.5, 58, 1.15);
+  plazaFill.position.set(0, 14, 0);
+  scene.add(plazaFill);
+
+  // ─── Shared Sky (docs/shared/sky, relative path) ──────────────────────────
+  let sky = null;
+  const skyClock = new AincradClock(); // Real time (JST) by default
+  let skyPreviewMode = 0; // 0: real JST, 1: night preview, 2: noon preview
+
+  async function initSharedSky() {
+    try {
+      await loadStarData();
+      const preset = await loadPreset('../../shared/sky/presets/floor-005.json');
+      sky = new AincradSky({ renderer, scene, camera, preset });
+      const blockedCeiling = createBlockedProxy(preset, { color: 0x162226 });
+      scene.add(blockedCeiling);
+    } catch (err) {
+      console.warn('[floor-005] Shared sky fallback:', err);
+    }
+  }
+  initSharedSky();
+
+  // ─── Colliders Registry ───────────────────────────────────────────────────
+  const boxColliders = [];    // { minX, maxX, minZ, maxZ }
+  const circleColliders = []; // { x, z, r }
+  const addBoxCollider = (cx, cz, sx, sz) => {
+    boxColliders.push({ minX: cx - sx / 2, maxX: cx + sx / 2, minZ: cz - sz / 2, maxZ: cz + sz / 2 });
+  };
+  const addCircleCollider = (x, z, r) => circleColliders.push({ x, z, r });
+
+  // ─── Shared Materials ─────────────────────────────────────────────────────
+  const limeFloorMat = new THREE.MeshStandardMaterial({ map: limeSlabTexture(), roughness: 0.88, metalness: 0.02 });
+  const limeWallMat = new THREE.MeshStandardMaterial({ map: limeWallTexture(), roughness: 0.86, metalness: 0.03 });
+  const limeTrimMat = new THREE.MeshStandardMaterial({ color: 0xcbc5b6, roughness: 0.78 });
+  const feltMat = new THREE.MeshStandardMaterial({ color: 0x7b776c, roughness: 0.98 });
+  const roofSlateMat = new THREE.MeshStandardMaterial({ color: 0x5c6362, roughness: 0.82 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xb38e52, metalness: 0.78, roughness: 0.34 });
+  const warmLampMat = new THREE.MeshBasicMaterial({ color: 0xfff0cc });
+  const ruinGroundMat = new THREE.MeshStandardMaterial({ map: dampRuinGroundTexture(), roughness: 0.82, metalness: 0.06 });
+  const ruinWallMat = new THREE.MeshStandardMaterial({ map: ruinStoneTexture(), roughness: 0.92, metalness: 0.05 });
+
+  // ─── 1. Sterile Ring Plaza (無菌圈廣場) ──────────────────────────────────
+  const plazaDisc = new THREE.Mesh(new THREE.CircleGeometry(SPEC.plazaRadius + 1.2, 64), limeFloorMat);
+  plazaDisc.rotation.x = -Math.PI / 2;
+  plazaDisc.position.y = 0.02;
+  scene.add(plazaDisc);
+
+  // Quiet felt-lined walkways inside the Sterile Ring
+  const northWalk = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 30), feltMat);
+  northWalk.rotation.x = -Math.PI / 2;
+  northWalk.position.set(0, 0.03, -16);
+  scene.add(northWalk);
+
+  const eastWalk = new THREE.Mesh(new THREE.PlaneGeometry(16, 3.6), feltMat);
+  eastWalk.rotation.x = -Math.PI / 2;
+  eastWalk.position.set(9.5, 0.03, -4);
+  scene.add(eastWalk);
+
+  // Circular 6 m lime-white perimeter wall (with North opening for Fumigation Gate)
+  const wallSegs = 40;
+  const openHalfAngle = Math.asin((SPEC.gateHalfW + 0.9) / SPEC.plazaRadius);
+  for (let i = 0; i < wallSegs; i++) {
+    const a0 = (i / wallSegs) * Math.PI * 2;
+    const a1 = ((i + 1) / wallSegs) * Math.PI * 2;
+    const am = (a0 + a1) * 0.5;
+    // North is -Z -> angle around PI (x = sin(a)*R, z = cos(a)*R => north at a = PI)
+    const distFromNorth = Math.abs(Math.atan2(Math.sin(am - Math.PI), Math.cos(am - Math.PI)));
+    if (distFromNorth < openHalfAngle) continue;
+
+    const segLen = 2 * SPEC.plazaRadius * Math.sin((a1 - a0) * 0.5) + 0.45;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(segLen, 6.2, 1.4), limeWallMat);
+    wall.position.set(Math.sin(am) * SPEC.plazaRadius, 3.1, Math.cos(am) * SPEC.plazaRadius);
+    wall.rotation.y = am;
+    scene.add(wall);
+
+    // Capstone & buttress pilaster every second segment
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.1, 0.45, 1.75), limeTrimMat);
+    cap.position.set(Math.sin(am) * SPEC.plazaRadius, 6.35, Math.cos(am) * SPEC.plazaRadius);
+    cap.rotation.y = am;
+    scene.add(cap);
+
+    if (i % 2 === 0) {
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(1.1, 6.6, 1.9), limeTrimMat);
+      pilaster.position.set(Math.sin(a0) * (SPEC.plazaRadius - 0.1), 3.3, Math.cos(a0) * (SPEC.plazaRadius - 0.1));
+      pilaster.rotation.y = a0;
+      scene.add(pilaster);
+    }
+  }
+
+  // Sealed South Fumigation Gate facade (visual symmetry matching lore: N/S gates)
+  const southGate = new THREE.Group();
+  southGate.position.set(0, 0, SPEC.plazaRadius - 0.4);
+  const sLintel = new THREE.Mesh(new THREE.BoxGeometry(10.5, 7.6, 2.2), limeWallMat);
+  sLintel.position.y = 3.8;
+  southGate.add(sLintel);
+  const sDoor = new THREE.Mesh(new THREE.BoxGeometry(5.2, 4.8, 2.4), new THREE.MeshStandardMaterial({ color: 0x6f6a60, roughness: 0.85 }));
+  sDoor.position.y = 2.4;
+  southGate.add(sDoor);
+  const sSign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.25), new THREE.MeshBasicMaterial({ map: signTexture('南熏蒸門（檢修中）', 'SOUTH FUMIGATION GATE') }));
+  sSign.position.set(0, 5.9, -1.16);
+  sSign.rotation.y = Math.PI;
+  southGate.add(sSign);
+  scene.add(southGate);
+
+  // Transfer Gate (轉移門) at origin (0, 0)
+  const gateGroup = new THREE.Group();
+  const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.3, 0.35, 32), limeTrimMat);
+  dais1.position.y = 0.175;
+  gateGroup.add(dais1);
+  const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(3.7, 4.0, 0.25, 32), limeFloorMat);
+  dais2.position.y = 0.47;
+  gateGroup.add(dais2);
+  for (const sx of [-3.1, 3.1]) {
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.95, 5.8, 0.95), limeWallMat);
+    pylon.position.set(sx, 3.3, 0);
+    gateGroup.add(pylon);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 5.2, 1.15), brassMat);
+    fin.position.set(sx, 3.3, 0);
+    gateGroup.add(fin);
+    addCircleCollider(sx, 0, 0.72);
+  }
+  const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.7, 1.15), limeTrimMat);
+  gateBeam.position.set(0, 6.25, 0);
+  gateGroup.add(gateBeam);
+
+  const portalRing = new THREE.Mesh(
+    new THREE.TorusGeometry(2.35, 0.14, 12, 48),
+    new THREE.MeshBasicMaterial({ color: 0x9de6f5 })
+  );
+  portalRing.position.set(0, 3.35, 0);
+  gateGroup.add(portalRing);
+
+  const portalVeil = new THREE.Mesh(
+    new THREE.CircleGeometry(2.22, 36),
+    new THREE.MeshBasicMaterial({ color: 0xbaf0fa, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
+  );
+  portalVeil.position.set(0, 3.35, 0);
+  gateGroup.add(portalVeil);
+  scene.add(gateGroup);
+
+  // Culture Hall (培養槽大廳) — East-Northeast of plaza
+  function buildCultureHall(x, z) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = -Math.PI / 2 - 0.18;
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(13, 6.4, 8.2), limeWallMat);
+    body.position.y = 3.2;
+    g.add(body);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.65, 8.8), roofSlateMat);
+    roof.position.y = 6.65;
+    g.add(roof);
+    const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 3.2, 10), limeTrimMat);
+    chimney.position.set(4.5, 8.1, -1.8);
+    g.add(chimney);
+
+    // Viewing bay windows with glowing culture vat silhouettes
+    const bayMat = new THREE.MeshBasicMaterial({ color: 0x2a3335 });
+    const vatMat = new THREE.MeshBasicMaterial({ color: 0xffe0a6 });
+    for (const bx of [-3.6, 0, 3.6]) {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.7, 0.25), bayMat);
+      frame.position.set(bx, 2.7, 4.12);
+      g.add(frame);
+      const vat = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.9, 12), vatMat);
+      vat.position.set(bx, 2.55, 4.22);
+      g.add(vat);
+    }
+
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.2, 1.55),
+      new THREE.MeshBasicMaterial({ map: signTexture('培養槽大廳', 'CULTURE HALL · STERILE VATS') })
+    );
+    sign.position.set(0, 5.15, 4.18);
+    g.add(sign);
+
+    scene.add(g);
+    addBoxCollider(x, z, 9.2, 13.4);
+  }
+  buildCultureHall(20.5, -10.5);
+
+  // Titration Hall (滴定廳・藥劑師公會) — East-Southeast of plaza
+  function buildTitrationHall(x, z) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = -Math.PI / 2 + 0.35;
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(10.8, 5.6, 7.2), limeWallMat);
+    body.position.y = 2.8;
+    g.add(body);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(7.2, 2.4, 4), roofSlateMat);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 6.75;
+    g.add(roof);
+
+    for (const wx of [-3.0, 3.0]) {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.1), warmLampMat);
+      win.position.set(wx, 2.7, 3.63);
+      g.add(win);
+    }
+    const door = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.2, 0.2), new THREE.MeshStandardMaterial({ color: 0x5c4c3c, roughness: 0.85 }));
+    door.position.set(0, 1.6, 3.62);
+    g.add(door);
+
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.6, 1.4),
+      new THREE.MeshBasicMaterial({ map: signTexture('滴定廳', 'TITRATION HALL · APOTHECARY') })
+    );
+    sign.position.set(0, 4.55, 3.66);
+    g.add(sign);
+
+    scene.add(g);
+    addBoxCollider(x, z, 8.6, 10.6);
+  }
+  buildTitrationHall(18.5, 13.5);
+
+  // Logout Monolith (登出石碑 — quiet small Easter egg volume at West edge; no HUD CTA, no big banner)
+  (function buildLogoutMonolith(x, z) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = Math.PI / 2 - 0.14;
+
+    const grayStone = new THREE.MeshStandardMaterial({ color: 0x7c8080, roughness: 0.92, metalness: 0.04 });
+    const darkRecess = new THREE.MeshStandardMaterial({ color: 0x434849, roughness: 0.85 });
+    const buttonStone = new THREE.MeshStandardMaterial({ color: 0x9aa09e, roughness: 0.65, metalness: 0.12 });
+
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.36, 1.45), limeTrimMat);
+    plinth.position.y = 0.18;
+    g.add(plinth);
+
+    const stele = new THREE.Mesh(new THREE.BoxGeometry(1.42, 4.15, 0.68), grayStone);
+    stele.position.y = 2.36;
+    g.add(stele);
+
+    // Subtle recessed circular button on front face
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.08, 24), darkRecess);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(0, 1.48, 0.34);
+    g.add(rim);
+
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 24), buttonStone);
+    btn.rotation.x = Math.PI / 2;
+    btn.position.set(0, 1.48, 0.37);
+    g.add(btn);
+
+    scene.add(g);
+    addBoxCollider(x, z, 1.9, 2.3);
+  })(-21.5, -4.5);
+
+  // Sterile Ring Stone Lanterns along the walkway & plaza rim
+  const lanternCoords = [
+    [-4.8, -10], [4.8, -10], [-4.8, -22], [4.8, -22],
+    [-12, 8], [10, 4], [-14, -15],
+  ];
+  for (const [lx, lz] of lanternCoords) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 3.2, 8), limeTrimMat);
+    post.position.set(lx, 1.6, lz);
+    scene.add(post);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), warmLampMat);
+    bulb.position.set(lx, 3.35, lz);
+    scene.add(bulb);
+    addCircleCollider(lx, lz, 0.38);
+  }
+
+  // ─── 2. North Fumigation Gate (北熏蒸門) ─────────────────────────────────
+  const fGate = new THREE.Group();
+  const gateMidZ = (SPEC.gateSouthZ + SPEC.gateNorthZ) * 0.5; // -36
+  const gateLen = Math.abs(SPEC.gateNorthZ - SPEC.gateSouthZ); // 11 m
+
+  // Dry-to-damp threshold floor inside the corridor
+  const gateFloor = new THREE.Mesh(new THREE.PlaneGeometry(9.2, gateLen + 2), limeFloorMat);
+  gateFloor.rotation.x = -Math.PI / 2;
+  gateFloor.position.set(0, 0.03, gateMidZ);
+  fGate.add(gateFloor);
+
+  // Twin heavy gate walls & watch towers flanking the corridor
+  for (const side of [-1, 1]) {
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(3.4, 8.6, gateLen + 1.2), limeWallMat);
+    tower.position.set(side * 6.0, 4.3, gateMidZ);
+    fGate.add(tower);
+
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.5, gateLen + 1.5), limeTrimMat);
+    trim.position.set(side * 6.0, 8.75, gateMidZ);
+    fGate.add(trim);
+
+    // Brass steam pipes lining the inside of the fumigation corridor
+    for (const pz of [-32.5, -36, -39.5]) {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.8, 8), brassMat);
+      pipe.position.set(side * 4.22, 2.4, pz);
+      fGate.add(pipe);
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 0.35, 8), brassMat);
+      nozzle.rotation.z = side * Math.PI / 2;
+      nozzle.position.set(side * 4.02, 1.35, pz);
+      fGate.add(nozzle);
+    }
+  }
+
+  // Overhead corridor roof & lintel arches
+  const gateRoof = new THREE.Mesh(new THREE.BoxGeometry(10.8, 1.4, gateLen + 1.0), limeWallMat);
+  gateRoof.position.set(0, 6.2, gateMidZ);
+  fGate.add(gateRoof);
+
+  const northGateSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.6, 1.5),
+    new THREE.MeshBasicMaterial({ map: signTexture('北熏蒸門', 'NORTH FUMIGATION GATE · STERILE BOUNDARY') })
+  );
+  northGateSign.position.set(0, 6.25, SPEC.gateSouthZ + 0.55);
+  fGate.add(northGateSign);
+
+  const outerGateSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.6, 1.5),
+    new THREE.MeshBasicMaterial({ map: signTexture('無菌圈入口', 'STERILE RING · FUMIGATION CHAMBER', '#1a2b2d', '#d6f0ea', '#5ce8cf') })
+  );
+  outerGateSign.position.set(0, 6.25, SPEC.gateNorthZ - 0.55);
+  outerGateSign.rotation.y = Math.PI;
+  fGate.add(outerGateSign);
+
+  // Hanging copper disinfection bell inside the gate
+  const bellGeo = new THREE.LatheGeometry(
+    [[0, 0.45], [0.12, 0.42], [0.22, 0.28], [0.28, 0.1], [0.35, 0]].map(([r, y]) => new THREE.Vector2(r, y)),
+    16
+  );
+  const gateBell = new THREE.Mesh(bellGeo, brassMat);
+  gateBell.position.set(0, 4.75, gateMidZ);
+  fGate.add(gateBell);
+  const bellRope = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), brassMat);
+  bellRope.position.set(0, 5.4, gateMidZ);
+  fGate.add(bellRope);
+
+  const gateLight = new THREE.PointLight(0xffdfaa, 1.2, 18, 1.4);
+  gateLight.position.set(0, 5.1, gateMidZ);
+  fGate.add(gateLight);
+  scene.add(fGate);
+
+  // Steam / Mist particle curtain inside the Fumigation Gate
+  const steamTex = softRadialTexture('rgba(235, 245, 240, 0.65)', 'rgba(235, 245, 240, 0)');
+  const steamCount = 240;
+  const steamGeo = new THREE.BufferGeometry();
+  const steamPos = new Float32Array(steamCount * 3);
+  const steamVel = new Float32Array(steamCount);
+  for (let i = 0; i < steamCount; i++) {
+    steamPos[i * 3] = (rand() - 0.5) * 8.0;
+    steamPos[i * 3 + 1] = 0.2 + rand() * 4.8;
+    steamPos[i * 3 + 2] = SPEC.gateNorthZ + rand() * gateLen;
+    steamVel[i] = 0.55 + rand() * 0.9;
+  }
+  steamGeo.setAttribute('position', new THREE.BufferAttribute(steamPos, 3));
+  const steamMat = new THREE.PointsMaterial({
+    map: steamTex,
+    color: 0xe6f0ec,
+    size: 2.8,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  const steamParticles = new THREE.Points(steamGeo, steamMat);
+  scene.add(steamParticles);
+
+  // ─── 3. Glow Mat Belt Outer Ring Segment (螢光菌毯外環一小段) ────────────
+  const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(140, 120), ruinGroundMat);
+  outerGround.rotation.x = -Math.PI / 2;
+  outerGround.position.set(0, 0, -86);
+  scene.add(outerGround);
+
+  // Cracked damp ruin flagstones forming the north road out of the gate
+  const flagstoneMat = new THREE.MeshStandardMaterial({ color: 0x354346, roughness: 0.78 });
+  for (let z = -43; z >= -106; z -= 3.2) {
+    const curveX = Math.sin((z + 43) * 0.055) * 3.4;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(3.8 + rand() * 1.1, 0.08, 2.3 + rand() * 0.4), flagstoneMat);
+    slab.position.set(curveX + (rand() - 0.5) * 0.4, 0.03, z);
+    slab.rotation.y = (rand() - 0.5) * 0.12;
+    scene.add(slab);
+  }
+
+  // Bioluminescent mycelium mat patches on the damp ground
+  const glowMats = [];
+  const matPatchTex = softRadialTexture('rgba(62, 245, 214, 0.9)', 'rgba(18, 92, 92, 0)');
+  const matPalette = [0x2ce8c8, 0x3fe0f5, 0x52ebaa];
+  for (let i = 0; i < 46; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const z = -44 - rand() * 64;
+    const roadX = Math.sin((z + 43) * 0.055) * 3.4;
+    const spread = rand() < 0.25 ? (rand() - 0.5) * 6 : side * (3.2 + rand() * 22);
+    const x = clamp(roadX + spread, -31, 31);
+    const radius = 1.6 + rand() * 3.8;
+    const col = matPalette[i % matPalette.length];
+    const m = new THREE.MeshBasicMaterial({
+      map: matPatchTex,
+      color: col,
+      transparent: true,
+      opacity: 0.58 + rand() * 0.28,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), m);
+    patch.rotation.x = -Math.PI / 2;
+    patch.rotation.z = rand() * Math.PI * 2;
+    patch.position.set(x, 0.06 + (i % 5) * 0.004, z);
+    scene.add(patch);
+    glowMats.push({ mat: m, base: m.opacity, phase: rand() * Math.PI * 2 });
+  }
+
+  // Bioluminescent Mushroom Clusters (螢光菌傘)
+  const capProfile = [
+    [0.01, 0.52], [0.22, 0.5], [0.58, 0.4], [0.88, 0.24], [1.0, 0.06], [0.92, 0.0], [0.45, 0.1],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const capGeo = new THREE.LatheGeometry(capProfile, 16);
+  const stemGeo = new THREE.CylinderGeometry(0.08, 0.14, 1.0, 8);
+  stemGeo.translate(0, 0.5, 0);
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0xaad4cc, roughness: 0.75, emissive: 0x0f3b38, emissiveIntensity: 0.45 });
+
+  const glowingCapMats = [
+    new THREE.MeshStandardMaterial({ color: 0x3ef5d8, emissive: 0x20d4be, emissiveIntensity: 1.55, roughness: 0.45 }),
+    new THREE.MeshStandardMaterial({ color: 0x56dcff, emissive: 0x1ea8d8, emissiveIntensity: 1.45, roughness: 0.45 }),
+    new THREE.MeshStandardMaterial({ color: 0x76f0a8, emissive: 0x25c47c, emissiveIntensity: 1.4, roughness: 0.45 }),
+  ];
+
+  const clusterAnchors = [
+    [-6.5, -49], [7.2, -52], [-11.5, -58], [10.5, -62],
+    [-6.2, -68], [8.5, -73], [-14.0, -78], [13.2, -82],
+    [-7.4, -89], [6.8, -94], [-11.5, -101], [10.8, -103],
+    [-21, -60], [22, -66], [-23, -84], [20, -90],
+  ];
+  for (let c = 0; c < clusterAnchors.length; c++) {
+    const [cx, cz] = clusterAnchors[c];
+    const count = 4 + Math.floor(rand() * 5);
+    for (let k = 0; k < count; k++) {
+      const a = rand() * Math.PI * 2;
+      const d = rand() * 2.1;
+      const scale = 0.32 + rand() * 1.15;
+      const h = (0.55 + rand() * 1.15) * scale;
+      const g = new THREE.Group();
+      g.position.set(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d);
+      g.rotation.z = (rand() - 0.5) * 0.24;
+      g.rotation.x = (rand() - 0.5) * 0.24;
+
+      const stem = new THREE.Mesh(stemGeo, stemMat);
+      stem.scale.set(scale, h, scale);
+      g.add(stem);
+
+      const cap = new THREE.Mesh(capGeo, glowingCapMats[(c + k) % glowingCapMats.length]);
+      cap.scale.set(scale * 0.95, scale * 0.72, scale * 0.95);
+      cap.position.y = h;
+      g.add(cap);
+      scene.add(g);
+    }
+    addCircleCollider(cx, cz, 1.35);
+  }
+
+  // Strategic cool cyan-teal bioluminescent PointLights lighting wet ruin stones
+  const bioLights = [];
+  for (const [lx, lz, col] of [
+    [-7, -53, 0x2cead0],
+    [8, -68, 0x3ecbf5],
+    [-8, -86, 0x3ef0b4],
+    [6, -102, 0x2cead0],
+  ]) {
+    const pt = new THREE.PointLight(col, 2.2, 28, 1.3);
+    pt.position.set(lx, 2.6, lz);
+    scene.add(pt);
+    bioLights.push({ light: pt, base: 2.2, phase: rand() * Math.PI * 2 });
+  }
+
+  // Ruined Stone Walls, Broken Columns & Archways (遺跡石牆)
+  const ruinWalls = [
+    { x: -16, z: -55, w: 1.6, h: 5.4, d: 12, ry: 0.12 },
+    { x: 16.5, z: -59, w: 1.8, h: 4.8, d: 14, ry: -0.15 },
+    { x: -19, z: -77, w: 1.8, h: 6.8, d: 16, ry: -0.08 },
+    { x: 18, z: -83, w: 1.7, h: 5.6, d: 15, ry: 0.14 },
+    { x: -15.5, z: -99, w: 1.6, h: 4.4, d: 12, ry: 0.18 },
+    { x: 15.5, z: -101, w: 1.8, h: 6.2, d: 13, ry: -0.12 },
+    // Outer perimeter ruin cliff walls keeping the outer corridor visually framed
+    { x: -35, z: -76, w: 3.0, h: 14, d: 74, ry: 0 },
+    { x: 35, z: -76, w: 3.0, h: 14, d: 74, ry: 0 },
+  ];
+  for (const rw of ruinWalls) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(rw.w, rw.h, rw.d), ruinWallMat);
+    mesh.position.set(rw.x, rw.h * 0.5, rw.z);
+    mesh.rotation.y = rw.ry;
+    scene.add(mesh);
+    if (Math.abs(rw.x) < 30) {
+      addBoxCollider(rw.x, rw.z, rw.w + 1.1, rw.d + 0.5);
+    }
+  }
+
+  // Broken ruin arch spanning the road around z = -76
+  for (const sx of [-6.8, 6.8]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 8.2, 10), ruinWallMat);
+    col.position.set(sx, 4.1, -76);
+    scene.add(col);
+    addCircleCollider(sx, -76, 1.25);
+  }
+  const archTop = new THREE.Mesh(new THREE.BoxGeometry(15.2, 1.35, 1.9), ruinWallMat);
+  archTop.position.set(0, 8.3, -76);
+  archTop.rotation.z = 0.04;
+  scene.add(archTop);
+
+  // Northern boundary: mycelium-choked ruined barricade toward North Pass (B1)
+  const northWall = new THREE.Mesh(new THREE.BoxGeometry(72, 9.5, 4.2), ruinWallMat);
+  northWall.position.set(0, 4.75, -114.5);
+  scene.add(northWall);
+  // Dense glowing mycelium curtain draping the northern barricade
+  for (let x = -18; x <= 18; x += 3.6) {
+    const cap = new THREE.Mesh(capGeo, glowingCapMats[Math.abs(Math.round(x)) % glowingCapMats.length]);
+    const s = 1.1 + rand() * 1.2;
+    cap.scale.set(s, s * 0.8, s);
+    cap.position.set(x + (rand() - 0.5), 1.4 + rand() * 4.2, -112.2);
+    cap.rotation.x = Math.PI * 0.38;
+    scene.add(cap);
+  }
+
+  // Underground cavern ceiling ribs above the outer belt (leaves Sterile Ring skylight open!)
+  const cavernMat = new THREE.MeshStandardMaterial({ color: 0x162225, roughness: 0.96, side: THREE.DoubleSide });
+  for (let z = -54; z >= -114; z -= 18) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(38, 3.2, 8, 28, Math.PI), cavernMat);
+    rib.position.set(0, 4, z);
+    scene.add(rib);
+  }
+  const outerRoofSlab = new THREE.Mesh(new THREE.PlaneGeometry(110, 86), cavernMat);
+  outerRoofSlab.rotation.x = Math.PI / 2;
+  outerRoofSlab.position.set(0, 34, -88);
+  scene.add(outerRoofSlab);
+
+  // Drifting bioluminescent spore motes in the outer belt
+  const sporeTex = softRadialTexture('rgba(110, 255, 228, 0.95)', 'rgba(60, 220, 200, 0)');
+  const sporeCount = 520;
+  const sporeGeo = new THREE.BufferGeometry();
+  const sporePos = new Float32Array(sporeCount * 3);
+  const sporePhase = new Float32Array(sporeCount);
+  for (let i = 0; i < sporeCount; i++) {
+    sporePos[i * 3] = (rand() - 0.5) * 64;
+    sporePos[i * 3 + 1] = 0.35 + rand() * 7.5;
+    sporePos[i * 3 + 2] = -42 - rand() * 68;
+    sporePhase[i] = rand() * Math.PI * 2;
+  }
+  sporeGeo.setAttribute('position', new THREE.BufferAttribute(sporePos, 3));
+  const sporeMat = new THREE.PointsMaterial({
+    map: sporeTex,
+    color: 0x7fffe4,
+    size: 0.42,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const spores = new THREE.Points(sporeGeo, sporeMat);
+  scene.add(spores);
+
+  // ─── Shared BGM + Browser Autoplay Handling + Gate SFX ───────────────────
+  let audioActivated = false;
+  let soundOn = true;
+  let fallbackActive = false;
+  let ac = null, sfxMaster = null, fallbackGain = null, fallbackFilter = null, fallbackOsc = null;
+  let currentBgmTrack = 'town';
+
+  const bgm = new BgmCrossfader({
+    tracks: {
+      town: '../floor-001/audio/floor-001-town-beginnings.ogg',
+      plains: '../floor-001/audio/floor-001-emerald-plains.ogg',
+      combat: '../floor-001/audio/floor-001-field-combat.ogg',
+      boss: '../floor-001/audio/floor-001-boss-illfang.ogg',
+    },
+    baseVolumes: { town: 0.40, plains: 0.48, combat: 0.52, boss: 0.56 },
+    fadeInMs: 1800,
+    fadeOutMs: 1400,
+    onFallback: () => {
+      fallbackActive = true;
+      startFallbackBed();
+      updateBgmHud();
+    },
+  });
+
+  function ensureWebAudio() {
+    if (ac) {
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      return ac;
+    }
+    try {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      sfxMaster = ac.createGain();
+      sfxMaster.gain.value = soundOn ? 0.85 : 0;
+      sfxMaster.connect(ac.destination);
+      return ac;
+    } catch {
+      return null;
+    }
+  }
+
+  function startFallbackBed() {
+    if (!audioActivated || fallbackOsc) return;
+    const ctx = ensureWebAudio();
+    if (!ctx) return;
+    try {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = 110;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 320;
+      const gain = ctx.createGain();
+      gain.gain.value = 0.035;
+      osc.connect(filter).connect(gain).connect(sfxMaster);
+      osc.start();
+      fallbackOsc = osc;
+      fallbackFilter = filter;
+      fallbackGain = gain;
+    } catch { /* optional fallback */ }
+  }
+
+  function playFumigationSfx() {
+    if (!audioActivated || !soundOn) return;
+    const ctx = ensureWebAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    // Soft steam hiss (bandpass noise)
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1.4), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1600, t);
+    bp.frequency.exponentialRampToValueAtTime(750, t + 1.2);
+    bp.Q.value = 1.2;
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.001, t);
+    sg.gain.exponentialRampToValueAtTime(0.14, t + 0.18);
+    sg.gain.exponentialRampToValueAtTime(0.0005, t + 1.35);
+    src.connect(bp).connect(sg).connect(sfxMaster);
+    src.start(t);
+
+    // Gentle brass disinfection bell chime
+    for (const [freq, amp] of [[587.3, 0.08], [1174.6, 0.035], [1480, 0.02]]) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(amp, t + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.7);
+      o.connect(g).connect(sfxMaster);
+      o.start(t + 0.05);
+      o.stop(t + 1.75);
+    }
+  }
+
+  function updateBgmHud() {
+    const label = currentBgmTrack === 'plains' ? '外環（plains）' : '無菌圈（town）';
+    if (!audioActivated) {
+      $('hud-bgm').textContent = '待點擊啟動';
+      $('btn-sound').textContent = '🔈 聲音：點擊啟動';
+      $('btn-sound').classList.remove('on');
+    } else if (!soundOn) {
+      $('hud-bgm').textContent = '已靜音';
+      $('btn-sound').textContent = '🔇 聲音：靜音';
+      $('btn-sound').classList.remove('on');
+    } else {
+      $('hud-bgm').textContent = fallbackActive ? `${label}·合成備援` : label;
+      $('btn-sound').textContent = '🔊 聲音：開';
+      $('btn-sound').classList.add('on');
+    }
+  }
+
+  function activateAudioOnGesture() {
+    if (audioActivated) return;
+    audioActivated = true;
+    $('audio-banner').classList.add('hidden');
+    ensureWebAudio();
+    bgm.unlock();
+    bgm.play(currentBgmTrack, { fadeInMs: 2200 });
+    updateBgmHud();
+  }
+
+  function switchZoneBgm(trackId) {
+    if (currentBgmTrack === trackId) return;
+    currentBgmTrack = trackId;
+    if (audioActivated) {
+      bgm.play(trackId, { fadeInMs: 1800, fadeOutMs: 1400 });
+    }
+    updateBgmHud();
+  }
+
+  // ─── Player Controls & Collision ─────────────────────────────────────────
+  const SPAWN = { x: 0, z: 12.5, yaw: 0, pitch: 0.04 };
+  const player = { ...SPAWN };
+  const keys = new Set();
+
+  window.addEventListener('keydown', (e) => {
+    keys.add(e.code);
+  });
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code);
+  });
+
+  const stickEl = $('stick');
+  const knobEl = stickEl.firstElementChild;
+  let stickMove = { x: 0, y: 0 };
+  let movePointer = null;
+  let lookPointer = null;
+  let stickOrigin = null;
+  const pointerPos = {};
+
+  canvas.addEventListener('pointerdown', (e) => {
+    activateAudioOnGesture();
+    const isTouch = e.pointerType === 'touch';
+    if (isTouch && e.clientX < window.innerWidth * 0.5 && movePointer === null) {
+      movePointer = e.pointerId;
+      stickOrigin = { x: e.clientX, y: e.clientY };
+      stickEl.style.display = 'block';
+      stickEl.style.left = `${e.clientX - 58}px`;
+      stickEl.style.top = `${e.clientY - 58}px`;
+    } else if (lookPointer === null) {
+      lookPointer = e.pointerId;
+    }
+    pointerPos[e.pointerId] = { x: e.clientX, y: e.clientY };
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const prev = pointerPos[e.pointerId];
+    if (!prev) return;
+    if (e.pointerId === movePointer && stickOrigin) {
+      const dx = clamp(e.clientX - stickOrigin.x, -48, 48);
+      const dy = clamp(e.clientY - stickOrigin.y, -48, 48);
+      stickMove = { x: dx / 48, y: dy / 48 };
+      knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
+    } else if (e.pointerId === lookPointer) {
+      player.yaw -= (e.clientX - prev.x) * 0.0042;
+      player.pitch = clamp(player.pitch - (e.clientY - prev.y) * 0.0032, -1.15, 1.2);
+    }
+    pointerPos[e.pointerId] = { x: e.clientX, y: e.clientY };
+  });
+
+  const endPointer = (e) => {
+    if (e.pointerId === movePointer) {
+      movePointer = null;
+      stickMove = { x: 0, y: 0 };
+      stickEl.style.display = 'none';
+      knobEl.style.transform = '';
+    }
+    if (e.pointerId === lookPointer) lookPointer = null;
+    delete pointerPos[e.pointerId];
+  };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  function resolveCollisions(nx, nz, prevZ) {
+    const pr = 0.55;
+
+    // 1) World & Sterile Ring boundary geometry
+    const inGateX = Math.abs(nx) < SPEC.gateHalfW - pr;
+    if (prevZ >= SPEC.gateSouthZ && nz >= SPEC.gateSouthZ) {
+      // Inside Sterile Ring plaza: keep inside circular limestone wall except north gate opening
+      const r = Math.hypot(nx, nz);
+      const maxR = SPEC.plazaRadius - 1.15;
+      if (r > maxR && !(nz < -26 && inGateX)) {
+        const s = maxR / r;
+        nx *= s;
+        nz *= s;
+      }
+    } else if (nz < SPEC.gateSouthZ && nz > SPEC.gateNorthZ) {
+      // Inside North Fumigation Gate corridor
+      nx = clamp(nx, -(SPEC.gateHalfW - pr), SPEC.gateHalfW - pr);
+    } else if (nz <= SPEC.gateNorthZ) {
+      // Outside in Glow Mat Belt
+      nx = clamp(nx, -SPEC.beltHalfW, SPEC.beltHalfW);
+      nz = Math.max(nz, SPEC.beltMinZ);
+      // Prevent walking through the exterior face of the Sterile Ring wall outside the gate opening
+      if (nz > SPEC.gateNorthZ - 0.1 && !inGateX) {
+        nz = SPEC.gateNorthZ - 0.1;
+      }
+    }
+    // Prevent clipping from plaza into gate wall face if off-center
+    if (prevZ >= SPEC.gateSouthZ && nz < SPEC.gateSouthZ && !inGateX) {
+      nz = SPEC.gateSouthZ;
+    }
+
+    // 2) Circle colliders (pylons, lanterns, mushroom clusters, ruin columns)
+    for (const c of circleColliders) {
+      const dx = nx - c.x, dz = nz - c.z;
+      const d = Math.hypot(dx, dz), min = c.r + pr;
+      if (d < min && d > 1e-4) {
+        nx = c.x + (dx / d) * min;
+        nz = c.z + (dz / d) * min;
+      }
+    }
+
+    // 3) Box colliders (buildings, monolith, interior ruin walls)
+    for (const b of boxColliders) {
+      const cx = clamp(nx, b.minX, b.maxX);
+      const cz = clamp(nz, b.minZ, b.maxZ);
+      const dx = nx - cx, dz = nz - cz;
+      const d = Math.hypot(dx, dz);
+      if (d < pr) {
+        if (d > 1e-4) {
+          nx = cx + (dx / d) * pr;
+          nz = cz + (dz / d) * pr;
+        } else {
+          const dl = Math.abs(nx - b.minX), dr = Math.abs(b.maxX - nx);
+          const dt = Math.abs(nz - b.minZ), db = Math.abs(b.maxZ - nz);
+          const m = Math.min(dl, dr, dt, db);
+          if (m === dl) nx = b.minX - pr;
+          else if (m === dr) nx = b.maxX + pr;
+          else if (m === dt) nz = b.minZ - pr;
+          else nz = b.maxZ + pr;
+        }
+      }
+    }
+
+    return [clamp(nx, -SPEC.beltHalfW, SPEC.beltHalfW), clamp(nz, SPEC.beltMinZ, SPEC.plazaRadius - 1.2)];
+  }
+
+  // ─── HUD & Buttons ───────────────────────────────────────────────────────
+  let hintTimer = 0;
+  function showHint(text, ms = 4200) {
+    const h = $('hint');
+    h.textContent = text;
+    h.classList.add('on');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => h.classList.remove('on'), ms);
+  }
+
+  $('audio-banner').addEventListener('click', () => {
+    activateAudioOnGesture();
+    showHint('已啟動共用 BGM 與環境聲景。往北穿過熏蒸門可體驗感官與曲目切換。', 4000);
+  });
+
+  $('btn-sound').addEventListener('click', () => {
+    if (!audioActivated) {
+      activateAudioOnGesture();
+      return;
+    }
+    soundOn = !soundOn;
+    bgm.setMuted(!soundOn);
+    if (sfxMaster) sfxMaster.gain.value = soundOn ? 0.85 : 0;
+    updateBgmHud();
+  });
+
+  $('btn-sky').addEventListener('click', () => {
+    skyPreviewMode = (skyPreviewMode + 1) % 3;
+    if (skyPreviewMode === 0) {
+      skyClock.sync();
+      $('btn-sky').textContent = '🕒 天幕：現實 JST';
+      $('btn-sky').classList.remove('on');
+    } else if (skyPreviewMode === 1) {
+      skyClock.setHours(22.5);
+      skyClock.setSpeed(1);
+      $('btn-sky').textContent = '🌙 預覽：深夜天幕';
+      $('btn-sky').classList.add('on');
+    } else {
+      skyClock.setHours(12.5);
+      skyClock.setSpeed(1);
+      $('btn-sky').textContent = '☀ 預覽：正午天幕';
+      $('btn-sky').classList.add('on');
+    }
+  });
+
+  $('btn-reset').addEventListener('click', () => {
+    Object.assign(player, SPAWN);
+    showHint('已回到無菌圈轉移門廣場。');
+  });
+
+  showHint('卡爾路因無菌圈：腳下是乾燥的白灰石板。往北穿過熏蒸門即可進入螢光菌毯外環。', 5600);
+
+  // ─── Animation & Sensory Contrast Loop ───────────────────────────────────
+  const frameClock = new THREE.Clock();
+  const tmpColorA = new THREE.Color();
+  const tmpColorB = new THREE.Color();
+  const plazaFogCol = new THREE.Color(SPEC.zones.plaza.fogColor);
+  const gateFogCol = new THREE.Color(SPEC.zones.gate.fogColor);
+  const beltFogCol = new THREE.Color(SPEC.zones.belt.fogColor);
+  const plazaSkyTint = new THREE.Color(0xeef2ec);
+  const plazaGroundTint = new THREE.Color(0x8e8a7d);
+  const beltSkyTint = new THREE.Color(0x1f525a);
+  const beltGroundTint = new THREE.Color(0x0b1c1f);
+
+  let elapsed = 0;
+  let lastZoneKey = 'plaza';
+  let lastOutside = false;
+  let bellSwing = 0;
+  let steamBoost = 0;
+
+  function zoneAt(z) {
+    if (z > SPEC.gateSouthZ) return 'plaza';
+    if (z >= SPEC.gateNorthZ) return 'gate';
+    return 'belt';
+  }
+
+  function tick() {
+    const dt = Math.min(frameClock.getDelta(), 0.05);
+    elapsed += dt;
+
+    // 1) Player movement
+    let mx = 0, mz = 0;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) mz += 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
+    mx += stickMove.x;
+    mz -= stickMove.y;
+
+    const mag = Math.hypot(mx, mz);
+    const zoneKey = zoneAt(player.z);
+    if (mag > 0.05) {
+      const running = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stickMove.x, stickMove.y) > 0.9;
+      const terrainFactor = zoneKey === 'belt' ? SPEC.matSlowdown : 1.0;
+      const speed = (running ? SPEC.runSpeed : SPEC.walkSpeed) * terrainFactor * Math.min(mag, 1);
+      const sx = mx / mag, sz = mz / mag;
+      const dx = (Math.cos(player.yaw) * sx - Math.sin(player.yaw) * sz) * speed * dt;
+      const dz = (-Math.sin(player.yaw) * sx - Math.cos(player.yaw) * sz) * speed * dt;
+      [player.x, player.z] = resolveCollisions(player.x + dx, player.z + dz, player.z);
+    }
+
+    const bobAmp = zoneKey === 'belt' ? 0.045 : 0.028;
+    const bob = mag > 0.05 ? Math.sin(elapsed * (zoneKey === 'belt' ? 7.5 : 9.2)) * bobAmp : 0;
+    camera.position.set(player.x, SPEC.eyeHeight + bob, player.z);
+    camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+
+    // 2) Shared Sky update + Local microclimate lighting & fog blending
+    const ms = skyClock.tick(dt);
+    if (sky) {
+      sky.update(ms, dt);
+      sky.applyLighting({ sun: dirLight, hemi: hemiLight, fog: scene.fog });
+    }
+
+    const outerMix = smooth(-SPEC.gateSouthZ, -SPEC.gateNorthZ, -player.z); // 0 in plaza -> 1 in outer belt
+    const inGateFactor = Math.exp(-Math.pow((player.z - gateMidZ) / 4.2, 2));
+    const deeperBelt = smooth(55, 105, -player.z);
+
+    // Lighting contrast: bright dry neutral plaza vs dim humid bioluminescent cavern belt
+    const skySunInt = sky ? sky.lighting.keyIntensity : 1.4;
+    const plazaSunInt = Math.max(1.35, skySunInt * 0.85 + 0.65);
+    const beltSunInt = 0.22;
+    dirLight.intensity = lerp(plazaSunInt, beltSunInt, outerMix);
+    tmpColorA.setHex(0xfffaf0);
+    tmpColorB.setHex(0x458b94);
+    dirLight.color.lerp(tmpColorA, (1 - outerMix) * 0.65).lerp(tmpColorB, outerMix * 0.75);
+
+    hemiLight.color.lerp(plazaSkyTint, (1 - outerMix) * 0.78).lerp(beltSkyTint, outerMix * 0.85);
+    hemiLight.groundColor.lerp(plazaGroundTint, (1 - outerMix) * 0.82).lerp(beltGroundTint, outerMix * 0.88);
+    hemiLight.intensity = lerp(1.32, 0.62, outerMix);
+    plazaFill.intensity = lerp(1.55, 0.08, outerMix);
+
+    // Fog contrast: crisp dry plaza -> steamy fumigation chamber -> dense #1b3d42 spore fog
+    scene.fog.color.copy(plazaFogCol).lerp(beltFogCol, outerMix);
+    if (inGateFactor > 0.05) {
+      scene.fog.color.lerp(gateFogCol, inGateFactor * 0.68);
+    }
+    const baseDensity = lerp(SPEC.zones.plaza.fogDensity, SPEC.zones.belt.fogDensity + deeperBelt * 0.012, outerMix);
+    scene.fog.density = Math.max(baseDensity, baseDensity + inGateFactor * (0.022 + steamBoost * 0.028));
+    scene.background.copy(scene.fog.color);
+
+    // 3) Fumigation Gate transition detection, steam surge, bell & BGM crossfade
+    const newZone = zoneAt(player.z);
+    if (newZone !== lastZoneKey) {
+      if (newZone === 'gate') {
+        bellSwing = 0.42;
+        steamBoost = 1.0;
+        playFumigationSfx();
+        if (lastZoneKey === 'plaza') {
+          showHint('進入北熏蒸門：銅鈴輕響、硫磺蒸氣湧出——門外就是濕熱的螢光菌毯外環', 4600);
+        } else {
+          showHint('返回北熏蒸門：蒸氣與石灰粉洗去孢子濕氣——前方是乾燥安靜的無菌圈廣場', 4600);
+        }
+      } else if (newZone === 'belt' && !lastOutside) {
+        lastOutside = true;
+        switchZoneBgm('plains');
+        showHint('踏出熏蒸門：濕熱土腥與發酵甜味撲面而來，腳下菌毯略微回彈，孢子霧漸濃', 4800);
+      } else if (newZone === 'plaza' && lastOutside) {
+        lastOutside = false;
+        switchZoneBgm('town');
+        showHint('回到無菌圈廣場：空氣立刻乾燥微涼、四周近乎無聲', 4200);
+      }
+      lastZoneKey = newZone;
+    }
+
+    // Update fallback synthetic tone subtly by zone
+    if (fallbackOsc && fallbackFilter && fallbackGain && ac) {
+      const targetFreq = outerMix > 0.5 ? 78 : 132;
+      const targetCut = outerMix > 0.5 ? 210 : 420;
+      fallbackOsc.frequency.setTargetAtTime(targetFreq, ac.currentTime, 0.35);
+      fallbackFilter.frequency.setTargetAtTime(targetCut, ac.currentTime, 0.35);
+      fallbackGain.gain.setTargetAtTime(soundOn ? 0.032 : 0, ac.currentTime, 0.25);
+    }
+
+    // 4) World animations (Transfer Gate, Fumigation Steam & Bell, Bioluminescence, Spores)
+    portalRing.rotation.z = elapsed * 0.28;
+    portalVeil.material.opacity = 0.2 + Math.sin(elapsed * 2.1) * 0.05;
+
+    steamBoost = Math.max(0, steamBoost - dt * 0.45);
+    bellSwing *= Math.exp(-dt * 1.4);
+    gateBell.rotation.z = Math.sin(elapsed * 10) * bellSwing;
+
+    const steamSpeed = 1 + steamBoost * 1.9 + inGateFactor * 1.1;
+    steamMat.opacity = clamp(0.3 + inGateFactor * 0.28 + steamBoost * 0.24, 0.28, 0.78);
+    for (let i = 0; i < steamCount; i++) {
+      steamPos[i * 3 + 1] += steamVel[i] * steamSpeed * dt;
+      steamPos[i * 3] += Math.sin(elapsed * 1.4 + i) * 0.25 * dt;
+      if (steamPos[i * 3 + 1] > 5.3) {
+        steamPos[i * 3 + 1] = 0.15;
+        steamPos[i * 3] = (rand() - 0.5) * 7.8;
+      }
+    }
+    steamGeo.attributes.position.needsUpdate = true;
+
+    // Gentle biological pulse for glowing mycelium mats & mushroom clusters
+    for (let i = 0; i < glowingCapMats.length; i++) {
+      glowingCapMats[i].emissiveIntensity = 1.25 + Math.sin(elapsed * 1.3 + i * 2.1) * 0.32;
+    }
+    for (const gm of glowMats) {
+      gm.mat.opacity = gm.base * (0.82 + 0.18 * Math.sin(elapsed * 1.1 + gm.phase));
+    }
+    for (const bl of bioLights) {
+      bl.light.intensity = bl.base * (0.86 + 0.14 * Math.sin(elapsed * 1.2 + bl.phase));
+    }
+
+    // Drifting luminous spore motes
+    for (let i = 0; i < sporeCount; i++) {
+      const ph = sporePhase[i];
+      sporePos[i * 3] += Math.sin(elapsed * 0.45 + ph) * 0.28 * dt;
+      sporePos[i * 3 + 1] += Math.cos(elapsed * 0.6 + ph) * 0.14 * dt;
+      sporePos[i * 3 + 2] += Math.sin(elapsed * 0.3 + ph * 1.7) * 0.18 * dt;
+      if (sporePos[i * 3 + 1] < 0.25) sporePos[i * 3 + 1] = 7.2;
+      if (sporePos[i * 3 + 1] > 7.8) sporePos[i * 3 + 1] = 0.4;
+    }
+    sporeGeo.attributes.position.needsUpdate = true;
+
+    // 5) HUD update
+    const zInfo = SPEC.zones[newZone];
+    const zoneEl = $('hud-zone');
+    zoneEl.textContent = zInfo.name;
+    zoneEl.className = `zone ${zInfo.cls}`;
+    const liveTemp = lerp(SPEC.zones.plaza.temp, SPEC.zones.belt.temp, outerMix) + inGateFactor * 4.5;
+    const liveHum = Math.round(lerp(SPEC.zones.plaza.hum, SPEC.zones.belt.hum, outerMix) + inGateFactor * 12);
+    const liveVis = Math.max(8, Math.round(1.68 / Math.max(scene.fog.density, 0.002)));
+    $('hud-climate').textContent = `${liveTemp.toFixed(1)}°C／${clamp(liveHum, 28, 96)}%`;
+    $('hud-vis').textContent = `${liveVis} m`;
+    $('hud-scent').textContent = zInfo.scent;
+    const tDesc = skyClock.time;
+    $('hud-sky').textContent = `${String(tDesc.hh).padStart(2, '0')}:${String(tDesc.mm).padStart(2, '0')} JST`;
+    const humBar = $('hud-hum-bar');
+    humBar.style.width = `${clamp(liveHum, 20, 100)}%`;
+    humBar.style.background = outerMix > 0.5 ? '#5ce8cf' : '#d6cdb4';
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(tick);
+  }
+
+  window.addEventListener('resize', () => {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  });
+
+  // Expose lightweight debug hook (mirrors floor-003 convention)
+  window.__floor005 = {
+    player,
+    setPlayer: (x, z, yaw = 0, pitch = 0.04) => Object.assign(player, { x, z, yaw, pitch }),
+    get zone() { return zoneAt(player.z); },
+    get skyReady() { return Boolean(sky); },
+  };
+
+  requestAnimationFrame(tick);
+}

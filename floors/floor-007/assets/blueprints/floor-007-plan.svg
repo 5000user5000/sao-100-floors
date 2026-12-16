@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="t d"><title id="t">第7層空間平面藍圖（原創）</title><desc id="d">萊克西奧、沃爾普塔鬥技場、草原、雙路線與迷宮塔的平面關係，含鬥技場放大圖</desc>
+<style>text{font-family:sans-serif;fill:#17313a}.s{font-size:15px}.m{font-size:19px;font-weight:700}.l{font-size:26px;font-weight:800}.ln{stroke:#176b87;stroke-width:2;fill:none}.thin{stroke:#7aa7b5;stroke-width:1.2;fill:none}.fill{fill:#eaf6f8;stroke:#176b87;stroke-width:2}.sand{fill:#f6e7c8;stroke:#b98a44;stroke-width:2}.sea{fill:#bfe6f2}.road{stroke:#d9a441;stroke-width:7;fill:none;stroke-linecap:round;opacity:.75}.dash{stroke-dasharray:7 6}</style>
+<rect width="1200" height="760" fill="#fbf7ec"/><text x="40" y="48" class="l">FLOOR 007 — 空間平面藍圖</text><text x="40" y="76" class="s">原創示意 · 非原作地圖摹繪 · 北↑ · 樓層直徑 9.4 km（拓撲比例）</text>
+<path d="M70 650 Q420 590 760 640 T1160 610 V760 H70Z" class="sea"/><text x="930" y="700" class="m">南側海濱</text>
+<circle cx="930" cy="300" r="105" class="fill"/><circle cx="930" cy="300" r="62" class="thin"/><circle cx="930" cy="300" r="18" fill="#fff" stroke="#176b87"/><text x="855" y="185" class="m">萊克西奧 Lexio</text><text x="880" y="305" class="s">轉移門廣場</text><text x="858" y="425" class="s">圓形街區 Ø1.2 km</text>
+<path d="M880 395 Q760 500 650 540" class="road"/><text x="735" y="485" class="s">順風之路（商隊／觀光）</text>
+<circle cx="610" cy="545" r="92" class="sand"/><circle cx="610" cy="545" r="58" class="thin"/><circle cx="610" cy="545" r="20" fill="#c9ced1" stroke="#555"/><text x="520" y="435" class="m">沃爾普塔 Volupta</text><text x="548" y="550" class="s">鬥技場 Ø42 m</text><text x="500" y="660" class="s">賭場帶／下注窗口沿環場街</text>
+<ellipse cx="470" cy="330" rx="230" ry="105" fill="#e7f0d2" stroke="#7a9a4d" stroke-width="2"/><text x="385" y="325" class="m">韋爾迪亞草原</text><text x="365" y="352" class="s">甲蟲・鬣犬・捕捉隊獵場</text>
+<rect x="300" y="150" width="120" height="70" rx="18" class="fill"/><text x="318" y="180" class="m">哈林樹宮</text><text x="315" y="205" class="s">只標外觀</text>
+<circle cx="205" cy="255" r="48" class="fill"/><text x="160" y="250" class="m">特里布拉村</text><text x="165" y="275" class="s">最後補給</text>
+<path d="M250 240 Q330 330 250 430" class="road dash"/><text x="255" y="345" class="s">逆風之路（險峻）</text>
+<rect x="95" y="405" width="130" height="150" class="fill"/><path d="M95 405 L160 345 L225 405" class="ln"/><text x="105" y="475" class="m">西端迷宮塔</text><text x="112" y="502" class="s">塔頂 Ø38 m</text><text x="112" y="526" class="s">Boss 競技場</text>
+<path d="M610 545 Q430 560 225 500" class="road"/><text x="350" y="585" class="s">順風之路西段</text>
+<g transform="translate(1010,520)"><circle r="105" class="sand"/><circle r="76" class="thin"/><circle r="58" class="thin"/><circle r="25" fill="#c9ced1" stroke="#555"/><g class="ln"><path d="M0-105V-76M0 76V105M-105 0H-76M76 0H105M-74-74L-54-54M54 54L74 74M74-74L54-54M-54 54L-74 74"/></g><text x="-58" y="-122" class="m">鬥技場放大</text><text x="-42" y="5" class="s">鐵盤 Ø10 m</text><text x="-70" y="132" class="s">8 出口 · 4 籠門 · 3 層看台</text></g>
+</svg>

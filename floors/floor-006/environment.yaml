@@ -1,0 +1,67 @@
+# Floor 6 Sensory Environment Spec
+# Theme puzzles + desert frontier: light novel Progressive vol.5-6; numeric params are original fill-in
+floor: 6
+zone_id: floor-006-stachion-puzzles
+zone_name: "Stachion Puzzle Town and Desert Frontier"
+canon_anchor: true
+canon_basis: "Light novel Progressive; anime/game-only settings excluded"
+human_curator: Kaijun
+ai_assisted: true
+original_content: false
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 100.4
+  air_density_kg_m3: 1.19
+climate:
+  base_temp_c:
+    day: 26.0
+    night: 13.0
+  humidity_percent: 42
+  wind:
+    dominant_direction: NW
+    speed_m_s_range: [2.0, 7.0]
+    gust_character: "dry desert wind toward Castle Galey; still air inside Stachion streets"
+  weather_cycle:
+    - state: clear_sky
+      probability: 0.65
+    - state: dust_haze
+      probability: 0.2
+    - state: golden_dusk
+      probability: 0.15
+lighting:
+  sky_dome_ceiling_height_m: 360
+  sunlight_kelvin_noon: 5900
+  sunset_kelvin: 2200
+  night_ambient_source: "puzzle-door indicator lights and inn lanterns in Stachion"
+  steel_castle_visibility: "about 15 percent from desert frontier and labyrinth tower"
+sensory_details:
+  olfactory_scents:
+    - source: "Stachion streets"
+      intensity: 0.4
+      note: "sun-warmed stone, old paper and wood from puzzle mechanisms"
+    - source: "desert frontier"
+      intensity: 0.6
+      note: "dry dust, hot rock, distant oasis water near Lake Talpha"
+    - source: "Castle Galey"
+      intensity: 0.5
+      note: "cold stone, leather and steel of the dark elf fortress"
+  tactile_surfaces:
+    - material: "Stachion stone pavement with inset puzzle tiles"
+      friction: 0.7
+      temperature_feel: "warm at noon, cool after dusk"
+      footstep_feedback: "hollow clicks over mechanism tiles"
+    - material: "desert sand and gravel"
+      friction: 0.45
+      temperature_feel: "hot surface, cool below"
+      footstep_feedback: "sliding steps, slower movement"
+    - material: "cave city rock floor (Goskai)"
+      friction: 0.65
+      temperature_feel: "constant cool damp"
+      footstep_feedback: "echoing steps"
+  soundscape_layers:
+    ambient_bed: "distant puzzle mechanisms clicking in Stachion; desert wind outside"
+    midground_events:
+      - "a solved door chime and stone grinding open"
+      - "inn chatter at Pegasus Hoof"
+      - "wind gusts and shifting sand on the frontier road"
+    spatial_acoustics: "stone streets carry clicks far; desert swallows sound; cave city echoes"

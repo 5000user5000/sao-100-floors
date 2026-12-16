@@ -1,0 +1,56 @@
+/* 第 56 層 帕尼村與巨樹古道 — 基礎版面、名牌、對話框、樓層誌（原單檔第 10–64 行） */
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1118;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:#e8eef4}
+  #c{position:fixed;inset:0;display:block;touch-action:none}
+  #vig{position:fixed;inset:0;pointer-events:none;z-index:3;
+    background:radial-gradient(ellipse at 50% 46%,transparent 58%,rgba(4,8,14,.42) 100%)}
+  #speedfx{position:fixed;inset:-8%;pointer-events:none;z-index:4;opacity:0;
+    background:repeating-conic-gradient(from 3deg at 50% 50%,transparent 0deg 6.8deg,rgba(196,235,248,.22) 7.15deg 7.45deg,transparent 7.9deg 14deg);
+    -webkit-mask-image:radial-gradient(ellipse at center,transparent 40%,#000 76%,transparent 99%);
+    mask-image:radial-gradient(ellipse at center,transparent 40%,#000 76%,transparent 99%)}
+  #hurt{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;
+    background:radial-gradient(ellipse at center,transparent 46%,rgba(150,18,24,.58) 100%)}
+  #labels{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:8}
+  .wlabel{position:absolute;left:0;top:0;display:none;text-align:center;white-space:nowrap;
+    filter:drop-shadow(0 1px 4px rgba(0,0,0,.9));will-change:transform,opacity}
+  .wlabel .nm{font-size:12px;font-weight:700;letter-spacing:.12em;color:#edf7fb;text-shadow:0 1px 4px #000}
+  .wlabel .nm::before{content:"◆";font-size:7px;color:#7fd4e8;margin-right:5px;vertical-align:2px}
+  .wlabel.hostile .nm::before{color:#ff9a4a}
+  .wlabel .tt{font-size:9.5px;letter-spacing:.16em;color:#a9c6d4;margin-top:1px}
+  .wlabel .hpbar{width:92px;height:5px;margin:4px auto 0;background:rgba(5,10,15,.82);
+    border:1px solid rgba(190,220,235,.42);clip-path:polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%)}
+  .wlabel .hpbar i{display:block;height:100%;width:100%;transform-origin:left;
+    background:linear-gradient(180deg,#ffd9a8,#e8823c 48%,#a83d12)}
+  .wlabel .alert{height:24px;font:900 24px/24px "Noto Serif TC",serif;color:#ffd75e;
+    text-shadow:0 0 10px rgba(255,170,40,.75),0 1px 4px #000}
+  .wlabel .alert.hot{color:#ff5d43;text-shadow:0 0 12px rgba(255,70,40,.9),0 1px 4px #000}
+  #dialogue,#ambientBubble{position:fixed;left:0;top:0;z-index:14;display:none;color:#e8f2f7;
+    background:linear-gradient(145deg,rgba(7,17,26,.92),rgba(10,25,36,.84));
+    border:1px solid rgba(127,212,232,.58);box-shadow:0 8px 28px rgba(0,0,0,.42),inset 0 0 0 1px rgba(255,255,255,.035);
+    clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+    backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);will-change:transform}
+  #dialogue{width:min(330px,84vw);padding:12px 15px 11px;cursor:pointer}
+  #dialogue .who{display:flex;align-items:baseline;gap:8px;border-bottom:1px solid rgba(127,212,232,.28);padding-bottom:6px}
+  #dialogue .who b{font-size:14px;letter-spacing:.16em;color:#bfeaf7}
+  #dialogue .who span{font-size:10px;letter-spacing:.14em;color:#8faebc}
+  #dialogueText{min-height:48px;padding:9px 1px 4px;font-size:14px;line-height:1.75;letter-spacing:.045em}
+  #dialogueNext{text-align:right;font-size:10px;letter-spacing:.16em;color:#7fd4e8}
+  #ambientBubble{z-index:9;max-width:230px;padding:7px 10px;font-size:11.5px;line-height:1.55;pointer-events:none}
+  #ambientBubble b{color:#9fd8e8;letter-spacing:.1em;margin-right:5px}
+  #loot{margin-top:4px;font-size:10px;letter-spacing:.1em;color:#c8d9e2;text-shadow:0 1px 4px #000;min-height:14px}
+  #lore{position:fixed;z-index:18;top:calc(62px + env(safe-area-inset-top,0px));right:12px;
+    width:min(372px,calc(100vw - 24px));max-height:calc(100dvh - 86px - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    overflow:auto;display:none;padding:18px 19px 16px;color:#dce9f0;
+    background:linear-gradient(155deg,rgba(6,15,23,.96),rgba(10,27,39,.92));
+    border:1px solid rgba(127,212,232,.55);box-shadow:0 16px 48px rgba(0,0,0,.55);
+    clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  #lore.on{display:block}
+  #lore h2{margin:0;font-family:"Noto Serif TC","Songti TC",serif;font-size:19px;letter-spacing:.22em;color:#f0e4cf}
+  #lore .sub{font-size:10px;letter-spacing:.28em;color:#7fd4e8;margin:4px 0 13px}
+  #lore h3{font-size:12px;letter-spacing:.2em;color:#9fd8e8;margin:15px 0 6px}
+  #lore p,#lore li{font-size:12.5px;line-height:1.75;color:#c3d3dd}
+  #lore p{margin:0}
+  #lore ul{margin:0;padding-left:17px}
+  #lore .close{position:absolute;top:10px;right:12px;appearance:none;border:0;background:none;color:#9fd8e8;
+    font-size:20px;line-height:1;cursor:pointer;padding:6px}

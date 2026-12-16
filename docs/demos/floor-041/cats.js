@@ -1,5 +1,15 @@
 // Local +Z points towards the nose. All dimensions are in metres before scaling.
-export function coastalCats({ T, scene, cam, texture, flat, rnd }) {
+// A small hashing generator, so neighbouring cats do not draw related numbers.
+export function mulberry(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let r = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+export function coastalCats({ T, scene, cam, texture, flat, rnd, walkable = () => true }) {
   const { sin, cos, PI: pi } = Math,
     V = T.Vector3
   const { clamp, lerp, smoothstep, euclideanModulo: mod } = T.MathUtils
@@ -335,7 +345,9 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd }) {
       const ex = x - leg.side * 0.06,
         ez = z - leg.end * 0.152
       const influence = smoothstep(Math.abs(z), 0.023, 0.092) * smoothstep(Math.abs(x), 0.001, 0.029)
-      const weight = influence * (1 - smoothstep(y, 0.048, 0.256))
+      // A folded leg hands its upper half to the body, so the haunch or chest can sink onto it.
+      const weight =
+        influence * (1 - smoothstep(y, 0.048, 0.256)) * (1 - (leg.fold || 0) * smoothstep(y, 0.035, 0.13))
       const twist = influence * (1 - smoothstep(y, 0.046, 0.111))
       const flexion = influence * smoothstep(y, 0.045, 0.118) * (1 - smoothstep(y, 0.12, 0.237))
       const roll = body.rotation.z
@@ -500,68 +512,83 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd }) {
     return o
   }
 
-  // A capsule route replaces reversals in place. Distance is unwrapped so a planted
-  // foot can straddle the loop seam without losing its contact point.
-  function route([a, b, x, z], size, speed) {
-    const dx = x - a,
-      dz = z - b,
-      length = Math.hypot(dx, dz),
-      angle = Math.atan2(dx, dz)
-    const radius = 0.286 * size,
-      straight = length - 2 * radius,
-      half = straight + pi * radius
-    const cruise = speed * size,
-      bend = 0.285 * size,
-      ramp = 0.72
-    const straightTime = (straight + ramp * (cruise - bend)) / cruise,
-      halfTime = straightTime + (pi * radius) / bend
-    function distance(t) {
-      const cycle = Math.floor(t / halfTime),
-        u = t - cycle * halfTime
-      const start = cycle * half
-      if (u >= straightTime) return start + straight + (u - straightTime) * bend
-      const v = Math.min(u, straightTime - u)
-      const offset =
-        v < ramp ? v * bend + ((cruise - bend) * v * v) / (2 * ramp) : v * cruise - ((cruise - bend) * ramp) / 2
-      return start + (u < straightTime * 0.5 ? offset : straight - offset)
+  // Wandering. Each cat keeps a short trail of where it has walked and where it is about to
+  // walk, so the stepping code can place every paw on ground the cat actually crosses.
+  const wrap = (a) => mod(a + pi, 2 * pi) - pi
+  function trailPose(cat, d) {
+    const trail = cat.trail
+    if (d <= trail[0].d) return trail[0]
+    const last = trail[trail.length - 1]
+    if (d >= last.d) return last
+    let lo = 0,
+      hi = trail.length - 1
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1
+      if (trail[m].d <= d) lo = m
+      else hi = m
     }
-    function path(d) {
-      const n = Math.floor(d / half),
-        u = d - n * half,
-        direction = n % 2 === 0 ? 1 : -1
-      const turn = Math.max(0, u - straight) / radius
-      const along = radius + Math.min(straight, u) + radius * sin(turn)
-      const f = direction > 0 ? along : length - along,
-        side = -direction * radius * cos(turn)
-      return {
-        x: a + (f * dx + side * dz) / length,
-        z: b + (f * dz - side * dx) / length,
-        yaw: angle + n * pi + turn,
+    const a = trail[lo],
+      b = trail[hi],
+      f = (d - a.d) / (b.d - a.d)
+    return { x: lerp(a.x, b.x, f), z: lerp(a.z, b.z, f), yaw: lerp(a.yaw, b.yaw, f) }
+  }
+  // Pick a reachable spot in the cat's home ground and lay a smooth curve to it from its
+  // current heading. Every few centimetres of the curve must be open ground.
+  function planWalk(cat) {
+    const R = cat.rand,
+      { home, size } = cat
+    const here = trailPose(cat, cat.travel)
+    for (let tries = 0; tries < 40; tries++) {
+      const a = R() * 2 * pi,
+        r = Math.sqrt(R()) * home.r
+      const tx = home.x + cos(a) * r,
+        tz = home.z + sin(a) * r
+      const L = Math.hypot(tx - here.x, tz - here.z)
+      if (L < 1 || L > 6.5) continue
+      if (cats.some((o) => o !== cat && Math.hypot(o.goal[0] - tx, o.goal[1] - tz) < 1)) continue
+      // A wide, easy curve first; in tight spots the cat turns more sharply instead.
+      const k = (tries % 2 ? 0.22 : Math.min(1.2, L * 0.5)) * size,
+        cx = here.x + sin(here.yaw) * k,
+        cz = here.z + cos(here.yaw) * k
+      const n = Math.ceil(L / 0.05) + 10,
+        points = []
+      let open = true
+      for (let j = 1; j <= n && open; j++) {
+        const u = j / n,
+          w = 1 - u
+        const x = w * w * here.x + 2 * w * u * cx + u * u * tx,
+          z = w * w * here.z + 2 * w * u * cz + u * u * tz
+        // Test the centre line and both flanks, so the body does not clip a corner.
+        if (j > 1) {
+          const [px, pz] = points[points.length - 1],
+            l = Math.hypot(x - px, z - pz) || 1,
+            sx = ((z - pz) / l) * 0.15 * size,
+            sz = (-(x - px) / l) * 0.15 * size
+          if (!walkable(x, z) || !walkable(x + sx, z + sz) || !walkable(x - sx, z - sz)) open = false
+        }
+        points.push([x, z])
       }
+      if (!open) continue
+      cat.trail = cat.trail.filter((p) => p.d > cat.travel - 1.2)
+      if (!cat.trail.length || cat.trail[cat.trail.length - 1].d < cat.travel) cat.trail.push({ ...here, d: cat.travel })
+      let prev = cat.trail[cat.trail.length - 1]
+      for (const [x, z] of points) {
+        const step = Math.hypot(x - prev.x, z - prev.z)
+        if (step < 1e-4) continue
+        prev = { x, z, d: prev.d + step, yaw: prev.yaw + wrap(Math.atan2(x - prev.x, z - prev.z) - prev.yaw) }
+        cat.trail.push(prev)
+      }
+      cat.goal = [tx, tz]
+      cat.end = prev.d
+      // Three paces: an amble, an ordinary walk and an occasional trot with a longer stride.
+      const pace = R()
+      const trot = pace > 0.88
+      cat.pace = (trot ? 0.95 : pace > 0.35 ? cat.pace0 : cat.pace0 * 0.62) * size
+      cat.stride = (trot ? 0.4 : 0.301) * size
+      cat.base = cat.travel
+      return true
     }
-    // Ease into curvature over the length of the shoulder girdle.
-    function pose(d) {
-      const p = path(d),
-        before = path(d - 0.104 * size),
-        after = path(d + 0.104 * size)
-      for (const key of ['x', 'z', 'yaw']) p[key] += (before[key] + after[key] - 2 * p[key]) * 0.25
-      return p
-    }
-    // Take shorter strides through turns, including the first and last contacts.
-    const lead = 0.145 * size,
-      straightEnd = straight - lead
-    const curved = half - straight + 2 * lead,
-      rate = 1.55
-    const period = half + curved * (rate - 1)
-    function remap(d, from, to, factor) {
-      const lap = Math.floor((d - lead) / from),
-        offset = d - lead - lap * from
-      const line = straightEnd - lead
-      return lap * to + lead + Math.min(line, offset) + Math.max(0, offset - line) * factor
-    }
-    const stepsAt = (d) => remap(d, half, period, rate)
-    const distanceAt = (d) => remap(d, period, half, 1 / rate)
-    return { distance, pose, halfTime, stepsAt, distanceAt }
+    return false
   }
   function floorY(x, z) {
     if (z > 10) return 0.042
@@ -570,7 +597,7 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd }) {
     return 0
   }
   function footprint(cat, leg, d) {
-    const { x, z, yaw } = cat.route.pose(cat.route.distanceAt(d))
+    const { x, z, yaw } = trailPose(cat, d)
     const lateral = leg.side * 0.06 * cat.size,
       forward = leg.end * 0.152 * cat.size
     const X = x + cos(yaw) * lateral + sin(yaw) * forward,
@@ -580,12 +607,14 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd }) {
   const duty = 0.62
   function step(cat, leg) {
     const { stride, travel, root, size } = cat,
-      yaw = root.rotation.y
-    const cycle = travel / stride + leg.beat,
+      yaw = root.rotation.y,
+      base = cat.base || 0
+    // Steps count from where the current stride began, so a new pace never moves old footprints.
+    const cycle = (travel - base) / stride + leg.beat,
       index = Math.floor(cycle),
       phase = cycle - index
     // Hold one world pose through stance. Only interpolate after toe-off.
-    const d = (index - leg.beat + duty * 0.5) * stride
+    const d = base + (index - leg.beat + duty * 0.5) * stride
     const from = footprint(cat, leg, d)
     const u = clamp((phase - duty) / (1 - duty), 0, 1)
     const to = u > 0 ? footprint(cat, leg, d + stride) : from
@@ -606,6 +635,185 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd }) {
     leg.curl = sin(paw.rotation.x)
     leg.lift = lift
     leg.planted = phase <= duty
+  }
+
+  // Behaviour. A cat strolls somewhere, then stands, looks about, sniffs, sits, grooms,
+  // loafs or stretches for a while before setting off again. Each pose is a set of targets
+  // the body eases towards, so one action flows into the next.
+  const rest = {
+    lower: 0,
+    pitch: 0,
+    headX: 0.037,
+    headY: 0,
+    headZ: 0,
+    swish: 1,
+    wrap: 0,
+    drop: 0,
+    up: 0,
+    eyes: 1,
+    hind: 0,
+    fore: 0,
+  }
+  const still = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+  ]
+  const lasting = { stand: [1.5, 4.5], look: [3, 7], sniff: [1.5, 3.5], sit: [5, 14], groom: [4, 9], loaf: [9, 22], stretch: [2.8, 2.8] }
+  function choose(cat) {
+    const R = cat.rand,
+      lazy = cat.lazy,
+      last = cat.act
+    const table =
+      last === 'sit'
+        ? [['groom', 3], ['walk', 4], ['loaf', 2 * lazy], ['look', 2], ['stretch', 1]]
+        : last === 'loaf'
+          ? [['stretch', 3], ['sit', 2], ['walk', 1.5]]
+          : last === 'groom'
+            ? [['sit', 2], ['walk', 3], ['loaf', 1.5 * lazy]]
+            : last === 'walk'
+              ? [['stand', 3], ['look', 3], ['sniff', 2], ['sit', 3 * lazy], ['walk', 2.5 / lazy]]
+              : [['walk', 6 / lazy], ['sit', 2 * lazy], ['look', 1.5], ['sniff', 1]]
+    let total = 0
+    for (const [, w] of table) total += w
+    let pick = R() * total
+    for (const [act, w] of table) if ((pick -= w) <= 0) return act
+    return 'walk'
+  }
+  function think(cat, dt) {
+    const R = cat.rand
+    // The world's ground test exists only once everything is built, so the first frame
+    // moves a cat that started on blocked ground to open ground nearby.
+    if (!cat.placed) {
+      cat.placed = true
+      const { home } = cat
+      for (let k = 0; k < 60 && !walkable(cat.trail[0].x, cat.trail[0].z); k++) {
+        const a = R() * 2 * pi,
+          r = Math.sqrt(R()) * home.r
+        cat.trail[0].x = home.x + cos(a) * r
+        cat.trail[0].z = home.z + sin(a) * r
+      }
+    }
+    if (cat.act === 'walk') {
+      const left = cat.end - cat.travel
+      const want = Math.min(cat.pace, Math.sqrt(2 * 0.9 * Math.max(0, left)))
+      cat.speed += clamp(want - cat.speed, -1.8 * dt, 1.1 * dt)
+      cat.travel = Math.min(cat.end, cat.travel + Math.max(cat.speed, 0.02) * dt)
+      if (cat.travel >= cat.end - 1e-3) {
+        cat.speed = 0
+        cat.act = choose(cat)
+        if (cat.act === 'walk') cat.act = 'stand'
+        cat.left = lerp(...lasting[cat.act], R())
+      }
+    } else if ((cat.left -= dt) <= 0) {
+      const next = choose(cat)
+      // Rise before walking off from a sit or a loaf.
+      if (next === 'walk' && (cat.pose.lower < -0.015 || Math.abs(cat.pose.pitch) > 0.06)) {
+        cat.act = 'stand'
+        cat.left = 0.6
+      } else if (next === 'walk' && !planWalk(cat)) {
+        cat.act = 'look'
+        cat.left = 2
+      } else {
+        cat.act = next
+        cat.left = next === 'walk' ? 0 : lerp(...lasting[next], R())
+      }
+      cat.glance = 0
+    }
+    // Ease the gait weight too, so paws blend back to rest when a walk ends instead of popping.
+    const moving = cat.act === 'walk' ? clamp(cat.speed / (0.35 * cat.pace), 0, 1) : 0
+    cat.move += (moving - cat.move) * (1 - Math.exp(-6 * dt))
+  }
+  // Targets for the current action. Offsets are in the unscaled rig, in metres and radians.
+  function targets(cat, t, dt) {
+    const { act, phase, side } = cat,
+      goal = { ...rest },
+      paws = still.map((p) => [...p])
+    goal.headY = 0.22 * sin(0.37 * t + phase)
+    if (act === 'walk') goal.headY = 0.1 * sin(0.9 * t + phase)
+    if (act === 'look') {
+      // Glance at something new every second or two.
+      if ((cat.glance -= dt) <= 0) {
+        cat.glance = 0.9 + 1.6 * cat.rand()
+        cat.gaze = [(cat.rand() - 0.5) * 1.9, -0.18 + 0.3 * cat.rand()]
+      }
+      goal.headY = cat.gaze[0]
+      goal.headX = cat.gaze[1]
+      goal.swish = 0.5
+    }
+    if (act === 'sniff') {
+      goal.pitch = 0.1
+      goal.headX = 0.5 + 0.035 * sin(15 * t)
+      goal.headY = 0.12 * sin(0.8 * t + phase)
+      goal.swish = 0.6
+      goal.up = 0.6
+    }
+    if (act === 'sit' || act === 'groom') {
+      // Rump down and chest up, but only as far as the body mesh can tilt without stretching.
+      goal.lower = -0.07
+      goal.pitch = -0.3
+      goal.hind = 1
+      goal.wrap = side
+      goal.drop = 1
+      goal.swish = 0.25
+      paws[0][2] = paws[2][2] = 0.05
+    }
+    if (act === 'groom') {
+      const lick = sin(7.5 * t)
+      goal.headX = 0.42 + 0.07 * lick
+      goal.headY = 0.3 * side
+      goal.headZ = 0.22 * side
+      goal.eyes = 0.45
+      paws[side > 0 ? 3 : 1] = [-0.02 * side, 0.1 + 0.02 * lick, 0.035]
+    }
+    if (act === 'loaf') {
+      goal.lower = -0.09
+      goal.hind = goal.fore = 1
+      goal.headX = 0.12
+      goal.headY = 0.15 * sin(0.21 * t + phase)
+      goal.wrap = side
+      goal.drop = 1
+      goal.swish = 0.15
+      goal.eyes = 0.3
+      paws[1][2] = paws[3][2] = -0.04
+    }
+    if (act === 'stretch') {
+      // A play bow: chest down, paws reaching forward, tail held high.
+      const bow = sin((pi * clamp(lasting.stretch[0] - cat.left, 0, lasting.stretch[0])) / lasting.stretch[0])
+      goal.pitch = 0.32 * bow
+      goal.lower = -0.02 * bow
+      goal.fore = 0.7 * bow
+      goal.headX = -0.2 * bow
+      goal.up = bow
+      goal.swish = 0.4
+      paws[1][2] = paws[3][2] = 0.09 * bow
+    }
+    if (act === 'stand') goal.swish = 0.8
+    return { goal, paws }
+  }
+  function ease(cat, t, dt) {
+    const { goal, paws } = targets(cat, t, dt)
+    const k = 1 - Math.exp(-4 * dt)
+    for (const key in goal) cat.pose[key] += (goal[key] - cat.pose[key]) * k
+    for (let j = 0; j < 4; j++) for (let a = 0; a < 3; a++) cat.paws[j][a] += (paws[j][a] - cat.paws[j][a]) * k
+  }
+  // Away from the stride, each paw settles under its shoulder or hip plus the action's offset.
+  function settle(cat, leg, j) {
+    const w = 1 - cat.move,
+      [ox, oy, oz] = cat.paws[j]
+    leg.fold = w * (leg.end < 0 ? cat.pose.hind : cat.pose.fore)
+    if (w <= 0) return
+    const p = leg.paw.position
+    p.x = lerp(p.x, leg.side * 0.06 + ox, w)
+    p.y = lerp(p.y, 0.025 + Math.max(0, oy), w)
+    p.z = lerp(p.z, leg.end * 0.152 + oz, w)
+    leg.paw.rotation.x *= 1 - w
+    leg.paw.rotation.y *= 1 - w
+    leg.ca = cos(leg.paw.rotation.y) - 1
+    leg.sa = sin(leg.paw.rotation.y)
+    leg.curl = sin(leg.paw.rotation.x)
+    leg.lift = lerp(leg.lift, clamp(oy / 0.08, 0, 1), w)
   }
 
   // The tail has its own deformable mesh. Store its topology
@@ -658,14 +866,27 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd }) {
     let n = 0
 
     // Integrate a fixed arc length along the spine extension and round off the tip.
+    // The root follows the rump: the body mesh drops its rear by z times the pitch.
+    const pitch = body.rotation.x
     let x = body.position.x,
-      y = body.position.y + 0.047,
+      y = body.position.y + 0.047 + 0.211 * pitch,
       z = -0.211
-    const rhythm = (2 * pi * travel) / stride
+    const rhythm = (2 * pi * travel) / stride,
+      { swish, wrap: around, drop, up } = cat.pose
     for (let k = 0; k < tailRings; k++) {
       const f = Math.min(1, k / 37),
-        sway = 0.36 * sin(1.93 * t + phase - 2.5 * f) + 0.065 * sin(rhythm - 2.7 * f)
-      const bend = -1.06 + 1.65 * f + 0.94 * f ** 4 + 0.27 * sin(t * 1.65 + phase) * f
+        sway =
+          swish * (0.36 * sin(1.93 * t + phase - 2.5 * f) + 0.065 * cat.move * sin(rhythm - 2.7 * f)) +
+          around * 1.5 * f * f
+      // A seated tail runs back along the ground and curls round the paws; a raised one stands up.
+      const bend =
+        lerp(
+          -1.06 + 1.65 * f + 0.94 * f ** 4 + 0.27 * swish * sin(t * 1.65 + phase) * f,
+          -2.5 + 3 * Math.min(f, 0.31),
+          drop,
+        ) +
+        up * 0.75 * (1 - f) +
+        pitch * (1 - f)
       const ax = sin(sway),
         ay = cos(sway) * cos(bend),
         az = cos(sway) * sin(bend)
@@ -716,7 +937,13 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd }) {
     const shade = flat(shadow, 0, 0, 0, 0.49 * size, 0.84 * size, true)
     shade.material.depthWrite = false
     shade.material.opacity = 0.76
-    const path = route(paths[i], size, 0.43 + 0.16 * rnd())
+    // Home ground: around the stretch of square the cat used to pace, a little wider.
+    const [a, b, c, e] = paths[i],
+      R = mulberry(0x9e3779b9 * (i + 1))
+    const u = R(),
+      x = lerp(a, c, u),
+      z = lerp(b, e, u)
+    const home = { x: (a + c) / 2, z: (b + e) / 2, r: Math.max(2.4, Math.hypot(c - a, e - b) / 2 + 1.4) }
     const cat = {
       i,
       root,
@@ -729,7 +956,24 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd }) {
       size,
       shade,
       phase: 2.343 * i,
-      route: path,
+      rand: R,
+      home,
+      pace0: 0.43 + 0.16 * rnd(),
+      lazy: 0.6 + R(),
+      side: R() > 0.5 ? 1 : -1,
+      trail: [{ x, z, yaw: R() * 2 * pi, d: 0 }],
+      travel: 0,
+      end: 0,
+      speed: 0,
+      pace: 0.4,
+      move: 0,
+      goal: [x, z],
+      act: ['sit', 'stand', 'loaf', 'look', 'groom'][Math.floor(R() * 5)],
+      left: R() * 6,
+      glance: 0,
+      gaze: [0, 0],
+      pose: { ...rest },
+      paws: still.map((q) => [...q]),
       stride: 0.301 * size,
       ...face(head, i, coat, marked, tabby),
     }
@@ -746,31 +990,41 @@ export function coastalCats({ T, scene, cam, texture, flat, rnd }) {
     scene.add(mesh)
     batch.mesh = mesh
   }
-  let time = 0
+  let time = 0,
+    then = 0
   function animateCats(t, focus, orbit) {
-    time = t
+    const dt = clamp(t - then, 0, 0.1)
+    then = time = t
     for (const cat of cats) {
-      const { root, body, head, legs, eyes, ears, shade, phase, size, route, stride, i } = cat
-      const d = route.distance(t + route.halfTime * mod(i * 0.618 + 0.37, 2))
-      const { x, z, yaw } = route.pose(d)
-      cat.travel = route.stepsAt(d)
-      const gait = (2 * pi * cat.travel) / stride
+      const { root, body, head, legs, eyes, ears, shade, phase, size, i } = cat
+      think(cat, dt)
+      ease(cat, t, dt)
+      const P = cat.pose,
+        move = cat.move
+      const { x, z, yaw } = trailPose(cat, cat.travel)
+      const gait = (2 * pi * cat.travel) / cat.stride
+      // A sharp start turns the body at a cat's pace rather than in one frame.
+      cat.yaw = cat.yaw === undefined ? yaw : cat.yaw + clamp(yaw - cat.yaw, -5 * dt, 5 * dt)
       root.position.set(x, floorY(x, z), z)
-      root.rotation.y = yaw
+      root.rotation.y = cat.yaw
       shade.position.set(x, root.position.y + 0.0025, z)
-      shade.rotation.z = yaw
-      body.position.x = 0.006 * sin(gait - 0.4)
-      body.position.y = 0.239 + 0.004 * cos(2 * gait + 0.35) + 0.0018 * sin(t * 3 + phase)
-      body.rotation.z = 0.022 * sin(gait + 0.5)
-      body.rotation.x = 0.013 * sin(gait * 2)
-      for (const leg of legs) step(cat, leg)
-      const ahead = route.pose(d + 0.15 * size).yaw - yaw
-      const gaze = focus === i ? 0.41 * sin(orbit) : 0.14 * sin(0.97 * t + phase)
+      shade.rotation.z = cat.yaw
+      body.position.x = 0.006 * sin(gait - 0.4) * move
+      body.position.y = 0.239 + P.lower + 0.004 * cos(2 * gait + 0.35) * move + 0.0018 * sin(t * 3 + phase)
+      body.rotation.z = 0.022 * sin(gait + 0.5) * move
+      body.rotation.x = 0.013 * sin(gait * 2) * move + P.pitch
+      for (const [j, leg] of legs.entries()) {
+        step(cat, leg)
+        settle(cat, leg, j)
+      }
+      const ahead = (trailPose(cat, cat.travel + 0.15 * size).yaw - cat.yaw) * move
+      const gaze = focus === i ? 0.41 * sin(orbit) : P.headY
       head.rotation.y = 0.65 * ahead + gaze
-      head.rotation.x = (focus === i ? -0.115 : 0.037) + 0.049 * sin(1.6 * t + phase) - body.rotation.x
-      head.rotation.z = 0.044 * cos(1.86 * t + phase) - body.rotation.z * 0.6
+      head.rotation.x =
+        (focus === i ? -0.115 : P.headX) + 0.049 * sin(1.6 * t + phase) * (0.4 + 0.6 * move) - body.rotation.x
+      head.rotation.z = 0.044 * cos(1.86 * t + phase) + P.headZ - body.rotation.z * 0.6
       const blink = Math.max(0, cos(t * (1.27 + 0.03 * (i % 6)) + phase)) ** 220
-      for (const eye of eyes) eye.scale.y = 1 - 0.96 * blink
+      for (const eye of eyes) eye.scale.y = Math.min(P.eyes, 1 - 0.96 * blink)
       for (const { ear, s } of ears) {
         const twitch = Math.max(0, sin(t * 1.62 + phase + s)) ** 66
         ear.rotation.z = -s * (0.042 + 0.18 * twitch)
