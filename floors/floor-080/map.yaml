@@ -474,7 +474,7 @@ routes:
     type: "retired_service_track"
     width_m: 4.0
     waypoints:
-      - [-630.0, -600.0, 0.0]
+      - [-630.0, -600.0, 0.17]
       - [-642.0, -634.0, 0.0]
   - id: "route-sw-stair-to-f4"
     from: "f079-arrival-stairwell"
@@ -483,8 +483,8 @@ routes:
     width_m: 4.0
     waypoints:
       - [-747.1, -487.5, 1.2]
-      - [-718.5, -575.0, 0.0]
-      - [-630.0, -600.0, 0.0]
+      - [-718.5, -575.0, 0.17]
+      - [-630.0, -600.0, 0.17]
   - id: "route-sw-f4-to-cistern"
     from: "sw-retired-truss"
     to: "froststeel-cistern"
