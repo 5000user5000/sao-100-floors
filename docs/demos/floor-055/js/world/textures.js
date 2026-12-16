@@ -85,37 +85,37 @@ export async function init(context) {
   kernel = context;
 
 texStone = kernel.makeTex(512,512,function(g,w,h){
-  g.fillStyle="#565d63";g.fillRect(0,0,w,h);
+  g.fillStyle="#6e8299";g.fillRect(0,0,w,h); /* mortar/暗部帶藍 #6E8299；磚面近白亮度圖，實際色由材質 #C8D0D8 決定 */
   var rows=6,bh=h/rows;
   for(var r=0;r<rows;r++){var off=(r%2)*0.5;
     for(var i=-1;i<4;i++){var bw=w/3,x=(i+off)*bw,y=r*bh;
       var v=kernel.rr(-14,16),warm=kernel.rr(-4,7);
-      g.fillStyle="rgb("+(122+v+warm)+","+(126+v)+","+(130+v-warm)+")";
+      g.fillStyle="rgb("+(240+v+warm)+","+(243+v)+","+(246+v-warm)+")"; /* near-white luminance, tinted #C8D0D8 by material */
       g.fillRect(x+3,y+3,bw-6,bh-6);
       var gr=g.createLinearGradient(x,y,x,y+bh);
       gr.addColorStop(0,"rgba(255,255,255,.20)");gr.addColorStop(0.18,"rgba(255,255,255,0)");
-      gr.addColorStop(0.82,"rgba(0,0,0,0)");gr.addColorStop(1,"rgba(10,14,18,.34)");
+      gr.addColorStop(0.82,"rgba(0,0,0,0)");gr.addColorStop(1,"rgba(110,130,153,.34)"); /* #6E8299 shadow */
       g.fillStyle=gr;g.fillRect(x+3,y+3,bw-6,bh-6);
       g.strokeStyle="rgba(28,33,38,.55)";g.lineWidth=2;g.strokeRect(x+3,y+3,bw-6,bh-6);
-      for(var k=0;k<26;k++){g.globalAlpha=kernel.rr(.05,.2);g.fillStyle=kernel.rnd()<.5?"#3c4248":"#a9b0b4";
+      for(var k=0;k<26;k++){g.globalAlpha=kernel.rr(.05,.2);g.fillStyle=kernel.rnd()<.5?"#8fa3b8":"#f2eee2";
         g.fillRect(x+6+kernel.rnd()*(bw-14),y+6+kernel.rnd()*(bh-14),kernel.rr(2,9),kernel.rr(1,4));}
       g.globalAlpha=1;
       if(kernel.rnd()<0.4){g.strokeStyle="rgba(35,40,45,.5)";g.lineWidth=1.2;g.beginPath();
         var cx=x+kernel.rr(20,bw-20),cy=y+4;g.moveTo(cx,cy);
         for(var s=0;s<5;s++){cx+=kernel.rr(-16,16);cy+=bh/5;g.lineTo(cx,cy)}g.stroke();}
     }}
-  kernel.stains(g,w,h,16,"rgba(30,38,44,1)",0.20);kernel.stains(g,w,h,7,"rgba(96,74,52,1)",0.13);
-  kernel.speckle(g,w,h,2600,["#454c52","#98a0a5","#6c7378"],1,3,.35);
+  kernel.stains(g,w,h,10,"rgba(110,130,153,1)",0.14);kernel.stains(g,w,h,5,"rgba(150,160,175,1)",0.08);
+  kernel.speckle(g,w,h,2600,["#9db2c6","#f7f3e8","#c9c2b2"],1,3,.35);
 });
 
 texSteel = kernel.makeTex(512,512,function(g,w,h){
-  g.fillStyle="#4d5862";g.fillRect(0,0,w,h);
+  g.fillStyle="#aebccb";g.fillRect(0,0,w,h); /* panel seams; faces near-white, tinted #C8D0D8 */
   var n=2,p=w/n;
   for(var i=0;i<n;i++)for(var j=0;j<n;j++){var x=i*p,y=j*p,v=kernel.rr(-9,11);
     var gr=g.createLinearGradient(x,y,x+p,y+p);
-    gr.addColorStop(0,"rgb("+(116+v)+","+(128+v)+","+(140+v)+")");
-    gr.addColorStop(0.5,"rgb("+(88+v)+","+(99+v)+","+(110+v)+")");
-    gr.addColorStop(1,"rgb("+(70+v)+","+(80+v)+","+(90+v)+")");
+    gr.addColorStop(0,"rgb("+(246+v)+","+(248+v)+","+(250+v)+")");
+    gr.addColorStop(0.5,"rgb("+(232+v)+","+(236+v)+","+(240+v)+")");
+    gr.addColorStop(1,"rgb("+(205+v)+","+(214+v)+","+(224+v)+")"); /* toward #6E8299 family */
     g.fillStyle=gr;g.fillRect(x+2,y+2,p-4,p-4);
     g.strokeStyle="rgba(20,26,32,.85)";g.lineWidth=3;g.strokeRect(x+2,y+2,p-4,p-4);
     g.strokeStyle="rgba(205,220,230,.35)";g.lineWidth=1.4;g.strokeRect(x+6,y+6,p-12,p-12);
@@ -134,11 +134,11 @@ texSteel = kernel.makeTex(512,512,function(g,w,h){
 });
 
 kernel.texCobble = kernel.makeTex(512,512,function(g,w,h){
-  g.fillStyle="#3e444a";g.fillRect(0,0,w,h);
+  g.fillStyle="#6d7f92";g.fillRect(0,0,w,h);
   var n=7,s=w/n;
   for(var i=0;i<n;i++)for(var j=0;j<n;j++){
     var x=i*s+kernel.rr(-3,3),y=j*s+kernel.rr(-3,3),v=kernel.rr(-13,15),warm=kernel.rr(-3,8);
-    g.fillStyle="rgb("+(108+v+warm)+","+(110+v)+","+(112+v-warm)+")";
+    g.fillStyle="rgb("+(176+v+warm)+","+(174+v)+","+(164+v-warm)+")";
     g.beginPath();g.roundRect(x+3,y+3,s-6,s-6,13);g.fill();
     var gr=g.createLinearGradient(x,y,x+s*.3,y+s);
     gr.addColorStop(0,"rgba(255,255,255,.24)");gr.addColorStop(.45,"rgba(255,255,255,0)");gr.addColorStop(1,"rgba(8,12,16,.36)");
@@ -150,9 +150,9 @@ kernel.texCobble = kernel.makeTex(512,512,function(g,w,h){
 });
 
 texPlaster = kernel.makeTex(512,512,function(g,w,h){
-  g.fillStyle="#c9bda6";g.fillRect(0,0,w,h);
-  kernel.stains(g,w,h,26,"rgba(150,130,100,1)",0.25);kernel.stains(g,w,h,12,"rgba(90,88,80,1)",0.16);
-  kernel.speckle(g,w,h,4200,["#b3a389","#ddd2ba","#9a8c72"],1,3,.4);
+  g.fillStyle="#f4f6f8";g.fillRect(0,0,w,h); /* near-white, tinted #C8D0D8 by material */
+  kernel.stains(g,w,h,26,"rgba(110,130,153,1)",0.16);kernel.stains(g,w,h,12,"rgba(120,135,155,1)",0.10);
+  kernel.speckle(g,w,h,4200,["#cfc8b8","#f5efe6","#b8c4d2"],1,3,.4);
   for(var i=0;i<9;i++){g.strokeStyle="rgba(96,84,66,.4)";g.lineWidth=1;g.beginPath();
     var x=kernel.rnd()*w,y=kernel.rnd()*h*.5;g.moveTo(x,y);
     for(var s=0;s<6;s++){x+=kernel.rr(-22,22);y+=kernel.rr(12,40);g.lineTo(x,y)}g.stroke();}
@@ -178,18 +178,18 @@ kernel.texWood = kernel.makeTex(512,512,function(g,w,h){
 });
 
 texRoof = kernel.makeTex(512,512,function(g,w,h){
-  g.fillStyle="#333a44";g.fillRect(0,0,w,h);
+  g.fillStyle="#8d9cab";g.fillRect(0,0,w,h); /* tile luminance map, tinted #4A5A6E by material */
   var rows=8,rh=h/rows,n=8,tw=w/n;
   for(var r=0;r<rows;r++)for(var i=-1;i<n+1;i++){
     var x=i*tw+(r%2)*tw/2,y=r*rh,v=kernel.rr(-10,13);
     var gr=g.createLinearGradient(x,y,x+tw,y);
-    gr.addColorStop(0,"rgb("+(52+v)+","+(60+v)+","+(74+v)+")");
-    gr.addColorStop(.5,"rgb("+(92+v)+","+(103+v)+","+(120+v)+")");
-    gr.addColorStop(1,"rgb("+(44+v)+","+(52+v)+","+(66+v)+")");
+    gr.addColorStop(0,"rgb("+(196+v)+","+(206+v)+","+(218+v)+")");
+    gr.addColorStop(.5,"rgb("+(238+v)+","+(242+v)+","+(246+v)+")");
+    gr.addColorStop(1,"rgb("+(168+v)+","+(180+v)+","+(196+v)+")");
     g.fillStyle=gr;g.beginPath();g.roundRect(x+2,y-4,tw-4,rh+10,9);g.fill();
     g.fillStyle="rgba(10,14,20,.55)";g.fillRect(x+2,y+rh+2,tw-4,5);
     g.fillStyle="rgba(220,232,240,.16)";g.fillRect(x+tw*.38,y,5,rh);
-    if(kernel.rnd()<.16){g.globalAlpha=.5;g.fillStyle="#c9d6de";g.beginPath();
+    if(kernel.rnd()<.30){g.globalAlpha=.65;g.fillStyle="#f7fbff";g.beginPath();
       g.ellipse(x+tw/2,y+rh*.3,tw*.34,rh*.2,0,0,7);g.fill();g.globalAlpha=1;}
   }
 });
@@ -206,13 +206,13 @@ kernel.texGrass = kernel.makeTex(512,512,function(g,w,h){
 });
 
 kernel.texSnow = kernel.makeTex(512,512,function(g,w,h){
-  g.fillStyle="#dbe5ee";g.fillRect(0,0,w,h);
-  kernel.stains(g,w,h,22,"rgba(178,196,216,1)",0.45);kernel.stains(g,w,h,14,"rgba(240,246,252,1)",0.6);
-  for(var i=0;i<60;i++){g.strokeStyle="rgba(160,182,205,.35)";g.lineWidth=kernel.rr(1,3);g.beginPath();
+  g.fillStyle="#f7fbff";g.fillRect(0,0,w,h);
+  kernel.stains(g,w,h,22,"rgba(158,194,230,1)",0.45);kernel.stains(g,w,h,14,"rgba(255,255,255,1)",0.6);
+  for(var i=0;i<60;i++){g.strokeStyle="rgba(158,194,230,.40)";g.lineWidth=kernel.rr(1,3);g.beginPath();
     var y=kernel.rnd()*h;g.moveTo(0,y);
     for(var x=0;x<=w;x+=48)g.lineTo(x,y+Math.sin(x*.03+i)*7);g.stroke();}
-  kernel.speckle(g,w,h,2400,["#ffffff","#c2d2e2"],1,2.2,.8);
-  kernel.speckle(g,w,h,140,["#6d7680","#4d565f"],1,4,.55);
+  kernel.speckle(g,w,h,2400,["#ffffff","#cfe4f7"],1,2.2,.8);
+  kernel.speckle(g,w,h,90,["#9ec2e6","#7fa8d4"],1,4,.45);
 });
 
 kernel.texSand = kernel.makeTex(512,512,function(g,w,h){
@@ -228,9 +228,9 @@ kernel.texSand = kernel.makeTex(512,512,function(g,w,h){
 });
 
 texRock = kernel.makeTex(512,512,function(g,w,h){
-  g.fillStyle="#6e6258";g.fillRect(0,0,w,h);
+  g.fillStyle="#8494a6";g.fillRect(0,0,w,h);
   for(var i=0;i<130;i++){var x=kernel.rnd()*w,y=kernel.rnd()*h,r=kernel.rr(14,80),v=kernel.rr(-22,24);
-    g.fillStyle="rgb("+(116+v)+","+(104+v)+","+(92+v)+")";g.globalAlpha=kernel.rr(.35,.8);
+    g.fillStyle="rgb("+(156+v)+","+(164+v)+","+(174+v)+")";g.globalAlpha=kernel.rr(.35,.8);
     g.beginPath();for(var k=0;k<7;k++){var a=k/7*6.28,rad=r*kernel.rr(.55,1.1);
       k?g.lineTo(x+Math.cos(a)*rad,y+Math.sin(a)*rad*.7):g.moveTo(x+rad,y)}g.closePath();g.fill();}
   g.globalAlpha=1;
@@ -240,9 +240,9 @@ texRock = kernel.makeTex(512,512,function(g,w,h){
   kernel.stains(g,w,h,14,"rgba(60,50,40,1)",0.3);kernel.speckle(g,w,h,2200,["#4c443c","#a2978a"],1,3,.4);
 });
 
-kernel.texBannerKoB = bannerTex("#e9e4da","#a51f1c","#b08a3e");
+kernel.texBannerKoB = bannerTex("#f5efe6","#b8252a","#b08a3e"); /* white field, blood-red cross */
 
-kernel.texBannerRed = bannerTex("#7e1713","#e9e2d2","#c9a04e");
+kernel.texBannerRed = bannerTex("#b8252a","#f5efe6","#c9a04e"); /* Gemini red flag #B8252A, white motif #F5EFE6 */
 
 kernel.texBannerDDA = bannerTex("#22365c","#c8d6ea","#8fa8c8");
 
@@ -304,35 +304,45 @@ kernel.texRoute = kernel.makeTex(512,340,function(g,w,h){
 },false);
 
 texWindow = kernel.makeTex(128,192,function(g,w,h){
-  g.fillStyle="#1a2530";g.fillRect(0,0,w,h);
+  g.fillStyle="#2a3b4c";g.fillRect(0,0,w,h); /* deep blue-grey glass #2A3B4C */
   var gr=g.createLinearGradient(0,0,w,h);
   gr.addColorStop(0,"rgba(190,220,240,.55)");gr.addColorStop(.4,"rgba(90,120,150,.12)");
   gr.addColorStop(.62,"rgba(170,205,230,.34)");gr.addColorStop(1,"rgba(30,44,58,.1)");
   g.fillStyle=gr;g.fillRect(0,0,w,h);
-  g.strokeStyle="#39434d";g.lineWidth=5;
-  g.strokeRect(2,2,w-4,h-4);g.beginPath();g.moveTo(w/2,0);g.lineTo(w/2,h);
-  g.moveTo(0,h/3);g.lineTo(w,h/3);g.moveTo(0,h*2/3);g.lineTo(w,h*2/3);g.stroke();
+  /* 十字窗框改由 windowUnit 的外凸合併幾何負責，貼圖只留玻璃斜光 */
 },false);
 
 kernel.MAT = {
-  stone:kernel.std({map:texStone,roughness:.92,metalness:.02}),
-  steel:kernel.std({map:texSteel,roughness:.42,metalness:.82}),
-  darkSteel:kernel.std({color:0x39434d,roughness:.38,metalness:.88}),
-  silver:kernel.std({color:0xc7d2dc,roughness:.18,metalness:1}),
+  /* Gemini 死黑修正：主牆 #C8D0D8 r.72 m.15（紋理近白亮度圖、暗部 #6E8299）；
+     屋頂/尖塔鋼 #4A5A6E r.32 m.78；稜線鑲邊 trim #8FA4BC r.24 m.88 */
+  stone:kernel.std({map:texStone,color:0xc8d0d8,roughness:.72,metalness:.15}),
+  stoneInner:kernel.std({map:texStone,color:0x8e9aa6,roughness:.86,metalness:.05,side:kernel.THREE.BackSide}), /* 塔樓內殼/石磚 rough .86 */
+  stoneTile:kernel.std({map:texStone,color:0xb8c2cc,roughness:.86,metalness:.06}), /* 室內石磚 rough .86 */
+  cabinetWood:kernel.std({map:kernel.texWood,color:0xc8a878,roughness:.72}), /* 木櫃 rough .72 */
+  snowEdge:kernel.std({color:0xeaf2f8,roughness:.90}), /* 冰湖邊緣積雪 #EAF2F8 rough .90 */
+  steel:kernel.std({map:texSteel,color:0xc8d0d8,roughness:.72,metalness:.15}),
+  darkSteel:kernel.std({color:0x4a5a6e,roughness:.32,metalness:.78}), /* roof/spire steel #4A5A6E */
+  trim:kernel.std({color:0x8fa4bc,roughness:.24,metalness:.88}), /* ridge trim #8FA4BC */
+  silver:kernel.std({color:0xd7e4ee,roughness:.18,metalness:1}),
   brass:kernel.std({color:0xb08a3e,roughness:.3,metalness:.95}),
-  plaster:kernel.std({map:texPlaster,roughness:.95}),
+  plaster:kernel.std({map:texPlaster,color:0xc8d0d8,roughness:.72,metalness:.15}), /* main wall #C8D0D8 */
   wood:kernel.std({map:kernel.texWood,roughness:.88}),
   darkWood:kernel.std({color:0x4a3722,roughness:.9}),
-  roof:kernel.std({map:texRoof,roughness:.7,metalness:.15}),
+  roof:kernel.std({map:texRoof,color:0x4a5a6e,roughness:.32,metalness:.78}), /* roof steel #4A5A6E */
   rock:kernel.std({map:texRock,roughness:.97}),
-  snowRock:kernel.std({map:texRock,color:0xbfcbd8,roughness:.9}),
-  red:kernel.std({color:0x8c1d18,roughness:.82}),
-  cream:kernel.std({color:0xe4dcc9,roughness:.9}),
-  pine:kernel.std({color:0x2e4438,roughness:.95}),
-  pineSnow:kernel.std({color:0x44584e,roughness:.95}),
+  snowRock:kernel.std({map:texRock,color:0xd6e6f5,roughness:.9}),
+  red:kernel.std({color:0xb8252a,roughness:.82}),
+  cream:kernel.std({color:0xf7fbff,roughness:.9}), /* snow lit #F7FBFF (drifts, pine snow, bedding) */
+  snow:kernel.std({map:kernel.texSnow,roughness:.92}),
+  snowShade:kernel.std({color:0x9ec2e6,roughness:.94}), /* snow shadow, sky blue */
+  ice:kernel.std({color:0xcfe9fa,roughness:.16,metalness:.05,transparent:true,opacity:.82,emissive:0x3a6a94,emissiveIntensity:.18}),
+  flame:kernel.std({color:0xffc46a,emissive:0xff9a2e,emissiveIntensity:2.4,roughness:.6,transparent:true,opacity:.92}), /* brazier #FF9A2E */
+  pine:kernel.std({color:0x2f5240,roughness:.95}),
+  pineSnow:kernel.std({color:0x3d6350,roughness:.95}),
   trunk:kernel.std({color:0x4c3a28,roughness:.95}),
-  glass:kernel.std({map:texWindow,roughness:.15,metalness:.4,emissive:0x1a2c3c,emissiveIntensity:.35}),
-  lampGlow:kernel.std({color:0xffd9a0,emissive:0xffa63e,emissiveIntensity:1.6,roughness:.4}),
+  glass:kernel.std({map:texWindow,color:0xffffff,roughness:.15,metalness:.25,emissive:0x2a3b4c,emissiveIntensity:.08}), /* #2A3B4C glass (texture) */
+  winLit:kernel.std({map:texWindow,roughness:.15,metalness:.25,emissive:0xffba66,emissiveIntensity:0}), /* night #FFBA66, intensity driven to .65 by daynight */
+  lampGlow:kernel.std({color:0xffd9a0,emissive:0xff9a2e,emissiveIntensity:1.6,roughness:.4}),
   crystal:kernel.std({color:0x9fd4e8,roughness:.08,metalness:.1,emissive:0x2a6a8c,emissiveIntensity:.55,transparent:true,opacity:.92}),
   sandRock:kernel.std({map:texRock,color:0xc09a72,roughness:.97}),
   canvas:kernel.std({color:0xb8a888,roughness:.95,side:kernel.THREE.DoubleSide}),

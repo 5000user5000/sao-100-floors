@@ -345,7 +345,7 @@ function skirtCanvas(o){
         g.beginPath();g.moveTo(x,10);g.lineTo(x+8,HEM-8);g.stroke()}
     }else{
       /* 裙襬飾帶 + 蕾絲 + 刺繡花 */
-      g.fillStyle=kernel.css(o.top2,.95);g.fillRect(0,HEM-30,W,9);
+      g.fillStyle=kernel.css(o.top2,.95);g.fillRect(0,HEM-34,W,14); // 下擺滾邊 ≈0.014m 換算
       g.fillStyle=kernel.css(kernel.cShade(col,-.08));g.fillRect(0,HEM-38,W,4);
       laceRow(g,Array.from({length:42},(_,i)=>[(i+.5)/42*W,HEM-12]),7.5,o.top2);
       laceRow(g,Array.from({length:42},(_,i)=>[i/42*W,HEM-2]),6,o.top2);

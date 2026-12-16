@@ -370,10 +370,11 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   // ---- lore 路線與密度（README 空間結構對齊）----
   // 順風之路：沃爾普塔海濱平坦帶往東南港灣（平、緩）；逆風之路：往西北陡坡特里布拉方向（陡、短）。
   // Demo 壓縮偏差：賭場在競技場北側，lore 為賭場帶環繞鬥技場帶；海在南、港灣在西南與 lore 一致。
-  // 路線命名 provisional 說明（2026-12-15 核源頭）：lore 雙路線終點同為迷宮塔
-  // （順風經草原南緣、逆風經特里布拉），此處石板只畫島內起訖段；
-  // map.yaml 的 tailwind/headwind 是遠景連接線（往萊克西奧／往塔），
-  // 由 boss-aghyellr.js buildAegeanBackdrop 分段貼地繪製。兩套皆純視覺：
+  // 路線定義以 lore 為準（2026-12-15 層主拍板 a）：雙路線終點同為迷宮塔，
+  // 順風萊克西奧→沃爾普塔→草原南緣→骸骨草原→塔，逆風沃爾普塔→特里布拉
+  // →草原北緣陡坡→骸骨草原→塔，多段座標登記在 floors/floor-007/map.yaml
+  // （provisional 待實測）。此處石板只畫島內起段：順風海濱段、逆風西北陡坡段，
+  // 遠段由 boss-aghyellr.js buildAegeanBackdrop 遠景道路分段貼地繪製。
   // index.html exploreBlocked 半徑 84 封頂，玩家走不到任一條路線的遠段，無路線碰撞。
   const ROUTES = {
     fairWind: [[26, 34], [30, 52], [18, 66], [-20, 66]],       // 順風：南側海濱平坦帶往西南港灣

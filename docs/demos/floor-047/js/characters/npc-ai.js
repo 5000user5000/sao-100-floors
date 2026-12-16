@@ -8,6 +8,7 @@
 
 let kernel;
 let GREETINGS, CHATTER, chatterT;
+const _others=[];const _othersPool=[]; /* 碰撞 extra 重用陣列/物件，避免每 NPC 每幀 filter/map 配置 */
 
 
 
@@ -37,7 +38,7 @@ function updateNPCs(t,dt){
   }
   for(const n of kernel.npcs){
     const dp=Math.hypot(kernel.player.pos.x-n.pos.x,kernel.player.pos.z-n.pos.z);
-    let action=n.action,lookYaw=0,lookPitch=0,crouch=0;
+    let action=n.action,lookYaw=0,lookPitch=0,crouch=0,lifeAction;
     n.greeted=Math.max(0,(n.greeted||0)-dt);
     n.waveT=Math.max(0,(n.waveT||0)-dt);
     // 看向玩家
@@ -56,13 +57,15 @@ function updateNPCs(t,dt){
       if(!n.sitting)n.yaw=kernel.angLerp(n.yaw,toP,1-Math.exp(-7*dt));
       lookYaw=kernel.clamp(kernel.angDiff(n.yaw,toP),-1,1);
       action=n.sitting?"talk":"talk";
+    }else if(kernel.npcLifeControl&&(lifeAction=kernel.npcLifeControl(n,t,dt))!==undefined){
+      action=lifeAction; /* 世界擴充作息接管（進建築/回家） */
     }else if(n.id==="rei"){
       if(kernel.quest.stage===1){
         const back=2.3;
         const tx=kernel.player.pos.x-Math.sin(kernel.player.yaw)*back+Math.cos(kernel.player.yaw)*.9;
         const tz=kernel.player.pos.z-Math.cos(kernel.player.yaw)*back-Math.sin(kernel.player.yaw)*.9;
         const d=Math.hypot(tx-n.pos.x,tz-n.pos.z);
-        if(d>34){n.pos.set(kernel.player.pos.x+2,0,kernel.player.pos.z+2)}
+        if(d>34){n.pos.set(kernel.player.pos.x+2,0,kernel.player.pos.z+2);kernel.resolveCollisions(n.pos,.34)} /* 玲音瞬移後立即解碰撞 */
         else if(d>1.1)moveToward(n,tx,tz,d>7?7.4:d>3.4?4.6:2.6,dt,1.0);
         else{n.speed=kernel.damp(n.speed,0,8,dt);
           if(dp<6)n.yaw=kernel.angLerp(n.yaw,Math.atan2(kernel.player.pos.x-n.pos.x,kernel.player.pos.z-n.pos.z),1-Math.exp(-4*dt));}
@@ -134,16 +137,19 @@ function updateNPCs(t,dt){
     }
     if(n.waveT>0&&n.speed<2.4)action="wave";
     if(!n.sitting){
-      const others=kernel.npcs.filter(o=>o!==n).map(o=>({x:o.pos.x,z:o.pos.z,r:.34}));
-      kernel.resolveCollisions(n.pos,.34,others);
+      _others.length=0;let _oi=0;
+      for(const o of kernel.npcs){if(o===n)continue;
+        const e=_othersPool[_oi]||(_othersPool[_oi]={x:0,z:0,r:.34});_oi++;
+        e.x=o.pos.x;e.z=o.pos.z;e.r=.34;_others.push(e)}
+      kernel.resolveCollisions(n.pos,.34,_others,kernel.groundH(n.pos.x,n.pos.z));
     }
     // 卡住偵測：想走卻沒移動就跳過路點並側移
     n.stuckT=(n.stuckT||0)+dt;
-    if(n.stuckT>1.8){
+    if(n.stuckT>1.8&&!(n.life&&n.life.state==='travel')){ /* 作息移動不側移，避免門口被彈開 */
       if(n.lastPos&&n.speed>.55&&Math.hypot(n.pos.x-n.lastPos[0],n.pos.z-n.lastPos[1])<.22){
         n.wp++;n.pauseT=0;n.target=null;
         n.pos.x+=Math.cos(n.yaw)*1.1;n.pos.z-=Math.sin(n.yaw)*1.1;
-        kernel.resolveCollisions(n.pos,.34);
+        kernel.resolveCollisions(n.pos,.34,null,kernel.groundH(n.pos.x,n.pos.z));
       }
       n.lastPos=[n.pos.x,n.pos.z];n.stuckT=0;
     }
@@ -157,11 +163,20 @@ function updateNPCs(t,dt){
       n.label=kernel.makeLabel("np");
       n.label.innerHTML="<div class='dia'></div><div class='nm'>"+n.name+"</div>";
     }
-    kernel.placeLabel(n.label,n.pos.x,gy+1.99*(n.look.scale||1),n.pos.z,26);
-    if(n.bubbleEl){
-      n.bubbleT-=dt;
-      if(n.bubbleT<=0)n.bubbleEl.style.display="none";
-      else kernel.placeLabel(n.bubbleEl,n.pos.x,gy+2.20*(n.look.scale||1),n.pos.z,30);
+    { // 名牌室內過濾（三層統一）：只顯示同室內（室外只看室外）
+      const entB=kernel.buildingAt?kernel.buildingAt(n.pos.x,n.pos.z):n.insideB;
+      const show=kernel.ExpansionLogic
+        ?kernel.ExpansionLogic.labelVisibleForInterior(kernel.playerInside?kernel.playerInside.id:null,entB?entB.id:null)
+        :true;
+      if(!show){n.label.style.display="none";if(n.bubbleEl)n.bubbleEl.style.display="none";}
+      else{
+        kernel.placeLabel(n.label,n.pos.x,gy+1.99*(n.look.scale||1),n.pos.z,26);
+        if(n.bubbleEl){
+          n.bubbleT-=dt;
+          if(n.bubbleT<=0)n.bubbleEl.style.display="none";
+          else kernel.placeLabel(n.bubbleEl,n.pos.x,gy+2.20*(n.look.scale||1),n.pos.z,30);
+        }
+      }
     }
   }
   // 羽龍

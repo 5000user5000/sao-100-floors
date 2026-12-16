@@ -14,6 +14,7 @@
 - WASD 移動、拖曳滑鼠轉向、Shift 疾跑、Space 跳躍、J 或左鍵劍技、E 互動、N 切換晝夜、C 風景模式。
 - 空中可連續衝刺，每段耗耐力、須等上一段結束。
 - 跟著任務提示護送玲音到回憶之丘，夜裡花海有螢火蟲。
+- 北方巨大花森林深處的花門是守層 Boss「繁花女王・維奧拉」（原創，原作未確認 47 層 Boss）：F 格擋／彈反、K 閃避、R Switch、G 投擲花苞炸彈；競技場裡的花泉、花鈴、藤蔓柱都能用。
 - 手機：左下搖桿移動（已修復隱形卡片擋搖桿問題），右下按鈕操作，可同時移動轉視角。
 
 網址參數小開關：`?nolinkstart` 跳過登入過場、`?novfx` 關閉點擊特效、`?lighting=legacy` 退回原渲染畫面。
@@ -76,7 +77,8 @@ js/utils/         純函數工具
 |---|---|---|
 | `collision.js` | 碰撞系統：全場碰撞與滑移解算 | 63 |
 | `particles.js` | 粒子系統：花瓣、花粉、螢火蟲、蝴蝶、蜜蜂、鳥 | 101 |
-| `audio.js` | 程序化音效：合成音效與環境聲 | 95 |
+| `audio.js` | 程序化音效：合成音效與環境聲（適應式 BGM） | 315 |
+| `boss.js` | 守層 Boss 戰：巨花競技場、招式狀態機、可控物件、劇情與結算 | 1623 |
 | `effects.js` | 特效池：碎裂多邊形、火花、花粉彈 | 142 |
 | `interaction.js` | 互動系統：互動點、護送任務、靈魂之花事件 | 173 |
 | `input.js` | 輸入與相機：鍵盤、滑鼠、手機搖桿（修復版）與相機 | 261 |
@@ -99,6 +101,7 @@ js/utils/         純函數工具
 | `player.js` | 玩家本體：玩家狀態與本體 | 101 |
 | `npc-ai.js` | NPC 智能：NPC 作息、移動與對話智能 | 215 |
 | `monster-ai.js` | 怪物智能：植物怪物感知狀態機 | 157 |
+| `boss-flora.js` | 繁花女王建模：花瓣裙、蝴蝶翼、藤蔓臂、花蕊核心與姿勢 | 325 |
 
 ### js/ui/ — 介面
 
@@ -117,6 +120,7 @@ js/utils/         純函數工具
 | 人物長相 | js/characters/face.js、hair.js、garments.js |
 | NPC 與護送任務 | js/characters/npcs.js、js/systems/interaction.js |
 | 植物怪物 | js/characters/monsters.js、monster-ai.js |
+| 守層 Boss（原創） | js/systems/boss.js（戰鬥/競技場/劇情）、js/characters/boss-flora.js（建模）、css/boss.css、js/config.js 的 BOSS 數值 |
 | 手機搖桿與觸控 | js/systems/input.js + css/touch.css |
 | 碰撞 | js/systems/collision.js |
 | 小地圖 | js/ui/minimap.js |
@@ -136,6 +140,50 @@ js/utils/         純函數工具
 ## 已知限制
 
 - Draw Calls 仍遠高於 120 目標（花海已合批，靜態批次與陰影待優化），低階手機可能卡頓。
-- 樓層 Boss 戰尚未實作。
+- 守層 Boss 戰已實作（原創「繁花女王・維奧拉」）：三段血條、綻放狂暴、六種招式（前搖 ≥0.75s＋地面預警）、花蕊弱點、閃避 i-frame／格擋／彈反／Switch、四種可控物件、LA 結算與紀錄。真機幀率與手感未確認。
 - 共用光影管線真實 GPU 預設啟用，?lighting=legacy 可退回；實機幀率待真機驗證。
 - Three.js 由 CDN importmap 載入（與 floor-001 相同作法），離線開啟需要網路。
+
+## 音訊（2026-12-15 新增）
+原創程序化 BGM（WebAudio 合成、無外部音檔）：探索 pad＋旋律、夜間稀疏、戰鬥加鼓與緊張層。NPC 對話語音用瀏覽器 speechSynthesis（zh-TW 優先，無語音降級咕噥音），右下角面板可調音量與語音開關（localStorage 記憶）。主角攻擊/受傷/跳躍短喝聲節流播放。
+
+## 守層 Boss（2026-12-15 新增，原創）
+原作未確認 47 層守層 Boss，本 Demo 原創「繁花女王・維奧拉」與巨花競技場（花瓣看台、巨花柱陣、瀑布花簾、彩虹霧、飄浮花粉），不冒充原作；戰前後劇情引用回憶之丘、靈魂之花三日限／原飼主規則、桐人陪西莉卡取花、泰坦之手羅莎莉雅埋伏等原作背景，毒霧危機與玲音支援為原創事件，「戀人聖地」為玩家文化原創擴寫（考據面板有分層標示）。
+玩法：花門互動進入（或轉移門傳送到花門外），藤蔓封門後開戰，可撤退、死亡回城。招式：藤蔓橫掃、花粉毒霧（地面毒圈）、藤蔓束縛（需閃避／掙脫）、召喚捕蠅草（有上限）、花瓣彈幕、綻放衝擊環（跳躍閃避）；收招與硬直時花蕊核心暴露、傷害加倍。玩家：K 閃避 i-frame、F 格擋／彈反、R Switch（玲音花粉閃光＋回復）、G 投擲花苞炸彈；場內可採集花苞、開花泉洗毒／回復、搖花鈴暈眩、擊碎藤蔓柱砸 Boss。勝利碎裂花瓣＋CONGRATULATIONS＋LA「繁花女王之冠」結算，紀錄存 localStorage（討伐數／最佳時間）。
+驗證：`../tests-boss-047.mjs` 邏輯測試、截圖在 `../boss-shots/floor047/`（2026-12-15 環境負載致 renderer 崩潰、截圖未完成，狀態與重跑指令見該目錄 STATUS.md；全場景 `node ../shots-boss-047.mjs`、建模 harness `node ../shots-boss-047-harness.mjs`）。真機（手機幀率／觸控手感）未確認。
+
+## 世界大擴充（2026-12-15 新增）
+
+全部建築可開門進入（E 互動開門；NPC 靠近自動開，門有開關動畫與動態碰撞）：牆改分段空心、門洞真通行、家具/燈光/特色物件、牆與家具碰撞分段。多層建築（2–3 樓店屋/住家/旅館）左牆有實體雙跑樓梯可走上樓：樓板留樓梯開口＋欄杆、上層臥房/客房佈置，支撐高度與踏階共用 `expansion-logic` 的 stairGeom/floorY/supportLocalY，碰撞帶高度範圍（上層家具不擋一樓）。特色玩法：花店（買花＋插花小遊戲選主花/配花/包裝評分 S–C、小費與祝福）、旅店（休息回血＋存檔點 localStorage、可讀檔回旅館門口）、教堂（祭壇許願＋拉鐘繩敲鐘）、溫室（澆水催花綻放演出）、茶屋（品茶聽故事）。
+
+NPC 作息：依晝夜（N 切換）開門進出建築、室內活動（芙蘿拉顧花店、瑪莉安顧旅店、賽拉斯在教堂、奧托黃昏進溫室、里拉晚間在茶屋演出…）、夜間回家；玩家跟進室內可對話，門口不卡不穿牆。
+
+許願池：池畔平台餵魚（魚群聚集）、撈漂浮花瓣收集、投幣許願（10 Col 提示保留，噴泉許願亦保留）。
+
+探索：5 隱藏寶箱、4 觀景點、8 花種圖鑑收集、可控制物件（風車/水車/全城路燈/篝火/機關花門拉桿）；按 M 或右上星形按鈕開探索手冊（進度條＋圖鑑＋標記說明），小地圖同步顯示寶箱/花種/觀景點/特色建築標記。進度存 localStorage（`sao47-expansion-v1`）。
+
+華麗度與效能：前景花拱框景、花街旗串、特色建築光柱、池面反射光帶、第二層花瓣粒子；家具走 put 合批、門/寶箱蓋/花種光暈/魚/花瓣/花門全 InstancedMesh、池塘與風車水車距離剔除，新增 Draw Calls 控制在十餘個。
+
+新模組：`js/utils/expansion-logic.js`（純邏輯：插花評分/進度/作息表/存檔）、`js/world/interiors.js`（室內佈置）、`js/world/expansion-props.js`（探索物件/池塘/華麗裝飾）、`js/systems/expansion.js`（門/存檔/玩法結算/每幀更新）、`js/systems/npc-schedule.js`（NPC 作息）、`js/ui/exploration-ui.js`（探索手冊）。驗證：`../tests-047-expansion.mjs` 邏輯測試、截圖在 `../gemini-review-pack2/shots/floor047-*.jpg`。真機幀率/手感未確認。
+
+
+## 共用天空系統（Shared Sky System）
+
+47 繁花之城的天空採「共用底座 + 樓層覆寫」：核心 `js/systems/sky-system.js`
+（三層同一份，未來抽到 `docs/shared/`）負責統一世界時鐘、太陽/月亮軌跡、
+星穹銀河、FBM 雲層、地平線雲海、上一層鋼鐵底盤與特殊天象；
+本層差異只寫在 `js/sky-preset.js`：晴朗澄澈藍天、粉色晚霞、花瓣雲、繁星螢火夜（starBright 1.35、流星較密）。
+
+想改本層天空，改 preset 就好，不用碰 shader：
+- `palette`：day/dusk/night 三時段的 top/mid/bot/fog/sun 色
+- `fog` / `clouds` / `weather`：霧距、雲量與雲色、天氣類型
+- `special`：aurora（0..1）、bloodMoon、denseFog（0..1）、meteors、starBright、moonScale
+- `lockTime`：鎖定時刻（`"midnight"` 永夜、`"noon"`、或小時數）；`steelCeiling`：底盤可見度
+- `zones`：區域覆寫（依玩家位置混合霧/雲）；`shafts`：林間光束
+
+測試參數：`?time=18.5` 起始時刻、`?lockTime=midnight`、`?timescale=240` 調速、
+`?sky=aurora,bloodMoon,fog` 強制天象。晝夜切換（N 鍵/按鈕）為世界時鐘快轉，
+BGM 與 NPC 作息跟著同一時鐘走；跨層導航時刻由 sessionStorage 同步。
+
+## Gemini 第二包審查修復（2026-12-16）
+教堂小吊燈（環+小燭、無巨球）＋高窗暖金光束錐（opacity .12 #FFE8B3）＋白牆 roughness .85、教堂配色 #F2EDE4/#A8324A/#D4AF5A/#BCE6FF；花坊等小室內相機距離 2.4–2.8m、俯仰下限 .12、橫樑/吊燈距相機 <1.2m 半透明淡出；旅館休息對話距離 >4.5m 或 4 秒自動淡出關閉；樓梯斜樑 stringer＋整高踢板＋每 3 階欄杆柱，室內地板 +0.04m＋門檻條；對話/探索手冊開啟時隱藏 BGM 音量/語音列；存檔鍵版本前綴 `sao_f47_v2_save`（舊鍵遷移、try/catch，audio/boss 同前綴）；花拱/花門/教堂聖壇拱/爬牆藤蔓改主藤 TubeGeometry 半徑 .06＋InstancedMesh 扁葉片 0.18×0.04×0.12；旅館腰板 y0–0.95m #5A3D2B rough .78、地毯 #7E5E82 rough .92、牆 #EFE7D8、室內點光 #FFD6A1 強度基準 1.4 decay 1.6；池塘香蒲縮小外移不擋水面；探索里程碑 25% 花瓣拖尾／50% 花冠頭飾／100% 教堂敲鐘全城花瓣雨（UI 提示＋手冊顯示）；溫室澆水得稀有花材、串花冠工坊插花評分上限 100→110；說明頁補「建築室內與生活小遊戲為同人原創擴充」；名牌室內過濾只顯示同室內（NPC/怪物）。截圖/真機未確認（統籌另做）。

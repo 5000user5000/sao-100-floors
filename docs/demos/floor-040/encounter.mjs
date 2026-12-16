@@ -1,5 +1,5 @@
 // F040 · original co-op encounter rules. Units: seconds and metres.
-import {clamp} from './routes.mjs';
+import {clamp} from './jaileum.mjs';
 export function support(relay){
   return {potions:relay==='creek'?3:2,swapTime:relay==='bridge'?4:5.2};
 }
@@ -14,7 +14,7 @@ export function swordPhase(h){
   if(!art)return '';
   return h.age<art.charge?'預備':h.age<art.hits.at(-1)?'連擊中':'硬直';
 }
-export const landings=[[-12,12],[-12,-12],[0,-12],[0,12],[12,12],[12,-12]];
+export const landings=[[-12,12],[-12,2],[1,2],[1,-12],[12,-12],[12,-20]];
 export const rivets=[2,3,4,5];
 export const pillars=[-11,11].flatMap(x=>[-10,0,10].map(z=>({x,z})));
 export const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -23,35 +23,40 @@ export const heading=(angle)=>({x:Math.sin(angle),z:Math.cos(angle)});
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const sectorWidth=2.24;
 export function stairsHeight(x,z){
-  const flight=x < -6 ? 0 : x > 6 ? 2 : 1;
-  const u=clamp((9+(flight===1?z:-z))/18,0,1);
-  return 4*flight + Math.floor(u*24+.000001)/6;
+  if(x< -5)return 3*Math.floor(18*clamp((9-z)/4,0,1)+.5)/18;
+  if(x<6)return 3+3*Math.floor(18*clamp((-1-z)/8,0,1)+.5)/18;
+  return 6;
 }
-const halfWidth=2.5, innerEdge=12-halfWidth;
-// Aim along the current flight or landing. On turns, steer toward the
-// centre until the next corridor is clear, even after a manual shortcut.
 export function stairTarget({x,z}){
-  if(x<=-innerEdge && z>-11)return 1;
-  if(z<=-innerEdge && x<-1)return 2;
-  if(Math.abs(x)<=halfWidth && z<11)return 3;
-  if(z>=innerEdge && x<11)return 4;
+  if(x< -9.5&&z>2.7)return 1;
+  if(x<.3&&z>=-.5)return 2;
+  if(x<=3.5&&z> -11.3)return 3;
+  if(x<11.3)return 4;
   return 5;
 }
+export function onWalk(x,z){
+  return landings.slice(1).some(([u,v],i)=>{
+    const [a,b]=landings[i];
+    return x>=a-2.5&&x<=u+2.5&&z>=v-2.5&&z<=b+2.5;
+  });
+}
 export function stairMove(p,dx,dz){
-  // Overlapping rectangular flights, joined only at full-width landings.
-  const valid=(x,z)=>Math.abs(z)<=14.5 && Math.abs(x)<=14.5 &&
-    (Math.min(Math.abs(x+12),Math.abs(x),Math.abs(x-12))<=halfWidth ||
-    (x<0&&z<=-innerEdge)||(x>=0&&z>=innerEdge));
-  if(valid(p.x+dx,p.z))p.x+=dx;
-  if(valid(p.x,p.z+dz))p.z+=dz;
+  if(onWalk(p.x+dx,p.z))p.x+=dx;
+  if(onWalk(p.x,p.z+dz))p.z+=dz;
   p.y=stairsHeight(p.x,p.z);
 }
 
 function unit(x,z,hp){
   return {x,z,hp,max:hp,yaw:0,stride:0,pace:0,flash:0};
 }
-export function encounter(guard=false,relay='',proficiency=350){
-  const hero=unit(0,guard?1:8,100),enemy=unit(0,guard?-5:-4,guard?100:500);
+export function encounter(guard=false,relay='',proficiency=350,health={hp:100,max:100}){
+  // A new arena changes movement and cooldowns, but damage and healing use the same player.
+  const hero={
+    ...unit(0,guard?1:8,health.max),
+    get hp(){return health.hp},
+    set hp(value){health.hp=value}
+  };
+  const enemy=unit(0,guard?-5:-4,guard?100:500);
   const ally=unit(-2,hero.z+1,1);
   Object.assign(hero,{yaw:Math.PI,move:'',age:0,hit:0,lock:0,iframe:0,roll:0,
     slots:['straight_sword'],proficiency:clamp(Number.isFinite(proficiency)?Math.trunc(proficiency):350,0,1000),parry:0,rollCD:0,swapCD:0,healCD:0,...support(relay)});

@@ -60,7 +60,7 @@ function animatePlayer(dt,time,lookTarget){
   const swayF=mw*(.32+.68*runF);
   const bob=Math.cos(ph*2)*(.016+runF*.034)*mw+Math.sin(time*1.5)*.006*(1-mw);
   const dip=kernel.P.crouch*.34+kernel.P.landSpring.x*.4;
-  kernel.rig.hips.position.y=.97+bob-dip+kernel.P.airW*.05;
+  kernel.rig.hips.position.y=.96+bob-dip+kernel.P.airW*.05; // 骨盆 y0.96（Gemini 比例）
   kernel.rig.hips.position.x=Math.sin(ph)*.024*swayF+Math.sin(kernel.P.idleT*.4)*.01*(1-mw);
   kernel.rig.hips.rotation.z=Math.sin(ph)*.045*swayF-kernel.P.turnRate*.1+Math.sin(kernel.P.idleT*.4)*.016*(1-mw);
   kernel.rig.hips.rotation.y=-Math.sin(ph)*.068*mw*(.5+.5*runF);

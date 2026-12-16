@@ -47,3 +47,37 @@ human_curator: "@ben-tang-hk"
 - 陷阱前的細微金屬聲是玩法資訊，不是裝飾，音量不可被音樂完全蓋過。
 - 所有危險提示只來自物理來源：陷阱、機關、伏擊與數量；不加入魔法音效設定。
 - 林間光線斑駁的視覺節奏，對應鼓點與枯葉聲的疏密變化。
+
+## 7. 全服共用 BGM 接入（四區映射）
+
+本層長期引用全服共用 BGM 音軌（見 [docs/shared/audio/README.md](../../docs/shared/audio/README.md) 與 [credits](../../docs/shared/audio/credits.md)），**不複製任何音檔到本層目錄**，亦不新增二進位資產；上文第 1–6 節的原創配樂與聲景方向保留作本層風格藍圖。四區映射如下（路徑相對 `docs/demos/floor-019/` 頁面）：
+
+| 區域 | 共用槽位 | 音軌（相對路徑引用） |
+| --- | --- | --- |
+| 陷阱鎮 | `town` | `../floor-001/audio/floor-001-town-beginnings.ogg` |
+| 陷阱森林 | `plains` | `../floor-001/audio/floor-001-emerald-plains.ogg` |
+| 地下巢穴 | `combat` | `../floor-001/audio/floor-001-field-combat.ogg` |
+| 機關競技場 | `boss` | `../floor-001/audio/floor-001-boss-illfang.ogg` |
+
+接入範例（`docs/demos/floor-019/` 頁面；瀏覽器自動播放限制下，須待使用者互動後才 `unlock()`）：
+
+```js
+import { BgmCrossfader } from '../../shared/audio/bgm-player.js';
+
+const bgm = new BgmCrossfader({
+  tracks: {
+    town: '../floor-001/audio/floor-001-town-beginnings.ogg',   // 陷阱鎮
+    plains: '../floor-001/audio/floor-001-emerald-plains.ogg',  // 陷阱森林
+    combat: '../floor-001/audio/floor-001-field-combat.ogg',    // 地下巢穴
+    boss: '../floor-001/audio/floor-001-boss-illfang.ogg',      // 機關競技場
+  },
+  crossfadeMs: 2000,
+});
+
+// 首次使用者互動後解鎖播放，再依所在區域切換（同區重複呼叫不會重播）
+bgm.unlock();
+bgm.play('town');
+// 進入陷阱森林：bgm.play('plains');
+// 進入地下巢穴：bgm.play('combat');
+// 進入機關競技場：bgm.play('boss');
+```

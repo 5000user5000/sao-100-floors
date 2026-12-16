@@ -6,6 +6,8 @@
  * 匯出（kernel 共享）：_pv, makeLabel, placeLabel, say
  */
 
+import { interiorAt, labelVisible } from "../systems/expansion-logic.js";
+
 let kernel;
 
 
@@ -22,6 +24,15 @@ function makeLabel(name,sub,enemy){
 }
 
 function placeLabel(L,x,y,z,maxDist){
+  /* 室內名牌過濾：玩家在室內只顯示同室內同樓層帶的 NPC，
+     牆外怪/NPC 名牌不穿透；玩家在室外亦不看穿牆內名牌。 */
+  if(kernel.player&&kernel.xInteriors){
+    var pIn=interiorAt(kernel.xInteriors,kernel.player.pos.x,kernel.player.pos.z,kernel.player.pos.y);
+    kernel.insideBuilding=pIn||null;
+    var tIn=interiorAt(kernel.xInteriors,x,z,Math.max(0,y-2.1));
+    if(!labelVisible(pIn,tIn,kernel.player.pos.y,Math.max(0,y-2.1))){
+      L.el.style.display="none";L.bubble.style.display="none";return false;}
+  }
   kernel._pv.set(x,y,z);
   var d=kernel._pv.distanceTo(kernel.camera.position);
   kernel._pv.project(kernel.camera);

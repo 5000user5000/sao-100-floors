@@ -7,11 +7,15 @@
  */
 
 let kernel;
-let gateHintShown, stamRowEl, stamEl, stamFillEl, stamAria, stamLow, dashWaitShown;
+let gateHintShown, stamRowEl, stamEl, stamFillEl, stamAria, stamLow, dashWaitShown, loreEl;
 
+/* 考據面板開啟：鎖移動/跳躍/攻擊；一般對話：只鎖跳躍/攻擊，移動保留（走遠自動關閉不變） */
+function loreOpen(){return !!(loreEl&&loreEl.classList.contains("on"))}
+function actionLocked(){return loreOpen()||!!kernel.dialogue||!!kernel.uiPanelOpen}
 
 /* camera-relative movement input, shared by walking and the air dash */
 function moveInput(){
+  if(loreOpen()||kernel.uiPanelOpen)return {ix:0,iz:0,mag:0,wish:new kernel.V3()};
   let ix=0,iz=0;
   if(kernel.keys.KeyW||kernel.keys.ArrowUp)iz+=1;
   if(kernel.keys.KeyS||kernel.keys.ArrowDown)iz-=1;
@@ -27,7 +31,7 @@ function moveInput(){
 }
 
 function queueJump(){
-  if(!kernel.P.started||kernel.P.atk>=0)return;
+  if(!kernel.P.started||kernel.P.atk>=0||actionLocked())return;
   if(kernel.P.grounded){
     if(kernel.P.jumpPrep>0)return;
     kernel.P.jumpPrep=.13;                     // crouch first — anticipation
@@ -35,7 +39,7 @@ function queueJump(){
 }
 
 function startAirDash(){
-  if(!kernel.P.started||kernel.P.atk>=0||kernel.P.grounded||kernel.P.dashT>0)return false;
+  if(!kernel.P.started||kernel.P.atk>=0||kernel.P.grounded||kernel.P.dashT>0||actionLocked())return false;
   if(kernel.P.stamina<kernel.DASH_COST){
     stamRowEl.classList.remove("deny");void stamRowEl.offsetWidth;
     stamRowEl.classList.add("deny");
@@ -83,7 +87,8 @@ function updateStamina(dt){
 }
 
 function queueAttack(){
-  if(!kernel.P.started)return;
+  if(!kernel.P.started||actionLocked())return;
+  if(kernel.expState&&kernel.expState.carrying){kernel.toast("抱著箱子，騰不出手揮劍",1.6);return} /* 鎖定時不排入緩衝，解鎖後不補揮 */
   if(kernel.P.atk>=0){kernel.P.atkBuffered=true;return}
   kernel.startSwing(kernel.P.atkIdx%3);
 }
@@ -92,6 +97,7 @@ function startSwing(idx){
   kernel.P.atk=idx;kernel.P.atkIdx=idx;kernel.P.atkT=0;kernel.P.atkHit=false;kernel.P.atkBuffered=false;
   // soft lock: nearest living monster, dummy or serpent
   const targets=[new kernel.V3(kernel.DUMMY.x,1.4,kernel.DUMMY.z),kernel.snake.headPos]
+    .concat(kernel.bossInArena&&kernel.bossState&&kernel.bossState.pos?[kernel.bossState.pos]:[])
     .concat(kernel.creatures.filter(c=>!c.tame&&c.deadT<=0).map(c=>c.pos));
   let best=null,bd=7.2;
   targets.forEach(t=>{const d=Math.hypot(t.x-kernel.P.pos.x,t.z-kernel.P.pos.z);if(d<bd){bd=d;best=t}});
@@ -101,6 +107,7 @@ function startSwing(idx){
 }
 
 function applyHit(){
+  if(kernel.bossTryPlayerHit&&kernel.bossTryPlayerHit(kernel.SWINGS[kernel.P.atkIdx].heavy))return;
   const heavy=kernel.SWINGS[kernel.P.atkIdx].heavy;
   const fwd=new kernel.V3(Math.sin(kernel.P.yaw),0,Math.cos(kernel.P.yaw));
   const reach=kernel.P.pos.clone().addScaledVector(fwd,1.7);reach.y+=1.35;
@@ -193,6 +200,9 @@ function doInteract(){
 
 function updatePrompts(){
   const dist=(x,z)=>Math.hypot(kernel.P.pos.x-x,kernel.P.pos.z-z);
+  // 互動高度門檻與 expansionPrompt 一致 |Δy|<1.8（閣樓/井底不觸發地面點）
+  const dyMax=kernel.INTERACT_DY||1.8;
+  const nearGround=Math.abs(kernel.P.pos.y-kernel.groundH(kernel.P.pos.x,kernel.P.pos.z))<dyMax;
   const lookout=window.__treeLookout;
   if(kernel.P.supportKind==="lookout"&&!kernel.P.lookoutSeen){
     kernel.P.lookoutSeen=true;
@@ -204,11 +214,13 @@ function updatePrompts(){
     p={txt:"繼續對話",target:kernel.dialogue.npc.pos.clone().add(new kernel.V3(0,1.5,0)),
       fn:kernel.advanceDialogue,quiet:true};
   }
+  const expP=typeof kernel.expansionPrompt==="function"?kernel.expansionPrompt():null;
+  if(!p&&expP&&expP.dist<2.15)p=expP;
   if(!p){
     let nearest=null,nd=3.85;
     kernel.npcs.forEach(n=>{
       const d=Math.hypot(kernel.P.pos.x-n.pos.x,kernel.P.pos.z-n.pos.z);
-      if(d<nd&&Math.abs(kernel.P.pos.y-n.pos.y)<2.6){nearest=n;nd=d}
+      if(d<nd&&Math.abs(kernel.P.pos.y-n.pos.y)<dyMax){nearest=n;nd=d}
     });
     if(nearest){
       const n=nearest;
@@ -217,48 +229,50 @@ function updatePrompts(){
         fn(){kernel.startDialogue(n)}};
     }
   }
+  if(!p&&expP)p=expP;
   if(!p&&kernel.P.supportKind==="lookout"){
     p={txt:"用望遠鏡看整層",target:new kernel.V3(kernel.TREE.x,30,kernel.TREE.z-20),fn(){
       kernel.subtitle("瞭望台","南邊是帕尼村與木門，東邊聖龍聯合要塞，北邊古道盡頭就是迷宮塔。",4.8);
       kernel.SFX.ui();
     }};
   }
-  if(!p&&dist(kernel.GATE_X+1.5,1.2)<6.2&&Math.abs(kernel.P.pos.y-kernel.groundH(kernel.P.pos.x,kernel.P.pos.z))<2.5){
+  if(!p&&dist(kernel.GATE_X+1.5,1.2)<6.2&&nearGround){
     p={txt:kernel.doorTarget>.5?"閂上木門":"推開木門",target:new kernel.V3(kernel.GATE_X,3.4,0),fn(){
       kernel.doorTarget=kernel.doorTarget>.5?0:1;kernel.SFX.creak();
       if(!gateHintShown){gateHintShown=true;
         setTimeout(()=>kernel.subtitle("","不可破壞的木門。村莊與峽谷之間，只差這一扇。",3.6),700)}
     }};
   }
-  if(!p&&dist(5.2,11.2)<4.6){
+  if(!p&&dist(5.2,11.2)<4.6&&nearGround){
     p={txt:"看攻略組會議地圖",target:new kernel.V3(5.2,1.2,11.2),fn(){
       kernel.subtitle("攻略組會議","兩條路釘在地圖上：引 Geocrawler 入村速攻，或先取得村民信任、學會搖籃曲。",5);
       kernel.SFX.ui();
     }};
   }
-  if(!p&&dist(-2,5.5)<3.4){
+  if(!p&&dist(-2,5.5)<3.4&&nearGround){
     p={txt:"讀帕尼村公告與樓層誌",target:new kernel.V3(-2,1.8,5.5),fn(){
+      kernel.P.atkBuffered=false;kernel.P.jumpPrep=0;
       kernel.$("lore").classList.add("on");kernel.SFX.ui();
     }};
   }
-  if(!p&&dist(47,10.5)<6.5){
+  if(!p&&dist(47,10.5)<6.5&&nearGround){
     p={txt:"看雲帆商隊護衛委託",target:new kernel.V3(47,2.2,10.5),fn(){
       kernel.subtitle("雲帆驛站","五十五層上來的貨要去五十七層。委託只寫一句：人和貨，一起回來。",4.8);
       kernel.SFX.ui();
     }};
   }
-  if(!p&&dist(-30,-123.5)<6.5){
-    p={txt:"查看封閉的迷宮塔大門",target:new kernel.V3(-30,15,-130),fn(){
-      kernel.subtitle("迷宮塔","守門巨像的石眼還閉著。這一版先把門與古道做完整，守層 Boss 戰尚未開放。",5);
-      kernel.SFX.ui();
+  if(!p&&dist(-30,-123.5)<6.5&&nearGround){
+    p={txt:"解封封印門 · 挑戰守門巨像",target:new kernel.V3(-30,15,-130),fn(){
+      if(kernel.enterBossArena)kernel.enterBossArena();
+      else kernel.subtitle("迷宮塔","守門巨像的石眼還閉著。",5);
     }};
   }
-  if(!p&&lookout&&dist(lookout.entry.x,lookout.entry.z)<6.5&&Math.abs(kernel.P.pos.y-lookout.entry.y)<3){
+  if(!p&&lookout&&dist(lookout.entry.x,lookout.entry.z)<6.5&&Math.abs(kernel.P.pos.y-lookout.entry.y)<dyMax){
     p={txt:"仰望巨樹螺旋棧道",target:new kernel.V3(kernel.TREE.x,28,kernel.TREE.z),fn(){
       kernel.subtitle("巨樹古道","階梯與欄杆都是真的。沿著樹幹走，就能到瞭望台；古道再往北通迷宮塔。",4.6);
     }};
   }
-  if(!p&&dist(80.5,-16)<6){
+  if(!p&&dist(80.5,-16)<6&&nearGround){
     p={txt:"看聖龍聯合要塞吊閘",target:new kernel.V3(84,16,-16),fn(){
       kernel.subtitle("聖龍聯合要塞","故意把總部搬到血盟騎士團高一層。吊閘落著，攻略會議有結論前不開。",4.8);
     }};
@@ -325,6 +339,7 @@ kernel.STAM_REGEN_GROUND = 38;
 kernel.STAM_REGEN_AIR = 7;
 kernel.STAM_DELAY = kernel.DASH_TIME+.55;
 
+loreEl = kernel.$("lore");
 stamRowEl = kernel.$("stamRow");
 stamEl = kernel.$("stam");
 stamFillEl = kernel.$("stamFill");

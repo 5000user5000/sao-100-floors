@@ -29,3 +29,22 @@
 .sysb{width:42px;height:42px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);background:rgba(15,21,30,.68);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(3px);padding:0}
 .sysb:hover{background:rgba(242,168,29,.85);color:#1c1305}
 .sysb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* 考據分層面板（比照 modular-056 #lore 作法，47 層粉金配色） */
+#lore47{position:fixed;z-index:45;top:calc(62px + env(safe-area-inset-top,0px));right:12px;
+  width:min(372px,calc(100vw - 24px));max-height:calc(100dvh - 86px - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  overflow:auto;display:none;padding:18px 19px 16px;color:#f3e9ee;pointer-events:auto;touch-action:pan-y;
+  background:linear-gradient(155deg,rgba(24,16,28,.96),rgba(12,17,25,.94));
+  border:1px solid rgba(255,183,207,.55);border-left:4px solid #f2a81d;box-shadow:0 16px 48px rgba(0,0,0,.55);
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#lore47.on{display:block}
+#lore47 h2{margin:0;font-family:"Noto Serif TC",serif;font-size:19px;letter-spacing:.18em;color:#ffe3ee}
+#lore47 .sub{font-size:10px;letter-spacing:.28em;color:#f2b64d;margin:4px 0 13px}
+#lore47 h3{font-size:12px;letter-spacing:.2em;color:#ffb7cf;margin:15px 0 6px}
+#lore47 p,#lore47 li{font-size:12.5px;line-height:1.75;color:#e8dbe2}
+#lore47 p{margin:0}
+#lore47 ul{margin:0;padding-left:17px}
+#lore47 .note{margin-top:13px;font-size:11px;color:#b9a7b2}
+#lore47 .close{position:absolute;top:10px;right:12px;appearance:none;border:0;background:none;color:#ffb7cf;
+  font-size:20px;line-height:1;cursor:pointer;padding:6px}

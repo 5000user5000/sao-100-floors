@@ -90,7 +90,7 @@ function updateMonsters(t,dt){
       m.pos.x+=Math.sin(m.yaw)*move*dt;
       m.pos.z+=Math.cos(m.yaw)*move*dt;
       kernel.resolveCollisions(m.pos,.85*m.scale,
-        kernel.monsters.filter(o=>o!==m&&o.dead<=0).map(o=>({x:o.pos.x,z:o.pos.z,r:.9})));
+        kernel.monsters.filter(o=>o!==m&&o.dead<=0).map(o=>({x:o.pos.x,z:o.pos.z,r:.9})),kernel.groundH(m.pos.x,m.pos.z));
       m.shuffle=(m.shuffle||0)+dt*move*2.6;
     }
     // 動畫
@@ -140,7 +140,13 @@ function updateMonsters(t,dt){
     m.barEl.style.width=kernel.clamp(m.hp/m.maxhp*100,0,100)+"%";
     m.alertEl.textContent=m.state==="alert"?"？":(aggro===1?"！":"");
     m.alertEl.style.color=m.state==="alert"?"#ffd23e":"#ff5a4d";
-    kernel.placeLabel(m.label,m.pos.x,kernel.groundH(m.pos.x,m.pos.z)+(m.kind==="gerbera"?3.6:3.2)*m.scale,m.pos.z,32);
+    { const entB=kernel.buildingAt?kernel.buildingAt(m.pos.x,m.pos.z):null;
+      const show=kernel.ExpansionLogic
+        ?kernel.ExpansionLogic.labelVisibleForInterior(kernel.playerInside?kernel.playerInside.id:null,entB?entB.id:null)
+        :true;
+      if(!show)m.label.style.display="none";
+      else kernel.placeLabel(m.label,m.pos.x,kernel.groundH(m.pos.x,m.pos.z)+(m.kind==="gerbera"?3.6:3.2)*m.scale,m.pos.z,32);
+    }
   }
 }
 

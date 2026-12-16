@@ -9,8 +9,12 @@ export function createKernel(THREE) {
   const kernel = {
     THREE,
     cinemaPipeline: null,
+    qualityDegraded: false,
     renderFrame() {
-      if (kernel.cinemaPipeline) {
+      /* 自適應降級關 Bloom（或 useBloom 已關）時繞過 cinemaPipeline 直繪，
+         否則管線內建 Bloom 讓降級無效；旗標回復後自動切回管線（不銷毀管線）。 */
+      const degraded = kernel.qualityDegraded || kernel.useBloom === false;
+      if (kernel.cinemaPipeline && !degraded) {
         try {
           const night = (kernel.nightT ?? kernel.night ?? 0) > 0.5;
           kernel.cinemaPipeline.setMood(night ? 'dusk' : 'afternoon');
@@ -21,7 +25,7 @@ export function createKernel(THREE) {
           kernel.cinemaPipeline = null;
         }
       }
-      if (kernel.composer && kernel.useBloom) kernel.composer.render();
+      if (!degraded && kernel.composer && kernel.useBloom) kernel.composer.render();
       else kernel.renderer.render(kernel.scene, kernel.camera);
     },
   };

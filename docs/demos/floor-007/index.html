@@ -25,7 +25,7 @@
   #saoHud .name{font-size:14px;font-weight:700;letter-spacing:.04em}
   #saoHud .lv{font-size:11px;opacity:.9;margin-left:6px}
   #saoHud .hpbar{width:210px;height:12px;margin-top:4px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.75);border-radius:3px;transform:skewX(-14deg);overflow:hidden}
-  #saoHud .hpfill{height:100%;width:84%;background:linear-gradient(90deg,#37d67a,#9be15d);transition:width .5s}
+  #saoHud .hpfill{height:100%;width:100%;transform:scaleX(.84);transform-origin:left center;background:linear-gradient(90deg,#37d67a,#9be15d);transition:transform .5s}
   #saoHud .meta{font-size:12px;margin-top:4px}
   body.clean #saoHud{display:none}
   @media(max-width:640px){#saoHud{display:none}}
@@ -78,7 +78,7 @@
   #bossHud .bphase{font-size:12px;opacity:.92;margin:2px 0 6px}
   .bossbars{display:grid;gap:4px}
   .bossbar{height:11px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.8);border-radius:3px;transform:skewX(-14deg);overflow:hidden}
-  .bossfill{height:100%;background:linear-gradient(90deg,#c0392b,#e67e22);transition:width .25s}
+  .bossfill{height:100%;width:100%;transform-origin:left center;background:linear-gradient(90deg,#c0392b,#e67e22);transition:transform .25s}
   #bossBanner{display:none;position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);z-index:9;text-align:center;color:#fff8e6;pointer-events:none;text-shadow:0 2px 18px rgba(0,0,0,.65)}
   #bossBanner.show{display:block}
   #bossBanner .big{font:800 clamp(30px,7vw,58px) Georgia,serif;letter-spacing:.14em}
@@ -212,7 +212,7 @@
   <button data-view="explore">05 步行</button>
   <button data-view="clean">淨景</button>
 </nav>
-<div id="topCapsule"><button id="capWalk">步行</button><button id="capNight">夜賽</button><button id="capDrawer">賠率／機關</button><button id="capClean">淨景</button><button id="capBoss">龍戰</button><button id="capTower">塔頂龍戰</button><button id="capLife">生活</button><button id="capBroker">情報販子</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<div id="topCapsule"><button id="capWalk">步行</button><button id="capNight">夜賽</button><button id="capDrawer">賠率／機關</button><button id="capClean">淨景</button><button id="capBoss">龍戰</button><button id="capTower">塔頂龍戰</button><button id="capLife">生活</button><button id="capBroker">情報販子</button><button id="capCasino">賭場</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
 <div id="saoHud" aria-label="SAO HUD"><span class="name">kttcat</span><span class="lv">Lv.15 ・ Floor 007</span><div class="hpbar"><div class="hpfill" id="hpFill"></div></div><div class="meta">HP <span id="hpText">842</span>/1000 ・ <span id="hudCol">500</span> Col</div></div>
@@ -261,7 +261,11 @@ import { TOWER_TOP, toTowerLocal, clampToDeck, towerBehindPillar, createTowerAre
 import { buildFriendlyAnimals } from './friendly-animals.js';
 import { buildTerrain } from './terrain.js';
 import { createLifeSkills } from './life-skills.js';
+import { createCasino } from './casino.js';
 import { initSharedProps } from './shared-props.js';
+import { resolveSpatialHit, autoFaceYaw, dodgeVector, attackMoveFactor, dragonPush, clearInput, attachWeaponToRightHand, createInputBuffer, parryGrade, hitFeedback } from './combat-feel.js';
+import { createHitFeel, feelFromBossEvent } from './hit-feel.js';
+import { resolveSwingLock } from './soft-lock.js';
 
 
 // 本地 Three（../floor-041 共用檔，相對路徑不複製）無 addons：自研輕量 Orbit（拖曳旋轉／滾輪縮放／雙指捏合）。
@@ -400,7 +404,29 @@ function mesh(geometry, material, x = 0, y = 0, z = 0, parent = scene) {
 
 // 海與沙灘（scenery.js：波浪海面＋白浪＋閃光）。
 const seaFx = buildSea(THREE, mat, mesh, scene);
-const skyFx = buildSky(THREE, scene); // 漸層天空球取代單色背景
+const skyFx = buildSky(THREE, scene); // 漸層天空球：eco／共用天空載入失敗時的 fallback
+// 共用天空 v0.2：預設跟塔鐘（JST 真實月相／流星雨全塔同步），夜賽以 time.lock 覆寫鎖午夜。
+// mobile tier 預設、eco 停用、?sky=off 全關；動態載入失敗 warn 降級漸層天空，燈光不接管（sun/hemi/fog 維持本層）。
+const sharedSky = { sky: null, clock: null, ready: false, failed: false };
+async function initSharedSky() {
+  if (ecoMode || new URLSearchParams(location.search).get('sky') === 'off') return;
+  try {
+    const [{ AincradClock }, { AincradSky, loadStarData, loadPreset }] = await Promise.all([
+      import('../../shared/sky/sky-core.js'), import('../../shared/sky/sky-render.js')]);
+    await loadStarData();
+    const preset = await loadPreset('../../shared/sky/presets/floor-007.json');
+    sharedSky.clock = new AincradClock();
+    sharedSky.sky = new AincradSky({ renderer, scene, camera, preset, quality: 'mobile' });
+    sharedSky.ready = true;
+    skyFx.sky.visible = false; // 共用天空接管：隱藏漸層天空球，免遮蓋星空／月相（維護者 PR #337 指出）
+    if (state.night) sharedSky.clock.setHours?.(0); // 夜賽鎖定覆寫 provisional
+  } catch (err) { sharedSky.failed = true; skyFx.sky.visible = true; console.warn('[floor-007] 共用天空載入失敗，降級漸層天空', err); }
+}
+// timeout 必填：每幀算圖時瀏覽器可能一直沒有閒置時間，無 timeout 的 idle 回呼永遠不跑（共用天空作者實測回報）。
+const idleSky = window.requestIdleCallback
+  ? (fn) => requestIdleCallback(fn, { timeout: 2000 })
+  : (fn) => setTimeout(fn, 800);
+idleSky(() => initSharedSky());
 { // 艾恩葛朗特上層鋼鐵桁架剪影（fog:false 防遠霧吃掉，低透明保藍天）
   const g = new THREE.Group(); g.position.y = 380; // environment.yaml sky_dome_ceiling_height_m
   const m = new THREE.MeshBasicMaterial({ color: 0x3b5366, transparent: true, opacity: .16, depthWrite: false, fog: false });
@@ -413,7 +439,8 @@ buildTerraceAvenue(THREE, mat, mesh, scene); // 賭場前高台大道
 buildBoardwalk(THREE, mat, mesh, scene);     // 南側陽傘木棧道
 const harbourBoats = buildHarbourBoats(THREE, mesh, scene, { eco: ecoMode }); // 南海帆船/遊艇，摩納哥港味
 const friendlyAnimals = buildFriendlyAnimals(THREE, scene, { eco: ecoMode, onPet: (msg) => setStatus(msg) }); // 愛琴海小貓／寄居蟹／海豚
-const sharedProps = initSharedProps(scene, { eco: ecoMode }); // 共用 glb 延後載入，失敗降級
+const sharedGlbMode = new URLSearchParams(location.search).get('sharedGlb') || 'board'; // 預設只載公告牆試截圖，all 才載三件，none 全關
+const sharedProps = initSharedProps(scene, { eco: ecoMode, getChamber: () => chamberFx.group, sharedGlb: sharedGlbMode }); // 共用 glb 延後載入，eco 跳過，失敗 warn 降級
 buildLifeTraces(THREE, mat, tex, mesh, scene); // 招牌／菜單／木箱酒桶等生活痕跡（批次化）
 const monsters = buildMonsters(THREE, mat, mesh, scene); // 巨蟹 vs 鬣犬入場對峙
 const grounding = buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBaker); // 懸鏈線彩旗＋腳底陰影貼花（接地 B 包）
@@ -731,6 +758,10 @@ addEventListener('keydown', (e) => {
 });
 document.querySelector('#jumpBtn')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); tryJump(); });
 addEventListener('keyup', (e) => explore.keys.delete(e.code));
+// 失焦/失鎖清輸入，防卡鍵（PR3 手感小修）。
+addEventListener('blur', () => clearInput(explore.keys, typeof joy !== 'undefined' ? joy : null));
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) clearInput(explore.keys, typeof joy !== 'undefined' ? joy : null); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearInput(explore.keys, typeof joy !== 'undefined' ? joy : null); });
 let lookDrag = null;
 renderer.domElement.addEventListener('pointerdown', (e) => { if (explore.on) lookDrag = { x: e.clientX, y: e.clientY }; });
 renderer.domElement.addEventListener('pointermove', (e) => {
@@ -757,7 +788,7 @@ function updateExplore(dt) {
   const inDitch = !inTower && !chamberOpen && rr > 20.6 && rr < 23.4; // 水溝減速阻力
   const muddy = (state.wet || state.rain) && rr < 21;
   const friction = towerMoat?.inMoat ? towerMoat.speedMul : inDitch ? .45 : muddy ? (state.wet && state.rain ? .5 : .62) : 1; // 灑水／驟雨泥濘降移速聯動
-  const combatFactor = typeof combat !== 'undefined' && performance.now() < combat.stunUntil ? 0 : typeof combat !== 'undefined' && performance.now() < combat.slowUntil ? .45 : 1;
+  const combatFactor = (typeof combat !== 'undefined' && performance.now() < combat.stunUntil ? 0 : typeof combat !== 'undefined' && performance.now() < combat.slowUntil ? .45 : 1) * (typeof combat !== 'undefined' ? attackMoveFactor(performance.now(), combat.attackUntil) : 1); // 出招降速30% provisional
   const speed = (explore.keys.has('ShiftLeft') || explore.keys.has('ShiftRight') ? 11 : 5.2) * friction * combatFactor * dt;
   const fwd = -joy.y + (explore.keys.has('KeyW') || explore.keys.has('ArrowUp') ? 1 : 0) - (explore.keys.has('KeyS') || explore.keys.has('ArrowDown') ? 1 : 0);
   const side = joy.x + (explore.keys.has('KeyD') || explore.keys.has('ArrowRight') ? 1 : 0) - (explore.keys.has('KeyA') || explore.keys.has('ArrowLeft') ? 1 : 0);
@@ -769,6 +800,7 @@ function updateExplore(dt) {
   if (!exploreBlocked(explore.pos.x + dx, explore.pos.z)) explore.pos.x += dx;
   if (!exploreBlocked(explore.pos.x, explore.pos.z + dz)) explore.pos.z += dz;
   // 材質腳步聲：依落點地表切換（水溝水花／泥濘黏響／木棧道／石地／沙地）。
+  if (typeof combat !== 'undefined' && combat.on && typeof boss !== 'undefined') { const pushed = dragonPush(explore.pos, boss.worldPos(), boss.state.fsm); if (pushed && !exploreBlocked(pushed.x, pushed.z)) { explore.pos.x = pushed.x; explore.pos.z = pushed.z; } } // 龍身推擠，飛行俯衝不推
   explore.lastDist = Math.hypot(explore.pos.x - prevX, explore.pos.z - prevZ);
   stepAcc += explore.lastDist;
   if (stepAcc > 2.1 && explore.grounded) {
@@ -884,6 +916,8 @@ const lifeSkills = createLifeSkills({
 });
 document.querySelector('#capLife').onclick = () => lifeSkills.openPanel();
 document.querySelector('#capBroker').onclick = () => lifeSkills.openNpcDialogue();
+const casinoSys = createCasino({ getChips: () => chips, onChips: d => { chips += d; renderOdds(); }, onStatus: setStatus });
+document.querySelector('#capCasino').onclick = () => casinoSys.openPanel();
 // 第三階段空間聲景：HRTF 定位（籠門／海浪／歡呼）＋材質腳步＋ogg 分區切歌，失敗靜默降級。
 const soundscape = createSoundscape({ eco: ecoMode });
 const windField = createWindField();
@@ -892,7 +926,7 @@ let windNow = { strength: .32, x: 0, z: -.32, phase: 0 };
 // ---- 第四階段：火龍阿吉埃拉 Boss 戰（boss-aghyellr.js，規格對齊 boss.md）----
 scene.add(sun.target); // 跟隨陰影框：sun.target 隨焦點移動（見 animate）
 const combat = { on: false, hp: 1000, iframesUntil: 0, parryUntil: 0, attackCdUntil: 0,
-  dodgeCdUntil: 0, switchCdUntil: 0, stunUntil: 0, slowUntil: 0, combo: 0, hits: 0, dmgDealt: 0, parries: 0, startedAt: 0, hitStreak: 0, skillReady: false };
+  dodgeCdUntil: 0, switchCdUntil: 0, stunUntil: 0, slowUntil: 0, attackUntil: 0, combo: 0, hits: 0, dmgDealt: 0, parries: 0, startedAt: 0, hitStreak: 0, skillReady: false };
 const bossBannerEl = document.querySelector('#bossBanner');
 let bossBannerTimer = 0;
 function showBossBanner(big, sub, seconds = 2.6) {
@@ -918,7 +952,7 @@ function syncPlayerHp() {
   const pct = Math.max(0, Math.min(100, combat.hp / 10));
   const fill = document.querySelector('#hpFill');
   document.querySelector('#hpText').textContent = Math.max(0, Math.round(combat.hp));
-  fill.style.width = pct + '%';
+  fill.style.transform = `scaleX(${pct / 100})`; // transform 不觸發重排
   fill.style.background = pct > 50 ? 'linear-gradient(90deg,#2ecc71,#8be870)'
     : pct > 20 ? 'linear-gradient(90deg,#f39c12,#ffd166)'
     : 'linear-gradient(90deg,#c0392b,#ff4d4f)';
@@ -928,7 +962,14 @@ function roarHrtf(pos) { // 龍吼 HRTF 綁 Boss 座標：低頻鋸齒＋泛音�
   soundscape.tone({ pos, freq: 55, dur: 1.3, vol: .2, type: 'triangle' });
   soundscape.tone({ pos, freq: 164, dur: .8, vol: .1, type: 'sawtooth' });
 }
+const demoLevel = Math.min(99, Math.max(1, parseInt(new URLSearchParams(location.search).get('level'), 10) || 15)); // provisional：驗威壓視線 20 級分支，預設 15
+const bossInfo = { pos: null, level: demoLevel, forward: { x: 0, z: -1 }, behindPillar: false, inMist: false }; // 戰鬥迴圈預分配，每幀只填欄位
+const EMPTY_BOSS_INFO = {};
+const hitFeel = createHitFeel({ eco: ecoMode, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+const inputBuffer = createInputBuffer(); // 150ms provisional，硬直尾段預輸入不吃鍵
+addEventListener('blur', () => inputBuffer.clear());
 const boss = createAghyellrBoss(THREE, scene, { eco: ecoMode, onEvent: (type, d) => {
+  feelFromBossEvent(hitFeel, type, d); // 分級頓幀/震屏；boss.update 仍吃 rawDt
   const pos = d.pos || [0, 4, 0];
   if (type === 'roar') roarHrtf(pos);
   else if (type === 'breathPrep') { setStatus('🔥 阿吉埃拉深吸氣 1.5 秒——躲石柱後！'); soundscape.tone({ pos, freq: 196, dur: 1.4, vol: .12, type: 'sawtooth' }); }
@@ -942,7 +983,7 @@ const boss = createAghyellrBoss(THREE, scene, { eco: ecoMode, onEvent: (type, d)
   else if (type === 'tailPrep') setStatus('🦎 尾擊掃場前搖 0.8 秒——離開尾巴正後方');
   else if (type === 'headDown') { triggerCamShake(.25); showBossBanner('BREAK', '斷腳破勢！低頭 6 秒，頭部 1.75x 集火'); setStatus('⚔️ 破勢低頭 6 秒——打頭 1.75x！'); }
   else if (type === 'frenzyTail') { showBossBanner('FRENZY', '第三次斷腳不再低頭——狂暴掃尾！'); setStatus('🌀 狂暴掃尾三圈——閃避 i-frames 穿過'); }
-  else if (type === 'phase') { showBossBanner('PHASE ' + d.phase, d.phase === 2 ? '首飛：看影子判落點' : '熔火狂暴：視線連續點名、兩段俯衝'); }
+  else if (type === 'phase') { soundscape.setBossPhase(d.phase); showBossBanner('PHASE ' + d.phase, d.phase === 2 ? '首飛：看影子判落點' : '熔火狂暴：視線連續點名、兩段俯衝'); }
   else if (type === 'gate') {
     if (inTower) { soundscape.chain(0, [TOWER_TOP.x, TOWER_TOP.floorY + 2.5, TOWER_TOP.z]); setStatus('⛓️ 塔頂籠門連續開啟——甲蟲群自外圍湧入（environment.yaml）'); }
     else { state.gatesOpen = true; gates.forEach((g, gi) => soundscape.chain(gi, [g.position.x, 2.5, g.position.z])); setStatus('⛓️ 階段籠門開啟——鐵鏈聲辨位'); }
@@ -954,7 +995,10 @@ const boss = createAghyellrBoss(THREE, scene, { eco: ecoMode, onEvent: (type, d)
   else if (type === 'playerDamage') {
     const now = performance.now();
     if (now < combat.iframesUntil) { setStatus('💨 閃避 i-frames 穿過攻擊'); return; }
-    if (now < combat.parryUntil && ['claw', 'tail', 'frenzyTail'].includes(d.kind) && boss.applyParry()) { chargeSkill('彈反成功'); return; }
+    if (now < combat.parryUntil && ['claw', 'tail', 'frenzyTail'].includes(d.kind)) {
+      const grade = parryGrade(-(combat.parryUntil - now) / 1000 + 0.28); // 按下距命中秒數換算分級 provisional
+      if (boss.applyParry(grade.staggerBonus || 1)) { hitFeel.trigger(grade.grade === 'perfect' ? 'parryPerfect' : 'parried'); setStatus(grade.grade === 'perfect' ? '🛡️ 完美彈反！破勢加成' : '🛡️ 彈反成功'); chargeSkill('彈反成功'); return; }
+    }
     const dmg = d.kind === 'breath' && (chamberStory.heatResist || lifeHeatBuff) ? Math.round(d.amount * .5) : d.amount;
     combat.hp -= dmg; syncPlayerHp(); triggerCamShake(.22);
     soundscape.tone({ freq: 140, dur: .3, vol: .16, type: 'square' });
@@ -976,49 +1020,47 @@ const slash = new THREE.Mesh(new THREE.RingGeometry(1.1, 2.5, 20, 1, 0, 1.9),
   new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
 slash.visible = false; scene.add(slash);
 let slashT = 99;
-function bossAttack() {
+function bossAttack(fromBuffer = false) {
   if (bossIntroTimer > 0) return; // 登場運鏡中不接受戰鬥輸入
   const now = performance.now();
-  if (!combat.on || now < combat.attackCdUntil || now < combat.stunUntil) return;
+  if (!combat.on || now < combat.stunUntil) return;
+  if (now < combat.attackCdUntil) { if (!fromBuffer) inputBuffer.queue('attack'); return; }
   if (boss.state.postDelay > 0) { setStatus('⚡ 劍技收招硬直中——按 R／Tab Switch 讓隊友接手'); return; }
-  combat.attackCdUntil = now + 450; combat.combo = (combat.combo + 1) % 3;
+  combat.attackCdUntil = now + 450; combat.attackUntil = now + 350; combat.combo = (combat.combo + 1) % 3; // 出招降速窗 provisional
+  const swingLock = resolveSwingLock(explore.pos, boss, explore.yaw); // 軟鎖定 7.2m provisional，低頭鎖頭
+  explore.yaw = swingLock.target ? swingLock.yaw : autoFaceYaw(explore.pos, boss.worldPos(), explore.yaw);
   slash.position.set(explore.pos.x, explore.pos.y - .2, explore.pos.z);
   slash.rotation.set(0, explore.yaw + Math.PI, combat.combo * .7 - .7);
   slash.visible = true; slashT = 0;
   soundscape.tone({ freq: 720 + combat.combo * 120, dur: .14, vol: .08, type: 'triangle' });
-  const parts = boss.parts();
-  const cands = [
-    ...parts.forelegs.map(p => ({ part: 'forelegs', pos: p, d: Math.hypot(p.x - explore.pos.x, p.z - explore.pos.z) })),
-    { part: 'head', pos: parts.head, d: Math.hypot(parts.head.x - explore.pos.x, parts.head.z - explore.pos.z) },
-    { part: 'body', pos: parts.body, d: Math.hypot(parts.body.x - explore.pos.x, parts.body.z - explore.pos.z) }
-  ].sort((a, b) => a.d - b.d);
-  const hit = cands[0];
-  // 面向判定：目標須在玩家前方半平面（forward 與目標方向 dot > 0），背對揮空
-  const fwdX = -Math.sin(explore.yaw), fwdZ = -Math.cos(explore.yaw);
-  const hitPos = hit?.pos;
-  const facing = hit && hit.d > 0 ? ((hitPos.x - explore.pos.x) * fwdX + (hitPos.z - explore.pos.z) * fwdZ) / hit.d : 1;
-  if (hit && hit.d < 5.2 && facing > 0) {
+  // 扇形判定（半角55° provisional）＋部位優先：低頭打頭優先，其餘前腳優先。
+  const priorityOrder = boss.state.fsm === 'HEAD_DOWN' ? ['head', 'forelegs', 'body'] : ['forelegs', 'head', 'body'];
+  const { hit, whiffReason } = resolveSpatialHit({ player: explore.pos, yaw: explore.yaw, parts: boss.parts(), priorityOrder });
+  if (hit && swingLock.target) hit.part = swingLock.part;
+  if (hit) {
     const useSkill = combat.skillReady;
     const res = boss.applyPlayerHit(95, hit.part, useSkill);
     if (res && !res.blocked) {
-      combat.hits++; combat.combo++; combat.dmgDealt += res.dmg; triggerCamShake(useSkill ? .14 : .08);
+      combat.hits++; combat.combo++; combat.dmgDealt += res.dmg; hitFeel.trigger(hit.part === 'head' && boss.state.fsm === 'HEAD_DOWN' ? 'weakpoint' : useSkill ? 'skill' : 'hit'); triggerCamShake(useSkill ? .14 : .08);
       if (useSkill) { combat.skillReady = false; combat.hitStreak = 0; syncSkillBtn(); }
       else if (++combat.hitStreak >= 5) { combat.hitStreak = 0; chargeSkill('連段 5 下'); }
+      setStatus(`${useSkill ? '⚡ 劍技 Rage Spike（收招硬直，Switch 可取消）' : '⚔️'} 命中${hit.part === 'forelegs' ? '前腳' : hit.part === 'head' ? '頭部' : '龍身'} -${res.dmg}${res.mult > 1 ? `（${res.mult.toFixed(2)}x）` : ''}　Boss HP ${res.hp}`);
     }
-    if (res && !res.blocked) setStatus(`${useSkill ? '⚡ 劍技 Rage Spike（收招硬直，Switch 可取消）' : '⚔️'} 命中${hit.part === 'forelegs' ? '前腳' : hit.part === 'head' ? '頭部' : '龍身'} -${res.dmg}${res.mult > 1 ? `（${res.mult.toFixed(2)}x）` : ''}　Boss HP ${res.hp}`);
-  } else setStatus(hit && hit.d < 5.2 ? '⚔️ 揮空——面向目標再揮劍' : '⚔️ 揮空——貼近前腳或低頭時的頭部');
+  } else { hitFeel.trigger('whiff'); setStatus(whiffReason === 'out-of-sector' ? '⚔️ 揮空——目標不在前方扇形內' : '⚔️ 揮空——貼近前腳或低頭時的頭部'); }
 }
 function bossDodge() {
   if (bossIntroTimer > 0) return; // 登場運鏡中不接受戰鬥輸入
   const now = performance.now();
-  if (!combat.on || now < combat.dodgeCdUntil || now < combat.stunUntil) return;
+  if (!combat.on || now < combat.stunUntil) return;
+  if (now < combat.dodgeCdUntil) { inputBuffer.queue('dodge'); return; }
   if (boss.state.postDelay > 0) { setStatus('⚡ 收招硬直中無法閃避——Switch 取消'); return; }
   combat.dodgeCdUntil = now + 900; combat.iframesUntil = now + 380; // i-frames 0.38s
-  const fwd = (explore.keys.has('KeyS') ? -1 : 1);
-  const dx = -Math.sin(explore.yaw) * 3.4 * fwd, dz = -Math.cos(explore.yaw) * 3.4 * fwd;
+  const fwdIn = -joy.y + (explore.keys.has('KeyW') ? 1 : 0) - (explore.keys.has('KeyS') ? 1 : 0);
+  const sideIn = joy.x + (explore.keys.has('KeyD') ? 1 : 0) - (explore.keys.has('KeyA') ? 1 : 0);
+  const { dx, dz, backstep } = dodgeVector(explore.yaw, { fwd: fwdIn, side: sideIn }); // 無方向後撤步
   if (!exploreBlocked(explore.pos.x + dx, explore.pos.z)) explore.pos.x += dx;
   if (!exploreBlocked(explore.pos.x, explore.pos.z + dz)) explore.pos.z += dz;
-  setStatus('💨 翻滾閃避（i-frames）');
+  setStatus(backstep ? '💨 後撤步閃避（i-frames）' : '💨 翻滾閃避（i-frames）');
 }
 function bossParry() {
   if (bossIntroTimer > 0) return; // 登場運鏡中不接受戰鬥輸入
@@ -1032,7 +1074,7 @@ function bossSwitch() {
   if (!combat.on || now < combat.switchCdUntil) { if (combat.on) setStatus('Switch 冷卻中'); return; }
   combat.switchCdUntil = now + 12000;
   const interrupted = boss.applySwitch();
-  sharedProps.triggerSwitchAlly(camera.position, boss.worldPos());
+  sharedProps.triggerSwitchAlly(explore.pos, boss.worldPos()); // 傳玩家眼睛座標，勿傳跟拍相機（位置與高度都偏）
   const target = boss.state.fsm === 'HEAD_DOWN' ? 'head' : 'forelegs';
   const res = boss.applyPlayerHit(140, target); // 隊友輪換輸出（單人 Demo 以朵拉突刺呈現）
   if (res && !res.blocked) { combat.hits++; combat.dmgDealt += res.dmg; }
@@ -1115,11 +1157,11 @@ async function toggleBossFight(force, venue = 'city') {
     explore.pitch = -.02; explore.vy = 0; explore.jumpY = 0; explore.grounded = true; camSnap = true;
     combat.hp = 1000; combat.stunUntil = 0; combat.slowUntil = 0; combat.combo = 0; combat.hits = 0; combat.dmgDealt = 0; combat.parries = 0; combat.hitStreak = 0; combat.skillReady = false; combat.startedAt = performance.now(); syncPlayerHp(); syncSkillBtn();
     renderer.shadowMap.needsUpdate = true; // 陰影框隨 sun.target 平移至場地（animate 同步）
-    setBossArenaMood(true); boss.start(); startBossIntroCutscene(); soundscape.unlock();
+    setBossArenaMood(true); boss.start(); soundscape.setBossPhase(1); startBossIntroCutscene(); soundscape.unlock();
     setStatus(inTower ? '🗼 塔頂競技場：無觀眾、水霧 45 秒一噴（嘶聲預警）、外圈水溝燙腳——左鍵／J 揮劍・右鍵／Q 彈反・空白閃避・R Switch'
       : '🐉 火龍阿吉埃拉登場！左鍵／J 揮劍・右鍵／Q 彈反・空白閃避・R Switch');
   } else {
-    endBossIntroCutscene(); boss.stop(); setBossArenaMood(false);
+    endBossIntroCutscene(); boss.stop(); soundscape.setBossPhase(1); setBossArenaMood(false);
     boss.setArena({ x: 0, y: 0, z: 0 }, 17);
     explore.pos.set(0, 1.7, 22); explore.yaw = 0; explore.pitch = -.02; camSnap = true;
     renderer.shadowMap.needsUpdate = true;
@@ -1163,7 +1205,7 @@ function updateBossHud() {
   if (!combat.on) return;
   const h = boss.hud();
   document.querySelectorAll('.bossfill').forEach((el, i) => {
-    el.style.width = Math.max(0, Math.min(100, (h.hp - i * 1000) / 10)) + '%';
+    el.style.transform = `scaleX(${Math.max(0, Math.min(100, (h.hp - i * 1000) / 10)) / 100})`;
   });
   const sec = Math.floor((performance.now() - combat.startedAt) / 1000);
   document.querySelector('#scCombo').textContent = combat.combo;
@@ -1311,6 +1353,7 @@ document.querySelector('.bar').addEventListener('click', (event) => {
     lighting.setNight(state.night);
     renderer.shadowMap.needsUpdate = true;
     skyFx.setNight(state.night);
+    if (sharedSky.ready) { if (state.night) sharedSky.clock.setHours?.(0); else sharedSky.clock.sync(); } // 夜賽鎖午夜；切回日賽 sync() 恢復跟隨即時塔鐘（JST）
     terrainFx.setNight(state.night); // 場邊水晶冷光（縮小版，不進場中央）
     applyEnvIntensity(state.night ? .25 : 1); // 夜賽壓低天空環境光，避免金屬在夜裡過亮
     btn.textContent = state.night ? '切換日賽' : '切換夜賽';
@@ -1636,14 +1679,11 @@ async function loadSharedModels() {
       scene.add(player.group);
       sharedFx.player = player;
       if (typeof window !== 'undefined') window.__F007_SHARED__.player = true;
-      // 背劍：共用直劍掛 backSocket（胸骨），無 socket 時掛 group 背後。
+      // 右手武器：共用直劍掛右手骨，找不到降級 backSocket/group 並 warn。
       try {
         const { loadSmartGlb } = await import('../floor-001/glb-rig-loader.js');
         const sword = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.18, role: 'weapon_sword' });
-        if (sword?.group) {
-          sword.group.rotation.set(.5, 0, .7);
-          (player.backSocket || player.group).add(sword.group);
-        }
+        if (sword?.group) attachWeaponToRightHand(player, sword.group); // 46骨補右手掛點，握持角 provisional，失敗 warn 降級
       } catch (err) { console.warn('[floor-007] 背劍載入失敗，主角照常', err); }
     }
   } catch (err) { console.warn('[floor-007] 主角載入失敗，散步退回第一人稱', err); }
@@ -1761,7 +1801,8 @@ function animate() {
   seaFx.update(t);
   harbourBoats.update(t, dt, windNow);
   friendlyAnimals.update(t, explore.on ? explore.pos : camera.position);
-  skyFx.update(dt);
+  if (sharedSky.ready) { try { sharedSky.sky.update(sharedSky.clock.tick(dt), dt); } catch (err) { sharedSky.ready = false; skyFx.sky.visible = true; console.warn('[floor-007] 共用天空更新失敗，降級漸層天空', err); } }
+  else skyFx.update(dt);
   monsters.update(t, state, anomaly);
   grounding.update(t, windNow);
   weather.update(t, dt, state.rain);
@@ -1813,12 +1854,15 @@ function animate() {
         if (combat.hp <= 0) { showBossBanner('YOU DIED', '燙傷倒在水溝裡——Demo 讓你重整再戰', 4); setTimeout(() => toggleBossFight(false), 1200); }
       }
     }
-    boss.update(dt, t, { pos: explore.pos, level: 15,
-      forward: { x: -Math.sin(explore.yaw), z: -Math.cos(explore.yaw) },
-      behindPillar, inMist });
+    bossInfo.pos = explore.pos;
+    bossInfo.forward.x = -Math.sin(explore.yaw); bossInfo.forward.z = -Math.cos(explore.yaw);
+    bossInfo.behindPillar = behindPillar; bossInfo.inMist = inMist;
+    boss.update(hitFeel.bossDt(dt), t, bossInfo); // 永遠 rawDt，頓幀縮放不餵 Boss
     updateBossHud();
     renderer.shadowMap.needsUpdate = true; // Boss 移動中陰影逐幀（戰鬥限定，守效能基準）
-  } else boss.update(dt, t, {}); // 碎片消散收尾
+  } else boss.update(hitFeel.bossDt(dt), t, EMPTY_BOSS_INFO); // 碎片消散收尾
+  if (combat.on && inputBuffer.consume('attack', performance.now() >= combat.attackCdUntil)) bossAttack(true);
+  if (combat.on && inputBuffer.consume('dodge', performance.now() >= combat.dodgeCdUntil)) bossDodge();
   if (slashT < .28) { slashT += dt; slash.material.opacity = Math.max(0, .75 * (1 - slashT / .28)); slash.rotation.z += dt * 9; }
   else slash.visible = false;
   refreshInteract();
@@ -1854,6 +1898,7 @@ function animate() {
     camera.position.add(camShakeOffset);
     camShakePower *= Math.exp(-12 * dt);
   }
+  hitFeel.applyCamera(camera, dt);
   lighting.render();
   camera.position.sub(camShakeOffset);
 }

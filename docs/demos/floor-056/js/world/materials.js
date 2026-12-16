@@ -26,32 +26,34 @@ export async function init(context) {
   kernel = context;
 
 kernel.MAT = {
-  rock:   kernel.std(kernel.rockC,{roughness:.97,flatShading:true,bumpScale:1.4}),
-  chisel: kernel.std(kernel.chiselC,{roughness:.95,bumpScale:1.1}),
-  stone:  kernel.std(kernel.stoneC,{roughness:.94,bumpScale:.9,color:0xb4bcc4}),
-  wood:   kernel.std(kernel.woodC,{roughness:.88,bumpScale:.5}),
-  log:    kernel.std(kernel.logC,{roughness:.92,bumpScale:.7}),
-  woodDark:kernel.std(kernel.woodC,{roughness:.9,color:0x9a7c62,bumpScale:.5}),
+  rock:   kernel.std(kernel.rockC,{roughness:.92,flatShading:true,bumpScale:1.4}),
+  chisel: kernel.std(kernel.chiselC,{roughness:.92,bumpScale:1.1}),
+  stone:  kernel.std(kernel.stoneC,{roughness:.92,bumpScale:.9,color:0xb4bcc4}),
+  wood:   kernel.std(kernel.woodC,{roughness:.75,bumpScale:.5}),
+  log:    kernel.std(kernel.logC,{roughness:.75,bumpScale:.7}),
+  woodDark:kernel.std(kernel.woodC,{roughness:.75,color:0xa8845e,bumpScale:.5}),
   bark:   kernel.std(kernel.barkC,{roughness:.98,bumpScale:1.6}),
-  steel:  kernel.std(kernel.steelC,{roughness:.48,metalness:.62,bumpScale:.35}),
+  steel:  kernel.std(kernel.steelC,{roughness:.36,metalness:.72,bumpScale:.35}),
   iron:   kernel.std(kernel.steelC,{roughness:.56,metalness:.58,color:0x8d97a1,bumpScale:.3}),
   shingle:kernel.std(kernel.shingleC,{roughness:.94,bumpScale:.8}),
   slate:  kernel.std(kernel.slateC,{roughness:.7,metalness:.08,bumpScale:.5}),
-  door:   kernel.std(kernel.doorC,{roughness:.86,bumpScale:.4}),
+  door:   kernel.std(kernel.doorC,{roughness:.75,bumpScale:.4}),
   awning: kernel.std(kernel.awningC,{roughness:.96,side:kernel.THREE.DoubleSide,bump:false}),
   banner: (()=>{const m=kernel.std(kernel.bannerC,{roughness:.94,side:kernel.THREE.DoubleSide,bump:false});m.map.wrapS=m.map.wrapT=kernel.THREE.ClampToEdgeWrapping;return m})(),
   sign:   (()=>{const m=kernel.std(kernel.signC,{roughness:.85,bump:false});m.map.wrapS=m.map.wrapT=kernel.THREE.ClampToEdgeWrapping;return m})(),
-  window: new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.windowC,false),emissive:0xffb45e,emissiveMap:kernel.tex(kernel.windowC,false),
+  window: new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.windowC,false),emissive:0xffb95a,emissiveMap:kernel.tex(kernel.windowC,false),
              emissiveIntensity:.85,roughness:.4}),
   dark:   new kernel.THREE.MeshStandardMaterial({color:0x171310,roughness:1}),
   rope:   new kernel.THREE.MeshStandardMaterial({color:0x8a764f,roughness:1}),
-  brass:  new kernel.THREE.MeshStandardMaterial({color:0xb08a4a,roughness:.34,metalness:.9}),
+  brass:  new kernel.THREE.MeshStandardMaterial({color:0xb08a4a,roughness:.22,metalness:.90}), // Gemini 黃銅
   snow:   new kernel.THREE.MeshStandardMaterial({color:0xc7d0d6,roughness:.82,flatShading:true}),
-  cloth:  new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.12}),
-  fabric: new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0,side:kernel.THREE.DoubleSide}),
+  cloth:  new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0}), // Gemini 布
+  fabric: new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0,side:kernel.THREE.DoubleSide}),
   leaf:   new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.leafC,false),alphaTest:.42,side:kernel.THREE.DoubleSide,roughness:.95}),
-  pine:   new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.pineC,false),alphaTest:.4,side:kernel.THREE.DoubleSide,roughness:.97}),
+  pine:   new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,flatShading:true}), // Gemini：實體倒角錐松樹，頂點色 #3D6B35/#4E8040（vegetation.js）
   grass:  new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.grassC,false),alphaTest:.3,side:kernel.THREE.DoubleSide,roughness:1}),
+  interiorWood:kernel.std(kernel.woodC,{roughness:.75,color:0xc48f5e,bumpScale:.5}), // Gemini 室內淺木 #C48F5E
+  interiorDark:kernel.std(kernel.woodC,{roughness:.75,color:0x7a4e2d,bumpScale:.5}), // Gemini 室內深木 #7A4E2D
   flower: new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.flowerC,false),alphaTest:.28,side:kernel.THREE.DoubleSide,roughness:1}),
 };
 }

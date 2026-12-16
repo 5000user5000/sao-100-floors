@@ -19,7 +19,7 @@ strata_act: 1
 
 > 踏出轉移門的第一口空氣是乾的：石灰粉與硫磺味把鼻腔洗得乾乾淨淨，腳下白石板微涼，四周近乎無聲——直到你走過熏蒸門，濕熱的土腥味與發酵麥糊的甜味像一條毯子蓋上來，腳下的地面開始發出輕輕的『噗』聲。
 
-**層級狀態：🟡 建設中（v0.2，`status: draft`）。** 本包已完成規格檔集合（README／environment／boss／audio／map／design-spec／NPC／任務／道具）並於 v0.2 接入全服共用 BGM 佔位曲與共用天空 preset，但**尚未經過人工零水文核驗，也沒有本層原創音檔或 3D Demo**，不自稱 Spec v1.0。
+**層級狀態：🟡 建設中（v0.3，`status: draft`）。** 本包已完成規格檔集合（README／environment／boss／audio／map／design-spec／NPC／任務／道具），於 v0.2 接入全服共用 BGM 佔位曲與共用天空 preset，並於 v0.3 補上小範圍感官對比 3D 漫遊原型（[`docs/demos/floor-005/`](../../docs/demos/floor-005/index.html)）；目前**尚未經過人工零水文核驗，也尚無本層原創音檔**，階位維持 `🟡 建設中`，不自稱 Spec v1.0。
 
 ## 核心概念
 
@@ -119,9 +119,13 @@ strata_act: 1
 - 雲帆商隊：卡爾路因的培養液、抑制劑與消毒結晶很適合成為跨層貨物（建議由商隊層主認領）。
 - 數值：Act I 曲線，玩家 Lv13–18，Boss 4 條血、36 人。
 
-## 8. 後續 3D 計畫（本輪不做，另開 PR）
+## 8. 3D 瀏覽器漫遊原型（v0.3）與後續計畫
 
-3D Demo 將另開 PR、遵守品質紅線。為避免重複上傳二進位資產，將**以相對路徑共用**倉庫既有資源：
+- **v0.3 小範圍感官對比原型**：[`docs/demos/floor-005/index.html`](../../docs/demos/floor-005/index.html)（實作見 [`world.js`](../../docs/demos/floor-005/world.js)）。
+  - 涵蓋「**無菌圈轉移門廣場**（乾燥石灰白石板、中性明亮光、培養槽大廳／滴定廳量體、西側低調登出石碑量體）→ **北熏蒸門**（可穿越消毒廊道、蒸氣粒子與過門提示）→ **螢光菌毯外環北段一小段**（潮濕遺跡石牆、生物發光菌毯與菌傘、冷藍綠孢子霧）」的感官對比，不做戰鬥與完整地圖。
+  - 以相對路徑接入全塔共用天空 `floor-005.json`（`../../shared/sky/`）與共用 BGM `BgmCrossfader`（`../../shared/audio/bgm-player.js`＋`../floor-001/audio/*.ogg`，使用者點擊後才啟動，過門於 `town`／`plains` 間切換），不複製共用引擎或大檔。
+
+後續擴充 3D 內容將繼續遵守品質紅線並以相對路徑共用倉庫既有資源：
 
 - 共用資產與模型總覽：[`assets/README.md`](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/assets/README.md)（模型 CC BY-SA 4.0；主城建築、市集推車、鐵匠攤與噴泉等可複用）。
 - 在 `docs/demos/floor-005/` 中以 `../floor-001/...` 引用 `glb-rig-loader.js`、`aincrad-lighting.js` 與 PBR 貼圖；共用模型庫路徑 `../../shared/models/<分類>/<檔名>.glb`；共用 BGM 以 `../../shared/audio/bgm-player.js`＋`../floor-001/audio/*.ogg` 相對引用（詳見 [`audio.md`](./audio.md) 第 6 節）；共用天空以 `../../shared/sky/sky-core.js`、`../../shared/sky/sky-render.js` 載入 `../../shared/sky/presets/floor-005.json`。
@@ -136,9 +140,10 @@ strata_act: 1
 
 - 登出石碑尺度已獲維護者於 PR #332 明確認可（實機安全登出＋世界觀內幽默石碑雙層區分），維持真的能安全登出、不卡死玩家。
 - 數值（HP、傷害、價格）為暫定，需要實測；`monsters.md` 怪物 HP 目前為估值。
-- 本層原創音檔尚未製作（v0.2 已先以相對路徑接入全服共用四曲 placeholder）；3D Demo 另開 PR。
+- 本層原創音檔尚未製作（已先以相對路徑接入全服共用四曲 placeholder）；v0.3 已補上小範圍感官對比 3D 漫遊原型，完整地圖、Boss 房與原創模型留待後續迭代。
 
 ## 11. 版本紀錄（Changelog）
 
+- **v0.3**：新增小範圍 3D 瀏覽器漫遊原型（[`docs/demos/floor-005/index.html`](../../docs/demos/floor-005/index.html)、[`world.js`](../../docs/demos/floor-005/world.js)），聚焦「無菌圈乾燥廣場 → 北熏蒸門蒸氣切換 → 螢光菌毯外環孢子霧」感官對比，以相對路徑接入全塔共用天空 `floor-005.json` 與共用 BGM `BgmCrossfader`（廣場 `town`／外環 `plains`）；階位維持 `🟡 建設中`（`status: draft`）。
 - **v0.2**：接入全服共用 BGM 佔位四曲（[`audio.md`](./audio.md) 第 6 節，透過 [`docs/shared/audio/bgm-player.js`](../../docs/shared/audio/bgm-player.js) 以相對路徑引用，完整保留原創配樂目標規格）與全塔共用天空 preset（[`docs/shared/sky/presets/floor-005.json`](../../docs/shared/sky/presets/floor-005.json) 並登記於 [`docs/shared/sky/presets/index.json`](../../docs/shared/sky/presets/index.json)，地下遺跡天幕遮擋＋無菌圈天井／大坑開口＋冷藍綠孢子霧覆寫）；階位維持 `🟡 建設中`（`status: draft`）。
 - **v0.1**：建立第 5 層完整文字規格包（README／environment／map／design-spec／boss／monsters／audio／NPC／任務／道具）。

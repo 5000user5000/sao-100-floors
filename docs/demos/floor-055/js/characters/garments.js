@@ -11,17 +11,18 @@ let LEATHER;
 
 
 function torsoRings(fem){
+  /* Gemini 半寬: 胸 男0.188/女0.152、腰 男0.145/女0.114、骨盆(y0.96) 男0.158/女0.152 */
   return fem?[
-   [0.575,0.062,0.056,-0.004],[0.545,0.112,0.080,-0.006],[0.505,0.152,0.096,-0.006],
-   [0.455,0.163,0.104,-0.004],[0.390,0.160,0.106,-0.002],[0.320,0.140,0.096,0],
-   [0.250,0.124,0.086,0.001],[0.180,0.121,0.085,0.002],[0.110,0.132,0.092,0.002],
-   [0.040,0.152,0.102,0.001],[-0.025,0.163,0.108,0],[-0.090,0.150,0.100,-0.002],
-   [-0.135,0.118,0.082,-0.002]]:
-  [[0.575,0.070,0.062,-0.004],[0.545,0.128,0.088,-0.006],[0.505,0.172,0.104,-0.006],
-   [0.455,0.184,0.112,-0.004],[0.390,0.178,0.114,-0.002],[0.320,0.164,0.106,0],
-   [0.250,0.148,0.098,0.001],[0.180,0.141,0.094,0.002],[0.120,0.144,0.096,0.002],
-   [0.050,0.154,0.102,0.001],[-0.020,0.158,0.105,0],[-0.085,0.146,0.099,-0.002],
-   [-0.135,0.116,0.082,-0.002]];
+   [0.575,0.062,0.056,-0.004],[0.545,0.106,0.078,-0.006],[0.505,0.144,0.092,-0.006],
+   [0.455,0.152,0.100,-0.004],[0.390,0.150,0.102,-0.002],[0.320,0.132,0.092,0],
+   [0.250,0.118,0.084,0.001],[0.180,0.114,0.082,0.002],[0.110,0.126,0.090,0.002],
+   [0.040,0.146,0.100,0.001],[-0.025,0.152,0.104,0],[-0.090,0.142,0.097,-0.002],
+   [-0.135,0.112,0.080,-0.002]]:
+  [[0.575,0.070,0.062,-0.004],[0.545,0.132,0.090,-0.006],[0.505,0.178,0.106,-0.006],
+   [0.455,0.188,0.114,-0.004],[0.390,0.182,0.116,-0.002],[0.320,0.168,0.108,0],
+   [0.250,0.152,0.100,0.001],[0.180,0.145,0.096,0.002],[0.120,0.148,0.098,0.002],
+   [0.050,0.156,0.104,0.001],[-0.020,0.158,0.105,0],[-0.085,0.148,0.100,-0.002],
+   [-0.135,0.118,0.083,-0.002]];
 }
 
 function shellRings(base,ys,off,exs){
@@ -91,9 +92,9 @@ function buildTorso(o,fem,R,style){
           {seg:36,th0:0.30,th1:Math.PI*2-0.30}),armor,0,0,0,{k:"metal",
           shade:function(x,y,z){return 0.9+ (y>0.05?0.08:0)}});}}
     /* gorget */
-    p.add(kernel.tubeGeo([[0.578,0.072,0.067,-0.004],[0.548,0.088,0.080,-0.005],
-      [0.522,0.114,0.096,-0.006]],{seg:28}),armor,0,0,0,{k:"metal"});
-    p.add(kernel.tubeGeo([[0.582,0.073,0.068,-0.004],[0.572,0.076,0.071,-0.004]],{seg:28}),
+    p.add(kernel.tubeGeo([[0.590,0.072,0.067,-0.004],[0.556,0.088,0.080,-0.005],
+      [0.522,0.114,0.096,-0.006]],{seg:28}),armor,0,0,0,{k:"metal"}); /* 領口 +0.012 */
+    p.add(kernel.tubeGeo([[0.594,0.073,0.068,-0.004],[0.584,0.076,0.071,-0.004]],{seg:28}),
       kernel.GOLD,0,0,0,{k:"polished"});
   }else{
     /* civilian tailoring: shirt V, lapels, buttons */
@@ -110,8 +111,8 @@ function buildTorso(o,fem,R,style){
     for(var b=0;b<4;b++){var by=0.33-b*0.062,r2=kernel.ringAt(TR,by);
       [-1,1].forEach(function(s){
         p.sph(kernel.GOLD,s*0.030,by,r2[3]+r2[2]+0.008,0.0085,{k:"polished",sz:0.6});});}
-    p.add(kernel.tubeGeo([[0.598,0.076,0.070,-0.004],[0.560,0.092,0.082,-0.005],
-      [0.535,0.110,0.094,-0.006]],{seg:26,th0:0.55,th1:Math.PI*2-0.55}),
+    p.add(kernel.tubeGeo([[0.610,0.076,0.070,-0.004],[0.568,0.092,0.082,-0.005],
+      [0.535,0.110,0.094,-0.006]],{seg:26,th0:0.55,th1:Math.PI*2-0.55}), /* 領口 +0.012 */
       kernel.shadeHex(coat,0.8),0,0,0,{k:"heavy"});
   }
   if(style==="smith"){
@@ -145,7 +146,7 @@ function buildTorso(o,fem,R,style){
     var ys2=dress?[0.10,0.0,-0.16,-0.36,-0.58,-0.80]:[0.085,0.0,-0.13,-0.25,hemY];
     var rings=ys2.map(function(y,i){
       var t=i/(ys2.length-1),r=kernel.ringAt(TR,kernel.clamp(y,-0.13,0.2));
-      var flare=(dress?0.155:0.085)*Math.pow(t,1.35);
+      var flare=(dress?0.105:0.065)*Math.pow(t,1.35); /* 下擺外擴 ~1.45x 骨盆 */
       return [y,r[1]+0.012+flare,r[2]+0.011+flare*0.88,r[3]-0.006*t,
         {rs:function(th){return 1+(0.012+0.045*t)*Math.sin(th*9+1.3)},
          dy:i===ys2.length-1?function(th){return 0.018*Math.sin(th*9+1.3)
@@ -153,8 +154,9 @@ function buildTorso(o,fem,R,style){
     var th0=dress?-Math.PI:0.40,th1=dress?Math.PI:Math.PI*2-0.40;
     p.add(kernel.tubeGeo(rings,{seg:44,th0:th0,th1:th1}),coat,0,0,0,
       {k:"heavy",shade:foldShade(9,0.13,0.88)});
-    var hem=rings.slice(-2).map(function(r,i){
-      return [i?r[0]:kernel.lerp(rings[rings.length-2][0],hemY,0.82),r[1]+0.0035,r[2]+0.0035,r[3],r[4]];});
+    var hemR=rings[rings.length-1];
+    var hem=[[hemY+0.014,hemR[1]+0.002,hemR[2]+0.002,hemR[3],hemR[4]],
+             [hemY,hemR[1]+0.0035,hemR[2]+0.0035,hemR[3],hemR[4]]]; /* 滾邊 0.014 */
     p.add(kernel.tubeGeo(hem,{seg:44,th0:th0,th1:th1}),trim,0,0,0,{k:"heavy",shade:foldShade(9,0.1,0.92)});
     if(!dress)[-1,1].forEach(function(s){   /* front panel trim */
       p.add(kernel.bladeGeo(0.42,0.026,0.010,0.05,s*0.03),trim,s*0.082,0.055,0.098,
@@ -230,7 +232,7 @@ function buildArm(o,fem,side,style){
   var plate=(style==="knight"||style==="hero"||style==="scout");
   var bulk=(fem?0.94:1.07)*(style==="smith"?1.18:o.helm?1.08:1);
   var grp=new kernel.THREE.Group();
-  grp.position.set(side*(fem?0.178:0.192),0.492,0);
+  grp.position.set(side*(fem?0.162:0.205),0.480,0); /* 肩 y1.44 半寬 男0.205/女0.162 */
   var p=new kernel.CPart();
   var sleeveC=style==="smith"?skin:coat, sleeveK=style==="smith"?"skin":"cloth";
   p.add(kernel.tubeGeo([[0.035,0.064*bulk,0.064*bulk,0],[-0.04,0.070*bulk,0.070*bulk,0],
@@ -242,9 +244,9 @@ function buildArm(o,fem,side,style){
     p.add(kernel.tubeGeo([[0.03,0.078,0.078,0],[-0.045,0.084,0.084,0],[-0.085,0.080,0.080,0]],
       {seg:20}),coat,0,0,0,{k:"heavy",shade:foldShade(9,0.1,0.9)});}
   if(plate&&style!=="scout"){
-    p.sph(armor,side*0.020,0.024,0,0.084,{k:"metal",sx:1.0,sy:0.86,sz:1.12});
-    p.sph(armor,side*0.026,-0.038,0,0.083,{k:"metal",sx:0.96,sy:0.60,sz:1.08});
-    p.sph(armor,side*0.030,-0.088,0,0.076,{k:"metal",sx:0.92,sy:0.52,sz:1.04});
+    p.sph(armor,side*0.045,0.024,0,0.092,{k:"metal",sx:1.0,sy:0.86,sz:1.12}); /* 肩甲 +0.025 */
+    p.sph(armor,side*0.051,-0.038,0,0.090,{k:"metal",sx:0.96,sy:0.60,sz:1.08});
+    p.sph(armor,side*0.055,-0.088,0,0.082,{k:"metal",sx:0.92,sy:0.52,sz:1.04});
     p.add(new kernel.THREE.TorusGeometry(0.070,0.0065,8,24),kernel.GOLD,side*0.030,-0.110,0,
       {k:"polished",rx:Math.PI/2,sx:0.95,sy:1.05});
     p.add(kernel.bladeGeo(0.09,0.045,0.012,0.02,0),trim,side*0.088,0.01,0,
@@ -252,7 +254,7 @@ function buildArm(o,fem,side,style){
     for(var i=0;i<5;i++){var a=-0.9+i*0.45;
       p.sph(kernel.GOLD,side*0.030+Math.sin(a)*0.068,-0.098,Math.cos(a)*0.076,0.0055,{k:"polished"});}
   }else if(style==="scout"){
-    p.sph(armor,side*0.024,0.016,0,0.092,{k:"metal",sx:1.0,sy:0.78,sz:1.06});
+    p.sph(armor,side*0.049,0.016,0,0.100,{k:"metal",sx:1.0,sy:0.78,sz:1.06});
     p.add(new kernel.THREE.TorusGeometry(0.076,0.006,8,24),LEATHER,side*0.03,-0.07,0,
       {k:"leather",rx:Math.PI/2});
   }else{
@@ -321,7 +323,8 @@ function buildLeg(o,fem,side,style){
     p.box(0x5a4030,side*0.078,-0.27,0.035,0.035,0.10,0.085,{k:"leather",ry:side*0.5});
   }
   grp.add(p.mesh());
-  var shin=new kernel.THREE.Group();shin.position.set(0,-0.440,0);grp.add(shin);
+  var shin=new kernel.THREE.Group();shin.position.set(0,-0.460,0);grp.add(shin); /* 膝 y0.48 */
+  shin.scale.y=0.906; /* 小腿等比例縮短, 鞋底維持貼地 */
   var q=new kernel.CPart();
   var SR=[[0.025,0.058*bulk,0.062*bulk,0],[-0.07,0.063*bulk,0.070*bulk,-0.007],
     [-0.17,0.053*bulk,0.059*bulk,-0.005],[-0.29,0.043,0.047,-0.002],
@@ -341,7 +344,7 @@ function buildLeg(o,fem,side,style){
       style==="dress"?pants:0x44301f,0,0,0,{k:style==="dress"?"cloth":"leather",
       shade:foldShade(8,0.06,0.94)});
     if(style!=="dress"){
-      q.add(kernel.tubeGeo(shellRings(SR,[0.005,-0.075],0.010),{seg:22}),0x5a4030,0,0,0,
+      q.add(kernel.tubeGeo(shellRings(SR,[0.005,-0.075],0.025),{seg:22}),0x5a4030,0,0,0,
         {k:"leather",shade:foldShade(9,0.08,0.92)});   /* folded boot cuff */
       [-0.14,-0.30].forEach(function(y){
         q.add(kernel.tubeGeo(shellRings(SR,[y,y-0.030],0.005),{seg:20}),0x2e2014,0,0,0,{k:"leather"});
