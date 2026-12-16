@@ -1310,6 +1310,11 @@ export class AincradSky {
     this.envHemiShare = 0.3;      // what is left of the hemisphere light beside it
     this.envTexture = null;
     this._envTimer = 0;
+    // only built once a floor asks for it (applyLighting({ scene }) or setEnvironment(true)):
+    // a floor that keeps its own light pays nothing for it
+    this._envWanted = false;
+    this._envCompiling = null;
+    this._mainCompiled = false;
     // floor lighting is recomputed every lightingInterval real seconds (setLightingInterval),
     // at once when the tower time jumps, or on refreshLighting()
     this.lightingInterval = 0.1;
@@ -1482,25 +1487,41 @@ export class AincradSky {
         }
       }
       this._timing.compileMs = now() - t0;
-      // then the image-based light's sky (into a render target: its own variant). Until it is built
-      // the floor keeps the light it had; the full sky does not wait for it.
-      this._envCompiling = (async () => {
-        if (r.compile && this.quality.envSize && !this._disposed) {
-          // seen as the capture sees it: ENV_LAYER only, so none of the floor's lights (they are part
-          // of a shader's identity: compiled with them it would be a shader the capture never uses)
-          const envCam = new THREE.PerspectiveCamera();
-          envCam.layers.set(ENV_LAYER);
-          const prev = r.getRenderTarget();
-          r.setRenderTarget(this.lutReal);
-          const envMats = r.compile(this.skyEnvMesh, envCam, this.scene);
-          r.setRenderTarget(prev);
-          if (this._parallelCompile()) await this._whenCompiled(envMats);
-          else { await nextFrame(); if (!this._disposed) this._linkNow(envMats); }
-        }
-        this._envReady = true;
-      })();
+      this._mainCompiled = true;
+      if (this._envWanted) this._compileEnv();
     })();
     return this._compiling;
+  }
+
+  // The image-based light's sky (into a render target: its own variant), once a floor wants the
+  // light and the full sky is compiled. Until it is built the floor keeps the light it had; the
+  // full sky does not wait for it.
+  _compileEnv() {
+    if (this._envCompiling) return this._envCompiling;
+    const r = this.renderer;
+    this._envCompiling = (async () => {
+      if (r.compile && this.quality.envSize && !this._disposed) {
+        // seen as the capture sees it: ENV_LAYER only, so none of the floor's lights (they are part
+        // of a shader's identity: compiled with them it would be a shader the capture never uses)
+        const envCam = new THREE.PerspectiveCamera();
+        envCam.layers.set(ENV_LAYER);
+        const prev = r.getRenderTarget();
+        r.setRenderTarget(this.lutReal);
+        const envMats = r.compile(this.skyEnvMesh, envCam, this.scene);
+        r.setRenderTarget(prev);
+        if (this._parallelCompile()) await this._whenCompiled(envMats);
+        else { await nextFrame(); if (!this._disposed) this._linkNow(envMats); }
+      }
+      this._envReady = true;
+    })();
+    return this._envCompiling;
+  }
+
+  _wantEnvironment() {
+    if (this._envWanted) return;
+    this._envWanted = true;
+    this._envTimer = 0;
+    if (this._mainCompiled) this._compileEnv();
   }
 
   _markReady(instant) {
@@ -2249,7 +2270,7 @@ export class AincradSky {
     if (this._fogOverride || this._fogScale) this._updateFog(dt);   // a fade runs every frame; otherwise the lighting tick is enough
 
     this._envTimer -= dt;
-    if (this._envTimer <= 0 && this.environmentEnabled && this.quality.envSize && this._ready && this._envReady) {
+    if (this._envTimer <= 0 && this._envWanted && this.environmentEnabled && this.quality.envSize && this._ready && this._envReady) {
       this._envTimer = this.quality.envEvery;
       this._updateEnvironment();
     }
@@ -2267,7 +2288,7 @@ export class AincradSky {
     if (!this.state) { this._lightTimer = -1; return this.lighting; }
     this._lightMs = this.ms;
     this._updateLight(this.state);
-    if (environment && this.environmentEnabled && this.quality.envSize && this._ready && this._envReady) {
+    if (environment && this._envWanted && this.environmentEnabled && this.quality.envSize && this._ready && this._envReady) {
       this._envTimer = this.quality.envEvery;
       this._updateEnvironment();
     }
@@ -2376,10 +2397,16 @@ export class AincradSky {
     if (this._frozenElapsed != null) this.elapsed = this._frozenElapsed;
   }
 
-  /** Turn the sky's image-based light on or off (applyLighting then sets or clears scene.environment). */
+  /**
+   * Turn the sky's image-based light on or off (applyLighting then sets or clears scene.environment).
+   * It is built only for a floor that uses it: the first applyLighting({ scene }) or
+   * setEnvironment(true) starts it. Call setEnvironment(true) before precompile() to have it
+   * compiled behind the loading screen too.
+   */
   setEnvironment(on) {
     this.environmentEnabled = !!on;
     this._envTimer = 0;
+    if (on) this._wantEnvironment();
   }
 
   /**
@@ -2677,6 +2704,7 @@ export class AincradSky {
    */
   applyLighting({ sun, hemi, fog, scene, distance = 300, target } = {}) {
     const L = this.lighting;
+    if (scene && this.environmentEnabled) this._wantEnvironment();
     const env = scene && this.environmentEnabled && this.quality.envSize ? this.envTexture : null;
     if (scene) {
       if (env) { scene.environment = env; scene.environmentIntensity = this.envIntensity; }

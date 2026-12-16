@@ -84,7 +84,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setReduceFlicker(on)` | 減少閃爍：一次關掉所有閃動（玩家設定，優先於 `setTwinkle`）。 |
 | `setNightVision(on)` | 夜視（浦金野效應），預設開（玩家設定）。 |
 | `comfort` | 目前的玩家設定 `{ twinkle, reduceFlicker, nightVision }`（唯讀）。 |
-| `setEnvironment(on)` | 開關天空的環境光照。 |
+| `setEnvironment(on)` | 開關天空的環境光照。環境光照只在樓層要用時才編譯、才拍：第一次 `applyLighting({ scene })` 或 `setEnvironment(true)`。要在 `precompile()` 裡就編好，先呼叫 `setEnvironment(true)`。 |
 | `setRefraction(on)` | 開關大氣折射，預設開。地平線附近的日、月、星星和星座線抬高（第 1 層約 0.5°，第 100 層約 0.17°），太陽早幾分鐘升起、晚幾分鐘落下，貼著地平線的圓盤會變扁。樓層的光照也跟著改。 |
 | `refraction` | 目前是否開著大氣折射（唯讀）。 |
 | `precompile({ renderTarget })` | 編譯天空的全部 shader（能平行就平行），並等 `loadSkyData()` 還在下載的資料。放在樓層的載入畫面後面 `await`：第一幀就是完整的天空、沒有淡入。樓層把場景畫進自己的 render target（後處理）的話，把它傳進 `renderTarget`：three.js 在 render target 裡用的是另一組 shader（不做色調映射）。沒傳就用天空第一次畫到的地方，還沒畫過就是螢幕。回傳 `loadTimings`。見 README「放進樓層的載入流程」。 |
