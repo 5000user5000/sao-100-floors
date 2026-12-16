@@ -75,6 +75,7 @@
           await sleep(100);
         }
         const L = f.contentWindow.__skyLab;
+        await L.sky.precompile();          // the full sky and every star, no fade (progressive loading)
         L.hideUi(true);
         L.capture(); L.capture();          // first frames: lighting and the sky's environment light settle
         return L.capture();

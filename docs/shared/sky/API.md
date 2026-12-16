@@ -63,7 +63,8 @@ new AincradSky({ renderer, scene, camera, preset,
   northDeg = 0,              // 這一層世界裡真北的方向（見 setNorth）
   autoQuality = false,       // true 或 setAutoQuality 的選項：慢的裝置自動降級
   refraction = true,         // 大氣折射（見 setRefraction）
-  planets = true })          // 行星（見 setPlanets）
+  planets = true,            // 行星（見 setPlanets）
+  progressive = true })      // 漸進載入：先畫簡化的天空，shader 在背景編譯（見 precompile）
 ```
 
 | 方法／屬性 | 說明 |
@@ -85,6 +86,9 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setEnvironment(on)` | 開關天空的環境光照。 |
 | `setRefraction(on)` | 開關大氣折射，預設開。地平線附近的日、月、星星和星座線抬高（第 1 層約 0.5°，第 100 層約 0.17°），太陽早幾分鐘升起、晚幾分鐘落下，貼著地平線的圓盤會變扁。樓層的光照也跟著改。 |
 | `refraction` | 目前是否開著大氣折射（唯讀）。 |
+| `precompile()` | 編譯天空的全部 shader（能平行就平行），並等 `loadSkyData()` 還在下載的資料。放在樓層的載入畫面後面 `await`：第一幀就是完整的天空、沒有淡入。回傳 `loadTimings`。見 README「放進樓層的載入流程」。 |
+| `ready` | 完整的天空編好、開始顯示了沒有（`progressive: false` 一建立就是 true）。 |
+| `loadTimings` | 載入各階段的時間（ms）：`data`（`stars`、`eclipses`、`heights` 的下載）、`createdAt`（頁面開始後多久建立天空）、`buildMs`、`compileMs`、`firstFrameMs`、`readyMs`、`fullFrameMs`、`starsMs`、`parallelCompile`、`progressive`。 |
 | `setPlanets(on)`、`planetsOn` | 畫不畫行星（預設畫）。`planetState` 是最近一次算的 `planetsState()`（每過塔鐘 1 分鐘更新一次）；`describe().planets` 列出地平線上的行星（折射後的方位角、仰角和星等）。 |
 | `setFogOverride(density, { fadeS = 0 })` | 劇情或天氣事件時暫時接管樓層的霧：`density`（FogExp2，跟 `fog.density` 同單位）取代 preset 的 `fog.density`／`fog.densityCurve`，在 `fadeS` 秒內漸變。`null` 把霧還給 preset，同樣會漸變。天氣的霧照樣疊加。 |
 | `fogOverride` | 目前覆寫的目標密度；沒有覆寫時是 `null`（唯讀）。 |
@@ -167,6 +171,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `planetState(name, ms, observer?)` | 一顆行星：`eq`、`dir`、`az`、`el`（真位置，要折射後的用 `apparentBody`）、`raDeg`、`decDeg`、離地球 `distAu`、離太陽 `sunDistAu`、相位角 `phaseAngleDeg`、亮面比例 `illumination`、離太陽的角距 `elongationDeg`、星等 `mag`、視直徑 `diameterArcsec`；土星另有 `ringTiltDeg`（環對地球的傾角）。 |
 | `planetsState(ms, observer?)` | `PLANETS` 全部。 |
 | `planetHeliocentric(name, ms)` | 日心位置（AU，J2000 黃道座標）；`'earth'` 是地月質心。 |
+| `hasStarCatalog()`、`hasFloorHeights()` | 真實星表、各層天幕高度載入了沒有。 |
 | `planetAbsMagnitude(name, alphaDeg, o?)` | Mallama & Hilton (2018) 的 V(1, α)；土星要 `o.ringDeg`，天王星要 `o.subLatDeg`。 |
 
 ### 日月蝕（NASA 表）
@@ -305,3 +310,4 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
 16. **霧隨時刻變化（新增，向下相容）**：preset 可以寫 `fog.densityCurve`（見 README「霧隨時刻變化」）；沒寫的樓層照舊用 `fog.density`。另有選用的 `fog.heightM`（霧層厚度）：寫了霧才會連天空、星星一起遮住，沒寫跟 v0.2 一樣。`fog.density` 的上限從 0.05 放寬到 0.5（能見度約 3.5 m）。
    - **`applyLighting()` 每次都會設定 `scene.fog.density`**，樓層程式直接改 `scene.fog.density` 會被蓋掉；要暫時改霧，請用 `sky.setFogOverride()`。
 17. **行星（新增）**：天空多了水星到海王星（真實的位置和亮度）。不用改程式；不想要的話用建構參數 `planets: false` 或 `setPlanets(false)`。星星的 shader 也改成月亮會遮住它後面的星星（掩星）。
+18. **漸進載入（新增，預設開啟）**：天空一建立先畫簡化版，完整的 shader 在背景編譯好才淡入，星星、流星、雨雪也是那時才出現。`loadSkyData()` 不用先 `await`。有載入畫面的樓層，在收掉載入畫面前 `await sky.precompile()`；要 v0.2 的行為（第一幀同步編譯）用 `progressive: false`。

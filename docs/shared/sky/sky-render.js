@@ -34,7 +34,7 @@ import {
   loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg,
   windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR, CLOUD_LAYER, cloudVisibilityM,
   GALACTIC_POLE, GALACTIC_CENTER, refractionScale, fogDensityAt, fogVisibilityM, FOG_DENSITY_MAX,
-  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody
+  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights
 } from './sky-core.js';
 
 const D2R = Math.PI / 180;
@@ -74,20 +74,38 @@ export function detectQuality(renderer) {
   return 'high';
 }
 
-/** Load the real star catalogue that ships with the module (call once, before or after creating skies). */
+// ─── Loading (v0.3): which shared data is on its way, and how long it took ───
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+const DATA_LOAD = { stars: null, eclipses: null, heights: null };   // { promise, ms (null while loading) }
+function trackLoad(key, start) {
+  if (DATA_LOAD[key]) return DATA_LOAD[key].promise;                 // once per page
+  const t0 = now(), rec = { promise: null, ms: null };
+  rec.promise = Promise.resolve().then(start).finally(() => { rec.ms = now() - t0; });
+  DATA_LOAD[key] = rec;
+  return rec.promise;
+}
+const dataLoading = (key) => !!DATA_LOAD[key] && DATA_LOAD[key].ms == null;
+
+/**
+ * Load the real star catalogue that ships with the module (once per page). A sky created while it
+ * is still on its way shows no stars and fades them in when it arrives (see AincradSky.precompile).
+ */
 export function loadStarData(url = new URL('./data/bsc5.bin', import.meta.url).href) {
-  return loadStarCatalog(url);
+  return trackLoad('stars', () => loadStarCatalog(url));
 }
 
 /** Load NASA's eclipse table that ships with the module (call once; without it there are no eclipses). */
 export function loadEclipseData(url = new URL('./data/eclipses.json', import.meta.url).href) {
-  return loadEclipseTable(url);
+  return trackLoad('eclipses', () => loadEclipseTable(url));
 }
 /** Load every floor's dome height for the floor stack (call once; else a fallback height is used). */
 export function loadFloorHeightData(url = new URL('./data/dome-heights.json', import.meta.url).href) {
-  return loadFloorHeights(url);
+  return trackLoad('heights', () => loadFloorHeights(url));
 }
-/** All shared data at once: star catalogue, eclipse table, floor heights. */
+/**
+ * All shared data at once: star catalogue, eclipse table, floor heights. It need not be awaited
+ * before creating the sky: start it, create the sky, and the sky picks the data up as it arrives.
+ */
 export function loadSkyData() {
   return Promise.all([loadStarData(), loadEclipseData(), loadFloorHeightData()]);
 }
@@ -286,9 +304,12 @@ float layerTransmit(vec3 rd) {
 }
 `;
 
+// SKY_QUICK = 1 is the quick sky shown while the full one compiles (progressive loading): gradient,
+// sun, moon and night base only; no cloud layers, aurora, Milky Way or optics
 const SKY_FRAG = /* glsl */ `
 varying vec3 vDir;
 uniform sampler2D uLutDome, uLutReal;
+uniform float uIntro;   // 0..1 while the full sky takes over from the quick one (the quick sky fades out on top)
 
 vec3 skyLut(vec3 rd, bool dome) {
   float el = asin(clamp(rd.y, 0.0, 1.0));
@@ -530,7 +551,9 @@ vec3 openSky(vec3 r) {
   // discs and the Milky Way are drawn among the true places: refraction lifts the lower limb more
   // than the upper one, so a disc low on the horizon comes out flattened
   vec3 rT = refrDrop(r), sT = refrDrop(sd), mT = refrDrop(md);
+#if !SKY_QUICK
   col += milkyWay(rT, uCelReal) * uStarFadeReal;
+#endif
   col += sunDisc(rT, sT, uSunLightReal, vec3(1.0), 1.0, 1.0, uSunRadReal, uSunVisReal, uOccReal, mT, uMoonRadReal);
   col += moonDisc(rT, mT, sT, uMoonIllumReal, uNightReal, vec3(1.0), 1.0, 1.0, uMoonRadReal, uShadowReal, uShadowRReal, uMoonBrightReal);
   return col;
@@ -583,6 +606,19 @@ vec3 realSky(vec3 ro, vec3 rd) {
   vec3 sd = uSunReal, md = uMoonReal;
   vec3 Lo = layerLightAbove();
   vec3 col;
+#if SKY_QUICK
+  // the quick sky: flat stand-ins for the main layer (no noise): ~35% gaps, the rest at its mean depth
+  if (ro.y >= uLayerBaseY && ro.y < uDeckY) col = uFogReal;          // inside the main layer: its cloud
+  else if (rd.y < 0.0) col = mix(uFogReal, vec3(0.006, 0.010, 0.022) + uAmbReal * 0.15, 0.6);
+  else {
+    col = openSky(rd);
+    if (ro.y < uLayerBaseY) {
+      float tauM = uLayerTau * 0.65, t = (uLayerBaseY - ro.y) / max(rd.y, 0.02);
+      col = mix(col, mix(Lo * layerTDiff(tauM), col, exp(-tauM / max(rd.y, 0.02))), 0.65);
+      col = mix(col, uFogReal, 1.0 - exp(-t / 120000.0));
+    }
+  }
+#else
   if (ro.y < uLayerBaseY) {
     // under the main layer (Floors 1–50): a high broken cloud layer, blue sky and sun in its gaps
     if (rd.y > 0.0) {
@@ -621,6 +657,7 @@ vec3 realSky(vec3 ro, vec3 rd) {
       col = mix(col, uFogReal, 1.0 - exp(-t / 140000.0));
     }
   }
+#endif
   float hz = 0.35 * exp(-abs(rd.y) * 14.0);
   return mix(col, uFogReal, hz * 0.85);
 }
@@ -637,10 +674,13 @@ vec3 domeSky(vec3 ro, vec3 rd, vec2 q, vec2 fw) {
 #endif
   col = mix(col, mix(uGradHor, uGradZen, pow(clamp(r.y, 0.0, 1.0), 0.45)), uGradMix);
   vec3 rT = refrDrop(r), sT = refrDrop(sd), mT = refrDrop(md);   // see openSky
+#if !SKY_QUICK
   col += milkyWay(rT, uCelDome) * uMilky * uStarFadeDome;
   col += aurora(r);
+#endif
   col += sunDisc(rT, sT, uSunLightDome, uSunTint, uSunScale, uSunInt, uSunRadDome, uSunVisDome, uOccDome, mT, uMoonRadDome);
   col += moonDisc(rT, mT, sT, uMoonIllumDome, uNightDome, uMoonTint, uMoonScale, uMoonGlow, uMoonRadDome, uShadowDome, uShadowRDome, uMoonBrightDome);
+#if !SKY_QUICK
   if (r.y > 0.01 && uCloudCov > 0.001) {
     vec2 p = (uCam.xz + r.xz * (uCloudAlt / r.y)) / 1900.0;
     vec4 cl = shadeClouds(fbmL(p, 0), fbmL(p + sd.xz * 0.12, 0), r, sd, uSunLightDome * uSunVisDome, uAmbDome, uCloudDen, uCloudCov);
@@ -656,6 +696,14 @@ vec3 domeSky(vec3 ro, vec3 rd, vec2 q, vec2 fw) {
     col += corona(r, sd, 18.0) * uSunLightDome * uSunVisDome * 1.2 * smoothstep(-0.02, 0.05, sd.y) * thinC;
 #endif
   }
+#else
+  // the quick sky: a flat stand-in for the projection's clouds (about their mean colour and cover),
+  // so an overcast floor does not flash blue before the full sky takes over
+  if (uCloudCov > 0.001) {
+    vec3 cm = (uSunLightDome * uSunVisDome * 0.69 * smoothstep(-0.12, 0.08, sd.y) + uAmbDome * 0.65) * uCloudColor;
+    col = mix(col, cm, clamp(uCloudCov, 0.0, 1.0) * (1.0 - exp(-uCloudDen * 1.6)) * smoothstep(0.01, 0.1, r.y));
+  }
+#endif
   col = mix(col, uFogDome, uHaze * exp(-r.y * 9.0));
   // projector panels (a look, e.g. Act VI 天穹人工光盤)
   if (uSeams > 0.001) {
@@ -689,7 +737,11 @@ void main() {
     float V = dot(col, vec3(0.04, 0.44, 0.52));
     col = mix(col, V * vec3(0.85, 0.95, 1.2), sc * 0.85);
   }
+#if SKY_QUICK
+  gl_FragColor = vec4(max(col, 0.0), 1.0 - uIntro);
+#else
   gl_FragColor = vec4(max(col, 0.0), 1.0);
+#endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // a floor fog layer (fog.heightM) veils the sky above it, mixed where three.js mixes its own fog
@@ -806,6 +858,7 @@ attribute vec2 aTw;     // per-star seeds
 uniform float uMode;    // 0 = projection, 1 = open sky
 uniform float uPxScale;
 uniform float uTwinkle;
+uniform float uStarIntro;   // 0..1: stars (and planets) fade in once the catalogue and shaders are ready
 varying vec3 vCol;
 varying float vK;       // share of the star's light still in its core (1 = clear sky)
 varying float vScale;   // sprite growth for the aureole
@@ -831,7 +884,7 @@ void main() {
   float cloudA = uMode < 0.5 ? domeCloudAlpha(dir) : 1.0 - layerTransmit(dir);
   if (uMode < 0.5) vis = w * uStarFadeDome * uStarBright;
   else vis = (1.0 - w) * uStarFadeReal;
-  vis *= smoothstep(-0.04, 0.03, dir.y) * floorFogT(dir);
+  vis *= smoothstep(-0.04, 0.03, dir.y) * floorFogT(dir) * uStarIntro;
   // the moon's disc hides what is behind it (occultations of stars and planets)
   if (dot(dir, uMode < 0.5 ? uMoonDome : uMoonReal) > cos(uMode < 0.5 ? uMoonRadDome * uMoonScale : uMoonRadReal)) vis = 0.0;
   // thin cloud: the star fades by its transmittance and spreads into a soft aureole of
@@ -1098,13 +1151,19 @@ export class AincradSky {
    * @param {boolean|object} [o.autoQuality=false]  true or setAutoQuality() options: step the tier
    *                                   down on slow devices (see setAutoQuality)
    */
-  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = false, nightVision = true, northDeg = 0, autoQuality = false, refraction = true, planets = true }) {
+  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = false, nightVision = true, northDeg = 0, autoQuality = false, refraction = true, planets = true, progressive = true }) {
+    this._t0 = now();
+    this._timing = {};
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
     this.group = new THREE.Group();
     this.group.name = 'AincradSky';
     scene.add(this.group);
+    // what only shows once the full sky is compiled: stars, planets, constellation lines, meteors, rain and snow
+    this.lateGroup = new THREE.Group();
+    this.lateGroup.name = 'AincradSkyLate';
+    this.group.add(this.lateGroup);
     this.elapsed = 0;
     this._frozenElapsed = null;
     this._refraction = !!refraction;
@@ -1146,6 +1205,130 @@ export class AincradSky {
     this.setPreset(preset || { floor: 1 });
     this._auto = null;
     if (autoQuality) this.setAutoQuality(true, typeof autoQuality === 'object' ? autoQuality : {});
+    // shared data still on its way: the real stars replace the stand-in (and fade in), the floor heights re-place the preset
+    DATA_LOAD.stars?.promise.then(() => { if (this._starsStale()) this._buildStars(); }, () => {});
+    if (dataLoading('heights')) DATA_LOAD.heights.promise.then(() => this.setPreset(this._presetJson), () => {});
+    this._progressive = !!progressive;
+    this._beginLoading();
+    this._timing.buildMs = now() - this._t0;
+  }
+
+  // ── loading (v0.3) ─────────────────────────────────────────────────────────
+  _starsWaiting() { return !hasStarCatalog() && dataLoading('stars'); }
+  _starsStale() { return hasStarCatalog() && this.starSource !== getStarCatalog({ mode: this.starMode }).source; }
+
+  // progressive: the quick sky now, every full shader compiled in parallel (compileAsync), then the
+  // full sky cross-fades in; otherwise everything compiles on the first frame as in v0.2
+  _beginLoading() {
+    this._ready = false;
+    this._intro = 0;
+    this._starIntro = 0;
+    this._quickDrawn = false;
+    if (!this._progressive || !this.renderer.compileAsync) { this._markReady(true); return; }
+    this.lateGroup.visible = false;
+    this.skyMesh.visible = false;
+    this.skyQuickMesh.visible = true;
+    this.uniforms.uIntro.value = 0;
+    this.uniforms.uStarIntro.value = 0;
+    this._startCompile().then(() => this._markReady(false));
+  }
+
+  _startCompile() {
+    if (this._compiling) return this._compiling;
+    const r = this.renderer, t0 = now();
+    this._compiling = (async () => {
+      if (r.compile) {
+        // like renderer.compileAsync, but a material disposed meanwhile (a quality change) just drops out
+        const mats = r.compile(this.group, this.camera, this.scene);   // hidden objects included
+        if (this.quality.envSize) {
+          // the image-based light draws the sky into a render target: its own variant (no tone mapping)
+          const prev = r.getRenderTarget();
+          r.setRenderTarget(this.lutReal);
+          r.compile(this.skyMesh, this.camera, this.scene);
+          r.setRenderTarget(prev);
+        }
+        await new Promise((resolve) => {
+          const check = () => {
+            for (const m of mats) {
+              const progs = r.properties?.get(m).programs;              // every variant (screen and render target)
+              if (!progs || [...progs.values()].every((prog) => prog.isReady())) mats.delete(m);
+            }
+            if (mats.size) setTimeout(check, 10); else resolve();
+          };
+          check();
+        });
+      }
+      this._timing.compileMs = now() - t0;
+    })();
+    return this._compiling;
+  }
+
+  _markReady(instant) {
+    if (!this._ready) this._timing.readyMs = now() - this._t0;
+    this._ready = true;
+    this.lateGroup.visible = true;
+    this.skyMesh.visible = true;
+    if (instant || !this._quickDrawn) this._finishIntro(true);         // nothing shown yet: no fade
+    // else update() fades the quick sky out over the full one
+  }
+
+  _finishIntro(stars) {
+    this._intro = 1;
+    this.uniforms.uIntro.value = 1;
+    this.skyQuickMesh.visible = false;
+    if (stars && !this._starsWaiting()) this._setStarIntro(1);
+  }
+
+  _setStarIntro(x) {
+    if (this._starIntro === 0 && x > 0) this._timing.starsMs = now() - this._t0;
+    this._starIntro = x;
+    this.uniforms.uStarIntro.value = x * x * (3 - 2 * x);
+  }
+
+  _introTick(dt) {
+    if (!this._ready) return;
+    if (this._intro < 1) {
+      this._intro = Math.min(1, this._intro + dt / 1.0);                 // 1 s cross-fade
+      this.uniforms.uIntro.value = this._intro * this._intro * (3 - 2 * this._intro);
+      if (this._intro >= 1) this._finishIntro(false);
+    }
+    if (this._starIntro < 1 && !this._starsWaiting()) this._setStarIntro(Math.min(1, this._starIntro + dt / 1.5));
+  }
+
+  /** True once the full sky is compiled and showing (stars may still be fading in). */
+  get ready() { return this._ready; }
+
+  /**
+   * Compile every shader of the sky now, in parallel where the browser can (three.js compileAsync,
+   * KHR_parallel_shader_compile), and wait for the shared data already on its way (loadSkyData).
+   * Await it behind the floor's loading screen: the first frame then has the full sky, with no
+   * fade. Without it the sky still works: the quick sky first, the rest fades in when ready.
+   * Resolves with loadTimings.
+   */
+  async precompile() {
+    await this._startCompile();
+    await Promise.all(Object.values(DATA_LOAD).filter(Boolean).map((d) => d.promise.catch(() => {})));
+    if (this._starsStale()) this._buildStars();
+    this._markReady(true);
+    return this.loadTimings;
+  }
+
+  /**
+   * How long loading took, in ms (performance.now(): `createdAt` is since the page started, the rest
+   * since the sky was created). `data`: each shared file's download (null = still loading, absent =
+   * never asked for). `compileMs`: compiling every shader (in parallel when `parallelCompile`).
+   * `firstFrameMs`: the first sky drawn (the quick one, when progressive); `readyMs`: the full sky
+   * ready; `fullFrameMs`: the full sky first drawn; `starsMs`: the stars start fading in.
+   */
+  get loadTimings() {
+    const r = (x) => (x == null ? null : Math.round(x)), t = this._timing, data = {};
+    for (const [k, d] of Object.entries(DATA_LOAD)) if (d) data[k] = r(d.ms);
+    let parallelCompile = null;
+    try { parallelCompile = this.renderer.extensions.has('KHR_parallel_shader_compile'); } catch { /* not WebGL */ }
+    return {
+      data, createdAt: r(this._t0), buildMs: r(t.buildMs), compileMs: r(t.compileMs), firstFrameMs: r(t.firstFrameMs),
+      readyMs: r(t.readyMs), fullFrameMs: r(t.fullFrameMs), starsMs: r(t.starsMs), parallelCompile, progressive: this._progressive
+    };
   }
 
   _makeUniforms() {
@@ -1179,7 +1362,8 @@ export class AincradSky {
       uMoonBrightDome: F(1), uMoonBrightReal: F(1),
       uEnvPass: F(0), uEnvGround: V(),
       uCalm: F(0), uScotopic: F(0), uEclPoleDome: V(), uEclPoleReal: V(),
-      uFFogK: F(0), uFFogAbove: F(0), uFFogCol: V()
+      uFFogK: F(0), uFFogAbove: F(0), uFFogCol: V(),
+      uIntro: F(1), uStarIntro: F(1)
     };
     return u;
   }
@@ -1196,7 +1380,7 @@ export class AincradSky {
 
   _defines() {
     const q = this.quality;
-    return { SKY_STEPS: q.steps, SKY_LIGHT_STEPS: q.lightSteps, SKY_OCTAVES: q.octaves, AURORA_STEPS: q.auroraSteps, TWINKLE_MODE: q.twinkle ?? 2, SKY_OPTICS: q.optics ?? 2, SKY_NIGHTGLOW: q.nightGlow ?? 2 };
+    return { SKY_QUICK: 0, SKY_STEPS: q.steps, SKY_LIGHT_STEPS: q.lightSteps, SKY_OCTAVES: q.octaves, AURORA_STEPS: q.auroraSteps, TWINKLE_MODE: q.twinkle ?? 2, SKY_OPTICS: q.optics ?? 2, SKY_NIGHTGLOW: q.nightGlow ?? 2 };
   }
 
   _buildLut() {
@@ -1250,11 +1434,39 @@ export class AincradSky {
     this.skyMesh.renderOrder = -100;
     this.skyMesh.layers.enable(ENV_LAYER);
     this.group.add(this.skyMesh);
+    this.skyQuickMaterial = new THREE.ShaderMaterial({
+      name: 'AincradSkyQuick', uniforms: this.uniforms, defines: { ...this._defines(), SKY_QUICK: 1 },
+      vertexShader: SKY_VERT, fragmentShader: COMMON_GLSL + SKY_FRAG,
+      side: THREE.BackSide, depthWrite: false, fog: false, transparent: true   // fades out over the full sky
+    });
+    this.skyQuickMesh = new THREE.Mesh(this.skyMesh.geometry, this.skyQuickMaterial);
+    this.skyQuickMesh.frustumCulled = false;
+    this.skyQuickMesh.renderOrder = -101;
+    this.skyQuickMesh.visible = false;
+    this.group.add(this.skyQuickMesh);
+    const screen = (r) => r.getRenderTarget() === null;
+    this.skyQuickMesh.onAfterRender = (r) => {
+      if (!screen(r)) return;
+      this._quickDrawn = true;
+      this._timing.firstFrameMs ??= now() - this._t0;
+    };
+    this.skyMesh.onAfterRender = (r) => {
+      if (!screen(r)) return;
+      this._timing.firstFrameMs ??= now() - this._t0;
+      this._timing.fullFrameMs ??= now() - this._t0;
+    };
   }
 
   _buildStars() {
-    if (this.starMeshes) for (const s of this.starMeshes) { this.group.remove(s); s.material.dispose(); }
-    this.starGeometry?.dispose();
+    // the materials stay while the quality tier (the defines) stays: a new catalogue only changes the
+    // points, and a material in the middle of compiling is not thrown away
+    const defKey = JSON.stringify(this._defines());
+    if (this.starMeshes && this._starDefKey !== defKey) {
+      for (const s of this.starMeshes) { this.lateGroup.remove(s); s.material.dispose(); }
+      this.starMeshes = null;
+    }
+    this._starDefKey = defKey;
+    const oldGeometry = this.starGeometry;
     const cat = getStarCatalog({ mode: this.starMode });
     this.catalog = cat;
     this._setGalacticFrame();
@@ -1274,7 +1486,9 @@ export class AincradSky {
     geo.setAttribute('aTw', new THREE.BufferAttribute(tw, 2));
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     this.starGeometry = geo;
-    this.starMeshes = [0, 1].map((mode) => {
+    if (this.starMeshes) for (const s of this.starMeshes) s.geometry = geo;
+    oldGeometry?.dispose();
+    this.starMeshes ||= [0, 1].map((mode) => {
       const mat = new THREE.ShaderMaterial({
         name: mode ? 'AincradStarsOpen' : 'AincradStarsProjection',
         uniforms: { ...this.uniforms, uMode: { value: mode } }, defines: this._defines(),
@@ -1284,7 +1498,7 @@ export class AincradSky {
       const pts = new THREE.Points(geo, mat);
       pts.frustumCulled = false;
       pts.renderOrder = -90;
-      this.group.add(pts);
+      this.lateGroup.add(pts);
       return pts;
     });
     this.starCount = n;
@@ -1295,7 +1509,7 @@ export class AincradSky {
 
   // the planets: the star shader on a few points of their own, placed from the tower clock
   _buildPlanets() {
-    if (this.planetMeshes) for (const m of this.planetMeshes) this.group.remove(m);   // the materials are the stars'
+    if (this.planetMeshes) for (const m of this.planetMeshes) this.lateGroup.remove(m);   // the materials are the stars'
     this.planetGeometry?.dispose();
     const n = PLANETS.length;
     const col = new Float32Array(n * 3), tw = new Float32Array(n * 2);
@@ -1316,7 +1530,7 @@ export class AincradSky {
       pts.name = 'AincradPlanets';
       pts.frustumCulled = false;
       pts.renderOrder = -89;
-      this.group.add(pts);
+      this.lateGroup.add(pts);
       return pts;
     });
     this._planetMs = null;
@@ -1368,7 +1582,7 @@ export class AincradSky {
     const mat = new THREE.ShaderMaterial({ name: 'AincradWeather', uniforms: wu, vertexShader: WEATHER_VERT, fragmentShader: WEATHER_FRAG, transparent: true, depthWrite: false, fog: false });
     this.rain = new THREE.LineSegments(geo, mat);
     this.snow = new THREE.Points(geo, mat);
-    for (const o of [this.rain, this.snow]) { o.frustumCulled = false; o.visible = false; o.renderOrder = 10; this.group.add(o); }
+    for (const o of [this.rain, this.snow]) { o.frustumCulled = false; o.visible = false; o.renderOrder = 10; this.lateGroup.add(o); }
   }
 
   _lineMaterial(color, opacity, useCel) {
@@ -1402,7 +1616,7 @@ export class AincradSky {
     this.meteorMesh = new THREE.Mesh(geo, mat);
     this.meteorMesh.frustumCulled = false;
     this.meteorMesh.renderOrder = -80;
-    this.group.add(this.meteorMesh);
+    this.lateGroup.add(this.meteorMesh);
     this.activeMeteors = [];
   }
 
@@ -1417,7 +1631,7 @@ export class AincradSky {
     this.constellationLines = this.constellationLines || new Map();
     this._lineSets.set(key, { defs, opts: { visible, color, opacity } });
     const old = this.constellationLines.get(key);
-    if (old) { this.group.remove(old); old.geometry.dispose(); old.material.dispose(); }
+    if (old) { this.lateGroup.remove(old); old.geometry.dispose(); old.material.dispose(); }
     const cat = this.catalog;
     const pts = [], alpha = [];
     for (const d of defs) {
@@ -1439,7 +1653,7 @@ export class AincradSky {
     lines.frustumCulled = false;
     lines.renderOrder = -85;
     lines.visible = visible;
-    this.group.add(lines);
+    this.lateGroup.add(lines);
     this.constellationLines.set(key, lines);
     return lines;
   }
@@ -1461,6 +1675,7 @@ export class AincradSky {
 
   /** Switch floor preset (JSON object). Time keeps running. */
   setPreset(json) {
+    this._presetJson = json;
     const errs = validatePreset(json);
     if (errs.length) console.warn('[sky] preset', json?.id, errs.join('; '));
     const p = resolvePreset(json);
@@ -1597,8 +1812,10 @@ export class AincradSky {
     this._buildLut();
     this.skyMaterial.defines = this._defines();
     this.skyMaterial.needsUpdate = true;
+    this.skyQuickMaterial.defines = { ...this._defines(), SKY_QUICK: 1 };
+    this.skyQuickMaterial.needsUpdate = true;
     this._buildStars();
-    for (const o of [this.rain, this.snow]) this.group.remove(o);
+    for (const o of [this.rain, this.snow]) this.lateGroup.remove(o);
     this.rain.geometry.dispose(); this.rain.material.dispose();
     this._buildWeather();
     this.setPreset(this.preset);
@@ -1613,6 +1830,7 @@ export class AincradSky {
   update(ms, dt = 0.016, { previewSpeed = 1 } = {}) {
     if (this._auto) this._autoQualityTick();
     dt = Math.min(dt, 0.05);
+    this._introTick(dt);
     this.elapsed = this._frozenElapsed ?? this.elapsed + dt;
     const u = this.uniforms;
     const p = this.preset;
@@ -1674,7 +1892,7 @@ export class AincradSky {
     if (this._fogOverride) this._updateFog(dt);   // a fade runs every frame; otherwise the lighting tick is enough
 
     this._envTimer -= dt;
-    if (this._envTimer <= 0 && this.environmentEnabled && this.quality.envSize) {
+    if (this._envTimer <= 0 && this.environmentEnabled && this.quality.envSize && this._ready) {
       this._envTimer = this.quality.envEvery;
       this._updateEnvironment();
     }
@@ -1692,7 +1910,7 @@ export class AincradSky {
     if (!this.state) { this._lightTimer = -1; return this.lighting; }
     this._lightMs = this.ms;
     this._updateLight(this.state);
-    if (environment && this.environmentEnabled && this.quality.envSize) {
+    if (environment && this.environmentEnabled && this.quality.envSize && this._ready) {
       this._envTimer = this.quality.envEvery;
       this._updateEnvironment();
     }

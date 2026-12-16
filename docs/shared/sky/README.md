@@ -49,6 +49,31 @@ sky.applyLighting({ sun: dirLight, hemi: hemiLight, fog: scene.fog, scene });   
 
 完整的函式列表見 [`API.md`](API.md)；已經接上 v0.2 的樓層，請看其中的「從 v0.2 升級到 v0.3」。
 
+### 放進樓層的載入流程（v0.3）
+
+天空最花時間的是**編譯 shader**（雲層、極光這些都在裡面），不是下載：星表 91 KB、日月蝕表 33 KB、層高 1 KB。v0.3 的天空預設是「漸進載入」：
+
+1. 一建立就先畫**簡化版的天空**：漸層、太陽、月亮，雲用平均顏色代替。它的 shader 很小，第一幀就出得來。
+2. 完整的 shader 同時在背景編譯（three.js `compile` ＋瀏覽器的平行編譯 `KHR_parallel_shader_compile`，不卡住畫面）。編好以後，完整的天空在 1 秒內淡入，接著星星、行星在 1.5 秒內淡入。流星、雨雪、星座線也是這時才出現。
+3. 星表晚到也沒關係：星星等它到了才淡入（不會先出現程序產生的替代星空再換掉）。層高晚到，天空會重新套用一次 preset。
+
+樓層有載入畫面的話，建議這樣接，進到樓層的第一幀就是完整的天空，不會有淡入：
+
+```js
+const skyData = loadSkyData();                          // 開始下載，不用等
+const sky = new AincradSky({ renderer, scene, camera, preset });
+// …樓層自己的載入（模型、貼圖）…
+const t = await sky.precompile();                       // 等全部 shader 編好、星表等資料到齊
+console.log(t);                                         // 每個階段花了多久（sky.loadTimings）
+// 收掉載入畫面，開始每幀 update / render
+```
+
+- 沒有載入畫面的樓層：不用 `await`，直接開始畫就好，天空會自己從簡化版淡入完整版。
+- `sky.ready`：完整的天空編好、開始顯示了沒有。
+- `sky.loadTimings`：下載（`data.stars`、`data.eclipses`、`data.heights`）、編譯（`compileMs`）、第一幀（`firstFrameMs`）、完整天空就緒（`readyMs`）、星星開始淡入（`starsMs`），單位都是 ms；`createdAt` 是頁面開始後多久建立天空（包含下載 three.js）。
+- 要跟 v0.2 一樣「第一幀同步編譯全部」：建構參數 `progressive: false`。
+- 換畫質等級（`setQuality`、自動降級）還是同步編譯，切換那一下會頓一下。
+
 ### 樓層光照什麼時候更新
 
 `applyLighting()` 用的光照（`sky.lighting`）不會每幀重算：
@@ -109,6 +134,7 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
 | `slab=40`、`atmo=1` | 樓板厚度、大氣跟著層高 |
 | `freeze=1`、`ft=2.5` | 固定動畫時間（`sky.freezeAnimation(2.5)`）：塔鐘也暫停時，每一幀都一樣，截圖可以重現 |
 | `bench=1`、`report=/路徑` | 開啟後自動跑效能量測（跑完網址會拿掉這個參數）；有 `report` 時把結果 POST 回同一個網站的這個路徑 |
+| `load=1`（也可加 `report=/路徑`） | 只量這一頁的載入時間（`sky.loadTimings`，幾秒就好）；同一個網址開兩次，可以比較 shader 快取是冷的還是熱的 |
 
 ## 全塔共用（樓層不能改）
 
@@ -408,7 +434,7 @@ sky.setAutoQuality(false); sky.setQuality('low');
 
 ### 效能量測
 
-sky-lab 的「效能量測」按鈕（或網址加 `?bench=1`）會把四個畫質等級在四個場景（白天外緣、夜空、雲層中、極光）各畫 60 幀，逐幀等 GPU 畫完再計時，取中位數、三輪取最小。固定 1280×720、像素比 1，不同裝置可以直接比較；「不畫天空」是示範場景其他部分的成本。結果可以按「複製結果」貼出來；在別的裝置上量時，網址再加 `&report=/路徑`，量完會把結果 POST 回提供這個頁面的伺服器（只接受同一個網站的路徑）。
+sky-lab 的「效能量測」按鈕（或網址加 `?bench=1`）先等天空完整編譯好，再把四個畫質等級在四個場景（白天外緣、夜空、雲層中、極光）各畫 60 幀，逐幀等 GPU 畫完再計時，取中位數、三輪取最小。固定 1280×720、像素比 1，不同裝置可以直接比較；「不畫天空」是示範場景其他部分的成本。結果可以按「複製結果」貼出來；在別的裝置上量時，網址再加 `&report=/路徑`，量完會把結果 POST 回提供這個頁面的伺服器（只接受同一個網站的路徑）。結果的最後一行是這一頁打開時的載入時間（`sky.loadTimings`，見「放進樓層的載入流程」）。
 
 | 裝置（1280×720，ms／幀） | 場景 | high | medium | low | mobile | 不畫天空 |
 |---|---|---:|---:|---:|---:|---:|

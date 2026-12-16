@@ -488,8 +488,11 @@
 
     const params = new URLSearchParams(location.search);
     const startPreset = presetIds.includes(params.get('preset')) ? params.get('preset') : presetIds[0];
-    await loadSkyData();   // star catalogue, NASA eclipse table, every floor's dome height
+    // progressive loading (v0.3): start the shared data, create the sky at once (it compiles its shaders
+    // in parallel and picks the data up as it arrives); only the constellation lines below need the catalogue
+    const skyData = loadSkyData();   // star catalogue, NASA eclipse table, every floor's dome height
     const sky = new AincradSky({ renderer, scene, camera, preset: presets[startPreset], quality: params.get('q') || autoQuality, starMode: params.get('stars') === 'earth' ? 'earth' : 'aincrad' });
+    await skyData;
     const clock = new AincradClock();
     sky.meteorRateScale = params.get('meteors') === '20' ? 20 : 1;
 
@@ -746,6 +749,8 @@
       if (presetIds.includes(id)) q.set('preset', id); else q.set('floor', String(Number(id.slice(6))));
       if (!clock.following) { q.set('t', fmtT(clock.ms)); if (speed) q.set('sp', String(speed)); }
       q.set('view', ctl.view);
+      // a load measurement stays in the URL, so reloading the page measures again (a warm shader cache)
+      if (params.get('load') === '1') { q.set('load', '1'); if (params.get('report')) q.set('report', params.get('report')); }
       if (Math.abs(ctl.yaw - ctl.viewYaw) > 1e-3 || Math.abs(ctl.pitch - ctl.viewPitch) > 1e-3) {
         const yaw = ((THREE.MathUtils.radToDeg(ctl.yaw) % 360) + 540) % 360 - 180;
         q.set('yaw', r1(yaw)); q.set('pitch', r1(THREE.MathUtils.radToDeg(ctl.pitch)));
@@ -837,6 +842,7 @@
       { id: 'aurora', zh: '極光（F88）', preset: 'floor-088', date: [2026, 1, 15], h: 22, view: 'mid', pitch: 40 }
     ];
     async function bench({ tiers = ['high', 'medium', 'low', 'mobile'], frames = 60, warm = 30, rounds = 3, width = 1280, height = 720, scenes = BENCH_SCENES } = {}) {
+      await sky.precompile();   // the full sky first (progressive loading), not the quick one
       const gl = renderer.getContext(), px = new Uint8Array(4);
       const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       const keep = { q: $('quality').value, preset: sel.value, ms: clock.ms, following: clock.following, speed, view: ctl.view, yaw: ctl.yaw, pitch: ctl.pitch, post: $('post').checked };
@@ -889,19 +895,42 @@
         renderer.setAnimationLoop(frame);
       }
       const device = { gpu, ua: navigator.userAgent, dpr: devicePixelRatio, detected: autoQuality, size: `${width}×${height}`, frames, rounds, hidden: document.hidden };
+      const load = sky.loadTimings, ms = (x) => (x == null ? '—' : `${x} ms`);
       const md = [`裝置：${gpu || '（瀏覽器不提供 GPU 名稱）'} · 自動判定 ${autoQuality} · ${width}×${height}、像素比 1 · 每項 ${frames} 幀的中位數、${rounds} 輪取最小（ms／幀，越小越好）${document.hidden ? ' · ⚠ 量測時頁面在背景，數字可能偏高' : ''}`, '',
         `| 場景 | ${tiers.join(' | ')} | 不畫天空 |`, `|---|${tiers.map(() => '---:').join('|')}|---:|`,
-        ...rows.map((r) => `| ${r.zh} | ${tiers.map((t) => r.ms[t].toFixed(1)).join(' | ')} | ${r.noSky.toFixed(1)} |`)].join('\n');
-      return { device, rows, markdown: md };
+        ...rows.map((r) => `| ${r.zh} | ${tiers.map((t) => r.ms[t].toFixed(1)).join(' | ')} | ${r.noSky.toFixed(1)} |`), '',
+        `載入（這一頁打開時）：頁面開始後 ${ms(load.createdAt)} 建立天空（含下載 three.js）· 下載 星表 ${ms(load.data.stars)}、日月蝕表 ${ms(load.data.eclipses)}、層高 ${ms(load.data.heights)} · 從建立天空算起：shader 編譯 ${ms(load.compileMs)}（平行編譯 ${load.parallelCompile ? '有' : '沒有'}）、完整天空就緒 ${ms(load.readyMs)}、第一幀 ${ms(load.firstFrameMs)}、星星開始淡入 ${ms(load.starsMs)}`].join('\n');
+      return { device, rows, load, markdown: md };
     }
-    async function showBench() {
+    function resultBox(text) {
       const box = document.createElement('div');
       box.style.cssText = 'position:fixed;inset:auto 14px 56px auto;max-width:min(640px,calc(100vw - 28px));background:var(--glass);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);white-space:pre-wrap;z-index:5';
-      box.textContent = '效能量測中（約 20～60 秒，畫面會暫停）…';
+      box.textContent = text;
       document.body.appendChild(box);
+      return box;
+    }
+    async function showBench() {
+      const box = resultBox('效能量測中（約 20～60 秒，畫面會暫停）…');
       await new Promise((r) => setTimeout(r, 300));
       const res = await bench();
       window.__skyLabBench = res;
+      await showResult(box, res);
+    }
+    // ?load=1: only the loading times of this page (sky.loadTimings), a few seconds instead of a minute;
+    // open it twice to see a cold and a warm shader cache
+    async function showLoad() {
+      const box = resultBox('等天空載入完成…');
+      await sky.precompile();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));   // its first full frame
+      const gl = renderer.getContext();
+      let gpu = '';
+      try { const ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''; } catch { /* restricted */ }
+      const load = sky.loadTimings, ms = (x) => (x == null ? '—' : `${x} ms`);
+      const device = { gpu, ua: navigator.userAgent, dpr: devicePixelRatio, detected: autoQuality, quality: sky.qualityName, hidden: document.hidden };
+      const markdown = `裝置：${gpu || '（瀏覽器不提供 GPU 名稱）'} · 畫質 ${sky.qualityName}\n載入：頁面開始後 ${ms(load.createdAt)} 建立天空（含下載 three.js）· 下載 星表 ${ms(load.data.stars)}、日月蝕表 ${ms(load.data.eclipses)}、層高 ${ms(load.data.heights)}\n從建立天空算起：shader 編譯 ${ms(load.compileMs)}（平行編譯 ${load.parallelCompile ? '有' : '沒有'}）、完整天空就緒 ${ms(load.readyMs)}、第一幀 ${ms(load.firstFrameMs)}、完整天空第一幀 ${ms(load.fullFrameMs)}、星星開始淡入 ${ms(load.starsMs)}`;
+      await showResult(box, { kind: 'load', device, load, markdown });
+    }
+    async function showResult(box, res) {
       box.textContent = res.markdown + '\n\n';
       const copy = document.createElement('button');
       copy.textContent = '複製結果'; copy.onclick = () => navigator.clipboard?.writeText(res.markdown + '\n\n' + JSON.stringify(res.device));
@@ -919,6 +948,7 @@
       }
     }
     if (params.get('bench') === '1') setTimeout(showBench, 800);
+    else if (params.get('load') === '1') showLoad();
     $('benchBtn').addEventListener('click', () => showBench());
 
     // ── automation hooks (screenshots, regression checks) ───────────────────

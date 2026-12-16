@@ -822,6 +822,8 @@ export async function loadStarCatalog(url) {
   return rawCatalog;
 }
 export function setStarCatalog(raw) { rawCatalog = raw; }
+/** True once the real catalogue is loaded (until then getStarCatalog() gives the procedural stand-in). */
+export function hasStarCatalog() { return !!rawCatalog; }
 
 /** Deterministic stand-in with real-sky statistics, used only if the data file is missing. */
 export function proceduralCatalog({ seed = 0xa1c2ad00, count = 4000 } = {}) {
@@ -1128,6 +1130,8 @@ export function setFloorStack(o = {}) {
   return floorStack();
 }
 export function floorStack() { return { ...STACK }; }
+/** True once every floor's dome height is loaded (loadFloorHeights / setFloorStack). */
+export function hasFloorHeights() { return STACK.domeHeightsM != null; }
 /** Load data/dome-heights.json (call once; without it every floor uses fallbackDomeHeightM). */
 export async function loadFloorHeights(url) {
   const res = await fetch(url);
