@@ -1,8 +1,8 @@
-import {clamp} from './routes.mjs';
+import {clamp} from './jaileum.mjs';
 
 export const weatherTypes=[
   {id:'cloud_breaks',label:'晴間多雲',weight:.55,fog:.012,sun:2.45,wind:1.9},
-  {id:'valley_mist',label:'溪谷起霧',weight:.30,fog:.037,sun:1.35,wind:2.9},
+  {id:'valley_mist',label:'荒原濃霧',weight:.30,fog:.037,sun:1.35,wind:2.9},
   {id:'highland_thunder',label:'高地雷雨',weight:.15,fog:.025,sun:.76,wind:5.4}
 ];
 export const interval=45;

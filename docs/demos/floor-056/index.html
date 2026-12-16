@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="./css/hud.css" />
 <link rel="stylesheet" href="./css/intro.css" />
 <link rel="stylesheet" href="./css/touch.css" />
+<link rel="stylesheet" href="./css/expansion.css" />
+<link rel="stylesheet" href="./css/boss.css" />
 <script type="importmap">
 {
   "imports": {
@@ -51,6 +53,7 @@
 <div class="hud" id="tools">
   <button class="tbtn" id="bNight" aria-label="切換晝夜"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></svg><span id="nightLab">入夜</span></button>
   <button class="tbtn" id="bSound" aria-label="音效開關"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9.5a4 4 0 0 1 0 5"/></svg><span id="soundLab">音效</span></button>
+  <button class="tbtn" id="bMap" aria-label="開啟地圖"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></svg><span>地圖</span></button>
   <button class="tbtn" id="bLore" aria-label="開啟樓層誌"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5Z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>樓層誌</span></button>
 </div>
 
@@ -67,11 +70,13 @@
     <li>攻略組會議桌、公告欄、巨樹古道、螺旋棧道與瞭望台</li>
     <li>峽谷野外 Boss Geocrawler、岩蜥、山羊、野犬與鐵甲幼蛇</li>
     <li>迷宮塔入口與守門巨像的封印門</li>
+    <li>全部建築可進入：石匠鋪鑿石、商隊驛站買賣護送、守門人小屋聽故事、糧倉搬箱、瞭望台敲鐘</li>
+    <li>NPC 進建築作息、夜間回家；夜井打水/聽歌/許願/井底探索；寶箱、石碑拓印、觀景點與可控機關（M 地圖）</li>
   </ul>
   <h3>考據分層</h3>
   <p>正典核心是木樁牆、木門、露露、Geocrawler 與聖龍聯合總部；岩鑿屋採動畫視覺。巨樹古道、守門人、商隊驛站細節與守層 Boss「守門巨像」是本層原創擴寫。</p>
   <h3>尚未開放</h3>
-  <p>完整三幕主線抉擇、信任值後果、支線任務結算與守門巨像 Boss 戰還在下一階段；目前可探索場景、與居民對話、聽搖籃曲並討伐野外怪物。</p>
+  <p>完整三幕主線抉擇、信任值後果與支線任務結算還在下一階段。守門巨像 Boss 戰已開放：到迷宮塔南門解封封印門即可挑戰（守門巨像為 Demo 原創，非原作 Boss）。</p>
 </aside>
 
 <div class="hud" id="boss"><div class="bn">GEOCRAWLER</div><div class="bs">野外 BOSS · 鐵甲大蛇</div><div id="bosshp"><i id="bosshpFill"></i><b></b></div></div>
@@ -83,7 +88,9 @@
   <span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span> 移動 · 拖曳滑鼠轉向<br>
   <span class="k">Shift</span> 疾跑 · <span class="k">Space</span> 跳躍 · <b>左鍵</b> 劍技 · <span class="k">E</span> 互動<br>
   空中再按 <span class="k">Space</span>／<span class="k">Shift</span> 連續衝刺 — 每段耗一格耐力，須等上段結束<br>
-  <span class="k">N</span> 晝夜 — 入夜後，去井邊找露露
+  Boss 戰：<span class="k">Q</span> 格擋（命中瞬間＝彈反）· <span class="k">C</span> 閃避（無敵幀）· 機關靠近按 <span class="k">E</span><br>
+  <span class="k">N</span> 晝夜 — 入夜後，去井邊找露露<br>
+  <span class="k">M</span> 地圖與收集進度 · 建築門口按 <span class="k">E</span> 開門進屋
 </div>
 <div class="hud" id="credit">原創程序化素材 · Three.js (MIT)<br>非官方同人原型 · SAO 100 Floors 第 56 層</div>
 

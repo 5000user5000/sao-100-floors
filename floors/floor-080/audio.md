@@ -17,7 +17,7 @@ human_curator: "@jeffery0103"
 - **情緒關鍵詞**：高空孤寂中的溫暖歇腳處、重逢與喘息、鐵與木炭的氣息
 - **BPM / 拍號 / 調性**：84 BPM · 3/4 拍 · D 大調（帶微妙 B 小調轉折）
 - **核心配器**：獨奏大提琴溫暖長音、原聲尼龍吉他分解和弦、微弱的手風琴持續音；背景層混入防風門外遙遠的低風聲與室內鑄鐵暖爐的木炭噼啪聲
-- **動態變奏**：玩家離開「餘燼亭」防風門踏上「星穹觀測懸橋」時，吉他與手風琴在 2 秒內淡出，只留下獨奏大提琴的單音延留與驟然放大的平流層冷風聲——完整烘托「雲上第一眼」的靜默震撼。
+- **動態變奏**：玩家跨出主城穹頂南端 `24 × 18 m` 鋼製防風門框、踏上「星穹觀測懸橋」時，吉他與手風琴在 2 秒內淡出，只留下獨奏大提琴的單音延留與驟然放大的平流層冷風聲——完整烘托「雲上第一眼」的靜默震撼。
 - **結構與循環點（Loop）**：0:00–1:47.1（完整 50 小節無縫循環）
 - **AI / 編曲參考 Prompt**：`Intimate high-altitude outpost town theme, warm solo cello melody, soft nylon acoustic guitar arpeggios, subtle accordion pad, faint crackling iron stove fire indoors contrasting with distant stratospheric wind outside, peaceful yet bittersweet, 84 BPM, 3/4 time, D major, seamless loop`
 

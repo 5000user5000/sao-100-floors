@@ -43,6 +43,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
   const uAirLift = { value: new THREE.Vector3(0.018, 0.026, 0.056) };
   const uBloomStrength = { value: 0.165 };
   const uVignette = { value: 0.34 };
+  const uDangerPulse = { value: 0.0 };
 
   const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new THREE.PlaneGeometry(2, 2);
@@ -100,7 +101,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       uniform vec2 texel, stretch, frustum;
       uniform float dusk;
       uniform vec3 uMoodTint, uAirLift;
-      uniform float uBloomStrength, uVignette;
+      uniform float uBloomStrength, uVignette, uDangerPulse;
 
       float zAt(vec2 uv) {
         float d = texture2D(depth, uv).r;
@@ -167,7 +168,14 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         c += uAirLift * (1.0 - c) * (1.0 - 0.52 * dusk);
         c *= uMoodTint;
         vec2 r = coord - 0.5;
-        c *= (1.0 + uVignette * 0.095) - uVignette * dot(r, r);
+        float r2 = dot(r, r);
+        c *= (1.0 + uVignette * 0.095) - uVignette * r2;
+
+        // SAO Critical HP (<20%) pulsing crimson heartbeat peripheral vignette
+        if (uDangerPulse > 0.001) {
+          float edge = smoothstep(0.10, 0.46, r2);
+          c = mix(c, vec3(0.76, 0.06, 0.12), edge * uDangerPulse * 0.62);
+        }
 
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
       }
@@ -183,7 +191,8 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
       uMoodTint,
       uAirLift,
       uBloomStrength,
-      uVignette
+      uVignette,
+      uDangerPulse
     }
   );
 
@@ -206,6 +215,10 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
 
   return {
     uDusk,
+    uDangerPulse,
+    setDangerPulse(v = 0) {
+      uDangerPulse.value = Math.max(0, Math.min(1, v));
+    },
     setMood(mood = 'afternoon') {
       if (mood === 'dusk') {
         uDusk.value = 1.0;

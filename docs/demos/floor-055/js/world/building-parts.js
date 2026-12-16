@@ -29,9 +29,20 @@ function bannerPole(x,y,z,ry,tex,scale){
 
 function windowUnit(x,y,z,ry,w,h,lit){
   w=w||0.95;h=h||1.5;
-  var nx=Math.sin(ry),nz=Math.cos(ry);
+  var nx=Math.sin(ry),nz=Math.cos(ry),rx=Math.cos(ry),rz=-Math.sin(ry);
+  /* 確定性種子（位置 hash）：約 60% 窗夜間亮燈 #FFBA66（winLit），與呼叫端 lit 參數脫鉤、重載不變 */
+  var seed=Math.sin(x*12.9898+y*78.233+z*37.719)*43758.5453;
+  var isLit=(seed-Math.floor(seed))<0.6;
   kernel.box("darkSteel",x,y,z,w+0.22,h+0.22,0.14,{ry:ry,nouv:1});
-  kernel.box(lit?"lampGlow":"glass",x+nx*0.06,y,z+nz*0.06,w,h,0.1,{ry:ry,nouv:1,uv:[1,1]});
+  kernel.box(isLit?"winLit":"glass",x+nx*0.06,y,z+nz*0.06,w,h,0.1,{ry:ry,nouv:1,uv:[1,1]});
+  /* 外凸十字窗框＋外框（darkWood 鐵木框）：全部進 merged bucket，不增加 draw call */
+  var fx=x+nx*0.15,fz=z+nz*0.15,bt=Math.min(0.11,w*0.13);
+  kernel.box("darkWood",fx,y,fz,bt,h,0.08,{ry:ry,nouv:1});                 /* cross vertical */
+  kernel.box("darkWood",fx,y,fz,w,bt,0.08,{ry:ry,nouv:1});                 /* cross horizontal */
+  kernel.box("darkWood",fx,y+h/2,fz,w+bt,bt,0.09,{ry:ry,nouv:1});
+  kernel.box("darkWood",fx,y-h/2,fz,w+bt,bt,0.09,{ry:ry,nouv:1});
+  [-1,1].forEach(function(sd){
+    kernel.box("darkWood",fx+rx*sd*w/2,y,fz+rz*sd*w/2,bt,h+bt,0.09,{ry:ry,nouv:1});});
   kernel.box("stone",x+nx*0.1,y-h/2-0.14,z+nz*0.1,w+0.4,0.14,0.3,{ry:ry});
   kernel.box("stone",x+nx*0.06,y+h/2+0.18,z+nz*0.06,w+0.36,0.18,0.24,{ry:ry});
   /* pointed steel hood */

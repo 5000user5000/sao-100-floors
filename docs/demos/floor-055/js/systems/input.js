@@ -7,7 +7,8 @@
  */
 
 let kernel;
-let dragging, dragMoved, lastPX, lastPY, downT;
+let dragging, dragMoved, lastPX, lastPY, downT, dragPointerId;
+let airRingGeo = null, airRingPool = [];
 
 
 function jump(){
@@ -31,24 +32,44 @@ function jump(){
   }
 }
 
+/* 空氣環：共用 geometry + 物件池，頻繁二段跳/衝刺不再每發配置/洩漏 GPU 資源 */
 function airRing(x,y,z,color,vertical){
-  var m=new kernel.THREE.Mesh(new kernel.THREE.RingGeometry(0.42,0.62,30),
-    new kernel.THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.95,
-      side:kernel.THREE.DoubleSide,depthWrite:false,blending:kernel.THREE.AdditiveBlending}));
+  if(!airRingGeo)airRingGeo=new kernel.THREE.RingGeometry(0.42,0.62,30);
+  var m=airRingPool.pop();
+  if(!m){
+    m=new kernel.THREE.Mesh(airRingGeo,
+      new kernel.THREE.MeshBasicMaterial({transparent:true,
+        side:kernel.THREE.DoubleSide,depthWrite:false,blending:kernel.THREE.AdditiveBlending}));
+  }
+  m.material.color.set(color);m.material.opacity=0.95;
+  m.scale.set(1,1,1);m.rotation.set(0,0,0);m.visible=true;
   m.position.set(x,y,z);
   if(vertical)m.rotation.y=kernel.player.yaw;else m.rotation.x=-Math.PI/2;
   kernel.scene.add(m);kernel.airRings.push({m:m,t:0.42});
 }
 
+/* 空氣環到期回收進池（loop 呼叫）；geometry 共用不 dispose，material 隨 mesh 重用 */
+function releaseAirRing(m){
+  kernel.scene.remove(m);m.visible=false;
+  if(airRingPool.length<12)airRingPool.push(m);
+  else m.material.dispose(); /* 池滿才釋放 material；geometry 為共用資源不可 dispose */
+}
+
 function bindBtn(id,down,up){
-  var b=kernel.$(id);
-  b.addEventListener("pointerdown",function(e){e.preventDefault();kernel.initAudio();if(!kernel.started)kernel.startGame();b.classList.add("held");down&&down();});
+  var b=kernel.$(id),activeId=null;
+  b.addEventListener("pointerdown",function(e){
+    if(activeId!==null)return; /* 第二指不覆寫按鈕狀態 */
+    activeId=e.pointerId;
+    e.preventDefault();kernel.initAudio();if(!kernel.started)kernel.startGame();b.classList.add("held");down&&down();});
   ["pointerup","pointerleave","pointercancel"].forEach(function(ev){
-    b.addEventListener(ev,function(){b.classList.remove("held");up&&up();});});
+    b.addEventListener(ev,function(e){
+      if(e.pointerId!==activeId)return; /* 只認按下那指的結束事件 */
+      activeId=null;b.classList.remove("held");up&&up();});});
 }
 
 function startGame(){
   if(kernel.started)return;kernel.started=true;kernel.initAudio();
+  if(kernel.syncModalUI)kernel.syncModalUI();else document.body.classList.remove("ui-modal","modal-open");
   var i=kernel.$("intro");i.style.transition="opacity .6s, transform .6s";
   i.style.opacity="0";i.style.transform="translate(-50%,16px)";
   setTimeout(function(){i.style.display="none"},650);
@@ -60,6 +81,7 @@ function startGame(){
 export function register(context) {
   kernel = context;
   kernel.jump = jump;
+  kernel.releaseAirRing = releaseAirRing;
   kernel.startGame = startGame;
 }
 
@@ -74,11 +96,17 @@ kernel.camYaw = Math.PI+0.22;
 kernel.camPitch = 0.07;
 kernel.camDist = 11.5;
 
+/* 觸控偵測：coarse pointer 裝置開局就顯示圓鈕/搖桿，非觸控永不顯示 */
+if((window.matchMedia&&window.matchMedia("(pointer:coarse)").matches)||"ontouchstart" in window)
+  document.body.classList.add("touch");
 kernel.joyVec = {x:0,y:0};
 kernel.touchRun = false;
 kernel.started = false;
 
 window.addEventListener("keydown",function(e){
+  /* LINK START 自訂 ID 等輸入框打字時，遊戲鍵（Space/E/Q/N/Enter…）不得穿透 */
+  var t=(e.target&&e.target.tagName)?e.target:document.activeElement;
+  if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable))return;
   if(e.repeat)return;
   kernel.keys[e.code]=true;kernel.initAudio();
   if(!kernel.started)kernel.startGame();
@@ -93,32 +121,54 @@ window.addEventListener("keydown",function(e){
 
 window.addEventListener("keyup",function(e){kernel.keys[e.code]=false});
 
+/* 失焦/切背景時 keyup 可能遺失，清掉所有持續狀態防卡鍵/卡衝刺/卡拖曳 */
+function clearInputState(){
+  for(var k in kernel.keys)kernel.keys[k]=false;
+  kernel.touchRun=false;kernel.joyVec.x=0;kernel.joyVec.y=0;
+  dragging=false;dragPointerId=null;
+}
+window.addEventListener("blur",clearInputState);
+document.addEventListener("visibilitychange",function(){if(document.hidden)clearInputState();});
+
+/* HUD/面板按鈕點完即 blur，避免焦點殘留讓 Space/Enter 誤觸按鈕 */
+document.addEventListener("click",function(e){
+  var b=e.target&&e.target.closest?e.target.closest("#topbtns button,#btns button,.panel button,#startBtn"):null;
+  if(b&&b.blur)b.blur();
+});
+
 kernel.airRings = [];
 
 dragging = false;
+dragPointerId = null;
 dragMoved = 0;
 lastPX = 0;
 lastPY = 0;
 downT = 0;
 
+/* 視角拖曳以 pointerId 鎖定擁有者：第二指不覆寫、結束事件比對 ID 才釋放 */
 kernel.canvas.addEventListener("pointerdown",function(e){
+  if(dragging)return; /* 已有手指/滑鼠在拖曳，忽略後來者防跳鏡 */
   kernel.initAudio();
   if(e.pointerType==="touch")document.body.classList.add("touch");
-  dragging=true;dragMoved=0;lastPX=e.clientX;lastPY=e.clientY;downT=performance.now();
-  kernel.canvas.setPointerCapture(e.pointerId);
+  dragging=true;dragPointerId=e.pointerId;dragMoved=0;lastPX=e.clientX;lastPY=e.clientY;downT=performance.now();
+  try{kernel.canvas.setPointerCapture(e.pointerId);}catch(err){}
 });
 
 kernel.canvas.addEventListener("pointermove",function(e){
-  if(!dragging)return;
+  if(!dragging||e.pointerId!==dragPointerId)return;
   var dx=e.clientX-lastPX,dy=e.clientY-lastPY;
   lastPX=e.clientX;lastPY=e.clientY;dragMoved+=Math.abs(dx)+Math.abs(dy);
   kernel.camYaw-=dx*0.0052;kernel.camPitch=kernel.clamp(kernel.camPitch+dy*0.0042,-0.12,1.05);
 });
 
-kernel.canvas.addEventListener("pointerup",function(e){
-  dragging=false;
-  if(dragMoved<7&&performance.now()-downT<320&&e.pointerType==="mouse"&&kernel.started)kernel.startAttack();
-});
+function endDrag(e,allowAttack){
+  if(!dragging||e.pointerId!==dragPointerId)return;
+  dragging=false;dragPointerId=null;
+  if(allowAttack&&dragMoved<7&&performance.now()-downT<320&&e.pointerType==="mouse"&&kernel.started)kernel.startAttack();
+}
+kernel.canvas.addEventListener("pointerup",function(e){endDrag(e,true);});
+kernel.canvas.addEventListener("pointercancel",function(e){endDrag(e,false);});
+kernel.canvas.addEventListener("lostpointercapture",function(e){endDrag(e,false);});
 
 kernel.canvas.addEventListener("wheel",function(e){
   kernel.camDist=kernel.clamp(kernel.camDist+e.deltaY*0.01,5,15);
@@ -128,10 +178,15 @@ kernel.canvas.addEventListener("wheel",function(e){
 (function(){
   var joy=kernel.$("joy"),knob=kernel.$("joyKnob"),active=null;
   function setKnob(dx,dy){knob.style.transform="translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px))"}
-  joy.addEventListener("pointerdown",function(e){active=e.pointerId;joy.setPointerCapture(e.pointerId);move(e);kernel.initAudio();});
-  joy.addEventListener("pointermove",function(e){if(e.pointerId===active)move(e)});
-  function end(e){if(e.pointerId===active){active=null;kernel.joyVec.x=0;kernel.joyVec.y=0;setKnob(0,0)}}
+  joy.addEventListener("pointerdown",function(e){
+    if(active!==null)return; /* 搖桿已被一指佔用，第二指不覆寫 */
+    e.preventDefault();active=e.pointerId;
+    try{joy.setPointerCapture(e.pointerId);}catch(err){}
+    move(e);kernel.initAudio();});
+  joy.addEventListener("pointermove",function(e){if(e.pointerId===active){e.preventDefault();move(e)}});
+  function end(e){if(e.pointerId===active){e.preventDefault();active=null;kernel.joyVec.x=0;kernel.joyVec.y=0;setKnob(0,0)}}
   joy.addEventListener("pointerup",end);joy.addEventListener("pointercancel",end);
+  joy.addEventListener("lostpointercapture",end);
   function move(e){
     var r=joy.getBoundingClientRect();
     var dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);

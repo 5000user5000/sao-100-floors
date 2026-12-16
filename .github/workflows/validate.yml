@@ -29,3 +29,41 @@ jobs:
           python scripts/build_site_data.py
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
+
+  creatures:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install creature validator dependencies
+        run: |
+          python -m pip install --only-binary=:all: -r systems/creatures/requirements.txt
+      - name: Check all creature records and examples
+        run: python scripts/validate_creatures.py
+      - name: Test creature validation
+        run: python scripts/test_validate_creatures.py -v
+
+  cardinal-converter:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install converter dependencies
+        run: |
+          python -m pip install --only-binary=:all: PyYAML==6.0.3
+      - name: The Seed copy in systems/cardinal/seed is the one UPSTREAM.json pins
+        run: python systems/cardinal/sync_seed.py --check
+      - name: Test the floor-001 demonstration converter (uses the pinned Seed copy)
+        run: python systems/cardinal/test_convert_floors.py -v

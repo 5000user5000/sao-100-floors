@@ -1,7 +1,7 @@
-# Floor 007 賭場經濟數值閉環（v0.2 草稿）
+# Floor 007 賭場經濟數值閉環（v1.0）
 # 標示：canon_anchor = 正史錨點；provisional = 推論可調；unverified = 未查證
 floor: 7
-version: "0.3-draft"
+version: "1.0"
 currency:
   base_unit: "Col"
   chip_unit: "VoluptaChip"
@@ -10,7 +10,7 @@ currency:
   daily_chip_purchase_cap_col: 20000  # provisional 防破產閘一：單日購籌上限
 pool_rules:
   betting_mode: "parimutuel"      # 玩家互賭彩池制
-  house_rake_rate: 0.10          # canon_anchor 抽成歸勝方陣營金庫
+  house_rake_rate: 0.10          # canon_anchor 抽成 10%：4% 銷毀、6% 流通（見 sink_telemetry.rake_split），金庫只收流通份額
   rake_beneficiary: "winning_faction_treasury"
   daily_schedule:                # canon_anchor
     sessions: ["day", "night"]
@@ -21,10 +21,10 @@ pool_rules:
 monster_ranks:
   range: [1, 12]                 # canon_anchor 分級帶
   mapping_provisional:
-    - { rank: "1-3", wild_level: "13-14", note: "暖場，草原甲蟲級" }
-    - { rank: "4-6", wild_level: "14-15", note: "毒針蜂群／熱浪鬣犬級" }
-    - { rank: "7-9", wild_level: "15-16", note: "沙灘巨蟹級" }
-    - { rank: "10-12", wild_level: "16-17", note: "藤蔓猿菁英級，稀有場次" }
+    - { rank: "1-3", wild_level: "15-16", note: "暖場，草原甲蟲級" }
+    - { rank: "4-6", wild_level: "18-19", note: "毒針蜂群／熱浪鬣犬級" }
+    - { rank: "7-9", wild_level: "17-18", note: "沙灘巨蟹級" }
+    - { rank: "10-12", wild_level: "18-19", note: "藤蔓猿菁英級，稀有場次" }
   capture_quota_per_day: 10      # provisional 對應每日 10 場消耗
   quota_overrun_effect: "越界捕捉觸發 flag_f007_elf_patrol_alerted"
 redemption_catalog:

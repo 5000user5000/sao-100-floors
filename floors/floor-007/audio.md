@@ -71,3 +71,5 @@ human_curator: "@kttcat"
 - 依手冊音訊引擎節：原創 `.ogg` 供 Web Audio API 空間聲學（HRTF）與動態濾波使用；本層 `environment.yaml` 的 `spatial_acoustics`（鬥技場環形石階回音、賭場廳吸音）為混響／衰減依據，實檔本身保持乾聲循環，方便引擎即時加空間效果。
 - Boss 轉階段換曲：`floor-007-boss-theme.ogg` 為 Phase 1 底層，Phase 2 疊籠門鐵鏈打擊層、Phase 3 抽旋律只留鼓與鈴鐺鏈（規格見上），不另複製整首變體檔。
 - 零官方素材：四首皆本地程式合成原創，未用 OST、未取樣第三方錄音，CC BY-SA 4.0。
+
+> Demo 實作狀態（2026-12-15 核對）：分區切歌已做；Boss 三階段為最小實作，Phase 2 疊程序化鐵鏈打擊層、Phase 3 降低底層曲音量並疊鼓與鈴鐺鏈（provisional）。ogg 為單一混音檔、無分軌 stem，Phase 3 抽掉旋律的完整版未做，待分軌音檔再補。

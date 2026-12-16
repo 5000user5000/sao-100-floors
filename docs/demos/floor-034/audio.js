@@ -16,8 +16,8 @@ export function createTownAudio(onStatus) {
   function fade(el, to, ms = 1600) {
     const from = el.volume, t0 = performance.now();
     (function step(t) {
-      const k = Math.min(1, (t - t0) / ms);
-      el.volume = from + (to - from) * k;
+      const k = Math.max(0, Math.min(1, (t - t0) / ms));
+      el.volume = Math.max(0, Math.min(1, from + (to - from) * k));
       if (k < 1) requestAnimationFrame(step);
       else if (to === 0) el.pause();
     })(t0);

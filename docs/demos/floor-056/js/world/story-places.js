@@ -118,7 +118,14 @@ function tent(x,z,ry,col){
   const sh=new kernel.THREE.Shape();sh.moveTo(-1.55,0);sh.lineTo(1.55,0);sh.lineTo(0,2.42);sh.closePath();
   kernel.put("fabric",new kernel.THREE.ShapeGeometry(sh),-1.78,0,0,{ry:-Math.PI/2,col:0x77664e});
   kernel.put("dark",kernel.archPlane(1.05,1.75),1.8,0,0,{ry:Math.PI/2});
-  kernel.pop();kernel.collideBox(x,z,1.85,1.55,ry,{y1:y+2.45,kind:"tent"});
+  kernel.pop();
+  /* 帳篷可進入：只擋兩側斜面與後牆，前端拱門開口留空 */
+  {const fx=Math.sin(ry),fz=Math.cos(ry),rx2=Math.cos(ry),rz2=-Math.sin(ry);
+   const P=(lx,lz)=>[x+rx2*lx+fx*lz,z+rz2*lx+fz*lz];
+   [-1.55,1.55].forEach(lz=>{const a=P(-1.8,lz),b=P(1.8,lz);
+     kernel.collideSeg(a[0],a[1],b[0],b[1],.14,{y0:y-.2,y1:y+2.1,kind:"tent"})});
+   const a=P(-1.8,-1.55),b=P(-1.8,1.55);
+   kernel.collideSeg(a[0],a[1],b[0],b[1],.14,{y0:y-.2,y1:y+2.45,kind:"tent"});}
 }
 
 function archeryTarget(x,z,ry){
@@ -172,7 +179,7 @@ function buildCouncil(){
 }
 
 function buildMasonYard(){
-  hangingSign(19.2,20.8,-.45,4,.9);
+  hangingSign(15.6,19.6,-.45,4,.9); // 避開糧倉門口通道
   const blocks=[[23,19,1.5,.8,.2],[25,18.2,1.1,.65,-.3],[23.8,21,1.8,.7,.7],[20.8,18.6,.9,.55,.1],[26,20.4,1.25,.9,.4]];
   blocks.forEach(b=>{
     const y=kernel.groundH(b[0],b[1]);
@@ -379,7 +386,7 @@ function buildStoryAndLife(){
   laundryLine(-19,-20.5,-11.5,-21.8);
   laundryLine(20,-19.5,26.5,-16.5);
   gardenBed(12.5,18.2,.08);gardenBed(16.2,17.2,.08);gardenBed(-18.5,-18.2,-.25);
-  bench(-13.8,10.8,1.15);bench(-6.2,12.2,-1.2);bench(15.5,-6.5,2.7);
+  bench(-16.4,9.6,1.15); // 避開露露夜井路線bench(-6.2,12.2,-1.2);bench(15.5,-6.5,2.7);
   trough(-20.5,14.8,.25);
   // market rugs, baskets and overhead lanterns
   [[-4,-8.6,.12,0x6d3f46],[3.5,-9.4,-.08,0x2e4a52],[12,-7.8,-.5,0x7a5a34]].forEach(r=>{

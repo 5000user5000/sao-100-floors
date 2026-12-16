@@ -12,3 +12,19 @@
 | `bgm-boss-cleared` | 守層 Boss 擊破 & Last Attack 結算 | 史詩銅管釋放後轉為溫柔凱旋餘韻 | ⬜ 待認領 |
 | `bgm-guild-hall` | 公會據點與作戰會議 | 沉穩中提琴、魯特琴與壁爐柴火感 | ⬜ 待認領 |
 | `bgm-requiem` | 陣亡悼念與悲劇過場 | 極簡獨奏大提琴與鋼琴留白 | ⬜ 待認領 |
+
+---
+
+## 🎧 已上架全服共用 BGM 實機音訊套件（來自第 1 層，第 2～100 層可直接引用）
+
+> 為遵守單倉輕量化與不重複存放二進位檔規範，音檔實體僅存放於 `docs/demos/floor-001/audio/`（隨 GitHub Pages 發布）。第 2～100 層可搭配 [`docs/shared/audio/bgm-player.js`](../../docs/shared/audio/bgm-player.js) 的 `BgmCrossfader` 以相對路徑 `../floor-001/audio/...` 直接淡入淡出複用（`CC BY-SA 4.0`）。
+
+| 曲目 ID | 實體音檔（`docs/demos/` 下以 `../floor-001/audio/` 引用） | 場景定位（對應原始命名） | 規格與大小 | 建議淡入／淡出 | 狀態 |
+| :--- | :--- | :--- | :---: | :---: | :---: |
+| `bgm-f001-town` | [`floor-001-town-beginnings.ogg`](../../docs/demos/floor-001/audio/floor-001-town-beginnings.ogg) | 進入遊戲／主城安全區（`进入游戏在城镇内`） | 44.1 kHz Stereo OGG · `169.1 s` · `1,630 KB` | 進場 `2200 ms`／離城 `1400 ms` | ✅ 已實裝 |
+| `bgm-f001-plains` | [`floor-001-emerald-plains.ogg`](../../docs/demos/floor-001/audio/floor-001-emerald-plains.ogg) | 出城踏入原野探索（`出了城镇范围`） | 44.1 kHz Stereo OGG · `170.0 s` · `1,613.6 KB` | 出城 `1800 ms`／回城 `1400 ms` | ✅ 已實裝 |
+| `bgm-f001-combat` | [`floor-001-field-combat.ogg`](../../docs/demos/floor-001/audio/floor-001-field-combat.ogg) | 一般野外打怪戰鬥（`打怪音效`） | 44.1 kHz Stereo OGG · `172.0 s` · `1,707.3 KB` | 入戰 `900 ms`／脫戰 `1500 ms` | ✅ 已實裝 |
+| `bgm-f001-boss` | [`floor-001-boss-illfang.ogg`](../../docs/demos/floor-001/audio/floor-001-boss-illfang.ogg) | 守層 Boss 死鬥主題（`打boss音效`） | 44.1 kHz Stereo OGG · `64.1 s` · `869.0 KB` | 開戰 `1200 ms`／勝敗 `1200 ms` | ✅ 已實裝 |
+
+快速引入交叉淡化播放器文件見 [`docs/shared/audio/README.md`](../../docs/shared/audio/README.md) 與第 1 層音樂規格 [`floors/floor-001/audio.md`](../../floors/floor-001/audio.md)。
+

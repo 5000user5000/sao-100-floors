@@ -8,13 +8,14 @@
 
 let kernel;
 let CAMERA_BLOCKERS;
+let _snakeTmp, _snakeBest; /* 模組級暫存：每幀碰撞/最近身體計算不配置 Vector3 */
 
 
 function updateSnakeColliders(time){
   const on=kernel.snake.dead<=0;
   kernel.snake.colliders.forEach(o=>{
     o.c.enabled=on;if(!on)return;
-    const p=kernel.snakePoint(o.t,time,new kernel.V3()),r=kernel.snakeRadius(o.t)*.94;
+    const p=kernel.snakePoint(o.t,time,_snakeTmp),r=kernel.snakeRadius(o.t)*.94;
     o.c.x=p.x;o.c.z=p.z;o.c.r=r;o.c.y0=p.y-r-.25;o.c.y1=p.y+r+.35;
   });
   kernel.snake.headCollider.enabled=on;
@@ -25,13 +26,15 @@ function updateSnakeColliders(time){
 }
 
 function snakeNearestBody(time){
-  let best=null,bd=1e9;
+  /* 回傳的 p 是模組級暫存 _snakeBest，下次呼叫會覆寫；
+     需要保留的呼叫端（slam 攻擊點）必須 clone。 */
+  let bd=1e9;
   for(let i=0;i<kernel.SNAKE_N;i+=3){
-    const p=kernel.snakePoint(i/(kernel.SNAKE_N-1)*.965,time,new kernel.V3());
+    const p=kernel.snakePoint(i/(kernel.SNAKE_N-1)*.965,time,_snakeTmp);
     const d=Math.hypot(kernel.P.pos.x-p.x,kernel.P.pos.z-p.z);
-    if(d<bd){bd=d;best=p}
+    if(d<bd){bd=d;_snakeBest.copy(p)}
   }
-  return {p:best,d:bd};
+  return {p:_snakeBest,d:bd};
 }
 
 function startSnakeAttack(type,time){
@@ -50,7 +53,7 @@ function startSnakeAttack(type,time){
     a.lunge.set(dx/d*4.8,.35,dz/d*4.8);
     kernel.snake.roarT=Math.max(kernel.snake.roarT,.65);kernel.SFX.roar();
   }else{
-    a.point=snakeNearestBody(time).p;
+    a.point=snakeNearestBody(time).p.clone(); /* 保留攻擊點：暫存會被下一幀覆寫 */
     a.wind.set(0,1.25,0);a.lunge.set(0,-.25,0);
     kernel.snake.roarT=Math.max(kernel.snake.roarT,.75);kernel.SFX.roar();
   }
@@ -140,19 +143,21 @@ function updateSnakeAI(dt,time){
   }
 }
 
-function cameraClearPoint(target,want){
+function cameraClearPoint(target,want,ignoreKinds){
   const dir=want.clone().sub(target),len=dir.length();
   if(len<.1)return want;
   let clear=1;
-  for(let t=.14;t<=1.001;t+=.065){
+  /* Gemini：相機碰撞安全距離加強——取樣步距 .065→.045、安全邊距 .17→.55m、
+     退讓 .09→.14，避免鏡頭貼岩遮蔽大半畫面 */
+  for(let t=.14;t<=1.001;t+=.045){
     const p=target.clone().addScaledVector(dir,t);
     const r=Math.hypot(p.x,p.z);
     let blocked=Math.abs(r-kernel.WALL_R)<.72&&p.y<kernel.groundH(p.x,p.z)+6.3&&!kernel.inGap(Math.atan2(p.z,p.x));
-    if(!blocked)for(const c of kernel.nearbyColliders(p.x,p.z,.3)){
-      if(c.dynamic||!CAMERA_BLOCKERS.has(c.kind)||p.y<=c.y0+.15||p.y>=c.y1-.05)continue;
-      if(kernel.colliderPush(c,p.x,p.z,.17,p.y-1.2)){blocked=true;break}
+    if(!blocked)for(const c of kernel.nearbyColliders(p.x,p.z,.9)){
+      if((c.dynamic&&c.kind!=="door"&&c.kind!=="secretdoor")||!CAMERA_BLOCKERS.has(c.kind)||(ignoreKinds&&ignoreKinds.has(c.kind))||p.y<=c.y0+.15||p.y>=c.y1-.05)continue;
+      if(kernel.colliderPush(c,p.x,p.z,.55,p.y-1.2)){blocked=true;break}
     }
-    if(blocked){clear=Math.max(.16,t-.09);break}
+    if(blocked){clear=Math.max(.2,t-.14);break}
   }
   return target.clone().addScaledVector(dir,clear);
 }
@@ -171,6 +176,8 @@ export async function init(context) {
 
 
 /* Geocrawler: perception, head tracking, body collision and telegraphed attacks */
+_snakeTmp = new kernel.V3();
+_snakeBest = new kernel.V3();
 Object.assign(kernel.snake,{alert:0,attack:null,attackT:0,attackCd:2.2,contactCd:0,
   headOffset:new kernel.V3(),tailOffset:new kernel.V3(),target:new kernel.V3(),roared:false,
   perceiveT:0,stimulus:0,seenT:99,jawOpen:0,colliders:[]});
@@ -184,5 +191,6 @@ for(let i=0;i<kernel.SNAKE_N;i+=2){
 kernel.snake.headCollider=kernel.collide(-78,4,1.08,{dynamic:true,kind:"geocrawler",owner:kernel.snake,los:false});
 
 CAMERA_BLOCKERS = new Set(["house","houserock","fortwall","portcullis","keep",
-  "tower","labyrinth","gianttree","canyonrock","crag","archrock","steelcolumn","stable"]);
+  "tower","labyrinth","gianttree","canyonrock","crag","archrock","steelcolumn","stable",
+  "slab","boulder","furniture","fireplace","crate","barrel","sack","door","secretdoor"]); // Gemini：峽谷落石/散石也擋鏡頭，避免貼岩遮蔽
 }

@@ -37,19 +37,25 @@ function buildNPCs(){
   lg.add(kernel.limbSeg(c=>{
     c.put(kernel.TOR(.09,.012),kernel.STEELD,0,.16,0,{});
     c.put(kernel.CONE(.13,.11,8),kernel.STEELD,0,.1,0,{});
-    c.put(kernel.CYL(.085,.07,.17,8),0xffc26a,0,-.02,0,{});
+    c.put(kernel.CYL(.085,.07,.17,8),0xffb95a,0,-.02,0,{});
     c.put(kernel.CYL(.09,.06,.05,8),kernel.STEELD,0,-.13,0,{});}));
   lg.position.set(0,-.52,.06);kernel.lulu.armR.el.add(lg);
   kernel.lulu.armR.sh.rotation.x=-.5;kernel.lulu.armR.el.rotation.x=-.35;
   kernel.lulu.lantern=lg;
   // the gatekeeper and his sheepdog, inside the west gate
   kernel.gatekeeper=placeNPC(kernel.makeNPC({coat:0x3d4a42,longCoat:true,beard:0xb8b2a4,hair:0x9a9488,
-    scarf:0x6d4a2c,seed:31,legs:0x2e2c28,old:true,hairStyle:"old",skin:0xe6b894,eyeCol:0x4a4438}),-31.5,6.8,-1.9,"守門人");
+    scarf:0x6d4a2c,seed:31,legs:0x2e2c28,old:true,hairStyle:"old",skin:0xead0bc,eyeCol:0x4a4438}),-31.5,6.8,-1.9,"守門人");
   const staff=new kernel.THREE.Group();
   staff.add(kernel.limbSeg(c=>{
+    /* Gemini 二包：守門人法杖——握把纏繩環、燈籠籠骨、杖頭寶珠 */
     c.put(kernel.CYL(.025,.035,2.3,8),0x4c3822,0,.55,0,{});
+    for(let i=0;i<5;i++)c.put(kernel.TOR(.032,.008),0x8a764f,0,-.05+i*.07,0,{rx:Math.PI/2});
+    c.put(kernel.TOR(.045,.012),kernel.BRASS,0,1.42,0,{rx:Math.PI/2});
     c.put(kernel.TOR(.11,.018),kernel.BRASS,0,1.82,0,{});
-    c.put(kernel.CYL(.07,.055,.15,8),0xffc26a,0,1.68,0,{});
+    c.put(kernel.CYL(.07,.055,.15,8),0xffb95a,0,1.68,0,{});
+    for(let i=0;i<4;i++){const a=i/4*Math.PI*2+.4;
+      c.put(kernel.CYL(.008,.008,.2,5),kernel.STEELD,Math.cos(a)*.085,1.68,Math.sin(a)*.085,{})}
+    c.put(kernel.SPH(.035,10,8),0x7fd4e8,0,1.94,0,{});
     c.put(kernel.CONE(.1,.1,8),kernel.STEELD,0,1.8,0,{});}));
   staff.position.set(.05,-.3,.1);kernel.gatekeeper.armR.el.add(staff);
   kernel.gatekeeper.armR.sh.rotation.x=-.22;
@@ -133,7 +139,7 @@ function buildNPCs(){
     -12,-18,3.0,"年輕獵人");
   const councilSwordsman=placeNPC(kernel.makeNPC({armor:true,coat:0x354a52,hair:0x2c1c10,seed:111,scarf:0xb8543f,hairStyle:"neat",skin:0xefc29c,eyeCol:0x33506e}),
     5.2,8.7,0,"攻略組劍士");
-  const groom=placeNPC(kernel.makeNPC({coat:0x5a4632,apron:0x453322,hair:0x3a2817,beard:0x34261a,seed:121,skin:0xe4ae82,stubble:0x34261a}),
+  const groom=placeNPC(kernel.makeNPC({coat:0x5a4632,apron:0x453322,hair:0x3a2817,beard:0x34261a,beardLen:.14,seed:121,skin:0xe4ae82,stubble:0x34261a}),
     50,12.3,3.1,"驛站馬伕");
   // a bow across the hunter's back, a sheathed sword for the council swordsman
   const bow=new kernel.THREE.Group();

@@ -1,17 +1,19 @@
 // MIT · AI-assisted · Floor 045 scale study
 import * as T from '../floor-041/three.module.min.js';
-import {R,eye,roofY,places,height,ground,walk,clamp} from './map.mjs';
+import {buildMarket} from './market.js';
+import {plateau,R,eye,roofY,places,clearBlocks,height,ground,walk,clamp} from './map.mjs';
 import {build} from './landscape.js';
 
 const $=id=>document.getElementById(id);
 const scene=new T.Scene();
-const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
+const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
 const canvas=renderer.domElement;
 document.body.append(canvas);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
-const sun=new T.DirectionalLight(0xfff3d2,1.85);
-sun.position.set(-2200,3800,1700);
-scene.add(new T.HemisphereLight(0xfff9eb,0x9abed6,1.68),sun);
+renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.25:1.55));
+const sun=new T.DirectionalLight(0xffedd0,2.15);
+scene.background=new T.Color(0xc9e3eb);
+const skyLight=new T.HemisphereLight(0xe4f3ff,0xc3ada0,1.55);
+scene.add(skyLight,sun);
 const ceiling=build(scene);
 const atlas=new T.OrthographicCamera(-1,1,1,-1,1,20000);
 const pov=new T.PerspectiveCamera(63,1,.095,8000);
@@ -20,6 +22,24 @@ const cursor=new T.Vector3(),center=new T.Vector3(0,55,0);
 const keys=new Set(),stick=new T.Vector2(),fingers=new Map();
 let mode='map',yaw=0,tilt=0,zoom=1,span=1,place=0,fast=false,rise=0;
 let named=true,gridOn=false,spacing=100,frames=0,elapsed=0,last=performance.now();
+const market=buildMarket(scene);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=T.PCFShadowMap;
+renderer.shadowMap.autoUpdate=false;
+sun.position.set(616,209,-1292);
+sun.target.position.set(550,85,-1335);
+scene.add(sun.target);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-113,right:113,bottom:-113,top:113,near:1,far:315});
+sun.shadow.normalBias=.045;
+sun.shadow.bias=-.0002;
+$('district').onclick=()=>land(0);
+$('variant').textContent=plateau?'花槽村 85 m':'花槽村 65 m';
+$('variant').onclick=()=>{
+ const url=new URL(location.href);
+ url.searchParams.set('village',plateau?'low':'high');url.hash='map';location.assign(url);
+};
 const grid=new T.Group();
 scene.add(grid);
 function updateGrid(step){
@@ -35,7 +55,19 @@ function updateGrid(step){
  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));
  grid.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x112f3f,transparent:true,opacity:.42,depthTest:false})));
 }
-let cachedMap;
+let cachedMap, dusk=false, shadowsDirty=true;
+$('dusk').onclick=()=>{
+ dusk=!dusk;
+ $('dusk').ariaPressed=String(dusk);
+ scene.background.setHex(dusk?0xe7b296:0xc9e3eb);
+ skyLight.color.setHex(dusk?0x9cb5f0:0xe4f3ff);
+ skyLight.intensity=dusk?1.08:1.55;
+ sun.color.setHex(dusk?0xffb278:0xffedd0);
+ sun.position.set(616,dusk?135:209,-1292);
+ fog.color.setHex(dusk?0xd5a99c:0xd1e4e7);
+ shadowsDirty=true;
+ cachedMap=null;
+};
 function resize(){
  cachedMap=null;
  const w=innerWidth,h=innerHeight;
@@ -55,13 +87,14 @@ function spawn(index){
  place=index;
  const [,x,z,angle]=places[index];
  cursor.set(x,height(x,z)+eye,z);
- yaw=angle;tilt=.015;
+ yaw=angle;tilt=index<2?.115:.015;
 }
 function stop(){
  keys.clear();fingers.clear();stick.set(0,0);rise=0;
  $('pad').firstElementChild.style.transform='';
 }
 function switchMode(next){
+
  stop();
  cachedMap=null;
  if(next==='walk')spawn(place);
@@ -76,6 +109,9 @@ function switchMode(next){
  if(next==='map')resetMap();
  mode=next;document.body.className=mode;
  grid.visible=gridOn&&mode==='map';ceiling.visible=mode!=='map';
+ pov.far=mode==='walk'?1200:8000;
+ pov.updateProjectionMatrix();
+ fog.density=mode==='walk'?.0019:.00042;
  scene.fog=mode==='map'?null:fog;
  for(const b of document.querySelectorAll('[data-mode]'))b.ariaPressed=String(b.dataset.mode===mode);
  $('hint').textContent=mode==='map'?'拖曳平移 · 滾輪縮放 · 點地名落地':mode==='fly'?'WASD 移動 · Q / E 升降 · 拖曳轉向':'WASD 移動 · Shift 慢跑 · 拖曳轉向';
@@ -100,10 +136,10 @@ const point=new T.Vector3();
 function annotate(camera){
  const taken=[];
  // Order landmarks before adjacent shops. Hide overlapping tags on narrow screens.
- for(const i of [6,0,11,13,9,12,8,4,3,5,10,7,14,1,2]){
+ for(const i of [6,0,4,5,7,3,11,13,9,12,8,10,14,1,2]){
   const tag=labels[i],[name,x,z]=places[i];
   const dist=Math.hypot(cursor.x-x,cursor.z-z);
-  if(!named||(mode!=='map'&&(dist<18||dist>1750))){tag.hidden=true;continue}
+  if(!named||(mode!=='map'&&(dist<18||dist>(mode==='walk'?450:1750)))){tag.hidden=true;continue}
   point.set(x,ground(x,z)+(mode==='map'?3:Math.min(68,dist*.17)),z).project(camera);
   const a=(1+point.x)*innerWidth/2,b=(1-point.y)*innerHeight/2;
   const w=name.length*7+13;
@@ -182,24 +218,68 @@ function travel(dt){
  }
  pov.position.copy(cursor);pov.rotation.set(tilt,yaw,0,'YXZ');
 }
+// r170 has no Timer. Both paths use the animation timestamp, capped at 50 ms.
+const timer=T.Timer?new T.Timer():null;
 function frame(now){
- const dt=Math.min(.1,(now-last)/1000);elapsed+=(now-last)/1000;last=now;frames++;
+ timer?.update(now);
+ const dt=Math.min(.05,timer?.getDelta()??(now-last)/1000);elapsed+=(now-last)/1000;last=now;frames++;
+
  const map=mode==='map',camera=map?atlas:pov;
  if(map){
   const signature=[center.x,center.z,named].join(',');
   if(cachedMap===signature){elapsed=0;frames=0;return}
   cachedMap=signature;
   atlas.position.set(center.x,8000,center.z+.001);atlas.lookAt(center);
- }else if(!$('dest').open)travel(dt);
+ }else if(!$('dest').open){
+  const steps=Math.max(1,Math.ceil(dt*60));
+  for(let i=0;i<steps;i++)travel(dt/steps);
+ }
+ const close=!map&&Math.hypot(cursor.x-550,cursor.z+1340)<520;
+ market.detail.visible=close;
+ if(close&&shadowsDirty){renderer.shadowMap.needsUpdate=true;shadowsDirty=false}
  renderer.render(scene,camera);
  if(elapsed>.1||map)annotate(camera);
  if(map||elapsed>.45||!$('fps').textContent){
+ canvas.dataset.calls=renderer.info.render.calls;
+ canvas.dataset.triangles=renderer.info.render.triangles;
   const p=map?center:cursor;
   const closest=places.reduce((a,b)=>Math.hypot(a[1]-p.x,a[2]-p.z)<Math.hypot(b[1]-p.x,b[2]-p.z)?a:b);
   $('name').textContent=map?'直徑 5.6 km · 24.63 km²':closest[0];
   $('coords').textContent='X '+Math.round(p.x)+'　Y '+(map?ground(p.x,p.z):p.y).toFixed(1)+'　Z '+Math.round(p.z);
-  $('fps').textContent=map?'北 ↑　中心地面':(mode==='fly'?'自由飛行':'視點高度')+' · '+Math.round(frames/Math.max(.01,elapsed))+' FPS';
+  $('fps').textContent=map?'北 ↑　中心地面':(mode==='fly'?'自由飛行':'視點高度')+' · '+Math.round(frames/Math.max(.01,elapsed))+' FPS · '+renderer.info.render.calls+' calls';
   elapsed=0;frames=0;
  }
 }
 spawn(0);switchMode('map');renderer.setAnimationLoop(frame);
+
+let disposed=false;
+function leave(event){if(!event.persisted)dispose()}
+window.addEventListener('pagehide',leave);
+export function dispose(){
+ if(disposed)return;
+ disposed=true;
+ renderer.setAnimationLoop(null);
+ window.removeEventListener('pagehide',leave);
+ window.onkeydown=window.onkeyup=window.onresize=window.onblur=null;
+ stop();
+ for(const el of document.querySelectorAll('button,#pad,canvas')){
+  el.onclick=el.onpointerdown=el.onpointermove=el.onlostpointercapture=el.onwheel=null;
+ }
+ $('labels').replaceChildren();
+ $('list').replaceChildren();
+ if($('dest').open)$('dest').close();
+ const resources=new Set();
+ scene.traverse(o=>{
+  if(o.isInstancedMesh)o.dispose();
+  if(o.geometry)resources.add(o.geometry);
+  if(o.material)resources.add(o.material);
+ });
+ for(const resource of resources)resource.dispose();
+ sun.shadow.dispose();
+ scene.clear();
+ clearBlocks();
+ timer?.dispose();
+ renderer.dispose();
+ canvas.remove();
+ return {...renderer.info.memory};
+}
