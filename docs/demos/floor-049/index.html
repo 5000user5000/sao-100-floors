@@ -1,13 +1,23 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <title>Floor 049 Demo</title>
 <style>
 
-html,body{margin:0;height:100%;display:flex;flex-direction:column;background:#0b0e14;color:#e8e3d8;font-family:"Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;display:flex;flex-direction:column;background:#0b0e14;color:#e8e3d8;font-family:"Microsoft JhengHei",system-ui,sans-serif;overflow:hidden;touch-action:none}
 #stage{display:flex;flex:1;min-height:0;overflow:hidden}
 #view{position:relative;flex:1;min-width:0}
-#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#nogl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:16px;line-height:1.7;color:#ffb36b}
+#touch{position:absolute;inset:0;z-index:10;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none}
+#touch>*{pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:18px;bottom:18px;width:130px;height:130px;border-radius:50%;background:rgba(10,12,18,.35);border:2px solid rgba(255,210,122,.45)}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,210,122,.55);border:2px solid rgba(255,230,170,.8)}
+#tbtns{position:absolute;right:14px;bottom:18px;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+#tbtns button{min-width:92px;min-height:48px;margin:0;font-size:15px;border-radius:24px;background:rgba(10,12,18,.6);border-color:rgba(255,210,122,.55)}
+#tbtns button:active{background:#8a5a1b}
+#sidetoggle{display:none}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .panel{position:absolute;background:rgba(10,12,18,.88);border:1px solid rgba(190,160,110,.28);border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.65;max-width:370px}
 #ui{position:static;max-width:none;flex:none;border-radius:0;border-width:0 0 1px;padding:8px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}
 #ctl{display:flex;flex-wrap:wrap;gap:4px 18px}
@@ -33,6 +43,40 @@ button:disabled{opacity:.4;cursor:default}
 #lang button.active{background:#8a5a1b;border-color:#ffae52;color:#fff}
 #overlay-root{position:fixed;inset:0;pointer-events:none}
 .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.7);pointer-events:auto}
+@media (max-width:700px){
+#stage{flex-direction:column;position:relative}
+/* the boss fight needs the view, not the info column: collapse it into a drawer opened by the i button */
+body[data-scene="boss"] #sidetoggle{display:block;position:absolute;top:8px;right:8px;z-index:12;margin:0;width:34px;height:34px;padding:0;border-radius:17px;background:rgba(10,12,18,.7)}
+/* closed drawer: keep a thin strip on the top edge with the phase, HP bars and glare (the same elements, shown in place) */
+body[data-scene="boss"]:not(.side-open) #side{display:block;position:absolute;top:0;left:0;right:50px;margin:0;max-height:none;overflow:hidden;background:rgba(10,12,18,.6);padding:4px 8px;pointer-events:none;z-index:11;border:0}
+body[data-scene="boss"]:not(.side-open) #side:not(:has(#bb-fight:not(.hidden))){display:none}
+body[data-scene="boss"]:not(.side-open) #side > :not(#panel-boss),body[data-scene="boss"]:not(.side-open) #panel-boss > :not(#bb-fight){display:none}
+body[data-scene="boss"]:not(.side-open) #bb-fight > *{display:none}
+body[data-scene="boss"]:not(.side-open) #bb-bars{display:flex}
+body[data-scene="boss"]:not(.side-open) #bb-phase,body[data-scene="boss"]:not(.side-open) #bb-bartxt,body[data-scene="boss"]:not(.side-open) #bb-glrow,body[data-scene="boss"]:not(.side-open) #bb-glbar{display:block}
+body[data-scene="boss"].side-open #side{display:flex;position:absolute;left:0;right:0;bottom:0;margin:0;max-height:60%;z-index:15;background:rgba(10,12,18,.97)}
+#view{flex:1 1 0;min-height:0}
+#side{--side-w:auto;width:auto;margin:6px;max-height:26vh;flex:none}
+#info{display:none}
+#ui{padding:6px 10px;font-size:12px;gap:2px 10px}
+#intro{display:none}
+#ctl{flex-wrap:nowrap;overflow-x:auto;flex:1 0 100%;scrollbar-width:none;padding-bottom:2px}
+#ctl .grp button{padding:3px 7px;font-size:12px}
+#msg{font-size:12px}
+#stick{width:112px;height:112px;left:12px;bottom:12px}
+#tbtns{right:10px;bottom:12px}
+}
+@media (max-height:520px){
+#side{--side-w:230px;margin:6px 6px 6px 0}
+#info,#intro{display:none}
+#ui{padding:4px 10px;font-size:12px;gap:2px 10px}
+#ctl{flex-wrap:nowrap;overflow-x:auto;flex:1 0 100%;scrollbar-width:none}
+#ctl .grp button{padding:2px 6px;font-size:12px}
+#msg{font-size:12px;min-height:0}
+#stick{width:104px;height:104px;bottom:10px}
+#tbtns{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:300px;bottom:10px}
+#tbtns button{min-height:40px;min-width:76px;font-size:13px}
+}
 </style></head><body>
 <div class="panel" id="ui">
 <div id="intro"><b data-i18n="core.ui.title"></b> <span data-i18n="core.ui.goal"></span></div>
@@ -48,7 +92,7 @@ button:disabled{opacity:.4;cursor:default}
 </div>
 
 <div id="stage">
-<div id="view"><canvas id="c"></canvas></div>
+<div id="view"><canvas id="c"></canvas><button id="sidetoggle" aria-label="Info">i</button><div id="touch" class="hidden"><div id="stick"><div id="knob"></div></div><div id="tbtns"><button id="t-lamp"></button><button id="t-act" data-i18n="core.touch.act"></button><button id="t-go" data-i18n="core.ui.move"></button></div></div><div id="nogl" class="hidden" data-i18n="core.msg.noWebgl"></div></div>
 
 <div id="side">
 <div class="panel" id="hud">

@@ -1,12 +1,11 @@
 // ?selftest=1 : assertions on the pure rules, the i18n tables, the feature manifest and this page's markup.
 import {FALLBACK, specFromYaml, YAML_CDN} from './world-data.js';
-import {cycleMin, phaseAt, tempAt, glareStep, walkSpeed, spiderGrabs, stoneAt, totalMetres, kelvinToRGB, lerp} from './world-engine.js';
+import {cycleMin, phaseAt, tempAt, glareStep, walkSpeed, spiderGrabs, shadowBand, stoneAt, totalMetres, kelvinToRGB, lerp} from './world-engine.js';
 import * as I18N from './i18n.js';
 import FEATURES from './features/manifest.js';
 import quest, {canVerify, verifyBlock, minsToNoon, FLAG_LOCKED} from './features/quest.js';
 import {NPC_IDS, view} from './features/dialogue.js';
 import {inHollow} from './features/hollow.js';
-import {SHADOW_M} from './world-data.js';
 
 const out = [], ok = (n,c)=>out.push((c?"PASS":"FAIL") + "  " + n);
 const S = FALLBACK;
@@ -24,11 +23,11 @@ ok("護目晶片 18 秒才 +1 層", Math.abs(glareStep(S,0,18,true,false,"goggle
 ok("初片 24 秒才 +1 層", Math.abs(glareStep(S,0,24,true,false,"first_pane") - 1) < 1e-9);
 ok("柱影中 4 秒 -1 層", Math.abs(glareStep(S,2,4,true,true,null) - 1) < 1e-9);
 ok("眩光不超過上限", glareStep(S,4,999,true,false,null) === 4);
-ok("熄燈移動在柱腳段被抓", spiderGrabs("full_night",1400,"dark",true) === true);
-ok("熄燈靜止不被抓", spiderGrabs("full_night",1400,"dark",false) === false);
-ok("點燈移動不被抓（蛛在等蛾）", spiderGrabs("full_night",1400,"coloured",true) === false);
-ok("長昏時段柱腳段安全", spiderGrabs("long_dusk_second",1400,"dark",true) === false);
-ok("柱腳段以外安全", spiderGrabs("full_night",800,"dark",true) === false);
+ok("熄燈移動在柱腳段被抓", spiderGrabs("full_night",1400,"dark",true,S) === true);
+ok("熄燈靜止不被抓", spiderGrabs("full_night",1400,"dark",false,S) === false);
+ok("點燈移動不被抓（蛛在等蛾）", spiderGrabs("full_night",1400,"coloured",true,S) === false);
+ok("長昏時段柱腳段安全", spiderGrabs("long_dusk_second",1400,"dark",true,S) === false);
+ok("柱腳段以外安全", spiderGrabs("full_night",800,"dark",true,S) === false);
 ok("熄燈走得比點燈慢", walkSpeed("dark") < walkSpeed("coloured"));
 ok("0 m 在第 1 根石柱", stoneAt(S,0) === 1);
 ok("1400 m 在第 4 根石柱", stoneAt(S,1400) === 4);
@@ -83,7 +82,11 @@ ok("每個 feature 都有對應的字串區塊（核心除外）", FEATURES.ever
 ok("旗標全為 flag_f049_ 命名且全域不重複", flags.every(k => /^flag_f049_[a-z0-9_]+$/.test(k)) && new Set(flags).size === flags.length);
 
 /* ---- 白燈窪・對話・《試片》 ---- */
-ok("白燈窪範圍 = 第 4–5 根石柱（1200–1600 m），邊界含入", inHollow(1200) && inHollow(1600) && !inHollow(1199) && !inHollow(1601) && SHADOW_M[0] === 1200 && SHADOW_M[1] === 1600);
+{
+  const [h0, h1] = shadowBand(S), wideS = {...S, stoneGapM: 500};
+  ok("白燈窪範圍 = 第 4–5 根石柱之間（shadowBand(spec)），邊界含入", inHollow(S, h0) && inHollow(S, h1) && !inHollow(S, h0 - 1) && !inHollow(S, h1 + 1) && h0 === 3 * S.stoneGapM && h1 === 4 * S.stoneGapM);
+  ok("[fix] 白燈窪入口範圍也跟 stoneGapM 走（間距 500：第 4–5 根石柱之間才能進，舊的位置不行）", inHollow(wideS, 1700) && !inHollow(wideS, 1300) && !inHollow(wideS, 1100));
+}
 ok("驗片只在正照時段成立（四個時段逐一）", S.phases.every(p => canVerify("active", p.phase) === (p.phase === "direct_noon")));
 ok("正照邊界：54.9 分不行、55 分行、89.9 分行、90 分不行", ["54.9","55","89.9","90"].map(t => verifyBlock("active", phaseAt(S, +t).phase) === null).join() === "false,true,true,false");
 ok("未接任務（none）任何時段都驗不了", S.phases.every(p => !canVerify("none", p.phase)) && verifyBlock("none", "direct_noon") === "quest.msg.noPane");
@@ -187,6 +190,110 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   const R = fresh(); GM.restore(R.state, raw, opt); R.emit("reset");
   ok("[save] reset 後任務切片回到預設（旗標歸零由瀏覽器實測覆蓋）", R.state.ext.quest.stage === "none" && R.state.ext.quest.mode === null);
   ok("[save] 存檔鍵以 f049_ 開頭，且與語言鍵不同", GM.SAVE_KEY.startsWith("f049_") && GM.SAVE_KEY !== I18N.STORE_KEY);
+}
+
+/* ---- 3D 階段新增的純函式：地形、碰撞、移動、光照、共用巨柱。每條 [fix] 都對應一個真的修過的 bug ---- */
+{
+  const T = await import("./render/terrain.js"), W = await import("./walk3d.js"), D = await import("./daycycle.js"), P = await import("./scenes/pillars.js");
+  const ST = T.STRUCTURE, L = T.valleyLength(S), stones = T.stoneSites(S), pillars = T.pillarSites(S), total = totalMetres(S);
+  // 數值先讀 spec；STRUCTURE 與 480 m、140 m 不在 spec 裡，只能對照 README / environment.yaml 原文核對
+  ok("[地形] 谷長 = stoneGapM × (stones − 1) = 總長", L === S.stoneGapM * (S.stones - 1) && L === total);
+  ok("[地形] STRUCTURE 六個數字對得上設定原文（夜梁 300／寬 28／低層斜撐 40／梯斷口 6／柱徑 46／鉚釘 1.9）",
+    ST.nightBeamY === 300 && ST.nightBeamWidth === 28 && ST.lowBraceY === 40 && ST.ladderCutY === 6 && ST.pillarDiameter === 46 && ST.rivetDiameter === 1.9);
+  ok("[地形] 梯子斷口 < 低層斜撐 < 夜梁，夜梁在天穹以下", ST.ladderCutY < ST.lowBraceY && ST.lowBraceY < ST.nightBeamY && ST.nightBeamY < P.SKY_CEIL_M);
+  ok("[地形] 八根石柱在 (n−1)×stoneGapM，編號 1 至 8", stones.length === S.stones && stones.every((q, i) => q.n === i + 1 && q.x === i * S.stoneGapM));
+  ok("[地形] 石柱在路肩南側，且擋得住人", stones.every(q => q.z > T.roadZ(q.x) && T.blocked(q.x, q.z, S)));
+  let roadOk = true; for (let x = 0; x <= L; x += 5) if (T.blocked(x, T.roadZ(x), S) || T.roadZ(x) >= 0) roadOk = false;
+  ok("[地形] 夯土路貼北壁（z<0），從 0 到 2800 m 全程不被擋", roadOk);
+  ok("[地形] 四根巨柱：半徑 = 柱徑/2，圍成矩形、落在石柱 4～5 之間",
+    pillars.length === 4 && pillars.every(p => p.radius === ST.pillarDiameter / 2) && new Set(pillars.map(p => p.x)).size === 2 && new Set(pillars.map(p => p.z)).size === 2
+    && pillars.every(p => p.x > 3 * S.stoneGapM && p.x < 4 * S.stoneGapM));
+  ok("[地形] 巨柱：中心被擋、半徑內 0.1 m 被擋、半徑外 0.1 m 能走", pillars.every(p => T.blocked(p.x, p.z, S) && T.blocked(p.x + p.radius - 0.1, p.z, S) && !T.blocked(p.x + p.radius + 0.1, p.z, S)));
+  ok("[地形] 三處避讓台都在谷長範圍內", T.laybySites(S).length === 3 && T.laybySites(S).every(l => l.x > 0 && l.x < L));
+  let floorY = 0; for (let x = 0; x <= L; x += 40) floorY = Math.max(floorY, Math.abs(T.valleyHeight(x, T.roadZ(x), S)));
+  let crest = 0; for (let z = -520; z <= -40; z += 4) crest = Math.max(crest, T.valleyHeight(1000, z, S));
+  let crestS = 0; for (let z = 300; z <= 700; z += 4) crestS = Math.max(crestS, T.valleyHeight(1000, z, S));
+  ok("[地形] 谷底路面 y≈0、南北兩壁升到脊線約 480 m（environment.yaml ridge_crest）", floorY < 5 && crest > 440 && crest < 530 && crestS > 440 && crestS < 530);
+  ok("[地形] 東端貨運坡道升到脊上高度（-900 m 處 ≈ 480）", T.valleyHeight(-900, 0, S) > 440 && T.valleyHeight(-900, 0, S) < 530 && T.valleyHeight(-450, 0, S) < T.valleyHeight(-900, 0, S));
+  let gateW = 0; for (let z = -100; z <= 260; z += 2) if (T.valleyHeight(L + 260, z, S) < 10) gateW += 2;
+  ok("[地形] 西端關隘最窄處寬約 140 m（README）", gateW >= 130 && gateW <= 150);
+  ok("[地形] 地圖外一律擋住", T.blocked(T.terrainBounds(S).x1 + 1, 0, S) && T.blocked(0, T.terrainBounds(S).z0 - 1, S));
+  const plat = {...S, platforms: [{x0: 100, x1: 110, z0: 0, z1: 10, y: 50}]};
+  ok("[地形] surfaceY：平台上取平台高度，平台外取地形", T.surfaceY(105, 5, plat) === 50 && T.surfaceY(105, 5, S) === T.valleyHeight(105, 5, S) && T.surfaceY(200, 5, plat) === T.valleyHeight(200, 5, S));
+  // 崖壁坡度判定曾因 fbm 噪聲形成一條「通／堵來回翻」的鋸齒帶（沿崖壁走 45° 只走得到 80 m）；修成乾淨的線後，從谷底往崖壁每個 x 只該翻一次
+  let flips = 0, worst = 0, least = 9;
+  for (const dir of [-1, 1]) for (let x = 0; x <= L; x += 20){
+    let prev = false, f = 0;
+    for (let k = 0; k <= 200; k++){ const b = T.blocked(x, (dir < 0 ? -40 : 270) + dir * k * 0.5, S); if (k && b !== prev) f++; prev = b; }
+    flips += f; worst = Math.max(worst, f); least = Math.min(least, f);
+  }
+  ok("[fix] 崖壁邊界是乾淨的線：從谷底往南北崖壁走 100 m，每條垂線通→堵恰好翻一次（修復前坡腳是一條來回翻的鋸齒帶，一條線翻 34 次）", worst === 1 && least === 1);
+  let alongFlips = 0, prevB = null;
+  for (let x = 0; x <= L; x += 0.5){ let zb = null; for (let z = -40; z >= -120; z -= 0.5) if (T.blocked(x, z, S)){ zb = z; break; } if (prevB !== null && zb !== null && Math.abs(zb - prevB) > 8) alongFlips++; if (zb !== null) prevB = zb; }
+  ok("[fix] 沿北崖壁走，牆腳位置不跳（相鄰 0.5 m 的牆腳差不超過 8 m）", alongFlips === 0);
+
+  /* ---- 移動：moveBy 是 walk3d 的真實版本 ---- */
+  const mv = (x, z, dx, dz) => { const p = {x, z}; W.moveBy(T, S, p, dx, dz, total); return p; };
+  const st7 = stones[6];
+  ok("[fix] 朝向 0（vz=0）正面撞石柱 7 能繞過去（曾因 z 軸「沒動也算動」而定住）", mv(st7.x - 3, st7.z, 20, 0).x > st7.x + 2);
+  ok("[fix] 朝向 90°（vx=0）正面撞石柱 7 能繞過去（x 軸同一個毛病）", mv(st7.x, st7.z + 4, 0, -20).z < st7.z - 2);
+  const diag = mv(0, T.roadZ(0), 200 * Math.SQRT1_2, -200 * Math.SQRT1_2);
+  ok("[fix] 45° 貼北壁走 200 m 是順牆滑，不是定住（修復前只走 80 m 就不動；沿牆應有 x 進展 ≥ 130）", diag.x >= 130);
+  const diagS = mv(0, T.roadZ(0), 200 * Math.SQRT1_2, 200 * Math.SQRT1_2);
+  ok("[fix] 45° 往南壁走同樣順牆滑", diagS.x >= 130);
+  const head = mv(500, T.roadZ(500), 0, -200);
+  ok("[移動] 90° 正面撞北崖壁會停在坡腳，不爬上崖", head.z > -80 && !T.blocked(head.x, head.z, S));
+  ok("[移動] 超出 0 與總長一步也走不過去", mv(1, T.roadZ(1), -50, 0).x >= 0 && mv(L - 1, T.roadZ(L), 50, 0).x <= total);
+  let inside = false, p2 = {x: pillars[0].x - 40, z: pillars[0].z - 40};
+  for (let i = 0; i < 400; i++){ W.moveBy(T, S, p2, 0.7, 0.7, total); for (const q of pillars) if (Math.hypot(p2.x - q.x, p2.z - q.z) < q.radius - 1e-6) inside = true; }
+  ok("[移動] 對著巨柱斜著走 400 步，不會走進柱子裡", !inside);
+  const hp = mv(pillars[0].x, T.roadZ(pillars[0].x), 0, 100);
+  ok("[移動] 從路上正面朝巨柱走，停在柱面外", Math.hypot(hp.x - pillars[0].x, hp.z - pillars[0].z) >= pillars[0].radius - 1e-6);
+
+  /* ---- 兩個時鐘：腿跑真實時間，不乘 clock.speed；place() 的位置不會被拍回路上 ---- */
+  if (typeof addEventListener === "function" && typeof KeyboardEvent === "function"){
+    const mkG = (speed, lamp) => ({spec: S, state: {player: {metres: 100, z: null, lamp, moving: false}, clock: {speed}}}), cam = {heading: 0};
+    const key = (t, code) => dispatchEvent(new KeyboardEvent(t, {code}));
+    const g1 = mkG(1, "coloured"), g2 = mkG(300, "coloured"), g3 = mkG(1, "dark");
+    const w1 = W.createWalker(g1, cam, T), w2 = W.createWalker(g2, cam, T), w3 = W.createWalker(g3, cam, T);
+    key("keydown", "KeyW"); w1(1); w2(1); w3(1); key("keyup", "KeyW");
+    const d1 = g1.state.player.metres - 100, d2 = g2.state.player.metres - 100, d3 = g3.state.player.metres - 100;
+    ok("[移動] 走路 1 秒 = walkSpeed 公尺：點燈 1.4、熄燈 0.9", Math.abs(d1 - walkSpeed("coloured")) < 0.2 && Math.abs(d3 - walkSpeed("dark")) < 0.2);
+    ok("[移動] 走路不乘世界時鐘倍率（clock.speed 300 與 1 走一樣遠）", Math.abs(d1 - d2) < 1e-6);
+    const g4 = mkG(1, "coloured"), w4 = W.createWalker(g4, cam, T);
+    g4.state.player.metres = 500; g4.state.player.z = 100; w4(0.016);
+    ok("[移動] 直接改 metres（蛛拖回、重來）會吸回路上", g4.state.player.z === T.roadZ(500));
+    W.place(g4, 1000, 100); w4(0.016);
+    ok("[fix] place(G, x, z) 設的位置不會被拍回路上（傳送進白燈窪曾被拍回）", g4.state.player.metres === 1000 && g4.state.player.z === 100);
+    g4.state.player.metres = 800; w4(0.016);
+    ok("[移動] place 之後 metres 又被別人改了，照樣吸回路上", g4.state.player.z === T.roadZ(800));
+  }
+
+  /* ---- 光照循環：全部從 spec 讀 ---- */
+  const looks = S.phases.map((p, i) => D.lookAt(S, S.phases.slice(0, i).reduce((a, q) => a + q.min, 0) + p.min / 2));
+  ok("[光照] 四個時段正中央：phase 對、能見度 = spec 的 valley_visibility_m（全夜 8、正照 600）", looks.every((l, i) => l.phase === S.phases[i].phase && l.vis === S.phases[i].vis));
+  ok("[光照] 霧濃度 = 1.98 / 能見度", looks.every(l => Math.abs(l.density - 1.98 / l.vis) < 1e-9));
+  ok("[光照] 正照 noon ≈ 1、全夜與長昏 ≈ 0；全夜太陽最弱", looks[1].noon > 0.85 && looks[3].noon === 0 && looks[0].noon < 0.2 && looks[3].sun < looks[0].sun);
+  ok("[光照] 一輪結束接回起點（第 180 分 = 第 0 分）", D.lookAt(S, 180).phase === D.lookAt(S, 0).phase && Math.abs(D.lookAt(S, 179.999).density - D.lookAt(S, 0).density) < 0.002);
+  let maxD = 0, maxS = 0, prev = D.lookAt(S, 0);
+  for (let t = 0.02; t <= 180.001; t += 0.02){ const c = D.lookAt(S, t % 180); maxD = Math.max(maxD, Math.abs(c.density - prev.density)); maxS = Math.max(maxS, Math.abs(c.sun - prev.sun)); prev = c; }
+  ok("[fix] 光照整輪無跳變：每 0.02 分鐘一步，霧濃度與太陽強度的單步變化都小於 0.002／0.004", maxD < 0.002 && maxS < 0.004);
+
+  /* ---- 共用巨柱 scenes/pillars.js ---- */
+  const rec = {n: 0, ball: new Set(), top: 0, kinds: {}}, fake = {};
+  for (const k of ["box", "cyl", "ball", "rock", "rod", "cone"]) fake[k] = (...a) => { rec.n++; rec.kinds[k] = (rec.kinds[k] || 0) + 1;
+    if (k === "ball") rec.ball.add(a[4]); if (k === "cyl") rec.top = Math.max(rec.top, a[1] + a[4] / 2); if (k === "box") rec.top = Math.max(rec.top, a[2] + a[5] / 2); };
+  const full = P.buildPillars(fake, T, S), nFull = rec.n, topFull = rec.top;
+  ok("[巨柱] 共用函式：四根柱、每柱 2 個蛛巢，巢在低層斜撐高度", full.nests.length === 8 && full.nests.every(n => n.ay === n.p.footY + ST.lowBraceY - 1));
+  ok("[巨柱] 鉚釘直徑 = STRUCTURE.rivetDiameter，柱頂不超過天穹", rec.ball.has(ST.rivetDiameter / 2) && topFull <= P.SKY_CEIL_M + 1);
+  rec.n = 0; rec.top = 0; P.buildPillars(fake, T, S, {top: 200});
+  ok("[巨柱] opts.top 控制柱高（白燈窪只建到脊上的天穹高度），柱子變矮、件數變少", rec.top <= 200 + 1 && rec.n < nFull);
+  const r1 = P.rng(49), r2 = P.rng(49), r3 = P.rng(7), a1 = [r1(), r1(), r1()];
+  const wide = {...S, stoneGapM: 500}, bw = shadowBand(wide), pw = T.pillarSites(wide);
+  ok("[fix] 柱影／蛛群區段由 stoneGapM 推導，跟巨柱一起動：現值 = 第 4、5 根石柱的位置，間距改 500 後四根巨柱仍落在區段內", shadowBand(S)[0] === stones[3].x && shadowBand(S)[1] === stones[4].x
+    && pillars.every(p => p.x - p.radius >= shadowBand(S)[0] && p.x + p.radius <= shadowBand(S)[1]) && pw.every(p => p.x - p.radius >= bw[0] && p.x + p.radius <= bw[1]));
+  ok("[fix] 蛛群判定跟著區段走（間距 500：區段內熄燈移動被抓，舊的 1200–1600 位置不再被抓）", spiderGrabs("full_night", 1700, "dark", true, wide) && !spiderGrabs("full_night", 1300, "dark", true, wide) && !spiderGrabs("full_night", 1700, "dark", false, wide));
+  ok("[巨柱] rng 同種子同序列、不同種子不同、落在 [0,1)", (() => { const b1 = [r2(), r2(), r2()]; return a1.every((v, i) => v === b1[i] && v >= 0 && v < 1); })() && r3() !== a1[0]);
 }
 
 document.body.innerHTML = "<pre style='padding:20px;font-size:14px;line-height:1.7'>" +
