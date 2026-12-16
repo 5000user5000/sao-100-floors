@@ -69,7 +69,7 @@ export function createQuickTwins(scene) {
       const list = [...groups.values()].sort((a, b) => surface(b) - surface(a));
       const done = [];
       for (let i = 0; i < list.length; i++) {
-        if (i % 6 === 0) await nextFrame();
+        if (i % 2 === 0) await nextFrame(); // 一幀只送 2 組，避免長任務
         const group = list[i];
         const [probe, real] = group[0];
         const twin = probe.material;
