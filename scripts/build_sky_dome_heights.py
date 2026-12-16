@@ -5,10 +5,12 @@ Gather every floor's dome height for the shared sky's floor stack.
 Reads floors/floor-XXX/environment.yaml (sky_dome_ceiling_height_m; the older key
 sky_dome_height_m is accepted too) and writes docs/shared/sky/data/dome-heights.json.
 Floors without a number are left out; sky-core.js interpolates them from their nearest
-neighbours. Re-run after floors add or change their dome height:
+neighbours. The Pages deploy (.github/workflows/pages.yml) re-runs it, so a floor PR that adds
+or changes a dome height does not have to; running it by hand just updates the local copy:
 
     python scripts/build_sky_dome_heights.py           # write the JSON
     python scripts/build_sky_dome_heights.py --check   # exit 1 if the JSON is out of date
+    python scripts/build_sky_dome_heights.py --warn    # like --check, but only a CI warning (exit 0)
 """
 
 from __future__ import annotations
@@ -60,10 +62,15 @@ def collect() -> dict:
 
 def main() -> int:
     text = json.dumps(collect(), ensure_ascii=False, indent=2) + "\n"
-    if "--check" in sys.argv:
+    if "--check" in sys.argv or "--warn" in sys.argv:
         current = OUT_FILE.read_text(encoding="utf-8") if OUT_FILE.exists() else ""
         if current != text:
-            print(f"{OUT_FILE.relative_to(ROOT)} is out of date: run python scripts/build_sky_dome_heights.py")
+            rel = OUT_FILE.relative_to(ROOT).as_posix()
+            if "--warn" in sys.argv:
+                print(f"::warning file={rel}::{rel} is out of date; the Pages deploy rebuilds it "
+                      "(or run python scripts/build_sky_dome_heights.py)")
+                return 0
+            print(f"{rel} is out of date: run python scripts/build_sky_dome_heights.py")
             return 1
         print("dome heights up to date")
         return 0

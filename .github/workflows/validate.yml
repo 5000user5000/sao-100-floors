@@ -85,5 +85,5 @@ jobs:
           node-version: "22"
       - name: Shared sky numeric tests (sun, moon, NASA eclipses, floor stack, wind)
         run: node scripts/test_sky_core.mjs
-      - name: Dome heights table is up to date
-        run: python scripts/build_sky_dome_heights.py --check
+      - name: Dome heights table (the Pages deploy rebuilds it, so out of date is only a warning)
+        run: python scripts/build_sky_dome_heights.py --warn

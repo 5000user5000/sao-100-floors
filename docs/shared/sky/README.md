@@ -26,9 +26,9 @@
 | `presets/*.json` | 範例：F22 晴空、F55 飄雪、F80 雲海之上、F68 永夜血月（範例；第 68 層草案沿用中，最後由層主決定）、F88 極光（範例）、F100 真正的天空（本提案的建議，範例） |
 | `data/bsc5.bin` | Yale Bright Star Catalogue 5（9,096 顆，91 KB，真實、未旋轉的 J2000 資料），見 `CREDITS.md` |
 | `data/eclipses.json` | NASA 2001～2100 年日蝕 224 次、月蝕 228 次（33 KB），見 `CREDITS.md` |
-| `data/dome-heights.json` | 各層 `environment.yaml` 的天幕高度，由 `scripts/build_sky_dome_heights.py` 產生（樓層改了天幕高度後要重跑） |
+| `data/dome-heights.json` | 各層 `environment.yaml` 的天幕高度，由 `scripts/build_sky_dome_heights.py` 產生。網站部署時會自動重產，樓層改了天幕高度不用自己重跑 |
 | `regress/` | 回歸截圖：`scenes.json`（20 個場景）、`baseline/`（基準圖，320×180 PNG）、`index.html`（比對頁）。用 `scripts/sky_regress.py` 執行，見下方「回歸截圖」 |
-| `scripts/test_sky_core.mjs`（repo 根目錄） | 數值回歸測試，不需要瀏覽器：`node scripts/test_sky_core.mjs`（Node 20.19 以上）。比對 Meeus 的日月位置範例、NASA 日月蝕表每一筆的食分與時長、NASA JSEX 在塔上（35°N 135°E）的 35 次當地日蝕、層高、風、紅玉星的位置、預設不被改動。CI 的 `shared-sky` 工作會跑它和 `build_sky_dome_heights.py --check` |
+| `scripts/test_sky_core.mjs`（repo 根目錄） | 數值回歸測試，不需要瀏覽器：`node scripts/test_sky_core.mjs`（Node 20.19 以上）。比對 Meeus 的日月位置範例、NASA 日月蝕表每一筆的食分與時長、NASA JSEX 在塔上（35°N 135°E）的 35 次當地日蝕、層高、風、紅玉星的位置、預設不被改動。CI 的 `shared-sky` 工作會跑它和 `build_sky_dome_heights.py --warn`（表過期只出警告，不擋樓層的 PR） |
 | `constellations/` | `floor-080.sample.json`（第 80 層用 HR 編號綁定紅玉星和空白名板的範例）、`earth-reference.json`（地球星座，只用來比對「認不出來」） |
 
 ## 接入
