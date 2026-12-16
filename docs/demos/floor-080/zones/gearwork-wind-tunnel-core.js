@@ -1,5 +1,5 @@
 // F-10f：gearwork-wind-tunnel-core。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
-import { ctx } from "../core/ctx.js?v=f10f";
+import { ctx } from "../core/ctx.js?v=m1c";
 
 // 破雲外甲板炭盆（A06，甲板地板 y = 68.0 m，置於鏡頭中央 (-670)）；lighting.js 的 buildEmberPoolSources 依原順序串接
 export const EMBERS_DECK = [

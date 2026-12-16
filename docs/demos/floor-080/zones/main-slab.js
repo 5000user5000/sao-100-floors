@@ -1,8 +1,9 @@
 // F-10f：主底板：地表分區常數和地面細節 LOD。從 index.html 原樣搬來。
 import * as THREE from "three";
-import { ctx, state } from "../core/ctx.js?v=f10f";
-import { tdAttachLight } from "../lighting.js?v=m2a";
-import { makeSurfaceMat, pbrMats } from "../materials.js?v=f10f";
+import { ctx, state } from "../core/ctx.js?v=m1c";
+import { tdAttachLight } from "../lighting.js?v=m1c";
+import { makeSurfaceMat, pbrMats } from "../materials.js?v=m1c";
+import { TIER_CFG } from "../tier.js?v=m1c";
 
 // 抄自 map.yaml ground_surfaces，YAML 改了要同步
 const GROUND_REGIONS = {
@@ -20,7 +21,8 @@ state.tdTopRailMesh = null;
 let lodPools = null;
 state.lastLodX = 1e9;
 let lastLodZ = 1e9;
-const LOD_RADIUS = 100.0;
+const LOD_RADIUS = TIER_CFG?.lodRadius ?? 100.0; // M-1c：依檔位
+const lodCap = (n) => Math.ceil(n * (LOD_RADIUS / 100.0) ** 2); // 數量上限照面積比例縮
 
 function ensureGroundDetailLOD() {
   if (lodPools) return lodPools;
@@ -81,8 +83,8 @@ function updateGroundDetailLOD(refX, refZ) {
   let cRivet = 0;
   const x0 = Math.floor((refX - LOD_RADIUS) / rg) * rg;
   const z0 = Math.floor((refZ - LOD_RADIUS) / rg) * rg;
-  for (let x = x0; x <= refX + LOD_RADIUS && cRivet < 518; x += rg) {
-    for (let z = z0; z <= refZ + LOD_RADIUS && cRivet < 518; z += rg) {
+  for (let x = x0; x <= refX + LOD_RADIUS && cRivet < lodCap(518); x += rg) {
+    for (let z = z0; z <= refZ + LOD_RADIUS && cRivet < lodCap(518); z += rg) {
       if (!inDiscAndLod(x, z)) continue;
       d.position.set(x, 0.02, z);
       d.rotation.set(0, 0, 0);
@@ -98,8 +100,8 @@ function updateGroundDetailLOD(refX, refZ) {
   let cExp = 0;
   const ex0 = Math.floor((refX - LOD_RADIUS) / eg) * eg;
   const ez0 = Math.floor((refZ - LOD_RADIUS) / eg) * eg;
-  for (let x = ex0; x <= refX + LOD_RADIUS && cExp < 94; x += eg) {
-    for (let z = ez0; z <= refZ + LOD_RADIUS && cExp < 94; z += eg) {
+  for (let x = ex0; x <= refX + LOD_RADIUS && cExp < lodCap(94); x += eg) {
+    for (let z = ez0; z <= refZ + LOD_RADIUS && cExp < lodCap(94); z += eg) {
       if (!inDiscAndLod(x, z)) continue;
       d.position.set(x, 0.03, z);
       d.rotation.set(0, 0, 0);
@@ -115,8 +117,8 @@ function updateGroundDetailLOD(refX, refZ) {
   let cVent = 0;
   const vx0 = Math.floor((refX - LOD_RADIUS) / vg) * vg;
   const vz0 = Math.floor((refZ - LOD_RADIUS) / vg) * vg;
-  for (let x = vx0; x <= refX + LOD_RADIUS && cVent < 32; x += vg) {
-    for (let z = vz0; z <= refZ + LOD_RADIUS && cVent < 32; z += vg) {
+  for (let x = vx0; x <= refX + LOD_RADIUS && cVent < lodCap(32); x += vg) {
+    for (let z = vz0; z <= refZ + LOD_RADIUS && cVent < lodCap(32); z += vg) {
       if (!inDiscAndLod(x, z)) continue;
       d.position.set(x, 0.03, z);
       d.rotation.set(0, 0, 0);
@@ -150,23 +152,23 @@ function updateGroundDetailLOD(refX, refZ) {
         const px = ax + ux * s, pz = ay + uz * s;
         const py = az + (bz - az) * (s / segLen) + 0.16;
         if ((px - refX) ** 2 + (pz - refZ) ** 2 > R2) continue;
-        if (s % 24 === 0 && cAnc < 94) {
+        if (s % 24 === 0 && cAnc < lodCap(94)) {
           d.position.set(px + nx * (rw / 2 + 0.8), py + 0.04, pz + nz * (rw / 2 + 0.8));
           d.rotation.set(0, yaw, 0); d.updateMatrix();
           pools.anchorRing.setMatrixAt(cAnc++, d.matrix);
-          if (cPost < 94) {
+          if (cPost < lodCap(94)) {
             d.position.set(px - nx * (rw / 2 + 0.8), py + 0.32, pz - nz * (rw / 2 + 0.8));
             d.updateMatrix();
             pools.guidePost.setMatrixAt(cPost++, d.matrix);
           }
         }
-        if (s % 60 === 0 && cMan < 64) {
+        if (s % 60 === 0 && cMan < lodCap(64)) {
           d.position.set(px + nx * (rw / 2 + 1.5), py + 0.03, pz + nz * (rw / 2 + 1.5));
           d.rotation.set(0, 0, 0); d.updateMatrix();
           pools.manhole.setMatrixAt(cMan++, d.matrix);
         }
-        if (cTrench < 216) {
-          for (let ts = 0; ts < 10 && cTrench < 216; ts += 2.2) {
+        if (cTrench < lodCap(216)) {
+          for (let ts = 0; ts < 10 && cTrench < lodCap(216); ts += 2.2) {
             d.position.set(px + ux * ts - nx * (rw / 2 + 1.1), py + 0.03, pz + uz * ts - nz * (rw / 2 + 1.1));
             d.rotation.set(0, yaw, 0); d.updateMatrix();
             pools.trenchPlate.setMatrixAt(cTrench++, d.matrix);
