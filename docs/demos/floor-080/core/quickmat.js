@@ -55,7 +55,7 @@ export function createQuickTwins(scene) {
     // 掛著替代材質時要改材質參數的程式，要改到真材質上
     realMaterial: (o) => swapped.find(([x]) => x === o)?.[1] ?? o.material,
     swapOut,
-    // 分批送編真材質（表面材質先送），一組編好就換上；全部換完才 resolve。
+    // 送編真材質（表面材質先送），一組編好就排隊換上；全部換完才 resolve。
     // compile 要回傳 promise；呼叫時暫時掛回真材質（compile 同步建立 program），馬上換回替代材質。
     async compileReal(compile, nextFrame) {
       const groups = new Map();
@@ -67,18 +67,25 @@ export function createQuickTwins(scene) {
       }
       const surface = (g) => [].concat(g[0][1]).some((m) => m.userData.tdParams);
       const list = [...groups.values()].sort((a, b) => surface(b) - surface(a));
-      const done = [];
-      for (let i = 0; i < list.length; i++) {
-        if (i % 2 === 0) await nextFrame(); // 一幀只送 2 組，避免長任務
-        const group = list[i];
+      // 送編和換上都有時間預算，不准一幀做一整批（量到 760～1,660 ms 的長任務）
+      const done = [], arrived = [];
+      let start = performance.now();
+      for (const group of list) {
+        if (performance.now() - start > 30) { await nextFrame(); start = performance.now(); }
         const [probe, real] = group[0];
         const twin = probe.material;
         probe.material = real;
         const ready = compile(probe);
         probe.material = twin;
-        done.push(ready.then(() => { for (const [o, r] of group) o.material = r; }));
+        done.push(ready.then(() => { arrived.push(group); }));
       }
-      await Promise.all(done);
+      let finished = false;
+      Promise.all(done).then(() => { finished = true; });
+      while (!finished || arrived.length) {
+        await nextFrame();
+        // 換上之後第一次畫也要花主執行緒時間，一幀最多 4 組
+        for (const group of arrived.splice(0, 4)) for (const [o, r] of group) o.material = r;
+      }
       swapOut();
     },
   };

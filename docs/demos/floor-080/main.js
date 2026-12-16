@@ -1834,8 +1834,11 @@ const _progress = (text) => { const el = document.getElementById("f80LoadingText
 function compileInto(target, object, cam, lightScene) {
   const prev = renderer.getRenderTarget();
   renderer.setRenderTarget(target);
+  const before = renderer.info.programs.length;
   const done = renderer.compileAsync(object, cam, lightScene);
   renderer.setRenderTarget(prev);
+  // 揭幕後用 compileAsync 送編的是預期中的；latePrograms 只算 render() 才第一次遇到的
+  if (state.knownPrograms) for (const p of renderer.info.programs.slice(before)) state.knownPrograms.add(p.id);
   return done.catch((e) => console.warn("compileAsync", e));
 }
 const compilePost = () => Promise.all([
@@ -1845,11 +1848,6 @@ const compilePost = () => Promise.all([
 ]);
 const _parallel = Boolean(renderer.extensions.get("KHR_parallel_shader_compile"));
 const _nextFrame = () => new Promise((r) => requestAnimationFrame(r));
-// 熱快取記號：上次同一版走到 LOOK。版號就是本模組網址的 ?v=
-const F80_BUILD = new URL(import.meta.url).searchParams.get("v") || "dev";
-const _warmKey = "f80_shader_warm";
-const _isWarm = () => { try { return localStorage.getItem(_warmKey) === F80_BUILD; } catch { return false; } };
-const _markWarm = () => { try { localStorage.setItem(_warmKey, F80_BUILD); } catch {} };
 let _realSent = false;      // 真材質送編了沒
 let _resolveQuickReady;     // 決定好用不用替代材質
 const _quickReady = new Promise((r) => { _resolveQuickReady = r; });
@@ -1905,27 +1903,64 @@ async function compileOneByOne() {
     for (const p of renderer.info.programs.slice(before)) gl.getProgramParameter(p.program, gl.LINK_STATUS);
   }
 }
+// 裁決（二）第 1 點：program 只看燈、環境圖、陰影、霧和材質種類，跟 GLB 無關。開機就用一個三角形的代理物件
+// 把最慢的先送編（表面 → 天空穹頂 → 替代材質 → 雲、後製），不等 GLB／HDR。代理材質不 dispose（program 會跟著被放掉）。
+function sendProxies() {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+  const group = (materials) => {
+    const g = new THREE.Group();
+    for (const m of materials) {
+      for (const o of [new THREE.Mesh(geo, m), new THREE.InstancedMesh(geo, m, 1)]) {
+        o.castShadow = true;      // 陰影深度的 program 在暖機幀裡一起編
+        o.frustumCulled = false;
+        g.add(o);
+      }
+    }
+    return g;
+  };
+  const surfaceMat = allSurfaceMats.find((m) => m.side === THREE.FrontSide && !m.transparent && !m.alphaTest);
+  const surface = compileInto(sceneRT, group([surfaceMat]), camera, scene);
+  surfaceMat.needsUpdate = true; // 之後 tdAttachLight 會換 onBeforeCompile，要重抓 uniform（program 照用）
+  // 第一幀不等天空穹頂：編好之前不畫它，背景先用霧色（只動公開物件的 visible，不改共用天空）
+  const skyMesh = f80Sky.skyMesh;
+  const dome = compileInto(sceneRT, skyMesh, camera, scene);
+  skyMesh.visible = false;
+  scene.background = new THREE.Color().copy(f80Sky.lighting.fogColor);
+  const domeReady = dome.then(() => { skyMesh.visible = true; scene.background = null; });
+  const twins = group([false, true].map((vertexColors) => new THREE.MeshStandardMaterial({ vertexColors })));
+  const twinReady = compileInto(sceneRT, twins, camera, scene);
+  const post = compilePost();
+  const state_ = { twins, post, domeReady, surfaceOk: false };
+  surface.then(() => { state_.surfaceOk = true; performance.mark("f11:surface"); });
+  performance.mark("f11:proxySent");
+  Promise.all([surface, domeReady, twinReady, post]).then(() => performance.mark("f11:proxyDone"));
+  return state_;
+}
 async function bootDraw() {
   _progress("載入地形");
+  const proxy = _parallel ? sendProxies() : null;
+  // NPC、遊隼、冰晶、炭盆光池第一次更新時才建立。原本是第一個畫面幀（GLB／YAML 到之前）就建，
+  // 照舊在這個時間點呼叫一次：建好的內容和材質順序才跟原本一樣，也能跟著這批一起編
+  updateMotion(0);
   await worldReady;
   performance.mark("f11:world");
   if (!skipIntro && window.__td?.shot) window.__td.shot("H1", true);
-  updateMotion(0); // NPC、遊隼、冰晶第一次更新時才建立；先建好，材質才會一起編到
   _progress("準備材質");
   const propsShown = (window.__td.propsReady || Promise.resolve()).catch((e) => console.warn("props", e));
-  const warm = _parallel && _isWarm();
-  let real = null;
   if (_parallel) {
-    let hot = false;
-    if (warm) {
-      _realSent = true;
-      real = compileInto(sceneRT, scene, camera);
-      hot = await Promise.race([real.then(() => true), _sleep(300).then(() => false)]);
-    }
-    if (!hot) quick.swapIn();
-    console.log(hot ? "quick: skipped" : "quick: used");
+    quick.swapIn();
     _resolveQuickReady();
-    await Promise.all([hot ? null : compileInto(sceneRT, scene, camera), compilePost()]);
+    scene.add(proxy.twins);
+    // 穹頂已經另外送編，這次先拿下來，不然第一幀要等它
+    const skyMesh = f80Sky.skyMesh, parent = skyMesh.parent;
+    parent.remove(skyMesh);
+    const sceneReady = compileInto(sceneRT, scene, camera);
+    parent.add(skyMesh);
+    await Promise.all([sceneReady, proxy.post]);
   } else {
     _progress("載入道具");
     await propsShown; // 沒有平行編譯：道具要在揭幕前到齊、編完
@@ -1996,25 +2031,23 @@ async function bootDraw() {
   lastT = performance.now();
   state.worldReadyToDraw = true;
   await waitProgramsStable(); // 載入畫面蓋著跑暖機幀：天空 LUT、陰影深度、雲、後製都畫過、program 數停住才揭幕
+  if (proxy) scene.remove(proxy.twins);
+  // FF 這一刻表面材質已經編好（熱快取）就直接用真材質；還沒好就用替代材質揭幕，之後分批換
+  let look = Promise.resolve();
+  const sendReal = () => {
+    _realSent = true;
+    return quick.compileReal((mesh) => compileInto(sceneRT, mesh, camera, scene), _nextFrame);
+  };
+  const hot = Boolean(proxy?.surfaceOk);
+  if (proxy) console.log(hot ? "quick: skipped" : "quick: used");
+  if (hot) await sendReal();
   state.knownPrograms = new Set(renderer.info.programs.map((p) => p.id));
   performance.mark("f11:ff");
   performance.mark("f11:tti");
   document.getElementById("f80Loading")?.classList.add("done");
-  let look = Promise.resolve();
-  if (quick.active) {
-    if (real) look = real.then(() => quick.swapOut());
-    else {
-      _realSent = true;
-      look = quick.compileReal((mesh) => {
-        const before = renderer.info.programs.length;
-        const ready = compileInto(sceneRT, mesh, camera, scene);
-        for (const p of renderer.info.programs.slice(before)) state.knownPrograms.add(p.id); // 這批是預期中的
-        return ready;
-      }, _nextFrame);
-    }
-  }
-  window.__td.lookReady = look.then(() => { performance.mark("f11:look"); _markWarm(); });
-  window.__td.allReady = Promise.all([window.__td.lookReady, propsShown, hdrReady]);
+  if (proxy && !hot) look = sendReal();
+  window.__td.lookReady = look.then(() => { performance.mark("f11:look"); });
+  window.__td.allReady = Promise.all([window.__td.lookReady, propsShown, hdrReady, proxy?.domeReady]);
 }
 const _tdWarmupDone = bootDraw();
 // 回歸腳本等這個：真材質換上、道具和 HDR 都到齊才能拍
