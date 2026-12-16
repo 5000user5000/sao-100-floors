@@ -35,6 +35,20 @@ export function createQuickTwins(scene) {
         swapped.push([o, real]);
       });
     },
+    // 替代材質還掛著時送編真材質：逐一暫時換回、呼叫 compile（同步建立 program）、立刻換回替代材質
+    compileReal(compile) {
+      const seen = new Set(), jobs = [];
+      for (const [o, real] of swapped) {
+        const key = [].concat(real).map((m) => m.uuid).join() + (o.isInstancedMesh ? "i" : "") + (o.instanceColor ? "c" : "");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const twin = o.material;
+        o.material = real;
+        jobs.push(compile(o));
+        o.material = twin;
+      }
+      return Promise.all(jobs);
+    },
     swapOut() {
       for (const [o, real] of swapped) o.material = real;
       swapped = [];

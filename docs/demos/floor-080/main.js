@@ -1824,7 +1824,8 @@ renderer.setAnimationLoop((now) => {
 });
 
 // M-2a：開機順序。燈光和環境圖已定案 → 材質在 sceneRT 上編好 → 才開始畫。
-// 有平行編譯時先給真材質 1.5 秒；來不及就用替代材質出畫面，真材質在背景編完再換上。
+// 有平行編譯時：先編替代材質和其他材質（編譯佇列先進先出，真的表面 shader 很大，先送會擋住替代材質），
+// 再送真材質並等 1.5 秒；來不及就用替代材質出畫面，編完再換上。
 const quick = createQuickTwins(scene);
 const _sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const _progress = (text) => { const el = document.getElementById("f80LoadingText"); if (el) el.textContent = text; };
@@ -1867,21 +1868,21 @@ async function bootDraw() {
   _progress("載入地形");
   await worldReady;
   if (!skipIntro && window.__td?.shot) window.__td.shot("H1", true);
+  updateMotion(0); // NPC、遊隼、冰晶第一次更新時才建立；先建好，材質才會一起編到
   _progress("準備材質");
   let look = Promise.resolve();
   if (renderer.extensions.get("KHR_parallel_shader_compile")) {
-    const real = compileInto(sceneRT, scene, camera);
-    const post = compilePost();
+    quick.swapIn();
+    await Promise.all([compileInto(sceneRT, scene, camera), compilePost()]);
+    const real = quick.compileReal((mesh) => compileInto(sceneRT, mesh, camera, scene));
     const hot = await Promise.race([real.then(() => true), _sleep(1500).then(() => false)]);
     if (hot) {
+      quick.swapOut();
       console.log("quick: skipped");
     } else {
-      quick.swapIn();
-      await compileInto(sceneRT, scene, camera);
       console.log("quick: used");
       look = real.then(() => quick.swapOut());
     }
-    await post;
   } else {
     await compileOneByOne();
     await compilePost();
