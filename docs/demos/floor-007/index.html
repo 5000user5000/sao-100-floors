@@ -656,6 +656,7 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   if (!chamberOpen && raycaster.intersectObjects([hatch, hatchRing, secretCrystal]).length) toggleChamber(true);
 });
 addEventListener('keydown', (event) => {
+  if (typeof casinoSys !== 'undefined' && casinoSys.isOpen()) return;
   if (event.code === 'KeyU') toggleChamber();
   if (event.key === 'Escape' && explore.on) setExplore(false);
   else if (event.key === 'Escape' && chamberOpen) toggleChamber(false);
@@ -753,6 +754,7 @@ function setExplore(on) {
   document.querySelectorAll('.views button').forEach(b => b.classList.toggle('active', on ? b.dataset.view === 'explore' : b.dataset.view === 'bird'));
 }
 addEventListener('keydown', (e) => {
+  if (typeof casinoSys !== 'undefined' && casinoSys.isOpen()) return;
   if (explore.on) explore.keys.add(e.code);
   if (e.code === 'Space' && explore.on && !e.repeat && !(typeof combat !== 'undefined' && combat.on)) { e.preventDefault(); tryJump(); }
 });
@@ -783,6 +785,7 @@ const pointerLook = createPointerLook(renderer.domElement, {
 });
 function updateExplore(dt) {
   if (!explore.on) return;
+  if (typeof casinoSys !== 'undefined' && casinoSys.isOpen()) { clearInput(explore.keys, typeof joy !== 'undefined' ? joy : null); return; }
   const rr = Math.hypot(explore.pos.x, explore.pos.z);
   const towerMoat = inTower ? towerArena.moatEffect(toTowerLocal(explore.pos)) : null; // 滾燙水溝減速（provisional）
   const inDitch = !inTower && !chamberOpen && rr > 20.6 && rr < 23.4; // 水溝減速阻力
@@ -1580,7 +1583,7 @@ function refreshInteract() {
     interactPromptEl.textContent = `⌨️ [E] ${currentInteract.label}`;
   } else if (!chamberOpen) interactPromptEl.classList.remove('show');
 }
-function runInteract() { if (currentInteract) currentInteract.run(); }
+function runInteract() { if (currentInteract && !(typeof casinoSys !== 'undefined' && casinoSys.isOpen())) currentInteract.run(); }
 interactBtn.onclick = runInteract;
 addEventListener('keydown', (e) => { if (e.code === 'KeyE') runInteract(); });
 
