@@ -309,6 +309,8 @@ function selectFloor(f, scrollToAtlas = false) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-076/">${T.btnPlay3DF076}</a>`);
   } else if (f.floor === 80) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-080/">${T.btnPlay3DF080}</a>`);
+  } else if (f.floor === 84) {
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-084/">${T.btnPlay3DBoss(84)}</a>`);
   }
   if (f.folder) {
     actions.push(`<a class="${actions.length ? 'btn-brass' : 'btn-ivory'}" href="${REPO_URL}/tree/main/floors/${f.folder}" target="_blank" rel="noopener">${T.btnView(f.floor)}</a>`);
