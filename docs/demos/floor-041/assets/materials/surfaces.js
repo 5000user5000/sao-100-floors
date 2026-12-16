@@ -44,6 +44,13 @@ export function surfaceAtlas() {
       if (span.y>span.x && wood && !hemp) { v=v.yx; span=span.yx; }
       vec2 repeatUV = max(span / (hemp ? .27 : iron ? .5 : fruit ? .1 : 1.25), vec2(.15));
       vec2 offset = fract(vec2(2.53,4.21)*dot(size,vec3(3.,7.,11.)));
+      // Anchor each board's grain to its own placement, even on the turntable.
+      #ifdef USE_INSTANCING
+        vec3 anchor = instanceMatrix[3].xyz;
+      #else
+        vec3 anchor = modelMatrix[3].xyz;
+      #endif
+      if (wood || lime) offset += fract(vec2(dot(anchor,vec3(.31,2.19,.87)),dot(anchor,vec3(.79,1.47,.36))));
       surfaceUV = v * repeatUV + offset;
       finish = vec3(tile, hemp ? .95 : iron || brass ? .68 : wood ? .93 : lime ? .72 : .22);
     `)

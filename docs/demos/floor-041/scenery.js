@@ -423,8 +423,8 @@ export function buildCoast({
     return { p, block, panel }
   }
 
-  const {crate, lobsterPot} = fishingGear({frame, ball, leaf, rod, rim, rand})
-  const stair = stoneSteps({box,cyl,ball,rod,cluster})
+  const {crate, lobsterPot} = fishingGear({frame, obj, rod, rim, rand})
+  const stair = stoneSteps({obj,box,cyl,ball,rod,cluster})
 
   function house(x, y, z, w, d, floors, a = 0, near = false) {
     const wall = pick([0xfff9ea, 0xffefcc, 0xffd5a0, 0xfffefa, 0xffb997, 0xfffaf3, 0xffdfb4, 0xf4f8eb])

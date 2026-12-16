@@ -1,4 +1,15 @@
-import { TextureLoader, SRGBColorSpace } from '../three.module.min.js'
+import { TextureLoader, SRGBColorSpace, CatmullRomCurve3, Vector3, TubeGeometry } from '../three.module.min.js'
+import { boards, turned } from './profiles.js'
+import { archStone } from './architecture/stone.js'
+
+const stones = new Map()
+const arm = new TubeGeometry(new CatmullRomCurve3([
+  [0,.394,.216],[0,.547,.205],[0,.723,.132],[0,.772,.022],[0,.767,-.17],[0,.755,-.32],
+].map(v=>new Vector3(...v))),16,.032,8)
+const bowl = turned([[.273,.044],[.3,.094],[.38,.172],[.444,.29],[.469,.43],
+  [.46,.545],[.427,.656],[.359,.767],[.352,.821],[.369,.857]],32)
+const lip = turned([[.351,.792],[.39,.809],[.408,.845],[.4,.879],[.377,.9],
+  [.34,.902],[.321,.877],[.323,.816]],32)
 
 // Share one face between the street, the gallery model and its thumbnails.
 const sign = await new TextureLoader().loadAsync(new URL('./cafe-sign.svg', import.meta.url).href)
@@ -26,10 +37,21 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
     biscuit = 0xcf8641,
     berry = 0xa52745
 
-  function arch(x, y, z, R, w, c) {
-    for (let j = 0; j < 20; j++) {
-      let a = ((j + 0.5) * pi) / 20
-      box(c, x + R * cos(a), y + R * sin(a), z, w, R * 0.16, w * 1.3, 0, 0, a)
+  function arch(x, y, z, R, w, c, depth = w*1.3) {
+    const trim = w < .1, count = trim ? 1 : 19, step = pi/count
+    const key = [R,w,depth].join('/')
+    if (!stones.has(key)) {
+      const shape = (extra,bevel) =>
+        archStone(R-w/2-extra,R+w/2+extra,step,depth,bevel,trim ? 56 : 3,trim ? 0 : .003)
+      stones.set(key,trim ? [shape(0,.006)] : [shape(0,.013),shape(0,.021),shape(.062,.021)])
+    }
+    const cuts = stones.get(key)
+    const hues = c===stone ? [c,0xe1b889,0xd5ab80,0xe5bf94] : [c,0xffe2b6,0xf6d39f,0xffebc2]
+    for (let j=0; j<count; j++) {
+      const a = (j+.5)*step, crown = !trim && j===(count-1)/2
+      const cut = crown ? 2 : !trim && j%3===1 ? 1 : 0
+      const dz = trim ? 0 : crown ? .042 : .012*sin(j*4.3+x)
+      obj(cuts[cut],crown ? cream : hues[j%4],x,y,z+dz,1,1,crown ? 1.1 : 1,0,0,a)
     }
   }
 
@@ -60,20 +82,17 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
       )
   }
   function pot(x, z) {
-    obj(sphere, cream, x, 0.485, z, 0.464, 0.52, 0.464)
-    for (let [h, radius] of [
-      [0.08, 0.32],
-      [0.24, 0.426],
-      [0.63, 0.457],
-      [0.835, 0.4],
-      [0.885, 0.408],
-    ])
-      cyl(x, h, z, radius, 0.062, blue)
+    obj(bowl,cream,x,0,z,1,1,1)
+    obj(lip,blue,x,0,z,1,1,1)
+    cyl(x,.042,z,.3,.084,blue)
+    cyl(x,.833,z,.326,.032,0x57341c)
+    for (const [h,r] of [[.245,.426],[.64,.437],[.69,.409]]) rim(x,h,z,r,.014,blue,pi/2)
     for (let j = 0; j < 24; j++) {
       let a = (j * pi) / 12
-      ball(blue, x + 0.456 * cos(a), 0.43 + sin(6 * a) * 0.065, z + 0.456 * sin(a), 0.043, 0.054, 0.043)
+      const r = .464+.004*sin(j*3)
+      ball(j%3 ? blue : 0x3677a2,x+r*cos(a),.44+.023*sin(3*a+x),z+r*sin(a),
+        .036,.087+.009*cos(5*a),.014,0,pi/2-a,j%2 ? .54 : -.54)
     }
-    cyl(x, 0.82, z, 0.365, 0.14, wood)
     flowers(x, 0.9, z, 0.8)
   }
 
@@ -238,17 +257,18 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
   }
 
   function bench(x) {
-    for (let j = 0; j < 4; j++) box(0xb0723e, x, 0.43, 8.09 + j * 0.135, 1.94, 0.075, 0.12)
-    for (let j = 0; j < 3; j++) box(wood, x, 0.63 + j * 0.157, 8.017, 1.94, 0.13, 0.07)
+    for (let j=0; j<4; j++)
+      obj(boards[j%3],[0xaf703e,0xb57949,0xaa6739,0xb07141][j],x,.43,8.09+j*.135,1.94+.012*sin(x+j),.075,.122)
+    for (let j=0; j<3; j++)
+      obj(boards[j],[wood,0x9f5b34,0xac693e][j],x,.63+j*.157,8.043,1.94,.13,.07,0,0,.003*cos(j+x))
     for (let q of [-0.77, 0.77]) {
       box(iron, x + q, 0.51, 8, 0.063, 1.02, 0.069)
       box(iron, x + q, 0.214, 8.57, 0.067, 0.43, 0.064)
-      rim(x + q, 0.557, 8.32, 0.25, 0.027, iron, 0, pi / 2)
-    }
-    for (let s of [-1, 1]) {
-      let u = x + s * 0.77
-      for (let y of [0.635, 0.79, 0.95]) ball(gold, u, y, 8.068, 0.026, 0.026, 0.026)
-      box(iron, u, 0.798, 8.31, 0.079, 0.058, 0.643)
+      box(iron,x+q,.368,8.29,.081,.063,.644)
+      obj(arm,iron,x+q,0,8.32,1,1,1)
+      obj(boards[0],wood,x+q,.805,8.294,.48,.044,.095,0,pi/2)
+      for (const y of [.63,.944]) ball(gold,x+q,y,8.08,.022,.022,.013)
+      for (const z of [8,8.57]) cyl(x+q,.024,z,.068,.048,iron)
     }
   }
 
@@ -367,10 +387,7 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
     for (let j = 0; j < 3; j++) {
       let x = -19.1 + j * 4.1
       balcony(x)
-      for (let k = 0; k < 18; k++) {
-        let a = ((k + 0.5) * pi) / 18
-        box(k % 2 ? 0xf7d5a2 : 0xffebc2, x + 2.046 * cos(a), 2.24 + 2.046 * sin(a), -2.645, 0.416, 0.34, 0.12, 0, 0, a)
-      }
+      arch(x,2.24,-2.645,2.046,.416,0xf7d5a2,.12)
       arch(x, 2.24, -2.56, 1.84, 0.055, 0xaf7846)
 
       for (let k = 0; k < 2; k++) {

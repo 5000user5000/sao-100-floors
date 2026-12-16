@@ -1,3 +1,5 @@
+import { archStone, casting } from './stone.js'
+
 // The gate is visible at arm's length. Reuse each curved profile across its
 // instances without increasing the segment counts of the distant town.
 export function gateDetails({T, obj, box, cream, blue, iron, gold, brass}) {
@@ -9,31 +11,12 @@ export function gateDetails({T, obj, box, cream, blue, iron, gold, brass}) {
   const sphere = (c,x,y,z,r,h=r,d=r) => obj(bead,c,x,y,z,r,h,d)
   const cylinder = (x,y,z,r,h,c) => obj(post,c,x,y,z,r,h,r)
   const circle = (x,y,z,r) => obj(ring,brass,x,y,z,r,r,r)
-  function casting(shape, depth, bevel) {
-    const g = new T.ExtrudeGeometry(shape, {
-      depth: depth - 2*bevel, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1,
-    })
-    return g.translate(0,0,bevel-depth/2)
-  }
 
   // Cut the stone and enamel on concentric arcs. The radial seams have a
   // constant angular width, so the inner corners no longer intersect.
   function course(inner, outer, count, z, depth, bevel, colours, studded = false) {
     const start = .143, step = (pi-2*start)/count
-    const half = step/2 - (count === 1 ? 0 : (bevel+.003)/inner)
-    const segments = Math.ceil(96/count)
-    const shape = new T.Shape()
-    for (let i=0; i<=segments; i++) {
-      const a = half*(2*i/segments-1), r = outer-bevel
-      if (!i) shape.moveTo(r*cos(a),r*sin(a))
-      else shape.lineTo(r*cos(a),r*sin(a))
-    }
-    for (let i=segments; i>=0; i--) {
-      const a = half*(2*i/segments-1), r = inner+bevel
-      shape.lineTo(r*cos(a),r*sin(a))
-    }
-    shape.closePath()
-    const block = casting(shape,depth,bevel)
+    const block = archStone(inner,outer,step,depth,bevel,Math.ceil(96/count),count===1 ? 0 : .003)
     for (let i=0; i<count; i++) {
       const a = start + step*(i+.5)
       obj(block,colours[i%colours.length],0,4.3,z,1,1,1,0,0,a)

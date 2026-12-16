@@ -1,4 +1,5 @@
 import { gateDetails } from './assets/architecture/gate.js'
+import { sceneProfiles } from './assets/profiles.js'
 import { plantSprays } from './assets/vegetation/sprays.js'
 import { surfaceAtlas } from './assets/materials/surfaces.js'
 import { townKit } from './assets/town.js'
@@ -1479,15 +1480,16 @@ const eased = new T.BoxGeometry(1, 1, 1, 3, 3, 3)
 }
 const cells = new Map()
 for (let [g, arr] of batches) {
+  const profile = sceneProfiles.get(g)
   for (let item of arr) {
     const e = item[0].elements,
       sz = Math.hypot(e[0], e[1], e[2]),
       h = Math.hypot(e[4], e[5], e[6])
-    let geom = g
+    let geom = profile ?? g
     const x = e[12],
       z = e[14],
       far = (Math.abs(x) > 38 && !(x < -34 && x > -76 && z > -14 && z < 16) && !(x > 33 && x < 50 && z > -4 && z < 14)) || z > 35 || z < -26
-    if (g.type === 'TorusGeometry' && (sz < 0.156 || (far && sz < 1.6))) {
+    if (!profile && g.type === 'TorusGeometry' && (sz < 0.156 || (far && sz < 1.6))) {
       const gauge = Math.max(0.025, Math.round(g.parameters.tube * 32) / 32)
       if (!lowRings.has(gauge)) lowRings.set(gauge, new T.TorusGeometry(1, gauge, 4, 12))
       geom = lowRings.get(gauge)

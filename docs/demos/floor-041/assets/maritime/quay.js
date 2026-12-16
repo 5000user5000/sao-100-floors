@@ -1,6 +1,8 @@
 import { chalk, honey, navy, indigo, cedar, oak, rope } from '../materials/palette.js'
+import { streetLamp } from '../street/lamp.js'
 
-export function quayKit({box, cyl, ball, rod, rim, obj, cone, face, rand}) {
+export function quayKit({box, cyl, ball, rod, rim, obj, face, rand}) {
+  const placeLamp = streetLamp({cyl,obj})
   const {sin, cos, PI:pi} = Math
   const signs = [-1,1], red = 0xdc4931, teal = 0x19838d
   const pick = a => a[Math.floor(rand()*a.length)]
@@ -25,15 +27,7 @@ export function quayKit({box, cyl, ball, rod, rim, obj, cone, face, rand}) {
     for (let y of [-0.81, 0.27, 0.9]) cyl(x, y, z, 0.18, 0.091, navy)
     cyl(x, 1.038, z, 0.162, 0.029, cedar)
     for (let j = 0; j < 4; j++) rim(x, 0.59 + j * 0.054, z, 0.183, 0.03, rope, pi / 2)
-    if (lamp) {
-      cyl(x, 2.13, z, 0.073, 2.3, navy)
-      for (let y of [1.12, 1.26, 2.84, 3.03, 3.68]) cyl(x, y, z, 0.133, 0.072, honey)
-      cyl(x, 3.35, z, 0.206, 0.56, 0xffde91)
-      for (let s of signs) for (let t of signs) cyl(x + s * 0.151, 3.35, z + t * 0.151, 0.019, 0.61, navy)
-      cyl(x, 3.025, z, 0.27, 0.08, navy)
-      obj(cone, navy, x, 3.82, z, 0.376, 0.424, 0.376)
-      ball(honey, x, 4.06, z, 0.077, 0.1, 0.077)
-    }
+    if (lamp) placeLamp(x,0,z,true)
   }
   function keg(x, z) {
     const staves = 18
