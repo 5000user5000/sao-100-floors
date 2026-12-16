@@ -2,9 +2,9 @@
 import * as THREE from "three";
 import { AincradClock, jstToMs } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
-import { TD_FREEZE, TD_FREEZE_T, camera, postGeo, renderer, scene, state } from "./core/ctx.js?v=f10d";
-import { TD_F81_VIS_GLSL, TD_LIGHT, cloudBounceLight, hemiLight, setDayNight, sunLight } from "./lighting.js?v=f10d";
-import { CLOUD_PRESETS, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=f10d";
+import { TD_FREEZE, TD_FREEZE_T, camera, postGeo, renderer, scene, state } from "./core/ctx.js?v=f10e";
+import { TD_F81_VIS_GLSL, TD_LIGHT, cloudBounceLight, hemiLight, setDayNight, sunLight } from "./lighting.js?v=f10e";
+import { CLOUD_PRESETS, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=f10e";
 
 // ───────────────────────── F-3s：接入共用天空（docs/shared/sky/，不改共用檔案）─────────────────────────
 // 方向、太陽、月亮、星星、天空盒全部由 AincradSky／AincradClock 提供；第 80 層自己負責第 81 層底盤、腳下雲海、曝光、霧濃度，

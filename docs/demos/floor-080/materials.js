@@ -1,8 +1,8 @@
 // F-10b：材質（PBR 貼圖組、makeSurfaceMat、pbrMats、道具風化）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { createPropLoader } from "./prop-loader.js";
-import { moodUniforms, renderer, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=f10d";
-import { tdAttachLight } from "./lighting.js?v=f10d";
+import { moodUniforms, renderer, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=f10e";
+import { tdAttachLight } from "./lighting.js?v=f10e";
 
 const TD_PROP_AGE = { value: 0.72 };
 function attachPropWeather(mat, slug) {

@@ -1,9 +1,9 @@
 // F-10c：後製（品質預設、render target、bloom 鏈、合成）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL } from "../cinema-chunks.js";
-import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=f10d";
-import { sunLight } from "../lighting.js?v=f10d";
-import { pbrMats, pbrSuites } from "../materials.js?v=f10d";
+import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=f10e";
+import { sunLight } from "../lighting.js?v=f10e";
+import { pbrMats, pbrSuites } from "../materials.js?v=f10e";
 
 const cloudUniforms = {
   uTime: tdSharedTime,
