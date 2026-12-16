@@ -398,7 +398,8 @@ const bgm=new mod.BgmCrossfader({tracks:BGM.tracks});
 if(!bgm||typeof bgm.play!=='function')throw new Error('BgmCrossfader unavailable');
 BGM.bgm=bgm;
 if(typeof bgm.unlock==='function')bgm.unlock();
-if(typeof bgm.setVolume==='function')bgm.setVolume(AU.muted?0:BGM.vol);
+if(typeof bgm.setMuted==='function')bgm.setMuted(AU.muted);
+if(typeof bgm.setMasterVolume==='function')bgm.setMasterVolume(BGM.vol);
 BGM.cur=bgmZone();
 bgm.play(BGM.cur,{fadeInMs:2200});
 }catch(e){BGM.bgm=null;/* fallback 程序合成音效 */}
@@ -415,10 +416,8 @@ try{BGM.bgm.play(zone,{fadeInMs:1400});}catch(e){BGM.bgm=null;}
 function applyBgmVolume(){
 if(!BGM.bgm)return;
 try{
-if(typeof BGM.bgm.setVolume==='function')BGM.bgm.setVolume(AU.muted?0:BGM.vol);
-else if(AU.muted&&typeof BGM.bgm.pause==='function')BGM.bgm.pause();
-else if(!AU.muted&&BGM.cur&&typeof BGM.bgm.play==='function')
-BGM.bgm.play(BGM.cur,{fadeInMs:600});
+if(typeof BGM.bgm.setMuted==='function')BGM.bgm.setMuted(AU.muted);
+if(typeof BGM.bgm.setMasterVolume==='function')BGM.bgm.setMasterVolume(BGM.vol);
 }catch(e){/* 共用模組音量控制失敗不影響遊戲 */}
 }
 /* ---------- 遊戲狀態 ---------- */

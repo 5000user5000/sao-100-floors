@@ -326,7 +326,7 @@ v2 已合併並部署上線（PR #279）。3D 版以**相對路徑漸進載入**
 `town` 影鐘鎮／`plains` 太陽平原／`combat` 校準石門（搶時）／`boss` 守晷者，
 依區域切歌（`fadeInMs` 2200 進場、1400 切換），共用模組內建防抖與頁籤隱藏暫停。
 `unlock()` 綁「開始潛行」按鈕（使用者手勢，符合自動播放政策）；
-M 靜音以 `setVolume(0)` 一併控制（API 不存在時 pause/resume 兜底）。
+M 靜音以共用 API `setMuted(flag)`／`setMasterVolume(vol)` 控制。
 模組載入失敗或本地預覽時：3D fallback 既有自製切歌淡入淡出，
 2D fallback 程序合成音效，皆不白屏、不擋遊戲。
 
@@ -337,10 +337,11 @@ M 靜音以 `setVolume(0)` 一併控制（API 不存在時 pause/resume 兜底�
 Yale BSC5 9096 星、IMO 流星雨全塔同步）。
 **整合方式（誠實註記）**：白天（晨影／正午／昏影）維持人工天穹日晷光循環為權威——
 影子同時是地圖與時鐘，不被真實太陽位置覆寫；僅夜幕時段（循環 85–120 秒）
-讓共用天空接管星空／月相／流星雨呈現，`applyLighting({sun,hemi,fog,weight})`
-以混合權重（夜幕進出各 4 秒淡入淡出）疊加，不改平行光方向與影子／熱壓判定。
-preset 草稿：`demo/sky-preset-floor-020.json`（正午強光色調、夜幕 3400–3800K、
-薄雲不遮影線、無雨雪無極光、真實月相、`dome.areas` 上層底盤／中央鋼柱／外緣護欄遮擋）；
+讓共用天空接管星空／月相／流星雨呈現：`const ms=clock.tick(dt); sky.update(ms,dt)`，
+`applyLighting({hemi,fog})` 不傳 sun/weight 且僅夜幕期間呼叫，保護日晷影子方向與熱壓判定。
+preset 草稿：`demo/sky-preset-floor-020.json`，嚴格符合 `sky-preset.schema.json`
+（additionalProperties:false；正午強光、薄雲不遮影線、weather clear、真實月相 forcePhase:null、
+`dome.areas` 三區 ring/disk blocked、`lightingFrom:"dome"`）；
 上游正式位置應為 `docs/shared/sky/presets/floor-020.json`，
 並於 `docs/shared/sky/presets/index.json` 的 `presets` 陣列登記 `"floor-020"`
 （作者 chun-yu 確認 `loadPreset` 吃任意相對路徑，站長決定為準）；
@@ -351,5 +352,5 @@ v0.3 意見徵求至 2026/12/19（Discussion #340）。
 
 - BGM／天空共用模組需部署到 `docs/demos/floor-020/` 後相對路徑才成立；
   本地預覽走 fallback，實機效果（切歌防抖、星空亮度與管線色調）待部署後真人驗收。
-- 天空 preset 欄位依公告可覆寫範圍撰寫，若與 v0.2 schema 不符以作者 schema 為準調整。
+- 天空 preset 已依維護者指正重寫為 schema 合法欄位（PR #349 review 修正）。
 - 維持 🟣；🟢 待八大鐵律＋兩位真人一鏡到底簽核。
