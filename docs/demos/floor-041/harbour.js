@@ -658,7 +658,7 @@ export function harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, 
   }
   planter(4.43, 9.48, 1.01, 1, true)
   planter(-4.15, 9.55, 1.13, -1)
-  planter(20.12, 9.52, 0.89, -1)
+  planter(19.6, 9.48, 0.89, -1)
   const leaves = bake()
   leaves.castShadow = true
 

@@ -90,6 +90,23 @@
         background: #fff8e6;
         color: #143b5c;
       }
+      #catTools {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        top: max(76px, 11%);
+      }
+      #catTools[hidden] { display: none }
+      #catTools button { padding: 7px 12px }
+      #catJump { color: #15334c; background: #fff5d7 }
+      #catJump:disabled { opacity: .62; cursor: default }
+      @media (max-width: 1000px) {
+        body:has(#material-preview) #catTools { top: auto; bottom: 88px }
+      }
+      @media (max-width: 600px) {
+        #catTools { top: 115px }
+        #catTools button { font-size: 12px; padding: 7px 8px }
+      }
       #pins button {
         position: absolute;
         transform: translate(-50%, -50%);
@@ -281,6 +298,15 @@
         }
       }
 
+      #material-preview {
+        position: absolute;
+        top: calc(100% - 48px);
+        right: 3vw;
+      }
+      #material-preview button {
+        padding: 7px 9px;
+        font-size: 12px;
+      }
       #survey {
         position: absolute;
         left: 50%;
@@ -329,6 +355,7 @@
           aria-label="返回百層觀測塔"
           ><small>‹ 041　永夏海岸</small></a
         >
+        <a href="./showcase.html" style="pointer-events:auto;color:white;font-size:13px;margin-left:12px">素材圖鑑</a>
         <h1>Whitecat Coast</h1>
       </div>
       <nav>
