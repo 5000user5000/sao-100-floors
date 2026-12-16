@@ -93,6 +93,34 @@ describe('deriveStats', () => {
   });
 });
 
+describe('moveSpeed', () => {
+  const light = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword] }, R);
+  test('proposal in #315: walk 2.0 / run 4.5 / sprint 6.5 m/s at move_mult 1', () => {
+    assert.equal(light.move_mult, 1);
+    assert.equal(S.moveSpeed('walk', light, R), 2.0);
+    assert.equal(S.moveSpeed('run', light, R), 4.5);
+    assert.equal(S.moveSpeed('sprint', light, R), 6.5);
+  });
+  test('actual = base × move_mult × terrain factor', () => {
+    const heavy = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword, plate, towerShield, potions] }, R);
+    assert.equal(heavy.load_tier, 'heavy');
+    assert.ok(heavy.move_mult < 1);
+    near(S.moveSpeed('run', heavy, R, { terrain_mult: 0.8 }), 4.5 * heavy.move_mult * 0.8);
+  });
+  test('a locked sprint falls back to run; a move lock gives 0', () => {
+    const over = { ...light, locks: ['sprint'] };
+    assert.equal(S.moveSpeed('sprint', over, R), 4.5);
+    const para = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword], statuses: ['paralysis'] }, R);
+    assert.equal(S.moveSpeed('run', para, R), 0);
+  });
+  test('a floor override replaces the base; no base at all throws', () => {
+    assert.equal(S.moveSpeed('run', light, R, { base: { walk_m_s: 1.4, run_m_s: 5.0, sprint_m_s: 7.0 } }), 5.0);
+    const { base_speed, ...bare } = R;
+    assert.throws(() => S.moveSpeed('run', light, bare), /base_speed/);
+    assert.throws(() => S.moveSpeed('jog', light, R), /unknown mode/);
+  });
+});
+
 describe('spend', () => {
   const d = S.deriveStats({ level: 22, str: 33, agi: 30, gear: [ironSword] }, R);
 

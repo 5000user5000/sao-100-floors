@@ -7,6 +7,15 @@ export type ActionId =
   | 'sprint' | 'dodge' | 'backstep' | 'jump' | 'attack' | 'skill'
   | 'guard' | 'just_parry' | 'item' | 'crystal' | 'voice' | 'move';
 
+export type MoveMode = 'walk' | 'run' | 'sprint';
+
+/** Tower-wide base speeds in m/s (optional section, under discussion in #315). */
+export interface BaseSpeed {
+  walk_m_s: number;
+  run_m_s: number;
+  sprint_m_s: number;
+}
+
 export type Slot = 'main_hand' | 'off_hand' | 'coat_armor' | 'boots' | 'accessory' | 'pack';
 export type ZeroPolicy = 'broken_repairable' | 'shatter';
 export type Rarity = 'Common' | 'Uncommon' | 'Rare' | 'LastAttackBonus';
@@ -97,6 +106,8 @@ export interface StatsRules {
   version: string | number;
   attributes: { base_str: number; base_agi: number; points_per_level: number; level_cap: number; [k: string]: unknown };
   carry: { base_kg: number; per_str_kg: number; [k: string]: unknown };
+  /** Optional; moveSpeed() throws when it is missing and no override is passed. */
+  base_speed?: BaseSpeed;
   load_tiers: LoadTier[];
   attack_speed: {
     agi_max_bonus: number; agi_half: number; weight_ref_kg: number; weight_exp: number;
@@ -214,6 +225,9 @@ export interface ArmsBlastHit {
 export declare function hpMax(level: number): number;
 export declare function strRequired(item: Pick<Item, 'weight_kg' | 'strata_act' | 'str_required'>, rules: StatsRules): number;
 export declare function deriveStats(input: CharacterInput, rules: StatsRules): DerivedStats;
+/** base × move_mult × terrain_mult; a locked sprint falls back to run; a 'move' lock gives 0. */
+export declare function moveSpeed(mode: MoveMode, d: Pick<DerivedStats, 'move_mult' | 'locks'>, rules: StatsRules,
+  opts?: { terrain_mult?: number; base?: BaseSpeed }): number;
 export declare function actionCost(action: ActionId, d: DerivedStats, rules: StatsRules, ctx?: ActionContext): number;
 export declare function spend(state: StaminaState, action: ActionId, d: DerivedStats, rules: StatsRules,
   ctx?: ActionContext): { ok: boolean; state: StaminaState };

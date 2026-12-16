@@ -19,6 +19,7 @@ export function withRules(rules, patch = {}) {
 /**
  * profile = {
  *   hp_max,                       // fixed HP max (e.g. a demo that always has 1000 HP)
+ *   base_speed: { walk_m_s, run_m_s, sprint_m_s },  // the floor's own base speeds (state the reason in the floor docs)
  *   durability: { low_ratio, low_damage_mult, min_ratio, percent_decimals },  // percent_decimals: round the % like the old code
  *   stamina: {
  *     sp_max, regen_per_s, regen_delay_s,  // fixed values instead of the attribute formulas
@@ -34,6 +35,7 @@ export function fromLegacy(rules, profile = {}) {
   const st = profile.stamina || {};
   const du = profile.durability || {};
   const patched = withRules(rules, {
+    ...(profile.base_speed ? { base_speed: profile.base_speed } : {}),
     durability: pick(du, ['low_ratio', 'low_damage_mult']),
     stamina: {
       ...pick(st, ['regen_delay_s', 'require_full_cost', 'exhaustion']),

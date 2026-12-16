@@ -43,13 +43,22 @@ def validate(data: object, schema: dict) -> list[str]:
     return [f"{'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}" for e in errors]
 
 
+def check_rules(data: dict) -> list[str]:
+    """Checks JSON Schema cannot express (run only after the schema passes)."""
+    problems = []
+    speed = data.get("base_speed")
+    if speed and not speed["walk_m_s"] <= speed["run_m_s"] <= speed["sprint_m_s"]:
+        problems.append("base_speed: expected walk_m_s <= run_m_s <= sprint_m_s")
+    return problems
+
+
 def render(yaml_path: Path = YAML_PATH, schema_path: Path = SCHEMA_PATH) -> str:
     """Return the JSON text for the given YAML, or raise ValueError listing schema errors."""
     raw = yaml_path.read_bytes()
     data = yaml.safe_load(raw.decode("utf-8"))
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
-    problems = validate(data, schema)
+    problems = validate(data, schema) or check_rules(data)
     if problems:
         raise ValueError("\n".join(problems))
     rel = yaml_path.relative_to(ROOT).as_posix() if yaml_path.is_relative_to(ROOT) else yaml_path.name

@@ -1,11 +1,13 @@
 // Type declarations for legacy.js (hand-written). See stats-core.d.ts for the shared types.
 import type {
-  StatsRules, CharacterInput, DerivedStats, StaminaState, StaminaInput, Item, StaminaCosts, WearEvent, ZeroPolicy,
+  StatsRules, CharacterInput, DerivedStats, StaminaState, StaminaInput, Item, StaminaCosts, WearEvent, ZeroPolicy, BaseSpeed,
 } from './stats-core.js';
 
 export interface LegacyProfile {
   /** Fixed HP max (e.g. a demo that always has 1000 HP). */
   hp_max?: number;
+  /** The floor's own base speeds (state the reason in the floor docs). */
+  base_speed?: BaseSpeed;
   durability?: {
     low_ratio?: number;
     low_damage_mult?: number;

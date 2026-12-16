@@ -136,3 +136,14 @@ describe('floor 056: own stamina bar (docs/demos/floor-056/js/systems/combat.js)
     assert.equal(shared.sp_regen_per_s, R.stamina.regen_per_s);
   });
 });
+
+describe('base_speed in a legacy profile', () => {
+  test("a floor's own base speeds replace the shared ones without touching the original rules", () => {
+    const own = { walk_m_s: 1.4, run_m_s: 5.0, sprint_m_s: 7.0 };   // example numbers, not a real floor's
+    const L = fromLegacy(R, { base_speed: own });
+    const d = L.derive({ level: 1, str: 0, agi: 0, gear: [] });
+    assert.equal(S.moveSpeed('run', d, L.rules), 5.0 * d.move_mult);
+    assert.equal(S.moveSpeed('run', d, R), 4.5 * d.move_mult);
+    assert.deepEqual(R.base_speed, { walk_m_s: 2.0, run_m_s: 4.5, sprint_m_s: 6.5 });
+  });
+});

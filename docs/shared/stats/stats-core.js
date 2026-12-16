@@ -59,6 +59,19 @@ export function deriveStats({ level, str, agi, gear = [], statuses = [], needs }
   };
 }
 
+// movement speed in m/s. mode = 'walk' | 'run' | 'sprint'.
+// actual = base (rules.base_speed, or opts.base for a floor override) × d.move_mult × opts.terrain_mult.
+// A locked sprint falls back to run; anything that locks 'move' (paralysis, guard break) gives 0.
+export function moveSpeed(mode, d, rules, opts = {}) {
+  const base = opts.base ?? rules.base_speed;
+  if (!base) throw new Error('moveSpeed: rules.base_speed is not set (pass opts.base for a floor override)');
+  const v = base[`${mode}_m_s`];
+  if (v == null) throw new Error(`moveSpeed: unknown mode '${mode}' (walk | run | sprint)`);
+  if (d.locks.includes('move')) return 0;
+  const speed = mode === 'sprint' && d.locks.includes('sprint') ? base.run_m_s : v;
+  return speed * d.move_mult * (opts.terrain_mult ?? 1);
+}
+
 // cost of one action, before checking locks
 export function actionCost(action, d, rules, ctx = {}) {
   const C = rules.stamina.costs;

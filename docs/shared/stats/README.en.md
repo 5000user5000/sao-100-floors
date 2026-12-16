@@ -10,7 +10,7 @@ Tower-wide character stat logic: attributes, carry load, attack speed, stamina, 
 
 | File | Contents |
 |---|---|
-| `stats-core.js` | Main module: `hpMax`, `deriveStats`, `actionCost`, `spend`, `staminaTick`, `skillTiming`, `applyWear`, `damageMultFromDurability`, `armsBlastWear` |
+| `stats-core.js` | Main module: `hpMax`, `deriveStats`, `moveSpeed`, `actionCost`, `spend`, `staminaTick`, `skillTiming`, `applyWear`, `damageMultFromDurability`, `armsBlastWear` |
 | `legacy.js` | `fromLegacy()`: lets an existing floor keep its own numbers and adopt the module step by step (see "Existing floors" below) |
 | `stats-core.d.ts`, `legacy.d.ts` | Hand-written type declarations, picked up automatically by editors and TypeScript. `test/types-sync.test.js` checks they match the module exports |
 | `stats-rules.json` | **Generated, do not edit.** Built from [`systems/stats/stats-rules.yaml`](../../../systems/stats/stats-rules.yaml) |
@@ -58,6 +58,10 @@ Start `stamina` at `{ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 }
 ### Dodge and sprint
 
 A dodge (`dodge`; `backstep` when no direction is held) costs stamina once, through `spend()`, when it is pressed. If the key stays held, pass `sprinting: true` to `staminaTick()` after the dodge: there is no second start cost. Sprinting drains `sprint_per_s` (8) per second in combat and `sprint_out_of_combat_per_s` (recommended 0) out of combat. The floor decides `in_combat` and passes it in; when it is missing, the module assumes combat. Key bindings come from [RFC-0004](../../../rfcs/0004-unified-desktop-input.md) (#317), where `move.sprint` triggers all three actions.
+
+### Movement speed
+
+`moveSpeed('walk' | 'run' | 'sprint', d, rules, { terrain_mult })` returns metres per second: `base_speed` (proposed walk 2.0, run 4.5, sprint 6.5; under discussion in #315) × `d.move_mult` × the floor's own terrain factor. A locked sprint falls back to run; a `move` lock gives 0. A floor that keeps its own base speeds passes `{ base: { walk_m_s, run_m_s, sprint_m_s } }` or sets `base_speed` in its legacy profile, and states the reason in the floor docs.
 
 ### Deliberately no default
 

@@ -43,6 +43,18 @@
       }
     },
 
+    "base_speed": {
+      "type": "object",
+      "description": "Optional tower-wide base movement speeds in m/s (under discussion in #315). Actual speed = base × move_mult × the floor's own terrain factor. Floors may override with a stated reason. build_stats_rules.py also checks walk ≤ run ≤ sprint.",
+      "required": ["walk_m_s", "run_m_s", "sprint_m_s"],
+      "additionalProperties": false,
+      "properties": {
+        "walk_m_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 30, "description": "Walking." },
+        "run_m_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 30, "description": "Default movement (running)." },
+        "sprint_m_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 30, "description": "Sprint (RFC-0004 move.sprint held). Its stamina cost is in stamina.costs." }
+      }
+    },
+
     "load_tiers": {
       "type": "array",
       "minItems": 2,

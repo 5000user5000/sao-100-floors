@@ -122,6 +122,19 @@ affects:
 - 數字感覺：Lv.1 起始（劍 1.4 kg＋布甲 2.4 kg＋20 瓶藥水 6 kg）＝ 9.8 / 21.5 kg，**標準**。Lv.100 均衡配點（STR 160）上限 44 kg；同等級純 AGI 路線（STR 87）上限 33 kg，穿重甲＋塔盾＋戰錘（18.8 kg）仍是標準，再多背 10 kg 素材就進入重裝。
 - **樓層體重**：第 11 層吊橋的承重判定「玩家體重＋裝備＋貨物」由樓層自己加上體重，共用模組只提供 `load_kg`。
 
+**基準移動速度（選填，#315 討論中）**：本提案原本只規定速度「倍率」（`move_mult`），沒有規定基準速度，所以各層各寫各的；依 #315 補充留言的盤點，走路從 1.4 到 10.2 m/s、跑步從 5.0 到 18 m/s 都有（F021、F028、F041、F080）。建議在 `stats-rules.yaml` 加一組全塔基準值：
+
+| 模式 | 鍵 | 建議值 | 說明 |
+| :--- | :--- | ---: | :--- |
+| 走路 | `base_speed.walk_m_s` | 2.0 m/s | |
+| 跑步 | `base_speed.run_m_s` | 4.5 m/s | 預設的移動 |
+| 疾跑 | `base_speed.sprint_m_s` | 6.5 m/s | RFC-0004 的 `move.sprint` 長按；體力消耗見 §2.5 |
+
+- **實際速度 = 基準值 × `move_mult`（負重、狀態、裝備）× 樓層自己的地形係數**（沙地、雪地等由樓層決定）。疾跑被鎖住時（超載、力竭）退回跑步速度；被鎖住移動時（麻痺、破防）為 0。
+- 這一段是**選填**：schema 不要求它；建置程式另外檢查「走路 ≤ 跑步 ≤ 疾跑」。
+- 樓層可以為了玩法覆寫（`moveSpeed()` 的 `opts.base`，或舊設定的 `base_speed`），但建議在樓層文件寫明理由，方便別人參考。已經寫好的樓層不需要馬上改，只在接入共用模組時再對齊。
+- 數字只是起點：整體要快一點或慢一點、要不要把「跑步」和「疾跑」合成一段，見 §5。
+
 ### 2.3 裝備耐久（Durability）與 Arms Blast
 
 **磨損**（每次事件扣的耐久點數，樓層可乘環境倍率 `env_mult`）：
@@ -285,6 +298,7 @@ version: "0.1.0"
 magic_allowed: false
 attributes: { points_per_level: 3, stats: ["str", "agi"], base_str: 10, base_agi: 10, seed_vit_mapping: "none", level_cap: 135 }
 carry: { base_kg: 20, per_str_kg: 0.15 }
+base_speed: { walk_m_s: 2.0, run_m_s: 4.5, sprint_m_s: 6.5 }   # 選填，#315 討論中
 attack_speed: { agi_max_bonus: 0.30, agi_half: 150, weight_ref_kg: 1.2, weight_exp: 0.2,
                 str_req_per_kg_per_act: 6, under_str_floor: 0.75, min: 0.75, max: 1.30, post_motion_floor_ms: 400 }
 stamina:
@@ -350,6 +364,7 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 | :--- | :--- |
 | `hpMax(level)` | CORE_MECHANICS 的 HP 公式 |
 | `deriveStats({ level, str, agi, gear, statuses, needs }, rules)` | 算出 HP 上限、負重與負重等級、移速、SP 上限與回復、消耗倍率、攻速倍率、武器 STR 需求、被鎖定的動作 |
+| `moveSpeed(mode, derived, rules, { terrain_mult, base })` | 移動速度（m/s）：`base_speed` × `move_mult` × 地形係數；疾跑被鎖住時退回跑步 |
 | `actionCost(action, derived, rules, ctx)` | 單一動作的 SP 消耗 |
 | `spend(state, action, derived, rules, ctx)` | 扣體力，處理力竭與破防，回傳新狀態 |
 | `staminaTick(state, dt, { sprinting, guarding, in_combat }, derived, rules)` | 每幀更新體力；非戰鬥疾跑的消耗讀 `sprint_out_of_combat_per_s`（常數表沒有這個值時直接報錯） |
@@ -501,7 +516,8 @@ export function staminaTick(state, dt, input, d, rules) {
 6. **Arms Blast**：預設一般攻擊和劍技都能觸發（原作的例子就是劍技，見 §2.3）。劍技觸發要不要另外加條件或降低機率？160 ms／15° 的窗口在網頁 3D 的判定精度下是否太嚴？
 7. **強化上限與稀有度**：`+10`（裝備規範）還是 `+15`（存檔）？`enhance_slots` 與強化等級是不是同一件事？原作是每件裝備有各自的強化**嘗試**次數上限，成功和失敗都算一次〔來源 S11〕（二手資料）。原作沒有全塔統一的 +N 上限，上限是每件物品的嘗試次數；+X 只計成功次數，次數用完後再強化會碎掉〔來源 S11〕（二手資料）。建議把它跟道具範本既有的 `rarity` 接起來：**由稀有度決定可強化次數**（成功或失敗都算一次；例如 Common 較少、Rare 較多、LastAttackBonus 最多，數字待討論），讓稀有度有實際作用。目前 upstream `main` 有 13 層共填了 47 件（2026-12-16 試跑），其中可強化（`enhance_slots` > 0）的 17 件，全部是裝備：Uncommon 4–6、Rare 6–10、LastAttackBonus 3–12；也有 Rare 裝備填 0（例如 F003 精靈腰包、F049 護目晶片），還沒有一致的規律（也有 LA 防具只有 3，比 Rare 防具的 6 還少）。 要討論：稀有度給的是固定次數、範圍，還是只給上限、由作者在範圍內填？已填的物品要不要照新規則調整？schema 先在 `item_stats` 收下 `rarity` 與 `enhance_slots` 兩個選填欄位，不寫死預設值。
 8. **動作 ID**：本提案用 `sprint`、`dodge`（有指定方向）、`backstep`（沒有指定方向）、`jump`、`attack`、`skill`、`guard`、`just_parry`、`item`、`crystal`、`voice`。按鍵怎麼對應到這些動作由 [RFC-0004](0004-unified-desktop-input.md)（#317，鍵鼠操作統一提案）決定；RFC-0004 用的 `backstep`、`dodge`、`sprint` 與本提案一致。
-9. 依 CONTRIBUTING 的 Tier 4 規則，本 RFC 開放討論至少 72 小時。
+9. **全塔基準移動速度**（2026-12-16 補充）：走路 2.0、跑步 4.5、疾跑 6.5 m/s 合不合適？整體要快一點或慢一點？要不要把「跑步」和「疾跑」合成一段？樓層覆寫時要不要有上下限？（§2.2）
+10. 依 CONTRIBUTING 的 Tier 4 規則，本 RFC 開放討論至少 72 小時。
 
 ## 參考來源
 

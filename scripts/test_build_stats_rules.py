@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_stats_rules as b  # noqa: E402
 
@@ -41,6 +43,27 @@ class BuildStatsRulesTest(unittest.TestCase):
         costs = json.loads(b.render())["stamina"]["costs"]
         self.assertEqual(costs["sprint_out_of_combat_per_s"], 0)
         self.assertEqual(costs["sprint_per_s"], 8)
+
+    def test_base_speed_proposal(self):
+        speed = json.loads(b.render())["base_speed"]
+        self.assertEqual(speed, {"walk_m_s": 2.0, "run_m_s": 4.5, "sprint_m_s": 6.5})
+
+    def test_base_speed_is_optional_but_ordered(self):
+        schema = json.loads(b.SCHEMA_PATH.read_text(encoding="utf-8"))
+        data = yaml.safe_load(b.YAML_PATH.read_text(encoding="utf-8"))
+        without = {k: v for k, v in data.items() if k != "base_speed"}
+        self.assertEqual(b.validate(without, schema), [])
+        self.assertEqual(b.check_rules(without), [])
+        swapped = {**data, "base_speed": {"walk_m_s": 2.0, "run_m_s": 7.0, "sprint_m_s": 6.5}}
+        self.assertEqual(b.validate(swapped, schema), [])
+        self.assertTrue(b.check_rules(swapped))
+        text = b.YAML_PATH.read_text(encoding="utf-8").replace("run_m_s: 4.5", "run_m_s: 9.0")
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "stats-rules.yaml"
+            bad.write_text(text, encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                b.render(bad)
+            self.assertIn("base_speed", str(ctx.exception))
 
 
 if __name__ == "__main__":

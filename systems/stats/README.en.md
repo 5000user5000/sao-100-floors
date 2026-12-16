@@ -6,7 +6,7 @@ Specification: RFC [`rfcs/XXXX-character-stats-and-stamina.md`](../../rfcs/XXXX-
 
 | File | Contents |
 |---|---|
-| `stats-rules.yaml` | Tower-wide constants. **The only file to edit by hand** |
+| `stats-rules.yaml` | Tower-wide constants (including the optional `base_speed` base movement speeds). **The only file to edit by hand** |
 | `stats.schema.json` | JSON Schema (draft 2020-12). The top level validates the constants; `$defs` also provides `item_stats` (optional item frontmatter fields), `character_stats`, `derived_stats`, `status_effect` and `save_extension` |
 | `requirements.txt` | Python packages for the build and tests (same versions as `systems/creatures/`) |
 

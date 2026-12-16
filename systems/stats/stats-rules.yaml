@@ -22,6 +22,14 @@ carry:
   base_kg: 20
   per_str_kg: 0.15
 
+# 全塔基準移動速度（公尺／秒），#315 討論中（2026-12-16 補充留言），數字都可以調。
+# 實際速度 = 基準值 × move_mult（負重、狀態、裝備）× 樓層自己的地形係數（沙地、雪地等）。
+# 樓層可以為了玩法覆寫，但請在樓層文件寫明理由；已經寫好的樓層只在接入共用模組時再對齊。
+base_speed:
+  walk_m_s: 2.0
+  run_m_s: 4.5
+  sprint_m_s: 6.5              # RFC-0004 的 move.sprint 長按；體力消耗見 stamina.costs
+
 load_tiers:                    # 依 load_ratio = 總重 / 負重上限 由小到大比對
   - { id: "light",      max_ratio: 0.30, move_mult: 1.00, roll_distance_mult: 1.10, iframe_mult: 1.05, sp_cost_mult: 0.85, sp_regen_mult: 1.00 }
   - { id: "medium",     max_ratio: 0.60, move_mult: 1.00, roll_distance_mult: 1.00, iframe_mult: 1.00, sp_cost_mult: 1.00, sp_regen_mult: 1.00 }

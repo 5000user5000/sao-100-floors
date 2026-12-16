@@ -10,7 +10,7 @@ English: [README.en.md](README.en.md)
 
 | 檔案 | 內容 |
 |---|---|
-| `stats-core.js` | 主模組：`hpMax`、`deriveStats`、`actionCost`、`spend`、`staminaTick`、`skillTiming`、`applyWear`、`damageMultFromDurability`、`armsBlastWear` |
+| `stats-core.js` | 主模組：`hpMax`、`deriveStats`、`moveSpeed`、`actionCost`、`spend`、`staminaTick`、`skillTiming`、`applyWear`、`damageMultFromDurability`、`armsBlastWear` |
 | `legacy.js` | `fromLegacy()`：讓既有樓層保留自己的數字、一步一步接入（見下面「既有樓層怎麼接」） |
 | `stats-rules.json` | **自動產生，不要手改**。來源是 [`systems/stats/stats-rules.yaml`](../../../systems/stats/stats-rules.yaml) |
 | `stats-core.d.ts`、`legacy.d.ts` | 型別宣告（手寫；編輯器與 TypeScript 會自動讀取）。`test/types-sync.test.js` 檢查宣告和模組的匯出一致 |
@@ -58,6 +58,10 @@ weapon = applyWear(weapon, { kind: 'weapon_hit', env_mult: 1.0 }, rules, { zero_
 ### 閃避與疾跑
 
 閃避（`dodge`；沒有方向時 `backstep`）按下時用 `spend()` 扣一次；繼續按住就在閃避結束後把 `sprinting: true` 傳給 `staminaTick()`，不另扣起步消耗。疾跑在戰鬥中每秒扣 `sprint_per_s`（8），非戰鬥時扣 `sprint_out_of_combat_per_s`（建議 0）。`in_combat` 由樓層判定後傳入，沒傳時當作戰鬥中。
+
+### 移動速度
+
+`moveSpeed('walk' | 'run' | 'sprint', d, rules, { terrain_mult })` 回傳公尺／秒：`base_speed`（建議走路 2.0、跑步 4.5、疾跑 6.5，#315 討論中）× `d.move_mult` × 樓層自己的地形係數。疾跑被鎖住時退回跑步，被鎖住移動時為 0。樓層要用自己的基準值，就傳 `{ base: { walk_m_s, run_m_s, sprint_m_s } }` 或在舊設定寫 `base_speed`，並在樓層文件寫明理由。
 
 ### 刻意沒有預設值的設定
 

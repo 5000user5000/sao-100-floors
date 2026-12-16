@@ -109,6 +109,18 @@ describe('invariants: deriveStats', () => {
     }
   });
 
+  test('move speeds keep walk ≤ run ≤ sprint and never rise when weight is added', () => {
+    const g = gen(15);
+    for (let i = 0; i < RUNS; i++) {
+      const input = randomInput(g);
+      const d1 = S.deriveStats(input, R);
+      const [w, r, s] = ['walk', 'run', 'sprint'].map((m) => S.moveSpeed(m, d1, R));
+      assert.ok(w <= r + EPS && r <= s + EPS, `${w} ${r} ${s}`);
+      const d2 = S.deriveStats({ ...input, gear: [...input.gear, { slot: 'pack', weight_kg: g.num(0.1, 20) }] }, R);
+      for (const m of ['walk', 'run', 'sprint']) assert.ok(S.moveSpeed(m, d2, R) <= S.moveSpeed(m, d1, R) + EPS, m);
+    }
+  });
+
   test('hpMax is strictly increasing over the whole level range', () => {
     for (let L = 2; L <= R.attributes.level_cap; L++) assert.ok(S.hpMax(L) > S.hpMax(L - 1), `Lv.${L}`);
   });
