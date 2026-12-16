@@ -6,6 +6,7 @@ import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postGeo, renderer, s
 import { TD_F81_VIS_GLSL, TD_LIGHT, applyWeatherMood, cloudBounceLight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=m2a";
 import { CLOUD_PRESETS, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=f10f";
 import { cloudNoiseData } from "./core/cloud-noise.js?v=f10f";
+import { TIER_CFG } from "./tier.js?v=m1c";
 
 // ───────────────────────── F-3s：接入共用天空（docs/shared/sky/，不改共用檔案）─────────────────────────
 // 方向、太陽、月亮、星星、天空盒全部由 AincradSky／AincradClock 提供；第 80 層自己負責第 81 層底盤、腳下雲海、曝光、霧濃度，
@@ -18,7 +19,8 @@ const F80_SKY_T = {
 await loadStarData(); // 先載星表，否則會退回程序星表
 const f80SkyPreset = await loadPreset("../../shared/sky/presets/floor-080.json");
 const f80Clock = new AincradClock(); // 預設＝現實時間（JST）
-const f80Sky = new AincradSky({ renderer, scene, camera, preset: f80SkyPreset, quality: "medium" });
+if (TIER_CFG && !TIER_CFG.shadows) sunLight.castShadow = false; // M-1c：minimal 不開陰影
+const f80Sky = new AincradSky({ renderer, scene, camera, preset: f80SkyPreset, quality: TIER_CFG?.sky ?? "medium" });
 state.f80SkyLocked = false;
 // 星座：先登記、預設隱藏（連線／名稱屬於 F-3b）
 try {
@@ -162,7 +164,8 @@ const uNoiseFade = {
   },
 };
 const cloudNoisePlaceholder = cloudNoiseTexture(new Uint8Array(4), 1);
-const cloudNoisePending = computeCloudNoise(CLOUD_NOISE_SIZE);
+// M-1c：雲海關掉的檔位（minimal）不起 Worker；玩家之後手動開雲海才算
+let cloudNoisePending = TIER_CFG?.cloud === "off" ? null : computeCloudNoise(CLOUD_NOISE_SIZE);
 
 
 const cloudRayMat = new THREE.ShaderMaterial({
@@ -332,11 +335,17 @@ const cloudRayMat = new THREE.ShaderMaterial({
   `,
 });
 
-const cloudNoiseApplied = cloudNoisePending.then((data) => {
+const applyCloudNoise = (pending) => pending.then((data) => {
   cloudRayMat.uniforms.uNoise3D.value = cloudNoiseTexture(data, CLOUD_NOISE_SIZE);
   cloudNoisePlaceholder.dispose();
   cloudNoiseAt = performance.now();
 });
+const cloudNoiseApplied = cloudNoisePending ? applyCloudNoise(cloudNoisePending) : null;
+function startCloudNoise() {
+  if (cloudNoisePending) return;
+  cloudNoisePending = computeCloudNoise(CLOUD_NOISE_SIZE);
+  applyCloudNoise(cloudNoisePending);
+}
 if (TD_FREEZE) await cloudNoiseApplied; // 回歸截圖要等貼圖到了才算準備好
 
 const cloudQuadScene = new THREE.Scene();
@@ -461,4 +470,4 @@ const shaftMat = new THREE.ShaderMaterial({
 const shaftQuadScene = new THREE.Scene();
 shaftQuadScene.add(new THREE.Mesh(postGeo, shaftMat));
 
-export { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Look, f80SetWeather, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, sunElevationDeg };
+export { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Look, f80SetWeather, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, sunElevationDeg, startCloudNoise };

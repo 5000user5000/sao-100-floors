@@ -5,6 +5,7 @@ import { TD_LIGHT, cloudBounceLight, sunLight, syncLampNightVisuals } from "./li
 import { TD_MATS, allSurfaceMats, tdPropLoader } from "./materials.js?v=f10f";
 import { CLOUD_PRESETS, _prevViewProj, cloudUniforms, compositeMat, resizeCloudTargets, syncSceneRTQuality } from "./core/post.js?v=f10f";
 import { F80_SKY_T, cloudRayMat, f80Look, f80SetWeather, f80SkyLock, shaftMat } from "./sky.js?v=f10f";
+import { TIER_CFG } from "./tier.js?v=m1c";
 
 // F-2：四時段基準追加的機位（不進 F-10 回歸組）。座標用 map 座標。
 // LK1＝黃昏受光面（G5／D-111）：商隊貨運碼頭的西向牆面，DUSK 時直射光穿過穹頂，牆上有鋼肋影
@@ -31,7 +32,7 @@ window.__td = {
       camera.updateProjectionMatrix();
     }
     const selCQ = document.getElementById("selCloudQuality");
-    if (selCQ && selCQ.value !== "medium") {
+    if (!TIER_CFG && selCQ && selCQ.value !== "medium") { // M-1c：有分級時照分級（或玩家自己選的），不改回中
       selCQ.value = "medium";
       selCQ.dispatchEvent(new Event("change"));
     }
