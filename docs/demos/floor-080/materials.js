@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { createPropLoader } from "./prop-loader.js";
 import { moodUniforms, renderer, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=f10f";
-import { tdAttachLight } from "./lighting.js?v=f10f";
+import { tdAttachLight } from "./lighting.js?v=m2a";
 
 const TD_PROP_AGE = { value: 0.72 };
 function attachPropWeather(mat, slug) {

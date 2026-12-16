@@ -1,7 +1,7 @@
 // F-10d：__td（機位表、網址參數、效能量測、F-10a 回歸入口）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { TD_FREEZE, TD_FREEZE_T, camera, ctx, postCam, renderer, scene, state } from "./core/ctx.js?v=f10f";
-import { TD_LIGHT, cloudBounceLight, sunLight, syncLampNightVisuals } from "./lighting.js?v=f10f";
+import { TD_LIGHT, cloudBounceLight, sunLight, syncLampNightVisuals } from "./lighting.js?v=m2a";
 import { TD_MATS, allSurfaceMats, tdPropLoader } from "./materials.js?v=f10f";
 import { CLOUD_PRESETS, _prevViewProj, cloudUniforms, compositeMat, resizeCloudTargets, syncSceneRTQuality } from "./core/post.js?v=f10f";
 import { F80_SKY_T, cloudRayMat, f80Look, f80SetWeather, f80SkyLock, shaftMat } from "./sky.js?v=f10f";

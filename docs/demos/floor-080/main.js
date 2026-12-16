@@ -11,7 +11,7 @@ import { createPropLoader } from "./prop-loader.js";
 import { AincradClock, jstToMs, starInfo, getStarCatalog } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
 import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=f10f";
-import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=f10f";
+import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m2a";
 import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdPropLoader } from "./materials.js?v=f10f";
 import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=f10f";
 import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, sunElevationDeg } from "./sky.js?v=f10f";
@@ -1922,19 +1922,20 @@ function sendProxies() {
     }
     return g;
   };
-  const surfaceMat = allSurfaceMats.find((m) => m.side === THREE.FrontSide && !m.transparent && !m.alphaTest);
+  // 表面材質全部先掛 tdAttachLight 再編：之後 program 相同，three 不會重跑 onBeforeCompile，光池的 uniform 就缺了。
+  // 原本沒掛的表面材質是沿用「同一個 program 上一個畫過的材質」的值，看繪製歷史；全部掛上才固定
+  allSurfaceMats.forEach(tdAttachLight);
+  const surfaceMat = pbrMats.hullSlab;
   const surface = compileInto(sceneRT, group([surfaceMat]), camera, scene);
-  surfaceMat.needsUpdate = true; // 之後 tdAttachLight 會換 onBeforeCompile，要重抓 uniform（program 照用）
   // 第一幀不等天空穹頂：編好之前不畫它，背景先用霧色（只動公開物件的 visible，不改共用天空）
   const skyMesh = f80Sky.skyMesh;
-  const dome = compileInto(sceneRT, skyMesh, camera, scene);
-  skyMesh.visible = false;
-  scene.background = new THREE.Color().copy(f80Sky.lighting.fogColor);
-  const domeReady = dome.then(() => { skyMesh.visible = true; scene.background = null; });
+  const state_ = { domeOk: false, surfaceOk: false };
+  const domeReady = compileInto(sceneRT, skyMesh, camera, scene)
+    .then(() => { state_.domeOk = true; skyMesh.visible = true; scene.background = null; });
   const twins = group([false, true].map((vertexColors) => new THREE.MeshStandardMaterial({ vertexColors })));
   const twinReady = compileInto(sceneRT, twins, camera, scene);
   const post = compilePost();
-  const state_ = { twins, post, domeReady, surfaceOk: false };
+  Object.assign(state_, { twins, post, domeReady });
   surface.then(() => { state_.surfaceOk = true; performance.mark("f11:surface"); });
   performance.mark("f11:proxySent");
   Promise.all([surface, domeReady, twinReady, post]).then(() => performance.mark("f11:proxyDone"));
@@ -1955,6 +1956,11 @@ async function bootDraw() {
     quick.swapIn();
     _resolveQuickReady();
     scene.add(proxy.twins);
+    // 在 GLB 處理完之後才藏（屋頂遮蔽貼圖的烘焙不能吃到背景色）
+    if (!proxy.domeOk) {
+      f80Sky.skyMesh.visible = false;
+      scene.background = new THREE.Color().copy(f80Sky.lighting.fogColor);
+    }
     // 穹頂已經另外送編，這次先拿下來，不然第一幀要等它
     const skyMesh = f80Sky.skyMesh, parent = skyMesh.parent;
     parent.remove(skyMesh);

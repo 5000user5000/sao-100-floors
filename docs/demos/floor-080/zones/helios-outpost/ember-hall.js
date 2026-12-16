@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ctx, scene } from "../../core/ctx.js?v=f10f";
-import { TD_GLASS, TD_LIGHT, tdAttachLight } from "../../lighting.js?v=f10f";
+import { TD_GLASS, TD_LIGHT, tdAttachLight } from "../../lighting.js?v=m2a";
 import { makeSurfaceMat, pbrMats } from "../../materials.js?v=f10f";
 import { tdHallAddBox, tdHallBoxes } from "../../collision.js?v=f10f";
 

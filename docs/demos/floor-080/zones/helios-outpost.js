@@ -1,7 +1,7 @@
 // F-10f：主城（赫利奧斯破雲站）：剪影、防風穹頂、道具。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=f10f";
-import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=f10f";
+import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=m2a";
 import { pbrMats, tdPropLoader } from "../materials.js?v=f10f";
 import { TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=f10f";
 import { buildMotionActors } from "../actors.js?v=f10f";
