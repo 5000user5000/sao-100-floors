@@ -199,6 +199,7 @@ export const defaultPrefs = {
   skip: false,
   muted: true,
   ambient: 25,
+  music: 35,
   effects: 20,
 };
 export function outfit(s, id) {
@@ -293,7 +294,7 @@ export function trialState(data) {
     p.prefs.daylight = input.daylight;
   if (['auto', 'detail', 'smooth'].includes(input.quality)) p.prefs.quality = input.quality;
   if (['zh', 'en'].includes(input.language)) p.prefs.language = input.language;
-  for (const k of ['ambient', 'effects'])
+  for (const k of ['ambient', 'effects', 'music'])
     if (natural(input[k])) p.prefs[k] = Math.min(100, input[k]);
   return data;
 }

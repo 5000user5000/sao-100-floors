@@ -435,7 +435,7 @@ export async function traveller() {
     if (!res) throw Error('裝備載入失敗 ' + name);
     const o = (equipment[id] = res.group);
     rig.backSocket.add(o);
-    o.position.set(-0.2, 0.34, -0.1);
+    o.position.set(-0.2, 0.34, 0.028);
     o.rotation.set(0.06, 0.08, -2.62);
   }
   rig.equip = (e) => {

@@ -61,6 +61,37 @@ function wrapper(carrier) {
   return { head, tail: '}}', size: new Blob([head]).size + 2 };
 }
 
+// Only map known visual types. The first-floor town uses sword/rapier;
+// Floor 015's world-data.js serializes these two shapes with a floor prefix.
+// Never interpolate an imported ID into a filename or equip the original item.
+function handType(id) {
+  if (id === 'sword' || id === 'f015-sword') return 'sword';
+  if (id === 'rapier' || id === 'f015-rapier') return 'rapier';
+  return null;
+}
+
+function profileOf({ player, progression, inventory }) {
+  const { equipped, items } = inventory;
+  const unsupported = new Set();
+  for (const [slot, id] of Object.entries(equipped)) {
+    if (typeof id === 'string' && !(slot === 'main_hand' && handType(id))) unsupported.add(id);
+  }
+  for (const { item_id } of items)
+    if (!handType(item_id)) unsupported.add(item_id);
+
+  const { handle, level, hp, hp_max, col } = player;
+  // Text only. Keep the original name (including uncommon characters) in the file.
+  const name = handle.replace(/[\p{C}\p{Z}]+/gu, ' ').trim().slice(0, 96);
+  return Object.freeze({
+    handle: [...name].slice(0, 48).join(''),
+    level, hp, hp_max, col,
+    currentFloor: progression.current_floor,
+    mainHand: handType(equipped.main_hand),
+    unsupported: unsupported.size,
+    itemStacks: items.length,
+  });
+}
+
 function bundle(state, carrier = null) {
   const isolated = carrier !== null;
   const outer = isolated ? wrapper(carrier) : { head: '', tail: '', size: 0 };
@@ -81,7 +112,16 @@ function bundle(state, carrier = null) {
     lastFile = outer.head + raw + outer.tail;
     return lastFile;
   }
-  return { state, isolated, exportJSON, carrierHandle: carrier?.player.handle };
+  const profile = isolated ? profileOf(carrier) : null;
+  return { state, isolated, exportJSON, profile, carrierHandle: carrier?.player.handle };
+}
+
+// Use a familiar appearance on first visit only. An existing isolated trial
+// has its own choice, even if it differs from the carrier's main hand.
+function visit(doc) {
+  const game = bundle(trialState(fresh()), doc);
+  if (game.profile.mainHand) game.state.inventory.equipped.main_hand = game.profile.mainHand;
+  return game;
 }
 
 export function emptyTrial() {
@@ -96,7 +136,7 @@ export function preview(raw, source = 'file') {
     // An unmarked portable file never grants the trial ownership of a
     // character. M5 trial files also never had populated proficiency slots.
     if (source === 'portable' || doc.player.skill_slots?.length)
-      return bundle(trialState(fresh()), doc);
+      return visit(doc);
     // Only the M5 single-floor layout can be treated as a legacy trial.
     const progress = doc.progression;
     if (
@@ -116,10 +156,10 @@ export function preview(raw, source = 'file') {
         (!Array.isArray(doc.player.skill_slots) ||
           Object.keys(doc.world_flags).some((key) => !stops.some(([id]) => id === key)))
       )
-        return bundle(trialState(fresh()), doc);
+        return visit(doc);
       return bundle(trialState(doc));
     }
-    return bundle(trialState(fresh()), doc);
+    return visit(doc);
   }
   if (source === 'legacy' || meta?.version !== 1 || !['trial', 'isolated'].includes(meta.mode))
     throw Error('extension');

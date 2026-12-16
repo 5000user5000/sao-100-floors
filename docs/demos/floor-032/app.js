@@ -11,6 +11,7 @@ import {
   syncSettings,
 } from '../../shared/aincrad-ui/menu.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
+import { createMarketInput } from './controls.js';
 import { mountBar, readSlot, lessons, highlight } from '../floor-001/palette.js';
 import { t, language, setLanguage, tradeKey, loadMessage } from './i18n.js';
 import {
@@ -64,11 +65,8 @@ function summary(game, lang) {
     lang,
   );
   if (!game.isolated) return text;
-  const original = game.carrierHandle
-    .replace(/[\p{C}\p{Z}]/gu, ' ')
-    .trim()
-    .slice(0, 48);
-  return text + '\n' + saveText('original', { handle: original }, lang);
+  const { handle, currentFloor, level, col } = game.profile;
+  return text + '\n' + saveText('original', { handle: handle || '—', floor: currentFloor, level, col }, lang);
 }
 let storageClosed = () => {};
 const slot = await openMarket({
@@ -80,7 +78,17 @@ const slot = await openMarket({
   onClosed: () => storageClosed(),
 });
 const s = slot.state;
-const audio = marketAudio();
+function showAudioStatus() {
+  const note = $('#mute-note');
+  if (note) note.textContent = t(audio.unavailable ? 'musicUnavailable' : 'volumeHint');
+}
+const audio = marketAudio(showAudioStatus, () => {
+  prefs.muted = true;
+  if (sheet.open && sheet.dataset.page === 'settings') {
+    syncSettings(sheet, prefs);
+    $('#mute-note').textContent = t('soundError');
+  } else if (ready) notify('soundError');
+});
 let soundBusy = false;
 let problem = slot.issue,
   stored = !problem,
@@ -189,7 +197,7 @@ function region() {
   $('#zone-banner').classList.add('show');
   zoneTimer = setTimeout(() => $('#zone-banner').classList.remove('show'), 1650);
 }
-const keys = new Set(),
+const keys = createMarketInput(readSlot),
   coverage = { value: 1 },
   scene = new T.Scene(),
   cam = new T.PerspectiveCamera(62, 1, 0.035, 510);
@@ -353,7 +361,19 @@ function exportSave(action = 'export') {
 }
 function backupDetail(raw) {
   const game = preview(raw, 'database');
-  return summary(game).replace('\n', ' · ');
+  const detail = summary(game).replace('\n', ' · ');
+  return game.isolated ? detail + ' · ' + t('exportPrivacy') : detail;
+}
+function importedCharacter(profile) {
+  if (!profile) return '';
+  const stats = t('sourceStats', { floor: profile.currentFloor, level: profile.level });
+  const hp = t('hp', { hp: profile.hp, max: profile.hp_max });
+  const preview = profile.mainHand ? t('sourcePreview', { gear: gearName(profile.mainHand) }) : '';
+  return `<details class="source-character">
+    <summary>${t('sourceProfile')}　<strong><bdi>${esc(profile.handle || '—')}</bdi></strong></summary>
+    <p>${stats}<br>${hp}　·　${profile.col} Col${preview ? '<br>' + preview : ''}</p>
+    <small>${t('sourceHint')}${profile.unsupported ? ' ' + t('sourcePreserved') : ''}</small>
+  </details>`;
 }
 function panel(id) {
   if (Object.hasOwn(tabs, id)) lastTab = id;
@@ -366,9 +386,10 @@ function panel(id) {
     case 'profile':
       h =
         `<div class="character"><button class="figure-slot" data-action="storage" aria-label="${t('gearView')}"><canvas width="270" height="392" id="portrait"></canvas></button>
-        <div><div class="label">${t('level')}　${player.level}</div><strong>${esc(player.handle)}</strong>
+        <div><div class="label">${slot.profile ? t('trialProfile') + ' · ' : ''}${t('level')}　${player.level}</div><strong>${esc(player.handle)}</strong>
         <p>${t('hp', { hp: player.hp, max: player.hp_max })}<br>${t('experience', { exp: player.exp, col: player.col })}<br>${t('explore')}　${discovered()} / 8</p>
         <span class="safe">◇　${t('safe')}</span>　${t(zone)}</div></div>` +
+        importedCharacter(slot.profile) +
         row('storage', gearName(eq.main_hand), t('equipped')) +
         row('skills', t('skillBar'), shortcuts()) +
         row('journal', t('explorationLog'), t('pinCount', { n: p.pins.length })) +
@@ -381,7 +402,7 @@ function panel(id) {
         (slot.isolated ? '<p>' + saveText('isolated') + '</p>' : '') +
         `<label>${t('nickname')} <input id="vale-name" maxlength="18" value="${esc(player.handle)}"></label>` +
         row('rename', t('rename'), t('floorOnly')) +
-        row('export', t('export'), t('exportHint')) +
+        row('export', t('export'), t(slot.isolated ? 'exportPrivacy' : 'exportHint')) +
         row('import', t('import'), saveText('importHint'), !slot.canWrite) +
         row('undo', t('undo'), t('undoHint'), !slot.canWrite || !slot.previous) +
         (slot.recovery ? row('recover', saveText('recovery'), '', !slot.canWrite) : '') +
@@ -446,7 +467,7 @@ function panel(id) {
             row('pin' + i, a.note || t('autoPin', { n: p.pins.length - i }), coords(a)),
           )
           .join('') +
-        row('export', t('exportPins')) +
+        row('export', t('exportPins'), slot.isolated ? t('exportPrivacy') : '') +
         row('help', t('help'));
       break;
     case 'map':
@@ -502,7 +523,8 @@ function panel(id) {
   $('#body-panel').after(feedback);
   if (id === 'profile') portrait();
   if (id === 'settings') {
-    localizeSettings(sheet, Object.keys(lightNames));
+    localizeSettings(sheet, Object.keys(lightNames), prefs.music);
+    showAudioStatus();
     syncDaylight();
   }
   if (id === 'skills') {
@@ -571,6 +593,7 @@ async function act(a) {
     if (!Object.hasOwn(lightNames, next)) return;
     if (next !== daylight) {
       light.setDaylight(next);
+      audio.locate(p.y, light.mood() === 'night');
       checkGL = true;
       repaint.light = true;
     }
@@ -662,10 +685,17 @@ async function act(a) {
     }
     return;
   }
-  if (a === 'home') {
-    prefs.skip = false;
-    if (await save({ verify: true })) location.reload();
-    else notify(() => saveText(problem || 'write'));
+  if (a === 'home' || a === 'tower') {
+    if (a === 'home') prefs.skip = false;
+    if (!(await save({ verify: true }))) {
+      notify(() => saveText(problem || 'write'));
+      return;
+    }
+    if (a === 'home') location.reload();
+    else {
+      const path = language() === 'en' ? '../../en/' : '../../';
+      location.assign(new URL(path + '?floor=32#d-code', import.meta.url));
+    }
     return;
   }
   if (a.startsWith('choose')) {
@@ -695,8 +725,7 @@ async function act(a) {
       prefs.muted = true;
       audio.close();
     }
-    const note = $('#mute-note');
-    if (note) note.textContent = t('volumeHint');
+    showAudioStatus();
     syncSettings(sheet, prefs);
     return;
   }
@@ -822,6 +851,7 @@ function controls() {
       prefs[e.target.dataset.level] = Number(e.target.value);
       paintVolume(e.target);
       audio.adjust(prefs);
+      showAudioStatus();
       save();
     }
   });
@@ -832,7 +862,12 @@ function controls() {
       panel(lastTab);
     }
   });
-  const nav = { KeyI: 'storage', KeyK: 'skills', KeyJ: 'journal', KeyF: 'map' };
+  let overlaps = keys.conflicts().join();
+  sheet.addEventListener('close', () => {
+    const next = keys.conflicts().join();
+    if (ready && next && next !== overlaps) notify('keyConflict');
+    overlaps = next;
+  });
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-action]');
     if (ready && a) act(a.dataset.action);
@@ -841,59 +876,24 @@ function controls() {
   $('#jump').onclick = () => {
     if (!jump) vy = 4;
   };
-  $('#sao-radar').onkeydown = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      e.stopPropagation();
-      panel('map');
-    }
-  };
   addEventListener('keydown', (e) => {
-    if (!ready || replacing || e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.code;
-    // Let native controls handle text, remapping and keyboard activation.
-    if (e.target.tagName === 'SELECT' || (k === 'Space' && e.target.closest?.('button'))) return;
-    if (sheet.open) {
-      // Repeated native dialog cancellations can close the sheet before a
-      // subpage returns. Keep keyboard Back local to the current menu.
-      if (k === 'Escape' && !e.isComposing && !Object.hasOwn(tabs, sheet.dataset.page)) {
-        e.preventDefault();
-        if (!e.repeat) panel(lastTab);
-        return;
-      }
-      const editing = e.target.id === 'memo' || e.target.id === 'vale-name';
-      if (k === 'Enter' && editing && !e.isComposing && !e.repeat) {
-        e.preventDefault();
-        act(e.target.id === 'memo' ? 'record' : 'rename');
-      }
-      if (!editing && !e.repeat) {
-        if (k === 'KeyM' || nav[k] === sheet.dataset.page) sheet.close();
-        else if (nav[k]) panel(nav[k]);
-      }
-      return;
-    }
-    if (k === 'KeyP' || k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
-    keys.add(k);
-    // A menu or warp clears movement. A fresh key can still carry a held modifier.
-    if (e.shiftKey) keys.add('Shift');
-    if (e.repeat) return;
-    if (readSlot(k) != null && (!e.shiftKey || !['KeyV', 'KeyR', 'KeyP', 'KeyH'].includes(k)))
-      return skill(readSlot(k));
-    if (k === 'KeyM' || k === 'Escape') panel(lastTab);
-    else if (nav[k]) panel(nav[k]);
-    else if (k === 'KeyP') panel('pin');
-    else if (k === 'KeyE') interact();
-    else if (k === 'KeyH') hud.hidden = !hud.hidden;
-    else if (k === 'KeyV') {
+    if (!ready || replacing || document.hidden) return;
+    const cmd = keys.press(e, sheet.open ? sheet.dataset.page : null);
+    if (!cmd) return;
+    const { action } = cmd;
+    if (action === 'skill') skill(cmd.slot);
+    else if (action === 'menu') panel(lastTab);
+    else if (action === 'pin' || Object.hasOwn(tabs, action)) panel(action);
+    else if (action === 'interact') interact();
+    else if (action === 'hud') hud.hidden = !hud.hidden;
+    else if (action === 'view') {
       first = !first;
       pitch = first ? 0 : 0.19;
-    } else if (k === 'KeyR') act('go-gate');
-    else if (k === 'Space' && !jump) vy = 4;
+    } else if (action === 'jump') {
+      if (!jump) vy = 4;
+    } else act(action);
   });
-  addEventListener('keyup', (e) => {
-    keys.delete(e.code);
-    if (!e.shiftKey) keys.delete('Shift');
-  });
+  addEventListener('keyup', keys.release);
   function suspend() {
     remainder = 0;
     keys.clear();
@@ -1015,16 +1015,16 @@ const shadow = new T.Mesh(
 shadow.rotation.x = -Math.PI / 2;
 scene.add(shadow);
 function movePlayer(held, dt) {
-  p.yaw = wrapYaw(p.yaw + (held('ArrowRight') - held('ArrowLeft')) * dt * 2);
-  pitch = clamp(pitch + (held('ArrowDown') - held('ArrowUp')) * dt, -0.8, 1.21);
+  p.yaw = wrapYaw(p.yaw + (held('lookRight') - held('lookLeft')) * dt * 2);
+  pitch = clamp(pitch + (held('lookDown') - held('lookUp')) * dt, -0.8, 1.21);
   const x = p.x,
     y = p.y,
     c = Math.cos(p.yaw),
     b = Math.sin(p.yaw);
-  const w = held('KeyW') - held('KeyS'),
-    a = held('KeyD') - held('KeyA'),
-    run = held('ShiftLeft') || held('ShiftRight') || held('Shift');
-  const speed = held('KeyQ') ? 1.65 : run ? 8.4 : 4.6;
+  const w = held('forward') - held('backward'),
+    a = held('right') - held('left'),
+    run = held('sprint');
+  const speed = held('walk') ? 1.65 : run ? 8.4 : 4.6;
   const desired = Math.PI - p.yaw - Math.atan2(a, w);
   if (w || a) {
     const angle = Math.atan2(Math.sin(desired - facing), Math.cos(desired - facing));
@@ -1041,7 +1041,7 @@ function movePlayer(held, dt) {
     const step = dt * speed * drive * Math.max(0, Math.cos(desired - facing));
     // Follow the requested heading on sharp reversals, avoiding cumulative side drift.
     const travel =
-      Math.abs(angle) > 0.14 || (!held('ArrowLeft') && !held('ArrowRight')) ? desired : facing;
+      Math.abs(angle) > 0.14 || (!held('lookLeft') && !held('lookRight')) ? desired : facing;
     advance(p, Math.sin(travel) * step, -Math.cos(travel) * step);
   }
   const dist = Math.hypot(x - p.x, y - p.y);
@@ -1086,12 +1086,11 @@ function frame(now) {
   }
   const dt = Math.max(0, Math.min(0.05, timer.getDelta()));
   time += dt;
-  const held = (k) => +keys.has(k);
   // At most six physics steps per frame. Carry sub-step time between visible frames only.
   remainder += dt;
   const stepped = remainder + 1e-10 >= physicsStep;
   while (remainder + 1e-10 >= physicsStep) {
-    movePlayer(held, physicsStep);
+    movePlayer(keys.held, physicsStep);
     remainder -= physicsStep;
   }
   const b = Math.sin(p.yaw),
@@ -1172,6 +1171,7 @@ function frame(now) {
     ((1 - marker.y) * innerHeight) / 2 +
     'px) rotate(45deg)';
   light(p.y, prefs.quiet ? 0 : time);
+  audio.locate(p.y, light.mood() === 'night');
   playerShade.update();
   if (until) {
     const el = $('#skill-bar .lit');
@@ -1212,9 +1212,11 @@ function showFailure(message) {
   $('#boot-retry').hidden = false;
   if (playing) {
     const rescue = $('#boot-export');
+    const notice = slot.isolated ? ' ' + t('exportPrivacy') : '';
+    $('#boot-stage').textContent += notice;
     rescue.hidden = false;
     rescue.onclick = () => {
-      if (!exportSave()) $('#boot-stage').textContent = t('exportError');
+      $('#boot-stage').textContent = t(exportSave() ? 'checkDownload' : 'exportError') + notice;
     };
     rescue.focus({ preventScroll: true });
   }
@@ -1305,7 +1307,7 @@ async function start() {
   status();
   hud.inert = false;
   hud.classList.add('visible');
-  if (['V', 'R', 'H', 'P'].some((k) => readSlot('Key' + k) != null)) notify('keyConflict');
+  if (keys.conflicts().length) notify('keyConflict');
   $('#guide').classList.add('visible');
   guideTimer = setTimeout(() => $('#guide').classList.remove('visible'), 18000);
   if (!scene.environment) notify('skyFallback');

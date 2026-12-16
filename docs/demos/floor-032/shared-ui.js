@@ -1,5 +1,5 @@
 // AI-assisted · Local adapters for shared menu.js and palette.js (no locale option).
-import { symbol } from '../../shared/aincrad-ui/menu.js';
+import { symbol, paintVolume } from '../../shared/aincrad-ui/menu.js';
 import { readSlot, lessons, bindEditor, highlight } from '../floor-001/palette.js';
 import { language, messages, t } from './i18n.js';
 
@@ -23,15 +23,31 @@ function label(element, key) {
   if (text) text.data = t(key);
   if (element.hasAttribute('aria-label')) element.setAttribute('aria-label', t(key));
 }
-export function localizeSettings(sheet, lights) {
+export function localizeSettings(sheet, lights, music) {
   const root = sheet.querySelector('.ac-settings');
   root.setAttribute('aria-label', t('preferences'));
+  const login = root.querySelector('[data-action="home"]');
+  login.insertAdjacentHTML(
+    'afterend',
+    '<button type="button" data-action="tower">' + symbol('home') + t('tower') + '</button>',
+  );
+  login.innerHTML = symbol('seal') + t('home');
   const quality = root.querySelector('.ac-choice');
   quality.setAttribute('aria-label', t('quality'));
   label(quality.parentElement, 'quality');
   for (const button of root.querySelectorAll('[data-action]'))
     label(button, button.dataset.action.replace(/^(toggle|quality)-/, ''));
   const volume = root.querySelector('.ac-audio');
+  // Keep the native range, icon and output structure of the shared audio controls.
+  const musicLine = volume.querySelector('[data-level=ambient]').parentElement.cloneNode(true);
+  musicLine.querySelector('path').setAttribute(
+    'd', 'M9 17V5l12-3v12M9 17a3.5 2.8 0 1 1-7 0 3.5 2.8 0 0 1 7 0M21 14a3.5 2.8 0 1 1-7 0 3.5 2.8 0 0 1 7 0',
+  );
+  const slider = musicLine.querySelector('input');
+  slider.dataset.level = 'music';
+  slider.value = music;
+  paintVolume(slider);
+  volume.append(musicLine);
   const mute = volume.querySelector('[data-action=toggle-muted]');
   mute.setAttribute('aria-label', t('muted'));
   mute.setAttribute('aria-describedby', 'mute-note');
@@ -129,14 +145,37 @@ function confirmation(title, body, chosen) {
   return t('assignSlot', { skill, key }) + '\n' + detail;
 }
 
+// Floor 1 reads all three slots once and writes the whole palette on each edit.
+// A stale market tab must not overwrite another tab's more recent configuration.
+function storedPalette() {
+  try {
+    return localStorage.getItem('f001.palette.v1');
+  } catch {
+    return undefined;
+  }
+}
+let paletteAtLoad = storedPalette();
+
 export function editShortcuts(sheet, chosen) {
   const editor = sheet.querySelector('#slot-editor');
   const status = sheet.querySelector('#assignment');
+  function current() {
+    if (storedPalette() === paletteAtLoad) return true;
+    for (const control of editor.querySelectorAll('select, button')) control.disabled = true;
+    status.textContent = t('slotStale');
+    return false;
+  }
+  for (const type of ['change', 'click', 'drop'])
+    editor.addEventListener(type, (event) => {
+      if (current()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
   bindEditor(
     sheet,
     () => chosen,
     (title, body, ok) => {
-      if (confirm(confirmation(title, body, chosen))) ok();
+      if (confirm(confirmation(title, body, chosen)) && current()) ok();
     },
     () => highlight(null),
   );
@@ -160,6 +199,7 @@ export function editShortcuts(sheet, chosen) {
       ? t('assigned', { key: assigned })
       : t('notAssigned');
     const saved = status.textContent.startsWith('已更新');
+    if (saved) paletteAtLoad = storedPalette();
     status.textContent = saved
       ? t('slotChanged')
       : status.textContent === messages.slotTemporary.name_zh
@@ -179,4 +219,5 @@ export function editShortcuts(sheet, chosen) {
         ?.focus({ preventScroll: true });
     });
   sync();
+  current();
 }
