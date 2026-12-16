@@ -1911,14 +1911,15 @@ function sendProxies() {
   geo.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
   geo.setAttribute("color", new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
-  const group = (materials) => {
+  // [材質, instancing, instanceColor]
+  const group = (variants) => {
     const g = new THREE.Group();
-    for (const m of materials) {
-      for (const o of [new THREE.Mesh(geo, m), new THREE.InstancedMesh(geo, m, 1)]) {
-        o.castShadow = true;      // 陰影深度的 program 在暖機幀裡一起編
-        o.frustumCulled = false;
-        g.add(o);
-      }
+    for (const [material, instanced, tinted] of variants) {
+      const o = instanced ? new THREE.InstancedMesh(geo, material, 1) : new THREE.Mesh(geo, material);
+      if (tinted) o.setColorAt(0, new THREE.Color(1, 1, 1));
+      o.castShadow = true;      // 陰影深度的 program 在暖機幀裡一起編
+      o.frustumCulled = false;
+      g.add(o);
     }
     return g;
   };
@@ -1926,19 +1927,27 @@ function sendProxies() {
   // 原本沒掛的表面材質是沿用「同一個 program 上一個畫過的材質」的值，看繪製歷史；全部掛上才固定
   allSurfaceMats.forEach(tdAttachLight);
   const surfaceMat = pbrMats.hullSlab;
-  const surface = compileInto(sceneRT, group([surfaceMat]), camera, scene);
+  const surface = compileInto(sceneRT, group([[surfaceMat, false], [surfaceMat, true]]), camera, scene);
   // 第一幀不等天空穹頂：編好之前不畫它，背景先用霧色（只動公開物件的 visible，不改共用天空）
   const skyMesh = f80Sky.skyMesh;
   const state_ = { domeOk: false, surfaceOk: false };
+  // 天空 LUT 的 pass 不在主場景裡，不送的話要到第一個暖機幀才發現
+  const lut = compileInto(f80Sky.lutDome, f80Sky.lutScene, f80Sky.lutCamera);
   const domeReady = compileInto(sceneRT, skyMesh, camera, scene)
     .then(() => { state_.domeOk = true; skyMesh.visible = true; scene.background = null; });
-  const twins = group([false, true].map((vertexColors) => new THREE.MeshStandardMaterial({ vertexColors })));
+  // 替代材質實際會用到的組合（單／雙面、透明、instanceColor 都照原材質，所以不只 4 種）
+  const std = (o) => new THREE.MeshStandardMaterial(o);
+  const twins = group([
+    [std({}), true, true], [std({ side: THREE.DoubleSide }), true, true], [std({ side: THREE.DoubleSide }), true],
+    [std({ side: THREE.DoubleSide, vertexColors: true }), false],
+    [std({ side: THREE.BackSide, transparent: true }), false], [std({ transparent: true }), false],
+  ]);
   const twinReady = compileInto(sceneRT, twins, camera, scene);
   const post = compilePost();
   Object.assign(state_, { twins, post, domeReady });
   surface.then(() => { state_.surfaceOk = true; performance.mark("f11:surface"); });
   performance.mark("f11:proxySent");
-  Promise.all([surface, domeReady, twinReady, post]).then(() => performance.mark("f11:proxyDone"));
+  Promise.all([surface, lut, domeReady, twinReady, post]).then(() => performance.mark("f11:proxyDone"));
   return state_;
 }
 async function bootDraw() {
