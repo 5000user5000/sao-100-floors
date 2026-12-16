@@ -20,7 +20,7 @@
         "stats": { "type": "array", "items": { "enum": ["str", "agi"] }, "minItems": 2, "maxItems": 2, "uniqueItems": true },
         "base_str": { "type": "integer", "minimum": 0, "description": "Starting STR at Lv.1, not taken from free points." },
         "base_agi": { "type": "integer", "minimum": 0 },
-        "seed_vit_mapping": { "enum": ["none"], "description": "How The Seed's VIT maps into this world-pack. 'none': SAO has only STR/AGI." },
+        "seed_vit_mapping": { "enum": ["none"], "description": "How The Seed's VIT maps into this world-pack. 'none': this world-pack has only STR/AGI (CORE_MECHANICS). Whether canon SAO has only these two is unverified (RFC §2.1)." },
         "level_cap": { "type": "integer", "minimum": 100, "maximum": 150 }
       }
     },
