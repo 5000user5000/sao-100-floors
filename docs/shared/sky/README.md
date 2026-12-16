@@ -27,6 +27,7 @@
 | `data/bsc5.bin` | Yale Bright Star Catalogue 5（9,096 顆，91 KB，真實、未旋轉的 J2000 資料），見 `CREDITS.md` |
 | `data/eclipses.json` | NASA 2001～2100 年日蝕 224 次、月蝕 228 次（33 KB），見 `CREDITS.md` |
 | `data/dome-heights.json` | 各層 `environment.yaml` 的天幕高度，由 `scripts/build_sky_dome_heights.py` 產生（樓層改了天幕高度後要重跑） |
+| `regress/` | 回歸截圖：`scenes.json`（13 個場景）、`baseline/`（基準圖，320×180 PNG）、`index.html`（比對頁）。用 `scripts/sky_regress.py` 執行，見下方「回歸截圖」 |
 | `scripts/test_sky_core.mjs`（repo 根目錄） | 數值回歸測試，不需要瀏覽器：`node scripts/test_sky_core.mjs`（Node 20.19 以上）。比對 Meeus 的日月位置範例、NASA 日月蝕表每一筆的食分與時長、NASA JSEX 在塔上（35°N 135°E）的 35 次當地日蝕、層高、風、紅玉星的位置、預設不被改動。CI 的 `shared-sky` 工作會跑它和 `build_sky_dome_heights.py --check` |
 | `constellations/` | `floor-080.sample.json`（第 80 層用 HR 編號綁定紅玉星和空白名板的範例）、`earth-reference.json`（地球星座，只用來比對「認不出來」） |
 
@@ -385,6 +386,23 @@ RTX 4060 上每個等級都遠低於 16.7 ms，等級之間的差距被量測雜
 - **流星**：從 1 px 的線改成沿軌跡的 quad，有亮的頭、會淡出的尾巴和光暈；寬度依亮度而定，越亮的偏綠白色。
 - **星星閃爍**：從「只有 3 等以上、仰角 40° 以下的亮星用兩個正弦波 ±18%」，改成上面說明的大氣閃爍模型。
 - **日月的大小**：太陽、月亮的視直徑改用真實值，隨距離變化，例如超級月亮。
+
+## 回歸截圖
+
+改了 shader 或光照之後，用這個確認「只改到想改的地方」：
+
+```
+python scripts/sky_regress.py            # 跟基準圖比對，有不同就回傳 1
+python scripts/sky_regress.py --update   # 確定是想要的改變後，更新基準圖（一起 commit）
+python scripts/sky_regress.py --only day-f022-rim,inside-f060
+```
+
+- 場景在 `regress/scenes.json`：白天、黃昏、夜空與天極星、星座線、雲層下／中／上、月蝕、日蝕、極光、鎖定時刻的天幕、飄雪、流星、減少閃爍。每個場景就是一組 sky-lab 網址參數，執行時加上 `freeze=1`（固定動畫時間）和 `q=high`，塔鐘也固定，所以每次畫出來都一樣。
+- 用無頭 Chrome（或 Edge）加 **SwiftShader**（CPU 算圖）：跟顯示卡無關，同一個 Chrome 版本在任何電腦上畫出來的像素都相同（實測連續兩次比對差異都是 0）。需要網路（three.js 從 CDN 載入）。只用 Python 標準函式庫。
+- 門檻：平均差 ≤ 1.5（0～255），且差超過 24 的像素 ≤ 0.5%。報告（這次的圖、放大 8 倍的差異圖、`report.html`）放在暫存資料夾，路徑會印出來。
+- 直接用瀏覽器開 `docs/shared/sky/regress/index.html` 也能比對，但那是用顯示卡畫的，跟 SwiftShader 的基準圖會有小差異。
+- 標了 `depends305` 的場景（雲層、天極星）在 #305 討論改了設定後，要用 `--update` 重拍。
+- Chrome 大改版時 SwiftShader 的結果可能變動，到時候重拍一次基準圖即可。沒有接進 CI。
 
 ## 已知限制
 
