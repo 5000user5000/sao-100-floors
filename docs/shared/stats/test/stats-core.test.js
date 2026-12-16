@@ -1,0 +1,281 @@
+// node:test suite for stats-core.js. Run from the repository root: node --test docs/shared/stats/test/
+// Rules come from ../stats-rules.json, generated from systems/stats/stats-rules.yaml.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as S from '../stats-core.js';
+
+const R = JSON.parse(fs.readFileSync(new URL('../stats-rules.json', import.meta.url), 'utf8'));
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
+
+const ironSword = { slot: 'main_hand', weight_kg: 1.4, strata_act: 1 };
+const galecleaver = { slot: 'main_hand', weight_kg: 1.45, strata_act: 8, durability_max: 1180 };
+const hammer = { slot: 'main_hand', weight_kg: 3.10, strata_act: 8, durability_max: 1120 };
+const cloak = { slot: 'coat_armor', weight_kg: 1.6 };
+const plate = { slot: 'coat_armor', weight_kg: 4.2 };
+const towerShield = { slot: 'off_hand', weight_kg: 5.5 };
+const potions = { slot: 'pack', weight_kg: 0.3, qty: 20 };
+const fresh = (d) => ({ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 });
+const tick = (st, seconds, input, d, rules = R) => {
+  for (let i = 0; i < Math.round(seconds * 60); i++) st = S.staminaTick(st, 1 / 60, input, d, rules);
+  return st;
+};
+
+describe('hpMax', () => {
+  test('matches CORE_MECHANICS anchors', () => {
+    assert.equal(S.hpMax(1), 250);
+    assert.equal(S.hpMax(50), 9260);
+    assert.equal(S.hpMax(78), 15305);
+    assert.equal(S.hpMax(100), 20373);
+  });
+});
+
+describe('deriveStats', () => {
+  test('Lv.1 starter: base 10/10, medium load, no under-STR penalty', () => {
+    const d = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword, { slot: 'coat_armor', weight_kg: 2.4 }, potions] }, R);
+    assert.equal(d.str, 10);
+    assert.equal(d.agi, 10);
+    assert.equal(d.hp_max, 250);
+    assert.equal(d.carry_capacity_kg, 21.5);
+    assert.equal(d.load_kg, 9.8);
+    assert.equal(d.load_tier, 'medium');
+    assert.equal(d.sp_max, 103);
+    assert.equal(d.weapon_str_required, 9);
+    near(d.attack_speed_mult, 0.988, 1e-3);
+  });
+
+  test('Lv.100 balanced with the F80 Galecleaver', () => {
+    const d = S.deriveStats({ level: 100, str: 150, agi: 147, gear: [galecleaver, cloak, potions] }, R);
+    assert.equal(d.carry_capacity_kg, 44);
+    assert.equal(d.load_tier, 'light');
+    assert.equal(d.sp_max, 147);
+    assert.equal(d.weapon_str_required, 70);
+    near(d.attack_speed_mult, 1.111, 1e-3);
+    assert.deepEqual(d.locks, []);
+  });
+
+  test('pure AGI with a hammer is slowed by the STR requirement', () => {
+    const d = S.deriveStats({ level: 100, str: 77, agi: 220, gear: [hammer, plate, towerShield, potions] }, R);
+    assert.equal(d.weapon_str_required, 149);
+    assert.equal(d.load_tier, 'medium');
+    near(d.attack_speed_mult, 0.876, 1e-3);
+  });
+
+  test('attack speed stays inside [min, max]', () => {
+    const fast = S.deriveStats({ level: 135, str: 0, agi: 402, gear: [{ slot: 'main_hand', weight_kg: 0.2, strata_act: 1 }] }, R);
+    const slow = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [{ slot: 'main_hand', weight_kg: 20, strata_act: 10 }] }, R);
+    assert.equal(fast.attack_speed_mult, R.attack_speed.max);
+    assert.equal(slow.attack_speed_mult, R.attack_speed.min);
+  });
+
+  test('statuses and needs stack: F80 hypothermia + hunger', () => {
+    const d = S.deriveStats({ level: 100, str: 150, agi: 147, gear: [galecleaver, cloak],
+      statuses: ['f080_hypothermia'], needs: { satiety: 25, rest: 80 } }, R);
+    near(d.sp_regen_per_s, 30 * 0.65 * 0.8);
+    assert.equal(d.post_motion_add_ms, 150);
+    const t = S.skillTiming({ pre_motion_ms: 220, post_motion_delay_ms: 620 }, d, R);
+    assert.equal(t.pre_motion_ms, 198);
+    assert.equal(t.post_motion_delay_ms, 708);
+  });
+
+  test('over_cap locks sprint, dodge and backstep', () => {
+    const d = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [{ slot: 'pack', weight_kg: 30 }] }, R);
+    assert.equal(d.load_tier, 'over_cap');
+    for (const a of ['sprint', 'dodge', 'backstep']) assert.ok(d.locks.includes(a), a);
+  });
+
+  test('does not mutate its inputs', () => {
+    const input = { level: 50, str: 70, agi: 77, gear: [clone(galecleaver)], statuses: ['f080_hypothermia'], needs: { satiety: 5, rest: 5 } };
+    const before = clone(input);
+    S.deriveStats(input, R);
+    assert.deepEqual(input, before);
+  });
+});
+
+describe('spend', () => {
+  const d = S.deriveStats({ level: 22, str: 33, agi: 30, gear: [ironSword] }, R);
+
+  test('costs follow the rules table and the load tier multiplier', () => {
+    assert.equal(d.load_tier, 'light');
+    const r = S.spend(fresh(d), 'dodge', d, R);
+    assert.ok(r.ok);
+    near(r.state.sp, d.sp_max - 20 * 0.85);
+    near(S.actionCost('backstep', d, R), 12 * 0.85);
+    near(S.actionCost('skill', d, R, { hits: 4 }), (6 + 3 * 4) * 0.85);
+    assert.equal(r.state.delay, R.stamina.regen_delay_s);
+  });
+
+  test('the last dodge still happens, then exhaustion', () => {
+    let st = fresh(d), n = 0;
+    while (!st.exhausted) { const r = S.spend(st, 'dodge', d, R); assert.ok(r.ok); st = r.state; n++; }
+    assert.equal(n, 7);
+    assert.equal(st.sp, 0);
+    assert.equal(st.exhausted_t, R.stamina.exhausted_s);
+  });
+
+  test('while exhausted only the exhausted locks are refused', () => {
+    const st = { ...fresh(d), sp: 20, exhausted: true, exhausted_t: 1 };
+    for (const a of ['dodge', 'backstep', 'skill']) assert.equal(S.spend(st, a, d, R).ok, false, a);
+    assert.equal(S.spend(st, 'attack', d, R, { weapon_kg: 1.4 }).ok, true);
+    assert.equal(S.spend(st, 'guard', d, R, { raw_damage: 10 }).ok, true);
+  });
+
+  test('guarding at 0 SP is a Guard Break', () => {
+    const r = S.spend({ ...fresh(d), sp: 5 }, 'guard', d, R, { raw_damage: d.hp_max * 0.5 });
+    assert.ok(r.ok);
+    assert.equal(r.state.guard_break, true);
+    assert.equal(r.state.exhausted, true);
+  });
+
+  test('just parry refunds SP and never goes over the max', () => {
+    near(S.spend({ ...fresh(d), sp: 50 }, 'just_parry', d, R).state.sp, 60);
+    assert.equal(S.spend(fresh(d), 'just_parry', d, R).state.sp, d.sp_max);
+  });
+
+  test('locked actions are refused and state is unchanged', () => {
+    const locked = { ...d, locks: ['dodge'] };
+    const st = fresh(d);
+    const r = S.spend(st, 'dodge', locked, R);
+    assert.equal(r.ok, false);
+    assert.equal(r.state, st);
+  });
+});
+
+describe('staminaTick', () => {
+  const d = S.deriveStats({ level: 22, str: 33, agi: 30, gear: [ironSword] }, R);
+
+  test('in-combat sprint drains per second; regen waits for the delay', () => {
+    let st = tick(fresh(d), 3, { sprinting: true, in_combat: true }, d);
+    near(st.sp, d.sp_max - 8 * 0.85 * 3, 1e-6);
+    const after = st.sp;
+    st = tick(st, 0.5, {}, d);
+    near(st.sp, after);                       // still inside the 0.8 s delay
+    st = tick(st, 1, {}, d);
+    assert.ok(st.sp > after);
+  });
+
+  test('in_combat defaults to true', () => {
+    const a = tick(fresh(d), 1, { sprinting: true }, d);
+    const b = tick(fresh(d), 1, { sprinting: true, in_combat: true }, d);
+    near(a.sp, b.sp);
+  });
+
+  test('recommended rule: out-of-combat sprint is free and keeps regenerating', () => {
+    assert.equal(R.stamina.costs.sprint_out_of_combat_per_s, 0);
+    const half = { ...fresh(d), sp: 50 };
+    const a = tick(half, 2, { sprinting: true, in_combat: false }, d);
+    near(a.sp, 50 + d.sp_regen_per_s * 2, 0.6);
+  });
+
+  test('alternative rule (8/s out of combat) drains like combat', () => {
+    const rulesB = clone(R); rulesB.stamina.costs.sprint_out_of_combat_per_s = 8;
+    const b = tick(fresh(d), 3, { sprinting: true, in_combat: false }, d, rulesB);
+    near(b.sp, d.sp_max - 8 * 0.85 * 3, 1e-6);
+  });
+
+  test('rules without the out-of-combat value throw instead of guessing', () => {
+    const bare = clone(R); delete bare.stamina.costs.sprint_out_of_combat_per_s;
+    assert.throws(() => S.staminaTick(fresh(d), 1 / 60, { sprinting: true, in_combat: false }, d, bare), /sprint_out_of_combat_per_s/);
+  });
+
+  test('dodge then hold: one dodge cost, no extra start cost, then sprint per second', () => {
+    const r = S.spend(fresh(d), 'dodge', d, R);
+    assert.ok(r.ok);
+    const afterDodge = r.state.sp;
+    near(afterDodge, d.sp_max - 20 * 0.85, 1e-9);
+    const inCombat = tick(r.state, 2, { sprinting: true, in_combat: true }, d);
+    near(inCombat.sp, afterDodge - 8 * 0.85 * 2, 1e-6);
+    const outOfCombat = tick(r.state, 0.5, { sprinting: true, in_combat: false }, d);
+    near(outOfCombat.sp, afterDodge, 1e-9);        // still inside the regen delay, nothing extra charged
+  });
+
+  test('exhaustion: no sprint, lasts at least exhausted_s and until 30% SP', () => {
+    let st = { sp: 0, delay: R.stamina.exhausted_regen_delay_s, exhausted: true, exhausted_t: R.stamina.exhausted_s };
+    st = tick(st, 1, { sprinting: true }, d);
+    assert.equal(st.sprinting, false);
+    assert.equal(st.exhausted, true);
+    st = tick(st, 3, {}, d);
+    assert.ok(st.sp >= 0.3 * d.sp_max);
+    assert.equal(st.exhausted, false);
+  });
+
+  const refillTime = (st) => { let t = 0; while (st.sp < d.sp_max && t < 20) { st = S.staminaTick(st, 1 / 60, {}, d, R); t += 1 / 60; } return t; };
+
+  test('refill at Lv.22: ~3.7 s from 0 with no delay, ~5.3 s after exhaustion', () => {
+    near(refillTime({ ...fresh(d), sp: 0 }), 112 / 30, 0.02);
+    const ex = { sp: 0, delay: R.stamina.exhausted_regen_delay_s, exhausted: true, exhausted_t: R.stamina.exhausted_s };
+    near(refillTime(ex), 1.6 + 112 / 30, 0.02);
+  });
+
+  test('holding a guard slows regen', () => {
+    const half = { ...fresh(d), sp: 50 };
+    const open = tick(half, 1, {}, d), guarded = tick(half, 1, { guarding: true }, d);
+    assert.ok(guarded.sp < open.sp);
+  });
+});
+
+describe('applyWear and durability', () => {
+  const blade = { durability_max: 680 };
+
+  test('wear per event, with resisted and env multipliers', () => {
+    assert.equal(S.applyWear(blade, { kind: 'weapon_hit' }, R).durability, 679);
+    assert.equal(S.applyWear(blade, { kind: 'weapon_hit', resisted: true }, R).durability, 678);
+    assert.equal(S.applyWear(blade, { kind: 'weapon_guard', heavy: true }, R).durability, 672);
+    let w = blade;
+    for (let i = 0; i < 40; i++) w = S.applyWear(w, { kind: 'weapon_hit', env_mult: 3.2 }, R);
+    near(w.durability, 552, 1e-6);
+  });
+
+  test('low durability damage multiplier', () => {
+    assert.equal(S.damageMultFromDurability({ durability_max: 100, durability: 30 }, R), 1);
+    assert.equal(S.damageMultFromDurability({ durability_max: 100, durability: 20 }, R), R.durability.low_damage_mult);
+  });
+
+  test('zero policy: shatter', () => {
+    const r = S.applyWear({ durability_max: 100, durability: 1 }, { kind: 'weapon_hit' }, R, { zero_policy: 'shatter' });
+    assert.equal(r.durability, 0);
+    assert.equal(r.shattered, true);
+  });
+
+  test('zero policy: broken_repairable', () => {
+    const r = S.applyWear({ durability_max: 100, durability: 1 }, { kind: 'weapon_hit' }, R, { zero_policy: 'broken_repairable' });
+    assert.equal(r.durability, 0);
+    assert.equal(r.broken, true);
+    assert.equal(r.shattered, undefined);
+  });
+
+  test('zero policy: unset throws, and the shared rules set none', () => {
+    assert.equal(R.durability.zero_policy, undefined);
+    assert.throws(() => S.applyWear({ durability_max: 100, durability: 1 }, { kind: 'weapon_hit' }, R), /zero_policy/);
+    assert.doesNotThrow(() => S.applyWear({ durability_max: 100, durability: 5 }, { kind: 'weapon_hit' }, R));
+  });
+
+  test('zero policy can also come from the rules (world pack or save mode)', () => {
+    const ironman = clone(R); ironman.durability.zero_policy = 'shatter';
+    assert.equal(S.applyWear({ durability_max: 100, durability: 1 }, { kind: 'weapon_hit' }, ironman).shattered, true);
+  });
+
+  test('indestructible items never wear and keep full damage', () => {
+    const key = { item_id: 'item-f080-lift-shaft-key', indestructible: true };
+    const r = S.applyWear(key, { kind: 'weapon_hit', env_mult: 100 }, R);
+    assert.deepEqual(r, key);
+    assert.equal(S.damageMultFromDurability(key, R), 1);
+  });
+
+  test('items without durability_max are untouched', () => {
+    const soup = { item_id: 'item-f080-hot-spice-soup', weight_kg: 0.4 };
+    assert.deepEqual(S.applyWear(soup, { kind: 'armor_hit' }, R), soup);
+  });
+
+  test('Arms Blast wear and its gates', () => {
+    const hit = { is_skill: false, angle_deg: 10, timing_ms: 120, my_weapon_kg: 1.45, enemy_weapon_kg: 3.0 };
+    assert.equal(S.armsBlastWear(hit, R), 60);
+    assert.equal(R.arms_blast.normal_attacks_only, false);
+    assert.equal(S.armsBlastWear({ ...hit, is_skill: true }, R), 60);           // sword skills trigger it by default
+    const strict = clone(R); strict.arms_blast.normal_attacks_only = true;
+    assert.equal(S.armsBlastWear({ ...hit, is_skill: true }, strict), 0);       // a floor may restrict it
+    assert.equal(S.armsBlastWear({ ...hit, angle_deg: 20 }, R), 0);
+    assert.equal(S.armsBlastWear({ ...hit, timing_ms: 200 }, R), 0);
+  });
+});

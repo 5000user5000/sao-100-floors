@@ -1,0 +1,407 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://waterdolphinkiller.github.io/sao-100-floors/schemas/stats.schema.json",
+  "title": "SAO 100 Floors Character Stats & Stamina Rules v1 (RFC draft)",
+  "description": "Pure data for character attributes, derived values, carry weight, attack speed, stamina, needs, durability, Arms Blast and status effects. The top level validates systems/stats/stats-rules.yaml; $defs are reused by item frontmatter (item_stats) and by save-schema.json (save_extension). Formulas live in the reference module docs/shared/stats/; this file only fixes the shape and the ranges.",
+  "type": "object",
+  "required": ["schema", "version", "magic_allowed", "attributes", "carry", "load_tiers", "attack_speed", "stamina", "durability", "status_effects"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "sao-100-floors/stats-rules/v1" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "magic_allowed": { "const": false },
+
+    "attributes": {
+      "type": "object",
+      "required": ["points_per_level", "stats", "base_str", "base_agi", "level_cap"],
+      "additionalProperties": false,
+      "properties": {
+        "points_per_level": { "type": "integer", "const": 3 },
+        "stats": { "type": "array", "items": { "enum": ["str", "agi"] }, "minItems": 2, "maxItems": 2, "uniqueItems": true },
+        "base_str": { "type": "integer", "minimum": 0, "description": "Starting STR at Lv.1, not taken from free points." },
+        "base_agi": { "type": "integer", "minimum": 0 },
+        "seed_vit_mapping": { "enum": ["none"], "description": "How The Seed's VIT maps into this world-pack. 'none': SAO has only STR/AGI." },
+        "level_cap": { "type": "integer", "minimum": 100, "maximum": 150 }
+      }
+    },
+
+    "hp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "formula": { "type": "string", "description": "Documentation copy of CORE_MECHANICS_SPEC §2; the reference module is authoritative." }
+      }
+    },
+
+    "carry": {
+      "type": "object",
+      "required": ["base_kg", "per_str_kg"],
+      "additionalProperties": false,
+      "properties": {
+        "base_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "per_str_kg": { "type": "number", "minimum": 0 }
+      }
+    },
+
+    "load_tiers": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "$ref": "#/$defs/load_tier" },
+      "description": "Ordered by max_ratio ascending; the first tier whose max_ratio >= load_ratio applies."
+    },
+
+    "attack_speed": {
+      "type": "object",
+      "required": ["agi_max_bonus", "agi_half", "weight_ref_kg", "weight_exp", "str_req_per_kg_per_act", "under_str_floor", "min", "max", "post_motion_floor_ms"],
+      "additionalProperties": false,
+      "properties": {
+        "agi_max_bonus": { "type": "number", "minimum": 0, "maximum": 1 },
+        "agi_half": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_ref_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_exp": { "type": "number", "minimum": 0, "maximum": 1 },
+        "str_req_per_kg_per_act": { "type": "number", "minimum": 0 },
+        "under_str_floor": { "type": "number", "minimum": 0, "maximum": 1 },
+        "min": { "type": "number", "minimum": 0.5, "maximum": 1 },
+        "max": { "type": "number", "minimum": 1, "maximum": 2 },
+        "post_motion_floor_ms": { "type": "integer", "minimum": 400, "description": "systems/combat/README.md §1.3: post-motion delay is never below 0.4 s." }
+      }
+    },
+
+    "stamina": {
+      "type": "object",
+      "required": ["base", "per_agi", "per_str", "max", "regen_per_s", "regen_delay_s", "exhausted_regen_delay_s", "exhausted_s", "exhausted_recover_ratio", "costs"],
+      "additionalProperties": false,
+      "properties": {
+        "base": { "type": "number", "exclusiveMinimum": 0 },
+        "per_agi": { "type": "number", "minimum": 0 },
+        "per_str": { "type": "number", "minimum": 0 },
+        "max": { "type": "number", "exclusiveMinimum": 0 },
+        "regen_per_s": { "type": "number", "exclusiveMinimum": 0 },
+        "regen_delay_s": { "type": "number", "minimum": 0 },
+        "exhausted_regen_delay_s": { "type": "number", "minimum": 0 },
+        "exhausted_s": { "type": "number", "minimum": 0 },
+        "exhausted_recover_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "exhaustion": { "type": "boolean", "description": "Default true. false turns off exhaustion and Guard Break at 0 SP (used by fromLegacy profiles for demos that have no exhaustion state)." },
+        "require_full_cost": { "type": "boolean", "description": "Default false: any action may start while SP > 0, then the character is exhausted. true: refuse an action that costs more than the SP left (how some existing demos gate their dash; used by fromLegacy profiles)." },
+        "costs": {
+          "type": "object",
+          "required": ["sprint_per_s", "dodge", "backstep", "attack_base", "attack_per_kg", "skill_base", "skill_per_hit", "guard_base", "guard_dmg_scale", "shield_mult", "guard_hold_regen_mult", "just_parry_refund"],
+          "additionalProperties": { "type": "number", "minimum": 0 },
+          "properties": {
+            "sprint_per_s": { "type": "number", "minimum": 0, "description": "Sprint drain per second in combat." },
+            "sprint_out_of_combat_per_s": { "type": "number", "minimum": 0, "description": "Sprint drain per second out of combat. Recommended 0 (free, regen continues); the alternative is the same as in combat. The module throws if a rules file omits it." },
+            "dodge": { "type": "number", "minimum": 0 },
+            "backstep": { "type": "number", "minimum": 0 },
+            "jump": { "type": "number", "minimum": 0 },
+            "attack_base": { "type": "number", "minimum": 0 },
+            "attack_per_kg": { "type": "number", "minimum": 0 },
+            "skill_base": { "type": "number", "minimum": 0 },
+            "skill_per_hit": { "type": "number", "minimum": 0 },
+            "guard_base": { "type": "number", "minimum": 0 },
+            "guard_dmg_scale": { "type": "number", "minimum": 0 },
+            "shield_mult": { "type": "number", "minimum": 0, "maximum": 1 },
+            "guard_hold_regen_mult": { "type": "number", "minimum": 0, "maximum": 1 },
+            "just_parry_refund": { "type": "number", "minimum": 0 }
+          }
+        }
+      }
+    },
+
+    "needs": {
+      "type": "object",
+      "required": ["satiety_drain_per_h", "rest_drain_per_h", "thresholds"],
+      "additionalProperties": false,
+      "properties": {
+        "satiety_drain_per_h": { "type": "number", "minimum": 0 },
+        "rest_drain_per_h": { "type": "number", "minimum": 0 },
+        "thresholds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["gauge", "below", "status"],
+            "additionalProperties": false,
+            "properties": {
+              "gauge": { "enum": ["satiety", "rest"] },
+              "below": { "type": "number", "minimum": 0, "maximum": 100 },
+              "status": { "$ref": "#/$defs/status_id" }
+            }
+          }
+        }
+      }
+    },
+
+    "durability": {
+      "type": "object",
+      "required": ["wear", "low_ratio", "low_damage_mult", "repair_col_ratio"],
+      "additionalProperties": false,
+      "properties": {
+        "wear": {
+          "type": "object",
+          "required": ["weapon_hit", "resisted_mult", "weapon_guard", "weapon_guard_heavy", "shield_guard", "shield_guard_heavy", "armor_hit"],
+          "additionalProperties": false,
+          "properties": {
+            "weapon_hit": { "type": "number", "minimum": 0 },
+            "resisted_mult": { "type": "number", "minimum": 1 },
+            "weapon_guard": { "type": "number", "minimum": 0 },
+            "weapon_guard_heavy": { "type": "number", "minimum": 0 },
+            "shield_guard": { "type": "number", "minimum": 0 },
+            "shield_guard_heavy": { "type": "number", "minimum": 0 },
+            "armor_hit": { "type": "number", "minimum": 0 }
+          }
+        },
+        "warn_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "low_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "low_damage_mult": { "type": "number", "minimum": 0, "maximum": 1 },
+        "zero_policy": { "enum": ["broken_repairable", "shatter"], "description": "Open question in the RFC: deliberately no default. Set by the world pack, floor or save mode, or passed to applyWear() as opts.zero_policy. shatter is closer to canon (see RFC §2.3; the general rule is unverified)." },
+        "broken_repair_max_loss_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "repair_col_ratio": { "type": "number", "minimum": 0 },
+        "whetstone_restore_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "whetstone_cap_ratio": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+
+    "arms_blast": {
+      "type": "object",
+      "required": ["window_ms", "angle_deg", "base_wear", "weight_ratio_min", "weight_ratio_max", "normal_attacks_only"],
+      "additionalProperties": false,
+      "properties": {
+        "window_ms": { "type": "integer", "minimum": 0 },
+        "angle_deg": { "type": "number", "minimum": 0, "maximum": 90 },
+        "base_wear": { "type": "number", "minimum": 0 },
+        "weight_ratio_min": { "type": "number", "exclusiveMinimum": 0 },
+        "weight_ratio_max": { "type": "number", "exclusiveMinimum": 0 },
+        "normal_attacks_only": { "type": "boolean" }
+      }
+    },
+
+    "status_effects": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/status_effect" }
+    },
+
+    "example_items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/item_stats" }
+    }
+  },
+
+  "$defs": {
+    "status_id": {
+      "type": "string",
+      "pattern": "^(f\\d{3}_)?[a-z][a-z0-9_]*$",
+      "description": "Shared effects use a plain id (poison); floor-owned effects are prefixed with the floor (f080_hypothermia)."
+    },
+
+    "action": {
+      "enum": ["move", "sprint", "dodge", "backstep", "jump", "attack", "skill", "guard", "just_parry", "item", "crystal", "voice"],
+      "description": "Action ids shared with the key-binding RFC; this RFC names actions, it does not bind keys."
+    },
+
+    "modifiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "str": { "type": "number" },
+        "agi": { "type": "number" },
+        "hp_max_add": { "type": "number" },
+        "carry_kg": { "type": "number" },
+        "move_mult": { "type": "number", "minimum": 0 },
+        "sp_max_mult": { "type": "number", "minimum": 0 },
+        "sp_regen_mult": { "type": "number", "minimum": 0 },
+        "sp_cost_mult": { "type": "number", "minimum": 0 },
+        "attack_speed_mult": { "type": "number", "minimum": 0 },
+        "post_motion_add_ms": { "type": "number" },
+        "vision_radius_m": { "type": "number", "minimum": 0 },
+        "status_chance_mult": { "type": "number", "minimum": 0 },
+        "status_resist": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/status_id" },
+          "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      },
+      "description": "Multipliers (…_mult) multiply together; additive fields add. Used by gear and by status effects alike."
+    },
+
+    "floor_modifiers": {
+      "type": "object",
+      "propertyNames": { "pattern": "^x_f\\d{3}$" },
+      "additionalProperties": { "type": "object" },
+      "description": "Namespaced, floor-only numbers the shared module passes through untouched (e.g. x_f080.cold_accum_mult)."
+    },
+
+    "load_tier": {
+      "type": "object",
+      "required": ["id", "max_ratio", "move_mult", "roll_distance_mult", "iframe_mult", "sp_cost_mult", "sp_regen_mult"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "max_ratio": { "type": "number", "exclusiveMinimum": 0 },
+        "move_mult": { "type": "number", "minimum": 0, "maximum": 1.5 },
+        "roll_distance_mult": { "type": "number", "minimum": 0, "maximum": 1.5 },
+        "iframe_mult": { "type": "number", "minimum": 0, "maximum": 1.5, "description": "Multiplier on the dodge invulnerability time; the base time is set by the combat spec, not here." },
+        "sp_cost_mult": { "type": "number", "minimum": 0 },
+        "sp_regen_mult": { "type": "number", "minimum": 0 },
+        "locks": { "type": "array", "items": { "$ref": "#/$defs/action" }, "uniqueItems": true }
+      }
+    },
+
+    "status_effect": {
+      "type": "object",
+      "required": ["id", "name_zh", "kind", "duration_s"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/status_id" },
+        "name_zh": { "type": "string" },
+        "name_en": { "type": "string" },
+        "kind": { "enum": ["debuff", "buff", "environment", "need", "system"] },
+        "origin_floor": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "note": { "type": "string" },
+        "duration_s": { "type": ["number", "null"], "minimum": 0, "description": "null = lasts until cleared." },
+        "tick_s": { "type": "number", "exclusiveMinimum": 0 },
+        "hp_per_tick_ratio": { "type": "number", "minimum": -1, "maximum": 1, "description": "Fraction of hp_max per tick; negative = damage." },
+        "tick_mult_while": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
+        "stacking": { "enum": ["refresh", "stack", "ignore"] },
+        "max_stacks": { "type": "integer", "minimum": 1 },
+        "immunity_after_s": { "type": "number", "minimum": 0 },
+        "modifiers": { "$ref": "#/$defs/modifiers" },
+        "floor_modifiers": { "$ref": "#/$defs/floor_modifiers" },
+        "locks": { "type": "array", "items": { "$ref": "#/$defs/action" }, "uniqueItems": true },
+        "cured_by": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "item_tags": { "type": "array", "items": { "type": "string" } },
+            "item_ids": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "cleared_on": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "item_stats": {
+      "type": "object",
+      "description": "Stat fields of an item, as written in floors/floor-XXX/items/*.md frontmatter. Equipment (slot other than pack) needs durability_max unless indestructible; materials and consumables leave it out. 0 and 1 never mean 'infinite durability': use indestructible: true.",
+      "required": ["item_id", "weight_kg"],
+      "allOf": [
+        {
+          "if": { "required": ["indestructible"], "properties": { "indestructible": { "const": true } } },
+          "then": { "not": { "required": ["durability_max"] } }
+        },
+        {
+          "if": {
+            "required": ["slot"],
+            "properties": { "slot": { "enum": ["main_hand", "off_hand", "coat_armor", "boots", "accessory"] } },
+            "not": { "required": ["indestructible"], "properties": { "indestructible": { "const": true } } }
+          },
+          "then": { "required": ["durability_max"] }
+        }
+      ],
+      "properties": {
+        "item_id": { "type": "string" },
+        "slot": { "enum": ["main_hand", "off_hand", "coat_armor", "boots", "accessory", "pack"] },
+        "weapon_class": {
+          "enum": ["one_handed_sword", "rapier", "curved_blade", "dagger", "one_handed_mace", "two_handed_sword", "two_handed_axe", "two_handed_spear", "shield", "throwing_blade", "martial_arts", "special_melee"],
+          "description": "The 12 classes of WEAPONS_AND_GEAR_SPEC §2, as machine ids (sub_category stays free text)."
+        },
+        "damage_type": { "enum": ["slash", "thrust", "blunt"] },
+        "strata_act": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "weight_kg": { "type": "number", "minimum": 0 },
+        "durability_max": { "type": "integer", "minimum": 1, "description": "Real durability, taken literally (1 = breaks on the first wear). Never 0, and never used to mean 'infinite'. Leave it out for materials and consumables." },
+        "indestructible": { "type": "boolean", "description": "Never wears or breaks: quest items, keys, story weapons. When true, durability_max must be left out and applyWear() does nothing." },
+        "atk": { "type": "number", "minimum": 0, "description": "Reserved attack-power field. Its scale and how it turns into damage (including hit locations such as head, heart and hand, and disarms) belong to a separate damage RFC; this RFC defines no algorithm for it." },
+        "str_required": { "type": "integer", "minimum": 0, "description": "Overrides the default ceil(weight_kg × 6 × strata_act)." },
+        "balance": { "enum": ["front", "center", "rear"] },
+        "guard_damage_mult": { "type": "number", "minimum": 0, "maximum": 1, "description": "Damage taken while guarding with this item (shield ~0.2, sword ~0.35)." },
+        "rarity": { "enum": ["Common", "Uncommon", "Rare", "LastAttackBonus"], "description": "Already in templates/item-template.md. The RFC asks whether rarity should decide enhance_slots; no rule is fixed here." },
+        "enhance_slots": { "type": "integer", "minimum": 0, "description": "Already in templates/item-template.md, which does not define it. This RFC reads it as the canon-style maximum enhancement attempts (success and failure both count; Progressive Vol 1, Rondo Part 1, secondary source S11). Optional, no default; whether rarity sets it is an open question in the RFC." },
+        "modifiers": { "$ref": "#/$defs/modifiers" },
+        "floor_modifiers": { "$ref": "#/$defs/floor_modifiers" },
+        "satiety_restore": { "type": "number", "minimum": 0, "maximum": 100, "description": "Food: satiety gained when eaten." },
+        "rest_restore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "applies_status": {
+          "type": "array",
+          "description": "Consumables: status effects applied on use (cures use the effect's cured_by tags instead).",
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/status_id" },
+              "duration_s": { "type": ["number", "null"], "minimum": 0 }
+            }
+          }
+        },
+        "item_tags": { "type": "array", "items": { "type": "string" }, "description": "e.g. antidote, anti_paralysis, whetstone, bandage." }
+      }
+    },
+
+    "character_stats": {
+      "type": "object",
+      "description": "Inputs to deriveStats(). Persisted in the save (see save_extension).",
+      "required": ["level", "str", "agi"],
+      "additionalProperties": false,
+      "properties": {
+        "level": { "type": "integer", "minimum": 1, "maximum": 150 },
+        "str": { "type": "integer", "minimum": 0 },
+        "agi": { "type": "integer", "minimum": 0 },
+        "unspent_points": { "type": "integer", "minimum": 0 }
+      }
+    },
+
+    "derived_stats": {
+      "type": "object",
+      "description": "Output of deriveStats(). Never saved: always recomputed from character_stats + gear + statuses.",
+      "required": ["hp_max", "carry_capacity_kg", "load_kg", "load_ratio", "load_tier", "move_mult", "sp_max", "sp_regen_per_s", "sp_cost_mult", "attack_speed_mult"],
+      "properties": {
+        "str": { "type": "number" },
+        "agi": { "type": "number" },
+        "hp_max": { "type": "integer", "minimum": 1 },
+        "carry_capacity_kg": { "type": "number", "minimum": 0 },
+        "load_kg": { "type": "number", "minimum": 0 },
+        "load_ratio": { "type": "number", "minimum": 0 },
+        "load_tier": { "type": "string" },
+        "move_mult": { "type": "number", "minimum": 0 },
+        "roll_distance_mult": { "type": "number", "minimum": 0 },
+        "iframe_mult": { "type": "number", "minimum": 0 },
+        "sp_max": { "type": "integer", "minimum": 0 },
+        "sp_regen_per_s": { "type": "number", "minimum": 0 },
+        "sp_cost_mult": { "type": "number", "minimum": 0 },
+        "attack_speed_mult": { "type": "number", "minimum": 0.5, "maximum": 2 },
+        "post_motion_add_ms": { "type": "number" },
+        "weapon_str_required": { "type": "integer", "minimum": 0 },
+        "locks": { "type": "array", "items": { "$ref": "#/$defs/action" } }
+      }
+    },
+
+    "save_extension": {
+      "type": "object",
+      "description": "Optional fields proposed for save-schema.json player{}. All optional; a v1.0 save without them stays valid (defaults: str/agi split evenly, needs 100, no statuses).",
+      "additionalProperties": false,
+      "properties": {
+        "attributes": { "$ref": "#/$defs/character_stats" },
+        "needs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "satiety": { "type": "number", "minimum": 0, "maximum": 100 },
+            "rest": { "type": "number", "minimum": 0, "maximum": 100 }
+          }
+        },
+        "status_effects": {
+          "type": "array",
+          "description": "Only effects with duration_s null or long enough to survive a save (need/environment kinds).",
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/status_id" },
+              "remaining_s": { "type": ["number", "null"], "minimum": 0 },
+              "stacks": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

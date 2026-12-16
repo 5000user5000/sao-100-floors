@@ -1,0 +1,83 @@
+# 角色數值與體能系統 · 共用模組（草案 v0.1）
+
+全塔共用的角色數值計算：屬性、負重、攻速倍率、體力、飢餓與疲勞、裝備耐久、Arms Blast、異常狀態。規格見 RFC [`rfcs/XXXX-character-stats-and-stamina.md`](../../../rfcs/XXXX-character-stats-and-stamina.md)，討論在 Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)。
+
+**純邏輯**：不依賴 three.js、不碰 DOM、沒有亂數，所有函式都不修改輸入。瀏覽器、Node、Web Worker 都能用。**選用**：沒接入的樓層照常運作。
+
+## 檔案
+
+| 檔案 | 內容 |
+|---|---|
+| `stats-core.js` | 主模組：`hpMax`、`deriveStats`、`actionCost`、`spend`、`staminaTick`、`skillTiming`、`applyWear`、`damageMultFromDurability`、`armsBlastWear` |
+| `legacy.js` | `fromLegacy()`：讓既有樓層保留自己的數字、一步一步接入（見下面「既有樓層怎麼接」） |
+| `stats-rules.json` | **自動產生，不要手改**。來源是 [`systems/stats/stats-rules.yaml`](../../../systems/stats/stats-rules.yaml) |
+| `test/*.test.js` | `node:test` 測試 |
+
+## 改數字
+
+只改 `systems/stats/stats-rules.yaml`，然後在儲存庫根目錄（Python 3.11）：
+
+```sh
+python -m pip install -r systems/stats/requirements.txt
+python scripts/build_stats_rules.py          # 驗證 YAML（stats.schema.json）並重新產生 stats-rules.json
+python scripts/build_stats_rules.py --check  # 只檢查：JSON 不存在或過期時失敗
+python scripts/test_build_stats_rules.py -v
+node --test "docs/shared/stats/test/*.test.js"
+```
+
+JSON 裡的 `_source.sha256` 是 YAML 的雜湊（換行統一成 LF）。忘了重建時，Python 的 `--check` 和 Node 的 `rules-sync.test.js` 都會失敗。
+
+## 接入
+
+```js
+import { deriveStats, spend, staminaTick, skillTiming, applyWear } from '../../shared/stats/stats-core.js';
+const rules = await (await fetch('../../shared/stats/stats-rules.json')).json();
+
+// 換裝、吃東西、狀態增減時算一次（不需要每幀）
+let d = deriveStats({ level, str, agi, gear, statuses, needs }, rules);
+
+// 每幀
+stamina = staminaTick(stamina, dt, { sprinting, guarding, in_combat }, d, rules);
+
+// 玩家按下動作
+const r = spend(stamina, 'dodge', d, rules);          // 沒有指定方向時用 'backstep'
+if (r.ok) { stamina = r.state; playDodge(); }
+
+// 劍技開始：只縮放作者寫的前搖與收招
+const t = skillTiming({ pre_motion_ms: 220, post_motion_delay_ms: 620 }, d, rules);
+
+// 命中、格擋、被打：樓層自己的環境倍率用 env_mult
+weapon = applyWear(weapon, { kind: 'weapon_hit', env_mult: 1.0 }, rules, { zero_policy });
+```
+
+`stamina` 的初始值是 `{ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 }`。樓層自己的量表（寒害、潮位等）留在樓層程式，觸發時把狀態 ID 加進 `statuses` 再呼叫一次 `deriveStats()`。
+
+### 閃避與疾跑
+
+閃避（`dodge`；沒有方向時 `backstep`）按下時用 `spend()` 扣一次；繼續按住就在閃避結束後把 `sprinting: true` 傳給 `staminaTick()`，不另扣起步消耗。疾跑在戰鬥中每秒扣 `sprint_per_s`（8），非戰鬥時扣 `sprint_out_of_combat_per_s`（建議 0）。`in_combat` 由樓層判定後傳入，沒傳時當作戰鬥中。
+
+### 刻意沒有預設值的設定
+
+**耐久歸零**還在 #315 討論，模組不替樓層做決定，**沒設定就直接報錯**：`applyWear(item, event, rules, { zero_policy: 'broken_repairable' | 'shatter' })`，或由世界包、存檔模式在 `rules.durability.zero_policy` 設定。
+
+## 既有樓層怎麼接（`legacy.js`）
+
+已經有自己數字的 Demo 不用先改數字。用一份「舊設定」包住共用模組，結果跟原本的程式逐幀相同；之後想改用共用規則，就從舊設定刪掉那一欄。
+
+```js
+import { fromLegacy, LEGACY_PROFILES } from '../../shared/stats/legacy.js';
+const L = fromLegacy(rules, LEGACY_PROFILES.floor056);   // 或自己寫一份 profile
+const d = L.derive({ level, str, agi, gear });          // HP、體力上限等照舊設定
+stamina = L.tick(stamina, dt, { grounded, sprinting }, d);
+const r = spend(stamina, 'dodge', d, L.rules);
+```
+
+| 樓層 | 原本的做法 | 舊設定 | 測試 |
+|---|---|---|---|
+| 第 1 層 | 固定 HP 1000 | `{ hp_max: 1000 }` | 任何等級 HP 都是 1000，其他照共用規則 |
+| 第 15 層 | 耐久存成 0–100 %（取到小數一位），低於 25 % 傷害 ×0.72，最低 5 % | `durability: { low_ratio: 0.25, low_damage_mult: 0.72, min_ratio: 0.05, percent_decimals: 1 }`，再用 `L.percentToItem()`、`L.wearPercent()`、`L.itemToPercent()` | 鹽霧區 40 擊＋一般 80 擊後的百分比與原本相同；傷害倍率相同 |
+| 第 56 層 | 體力上限 100、空中衝刺 20（不足 20 不能用）、地面回復 38／秒、空中 7／秒、延遲 0.82 秒、落地立刻回復、地面疾跑免費、沒有力竭 | `LEGACY_PROFILES.floor056` | 衝刺、滑翔、落地、奔跑的腳本逐幀與原本相同 |
+
+## 授權
+
+與本儲存庫相同。
