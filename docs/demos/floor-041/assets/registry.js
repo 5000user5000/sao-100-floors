@@ -4,34 +4,107 @@ import { species, forms, treeLibrary } from './vegetation/trees.js'
 import { stoneSteps } from './architecture/stairs.js'
 import { streetLamp } from './street/lamp.js'
 import { fishingGear } from './maritime/gear.js'
-import { leafMaterial } from './materials/leaves.js'
+import { plantSprays } from './vegetation/sprays.js'
 
+import { townKit } from './town.js'
+import { quayKit } from './maritime/quay.js'
+import { boatKit } from '../fleet.js'
+
+function exhibit(category) {
+  return (id,name,en,draw,forms=['標準']) => ({category,id,name,en,draw,forms})
+}
+
+const architecture = exhibit('建築'), street = exhibit('街景'), cafe = exhibit('咖啡屋')
+const market = exhibit('市集'), fishing = exhibit('漁港'), garden = exhibit('植栽')
 export const catalogue = [
   ...Object.entries(species).map(([id,[name,en]]) => ({id,name,en,category:'植栽',forms,tree:true})),
+  garden('flowers','九重葛','Bougainvillea',({town})=>town.flowers(0,0,0)),
+  garden('pot','青花瓷花盆','Porcelain planter',({town})=>town.pot(0,0)),
   {id:'cat',name:'海岸貓咪',en:'Coastal cats',category:'動物',forms:residents.map(c=>c.name)},
-  {id:'steps',name:'花岸石階',en:'Garden steps',category:'建築',forms:['短階','長階']},
-  {id:'lamp',name:'海港街燈',en:'Harbour lamp',category:'街景',forms:['標準']},
-  {id:'crate',name:'果商木箱',en:'Fruit crate',category:'漁港',forms:['滿箱','空箱']},
-  {id:'trap',name:'捕蝦籠',en:'Lobster pot',category:'漁港',forms:['標準']},
+  architecture('steps','花岸石階','Garden steps',({kit},f)=>stoneSteps(kit)(0,0,0,f?3:1.5,f?5:3,2.4),['短階','長階']),
+  architecture('cafe','三拱咖啡屋','Café des Chats',({town})=>town.cafe()),
+  architecture('arch','石砌拱門','Masonry arch',({town})=>town.arch(0,0,0,2.04,.49,0xd9af82)),
+  architecture('column','石砌廊柱','Arcade column',({town})=>town.column(0)),
+  architecture('window','藍百葉窗','Shuttered window',({town})=>town.windowAt(0,0,0,1.35)),
+  architecture('balcony','花箱陽台','Flower balcony',({town})=>town.balcony(0)),
+  architecture('rail','鑄鐵欄杆','Cast iron railing',({town})=>town.railing(0,0,0,2.84)),
+  architecture('wall','花園矮牆','Garden wall',({town})=>town.gardenWall(0,0,4,1.05)),
+  architecture('paving','石灰岩地磚','Limestone paving',({paving})=>paving()),
+  street('lamp','海港街燈','Harbour lamp',({kit})=>streetLamp(kit)(0,0,0)),
+  street('wall-lamp','黃銅壁燈','Wall lantern',({town})=>town.wallLamp(0,0,0)),
+  street('chime','玻璃風鈴','Glass chime',({quay})=>quay.chime(0,0,0,1)),
+  street('lights','港灣燈串','Festoon lights',({town})=>town.swags([-3,1,0],[3,1,0],.65,16,true)),
+  street('bench','海濱長椅','Waterfront bench',({town})=>town.bench(0)),
+  cafe('cat-sign','貓咪招牌','Cat sign',({town})=>town.catSign()),
+  cafe('plaque','店名牌','Café plaque',({town})=>town.plaque(0,0,0,2.75,.62,'Café des Chats','Pâtisserie  ·  041')),
+  cafe('menu','菜單牌','Menu board',({town},f)=>f?town.coffeeMenu():town.menu(),['立式','掛牆']),
+  cafe('terrace','露天雅座','Terrace setting',({town})=>town.terrace(0)),
+  cafe('parasol','條紋陽傘','Striped parasol',({town})=>town.parasol(0)),
+  cafe('table','咖啡圓桌','Café table',({town})=>town.table(0)),
+  cafe('chair','曲木椅','Bentwood chair',({town})=>town.chair(0,-1)),
+  cafe('pendant','吊燈','Pendant light',({town},f)=>f?town.globe(0):town.pendant(0),['鐵罩','圓燈']),
+  cafe('counter','甜點櫃','Pastry counter',({town})=>town.counter(-19.1)),
+  cafe('mug','金邊咖啡杯','Gilt coffee cup',({town},f)=>town.mug(0,0,0,f?0xfff8ec:0x225497),['靛藍','象牙白']),
+  cafe('tart','檸檬塔','Lemon tart',({town})=>town.tart(0)),
+  cafe('pastry','果醬蛋糕','Layer cake',({town},f)=>town.pastry(0,0,0,f),['莓果','香橙','可可','覆盆子']),
+  market('bottle','玻璃瓶','Bottled cordial',({town},f)=>town.bottle(0,0,-3,[0x315d55,0x7c3115,0x28677b,0xcc7626][f]),['墨綠','棕紅','海藍','琥珀']),
+  market('produce','鮮果攤','Market fruit',({town},f)=>town.produce(f>>2,f%4,0,0),['檸檬','橙','青果','柑橘','紅果','蜜桃','青梨','莓果']),
+  market('bread','麵包','Bread loaves',({town})=>town.produce(3,0,0,0)),
+  fishing('crate','果商木箱','Fruit crate',({gear},f)=>gear.crate(0,0,0,0,!f),['滿箱','空箱']),
+  fishing('trap','捕蝦籠','Lobster pot',({gear})=>gear.lobsterPot(0,0,0,0)),
+  fishing('keg','纜繩木桶','Rope barrel',({quay})=>quay.keg(0,0)),
+  fishing('ring','救生圈','Life ring',({quay,group})=>{quay.lifeRing(0,0,0);group.rotation.y=-Math.PI/2}),
+  fishing('pile','繫船樁','Mooring pile',({quay},f)=>quay.pile(0,0,!!f),['纜繩','燈柱']),
+  fishing('deck','棧橋木板','Pier decking',({quay})=>{for(let i=0;i<6;i++) quay.plank(0,0,i*.35,2.2,.35,i)}),
+  fishing('skiff','近岸漁船','Fishing skiff',({boats},f)=>boats.skiff(f,[boats.teal,boats.indigo,boats.coral][f],false),['漁網','桅杆','紅舷']),
+  fishing('sail','帆船','Sailing boat',({boats},f)=>boats.skiff(f,[boats.indigo,boats.coral,boats.teal,boats.gold][f],true),['靛藍','珊瑚','碧綠','金黃']),
 ]
+
+// Links reference the same exhibits, so a component can be inspected in isolation.
+export const components = {
+  cafe: ['arch','column','window','balcony','rail','flowers','pot','wall-lamp','lights',
+    'cat-sign','plaque','menu','terrace','pendant','counter','table','parasol','chair','tart','mug','pastry','bottle'],
+  balcony: ['rail','flowers'],
+  wall: ['flowers'],
+  pot: ['flowers'],
+  steps: ['flowers'],
+  terrace: ['parasol','table','chair','tart'],
+  table: ['tart'],
+  counter: ['bottle','mug','pastry'],
+}
 
 // Preview adapter for the same parametric builders used by scenery and districts.
 // Cache the previews, so browsing and generating thumbnails never rebuild them.
-export function previewLibrary() {
+export function previewLibrary(surfaces, limestone) {
   const getTree = treeLibrary(), cache = new Map()
   const cube = new T.BoxGeometry(), sphere = new T.SphereGeometry(1,12,9)
   const cylinder = new T.CylinderGeometry(1,1,1,16), cone = new T.ConeGeometry(1,1,16)
   const materials = new Map()
-  const foliage = leafMaterial()
-  foliage.vertexColors = false
-  const spray = new T.PlaneGeometry()
-  const uv = spray.attributes.uv
-  for (let i=0;i<uv.count;i++) uv.setX(i,0.065+uv.getX(i)*0.93)
-  for (const color of [0xec5583,0x529843]) {
-    const mat = foliage.clone()
-    mat.color.setHex(color)
-    materials.set(color,mat)
+  const texture = (n,paint) => {
+    const c = document.createElement('canvas')
+    c.width = c.height = n
+    paint(c.getContext('2d'),n)
+    const map = new T.CanvasTexture(c)
+    map.colorSpace = T.SRGBColorSpace
+    return map
   }
+  const stone = new T.MeshStandardMaterial({map:limestone,roughness:.68,bumpMap:limestone,bumpScale:1.6})
+  function finish(color) {
+    if (!materials.has(color)) {
+      const metal = [0x183e54,0xf4b958,0xd49744,0x243d53,0xd09039].includes(color)
+      const glass = [0xffde91,0xffdf8a,0xffe6a2].includes(color)
+      const mat = new T.MeshStandardMaterial({
+        color, side:T.DoubleSide, roughness:metal ? .39 : .73, metalness:metal ? .37 : 0,
+        emissive:glass?0xffab42:0, emissiveIntensity:.55,
+      })
+      mat.onBeforeCompile = sh => surfaces.apply(sh,mat.color)
+      materials.set(color,mat)
+    }
+    return materials.get(color)
+  }
+  let plantSeed = 41
+  const sprays = plantSprays(T,texture,()=> (plantSeed=plantSeed*16807%2147483647)/2147483647)
+  const spray = sprays.sprayGeometry(), plantMaterials = new Map()
   function build(id, form, lod) {
     if (species[id]) {
       const {geometry,material} = getTree(id,form,lod)
@@ -39,8 +112,7 @@ export function previewLibrary() {
     }
     const group = new T.Group()
     function obj(g,color,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
-      if (!materials.has(color)) materials.set(color,new T.MeshLambertMaterial({color}))
-      const mesh = new T.Mesh(g,materials.get(color))
+      const mesh = new T.Mesh(g,finish(color))
       mesh.position.set(x,y,z)
       mesh.scale.set(w,h,d)
       mesh.rotation.set(rx,ry,rz)
@@ -58,30 +130,43 @@ export function previewLibrary() {
     const frame = () => ({p:(x,y,z)=>[x,y,z],block:(c,x,y,z,w,h,d,roll)=>box(c,x,y,z,w,h,d,0,0,roll)})
     let seed = 41
     const rand = () => (seed=seed*16807%2147483647)/2147483647
-    const cluster = (kind,x,y,z,w,h) => {
-      for(let i=0;i<3;i++) obj(spray,kind==='pink' ? 0xec5583 : 0x529843,x,y,z,w,h,1,i*0.5,i*1.1)
-    }
-    const gear = fishingGear({frame,ball,leaf:ball,rod,rim,rand})
-    // Match the slats and arms of the waterfront bench used by Tide.
-    if (id==='bench') {
-      const x=0, pi=Math.PI, wood=0x945230, iron=0x243d53, gold=0xd09039
-      for (let j = 0; j < 4; j++) box(0xb0723e, x, 0.43, 8.09 + j * 0.135, 1.94, 0.075, 0.12)
-      for (let j = 0; j < 3; j++) box(wood, x, 0.63 + j * 0.157, 8.017, 1.94, 0.13, 0.07)
-      for (let q of [-0.77, 0.77]) {
-        box(iron, x + q, 0.51, 8, 0.063, 1.02, 0.069)
-        box(iron, x + q, 0.214, 8.57, 0.067, 0.43, 0.064)
-        rim(x + q, 0.557, 8.32, 0.25, 0.027, iron, 0, pi / 2)
+    const cluster = (kind,x,y,z,w,h,ry=0,rz=0,rx=0) => {
+      if (!plantMaterials.has(kind)) {
+        const map = kind==='grove' || kind==='rose' ? sprays.canopy(kind) : sprays.bouquet(kind)
+        plantMaterials.set(kind,new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.31,emissive:0x251814}))
       }
-      for (let s of [-1, 1]) {
-        let u = x + s * 0.77
-        for (let y of [0.635, 0.79, 0.95]) ball(gold, u, y, 8.068, 0.026, 0.026, 0.026)
-        box(iron, u, 0.798, 8.31, 0.079, 0.058, 0.643)
-      }
+      const plant = mesh(spray,plantMaterials.get(kind),x,y,z)
+      plant.scale.set(w,h,.87*w)
+      plant.rotation.set(rx,ry,rz)
     }
-    if (id==='steps') stoneSteps({box,cyl,ball,rod,cluster})(0,0,0,form?3:1.5,form?5:3,2.4)
-    if (id==='lamp') streetLamp({cyl,ball,obj,cone})(0,0,0)
-    if (id==='crate') gear.crate(0,0,0,0,!form)
-    if (id==='trap') gear.lobsterPot(0,0,0,0)
+    const mesh = (geometry,material,x,y,z) => {
+      const o = new T.Mesh(geometry,material)
+      o.position.set(x,y,z)
+      group.add(o)
+      return o
+    }
+    // Ring and barrel builders normally append their faces to the coast mesh.
+    const faces = new Map()
+    function face(id,color,a,b,c,d) {
+      if (!faces.has(color)) faces.set(color,{positions:[],uv:[]})
+      const {positions,uv} = faces.get(color)
+      positions.push(...a,...b,...c,...a,...c,...d)
+      const u = Math.hypot(...a.map((x,i)=>b[i]-x))
+      const v = Math.hypot(...a.map((x,i)=>d[i]-x))
+      uv.push(0,0,u,0,u,v,0,0,u,v,0,v)
+    }
+    const kit = {T,group,frame,ball,leaf:ball,box,cyl,rod,rim,obj,sphere,cone,cluster,face,rand,rnd:rand,texture,mesh}
+    const gear = fishingGear(kit), town = townKit(kit), quay = quayKit(kit)
+    const boats = ['skiff','sail'].includes(id) ? boatKit({T,scene:group,twilight:{value:0}}) : null
+    const paving = () => mesh(new T.BoxGeometry(3.2,.1,3.2),stone,0,0,0)
+    catalogue.find(entry=>entry.id===id).draw({kit,gear,town,quay,boats,group,paving},form)
+    for (const [color,{positions,uv}] of faces) {
+      const g = new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+      g.computeVertexNormals()
+      mesh(g,finish(color),0,0,0)
+    }
     return group
   }
   // A single rig supplies both the thumbnail and the live turntable.
@@ -107,7 +192,8 @@ export function previewLibrary() {
     if (id==='cat') return catPreview(form)
     const key = [id,form,lod].join('/')
     if (!cache.has(key)) {
-      const model = build(id,form,lod)
+      const model = new T.Group()
+      model.add(build(id,form,lod))
       let triangles = 0
       model.traverse(o => {
         if (!o.isMesh) return

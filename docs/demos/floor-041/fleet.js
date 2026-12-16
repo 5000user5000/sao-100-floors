@@ -1,6 +1,6 @@
 // Boat coordinates use local +Z toward the stern, Y=0 at the waterline.
 // Shape each hull at its frames. Hardware and planking share a single mesh per vessel.
-export function fleet({ T, scene, texture, twilight }) {
+export function boatKit({ T, scene, twilight }) {
   const { sin, cos, PI: pi, hypot, abs } = Math,
     tau = 2 * pi
   const indigo = 0x18447b,
@@ -17,9 +17,7 @@ export function fleet({ T, scene, texture, twilight }) {
     B = new T.Vector3(),
     C = new T.Vector3(),
     D = new T.Vector3()
-  const floats = [],
-    drift = [],
-    sides = [-1, 1]
+  const sides = [-1, 1]
   let xyz = [],
     rgb = [],
     ix = []
@@ -284,6 +282,14 @@ export function fleet({ T, scene, texture, twilight }) {
     return build()
   }
 
+  return {skiff, indigo, teal, coral, gold, rope}
+}
+
+export function fleet({ T, scene, texture, twilight }) {
+  const {skiff, indigo, teal, coral, gold, rope} = boatKit({T,scene,twilight})
+  const {sin,cos,PI:pi} = Math
+  const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3()
+  const floats = [], drift = []
   const waterline = -1.12
   // Soft elliptical occlusion, broken wakes and white scallops around the waterline.
   const wash = texture(512, (c, n) => {

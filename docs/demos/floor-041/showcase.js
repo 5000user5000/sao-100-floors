@@ -1,14 +1,20 @@
 import * as T from './three.module.min.js'
 import { residents, catActions } from './cats.js'
-import { catalogue, previewLibrary } from './assets/registry.js'
+import { catalogue, components, previewLibrary } from './assets/registry.js'
 import { levelAt } from './assets/vegetation/trees.js'
+import { surfaceAtlas } from './assets/materials/surfaces.js'
 
 const $ = id => document.getElementById(id)
 const options = new URLSearchParams(location.search)
 const coast = document.querySelector('header a')
 const coastURL = () => './' + (options.size ? '?' + options : '')
 coast.href = coastURL()
-const stage = $('stage'), get = previewLibrary()
+const surfaces = surfaceAtlas()
+const [atlas, limestone] = await Promise.all([
+  surfaces.ready, new T.TextureLoader().loadAsync('./assets/limestone.png').catch(()=>null),
+])
+if (limestone) limestone.colorSpace = T.SRGBColorSpace
+const stage = $('stage'), get = previewLibrary(surfaces,limestone)
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(35,1,0.01,150)
 const renderer = new T.WebGLRenderer({alpha:true,antialias:true})
 stage.append(renderer.domElement)
@@ -39,6 +45,10 @@ function reset() {
   yaw = asset.id==='cat' ? 0.34 : 0.52
   pitch = 0.29
   zoom = 1
+  if (asset.id==='cat-sign') {
+    yaw = .12
+    pitch = .055
+  }
 }
 function render() {
   const {width,height} = stage.getBoundingClientRect()
@@ -78,7 +88,8 @@ function show() {
   target = ref.y*0.45
   scale = Math.max(ref.x,ref.y,ref.z)
   lightStage()
-  stand.scale.setScalar(Math.max(ref.x*0.54,ref.z*0.54,scale*0.36))
+  // Inscribe the full footprint, including the café's outer planters.
+  stand.scale.setScalar(Math.max(Math.hypot(ref.x,ref.z)*.52,scale*.36))
   stand.position.y = -0.012*stand.scale.x
   $('height').textContent = item.size.y.toFixed(2)+' m'
   $('tris').textContent = item.triangles.toLocaleString('en-US')
@@ -95,7 +106,7 @@ function thumbnail(id,i) {
   const view = new T.OrthographicCamera(-0.72,0.72,0.72,-0.72,0.01,100)
   view.zoom = 1/span
   view.updateProjectionMatrix()
-  view.position.set(5,4+size.y/2,10)
+  view.position.set(span,span*.8+size.y/2,span*2)
   view.lookAt(0,size.y/2,0)
   renderer.render(scene,view)
   const url = renderer.domElement.toDataURL()
@@ -214,6 +225,7 @@ function choose() {
   $('name').textContent = asset.name
   $('en').textContent = asset.en
   $('levels').hidden = !asset.tree
+  $('surface').hidden = !atlas || asset.tree || ['skiff','sail','paving','flowers'].includes(asset.id)
   const isCat = asset.id==='cat'
   if (!isCat) {
     options.delete('cat')
@@ -222,11 +234,29 @@ function choose() {
   $('catControls').hidden = !isCat
   $('variants').hidden = isCat
   if (isCat) {
+    $('surface').hidden = true
     playback(playing)
   }
   $('forms').replaceChildren()
   if (!isCat) asset.forms.forEach((label,i)=>button('forms',label,()=>{form=i; show()},thumbnail(asset.id,i)))
+  $('parts').replaceChildren()
+  $('assembly').hidden = !components[asset.id]
+  for (const id of components[asset.id] ?? []) {
+    const part = catalogue.find(entry=>entry.id===id)
+    button('parts',part.name,()=>{
+      $('search').value = ''
+      $('search').oninput()
+      location.hash = id
+    },thumbnail(id,0))
+  }
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===asset.id))
+  const selectedButton = $('catalogue').querySelector('[aria-pressed=true]')
+  if (selectedButton.hidden) {
+    $('search').value = ''
+    $('search').oninput()
+  }
+  selectedButton.scrollIntoView({block:'nearest',inline:'nearest'})
+  document.querySelector('aside').scrollTop = 0
   stand.visible = renderer.shadowMap.enabled = true
   show()
 }
@@ -243,6 +273,24 @@ for(const {id,name,category:section} of catalogue) {
   button('catalogue',name,()=>{location.hash=id},thumbnail(id,0)).dataset.id=id
 }
 ;['自動','0','1','2','3'].forEach((name,i)=>button('lod',name,()=>{manual=i-1;show()}))
+$('search').placeholder = '搜尋 ' + catalogue.length + ' 項素材'
+$('search').oninput = () => {
+  const query = $('search').value.trim().toLowerCase()
+  const matches = new Set()
+  const buttons = $('catalogue').querySelectorAll('button')
+  catalogue.forEach(({name,en,category,id},i)=>{
+    const names = id==='cat' ? residents.map(c=>c.name+' '+c.en+' '+c.area).join(' ') : ''
+    buttons[i].hidden = ![name,en,category,id,names].join(' ').toLowerCase().includes(query)
+    if (!buttons[i].hidden) matches.add(category)
+  })
+  $('catalogue').querySelectorAll('h2').forEach(h=>h.hidden=!matches.has(h.textContent))
+  $('empty').hidden = !!matches.size
+}
+$('surface').onclick = () => {
+  surfaces.enabled.value = 1-surfaces.enabled.value
+  $('surface').setAttribute('aria-pressed',!!surfaces.enabled.value)
+  render()
+}
 $('distance').oninput = show
 $('wire').onclick = () => {
   wire = !wire

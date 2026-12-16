@@ -1,3 +1,7 @@
+import { gateDetails } from './assets/architecture/gate.js'
+import { plantSprays } from './assets/vegetation/sprays.js'
+import { surfaceAtlas } from './assets/materials/surfaces.js'
+import { townKit } from './assets/town.js'
 import { forest } from './assets/vegetation/forest.js'
 import { harbourLine } from './harbour.js'
 import { coastalCats, catActions } from './cats.js'
@@ -19,6 +23,11 @@ const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(63, 1, 0.065, 480)
 const englishUI = new URLSearchParams(location.search).get('lang') === 'en'
+const preview = new URLSearchParams(location.search).get('p0') === '1'
+const bounce = { value: 1 }
+const roughStone = { value: 1 }
+// Three r170 normalizes the screen derivatives. This is slope gain, not metres.
+const reliefScale = 3.2
 let r
 try {
   r = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
@@ -89,12 +98,6 @@ function rod(a, b, w, c) {
     q = new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), v.clone().sub(u).normalize()),
     e = new T.Euler().setFromQuaternion(q)
   obj(cylinder, c, ...u.clone().lerp(v, 0.5).toArray(), w, u.distanceTo(v), w, e.x, e.y, e.z)
-}
-function arch(x, y, z, R, w, c) {
-  for (let j = 0; j < 20; j++) {
-    let a = ((j + 0.5) * pi) / 20
-    box(c, x + R * cos(a), y + R * sin(a), z, w, R * 0.16, w * 1.3, 0, 0, a)
-  }
 }
 function mesh(g, mat, x, y, z) {
   let o = new T.Mesh(g, mat)
@@ -298,7 +301,11 @@ let water = mesh(
  vec2 a=p.xz;float d=length(cameraPosition-p);vec3 V=normalize(cameraPosition-p);
  vec2 uv=a*vec2(.013,.035);
  vec2 q=texture2D(n,uv+vec2(t*.018,t*.011)).rg+texture2D(n,-uv*1.74+vec2(-.012*t,.023*t)).gb-1.;
- float ripple=sin(a.y*8.+q.x*5.+a.x*1.45+t*1.23)+sin(a.y*5.-a.x*1.2+t*.85+q.y*4.);
+ // Slowly varying currents bend the crests independently of the fine ripples.
+ vec3 current=textureLod(n,a*.022+vec2(-.003,.002)*t,3.).rgb-.5;
+ vec2 phase=vec2(dot(a,vec2(1.45,8.)),dot(a,vec2(-1.2,5.)))+vec2(1.23,.85)*t;
+ phase+=current.rg*64.+q*4.;
+ float ripple=sin(phase.x)+sin(phase.y);
  vec4 ref=vp*vec4(p,1.);vec2 m=ref.xy/ref.w*.5+.5;
  vec3 mir=texture2D(mirror,clamp(m+vec2(q.x*.024,.054*q.y+.005*ripple),.002,.998)).rgb;
  mir=pow(max(mir,vec3(.001)),vec3(.455));
@@ -352,10 +359,11 @@ let water = mesh(
  float breaker=.39+.16*sin(a.x*1.3+t*.86+q.y*3.28)+q.x*.36;
  float seam=1.-smoothstep(.014,.081,abs(edge-breaker));
  col+=vec3(.64,.79,.84)*(seam*.49+smoothstep(.3,.68,q.x+.27)*.47)*(1.-smoothstep(.15,.92,edge));
-
-
- float star=smoothstep(1.7,2.0,ripple+q.y*1.23)*smoothstep(.03,.24,q.x+.15);
- col+=star*vec3(1.,.98,.8)*exp(-d*.017)*mix(.17,1.,shade);
+ // A crossing swell lights only fragments of the crests, with quieter water between gusts.
+ float swell=sin(dot(a,vec2(6.37,3.63))-1.07*t+current.b*43.+q.x*3.);
+ float gust=smoothstep(-.066,.075,current.b+q.x*.39);
+ float star=smoothstep(2.14,2.69,ripple+.8*swell+q.y*1.23)*gust;
+ col+=star*vec3(1.,.98,.8)*exp(-d*.017)*mix(.17,1.,shade)*(.35+.65*distFade);
  float glitter=smoothstep(.156,.28,detailWave.g+detailWave.b*.49+.025*ripple);
  // The high viaduct casts two narrow moving reflections and a broad
  // penumbra across the sea. Keep the sunlit foreground clear.
@@ -495,6 +503,21 @@ const paving = texture(1536, (c, n) => {
 })
 paving.repeat.set(10, 4)
 const ground = flat(paving, 0, 0, -6, 80, 32)
+if (preview) {
+  const stoneMap = new T.TextureLoader().load('./assets/limestone.png', () => {
+    relief.needsUpdate = true
+  })
+  stoneMap.colorSpace = T.SRGBColorSpace
+  stoneMap.wrapS = stoneMap.wrapT = T.MirroredRepeatWrapping
+  stoneMap.repeat.set(25, 10)
+  stoneMap.anisotropy = 4
+  const relief = stoneMap.clone()
+  relief.colorSpace = T.NoColorSpace
+  // Both textures share the asynchronously loaded source.
+  ground.material = new T.MeshStandardMaterial({
+    map: stoneMap, bumpMap: relief, bumpScale: reliefScale, roughness: .88, roughnessMap: relief,
+  })
+}
 box(stone, 0, -1.51, -6, 80, 3, 32)
 const waves = texture(2048, (c, n) => {
   c.fillStyle = '#fff4d4'
@@ -598,18 +621,6 @@ for (let x = -38; x < 40; x += 4) {
         iron,
       )
 }
-// Town kit
-function windowAt(x, y, z, w = 1.1) {
-  box(cream, x, y, z, w + 0.26, 1.94, 0.21)
-  box(0x164268, x, y, z + 0.12, w, 1.68, 0.12)
-  box(cream, x, y, z + 0.2, 0.06, 1.69, 0.06)
-  box(cream, x, y + 0.18, z + 0.21, w, 0.07, 0.06)
-  for (let s of [-1, 1]) {
-    box(blue, x + s * w * 0.8, y, z + 0.13, w * 0.47, 1.76, 0.17)
-    for (let j = 0; j < 6; j++) box(0x386ca4, x + s * w * 0.8, y - 0.65 + j * 0.26, z + 0.23, w * 0.41, 0.048, 0.06)
-  }
-  box(stone, x, y - 0.96, z + 0.18, w + 0.5, 0.16, 0.48)
-}
 // Reusable cutout bouquets: lit foliage, blossoms and sun-facing tips
 const garden = new Map()
 function cluster(c, x, y, z, w, h, ry = 0, rz = 0, rx = 0) {
@@ -622,140 +633,9 @@ function cluster(c, x, y, z, w, h, ry = 0, rz = 0, rx = 0) {
   m.updateMatrix()
   garden.get(c).push(m.matrix.clone())
 }
-function bouquet(kind) {
-  const palette =
-    kind === 'lemon'
-      ? ['#2c581c', '#457627', '#74a52d', '#a9c637', '#e1db58']
-      : ['#193f27', '#266023', '#479035', '#70ad38', '#a5c947']
-  return texture(512, (c, n) => {
-    function petal(x, y, w, h, a, color) {
-      c.save()
-      c.translate(x, y)
-      c.rotate(a)
-      c.fillStyle = color
-      c.beginPath()
-      c.moveTo(0, 0)
-      c.bezierCurveTo(-w, -h * 0.55, -w * 0.36, -h * 0.68, 0, -h)
-      c.bezierCurveTo(w * 0.7, -h * 0.66, w * 0.87, -h * 0.45, 0, 0)
-      c.fill()
-      c.restore()
-    }
-    const dots = []
-    for (let k = 0; k < 145; k++) {
-      let a = rnd() * 6.28,
-        l = Math.sqrt(rnd()),
-        x = 256 + 174 * l * cos(a),
-        y = 268 + 158 * l * sin(a)
-      dots.push([x, y, l])
-    }
-    dots.sort((a, b) => b[1] - a[1])
-    for (let [x, y, l] of dots) {
-      let j = Math.max(0, Math.min(3, Math.floor(2.6 - y / 149 + rnd() * 2)))
-      for (let i = -2; i <= 2; i++)
-        petal(
-          x,
-          y,
-          14 + rnd() * 8,
-          30 + rnd() * 32,
-          i * 0.88 + rnd() * 0.7,
-          palette[Math.min(4, j + Math.floor(rnd() * 2))],
-        )
-      if (kind === 'pink' && rnd() < 0.65) {
-        let hue = pick([
-          ['#b61055', '#fa297e', '#ff82b8'],
-          ['#b80a47', '#ec165b', '#ff6695'],
-          ['#a00e61', '#da1d77', '#f762a9'],
-        ])
-        for (let t = 0; t < 5; t++) {
-          let u = x + rnd() * 56 - 28,
-            v = y + rnd() * 48 - 32
-          for (let k = 0; k < 4; k++) petal(u, v, 13, 15 + rnd() * 11, k * 1.57 + 0.3, hue[k % 3])
-          c.fillStyle = '#fff2b1'
-          c.fillRect(u - 2, v - 2, 4, 4)
-        }
-      }
-      if (kind === 'lemon' && rnd() < 0.057) {
-        let g = c.createRadialGradient(x - 4, y - 6, 1, x, y, 19)
-        g.addColorStop(0, '#fff876')
-        g.addColorStop(0.6, '#ffcd00')
-        g.addColorStop(1, '#d2820b')
-        c.fillStyle = g
-        c.beginPath()
-        c.ellipse(x, y, 13, 18, 0.24, 0, 7)
-        c.fill()
-      }
-    }
-  })
-}
-// Sunlit tips on the outer leaves, cool undersides and small gaps between sprays.
-function canopy(kind) {
-  const bloom = kind === 'rose'
-  const colors = bloom
-    ? ['#692742', '#983352', '#c94768', '#ec6684', '#ff9baf', '#ffbcc4', '#ffe2d5']
-    : ['#113c3a', '#1e5039', '#276d41', '#4c8a39', '#73a839', '#b6ce4c', '#e7ea85']
-  return texture(512, (c, n) => {
-    let tufts = []
-    for (let i = 0; i < 84; i++) {
-      let a = i * 2.4,
-        u = Math.sqrt(rnd()),
-        r = (0.85 + 0.13 * sin(a * 4)) * u
-      let x = 256 + 201 * r * cos(a),
-        y = 275 + 172 * r * sin(a)
-      tufts.push({ x, y, r })
-    }
-    tufts.sort((a, b) => b.y - a.y)
-    for (let { x, y, r } of tufts) {
-      let light = Math.max(0, Math.min(4, Math.floor((1 - y / 490) * 4.4 + 0.76 * rnd())))
-      for (let i = 0; i < 42; i++) {
-        const a = i * 2.4,
-          l = Math.sqrt(rnd()) * 55
-        const p = x + cos(a) * l,
-          q = y + sin(a) * l
-        const k = Math.max(0, Math.min(6, Math.round(light + 1.23 * rnd() - 0.58 + (0.42 - sin(a)) * 0.73)))
-        c.fillStyle = colors[k]
-        c.beginPath()
-        if (bloom) {
-          const rad = 4 + 9 * rnd()
-          for (let j = 0; j < 5; j++) {
-            const t = a + j * 1.257
-            c.moveTo(p, q)
-            c.quadraticCurveTo(
-              p + cos(t - 0.53) * rad * 1.6,
-              q + sin(t - 0.53) * rad * 1.6,
-              p + cos(t) * rad,
-              q + sin(t) * rad,
-            )
-            c.quadraticCurveTo(p + cos(t + 0.52) * rad * 0.92, q + sin(t + 0.52) * rad * 0.92, p, q)
-          }
-        } else {
-          const rad = 12 + rnd() * 15
-          c.moveTo(p, q)
-          c.quadraticCurveTo(
-            p + rad * cos(a - 0.72),
-            q + rad * sin(a - 0.72),
-            p + rad * 1.45 * cos(a),
-            q + rad * 1.45 * sin(a),
-          )
-          c.quadraticCurveTo(p + rad * cos(a + 0.52), q + rad * sin(a + 0.52), p, q)
-        }
-        c.fill()
-        if (bloom && i % 3 === 0) {
-          c.fillStyle = '#ffdf9c'
-          c.fillRect(p - 1.7, q - 1.7, 3.5, 3.5)
-        }
-      }
-    }
-  })
-}
 function foliage() {
-  const plume = new T.PlaneGeometry(1, 1, 3, 3)
-  const position = plume.attributes.position
-  for (let i = 0; i < position.count; i++) {
-    let x = position.getX(i),
-      y = position.getY(i)
-    position.setZ(i, 0.17 - 0.63 * (x * x + y * y))
-  }
-  plume.computeVertexNormals()
+  const {bouquet,canopy,sprayGeometry} = plantSprays(T,texture,rnd)
+  const plume = sprayGeometry()
   for (let [kind, matrices] of garden) {
     const ornamental = ['grove', 'rose'].includes(kind)
     const mat = new T.MeshLambertMaterial({
@@ -805,37 +685,9 @@ function foliage() {
   }
 }
 
-function flowers(x, y, z, s = 1, n = 30) {
-  let k = n > 10 ? 4 : 2
-  for (let j = 0; j < k; j++)
-    cluster(
-      'pink',
-      x + (rnd() - 0.5) * s * 1.3,
-      y + s * (0.18 + rnd() * 0.28),
-      z + rnd() * 0.17 * s,
-      s * 1.56,
-      s * 1.28,
-      (j * pi) / k,
-      rnd() - 0.5,
-    )
-}
-function pot(x, z) {
-  obj(sphere, cream, x, 0.485, z, 0.464, 0.52, 0.464)
-  for (let [h, radius] of [
-    [0.08, 0.32],
-    [0.24, 0.426],
-    [0.63, 0.457],
-    [0.835, 0.4],
-    [0.885, 0.408],
-  ])
-    cyl(x, h, z, radius, 0.062, blue)
-  for (let j = 0; j < 24; j++) {
-    let a = (j * pi) / 12
-    ball(blue, x + 0.456 * cos(a), 0.43 + sin(6 * a) * 0.065, z + 0.456 * sin(a), 0.043, 0.054, 0.043)
-  }
-  cyl(x, 0.82, z, 0.365, 0.14, wood)
-  flowers(x, 0.9, z, 0.8)
-}
+const ringCache = new Map()
+const town = townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, cluster, texture, mesh, rnd})
+const {windowAt, flowers, pot, swags, plaque, wallLamp, railing, gardenWall, produce, bottle, pastry, mug} = town
 const trees = forest(scene)
 function tree(x,y,z,s) {
   trees.plant('lemon',x,y,z,s)
@@ -849,22 +701,10 @@ for (let s of [-1, 1]) {
   box(stone, x, 2.5, -7.8, 0.82, 4.1, 0.95)
   box(cream, x, 2.5, -7.25, 0.53, 4, 0.17)
   for (let y of [0.84, 1.2, 4.24, 4.57]) box(gold, x, y, -7.8, 1.05, 0.17, 1.16)
-  obj(cone, gold, x, 5, -7.8, 0.42, 0.94, 0.42)
-  box(blue, s * 3.51, 3.28, -7.6, 0.92, 2.3, 0.13)
-  box(gold, s * 3.51, 4.52, -7.6, 1.24, 0.1, 0.2)
-  box(gold, s * 3.5, 3.26, -7.51, 0.4, 0.4, 0.09, 0, 0, 0.785)
-  cyl(s * 4.45, 1.56, -6.75, 0.087, 3.12, iron)
-  cyl(s * 4.45, 3.43, -6.75, 0.24, 0.64, 0xffd57b)
-  obj(cone, iron, s * 4.45, 3.94, -6.75, 0.42, 0.47, 0.42)
   pot(s * 4.6, -5.85)
   tree(s * 7.48, 0, -6.64, 1.25)
 }
-arch(0, 4.3, -7.8, 2.42, 0.71, cream)
-arch(0, 4.3, -7.32, 2.16, 0.13, gold)
-arch(0, 4.3, -7.39, 2.65, 0.16, gold)
-ball(gold, 0, 7, -7.6, 0.87, 0.87, 0.55)
-ball(0x008cdf, 0, 7, -7.13, 0.61, 0.61, 0.27)
-let gate = mesh(
+mesh(
   new T.PlaneGeometry(4.42, 5.9),
   new T.ShaderMaterial({
     side: T.DoubleSide,
@@ -878,77 +718,8 @@ let gate = mesh(
   -7.74,
 )
 // Café
-box(white, -15, 5.75, -6.5, 13, 3.7, 7)
-box(cream, -15, 2, -9.78, 13, 4, 0.4)
-box(roof, -15, 7.88, -6.5, 13.7, 0.43, 7.7)
-box(0xe38145, -15, 8.18, -6.5, 12.85, 0.21, 6.6)
-box(cream, -15, 4, -3, 13.3, 0.4, 0.6)
-for (let j = 0; j < 4; j++) {
-  let x = -21.15 + j * 4.1
-  box(stone, x, 1.23, -3, 0.53, 2.46, 0.72)
-  box(cream, x, 2.29, -3, 0.72, 0.23, 0.86)
-  box(cream, x, 0.27, -3, 0.82, 0.54, 0.88)
-  flowers(x, 4, -2.6, 1.08)
-  for (let i = 0; i < 6; i++) flowers(x + 0.26 * sin(i), 4.3 - i * 0.32, -2.58, 0.48, 8)
-  if (j === 3) break
-  arch(x + 2.05, 2.24, -3, 2.04, 0.49, stone)
-  windowAt(x + 2.05, 5.85, -2.99, 1.35)
-  box(wood, x + 2.05, 0.52, -8, 3.7, 1.04, 1)
-  box(stone, x + 2.05, 1.1, -8, 3.78, 0.13, 1.15)
-  for (let k = 0; k < 5; k++) ball(0xdb8936, x + 0.65 + k * 0.65, 1.29, -8, 0.31, 0.15, 0.21)
-  cyl(x + 2, 3.48, -5, 0.026, 1.1, iron)
-  ball(0xffcb58, x + 2, 2.9, -5, 0.27, 0.34, 0.27)
-}
-const sign = texture(512, (c) => {
-  c.fillStyle = '#fff1ce'
-  c.fillRect(0, 0, 512, 512)
-  c.strokeStyle = '#204978'
-  c.lineWidth = 15
-  c.beginPath()
-  c.arc(256, 256, 236, 0, 7)
-  c.stroke()
-  c.fillStyle = '#204978'
-  c.beginPath()
-  c.ellipse(250, 270, 113, 55, 0, 0, 7)
-  c.fill()
-  c.beginPath()
-  c.arc(152, 210, 52, 0, 7)
-  c.fill()
-  c.beginPath()
-  c.moveTo(105, 203)
-  c.lineTo(98, 133)
-  c.lineTo(150, 180)
-  c.lineTo(207, 131)
-  c.lineTo(200, 216)
-  c.fill()
-  c.lineWidth = 21
-  c.lineCap = 'round'
-  for (let x of [164, 206, 306, 334]) {
-    c.beginPath()
-    c.moveTo(x, 288)
-    c.lineTo(x - 15, 366)
-    c.stroke()
-  }
-  c.beginPath()
-  c.moveTo(350, 265)
-  c.bezierCurveTo(441, 231, 391, 105, 352, 158)
-  c.stroke()
-})
-mesh(new T.CircleGeometry(0.64, 48), new T.MeshBasicMaterial({ map: sign }), -9.55, 3.38, -1.65)
-const panel = new T.BufferGeometry()
-panel.setAttribute('position', new T.Float32BufferAttribute([0, 0.36, 0, 0, -0.36, 2.03, 1.015, -0.36, 1.758], 3))
-panel.computeVertexNormals()
-for (let x of [-19, -13]) {
-  cyl(x, 1.55, 0.35, 0.053, 3.1, wood)
-  for (let i = 0; i < 12; i++) obj(panel, i % 2 ? blue : white, x, 2.88, 0.35, 1, 1, 1, 0, (i * pi) / 6)
-  cyl(x, 0.85, 0.35, 0.93, 0.12, cream)
-  cyl(x, 0.41, 0.35, 0.12, 0.84, wood)
-  for (let s of [-1, 1]) {
-    let q = x + s * 1.42
-    cyl(q, 0.47, 0.35, 0.42, 0.13, wood)
-    for (let a of [-0.23, 0.23]) for (let b of [-0.21, 0.21]) cyl(q + a, 0.24, 0.35 + b, 0.043, 0.48, wood)
-  }
-}
+town.cafeShell()
+for (const x of [-19, -13]) town.terrace(x)
 for (let x of [-22, -8.3]) {
   pot(x, 2.7)
   tree(x, 0, 4.6, 1.06)
@@ -1025,8 +796,7 @@ for (let x of quayLamps) {
   obj(cone, iron, x, 3.77, 9.64, 0.31, 0.39, 0.31)
 }
 // Local architectural details
-const ringCache = new Map(),
-  cut = new T.PlaneGeometry(1, 1),
+const cut = new T.PlaneGeometry(1, 1),
   brass = 0xf4b958,
   ink = 0x12344d
 function rim(x, y, z, r, w, col, rx = 0, ry = 0) {
@@ -1034,93 +804,12 @@ function rim(x, y, z, r, w, col, rx = 0, ry = 0) {
   if (!ringCache.has(ratio)) ringCache.set(ratio, new T.TorusGeometry(1, ratio, 5, 24))
   obj(ringCache.get(ratio), col, x, y, z, r, r, r, rx, ry)
 }
-function swags(a, b, dip, count, beads) {
-  let prev = a
-  for (let k = 1; k <= count; k++) {
-    let f = k / count,
-      v = a.map((n, i) => n + (b[i] - n) * f)
-    v[1] -= 4 * dip * f * (1 - f)
-    rod(prev, v, 0.014, iron)
-    prev = v
-    if (beads && k % 2 === 1) {
-      let [x, y, z] = v
-      let dy = 0.13 + 0.13 * rnd()
-      cyl(x, y - dy / 2, z, 0.013, dy, wood)
-      cyl(x, y - dy, z, 0.055, 0.079, gold)
-      ball(0xffe6a2, x, y - dy - 0.1, z, 0.084, 0.11, 0.084)
-      if (k % 4 === 1) {
-        cyl(x, y - dy - 0.3, z, 0.009, 0.2, gold)
-        box(pick([0x277ea3, 0xe67354, 0xffdda2]), x, y - dy - 0.51, z, 0.1, 0.31, 0.014, 0.22, rnd(), 0.09)
-      }
-    }
-  }
-}
-function plaque(x, y, z, w, h, title, sub, col = '#123f59') {
-  let t = texture(512, (c) => {
-    c.fillStyle = col
-    c.fillRect(0, 0, 512, 512)
-    c.strokeStyle = '#e8bd72'
-    c.lineWidth = 5
-    c.strokeRect(8, 12, 496, 488)
-    c.lineWidth = 2
-    c.strokeRect(15, 25, 482, 462)
-    c.fillStyle = '#fff1cb'
-    c.textAlign = 'center'
-    c.save()
-    c.scale(1, w / h)
-    c.font = 'bold ' + Math.min((405 / title.length) * 1.56, (125 * h) / w) + 'px Georgia'
-    c.fillText(title, 256, (235 * h) / w, 440)
-    c.font = 'italic ' + Math.min((74 * h) / w, (360 / sub.length) * 1.75) + 'px Georgia'
-    c.fillText(sub, 256, (395 * h) / w, 403)
-    c.restore()
-    c.fillStyle = '#edbc70'
-    c.fillRect(138, 285, 236, 4)
-  })
-  box(0x593421, x, y, z - 0.045, w + 0.08, h + 0.09, 0.08)
-  mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t }), x, y, z)
-}
-function wallLamp(x, y, z) {
-  box(iron, x, y + 0.38, z, 0.11, 0.095, 0.69)
-  cyl(x, y + 0.23, z + 0.32, 0.04, 0.32, iron)
-  let u = z + 0.32
-  obj(cone, iron, x, y + 0.12, u, 0.205, 0.22, 0.205)
-  cyl(x, y - 0.14, u, 0.14, 0.35, 0xffdf8a)
-  cyl(x, y - 0.336, u, 0.17, 0.072, iron)
-  for (let j = 0; j < 4; j++)
-    cyl(x + 0.14 * sin((j * pi) / 2), y - 0.15, u + 0.14 * cos((j * pi) / 2), 0.014, 0.38, iron)
-  ball(brass, x, y - 0.413, u, 0.053, 0.07, 0.053)
-}
-function railing(x, y, z, w) {
-  for (let j = 0; j < 2; j++) box(iron, x, y + j * 0.63, z, w, 0.055, 0.066)
-  for (let j = 0; j <= 10; j++) {
-    let u = x - w * 0.5 + (w * j) / 10
-    cyl(u, y + 0.32, z, 0.019, 0.68, iron)
-    if (!(j % 2)) ball(gold, u, y + 0.7, z, 0.04, 0.051, 0.04)
-  }
-  for (let j = 0; j < 5; j++) rim(x - w * 0.4 + j * w * 0.2, y + 0.32, z, w * 0.09, 0.017, iron)
-}
-// Transfer arch with fluted pilasters, a brass astrolabe and inlaid blue glass
+// The arch, metalwork and lights share a small set of near-field geometries.
+gateDetails({T, obj, box, cream, blue, iron, gold, brass})
 for (let s of [-1, 1]) {
   let x = s * 2.46
   for (let j = 0; j < 7; j++) box(j % 2 ? cream : 0xffe2b2, x, 1.44 + 0.397 * j, -7.125, 0.54, 0.382, 0.085)
-  for (let d of [-1, 1]) cyl(x + d * 0.23, 2.74, -7.05, 0.046, 3, 0xc4954d)
-  for (let j = 0; j < 5; j++) {
-    let y = 1.65 + j * 0.52
-    box(blue, x, y, -7.057, 0.214, 0.214, 0.06, 0, 0, 0.785)
-    box(brass, x, y, -7.018, 0.105, 0.105, 0.035, 0, 0, 0.785)
-  }
   for (let y of [1.06, 4.29, 4.46]) box(cream, x, y, -7.72, 1.13, 0.066, 1.38)
-  cyl(s * 3.2, 2.97, -7.4, 0.037, 3.91, gold)
-  for (let a of [-1, 1]) {
-    box(brass, s * 3.51 + a * 0.383, 3.28, -7.523, 0.028, 2.22, 0.04)
-    box(brass, s * 3.51, 3.28 + a * 1.044, -7.51, 0.84, 0.032, 0.04)
-  }
-  rim(s * 3.51, 3.26, -7.48, 0.32, 0.019, brass)
-  for (let j = 0; j < 5; j++) cyl(s * 4.45, 0.2 + j * 0.136, -6.75, 0.25 - 0.026 * j, 0.14, iron)
-  for (let j = 0; j < 6; j++)
-    cyl(s * 4.45 + 0.238 * sin((j * pi) / 3), 3.43, -6.75 + 0.238 * cos((j * pi) / 3), 0.022, 0.67, iron)
-  for (let h of [0.87, 2.9, 3.05, 3.76, 4.16]) cyl(s * 4.45, h, -6.75, h > 3 && h < 4 ? 0.27 : 0.132, 0.077, brass)
-  ball(gold, s * 4.45, 4.23, -6.75, 0.083, 0.12, 0.083)
   for (let j = 0; j < 4; j++) flowers(s * (6.75 + 0.42 * j), 0.48, -6.63, 0.53)
   for (let j = 4; j < 9; j++) {
     let xx = s * (5.06 + j * 0.4)
@@ -1128,17 +817,10 @@ for (let s of [-1, 1]) {
     box(cream, xx, 0.54, -6.48, 0.4, 0.1, 0.72)
   }
 }
-for (let i = 0; i <= 30; i++) {
-  let a = (pi * i) / 30
-  box(i % 2 ? gold : 0x39759b, 2.43 * cos(a), 4.3 + 2.43 * sin(a), -7.206, 0.25, 0.214, 0.08, 0, 0, a)
-  ball(cream, 2.43 * cos(a), 4.3 + 2.43 * sin(a), -7.15, 0.056, 0.056, 0.067)
-}
-for (let R of [0.64, 0.82, 0.99]) rim(0, 7, -7.02, R, 0.043, brass)
 for (let i = 0; i < 16; i++) {
   let a = (i * pi) / 8
   box(brass, 0.89 * cos(a), 7 + 0.89 * sin(a), -7.04, 0.29, 0.09, 0.08, 0, 0, a)
 }
-box(0x63dbff, 0, 7, -6.865, 0.42, 0.42, 0.09, 0, 0, 0.785)
 for (let i = 0; i < 4; i++) box(0xc7893c, 0, 0.135 + i * 0.17, -5.49 - i * 0.33, 7.92 - i * 0.55, 0.025, 0.04)
 const petals = new T.InstancedMesh(
   new T.TetrahedronGeometry(0.95),
@@ -1178,7 +860,17 @@ const dust = new T.Points(
   motes,
   new T.PointsMaterial({
     color: 0xe3ffff,
-    size: 0.047,
+    size: 0.105,
+    depthWrite: false,
+    alphaMap: texture(64, (ctx, n) => {
+      const glow = ctx.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2)
+      glow.addColorStop(0,'white')
+      glow.addColorStop(.21,'#eee')
+      glow.addColorStop(.43,'#555')
+      glow.addColorStop(1,'black')
+      ctx.fillStyle = glow
+      ctx.fillRect(0,0,n,n)
+    }),
     transparent: true,
     opacity: 0.85,
     blending: T.AdditiveBlending,
@@ -1186,96 +878,9 @@ const dust = new T.Points(
 )
 scene.add(dust)
 // Upper windows, tiled eaves, balcony rails and dangling vines
-for (let j = 0; j < 3; j++) {
-  let x = -19.1 + j * 4.1
-  box(cream, x, 4.79, -2.7, 2.96, 0.16, 0.85)
-  railing(x, 4.95, -2.24, 2.84)
-  for (let k = 0; k < 3; k++) {
-    let u = x - 0.83 + k * 0.84
-    box(0xa45030, u, 5.05, -2.34, 0.7, 0.28, 0.26)
-    flowers(u, 5.17, -2.23, 0.5)
-  }
-  for (let k = 0; k < 18; k++) {
-    let a = ((k + 0.5) * pi) / 18
-    box(k % 2 ? 0xf7d5a2 : 0xffebc2, x + 2.046 * cos(a), 2.24 + 2.046 * sin(a), -2.645, 0.416, 0.34, 0.12, 0, 0, a)
-  }
-  arch(x, 2.24, -2.56, 1.84, 0.055, 0xaf7846)
-  for (let y of [1.33, 1.48]) box(0xd8a359, x, y, -9, 3.85, 0.043, 0.14)
-  box(0x723918, x, 0.6, -7.48, 3.58, 0.93, 0.054)
-  for (let k = 0; k < 12; k++) box(0xaf6533, x - 1.65 + k * 0.3, 0.57, -7.435, 0.259, 0.82, 0.06)
-  for (let k = 0; k < 2; k++) {
-    let u = x - 1.04 + k * 2.08
-    cyl(u, 3.31, -4.69, 0.024, 1.22, iron)
-    cyl(u, 2.78, -4.69, 0.244, 0.085, iron)
-    obj(cone, iron, u, 2.92, -4.69, 0.25, 0.29, 0.25)
-    ball(0xffdf8a, u, 2.675, -4.69, 0.116, 0.134, 0.116)
-  }
-}
-for (let j = 0; j < 4; j++) {
-  let x = -21.15 + j * 4.1
-  wallLamp(x, 2.07, -2.5)
-  for (let i = 0; i < 9; i++) box(i % 3 ? 0xf7dab7 : 0xe9ca9c, x, 0.62 + i * 0.175, -2.622, 0.514, 0.162, 0.063)
-  for (let k = 0; k < 12; k++) {
-    let y = 7.4 - k * 0.278
-    cluster(
-      k % 3 ? 'pink' : 'lemon',
-      x + 0.24 * sin(k * 0.66),
-      y,
-      -2.64,
-      0.8 + rnd() * 0.65,
-      1.14,
-      0.27 * sin(k),
-      k,
-    )
-  }
-}
-for (let k = 0; k < 65; k++) {
-  let x = -21.7 + k * 0.21
-  rod([x, 8.09, -2.65], [x, 8.41, -5.41], 0.111, pick([0xa84321, 0xcb5432, 0xde6e40]))
-}
-box(cream, -15, 7.39, -2.73, 13.44, 0.155, 0.62)
-plaque(-15, 4.37, -2.126, 2.75, 0.62, 'Café des Chats', 'Pâtisserie  ·  041')
-box(iron, -9.55, 4.22, -2.29, 0.074, 0.085, 1.62)
-for (let s of [-1, 1]) cyl(-9.55 + s * 0.29, 4, -1.67, 0.018, 0.42, iron)
-rim(-9.55, 3.38, -1.604, 0.65, 0.042, brass)
-plaque(-9.89, 0.82, 0.84, 0.94, 1.19, 'MENU', 'Lemon tart    12', '#194239')
-for (let dx of [-0.45, 0.45]) box(wood, -9.89 + dx, 0.72, 0.78, 0.066, 1.41, 0.071)
-for (let x of [-19, -13]) {
-  for (let j = 0; j < 24; j++) {
-    let a = (j * pi) / 12
-
-    if (j % 2 === 0) rod([x, 3.218, 0.35], [x + 2.013 * sin(a), 2.495, 0.35 + 2.013 * cos(a)], 0.017, cream)
-  }
-  ball(gold, x, 3.31, 0.35, 0.09, 0.125, 0.09)
-  for (let s of [-1, 1]) {
-    let u = x + s * 1.42
-    cyl(u, 0.544, 0.35, 0.394, 0.072, blue)
-    // Bentwood hoops connect directly to the seat and replace the solid chair panel.
-    for (const r of [0.33, 0.217]) {
-      const point = a => [u + s * (0.37 + 0.06 * sin(a)), 1 + r * sin(a), 0.35 + r * cos(a)]
-      for (let i = 0; i < 12; i++) rod(point(i * pi / 12), point((i + 1) * pi / 12), 0.031, wood)
-      for (const a of [0, pi]) rod([u + s * 0.26, 0.48, 0.35 + r * cos(a)], point(a), 0.033, wood)
-    }
-    for (let a of [-0.3, 0.3]) box(0xcb8855, u, 0.38, 0.35 + a, 0.51, 0.042, 0.066)
-  }
-  for (let [dx, dz] of [
-    [-0.43, 0.23],
-    [0.26, -0.46],
-    [0.33, 0.23],
-  ]) {
-    let u = x + dx,
-      z = 0.35 + dz
-    cyl(u, 0.928, z, 0.197, 0.02, white)
-    cyl(u, 0.997, z, 0.099, 0.13, white)
-    cyl(u, 1.064, z, 0.089, 0.01, 0x53231a)
-    rim(u + 0.102, 1, z, 0.041, 0.013, cream)
-  }
-  cyl(x - 0.14, 0.931, 0.96, 0.23, 0.018, white)
-  cyl(x - 0.14, 0.973, 0.96, 0.175, 0.074, 0xd66f29)
-  cyl(x - 0.14, 1.015, 0.96, 0.151, 0.017, 0xffdc54)
-  for (let i = 0; i < 8; i++)
-    ball(white, x - 0.14 + 0.124 * sin((i * pi) / 4), 1.044, 0.96 + 0.124 * cos((i * pi) / 4), 0.032, 0.04, 0.032)
-}
+town.cafeDetails()
+town.catSign()
+town.menu()
 swags([-21, 6.6, -2.18], [-8.7, 6.45, -2.18], 1.77, 32, true)
 swags([-8.7, 6.45, -2.18], [-4.45, 4.18, -6.75], 0.56, 12, true)
 // Produce awnings, joinery and ironwork
@@ -1350,24 +955,9 @@ for (let x of quayLamps) {
   box(brass, x + 0.34, 2.31, 9.6, 0.27, 0.27, 0.052, 0, 0, 0.785)
   box(brass, x + 0.34, 1.78, 9.59, 0.44, 0.04, 0.035)
 }
-for (let x of [-23, -7, 6, 24]) {
-  for (let j = 0; j < 4; j++) box(0xb0723e, x, 0.43, 8.09 + j * 0.135, 1.94, 0.075, 0.12)
-  for (let j = 0; j < 3; j++) box(wood, x, 0.63 + j * 0.157, 8.017, 1.94, 0.13, 0.07)
-  for (let q of [-0.77, 0.77]) {
-    box(iron, x + q, 0.51, 8, 0.063, 1.02, 0.069)
-    box(iron, x + q, 0.214, 8.57, 0.067, 0.43, 0.064)
-    rim(x + q, 0.557, 8.32, 0.25, 0.027, iron, 0, pi / 2)
-  }
-}
+for (const x of [-23,-7,6,24]) town.bench(x)
 // The bay continues past the playable promenade.
 const twig = new T.TetrahedronGeometry(0.95)
-function gardenWall(x, z, w, h) {
-  box(stone, x, h / 2, z, w, h, 0.73)
-  for (let i = 0; i < w; i++) {
-    box(cream, x - w * 0.5 + i + 0.5, h, z, 0.993, 0.12, 0.89)
-    cluster(i % 4 ? 'lemon' : 'pink', x - w * 0.5 + i + 0.5, h + 0.36, z + 0.27, 1.81, 1.41, 0.45 * sin(i), 0.12)
-  }
-}
 for (let s of [-1, 1]) {
   if (s < 0) gardenWall(s * 32, 4.25, 11, 1.05)
 }
@@ -1443,33 +1033,6 @@ for (let i = 0; i < 7; i++) {
     rod([u, 3.4, z], [u + 0.5, 4.41, z], 0.024, gold)
   }
 }
-// Shop canopies, cabinet glazing, bread, hand-painted enamel, lantern cases
-for (let x of [-19.1, -15, -10.9]) {
-  for (let j = 0; j < 2; j++) box(0x48231b, x, 1.272 + j * 0.5, -7.501, 3.45, 0.037, 0.059)
-
-  mesh(
-    new T.PlaneGeometry(3.43, 0.49),
-    new T.MeshPhongMaterial({ transparent: true, opacity: 0.169, color: 0xc5ecff, depthWrite: false }),
-    x,
-    1.52,
-    -7.51,
-  )
-}
-for (let x of [-19, -13]) {
-  for (let s of [-1, 1]) {
-    let u = x + s * 1.42
-    for (let side of [-1, 1]) {
-      const z = 0.35 + side * 0.33
-      rod([u + s * 0.33, 0.855, z], [u - s * 0.18, 0.76, z], 0.03, wood)
-      rod([u - s * 0.18, 0.76, z], [u - s * 0.18, 0.51, z], 0.029, wood)
-    }
-  }
-  for (let j = 0; j < 12; j++) {
-    let a = ((j + 0.5) * pi) / 6
-    box(j % 2 ? blue : white, x + 1.961 * sin(a), 2.416, 0.35 + 1.961 * cos(a), 1.052, 0.222, 0.029, 0, a)
-    box(0xe3c38a, x + 1.962 * sin(a), 2.321, 0.35 + 1.962 * cos(a), 1.057, 0.032, 0.037, 0, a)
-  }
-}
 for (let i = 0; i < 8; i++) {
   let x = 9 + 2 * i
   // horizontal bands accent the market roof
@@ -1540,31 +1103,6 @@ const labels = new T.BufferGeometry()
 labels.setAttribute('position', new T.Float32BufferAttribute(cards, 3))
 labels.setAttribute('uv', new T.Float32BufferAttribute(cardUV, 2))
 mesh(labels, new T.MeshBasicMaterial({ map: cardAtlas }), 0, 0, 0)
-function produce(j, i, x, z) {
-  const colors = [
-    [0xfecd17, 0xf4820d, 0x98c232, 0xffba0f],
-    [0xf33821, 0xff8038, 0x78912d, 0xc51b38],
-  ]
-  if (j === 2) return
-  if (j === 3) {
-    for (let k = 0; k < 7; k++) {
-      let u = x + ((k % 3) - 1) * 0.236,
-        v = z - 0.34 + Math.floor(k / 3) * 0.34
-      ball(k % 2 ? 0xcd752c : 0xe4973b, u, 1.31, v, 0.132, 0.134, 0.237, 0.13, 0, 0.11)
-      for (let l of [-1, 0, 1]) ball(0xffdb9c, u, 1.421, v + l * 0.096, 0.077, 0.021, 0.012, 0, 0.5, 0.17)
-    }
-    return
-  }
-  for (let k = 0; k < 18; k++) {
-    let u = x + ((k % 3) - 1) * 0.232 + 0.033 * (rnd() - 0.5),
-      v = z - 0.394 + Math.floor((k % 12) / 3) * 0.248
-    const h = k < 12 ? 1.28 : 1.443
-    if (k >= 12) v += 0.104
-    let size = j && i >= 2 ? 0.094 : 0.124
-    ball(colors[j][i], u, h, v, size, i === 0 && !j ? 0.15 : size, size, 0.13, k, 0.23)
-    if (k % 3 === 0) leaf(0x548537, u + 0.037, h + size, v, 0.083, 0.017, 0.039, 0, k * 0.3, 0.51)
-  }
-}
 // The rear shutters are recessed into a continuous wall, under the glass ribs.
 box(0xffedd0, 17, 1.957, -9.24, 16.43, 3.92, 0.54)
 box(cream, 17, 3.98, -9.24, 16.71, 0.219, 0.817)
@@ -1615,115 +1153,8 @@ const mahogany = 0x60331e,
   biscuit = 0xcf8641,
   mint = 0x218f85,
   berry = 0xa52745
-function bottle(x, y, z, col, s = 1) {
-  const c = s * 0.089
-  cyl(x, y + 0.143 * s, z, c, 0.286 * s, col)
-  ball(col, x, y + 0.27 * s, z, c, 0.073 * s, c)
-  cyl(x, y + 0.337 * s, z, c * 0.44, 0.129 * s, col)
-  cyl(x, y + 0.404 * s, z, c * 0.51, 0.035 * s, brass)
-  cyl(x, y + 0.151 * s, z, c * 1.02, 0.114 * s, 0xffe5b2)
-  cyl(x, y + 0.19 * s, z, c * 1.03, 0.01 * s, 0xb07625)
-  cyl(x, y + 0.103 * s, z, c * 1.03, 0.01 * s, 0xb07625)
-  ball(berry, x, y + 0.153 * s, z + (z > -2 ? -c : c), 0.022 * s, 0.03 * s, 0.006)
-}
-function pastry(x, y, z, k) {
-  const jam = [berry, 0xfbb322, 0x8a4225, 0xdc4e70][k % 4]
-  cyl(x, y + 0.009, z, 0.207, 0.019, white)
-  cyl(x, y + 0.064, z, 0.155, 0.09, k % 2 ? biscuit : mahogany)
-  cyl(x, y + 0.09, z, 0.157, 0.024, cream)
-  cyl(x, y + 0.117, z, 0.151, 0.042, jam)
-  for (let i = 0; i < 6; i++)
-    ball(cream, x + 0.119 * cos((i * pi) / 3), y + 0.146, z + 0.119 * sin((i * pi) / 3), 0.038, 0.035, 0.038)
-  ball(berry, x, y + 0.162, z, 0.047, 0.049, 0.047)
-}
-function mug(x, y, z, col) {
-  cyl(x, y + 0.012, z, 0.127, 0.024, white)
-  cyl(x, y + 0.084, z, 0.078, 0.131, col)
-  cyl(x, y + 0.15, z, 0.08, 0.014, gold)
-  cyl(x, y + 0.158, z, 0.073, 0.009, mahogany)
-  rim(x + 0.094, y + 0.096, z, 0.049, 0.011, col)
-}
-function chalk(x, y, z, title, rows) {
-  let t = texture(768, (c, n) => {
-    c.fillStyle = '#1b393b'
-    c.fillRect(0, 0, n, n)
-    c.strokeStyle = '#dfbd78'
-    c.lineWidth = 3
-    c.strokeRect(14, 14, 740, 740)
-    c.strokeRect(24, 24, 720, 720)
-    c.fillStyle = '#f6c36b'
-    c.textAlign = 'center'
-    c.font = 'italic bold 84px Georgia'
-    c.fillText(title, 384, 141, 660)
-    c.font = '28px Georgia'
-    c.fillText('~   C A F É    D E S    C H A T S   ~', 384, 206)
-    c.fillRect(94, 236, 580, 3)
-    rows.forEach(([a, b], j) => {
-      c.font = 'italic 52px Georgia'
-      c.textAlign = 'left'
-      c.fillStyle = '#fff2ce'
-      c.fillText(a, 76, 334 + j * 99, 496)
-      c.fillStyle = '#efc777'
-      c.textAlign = 'right'
-      c.fillText(b, 687, 334 + j * 99)
-    })
-    c.font = '31px Georgia'
-    c.textAlign = 'center'
-    c.fillText('✧     P O R T    0 4 1     ✧', 384, 710)
-  })
-  box(mahogany, x, y, z - 0.036, 2.04, 1.8, 0.071)
-  mesh(new T.PlaneGeometry(1.94, 1.7), new T.MeshBasicMaterial({ map: t }), x, y, z)
-}
-chalk(-15, 2.63, -8.81, 'Maison 041', [
-  ['Espresso', '6'],
-  ['Café au lait', '9'],
-  ['Tarte au citron', '12'],
-  ['Brioche', '8'],
-])
-for (let x of [-19.1, -15, -10.9]) {
-  for (let i = 0; i < 12; i++) box(0x834027, x - 1.65 + i * 0.3, 3.849, -6.23, 0.284, 0.052, 6.69)
-  for (let s of [-1, 1]) {
-    box(mahogany, x + 1.83 * s, 2.1, -9.18, 0.15, 3.56, 0.25)
-    box(brass, x + 1.83 * s, 3.4, -9.035, 0.093, 0.112, 0.063)
-    wallLamp(x + 1.82 * s, 2.89, -8.91)
-  }
-  for (let i = 0; i < 3; i++) box(0x5c321b, x, 3.748, -3.46 - i * 2.39, 4.1, 0.2, 0.214)
-  for (let j = 0; j < 3; j++) {
-    box(0xe1b778, x, 0.235 + j * 0.295, -7.39, 3.49, 0.02, 0.022)
-    for (let k = 0; k < 10; k++) {
-      let a = x - 1.51 + k * 0.331
-      if (x === -15 && k > 1 && k < 8) continue
-      let y = 1.605 + j * 0.68
-      if ((k + j) % 4 === 0) {
-        for (let q = 0; q < 4; q++) cyl(a, y + 0.033 + q * 0.046, -9.114, 0.136, 0.036, q % 2 ? white : blue)
-      } else bottle(a, y, -9.113, pick([0x315d55, 0x7c3115, 0x28677b, 0xcc7626]), 0.77 + rnd() * 0.48)
-    }
-  }
-  for (let i = 0; i < 6; i++) {
-    let a = x - 1.46 + 0.58 * i
-    pastry(a, 1.18, -7.788, i + (x === -15 ? 1 : 0))
-    if (i % 2 === 1) mug(a, 1.81, -7.73, blue)
-  }
-  box(mahogany, x, 1.772, -7.95, 3.56, 0.059, 0.98)
-  box(gold, x, 1.78, -7.445, 3.61, 0.036, 0.047)
-  for (let i = 0; i < 4; i++) cyl(x - 1.71 + 1.14 * i, 1.475, -7.49, 0.025, 0.595, brass)
-}
-for (let x of [-21.29, -17.06, -12.95, -8.71]) {
-  box(mahogany, x, 3.704, -6.36, 0.225, 0.286, 6.5)
-  box(wood, x, 1.864, -9.35, 0.295, 3.74, 0.29)
-}
-for (let s of [-1, 1]) {
-  let x = -15 + 6.45 * s
-  box(cream, x, 1.946, -7.9, 0.145, 3.9, 3.7)
-  box(mahogany, x - s * 0.09, 0.525, -7.9, 0.101, 1.05, 3.76)
-  box(brass, x - s * 0.17, 1.07, -7.9, 0.1, 0.053, 3.76)
-}
-for (let z of [-6.82, -3.63]) box(blue, -15, 0.012, z, 12.54, 0.022, 0.06)
-for (let i = 0; i < 8; i++) {
-  let x = -20.6 + i * 1.58
-  box(0xf1cf8c, x, 0.015, -6.41, 0.39, 0.017, 0.39, 0, 0.785)
-  box(blue, x, 0.025, -6.41, 0.26, 0.015, 0.26, 0, 0.785)
-}
+town.coffeeMenu()
+town.cafeInterior()
 // Covered hall: spice jars, citrus, a florist, and a baker. The centre line stays open.
 for (let j = 0; j < 4; j++) {
   let x = 11 + 4 * j
@@ -1828,21 +1259,8 @@ for (let side of [-1, 1]) {
     rim(x + 0.119 * k, 3.54, -3, 0.948, 0.058, iron, 0, pi / 2)
   }
 }
-// Slatted waterfront benches with curled ends and cast brass fixings.
-for (let x of [-23, -7, 6, 24]) {
-  for (let s of [-1, 1]) {
-    let u = x + s * 0.77
-    for (let y of [0.635, 0.79, 0.95]) ball(gold, u, y, 8.068, 0.026, 0.026, 0.026)
-    box(iron, u, 0.798, 8.31, 0.079, 0.058, 0.643)
-  }
-}
 // Hand-painted motifs repeat at the base of the portal.
 for (let s of [-1, 1]) {
-  let x = s * 3.49
-  for (let i = 0; i < 3; i++) {
-    let y = 2.61 + i * 0.63
-    box(0xd89e44, x, y, -7.472, 0.108, 0.108, 0.041, 0, 0, pi / 4)
-  }
   for (let x of [s * 6.71, s * 7.49]) {
     box(0x947546, x, 0.326, -6.035, 0.509, 0.27, 0.069)
     box(blue, x, 0.326, -5.995, 0.455, 0.22, 0.043)
@@ -1966,6 +1384,7 @@ const animateDistricts = buildDistricts({
 foliage()
 const sail = fleet({ T, scene, texture, twilight })
 // Grain and salt pitting, mapped in world space to preserve scale on instances
+const surfaces = preview ? surfaceAtlas() : null
 const material = new T.MeshLambertMaterial({ side: T.DoubleSide })
 material.onBeforeCompile = (sh) => {
   sh.uniforms.coastNoise = { value: noiseField }
@@ -2022,6 +1441,10 @@ material.onBeforeCompile = (sh) => {
 
  #include <opaque_fragment>`,
       )
+  if (preview) {
+    surfaces.apply(sh, material.color)
+    addDaylight(sh, true)
+  }
 }
 // Shared static geometry. Bucket only the dense surfaces by district.
 // Small ornamentation uses cheaper profiles; each region can be culled independently.
@@ -2073,7 +1496,11 @@ for (let [g, arr] of batches) {
       const depth = Math.hypot(e[8], e[9], e[10])
       if (depth >= 0.1 && depth < 3 && Math.max(sz, h, depth) < 7 * Math.min(sz, h, depth)) geom = eased
     }
-    if (g === sphere && sz < 0.235) geom = sz < 0.069 ? pebble : bead
+    if (g === sphere && sz < 0.235) {
+      // Keep the lanterns and rail finials framing the gate round at eye level.
+      const gateFixture = sz >= 0.08 && Math.abs(x) < 6 && z > -19 && z < -2 && e[13] > 1
+      if (!gateFixture) geom = sz < 0.069 ? pebble : bead
+    }
     if (g === cylinder) {
       if (sz < 0.046 && h > 0.073) geom = dowel
       else if (sz < 0.145 && h > sz * 5) geom = slimDowel
@@ -2177,6 +1604,44 @@ const lightPools = texture(2048, (c, n) => {
   for (let x of [11, 15, 19, 23]) pool(x, 2.8, 3.2, 4, 0.61)
 })
 lightPools.colorSpace = T.NoColorSpace
+const quayGI = preview ? new T.TextureLoader().load('./assets/quay-gi.png') : null
+if (preview) {
+  quayGI.flipY = false
+  quayGI.generateMipmaps = false
+  quayGI.minFilter = T.LinearFilter
+}
+function addDaylight(sh, volume) {
+  sh.uniforms.quayGI = { value: quayGI }
+  sh.uniforms.bounce = bounce
+  const probes = `
+    vec4 probeLayer(vec2 point, float layer, vec3 n) {
+      vec3 w = n*n;
+      vec3 row = vec3(128.+layer*64.) + step(n,vec3(0.))*32.;
+      return w.x*texture2D(quayGI,(point+vec2(0.,row.x))/vec2(320.,768.))
+           + w.y*texture2D(quayGI,(point+vec2(80.,row.y))/vec2(320.,768.))
+           + w.z*texture2D(quayGI,(point+vec2(160.,row.z))/vec2(320.,768.));
+    }
+    vec4 sampleQuay(vec3 p, vec3 n) {
+      // Bias out of the wall. Solid cells are transparent in the atlas.
+      p += n*.52;
+      vec2 point = clamp(p.xz+vec2(40.,22.),vec2(.5),vec2(79.5,31.5));
+      float y = clamp(p.y-.5,0.,9.);
+      return mix(probeLayer(point,floor(y),n),probeLayer(point,ceil(y),n),fract(y));
+    }`
+  const sample = volume ? 'sampleQuay(site,inverseTransformDirection(normal,viewMatrix))' :
+    'texture2D(quayGI,clamp((site.xz+vec2(40.,22.))*4.,vec2(.5),vec2(319.5,127.5))/vec2(320.,768.))'
+  sh.fragmentShader = 'uniform sampler2D quayGI;uniform float bounce;\n' + (volume ? probes : '') +
+    sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      vec3 margin=vec3(40.-abs(site.x),10.-site.y,16.-abs(site.z+6.));
+      float coverage=(1.-dusk)*smoothstep(0.,2.,min(margin.x,min(margin.y,margin.z)))*smoothstep(-.6,0.,site.y);
+      if(coverage>0.){
+        vec4 field=${sample};
+        float sky=clamp((field.a*255.-64.)/191.,0.,1.);
+        // Keep skylight occlusion identical in both comparisons.
+        reflectedLight.indirectDiffuse*=mix(1.,.22+.78*sky,coverage*smoothstep(.03,.25,field.a));
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*field.rgb*bounce*coverage;
+      }`)
+}
 for (let surface of [ground, disk]) {
   const base = surface.material.onBeforeCompile
   surface.material.onBeforeCompile = (sh) => {
@@ -2186,6 +1651,15 @@ for (let surface of [ground, disk]) {
     sh.uniforms.noiseW = { value: noiseField }
     sh.uniforms.dusk = twilight
     sh.uniforms.lit = { value: lightPools }
+    if (preview) addDaylight(sh, false)
+    if (preview && surface === ground) {
+      sh.uniforms.roughStone = roughStone
+      sh.fragmentShader = 'uniform float roughStone;\n' + sh.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `float finish = texture2D(roughnessMap,vRoughnessMapUv).g;
+         float roughnessFactor = mix(roughness, mix(.86,.24,smoothstep(.57,.92,finish)),roughStone);`,
+      )
+    }
     sh.fragmentShader =
       'uniform sampler2D lit,poolTex,noiseW;uniform mat4 wetVP;uniform float dusk;\n' +
       sh.fragmentShader.replace(
@@ -2314,7 +1788,7 @@ const standardHint = () =>
     : 'WASD 移動　拖曳環視　Shift 快走<br>1–8 切換地點　F 飛行　V 取景　M 鳥瞰　L 黃昏　H 淨景'
 const galleryLink = $('header a + a')
 const gallery = new URL('./showcase.html', location.href)
-if (new URLSearchParams(location.search).get('p0') === '1') gallery.searchParams.set('p0', '1')
+if (preview) gallery.searchParams.set('p0', '1')
 if (englishUI) {
   gallery.searchParams.set('lang', 'en')
   galleryLink.textContent = 'Asset gallery'
@@ -2405,7 +1879,7 @@ const surveys = [
   [7.6, 3.74, 12.49, -2.166, -0.047, '三環燈塔', 'Lighthouse'],
   [47, 7.81, 22.16, -0.51, -0.049, '霧泉水輪', 'Watermill'],
   [8, 13.51, 3.27, -0.17, 0.092, '屋頂花園', 'Roof gardens'],
-  [-7.53, 2.95, 2.18, 1.001, 0.084, '三拱咖啡屋', 'Café terrace'],
+  [-7.53, 2.95, 2.18, 1.001, 0.084, '三拱咖啡屋', 'Café terrace', 'cafe'],
   [0.08, 1.68, 3.92, pi, 0.086, '望海棧橋', 'Fishing pier'],
   [-18, 28, 48, 0.615, -0.558, '晚霞巷與晾網埠', 'Sunset lane', 'west'],
   [-35, 20, 0, 0.82, -0.55, '檸檬梯田', 'Lemon terraces', 'orchard'],
@@ -2420,6 +1894,11 @@ const surveys = [
   [65, 26, 17, -1.698, -0.342, '東岸疊瀑', 'Eastern cascades', 'streams'],
   [57, 32, 30, -1.713, -0.21, '燈塔公會旗', 'Guild pennant', 'flag'],
 ]
+surveys.push(
+  [-4.34, 5.64, -4.62, -.44, -.40, '傳送門近景', 'Gate detail', 'gate-detail'],
+  [0, 3.6, 1.3, 0, .06, '傳送門全景', 'Transfer gate', 'gate'],
+)
+if (preview) surveys.push([-9.9, .72, 1.3, 2.34, -.75, '石灰岩地磚', 'Limestone paving', 'stone'])
 let survey = -1
 const surveyButton = document.createElement('button')
 surveyButton.id = 'survey'
@@ -2442,6 +1921,38 @@ function nextSurvey() {
   prior.makeScale(0, 0, 0)
 }
 surveyButton.onclick = nextSurvey
+
+// Preview controls keep the same base colour and camera for each comparison.
+const comparisons = new Map()
+if (preview) {
+  const bar = document.createElement('nav')
+  bar.id = 'material-preview'
+  bar.setAttribute('aria-label', englishUI ? 'Material comparison' : '材質比較')
+  $('header').append(bar)
+  const closeup = document.createElement('button')
+  closeup.textContent = englishUI ? 'Paving' : '地磚近景'
+  closeup.onclick = () => {
+    survey = surveys.length - 2
+    nextSurvey()
+  }
+  bar.append(closeup)
+  function compare(key, label, apply) {
+    const button = document.createElement('button')
+    button.textContent = key + ' ' + label
+    button.setAttribute('aria-pressed', 'true')
+    button.classList.add('on')
+    button.onclick = () => {
+      const enabled = button.classList.toggle('on')
+      button.setAttribute('aria-pressed', String(enabled))
+      apply(enabled)
+    }
+    comparisons.set('Key' + key, button)
+    bar.append(button)
+  }
+  compare('B', englishUI ? 'Bump' : '凹凸', on => { ground.material.bumpScale = on ? reliefScale : 0 })
+  compare('T', englishUI ? 'Roughness' : '粗糙度', on => { roughStone.value = +on })
+  compare('G', englishUI ? 'Bounce' : '反彈光', on => { bounce.value = +on })
+}
 
 function flyMode() {
   if (flying) {
@@ -2565,6 +2076,7 @@ onkeydown = (e) => {
   )
     mode(false)
   if (e.code === 'KeyL') changeLight()
+  comparisons.get(e.code)?.click()
   if (e.code === 'KeyM') mode(!air)
   if (e.code === 'KeyH' || (hidden && e.code === 'Escape')) toggle()
   if (e.code === 'KeyF') flyMode()
@@ -2789,9 +2301,11 @@ function tick(now) {
   requestAnimationFrame(tick)
 }
 const animateAir = buildAir({ T, scene, cam, renderer: r, twilight })
-const illustrate = coastLight(T, r, cam, twilight)
+const illustrate = coastLight(T, r, cam, twilight, preview)
 warp(0)
-tick(last)
+if (new URLSearchParams(location.search).get('bake') === '1') {
+  import('./bake.js').then(({ bakeQuay }) => bakeQuay(T, cube, batches.get(cube), sun))
+} else tick(last)
 // ?debug exposes the camera for layout checks and screenshots.
 if (/[?&]debug\b/.test(location.search))
   window.f041 = {
