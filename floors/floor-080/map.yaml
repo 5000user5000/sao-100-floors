@@ -179,7 +179,7 @@ zones:
     name_en: "Cloudbreak Ascent Stair-Tower (F079 Exit)"
     type: "lore_landmark"
     safe_zone: false
-    center: { x: -760.0, y: -520.0 } # R = 920.9 m（距 F4 西界 36 m、距 F079 通風井 170.4 m）
+    center: { x: -750.0, y: -480.0 } # R = 890.4 m（距 F4 西界 26 m、距 F079 通風井 197.4 m）
     floor_z: 1.2
     top_z: 9.5
     radius_m: 14.0
@@ -482,8 +482,8 @@ routes:
     type: "retired_service_track"
     width_m: 4.0
     waypoints:
-      - [-757.1, -527.5, 1.2]
-      - [-725.0, -610.0, 0.0]
+      - [-747.1, -487.5, 1.2]
+      - [-718.5, -575.0, 0.0]
       - [-630.0, -600.0, 0.0]
   - id: "route-sw-f4-to-cistern"
     from: "sw-retired-truss"

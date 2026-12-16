@@ -193,7 +193,7 @@ class TestFloor080Consistency(unittest.TestCase):
             ("gearwork-wind-tunnel-core", 0.0, 680.0, 160.0),
             ("central-load-pillars", 0.0, 0.0, 85.0),
             ("f079-service-shaft", -650.5, -650.5, 20.0),
-            ("f079-arrival-stairwell", -760.0, -520.0, 14.0),
+            ("f079-arrival-stairwell", -750.0, -480.0, 14.0),
         ]
         cis = next(z for z in self.mp["zones"] if z["id"] == "froststeel-cistern")
         cx0, cx1, cy0, cy1 = box_bounds(cis)

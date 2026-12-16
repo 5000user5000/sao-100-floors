@@ -54,6 +54,6 @@ export function zoneProbe() {
   }
   for (const fz of rt.fieldZones || []) rect(fz.subId.replace("floor-080-", ""), fz.x, fz.y, fz.sx / 2, fz.sy / 2);
   for (const d of [-0.5, 0.5]) add("rim" + d, (rt.rimRadius + d) * Math.cos(2.0), (rt.rimRadius + d) * Math.sin(2.0));
-  add("f079-stairwell:c", -760, -520, 1.2); // T-53：登階塔中心
+  add("f079-stairwell:c", -750, -480, 1.2); // T-53：登階塔中心
   return pts.map((p) => ({ ...p, id: detectSubZone(p.x, p.y, p.z).id }));
 }
