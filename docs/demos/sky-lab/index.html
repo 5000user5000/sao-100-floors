@@ -247,6 +247,9 @@
     const deviceNote = `${profileZh}${profile.memoryGB != null ? `・記憶體約 ${profile.memoryGB} GB` : ''}`;
     $('qualityAuto').textContent = `auto → ${autoQuality}`;
     let qualityName = autoQuality;
+    // shadows as the starting tier has them (applyTier) before the sky is created: the sky compiles
+    // its first frame's shader then, for the scene's lights and shadow settings as they are
+    renderer.shadowMap.enabled = !['mobile', 'minimal'].includes(new URLSearchParams(location.search).get('q') || autoQuality);
     let pipeline = null;
 
     // ── lights ───────────────────────────────────────────────────────────────

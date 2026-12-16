@@ -618,9 +618,11 @@ vec3 openSky(vec3 r) {
   vec3 sd = uSunReal, md = uMoonReal;
   vec3 col = skyLut(r, false) * max(uSunVisReal, 0.0006);   // a solar eclipse dims the sky
   // totality: twilight colours all round the horizon (sunlight from outside the moon's shadow)
+#if SKY_QUICK != 1   // (not in the quick sky: the twilight ring of a total eclipse)
   col += skyLut(normalize(vec3(r.x, 0.04, r.z)), false) * vec3(1.0, 0.72, 0.5) * 0.035 * uOccReal * (1.0 - smoothstep(0.0, 0.03, uSunVisReal)) * exp(-r.y * 7.0);
+#endif
   col += nightBase(r, md, uMoonIllumReal * uMoonBrightReal, uNightReal);
-#if SKY_NIGHTGLOW >= 2
+#if SKY_NIGHTGLOW >= 2 && SKY_QUICK != 1
   col += zodiacal(r, sd, uEclPoleReal);
 #endif
   // discs and the Milky Way are drawn among the true places: refraction lifts the lower limb more
@@ -752,9 +754,11 @@ vec3 domeSky(vec3 ro, vec3 rd, vec2 q, vec2 fw) {
   vec3 sd = uSunDome, md = uMoonDome;
   vec3 r = normalize(vec3(rd.x, max(rd.y, 0.0), rd.z));
   vec3 col = skyLut(r, true) * uExposure * max(uSunVisDome, 0.0006);
+#if SKY_QUICK != 1   // (not in the quick sky: the twilight ring of a total eclipse)
   col += skyLut(normalize(vec3(r.x, 0.04, r.z)), true) * vec3(1.0, 0.72, 0.5) * 0.035 * uOccDome * (1.0 - smoothstep(0.0, 0.03, uSunVisDome)) * exp(-r.y * 7.0);
+#endif
   col += nightBase(r, md, uMoonIllumDome * uMoonBrightDome, uNightDome);
-#if SKY_NIGHTGLOW >= 2
+#if SKY_NIGHTGLOW >= 2 && SKY_QUICK != 1
   col += zodiacal(r, sd, uEclPoleDome);
 #endif
   col = mix(col, mix(uGradHor, uGradZen, pow(clamp(r.y, 0.0, 1.0), 0.45)), uGradMix);
@@ -794,7 +798,8 @@ vec3 domeSky(vec3 ro, vec3 rd, vec2 q, vec2 fw) {
   }
 #endif
   col = mix(col, uFogDome, uHaze * exp(-r.y * 9.0));
-  // projector panels (a look, e.g. Act VI 天穹人工光盤)
+  // projector panels (a look, e.g. Act VI 天穹人工光盤; not in the quick sky)
+#if SKY_QUICK != 1
   if (uSeams > 0.001) {
     vec4 hx = hexCell(q / 42.0);
     float ed = hexEdgeDist(hx.xy) * 42.0;
@@ -802,6 +807,7 @@ vec3 domeSky(vec3 ro, vec3 rd, vec2 q, vec2 fw) {
     float seam = (1.0 - smoothstep(0.15, 0.15 + 1.5 * pw, ed)) * (1.0 - smoothstep(2.0, 7.0, pw));
     col *= (1.0 + (hash12(hx.zw) - 0.5) * 0.06 * uSeams) * (1.0 - seam * uSeams * 0.28);
   }
+#endif
   return col * uTint;
 }
 
@@ -1359,6 +1365,32 @@ export class AincradSky {
     this._compileKick = () => { this._compileKick = null; this._startCompile().then(() => this._markReady(false)); };
     // (a page that draws nothing yet: in the compile threads meanwhile, where the browser has them)
     if (this._parallelCompile()) setTimeout(() => this._compileKick?.(), 300);
+    this._earlyCompile();
+  }
+
+  // The first frame's two shaders (the sky-view LUT and the quick sky) are handed to the browser
+  // now: its GPU process compiles them while the floor goes on building its scene, and the first
+  // frame waits only for what is left (on phones without parallel compiling it blocks on them).
+  // The quick sky as the screen shows it, with the floor's lights and shadow settings as they are
+  // now: a floor that sets up its lights and renderer.shadowMap before creating the sky gets the
+  // very shader its first frame uses (loadTimings.earlyCompile 'hit'). Tiers with post-processing
+  // are left out (such a floor draws into a render target of its own: other shaders).
+  _earlyCompile() {
+    const r = this.renderer;
+    this._early = null;
+    if (!r.compile || !r.getContext) return;
+    try {
+      const prev = r.getRenderTarget();
+      r.setRenderTarget(this.lutReal);
+      r.compile(this.lutScene, this.lutCamera);
+      r.setRenderTarget(null);
+      if (!this.quality.post) {
+        r.compile(this.skyQuickMesh, this.camera, this.scene);
+        this._early = new Set(r.properties.get(this.skyQuickMaterial).programs?.values() ?? []);
+      }
+      r.setRenderTarget(prev);
+      r.getContext().flush();                  // to the GPU process now, not at the next frame
+    } catch { /* not a WebGLRenderer: nothing to gain */ }
   }
 
   // like renderer.compileAsync, but a material disposed meanwhile (a quality change) just drops out
@@ -1538,7 +1570,8 @@ export class AincradSky {
     try { parallelCompile = this.renderer.extensions.has('KHR_parallel_shader_compile'); } catch { /* not WebGL */ }
     return {
       data, createdAt: r(this._t0), buildMs: r(t.buildMs), compileMs: r(t.compileMs), firstFrameMs: r(t.firstFrameMs),
-      readyMs: r(t.readyMs), fullFrameMs: r(t.fullFrameMs), starsMs: r(t.starsMs), parallelCompile, progressive: this._progressive
+      readyMs: r(t.readyMs), fullFrameMs: r(t.fullFrameMs), starsMs: r(t.starsMs), parallelCompile, progressive: this._progressive,
+      earlyCompile: t.earlyCompile ?? null
     };
   }
 
@@ -1674,6 +1707,10 @@ export class AincradSky {
     // drawn where the floor draws its scene: the screen, or a render target of its own (its
     // post-processing). The sky's own targets (light, low-resolution image) use other meshes.
     this.skyQuickMesh.onAfterRender = (r) => {
+      if (this._early && this._timing.earlyCompile == null) {   // did the first frame use the early shader?
+        this._timing.earlyCompile = this._early.has(r.properties.get(this.skyQuickMaterial).currentProgram) ? 'hit' : 'miss';
+        this._early = null;
+      }
       const t = r.getRenderTarget();                    // the shaders to compile are for there
       if (t) this._drawSeen.target ??= t; else this._drawSeen.screen = true;
       // the compiling starts two frames later: the quick sky's frame is on the screen by then (a
