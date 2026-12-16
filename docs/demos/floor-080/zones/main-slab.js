@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { ctx, state } from "../core/ctx.js?v=f10f";
 import { tdAttachLight } from "../lighting.js?v=m2a";
-import { makeSurfaceMat, pbrMats } from "../materials.js?v=f10f";
+import { makeSurfaceMat, pbrMats } from "../materials.js?v=m2d";
 
 // 抄自 map.yaml ground_surfaces，YAML 改了要同步
 const GROUND_REGIONS = {

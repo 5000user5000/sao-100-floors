@@ -98,6 +98,25 @@ function loadPBRSuite(key) {
 // M-2b：表面 shader 的版本只在開機時決定一次。lite 給手機（M-1c 接上分級之前，用 ?tdSurf=lite 強制）
 const SURFACE_BUILD = new URLSearchParams(location.search).get("tdSurf") === "lite" ? "lite" : "full";
 const allSurfaceMats = [];
+// M-2d：InstancedMesh 用的表面 program 沒有一個材質開這些功能，編那一版時直接當常數拿掉（D3D 編譯時間少快一半）。
+// 之後要讓 instancing 的表面材質用到其中任何一項，先從這裡移掉。
+const TD_SINGLE_ONLY = ["uPolarPlateUp", "uCaravanOverlay", "uCatwalkMask", "uF81Split", "uArchedWin", "uGearLouvers", "uWindowOn", "uWalkArcR", "uCylR"];
+const _tdInstDefines = (instancing) => instancing
+  ? `#define TD_SINGLE false\n${TD_SINGLE_ONLY.map((n) => `#define ${n} 0.0`).join("\n")}`
+  : "#define TD_SINGLE true";
+// 場景建好後檢查一次：有 InstancedMesh 的表面材質開了被拿掉的功能（或冰面、天花板模式）就報錯
+function tdCheckInstancedSurfaces(scene) {
+  scene.traverse((o) => {
+    if (!o.isInstancedMesh) return;
+    for (const m of [].concat(o.material)) {
+      const u = m?.userData?.tdUniforms;
+      if (!u) continue;
+      const bad = TD_SINGLE_ONLY.filter((n) => u[n].value !== 0);
+      for (const n of ["uModeUp", "uModeSide"]) if (u[n].value > 2) bad.push(`${n}=${u[n].value}`);
+      if (bad.length) console.error(`M-2d：instancing 表面材質（${m.userData.tdParams.key}，${o.name}）用到精簡版沒有的功能：${bad.join()}`);
+    }
+  });
+}
 function makeSurfaceMat(opts) {
   const {
     key = "plaster",
@@ -347,6 +366,7 @@ function makeSurfaceMat(opts) {
       uniform float uZincPatina, uRailPolish, uBrassVerdi, uWarrenTruss, uArchedWin, uGearLouvers, uChainLinks;
       uniform float uWindowOn, uTdWinPost, uDusk, uTime, uIsDay;
       uniform float uUseVCol;
+      ${_tdInstDefines(shader.instancing)}
       // M-2b：精簡版少掉低畫質本來就關掉的功能（鉚釘、冰裂 voronoi、鏽尾、剝漆、水痕、3 圈以後的積雪環）
       #ifdef TD_SURF_LITE
         #define TD_DRIFT_RINGS 2
@@ -541,7 +561,7 @@ function makeSurfaceMat(opts) {
         vec2 rivetGrad = vec2(0.0);
         float m1Up = (effModeUp < 0.5) ? upMix : 0.0;
         float ironW = max(caravanW, m1Up);
-        if (activeMode < 3.5 && activeMode > 2.5) {
+        if (TD_SINGLE && activeMode < 3.5 && activeMode > 2.5) {
           // M7 薄冰鋼面（Voronoi 2.5 m 裂紋）
           float crack = tdEvalIceVoronoi(vTriPos.xz, camDist);
           vec3 under = diffuseColor.rgb * 0.35;
@@ -550,7 +570,7 @@ function makeSurfaceMat(opts) {
           diffuseColor.rgb = mix(iceCol, vec3(0.85, 0.90, 0.95), crack * 0.8);
           dryFrost = uFrostAmt * smoothstep(0.4, 0.8, tdNoise(vTriPos.xz / 0.9 + vTriPos.y * 0.7));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.62), dryFrost * 0.45);
-        } else if (activeMode > 3.5) {
+        } else if (TD_SINGLE && activeMode > 3.5) {
           // M5 F81 天花板：12 m 板縫 + 48 m 主梁暗帶 + 巨觀 150/61 m，不取樣貼圖
           vec2 pcF81 = vTriPos.xz;
           float rF81 = length(vTriPos.xz);
@@ -914,10 +934,10 @@ function makeSurfaceMat(opts) {
         "#include <roughnessmap_fragment>",
         `float roughnessFactor = roughness;
         #ifdef USE_ROUGHNESSMAP
-        if (activeMode > 2.5 && activeMode < 3.5) {
+        if (TD_SINGLE && activeMode > 2.5 && activeMode < 3.5) {
           float crk = tdEvalIceVoronoi(vTriPos.xz, camDist);
           roughnessFactor = mix(0.08, 0.45, clamp(crk + dryFrost, 0.0, 1.0));
-        } else if (activeMode > 3.5) {
+        } else if (TD_SINGLE && activeMode > 3.5) {
           roughnessFactor = 0.70;
         } else {
           vec4 texR = triSample(roughnessMap, vTriPos, vTriNorm, uTriScale);
@@ -957,7 +977,7 @@ function makeSurfaceMat(opts) {
         metalnessFactor = mix(metalnessFactor, 0.85, lugTop);
         if (polishOut > 0.01) metalnessFactor = mix(metalnessFactor, (uBrassVerdi > 0.5) ? 1.0 : 0.90, polishOut);
         metalnessFactor = mix(metalnessFactor, 0.0, snow);
-        if (activeMode > 2.5 && activeMode < 3.5) metalnessFactor = 0.0;`
+        if (TD_SINGLE && activeMode > 2.5 && activeMode < 3.5) metalnessFactor = 0.0;`
       )
       .replace(
         "#include <normal_fragment_maps>",
@@ -1185,4 +1205,4 @@ const pbrMats = {
 
 const TD_MATS = Object.fromEntries(Object.entries(pbrMats).map(([k, m]) => [k, m.userData.tdParams]));
 
-export { SURFACE_BUILD, TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdPropLoader };
+export { SURFACE_BUILD, TD_MATS, allSurfaceMats, makeSurfaceMat, tdCheckInstancedSurfaces, pbrMats, pbrSuites, tdPropLoader };

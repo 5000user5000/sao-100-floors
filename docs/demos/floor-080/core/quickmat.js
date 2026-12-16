@@ -69,6 +69,8 @@ export function createQuickTwins(scene) {
       const list = [...groups.values()].sort((a, b) => surface(b) - surface(a));
       // 送編和換上都有時間預算，不准一幀做一整批（量到 760～1,660 ms 的長任務）
       const done = [], arrived = [];
+      // M-2d：表面的兩個 program 要一起換上。instancing 那個先編好，若馬上拿來畫，主執行緒會卡到另一個也編完（量到 2～4.5 s）
+      const surfaceGroups = list.filter(surface), surfaceReady = [];
       let start = performance.now();
       for (const group of list) {
         if (performance.now() - start > 30) { await nextFrame(); start = performance.now(); }
@@ -77,8 +79,10 @@ export function createQuickTwins(scene) {
         probe.material = real;
         const ready = compile(probe);
         probe.material = twin;
-        done.push(ready.then(() => { arrived.push(group); }));
+        if (surface(group)) surfaceReady.push(ready);
+        else done.push(ready.then(() => { arrived.push(group); }));
       }
+      done.push(Promise.all(surfaceReady).then(() => { arrived.push(...surfaceGroups); }));
       let finished = false;
       Promise.all(done).then(() => { finished = true; });
       while (!finished || arrived.length) {

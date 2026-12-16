@@ -2,9 +2,9 @@
 import * as THREE from "three";
 import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=f10f";
 import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=m2a";
-import { pbrMats, tdPropLoader } from "../materials.js?v=f10f";
-import { TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=f10f";
-import { buildMotionActors } from "../actors.js?v=m3";
+import { pbrMats, tdPropLoader } from "../materials.js?v=m2d";
+import { TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=m2d";
+import { buildMotionActors } from "../actors.js?v=m2d";
 
 // TD-4f：建築剪影（程序化屋頂、煙囪、外掛管線、屋頂桁架、齒輪中樞外牆設備）
 let townSilhouetteGroup = null;

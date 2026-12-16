@@ -2,15 +2,15 @@
 import { ctx } from "../core/ctx.js?v=f10f";
 import hullRivetBlindspot from "./hull-rivet-blindspot.js?v=f10f";
 import starvaultCatwalk from "./starvault-catwalk.js?v=f10f";
-import heliosOutpost, { EMBERS_TOWN } from "./helios-outpost.js?v=m3";
+import heliosOutpost, { EMBERS_TOWN } from "./helios-outpost.js?v=m2d";
 import gearworkCore, { EMBERS_DECK } from "./gearwork-wind-tunnel-core.js?v=f10f";
 import froststeelCistern from "./froststeel-cistern.js?v=f10f";
 import serviceShaft from "./f079-service-shaft.js?v=f10f";
 import centralPillars from "./central-load-pillars.js?v=f10f";
 import outerWalkway from "./outer-truss-walkway.js?v=f10f";
 import fields from "./fields.js?v=f10f";
-import mainSlab from "./main-slab.js?v=f10f";
-import { EMBERS_SPILL } from "./helios-outpost/ember-hall.js?v=f10f";
+import mainSlab from "./main-slab.js?v=m2d";
+import { EMBERS_SPILL } from "./helios-outpost/ember-hall.js?v=m2d";
 
 export const ZONES = [hullRivetBlindspot, starvaultCatwalk, heliosOutpost, gearworkCore, froststeelCistern, serviceShaft,
   centralPillars, outerWalkway, fields, mainSlab].sort((a, b) => a.priority - b.priority);

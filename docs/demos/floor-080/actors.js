@@ -3,9 +3,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=f10f";
 import { TD_LIGHT, tdAttachLight, updateEmberPools } from "./lighting.js?v=m2a";
-import { makeSurfaceMat, pbrMats } from "./materials.js?v=f10f";
+import { makeSurfaceMat, pbrMats } from "./materials.js?v=m2d";
 import { raycaster, walkColliders } from "./collision.js?v=f10f";
-import { cloudUniforms } from "./core/post.js?v=f10f";
+import { cloudUniforms } from "./core/post.js?v=m2d";
 
 // S-10 第 4 節固定站位（座標一個都不能改）＋ 8 名一般客人（站桌端或圍爐，poseType 1，不新增坐姿）
 const TD_HALL_NPCS = {

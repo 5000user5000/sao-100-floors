@@ -2,9 +2,9 @@
 import * as THREE from "three";
 import { TD_FREEZE, TD_FREEZE_T, camera, ctx, postCam, renderer, scene, state } from "./core/ctx.js?v=f10f";
 import { TD_LIGHT, cloudBounceLight, sunLight, syncLampNightVisuals } from "./lighting.js?v=m2a";
-import { TD_MATS, allSurfaceMats, tdPropLoader } from "./materials.js?v=f10f";
-import { CLOUD_PRESETS, _prevViewProj, cloudUniforms, compositeMat, resizeCloudTargets, syncSceneRTQuality } from "./core/post.js?v=f10f";
-import { F80_SKY_T, cloudRayMat, f80Look, f80SetWeather, f80SkyLock, shaftMat } from "./sky.js?v=f10f";
+import { TD_MATS, allSurfaceMats, tdPropLoader } from "./materials.js?v=m2d";
+import { CLOUD_PRESETS, _prevViewProj, cloudUniforms, compositeMat, resizeCloudTargets, syncSceneRTQuality } from "./core/post.js?v=m2d";
+import { F80_SKY_T, cloudRayMat, f80Look, f80SetWeather, f80SkyLock, shaftMat } from "./sky.js?v=m2d";
 
 // F-2：四時段基準追加的機位（不進 F-10 回歸組）。座標用 map 座標。
 // LK1＝黃昏受光面（G5／D-111）：商隊貨運碼頭的西向牆面，DUSK 時直射光穿過穹頂，牆上有鋼肋影

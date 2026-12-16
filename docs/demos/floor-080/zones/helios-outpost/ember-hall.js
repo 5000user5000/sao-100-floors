@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ctx, scene } from "../../core/ctx.js?v=f10f";
 import { TD_GLASS, TD_LIGHT, tdAttachLight } from "../../lighting.js?v=m2a";
-import { makeSurfaceMat, pbrMats } from "../../materials.js?v=f10f";
+import { makeSurfaceMat, pbrMats } from "../../materials.js?v=m2d";
 import { tdHallAddBox, tdHallBoxes } from "../../collision.js?v=f10f";
 
 // TD-4l：餘燼亭室內大廳尺寸總表（map (x, y) = Three.js (x, -z)；y_abs 為絕對高度，townY = 0.4）
