@@ -10,12 +10,13 @@ Checks:
   6. Frontmatter completeness (template keys), status enum, and value types
   7. environment.yaml identity keys, floor match, and basic numeric ranges
   8. Embedded ```yaml persona blocks inside npcs/*.md (syntax & indentation)
-  9. Global progression curve consistency against systems/progression-curve.yaml
-     (recommended_level, boss.md hp_bars & recommended_raid_size)
+  9. Progression curve check against systems/progression-curve.yaml (RFC-0003:
+     non-blocking [WARN] by default; --strict-progression turns warnings into errors)
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -146,11 +147,11 @@ def validate_progression_curve(
     bands: list[dict[str, object]],
     root_dir: Path | None = None,
 ) -> list[str]:
-    """Validate floor recommended_level and boss.md stats against systems/progression-curve.yaml."""
-    errors: list[str] = []
+    """Return progression-curve warnings for README recommended_level and boss.md stats."""
+    findings: list[str] = []
     band = find_stratum_band(floor_num, bands)
     if band is None:
-        return errors
+        return findings
 
     base = root_dir or ROOT
     act_num = band.get("act", "?")
@@ -163,7 +164,7 @@ def validate_progression_curve(
         low, high = int(level_match.group(1)), int(level_match.group(2))
         if low <= high and (low < lvl_range[0] or high > lvl_range[1]):
             rel_readme = (entry / "README.md").relative_to(base)
-            errors.append(
+            findings.append(
                 f"{rel_readme} recommended_level '{level}' is outside Act {act_num} "
                 f"progression-curve range {lvl_range[0]}-{lvl_range[1]}"
             )
@@ -175,7 +176,7 @@ def validate_progression_curve(
         boss_fm = extract_frontmatter(boss_file.read_text(encoding="utf-8"))
         if boss_fm:
             if boss_fm.get("floor") not in (None, str(floor_num)):
-                errors.append(
+                findings.append(
                     f"{rel_boss} frontmatter floor={boss_fm.get('floor')} "
                     f"does not match directory {entry.name}"
                 )
@@ -186,12 +187,12 @@ def validate_progression_curve(
                 try:
                     hp_val = int(hp_raw)
                     if not (hp_range[0] <= hp_val <= hp_range[1]):
-                        errors.append(
+                        findings.append(
                             f"{rel_boss} hp_bars={hp_val} is outside Act {act_num} "
                             f"progression-curve range {hp_range[0]}-{hp_range[1]}"
                         )
                 except ValueError:
-                    errors.append(f"{rel_boss} hp_bars must be an integer, got '{hp_raw}'")
+                    findings.append(f"{rel_boss} hp_bars must be an integer, got '{hp_raw}'")
 
             raid_raw = boss_fm.get("recommended_raid_size", "")
             raid_range = band.get("recommended_raid_size")
@@ -199,16 +200,16 @@ def validate_progression_curve(
                 try:
                     raid_val = int(raid_raw)
                     if not (raid_range[0] <= raid_val <= raid_range[1]):
-                        errors.append(
+                        findings.append(
                             f"{rel_boss} recommended_raid_size={raid_val} is outside Act {act_num} "
                             f"progression-curve range {raid_range[0]}-{raid_range[1]}"
                         )
                 except ValueError:
-                    errors.append(
+                    findings.append(
                         f"{rel_boss} recommended_raid_size must be an integer, got '{raid_raw}'"
                     )
 
-    return errors
+    return findings
 
 
 def validate_npc_yaml_blocks(floor_dir: Path) -> list[str]:
@@ -370,6 +371,8 @@ def validate_index(rows: dict[int, dict[str, str]]) -> list[str]:
 def validate_floor_dirs(
     index_rows: dict[int, dict[str, str]],
     bands: list[dict[str, object]] | None = None,
+    warnings: list[str] | None = None,
+    strict_progression: bool = False,
 ) -> tuple[list[str], int]:
     errors: list[str] = []
     valid_count = 0
@@ -431,9 +434,13 @@ def validate_floor_dirs(
         if level and (not level_match or int(level_match.group(1)) > int(level_match.group(2))):
             errors.append(f"{rel_readme} recommended_level '{level}' is not a '<low>-<high>' range")
 
-        # Progression curve checks (README recommended_level + boss.md stats).
+        # Progression curve checks (RFC-0003: non-blocking warnings unless strict_progression=True).
         if progression_bands:
-            errors.extend(validate_progression_curve(entry, floor_num, frontmatter, progression_bands))
+            prog_findings = validate_progression_curve(entry, floor_num, frontmatter, progression_bands)
+            if strict_progression:
+                errors.extend(prog_findings)
+            elif warnings is not None:
+                warnings.extend(prog_findings)
 
         # Directory <-> INDEX consistency.
         row = index_rows.get(floor_num)
@@ -531,11 +538,29 @@ def validate_floor_dirs(
     return errors, valid_count
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Validate SAO 100 Floors repository specs.")
+    parser.add_argument(
+        "--strict-progression",
+        action="store_true",
+        help="Treat progression-curve mismatches as errors instead of non-blocking warnings.",
+    )
+    args = parser.parse_args(argv)
+
     index_rows, errors = parse_index()
     errors.extend(validate_index(index_rows))
-    dir_errors, valid_count = validate_floor_dirs(index_rows)
+    warnings: list[str] = []
+    dir_errors, valid_count = validate_floor_dirs(
+        index_rows,
+        warnings=warnings,
+        strict_progression=args.strict_progression,
+    )
     errors.extend(dir_errors)
+
+    if warnings:
+        print("Progression warnings (non-blocking; see systems/progression-curve.yaml):")
+        for warn in warnings:
+            print(f"  [WARN] {warn}")
 
     if errors:
         print("Validation FAILED:")
