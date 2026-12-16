@@ -1,8 +1,8 @@
-# Floor 007 道具目錄（v0.3 草稿，本地未送出）
+# Floor 007 道具目錄（v1.0）
 # 標示：canon_anchor = 正史錨點；provisional = 推論可調；unverified = 未查證
 # 價格與 economy-spec.yaml 對齊；本檔不重複定義匯率與抽成，只登記道具面
 floor: 7
-version: "0.3-draft"
+version: "1.0"
 power_cap: "裝備與 LA 不超過 Act I 裝備階梯一階"
 items:
   # 賭場與通行
@@ -15,7 +15,7 @@ items:
   - id: "pass_vip_beach"
     name_zh: "VIP 海灘通行證"
     type: "access_pass"
-    cost_chips: 5000             # unverified，economy-spec redemption_catalog 既有
+    cost_chips: 400              # provisional，與 economy-spec redemption_catalog 對齊
     alternative_paths: ["海濱任務聲望", "料理攤消費累積"]
     tradable: false
   - id: "pass_arena_vip_seat"
@@ -131,6 +131,6 @@ items:
   - id: "weapon_casino_tier7_unique"
     name_zh: "賭場限定武器（名稱原創待定）"
     type: "equipment"
-    cost_chips: 100000           # provisional，economy-spec 既有
+    cost_chips: 3500             # provisional，與 economy-spec redemption_catalog 對齊
     stock_limit: 1
     stats: "未定，等維護者對兌換量級表態再補，不先給數值"

@@ -19,8 +19,9 @@ function notice(msg, sticky = false) {
 }
 function toast(msg, ms = 4200) {
   const el = $("toast");
-  el.textContent = msg; el.style.display = "block";
-  clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = "none"; }, ms);
+  el.textContent = msg;
+  el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
+  clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove("show"); }, ms);
 }
 
 /* ---------- Renderer / Scene / Camera ---------- */
@@ -125,7 +126,18 @@ let dragging = false, lastPX = 0, lastPY = 0;
 addEventListener("keydown", e => {
   keys[e.code] = true;
   if (e.code === "KeyE") interact();
-  if (e.code === "Escape") closePanels();
+  if (e.code === "KeyM" && started) toggleMap();
+  if (e.code === "Escape" && started) {
+    if (document.querySelector(".panel.open, .overlay-panel.open")) closePanels();
+    else openMenu();
+  }
+  if ($("menu-panel").classList.contains("open") &&
+      (e.code === "ArrowDown" || e.code === "ArrowUp")) {
+    e.preventDefault();
+    const i = MENU_TABS.indexOf(menuTab);
+    const d = e.code === "ArrowDown" ? 1 : -1;
+    showMenuTab(MENU_TABS[(i + d + MENU_TABS.length) % MENU_TABS.length]);
+  }
 });
 addEventListener("keyup", e => { keys[e.code] = false; });
 canvas.addEventListener("pointerdown", e => { dragging = true; lastPX = e.clientX; lastPY = e.clientY; });
@@ -236,6 +248,9 @@ function questLicense(npc) {
 function closePanels() {
   $("dialog-panel").classList.remove("open");
   $("board-panel").classList.remove("open");
+  $("map-panel").classList.remove("open");
+  $("menu-panel").classList.remove("open");
+  clearInterval(mapTimer);
   if (talkingNpc) { talkingNpc.talking = false; talkingNpc = null; }
 }
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = closePanels);
@@ -332,7 +347,7 @@ function nearestInteract() {
 const isTouch = matchMedia("(pointer: coarse)").matches;
 $("interact-btn").addEventListener("click", () => interact());
 function interact() {
-  if (!started) return;
+  if (!started || document.querySelector(".overlay-panel.open")) return;
   const hit = nearestInteract();
   if (!hit) return;
   closePanels();
@@ -382,31 +397,119 @@ addEventListener("resize", resize);
 resize();
 applyQuality(qualityMode === "auto" ? "high" : qualityMode);
 
-/* ---------- 小地圖 ---------- */
+/* ---------- 安全區狀態 / 區域橫幅（與出護欄判定共用 r > FENCE_R + 4） ---------- */
+let zoneState = null; // "town" | "field"；null = 尚未判定（begin 先行設定，第一次判定不跳橫幅）
+let zoneBannerTimer = 0;
+function showZoneBanner(title, sub) {
+  const el = $("zone-banner");
+  $("zb-title").textContent = title;
+  $("zb-sub").textContent = sub;
+  el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
+  clearTimeout(zoneBannerTimer);
+  zoneBannerTimer = setTimeout(() => { el.classList.remove("show"); }, 2400);
+}
+function updateZoneState(zone, announce) {
+  const el = $("zone-state");
+  el.textContent = zone === "field" ? "野外・圈外" : "安全區・圈內";
+  el.className = "chip " + zone;
+  if (!announce) return;
+  if (zone === "field") showZoneBanner("獸道野外", "OUTER AREA ／ 已離開安全區");
+  else showZoneBanner("哨站鎮・安全區", "INNER AREA ／ 圈內");
+}
+
+/* ---------- 小地圖（雷達：深底圓盤／安全圈／五區色帶／地標光點） ---------- */
 const minimap = $("minimap").getContext("2d");
+const ZONE_DIR = { A: [-0.72, -0.69], B: [0, -1], C: [0.72, -0.69], D: [-0.72, 0.72], E: [0.28, 0.96] };
 function drawMinimap() {
-  const s = 264, c = s / 2, k = c / 205;
-  minimap.clearRect(0, 0, s, s);
-  minimap.strokeStyle = "rgba(255,255,255,.5)";
-  minimap.beginPath(); minimap.arc(c, c, FENCE_R * k, 0, Math.PI * 2); minimap.stroke();
-  const zonePos = { A: [-0.72, -0.69], B: [0, -1], C: [0.72, -0.69], D: [-0.72, 0.72], E: [0.28, 0.96] };
+  const g = minimap, s = 264, c = s / 2, k = c / 205;
+  const X = x => c + x * k, Y = z => c + z * k;
+  g.clearRect(0, 0, s, s);
+  // 深底圓盤
+  const bg = g.createRadialGradient(c, c, 10, c, c, c);
+  bg.addColorStop(0, "rgba(16,26,40,.62)");
+  bg.addColorStop(1, "rgba(10,16,26,.78)");
+  g.fillStyle = bg;
+  g.beginPath(); g.arc(c, c, c - 1, 0, Math.PI * 2); g.fill();
+  g.save();
+  g.beginPath(); g.arc(c, c, c - 2, 0, Math.PI * 2); g.clip();
+  // 五區色帶扇形（護欄外環帶，依 band 顏色）
   for (const z of ZONE_DEFS) {
-    const [dx, dz] = zonePos[z.id];
-    minimap.fillStyle = bandOf(ecology.pop[z.id]).color;
-    minimap.beginPath(); minimap.arc(c + dx * 185 * k, c + dz * 185 * k, 9, 0, Math.PI * 2); minimap.fill();
-    minimap.fillStyle = "#10201a"; minimap.font = "700 13px sans-serif"; minimap.textAlign = "center";
-    minimap.fillText(z.id, c + dx * 185 * k, c + dz * 185 * k + 4.5);
+    const [dx, dz] = ZONE_DIR[z.id];
+    const ang = Math.atan2(dz, dx), spread = 0.40;
+    g.globalAlpha = 0.34;
+    g.fillStyle = bandOf(ecology.pop[z.id]).color;
+    g.beginPath();
+    g.arc(c, c, c - 2, ang - spread, ang + spread);
+    g.arc(c, c, FENCE_R * k, ang + spread, ang - spread, true);
+    g.closePath(); g.fill();
+    g.globalAlpha = 1;
   }
-  minimap.fillStyle = "#ffd98a";
+  // 安全區範圍圈（青色光暈邊＋淡填）
+  g.beginPath(); g.arc(c, c, FENCE_R * k, 0, Math.PI * 2);
+  g.fillStyle = "rgba(56,189,248,.07)"; g.fill();
+  g.strokeStyle = "rgba(125,211,252,.9)"; g.lineWidth = 2;
+  g.shadowColor = "rgba(56,189,248,.8)"; g.shadowBlur = 7; g.stroke(); g.shadowBlur = 0;
+  // 虛線距離圈
+  g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 1; g.setLineDash([4, 5]);
+  for (const rr of [57, 114]) { g.beginPath(); g.arc(c, c, rr * k, 0, Math.PI * 2); g.stroke(); }
+  g.setLineDash([]);
+  // 三獸道出口標記（琥珀圈）
+  for (const key of ["gateN", "gateNW", "gateSW"]) {
+    const gp = LANDMARKS[key];
+    g.strokeStyle = "rgba(239,166,51,.95)"; g.lineWidth = 2.4;
+    g.beginPath(); g.arc(X(gp.x), Y(gp.z), 6, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = "rgba(255,228,179,.95)";
+    g.beginPath(); g.arc(X(gp.x), Y(gp.z), 2.2, 0, Math.PI * 2); g.fill();
+  }
+  // 五區光點＋區字母
+  g.textAlign = "center"; g.textBaseline = "middle";
+  for (const z of ZONE_DEFS) {
+    const [dx, dz] = ZONE_DIR[z.id];
+    const px = c + dx * 185 * k, py = c + dz * 185 * k;
+    const color = bandOf(ecology.pop[z.id]).color;
+    g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 9;
+    g.beginPath(); g.arc(px, py, 10, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1.4; g.stroke();
+    g.fillStyle = "#10201a"; g.font = "700 13px sans-serif";
+    g.fillText(z.id, px, py + 0.5);
+  }
+  // 轉移門（青色光點，廣場中心）
+  g.fillStyle = "#7dd3fc"; g.shadowColor = "#38bdf8"; g.shadowBlur = 10;
+  g.beginPath(); g.arc(X(LANDMARKS.plaza.x), Y(LANDMARKS.plaza.z), 4.6, 0, Math.PI * 2); g.fill();
+  g.shadowBlur = 0;
+  g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 1.2; g.stroke();
+  // 告示板（琥珀菱形）
+  {
+    const bx = X(LANDMARKS.board.x), by = Y(LANDMARKS.board.z);
+    g.save(); g.translate(bx, by); g.rotate(Math.PI / 4);
+    g.fillStyle = "#efa633"; g.shadowColor = "rgba(239,166,51,.9)"; g.shadowBlur = 8;
+    g.fillRect(-4.6, -4.6, 9.2, 9.2); g.shadowBlur = 0;
+    g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 1.2;
+    g.strokeRect(-4.6, -4.6, 9.2, 9.2);
+    g.restore();
+  }
+  // NPC 金色小光點
+  g.fillStyle = "#ffd98a"; g.shadowColor = "rgba(255,217,138,.9)"; g.shadowBlur = 6;
   for (const npc of npcs) {
-    minimap.beginPath(); minimap.arc(c + npc.pos.x * k, c + npc.pos.z * k, 3.4, 0, Math.PI * 2); minimap.fill();
+    g.beginPath(); g.arc(X(npc.pos.x), Y(npc.pos.z), 3.4, 0, Math.PI * 2); g.fill();
   }
-  minimap.fillStyle = "#ffffff";
-  minimap.save();
-  minimap.translate(c + player.pos.x * k, c + player.pos.z * k);
-  minimap.rotate(Math.atan2(Math.sin(player.yaw), -Math.cos(player.yaw)) + Math.PI);
-  minimap.beginPath(); minimap.moveTo(0, -8); minimap.lineTo(5.5, 6); minimap.lineTo(-5.5, 6); minimap.closePath(); minimap.fill();
-  minimap.restore();
+  g.shadowBlur = 0;
+  // 玩家朝向箭頭（綠三角＋光暈；yaw=π 面向北 → 箭頭朝上）
+  g.save();
+  g.translate(X(player.pos.x), Y(player.pos.z));
+  g.rotate(Math.PI - player.yaw);
+  g.fillStyle = "#34d399"; g.shadowColor = "rgba(52,211,153,.95)"; g.shadowBlur = 9;
+  g.beginPath();
+  g.moveTo(0, -10); g.lineTo(6.5, 7); g.lineTo(0, 3.4); g.lineTo(-6.5, 7);
+  g.closePath(); g.fill(); g.shadowBlur = 0;
+  g.strokeStyle = "rgba(255,255,255,.95)"; g.lineWidth = 1.4; g.stroke();
+  g.restore();
+  g.restore(); // 解除圓形裁切
+  // 頂部 N
+  g.fillStyle = "#efa633"; g.font = "800 15px sans-serif";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 4;
+  g.fillText("N", c, 17); g.shadowBlur = 0;
 }
 
 /* ---------- 主迴圈 ---------- */
@@ -440,7 +543,7 @@ function frame(now) {
     let ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;
     let iz = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0) + joy.y;
     const len = Math.hypot(ix, iz);
-    const panelOpen = document.querySelector(".panel.open");
+    const panelOpen = document.querySelector(".panel.open, .overlay-panel.open");
     if (len > 0.12 && !panelOpen) {
       ix /= Math.max(1, len); iz /= Math.max(1, len);
       const sprint = keys.ShiftLeft || keys.ShiftRight;
@@ -462,9 +565,14 @@ function frame(now) {
       player.speed = 0;
     }
     resolveCollisions(player.pos);
-    // 出護欄切野外曲
+    // 出護欄切野外曲＋安全區進出（共用同一判定）
     const r = Math.hypot(player.pos.x, player.pos.z);
     const zone = r > FENCE_R + 4 ? "field" : "town";
+    if (zone !== zoneState) {
+      const first = zoneState === null;
+      zoneState = zone;
+      updateZoneState(zone, !first);
+    }
     if (audio.started && zone !== frame._zone) { frame._zone = zone; audio.play(zone); }
 
     const hit = panelOpen ? null : nearestInteract();
@@ -472,10 +580,10 @@ function frame(now) {
     const ibtn = $("interact-btn");
     if (hit) {
       prompt.innerHTML = isTouch ? hit.label : `<b>E</b>　${hit.label}`;
-      prompt.style.display = "block";
+      prompt.classList.add("show");
       ibtn.textContent = hit.kind === "npc" ? "對話" : "查看";
       ibtn.hidden = false;
-    } else { prompt.style.display = "none"; ibtn.hidden = true; }
+    } else { prompt.classList.remove("show"); ibtn.hidden = true; }
     drawMinimap();
   }
   updateNpcs(dt);
@@ -500,13 +608,266 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
+/* ---------- 全螢幕地圖（Canvas 程序繪製，連生態即時狀態） ---------- */
+let playerId = "PLAYER";
+const MAP_BUILDINGS = [ // [key, 寬, 深, 標籤dx, 標籤dy]
+  ["auction", 26, 18, 34, 26], ["scale", 22, 15, 6, -24], ["workshop", 24, 16, 0, 28],
+  ["inn", 28, 18, -16, 30], ["record", 24, 16, 0, 28], ["office", 20, 14, -30, -20],
+  ["tower", 13, 13, 0, 24], ["market", 20, 13, 30, -6]
+];
+function drawWorldMap() {
+  const cv = $("world-map"), g = cv.getContext("2d");
+  const s = cv.width, c = s / 2, k = c / 228; // 世界 ±228m（護欄 171＋五區環帶，鎮心標籤可讀）
+  const X = x => c + x * k, Y = z => c + z * k;
+  g.clearRect(0, 0, s, s);
+  // 紙面底＋經緯格線
+  const bg = g.createRadialGradient(c, c, 60, c, c, c);
+  bg.addColorStop(0, "#fdfbf4"); bg.addColorStop(0.75, "#f3ecd9"); bg.addColorStop(1, "#e7dec6");
+  g.fillStyle = bg; g.fillRect(0, 0, s, s);
+  g.strokeStyle = "rgba(140,120,80,.16)"; g.lineWidth = 1;
+  for (let m = -240; m <= 240; m += 40) {
+    g.beginPath(); g.moveTo(X(m), 0); g.lineTo(X(m), s); g.stroke();
+    g.beginPath(); g.moveTo(0, Y(m)); g.lineTo(s, Y(m)); g.stroke();
+  }
+  g.save();
+  g.beginPath(); g.arc(c, c, 222 * k, 0, Math.PI * 2); g.clip();
+  // 五區扇形環帶（護欄外，band 色）＋區名與指數
+  for (const z of ZONE_DEFS) {
+    const [dx, dz] = ZONE_DIR[z.id];
+    const ang = Math.atan2(dz, dx), spread = 0.46;
+    const band = bandOf(ecology.pop[z.id]);
+    g.globalAlpha = 0.5; g.fillStyle = band.color;
+    g.beginPath();
+    g.arc(c, c, 222 * k, ang - spread, ang + spread);
+    g.arc(c, c, FENCE_R * k, ang + spread, ang - spread, true);
+    g.closePath(); g.fill(); g.globalAlpha = 1;
+    g.strokeStyle = "rgba(90,75,50,.35)"; g.lineWidth = 1.4; g.stroke();
+    const lx = c + dx * 197 * k, ly = c + dz * 197 * k;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = "rgba(253,251,244,.88)";
+    g.beginPath(); g.arc(lx, ly, 37, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = band.color; g.lineWidth = 3; g.stroke();
+    g.fillStyle = "#253241"; g.font = "800 21px Georgia,'Noto Serif TC',serif";
+    g.fillText(z.id + " 區", lx, ly - 17);
+    g.font = "700 15px 'Noto Sans TC',sans-serif"; g.fillStyle = "#526477";
+    g.fillText(z.name.split("・")[1], lx, ly + 4);
+    g.font = "800 19px ui-monospace,Consolas,monospace"; g.fillStyle = "#253241";
+    g.fillText(ecology.pop[z.id].toFixed(1), lx, ly + 25);
+  }
+  // 安全區底色＋範圍圈
+  g.beginPath(); g.arc(c, c, FENCE_R * k, 0, Math.PI * 2);
+  g.fillStyle = "rgba(214,226,196,.55)"; g.fill();
+  g.strokeStyle = "#0284c7"; g.lineWidth = 3.4;
+  g.shadowColor = "rgba(56,189,248,.75)"; g.shadowBlur = 10; g.stroke(); g.shadowBlur = 0;
+  g.strokeStyle = "rgba(2,132,199,.45)"; g.lineWidth = 1.4; g.setLineDash([7, 6]);
+  g.beginPath(); g.arc(c, c, (FENCE_R - 9) * k, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+  // 道路（廣場→地標、廣場→三出口、競標→秤重→工坊）
+  g.lineCap = "round";
+  const road = (a, b, w) => {
+    g.strokeStyle = "rgba(122,96,64,.85)"; g.lineWidth = w * k + 2.4;
+    g.beginPath(); g.moveTo(X(a.x), Y(a.z)); g.lineTo(X(b.x), Y(b.z)); g.stroke();
+    g.strokeStyle = "#d9c49a"; g.lineWidth = w * k;
+    g.beginPath(); g.moveTo(X(a.x), Y(a.z)); g.lineTo(X(b.x), Y(b.z)); g.stroke();
+  };
+  for (const key of ["auction", "inn", "office", "market", "record", "board", "gateN", "gateNW", "gateSW"])
+    road(LANDMARKS.plaza, LANDMARKS[key], key.startsWith("gate") ? 8 : 5);
+  road(LANDMARKS.auction, LANDMARKS.scale, 4);
+  road(LANDMARKS.scale, LANDMARKS.workshop, 4);
+  // 廣場石板圓
+  g.beginPath(); g.arc(c, c, 21.5 * k, 0, Math.PI * 2);
+  g.fillStyle = "#cfd2cc"; g.fill();
+  g.strokeStyle = "rgba(90,95,90,.7)"; g.lineWidth = 2; g.stroke();
+  g.strokeStyle = "rgba(180,154,94,.9)"; g.lineWidth = 2.6;
+  g.beginPath(); g.arc(c, c, 17 * k, 0, Math.PI * 2); g.stroke();
+  // 地標建築輪廓＋名
+  g.textAlign = "center"; g.textBaseline = "middle";
+  for (const [key, bw, bd, lox, loy] of MAP_BUILDINGS) {
+    const lm = LANDMARKS[key];
+    g.fillStyle = "#a4713f"; g.strokeStyle = "#6e4a26"; g.lineWidth = 1.8;
+    g.fillRect(X(lm.x) - bw * k / 2, Y(lm.z) - bd * k / 2, bw * k, bd * k);
+    g.strokeRect(X(lm.x) - bw * k / 2, Y(lm.z) - bd * k / 2, bw * k, bd * k);
+    g.strokeStyle = "rgba(110,74,38,.75)"; g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(X(lm.x) - bw * k / 2, Y(lm.z)); g.lineTo(X(lm.x) + bw * k / 2, Y(lm.z));
+    g.stroke();
+    g.font = "700 16.5px 'Noto Sans TC',sans-serif";
+    g.lineWidth = 4; g.strokeStyle = "rgba(253,251,244,.92)";
+    g.strokeText(lm.name, X(lm.x) + lox, Y(lm.z) + loy);
+    g.fillStyle = "#3d2c17"; g.fillText(lm.name, X(lm.x) + lox, Y(lm.z) + loy);
+  }
+  // 三獸道出口
+  for (const key of ["gateN", "gateNW", "gateSW"]) {
+    const gp = LANDMARKS[key];
+    g.strokeStyle = "#b45309"; g.lineWidth = 3.4;
+    g.beginPath(); g.arc(X(gp.x), Y(gp.z), 10, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = "#f59e0b";
+    g.beginPath(); g.arc(X(gp.x), Y(gp.z), 4, 0, Math.PI * 2); g.fill();
+  }
+  // 轉移門
+  g.fillStyle = "#0284c7"; g.shadowColor = "rgba(56,189,248,.9)"; g.shadowBlur = 12;
+  g.beginPath(); g.arc(c, c, 9, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+  g.strokeStyle = "#fff"; g.lineWidth = 2.4; g.stroke();
+  g.font = "700 16px 'Noto Sans TC',sans-serif";
+  g.lineWidth = 4; g.strokeStyle = "rgba(253,251,244,.92)";
+  g.strokeText("轉移門", c, c + 24); g.fillStyle = "#075985"; g.fillText("轉移門", c, c + 24);
+  // 告示板菱形
+  {
+    const bx = X(LANDMARKS.board.x), by = Y(LANDMARKS.board.z);
+    g.save(); g.translate(bx, by); g.rotate(Math.PI / 4);
+    g.fillStyle = "#efa633"; g.shadowColor = "rgba(239,166,51,.9)"; g.shadowBlur = 9;
+    g.fillRect(-8, -8, 16, 16); g.shadowBlur = 0;
+    g.strokeStyle = "#fff"; g.lineWidth = 2.2; g.strokeRect(-8, -8, 16, 16);
+    g.restore();
+    g.font = "700 15px 'Noto Sans TC',sans-serif";
+    g.lineWidth = 4; g.strokeStyle = "rgba(253,251,244,.92)";
+    g.strokeText("告示板", bx, by + 24); g.fillStyle = "#8c5816"; g.fillText("告示板", bx, by + 24);
+  }
+  // NPC 即時位置點＋名
+  const NPC_LABEL_OFF = [[0, -18], [-34, -14], [36, -16], [30, 20], [-36, 18]];
+  npcs.forEach((npc, ni) => {
+    const nx = X(npc.pos.x), ny = Y(npc.pos.z);
+    const [lox, loy] = NPC_LABEL_OFF[ni % NPC_LABEL_OFF.length];
+    g.fillStyle = "#d97706"; g.shadowColor = "rgba(217,119,6,.85)"; g.shadowBlur = 8;
+    g.beginPath(); g.arc(nx, ny, 6.4, 0, Math.PI * 2); g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke();
+    g.font = "700 14.5px 'Noto Sans TC',sans-serif";
+    g.lineWidth = 4; g.strokeStyle = "rgba(253,251,244,.94)";
+    g.strokeText(npc.def.name, nx + lox, ny + loy);
+    g.fillStyle = "#7c4a03"; g.fillText(npc.def.name, nx + lox, ny + loy);
+  });
+  // 玩家位置＋朝向箭頭
+  g.save();
+  g.translate(X(player.pos.x), Y(player.pos.z));
+  g.rotate(Math.PI - player.yaw);
+  g.fillStyle = "#16a34a"; g.shadowColor = "rgba(22,163,74,.9)"; g.shadowBlur = 12;
+  g.beginPath();
+  g.moveTo(0, -19); g.lineTo(12, 13); g.lineTo(0, 6); g.lineTo(-12, 13);
+  g.closePath(); g.fill(); g.shadowBlur = 0;
+  g.strokeStyle = "#fff"; g.lineWidth = 2.6; g.stroke();
+  g.restore();
+  g.restore(); // 解除裁切
+  // 外框＋指北
+  g.strokeStyle = "rgba(90,75,50,.55)"; g.lineWidth = 2.6;
+  g.beginPath(); g.arc(c, c, 222 * k, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "#b45309"; g.font = "800 26px Georgia,serif";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText("N", 42, 34);
+  g.beginPath(); g.moveTo(42, 48); g.lineTo(35, 64); g.lineTo(49, 64); g.closePath(); g.fill();
+  // 側欄五區指數（DOM，與 canvas 同步）
+  $("map-zones").innerHTML = ZONE_DEFS.map(z => {
+    const band = bandOf(ecology.pop[z.id]);
+    return `<div class="map-zone"><span class="dot" style="background:${band.color}"></span>` +
+      `<span class="zname">${z.name}</span><span class="zpop">${ecology.pop[z.id].toFixed(1)}</span>` +
+      `<span class="zband" style="background:${band.color}">${band.label}</span></div>`;
+  }).join("");
+}
+let mapTimer = 0;
+function openMap() {
+  if (!started) return;
+  closePanels();
+  $("map-panel").classList.add("open");
+  drawWorldMap();
+  clearInterval(mapTimer);
+  mapTimer = setInterval(() => { if ($("map-panel").classList.contains("open")) drawWorldMap(); }, 600);
+}
+function toggleMap() {
+  if ($("map-panel").classList.contains("open")) closePanels();
+  else openMap();
+}
+
+/* ---------- 系統選單（角色／任務／道具／設定，接真實狀態） ---------- */
+const MENU_TABS = ["char", "quest", "items", "settings"];
+let menuTab = "char";
+function renderMenu() {
+  const hasLicense = !!flags.flag_f034_hunting_license_issued;
+  $("page-char").innerHTML =
+    `<div class="char-head"><div class="crest" aria-hidden="true"><span>34</span></div>` +
+    `<div><div class="char-name">${playerId}</div>` +
+    `<div class="char-sub">第 34 層・競獵之森與獸道哨站（Act IV 適正 Lv.46–50）</div></div></div>` +
+    `<div class="side-label">狀態</div>` +
+    `<div class="kv"><b>等級</b><span class="val">Lv.48</span></div>` +
+    `<div class="kv"><b>HP</b><span class="val">18450 / 18450</span></div><div class="menu-hp"><i></i></div>` +
+    `<div class="kv"><b>所在區域</b><span class="val">${zoneState === "field" ? "獸道野外・圈外" : "哨站鎮安全區・圈內"}</span></div>` +
+    `<div class="kv"><b>獵照</b>${hasLicense ? '<span class="pill on">已核發</span>' : '<span class="pill off">未領取</span>'}</div>` +
+    `<div class="kv"><b>驅獸哨</b>${hasLicense ? '<span class="pill on">持有</span>' : '<span class="pill off">未持有</span>'}</div>` +
+    (hasLicense ? "" : `<p class="map-note">找獵場監哈洛・芬恩（告示板附近）領取第一張獵照與驅獸哨。</p>`);
+  $("page-quest").innerHTML =
+    `<div class="side-label">主線</div>` +
+    `<div class="quest-row"><div class="q-head"><b>《獵權與獸道》第一幕</b>` +
+    (hasLicense ? '<span class="pill amber">進行中</span>' : '<span class="pill on">可接取</span>') + `</div>` +
+    `<p>${hasLicense
+      ? "已領獵照與驅獸哨。到告示板結算一次生態，或去聽聽米拉、塞西、圖克、凜的說法（C 區帳目異常）。"
+      : "前往獵場告示板，找哈洛・芬恩領取獵照與驅獸哨，選定你的狩獵路線。"}</p></div>` +
+    `<div class="side-label">支線（後續開放）</div>` +
+    [["《秤上的手》", "秤重所的帳目與走私洗白——證據鏈的起點。"],
+     ["《幼獸》", "遷徙季的抉擇：救下幼獸，或讓獸道自己決定。"],
+     ["《夜哨》", "聽聲辨位的夜間守哨，命令與判斷的拉扯。"],
+     ["《情報的價格》", "競標情報能買，但競標所的信用買不到。"]]
+      .map(([t, d]) => `<div class="quest-row side"><div class="q-head"><b>${t}</b>` +
+        `<span class="pill off">未接取</span></div><p>${d}</p></div>`).join("");
+  $("page-items").innerHTML =
+    `<div class="side-label">持有道具</div>` +
+    `<div class="item-row${hasLicense ? "" : " locked"}"><div class="item-ico">照</div><div>` +
+    `<div class="q-head"><b>獵照</b>${hasLicense ? '<span class="pill on">持有</span>' : '<span class="pill off">未持有</span>'}</div>` +
+    `<p>系統印記：擊殺當下寫入獵區與獵權類別，走私品全塔標記、NPC 拒收。由哈洛核發。</p></div></div>` +
+    `<div class="item-row${hasLicense ? "" : " locked"}"><div class="item-ico">哨</div><div>` +
+    `<div class="q-head"><b>驅獸哨</b>${hasLicense ? '<span class="pill on">持有</span>' : '<span class="pill off">未持有</span>'}</div>` +
+    `<p>吹哨引怪有冷卻，獸群會適應哨音的音高與節奏——省著用。每人一支、不可交易。</p></div></div>` +
+    `<div class="side-label">素材圖鑑（Act IV）</div>` +
+    [["高地秘銀", "銀", "D 區岩脊礦脈與獵獲皆可得，鍛造高階武器的基底。"],
+     ["地龍鱗片", "鱗", "岩脊地龍的鱗，防具與投擲刃的韌性來源。"],
+     ["古森琥珀樹脂", "珀", "E 區邊緣古森的樹脂，採集計入獵壓，須有許可。"]]
+      .map(([t, ico, d]) => `<div class="item-row"><div class="item-ico">${ico}</div><div>` +
+        `<div class="q-head"><b>${t}</b><span class="pill amber">圖鑑</span></div><p>${d}</p></div></div>`).join("");
+  document.querySelectorAll("#quality-seg button").forEach(b =>
+    b.classList.toggle("active", b.dataset.quality === qualityMode));
+  $("menu-music-btn").textContent = $("music-btn").textContent;
+}
+function showMenuTab(tab) {
+  menuTab = tab;
+  document.querySelectorAll(".menu-tabs button").forEach(b =>
+    b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".menu-page").forEach(p =>
+    p.classList.toggle("active", p.id === "page-" + tab));
+  renderMenu();
+}
+function openMenu(tab = menuTab) {
+  if (!started) return;
+  closePanels();
+  $("menu-panel").classList.add("open");
+  showMenuTab(tab);
+}
+function toggleMenu() {
+  if ($("menu-panel").classList.contains("open")) closePanels();
+  else openMenu();
+}
+document.querySelectorAll(".menu-tabs button").forEach(b =>
+  b.onclick = () => showMenuTab(b.dataset.tab));
+document.querySelectorAll("#quality-seg button").forEach(b => b.onclick = () => {
+  qualityMode = b.dataset.quality;
+  $("quality").value = qualityMode;
+  if (qualityMode !== "auto") applyQuality(qualityMode);
+  else applyQuality("high");
+  renderMenu();
+});
+$("menu-music-btn").onclick = async () => { await $("music-btn").onclick(); renderMenu(); };
+$("map-btn").onclick = toggleMap;
+$("menu-btn").onclick = toggleMenu;
+document.querySelector(".minimap-wrap").addEventListener("click", toggleMap);
+
 /* ---------- LINK START ---------- */
-async function begin(playerId) {
+async function begin(pid) {
   started = true;
+  playerId = (pid || "PLAYER").toUpperCase();
   $("start-overlay").style.display = "none";
   for (const id of ["hud-topleft", "hud-topright", "objective", "toolbar", "controls-help"])
     $(id).hidden = false;
-  $("player-id").textContent = (playerId || "PLAYER").toUpperCase();
+  $("player-id").textContent = playerId;
+  // 進場先設安全區狀態（避免第一次判定誤觸），再跳一次區域橫幅
+  zoneState = Math.hypot(player.pos.x, player.pos.z) > FENCE_R + 4 ? "field" : "town";
+  updateZoneState(zoneState, false);
+  const entryZone = zoneState;
+  setTimeout(() => { if (zoneState === entryZone) updateZoneState(entryZone, true); }, 350);
   await audio.start();
   toast("歡迎來到哨站鎮。告示板在廣場東北側，哈洛通常在那附近。", 5200);
   // 首幀後延遲載入共用資產
@@ -536,8 +897,10 @@ window.__f034 = {
   get fps() { return fps; },
   get quality() { return qualityLevel; },
   get pipeline() { return !!pipeline; },
+  get zone() { return zoneState ?? (Math.hypot(player.pos.x, player.pos.z) > FENCE_R + 4 ? "field" : "town"); },
   player, ecology, flags, npcs, audio, town,
   settle, interact, openDialog, begin, renderer, scene, camera,
+  openMap, toggleMap, openMenu, toggleMenu, showMenuTab, drawWorldMap,
   teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) { player.yaw = yaw; camYaw = yaw + Math.PI; } },
   setCamera(yaw, pitch, dist) { camYaw = yaw; camPitch = pitch; camDist = dist; }
 };

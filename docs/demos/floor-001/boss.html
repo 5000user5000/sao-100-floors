@@ -1129,8 +1129,8 @@
   </div>
 
   <script type="module">
-    import { Floor001SliceGame } from './game.js?v=19';
-    import { bindField, chime } from './controls.js?v=2';
+    import { Floor001SliceGame } from './game.js?v=22';
+    import { bindField, chime } from './controls.js?v=3';
 
 
 
@@ -1353,6 +1353,7 @@
     document.body.classList.toggle('still', game.still);
     muted = !!prefs.muted;
     game.audio.level = Number.isFinite(prefs.effects) ? Math.max(0,Math.min(1,prefs.effects/100)) : 0.7;
+    game.audio.setAmbientLevel?.(Number.isFinite(prefs.ambient) ? Math.max(0,Math.min(1,prefs.ambient/100)) : 0.8);
     function updateAudio() {
       game.setMuted(muted);
       $('btn-mute').setAttribute('aria-pressed', String(muted));
@@ -1360,7 +1361,11 @@
       $('audio-waves').style.opacity = muted ? '0.18' : '1';
     }
     updateAudio();
-    document.querySelectorAll('.weapon-btn,.mode-btn').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.weapon-btn').forEach(b => b.addEventListener('click', () => {
+      game.audio.init();
+      chime(game.audio,'equip');
+    }));
+    document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => {
       game.audio.init();
       chime(game.audio,'select');
     }));
@@ -1392,9 +1397,21 @@
       });
     });
 
-    $('btn-start').addEventListener('click', () => game.startFight());
-    $('btn-replay-win').addEventListener('click', () => game.startFight());
-    $('btn-replay-lose').addEventListener('click', () => game.startFight());
+    $('btn-start').addEventListener('click', () => {
+      game.audio.init();
+      chime(game.audio, 'gate');
+      game.startFight();
+    });
+    $('btn-replay-win').addEventListener('click', () => {
+      game.audio.init();
+      chime(game.audio, 'confirm');
+      game.startFight();
+    });
+    $('btn-replay-lose').addEventListener('click', () => {
+      game.audio.init();
+      chime(game.audio, 'confirm');
+      game.startFight();
+    });
 
     $('btn-mute').addEventListener('click', () => {
       muted = !muted;

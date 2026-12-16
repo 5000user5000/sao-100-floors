@@ -74,7 +74,7 @@ boss_fsm_spec:
   dimensions_m: { length: 10.0, head_height: 4.0 }  # canon_anchor
   states:
     - id: "AIRBORNE_PATROL"
-      condition: "hp_pct > 30"
+      condition: "25 < hp_pct <= 60"  # 對齊正文 Phase 2 首飛（60%~25%）；Phase 1 地面、Phase 3 狂暴飛行另計
       mechanics: ["melee_unreachable", "aerial_fireball", "shadow_telegraph"]
       exit_trigger: "dive_slam_or_timer_end"
     - id: "DEADLY_GAZE_CAST"

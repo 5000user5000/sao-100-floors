@@ -81,7 +81,10 @@
           <span>⚔ <span id="hud-player-name">KIRITO</span> <small id="hud-title" style="font-weight:400;color:var(--tide);font-size:10.5px;">攻略先遣劍士</small></span>
           <span class="hp-meta" id="hud-lv-col">LV 27 · 2,800 Col</span>
         </div>
-        <div class="hp-track"><div class="hp-fill" id="hud-hp-fill"></div></div>
+        <div class="hp-track" id="hud-hp-track" data-zone="ok">
+          <div class="hp-trail" id="hud-hp-trail"></div>
+          <div class="hp-fill" id="hud-hp-fill"></div>
+        </div>
         <div class="hp-sub">
           <span id="hud-hp-text">HP 1200 / 1200</span>
           <span id="hud-dur-text">耐久 100%</span>
@@ -138,13 +141,14 @@
       <button type="button" class="hb-slot" id="hb-rapier" data-wep="rapier"><span class="hb-key">[3] 突刺</span><span>潮霧細劍</span></button>
       <button type="button" class="hb-slot" id="hb-falchion" data-wep="falchion" disabled><span class="hb-key">[4] LA</span><span>碎潮曲刃</span></button>
       <button type="button" class="hb-slot" id="hb-skill"><span class="hb-key">[R] 劍技</span><span>強擊破甲</span></button>
+      <button type="button" class="hb-slot" id="hb-switch"><span class="hb-key">[Q] 連攜</span><span>Switch!</span></button>
       <button type="button" class="hb-slot" id="hb-fillet"><span class="hb-key">[F] 魚排</span><span id="hb-fillet-cnt">×3</span></button>
       <button type="button" class="hb-slot" id="hb-oil"><span class="hb-key">[G] 防鏽油</span><span id="hb-oil-cnt">×2</span></button>
     </div>
 
     <div class="controls-hint" id="controls-hint">
-      <div><kbd>WASD</kbd>移動 <kbd>SHIFT</kbd>奔跑 <kbd>SPACE</kbd>跳/閃 <kbd>M</kbd>選單</div>
-      <div><kbd>左鍵/J</kbd>揮劍 <kbd>右鍵/R</kbd>劍技 <kbd>E</kbd>互動 <kbd>C</kbd>1P/3P <kbd>V</kbd>俯瞰</div>
+      <div><kbd>WASD</kbd>移動 <kbd>SHIFT</kbd>奔跑 <kbd>SPACE</kbd>跳/完美閃 <kbd>M</kbd>選單</div>
+      <div><kbd>左鍵/J</kbd>揮劍 <kbd>右鍵/R</kbd>劍技 <kbd>Q</kbd>Switch! <kbd>E</kbd>互動 <kbd>C</kbd>1P/3P <kbd>V</kbd>俯瞰</div>
     </div>
   </div>
 
