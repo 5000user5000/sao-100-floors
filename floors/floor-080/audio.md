@@ -76,3 +76,33 @@ human_curator: "@jeffery0103"
 - **配器**：沒有樂器。約 18 歲的男聲領唱（粗、不花俏），六到八人應和；節奏只靠勞動的聲音：繩子拉緊的吱聲、鐵靴踩鋼板、車輪壓過軌縫的喀噠。底下是 F6 原有的聲景：帆布棚啪啪聲、陣風。
 - **動態**：切風鋒面接近時風聲蓋過歌聲，歌不加快。戰鬥音效疊在上面，歌不中斷。車拉到坡道邊的錨環扣好之後，最後的「往上走」拉長收掉，接回一般的風聲。
 - **AI / 編曲參考 Prompt**：`Slow a cappella work song of a caravan hauling heavy carts up an icy steel ramp, one rough male lead voice calls each line and a crew of six to eight answers "hey, pull" on the downbeat, rope creaks, boots on steel plate and wheel clacks land on the pull, canvas flapping and cold high-altitude wind underneath, no instruments, no drums, weary but steady, 4/4, 54 BPM, B-flat major, the opening phrase is seven even quarter notes F3 G3 B-flat3 A3 | G3 F3 D3 with a rest on beat 4`（原創；不得引用或模仿任何現成歌曲的旋律）
+
+### 歌詞
+
+- 每段四句，一句七個字；每句唱完，拉車的人一起應「嘿——拉！」，同時拉一下繩子。第四句後面的應聲多一小句（重複或回答第四句）。
+- **每段的第一句都唱在固定動機上**（三版相同的那一句）。應聲「嘿——拉！」放在第一句**唱完之後**，不插進動機裡。
+- **誰寫的**：第一段第一句「沒有名字的鐵匠」是老車夫填的，其他都是孫子後來補的；第三段是孫子到了要拉坡的路段才加的。
+
+> **第一段**
+> （領）沒有名字的鐵匠，（眾）嘿——拉！
+> （領）背著鐵鎚往上走，（眾）嘿——拉！
+> （領）走到哪裡沒人問，（眾）嘿——拉！
+> （領）只說上面還有樓。（眾）嘿——拉！還有樓！
+>
+> **第二段**
+> （領）走過幾層打一把，（眾）嘿——拉！
+> （領）打好擱下他就走，（眾）嘿——拉！
+> （領）刀上沒名只有印，（眾）嘿——拉！
+> （領）印子比名留得久。（眾）嘿——拉！留得久！
+>
+> **第三段**（孫子後來加的，拉坡時才唱）
+> （領）鐵匠背的比咱重，（眾）嘿——拉！
+> （領）鐵匠爬的坡更陡，（眾）嘿——拉！
+> （領）他都沒喊一聲累，（眾）嘿——拉！
+> （領）這道小坡拉不動？（眾）嘿——拉！拉得動！
+>
+> **第四段**
+> （領）有人說他到了頂，（眾）嘿——拉！
+> （領）也有人說住上頭，（眾）嘿——拉！
+> （領）哪一層樓沒人知，（眾）嘿——拉！
+> （領）想找他就往上走。（眾）嘿——拉！往上走！

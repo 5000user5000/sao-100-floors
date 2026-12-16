@@ -16,6 +16,9 @@ world_flags_referenced:
   - "flag_f021_soran_tune_heard"    # 三層主線：只讀
   - "flag_f080_caravan_song_heard"  # 三層主線：D-6 寫入
   - "flag_f080_smith_clue_linked"   # 三層主線：D-4 之後寫入
+world_flags_set:
+  - "flag_f080_caravan_song_heard"
+  - "flag_f080_smith_clue_linked"
 ai_assisted: true
 human_curator: "@jeffery0103"
 ---
@@ -66,4 +69,4 @@ human_curator: "@jeffery0103"
 - **空間與五感**：東中腹 `(580, 0)`、`floor-080-caravan-deck`。平坦鋼板分流坪上，兩座弧形帆布防風棚架被陣風拍得啪啪作響，棚底仍殘留著上一班商隊喝剩的熱薑椒湯餘溫。
 - **委託內容**：一班滿載星鐵與乾糧的雙軌拉車正準備經連接斜坡駛上東側外殼棧道，但 `shear_gale_front`（切風鋒面）距離抵達不到 10 分鐘。玩家須協助扳動三座手動分流轉轍桿讓輕車先走，並驅離趁亂俯衝搶奪乾糧袋的**星鐵掠風隼**。
 - **取捨與報酬**：優先保住乾糧車可獲得全額 Col 與**抗低壓緩衝藥劑 ×1**；若改先放行重型星鐵車，報酬額外加發**雲海高壓星鐵 ×1**，但商隊會少一箱熱湯原料，氣氛明顯緊繃。
-- **拉車歌**：轉轍桿扳好後，車要靠人拉上東斜坡，商隊邊拉邊唱《鐵匠往上走》（不管先放哪一輛，被拉上坡的車都會唱；規格見 [`audio.md`](../audio.md) 第 6 節）。第一次聽完寫入 `flag_f080_caravan_song_heard`。有 `flag_f021_soran_tune_heard` 時，第一句唱完出現提示「開頭這一句，你在第 21 層的火塘邊聽過。」，走完後領唱的車夫會說「你那時候也在火塘邊。」
+- **拉車歌**：轉轍桿扳好後，車要靠人拉上東斜坡，商隊邊拉邊唱《鐵匠往上走》（不管先放哪一輛，被拉上坡的車都會唱；規格見 [`audio.md`](../audio.md) 第 6 節）。第一次聽完開頭那一句時寫入 `flag_f080_caravan_song_heard`。有 `flag_f021_soran_tune_heard` 時，第一句唱完出現提示「開頭這一句，你在第 21 層的火塘邊聽過。」，走完後領唱的車夫會說「你那時候也在火塘邊。」
