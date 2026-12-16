@@ -1,7 +1,7 @@
 // F-10b：光照（TD_LIGHT 的 ShaderChunk 修補、燈、光池、屋頂遮蔽烘焙、日夜）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
-import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=f10f";
+import { camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state } from "./core/ctx.js?v=f10f";
 
 // TD-1S §S3：全域光照遮蔽共用 uniform 與 ShaderChunk 修補
 // T-45-3：第 81 層是 r ≤ 1000、y 246～285 的實心圓柱；光線在這個 y 區間內只要有一點離軸心 ≤ 1000 m 就算被擋。
@@ -292,6 +292,8 @@ cloudBounceLight.target.position.set(0, 240, 0);
 scene.add(cloudBounceLight);
 scene.add(cloudBounceLight.target);
 
+// F-2a：烘好的屋頂高度圖只留這一張（沒有深度緩衝），重烘重用。原本每次烘焙都新建一個 RT、舊的不釋放。
+let tdRoofRT = null;
 function bakeRoofMap() {
   const t0 = performance.now();
   const N = 2048;
@@ -301,13 +303,14 @@ function bakeRoofMap() {
   const roofTol = hasFloat ? 0.4 : 0.6;
   TD_LIGHT.uTdRoofOff.value = roofOff;
   TD_LIGHT.uTdRoofTol.value = roofTol;
-  const rt = new THREE.WebGLRenderTarget(N, N, {
+  const rtOpts = {
     type: hasFloat ? THREE.FloatType : THREE.HalfFloatType,
     format: THREE.RedFormat,
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
-    depthBuffer: true,
-  });
+  };
+  if (!tdRoofRT) tdRoofRT = new THREE.WebGLRenderTarget(N, N, { ...rtOpts, depthBuffer: false });
+  const rt = new THREE.WebGLRenderTarget(N, N, { ...rtOpts, depthBuffer: true }); // 暫存：烘完連深度一起 dispose
   const cam = new THREE.OrthographicCamera(-1060, 1060, 1060, -1060, 1, 1200);
   cam.up.set(0, 0, -1);
   cam.position.set(0, 600, 0);
@@ -343,14 +346,29 @@ function bakeRoofMap() {
   renderer.clear();
   renderer.render(scene, cam);
   scene.overrideMaterial = prevOverride;
+  // F-2a：同尺寸、Nearest，逐 texel 抄到常駐的那張
+  const copyMat = new THREE.ShaderMaterial({
+    uniforms: { uTex: { value: rt.texture } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: "precision highp float; precision highp sampler2D; varying vec2 vUv; uniform sampler2D uTex; void main(){ gl_FragColor = texture2D(uTex, vUv); }",
+    depthTest: false,
+    depthWrite: false,
+  });
+  const copyScene = new THREE.Scene();
+  copyScene.add(new THREE.Mesh(postGeo, copyMat));
+  renderer.setRenderTarget(tdRoofRT);
+  renderer.render(copyScene, postCam);
   renderer.setRenderTarget(prevRT);
   renderer.setClearColor(oldClear, oldAlpha);
   for (const [o, vis] of hidden) o.visible = vis;
   mat.dispose();
-  TD_LIGHT.uTdRoofTex.value = rt.texture;
+  copyMat.dispose();
+  rt.dispose();
+  TD_LIGHT.uTdRoofTex.value = tdRoofRT.texture;
   TD_LIGHT.uTdRoofOn.value = 1.0;
   const bakeMs = Number((performance.now() - t0).toFixed(2));
   window.__td.roofBakeMs = bakeMs;
+  window.__td.bakeRoof = bakeRoofMap;
   ctx.lastSceneRenderInfo.roofBakeMs = bakeMs;
   window.__td.renderInfo = ctx.lastSceneRenderInfo;
 }
@@ -424,16 +442,41 @@ function syncLampNightVisuals(nightFactor) {
   }
 }
 
+// F-2a：霧濃度和飽和度＝日夜基準值 × 天氣倍率（晴天倍率是 1）
+function applyWeatherMood() {
+  const isDay = state.isDayMode, w = ctx.weather;
+  ctx.compositeMat.uniforms.uHazeSigma.value = (isDay ? (1.0 / 1400.0) : (1.0 / 2600.0)) * (w?.fogMul ?? 1);
+  if (moodUniforms.uSat) moodUniforms.uSat.value = (isDay ? 0.78 : 0.85) * (w?.satMul ?? 1);
+}
+
+// F-2a：色溫偏移（ctx.weather.kelvinShift，正值＝偏冷）。回傳保持亮度的線性 RGB 乘數；偏移 0 時回傳 null，晴天不碰任何顏色
+function kelvinLinearRGB(kelvin) {
+  const t = kelvin / 100;
+  const c = (v) => Math.pow(Math.min(255, Math.max(0, v)) / 255, 2.2);
+  return [
+    c(t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592)),
+    c(t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * Math.pow(t - 60, -0.0755148492)),
+    c(t >= 66 ? 255 : (t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307)),
+  ];
+}
+function weatherTint(baseKelvin) {
+  const shift = ctx.weather?.kelvinShift || 0;
+  if (!shift) return null;
+  const a = kelvinLinearRGB(baseKelvin), b = kelvinLinearRGB(baseKelvin + shift);
+  const r = a.map((v, i) => b[i] / Math.max(v, 1e-4));
+  const y = 0.2126 * r[0] + 0.7152 * r[1] + 0.0722 * r[2];
+  return r.map((v) => v / y);
+}
+
 function setDayNight(isDay, instant = false) {
   state.isDayMode = isDay;
   document.getElementById("btnDay").classList.toggle("active", isDay);
   document.getElementById("btnNight").classList.toggle("active", !isDay);
   // F-3s：天空背景、霧色、主光／半球光／雲海反射光的顏色與強度改由 f80SkyApply() 負責；這裡只留霧濃度、曝光、環境光強度
-  ctx.compositeMat.uniforms.uHazeSigma.value = isDay ? (1.0 / 1400.0) : (1.0 / 2600.0);
+  applyWeatherMood();
   scene.environmentIntensity = isDay ? 0.40 : 0.42;
   renderer.toneMappingExposure = isDay ? 0.82 : 1.75;
   hemiLight.groundColor.setHex(isDay ? 0x2a2c30 : 0x101418);
-  if (moodUniforms.uSat) moodUniforms.uSat.value = isDay ? 0.78 : 0.85;
   tdSetGlassSky(isDay);
   ctx.cloudUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   if (instant) {
@@ -443,4 +486,4 @@ function setDayNight(isDay, instant = false) {
   setMoodWeights(moodUniforms, { dusk: isDay ? state.duskT : 1.0, dawn: 0, warning: Number(window.__td?.post?.warning || 0) });
 }
 
-export { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools };
+export { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, applyWeatherMood, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools, weatherTint };
