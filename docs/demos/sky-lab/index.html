@@ -584,7 +584,7 @@
 
     // try a fog curve on any preset: "hour:visibility m" pairs, optional "@depth m" of the fog layer
     // (sky-lab only; a floor writes fog.densityCurve and fog.heightM in its preset)
-    const FOG_F9 = '0:40,6:15,12:300,18:15,21:25@30';   // #305, Floor 9's fog tide (night values and depth are a guess)
+    const FOG_F9 = '0:40,5:25,6.5:15,9:50,12:300,16:100,18.5:15,21:25@30';   // #305, Floor 9's fog tide as lunuvie gave it (the 30 m depth is our example)
     let fogSpec = '';
     function parseFogSpec(spec) {
       const [list, depth] = String(spec || '').split('@');
