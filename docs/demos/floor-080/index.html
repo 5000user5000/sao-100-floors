@@ -4565,18 +4565,9 @@ function buildTownProps() {
     ["painted_wooden_bench", validBenches, { targetHeight: 0.5, sinkY: 0.02 }],
   ];
   const targetGroup = townPropsGroup;
-  // F-10a：three 的不透明物件依 material.id 排序，而 id 照 GLB 解析完成的順序配發；並行載入時完成順序不固定，幾乎共面的接縫像素
-  // 會換成別的道具在上面。freeze 時照 propJobs 順序逐一載入（TD 裁決「F-10a 回歸容許值裁決」第 9 點）；遊戲中照舊並行。
-  const propLoads = TD_FREEZE
-    ? (async () => {
-        const out = [];
-        for (const [slug, list, opts] of propJobs) out.push(await tdPropLoader.createInstancedProp(slug, list, opts));
-        return out;
-      })()
-    : Promise.all(
-        propJobs.map(([slug, list, opts]) => tdPropLoader.createInstancedProp(slug, list, opts))
-      );
-  window.__td.propsReady = propLoads.then((results) => {
+  window.__td.propsReady = Promise.all(
+    propJobs.map(([slug, list, opts]) => tdPropLoader.createInstancedProp(slug, list, opts))
+  ).then((results) => {
     if (townPropsGroup !== targetGroup) return null;
     let loadedSlugs = 0;
     let totalMeshes = 0;
