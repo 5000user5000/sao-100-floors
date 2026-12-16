@@ -680,7 +680,7 @@
     $('fogCurve').addEventListener('change', () => setFogSpec($('fogCurve').value.trim()));
     $('fogF9').addEventListener('click', () => setFogSpec(FOG_F9));
     $('fogClear').addEventListener('click', () => setFogSpec(''));
-    // sky.setFogScale(): the curve's rise and fall kept, its strength scaled (#305, Floor 9's light / medium / dense fog)
+    // sky.setFogScale(): the curve's rise and fall kept, its strength scaled (#305: Floor 9 may need it later; added for trial)
     function setFogScale(v, fadeS) {
       $('fogScale').value = v;
       $('fogScaleLabel').textContent = `×${+Number(v).toFixed(2)}${v > 0 ? `（能見度 ×${+(1 / v).toFixed(2)}）` : '（沒有樓層的霧）'}`;

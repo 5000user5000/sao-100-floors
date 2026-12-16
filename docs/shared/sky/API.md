@@ -318,5 +318,5 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
 19. **最低畫質 `minimal`（新增）**：`SKY_QUALITY_ORDER` 多了最後一級 `minimal`（mobile 再加上天空半解析度），`setAutoQuality` 預設最低降到它。樓層自己用等級名稱判斷的地方（例如 `name === 'mobile'` 才關陰影）要把 `minimal` 也算進去；只想降到 mobile 的樓層，傳 `minTier: 'mobile'`。
 21. **低階手機一開始就是 `minimal`，自動降級變快**：`detectQuality()` 對低階手機（GPU 在低階名單上，或記憶體 2 GB 以下）回傳 `minimal`，不再是所有手機都 `mobile`；判斷依據用新的 `deviceProfile()` 看。`setAutoQuality` 改成完整天空就緒後才開始量，每段 1.5 秒而不是 90 幀，太慢（超過目標兩倍）一段就降。低階手機想用 mobile 的樓層，建立天空時直接指定 `quality: 'mobile'`。
 22. **建立天空時就先編第一幀的 shader（內部改動，不用改程式）**：LUT 和簡化版天空在建構時就交給瀏覽器編，跟樓層建場景的時間重疊。簡化版的 shader 跟場景的燈光、陰影設定有關，所以建議**先加燈光、設好 `renderer.shadowMap.enabled`，再建立天空**；順序反過來也能跑，只是第一幀會再編一次（`loadTimings.earlyCompile` 是 `'miss'`）。
-23. **霧的倍數（新增，向下相容）**：`sky.setFogScale(k, { fadeS })` 保留霧曲線的起落、只調濃淡（第 9 層在 #305 的需求）。`fogDensityAt()` 多了選用的第三個參數 `{ scale }`；sky-core 多了 `fogFade()`。
+23. **霧的倍數（新增，向下相容）**：`sky.setFogScale(k, { fadeS })` 保留霧曲線的起落、只調濃淡（第 9 層在 #305 提到之後可能需要，先加上供試用）。`fogDensityAt()` 多了選用的第三個參數 `{ scale }`；sky-core 多了 `fogFade()`。
 20. **第一次打開的編譯時間（內部改動，不用改程式）**：完整天空改成兩個 mesh 分兩次畫（真實天空 `skyMesh`，再用混合疊上本層投影的那一個，緊接在真實天空之後、跟不透明物件一起畫）；環境光改用簡化版天空的 shader 拍，而且在完整天空就緒之後才開始。樓層沒有直接動 `sky.group` 裡的 mesh 就不受影響。原因和量測見 README「放進樓層的載入流程」。
