@@ -51,7 +51,8 @@ function frame(dt) {
 |---|---|
 | `SKY_QUALITY` | 五個等級 `high`、`medium`、`low`、`mobile`、`minimal` 的參數（LUT 大小、雲的 octave、極光的切片數 `auroraSteps` 和版本 `aurora`、星等上限、雨雪粒子數、像素比上限、環境光、閃爍、光學現象、夜空、天空的解析度 `skyScale`）。 |
 | `SKY_QUALITY_ORDER` | 等級由高到低的順序 `['high', 'medium', 'low', 'mobile', 'minimal']`，自動降級沿著它走。 |
-| `detectQuality(renderer)` | 依裝置（手機、內顯）猜一個等級。建立天空時 `quality: 'auto'` 就是用它。 |
+| `detectQuality(renderer)` | 依裝置猜一個等級：低階手機（GPU 在低階名單上，或 `navigator.deviceMemory` 2 GB 以下）→ `minimal`，其他手機 → `mobile`，內顯 → `medium`，其他 → `high`。建立天空時 `quality: 'auto'` 就是用它。名單見 README「慢的裝置：自動降級」。 |
+| `deviceProfile(renderer)` | `detectQuality` 判斷的依據：`{ tier, reason, mobile, gpu, memoryGB }`。`reason` 是 `weak-gpu`、`low-memory`、`mobile`、`integrated-gpu`、`default`；瀏覽器不給 GPU 名稱時 `gpu` 是空字串，不給記憶體時 `memoryGB` 是 null（Safari、Firefox）。 |
 
 ### `AincradSky`（class）
 
@@ -75,7 +76,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setLightingInterval(seconds)` | 光照重算的間隔（真實秒數，預設 0.1；0 = 每幀）。塔鐘一次跳超過 5 分鐘一定會重算。 |
 | `setPreset(json)` | 換樓層預設，時間照走。回傳合併後的預設。 |
 | `setQuality(name)` | 換畫質等級（會重建 LUT、星點、雨雪）。 |
-| `setAutoQuality(on, { targetFps, maxTier, minTier, onChange })` | 慢的裝置自動降級（預設關）。量 `update()` 之間的真實時間，幀時間中位數連續兩段（各 90 幀）超過目標（預設 50 fps，20 ms）就降一級，最低到 `minTier`（預設 `minimal`）；穩定 20 秒後試著升回一級，但不超過 `maxTier`（預設是開始時的等級）；升了又在一分鐘內變慢，這一頁就不再升。`onChange(name, quality)` 讓樓層跟著調像素比（`quality.pixelRatioCap`）、陰影、後處理。玩家在設定選單自己選等級時，先 `setAutoQuality(false)`。 |
+| `setAutoQuality(on, { targetFps, maxTier, minTier, onChange })` | 慢的裝置自動降級（預設關）。完整天空就緒後才開始量 `update()` 之間的真實時間，每段 1.5 秒（至少 8 幀）：幀時間中位數連續兩段超過目標（預設 50 fps，20 ms）就降一級，超過目標兩倍的話一段就降，最低到 `minTier`（預設 `minimal`）；穩定 20 秒後試著升回一級，但不超過 `maxTier`（預設是開始時的等級）；升了又在一分鐘內變慢，這一頁就不再升。`onChange(name, quality)` 讓樓層跟著調像素比（`quality.pixelRatioCap`）、陰影、後處理。玩家在設定選單自己選等級時，先 `setAutoQuality(false)`。 |
 | `autoQuality` | 自動降級的狀態：`{ on, tier, budgetMs, maxTier, minTier, stepUpBlocked, log }`，`log` 是每次升降的時間與當時的幀時間中位數（唯讀）。 |
 | `setStarMode(mode)` | `'aincrad'` 或 `'earth'`。 |
 | `setNorth(deg)` | 這一層的真北在哪：0 = −Z（共用慣例）、90 = +X、180 = +Z。日月星、風、樓層光照一起轉。旋轉 `sky.group` 沒有用。 |
@@ -312,4 +313,5 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
 17. **行星（新增）**：天空多了水星到海王星（真實的位置和亮度）。不用改程式；不想要的話用建構參數 `planets: false` 或 `setPlanets(false)`。星星的 shader 也改成月亮會遮住它後面的星星（掩星）。
 18. **漸進載入（新增，預設開啟）**：天空一建立先畫簡化版，完整的 shader 在背景編譯好才淡入，星星、流星、雨雪也是那時才出現。`loadSkyData()` 不用先 `await`。有載入畫面的樓層，在收掉載入畫面前 `await sky.precompile()`；要 v0.2 的行為（第一幀同步編譯）用 `progressive: false`。
 19. **最低畫質 `minimal`（新增）**：`SKY_QUALITY_ORDER` 多了最後一級 `minimal`（mobile 再加上天空半解析度），`setAutoQuality` 預設最低降到它。樓層自己用等級名稱判斷的地方（例如 `name === 'mobile'` 才關陰影）要把 `minimal` 也算進去；只想降到 mobile 的樓層，傳 `minTier: 'mobile'`。
-20. **第一次打開的編譯時間（內部改動，不用改程式）**：完整天空改成兩個 mesh 分兩次畫（真實天空 `skyMesh`，再疊上本層投影的那一個，透明、在樓層不透明物件之後畫）；環境光改用簡化版天空的 shader 拍，而且在完整天空就緒之後才開始。樓層沒有直接動 `sky.group` 裡的 mesh 就不受影響。原因和量測見 README「放進樓層的載入流程」。
+21. **低階手機一開始就是 `minimal`，自動降級變快**：`detectQuality()` 對低階手機（GPU 在低階名單上，或記憶體 2 GB 以下）回傳 `minimal`，不再是所有手機都 `mobile`；判斷依據用新的 `deviceProfile()` 看。`setAutoQuality` 改成完整天空就緒後才開始量，每段 1.5 秒而不是 90 幀，太慢（超過目標兩倍）一段就降。低階手機想用 mobile 的樓層，建立天空時直接指定 `quality: 'mobile'`。
+20. **第一次打開的編譯時間（內部改動，不用改程式）**：完整天空改成兩個 mesh 分兩次畫（真實天空 `skyMesh`，再用混合疊上本層投影的那一個，緊接在真實天空之後、跟不透明物件一起畫）；環境光改用簡化版天空的 shader 拍，而且在完整天空就緒之後才開始。樓層沒有直接動 `sky.group` 裡的 mesh 就不受影響。原因和量測見 README「放進樓層的載入流程」。

@@ -69,19 +69,42 @@ export const SKY_QUALITY = {
 /** Tiers from the most to the least expensive (setAutoQuality steps along this list). */
 export const SKY_QUALITY_ORDER = Object.freeze(['high', 'medium', 'low', 'mobile', 'minimal']);
 
-/** Pick a quality tier from the device. Floors may override. */
-export function detectQuality(renderer) {
-  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+// GPUs of low-end phones, where the sky starts at 'minimal' (fill rate). Measured on a Mali-G52 MC2
+// (realme C3, 1280×720): 'mobile' 70–80 ms a frame (aurora 184), 'minimal' 30–35 ms (aurora 56).
+// Mali-4xx/T/G31/G51/G52, Adreno 3xx/4xx/50x/610/612/613, PowerVR SGX/GE8xxx. A phone that is
+// slow anyway is caught by setAutoQuality.
+const WEAK_PHONE_GPU = /Mali-(4\d\d|T\d+|G31|G51|G52)\b|Adreno \(TM\) (3\d\d|4\d\d|50\d|61[023])\b|PowerVR (SGX|Rogue GE8)/i;
+
+/**
+ * What detectQuality() goes by: { tier, reason, mobile, gpu, memoryGB }. reason: 'weak-gpu' or
+ * 'low-memory' (phones started at 'minimal': a low-end GPU, or navigator.deviceMemory 2 GB or less),
+ * 'mobile', 'integrated-gpu' ('medium'), 'default' ('high'). gpu is '' when the browser hides it,
+ * memoryGB null where the browser does not tell (Safari, Firefox).
+ */
+export function deviceProfile(renderer) {
+  const nav = typeof navigator !== 'undefined' ? navigator : {};
+  const ua = nav.userAgent || '';
   const mobile = /Android|iPhone|iPad|Mobile/i.test(ua) || (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches);
-  if (mobile) return 'mobile';
   let gpu = '';
   try {
     const gl = renderer.getContext();
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
   } catch { /* privacy-restricted browsers */ }
-  if (/Intel|UHD|Iris|Mali|Adreno|PowerVR|Apple GPU|SwiftShader|llvmpipe/i.test(gpu)) return 'medium';
-  return 'high';
+  const memoryGB = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : null;
+  const pick = (tier, reason) => ({ tier, reason, mobile, gpu, memoryGB });
+  if (mobile) {
+    if (WEAK_PHONE_GPU.test(gpu)) return pick('minimal', 'weak-gpu');
+    if (memoryGB != null && memoryGB <= 2) return pick('minimal', 'low-memory');
+    return pick('mobile', 'mobile');
+  }
+  if (/Intel|UHD|Iris|Mali|Adreno|PowerVR|Apple GPU|SwiftShader|llvmpipe/i.test(gpu)) return pick('medium', 'integrated-gpu');
+  return pick('high', 'default');
+}
+
+/** Pick a quality tier from the device (deviceProfile(renderer).tier). Floors may override. */
+export function detectQuality(renderer) {
+  return deviceProfile(renderer).tier;
 }
 
 // ─── Loading (v0.3): which shared data is on its way, and how long it took ───
@@ -332,6 +355,9 @@ uniform sampler2D uLowSky;   // the sky drawn at skyScale (linear, before tone m
 uniform vec2 uLowInv;        // 1 / the size of the target being drawn (full resolution)
 #endif
 uniform float uIntro;   // 0..1 while the full sky takes over from the quick one (the quick sky fades out on top)
+#if SKY_QUICK == 1
+vec3 gQuickDiscs;       // the quick sky's sun and moon, worked out once in main
+#endif
 
 vec3 skyLut(vec3 rd, bool dome) {
   float el = asin(clamp(rd.y, 0.0, 1.0));
@@ -603,8 +629,12 @@ vec3 openSky(vec3 r) {
 #if !SKY_QUICK
   col += milkyWay(rT, uCelReal) * uStarFadeReal;
 #endif
+#if SKY_QUICK == 1
+  col += gQuickDiscs;                        // the quick sky draws its discs once (see main)
+#else
   col += sunDisc(rT, sT, uSunLightReal, vec3(1.0), 1.0, 1.0, uSunRadReal, uSunVisReal, uOccReal, mT, uMoonRadReal);
   col += moonDisc(rT, mT, sT, uMoonIllumReal, uNightReal, vec3(1.0), 1.0, 1.0, uMoonRadReal, uShadowReal, uShadowRReal, uMoonBrightReal);
+#endif
   return col;
 }
 // light falling on the main layer from above (sun + sky), leaden tint
@@ -733,8 +763,12 @@ vec3 domeSky(vec3 ro, vec3 rd, vec2 q, vec2 fw) {
   col += milkyWay(rT, uCelDome) * uMilky * uStarFadeDome;
   col += aurora(r);
 #endif
+#if SKY_QUICK == 1
+  col += gQuickDiscs;
+#else
   col += sunDisc(rT, sT, uSunLightDome, uSunTint, uSunScale, uSunInt, uSunRadDome, uSunVisDome, uOccDome, mT, uMoonRadDome);
   col += moonDisc(rT, mT, sT, uMoonIllumDome, uNightDome, uMoonTint, uMoonScale, uMoonGlow, uMoonRadDome, uShadowDome, uShadowRDome, uMoonBrightDome);
+#endif
 #if !SKY_QUICK
   if (r.y > 0.01 && uCloudCov > 0.001) {
     vec2 p = (uCam.xz + r.xz * (uCloudAlt / r.y)) / 1900.0;
@@ -784,6 +818,20 @@ void main() {
   vec2 q;
   float w = domeWeight(ro, rd, q);
   vec3 col = vec3(0.0);
+#if SKY_QUICK == 1
+  // the quick sky draws the sun and moon once, as the part that covers this pixel most shows them
+  // (the projection's where w > 0.5): a compiler inlines a function at every call, and the four
+  // disc calls of the real sky and the projection were half of this shader's compile time
+  bool dq = w > 0.5;
+  vec3 rq = dq ? normalize(vec3(rd.x, max(rd.y, 0.0), rd.z)) : rd;
+  vec3 rT = refrDrop(rq), sT = refrDrop(dq ? uSunDome : uSunReal), mT = refrDrop(dq ? uMoonDome : uMoonReal);
+  gQuickDiscs = sunDisc(rT, sT, dq ? uSunLightDome : uSunLightReal, dq ? uSunTint : vec3(1.0), dq ? uSunScale : 1.0,
+                        dq ? uSunInt : 1.0, dq ? uSunRadDome : uSunRadReal, dq ? uSunVisDome : uSunVisReal,
+                        dq ? uOccDome : uOccReal, mT, dq ? uMoonRadDome : uMoonRadReal)
+              + moonDisc(rT, mT, sT, dq ? uMoonIllumDome : uMoonIllumReal, dq ? uNightDome : uNightReal,
+                         dq ? uMoonTint : vec3(1.0), dq ? uMoonScale : 1.0, dq ? uMoonGlow : 1.0, dq ? uMoonRadDome : uMoonRadReal,
+                         dq ? uShadowDome : uShadowReal, dq ? uShadowRDome : uShadowRReal, dq ? uMoonBrightDome : uMoonBrightReal);
+#endif
   // SKY_PART: 0 both in one shader (the small quick sky), 1 the real sky, 2 this floor's projection
   // drawn over it with alpha w. Two halves compile in a fraction of the time of the whole (and in
   // parallel): a compiler that inlines everything (D3D) slows down much faster than the code grows.
@@ -2013,13 +2061,15 @@ export class AincradSky {
 
   /**
    * Automatic quality for slow devices (off by default). Watches the real time between update()
-   * calls (performance.now(), so the dt a floor passes does not matter) and steps the tier down
-   * one at a time when the median frame stays over the target for two windows of 90 frames
-   * (a few seconds). After 20 s of headroom it tries one tier up again, never above `maxTier`
-   * (default: the tier it starts from, so it never upgrades past what detectQuality picked). A
-   * step up that turns slow again within a minute ends the step-ups for this page. Hitches over
-   * 250 ms (a tab switch, loading) and hidden pages are ignored; after a change it waits 2 s
-   * (shader compile). onChange(name, quality) lets the floor follow the tier, e.g.
+   * calls (performance.now(), so the dt a floor passes does not matter) from the moment the full
+   * sky is ready (not while it loads), in windows of 1.5 s (at least 8 frames), and steps the tier
+   * down one at a time when the median frame is over the target for two windows in a row, or for
+   * one when it is over twice the target (a phone at 10 FPS steps down 2.5 s after loading). After
+   * 20 s of headroom it tries one tier up again, never above `maxTier` (default: the tier it starts
+   * from, so it never upgrades past what detectQuality picked). A step up that turns slow again
+   * within a minute ends the step-ups for this page. Frames over a second (a tab switch) and hidden
+   * pages are ignored, single hitches do not move the median; after a change it waits 2 s (shader
+   * compile). onChange(name, quality) lets the floor follow the tier, e.g.
    * renderer.setPixelRatio(Math.min(devicePixelRatio, quality.pixelRatioCap)), shadows, post.
    * The frame time covers the whole floor, not just the sky: a floor whose own scene is the slow
    * part gains less. When the player picks a tier in the settings menu, call setAutoQuality(false).
@@ -2032,7 +2082,7 @@ export class AincradSky {
     const maxIdx = idx(maxTier);
     this._auto = {
       budgetMs: 1000 / Math.max(1, targetFps), maxIdx, minIdx: Math.max(maxIdx, idx(minTier)), onChange,
-      win: [], slow: 0, calmS: 0, settleS: 2, last: null, clockS: 0, upAtS: -Infinity, noMoreUp: false, log: []
+      win: [], winS: 0, slow: 0, calmS: 0, settleS: 1, last: null, clockS: 0, upAtS: -Infinity, noMoreUp: false, log: []
     };
     return this.autoQuality;
   }
@@ -2047,19 +2097,20 @@ export class AincradSky {
     const a = this._auto;
     const ms = a.last == null ? null : now - a.last;
     a.last = now;
-    if (ms == null || ms <= 0 || ms > 250 || (typeof document !== 'undefined' && document.hidden)) return;
+    if (!this._ready || ms == null || ms <= 0 || ms > 1000 || (typeof document !== 'undefined' && document.hidden)) return;
     a.clockS += ms / 1000;
     if (a.settleS > 0) { a.settleS -= ms / 1000; return; }
     a.win.push(ms);
-    if (a.win.length < 90) return;
-    const winS = a.win.reduce((x, y) => x + y, 0) / 1000;
-    const sorted = a.win.sort((x, y) => x - y), median = sorted[45], p90 = sorted[81];
-    a.win = [];
+    a.winS += ms / 1000;
+    if (a.winS < 1.5 || a.win.length < 8) return;
+    const winS = a.winS, n = a.win.length;
+    const sorted = a.win.sort((x, y) => x - y), median = sorted[n >> 1], p90 = sorted[Math.floor(n * 0.9)];
+    a.win = []; a.winS = 0;
     const cur = Math.max(0, SKY_QUALITY_ORDER.indexOf(this.qualityName));
     a.slow = median > a.budgetMs * 1.1 ? a.slow + 1 : 0;
     a.calmS = p90 < a.budgetMs * 0.9 ? a.calmS + winS : 0;
     let to = -1;
-    if (a.slow >= 2 && cur < a.minIdx) {
+    if ((a.slow >= 2 || median > a.budgetMs * 2) && cur < a.minIdx) {
       to = cur + 1;
       if (a.clockS - a.upAtS < 60) a.noMoreUp = true;   // the last step up was one too many
     } else if (a.calmS >= 20 && cur > a.maxIdx && !a.noMoreUp) {
