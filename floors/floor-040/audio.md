@@ -1,3 +1,12 @@
+---
+floor: 40
+audio_pack_id: "audio-floor-040"
+composer_or_curator: "@chiaomao666"
+license: "CC-BY-SA-4.0"
+ai_assisted: true
+ai_role: "協助創作音型、編曲、撰寫合成程式與測試"
+---
+
 # 第 040 層　西門內外
 
 v1.0.4 沿用[原創合成配樂](../../docs/demos/floor-040/score.mjs)。開啟聲音後，Web Audio 隨區域選擇樂段。三個戶外聲部保留舊版程式識別字，方便沿用編曲。

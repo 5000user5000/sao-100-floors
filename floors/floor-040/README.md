@@ -9,7 +9,7 @@ diameter_km: 6.1
 recommended_level: "55-58"
 biome: "監獄都市、寒風荒原、岩壁狹道與石造迷宮"
 ai_assisted: true
-ai_role: "協助構思、撰寫初稿、製作 3D 試作與測試。新增內容待人工審校"
+ai_role: "協助構思、撰寫初稿、製作 3D 試作與測試，經作者逐字審校"
 ---
 
 # 第 40 層　監獄都市傑伊雷烏姆（Jaileum）

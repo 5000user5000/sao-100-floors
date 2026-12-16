@@ -5,7 +5,7 @@ zone_id: "floor-040-jaileum"
 zone_name: "傑伊雷烏姆、寒風荒原、監獄遺跡、岩壁迷宮與迷宮塔"
 human_curator: "@chiaomao666"
 ai_assisted: true
-ai_role: "依外傳地景與試玩區配置更新參數，待人工審校"
+ai_role: "依外傳地景與試玩區配置更新參數"
 
 physics:
   gravity_m_s2: 9.81
