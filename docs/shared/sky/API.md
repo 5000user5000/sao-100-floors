@@ -61,7 +61,8 @@ new AincradSky({ renderer, scene, camera, preset,
   starMode = 'aincrad',      // 'earth' = 未旋轉的真實星空，只供比對
   twinkle = 1, reduceFlicker = false, nightVision = true,   // 玩家顯示設定
   northDeg = 0,              // 這一層世界裡真北的方向（見 setNorth）
-  autoQuality = false })     // true 或 setAutoQuality 的選項：慢的裝置自動降級
+  autoQuality = false,       // true 或 setAutoQuality 的選項：慢的裝置自動降級
+  refraction = true })       // 大氣折射（見 setRefraction）
 ```
 
 | 方法／屬性 | 說明 |
@@ -81,6 +82,8 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setNightVision(on)` | 夜視（浦金野效應），預設開（玩家設定）。 |
 | `comfort` | 目前的玩家設定 `{ twinkle, reduceFlicker, nightVision }`（唯讀）。 |
 | `setEnvironment(on)` | 開關天空的環境光照。 |
+| `setRefraction(on)` | 開關大氣折射，預設開。地平線附近的日、月、星星和星座線抬高（第 1 層約 0.5°，第 100 層約 0.17°），太陽早幾分鐘升起、晚幾分鐘落下，貼著地平線的圓盤會變扁。樓層的光照也跟著改。 |
+| `refraction` | 目前是否開著大氣折射（唯讀）。 |
 | `freezeAnimation(seconds)` | 把天空的動畫時間（星星閃爍、極光抖動、抖色、雨雪）固定在 `seconds`；`null` 恢復。其他東西本來就跟著塔鐘（日月星、雲和風、流星），所以塔鐘也固定時，每一幀都一樣：給截圖和回歸測試用。 |
 | `setConstellations(defs, { key, visible, color, opacity })` | 登記一組星座連線（預設隱藏）。`defs` 的格式見 README「樓層星座與傳說」。 |
 | `showConstellations(key, on)` | 顯示或隱藏一組星座連線。 |
@@ -199,6 +202,18 @@ new AincradSky({ renderer, scene, camera, preset,
 | `sunTransmittance(sunDir, { altitude, turbidity, rayleigh })` | 陽光穿過大氣後的 RGB 透射率。 |
 | `skyRadiance(viewDir, sunDir, { altitude, ... })` | 某方向的天空亮度（RGB）。 |
 
+### 大氣折射
+
+公式見 Meeus《Astronomical Algorithms》第 16 章；氣壓、溫度用標準大氣（ISA），在 `atmosphereAltitudeM(f)` 的高度取值，所以樓層越高折射越小。
+
+| 名稱 | 說明 |
+|---|---|
+| `refractionScale(altitudeM)` | 折射的倍率 (P / 1010 hPa)·(283 K / T)：海平面 0.985、第 1 層 0.89、第 100 層 0.30。 |
+| `refractionDeg(elDeg, altitudeM)` | 真高度 → 要加上的折射（度，Sæmundsson 公式）。海平面的地平線約 29′、45° 約 1′。 |
+| `unrefractionDeg(apparentElDeg, altitudeM)` | 視高度 → 要減掉的折射（度，Bennett 公式）。視地平線約 34′。兩個公式互為反函數，誤差 0.1′ 以內。 |
+| `refractDir(dir, altitudeM)` | 把方向往上抬（真 → 視），方位不變。 |
+| `apparentBody(body, altitudeM)` | `sunState()`、`moonState()` 的結果改成看到的位置：`dir`、`az`、`el` 是視位置，真位置留在 `trueDir`、`trueEl`。 |
+
 ### 樓層、層高、外緣
 
 | 名稱 | 說明 |
@@ -233,7 +248,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `resolvePreset(json)` | 預設值＋樓層覆寫＋這一層的外緣資料。`dome.heightM` 沒寫時用這一層自己的天幕高度。 |
 | `validatePreset(json)` | 簡易檢查（對應 `sky-preset.schema.json`），回傳錯誤訊息的陣列。 |
 | `domeMs(ms, preset)` | 天幕顯示的時刻（`time.lock` 會固定 JST 的時刻）。 |
-| `skyState(ms, preset)` | 這一刻的完整狀態：真實天空與天幕各自的太陽、月亮、星空矩陣、日月蝕、流星。 |
+| `skyState(ms, preset, { refraction = true })` | 這一刻的完整狀態：真實天空與天幕各自的太陽、月亮、星空矩陣、日月蝕、流星。日月預設是折射後看到的位置（`apparentBody`）；日月蝕用真位置算。 |
 
 ---
 
@@ -264,3 +279,6 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
 12. **日月的位置**：`moonState()` 改成地表觀測（含視差，最多約 1°），`sunState()`、`moonState()` 多了 `observer` 參數。
 13. **`SKY_QUALITY`**：每個等級多了 `envSize`、`envEvery`、`twinkle`、`optics`、`nightGlow`。樓層自己改過等級參數的，要補上這幾個欄位。
 14. **`resolvePreset()` 不再改動 `PRESET_DEFAULTS`**：修正 v0.2 的錯誤；先前依賴這個副作用的程式要改。
+15. **大氣折射（新增）**：`skyState()` 的 `sun`、`moon` 預設是折射後的視位置，`el` 在地平線附近會比 v0.2 高最多約 0.5°，日出、日落的時刻也差 1～3 分鐘。
+   - 要真位置：讀 `trueEl`、`trueDir`，或 `skyState(ms, preset, { refraction: false })`。
+   - 整個關掉：建構參數 `refraction: false` 或 `setRefraction(false)`。

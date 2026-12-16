@@ -126,6 +126,9 @@
       <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
         <input id="post" type="checkbox"> floor-001 電影後處理（aincrad-lighting，夜景會有色階）
       </label>
+      <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <input id="refr" type="checkbox" checked> 大氣折射（地平線附近的日月星抬高約半度，圓盤變扁）
+      </label>
     </div>
 
     <div class="row">
@@ -588,6 +591,7 @@
     $('slab').addEventListener('input', applyStack);
     $('atmoStack').addEventListener('change', applyStack);
     $('env').addEventListener('change', () => sky.setEnvironment($('env').checked));
+    $('refr').addEventListener('change', () => sky.setRefraction($('refr').checked));
     // any floor by number (defaults only), to compare the rim views around the main cloud layer
     function setFloor(n) {
       const id = `floor-${String(n).padStart(3, '0')}`;
@@ -619,12 +623,13 @@
       const num = (k) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : null; };
       if (num('yaw') != null) ctl.yaw = THREE.MathUtils.degToRad(num('yaw'));
       if (num('pitch') != null) ctl.pitch = THREE.MathUtils.clamp(THREE.MathUtils.degToRad(num('pitch')), -1.5, 1.5);
-      if (num('fov') != null) { camera.fov = THREE.MathUtils.clamp(num('fov'), 18, 95); camera.updateProjectionMatrix(); }
+      if (num('fov') != null) { camera.fov = THREE.MathUtils.clamp(num('fov'), 1, 95); camera.updateProjectionMatrix(); }
       const pos = (params.get('pos') || '').split(',').map(Number);
       if (pos.length === 2 && pos.every(Number.isFinite)) { camera.position.x = pos[0]; camera.position.z = pos[1]; }
       if (params.get('tw') === '0') { $('twinkle').checked = false; sky.setTwinkle(0); }
       if (params.get('nv') === '0') { $('nightVision').checked = false; sky.setNightVision(false); }
       if (params.get('env') === '0') { $('env').checked = false; sky.setEnvironment(false); }
+      if (params.get('refr') === '0') { $('refr').checked = false; sky.setRefraction(false); }
       if (num('slab') != null) $('slab').value = num('slab');
       if (params.get('atmo') === '1') $('atmoStack').checked = true;
       if (num('slab') != null || params.get('atmo') === '1') applyStack();
@@ -672,7 +677,7 @@
         ['艾恩葛朗特曆', `第 ${d.aincradDay} 日`],
         ['頭頂', `${proj ? '天幕投影' : ''}${proj && blocked ? '＋' : ''}${blocked ? '實體結構遮擋' : ''}${!proj && !blocked ? '真正的天空' : ''}`],
         ['天幕時間', d.locked ? `${d.domeTime}（鎖定，外緣 ${d.realTime}）` : `${d.domeTime}（同一片天空）`],
-        ['太陽', `${compass(d.sunAz)} ${d.sunAz.toFixed(0)}° · 仰角 ${d.sunEl.toFixed(1)}°`],
+        ['太陽', `${compass(d.sunAz)} ${d.sunAz.toFixed(0)}° · 仰角 ${d.sunEl.toFixed(1)}°` + (d.sunEl - d.sunTrueEl > 0.005 ? `（折射 +${((d.sunEl - d.sunTrueEl) * 60).toFixed(0)}′）` : '')],
         ['月相（真實）', `${phaseName(d.moonPhase)} ${(d.moonIllum * 100).toFixed(0)}%`],
         ['流星雨', d.meteors.length ? `${d.meteors.join('、')}${d.meteorsNow ? ` · 現在 ${d.meteorsNow} 顆` : ''}` : '無（偶發流星）'],
         ['日月蝕', eclipseRow(d)],
@@ -711,6 +716,7 @@
       if (!$('twinkle').checked) q.set('tw', '0');
       if (!$('nightVision').checked) q.set('nv', '0');
       if (!$('env').checked) q.set('env', '0');
+      if (!$('refr').checked) q.set('refr', '0');
       if ($('slab').value !== $('slab').defaultValue) q.set('slab', $('slab').value);
       if ($('atmoStack').checked) q.set('atmo', '1');
       if (frozenAt != null) { q.set('freeze', '1'); if (frozenAt) q.set('ft', String(frozenAt)); }
@@ -873,6 +879,7 @@
       setSlab(m) { $('slab').value = m; applyStack(); },
       setAtmosphereFollowsStack(on) { $('atmoStack').checked = on; applyStack(); },
       setEnv(on) { $('env').checked = on; sky.setEnvironment(on); },
+      setRefraction(on) { $('refr').checked = on; sky.setRefraction(on); },
       setFloor,
       setTwinkle(x) { $('twinkle').checked = x > 0; sky.setTwinkle(x); },
       setReduceFlicker(on) { $('calm').checked = on; sky.setReduceFlicker(on); },

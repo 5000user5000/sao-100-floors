@@ -73,6 +73,62 @@ describe('sun and moon', () => {
   });
 });
 
+describe('atmospheric refraction', () => {
+  const arcmin = (deg) => deg * 60;
+  test('standard atmosphere scale: 0.985 at sea level, 0.293 at 11 km', () => {
+    assert.ok(Math.abs(core.refractionScale(0) - (1013.25 / 1010) * (283 / 288.15)) < 1e-4);
+    assert.ok(Math.abs(core.refractionScale(11000) - (226.32 / 1010) * (283 / 216.65)) < 2e-3);
+    for (let h = 0; h < 40000; h += 500) assert.ok(core.refractionScale(h + 500) < core.refractionScale(h), `not falling at ${h} m`);
+  });
+  test('textbook values (Meeus ch. 16, 1010 hPa / 10 °C): 34.5′ at the apparent horizon, ~1′ at 45°, 0 at the zenith', () => {
+    const k = core.refractionScale(0);
+    assert.ok(Math.abs(arcmin(core.unrefractionDeg(0)) / k - 34.5) < 0.2, `horizon ${arcmin(core.unrefractionDeg(0)) / k}′`);
+    assert.ok(Math.abs(arcmin(core.refractionDeg(45)) / k - 1.0) < 0.03, `45° ${arcmin(core.refractionDeg(45)) / k}′`);
+    assert.ok(Math.abs(arcmin(core.unrefractionDeg(45)) / k - 1.0) < 0.03);
+    assert.ok(arcmin(core.refractionDeg(90)) < 0.01);
+    for (let h = -1; h < 89; h += 0.5) assert.ok(core.refractionDeg(h + 0.5) < core.refractionDeg(h), `not falling at ${h}°`);
+  });
+  test('Sæmundsson and Bennett invert each other within 0.1′ from the horizon up (0.2′ to −0.5°)', () => {
+    for (let h = -0.5; h <= 89.5; h += 0.1) {
+      const app = h + core.refractionDeg(h);
+      const back = app - core.unrefractionDeg(app);
+      const e = Math.abs(arcmin(back - h));
+      assert.ok(e < (h >= 0 ? 0.1 : 0.2), `${h.toFixed(1)}°: ${e.toFixed(3)}′`);
+    }
+  });
+  test('refractDir lifts the elevation and keeps the azimuth', () => {
+    const d = core.azElToDir(123, 2);
+    const r = core.dirToAzEl(core.refractDir(d, 3100));
+    assert.ok(Math.abs(r.az - 123) < 1e-9);
+    assert.ok(Math.abs(r.el - (2 + core.refractionDeg(2, 3100))) < 1e-9);
+  });
+  test('skyState: apparent sun and moon by default, true places kept, eclipse geometry unchanged', () => {
+    const p = core.resolvePreset({ floor: 22 });
+    const ms = Date.UTC(2026, 2, 3, 10, 40);   // lunar eclipse 2026-03-03, moon low in the east at the tower
+    const on = core.skyState(ms, p), off = core.skyState(ms, p, { refraction: false });
+    for (const b of ['sun', 'moon']) {
+      const a = on.real[b], t = off.real[b];
+      assert.ok(Math.abs(a.trueEl - t.el) < 1e-12 && Math.abs(a.az - t.az) < 1e-9);
+      assert.ok(Math.abs(a.el - t.el - core.refractionDeg(t.el, p.edge.altitudeM)) < 1e-9, `${b} lift`);
+      assert.equal(a.illumination, t.illumination);
+    }
+    assert.ok(off.real.sun.trueEl === undefined);
+    assert.deepEqual(on.real.eclipse, off.real.eclipse);
+  });
+  test('the sun sets later: 2.5–3 min on Floor 1, less higher up', (t) => {
+    const delay = (floor) => {
+      const alt = core.resolvePreset({ floor }).edge.altitudeM;
+      const t0 = Date.UTC(2026, 11, 16, 7, 30);   // 16:30 JST
+      const setAt = (el) => crossing((ms) => el(ms) < 0, t0, t0 + 3600e3, 1, 5e3);
+      return (setAt((ms) => core.apparentBody(core.sunState(ms), alt).el) - setAt((ms) => core.sunState(ms).el)) / 1000;
+    };
+    const d1 = delay(1), d100 = delay(100);
+    t.diagnostic(`sunset delay: Floor 1 ${d1.toFixed(0)} s, Floor 100 ${d100.toFixed(0)} s`);
+    assert.ok(d1 > 150 && d1 < 180, `Floor 1 ${d1} s`);
+    assert.ok(d100 > 40 && d100 < d1, `Floor 100 ${d100} s`);
+  });
+});
+
 describe('eclipse table (NASA 2001–2100)', () => {
   const all = core.eclipsesBetween(-Infinity, Infinity);
   const solar = all.filter((e) => e.kind === 'solar'), lunar = all.filter((e) => e.kind === 'lunar');

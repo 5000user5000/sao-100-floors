@@ -265,6 +265,53 @@ export function moonState(ms, forcePhase = null, observer = OBSERVER) {
   };
 }
 
+// ─── Atmospheric refraction (v0.3) ───────────────────────────────────────────
+/*
+ * Air bends light toward the vertical, so the sun, moon and stars stand a little higher than their
+ * true (geometric) places: ~34′ (0.57°) on the horizon, ~10′ at 5°, ~1′ at 45°, nothing at the
+ * zenith. The sun therefore rises a few minutes earlier and sets as much later, and a disc on the
+ * horizon looks squashed: its lower edge is lifted ~5′ more than its upper edge.
+ *   true → apparent, Sæmundsson (1986):  R = 1.02 / tan(h + 10.3 / (h + 5.11))  arcmin, h in degrees
+ *   apparent → true, Bennett (1982):     R = 1 / tan(h₀ + 7.31 / (h₀ + 4.4))   arcmin
+ *   both × (P / 1010 hPa) · (283 K / T)  (Meeus, Astronomical Algorithms, 2nd ed., ch. 16)
+ * P and T come from the standard atmosphere (ICAO / ISA) at the altitude the sky is drawn for
+ * (atmosphereAltitudeM), so a higher floor sees less of it. The formulas are for the horizon of an
+ * observer near the ground: below −1° (only an elevated observer can see there) the correction is
+ * held at its −1° value. Eclipse geometry (eclipseState) stays geometric; only what is drawn and
+ * the floor light are refracted.
+ */
+/** Refraction scale (P / 1010 hPa) · (283 K / T) of the standard atmosphere at `altitudeM` (1 ≈ sea level, 10 °C). */
+export function refractionScale(altitudeM = 0) {
+  const h = clamp(altitudeM, 0, 50000);
+  let T, P;
+  if (h <= 11000) { T = 288.15 - 0.0065 * h; P = 1013.25 * Math.pow(T / 288.15, 5.25588); }
+  else { T = 216.65; P = 226.32 * Math.exp(-(h - 11000) / 6341.6); }   // lower stratosphere, isothermal
+  return (P / 1010) * (283 / T);
+}
+/** Refraction (degrees) of a body at true elevation `elDeg` (Sæmundsson): apparent = true + this. */
+export function refractionDeg(elDeg, altitudeM = 0) {
+  const h = Math.max(elDeg, -1);
+  return Math.max(0, 1.02 / Math.tan((h + 10.3 / (h + 5.11)) * D2R)) / 60 * refractionScale(altitudeM);
+}
+/** Refraction (degrees) to take off an apparent elevation (Bennett): true = apparent − this. */
+export function unrefractionDeg(apparentElDeg, altitudeM = 0) {
+  const h = Math.max(apparentElDeg, -1);
+  return Math.max(0, 1 / Math.tan((h + 7.31 / (h + 4.4)) * D2R)) / 60 * refractionScale(altitudeM);
+}
+/** A world direction lifted by refraction (true → apparent); azimuth unchanged. */
+export function refractDir(dir, altitudeM = 0) {
+  const { az, el } = dirToAzEl(dir);
+  return azElToDir(az, el + refractionDeg(el, altitudeM));
+}
+/**
+ * A sun or moon state (sunState / moonState) as it is seen: dir, az and el refracted; the true values
+ * kept in trueDir and trueEl. Everything else (eq, radius, phase, eclipse) is unchanged.
+ */
+export function apparentBody(body, altitudeM = 0) {
+  const dir = refractDir(body.dir, altitudeM);
+  return { ...body, dir, ...dirToAzEl(dir), trueDir: body.dir, trueEl: body.el };
+}
+
 // ─── Eclipses: NASA's published tables, seen from the tower ──────────────────
 /*
  * data/eclipses.json holds NASA's Five Millennium Catalogs of solar and lunar eclipses for
@@ -1212,8 +1259,11 @@ export function domeMs(ms, preset) {
  * `real` = the one sky of the tower; `dome` = the same sky as this floor's projection
  * shows it (identical unless the floor locks or shifts its hour); `lit` lights the floor.
  * Each has `eclipse` (eclipseState(), null unless a catalogued eclipse is near).
+ * With `refraction` (default) the sun and moon are where they are seen: dir, az and el lifted by
+ * atmospheric refraction for the floor's atmosphere altitude (apparentBody; the true values stay
+ * in trueDir / trueEl). The eclipse geometry is computed from the true places first.
  */
-export function skyState(ms, preset) {
+export function skyState(ms, preset, { refraction = true } = {}) {
   const p = preset.act ? preset : resolvePreset(preset);
   const dms = domeMs(ms, p);
   const real = { time: describeTime(ms), sun: sunState(ms), moon: moonState(ms), celestial: celestialMatrix(ms) };
@@ -1221,6 +1271,10 @@ export function skyState(ms, preset) {
   const sameMoment = dms === ms && p.moon.forcePhase == null;
   const dome = sameMoment ? real : { time: describeTime(dms), sun: sunState(dms), moon: moonState(dms, p.moon.forcePhase), celestial: celestialMatrix(dms) };
   if (!sameMoment) dome.eclipse = eclipseState(dome.sun, dome.moon);
+  if (refraction) {
+    const alt = p.edge.altitudeM;
+    for (const s of sameMoment ? [real] : [real, dome]) { s.sun = apparentBody(s.sun, alt); s.moon = apparentBody(s.moon, alt); }
+  }
   const lit = p.dome.lightingFrom === 'dome' && p.hasProjection ? dome : real;
   return { preset: p, real, dome, lit, sameMoment, meteors: meteorActivity(ms) };
 }

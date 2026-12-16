@@ -27,7 +27,7 @@
 | `data/bsc5.bin` | Yale Bright Star Catalogue 5（9,096 顆，91 KB，真實、未旋轉的 J2000 資料），見 `CREDITS.md` |
 | `data/eclipses.json` | NASA 2001～2100 年日蝕 224 次、月蝕 228 次（33 KB），見 `CREDITS.md` |
 | `data/dome-heights.json` | 各層 `environment.yaml` 的天幕高度，由 `scripts/build_sky_dome_heights.py` 產生（樓層改了天幕高度後要重跑） |
-| `regress/` | 回歸截圖：`scenes.json`（13 個場景）、`baseline/`（基準圖，320×180 PNG）、`index.html`（比對頁）。用 `scripts/sky_regress.py` 執行，見下方「回歸截圖」 |
+| `regress/` | 回歸截圖：`scenes.json`（15 個場景）、`baseline/`（基準圖，320×180 PNG）、`index.html`（比對頁）。用 `scripts/sky_regress.py` 執行，見下方「回歸截圖」 |
 | `scripts/test_sky_core.mjs`（repo 根目錄） | 數值回歸測試，不需要瀏覽器：`node scripts/test_sky_core.mjs`（Node 20.19 以上）。比對 Meeus 的日月位置範例、NASA 日月蝕表每一筆的食分與時長、NASA JSEX 在塔上（35°N 135°E）的 35 次當地日蝕、層高、風、紅玉星的位置、預設不被改動。CI 的 `shared-sky` 工作會跑它和 `build_sky_dome_heights.py --check` |
 | `constellations/` | `floor-080.sample.json`（第 80 層用 HR 編號綁定紅玉星和空白名板的範例）、`earth-reference.json`（地球星座，只用來比對「認不出來」） |
 
@@ -101,10 +101,10 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
 |---|---|
 | `preset=floor-080` 或 `floor=60` | 範例預設；或任一層（只用預設值） |
 | `t=2026-11-06T21:00`、`sp=60` | 塔鐘（日本時間，到分）與倍速，沒有 `sp` 就是暫停；沒有 `t` 就是跟現實同步。舊的 `date=2026-11-06&h=21` 也能用 |
-| `view=rim`、`yaw=-180&pitch=30`、`fov=50`、`pos=12.5,-30` | 站位（`mid`／`rim`／`rimUp`／`south`）、視角（度）、視野、走動後的位置（x,z） |
+| `view=rim`、`yaw=-180&pitch=30`、`fov=50`、`pos=12.5,-30` | 站位（`mid`／`rim`／`rimUp`／`south`）、視角（度）、視野、走動後的位置（x,z）。`yaw` 是方位角的負值（`yaw=-120` 看方位 120°）。`fov` 在網址裡可以小到 1°（望遠，看日月的圓盤），用滾輪只能到 18° |
 | `q=low` | 畫質；沒寫就是自動（含自動降級） |
 | `stars=earth`、`lines=1`、`meteors=20`、`post=1` | 地球原始星空、星座線、流星預覽 ×20、電影後處理 |
-| `calm=1`、`tw=0`、`nv=0`、`env=0` | 減少閃爍、星星不閃、關夜視、關環境光照 |
+| `calm=1`、`tw=0`、`nv=0`、`env=0`、`refr=0` | 減少閃爍、星星不閃、關夜視、關環境光照、關大氣折射 |
 | `slab=40`、`atmo=1` | 樓板厚度、大氣跟著層高 |
 | `freeze=1`、`ft=2.5` | 固定動畫時間（`sky.freezeAnimation(2.5)`）：塔鐘也暫停時，每一幀都一樣，截圖可以重現 |
 | `bench=1` | 開啟後自動跑效能量測（跑完網址會拿掉這個參數） |
@@ -114,6 +114,12 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
 - **座標**：map +y＝北，方位角從北順時針。three.js：+X 東、+Y 上、−Z 北。
 - **時鐘**：現實時間，以 JST 為準；觀測點在北緯 35°、東經 135°（日本標準時子午線，平均正午＝12:00）。艾恩葛朗特曆從 2022-11-06 算第 1 天。展示和開發可以預覽任意時刻與倍速（`AincradClock.setMs / setHours / setDate / setSpeed`）。
 - **太陽、月亮**：Meeus 低精度公式，太陽約 0.01°、月亮約 0.3°，**月相就是今天真實的月相**。
+- **大氣折射（v0.3）**：空氣讓光往下彎，所以日、月、星看起來比實際位置高。地平線附近約半度，仰角 45° 約 1′，天頂沒有。
+  - 公式：真高度 → 視高度用 Sæmundsson，反過來用 Bennett（Meeus《Astronomical Algorithms》第 16 章），兩者互為反函數，誤差在 0.1′ 以內。
+  - 再乘上氣壓和溫度的倍率 (P / 1010 hPa)·(283 K / T)，用標準大氣在 `atmosphereAltitudeM(f)` 的值：第 1 層 0.89、第 22 層 0.72、第 100 層 0.30。**樓層越高，空氣越稀薄，折射越小。**
+  - 結果：第 1 層的太陽早約 2.8 分鐘升起、晚約 2.8 分鐘落下，第 100 層約 50 秒。貼著地平線的太陽和月亮會變扁（下緣被抬得比上緣多）。星星和星座線一起抬高；月蝕時地球影子的位置用真位置算，所以跟月面對得上。
+  - `skyState()` 的日月預設就是視位置（`el`），真位置在 `trueEl`。樓層的光照也用視位置。`sky.setRefraction(false)` 可以關掉，給比對用。
+  - 截圖對照：`regress/baseline/sunset-f090-refraction.png` 和 `sunset-f090-no-refraction.png`（第 90 層，太陽中心在真地平線下 0.13°；視野 2°）。
 - **星表**：真實的 BSC5（位置、亮度、顏色都是真實數據）。再套一個固定的全域「旋轉＋鏡像」（`SKY_TRANSFORM_SPEC`），讓它不像地球的天空：
   - **紅玉星**＝HR 6134（Antares，V 0.96、B−V 1.83）放在天北極：全塔看它永遠在正北、仰角 35°，整片星空繞著它轉。程式裡是共用常數 `POLE_STAR`。
   - **空白名板**＝HR 8781、8775、15、39（裡面幾乎沒有亮星的大四邊形）：每年 11/6 21:00 JST 在正南中天，仰角約 31°（四顆星 22°～40°）。
@@ -397,7 +403,7 @@ python scripts/sky_regress.py --update   # 確定是想要的改變後，更新�
 python scripts/sky_regress.py --only day-f022-rim,inside-f060
 ```
 
-- 場景在 `regress/scenes.json`：白天、黃昏、夜空與天極星、星座線、雲層下／中／上、月蝕、日蝕、極光、鎖定時刻的天幕、飄雪、流星、減少閃爍。每個場景就是一組 sky-lab 網址參數，執行時加上 `freeze=1`（固定動畫時間）和 `q=high`，塔鐘也固定，所以每次畫出來都一樣。
+- 場景在 `regress/scenes.json`：白天、黃昏、夜空與天極星、星座線、雲層下／中／上、月蝕、日蝕、極光、鎖定時刻的天幕、飄雪、流星、減少閃爍、日落的大氣折射（開／關對照）。每個場景就是一組 sky-lab 網址參數，執行時加上 `freeze=1`（固定動畫時間）和 `q=high`，塔鐘也固定，所以每次畫出來都一樣。
 - 用無頭 Chrome（或 Edge）加 **SwiftShader**（CPU 算圖）：跟顯示卡無關，同一個 Chrome 版本在任何電腦上畫出來的像素都相同（實測連續兩次比對差異都是 0）。需要網路（three.js 從 CDN 載入）。只用 Python 標準函式庫。
 - 門檻：平均差 ≤ 1.5（0～255），且差超過 24 的像素 ≤ 0.5%。報告（這次的圖、放大 8 倍的差異圖、`report.html`）放在暫存資料夾，路徑會印出來。
 - 直接用瀏覽器開 `docs/shared/sky/regress/index.html` 也能比對，但那是用顯示卡畫的，跟 SwiftShader 的基準圖會有小差異。
@@ -416,3 +422,4 @@ python scripts/sky_regress.py --only day-f022-rim,inside-f060
 - 黃道光和大氣輝光的亮度是依文獻的相對比例，再對齊這個模組原本的夜空亮度；絕對亮度沒有校正到 cd/m²。
 - 夜視效果只套用在天空；樓層的物件要用 `sky.lighting.scotopic` 自己處理。
 - 天幕的投影雲目前還是 2D 的 fbm，不是體積雲。
+- 大氣折射用的是「站在地面附近」的公式和標準大氣，沒有逆溫、蜃景、綠閃光。外緣看得到地平線以下的方向，那裡的折射固定用仰角 −1° 的值。天幕（投影）也套用同樣的折射，讓兩邊的日月對得上。

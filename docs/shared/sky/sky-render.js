@@ -33,7 +33,7 @@ import {
   loadStarCatalog, skyTransformFor, raDecToVec, mul3, meteorsBetween, celestialMatrix,
   loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg,
   windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR, CLOUD_LAYER, cloudVisibilityM,
-  GALACTIC_POLE, GALACTIC_CENTER
+  GALACTIC_POLE, GALACTIC_CENTER, refractionScale
 } from './sky-core.js';
 
 const D2R = Math.PI / 180;
@@ -102,8 +102,34 @@ export async function loadPreset(url) {
 }
 
 // ─── GLSL ─────────────────────────────────────────────────────────────────────
+// atmospheric refraction, the same formulas as sky-core.js (refractionDeg / unrefractionDeg)
+const REFRACT_GLSL = /* glsl */ `
+uniform float uRefrK;   // (P / 1010 hPa)·(283 K / T) at the atmosphere altitude; 0 = no refraction
+// d turned toward the zenith by e radians (|e| < 0.012). Built without trig so that |d| stays 1 to
+// float precision: the disc tests take acos(dot) of nearly parallel vectors, where an error of 1e-5
+// in length would already change a disc's size several times over (seen on SwiftShader).
+vec3 tiltUp(vec3 d, float e) {
+  float l = length(d.xz);
+  vec3 t = vec3(-d.x * d.y / l, l, -d.z * d.y / l);   // unit, ⟂ d, toward the zenith
+  float e2 = e * e;
+  return d * (1.0 - 0.5 * e2) + t * (e * (1.0 - e2 / 6.0));
+}
+// true → apparent (Sæmundsson): stars and constellation lines
+vec3 refrLift(vec3 d) {
+  if (uRefrK <= 0.0 || d.y > 0.995) return d;
+  float c = max(degrees(asin(clamp(d.y, -1.0, 1.0))), -1.0);
+  return tiltUp(d, max(0.0, 1.02 / tan(radians(c + 10.3 / (c + 5.11)))) * 2.908882e-4 * uRefrK);   // arcmin → rad
+}
+// apparent → true (Bennett): a view ray to where it points among the true places
+vec3 refrDrop(vec3 d) {
+  if (uRefrK <= 0.0 || d.y > 0.995) return d;
+  float c = max(degrees(asin(clamp(d.y, -1.0, 1.0))), -1.0);
+  return tiltUp(d, -max(0.0, 1.0 / tan(radians(c + 7.31 / (c + 4.4)))) * 2.908882e-4 * uRefrK);
+}
+`;
 const COMMON_GLSL = /* glsl */ `
 #define PI 3.14159265359
+${REFRACT_GLSL}
 uniform vec3 uCam;
 uniform float uTime;
 // the one sky (real) and this floor's projection of it (dome; same unless the hour is locked)
@@ -487,9 +513,12 @@ vec3 openSky(vec3 r) {
 #if SKY_NIGHTGLOW >= 2
   col += zodiacal(r, sd, uEclPoleReal);
 #endif
-  col += milkyWay(r, uCelReal) * uStarFadeReal;
-  col += sunDisc(r, sd, uSunLightReal, vec3(1.0), 1.0, 1.0, uSunRadReal, uSunVisReal, uOccReal, md, uMoonRadReal);
-  col += moonDisc(r, md, sd, uMoonIllumReal, uNightReal, vec3(1.0), 1.0, 1.0, uMoonRadReal, uShadowReal, uShadowRReal, uMoonBrightReal);
+  // discs and the Milky Way are drawn among the true places: refraction lifts the lower limb more
+  // than the upper one, so a disc low on the horizon comes out flattened
+  vec3 rT = refrDrop(r), sT = refrDrop(sd), mT = refrDrop(md);
+  col += milkyWay(rT, uCelReal) * uStarFadeReal;
+  col += sunDisc(rT, sT, uSunLightReal, vec3(1.0), 1.0, 1.0, uSunRadReal, uSunVisReal, uOccReal, mT, uMoonRadReal);
+  col += moonDisc(rT, mT, sT, uMoonIllumReal, uNightReal, vec3(1.0), 1.0, 1.0, uMoonRadReal, uShadowReal, uShadowRReal, uMoonBrightReal);
   return col;
 }
 // light falling on the main layer from above (sun + sky), leaden tint
@@ -593,10 +622,11 @@ vec3 domeSky(vec3 ro, vec3 rd, vec2 q, vec2 fw) {
   col += zodiacal(r, sd, uEclPoleDome);
 #endif
   col = mix(col, mix(uGradHor, uGradZen, pow(clamp(r.y, 0.0, 1.0), 0.45)), uGradMix);
-  col += milkyWay(r, uCelDome) * uMilky * uStarFadeDome;
+  vec3 rT = refrDrop(r), sT = refrDrop(sd), mT = refrDrop(md);   // see openSky
+  col += milkyWay(rT, uCelDome) * uMilky * uStarFadeDome;
   col += aurora(r);
-  col += sunDisc(r, sd, uSunLightDome, uSunTint, uSunScale, uSunInt, uSunRadDome, uSunVisDome, uOccDome, md, uMoonRadDome);
-  col += moonDisc(r, md, sd, uMoonIllumDome, uNightDome, uMoonTint, uMoonScale, uMoonGlow, uMoonRadDome, uShadowDome, uShadowRDome, uMoonBrightDome);
+  col += sunDisc(rT, sT, uSunLightDome, uSunTint, uSunScale, uSunInt, uSunRadDome, uSunVisDome, uOccDome, mT, uMoonRadDome);
+  col += moonDisc(rT, mT, sT, uMoonIllumDome, uNightDome, uMoonTint, uMoonScale, uMoonGlow, uMoonRadDome, uShadowDome, uShadowRDome, uMoonBrightDome);
   if (r.y > 0.01 && uCloudCov > 0.001) {
     vec2 p = (uCam.xz + r.xz * (uCloudAlt / r.y)) / 1900.0;
     vec4 cl = shadeClouds(fbmL(p, 0), fbmL(p + sd.xz * 0.12, 0), r, sd, uSunLightDome * uSunVisDome, uAmbDome, uCloudDen, uCloudCov);
@@ -777,7 +807,7 @@ float twBands(float t, float seed) {
 }
 void main() {
   mat3 cel = uMode < 0.5 ? uCelDome : uCelReal;
-  vec3 dir = normalize(cel * position);
+  vec3 dir = refrLift(normalize(cel * position));
   vec2 q;
   float w = domeWeight(uCam, dir, q);
   float vis;
@@ -850,13 +880,13 @@ void main() {
 `;
 
 // overlay lines (constellations) and meteors: directions on the sky, drawn at infinity
-const SKYLINE_VERT = /* glsl */ `
+const SKYLINE_VERT = REFRACT_GLSL + /* glsl */ `
 attribute float aAlpha;
 uniform mat3 uLineCel;
 uniform float uUseCel;
 varying float vA;
 void main() {
-  vec3 dir = normalize(uUseCel > 0.5 ? uLineCel * position : position);
+  vec3 dir = uUseCel > 0.5 ? refrLift(normalize(uLineCel * position)) : normalize(position);
   vA = aAlpha;
   vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * dir * 100.0, 1.0);
   p.z = p.w * 0.99998;
@@ -1046,7 +1076,7 @@ export class AincradSky {
    * @param {boolean|object} [o.autoQuality=false]  true or setAutoQuality() options: step the tier
    *                                   down on slow devices (see setAutoQuality)
    */
-  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = false, nightVision = true, northDeg = 0, autoQuality = false }) {
+  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = false, nightVision = true, northDeg = 0, autoQuality = false, refraction = true }) {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
@@ -1055,6 +1085,7 @@ export class AincradSky {
     scene.add(this.group);
     this.elapsed = 0;
     this._frozenElapsed = null;
+    this._refraction = !!refraction;
     this.starMode = starMode;
     this.meteorRateScale = 1;
     // image-based light from the live sky (applyLighting({ scene }) installs it)
@@ -1103,7 +1134,7 @@ export class AincradSky {
       uDomeH: F(380), uFeather: F(250), uAreaCount: F(0),
       uAreaA: { value: Array.from({ length: MAX_AREAS }, () => new THREE.Vector4()) },
       uAreaB: { value: Array.from({ length: MAX_AREAS }, () => new THREE.Vector4()) },
-      uDeckY: F(), uSeaY: F(), uAlt: F(2000), uLayerBaseY: F(-1e6), uLayerTau: F(30), uCloudSigma: F(0), uStarExt: F(1),
+      uDeckY: F(), uSeaY: F(), uAlt: F(2000), uRefrK: F(0), uLayerBaseY: F(-1e6), uLayerTau: F(30), uCloudSigma: F(0), uStarExt: F(1),
       uExposure: F(1), uGradMix: F(0), uHaze: F(0.3), uSeams: F(0),
       uTint: V(), uGradZen: V(), uGradHor: V(), uFogDome: V(), uFogReal: V(),
       uCloudCov: F(0.3), uCloudDen: F(0.8), uCloudAlt: F(1800),
@@ -1260,7 +1291,7 @@ export class AincradSky {
 
   _lineMaterial(color, opacity, useCel) {
     return new THREE.ShaderMaterial({
-      uniforms: { uLineCel: this.uniforms.uCelReal, uUseCel: { value: useCel ? 1 : 0 }, uLineColor: { value: new THREE.Color(color) }, uLineOpacity: { value: opacity } },
+      uniforms: { uLineCel: this.uniforms.uCelReal, uRefrK: this.uniforms.uRefrK, uUseCel: { value: useCel ? 1 : 0 }, uLineColor: { value: new THREE.Color(color) }, uLineOpacity: { value: opacity } },
       vertexShader: SKYLINE_VERT, fragmentShader: SKYLINE_FRAG,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
     });
@@ -1368,6 +1399,7 @@ export class AincradSky {
     u.uLayerTau.value = CLOUD_LAYER.tau;
     u.uSeaY.value = p.edge.lowSeaY;
     u.uAlt.value = p.edge.altitudeM;
+    u.uRefrK.value = this._refraction ? refractionScale(p.edge.altitudeM) : 0;
     u.uSeams.value = p.dome.seams;
     u.uExposure.value = p.atmosphere.exposure;
     u.uTint.value.copy(hexToLinear(p.atmosphere.tint));
@@ -1501,7 +1533,7 @@ export class AincradSky {
     this.elapsed = this._frozenElapsed ?? this.elapsed + dt;
     const u = this.uniforms;
     const p = this.preset;
-    const st = skyState(ms, p);
+    const st = skyState(ms, p, { refraction: this._refraction });
     this.state = st;
     this.ms = ms;
     u.uTime.value = this.elapsed;
@@ -1687,6 +1719,18 @@ export class AincradSky {
     this.environmentEnabled = !!on;
     this._envTimer = 0;
   }
+
+  /**
+   * Atmospheric refraction on (default) or off: the sun, moon, stars and constellation lines stand
+   * up to ~½° higher near the horizon (less on higher floors, whose air is thinner), the sun rises
+   * a few minutes earlier and a disc on the horizon looks flattened. The floor lighting follows.
+   */
+  setRefraction(on) {
+    this._refraction = !!on;
+    this.uniforms.uRefrK.value = this._refraction ? refractionScale(this.preset.edge.altitudeM) : 0;
+    this._lightMs = null;   // the next update() recomputes the floor light
+  }
+  get refraction() { return this._refraction; }
 
   /**
    * Wind offsets for the cloud layers at tower moment `ms`. Features move WITH the wind, so the
@@ -1939,7 +1983,7 @@ export class AincradSky {
       floor: this.preset.floor, act: this.preset.act,
       iso: s.real.time.iso, realTime: hhmm(s.real.time), domeTime: hhmm(s.dome.time),
       locked: this.preset.time.lock != null, aincradDay: s.real.time.aincradDay,
-      sunAz: s.lit.sun.az, sunEl: s.lit.sun.el,
+      sunAz: s.lit.sun.az, sunEl: s.lit.sun.el, sunTrueEl: s.lit.sun.trueEl ?? s.lit.sun.el,
       moonPhase: s.real.moon.phase, moonIllum: s.real.moon.illumination,
       meteors: s.meteors.map((m) => `${m.zh} ${Math.round(m.rate)}/h`), meteorsNow: this.activeMeteors.length,
       eclipse: describeEclipse(s.real.eclipse),
