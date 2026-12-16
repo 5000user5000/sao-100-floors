@@ -708,7 +708,7 @@ const chamberColliders = [ // 密室世界座標（group 0,-14,-40）
   { x: 9.6, z: -45.8, r: 2.2 }, { x: 9.6, z: -39.8, r: 2.2 },
   { x: -9, z: -46, r: 1 }, { x: 9, z: -46, r: 1 }, { x: -9, z: -34, r: 1 }, { x: 9, z: -34, r: 1 }
 ];
-function pointBlocked(x, z, pad = 0) { if (casinoHall && Math.abs(x) < 13 && Math.abs(z + 95) < 10) { if (Math.abs(x) > 12.15 - pad || Math.abs(z + 95) > 9.15 - pad) return true; for (const c of casinoHall.colliders) if (Math.hypot(x - c.x, z - c.z) < c.r + pad) return true; return false; }
+function pointBlocked(x, z, pad = 0) { if (casinoHall && Math.abs(x) < 13 && Math.abs(z + 95) < 10) { if (Math.abs(x) > 12.15 - pad || Math.abs(z + 95) > 9.15 - pad) return true; for (const c of casinoHall.colliders) if (x > c.min[0] - pad && x < c.max[0] + pad && z + 95 > c.min[2] - pad && z + 95 < c.max[2] + pad) return true; return false; }
   if (inTower) { // 塔頂只有四石柱圓體（本地座標換算）
     const lp = toTowerLocal({ x, z });
     return TOWER_TOP.pillars.some(pl => Math.hypot(lp.x - pl.x, lp.z - pl.z) < pl.r + .25 + pad);
@@ -1557,7 +1557,7 @@ function nearestInteract() {
     cands.push({ x: 1.25, z: -35.3, r: 3.6, label: '查香料箱（商隊封條）', run: takeSpiceDeal });
     cands.push({ x: 0, z: -31.6, r: 1.8, label: '返回地表', run: () => toggleChamber(false) });
   } else {
-    cands.push({ x: 0, z: -46.5, r: 2.6, label: '進入賭場大廳', run: () => { explore.pos.set(0, 1, -87); explore.yaw = 0; explore.pitch = -.05; camSnap = true; setStatus('已進入賭場大廳'); } }); const hallHit = casinoHall?.nearestInteract(explore.pos); if (hallHit) cands.push({ x: hallHit.pos[0], z: hallHit.pos[2], r: hallHit.r, label: hallHit.label.replace(/^E\s+/, ''), run: hallHit.action }); cands.push({ x: secretCrystal.position.x, z: secretCrystal.position.z, r: 5, label: '潛入地下密室', run: () => toggleChamber(true) });
+    cands.push({ x: 0, z: -46.5, r: 2.6, label: '進入賭場大廳', run: () => { explore.pos.set(0, 1, -87); explore.yaw = 0; explore.pitch = -.05; camSnap = true; setStatus('已進入賭場大廳'); } }); const hallHit = casinoHall?.nearestInteract(explore.pos); if (hallHit) cands.push({ x: hallHit.pos[0], z: hallHit.pos[2] - 95, r: 2.6, label: hallHit.label.replace(/^E\s+/, ''), run: hallHit.action }); cands.push({ x: secretCrystal.position.x, z: secretCrystal.position.z, r: 5, label: '潛入地下密室', run: () => toggleChamber(true) });
     cands.push({ x: hatch.position.x, z: hatch.position.z, r: 4, label: '潛入地下密室', run: () => toggleChamber(true) });
     for (const cp of friendlyAnimals.catPositions) cands.push({ x: cp.x, z: cp.z, r: 2.6, label: '撫摸愛琴海小貓', run: () => { friendlyAnimals.petNearestCat({ x: px, z: pz }); beep(880, .12); } });
     for (const cp of friendlyAnimals.crabPositions) cands.push({ x: cp.x, z: cp.z, r: 3.2, label: '蹲下觀察寄居蟹', run: () => { friendlyAnimals.observeNearestCrab({ x: px, z: pz }); beep(660, .12); } });
