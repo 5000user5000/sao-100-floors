@@ -48,6 +48,8 @@ jobs:
         run: python scripts/validate_creatures.py
       - name: Test creature validation
         run: python scripts/test_validate_creatures.py -v
+      - name: Test ACL relations
+        run: python scripts/check_acl_tests.py test_acl_relations.py
 
   cardinal-converter:
     runs-on: ubuntu-latest
