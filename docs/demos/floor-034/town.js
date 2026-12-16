@@ -698,7 +698,7 @@ export function buildTown(THREE, scene, onNotice) {
       const w = 7.5 + crnd() * 3, d = 6.5 + crnd() * 2.5;
       if (houseSpecs.some(s => Math.hypot(s.x - x, s.z - z) <
           (Math.max(w, d) + Math.max(s.w, s.d)) / 2 - 0.4)) continue;
-      if (corridors.some(([p1, p2]) => segDist(x, z, p1, p2) < 7.4)) continue;
+      if (corridors.some(([p1, p2], ci) => segDist(x, z, p1, p2) < (ci < 3 ? 11 : 7.4))) continue; // 城門動線加寬淨空
       if (Math.hypot(x + 20, z - 18) < 17) continue; // 市場淨空
       const dist = districtOf(a);
       const [wallC, roofC] = districtPalette[dist][Math.floor(crnd() * districtPalette[dist].length)];
@@ -1112,7 +1112,7 @@ export function buildTown(THREE, scene, onNotice) {
 
   /* ---------- 哨塔（石塔身＋鋼鐵鉚接環＋木平台欄杆＋旗幟＋beacon） ---------- */
   const tower = new THREE.Group();
-  tower.position.set(LANDMARKS.tower.x, 0, LANDMARKS.tower.z);
+  tower.position.set(LANDMARKS.tower.x + 11.3, 0, LANDMARKS.tower.z - 11.3); // 側移避開西北門獸道軸線（真機回報出口被擋）
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.2, 24, 10),
     new THREE.MeshStandardMaterial({ map: stoneTexTower, roughness: 1 }));
   shaft.position.y = 12; shaft.castShadow = shaft.receiveShadow = true;
@@ -1161,8 +1161,8 @@ export function buildTown(THREE, scene, onNotice) {
   flags.push({ mesh: towerFlag, phase: 1.3, base: 0.7 });
   tower.add(shaft, steelRings, cabin, balcony, towerRoof, beacon, towerFlag);
   group.add(tower);
-  glowPts.push([LANDMARKS.tower.x, 31.75, LANDMARKS.tower.z]);
-  colliders.push({ x: LANDMARKS.tower.x, z: LANDMARKS.tower.z, r: 5 });
+  glowPts.push([LANDMARKS.tower.x + 11.3, 31.75, LANDMARKS.tower.z - 11.3]);
+  colliders.push({ x: LANDMARKS.tower.x + 11.3, z: LANDMARKS.tower.z - 11.3, r: 5 });
 
   /* ---------- 市場攤位 / 推車代理（條紋棚＋多樣貨物＋吊燈籠，每攤 4 件） ---------- */
   function stall(x, z, ry, awningColor, variant = 0) {
@@ -1242,6 +1242,17 @@ export function buildTown(THREE, scene, onNotice) {
       parts.push({ geo: new THREE.PlaneGeometry(9.5, 3.2),
         p: [gx, 0, gz], r: [-Math.PI / 2, 0, -gateDef.ang - Math.PI / 2] });
     }
+    // 城門道路貫通：鎮內→門洞→城外獸道口貼地石板路，出口方向一眼可見
+    const roadParts = [];
+    for (const gateDef of CITY_GATES) {
+      const dx = Math.cos(gateDef.ang), dz = Math.sin(gateDef.ang);
+      roadParts.push({ geo: new THREE.PlaneGeometry(9.5, 68),
+        p: [dx * (FENCE_R - 8), 0, dz * (FENCE_R - 8)],
+        r: [-Math.PI / 2, 0, -gateDef.ang - Math.PI / 2] });
+    }
+    const gateRoad = mergedMesh(roadParts,
+      new THREE.MeshStandardMaterial({ color: 0xc9b28a, roughness: 1 }), false, true);
+    gateRoad.position.y = 0.045; gateRoad.renderOrder = 1;
     const safeRing = mergedMesh(parts, safeRingMat, false, false);
     safeRing.position.y = 0.07; safeRing.renderOrder = 2;
   }
@@ -1251,7 +1262,7 @@ export function buildTown(THREE, scene, onNotice) {
   const wallSegL = [], walkL = [], crenelL = [], wallLampL = [];
   const fenceGlowPts = [];
   for (let a = 0; a < Math.PI * 2; a += 6 / FENCE_R) {
-    if (nearExit(a, 0.052)) continue; // 城門洞淨空（約 ±8.9m）
+    if (nearExit(a, 0.072)) continue; // 城門洞淨空（約 ±12.3m；真機回報門洞被雙塔遮蔽後放寬）
     const x = Math.cos(a) * FENCE_R, z = Math.sin(a) * FENCE_R, ry = -a - Math.PI / 2;
     wallSegL.push({ p: [x, 3.5, z], r: [0, ry, 0], s: [6.5, 7, 2.4] });
     walkL.push({ p: [x, 7.25, z], r: [0, ry, 0], s: [6.5, 0.5, 3.5] });
@@ -1298,26 +1309,26 @@ export function buildTown(THREE, scene, onNotice) {
     const g = new THREE.Group(); g.position.set(gx, 0, gz);
     g.rotation.y = -gateDef.ang - Math.PI / 2; // local +z 朝鎮內
     const stoneParts = [
-      { geo: new THREE.BoxGeometry(17.5, 3.4, 5.4), p: [0, 9.3, 0], c: 0x7d7f84 },
-      { geo: new THREE.BoxGeometry(18.6, 0.55, 6.2), p: [0, 11.25, 0], c: 0x666a70 },
-      { geo: new THREE.BoxGeometry(9.6, 1.1, 0.7), p: [0, 7.35, 2.55], c: 0x8a8d90 },
+      { geo: new THREE.BoxGeometry(21.5, 3.4, 5.4), p: [0, 9.3, 0], c: 0x7d7f84 },
+      { geo: new THREE.BoxGeometry(22.6, 0.55, 6.2), p: [0, 11.25, 0], c: 0x666a70 },
+      { geo: new THREE.BoxGeometry(11.6, 1.1, 0.7), p: [0, 7.35, 2.55], c: 0x8a8d90 },
       { geo: new THREE.CylinderGeometry(0.07, 0.09, 2.6, 8), p: [0, 12.8, 0], c: 0x5e4630 }
     ];
     const glowParts = [];
-    for (const px of [-6.4, 6.4]) {
+    for (const px of [-8.6, 8.6]) { // 雙塔外移，門洞淨寬 9.5m
       stoneParts.push(
         { geo: new THREE.CylinderGeometry(2.7, 3.3, 11.5, 12), p: [px, 5.75, 0], c: 0x84868c },
         { geo: new THREE.CylinderGeometry(3.15, 3.15, 0.6, 12), p: [px, 11.7, 0], c: 0x6e7278 },
         { geo: new THREE.ConeGeometry(3.5, 2.6, 12), p: [px, 13.3, 0], c: 0x5a4a52 },
-        { geo: new THREE.BoxGeometry(0.9, 7.6, 5.6), p: [px > 0 ? 4.15 : -4.15, 3.8, 0], c: 0x73777e });
+        { geo: new THREE.BoxGeometry(0.9, 7.6, 5.6), p: [px > 0 ? 5.2 : -5.2, 3.8, 0], c: 0x73777e });
       glowParts.push(
         { geo: new THREE.SphereGeometry(0.36, 12, 10), p: [px, 14.85, 0] },
         { geo: new THREE.SphereGeometry(0.3, 11, 9), p: [px * 0.62, 6.4, 2.9], s: [1, 1.18, 1] },
         { geo: new THREE.SphereGeometry(0.3, 11, 9), p: [px * 0.62, 6.4, -2.9], s: [1, 1.18, 1] });
       const ry = g.rotation.y;
       glowPts.push([gx + px * Math.cos(ry), 14.85, gz - px * Math.sin(ry)]);
-      // 門洞柱腳碰撞（世界座標）：通道淨寬約 ±3.7m
-      const lx = px > 0 ? 4.6 : -4.6;
+      // 門洞柱腳碰撞（世界座標）：通道淨寬約 ±4.75m（總寬 9.5m，視覺與碰撞一致）
+      const lx = px > 0 ? 5.9 : -5.9;
       colliders.push({ x: gx + lx * Math.cos(ry), z: gz - lx * Math.sin(ry), r: 1.15 });
     }
     const stoneMesh = new THREE.Mesh(mergeGeo(stoneParts),
@@ -1546,30 +1557,55 @@ export function buildTown(THREE, scene, onNotice) {
     let cSeed = 777;
     const cr = () => (cSeed = (cSeed * 1103515245 + 12345) % 2147483648) / 2147483648;
     const clothes = [0xa84a3a, 0x3f6e5a, 0xc47b2b, 0x5e4a6e, 0x4a6a8a, 0x8a6a4a, 0x7a9a52, 0xb59a78];
+    const skins = [0xe8b48f, 0xd9a37e, 0xc98d64, 0xb57a4e, 0x9a6a48];
+    const hairs = [0x2a2018, 0x4a3a28, 0x6e3a2a, 0x8a8a86, 0x22201e, 0xc9a86a];
     for (let i = 0; i < CROWD_MAX; i++) {
       const ringR = [57, 87, 117, 144][i % 4] + (cr() - 0.5) * 3;
       crowdAgents.push({
         ringR, ang: cr() * Math.PI * 2, dir: cr() < 0.5 ? 1 : -1,
         speed: (0.9 + cr() * 0.9) / ringR, phase: cr() * 6.28,
-        scale: 0.92 + cr() * 0.16, color: clothes[i % clothes.length]
+        scale: 0.92 + cr() * 0.16, color: clothes[i % clothes.length],
+        skin: skins[i % skins.length], hair: hairs[(i * 7) % hairs.length]
       });
     }
   }
-  const crowdBodyGeo = mergeGeo([
-    { geo: new THREE.CylinderGeometry(0.21, 0.34, 1.05, 8), p: [0, 0.72, 0] },
-    { geo: new THREE.CylinderGeometry(0.13, 0.17, 0.42, 8), p: [0, 1.42, 0] },
-    { geo: new THREE.BoxGeometry(0.16, 0.5, 0.16), p: [-0.14, 0.25, 0] },
-    { geo: new THREE.BoxGeometry(0.16, 0.5, 0.16), p: [0.14, 0.25, 0] }
+  // 人流人形分件 instanced：軀幹/頭/髮/雙臂/雙腿各 1 draw，矩陣動畫擺臂擺腿
+  const crowdTorsoGeo = mergeGeo([
+    { geo: new THREE.BoxGeometry(0.42, 0.72, 0.25), p: [0, 1.14, 0] },
+    { geo: new THREE.CylinderGeometry(0.25, 0.35, 0.5, 8), p: [0, 0.66, 0] },
+    { geo: new THREE.BoxGeometry(0.44, 0.09, 0.27), p: [0, 0.94, 0] }
   ]);
-  const crowdBody = new THREE.InstancedMesh(crowdBodyGeo,
-    new THREE.MeshStandardMaterial({ roughness: 0.95 }), CROWD_MAX);
-  const crowdHead = new THREE.InstancedMesh(new THREE.SphereGeometry(0.21, 10, 8),
-    mat(0xd9a37e, 0.85), CROWD_MAX);
-  crowdBody.frustumCulled = crowdHead.frustumCulled = false;
-  crowdBody.castShadow = false; crowdHead.castShadow = false;
-  crowdAgents.forEach((ag, i) => crowdBody.setColorAt(i, new THREE.Color(ag.color)));
-  if (crowdBody.instanceColor) crowdBody.instanceColor.needsUpdate = true;
-  group.add(crowdBody, crowdHead);
+  const crowdLimbGeo = mergeGeo([
+    { geo: new THREE.BoxGeometry(0.115, 0.62, 0.135), p: [0, -0.31, 0] }
+  ]);
+  const crowdLegGeo = mergeGeo([
+    { geo: new THREE.BoxGeometry(0.15, 0.78, 0.17), p: [0, -0.39, 0] },
+    { geo: new THREE.BoxGeometry(0.15, 0.09, 0.28), p: [0, -0.80, 0.05] }
+  ]);
+  const mkCrowdPart = (geo, rough = 0.95) => {
+    const im = new THREE.InstancedMesh(geo,
+      new THREE.MeshStandardMaterial({ roughness: rough }), CROWD_MAX);
+    im.frustumCulled = false; im.castShadow = false;
+    group.add(im); return im;
+  };
+  const crowdBody = mkCrowdPart(crowdTorsoGeo);
+  const crowdHead = mkCrowdPart(new THREE.SphereGeometry(0.155, 12, 10), 0.8);
+  const crowdHair = mkCrowdPart(
+    new THREE.SphereGeometry(0.168, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), 0.95);
+  const crowdArmL = mkCrowdPart(crowdLimbGeo), crowdArmR = mkCrowdPart(crowdLimbGeo);
+  const crowdLegL = mkCrowdPart(crowdLegGeo), crowdLegR = mkCrowdPart(crowdLegGeo);
+  const crowdParts = [crowdBody, crowdHead, crowdHair, crowdArmL, crowdArmR, crowdLegL, crowdLegR];
+  crowdAgents.forEach((ag, i) => {
+    crowdBody.setColorAt(i, new THREE.Color(ag.color));
+    crowdArmL.setColorAt(i, new THREE.Color(ag.color));
+    crowdArmR.setColorAt(i, new THREE.Color(ag.color));
+    crowdHead.setColorAt(i, new THREE.Color(ag.skin));
+    crowdHair.setColorAt(i, new THREE.Color(ag.hair));
+    crowdLegL.setColorAt(i, new THREE.Color(0x3a3f45));
+    crowdLegR.setColorAt(i, new THREE.Color(0x3a3f45));
+  });
+  for (const part of crowdParts)
+    if (part.instanceColor) part.instanceColor.needsUpdate = true;
   let crowdVisible = CROWD_MAX;
   const crowdDummy = new THREE.Object3D();
   function updateCrowd(dt) {
@@ -1580,18 +1616,27 @@ export function buildTown(THREE, scene, onNotice) {
       const x = Math.cos(ag.ang) * ag.ringR, z = Math.sin(ag.ang) * ag.ringR;
       const bob = Math.abs(Math.sin(ag.phase)) * 0.06;
       const yaw = Math.atan2(-Math.sin(ag.ang) * ag.dir, Math.cos(ag.ang) * ag.dir);
-      crowdDummy.position.set(x, bob, z);
-      crowdDummy.rotation.set(0, yaw, Math.sin(ag.phase) * 0.04);
-      crowdDummy.scale.setScalar(ag.scale);
-      crowdDummy.updateMatrix();
-      crowdBody.setMatrixAt(i, crowdDummy.matrix);
-      crowdDummy.position.y = 1.78 * ag.scale + bob;
-      crowdDummy.updateMatrix();
-      crowdHead.setMatrixAt(i, crowdDummy.matrix);
+      const s = ag.scale, swing = Math.sin(ag.phase) * 0.55;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const place = (im, lx, ly, swingX) => {
+        crowdDummy.position.set(x + (lx * cosY) * s, ly * s + bob, z - (lx * sinY) * s);
+        crowdDummy.rotation.set(swingX, yaw, 0, "YXZ");
+        crowdDummy.scale.setScalar(s);
+        crowdDummy.updateMatrix();
+        im.setMatrixAt(i, crowdDummy.matrix);
+      };
+      place(crowdBody, 0, 0, 0);
+      place(crowdHead, 0, 1.74, 0);
+      place(crowdHair, 0, 1.78, 0);
+      place(crowdArmL, -0.28, 1.44, swing);
+      place(crowdArmR, 0.28, 1.44, -swing);
+      place(crowdLegL, -0.13, 0.84, -swing * 0.9);
+      place(crowdLegR, 0.13, 0.84, swing * 0.9);
     }
-    crowdBody.count = crowdHead.count = crowdVisible;
-    crowdBody.instanceMatrix.needsUpdate = true;
-    crowdHead.instanceMatrix.needsUpdate = true;
+    for (const part of crowdParts) {
+      part.count = crowdVisible;
+      part.instanceMatrix.needsUpdate = true;
+    }
   }
   updateCrowd(0);
   { // 燈籠串（商業街/酒吧區跨街弧線）＋民居晾衣繩＋水井（裝飾群組，流暢檔隱藏）

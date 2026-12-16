@@ -32,6 +32,7 @@ export const DESIGN = Object.freeze({
   postStormSurgeS: 60,         // post_storm_surge.duration_s
   postStormCountMult: 1.5,     // 血狼同時存在數量 +50%
   baseTempDayC: 11.0,          // climate.base_temp_c.day
+  baseTempNightC: 3.0,         // climate.base_temp_c.night（日夜跟全塔共用天空的塔鐘走）
   playerLevel: 44,             // README §1 建議等級 Lv.42–46 取中段
   playerHp: 8033,              // README §6 CORE 公式 HP=round(250+(Lv-1)*140+(Lv-1)^1.52*5.8)，Lv.44
   wolfRespawnS: 180,           // README §5 血狼：死亡後 180 秒
@@ -66,6 +67,9 @@ export const CHOSEN = Object.freeze({
   wolfHuntSpeed: 5.3,          // 合流獵殺（70 檔）
   wolfCatchRadiusM: 1.7,       // 被狼咬到＝被圍住，回遺跡哨重來
   wolfSightM: 12,              // 近距離目視直追（不靠氣味）
+  // 夜裡看不清：無月的夜晚目視距離縮到 8 m，狼群更靠鼻子；月光（月亮高度×亮面比例）把它拉回來，滿月高掛時回到 12 m。
+  // 本原型自選；日夜與月相來自全塔共用天空（現實時間 JST、真實月相）。
+  nightSightM: 8,
   surgeSightM: 25,             // 雨停出巢潮時的主動巡獵目視距離
   trailSpacingM: 1.0,          // 草地上每走 1 m 留一個嗅跡點（碎石／溪水不留）
   trailLifeS: 90,
