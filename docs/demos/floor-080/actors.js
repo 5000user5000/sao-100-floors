@@ -976,8 +976,15 @@ function buildNPCs() {
   npcLimbStateAttr = new THREE.InstancedBufferAttribute(limbData, 4);
   if (window.__td) window.__td._npcSpecs = npcSpecs;
 
+  // M-4：tdAttachLight 給的 program key 只有原始碼字串，mode／isLeg 是閉包變數分不出來，手和腳會共用同一個 program
+  const tagNpcProgram = (mat, tag) => {
+    const base = mat.customProgramCacheKey;
+    mat.customProgramCacheKey = function () { return base.call(this) + "|" + tag; };
+  };
+
   const attachNpcShader = (mat, mode) => {
     tdAttachLight(mat);
+    tagNpcProgram(mat, "npc-" + mode);
     const prev = mat.onBeforeCompile;
     mat.onBeforeCompile = (shader, rRef) => {
       if (prev) prev(shader, rRef);
@@ -1034,6 +1041,7 @@ function buildNPCs() {
   const makeLimbMat = (isLeg, colorHex) => {
     const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.88, metalness: 0.02 });
     tdAttachLight(mat);
+    tagNpcProgram(mat, isLeg ? "npc-leg" : "npc-arm");
     const prev = mat.onBeforeCompile;
     mat.onBeforeCompile = (shader, rRef) => {
       if (prev) prev(shader, rRef);
