@@ -14,7 +14,7 @@
 --shadow:4px 4px 0 rgba(20,26,18,.45);
 }
 html,body{margin:0;height:100%;background:var(--scene);color:var(--ink);font-family:var(--font-body);overflow:hidden;overflow-x:clip;touch-action:none}
-#gl{position:absolute;inset:0}#vig{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 58%,rgba(10,18,12,.24) 100%)}#c{position:absolute;inset:0;width:100%;height:100%;display:none}
+#gl{position:absolute;inset:0}#vig{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 64%,rgba(10,18,12,.14) 100%)}#c{position:absolute;inset:0;width:100%;height:100%;display:none}
 .panel{box-sizing:border-box;position:absolute;background:var(--paper-dim);border:1.5px solid var(--ink);border-radius:2px;box-shadow:var(--shadow);padding:7px 9px;font-size:12px;line-height:1.5;z-index:3}
 #ui{top:10px;left:10px;max-width:248px;font-size:11.5px;border-top:6px solid var(--bamboo)}
 #ui>b:first-child{font-family:var(--font-display);font-size:12.8px;white-space:nowrap;letter-spacing:.02em}
@@ -447,9 +447,9 @@ function applyWeather(){if(!T||!scene)return;const w=Seed.weather,h=Seed.hour();
  const dayK=h>=19||h<5?.32:h>=17?.68:h<8?.95:1; // 清晨光照不壓暗朱紅/竹綠（共用天空時刻映射後同步）
  if(sunLight){sunLight.intensity=w.sun*1.95*dayK;
   sunLight.color.set(h>=17&&h<19?0xffb36b:h<8?0xffe3b8:h>=19||h<5?0x9db8e8:0xfff2d8)}
- if(hemiLight){hemiLight.intensity=.24*w.sun*dayK; // 與主光同比例縮放，光比恆定 >=4:1（1.95/(0.24+0.07)=6.3）
+ if(hemiLight){hemiLight.intensity=.34*w.sun*dayK; // 前景暗部補光：與主光同比例縮放，光比恆定 >=4:1（1.95/(0.34+0.12)=4.24）
   hemiLight.color.set(h>=17&&h<19?0xffd9b0:0xeaf4ff);hemiLight.groundColor.set(w.wet>.5?0x2e4636:0x3a5a34)}
- if(fillLight)fillLight.intensity=.07*w.sun*dayK; // 竹林反彈補光，避免背光面死黑
+ if(fillLight)fillLight.intensity=.12*w.sun*dayK; // 竹林反彈補光（竹綠色溫不變），避免前景/背光面死黑
  if(ren)ren.toneMappingExposure=.98+w.sun*.05-(w.wet*.04);
  if(skyDome){skyDome.material.uniforms.top.value.set(w.sky).lerp(new T.Color(0x87a894),.22);
   skyDome.material.uniforms.horizon.value.set(w.sky).lerp(new T.Color(0xe3dcbf),.55)}
@@ -468,7 +468,7 @@ function bakeEnvIBL(){if(!T||!ren||!scene||!skyDome)return;try{
  const dome=new T.Mesh(skyDome.geometry,skyDome.material);es.add(dome);
  const rt=pm.fromScene(es,.04);pm.dispose();
  if(envRT)envRT.dispose();envRT=rt;scene.environment=rt.texture;
- if('environmentIntensity' in scene)scene.environmentIntensity=.35; // 克制：不洗掉側逆光光比（截圖驗證後下修）
+ if('environmentIntensity' in scene)scene.environmentIntensity=.42; // 克制：不洗掉側逆光光比（截圖驗證後下修）
  document.documentElement.dataset.ibl='pmrem-sky';
  }catch(e){document.documentElement.dataset.ibl='failed:'+(e&&e.message||e)}}
 function setMode(m,why){S.mode=m;$('modeLabel').textContent=m.toUpperCase();
@@ -653,7 +653,7 @@ function initPost(){try{
        occ+=nd*(1.0-dist/range);
       }
      }
-     ao=clamp(1.0-(occ/max(uAoTaps,1.0))*3.4,0.38,1.0);
+     ao=clamp(1.0-(occ/max(uAoTaps,1.0))*3.0,0.46,1.0);
     }
     c*=mix(vec3(0.94,0.96,1.0),vec3(1.0),ao)*ao;
     vec3 glow=vec3(0.0);
@@ -666,12 +666,13 @@ function initPost(){try{
     c+=glow*(uBloom+0.10*uDusk)*(1.0-clamp(c,0.0,1.0)*0.81);
     c=aces(c*uExposure);
     c=pow(max(c,vec3(0.0)),vec3(0.45455));
-    c=mix(c,c*c*(3.0-2.0*c),0.30);
+    c=mix(c,c*c*(3.0-2.0*c),0.18); // 前景暗部補光：放寬對比曲線暗部壓縮
     float lum2=dot(c,vec3(0.2126,0.7152,0.0722));
     c=mix(vec3(lum2),c,1.14);
     c+=vec3(0.012,0.004,-0.014)*(1.0-lum2)+vec3(0.020,0.010,-0.006)*lum2;
+    c+=vec3(0.010,0.018,0.008)*pow(1.0-lum2,2.0); // 竹綠暗部抬升，只作用暗部不洗朱紅/天空
     float vig=smoothstep(1.25,0.45,length((vUv-0.5)*vec2(1.25,1.0))*1.35);
-    c*=mix(0.72,1.0,vig);
+    c*=mix(0.82,1.0,vig);
     gl_FragColor=vec4(c,1.0);
    }`});
  const brightScene=new T.Scene();brightScene.add(new T.Mesh(quadGeo,brightMat));
