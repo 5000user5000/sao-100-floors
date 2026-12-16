@@ -11,7 +11,9 @@ let kernel;
 
 
 /* ── one figure builder for the swordsman and every NPC ──
-   7.5 heads: hips .97, shoulders 1.465, chin 1.57, crown 1.83. */
+   Gemini 7.5 頭身（H=0.24）：crown 1.80、chin 1.56、肩 y1.44、骨盆 y0.96、膝 y0.48；
+   肩半寬男.205/女.162、胸半寬男.188/女.152、腰男.145/女.114、骨盆半寬男.158/女.152、女 scale 0.94。
+   局部座標即公尺（root scale 1），無需再換算；兒童 scale .68 與頭放大 1.24 保留。 */
 function makeFigure(o){
   o=Object.assign({},o||{});
   o.female=o.female||o.dress; o.child=o.child||(o.scale&&o.scale<.8);
@@ -19,32 +21,37 @@ function makeFigure(o){
   const style=hero?"cuirass":o.dress?"dress":o.armor?"tabard":o.apron?"apron":"coat";
   const coat=o.coat||0x4a4238,trim=o.trim||0xc8a468,skin=o.skin||kernel.SKIN;
   const root=new kernel.THREE.Group();
-  root.scale.setScalar(o.scale||(fem?.968:1));
-  const hips=new kernel.THREE.Group();hips.position.y=.97;root.add(hips);
+  root.scale.setScalar(o.scale||(fem?.94:1)); // 女 scale 0.94
+  const hips=new kernel.THREE.Group();hips.position.y=.96;root.add(hips); // 骨盆 y0.96
   const spine=new kernel.THREE.Group();spine.position.y=.11;hips.add(spine);
-  const chest=new kernel.THREE.Group();chest.position.y=.14;spine.add(chest);
+  const chest=new kernel.THREE.Group();chest.position.y=.13;spine.add(chest); // chest 世界 y1.20，肩關節 +0.24=1.44
   /* torso: ring loft with the painted garment */
   const torsoRings=fem?[
     {y:.345,x:.064,z:.060},{y:.32,x:.104,z:.080},{y:.275,x:.134,z:.092},
-    {y:.21,x:.152,z:.100,bust:child?0:.016},{y:.14,x:.158,z:.104,bust:child?0:.034},
-    {y:.06,x:.140,z:.096,bust:child?0:.014},{y:-.02,x:child?.138:.126,z:.092},
-    {y:-.10,x:.138,z:.098},{y:-.18,x:.152,z:.104}]:[
+    {y:.21,x:.148,z:.100,bust:child?0:.016},{y:.14,x:.152,z:.104,bust:child?0:.034},
+    {y:.06,x:.132,z:.096,bust:child?0:.014},{y:-.02,x:child?.128:.114,z:.092},
+    {y:-.10,x:.132,z:.098},{y:-.18,x:.152,z:.104}]:[
     {y:.34,x:.080,z:.072},{y:.315,x:.140,z:.096},{y:.27,x:.176,z:.110},
-    {y:.20,x:(hero||o.armor)?.194:.188,z:.119},{y:.12,x:(hero||o.armor)?.188:.182,z:.119},
-    {y:.03,x:.166,z:.111},{y:-.06,x:o.stocky?.168:.155,z:.106},
-    {y:-.15,x:.160,z:.109},{y:-.21,x:.166,z:.111}];
+    {y:.20,x:(hero||o.armor)?.194:.188,z:.119},{y:.12,x:(hero||o.armor)?.190:.182,z:.119},
+    {y:.03,x:.160,z:.111},{y:-.06,x:o.stocky?.158:.145,z:.106},
+    {y:-.15,x:.152,z:.109},{y:-.21,x:.158,z:.111}];
+  // 胸半寬男.188（甲冑外層.194）/女.152、腰男.145/女.114、骨盆半寬男.158/女.152
   const torso=new kernel.THREE.Mesh(kernel.loft(torsoRings,26,{p:.84}),kernel.garbMat(o,style,"torso"));
   torso.castShadow=true;torso.receiveShadow=true;chest.add(torso);
   /* chest detail: collar, scarf, straps, clasps */
   chest.add(kernel.cseg(c=>{
     if(hero||o.armor){
       c.put(kernel.TOR(.088,.020),0x9aa4ae,0,.325,-.002,{k:kernel.K.mail,rx:Math.PI/2+.12,sz:1.05});
-      c.put(kernel.loft([{y:.365,x:.082,z:.078},{y:.325,x:.096,z:.092},{y:.295,x:.112,z:.104}],18),
+      c.put(kernel.loft([{y:.365,x:.094,z:.090},{y:.325,x:.108,z:.104},{y:.295,x:.124,z:.116}],18), // 領口外擴 +0.012
         kernel.SILVER,0,0,-.004,{k:kernel.K.metal});                   // gorget
       c.put(kernel.TOR(.084,.007),kernel.BRASS,0,.360,-.004,{k:kernel.K.metal,rx:Math.PI/2,sz:1.05});
     }
     if(hero){
-      c.put(new kernel.THREE.OctahedronGeometry(.030,0),0x2fb8c9,0,.145,.128,{k:kernel.K.metal,sy:1.45,sz:.55});
+      // 胸口寶石獨立材質：Gemini 寶石 roughness.12/metalness.10/emissive.35（圖集共用材質做不到 emissive）
+      const gem=new kernel.THREE.Mesh(new kernel.THREE.OctahedronGeometry(.030,0),
+        new kernel.THREE.MeshStandardMaterial({color:0x2fb8c9,roughness:.12,metalness:.10,
+          emissive:0x2fb8c9,emissiveIntensity:.35}));
+      gem.position.set(0,.145,.128);gem.scale.set(1,1.45,.55);chest.add(gem);
       c.put(kernel.TOR(.036,.007),kernel.BRASS,0,.145,.124,{k:kernel.K.metal});
       [-1,1].forEach(s=>{                                // cape clasps and chain
         c.put(kernel.SPH(.026,12,9),kernel.BRASS,s*.128,.285,.082,{k:kernel.K.metal,sz:.55});
@@ -64,8 +71,8 @@ function makeFigure(o){
       c.put(kernel.lockGeo(hero?.22:.16,.066,.018,.03,-.015),kernel.shadeC(sc,.85),.028,.29,.104,
         {k:kernel.K.cloth,rx:-.06,rz:.10});
     }else if(!fem&&!o.armor){
-      c.put(kernel.loft([{y:.372,x:.082,z:.078,zo:-.008},{y:.330,x:.096,z:.092,zo:-.006},
-        {y:.300,x:.116,z:.106,zo:-.002}],18),o.old?0x6a5c4c:kernel.shadeC(coat,.78),0,0,0,
+      c.put(kernel.loft([{y:.372,x:.094,z:.090,zo:-.008},{y:.330,x:.108,z:.104,zo:-.006},
+        {y:.300,x:.128,z:.118,zo:-.002}],18),o.old?0x6a5c4c:kernel.shadeC(coat,.78),0,0,0, // 領口外擴 +0.012
         {k:o.old?kernel.K.fur:kernel.K.cloth});                        // coat collar, fur for the gatekeeper
     }
     if(o.strap){                                         // diagonal baldric
@@ -87,7 +94,7 @@ function makeFigure(o){
   if(o.dress){
     const hemY=child?-.60:-.845;
     const skirt=new kernel.THREE.Mesh(kernel.loft([
-      {y:.16,x:.140,z:.104},{y:.06,x:.162,z:.120,fold:.012,foldN:11},
+      {y:.16,x:.140,z:.104},{y:.06,x:.152,z:.120,fold:.012,foldN:11}, // 骨盆半寬女.152
       {y:-.12,x:.196,z:.150,fold:.026,foldN:11},
       {y:hemY*.55,x:child?.252:.236,z:child?.198:.184,fold:.040,foldN:11},
       {y:hemY*.85,x:child?.300:.298,z:child?.235:.232,fold:.050,foldN:11},
@@ -107,8 +114,8 @@ function makeFigure(o){
     }));
   }else{
     hips.add(kernel.cseg(c=>{
-      c.put(kernel.loft([{y:.14,x:.160,z:.110},{y:.05,x:.172,z:.117},{y:-.04,x:.168,z:.115},
-        {y:-.12,x:.150,z:.106},{y:-.17,x:.126,z:.096}],22,{p:.86}),
+      c.put(kernel.loft([{y:.14,x:.152,z:.110},{y:.05,x:.158,z:.117},{y:-.04,x:.156,z:.115},
+        {y:-.12,x:.144,z:.106},{y:-.17,x:.124,z:.096}],22,{p:.86}), // 骨盆半寬男.158
         o.legs||0x33363c,0,0,0,{k:kernel.K.cloth});
       if(hero||o.armor)for(let i=0;i<3;i++)              // fauld lames
         c.put(kernel.loft([{y:.085-i*.058,x:.176+i*.010,z:.122+i*.008},
@@ -116,12 +123,12 @@ function makeFigure(o){
           i%2?0x9fabb6:kernel.SILVER,0,0,.002,{k:kernel.K.metal});
       if(hero||o.longCoat){                              // coat tails, open at the front
         const len=hero?-.56:-.62;
-        c.put(kernel.loft([{y:.10,x:.178,z:.126,zo:-.006},{y:-.08,x:.196,z:.142,zo:-.012,fold:.02,foldN:9},
-          {y:len*.6,x:.222,z:.166,zo:-.026,fold:.038,foldN:9},
-          {y:len,x:.244,z:.186,zo:-.042,fold:.048,foldN:9,hem:.02,hemN:9}],
-          30,{p:.9,u0:.572,u1:1.428}),hero?kernel.COAT:coat,0,0,0,{k:kernel.K.cloth});
-        c.put(kernel.loft([{y:len+.045,x:.240,z:.182,zo:-.040,fold:.046,foldN:9},
-          {y:len,x:.246,z:.188,zo:-.043,fold:.048,foldN:9,hem:.02,hemN:9}],
+        c.put(kernel.loft([{y:.10,x:.178,z:.126,zo:-.006},{y:-.08,x:.200,z:.146,zo:-.012,fold:.02,foldN:9},
+          {y:len*.6,x:.232,z:.174,zo:-.026,fold:.038,foldN:9},
+          {y:len,x:.258,z:.196,zo:-.042,fold:.048,foldN:9,hem:.02,hemN:9}],
+          30,{p:.9,u0:.572,u1:1.428}),hero?kernel.COAT:coat,0,0,0,{k:kernel.K.cloth}); // 下擺外擴 1.45x
+        c.put(kernel.loft([{y:len+.045,x:.260,z:.198,zo:-.040,fold:.046,foldN:9},
+          {y:len,x:.272,z:.210,zo:-.043,fold:.048,foldN:9,hem:.02,hemN:9}], // +0.014 滾邊
           30,{p:.9,u0:.572,u1:1.428}),hero?kernel.BRASS:kernel.shadeC(coat,.7),0,0,0,{k:hero?kernel.K.brocade:kernel.K.cloth});
       }
       if(o.armor&&!hero){                                // tabard skirts front and back
@@ -133,8 +140,8 @@ function makeFigure(o){
         });
       }
       // belt, buckle, pouches
-      c.put(kernel.loft([{y:.145,x:.168,z:.117},{y:.095,x:.172,z:.120}],22,{p:.86}),kernel.LEATHER,0,0,0,{k:kernel.K.leather});
-      c.put(kernel.TOR(.170,.006),kernel.BRASS,0,.143,0,{k:kernel.K.metal,rx:Math.PI/2,sz:.70});
+      c.put(kernel.loft([{y:.145,x:.158,z:.117},{y:.095,x:.160,z:.120}],22,{p:.86}),kernel.LEATHER,0,0,0,{k:kernel.K.leather});
+      c.put(kernel.TOR(.160,.006),kernel.BRASS,0,.143,0,{k:kernel.K.metal,rx:Math.PI/2,sz:.70});
       c.put(kernel.RB(.082,.062,.020,.007),kernel.BRASS,0,.120,.120,{k:kernel.K.metal});
       c.put(kernel.RB(.056,.038,.024,.006),kernel.shadeC(kernel.LEATHER,.7),0,.120,.122,{k:kernel.K.leather});
       c.put(kernel.RB(.010,.040,.028,.003),kernel.BRASS,0,.120,.126,{k:kernel.K.metal});
@@ -157,21 +164,22 @@ function makeFigure(o){
   /* arms */
   function arm(s){
     const sh=new kernel.THREE.Group();
-    sh.position.set(s*(fem?.172:.196),.245,0);chest.add(sh);
+    sh.position.set(s*(fem?.162:.205),.24,0);chest.add(sh); // 肩 y1.44、半寬男.205/女.162
     const sleeve=hero?kernel.COAT:coat;
     sh.add(kernel.cseg(c=>{
       if(hero||o.armor){
         c.put(kernel.loft([{y:.03,x:.060,z:.062},{y:-.12,x:.058,z:.060},{y:-.28,x:.048,z:.050}],16),
           0x9aa4ae,0,0,0,{k:kernel.K.mail});
-        for(let i=0;i<4;i++)                             // pauldron lames
+        for(let i=0;i<4;i++)                             // pauldron lames（肩甲外擴 +0.025）
           c.put(kernel.SPH(.097-i*.007,20,13),i%2?0x9fabb6:kernel.SILVER,
-            s*(.012+i*.014),.062-i*.058,-.002,
+            s*(.037+i*.014),.062-i*.058,-.002,
             {k:kernel.K.metal,sx:1.02,sy:.72,sz:1.06,rz:s*(.10+i*.10)});
-        c.put(kernel.TOR(.096,.009),kernel.BRASS,s*.016,.070,0,{k:kernel.K.metal,ry:Math.PI/2,rz:s*.14,sz:1.06});
+        c.put(kernel.TOR(.096,.009),kernel.BRASS,s*.041,.070,0,{k:kernel.K.metal,ry:Math.PI/2,rz:s*.14,sz:1.06});
         c.put(new kernel.THREE.OctahedronGeometry(.020,0),hero?0x2fb8c9:0xdbe7f0,
-          s*.108,.062,0,{k:kernel.K.metal,sy:1.4,sx:.55});
+          s*.133,.062,0,{k:kernel.K.metal,sy:1.4,sx:.55});
         for(let i=0;i<5;i++){const a=kernel.lerp(-1.1,1.1,i/4);
-          c.put(kernel.SPH(.008,7,6),kernel.BRASS,s*.100,.058+Math.cos(a)*.062,Math.sin(a)*.088,{k:kernel.K.metal})}
+          /* Gemini 二包：肩甲鉚釘內收 .018m（x .125→.107）並縮 yz 偏移貼曲面 */
+          c.put(kernel.SPH(.008,7,6),kernel.BRASS,s*.107,.058+Math.cos(a)*.057,Math.sin(a)*.081,{k:kernel.K.metal})}
       }else{
         c.put(kernel.SPH(fem?.059:.072,18,13),sleeve,s*.002,.014,0,
           {k:kernel.K.cloth,sx:.96,sy:1.18,sz:1.0});          // deltoid / sleeve head
@@ -228,7 +236,7 @@ function makeFigure(o){
         c.put(kernel.RB(.070,.090,.016,.007),kernel.shadeC(legCol,.8),s*.062,-.20,.052,{k:kernel.K.cloth,ry:s*.65});
       }
     }));
-    const knee=new kernel.THREE.Group();knee.position.y=-.45;hip.add(knee);
+    const knee=new kernel.THREE.Group();knee.position.y=-.46;hip.add(knee); // 膝世界 y0.48
     knee.add(kernel.cseg(c=>{
       if(hero||o.armor){
         c.put(kernel.SPH(.068,16,12),kernel.SILVER,0,.004,.030,{k:kernel.K.metal,sy:1.08,sz:.92});  // poleyn

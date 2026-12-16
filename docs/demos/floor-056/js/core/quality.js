@@ -29,7 +29,7 @@ function adaptive(dt){
     if(qualityStep===1)kernel.PR=Math.min(kernel.PR,1.35);
     if(qualityStep===2){kernel.PR=1.1;kernel.sun.shadow.mapSize.set(1536,1536);
       if(kernel.sun.shadow.map){kernel.sun.shadow.map.dispose();kernel.sun.shadow.map=null}}
-    if(qualityStep===3){kernel.PR=1;kernel.useBloom=false}
+    if(qualityStep===3){kernel.PR=1;kernel.useBloom=false;kernel.qualityDegraded=true}
     resize();
   }
 }

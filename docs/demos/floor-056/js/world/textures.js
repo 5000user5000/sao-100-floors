@@ -3,7 +3,7 @@
  * 職責：Canvas 繪製的 PBR 紋理（石、木、草、皮革…）
  * 來源：原單檔 index.html 第 352–612 行（逐字保留，只改模組邊界）
  * 依賴（kernel 共享）：TAU, __yield, mulberry
- * 匯出（kernel 共享）：awningC, bannerC, barkC, chiselC, cnv, doorC, flowerC, glowC, grassC, leafC, logC, noteC, pineC, rockC, shingleC, signC, slateC, smokeC, speckle, steelC, stoneC, tex, windowC, woodC
+ * 匯出（kernel 共享）：awningC, bannerC, barkC, chiselC, cnv, doorC, flowerC, glowC, glowTexture, grassC, haloC, haloTexture, leafC, logC, noteC, pineC, rockC, shingleC, signC, slateC, smokeC, speckle, steelC, stoneC, tex, windowC, woodC
  */
 
 let kernel;
@@ -15,6 +15,26 @@ function cnv(w,h,fn){const c=document.createElement("canvas");c.width=w;c.height
 
 function tex(c,rep){const t=new kernel.THREE.CanvasTexture(c);t.colorSpace=kernel.THREE.SRGBColorSpace;t.anisotropy=4;
   if(rep!==false){t.wrapS=t.wrapT=kernel.THREE.RepeatWrapping}return t}
+
+/* 夜燈光暈徑向漸層（規格色票）：Sprite/Plane 無貼圖時是米黃實心方塊，
+   光暈一律掛這張 haloC（或白版 glowC 再以 color 染色），邊緣 alpha=0。 */
+export const HALO_STOPS = [
+  [0,    "rgba(255,195,110,0.55)"],
+  [0.55, "rgba(255,165,70,0.12)"],
+  [1,    "rgba(255,150,50,0)"],
+];
+export function haloMaterialParams(map, opacity, THREE){
+  return {map:map, transparent:true, opacity:opacity==null?1:opacity,
+    depthWrite:false, blending:THREE.AdditiveBlending};
+}
+function haloTexture(){
+  if(!kernel._haloTex) kernel._haloTex = tex(kernel.haloC, false);
+  return kernel._haloTex;
+}
+function glowTexture(){
+  if(!kernel._glowTex) kernel._glowTex = tex(kernel.glowC, false);
+  return kernel._glowTex;
+}
 
 function speckle(g,w,h,n,cols,s0,s1,a,R){for(let i=0;i<n;i++){g.globalAlpha=a*(0.4+R()*0.6);g.fillStyle=cols[(R()*cols.length)|0];
   const s=s0+R()*(s1-s0);g.beginPath();g.ellipse(R()*w,R()*h,s,s*(0.5+R()*0.8),R()*3.2,0,7);g.fill()}g.globalAlpha=1}
@@ -48,6 +68,9 @@ export function register(context) {
   kernel.cnv = cnv;
   kernel.tex = tex;
   kernel.speckle = speckle;
+  kernel.haloTexture = haloTexture;
+  kernel.glowTexture = glowTexture;
+  kernel.haloMaterialParams = haloMaterialParams;
 }
 
 /** 依原單檔順序執行本模組的頂層敘述。 */
@@ -56,26 +79,26 @@ export async function init(context) {
 
 
 kernel.rockC = kernel.cnv(512,512,(g,w,h)=>{const R=kernel.mulberry(11);
-  g.fillStyle="#6d675f";g.fillRect(0,0,w,h);
+  g.fillStyle="#96684c";g.fillRect(0,0,w,h); // Gemini 岩壁：受光 #D98A54 / 暗部 #7A4E48，albedo 略壓暗留給日光
   for(let y=0;y<h;){const bh=18+R()*46;const t=R();
-    g.fillStyle=["#756e63","#655e55","#7c7468","#5d574f","#706557","#686258"][(R()*6)|0];
+    g.fillStyle=["#a97652","#85543f","#b3805a","#7a4e48","#9c6c4e","#8a5a44"][(R()*6)|0];
     g.beginPath();g.moveTo(0,y);
     for(let x=0;x<=w;x+=16)g.lineTo(x,y+Math.sin(x*.02+t*9)*5+(R()-.5)*4);
     for(let x=w;x>=0;x-=16)g.lineTo(x,y+bh+Math.sin(x*.02+t*9)*5+(R()-.5)*4);
     g.closePath();g.fill();
-    g.globalAlpha=.5;g.fillStyle="#3f3a34";g.fillRect(0,y+bh-2,w,2.4);
-    g.globalAlpha=.34;g.fillStyle="#a79c8b";g.fillRect(0,y,w,2);g.globalAlpha=1;y+=bh}
-  kernel.speckle(g,w,h,2600,["#575149","#837a6c","#4c4740","#8f8474","#6a5f4e"],1,7,.5,R);
-  kernel.speckle(g,w,h,220,["#5c6650","#4d5a45","#77613f"],3,16,.28,R);          // lichen / rust wash
-  kernel.speckle(g,w,h,90,["#98a0a2","#aeb6b4"],2,9,.22,R);                     // frost dusting
-  cracks(g,w,h,46,"#37332d",R,1.4);cracks(g,w,h,20,"#2c2823",R,2.2);
+    g.globalAlpha=.5;g.fillStyle="#54382e";g.fillRect(0,y+bh-2,w,2.4);
+    g.globalAlpha=.34;g.fillStyle="#e0aa76";g.fillRect(0,y,w,2);g.globalAlpha=1;y+=bh}
+  kernel.speckle(g,w,h,2600,["#7a4e48","#c08a5e","#6b4438","#d98a54","#8a5a44"],1,7,.5,R);
+  kernel.speckle(g,w,h,220,["#3c5a37","#4d5a45","#8a5a34"],3,16,.28,R);          // 藤綠苔痕 / 鏽洗
+  kernel.speckle(g,w,h,90,["#cbb49a","#e0c8a8"],2,9,.22,R);                     // 暖塵
+  cracks(g,w,h,46,"#4c3428",R,1.4);cracks(g,w,h,20,"#3c2820",R,2.2);
   for(let i=0;i<700;i++){g.globalAlpha=.12+R()*.2;g.strokeStyle=R()>.5?"#8d8271":"#45403a";g.lineWidth=1;
     const x=R()*w,y=R()*h;g.beginPath();g.moveTo(x,y);g.lineTo(x+6+R()*16,y+(R()-.5)*5);g.stroke()}g.globalAlpha=1;});
 
 
 kernel.chiselC = kernel.cnv(512,512,(g,w,h)=>{const R=kernel.mulberry(23);   // hand-cut rock dwelling facade
-  g.fillStyle="#7a7062";g.fillRect(0,0,w,h);
-  kernel.speckle(g,w,h,1500,["#6a6054","#8a7f6e","#5e554a","#938773"],2,12,.5,R);
+  g.fillStyle="#9a7254";g.fillRect(0,0,w,h); // 暖砂岩屋面
+  kernel.speckle(g,w,h,1500,["#85543f","#b3805a","#7a4e48","#c08a5e"],2,12,.5,R);
   for(let y=6;y<h;y+=13)for(let x=0;x<w;x+=9){                        // chisel scallops
     const jx=x+(R()-.5)*6,jy=y+(R()-.5)*5;
     g.globalAlpha=.3+R()*.35;g.strokeStyle="#4e463c";g.lineWidth=1.6;
@@ -90,11 +113,11 @@ kernel.chiselC = kernel.cnv(512,512,(g,w,h)=>{const R=kernel.mulberry(23);   // 
 
 
 kernel.stoneC = kernel.cnv(512,512,(g,w,h)=>{const R=kernel.mulberry(37);    // ashlar blocks
-  g.fillStyle="#45413c";g.fillRect(0,0,w,h);
+  g.fillStyle="#5c4636";g.fillRect(0,0,w,h);
   const bh=64;let row=0;
   for(let y=0;y<h;y+=bh,row++){let x=row%2?-60:0;
     while(x<w){const bw=96+R()*70;const t=R();
-      g.fillStyle=["#7d766c","#726b61","#857d71","#6b6459","#7a7163"][(R()*5)|0];
+      g.fillStyle=["#a07a5c","#937052","#ac8664","#87644a","#9c7658"][(R()*5)|0];
       g.fillRect(x+3,y+3,bw-6,bh-6);
       const gr=g.createLinearGradient(x,y,x,y+bh);
       gr.addColorStop(0,"rgba(255,246,230,.20)");gr.addColorStop(.25,"rgba(255,255,255,0)");
@@ -109,13 +132,13 @@ kernel.stoneC = kernel.cnv(512,512,(g,w,h)=>{const R=kernel.mulberry(37);    // 
       x+=bw}}
   cracks(g,w,h,12,"#33302a",R,1.3);});
 
-kernel.woodC = woodCanvas(41,"#6b4c2e","#3d2812","#8a6844",5);
+kernel.woodC = woodCanvas(41,"#5e4032","#38261a","#b57d4f",5); // Gemini 木：基色 #5E4032 / 受光邊 #B57D4F
 
-kernel.logC = woodCanvas(43,"#5c4630","#33241280".slice(0,7),"#7d6444",1);
+kernel.logC = woodCanvas(43,"#5e4032","#33241a","#a8764c",1);
 
 
 kernel.barkC = kernel.cnv(512,512,(g,w,h)=>{const R=kernel.mulberry(53);
-  g.fillStyle="#463723";g.fillRect(0,0,w,h);
+  g.fillStyle="#4e3826";g.fillRect(0,0,w,h);
   for(let i=0;i<190;i++){let x=R()*w;const wd=5+R()*17;const t=R();
     g.fillStyle=["#54432c","#3d2f1e","#605034","#332716","#6b5a3e"][(R()*5)|0];
     g.beginPath();g.moveTo(x,-10);
@@ -185,7 +208,7 @@ kernel.slateC = kernel.cnv(512,512,(g,w,h)=>{const R=kernel.mulberry(73);
 
 kernel.windowC = kernel.cnv(128,192,(g,w,h)=>{const R=kernel.mulberry(79);
   const gr=g.createRadialGradient(w/2,h*.58,6,w/2,h*.55,w*.95);
-  gr.addColorStop(0,"#ffe9bb");gr.addColorStop(.45,"#f7b95e");gr.addColorStop(1,"#9c5416");
+  gr.addColorStop(0,"#fff0c4");gr.addColorStop(.45,"#ffc857");gr.addColorStop(1,"#9c5416"); // 燈籠 #FFC857
   g.fillStyle=gr;g.fillRect(0,0,w,h);
   g.globalAlpha=.5;g.fillStyle="#7a3f0e";                       // interior silhouettes
   g.fillRect(8,h*.66,30,h*.34);g.beginPath();g.arc(w*.72,h*.6,11,0,7);g.fill();
@@ -297,6 +320,12 @@ kernel.glowC = kernel.cnv(128,128,(g,w,h)=>{
   const gr=g.createRadialGradient(64,64,0,64,64,64);
   gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.25,"rgba(255,255,255,.55)");
   gr.addColorStop(.6,"rgba(255,255,255,.14)");gr.addColorStop(1,"rgba(255,255,255,0)");
+  g.fillStyle=gr;g.fillRect(0,0,w,h)});
+
+/* 夜燈暖色光暈：徑向漸層至邊緣全透明，Sprite 不再是米黃方塊 */
+kernel.haloC = kernel.cnv(128,128,(g,w,h)=>{
+  const gr=g.createRadialGradient(64,64,0,64,64,64);
+  for(const [at,col] of HALO_STOPS) gr.addColorStop(at,col);
   g.fillStyle=gr;g.fillRect(0,0,w,h)});
 
 kernel.smokeC = kernel.cnv(128,128,(g,w,h)=>{const R=kernel.mulberry(109);

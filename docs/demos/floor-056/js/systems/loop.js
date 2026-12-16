@@ -28,8 +28,14 @@ function loop(){
       lookTarget=kernel.updatePrompts();
       const dSnake=kernel.P.pos.distanceTo(kernel.snake.headPos);
       if(!lookTarget&&dSnake<44&&kernel.snake.dead===0)lookTarget=kernel.snake.headPos;
-      if(kernel.snake.dead===0&&dSnake<42)kernel.$("boss").classList.add("on");
-      else if(dSnake>54)kernel.$("boss").classList.remove("on");
+      /* Gemini：村內安全區隱藏 Geocrawler 血條 HUD；近距離（<30m）/仇恨/戰鬥才顯示，
+         離開 40m 且無仇恨才收起（遲滯避免閃爍）。combat 受擊時直接加 on，條件與此一致 */
+      const inVillage=Math.hypot(kernel.P.pos.x,kernel.P.pos.z)<(kernel.WALL_R||36);
+      const snakeEngaged=kernel.snake.alert>=1||!!kernel.snake.attack||kernel.snake.hitT>0;
+      if(kernel.snake.dead===0&&(!inVillage||kernel.snake.attack)&&(dSnake<30||snakeEngaged))
+        kernel.$("boss").classList.add("on");
+      else if((inVillage&&!kernel.snake.attack)||(dSnake>40&&!snakeEngaged)||kernel.snake.dead>0)
+        kernel.$("boss").classList.remove("on");
       if(kernel.night>.55&&dSnake<42&&kernel.snake.dead===0&&!kernel.silenceShown){
         kernel.silenceShown=true;
         kernel.subtitle("","蟲鳴，驟然停了。",3.2);
@@ -39,7 +45,10 @@ function loop(){
     }
     kernel.animatePlayer(dt,time,lookTarget);
     kernel.animateNPCs(dt,time);
+    if(typeof kernel.updateExpansion==="function")kernel.updateExpansion(dt,time);
+    if(typeof kernel.updateArtPolish==="function")kernel.updateArtPolish(dt,time);
     kernel.updateCreatures(dt,time);
+    if(kernel.updateBoss)kernel.updateBoss(dt,time);
     /* serpent state */
     if(kernel.snake.sleeping&&kernel.snake.dead===0)kernel.snake.sleepT=kernel.damp(kernel.snake.sleepT,1,.14,dt);
     kernel.snake.awake=1-kernel.snake.sleepT;
@@ -128,6 +137,22 @@ window.__floor56={renderer: kernel.renderer,scene: kernel.scene,camera: kernel.c
   setNight:v=>{kernel.nightT=v;kernel.night=v},getNight:()=>kernel.night,
   getDialogue:()=>kernel.dialogue,getPrompt:()=>kernel.currentPrompt,
   setDoor:v=>{kernel.doorTarget=v;kernel.doorOpen=v;kernel.doorS.rotation.y=-v*1.68;kernel.updateDoorColliders()},
+  expansion:()=>({state:kernel.expState,buildings:(kernel.buildings||[]).map(b=>({id:b.id,name:b.name,
+      doorOpen:b.door?b.door.open:null,door:{x:b.door.cx,z:b.door.cz},spots:b.spots})),
+    explore:kernel.explore?{chests:kernel.explore.chests.map(c=>({id:c.id,opened:c.opened,x:c.x,z:c.z})),
+      stelae:kernel.explore.stelae.map(s=>({id:s.id,done:s.done})),
+      viewpoints:kernel.explore.viewpoints.map(v=>({id:v.id,done:v.done})),
+      devices:Object.fromEntries(Object.entries(kernel.explore.devices).map(([k,v])=>
+        [k,Array.isArray(v)?v.map(l=>({on:l.on})):{on:v.on,open:v.open,up:v.up,raised:v.raised,lift:v.lift}]))}:null,
+    npcSched:kernel.npcs.map(n=>({name:n.name,title:n.title,x:n.pos.x,z:n.pos.z,
+      mode:n.sched?n.sched.mode:null,building:n.sched&&n.sched.building?n.sched.building.id:null,
+      inside:kernel.buildingAt?!!kernel.buildingAt(n.pos.x,n.pos.z,n.pos.y):null})),
+    schedTeleports:kernel.schedTeleports||0,well:kernel.wellState,
+    escort:kernel.escortState,statue:kernel.masonStatue?kernel.masonStatue.stage:null}),
+  expHooks:{forceNpcIndoor:kernel.forceNpcIndoor,startChisel:kernel.startChiselGame,
+    startWellDraw:kernel.startWellDraw,rhythmHit:kernel.rhythmHit,rhythmState:kernel.rhythmState,rhythmJudge:kernel.rhythmJudge,
+    startEscort:kernel.startEscort,ringBell:kernel.ringBell,buyItem:kernel.buyItem,
+    sellItem:kernel.sellItem,openChest:kernel.openChestById,resetSave:kernel.resetExpansionSave},
   getDoor:()=>({open:kernel.doorOpen,target:kernel.doorTarget}),
   teleport:(x,z,y,yaw)=>{kernel.P.pos.set(x,y==null?kernel.groundH(x,z):y,z);kernel.P.vel.set(0,0,0);
     kernel.P.vy=0;kernel.P.grounded=true;if(yaw!=null)kernel.P.yaw=yaw;return kernel.P.pos},
