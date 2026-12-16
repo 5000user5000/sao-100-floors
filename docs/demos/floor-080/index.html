@@ -146,11 +146,14 @@ import { launchLinkStartLogin } from "../../shared/link-start-login.js";
 import { createPropLoader } from "./prop-loader.js";
 import { AincradClock, jstToMs, starInfo, getStarCatalog } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
-import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=f10c";
-import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=f10c";
-import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdPropLoader } from "./materials.js?v=f10c";
-import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=f10c";
-import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, sunElevationDeg } from "./sky.js?v=f10c";
+import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=f10d";
+import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=f10d";
+import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdPropLoader } from "./materials.js?v=f10d";
+import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=f10d";
+import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, sunElevationDeg } from "./sky.js?v=f10d";
+import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=f10d";
+import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=f10d";
+import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=f10d";
 // F-10b：lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
   compositeMat: { get: () => compositeMat },
@@ -166,6 +169,20 @@ Object.defineProperties(ctx, {
   shaftMat: { get: () => shaftMat },
   tdPostMesh: { get: () => tdPostMesh },
   tdTopRailMesh: { get: () => tdTopRailMesh },
+  EYE_H: { get: () => EYE_H },
+  _heroInputDone: { get: () => _heroInputDone },
+  brazierLights: { get: () => brazierLights },
+  controls: { get: () => controls },
+  glowNodes: { get: () => glowNodes },
+  mode: { get: () => mode },
+  outerBrazierCenters: { get: () => outerBrazierCenters },
+  player: { get: () => player },
+  setMode: { get: () => setMode },
+  spawnPoints: { get: () => spawnPoints },
+  stopHeroBreathing: { get: () => stopHeroBreathing },
+  tdHallBlend: { get: () => tdHallBlend },
+  teleportWalk: { get: () => teleportWalk },
+  windClock: { get: () => windClock },
 });
 
 // TD-3h：LINK START 進場流程（帶自動化參數時跳過）
@@ -322,347 +339,6 @@ const GROUND_REGIONS = {
   frostAz: [255.0, 325.0],
   frostR: [260.0, 900.0],
 };
-window.__td = {
-  mats: TD_MATS,
-  maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
-  anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
-  sceneSamples: 0,
-  debugMode: null,
-  post: { ao: true, bloom: true, grade: true, windows: true, props: true, motion: true, shaft: true, sun: true, warning: 0 },
-  shot(name, keepSky = false) { // keepSky：英雄鏡頭／按鈕不鎖定天空時刻，維持現實時間
-    const lockSky = (k) => { if (!keepSky) f80SkyLock(k); };
-    _heroBreathing = false;
-    if (typeof state.tdEmberFrame !== "undefined") state.tdEmberFrame = 0;
-    lockSky("D28"); // F-3s：預設白天鎖定時刻（各機位下面再換）
-    if (camera.fov !== 50) {
-      camera.fov = 50;
-      camera.updateProjectionMatrix();
-    }
-    const selCQ = document.getElementById("selCloudQuality");
-    if (selCQ && selCQ.value !== "medium") {
-      selCQ.value = "medium";
-      selCQ.dispatchEvent(new Event("change"));
-    }
-    const chkL = document.getElementById("chkLabels");
-    if (chkL && chkL.checked) {
-      chkL.checked = false;
-      chkL.dispatchEvent(new Event("change"));
-    }
-    const lookAtMap = (mx0, my0, mz0, mx1, my1, pitch, mz1 = null) => {
-      setMode("walk");
-      player.pos.set(mx0, mz0 + EYE_H, -my0);
-      player.velY = 0;
-      const dx = mx1 - mx0, dz = (-my1) - (-my0);
-      player.yaw = Math.atan2(-dx, -dz);
-      player.pitch = (mz1 !== null)
-        ? Math.atan2(mz1 - (mz0 + EYE_H), Math.hypot(dx, dz))
-        : pitch;
-    };
-    window.__td._lookAtMap = lookAtMap; // 除錯用：任意機位
-    window.__td._cam = { camera, controls, setMode, player }; // 除錯用
-    const ww = runtime.zones.walkway;
-    const spW = spawnPoints.walkway;
-    const spG = spawnPoints.gate;
-    if (name === "S1") {
-      setMode("walk");
-      player.pos.set(ww.startX, ww.floorZ + EYE_H, -ww.startY);
-      player.velY = 0; player.yaw = spW.yaw; player.pitch = -1.016;
-    } else if (name === "S2") {
-      lookAtMap(36.0, 470.0, 0, 36.0, 360.0, -1.016);
-    } else if (name === "S3") {
-      setMode("walk");
-      player.pos.set(ww.startX, ww.floorZ + EYE_H, -ww.startY);
-      player.velY = 0; player.yaw = spW.yaw; player.pitch = -0.12;
-    } else if (name === "S4") {
-      lookAtMap(0, 500, 0, 0, 680, 0.05);
-    } else if (name === "S5") {
-      setMode("walk");
-      player.pos.set(spG.pos[0], spG.pos[1], spG.pos[2]);
-      player.velY = 0; player.yaw = 0; player.pitch = -0.25;
-    } else if (name === "S6") {
-      lookAtMap(-520, 160, 0, -520, 300, -0.35);
-    } else if (name === "S7") {
-      setMode("orbit");
-      camera.position.set(180, 60, 1000);
-      controls.target.set(0, 0, 800);
-      controls.update();
-    } else if (name === "S8") {
-      setMode("walk");
-      player.pos.set(spG.pos[0], spG.pos[1], spG.pos[2]);
-      player.velY = 0; player.yaw = 0.26; player.pitch = 0.60;
-    } else if (name === "H1") {
-      setMode("walk");
-      player.pos.set(-14.0, 0.65 + EYE_H, 1012.0);
-      player.velY = 0; player.yaw = -0.304; player.pitch = 0.0645;
-      camera.fov = 55; camera.updateProjectionMatrix();
-      lockSky("D14");
-      if (!_heroInputDone) _heroBreathing = true;
-    } else if (name === "H2") {
-      lookAtMap(-20.0, -1030.0, 0.65, -330.0, -1060.0, 0.0, 35.0);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("D14");
-    } else if (name === "N1") {
-      setMode("walk");
-      player.pos.set(-14.0, 0.65 + EYE_H, 1012.0);
-      player.velY = 0; player.yaw = -0.304; player.pitch = 0.0645;
-      camera.fov = 55; camera.updateProjectionMatrix();
-      lockSky("NIGHT");
-    } else if (name === "N2") {
-      lookAtMap(0.0, -980.0, 0.0, 0.0, -600.0, 0.0, 3.0);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("NIGHT");
-    } else if (name === "W1") {
-      const b0 = (ww.braziers && ww.braziers[0])
-        ? ww.braziers[0]
-        : (outerBrazierCenters[0]
-          ? { x: outerBrazierCenters[0].mx, y: outerBrazierCenters[0].my, z: ww.floorZ }
-          : { x: ww.startX, y: ww.startY, z: ww.floorZ });
-      const dxS = ww.startX - b0.x, dyS = ww.startY - b0.y;
-      const dS = Math.hypot(dxS, dyS) || 1.0;
-      const w1x = b0.x + (dxS / dS) * 15.0, w1y = b0.y + (dyS / dS) * 15.0;
-      lookAtMap(w1x, w1y, b0.z, b0.x, b0.y, 0.0, b0.z + 2.0);
-      lockSky("D14");
-    } else if (name === "C1") {
-      lookAtMap(0, -1070, 0.15, 0, -1140, -0.055, -2.0);
-    } else if (name === "C2") {
-      lookAtMap(0, -1070, 0.15, 0, -1072.5, -0.60);
-    } else if (name && name.startsWith("C3")) {
-      const stepIdx = Number(name.split("_")[1] || 0);
-      lookAtMap(0, -1070.0 - 0.5 * stepIdx, 0.15, 0, -1140, -0.055, -2.0);
-    } else if (name === "S4W") {
-      lookAtMap(-180, 760, 0, 0, 680, 0.0, 20.0);
-    } else if (name === "A01") {
-      lookAtMap(-10.0, -985.0, 0.0, 0.0, -1045.0, 0.0, 7.0);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("D10");
-    } else if (name === "A02") {
-      state.tdEmberFrame = 0;
-      lookAtMap(52.0, -850.0, 0.0, 40.0, -840.0, 0.0, 1.6);
-      camera.fov = 55; camera.updateProjectionMatrix();
-      lockSky("D10");
-    } else if (name === "A03") {
-      state.tdEmberFrame = 0;
-      lookAtMap(1022.7, -159.4, 6.0, 1031.1, -90.0, 0.0, 7.5);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("D10");
-    } else if (name === "A04") {
-      lookAtMap(1.5, -1212.0, 2.0, -1.5, -1100.0, 0.0, 2.5);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("NIGHT");
-    } else if (name === "A05") {
-      lookAtMap(-30.0, 300.0, 8.0, 0.0, 560.0, 0.0, 30.0);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("D18");
-    } else if (name === "A06") {
-      state.tdEmberFrame = 0;
-      lookAtMap(0.0, 612.0, 82.0, 0.0, 700.0, 0.0, 74.0);
-      camera.fov = 65; camera.updateProjectionMatrix();
-      lockSky("D14");
-    } else if (name === "U1") {
-      lookAtMap(620.0, 500.0, 0.0, 780.0, 650.0, 0.0, 95.0);
-      camera.fov = 70; camera.updateProjectionMatrix();
-      lockSky("D14");
-    } else if (name === "P1") {
-      lookAtMap(-8.0, -1000.0, 0.0, -8.0, -940.0, 0.0, 1.2);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("NIGHT");
-    } else if (name === "P1d") {
-      lookAtMap(-8.0, -1000.0, 0.0, -8.0, -940.0, 0.0, 1.2);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("D18");
-    } else if (name === "E1") {
-      lookAtMap(40.0, -857.0, 0.0, 40.0, -820.5, 0.0, 4.5);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("NIGHT");
-    } else if (name === "E1d") {
-      lookAtMap(40.0, -857.0, 0.0, 40.0, -820.5, 0.0, 4.5);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      
-      lockSky("D14");
-    } else if (name === "E1u") {
-      lookAtMap(40.0, -840.0, 12.7, 40.01, -840.0, -1.553);
-      camera.fov = 110; camera.updateProjectionMatrix();
-      lockSky("NIGHT");
-    } else if (name === "E2") {
-      lookAtMap(53.0, -833.85, 0.4, 1028.5, -41.9, 0.0, 7.4);
-      camera.fov = 50; camera.updateProjectionMatrix();
-      lockSky("NIGHT");
-      const chkBz = document.getElementById("chkBraziers");
-      if (chkBz && !chkBz.checked) { chkBz.checked = true; chkBz.onchange({ target: chkBz }); }
-    } else if (name === "X1") {
-      lookAtMap(88.0, -880.0, 0.0, 40.0, -842.0, 0.0, 7.0);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("NIGHT");
-    } else if (name === "X1d") {
-      lookAtMap(88.0, -880.0, 0.0, 40.0, -842.0, 0.0, 7.0);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("D14");
-    } else if (name === "SKYN") { // F-3s.8：北緣外側往北看 35°，紅玉星在畫面中央
-      lookAtMap(0.0, 1040.0, 0.0, 0.0, 1100.0, 0.6109);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("STAR");
-    } else if (name === "SKYS") { // 南緣往南看 30.5°，空白名板在畫面中央
-      lookAtMap(0.0, -1040.0, 0.0, 0.0, -1100.0, 0.5323);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("STAR");
-    } else if (name === "SKY1") { // 懸橋上的星空與遮擋
-      lookAtMap(0.0, -1200.0, 0.0, 0.0, -1400.0, 0.0, 260.0);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("STAR");
-    } else if (name === "SKY2") { // 從主城隔著穹頂看外緣
-      lookAtMap(0.0, -800.0, 0.0, 0.0, -1300.0, 0.0, 420.0);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("STAR");
-    } else if (name === "SKY4") { // T-45：名板前往北看（仰角 58°），邊緣在畫面中心下方 5.5° 左右
-      lookAtMap(-2.9, -1217.5, 0.15, -2.9, -1100.0, 1.0123);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("STAR");
-    } else if (name === "SKYG") { // T-45：閘門口往北看（仰角 80°），邊緣約 82°
-      lookAtMap(0.0, -1045.0, 0.15, 0.0, -1000.0, 1.3963);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("STAR");
-    } else if (name === "SKYW") { // T-45.5 E：西側 270° 的 atan 接縫（外側鋼板立面），從外面往上看（懸停）
-      lookAtMap(-1250.0, 0.0, 0.0, -1000.0, 0.0, 0.82);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("D28");
-    } else if (name === "SKYST") { // T-45.5 G：北緣甲板往上看螺旋鋼梯穿進第 81 層底板（懸停）
-      lookAtMap(0.0, 726.0, 68.0, 0.0, 740.0, 1.3963);
-      camera.fov = 60; camera.updateProjectionMatrix();
-      lockSky("D28");
-    } else if (name === "HZ1") { // 往南看雲海：體積雲淡出、接上共用雲帶的接縫
-      lookAtMap(0.0, -1040.0, 0.0, 0.0, -1500.0, -0.10);
-      camera.fov = 60; camera.updateProjectionMatrix();
-    } else if (name === "HZ2") { // 往北橫看整層：遠景加霧之後的顏色
-      lookAtMap(0.0, -1040.0, 0.0, 0.0, 0.0, 0.03);
-      camera.fov = 60; camera.updateProjectionMatrix();
-    } else if (name === "SUN1" || name === "SUN1o") { // 正對太陽（方位 80°、仰角 28°）；SUN1o 左轉 60°
-      lookAtMap(1022.7, -159.4, 6.0, 1121.2, -142.0, 0.49);
-      if (name === "SUN1o") player.yaw += Math.PI / 3;
-      camera.fov = 60; camera.updateProjectionMatrix();
-    } else if (name === "H1k") { // H1 的相機，黃昏
-      window.__td.shot("H1");
-      lockSky("DUSK");
-    }
-    // ?tdTime=<代號> 覆寫鎖定時刻（F-0.5 的日夜各一張）；沒有 tdTime 時用上面各機位的預設
-    const _tt = new URLSearchParams(location.search).get("tdTime");
-    if (_tt && F80_SKY_T[_tt]) lockSky(_tt);
-    _tdHoverLock = (name === "A06" || name === "E1u" || name === "SKYN" || name === "SKYS" || name === "SUN1" || name === "SKYST" || name === "SKYW");
-    if (window.__td?.updatePropLod) window.__td.updatePropLod(true);
-    return { shot: name, mode, pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch, fov: camera.fov };
-  },
-  _debugSaved: null,
-  setDebug(dbgMode) {
-    const map = { albedo: 1.0, snow: 2.0, rust: 3.0, wear: 4.0, age: 5.0, seam: 6.0 };
-    const lMap = { sunvis: 1, ambvis: 2 };
-    const val = map[dbgMode] || 0.0;
-    const lVal = lMap[dbgMode] || 0;
-    if (val > 0.0 || lVal > 0) {
-      if (!this._debugSaved) {
-        this._debugSaved = {
-          toneMapping: renderer.toneMapping,
-          compositeToneMapped: compositeMat.toneMapped,
-          fog: scene.fog,
-          cloudQuality: state.cloudQuality,
-          windVisible: windLines.visible,
-        };
-      }
-      renderer.toneMapping = THREE.NoToneMapping;
-      compositeMat.toneMapped = false;
-      compositeMat.needsUpdate = true;
-      scene.fog = null;
-      state.cloudQuality = "off";
-      const selCQ = document.getElementById("selCloudQuality");
-      if (selCQ) selCQ.value = "off";
-      syncSceneRTQuality();
-      resizeCloudTargets();
-      windLines.visible = false;
-      this.debugMode = dbgMode;
-    } else {
-      if (this._debugSaved) {
-        renderer.toneMapping = this._debugSaved.toneMapping;
-        compositeMat.toneMapped = this._debugSaved.compositeToneMapped;
-        compositeMat.needsUpdate = true;
-        scene.fog = this._debugSaved.fog;
-        const selCQ = document.getElementById("selCloudQuality");
-        if (selCQ) {
-          selCQ.value = this._debugSaved.cloudQuality;
-          selCQ.dispatchEvent(new Event("change"));
-        } else {
-          state.cloudQuality = this._debugSaved.cloudQuality;
-        }
-        windLines.visible = this._debugSaved.windVisible;
-        this._debugSaved = null;
-      }
-      this.debugMode = null;
-    }
-    for (const m of allSurfaceMats) {
-      if (m.userData?.tdUniforms?.uTdDebug) m.userData.tdUniforms.uTdDebug.value = val;
-    }
-    TD_LIGHT.uTdDbgLight.value = lVal;
-    return this.debugMode;
-  },
-  lightOrder() {
-    return scene.children
-      .filter((c) => c.isDirectionalLight)
-      .map((c) => (c === sunLight ? "sunLight" : (c === cloudBounceLight ? "cloudBounceLight" : (c.name || "dirLight"))));
-  },
-  roofBakeMs: 0,
-  roofDebug(show) {
-    let cv = document.getElementById("tdRoofDebug");
-    const nextShow = (typeof show === "boolean") ? show : (!cv || cv.style.display === "none");
-    if (!nextShow) {
-      if (cv) cv.style.display = "none";
-      return false;
-    }
-    if (!TD_LIGHT.uTdRoofTex.value) return false;
-    if (!cv) {
-      cv = document.createElement("canvas");
-      cv.id = "tdRoofDebug";
-      cv.width = 512;
-      cv.height = 512;
-      cv.style.cssText = "position:fixed;right:12px;bottom:12px;width:512px;height:512px;border:1px solid #7cd4ff;z-index:50;pointer-events:none;";
-      document.body.appendChild(cv);
-    }
-    cv.style.display = "block";
-    const dbgRT = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false });
-    const dbgMat = new THREE.ShaderMaterial({
-      uniforms: { uTex: TD_LIGHT.uTdRoofTex, uOff: TD_LIGHT.uTdRoofOff },
-      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-      fragmentShader: `
-        precision highp float;
-        varying vec2 vUv;
-        uniform sampler2D uTex;
-        uniform float uOff;
-        void main() {
-          float raw = texture2D(uTex, vUv).r;
-          if (raw < 0.5) { gl_FragColor = vec4(0.04, 0.06, 0.10, 1.0); return; }
-          float h = clamp((raw - uOff + 20.0) / 100.0, 0.08, 1.0);
-          gl_FragColor = vec4(h * 0.65, h * 0.90, h, 1.0);
-        }
-      `,
-      depthTest: false, depthWrite: false,
-    });
-    const dbgScene = new THREE.Scene();
-    dbgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), dbgMat));
-    const prevRT = renderer.getRenderTarget();
-    renderer.setRenderTarget(dbgRT);
-    renderer.render(dbgScene, postCam);
-    const px = new Uint8Array(512 * 512 * 4);
-    renderer.readRenderTargetPixels(dbgRT, 0, 0, 512, 512, px);
-    renderer.setRenderTarget(prevRT);
-    dbgRT.dispose();
-    dbgMat.dispose();
-    const ctx = cv.getContext("2d");
-    const img = ctx.createImageData(512, 512);
-    for (let y = 0; y < 512; y++) {
-      const srcOff = (511 - y) * 512 * 4;
-      img.data.set(px.subarray(srcOff, srcOff + 512 * 4), y * 512 * 4);
-    }
-    ctx.putImageData(img, 0, 0);
-    return true;
-  },
-};
-window.__td._propLoader = tdPropLoader;
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 20, -40);
@@ -982,7 +658,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
     });
     ohm.instanceMatrix.needsUpdate = true;
     ohm.frustumCulled = false;
-    ohm.visible = braziersLit;
+    ohm.visible = state.braziersLit;
     scene.add(ohm);
     glowNodes.push(ohm);
     window.__td._outerHalo = { mat: outerHaloMat, glowNodes };
@@ -1044,43 +720,6 @@ function syncRuntimeSurfaceUniforms() {
   if (pbrMats.hullGearwork?.userData?.tdUniforms) {
     pbrMats.hullGearwork.userData.tdUniforms.uCylCenter.value.set(gw.x, -gw.y);
     pbrMats.hullGearwork.userData.tdUniforms.uCylR.value = gw.r || 160.0;
-  }
-}
-
-let _tdUrlApplied = false;
-function tryApplyTdUrlParams() {
-  if (_tdUrlApplied || !window.__loaded) return;
-  const qs = new URLSearchParams(location.search);
-  const tdQ = qs.get("tdQ");
-  const tdShot = qs.get("tdShot");
-  const tdDebug = qs.get("tdDebug");
-  const tdPost = qs.get("tdPost");
-  const tdTimeQ = qs.get("tdTime");
-  if (!tdQ && !tdShot && !tdDebug && !tdPost && !tdTimeQ && !qs.has("tdPerf") && !TD_FREEZE) { _tdUrlApplied = true; return; }
-  _tdUrlApplied = true;
-  if (!tdShot) f80SkyLock(F80_SKY_T[tdTimeQ] ? tdTimeQ : "D28"); // ?tdPerf= ／ ?tdQ= 沒給 tdTime 時一律 D28，效能數字才能比較
-  if (tdPost && window.__td?.post) {
-    for (const pair of tdPost.split(",")) {
-      const [k, v] = pair.split(":");
-      if (!k || v === undefined) continue;
-      const key = k.trim();
-      const val = v.trim();
-      if (key === "warning") window.__td.post.warning = Number(val) || 0;
-      else if (key in window.__td.post) window.__td.post[key] = (val !== "0" && val !== "false");
-    }
-  }
-  if (tdShot && window.__td?.shot) {
-    window.__td.shot(tdShot);
-  }
-  if (tdQ && CLOUD_PRESETS[tdQ]) {
-    const selCQ = document.getElementById("selCloudQuality");
-    if (selCQ) {
-      selCQ.value = tdQ;
-      selCQ.dispatchEvent(new Event("change"));
-    }
-  }
-  if (tdDebug && window.__td?.setDebug) {
-    window.__td.setDebug(tdDebug);
   }
 }
 
@@ -3882,9 +3521,9 @@ function getWindState() {
   const a = window.__audioState || {};
   const revSign = (windClock < 20.0) ? 1.0 : -1.0;
   const speed = a.windSpeed ?? 18.0;
-  const precursor = gustPrecursorRem > 0 ? 1.0 - gustPrecursorRem : 0.0;
-  const gust = Math.max(a.gustActive ? 1.0 : 0.0, manualGustRem > 0 ? 1.0 : 0.0, precursor);
-  return { dirX: 0.92 * revSign, dirZ: 0.38 * revSign, speed, gust, precursor, revSign, falcon: falconAlertRem };
+  const precursor = state.gustPrecursorRem > 0 ? 1.0 - state.gustPrecursorRem : 0.0;
+  const gust = Math.max(a.gustActive ? 1.0 : 0.0, state.manualGustRem > 0 ? 1.0 : 0.0, precursor);
+  return { dirX: 0.92 * revSign, dirZ: 0.38 * revSign, speed, gust, precursor, revSign, falcon: state.falconAlertRem };
 }
 
 let motionGroup = null;
@@ -5283,15 +4922,6 @@ function updateGroundDetailLOD(refX, refZ) {
   pools.guidePost.count = cPost; pools.guidePost.instanceMatrix.needsUpdate = true;
 }
 
-function showToast(msg, bg = "rgba(180,45,35,0.92)") {
-  const toast = document.getElementById("toast");
-  toast.textContent = msg;
-  toast.style.background = bg;
-  toast.style.display = "block";
-  clearTimeout(window.__toastTimer);
-  window.__toastTimer = setTimeout(() => { toast.style.display = "none"; }, 3000);
-}
-
 // ───────────────────────── YAML 數據驅動層（W-1 / W-2） ─────────────────────────
 const EYE_H = 1.7;
 
@@ -5557,7 +5187,7 @@ function detectSubZone(mx, my, mz) {
 function formatWeather(subZoneId) {
   const sz = runtime.env.subZones[subZoneId] || { tempOffset: 0.0, windFactor: 1.0 };
   let temp = (state.isDayMode ? runtime.env.dayTemp : runtime.env.nightTemp) + sz.tempOffset;
-  if (!state.isDayMode && braziersLit && subZoneId === "floor-080-outer-truss-walkway") temp += 6.0;
+  if (!state.isDayMode && state.braziersLit && subZoneId === "floor-080-outer-truss-walkway") temp += 6.0;
   const wMin = (runtime.env.windRange[0] * sz.windFactor).toFixed(1);
   const wMax = (runtime.env.windRange[1] * sz.windFactor).toFixed(1);
   return `${state.isDayMode ? "日間" : "夜間"} ${temp.toFixed(1)}°C · 風速 ${wMin}–${wMax} m/s`;
@@ -5569,13 +5199,13 @@ const WALK_SPEED = 1.4;
 const RUN_SPEED = 5.0;
 const GRAVITY = 9.81;
 const player = { pos: new THREE.Vector3(0, EYE_H + 0.5, 1038), velY: 0, yaw: Math.PI, pitch: 0 };
-let _tdHoverLock = false;
-let _heroBreathing = false;
+state._tdHoverLock = false;
+state._heroBreathing = false;
 let _heroInputDone = false;
 function stopHeroBreathing() {
   if (_heroInputDone) return;
   _heroInputDone = true;
-  _heroBreathing = false;
+  state._heroBreathing = false;
 }
 function resetShotFovOnUserMove() {
   if (camera.fov !== 50) {
@@ -5586,12 +5216,12 @@ function resetShotFovOnUserMove() {
 const keys = {};
 const raycaster = new THREE.Raycaster();
 const downVec = new THREE.Vector3(0, -1, 0);
-let walkTimer = 0;
+state.walkTimer = 0;
 
 let hypo = 0.0;
-let potionRem = 0.0;
-let brothRem = 0.0;
-let braziersLit = true;
+state.potionRem = 0.0;
+state.brothRem = 0.0;
+state.braziersLit = true;
 let windClock = 0.0;
 
 function teleportWalk(key) {
@@ -5602,7 +5232,7 @@ function teleportWalk(key) {
   player.velY = 0;
   player.yaw = sp.yaw;
   player.pitch = 0;
-  walkTimer = 0;
+  state.walkTimer = 0;
 }
 
 function setMode(next) {
@@ -5624,38 +5254,13 @@ function setMode(next) {
     player.velY = 0;
     player.yaw = sp.yaw;
     player.pitch = 0;
-    walkTimer = 0;
+    state.walkTimer = 0;
   } else {
     document.getElementById("chkF81").checked = false;
     if (f81Node) f81Node.visible = false;
     if (document.pointerLockElement) document.exitPointerLock();
   }
 }
-
-document.getElementById("btnOrbit").onclick = () => setMode("orbit");
-document.getElementById("btnWalk").onclick = () => setMode("walk");
-document.getElementById("btnResetTimer").onclick = () => { walkTimer = 0; };
-document.querySelectorAll("button[data-spawn]").forEach((b) => { b.onclick = () => teleportWalk(b.dataset.spawn);});
-
-const POTION_COUNT = 0;
-const btnPotionEl = document.getElementById("btnPotion");
-btnPotionEl.disabled = POTION_COUNT <= 0;
-
-function togglePotion() {
-  if (POTION_COUNT <= 0) {
-    potionRem = 0;
-    btnPotionEl.classList.remove("active");
-    return;
-  }
-  potionRem = potionRem > 0 ? 0 : 1200;
-  btnPotionEl.classList.toggle("active", potionRem > 0);
-}
-function toggleBroth() {
-  brothRem = brothRem > 0 ? 0 : 1200;
-  document.getElementById("btnBroth").classList.toggle("active", brothRem > 0);
-}
-btnPotionEl.onclick = togglePotion;
-document.getElementById("btnBroth").onclick = toggleBroth;
 
 renderer.domElement.addEventListener("click", () => {
   stopHeroBreathing();
@@ -5708,108 +5313,8 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyE") tryLadderInteract();
 });
 addEventListener("keyup", (e) => { keys[e.code] = false;});
-
-// T-9：建立 8 個 3D 區名 Sprite 標籤（零外部套件，於 1280×720 全景清晰可辨）
-const labelGroup = new THREE.Group();
-labelGroup.visible = false;
-scene.add(labelGroup);
-
-function makeLabelSprite(text, bgHex = "rgba(15, 23, 36, 0.88)", fgHex = "#eef5fc", borderHex = "rgba(160, 195, 230, 0.7)") {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 96;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = bgHex;
-  ctx.strokeStyle = borderHex;
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.roundRect(8, 12, 496, 72, 16);
-  ctx.fill();
-  ctx.stroke();
-  ctx.font = 'bold 38px "Microsoft JhengHei", sans-serif';
-  ctx.fillStyle = fgHex;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, 256, 48);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  // AD-2：固定螢幕比例，讓遠端 F3 與 Boss 標籤在 1280×720 全景下同樣清晰直讀
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, sizeAttenuation: false});
-  const sp = new THREE.Sprite(mat);
-  sp.scale.set(0.24, 0.045, 1);
-  sp.renderOrder = 999;
-  return sp;
-}
-
-function rebuildDistrictLabels() {
-  while (labelGroup.children.length > 0) {
-    const ch = labelGroup.children.pop();
-    if (ch.material?.map) ch.material.map.dispose();
-    if (ch.material) ch.material.dispose();
-  }
-  const entries = [
-    { text: "主城・赫利奧斯破雲站", mx: runtime.zones.helios.x, my: runtime.zones.helios.y, mz: 58, bg: "rgba(38, 52, 72, 0.92)", fg: "#ffd27a", bd: "rgba(255, 210, 122, 0.85)" },
-    { text: "齒輪風道中樞（Boss）", mx: runtime.zones.gearwork.x, my: runtime.zones.gearwork.y, mz: 105, bg: "rgba(74, 54, 28, 0.92)", fg: "#ffe2a3", bd: "rgba(232, 180, 90, 0.85)" },
-    ...runtime.fieldZones.map((fz) => ({
-      text: fz.name, mx: fz.x, my: fz.y, mz: 48,
-      bg: "rgba(18, 28, 42, 0.88)", fg: "#e6f2ff", bd: "rgba(155, 195, 230, 0.72)",
-    })),
-  ];
-  for (const e of entries) {
-    const sp = makeLabelSprite(e.text, e.bg, e.fg, e.bd);
-    sp.position.set(e.mx, e.mz, -e.my);
-    labelGroup.add(sp);
-  }
-}
 rebuildDistrictLabels();
-window.__labelCount = () => labelGroup.children.length;
-
-document.getElementById("toggleUi").onclick = () => { document.getElementById("ui").classList.toggle("open"); };
-document.getElementById("toggleHud").onclick = () => { document.getElementById("hud").classList.toggle("open"); };
-document.getElementById("chkLabels").onchange = (e) => { labelGroup.visible = e.target.checked; };
-
-const ex = document.getElementById("ex"), exv = document.getElementById("exv");
-function applyEx() {
-  const s = +ex.value;
-  root.scale.set(1, s, 1);
-  for (const pl of brazierLights) {
-    if (typeof pl.userData.baseY === "number") pl.position.y = pl.userData.baseY * s;
-  }
-  exv.textContent = s.toFixed(2).replace(/\.00$/, ".0") + "×";
-}
 ex.oninput = applyEx; applyEx();
-
-document.getElementById("chkF81").onchange = (e) => { if (f81Node) f81Node.visible = e.target.checked; };
-document.getElementById("chkWind").onchange = (e) => { windLines.visible = e.target.checked; };
-document.getElementById("chkBraziers").onchange = (e) => {
-  braziersLit = e.target.checked;
-  for (const g of glowNodes) g.visible = braziersLit;
-  for (const pl of brazierLights) pl.visible = pl.userData.always || braziersLit;
-};
-
-// F-3s：天空時刻滑桿（不鎖定，從該時刻起照現實速度走）與「現實時間」按鈕
-document.getElementById("skyHour").oninput = (e) => { state.f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.setSpeed(1); f80Clock.setHours(Number(e.target.value)); };
-document.getElementById("btnSkyReal").onclick = () => { state.f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.sync(); };
-document.getElementById("btnDay").onclick = () => f80SkyLock("D28");
-document.getElementById("btnNight").onclick = () => f80SkyLock("NIGHT");
-
-const views = {
-  top:     { pos: [0, 2600, 1], tgt: [0, 0, 0], flat: true },
-  town:    { pos: [-260, 180, 1280], tgt: [0, 10, 740] },
-  catwalk: { pos: [95, 55, 1260], tgt: [0, 5, 1130] },
-  walkway: { pos: [1220, 110, 220], tgt: [1020, 10, 0] },
-  cistern: { pos: [-820, 140, 260], tgt: [-550, 0, 0] },
-  boss:    { pos: [180, 170, -480], tgt: [0, 68, -680] },
-};
-document.querySelectorAll("button[data-v]").forEach((b) => b.onclick = () => {
-  stopHeroBreathing();
-  if (mode === "walk") setMode("orbit");
-  const v = views[b.dataset.v], s = v.flat ? 1 : +ex.value;
-  camera.position.set(v.pos[0], v.pos[1] * s, v.pos[2]);
-  controls.target.set(v.tgt[0], v.tgt[1] * s, v.tgt[2]);
-});
-document.getElementById("btnViewH1").onclick = () => { stopHeroBreathing(); window.__td.shot("H1", true); };
-document.getElementById("btnViewH2").onclick = () => { stopHeroBreathing(); window.__td.shot("H2", true); };
 
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
@@ -5817,505 +5322,7 @@ addEventListener("resize", () => {
   renderer.setSize(innerWidth, innerHeight);
   resizeCloudTargets();
 });
-
-const hudPos = document.getElementById("hudPos");
-const hudZone = document.getElementById("hudZone");
-const hudWeather = document.getElementById("hudWeather");
-const hudTimer = document.getElementById("hudTimer");
-const hudHypo = document.getElementById("hudHypo");
-const hudRate = document.getElementById("hudRate");
-const hypoBar = document.getElementById("hypoBar");
-const hudBuffs = document.getElementById("hudBuffs");
-const hudWindCycle = document.getElementById("hudWindCycle");
-const hudAcoustic = document.getElementById("hudAcoustic");
-const interactPrompt = document.getElementById("interactPrompt");
 let lastT = performance.now();
-
-// ───────────────────────── 純 WebAudio 物理聲景合成（預設靜音，零外部音檔） ─────────────────────────
-let audioCtx = null;
-let audioEnabled = false;
-let audioNodes = null;
-let falconAlertRem = 0.0;
-let manualGustRem = 0.0;
-let gustPrecursorRem = 0.0;
-let screechRem = 0.0;
-let screechCooldown = 3.0;
-let crackleNextT = 0.0;
-let crackleSeed = 80041;
-const crackleRand = () => { crackleSeed = (crackleSeed * 48271) % 2147483647; return (crackleSeed - 1) / 2147483646; };
-let clangCooldown = 6.0;
-let clangEnvRem = 0.0;
-const audioMixer = { wind: 1.0, cable: 1.0, groan: 1.0, creak: 1.0, screech: 1.0, clang: 1.0 };
-
-window.__audioState = {
-  enabled: false, damper: "default",
-  humGain: 0, chimeGain: 0, chimeFreq: 220, windGain: 0, whistleGain: 0,
-  windSpeed: 18.0, gustActive: false, hallBlend: 0, isIndoor: false, domeLowpassHz: 18000, domeAtten: 1.0, proxGain: 1.0,
-  windBodyGain: 0, cableGain: 0, cableSemitoneShift: 0, groanGain: 0, creakGain: 0, screechGain: 0, clangGain: 0,
-  mixer: { ...audioMixer },
-};
-
-function computeStructureProximity(mx, my) {
-  const rimR = runtime.rimRadius || 1050.0;
-  const dRim = Math.abs(Math.hypot(mx, my) - rimR);
-  const cw = runtime.zones.catwalk;
-  const cwMin = Math.min(cw.yStart, cw.yEnd), cwMax = Math.max(cw.yStart, cw.yEnd);
-  const dCatwalk = Math.hypot(mx - (cw.x || 0), my - Math.max(cwMin, Math.min(cwMax, my)));
-  const walkR = runtime.zones.walkway?.arcR || 1035.0;
-  const dWalkway = Math.abs(Math.hypot(mx, my) - walkR);
-  const minDist = Math.min(dRim, dCatwalk, dWalkway);
-  return 0.25 + 0.75 * Math.exp(-minDist / 60.0);
-}
-
-function triggerMetallicClang() {
-  if (!audioEnabled || !audioCtx || !audioNodes) return;
-  const t = audioCtx.currentTime;
-  const base = 155 + Math.random() * 110;
-  const ratios = [1.0, 2.76, 4.13, 5.41];
-  const amps = [0.22, 0.14, 0.09, 0.05];
-  ratios.forEach((r, idx) => {
-    const osc = audioCtx.createOscillator();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(base * r, t);
-    const g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(amps[idx], t + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8 + idx * 0.25);
-    osc.connect(g).connect(audioNodes.clangBus);
-    osc.start(t);
-    osc.stop(t + 3.8);
-});
-  clangEnvRem = 2.8;
-}
-
-function initAudioGraph() {
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return null;
-  const ctx = new Ctx();
-  const master = ctx.createGain();
-  master.gain.value = 0.35;
-  master.connect(ctx.destination);
-
-  // 穹頂防風牆低通 + 衰減匯流排（主城穹頂內切換為 400 Hz 低通與降音）
-  const domeFilter = ctx.createBiquadFilter();
-  domeFilter.type = "lowpass";
-  domeFilter.frequency.value = 18000.0;
-  domeFilter.Q.value = 0.7;
-  const domeGain = ctx.createGain();
-  domeGain.gain.value = 1.0;
-  domeFilter.connect(domeGain).connect(master);
-
-  // 空間感 ConvolverNode（程序化 1.8 秒衰減殘響，營造空曠高空感）
-  const revLen = Math.floor(ctx.sampleRate * 1.8);
-  const revBuf = ctx.createBuffer(2, revLen, ctx.sampleRate);
-  let rSeed = 8080;
-  for (let c = 0; c < 2; c++) {
-    const data = revBuf.getChannelData(c);
-    for (let i = 0; i < revLen; i++) {
-      rSeed = (rSeed * 1664525 + 1013904223) >>> 0;
-      const w = (rSeed / 4294967296) * 2 - 1;
-      data[i] = w * Math.exp((-i / ctx.sampleRate) * 2.6);
-    }
-  }
-  const convolver = ctx.createConvolver();
-  convolver.buffer = revBuf;
-  const reverbSend = ctx.createGain();
-  reverbSend.gain.value = 0.28;
-  reverbSend.connect(convolver).connect(domeFilter);
-
-  // 共用確定性 2 秒白噪音與粉紅噪音緩衝
-  const sampleCount = ctx.sampleRate * 2;
-  const whiteBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
-  const pinkBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
-  const wCh = whiteBuf.getChannelData(0);
-  const pCh = pinkBuf.getChannelData(0);
-  let seed = 80;
-  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-  for (let i = 0; i < sampleCount; i++) {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const white = (seed / 4294967296) * 2 - 1;
-    wCh[i] = white;
-    b0 = 0.99886 * b0 + white * 0.0555179;
-    b1 = 0.99332 * b1 + white * 0.0750759;
-    b2 = 0.96900 * b2 + white * 0.1538520;
-    b3 = 0.86650 * b3 + white * 0.3104856;
-    b4 = 0.55000 * b4 + white * 0.5329522;
-    b5 = -0.7616 * b5 - white * 0.0168980;
-    pCh[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11));
-    b6 = white * 0.115926;
-  }
-
-  // TD-4l-4：餘燼亭室內聲床（程序化，不經 domeFilter，直接進 master）
-  // 爐火劈啪：白噪音 → 帶通 2.5 kHz Q1.2 → 突波包絡（updateAcousticState 排程）→ gain 0.16×hallBlend
-  const crackleSrc = ctx.createBufferSource();
-  crackleSrc.buffer = whiteBuf;
-  crackleSrc.loop = true;
-  const crackleBp = ctx.createBiquadFilter();
-  crackleBp.type = "bandpass"; crackleBp.frequency.value = 2500.0; crackleBp.Q.value = 1.2;
-  const crackleEnv = ctx.createGain();
-  crackleEnv.gain.value = 0.0;
-  const crackleGain = ctx.createGain();
-  crackleGain.gain.value = 0.0;
-  crackleSrc.connect(crackleBp).connect(crackleEnv).connect(crackleGain).connect(master);
-  crackleSrc.start();
-  // 人聲嘈雜：粉紅噪音 → 帶通 300～1200 Hz（中心 600、Q 0.5）→ 0.3 Hz 慢速調變 → gain 0.05×hallBlend
-  const murmurSrc = ctx.createBufferSource();
-  murmurSrc.buffer = pinkBuf;
-  murmurSrc.loop = true;
-  const murmurBp = ctx.createBiquadFilter();
-  murmurBp.type = "bandpass"; murmurBp.frequency.value = 600.0; murmurBp.Q.value = 0.5;
-  const murmurMod = ctx.createGain();
-  murmurMod.gain.value = 0.7;
-  const murmurLfo = ctx.createOscillator();
-  murmurLfo.frequency.value = 0.3;
-  const murmurLfoDepth = ctx.createGain();
-  murmurLfoDepth.gain.value = 0.3;
-  murmurLfo.connect(murmurLfoDepth).connect(murmurMod.gain);
-  const murmurGain = ctx.createGain();
-  murmurGain.gain.value = 0.0;
-  murmurSrc.connect(murmurBp).connect(murmurMod).connect(murmurGain).connect(master);
-  murmurSrc.start();
-  murmurLfo.start();
-
-  // Layer 0a: 52 Hz 外殼鋼樑低頻共振 + 104 Hz / 156 Hz 泛音（保留既有層）
-  const humGain = ctx.createGain();
-  humGain.gain.value = 0.0;
-  humGain.connect(domeFilter);
-  for (const [freq, ratio] of [[52.0, 1.0], [104.0, 0.35], [156.0, 0.15]]) {
-    const osc = ctx.createOscillator();
-    osc.type = "sine";
-    osc.frequency.value = freq;
-    const g = ctx.createGain();
-    g.gain.value = ratio;
-    osc.connect(g).connect(humGain);
-    osc.start();
-  }
-
-  // Layer 0b: 220 Hz 風鳴預警管（tuned_chime；保留既有層）
-  const chimeOsc = ctx.createOscillator();
-  chimeOsc.type = "triangle";
-  chimeOsc.frequency.value = 220.0;
-  const chimeFilter = ctx.createBiquadFilter();
-  chimeFilter.type = "bandpass";
-  chimeFilter.frequency.value = 220.0;
-  chimeFilter.Q.value = 6.0;
-  const chimeGain = ctx.createGain();
-  chimeGain.gain.value = 0.0;
-  chimeOsc.connect(chimeFilter).connect(chimeGain).connect(domeFilter);
-  chimeOsc.start();
-
-  // Layer 0c: 20 秒風道最後 3 秒洩氣哨音（保留既有層）
-  const whistleOsc = ctx.createOscillator();
-  whistleOsc.type = "sine";
-  whistleOsc.frequency.value = 920.0;
-  const whistleGain = ctx.createGain();
-  whistleGain.gain.value = 0.0;
-  whistleOsc.connect(whistleGain).connect(domeFilter);
-  whistleOsc.start();
-
-  // Layer 1: 破風聲（低頻轟鳴 150 Hz 低通粉紅雜訊 + Q=5.5 300~900 Hz 呼嘯）
-  const pinkSrc = ctx.createBufferSource();
-  pinkSrc.buffer = pinkBuf;
-  pinkSrc.loop = true;
-  const rumbleFilter = ctx.createBiquadFilter();
-  rumbleFilter.type = "lowpass";
-  rumbleFilter.frequency.value = 150.0;
-  const rumbleGain = ctx.createGain();
-  rumbleGain.gain.value = 0.0;
-  pinkSrc.connect(rumbleFilter).connect(rumbleGain).connect(domeFilter);
-  pinkSrc.start();
-
-  const whiteSrc = ctx.createBufferSource();
-  whiteSrc.buffer = whiteBuf;
-  whiteSrc.loop = true;
-  const windFilter = ctx.createBiquadFilter();
-  windFilter.type = "bandpass";
-  windFilter.frequency.value = 520.0;
-  windFilter.Q.value = 5.5;
-  const windGain = ctx.createGain();
-  windGain.gain.value = 0.0;
-  whiteSrc.connect(windFilter).connect(windGain).connect(domeFilter);
-  windGain.connect(reverbSend);
-  whiteSrc.start();
-
-  // Layer 2: 鋼索嘯音（4 條高 Q 帶通風弦，依風速成正比，陣風前 1 秒升半音）
-  const cableBaseFreqs = [240.0, 360.0, 540.0, 780.0];
-  const cableGain = ctx.createGain();
-  cableGain.gain.value = 0.0;
-  cableGain.connect(domeFilter);
-  cableGain.connect(reverbSend);
-  const cableFilters = cableBaseFreqs.map((f, idx) => {
-    const bp = ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = f;
-    bp.Q.value = 18.0 + idx * 2.0;
-    const g = ctx.createGain();
-    g.gain.value = 0.32 - idx * 0.05;
-    whiteSrc.connect(bp).connect(g).connect(cableGain);
-    return { bp, base: f };
-});
-
-  // Layer 3: 鋼樑擠壓呻吟（40-120 Hz 鋸齒波 + 共振低通 + 慢速音高彎曲 LFO）
-  const groanOsc = ctx.createOscillator();
-  groanOsc.type = "sawtooth";
-  groanOsc.frequency.value = 62.0;
-  const groanLfo = ctx.createOscillator();
-  groanLfo.type = "sine";
-  groanLfo.frequency.value = 0.18;
-  const groanLfoGain = ctx.createGain();
-  groanLfoGain.gain.value = 14.0;
-  groanLfo.connect(groanLfoGain).connect(groanOsc.frequency);
-  const groanFilter = ctx.createBiquadFilter();
-  groanFilter.type = "lowpass";
-  groanFilter.frequency.value = 180.0;
-  groanFilter.Q.value = 4.5;
-  const groanGain = ctx.createGain();
-  groanGain.gain.value = 0.0;
-  groanOsc.connect(groanFilter).connect(groanGain).connect(domeFilter);
-  groanGain.connect(reverbSend);
-  groanOsc.start();
-  groanLfo.start();
-
-  // Layer 4: 吱嘎聲（黏滑摩擦：20-80 Hz 變動脈衝串 + 800-2000 Hz 共振帶通）
-  const creakOsc = ctx.createOscillator();
-  creakOsc.type = "sawtooth";
-  creakOsc.frequency.value = 42.0;
-  const creakLfo = ctx.createOscillator();
-  creakLfo.type = "triangle";
-  creakLfo.frequency.value = 0.31;
-  const creakLfoGain = ctx.createGain();
-  creakLfoGain.gain.value = 24.0;
-  creakLfo.connect(creakLfoGain).connect(creakOsc.frequency);
-  const creakFilter = ctx.createBiquadFilter();
-  creakFilter.type = "bandpass";
-  creakFilter.frequency.value = 1280.0;
-  creakFilter.Q.value = 6.0;
-  const creakGain = ctx.createGain();
-  creakGain.gain.value = 0.0;
-  creakOsc.connect(creakFilter).connect(creakGain).connect(domeFilter);
-  creakOsc.start();
-  creakLfo.start();
-
-  // Layer 5: 金屬撕裂尖嘯（FM 合成 + 高共振雜訊，僅陣風 ≥ 24 m/s 偶發）
-  const screechCar = ctx.createOscillator();
-  screechCar.type = "sine";
-  screechCar.frequency.value = 1680.0;
-  const screechMod = ctx.createOscillator();
-  screechMod.type = "sine";
-  screechMod.frequency.value = 260.0;
-  const screechModGain = ctx.createGain();
-  screechModGain.gain.value = 480.0;
-  screechMod.connect(screechModGain).connect(screechCar.frequency);
-  const screechNoiseBp = ctx.createBiquadFilter();
-  screechNoiseBp.type = "bandpass";
-  screechNoiseBp.frequency.value = 1850.0;
-  screechNoiseBp.Q.value = 10.0;
-  const screechGain = ctx.createGain();
-  screechGain.gain.value = 0.0;
-  screechCar.connect(screechGain).connect(domeFilter);
-  whiteSrc.connect(screechNoiseBp).connect(screechGain);
-  screechGain.connect(reverbSend);
-  screechCar.start();
-  screechMod.start();
-
-  // Layer 6: 遠方金屬撞擊匯流排
-  const clangBus = ctx.createGain();
-  clangBus.gain.value = 1.0;
-  clangBus.connect(domeFilter);
-  clangBus.connect(reverbSend);
-
-  audioCtx = ctx;
-  audioNodes = {
-    master, domeFilter, domeGain, reverbSend,
-    crackleEnv, crackleGain, murmurGain,
-    humGain, chimeOsc, chimeFilter, chimeGain, whistleOsc, whistleGain,
-    rumbleGain, windFilter, windGain,
-    cableFilters, cableGain,
-    groanOsc, groanFilter, groanGain,
-    creakOsc, creakFilter, creakGain,
-    screechCar, screechGain,
-    clangBus,
-  };
-  return ctx;
-}
-
-for (const [id, key] of [
-  ["mixWind", "wind"], ["mixCable", "cable"], ["mixGroan", "groan"],
-  ["mixCreak", "creak"], ["mixScreech", "screech"], ["mixClang", "clang"],
-]) {
-  const el = document.getElementById(id);
-  if (el) el.oninput = () => { audioMixer[key] = parseFloat(el.value); };
-}
-
-document.getElementById("btnSimGust").onclick = () => {
-  manualGustRem = 6.0;
-  gustPrecursorRem = 1.0;
-  screechRem = 1.1;
-  showToast("🌪 模擬 26 m/s 強陣風：鋼索升半音前兆 → 鋼樑擠壓與金屬撕裂尖嘯", "rgba(180, 95, 24, 0.92)");
-};
-
-document.getElementById("btnFalconAlert").onclick = () => {
-  if (document.getElementById("selDamper").value !== "tuned_chime") {
-    showToast("請先將阻尼旗標切換為 tuned_chime 才能觸發 220 Hz 預警音高上移", "rgba(120, 82, 24, 0.92)");
-    return;
-  }
-  falconAlertRem = 5.0;
-  showToast("⚠ 星鐵掠風隼逼近！220 Hz 預警管上移 +1 半音至 233.1 Hz", "rgba(180, 95, 24, 0.92)");
-};
-
-async function setSoundscape(enable, fadeIn = false) {
-  const btn = document.getElementById("btnAudio");
-  if (!audioCtx) initAudioGraph();
-  if (!audioCtx) return;
-  audioEnabled = Boolean(enable);
-  if (audioEnabled) {
-    if (fadeIn && audioNodes?.master) {
-      audioNodes.master.gain.setValueAtTime(0.0, audioCtx.currentTime);
-      audioNodes.master.gain.linearRampToValueAtTime(0.35, audioCtx.currentTime + 2.5);
-    } else if (audioNodes?.master) {
-      audioNodes.master.gain.setValueAtTime(0.35, audioCtx.currentTime);
-    }
-    await audioCtx.resume();
-    btn.textContent = "🔊 聲景：開啟 (WebAudio)";
-    btn.classList.add("active");
-  } else {
-    await audioCtx.suspend();
-    btn.textContent = "🔇 聲景：關閉";
-    btn.classList.remove("active");
-  }
-}
-
-document.getElementById("btnAudio").onclick = async () => {
-  await setSoundscape(!audioEnabled, false);
-};
-
-function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
-  const damper = document.getElementById("selDamper").value;
-  const sz = runtime.env.subZones[subZoneId] || { windFactor: 1.0 };
-  const wf = sz.windFactor;
-  const isIndoor = (subZoneId === runtime.zones.helios.subId);
-  const isGearwork = (subZoneId === runtime.zones.gearwork.subId);
-  const proxGain = computeStructureProximity(mx, my);
-  const hallBlend = tdHallBlend(mx, my); // TD-4l-4
-  if (window.__td) window.__td.hallBlend = hallBlend;
-
-  // 由現有風速範圍、陣風脈衝與 20 秒換向週期驅動即時風速
-  const gustWave = 0.5 + 0.5 * Math.sin(windClock * 0.45) * Math.cos(windClock * 0.19);
-  const wLo = runtime.env.windRange[0] * wf;
-  const wHi = runtime.env.windRange[1] * wf;
-  let effectiveWind = wLo + (wHi - wLo) * gustWave;
-  if (manualGustRem > 0) effectiveWind = Math.max(effectiveWind, 26.0);
-  const gustActive = (effectiveWind >= 24.0) || (manualGustRem > 0);
-  const windNorm = Math.max(0.05, Math.min(1.35, (effectiveWind - 4.0) / 22.0));
-
-  // 陣風前兆：陣風波即將跨過波峰或按下測試按鈕首 1 秒，鋼索升高半音 (×2^(1/12))
-  const nextWave = 0.5 + 0.5 * Math.sin((windClock + 1.0) * 0.45) * Math.cos((windClock + 1.0) * 0.19);
-  const precursor = (gustPrecursorRem > 0) || (nextWave > 0.86 && gustWave <= 0.86);
-  const cablePitchMult = (0.72 + 0.52 * windNorm) * (precursor ? 1.059463 : 1.0);
-
-  const baseHum = 0.22;
-  const humTarget = damper === "locked" ? baseHum * 0.40 : (damper === "tuned_chime" ? 0.10 : baseHum);
-  const chimeTarget = damper === "tuned_chime" ? (isIndoor ? 0.03 : 0.10) : 0.0;
-  const chimeAlertOn = (damper === "tuned_chime" && falconAlertRem > 0);
-  const chimeFreq = chimeAlertOn ? 233.1 : 220.0;
-
-  const windIn = 1.0 - hallBlend; // 廳內風聲淡出
-  const windBodyTarget = (0.04 + 0.24 * windNorm * (0.7 + 0.3 * gustWave)) * audioMixer.wind * windIn;
-  const rumbleTarget = (0.05 + 0.26 * windNorm) * audioMixer.wind * windIn;
-  const windFreq = Math.min(900.0, Math.max(300.0, 300.0 + 480.0 * windNorm));
-  const cableTarget = (0.02 + 0.16 * windNorm) * audioMixer.cable * windIn;
-
-  const nearReversal = (cycleRem <= 1.5 || cycleRem >= 18.5);
-  const groanTarget = ((gustWave > 0.70 || nearReversal || manualGustRem > 0) ? (0.08 + 0.14 * windNorm) : 0.015) * proxGain * audioMixer.groan;
-  const creakTarget = (0.02 + 0.12 * windNorm) * proxGain * audioMixer.creak;
-  const screechTarget = (gustActive && screechRem > 0 ? 0.14 * windNorm : 0.0) * audioMixer.screech;
-  const clangTarget = (clangEnvRem > 0 ? 0.20 : 0.0) * audioMixer.clang;
-
-  const domeLowpassHz = isIndoor ? 400.0 + (220.0 - 400.0) * hallBlend : 18000.0;
-  const domeAtten = isIndoor ? 0.38 + (0.20 - 0.38) * hallBlend : 1.0;
-  // T-48：只有大廳內（hallBlend > 0）變乾；穹頂街道維持 0.28。門檻處不連續，由 setTargetAtTime(0.35 s) 抹平（TECH TD-4l-4，D-113）
-  const reverbTarget = (isIndoor && hallBlend > 0) ? 0.12 + 0.13 * hallBlend : 0.28;
-  const crackleTarget = 0.16 * hallBlend;
-  const murmurTarget = 0.05 * hallBlend;
-
-  // AA-2：20 秒洩氣哨音為迷宮專屬機制，迷宮外歸零 0.0
-  const whistleActive = isGearwork && (cycleRem <= 3.0);
-  const whistleTarget = whistleActive ? 0.14 : 0.0;
-  const whistleFreq = 880.0 + (3.0 - Math.min(3.0, cycleRem)) * 80.0;
-
-  window.__audioState = {
-    enabled: audioEnabled,
-    damper,
-    humGain: Number(humTarget.toFixed(4)),
-    chimeGain: Number(chimeTarget.toFixed(4)),
-    chimeFreq,
-    windGain: Number(windBodyTarget.toFixed(4)),
-    whistleGain: Number(whistleTarget.toFixed(4)),
-    windSpeed: Number(effectiveWind.toFixed(2)),
-    gustActive,
-    isIndoor,
-    domeLowpassHz,
-    domeAtten,
-    hallBlend: Number(hallBlend.toFixed(3)),
-    reverbTarget: Number(reverbTarget.toFixed(4)), // T-48 驗收用（不需要開聲景也讀得到）
-    hudWindSpeed: Number((effectiveWind * (1.0 - hallBlend)).toFixed(2)),
-    proxGain: Number(proxGain.toFixed(4)),
-    windBodyGain: Number(windBodyTarget.toFixed(4)),
-    cableGain: Number(cableTarget.toFixed(4)),
-    cableSemitoneShift: precursor ? 1 : 0,
-    groanGain: Number(groanTarget.toFixed(4)),
-    creakGain: Number(creakTarget.toFixed(4)),
-    screechGain: Number(screechTarget.toFixed(4)),
-    clangGain: Number(clangTarget.toFixed(4)),
-    mixer: { ...audioMixer },
-  };
-
-  const labelMap = {
-    default: "52 Hz + 鋼鐵風聲景",
-    locked: "52 Hz 降噪 -60% + 鋼鐵聲景 (locked)",
-    tuned_chime: chimeAlertOn ? "⚠ 預警上移 233.1 Hz (+1 半音)" : "220 Hz 風鳴預警 + 鋼鐵聲景",
-  };
-  hudAcoustic.textContent = `${labelMap[damper]} · ${(effectiveWind * (1.0 - hallBlend)).toFixed(1)} m/s${isIndoor ? (hallBlend > 0.5 ? " · 室內低通220Hz" : " · 穹頂低通400Hz") : ""}（${audioEnabled ? "播放中" : "靜音"}）`;
-
-  if (audioEnabled && audioCtx && audioNodes) {
-    const t = audioCtx.currentTime;
-    audioNodes.domeFilter.frequency.setTargetAtTime(domeLowpassHz, t, 0.35);
-    audioNodes.domeGain.gain.setTargetAtTime(domeAtten, t, 0.35);
-    audioNodes.reverbSend.gain.setTargetAtTime(reverbTarget, t, 0.35);
-    audioNodes.crackleGain.gain.setTargetAtTime(crackleTarget, t, 0.35);
-    audioNodes.murmurGain.gain.setTargetAtTime(murmurTarget, t, 0.35);
-    // 劈啪突波：每秒 3～7 次、各 15～40 ms，往前排程 0.25 s
-    if (hallBlend > 0.02) {
-      if (crackleNextT < t) crackleNextT = t;
-      while (crackleNextT < t + 0.25) {
-        const dur = 0.015 + 0.025 * crackleRand();
-        const peak = 0.5 + 0.5 * crackleRand();
-        audioNodes.crackleEnv.gain.setValueAtTime(0.0, crackleNextT);
-        audioNodes.crackleEnv.gain.linearRampToValueAtTime(peak, crackleNextT + dur * 0.2);
-        audioNodes.crackleEnv.gain.linearRampToValueAtTime(0.0, crackleNextT + dur);
-        crackleNextT += dur + 1.0 / (3.0 + 4.0 * crackleRand());
-      }
-    }
-    audioNodes.humGain.gain.setTargetAtTime(humTarget, t, 0.08);
-    audioNodes.chimeGain.gain.setTargetAtTime(chimeTarget, t, 0.08);
-    audioNodes.chimeOsc.frequency.setTargetAtTime(chimeFreq, t, 0.08);
-    audioNodes.chimeFilter.frequency.setTargetAtTime(chimeFreq, t, 0.08);
-    audioNodes.rumbleGain.gain.setTargetAtTime(rumbleTarget, t, 0.12);
-    audioNodes.windGain.gain.setTargetAtTime(windBodyTarget, t, 0.12);
-    audioNodes.windFilter.frequency.setTargetAtTime(windFreq, t, 0.12);
-    audioNodes.cableGain.gain.setTargetAtTime(cableTarget, t, 0.10);
-    for (const cf of audioNodes.cableFilters) {
-      cf.bp.frequency.setTargetAtTime(cf.base * cablePitchMult, t, 0.08);
-    }
-    audioNodes.groanGain.gain.setTargetAtTime(groanTarget, t, 0.15);
-    audioNodes.creakGain.gain.setTargetAtTime(creakTarget, t, 0.10);
-    audioNodes.creakFilter.frequency.setTargetAtTime(900.0 + 750.0 * Math.min(1.2, windNorm), t, 0.12);
-    audioNodes.screechGain.gain.setTargetAtTime(screechTarget, t, 0.04);
-    audioNodes.clangBus.gain.setTargetAtTime(audioMixer.clang, t, 0.05);
-    audioNodes.whistleGain.gain.setTargetAtTime(whistleTarget, t, 0.06);
-    audioNodes.whistleOsc.frequency.setTargetAtTime(whistleFreq, t, 0.06);
-  }
-}
 
 function stepSimulation(dt) {
   cloudUniforms.uTime.value += dt;
@@ -6344,20 +5351,20 @@ function stepSimulation(dt) {
   cloudUniforms.uCloudOffset.value.x += 0.92 * driftRate;
   cloudUniforms.uCloudOffset.value.y += 0.38 * driftRate;
   cloudUniforms.uWindDir.value.set(0.92 * revSign, 0.38 * revSign);
-  if (falconAlertRem > 0) falconAlertRem = Math.max(0, falconAlertRem - dt);
-  if (manualGustRem > 0) manualGustRem = Math.max(0, manualGustRem - dt);
-  if (gustPrecursorRem > 0) gustPrecursorRem = Math.max(0, gustPrecursorRem - dt);
-  if (screechRem > 0) screechRem = Math.max(0, screechRem - dt);
-  if (clangEnvRem > 0) clangEnvRem = Math.max(0, clangEnvRem - dt);
-  screechCooldown -= dt;
-  if (screechCooldown <= 0 && ((window.__audioState && window.__audioState.gustActive) || manualGustRem > 0)) {
-    screechRem = 0.6 + Math.random() * 0.8;
-    screechCooldown = 6.0 + Math.random() * 7.0;
+  if (state.falconAlertRem > 0) state.falconAlertRem = Math.max(0, state.falconAlertRem - dt);
+  if (state.manualGustRem > 0) state.manualGustRem = Math.max(0, state.manualGustRem - dt);
+  if (state.gustPrecursorRem > 0) state.gustPrecursorRem = Math.max(0, state.gustPrecursorRem - dt);
+  if (state.screechRem > 0) state.screechRem = Math.max(0, state.screechRem - dt);
+  if (state.clangEnvRem > 0) state.clangEnvRem = Math.max(0, state.clangEnvRem - dt);
+  state.screechCooldown -= dt;
+  if (state.screechCooldown <= 0 && ((window.__audioState && window.__audioState.gustActive) || state.manualGustRem > 0)) {
+    state.screechRem = 0.6 + Math.random() * 0.8;
+    state.screechCooldown = 6.0 + Math.random() * 7.0;
   }
-  clangCooldown -= dt;
-  if (clangCooldown <= 0) {
+  state.clangCooldown -= dt;
+  if (state.clangCooldown <= 0) {
     triggerMetallicClang();
-    clangCooldown = 8.0 + Math.random() * 22.0;
+    state.clangCooldown = 8.0 + Math.random() * 22.0;
   }
 
   if (windLines.visible) {
@@ -6385,10 +5392,10 @@ function stepSimulation(dt) {
   if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
   if (keys["KeyA"] || keys["ArrowLeft"]) move.sub(right);
   if (move.lengthSq() > 0) {
-    _tdHoverLock = false;
+    state._tdHoverLock = false;
     move.normalize().multiplyScalar(speed * dt);
     player.pos.add(move);
-    walkTimer += dt;
+    state.walkTimer += dt;
     // T-38：星穹懸橋鏤空護欄碰撞擋板（防止步行從 2 m 立柱間掉落）
     const cwHalf = (runtime.zones?.catwalk?.w || 6.0) * 0.5 - 0.42;
     const cwEndZ = -(runtime.zones?.catwalk?.yEnd || -1220) - 0.42;
@@ -6399,7 +5406,7 @@ function stepSimulation(dt) {
     tdHallCollide(player.pos);
   }
 
-  if (_tdHoverLock) {
+  if (state._tdHoverLock) {
     player.velY = 0;
   } else if (walkColliders.length > 0) {
     raycaster.set(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), downVec);
@@ -6428,30 +5435,30 @@ function stepSimulation(dt) {
     showToast("墜入雲海！已傳送回轉移門廣場");
   }
 
-  if (potionRem > 0) {
-    potionRem = Math.max(0, potionRem - dt);
-    if (potionRem === 0) document.getElementById("btnPotion").classList.remove("active");
+  if (state.potionRem > 0) {
+    state.potionRem = Math.max(0, state.potionRem - dt);
+    if (state.potionRem === 0) document.getElementById("btnPotion").classList.remove("active");
   }
-  if (brothRem > 0) {
-    brothRem = Math.max(0, brothRem - dt);
-    if (brothRem === 0) document.getElementById("btnBroth").classList.remove("active");
+  if (state.brothRem > 0) {
+    state.brothRem = Math.max(0, state.brothRem - dt);
+    if (state.brothRem === 0) document.getElementById("btnBroth").classList.remove("active");
   }
 
   const mx = player.pos.x, my = -player.pos.z, mz = player.pos.y - EYE_H;
   const zInfo = detectSubZone(mx, my, mz);
-  const nearLitBrazier = braziersLit && outerBrazierCenters.some((b) => Math.hypot(mx - b.mx, my - b.my) <= runtime.warm.brazierRadius);
+  const nearLitBrazier = state.braziersLit && outerBrazierCenters.some((b) => Math.hypot(mx - b.mx, my - b.my) <= runtime.warm.brazierRadius);
   let rate = 1.0;
   if (zInfo.id === runtime.zones.helios.subId) {
     rate = runtime.warm.townRate;
   } else if (nearLitBrazier) {
     rate = runtime.warm.brazierRate;
-  } else if (potionRem > 0) {
+  } else if (state.potionRem > 0) {
     rate = 0.0;
   } else {
     const cloakMult = parseFloat(document.getElementById("selCloak").value);
     if (cloakMult < 1) rate *= cloakMult;
-    if (brothRem > 0) rate *= 0.5;
-    if (braziersLit && zInfo.id === runtime.zones.walkway.subId) rate *= 0.5;
+    if (state.brothRem > 0) rate *= 0.5;
+    if (state.braziersLit && zInfo.id === runtime.zones.walkway.subId) rate *= 0.5;
   }
   hypo = Math.max(0, Math.min(720, hypo + rate * dt));
   window.__lastHypoRate = rate;
@@ -6461,77 +5468,11 @@ let fpsFrames = 0;
 let fpsAccum = 0;
 let lowFpsAccum = 0;
 let lastWallFps = 60;
-const hudFps = document.getElementById("hudFps");
-const hudRender = document.getElementById("hudRender");
-const hudPerf = document.getElementById("hudPerf");
 if (hudPerf && _tdShowPerfHud) {
   hudPerf.style.display = "block";
 }
 const _sunProj = new THREE.Vector3();
-let lastSceneRenderInfo = { calls: 0, triangles: 0 };
-
-// TD-4h：GPU 計時（EXT_disjoint_timer_query_webgl2，每 4 幀查詢一次，非同步不阻塞）
-const _tdGl = renderer.getContext();
-const _tdGpuExt = (_tdGl && typeof WebGL2RenderingContext !== "undefined" && _tdGl instanceof WebGL2RenderingContext)
-  ? _tdGl.getExtension("EXT_disjoint_timer_query_webgl2")
-  : null;
-const _tdDebugRendererExt = _tdGl ? _tdGl.getExtension("WEBGL_debug_renderer_info") : null;
-const _tdGpuRendererName = (_tdGl && _tdDebugRendererExt)
-  ? String(_tdGl.getParameter(_tdDebugRendererExt.UNMASKED_RENDERER_WEBGL) || "Unknown GPU")
-  : String((_tdGl && _tdGl.getParameter(_tdGl.RENDERER)) || "Unknown GPU");
-const _tdGpuPendingQueries = [];
-const _tdGpuSamples = [];
-let _tdPerfFrameIdx = 0;
-window.__td.perf = {
-  gpuMs: null,
-  wallFps: 60,
-  renderer: _tdGpuRendererName,
-  downgrades: [],
-};
-
-function pollGpuTimerQueries() {
-  if (!_tdGpuExt || !_tdGl) return;
-  while (_tdGpuPendingQueries.length > 0) {
-    const q = _tdGpuPendingQueries[0];
-    const avail = _tdGl.getQueryParameter(q, _tdGl.QUERY_RESULT_AVAILABLE);
-    if (!avail) break;
-    _tdGpuPendingQueries.shift();
-    const disjoint = _tdGl.getParameter(_tdGpuExt.GPU_DISJOINT_EXT);
-    if (!disjoint) {
-      const ns = _tdGl.getQueryParameter(q, _tdGl.QUERY_RESULT);
-      if (Number.isFinite(ns) && ns > 0) {
-        _tdGpuSamples.push(ns / 1e6);
-        if (_tdGpuSamples.length > 30) _tdGpuSamples.shift();
-        const sorted = [..._tdGpuSamples].sort((a, b) => a - b);
-        window.__td.perf.gpuMs = Number(sorted[Math.floor(sorted.length / 2)].toFixed(2));
-      }
-    }
-    _tdGl.deleteQuery(q);
-  }
-}
-
-// F-10a：清掉時間累積用的歷史（雲海、體積光的上一幀貼圖、frame 計數、上一幀的 viewProj），讓同一機位從同樣的起點開始累積。
-// 用法：__td.shot(name); __td.f10Reset(); 然後等 N 幀（f10Hook 在第 N 幀擷取）。
-window.__td.f10Reset = () => {
-  const _oc = new THREE.Color(), _oa = renderer.getClearAlpha();
-  renderer.getClearColor(_oc);
-  for (const rt of [state.cloudRT, state.cloudPrevRT, state.shaftRT, state.shaftPrevRT]) {
-    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, true);
-  }
-  renderer.setClearColor(_oc, _oa);
-  renderer.setRenderTarget(null);
-  state.cloudFrame = 0;
-  _prevViewProj.identity();
-  state._hasPrevViewProj = false;
-  window._prevCamPos = undefined; // 雲海的 camMoved 判斷用的上一幀相機
-  state.tdEmberFrame = 0; // 炭火光池每 30 幀更新一次，要跟擷取幀數對齊
-  // 路燈的發光材質是 GLB 道具載入完才登記的；freeze 的 dt = 0，燈光斜率不會再觸發 syncLampNightVisuals，所以 reset 時補一次
-  if (typeof syncLampNightVisuals === "function") syncLampNightVisuals(TD_LIGHT.uTdLampW.value / 70.0);
-  cloudUniforms.uTime.value = TD_FREEZE_T;
-  return { frameNo: _tdPerfFrameIdx, freeze: TD_FREEZE };
-};
-window.__td.tdFreeze = TD_FREEZE;
-window.__td._uniforms = () => ({ cloudUniforms, cloudRay: cloudRayMat.uniforms, composite: compositeMat.uniforms, shaft: shaftMat.uniforms, TD_LIGHT }); // F-10a：比對兩次載入的 uniform 用（除錯）
+let lastSceneRenderInfo = { calls: 0, triangles: 0 }; // F-10a：比對兩次載入的 uniform 用（除錯）
 renderer.setAnimationLoop((now) => {
   const rawDt = TD_FREEZE ? 1 / 60 : Math.min((now - lastT) / 1000, 1.0);
   lastT = now;
@@ -6601,7 +5542,7 @@ renderer.setAnimationLoop((now) => {
   hudWindCycle.textContent = (cw ? "順時針" : "逆時針") + ` · ${rem.toFixed(1)} s` + (rem <= 3.0 ? " ⚠ 洩氣哨音！" : "");
   hudWindCycle.style.color = rem <= 3.0 ? "#ffb347" : "#a8d8ff";
 
-  if (mode === "walk" && _heroBreathing && !_heroInputDone && !TD_FREEZE) { // F-10a：freeze 時不做呼吸機位（用 performance.now）
+  if (mode === "walk" && state._heroBreathing && !_heroInputDone && !TD_FREEZE) { // F-10a：freeze 時不做呼吸機位（用 performance.now）
     const bt = performance.now() * 0.001;
     player.yaw = -0.304 + 0.010 * Math.sin(bt * 0.21);
     player.pitch = 0.0645 + 0.004 * Math.sin(bt * 0.17);
@@ -6618,7 +5559,7 @@ renderer.setAnimationLoop((now) => {
     hudPos.textContent = `x=${mx.toFixed(1)}, y=${my.toFixed(1)}, z=${mz.toFixed(1)} m`;
     hudZone.textContent = zInfo.label;
     hudWeather.textContent = formatWeather(zInfo.id);
-    hudTimer.textContent = `${walkTimer.toFixed(1)} s`;
+    hudTimer.textContent = `${state.walkTimer.toFixed(1)} s`;
 
     const bl = runtime.zones.blindspot;
     const nearLadder = Math.hypot(mx - bl.ladderX, my - bl.ladderY) <= 10.0 && mz > -5;
@@ -6636,19 +5577,19 @@ renderer.setAnimationLoop((now) => {
       interactPrompt.style.display = "none";
     }
 
-    const nearLitBrazier = braziersLit && outerBrazierCenters.some((b) => Math.hypot(mx - b.mx, my - b.my) <= runtime.warm.brazierRadius);
+    const nearLitBrazier = state.braziersLit && outerBrazierCenters.some((b) => Math.hypot(mx - b.mx, my - b.my) <= runtime.warm.brazierRadius);
     const activeLabels = [];
     if (zInfo.id === runtime.zones.helios.subId) {
       activeLabels.push(`暖爐防風圈(${runtime.warm.townRate}/s)` + (tdHallBlend(mx, my) > 0.5 ? "・餘燼亭室內（無風）" : ""));
     } else if (nearLitBrazier) {
       activeLabels.push(`暖爐防風圈(${runtime.warm.brazierRate}/s)`);
-    } else if (potionRem > 0) {
-      activeLabels.push(`抗低壓藥劑(×0, ${Math.ceil(potionRem)}s)`);
+    } else if (state.potionRem > 0) {
+      activeLabels.push(`抗低壓藥劑(×0, ${Math.ceil(state.potionRem)}s)`);
     } else {
       const cloakMult = parseFloat(document.getElementById("selCloak").value);
       if (cloakMult < 1) activeLabels.push(`披風(×${cloakMult})`);
-      if (brothRem > 0) activeLabels.push(`熱湯(×0.5, ${Math.ceil(brothRem)}s)`);
-      if (braziersLit && zInfo.id === runtime.zones.walkway.subId) activeLabels.push("三爐棧道(×0.5)");
+      if (state.brothRem > 0) activeLabels.push(`熱湯(×0.5, ${Math.ceil(state.brothRem)}s)`);
+      if (state.braziersLit && zInfo.id === runtime.zones.walkway.subId) activeLabels.push("三爐棧道(×0.5)");
     }
     const rate = window.__lastHypoRate ?? 0;
     hudHypo.textContent = `${hypo.toFixed(1)} / 720` + (hypo >= 720 ? " ⚠失溫低壓" : "");
@@ -6737,10 +5678,10 @@ renderer.setAnimationLoop((now) => {
   };
 
   pollGpuTimerQueries();
-  _tdPerfFrameIdx++;
-  window.__td.frameNo = _tdPerfFrameIdx;
+  state._tdPerfFrameIdx++;
+  window.__td.frameNo = state._tdPerfFrameIdx;
   let _activeGpuQuery = null;
-  if (_tdGpuExt && _tdGl && (_tdPerfFrameIdx % 4 === 0) && _tdGpuPendingQueries.length < 3) {
+  if (_tdGpuExt && _tdGl && (state._tdPerfFrameIdx % 4 === 0) && _tdGpuPendingQueries.length < 3) {
     _activeGpuQuery = _tdGl.createQuery();
     if (_activeGpuQuery) _tdGl.beginQuery(_tdGpuExt.TIME_ELAPSED_EXT, _activeGpuQuery);
   }
@@ -6859,7 +5800,7 @@ renderer.setAnimationLoop((now) => {
   }
   lastSceneRenderInfo.roofBakeMs = window.__td.roofBakeMs || 0;
   window.__td.renderInfo = lastSceneRenderInfo;
-  if (window.__td.f10Hook) window.__td.f10Hook(_tdPerfFrameIdx); // F-10a：畫完這一幀之後呼叫（drawing buffer 還有效），回歸截圖在這裡擷取
+  if (window.__td.f10Hook) window.__td.f10Hook(state._tdPerfFrameIdx); // F-10a：畫完這一幀之後呼叫（drawing buffer 還有效），回歸截圖在這裡擷取
 });
 
 // TD-3h：遮罩期間暖機（compileAsync + H1 預熱 8 幀），完成後進入 H1
@@ -6938,7 +5879,7 @@ Promise.all([introDone, worldReady, _tdWarmupDone]).then(([introRes]) => {
   if (!skipIntro) {
     _heroInputDone = false;
     if (window.__td?.shot) window.__td.shot("H1", true);
-    _heroBreathing = true;
+    state._heroBreathing = true;
     if (navigator.userActivation?.hasBeenActive) {
       setSoundscape(true, true);
     }
