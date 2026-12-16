@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { AincradClock } from '../../shared/sky/sky-core.js';
+import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
 import { AincradSky, loadStarData, loadPreset } from '../../shared/sky/sky-render.js';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import {
@@ -304,7 +305,21 @@ canvas.addEventListener('wheel', (e) => {
 
 // ---------------- 聲景（WebAudio 程序合成，無音檔） ----------------
 const audio = { ctx: null, muted: false };
+// 背景音樂：全塔共用的 BgmCrossfader（MIT）＋暫借第 1 層四首原創音軌（CC BY-SA 4.0，docs/demos/floor-001/audio/）。
+// 本層還沒有自己的配樂（floors/floor-028/audio.md 的「群與獨」動機），先用這四首暫代；合成的風聲、雨聲照舊疊在上面。
+const bgm = new BgmCrossfader({
+  tracks: {
+    town: '../floor-001/audio/floor-001-town-beginnings.ogg',
+    plains: '../floor-001/audio/floor-001-emerald-plains.ogg',
+    combat: '../floor-001/audio/floor-001-field-combat.ogg',
+    boss: '../floor-001/audio/floor-001-boss-illfang.ogg'
+  },
+  baseVolumes: { town: 0.4, plains: 0.42, combat: 0.48, boss: 0.52 },
+  fadeInMs: 1800, fadeOutMs: 1400
+});
+const BGM = { want: null, mult: 1, combatHold: 0 };
 function initAudio() {
+  bgm.unlock();                                   // 第一次點擊或按鍵：解鎖瀏覽器自動播放
   if (audio.ctx) return;
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   audio.ctx = ctx;
@@ -325,6 +340,7 @@ function initAudio() {
 function toggleMute() {
   audio.muted = !audio.muted;
   if (audio.master) audio.master.gain.value = audio.muted ? 0 : 0.8;
+  bgm.setMuted(audio.muted);
   $('mute').textContent = audio.muted ? '🔇 聲音：關' : '🔊 聲音：開';
 }
 function tone({ freq, type = 'sine', dur = 1, gain = 0.2, delay = 0, glide = null, filter = null, pan = 0 }) {
@@ -1226,6 +1242,34 @@ function updateCamera(dt) {
   const lift = 0.55 * (1 - Math.min(1, cam.pitch / 0.9));
   camera.lookAt(player.x - Math.sin(cam.yaw) * 1.2 * lift, py + lift, player.z - Math.cos(cam.yaw) * 1.2 * lift);
 }
+/**
+ * 背景音樂切曲（每幀）：
+ *  城鎮＝town；狼之原＝plains；被狼群循跡／合流獵殺／出巢潮盯上，或戰鬥中＝combat（條件解除後再撐 6 秒，免得來回跳）；
+ *  Boss 大廳開戰＝boss（第二階段起加強、第三階段再加強，死亡演出與結算時淡出）；
+ *  暴風雨把音樂壓到兩成（雨前預警時漸弱）；夜裡（共用天空的塔鐘）plains 降到六成。
+ */
+function updateBgm(dt) {
+  let want = null, mult = 1;
+  if (hallMode) {
+    const B = boss.state;
+    if (boss.active && B.phase < 4 && !B.result) {
+      want = 'boss';
+      mult = B.phase >= 3 ? 1.2 : B.phase >= 2 ? 1.1 : 1;
+    }
+  } else if (player.active || S.won) {
+    const chased = packs.packs.some((p) => p.mode === 'track' || p.mode === 'hunt' || (p.mode === 'surge' && p.aggro > 0));
+    BGM.combatHold = chased || inCombat() ? 6 : Math.max(0, BGM.combatHold - dt);
+    want = inTown(player.x, player.z) ? 'town' : BGM.combatHold > 0 ? 'combat' : 'plains';
+    if (want === 'plains') mult *= 1 - 0.4 * DAY.night;
+    mult *= 1 - 0.8 * Math.max(S.stormAmt, stormBuild() * 0.6);
+  }
+  if (want !== BGM.want) {
+    BGM.want = want;
+    if (want) bgm.play(want, want === 'combat' ? { fadeInMs: 900, fadeOutMs: 1100 } : want === 'boss' ? { fadeInMs: 1200, restart: true } : {});
+    else bgm.stop({ fadeMs: 1600 });
+  }
+  if (Math.abs(mult - BGM.mult) > 0.03) { BGM.mult = mult; bgm.setIntensity(mult, 900); }
+}
 /** 狼群的近距離目視距離：白天 12 m；夜裡縮到 8 m，月光把它拉回（滿月高掛＝12 m）。 */
 function wolfSightNow() {
   const dark = DAY.night * (1 - DAY.moonLight);
@@ -1398,6 +1442,7 @@ function frame() {
   updateCamera(dt);
   updateSky(t, dt);
   updateLighting(dt);
+  updateBgm(dt);
   if (pipeline) pipeline.render(scene, camera); else renderer.render(scene, camera);
   updateHUD();
   if (!hallMode) drawMinimap();
@@ -1413,7 +1458,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }
