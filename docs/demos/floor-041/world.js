@@ -505,7 +505,7 @@ const paving = texture(1536, (c, n) => {
 paving.repeat.set(10, 4)
 const ground = flat(paving, 0, 0, -6, 80, 32)
 if (preview) {
-  const stoneMap = new T.TextureLoader().load('./assets/limestone.png', () => {
+  const stoneMap = new T.TextureLoader().load('./assets/limestone.webp', () => {
     relief.needsUpdate = true
   })
   stoneMap.colorSpace = T.SRGBColorSpace

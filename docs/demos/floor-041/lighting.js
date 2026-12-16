@@ -4,7 +4,7 @@ export function coastLight(T, renderer, cam, twilight, preview = false) {
   const hdr = preview && renderer.extensions.has('EXT_color_buffer_float')
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType
   const gl = renderer.getContext()
-  const available = hdr ? gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)[0] || 0
+  const available = hdr ? gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)?.[0] ?? 0
     : renderer.capabilities.maxSamples
   const surface = new T.WebGLRenderTarget(2, 2, { type, samples: Math.min(available, 4) })
   surface.depthTexture = new T.DepthTexture(2, 2, T.UnsignedIntType)

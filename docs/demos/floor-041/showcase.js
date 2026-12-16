@@ -11,7 +11,7 @@ const coastURL = () => './' + (options.size ? '?' + options : '')
 coast.href = coastURL()
 const surfaces = surfaceAtlas()
 const [atlas, limestone] = await Promise.all([
-  surfaces.ready, new T.TextureLoader().loadAsync('./assets/limestone.png').catch(()=>null),
+  surfaces.ready, new T.TextureLoader().loadAsync('./assets/limestone.webp').catch(()=>null),
 ])
 if (limestone) limestone.colorSpace = T.SRGBColorSpace
 const stage = $('stage'), get = previewLibrary(surfaces,limestone)

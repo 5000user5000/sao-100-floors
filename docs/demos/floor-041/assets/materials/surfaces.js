@@ -5,7 +5,7 @@ import * as T from '../../three.module.min.js'
 export function surfaceAtlas() {
   let loaded
   const ready = new Promise(resolve => { loaded = resolve })
-  const map = new T.TextureLoader().load(new URL('./coast.png', import.meta.url).href, loaded, undefined, () => loaded(null))
+  const map = new T.TextureLoader().load(new URL('./coast.webp', import.meta.url).href, loaded, undefined, () => loaded(null))
   map.flipY = false
   map.anisotropy = 4
   const enabled = { value: 1 }
