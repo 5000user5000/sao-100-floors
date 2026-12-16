@@ -59,7 +59,7 @@ export async function init(context) {
   kernel.cyl("steel",tx,78,tz,10.5,13.5,46,16,{uv:[18,12]});
   for(var i2=0;i2<16;i2++){var a=i2/16*6.283;
     kernel.box("stone",tx+Math.cos(a)*16.4,7,tz+Math.sin(a)*16.4,1.6,14,1.2,{ry:-a+Math.PI/2});
-    if(i2%2===0)kernel.box("lampGlow",tx+Math.cos(a)*14.9,22+(i2%4)*5,tz+Math.sin(a)*14.9,0.5,1.6,0.2,{ry:-a+Math.PI/2,nouv:1});
+    if(i2%2===0)kernel.box("winLit",tx+Math.cos(a)*14.9,22+(i2%4)*5,tz+Math.sin(a)*14.9,0.5,1.6,0.2,{ry:-a+Math.PI/2,nouv:1});
     kernel.box("darkSteel",tx+Math.cos(a)*15.2,57.5,tz+Math.sin(a)*15.2,0.8,3.2,0.5,{ry:-a+Math.PI/2});
   }
   /* entrance portal facing the city */
@@ -75,7 +75,7 @@ export async function init(context) {
     kernel.bannerPole(tx-18.6,11.5,tz+s*3.6,-Math.PI/2,kernel.texBannerRed,1.3);
   });
   var sm=new kernel.THREE.Mesh(new kernel.THREE.PlaneGeometry(7.4,2.3),
-    kernel.std({map:kernel.signTex("迷宮區","第 55 層 · 守層 Boss 未確認"),roughness:.55}));
+    kernel.std({map:kernel.signTex("迷宮區","第 55 層 · 裂谷鑄鐵君主（原創）"),roughness:.55}));
   sm.position.set(tx-18.45,12.9,tz);sm.rotation.y=-Math.PI/2;kernel.scene.add(sm);
   kernel.solid(tx,tz,33,33,0,90);
   /* warning totems + broken swords of the fallen */

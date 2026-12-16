@@ -37,13 +37,30 @@ function wallRun(x1,z1,x2,z2){
     kernel.solid(cx+(cx<0?-1.62:1.62),cz,0.5,len,WALL_H,WALL_H+1.15);}
 }
 
-function wallTower(x,z,r,h,spire){
-  kernel.cyl("stone",x,h/2-0.4,z,r*0.92,r*1.06,h-0.8,18);
+/* 城牆塔樓：空心可進入（Jimmy 2026-12-15 逐棟可探索）
+   門朝城內、螺旋實體樓梯上巡邏廊（箭窗高度）、欄杆防跌落。
+   外殼下段留門洞（theta gap）、內殼 BackSide 避免進塔看穿牆面。 */
+function wallTower(x,z,r,h,spire,name,doorAng){
+  kernel.xDoors=kernel.xDoors||[];kernel.xInteriors=kernel.xInteriors||[];
+  var PY=h-3.1;                                   /* 巡邏廊地板高 */
+  var dx=Math.cos(doorAng),dz=Math.sin(doorAng);  /* 門朝外方向 */
+  var tx=-dz,tz=dx;                               /* 切線方向 */
+  var thetaD=Math.atan2(dx,dz);                   /* CylinderGeometry theta 換算 */
+  var gap=Math.asin(Math.min(0.92/r,0.9));
+  /* 外殼：下段留門洞、上段整圈；內殼同形縮小 */
+  kernel.put("stone",new kernel.THREE.CylinderGeometry(r*1.0,r*1.06,3.1,18,1,true,thetaD+gap,Math.PI*2-gap*2),
+    x,1.55,z,{uv:[Math.PI*2*r/4.2,3.1/4.2]});
+  kernel.put("stone",new kernel.THREE.CylinderGeometry(r*0.92,r*1.0,h-3.95,18,1,true),
+    x,(3.1+h-0.85)/2,z,{uv:[Math.PI*2*r/4.2,(h-3.95)/4.2]});
+  kernel.put("stoneInner",new kernel.THREE.CylinderGeometry(r*0.94,r*1.0,3.1,18,1,true,thetaD+gap,Math.PI*2-gap*2),
+    x,1.55,z,{uv:[Math.PI*2*r/4.2,3.1/4.2]});
+  kernel.put("stoneInner",new kernel.THREE.CylinderGeometry(r*0.87,r*0.94,h-3.95,18,1,true),
+    x,(3.1+h-0.85)/2,z,{uv:[Math.PI*2*r/4.2,(h-3.95)/4.2]});
   kernel.cyl("steel",x,h-1.7,z,r*1.0,r*0.96,1.7,18);
   kernel.cyl("stone",x,h-0.2,z,r*1.18,r*1.02,0.5,18);
   for(var i=0;i<12;i++){var a=i/12*6.283;
     kernel.box("stone",x+Math.cos(a)*r*1.1,h+0.42,z+Math.sin(a)*r*1.1,0.72,0.95,0.36,{ry:-a+Math.PI/2});
-    if(i%3===0)kernel.box("black",x+Math.cos(a)*r*0.99,h-3.2,z+Math.sin(a)*r*0.99,0.24,1.15,0.16,{ry:-a+Math.PI/2,nouv:1});
+    if(i%3===0)kernel.box("black",x+Math.cos(a)*r*0.99,h-1.7,z+Math.sin(a)*r*0.99,0.24,1.15,0.16,{ry:-a+Math.PI/2,nouv:1});
     if(i%2===0){var bx=x+Math.cos(a)*r*1.12,bz=z+Math.sin(a)*r*1.12;
       kernel.box("darkSteel",bx,h-0.85,bz,0.3,0.9,0.3,{ry:-a});}}
   if(spire){
@@ -52,13 +69,70 @@ function wallTower(x,z,r,h,spire){
     kernel.sph("brass",x,h+6.6,z,0.2);
     kernel.flag(x,h+6.9,z,0.5,kernel.texBannerKoB,1.15,1.7);
   }
-  kernel.solid(x,z,r*1.95,r*1.95,0,h);
+  /* 牆體碰撞環（門洞段只留楣上） */
+  var segs=24;
+  for(var si=0;si<segs;si++){var sa=si/segs*Math.PI*2;
+    var cx2=x+Math.cos(sa)*(r-0.18),cz2=z+Math.sin(sa)*(r-0.18);
+    var segLen=Math.PI*2*r/segs+0.15;
+    var da=Math.atan2(Math.sin(sa-doorAng),Math.cos(sa-doorAng));
+    if(Math.abs(da)<gap+0.12)kernel.solid(cx2,cz2,segLen,0.36,3.1,h,-sa-Math.PI/2);
+    else kernel.solid(cx2,cz2,segLen,0.36,0,h,-sa-Math.PI/2);}
+  /* 地面、中央柱、桌與吊燈 */
+  kernel.cyl("wood",x,0.07,z,r*0.95,r*0.95,0.14,18);
+  kernel.deck(x,z,r*1.7,r*1.7,0.14);
+  kernel.cyl("darkWood",x,PY/2,z,0.16,0.2,PY,10);
+  kernel.solid(x,z,0.45,0.45,0,PY);
+  kernel.box("wood",x-dx*0.75,0.78,z-dz*0.75,1.3,0.12,0.9,{ry:-doorAng});   /* 桌在塔後，不擋門→樓梯動線 */
+  kernel.solid(x-dx*0.75,z-dz*0.75,0.8,0.8,0,0.95);
+  kernel.sph("lampGlow",x,2.75,z,0.2,{sy:1.25});
+  /* 螺旋樓梯（實體踏階 + 每階 deck + 內側欄杆柱） */
+  var steps=Math.ceil((PY-0.14)/0.34),startAng=doorAng+1.6,   /* 梯底避開門扇內開掃掠範圍 */arrAng=startAng+(steps-1)*0.30;
+  for(var i2=0;i2<steps;i2++){
+    var ang=startAng+i2*0.30,yy=0.14+(PY-0.14)*(i2+1)/steps;
+    var px=x+Math.cos(ang)*(r-0.88),pz=z+Math.sin(ang)*(r-0.88);
+    kernel.box(i2%2?"darkWood":"wood",px,yy-0.08,pz,0.98,0.16,1.05,{ry:-ang-Math.PI/2});
+    kernel.deck(px,pz,0.98,0.98,yy);
+    if(i2>=2){var rx2=x+Math.cos(ang)*(r-1.52),rz2=z+Math.sin(ang)*(r-1.52);
+      kernel.cyl("darkSteel",rx2,yy+0.47,rz2,0.04,0.04,0.95,6);
+      kernel.solid(rx2,rz2,0.3,0.3,yy,yy+0.98);}}
+  /* 巡邏廊：環形地板（梯口留缺口）+ 分段 deck + 內緣欄杆 */
+  /* 梯井缺口不對稱：向下降方向延伸，否則下樓會被廊地板面吸回上層 */
+  kernel.put("wood",new kernel.THREE.RingGeometry(r-1.3,r-0.1,26,1,-(arrAng-1.15),Math.PI*2-1.7),
+    x,PY-0.05,z,{rx:-Math.PI/2});
+  for(var gi=0;gi<24;gi++){var ga=gi/24*Math.PI*2;
+    var gda=Math.atan2(Math.sin(ga-arrAng),Math.cos(ga-arrAng));
+    var gx=x+Math.cos(ga)*(r-0.72),gz=z+Math.sin(ga)*(r-0.72);
+    if(gda>0.2||gda<-1.1)kernel.deck(gx,gz,1.35,1.35,PY);   /* 24 段重疊，環廊地板無缺口 */
+    if(gi%2===0&&(gda>0.62||gda<-1.1)){
+      var grx=x+Math.cos(ga)*(r-1.38),grz=z+Math.sin(ga)*(r-1.38);
+      kernel.cyl("darkSteel",grx,PY+0.47,grz,0.04,0.04,0.95,6);
+      kernel.box("darkWood",grx,PY+0.95,grz,Math.PI*2*(r-1.34)/12+0.1,0.08,0.08,{ry:-ga-Math.PI/2});
+      kernel.solid(grx,grz,0.3,0.3,PY,PY+0.98);}}
+  kernel.deck(x+Math.cos(arrAng)*(r-0.72),z+Math.sin(arrAng)*(r-0.72),1.7,1.7,PY); /* 梯頂平台 */
+  /* 門框 + 門扇（靠近自動開，動畫+碰撞） */
+  [-0.98,0.98].forEach(function(o){
+    kernel.box("stone",x+dx*(r-0.02)+tx*o,1.6,z+dz*(r-0.02)+tz*o,0.34,3.2,0.55,{ry:-doorAng-Math.PI/2});});
+  kernel.box("stone",x+dx*(r-0.02),3.32,z+dz*(r-0.02),2.3,0.45,0.55,{ry:-doorAng-Math.PI/2});
+  var pivot=new kernel.THREE.Group();
+  pivot.position.set(x+dx*(r-0.05)+tx*0.88,0,z+dz*(r-0.05)+tz*0.88);
+  pivot.rotation.y=Math.PI/2-doorAng;kernel.scene.add(pivot);
+  var leaf=new kernel.THREE.Mesh(new kernel.THREE.BoxGeometry(1.76,2.95,0.14),
+    kernel.std({map:kernel.texDoor,roughness:.62,metalness:.3}));
+  leaf.position.set(0.88,1.55,0);leaf.castShadow=true;pivot.add(leaf);
+  var knob=new kernel.THREE.Mesh(new kernel.THREE.SphereGeometry(0.075,10,8),kernel.MAT.brass);
+  knob.position.set(1.55,1.5,0.13);pivot.add(knob);
+  var doorCx=x+dx*(r-0.05),doorCz=z+dz*(r-0.05);
+  var dcol=kernel.solid(doorCx,doorCz,1.85,0.5,0,3.05,-doorAng-Math.PI/2);
+  kernel.xDoors.push({kind:"swing",pivot:pivot,baseRy:Math.PI/2-doorAng,x:doorCx,z:doorCz,y:0,
+    open:0,target:0,col:dcol,name:name+"門",swing:1.85});
+  kernel.xInteriors.push({name:name,x:x,z:z,w:r*1.8,d:r*1.8,h:h,
+    doorX:doorCx,doorZ:doorCz,floors:2,loftY:PY,r:r,doorAng:doorAng});
 }
 
 function buildGate(side){ /* side -1 west, +1 east */
   var x=side*48;
   [GATE_Z-GATE_W/2-3.3,GATE_Z+GATE_W/2+3.3].forEach(function(z){
-    wallTower(x,z,2.5,11.5,true);
+    wallTower(x,z,2.5,11.5,true,(side<0?"西門":"東門")+(z<GATE_Z?"北塔":"南塔"),side<0?0:Math.PI);
   });
   /* gate jambs: stone cheeks the doors close against, clear of the towers */
   [-1,1].forEach(function(s){
@@ -86,10 +160,10 @@ function buildGate(side){ /* side -1 west, +1 east */
   /* crest shield + banners + braziers */
   var crest=new kernel.THREE.Mesh(new kernel.THREE.CircleGeometry(1.25,28),
     kernel.std({map:kernel.makeTex(256,256,function(g){
-      g.fillStyle="#e9e4da";g.beginPath();g.arc(128,128,126,0,7);g.fill();
+      g.fillStyle="#f5efe6";g.beginPath();g.arc(128,128,126,0,7);g.fill();
       g.strokeStyle="#b08a3e";g.lineWidth=12;g.beginPath();g.arc(128,128,116,0,7);g.stroke();
-      g.fillStyle="#a51f1c";g.fillRect(108,34,40,188);g.fillRect(48,84,160,40);
-      g.strokeStyle="#7e1713";g.lineWidth=4;g.strokeRect(108,34,40,188);
+      g.fillStyle="#b8252a";g.fillRect(108,34,40,188);g.fillRect(48,84,160,40);
+      g.strokeStyle="#8f1d22";g.lineWidth=4;g.strokeRect(108,34,40,188);
     },false),roughness:.5,metalness:.3}));
   crest.position.set(x+side*2.24,9.2,GATE_Z);crest.rotation.y=side<0?-Math.PI/2:Math.PI/2;
   kernel.scene.add(crest);
@@ -153,24 +227,25 @@ WALL_H = 6.6;
 GATE_Z = 4;
 GATE_W = 9;
 
-/* perimeter with west + east gates */
-wallRun(-48,-36,48,-36);
+/* perimeter with west + east gates（牆段在塔樓處斷開，塔身補滿外觀、
+   碰撞不堵塔門與塔內） */
+wallRun(-44.5,-36,-3.2,-36);
+wallRun(3.2,-36,44.5,-36);
+wallRun(-44.5,36,-27.2,36);
+wallRun(-20.8,36,20.7,36);
+wallRun(27.3,36,44.5,36);
+wallRun(-48,-32.5,-48,-6.6);
+wallRun(-48,14.6,-48,32.5);
+wallRun(48,-32.5,48,-6.6);
+wallRun(48,14.6,48,32.5);
 
-wallRun(-48,36,48,36);
-
-wallRun(-48,-36,-48,GATE_Z-GATE_W/2-2.6);
-
-wallRun(-48,GATE_Z+GATE_W/2+2.6,-48,36);
-
-wallRun(48,-36,48,GATE_Z-GATE_W/2-2.6);
-
-wallRun(48,GATE_Z+GATE_W/2+2.6,48,36);
-
-[[-48,-36],[48,-36],[-48,36],[48,36]].forEach(function(p){wallTower(p[0],p[1],3.6,10.5,true)});
-
-wallTower(0,-36,3.0,9.5,false);
-wallTower(-24,36,3.0,9.5,true);
-wallTower(24,36,3.0,9.5,false);
+wallTower(-48,-36,3.6,10.5,true,"西北角塔",Math.atan2(36,48));
+wallTower(48,-36,3.6,10.5,true,"東北角塔",Math.atan2(36,-48));
+wallTower(-48,36,3.6,10.5,true,"西南角塔",Math.atan2(-36,48));
+wallTower(48,36,3.6,10.5,true,"東南角塔",Math.atan2(-36,-48));
+wallTower(0,-36,3.0,9.5,false,"北牆塔",0.5); /* 門朝東南：正南被總部後牆擋住（巷寬僅 0.5m） */
+wallTower(-24,36,3.0,9.5,true,"南牆西塔",Math.atan2(-36,24)); /* 門朝東北巷道，避開南街店屋後牆 */
+wallTower(24,36,3.0,9.5,false,"南牆東塔",Math.atan2(-36,-24));
 
 
 kernel.gates = {};
@@ -202,8 +277,9 @@ buildGate(1);
   kernel.deck(x0,-27.2,3.0,3.8,WALL_H);
   kernel.solid(x0,-29.0,3.0,0.45,WALL_H,WALL_H+1.15);
   kernel.box("stone",x0,WALL_H+0.55,-29.0,2.9,1.1,0.4);
-  kernel.box("stone",ex,WALL_H/2,35.0,2.9,WALL_H,2.6);
-  kernel.deck(ex,34.6,3.0,3.2,WALL_H);
-  kernel.solid(ex,36.0,3.0,0.45,WALL_H,WALL_H+1.15);
+  kernel.box("stone",44.0,WALL_H/2,35.0,1.4,WALL_H,2.6);   /* 平台縮窄，不侵入東南角塔室內 */
+  kernel.deck(44.0,34.6,1.5,3.2,WALL_H);
+  kernel.box("stone",43.95,WALL_H+0.55,36.0,1.3,1.1,0.4);
+  kernel.solid(43.95,36.0,1.3,0.45,WALL_H,WALL_H+1.15);
 })();
 }

@@ -82,9 +82,9 @@ function makeCharacter(o){
   var fem=o.female!==undefined?o.female:!!(o.longHair||o.ponytail||o.hairStyle==="bun");
   var style=o.style||(o.plate===false?"civilian":"knight");
   var R=kernel.mulberry((o.seed||7)*2654435761%2147483647+97);
-  var g=new kernel.THREE.Group(),hips=new kernel.THREE.Group();hips.position.y=0.98;g.add(hips);
+  var g=new kernel.THREE.Group(),hips=new kernel.THREE.Group();hips.position.y=0.96;g.add(hips); /* 骨盆 y0.96 */
   var torso=kernel.buildTorso(o,fem,R,style).mesh();hips.add(torso);
-  var head=new kernel.THREE.Group();head.position.set(0,0.575,0);hips.add(head);
+  var head=new kernel.THREE.Group();head.position.set(0,0.576,0);hips.add(head); /* chin1.56/crown1.80 */
   var headMesh=new kernel.THREE.Mesh(kernel.headGeo(fem,o),kernel.faceMaterial(o,fem));
   headMesh.castShadow=true;head.add(headMesh);
   var hairDyn=kernel.buildHair(head,o,fem,R);
@@ -94,11 +94,11 @@ function makeCharacter(o){
   hips.add(legL);hips.add(legR);
   var cape=null;
   if(o.cape){cape=kernel.buildCape(o,fem);hips.add(cape);}
-  if(o.scale)g.scale.setScalar(o.scale);
+  g.scale.setScalar((o.scale||1)*(fem?0.94:1)); /* 女 scale0.94 */
   return {g:g,hips:hips,head:head,armL:armL,armR:armR,legL:legL,legR:legR,cape:cape,
     foreL:armL.userData.fore,foreR:armR.userData.fore,
     shinL:legL.userData.shin,shinR:legR.userData.shin,
-    hairDyn:hairDyn,torso:torso,hipsY:0.98,fem:fem,
+    hairDyn:hairDyn,torso:torso,hipsY:0.96,fem:fem,
     phase:kernel.rnd()*6.28,yaw:0,speed:0,mode:"idle",modeT:kernel.rnd()*4,look:0,lean:0,opt:o};
 }
 
@@ -111,7 +111,7 @@ function animateChar(c,t,dt){
   var amp=0.26*walk+0.48*run, ph=c.phase;
   var s1=Math.sin(ph),s2=Math.sin(ph+Math.PI);
   var breathe=Math.sin(t*1.5+c.phase*0.1)*0.012;
-  c.hips.position.y=(c.hipsY||0.98)+Math.abs(Math.cos(ph))*(0.020*walk+0.042*run)
+  c.hips.position.y=(c.hipsY||0.96)+Math.abs(Math.cos(ph))*(0.020*walk+0.042*run)
     +breathe*0.4-(c.crouch||0)-0.035*run;
   c.hips.rotation.z=s1*0.022*walk;
   c.hips.rotation.y=s1*0.05*walk+(c.twist||0);
