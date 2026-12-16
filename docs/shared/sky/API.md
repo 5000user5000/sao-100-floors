@@ -290,7 +290,7 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
    - 層高改用 `floorStepM(f)`、`floorBaseM(f)`。
    - 第 1 層海拔改用 `floorStack().towerBaseAltitudeM`。
    - 雲海高度改用 `edgeView(f).lowSeaY`。
-3. **`floorAltitudeM(f)` 的意思變了**：v0.2 是「1000 m＋每層 100 m」，v0.3 依層高模型（天幕高度＋樓板）累加，例如第 80 層從 8.9 km 變成約 30.6 km。
+3. **`floorAltitudeM(f)` 的意思變了**：v0.2 是「1000 m＋每層 100 m」，v0.3 依層高模型（天幕高度＋樓板）累加，例如第 80 層從 8.9 km 變成約 30.6 km（海拔；第 1 層地面以上約 29.6 km）。
    - 要算天空顏色、陽光的高度，改用 `atmosphereAltitudeM(f)`（預設還是 v0.2 的值）。
 4. **`edgeView(f)`**：
    - `highDeckY`、`lowSeaY` 改由層高模型算出。
