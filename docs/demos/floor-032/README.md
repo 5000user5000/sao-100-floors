@@ -50,6 +50,7 @@ human_curator: "@CyberNovaPixelPulse"
 - 在「設定 → 語言」切換繁體中文及英文。偏好保存在目前試玩槽，從英文站的 `?lang=en` 連結首次進入時使用英文，既有進度優先採用儲存的語言。
 - 每次進入都從靜音開始。從「設定」開啟聲音後，背景音樂、環境音及互動提示可分別調整。切到背景暫停，重新載入保留音量，回到靜音。音樂無法使用時會顯示提示，仍可遊玩及使用風聲、水聲、提示音。確認連線與格式支援後，可先關閉再開啟聲音重試。
 - 正常進度儲存在目前網站來源的 IndexedDB，資料庫 `vale032.market`、物件儲存區 `slots`、鍵 `trial`。偵測到同來源舊版 localStorage `vale032.market.v1` 會詢問是否遷移，同時帶入可讀的舊版還原點。兩個舊鍵都會保留。若舊主檔缺失或損壞，但仍有可用的舊還原點，會暫停自動存檔。請到「角色 → 本機存檔」下載還原點，再選擇是否復原。不同連接埠的資料彼此分開，可手動匯出再匯入。
+- 放開最後一個移動鍵時會立即開始存檔。若隨即重新整理，同一分頁可在 30 秒內從 `sessionStorage` 補回最後的位置與朝向。只在導覽項目與存檔版本、寫入識別碼都相符且落點可通行時套用。分頁暫存不含角色或背包，也不會寫進匯出檔。若瀏覽器缺少所需功能、禁止暫存，或分頁被強制結束，仍以 IndexedDB 上次完成的存檔為準。
 - 從「角色 → 本機存檔」匯出 `Vale032.sao.json` 或匯入舊 `Vale032.json`。匯入前先驗證並顯示摘要，完成後可復原。匯入未標記的舊試玩檔請保留原檔名 `Vale032.json`，含瀏覽器常見的副本編號也可辨認。其餘未標記檔案會以獨立角色試玩，保留原角色。單檔上限 4 MiB，需留出新增標記的空間。可下載個別備份。若兩個備份位置已滿，請先下載要保留的版本，再決定是否替換最舊的備份。遇到寫入失敗、拒絕儲存或分頁衝突時，請先匯出進度。若儲存的主檔已超出可用容量，會停止自動寫入，可用還原點或另行匯入復原。
 - 遊玩中若發生繪圖中斷，可在中斷畫面直接匯出目前進度。請先確認檔案已下載，再重新載入。
 - 遵循 `systems/save-schema.json` 版本 1.0。匯入一般 `.sao.json` 時保留原始角色和其他樓層資料，另在 `vale032_market.trial` 存放獨立試玩進度，匯出會帶出原檔內容，請勿公開個人存檔。獨立試玩檔標示 `vale032_market.mode = "trial"`，本地座標與偏好使用 `local032`，地標使用 `flag_f032_market_` 前綴。這是本層擴充，未連線同步或替正式角色解鎖樓層。JSON 會由瀏覽器重新編碼，超出 JavaScript 數值精度的小數可能捨入，請另留原檔。
@@ -79,9 +80,11 @@ human_curator: "@CyberNovaPixelPulse"
 
 ```sh
 node docs/demos/floor-032/check.mjs
-node --test docs/demos/floor-032/controls.test.mjs docs/demos/floor-032/profile-check.mjs
+node --test docs/demos/floor-032/controls.test.mjs docs/demos/floor-032/profile-check.mjs docs/demos/floor-032/reload.test.mjs
 python3 scripts/validate_floors.py
 python3 scripts/validate_demos.py
 ```
+
+重整測試請使用獨立瀏覽器設定檔。在森林步道從北 149 m 向北衝刺至約 156 m，記下畫面座標，放開 W 後立即重整。確認回到原處，再連續重整兩次。另用兩個分頁開啟同一進度，由第一頁改名並存檔，第二頁移動後重整。檢查第一頁的名稱與位置仍保留。
 
 AI 協作聲明：Codex 協助場景資料轉換、程式整合、測試及文件撰寫。作者人工審校狀態見 PR。

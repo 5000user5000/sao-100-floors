@@ -1,8 +1,10 @@
 // AI-assisted · one isolated trial per origin. No network or shared identity writes.
 import { emptyTrial, preview } from './portable.js';
+import { reloadPosition, validWriteId } from './reload.js';
 
 export const dbName = 'vale032.market';
 export const legacyKey = 'vale032.market.v1';
+const browserDB = () => globalThis.indexedDB;
 const readLegacy = () => globalThis.localStorage.getItem(legacyKey);
 const table = 'slots';
 const key = 'trial';
@@ -103,7 +105,7 @@ function restorePoints(row, corrupt) {
 }
 
 export async function openMarket({
-  factory = () => globalThis.indexedDB,
+  factory = browserDB,
   legacy = readLegacy,
   // An injected reader must never pull a real player's previous save.
   legacyPrevious = legacy === readLegacy
@@ -113,7 +115,10 @@ export async function openMarket({
   confirmLegacy = () => false,
   onClosed = () => {},
 } = {}) {
-  let db, current, issue, legacyRaw;
+  let db, current, writing, departure, issue, legacyRaw;
+  const reload = factory === browserDB && legacy === readLegacy &&
+    globalThis.navigation?.currentEntry?.key && globalThis.crypto?.randomUUID
+    ? reloadPosition() : null;
   let game = emptyTrial();
   // A returning player's saved language takes precedence over the site link.
   if (initialLanguage === 'en') game.state.local032.prefs.language = 'en';
@@ -151,7 +156,13 @@ export async function openMarket({
 
   async function commit(raw, backup, discardOldest) {
     if (!db || issue === 'conflict') throw Error(issue || 'unavailable');
-    if (current?.raw === raw && !backup) return;
+    const unchanged = current?.raw === raw && !backup;
+    if (unchanged && (!reload || validWriteId(current.reloadId))) return;
+    // Never create a revision that the reader below would reject.
+    if (current?.revision >= Number.MAX_SAFE_INTEGER - 1) {
+      if (unchanged) return;
+      throw Error('write');
+    }
     // Keep the staged download available until the first transaction commits.
     // A direct import has its own outgoing snapshot and keeps both via points().
     if (!current) backup ??= pointCache?.previous;
@@ -159,7 +170,8 @@ export async function openMarket({
       ...current,
       revision: (current?.revision ?? 0) + 1,
       raw,
-      previous: current?.raw ?? null,
+      // Upgrading an older record with a write ID must not rotate its backup.
+      previous: unchanged ? current.previous : current?.raw ?? null,
     };
     if (legacyRaw != null && !current) next.legacy = legacyRaw;
     if (backup || issue === 'corrupt') {
@@ -179,12 +191,19 @@ export async function openMarket({
       next.beforeImport = first ?? null;
       next.rescue = second ?? null;
     }
+    if (reload) next.reloadId = crypto.randomUUID();
+    writing = next;
+    // If previously queued snapshots start before teardown, follow the actual
+    // pair of possible commits. Never accept another tab's next revision.
+    if (departure && !locked && !issue) reload.remember(departure, current, writing);
     try {
       current = await transact(db, current, next);
       if (backup || issue === 'corrupt') pointCache = undefined;
     } catch (error) {
       if (error.message === 'conflict') issue = 'conflict';
       throw error;
+    } finally {
+      writing = undefined;
     }
   }
 
@@ -259,6 +278,20 @@ export async function openMarket({
     }
   }
 
+  const position = !issue && reload?.read(current);
+  if (position) {
+    // Keep the hint until the transaction finishes. Another reload may
+    // interrupt startup before the scene has even mounted.
+    Object.assign(game.state.local032, position);
+    try {
+      await commit(game.exportJSON());
+    } catch (error) {
+      issue = error.message === 'conflict' ? 'conflict' : 'write';
+      game = preview(current.raw, 'database');
+    }
+  }
+  reload?.clear();
+
   // Capture each snapshot before queuing it. An import takes an exclusive lock
   // through reload, so a late blur/pagehide cannot write the outgoing scene.
   function enqueue(work) {
@@ -281,10 +314,16 @@ export async function openMarket({
     get canWrite() {
       return !!db && !locked && issue !== 'conflict';
     },
-    async save({ verify = false } = {}) {
+    async save({ verify = false, leaving = false } = {}) {
       if (locked) return;
       if (issue && issue !== 'write') throw Error(issue);
       const raw = game.exportJSON();
+      // A closing document cannot wait for the IndexedDB read/compare/write.
+      if (leaving && reload && !issue) {
+        const { x, y, yaw } = game.state.local032;
+        departure = { x, y, yaw };
+        reload.remember(departure, current, writing);
+      }
       await enqueue(async () => {
         // An unchanged autosave can skip I/O. Explicit saves must first check
         // whether another tab has changed the slot, even if this one is idle.
@@ -299,6 +338,8 @@ export async function openMarket({
     async replace(next, { discardOldest } = {}) {
       if (locked || !db) throw Error(issue || 'locked');
       locked = true;
+      departure = undefined;
+      reload?.clear();
       try {
         const raw = next.exportJSON();
         const backup = issue === 'corrupt' ? null : game.exportJSON();
