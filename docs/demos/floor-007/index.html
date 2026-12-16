@@ -422,7 +422,10 @@ async function initSharedSky() {
     if (state.night) sharedSky.clock.setHours?.(0); // 夜賽鎖定覆寫 provisional
   } catch (err) { sharedSky.failed = true; skyFx.sky.visible = true; console.warn('[floor-007] 共用天空載入失敗，降級漸層天空', err); }
 }
-const idleSky = window.requestIdleCallback || ((fn) => setTimeout(fn, 800));
+// timeout 必填：每幀算圖時瀏覽器可能一直沒有閒置時間，無 timeout 的 idle 回呼永遠不跑（共用天空作者實測回報）。
+const idleSky = window.requestIdleCallback
+  ? (fn) => requestIdleCallback(fn, { timeout: 2000 })
+  : (fn) => setTimeout(fn, 800);
 idleSky(() => initSharedSky());
 { // 艾恩葛朗特上層鋼鐵桁架剪影（fog:false 防遠霧吃掉，低透明保藍天）
   const g = new THREE.Group(); g.position.y = 380; // environment.yaml sky_dome_ceiling_height_m
