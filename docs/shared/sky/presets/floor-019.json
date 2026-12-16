@@ -1,0 +1,20 @@
+{
+  "$schema": "../sky-preset.schema.json",
+  "id": "floor-019",
+  "floor": 19,
+  "sample": false,
+  "name": {
+    "zh": "第 19 層・陷阱森林（陰天）",
+    "en": "Floor 19 - Trap Forest (Overcast)"
+  },
+  "notes": "依 floors/floor-019/environment.yaml：濕度 75%、陰天為主（overcast 0.55）。本 preset 只覆寫霧氣 density 0.0012、雲覆蓋 0.68、星光亮度 0.55，其餘沿用共用天空預設；數值未實機驗證。schema 的 weather.type 無 overcast 枚舉，陰天以 clouds.coverage 表達，故不寫 weather。樹冠屬實體結構，由本層場景繪製，不屬於天空 preset；天幕高度（overhead.heightM）同地圖座標（overhead.areas）未定，本檔不寫。",
+  "fog": {
+    "density": 0.0012
+  },
+  "clouds": {
+    "coverage": 0.68
+  },
+  "stars": {
+    "brightness": 0.55
+  }
+}
