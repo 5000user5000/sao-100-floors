@@ -71,3 +71,10 @@ sensory_details:
   touch:
     - "潮濕空氣與泥濘地面"
     - "枯葉下不平整的陷阱地面"
+
+# ── 全服共用天空（docs/shared/sky）────────────────────────────
+shared_sky:
+  preset: "../../docs/shared/sky/presets/floor-019.json"
+  schema: "../../docs/shared/sky/sky-preset.schema.json"
+  readme: "../../docs/shared/sky/README.md"
+  notes: "濕度 75%、陰天為主；preset 只覆寫霧氣 density 0.0012、雲覆蓋 0.68、星光 0.55，未實機驗證。樹冠屬實體結構，由本層繪製；天幕高度同地圖座標未定，不寫入 preset。"

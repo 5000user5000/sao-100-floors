@@ -44,14 +44,16 @@ export async function init(context) {
     const h=kernel.groundH(x,z); p.setY(i,h);
     uv.setXY(i,x*.14,z*.14);
     const n=kernel.fbm(x*.035+4,z*.035), n2=kernel.fbm(x*.16,z*.16+8);
-    c.set(0x5d8a42).lerp(c2.set(0x8fae58),n).lerp(c2.set(0x4a7338),kernel.clamp((n2-.55)*1.6,0,.6));
-    c.lerp(c2.set(0xa8b06a),kernel.sstep(.62,.8,kernel.fbm(x*.02+21,z*.02))*.45); // 乾草斑
+    c.set(0x3b7a4a).lerp(c2.set(0x66b84c),.25+n*.75).lerp(c2.set(0x3b7a4a),kernel.clamp((n2-.55)*1.6,0,.6)); // 草暗部 #3B7A4A／受光 #66B84C
+    c.lerp(c2.set(0xa8b06a),kernel.sstep(.62,.8,kernel.fbm(x*.02+21,z*.02))*.22); // 乾草斑（克制）
     const f=kernel.fieldAt(x,z);
-    if(f)c.lerp(c2.set(kernel.FIELD_COL[f[4]]),.34+kernel.fbm(x*.2,z*.2)*.2);
+    if(f)c.lerp(c2.set(kernel.FIELD_COL[f[4]]),.40+kernel.fbm(x*.2,z*.2)*.18);
+    else if(z<-16||Math.abs(x)>44){const b=kernel.flowerBand(x,z); // 田外色帶地色（邊界漸變）
+      c.lerp(c2.set(kernel.FIELD_COL[b.t]),.16);c.lerp(c2.set(kernel.FIELD_COL[b.t2]),b.w*.3);}
     const dh=Math.hypot(x-kernel.HILL.x,z-kernel.HILL.z);
-    if(dh<kernel.HILL.r)c.lerp(c2.set(0xd98cae),kernel.sstep(kernel.HILL.r,14,dh)*.30); // 回憶之丘粉色花毯底
+    if(dh<kernel.HILL.r)c.lerp(c2.set(0xff6b9d),kernel.sstep(kernel.HILL.r,14,dh)*.28); // 回憶之丘珊瑚粉花毯底
     const town=(1-kernel.sstep(38,50,Math.abs(x)))*(1-kernel.sstep(28,42,-z))*(1-kernel.sstep(46,60,z));
-    c.lerp(c2.set(0x7d9a54),kernel.clamp(town,0,1)*.5);
+    c.lerp(c2.set(0x66b84c),kernel.clamp(town,0,1)*.35);
     const r=Math.hypot(x,z+20);
     c.lerp(c2.set(0x6d7d84),kernel.sstep(165,240,r)*.75); // 遠山岩色
     c.lerp(c2.set(0xe8e2d4),kernel.sstep(26,46,h)*.5);

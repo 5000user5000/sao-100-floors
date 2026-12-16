@@ -172,6 +172,7 @@ function buildMonsters(){
 export function register(context) {
   kernel = context;
   kernel.buildMonsters = buildMonsters;
+  kernel.addMonster = addMonster;
 }
 
 /** 依原單檔順序執行本模組的頂層敘述。 */

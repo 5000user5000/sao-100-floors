@@ -2,11 +2,13 @@
  * 第 47 層 回憶之丘與繁花之城 — 特效池
  * 職責：碎裂多邊形、火花、花粉彈
  * 來源：原單檔 index.html 第 4375–4472 行（逐字保留，只改模組邊界）
- * 依賴（kernel 共享）：M, Snd, TAU, V3, anim, cam, clamp, dlgState, groundH, pick, player, quest, rr, scene, softC, spawnDmg, tex, toast, updateHUD
+ * 依賴（kernel 共享）：M, Snd, TAU, V3, anim, cam, clamp, dlgState, groundH, pick, player, quest, resolveCollisions, rr, scene, softC, spawnDmg, tex, toast, updateHUD
  * 匯出（kernel 共享）：FX, buildFX, burst, damagePlayer, shatterAt, updateFX, warpTo
  */
 
 let kernel;
+let _fxM,_fxQ,_fxE,_fxP,_fxS; /* updateFX 預配置暫存，避免每幀 new Matrix4/Quaternion/Euler/Vector3 */
+function _fxTemps(){if(!_fxM){_fxM=new kernel.THREE.Matrix4();_fxQ=new kernel.THREE.Quaternion();_fxE=new kernel.THREE.Euler();_fxP=new kernel.V3();_fxS=new kernel.V3()}return _fxM}
 
 
 function buildFX(){
@@ -22,7 +24,8 @@ function buildFX(){
   const N=600;
   kernel.FX.sparkDat=Array.from({length:N},()=>({t:9,life:1,pos:new kernel.V3(0,-99,0),vel:new kernel.V3(),grav:0}));
   const sg=new kernel.THREE.BufferGeometry();
-  sg.setAttribute("position",new kernel.THREE.BufferAttribute(new Float32Array(N*3),3));
+  const sparkPos=new Float32Array(N*3);for(let i=0;i<N;i++)sparkPos[i*3+1]=-99; /* 初始藏好，updateFX 才能跳過非活躍粒子 */
+  sg.setAttribute("position",new kernel.THREE.BufferAttribute(sparkPos,3));
   sg.setAttribute("color",new kernel.THREE.BufferAttribute(new Float32Array(N*3),3));
   kernel.FX.sparks=new kernel.THREE.Points(sg,new kernel.THREE.PointsMaterial({size:.16,map:kernel.tex(kernel.softC,false),vertexColors:true,
     transparent:true,depthWrite:false,blending:kernel.THREE.AdditiveBlending}));
@@ -58,24 +61,31 @@ function shatterAt(x,y,z,n,cols,speed){
 }
 
 function updateFX(dt){
+  _fxTemps();
+  let shardDirty=false;
   kernel.FX.shards.forEach((s,i)=>{
     if(s.t>3)return;
+    shardDirty=true;
     s.t+=dt;
-    if(s.t>s.life){kernel.FX.shardMesh.setMatrixAt(i,kernel.M(0,-99,0));s.t=9;return}
+    if(s.t>s.life){_fxE.set(0,0,0);_fxQ.setFromEuler(_fxE);
+      kernel.FX.shardMesh.setMatrixAt(i,_fxM.compose(_fxP.set(0,-99,0),_fxQ,_fxS.set(1,1,1)));s.t=9;return}
     s.vel.y-=6.5*dt;s.vel.multiplyScalar(1-1.4*dt);
     s.pos.addScaledVector(s.vel,dt);s.rot+=s.rv*dt;
     const sc=s.s*kernel.clamp((s.life-s.t)/.35,0,1);
-    kernel.FX.shardMesh.setMatrixAt(i,kernel.M(s.pos.x,s.pos.y,s.pos.z,s.rot,s.rot*1.3,s.rot*.7,sc));
+    _fxE.set(s.rot*1.3,s.rot,s.rot*.7);_fxQ.setFromEuler(_fxE);
+    kernel.FX.shardMesh.setMatrixAt(i,_fxM.compose(_fxP.set(s.pos.x,s.pos.y,s.pos.z),_fxQ,_fxS.set(sc,sc,sc)));
   });
-  kernel.FX.shardMesh.instanceMatrix.needsUpdate=true;
+  if(shardDirty)kernel.FX.shardMesh.instanceMatrix.needsUpdate=true;
   const p=kernel.FX.sparks.geometry.attributes.position;
+  let sparkDirty=false;
   kernel.FX.sparkDat.forEach((s,i)=>{
-    if(s.t<3){s.t+=dt;
-      if(s.t>s.life){s.pos.y=-99;s.t=9}
-      else{s.vel.y+=s.grav*dt;s.pos.addScaledVector(s.vel,dt)}}
+    if(s.t>=3)return; /* 非活躍粒子不寫入、不標 needsUpdate */
+    sparkDirty=true;s.t+=dt;
+    if(s.t>s.life){s.pos.y=-99;s.t=9}
+    else{s.vel.y+=s.grav*dt;s.pos.addScaledVector(s.vel,dt)}
     p.setXYZ(i,s.pos.x,s.pos.y,s.pos.z);
   });
-  p.needsUpdate=true;
+  if(sparkDirty)p.needsUpdate=true;
   // 花粉彈
   for(let i=kernel.FX.projectiles.length-1;i>=0;i--){
     const pr=kernel.FX.projectiles[i];pr.t+=dt;
@@ -96,6 +106,7 @@ function updateFX(dt){
 }
 
 function damagePlayer(dmg,from){
+  if(kernel.bossDamageIntercept&&kernel.bossDamageIntercept(dmg,from))return;
   if(kernel.player.hurtT>0||kernel.dlgState)return;
   kernel.player.hp-=dmg;kernel.player.hurtT=.65;kernel.Snd.hurt();kernel.updateHUD();
   kernel.spawnDmg(kernel.player.pos.x,kernel.player.y+2.1,kernel.player.pos.z,"-"+dmg,"hurt");
@@ -112,12 +123,14 @@ function damagePlayer(dmg,from){
 
 function warpTo(x,z,yaw){
   kernel.burst(kernel.player.pos.x,kernel.player.y+1.2,kernel.player.pos.z,40,0x8ad4f2,3.4,1,1.5,2);
-  kernel.player.pos.set(x,0,z);kernel.player.y=kernel.groundH(x,z);kernel.player.vy=0;kernel.player.vel.set(0,0,0);
+  kernel.player.pos.set(x,0,z);kernel.resolveCollisions(kernel.player.pos,.38); /* 瞬移後立即解碰撞，不卡進牆裡 */
+  kernel.player.y=kernel.groundH(kernel.player.pos.x,kernel.player.pos.z);kernel.player.vy=0;kernel.player.vel.set(0,0,0);
   if(yaw!==undefined){kernel.player.yaw=yaw;kernel.cam.yaw=yaw+Math.PI}
   kernel.player.sitting=null;
-  kernel.burst(x,kernel.player.y+1.2,z,46,0x8ad4f2,3.4,1.1,1.5,2);
+  kernel.burst(kernel.player.pos.x,kernel.player.y+1.2,kernel.player.pos.z,46,0x8ad4f2,3.4,1.1,1.5,2);
   kernel.Snd.warp();
-  if(kernel.quest.stage===1&&kernel.anim.rei){kernel.anim.rei.pos.set(x+1.6,0,z+1.2)}
+  if(kernel.quest.stage===1&&kernel.anim.rei){kernel.anim.rei.pos.set(kernel.player.pos.x+1.6,0,kernel.player.pos.z+1.2);
+    kernel.resolveCollisions(kernel.anim.rei.pos,.34)}
 }
 
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */

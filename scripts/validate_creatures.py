@@ -1,4 +1,4 @@
-"""ACL v0.1. AI-assisted revision, human-reviewed."""
+"""ACL v0.1. AI-assisted model catalog revision, human-reviewed."""
 import argparse
 import json
 import math
@@ -16,6 +16,7 @@ MANIFEST = HERE.parents[1] / "assets/models/manifest.yaml"
 SCHEMA = json.loads((HERE / "creature.schema.json").read_text(encoding="utf-8"))
 Draft202012Validator.check_schema(SCHEMA)
 VALIDATOR = Draft202012Validator(SCHEMA)
+MODEL_ID = Draft202012Validator(SCHEMA["$defs"]["id"])
 
 
 def distinct(pairs):
@@ -58,12 +59,67 @@ def allowed_floors(model):
     for span in spans:
         match = re.fullmatch(r"([0-9]{3})(?:-([0-9]{3}))?", str(span))
         if not isinstance(span, str) or not match:
-            raise ValueError(f"{field}: expected 001 or 001-100, got {span!r}")
+            raise ValueError(f"{field}: expected a quoted string such as '001' or '001-100', got {span!r}")
         low, high = match.groups()
         if not 1 <= int(low) <= int(high or low) <= 100:
             raise ValueError(f"{field}: invalid range {span}")
         floors.update(range(int(low), int(high or low) + 1))
     return floors
+
+
+class ManifestLoader(yaml.SafeLoader):
+    """Check explicit keys before PyYAML merges mappings or overwrites duplicates."""
+
+    def compose_mapping_node(self, anchor):
+        # PyYAML flattens << before constructing nested mappings. Check
+        # the original keys here, preserving legitimate inherited defaults.
+        node = super().compose_mapping_node(anchor)
+        strings, merges = set(), set()
+        for key, _ in node.value:
+            if isinstance(key, yaml.ScalarNode) and key.tag in ("tag:yaml.org,2002:str", "tag:yaml.org,2002:merge"):
+                seen = merges if key.tag == "tag:yaml.org,2002:merge" else strings
+                if key.value in seen:
+                    raise ValueError(f"line {key.start_mark.line + 1}: duplicate key: {key.value}")
+                seen.add(key.value)
+        return node
+
+
+def model_entries(manifest):
+    """Adapt each section by its own discriminator. Never infer eligibility from the ID."""
+    legacy, shared = "characters_and_monsters", "shared_3d_library_v2"
+    if not isinstance(manifest, dict) or not {legacy, shared}.intersection(manifest):
+        raise ValueError(f"expected {legacy} or {shared}.models")
+    sections = []
+    if legacy in manifest:
+        sections.append((legacy, manifest[legacy], "role", "minion"))
+    if shared in manifest:
+        library = manifest[shared]
+        if not isinstance(library, dict):
+            raise ValueError(f"{shared}: expected a mapping with models")
+        sections.append((f"{shared}.models", library.get("models"), "category", "monsters"))
+
+    models = []
+    locations = {}
+    for source, rows, key, allowed in sections:
+        if not isinstance(rows, list):
+            raise ValueError(f"{source}: expected a list")
+        for i, row in enumerate(rows):
+            location = f"{source}[{i}]"
+            if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"].strip():
+                raise ValueError(f"{location}.id: expected a nonempty string")
+            if not isinstance(row.get(key), str) or not row[key].strip():
+                raise ValueError(f"{location}.{key}: expected a nonempty string")
+            model_id = row["id"]
+            if model_id in locations:
+                raise ValueError(f"{location}.id: duplicate {model_id!r}, first at {locations[model_id]}.id")
+            locations[model_id] = location
+            role = "minion" if row[key] == allowed else None
+            if role == "minion":
+                if not MODEL_ID.is_valid(model_id):
+                    raise ValueError(f"{location}.id: {model_id!r} is not a valid creature model_id")
+                allowed_floors(row)
+            models.append(dict(row, role=role) if key == "category" else row)
+    return models
 
 
 def reachable(start, graph):
@@ -159,14 +215,19 @@ def validate(data, models):
     if model_id is None:
         return
     matches = [m for m in models if m["id"] == model_id]
+    if not matches:
+        raise ValueError(f"model_id: {model_id} not found in characters_and_monsters or shared_3d_library_v2.models")
     if len(matches) != 1:
         raise ValueError(f"model_id: expected one manifest entry for {model_id}")
     if matches[0].get("role") != "minion":
-        raise ValueError(f"model_id: unsupported role for {model_id}")
+        field = "category" if matches[0].get("role") is None and "category" in matches[0] else "role"
+        raise ValueError(f"model_id: unsupported {field} {matches[0].get(field)!r} for {model_id}")
     floors = allowed_floors(matches[0])
     for i, habitat in enumerate(data["habitats"]):
         if habitat["floor"] not in floors:
-            raise ValueError(f"habitats[{i}].floor: outside {model_id} floors_usable")
+            spans = ", ".join(matches[0]["floors_usable"])
+            raise ValueError(f"habitats[{i}].floor: {int(habitat['floor']):03} outside "
+                             f"{model_id} floors_usable [{spans}], change floor or model_id")
 
 
 def check_files(paths, models, root=HERE):
@@ -224,10 +285,8 @@ def main():
         if EXAMPLE not in args.files:
             parser.error(f"missing example: {EXAMPLE}")
     try:
-        manifest = yaml.safe_load(args.manifest.read_text(encoding="utf-8"))
-        models = manifest.get("characters_and_monsters") if isinstance(manifest, dict) else None
-        if not isinstance(models, list) or not all(isinstance(m, dict) and "id" in m for m in models):
-            raise ValueError("expected characters_and_monsters list with IDs")
+        manifest = yaml.load(args.manifest.read_text(encoding="utf-8"), Loader=ManifestLoader)
+        models = model_entries(manifest)
     except (OSError, ValueError, yaml.YAMLError, RecursionError) as exc:
         parser.error(f"{args.manifest}: {exc}")
     try:

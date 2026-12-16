@@ -1,5 +1,5 @@
 {
- "commit": "011608f4e83c8c4d1d3ce32abee0af439b731fe6",
+ "commit": "74c591b317b6819675f619f4853177eeb42bd236",
  "files": {
   "LICENSE": "238487827d5242160b8fd11c8ba0134b442a3a15c08d70e15a1390a4cf1c2af7",
   "kernel/skills/the-seed-kernel/SKILL.md": "e4c43061ea3470babf3f6e2c2e5d1f63b385c32d5b435f48393c67d5cee32807",
@@ -90,5 +90,5 @@
   "sdk/python/theseed-world/src/theseed/world/__init__.py": "5a11113450fd4e639466717ee5e635f0cffb5a8a65fe539ad08f71d84dbce986",
   "sdk/python/theseed-world/src/theseed/world/state.py": "f8b8e0a5d25a0f57c9ac28f1d64762017ac3eef5bc9cbb54727d76f5518f1646"
  },
- "repository": "https://github.com/HentaiP/the-seed"
+ "repository": "https://github.com/waterdolphinkiller/the-seed"
 }

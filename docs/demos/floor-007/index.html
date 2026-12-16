@@ -212,7 +212,7 @@
   <button data-view="explore">05 步行</button>
   <button data-view="clean">淨景</button>
 </nav>
-<div id="topCapsule"><button id="capWalk">步行</button><button id="capNight">夜賽</button><button id="capDrawer">賠率／機關</button><button id="capClean">淨景</button><button id="capBoss">龍戰</button><button id="capTower">塔頂龍戰</button><button id="capLife">生活</button><button id="capBroker">情報販子</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<div id="topCapsule"><button id="capWalk">步行</button><button id="capNight">夜賽</button><button id="capDrawer">賠率／機關</button><button id="capClean">淨景</button><button id="capBoss">龍戰</button><button id="capTower">塔頂龍戰</button><button id="capLife">生活</button><button id="capBroker">情報販子</button><button id="capCasino">賭場</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
 <div id="saoHud" aria-label="SAO HUD"><span class="name">kttcat</span><span class="lv">Lv.15 ・ Floor 007</span><div class="hpbar"><div class="hpfill" id="hpFill"></div></div><div class="meta">HP <span id="hpText">842</span>/1000 ・ <span id="hudCol">500</span> Col</div></div>
@@ -261,6 +261,7 @@ import { TOWER_TOP, toTowerLocal, clampToDeck, towerBehindPillar, createTowerAre
 import { buildFriendlyAnimals } from './friendly-animals.js';
 import { buildTerrain } from './terrain.js';
 import { createLifeSkills } from './life-skills.js';
+import { createCasino } from './casino.js';
 import { initSharedProps } from './shared-props.js';
 import { resolveSpatialHit, autoFaceYaw, dodgeVector, attackMoveFactor, dragonPush, clearInput, attachWeaponToRightHand, createInputBuffer, parryGrade, hitFeedback } from './combat-feel.js';
 import { createHitFeel, feelFromBossEvent } from './hit-feel.js';
@@ -421,7 +422,10 @@ async function initSharedSky() {
     if (state.night) sharedSky.clock.setHours?.(0); // 夜賽鎖定覆寫 provisional
   } catch (err) { sharedSky.failed = true; skyFx.sky.visible = true; console.warn('[floor-007] 共用天空載入失敗，降級漸層天空', err); }
 }
-const idleSky = window.requestIdleCallback || ((fn) => setTimeout(fn, 800));
+// timeout 必填：每幀算圖時瀏覽器可能一直沒有閒置時間，無 timeout 的 idle 回呼永遠不跑（共用天空作者實測回報）。
+const idleSky = window.requestIdleCallback
+  ? (fn) => requestIdleCallback(fn, { timeout: 2000 })
+  : (fn) => setTimeout(fn, 800);
 idleSky(() => initSharedSky());
 { // 艾恩葛朗特上層鋼鐵桁架剪影（fog:false 防遠霧吃掉，低透明保藍天）
   const g = new THREE.Group(); g.position.y = 380; // environment.yaml sky_dome_ceiling_height_m
@@ -912,6 +916,8 @@ const lifeSkills = createLifeSkills({
 });
 document.querySelector('#capLife').onclick = () => lifeSkills.openPanel();
 document.querySelector('#capBroker').onclick = () => lifeSkills.openNpcDialogue();
+const casinoSys = createCasino({ getChips: () => chips, onChips: d => { chips += d; renderOdds(); }, onStatus: setStatus });
+document.querySelector('#capCasino').onclick = () => casinoSys.openPanel();
 // 第三階段空間聲景：HRTF 定位（籠門／海浪／歡呼）＋材質腳步＋ogg 分區切歌，失敗靜默降級。
 const soundscape = createSoundscape({ eco: ecoMode });
 const windField = createWindField();
