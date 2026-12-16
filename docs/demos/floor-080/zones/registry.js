@@ -2,7 +2,7 @@
 import { ctx } from "../core/ctx.js?v=f10f";
 import hullRivetBlindspot from "./hull-rivet-blindspot.js?v=f10f";
 import starvaultCatwalk from "./starvault-catwalk.js?v=f10f";
-import heliosOutpost, { EMBERS_TOWN } from "./helios-outpost.js?v=f10f";
+import heliosOutpost, { EMBERS_TOWN } from "./helios-outpost.js?v=v1a";
 import gearworkCore, { EMBERS_DECK } from "./gearwork-wind-tunnel-core.js?v=f10f";
 import froststeelCistern from "./froststeel-cistern.js?v=f10f";
 import serviceShaft from "./f079-service-shaft.js?v=f10f";
@@ -54,5 +54,6 @@ export function zoneProbe() {
   }
   for (const fz of rt.fieldZones || []) rect(fz.subId.replace("floor-080-", ""), fz.x, fz.y, fz.sx / 2, fz.sy / 2);
   for (const d of [-0.5, 0.5]) add("rim" + d, (rt.rimRadius + d) * Math.cos(2.0), (rt.rimRadius + d) * Math.sin(2.0));
+  add("f079-stairwell:c", -760, -520, 1.2); // T-53：登階塔中心
   return pts.map((p) => ({ ...p, id: detectSubZone(p.x, p.y, p.z).id }));
 }

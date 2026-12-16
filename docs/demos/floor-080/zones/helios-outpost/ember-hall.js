@@ -332,9 +332,16 @@ function buildEmberHall() {
     age: 0.3, upAlbedoScale: 0.65, baseY: 9.0,
   });
   oakMat.color.setHex(0x6b5642);
-  oakMat.side = THREE.BackSide;
+  // M-2b：不用 BackSide（FLIP_SIDED 是另一個 program 變體），改把幾何翻面：三角形順序顛倒、法線 ×−1。
+  // 打光法線因此跟原本的 FLIP_SIDED 一樣；表面圖案（vTriNorm）原本用未翻的法線算，由 uTriNormSign = −1 翻回去。
+  const innerRoofGeo = buildWingRoofGeo(0.0);
+  const roofIdx = innerRoofGeo.index.array;
+  for (let i = 0; i < roofIdx.length; i += 3) { const t = roofIdx[i + 1]; roofIdx[i + 1] = roofIdx[i + 2]; roofIdx[i + 2] = t; }
+  const roofNrm = innerRoofGeo.attributes.normal.array;
+  for (let i = 0; i < roofNrm.length; i++) roofNrm[i] = -roofNrm[i];
+  oakMat.userData.tdUniforms.uTriNormSign.value = -1.0;
   tdAttachLight(oakMat);
-  const innerRoofMesh = new THREE.Mesh(buildWingRoofGeo(0.0), oakMat);
+  const innerRoofMesh = new THREE.Mesh(innerRoofGeo, oakMat);
   innerRoofMesh.receiveShadow = true;
   hallShellGroup.add(innerRoofMesh);
 

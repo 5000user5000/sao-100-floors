@@ -21,9 +21,9 @@ import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTime
 import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=f10f";
 import { TD_HALL_NPCS, buildMotionActors, updateMotion } from "./actors.js?v=f10f";
 import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=f10f";
-import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=f10f";
+import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=v1a";
 import { updateGroundDetailLOD } from "./zones/main-slab.js?v=f10f";
-import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=f10f";
+import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=v1a";
 import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=f10f";
 import { FIELD_FALLBACK } from "./zones/fields.js?v=f10f";
 import { createQuickTwins } from "./core/quickmat.js?v=f10f";

@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>第 80 層：雲層穿破點 3D 灰盒與生存模擬檢視器</title>
 <style>
   html, body { margin: 0; height: 100%; background: #142238; font-family: "Microsoft JhengHei", sans-serif; overflow: hidden; }
@@ -43,6 +44,20 @@
   #f80Loading .ring { width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(130,160,195,0.25); border-top-color: #ffd27a;
                       animation: f80spin 0.9s linear infinite; }
   @keyframes f80spin { to { transform: rotate(360deg); } }
+  /* M-1a：手機版面（直向 ≤ 600 px 寬，或橫向 ≤ 500 px 高）。桌機尺寸不套用。 */
+  @media (max-width: 600px), (max-height: 500px) {
+    .panelToggle { top: calc(12px + env(safe-area-inset-top, 0px)); }
+    #toggleUi { left: calc(12px + env(safe-area-inset-left, 0px)); }
+    #toggleHud { right: calc(12px + env(safe-area-inset-right, 0px)); }
+    #ui, #hud { box-sizing: border-box; top: calc(48px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 24px);
+                max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px - env(safe-area-inset-top, 0px)); overflow-y: auto; z-index: 10; }
+    #ui { left: calc(12px + env(safe-area-inset-left, 0px)); }
+    #hud { right: calc(12px + env(safe-area-inset-right, 0px)); min-width: 0; width: 323px; }
+    #info { right: 12px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); font-size: 10px; line-height: 1.4; }
+    #toast, #interactPrompt { width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; z-index: 16; }
+    #toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+    #interactPrompt { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
+  }
 </style>
 <script type="importmap">
 { "imports": {
@@ -143,6 +158,6 @@
 <div id="toast"></div>
 <div id="info">軌道：左鍵旋轉・右鍵平移・滾輪縮放 ｜ 步行：點畫面鎖定視角、WASD 移動（2.0 m/s）、Shift 衝刺（6.5 m/s）、E 鍵攀爬維修爬梯、Esc 釋放 ｜ 餘燼亭室內已啟用牆體與暖爐碰撞</div>
 
-<script type="module" src="./main.js?v=f10f"></script>
+<script type="module" src="./main.js?v=v1a"></script>
 </body>
 </html>
