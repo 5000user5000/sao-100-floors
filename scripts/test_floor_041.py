@@ -147,7 +147,26 @@ class WhitecatCoast(unittest.TestCase):
                                       arg=button.inner_text().strip())
             self.assertGreater(int(gallery.locator("#tris").inner_text().replace(",", "")), 0)
         gallery.set_viewport_size({"width": 390, "height": 844})
+        gallery.locator('nav [data-id="cat"]').click()
+        self.assertEqual(gallery.locator("#resident option").count(), 16)
+        gallery.locator("#resident").select_option("4")
+        self.assertEqual(gallery.locator("#visit").get_attribute("href"), "./?cat=4")
+        gallery.locator("#frame").press("Home")
+        self.assertEqual(gallery.locator("#play").inner_text(), "播放")
+        gallery.locator("#frame").press("ArrowRight")
+        self.assertEqual(gallery.locator("#frameNumber").inner_text(), "2 / 120")
+        gallery.locator('#actions [data-action="pounce"]').click()
+        gallery.locator("#rate").select_option("0.5")
+        gallery.locator("#restart").click()
+        gallery.wait_for_function("Number(document.querySelector('#frame').value) > 2")
+        gallery.locator("#play").click()
+        frame = gallery.locator("#frame").input_value()
+        gallery.locator("#wire").click()
+        self.assertEqual(gallery.locator("#frame").input_value(), frame)
+        gallery.locator("#wire").click()
+        self.assertTrue(gallery.evaluate("document.body.scrollWidth <= innerWidth"))
         choices.first.click()
+        self.assertTrue(gallery.locator("#catControls").is_hidden())
         gallery.locator("#forms button").nth(3).click()
         distance = gallery.locator("#distance")
         distance.press("End")
@@ -192,6 +211,12 @@ class WhitecatCoast(unittest.TestCase):
         pins.nth(3).click()
         self.assertTrue(p.evaluate("f041.zoneAt(f041.pos.x, f041.pos.z) === 3 && f041.pos.z <= -9"))
         p.keyboard.press("c")
+        p.keyboard.press("ArrowRight")
+        self.assertIn("白桃", p.locator("#catLabel").text_content())
+        p.locator("#catJump").click()
+        p.wait_for_function("f041.cats[1].act === 'pounce'")
+        p.keyboard.press("ArrowLeft")
+        self.assertIn("看船椅", p.locator("#catLabel").text_content())
         p.keyboard.press("l")
         actions = p.evaluate("""() => {
           const {cats,animateCats,animateAir,free} = f041
@@ -199,17 +224,37 @@ class WhitecatCoast(unittest.TestCase):
           const bird = animateAir.where('gull',0)
           animateAir(start+5)
           if (bird[0] === animateAir.where('gull',0)[0]) throw Error('Static bird')
+          const walked = new Set(), jumped = new Set(), landed = new Set(), returned = new Set()
           for(let i=0;i<800;i++){
-            animateCats(start+i/10,0,0.78)
+            animateCats(start+i/10)
             for (const cat of cats) {
               const {x,y,z}=cat.root.position
-              if (!Number.isFinite(x+y+z) || !free(x,z)) throw Error('Cat off path')
+              const {bounds:[w,e,n,s],perch,name}=cat.home
+              if (!Number.isFinite(x+y+z+cat.yaw)) throw Error('Invalid pose '+name)
+              if (cat.jump && y>Math.max(cat.jump.from.y,cat.jump.to.y)+0.15) jumped.add(name)
+              if (perch && (cat.perched || cat.jump)) {
+                const [a,b]=perch.from, [u,v,h]=perch.to
+                const t=((x-a)*(u-a)+(z-b)*(v-b))/((u-a)**2+(v-b)**2)
+                if (t < -0.001 || t > 1.001 || Math.hypot(x-a-t*(u-a),z-b-t*(v-b))>0.001)
+                  throw Error('Left jump corridor '+name)
+                if (!cat.jump) {
+                  if (Math.hypot(x-u,y-h,z-v)>0.001) throw Error('Missed perch '+name)
+                  landed.add(name)
+                }
+              } else {
+                if (!free(x,z) || x<w-0.001 || x>e+0.001 || z<n-0.001 || z>s+0.001)
+                  throw Error('Left territory '+name)
+                if (landed.has(name)) returned.add(name)
+              }
+              if (cat.travel>1) walked.add(name)
               actions.add(cat.act)
             }
           }
+          if (walked.size!==16 || jumped.size!==16 || returned.size!==10)
+            throw Error('Incomplete routes '+[walked.size,jumped.size,returned.size])
           return [...actions]
         }""")
-        self.assertIn("walk", actions)
+        self.assertTrue({"walk", "trot", "jump", "pounce"}.issubset(actions))
         self.assertTrue({"sit", "loaf"}.intersection(actions))
         p.keyboard.press("c")
         p.keyboard.press("l")

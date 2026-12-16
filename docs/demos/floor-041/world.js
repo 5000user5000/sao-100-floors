@@ -1,6 +1,6 @@
 import { forest } from './assets/vegetation/forest.js'
 import { harbourLine } from './harbour.js'
-import { coastalCats } from './cats.js'
+import { coastalCats, catActions } from './cats.js'
 import * as T from './three.module.min.js'
 import { fleet } from './fleet.js'
 import { coastLight } from './lighting.js'
@@ -2260,14 +2260,9 @@ function changeLight() {
   $('#light').textContent = document.documentElement.lang === 'en' ? (on ? 'Day' : 'Dusk') : on ? '白晝' : '黃昏'
 }
 $('#light').onclick = changeLight
-// Cats roam only flat open ground; the walk test runs once the world is built.
-const { cats, catNames, catEnglish, animateCats, syncHerd } = coastalCats({
-  T,
-  scene,
-  cam,
-  texture,
-  flat,
-  rnd,
+// Ground routes obey pedestrian clearance. Only authored jumps cross furniture.
+const { cats, animateCats, syncHerd, cueJump } = coastalCats({
+  T, scene, cam, rnd,
   walkable: (x, z) => free(x, z) && surfaceY(x, z) < 0.05,
 })
 
@@ -2298,54 +2293,84 @@ let closeCat = -1,
   orbit = 0.78,
   elev = 0.154
 const catButton = document.createElement('button'),
-  catLabel = document.createElement('button')
+  catLabel = document.createElement('button'),
+  catJump = document.createElement('button'),
+  catTools = document.createElement('nav')
+catTools.id = 'catTools'
+catJump.id = 'catJump'
+catJump.title = 'J'
+catJump.onclick = () => cueJump(cats[closeCat])
+catLabel.setAttribute('aria-label', englishUI ? 'Next cat' : '下一隻貓')
 catButton.id = 'catButton'
 catButton.title = 'C'
 catLabel.id = 'catLabel'
 $('#air').after(catButton)
-document.body.append(catLabel)
-catLabel.style.cssText =
-  'position:absolute;left:50%;top:15%;transform:translateX(-50%);background:#15334ccd;border:1px solid #ffffff60;padding:9px 20px'
+catTools.append(catLabel, catJump)
+document.body.append(catTools)
 const hint = $('#hint')
 const standardHint = () =>
   englishUI
     ? 'WASD Move · Drag to look · Shift Run<br>1–8 Places · F Fly · V Views · M Aerial · L Dusk · H Hide UI'
     : 'WASD 移動　拖曳環視　Shift 快走<br>1–8 切換地點　F 飛行　V 取景　M 鳥瞰　L 黃昏　H 淨景'
+const galleryLink = $('header a + a')
+const gallery = new URL('./showcase.html', location.href)
+if (new URLSearchParams(location.search).get('p0') === '1') gallery.searchParams.set('p0', '1')
+if (englishUI) {
+  gallery.searchParams.set('lang', 'en')
+  galleryLink.textContent = 'Asset gallery'
+}
 catButton.textContent = englishUI ? 'Cats' : '看貓'
-catLabel.hidden = true
+catTools.hidden = true
 function inspectCat(index = 0) {
   mode(false)
   closeCat = (index + cats.length) % cats.length
-  cats[closeCat].orbitBase = undefined
-  orbit = 0.78
-  elev = 0.154
+  const cat = cats[closeCat]
+  cat.clearance = undefined
+  cat.follow = cat.root.position.clone()
+  // Watch from the open side of the bench or aisle. Keep this bearing when the cat turns.
+  orbit = cat.home.perch?.view ?? 0.65
+  elev = 0.24
+  const link = new URL(gallery)
+  link.searchParams.set('cat', closeCat)
+  galleryLink.href = link + '#cat'
   $('#walk').classList.remove('on')
   catButton.classList.add('on')
   $('#stick').style.visibility = 'hidden'
-  catLabel.textContent = englishUI ? catEnglish[closeCat] + '   ·   Next ›' : catNames[closeCat] + '　·　下一隻 ›'
-  catLabel.hidden = hidden
+  catTools.hidden = hidden
+  catCamera(0)
   hint.innerHTML = englishUI
-    ? 'Drag to orbit · ← → Switch cats<br>C Walk · L Dusk · H Hide UI'
-    : '拖曳環視　← → 切換貓咪<br>C 步行　L 黃昏　H 淨景'
+    ? 'Drag to orbit · ← → Switch cats · J Jump<br>C Walk · L Dusk · H Hide UI'
+    : '拖曳環視　← → 切換貓咪　J 跳躍<br>C 步行　L 黃昏　H 淨景'
 }
+const followTarget = new V()
 function catCamera(dt) {
-  let cat = cats[closeCat],
-    p = cat.root.position
-  let base = cat.root.rotation.y
-  // Exponential follow keeps the turn rate independent of the display frame rate.
-  if (cat.orbitBase === undefined) {
-    cat.orbitBase = base
-    cat.clearance = undefined
+  const cat = cats[closeCat], { home, act, follow: p } = cat
+  const action = catActions[act][englishUI ? 1 : 0]
+  const caption = englishUI ? `${home.en} · ${home.areaEn} · ${action}  ›` : `${home.name} · ${home.area} · ${action}　›`
+  if (catLabel.textContent !== caption) catLabel.textContent = caption
+  const prompt = home.perch ? cat.perched ? ['跳下來','Jump down'] : ['跳上去','Jump up'] : ['撲蝶','Pounce']
+  const label = cat.requested ? (englishUI ? 'Ready…' : '準備中…') : prompt[englishUI ? 1 : 0]
+  if (catJump.textContent !== label) catJump.textContent = label
+  catJump.disabled = !!(cat.jump || cat.requested)
+  // Wide shots hold the arc in view. On phones follow the moving cat
+  // more closely so neither end of the leap leaves the narrow frame.
+  const portrait = cam.aspect < 0.85
+  const target = followTarget.copy(cat.root.position)
+  if (cat.jump) {
+    const { from, to } = cat.jump
+    target.set((from.x + to.x) / 2, (from.y + to.y) / 2 + 0.23, (from.z + to.z) / 2)
+    if (portrait) target.lerp(cat.root.position, 0.7)
   }
-  let diff = base - cat.orbitBase
-  cat.orbitBase += Math.atan2(sin(diff), cos(diff)) * (1 - Math.exp(-dt * 3.6))
-  let gaze = cat.orbitBase + orbit
-  let R = 0.998 * cat.size * (cam.aspect < 1 ? 1.35 : 1)
+  p.lerp(target, 1 - Math.exp(-dt * (portrait ? 13 : 7)))
+  const gaze = orbit
+  const radius = cat.jump ? 2.15 : cat.perched ? 1.38 : 1.48 * cat.size
+  cat.radius = T.MathUtils.lerp(cat.radius ?? radius, radius, 1 - Math.exp(-dt * 6))
+  const R = cat.radius
   let dx = R * sin(gaze),
     dz = R * cos(gaze)
   let limit = 1
   for (let i = 1; i <= 15; i++)
-    if (!free(p.x + (dx * i) / 15, p.z + (dz * i) / 15)) {
+    if (!cat.jump && !cat.perched && !free(p.x + (dx * i) / 15, p.z + (dz * i) / 15)) {
       limit = Math.max(0.39, (i - 1) / 15)
       break
     }
@@ -2354,7 +2379,8 @@ function catCamera(dt) {
       ? limit
       : Math.min(limit, cat.clearance + (limit - cat.clearance) * (1 - Math.exp(-dt * 5)))
   const d = cat.clearance
-  cam.position.set(p.x + dx * d, p.y + 0.285 * cat.size + R * elev + (1 - d) * 0.72, p.z + dz * d)
+  const rise = portrait ? 0.32 : 0
+  cam.position.set(p.x + dx * d, p.y + 0.285 * cat.size + R * (elev + rise) + (1 - d) * 0.72, p.z + dz * d)
   cam.lookAt(p.x, p.y + 0.249 * cat.size, p.z)
 }
 catLabel.onclick = () => inspectCat(closeCat + 1)
@@ -2490,7 +2516,8 @@ function mode(a) {
   flyButton.classList.remove('on')
   hint.innerHTML = a ? (englishUI ? 'M Walk · L Dusk · H Hide UI' : 'M 步行　L 黃昏　H 淨景') : standardHint()
   closeCat = -1
-  catLabel.hidden = true
+  galleryLink.href = gallery
+  catTools.hidden = true
   catButton.classList.remove('on')
   air = a
   $('#air').classList.toggle('on', air)
@@ -2518,7 +2545,7 @@ function toggle() {
   pins.hidden = !air || hidden
   vertical.hidden = hidden || !flying
   surveyButton.hidden = hidden || !flying
-  catLabel.hidden = hidden || closeCat < 0
+  catTools.hidden = hidden || closeCat < 0
   for (let s of ['header', 'footer', '#stick']) $(s).hidden = hidden
   document.querySelectorAll('header,footer,#stick').forEach((e) => (e.style.display = hidden ? 'none' : ''))
 }
@@ -2545,6 +2572,7 @@ onkeydown = (e) => {
   if (flying && e.code === 'Escape') mode(false)
   if (e.code === 'KeyR') warp(0)
   if (e.code === 'KeyC') closeCat < 0 ? inspectCat() : mode(false)
+  if (e.code === 'KeyJ' && closeCat >= 0) cueJump(cats[closeCat])
   if (closeCat >= 0 && (e.code === 'ArrowRight' || e.code === 'ArrowLeft'))
     inspectCat(closeCat + (e.code === 'ArrowRight' ? 1 : -1))
   if (closeCat >= 0 && e.code === 'Escape') mode(false)
@@ -2742,7 +2770,7 @@ function tick(now) {
       ? (englishUI ? 'Ferry to South Shore' : '搭渡船往南岸吊橋')
       : (englishUI ? 'Ferry to Square' : '搭渡船回白貓廣場')
   }
-  animateCats(t, closeCat, orbit)
+  animateCats(t)
   if (closeCat >= 0) catCamera(dt)
   syncHerd()
   sky.position.copy(cam.position)
@@ -2805,7 +2833,9 @@ if (englishUI) {
 // Stable links to inspection views also work without exposing the debug camera.
 const requestedView = new URLSearchParams(location.search).get('view')
 const viewIndex = surveys.findIndex(view => view[7] === requestedView)
-if (requestedView === 'map') mode(true)
+const requestedCat = new URLSearchParams(location.search).get('cat')
+if (requestedCat !== null && cats[requestedCat]?.home) inspectCat(Number(requestedCat))
+else if (requestedView === 'map') mode(true)
 else if (viewIndex >= 0) {
   survey = viewIndex - 1
   nextSurvey()

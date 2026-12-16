@@ -41,6 +41,21 @@ label {justify-content:space-between}
 input {accent-color:var(--teal);width:100%;margin:12px 0}
 dl {border-top:1px solid var(--edge);padding-top:17px;display:grid;grid-template-columns:1fr auto;gap:10px}
 dd {font-variant-numeric:tabular-nums;font-weight:bold;text-align:right}
+#catControls {margin-top:16px;font-size:14px}
+.catPicker,.playback {display:flex;gap:6px;align-items:center}
+#catControls select,#catControls button {color:inherit;border:1px solid var(--edge);border-radius:7px;font:inherit;padding:7px}
+#catControls select {background:white;min-width:0;flex:1}
+#catControls .catPicker button {font:24px/1 Georgia;width:36px}
+#resident {text-align:center}
+#visit {display:inline-block;color:var(--teal);margin-top:9px;text-underline-offset:3px}
+#actions {display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#catControls button[aria-pressed=true] {color:var(--teal);border-color:var(--teal);font-weight:bold}
+.playback {margin-top:18px;border-top:1px solid var(--edge);padding-top:16px}
+.playback button {flex:1}
+#catControls #play {background:var(--teal);color:white}
+#catControls label {margin-top:12px}
+#frameNumber {font-variant-numeric:tabular-nums}
+#frame {margin:6px 0 0;cursor:pointer}
 @media(max-width:850px) {
   header {padding:0 15px;height:53px;gap:12px}
   header strong {font-size:17px}

@@ -18,7 +18,25 @@
   </section>
   <aside>
     <h1 id="name"></h1><i id="en"></i>
-    <h2>造型</h2><div id="forms"></div>
+    <div id="catControls" hidden>
+      <div class="catPicker">
+        <button id="previousCat" aria-label="上一隻貓">‹</button>
+        <select id="resident" aria-label="選擇貓咪"></select>
+        <button id="nextCat" aria-label="下一隻貓">›</button>
+      </div>
+      <a id="visit"></a>
+      <h2>動作</h2><div id="actions" role="group" aria-label="貓咪動作"></div>
+      <div class="playback">
+        <button id="play">暫停</button><button id="restart">重播</button>
+        <select id="rate" aria-label="播放速度">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+        </select>
+      </div>
+      <label for="frame">影格 <output id="frameNumber"></output></label>
+      <input id="frame" type="range" min="0" max="119" value="0">
+    </div>
+    <div id="variants"><h2>造型</h2><div id="forms"></div></div>
     <div id="levels">
       <h2>細節層級</h2><div id="lod"></div>
       <label for="distance">模擬相機距離 <output id="metres"></output></label>
