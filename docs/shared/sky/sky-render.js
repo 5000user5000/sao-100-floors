@@ -40,6 +40,15 @@ import {
 const D2R = Math.PI / 180;
 const MAX_AREAS = 8;
 const MAX_METEORS = 24;
+// The player's "reduce motion" wishes the sky can see by itself (reduceFlicker 'auto'): the system
+// setting, and the shared menu's 減少動態效果 (docs/shared/aincrad-ui: floors put class `still` on
+// <body> while it is on, see that README).
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+function prefersStillSky() {
+  const sys = typeof matchMedia === 'function' && matchMedia(REDUCED_MOTION).matches;
+  const menu = typeof document !== 'undefined' && !!document.body?.classList.contains('still');
+  return !!(sys || menu);
+}
 const ENV_LAYER = 29;   // only the environment's sky mesh is on it: the capture sees only the sky
 const TAU_JS = Math.PI * 2;
 const _lowSize = new THREE.Vector2();
@@ -1272,14 +1281,15 @@ export class AincradSky {
    * @param {'aincrad'|'earth'} [o.starMode]  'earth' = untouched real sky, for comparison only
    * Player display settings (a floor wires these into its own settings menu; see README):
    * @param {number}  [o.twinkle=1]          star twinkle 0..1 (1 = realistic)
-   * @param {boolean} [o.reduceFlicker=false] reduce flicker: no twinkle, slow aurora shimmer, soft meteors, still dither
+   * @param {boolean|'auto'} [o.reduceFlicker='auto'] reduce flicker: no twinkle, slow aurora shimmer, soft meteors, still
+   *                                   dither. 'auto' follows the system's reduce-motion setting and <body class="still">
    * @param {boolean} [o.nightVision=true]   Purkinje shift in the dark (blue-grey, colour fades)
    * @param {number}  [o.northDeg=0]  where true north is in this floor's world: degrees from −Z toward +X
    *                                   (0 = the shared convention, −Z north; 90 = north at +X)
    * @param {boolean|object} [o.autoQuality=false]  true or setAutoQuality() options: step the tier
    *                                   down on slow devices (see setAutoQuality)
    */
-  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = false, nightVision = true, northDeg = 0, autoQuality = false, refraction = true, planets = true, progressive = true }) {
+  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = 'auto', nightVision = true, northDeg = 0, autoQuality = false, refraction = true, planets = true, progressive = true }) {
     this._t0 = now();
     this._timing = {};
     this.renderer = renderer;
@@ -1328,7 +1338,7 @@ export class AincradSky {
     };
     this.uniforms = this._makeUniforms();
     this.setNorth(northDeg);
-    this._comfort = { twinkle: 1, reduceFlicker: false, nightVision: true };
+    this._comfort = { twinkle: 1, reduceFlicker: false, reduceFlickerAuto: false, nightVision: true };
     this.setTwinkle(twinkle); this.setReduceFlicker(reduceFlicker); this.setNightVision(nightVision);
     this.qualityName = quality === 'auto' ? detectQuality(renderer) : quality;
     this.quality = SKY_QUALITY[this.qualityName];
@@ -2365,11 +2375,32 @@ export class AincradSky {
   }
   /**
    * One switch for photosensitive / motion-sensitive players: no star twinkle (brightness or
-   * colour), slow aurora shimmer, soft meteors with no bright flashes, a still dither pattern.
+   * colour), slow aurora shimmer, soft meteors that fade in and out (at most two in any second), a still
+   * dither pattern. true / false is the player's choice. 'auto' (the default) turns it on while the
+   * system asks for reduced motion (prefers-reduced-motion) or <body> has class `still` (the shared
+   * menu's 減少動態效果, docs/shared/aincrad-ui), and keeps following both as they change.
    */
   setReduceFlicker(on) {
-    this._comfort.reduceFlicker = !!on;
+    const auto = on === 'auto';
+    this._comfort.reduceFlickerAuto = auto;
+    this._comfort.reduceFlicker = auto ? prefersStillSky() : !!on;
+    if (auto) this._watchMotionPrefs();
     this._applyComfort();
+  }
+  /** For reduceFlicker 'auto': follow the system setting and <body class="still"> as they change. */
+  _watchMotionPrefs() {
+    if (this._motionWatch) return;
+    const sync = () => {
+      if (this._disposed || !this._comfort.reduceFlickerAuto) return;
+      const on = prefersStillSky();
+      if (on !== this._comfort.reduceFlicker) { this._comfort.reduceFlicker = on; this._applyComfort(); }
+    };
+    const mq = typeof matchMedia === 'function' ? matchMedia(REDUCED_MOTION) : null;
+    mq?.addEventListener?.('change', sync);
+    const body = typeof document !== 'undefined' ? document.body : null;
+    const mo = body && typeof MutationObserver === 'function' ? new MutationObserver(sync) : null;
+    mo?.observe(body, { attributes: true, attributeFilter: ['class'] });
+    this._motionWatch = () => { mq?.removeEventListener?.('change', sync); mo?.disconnect(); };
   }
   /** Purkinje night-vision shift (default on). */
   setNightVision(on) {
@@ -2554,19 +2585,26 @@ export class AincradSky {
     al.fill(0);
     const night = this.uniforms.uStarFadeReal.value;
     if (Math.abs(previewSpeed) <= 4 && night > 0.05) {
-      const list = meteorsBetween(ms, ms, { rateScale: this.meteorRateScale }).slice(0, MAX_METEORS);
+      const calm = this._comfort.reduceFlicker;
+      let list = meteorsBetween(ms, ms, { rateScale: this.meteorRateScale });
+      // reducing flicker: only the first meteor of each one-second slot, so even at preview rates
+      // no more than two brighten in any second
+      if (calm) list = list.filter((m) => m.id === this._firstMeteorIn(Math.floor(m.startMs / 1000)));
+      list = list.slice(0, MAX_METEORS);
       const C = this._wm(this.state.real.celestial);
       list.forEach((m, i) => {
         const t = (ms - m.startMs) / m.durationMs;
         if (t < 0 || t > 1) return;
         const head = mul3(C, slerpDir(m.from, m.to, t));
         const tail = mul3(C, slerpDir(m.from, m.to, Math.max(0, t - 0.35)));
-        const b = Math.pow(10, -0.4 * (m.mag - 1)) * Math.sin(Math.PI * Math.min(1, t * 1.2)) * night;
+        // a quick flare-up; when reducing flicker a smooth fade in and out (no sudden start)
+        const env = calm ? Math.sin(Math.PI * t) ** 2 : Math.sin(Math.PI * Math.min(1, t * 1.2));
+        const b = Math.pow(10, -0.4 * (m.mag - 1)) * env * night;
         for (let v = 0; v < 4; v++) {
           const isHead = v >= 2, k = i * 4 + v;
           pos.set(isHead ? head : tail, k * 3);
           oth.set(isHead ? tail : head, k * 3);
-          al[k] = Math.min(this._comfort.reduceFlicker ? 0.6 : 3, b * 1.6) * (this._meteorT ?? 1);   // behind the cloud layer   // softer, no bright flashes when reducing flicker
+          al[k] = Math.min(calm ? 0.6 : 3, b * 1.6) * (this._meteorT ?? 1);   // softer, no bright flashes when reducing flicker; × behind the cloud layer
         }
       });
       this.activeMeteors = list;
@@ -2574,6 +2612,19 @@ export class AincradSky {
     geo.attributes.position.needsUpdate = true;
     geo.attributes.aOther.needsUpdate = true;
     geo.attributes.aAlpha.needsUpdate = true;
+  }
+  /** Id of the earliest meteor starting in one-second slot `slot` (shown alone when reducing flicker). */
+  _firstMeteorIn(slot) {
+    const key = slot + ':' + this.meteorRateScale, memo = (this._meteorSlots ??= new Map());
+    if (!memo.has(key)) {
+      let first = null;
+      for (const m of meteorsBetween(slot * 1000, slot * 1000 + 1000, { rateScale: this.meteorRateScale })) {
+        if (Math.floor(m.startMs / 1000) === slot && (!first || m.startMs < first.startMs)) first = m;
+      }
+      if (memo.size > 16) memo.clear();
+      memo.set(key, first?.id);
+    }
+    return memo.get(key);
   }
 
   _sunLightFor(s, turb, rayl) {
@@ -2755,6 +2806,7 @@ export class AincradSky {
 
   dispose() {
     this._disposed = true;                     // loading stops: nothing compiles or allocates any more
+    this._motionWatch?.(); this._motionWatch = null;
     this._compileKick = null;
     this.lutDome.dispose(); this.lutReal.dispose(); this.lutMaterial.dispose();
     this.envCube?.dispose(); this.envRT?.dispose(); this.pmrem?.dispose();

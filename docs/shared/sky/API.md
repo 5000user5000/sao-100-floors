@@ -18,7 +18,7 @@ import { AincradSky, loadSkyData, loadPreset } from '../../shared/sky/sky-render
 
 await loadSkyData();                                   // 星表、日月蝕表、各層天幕高度（一次就好）
 const preset = await loadPreset('../../shared/sky/presets/floor-022.json');
-const sky = new AincradSky({ renderer, scene, camera, preset, reduceFlicker: settings.reduceFlicker });
+const sky = new AincradSky({ renderer, scene, camera, preset, reduceFlicker: settings.reduceFlicker ?? 'auto' });
 const clock = new AincradClock();                      // 現實時間（JST）
 function frame(dt) {
   sky.update(clock.tick(dt), dt);
@@ -28,7 +28,7 @@ function frame(dt) {
 ```
 
 - 天空是跟著相機的盒子（畫在最遠處、不寫深度），樓層的物件自然會擋住它，不用調 `renderOrder`。
-- 設定選單裡的「減少閃爍」「星星閃爍」「夜視」接到 `setReduceFlicker`、`setTwinkle`、`setNightVision`。
+- 設定選單裡的「減少閃爍」「星星閃爍」「夜視」接到 `setReduceFlicker`、`setTwinkle`、`setNightVision`。「減少閃爍」預設 `'auto'`，會跟著系統和共用選單（aincrad-ui）的「減少動態效果」（`<body class="still">`）。
 - 沒有呼叫 `loadSkyData()` 也能跑：星星改用程序產生的替代星表、沒有日月蝕、每層天幕高度都用 380 m。
 
 ---
@@ -60,7 +60,7 @@ function frame(dt) {
 new AincradSky({ renderer, scene, camera, preset,
   quality = 'auto',          // 'auto' | 'high' | 'medium' | 'low' | 'mobile' | 'minimal'
   starMode = 'aincrad',      // 'earth' = 未旋轉的真實星空，只供比對
-  twinkle = 1, reduceFlicker = false, nightVision = true,   // 玩家顯示設定
+  twinkle = 1, reduceFlicker = 'auto', nightVision = true,  // 玩家顯示設定
   northDeg = 0,              // 這一層世界裡真北的方向（見 setNorth）
   autoQuality = false,       // true 或 setAutoQuality 的選項：慢的裝置自動降級
   refraction = true,         // 大氣折射（見 setRefraction）
@@ -81,9 +81,9 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setStarMode(mode)` | `'aincrad'` 或 `'earth'`。 |
 | `setNorth(deg)` | 這一層的真北在哪：0 = −Z（共用慣例）、90 = +X、180 = +Z。日月星、風、樓層光照一起轉。旋轉 `sky.group` 沒有用。 |
 | `setTwinkle(x)` | 星星閃爍強度 0～1（玩家設定）。 |
-| `setReduceFlicker(on)` | 減少閃爍：一次關掉所有閃動（玩家設定，優先於 `setTwinkle`）。 |
+| `setReduceFlicker(on)` | 減少閃爍：一次關掉所有閃動（玩家設定，優先於 `setTwinkle`）。`true`／`false` 是玩家的選擇；`'auto'`（預設）在系統要求減少動態效果（`prefers-reduced-motion`）或 `<body>` 有 class `still` 時打開，並持續跟著變。 |
 | `setNightVision(on)` | 夜視（浦金野效應），預設開（玩家設定）。 |
-| `comfort` | 目前的玩家設定 `{ twinkle, reduceFlicker, nightVision }`（唯讀）。 |
+| `comfort` | 目前的玩家設定 `{ twinkle, reduceFlicker, reduceFlickerAuto, nightVision }`（唯讀）；`reduceFlicker` 是實際狀態，`reduceFlickerAuto` 表示是否自動跟隨。 |
 | `setEnvironment(on)` | 開關天空的環境光照。環境光照只在樓層要用時才編譯、才拍：第一次 `applyLighting({ scene })` 或 `setEnvironment(true)`。要在 `precompile()` 裡就編好，先呼叫 `setEnvironment(true)`。 |
 | `setRefraction(on)` | 開關大氣折射，預設開。地平線附近的日、月、星星和星座線抬高（第 1 層約 0.5°，第 100 層約 0.17°），太陽早幾分鐘升起、晚幾分鐘落下，貼著地平線的圓盤會變扁。樓層的光照也跟著改。 |
 | `refraction` | 目前是否開著大氣折射（唯讀）。 |
@@ -298,7 +298,7 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
    - 新增 `regime`、`layerBaseY`、`layerTopY`、`depthInLayerM`、`aboveLayerM`、`floorAltitudeM`。
 5. **`dome.heightM` 的預設**：v0.2 固定 380 m；v0.3 沒寫時用這一層自己的天幕高度（`data/dome-heights.json`，沒有的樓層用內插）。要固定值就在預設裡明寫。
 6. **`clouds.speed` 的單位變了**：v0.2 依幀數推進（`speed: 1` 約等於每秒 720 m）；v0.3 的 1 = 8 m/s，而且雲的位置是塔鐘的函數，每一層同一刻看到的一樣。同一份 JSON 的雲會慢很多，v0.2 調過速度的樓層請重新確認。
-7. **玩家顯示設定（新增）**：建構參數 `twinkle`、`reduceFlicker`、`nightVision`，方法 `setTwinkle`、`setReduceFlicker`、`setNightVision`、`comfort`。
+7. **玩家顯示設定（新增）**：建構參數 `twinkle`、`reduceFlicker`、`nightVision`，方法 `setTwinkle`、`setReduceFlicker`、`setNightVision`、`comfort`。`reduceFlicker` 預設 `'auto'`：系統或共用選單開了「減少動態效果」，天空就自動減少閃爍，樓層不用改程式。
    - 星星閃爍預設是開的。**請在設定選單加上「減少閃爍」**（健康提醒）。
 8. **環境光照（新增）**：`applyLighting()` 有傳 `scene` 時會設定 `scene.environment`（天空的 PMREM），半球光降到 30%。
    - 想維持 v0.2 的樣子：`sky.setEnvironment(false)`，或不要傳 `scene`。

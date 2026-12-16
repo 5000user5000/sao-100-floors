@@ -7,11 +7,13 @@
 
 > ⚠️ **健康提醒（光敏感、癲癇體質、容易暈眩的玩家）**
 > 星星閃爍與色彩閃爍可能讓光敏感、癲癇體質或容易暈眩的玩家感到不適。**各樓層務必在設定選單提供關閉選項。**
-> 一個開關就能全部關掉：`sky.setReduceFlicker(true)`（或建立天空時傳 `reduceFlicker: true`）。它會關掉的閃動效果如下：
+> 一個開關就能全部關掉：`sky.setReduceFlicker(true)`（或建立天空時傳 `reduceFlicker: true`）。預設是 `'auto'`：玩家的系統開了「減少動態效果」，或樓層照共用選單的做法在 `<body>` 加上 `still`，就會自動打開（見下方「跟共用選單的「減少動態效果」連動」）。它會關掉的閃動效果如下：
 > - **星星閃爍**（亮度）與**色彩閃爍**（地平線附近的亮星閃出不同顏色）：完全關閉。
-> - **極光**的光束抖動：放慢到約 1/7，整體的緩慢飄動保留。
-> - **流星**：亮度上限壓低，不會出現突然的亮光（大火球）。
+> - **極光**的光束抖動：放慢到約 1/7（preset 的 `speed` 開到最大 10 也慢於每秒 1 次），整體的緩慢飄動保留。
+> - **流星**：亮度上限壓低，不會出現突然的亮光（大火球）；改成平滑地淡入淡出，任何一秒內最多兩顆（示範頁加快流星時也一樣）。
 > - **畫面抖色**（dither）：改成靜止的圖樣，不再逐幀變化。
+>
+> 打開後，共用天空的亮度明暗交替每秒不超過 3 次。雲跟著風飄、雨雪落下、極光整體飄動屬於緩慢的移動，沒有改。
 >
 > 共用天空本身**沒有閃電**。樓層自己做的閃電、爆炸、閃光等效果，也請一起接到同一個開關。設定方式見下方「玩家顯示設定」。
 
@@ -120,15 +122,38 @@ sky.setLightingInterval(0);      // 每幀都重算（秒；預設 0.1）
 這些是**玩家**的顯示偏好，不是樓層 preset 的欄位。樓層要把它們放進自己的設定選單；sky-lab 的「顯示與舒適度」面板是示範。
 
 ```js
-const sky = new AincradSky({ renderer, scene, camera, preset, twinkle: 1, reduceFlicker: false, nightVision: true });
+const sky = new AincradSky({ renderer, scene, camera, preset, twinkle: 1, reduceFlicker: 'auto', nightVision: true });
 sky.setTwinkle(0.5);           // 星星閃爍強度 0～1（1＝真實，預設；0＝星星不閃）
 sky.setReduceFlicker(true);    // 減少閃爍：一次關掉所有閃動（見上方健康提醒），優先於 setTwinkle
+sky.setReduceFlicker('auto');  // 回到自動（預設）：跟著系統和共用選單的「減少動態效果」
 sky.setNightVision(false);     // 夜視（浦金野效應），預設開
-sky.comfort;                   // 目前的設定 { twinkle, reduceFlicker, nightVision }
+sky.comfort;                   // 目前的設定 { twinkle, reduceFlicker, reduceFlickerAuto, nightVision }
 ```
 
-- **建議**：設定選單預設「星星閃爍：開」，並在旁邊放一個醒目的「減少閃爍」選項；如果遊戲或作業系統有「減少動態效果」的偏好，可以直接拿來決定 `reduceFlicker` 的預設值。
+- **建議**：設定選單預設「星星閃爍：開」，並在旁邊放一個醒目的「減少閃爍」選項；「減少閃爍」預設的 `'auto'` 已經會跟著作業系統和共用選單的「減少動態效果」，見下一節。
 - 夜視效果只套用在天空上。`sky.lighting.scotopic`（0～1）和 `sky.lighting.illuminanceLux` 會提供給樓層，讓樓層自己的後處理也能做同樣的處理。
+
+### 跟共用選單的「減少動態效果」連動
+
+共用選單 [`aincrad-ui`](../aincrad-ui/README.md) 的設定頁有「減少動態效果」（`prefs.quiet`）。照它的 README，玩家打開時，樓層要在 `<body>` 加上 class `still`。天空的 `reduceFlicker` 預設是 `'auto'`，會自己跟著下面兩個來源，**樓層不用多寫程式**：
+
+- 作業系統的「減少動態效果」（`prefers-reduced-motion: reduce`）；
+- `<body class="still">`，也就是共用選單的「減少動態效果」。
+
+任一個開著，天空就減少閃爍；玩家中途切換，天空也會馬上跟著變。
+
+```js
+// 樓層的設定頁（照 aincrad-ui README 的接法）：收到 toggle-quiet 時
+prefs.quiet = !prefs.quiet;
+document.body.classList.toggle('still', prefs.quiet || matchMedia('(prefers-reduced-motion: reduce)').matches);
+syncSettings(dialog, prefs);
+// 天空不用另外呼叫：reduceFlicker 預設 'auto'，會跟著 <body class="still">
+```
+
+- 想把「減少閃爍」做成另一個獨立開關的樓層，呼叫 `sky.setReduceFlicker(true)` 或 `false`，玩家自己的選擇優先；`sky.setReduceFlicker('auto')` 回到自動。
+- 建立天空時傳 `reduceFlicker: false`，自動跟隨就會關掉。存檔裡還沒有玩家的選擇時，請傳 `'auto'` 或乾脆不傳。
+- `sky.comfort.reduceFlicker` 是目前實際的狀態，`sky.comfort.reduceFlickerAuto` 表示是否在自動跟隨。
+- 在 sky-lab 的「顯示與舒適度」面板可以試：「減少閃爍」選「自動」，再勾「模擬共用選單的『減少動態效果』」。
 
 ### 星座連線與名稱：遊戲預設不顯示
 
@@ -152,7 +177,7 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
 | `view=rim`、`yaw=-180&pitch=30`、`fov=50`、`pos=12.5,-30` | 站位（`mid`／`rim`／`rimUp`／`south`）、視角（度）、視野、走動後的位置（x,z）。`yaw` 是方位角的負值（`yaw=-120` 看方位 120°）。`fov` 在網址裡可以小到 1°（望遠，看日月的圓盤），用滾輪只能到 18° |
 | `q=low` | 畫質；沒寫就是自動（含自動降級） |
 | `stars=earth`、`lines=1`、`meteors=20`、`post=1` | 地球原始星空、星座線、流星預覽 ×20、電影後處理 |
-| `calm=1`、`tw=0`、`nv=0`、`env=0`、`refr=0`、`planets=0` | 減少閃爍、星星不閃、關夜視、關環境光照、關大氣折射、不畫行星 |
+| `calm=1`（或 `calm=0`）、`tw=0`、`nv=0`、`env=0`、`refr=0`、`planets=0` | 減少閃爍開（或關；不寫是自動）、星星不閃、關夜視、關環境光照、關大氣折射、不畫行星 |
 | `fog=6:15,12:300,18:15@30`、`fog=f9`、`fogScale=0.5` | 試樓層的霧曲線（時刻:能見度 m，`@` 後是霧層厚度 m）；`f9` 是第 9 層的例子；`fogScale` 是霧的濃淡倍數（`setFogScale`，0～3） |
 | `slab=40`、`atmo=1` | 樓板厚度、大氣跟著層高 |
 | `freeze=1`、`ft=2.5` | 固定動畫時間（`sky.freezeAnimation(2.5)`）：塔鐘也暫停時，每一幀都一樣，截圖可以重現 |

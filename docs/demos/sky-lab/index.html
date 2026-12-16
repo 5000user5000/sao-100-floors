@@ -145,8 +145,17 @@
       <label style="display:flex;gap:6px;align-items:center;color:var(--dim);font-size:11.5px">
         <input id="twinkle" type="checkbox" checked> 星星閃爍（大氣閃爍、色彩閃爍）
       </label>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
+        <span>減少閃爍（光敏感、癲癇體質、易暈眩）</span>
+        <select id="calm" style="width:auto">
+          <option value="auto">自動</option>
+          <option value="on">開</option>
+          <option value="off">關</option>
+        </select>
+        <span id="calmState"></span>
+      </div>
       <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
-        <input id="calm" type="checkbox"> 減少閃爍（光敏感、癲癇體質、易暈眩）
+        <input id="menuStill" type="checkbox"> 模擬共用選單的「減少動態效果」（&lt;body class="still"&gt;）
       </label>
       <label style="display:flex;gap:6px;align-items:center;margin-top:3px;color:var(--dim);font-size:11.5px">
         <input id="nightVision" type="checkbox" checked> 夜視（浦金野效應：暗處偏藍灰、色彩變淡）
@@ -699,9 +708,22 @@
     document.querySelectorAll('[data-floor]').forEach((b) => b.addEventListener('click', () => setFloor(Number(b.dataset.floor))));
     // player display settings: in a floor these belong in its settings menu
     $('twinkle').addEventListener('change', () => sky.setTwinkle($('twinkle').checked ? 1 : 0));
-    $('calm').addEventListener('change', () => sky.setReduceFlicker($('calm').checked));
+    // 減少閃爍: 'auto' (the sky's default) follows the system's reduce-motion setting and the shared
+    // menu's 減少動態效果 (<body class="still">); 開 / 關 is the player's own choice
+    const calmValue = (v) => (v === 'on' ? true : v === 'off' ? false : 'auto');
+    function showCalm() {
+      const c = sky.comfort, why = [];
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) why.push('系統');
+      if (document.body.classList.contains('still')) why.push('選單');
+      $('calmState').textContent = (c.reduceFlicker ? '目前：開' : '目前：關') + (c.reduceFlickerAuto && why.length ? `（${why.join('、')}）` : '');
+    }
+    $('calm').addEventListener('change', () => { sky.setReduceFlicker(calmValue($('calm').value)); showCalm(); });
+    // the sky sees <body class="still"> through a MutationObserver, which runs after this handler
+    $('menuStill').addEventListener('change', () => { document.body.classList.toggle('still', $('menuStill').checked); setTimeout(showCalm); });
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => setTimeout(showCalm));
     $('nightVision').addEventListener('change', () => sky.setNightVision($('nightVision').checked));
-    if (params.get('calm') === '1') { $('calm').checked = true; sky.setReduceFlicker(true); }
+    if (params.get('calm') === '1' || params.get('calm') === '0') { $('calm').value = params.get('calm') === '1' ? 'on' : 'off'; sky.setReduceFlicker(params.get('calm') === '1'); }
+    showCalm();
     document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
     // ── URL state: the address always reproduces what is on screen (see README「示範頁的網址」) ──
@@ -814,7 +836,7 @@
       if ($('lines').checked) q.set('lines', '1');
       if ($('meteorBoost').checked) q.set('meteors', '20');
       if ($('post').checked) q.set('post', '1');
-      if ($('calm').checked) q.set('calm', '1');
+      if ($('calm').value !== 'auto') q.set('calm', $('calm').value === 'on' ? '1' : '0');
       if (!$('twinkle').checked) q.set('tw', '0');
       if (!$('nightVision').checked) q.set('nv', '0');
       if (!$('env').checked) q.set('env', '0');
@@ -1057,7 +1079,7 @@
       setFogSpec,
       setFloor,
       setTwinkle(x) { $('twinkle').checked = x > 0; sky.setTwinkle(x); },
-      setReduceFlicker(on) { $('calm').checked = on; sky.setReduceFlicker(on); },
+      setReduceFlicker(on) { $('calm').value = on === 'auto' ? 'auto' : on ? 'on' : 'off'; sky.setReduceFlicker(on); showCalm(); },
       setNightVision(on) { $('nightVision').checked = on; sky.setNightVision(on); },
       updateLabels,
       setView,
