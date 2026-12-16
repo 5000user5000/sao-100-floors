@@ -36,6 +36,14 @@
                     border: 1px solid #7cd4ff; color: #eaf6ff; padding: 7px 14px; border-radius: 6px; font-size: 13px; display: none; pointer-events: none; }
   #toast { position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); background: rgba(180,45,35,0.92);
            color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 13px; display: none; pointer-events: none; }
+  /* M-2a：載入畫面。動畫只用 transform，主執行緒卡住時合成執行緒仍會轉 */
+  #f80Loading { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                gap: 16px; background: radial-gradient(ellipse at 50% 65%, #2a4263 0%, #142238 60%, #0b1422 100%); color: #d8e6f5;
+                font-size: 14px; letter-spacing: 1px; transition: opacity 0.4s; }
+  #f80Loading.done { opacity: 0; pointer-events: none; }
+  #f80Loading .ring { width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(130,160,195,0.25); border-top-color: #ffd27a;
+                      animation: f80spin 0.9s linear infinite; }
+  @keyframes f80spin { to { transform: rotate(360deg); } }
   /* M-1a：手機版面（直向 ≤ 600 px 寬，或橫向 ≤ 500 px 高）。桌機尺寸不套用。 */
   @media (max-width: 600px), (max-height: 500px) {
     .panelToggle { top: calc(12px + env(safe-area-inset-top, 0px)); }
@@ -51,6 +59,7 @@
     #interactPrompt { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
   }
 </style>
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
 <script type="importmap">
 { "imports": {
   "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
@@ -58,8 +67,17 @@
   "js-yaml": "https://unpkg.com/js-yaml@4.1.0/dist/js-yaml.mjs"
 } }
 </script>
+<!-- M-2a：全新 profile 下載 CDN 模組要好幾秒，跟 HTML 一起先抓。一定要放在 importmap 後面 -->
+<link rel="modulepreload" href="https://unpkg.com/three@0.170.0/build/three.module.js">
+<link rel="modulepreload" href="https://unpkg.com/three@0.170.0/examples/jsm/controls/OrbitControls.js">
+<link rel="modulepreload" href="https://unpkg.com/three@0.170.0/examples/jsm/libs/meshopt_decoder.module.js">
+<link rel="modulepreload" href="https://unpkg.com/three@0.170.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://unpkg.com/three@0.170.0/examples/jsm/loaders/RGBELoader.js">
+<link rel="modulepreload" href="https://unpkg.com/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="https://unpkg.com/js-yaml@4.1.0/dist/js-yaml.mjs">
 </head>
 <body>
+<div id="f80Loading"><div class="ring"></div><div id="f80LoadingText">載入中…</div></div>
 <button id="toggleUi" class="panelToggle">☰ 控制面板</button>
 <button id="toggleHud" class="panelToggle">📊 狀態 HUD</button>
 <div id="ui">
@@ -149,6 +167,6 @@
 <div id="toast"></div>
 <div id="info">軌道：左鍵旋轉・右鍵平移・滾輪縮放 ｜ 步行：點畫面鎖定視角、WASD 移動（2.0 m/s）、Shift 衝刺（6.5 m/s）、E 鍵攀爬維修爬梯、Esc 釋放 ｜ 餘燼亭室內已啟用牆體與暖爐碰撞</div>
 
-<script type="module" src="./main.js?v=v1a"></script>
+<script type="module" src="./main.js?v=m2a"></script>
 </body>
 </html>

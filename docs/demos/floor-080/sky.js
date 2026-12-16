@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { AincradClock, jstToMs } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
 import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postGeo, renderer, scene, state } from "./core/ctx.js?v=f10f";
-import { TD_F81_VIS_GLSL, TD_LIGHT, applyWeatherMood, cloudBounceLight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=f10f";
+import { TD_F81_VIS_GLSL, TD_LIGHT, applyWeatherMood, cloudBounceLight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=m2a";
 import { CLOUD_PRESETS, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=f10f";
 import { cloudNoiseData } from "./core/cloud-noise.js?v=f10f";
 

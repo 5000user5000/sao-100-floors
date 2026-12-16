@@ -2,7 +2,7 @@
 import { ctx } from "../core/ctx.js?v=f10f";
 import hullRivetBlindspot from "./hull-rivet-blindspot.js?v=f10f";
 import starvaultCatwalk from "./starvault-catwalk.js?v=f10f";
-import heliosOutpost, { EMBERS_TOWN } from "./helios-outpost.js?v=v1a";
+import heliosOutpost, { EMBERS_TOWN } from "./helios-outpost.js?v=m2a";
 import gearworkCore, { EMBERS_DECK } from "./gearwork-wind-tunnel-core.js?v=f10f";
 import froststeelCistern from "./froststeel-cistern.js?v=f10f";
 import serviceShaft from "./f079-service-shaft.js?v=f10f";

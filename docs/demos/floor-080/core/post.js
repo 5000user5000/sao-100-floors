@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL } from "../cinema-chunks.js";
 import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=f10f";
-import { sunLight } from "../lighting.js?v=f10f";
+import { sunLight } from "../lighting.js?v=m2a";
 import { pbrMats, pbrSuites } from "../materials.js?v=f10f";
 
 const cloudUniforms = {

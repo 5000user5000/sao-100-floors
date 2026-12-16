@@ -1,7 +1,7 @@
 // F-10f：主城（赫利奧斯破雲站）：剪影、防風穹頂、道具。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=f10f";
-import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=f10f";
+import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=m2a";
 import { pbrMats, tdPropLoader } from "../materials.js?v=f10f";
 import { TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=f10f";
 import { buildMotionActors } from "../actors.js?v=f10f";
@@ -1258,7 +1258,8 @@ function buildTownProps() {
   ];
   const targetGroup = townPropsGroup;
   window.__td.propsReady = Promise.all(
-    propJobs.map(([slug, list, opts]) => tdPropLoader.createInstancedProp(slug, list, opts))
+    propJobs.map(([slug, list, opts]) => tdPropLoader.createInstancedProp(slug, list, opts)
+      .then((meshes) => (townPropsGroup === targetGroup && window.__td.compileProp ? window.__td.compileProp(meshes) : meshes)))
   ).then((results) => {
     if (townPropsGroup !== targetGroup) return null;
     let loadedSlugs = 0;
@@ -1278,7 +1279,8 @@ function buildTownProps() {
     if (results[0]) {
       const nf = state.isDayMode ? 0.0 : 1.0;
       for (const im of results[0]) {
-        const mats = Array.isArray(im.material) ? im.material : [im.material];
+        const real = window.__td.realMaterial ? window.__td.realMaterial(im) : im.material; // M-2a：可能還掛著替代材質
+        const mats = Array.isArray(real) ? real : [real];
         for (const mat of mats) {
           if (mat && (mat.userData?.isPropEmissive || mat.isMeshBasicMaterial || /(glass|bulb|emit|glow)/.test((mat.name || "").toLowerCase()))) {
             if (mat.isMeshBasicMaterial) {

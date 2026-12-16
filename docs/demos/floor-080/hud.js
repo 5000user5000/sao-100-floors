@@ -110,7 +110,8 @@ document.getElementById("chkWind").onchange = (e) => { ctx.windLines.visible = e
 document.getElementById("chkBraziers").onchange = (e) => {
   state.braziersLit = e.target.checked;
   for (const g of ctx.glowNodes) g.visible = state.braziersLit;
-  for (const pl of ctx.brazierLights) pl.visible = pl.userData.always || state.braziersLit;
+  // M-2a：開關燈改 intensity，不改 visible（燈數一變，表面 shader 全部重編）
+  for (const pl of ctx.brazierLights) pl.intensity = (pl.userData.always || state.braziersLit) ? pl.userData.intensity : 0;
 };
 
 // F-3s：天空時刻滑桿（不鎖定，從該時刻起照現實速度走）與「現實時間」按鈕

@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=f10f";
-import { TD_LIGHT, tdAttachLight, updateEmberPools } from "./lighting.js?v=f10f";
+import { TD_LIGHT, tdAttachLight, updateEmberPools } from "./lighting.js?v=m2a";
 import { makeSurfaceMat, pbrMats } from "./materials.js?v=f10f";
 import { raycaster, walkColliders } from "./collision.js?v=f10f";
 import { cloudUniforms } from "./core/post.js?v=f10f";

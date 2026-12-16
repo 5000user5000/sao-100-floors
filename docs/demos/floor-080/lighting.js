@@ -71,6 +71,11 @@ function tdAttachLight(mat) {
     if (prev) prev.call(mat, s, r);
     Object.assign(s.uniforms, TD_LIGHT);
   };
+  // three 預設拿 onBeforeCompile.toString() 當 program key，包過之後全部長一樣，不同的 shader 會共用（誰先編用誰的）
+  if (!Object.prototype.hasOwnProperty.call(mat, "customProgramCacheKey")) {
+    const prevSrc = prev ? prev.toString() : "";
+    mat.customProgramCacheKey = function () { return this.onBeforeCompile.toString() + prevSrc; };
+  }
 }
 THREE.ShaderChunk.common += `
 uniform float uTdF81On;
