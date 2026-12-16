@@ -1,6 +1,6 @@
 // AI-assisted · decode the original V5 landscape, in metres.
 import * as T from 'three';
-import { prepareStars, marketSky, lampBounce } from './sky.js';
+import { prepareSky, marketSky, lampBounce } from './sky.js';
 import { understory } from './understory.js';
 import { sharedSurfaces } from './surfaces.js';
 
@@ -138,7 +138,7 @@ export async function valley(scene, daylight = 'sync', onMaterials, renderer, ca
     bytes = new Uint8Array(b);
   if (u[0] !== 0x32334656) throw Error('地形格式不符');
   onMaterials?.();
-  const [surfaces] = await Promise.all([sharedSurfaces(), prepareStars()]);
+  const [surfaces, preset] = await Promise.all([sharedSurfaces(), prepareSky()]);
   const lamps = { value: 0 }, night = { value: 0 };
   // The M5 mesh already holds the pigments. Compensate for the neutral detail maps in linear space.
   const lut = Array.from({ length: 256 }, (_, v) => new T.Color(v * 0x10101).r * 1.39);
@@ -274,7 +274,7 @@ export async function valley(scene, daylight = 'sync', onMaterials, renderer, ca
 
   scene.userData.ground = road.height;
   scene.userData.surface = road.surface;
-  const sky = marketSky(renderer, scene, camera, sun, lamps, night, (direction) => {
+  const sky = marketSky(renderer, scene, camera, preset, sun, lamps, night, (direction) => {
     fitShadow(sun, direction);
     for (const refresh of casters) refresh(direction);
   });

@@ -109,11 +109,14 @@ export async function openMarket({
   legacyPrevious = legacy === readLegacy
     ? () => globalThis.localStorage.getItem(legacyKey + '.previous')
     : () => null,
+  initialLanguage = 'zh',
   confirmLegacy = () => false,
   onClosed = () => {},
 } = {}) {
   let db, current, issue, legacyRaw;
   let game = emptyTrial();
+  // A returning player's saved language takes precedence over the site link.
+  if (initialLanguage === 'en') game.state.local032.prefs.language = 'en';
   let locked = false;
   let queue = Promise.resolve();
 

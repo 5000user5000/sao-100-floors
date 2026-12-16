@@ -1,27 +1,7 @@
 // AI-assisted · shared tower ephemeris, valley mist and local fill lights.
 import * as T from 'three';
-import { AincradClock, jstToMs } from '../../shared/sky/sky-core.js';
-import { AincradSky, loadStarData } from '../../shared/sky/sky-render.js';
-
-const preset = {
-  id: 'floor-032',
-  floor: 32,
-  name: { zh: '藏風谷晨市', en: 'Morning Market' },
-  dome: { heightM: 380 },
-  atmosphere: {
-    exposure: 0.92,
-    gradient: {
-      mix: 0.28,
-      day: { zenith: '#427cb2', horizon: '#cee0ec' },
-      dusk: { zenith: '#455e8e', horizon: '#ffb379' },
-      night: { zenith: '#0c1836', horizon: '#354d6a' },
-    },
-  },
-  fog: { density: 0.0051, horizonHaze: 0.43 },
-  clouds: { coverage: 0.31, density: 0.81, speed: 0.32, altitudeM: 1600, windDeg: 66 },
-  stars: { brightness: 1.18, milkyWay: 1.12 },
-  moon: { glow: 1.4 },
-};
+import { AincradClock, jstToMs, validatePreset } from '../../shared/sky/sky-core.js';
+import { AincradSky, loadPreset, loadStarData } from '../../shared/sky/sky-render.js';
 
 // Fix both the season and lunar phase for comparable previews, without altering the host clock.
 const preview = {
@@ -31,8 +11,15 @@ const preview = {
   night: jstToMs(2026, 9, 26, 21),
 };
 
-export async function prepareStars() {
-  if (!(await loadStarData())) throw Error('Shared Sky · bsc5.bin');
+export async function prepareSky() {
+  const url = new URL('../../shared/sky/presets/floor-032.json', import.meta.url);
+  const [stars, preset] = await Promise.all([
+    loadStarData(),
+    loadPreset(url).catch((cause) => { throw Error('Shared Sky · floor-032.json', { cause }); }),
+  ]);
+  if (!stars) throw Error('Shared Sky · bsc5.bin');
+  if (preset?.floor !== 32 || validatePreset(preset).length) throw Error('Shared Sky · floor-032.json');
+  return preset;
 }
 
 // Lanterns in the original V5 street mesh repeat every 10 2/3 metres.
@@ -84,7 +71,7 @@ const morningFog = new T.Color(0xbad0de), eveningFog = new T.Color(0xe5ac93);
 const nightFog = new T.Color(0x324765);
 const smooth = T.MathUtils.smoothstep;
 
-export function marketSky(renderer, scene, camera, sun, lamps, night, refreshShadow) {
+export function marketSky(renderer, scene, camera, preset, sun, lamps, night, refreshShadow) {
   const clock = new AincradClock();
   const sky = new AincradSky({ renderer, scene, camera, preset });
   const hemi = new T.HemisphereLight();

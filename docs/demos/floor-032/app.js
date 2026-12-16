@@ -72,6 +72,7 @@ function summary(game, lang) {
 }
 let storageClosed = () => {};
 const slot = await openMarket({
+  initialLanguage: new URLSearchParams(location.search).get('lang'),
   confirmLegacy(old) {
     const lang = old.state.local032.prefs.language;
     return confirm(summary(old, lang) + '\n' + saveText('migrate', null, lang));
