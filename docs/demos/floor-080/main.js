@@ -15,18 +15,18 @@ import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hem
 import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdPropLoader } from "./materials.js?v=f10f";
 import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=f10f";
 import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, sunElevationDeg } from "./sky.js?v=f10f";
-import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=f10f";
+import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=m2a";
 import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=f10f";
 import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=f10f";
 import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=f10f";
 import { TD_HALL_NPCS, buildMotionActors, updateMotion } from "./actors.js?v=f10f";
 import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=f10f";
-import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=v1a";
+import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m2a";
 import { updateGroundDetailLOD } from "./zones/main-slab.js?v=f10f";
 import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=v1a";
 import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=f10f";
 import { FIELD_FALLBACK } from "./zones/fields.js?v=f10f";
-import { createQuickTwins } from "./core/quickmat.js?v=f10f";
+import { createQuickTwins } from "./core/quickmat.js?v=m2a";
 // F-10b：lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
   emberLists: { get: () => EMBER_LISTS },
@@ -1483,6 +1483,7 @@ const _sunProj = new THREE.Vector3();
 let lastSceneRenderInfo = { calls: 0, triangles: 0 }; // F-10a：比對兩次載入的 uniform 用（除錯）
 renderer.setAnimationLoop((now) => {
   if (!state.worldReadyToDraw) { lastT = now; return; } // M-2a：著色器編好之前只有載入畫面
+  if (state.knownPrograms) warnLatePrograms();
   const rawDt = TD_FREEZE ? 1 / 60 : Math.min((now - lastT) / 1000, 1.0);
   lastT = now;
   fpsFrames += 1;
@@ -1707,7 +1708,7 @@ renderer.setAnimationLoop((now) => {
   }
   const isDbgRender = Boolean(window.__td?.debugMode) || TD_LIGHT.uTdDbgLight.value > 0;
   if (townPropsGroup) {
-    townPropsGroup.visible = (window.__td?.post?.props !== false) && !state.propsCompiling;
+    townPropsGroup.visible = (window.__td?.post?.props !== false);
     if (townPropsGroup.visible && window.__td?.updatePropLod) window.__td.updatePropLod(false);
   }
   if (isDbgRender) {
@@ -1823,9 +1824,9 @@ renderer.setAnimationLoop((now) => {
   if (window.__td.f10Hook) window.__td.f10Hook(state._tdPerfFrameIdx); // F-10a：畫完這一幀之後呼叫（drawing buffer 還有效），回歸截圖在這裡擷取
 });
 
-// M-2a：開機順序。燈光和環境圖已定案 → 材質在 sceneRT 上編好 → 才開始畫。
-// 有平行編譯時：先編替代材質和其他材質（編譯佇列先進先出，真的表面 shader 很大，先送會擋住替代材質），
-// 再送真材質並等 1.5 秒；來不及就用替代材質出畫面，編完再換上。
+// M-2a：開機順序。燈光和環境圖已定案 → 替代材質、後製在實際的 render target 上編好 → 蓋著畫暖機幀
+// （天空、陰影深度）→ 第一幀（FF）→ 最後才分批送真材質，編好就換上（LOOK）。
+// 先送小的、後送大的：GPU 行程大致照送進去的順序編，重型表面 shader 排前面的話後面全部要等。
 const quick = createQuickTwins(scene);
 const _sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const _progress = (text) => { const el = document.getElementById("f80LoadingText"); if (el) el.textContent = text; };
@@ -1842,7 +1843,46 @@ const compilePost = () => Promise.all([
   compileInto(state.shaftRT, shaftQuadScene, postCam),
   compileInto(null, compositeScene, postCam),
 ]);
-// 沒有平行編譯的裝置：compileAsync 一樣會卡住，改成一個材質一個材質編、中間讓出一幀更新進度
+const _parallel = Boolean(renderer.extensions.get("KHR_parallel_shader_compile"));
+const _nextFrame = () => new Promise((r) => requestAnimationFrame(r));
+// 熱快取記號：上次同一版走到 LOOK。版號就是本模組網址的 ?v=
+const F80_BUILD = new URL(import.meta.url).searchParams.get("v") || "dev";
+const _warmKey = "f80_shader_warm";
+const _isWarm = () => { try { return localStorage.getItem(_warmKey) === F80_BUILD; } catch { return false; } };
+const _markWarm = () => { try { localStorage.setItem(_warmKey, F80_BUILD); } catch {} };
+let _realSent = false;      // 真材質送編了沒
+let _resolveQuickReady;     // 決定好用不用替代材質
+const _quickReady = new Promise((r) => { _resolveQuickReady = r; });
+window.__td.realMaterial = (o) => quick.realMaterial(o);
+// 道具 GLB：編好才加進場景。沒有平行編譯的裝置改在揭幕前一個一個編（compileOneByOne）
+window.__td.compileProp = async (meshes) => {
+  if (!_parallel || !meshes || !meshes.length) return meshes;
+  await _quickReady;
+  if (!_realSent) quick.add(meshes); // 真材質跟著那一批一起送
+  const holder = new THREE.Group();
+  holder.add(...meshes);
+  await compileInto(sceneRT, holder, camera, scene);
+  return meshes;
+};
+// 連續 2 幀 program 數沒有增加（天空 LUT、陰影深度、後製都畫過了）
+async function waitProgramsStable() {
+  for (let i = 0, same = 0, n = -1; i < 60 && same < 2; i++) {
+    await _nextFrame();
+    const m = renderer.info.programs.length;
+    same = m <= n ? same + 1 : 0;
+    n = m;
+  }
+}
+window.__td.latePrograms = [];
+function warnLatePrograms() {
+  for (const p of renderer.info.programs) {
+    if (state.knownPrograms.has(p.id)) continue;
+    state.knownPrograms.add(p.id);
+    window.__td.latePrograms.push(p.name || p.type);
+    console.warn("揭幕後新編的 program:", p.type, p.name);
+  }
+}
+// 沒有平行編譯的裝置：compileAsync 一樣會卡住，改成一幀編一個物件、更新進度
 async function compileOneByOne() {
   const gl = renderer.getContext();
   const seen = new Set(), list = [];
@@ -1851,17 +1891,18 @@ async function compileOneByOne() {
     const key = [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? "i" : "") + (o.instanceColor ? "c" : "");
     if (!seen.has(key)) { seen.add(key); list.push(o); }
   });
-  for (let i = 0; i < list.length; i++) {
-    _progress(`準備材質 ${i + 1}/${list.length}`);
-    await _sleep(0);
+  const jobs = list.map((o) => [o, sceneRT, camera, scene]);
+  jobs.push([cloudQuadScene, state.cloudRT, postCam], [shaftQuadScene, state.shaftRT, postCam], [compositeScene, null, postCam]);
+  for (let i = 0; i < jobs.length; i++) {
+    const [object, target, cam, lightScene] = jobs[i];
+    _progress(`準備材質 ${i + 1}/${jobs.length}`);
+    await _nextFrame();
+    const before = renderer.info.programs.length;
     const prev = renderer.getRenderTarget();
-    renderer.setRenderTarget(sceneRT);
-    renderer.compile(list[i], camera, scene);
+    renderer.setRenderTarget(target);
+    renderer.compile(object, cam, lightScene);
     renderer.setRenderTarget(prev);
-    for (const m of [].concat(list[i].material)) {
-      const p = renderer.properties.get(m).currentProgram;
-      if (p) gl.getProgramParameter(p.program, gl.LINK_STATUS);
-    }
+    for (const p of renderer.info.programs.slice(before)) gl.getProgramParameter(p.program, gl.LINK_STATUS);
   }
 }
 async function bootDraw() {
@@ -1871,24 +1912,28 @@ async function bootDraw() {
   if (!skipIntro && window.__td?.shot) window.__td.shot("H1", true);
   updateMotion(0); // NPC、遊隼、冰晶第一次更新時才建立；先建好，材質才會一起編到
   _progress("準備材質");
-  const parallel = Boolean(renderer.extensions.get("KHR_parallel_shader_compile"));
-  if (parallel) {
-    quick.swapIn();
-    await Promise.all([compileInto(sceneRT, scene, camera), compilePost()]);
+  const propsShown = (window.__td.propsReady || Promise.resolve()).catch((e) => console.warn("props", e));
+  const warm = _parallel && _isWarm();
+  let real = null;
+  if (_parallel) {
+    let hot = false;
+    if (warm) {
+      _realSent = true;
+      real = compileInto(sceneRT, scene, camera);
+      hot = await Promise.race([real.then(() => true), _sleep(300).then(() => false)]);
+    }
+    if (!hot) quick.swapIn();
+    console.log(hot ? "quick: skipped" : "quick: used");
+    _resolveQuickReady();
+    await Promise.all([hot ? null : compileInto(sceneRT, scene, camera), compilePost()]);
   } else {
+    _progress("載入道具");
+    await propsShown; // 沒有平行編譯：道具要在揭幕前到齊、編完
     await compileOneByOne();
-    await compilePost();
     console.log("quick: skipped (no parallel compile)");
   }
   performance.mark("f11:compiled");
   _progress("進場");
-  // 道具比第一次畫晚到時：先編好再顯示
-  const propsShown = (window.__td.propsReady || Promise.resolve()).then(async () => {
-    if (!state.worldReadyToDraw || !townPropsGroup) return;
-    state.propsCompiling = true;
-    await compileInto(sceneRT, townPropsGroup, camera, scene);
-    state.propsCompiling = false;
-  });
   if (!skipIntro) {
     for (let i = 0; i < 8; i++) {
       camera.position.copy(player.pos);
@@ -1950,26 +1995,25 @@ async function bootDraw() {
   }
   lastT = performance.now();
   state.worldReadyToDraw = true;
-  const nextFrames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  await nextFrames(); // 載入畫面蓋著先畫一幀：陰影深度、天空等小程式在重型 shader 送編之前就編好
-  performance.mark("f11:first");
-  let look = Promise.resolve();
-  if (parallel) {
-    const real = quick.compileReal((mesh) => compileInto(sceneRT, mesh, camera, scene));
-    const hot = await Promise.race([real.then(() => true), _sleep(1500).then(() => false)]);
-    if (hot) {
-      quick.swapOut();
-      console.log("quick: skipped");
-      await nextFrames();
-    } else {
-      console.log("quick: used");
-      look = real.then(() => quick.swapOut());
-    }
-  }
+  await waitProgramsStable(); // 載入畫面蓋著跑暖機幀：天空 LUT、陰影深度、雲、後製都畫過、program 數停住才揭幕
+  state.knownPrograms = new Set(renderer.info.programs.map((p) => p.id));
   performance.mark("f11:ff");
   performance.mark("f11:tti");
   document.getElementById("f80Loading")?.classList.add("done");
-  window.__td.lookReady = look.then(() => { performance.mark("f11:look"); });
+  let look = Promise.resolve();
+  if (quick.active) {
+    if (real) look = real.then(() => quick.swapOut());
+    else {
+      _realSent = true;
+      look = quick.compileReal((mesh) => {
+        const before = renderer.info.programs.length;
+        const ready = compileInto(sceneRT, mesh, camera, scene);
+        for (const p of renderer.info.programs.slice(before)) state.knownPrograms.add(p.id); // 這批是預期中的
+        return ready;
+      }, _nextFrame);
+    }
+  }
+  window.__td.lookReady = look.then(() => { performance.mark("f11:look"); _markWarm(); });
   window.__td.allReady = Promise.all([window.__td.lookReady, propsShown, hdrReady]);
 }
 const _tdWarmupDone = bootDraw();

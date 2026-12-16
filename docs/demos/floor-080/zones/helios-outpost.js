@@ -1258,7 +1258,8 @@ function buildTownProps() {
   ];
   const targetGroup = townPropsGroup;
   window.__td.propsReady = Promise.all(
-    propJobs.map(([slug, list, opts]) => tdPropLoader.createInstancedProp(slug, list, opts))
+    propJobs.map(([slug, list, opts]) => tdPropLoader.createInstancedProp(slug, list, opts)
+      .then((meshes) => (townPropsGroup === targetGroup && window.__td.compileProp ? window.__td.compileProp(meshes) : meshes)))
   ).then((results) => {
     if (townPropsGroup !== targetGroup) return null;
     let loadedSlugs = 0;
@@ -1278,7 +1279,8 @@ function buildTownProps() {
     if (results[0]) {
       const nf = state.isDayMode ? 0.0 : 1.0;
       for (const im of results[0]) {
-        const mats = Array.isArray(im.material) ? im.material : [im.material];
+        const real = window.__td.realMaterial ? window.__td.realMaterial(im) : im.material; // M-2a：可能還掛著替代材質
+        const mats = Array.isArray(real) ? real : [real];
         for (const mat of mats) {
           if (mat && (mat.userData?.isPropEmissive || mat.isMeshBasicMaterial || /(glass|bulb|emit|glow)/.test((mat.name || "").toLowerCase()))) {
             if (mat.isMeshBasicMaterial) {
