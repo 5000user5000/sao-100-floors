@@ -17,12 +17,12 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin: 0; height: 100%; overflow: hidden;
+    margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden;
     background: #142226; color: var(--ink);
     font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   }
   canvas#world {
-    position: fixed; inset: 0; width: 100%; height: 100%;
+    position: fixed; inset: 0; width: 100%; height: 100%; min-height: 100dvh;
     display: block; touch-action: none; cursor: grab;
   }
   canvas#world:active { cursor: grabbing; }
@@ -159,7 +159,7 @@
 <div id="stick"><i></i></div>
 
 <script type="module">
-  import { startWorld } from './world.js?v=3';
+  import { startWorld } from './world.js?v=4';
   startWorld();
 </script>
 </body>
