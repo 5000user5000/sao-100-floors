@@ -49,7 +49,7 @@ function frame(dt) {
 
 | 名稱 | 說明 |
 |---|---|
-| `SKY_QUALITY` | 五個等級 `high`、`medium`、`low`、`mobile`、`minimal` 的參數（LUT 大小、雲的 octave、星等上限、雨雪粒子數、像素比上限、環境光、閃爍、光學現象、夜空、天空的解析度 `skyScale`）。 |
+| `SKY_QUALITY` | 五個等級 `high`、`medium`、`low`、`mobile`、`minimal` 的參數（LUT 大小、雲的 octave、極光的切片數 `auroraSteps` 和版本 `aurora`、星等上限、雨雪粒子數、像素比上限、環境光、閃爍、光學現象、夜空、天空的解析度 `skyScale`）。 |
 | `SKY_QUALITY_ORDER` | 等級由高到低的順序 `['high', 'medium', 'low', 'mobile', 'minimal']`，自動降級沿著它走。 |
 | `detectQuality(renderer)` | 依裝置（手機、內顯）猜一個等級。建立天空時 `quality: 'auto'` 就是用它。 |
 
@@ -312,3 +312,4 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
 17. **行星（新增）**：天空多了水星到海王星（真實的位置和亮度）。不用改程式；不想要的話用建構參數 `planets: false` 或 `setPlanets(false)`。星星的 shader 也改成月亮會遮住它後面的星星（掩星）。
 18. **漸進載入（新增，預設開啟）**：天空一建立先畫簡化版，完整的 shader 在背景編譯好才淡入，星星、流星、雨雪也是那時才出現。`loadSkyData()` 不用先 `await`。有載入畫面的樓層，在收掉載入畫面前 `await sky.precompile()`；要 v0.2 的行為（第一幀同步編譯）用 `progressive: false`。
 19. **最低畫質 `minimal`（新增）**：`SKY_QUALITY_ORDER` 多了最後一級 `minimal`（mobile 再加上天空半解析度），`setAutoQuality` 預設最低降到它。樓層自己用等級名稱判斷的地方（例如 `name === 'mobile'` 才關陰影）要把 `minimal` 也算進去；只想降到 mobile 的樓層，傳 `minTier: 'mobile'`。
+20. **第一次打開的編譯時間（內部改動，不用改程式）**：完整天空改成兩個 mesh 分兩次畫（真實天空 `skyMesh`，再疊上本層投影的那一個，透明、在樓層不透明物件之後畫）；環境光改用簡化版天空的 shader 拍，而且在完整天空就緒之後才開始。樓層沒有直接動 `sky.group` 裡的 mesh 就不受影響。原因和量測見 README「放進樓層的載入流程」。

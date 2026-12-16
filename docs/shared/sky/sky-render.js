@@ -40,10 +40,10 @@ import {
 const D2R = Math.PI / 180;
 const MAX_AREAS = 8;
 const MAX_METEORS = 24;
-const ENV_LAYER = 29;
+const ENV_LAYER = 29;   // only the environment's sky mesh is on it: the capture sees only the sky
 const TAU_JS = Math.PI * 2;
 const _lowSize = new THREE.Vector2();
-const LIGHT_JUMP_MS = 5 * 60000;   // a tower-clock jump bigger than this recomputes the floor lighting at once   // the sky mesh is also on this layer: the environment capture sees only the sky
+const LIGHT_JUMP_MS = 5 * 60000;   // a tower-clock jump bigger than this recomputes the floor lighting at once
 
 export const SKY_QUALITY = {
   // steps/lightSteps run only in the small sky-view LUT, so they are cheap on every tier
@@ -51,6 +51,8 @@ export const SKY_QUALITY = {
   // twinkle: star scintillation, 2 = full (4 noise bands, colour), 1 = simple (2 bands, white), 0 = off
   // optics: thin-cloud optics, 2 = halo + sun/moon dogs + corona over a droplet spread, 1 = halo + simple corona, 0 = off
   // nightGlow: 2 = airglow (van Rhijn) + zodiacal light + gegenschein, 1 = airglow only, 0 = v0.2 night base
+  // aurora: 2 = full (3 noises a slice, ray shimmer), 1 = cheap (2 noises, no shimmer), 0 = none
+  //   (AURORA_STEPS slices; under 16 each pixel jitters its slices, so few slices do not band)
   // skyScale: the sky (gradient, clouds, aurora, sun and moon) is drawn at this fraction of the screen's
   //   width and height into a small render target and scaled up (1 = full resolution, the default).
   //   Stars, planets, meteors and rain stay sharp. The sky shader runs per pixel, so on slow phone GPUs
@@ -59,8 +61,9 @@ export const SKY_QUALITY = {
   medium: { steps: 16, lightSteps: 6, lut: [256, 128], octaves: 4, auroraSteps: 16, starMag: 99, weather: 5000, pixelRatioCap: 1.5, post: true, envSize: 64, envEvery: 2, twinkle: 2, optics: 2, nightGlow: 2 },
   low: { steps: 12, lightSteps: 5, lut: [192, 96], octaves: 3, auroraSteps: 10, starMag: 5.8, weather: 2500, pixelRatioCap: 1, post: false, envSize: 32, envEvery: 4, twinkle: 1, optics: 1, nightGlow: 2 },
   mobile: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 8, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0, twinkle: 1, optics: 1, nightGlow: 1 },
-  // the lowest step, for low-end phones (fill rate): mobile with the sky at half resolution
-  minimal: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 8, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0, twinkle: 1, optics: 1, nightGlow: 1, skyScale: 0.5 }
+  // the lowest step, for low-end phones (fill rate): mobile with the sky at half resolution and a
+  // cheap aurora (a floor whose aurora is not the point can set SKY_QUALITY.minimal.aurora = 0)
+  minimal: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 5, aurora: 1, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0, twinkle: 1, optics: 1, nightGlow: 1, skyScale: 0.5 }
 };
 
 /** Tiers from the most to the least expensive (setAutoQuality steps along this list). */
@@ -167,6 +170,11 @@ float floorFogT(vec3 d) {
 `;
 const COMMON_GLSL = /* glsl */ `
 #define PI 3.14159265359
+// always 0: loop bounds a compiler cannot see. D3D's compiler (fxc, under ANGLE: Chrome and Edge on
+// Windows) unrolls every loop it can count and inlines every call, which made the sky shader take
+// 30 s to compile on an Intel UHD laptop the first time; with these it keeps the loops.
+uniform int uZeroI;
+#define KEEP_LOOP(n) ((n) + uZeroI)
 ${REFRACT_GLSL}
 ${FLOORFOG_GLSL}
 uniform vec3 uCam;
@@ -231,7 +239,7 @@ float vnoise(vec2 p) {
 float fbm(vec2 p) {
   float s = 0.0, a = 0.5;
   mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < SKY_OCTAVES; i++) { s += a * vnoise(p); p = r * p * 2.03 + 17.1; a *= 0.5; }
+  for (int i = 0; i < KEEP_LOOP(SKY_OCTAVES); i++) { s += a * vnoise(p); p = r * p * 2.03 + 17.1; a *= 0.5; }
   return s;
 }
 // periodic value noise (period NOISE_PERIOD cells) for the moving cloud layers: a wind offset of
@@ -246,19 +254,19 @@ float vnoiseP(vec2 p) {
 float fbmL(vec2 p, int L) {
   float s = 0.0, a = 0.5;
   mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < SKY_OCTAVES; i++) { s += a * vnoiseP(p + uOct[L * 5 + i]); p = r * p * 2.03 + 17.1; a *= 0.5; }
+  for (int i = 0; i < KEEP_LOOP(SKY_OCTAVES); i++) { s += a * vnoiseP(p + uOct[L * 5 + i]); p = r * p * 2.03 + 17.1; a *= 0.5; }
   return s;
 }
 float fbm3L(vec2 p, int L) {
   float s = 0.0, a = 0.5;
   mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < 3; i++) { s += a * vnoiseP(p + uOct[L * 5 + i]); p = r * p * 2.03 + 17.1; a *= 0.5; }
+  for (int i = 0; i < KEEP_LOOP(3); i++) { s += a * vnoiseP(p + uOct[L * 5 + i]); p = r * p * 2.03 + 17.1; a *= 0.5; }
   return s;
 }
 float fbm3(vec2 p) {
   float s = 0.0, a = 0.5;
   mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < 3; i++) { s += a * vnoise(p); p = r * p * 2.03 + 17.1; a *= 0.5; }
+  for (int i = 0; i < KEEP_LOOP(3); i++) { s += a * vnoise(p); p = r * p * 2.03 + 17.1; a *= 0.5; }
   return s;
 }
 
@@ -278,7 +286,7 @@ float domeWeight(vec3 ro, vec3 rd, out vec2 q) {
   if (uAreaCount < 0.5 || rd.y <= 1e-4 || ro.y >= uDomeH) return 0.0;
   q = ro.xz + rd.xz * ((uDomeH - ro.y) / rd.y);
   float w = 0.0;
-  for (int i = 0; i < ${MAX_AREAS}; i++) {
+  for (int i = 0; i < KEEP_LOOP(${MAX_AREAS}); i++) {
     if (float(i) >= uAreaCount) break;
     float cov = 1.0 - smoothstep(-0.5 * uFeather, 0.5 * uFeather, areaSd(i, q));
     w = mix(w, uAreaA[i].w, cov);
@@ -345,21 +353,37 @@ vec3 milkyWay(vec3 rd, mat3 cel) {
 }
 
 vec3 aurora(vec3 rd) {
+#if AURORA_MODE == 0
+  return vec3(0.0);                          // the tier has no aurora (quality.aurora = 0)
+#else
   if (uAurora <= 0.0 || rd.y < 0.02) return vec3(0.0);
   vec3 acc = vec3(0.0);
   float tt = uTime * 0.02 * uAuroraSpeed;
-  for (int i = 0; i < AURORA_STEPS; i++) {
-    float fi = float(i) / float(AURORA_STEPS);
+#if AURORA_STEPS < 16
+  // few slices: each pixel starts at its own random offset (white noise, still in time), so the
+  // slices blend into a fine grain instead of separate bands (an ordered pattern would show as a
+  // grid once a low-resolution sky is scaled up)
+  float jit = hash12(gl_FragCoord.xy + 0.37);
+#else
+  float jit = 0.0;
+#endif
+  for (int i = 0; i < KEEP_LOOP(AURORA_STEPS); i++) {
+    float fi = (float(i) + jit) / float(AURORA_STEPS);
     float h = 1.0 + fi * 1.6;
     vec2 p = rd.xz / rd.y * h + uCam.xz * 0.0002;
     vec2 w = p * vec2(0.55, 0.9) + vec2(tt, -tt * 0.6);
     float warp = vnoise(w * 0.7) * 3.0;
     float v = vnoise(vec2(p.x * 0.9 + warp, p.y * 0.35 + warp * 0.5 + tt));
     float curtain = pow(1.0 - abs(v * 2.0 - 1.0), 9.0);
+#if AURORA_MODE >= 2
     float rays = 0.55 + 0.45 * vnoise(vec2(p.x * 9.0 + warp * 2.0, tt * 30.0 * (1.0 - 0.85 * uCalm)));   // ray shimmer (slowed when reducing flicker)
+#else
+    float rays = 0.775;                      // the cheap aurora: the shimmer's mean, one noise less a slice
+#endif
     acc += mix(uAuroraA, uAuroraB, smoothstep(0.25, 1.0, fi)) * curtain * rays * exp(-fi * 2.2);
   }
   return acc / float(AURORA_STEPS) * uAurora * 0.55 * smoothstep(0.02, 0.2, rd.y);
+#endif
 }
 
 vec3 sunDisc(vec3 rd, vec3 sd, vec3 light, vec3 tint, float scale, float intensity, float rad, float vis, float occ, vec3 md, float mrad) {
@@ -541,7 +565,7 @@ vec3 corona(vec3 rd, vec3 src, float dUm) {
   const vec3 lam = vec3(0.65, 0.55, 0.45);
   vec3 c = vec3(0.0);
 #if SKY_OPTICS >= 2
-  for (int i = 0; i < 3; i++) { float k = 0.85 + 0.15 * float(i); c += vec3(airy(s * k / lam.r), airy(s * k / lam.g), airy(s * k / lam.b)); }
+  for (int i = 0; i < KEEP_LOOP(3); i++) { float k = 0.85 + 0.15 * float(i); c += vec3(airy(s * k / lam.r), airy(s * k / lam.g), airy(s * k / lam.b)); }
   c /= 3.0;
 #else
   c = vec3(airy(s / lam.r), airy(s / lam.g), airy(s / lam.b));
@@ -595,11 +619,11 @@ vec3 underWorld(vec3 ro, vec3 rd, vec3 Lo) {
   return mix(col, sea.rgb, sea.a * exp(-tS / 260000.0));
 }
 // inside the layer (Floors 51–75): fog all round, the sun a diffuse bright spot, clearer near the top
-vec3 inCloud(vec3 ro, vec3 rd, vec3 Lo) {
+// (beyond: the open sky above, or the world under the layer)
+vec3 inCloud(vec3 ro, vec3 rd, vec3 beyond) {
   vec3 sd = uSunReal;
   float d = rd.y > 0.0005 ? (uDeckY - ro.y) / rd.y : (rd.y < -0.0005 ? (uLayerBaseY - ro.y) / rd.y : 1e7);
   float T = exp(-d * uCloudSigma);
-  vec3 beyond = rd.y > 0.0 ? openSky(rd) : underWorld(ro, rd, Lo);
   // denser and thinner cloud a little way off, drifting with the tower clock
   float vis = 3.912 / max(uCloudSigma, 1e-5);
   vec2 wp = (ro.xz + rd.xz * min(vis, 3000.0) * 0.6) / 6000.0 * vec2(1.0, 0.35) * 6.0 + vec2(rd.y * 3.0, 0.0);
@@ -630,12 +654,21 @@ vec3 realSky(vec3 ro, vec3 rd) {
     }
   }
 #else
-  if (ro.y < uLayerBaseY) {
+  // each big piece once: a compiler that inlines every call (D3D) would copy openSky four times
+  bool below = ro.y < uLayerBaseY, above = ro.y >= uDeckY;
+  vec3 up = rd.y > 0.0 || (above && rd.y >= 0.0) ? openSky(rd) : vec3(0.0);
+  vec3 down = !above && rd.y <= 0.0 ? underWorld(ro, rd, Lo) : vec3(0.0);
+  // the main layer where the view crosses it: its base from below, its top from above
+  float t = 0.0, n = 0.0, tau = 0.0;
+  vec2 xz = vec2(0.0);
+  if ((below && rd.y > 0.0) || (above && rd.y < 0.0)) {
+    t = ((below ? uLayerBaseY : uDeckY) - ro.y) / rd.y;
+    xz = ro.xz + rd.xz * t;
+    tau = layerTau(xz, n);
+  }
+  if (below) {
     // under the main layer (Floors 1–50): a high broken cloud layer, blue sky and sun in its gaps
     if (rd.y > 0.0) {
-      float t = (uLayerBaseY - ro.y) / rd.y, n;
-      vec2 xz = ro.xz + rd.xz * t;
-      float tau = layerTau(xz, n);
 #if SKY_OCTAVES >= 4
       float nd = fbmL(xz / 6000.0 * vec2(1.0, 0.35), 1);              // finer detail of the base
 #else
@@ -643,7 +676,7 @@ vec3 realSky(vec3 ro, vec3 rd) {
 #endif
       vec3 base = Lo * layerTDiff(tau) * (0.8 + 0.4 * smoothstep(0.25, 0.75, nd));
       float T = exp(-tau / max(rd.y, 0.02));
-      col = mix(base, openSky(rd), T);
+      col = mix(base, up, T);
 #if SKY_OPTICS > 0
       // halos where the layer thins out (τ·e^−τ): none under the thick deck, none in a clear gap
       float thinL = tau * exp(-tau);
@@ -651,16 +684,13 @@ vec3 realSky(vec3 ro, vec3 rd) {
       col += iceHalo(rd, md) * vec3(0.8, 0.88, 1.0) * thinL * 0.12 * uMoonIllumReal * uMoonBrightReal * smoothstep(-0.03, 0.02, md.y) * (0.3 + 0.7 * uNightReal);
 #endif
       col = mix(col, uFogReal, 1.0 - exp(-t / 120000.0));
-    } else col = underWorld(ro, rd, Lo);
-  } else if (ro.y < uDeckY) {
-    col = inCloud(ro, rd, Lo);
+    } else col = down;
+  } else if (!above) {
+    col = inCloud(ro, rd, rd.y > 0.0 ? up : down);
   } else {
     // above the layer (Floors 76+): clear sky, a sea of cloud tops below the rim
-    if (rd.y >= 0.0) col = openSky(rd);
+    if (rd.y >= 0.0) col = up;
     else {
-      float t = (uDeckY - ro.y) / rd.y, n;
-      vec2 xz = ro.xz + rd.xz * t;
-      float tau = layerTau(xz, n);
       vec2 pD = xz / 2600.0;
       vec4 top = shadeTop(fbmL(pD, 2), fbmL(pD + sd.xz * 0.1, 2), rd, sd, uSunLightReal * uSunVisReal, uAmbReal, 1.6, 0.84);
       vec3 gap = Lo * 0.2 + vec3(0.004, 0.006, 0.012);                 // a gap: down into the darker layer
@@ -740,8 +770,18 @@ void main() {
   vec2 q;
   float w = domeWeight(ro, rd, q);
   vec3 col = vec3(0.0);
+  // SKY_PART: 0 both in one shader (the small quick sky), 1 the real sky, 2 this floor's projection
+  // drawn over it with alpha w. Two halves compile in a fraction of the time of the whole (and in
+  // parallel): a compiler that inlines everything (D3D) slows down much faster than the code grows.
+#if SKY_PART == 2
+  if (w <= 0.001) discard;
+  col = domeSky(ro, rd, q, fw);
+#else
   if (w < 0.999) col = realSky(ro, rd);
+#if SKY_PART == 0
   if (w > 0.001) col = mix(col, domeSky(ro, rd, q, fw), w);
+#endif
+#endif
   if (uEnvPass > 0.5) col = mix(col, uEnvGround, smoothstep(0.0, -0.12, rd.y));   // the floor's own ground, not the void
   // night vision (Purkinje shift): in the dark the rods take over, colour fades and dim light turns
   // blue-grey (rods peak near 507 nm). Bright things (the moon, bright stars) stay photopic.
@@ -753,8 +793,10 @@ void main() {
     col = mix(col, V * vec3(0.85, 0.95, 1.2), sc * 0.85);
   }
 #endif
-#if SKY_QUICK
+#if SKY_QUICK == 1
   gl_FragColor = vec4(max(col, 0.0), 1.0 - uIntro);
+#elif SKY_PART == 2
+  gl_FragColor = vec4(max(col, 0.0), w);
 #else
   gl_FragColor = vec4(max(col, 0.0), 1.0);
 #endif
@@ -1242,13 +1284,33 @@ export class AincradSky {
     this._intro = 0;
     this._starIntro = 0;
     this._quickDrawn = false;
+    this._envReady = true;                     // without progressive loading: compiled on first use (v0.2)
     if (!this._progressive || !this.renderer.compileAsync) { this._markReady(true); return; }
     this.lateGroup.visible = false;
-    this.skyMesh.visible = false;
+    this._showFullSky(false);
     this.skyQuickMesh.visible = true;
     this.uniforms.uIntro.value = 0;
     this.uniforms.uStarIntro.value = 0;
-    this._startCompile().then(() => this._markReady(false));
+    this._envReady = false;
+    // the big shaders after the quick sky's first frame, so it does not wait behind them for a
+    // compile thread (or after 300 ms if nothing is drawn yet)
+    this._compileKick = () => { this._compileKick = null; this._startCompile().then(() => this._markReady(false)); };
+    setTimeout(() => this._compileKick?.(), 300);
+  }
+
+  // like renderer.compileAsync, but a material disposed meanwhile (a quality change) just drops out
+  _whenCompiled(mats) {
+    const r = this.renderer;
+    return new Promise((resolve) => {
+      const check = () => {
+        for (const m of mats) {
+          const progs = r.properties?.get(m).programs;              // every variant (screen and render target)
+          if (!progs || [...progs.values()].every((prog) => prog.isReady())) mats.delete(m);
+        }
+        if (mats.size) setTimeout(check, 10); else resolve();
+      };
+      check();
+    });
   }
 
   _startCompile() {
@@ -1256,14 +1318,11 @@ export class AincradSky {
     const r = this.renderer, t0 = now();
     this._compiling = (async () => {
       if (r.compile) {
-        // like renderer.compileAsync, but a material disposed meanwhile (a quality change) just drops out
-        const mats = r.compile(this.group, this.camera, this.scene);   // hidden objects included
-        if (this.quality.envSize) {
-          // the image-based light draws the sky into a render target: its own variant (no tone mapping)
-          const prev = r.getRenderTarget();
-          r.setRenderTarget(this.lutReal);
-          r.compile(this.skyMesh, this.camera, this.scene);
-          r.setRenderTarget(prev);
+        const mats = new Set();
+        for (const o of this.group.children) {
+          // never drawn to the screen: the light's sky, and the projection while the low-resolution image stands in
+          if (o === this.skyEnvMesh || (o === this.skyProjMesh && this.skyScale < 1)) continue;
+          for (const m of r.compile(o, this.camera, this.scene)) mats.add(m);   // hidden objects included
         }
         if (this.skyScale < 1) {
           // the small image of the sky (skyScale) is drawn into a render target as well
@@ -1272,18 +1331,21 @@ export class AincradSky {
           for (const m of r.compile(this._lowScene, this.camera)) mats.add(m);
           r.setRenderTarget(prev);
         }
-        await new Promise((resolve) => {
-          const check = () => {
-            for (const m of mats) {
-              const progs = r.properties?.get(m).programs;              // every variant (screen and render target)
-              if (!progs || [...progs.values()].every((prog) => prog.isReady())) mats.delete(m);
-            }
-            if (mats.size) setTimeout(check, 10); else resolve();
-          };
-          check();
-        });
+        await this._whenCompiled(mats);
       }
       this._timing.compileMs = now() - t0;
+      // then the image-based light's sky (into a render target: its own variant). Until it is built
+      // the floor keeps the light it had; the full sky does not wait for it.
+      this._envCompiling = (async () => {
+        if (r.compile && this.quality.envSize) {
+          const prev = r.getRenderTarget();
+          r.setRenderTarget(this.lutReal);
+          const envMats = r.compile(this.skyEnvMesh, this.camera, this.scene);
+          r.setRenderTarget(prev);
+          await this._whenCompiled(envMats);
+        }
+        this._envReady = true;
+      })();
     })();
     return this._compiling;
   }
@@ -1292,7 +1354,7 @@ export class AincradSky {
     if (!this._ready) this._timing.readyMs = now() - this._t0;
     this._ready = true;
     this.lateGroup.visible = true;
-    this.skyMesh.visible = true;
+    this._showFullSky(true);
     if (instant || !this._quickDrawn) this._finishIntro(true);         // nothing shown yet: no fade
     // else update() fades the quick sky out over the full one
   }
@@ -1331,7 +1393,9 @@ export class AincradSky {
    * Resolves with loadTimings.
    */
   async precompile() {
+    this._compileKick = null;
     await this._startCompile();
+    await this._envCompiling;
     await Promise.all(Object.values(DATA_LOAD).filter(Boolean).map((d) => d.promise.catch(() => {})));
     if (this._starsStale()) this._buildStars();
     this._markReady(true);
@@ -1388,7 +1452,7 @@ export class AincradSky {
       uEnvPass: F(0), uEnvGround: V(),
       uCalm: F(0), uScotopic: F(0), uEclPoleDome: V(), uEclPoleReal: V(),
       uFFogK: F(0), uFFogAbove: F(0), uFFogCol: V(),
-      uIntro: F(1), uStarIntro: F(1), uLowSky: F(null), uLowInv: { value: new THREE.Vector2(1, 1) }
+      uIntro: F(1), uStarIntro: F(1), uLowSky: F(null), uLowInv: { value: new THREE.Vector2(1, 1) }, uZeroI: F(0)
     };
     return u;
   }
@@ -1405,7 +1469,7 @@ export class AincradSky {
 
   _defines() {
     const q = this.quality;
-    return { SKY_QUICK: 0, SKY_PASS: 0, SKY_STEPS: q.steps, SKY_LIGHT_STEPS: q.lightSteps, SKY_OCTAVES: q.octaves, AURORA_STEPS: q.auroraSteps, TWINKLE_MODE: q.twinkle ?? 2, SKY_OPTICS: q.optics ?? 2, SKY_NIGHTGLOW: q.nightGlow ?? 2 };
+    return { SKY_QUICK: 0, SKY_PASS: 0, SKY_PART: 0, SKY_STEPS: q.steps, SKY_LIGHT_STEPS: q.lightSteps, SKY_OCTAVES: q.octaves, AURORA_STEPS: q.auroraSteps, AURORA_MODE: q.aurora ?? 2, TWINKLE_MODE: q.twinkle ?? 2, SKY_OPTICS: q.optics ?? 2, SKY_NIGHTGLOW: q.nightGlow ?? 2 };
   }
 
   _buildLut() {
@@ -1449,21 +1513,33 @@ export class AincradSky {
   }
 
   _buildSky() {
-    this.skyMaterial = new THREE.ShaderMaterial({
-      name: 'AincradSkyDome', uniforms: this.uniforms, defines: this._defines(),
+    const mat = (name, o = {}) => new THREE.ShaderMaterial({
+      name, uniforms: this.uniforms, defines: this._defines(),
       vertexShader: SKY_VERT, fragmentShader: COMMON_GLSL + SKY_FRAG,
-      side: THREE.BackSide, depthWrite: false, fog: false
+      side: THREE.BackSide, depthWrite: false, fog: false, ...o
     });
+    // the full sky in two draws (SKY_PART): the real sky, then this floor's projection over it
+    this.skyMaterial = mat('AincradSkyDome');
     this.skyMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.skyMaterial);
     this.skyMesh.frustumCulled = false;
     this.skyMesh.renderOrder = -100;
-    this.skyMesh.layers.enable(ENV_LAYER);
     this.group.add(this.skyMesh);
-    this.skyQuickMaterial = new THREE.ShaderMaterial({
-      name: 'AincradSkyQuick', uniforms: this.uniforms, defines: { ...this._defines(), SKY_QUICK: 1 },
-      vertexShader: SKY_VERT, fragmentShader: COMMON_GLSL + SKY_FRAG,
-      side: THREE.BackSide, depthWrite: false, fog: false, transparent: true   // fades out over the full sky
-    });
+    // blended (alpha w), so after the floor's opaque objects: where they cover it, it is not drawn
+    this.skyProjMaterial = mat('AincradSkyProjection', { transparent: true });
+    this.skyProjMesh = new THREE.Mesh(this.skyMesh.geometry, this.skyProjMaterial);
+    this.skyProjMesh.frustumCulled = false;
+    this.skyProjMesh.renderOrder = -102;        // under the quick sky while that fades out (-101), stars on top
+    this.group.add(this.skyProjMesh);
+    // what the image-based light captures (ENV_LAYER only): the quick sky's shader (SKY_QUICK 2,
+    // opaque). Blurred into a small cube it is the same light, and the full shader, the costly one to
+    // compile, is built once instead of twice (its render-target variant took as long as itself).
+    this.skyEnvMaterial = mat('AincradSkyEnv');
+    this.skyEnvMesh = new THREE.Mesh(this.skyMesh.geometry, this.skyEnvMaterial);
+    this.skyEnvMesh.frustumCulled = false;
+    this.skyEnvMesh.renderOrder = -100;
+    this.skyEnvMesh.layers.set(ENV_LAYER);
+    this.group.add(this.skyEnvMesh);
+    this.skyQuickMaterial = mat('AincradSkyQuick', { transparent: true });   // fades out over the full sky
     this.skyQuickMesh = new THREE.Mesh(this.skyMesh.geometry, this.skyQuickMaterial);
     this.skyQuickMesh.frustumCulled = false;
     this.skyQuickMesh.renderOrder = -101;
@@ -1472,6 +1548,7 @@ export class AincradSky {
     const screen = (r) => r.getRenderTarget() === null;
     this.skyQuickMesh.onAfterRender = (r) => {
       if (!screen(r)) return;
+      if (this._compileKick) setTimeout(() => this._compileKick?.(), 0);
       this._quickDrawn = true;
       this._timing.firstFrameMs ??= now() - this._t0;
     };
@@ -1482,24 +1559,38 @@ export class AincradSky {
     };
     // skyScale < 1: the sky mesh only scales up a small image of the sky (SKY_PASS 2), drawn just
     // before it by the same shader (SKY_PASS 1) into a half-float target, once per frame and camera
-    this.skyUpMaterial = new THREE.ShaderMaterial({
-      name: 'AincradSkyUpscale', uniforms: this.uniforms, defines: { ...this._defines(), SKY_PASS: 2 },
-      vertexShader: SKY_VERT, fragmentShader: COMMON_GLSL + SKY_FRAG,
-      side: THREE.BackSide, depthWrite: false, fog: false
-    });
-    this.skyLowMaterial = new THREE.ShaderMaterial({
-      name: 'AincradSkyLowRes', uniforms: this.uniforms, defines: { ...this._defines(), SKY_PASS: 1 },
-      vertexShader: SKY_VERT, fragmentShader: COMMON_GLSL + SKY_FRAG,
-      side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false
-    });
-    this._lowMesh = new THREE.Mesh(this.skyMesh.geometry, this.skyLowMaterial);
-    this._lowMesh.frustumCulled = false;
+    this.skyUpMaterial = mat('AincradSkyUpscale');
+    this.skyLowMaterial = mat('AincradSkyLowRes', { depthTest: false });
+    this.skyLowProjMaterial = mat('AincradSkyLowResProjection', { depthTest: false, transparent: true });
     this._lowScene = new THREE.Scene();
-    this._lowScene.add(this._lowMesh);
+    for (const [m, order] of [[this.skyLowMaterial, 0], [this.skyLowProjMaterial, 1]]) {
+      const mesh = new THREE.Mesh(this.skyMesh.geometry, m);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order;
+      this._lowScene.add(mesh);
+    }
+    this._setSkyDefines();
     this.skyMesh.onBeforeRender = (r, scene, camera) => {
       if (this.skyMesh.material === this.skyUpMaterial) this._drawLowSky(r, camera);
     };
     this._applySkyScale();
+  }
+
+  // every sky material's defines: the tier's, plus what the material is
+  _setSkyDefines() {
+    const d = this._defines();
+    for (const [m, extra] of [
+      [this.skyMaterial, { SKY_PART: 1 }], [this.skyProjMaterial, { SKY_PART: 2 }],
+      [this.skyQuickMaterial, { SKY_QUICK: 1 }], [this.skyEnvMaterial, { SKY_QUICK: 2 }],
+      [this.skyUpMaterial, { SKY_PASS: 2 }],
+      [this.skyLowMaterial, { SKY_PASS: 1, SKY_PART: 1 }], [this.skyLowProjMaterial, { SKY_PASS: 1, SKY_PART: 2 }]
+    ]) { m.defines = { ...d, ...extra }; m.needsUpdate = true; }
+  }
+
+  // the full sky's meshes on or off (the projection's is off while the low-resolution image stands in)
+  _showFullSky(on) {
+    this.skyMesh.visible = on;
+    this.skyProjMesh.visible = on && this.skyScale === 1;
   }
 
   /** Half-float colour targets can be drawn to (EXT_color_buffer_float / _half_float). */
@@ -1513,6 +1604,7 @@ export class AincradSky {
     const s = this.quality.skyScale ?? 1;
     this.skyScale = s < 1 && s > 0 && this._halfFloatTargets() ? s : 1;   // no half-float target: full resolution
     this.skyMesh.material = this.skyScale < 1 ? this.skyUpMaterial : this.skyMaterial;
+    this._showFullSky(this.skyMesh.visible);
     if (this.skyScale === 1) { this._lowRT?.dispose(); this._lowRT = null; }
     this._lowKey = null;
   }
@@ -1903,14 +1995,7 @@ export class AincradSky {
     this.qualityName = name;
     this.quality = SKY_QUALITY[name];
     this._buildLut();
-    this.skyMaterial.defines = this._defines();
-    this.skyMaterial.needsUpdate = true;
-    this.skyQuickMaterial.defines = { ...this._defines(), SKY_QUICK: 1 };
-    this.skyQuickMaterial.needsUpdate = true;
-    this.skyUpMaterial.defines = { ...this._defines(), SKY_PASS: 2 };
-    this.skyUpMaterial.needsUpdate = true;
-    this.skyLowMaterial.defines = { ...this._defines(), SKY_PASS: 1 };
-    this.skyLowMaterial.needsUpdate = true;
+    this._setSkyDefines();
     this._applySkyScale();
     this._buildStars();
     for (const o of [this.rain, this.snow]) this.lateGroup.remove(o);
@@ -1990,7 +2075,7 @@ export class AincradSky {
     if (this._fogOverride) this._updateFog(dt);   // a fade runs every frame; otherwise the lighting tick is enough
 
     this._envTimer -= dt;
-    if (this._envTimer <= 0 && this.environmentEnabled && this.quality.envSize && this._ready) {
+    if (this._envTimer <= 0 && this.environmentEnabled && this.quality.envSize && this._ready && this._envReady) {
       this._envTimer = this.quality.envEvery;
       this._updateEnvironment();
     }
@@ -2008,7 +2093,7 @@ export class AincradSky {
     if (!this.state) { this._lightTimer = -1; return this.lighting; }
     this._lightMs = this.ms;
     this._updateLight(this.state);
-    if (environment && this.environmentEnabled && this.quality.envSize && this._ready) {
+    if (environment && this.environmentEnabled && this.quality.envSize && this._ready && this._envReady) {
       this._envTimer = this.quality.envEvery;
       this._updateEnvironment();
     }
@@ -2444,7 +2529,8 @@ export class AincradSky {
   dispose() {
     this.lutDome.dispose(); this.lutReal.dispose(); this.lutMaterial.dispose();
     this.envCube?.dispose(); this.envRT?.dispose(); this.pmrem?.dispose();
-    this._lowRT?.dispose(); this.skyMaterial.dispose(); this.skyUpMaterial.dispose(); this.skyLowMaterial.dispose();
+    this._lowRT?.dispose();
+    for (const m of [this.skyMaterial, this.skyUpMaterial, this.skyLowMaterial, this.skyLowProjMaterial]) m.dispose();
     this.scene.remove(this.group);
     this.group.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
   }
