@@ -1054,6 +1054,7 @@ export class AincradSky {
     this.group.name = 'AincradSky';
     scene.add(this.group);
     this.elapsed = 0;
+    this._frozenElapsed = null;
     this.starMode = starMode;
     this.meteorRateScale = 1;
     // image-based light from the live sky (applyLighting({ scene }) installs it)
@@ -1497,7 +1498,7 @@ export class AincradSky {
   update(ms, dt = 0.016, { previewSpeed = 1 } = {}) {
     if (this._auto) this._autoQualityTick();
     dt = Math.min(dt, 0.05);
-    this.elapsed += dt;
+    this.elapsed = this._frozenElapsed ?? this.elapsed + dt;
     const u = this.uniforms;
     const p = this.preset;
     const st = skyState(ms, p);
@@ -1668,6 +1669,17 @@ export class AincradSky {
     u.uCalm.value = c.reduceFlicker ? 1 : 0;
     if (!c.nightVision) u.uScotopic.value = 0;
     else if (this.lighting.scotopic != null) u.uScotopic.value = this.lighting.scotopic;
+  }
+
+  /**
+   * Hold the sky's animation time (star twinkle, aurora shimmer, dither, rain and snow) at
+   * `seconds`, or resume it with null. Everything else already follows the tower clock (sun,
+   * moon, stars, clouds and wind, meteors), so with the clock held too every frame is the same:
+   * for screenshots and regression tests. Floors should not need it in play.
+   */
+  freezeAnimation(seconds = 0) {
+    this._frozenElapsed = seconds == null ? null : Number(seconds) || 0;
+    if (this._frozenElapsed != null) this.elapsed = this._frozenElapsed;
   }
 
   /** Turn the sky's image-based light on or off (applyLighting then sets or clears scene.environment). */

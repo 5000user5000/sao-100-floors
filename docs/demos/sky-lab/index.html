@@ -115,7 +115,11 @@
         <option value="low">低 low</option>
         <option value="mobile">行動 mobile</option>
       </select>
-      <div class="btns" style="margin-top:6px"><button id="benchBtn" title="每個畫質等級在 4 個場景各畫 60 幀，量每幀的時間（約 1 分鐘，畫面會暫停）">效能量測</button></div>
+      <div class="btns" style="margin-top:6px">
+        <button id="benchBtn" title="每個畫質等級在 4 個場景各畫 60 幀，量每幀的時間（約 1 分鐘，畫面會暫停）">效能量測</button>
+        <button id="copyLink" title="網址會跟著記住目前的樓層、時刻、視角和設定；貼給別人就看到同一個畫面">複製連結</button>
+        <button id="shot" title="下載目前畫面的 PNG（不含面板）">截圖</button>
+      </div>
       <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--dim);font-size:11.5px">
         <input id="env" type="checkbox" checked> 環境光照：即時天空 → PMREM（#301 的做法）
       </label>
@@ -414,6 +418,7 @@
         camera.fov = 70;
       }
       camera.updateProjectionMatrix();
+      ctl.viewPos = camera.position.clone(); ctl.viewYaw = ctl.yaw; ctl.viewPitch = ctl.pitch; ctl.viewFov = camera.fov;   // the URL keeps only changes
       document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
     }
     // yaw 0 looks north (−Z); positive yaw turns toward east? three's YXZ yaw rotates CCW (toward west)
@@ -600,11 +605,33 @@
     if (params.get('calm') === '1') { $('calm').checked = true; sky.setReduceFlicker(true); }
     document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
+    // ── URL state: the address always reproduces what is on screen (see README「示範頁的網址」) ──
     if (params.has('h')) { clock.setHours(Number(params.get('h'))); clock.setSpeed(0); }
     if (params.has('date')) { const [y, m, d] = params.get('date').split('-').map(Number); clock.setDate(y, m, d); clock.setSpeed(0); }
+    const tParam = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)$/.exec(params.get('t') || '');
+    if (tParam) { const [, y, mo, d, h, mi] = tParam.map(Number); clock.setMs(jstToMs(y, mo, d, h, mi)); }
+    if (tParam || params.has('sp')) { speed = Number(params.get('sp')) || 0; clock.setSpeed(speed); }
 
-    selectPreset(startPreset);
+    if (params.has('floor') && Number(params.get('floor')) >= 1 && Number(params.get('floor')) <= 100) setFloor(Math.round(Number(params.get('floor'))));
+    else selectPreset(startPreset);
     setView(params.get('view') || 'mid');
+    {
+      const num = (k) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : null; };
+      if (num('yaw') != null) ctl.yaw = THREE.MathUtils.degToRad(num('yaw'));
+      if (num('pitch') != null) ctl.pitch = THREE.MathUtils.clamp(THREE.MathUtils.degToRad(num('pitch')), -1.5, 1.5);
+      if (num('fov') != null) { camera.fov = THREE.MathUtils.clamp(num('fov'), 18, 95); camera.updateProjectionMatrix(); }
+      const pos = (params.get('pos') || '').split(',').map(Number);
+      if (pos.length === 2 && pos.every(Number.isFinite)) { camera.position.x = pos[0]; camera.position.z = pos[1]; }
+      if (params.get('tw') === '0') { $('twinkle').checked = false; sky.setTwinkle(0); }
+      if (params.get('nv') === '0') { $('nightVision').checked = false; sky.setNightVision(false); }
+      if (params.get('env') === '0') { $('env').checked = false; sky.setEnvironment(false); }
+      if (num('slab') != null) $('slab').value = num('slab');
+      if (params.get('atmo') === '1') $('atmoStack').checked = true;
+      if (num('slab') != null || params.get('atmo') === '1') applyStack();
+    }
+    let frozenAt = null;   // sky.freezeAnimation(): twinkle, aurora, dither and rain held still
+    function freeze(seconds = 0) { frozenAt = seconds; sky.freezeAnimation(seconds); }
+    if (params.get('freeze') === '1') freeze(Number(params.get('ft')) || 0);
     $('quality').value = params.get('q') || 'auto';
     setQuality(params.get('q') || 'auto');
     markSpeed();
@@ -661,6 +688,52 @@
       $('info').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
     }
 
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const fmtT = (ms) => { const t = describeTime(ms); return `${t.year}-${pad2(t.month)}-${pad2(t.day)}T${pad2(t.hh)}:${pad2(t.mm)}`; };
+    function urlState() {
+      const q = new URLSearchParams();
+      const id = sel.value, r1 = (x) => String(Math.round(x * 10) / 10);
+      if (presetIds.includes(id)) q.set('preset', id); else q.set('floor', String(Number(id.slice(6))));
+      if (!clock.following) { q.set('t', fmtT(clock.ms)); if (speed) q.set('sp', String(speed)); }
+      q.set('view', ctl.view);
+      if (Math.abs(ctl.yaw - ctl.viewYaw) > 1e-3 || Math.abs(ctl.pitch - ctl.viewPitch) > 1e-3) {
+        const yaw = ((THREE.MathUtils.radToDeg(ctl.yaw) % 360) + 540) % 360 - 180;
+        q.set('yaw', r1(yaw)); q.set('pitch', r1(THREE.MathUtils.radToDeg(ctl.pitch)));
+      }
+      if (camera.fov !== ctl.viewFov) q.set('fov', String(Math.round(camera.fov)));
+      if (camera.position.distanceTo(ctl.viewPos) > 0.5) q.set('pos', `${r1(camera.position.x)},${r1(camera.position.z)}`);
+      if ($('quality').value !== 'auto') q.set('q', $('quality').value);
+      if (sky.starMode === 'earth') q.set('stars', 'earth');
+      if ($('lines').checked) q.set('lines', '1');
+      if ($('meteorBoost').checked) q.set('meteors', '20');
+      if ($('post').checked) q.set('post', '1');
+      if ($('calm').checked) q.set('calm', '1');
+      if (!$('twinkle').checked) q.set('tw', '0');
+      if (!$('nightVision').checked) q.set('nv', '0');
+      if (!$('env').checked) q.set('env', '0');
+      if ($('slab').value !== $('slab').defaultValue) q.set('slab', $('slab').value);
+      if ($('atmoStack').checked) q.set('atmo', '1');
+      if (frozenAt != null) { q.set('freeze', '1'); if (frozenAt) q.set('ft', String(frozenAt)); }
+      return q.toString().replace(/%3A/g, ':').replace(/%2C/g, ',');
+    }
+    let lastUrl = null, urlTimer = 0;
+    function syncUrl() {
+      const s = urlState();
+      if (s !== lastUrl) { lastUrl = s; history.replaceState(null, '', `${location.pathname}?${s}`); }
+      return location.href;
+    }
+    $('copyLink').addEventListener('click', async () => {
+      const url = syncUrl();
+      try { await navigator.clipboard.writeText(url); $('copyLink').textContent = '已複製'; } catch { prompt('複製這個網址', url); }
+      setTimeout(() => { $('copyLink').textContent = '複製連結'; }, 1500);
+    });
+    $('shot').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = window.__skyLab.capture();
+      a.download = `sky-lab_${sel.value}_${fmtT(clock.ms).replace(':', '')}.png`;
+      a.click();
+    });
+
     // ── loop ─────────────────────────────────────────────────────────────────
     function resize() {
       renderer.setSize(innerWidth, innerHeight, false);
@@ -679,6 +752,7 @@
       fpsFrames++; fpsTime += dt; hudTime += dt;
       if (fpsTime >= 0.5) { fps = fpsFrames / fpsTime; fpsFrames = 0; fpsTime = 0; $('fps').textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} draws`; }
       if (hudTime > 0.2) { hudTime = 0; updateHud(); }
+      urlTimer += dt; if (urlTimer > 1) { urlTimer = 0; syncUrl(); }
       updateLabels();
     }
     function renderFrame(dt) {
@@ -787,7 +861,7 @@
 
     // ── automation hooks (screenshots, regression checks) ───────────────────
     window.__skyLab = {
-      bench, showBench,
+      bench, showBench, freeze, urlState, syncUrl,
       sky, clock, camera, starStats,
       setPreset: selectPreset,
       setHour(h) { clock.setHours(h); clock.setSpeed(0); speed = 0; markSpeed(); },

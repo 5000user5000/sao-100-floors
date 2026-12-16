@@ -81,6 +81,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setNightVision(on)` | 夜視（浦金野效應），預設開（玩家設定）。 |
 | `comfort` | 目前的玩家設定 `{ twinkle, reduceFlicker, nightVision }`（唯讀）。 |
 | `setEnvironment(on)` | 開關天空的環境光照。 |
+| `freezeAnimation(seconds)` | 把天空的動畫時間（星星閃爍、極光抖動、抖色、雨雪）固定在 `seconds`；`null` 恢復。其他東西本來就跟著塔鐘（日月星、雲和風、流星），所以塔鐘也固定時，每一幀都一樣：給截圖和回歸測試用。 |
 | `setConstellations(defs, { key, visible, color, opacity })` | 登記一組星座連線（預設隱藏）。`defs` 的格式見 README「樓層星座與傳說」。 |
 | `showConstellations(key, on)` | 顯示或隱藏一組星座連線。 |
 | `projectEq(eq)` | 塔上赤道座標方向在畫面上的位置（NDC），給星名標籤用；在背後時回傳 `null`。 |
