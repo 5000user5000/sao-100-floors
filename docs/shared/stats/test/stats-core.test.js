@@ -1,4 +1,4 @@
-// node:test suite for stats-core.js. Run from the repository root: node --test docs/shared/stats/test/
+// node:test suite for stats-core.js. Run from the repository root: node --test "docs/shared/stats/test/*.test.js"
 // Rules come from ../stats-rules.json, generated from systems/stats/stats-rules.yaml.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,5 +1,7 @@
 # 角色數值與體能系統 · 共用模組（草案 v0.1）
 
+English: [README.en.md](README.en.md)
+
 全塔共用的角色數值計算：屬性、負重、攻速倍率、體力、飢餓與疲勞、裝備耐久、Arms Blast、異常狀態。規格見 RFC [`rfcs/XXXX-character-stats-and-stamina.md`](../../../rfcs/XXXX-character-stats-and-stamina.md)，討論在 Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)。
 
 **純邏輯**：不依賴 three.js、不碰 DOM、沒有亂數，所有函式都不修改輸入。瀏覽器、Node、Web Worker 都能用。**選用**：沒接入的樓層照常運作。
@@ -11,7 +13,8 @@
 | `stats-core.js` | 主模組：`hpMax`、`deriveStats`、`actionCost`、`spend`、`staminaTick`、`skillTiming`、`applyWear`、`damageMultFromDurability`、`armsBlastWear` |
 | `legacy.js` | `fromLegacy()`：讓既有樓層保留自己的數字、一步一步接入（見下面「既有樓層怎麼接」） |
 | `stats-rules.json` | **自動產生，不要手改**。來源是 [`systems/stats/stats-rules.yaml`](../../../systems/stats/stats-rules.yaml) |
-| `test/*.test.js` | `node:test` 測試 |
+| `stats-core.d.ts`、`legacy.d.ts` | 型別宣告（手寫；編輯器與 TypeScript 會自動讀取）。`test/types-sync.test.js` 檢查宣告和模組的匯出一致 |
+| `test/*.test.js` | `node:test` 測試：`stats-core`（固定數字）、`invariants`（不論數字怎麼調都成立的規則，用固定種子的亂數輸入）、`legacy`（逐幀對照舊程式）、`rules-sync`（JSON 與 YAML 同步）、`types-sync` |
 
 ## 改數字
 
@@ -22,7 +25,7 @@ python -m pip install -r systems/stats/requirements.txt
 python scripts/build_stats_rules.py          # 驗證 YAML（stats.schema.json）並重新產生 stats-rules.json
 python scripts/build_stats_rules.py --check  # 只檢查：JSON 不存在或過期時失敗
 python scripts/test_build_stats_rules.py -v
-node --test "docs/shared/stats/test/*.test.js"
+node --test "docs/shared/stats/test/*.test.js"   # 目錄參數不能用，要給加引號的 glob
 ```
 
 JSON 裡的 `_source.sha256` 是 YAML 的雜湊（換行統一成 LF）。忘了重建時，Python 的 `--check` 和 Node 的 `rules-sync.test.js` 都會失敗。

@@ -1,0 +1,228 @@
+// Type declarations for stats-core.js (hand-written; the JS module stays plain ES2020).
+// Editors and TypeScript pick this file up automatically when importing './stats-core.js'.
+// test/types-sync.test.js checks that every export here exists in the module and vice versa.
+
+/** Action IDs used by stamina costs and locks. Key bindings live in RFC-0004 (#317). */
+export type ActionId =
+  | 'sprint' | 'dodge' | 'backstep' | 'jump' | 'attack' | 'skill'
+  | 'guard' | 'just_parry' | 'item' | 'crystal' | 'voice' | 'move';
+
+export type Slot = 'main_hand' | 'off_hand' | 'coat_armor' | 'boots' | 'accessory' | 'pack';
+export type ZeroPolicy = 'broken_repairable' | 'shatter';
+export type Rarity = 'Common' | 'Uncommon' | 'Rare' | 'LastAttackBonus';
+
+/** Multipliers (`*_mult`, default 1) and additions (default 0) from gear or status effects. */
+export interface Modifiers {
+  move_mult?: number;
+  attack_speed_mult?: number;
+  sp_max_mult?: number;
+  sp_regen_mult?: number;
+  sp_cost_mult?: number;
+  str?: number;
+  agi?: number;
+  carry_kg?: number;
+  hp_max_add?: number;
+  post_motion_add_ms?: number;
+  [key: string]: number | undefined;
+}
+
+/** Item stat fields, as in floors/floor-XXX/items/*.md frontmatter ($defs/item_stats). */
+export interface Item {
+  item_id?: string;
+  slot?: Slot;
+  weapon_class?: string;
+  damage_type?: 'slash' | 'thrust' | 'blunt';
+  strata_act?: number;
+  weight_kg: number;
+  /** Real durability, taken literally. Never 0; never "infinite" (use indestructible). */
+  durability_max?: number;
+  /** Current durability (runtime state, not in frontmatter). Defaults to durability_max. */
+  durability?: number;
+  indestructible?: boolean;
+  /** Reserved; its scale belongs to the separate damage RFC. */
+  atk?: number;
+  str_required?: number;
+  balance?: 'front' | 'center' | 'rear';
+  guard_damage_mult?: number;
+  rarity?: Rarity;
+  /** Maximum enhancement attempts (success and failure both count). No default. */
+  enhance_slots?: number;
+  modifiers?: Modifiers;
+  /** Stack size when carried (pack items). Default 1. */
+  qty?: number;
+  /** Set by applyWear() when durability reaches 0. */
+  shattered?: boolean;
+  broken?: boolean;
+  [key: string]: unknown;
+}
+
+export interface LoadTier {
+  id: string;
+  max_ratio: number;
+  move_mult: number;
+  roll_distance_mult: number;
+  iframe_mult: number;
+  sp_cost_mult: number;
+  sp_regen_mult: number;
+  locks?: ActionId[];
+}
+
+export interface StatusEffect {
+  id: string;
+  modifiers?: Modifiers;
+  locks?: ActionId[];
+  [key: string]: unknown;
+}
+
+export interface StaminaCosts {
+  sprint_per_s: number;
+  /** Recommended 0 (free sprint out of combat). Required: the module throws if it is missing. */
+  sprint_out_of_combat_per_s?: number;
+  dodge: number;
+  backstep: number;
+  jump: number;
+  attack_base: number;
+  attack_per_kg: number;
+  skill_base: number;
+  skill_per_hit: number;
+  guard_base: number;
+  guard_dmg_scale: number;
+  shield_mult: number;
+  guard_hold_regen_mult: number;
+  just_parry_refund: number;
+}
+
+/** docs/shared/stats/stats-rules.json (built from systems/stats/stats-rules.yaml). */
+export interface StatsRules {
+  version: string | number;
+  attributes: { base_str: number; base_agi: number; points_per_level: number; level_cap: number; [k: string]: unknown };
+  carry: { base_kg: number; per_str_kg: number; [k: string]: unknown };
+  load_tiers: LoadTier[];
+  attack_speed: {
+    agi_max_bonus: number; agi_half: number; weight_ref_kg: number; weight_exp: number;
+    str_req_per_kg_per_act: number; under_str_floor: number; min: number; max: number; post_motion_floor_ms: number;
+  };
+  stamina: {
+    base: number; per_agi: number; per_str: number; max: number;
+    regen_per_s: number; regen_delay_s: number;
+    exhausted_regen_delay_s: number; exhausted_s: number; exhausted_recover_ratio: number;
+    /** Legacy gate: refuse an action when SP < its cost (default false). */
+    require_full_cost?: boolean;
+    /** false = SP can hit 0 without the exhausted state (legacy floors). Default true. */
+    exhaustion?: boolean;
+    costs: StaminaCosts;
+  };
+  needs: { thresholds: { gauge: 'satiety' | 'rest'; below: number; status: string }[]; [k: string]: unknown };
+  durability: {
+    wear: {
+      weapon_hit: number; resisted_mult: number; weapon_guard: number; weapon_guard_heavy: number;
+      shield_guard: number; shield_guard_heavy: number; armor_hit: number;
+    };
+    low_ratio: number;
+    low_damage_mult: number;
+    /** Deliberately has no default (open question in #315). */
+    zero_policy?: ZeroPolicy;
+    [k: string]: unknown;
+  };
+  arms_blast: {
+    window_ms: number; angle_deg: number; base_wear: number;
+    weight_ratio_min: number; weight_ratio_max: number; normal_attacks_only: boolean;
+  };
+  status_effects: StatusEffect[];
+  [k: string]: unknown;
+}
+
+export interface CharacterInput {
+  level: number;
+  /** Free points spent (base 10/10 is added by the module). */
+  str: number;
+  agi: number;
+  gear?: Item[];
+  /** Status effect IDs from rules.status_effects. */
+  statuses?: string[];
+  /** 0–100 gauges; below the rule thresholds they add hungry / starving / drowsy / worn_out. */
+  needs?: { satiety?: number; rest?: number };
+}
+
+export interface DerivedStats {
+  str: number;
+  agi: number;
+  hp_max: number;
+  carry_capacity_kg: number;
+  load_kg: number;
+  load_ratio: number;
+  load_tier: string;
+  move_mult: number;
+  roll_distance_mult: number;
+  iframe_mult: number;
+  sp_max: number;
+  sp_regen_per_s: number;
+  sp_cost_mult: number;
+  attack_speed_mult: number;
+  post_motion_add_ms: number;
+  weapon_str_required: number;
+  locks: ActionId[];
+}
+
+export interface StaminaState {
+  sp: number;
+  /** Seconds left before regen starts. */
+  delay: number;
+  exhausted: boolean;
+  exhausted_t: number;
+  sprinting?: boolean;
+  guard_break?: boolean;
+}
+
+export interface ActionContext {
+  weapon_kg?: number;
+  hits?: number;
+  raw_damage?: number;
+  shield?: boolean;
+}
+
+export interface StaminaInput {
+  sprinting?: boolean;
+  guarding?: boolean;
+  /** Default true. */
+  in_combat?: boolean;
+  /** Overrides rules.stamina.costs.sprint_out_of_combat_per_s. */
+  sprint_out_of_combat_per_s?: number;
+}
+
+export interface SkillTimingInput {
+  pre_motion_ms: number;
+  post_motion_delay_ms: number;
+}
+
+export interface WearEvent {
+  kind: 'weapon_hit' | 'weapon_guard' | 'shield_guard' | 'armor_hit';
+  resisted?: boolean;
+  heavy?: boolean;
+  env_mult?: number;
+}
+
+export interface ArmsBlastHit {
+  is_skill?: boolean;
+  angle_deg: number;
+  timing_ms: number;
+  my_weapon_kg: number;
+  enemy_weapon_kg: number;
+}
+
+/** CORE_MECHANICS HP formula: round(250 + (L−1)×140 + (L−1)^1.52×5.8). */
+export declare function hpMax(level: number): number;
+export declare function strRequired(item: Pick<Item, 'weight_kg' | 'strata_act' | 'str_required'>, rules: StatsRules): number;
+export declare function deriveStats(input: CharacterInput, rules: StatsRules): DerivedStats;
+export declare function actionCost(action: ActionId, d: DerivedStats, rules: StatsRules, ctx?: ActionContext): number;
+export declare function spend(state: StaminaState, action: ActionId, d: DerivedStats, rules: StatsRules,
+  ctx?: ActionContext): { ok: boolean; state: StaminaState };
+export declare function staminaTick(state: StaminaState, dt: number, input: StaminaInput, d: DerivedStats,
+  rules: StatsRules): StaminaState;
+export declare function skillTiming(skill: SkillTimingInput, d: Pick<DerivedStats, 'attack_speed_mult' | 'post_motion_add_ms'>,
+  rules: StatsRules): { attack_speed_mult: number; pre_motion_ms: number; post_motion_delay_ms: number };
+/** Throws when durability reaches 0 and no zero_policy is set (no hidden default). */
+export declare function applyWear<T extends Item>(item: T, event: WearEvent, rules: StatsRules,
+  opts?: { zero_policy?: ZeroPolicy }): T;
+export declare function damageMultFromDurability(item: Item | null | undefined, rules: StatsRules): number;
+export declare function armsBlastWear(hit: ArmsBlastHit, rules: StatsRules): number;

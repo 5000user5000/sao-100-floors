@@ -94,5 +94,9 @@ jobs:
         run: python scripts/build_stats_rules.py --check
       - name: Test the stats build script
         run: python scripts/test_build_stats_rules.py -v
+      - name: Test the item stats check
+        run: python scripts/test_validate_item_stats.py -v
+      - name: Item stats (warnings only, never blocks)
+        run: python scripts/validate_item_stats.py
       - name: Test the shared stats module
         run: node --test "docs/shared/stats/test/*.test.js"

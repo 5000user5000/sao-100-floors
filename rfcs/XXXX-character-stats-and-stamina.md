@@ -1,5 +1,5 @@
 ---
-rfc_id: "RFC-XXXX" # 編號由維護者合併時指定（討論見 Issue #315；0003 已由 #318 使用，#317 提案用 0004）
+rfc_id: "RFC-XXXX" # 編號由維護者合併時指定（討論見 Issue #315；0003、0004 已由 #318、#317 使用）
 title: "角色數值與體能系統（Character Stats & Stamina）：負重、耐久、攻速、體力與異常狀態的資料規格"
 author: "@jeffery0103"
 status: "Draft" # Draft | Under Review | Accepted | Rejected | Superseded
@@ -23,7 +23,7 @@ affects:
 
 > 討論：Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)。作者在 Discord 詢問過，目前還沒有人負責角色數值與體能系統，所以先在本倉庫把它補齊。目標不是重寫戰鬥，而是把**已經寫在文件裡、但沒有公式或沒有機器可讀格式**的部分補齊，讓各層 3D demo 不必各自發明 HP、體力與耐久。
 >
-> **範圍**：本提案只管角色數值（屬性、負重、耐久、攻速倍率、體力、異常狀態）。以下明確**不在**本提案內：傷害公式與部位傷害（另開一份 RFC）；硬直、頓幀、前搖等時間窗與動畫相位（戰鬥規格與角色動畫格式 RFC）；按鍵配置（[#317](https://github.com/waterdolphinkiller/sao-100-floors/pull/317)，鍵鼠操作統一提案）；HUD 顯示方式。本提案只定義**動作 ID** 與**攻速倍率**這兩個介面。
+> **範圍**：本提案只管角色數值（屬性、負重、耐久、攻速倍率、體力、異常狀態）。以下明確**不在**本提案內：傷害公式與部位傷害（另開一份 RFC）；硬直、頓幀、前搖等時間窗與動畫相位（戰鬥規格與角色動畫格式 RFC）；按鍵配置（[RFC-0004](0004-unified-desktop-input.md)，鍵鼠操作統一提案，#317 已合併）；HUD 顯示方式。本提案只定義**動作 ID** 與**攻速倍率**這兩個介面。
 
 ## 1. 動機與背景（Motivation）
 
@@ -69,7 +69,7 @@ affects:
 3. **經驗曲線兩邊不同**：本倉庫 `120 × Lv^1.85`，The Seed `120 × L^2.15 + 80L`（The Seed `:15`）。
 4. **HP 錨點和等級表對不上。** CORE_MECHANICS 說「原著第 74 層前線玩家約 14,500 HP」，公式算出是 **Lv.74**；但 `progression-curve.yaml:78` 把第 61–75 層玩家定在 **Lv.78–96**（HP 15,305–19,433）。另外公式錨點只寫到 Lv.100，等級表卻到 Lv.135（HP 28,933），存檔上限是 150。（Lv.50 錨點寫「≈9,200」，實算 9,260，誤差可接受。）本提案不改公式，列為 §5 的討論題，原著對照也寫在那裡。
 5. **強化上限**：裝備規範寫 `+1`～`+10`，存檔的 `enhance_level` 允許 0–15，道具範本另有每件物品的 `enhance_slots`（已有物品填到 12）。三者的關係沒有寫清楚。
-6. **稀有度沒有作用**：道具範本有 `rarity`，已經有 11 層填了，但沒有任何規格說明它影響什麼。目前 upstream `main` 有 11 層共填了 39 件（2026-12-15），其中可強化（`enhance_slots` > 0）的 15 件：Uncommon 4–6、Rare 6–10、LastAttackBonus 3–12；也有 Rare 裝備填 0（例如 F003 精靈腰包、F049 護目晶片），還沒有一致的規律（也有 LA 防具只有 3，比 Rare 防具的 6 還少）。
+6. **稀有度沒有作用**：道具範本有 `rarity`，已經有 13 層填了，但沒有任何規格說明它影響什麼。目前 upstream `main` 有 13 層共填了 47 件（2026-12-16 試跑），其中可強化（`enhance_slots` > 0）的 17 件，全部是裝備：Uncommon 4–6、Rare 6–10、LastAttackBonus 3–12；也有 Rare 裝備填 0（例如 F003 精靈腰包、F049 護目晶片），還沒有一致的規律（也有 LA 防具只有 3，比 Rare 防具的 6 還少）。
 7. **「沒有耐久」的寫法不一**：同樣是素材／消耗品，有的寫 `durability_max: 0`（如 `floor-020/items/item-crystal-sand.md`），有的寫 `1`（如 `floor-003/items/item-treant-heartwood.md`），讀的人分不出是「不適用」「無限耐久」還是「一碰就壞」。
 8. **武器大類沒有機器可讀 ID**：`sub_category` 有「單手直劍」「單手長劍」「one_hand_sword」三種寫法指同一類。
 
@@ -211,7 +211,7 @@ SP 回復 = 30 /秒 × 負重等級倍率 × 狀態倍率；任何消耗後停 0
 
 **閃避與疾跑**（建議方案）：
 
-- 三個動作 ID：`backstep`（沒有指定方向的閃避，一律往後撤）、`dodge`（有指定方向的閃避，往該方向閃出）、`sprint`（持續的疾跑）。三者可以由同一個鍵觸發（[#317](https://github.com/waterdolphinkiller/sao-100-floors/pull/317) 的 `move.sprint`），按鍵怎麼配置以 [#317](https://github.com/waterdolphinkiller/sao-100-floors/pull/317)（鍵鼠操作統一提案）為準，本提案不綁按鍵。
+- 三個動作 ID：`backstep`（沒有指定方向的閃避，一律往後撤）、`dodge`（有指定方向的閃避，往該方向閃出）、`sprint`（持續的疾跑）。三者可以由同一個鍵觸發（[RFC-0004](0004-unified-desktop-input.md) 的 `move.sprint`），按鍵怎麼配置以 [RFC-0004](0004-unified-desktop-input.md)（#317，鍵鼠操作統一提案）為準，本提案不綁按鍵。
 - **閃避按下時扣一次體力；繼續按住就接成疾跑。**「閃避＋往前」本身就是疾跑的起步，這一下就是疾跑唯一的起步成本，不會重複扣，也不存在誤扣；之後依疾跑的規則扣。
 - **非戰鬥時疾跑不扣體力**（照常回復），**戰鬥中疾跑每秒扣 8**、期間不回復。「是否在戰鬥中」由樓層程式判定後傳入參考模組（沒傳時當作戰鬥中）；常數是 `stamina.costs.sprint_per_s: 8` 與 `sprint_out_of_combat_per_s: 0`。
 
@@ -455,7 +455,7 @@ export function staminaTick(state, dt, input, d, rules) {
 - **文件修改**（共識後另送 PR）：
   - `systems/CORE_MECHANICS_SPEC.md` §2 補上體力一小節並連到 `stats-rules.yaml`；§1 註明 VIT 對映為 none。
   - `systems/items/WEAPONS_AND_GEAR_SPEC.md` 補選填欄位 `weapon_class`、`damage_type`、`str_required`、`balance`、`indestructible`，以及預留的 `atk`；`durability_max` 改為只對裝備必填，並註明「0 和 1 不代表無限耐久」。
-  - 現有物品中寫 `durability_max: 0` 或 `1` 的素材、消耗品、任務道具：驗證程式先只發警告，由各層作者改成「不寫」或 `indestructible: true`。
+  - 現有物品中寫 `durability_max: 0` 或 `1` 的素材、消耗品、任務道具：驗證程式先只發警告，由各層作者改成「不寫」或 `indestructible: true`（2026-12-16 試跑：9 層 21 件，寫 0 的 12 件、寫 1 的 9 件，全部是素材或消耗品；裝備都有真實耐久）。
   - `systems/combat/README.md` 的異常狀態表連到資料定義。
   - `systems/save-schema.json` 加入 `$defs/save_extension` 的三個選填欄位（建議版本號升到 1.1）。
   - `scripts/validate_floors.py`：選擇性地用 `$defs/item_stats` 檢查物品 frontmatter（呼應 RFC-0002 要 CI 真正解析 YAML 的建議）。[#318](https://github.com/waterdolphinkiller/sao-100-floors/pull/318)（數值曲線校驗）也會改這支程式，兩邊要分開送、依序合併；若 §5 第 1 點決定改等級表，#318 的警告門檻要一起調。
@@ -499,8 +499,8 @@ export function staminaTick(state, dt, input, d, rules) {
 4. **攀爬要不要扣體力？** 目前共用規則沒有「攀爬」（第 80 層有維修爬梯）。要不要新增動作 ID `climb`、每秒扣多少、爬到一半體力用完時怎麼辦？
 5. **其他可能：非戰鬥疾跑也照扣**（不採用）。本提案建議非戰鬥不扣（§2.5），兩者的優缺點並列在同一節。
 6. **Arms Blast**：預設一般攻擊和劍技都能觸發（原作的例子就是劍技，見 §2.3）。劍技觸發要不要另外加條件或降低機率？160 ms／15° 的窗口在網頁 3D 的判定精度下是否太嚴？
-7. **強化上限與稀有度**：`+10`（裝備規範）還是 `+15`（存檔）？`enhance_slots` 與強化等級是不是同一件事？原作是每件裝備有各自的強化**嘗試**次數上限，成功和失敗都算一次〔來源 S11〕（二手資料）。原作沒有全塔統一的 +N 上限，上限是每件物品的嘗試次數；+X 只計成功次數，次數用完後再強化會碎掉〔來源 S11〕（二手資料）。建議把它跟道具範本既有的 `rarity` 接起來：**由稀有度決定可強化次數**（成功或失敗都算一次；例如 Common 較少、Rare 較多、LastAttackBonus 最多，數字待討論），讓稀有度有實際作用。目前 upstream `main` 有 11 層共填了 39 件（2026-12-15），其中可強化（`enhance_slots` > 0）的 15 件：Uncommon 4–6、Rare 6–10、LastAttackBonus 3–12；也有 Rare 裝備填 0（例如 F003 精靈腰包、F049 護目晶片），還沒有一致的規律（也有 LA 防具只有 3，比 Rare 防具的 6 還少）。 要討論：稀有度給的是固定次數、範圍，還是只給上限、由作者在範圍內填？已填的物品要不要照新規則調整？schema 先在 `item_stats` 收下 `rarity` 與 `enhance_slots` 兩個選填欄位，不寫死預設值。
-8. **動作 ID**：本提案用 `sprint`、`dodge`（有指定方向）、`backstep`（沒有指定方向）、`jump`、`attack`、`skill`、`guard`、`just_parry`、`item`、`crystal`、`voice`。按鍵怎麼對應到這些動作由 [#317](https://github.com/waterdolphinkiller/sao-100-floors/pull/317)（鍵鼠操作統一提案）決定。
+7. **強化上限與稀有度**：`+10`（裝備規範）還是 `+15`（存檔）？`enhance_slots` 與強化等級是不是同一件事？原作是每件裝備有各自的強化**嘗試**次數上限，成功和失敗都算一次〔來源 S11〕（二手資料）。原作沒有全塔統一的 +N 上限，上限是每件物品的嘗試次數；+X 只計成功次數，次數用完後再強化會碎掉〔來源 S11〕（二手資料）。建議把它跟道具範本既有的 `rarity` 接起來：**由稀有度決定可強化次數**（成功或失敗都算一次；例如 Common 較少、Rare 較多、LastAttackBonus 最多，數字待討論），讓稀有度有實際作用。目前 upstream `main` 有 13 層共填了 47 件（2026-12-16 試跑），其中可強化（`enhance_slots` > 0）的 17 件，全部是裝備：Uncommon 4–6、Rare 6–10、LastAttackBonus 3–12；也有 Rare 裝備填 0（例如 F003 精靈腰包、F049 護目晶片），還沒有一致的規律（也有 LA 防具只有 3，比 Rare 防具的 6 還少）。 要討論：稀有度給的是固定次數、範圍，還是只給上限、由作者在範圍內填？已填的物品要不要照新規則調整？schema 先在 `item_stats` 收下 `rarity` 與 `enhance_slots` 兩個選填欄位，不寫死預設值。
+8. **動作 ID**：本提案用 `sprint`、`dodge`（有指定方向）、`backstep`（沒有指定方向）、`jump`、`attack`、`skill`、`guard`、`just_parry`、`item`、`crystal`、`voice`。按鍵怎麼對應到這些動作由 [RFC-0004](0004-unified-desktop-input.md)（#317，鍵鼠操作統一提案）決定；RFC-0004 用的 `backstep`、`dodge`、`sprint` 與本提案一致。
 9. 依 CONTRIBUTING 的 Tier 4 規則，本 RFC 開放討論至少 72 小時。
 
 ## 參考來源
