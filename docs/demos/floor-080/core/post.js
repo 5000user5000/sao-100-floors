@@ -244,6 +244,7 @@ const compositeMat = new THREE.ShaderMaterial({
     uHazeCol: { value: new THREE.Vector3(0.36 * 0.72, 0.41 * 0.72, 0.48 * 0.72) },
     uHazeSunCol: { value: new THREE.Vector3(1.0 * 0.60, 0.86 * 0.60, 0.66 * 0.60) },
     uHazeSigma: { value: 1.0 / 1400.0 },
+    uSkyMul: { value: 1.0 }, // F-2a：天氣的天空亮度倍率，只乘天空像素
     uHazeH: { value: 180.0 },
     uHazeY0: { value: 0.0 },
     uGroundSigma: { value: 1.0 / 9000.0 },
@@ -278,7 +279,7 @@ const compositeMat = new THREE.ShaderMaterial({
     uniform float uGodRayStrength, uFrame;
     uniform mat4 uInvView;
     uniform vec3 uCamPos, uSunDir, uHazeCol, uHazeSunCol;
-    uniform float uHazeSigma, uHazeH, uHazeY0, uGroundSigma;
+    uniform float uHazeSigma, uHazeH, uHazeY0, uGroundSigma, uSkyMul;
     uniform float uDusk, uDawn, uWarning, uSCurve, uSat, uVignette;
 
     #define AINCRAD_LINEAR_Z(uv) (pow(uFar + 1.0, texture2D(uDepthTex, uv).r) - 1.0)
@@ -308,6 +309,8 @@ const compositeMat = new THREE.ShaderMaterial({
         float mu = max(dot(normalize(wp - uCamPos), uSunDir), 0.0);
         vec3 inscat = mix(uHazeCol, uHazeSunCol, pow(mu, 8.0) * 0.6);
         sc = sc * T + inscat * (1.0 - T);
+      } else {
+        sc *= uSkyMul; // F-2a：天空像素（深度＝far）；地面、建物和雲海（後面才合成）不動
       }
       if (uBloomOn > 0.5) {
         vec3 bloom = texture2D(uBloomTex, vUv).rgb * uBloomGain;

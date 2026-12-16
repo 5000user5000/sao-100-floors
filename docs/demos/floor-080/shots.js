@@ -4,9 +4,17 @@ import { TD_FREEZE, TD_FREEZE_T, camera, ctx, postCam, renderer, scene, state } 
 import { TD_LIGHT, cloudBounceLight, sunLight, syncLampNightVisuals } from "./lighting.js?v=f10f";
 import { TD_MATS, allSurfaceMats, tdPropLoader } from "./materials.js?v=f10f";
 import { CLOUD_PRESETS, _prevViewProj, cloudUniforms, compositeMat, resizeCloudTargets, syncSceneRTQuality } from "./core/post.js?v=f10f";
-import { F80_SKY_T, cloudRayMat, f80SkyLock, shaftMat } from "./sky.js?v=f10f";
+import { F80_SKY_T, cloudRayMat, f80Look, f80SetWeather, f80SkyLock, shaftMat } from "./sky.js?v=f10f";
+
+// F-2：四時段基準追加的機位（不進 F-10 回歸組）。座標用 map 座標。
+// LK1＝黃昏受光面（G5／D-111）：商隊貨運碼頭的西向牆面，DUSK 時直射光穿過穹頂，牆上有鋼肋影
+const LOOK_SHOTS = {
+  LK1: { from: [85.0, -690.0, 0.65], to: [135.0, -665.0], pitch: 0.10, fov: 60, time: "DUSK" },
+};
 
 window.__td = {
+  look: f80Look, // F-2a
+  setWeather: f80SetWeather, // F-2a："clear"｜"shear"
   mats: TD_MATS,
   maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
   anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
@@ -223,6 +231,11 @@ window.__td = {
       lookAtMap(1022.7, -159.4, 6.0, 1121.2, -142.0, 0.49);
       if (name === "SUN1o") ctx.player.yaw += Math.PI / 3;
       camera.fov = 60; camera.updateProjectionMatrix();
+    } else if (LOOK_SHOTS[name]) {
+      const s = LOOK_SHOTS[name];
+      lookAtMap(...s.from, ...s.to, s.pitch);
+      camera.fov = s.fov; camera.updateProjectionMatrix();
+      lockSky(s.time);
     } else if (name === "H1k") { // H1 的相機，黃昏
       window.__td.shot("H1");
       lockSky("DUSK");
@@ -357,6 +370,7 @@ function tryApplyTdUrlParams() {
   const tdDebug = qs.get("tdDebug");
   const tdPost = qs.get("tdPost");
   const tdTimeQ = qs.get("tdTime");
+  if (qs.has("tdWeather")) f80SetWeather(qs.get("tdWeather")); // F-2a：?tdWeather=clear|shear，可跟任何 tdTime 組合
   if (!tdQ && !tdShot && !tdDebug && !tdPost && !tdTimeQ && !qs.has("tdPerf") && !TD_FREEZE) { _tdUrlApplied = true; return; }
   _tdUrlApplied = true;
   if (!tdShot) f80SkyLock(F80_SKY_T[tdTimeQ] ? tdTimeQ : "D28"); // ?tdPerf= ／ ?tdQ= 沒給 tdTime 時一律 D28，效能數字才能比較

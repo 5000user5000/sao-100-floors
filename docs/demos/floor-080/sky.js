@@ -2,8 +2,8 @@
 import * as THREE from "three";
 import { AincradClock, jstToMs } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
-import { TD_FREEZE, TD_FREEZE_T, camera, postGeo, renderer, scene, state } from "./core/ctx.js?v=f10f";
-import { TD_F81_VIS_GLSL, TD_LIGHT, cloudBounceLight, hemiLight, setDayNight, sunLight } from "./lighting.js?v=f10f";
+import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postGeo, renderer, scene, state } from "./core/ctx.js?v=f10f";
+import { TD_F81_VIS_GLSL, TD_LIGHT, applyWeatherMood, cloudBounceLight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=f10f";
 import { CLOUD_PRESETS, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=f10f";
 
 // ───────────────────────── F-3s：接入共用天空（docs/shared/sky/，不改共用檔案）─────────────────────────
@@ -68,7 +68,49 @@ function f80SkyApply() {
   cloudUniforms.uSunDir.value.copy(L.keyDir);
   sunElevationDeg = (Math.asin(Math.min(1, Math.max(-1, L.sunDir.y))) * 180) / Math.PI;
   state.duskT = Math.max(0, Math.min(1, (26 - sunElevationDeg) / 21));
+  // F-2a：天氣的色溫偏移（晴天 tint 是 null，上面寫好的顏色原封不動）
+  const tint = weatherTint(f80SunKelvin());
+  if (tint) {
+    const k = new THREE.Vector3(...tint);
+    sunLight.color.setRGB(sunLight.color.r * k.x, sunLight.color.g * k.y, sunLight.color.b * k.z);
+    cloudUniforms.uCloudSunCol.value.multiply(k);
+    compositeMat.uniforms.uHazeSunCol.value.multiply(k);
+  }
   compositeMat.uniforms.uGodRayStrength.value = 0.24 + 0.42 * state.duskT;
+}
+// ───────── F-2a：天氣狀態（晴天＝倍率全 1、色溫偏移 0，畫面和沒有天氣時完全一樣）─────────
+// shear＝environment.yaml weather_cycle 的 shear_gale_front；windMps 取 speed_m_s_range 上限（聲音、HUD 之後才讀；晴天 null＝沿用各區風速）
+const F80_WEATHER = {
+  clear: { state: "clear", fogMul: 1, skyMul: 1, satMul: 1, kelvinShift: 0, windMps: null },
+  shear: { state: "shear", fogMul: 1.8, skyMul: 0.75, satMul: 0.70 / 0.78, kelvinShift: 800, windMps: 26 },
+};
+ctx.weather = { ...F80_WEATHER.clear };
+// 目前時刻的名目色溫：白天 6800 K → 黃昏 3100 K（environment.yaml lighting），月光用 6800 K
+function f80SunKelvin() { return state.isDayMode ? 6800 + (3100 - 6800) * state.duskT : 6800; }
+function f80SetWeather(name) {
+  if (!Object.hasOwn(F80_WEATHER, name)) return false;
+  Object.assign(ctx.weather, F80_WEATHER[name]);
+  compositeMat.uniforms.uSkyMul.value = ctx.weather.skyMul;
+  applyWeatherMood();
+  f80SkyApply();
+  return true;
+}
+// __td.look()：F-2.0 表的參數目前值
+function f80Look() {
+  const u = compositeMat.uniforms;
+  return {
+    isDay: state.isDayMode,
+    weather: { ...ctx.weather },
+    toneMappingExposure: renderer.toneMappingExposure,
+    hazeSigma: u.uHazeSigma.value,
+    environmentIntensity: scene.environmentIntensity,
+    sat: moodUniforms.uSat.value,
+    godRayStrength: u.uGodRayStrength.value,
+    skyMul: u.uSkyMul.value,
+    sunKelvin: f80SunKelvin() + ctx.weather.kelvinShift,
+    sunColor: sunLight.color.toArray(),
+    duskT: state.duskT,
+  };
 }
 function f80SkyLock(key) {
   if (!F80_SKY_T[key]) return false;
@@ -446,4 +488,4 @@ const shaftMat = new THREE.ShaderMaterial({
 const shaftQuadScene = new THREE.Scene();
 shaftQuadScene.add(new THREE.Mesh(postGeo, shaftMat));
 
-export { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, sunElevationDeg };
+export { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Look, f80SetWeather, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, sunElevationDeg };
