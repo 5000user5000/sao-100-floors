@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>第 80 層：雲層穿破點 3D 灰盒與生存模擬檢視器</title>
 <style>
   html, body { margin: 0; height: 100%; background: #142238; font-family: "Microsoft JhengHei", sans-serif; overflow: hidden; }
@@ -35,6 +36,20 @@
                     border: 1px solid #7cd4ff; color: #eaf6ff; padding: 7px 14px; border-radius: 6px; font-size: 13px; display: none; pointer-events: none; }
   #toast { position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); background: rgba(180,45,35,0.92);
            color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 13px; display: none; pointer-events: none; }
+  /* M-1a：手機版面（直向 ≤ 600 px 寬，或橫向 ≤ 500 px 高）。桌機尺寸不套用。 */
+  @media (max-width: 600px), (max-height: 500px) {
+    .panelToggle { top: calc(12px + env(safe-area-inset-top, 0px)); }
+    #toggleUi { left: calc(12px + env(safe-area-inset-left, 0px)); }
+    #toggleHud { right: calc(12px + env(safe-area-inset-right, 0px)); }
+    #ui, #hud { box-sizing: border-box; top: calc(48px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 24px);
+                max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px - env(safe-area-inset-top, 0px)); overflow-y: auto; z-index: 10; }
+    #ui { left: calc(12px + env(safe-area-inset-left, 0px)); }
+    #hud { right: calc(12px + env(safe-area-inset-right, 0px)); min-width: 0; width: 323px; }
+    #info { right: 12px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); font-size: 10px; line-height: 1.4; }
+    #toast, #interactPrompt { width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; z-index: 16; }
+    #toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+    #interactPrompt { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
+  }
 </style>
 <script type="importmap">
 { "imports": {
