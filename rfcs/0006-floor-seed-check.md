@@ -1,5 +1,5 @@
 ---
-rfc_id: "RFC-0005"
+rfc_id: "RFC-0006"
 title: "統一樓層交給引擎的格式：推送前自檢，合併前用 The Seed SDK 確認"
 author: "@HentaiP"
 status: "Draft"
@@ -15,7 +15,7 @@ affects:
   - ".github/workflows/validate.yml"
 ---
 
-# RFC-0005：統一樓層交給引擎的格式：推送前自檢，合併前用 The Seed SDK 確認
+# RFC-0006：統一樓層交給引擎的格式：推送前自檢，合併前用 The Seed SDK 確認
 
 ## 1. 動機與背景（Motivation）
 
@@ -33,7 +33,7 @@ affects:
 已把本專案登記為 **World-Pack #001**。
 整座塔是一個世界包（world-pack），每一層對應其中一個區域（zone）。
 
-![The Seed 提供 SDK，百層世界用唯讀副本稽核第一層的示範世界包](./assets/0005-status-map.png)
+![The Seed 提供 SDK，百層世界用唯讀副本稽核第一層的示範世界包](./assets/0006-status-map.png)
 
 *圖 1：目前 CI 會測試第一層的示範轉換器，還沒有逐層稽核世界包。*
 
@@ -161,3 +161,4 @@ python systems/cardinal/check_floor.py floors/floor-0XX
 2. 還在認領或只有初稿的樓層，是否先只列報告？從哪個階段開始要求通過？
 3. 檢查報告要直接貼在 PR 留言裡，還是放在 CI 結果頁就好？
 4. 層主離開後，這一層的轉換器由誰接手維護？
+5. 跨層旗標怎麼處理？例如第 11 層會讀第 10 層寫入的 `flag_f010_caravan_seed_to_f011`。SDK 目前一次執行一個區域，存檔也綁在該區域上，還沒有跨區域傳遞旗標的正式方式。現在的樓層在沒有旗標時也能完整成立，所以不影響稽核；跨區域旗標的格式會另在 The Seed 提出 RFC 討論。
