@@ -19,6 +19,7 @@
 
 | 檔案 | 內容 |
 |---|---|
+| `API.md` | 所有公開函式的參考、10 行快速上手、**從 v0.2 升級的注意事項** |
 | `sky-core.js` | 純邏輯（不依賴 three.js）：塔鐘（現實時間、JST）、真實太陽和月亮（真實月相、月球視差）、日月蝕（NASA 表）、真實星表載入與「旋轉＋鏡像」、用 HR 編號定義星座、流星雨、層高與外緣模型、預設合併與驗證、大氣散射的 CPU 版 |
 | `sky-render.js` | three.js（WebGLRenderer、WebGL2 GLSL）：天空 shader、sky-view LUT、星點、月亮、太陽、日月蝕、雲、極光、流星、雨雪、星座線、畫質分級、給樓層的燈光與霧、天空的環境光照（PMREM）、遮擋區的占位網格 |
 | `sky-preset.schema.json` | 樓層預設的 JSON Schema（draft 2020-12） |
@@ -44,6 +45,8 @@ sky.applyLighting({ sun: dirLight, hemi: hemiLight, fog: scene.fog, scene });   
 ```
 
 天空是跟著相機的盒子（深度在最遠處，不寫深度），樓層的任何物件都會自然擋住它；星星、流星、星座線也一樣。
+
+完整的函式列表見 [`API.md`](API.md)；已經接上 v0.2 的樓層，請看其中的「從 v0.2 升級到 v0.3」。
 
 ### 樓層光照什麼時候更新
 

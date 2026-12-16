@@ -302,3 +302,21 @@ describe('stars and presets', () => {
     }
   });
 });
+
+describe('documentation', () => {
+  test('API.md lists every public name of sky-core.js and sky-render.js', () => {
+    const api = fs.readFileSync(path.join(SKY, 'API.md'), 'utf8');
+    const names = new Set();
+    for (const f of ['sky-core.js', 'sky-render.js']) {
+      const src = fs.readFileSync(path.join(SKY, f), 'utf8');
+      for (const m of src.matchAll(/^export (?:async )?(?:function|const|class|let) ([A-Za-z_$][\w$]*)/gm)) names.add(m[1]);
+      // public methods and getters of the exported classes (two-space indent, no leading underscore)
+      for (const m of src.matchAll(/^  (?:get |set |async )?([a-zA-Z][\w$]*)\s*\([^)]*\)\s*\{/gm)) {
+        if (!['constructor', 'if', 'for', 'while', 'switch'].includes(m[1])) names.add(m[1]);
+      }
+      for (const m of src.matchAll(/^  get ([a-zA-Z][\w$]*)\(\)/gm)) names.add(m[1]);
+    }
+    const missing = [...names].filter((n) => !new RegExp('`' + n.replace(/\$/g, '\\$') + '(?![\\w$])').test(api));
+    assert.deepEqual(missing, [], 'add these to docs/shared/sky/API.md');
+  });
+});
