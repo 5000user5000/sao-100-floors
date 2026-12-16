@@ -1,0 +1,100 @@
+{
+  "$schema": "../sky-preset.schema.json",
+  "id": "floor-005",
+  "floor": 5,
+  "sample": false,
+  "name": {
+    "zh": "第 5 層・卡爾路因菌絲遺跡",
+    "en": "Floor 5 · Karluin Living Petri Ruins"
+  },
+  "notes": "Act I underground ruins (Karluin). Most of the floor (ring 150–4750 m, ceiling 360 m from environment.yaml, outer radius matching Floor 6's underside) is physically blocked by cavern stone and Floor 6's structure so the sky is hidden and primary lighting stays the cool blue-green bioluminescent mycelium mats plus Sterile Ring lamps. Two projection openings expose the shared real-time JST sky (sun, real moon phase, stars, and meteor showers): (1) Sterile Ring / transfer gate skylight at [0, 0] (radius 150 m) and (2) Karluin Basin / Relic Dig Field crater at [0, 1500] (radius 700 m, map.yaml x=0, y=-1500 converted to -z=north). Note: createBlockedProxy() renders only the outer blocked ring and does not CSG-cut the south basin disk; Floor 5's own 3D ceiling geometry will carve both openings. Cool blue-green spore fog (#1b3d42, base density 0.0055 + weather fog 0.4 -> 0.0071) provides the humid ruins baseline; Floor 5's local controller dynamically tightens fog in the Spore Fog Maze across mycelium_front phases (receded 22 m / creeping 14 m / bloom 9 m / sporing 5 m) and clears fog inside the dry 28% RH Sterile Ring.",
+  "dome": {
+    "heightM": 360,
+    "areas": [
+      {
+        "shape": "ring",
+        "center": [
+          0,
+          0
+        ],
+        "innerM": 150,
+        "outerM": 4750,
+        "show": "blocked"
+      },
+      {
+        "shape": "disk",
+        "center": [
+          0,
+          0
+        ],
+        "radiusM": 150,
+        "show": "projection"
+      },
+      {
+        "shape": "disk",
+        "center": [
+          0,
+          1500
+        ],
+        "radiusM": 700,
+        "show": "projection"
+      }
+    ],
+    "edgeFeatherM": 60,
+    "seams": 0.1,
+    "lightingFrom": "dome"
+  },
+  "atmosphere": {
+    "turbidity": 2.8,
+    "rayleigh": 0.85,
+    "exposure": 0.72,
+    "tint": "#cfe8ea",
+    "gradient": {
+      "mix": 0.35,
+      "day": {
+        "zenith": "#3e6d78",
+        "horizon": "#8fb3b5"
+      },
+      "dusk": {
+        "zenith": "#223642",
+        "horizon": "#6e685c"
+      },
+      "night": {
+        "zenith": "#061117",
+        "horizon": "#0f282e"
+      }
+    }
+  },
+  "fog": {
+    "color": "#1b3d42",
+    "density": 0.0055,
+    "horizonHaze": 0.82
+  },
+  "clouds": {
+    "coverage": 0.55,
+    "density": 0.95,
+    "speed": 0.9,
+    "altitudeM": 1200,
+    "windDeg": 180,
+    "color": "#c9dce0"
+  },
+  "weather": {
+    "type": "fog",
+    "intensity": 0.4
+  },
+  "stars": {
+    "brightness": 0.85,
+    "milkyWay": 0.65
+  },
+  "sun": {
+    "tint": "#e8f3ef",
+    "scale": 1.0,
+    "intensity": 0.55
+  },
+  "moon": {
+    "tint": "#d8f0f2",
+    "scale": 1.0,
+    "glow": 1.1,
+    "forcePhase": null
+  }
+}

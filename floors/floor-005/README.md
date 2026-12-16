@@ -19,7 +19,7 @@ strata_act: 1
 
 > 踏出轉移門的第一口空氣是乾的：石灰粉與硫磺味把鼻腔洗得乾乾淨淨，腳下白石板微涼，四周近乎無聲——直到你走過熏蒸門，濕熱的土腥味與發酵麥糊的甜味像一條毯子蓋上來，腳下的地面開始發出輕輕的『噗』聲。
 
-**層級狀態：🟡 建設中（v0.1 初稿，`status: draft`）。** 本包含完整的檔案集合（README／environment／boss／audio／map／design-spec／NPC／任務／道具），但**尚未經過人工零水文核驗，也沒有原創音檔或 3D Demo**，不自稱 Spec v1.0。
+**層級狀態：🟡 建設中（v0.2，`status: draft`）。** 本包已完成規格檔集合（README／environment／boss／audio／map／design-spec／NPC／任務／道具）並於 v0.2 接入全服共用 BGM 佔位曲與共用天空 preset，但**尚未經過人工零水文核驗，也沒有本層原創音檔或 3D Demo**，不自稱 Spec v1.0。
 
 ## 核心概念
 
@@ -99,8 +99,11 @@ strata_act: 1
 
 ## 5. 全感官環境與音樂（Sensory Environment & Audio）
 
-- 環境物理與五感規格：[`environment.yaml`](./environment.yaml)（含兩套時鐘、汙染度與挖掘深度連動）
-- 配樂與聲景規格：[`audio.md`](./audio.md)（全為原創規格，不使用商業音樂；本輪無音檔）
+- **環境物理與五感規格**：[`environment.yaml`](./environment.yaml)（含兩套時鐘、汙染度與挖掘深度連動）
+- **全塔共用天空 preset（v0.2）**：[`docs/shared/sky/presets/floor-005.json`](../../docs/shared/sky/presets/floor-005.json)（已登記於 [`docs/shared/sky/presets/index.json`](../../docs/shared/sky/presets/index.json)，依 [`docs/shared/sky/README.md`](../../docs/shared/sky/README.md) 規格）。
+  - **設計意圖**：第 5 層是地下遺跡，因此 `dome.areas` 以 150–4750 m 遮擋環（`blocked`，高度 360 m）蓋住大部分區域，讓主要光源維持螢光菌毯冷藍綠生物發光與無菌圈暖橘燈火；僅在**無菌圈轉移門天井**（`[0, 0]`，半徑 150 m）與**卡爾路因大坑開口**（`[0, 1500]`，半徑 700 m，對應 `map.yaml` `karluin_basin` `y = -1500`）開啟天幕投影（`projection`），讓現實時間同步（JST）、真實月相、星空與流星雨只在開口處透出。
+  - **孢子霧對齊**：preset 覆寫冷藍綠霧色 `#1b3d42`（基準密度 `0.0055`＋`weather.fog 0.4` 有效 `0.0071`）作為潮濕地下遺跡基準；孢子霧迷宮依 `environment.yaml` 的 360 分鐘菌毯週期（22／14／9／5 m 能見度）在實機端動態加密，無菌圈內（濕度 28%）則局部降霧。
+- **配樂與聲景規格**：[`audio.md`](./audio.md)（保留原創配樂與聲景規格為正式目標，不使用商業音樂；v0.2 過渡期以相對路徑接入全服共用 [`BgmCrossfader`](../../docs/shared/audio/bgm-player.js) 與第 1 層四首壓縮 `.ogg` 作為 placeholder，不複製音檔進本層目錄）
 
 ## 6. 本層特殊系統（Systems）
 
@@ -108,7 +111,7 @@ strata_act: 1
 - **汙染度（0–100）**：在孢子霧與盛放／噴孢期累積；面罩減免 70%，消毒結晶 -30；達 100 昏厥被拖回主城（不致死）。
 - **培養系統**：5 種菌株（螢盞菌、苦帽菌、鐵鏽絲、血紅網、靜苔）→ 燈、解毒藥、礦脈探測液、毒劑、抑制劑。不相容菌株同槽會雜菌報廢。
 - **挖掘深度**：D1–D4 刷怪倍率 1.0／1.4／1.9／2.6，菁英率 5／12／22／35%，挖掘噪音引怪半徑 12–38 公尺。D4 為選配高難度。
-- **登出石碑**：搞笑彩蛋 + 正常可用的安全登出點（像旅館一樣隨時可用、無懲罰、不卡死玩家）。按下按鈕先跳一則系統公告式的搞笑訊息與趣味稱號（純稱號，無數值），隨後真的執行安全登出（存檔並登出本次遊玩、回到 LINK START 標題／結束節點）；12 公尺安全圈內同時保留無怪、不可 PK 的休息與回城功能。（註：此功能與原著死亡遊戲設定有張力，屬本層輕鬆彩蛋尺度，請維護者確認。）
+- **登出石碑**：搞笑彩蛋 + 正常可用的安全登出點（像旅館一樣隨時可用、無懲罰、不卡死玩家）。按下按鈕先跳一則系統公告式的搞笑訊息與趣味稱號（純稱號，無數值），隨後真的執行安全登出（存檔並登出本次遊玩、回到 LINK START 標題／結束節點）；12 公尺安全圈內同時保留無怪、不可 PK 的休息與回城功能。（註：維護者已於 PR #332 明確認可此雙層定位：實機安全存檔退回 LINK START 介面＋世界觀內幽默自嘲石碑。）
 
 ## 7. 跨層連結（Cross-Floor Hooks）
 
@@ -121,7 +124,7 @@ strata_act: 1
 3D Demo 將另開 PR、遵守品質紅線。為避免重複上傳二進位資產，將**以相對路徑共用**倉庫既有資源：
 
 - 共用資產與模型總覽：[`assets/README.md`](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/assets/README.md)（模型 CC BY-SA 4.0；主城建築、市集推車、鐵匠攤與噴泉等可複用）。
-- 在 `docs/demos/floor-005/` 中以 `../floor-001/...` 引用 `glb-rig-loader.js`、`aincrad-lighting.js` 與 PBR 貼圖；共用模型庫路徑 `../../shared/models/<分類>/<檔名>.glb`。
+- 在 `docs/demos/floor-005/` 中以 `../floor-001/...` 引用 `glb-rig-loader.js`、`aincrad-lighting.js` 與 PBR 貼圖；共用模型庫路徑 `../../shared/models/<分類>/<檔名>.glb`；共用 BGM 以 `../../shared/audio/bgm-player.js`＋`../floor-001/audio/*.ogg` 相對引用（詳見 [`audio.md`](./audio.md) 第 6 節）；共用天空以 `../../shared/sky/sky-core.js`、`../../shared/sky/sky-render.js` 載入 `../../shared/sky/presets/floor-005.json`。
 - 本層需**新做**的內容（皆原創，單檔 ≤ 500 KB）：菌毯發光材質（可用程序化 shader）、無菌圈石灰牆貼圖、登出石碑模型、Boss 菌牆與肺囊動畫。
 - 絕不複製共用引擎／模型／貼圖進 `floors/floor-005/`；不上傳官方素材。
 
@@ -131,6 +134,11 @@ strata_act: 1
 
 ## 10. 未決事項（Open Questions）
 
-- 登出石碑「真的能安全登出」與原著設定有張力，屬本層輕鬆彩蛋尺度，請維護者確認。
+- 登出石碑尺度已獲維護者於 PR #332 明確認可（實機安全登出＋世界觀內幽默石碑雙層區分），維持真的能安全登出、不卡死玩家。
 - 數值（HP、傷害、價格）為暫定，需要實測；`monsters.md` 怪物 HP 目前為估值。
-- 音檔尚未製作；3D Demo 另開 PR。
+- 本層原創音檔尚未製作（v0.2 已先以相對路徑接入全服共用四曲 placeholder）；3D Demo 另開 PR。
+
+## 11. 版本紀錄（Changelog）
+
+- **v0.2**：接入全服共用 BGM 佔位四曲（[`audio.md`](./audio.md) 第 6 節，透過 [`docs/shared/audio/bgm-player.js`](../../docs/shared/audio/bgm-player.js) 以相對路徑引用，完整保留原創配樂目標規格）與全塔共用天空 preset（[`docs/shared/sky/presets/floor-005.json`](../../docs/shared/sky/presets/floor-005.json) 並登記於 [`docs/shared/sky/presets/index.json`](../../docs/shared/sky/presets/index.json)，地下遺跡天幕遮擋＋無菌圈天井／大坑開口＋冷藍綠孢子霧覆寫）；階位維持 `🟡 建設中`（`status: draft`）。
+- **v0.1**：建立第 5 層完整文字規格包（README／environment／map／design-spec／boss／monsters／audio／NPC／任務／道具）。
