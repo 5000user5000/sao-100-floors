@@ -7,6 +7,7 @@ home_floor: 94
 faction_or_guild: "熄爐階城原住民"
 is_ai_npc: true
 ai_assisted: true
+ai_role: "依本層主線撰寫人物卡；經樓主校稿"
 ---
 
 # 🧑‍🎨 人物檔案：蘿娜【暫名】
@@ -54,7 +55,7 @@ persona:
   daily_routine:
     morning: "劈柴、替巴托扛柴、修屋頂或修爐"
     afternoon: "趁母親不在工坊時，偷偷用祖上的小鎚練習"
-    evening: "黃昏坐在門口吹家族曲（家裡版）；笛子交給玩家以後改成用唱的"
+    evening: "黃昏坐在門口吹家族曲（主線步驟 3 以前吹到多出的那一段之前就停；之後吹完整的家裡版）；笛子交給玩家以後改成用唱的"
 ```
 
 ## 5. 骨架備註

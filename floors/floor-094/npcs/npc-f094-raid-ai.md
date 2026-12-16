@@ -7,6 +7,7 @@ home_floor: 94
 faction_or_guild: "前線攻略隊（AI 隊友）"
 is_ai_npc: true
 ai_assisted: true
+ai_role: "依第 IX 幕攻略規模撰寫攻略隊 AI 卡；經樓主校稿"
 ---
 
 # 🧑‍🎨 人物檔案：第 94 層 AI 攻略隊

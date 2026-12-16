@@ -40,7 +40,7 @@ lighting:
   sunlight_kelvin_noon: 7600
   sunset_kelvin: 3300
   night_ambient_source: "平流層深藍星空與淡極光、鏡鋼原把整片星空映在腳下；城裡只有孤煙之家一扇窗和門口小爐的橘光（攻略隊紮營後，第 1 階多出一片營火）"
-  steel_castle_visibility: "90% 外露：第 95 層底盤的鋼骨幾乎貼在頭頂，台地石牆裡嵌著裸鋼樑；鏡鋼原整片是拋光鋼板"
+  steel_castle_visibility: "90% 外露：頭頂的天幕離得很近（投影在第 95 層的底盤上），台地石牆裡嵌著裸鋼樑；鏡鋼原整片是拋光鋼板"
 
 sensory_details:
   olfactory_scents:

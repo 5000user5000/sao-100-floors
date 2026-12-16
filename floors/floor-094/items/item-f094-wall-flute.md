@@ -12,6 +12,7 @@ durability_max: 0
 enhance_slots: 0
 base_price_col: 0
 ai_assisted: true
+ai_role: "依三層主線撰寫關鍵物品；經樓主校稿"
 ---
 
 # 🛡️ 關鍵物品：孤煙之家的笛子

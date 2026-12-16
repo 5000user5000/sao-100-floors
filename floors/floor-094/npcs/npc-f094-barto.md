@@ -7,6 +7,7 @@ home_floor: 94
 faction_or_guild: "熄爐階城原住民"
 is_ai_npc: true
 ai_assisted: true
+ai_role: "依本層主線撰寫人物卡；經樓主校稿"
 ---
 
 # 🧑‍🎨 人物檔案：巴托【暫名】
