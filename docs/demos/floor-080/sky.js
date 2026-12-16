@@ -2,10 +2,10 @@
 import * as THREE from "three";
 import { AincradClock, jstToMs } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
-import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postGeo, renderer, scene, state } from "./core/ctx.js?v=f10f";
-import { TD_F81_VIS_GLSL, TD_LIGHT, applyWeatherMood, cloudBounceLight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=m2a";
-import { CLOUD_PRESETS, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=f10f";
-import { cloudNoiseData } from "./core/cloud-noise.js?v=f10f";
+import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postGeo, renderer, scene, state } from "./core/ctx.js?v=m1c";
+import { TD_F81_VIS_GLSL, TD_LIGHT, applyWeatherMood, cloudBounceLight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=m1c";
+import { CLOUD_PRESETS, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=m1c";
+import { cloudNoiseData } from "./core/cloud-noise.js?v=m1c";
 import { TIER_CFG } from "./tier.js?v=m1c";
 
 // ───────────────────────── F-3s：接入共用天空（docs/shared/sky/，不改共用檔案）─────────────────────────
@@ -146,7 +146,7 @@ function computeCloudNoise(size) {
   return new Promise((resolve) => {
     const fallback = (why) => { console.warn("[cloudNoise] Worker 不能用，改在主執行緒算：", why); resolve(cloudNoiseData(size)); };
     try {
-      const worker = new Worker(new URL("./core/cloud-noise.worker.js?v=f10f", import.meta.url), { type: "module" });
+      const worker = new Worker(new URL("./core/cloud-noise.worker.js?v=m1c", import.meta.url), { type: "module" });
       worker.onmessage = (e) => { worker.terminate(); resolve(e.data); };
       worker.onerror = (e) => { e.preventDefault(); worker.terminate(); fallback(e.message || "worker error"); };
       worker.postMessage(size);

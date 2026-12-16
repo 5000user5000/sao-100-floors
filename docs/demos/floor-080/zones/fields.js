@@ -1,5 +1,5 @@
 // F-10f：六大野外區 F1～F6。矩形表是原本 runtime.fieldZones 的內建 fallback（啟動後由 map.yaml 覆寫），原樣搬來。
-import { ctx } from "../core/ctx.js?v=f10f";
+import { ctx } from "../core/ctx.js?v=m1c";
 
 export const FIELD_FALLBACK = [
     { x: 520,  y: -480, sx: 380, sy: 320, subId: "floor-080-se-rigging-yard",     name: "風力配重吊索場（F1）" },
