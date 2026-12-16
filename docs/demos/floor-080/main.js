@@ -639,8 +639,11 @@ function buildInstancedDetails() {
         float iceMid = (iceCell + 0.5) * 0.22 + (tdCableHash(iceKey + 17.0) - 0.5) * 0.09;
         float icePx = fwidth(iceS);
         float iceMask = clamp((iceLen * 0.5 - abs(iceS - iceMid)) / max(icePx, 0.004) + 0.5, 0.0, 1.0);
-        iceMask = mix(iceMask, 0.25, smoothstep(0.02, 0.06, icePx));   // far away: average coverage, no flicker
-        float iceBead = smoothstep(-0.3, -0.7, normalize(vCableNormW).y) * iceMask;
+        float iceFar = smoothstep(0.02, 0.06, icePx);
+        iceMask = mix(iceMask, 0.25, iceFar);   // far away: average coverage, no flicker
+        float iceT = (iceS - iceMid) / (iceLen * 0.5);
+        float iceCap = mix(sqrt(max(1.0 - iceT * iceT, 0.0)), 1.0, iceFar);   // rounded ends, not a band of tape
+        float iceBead = smoothstep(-0.3, -0.7, normalize(vCableNormW).y + (1.0 - iceCap) * 0.6) * iceMask;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.70, 0.78), iceBead);`
       )
       .replace(
