@@ -1,7 +1,7 @@
-# Floor 007 賭場經濟數值閉環（v0.2 草稿）
+# Floor 007 賭場經濟數值閉環（v1.0）
 # 標示：canon_anchor = 正史錨點；provisional = 推論可調；unverified = 未查證
 floor: 7
-version: "0.3-draft"
+version: "1.0"
 currency:
   base_unit: "Col"
   chip_unit: "VoluptaChip"

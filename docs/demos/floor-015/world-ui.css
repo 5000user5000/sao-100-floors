@@ -239,19 +239,32 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
 }
 .hp-meta { font-family: var(--font-mono); font-size: 11px; color: var(--amber); white-space: nowrap; }
 .hp-track {
-  height: 9px;
+  position: relative;
+  height: 10px;
   background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
   margin-bottom: 5px;
+  transform: skewX(-28deg);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.hp-trail, .hp-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  will-change: transform;
+}
+.hp-trail {
+  background: linear-gradient(90deg, rgba(251, 113, 133, 0.72), rgba(253, 224, 71, 0.85));
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .hp-fill {
-  height: 100%;
-  width: 100%;
   background: linear-gradient(90deg, #10b981, #34e0a1);
-  transition: width 0.2s ease;
+  transition: transform 0.08s linear;
 }
-.hp-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
-.hp-fill.crit { background: linear-gradient(90deg, #e11d48, #fb7185); }
+.hp-track[data-zone="warn"] .hp-fill, .hp-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+.hp-track[data-zone="danger"] .hp-fill, .hp-fill.crit { background: linear-gradient(90deg, #e11d48, #fb7185); }
 .hp-sub {
   display: flex;
   justify-content: space-between;
@@ -443,26 +456,26 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 6px;
+  gap: 5px;
   pointer-events: auto;
   background: var(--glass);
-  padding: 6px 8px;
+  padding: 5px 7px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   backdrop-filter: blur(10px);
 }
 .hb-slot {
-  padding: 6px 10px;
+  padding: 5px 8px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: var(--ivory);
   font-family: var(--ui);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 66px;
+  min-width: 60px;
   transition: border-color 0.15s, background 0.15s;
 }
 .hb-slot:hover, .hb-slot.active { border-color: var(--amber); background: rgba(245, 171, 50, 0.24); }
@@ -496,12 +509,22 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
 .controls-hint {
   position: absolute;
   bottom: 16px; right: 16px;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--muted);
   background: var(--glass);
-  padding: 6px 10px;
+  padding: 5px 9px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  line-height: 1.7;
+  line-height: 1.65;
+  z-index: 9;
+}
+@media (max-width: 1520px) {
+  .controls-hint {
+    bottom: 76px;
+    right: 16px;
+  }
+  #toast-feed {
+    bottom: 148px;
+  }
 }
 .controls-hint kbd {
   font-family: var(--font-mono);

@@ -9,6 +9,11 @@ export function buildFriendlyAnimals(THREE, scene, { eco = false, onPet = null }
   const shellMat = new THREE.MeshStandardMaterial({ color: 0xc97b5d, roughness: .7 });
   const dolphinMat = new THREE.MeshStandardMaterial({ color: 0x5c8fa8, roughness: .35, metalness: .15 });
   const bellyMat = new THREE.MeshStandardMaterial({ color: 0xe8f2f5, roughness: .5 });
+  const greyFur = new THREE.MeshStandardMaterial({ color: 0x8d9299, roughness: .92 });
+  const darkFur = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: .92 });
+  const pinkMat = new THREE.MeshStandardMaterial({ color: 0xe88ca0, roughness: .55 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1c2b26, roughness: .25 });
+  const eyeHiMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
   function part(geo, mat, x, y, z, parent) {
     const m = new THREE.Mesh(geo, mat);
@@ -19,22 +24,90 @@ export function buildFriendlyAnimals(THREE, scene, { eco = false, onPet = null }
   }
 
   // 小貓落點對齊現況：木棧道 z=62 頂面 y≈.41、南廣場石地 y=.02（避開 x=0 步道與出生點）。
+  // 程序化貓身：頭身比約 1:2.2，坐姿為預設、跟走切換行走姿態；花紋依個體（白／橘／灰虎斑／三花）。
   const catSpots = [[-12, .41, 61], [14, .41, 61.5], [-6, .02, 46], [8, .02, 47]];
+  const catCoats = [
+    { main: whiteFur, patch: gingerFur, stripe: null },
+    { main: gingerFur, patch: whiteFur, stripe: whiteFur },
+    { main: greyFur, patch: whiteFur, stripe: darkFur },
+    { main: whiteFur, patch: darkFur, stripe: gingerFur },
+  ];
   const cats = catSpots.slice(0, eco ? 2 : 4).map(([x, y, z], i) => {
+    const coat = catCoats[i % catCoats.length];
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.y = i * 1.7;
-    const mat = i % 2 === 0 ? whiteFur : gingerFur;
-    const body = part(new THREE.SphereGeometry(.28, 12, 10), mat, 0, .22, 0, g);
-    body.scale.set(.85, .75, 1.3);
-    const head = part(new THREE.SphereGeometry(.19, 12, 10), mat, 0, .42, .28, g);
-    for (const sx of [-.09, .09]) part(new THREE.ConeGeometry(.06, .14, 4), mat, sx, .58, .28, g);
-    const tailGeo = new THREE.CylinderGeometry(.03, .04, .42, 6);
-    tailGeo.translate(0, .21, 0); // 樞軸移到尾根，搖尾不穿身
-    const tail = part(tailGeo, mat, 0, .3, -.34, g);
-    tail.rotation.x = -.7;
+    const bodyG = new THREE.Group(); g.add(bodyG);
+    // 軀幹：胸腔＋腹＋臀，坐姿時整體後傾
+    const chest = part(new THREE.SphereGeometry(.21, 14, 11), coat.main, 0, .34, .1, bodyG);
+    chest.scale.set(.88, 1.05, 1.05);
+    const belly = part(new THREE.SphereGeometry(.2, 14, 11), coat.patch, 0, .24, -.08, bodyG);
+    belly.scale.set(.92, .9, 1.25);
+    for (const sx of [-1, 1]) { // 臀部大腿（坐姿外擴）
+      const haunch = part(new THREE.SphereGeometry(.13, 12, 9), coat.main, sx * .15, .16, -.14, bodyG);
+      haunch.scale.set(.75, 1.05, 1.35);
+    }
+    if (coat.stripe) for (let k = 0; k < 3; k++) { // 背部虎斑：貼身薄片
+      const st = part(new THREE.BoxGeometry(.3 - k * .04, .015, .045), coat.stripe, 0, .47 - k * .045, -.02 - k * .11, bodyG);
+      st.rotation.x = -.35 - k * .18;
+    }
+    if (i === 3) { // 三花色塊
+      const p1 = part(new THREE.SphereGeometry(.12, 10, 8), gingerFur, -.13, .4, .02, bodyG); p1.scale.set(.7, .8, 1);
+      const p2 = part(new THREE.SphereGeometry(.11, 10, 8), darkFur, .14, .3, -.16, bodyG); p2.scale.set(.7, .85, 1);
+    }
+    // 頭組：頭顱、口鼻、鼻、眼、耳、鬍鬚
+    const head = new THREE.Group(); head.position.set(0, .58, .22); bodyG.add(head);
+    const skull = part(new THREE.SphereGeometry(.165, 16, 12), coat.main, 0, 0, 0, head);
+    skull.scale.set(1.05, .92, .95);
+    for (const sx of [-1, 1]) { // 臉頰
+      const cheek = part(new THREE.SphereGeometry(.075, 10, 8), coat.patch, sx * .085, -.055, .1, head);
+      cheek.scale.set(1, .8, .9);
+    }
+    const muzzle = part(new THREE.SphereGeometry(.07, 12, 9), coat.patch, 0, -.06, .14, head);
+    muzzle.scale.set(1.25, .72, .85);
+    const nose = part(new THREE.ConeGeometry(.022, .03, 4), pinkMat, 0, -.025, .205, head);
+    nose.rotation.x = Math.PI / 2; nose.scale.set(1.3, 1, .7);
+    for (const sx of [-1, 1]) {
+      const eye = part(new THREE.SphereGeometry(.026, 10, 8), eyeMat, sx * .068, .035, .14, head);
+      eye.scale.set(.85, 1.25, .55);
+      part(new THREE.SphereGeometry(.008, 6, 5), eyeHiMat, sx * .06, .052, .16, head);
+      const ear = part(new THREE.ConeGeometry(.062, .15, 6), coat.main, sx * .095, .16, -.01, head);
+      ear.scale.set(1, 1, .55); ear.rotation.z = -sx * .18; ear.rotation.x = -.08;
+      const inner = part(new THREE.ConeGeometry(.036, .09, 6), pinkMat, sx * .092, .15, .018, head);
+      inner.scale.set(1, 1, .4); inner.rotation.z = -sx * .18;
+      for (let w = 0; w < 3; w++) { // 鬍鬚：細圓柱外撇
+        const wh = part(new THREE.CylinderGeometry(.0016, .0016, .17, 3), eyeHiMat, sx * .14, -.045 + w * .018, .15, head);
+        wh.rotation.z = sx * (Math.PI / 2 - .12 + w * .14); wh.rotation.y = -sx * .35;
+        wh.castShadow = false;
+      }
+    }
+    if (coat.stripe) for (let k = -1; k <= 1; k++) { // 額頭 M 紋
+      const st = part(new THREE.BoxGeometry(.018, .05, .012), coat.stripe, k * .045, .11, .135, head);
+      st.rotation.x = -.3; st.rotation.z = k * .25;
+    }
+    // 腿掌：前腿直立、後掌前伸（坐姿）；行走時四腿擺動
+    const legs = [];
+    for (const [lx, lz, front] of [[-.09, .16, 1], [.09, .16, 1], [-.16, -.05, 0], [.16, -.05, 0]]) {
+      const leg = new THREE.Group(); leg.position.set(lx, .3, lz); bodyG.add(leg);
+      const upper = part(new THREE.CylinderGeometry(.038, .032, .26, 8), coat.main, 0, -.13, 0, leg);
+      const paw = part(new THREE.SphereGeometry(.045, 10, 8), coat.patch, 0, -.27, .035, leg);
+      paw.scale.set(1, .55, 1.45);
+      legs.push({ leg, front: !!front, side: Math.sign(lx) });
+    }
+    // 尾巴三段曲線：尾根→中段→尾尖，坐姿繞到身側
+    const tail = new THREE.Group(); tail.position.set(0, .22, -.3); bodyG.add(tail);
+    const tailSegs = [];
+    let tailParent = tail;
+    for (let k = 0; k < 3; k++) {
+      const seg = new THREE.Group();
+      if (k > 0) seg.position.set(0, .16, 0);
+      tailParent.add(seg);
+      const m = part(new THREE.CylinderGeometry(.032 - k * .006, .036 - k * .006, .17, 7), k === 2 ? coat.patch : coat.main, 0, .08, 0, seg);
+      if (coat.stripe && k === 1) part(new THREE.CylinderGeometry(.037, .037, .04, 7), coat.stripe, 0, .1, 0, seg);
+      tailSegs.push(seg); tailParent = seg;
+    }
     group.add(g);
-    return { g, head, tail, phase: i * 1.4, yaw: g.rotation.y, petTimer: 0 };
+    return { g, bodyG, head, tail, tailSegs, legs, phase: i * 1.4, yaw: g.rotation.y, petTimer: 0, pets: 0, followTimer: 0, walkPhase: 0, moving: 0 };
   });
 
   // 寄居蟹：南側沙灘 z≈69–70（沙面至 z=73、海面北緣 z=70），橫爬 ±2.6m 不進海。
@@ -87,8 +160,28 @@ export function buildFriendlyAnimals(THREE, scene, { eco = false, onPet = null }
     }
     if (!best) return false;
     best.petTimer = 2.5;
+    best.pets++;
     spawnHeart(best.g.position);
-    onPet?.('🐱 愛琴海小貓舒服地呼嚕嚕，蹭了蹭你的褲腳～');
+    if (best.pets >= 3) { // 熟了之後跟走一小段（互動深度，不改玩法數值）
+      best.followTimer = 6;
+      onPet?.('🐱 小貓認得你了，決定陪你走一段路～');
+    } else onPet?.('🐱 愛琴海小貓舒服地呼嚕嚕，蹭了蹭你的褲腳～');
+    return true;
+  }
+  // 蹲下觀察寄居蟹：不驚擾時探出殼揮鉗，給情報式回饋（沙灘生態對齊 README 海濱帶）。
+  function observeNearestCrab(playerPos) {
+    if (!playerPos) return false;
+    let best = null, bestD = 3.2;
+    for (const cr of crabs) {
+      const d = Math.hypot(playerPos.x - cr.g.position.x, playerPos.z - cr.g.position.z);
+      if (d < bestD) { best = cr; bestD = d; }
+    }
+    if (!best) return false;
+    best.legs.visible = true;
+    best.g.position.y = .02;
+    best.g.rotation.y = Math.atan2(playerPos.x - best.g.position.x, playerPos.z - best.g.position.z);
+    spawnHeart(best.g.position);
+    onPet?.('🦀 寄居蟹探出殼揮了揮小鉗子——沃爾普塔白沙灘的原住民，別靠太近嚇牠。');
     return true;
   }
 
@@ -96,28 +189,71 @@ export function buildFriendlyAnimals(THREE, scene, { eco = false, onPet = null }
     const dt = Math.min(.05, Math.max(0, t - (update.lastT ?? t)));
     update.lastT = t;
     for (const c of cats) {
+      const swayTail = (amp, speed) => {
+        c.tail.rotation.z = Math.sin(t * speed + c.phase) * amp;
+        c.tailSegs[1].rotation.z = Math.sin(t * speed + c.phase - .7) * amp * .8;
+        c.tailSegs[2].rotation.z = Math.sin(t * speed + c.phase - 1.4) * amp * .9;
+      };
+      const poseSit = (lean = -.32) => { // 坐姿：軀幹後傾、前腿直、後掌前伸、尾繞身側
+        c.bodyG.rotation.x += (lean - c.bodyG.rotation.x) * Math.min(1, dt * 8);
+        c.bodyG.position.y += (0 - c.bodyG.position.y) * Math.min(1, dt * 8);
+        for (const L of c.legs) L.leg.rotation.x += ((L.front ? .12 : -1.15) - L.leg.rotation.x) * Math.min(1, dt * 8);
+        c.tail.rotation.x += (-1.9 - c.tail.rotation.x) * Math.min(1, dt * 8);
+        c.tailSegs[1].rotation.x = -.5; c.tailSegs[2].rotation.x = -.35;
+      };
+      const poseWalk = (speed) => { // 行走：軀幹水平、四腿對角擺動、尾巴上翹
+        c.bodyG.rotation.x += (-.06 - c.bodyG.rotation.x) * Math.min(1, dt * 8);
+        c.walkPhase += dt * speed * 5.2;
+        for (const L of c.legs) {
+          const diag = (L.front ? 1 : -1) * L.side;
+          L.leg.rotation.x = Math.sin(c.walkPhase + (diag > 0 ? 0 : Math.PI)) * .55;
+        }
+        c.bodyG.position.y = Math.abs(Math.sin(c.walkPhase)) * .025;
+        c.tail.rotation.x += (-.55 - c.tail.rotation.x) * Math.min(1, dt * 8);
+        c.tailSegs[1].rotation.x = -.3; c.tailSegs[2].rotation.x = .25;
+      };
       if (c.petTimer > 0) { // 開心 2.5s：伸懶腰微彈＋快速搖尾＋抬頭蹭
         c.petTimer -= dt;
-        c.g.scale.y = 1 + Math.sin(t * 14) * .08;
-        c.head.position.y = .48 + Math.sin(t * 10 + c.phase) * .02;
-        c.tail.rotation.z = Math.sin(t * 16 + c.phase) * .55;
+        poseSit(-.18);
+        c.g.scale.y = 1 + Math.sin(t * 14) * .06;
+        c.head.position.y = .62 + Math.sin(t * 10 + c.phase) * .02;
+        c.head.rotation.x = -.25;
+        swayTail(.5, 13);
         continue;
       }
       c.g.scale.y = 1;
+      c.head.rotation.x = 0;
+      if (c.followTimer > 0 && playerPos) { // 跟走：保持 1.6m 距離小跑跟隨
+        c.followTimer -= dt;
+        const fx = playerPos.x - c.g.position.x, fz = playerPos.z - c.g.position.z;
+        const fd = Math.hypot(fx, fz);
+        let moved = 0;
+        if (fd > 1.6) {
+          moved = Math.min(fd - 1.6, 2.6 * dt);
+          c.g.position.x += fx / fd * moved;
+          c.g.position.z += fz / fd * moved;
+          c.yaw = Math.atan2(fx, fz); c.g.rotation.y = c.yaw;
+        }
+        if (moved > 0.001) poseWalk(2.6); else poseSit();
+        c.head.position.y = .58;
+        swayTail(.42, 9);
+        continue;
+      }
       const dx = playerPos ? playerPos.x - c.g.position.x : 99;
       const dz = playerPos ? playerPos.z - c.g.position.z : 99;
       const near = dx * dx + dz * dz < 30.25; // 5.5m
+      poseSit();
       if (near) {
         const targetYaw = Math.atan2(dx, dz);
         let diff = targetYaw - c.yaw;
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         c.yaw += diff * .06; // 平滑轉頭，不瞬轉
         c.g.rotation.y = c.yaw;
-        c.head.position.y = .46 + Math.sin(t * 3 + c.phase) * .015; // 抬頭
-        c.tail.rotation.z = Math.sin(t * 9 + c.phase) * .45;
+        c.head.position.y = .6 + Math.sin(t * 3 + c.phase) * .015; // 抬頭
+        swayTail(.4, 8);
       } else {
-        c.head.position.y = .42;
-        c.tail.rotation.z = Math.sin(t * 2.2 + c.phase) * .2;
+        c.head.position.y = .58;
+        swayTail(.18, 2.2);
       }
     }
     for (const cr of crabs) {
@@ -185,5 +321,5 @@ export function buildFriendlyAnimals(THREE, scene, { eco = false, onPet = null }
     }
   }
 
-  return { group, update, petNearestCat, catPositions: cats.map(c => ({ x: c.g.position.x, z: c.g.position.z })), counts: { cats: cats.length, crabs: crabs.length, dolphins: dolphins.length } };
+  return { group, update, petNearestCat, get catPositions() { return cats.map(c => ({ x: c.g.position.x, z: c.g.position.z })); }, get crabPositions() { return crabs.map(c => ({ x: c.g.position.x, z: c.g.position.z })); }, observeNearestCrab, counts: { cats: cats.length, crabs: crabs.length, dolphins: dolphins.length } };
 }

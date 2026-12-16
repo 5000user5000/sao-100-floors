@@ -1,0 +1,40 @@
+/* 第 55 層 鋼鐵要塞格朗札姆 — 手機觸控與操作按鈕（原單檔第 89–127 行） */
+/* controls */
+#btns{position:fixed;z-index:8;right:14px;bottom:calc(86px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:grid;grid-template-columns:repeat(2,58px);gap:9px}
+.abtn{width:58px;height:58px;border-radius:50%;border:1px solid rgba(220,235,244,.65);background:rgba(14,22,30,.55);color:#eaf2f7;font-size:11px;letter-spacing:.08em;font-family:inherit;font-weight:700;backdrop-filter:blur(4px);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.abtn svg{width:19px;height:19px;stroke:#eaf2f7;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.abtn:active,.abtn.held{background:rgba(224,138,46,.75);border-color:#ffd9a8}
+#btnAtk{width:68px;height:68px;grid-row:span 1;background:rgba(120,34,28,.55)}
+#topbtns{position:fixed;z-index:8;right:14px;top:calc(104px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:7px}
+.tbtn{min-height:36px;padding:6px 13px;border-radius:3px;border:1px solid rgba(215,232,242,.5);background:rgba(13,20,28,.62);color:#e6eff5;font-size:11.5px;letter-spacing:.14em;font-family:inherit;cursor:pointer;backdrop-filter:blur(4px);font-weight:600}
+.tbtn:hover{background:rgba(40,58,74,.8)}
+#joy{position:fixed;z-index:8;left:20px;bottom:calc(30px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:124px;height:124px;border-radius:50%;border:1px solid rgba(215,232,242,.4);background:radial-gradient(circle,rgba(20,30,40,.25),rgba(13,20,28,.5));display:none;touch-action:none}
+#joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;transform:translate(-50%,-50%);background:rgba(226,238,245,.85);box-shadow:0 4px 14px rgba(0,0,0,.45)}
+body.touch #joy{display:block}
+body.touch #inv{display:none}
+#help{left:16px;bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:10.5px;letter-spacing:.08em;color:#b9cdd9;text-shadow:0 1px 4px #000;line-height:1.9}
+#help b{color:#eef5f9;background:rgba(16,25,34,.65);border:1px solid rgba(200,220,233,.35);border-radius:3px;padding:0 5px;font-weight:600}
+body.touch #help{display:none}
+#vig{position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,transparent 58%,rgba(5,9,13,.42) 100%)}
+#flash{position:fixed;inset:0;z-index:7;pointer-events:none;background:radial-gradient(circle,#eaf7ff 0%,#9fd4ff 45%,rgba(70,140,220,.0) 78%);opacity:0}
+#dmg{position:fixed;inset:0;z-index:7;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(190,30,20,.5));opacity:0;transition:opacity .5s}
+#intro{position:fixed;z-index:12;left:50%;bottom:calc(34px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);width:min(600px,93vw);text-align:center;pointer-events:none}
+#intro .card{pointer-events:auto;background:linear-gradient(180deg,rgba(10,16,23,.38),rgba(10,16,23,.78));border-top:1px solid rgba(215,232,242,.55);border-bottom:1px solid rgba(215,232,242,.3);padding:18px 22px 16px;backdrop-filter:blur(5px)}
+#intro .f{font-size:10.5px;letter-spacing:.5em;text-indent:.5em;color:#a9c3d4}
+#intro h1{margin:6px 0 2px;font-size:clamp(24px,5vw,38px);letter-spacing:.24em;text-indent:.24em;font-weight:700;text-shadow:0 2px 16px #000}
+#intro .en{font-size:10.5px;letter-spacing:.42em;text-indent:.42em;color:#c3d6e2}
+#intro p{font-size:12.5px;line-height:1.85;color:#d8e5ed;margin:11px auto 13px;max-width:480px;letter-spacing:.05em}
+#startBtn{pointer-events:auto;background:rgba(240,246,249,.96);color:#1d2b36;border:none;padding:12px 42px;font-size:13.5px;letter-spacing:.4em;text-indent:.4em;font-weight:800;cursor:pointer;border-radius:3px;font-family:inherit;min-height:46px}
+#startBtn:hover{background:#ffb84d}
+#intro .lic{margin-top:11px;font-size:9.5px;letter-spacing:.1em;color:#8fa6b6;line-height:1.7}
+#stats{position:fixed;z-index:8;left:16px;top:50%;font-size:10px;color:#9fd8b0;background:rgba(8,13,18,.7);padding:7px 10px;display:none;font-variant-numeric:tabular-nums;line-height:1.7;letter-spacing:.06em}
+#err{position:fixed;z-index:99;inset:auto 12px 12px 12px;background:#3a0f0c;color:#ffd9d2;padding:12px 16px;font-size:12.5px;display:none;border-radius:4px;white-space:pre-wrap}
+@media (max-width:700px){
+ #objective{top:88px;max-width:200px;padding:6px 9px}
+ #objective .b{font-size:11px}
+ #loc .n{font-size:15px}
+ #compass{display:none}
+ #btns{bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+ #topbtns{top:calc(96px + env(safe-area-inset-top,0px))}
+ #intro{bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+}
