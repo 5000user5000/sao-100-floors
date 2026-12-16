@@ -320,7 +320,7 @@ class TestFloor080Consistency(unittest.TestCase):
             persona = yaml.safe_load(m.group(1))
             self.assertIn("persona", persona)
             self.assertIn("knowledge_scope", persona["persona"])
-            self.assertIn("knowledge_boundaries", persona["persona"])
+            self.assertIn("knowledge_boundary", persona["persona"])
 
     def test_glb_structure_bounds_and_budget(self) -> None:
         glb_path = DEMO_DIR / "floor-080-greybox.glb"
