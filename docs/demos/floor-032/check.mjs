@@ -195,9 +195,18 @@ for (const daylight of ['invalid', '__proto__', 'constructor', null, ['day'], un
   lighting.local032.prefs = { daylight };
   assert.equal(restore(JSON.stringify(lighting)).local032.prefs.daylight, 'sync');
 }
-lighting.local032.prefs = { language: 'en', ambient: 30, muted: false };
+lighting.local032.prefs = { language: 'en', ambient: 30, music: 42, muted: false };
 const preferences = preview(JSON.stringify(lighting), 'legacy').state.local032.prefs;
 assert.equal(preferences.language, 'en');
 assert.equal(preferences.ambient, 30);
 assert.equal(preferences.muted, true);
 console.log('PASS · lighting, language, mute on reload, old saves and invalid input');
+
+assert.equal(preferences.music, 42);
+for (const [music, expected] of [[0, 0], [110, 100], [undefined, 35], ['80', 35], [-1, 35]]) {
+  lighting.local032.prefs = { music, muted: false };
+  const prefs = restore(JSON.stringify(lighting)).local032.prefs;
+  assert.equal(prefs.music, expected);
+  assert.equal(prefs.muted, true);
+}
+console.log('PASS · isolated music preferences and safe startup');

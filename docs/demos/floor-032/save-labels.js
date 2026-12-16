@@ -1,7 +1,10 @@
 // AI-assisted · floor 032 storage messages.
 const pair = (name_zh, name_en) => ({ name_zh, name_en });
 export const saveLabels = {
-  original: pair('原始角色「{handle}」', 'Original character “{handle}”'),
+  original: pair(
+    '原始角色「{handle}」· 第 {floor} 層 · 等級 {level} · {col} Col',
+    'Original character “{handle}” · Floor {floor} · Level {level} · {col} Col',
+  ),
   downloadPrevious: pair('下載還原點', 'Download restore point'),
   downloadRecovery: pair('下載其他備份', 'Download alternate backup'),
   importHint: pair(
