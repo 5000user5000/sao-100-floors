@@ -7,14 +7,16 @@ export function createQuickTwins(scene) {
   let swapped = [];
   function quickTwin(m) {
     const p = m.userData.tdParams;
-    const sig = [p.key, m.vertexColors, m.side, m.metalness, m.color.getHex()].join("|");
+    // M-2b 之後所有表面材質 vertexColors 都是 true，「原本吃不吃頂點色」要讀 userData.tdUseVCol
+    const vcol = m.userData.tdUseVCol ?? m.vertexColors;
+    const sig = [p.key, vcol, m.side, m.metalness, m.color.getHex()].join("|");
     let q = cache.get(sig);
     if (!q) {
       q = new THREE.MeshStandardMaterial({
         color: new THREE.Color(p.meanLum, p.meanLum, p.meanLum).multiply(m.color),
         metalness: m.metalness,
         roughness: (p.roughMin + p.roughMax) / 2,
-        vertexColors: m.vertexColors,
+        vertexColors: vcol,
         side: m.side,
       });
       q.name = "f80Quick";
