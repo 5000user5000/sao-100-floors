@@ -1,0 +1,36 @@
+floor: 24
+map_version: "0.1"
+name_zh: "第 24 層：帕納雷澤與決鬥小島"
+human_curator: "@YiShan8787"
+ai_assisted: true
+ai_role: "Codex 協助規劃地圖與步行路線。"
+coordinate_system:
+  origin: "轉移門廣場"
+  axes: "x 向東、y 向北、z 向上（公尺）"
+dimensions: { diameter_m: 7700, radius_m: 3850 }
+zones:
+  - { id: panareze, name_zh: 帕納雷澤, center: { x: 0, y: 0 }, safe_zone: true }
+  - { id: dawn-harbor, name_zh: 晨曦漁港, center: { x: -430, y: 0 }, safe_zone: true }
+  - { id: pontoon-market, name_zh: 浮橋商業街, center: { x: -650, y: 0 }, safe_zone: true }
+  - { id: duel-island, name_zh: 決鬥小島, center: { x: 1150, y: 0 } }
+  - { id: mist-isles, name_zh: 霧隱群島, center: { x: 1850, y: 950 } }
+  - { id: sunken-town, name_zh: 沉沒舊城, center: { x: 1040, y: 1850 } }
+  - { id: reed-shore, name_zh: 蘆葦淺灘, center: { x: 0, y: 1460 } }
+  - { id: old-sluice, name_zh: 舊水閘, center: { x: 0, y: 2380 } }
+  - { id: bellback-arena, name_zh: 撞鐘背甲的閘室, center: { x: 0, y: 2990 } }
+  - { id: exit-025, name_zh: 第25層出口, center: { x: 0, y: 3290 } }
+# 全部雙向通行
+routes:
+  - { from: panareze, to: dawn-harbor, name: 西岸石道 }
+  - { from: dawn-harbor, to: pontoon-market, name: 工棚側道 }
+  - { from: pontoon-market, to: panareze, name: 貨運浮橋（貨車）, requires: flag_f024_bridge_repaired }
+  - { from: panareze, to: duel-island, name: 東側步橋 }
+  - { from: dawn-harbor, to: duel-island, name: 渡船, requires: 船班正常 }
+  - { from: duel-island, to: mist-isles, name: 高架橋 }
+  - { from: mist-isles, to: sunken-town, name: 屋頂棧道 }
+  - { from: sunken-town, to: reed-shore, name: 引水渠步道 }
+  - { from: duel-island, to: reed-shore, name: 北向高架步道 }
+  - { from: panareze, to: reed-shore, name: 蘆葦長堤 }
+  - { from: reed-shore, to: old-sluice, name: 水閘石階 }
+  - { from: old-sluice, to: bellback-arena, name: 檢修廊, requires: 側渠開啟 }
+  - { from: bellback-arena, to: exit-025, name: 上行階梯, requires: 擊敗撞鐘背甲 }
