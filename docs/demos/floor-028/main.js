@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
+import { AincradClock } from '../../shared/sky/sky-core.js';
+import { AincradSky, loadStarData, loadPreset } from '../../shared/sky/sky-render.js';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import {
   DESIGN, CHOSEN, DIR_ZH, scentRate, stepScent, scentLevel, windFromVector, bearingOf,
@@ -84,7 +86,23 @@ const world = BOSS_PAGE
   ? { colliders: [], boxes: [], markers: [], strikePoints: [], town: null, update() {}, showStrikeWarning() {}, showBolt() {} }
   : buildWorld(scene, { pbrBase: SHARED.pbrBase, maxAniso: renderer.capabilities.getMaxAnisotropy() });
 const scenery = BOSS_PAGE ? NOOP : buildScenery(scene);
-const sky = buildSky(scene);
+// 天空：全塔共用天空（docs/shared/sky/，RFC #305）跟塔鐘走——現實時間（JST）、四季、真實月相、星空與流星。
+// 星表載入前（或瀏覽器不支援 WebGL2 時）先用 art.js 的舊天穹墊底；接上後舊天穹隱藏。
+// 開發預覽：?h=21 從今天 21:00 開始走、?date=2026-12-24 換日期、?skyq=low 指定天空畫質、?sky=legacy 改回舊天穹（效能對照）。
+const legacySky = buildSky(scene);
+const skyClock = new AincradClock();
+if (QS.has('date')) { const [y, m, d] = QS.get('date').split('-').map(Number); if (y && m && d) skyClock.setDate(y, m, d); }
+if (QS.has('h') && Number.isFinite(Number(QS.get('h')))) skyClock.setHours(Number(QS.get('h')));
+if (!skyClock.following) skyClock.setSpeed(1);
+let sky = null;
+const SKY_BASE = { cov: 0.42, den: 0.9, exp: 1.0 };
+if (renderer.capabilities.isWebGL2 && QS.get('sky') !== 'legacy') {
+  Promise.all([loadStarData(), loadPreset('./floor-028.json')]).then(([, preset]) => {
+    sky = new AincradSky({ renderer, scene, camera, preset, quality: QS.get('skyq') || 'auto' });
+    Object.assign(SKY_BASE, { cov: sky.preset.clouds.coverage, den: sky.preset.clouds.density, exp: sky.preset.atmosphere.exposure });
+    legacySky.dome.visible = false;
+  }).catch((e) => console.warn('[f028] 共用天空載入失敗，沿用舊天穹', e));
+}
 if (!BOSS_PAGE) buildBackdrop(scene);
 const props = BOSS_PAGE ? NOOP : buildProps(scene, { colliders: world.colliders, stoneMat: world.stoneMat });
 // 黑岩山道登山口（北側崖壁缺口、碎石路盡頭）：走近按 E → Boss 說明卡 → 前往 boss.html
@@ -1101,8 +1119,8 @@ function updateHUD() {
   else st = `下一場暴風雨：${fmtClock(S.stormUntil / S.speed)} 後預警（天氣時鐘 ${fmtClock(S.stormUntil)}）`;
   $('storm').textContent = st;
   $('storm').className = S.stormPhase === 'clear' ? (S.surgeT > 0 ? 'danger' : '') : S.stormPhase === 'warning' ? 'warn' : 'storm';
-  $('clock').textContent = `天氣時鐘 ${fmtClock(S.weatherT)}・${S.speed}×`;
-  $('temp').textContent = `${(DESIGN.baseTempDayC - S.stormAmt * DESIGN.stormTempDropC).toFixed(1)}°C`;
+  $('clock').textContent = `${towerClockLabel()}・天氣時鐘 ${fmtClock(S.weatherT)}・${S.speed}×`;
+  $('temp').textContent = `${(THREE.MathUtils.lerp(DESIGN.baseTempDayC, DESIGN.baseTempNightC, DAY.night) - S.stormAmt * DESIGN.stormTempDropC).toFixed(1)}°C`;
   // 狼群
   $('packs').innerHTML = packs.packs.map((p) => {
     const c = packs.centroid(p), d = Math.hypot(c[0] - player.x, c[1] - player.z);
@@ -1208,6 +1226,19 @@ function updateCamera(dt) {
   const lift = 0.55 * (1 - Math.min(1, cam.pitch / 0.9));
   camera.lookAt(player.x - Math.sin(cam.yaw) * 1.2 * lift, py + lift, player.z - Math.cos(cam.yaw) * 1.2 * lift);
 }
+/** 狼群的近距離目視距離：白天 12 m；夜裡縮到 8 m，月光把它拉回（滿月高掛＝12 m）。 */
+function wolfSightNow() {
+  const dark = DAY.night * (1 - DAY.moonLight);
+  return THREE.MathUtils.lerp(CHOSEN.wolfSightM, CHOSEN.nightSightM, dark);
+}
+const MOON_ICON = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
+function towerClockLabel() {
+  if (!sky) return QS.get('sky') === 'legacy' || !renderer.capabilities.isWebGL2 ? '舊天穹（固定黃昏）' : '塔鐘載入中';
+  const h = DAY.hours, hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+  const part = DAY.sunEl > 12 ? '白天' : DAY.sunEl > -6 ? (h < 12 ? '黎明' : '黃昏') : '夜';
+  const moon = MOON_ICON[Math.round(DAY.phase * 8) % 8];
+  return `塔鐘 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}${skyClock.following ? '' : '（預覽）'} ${part} ${moon}`;
+}
 function stormBuild() {
   // 0..1：雨前 90 秒預警期間雲層逐步壓下
   if (S.stormPhase === 'warning') return Math.max(0, Math.min(1, 1 - S.stormUntil / DESIGN.stormWarningLeadS));
@@ -1216,6 +1247,31 @@ function stormBuild() {
 const tmpFwd = new THREE.Vector3();
 let lastMood = '';
 const HALL_FOG = new THREE.Color(0x1b1a20);
+// 共用天空接上後的「此刻」：夜色 0..1、月光 0..1（月亮高度×亮面比例）、太陽仰角（度）、主光方向（太陽或月亮）
+const DAY = { night: 0, moonLight: 0, sunEl: 20, isMoon: false, hours: 15, phase: 0 };
+const keyDir = SUN_DIR.clone();
+// 夜間可讀性下限（environment.yaml lighting.night_ambient_source「人工星幕微光」）：天幕在夜裡仍投一層冷藍微光
+const NIGHT_HEMI = new THREE.Color(0x36486a), NIGHT_GROUND = new THREE.Color(0x161a22), NIGHT_FOG = new THREE.Color(0x1a2333);
+const MOON_KEY = new THREE.Color(0xa9bde6), HALL_NIGHT = new THREE.Color(0x8fa3cf);
+const _c = new THREE.Color();
+function floorColor(c, min, s) { c.r = Math.max(c.r, min.r * s); c.g = Math.max(c.g, min.g * s); c.b = Math.max(c.b, min.b * s); }
+function stormAmtForSky() { return hallMode ? 0.7 + 0.3 * boss.rainAmt : Math.max(S.stormAmt, stormBuild() * 0.55); }
+function updateSky(t, dt) {
+  const ms = skyClock.tick(dt);
+  if (!sky) { legacySky.update(t, camera.position, stormAmtForSky()); return; }
+  // 暴風雨橋接：共用天空只有整份換設定檔（setPreset），沒有逐步調天氣強度的介面，
+  // 這裡每幀直接調它的雲量、雲密度與曝光 uniform；雨本身仍由本層自己畫
+  const storm = stormAmtForSky(), u = sky.uniforms;
+  u.uCloudCov.value = SKY_BASE.cov + (0.97 - SKY_BASE.cov) * storm;
+  u.uCloudDen.value = SKY_BASE.den + (1.7 - SKY_BASE.den) * storm;
+  u.uExposure.value = SKY_BASE.exp * (1 - 0.45 * storm);
+  sky.update(ms, dt, { previewSpeed: skyClock.following ? 1 : skyClock.speed });
+  const L = sky.lighting, st = sky.state, lit = st.lit;
+  DAY.night = L.night; DAY.isMoon = L.isMoon; DAY.sunEl = lit.sun.el;
+  DAY.moonLight = Math.min(1, Math.max(0, lit.moon.dir[1] * 5)) * lit.moon.illumination;
+  DAY.hours = st.real.time.hours; DAY.phase = st.real.moon.phase;
+  keyDir.copy(L.keyDir);
+}
 function updateHallLighting(dt) {
   const rain = boss.rainAmt;
   scene.fog.color.copy(HALL_FOG); scene.fog.density = FOG_HALL;
@@ -1223,10 +1279,12 @@ function updateHallLighting(dt) {
   const grade = `saturate(${(0.94 - 0.12 * rain).toFixed(3)}) brightness(1.04) contrast(1.05)`;
   if (canvas.style.filter !== grade) canvas.style.filter = grade;
   if (pipeline && lastMood !== 'dusk') { pipeline.setMood('dusk'); lastMood = 'dusk'; }
-  sun.color.copy(NOON).lerp(STORM_LIGHT, 0.6 + 0.4 * rain);
-  sun.intensity = 1.1 - 0.6 * rain;
-  hemi.intensity = 0.78 - 0.2 * rain;
-  scene.environmentIntensity = 0.14;
+  // 屋頂開口灑下的天光跟著塔鐘：白天是冷灰的雨天光，夜裡換成月色、變暗，大廳主要靠火盆照明
+  const n = sky ? DAY.night : 0;
+  sun.color.copy(NOON).lerp(STORM_LIGHT, 0.6 + 0.4 * rain).lerp(HALL_NIGHT, n);
+  sun.intensity = (1.1 - 0.6 * rain) * (1 - n * (0.75 - 0.35 * DAY.moonLight));
+  hemi.intensity = (0.78 - 0.2 * rain) * (1 - 0.3 * n);
+  scene.environmentIntensity = 0.14 * (1 - 0.6 * n);
   sun.position.set(player.x + SUN_DIR.x * 160, HALL.y + SUN_DIR.y * 160, player.z + SUN_DIR.z * 160);
   sun.target.position.set(player.x, HALL.y, player.z);
   if (sun.shadow.camera.right !== 30) { Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 320 }); sun.shadow.camera.updateProjectionMatrix(); }
@@ -1240,25 +1298,44 @@ function updateHallLighting(dt) {
 function updateLighting(dt) {
   if (hallMode) return updateHallLighting(dt);
   const k = S.stormAmt, kb = Math.max(k, stormBuild() * 0.45);   // 預警期間先暗一半
-  camera.getWorldDirection(tmpFwd);
-  const facing = Math.max(0, (tmpFwd.x * SUN_DIR.x + tmpFwd.z * SUN_DIR.z) / Math.hypot(SUN_DIR.x, SUN_DIR.z));
-  scene.fog.color.copy(CLEAR_FOG).lerp(WARM_FOG, facing * facing).lerp(STORM_FOG, kb);
+  const lx = view.mode === 'bird' ? view.fx : player.x, lz = view.mode === 'bird' ? view.fz : player.z;
+  const ly = heightAt(lx, lz);
   // 雨中能見度 20 m（README）：指數霧在 20 m 處約 95% 遮蔽 → 密度 √3 / 20
-  scene.fog.density = THREE.MathUtils.lerp(FOG_CLEAR, Math.sqrt(3) / DESIGN.stormVisibilityM, k * k);
-  const mood = kb < 0.5 ? 'dusk' : 'none';
+  const density = THREE.MathUtils.lerp(FOG_CLEAR, Math.sqrt(3) / DESIGN.stormVisibilityM, k * k);
+  let mood;
+  if (sky) {
+    // 共用天空依塔鐘設定主光（太陽或月亮）、半球光與霧色；本層再疊夜間微光下限與暴風雨
+    sky.applyLighting({ sun, hemi, fog: scene.fog, distance: 160, target: sun.target.position.set(lx, ly, lz) });
+    const n = DAY.night, dayB = 1 - 0.8 * n;
+    floorColor(hemi.color, NIGHT_HEMI, n); floorColor(hemi.groundColor, NIGHT_GROUND, n);
+    floorColor(scene.fog.color, NIGHT_FOG, n);
+    if (DAY.isMoon) { sun.color.lerp(MOON_KEY, 0.5); sun.intensity = Math.max(sun.intensity, (0.18 + 0.5 * DAY.moonLight) * n); }
+    scene.fog.color.lerp(_c.copy(STORM_FOG).multiplyScalar(dayB), kb);
+    hemi.color.lerp(_c.copy(STORM_FOG).multiplyScalar(0.9 * dayB + 0.15), kb * 0.55);
+    sun.color.lerp(STORM_LIGHT, k);
+    sun.intensity *= 1 - 0.9 * kb;
+    hemi.intensity = hemi.intensity * (1 - 0.35 * kb) + S.flash * 4;
+    scene.environmentIntensity = THREE.MathUtils.lerp(0.3, 0.12, k) * (1 - 0.85 * n);
+    mood = kb < 0.5 && DAY.sunEl < 12 && DAY.sunEl > -8 ? 'dusk' : 'none';
+  } else {
+    camera.getWorldDirection(tmpFwd);
+    const facing = Math.max(0, (tmpFwd.x * SUN_DIR.x + tmpFwd.z * SUN_DIR.z) / Math.hypot(SUN_DIR.x, SUN_DIR.z));
+    scene.fog.color.copy(CLEAR_FOG).lerp(WARM_FOG, facing * facing).lerp(STORM_FOG, kb);
+    sun.color.copy(NOON).lerp(STORM_LIGHT, k);
+    sun.intensity = THREE.MathUtils.lerp(3.2, 0.3, kb);
+    hemi.intensity = THREE.MathUtils.lerp(1.15, 0.5, kb) + S.flash * 4;
+    scene.environmentIntensity = THREE.MathUtils.lerp(0.3, 0.12, k);
+    sun.position.set(lx + SUN_DIR.x * 160, ly + SUN_DIR.y * 160, lz + SUN_DIR.z * 160);
+    sun.target.position.set(lx, ly, lz);
+    mood = kb < 0.5 ? 'dusk' : 'none';
+  }
+  scene.fog.density = density;
   if (pipeline && mood !== lastMood) { pipeline.setMood(mood); lastMood = mood; }
   if (view.mode === 'bird') scene.fog.density = Math.min(scene.fog.density, 0.55 / (view.dist + 120));
   // 調色：暴風雨降飽和、壓暗、提對比（CSS filter 作用在畫布上，不改共用管線）
   const grade = kb < 0.005 ? '' : `saturate(${(1 - 0.38 * kb).toFixed(3)}) brightness(${(1 - 0.22 * kb).toFixed(3)}) contrast(${(1 + 0.1 * kb).toFixed(3)})`;
   if (canvas.style.filter !== grade) canvas.style.filter = grade;
-  bgColor.copy(scene.fog.color); scene.background = bgColor;   // 天空由 art.js 的天穹著色
-  sun.color.copy(NOON).lerp(STORM_LIGHT, k);
-  sun.intensity = THREE.MathUtils.lerp(3.2, 0.3, kb);
-  hemi.intensity = THREE.MathUtils.lerp(1.15, 0.5, kb) + S.flash * 4;
-  scene.environmentIntensity = THREE.MathUtils.lerp(0.3, 0.12, k);
-  const lx = view.mode === 'bird' ? view.fx : player.x, lz = view.mode === 'bird' ? view.fz : player.z;
-  sun.position.set(lx + SUN_DIR.x * 160, heightAt(lx, lz) + SUN_DIR.y * 160, lz + SUN_DIR.z * 160);
-  sun.target.position.set(lx, heightAt(lx, lz), lz);
+  bgColor.copy(scene.fog.color); scene.background = bgColor;   // 天空本身由共用天空（或備援天穹）著色
   const sc = view.mode === 'bird' ? Math.min(140, view.dist * 0.8) : 45;
   if (sun.shadow.camera.right !== sc) {
     Object.assign(sun.shadow.camera, { left: -sc, right: sc, top: sc, bottom: -sc, far: 220 + sc * 2 });
@@ -1293,7 +1370,7 @@ function frame() {
       updateLightning(dt);
       const events = packs.update({
         dt, t: S.simT, player: [player.x, player.z], scent: S.scent, wind: S.wind, trail: S.trail,
-        stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won, camera
+        stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won, camera, sightM: wolfSightNow()
       });
       handlePackEvents(events);
       updateObjectives(dt);
@@ -1319,8 +1396,8 @@ function frame() {
   props.update(t, wctx);
   npcs.update(t, dt, { ...wctx, px: player.x, py: heightAt(player.x, player.z), pz: player.z });
   updateCamera(dt);
+  updateSky(t, dt);
   updateLighting(dt);
-  sky.update(t, camera.position, hallMode ? 0.7 + 0.3 * boss.rainAmt : Math.max(S.stormAmt, stormBuild() * 0.55));
   if (pipeline) pipeline.render(scene, camera); else renderer.render(scene, camera);
   updateHUD();
   if (!hallMode) drawMinimap();
@@ -1336,7 +1413,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }
