@@ -266,7 +266,9 @@ class TestFloor080Consistency(unittest.TestCase):
         town_r = routes_by_id["route-sw-town-to-f4"]
         self.assertEqual(st_r["waypoints"][-1][:2], f079_r["waypoints"][0][:2], "Stair route must connect to route-sw-f4-to-f079")
         l06 = next(lm for lm in lms if lm["id"] == "L-06")
-        march_pts = st_r["waypoints"] + [
+        # T-53：route 起點移到塔門內側，首登路線仍從塔中心起算
+        tower = next(z for z in self.mp["zones"] if z["id"] == "f079-arrival-stairwell")["center"]
+        march_pts = [[float(tower["x"]), float(tower["y"]), 0.0]] + st_r["waypoints"] + [
             [float(l06["pos"]["x"]), float(l06["pos"]["y"]), 0.0],
             town_r["waypoints"][1],
             town_r["waypoints"][0],

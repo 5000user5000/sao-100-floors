@@ -398,6 +398,8 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
         (math.radians(143.1), 5.0 / hr, 10.0, True),
     ]
     for i, (ang, half, width, posts) in enumerate(gates):
+        inside_z = 0.65 if i == 0 else hz + 0.4          # 門內實際路面：南門是轉移門廣場面 0.65，其餘是基座 0.4
+        ramp_len = 8.0 if i == 0 else max(6.0, (inside_z - hz) / math.tan(math.radians(5.0)))
         nxt = gates[(i + 1) % len(gates)]
         a0 = ang + half
         a1 = nxt[0] - nxt[1] + (2.0 * math.pi if i == len(gates) - 1 else 0.0)
@@ -405,14 +407,14 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
                                "#556272", "#707e8f", start_angle=a0, end_angle=a1, closed=False)
         gate_w = width if width is not None else 2.0 * half * hr
         ca, sa = math.cos(ang), math.sin(ang)
-        # 基座高 0.4 m（高於台階上限 0.35 m），門外接一段坡
-        m_town.add_beam((hx + hr * ca, hy + hr * sa, hz + 0.4), (hx + (hr + 6.0) * ca, hy + (hr + 6.0) * sa, hz),
-                        gate_w, 0.4, "#6a6e75", "#7a7d82")
+        # 門內路面高於台階上限 0.35 m，門外接一段坡
+        m_town.add_beam((hx + hr * ca, hy + hr * sa, inside_z), (hx + (hr + ramp_len) * ca, hy + (hr + ramp_len) * sa, hz),
+                        gate_w, inside_z - hz, "#6a6e75", "#7a7d82")
         if posts:
-            # 門柱側面比缺口邊多進 5 cm、頂面比牆高 10 cm，避免跟牆面共面
+            # 門柱跨過牆（內外各凸 0.3 m），側面比缺口邊多進 5 cm、頂面比牆高 10 cm，避免跟牆面共面
             for sgn in (-1.0, 1.0):
                 pa = ang + sgn * (half + 0.70 / hr)
-                m_town.add_box(hx + hr * math.cos(pa), hy + hr * math.sin(pa), hz + 0.4, 1.5, 1.5, hz + 9.1,
+                m_town.add_box(hx + (hr - 2.5) * math.cos(pa), hy + (hr - 2.5) * math.sin(pa), hz + 0.4, 5.6, 1.5, hz + 9.1,
                                "#8392a3", yaw_rad=pa)
     # 防風穹頂鋼骨肋條（8 條拱肋）
     for i in range(8):
@@ -800,6 +802,12 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     # T-53：沿 x = 0 的道路加四段坡，上下 1 m、2 m 兩階台面
     for y0, y1, z0, z1 in ((198.0, 210.0, 0.0, 1.0), (248.0, 260.0, 1.0, 2.0), (370.0, 382.0, 2.0, 1.0), (390.0, 402.0, 1.0, 0.0)):
         m_fields.add_beam((0.0, y0, z0), (0.0, y1, z1), 8.0, 1.0, "#687a8f", "#9eb4cc")
+    # T-53：route-west-f3-to-f5 終點上 F5 台面（頂 1.0 m）：沿最後一段方向的坡，寬 8 m、長 10 m，坡頂在終點
+    wp = next(r for r in routes if r["id"] == "route-west-f3-to-f5")["waypoints"]
+    (ax, ay), (bx_w, by_w) = (float(wp[-2][0]), float(wp[-2][1])), (float(wp[-1][0]), float(wp[-1][1]))
+    seg = math.hypot(bx_w - ax, by_w - ay)
+    m_fields.add_beam((bx_w - 10.0 * (bx_w - ax) / seg, by_w - 10.0 * (by_w - ay) / seg, 0.0), (bx_w, by_w, 1.0),
+                      8.0, 1.0, "#687a8f", "#9eb4cc")
     # 兩側防風擋牆
     m_fields.add_box(f5x - 122.0, f5y, 1.0, 6.0, 160.0, 9.0, "#465260", "#657485")
     m_fields.add_box(f5x + 122.0, f5y, 1.0, 6.0, 160.0, 9.0, "#465260", "#657485")
@@ -824,7 +832,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     m_fields.add_hollow_ring(tx, ty, t_door, tz1, tr - 1.0, tr, 24, "#4c5a69", "#6a798a")
     m_fields.add_cylinder(tx, ty, tz1 - 0.5, tz1, tr, 24, "#556475", "#768699")               # 塔罩
     m_fields.add_hollow_ring(tx, ty, 0.0, tz0, 4.0, tr - 1.0, 24, "#59636e", "#7a8591")      # 地板
-    m_fields.add_cylinder(tx, ty, -3.2, -3.0, 4.0, 16, "#1b1e22")                             # 井底
+    m_fields.add_cylinder(tx, ty, 0.0, 0.01, 4.0, 16, "#1b1e22")                              # 井底（深色圓片）
     m_fields.add_hollow_ring(tx, ty, tz0, tz0 + 1.1, 4.0, 4.3, 24, "#465260", "#7b8896")     # 井口欄杆
 
     # T-29（S-5）：區間微地標 L-01..L-10 量體模型（座標與尺寸全讀自 map.yaml）
