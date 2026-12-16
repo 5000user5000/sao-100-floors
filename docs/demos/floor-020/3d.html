@@ -1972,6 +1972,55 @@ const SKY_KEYS=[
 [116,0x35406e,0x3a4260,0xa8bce0,0.55,0.36,0.55,1.3,1.0],
 [120,0xf2c98a,0xe8c9a0,0xffbe78,2.1,0.62,0,0.25,1.08]
 ];
+/* ---------- 共用天空 v0.2（Discussion #340，作者 chun-yu） ----------
+部署路徑下動態 import ../../shared/sky/sky-core.js + sky-render.js（相對路徑引用、不複製）：
+AincradClock 提供 JST 同步/四季/真實月相，AincradSky 渲染 Yale BSC5 9096 星與 IMO 流星雨
+（全塔同步）。本層整合方式（誠實註記）：白天（晨影/正午/昏影）維持人工天穹日晷光循環
+為權威——影子即地圖與時鐘，不可被真實太陽位置覆寫；僅夜幕時段（循環 85-120）讓共用天空
+接管星空/月相/流星雨呈現，applyLighting 以混合權重（夜幕進出各 4 秒淡入淡出）疊加，
+不改 sunLight 方向與影子判定。preset 草稿見 demo/sky-preset-floor-020.json；
+上游正式位置 docs/shared/sky/presets/floor-020.json 並於 index.json presets 登記 "floor-020"
+（loadPreset 吃任意相對路徑，站長決定為準）。載入失敗/本地預覽 fallback 既有程序星空。 */
+const SKYSHARED={tried:false,ready:false,clock:null,sky:null,weight:0};
+async function loadSharedSky(){
+if(SKYSHARED.tried)return;SKYSHARED.tried=true;
+try{
+const core=await withTimeout(import('../../shared/sky/sky-core.js'),8000);
+const render=await withTimeout(import('../../shared/sky/sky-render.js'),8000);
+if(!core||typeof core.AincradClock!=='function')throw new Error('sky-core unavailable');
+if(!render||typeof render.AincradSky!=='function')throw new Error('sky-render unavailable');
+if(typeof render.loadStarData==='function')await withTimeout(render.loadStarData(),8000);
+let preset=null;
+if(typeof render.loadPreset==='function'){
+try{preset=await withTimeout(render.loadPreset('../../shared/sky/presets/floor-020.json'),8000);}
+catch(e){preset=null;/* preset 未上游前以預設值啟動，不擋星空 */}
+}
+SKYSHARED.clock=new core.AincradClock();
+SKYSHARED.sky=new render.AincradSky({renderer:renderer,scene:scene,camera:camera,preset:preset});
+SKYSHARED.ready=true;
+}catch(e){
+SKYSHARED.ready=false;SKYSHARED.clock=null;SKYSHARED.sky=null;
+/* fallback：既有程序星空（stars Points）照常顯示 */
+}
+}
+function updateSharedSky(dt,t){
+if(!SKYSHARED.ready)return;
+/* 夜幕權重：85-89 淡入、116-120 淡出，其餘夜幕全權重、白天零權重 */
+let target=0;
+if(t>=85&&t<89)target=(t-85)/4;
+else if(t>=89&&t<116)target=1;
+else if(t>=116)target=Math.max(0,(120-t)/4);
+SKYSHARED.weight+=(target-SKYSHARED.weight)*Math.min(1,dt*1.6);
+try{
+if(SKYSHARED.clock&&typeof SKYSHARED.clock.tick==='function')SKYSHARED.clock.tick(dt);
+if(SKYSHARED.sky&&typeof SKYSHARED.sky.update==='function')
+SKYSHARED.sky.update({clock:SKYSHARED.clock,weight:SKYSHARED.weight,dt:dt});
+if(SKYSHARED.weight>0.01&&SKYSHARED.sky&&typeof SKYSHARED.sky.applyLighting==='function')
+SKYSHARED.sky.applyLighting({sun:sunLight,hemi:hemi,fog:scene.fog,weight:SKYSHARED.weight});
+}catch(e){
+SKYSHARED.ready=false; /* 共用天空異常即停用，fallback 程序星空，不白屏 */
+}
+}
 let _c1=null,_c2=null;
 function applySky(t,sun){
 if(!_c1){_c1=new THREE.Color();_c2=new THREE.Color();}
@@ -3298,27 +3347,42 @@ loadSharedPbr();
 /* 8 秒後先進遊戲：載入提示收起，資產陸續換上（漸進增強） */
 setTimeout(()=>{const e2=$('assetLoad');if(e2)e2.style.display='none';},8000);
 }
-/* ---------- 本層 OGG 配樂串流（城鎮/野外/石門/Boss 切歌淡入淡出） ---------- */
-const MUSIC={started:false,failed:false,cur:'',els:{},vol:0.5,timer:0,
+/* ---------- 本層 OGG 配樂：共用 BgmCrossfader 優先（Discussion #340） ----------
+部署路徑下動態 import ../../shared/audio/bgm-player.js（相對路徑引用、不複製 ogg），
+掛本層專屬四首配樂：town=影鐘鎮、plains=太陽平原、combat=校準石門（搶時）、boss=守晷者。
+共用模組內建切歌防抖與頁籤隱藏暫停；載入失敗/本地預覽 fallback 既有自製切歌淡入淡出，
+再失敗則靜默保留程序合成音效，不白屏、不擋遊戲。 */
+const MUSIC={started:false,failed:false,cur:'',els:{},vol:0.5,timer:0,bgm:null,bgmReady:false,
 tracks:{town:'../../../floors/floor-020/audio/01-shadeclock-town.ogg',
-field:'../../../floors/floor-020/audio/02-sun-plain-field.ogg',
-gate:'../../../floors/floor-020/audio/03-calibration-gate.ogg',
+plains:'../../../floors/floor-020/audio/02-sun-plain-field.ogg',
+combat:'../../../floors/floor-020/audio/03-calibration-gate.ogg',
 boss:'../../../floors/floor-020/audio/04-gnomon-warden.ogg'}};
 function musicZone(){
 if(S.stage===2)return'boss';
-if(S.stage===1)return'gate';
-return(P.x<-50&&P.z>2&&P.z<56)?'town':'field';
+if(S.stage===1)return'combat';
+return(P.x<-50&&P.z>2&&P.z<56)?'town':'plains';
 }
 function applyMusicVolume(){
+/* 共用 BgmCrossfader：靜音以 setVolume(0) 表達（API 若不存在則保護性略過，
+改以 pause/resume 兜底）；fallback 自製切歌直接調 element 音量。 */
+if(MUSIC.bgm){
+try{
+if(typeof MUSIC.bgm.setVolume==='function')MUSIC.bgm.setVolume(AU.muted?0:MUSIC.vol);
+else if(AU.muted&&typeof MUSIC.bgm.pause==='function')MUSIC.bgm.pause();
+else if(!AU.muted&&MUSIC.cur&&typeof MUSIC.bgm.play==='function')
+MUSIC.bgm.play(MUSIC.cur,{fadeInMs:600});
+}catch(e){/* 共用模組音量控制失敗不影響遊戲 */}
+return;
+}
 for(const k in MUSIC.els){
 const el=MUSIC.els[k];
 el.volume=AU.muted?0:MUSIC.vol*(k===MUSIC.cur?1:0);
 }
 }
-function startMusic(){
-if(MUSIC.started||MUSIC.failed)return;MUSIC.started=true;
+function startFallbackMusic(){
 try{
 for(const k in MUSIC.tracks){
+if(MUSIC.els[k])continue;
 const el=new Audio(MUSIC.tracks[k]);
 el.loop=true;el.preload='auto';el.volume=0;
 el.addEventListener('error',()=>{MUSIC.failed=true;},{once:true});
@@ -3330,10 +3394,41 @@ if(p&&p.catch)p.catch(()=>{MUSIC.failed=true;/* fallback 程序合成音效 */})
 applyMusicVolume();
 }catch(e){MUSIC.failed=true;}
 }
+async function startMusic(){
+if(MUSIC.started||MUSIC.failed)return;MUSIC.started=true;
+MUSIC.cur=musicZone();
+/* 先試共用 BgmCrossfader（unlock 綁開始鈕的使用者手勢，符合自動播放政策） */
+try{
+const mod=await withTimeout(import('../../shared/audio/bgm-player.js'),6000);
+if(mod&&typeof mod.BgmCrossfader==='function'){
+const bgm=new mod.BgmCrossfader({tracks:MUSIC.tracks});
+if(bgm&&typeof bgm.play==='function'){
+MUSIC.bgm=bgm;
+if(typeof bgm.unlock==='function')bgm.unlock();
+if(typeof bgm.setVolume==='function')bgm.setVolume(AU.muted?0:MUSIC.vol);
+bgm.play(MUSIC.cur,{fadeInMs:2200});
+MUSIC.bgmReady=true;
+return;
+}
+}
+throw new Error('BgmCrossfader unavailable');
+}catch(e){
+MUSIC.bgm=null;MUSIC.bgmReady=false;
+startFallbackMusic(); /* 本地預覽/模組未部署：既有自製切歌 */
+}
+}
 function updateMusic(dt){
 if(!MUSIC.started||MUSIC.failed)return;
 MUSIC.timer-=dt;if(MUSIC.timer>0)return;MUSIC.timer=0.8;
 const zone=musicZone();
+if(MUSIC.bgm){
+if(zone!==MUSIC.cur){
+MUSIC.cur=zone;
+try{MUSIC.bgm.play(zone,{fadeInMs:1400});}
+catch(e){MUSIC.bgm=null;MUSIC.bgmReady=false;startFallbackMusic();}
+}
+return; /* 防抖/淡入淡出/頁籤暫停由共用模組處理 */
+}
 if(zone!==MUSIC.cur){
 const old=MUSIC.els[MUSIC.cur],next=MUSIC.els[zone];
 MUSIC.cur=zone;
@@ -3472,6 +3567,7 @@ updateAmbient(dt);
 updateBeacon(sun);
 updateCamera(dt);
 applySky(S.cycle,sun);
+updateSharedSky(dt,S.cycle);
 updateMusic(dt);
 mapT-=dt;
 if(mapT<=0){mapT=0.12;drawMinimap(sun);}
@@ -3499,6 +3595,7 @@ $('intro').style.display='flex';
 updateHUD();updateBossBars();
 loadSharedAssets(); /* LINK START 後漸進載入共用資產，不擋開場卡 */
 loadSharedUi(); /* 共用選單/sao-vfx 漸進載入，失敗 fallback 自製 */
+loadSharedSky(); /* 共用天空 v0.2 夜幕星空，失敗 fallback 程序星空 */
 }
 async function boot(){
 try{

@@ -75,7 +75,7 @@ localStorage 不可用（私密模式等）時靜默略過、不擋遊戲。
 環境風聲（濾波噪聲，隨時段強弱：正午最強、夜幕最弱）、
 腳步/衝刺、熱壓 ≥3 層警告心跳（層數越高越快）、
 石門開啟低鳴、過載提示、刃影呼嘯、命中核心金屬聲、受擊與重生音。
-樓層正式配樂見上層 `audio/` 的 MIDI/OGG；Demo 音效為即時合成，不載入音檔。
+樓層正式配樂見上層 `audio/` 的 MIDI/OGG；2D 版另以共用 `BgmCrossfader` 串流四首配樂（見文末第二輪更新），載入失敗 fallback 純程序合成。
 
 ## 與樓層規格的對應
 
@@ -313,3 +313,43 @@ v2 已合併並部署上線（PR #279）。3D 版以**相對路徑漸進載入**
 - GLB 角色朝向假設與程序化角色一致（+Z 面向）；若部署後發現轉向差異需加旋轉修正。
 - 配樂串流引用已上線的 `floors/floor-020/audio/*.ogg`；失敗自動靜默 fallback 程序合成。
 - Boss 競技場仍為石門傳送（淡入淡出＋標題卡過場）、非無縫連通；兩位真人一鏡到底通關簽核未做（🟢 前置）。
+
+---
+
+# 🎵🌌 第二輪更新（2026-12-16，依 Discussion #340）
+
+## 共用 BGM（2D＋3D）
+
+依維護者 Discussion #340 公告，兩版 Demo 改以全服共用
+`../../shared/audio/bgm-player.js` 的 `BgmCrossfader` 播放配樂
+（相對路徑 import、**不複製 ogg**），掛本層專屬四首原創配樂：
+`town` 影鐘鎮／`plains` 太陽平原／`combat` 校準石門（搶時）／`boss` 守晷者，
+依區域切歌（`fadeInMs` 2200 進場、1400 切換），共用模組內建防抖與頁籤隱藏暫停。
+`unlock()` 綁「開始潛行」按鈕（使用者手勢，符合自動播放政策）；
+M 靜音以 `setVolume(0)` 一併控制（API 不存在時 pause/resume 兜底）。
+模組載入失敗或本地預覽時：3D fallback 既有自製切歌淡入淡出，
+2D fallback 程序合成音效，皆不白屏、不擋遊戲。
+
+## 共用天空 v0.2（3D，夜幕接管）
+
+動態 import `../../shared/sky/sky-core.js`（`AincradClock`：JST 同步、四季、真實月相）
+與 `../../shared/sky/sky-render.js`（`AincradSky`／`loadStarData`／`loadPreset`：
+Yale BSC5 9096 星、IMO 流星雨全塔同步）。
+**整合方式（誠實註記）**：白天（晨影／正午／昏影）維持人工天穹日晷光循環為權威——
+影子同時是地圖與時鐘，不被真實太陽位置覆寫；僅夜幕時段（循環 85–120 秒）
+讓共用天空接管星空／月相／流星雨呈現，`applyLighting({sun,hemi,fog,weight})`
+以混合權重（夜幕進出各 4 秒淡入淡出）疊加，不改平行光方向與影子／熱壓判定。
+preset 草稿：`demo/sky-preset-floor-020.json`（正午強光色調、夜幕 3400–3800K、
+薄雲不遮影線、無雨雪無極光、真實月相、`dome.areas` 上層底盤／中央鋼柱／外緣護欄遮擋）；
+上游正式位置應為 `docs/shared/sky/presets/floor-020.json`，
+並於 `docs/shared/sky/presets/index.json` 的 `presets` 陣列登記 `"floor-020"`
+（作者 chun-yu 確認 `loadPreset` 吃任意相對路徑，站長決定為準）；
+preset 未上游前以預設值啟動星空。載入失敗／本地預覽 fallback 既有程序星空。
+v0.3 意見徵求至 2026/12/19（Discussion #340）。
+
+## 第二輪已知限制
+
+- BGM／天空共用模組需部署到 `docs/demos/floor-020/` 後相對路徑才成立；
+  本地預覽走 fallback，實機效果（切歌防抖、星空亮度與管線色調）待部署後真人驗收。
+- 天空 preset 欄位依公告可覆寫範圍撰寫，若與 v0.2 schema 不符以作者 schema 為準調整。
+- 維持 🟣；🟢 待八大鐵律＋兩位真人一鏡到底簽核。
