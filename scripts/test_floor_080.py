@@ -49,6 +49,58 @@ def parse_frontmatter(path: Path) -> dict[str, Any]:
     return data
 
 
+def glb_triangles(path: Path) -> list[tuple[str, tuple, tuple, tuple]]:
+    """讀 GLB，回傳 (節點名, v0, v1, v2)，座標轉回地圖座標 (x 東, y 北, z 上)。"""
+    raw = path.read_bytes()
+    jlen = struct.unpack_from("<I", raw, 12)[0]
+    gltf = json.loads(raw[20:20 + jlen])
+    base = 28 + jlen
+    tris = []
+    for node in gltf["nodes"]:
+        prim = gltf["meshes"][node["mesh"]]["primitives"][0]
+        acc = gltf["accessors"][prim["attributes"]["POSITION"]]
+        start = base + gltf["bufferViews"][acc["bufferView"]]["byteOffset"]
+        pos = []
+        for i in range(acc["count"]):
+            x, y, z = struct.unpack_from("<fff", raw, start + i * 12)
+            pos.append((x, -z, y))
+        iacc = gltf["accessors"][prim["indices"]]
+        istart = base + gltf["bufferViews"][iacc["bufferView"]]["byteOffset"]
+        fmt = {5123: "H", 5125: "I"}[iacc["componentType"]]
+        idx = struct.unpack_from(f"<{iacc['count']}{fmt}", raw, istart)
+        for k in range(0, len(idx), 3):
+            tris.append((node["name"], pos[idx[k]], pos[idx[k + 1]], pos[idx[k + 2]]))
+    return tris
+
+
+def segment_blocked(tris: list, o: tuple, e: tuple) -> str | None:
+    """線段 o→e 是否碰到任何三角形（Möller–Trumbore）；碰到回傳節點名。"""
+    d = (e[0] - o[0], e[1] - o[1], e[2] - o[2])
+    lo = [min(o[i], e[i]) for i in range(3)]
+    hi = [max(o[i], e[i]) for i in range(3)]
+    for name, v0, v1, v2 in tris:
+        if any(min(v0[i], v1[i], v2[i]) > hi[i] or max(v0[i], v1[i], v2[i]) < lo[i] for i in range(3)):
+            continue
+        e1 = (v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2])
+        e2 = (v2[0] - v0[0], v2[1] - v0[1], v2[2] - v0[2])
+        p = (d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0])
+        det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2]
+        if abs(det) < 1e-9:
+            continue
+        s = (o[0] - v0[0], o[1] - v0[1], o[2] - v0[2])
+        u = (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]) / det
+        if u < -1e-6 or u > 1 + 1e-6:
+            continue
+        q = (s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0])
+        v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det
+        if v < -1e-6 or u + v > 1 + 1e-6:
+            continue
+        w = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det
+        if 0.0 < w < 1.0:
+            return name
+    return None
+
+
 class TestFloor080Consistency(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -321,6 +373,33 @@ class TestFloor080Consistency(unittest.TestCase):
             self.assertIn("persona", persona)
             self.assertIn("knowledge_scope", persona["persona"])
             self.assertIn("knowledge_boundaries", persona["persona"])
+
+    def test_landmarks_generated(self) -> None:
+        verts = [v for name, *vs in glb_triangles(DEMO_DIR / "floor-080-greybox.glb") if name == "field_districts_v03" for v in vs]
+        self.assertEqual(len(self.mp["landmarks"]), 10)
+        for lm in self.mp["landmarks"]:
+            x, y, z = (float(lm["pos"][k]) for k in ("x", "y", "floor_z"))
+            sx, sy, sz = (float(lm["size_m"][k]) for k in ("x", "y", "z"))
+            hit = [v for v in verts if abs(v[0] - x) <= sx / 2 + 1 and abs(v[1] - y) <= sy / 2 + 1
+                   and z + 0.2 < v[2] <= z + sz + 0.5]
+            self.assertTrue(hit, f"Landmark {lm['id']} has no geometry in the GLB")
+
+    def test_gate_openings(self) -> None:
+        tris = glb_triangles(DEMO_DIR / "floor-080-greybox.glb")
+        hy, z = -740.0, 2.0
+        for label, tx, ty in (("south", 0, -1040), ("east", 290, -665), ("north", 0, -440), ("northwest", -210, -525),
+                              ("west", -240, -560), ("northeast", 210, -525)):
+            a = math.atan2(ty - hy, tx)
+            hit = segment_blocked(tris, (285 * math.cos(a), hy + 285 * math.sin(a), z),
+                                  (320 * math.cos(a), hy + 320 * math.sin(a), z))
+            self.assertIsNone(hit, f"Town {label} gate is blocked by {hit}")
+        for label, o, e in (("wind tunnel south entrance", (-12.6, 505, z), (-12.6, 540, z)),
+                            ("cistern east", (-300, 0, z), (-345, 0, z)),
+                            ("cistern south west-road", (-340, -170, 2.2), (-340, -135, 2.2)),
+                            ("cistern south f4-road", (-545, -170, 2.2), (-545, -135, 2.2)),
+                            ("cistern north", (-550, 170, 2.2), (-550, 135, 2.2))):
+            hit = segment_blocked(tris, o, e)
+            self.assertIsNone(hit, f"{label} is blocked by {hit}")
 
     def test_glb_structure_bounds_and_budget(self) -> None:
         glb_path = DEMO_DIR / "floor-080-greybox.glb"

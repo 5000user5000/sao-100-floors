@@ -391,7 +391,7 @@ routes:
     waypoints:
       - [760.0, 0.0, 0.0]
       - [910.0, 40.0, 3.0]
-      - [1031.1, 89.9, 6.0]
+      - [1031.9, 80.0, 6.0]
   - id: "route-east-f6-to-f2"
     from: "mid-east-caravan-deck"
     to: "ne-starsteel-quarry"
