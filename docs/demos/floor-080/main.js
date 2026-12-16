@@ -1215,8 +1215,8 @@ function formatWeather(subZoneId) {
 
 // ───────────────────────── 步行模式＋寒害值模擬 ─────────────────────────
 let mode = "orbit";
-const WALK_SPEED = 1.4;
-const RUN_SPEED = 5.0;
+const WALK_SPEED = 2.0; // D-128：對齊 #315 全塔基準；Shift = RFC-0004 move.sprint；本層不做 run 4.5
+const RUN_SPEED = 6.5;
 const GRAVITY = 9.81;
 const player = { pos: new THREE.Vector3(0, EYE_H + 0.5, 1038), velY: 0, yaw: Math.PI, pitch: 0 };
 state._tdHoverLock = false;
