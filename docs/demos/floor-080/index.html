@@ -146,6 +146,22 @@ import { launchLinkStartLogin } from "../../shared/link-start-login.js";
 import { createPropLoader } from "./prop-loader.js";
 import { AincradClock, jstToMs, starInfo, getStarCatalog } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
+import { ctx, moodUniforms, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=f10b";
+import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=f10b";
+import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdPropLoader } from "./materials.js?v=f10b";
+// F-10b：lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
+Object.defineProperties(ctx, {
+  camera: { get: () => camera },
+  compositeMat: { get: () => compositeMat },
+  cloudUniforms: { get: () => cloudUniforms },
+  f81Node: { get: () => f81Node },
+  windLines: { get: () => windLines },
+  labelGroup: { get: () => labelGroup },
+  root: { get: () => root },
+  f80Sky: { get: () => f80Sky },
+  lastSceneRenderInfo: { get: () => lastSceneRenderInfo },
+  runtime: { get: () => runtime },
+});
 
 // TD-3h：LINK START 進場流程（帶自動化參數時跳過）
 const _tdIntroQs = new URLSearchParams(location.search);
@@ -168,341 +184,6 @@ function checkWorldReady() {
     fn();
   }
 }
-
-const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
-renderer.setSize(innerWidth, innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.82;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.appendChild(renderer.domElement);
-
-const scene = new THREE.Scene();
-// TD-1S §S3：全域光照遮蔽共用 uniform 與 ShaderChunk 修補
-// T-45-3：第 81 層是 r ≤ 1000、y 246～285 的實心圓柱；光線在這個 y 區間內只要有一點離軸心 ≤ 1000 m 就算被擋。
-// 同一份解析式給 TD_LIGHT（tdF81SunVis）和兩個體積光 shader（tdShaftF81Vis）共用，JS 版是 tdF81SunVisJS。
-const TD_F81_VIS_GLSL = (name) => `
-float ${name}(vec3 wp, vec3 L) {
-  if (uTdF81On < 0.5 || wp.y > 245.5 || L.y < 0.01) return 1.0;
-  float t0 = (246.0 - wp.y) / L.y, t1 = (285.0 - wp.y) / L.y;
-  vec2 a = wp.xz + L.xz * t0, b = wp.xz + L.xz * t1, ab = b - a;
-  float h = clamp(-dot(a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
-  float dmin = length(a + ab * h);
-  float pen = max(1.5, t0 * 0.0047);
-  return smoothstep(1000.0 - pen, 1000.0 + pen, dmin);
-}
-`;
-function tdF81SunVisJS(p, L) { // p：{x,y,z} 世界座標；L：單位向量（朝太陽）
-  if (p.y > 245.5 || L.y < 0.01) return 1.0;
-  const t0 = (246.0 - p.y) / L.y, t1 = (285.0 - p.y) / L.y;
-  const ax = p.x + L.x * t0, az = p.z + L.z * t0;
-  const abx = L.x * (t1 - t0), abz = L.z * (t1 - t0);
-  const h = Math.max(0.0, Math.min(1.0, -(ax * abx + az * abz) / Math.max(abx * abx + abz * abz, 1e-6)));
-  const dmin = Math.hypot(ax + abx * h, az + abz * h);
-  const pen = Math.max(1.5, t0 * 0.0047);
-  const s = Math.max(0.0, Math.min(1.0, (dmin - (1000.0 - pen)) / (2.0 * pen)));
-  return s * s * (3.0 - 2.0 * s);
-}
-const TD_LIGHT = {
-  uTdF81On:     { value: 0.0 },
-  uTdRoofOn:    { value: 0.0 },
-  uTdRoofTex:   { value: null },
-  uTdRoofOff:   { value: 1000.0 },
-  uTdRoofTol:   { value: 0.4 },
-  uTdIndoorAmb: { value: 0.22 },
-  uTdDbgLight:  { value: 0 },
-  uTdEmbers:    { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, 0, 0)) },
-  uTdEmberCol:  { value: new THREE.Vector3(1.0, 0.56, 0.24) },
-  uTdEmberFlicker: { value: 1.0 },
-  uTdLampW:     { value: 0.0 },
-  uTdLampCol:   { value: new THREE.Vector3(1.0, 0.70, 0.42) },
-  uTdLampY:     { value: 4.35 },
-  uTdPlazaLamps:{ value: Array.from({ length: 4 }, () => new THREE.Vector3(0, -1000, 0)) },
-  uTdHall:      { value: Array.from({ length: 22 }, () => new THREE.Vector4(0, 0, 0, 0)) },
-  uTdHallR:     { value: new THREE.Vector3(12.0, 4.0, 14.0) },
-  uTdHallOn:    { value: 0.0 },
-  uTdHallAmb:   { value: 0.14 },
-  uTdSpillCol:  { value: new THREE.Vector3(1.0, 0.38, 0.07) },
-  uTdSkylightTint: { value: new THREE.Vector3(0.88, 1.00, 1.30) },
-};
-// TD-4l-2-fix：大廳玻璃（天窗／東窗）專用 uniform；天空色隨日夜切換
-const TD_GLASS = {
-  uGlassZen: { value: new THREE.Vector3(0.04, 0.07, 0.13) },
-  uGlassHor: { value: new THREE.Vector3(0.36, 0.41, 0.48) },
-  uTdFrostTint: { value: new THREE.Vector3(0.62, 0.74, 1.00) },
-  uTdFrostMix: { value: 0.3 },
-  uGlassSkyBoost: { value: 12.0 },
-};
-window.__tdTune = { TD_GLASS, TD_LIGHT };
-function tdSetGlassSky(isDay) {
-  if (isDay) { TD_GLASS.uGlassZen.value.set(0.04, 0.07, 0.13); TD_GLASS.uGlassHor.value.set(0.36, 0.41, 0.48); TD_GLASS.uGlassSkyBoost.value = 12.0; }
-  else { TD_GLASS.uGlassZen.value.set(0.005, 0.009, 0.022); TD_GLASS.uGlassHor.value.set(0.025, 0.045, 0.09); TD_GLASS.uGlassSkyBoost.value = 60.0; }
-}
-function tdAttachLight(mat) {
-  if (!mat || mat.userData.tdLight) return;
-  mat.userData.tdLight = true;
-  const prev = mat.onBeforeCompile;
-  mat.onBeforeCompile = (s, r) => {
-    if (prev) prev.call(mat, s, r);
-    Object.assign(s.uniforms, TD_LIGHT);
-  };
-}
-const TD_PROP_AGE = { value: 0.72 };
-function attachPropWeather(mat, slug) {
-  if (!mat || mat.userData.tdPropWeather) return;
-  mat.userData.tdPropWeather = true;
-  // TD-4l-3：室內長椅老化（uAge 0.65）＋ albedo 往亮度去飽和（≥ 0.6），避免鮮豔漆色
-  const isBench = slug === "painted_wooden_bench";
-  const propAge = isBench ? { value: 0.65 } : TD_PROP_AGE;
-  const propDesat = { value: isBench ? 0.7 : 0.0 }; // 規格 0.6；實測 albedo 飽和度 0.6 → 0.249（邊界），0.7 → 0.196
-  const prev = mat.onBeforeCompile;
-  mat.onBeforeCompile = (s, r) => {
-    if (prev) prev.call(mat, s, r);
-    s.uniforms.uPropAge = propAge;
-    s.uniforms.uPropDesat = propDesat;
-    s.vertexShader = `
-      varying vec3 vTdPropWp;
-      varying vec3 vTdPropWn;
-      varying float vTdPropLocalY;
-    ` + s.vertexShader.replace(
-      "#include <begin_vertex>",
-      `#include <begin_vertex>
-      vTdPropLocalY = transformed.y;
-      vec4 tdPWp = vec4(transformed, 1.0);
-      #ifdef USE_INSTANCING
-        tdPWp = instanceMatrix * tdPWp;
-      #endif
-      tdPWp = modelMatrix * tdPWp;
-      vTdPropWp = tdPWp.xyz;
-      mat3 tdPNM = mat3(modelMatrix);
-      #ifdef USE_INSTANCING
-        tdPNM = tdPNM * mat3(instanceMatrix);
-      #endif
-      vTdPropWn = normalize(tdPNM * objectNormal);`
-    );
-    s.fragmentShader = `
-      uniform float uPropAge;
-      uniform float uPropDesat;
-      varying vec3 vTdPropWp;
-      varying vec3 vTdPropWn;
-      varying float vTdPropLocalY;
-    ` + s.fragmentShader.replace(
-      "#include <color_fragment>",
-      `#include <color_fragment>
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), uPropDesat);
-      vec3 tdPn = normalize(vTdPropWn);
-      float tdRoofCov = (uTdRoofOn > 0.5) ? tdRoofCover(vTdPropWp.xz, vTdPropWp.y) : 0.0;
-      float tdGrime = (1.0 - smoothstep(0.0, 0.38, vTdPropLocalY)) * (0.28 + 0.16 * uPropAge);
-      diffuseColor.rgb *= (1.0 - tdGrime);
-      float tdSnow = smoothstep(0.35, 0.78, tdPn.y) * (1.0 - tdRoofCov * 0.92) * (0.45 + 0.35 * uPropAge);
-      if (tdInHallAABB(vTdPropWp)) tdSnow = 0.0;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.79, 0.84), tdSnow * 0.65);`
-    );
-  };
-  tdAttachLight(mat);
-}
-const tdPropLoader = createPropLoader({
-  basePath: "./models/props/",
-  version: "td4j2v4",
-  onMaterial: (mat, slug) => attachPropWeather(mat, slug),
-});
-THREE.ShaderChunk.common += `
-uniform float uTdF81On;
-uniform float uTdRoofOn;
-uniform sampler2D uTdRoofTex;
-uniform float uTdRoofOff;
-uniform float uTdRoofTol;
-uniform float uTdIndoorAmb;
-uniform int uTdDbgLight;
-uniform vec4 uTdEmbers[16];
-uniform vec3 uTdEmberCol;
-uniform float uTdEmberFlicker;
-uniform float uTdLampW;
-uniform vec3 uTdLampCol;
-uniform float uTdLampY;
-uniform vec3 uTdPlazaLamps[4];
-uniform vec4 uTdHall[22];
-uniform vec3 uTdHallR;
-uniform float uTdHallOn;
-uniform float uTdHallAmb;
-uniform vec3 uTdSpillCol;
-uniform vec3 uTdSkylightTint;
-float tdSunVisOut = 1.0;
-float tdAmbVisOut = 1.0;
-float tdOpenOut = 0.0;
-bool tdInHallAABB(vec3 p) {
-  return uTdHallOn > 0.5 && p.x > 23.7 && p.x < 56.3 && p.z > 818.7 && p.z < 861.3 && p.y < 15.0;
-}
-vec3 tdHallIrr(vec3 wp, vec3 n) {
-  vec3 hLamp = vec3(0.0);
-  vec3 hEmb = vec3(0.0);
-  for (int i = 0; i < 22; i++) {
-    vec4 h = uTdHall[i];
-    if (h.w <= 0.0) continue;
-    vec3 L = h.xyz - wp;
-    float d2 = dot(L, L);
-    float rr = (i == 10) ? uTdHallR.z : ((i < 10) ? uTdHallR.x : uTdHallR.y);
-    if (d2 > rr * rr) continue;
-    float d = sqrt(d2);
-    float win = pow(clamp(1.0 - pow(d / rr, 4.0), 0.0, 1.0), 2.0);
-    float ndl = max(dot(n, L / max(d, 0.001)), 0.0) * 0.8 + 0.2;
-    float e = h.w * win / (1.0 + d2) * ndl;
-    if (i < 8) hLamp += e; else hEmb += e;
-  }
-  return hLamp * uTdLampCol + hEmb * uTdEmberCol * uTdEmberFlicker;
-}
-${TD_F81_VIS_GLSL("tdF81SunVis")}
-float tdRoofCover(vec2 xz, float y) {
-  vec2 uv = vec2(xz.x + 1060.0, 1060.0 - xz.y) / 2120.0;
-  return step(y + uTdRoofTol, texture2D(uTdRoofTex, uv).r - uTdRoofOff);
-}
-float tdAmbVis(vec3 wp, vec3 nW) {
-  if (uTdRoofOn < 0.5) return 1.0;
-  vec2 p = wp.xz + nW.xz * 1.5;
-  float y = wp.y;
-  float c = 0.40 * tdRoofCover(p, y)
-          + 0.15 * (tdRoofCover(p + vec2( 4.0, 0.0), y) + tdRoofCover(p + vec2(-4.0, 0.0), y)
-                  + tdRoofCover(p + vec2( 0.0, 4.0), y) + tdRoofCover(p + vec2( 0.0,-4.0), y));
-  tdOpenOut = 1.0 - c;
-  return mix(1.0, tdInHallAABB(wp) ? uTdHallAmb : uTdIndoorAmb, c);
-}
-`;
-THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin
-  .replace(
-    /vec3\s+geometryNormal\s*=\s*normal\s*;/,
-    `vec3 geometryNormal = normal;
-    {
-      mat3 tdV2W0 = transpose(mat3(viewMatrix));
-      tdAmbVisOut = tdAmbVis(cameraPosition + tdV2W0 * geometryPosition, normalize(tdV2W0 * geometryNormal));
-    }`
-  )
-  .replace(
-    "getDirectionalLightInfo( directionalLight, directLight );",
-    `getDirectionalLightInfo( directionalLight, directLight );
-    {
-      mat3 tdV2W = transpose(mat3(viewMatrix));
-      vec3 tdWp = cameraPosition + tdV2W * geometryPosition;
-      if (UNROLLED_LOOP_INDEX == 0) {
-        float sv = tdF81SunVis(tdWp, normalize(tdV2W * directionalLight.direction));
-        directLight.color *= sv;
-        tdSunVisOut = sv;
-      } else {
-        directLight.color *= tdAmbVisOut;
-      }
-    }`
-  )
-  .replace(
-    /directLight\.color\s*\*=\s*([^;]+getShadow\([^;]+);/,
-    (_, expr) => `float tdSh = (${expr});\n\tdirectLight.color *= tdSh;\n\t#if UNROLLED_LOOP_INDEX == 0\n\t\ttdSunVisOut *= tdSh;\n\t#endif`
-  );
-THREE.ShaderChunk.lights_fragment_end = `
-{
-  irradiance *= tdAmbVisOut;
-  vec3 tdSkyTint = vec3(1.0);
-  {
-    vec3 tdHwp = cameraPosition + transpose(mat3(viewMatrix)) * geometryPosition;
-    if (tdInHallAABB(tdHwp)) tdSkyTint = mix(vec3(1.0), uTdSkylightTint, tdOpenOut);
-  }
-  irradiance *= tdSkyTint;
-  #if defined( RE_IndirectSpecular )
-    iblIrradiance *= tdAmbVisOut * tdSkyTint;
-    radiance *= mix(tdAmbVisOut, 1.0, 0.15);
-  #endif
-}
-` + THREE.ShaderChunk.lights_fragment_end + `
-{
-  // TD-4c：炭盆的暖光（物理光源，不投影；4 盞 PointLight 以外的炭盆全部用這個）
-  mat3 tdEmV2W = transpose(mat3(viewMatrix));
-  vec3 tdEmWp = cameraPosition + tdEmV2W * geometryPosition;
-  vec3 tdEmN = normalize(tdEmV2W * normal);
-  vec3 emb = vec3(0.0);
-  vec3 embOut = vec3(0.0);
-  bool tdInHallE = tdInHallAABB(tdEmWp);
-  for (int i = 0; i < 16; i++) {
-    vec4 e = uTdEmbers[i];
-    float ew = e.w;
-    if (ew < 0.0) { if (tdInHallE) continue; ew = -ew; }
-    if (ew <= 0.0) continue;
-    vec3 L = e.xyz - tdEmWp;
-    float d2 = dot(L, L);
-    if (d2 > 196.0) continue;
-    float d = sqrt(d2);
-    float win = pow(clamp(1.0 - pow(d / 14.0, 4.0), 0.0, 1.0), 2.0);
-    float ndl = max(dot(tdEmN, L / d), 0.0) * 0.8 + 0.2;
-    if (e.w < 0.0) {
-      ndl = max(tdEmN.y, 0.0) * 0.9 + 0.02; // 窗光斑：主要落在地面，牆面幾乎不吃
-      embOut += ew * win / (1.0 + d2) * ndl;
-    } else {
-      emb += ew * win / (1.0 + d2) * ndl;
-    }
-  }
-  reflectedLight.directDiffuse += (emb * uTdEmberCol + embOut * uTdSpillCol) * diffuseColor.rgb * uTdEmberFlicker;
-  // TD-4m：路燈光池（規則網格解析光，不佔 uTdEmbers）
-  if (uTdLampW > 0.01) {
-    vec3 lampAcc = vec3(0.0);
-    float tdLmy = -tdEmWp.z;
-    if (abs(tdEmWp.x) < 22.0 && tdLmy >= -1032.0 && tdLmy <= -448.0) {
-      float k0 = floor((tdLmy + 1020.0) / 24.0 + 0.5);
-      for (int dk = -1; dk <= 1; dk++) {
-        float lmy = -1020.0 + (k0 + float(dk)) * 24.0;
-        if (lmy < -1020.5 || lmy > -459.5 || abs(lmy + 740.0) < 11.0) continue;
-        for (int s = -1; s <= 1; s += 2) {
-          vec3 lp = vec3(float(s) * 9.0, uTdLampY, -lmy);
-          vec3 L = lp - tdEmWp;
-          float d2 = dot(L, L);
-          if (d2 < 49.0) {
-            float d = sqrt(d2);
-            float win = pow(clamp(1.0 - (d2 * d2) / 2401.0, 0.0, 1.0), 2.0);
-            float ndl = max(dot(tdEmN, L / max(d, 0.001)), 0.0) * 0.85 + 0.15;
-            float poleMask = smoothstep(0.28, 0.85, length(L.xz));
-            lampAcc += uTdLampW * win / (1.0 + d2) * ndl * poleMask;
-          }
-        }
-      }
-    }
-    if (abs(tdLmy + 740.0) < 22.0 && abs(tdEmWp.x) <= 288.0) {
-      float k0 = floor((tdEmWp.x + 276.0) / 24.0 + 0.5);
-      for (int dk = -1; dk <= 1; dk++) {
-        float lmx = -276.0 + (k0 + float(dk)) * 24.0;
-        if (lmx < -276.5 || lmx > 276.5 || abs(lmx) < 11.0) continue;
-        for (int s = -1; s <= 1; s += 2) {
-          float lmy = -740.0 + float(s) * 9.0;
-          vec3 lp = vec3(lmx, uTdLampY, -lmy);
-          vec3 L = lp - tdEmWp;
-          float d2 = dot(L, L);
-          if (d2 < 49.0) {
-            float d = sqrt(d2);
-            float win = pow(clamp(1.0 - (d2 * d2) / 2401.0, 0.0, 1.0), 2.0);
-            float ndl = max(dot(tdEmN, L / max(d, 0.001)), 0.0) * 0.85 + 0.15;
-            float poleMask = smoothstep(0.28, 0.85, length(L.xz));
-            lampAcc += uTdLampW * win / (1.0 + d2) * ndl * poleMask;
-          }
-        }
-      }
-    }
-    for (int i = 0; i < 4; i++) {
-      vec3 lp = uTdPlazaLamps[i];
-      if (lp.y < -900.0) continue;
-      vec3 L = lp - tdEmWp;
-      float d2 = dot(L, L);
-      if (d2 < 49.0) {
-        float d = sqrt(d2);
-        float win = pow(clamp(1.0 - (d2 * d2) / 2401.0, 0.0, 1.0), 2.0);
-        float ndl = max(dot(tdEmN, L / max(d, 0.001)), 0.0) * 0.85 + 0.15;
-        float poleMask = smoothstep(0.28, 0.85, length(L.xz));
-        lampAcc += uTdLampW * win / (1.0 + d2) * ndl * poleMask;
-      }
-    }
-    reflectedLight.directDiffuse += lampAcc * uTdLampCol * diffuseColor.rgb;
-  }
-  // TD-4l-2：餘燼亭室內解析光（0..7 掛燈、8..9 火盆、10 副爐、11..20 提燈；只在室內 AABB 內計算，白天也開）
-  if (tdInHallAABB(tdEmWp)) {
-    reflectedLight.directDiffuse += tdHallIrr(tdEmWp, tdEmN) * diffuseColor.rgb;
-  }
-}
-`;
 scene.background = null; // F-3s：天空盒（AincradSky）整個蓋滿，包括地平線以下
 scene.fog = null; // TD-4b：改由 compositeMat 以深度重建世界座標計算解析高度霧
 
@@ -512,39 +193,10 @@ pmrem.compileEquirectangularShader();
 new RGBELoader().load("../floor-001/textures/pbr/aincrad_sky_1k.hdr", (hdr) => {
   const envRT = pmrem.fromEquirectangular(hdr);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = isDayMode ? 0.40 : 0.26;
+  scene.environmentIntensity = state.isDayMode ? 0.40 : 0.26;
   hdr.dispose();
   pmrem.dispose();
 });
-
-// 貼圖真實尺寸：TECH.md §1.1（由凸紋／磚皮／紋理線距實測推算）
-const TEX_REAL_SIZE = {
-  dark_iron:    { tileM: 0.60, meanLum: 0.036 }, // 凸紋 42 px = 25 mm
-  plaster:      { tileM: 1.50, meanLum: 0.273 }, // 只借法線當鋼板微凹坑
-  castle_stone: { tileM: 2.00, meanLum: 0.208 }, // F80 不使用
-  oak_wood:     { tileM: 0.50, meanLum: 0.043 }, // F80 不使用
-};
-
-const texLoader = new THREE.TextureLoader();
-const pbrSuites = {};
-function loadPBRSuite(key) {
-  if (pbrSuites[key]) return pbrSuites[key];
-  const base = `../floor-001/textures/pbr/${key}`;
-  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const prep = (url, srgb) => {
-    const t = texLoader.load(url);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.anisotropy = maxAniso;
-    return t;
-  };
-  pbrSuites[key] = {
-    diff: prep(`${base}_diff.webp`, true),
-    nor: prep(`${base}_nor.webp`, false),
-    rough: prep(`${base}_rough.webp`, false),
-  };
-  return pbrSuites[key];
-}
 
 // TD-4l：餘燼亭室內大廳尺寸總表（map (x, y) = Three.js (x, -z)；y_abs 為絕對高度，townY = 0.4）
 const HALL = {
@@ -665,1082 +317,10 @@ const GROUND_REGIONS = {
   frostAz: [255.0, 325.0],
   frostR: [260.0, 900.0],
 };
-
-// 共用時間與日暮狀態（AV-1/BA-1：供 makeSurfaceMat 與 cloudUniforms 同步使用，避免 TDZ）
-let duskT = 0.0;
-let isDayMode = true;
-const moodUniforms = createAincradMoodUniforms();
-const tdSharedTime = { value: 0.0 };
 // F-10a：?tdFreeze=1 回歸基準模式。uTime 固定 100.0、模擬 dt = 0（NPC、遊隼、冰晶、風線、閃爍都停在 uTime = 100 的狀態）、
 // 每幀 dt 固定 1/60、天空鎖定時刻、雲海品質自動降級關閉；配合 __td.f10Reset() 讓同一機位每次拍到完全一樣的畫面。
 const TD_FREEZE = new URLSearchParams(location.search).get("tdFreeze") === "1";
 const TD_FREEZE_T = 100.0;
-const tdSharedIsDay = { value: 1.0 };
-
-// 像素尺寸換算：像素寬(m) = 2 * d * tan(39.66°) / 1600 ≈ 0.00104 * d；圖案週期 < 2 px 淡出
-// 統一表面 shader（TD-1c）：一個共用 shader，靠 uniform 切換 M1～M7 模式
-const allSurfaceMats = [];
-function makeSurfaceMat(opts) {
-  const {
-    key = "plaster",
-    tileM,
-    metalness = 0.30,
-    roughMin = 0.50,
-    roughMax = 0.72,
-    detailStrength = 0.35,
-    normalStrength = 0.35,
-    fadeNear = 6.0,
-    fadeFar = 18.0,
-    useVertexColors = true,
-    modeUp = 1,
-    modeSide = 1,
-    plateSizeUp = [12.0, 12.0],
-    secPlateSizeUp = [4.0, 4.0],
-    seamHalfWUp = 0.006,
-    secSeamHalfWUp = 0.003,
-    rivetRowOffsetUp = 0.08,
-    rivetPitchUp = 0.40,
-    rivetRUp = 0.030,
-    rivetFadeNearUp = 15.0,
-    rivetFadeFarUp = 35.0,
-    rivetsUp = 1,
-    plateSizeSide = [2.40, 1.20],
-    seamHalfWSide = 0.005,
-    rivetInsetSide = 0.050,
-    rivetPitchSide = 0.100,
-    rivetRSide = 0.020,
-    rivetFadeNearSide = 8.0,
-    rivetFadeFarSide = 18.0,
-    rivetsSide = 1,
-    polarPlateUp = 0,
-    cylCenter = [0.0, 0.0],
-    cylR = 0.0,
-    caravanOverlay = 0,
-    catwalkMask = 0,
-    gratingPitch = [0.030, 0.100],
-    f81Split = 0,
-    rustAmt = 0.45,
-    grimeAmt = 0.40,
-    rustColor = 0x7a4325,
-    streakAmt = 0.80,
-    walkArcR = 0.0,
-    walkHalfW = 3.0,
-    snowBase = 0.06,
-    frostAmt = 0.10,
-    enableFrostSector = 1,
-    noSnow = 0,
-    upAlbedoScale = 1.0,
-    age = 0.70,
-    ageRimBoost = 0.0,
-    vertexSat = 0.40,
-    rustWet = 1.0,
-    rustMacro = 0.20,
-    abrasionAmt = 0.50,
-    flakeAmt = 0.0,
-    baseY = 0.0,
-    zincPatina = 0,
-    railPolish = 0,
-    brassVerdi = 0,
-    warrenTruss = 0,
-    archedWin = 0,
-    gearLouvers = 0,
-    chainLinks = 0,
-    instHalfH = 0.0,
-    windowOn = 0,
-  } = opts;
-
-  const suite = loadPBRSuite(key);
-  const ironSuite = loadPBRSuite("dark_iron");
-  const realSpec = TEX_REAL_SIZE[key] || { tileM: 1.50, meanLum: 0.273 };
-  const useTileM = tileM || realSpec.tileM;
-  const uTriScaleVal = 1.0 / useTileM;
-
-  const mat = new THREE.MeshStandardMaterial({
-    map: suite.diff,
-    normalMap: suite.nor,
-    roughnessMap: suite.rough,
-    metalness,
-    roughness: 1.0,
-    vertexColors: useVertexColors,
-    color: useVertexColors ? 0xffffff : 0x98a6b8,
-});
-
-  const tdUniforms = {
-    uTriScale: { value: uTriScaleVal },
-    uTexMeanLum: { value: realSpec.meanLum },
-    uDetailStrength: { value: detailStrength },
-    uRoughMin: { value: roughMin },
-    uRoughMax: { value: roughMax },
-    uNormalStrength: { value: normalStrength },
-    uFadeNear: { value: fadeNear },
-    uFadeFar: { value: fadeFar },
-    uModeUp: { value: modeUp },
-    uModeSide: { value: modeSide },
-    uPlateSizeUp: { value: new THREE.Vector2(plateSizeUp[0], plateSizeUp[1]) },
-    uSecPlateSizeUp: { value: new THREE.Vector2(secPlateSizeUp[0], secPlateSizeUp[1]) },
-    uSeamHalfWUp: { value: seamHalfWUp },
-    uSecSeamHalfWUp: { value: secSeamHalfWUp },
-    uRivetRowOffsetUp: { value: rivetRowOffsetUp },
-    uRivetPitchUp: { value: rivetPitchUp },
-    uRivetRUp: { value: rivetRUp },
-    uRivetFadeNearUp: { value: rivetFadeNearUp },
-    uRivetFadeFarUp: { value: rivetFadeFarUp },
-    uRivetsUp: { value: rivetsUp },
-    uPlateSizeSide: { value: new THREE.Vector2(plateSizeSide[0], plateSizeSide[1]) },
-    uSeamHalfWSide: { value: seamHalfWSide },
-    uRivetInsetSide: { value: rivetInsetSide },
-    uRivetPitchSide: { value: rivetPitchSide },
-    uRivetRSide: { value: rivetRSide },
-    uRivetFadeNearSide: { value: rivetFadeNearSide },
-    uRivetFadeFarSide: { value: rivetFadeFarSide },
-    uRivetsSide: { value: rivetsSide },
-    uPolarPlateUp: { value: polarPlateUp },
-    uCylCenter: { value: new THREE.Vector2(cylCenter[0], cylCenter[1]) },
-    uCylR: { value: cylR },
-    uCaravanOverlay: { value: caravanOverlay },
-    uCatwalkMask: { value: catwalkMask },
-    uGratingPitch: { value: new THREE.Vector2(gratingPitch[0], gratingPitch[1]) },
-    uF81Split: { value: f81Split },
-    uRustAmt: { value: rustAmt },
-    uGrimeAmt: { value: grimeAmt },
-    uRustColor: { value: new THREE.Color(rustColor) },
-    uStreakAmt: { value: streakAmt },
-    uWalkArcR: { value: walkArcR },
-    uWalkHalfW: { value: walkHalfW },
-    uSnowBase: { value: snowBase },
-    uFrostAmt: { value: frostAmt },
-    uEnableFrostSector: { value: enableFrostSector },
-    uNoSnow: { value: noSnow },
-    uQMacroC: { value: 1.0 },
-    uQDriftCount: { value: 6 },
-    uQStreak: { value: 1.0 },
-    uQVoronoi: { value: 1.0 },
-    uQRivetsUp: { value: 1.0 },
-    uQRivetsSide: { value: 1.0 },
-    uDriftRings: { value: [
-      new THREE.Vector4(0, 0, 1048.8, 1.5),
-      new THREE.Vector4(0, 0, 1042.0, 0.8),
-      new THREE.Vector4(0, 0, 1027.5, 0.8),
-      new THREE.Vector4(0, 740.0, 300.0, 1.2),
-      new THREE.Vector4(0, -680.0, 160.0, 1.0),
-      new THREE.Vector4(0, 0, 0, 0.0),
-    ] },
-    uIronMap: { value: ironSuite.diff },
-    uIronNor: { value: ironSuite.nor },
-    uIronRough: { value: ironSuite.rough },
-    uIronScale: { value: 1.0 / TEX_REAL_SIZE.dark_iron.tileM },
-    uIronMeanLum: { value: TEX_REAL_SIZE.dark_iron.meanLum },
-    uUpAlbedoScale: { value: upAlbedoScale },
-    uTdDebug: { value: 0.0 },
-    uAge: { value: age },
-    uAgeRimBoost: { value: ageRimBoost },
-    uVertexSat: { value: vertexSat },
-    uRustWet: { value: rustWet },
-    uRustMacro: { value: rustMacro },
-    uAbrasionAmt: { value: abrasionAmt },
-    uFlakeAmt: { value: flakeAmt },
-    uBaseY: { value: baseY },
-    uQRustTail: { value: 1.0 },
-    uQFlake: { value: 1.0 },
-    uZincPatina: { value: zincPatina },
-    uRailPolish: { value: railPolish },
-    uBrassVerdi: { value: brassVerdi },
-    uWarrenTruss: { value: warrenTruss },
-    uArchedWin: { value: archedWin },
-    uGearLouvers: { value: gearLouvers },
-    uChainLinks: { value: chainLinks },
-    uInstHalfH: { value: instHalfH },
-    uWindowOn: { value: windowOn },
-    uTdWinPost: { value: 1.0 },
-    uDusk: moodUniforms.uDusk,
-    uTime: tdSharedTime,
-    uIsDay: tdSharedIsDay,
-  };
-  allSurfaceMats.push(mat);
-  mat.userData.tdParams = {
-    key, tileM: useTileM, uTriScale: uTriScaleVal, meanLum: realSpec.meanLum,
-    metalness, roughMin, roughMax, detailStrength, normalStrength, fadeNear, fadeFar,
-    modeUp, modeSide, age, ageRimBoost, vertexSat,
-  };
-  mat.userData.tdUniforms = tdUniforms;
-  mat.customProgramCacheKey = () => `td-surf-v1-${key}-${useVertexColors}`;
-
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, tdUniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uBaseY, uInstHalfH;\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;\nvarying float vInstBaseY;")
-      .replace(
-        "#include <worldpos_vertex>",
-        `#include <worldpos_vertex>
-        vec4 triLocalPos = vec4(transformed, 1.0);
-        vec3 triLocalNorm = objectNormal;
-        #ifdef USE_INSTANCING
-          triLocalPos = instanceMatrix * triLocalPos;
-          triLocalNorm = mat3(instanceMatrix) * triLocalNorm;
-          vInstBaseY = (modelMatrix * instanceMatrix * vec4(0.0, -uInstHalfH, 0.0, 1.0)).y;
-        #else
-          vInstBaseY = uBaseY;
-        #endif
-        vTriPos = (modelMatrix * triLocalPos).xyz;
-        vTriNorm = normalize(mat3(modelMatrix) * triLocalNorm);`
-      );
-    const triFn = `
-      const vec3 TD_LUMA = vec3(0.2126, 0.7152, 0.0722);
-      float tdHash(vec2 p) {
-        p = fract(p * vec2(123.34, 456.21));
-        p += dot(p, p + 45.32);
-        return fract(p.x * p.y);
-      }
-      float tdNoise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(mix(tdHash(i), tdHash(i + vec2(1.0, 0.0)), u.x),
-                   mix(tdHash(i + vec2(0.0, 1.0)), tdHash(i + vec2(1.0, 1.0)), u.x), u.y);
-      }
-      float tdFbm2(vec2 p) { return 0.65 * tdNoise(p) + 0.35 * tdNoise(p * 2.13 + 17.1); }
-      float tdLine(float d, float w) {
-        float px = max(fwidth(d), 1e-5);
-        float ww = max(w, px);
-        return (1.0 - smoothstep(ww - px, ww + px, abs(d))) * (w / ww);
-      }
-      float tdFade(float dist, float near, float far) { return 1.0 - smoothstep(near, far, dist); }
-
-      uniform float uTriScale, uTexMeanLum, uDetailStrength, uRoughMin, uRoughMax, uNormalStrength, uFadeNear, uFadeFar;
-      uniform float uModeUp, uModeSide;
-      uniform vec2 uPlateSizeUp, uSecPlateSizeUp, uPlateSizeSide, uCylCenter;
-      uniform float uSeamHalfWUp, uSecSeamHalfWUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, uRivetsUp;
-      uniform float uSeamHalfWSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, uRivetsSide;
-      uniform float uPolarPlateUp, uCylR, uCaravanOverlay, uCatwalkMask, uF81Split;
-      uniform float uRustAmt, uGrimeAmt, uStreakAmt, uWalkArcR, uWalkHalfW;
-      uniform float uSnowBase, uFrostAmt, uEnableFrostSector, uNoSnow;
-      uniform float uQMacroC, uQDriftCount, uQStreak, uQVoronoi, uQRivetsUp, uQRivetsSide;
-      uniform vec4 uDriftRings[6];
-      uniform vec3 uRustColor;
-      uniform vec2 uGratingPitch;
-      uniform sampler2D uIronMap, uIronNor, uIronRough;
-      uniform float uIronScale, uIronMeanLum, uUpAlbedoScale, uTdDebug;
-      uniform float uAge, uAgeRimBoost, uVertexSat;
-      uniform float uRustWet, uRustMacro, uAbrasionAmt, uFlakeAmt, uBaseY, uQRustTail, uQFlake;
-      uniform float uZincPatina, uRailPolish, uBrassVerdi, uWarrenTruss, uArchedWin, uGearLouvers, uChainLinks;
-      uniform float uWindowOn, uTdWinPost, uDusk, uTime, uIsDay;
-      varying vec3 vTriPos;
-      varying vec3 vTriNorm;
-      varying float vInstBaseY;
-
-      vec4 triSample(sampler2D tex, vec3 p, vec3 n, float s) {
-        vec3 w = pow(abs(n), vec3(4.0));
-        w /= max(w.x + w.y + w.z, 0.0001);
-        vec4 acc = vec4(0.0);
-        if (w.x > 0.01) acc += texture2D(tex, p.yz * s) * w.x;
-        if (w.y > 0.01) acc += texture2D(tex, p.xz * s) * w.y;
-        if (w.z > 0.01) acc += texture2D(tex, p.xy * s) * w.z;
-        return acc;
-      }
-      vec3 triWorldNormal(sampler2D nTex, vec3 p, vec3 n, float s) {
-        vec3 w = pow(abs(n), vec3(4.0));
-        w /= max(w.x + w.y + w.z, 0.0001);
-        vec3 acc = vec3(0.0);
-        if (w.x > 0.01) {
-          vec3 tnx = texture2D(nTex, p.yz * s).xyz * 2.0 - 1.0;
-          acc += vec3(n.x, tnx.y, tnx.x * (n.x >= 0.0 ? 1.0 : -1.0)) * w.x;
-        }
-        if (w.y > 0.01) {
-          vec3 tny = texture2D(nTex, p.xz * s).xyz * 2.0 - 1.0;
-          acc += vec3(tny.x, n.y, tny.y * (n.y >= 0.0 ? 1.0 : -1.0)) * w.y;
-        }
-        if (w.z > 0.01) {
-          vec3 tnz = texture2D(nTex, p.xy * s).xyz * 2.0 - 1.0;
-          acc += vec3(tnz.x * (n.z >= 0.0 ? 1.0 : -1.0), tnz.y, n.z) * w.z;
-        }
-        return normalize(acc);
-      }
-
-      float tdCaravanMask(vec3 wp3) {
-        if (uCaravanOverlay < 0.5) return 0.0;
-        float R = length(wp3.xz);
-        float az = degrees(atan(wp3.x, -wp3.z));
-        if (az < 0.0) az += 360.0;
-        float eastAz = smoothstep(65.0, 80.0, az) * (1.0 - smoothstep(145.0, 160.0, az));
-        float eastR = smoothstep(200.0, 240.0, R) * (1.0 - smoothstep(980.0, 1020.0, R));
-        float eastMask = eastAz * eastR;
-        float southAxis = (1.0 - smoothstep(5.0, 7.0, abs(wp3.x))) * step(0.0, wp3.z)
-                        * smoothstep(65.0, 85.0, R) * (1.0 - smoothstep(420.0, 460.0, R));
-        return clamp(max(eastMask, southAxis), 0.0, 1.0) * 0.85;
-      }
-
-      void evalPlateSeamRivets(vec2 pc, vec2 pSize, float seamHW, float doRivets, float rOffset, float rPitch, float rRad, float fNear, float fFar, float camDist, float dualRow, float cornerMode, out float seamOut, out float rivetOut, out float seamNearOut, out vec2 rivetGradOut, out float dSeamOut, out float dRivetOut) {
-        // T-43: skip the plate-grid evaluation only when nothing downstream uses it; a material with
-        // rustAmt > 0 still needs dSeam/dRivet for its rust and grime, so only rustAmt = 0 turns them off.
-        if (seamHW <= 0.0001 && doRivets < 0.5 && uRustAmt <= 0.001) {
-          seamOut = 0.0; rivetOut = 0.0; seamNearOut = 0.0; rivetGradOut = vec2(0.0); dSeamOut = 10.0; dRivetOut = 10.0;
-          return;
-        }
-        vec2 cell = pc / pSize;
-        vec2 local = (fract(cell) - 0.5) * pSize;
-        vec2 toEdge = 0.5 * pSize - abs(local);
-        dSeamOut = min(toEdge.x, toEdge.y);
-        seamOut = max(tdLine(toEdge.x, seamHW), tdLine(toEdge.y, seamHW));
-        seamNearOut = 1.0 - smoothstep(0.0, 0.030, dSeamOut);
-        rivetOut = 0.0;
-        dRivetOut = 10.0;
-        rivetGradOut = vec2(0.0);
-        if (doRivets > 0.5) {
-          if (cornerMode > 0.5) {
-            vec2 cOff = toEdge - vec2(rOffset);
-            float d = length(cOff);
-            dRivetOut = d;
-            float rv = 1.0 - smoothstep(rRad - fwidth(d), rRad + fwidth(d), d);
-            rivetOut = rv;
-            if (rv > 0.01) rivetGradOut = (cOff * sign(local)) / max(rRad, 1e-4);
-          } else {
-            for (int k = 0; k < 2; k++) {
-              float along = (k == 0) ? local.y : local.x;
-              float across = (k == 0) ? toEdge.x : toEdge.y;
-              float a = (fract(along / rPitch) - 0.5) * rPitch;
-              float dAcross = (dualRow > 0.5) ? (across - rOffset) : (across - rOffset);
-              if (dualRow > 0.5 && abs(across - rOffset) > rRad * 1.5) dAcross = across + rOffset;
-              float d = (dualRow > 0.5) ? length(vec2(a, abs(across - rOffset))) : length(vec2(a, across - rOffset));
-              dRivetOut = min(dRivetOut, d);
-              float rv = 1.0 - smoothstep(rRad - fwidth(d), rRad + fwidth(d), d);
-              if (rv > rivetOut) {
-                rivetOut = rv;
-                vec2 g = (k == 0) ? vec2(dAcross * sign(local.x), a) : vec2(a, dAcross * sign(local.y));
-                rivetGradOut = g / max(rRad, 1e-4);
-              }
-            }
-          }
-          rivetOut *= tdFade(camDist, fNear, fFar);
-        }
-      }
-      float tdCatwalkBridgeMask(vec3 wp3) {
-        if (uCatwalkMask < 0.5) return 1.0;
-        return step(abs(wp3.x), 3.0) * step(1040.0, wp3.z) * step(wp3.z, 1400.0) * step(-1.0, wp3.y);
-      }
-
-      float tdBarInt(float t, float p, float w) {
-        return floor(t / p) * w + clamp(mod(t, p) - (p - w), 0.0, w);
-      }
-      float tdBarFiltered(float t, float p, float w) {
-        float fw = max(fwidth(t) * 1.5, 1e-5);
-        return (tdBarInt(t + 0.5 * fw, p, w) - tdBarInt(t - 0.5 * fw, p, w)) / fw;
-      }
-
-      float tdEvalIceVoronoi(vec2 wp, float camDist) {
-        if (uQVoronoi < 0.5) return smoothstep(0.65, 0.85, tdNoise(wp / 2.5)) * 0.35 * tdFade(camDist, 15.0, 40.0);
-        vec2 g = floor(wp / 2.5), f = fract(wp / 2.5);
-        float f1 = 8.0, f2 = 8.0;
-        for (int y = -1; y <= 1; y++) {
-          for (int x = -1; x <= 1; x++) {
-            vec2 o = vec2(float(x), float(y));
-            vec2 h = vec2(tdHash(g + o), tdHash(g + o + 19.7));
-            float d = length(o + h - f);
-            if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }
-          }
-        }
-        return tdLine((f2 - f1) * 2.5, 0.004) * tdFade(camDist, 15.0, 40.0);
-      }
-
-      // tdFbm2 的分位數表（TD 以 40 萬點實測；T(c) = 讓面積等於 c 的門檻）
-      float tdSnowThreshold(float c) {
-        if (c < 0.02) return mix(1.000, 0.813, c / 0.02);
-        if (c < 0.05) return mix(0.813, 0.761, (c - 0.02) / 0.03);
-        if (c < 0.10) return mix(0.761, 0.710, (c - 0.05) / 0.05);
-        if (c < 0.20) return mix(0.710, 0.642, (c - 0.10) / 0.10);
-        if (c < 0.35) return mix(0.642, 0.565, (c - 0.20) / 0.15);
-        if (c < 0.50) return mix(0.565, 0.497, (c - 0.35) / 0.15);
-        if (c < 0.70) return mix(0.497, 0.407, (c - 0.50) / 0.20);
-        return mix(0.407, 0.0, (c - 0.70) / 0.30);
-      }
-      float tdMax3(vec3 v) { return max(v.x, max(v.y, v.z)); }
-      float tdAge() {
-        float R = length(vTriPos.xz);
-        return clamp(uAge + uAgeRimBoost * smoothstep(700.0, 1050.0, R), 0.0, 1.0);
-      }
-      const vec3 TD_WIND = vec3(0.924, 0.0, 0.382);
-      struct TdWeatherMasks {
-        float windward;
-        float lee;
-        float wet;
-        float curv;
-        float bottom;
-        float scour;
-      };
-      TdWeatherMasks tdWeatherMasks(vec3 n, vec3 wp, float seamNear, float rivet, float h) {
-        TdWeatherMasks m;
-        float wd = dot(n, -TD_WIND);
-        m.windward = smoothstep(0.15, 0.70, wd) * (1.0 - smoothstep(0.6, 0.9, n.y));
-        m.lee      = smoothstep(0.10, 0.60, -wd) * (1.0 - smoothstep(0.6, 0.9, n.y));
-        float c = length(fwidth(n)) / max(length(fwidth(wp)), 1e-4);
-        m.curv = clamp(c * 0.05, 0.0, 1.0);
-        m.bottom = 1.0 - smoothstep(0.0, 0.6, h);
-        m.wet = clamp(0.65 * seamNear + 0.55 * rivet + 0.35 * m.bottom + 0.30 * m.lee, 0.0, 1.0);
-        vec3 wPerp = vec3(-TD_WIND.z, 0.0, TD_WIND.x);
-        m.scour = tdNoise(vec2(dot(wp, wPerp) * 38.0, dot(wp, TD_WIND) * 1.6));
-        return m;
-      }
-    `;
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${triFn}`)
-      .replace(
-        "#include <map_fragment>",
-        `#ifdef USE_MAP
-        float ageW = tdAge();
-        float lumV = dot(diffuseColor.rgb, TD_LUMA);
-        diffuseColor.rgb = mix(vec3(lumV), diffuseColor.rgb, uVertexSat);
-        diffuseColor.rgb *= mix(1.0, 0.70, ageW);
-        float camDist = length(vTriPos - cameraPosition);
-        float upMix = smoothstep(0.65, 0.75, vTriNorm.y);
-        float effModeUp = (uModeUp > 1.5 && uModeUp < 2.5 && tdCatwalkBridgeMask(vTriPos) < 0.5) ? 1.0 : uModeUp;
-        if (uF81Split > 0.5 && vTriPos.y > 200.0) effModeUp = 4.0;
-        float effModeSide = (uF81Split > 0.5 && vTriPos.y > 200.0) ? 4.0 : uModeSide;
-        float activeMode = mix(effModeSide, effModeUp, upMix);
-        float caravanW = tdCaravanMask(vTriPos) * upMix;
-
-        float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0, dSeam = 10.0, dRivet = 10.0, seamDebugOut = 0.0;
-        float rustMask = 0.0, worn = 0.0, snow = 0.0, dryFrost = 0.0, streakOut = 0.0;
-        float abrasionOut = 0.0, polishOut = 0.0, lugTop = 0.0, zLossOut = 0.0, isZincOut = 0.0;
-        float winGlass = 0.0, botGrimeOut = 0.0;
-        vec3 winEmissive = vec3(0.0);
-        vec2 rivetGrad = vec2(0.0);
-        float m1Up = (effModeUp < 0.5) ? upMix : 0.0;
-        float ironW = max(caravanW, m1Up);
-        if (activeMode < 3.5 && activeMode > 2.5) {
-          // M7 薄冰鋼面（Voronoi 2.5 m 裂紋）
-          float crack = tdEvalIceVoronoi(vTriPos.xz, camDist);
-          vec3 under = diffuseColor.rgb * 0.35;
-          under = mix(under, vec3(0.06, 0.03, 0.015), 0.35 * ageW);
-          vec3 iceCol = mix(under, vec3(0.55, 0.70, 0.80), 0.55 + 0.25 * tdNoise(vTriPos.xz / 6.0));
-          diffuseColor.rgb = mix(iceCol, vec3(0.85, 0.90, 0.95), crack * 0.8);
-          dryFrost = uFrostAmt * smoothstep(0.4, 0.8, tdNoise(vTriPos.xz / 0.9 + vTriPos.y * 0.7));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.62), dryFrost * 0.45);
-        } else if (activeMode > 3.5) {
-          // M5 F81 天花板：12 m 板縫 + 48 m 主梁暗帶 + 巨觀 150/61 m，不取樣貼圖
-          vec2 pcF81 = vTriPos.xz;
-          float rF81 = length(vTriPos.xz);
-          if (upMix < 0.5 && rF81 > 900.0) {
-            // T-45-2：外圈立面沿圓周展開（6288 m = 524×12 m = 131×48 m，−X 的接縫也對得上）
-            pcF81 = vec2(atan(vTriPos.z, vTriPos.x) * (6288.0 / 6.2831853), vTriPos.y);
-          }
-          float s12, r12, sn12, ds12, dr12; vec2 rg12;
-          evalPlateSeamRivets(pcF81, vec2(12.0, 12.0), 0.008, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s12, r12, sn12, rg12, ds12, dr12);
-          vec2 gCell = abs(fract(pcF81 / 48.0) - 0.5) * 48.0;
-          float girderBand = max(1.0 - smoothstep(2.0, 2.5, gCell.x), 1.0 - smoothstep(2.0, 2.5, gCell.y));
-          float mA5 = tdFbm2(pcF81 / 150.0);
-          float mB5 = tdNoise(pcF81 / 61.0 + 7.7);
-          float drip5 = sn12 * smoothstep(0.5, 0.8, tdNoise(pcF81 / 1.8));
-          TdWeatherMasks m5 = tdWeatherMasks(normalize(vTriNorm), vTriPos, sn12, 0.0, 10.0);
-          m5.wet = max(m5.wet, drip5);
-          float rustN5 = tdNoise(vTriPos.xz * 4.0 + vTriPos.y * 3.0);
-          rustMask = smoothstep(0.30, 0.60, pow(ageW, 1.3) * (m5.wet * 0.80 + mA5 * 0.35) * (0.55 + 0.9 * rustN5));
-          float gM5 = smoothstep(0.35, 0.80, tdNoise(pcF81 / 95.0 + 5.3)) * 0.60;
-          vec3 rustCol5 = mix(vec3(0.075, 0.028, 0.013), uRustColor, 0.35 * m5.wet);
-          diffuseColor.rgb *= 0.80;
-          diffuseColor.rgb = mix(diffuseColor.rgb, rustCol5, rustMask);
-          diffuseColor.rgb *= mix(1.0, 0.72, gM5);
-          diffuseColor.rgb *= mix(1.0, 0.55, girderBand);
-          diffuseColor.rgb *= mix(1.0, 0.55, s12);
-          seam = s12;
-        } else {
-          bool isGrating = (activeMode > 1.5 && activeMode < 2.5);
-          if (uWarrenTruss > 0.5 && abs(vTriNorm.y) < 0.3) {
-            // TD-4d：F81 次桁架與吊籠解析式 Warren 桁架鏤空（12 m V 形、上下弦 0.8 m、斜桿 0.5 m）
-            float wu = (abs(vTriNorm.z) > abs(vTriNorm.x)) ? vTriPos.x : vTriPos.z;
-            float wv = mod(max(0.0, vTriPos.y - 235.0), 6.0);
-            float wChord = step(wv, 0.8) + step(6.0 - 0.8, wv);
-            float wPh = fract((wu + wv) / 12.0) * 12.0;
-            float wDiag = 1.0 - smoothstep(0.25, 0.25 + max(fwidth(wPh), 1e-4), min(wPh, 12.0 - wPh) * 0.7071);
-            float wPh2 = fract((wu - wv) / 12.0) * 12.0;
-            wDiag = max(wDiag, 1.0 - smoothstep(0.25, 0.25 + max(fwidth(wPh2), 1e-4), min(wPh2, 12.0 - wPh2) * 0.7071));
-            float wSolid = max(wChord, wDiag);
-            float wFar = smoothstep(250.0, 450.0, camDist);
-            if (wFar < 0.5) {
-              if (wSolid < 0.5) discard;
-            } else {
-              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.09, 0.11), (1.0 - wSolid) * 0.62 * wFar);
-            }
-          }
-          float grBarX = 0.0, grBarZ = 0.0, grHole = 0.0, grInter = 0.0, grCosE = 1.0, grHoleFrost = 0.0, grWeld = 0.0, grHoleW = 0.02;
-          vec2 pcSide = vec2(0.0);
-          if (isGrating) {
-            // TD-4e M6 鏤空鋼格柵：盒狀濾波 + 斜視遮擋 + 三來源鍍鋅流失
-            vec3 Vgr = normalize(cameraPosition - vTriPos);
-            grCosE = max(Vgr.y, 0.02);
-            float barWx = (uCatwalkMask > 0.5) ? 0.003 : 0.005;
-            float barHx = (uCatwalkMask > 0.5) ? 0.030 : 0.025;
-            float holeWx = max(uGratingPitch.x - barWx, 0.005);
-            float barWz = 0.005;
-            float barHz = 0.020;
-            float holeWz = max(uGratingPitch.y - barWz, 0.010);
-            grHoleW = min(holeWx, holeWz);
-            float holeVisX = clamp(1.0 - barHx * abs(Vgr.x) / grCosE / holeWx, 0.0, 1.0);
-            float holeVisZ = clamp(1.0 - barHz * abs(Vgr.z) / grCosE / holeWz, 0.0, 1.0);
-            grBarX = tdBarFiltered(vTriPos.x, uGratingPitch.x, barWx);
-            grBarZ = tdBarFiltered(vTriPos.z, uGratingPitch.y, barWz);
-            grHole = (1.0 - grBarX) * (1.0 - grBarZ) * holeVisX * holeVisZ;
-            grInter = grBarX * grBarZ;
-            float centerWear = (uCatwalkMask > 0.5)
-              ? (1.0 - smoothstep(0.45, 0.65, abs(vTriPos.x)))
-              : (uWalkArcR > 1.0 ? (1.0 - smoothstep(0.45, 0.65, abs(length(vTriPos.xz) - uWalkArcR))) : 0.0);
-            grWeld = (uCatwalkMask > 0.5)
-              ? (1.0 - smoothstep(0.10, 0.15, abs(3.0 - abs(vTriPos.x))))
-              : (uWalkArcR > 1.0 ? (1.0 - smoothstep(0.10, 0.15, abs(uWalkHalfW - abs(length(vTriPos.xz) - uWalkArcR)))) : 0.0);
-            zLossOut = clamp(max(centerWear, max(grWeld, grInter)), 0.0, 1.0);
-            dSeam = min(dSeam, mix(0.5, 0.02, max(grWeld, grInter)));
-            isZincOut = 1.0;
-            vec3 zincPatina = vec3(0.265, 0.275, 0.270);
-            vec3 bareSteel  = vec3(0.043, 0.041, 0.039);
-            diffuseColor.rgb = mix(diffuseColor.rgb, mix(zincPatina, bareSteel, zLossOut), 0.35);
-          } else {
-            vec4 texD = triSample(map, vTriPos, vTriNorm, uTriScale);
-            float fadeD = tdFade(camDist, uFadeNear, uFadeFar);
-            float ratio = clamp(dot(texD.rgb, TD_LUMA) / uTexMeanLum, 0.35, 1.80);
-            float detail = mix(1.0, ratio, uDetailStrength * mix(0.30, 1.0, fadeD));
-            if (ironW > 0.01) {
-              vec4 ironD = triSample(uIronMap, vTriPos, vTriNorm, uIronScale);
-              float fadeI = tdFade(camDist, 8.0, 22.0);
-              float ratioI = clamp(dot(ironD.rgb, TD_LUMA) / uIronMeanLum, 0.35, 1.80);
-              float detailI = mix(1.0, ratioI, 0.85 * mix(0.30, 1.0, fadeI));
-              detail = mix(detail, detailI, ironW);
-            }
-            diffuseColor.rgb *= detail;
-            diffuseColor.rgb *= mix(1.0, uUpAlbedoScale, upMix);
-
-            vec2 pcUp = vTriPos.xz;
-            if (uPolarPlateUp > 0.5) {
-              float rad = length(vTriPos.xz);
-              float ang = atan(vTriPos.z, vTriPos.x);
-              pcUp = vec2(rad * ang, rad);
-            }
-            float seamUp = 0.0, rivetUp = 0.0, seamNearUp = 0.0, dSeamUp = 10.0, dRivetUp = 10.0; vec2 rgUp = vec2(0.0);
-            if (effModeUp < 1.5) {
-              float isCorner = (effModeUp < 0.5) ? 1.0 : 0.0;
-              evalPlateSeamRivets(pcUp, uPlateSizeUp, uSeamHalfWUp, uRivetsUp * uQRivetsUp, uRivetRowOffsetUp, uRivetPitchUp, uRivetRUp, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, isCorner, seamUp, rivetUp, seamNearUp, rgUp, dSeamUp, dRivetUp);
-              if (uSecPlateSizeUp.x > 0.5) {
-                float s2, r2, sn2, ds2, dr2; vec2 rg2;
-                evalPlateSeamRivets(pcUp, uSecPlateSizeUp, uSecSeamHalfWUp, 0.0, 0.0, 1.0, 0.01, 5.0, 10.0, camDist, 0.0, 0.0, s2, r2, sn2, rg2, ds2, dr2);
-                seamUp = max(seamUp, s2 * 0.75);
-                seamNearUp = max(seamNearUp, sn2 * 0.5);
-                dSeamUp = min(dSeamUp, ds2);
-              }
-            }
-            float uSide = (uCylR > 1.0)
-              ? (atan(vTriPos.z - uCylCenter.y, vTriPos.x - uCylCenter.x) * uCylR)
-              : (abs(vTriNorm.x) > abs(vTriNorm.z) ? vTriPos.z : vTriPos.x);
-            pcSide = vec2(uSide, vTriPos.y);
-            float seamSide = 0.0, rivetSide = 0.0, seamNearSide = 0.0, dSeamSide = 10.0, dRivetSide = 10.0; vec2 rgSide = vec2(0.0);
-            if (effModeSide < 1.5) {
-              evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide * uQRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, 0.0, seamSide, rivetSide, seamNearSide, rgSide, dSeamSide, dRivetSide);
-            }
-            seam = mix(seamSide, seamUp, upMix);
-            rivet = mix(rivetSide, rivetUp, upMix);
-            rivetGrad = mix(rgSide, rgUp, upMix);
-            seamNear = mix(seamNearSide, seamNearUp, upMix);
-            dSeam = mix(dSeamSide, dSeamUp, upMix);
-            dRivet = mix(dRivetSide, dRivetUp, upMix);
-            edgeWear = seamNear * smoothstep(0.55, 0.75, tdNoise(mix(pcSide, pcUp, upMix) / 0.35));
-          }
-
-          // TD-1W §W4.1–W4.3 共用風化層（M1/M2/M3/M6 共用，取代 TD-1e 純噪點鏽）
-          vec2 wp = vTriPos.xz;
-          float macroA = tdFbm2(wp / 37.0);
-          float grimeMask = smoothstep(0.35, 0.80, tdNoise(wp / 23.0 + 5.3)) * uGrimeAmt;
-
-          if (!isGrating) {
-            if (uWalkArcR > 1.0 && upMix > 0.5) {
-              float distC = abs(length(wp) - uWalkArcR);
-              float wb = 1.0 - smoothstep(uWalkHalfW, uWalkHalfW + 1.5, distC);
-              worn = wb * smoothstep(0.30, 0.70, tdNoise(wp / 1.7));
-            } else if (caravanW > 0.05) {
-              float wb = clamp(caravanW / 0.85, 0.0, 1.0);
-              worn = wb * smoothstep(0.30, 0.70, tdNoise(wp / 1.7));
-            }
-          }
-
-          vec3 wNorm = normalize(vTriNorm);
-          TdWeatherMasks wm = tdWeatherMasks(wNorm, vTriPos, seamNear, rivet, vTriPos.y - vInstBaseY);
-          if (uZincPatina > 0.5 && !isGrating) {
-            float zincM4 = tdFbm2(wp / 0.35 + vTriPos.y * 1.7);
-            zLossOut = smoothstep(1.0 - ageW - 0.08, 1.0 - ageW + 0.08, zincM4);
-            isZincOut = 1.0;
-            vec3 zincPatina4 = vec3(0.265, 0.275, 0.270);
-            vec3 bareSteel4  = vec3(0.043, 0.041, 0.039);
-            diffuseColor.rgb = mix(diffuseColor.rgb, mix(zincPatina4, bareSteel4, zLossOut), 0.6);
-          }
-          if (isGrating) {
-            wm.wet = max(wm.wet, 0.9 * grInter);
-          }
-          if (!isGrating && ironW > 0.01) {
-            float nIz = triSample(uIronNor, vTriPos, vTriNorm, uIronScale).z * 2.0 - 1.0;
-            float lugEdge = (1.0 - smoothstep(0.86, 0.97, nIz)) * ironW;
-            wm.wet = max(wm.wet, 0.6 * lugEdge);
-            lugTop = smoothstep(0.97, 0.995, nIz) * worn * ironW;
-          }
-          if (!isGrating && uQRustTail > 0.5 && effModeUp > 0.5 && effModeUp < 1.5 && uRivetsUp * uQRivetsUp > 0.5 && upMix > 0.5) {
-            float tail = 0.0;
-            for (int i = 1; i <= 2; i++) {
-              vec2 back = wp - TD_WIND.xz * (0.07 * float(i));
-              float sT, rT, snT, dsT, drT; vec2 gT;
-              evalPlateSeamRivets(back, uPlateSizeUp, uSeamHalfWUp, uRivetsUp * uQRivetsUp, uRivetRowOffsetUp, uRivetPitchUp,
-                                  uRivetRUp * 1.4, uRivetFadeNearUp, uRivetFadeFarUp, camDist, 1.0, 0.0, sT, rT, snT, gT, dsT, drT);
-              tail = max(tail, rT * (1.0 - 0.35 * float(i)));
-            }
-            wm.wet = max(wm.wet, 0.8 * tail);
-          }
-
-          float isM3Side = (effModeSide > 0.5 && effModeSide < 1.5) ? (1.0 - upMix) : 0.0;
-          float effRustWet = mix(uRustWet, 1.0, isM3Side);
-          float effRustMacro = mix(uRustMacro, 0.20, isM3Side);
-          float effAbrAmt = mix(uAbrasionAmt, 1.0, isM3Side);
-          float effFlakeAmt = mix(uFlakeAmt, 1.0, isM3Side);
-
-          abrasionOut = wm.windward * ageW * (0.55 + 0.45 * wm.scour) * effAbrAmt;
-          // TD-4e：鏽只從接縫、鉚釘或格柵焊點／交叉點長出來（噪點加在距離上）
-          float wRust = mix(0.015, 0.14, pow(ageW, 1.3)) * (0.6 + 0.8 * macroA);
-          float dNoiseR = tdNoise(wp * 22.0 + vTriPos.y * 7.0) - 0.5;
-          float dN = dSeam + 0.035 * dNoiseR;
-          float rustSeam = 1.0 - smoothstep(0.4 * wRust, wRust, dN);
-          float dRN = dRivet + 0.015 * dNoiseR;
-          float rustRiv = 1.0 - smoothstep(0.02, 0.02 + 0.6 * wRust, dRN);
-          if (isGrating) {
-            float grRustNear = max(grWeld, (camDist < 4.0) ? grInter : 0.0);
-            rustSeam = max(rustSeam, grRustNear * pow(ageW, 1.1));
-          }
-          float rustEnable = smoothstep(0.0, 0.02, uRustAmt);
-          rustMask = clamp(max(rustSeam, rustRiv) + 0.5 * wm.lee * rustSeam * upMix, 0.0, 1.0) * (1.0 - 0.7 * abrasionOut) * (1.0 - worn) * rustEnable;
-          vec3 rustCol = mix(vec3(0.075, 0.028, 0.013), uRustColor, 0.35 * wm.wet);
-          diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, 0.10 * macroA * ageW * effRustMacro * rustEnable);
-          if (isGrating && camDist >= 4.0) {
-            diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, 0.08 * ageW * grInter);
-          }
-          diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, rustMask);
-          seamDebugOut = clamp(max(1.0 - dSeam / 0.15, 1.0 - dRivet / 0.15), 0.0, 1.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.107, 0.110), abrasionOut * 0.8);
-          if (!isGrating && uQFlake > 0.5 && effFlakeAmt > 0.01) {
-            float flake = (1.0 - step(0.3, abs(wNorm.y))) * seamNear * smoothstep(0.62, 0.78, tdNoise(pcSide / 0.12)) * ageW * effFlakeAmt;
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.040, 0.036, 0.034), flake);
-          }
-          diffuseColor.rgb *= mix(1.0, 0.72, grimeMask);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), worn * 0.45);
-          if (lugTop > 0.01) {
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.33, 0.34) * 0.6, lugTop);
-          }
-          if (uBrassVerdi > 0.5) {
-            float verdiA = clamp((0.35 + 0.45 * ageW) * (0.55 + 0.45 * tdNoise(wp * 4.0 + vTriPos.y * 2.0)), 0.0, 1.0);
-            diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, verdiA);
-          }
-          if (uRailPolish > 0.5 && !isGrating) {
-            polishOut = smoothstep(0.55, 0.85, wNorm.y) * (0.7 + 0.3 * tdNoise(wp * 3.0));
-            vec3 polCol = (uBrassVerdi > 0.5) ? vec3(0.55, 0.40, 0.18) : vec3(0.30, 0.31, 0.32);
-            diffuseColor.rgb = mix(diffuseColor.rgb, polCol, polishOut);
-            rustMask *= (1.0 - polishOut);
-          }
-
-          if (!isGrating && abs(vTriNorm.y) < 0.3 && uStreakAmt * uQStreak > 0.01) {
-            float below = uPlateSizeSide.y - fract(pcSide.y / uPlateSizeSide.y) * uPlateSizeSide.y;
-            float streak = tdNoise(vec2(pcSide.x * 9.0, pcSide.y * 0.35)) * tdNoise(vec2(pcSide.x * 2.3 + 3.1, 0.0));
-            streakOut = smoothstep(0.35, 0.75, streak) * (1.0 - smoothstep(0.0, 1.2, below)) * smoothstep(0.20, 0.40, rustSeam) * uStreakAmt * uQStreak * (0.4 + 0.6 * wm.lee) * (ageW / 0.7);
-            diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, clamp(streakOut * 0.85, 0.0, 1.0));
-          }
-          if (uWindowOn > 0.5 && abs(vTriNorm.y) < 0.3) {
-            float hBot = max(0.0, vTriPos.y - uBaseY);
-            botGrimeOut = 1.0 - smoothstep(0.0, 1.5, hBot);
-            diffuseColor.rgb *= mix(0.62, 1.0, 1.0 - botGrimeOut);
-            if (uTdWinPost > 0.5) {
-              #ifdef USE_COLOR
-                const vec3 WIN_A = vec3(0.0203, 0.0343, 0.0545);
-                const vec3 WIN_B = vec3(0.0242, 0.0382, 0.0578);
-                vec3 vc = vColor.rgb;
-                float isWin = max(step(tdMax3(abs(vc - WIN_A)), 0.004), step(tdMax3(abs(vc - WIN_B)), 0.004));
-                if (isWin > 0.5) {
-                  // 改寫自 floor-041 harbour.js（michaelthwan, LICENSE-CODE）：依頂點色辨識窗帶＋程序化窗格
-                  float cellX = floor(pcSide.x / 1.8);
-                  float inX = fract(pcSide.x / 1.8) * 1.8;
-                  float inY = mod(vTriPos.y, 3.0);
-                  float pane = step(0.3, inX) * step(inX, 1.5);
-                  float archTop = (uArchedWin > 0.5 && inY > 2.4) ? step(length(vec2(inX - 0.9, inY - 2.4)), 0.6) : 1.0;
-                  pane *= archTop;
-                  float frame = clamp(tdLine(inX - 0.3, 0.04) + tdLine(inX - 1.5, 0.04), 0.0, 1.0);
-                  float winPane = pane * (1.0 - frame);
-                  float lit = step(tdHash(vec2(cellX, floor(vTriPos.y / 3.0)) + 17.3), mix(0.25, 0.70, uDusk));
-                  float flick = 0.92 + 0.08 * tdNoise(vec2(cellX * 3.1, uTime * 0.7));
-                  vec3 warm = vec3(1.0, 0.55, 0.22);
-                  winEmissive = winPane * lit * flick * warm * mix(0.8, 3.0, uDusk);
-                  winGlass = winPane * (1.0 - lit);
-                  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03), winGlass);
-                }
-              #endif
-            }
-          }
-
-          if (uGearLouvers > 0.5 && abs(vTriNorm.y) < 0.3) {
-            float inBand = step(12.0, vTriPos.y) * step(vTriPos.y, 20.0) + step(36.0, vTriPos.y) * step(vTriPos.y, 44.0);
-            if (inBand > 0.5) {
-              float lPh = fract(vTriPos.y / 0.4);
-              float slatDark = 1.0 - smoothstep(0.0, 0.25, lPh);
-              diffuseColor.rgb *= mix(1.0, 0.35, slatDark);
-            }
-          }
-          if (uChainLinks > 0.5) {
-            float cPh = fract(vTriPos.y / 0.45);
-            float linkGap = smoothstep(0.35, 0.48, abs(cPh - 0.5));
-            diffuseColor.rgb *= mix(0.28, 1.0, 1.0 - linkGap * 0.7);
-          }
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), edgeWear * 0.40);
-          diffuseColor.rgb *= mix(1.0, 0.45, seam);
-          diffuseColor.rgb *= mix(1.0, 1.18, rivet);
-
-          if (isGrating) {
-            float edgeBand = (uCatwalkMask > 0.5) ? smoothstep(2.0, 2.8, abs(wp.x)) : 0.5;
-            grHoleFrost = smoothstep(0.55, 0.75, tdNoise(wp / 0.6)) * (0.25 + 0.75 * edgeBand) * ageW;
-            float bridgeOverCloud = (uCatwalkMask > 0.5 && tdCatwalkBridgeMask(vTriPos) > 0.5) ? 1.0 : 0.0;
-            vec3 belowCol = mix(vec3(0.06, 0.07, 0.10), vec3(0.50, 0.55, 0.62), uIsDay);
-            vec3 holeCol = (bridgeOverCloud > 0.5) ? (belowCol * pow(grCosE, 0.5)) : vec3(0.02);
-            float hxC = abs(fract(vTriPos.x / uGratingPitch.x) - 0.5) * uGratingPitch.x;
-            float hzC = abs(fract(vTriPos.z / uGratingPitch.y) - 0.5) * uGratingPitch.y;
-            float holeEdgeDist = max(0.0, 0.5 * grHoleW - max(hxC, hzC));
-            float frostRim = grHoleFrost * (1.0 - smoothstep(0.0, 0.25, holeEdgeDist / max(grHoleW, 1e-4)));
-            holeCol = mix(holeCol, vec3(0.65), frostRim * 0.5);
-            diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.85, 1.0, grCosE), holeCol, grHole);
-          }
-
-          // TD-4e：雪依風向堆積（背風遮蔽 + 路緣積雪 + 順風條紋 + 柔邊 ±0.07）
-          if (uNoSnow < 0.5) {
-          float frostSec = 0.0;
-          if (uEnableFrostSector > 0.5) {
-            float azS = degrees(atan(vTriPos.x, -vTriPos.z));
-            if (azS < 0.0) azS += 360.0;
-            float radS = length(vTriPos.xz);
-            frostSec = smoothstep(240.0, 255.0, azS) * (1.0 - smoothstep(325.0, 340.0, azS))
-                     * smoothstep(220.0, 260.0, radS) * (1.0 - smoothstep(900.0, 940.0, radS));
-          }
-          float upSnow = smoothstep(0.75, 0.95, vTriNorm.y);
-          float shelter = 0.0;
-          if (uTdRoofOn > 0.5 && upSnow > 0.01) {
-            for (int si = 0; si < 4; si++) {
-              float dUp = (si == 0) ? 2.0 : ((si == 1) ? 4.0 : ((si == 2) ? 8.0 : 16.0));
-              vec2 pUp = wp - TD_WIND.xz * dUp;
-              vec2 uvR = vec2(pUp.x + 1060.0, 1060.0 - pUp.y) / 2120.0;
-              float hR = texture2D(uTdRoofTex, uvR).r - uTdRoofOff;
-              shelter = max(shelter, smoothstep(0.0, 1.0, (hR - vTriPos.y) / (0.35 * dUp)));
-            }
-          }
-          float kerbDrift = 0.0, kerbPile = 0.0;
-          if (uCatwalkMask > 0.5 && tdCatwalkBridgeMask(vTriPos) > 0.5) {
-            float dK = max(0.0, wp.x - (-3.0));
-            kerbDrift = exp(-dK / 0.9);
-            kerbPile = 1.0 - smoothstep(0.0, 0.3, max(0.0, 3.0 - wp.x));
-          } else if (uWalkArcR > 1.0) {
-            float rW = length(wp);
-            float windDotR = dot(normalize(wp), TD_WIND.xz);
-            float dIn = max(0.0, rW - 1027.5);
-            float dOut = max(0.0, 1042.5 - rW);
-            kerbDrift = (windDotR >= 0.0) ? exp(-dIn / 0.9) : exp(-dOut / 0.9);
-            kerbPile = (windDotR >= 0.0) ? (1.0 - smoothstep(0.0, 0.3, dOut)) : (1.0 - smoothstep(0.0, 0.3, dIn));
-          }
-          float exposed = (1.0 - shelter) * smoothstep(0.25, 0.75, tdNoise(wp * 0.35));
-          vec3 wPerpS = vec3(-TD_WIND.z, 0.0, TD_WIND.x);
-          float snowNoise = tdFbm2(vec2(dot(vTriPos, wPerpS) / 2.2, dot(vTriPos, TD_WIND) / 9.0));
-          float drift = 0.0;
-          for (int i = 0; i < 6; i++) {
-            if (float(i) >= uQDriftCount) break;
-            vec4 drRing = uDriftRings[i];
-            if (drRing.w <= 0.0) continue;
-            float dr = abs(length(vTriPos.xz - drRing.xy) - drRing.z);
-            drift = max(drift, 1.0 - smoothstep(0.0, drRing.w, dr));
-          }
-          float cov = uSnowBase + frostSec * 0.35 + 0.55 * shelter + 0.75 * kerbDrift + 0.60 * kerbPile + drift * 0.85 - 0.35 * exposed;
-          float snowT = tdSnowThreshold(clamp(cov, 0.0, 1.0));
-          float snowA = upSnow * smoothstep(snowT - 0.07, snowT + 0.07, snowNoise) * (1.0 - worn);
-          if (isGrating) {
-            float holeFill = smoothstep(0.85, 1.0, cov);
-            snow = mix(snowA * (1.0 - grHole), snowA, holeFill);
-          } else {
-            snow = snowA;
-          }
-          float thinSnow = (1.0 - abs(2.0 * snow - 1.0)) * step(0.02, snow);
-          vec3 snowAlbedo = mix(vec3(0.70, 0.73, 0.76), vec3(0.55, 0.58, 0.62), thinSnow * 0.40);
-          diffuseColor.rgb = mix(diffuseColor.rgb, snowAlbedo, snow);
-          float effFrost = mix(uFrostAmt, 0.35, frostSec);
-          dryFrost = effFrost * smoothstep(0.4, 0.8, tdNoise(wp / 0.9 + vTriPos.y * 0.7));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.62), dryFrost * 0.45);
-          }
-        }
-        #endif`
-      )
-      .replace(
-        "#include <roughnessmap_fragment>",
-        `float roughnessFactor = roughness;
-        #ifdef USE_ROUGHNESSMAP
-        if (activeMode > 2.5 && activeMode < 3.5) {
-          float crk = tdEvalIceVoronoi(vTriPos.xz, camDist);
-          roughnessFactor = mix(0.08, 0.45, clamp(crk + dryFrost, 0.0, 1.0));
-        } else if (activeMode > 3.5) {
-          roughnessFactor = 0.70;
-        } else {
-          vec4 texR = triSample(roughnessMap, vTriPos, vTriNorm, uTriScale);
-          roughnessFactor = mix(uRoughMin, uRoughMax, texR.g);
-          if (ironW > 0.01) {
-            vec4 ironR = triSample(uIronRough, vTriPos, vTriNorm, uIronScale);
-            roughnessFactor = mix(roughnessFactor, mix(0.42, 0.78, ironR.g), ironW);
-          }
-          if (isZincOut > 0.5) roughnessFactor = mix(0.72, 0.55, zLossOut);
-          roughnessFactor = mix(roughnessFactor, 0.92, rustMask);
-          roughnessFactor = mix(roughnessFactor, 0.66, abrasionOut);
-          roughnessFactor = mix(roughnessFactor, 0.32, worn * 0.6);
-          roughnessFactor = mix(roughnessFactor, 0.30, lugTop);
-          if (polishOut > 0.01) roughnessFactor = mix(roughnessFactor, (uBrassVerdi > 0.5) ? 0.28 : 0.25, polishOut);
-          roughnessFactor = mix(roughnessFactor, 0.35, edgeWear);
-          roughnessFactor = mix(roughnessFactor, 0.85, seam);
-          roughnessFactor = mix(roughnessFactor, 0.78, snow);
-          roughnessFactor = mix(roughnessFactor, 0.55, dryFrost);
-          if (botGrimeOut > 0.01) roughnessFactor = mix(roughnessFactor, 0.88, botGrimeOut);
-          if (winGlass > 0.01) roughnessFactor = mix(roughnessFactor, 0.08, winGlass);
-        }
-        #endif`
-      )
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
-        #ifdef USE_MAP
-        totalEmissiveRadiance += winEmissive;
-        #endif`
-      )
-      .replace(
-        "#include <metalnessmap_fragment>",
-        `#include <metalnessmap_fragment>
-        if (isZincOut > 0.5) metalnessFactor = mix(0.20, 0.60, zLossOut);
-        metalnessFactor = mix(metalnessFactor, 0.05, rustMask);
-        metalnessFactor = mix(metalnessFactor, 0.55, abrasionOut);
-        metalnessFactor = mix(metalnessFactor, 0.85, lugTop);
-        if (polishOut > 0.01) metalnessFactor = mix(metalnessFactor, (uBrassVerdi > 0.5) ? 1.0 : 0.90, polishOut);
-        metalnessFactor = mix(metalnessFactor, 0.0, snow);
-        if (activeMode > 2.5 && activeMode < 3.5) metalnessFactor = 0.0;`
-      )
-      .replace(
-        "#include <normal_fragment_maps>",
-        `#ifdef USE_NORMALMAP_TANGENTSPACE
-        float camDistN = length(vTriPos - cameraPosition);
-        float fadeDN = tdFade(camDistN, uFadeNear, uFadeFar);
-        float upMixN = smoothstep(0.65, 0.75, vTriNorm.y);
-        float effUpN = (uModeUp > 1.5 && uModeUp < 2.5 && tdCatwalkBridgeMask(vTriPos) < 0.5) ? 1.0 : uModeUp;
-        if (uF81Split > 0.5 && vTriPos.y > 200.0) effUpN = 4.0;
-        float effSideN = (uF81Split > 0.5 && vTriPos.y > 200.0) ? 4.0 : uModeSide;
-        float actN = mix(effSideN, effUpN, upMixN);
-        if (actN < 1.5) {
-          vec3 worldN = triWorldNormal(normalMap, vTriPos, normalize(vTriNorm), uTriScale);
-          float nStr = uNormalStrength * fadeDN * (1.0 - snow);
-          float ironWN = max(caravanW, (effUpN < 0.5) ? upMixN : 0.0);
-          if (ironWN > 0.01) {
-            vec3 worldNI = triWorldNormal(uIronNor, vTriPos, normalize(vTriNorm), uIronScale);
-            worldN = normalize(mix(worldN, worldNI, ironWN));
-            nStr = mix(nStr, 0.80 * tdFade(camDistN, 8.0, 22.0) * (1.0 - snow), ironWN);
-          }
-          if (rivet > 0.01) {
-            vec3 rPerturb = (upMixN > 0.5)
-              ? vec3(rivetGrad.x, 0.0, rivetGrad.y)
-              : ((abs(vTriNorm.x) > abs(vTriNorm.z)) ? vec3(0.0, rivetGrad.y, rivetGrad.x) : vec3(rivetGrad.x, rivetGrad.y, 0.0));
-            worldN = normalize(worldN + rPerturb * 0.6 * rivet);
-          }
-          vec3 viewPerturb = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);
-          normal = normalize(mix(normal, viewPerturb, nStr));
-        }
-        if (camDistN < 30.0 && snow > 0.01 && snow < 0.99) {
-          vec2 gS = vec2(dFdx(snow), dFdy(snow));
-          vec3 vp = -vViewPosition;
-          vec3 dxVp = dFdx(vp) / max(length(dFdx(vp)), 1e-5);
-          vec3 dyVp = dFdy(vp) / max(length(dFdy(vp)), 1e-5);
-          vec3 bumpN = normalize(normal - 0.35 * (gS.x * dxVp + gS.y * dyVp) / max(length(fwidth(vp)), 1e-3) * 0.02);
-          normal = normalize(mix(normal, bumpN, snow * (1.0 - snow) * 4.0));
-        }
-        if (uGearLouvers > 0.5 && abs(vTriNorm.y) < 0.3) {
-          float inBandN = step(12.0, vTriPos.y) * step(vTriPos.y, 20.0) + step(36.0, vTriPos.y) * step(vTriPos.y, 44.0);
-          if (inBandN > 0.5) {
-            vec3 tiltV = normalize((viewMatrix * vec4(0.0, -0.5, 0.0, 0.0)).xyz);
-            normal = normalize(normal + tiltV * 0.45);
-          }
-        }
-        #endif`
-      )
-      .replace(
-        "#include <opaque_fragment>",
-        `#ifdef USE_MAP
-        if (uTdDebug > 0.5) {
-          if (uTdDebug < 1.5)      outgoingLight = diffuseColor.rgb;
-          else if (uTdDebug < 2.5) outgoingLight = vec3(snow);
-          else if (uTdDebug < 3.5) outgoingLight = vec3(clamp(rustMask + streakOut, 0.0, 1.0));
-          else if (uTdDebug < 4.5) outgoingLight = vec3(abrasionOut, clamp(max(polishOut, max(worn, lugTop)), 0.0, 1.0), 0.0);
-          else if (uTdDebug < 5.5) outgoingLight = vec3(ageW);
-          else                     outgoingLight = vec3(seamDebugOut);
-        }
-        #endif
-        if (uTdDbgLight == 1) outgoingLight = vec3(tdSunVisOut);
-        else if (uTdDbgLight == 2) outgoingLight = vec3(tdAmbVisOut);
-        #include <opaque_fragment>`
-      );
-  };
-  return mat;
-}
-
-const pbrMats = {
-  checkerPlateWalkway: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.70,
-    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
-    modeUp: 0, modeSide: 1, plateSizeUp: [2.44, 1.22], secPlateSizeUp: [0, 0], seamHalfWUp: 0.003,
-    rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0,
-    polarPlateUp: 1, rustAmt: 0.35, grimeAmt: 0.50, rustColor: 0x7a4325, streakAmt: 0.80, walkArcR: 1035.0, walkHalfW: 3.0,
-    upAlbedoScale: 0.65, age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 0.9, rustMacro: 0.25, abrasionAmt: 0.6, flakeAmt: 0.0, baseY: 6.0,
-  }),
-  checkerPlateRoute: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.70,
-    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
-    modeUp: 0, modeSide: 1, plateSizeUp: [1.22, 2.44], secPlateSizeUp: [0, 0], seamHalfWUp: 0.003,
-    rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0,
-    rustAmt: 0.35, grimeAmt: 0.50, rustColor: 0x7a4325, streakAmt: 0.80,
-    upAlbedoScale: 0.65, age: 0.55, ageRimBoost: 0.20, vertexSat: 0.40,
-    rustWet: 0.9, rustMacro: 0.25, abrasionAmt: 0.6, flakeAmt: 0.0, baseY: 0.0,
-  }),
-  hullSlab: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
-    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
-    modeUp: 1, modeSide: 1, caravanOverlay: 1,
-    rustAmt: 0.45, grimeAmt: 0.40, rustColor: 0x7a4325, streakAmt: 0.80, walkHalfW: 4.0,
-    upAlbedoScale: 0.65, age: 0.50, ageRimBoost: 0.30, vertexSat: 0.40,
-    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.0,
-  }),
-  hullTown: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
-    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
-    modeUp: 1, modeSide: 1, secPlateSizeUp: [3.0, 3.0],
-    snowBase: 0.02, frostAmt: 0.03, enableFrostSector: 0,
-    upAlbedoScale: 0.65, age: 0.30, ageRimBoost: 0.0, vertexSat: 0.55,
-    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.4, windowOn: 1, archedWin: 1,
-  }),
-  hullGearwork: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
-    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
-    modeUp: 1, modeSide: 1, cylCenter: [0.0, -680.0], cylR: 160.0,
-    upAlbedoScale: 0.65, age: 0.70, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.0, windowOn: 1, gearLouvers: 1,
-  }),
-  gearChain: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.65, roughMin: 0.42, roughMax: 0.68,
-    detailStrength: 0.25, normalStrength: 0.25, fadeNear: 6.0, fadeFar: 18.0,
-    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
-    rustAmt: 0.55, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.0,
-    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40, chainLinks: 1,
-  }),
-  hullDefault: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
-    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
-    modeUp: 1, modeSide: 1,
-    upAlbedoScale: 0.65, age: 0.70, ageRimBoost: 0.0, vertexSat: 0.60,
-    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.0, windowOn: 1,
-  }),
-  instancedSteel: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
-    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
-    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
-    rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
-    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1,
-  }),
-  instancedTruss: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
-    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
-    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
-    rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
-    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, instHalfH: 12.0,
-  }),
-  instancedPost: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
-    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
-    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
-    rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
-    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, instHalfH: 0.55,
-  }),
-  instancedGirder: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
-    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
-    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
-    rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
-    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, instHalfH: 2.75,
-  }),
-  instancedGirderWarren: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
-    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
-    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
-    rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
-    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, warrenTruss: 1, instHalfH: 3.0,
-  }),
-  instancedRail: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.75,
-    detailStrength: 0.30, normalStrength: 0.30, fadeNear: 6.0, fadeFar: 18.0,
-    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, seamHalfWSide: 0.0, rivetsUp: 0, rivetsSide: 0, secPlateSizeUp: [0, 0],
-    rustAmt: 0.60, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 0.60,
-    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 0.9, rustMacro: 0.20, abrasionAmt: 1.0, flakeAmt: 0.5, baseY: 0.0, zincPatina: 1, railPolish: 1,
-  }),
-  hullF079: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
-    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
-    modeUp: 1, modeSide: 1, rustAmt: 0.55, grimeAmt: 0.30, rustColor: 0x6b3a1e, streakAmt: 1.0,
-    upAlbedoScale: 0.65, age: 1.00, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 1.0, rustMacro: 0.30, abrasionAmt: 0.5, flakeAmt: 0.0, baseY: 0.0,
-  }),
-  ice: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.48, roughMax: 0.70,
-    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
-    modeUp: 3, modeSide: 1, snowBase: 0.06, frostAmt: 0.20, enableFrostSector: 0,
-    age: 0.70, ageRimBoost: 0.0, vertexSat: 0.40,
-  }),
-  gratingCatwalk: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.72,
-    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
-    modeUp: 2, modeSide: 1, catwalkMask: 1, gratingPitch: [0.030, 0.100],
-    age: 0.90, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 1.2, rustMacro: 0.10, abrasionAmt: 0.7, flakeAmt: 0.0, baseY: 0.15, railPolish: 1,
-  }),
-  gratingVent: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.72,
-    detailStrength: 0.30, normalStrength: 0.20, fadeNear: 6.0, fadeFar: 18.0,
-    useVertexColors: false, modeUp: 2, modeSide: 2, gratingPitch: [0.080, 0.160],
-    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 1.2, rustMacro: 0.10, abrasionAmt: 0.7, flakeAmt: 0.0, baseY: 0.0,
-  }),
-  checkerInstanced: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.45, roughMin: 0.48, roughMax: 0.70,
-    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
-    useVertexColors: false, modeUp: 0, modeSide: 0, plateSizeUp: [2.0, 2.0], secPlateSizeUp: [0, 0],
-    rivetsUp: 1, rivetRowOffsetUp: 0.050, rivetPitchUp: 1.22, rivetRUp: 0.010, rivetFadeNearUp: 5.0, rivetFadeFarUp: 12.0, rivetsSide: 0,
-    age: 0.75, ageRimBoost: 0.0, vertexSat: 0.40,
-    rustWet: 0.9, rustMacro: 0.25, abrasionAmt: 0.6, flakeAmt: 0.0, baseY: 0.0,
-  }),
-  rivetStrip: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.35, roughMin: 0.48, roughMax: 0.72,
-    detailStrength: 0.25, normalStrength: 0.25, fadeNear: 6.0, fadeFar: 18.0,
-    useVertexColors: false, modeUp: 1, modeSide: 1, seamHalfWUp: 0.0, secPlateSizeUp: [0, 0], rivetsUp: 1, rivetsSide: 0,
-    age: 0.80, ageRimBoost: 0.0, vertexSat: 0.40,
-  }),
-  hullPillarsF81: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.30, roughMin: 0.50, roughMax: 0.72,
-    detailStrength: 0.35, normalStrength: 0.35, fadeNear: 6.0, fadeFar: 18.0,
-    modeUp: 1, modeSide: 1, f81Split: 1,
-    age: 0.85, ageRimBoost: 0.0, vertexSat: 0.40,
-  }),
-  f81Ceiling: makeSurfaceMat({
-    key: "plaster", tileM: 1.50, metalness: 0.35, roughMin: 0.60, roughMax: 0.75,
-    detailStrength: 0.0, normalStrength: 0.0, fadeNear: 6.0, fadeFar: 18.0,
-    useVertexColors: false, modeUp: 4, modeSide: 4, rivetsUp: 0, rivetsSide: 0,
-    age: 0.85, ageRimBoost: 0.0, vertexSat: 0.40,
-  }),
-};
-
-const TD_MATS = Object.fromEntries(Object.entries(pbrMats).map(([k, m]) => [k, m.userData.tdParams]));
 window.__td = {
   mats: TD_MATS,
   maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
@@ -1751,7 +331,7 @@ window.__td = {
   shot(name, keepSky = false) { // keepSky：英雄鏡頭／按鈕不鎖定天空時刻，維持現實時間
     const lockSky = (k) => { if (!keepSky) f80SkyLock(k); };
     _heroBreathing = false;
-    if (typeof tdEmberFrame !== "undefined") tdEmberFrame = 0;
+    if (typeof state.tdEmberFrame !== "undefined") state.tdEmberFrame = 0;
     lockSky("D28"); // F-3s：預設白天鎖定時刻（各機位下面再換）
     if (camera.fov !== 50) {
       camera.fov = 50;
@@ -1855,12 +435,12 @@ window.__td = {
       camera.fov = 60; camera.updateProjectionMatrix();
       lockSky("D10");
     } else if (name === "A02") {
-      tdEmberFrame = 0;
+      state.tdEmberFrame = 0;
       lookAtMap(52.0, -850.0, 0.0, 40.0, -840.0, 0.0, 1.6);
       camera.fov = 55; camera.updateProjectionMatrix();
       lockSky("D10");
     } else if (name === "A03") {
-      tdEmberFrame = 0;
+      state.tdEmberFrame = 0;
       lookAtMap(1022.7, -159.4, 6.0, 1031.1, -90.0, 0.0, 7.5);
       camera.fov = 60; camera.updateProjectionMatrix();
       lockSky("D10");
@@ -1873,7 +453,7 @@ window.__td = {
       camera.fov = 60; camera.updateProjectionMatrix();
       lockSky("D18");
     } else if (name === "A06") {
-      tdEmberFrame = 0;
+      state.tdEmberFrame = 0;
       lookAtMap(0.0, 612.0, 82.0, 0.0, 700.0, 0.0, 74.0);
       camera.fov = 65; camera.updateProjectionMatrix();
       lockSky("D14");
@@ -2089,30 +669,6 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 20, -40);
 
-const hemiLight = new THREE.HemisphereLight(0xb9c1c9, 0x2a2c30, 0.34);
-scene.add(hemiLight);
-const sunLight = new THREE.DirectionalLight(0xfff4e6, 2.2);
-sunLight.position.set(-900, 1400, 800);
-sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
-sunLight.shadow.camera.left = -450;
-sunLight.shadow.camera.right = 450;
-sunLight.shadow.camera.top = 450;
-sunLight.shadow.camera.bottom = -450;
-sunLight.shadow.camera.near = 300;
-sunLight.shadow.camera.far = 3400;
-sunLight.shadow.bias = -0.0005;
-sunLight.target.position.set(0, 0, 740);
-scene.add(sunLight);
-scene.add(sunLight.target);
-
-// D-37：雲海與外緣反射上來的間接補光（照亮第 81 層鋼骨底部）
-const cloudBounceLight = new THREE.DirectionalLight(0xb4c0cc, 0.22);
-cloudBounceLight.position.set(0, -350, 0);
-cloudBounceLight.target.position.set(0, 240, 0);
-scene.add(cloudBounceLight);
-scene.add(cloudBounceLight.target);
-
 // ───────────────────────── F-3s：接入共用天空（docs/shared/sky/，不改共用檔案）─────────────────────────
 // 方向、太陽、月亮、星星、天空盒全部由 AincradSky／AincradClock 提供；第 80 層自己負責第 81 層底盤、腳下雲海、曝光、霧濃度，
 // 並用 f80SkyApply() 把共用光照換算成本層已校準的亮度（參考時刻 D28／NIGHT 的數值和接入前完全一樣）。
@@ -2152,7 +708,7 @@ const F80_SKY_BASE = {
 };
 const _f80R = (cur, ref) => cur.map((v, i) => Math.min(3, Math.max(0, v / Math.max(ref[i], 1e-6))));
 function f80SkyRatios() {
-  const L = f80Sky.lighting, mode = isDayMode ? "day" : "night", ref = F80_SKY_REF[mode];
+  const L = f80Sky.lighting, mode = state.isDayMode ? "day" : "night", ref = F80_SKY_REF[mode];
   const K = [L.keyColor.r * L.keyIntensity, L.keyColor.g * L.keyIntensity, L.keyColor.b * L.keyIntensity];
   return {
     mode, K, H: [L.hemiSky.r, L.hemiSky.g, L.hemiSky.b], F: [L.fogColor.r, L.fogColor.g, L.fogColor.b],
@@ -2174,8 +730,8 @@ function f80SkyApply() {
   compositeMat.uniforms.uHazeSunCol.value.set(...mul(B.hazeSun, q.mode === "day" ? q.RK : q.RF));
   cloudUniforms.uSunDir.value.copy(L.keyDir);
   sunElevationDeg = (Math.asin(Math.min(1, Math.max(-1, L.sunDir.y))) * 180) / Math.PI;
-  duskT = Math.max(0, Math.min(1, (26 - sunElevationDeg) / 21));
-  compositeMat.uniforms.uGodRayStrength.value = 0.24 + 0.42 * duskT;
+  state.duskT = Math.max(0, Math.min(1, (26 - sunElevationDeg) / 21));
+  compositeMat.uniforms.uGodRayStrength.value = 0.24 + 0.42 * state.duskT;
 }
 function f80SkyLock(key) {
   if (!F80_SKY_T[key]) return false;
@@ -3267,69 +1823,6 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
     if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
   }
 });
-
-function bakeRoofMap() {
-  const t0 = performance.now();
-  const N = 2048;
-  const gl = renderer.getContext();
-  const hasFloat = Boolean(gl && gl.getExtension("EXT_color_buffer_float"));
-  const roofOff = hasFloat ? 1000.0 : 100.0;
-  const roofTol = hasFloat ? 0.4 : 0.6;
-  TD_LIGHT.uTdRoofOff.value = roofOff;
-  TD_LIGHT.uTdRoofTol.value = roofTol;
-  const rt = new THREE.WebGLRenderTarget(N, N, {
-    type: hasFloat ? THREE.FloatType : THREE.HalfFloatType,
-    format: THREE.RedFormat,
-    minFilter: THREE.NearestFilter,
-    magFilter: THREE.NearestFilter,
-    depthBuffer: true,
-  });
-  const cam = new THREE.OrthographicCamera(-1060, 1060, 1060, -1060, 1, 1200);
-  cam.up.set(0, 0, -1);
-  cam.position.set(0, 600, 0);
-  cam.lookAt(0, 0, 0);
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { uRoofOff: { value: roofOff } },
-    vertexShader: "varying float vY; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: "varying float vY; uniform float uRoofOff; void main(){ gl_FragColor = vec4(vY + uRoofOff, 0.0, 0.0, 1.0); }",
-  });
-  const hidden = [];
-  const hideObj = (o) => {
-    if (!o) return;
-    hidden.push([o, o.visible]);
-    o.visible = false;
-  };
-  hideObj(f81Node);
-  hideObj(f80Sky?.group);
-  hideObj(windLines);
-  hideObj(labelGroup);
-  root.traverse((o) => {
-    if (o.isInstancedMesh || (o.name && o.name.startsWith("brazier_glow_"))) hideObj(o);
-  });
-  scene.traverse((o) => {
-    if (o.userData?.tdSkipRoofBake) hideObj(o);
-  });
-  const prevOverride = scene.overrideMaterial;
-  const prevRT = renderer.getRenderTarget();
-  const oldClear = renderer.getClearColor(new THREE.Color());
-  const oldAlpha = renderer.getClearAlpha();
-  scene.overrideMaterial = mat;
-  renderer.setRenderTarget(rt);
-  renderer.setClearColor(0x000000, 1);
-  renderer.clear();
-  renderer.render(scene, cam);
-  scene.overrideMaterial = prevOverride;
-  renderer.setRenderTarget(prevRT);
-  renderer.setClearColor(oldClear, oldAlpha);
-  for (const [o, vis] of hidden) o.visible = vis;
-  mat.dispose();
-  TD_LIGHT.uTdRoofTex.value = rt.texture;
-  TD_LIGHT.uTdRoofOn.value = 1.0;
-  const bakeMs = Number((performance.now() - t0).toFixed(2));
-  window.__td.roofBakeMs = bakeMs;
-  lastSceneRenderInfo.roofBakeMs = bakeMs;
-  window.__td.renderInfo = lastSceneRenderInfo;
-}
 
 function syncRuntimeSurfaceUniforms() {
   const rRim = runtime.rimRadius || 1050.0;
@@ -5623,7 +4116,7 @@ function buildTownProps() {
     procLampPostsMesh.instanceMatrix.needsUpdate = true;
     townPropsGroup.add(procLampPostsMesh);
 
-    const nf = isDayMode ? 0.0 : 1.0;
+    const nf = state.isDayMode ? 0.0 : 1.0;
     procLampHeadMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color(1.0, 0.70, 0.42).multiplyScalar(0.15 + 4.85 * nf),
     });
@@ -5734,7 +4227,7 @@ function buildTownProps() {
       blending: THREE.AdditiveBlending,
       uniforms: {
         uDusk: moodUniforms.uDusk,
-        uNight: { value: isDayMode ? 0.0 : 1.0 },
+        uNight: { value: state.isDayMode ? 0.0 : 1.0 },
       },
       vertexShader: /* glsl */`
         varying vec2 vUv;
@@ -6090,7 +4583,7 @@ function buildTownProps() {
     });
     const glbLampEmissiveMats = [];
     if (results[0]) {
-      const nf = isDayMode ? 0.0 : 1.0;
+      const nf = state.isDayMode ? 0.0 : 1.0;
       for (const im of results[0]) {
         const mats = Array.isArray(im.material) ? im.material : [im.material];
         for (const mat of mats) {
@@ -6701,72 +5194,6 @@ function updateMotion(dt) {
   updateNPCs(dt, w);
   // TD-4c：解析式炭盆光池排序與閃爍同步
   updateEmberPools(w);
-}
-
-// TD-4c：16 盞解析式炭盆光池清單（轉移門廣場、外殼棧道、破雲外甲板、主城其他炭盆）
-let tdEmberSources = null;
-let tdEmberFrame = 0;
-function buildEmberPoolSources() {
-  tdEmberSources = [
-    // A01 轉移門廣場前景兩座燈籠籃 + 廣場四側
-    { x: -9.0, y: 1.5, z: 1006.5, w: 320.0 },
-    { x: -14.2, y: 2.6, z: 1006.7, w: 320.0 },
-    { x: 11.0, y: 1.4, z: 1016.0, w: 180.0 },
-    { x: -11.0, y: 1.4, z: 1020.0, w: 180.0 },
-    // 主城其他炭盆（餘燼亭以外）
-    { x: -41.5, y: 1.4, z: 528.0, w: 60.0 },
-    { x: -62.0, y: 1.4, z: 790.0, w: 60.0 },
-    { x: 118.0, y: 1.4, z: 670.0, w: 60.0 },
-    // 破雲外甲板炭盆（A06，甲板地板 y = 68.0 m，置於鏡頭中央 (-670)）
-    { x: -12.0, y: 69.5, z: -670.0, w: 240.0 },
-    { x: 12.0, y: 69.5, z: -670.0, w: 240.0 },
-  ];
-  const braziers = runtime.zones?.walkway?.braziers || [];
-  for (const bz of braziers) {
-    tdEmberSources.push({ x: bz.x, y: (Number(bz.z) || 6.0) + 1.4, z: -bz.y, w: 60.0 });
-  }
-  // TD-4l-2：餘燼亭東窗與南正門溢光（只在夜間）
-  for (const my of [-849.0, -840.0, -831.0]) tdEmberSources.push({ x: 60.5, y: 1.2, z: -my, w: 40.0, night: true, outsideOnly: true });
-  tdEmberSources.push({ x: 40.0, y: 1.2, z: 865.0, w: 40.0, night: true, outsideOnly: true });
-  window.__tdTune.ember = tdEmberSources;
-  // 在破雲外甲板放置兩座可見炭盆幾何（A06，地板 y = 68.0 m）
-  const deckBrazierBowls = window.__td._deckBrazierBowls || (window.__td._deckBrazierBowls = []);
-  deckBrazierBowls.length = 0;
-  const deckIron = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.78, metalness: 0.65 });
-  tdAttachLight(deckIron);
-  const deckCoal = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.48, 0.14).multiplyScalar(4.0) });
-  for (const bx of [-12.0, 12.0]) {
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.55, 0.85, 10), deckIron);
-    bowl.position.set(bx, 68.42, -670.0);
-    bowl.receiveShadow = true;
-    bowl.visible = !window.__td?.propStats?.loadedSlugs;
-    scene.add(bowl);
-    deckBrazierBowls.push(bowl);
-    const coal = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), deckCoal);
-    coal.scale.set(1, 0.45, 1);
-    coal.position.set(bx, 69.02, -670.0);
-    scene.add(coal);
-  }
-}
-
-function updateEmberPools(w) {
-  if (!tdEmberSources) buildEmberPoolSources();
-  const tNow = cloudUniforms.uTime.value;
-  TD_LIGHT.uTdEmberFlicker.value = 0.92 + 0.08 * Math.sin(tNow * (7.0 + w.speed * 0.2));
-  if ((tdEmberFrame++ % 30) !== 0) return;
-  const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
-  const sorted = tdEmberSources
-    .map((s) => ({ s, d2: (s.x - cx) ** 2 + (s.y - cy) ** 2 + (s.z - cz) ** 2 }))
-    .sort((a, b) => a.d2 - b.d2);
-  const arr = TD_LIGHT.uTdEmbers.value;
-  for (let i = 0; i < 16; i++) {
-    if (i < sorted.length) {
-      const p = sorted[i].s;
-      arr[i].set(p.x, p.y, p.z, (p.night && isDayMode) ? 0.0 : (p.outsideOnly ? -p.w : p.w));
-    } else {
-      arr[i].set(0, 0, 0, 0);
-    }
-  }
 }
 
 // TD-3f：棧道冰晶氣流粒子（1500 點，R > 980 m 顯示）
@@ -7946,11 +6373,11 @@ function detectSubZone(mx, my, mz) {
 
 function formatWeather(subZoneId) {
   const sz = runtime.env.subZones[subZoneId] || { tempOffset: 0.0, windFactor: 1.0 };
-  let temp = (isDayMode ? runtime.env.dayTemp : runtime.env.nightTemp) + sz.tempOffset;
-  if (!isDayMode && braziersLit && subZoneId === "floor-080-outer-truss-walkway") temp += 6.0;
+  let temp = (state.isDayMode ? runtime.env.dayTemp : runtime.env.nightTemp) + sz.tempOffset;
+  if (!state.isDayMode && braziersLit && subZoneId === "floor-080-outer-truss-walkway") temp += 6.0;
   const wMin = (runtime.env.windRange[0] * sz.windFactor).toFixed(1);
   const wMax = (runtime.env.windRange[1] * sz.windFactor).toFixed(1);
-  return `${isDayMode ? "日間" : "夜間"} ${temp.toFixed(1)}°C · 風速 ${wMin}–${wMax} m/s`;
+  return `${state.isDayMode ? "日間" : "夜間"} ${temp.toFixed(1)}°C · 風速 ${wMin}–${wMax} m/s`;
 }
 
 // ───────────────────────── 步行模式＋寒害值模擬 ─────────────────────────
@@ -8180,43 +6607,6 @@ document.getElementById("chkBraziers").onchange = (e) => {
 // F-3s：天空時刻滑桿（不鎖定，從該時刻起照現實速度走）與「現實時間」按鈕
 document.getElementById("skyHour").oninput = (e) => { f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.setSpeed(1); f80Clock.setHours(Number(e.target.value)); };
 document.getElementById("btnSkyReal").onclick = () => { f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.sync(); };
-
-function syncLampNightVisuals(nightFactor) {
-  if (window.__td?._procLampHeadMat) {
-    window.__td._procLampHeadMat.color.setRGB(1.0, 0.70, 0.42).multiplyScalar(0.15 + 4.85 * nightFactor);
-  }
-  if (window.__td?._glbLampEmissiveMats) {
-    for (const mat of window.__td._glbLampEmissiveMats) {
-      if (mat.isMeshBasicMaterial) {
-        mat.color.setRGB(1.0, 0.70, 0.42).multiplyScalar(0.15 + 4.85 * nightFactor);
-      } else {
-        mat.emissiveIntensity = 5.0 * nightFactor;
-      }
-    }
-  }
-  if (window.__td?._haloMat) {
-    window.__td._haloMat.uniforms.uNight.value = nightFactor;
-  }
-}
-
-function setDayNight(isDay, instant = false) {
-  isDayMode = isDay;
-  document.getElementById("btnDay").classList.toggle("active", isDay);
-  document.getElementById("btnNight").classList.toggle("active", !isDay);
-  // F-3s：天空背景、霧色、主光／半球光／雲海反射光的顏色與強度改由 f80SkyApply() 負責；這裡只留霧濃度、曝光、環境光強度
-  compositeMat.uniforms.uHazeSigma.value = isDay ? (1.0 / 1400.0) : (1.0 / 2600.0);
-  scene.environmentIntensity = isDay ? 0.40 : 0.42;
-  renderer.toneMappingExposure = isDay ? 0.82 : 1.75;
-  hemiLight.groundColor.setHex(isDay ? 0x2a2c30 : 0x101418);
-  if (moodUniforms.uSat) moodUniforms.uSat.value = isDay ? 0.78 : 0.85;
-  tdSetGlassSky(isDay);
-  cloudUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
-  if (instant) {
-    TD_LIGHT.uTdLampW.value = isDay ? 0.0 : 70.0;
-    syncLampNightVisuals(isDay ? 0.0 : 1.0);
-  }
-  setMoodWeights(moodUniforms, { dusk: isDay ? duskT : 1.0, dawn: 0, warning: Number(window.__td?.post?.warning || 0) });
-}
 document.getElementById("btnDay").onclick = () => f80SkyLock("D28");
 document.getElementById("btnNight").onclick = () => f80SkyLock("NIGHT");
 
@@ -8746,7 +7136,7 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
 
 function stepSimulation(dt) {
   cloudUniforms.uTime.value += dt;
-  const targetLampW = isDayMode ? 0.0 : 70.0;
+  const targetLampW = state.isDayMode ? 0.0 : 70.0;
   if (Math.abs(TD_LIGHT.uTdLampW.value - targetLampW) > 0.001) {
     const stepW = (70.0 / 2.0) * dt;
     if (TD_LIGHT.uTdLampW.value < targetLampW) TD_LIGHT.uTdLampW.value = Math.min(targetLampW, TD_LIGHT.uTdLampW.value + stepW);
@@ -8951,7 +7341,7 @@ window.__td.f10Reset = () => {
   _prevViewProj.identity();
   _hasPrevViewProj = false;
   window._prevCamPos = undefined; // 雲海的 camMoved 判斷用的上一幀相機
-  tdEmberFrame = 0; // 炭火光池每 30 幀更新一次，要跟擷取幀數對齊
+  state.tdEmberFrame = 0; // 炭火光池每 30 幀更新一次，要跟擷取幀數對齊
   // 路燈的發光材質是 GLB 道具載入完才登記的；freeze 的 dt = 0，燈光斜率不會再觸發 syncLampNightVisuals，所以 reset 時補一次
   if (typeof syncLampNightVisuals === "function") syncLampNightVisuals(TD_LIGHT.uTdLampW.value / 70.0);
   cloudUniforms.uTime.value = TD_FREEZE_T;
@@ -9109,8 +7499,8 @@ renderer.setAnimationLoop((now) => {
   }
   if (!f80SkyLocked) {
     const elNow = (Math.asin(Math.min(1, Math.max(-1, f80Sky.lighting.sunDir.y))) * 180) / Math.PI;
-    if (isDayMode && elNow < -4) setDayNight(false);
-    else if (!isDayMode && elNow > -2) setDayNight(true);
+    if (state.isDayMode && elNow < -4) setDayNight(false);
+    else if (!state.isDayMode && elNow > -2) setDayNight(true);
   }
   const sunDirNow = f80Sky.lighting.keyDir.clone();
   const elRadSh = Math.asin(Math.min(1, Math.max(-1, sunDirNow.y)));
@@ -9184,7 +7574,7 @@ renderer.setAnimationLoop((now) => {
     const pp = POST_PRESETS[cloudQuality] || POST_PRESETS.medium;
     const pFlags = window.__td.post || {};
     const curCp = CLOUD_PRESETS[cloudQuality] || CLOUD_PRESETS.medium;
-    const shaftOn = (pFlags.shaft !== false && isDayMode && (curCp.shaftSteps || 0) > 0 && cloudQuality !== "off");
+    const shaftOn = (pFlags.shaft !== false && state.isDayMode && (curCp.shaftSteps || 0) > 0 && cloudQuality !== "off");
     shaftMat.uniforms.uShaftSteps.value = shaftOn ? (curCp.shaftSteps || 0) : 0;
     shaftMat.uniforms.uShaftMax.value = curCp.shaftMax || 120.0;
     compositeMat.uniforms.uShaftOn.value = shaftOn ? 1.0 : 0.0;
@@ -9195,7 +7585,7 @@ renderer.setAnimationLoop((now) => {
     compositeMat.uniforms.uGradeOn.value = (pFlags.grade !== false && pp.grade > 0) ? 1.0 : 0.0;
     compositeMat.uniforms.uCloudOn.value = (cloudQuality !== "off") ? 1.0 : 0.0;
     compositeMat.uniforms.uStretch.value.set(2.0 / camera.projectionMatrix.elements[0], 2.0 / camera.projectionMatrix.elements[5]);
-    setMoodWeights(moodUniforms, { dusk: isDayMode ? duskT : 1.0, dawn: 0, warning: Number(pFlags.warning || 0) });
+    setMoodWeights(moodUniforms, { dusk: state.isDayMode ? state.duskT : 1.0, dawn: 0, warning: Number(pFlags.warning || 0) });
     const winOnVal = (pFlags.windows !== false) ? 1.0 : 0.0;
     for (const m of allSurfaceMats) {
       if (m.userData?.tdUniforms?.uTdWinPost) m.userData.tdUniforms.uTdWinPost.value = winOnVal;
