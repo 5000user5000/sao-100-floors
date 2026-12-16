@@ -187,6 +187,7 @@ function makeSurfaceMat(opts) {
 
   const tdUniforms = {
     uUseVCol: { value: useVertexColors ? 1.0 : 0.0 }, // 只乘 rgb：灰盒頂點色是 VEC3，表面材質不透明
+    uTriNormSign: { value: 1.0 }, // -1：幾何法線反轉過（原本用 BackSide 畫的件），表面圖案仍照原本的法線算
     uTriScale: { value: uTriScaleVal },
     uTexMeanLum: { value: realSpec.meanLum },
     uDetailStrength: { value: detailStrength },
@@ -290,7 +291,7 @@ function makeSurfaceMat(opts) {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, tdUniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uBaseY, uInstHalfH;\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;\nvarying float vInstBaseY;")
+      .replace("#include <common>", "#include <common>\nuniform float uBaseY, uInstHalfH, uTriNormSign;\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;\nvarying float vInstBaseY;")
       .replace(
         "#include <worldpos_vertex>",
         `#include <worldpos_vertex>
@@ -304,7 +305,7 @@ function makeSurfaceMat(opts) {
           vInstBaseY = uBaseY;
         #endif
         vTriPos = (modelMatrix * triLocalPos).xyz;
-        vTriNorm = normalize(mat3(modelMatrix) * triLocalNorm);`
+        vTriNorm = normalize(mat3(modelMatrix) * triLocalNorm) * uTriNormSign;`
       );
     const triFn = `
       const vec3 TD_LUMA = vec3(0.2126, 0.7152, 0.0722);
