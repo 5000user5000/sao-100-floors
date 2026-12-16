@@ -124,6 +124,14 @@
     </div>
     <dialog id="window" aria-labelledby="heading"></dialog>
     <script type="module">
+      if (new URLSearchParams(location.search).get('lang') === 'en') {
+        const labels = await import('./i18n.js').catch(() => null);
+        if (labels) {
+          document.documentElement.lang = 'en';
+          for (const el of document.querySelectorAll('title, #boot [data-text]'))
+            el.textContent = labels.messages[el.dataset.text].name_en;
+        }
+      }
       const retry = document.getElementById('boot-retry');
       retry.addEventListener('click', () => location.reload());
       import('./app.js').catch(async (error) => {

@@ -13,6 +13,10 @@ export const messages = {
   bootTerrain: pair('正在讀取藏風谷地形', 'Loading the Sheltered Vale'),
   bootMaterials: pair('正在建立環境材質', 'Preparing materials'),
   bootPlayer: pair('正在載入角色與裝備', 'Loading your character and gear'),
+  skyPresetError: pair(
+    '無法讀取藏風谷天空設定。請確認共用天空的 presets/floor-032.json，再重新載入。',
+    'Could not load the Sheltered Vale sky. Check Shared Sky presets/floor-032.json and reload.',
+  ),
   starError: pair(
     '共用星表載入失敗。請確認可讀取共用天空的 data/bsc5.bin，再重新載入。',
     'Could not load the shared star catalog. Check Shared Sky data/bsc5.bin and reload.',
@@ -371,6 +375,7 @@ const errors = new Map(
 export function loadMessage(error) {
   const message = String(error?.message ?? '');
   if (message === 'Shared Sky · bsc5.bin') return t('starError');
+  if (message === 'Shared Sky · floor-032.json') return t('skyPresetError');
   const key = errors.get(message);
   if (key) return t(key);
   for (const [id, prefix] of [
