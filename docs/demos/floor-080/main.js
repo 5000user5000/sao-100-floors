@@ -26,6 +26,7 @@ import { updateGroundDetailLOD } from "./zones/main-slab.js?v=f10f";
 import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=f10f";
 import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=f10f";
 import { FIELD_FALLBACK } from "./zones/fields.js?v=f10f";
+import { createQuickTwins } from "./core/quickmat.js?v=f10f";
 // F-10b：lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
   emberLists: { get: () => EMBER_LISTS },
@@ -87,13 +88,23 @@ scene.fog = null; // TD-4b：改由 compositeMat 以深度重建世界座標計�
 // 共用 CC0 HDRI 環境反射（僅作 IBL 反射，天空背景維持平流層深色）
 const pmrem = new THREE.PMREMGenerator(renderer);
 pmrem.compileEquirectangularShader();
+// M-2a：有沒有環境圖是 program 的參數。先放一張同格式（CubeUV、256）的深色佔位，HDR 到了只換貼圖、不重編
+const envPlaceholderScene = new THREE.Scene();
+envPlaceholderScene.background = new THREE.Color(0x0b0f16);
+const envPlaceholder = pmrem.fromScene(envPlaceholderScene, 0, 0.1, 100);
+scene.environment = envPlaceholder.texture;
+scene.environmentIntensity = state.isDayMode ? 0.40 : 0.26;
+let _resolveHdr = null;
+const hdrReady = new Promise((r) => { _resolveHdr = r; });
 new RGBELoader().load("../floor-001/textures/pbr/aincrad_sky_1k.hdr", (hdr) => {
   const envRT = pmrem.fromEquirectangular(hdr);
   scene.environment = envRT.texture;
   scene.environmentIntensity = state.isDayMode ? 0.40 : 0.26;
+  envPlaceholder.dispose();
   hdr.dispose();
   pmrem.dispose();
-});
+  _resolveHdr();
+}, undefined, (err) => { console.warn("HDR 載入失敗，保留佔位環境圖", err); _resolveHdr(); });
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 20, -40);
@@ -256,6 +267,13 @@ scene.add(windLines);
 
 // 暖爐燈光由載入的 GLB brazier_glow_* 節點包圍盒中心自動建立
 const brazierLights = [];
+// M-2a：點光源數量是 program 的參數。GLB 裡的火盆燈開機就建好（intensity 0），GLB 到了只搬位置、設強度
+const F80_BRAZIER_LIGHTS = 4;
+const brazierSlots = Array.from({ length: F80_BRAZIER_LIGHTS }, () => {
+  const pl = new THREE.PointLight(0xff8433, 0, 45, 1.4);
+  scene.add(pl);
+  return pl;
+});
 const glowNodes = [];
 const outerBrazierCenters = [];
 
@@ -313,13 +331,20 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       const center = new THREE.Vector3();
       box.getCenter(center);
       const isTown = (o.name === "brazier_glow_town");
-      const pl = isTown
-        ? new THREE.PointLight(0xff9a50, 185, 18, 2.0)
-        : new THREE.PointLight(0xff8433, 320, 45, 1.4);
+      let pl = brazierSlots[brazierLights.length];
+      if (!pl) {
+        console.error(`GLB 的火盆燈超過 ${F80_BRAZIER_LIGHTS} 盞：${o.name} 會讓著色器重編`);
+        pl = new THREE.PointLight();
+        scene.add(pl);
+      }
+      pl.color.setHex(isTown ? 0xff9a50 : 0xff8433);
+      pl.distance = isTown ? 18 : 45;
+      pl.decay = isTown ? 2.0 : 1.4;
+      pl.userData.intensity = isTown ? 185 : 320;
+      pl.intensity = (isTown || state.braziersLit !== false) ? pl.userData.intensity : 0;
       pl.position.copy(center).add(new THREE.Vector3(0, 1.5, 0));
       pl.userData.always = isTown;
       pl.userData.baseY = pl.position.y;
-      scene.add(pl);
       brazierLights.push(pl);
       if (isTown) {
         // TD-4c：餘燼亭自發光方塊換成鑄鐵爐（Ø4.0 m × 1.1 m，反照率 0.05，上鍋 Ø1.6 m，僅正面 0.9×0.5 m 爐口自發光）
@@ -418,6 +443,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
     glowNodes.push(ohm);
     window.__td._outerHalo = { mat: outerHaloMat, glowNodes };
   }
+  if (brazierLights.length !== F80_BRAZIER_LIGHTS) console.error(`GLB 的火盆燈 ${brazierLights.length} 盞，預期 ${F80_BRAZIER_LIGHTS}`);
   buildEmberHall();
   buildInstancedDetails();
   bakeRoofMap();
@@ -1456,6 +1482,7 @@ if (hudPerf && _tdShowPerfHud) {
 const _sunProj = new THREE.Vector3();
 let lastSceneRenderInfo = { calls: 0, triangles: 0 }; // F-10a：比對兩次載入的 uniform 用（除錯）
 renderer.setAnimationLoop((now) => {
+  if (!state.worldReadyToDraw) { lastT = now; return; } // M-2a：著色器編好之前只有載入畫面
   const rawDt = TD_FREEZE ? 1 / 60 : Math.min((now - lastT) / 1000, 1.0);
   lastT = now;
   fpsFrames += 1;
@@ -1613,13 +1640,24 @@ renderer.setAnimationLoop((now) => {
   const shDist = Math.min(3000.0, 300.0 / Math.max(Math.sin(elRadSh), 0.1));
   const isWalkSh = (mode === "walk");
   const effShQ = window.__td?._debugSaved ? window.__td._debugSaved.cloudQuality : state.cloudQuality;
-  const shCast = isWalkSh ? (effShQ !== "low") : true;
+  // M-2a：castShadow 一變所有表面 shader 都要重編，固定開著；low 檔走路改成不更新陰影圖並清成全亮
+  const shUpdate = !(isWalkSh && effShQ === "low");
   const shHalf = isWalkSh ? (effShQ === "high" ? 200.0 : 140.0) : 450.0;
   const shMapSize = (isWalkSh && effShQ === "high") ? 2048 : 1024;
-  sunLight.castShadow = shCast;
   if (sunLight.shadow.mapSize.x !== shMapSize) {
     sunLight.shadow.mapSize.set(shMapSize, shMapSize);
     if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+  }
+  sunLight.shadow.autoUpdate = shUpdate;
+  if (shUpdate) sunLight.userData.f80Cleared = null;
+  else if (!sunLight.shadow.map) sunLight.shadow.needsUpdate = true; // 先建出陰影圖
+  else if (sunLight.userData.f80Cleared !== sunLight.shadow.map) {
+    const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+    renderer.setRenderTarget(sunLight.shadow.map);
+    renderer.setClearColor(0xffffff, 1); // 深度 1＝最遠，看起來沒有陰影
+    renderer.clear();
+    renderer.setClearColor(cc, ca);
+    sunLight.userData.f80Cleared = sunLight.shadow.map;
   }
   const shCenter = isWalkSh
     ? new THREE.Vector3(player.pos.x, 0, player.pos.z)
@@ -1669,7 +1707,7 @@ renderer.setAnimationLoop((now) => {
   }
   const isDbgRender = Boolean(window.__td?.debugMode) || TD_LIGHT.uTdDbgLight.value > 0;
   if (townPropsGroup) {
-    townPropsGroup.visible = (window.__td?.post?.props !== false);
+    townPropsGroup.visible = (window.__td?.post?.props !== false) && !state.propsCompiling;
     if (townPropsGroup.visible && window.__td?.updatePropLod) window.__td.updatePropLod(false);
   }
   if (isDbgRender) {
@@ -1785,73 +1823,149 @@ renderer.setAnimationLoop((now) => {
   if (window.__td.f10Hook) window.__td.f10Hook(state._tdPerfFrameIdx); // F-10a：畫完這一幀之後呼叫（drawing buffer 還有效），回歸截圖在這裡擷取
 });
 
-// TD-3h：遮罩期間暖機（compileAsync + H1 預熱 8 幀），完成後進入 H1
-const _tdWarmupDone = worldReady.then(async () => {
-  if (skipIntro) return;
-  if (window.__td?.shot) window.__td.shot("H1", true);
-  try {
-    if (typeof renderer.compileAsync === "function") {
-      await renderer.compileAsync(scene, camera);
-    }
-  } catch (e) { /* 忽略不支援情況 */ }
-  for (let i = 0; i < 8; i++) {
-    camera.position.copy(player.pos);
-    camera.rotation.order = "YXZ";
-    camera.rotation.y = player.yaw;
-    camera.rotation.x = player.pitch;
-    camera.rotation.z = 0;
-    camera.updateMatrixWorld();
+// M-2a：開機順序。燈光和環境圖已定案 → 材質在 sceneRT 上編好 → 才開始畫。
+// 有平行編譯時先給真材質 1.5 秒；來不及就用替代材質出畫面，真材質在背景編完再換上。
+const quick = createQuickTwins(scene);
+const _sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const _progress = (text) => { const el = document.getElementById("f80LoadingText"); if (el) el.textContent = text; };
+// 編譯時的 render target 決定 program 版本（色彩空間、tone mapping），要跟實際繪製用同一個
+function compileInto(target, object, cam, lightScene) {
+  const prev = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  const done = renderer.compileAsync(object, cam, lightScene);
+  renderer.setRenderTarget(prev);
+  return done.catch((e) => console.warn("compileAsync", e));
+}
+const compilePost = () => Promise.all([
+  compileInto(state.cloudRT, cloudQuadScene, postCam),
+  compileInto(state.shaftRT, shaftQuadScene, postCam),
+  compileInto(null, compositeScene, postCam),
+]);
+// 沒有平行編譯的裝置：compileAsync 一樣會卡住，改成一個材質一個材質編、中間讓出一幀更新進度
+async function compileOneByOne() {
+  const gl = renderer.getContext();
+  const seen = new Set(), list = [];
+  scene.traverse((o) => {
+    if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
+    const key = [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? "i" : "") + (o.instanceColor ? "c" : "");
+    if (!seen.has(key)) { seen.add(key); list.push(o); }
+  });
+  for (let i = 0; i < list.length; i++) {
+    _progress(`準備材質 ${i + 1}/${list.length}`);
+    await _sleep(0);
+    const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(sceneRT);
-    renderer.render(scene, camera);
-    const warmMips = (POST_PRESETS[state.cloudQuality] || POST_PRESETS.medium).bloomMips || 0;
-    if (compositeMat.uniforms.uBloomOn.value > 0.5 && warmMips > 0) {
-      renderBloomChain(warmMips);
+    renderer.compile(list[i], camera, scene);
+    renderer.setRenderTarget(prev);
+    for (const m of [].concat(list[i].material)) {
+      const p = renderer.properties.get(m).currentProgram;
+      if (p) gl.getProgramParameter(p.program, gl.LINK_STATUS);
     }
-    if (state.cloudQuality !== "off") {
-      state.cloudFrame += 1;
-      cloudRayMat.uniforms.uTemporalBlend.value = 0.42;
-      cloudRayMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
-      cloudRayMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
-      cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
-      cloudRayMat.uniforms.uFrame.value = state.cloudFrame;
-      cloudRayMat.uniforms.uPrevCloudTex.value = state.cloudPrevRT.texture;
-      cloudRayMat.uniforms.uHasShadow.value = (sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
-      if (sunLight.shadow.map) cloudRayMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
-      cloudRayMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
-      renderer.setRenderTarget(state.cloudRT);
-      renderer.render(cloudQuadScene, postCam);
-      compositeMat.uniforms.uCloudTex.value = state.cloudRT.texture;
-      if (compositeMat.uniforms.uShaftOn.value > 0.5) {
-        shaftMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
-        shaftMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
-        shaftMat.uniforms.uCamPos.value.copy(camera.position);
-        shaftMat.uniforms.uFrame.value = state.cloudFrame;
-        shaftMat.uniforms.uPrevShaftTex.value = state.shaftPrevRT.texture;
-        shaftMat.uniforms.uShaftBlend.value = !state._hasPrevViewProj ? 0.0 : 0.90;
-        shaftMat.uniforms.uPrevViewProj.value.copy(_prevViewProj);
-        shaftMat.uniforms.uHasShadow.value = (sunLight.visible && sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
-        if (sunLight.shadow.map) shaftMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
-        shaftMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
-        renderer.setRenderTarget(state.shaftRT);
-        renderer.render(shaftQuadScene, postCam);
-        compositeMat.uniforms.uShaftTex.value = state.shaftRT.texture;
-        const tmpS = state.shaftPrevRT;
-        state.shaftPrevRT = state.shaftRT;
-        state.shaftRT = tmpS;
-      }
-      _prevViewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      state._hasPrevViewProj = true;
-      const tmpRT = state.cloudPrevRT;
-      state.cloudPrevRT = state.cloudRT;
-      state.cloudRT = tmpRT;
-    }
-    compositeMat.uniforms.uInvView.value.copy(camera.matrixWorld);
-    compositeMat.uniforms.uCamPos.value.copy(camera.position);
-    compositeMat.uniforms.uFrame.value = state.cloudFrame;
-    renderer.setRenderTarget(null);
-    renderer.render(compositeScene, postCam);
   }
-});
+}
+async function bootDraw() {
+  _progress("載入地形");
+  await worldReady;
+  if (!skipIntro && window.__td?.shot) window.__td.shot("H1", true);
+  _progress("準備材質");
+  let look = Promise.resolve();
+  if (renderer.extensions.get("KHR_parallel_shader_compile")) {
+    const real = compileInto(sceneRT, scene, camera);
+    const post = compilePost();
+    const hot = await Promise.race([real.then(() => true), _sleep(1500).then(() => false)]);
+    if (hot) {
+      console.log("quick: skipped");
+    } else {
+      quick.swapIn();
+      await compileInto(sceneRT, scene, camera);
+      console.log("quick: used");
+      look = real.then(() => quick.swapOut());
+    }
+    await post;
+  } else {
+    await compileOneByOne();
+    await compilePost();
+    console.log("quick: skipped (no parallel compile)");
+  }
+  _progress("進場");
+  // 道具比第一次畫晚到時：先編好再顯示
+  const propsShown = (window.__td.propsReady || Promise.resolve()).then(async () => {
+    if (!state.worldReadyToDraw || !townPropsGroup) return;
+    state.propsCompiling = true;
+    await compileInto(sceneRT, townPropsGroup, camera, scene);
+    state.propsCompiling = false;
+  });
+  if (!skipIntro) {
+    for (let i = 0; i < 8; i++) {
+      camera.position.copy(player.pos);
+      camera.rotation.order = "YXZ";
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+      camera.rotation.z = 0;
+      camera.updateMatrixWorld();
+      renderer.setRenderTarget(sceneRT);
+      renderer.render(scene, camera);
+      const warmMips = (POST_PRESETS[state.cloudQuality] || POST_PRESETS.medium).bloomMips || 0;
+      if (compositeMat.uniforms.uBloomOn.value > 0.5 && warmMips > 0) {
+        renderBloomChain(warmMips);
+      }
+      if (state.cloudQuality !== "off") {
+        state.cloudFrame += 1;
+        cloudRayMat.uniforms.uTemporalBlend.value = 0.42;
+        cloudRayMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
+        cloudRayMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
+        cloudRayMat.uniforms.uCamPos.value.copy(camera.position);
+        cloudRayMat.uniforms.uFrame.value = state.cloudFrame;
+        cloudRayMat.uniforms.uPrevCloudTex.value = state.cloudPrevRT.texture;
+        cloudRayMat.uniforms.uHasShadow.value = (sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
+        if (sunLight.shadow.map) cloudRayMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
+        cloudRayMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
+        renderer.setRenderTarget(state.cloudRT);
+        renderer.render(cloudQuadScene, postCam);
+        compositeMat.uniforms.uCloudTex.value = state.cloudRT.texture;
+        if (compositeMat.uniforms.uShaftOn.value > 0.5) {
+          shaftMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
+          shaftMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
+          shaftMat.uniforms.uCamPos.value.copy(camera.position);
+          shaftMat.uniforms.uFrame.value = state.cloudFrame;
+          shaftMat.uniforms.uPrevShaftTex.value = state.shaftPrevRT.texture;
+          shaftMat.uniforms.uShaftBlend.value = !state._hasPrevViewProj ? 0.0 : 0.90;
+          shaftMat.uniforms.uPrevViewProj.value.copy(_prevViewProj);
+          shaftMat.uniforms.uHasShadow.value = (sunLight.visible && sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
+          if (sunLight.shadow.map) shaftMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
+          shaftMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
+          renderer.setRenderTarget(state.shaftRT);
+          renderer.render(shaftQuadScene, postCam);
+          compositeMat.uniforms.uShaftTex.value = state.shaftRT.texture;
+          const tmpS = state.shaftPrevRT;
+          state.shaftPrevRT = state.shaftRT;
+          state.shaftRT = tmpS;
+        }
+        _prevViewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        state._hasPrevViewProj = true;
+        const tmpRT = state.cloudPrevRT;
+        state.cloudPrevRT = state.cloudRT;
+        state.cloudRT = tmpRT;
+      }
+      compositeMat.uniforms.uInvView.value.copy(camera.matrixWorld);
+      compositeMat.uniforms.uCamPos.value.copy(camera.position);
+      compositeMat.uniforms.uFrame.value = state.cloudFrame;
+      renderer.setRenderTarget(null);
+      renderer.render(compositeScene, postCam);
+    }
+  }
+  lastT = performance.now();
+  state.worldReadyToDraw = true;
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // 第一幀畫完
+  performance.mark("f11:ff");
+  performance.mark("f11:tti");
+  document.getElementById("f80Loading")?.classList.add("done");
+  window.__td.lookReady = look.then(() => { performance.mark("f11:look"); });
+  window.__td.allReady = Promise.all([window.__td.lookReady, propsShown, hdrReady]);
+}
+const _tdWarmupDone = bootDraw();
+// 回歸腳本等這個：真材質換上、道具和 HDR 都到齊才能拍
+window.__td.loadDone = _tdWarmupDone.then(() => window.__td.allReady);
 
 Promise.all([introDone, worldReady, _tdWarmupDone]).then(([introRes]) => {
   const hudPlayerEl = document.getElementById("hudPlayer");

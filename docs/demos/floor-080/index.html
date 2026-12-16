@@ -35,6 +35,14 @@
                     border: 1px solid #7cd4ff; color: #eaf6ff; padding: 7px 14px; border-radius: 6px; font-size: 13px; display: none; pointer-events: none; }
   #toast { position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); background: rgba(180,45,35,0.92);
            color: #fff; padding: 8px 16px; border-radius: 6px; font-size: 13px; display: none; pointer-events: none; }
+  /* M-2a：載入畫面。動畫只用 transform，主執行緒卡住時合成執行緒仍會轉 */
+  #f80Loading { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                gap: 16px; background: radial-gradient(ellipse at 50% 65%, #2a4263 0%, #142238 60%, #0b1422 100%); color: #d8e6f5;
+                font-size: 14px; letter-spacing: 1px; transition: opacity 0.4s; }
+  #f80Loading.done { opacity: 0; pointer-events: none; }
+  #f80Loading .ring { width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(130,160,195,0.25); border-top-color: #ffd27a;
+                      animation: f80spin 0.9s linear infinite; }
+  @keyframes f80spin { to { transform: rotate(360deg); } }
 </style>
 <script type="importmap">
 { "imports": {
@@ -45,6 +53,7 @@
 </script>
 </head>
 <body>
+<div id="f80Loading"><div class="ring"></div><div id="f80LoadingText">載入中…</div></div>
 <button id="toggleUi" class="panelToggle">☰ 控制面板</button>
 <button id="toggleHud" class="panelToggle">📊 狀態 HUD</button>
 <div id="ui">
