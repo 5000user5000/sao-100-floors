@@ -49,6 +49,20 @@ def check_rules(data: dict) -> list[str]:
     speed = data.get("base_speed")
     if speed and not speed["walk_m_s"] <= speed["run_m_s"] <= speed["sprint_m_s"]:
         problems.append("base_speed: expected walk_m_s <= run_m_s <= sprint_m_s")
+    iframe = data.get("dodge_iframe")
+    if iframe and iframe["min_s"] > iframe["base_s"]:
+        problems.append("dodge_iframe: expected min_s <= base_s")
+    dur = data["durability"]
+    by_mode = dur.get("zero_policy_by_mode", {})
+    if "default_mode" in dur and dur["default_mode"] not in by_mode:
+        problems.append(f"durability.default_mode '{dur['default_mode']}' is not in zero_policy_by_mode")
+    enh = data.get("enhance")
+    if enh:
+        if enh["level_cap"] > enh["level_cap_special"]:
+            problems.append("enhance: expected level_cap <= level_cap_special")
+        for rarity, (lo, hi) in enh.get("slots_guide", {}).items():
+            if lo > hi:
+                problems.append(f"enhance.slots_guide.{rarity}: expected min <= max")
     return problems
 
 

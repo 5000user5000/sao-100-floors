@@ -21,7 +21,7 @@ affects:
 
 # RFC-XXXX：角色數值與體能系統（Character Stats & Stamina）
 
-> 討論：Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)。作者在 Discord 詢問過，目前還沒有人負責角色數值與體能系統，所以先在本倉庫把它補齊。目標不是重寫戰鬥，而是把**已經寫在文件裡、但沒有公式或沒有機器可讀格式**的部分補齊，讓各層 3D demo 不必各自發明 HP、體力與耐久。
+> 討論：Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)；開放討論的各點已由[維護者 2026-12-16 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/315#issuecomment-7774541346)（原則：核心公式定案、其餘透過 `stats-rules.yaml` 可組態、不破壞既有樓層），本版已照定案修改，定案對照見 §5。作者在 Discord 詢問過，目前還沒有人負責角色數值與體能系統，所以先在本倉庫把它補齊。目標不是重寫戰鬥，而是把**已經寫在文件裡、但沒有公式或沒有機器可讀格式**的部分補齊，讓各層 3D demo 不必各自發明 HP、體力與耐久。
 >
 > **範圍**：本提案只管角色數值（屬性、負重、耐久、攻速倍率、體力、異常狀態）。以下明確**不在**本提案內：傷害公式與部位傷害（另開一份 RFC）；硬直、頓幀、前搖等時間窗與動畫相位（戰鬥規格與角色動畫格式 RFC）；按鍵配置（[RFC-0004](0004-unified-desktop-input.md)，鍵鼠操作統一提案，#317 已合併）；HUD 顯示方式。本提案只定義**動作 ID** 與**攻速倍率**這兩個介面。
 
@@ -110,21 +110,21 @@ affects:
 
 | 等級 | `load_ratio` | 移速 | 翻滾距離 | 無敵時間倍率 | 體力消耗 | 體力回復 | 限制 |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
-| 輕裝 light | ≤ 30% | ×1.00 | ×1.10 | ×1.05 | ×0.85 | ×1.00 | — |
-| 標準 medium | ≤ 60% | ×1.00 | ×1.00 | ×1.00 | ×1.00 | ×1.00 | — |
-| 重裝 heavy | ≤ 90% | ×0.88 | ×0.80 | ×0.80 | ×1.25 | ×0.85 | — |
-| 超載 overloaded | ≤ 100% | ×0.70 | ×0.55 | 0（只是踉蹌） | ×1.50 | ×0.60 | 不能疾跑 |
+| 輕裝 light | ≤ 30% | ×1.00 | ×1.10 | ×1.10（0.33 秒） | ×0.85 | ×1.00 | — |
+| 標準 medium | ≤ 60% | ×1.00 | ×1.00 | ×1.00（0.30 秒） | ×1.00 | ×1.00 | — |
+| 重裝 heavy | ≤ 90% | ×0.88 | ×0.80 | ×0.80（0.24 秒） | ×1.25 | ×0.85 | — |
+| 超載 overloaded | ≤ 100% | ×0.70 | ×0.55 | 0 | ×1.50 | ×0.60 | 不能疾跑、不能閃避 |
 | 超出上限 over_cap | > 100% | ×0.50 | 0 | 0 | ×2.00 | ×0.40 | 不能疾跑、不能閃避 |
 
-翻滾的無敵時間本身屬於戰鬥規格，本提案只給負重造成的倍率（`iframe_mult`）。
+**閃避無敵時間**（定案）：`dodge_iframe.base_s` 0.30 秒 × `iframe_mult`，但沒有被鎖住閃避的等級最少 `min_s` 0.20 秒；輕裝 0.33 秒對齊[技術手冊](../TECH_STACK_AND_ENGINE_MANUAL.md) §6「輕裝大衣翻滾享有 0.33 s 無敵幀」。一般重裝不壓得過死（維持 0.20–0.33 秒），超載直接不能閃避（含後撤）。`deriveStats()` 輸出 `iframe_s`；動畫怎麼配合仍屬戰鬥規格。
 
 - 一般情況下系統**拒絕拾取或裝備**會超出上限的物品；`over_cap` 只會因任務貨物這種「不能拒絕的重量」出現。（這是本提案的設計，不是引用原著。）
 - 數字感覺：Lv.1 起始（劍 1.4 kg＋布甲 2.4 kg＋20 瓶藥水 6 kg）＝ 9.8 / 21.5 kg，**標準**。Lv.100 均衡配點（STR 160）上限 44 kg；同等級純 AGI 路線（STR 87）上限 33 kg，穿重甲＋塔盾＋戰錘（18.8 kg）仍是標準，再多背 10 kg 素材就進入重裝。
 - **樓層體重**：第 11 層吊橋的承重判定「玩家體重＋裝備＋貨物」由樓層自己加上體重，共用模組只提供 `load_kg`。
 
-**基準移動速度（選填，#315 討論中）**：本提案原本只規定速度「倍率」（`move_mult`），沒有規定基準速度，所以各層各寫各的；依 #315 補充留言的盤點，走路從 1.4 到 10.2 m/s、跑步從 5.0 到 18 m/s 都有（F021、F028、F041、F080）。建議在 `stats-rules.yaml` 加一組全塔基準值：
+**基準移動速度（選填，定案為參考基準）**：本提案原本只規定速度「倍率」（`move_mult`），沒有規定基準速度，所以各層各寫各的；依 #315 補充留言的盤點，走路從 1.4 到 10.2 m/s、跑步從 5.0 到 18 m/s 都有（F021、F028、F041、F080）。在 `stats-rules.yaml` 提供一組全塔參考基準值：
 
-| 模式 | 鍵 | 建議值 | 說明 |
+| 模式 | 鍵 | 基準值 | 說明 |
 | :--- | :--- | ---: | :--- |
 | 走路 | `base_speed.walk_m_s` | 2.0 m/s | |
 | 跑步 | `base_speed.run_m_s` | 4.5 m/s | 預設的移動 |
@@ -132,8 +132,8 @@ affects:
 
 - **實際速度 = 基準值 × `move_mult`（負重、狀態、裝備）× 樓層自己的地形係數**（沙地、雪地等由樓層決定）。疾跑被鎖住時（超載、力竭）退回跑步速度；被鎖住移動時（麻痺、破防）為 0。
 - 這一段是**選填**：schema 不要求它；建置程式另外檢查「走路 ≤ 跑步 ≤ 疾跑」。
-- 樓層可以為了玩法覆寫（`moveSpeed()` 的 `opts.base`，或舊設定的 `base_speed`），但建議在樓層文件寫明理由，方便別人參考。已經寫好的樓層不需要馬上改，只在接入共用模組時再對齊。
-- 數字只是起點：整體要快一點或慢一點、要不要把「跑步」和「疾跑」合成一段，見 §5。
+- 樓層可以為了玩法覆寫（`moveSpeed()` 的 `opts.base`，或舊設定的 `base_speed`），但建議在樓層文件寫明理由，方便別人參考。既有 demo 維持向後相容，只在接入共用模組時再逐步對齊。
+- 舊設定只給部分速度時，缺的會補共用值，`fromLegacy()` 補完後檢查「走路 ≤ 跑步 ≤ 疾跑」，不符就報錯（沒有另外疾跑的樓層請把疾跑設成跟跑步一樣）。
 
 ### 2.3 裝備耐久（Durability）與 Arms Blast
 
@@ -156,19 +156,19 @@ affects:
 | ≥ 50% | 無 |
 | < 50% | 開始提示（`warn_ratio`；怎麼提示由樓層決定） |
 | < 25% | 輸出 `damage_mult` 0.75，由傷害 RFC 套用（F015 demo 是 < 25% ×0.72，改成共用值後幾乎不變） |
-| 0 | 依 `zero_policy` 處理，**本 RFC 不定案、也不設預設值**，兩個選項並列在下面，請大家討論（§5 第 2 題） |
+| 0 | 依遊戲模式處理（定案）：探索模式（預設）**損壞失效**、鐵人模式**碎裂**，見下面 |
 
-**耐久歸零的兩個選項**（只適用一般裝備；`indestructible` 物品不受影響）：
+**耐久歸零：依遊戲模式區分**（定案；只適用一般裝備，`indestructible` 物品不受影響）。下表保留兩個做法的比較，作為定案的理由：
 
-| | 可修 `broken_repairable` | 碎裂 `shatter` |
+| | 探索模式（預設）：可修 `broken_repairable` | 鐵人模式（Ironman）：碎裂 `shatter` |
 | :--- | :--- | :--- |
-| 規則 | 武器斷裂、不能用，只有鐵匠能修；每修一次 `durability_max` 永久 −10%（`broken_repair_max_loss_ratio`） | 化為多邊形碎片、永久消失 |
+| 規則 | 損壞失效（Broken）：不提供屬性與劍技加成（傷害倍率 0），可帶回城鎮找鐵匠修；每修一次 `durability_max` 永久 −10%（`broken_repair_max_loss_ratio`） | 化為多邊形碎片、永久消失 |
 | 原著 | 未見原著依據（未查證） | **貼近原著**：原作有武器被打斷或碎掉的例子——第 1 集第 7 章打斷庫拉帝爾的雙手劍〔來源 S1、S2〕、莉茲貝特的劍被闡釋者砍斷、第 1 集最後暗之驅逐者碎掉〔來源 S9〕（二手資料）。但「耐久歸零的裝備一律碎裂」這條一般規則**查不到原文** |
 | 優點 | 玩家不會因一次疏忽失去培養很久的武器（尤其 LA 武器、強化到高等的武器）；`−10%` 仍讓斷裂有代價；鐵匠修理多一個用途 | 最貼近原著，死亡遊戲的緊張感；讓耐久提示、保養、磨刀石、備用武器真的重要；Arms Blast 打斷敵人武器時，敵我規則一致 |
 | 缺點 | 和原著中武器碎裂的描寫不同；斷裂的懲罰較輕，玩家可能不太在意耐久 | 一次失誤可能永久失去 LA 武器或劇情外的稀有裝備，挫折感大；樓層作者得考慮「武器碎掉後玩家還能不能繼續這一層」 |
 | 對樓層的要求 | 鐵匠 NPC 要能處理「斷裂」狀態 | 低耐久提示要夠明顯；建議樓層附近有可取得的替代武器 |
 
-`zero_policy` 不寫在共用常數表裡當預設值；由世界包、樓層或存檔模式（例如一般／Ironman）在呼叫時指定。參考模組在耐久歸零而沒有指定 `zero_policy` 時直接報錯，避免各層不知不覺用了某個預設值。
+常數表寫成 `durability.default_mode: "explore"` 與 `zero_policy_by_mode: { explore: broken_repairable, ironman: shatter }`；樓層或存檔用 `applyWear()` 的 `opts.mode` 指定模式，也可以用 `opts.zero_policy` 直接指定。`repairItem()` 處理鐵匠修理（費用與 −10%）；碎裂的物品不能修。
 **不會損壞的物品**：任務道具、鑰匙和劇情武器標 `indestructible: true`，不寫 `durability_max`，磨損與低耐久規則都不適用。**`durability_max` 一律照字面解讀**（1 就是碰一次就壞），**禁止用 0 或 1 代表無限耐久**；素材和消耗品沒有耐久，直接不寫這個欄位。
 
 **修理**：鐵匠 NPC 修滿的費用 `base_price_col × 0.15 × 缺損比例`（例：碎潮曲刃 16,500 Col，修一半約 1,238 Col，約 Act II 的 3–7 晚旅館費）。野外可用磨刀石（`item_tags: ["whetstone"]`）一次回復 15%，但最高只能磨到 70%。
@@ -176,9 +176,10 @@ affects:
 **Arms Blast（系統外技能）**：把「斬斷敵方武器耐久」落成可判定的規則。
 
 1. 敵人的武器也有 `weight_kg` 與 `durability_max`（寫在生物資料，對接 [Issue #286](https://github.com/waterdolphinkiller/sao-100-floors/issues/286) 的共用生物庫）。
-2. 你的攻擊**擊中敵方武器的判定體**，且同時滿足：發生在對方攻擊的有效幀內、距離對方命中前 **160 ms** 以內（與 The Seed 的 `just_parry_window_ms` 相同）、擊中點與刃面法線夾角 ≤ **15°**。
+2. 你的攻擊**擊中敵方武器的判定體**，且同時滿足：發生在對方攻擊的有效幀內、距離對方命中前 **160 ms** 以內（與 The Seed 的 `just_parry_window_ms` 相同）、擊中點與刃面法線夾角 ≤ **15°**。考量網頁 3D 幀率不一，判定時再放寬 `angle_tolerance_deg`（10°，實測再調）。
+   - 只對生物資料標成**可損壞**的敵方武器、或 Boss 的破武機制生效（`breakable_only: true`），避免玩家因誤觸過度受挫（定案）。
 3. 一次成立扣對方武器 `120 × clamp(我方武器重 / 對方武器重, 0.5, 2.0)` 點。例：1.45 kg 的劍砍 3.0 kg 的巨斧，每次 60 點；一把 240 耐久的怪物武器要 4 次。
-4. 預設**一般攻擊和劍技都能觸發**（`normal_attacks_only: false`）。原作第 1 集第 7 章，桐人就是用劍技〈音速衝擊（Sonic Leap）〉瞄準庫拉帝爾雙手劍的弱點把它打斷〔來源 S1〕；Arms Blast 在原作被稱為「系統外技能」，指攻擊武器的弱點把它破壞〔來源 S2〕（二手資料）。樓層如果想讓它更難，可以把 `normal_attacks_only` 設成 `true`，或在討論中決定劍技要不要另加條件（§5）。
+4. **一般攻擊和劍技都能觸發**（`normal_attacks_only: false`，定案）。原作第 1 集第 7 章，桐人就是用劍技〈音速衝擊（Sonic Leap）〉瞄準庫拉帝爾雙手劍的弱點把它打斷〔來源 S1〕；Arms Blast 在原作被稱為「系統外技能」，指攻擊武器的弱點把它破壞〔來源 S2〕（二手資料）。樓層如果想讓它更難，可以把 `normal_attacks_only` 設成 `true`。
 5. 武器歸零的敵人進入「斷刃」狀態，由生物資料決定換成徒手招式或逃跑；Boss 可以標 `arms_blast_immune`，或把斷刃設計成階段轉換。玩家的武器同樣可能被會 Arms Blast 的敵人（或決鬥對手）打斷，這類敵人必須有可讀的前搖。
 
 ### 2.4 攻速（Attack Speed）
@@ -222,18 +223,18 @@ SP 上限 = min(180, 100 + 0.2 × AGI + 0.1 × STR) × 狀態倍率      # Lv.1 
 SP 回復 = 30 /秒 × 負重等級倍率 × 狀態倍率；任何消耗後停 0.8 秒才開始回復
 ```
 
-**閃避與疾跑**（建議方案）：
+**閃避與疾跑**（定案）：
 
 - 三個動作 ID：`backstep`（沒有指定方向的閃避，一律往後撤）、`dodge`（有指定方向的閃避，往該方向閃出）、`sprint`（持續的疾跑）。三者可以由同一個鍵觸發（[RFC-0004](0004-unified-desktop-input.md) 的 `move.sprint`），按鍵怎麼配置以 [RFC-0004](0004-unified-desktop-input.md)（#317，鍵鼠操作統一提案）為準，本提案不綁按鍵。
 - **閃避按下時扣一次體力；繼續按住就接成疾跑。**「閃避＋往前」本身就是疾跑的起步，這一下就是疾跑唯一的起步成本，不會重複扣，也不存在誤扣；之後依疾跑的規則扣。
 - **非戰鬥時疾跑不扣體力**（照常回復），**戰鬥中疾跑每秒扣 8**、期間不回復。「是否在戰鬥中」由樓層程式判定後傳入參考模組（沒傳時當作戰鬥中）；常數是 `stamina.costs.sprint_per_s: 8` 與 `sprint_out_of_combat_per_s: 0`。
 
-| | 建議方案：非戰鬥疾跑不扣 | 不採用：非戰鬥也照扣（8／秒） |
+| | 定案：非戰鬥疾跑不扣 | 不採用：非戰鬥也照扣（8／秒） |
 | :--- | :--- | :--- |
 | 優點 | 跑圖順暢，大地圖探索不會被體力卡住；體力只在戰鬥中是需要管理的資源，玩家容易理解 | 規則只有一套，不需要判定「是否在戰鬥中」；負重與飢餓等狀態在探索時也有感覺（例如 F012 LA 披肩「探索移動的耐力消耗 −3%」才有意義）；逃跑與追擊不會因為切換戰鬥狀態而突然變便宜 |
 | 缺點 | 需要可靠的「戰鬥中」判定，判定邊界可能被利用（例如脫戰後疾跑回滿）；F012 披肩的探索效果要改寫 | 長距離移動要走走停停，探索節奏變慢；大型樓層（沙海、高原）需要額外的移動手段（如 F021 的風帆沙橇） |
 
-「非戰鬥也照扣」不採用，只在 §5 列為其他可能；常數表的 `sprint_out_of_combat_per_s` 保留成可調的值，討論結果若改變，只要改這一個數字。
+「非戰鬥也照扣」不採用（與 RFC-0004 對齊）；常數表的 `sprint_out_of_combat_per_s` 保留成可調的值，之後若要改，只要改這一個數字。
 
 | 動作（動作 ID） | 消耗 | 備註 |
 | :--- | ---: | :--- |
@@ -242,15 +243,18 @@ SP 回復 = 30 /秒 × 負重等級倍率 × 狀態倍率；任何消耗後停 0
 | 閃避 `dodge`（有指定方向） | 20 | 與 F056 demo 的空中衝刺消耗相同；按住接成疾跑時不另扣 |
 | 後撤 `backstep`（沒有指定方向） | 12 | 位移較短，所以較便宜 |
 | 跳躍 `jump` | 6 | |
-| 一般攻擊 `attack` | 2 + 1.5 × 武器重 kg | 1.4 kg 劍 ≈ 4.1，3.1 kg 錘 ≈ 6.7；重擊另議（§5） |
+| 一般攻擊 `attack` | 2 + 1.5 × 武器重 kg | 1.4 kg 劍 ≈ 4.1，3.1 kg 錘 ≈ 6.7 |
+| 重擊 `heavy_attack`（蓄力或重型的一般攻擊） | 8 + 2.5 × 武器重 kg | 約 11–20：1.4 kg 劍 11.5、4.8 kg 重武器 20；略高於一般攻擊，又明顯低於閃避 20（定案參考值，實測再調） |
 | 劍技 `skill` | 6 + 3 × 段數 | 1 段 9、4 段 18、16 段 54 |
 | 格擋 `guard`（每擋下一擊） | 6 + 120 × 原始傷害 / HP 上限 | 用盾 ×0.6；舉盾期間回復 ×0.3 |
 | 精準彈反 `just_parry` | **回補 10** | 鼓勵技術而不是硬擋 |
+| 攀爬 `climb`（陡壁、機關梯） | 4.5 /秒；靜止抓牆 1 /秒 | 選用動作（定案 4–5／秒，數字實測再調）；攀爬中不回復 |
 
 以上消耗都再乘負重等級與狀態的 `sp_cost_mult`。
 
 - **最後一點體力也能動**：只要 SP > 0，任何動作都能發動，即使消耗比剩下的多；動作完成後 SP 歸零並進入「力竭」。
-- **力竭（exhausted）**：SP 歸零時觸發，至少 2 秒，且 SP 回到 30% 才解除；期間不能疾跑、閃避（含後撤）、發動劍技，但一般攻擊與格擋照常，移速 ×0.8，回復延遲改為 1.6 秒。
+- **力竭（exhausted）**：SP 歸零時觸發，至少 2 秒，且 SP 回到 30% 才解除；期間不能疾跑、閃避（含後撤）、發動劍技、攀爬，但一般攻擊（含重擊）與格擋照常，移速 ×0.8，回復延遲改為 1.6 秒。
+- **攀爬中體力用完不會瞬死**（定案）：`staminaTick()` 回傳 `climbing: false`，由樓層顯示握力警告，讓角色沿牆滑落。
 - **破防（Guard Break）**：格擋時 SP 歸零，直接進入 1.1 秒全動作鎖定（數值沿用 The Seed `systems/CORE_MECHANICS_SPEC.md:58`）。
 - 數字感覺：Lv.22（SP 112）（只帶一把劍、屬輕裝）在戰鬥中可以連續疾跑約 16 秒，或連續閃避 7 次（第 7 次進入力竭）；SP 回滿需要約 3.7 秒，力竭時還要先等 1.6 秒延遲（共約 5.3 秒）。
 
@@ -294,11 +298,12 @@ SP 回復 = 30 /秒 × 負重等級倍率 × 狀態倍率；任何消耗後停 0
 
 ```yaml
 schema: "sao-100-floors/stats-rules/v1"
-version: "0.1.0"
+version: "0.2.0"
 magic_allowed: false
 attributes: { points_per_level: 3, stats: ["str", "agi"], base_str: 10, base_agi: 10, seed_vit_mapping: "none", level_cap: 135 }
 carry: { base_kg: 20, per_str_kg: 0.15 }
-base_speed: { walk_m_s: 2.0, run_m_s: 4.5, sprint_m_s: 6.5 }   # 選填，#315 討論中
+base_speed: { walk_m_s: 2.0, run_m_s: 4.5, sprint_m_s: 6.5 }   # 選填的參考基準（定案）
+dodge_iframe: { base_s: 0.30, min_s: 0.20 }
 attack_speed: { agi_max_bonus: 0.30, agi_half: 150, weight_ref_kg: 1.2, weight_exp: 0.2,
                 str_req_per_kg_per_act: 6, under_str_floor: 0.75, min: 0.75, max: 1.30, post_motion_floor_ms: 400 }
 stamina:
@@ -307,7 +312,12 @@ stamina:
   per_str: 0.1
   max: 180
   regen_per_s: 30
-  costs: { sprint_per_s: 8, dodge: 20, skill_base: 6, skill_per_hit: 3, guard_base: 6, guard_dmg_scale: 120, just_parry_refund: 10 }
+  costs: { sprint_per_s: 8, sprint_out_of_combat_per_s: 0, dodge: 20, heavy_attack_base: 8, heavy_attack_per_kg: 2.5,
+           skill_base: 6, skill_per_hit: 3, guard_base: 6, guard_dmg_scale: 120, just_parry_refund: 10, climb_per_s: 4.5, climb_hold_per_s: 1 }
+durability:
+  default_mode: "explore"
+  zero_policy_by_mode: { explore: "broken_repairable", ironman: "shatter" }
+enhance: { level_cap: 10, level_cap_special: 15 }
 status_effects:
   - id: "f080_hypothermia"
     name_zh: "失溫低壓"
@@ -321,8 +331,8 @@ status_effects:
 
 ```yaml
 weapon_class: "one_handed_sword"   # 12 大類的機器 ID；sub_category 仍是自由文字
-rarity: "Rare"                    # 範本既有欄位；會不會影響 enhance_slots 見 §5
-enhance_slots: 8                   # 範本既有欄位；可強化的嘗試次數（成功失敗都算一次，見 §5 第 7 題），不設預設值
+rarity: "Rare"                    # 範本既有欄位；只給 enhance_slots 的建議區間（定案，見 §5 第 8 點）
+enhance_slots: 8                   # 範本既有欄位；可強化的嘗試次數（成功失敗都算一次），不設預設值；任何稀有度都可以填 0
 atk: 120                           # 預留欄位，數字僅示意：尺度與算法由傷害 RFC 決定
 indestructible: false              # true＝任務道具、鑰匙、劇情武器，此時不寫 durability_max
 damage_type: "slash"               # slash | thrust | blunt
@@ -363,16 +373,18 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 | 函式 | 用途 |
 | :--- | :--- |
 | `hpMax(level)` | CORE_MECHANICS 的 HP 公式 |
-| `deriveStats({ level, str, agi, gear, statuses, needs }, rules)` | 算出 HP 上限、負重與負重等級、移速、SP 上限與回復、消耗倍率、攻速倍率、武器 STR 需求、被鎖定的動作 |
+| `deriveStats({ level, str, agi, gear, statuses, needs }, rules)` | 算出 HP 上限、負重與負重等級、移速、閃避無敵秒數、SP 上限與回復、消耗倍率、攻速倍率、武器 STR 需求、被鎖定的動作 |
 | `moveSpeed(mode, derived, rules, { terrain_mult, base })` | 移動速度（m/s）：`base_speed` × `move_mult` × 地形係數；疾跑被鎖住時退回跑步 |
 | `actionCost(action, derived, rules, ctx)` | 單一動作的 SP 消耗 |
 | `spend(state, action, derived, rules, ctx)` | 扣體力，處理力竭與破防，回傳新狀態 |
-| `staminaTick(state, dt, { sprinting, guarding, in_combat }, derived, rules)` | 每幀更新體力；非戰鬥疾跑的消耗讀 `sprint_out_of_combat_per_s`（常數表沒有這個值時直接報錯） |
+| `staminaTick(state, dt, { sprinting, guarding, in_combat, climbing }, derived, rules)` | 每幀更新體力；非戰鬥疾跑的消耗讀 `sprint_out_of_combat_per_s`（常數表沒有這個值時直接報錯）；攀爬時扣 `climb_per_s`／`climb_hold_per_s`，不能攀爬時回傳 `climbing: false` |
 | `skillTiming(skill, derived, rules)` | 攻速倍率介面：作者寫的前搖與收招 → 縮放後的時間 |
-| `applyWear(item, event, rules)`、`damageMultFromDurability(item, rules)` | 耐久磨損與低耐久傷害倍率（`indestructible` 物品不磨損，倍率恆為 1） |
+| `zeroPolicy(rules, { mode, zero_policy })` | 耐久歸零時的處理：探索模式（預設）可修、鐵人模式碎裂 |
+| `applyWear(item, event, rules, { mode, zero_policy })`、`damageMultFromDurability(item, rules)` | 耐久磨損與低耐久傷害倍率（`indestructible` 物品不磨損，倍率恆為 1） |
+| `repairItem(item, rules)` | 鐵匠修滿：回傳修好的物品與費用；損壞過的物品耐久上限永久 −10%，碎裂的不能修 |
 | `armsBlastWear(hit, rules)` | Arms Blast 判定與扣耐久量 |
 
-所有函式都**不修改輸入**、不碰畫面，所以可以用 Node 直接測試，也可以放進 Cardinal 服務或 Web Worker。本提案附上 `node:test` 測試（`docs/shared/stats/test/`），涵蓋 `deriveStats`、`spend`、`staminaTick`、`applyWear`（含兩種歸零政策、未設定時報錯、不會損壞的物品）、§2.2–§2.5 表格中的數字、YAML 與 JSON 是否同步，以及三個舊樓層的轉接；另有 Python 測試檢查建置腳本。執行方式見 `docs/shared/stats/README.md`。
+所有函式都**不修改輸入**、不碰畫面，所以可以用 Node 直接測試，也可以放進 Cardinal 服務或 Web Worker。本提案附上 `node:test` 測試（`docs/shared/stats/test/`），涵蓋 `deriveStats`、`spend`、`staminaTick`（含攀爬）、`applyWear` 與 `repairItem`（含兩種遊戲模式、不會損壞的物品）、§2.2–§2.5 表格中的數字、YAML 與 JSON 是否同步，以及三個舊樓層的轉接；另有 Python 測試檢查建置腳本。執行方式見 `docs/shared/stats/README.md`。
 
 <details>
 <summary>參考實作節錄：<code>deriveStats</code> 與 <code>staminaTick</code></summary>
@@ -467,7 +479,8 @@ export function staminaTick(state, dt, input, d, rules) {
 ## 3. 影響範圍（Impact）
 
 - **不破壞任何東西**：沒有採用的樓層與 demo 照舊；新欄位全部選填；HP、EXP、每級 3 點、硬直下限等既有數字都不改。
-- **文件修改**（共識後另送 PR）：
+- **本 PR 一起改的規格文字**（定案第 5、8 點，只改說明、不改數字或結構）：`systems/CORE_MECHANICS_SPEC.md` §2 的 HP 錨點註記；`systems/items/WEAPONS_AND_GEAR_SPEC.md` 的強化上限（一般 +10，特殊成品最多 +15）；`systems/save-schema.json` 的 `enhance_level` 加上說明。
+- **其他文件修改**（另送 PR）：
   - `systems/CORE_MECHANICS_SPEC.md` §2 補上體力一小節並連到 `stats-rules.yaml`；§1 註明 VIT 對映為 none。
   - `systems/items/WEAPONS_AND_GEAR_SPEC.md` 補選填欄位 `weapon_class`、`damage_type`、`str_required`、`balance`、`indestructible`，以及預留的 `atk`；`durability_max` 改為只對裝備必填，並註明「0 和 1 不代表無限耐久」。
   - 現有物品中寫 `durability_max: 0` 或 `1` 的素材、消耗品、任務道具：驗證程式先只發警告，由各層作者改成「不寫」或 `indestructible: true`（2026-12-16 試跑：9 層 21 件，寫 0 的 12 件、寫 1 的 9 件，全部是素材或消耗品；裝備都有真實耐久）。
@@ -497,27 +510,36 @@ export function staminaTick(state, dt, input, d, rules) {
 5. **把重量直接換算成硬直秒數**（重一公斤加 0.1 秒）：直覺，但會讓作者寫好的劍技幀數據失真；改成只縮放前搖與收招，系統輔助段不動。
 6. **先做 kernel 版本**：The Seed 還沒有數值模組，先在世界包內試行，再往上提，風險較小。
 
-## 5. 開放問題（Open Questions）
+## 5. 討論結果（2026-12-16 維護者定案）
 
-以下標「請大家討論」的題目，本 RFC 刻意不定案，參考模組也不設預設值。
+#315 的開放討論點已由維護者在 [2026-12-16 的留言](https://github.com/waterdolphinkiller/sao-100-floors/issues/315#issuecomment-7774541346) 定案，原則是「核心公式定案、其餘透過 `stats-rules.yaml` 可組態、不破壞既有樓層」。本版照下表修改；標「實測再調」的數字只要改 YAML。
 
-1. **（請大家討論）HP 錨點與等級表。** CORE_MECHANICS 寫「原著第 74 層前線玩家約 14,500 HP」，但：
-   - 這個數字查得到的出處是第 2 集〈黑之劍士〉第 3 節（事件發生在第 35、47 層，2024 年 2 月，當時前線約在第 55 層〔來源 S5、S12〕），是**桐人個人**的數字，不是第 74 層前線的平均〔來源 S3〕。
-   - 當時桐人的等級，二手資料有 **78**（引用動畫第 4 集）〔來源 S3〕和 **74**〔來源 S4〕兩種說法；當時前線約在第 55～56 層（2024-03-06 的攻略會議在第 56 層）〔來源 S5〕，而且桐人等級遠高於一般攻略組。
-   - 破關時桐人 Lv.96 也只有二手資料：fandom 能力表沒有附出處，有畫面的 Lv.96 是 2024 年 10 月被麻痺時〔來源 S3、S6、S7〕。
-   - 所以**既不能證明 CORE_MECHANICS 對，也不能證明 `progression-curve.yaml` 的 Lv.78–96 對**；用桐人一個人的等級推不出各層的平均等級。
-   - 原著是否有等級上限、或「安全等級＝樓層＋10」之類的明文：**未查證**（只在粉絲 Wiki 看到〔來源 S8〕）。
-   - **以上都是二手資料，歡迎手邊有原書的人對照第 2 集〈黑之劍士〉第 3 節。**
-   - 要討論的是：要不要重新定錨點（只改 CORE_MECHANICS 的敘述，或也重新檢視 HP 公式；公式在 Lv.78 算出 15,305）；以及要不要補 Lv.100–135 的錨點。本提案不改公式。
-2. **（請大家討論）耐久歸零**：一般裝備耐久歸零時要「可修」（`broken_repairable`）還是「碎裂」（`shatter`，較貼近原著，見 §2.3）？兩者的優缺點見 §2.3 的比較表。也可以兩者並存，由存檔模式選擇（例如一般模式可修、Ironman 碎裂）。
-3. **重擊扣多少體力？** 目前只有一般攻擊（2＋1.5×武器重，約 4～7）和劍技（6＋3×段數）。重擊（蓄力或重型的一般攻擊）要不要獨立成一個動作 ID、扣多少？它和疾跑（戰鬥中 8／秒）、閃避（20）、後撤（12）共用同一條體力，要怎麼平衡，才不會讓「全部拿去閃避」或「只按重擊」成為唯一解？
-4. **攀爬要不要扣體力？** 目前共用規則沒有「攀爬」（第 80 層有維修爬梯）。要不要新增動作 ID `climb`、每秒扣多少、爬到一半體力用完時怎麼辦？
-5. **其他可能：非戰鬥疾跑也照扣**（不採用）。本提案建議非戰鬥不扣（§2.5），兩者的優缺點並列在同一節。
-6. **Arms Blast**：預設一般攻擊和劍技都能觸發（原作的例子就是劍技，見 §2.3）。劍技觸發要不要另外加條件或降低機率？160 ms／15° 的窗口在網頁 3D 的判定精度下是否太嚴？
-7. **強化上限與稀有度**：`+10`（裝備規範）還是 `+15`（存檔）？`enhance_slots` 與強化等級是不是同一件事？原作是每件裝備有各自的強化**嘗試**次數上限，成功和失敗都算一次〔來源 S11〕（二手資料）。原作沒有全塔統一的 +N 上限，上限是每件物品的嘗試次數；+X 只計成功次數，次數用完後再強化會碎掉〔來源 S11〕（二手資料）。建議把它跟道具範本既有的 `rarity` 接起來：**由稀有度決定可強化次數**（成功或失敗都算一次；例如 Common 較少、Rare 較多、LastAttackBonus 最多，數字待討論），讓稀有度有實際作用。目前 upstream `main` 有 13 層共填了 47 件（2026-12-16 試跑），其中可強化（`enhance_slots` > 0）的 17 件，全部是裝備：Uncommon 4–6、Rare 6–10、LastAttackBonus 3–12；也有 Rare 裝備填 0（例如 F003 精靈腰包、F049 護目晶片），還沒有一致的規律（也有 LA 防具只有 3，比 Rare 防具的 6 還少）。 要討論：稀有度給的是固定次數、範圍，還是只給上限、由作者在範圍內填？已填的物品要不要照新規則調整？schema 先在 `item_stats` 收下 `rarity` 與 `enhance_slots` 兩個選填欄位，不寫死預設值。
-8. **動作 ID**：本提案用 `sprint`、`dodge`（有指定方向）、`backstep`（沒有指定方向）、`jump`、`attack`、`skill`、`guard`、`just_parry`、`item`、`crystal`、`voice`。按鍵怎麼對應到這些動作由 [RFC-0004](0004-unified-desktop-input.md)（#317，鍵鼠操作統一提案）決定；RFC-0004 用的 `backstep`、`dodge`、`sprint` 與本提案一致。
-9. **全塔基準移動速度**（2026-12-16 補充）：走路 2.0、跑步 4.5、疾跑 6.5 m/s 合不合適？整體要快一點或慢一點？要不要把「跑步」和「疾跑」合成一段？樓層覆寫時要不要有上下限？（§2.2）
-10. 依 CONTRIBUTING 的 Tier 4 規則，本 RFC 開放討論至少 72 小時。
+| # | 題目 | 定案 | 本 PR 的對應 |
+| :--- | :--- | :--- | :--- |
+| 1 | 原則 | 保留 `HP_Max(Lv)`、`EXP_to_Next(Lv)` 與每級 3 點（只有 STR／AGI，無 VIT／INT／MP）；Lv.1 起始各 10 點不佔配點 | 公式與配點不變（§2.1） |
+| 2 | 耐久歸零 | 依遊戲模式：探索模式（預設）損壞失效、可修，每次修理耐久上限永久 −10%；鐵人模式直接碎裂 | `durability.default_mode`、`zero_policy_by_mode`；`zeroPolicy()`、`repairItem()`（§2.3） |
+| 3 | 重擊體力 | 獨立動作 `heavy_attack`，`8 + 2.5 × 武器重`（約 11–20） | `costs.heavy_attack_base`、`heavy_attack_per_kg`（§2.5，實測再調） |
+| 4 | 攀爬體力 | 選用動作 `climb`，攀爬時約 4–5 SP/s，靜止抓牆低耗；SP 歸零不瞬死，握力警告並沿牆滑落 | `costs.climb_per_s` 4.5、`climb_hold_per_s` 1；`staminaTick()` 的 `climbing`；力竭鎖住 `climb`（§2.5，實測再調） |
+| 5 | HP 錨點 | 公式不動；只把 CORE_MECHANICS 的文字說明依查到的出處補成更精確的註記 | `systems/CORE_MECHANICS_SPEC.md` §2 的說明（出處見下面） |
+| 6 | 負重與無敵幀 | 輕裝略增、超載禁用閃避；一般重裝維持 0.20–0.33 秒 | `dodge_iframe`（0.30 秒，最少 0.20）、輕裝 ×1.10、超載鎖住 `dodge`／`backstep`；`deriveStats()` 輸出 `iframe_s`（§2.2） |
+| 7 | Arms Blast | 一般攻擊與劍技都能觸發；提供角度寬容度；只作用於可損壞的敵方武器或特定 Boss 的破武機制 | `angle_tolerance_deg` 10（實測再調）、`breakable_only: true`（§2.3） |
+| 8 | 強化上限與稀有度 | 一般裝備上限 `+10`；`save-schema.json` 的 0–15 保留給極少數傳說／特殊成品；稀有度只給 `enhance_slots` 建議區間，不強制改寫既有物品，可填 0 | `enhance.level_cap` 10、`level_cap_special` 15、`slots_guide`（目前物品的現況，只供參考）；`WEAPONS_AND_GEAR_SPEC.md`、`save-schema.json` 的說明 |
+| 9 | 耐久 0／1 與 `indestructible` | 新增 `indestructible: true`；現存寫 0 或 1 的檔案只發警告、不擋 CI | schema 的 `indestructible`；`validate_item_stats.py` 只發警告 |
+| 10 | 疾跑體力 | 非戰鬥不扣、戰鬥中每秒 8（與 RFC-0004 對齊） | `sprint_per_s` 8、`sprint_out_of_combat_per_s` 0（§2.5） |
+| 11 | 基準移動速度 | 參考基準 走路 2.0／跑步 4.5／疾跑 6.5 m/s；實際 = 基準 × `move_mult` × 地形係數；既有 demo 向後相容 | 選填的 `base_speed`、`moveSpeed()`（§2.2） |
+
+**第 5 點的出處**（CORE_MECHANICS 的註記依此改寫；公式在 Lv.74 算出 14,412、Lv.75 算出 14,634）：
+
+- 這個數字查得到的出處是第 2 集〈黑之劍士〉第 3 節（事件發生在第 35、47 層，2024 年 2 月，當時前線約在第 55 層〔來源 S5、S12〕），是**桐人個人**的數字，不是第 74 層前線的平均〔來源 S3〕。
+- 當時桐人的等級，二手資料有 **78**（引用動畫第 4 集）〔來源 S3〕和 **74**〔來源 S4〕兩種說法；當時前線約在第 55～56 層（2024-03-06 的攻略會議在第 56 層）〔來源 S5〕，而且桐人等級遠高於一般攻略組。
+- 破關時桐人 Lv.96 也只有二手資料：fandom 能力表沒有附出處，有畫面的 Lv.96 是 2024 年 10 月被麻痺時〔來源 S3、S6、S7〕。
+- 所以**既不能證明 CORE_MECHANICS 對，也不能證明 `progression-curve.yaml` 的 Lv.78–96 對**；用桐人一個人的等級推不出各層的平均等級。
+- 原著是否有等級上限、或「安全等級＝樓層＋10」之類的明文：**未查證**（只在粉絲 Wiki 看到〔來源 S8〕）。
+- **以上都是二手資料，歡迎手邊有原書的人對照第 2 集〈黑之劍士〉第 3 節。**
+
+**動作 ID**：本提案用 `sprint`、`dodge`（有指定方向）、`backstep`（沒有指定方向）、`jump`、`attack`、`heavy_attack`、`skill`、`guard`、`just_parry`、`climb`、`item`、`crystal`、`voice`。按鍵怎麼對應到這些動作由 [RFC-0004](0004-unified-desktop-input.md) 決定；RFC-0004 用的 `backstep`、`dodge`、`sprint` 與本提案一致，攀爬中鬆手是 RFC-0004 的 `move.drop`。
+
+**還會再調的**：重擊、攀爬、Arms Blast 角度寬容度與 `slots_guide` 的數字，都等試玩結果再改 YAML；改數字不需要新的 RFC。
 
 ## 參考來源
 

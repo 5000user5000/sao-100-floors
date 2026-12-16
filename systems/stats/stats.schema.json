@@ -43,6 +43,17 @@
       }
     },
 
+    "dodge_iframe": {
+      "type": "object",
+      "description": "Dodge invulnerability in seconds = base_s x load tier iframe_mult, but never below min_s for a tier that does not lock dodging (#315 decision: keep heavy gear at 0.20-0.33 s).",
+      "required": ["base_s", "min_s"],
+      "additionalProperties": false,
+      "properties": {
+        "base_s": { "type": "number", "minimum": 0, "maximum": 2 },
+        "min_s": { "type": "number", "minimum": 0, "maximum": 2 }
+      }
+    },
+
     "base_speed": {
       "type": "object",
       "description": "Optional tower-wide base movement speeds in m/s (under discussion in #315). Actual speed = base × move_mult × the floor's own terrain factor. Floors may override with a stated reason. build_stats_rules.py also checks walk ≤ run ≤ sprint.",
@@ -107,13 +118,17 @@
             "jump": { "type": "number", "minimum": 0 },
             "attack_base": { "type": "number", "minimum": 0 },
             "attack_per_kg": { "type": "number", "minimum": 0 },
+            "heavy_attack_base": { "type": "number", "minimum": 0, "description": "Heavy (charged or heavy-type) normal attack: heavy_attack_base + heavy_attack_per_kg x weapon kg (#315 decision: 8 + 2.5 x kg)." },
+            "heavy_attack_per_kg": { "type": "number", "minimum": 0 },
             "skill_base": { "type": "number", "minimum": 0 },
             "skill_per_hit": { "type": "number", "minimum": 0 },
             "guard_base": { "type": "number", "minimum": 0 },
             "guard_dmg_scale": { "type": "number", "minimum": 0 },
             "shield_mult": { "type": "number", "minimum": 0, "maximum": 1 },
             "guard_hold_regen_mult": { "type": "number", "minimum": 0, "maximum": 1 },
-            "just_parry_refund": { "type": "number", "minimum": 0 }
+            "just_parry_refund": { "type": "number", "minimum": 0 },
+            "climb_per_s": { "type": "number", "minimum": 0, "description": "Drain per second while climbing a steep wall or a ladder; no regen while climbing (#315 decision: about 4-5)." },
+            "climb_hold_per_s": { "type": "number", "minimum": 0, "description": "Drain per second while holding still on a wall (#315 decision: low or slow)." }
           }
         }
       }
@@ -164,7 +179,13 @@
         "warn_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
         "low_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
         "low_damage_mult": { "type": "number", "minimum": 0, "maximum": 1 },
-        "zero_policy": { "enum": ["broken_repairable", "shatter"], "description": "Open question in the RFC: deliberately no default. Set by the world pack, floor or save mode, or passed to applyWear() as opts.zero_policy. shatter is closer to canon (see RFC §2.3; the general rule is unverified)." },
+        "zero_policy": { "enum": ["broken_repairable", "shatter"], "description": "Overrides zero_policy_by_mode for every mode. Usually left out; a floor or save can also pass opts.zero_policy to applyWear()." },
+        "default_mode": { "type": "string", "description": "Game mode used when applyWear() gets no opts.mode (#315 decision: explore)." },
+        "zero_policy_by_mode": {
+          "type": "object",
+          "description": "#315 decision: explore -> broken_repairable (repair at a smith, durability_max -10% each time), ironman -> shatter. shatter is closer to canon examples (RFC §2.3); a general zero-durability rule is unverified.",
+          "additionalProperties": { "enum": ["broken_repairable", "shatter"] }
+        },
         "broken_repair_max_loss_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
         "repair_col_ratio": { "type": "number", "minimum": 0 },
         "whetstone_restore_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
@@ -182,7 +203,25 @@
         "base_wear": { "type": "number", "minimum": 0 },
         "weight_ratio_min": { "type": "number", "exclusiveMinimum": 0 },
         "weight_ratio_max": { "type": "number", "exclusiveMinimum": 0 },
+        "angle_tolerance_deg": { "type": "number", "minimum": 0, "maximum": 45, "description": "Extra angle allowed for frame-rate differences in web 3D (#315 decision: a reasonable tolerance; tune in playtests)." },
+        "breakable_only": { "type": "boolean", "description": "Only enemy weapons marked breakable in creature data, or a boss weapon-break mechanic, can be hit (#315 decision)." },
         "normal_attacks_only": { "type": "boolean" }
+      }
+    },
+
+    "enhance": {
+      "type": "object",
+      "description": "#315 decision: normal gear caps at +10 (WEAPONS_AND_GEAR_SPEC); save-schema.json allows 0-15 for rare legendary or special pieces. Rarity gives a suggested enhance_slots range, never a rewrite of existing items; any rarity may use 0.",
+      "required": ["level_cap", "level_cap_special"],
+      "additionalProperties": false,
+      "properties": {
+        "level_cap": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "level_cap_special": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "slots_guide": {
+          "type": "object",
+          "propertyNames": { "enum": ["Common", "Uncommon", "Rare", "LastAttackBonus"] },
+          "additionalProperties": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2 }
+        }
       }
     },
 
@@ -205,7 +244,7 @@
     },
 
     "action": {
-      "enum": ["move", "sprint", "dodge", "backstep", "jump", "attack", "skill", "guard", "just_parry", "item", "crystal", "voice"],
+      "enum": ["move", "sprint", "dodge", "backstep", "jump", "attack", "heavy_attack", "skill", "guard", "just_parry", "climb", "item", "crystal", "voice"],
       "description": "Action ids shared with the key-binding RFC; this RFC names actions, it does not bind keys."
     },
 
@@ -324,8 +363,8 @@
         "str_required": { "type": "integer", "minimum": 0, "description": "Overrides the default ceil(weight_kg × 6 × strata_act)." },
         "balance": { "enum": ["front", "center", "rear"] },
         "guard_damage_mult": { "type": "number", "minimum": 0, "maximum": 1, "description": "Damage taken while guarding with this item (shield ~0.2, sword ~0.35)." },
-        "rarity": { "enum": ["Common", "Uncommon", "Rare", "LastAttackBonus"], "description": "Already in templates/item-template.md. The RFC asks whether rarity should decide enhance_slots; no rule is fixed here." },
-        "enhance_slots": { "type": "integer", "minimum": 0, "description": "Already in templates/item-template.md, which does not define it. This RFC reads it as the canon-style maximum enhancement attempts (success and failure both count; Progressive Vol 1, Rondo Part 1, secondary source S11). Optional, no default; whether rarity sets it is an open question in the RFC." },
+        "rarity": { "enum": ["Common", "Uncommon", "Rare", "LastAttackBonus"], "description": "Already in templates/item-template.md. Rarity gives a suggested enhance_slots range (rules.enhance.slots_guide), not a forced value (#315 decision)." },
+        "enhance_slots": { "type": "integer", "minimum": 0, "description": "Already in templates/item-template.md, which does not define it. This RFC reads it as the canon-style maximum enhancement attempts (success and failure both count; Progressive Vol 1, Rondo Part 1, secondary source S11). Optional, no default; rarity only suggests a range, and 0 (cannot be enhanced) is allowed for any rarity (#315 decision)." },
         "modifiers": { "$ref": "#/$defs/modifiers" },
         "floor_modifiers": { "$ref": "#/$defs/floor_modifiers" },
         "satiety_restore": { "type": "number", "minimum": 0, "maximum": 100, "description": "Food: satiety gained when eaten." },
@@ -375,6 +414,7 @@
         "move_mult": { "type": "number", "minimum": 0 },
         "roll_distance_mult": { "type": "number", "minimum": 0 },
         "iframe_mult": { "type": "number", "minimum": 0 },
+        "iframe_s": { "type": "number", "minimum": 0, "description": "Dodge invulnerability in seconds (needs rules.dodge_iframe)." },
         "sp_max": { "type": "integer", "minimum": 0 },
         "sp_regen_per_s": { "type": "number", "minimum": 0 },
         "sp_cost_mult": { "type": "number", "minimum": 0 },

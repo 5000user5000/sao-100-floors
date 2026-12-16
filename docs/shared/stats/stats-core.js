@@ -42,6 +42,11 @@ export function deriveStats({ level, str, agi, gear = [], statuses = [], needs }
   atk = clamp(atk * mul('attack_speed_mult'), A.min, A.max);
 
   const locks = new Set([...(tier.locks || []), ...fx.flatMap((e) => e.locks || [])]);
+  // dodge invulnerability: base x tier mult, but at least min_s while dodging is still allowed
+  const I = R.dodge_iframe;
+  const iframe_s = !I ? undefined
+    : locks.has('dodge') || tier.iframe_mult === 0 ? 0
+    : +Math.max(I.min_s, I.base_s * tier.iframe_mult).toFixed(3);
   return {
     str: STR, agi: AGI,
     hp_max: hpMax(level) + add('hp_max_add'),
@@ -49,6 +54,7 @@ export function deriveStats({ level, str, agi, gear = [], statuses = [], needs }
     load_ratio: +ratio.toFixed(3), load_tier: tier.id,
     move_mult: tier.move_mult * mul('move_mult'),
     roll_distance_mult: tier.roll_distance_mult, iframe_mult: tier.iframe_mult,
+    ...(iframe_s === undefined ? {} : { iframe_s }),
     sp_max: Math.round(Math.min(S.max, S.base + S.per_agi * AGI + S.per_str * STR) * mul('sp_max_mult')),
     sp_regen_per_s: S.regen_per_s * tier.sp_regen_mult * mul('sp_regen_mult'),
     sp_cost_mult: tier.sp_cost_mult * mul('sp_cost_mult'),
@@ -78,6 +84,7 @@ export function actionCost(action, d, rules, ctx = {}) {
   const base = {
     dodge: C.dodge, backstep: C.backstep, jump: C.jump,
     attack: C.attack_base + C.attack_per_kg * (ctx.weapon_kg || 0),
+    heavy_attack: C.heavy_attack_base + C.heavy_attack_per_kg * (ctx.weapon_kg || 0),
     skill: C.skill_base + C.skill_per_hit * (ctx.hits || 1),
     guard: C.guard_base + C.guard_dmg_scale * (ctx.raw_damage || 0) / d.hp_max * (ctx.shield ? C.shield_mult : 1),
     just_parry: -C.just_parry_refund,
@@ -102,21 +109,25 @@ export function spend(state, action, d, rules, ctx = {}) {
   return { ok: true, state: next };
 }
 
-// sprint drain per second. Out of combat there is deliberately no default (open question in the RFC):
+// sprint drain per second. Out of combat comes from the rules (#315 decision: 0 = free sprint):
 // set costs.sprint_out_of_combat_per_s (0 = free sprint) or pass input.sprint_out_of_combat_per_s.
 function sprintRate(input, rules) {
   if (input.in_combat ?? true) return rules.stamina.costs.sprint_per_s;
   const r = input.sprint_out_of_combat_per_s ?? rules.stamina.costs.sprint_out_of_combat_per_s;
-  if (r == null) throw new Error('staminaTick: sprint_out_of_combat_per_s is not set (open question; 0 = free)');
+  if (r == null) throw new Error('staminaTick: sprint_out_of_combat_per_s is not set (#315: 0 = free)');
   return r;
 }
 
-// called every frame; input = { sprinting, guarding, in_combat (default true) }
+// called every frame; input = { sprinting, guarding, in_combat (default true), climbing: 'move' | 'hold' }
+// Climbing drains SP and stops regen. When climbing is not possible (exhausted or locked) the result has
+// climbing: false: the floor then shows the grip warning and lets the character slide down (never instant death).
 export function staminaTick(state, dt, input, d, rules) {
   const S = rules.stamina;
   let { sp, delay, exhausted, exhausted_t } = state;
-  const sprinting = input.sprinting && !exhausted && !d.locks.includes('sprint');
-  const rate = sprinting ? sprintRate(input, rules) : 0;
+  const climbing = input.climbing && !exhausted && !d.locks.includes('climb') ? input.climbing : false;
+  const sprinting = !climbing && input.sprinting && !exhausted && !d.locks.includes('sprint');
+  const rate = climbing ? (climbing === 'hold' ? S.costs.climb_hold_per_s : S.costs.climb_per_s)
+    : sprinting ? sprintRate(input, rules) : 0;
   if (rate > 0) { sp -= rate * d.sp_cost_mult * dt; delay = S.regen_delay_s; }
   else if (delay > 0) delay = Math.max(0, delay - dt);
   else sp += d.sp_regen_per_s * (input.guarding ? S.costs.guard_hold_regen_mult : 1) * dt;
@@ -126,7 +137,7 @@ export function staminaTick(state, dt, input, d, rules) {
     exhausted_t = Math.max(0, exhausted_t - dt);
     if (exhausted_t === 0 && sp >= S.exhausted_recover_ratio * d.sp_max) exhausted = false;
   }
-  return { ...state, sp, delay, exhausted, exhausted_t, sprinting, guard_break: false };
+  return { ...state, sp, delay, exhausted, exhausted_t, sprinting, climbing, guard_break: false };
 }
 
 // attack-speed interface only: scales the authored pre-motion and post-motion times by m.
@@ -139,8 +150,17 @@ export function skillTiming(skill, d, rules) {
   return { attack_speed_mult: m, pre_motion_ms: Math.round(pre), post_motion_delay_ms: Math.round(post) };
 }
 
-// durability wear; event = { kind, resisted, heavy, env_mult }
-// zero_policy has no default on purpose (open question): pass opts.zero_policy or set rules.durability.zero_policy.
+// what happens at 0 durability: opts.zero_policy, else rules.durability.zero_policy, else the game mode's
+// policy (#315: explore -> broken_repairable, ironman -> shatter; the default mode is explore).
+export function zeroPolicy(rules, opts = {}) {
+  const D = rules.durability;
+  const mode = opts.mode ?? D.default_mode;
+  const policy = opts.zero_policy ?? D.zero_policy ?? D.zero_policy_by_mode?.[mode];
+  if (!policy) throw new Error(`zeroPolicy: no zero_policy for mode '${mode}' (broken_repairable | shatter)`);
+  return policy;
+}
+
+// durability wear; event = { kind, resisted, heavy, env_mult }; opts = { mode, zero_policy }
 export function applyWear(item, event, rules, opts = {}) {
   if (item.indestructible || !item.durability_max) return item;   // quest items, keys, story weapons; or no durability
   const W = rules.durability.wear;
@@ -151,10 +171,22 @@ export function applyWear(item, event, rules, opts = {}) {
   w *= event.env_mult ?? 1;
   const durability = Math.max(0, (item.durability ?? item.durability_max) - w);
   if (durability > 0) return { ...item, durability };
-  const policy = opts.zero_policy ?? rules.durability.zero_policy;
+  const policy = zeroPolicy(rules, opts);
   if (policy === 'shatter') return { ...item, durability: 0, shattered: true };   // closer to canon (weapons broken in Vol 1 Ch 7); a general zero-durability rule is unverified
   if (policy === 'broken_repairable') return { ...item, durability: 0, broken: true };
-  throw new Error('applyWear: durability reached 0 but zero_policy is not set (broken_repairable | shatter)');
+  throw new Error(`applyWear: unknown zero_policy '${policy}'`);
+}
+
+// smith repair to full. A broken item (explore mode) loses broken_repair_max_loss_ratio of its
+// durability_max for good each time; returns { item, cost_col } (cost needs item.base_price_col).
+export function repairItem(item, rules) {
+  if (item.indestructible || !item.durability_max || item.shattered) return { item, cost_col: 0 };
+  const D = rules.durability;
+  const missing = 1 - (item.durability ?? item.durability_max) / item.durability_max;
+  const cost_col = Math.round((item.base_price_col ?? 0) * D.repair_col_ratio * missing);
+  const max = item.broken ? Math.max(1, Math.floor(item.durability_max * (1 - D.broken_repair_max_loss_ratio))) : item.durability_max;   // floor: even a small item loses at least 1
+  const { broken, ...rest } = item;
+  return { item: { ...rest, durability_max: max, durability: max }, cost_col };
 }
 
 export function damageMultFromDurability(item, rules) {
@@ -163,10 +195,12 @@ export function damageMultFromDurability(item, rules) {
   return r === 0 ? 0 : r < rules.durability.low_ratio ? rules.durability.low_damage_mult : 1;
 }
 
-// Arms Blast (OSS): wear dealt to an enemy weapon by one qualifying hit, or 0 if it does not qualify
+// Arms Blast (OSS): wear dealt to an enemy weapon by one qualifying hit, or 0 if it does not qualify.
+// hit = { my_weapon_kg, enemy_weapon_kg, angle_deg, timing_ms, is_skill, enemy_weapon_breakable }
 export function armsBlastWear(hit, rules) {
   const B = rules.arms_blast;
   if (B.normal_attacks_only && hit.is_skill) return 0;
-  if (Math.abs(hit.angle_deg) > B.angle_deg || hit.timing_ms > B.window_ms) return 0;
+  if (B.breakable_only && !hit.enemy_weapon_breakable) return 0;
+  if (Math.abs(hit.angle_deg) > B.angle_deg + (B.angle_tolerance_deg ?? 0) || hit.timing_ms > B.window_ms) return 0;
   return Math.round(B.base_wear * clamp(hit.my_weapon_kg / hit.enemy_weapon_kg, B.weight_ratio_min, B.weight_ratio_max));
 }

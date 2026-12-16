@@ -10,7 +10,7 @@ English: [README.en.md](README.en.md)
 
 | 檔案 | 內容 |
 |---|---|
-| `stats-core.js` | 主模組：`hpMax`、`deriveStats`、`moveSpeed`、`actionCost`、`spend`、`staminaTick`、`skillTiming`、`applyWear`、`damageMultFromDurability`、`armsBlastWear` |
+| `stats-core.js` | 主模組：`hpMax`、`deriveStats`、`moveSpeed`、`actionCost`、`spend`、`staminaTick`、`skillTiming`、`zeroPolicy`、`applyWear`、`repairItem`、`damageMultFromDurability`、`armsBlastWear` |
 | `legacy.js` | `fromLegacy()`：讓既有樓層保留自己的數字、一步一步接入（見下面「既有樓層怎麼接」） |
 | `stats-rules.json` | **自動產生，不要手改**。來源是 [`systems/stats/stats-rules.yaml`](../../../systems/stats/stats-rules.yaml) |
 | `stats-core.d.ts`、`legacy.d.ts` | 型別宣告（手寫；編輯器與 TypeScript 會自動讀取）。`test/types-sync.test.js` 檢查宣告和模組的匯出一致 |
@@ -40,7 +40,7 @@ const rules = await (await fetch('../../shared/stats/stats-rules.json')).json();
 let d = deriveStats({ level, str, agi, gear, statuses, needs }, rules);
 
 // 每幀
-stamina = staminaTick(stamina, dt, { sprinting, guarding, in_combat }, d, rules);
+stamina = staminaTick(stamina, dt, { sprinting, guarding, in_combat, climbing }, d, rules);   // climbing: 'move' | 'hold' | false
 
 // 玩家按下動作
 const r = spend(stamina, 'dodge', d, rules);          // 沒有指定方向時用 'backstep'
@@ -50,22 +50,31 @@ if (r.ok) { stamina = r.state; playDodge(); }
 const t = skillTiming({ pre_motion_ms: 220, post_motion_delay_ms: 620 }, d, rules);
 
 // 命中、格擋、被打：樓層自己的環境倍率用 env_mult
-weapon = applyWear(weapon, { kind: 'weapon_hit', env_mult: 1.0 }, rules, { zero_policy });
+weapon = applyWear(weapon, { kind: 'weapon_hit', env_mult: 1.0 }, rules, { mode });   // mode: 'explore'（預設）| 'ironman'
+
+// 鐵匠修理：損壞的裝備每修一次耐久上限永久 −10%
+const { item, cost_col } = repairItem(weapon, rules);
 ```
 
 `stamina` 的初始值是 `{ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 }`。樓層自己的量表（寒害、潮位等）留在樓層程式，觸發時把狀態 ID 加進 `statuses` 再呼叫一次 `deriveStats()`。
 
 ### 閃避與疾跑
 
-閃避（`dodge`；沒有方向時 `backstep`）按下時用 `spend()` 扣一次；繼續按住就在閃避結束後把 `sprinting: true` 傳給 `staminaTick()`，不另扣起步消耗。疾跑在戰鬥中每秒扣 `sprint_per_s`（8），非戰鬥時扣 `sprint_out_of_combat_per_s`（建議 0）。`in_combat` 由樓層判定後傳入，沒傳時當作戰鬥中。
+閃避（`dodge`；沒有方向時 `backstep`）按下時用 `spend()` 扣一次；繼續按住就在閃避結束後把 `sprinting: true` 傳給 `staminaTick()`，不另扣起步消耗。疾跑在戰鬥中每秒扣 `sprint_per_s`（8），非戰鬥時扣 `sprint_out_of_combat_per_s`（0，#315 定案）。`in_combat` 由樓層判定後傳入，沒傳時當作戰鬥中。
+
+重擊用 `spend(stamina, 'heavy_attack', d, rules, { weapon_kg })`（8 + 2.5 × 武器重，約 11–20）。`d.iframe_s` 是閃避無敵秒數（輕裝 0.33、中裝 0.30、重裝至少 0.20；超載不能閃避）。
+
+### 攀爬
+
+攀爬陡壁或機關梯時傳 `climbing: 'move'`（每秒扣 4.5），靜止抓牆傳 `'hold'`（每秒扣 1），攀爬中不回復。體力用完時回傳的 `climbing` 會是 `false`：**不會瞬死**，由樓層顯示握力警告並讓角色沿牆滑落。
 
 ### 移動速度
 
-`moveSpeed('walk' | 'run' | 'sprint', d, rules, { terrain_mult })` 回傳公尺／秒：`base_speed`（建議走路 2.0、跑步 4.5、疾跑 6.5，#315 討論中）× `d.move_mult` × 樓層自己的地形係數。疾跑被鎖住時退回跑步，被鎖住移動時為 0。樓層要用自己的基準值，就傳 `{ base: { walk_m_s, run_m_s, sprint_m_s } }` 或在舊設定寫 `base_speed`，並在樓層文件寫明理由。
+`moveSpeed('walk' | 'run' | 'sprint', d, rules, { terrain_mult })` 回傳公尺／秒：`base_speed`（參考基準：走路 2.0、跑步 4.5、疾跑 6.5，#315 定案）× `d.move_mult` × 樓層自己的地形係數。疾跑被鎖住時退回跑步，被鎖住移動時為 0。樓層要用自己的基準值，就傳 `{ base: { walk_m_s, run_m_s, sprint_m_s } }` 或在舊設定寫 `base_speed`，並在樓層文件寫明理由。
 
-### 刻意沒有預設值的設定
+### 耐久歸零
 
-**耐久歸零**還在 #315 討論，模組不替樓層做決定，**沒設定就直接報錯**：`applyWear(item, event, rules, { zero_policy: 'broken_repairable' | 'shatter' })`，或由世界包、存檔模式在 `rules.durability.zero_policy` 設定。
+依遊戲模式（#315 定案）：**探索模式（預設）**損壞失效（`broken: true`，不提供屬性與劍技加成，傷害倍率 0），可找鐵匠用 `repairItem()` 修，每修一次耐久上限永久 −10%；**鐵人模式**（`{ mode: 'ironman' }`）直接碎裂消失（`shattered: true`）。也可以用 `{ zero_policy }` 或 `rules.durability.zero_policy` 直接指定。
 
 ## 既有樓層怎麼接（`legacy.js`）
 

@@ -1,10 +1,11 @@
-# systems/stats/stats-rules.yaml（RFC 草案，討論見 Issue #315）
+# systems/stats/stats-rules.yaml（討論見 Issue #315；2026-12-16 維護者定案：
+#   https://github.com/waterdolphinkiller/sao-100-floors/issues/315#issuecomment-7774541346）
 # 角色數值與體能系統的「全塔共用常數表」。這是唯一要手動編輯的檔案；改完執行
 #   python scripts/build_stats_rules.py
 # 產生 docs/shared/stats/stats-rules.json（程式與測試讀 JSON，測試會檢查兩者是否同步）。
-# 所有欄位由 stats.schema.json 驗證。數字是第一版提案，歡迎在 RFC 討論中調整。
+# 所有欄位由 stats.schema.json 驗證。規則已定案；標「實測再調」的數字可以依試玩結果修改。
 schema: "sao-100-floors/stats-rules/v1"
-version: "0.1.0"
+version: "0.2.0"
 magic_allowed: false
 
 attributes:
@@ -22,19 +23,24 @@ carry:
   base_kg: 20
   per_str_kg: 0.15
 
-# 全塔基準移動速度（公尺／秒），#315 討論中（2026-12-16 補充留言），數字都可以調。
+# 全塔基準移動速度（公尺／秒），#315 定案（參考基準）。
 # 實際速度 = 基準值 × move_mult（負重、狀態、裝備）× 樓層自己的地形係數（沙地、雪地等）。
-# 樓層可以為了玩法覆寫，但請在樓層文件寫明理由；已經寫好的樓層只在接入共用模組時再對齊。
+# 樓層可以為了玩法覆寫，但請在樓層文件寫明理由；既有 demo 維持向後相容，接入共用模組時再逐步對齊。
 base_speed:
   walk_m_s: 2.0
   run_m_s: 4.5
   sprint_m_s: 6.5              # RFC-0004 的 move.sprint 長按；體力消耗見 stamina.costs
 
+# 閃避無敵時間（秒）= base_s × 負重等級的 iframe_mult，但沒被鎖住閃避的等級最少 min_s（#315 定案：一般重裝不要壓得過死）。
+# 輕裝 0.33 秒對齊技術手冊 §6「輕裝大衣翻滾享有 0.33 s 無敵幀」。
+dodge_iframe:
+  base_s: 0.30
+  min_s: 0.20
 load_tiers:                    # 依 load_ratio = 總重 / 負重上限 由小到大比對
-  - { id: "light",      max_ratio: 0.30, move_mult: 1.00, roll_distance_mult: 1.10, iframe_mult: 1.05, sp_cost_mult: 0.85, sp_regen_mult: 1.00 }
+  - { id: "light",      max_ratio: 0.30, move_mult: 1.00, roll_distance_mult: 1.10, iframe_mult: 1.10, sp_cost_mult: 0.85, sp_regen_mult: 1.00 }
   - { id: "medium",     max_ratio: 0.60, move_mult: 1.00, roll_distance_mult: 1.00, iframe_mult: 1.00, sp_cost_mult: 1.00, sp_regen_mult: 1.00 }
   - { id: "heavy",      max_ratio: 0.90, move_mult: 0.88, roll_distance_mult: 0.80, iframe_mult: 0.80, sp_cost_mult: 1.25, sp_regen_mult: 0.85 }
-  - { id: "overloaded", max_ratio: 1.00, move_mult: 0.70, roll_distance_mult: 0.55, iframe_mult: 0.00, sp_cost_mult: 1.50, sp_regen_mult: 0.60, locks: ["sprint"] }
+  - { id: "overloaded", max_ratio: 1.00, move_mult: 0.70, roll_distance_mult: 0.55, iframe_mult: 0.00, sp_cost_mult: 1.50, sp_regen_mult: 0.60, locks: ["sprint", "dodge", "backstep"] }
   - { id: "over_cap",   max_ratio: 99,   move_mult: 0.50, roll_distance_mult: 0.00, iframe_mult: 0.00, sp_cost_mult: 2.00, sp_regen_mult: 0.40, locks: ["sprint", "dodge", "backstep"] }
 
 attack_speed:
@@ -60,12 +66,14 @@ stamina:
   exhausted_recover_ratio: 0.30
   costs:
     sprint_per_s: 8              # 戰鬥中疾跑每秒消耗（疾跑中不回復）
-    sprint_out_of_combat_per_s: 0  # 建議方案：非戰鬥疾跑不扣、照常回復（「非戰鬥也照扣」不採用，見 RFC §2.5）
+    sprint_out_of_combat_per_s: 0  # 定案：非戰鬥疾跑不扣、照常回復（見 RFC §2.5）
     dodge: 20                    # 有指定方向的閃避；按住接成疾跑時不另扣起步消耗
     backstep: 12                 # 沒有指定方向的閃避＝往後撤
     jump: 6
     attack_base: 2
     attack_per_kg: 1.5
+    heavy_attack_base: 8         # 重擊（蓄力或重型的一般攻擊）= 8 + 2.5 × 武器重 kg，約 11–20（定案參考值，實測再調）
+    heavy_attack_per_kg: 2.5
     skill_base: 6
     skill_per_hit: 3
     guard_base: 6
@@ -73,6 +81,8 @@ stamina:
     shield_mult: 0.6
     guard_hold_regen_mult: 0.3
     just_parry_refund: 10
+    climb_per_s: 4.5             # 攀爬陡壁、機關梯時每秒消耗（定案 4–5，實測再調）；攀爬中不回復
+    climb_hold_per_s: 1          # 靜止抓牆每秒消耗（定案「低耗或緩慢扣除」，數字實測再調）
 
 needs:                         # CORE_MECHANICS_SPEC §6.4：疲勞、睡眠與飽食度（0–100，遊戲內時間）
   satiety_drain_per_h: 12
@@ -95,8 +105,12 @@ durability:
   warn_ratio: 0.50
   low_ratio: 0.25
   low_damage_mult: 0.75
-  # zero_policy：刻意不寫（RFC §5 第 2 題，請大家討論）。broken_repairable＝可修 | shatter＝碎裂（較貼近原著，見 RFC §2.3）。
-  # 由世界包、樓層或存檔模式指定，或呼叫 applyWear() 時用 opts.zero_policy 傳入。indestructible 物品不適用。
+  # 耐久歸零依遊戲模式（#315 定案）：探索模式（預設）損壞失效、可找鐵匠修（每次修理耐久上限永久 −10%）；
+  # 鐵人模式（ironman）直接碎裂消失。樓層或存檔也可以用 zero_policy 或 applyWear() 的 opts 指定。indestructible 物品不適用。
+  default_mode: "explore"
+  zero_policy_by_mode:
+    explore: "broken_repairable"
+    ironman: "shatter"
   broken_repair_max_loss_ratio: 0.10
   repair_col_ratio: 0.15             # 修滿的價錢 = base_price_col × 0.15 × 缺損比例
   whetstone_restore_ratio: 0.15
@@ -105,10 +119,22 @@ durability:
 arms_blast:
   window_ms: 160               # 與 The Seed just_parry_window_ms 相同
   angle_deg: 15                # 擊中點與刃面法線的夾角
+  angle_tolerance_deg: 10      # 網頁 3D 幀率不一，判定時再放寬的角度（定案「合理寬容度」，實測再調）
+  breakable_only: true         # 只對生物資料標成可損壞的敵方武器、或 Boss 的破武機制生效
   base_wear: 120
   weight_ratio_min: 0.5
   weight_ratio_max: 2.0
-  normal_attacks_only: false   # 一般攻擊和劍技都能觸發（原作第 1 集第 7 章用劍技 Sonic Leap 打斷武器；二手資料）
+  normal_attacks_only: false   # 定案：一般攻擊和劍技都能觸發（原作第 1 集第 7 章用劍技 Sonic Leap 打斷武器；二手資料）
+# 強化（#315 定案）：一般裝備上限 +10（WEAPONS_AND_GEAR_SPEC）；save-schema 的 0–15 保留給極少數傳說／特殊成品。
+# enhance_slots（強化嘗試次數）依稀有度只給「建議區間」，不強制改寫既有物品；任何稀有度都可以填 0（不可強化）。
+# 下面的區間是 2026-12-16 試跑 upstream 物品的現況，只供參考。
+enhance:
+  level_cap: 10
+  level_cap_special: 15
+  slots_guide:
+    Uncommon: [4, 6]
+    Rare: [6, 10]
+    LastAttackBonus: [3, 12]
 
 status_effects:
   - id: "paralysis"
@@ -116,7 +142,7 @@ status_effects:
     kind: "debuff"
     duration_s: 10
     stacking: "refresh"
-    locks: ["move", "attack", "skill", "guard", "dodge", "backstep", "sprint", "item", "crystal"]
+    locks: ["move", "attack", "heavy_attack", "skill", "guard", "dodge", "backstep", "sprint", "climb", "item", "crystal"]
     cured_by: { item_tags: ["anti_paralysis"] }
   - id: "poison"
     name_zh: "中毒"
@@ -157,20 +183,20 @@ status_effects:
     duration_s: 1.2
     stacking: "ignore"
     immunity_after_s: 8
-    locks: ["move", "attack", "skill", "dodge", "backstep"]
+    locks: ["move", "attack", "heavy_attack", "skill", "dodge", "backstep", "climb"]
   - id: "guard_break"
     name_zh: "破防"
     kind: "system"
     duration_s: 1.1
     stacking: "ignore"
-    locks: ["move", "attack", "skill", "guard", "dodge", "backstep", "sprint"]
+    locks: ["move", "attack", "heavy_attack", "skill", "guard", "dodge", "backstep", "sprint", "climb"]
   - id: "exhausted"
     name_zh: "力竭"
     kind: "system"
     duration_s: null
     stacking: "ignore"
     modifiers: { move_mult: 0.8 }
-    locks: ["sprint", "dodge", "backstep", "skill"]
+    locks: ["sprint", "dodge", "backstep", "skill", "climb"]   # 攀爬中力竭：不會瞬死，由樓層顯示握力警告並讓角色沿牆滑落
   - id: "hungry"
     name_zh: "飢餓"
     kind: "need"

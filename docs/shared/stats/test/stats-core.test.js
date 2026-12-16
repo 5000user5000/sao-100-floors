@@ -273,15 +273,33 @@ describe('applyWear and durability', () => {
     assert.equal(r.shattered, undefined);
   });
 
-  test('zero policy: unset throws, and the shared rules set none', () => {
+  test('zero policy by game mode (#315): explore (default) breaks, ironman shatters', () => {
     assert.equal(R.durability.zero_policy, undefined);
-    assert.throws(() => S.applyWear({ durability_max: 100, durability: 1 }, { kind: 'weapon_hit' }, R), /zero_policy/);
-    assert.doesNotThrow(() => S.applyWear({ durability_max: 100, durability: 5 }, { kind: 'weapon_hit' }, R));
+    const it = { durability_max: 100, durability: 1 };
+    assert.equal(S.zeroPolicy(R), 'broken_repairable');
+    assert.deepEqual(S.applyWear(it, { kind: 'weapon_hit' }, R), { durability_max: 100, durability: 0, broken: true });
+    assert.equal(S.applyWear(it, { kind: 'weapon_hit' }, R, { mode: 'ironman' }).shattered, true);
+    assert.equal(S.applyWear(it, { kind: 'weapon_hit' }, R, { zero_policy: 'shatter' }).shattered, true);   // explicit wins
+    assert.throws(() => S.applyWear(it, { kind: 'weapon_hit' }, R, { mode: 'hardcore' }), /zero_policy/);
+    const bare = clone(R); delete bare.durability.zero_policy_by_mode;
+    assert.throws(() => S.applyWear(it, { kind: 'weapon_hit' }, bare), /zero_policy/);
   });
 
   test('zero policy can also come from the rules (world pack or save mode)', () => {
     const ironman = clone(R); ironman.durability.zero_policy = 'shatter';
     assert.equal(S.applyWear({ durability_max: 100, durability: 1 }, { kind: 'weapon_hit' }, ironman).shattered, true);
+  });
+
+  test('repairItem: broken loses 10 % of durability_max for good; a worn item keeps it', () => {
+    const sword = { durability_max: 680, durability: 0, broken: true, base_price_col: 16500 };
+    const { item, cost_col } = S.repairItem(sword, R);
+    assert.deepEqual(item, { durability_max: 612, durability: 612, base_price_col: 16500 });
+    assert.equal(cost_col, Math.round(16500 * 0.15));
+    assert.equal(S.repairItem(item, R).item.durability_max, 612);                   // nothing missing, nothing lost
+    const worn = S.repairItem({ durability_max: 680, durability: 340, base_price_col: 16500 }, R);
+    assert.deepEqual([worn.item.durability_max, worn.item.durability, worn.cost_col], [680, 680, 1238]);
+    const shard = { durability_max: 680, durability: 0, shattered: true };
+    assert.equal(S.repairItem(shard, R).item, shard);                              // gone for good
   });
 
   test('indestructible items never wear and keep full damage', () => {
@@ -297,13 +315,69 @@ describe('applyWear and durability', () => {
   });
 
   test('Arms Blast wear and its gates', () => {
-    const hit = { is_skill: false, angle_deg: 10, timing_ms: 120, my_weapon_kg: 1.45, enemy_weapon_kg: 3.0 };
+    const hit = { is_skill: false, angle_deg: 10, timing_ms: 120, my_weapon_kg: 1.45, enemy_weapon_kg: 3.0, enemy_weapon_breakable: true };
     assert.equal(S.armsBlastWear(hit, R), 60);
+    assert.equal(S.armsBlastWear({ ...hit, enemy_weapon_breakable: false }, R), 0);   // breakable weapons only (#315)
+    assert.equal(S.armsBlastWear({ ...hit, angle_deg: 24 }, R), 60);                // 15° + 10° tolerance for web 3D
     assert.equal(R.arms_blast.normal_attacks_only, false);
     assert.equal(S.armsBlastWear({ ...hit, is_skill: true }, R), 60);           // sword skills trigger it by default
     const strict = clone(R); strict.arms_blast.normal_attacks_only = true;
     assert.equal(S.armsBlastWear({ ...hit, is_skill: true }, strict), 0);       // a floor may restrict it
-    assert.equal(S.armsBlastWear({ ...hit, angle_deg: 20 }, R), 0);
+    assert.equal(S.armsBlastWear({ ...hit, angle_deg: 26 }, R), 0);
     assert.equal(S.armsBlastWear({ ...hit, timing_ms: 200 }, R), 0);
+  });
+});
+
+describe('#315 decisions (2026-12-16): heavy attack, climbing, dodge i-frames', () => {
+  const lv1 = (gear = [], statuses = []) => S.deriveStats({ level: 1, str: 0, agi: 0, gear, statuses }, R);
+
+  test('heavy attack costs 8 + 2.5 × weapon kg: about 11–20 SP, above a normal attack and below a dodge', () => {
+    const d = lv1([ironSword]);                                  // light tier: sp_cost_mult 0.85
+    const m = d.sp_cost_mult;
+    near(S.actionCost('heavy_attack', d, R, { weapon_kg: 1.4 }), (8 + 2.5 * 1.4) * m);
+    near(S.actionCost('heavy_attack', d, R, { weapon_kg: 4.8 }), (8 + 2.5 * 4.8) * m);
+    for (const kg of [1.2, 2.0, 3.1, 4.8]) {
+      const heavy = S.actionCost('heavy_attack', d, R, { weapon_kg: kg }) / m;
+      assert.ok(heavy >= 11 && heavy <= 20, `${kg} kg → ${heavy}`);
+      assert.ok(heavy > S.actionCost('attack', d, R, { weapon_kg: kg }) / m);
+    }
+    const st = S.spend(fresh(d), 'heavy_attack', d, R, { weapon_kg: 1.4 });
+    assert.equal(st.ok, true);
+    near(st.state.sp, d.sp_max - (8 + 2.5 * 1.4) * m);
+  });
+
+  test('climbing drains 4.5/s (holding 1/s) with no regen; exhausted on a wall means slide, not death', () => {
+    const d = lv1();
+    let st = tick(fresh(d), 2, { climbing: 'move' }, d);
+    near(st.sp, d.sp_max - 2 * R.stamina.costs.climb_per_s * d.sp_cost_mult, 1e-6);
+    assert.equal(st.climbing, 'move');
+    const held = tick(fresh(d), 2, { climbing: 'hold' }, d);
+    near(held.sp, d.sp_max - 2 * R.stamina.costs.climb_hold_per_s * d.sp_cost_mult, 1e-6);
+    // climb until SP runs out: the module reports climbing: false (the floor slides the character down)
+    st = tick(fresh(d), 60, { climbing: 'move' }, d);
+    assert.equal(st.exhausted, true);
+    assert.equal(st.climbing, false);
+    assert.ok(st.sp >= 0);
+    // paralysis locks climbing too
+    assert.equal(tick(fresh(d), 0.1, { climbing: 'move' }, lv1([], ['paralysis'])).climbing, false);
+  });
+
+  test('dodge i-frames: light 0.33 s, medium 0.30 s, heavy at least 0.20 s, overloaded cannot dodge', () => {
+    const light = lv1([ironSword]);
+    near(light.iframe_s, 0.33);
+    const medium = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword, plate, { slot: 'pack', weight_kg: 4.2 }] }, R);
+    assert.equal(medium.load_tier, 'medium');
+    near(medium.iframe_s, 0.30);
+    const heavy = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword, plate, towerShield, potions] }, R);
+    assert.equal(heavy.load_tier, 'heavy');
+    assert.ok(heavy.iframe_s >= 0.20 && heavy.iframe_s <= 0.33);
+    const over = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [hammer, plate, towerShield, potions, { slot: 'pack', weight_kg: 2 }] }, R);   // 19.8 / 21.5 kg
+    assert.equal(over.load_tier, 'overloaded');
+    assert.equal(over.iframe_s, 0);
+    assert.equal(S.spend(fresh(over), 'dodge', over, R).ok, false);
+    assert.equal(S.spend(fresh(over), 'backstep', over, R).ok, false);
+    // a rules file without dodge_iframe leaves iframe_s out (older world packs)
+    const old = clone(R); delete old.dodge_iframe;
+    assert.equal('iframe_s' in S.deriveStats({ level: 1, str: 0, agi: 0 }, old), false);
   });
 });

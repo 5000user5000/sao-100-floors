@@ -10,7 +10,7 @@ Tower-wide character stat logic: attributes, carry load, attack speed, stamina, 
 
 | File | Contents |
 |---|---|
-| `stats-core.js` | Main module: `hpMax`, `deriveStats`, `moveSpeed`, `actionCost`, `spend`, `staminaTick`, `skillTiming`, `applyWear`, `damageMultFromDurability`, `armsBlastWear` |
+| `stats-core.js` | Main module: `hpMax`, `deriveStats`, `moveSpeed`, `actionCost`, `spend`, `staminaTick`, `skillTiming`, `zeroPolicy`, `applyWear`, `repairItem`, `damageMultFromDurability`, `armsBlastWear` |
 | `legacy.js` | `fromLegacy()`: lets an existing floor keep its own numbers and adopt the module step by step (see "Existing floors" below) |
 | `stats-core.d.ts`, `legacy.d.ts` | Hand-written type declarations, picked up automatically by editors and TypeScript. `test/types-sync.test.js` checks they match the module exports |
 | `stats-rules.json` | **Generated, do not edit.** Built from [`systems/stats/stats-rules.yaml`](../../../systems/stats/stats-rules.yaml) |
@@ -40,7 +40,7 @@ const rules = await (await fetch('../../shared/stats/stats-rules.json')).json();
 let d = deriveStats({ level, str, agi, gear, statuses, needs }, rules);
 
 // every frame
-stamina = staminaTick(stamina, dt, { sprinting, guarding, in_combat }, d, rules);
+stamina = staminaTick(stamina, dt, { sprinting, guarding, in_combat, climbing }, d, rules);   // climbing: 'move' | 'hold' | false
 
 // the player presses an action
 const r = spend(stamina, 'dodge', d, rules);          // use 'backstep' when no direction is held
@@ -50,22 +50,31 @@ if (r.ok) { stamina = r.state; playDodge(); }
 const t = skillTiming({ pre_motion_ms: 220, post_motion_delay_ms: 620 }, d, rules);
 
 // hits, guards, getting hit: the floor's own environment multiplier goes in env_mult
-weapon = applyWear(weapon, { kind: 'weapon_hit', env_mult: 1.0 }, rules, { zero_policy });
+weapon = applyWear(weapon, { kind: 'weapon_hit', env_mult: 1.0 }, rules, { mode });   // mode: 'explore' (default) | 'ironman'
+
+// smith repair: a broken item loses 10 % of its durability_max for good each time
+const { item, cost_col } = repairItem(weapon, rules);
 ```
 
 Start `stamina` at `{ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 }`. A floor's own gauges (cold, tide and so on) stay in the floor's code; when one triggers, add its status ID to `statuses` and call `deriveStats()` again.
 
 ### Dodge and sprint
 
-A dodge (`dodge`; `backstep` when no direction is held) costs stamina once, through `spend()`, when it is pressed. If the key stays held, pass `sprinting: true` to `staminaTick()` after the dodge: there is no second start cost. Sprinting drains `sprint_per_s` (8) per second in combat and `sprint_out_of_combat_per_s` (recommended 0) out of combat. The floor decides `in_combat` and passes it in; when it is missing, the module assumes combat. Key bindings come from [RFC-0004](../../../rfcs/0004-unified-desktop-input.md) (#317), where `move.sprint` triggers all three actions.
+A dodge (`dodge`; `backstep` when no direction is held) costs stamina once, through `spend()`, when it is pressed. If the key stays held, pass `sprinting: true` to `staminaTick()` after the dodge: there is no second start cost. Sprinting drains `sprint_per_s` (8) per second in combat and `sprint_out_of_combat_per_s` (0, #315 decision) out of combat. The floor decides `in_combat` and passes it in; when it is missing, the module assumes combat. Key bindings come from [RFC-0004](../../../rfcs/0004-unified-desktop-input.md) (#317), where `move.sprint` triggers all three actions.
 
 ### Movement speed
 
-`moveSpeed('walk' | 'run' | 'sprint', d, rules, { terrain_mult })` returns metres per second: `base_speed` (proposed walk 2.0, run 4.5, sprint 6.5; under discussion in #315) × `d.move_mult` × the floor's own terrain factor. A locked sprint falls back to run; a `move` lock gives 0. A floor that keeps its own base speeds passes `{ base: { walk_m_s, run_m_s, sprint_m_s } }` or sets `base_speed` in its legacy profile, and states the reason in the floor docs.
+`moveSpeed('walk' | 'run' | 'sprint', d, rules, { terrain_mult })` returns metres per second: `base_speed` (reference walk 2.0, run 4.5, sprint 6.5; #315 decision) × `d.move_mult` × the floor's own terrain factor. A locked sprint falls back to run; a `move` lock gives 0. A floor that keeps its own base speeds passes `{ base: { walk_m_s, run_m_s, sprint_m_s } }` or sets `base_speed` in its legacy profile, and states the reason in the floor docs.
 
-### Deliberately no default
+### Heavy attacks, climbing and i-frames (#315 decisions)
 
-**What happens at zero durability** is still under discussion in #315, so the module does not decide for the floor and **throws if it is not set**: `applyWear(item, event, rules, { zero_policy: 'broken_repairable' | 'shatter' })`, or set `rules.durability.zero_policy` from the world pack or save mode.
+- `spend(stamina, 'heavy_attack', d, rules, { weapon_kg })` costs 8 + 2.5 × weapon kg (about 11–20).
+- Climbing: pass `climbing: 'move'` (4.5 SP/s) or `'hold'` (1 SP/s) to `staminaTick()`; no regen while climbing. When SP runs out the returned `climbing` is `false`: **never instant death**; the floor shows a grip warning and lets the character slide down.
+- `d.iframe_s` is the dodge invulnerability in seconds: light 0.33, medium 0.30, heavy at least 0.20; overloaded cannot dodge.
+
+### Zero durability
+
+By game mode (#315 decision): **explore (default)** breaks the item (`broken: true`: no stat or sword-skill bonus, damage multiplier 0); a smith repairs it with `repairItem()`, and each repair lowers `durability_max` by 10 % for good. **Ironman** (`{ mode: 'ironman' }`) shatters it (`shattered: true`). `{ zero_policy }` or `rules.durability.zero_policy` can still set it directly.
 
 ## Existing floors (`legacy.js`)
 

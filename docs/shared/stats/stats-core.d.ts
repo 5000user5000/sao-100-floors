@@ -4,12 +4,12 @@
 
 /** Action IDs used by stamina costs and locks. Key bindings live in RFC-0004 (#317). */
 export type ActionId =
-  | 'sprint' | 'dodge' | 'backstep' | 'jump' | 'attack' | 'skill'
-  | 'guard' | 'just_parry' | 'item' | 'crystal' | 'voice' | 'move';
+  | 'sprint' | 'dodge' | 'backstep' | 'jump' | 'attack' | 'heavy_attack' | 'skill'
+  | 'guard' | 'just_parry' | 'climb' | 'item' | 'crystal' | 'voice' | 'move';
 
 export type MoveMode = 'walk' | 'run' | 'sprint';
 
-/** Tower-wide base speeds in m/s (optional section, under discussion in #315). */
+/** Tower-wide reference base speeds in m/s (optional section; #315 decision 2.0 / 4.5 / 6.5). */
 export interface BaseSpeed {
   walk_m_s: number;
   run_m_s: number;
@@ -47,6 +47,11 @@ export interface Item {
   durability_max?: number;
   /** Current durability (runtime state, not in frontmatter). Defaults to durability_max. */
   durability?: number;
+  /** Runtime state set by applyWear() at 0 durability. */
+  broken?: boolean;
+  shattered?: boolean;
+  /** Used by repairItem() for the cost. */
+  base_price_col?: number;
   indestructible?: boolean;
   /** Reserved; its scale belongs to the separate damage RFC. */
   atk?: number;
@@ -92,6 +97,9 @@ export interface StaminaCosts {
   jump: number;
   attack_base: number;
   attack_per_kg: number;
+  /** Heavy attack: heavy_attack_base + heavy_attack_per_kg × weapon kg (#315: 8 + 2.5 × kg). */
+  heavy_attack_base: number;
+  heavy_attack_per_kg: number;
   skill_base: number;
   skill_per_hit: number;
   guard_base: number;
@@ -99,6 +107,10 @@ export interface StaminaCosts {
   shield_mult: number;
   guard_hold_regen_mult: number;
   just_parry_refund: number;
+  /** Per second while climbing (no regen); #315: about 4–5. */
+  climb_per_s: number;
+  /** Per second while holding still on a wall. */
+  climb_hold_per_s: number;
 }
 
 /** docs/shared/stats/stats-rules.json (built from systems/stats/stats-rules.yaml). */
@@ -108,6 +120,8 @@ export interface StatsRules {
   carry: { base_kg: number; per_str_kg: number; [k: string]: unknown };
   /** Optional; moveSpeed() throws when it is missing and no override is passed. */
   base_speed?: BaseSpeed;
+  /** Dodge invulnerability: base_s × tier iframe_mult, at least min_s while dodging is allowed. */
+  dodge_iframe?: { base_s: number; min_s: number };
   load_tiers: LoadTier[];
   attack_speed: {
     agi_max_bonus: number; agi_half: number; weight_ref_kg: number; weight_exp: number;
@@ -131,14 +145,26 @@ export interface StatsRules {
     };
     low_ratio: number;
     low_damage_mult: number;
-    /** Deliberately has no default (open question in #315). */
+    /** Overrides zero_policy_by_mode for every mode. */
     zero_policy?: ZeroPolicy;
+    /** Mode used when applyWear() gets no opts.mode (#315: 'explore'). */
+    default_mode?: string;
+    /** #315: { explore: 'broken_repairable', ironman: 'shatter' }. */
+    zero_policy_by_mode?: Record<string, ZeroPolicy>;
+    broken_repair_max_loss_ratio?: number;
+    repair_col_ratio?: number;
     [k: string]: unknown;
   };
   arms_blast: {
     window_ms: number; angle_deg: number; base_wear: number;
     weight_ratio_min: number; weight_ratio_max: number; normal_attacks_only: boolean;
+    /** Extra angle for frame-rate differences in web 3D. */
+    angle_tolerance_deg?: number;
+    /** Only weapons marked breakable (or a boss weapon-break mechanic) can be hit. */
+    breakable_only?: boolean;
   };
+  /** #315: normal gear +10, special pieces up to 15; rarity only suggests an enhance_slots range. */
+  enhance?: { level_cap: number; level_cap_special: number; slots_guide?: Partial<Record<'Common' | 'Uncommon' | 'Rare' | 'LastAttackBonus', [number, number]>> };
   status_effects: StatusEffect[];
   [k: string]: unknown;
 }
@@ -166,6 +192,8 @@ export interface DerivedStats {
   move_mult: number;
   roll_distance_mult: number;
   iframe_mult: number;
+  /** Dodge invulnerability in seconds; present when rules.dodge_iframe is set (0 when dodging is locked). */
+  iframe_s?: number;
   sp_max: number;
   sp_regen_per_s: number;
   sp_cost_mult: number;
@@ -182,8 +210,12 @@ export interface StaminaState {
   exhausted: boolean;
   exhausted_t: number;
   sprinting?: boolean;
+  /** What staminaTick allowed this frame; false while climbing input is given means: slide down. */
+  climbing?: ClimbMode | false;
   guard_break?: boolean;
 }
+
+export type ClimbMode = 'move' | 'hold';
 
 export interface ActionContext {
   weapon_kg?: number;
@@ -199,6 +231,8 @@ export interface StaminaInput {
   in_combat?: boolean;
   /** Overrides rules.stamina.costs.sprint_out_of_combat_per_s. */
   sprint_out_of_combat_per_s?: number;
+  /** Climbing a steep wall or ladder ('move') or holding still on it ('hold'). */
+  climbing?: ClimbMode | false;
 }
 
 export interface SkillTimingInput {
@@ -219,6 +253,8 @@ export interface ArmsBlastHit {
   timing_ms: number;
   my_weapon_kg: number;
   enemy_weapon_kg: number;
+  /** Required when rules.arms_blast.breakable_only is true. */
+  enemy_weapon_breakable?: boolean;
 }
 
 /** CORE_MECHANICS HP formula: round(250 + (L−1)×140 + (L−1)^1.52×5.8). */
@@ -235,8 +271,12 @@ export declare function staminaTick(state: StaminaState, dt: number, input: Stam
   rules: StatsRules): StaminaState;
 export declare function skillTiming(skill: SkillTimingInput, d: Pick<DerivedStats, 'attack_speed_mult' | 'post_motion_add_ms'>,
   rules: StatsRules): { attack_speed_mult: number; pre_motion_ms: number; post_motion_delay_ms: number };
-/** Throws when durability reaches 0 and no zero_policy is set (no hidden default). */
+/** opts.zero_policy, else rules.durability.zero_policy, else the mode's policy (default mode 'explore'); throws if none. */
+export declare function zeroPolicy(rules: StatsRules, opts?: { mode?: string; zero_policy?: ZeroPolicy }): ZeroPolicy;
+/** At 0: broken (explore) or shattered (ironman), see zeroPolicy(). */
 export declare function applyWear<T extends Item>(item: T, event: WearEvent, rules: StatsRules,
-  opts?: { zero_policy?: ZeroPolicy }): T;
+  opts?: { mode?: string; zero_policy?: ZeroPolicy }): T;
+/** Smith repair to full; a broken item loses broken_repair_max_loss_ratio of durability_max for good. Shattered items are returned as is. */
+export declare function repairItem<T extends Item>(item: T, rules: StatsRules): { item: T; cost_col: number };
 export declare function damageMultFromDurability(item: Item | null | undefined, rules: StatsRules): number;
 export declare function armsBlastWear(hit: ArmsBlastHit, rules: StatsRules): number;

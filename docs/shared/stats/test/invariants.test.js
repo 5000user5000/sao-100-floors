@@ -253,12 +253,21 @@ describe('invariants: durability and Arms Blast', () => {
     }
   });
 
-  test('reaching 0 without a zero_policy always throws (no hidden default)', () => {
+  test('reaching 0 follows the game mode: explore breaks (repairable), ironman shatters, an unknown mode throws', () => {
     assert.equal(R.durability.zero_policy, undefined);
     const g = gen(12);
     for (let i = 0; i < 50; i++) {
       const item = { durability_max: g.int(1, 50), durability: 0.5 };
-      assert.throws(() => S.applyWear(item, { kind: 'weapon_guard', heavy: true }, R), /zero_policy/);
+      const ev = { kind: 'weapon_guard', heavy: true };
+      const explore = S.applyWear(item, ev, R);
+      assert.equal(explore.broken, true); assert.equal(explore.durability, 0);
+      assert.equal(S.applyWear(item, ev, R, { mode: 'explore' }).broken, true);
+      assert.equal(S.applyWear(item, ev, R, { mode: 'ironman' }).shattered, true);
+      assert.throws(() => S.applyWear(item, ev, R, { mode: 'hardcore' }), /zero_policy/);
+      // repairing a broken item always lowers durability_max, never below 1, and refills it
+      const { item: fixed } = S.repairItem(explore, R);
+      assert.ok(fixed.durability_max < item.durability_max || item.durability_max === 1);
+      assert.ok(fixed.durability_max >= 1 && fixed.durability === fixed.durability_max && !fixed.broken);
     }
   });
 
@@ -280,10 +289,11 @@ describe('invariants: durability and Arms Blast', () => {
     for (let i = 0; i < RUNS; i++) {
       const hit = {
         is_skill: g.bool(), angle_deg: g.num(-40, 40), timing_ms: g.num(0, 400),
-        my_weapon_kg: g.num(0.3, 8), enemy_weapon_kg: g.num(0.3, 8),
+        my_weapon_kg: g.num(0.3, 8), enemy_weapon_kg: g.num(0.3, 8), enemy_weapon_breakable: g.bool(),
       };
       const w = S.armsBlastWear(hit, R);
-      const inside = Math.abs(hit.angle_deg) <= B.angle_deg && hit.timing_ms <= B.window_ms && !(B.normal_attacks_only && hit.is_skill);
+      const inside = Math.abs(hit.angle_deg) <= B.angle_deg + (B.angle_tolerance_deg ?? 0) && hit.timing_ms <= B.window_ms
+        && !(B.normal_attacks_only && hit.is_skill) && !(B.breakable_only && !hit.enemy_weapon_breakable);
       if (!inside) assert.equal(w, 0);
       else {
         assert.ok(w >= Math.round(B.base_wear * B.weight_ratio_min) && w <= Math.round(B.base_wear * B.weight_ratio_max));

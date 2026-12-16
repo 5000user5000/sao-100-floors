@@ -72,7 +72,7 @@ describe('floor 015: durability as 0–100 % (docs/demos/floor-015/world-engine.
     assert.deepEqual(L.wearPercent(key, 50), key);
     const noFloor = fromLegacy(R, { durability: { percent_decimals: 1 } });
     const it = noFloor.percentToItem(1, 680);
-    assert.throws(() => noFloor.wearPercent(it, 1.45), /zero_policy/);
+    assert.equal(noFloor.wearPercent(it, 1.45).broken, true);                     // explore mode by default (#315)
     assert.equal(noFloor.wearPercent(it, 1.45, 'weapon_hit', { zero_policy: 'shatter' }).shattered, true);
   });
 
