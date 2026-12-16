@@ -72,5 +72,5 @@ sensory_details:
       footstep_feedback: "格柵輕微震動，腳下看得到雲海"
   soundscape_layers:
     ambient_bed: "高空風穿過一整排冷煙囪的低沉風聲；沒有市集、沒有打鐵、沒有鐘"
-    midground_events: ["孤煙之家劈柴聲", "屋簷霜塊掉落", "巴托的掃帚刮過望台石板", "黃昏的家族曲（主線完成前是笛聲，之後是用唱的）"]
+    midground_events: ["孤煙之家劈柴聲", "屋簷霜塊掉落", "巴托的掃帚刮過望台石板", "黃昏蘿娜清唱家族曲（家人的詞，沒有唱完）"]
     spatial_acoustics: "空氣稀薄，聲音傳不遠、回聲短；懸錘井內鐵錘本身無聲，只有它推過來的風壓聲"
