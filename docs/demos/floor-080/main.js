@@ -24,6 +24,7 @@ import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHal
 import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=f10f";
 import { updateGroundDetailLOD } from "./zones/main-slab.js?v=f10f";
 import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=f10f";
+import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=f10f";
 import { FIELD_FALLBACK } from "./zones/fields.js?v=f10f";
 // F-10b：lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
@@ -846,48 +847,11 @@ window.__td.audio = () => audioNodes ? {
   windGain: audioNodes.windGain.gain.value, t: audioCtx.currentTime,
 } : null;
 window.__td.tdHallBlend = tdHallBlend;
-// T-46：全場景 albedo 稽核（線性 Y 必須落在 #14161A～#EBE7DF）與膠囊 NPC 頭身比
-window.__td.albedoAudit = () => {
-  const YMIN = 0.00797, YMAX = 0.801;
-  const bad = [], exempt = [];
-  const Y = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-  const tmp = new THREE.Color();
-  let checked = 0, textured = 0;
-  const glass = [];
-  scene.traverse((o) => {
-    if (!o.isMesh && !o.isInstancedMesh) return;
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    for (const m of mats) {
-      if (!m || !(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) continue;
-      const name = `${o.name || o.parent?.name || 'mesh'}/${m.name || m.uuid.slice(0, 6)}`;
-      if (m.userData && m.userData.tdAlbedoExempt) { exempt.push({ name, reason: m.userData.tdAlbedoExempt }); continue; }
-      if (m.transparent && m.opacity < 1) { glass.push(name); continue; } // 玻璃／薄膜：color 是色調，不是表面 albedo（D-86 另有透射規則）
-      if (m.map) { textured++; continue; } // 有貼圖：color 只是乘數，貼圖平均值留給 F-4 matAudit
-      if (o.isInstancedMesh && o.instanceColor) {
-        for (let i = 0; i < o.count; i++) {
-          o.getColorAt(i, tmp);
-          const y = Y(tmp.multiply(m.color));
-          checked++;
-          if (y < YMIN || y > YMAX) bad.push({ name, instance: i, Y: +y.toFixed(5) });
-        }
-      } else {
-        let y = Y(m.color);
-        const ca = m.vertexColors && o.geometry?.attributes?.color;
-        if (ca) { // 頂點色：color × 頂點色，掃全部頂點取最小／最大 Y
-          let lo = Infinity, hi = -Infinity;
-          for (let i = 0; i < ca.count; i++) {
-            tmp.setRGB(ca.getX(i), ca.getY(i), ca.getZ(i)).multiply(m.color);
-            const yy = Y(tmp); if (yy < lo) lo = yy; if (yy > hi) hi = yy;
-          }
-          if (ca.count > 0) y = (lo < YMIN) ? lo : hi;
-        }
-        checked++;
-        if (y < YMIN || y > YMAX) bad.push({ name, Y: +y.toFixed(5), vc: !!m.vertexColors, shader: !!m.onBeforeCompile && m.onBeforeCompile.toString().length > 40, parent: o.parent?.name || '', geo: o.geometry?.type });
-      }
-    }
-  });
-  return { checked, textured, glass: glass.length, violations: bad.length, bad, exempt };
-};
+// F-4a：matAudit／budget 在 budget.js；albedoAudit 是舊名的轉呼叫
+window.__td.matAudit = matAudit;
+window.__td.budget = budget;
+window.__td.albedoAudit = albedoAudit;
+window.__td.uploadAllTextures = uploadAllTextures;
 window.__td.npcProportions = () => {
   const specs = window.__td._npcSpecs || [];
   const out = {};

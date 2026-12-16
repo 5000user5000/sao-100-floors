@@ -467,6 +467,30 @@ class TestFloor080Consistency(unittest.TestCase):
             for val in re.findall(r"前搖\s*`?(\d+(?:\.\d+)?)\s*(?:秒|s)`?", txt):
                 self.assertGreaterEqual(float(val), 0.8, f"Telegraph < 0.8s in {doc}: {val}")
 
+    def test_mat_audit_runs(self) -> None:
+        """F-4a：材質稽核在 budget.js，main.js 掛到 __td；F-4.1 表的列和上限要在。"""
+        budget = (DEMO_DIR / "budget.js").read_text(encoding="utf-8")
+        for name in ("matAudit", "budget", "albedoAudit", "uploadAllTextures"):
+            self.assertRegex(budget, rf"export function {name}\(")
+        main_js = (DEMO_DIR / "main.js").read_text(encoding="utf-8")
+        self.assertIn('from "./budget.js', main_js)
+        for name in ("matAudit", "budget", "albedoAudit"):
+            self.assertIn(f"window.__td.{name} = {name};", main_js)
+        for row in ("steelPlate", "galvSteel", "treadSteel", "grating", "hullPaint", "castIron", "brass",
+                    "stoneWall", "oak", "roof", "cobble", "frost"):
+            self.assertRegex(budget, rf"\b{row}: \[")
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node executable not available")
+        with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False, encoding="utf-8") as tmp:
+            tmp.write(budget)
+            tmp_path = Path(tmp.name)
+        try:
+            proc = subprocess.run([node, "--check", str(tmp_path)], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
     def test_viewer_module_script_syntax_with_node(self) -> None:
         node = shutil.which("node")
         if not node:
