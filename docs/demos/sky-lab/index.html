@@ -109,12 +109,13 @@
     <div class="row">
       <div class="label"><span>畫質 Quality</span><span id="qualityAuto"></span></div>
       <select id="quality">
-        <option value="auto">自動 auto</option>
+        <option value="auto">自動 auto（慢的裝置會自動降級）</option>
         <option value="high">高 high</option>
         <option value="medium">中 medium</option>
         <option value="low">低 low</option>
         <option value="mobile">行動 mobile</option>
       </select>
+      <div class="btns" style="margin-top:6px"><button id="benchBtn" title="每個畫質等級在 4 個場景各畫 60 幀，量每幀的時間（約 1 分鐘，畫面會暫停）">效能量測</button></div>
       <label style="display:flex;gap:6px;align-items:center;margin-top:6px;color:var(--dim);font-size:11.5px">
         <input id="env" type="checkbox" checked> 環境光照：即時天空 → PMREM（#301 的做法）
       </label>
@@ -161,7 +162,7 @@
   <script type="module">
     import * as THREE from 'three';
     import { AincradClock, resolvePreset, floorRadiusM, starStats, jstToMs, describeTime, resolveConstellation, getStarCatalog, SKY_TRANSFORM_SPEC, nextEclipse, eclipseCircumstances, setFloorStack, floorStack, domeHeightM, sunState, moonState } from '../../shared/sky/sky-core.js';
-    import { AincradSky, loadPreset, loadSkyData, detectQuality, createBlockedProxy, SKY_QUALITY } from '../../shared/sky/sky-render.js';
+    import { AincradSky, loadPreset, loadSkyData, detectQuality, createBlockedProxy, SKY_QUALITY, SKY_QUALITY_ORDER } from '../../shared/sky/sky-render.js';
     import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 
     const $ = (id) => document.getElementById(id);
@@ -522,8 +523,16 @@
     }
     sel.addEventListener('change', () => selectPreset(sel.value));
 
+    // 'auto' = start from detectQuality() and let the sky step down on a slow device
+    // (sky.setAutoQuality); a tier picked by hand turns that off, as a floor's settings menu should.
     function setQuality(name) {
-      qualityName = name === 'auto' ? autoQuality : name;
+      const auto = name === 'auto';
+      sky.setAutoQuality(false);
+      applyTier(auto ? autoQuality : name);
+      if (auto) sky.setAutoQuality(true, { onChange: (n) => applyTier(n) });
+    }
+    function applyTier(name) {
+      qualityName = name;
       sky.setQuality(qualityName);
       const q = SKY_QUALITY[qualityName];
       renderer.setPixelRatio(Math.min(devicePixelRatio, q.pixelRatioCap));
@@ -643,7 +652,11 @@
         ['主雲層', (() => { const e = sky.preset.edge; if (e.regime === 'below') return `在雲層之下：雲底在上方 ${(e.layerBaseY / 1000).toFixed(1)} km`; if (e.regime === 'inside') return `在雲層中：雲頂在上方 ${(e.layerTopY / 1000).toFixed(2)} km，能見度約 ${Math.round(sky._cloudVisM || 0)} m`; return `在雲層之上：雲海在下方 ${(e.aboveLayerM / 1000).toFixed(2)} km`; })()],
         ['風（雲的移動）', sky.wind ? `${sky.preset.hasProjection ? `天幕雲 ${compass(sky.wind.floor.fromDeg)}風 ${sky.wind.floor.speedMs.toFixed(0)} m/s · ` : ''}高空雲層 ${compass(sky.wind.deck.fromDeg)}風 ${sky.wind.deck.speedMs.toFixed(0)} m/s` : '—'],
         ['層高', `F${d.floor} 地面 ${(d.floorAltitudeM / 1000).toFixed(1)} km（天幕 ${Math.round(domeHeightM(d.floor))}＋底盤 ${d.slabThicknessM} m）· 雲層 ${d.deckY >= 0 ? '+' : ''}${(d.deckY / 1000).toFixed(2)} km`],
-        ['畫質', `${sky.qualityName}${sky.envTexture && $('env').checked ? ' + 環境光照' : ''}${pipeline ? ' + aincrad-lighting' : ''}`]
+        ['畫質', (() => {
+          const a = sky.autoQuality, last = a.on ? a.log[a.log.length - 1] : null;
+          const step = last ? `，${last.atS.toFixed(0)} 秒時${SKY_QUALITY_ORDER.indexOf(last.to) > SKY_QUALITY_ORDER.indexOf(last.from) ? '降' : '升'}到 ${last.to}` : '';
+          return `${sky.qualityName}${a.on ? `（自動${step}）` : ''}${sky.envTexture && $('env').checked ? ' + 環境光照' : ''}${pipeline ? ' + aincrad-lighting' : ''}`;
+        })()]
       ];
       $('info').innerHTML = rows.map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('');
     }
@@ -685,8 +698,96 @@
     }
     renderer.setAnimationLoop(frame);
 
+    // ── benchmark: frame cost per quality tier (?bench=1, or __skyLab.bench()) ──
+    // Each frame is timed to completion (a 1×1 readPixels waits for the GPU), at a fixed internal
+    // size and pixel ratio 1, so devices can be compared. A tier's figure is the median frame,
+    // best of `rounds` rounds (GPU clocks and the periodic sky light capture make single runs noisy).
+    // "no sky" hides the sky to show what the rest of the demo scene costs.
+    const BENCH_SCENES = [
+      { id: 'day-rim', zh: '白天・外緣（F22）', preset: 'floor-022', date: [2026, 6, 21], h: 12, view: 'rim', pitch: 6 },
+      { id: 'night-stars', zh: '夜空・星星（F80）', preset: 'floor-080', date: [2026, 11, 6], h: 21, view: 'rim', pitch: 30 },
+      { id: 'in-cloud', zh: '雲層中（F60）', floor: 60, date: [2026, 3, 20], h: 10, view: 'rim', pitch: 4 },
+      { id: 'aurora', zh: '極光（F88）', preset: 'floor-088', date: [2026, 1, 15], h: 22, view: 'mid', pitch: 40 }
+    ];
+    async function bench({ tiers = ['high', 'medium', 'low', 'mobile'], frames = 60, warm = 30, rounds = 3, width = 1280, height = 720, scenes = BENCH_SCENES } = {}) {
+      const gl = renderer.getContext(), px = new Uint8Array(4);
+      const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const keep = { q: $('quality').value, preset: sel.value, ms: clock.ms, following: clock.following, speed, view: ctl.view, yaw: ctl.yaw, pitch: ctl.pitch, post: $('post').checked };
+      renderer.setAnimationLoop(null);
+      $('post').checked = false;
+      const time = (n) => {
+        const d = [];
+        for (let i = 0; i < n; i++) { const t0 = performance.now(); renderFrame(1 / 60); finish(); d.push(performance.now() - t0); }
+        return d.sort((a, b) => a - b)[n >> 1];
+      };
+      const yieldNow = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });   // no timers: a background tab throttles them
+      const size = () => { renderer.setPixelRatio(1); renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); };
+      const rows = [];
+      let gpu = '';
+      try { const ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''; } catch { /* restricted */ }
+      try {
+        for (const sc of scenes) {
+          if (sc.floor) setFloor(sc.floor); else selectPreset(sc.preset);
+          clock.setMs(jstToMs(sc.date[0], sc.date[1], sc.date[2], sc.h, 0)); clock.setSpeed(0);
+          setView(sc.view);
+          if (sc.pitch != null) ctl.pitch = THREE.MathUtils.degToRad(sc.pitch);
+          const row = { scene: sc.id, zh: sc.zh, ms: {}, noSky: Infinity };
+          for (let k = 0; k < rounds; k++) {
+            for (const t of tiers) {
+              setQuality(t); size();
+              sky.group.visible = true;
+              time(warm);
+              row.ms[t] = Math.min(row.ms[t] ?? Infinity, time(frames));
+              await yieldNow();
+            }
+            sky.group.visible = false;
+            time(warm);
+            row.noSky = Math.min(row.noSky, time(frames));
+            sky.group.visible = true;
+            await yieldNow();
+          }
+          for (const t of tiers) row.ms[t] = +row.ms[t].toFixed(2);
+          row.noSky = +row.noSky.toFixed(2);
+          rows.push(row);
+        }
+      } finally {
+        sky.group.visible = true;
+        $('post').checked = keep.post;
+        $('quality').value = keep.q;
+        setQuality(keep.q);
+        selectPreset(keep.preset);
+        if (keep.following) clock.sync(); else { clock.setMs(keep.ms); clock.setSpeed(keep.speed); }
+        setView(keep.view); ctl.yaw = keep.yaw; ctl.pitch = keep.pitch;
+        resize();
+        renderer.setAnimationLoop(frame);
+      }
+      const device = { gpu, ua: navigator.userAgent, dpr: devicePixelRatio, detected: autoQuality, size: `${width}×${height}`, frames, rounds, hidden: document.hidden };
+      const md = [`裝置：${gpu || '（瀏覽器不提供 GPU 名稱）'} · 自動判定 ${autoQuality} · ${width}×${height}、像素比 1 · 每項 ${frames} 幀的中位數、${rounds} 輪取最小（ms／幀，越小越好）${document.hidden ? ' · ⚠ 量測時頁面在背景，數字可能偏高' : ''}`, '',
+        `| 場景 | ${tiers.join(' | ')} | 不畫天空 |`, `|---|${tiers.map(() => '---:').join('|')}|---:|`,
+        ...rows.map((r) => `| ${r.zh} | ${tiers.map((t) => r.ms[t].toFixed(1)).join(' | ')} | ${r.noSky.toFixed(1)} |`)].join('\n');
+      return { device, rows, markdown: md };
+    }
+    async function showBench() {
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;inset:auto 14px 56px auto;max-width:min(640px,calc(100vw - 28px));background:var(--glass);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink);white-space:pre-wrap;z-index:5';
+      box.textContent = '效能量測中（約 20～60 秒，畫面會暫停）…';
+      document.body.appendChild(box);
+      await new Promise((r) => setTimeout(r, 300));
+      const res = await bench();
+      window.__skyLabBench = res;
+      box.textContent = res.markdown + '\n\n';
+      const copy = document.createElement('button');
+      copy.textContent = '複製結果'; copy.onclick = () => navigator.clipboard?.writeText(res.markdown + '\n\n' + JSON.stringify(res.device));
+      const close = document.createElement('button');
+      close.textContent = '關閉'; close.style.marginLeft = '6px'; close.onclick = () => box.remove();
+      box.append(copy, close);
+    }
+    if (params.get('bench') === '1') setTimeout(showBench, 800);
+    $('benchBtn').addEventListener('click', () => showBench());
+
     // ── automation hooks (screenshots, regression checks) ───────────────────
     window.__skyLab = {
+      bench, showBench,
       sky, clock, camera, starStats,
       setPreset: selectPreset,
       setHour(h) { clock.setHours(h); clock.setSpeed(0); speed = 0; markSpeed(); },

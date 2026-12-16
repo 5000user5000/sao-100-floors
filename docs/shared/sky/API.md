@@ -50,6 +50,7 @@ function frame(dt) {
 | 名稱 | 說明 |
 |---|---|
 | `SKY_QUALITY` | 四個等級 `high`、`medium`、`low`、`mobile` 的參數（LUT 大小、雲的 octave、星等上限、雨雪粒子數、像素比上限、環境光、閃爍、光學現象、夜空）。 |
+| `SKY_QUALITY_ORDER` | 等級由高到低的順序 `['high', 'medium', 'low', 'mobile']`，自動降級沿著它走。 |
 | `detectQuality(renderer)` | 依裝置（手機、內顯）猜一個等級。建立天空時 `quality: 'auto'` 就是用它。 |
 
 ### `AincradSky`（class）
@@ -59,7 +60,8 @@ new AincradSky({ renderer, scene, camera, preset,
   quality = 'auto',          // 'auto' | 'high' | 'medium' | 'low' | 'mobile'
   starMode = 'aincrad',      // 'earth' = 未旋轉的真實星空，只供比對
   twinkle = 1, reduceFlicker = false, nightVision = true,   // 玩家顯示設定
-  northDeg = 0 })            // 這一層世界裡真北的方向（見 setNorth）
+  northDeg = 0,              // 這一層世界裡真北的方向（見 setNorth）
+  autoQuality = false })     // true 或 setAutoQuality 的選項：慢的裝置自動降級
 ```
 
 | 方法／屬性 | 說明 |
@@ -70,6 +72,8 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setLightingInterval(seconds)` | 光照重算的間隔（真實秒數，預設 0.1；0 = 每幀）。塔鐘一次跳超過 5 分鐘一定會重算。 |
 | `setPreset(json)` | 換樓層預設，時間照走。回傳合併後的預設。 |
 | `setQuality(name)` | 換畫質等級（會重建 LUT、星點、雨雪）。 |
+| `setAutoQuality(on, { targetFps, maxTier, minTier, onChange })` | 慢的裝置自動降級（預設關）。量 `update()` 之間的真實時間，幀時間中位數連續兩段（各 90 幀）超過目標（預設 50 fps，20 ms）就降一級；穩定 20 秒後試著升回一級，但不超過 `maxTier`（預設是開始時的等級）；升了又在一分鐘內變慢，這一頁就不再升。`onChange(name, quality)` 讓樓層跟著調像素比（`quality.pixelRatioCap`）、陰影、後處理。玩家在設定選單自己選等級時，先 `setAutoQuality(false)`。 |
+| `autoQuality` | 自動降級的狀態：`{ on, tier, budgetMs, maxTier, minTier, stepUpBlocked, log }`，`log` 是每次升降的時間與當時的幀時間中位數（唯讀）。 |
 | `setStarMode(mode)` | `'aincrad'` 或 `'earth'`。 |
 | `setNorth(deg)` | 這一層的真北在哪：0 = −Z（共用慣例）、90 = +X、180 = +Z。日月星、風、樓層光照一起轉。旋轉 `sky.group` 沒有用。 |
 | `setTwinkle(x)` | 星星閃爍強度 0～1（玩家設定）。 |

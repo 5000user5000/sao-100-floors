@@ -55,6 +55,9 @@ export const SKY_QUALITY = {
   mobile: { steps: 10, lightSteps: 4, lut: [128, 64], octaves: 3, auroraSteps: 8, starMag: 5.0, weather: 1200, pixelRatioCap: 1, post: false, envSize: 0, envEvery: 0, twinkle: 1, optics: 1, nightGlow: 1 }
 };
 
+/** Tiers from the most to the least expensive (setAutoQuality steps along this list). */
+export const SKY_QUALITY_ORDER = Object.freeze(['high', 'medium', 'low', 'mobile']);
+
 /** Pick a quality tier from the device. Floors may override. */
 export function detectQuality(renderer) {
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
@@ -1040,8 +1043,10 @@ export class AincradSky {
    * @param {boolean} [o.nightVision=true]   Purkinje shift in the dark (blue-grey, colour fades)
    * @param {number}  [o.northDeg=0]  where true north is in this floor's world: degrees from −Z toward +X
    *                                   (0 = the shared convention, −Z north; 90 = north at +X)
+   * @param {boolean|object} [o.autoQuality=false]  true or setAutoQuality() options: step the tier
+   *                                   down on slow devices (see setAutoQuality)
    */
-  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = false, nightVision = true, northDeg = 0 }) {
+  constructor({ renderer, scene, camera, preset, quality = 'auto', starMode = 'aincrad', twinkle = 1, reduceFlicker = false, nightVision = true, northDeg = 0, autoQuality = false }) {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
@@ -1080,6 +1085,8 @@ export class AincradSky {
     this._buildWeather();
     this._buildOverlays();
     this.setPreset(preset || { floor: 1 });
+    this._auto = null;
+    if (autoQuality) this.setAutoQuality(true, typeof autoQuality === 'object' ? autoQuality : {});
   }
 
   _makeUniforms() {
@@ -1404,6 +1411,69 @@ export class AincradSky {
     return p;
   }
 
+  /**
+   * Automatic quality for slow devices (off by default). Watches the real time between update()
+   * calls (performance.now(), so the dt a floor passes does not matter) and steps the tier down
+   * one at a time when the median frame stays over the target for two windows of 90 frames
+   * (a few seconds). After 20 s of headroom it tries one tier up again, never above `maxTier`
+   * (default: the tier it starts from, so it never upgrades past what detectQuality picked). A
+   * step up that turns slow again within a minute ends the step-ups for this page. Hitches over
+   * 250 ms (a tab switch, loading) and hidden pages are ignored; after a change it waits 2 s
+   * (shader compile). onChange(name, quality) lets the floor follow the tier, e.g.
+   * renderer.setPixelRatio(Math.min(devicePixelRatio, quality.pixelRatioCap)), shadows, post.
+   * The frame time covers the whole floor, not just the sky: a floor whose own scene is the slow
+   * part gains less. When the player picks a tier in the settings menu, call setAutoQuality(false).
+   * @param {boolean} on
+   * @param {{targetFps?: number, maxTier?: string, minTier?: string, onChange?: Function}} [o]
+   */
+  setAutoQuality(on = true, { targetFps = 50, maxTier = this.qualityName, minTier = 'mobile', onChange = null } = {}) {
+    if (!on) { this._auto = null; return this.autoQuality; }
+    const idx = (n) => Math.max(0, SKY_QUALITY_ORDER.indexOf(n));
+    const maxIdx = idx(maxTier);
+    this._auto = {
+      budgetMs: 1000 / Math.max(1, targetFps), maxIdx, minIdx: Math.max(maxIdx, idx(minTier)), onChange,
+      win: [], slow: 0, calmS: 0, settleS: 2, last: null, clockS: 0, upAtS: -Infinity, noMoreUp: false, log: []
+    };
+    return this.autoQuality;
+  }
+  /** Automatic quality state: { on, tier, budgetMs, maxTier, minTier, stepUpBlocked, log: [{ atS, from, to, medianMs }] }. */
+  get autoQuality() {
+    const a = this._auto;
+    if (!a) return { on: false, tier: this.qualityName };
+    return { on: true, tier: this.qualityName, budgetMs: a.budgetMs, maxTier: SKY_QUALITY_ORDER[a.maxIdx],
+      minTier: SKY_QUALITY_ORDER[a.minIdx], stepUpBlocked: a.noMoreUp, log: a.log.map((e) => ({ ...e })) };
+  }
+  _autoQualityTick(now = performance.now()) {
+    const a = this._auto;
+    const ms = a.last == null ? null : now - a.last;
+    a.last = now;
+    if (ms == null || ms <= 0 || ms > 250 || (typeof document !== 'undefined' && document.hidden)) return;
+    a.clockS += ms / 1000;
+    if (a.settleS > 0) { a.settleS -= ms / 1000; return; }
+    a.win.push(ms);
+    if (a.win.length < 90) return;
+    const winS = a.win.reduce((x, y) => x + y, 0) / 1000;
+    const sorted = a.win.sort((x, y) => x - y), median = sorted[45], p90 = sorted[81];
+    a.win = [];
+    const cur = Math.max(0, SKY_QUALITY_ORDER.indexOf(this.qualityName));
+    a.slow = median > a.budgetMs * 1.1 ? a.slow + 1 : 0;
+    a.calmS = p90 < a.budgetMs * 0.9 ? a.calmS + winS : 0;
+    let to = -1;
+    if (a.slow >= 2 && cur < a.minIdx) {
+      to = cur + 1;
+      if (a.clockS - a.upAtS < 60) a.noMoreUp = true;   // the last step up was one too many
+    } else if (a.calmS >= 20 && cur > a.maxIdx && !a.noMoreUp) {
+      to = cur - 1;
+      a.upAtS = a.clockS;
+    }
+    if (to < 0) return;
+    const from = this.qualityName, name = SKY_QUALITY_ORDER[to];
+    a.log.push({ atS: +a.clockS.toFixed(1), from, to: name, medianMs: +median.toFixed(1) });
+    a.slow = 0; a.calmS = 0; a.settleS = 2;
+    this.setQuality(name);
+    a.onChange?.(name, this.quality);
+  }
+
   setQuality(name) {
     if (!SKY_QUALITY[name] || name === this.qualityName) return;
     this.qualityName = name;
@@ -1425,6 +1495,7 @@ export class AincradSky {
    * @param {{previewSpeed?: number}} [o]  meteors are only drawn near real-time speed
    */
   update(ms, dt = 0.016, { previewSpeed = 1 } = {}) {
+    if (this._auto) this._autoQualityTick();
     dt = Math.min(dt, 0.05);
     this.elapsed += dt;
     const u = this.uniforms;
