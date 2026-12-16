@@ -1867,27 +1867,20 @@ async function compileOneByOne() {
 async function bootDraw() {
   _progress("載入地形");
   await worldReady;
+  performance.mark("f11:world");
   if (!skipIntro && window.__td?.shot) window.__td.shot("H1", true);
   updateMotion(0); // NPC、遊隼、冰晶第一次更新時才建立；先建好，材質才會一起編到
   _progress("準備材質");
-  let look = Promise.resolve();
-  if (renderer.extensions.get("KHR_parallel_shader_compile")) {
+  const parallel = Boolean(renderer.extensions.get("KHR_parallel_shader_compile"));
+  if (parallel) {
     quick.swapIn();
     await Promise.all([compileInto(sceneRT, scene, camera), compilePost()]);
-    const real = quick.compileReal((mesh) => compileInto(sceneRT, mesh, camera, scene));
-    const hot = await Promise.race([real.then(() => true), _sleep(1500).then(() => false)]);
-    if (hot) {
-      quick.swapOut();
-      console.log("quick: skipped");
-    } else {
-      console.log("quick: used");
-      look = real.then(() => quick.swapOut());
-    }
   } else {
     await compileOneByOne();
     await compilePost();
     console.log("quick: skipped (no parallel compile)");
   }
+  performance.mark("f11:compiled");
   _progress("進場");
   // 道具比第一次畫晚到時：先編好再顯示
   const propsShown = (window.__td.propsReady || Promise.resolve()).then(async () => {
@@ -1957,7 +1950,22 @@ async function bootDraw() {
   }
   lastT = performance.now();
   state.worldReadyToDraw = true;
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // 第一幀畫完
+  const nextFrames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  await nextFrames(); // 載入畫面蓋著先畫一幀：陰影深度、天空等小程式在重型 shader 送編之前就編好
+  performance.mark("f11:first");
+  let look = Promise.resolve();
+  if (parallel) {
+    const real = quick.compileReal((mesh) => compileInto(sceneRT, mesh, camera, scene));
+    const hot = await Promise.race([real.then(() => true), _sleep(1500).then(() => false)]);
+    if (hot) {
+      quick.swapOut();
+      console.log("quick: skipped");
+      await nextFrames();
+    } else {
+      console.log("quick: used");
+      look = real.then(() => quick.swapOut());
+    }
+  }
   performance.mark("f11:ff");
   performance.mark("f11:tti");
   document.getElementById("f80Loading")?.classList.add("done");
