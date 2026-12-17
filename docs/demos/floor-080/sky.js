@@ -2,11 +2,11 @@
 import * as THREE from "three";
 import { AincradClock, jstToMs } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
-import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postGeo, renderer, scene, state } from "./core/ctx.js?v=m1c";
-import { TD_F81_VIS_GLSL, TD_LIGHT, applyWeatherMood, cloudBounceLight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=m1c";
-import { CLOUD_PRESETS, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=m1c";
-import { cloudNoiseData } from "./core/cloud-noise.js?v=m1c";
-import { TIER_CFG } from "./tier.js?v=m1c";
+import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postGeo, renderer, scene, state } from "./core/ctx.js?v=m5c";
+import { TD_F81_VIS_GLSL, TD_LIGHT, applyWeatherMood, cloudBounceLight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=m5c";
+import { CLOUD_PRESETS, TD_DEPTH_GLSL, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=m5c";
+import { cloudNoiseData } from "./core/cloud-noise.js?v=m5c";
+import { TIER_CFG } from "./tier.js?v=m5c";
 
 // ───────────────────────── F-3s：接入共用天空（docs/shared/sky/，不改共用檔案）─────────────────────────
 // 方向、太陽、月亮、星星、天空盒全部由 AincradSky／AincradClock 提供；第 80 層自己負責第 81 層底盤、腳下雲海、曝光、霧濃度，
@@ -146,7 +146,7 @@ function computeCloudNoise(size) {
   return new Promise((resolve) => {
     const fallback = (why) => { console.warn("[cloudNoise] Worker 不能用，改在主執行緒算：", why); resolve(cloudNoiseData(size)); };
     try {
-      const worker = new Worker(new URL("./core/cloud-noise.worker.js?v=m1c", import.meta.url), { type: "module" });
+      const worker = new Worker(new URL("./core/cloud-noise.worker.js?v=m5c", import.meta.url), { type: "module" });
       worker.onmessage = (e) => { worker.terminate(); resolve(e.data); };
       worker.onerror = (e) => { e.preventDefault(); worker.terminate(); fallback(e.message || "worker error"); };
       worker.postMessage(size);
@@ -185,6 +185,7 @@ const cloudRayMat = new THREE.ShaderMaterial({
     uCloudAmbCol: cloudUniforms.uCloudAmbCol,
     uCloudOffset: cloudUniforms.uCloudOffset,
     uIsDay: cloudUniforms.uIsDay,
+    uNear: { value: camera.near },
     uFar: { value: camera.far },
     uFrame: { value: 0.0 },
     uSteps: { value: CLOUD_PRESETS.medium.steps },
@@ -225,7 +226,8 @@ const cloudRayMat = new THREE.ShaderMaterial({
     uniform vec3 uCloudAmbCol;
     uniform vec2 uCloudOffset;
     uniform float uIsDay;
-    uniform float uFar;
+    uniform float uNear, uFar;
+    ${TD_DEPTH_GLSL}
     uniform float uFrame;
     uniform int uSteps;
     uniform int uLightSteps;
@@ -289,8 +291,8 @@ const cloudRayMat = new THREE.ShaderMaterial({
 
       float rawD = texture(uDepthTex, vUv).r;
       float sceneMaxT = 22000.0;
-      if (rawD < 0.99995) {
-        float viewZ = pow(uFar + 1.0, rawD) - 1.0;
+      if (rawD < TD_SKY_DEPTH) {
+        float viewZ = tdViewZ(rawD, uNear, uFar);
         sceneMaxT = viewZ / max(0.001, -rayView.z);
       }
 
@@ -365,6 +367,7 @@ const shaftMat = new THREE.ShaderMaterial({
     uCamPos: { value: new THREE.Vector3() },
     uSunDir: cloudUniforms.uSunDir,
     uIsDay: cloudUniforms.uIsDay,
+    uNear: { value: camera.near },
     uFar: { value: camera.far },
     uFrame: { value: 0.0 },
     uShadowMap: { value: null },
@@ -397,7 +400,8 @@ const shaftMat = new THREE.ShaderMaterial({
     uniform mat4 uInvProj, uCamWorld, uPrevViewProj, uShadowMatrix;
     uniform vec3 uCamPos, uSunDir;
     uniform vec2 uShaftTexel;
-    uniform float uIsDay, uFar, uFrame, uHasShadow, uShaftMax, uShaftStrength, uShaftBlend, uTdF81On, uHazeH, uHazeY0;
+    ${TD_DEPTH_GLSL}
+    uniform float uNear, uIsDay, uFar, uFrame, uHasShadow, uShaftMax, uShaftStrength, uShaftBlend, uTdF81On, uHazeH, uHazeY0;
     uniform int uShaftSteps;
 
     ${TD_F81_VIS_GLSL("tdShaftF81Vis")}
@@ -428,8 +432,8 @@ const shaftMat = new THREE.ShaderMaterial({
 
       float rawD = texture(uDepthTex, vUv).r;
       float sceneMaxT = 22000.0;
-      if (rawD < 0.99995) {
-        float viewZ = pow(uFar + 1.0, rawD) - 1.0;
+      if (rawD < TD_SKY_DEPTH) {
+        float viewZ = tdViewZ(rawD, uNear, uFar);
         sceneMaxT = viewZ / max(0.001, -rayView.z);
       }
 

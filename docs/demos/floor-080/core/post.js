@@ -1,10 +1,10 @@
 // F-10c：後製（品質預設、render target、bloom 鏈、合成）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL } from "../cinema-chunks.js";
-import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=m1c";
-import { sunLight } from "../lighting.js?v=m1c";
-import { pbrMats, pbrSuites } from "../materials.js?v=m1c";
-import { TIER, TIER_CFG } from "../tier.js?v=m1c";
+import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=m5c";
+import { sunLight } from "../lighting.js?v=m5c";
+import { pbrMats, pbrSuites } from "../materials.js?v=m5c";
+import { TIER, TIER_CFG } from "../tier.js?v=m5c";
 
 // M-5a：場景和 bloom 的 render target 用「CSS 尺寸 × 比例」，最後的 composite 放大到畫布。
 // high／medium（和不分級的 tdQ／tdFreeze）跟畫布像素比一樣；?tdScale= 強制指定。開機定案，之後不改
@@ -29,6 +29,11 @@ const cloudUniforms = {
   uCloudSunCol: { value: new THREE.Vector3(1.0, 0.94, 0.84) }, // F-3s：由 f80SkyApply 寫入（參考時刻＝接入前的數值）
   uCloudAmbCol: { value: new THREE.Vector3(0.42, 0.54, 0.72) },
 };
+
+// M-5c：深度貼圖的值 → 沿視線方向的距離（公尺），post 和 sky 共用。
+// TD_SKY_DEPTH 以上算天空：穹頂寫 0.999999 以上、清空值是 1；幾何要到約 24 km 才會超過
+const TD_DEPTH_GLSL = `float tdViewZ(float d, float n, float f) { return (n * f) / (f - d * (f - n)); }
+#define TD_SKY_DEPTH 0.999999`;
 
 const CLOUD_PRESETS = {
   off:    { resScale: 0.0,  steps: 0,  lightSteps: 0, godSamples: 0,  shaftSteps: 0,  shaftMax: 120.0 },
@@ -235,8 +240,8 @@ const compositeMat = new THREE.ShaderMaterial({
     uDepthTex: { value: sceneRT.depthTexture },
     uBloomTex: { value: bloomUpRTs[0].texture },
     uBloomGain: { value: 0.25 },
-    uNear: { value: 0.25 },
-    uFar: { value: 25000.0 },
+    uNear: { value: camera.near },
+    uFar: { value: camera.far },
     uStretch: { value: new THREE.Vector2(1.0, 1.0) },
     uTexel: { value: new THREE.Vector2(1 / innerWidth, 1 / innerHeight) },
     uAoTaps: { value: POST_PRESETS.medium.aoTaps },
@@ -294,7 +299,8 @@ const compositeMat = new THREE.ShaderMaterial({
     uniform float uHazeSigma, uHazeH, uHazeY0, uGroundSigma, uSkyMul;
     uniform float uDusk, uDawn, uWarning, uSCurve, uSat, uVignette;
 
-    #define AINCRAD_LINEAR_Z(uv) (pow(uFar + 1.0, texture2D(uDepthTex, uv).r) - 1.0)
+    ${TD_DEPTH_GLSL}
+    #define AINCRAD_LINEAR_Z(uv) tdViewZ(texture2D(uDepthTex, uv).r, uNear, uFar)
     ${AINCRAD_CINEMA_GLSL.contactAO}
     ${AINCRAD_CINEMA_GLSL.grade}
     float tdIgn(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -308,7 +314,7 @@ const compositeMat = new THREE.ShaderMaterial({
       }
       // TD-4b：空氣透視與解析高度霧（在 AO 之後、雲合成之前，天空不加霧）
       float dHaze = texture2D(uDepthTex, vUv).r;
-      if (dHaze < 0.99995) {
+      if (dHaze < TD_SKY_DEPTH) {
         vec3 eyeP = aincradEyePos(vUv);
         vec3 wp = (uInvView * vec4(eyeP, 1.0)).xyz;
         float dist = length(eyeP);
@@ -335,7 +341,7 @@ const compositeMat = new THREE.ShaderMaterial({
         col = sc * (1.0 - cl.a) + cl.rgb;
         if (uShaftOn > 0.5) {
           // TD-4b3：4-tap 深度感知雙邊放大
-          float zFull = (dHaze < 0.99995) ? (pow(uFar + 1.0, dHaze) - 1.0) : 6000.0;
+          float zFull = (dHaze < TD_SKY_DEPTH) ? tdViewZ(dHaze, uNear, uFar) : 6000.0;
           vec2 tc = vUv / uShaftTexel - 0.5;
           vec2 f = fract(tc);
           vec2 baseUv = (floor(tc) + 0.5) * uShaftTexel;
@@ -345,7 +351,7 @@ const compositeMat = new THREE.ShaderMaterial({
               vec2 uvTap = baseUv + vec2(float(i), float(j)) * uShaftTexel;
               float bw = (i == 0 ? (1.0 - f.x) : f.x) * (j == 0 ? (1.0 - f.y) : f.y);
               float dHalf = texture2D(uDepthTex, uvTap).r;
-              float zHalf = (dHalf < 0.99995) ? (pow(uFar + 1.0, dHalf) - 1.0) : 6000.0;
+              float zHalf = (dHalf < TD_SKY_DEPTH) ? tdViewZ(dHalf, uNear, uFar) : 6000.0;
               float dw = exp(-abs(zFull - zHalf) / max(0.01, 0.05 * zFull));
               float w = bw * dw;
               sSum += texture2D(uShaftTex, uvTap).r * w;
@@ -366,7 +372,7 @@ const compositeMat = new THREE.ShaderMaterial({
             uv += delta;
             if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
             float d = texture2D(uDepthTex, uv).r;
-            float skyOpen = smoothstep(0.9990, 0.99995, d);
+            float skyOpen = smoothstep(0.999998, TD_SKY_DEPTH, d); // 只算天空
             float cloudGap = 1.0 - texture2D(uCloudTex, uv).a * 0.78;
             illum += skyOpen * cloudGap * decay;
             weightSum += decay;
@@ -394,4 +400,4 @@ const compositeMat = new THREE.ShaderMaterial({
 const compositeScene = new THREE.Scene();
 compositeScene.add(new THREE.Mesh(postGeo, compositeMat));
 
-export { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality };
+export { CLOUD_PRESETS, POST_PRESETS, TD_DEPTH_GLSL, _prevViewProj, applySurfaceQuality, cloudUniforms, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality };

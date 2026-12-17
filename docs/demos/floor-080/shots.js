@@ -1,11 +1,11 @@
 // F-10d：__td（機位表、網址參數、效能量測、F-10a 回歸入口）。從 index.html 原樣搬來。
 import * as THREE from "three";
-import { TD_FREEZE, TD_FREEZE_T, camera, ctx, postCam, renderer, scene, state } from "./core/ctx.js?v=m1c";
-import { TD_LIGHT, cloudBounceLight, sunLight, syncLampNightVisuals } from "./lighting.js?v=m1c";
-import { TD_MATS, allSurfaceMats, tdPropLoader } from "./materials.js?v=m1c";
-import { CLOUD_PRESETS, _prevViewProj, cloudUniforms, compositeMat, resizeCloudTargets, syncSceneRTQuality } from "./core/post.js?v=m1c";
-import { F80_SKY_T, cloudRayMat, f80Look, f80SetWeather, f80SkyLock, shaftMat } from "./sky.js?v=m1c";
-import { TIER_CFG } from "./tier.js?v=m1c";
+import { TD_FREEZE, TD_FREEZE_T, camera, ctx, postCam, renderer, scene, state } from "./core/ctx.js?v=m5c";
+import { TD_LIGHT, cloudBounceLight, sunLight, syncLampNightVisuals } from "./lighting.js?v=m5c";
+import { TD_MATS, allSurfaceMats, tdPropLoader } from "./materials.js?v=m5c";
+import { CLOUD_PRESETS, _prevViewProj, cloudUniforms, compositeMat, resizeCloudTargets, syncSceneRTQuality } from "./core/post.js?v=m5c";
+import { F80_SKY_T, cloudRayMat, f80Look, f80SetWeather, f80SkyLock, shaftMat } from "./sky.js?v=m5c";
+import { TIER_CFG } from "./tier.js?v=m5c";
 
 // F-2：四時段基準追加的機位（不進 F-10 回歸組）。座標用 map 座標。
 // LK1＝黃昏受光面（G5／D-111）：商隊貨運碼頭的西向牆面，DUSK 時直射光穿過穹頂，牆上有鋼肋影

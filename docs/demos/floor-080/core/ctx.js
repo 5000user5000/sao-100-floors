@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { createAincradMoodUniforms } from "../cinema-chunks.js";
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true});
+// M-5c：不用對數深度（每個材質寫 gl_FragDepth 會讓 early-Z 失效）。也不用反向深度：共用天空的星星寫在 z = w × 0.99999
+const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -21,6 +22,7 @@ const tdSharedIsDay = { value: 1.0 };
 const TD_FREEZE = new URLSearchParams(location.search).get("tdFreeze") === "1";
 const TD_FREEZE_T = 100.0;
 
+// M-5c：近面維持 0.25。TECH 寫 0.5，但大廳牆的碰撞半徑只有 0.3 m，0.5 會貼牆看穿
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 25000);
 camera.position.set(1250, 980, 1550);
 
