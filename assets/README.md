@@ -133,6 +133,9 @@
   - `aincrad_sky_1k.hdr`（歐洲晴空 360° 環境光 HDRI `kloofendal_48d_partly_cloudy_puresky`）
 
 ### 3. 共用引擎與 SAO 特效模組（`MIT` 授權，直接 `import` 即可用！）
+- **[共用多形態桐人骨架與 71 動作庫 `v2.0.0`](../docs/shared/avatar/README.md)**（[**互動 3D 展示實驗室**](../docs/shared/avatar/index.html)）：
+  - `../../shared/avatar/kirito-rig.js` + `kirito-anims.glb`（46 骨專用伴生動畫庫＋`pose-fallback.js` 71 動作 11 骨降級全支援）＋ `acal-compat.js`（ACAL / RFC-0004 `M01..E19` ID、時裝降級、Hitstop 頓幀時鐘）＋ `weapon-profiles.js`：完整收錄 **行走／急停／四向閃避／後退／橫移／攀爬／墜落／重落地、單手拔收劍與三段斬、四式劍技與蓄力硬直、Switch／彈反、細劍刺擊／居合／雙手戰斧／舉盾衝撞、二刀流／星爆氣流斬、轉移結晶／飲藥／麻痺／殘血單膝跪／擊倒起身** 以及 **系統選單／交易遞物／打鐵／開寶箱／佈告欄／草地小睡／釣魚／吃點心／歡呼／發抖** 等 **71 個共用骨架動作**，涵蓋全 8 款共用武器＋結晶，並精準對齊 `HandR` / `HandL` / `ForearmL`（左小臂大盾）與背部雙劍鞘掛點（同時修復 F001/F007/F015 `HandR` 匹配問題）。
+- **`../../shared/models/rig-loader.js`（⭐ 推薦全樓層沿用！）**：**跨樓層通用 URL 角色與 11 骨自動綁骨載入器**——支援任意樓層或 `docs/shared/models/` `.glb` 路徑（徹底解除 Issue `#326` Floor-1 寫死限制），內建 `MeshoptDecoder`、靜態 `boundingBox`/`boundingSphere` 計算（預設 `frustumCulled: true` 修復角色邊緣裁剪）與 46 骨原生手／小臂／背部插座；`../floor-001/glb-rig-loader.js` 已重構為向下兼容轉接層。
 - **[共用系統選單](../docs/shared/aincrad-ui/README.md)** · [免載入 3D 的互動預覽](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/)。引用 `../../shared/aincrad-ui/menu.css` 和 `menu.js` 即可使用浮動導覽、設定面板、畫質切換與音量控制。各樓層自行接入遊戲狀態、音訊及存檔。
 - **`../../shared/link-start-login.js`（⭐ 推薦全樓層沿用！）**：**零依賴即插即用「LINK START 帳號登入過場」**——把第 1 層的純白光學五感校準、半透明 NerveGear 帳號登入玻璃窗（支援自動登入或讓玩家自訂帳號 ID 並跨層記憶）、彩虹光環潛行與自訂樓層名稱揭示抽成獨立模組，不佔 WebGL 上下文，3 行程式碼即可套用到第 2～100 層！👉 [線上試看示範頁](https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html)
 - `../floor-001/glb-rig-loader.js`：內建 `MeshoptDecoder` 與 **GPU 11 骨骼程序化自動綁骨（含真實膝蓋彎曲與腳步鎖地步態）**，把靜態 A-Pose `.glb` 直接轉成會跑步、揮劍、呼吸的 `THREE.SkinnedMesh`。
