@@ -2,7 +2,8 @@
 //
 // 用法（在裝了 playwright-core 的資料夾執行；需要 Chrome 與 PATH 上的 ffmpeg）：
 //   node <repo>/docs/demos/floor-028/tools/record-tour.mjs record  --out <資料夾>   錄兩段畫面（主頁導覽＋Boss 頁）
-//   node <repo>/docs/demos/floor-028/tools/record-tour.mjs finish  --out <資料夾>   產生 SRT、配樂、合併與燒字幕
+//   node <repo>/docs/demos/floor-028/tools/record-tour.mjs finish  --out <資料夾>   合併兩段、鋪配樂，再做 subs
+//   node <repo>/docs/demos/floor-028/tools/record-tour.mjs subs    --out <資料夾>   只重做字幕：SRT、內嵌字幕軌（mp4／mkv）、燒繁中與燒英文兩支
 //
 // 錄影方式：頁面開 ?record=tour（tour.js 依時間表自己走），本腳本把 performance.now／Date.now／
 // requestAnimationFrame／setTimeout 與 CSS 動畫換成「每一步 1/60 秒」的虛擬時間，
@@ -112,25 +113,79 @@ const srtTime = (s) => { const ms = Math.max(0, Math.round(s * 1000)); const h =
 const wrap = (s, n) => { if (s.length <= n) return s; const out = []; let cur = ''; for (const ch of s) { cur += ch; if (cur.length >= n && /[，。、；：！？」）\s]/.test(ch)) { out.push(cur.trim()); cur = ''; } } if (cur.trim()) out.push(cur.trim()); return out.join('\n'); };
 const wrapEn = (s, n) => { const w = s.split(' '), out = []; let cur = ''; for (const x of w) { if ((cur + ' ' + x).trim().length > n && cur) { out.push(cur); cur = x; } else cur = (cur + ' ' + x).trim(); } if (cur) out.push(cur); return out.join('\n'); };
 
-function finish() {
+/** 兩段的字幕與配樂接成一條時間軸；片頭標題那幾秒不放字幕（開場那段的字幕往後排、平均壓進段內）。 */
+function timeline() {
   const meta = JSON.parse(fs.readFileSync(path.join(OUT, 'tour-meta.json'), 'utf8'));
   const dict = JSON.parse(fs.readFileSync(path.join(OUT, 'dialog-en.json'), 'utf8'));
-  // 字幕：兩段接起來，第二段加上第一段的長度
-  let off = 0; const cues = [], music = [];
+  let off = 0; const cues = [], music = []; let bossFrom = Infinity;
   for (const part of meta.parts) {
-    for (const c of part.cues) cues.push({ t0: c.t0 + off, t1: Math.min(c.t1, part.seconds - 0.1) + off, zh: c.zh, en: c.en || dict[c.zh] || '' });
+    if (part.page === 'boss') bossFrom = off;
+    for (const c of part.cues) cues.push({ t0: c.t0 + off, t1: Math.min(c.t1, part.seconds - 0.1) + off, zh: c.zh, en: c.en || dict[c.zh] || '', boss: part.page === 'boss' });
     for (const m of part.music) music.push({ t: m.t + off, name: m.name });
     off += part.seconds;
   }
-  const total = off;
   cues.sort((a, b) => a.t0 - b.t0);
+  const first = meta.parts[0], seg0 = first.segs?.[0];
+  if (first.page === 'index' && seg0) {
+    const TITLE_END = 5.0, end = (seg0.t1 ?? 17) - 0.2, inSeg = cues.filter((c) => c.t0 < end);
+    if (inSeg.length && inSeg[0].t0 < TITLE_END) {
+      const gap = 0.12, durs = inSeg.map((c) => c.t1 - c.t0), k = (end - TITLE_END - gap * (inSeg.length - 1)) / durs.reduce((a, b) => a + b, 0);
+      let t = TITLE_END;
+      inSeg.forEach((c, i) => { c.t0 = t; c.t1 = t + durs[i] * Math.min(1, k); t = c.t1 + gap; });
+    }
+  }
   for (let i = 0; i < cues.length - 1; i++) cues[i].t1 = Math.min(cues[i].t1, cues[i + 1].t0 - 0.05);   // 不重疊
+  return { meta, cues, music, total: off, bossFrom };
+}
+
+function writeSrt(cues) {
   const srt = (lang) => cues.map((c, i) => `${i + 1}\n${srtTime(c.t0)} --> ${srtTime(c.t1)}\n${lang === 'zh' ? wrap(c.zh, 26) : wrapEn(c.en || '…', 52)}\n`).join('\n');
   fs.writeFileSync(path.join(OUT, 'floor-028-tour.zh-TW.srt'), '\ufeff' + srt('zh'));
   fs.writeFileSync(path.join(OUT, 'floor-028-tour.en.srt'), srt('en'));
   const missing = cues.filter((c) => !c.en).length;
   if (missing) console.warn(`英文字幕缺 ${missing} 句（補在 dialog-en.json）`);
+}
 
+// 燒字幕用的 ASS：Noto Sans TC（SIL OFL 1.1）粗體、深色描邊＋柔和陰影；Boss 段整排往上抬，避開下方技能列
+const FONT = 'Noto Sans TC';
+function writeAss(cues, lang) {
+  const assTime = (s) => { const cs = Math.max(0, Math.round(s * 100)); return `${Math.floor(cs / 360000)}:${String(Math.floor(cs / 6000) % 60).padStart(2, '0')}:${String(Math.floor(cs / 100) % 60).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}`; };
+  const size = lang === 'zh' ? 50 : 46;
+  const style = (name, mv) => `Style: ${name},${FONT},${size},&H00F6F1E6,&H000000FF,&H00140F0A,&H96000000,-1,0,0,0,100,100,${lang === 'zh' ? 2 : 0.5},0,1,3.2,1.6,2,120,120,${mv},1`;
+  const body = cues.map((c) => {
+    const text = (lang === 'zh' ? wrap(c.zh, 24) : wrapEn(c.en || '…', 58)).replace(/\n/g, '\\N');
+    return `Dialogue: 0,${assTime(c.t0)},${assTime(c.t1)},${c.boss ? 'Boss' : 'Main'},,0,0,0,,${text}`;
+  }).join('\n');
+  const ass = `[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\nWrapStyle: 0\nScaledBorderAndShadow: yes\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n${style('Main', 64)}\n${style('Boss', 178)}\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${body}\n`;
+  const f = `floor-028-tour.${lang === 'zh' ? 'zh-TW' : 'en'}.ass`;
+  fs.writeFileSync(path.join(OUT, f), '\ufeff' + ass);
+  return f;
+}
+
+const run = (args) => { const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { cwd: OUT, stdio: 'inherit' }); if (r.status) throw new Error('ffmpeg failed: ' + args.join(' ')); };
+
+/** 字幕輸出：內嵌字幕軌（mp4＝mov_text、mkv＝SRT；繁中預設）＋燒繁中、燒英文兩支。來源是已混好配樂的 floor-028-tour.mp4。 */
+function subs() {
+  const { cues } = timeline();
+  writeSrt(cues);
+  const src = 'floor-028-tour.mp4';
+  const tracks = ['-i', src, '-i', 'floor-028-tour.zh-TW.srt', '-i', 'floor-028-tour.en.srt', '-map', '0:v', '-map', '0:a', '-map', '1', '-map', '2', '-c:v', 'copy', '-c:a', 'copy',
+    '-metadata:s:s:0', 'language=chi', '-metadata:s:s:0', 'title=繁體中文', '-metadata:s:s:1', 'language=eng', '-metadata:s:s:1', 'title=English',
+    '-disposition:s:0', 'default', '-disposition:s:1', '0'];
+  run([...tracks, '-c:s', 'mov_text', '-metadata:s:s:0', 'handler_name=繁體中文', '-metadata:s:s:1', 'handler_name=English', '-movflags', '+faststart', 'floor-028-tour.subs.mp4']);   // mp4 的軌道名稱在 handler_name
+  run([...tracks, '-c:s', 'srt', 'floor-028-tour.subs.mkv']);
+  // 字型資料夾：預設 <out>/fonts（放 Noto Sans TC Bold 靜態字型，例如用 fontTools 從 NotoSansTC-VF.ttf 切出 wght=700）
+  const fontsdir = arg('fontsdir', 'fonts').replace(/\\/g, '/').replace(/^([A-Za-z]):/, '$1\\:');
+  for (const [lang, out] of [['zh', 'floor-028-tour.zh-TW.v2.mp4'], ['en', 'floor-028-tour.en.mp4']]) {
+    const ass = writeAss(cues, lang);
+    run(['-i', src, '-vf', `ass=${ass}:fontsdir='${fontsdir}'`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', out]);
+  }
+  console.log(JSON.stringify({ cues: cues.length, firstCue: cues[0] && [cues[0].t0.toFixed(2), cues[0].t1.toFixed(2)] }));
+}
+
+function finish() {
+  const { meta, cues, music, total } = timeline();
+  writeSrt(cues);
   // 配樂：相鄰同曲合併，每段從曲首播、前後淡入淡出
   const TRACKS = { town: 'floor-001-town-beginnings.ogg', plains: 'floor-001-emerald-plains.ogg', combat: 'floor-001-field-combat.ogg', boss: 'floor-001-boss-illfang.ogg' };
   const segs = [];
@@ -143,18 +198,16 @@ function finish() {
     fl.push(`[${i + 1}:a]atrim=0:${len.toFixed(3)},asetpts=PTS-STARTPTS,afade=t=in:d=1.2,afade=t=out:st=${Math.max(0, len - 1.4).toFixed(3)}:d=1.4,volume=0.55[a${i}]`);
   });
   fl.push(`${segs.map((_, i) => `[a${i}]`).join('')}concat=n=${segs.length}:v=0:a=1[aout]`);
-  // 先把兩段畫面接起來
-  const list = path.join(OUT, 'parts.txt');
-  fs.writeFileSync(list, meta.parts.map((p) => `file '${p.file}'`).join('\n'));
-  const run = (args) => { const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { cwd: OUT, stdio: 'inherit' }); if (r.status) throw new Error('ffmpeg failed: ' + args.join(' ')); };
+  // 兩段畫面接起來、鋪配樂
+  fs.writeFileSync(path.join(OUT, 'parts.txt'), meta.parts.map((p) => `file '${p.file}'`).join('\n'));
   run(['-f', 'concat', '-safe', '0', '-i', 'parts.txt', '-c', 'copy', 'video-only.mp4']);
   run(['-i', 'video-only.mp4', ...ins, '-filter_complex', fl.join(';'), '-map', '0:v', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', 'floor-028-tour.mp4']);
-  // 燒進繁中字幕（微軟正黑體）
-  run(['-i', 'floor-028-tour.mp4', '-vf', "subtitles=floor-028-tour.zh-TW.srt:force_style='FontName=Microsoft JhengHei,FontSize=20,Outline=1.6,Shadow=0.6,MarginV=36'",
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', 'floor-028-tour.zh-TW.mp4']);
+  fs.rmSync(path.join(OUT, 'video-only.mp4'));
+  subs();
   console.log(JSON.stringify({ total: total.toFixed(2), cues: cues.length, music: segs.map((s) => `${s.name} ${s.t0.toFixed(1)}-${s.t1.toFixed(1)}`) }));
 }
 
 if (MODE === 'record') await record();
 else if (MODE === 'finish') finish();
-else console.log('用法：record-tour.mjs record|finish --out <資料夾>');
+else if (MODE === 'subs') subs();
+else console.log('用法：record-tour.mjs record|finish|subs --out <資料夾>');
