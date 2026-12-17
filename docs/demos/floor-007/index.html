@@ -352,7 +352,7 @@
       ['[data-view="arena"]', '03 鐵盤', '03 Arena'], ['[data-view="casino"]', '04 賭場', '04 Casino'],
       ['[data-view="explore"]', '05 步行', '05 Walk'], ['[data-view="clean"]', '淨景', 'Clean view'],
       ['#capBackToFloors', '← 回到樓層', '← Back to floors'], ['#capWalk', '步行', 'Walk'],
-      ['#capNight', '夜賽', 'Night race'], ['#capDrawer', '賠率／機關', 'Odds / Gimmicks'],
+      ['#capDrawer', '地圖互動', 'Map interactions'],
       ['#capClean', '淨景', 'Clean'], ['#capBoss', '龍戰', 'Dragon fight'],
       ['#capTower', '塔頂龍戰', 'Tower-top fight'], ['#capLife', '生活', 'Life'],
       ['#capBroker', '情報販子', 'Info broker'], ['#capCasino', '賭場', 'Casino'], ['#capPerf', '效能', 'Perf'],
@@ -439,7 +439,7 @@
   <button data-view="explore">05 步行</button>
   <button data-view="clean">淨景</button>
 </nav>
-<div id="topCapsule"><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button id="capWalk">步行</button><button id="capNight">夜賽</button><button id="capDrawer">賠率／機關</button><button id="capClean">淨景</button><button id="capBoss">龍戰</button><button id="capTower">塔頂龍戰</button><button id="capLife">生活</button><button id="capBroker">情報販子</button><button id="capCasino">賭場</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<div id="topCapsule"><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button id="capWalk">步行</button><button id="capDrawer">地圖互動</button><button id="capClean">淨景</button><button id="capBoss">龍戰</button><button id="capTower">塔頂龍戰</button><button id="capLife">生活</button><button id="capBroker">情報販子</button><button id="capCasino">賭場</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
 <div id="saoHud" aria-label="SAO HUD"><span class="name">kttcat</span><span class="lv">Lv.15 ・ Floor 007</span><div class="hpbar"><div class="hpfill" id="hpFill"></div></div><div class="meta">HP <span id="hpText">842</span>/1000 ・ <span id="hudCol">500</span> Col</div></div>
@@ -1117,7 +1117,6 @@ function flyTo(view) {
 
 // 041 版面：右上膠囊（步行／夜賽／抽屜／淨景）＋手機虛擬搖桿。
 document.querySelector('#capWalk').onclick=()=>setExplore(!explore.on);
-document.querySelector('#capNight').onclick=()=>document.querySelector('[data-gimmick="daynight"]')?.click();
 document.querySelector('#capDrawer').onclick=()=>document.body.classList.toggle('drawer');
 document.querySelector('#capClean').onclick=()=>document.body.classList.add('clean');
 // 效能檢查開關（學 TST）：P 鍵／膠囊「效能」鈕／?perf=1；主選單開啟時 keydown 已被選單攔截，不會誤觸。
