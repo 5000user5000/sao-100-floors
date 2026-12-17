@@ -13,7 +13,7 @@ import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-rende
 import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=m5c";
 import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m5c";
 import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdPropLoader } from "./materials.js?v=m5c";
-import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=m5c";
+import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, cloudPassDue, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=m5c";
 import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, startCloudNoise, sunElevationDeg } from "./sky.js?v=m5c";
 import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=m5c";
 import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=m5c";
@@ -1891,14 +1891,16 @@ renderer.setAnimationLoop((now) => {
       renderBloomChain(pp.bloomMips);
     }
 
-    if (state.cloudQuality !== "off" && !TD_OFF.has("cloudsea")) {
+    const cloudPass = state.cloudQuality !== "off" && !TD_OFF.has("cloudsea");
+    const cloudDue = cloudPass && cloudPassDue(); // M-5e：low／mobile 隔幀才畫雲，沒畫的幀合成沿用上一張
+    if (cloudPass) {
       state.cloudFrame += 1;
       const camMoved = (window._prevCamPos && (window._prevCamPos.distanceToSquared(camera.position) > 0.05 || Math.abs(window._prevCamQuatDot - Math.abs(camera.quaternion.dot(window._prevCamQuat))) > 0.0002));
       if (!window._prevCamPos) {
         window._prevCamPos = camera.position.clone();
         window._prevCamQuat = camera.quaternion.clone();
         window._prevCamQuatDot = 1.0;
-      } else {
+      } else if (cloudDue) { // 比的是「上一次畫雲」到現在的移動量
         window._prevCamPos.copy(camera.position);
         window._prevCamQuat.copy(camera.quaternion);
         window._prevCamQuatDot = 1.0;
@@ -1912,10 +1914,12 @@ renderer.setAnimationLoop((now) => {
       cloudRayMat.uniforms.uHasShadow.value = (sunLight.castShadow && sunLight.shadow.map) ? 1.0 : 0.0;
       if (sunLight.shadow.map) cloudRayMat.uniforms.uShadowMap.value = sunLight.shadow.map.texture;
       cloudRayMat.uniforms.uShadowMatrix.value.copy(sunLight.shadow.matrix);
-      renderer.setRenderTarget(state.cloudRT);
-      renderer.render(cloudQuadScene, postCam);
+      if (cloudDue) {
+        renderer.setRenderTarget(state.cloudRT);
+        renderer.render(cloudQuadScene, postCam);
+      }
 
-      if (compositeMat.uniforms.uShaftOn.value > 0.5) {
+      if (cloudDue && compositeMat.uniforms.uShaftOn.value > 0.5) {
         shaftMat.uniforms.uInvProj.value.copy(camera.projectionMatrixInverse);
         shaftMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
         shaftMat.uniforms.uCamPos.value.copy(camera.position);
@@ -1939,7 +1943,7 @@ renderer.setAnimationLoop((now) => {
       }
       compositeMat.uniforms.uSunUV.value.set(_sunProj.x * 0.5 + 0.5, _sunProj.y * 0.5 + 0.5);
       compositeMat.uniforms.uSunVisible.value = sunVis * sunVisF81;
-      compositeMat.uniforms.uCloudTex.value = state.cloudRT.texture;
+      if (cloudDue) compositeMat.uniforms.uCloudTex.value = state.cloudRT.texture; // 沒畫的幀不動：它還指著上一次畫好的那張
     }
 
     compositeMat.uniforms.uInvView.value.copy(camera.matrixWorld);
@@ -1948,7 +1952,7 @@ renderer.setAnimationLoop((now) => {
     renderer.setRenderTarget(null);
     renderer.render(compositeScene, postCam);
 
-    if (state.cloudQuality !== "off") {
+    if (state.cloudQuality !== "off" && (cloudDue || !cloudPass)) {
       const tmpRT = state.cloudPrevRT;
       state.cloudPrevRT = state.cloudRT;
       state.cloudRT = tmpRT;
