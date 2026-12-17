@@ -67,4 +67,4 @@ human_curator: "SmileBear (@billcheng749)"
 
 ## 7. 交付節奏
 
-v0.1 骨架（本文件＋boss.md＋environment.yaml）→ quests／npcs／audio（V0.2，已合併）→ V0.3 基礎定義補完：items（V0.3.0.0，六件道具）／怪物編制數值／map 拓撲形式化／任務鏈補齊／跨層接口文件化。數值對齊 progression-curve Act VI。
+v0.1 骨架（本文件＋boss.md＋environment.yaml）→ quests／npcs／audio（V0.2，已合併）→ V0.3 基礎定義補完：items（V0.3.0.0，六件道具）／Boss 校準記憶（V0.3.0.1，副本不重置）／怪物編制數值／map 拓撲形式化／任務鏈補齊／跨層接口文件化。數值對齊 progression-curve Act VI。
