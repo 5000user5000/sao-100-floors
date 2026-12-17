@@ -742,6 +742,9 @@ for (let i = 0; i < 8; i++) {
 // 大賭場改造（scenery.js）＋聖托里尼白屋＋棕櫚。
 const { group: casino, crystalLights } = buildCasino(THREE, mat, mesh);
 scene.add(casino);
+// 飛行點擊 proxy：只 raycast 一個不可見八角柱，不掃賭場群組全部 mesh（點擊卡頓修復）
+const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), new THREE.MeshBasicMaterial({ visible: false }));
+casinoProxy.position.set(0, 9, -58); casinoProxy.name = 'casino-click-proxy'; scene.add(casinoProxy);
 buildHouses(THREE, mat, mesh, scene);
 const palms = buildPalms(THREE, mat, mesh, scene); // 統一風場驅動葉片 shader
 const weather = buildWeather(THREE, mesh, scene);
@@ -903,7 +906,7 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   }
   if (!chamberOpen && raycaster.intersectObjects([hatch, hatchRing, secretCrystal]).length) { toggleChamber(true); return; }
   // 飛行／軌道模式點賭場建築直接進大廳：進廳原本只綁步行 explore.on 的 E 互動，飛行點了沒反應（2026-12-17 用戶親測）
-  if (!explore.on && !hallInside && !chamberOpen && raycaster.intersectObject(casino, true).length) { setExplore(true); hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true); }
+  if (!explore.on && !hallInside && !chamberOpen && raycaster.intersectObject(casinoProxy, false).length) { setExplore(true); hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true); }
 });
 addEventListener('keydown', (event) => {
   if (casinoSys?.isOpen()) return;
