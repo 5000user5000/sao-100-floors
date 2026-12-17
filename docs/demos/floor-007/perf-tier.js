@@ -35,46 +35,98 @@ export function detectPerfTier({
   };
 }
 
-// FPS 逐級降檔狀態機：只降不升，避免畫質抖動。
+// 像素預算（借 floor-001 frame-budget）：只縮 WebGL 畫布，DOM 文字與操作區維持原解析度。
+// 桌機 260 萬、mobile／eco 95 萬像素（provisional，待實機 p95 校準）；
+// 大螢幕不再被 pixelCap 1.55 放大成數百萬像素後處理，L3 再壓到 1。
+export function pixelBudgetCap({ width = 0, height = 0, mobile = false, eco = false,
+  level = 0, pixelCap = 1.55, devicePixelRatio = 1 } = {}) {
+  const budget = (mobile || eco) ? 950000 : 2600000;
+  const area = Math.max(1, width * height);
+  const budgetLimit = Math.sqrt(budget / area);
+  return Math.min(devicePixelRatio || 1, level >= 3 ? 1 : pixelCap, budgetLimit);
+}
+
+// FPS 逐級升降檔狀態機：借 floor-001 frame-budget.js 的遲滯機制
+// （連續 2 個慢視窗才降、連續 5 個快視窗才升，升降門檻拉開避免來回跳），
+// 套到本層既有三級（L1 後處理、L2 陰影、L3 像素比）。只借機制，不搬該檔。
 // 暖機幀不計（首幀建場景與 shader 編譯不代表穩態）；異常長幀（切分頁）忽略；
-// 連續兩個量測窗中位幀時間都超門檻才降一級，降檔後冷卻再量下一輪。
+// 降檔後冷卻再量，升檔冷卻更長，恢復畫質慢於保護效能。門檻 provisional，待實機 p95 校準。
 export function createFpsDowngrader({
   maxLevel = 3,
-  warmupFrames = 180,
-  windowFrames = 60,
+  warmupFrames = 45, // provisional：原 180 太慢，15fps 下首次降檔約 20 秒；45＋兩窗 30 約 7 秒
+  windowFrames = 30,
   slowWindowsNeeded = 2,
-  thresholdMs = 26, // provisional：中位幀時間 >26ms（約低於 38fps）視為撐不住
-  cooldownFrames = 300,
+  fastWindowsNeeded = 5,
+  thresholdMs = 23, // provisional：中位幀時間 >23ms 視為慢（對齊 frame-budget 平均門檻）
+  recoverThresholdMs = 17.6, // provisional：中位幀時間 <17.6ms 視為快（對齊 frame-budget）
+  cooldownFrames = 120, // provisional：原 300 使逐級降檔拖太久
+  upgradeCooldownFrames = 300, // 升檔冷卻仍長於降檔，避免來回跳
   ignoreAboveMs = 250,
 } = {}) {
   let level = 0;
   let seen = 0;
   let cooldown = 0;
   let slowWindows = 0;
+  let fastWindows = 0;
   let samples = [];
   let lastMedianMs = null;
   return {
     get level() { return level; },
     get medianMs() { return lastMedianMs; },
-    // 回傳新 level（有降檔）或 null（無變化）。
+    // 回傳新 level（升檔或降檔，含回到 0）或 null（無變化）。呼叫端須用 !== null 判斷。
     feed(frameMs) {
       if (!Number.isFinite(frameMs) || frameMs <= 0 || frameMs > ignoreAboveMs) return null;
       seen += 1;
       if (seen <= warmupFrames) return null;
       if (cooldown > 0) { cooldown -= 1; return null; }
-      if (level >= maxLevel) return null;
       samples.push(frameMs);
       if (samples.length < windowFrames) return null;
       const sorted = [...samples].sort((a, b) => a - b);
       lastMedianMs = sorted[Math.floor(sorted.length / 2)];
       samples = [];
-      if (lastMedianMs <= thresholdMs) { slowWindows = 0; return null; }
-      slowWindows += 1;
-      if (slowWindows < slowWindowsNeeded) return null;
-      slowWindows = 0;
-      cooldown = cooldownFrames;
-      level += 1;
-      return level;
+      if (lastMedianMs > thresholdMs) { slowWindows += 1; fastWindows = 0; }
+      else if (lastMedianMs < recoverThresholdMs) { fastWindows += 1; slowWindows = 0; }
+      else { slowWindows = 0; fastWindows = 0; return null; }
+      if (slowWindows >= slowWindowsNeeded && level < maxLevel) {
+        slowWindows = 0; fastWindows = 0;
+        cooldown = cooldownFrames;
+        level += 1;
+        return level;
+      }
+      if (fastWindows >= fastWindowsNeeded && level > 0) {
+        slowWindows = 0; fastWindows = 0;
+        cooldown = upgradeCooldownFrames;
+        level -= 1;
+        return level;
+      }
+      return null;
+    },
+  };
+}
+
+// 幀時間統計（效能檢查面板用，學 TST HUD 的 FPS＋三角面計數）：
+// 近 windowFrames 幀（預設 300，對齊效能預算規格）算 FPS／median／p95／最差幀；
+// 異常長幀（切分頁）忽略，避免一次切換污染 p95。純邏輯，不碰 DOM。
+export function createFrameStats({ windowFrames = 300, ignoreAboveMs = 250 } = {}) {
+  const samples = [];
+  return {
+    feed(frameMs) {
+      if (!Number.isFinite(frameMs) || frameMs <= 0 || frameMs > ignoreAboveMs) return;
+      samples.push(frameMs);
+      if (samples.length > windowFrames) samples.shift();
+    },
+    snapshot() {
+      const n = samples.length;
+      if (!n) return { frames: 0, fps: null, medianMs: null, p95Ms: null, worstMs: null };
+      const sorted = [...samples].sort((a, b) => a - b);
+      const sum = samples.reduce((a, b) => a + b, 0);
+      return {
+        frames: n,
+        fps: (n / sum) * 1000,
+        medianMs: sorted[Math.floor(n / 2)],
+        p95Ms: sorted[Math.min(n - 1, Math.ceil(n * 0.95) - 1)],
+        worstMs: sorted[n - 1],
+      };
     },
   };
 }

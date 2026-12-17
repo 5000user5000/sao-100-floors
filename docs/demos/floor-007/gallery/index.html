@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 7 層素材圖鑑</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #10151c; color: #e8eef6; font-family: system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+  h1 { font-size: 17px; margin: 0; }
+  #stats { color: #a9bcd4; font-size: 13px; }
+  #msg { color: #f2c879; font-size: 13px; }
+  #list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 8px; }
+  button { background: #1d2735; color: inherit; border: 1px solid #35465e; border-radius: 999px; padding: 7px 13px; min-height: 36px; cursor: pointer; }
+  button[aria-pressed="true"] { background: #2f6db3; border-color: #2f6db3; }
+  button:disabled { opacity: .45; cursor: default; }
+  #tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 10px; }
+  #view { flex: 1; width: 100%; min-height: 0; touch-action: none; display: block; }
+  footer { padding: 6px 14px 10px; color: #7e90a8; font-size: 12px; }
+  a { color: #9fc6f2; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">第 7 層素材圖鑑</h1>
+  <span id="stats"></span>
+  <span id="msg"></span>
+</header>
+<nav id="list" aria-label="素材清單"></nav>
+<div id="tools">
+  <button id="form">造型：一般</button>
+  <button id="clip" aria-pressed="false">剖面（切屋頂）</button>
+  <button id="wire" aria-pressed="false">線框</button>
+  <button id="anim" aria-pressed="false">動畫</button>
+  <button id="reset">重設視角</button>
+</div>
+<canvas id="view" tabindex="0" aria-label="素材預覽，拖曳旋轉、滾輪縮放、方向鍵調整"></canvas>
+<footer>拖曳旋轉、滾輪縮放；網址 #hall／#npc-3 直達素材。機制借 floor-041 showcase，署名 @michaelthwan。<a href="../">回到第 7 層 Demo</a></footer>
+<script type="module" src="./gallery.js"></script>
+</body>
+</html>
