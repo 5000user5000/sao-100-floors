@@ -36,11 +36,11 @@ export function detectPerfTier({
 }
 
 // 像素預算（借 floor-001 frame-budget）：只縮 WebGL 畫布，DOM 文字與操作區維持原解析度。
-// 桌機 260 萬、mobile／eco 95 萬像素（provisional，待實機 p95 校準）；
+// 桌機 200 萬（2026-12-17 實機：260 萬時 tris 約 197 萬、calls 830–935、會自動降檔，下修 provisional）、mobile／eco 95 萬像素（provisional，待實機 p95 校準）；
 // 大螢幕不再被 pixelCap 1.55 放大成數百萬像素後處理，L3 再壓到 1。
 export function pixelBudgetCap({ width = 0, height = 0, mobile = false, eco = false,
   level = 0, pixelCap = 1.55, devicePixelRatio = 1 } = {}) {
-  const budget = (mobile || eco) ? 950000 : 2600000;
+  const budget = (mobile || eco) ? 950000 : 2000000;
   const area = Math.max(1, width * height);
   const budgetLimit = Math.sqrt(budget / area);
   return Math.min(devicePixelRatio || 1, level >= 3 ? 1 : pixelCap, budgetLimit);

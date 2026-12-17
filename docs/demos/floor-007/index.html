@@ -380,7 +380,8 @@
       const notesEl = document.getElementById('f007MenuNotes');
       if (notesEl) notesEl.innerHTML = t.notes.map(([date, text]) => `<li><time>${date}</time>${text}</li>`).join('');
       const ml = document.getElementById('f007MenuLoading');
-      if (ml && ['載入場景模組…', 'Loading scene modules…'].includes(ml.textContent)) ml.textContent = t.loading;
+      const STAGE = { '載入場景模組…': 'Loading scene modules…', '建立沃爾普塔場景…': 'Building Volupta…', '場景就緒，準備第一幀…': 'Scene ready, preparing first frame…' };
+      if (ml) { const zh = Object.keys(STAGE).find((k) => k === ml.textContent || STAGE[k] === ml.textContent); if (zh) ml.textContent = lang === 'en' ? STAGE[zh] : zh; }
       menu.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
       for (const [sel, zh, en] of STATIC) { const el = document.querySelector(sel); if (el) el.textContent = lang === 'en' ? en : zh; }
       const status = document.getElementById('status');
