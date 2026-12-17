@@ -1154,7 +1154,7 @@ function makeDummy(x, z, label) {
   const d = { group: g, x, z, label, hp: 6000, maxHp: 6000, shake: 0 };
   dummies.push(d); return d;
 }
-makeDummy(20, 30, "訓練木樁"); makeDummy(24.5, 33, "訓練木樁"); makeDummy(6, -186, "北門外木樁");
+makeDummy(20, 30, "訓練木樁"); makeDummy(24.5, 33, "訓練木樁"); makeDummy(9, -188, "北門外木樁") // 走廊淨通道外;
 const floaters = [];
 function damageFloater(x, y, z, text, color = "#ffd166") {
   const c = document.createElement("canvas"); c.width = 256; c.height = 96;
@@ -1225,14 +1225,24 @@ function updateWeapons(now) {
   const swinging = now - swingStart < 340;
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
   const rx = -fz, rz = fx; // 右手側（面向北時為東）
-  weaponGroup.position.set(player.pos.x + rx * 0.42 + fx * 0.15, 1.02, player.pos.z + rz * 0.42 + fz * 0.15);
+  // 握柄錨定右手（玩家 GLB 無骨骼，依身高標定手部近似點：側 0.30m、高 0.88m、微前 0.06m；
+  // 三把武器共用握柄原點）。行走隨步態晃動（與 walkPhase 同步）、待機呼吸微晃——不再浮在半空
+  const moving = player.speed > 0.05;
+  const wp = player.walkPhase;
+  const swayLat = moving ? Math.sin(wp) * 0.045 : Math.sin(now / 1100) * 0.008;
+  const swayFwd = moving ? Math.cos(wp) * 0.055 : 0;
+  const bobY = moving ? Math.abs(Math.sin(wp)) * 0.055 : Math.sin(now / 900) * 0.012;
+  const lat = 0.30 + swayLat, fwd = 0.06 + swayFwd;
+  weaponGroup.position.set(player.pos.x + rx * lat + fx * fwd, 0.88 + bobY,
+    player.pos.z + rz * lat + fz * fwd);
   weaponGroup.rotation.set(0, player.yaw, 0, "YXZ");
   const m = weaponMeshes[weaponIdx];
-  if (swinging) {
+  if (swinging) { // 繞握柄（group 原點）旋轉揮砍，行走中亦可（不鎖移動）
     const e = 1 - Math.pow(1 - p, 2);
     m.rotation.set(-2.1 + e * 2.9, 0, 0.9 - e * 1.7);
   } else {
-    m.rotation.set(0.5, 0, 0.35); // 垂手持劍
+    m.rotation.set(0.5 + (moving ? Math.cos(wp) * 0.16 : Math.sin(now / 1100) * 0.03), 0,
+      0.35 + (moving ? Math.sin(wp) * 0.10 : 0)); // 垂手持劍＋步態擺動
   }
   slashArc.position.set(player.pos.x + fx * 0.6, 1.25, player.pos.z + fz * 0.6);
   slashArc.rotation.set(-1.05, player.yaw, swinging ? (1 - p) * 1.7 - 0.85 : 0);
@@ -1249,8 +1259,10 @@ function updateWeapons(now) {
     else { f.sp.position.y += 0.016; f.sp.material.opacity = 1 - age * age; }
   }
 }
-$("attack-btn").addEventListener("click", () => attack());
-$("weapon-btn").addEventListener("click", () => equipWeapon(weaponIdx + 1));
+// pointerdown 即觸發（不用 click）：搖桿按住行走時另一指點攻擊立即揮砍，邊走邊砍
+for (const [id, fn] of [["attack-btn", () => attack()], ["weapon-btn", () => equipWeapon(weaponIdx + 1)]]) {
+  $(id).addEventListener("pointerdown", e => { e.preventDefault(); fn(); });
+}
 
 /* 傳送系統：落點表（第一層 teleportTo 做法）；獵區/巢穴場景第二期，
    先傳送到城外對應方位落點並誠實標示 */
@@ -1350,6 +1362,7 @@ window.__f034 = {
   openMap, toggleMap, openMenu, toggleMenu, showMenuTab, drawWorldMap,
   attack, equipWeapon, openTeleport, teleportToSpot, WEAPONS, TELEPORT_SPOTS, dummies,
   get weapon() { return WEAPONS[weaponIdx].id; },
+  get weaponPos() { return { x: weaponGroup.position.x, y: weaponGroup.position.y, z: weaponGroup.position.z }; },
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist, camPointerId }; },
   teleport(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) { player.yaw = yaw; camYaw = yaw + Math.PI; } },
   setCamera(yaw, pitch, dist) { camYaw = yaw; camPitch = pitch; camDist = dist; }

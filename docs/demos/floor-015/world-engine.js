@@ -1374,8 +1374,15 @@ export class Floor015WorldEngine {
       this.menuDirty = true;
     });
 
+    const isEditableElement = (el) => {
+      if (!el || typeof el !== 'object') return false;
+      const tag = el.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
+    };
+
     window.addEventListener('keydown', (e) => {
-      if (this.paused) return;
+      if (!this.started || this.paused || e.isComposing) return;
+      if (isEditableElement(e.target) || isEditableElement(document.activeElement)) return;
       const code = e.code;
       this.keys[code] = true;
       if (e.repeat) return;
@@ -1632,9 +1639,11 @@ export class Floor015WorldEngine {
   }
 
   equipWeapon(weaponId) {
+    if (!this.started) return;
     if (!WEAPONS[weaponId]) return;
     if (weaponId === 'falchion' && !this.state.hasFalchion) return;
     this.state.weaponId = weaponId;
+    this.state._weaponEquipped = true;
     for (const [id, mesh] of Object.entries(this.weaponMeshes)) {
       if (mesh) mesh.visible = id === weaponId;
     }
