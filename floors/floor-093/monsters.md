@@ -2,7 +2,7 @@
 floor: 93
 doc_type: "field_monsters"
 ai_assisted: true
-ai_role: "依層主指定的櫻花巨龍、極光天使傀儡與古代黑鋼巨偶，協助設計習性、招式與劇情關聯；待層主逐字審校"
+ai_role: "依層主指定的櫻花巨龍、極光天使傀儡與古代黑鋼巨偶，協助設計習性、招式與劇情關聯；已由層主逐字審校"
 human_curator: "@Natsusaka0505"
 ---
 

@@ -9,7 +9,7 @@ diameter_km: 1.40
 recommended_level: "115-118"
 biome: "平流層極夜騎士城 / 暖管櫻並木 / 黑鋼鍛造區 / 櫻花山 / 霜瓣原"
 ai_assisted: true
-ai_role: "依層主指定的櫻花、極光、聖騎士與魔櫻騎士構想，協助撰寫 v0.1 骨架；待層主逐字審校"
+ai_role: "依層主指定的櫻花、極光、聖騎士與魔櫻騎士構想，協助撰寫 v0.1 骨架；已由層主逐字審校"
 human_curator: "@Natsusaka0505"
 ---
 

@@ -9,7 +9,7 @@ recommended_raid_size: 48
 weaknesses: ["光環轉暗後的停頓", "連接背部與樹幹的主根", "斬擊（翼與分身的細根）"]
 last_attack_bonus: "無名誓環"
 ai_assisted: true
-ai_role: "依層主指定的外觀、單手劍、分身與反英雄設定，協助設計場地、四階段與隊伍應對；待層主逐字審校"
+ai_role: "依層主指定的外觀、單手劍、分身與反英雄設定，協助設計場地、四階段與隊伍應對；已由層主逐字審校"
 human_curator: "@Natsusaka0505"
 ---
 

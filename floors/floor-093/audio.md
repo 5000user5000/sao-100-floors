@@ -4,7 +4,7 @@ audio_pack_id: "audio-floor-093"
 composer_or_curator: "@Natsusaka0505"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
-ai_role: "協助構思原創動機、配器與戰鬥音樂層次；待層主逐字審校"
+ai_role: "協助構思原創動機、配器與戰鬥音樂層次；已由層主逐字審校"
 human_curator: "@Natsusaka0505"
 ---
 
