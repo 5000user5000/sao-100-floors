@@ -1520,6 +1520,32 @@ footer {
 }
 .footer-links a:hover { color: var(--brass-bright); }
 
+.footer-social {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.footer-social a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--brass-hairline);
+  border-radius: 999px;
+  color: var(--ink-ivory);
+  text-decoration: none;
+}
+.footer-social a:hover,
+.footer-social a:focus-visible {
+  border-color: var(--brass-bright);
+  color: var(--brass-bright);
+}
+.footer-social a:focus-visible {
+  outline: 2px solid var(--brass-bright);
+  outline-offset: 2px;
+}
+
 /* Calm Editorial Scroll Reveal */
 .reveal {
   opacity: 0;

@@ -7,7 +7,7 @@
 # instead of duplicating binary files!
 
 schema_version: "1.0"
-updated_at: "2026-12-15"
+updated_at: "2026-12-18"
 base_pages_url: "https://waterdolphinkiller.github.io/sao-100-floors"
 optimization_pipeline: "gltf-transform (1024px WebP PBR + UV-locked simplify + EXT_meshopt_compression)"
 
@@ -38,11 +38,21 @@ shared_engine_modules:
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/env-model-loader.js"
     license: "MIT"
     description: "Cached Meshopt architectural & prop .glb loader with automatic meter grounding, shared geometry cloning, and world-space ground-contact weathering injection."
+  - id: shared_rig_loader
+    path: "docs/shared/models/rig-loader.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/rig-loader.js"
+    license: "MIT"
+    description: "Cross-floor generic URL GLTF/GLB loader (no Floor-1 lock-in, Issue #326) with MeshoptDecoder, static boundingBox/Sphere calculation (frustumCulled=true), 46-bone native hand/forearm/back sockets, and GPU 11-bone auto-skinning."
+  - id: avatar_acal_compat
+    path: "docs/shared/avatar/acal-compat.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/avatar/acal-compat.js"
+    license: "MIT"
+    description: "ACAL / RFC-0004 / PR #384 / #385 / #406 compatibility layer: 46-bone VRM profile, M01..E19 action IDs, visualChoice Set-based outfit fallback, and createClipCueClock Hitstop runtime."
   - id: glb_rig_loader
     path: "docs/demos/floor-001/glb-rig-loader.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/glb-rig-loader.js"
     license: "MIT"
-    description: "Smart GLB loader with MeshoptDecoder + GPU 11-bone biomechanical auto-skinning (real knee joints, foot-locked human gait, RightHandSocket & BackSocket)."
+    description: "Backwards-compatible Floor-1 manifest wrapper delegating auto-skinning & smart GLTFLoader engine to docs/shared/models/rig-loader.js."
   - id: sao_vfx
     path: "docs/sao-vfx.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/sao-vfx.js"
@@ -839,3 +849,46 @@ shared_audio_library_v1:
       fade_out_ms: 1200
       floors_usable: ["001-100"]
       license: "CC BY-SA 4.0"
+
+# ==============================================================================
+# SAO 100 Floors Multi-Form Avatar & Animation Pack (`docs/shared/avatar/`)
+# 全層共用桐人 46 骨多形態動畫庫 v2.0.0（常服 / 單手戰備 / 8 種共用武器流派 / 二刀流・星爆氣流斬 / 生存結晶與日常互動）
+# + HandR / HandL / ForearmL 武器盾牌掛點校準 + ACAL/RFC-0004 相容 + 11 骨降級執行期
+# ==============================================================================
+shared_avatar_library_v1:
+  kirito_multi_form_rig:
+    version: "2.0.0"
+    package_id: "avatar:kirito_multi_form_rig@2.0.0"
+    name_zh: "桐人全層共用多形態骨架與 71 動作動畫庫 (v2.0.0)"
+    name_en: "Kirito Multi-Form Rig & 71-Clip Cross-Floor Animation Pack (v2.0.0)"
+    entry: "docs/shared/avatar/kirito-rig.js"
+    showcase: "docs/shared/avatar/index.html"
+    docs: "docs/shared/avatar/README.md"
+    companion_glb: "docs/shared/avatar/kirito-anims.glb"
+    fallback_module: "docs/shared/avatar/pose-fallback.js"
+    weapon_profiles: "docs/shared/avatar/weapon-profiles.js"
+    acal_compat: "docs/shared/avatar/acal-compat.js"
+    shared_rig_loader: "docs/shared/models/rig-loader.js"
+    base_model: "docs/demos/floor-001/models/player-run.glb"
+    fallback_model: "docs/demos/floor-001/models/player_swordsman.glb"
+    clip_count: 71
+    forms: ["relaxed", "combat", "dual"]
+    weapons_supported:
+      - "straight_sword"
+      - "elucidator"
+      - "dark_repulser"
+      - "lambent_light"
+      - "rapier"
+      - "crimson_katana"
+      - "battleaxe"
+      - "paladin_shield"
+      - "polyhedron_crystal"
+    clips:
+      locomotion: ["Idle", "WalkStart", "Walk", "Run", "Sprint", "StopBrake", "WalkBackward", "StrafeLeft", "StrafeRight", "Jump", "Wade", "ClimbUp", "FallLoop", "LandHard"]
+      combat: ["DrawSword", "SheatheSword", "CombatIdle", "Slash1", "Slash2", "Slash3", "SkillCharge", "SkillHorizontal", "SkillSlant", "SkillVertical", "SkillThrust", "SkillPostStiffness", "Parry", "ParryDeflect", "DodgeStep", "DodgeForward", "DodgeBackstep", "DodgeLeft", "DodgeRight", "DodgeRoll", "HitStagger", "SwitchCall"]
+      styles: ["RapierFlurry", "IaidoSlash", "AxeHeavyCleave", "ShieldGuard", "ShieldBash"]
+      dual: ["DualDraw", "DualSheathe", "DualIdle", "DualSlash", "DualParry", "StarburstStream"]
+      survival: ["UseCrystal", "DrinkPotion", "StatusParalysis", "LowHpKneel", "KnockdownGetup"]
+      emotes: ["SitBench", "SitGround", "LeanWall", "LeanRail", "ArmsCrossed", "TalkPoint", "Wave", "KneelInspect", "Victory", "OpenSystemMenu", "HandoverItem", "BlacksmithHammer", "InspectChestOpen", "BrowseNoticeBoard", "GrassNap", "FishCastReel", "EatSnack", "CheerApplaud", "ShiverCold"]
+    floors_usable: ["001-100"]
+    license: "MIT / CC BY-SA 4.0"
