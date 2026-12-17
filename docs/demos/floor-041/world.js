@@ -1,9 +1,15 @@
-import { gateDetails } from './assets/architecture/gate.js'
+import { addDistricts } from './extension.js'
+import { waveMosaic } from './assets/mosaic.js'
+import { cafeX, marketX, plazaHalfWidth, groveX, onQuay } from './plaza.js'
+import { gateBase, gateDetails } from './assets/architecture/gate.js'
 import { sceneProfiles } from './assets/profiles.js'
 import { plantSprays } from './assets/vegetation/sprays.js'
 import { surfaceAtlas } from './assets/materials/surfaces.js'
 import { townKit } from './assets/town.js'
 import { forest } from './assets/vegetation/forest.js'
+import { springView } from './valley.js'
+import { setupPlan } from './plan.js'
+import { railPins, railPath, stations } from './rail.js'
 import { harbourLine } from './harbour.js'
 import { coastalCats, catActions } from './cats.js'
 import * as T from './three.module.min.js'
@@ -11,8 +17,8 @@ import { fleet } from './fleet.js'
 import { coastLight } from './lighting.js'
 import { buildAir } from './air.js'
 import { keeper } from './mio.js'
-import { buildCoast, causeway, northGround, southGround } from './scenery.js'
-import { buildDistricts, districtGround, districtBlocked, districtClearing, gradeHill, clearRock, railGap } from './districts.js'
+import { buildCoast, lighthouseGround, causeway, northGround, southGround } from './scenery.js'
+import { buildDistricts, districtGround, districtBlocked, districtClearing, gradeHill, clearRock } from './districts.js'
 const $ = (s) => document.querySelector(s),
   pi = Math.PI,
   sin = Math.sin,
@@ -22,7 +28,7 @@ let seed = 41
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
   pick = (a) => a[Math.floor(rnd() * a.length)]
 const scene = new T.Scene(),
-  cam = new T.PerspectiveCamera(63, 1, 0.065, 480)
+  cam = new T.PerspectiveCamera(63, 1, 0.065, 1200)
 const englishUI = new URLSearchParams(location.search).get('lang') === 'en'
 const preview = new URLSearchParams(location.search).get('p0') === '1'
 const bounce = { value: 1 }
@@ -286,10 +292,11 @@ function coralShelf() {
 
 const seaTime = { value: 0 }
 let water = mesh(
-  new T.PlaneGeometry(620, 620),
+  new T.PlaneGeometry(1100, 1100),
   new T.ShaderMaterial({
     uniforms: {
       shelf: { value: coralShelf() },
+      islands: { value: null },
       t: seaTime,
       n: { value: noiseField },
       mirror: { value: mirrorRT.texture },
@@ -297,7 +304,7 @@ let water = mesh(
     },
     vertexShader:
       'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `uniform float t;uniform sampler2D n,mirror,shelf;uniform mat4 vp;varying vec3 p;
+    fragmentShader: `uniform float t;uniform sampler2D n,mirror,shelf,islands;uniform mat4 vp;varying vec3 p;
  void main(){
  vec2 a=p.xz;float d=length(cameraPosition-p);vec3 V=normalize(cameraPosition-p);
  vec2 uv=a*vec2(.013,.035);
@@ -318,11 +325,16 @@ let water = mesh(
  float coveEdge=max(abs(a.x-bank)-1.8,abs(a.y-18.)-9.);
  harbor=min(harbor,min(coveEdge,max(abs(a.x+39.9)-4.1,abs(a.y-29.05)-2.25)));
  float headland=length(a-vec2(64.,30.))-10.85;
+ headland=min(headland,length(a-vec2(116.,218.))-10.85);
  float edge=min(harbor,headland);
  vec2 av=a-vec2(27.,6.4);
  float along=dot(av,vec2(.843,.538));
  float offset=dot(av,vec2(.538,-.843));
  float shoal=min(edge,abs(offset)+max(-along,max(0.,along-34.)));
+ vec2 coastUV = (vec2(a.x,-a.y)+vec2(240.,260.)+q*.68)/480.;
+ float coastline = textureLod(islands, coastUV, 5.).a;
+ float beach = textureLod(islands, coastUV, 6.8).a;
+ shoal=min(shoal,15.*(1.-smoothstep(.025,.46,beach)) + 1.3 - coastline*2.5);
  float seaDepth=smoothstep(.4,15.,shoal+sin(a.y*1.43)*.59+q.y*4.+bed.g*1.24);
  float f=seaDepth*smoothstep(7.,40.,a.y+sin(a.x*.47)*3.+q.x*3.);
  vec3 ocean=mix(vec3(.022,.63,.692),vec3(.013,.287,.521),f);
@@ -366,15 +378,7 @@ let water = mesh(
  float star=smoothstep(2.14,2.69,ripple+.8*swell+q.y*1.23)*gust;
  col+=star*vec3(1.,.98,.8)*exp(-d*.017)*mix(.17,1.,shade)*(.35+.65*distFade);
  float glitter=smoothstep(.156,.28,detailWave.g+detailWave.b*.49+.025*ripple);
- // The high viaduct casts two narrow moving reflections and a broad
- // penumbra across the sea. Keep the sunlit foreground clear.
- float bridgeShade=1.-smoothstep(1.36,3.3,abs(a.x-45.19+q.x*.65));
- bridgeShade*=smoothstep(12.,17.,a.y)*(1.-smoothstep(76.,85.,a.y));
- col*=mix(vec3(1.),vec3(.74,.86,.93),bridgeShade);
- float cove=length(a-vec2(30.7,42.4));
- float rim=1.-smoothstep(.021,.11,abs(max(abs(a.x-30.7)-2.,abs(a.y-42.4)-1.85)-.33-.094*ripple));
- col*=.67+.33*smoothstep(1.7,3.9,cove);
- col+=vec3(.91,.952,.971)*(rim*.67+glitter*(.16+.55*distFade));
+ col+=vec3(.91,.952,.971)*glitter*(.16+.55*distFade);
  col=mix(col,vec3(.72,.875,1.),smoothstep(48.,210.,d));
  gl_FragColor=vec4(col,1.);}`,
   }),
@@ -520,81 +524,7 @@ if (preview) {
   })
 }
 box(stone, 0, -1.51, -6, 80, 3, 32)
-const waves = texture(2048, (c, n) => {
-  c.fillStyle = '#fff4d4'
-  c.fillRect(0, 0, n, n)
-  c.translate(1024, 1024)
-  c.scale(2, 2)
-  function ring(r, w, color) {
-    c.lineWidth = w
-    c.beginPath()
-    c.arc(0, 0, r, 0, 7)
-    c.strokeStyle = color
-    c.stroke()
-  }
-  for (let i = 0; i < 6; i++) {
-    c.rotate(pi / 3)
-    c.fillStyle = '#154777'
-    c.beginPath()
-    c.moveTo(0, 0)
-    c.bezierCurveTo(192, -43, 184, 196, 416, 84)
-    c.bezierCurveTo(348, 184, 210, 232, 132, 100)
-    c.quadraticCurveTo(80, 20, 0, 0)
-    c.fill()
-    for (let k = 0; k < 3; k++) {
-      c.beginPath()
-      c.arc(262, 96, 57 - k * 15, 0.2, 5.65)
-      c.strokeStyle = ['#1e66a1', '#fff4d4', '#438fb1'][k]
-      c.lineWidth = 14
-      c.stroke()
-    }
-    c.beginPath()
-    c.moveTo(31, 5)
-    c.bezierCurveTo(216, -6, 140, 175, 409, 83)
-    c.strokeStyle = '#52aab2'
-    c.lineWidth = 6
-    c.stroke()
-  }
-  for (let [r, w, col] of [
-    [49, 45, '#d3a357'],
-    [34, 50, '#133965'],
-    [23, 3, '#fff2d0'],
-    [424, 6, '#dc9f46'],
-    [441, 12, '#2f81a8'],
-    [472, 43, '#143d73'],
-    [497, 7, '#c79048'],
-    [509, 6, '#236697'],
-  ])
-    ring(r, w, col)
-  for (let i = 0; i < 90; i++) {
-    c.rotate((2 * pi) / 90)
-    c.fillStyle = '#ffefd4'
-    c.beginPath()
-    c.moveTo(455, 0)
-    c.lineTo(472, -13)
-    c.lineTo(489, 0)
-    c.lineTo(472, 13)
-    c.fill()
-    c.fillStyle = '#e1a248'
-    c.fillRect(468, -4, 8, 8)
-  }
-  for (let j = 6; j < 515; j += 6) {
-    ring(j, 0.77, '#ad9a7dbb')
-    for (let a = 0; a < 6.28; a += 6 / j) {
-      c.beginPath()
-      c.moveTo(j * cos(a), j * sin(a))
-      c.lineTo((j + 6) * cos(a), (j + 6) * sin(a))
-      c.lineWidth = 0.7
-      c.strokeStyle = '#bea987bc'
-      c.stroke()
-      c.fillStyle = pick(['#fffcdd4a', '#311e1426', '#74463138', '#fffef92c', '#23385c2e'])
-      c.save()
-      c.rotate(a)
-      c.fillRect(j + 0.48, 0.55, 4.95, 4.94)
-      c.restore()
-    }
-  }
-})
+const waves = waveMosaic(texture,pick)
 let disk = mesh(new T.CircleGeometry(6.55, 96), new T.MeshLambertMaterial({ map: waves }), 0, 0.016, 0.4)
 disk.rotation.x = -pi / 2
 disk.receiveShadow = true
@@ -626,8 +556,8 @@ for (let x = -38; x < 40; x += 4) {
 const garden = new Map()
 function cluster(c, x, y, z, w, h, ry = 0, rz = 0, rx = 0) {
   if (!garden.has(c)) garden.set(c, [])
-  if (z < -9.55 && x > -22.85 && x < -7.8 && y - h / 2 < 4.21 && z + w / 2 > -9.72) z = -9.73 - w / 2
-  if (z < -9.17 && x > 8.2 && x < 26.1 && y - h / 2 < 4.21 && z + w / 2 > -9.51) z = -9.51 - w / 2
+  if (z < -9.55 && x > cafeX(-22.85) && x < cafeX(-7.8) && y - h / 2 < 4.21 && z + w / 2 > -9.72) z = -9.73 - w / 2
+  if (z < -9.17 && x > marketX(8.2) && x < marketX(26.1) && y - h / 2 < 4.21 && z + w / 2 > -9.51) z = -9.51 - w / 2
   m.position.set(x, y, z)
   m.rotation.set(rx, ry, rz)
   m.scale.set(w, h, 1)
@@ -671,7 +601,7 @@ function foliage() {
       const e = mt.elements
       const w = Math.min(6, Math.hypot(e[0], e[1], e[2])) * 0.87
       for (let j = 8; j < 11; j++) e[j] *= w
-      const key = ornamental ? Math.floor((e[12] + 22) / 46) + Math.floor((e[14] + 22) / 46) * 10 : 0
+      const key = Math.floor((e[12] + 22) / 46) + Math.floor((e[14] + 22) / 46) * 16
       if (!cells.has(key)) cells.set(key, [])
       cells.get(key).push(mt)
     }
@@ -689,44 +619,40 @@ function foliage() {
 const ringCache = new Map()
 const town = townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, cluster, texture, mesh, rnd})
 const {windowAt, flowers, pot, swags, plaque, wallLamp, railing, gardenWall, produce, bottle, pastry, mug} = town
+// Offset the café at the geometry sinks so instancing, signs, lights and
+// baked shadows share a transform without changing the gallery model.
+const pointWest = ([x, y, z]) => [cafeX(x), y, z]
+const cafe = townKit({
+  T, sphere, cone, texture, rnd,
+  box: (c, x, ...args) => box(c, cafeX(x), ...args),
+  ball: (c, x, ...args) => ball(c, cafeX(x), ...args),
+  leaf: (c, x, ...args) => leaf(c, cafeX(x), ...args),
+  cluster: (c, x, ...args) => cluster(c, cafeX(x), ...args),
+  obj: (g, c, x, ...args) => obj(g, c, cafeX(x), ...args),
+  mesh: (g, mat, x, ...args) => mesh(g, mat, cafeX(x), ...args),
+  cyl: (x, ...args) => cyl(cafeX(x), ...args),
+  rim: (x, ...args) => rim(cafeX(x), ...args),
+  rod: (a, b, ...args) => rod(pointWest(a), pointWest(b), ...args),
+})
 const trees = forest(scene)
 function tree(x,y,z,s) {
   trees.plant('lemon',x,y,z,s)
   // Preserve the layout seed consumed by the former seven boughs and eleven fruits.
   for (let i=0; i<7*8+11; i++) rnd()
 }
-// Gate
-for (let i = 0; i < 4; i++) box(cream, 0, 0.09 + 0.17 * i, -7.75, 8 - i * 0.55, 0.18, 4.5 - 0.66 * i)
-for (let s of [-1, 1]) {
-  let x = 2.46 * s
-  box(stone, x, 2.5, -7.8, 0.82, 4.1, 0.95)
-  box(cream, x, 2.5, -7.25, 0.53, 4, 0.17)
-  for (let y of [0.84, 1.2, 4.24, 4.57]) box(gold, x, y, -7.8, 1.05, 0.17, 1.16)
-  pot(s * 4.6, -5.85)
-  tree(s * 7.48, 0, -6.64, 1.25)
-}
-mesh(
-  new T.PlaneGeometry(4.42, 5.9),
-  new T.ShaderMaterial({
-    side: T.DoubleSide,
-    uniforms: water.material.uniforms,
-    vertexShader:
-      'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 v;uniform float t;void main(){vec2 p=(v-.5)*vec2(2.,2.7);float d=length(vec2(p.x,max(0.,p.y-.35)));if(d>1.)discard;float l=length(p);float a=atan(p.y,p.x);float q=sin(3.*a-7.*l+t+sin(p.y*8.+t)*.45);float h=pow(abs(q),22.)*.5+pow(d,6.)*.69+pow(1.-v.y,5.);gl_FragColor=vec4(vec3(.006,.192,.98)+vec3(.92,.68,.3)*h,1.);}`,
-  }),
-  0,
-  3.62,
-  -7.74,
-)
+gateBase({T,box,mesh,cream,stone,gold,pot,clock:seaTime,plantSide:s=>tree(s*groveX,0,-6.64,1.25)})
 // Café
-town.cafeShell()
-for (const x of [-19, -13]) town.terrace(x)
-for (let x of [-22, -8.3]) {
-  pot(x, 2.7)
+cafe.cafeShell()
+for (const x of [-19, -13]) cafe.terrace(x)
+for (let x of [-22, -8.3].map(cafeX)) {
+  pot(x, 2.32)
   tree(x, 0, 4.6, 1.06)
 }
-tree(26.65, 0, 2.2, 1.06)
+tree(marketX(26.65), 0, 2.2, 1.06)
 // Open a through aisle on both sides of the bottle displays.
+const hallCenter = marketX(17)
+const hallPosts = [9, 13, 17, 21, 25].map(marketX)
+const hallBays = [11, 15, 19, 23].map(marketX)
 const hallRows = [-1.14, -4.77]
 const stallRows = [1.85, -6.04]
 // Glazed market
@@ -738,10 +664,10 @@ const glass = new T.MeshPhongMaterial({
   depthWrite: false,
   shininess: 70,
 })
-let vault = mesh(new T.CylinderGeometry(4.5, 4.5, 16, 36, 1, true, 0, pi), glass, 17, 3.54, -3)
+let vault = mesh(new T.CylinderGeometry(4.5, 4.5, 16, 36, 1, true, 0, pi), glass, hallCenter, 3.54, -3)
 vault.rotation.set(0, 0, pi / 2)
-for (let x = 9; x <= 25; x += 2) {
-  if (x % 4 === 1) for (let s of [-1, 1]) {
+for (let x = marketX(9); x <= marketX(25); x += 2) {
+  if (hallPosts.includes(x)) for (let s of [-1, 1]) {
     box(iron, x, 1.8, -3 + s * 4.5, 0.16, 3.6, 0.16)
     cyl(x, 0.27, -3 + s * 4.5, 0.18, 0.54, gold)
   }
@@ -753,13 +679,13 @@ for (let x = 9; x <= 25; x += 2) {
 }
 for (let i = 0; i <= 12; i++) {
   let a = (pi * i) / 12
-  box(iron, 17, 3.54 + 4.51 * sin(a), -3 + 4.51 * cos(a), 16.22, 0.09, 0.09)
+  box(iron, hallCenter, 3.54 + 4.51 * sin(a), -3 + 4.51 * cos(a), 16.22, 0.09, 0.09)
 }
-cyl(17, 8, -3, 1.74, 0.5, iron)
-ball(0x648da2, 17, 8.28, -3, 1.68, 1.16, 1.68)
-cyl(17, 9.5, -3, 0.09, 1, gold)
+cyl(hallCenter, 8, -3, 1.74, 0.5, iron)
+ball(0x648da2, hallCenter, 8.28, -3, 1.68, 1.16, 1.68)
+cyl(hallCenter, 9.5, -3, 0.09, 1, gold)
 for (let j = 0; j < 4; j++) {
-  let x = 11 + j * 4
+  let x = hallBays[j]
   for (let z of stallRows) {
     box(wood, x, 0.58, z, 3.58, 1.16, 1.32)
     for (let i = 0; i < 4; i++) {
@@ -771,25 +697,25 @@ for (let j = 0; j < 4; j++) {
   cyl(x, 6.12, -3, 0.04, 3.58, iron)
 }
 for (let j = 0; j < 4; j++) {
-  windowAt(11 + j * 4, 2.4, -8.85, 1.6)
-  flowers(11 + j * 4, 1.31, -8.4, 1)
+  windowAt(hallBays[j], 2.4, -8.85, 1.6)
+  flowers(hallBays[j], 1.31, -8.4, 1)
 }
 for (let j = 0; j < 3; j++) {
-  let x = -19.1 + 4.1 * j
+  let x = cafeX(-19.1) + 4.1 * j
   box(0x593429, x, 2.13, -9.41, 3.58, 2.98, 0.18)
   for (let y of [1.54, 2.22, 2.9]) {
     box(wood, x, y, -9.23, 3.62, 0.11, 0.32)
   }
 }
 for (let i = 0; i < 14; i++) {
-  let x = -21.35 + i * 0.97
+  let x = cafeX(-21.35) + i * 0.97
   box(wood, x, 7.58, -2.75, 0.13, 0.21, 0.95)
 }
-for (let x of [-22, -17, -11, -8]) {
+for (let x of [-22, -17, -11, -8].map(cafeX)) {
   flowers(x, 5.78, -2.78, 0.62)
   pot(x, -2)
 }
-for (let x of [-24.5, 36]) tree(x, 0, 7.9, 1.3)
+for (let x of [cafeX(-24.5), 36]) tree(x, 0, 7.9, 1.3)
 for (let x of quayLamps) {
   cyl(x, 1.68, 9.64, 0.07, 3.36, iron)
   cyl(x, 0.3, 9.64, 0.2, 0.6, iron)
@@ -811,9 +737,9 @@ for (let s of [-1, 1]) {
   let x = s * 2.46
   for (let j = 0; j < 7; j++) box(j % 2 ? cream : 0xffe2b2, x, 1.44 + 0.397 * j, -7.125, 0.54, 0.382, 0.085)
   for (let y of [1.06, 4.29, 4.46]) box(cream, x, y, -7.72, 1.13, 0.066, 1.38)
-  for (let j = 0; j < 4; j++) flowers(s * (6.75 + 0.42 * j), 0.48, -6.63, 0.53)
+  for (let j = 0; j < 4; j++) flowers(s * (groveX - 0.73 + 0.42 * j), 0.48, -6.63, 0.53)
   for (let j = 4; j < 9; j++) {
-    let xx = s * (5.06 + j * 0.4)
+    let xx = s * (groveX + (j - 6) * 0.4)
     box(stone, xx, 0.25, -6.48, 0.38, 0.49, 0.69)
     box(cream, xx, 0.54, -6.48, 0.4, 0.1, 0.72)
   }
@@ -832,7 +758,7 @@ petals.frustumCulled = false
 const drift = Array.from({ length: 115 }, (_, i) => {
   petals.setColorAt(i, new T.Color(pick([0xff97b4, 0xe42d7b, 0xffc8b6, 0xff6b8f])))
   return [
-    i < 65 ? -21 + rnd() * 13 : 8 + 17 * rnd(),
+    i < 65 ? cafeX(-21) + rnd() * 13 : marketX(8) + 17 * rnd(),
     i < 65 ? -2.45 : 2.68,
     rnd() * 60,
     0.25 + rnd() * 0.26,
@@ -879,14 +805,14 @@ const dust = new T.Points(
 )
 scene.add(dust)
 // Upper windows, tiled eaves, balcony rails and dangling vines
-town.cafeDetails()
-town.catSign()
-town.menu()
-swags([-21, 6.6, -2.18], [-8.7, 6.45, -2.18], 1.77, 32, true)
-swags([-8.7, 6.45, -2.18], [-4.45, 4.18, -6.75], 0.56, 12, true)
+cafe.cafeDetails()
+cafe.catSign()
+cafe.menu()
+cafe.swags([-21, 6.6, -2.18], [-8.7, 6.45, -2.18], 1.77, 32, true)
+swags([cafeX(-8.7), 6.45, -2.18], [-4.45, 4.18, -6.75], 0.56, 12, true)
 // Produce awnings, joinery and ironwork
 for (let j = 0; j <= 8; j++) {
-  let x = 9 + 2 * j
+  let x = marketX(9) + 2 * j
   if (j % 2 === 0) for (let z of [1.5, -7.5]) {
     for (let y of [0.16, 0.35, 0.68, 2.85, 3.22, 3.48]) cyl(x, y, z, y < 0.4 ? 0.19 : 0.15, 0.095, gold)
     for (let s of [-1, 1]) rod([x, 2.55, z], [x + s * 0.86, 3.48, z], 0.048, iron)
@@ -911,14 +837,14 @@ for (let j = 0; j <= 8; j++) {
     }
   }
 }
-for (let x of [9, 25]) {
+for (let x of [marketX(9), marketX(25)]) {
   for (let i = 1; i < 12; i++)
     rod([x, 3.54, -3], [x, 3.54 + 4.46 * sin((i * pi) / 12), -3 + 4.46 * cos((i * pi) / 12)], 0.038, iron)
   rim(x, 3.54, -3, 1.04, 0.098, brass, 0, pi / 2)
   box(iron, x, 3.54, -3, 0.18, 0.21, 9.5)
 }
 for (let j = 0; j < 4; j++) {
-  let x = 11 + 4 * j
+  let x = hallBays[j]
   const names = ['Citron', 'Pomodoro', 'Fiorista', 'Panetteria']
   const prices = ['Orchard   /   04', 'Riviera   /   06', 'Bouquets   /   09', 'Pane   /   05']
   plaque(x, 2.119, 3.31, 1.38, 0.48, names[j], prices[j])
@@ -941,11 +867,11 @@ for (let j = 0; j < 4; j++) {
 }
 for (let i = 0; i < 24; i++) {
   let a = (i * pi) / 12
-  rod([17 + 1.67 * cos(a), 8.2, -3 + 1.67 * sin(a)], [17 + 1.18 * cos(a), 9.13, -3 + 1.18 * sin(a)], 0.046, gold)
+  rod([hallCenter + 1.67 * cos(a), 8.2, -3 + 1.67 * sin(a)], [hallCenter + 1.18 * cos(a), 9.13, -3 + 1.18 * sin(a)], 0.046, gold)
 }
-rim(17, 8.24, -3, 1.76, 0.086, gold, pi / 2)
-for (let i = 0; i < 5; i++) cyl(17, 9.42 + i * 0.105, -3, 0.61 - 0.092 * i, 0.115, iron)
-ball(brass, 17, 10.11, -3, 0.19, 0.19, 0.19)
+rim(hallCenter, 8.24, -3, 1.76, 0.086, gold, pi / 2)
+for (let i = 0; i < 5; i++) cyl(hallCenter, 9.42 + i * 0.105, -3, 0.61 - 0.092 * i, 0.115, iron)
+ball(brass, hallCenter, 10.11, -3, 0.19, 0.19, 0.19)
 for (let x of quayLamps) {
   for (let j = 0; j < 4; j++)
     cyl(x + 0.176 * sin((j * pi) / 2), 3.365, 9.64 + 0.176 * cos((j * pi) / 2), 0.019, 0.544, iron)
@@ -959,8 +885,16 @@ for (let x of quayLamps) {
 for (const x of [-23,-7,6,24]) town.bench(x)
 // The bay continues past the playable promenade.
 const twig = new T.TetrahedronGeometry(0.95)
-for (let s of [-1, 1]) {
-  if (s < 0) gardenWall(s * 32, 4.25, 11, 1.05)
+// The stone corner inlays sit flush with the paving. Keep both 4 m
+// meeting areas free of props and south of the lemon trees.
+for (const side of [-1, 1]) {
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+    const x = side * groveX + dx * 2, z = -2.7 + dz * 2
+    box(blue, x - dx * 0.49, 0.012, z, 0.78, 0.021, 0.08)
+    box(blue, x, 0.012, z - dz * 0.49, 0.08, 0.021, 0.78)
+    box(blue, x, 0.013, z, 0.28, 0.024, 0.28, 0, pi / 4)
+    box(gold, x, 0.026, z, 0.15, 0.01, 0.15, 0, pi / 4)
+  }
 }
 // Two blue tile trails lead around the portal to the hill stairs.
 for (const s of [-1, 1]) {
@@ -1000,17 +934,17 @@ function fiesta(a, b, dip, count) {
       )
   }
 }
-fiesta([-8.8, 7.78, -2.51], [9, 8.19, -2.96], 1.17, 32)
-fiesta([9, 6.78, 0.08], [24.7, 6.36, 5.4], 1.22, 26)
-fiesta([-22.56, 6.31, 4.6], [-7.74, 6.11, 4.6], 1.37, 24)
-for (let x of [-22.56, -7.74, 24.7]) {
+fiesta([cafeX(-8.8), 7.78, -2.51], [marketX(9), 8.19, -2.96], 1.17, 54)
+fiesta([marketX(9), 6.78, 0.08], [marketX(24.7), 6.36, 5.4], 1.22, 26)
+fiesta([cafeX(-22.56), 6.31, 4.6], [cafeX(-7.74), 6.11, 4.6], 1.37, 24)
+for (let x of [cafeX(-22.56), cafeX(-7.74), marketX(24.7)]) {
   let z = x > 0 ? 5.4 : 4.6
   cyl(x, 3.2, z, 0.068, 6.4, iron)
   ball(gold, x, 6.42, z, 0.138, 0.18, 0.138)
   for (let k = 0; k < 7; k++) cluster('pink', x + 0.4 * sin(k), k * 0.32 + 4.2, z + 0.4, 1.77, 1.32, k, 0)
 }
 for (let s of [-1, 1]) {
-  let x = s * 6.37
+  let x = s * (groveX - 1.11)
   for (let j = 0; j < 4; j++) {
     let u = x + s * (0.36 - j * 0.41)
     let h = 4.27 + j * 0.48
@@ -1020,14 +954,14 @@ for (let s of [-1, 1]) {
   }
 }
 for (let i = 0; i < 18; i++)
-  cluster('pink', -21.21 + i * 0.716, 7.51 + sin(i) * 0.09, -2.74, 1.49, 1.13, 0.13, rnd() - 0.5)
+  cluster('pink', cafeX(-21.21) + i * 0.716, 7.51 + sin(i) * 0.09, -2.74, 1.49, 1.13, 0.13, rnd() - 0.5)
 for (let j = 0; j < 5; j++) {
-  let x = 9 + j * 4
+  let x = hallPosts[j]
   for (let i = 0; i < 6; i++)
     cluster('pink', x + 0.27 * sin(i), 3.58 - 0.212 * i, 2.15, 0.8, 0.81, 0.36 * cos(i), 0.12)
 }
 for (let i = 0; i < 7; i++) {
-  let x = 10.97 + 2 * i,
+  let x = marketX(10.97) + 2 * i,
     z = 1.55
   for (let k = 0; k < 2; k++) {
     let u = x + k * 1.06
@@ -1035,7 +969,7 @@ for (let i = 0; i < 7; i++) {
   }
 }
 for (let i = 0; i < 8; i++) {
-  let x = 9 + 2 * i
+  let x = marketX(9) + 2 * i
   // horizontal bands accent the market roof
   for (let k = 0; k < 9; k++) {
     let a = ((2 * k + 1) * pi) / 18
@@ -1099,21 +1033,21 @@ function priceCard(x, y, z, id) {
   }
 }
 for (let j = 0; j < 4; j++)
-  for (let i = 0; i < 4; i++) for (let z of [2.675, -5.075]) priceCard(9.67 + j * 4 + i * 0.89, 1.054, z, j * 4 + i)
+  for (let i = 0; i < 4; i++) for (let z of [2.675, -5.075]) priceCard(marketX(9.67) + j * 4 + i * 0.89, 1.054, z, j * 4 + i)
 const labels = new T.BufferGeometry()
 labels.setAttribute('position', new T.Float32BufferAttribute(cards, 3))
 labels.setAttribute('uv', new T.Float32BufferAttribute(cardUV, 2))
 mesh(labels, new T.MeshBasicMaterial({ map: cardAtlas }), 0, 0, 0)
 // The rear shutters are recessed into a continuous wall, under the glass ribs.
-box(0xffedd0, 17, 1.957, -9.24, 16.43, 3.92, 0.54)
-box(cream, 17, 3.98, -9.24, 16.71, 0.219, 0.817)
-box(roof, 17, 4.141, -9.21, 16.81, 0.177, 0.911)
-for (let x = 9; x <= 25; x += 4) {
+box(0xffedd0, hallCenter, 1.957, -9.24, 16.43, 3.92, 0.54)
+box(cream, hallCenter, 3.98, -9.24, 16.71, 0.219, 0.817)
+box(roof, hallCenter, 4.141, -9.21, 16.81, 0.177, 0.911)
+for (let x of hallPosts) {
   box(stone, x, 1.931, -8.896, 0.272, 3.85, 0.227)
   box(gold, x, 3.754, -8.895, 0.419, 0.114, 0.357)
 }
 for (let j = 0; j < 4; j++) {
-  const x = 11 + j * 4
+  const x = hallBays[j]
   // Hang the two brass galleries from the roof ribs instead of planting posts in the aisles.
   for (let z of hallRows) {
     box(iron, x, 4.18, z, 4.01, 0.119, 0.139)
@@ -1122,7 +1056,7 @@ for (let j = 0; j < 4; j++) {
     for (let s of [-1, 1]) rod([x, 5.05, z], [x + s * 0.86, 4.18, z], 0.028, gold)
   }
 }
-for (let x of [-19.1, -15, -10.9]) {
+for (let x of [-19.1, -15, -10.9].map(cafeX)) {
   box(0xf9d186, x, 1.731, -7.631, 3.392, 0.012, 0.026)
   for (let k = 0; k < 6; k++) {
     const u = x - 1.46 + 0.58 * k
@@ -1145,7 +1079,7 @@ for (let j = 0; j < 8; j++) {
   ball(0xdd4626, x, -0.29, z, 0.208, 0.189, 0.208)
   rim(x, -1.064, z, 0.47, 0.028, white, pi / 2)
 }
-for (let x of [-31]) {
+for (let x of [-34]) {
   gardenWall(x, 8, 10, 1)
   for (let j = 0; j < 6; j++) cluster('pink', x + 1.6 * j - 4, 1.3, 8, 1.92, 1.46, 0.3, 0.12)
 }
@@ -1154,11 +1088,11 @@ const mahogany = 0x60331e,
   biscuit = 0xcf8641,
   mint = 0x218f85,
   berry = 0xa52745
-town.coffeeMenu()
-town.cafeInterior()
+cafe.coffeeMenu()
+cafe.cafeInterior()
 // Covered hall: spice jars, citrus, a florist, and a baker. The centre line stays open.
 for (let j = 0; j < 4; j++) {
-  let x = 11 + 4 * j
+  let x = hallBays[j]
   for (let side of [1, -1]) {
     const z = hallRows[side === 1 ? 0 : 1]
     box(wood, x, 0.065, z, 2.59, 0.13, 0.855)
@@ -1176,7 +1110,7 @@ for (let j = 0; j < 4; j++) {
             a - 0.246 + (m % 3) * 0.246,
             1.111,
             z + 0.15 - Math.floor(m / 3) * 0.31,
-            [0x9d5221, 0x29756b, 0x314068, 0xc24121][(j + k) % 4],
+            (j+k)%4,
             0.8 + rnd() * 0.53,
           )
       } else if (j === 2) {
@@ -1185,19 +1119,11 @@ for (let j = 0; j < 4; j++) {
         flowers(a, 1.527, z, 0.528)
       } else if (j === 3) {
         pastry(a, 1.114, z - 0.13, k)
-        mug(a, 1.114, z + 0.214, k === 1 ? mint : blue)
+        mug(a, 1.114, z + 0.214, k)
       } else {
         box(0xcb884a, a, 1.171, z, 0.803, 0.134, 0.703)
-        for (let h = 0; h < 12; h++)
-          ball(
-            [0xffbc10, 0xa3bd20, 0xe3482a][(j + k) % 3],
-            a - 0.269 + (h % 4) * 0.18,
-            1.307,
-            z - 0.192 + Math.floor(h / 4) * 0.19,
-            0.092,
-            0.096,
-            0.092,
-          )
+        for (let h=0;h<12;h++)
+          town.fruit([0,2,4][(j+k)%3], a-.269+(h%4)*.18,1.238,z-.192+Math.floor(h/4)*.19,h*2.4,.087)
       }
     }
   }
@@ -1207,10 +1133,10 @@ for (let j = 0; j < 4; j++) {
   for (let z of hallRows) swags([x - 2, 4.18, z], [x + 2, 4.18, z], 0.72, 10, true)
 }
 for (let side of [-1, 1]) {
-  box(blue, 16.9, 0.016, -3 + side * 0.723, 16.4, 0.025, 0.096)
-  box(gold, 16.9, 0.018, -3 + side * 0.607, 16.4, 0.025, 0.045)
+  box(blue, marketX(16.9), 0.016, -3 + side * 0.723, 16.4, 0.025, 0.096)
+  box(gold, marketX(16.9), 0.018, -3 + side * 0.607, 16.4, 0.025, 0.045)
 }
-for (let x = 9; x <= 25; x += 2) {
+for (let x = marketX(9); x <= marketX(25); x += 2) {
   box(blue, x, 0.013, -3, 0.454, 0.026, 0.454, 0, pi / 4)
   box(cream, x, 0.031, -3, 0.282, 0.016, 0.282, 0, pi / 4)
   box(brass, x, 0.044, -3, 0.144, 0.015, 0.144, 0, pi / 4)
@@ -1247,7 +1173,7 @@ const dial = texture(512, (c) => {
   c.fill()
 })
 for (let side of [-1, 1]) {
-  let x = side > 0 ? 25 : 9
+  let x = marketX(side > 0 ? 25 : 9)
   for (let k of [-1, 1]) {
     let face = mesh(
       new T.CircleGeometry(0.902, 48),
@@ -1262,16 +1188,16 @@ for (let side of [-1, 1]) {
 }
 // Hand-painted motifs repeat at the base of the portal.
 for (let s of [-1, 1]) {
-  for (let x of [s * 6.71, s * 7.49]) {
+  for (let x of [s * (groveX - 0.77), s * (groveX + 0.01)]) {
     box(0x947546, x, 0.326, -6.035, 0.509, 0.27, 0.069)
     box(blue, x, 0.326, -5.995, 0.455, 0.22, 0.043)
     box(cream, x, 0.326, -5.965, 0.137, 0.137, 0.023, 0, 0, pi / 4)
   }
 }
-for (let x of [-21.1, -17.1, -13, -8.84]) {
+for (let x of [-21.1, -17.1, -13, -8.84].map(cafeX)) {
   for (let h of [0.51, 1.65, 2.24]) box(0xba854b, x, h, -2.551, 0.595, 0.06, 0.084)
 }
-for (let x of [-19, -13]) {
+for (let x of [-19, -13].map(cafeX)) {
   for (let s of [-1, 1]) {
     let u = x + s * 1.42
     for (let k = 0; k < 4; k++)
@@ -1313,10 +1239,10 @@ const ao = texture(2048, (ctx, n) => {
       spot(x, z, a * 0.88 + 0.48, b * 0.85 + 0.48, 0.54)
       spot(x, z, a * 0.66 + 0.12, b * 0.59 + 0.12, 0.64)
     }
-  spot(-15, -5, 12, 6, 0.66)
-  spot(17, -2, 13, 7, 0.54)
-  for (let x of [-19, -13]) spot(x, 0.35, 2.4, 2.4, 0.43)
-  for (let x of [-4.45, 4.45, -6.7, 6.7]) spot(x, -6.7, 1.33, 1.41, 0.62)
+  spot(cafeX(-15), -5, 12, 6, 0.66)
+  spot(marketX(17), -2, 13, 7, 0.54)
+  for (let x of [-19, -13].map(cafeX)) spot(x, 0.35, 2.4, 2.4, 0.43)
+  for (let x of [-4.45, 4.45, -groveX, groveX]) spot(x, -6.7, 1.33, 1.41, 0.62)
 })
 ao.colorSpace = T.NoColorSpace
 for (let surface of [ground, disk]) {
@@ -1340,7 +1266,7 @@ for (let surface of [ground, disk]) {
 }
 // Fallen flower petals
 for (let i = 0; i < 420; i++) {
-  let x = rnd() > 0.4 ? -21.6 + rnd() * 13 : 9 + 16 * rnd(),
+  let x = rnd() > 0.4 ? cafeX(-21.6) + rnd() * 13 : marketX(9) + 16 * rnd(),
     z = x > 0 ? 3.6 + rnd() * 1.34 : -2.16 + rnd() * 3
   obj(twig, pick([0xfe7ca2, 0xc51552, 0xde4788]), x, 0.024, z, 0.047, 0.007, 0.028, 0, rnd() * pi)
 }
@@ -1367,7 +1293,6 @@ const coast = buildCoast({
   twilight,
   texture,
   clearRock,
-  railGap,
 })
 const animateHarbour = harbourLine({ T, scene, box, cyl, ball, rod, cluster, twilight, noiseField })
 // The west shore districts replace the thicket on their own ground, then build over it.
@@ -1382,12 +1307,20 @@ const animateDistricts = buildDistricts({
   T, scene, box, cyl, rod, ball, cluster, swags, rim, obj, cone, paving, kit: coast.kit,
   clock: seaTime, noiseField, twilight,
 })
+// Emit the extra houses before batching their shutters, roofs and plantings.
+const extension = await addDistricts(T, scene, coast.kit, trees.plant, {
+  batch: { box, cyl, ball, rod, cluster, obj, cone, rim, leaf },
+  clock: seaTime, twilight, noise: noiseField,
+})
+water.material.uniforms.islands.value = extension.texture
 foliage()
 const sail = fleet({ T, scene, texture, twilight })
 // Grain and salt pitting, mapped in world space to preserve scale on instances
 const surfaces = preview ? surfaceAtlas() : null
 const material = new T.MeshLambertMaterial({ side: T.DoubleSide })
-material.onBeforeCompile = (sh) => {
+const smoothMaterial = material.clone()
+smoothMaterial.defines = {SMOOTH_FINISH: 1}
+smoothMaterial.onBeforeCompile = material.onBeforeCompile = function (sh) {
   sh.uniforms.coastNoise = { value: noiseField }
   sh.uniforms.dusk = twilight
   sh.vertexShader =
@@ -1404,6 +1337,7 @@ material.onBeforeCompile = (sh) => {
         `#include <color_fragment>
  vec3 p=site;
  vec2 uvS=vec2(p.x+.47*p.z,p.y+.37*p.z+.2*p.x);
+ #ifndef SMOOTH_FINISH
  float grain=texture2D(coastNoise,uvS*.69).g-.5;
  vec3 fleck=texture2D(coastNoise,uvS*.085).rgb-.5;
  float patina=grain*.29+fleck.g*.37+fleck.r*.23;
@@ -1416,9 +1350,10 @@ material.onBeforeCompile = (sh) => {
    patina+=.38*(texture2D(coastNoise,uvS*vec2(.03,1.15)).b-.5);
  }
  diffuseColor.rgb*=1.+patina;
+ #endif
  diffuseColor.rgb*=.68+.32*smoothstep(-.1,.86,p.y);
  float shade=smoothstep(2.8,5.9,-p.z);
- if(p.x< -8.5&&p.x> -21.5&&p.y<4.)diffuseColor.rgb*=mix(vec3(1.),vec3(.7,.55,.45),shade);
+ if(p.x< ${cafeX(-8.5)}&&p.x> ${cafeX(-21.5)}&&p.y<4.)diffuseColor.rgb*=mix(vec3(1.),vec3(.7,.55,.45),shade);
  `,
       )
       .replace(
@@ -1432,18 +1367,18 @@ material.onBeforeCompile = (sh) => {
    outgoingLight+=vec3(.24,.18,.076)+dusk*vec3(1.,.66,.19);
  if(distance(base,vec3(.008,.055,.1384))<.007 && (site.z< -2.6 || site.z>60.))
    outgoingLight+=dusk*vec3(1.,.475,.17)*(.45+.36*sin(floor(site.x*.5)*4.8)+.26*smoothstep(.0,1.,fract(site.y*.47)));
- float arcade=exp(-.84*abs(p.z+3.)-.15*pow(abs(p.y-2.),2.))*step(p.x,-8.)*step(-22.,p.x);
- float bazaar=exp(-.87*abs(p.z-2.)-.58*abs(p.y-2.))*step(8.,p.x)*step(p.x,26.);
+ float arcade=exp(-.84*abs(p.z+3.)-.15*pow(abs(p.y-2.),2.))*step(p.x,${cafeX(-8)}.)*step(${cafeX(-22)}.,p.x);
+ float bazaar=exp(-.87*abs(p.z-2.)-.58*abs(p.y-2.))*step(${marketX(8)}.,p.x)*step(p.x,${marketX(26)}.);
  float portal=exp(-.37*length(p-vec3(0.,2.,-7.)));
  outgoingLight+=diffuseColor.rgb*(vec3(1.,.39,.091)*(.85*arcade+.98*bazaar)*dusk+vec3(.07,.42,1.)*portal*(.32+dusk));
  float boardwalk=exp(-.52*abs(abs(site.x)-1.7)-.25*abs(site.y-.86))*smoothstep(8.8,11.,site.z)*(1.-smoothstep(22.,28.,site.z));
- float displays=exp(-.49*abs(p.z+7.53)-.58*abs(p.y-1.7))*step(p.x,-8.)*step(-22.,p.x);
+ float displays=exp(-.49*abs(p.z+7.53)-.58*abs(p.y-1.7))*step(p.x,${cafeX(-8)}.)*step(${cafeX(-22)}.,p.x);
  outgoingLight+=diffuseColor.rgb*vec3(1.,.478,.192)*((.52+.62*dusk)*displays+.74*dusk*boardwalk);
 
  #include <opaque_fragment>`,
       )
   if (preview) {
-    surfaces.apply(sh, material.color)
+    if (this !== smoothMaterial) surfaces.apply(sh, this.color)
     addDaylight(sh, true)
   }
 }
@@ -1520,7 +1455,7 @@ for (let [g, arr] of batches) {
   }
 }
 for (let [geo, arr] of cells.values()) {
-  let o = new T.InstancedMesh(geo, material, arr.length)
+  let o = new T.InstancedMesh(geo, geo.userData.smoothFinish ? smoothMaterial : material, arr.length)
   arr.forEach(([mt, c], i) => {
     o.setMatrixAt(i, mt)
     o.setColorAt(i, c)
@@ -1602,8 +1537,8 @@ const lightPools = texture(2048, (c, n) => {
   for (let [x, y, z, w] of lights) {
     if (w > 1) pool(x, z, 2.7, 3.15, 0.68)
   }
-  for (let x of [-19, -15, -11]) pool(x, -4.7, 4, 4.7, 0.69)
-  for (let x of [11, 15, 19, 23]) pool(x, 2.8, 3.2, 4, 0.61)
+  for (let x of [-19, -15, -11].map(cafeX)) pool(x, -4.7, 4, 4.7, 0.69)
+  for (let x of hallBays) pool(x, 2.8, 3.2, 4, 0.61)
 })
 lightPools.colorSpace = T.NoColorSpace
 const quayGI = preview ? new T.TextureLoader().load('./assets/quay-gi.png') : null
@@ -1746,13 +1681,13 @@ const { cats, animateCats, syncHerd, cueJump } = coastalCats({
 // One view per README location, 01 to 08.
 const views = [
   [-0.3, 9, 0.004, 0.17],
-  [-16.92, 8.45, -0.17, 0.148],
-  [7.91, 8.85, -1.006, 0.106],
+  [cafeX(-17.9), 8.45, -0.25, 0.148],
+  [marketX(7.91), 8.85, -1.006, 0.106],
   [-58.4, -10, -1.53, 0.02],
-  [36.4, 6.1, -1.62, 0.04],
+  springView,
   [-42.4, 28.12, -2.14, 0.015],
   [-46.2, 2.65, -0.064, 0.21],
-  [48.2, 19.92, -2.139, 0.151],
+  [126.9, 213, 1.998, .34],
 ]
 let yaw = 0,
   pitch = 0,
@@ -1878,28 +1813,35 @@ const flyButton = $('#fly'),
 const surveys = [
   [3.26, 2.34, 12, -1.36, 0.176, '檸檬港灣', 'Lemon quay'],
   [-11.5, 7.42, 37, -0.284, -0.017, '港灣全景', 'Harbour'],
-  [7.6, 3.74, 12.49, -2.166, -0.047, '三環燈塔', 'Lighthouse'],
-  [47, 7.81, 22.16, -0.51, -0.049, '霧泉水輪', 'Watermill'],
+  [143, 9, 210, 1.29, .23, '三環燈塔', 'Lighthouse', 'light'],
+  [139, 28, -72, 1.36, -0.27, '水車磨坊', 'Watermill', 'mill'],
   [8, 13.51, 3.27, -0.17, 0.092, '屋頂花園', 'Roof gardens'],
-  [-7.53, 2.95, 2.18, 1.001, 0.084, '三拱咖啡屋', 'Café terrace', 'cafe'],
+  [cafeX(-7.53), 2.95, 2.18, 1.001, 0.084, '三拱咖啡屋', 'Café terrace', 'cafe'],
   [0.08, 1.68, 3.92, pi, 0.086, '望海棧橋', 'Fishing pier'],
   [-18, 28, 48, 0.615, -0.558, '晚霞巷與晾網埠', 'Sunset lane', 'west'],
   [-35, 20, 0, 0.82, -0.55, '檸檬梯田', 'Lemon terraces', 'orchard'],
   [-26, 10, 44, 0.76, -0.47, '晾網埠', 'Net Wharf', 'wharf'],
-  [34, 12, 18, -0.75, -0.55, '霧泉浴台', 'Mist springs'],
+  [168, 36, -61, -0.4, -0.59, '霧泉里', 'Mist springs', 'springs'],
   [0, 16.9, -46.6, pi, -0.28, '山城眺台', 'Hill lookout'],
   [25, 26, 106, -0.29, -0.69, '南岸吊橋', 'South crossing'],
   [33, 29, 47, 0.68, -0.39, '海岸鳥瞰', 'Bay aerial'],
-  [14, 4.55, 13.6, -0.245, -0.23, '市集外廊', 'Market frontage', 'market'],
-  [8, 1.75, -3, -pi / 2, -0.032, '玻璃市集', 'Market hall', 'hall'],
-  [-49, 11, 31, 1.056, -0.076, '白浪瀑布', 'Whitewater Falls', 'falls'],
-  [65, 26, 17, -1.698, -0.342, '東岸疊瀑', 'Eastern cascades', 'streams'],
-  [57, 32, 30, -1.713, -0.21, '燈塔公會旗', 'Guild pennant', 'flag'],
-]
-surveys.push(
+  [marketX(14), 4.55, 13.6, -0.245, -0.23, '市集外廊', 'Market frontage', 'market'],
+  [marketX(8), 1.75, -3, -pi / 2, -0.032, '玻璃市集', 'Market hall', 'hall'],
+  [137, 50, -162, -0.85, -0.25, '鏡湖觀瀑台', 'Mirror Lake lookout', 'falls'],
+  [150, 49, -154, -0.16, -0.15, '翡翠瀑布', 'Emerald Falls', 'streams'],
+  [109, 32, 218, -1.713, -.21, '燈塔公會旗', 'Guild pennant', 'flag'],
+  [-126,36,48,1.02,-.59,'漁人港','Fishermen’s harbour','port'],
+  [-169,59,-109,.48,-.49,'薰衣草與風車','Lavender fields','farm'],
+  [-20,53,-60,0,-.61,'千階山城','Hilltown','hill'],
+  [146,33,-69,.75,-.32,'霧溪拱橋','Mist brook viaduct','rail'],
+  [136,37,69,-.89,-.47,'白岩東岬','Marble cape','cape'],
+  [-175,13,98,2.52,-.36,'月牙海灣','Crescent beach','beach'],
+  [-37,17,144,-2.37,-.42,'水上別墅','Lagoon villas','lagoon'],
+  [135,40,185,-.55,-.55,'白貓島','Whitecat Island','island'],
+  [170,17,185,1.99,-.21,'引航燈橋','Lantern bridge','beacon'],
   [-4.34, 5.64, -4.62, -.44, -.40, '傳送門近景', 'Gate detail', 'gate-detail'],
   [0, 3.6, 1.3, 0, .06, '傳送門全景', 'Transfer gate', 'gate'],
-)
+]
 if (preview) surveys.push([-9.9, .72, 1.3, 2.34, -.75, '石灰岩地磚', 'Limestone paving', 'stone'])
 let survey = -1
 const surveyButton = document.createElement('button')
@@ -1982,36 +1924,44 @@ for (const b of vertical.children) {
   }
   b.onlostpointercapture = b.onpointerup = b.onpointercancel = () => (lift = 0)
 }
-// Frame all eight places including the western terraces. On narrow phones
-// rotate the bay to keep the long shoreline along the long screen axis.
+// Project the four stations and rail route onto the nine-district overview.
 const pins = document.createElement('div')
 pins.id = 'pins'
 document.body.append(pins)
-const sites = [
-  [0, 0, 3], [-16, 6, -5], [17, 7, -3], [-50, 9, -16],
-  [42, 2, 4], [-37.5, 0.35, 31.3], [-46.2, 2, 2], [64, 8, 30],
-]
-for (const [i, tab] of tabs.entries()) {
-  const pin = document.createElement('button')
-  pin.textContent = String(i + 1).padStart(2, '0')
-  pin.onclick = () => warp(i)
-  pins.append(pin)
+{
+  const route = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  route.setAttribute('aria-hidden', 'true')
+  for (const stroke of ['#513255','#ffebc8']) {
+    const line = document.createElementNS(route.namespaceURI, 'polyline')
+    line.setAttribute('stroke', stroke)
+    route.append(line)
+  }
+  pins.append(route)
+  for (const [name, x, z, angle] of stations) {
+    const pin = document.createElement('button')
+    pin.textContent = name
+    pin.onclick = () => visit(x, z, angle)
+    pins.append(pin)
+  }
 }
 function frameBay() {
-  const tall = cam.aspect < 1
-  const distance = Math.max(84, (tall ? Math.max(110, 46 / cam.aspect) : 82 / cam.aspect) / Math.tan(cam.fov * pi / 360))
-  cam.position.set(0, distance, tall ? 9.01 : 9 + distance * 0.36)
-  cam.lookAt(0, 0, 9)
-  if (tall) cam.rotateZ(-pi / 2)
+  cam.position.set(0, 70 + 405 / Math.max(0.4, Math.min(1, cam.aspect)), 20.01)
+  cam.lookAt(0, 0, 20)
   cam.updateMatrixWorld()
-  sites.forEach((point, i) => {
+  const project = point => {
     const v = new V(...point).project(cam)
-    const pin = pins.children[i]
-    pin.style.left = (v.x + 1) * 50 + '%'
-    pin.style.top = (1 - v.y) * 50 + '%'
-    pin.title = tabs[i].textContent
+    return [(1 + v.x) * innerWidth / 2, (1 - v.y) * innerHeight / 2]
+  }
+  const points = railPath.map(point => project(point).join(',')).join(' ')
+  for (const line of pins.firstChild.children) line.setAttribute('points', points)
+  railPins.forEach((point, i) => {
+    const [x, y] = project(point)
+    const pin = pins.children[i + 1]
+    pin.style.left = x + 'px'
+    pin.style.top = y + 'px'
+    pin.textContent = innerWidth < 650 ? String(i + 1) : stations[i][0]
+    pin.title = stations[i][0]
     pin.setAttribute('aria-label', pin.title)
-    pin.classList.toggle('on', active === i)
   })
 }
 window.addEventListener('resize', () => {
@@ -2027,7 +1977,7 @@ function mode(a) {
   vertical.hidden = true
   surveyButton.hidden = true
   flyButton.classList.remove('on')
-  hint.innerHTML = a ? (englishUI ? 'M Walk · L Dusk · H Hide UI' : 'M 步行　L 黃昏　H 淨景') : standardHint()
+  hint.innerHTML = a ? (englishUI ? 'Click to travel · M Walk' : '九區全圖　點選地面移動　M 返回') : standardHint()
   closeCat = -1
   galleryLink.href = gallery
   catTools.hidden = true
@@ -2037,7 +1987,7 @@ function mode(a) {
   $('#walk').classList.toggle('on', !air)
   $('#stick').style.visibility = a ? 'hidden' : ''
   pins.hidden = !a || hidden
-  scene.fog.density = a ? 0.0024 : 0.0071
+  scene.fog.density = a ? 0.00062 : 0.0037
   joy = [0, 0]
   if (air) frameBay()
 }
@@ -2049,6 +1999,36 @@ function warp(i) {
   yaw = y
   pitch = p
   select(i)
+}
+function visit(x, z, angle = 0, tilt = -0.09) {
+  mode(false)
+  pos.set(x, 1.62, z)
+  yaw = angle
+  pitch = tilt
+  select(zoneAt(x, z))
+}
+const plan = setupPlan(() => flying ? cam.position : pos, resetControls, englishUI)
+{
+  const menu = $('#fastTravel')
+  menu.add(new Option(englishUI ? 'Fast travel' : '快速移動', ''))
+  menu.ariaLabel = menu.options[0].textContent
+  const groups = new Map([[0, englishUI ? 'Districts' : '各區入口'], [9, englishUI ? 'Railway' : '山谷鐵路'],
+    [13, englishUI ? 'Landmarks' : '自然與建築'], [22, englishUI ? 'Coast and bridges' : '海岸與橋梁']])
+  let group
+  extension.stops.forEach(([name], i) => {
+    if(groups.has(i)) {
+      group = document.createElement('optgroup')
+      group.label = groups.get(i)
+      menu.append(group)
+    }
+    group.append(new Option(name, i))
+  })
+  menu.onchange = () => {
+    if (menu.value !== '') visit(...extension.stops[Number(menu.value)].slice(1))
+    menu.value = ''
+    menu.blur()
+  }
+  menu.hidden = false
 }
 tabs.forEach((b, i) => (b.onclick = () => warp(i)))
 $('#air').onclick = () => mode(true)
@@ -2064,6 +2044,7 @@ function toggle() {
 }
 $('#hide').onclick = toggle
 onkeydown = (e) => {
+  if (plan.open || train.open || e.target.tagName === 'SELECT') return
   if (!mio.panel.hidden) {
     if (e.code === 'Escape') mio.leave.click()
     return
@@ -2092,17 +2073,28 @@ onkeydown = (e) => {
   if (closeCat >= 0 && e.code === 'Escape') mode(false)
 }
 onkeyup = (e) => (keys[e.code] = false)
-window.onblur = () => {
+function resetControls() {
   keys = {}
   drag = null
   joy = [0, 0]
   lift = 0
 }
+window.onblur = resetControls
 const canvas = r.domElement
 canvas.onpointerdown = (e) => {
   if (hidden && !flying) {
     toggle()
     return
+  }
+  if (air) {
+    const ray = new T.Raycaster()
+    ray.setFromCamera({ x: 2 * e.clientX / innerWidth - 1, y: 1 - 2 * e.clientY / innerHeight }, cam)
+    const target = new V()
+    for (let i = 0; i < 6; i++) {
+      ray.ray.at((target.y - ray.ray.origin.y) / ray.ray.direction.y, target)
+      target.y = surfaceY(target.x, target.z)
+    }
+    if (free(target.x, target.z)) visit(target.x, target.z)
   }
   if (air) return
   canvas.setPointerCapture(e.pointerId)
@@ -2154,29 +2146,32 @@ const blocks = [
   [4.01, 4.85, 9, 9.95],
   [-4.63, -3.67, 8.99, 9.98],
   [19.12, 20.08, 8.95, 10],
-  [-22, -8, -11, -7.01],
+  [-39, -28.9, 7.42, 8.65],
+  [cafeX(-22), cafeX(-8), -11, -7.01],
   [-4.5, 4.5, -10, -5.3],
-  [8.65, 25.35, stallRows[0] - 0.97, stallRows[0] + 1.07],
-  [8.65, 25.35, -9.7, stallRows[1] + 1.07],
-  [26.19, 27.11, 1.74, 2.66],
-  [24.42, 24.98, 5.12, 5.68],
-  [-21, -17, -0.91, 1.65],
-  [-15, -11, -0.91, 1.65],
+  [marketX(8.65), marketX(25.35), stallRows[0] - 0.97, stallRows[0] + 1.07],
+  [marketX(8.65), marketX(25.35), -9.7, stallRows[1] + 1.07],
+  [marketX(26.19), marketX(27.11), 1.74, 2.66],
+  [cafeX(-21), cafeX(-17), -0.91, 1.65],
+  [cafeX(-15), cafeX(-11), -0.91, 1.65],
 ]
-for (let x of [-21.15, -17.05, -12.95, -8.85]) blocks.push([x - 0.72, x + 0.72, -3.72, -2.28])
-for (let x of [-22, -8.3]) blocks.push([x - 0.68, x + 0.68, 1.97, 5.22])
+for (let x of [-21.15, -17.05, -12.95, -8.85].map(cafeX)) blocks.push([x - 0.72, x + 0.72, -3.72, -2.28])
+for (let x of [-22, -8.3].map(cafeX)) {
+  // Leave a gap between the pots and trees, plus the main walk to the south.
+  blocks.push([x - 0.68, x + 0.68, 1.65, 2.99], [x - 0.68, x + 0.68, 3.92, 5.22])
+}
 for (let x of quayBeds) blocks.push([x - 1.3, x + 1.3, 9.25, 10])
 for (let x of [-23, -7, 6, 24]) blocks.push([x - 1.25, x + 1.25, 7.63, 8.93])
-for (let x of [11, 15, 19, 23]) for (let z of hallRows) blocks.push([x - 1.65, x + 1.65, z - 0.78, z + 0.78])
-for (let x of [9, 13, 17, 21, 25]) blocks.push([x - 0.29, x + 0.29, 2.85, 3.57])
-blocks.push([-10.61, -9.18, 0.35, 1.22])
+for (let x of hallBays) for (let z of hallRows) blocks.push([x - 1.65, x + 1.65, z - 0.78, z + 0.78])
+for (let x of hallPosts) blocks.push([x - 0.29, x + 0.29, 2.85, 3.57])
+blocks.push([cafeX(-10.61), cafeX(-9.18), 0.35, 1.22])
 for (let s of [-1, 1]) {
-  const x = s * 7.48
+  const x = s * groveX
   blocks.push([x - 1.15, x + 1.15, -7.48, -5.78], [s * 4.5 - 0.63, s * 4.5 + 0.63, -7.28, -5.22])
 }
 blocks.push([-1.6, 1.6, -48, -47.04])
-for (let x of [-21.3, -8.65]) blocks.push([x - 0.4, x + 0.4, -8.98, -5.93])
-for (let x of [-22, -17, -11, -8]) blocks.push([x - 0.61, x + 0.61, -2.59, -1.41])
+for (let x of [-21.3, -8.65].map(cafeX)) blocks.push([x - 0.4, x + 0.4, -8.98, -5.93])
+for (let x of [-22, -17, -11, -8].map(cafeX)) blocks.push([x - 0.61, x + 0.61, -2.59, -1.41])
 for (let x of quayLamps) blocks.push([x - 0.31, x + 0.31, 9.19, 10])
 blocks.push(
   [4.65, 6.78, 21.94, 23.99],
@@ -2188,10 +2183,11 @@ blocks.push(
   [4.42, 6.85, 24.84, 26.8],
 )
 function free(x, z) {
-  const quay = x > -23.6 && x < 27.24 && z < 9.32 && z > -8.8
+  if (lighthouseGround(x,z) !== null) return true
+  if (extension.free(x, z)) return true
   const deck = (Math.abs(x) < 1.52 && z >= 9.3 && z < 26.24) || (Math.abs(x) < 6.26 && z > 22.49 && z < 26.24)
   return (
-    (quay || deck || northGround(x, z) !== null || southGround(x, z) !== null ||
+    (onQuay(x, z) || deck || northGround(x, z) !== null || southGround(x, z) !== null ||
       causeway(x, z).inside || districtGround(x, z) !== null) &&
     !blocks.some(([a, b, c, d]) => x > a && x < b && z > c && z < d) &&
     !districtBlocked(x, z)
@@ -2199,23 +2195,54 @@ function free(x, z) {
 }
 // Walking height: the bridge deck, then the district paving, else the square at sea level.
 function surfaceY(x, z) {
+  const reef = lighthouseGround(x,z)
+  if (reef !== null) return reef
   const bridge = causeway(x, z)
   if (bridge.inside) return bridge.y
-  return northGround(x, z) ?? southGround(x, z) ?? districtGround(x, z)?.y ?? 0
+  return northGround(x, z) ?? southGround(x, z) ?? districtGround(x, z)?.y ?? extension.height(x, z)
 }
 // Terrace edges and parapets: refuse a step that would climb or drop more than a stair riser.
 const passable = (x, z, y) => free(x, z) && Math.abs(surfaceY(x, z) - y) < 0.45
 function zoneAt(x, z) {
+  if (lighthouseGround(x,z) !== null) return 7
+  if (extension.free(x, z)) {
+    if (x > 164 && x < 191 && z > -96 && z < -64) return 4
+    return -1
+  }
   const district = districtGround(x, z)
-  if (district && !(x > -23.6 && x < 27.24 && z < 9.32 && z > -8.8)) return district.zone
-  if (causeway(x, z).inside && x > 27.2) return 7
+  if (district && !onQuay(x, z)) return district.zone
+  if (causeway(x, z).inside && x > 27.2) return -1
   if (z > 9.32) return 0
-  return x < -7 ? 1 : x > 7 ? 2 : 0
+  return x < -plazaHalfWidth ? 1 : x > plazaHalfWidth ? 2 : 0
 }
 const mio = keeper(T, englishUI, twilight)
 // Short ferry transfer between the square's pier and the outer promenade.
 const ferry = $('#ferry')
+const train = $('#train')
+function currentStation() {
+  return stations.findIndex(([, x, z]) => Math.hypot(pos.x - x, pos.z - z) < 3.2)
+}
+function chooseStation(origin) {
+  resetControls()
+  $('#trainTitle').textContent = stations[origin][0] + (englishUI ? ' · Choose destination' : '　選擇目的地')
+  const route = $('#trainRoute')
+  route.replaceChildren()
+  stations.forEach(([name, ...point], i) => {
+    const b = document.createElement('button')
+    b.disabled = i === origin
+    b.textContent = name + (b.disabled ? (englishUI ? ' · Here' : '　本站') : '')
+    b.onclick = () => {
+      train.close()
+      visit(...point)
+    }
+    route.append(b)
+  })
+  $('#trainClose').textContent = englishUI ? 'Cancel' : '取消'
+  train.showModal()
+}
 ferry.onclick = () => {
+  const origin = currentStation()
+  if (origin >= 0) return chooseStation(origin)
   const returning = pos.z > 60
   warp(0)
   if (returning) pos.set(0, 1.62, 23.7)
@@ -2230,7 +2257,7 @@ const beacon = new T.Mesh(
   new T.CylinderGeometry(0.11, 0.04, 1, 12),
   new T.MeshBasicMaterial({ color: 0xffe38e, transparent: true, opacity: 0.38, depthWrite: false, blending: T.AdditiveBlending }),
 )
-const lantern = new V(64, 26, 30), chair = new V(6, 0.8, 8)
+const lantern = new V(116, 26, 218), chair = new V(6, 0.8, 8)
 beacon.position.lerpVectors(lantern, chair, 0.5)
 beacon.scale.y = lantern.distanceTo(chair)
 beacon.quaternion.setFromUnitVectors(new V(0, 1, 0), lantern.clone().sub(chair).normalize())
@@ -2275,14 +2302,18 @@ function tick(now) {
     }
   }
   const walking = !hidden && !flying && !air && closeCat < 0
-  mio.enter.hidden = !walking || active !== 7 || pos.x < 47
+  mio.enter.hidden = !walking || active !== 7 || Math.hypot(pos.x-116,pos.z-218) >= 13
   const atPier = Math.abs(pos.x) < 6.3 && pos.z > 21 && pos.z < 27
-  ferry.hidden = !walking || !(atPier || (pos.z >= 68 && pos.z < 73))
-  if (!ferry.hidden && ferry.dataset.pier !== String(atPier)) {
-    ferry.dataset.pier = String(atPier)
-    ferry.textContent = atPier
-      ? (englishUI ? 'Ferry to South Shore' : '搭渡船往南岸吊橋')
-      : (englishUI ? 'Ferry to Square' : '搭渡船回白貓廣場')
+  const origin = currentStation()
+  const atFerry = atPier || (Math.abs(pos.x + 14) < 3 && pos.z >= 68 && pos.z < 73)
+  ferry.hidden = !walking || (!atFerry && origin < 0)
+  if (!ferry.hidden) {
+    const label = origin >= 0
+      ? (englishUI ? 'Board train' : stations[origin][0] + '　搭乘列車')
+      : atPier
+        ? (englishUI ? 'Ferry to South Shore' : '搭渡船往南岸吊橋')
+        : (englishUI ? 'Ferry to Square' : '搭渡船回白貓廣場')
+    if (ferry.textContent !== label) ferry.textContent = label
   }
   animateCats(t)
   if (closeCat >= 0) catCamera(dt)
@@ -2291,6 +2322,7 @@ function tick(now) {
   water.material.uniforms.t.value = t
   sail(t)
   animateHarbour(t)
+  extension.animate(t)
   seaBreeze(t)
   animateAir(t)
   coast(t, cam)
@@ -2298,9 +2330,28 @@ function tick(now) {
   sky.material.uniforms.t.value = t
   dust.position.y = 0.53 + 0.23 * sin(t * 1.4)
   trees.update(cam)
+  districtShadows()
   reflect()
   illustrate(scene)
   requestAnimationFrame(tick)
+}
+// The central quay uses a fixed shadow camera. Carry the same sun vector
+// into outlying streets and refresh only after moving a block, not per frame.
+const focus = new V(), lightOffset = new V()
+function districtShadows() {
+  focus.set(-15,0,0)
+  if (!air && (Math.abs(cam.position.x)>48 || cam.position.z < -33 || cam.position.z>30)) {
+    cam.getWorldDirection(focus)
+    const reach = flying ? Math.min(42,Math.max(12,cam.position.y*.64)) : 12
+    focus.multiplyScalar(reach).add(cam.position)
+    focus.y = Math.max(0,Math.min(53,extension.height(focus.x,focus.z)))+2
+  }
+  if (sun.target.position.distanceToSquared(focus) < 16*16 && !r.shadowMap.needsUpdate) return
+  lightOffset.set(...(twilight.value ? [-43,12,21] : [-29,41,28]))
+  sun.position.copy(focus).add(lightOffset)
+  sun.target.position.copy(focus)
+  sun.target.updateMatrixWorld()
+  r.shadowMap.needsUpdate = true
 }
 const animateAir = buildAir({ T, scene, cam, renderer: r, twilight })
 const illustrate = coastLight(T, r, cam, twilight, preview)
@@ -2311,7 +2362,11 @@ if (new URLSearchParams(location.search).get('bake') === '1') {
 // ?debug exposes the camera for layout checks and screenshots.
 if (/[?&]debug\b/.test(location.search))
   window.f041 = {
+    walkSpeed: WALK_SPEED,
     treeCounts: trees.counts,
+    stops: extension.stops,
+    districtStats: extension.stats,
+
     cam,
     pos,
     warp,
@@ -2339,7 +2394,7 @@ if (englishUI) {
   if (back) back.setAttribute('aria-label', 'Return to the atlas')
   if (back) back.firstElementChild.textContent = '‹ 041  /  Atlas'
   ;['Walk', 'Fly', 'Aerial', 'Cats', 'Dusk', 'Hide UI'].forEach(
-    (label, i) => (document.querySelectorAll('header button')[i].textContent = label),
+    (label, i) => (document.querySelectorAll('header nav button')[i].textContent = label),
   )
   ;['Square', 'Café', 'Market', 'Terraces', 'Springs', 'Wharf', 'Lane', 'Lighthouse'].forEach(
     (label, i) => (tabs[i].lastChild.textContent = label),
@@ -2350,7 +2405,10 @@ if (englishUI) {
 const requestedView = new URLSearchParams(location.search).get('view')
 const viewIndex = surveys.findIndex(view => view[7] === requestedView)
 const requestedCat = new URLSearchParams(location.search).get('cat')
+const destination = new URLSearchParams(location.search).get('stop')
+const requestedStop = extension.stops.find(([name]) => name === destination)
 if (requestedCat !== null && cats[requestedCat]?.home) inspectCat(Number(requestedCat))
+else if (requestedStop) visit(...requestedStop.slice(1))
 else if (requestedView === 'map') mode(true)
 else if (viewIndex >= 0) {
   survey = viewIndex - 1

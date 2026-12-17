@@ -1,3 +1,6 @@
+import { springBasins } from './assets/springs.js'
+import { pools, ridgeHeight } from './valley.js'
+import { cafeX } from './plaza.js'
 import { streetLamp } from './assets/street/lamp.js'
 // West shore. Sunset Lane runs downhill from the orchard, passes the café
 // approach and follows the cove to the fishing quay. All distances in metres.
@@ -6,7 +9,7 @@ const { sin, cos, atan2, hypot, PI: pi } = Math
 const TERR = [5.28, 7.68, 10.08]
 const LANE = 1.8
 const DECK = 0.35
-const junction = [-46.2, -23.5, 1.6, 5.2]
+const junction = [-46.2, cafeX(-23.5), 1.6, 5.2]
 // Lane centreline [x, z, y]. Keep the junction and both thresholds level.
 const laneKnots = [
   [-46.8, -9, TERR[0]],
@@ -59,7 +62,7 @@ for (const p of lane) {
   if (p.z > 23.8) p.y = Math.max(DECK, p.y)
 }
 
-const cafeApron = [-39.8, -23.5, -1.5, 7.35]
+const cafeApron = [-39.8, cafeX(-23.5), -1.5, 7.35]
 const shapes = [
   { zone: 6, rect: cafeApron, y: 0, keep: true },
   { zone: 6, rect: junction, y: 0 },
@@ -87,21 +90,6 @@ const flights = [
   [[-41.8, -13.1, TERR[0]], [-41.8, -17.1, TERR[1]]],
   [[-61, -17.3, TERR[1]], [-61, -21.3, TERR[2]]],
 ]
-// 05 Mist Springs: a stone bathing deck on the scree below the mill, reached by a boardwalk
-// that leaves the lighthouse causeway. Three warm pools steam on it.
-const SPRING = [35.5, 47.5, 1.5, 7.6],
-  SY = 1.3
-const pools = [
-  [38.7, 4.3, 1.3],
-  [42.3, 4.3, 1.5],
-  [45.4, 4.3, 1],
-]
-const BOARDWALK = [[37, 12.1, 1.36], [38.5, 7.4, SY]]
-// The boardwalk is kept out of the clearing so the causeway coping it joins stays whole.
-shapes.push({ zone: 4, rect: SPRING, y: SY }, { zone: 4, seg: BOARDWALK[0], to: BOARDWALK[1], w: 0.85, keep: true })
-// Where the boardwalk crosses the causeway's north rail, measured along the causeway.
-export const railGap = { side: -1, from: 10.1, to: 12.2 }
-
 for (const [x0, x1, z0, z1, y] of shelves) shapes.push({ zone: 3, rect: [x0, x1, z0, z1], y })
 const crosses = [[[-42.8, -40.8]], [[-62, -60], [-44.8, -42.8]], [[-60, -58]]]
 for (const [a, b] of flights) shapes.push({ zone: 3, seg: a, to: b, w: 0.92 })
@@ -194,11 +182,7 @@ export const districtClearing = (x, y, z, radius = 0.6) => y < 14 && occupied(x,
 // Lower the actual bluff under the stair treads, including a margin for the
 // coarse triangles spanning the carriageway. Leave the ridge above town intact.
 export function gradeHill(x, y, z) {
-  if (z < -24 || z > 34 || (x > -32 && x < 33)) return y
-  if (x > 33) {
-    if (x > SPRING[0] - 1 && x < SPRING[1] + 1 && z > SPRING[2] - 1.6 && z < SPRING[3] + 1.6) return Math.min(y, SY - 0.3)
-    return y
-  }
+  if (z < -24 || z > 34 || x > -32) return y
   for (const p of lane) {
     const distance = hypot(p.x - x, p.z - z)
     if (distance < 4.8) y = Math.min(y, p.y - 0.42 + Math.max(0, distance - 3.6) * 1.35)
@@ -305,7 +289,7 @@ export function buildDistricts({ plant, T, scene, box, cyl, rod, ball, cluster, 
     kit.cypress(-42.28, -0.06, z, 5.8 + sin(z))
     cluster('rose', -42.55, 0.53, z, 3.85, 2.17, 0, 0.13)
   }
-  circles.push([-26, -0.85, 0.42], [-33.4, -0.76, 0.42])
+  circles.push([-37, -0.85, 0.42], [-33.4, -0.76, 0.42])
   boxes.push([-42.85, -38.75, 6.15, 11.45])
   strip(link, [-1.8, 0.006], [1.8, 0.006], slabMat, world, false)
   strip(link, [-0.47, 0.009], [0.47, 0.009], borderMat,
@@ -600,114 +584,8 @@ export function buildDistricts({ plant, T, scene, box, cyl, rod, ball, cluster, 
   }
 
   // 05 Mist Springs.
-  {
-    const [x0, x1, z0, z1] = SPRING,
-      cx = (x0 + x1) / 2,
-      cz = (z0 + z1) / 2
-    box(plinth, cx, (SY - 2) / 2, cz, x1 - x0, SY + 2, z1 - z0)
-    strip(line([x0, cz, SY], [x1, cz, SY]), [(z1 - z0) / 2 - 0.62, 0.004], [-(z1 - z0) / 2 + 0.62, 0.004], slabMat, world, false)
-    // Wave border round the deck, as on the quay.
-    for (const [a, b] of [
-      [[x0, z1 - 0.31, SY], [x1, z1 - 0.31, SY]],
-      [[x1, z0 + 0.31, SY], [x0, z0 + 0.31, SY]],
-    ])
-      strip(line(a, b), [0.31, 0.004], [-0.31, 0.004], borderMat, (p, x, y, z, j) => [p.s / 1.65, j ? 0.93 : 0.07], false)
-    // Seaward balustrade with a gap where the boardwalk arrives.
-    const [bx] = BOARDWALK[1]
-    for (const [a, b] of [
-      [x0, bx - 0.95],
-      [bx + 0.95, x1],
-    ]) {
-      box(chalk, (a + b) / 2, SY + 0.5, z1 - 0.12, b - a, 0.12, 0.24)
-      for (let x = a + 0.15; x < b; x += 0.42) cyl(x, SY + 0.24, z1 - 0.12, 0.07, 0.44, chalk)
-      boxes.push([a, b, z1 - 0.3, z1])
-    }
-    box(chalk, x0 + 0.12, SY + 0.5, cz, 0.24, 0.12, z1 - z0)
-    box(chalk, x1 - 0.12, SY + 0.5, cz, 0.24, 0.12, z1 - z0)
-    boxes.push([x0, x0 + 0.3, z0, z1], [x1 - 0.3, x1, z0, z1])
-    // The ripple centre and the end of the bamboo spout share the same local radius.
-    const mineral = new T.ShaderMaterial({
-      uniforms: { clock, dusk: twilight, field: { value: noiseField } },
-      vertexShader: `varying vec2 v;
-        void main(){ v=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `varying vec2 v;
-        uniform float clock,dusk;
-        uniform sampler2D field;
-        void main(){
-          vec3 n=texture2D(field,v*.24+clock*vec2(.019,-.036)).rgb-.5;
-          float d=length(v-vec2(0.,.53))+.045*n.x;
-          float ring=pow(max(0.,cos(42.*d-clock*5.)),5.)*exp(-3.3*d);
-          float foam=smoothstep(.084,.23,n.b+n.g)*.34;
-          vec3 water=mix(vec3(.023,.44,.42),vec3(.53,.91,.77),smoothstep(.03,1.,length(v)+.37*n.g));
-          water+=vec3(.6,.87,.94)*(ring+foam+.12*n.b);
-          gl_FragColor=vec4(water*mix(vec3(1.),vec3(.48,.46,.68),dusk),1.);
-        }`,
-    })
-    const basin = new T.CircleGeometry(1, 48)
-    for (const [x, z, r] of pools) {
-      const water = new T.Mesh(basin, mineral)
-      water.rotation.x = -pi / 2
-      water.position.set(x, SY + 0.125, z)
-      water.scale.setScalar(r)
-      scene.add(water)
-      const post = z - r - 0.12, outlet = z - r * 0.63
-      cyl(x, SY + 0.47, post, 0.087, 0.94, 0x718645)
-      for (const h of [0.44, 0.74, 0.89]) cyl(x, SY + h, post, 0.094, 0.038, rope)
-      rod([x, SY + 0.84, post], [x, SY + 0.69, outlet], 0.073, 0xc1af62)
-      rod([x, SY + 0.69, outlet], [x, SY + 0.687, outlet + 0.009], 0.052, 0x564020)
-      const point = t => [x, SY + 0.68 - 0.55 * t * t, outlet + 0.1 * r * t]
-      for (let k = 0; k < 7; k++) rod(point(k / 7), point((k + 1) / 7), 0.025, 0xace6e1)
-      const n = Math.round((2 * pi * r) / 0.34)
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * 2 * pi + rand() * 0.1,
-          s = 0.18 + rand() * 0.09
-        ball(i % 5 ? 0xd9cbb8 : 0xbfae9c, x + (r + 0.08) * cos(a), SY + 0.12,
-          z + (r + 0.08) * sin(a), s * 0.93, s * 0.81, s * 1.14, 0.11 * cos(i), -a, 0.16 * sin(i))
-      }
-      circles.push([x, z, r + 0.2])
-    }
-    // Lanterns, towels on a rack and a bench facing the sea.
-    lamp(x0 + 0.7, SY, z0 + 0.7)
-    lamp(x1 - 0.7, SY, z0 + 0.7)
-    lamp(40.9, SY, z1 - 0.7)
-    for (const [x, c] of [
-      [44.2, chalk],
-      [44.7, 0xe6a184],
-      [45.2, 0x9fc6d8],
-    ])
-      box(c, x, SY + 0.75, z0 + 0.45, 0.42, 0.7, 0.04)
-    rod([43.8, SY + 1.12, z0 + 0.45], [45.6, SY + 1.12, z0 + 0.45], 0.03, navy)
-    for (const x of [43.8, 45.6]) cyl(x, SY + 0.56, z0 + 0.45, 0.04, 1.12, navy)
-    boxes.push([43.7, 45.7, z0, z0 + 0.7])
-    box(oak, 41.2, SY + 0.42, z0 + 0.5, 1.6, 0.08, 0.45)
-    for (const x of [40.6, 41.8]) box(navy, x, SY + 0.2, z0 + 0.5, 0.08, 0.4, 0.4)
-    boxes.push([40.4, 42, z0, z0 + 0.75])
-    for (const x of [x0 + 0.12, x1 - 0.12]) {
-      for (let z = z0 + 0.15; z < z1; z += 0.42) cyl(x, SY + 0.227, z, 0.066, 0.454, chalk)
-      box(oak, x, SY + 0.605, cz, 0.28, 0.09, z1 - z0)
-      cluster('pink', x, SY + 0.74, cz, 1.28, 0.95, pi / 2, 0)
-    }
-    // Boardwalk on piles from the causeway.
-    const walkway = line(...BOARDWALK)
-    const l = walkway[walkway.length - 1].s
-    const ang = atan2(BOARDWALK[1][0] - BOARDWALK[0][0], BOARDWALK[1][1] - BOARDWALK[0][1])
-    for (let s = 0.15, i = 0; s < l; s += 0.3, i++) {
-      const p = walkway.find((q) => q.s >= s)
-      box(i % 3 ? 0xc99566 : 0xd9a878, p.x, p.y - 0.04, p.z, 1.6, 0.08, 0.28, 0, ang)
-    }
-    for (let s = 0.6; s < l; s += 2.2)
-      for (const k of [1, -1]) {
-        const p = walkway.find((q) => q.s >= s)
-        const x = p.x + k * p.nx * 0.85, z = p.z + k * p.nz * 0.85
-        cyl(x, p.y / 2 - 0.15, z, 0.094, p.y + 1.7, oak)
-        cyl(x, p.y + 0.68, z, 0.109, 0.095, honey)
-        if (s > 2.2) {
-          const prev = walkway.find((q) => q.s >= s - 2.2)
-          swags([prev.x + k * prev.nx * 0.85, prev.y + 0.62, prev.z + k * prev.nz * 0.85],
-            [x, p.y + 0.62, z], 0.16, 8, false)
-        }
-      }
-  }
+  springBasins({T,scene,cyl,box,ball,rod,clock,twilight,noiseField,rand,lamp,pools,
+    level:ridgeHeight,register:(...circle)=>circles.push(circle)})
   flush()
 
   // Steam: soft sprites rise from each pool and fade.
@@ -732,7 +610,7 @@ export function buildDistricts({ plant, T, scene, box, cyl, rod, ball, cluster, 
     for (const s of steam) {
       const { x, z, phase, speed } = s.userData
       const life = (t * speed + phase) % 1
-      s.position.set(x + 0.4 * sin(t * 0.5 + phase * 9) * life, SY + 0.2 + life * 2.6, z)
+      s.position.set(x + 0.4 * sin(t * 0.5 + phase * 9) * life, ridgeHeight(z) + 0.2 + life * 2.6, z)
       s.scale.setScalar(0.9 + life * 2.2)
       s.material.opacity = 0.19 * sin(pi * life)
     }

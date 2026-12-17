@@ -10,6 +10,13 @@ export function turned(points, sides, sceneSides = Math.ceil(sides*.625)) {
   return g
 }
 
+// Food, glaze and glass do not take the architectural wood/plaster atlas.
+export function smoothProfile(...args) {
+  const g = turned(...args)
+  g.userData.smoothFinish = sceneProfiles.get(g).userData.smoothFinish = true
+  return g
+}
+
 // Reuse three cuts across the town. A wide flat face carries the grain, with
 // an uneven bevel and one short worn section on the exposed upper edge.
 function cut(index,compact) {

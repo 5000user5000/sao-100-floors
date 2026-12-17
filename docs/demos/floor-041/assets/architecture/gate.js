@@ -78,3 +78,28 @@ export function gateDetails({T, obj, box, cream, blue, iron, gold, brass}) {
   obj(star,brass,0,7,-6.872,1.65,1.65,1.7)
   sphere(0x63dbff,0,7,-6.84,.116,.116,.065)
 }
+
+export function gateBase({T,box,mesh,cream,stone,gold,pot,plantSide,clock}) {
+  for (let i = 0; i < 4; i++) box(cream, 0, 0.09 + 0.17 * i, -7.75, 8 - i * 0.55, 0.18, 4.5 - 0.66 * i)
+  for (let s of [-1, 1]) {
+    let x = 2.46 * s
+    box(stone, x, 2.5, -7.8, 0.82, 4.1, 0.95)
+    box(cream, x, 2.5, -7.25, 0.53, 4, 0.17)
+    for (let y of [0.84, 1.2, 4.24, 4.57]) box(gold, x, y, -7.8, 1.05, 0.17, 1.16)
+    pot(s * 4.6, -5.85)
+    plantSide?.(s)
+  }
+  mesh(
+    new T.PlaneGeometry(4.42, 5.9),
+    new T.ShaderMaterial({
+      side: T.DoubleSide,
+      uniforms: {t:clock},
+      vertexShader:
+        'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `varying vec2 v;uniform float t;void main(){vec2 p=(v-.5)*vec2(2.,2.7);float d=length(vec2(p.x,max(0.,p.y-.35)));if(d>1.)discard;float l=length(p);float a=atan(p.y,p.x);float q=sin(3.*a-7.*l+t+sin(p.y*8.+t)*.45);float h=pow(abs(q),22.)*.5+pow(d,6.)*.69+pow(1.-v.y,5.);gl_FragColor=vec4(vec3(.006,.192,.98)+vec3(.92,.68,.3)*h,1.);}`,
+    }),
+    0,
+    3.62,
+    -7.74,
+  )
+}

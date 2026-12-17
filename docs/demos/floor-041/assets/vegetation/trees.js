@@ -1,4 +1,7 @@
 import * as T from '../../three.module.min.js'
+import { lemonShape } from '../fruit.js'
+import { sceneProfiles } from '../profiles.js'
+import { skeleton } from './crowns.js'
 import { leafMaterial } from '../materials/leaves.js'
 
 const {sin, cos} = Math
@@ -15,11 +18,9 @@ export const species = {
 function treeGeometry(kind, form, lod) {
   const conifer = kind === 'cypress'
   const palette = species[kind][2].map(c => new T.Color(c))
-  const width = [1, 0.8, 1, 1.13][form], height = [1, 1.12, 0.96, 0.93][form]
-  const lean = [0.05, -0.06, conifer ? 0.36 : 0.74, -0.1][form]
   const xyz = [], colors = [], uv = [], indices = []
   function vertex(p, color, u = 0.03, v = 0.97) {
-    xyz.push(p.x * width + lean * p.y / 4, p.y * height, p.z * width)
+    xyz.push(p.x,p.y,p.z)
     colors.push(color.r, color.g, color.b)
     uv.push(u, v)
   }
@@ -31,7 +32,7 @@ function treeGeometry(kind, form, lod) {
     for (const index of geometry.index.array) indices.push(start+index)
   }
   const wood = new T.CylinderGeometry(0.55,1,1,lod>=2 ? 3 : lod ? 4 : 7,1,true)
-  const fruit = new T.SphereGeometry(1,lod ? 4 : 8,lod ? 3 : 6)
+  const fruit = lod ? sceneProfiles.get(lemonShape) : lemonShape
   function branch(p,q,r) {
     const rot = new T.Quaternion().setFromUnitVectors(new V(0,1,0),q.clone().sub(p).normalize())
     const mat = new T.Matrix4().compose(p.clone().lerp(q,0.5),rot,new V(r,p.distanceTo(q)*1.04,r))
@@ -53,41 +54,28 @@ function treeGeometry(kind, form, lod) {
       indices.push(i,i+1,i+4,i+1,i+3,i+4,i+3,i+2,i+4,i+2,i,i+4)
     } else indices.push(i,i+1,i+2,i+2,i+1,i+3)
   }
-  const base = new V(0,-0.06,0), fork = new V(0.12,1.38,-0.07), top = new V(-0.05,3.81,0)
-  if (lod >= 2) branch(base,top,0.19)
-  else {
-    branch(base,fork,0.21)
-    branch(fork,top,0.15)
-    if (!lod) for(let j=0;j<6;j++)
-      branch(new V(0,0.25+0.12*cos(j*4),0),new V(0.36*cos(j),-0.06,0.34*sin(j)),0.1)
-  }
-  const count = conifer ? 9 : 12
-  for (let i=0; i<count; i++) {
-    const a = 2.4*i + 0.73*form
-    const f = i/(count-1)
-    const r = conifer ? 0.14*(1-f) : 1.22*Math.sqrt(1-f)*(0.93+0.14*cos(5*a))
-    const y = conifer ? 1.26+f*4.24 : 2.53 + f*1.66 + 0.19*sin(4*a)
-    const q = new V(cos(a)*r,y,sin(a)*r)
-    const size = conifer ? 0.78-0.55*f : 1.02-0.16*f
-    if (!conifer && lod < 2) {
-      const elbow = new V(q.x*0.68, y-0.69, q.z*0.68)
-      branch(fork,elbow,0.088)
-      branch(elbow,q,0.054)
-      if (!lod) for(const s of [-1,1])
-        branch(elbow,new V(q.x+0.45*cos(a+s),y+0.1,q.z+0.45*sin(a+s)),0.04)
+  const buds = skeleton(kind,form,lod,branch)
+  for(const [i,{q,a,size,height,secondary,terminal}] of buds.entries()) {
+    if(lod===3 && (secondary || (conifer && i%3 && i<buds.length-1)))continue
+    const light=.13+.58*Math.min(1,(q.y-1)/4)
+    const count=conifer ? [4,3,2,2][lod] : [7,4,2,2][lod]
+    for(let j=0;j<count;j++) {
+      const t=a+j*2.4
+      const pos=q.clone()
+      const outside=j>=3
+      if(outside) {
+        const rise=.19*sin(3*t)-(kind==='cherry' ? .17 : 0)
+        pos.add(new V(.59*size*cos(t),rise,.59*size*sin(t)))
+      }
+      const scale=outside?.61:lod===3?(conifer?1.64:1.14):1
+      // Upright sprays on cypress, shallow outer tufts on broadleaf crowns.
+      const tilt=conifer ? .19*sin(t) : j===2 ? .73 : .41*sin(t)
+      spray(pos,t,size*scale,height*(outside?.61:1),tilt,light+.11*cos(t))
     }
-    if (lod === 3 && i%3 && i!==count-1) continue
-    for (let j=0;j<[6,3,2,2][lod];j++) {
-      const t = a+j*2.4
-      const pos = j>=3 ? q.clone().add(new V(0.54*size*cos(t),0.19*sin(3*t),0.54*size*sin(t))) : q
-      const scale = j>=3 ? 0.54 : lod===3 ? 1.32 : 1
-      spray(pos,t,size*scale,(conifer ? 1.02 : size*0.85)*scale,
-        j===2 || (lod>=2 && i%3===0 && j===1) ? 1.34 : 0.36*sin(t), 0.14+0.58*f+0.1*cos(t))
-    }
-    if (kind==='lemon' && i<10 && lod<2) {
+    if (kind==='lemon' && !terminal && !secondary && lod<2) {
       for(let j=0;j<(lod ? 1 : 3);j++) {
-        const t = a+(j-1)*0.69
-        const p = new V(q.x+0.76*cos(t),y-0.44+sin(t*4)*0.21,q.z+0.76*sin(t))
+        const t = a+[0,-.78,.79][j]
+        const p = new V(q.x+size*.79*cos(t),q.y-height*.7+sin(t*4)*.14,q.z+size*.79*sin(t))
         if (!lod) {
           const stem = p.clone().add(new V(0,0.2,0))
           branch(q,stem,0.014)
@@ -104,7 +92,8 @@ function treeGeometry(kind, form, lod) {
             indices.push(k,k+1,k+2,k+2,k+1,k+3)
           }
         }
-        solid(fruit,new T.Matrix4().makeScale(0.111,0.147,0.111).setPosition(p),new T.Color(0xffc312))
+        const radius=.106+.008*sin(t*7)
+        solid(fruit,new T.Matrix4().makeScale(radius,radius,radius).setPosition(p),new T.Color(0xffc312))
       }
     }
   }
