@@ -3,14 +3,14 @@ floor: 93
 name_zh: "第 93 層：極光櫻庭與守誓騎士城【暫名】"
 name_en: "Floor 93: The Auroral Sakura Court & Oathkeep (working title)"
 status: "draft"
-floor_keeper: "@Natsusaka0505"
+floor_keeper: "@NatsusakaCalice"
 canon_anchor: false
 diameter_km: 1.40
 recommended_level: "115-118"
 biome: "平流層極夜騎士城 / 暖管櫻並木 / 黑鋼鍛造區 / 櫻花山 / 霜瓣原"
 ai_assisted: true
 ai_role: "依層主指定的櫻花、極光、聖騎士與魔櫻騎士構想，協助撰寫 v0.1 骨架；已由層主逐字審校"
-human_curator: "@Natsusaka0505"
+human_curator: "@NatsusakaCalice"
 ---
 
 # 第 93 層：極光櫻庭與守誓騎士城【暫名】（Floor 93）
