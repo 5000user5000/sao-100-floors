@@ -2,6 +2,7 @@
 export function soundscape() {
   let context, wind, filter;
   let muted = false;
+  let nextDrop = 0;
   function start() {
     if (muted || !window.AudioContext) return;
     if (!context) {
@@ -43,9 +44,25 @@ export function soundscape() {
       tone(pitch * ratio * 1.004, 0.046 / (i + 1), duration, 0.095);
     });
   }
-  function update(time, height) {
+  function ratchet(teeth) {
+    for (let i = 0; i < teeth; i++) {
+      const delay = i * 0.19;
+      tone(74, 0.08, 0.19, delay);
+      tone(281, 0.025, 0.24, delay + 0.024);
+      tone(911, 0.013, 0.12, delay + 0.04);
+    }
+  }
+  function update(time, height, area) {
     if (!context || muted) return;
-    filter.frequency.setTargetAtTime(490 + height * 27 + Math.sin(time * 0.87) * 70, context.currentTime, 0.25);
+    const windHz = 490 + height * 27 + Math.sin(time * 0.87) * 70;
+    filter.frequency.setTargetAtTime(windHz, context.currentTime, 0.25);
+    if (time >= nextDrop && (area === 'nave' || area === 'well' || area === 'vault')) {
+      const pitch = 620 + Math.random() * 160;
+      tone(pitch, 0.019, 0.23);
+      tone(pitch * 1.46, 0.009, 0.32, 0.04);
+      tone(pitch, 0.005, 0.9, 0.27);
+      nextDrop = time + 2.7 + Math.random() * 3;
+    }
   }
   function toggle() {
     muted = !muted;
@@ -53,5 +70,5 @@ export function soundscape() {
     else start();
     return muted;
   }
-  return { start, bell, update, tone, toggle, dispose: () => context?.close() };
+  return { start, bell, update, tone, ratchet, toggle, dispose: () => context?.close() };
 }

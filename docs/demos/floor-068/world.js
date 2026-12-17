@@ -2,9 +2,11 @@
 import * as T from '../floor-041/three.module.min.js';
 import { paths, elevation, sites } from './routes.js';
 import { canvasMap, randomSource, stoneSurface, roseWindow, skyMap } from './materials.js';
+import { buriedWitness } from './monument.js';
+import { oldCity } from './old-city.js';
 
 const pi = Math.PI;
-const iron = 0x434552, brass = 0xb87937, bone = 0xe1d4bf, slate = 0x51586a;
+const iron = 0x36383d, brass = 0x9b7043, bone = 0xc7bdaa, slate = 0x414854;
 
 // Collect repeated architecture by geometry and surface, including moving assemblies.
 function kit() {
@@ -47,33 +49,43 @@ function kit() {
 
 export function buildWorld(scene) {
   const random = randomSource(681);
-  const { put, flush, block, round, point, ring, rock, stone, plaster, metal, light } = kit();
+  const models = kit();
+  const { put, flush, block, round, point, ring, rock, stone, plaster, metal, light } = models;
+  buriedWitness(scene, models);
   const box = (...args) => put(block, plaster, ...args);
   const bar = (...args) => put(block, metal, ...args);
   const slab = (...args) => put(block, stone, ...args);
   const rod = (...args) => put(round, metal, ...args);
-  const warm = 0xffd585;
+  const warm = 0xffba65;
   const obstacles = [];
   function solid(x, y, z, w, h, d) {
     obstacles.push(new T.Box3().setFromCenterAndSize(
       new T.Vector3(x, y + h / 2, z), new T.Vector3(w, h, d)));
   }
+  oldCity(scene, models, solid);
   const sky = new T.Mesh(new T.SphereGeometry(200, 40, 32),
     new T.MeshBasicMaterial({ map: skyMap(), side: T.BackSide, fog: false, depthWrite: false }));
   scene.add(sky);
-  scene.background = new T.Color(0x965e62);
-  scene.fog = new T.FogExp2(0xb38483, 0.026);
-  const sun = new T.DirectionalLight(0xffd09d, 3.1);
-  sun.position.set(-29, 32, -29);
+  const dusk = new T.Color(0x544448);
+  const deep = new T.Color(0x1a2330);
+  scene.background = dusk;
+  scene.fog = new T.FogExp2(dusk, 0.019);
+  const sun = new T.DirectionalLight(0xffaa79, 2.15);
+  sun.position.set(-38, 24, -42);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 0.1, far: 125 });
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.normalBias = 0.03;
   sun.shadow.bias = -0.00025;
-  scene.add(sun, new T.HemisphereLight(0xd6e0ff, 0xaa8186, 2.05));
-  const disc = new T.Mesh(new T.CircleGeometry(9, 64),
-    new T.MeshBasicMaterial({ color: 0xffe1ae, fog: false, toneMapped: false }));
-  disc.position.set(-45, 14, -145);
+  const ambient = new T.HemisphereLight(0xbdcee9, 0x826e67, 1.02);
+  const torch = new T.PointLight(0xffad5c, 5, 6);
+  scene.add(sun, ambient, torch);
+  const rim = new T.DirectionalLight(0xa5c7e1, 0.75);
+  rim.position.set(12, 5, 9);
+  scene.add(rim);
+  const disc = new T.Mesh(new T.CircleGeometry(8, 64),
+    new T.MeshBasicMaterial({ color: 0xff8b56, fog: false, toneMapped: false }));
+  disc.position.set(-34, 17, -145);
   scene.add(disc);
 
   function pillar(x, y, z, h, w) {
@@ -117,7 +129,7 @@ export function buildWorld(scene) {
       const px = x + Math.sin(a) * r;
       const pz = z + Math.cos(a) * r;
       bar(iron, px, y - 3, pz, r * 0.42, 3.2, 0.2, 0, a);
-      put(block, light, j % 3 ? 0xb07350 : warm, px, y - 3, pz, r * 0.14, 2.7, 0.24, 0, a);
+      if (j === 3 || j === 0) put(block, light, 0x96573c, px, y - 3, pz, r * 0.14, 2.7, 0.24, 0, a);
       put(point, plaster, slate, px, y + 1.4, pz, r * 0.55, 3.2, r * 0.55);
     }
   }
@@ -157,25 +169,18 @@ export function buildWorld(scene) {
     solid(x, y, z, 0.33, 2, 0.33);
     rod(iron, x, y + 0.57, z, 0.16, 1.16, 0.16);
     for (const dy of [0.13, 1.1, 1.73]) rod(brass, x, y + dy, z, 0.49, 0.13, 0.49);
-    put(round, light, warm, x, y + 1.41, z, 0.32, 0.56, 0.32);
+    put(round, light, warm, x, y + 1.41, z, 0.24, 0.47, 0.24);
+    for (const angle of [0, pi / 2]) {
+      bar(iron, x, y + 1.4, z, 0.03, 0.56, 0.35, 0, angle);
+    }
     put(point, metal, iron, x, y + 1.96, z, 0.56, 0.4, 0.56);
     for (const dx of [-0.16, 0.16]) bar(iron, x + dx, y + 1.4, z, 0.045, 0.6, 0.06);
   }
 
-  function wheel(x, y, z, radius) {
-    put(ring, metal, brass, x, y, z, radius, radius, radius * 1.8);
-    rod(iron, x, y, z, 0.52, 0.5, 0.52, pi / 2);
-    for (let i = 0; i < 24; i++) {
-      const a = i * pi / 12;
-      if (i < 4) bar(iron, x, y, z, radius * 2, 0.11, 0.14, 0, 0, a * 3);
-      bar(brass, x + Math.cos(a) * radius, y + Math.sin(a) * radius, z, 0.2, 0.13, 0.22, 0, 0, a);
-    }
-  }
-  // A winch at each landing and a pair of transmission wheels at the bridge.
-  wheel(-8.5, -6.48, -10.28, 0.82);
-  wheel(8.5, 8.66, -10.18, 0.49);
+  // Bearing blocks sit outside the openings so the rider can step through.
+  bar(iron, -10.1, -3.46, -9.6, 0.33, 9.2, 0.45);
+  bar(iron, 9.58, 8.37, -10.18, 0.24, 0.85, 0.28);
   for (const side of [-1, 1]) {
-    wheel(side * 4.8, 1.25, -7.15, 1.12);
     bar(iron, side * 4.8, 0.5, -7.3, 0.48, 1.56, 0.55);
     bar(brass, side * 6.65, 0.25, -6.8, 3.65, 0.12, 0.12);
     for (let i = 0; i < 22; i++) {
@@ -215,16 +220,17 @@ export function buildWorld(scene) {
   for (const p of paths) {
     if (p.area === 'bridge') continue;
     const width = p.right - p.left, length = p.south - p.north;
-    const nx = p.across ? 22 : Math.ceil(width / 1.65);
-    const nz = p.rise && !p.across ? Math.ceil(length * 2) : Math.ceil(length / 1.28);
+    const plaza = p.area === 'square';
+    const nx = plaza ? 16 : Math.ceil(width / (p.across ? 0.5 : 1.65));
+    const nz = plaza ? 19 : Math.ceil(length / (p.rise && !p.across ? 0.5 : 1.28));
     const dx = width / nx, dz = length / nz;
     for (let i = 0; i < nx; i++) {
       for (let j = 0; j < nz; j++) {
         const x = p.left + (i + 0.5) * dx, z = p.north + (j + 0.5) * dz;
         const y = elevation(p, x, z);
-        if (p.area === 'square' && Math.abs(x) < 3.06 && Math.abs(z - 2) < 2.4) continue;
+        if (plaza && Math.abs(x) < 3.75 && Math.abs(z - 2) < 4) continue;
         const border = i === 0 || i === nx - 1 || j === 0 || j === nz - 1;
-        const tint = new T.Color(y < 0 ? 0x9994a2 : 0xd5cfc8).multiplyScalar((border && !p.rise ? 0.72 : 0.94) + random() * 0.25);
+        const tint = new T.Color(y < 0 ? 0x989597 : 0xb9b6af).multiplyScalar((border && !p.rise ? 0.68 : 0.86) + random() * 0.32);
         slab(tint, x, y - 0.58, z, dx - 0.009, 1.16, dz - 0.009);
         if (border && !p.rise && random() < 0.52) {
           for (let k = 0; k < 5; k++) {
@@ -235,18 +241,13 @@ export function buildWorld(scene) {
     }
     if (!p.rise) {
       const x = (p.left + p.right) / 2, z = (p.south + p.north) / 2;
-      const top = p.area === 'square' ? -10 : p.height - 1;
-      solid(x, -34, z, width, 34 + p.height, length);
+      const top = plaza ? -11.2 : p.height - 1;
+      solid(x, -34, z, width, 34 + (plaza ? -10 : p.height), length);
       slab(0x978d84, x, top - 17, z, width - 0.35, 34, length - 0.35);
-      if (p.area === 'square') {
-        for (const sign of [-1, 1]) {
-          slab(bone, sign * 7, -5.5, z, 5.9, 9.2, length - 0.15);
-          slab(bone, 0, -5.5, z + sign * 7.6, 8.3, 9.2, 3.7);
-          for (let j = 0; j < 7; j++) {
-            box(0x704737, sign * 1.86, -9.1, -2.4 + j * 1.38, 2.65, 1.8, 0.43);
-            box(0xa97850, sign * 1.86, -8.68, -2.85 + j * 1.38, 2.65, 0.16, 0.65);
-          }
-        }
+      if (plaza) {
+        slab(bone, 7.38, -5.5, z, 5.08, 9, length - 0.15);
+        slab(bone, -7.38, -5.5, 0, 5.08, 9, 13.85);
+        slab(bone, 0, -5.5, -6, 10, 9, 2);
       } else {
         box(slate, x, p.height - 1, z, width + 0.14, 0.32, length + 0.14);
       }
@@ -283,21 +284,81 @@ export function buildWorld(scene) {
     for (let i = 0; i < 5; i++) {
       bar(brass, sign * (4 + i * 1.25), 0.024, 4, 0.42, 0.025, 0.42, 0, pi / 4);
     }
-    // Name tablets along the shaft, progressively shortened toward its base.
-    for (let row = 0; row < 6; row++) {
-      for (let col = 0; col < 4; col++) {
-        const z = -9.7 + col * 0.78;
-        const y = row * 1.34 - 7.34;
-        slab(bone, -8.5 + sign * 1.27, y, z, 0.28, 1.26, 0.73);
-        for (let k = 0; k <= row; k++) {
-          bar(iron, -8.5 + sign * 1.12, y + 0.33 - k * 0.12, z, 0.025, 0.04, 0.48 - random() * 0.25);
-        }
+    rod(iron, -8.5 + sign, -3.5, -9.81, 0.12, 10, 0.12);
+  }
+  // Buttresses and blind lancets along the southern face of the White Tower.
+  for (let i = 0; i < 6; i++) {
+    const x = 11 + i * 2.76;
+    slab(0x918b86, x, -2.8, -9.63, 0.74, 19.5, 1.08);
+    for (const y of [-1.45, 4.36, 6.4]) {
+      box(slate, x, y, -9.61, 0.97, 0.28, 1.29);
+      bar(brass, x, y + 0.16, -9.61, 0.89, 0.07, 1.27);
+    }
+    for (let j = 0; j < 2; j++) {
+      const px = x + 0.96 + j * 0.81;
+      box(0x20232d, px, 1.76, -9.83, 0.59, 6.96, 0.12);
+      bar(iron, px, 1.81, -9.69, 0.07, 6.69, 0.1);
+      for (const sign of [-1, 1]) {
+        slab(bone, px + sign * 0.19, 5.01, -9.66, 0.17, 0.91, 0.2, 0, 0, sign * 0.43);
+      }
+      for (let k = 0; k < 4; k++) {
+        bar(iron, px, 0.1 + k * 1.27, -9.66, 0.75, 0.07, 0.14);
       }
     }
-    rod(iron, -8.5 + sign, -3.5, -8.5, 0.12, 10, 0.12);
+  }
+  // A nursery doorway still bears the children's heights.
+  for (const x of [22.56, 25.44]) {
+    slab(bone, x, 5.52, 1.82, 0.52, 3.24, 0.68);
+    solid(x, 4, 1.82, 0.52, 3.24, 0.68);
+    for (let j = 0; j < 7; j++) {
+      bar(0x392b22, x, 4.68 + j * 0.145, 2.16, 0.18 + (j % 3) * 0.09, 0.029, 0.041);
+    }
+  }
+  slab(bone, 24, 7.15, 1.82, 3.78, 0.43, 0.76);
+  solid(24, 6.94, 1.82, 3.78, 0.43, 0.76);
+
+  // Slumped roof ash, chips and fallen copings accumulate along exposed edges.
+  const rubble = randomSource(237);
+  function scree(x, y, z, scale) {
+    for (let j = 0; j < 15; j++) {
+      const size = (0.12 + rubble() ** 3 * 0.73) * scale;
+      const px = x + (rubble() - 0.5) * scale * 1.54;
+      const pz = z + (rubble() - 0.5) * scale * 2.48;
+      put(rock, stone, j % 4 ? bone : 0x827b71, px, y, pz,
+        size * 1.5, size * 0.68, size * 1.22, 0, rubble() * pi, rubble() * 0.36);
+    }
+  }
+  const link = new T.TorusGeometry(1, 0.165, 5, 12);
+  for (const sign of [-1, 1]) {
+    for (const z of [-5, -3, 0, 8, 10.8]) scree(sign * 9.4, 0, z, 1.14);
+    for (const x of [11, 16, 20, 24.5]) scree(sign * x, sign * 8, -16.45, 0.93);
+    for (const z of [-30, -32, -34]) scree(-23.5 + sign * 5, -12, z, 1.35);
+    for (const z of [-21, -25]) scree(sign * 5, 0, z, 1.37);
+    for (let j = 0; j < 4; j++) {
+      const x = sign * (5.24 + j);
+      const h = 0.2 + rubble() * 0.96;
+      slab(bone, x, h / 2, 11.86, 0.92, h, 0.54, 0, 0, -sign * 0.12);
+      solid(x, 0, 11.86, 0.92, h, 0.54);
+      scree(x, 0, 11.05, 0.86);
+    }
+    // Tension chains drape between the stone towers high over the ravine.
+    const run = sign > 0 ? 8.66 : 6.66;
+    const depth = sign > 0 ? 9.6 : 22.7;
+    const span = Math.hypot(run, depth);
+    const count = Math.ceil(span / 0.26);
+    for (let j = 0; j <= count; j++) {
+      const f = j / count;
+      const x = sign * (2.94 + run * f);
+      const y = 1.64 + 1.6 * f + 8.1 * f * f;
+      const z = -7.3 - depth * f;
+      const angle = Math.atan2(1.6 + 16.2 * f, span);
+      const length = Math.hypot(span, 1.6 + 16.2 * f) / count;
+      put(link, metal, iron, x, y, z, length * 0.69, 0.122, 0.18,
+        0, sign * Math.atan2(depth, run), sign * angle);
+    }
   }
   const glass = roseWindow();
-  const stained = new T.MeshBasicMaterial({ map: glass, toneMapped: false });
+  const stained = new T.MeshBasicMaterial({ map: glass, toneMapped: false, color: 0xc6ced9, side: T.DoubleSide });
   function windowAt(x, y, z, r, horizontal) {
     const mesh = new T.Mesh(new T.CircleGeometry(r, 80), stained);
     mesh.position.set(x, y, z);
@@ -345,9 +406,38 @@ export function buildWorld(scene) {
     scene.add(obj);
     return obj;
   }
-  bar(0xe3af62, 0, 0, 0, 1.9, 0.16, 0.14);
-  bar(brass, 0.58, 0.12, 0, 0.14, 0.25, 0.25);
+  function wheel(x, y, z, radius) {
+    put(ring, metal, brass, 0, 0, 0, radius, radius, radius * 1.8);
+    rod(iron, 0, 0, 0, 0.44, 0.52, 0.44, pi / 2);
+    for (let i = 0; i < 24; i++) {
+      const a = i * pi / 12;
+      if (i < 4) bar(iron, 0, 0, 0, radius * 2, 0.11, 0.14, 0, 0, a * 3);
+      bar(brass, Math.cos(a) * radius, Math.sin(a) * radius, 0, 0.2, 0.13, 0.22, 0, 0, a);
+    }
+    return group(x, y, z);
+  }
+  const gears = {
+    lift: wheel(-10.1, 0.74, -9.36, 0.72),
+    ladder: wheel(9.58, 8.72, -10, 0.49),
+    west: wheel(-4.8, 1.25, -7.15, 1.12),
+    east: wheel(4.8, 1.25, -7.15, 1.12),
+  };
+  // The cut-out on the pin matches the bronze socket on the rest bell.
+  bar(0xe3af62, 0, -0.078, 0, 1.9, 0.14, 0.17);
+  bar(0xe3af62, -0.25, 0.064, 0, 1.4, 0.14, 0.17);
+  bar(0xe3af62, 0.81, 0.064, 0, 0.28, 0.14, 0.17);
   const pin = group(-17, -6.72, -13.8);
+  const [restX, restY, restZ] = sites.rest;
+  bar(brass, restX, restY + 0.67, restZ + 0.49, 2.65, 0.61, 0.3);
+  bar(iron, restX, restY + 0.67, restZ + 0.65, 2, 0.33, 0.05);
+  bar(brass, restX + 0.56, restY + 0.8, restZ + 0.69, 0.2, 0.24, 0.12);
+  flush(scene);
+  for (let i = 0; i < 8; i++) {
+    const length = 0.28 + random() * 0.57;
+    put(point, metal, 0xb0d6e5, 0.093 * i - 0.32, -length / 2, 0, 0.116, length, 0.17, pi);
+  }
+  bar(0xa3bbc9, 0, 0, 0, 0.84, 0.21, 0.19);
+  const frost = group(16.05, 9.32, -13.41);
 
   const bells = {};
   const profile = [[0.14,0],[0.48,-0.08],[0.63,-0.26],[0.68,-0.53],[0.78,-1.2],
@@ -363,15 +453,22 @@ export function buildWorld(scene) {
     bar(iron, x, y + 4.18, z, 3.45, 0.32, 0.5);
     rod(brass, x + 1.05, y + 2.58, z + 0.55, 0.065, 3.25, 0.065);
     put(ring, metal, brass, x + 1.05, y + 0.97, z + 0.55, 0.19, 0.19, 0.85);
-    wheel(x, y + 4.26, z - 0.45, 0.63);
+    for (const sign of [-1, 1]) {
+      bar(brass, x + sign * 1.01, y + 3.81, z, 0.14, 0.91, 0.27, 0, 0, sign * pi / 4);
+      for (let j = 0; j < 4; j++) {
+        rod(brass, x + sign * 1.32, y + 1 + j * 0.94, z + 0.3, 0.1, 0.12, 0.1, pi / 2);
+      }
+    }
     flush(scene);
+    gears[id] = wheel(x, y + 4.26, z - 0.45, 0.63);
     put(bellShape, metal, id === 'birth' ? 0xe6bd76 : 0xb78558, 0, -0.25, 0, 1, 1, 1);
     for (const [r, dy] of [[0.63,-0.6],[0.74,-1.24],[0.79,-1.5],[1.2,-2.12]]) {
       put(ring, metal, 0xe9c48a, 0, dy, 0, r, r, r, pi / 2);
     }
+    bells[id] = group(x, y + 4, z);
     rod(brass, 0, -1.3, 0, 0.12, 2.55, 0.12);
     put(rock, metal, brass, 0, -2.64, 0, 0.42, 0.48, 0.42);
-    bells[id] = group(x, y + 4, z);
+    bells[id].clapper = group(x, y + 4, z);
   }
 
   for (let i = 0; i < 20; i++) {
@@ -381,7 +478,18 @@ export function buildWorld(scene) {
     bar(iron, x, -0.15, -5, 0.17, 0.36, 10);
     for (let i = 0; i < 10; i++) rod(brass, x, 0.05, -0.5 - i, 0.1, 0.07, 0.1);
   }
-  for (const angle of [-pi / 4, pi / 4]) bar(brass, 0, -0.4, -5, 0.28, 0.1, 5.6, 0, angle);
+  // Shallow inlay on the walking side faces the plaza until the bridge lands.
+  for (const angle of [-pi / 4, pi / 4]) bar(iron, 0, 0.004, -5, 0.21, 0.04, 5.6, 0, angle);
+  for (const z of [-0.5, -2.5, -7.5, -9.5]) {
+    bar(iron, 0, 0.014, z, 5, 0.041, 0.28);
+    for (let j = -3; j <= 3; j++) rod(brass, j * 0.72, 0.04, z, 0.12, 0.03, 0.12);
+  }
+  put(ring, metal, brass, 0, 0.024, -5, 1.61, 1.61, 0.83, pi / 2);
+  put(ring, metal, brass, 0, 0.024, -5, 0.87, 0.87, 0.83, pi / 2);
+  for (let i = 0; i < 12; i++) {
+    const angle = i * pi / 6;
+    bar(brass, Math.cos(angle) * 1.26, 0.025, -5 + Math.sin(angle) * 1.26, 0.7, 0.034, 0.09, 0, -angle);
+  }
   const bridge = group(0, 0, -7);
   const bolts = [];
   for (const sign of [-1, 1]) {
@@ -397,6 +505,11 @@ export function buildWorld(scene) {
   box(0x75523e, 0, -0.15, 0, 2.16, 0.3, 3);
   for (const x of [-0.97, 0.97]) bar(brass, x, 0.02, 0, 0.16, 0.07, 3);
   const lift = group(-8.5, -8, -8.5);
+  for (let i = 0; i < 4; i++) bar(i === 0 ? brass : iron, 0, i * 0.26, 0, 0.72, 0.24, 0.51);
+  const counterweight = group(-10.82, -1, -9.36);
+  const cable = new T.Mesh(new T.CylinderGeometry(0.047, 0.047, 1, 8), metal);
+  cable.position.set(-10.82, 0, -9.36);
+  scene.add(cable);
 
   const markerMaterial = new T.SpriteMaterial({
     map: canvasMap(96, g => {
@@ -413,12 +526,12 @@ export function buildWorld(scene) {
     depthWrite: false, toneMapped: false,
   });
   const markers = [];
-  for (const id of ['ladder', 'lift', 'pin', 'birth', 'rest', 'line']) {
+  for (const id of ['ladder', 'lift', 'pin', 'birth', 'rest', 'line', 'lookUp', 'mason', 'name', 'number']) {
     const [x, y, z] = sites[id];
     const sprite = new T.Sprite(markerMaterial);
     sprite.position.set(x, y, z);
     sprite.scale.setScalar(0.72);
-    markers.push({ id, sprite, top: y + ({ pin: 3.95, birth: 5.65, rest: 5.65 }[id] ?? 2.1) });
+    markers.push({ id, sprite, top: y + ({ pin: 3.95, birth: 5.65, rest: 5.65, lookUp: 2.7 }[id] ?? 2.35) });
     scene.add(sprite);
   }
 
@@ -426,7 +539,7 @@ export function buildWorld(scene) {
   const coords = new Float32Array(1300 * 3);
   for (let i = 0; i < coords.length; i++) coords[i] = random() * 40 - 20;
   flakes.setAttribute('position', new T.BufferAttribute(coords, 3));
-  const snow = new T.Points(flakes, new T.PointsMaterial({ color: 0xffebcc, size: 0.051, transparent: true, opacity: 0.78, depthWrite: false }));
+  const snow = new T.Points(flakes, new T.PointsMaterial({ color: 0xc6bdad, size: 0.047, transparent: true, opacity: 0.73, depthWrite: false }));
   scene.add(snow);
   const glow = canvasMap(64, (g) => {
     const gradient = g.createRadialGradient(32,32,0,32,32,32);
@@ -447,17 +560,22 @@ export function buildWorld(scene) {
     }
   });
   halos.setAttribute('position', new T.Float32BufferAttribute(lamps, 3));
-  scene.add(new T.Points(halos, new T.PointsMaterial({ size: 3, map: glow, transparent: true, depthWrite: false, blending: T.AdditiveBlending })));
+  const flames = new T.Points(halos, new T.PointsMaterial({ size: 5, map: glow, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+  scene.add(flames);
 
-  function animate(time, dt, player, state) {
+  function animate(time, dt, player, state, area, hideMarkers) {
     for (const { id, sprite, top } of markers) {
       sprite.position.y = top + 0.11 * Math.sin(time * 2.3);
-      sprite.visible = sprite.position.distanceTo(player) < 19 &&
+      sprite.visible = !hideMarkers && sprite.position.distanceTo(player) < 19 &&
+        (id !== 'lookUp' || area === 'nave') &&
         !(id === 'pin' && state.f068_pin !== '門栓') &&
         !(id === 'birth' && state.f068_birth_rung) &&
         !(id === 'rest' && state.f068_rest_rung) &&
         !(id === 'line' && state.reached);
     }
+    counterweight.position.y = -9.35 - lift.position.y;
+    cable.scale.y = -counterweight.position.y;
+    cable.position.y = 0.74 + counterweight.position.y / 2;
     sky.position.copy(player);
     snow.position.copy(player);
     const wind = 1.3 + 0.7 * Math.sin(time * 0.8);
@@ -471,9 +589,17 @@ export function buildWorld(scene) {
     }
     flakes.attributes.position.needsUpdate = true;
     const depth = T.MathUtils.smoothstep(-player.y, 0, 10);
-    scene.fog.color.set(0xb38483).lerp(new T.Color(0x343b56), depth);
-    scene.fog.density = 0.026 + depth * 0.024;
-    sun.intensity = 3.1 - depth * 2;
+    scene.fog.color.copy(dusk).lerp(deep, depth);
+    scene.fog.density = 0.019 + depth * 0.034;
+    sun.intensity = 1.92 - depth * 1.49;
+    ambient.intensity = 1.02 - depth * 0.31;
+    const flicker = 0.94 + 0.04 * Math.sin(time * 7) + 0.03 * Math.sin(time * 13);
+    flames.material.opacity = flicker;
+    torch.position.copy(player);
+    torch.position.y += 1.65;
+    torch.intensity = (2.8 + depth * 4) * flicker;
+    snow.visible = area !== 'nave' && !hideMarkers;
+    snow.material.opacity = 0.72 * (1 - depth * 0.97);
   }
-  return { animate, bridge, bolts, ladder, lift, pin, bells, sun, obstacles, skylight };
+  return { animate, bridge, bolts, ladder, lift, pin, frost, bells, gears, sun, obstacles, skylight };
 }

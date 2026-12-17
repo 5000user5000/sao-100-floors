@@ -1,6 +1,6 @@
 // Original hooded wayfarer · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
-import { canvasMap } from './materials.js';
+import { canvasMap, randomSource } from './materials.js';
 
 export function traveler(scene) {
   const body = new T.Group();
@@ -8,7 +8,7 @@ export function traveler(scene) {
   const cloth = new T.MeshStandardMaterial({ color: 0x223144, roughness: 0.88 });
   const leather = new T.MeshStandardMaterial({ color: 0x402d29 });
   const trim = new T.MeshStandardMaterial({ color: 0xe4b564, metalness: 0.55, roughness: 0.4 });
-  const red = new T.MeshStandardMaterial({ color: 0xab3235, roughness: 0.86, side: T.DoubleSide });
+  const red = new T.MeshStandardMaterial({ color: 0x8f302b, roughness: 0.86 });
   const steel = new T.MeshStandardMaterial({ color: 0x9dabb9, metalness: 0.38 });
   const sphere = new T.SphereGeometry(1, 18, 14);
   const box = new T.BoxGeometry();
@@ -45,10 +45,30 @@ export function traveler(scene) {
   part(body, sphere, red, 0,1.39,0,0.292,0.14,0.235);
   part(body, sphere, cloth, 0,1.61,0,0.225,0.265,0.233);
   part(body, sphere, leather, 0,1.58,-0.113,0.177,0.184,0.15);
+  const weave = canvasMap(256, (g, size) => {
+    const random = randomSource(16);
+    g.fillStyle = '#862f2b';
+    g.fillRect(0, 0, size, size);
+    g.strokeStyle = '#ad7946';
+    g.lineWidth = 3;
+    g.strokeRect(10, 0, 236, 222);
+    g.strokeRect(15, 0, 226, 229);
+    g.beginPath();
+    g.arc(128, 76, 35, 0, 2 * Math.PI);
+    g.moveTo(128, 25);
+    g.lineTo(128, 164);
+    g.stroke();
+    for (let i = 0; i < 4200; i++) {
+      g.fillStyle = i % 4 ? '#221a203c' : '#dbb38455';
+      g.fillRect(random() * size, random() * size, 1, 3 + random() * 8);
+    }
+    for (let x = 0; x < size; x += 3) g.clearRect(x, 228 + random() * 29, 3, 30);
+  });
+  const mantle = new T.MeshStandardMaterial({ map: weave, alphaTest: 0.5, side: T.DoubleSide });
   const cape = new T.PlaneGeometry(1, 1, 12, 10);
   const positions = cape.attributes.position;
   const original = positions.array.slice();
-  part(body, cape, red, 0,1.4,0.17,1,1,1);
+  part(body, cape, mantle, 0,1.4,0.17,1,1,1);
   const sword = new T.Group();
   body.add(sword);
   sword.position.set(0,1.03,0.36);

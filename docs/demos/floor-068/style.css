@@ -1,5 +1,5 @@
 /* Floor 068 · MIT · AI-assisted · @5000user5000 */
-:root { color-scheme: dark; --gold: #f3d59b; --ink: #141925e3; }
+:root { color-scheme: dark; --gold: #e5c494; --ink: #111318e8; }
 * { box-sizing: border-box; }
 body {
   background: #1a1b26;
@@ -13,8 +13,8 @@ body {
 #view, #vignette { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
 #vignette {
   pointer-events: none;
-  background: radial-gradient(ellipse at center, transparent 51%, #10101e59),
-    linear-gradient(#11162987, transparent 22%, transparent 72%, #131629a8);
+  background: radial-gradient(ellipse at center, transparent 47%, #090b10a3),
+    linear-gradient(#0d11174f, transparent 24%, transparent 68%, #0d1016aa);
 }
 header, nav, #quest, #controls, #notice, #action, #stick { position: fixed; }
 header, nav, #bells, #options { display: flex; align-items: center; gap: 10px; }
@@ -40,7 +40,7 @@ h1 { font-size: 27px; line-height: 1.4; }
 nav { top: 28px; right: 30px; }
 button {
   color: inherit;
-  background: #181d2bc9;
+  background: #121419bc;
   border: 1px solid #ead5a55e;
   padding: 9px 15px;
   font: inherit;

@@ -1,5 +1,5 @@
 floor: 68
-map_version: "0.2"
+map_version: "0.3"
 name_zh: "鐸瓦倫・鐘聲相應之地"
 name_en: "Dolvarren · Where Bells Answer"
 ai_assisted: true
@@ -39,7 +39,11 @@ locations:
     name: 舊井街
     height_m: -26
     prototype_xyz: [-24, -4, 4]
-    landmark: 石階沿屋頂外緣下行，到斷拱轉北。
+    landmark: 井旁的石碑記著洛恩的生平。過斷拱往北到名冊庫，井南另有石階通往屋頂下。
+  nave:
+    name: 井下聖堂
+    prototype_xyz: [0, -10, 3.5]
+    landmark: 長椅間可仰望廣場的藍窗，鉛條旁的裂痕在上下兩面都看得見。
   archive:
     name: 名冊庫
     height_m: -39
@@ -66,6 +70,7 @@ routes:
   arrival: [hearth, square]
   upper: [square, court, tower]
   lower: [square, well, archive, vault]
+  optional_detour: [well, nave]
   crossing:
     path: [square, bridge, hall]
     requires_all: [f068_birth_rung, f068_rest_rung]
@@ -101,3 +106,9 @@ interactions:
     requires: {f068_pin: 已裝回}
     set: {f068_rest_rung: true}
 repeat_bell: 僅播放鐘聲與鐘體擺動。兩側鎖銷與橋面位置依已敲響的鐘決定。
+
+# 沿途可選讀，與通行條件獨立。升降井由下往上以相反順序呈現。
+inscriptions:
+  - {at: well, prototype_xyz: [-25.8, -4, 5.65], subject: 石匠洛恩的生平}
+  - {at: vault, prototype_xyz: [-21.15, -9.45, -21], subject: 伊芙}
+  - {at: vault, prototype_xyz: [-25.92, -11.27, -26], subject: "417"}
