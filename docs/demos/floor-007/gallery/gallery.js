@@ -85,13 +85,18 @@ function setAnimating(on) {
   $('anim').setAttribute('aria-pressed', String(state.animating));
 }
 
+// request token 防競態：快速連點／hash 連跳時，只有最後一次 choose 可以
+// 上場景、寫訊息與同步清單／hash；先發後到的舊請求直接丟棄，不覆蓋新選擇。
+let chooseRequest = 0;
 async function choose(id, form = state.form) {
+  const request = ++chooseRequest;
   const entry = catalogue.find((e) => e.id === id) ?? catalogue[0];
   state.id = entry.id;
   state.form = Math.min(form, entry.forms.length - 1);
   msgEl.textContent = '載入中…';
   try {
     const preview = await getPreview(entry.id, state.form);
+    if (request !== chooseRequest) return;
     if (state.current) scene.remove(state.current.model);
     state.current = preview;
     scene.add(preview.model);
@@ -106,9 +111,11 @@ async function choose(id, form = state.form) {
     setAnimating(state.animating);
     render();
   } catch (err) {
+    if (request !== chooseRequest) return;
     console.warn('圖鑑載入失敗', err);
     msgEl.textContent = `載入失敗：${err.message}（本地快照缺大廳／NPC 檔時屬預期，推送後在 repo 內可開）`;
   }
+  if (request !== chooseRequest) return;
   for (const btn of listEl.children) btn.setAttribute('aria-pressed', String(btn.dataset.id === state.id));
   $('form').textContent = `造型：${entry.forms[state.form]}`;
   $('form').disabled = entry.forms.length < 2;

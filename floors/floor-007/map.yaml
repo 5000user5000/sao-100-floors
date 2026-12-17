@@ -105,16 +105,16 @@ landmarks:
     floor_z: 0
     top_z: 14
     provisional: true
-    note: "唯一轉移門，位於萊克西奧圓形主街區圓心、樓層東偏北邊緣；新到玩家第一安全區，座標與 lexio 地標同點 provisional"
+    note: "唯一轉移門，位於萊克西奧圓形主街區圓心、樓層東偏北邊緣；新到玩家第一安全區，座標與 lexio 地標同點 provisional；items.yaml quest_sealed_ledger deliver_to「轉移門」即指此點，護送至此完成交接（flag_f007_ledger_delivered_up）"
   - id: "ledger_handover"
-    name_zh: "封蠟帳本商隊交接點"
+    name_zh: "賭場北側商隊集結廣場"
     kind: "handover_point"
     x: 0
     y: 78
     floor_z: 0
     top_z: 14
     provisional: true
-    note: "賭場北側廣場；封蠟帳本交付點（items.yaml quest_sealed_ledger deliver_to），不是第二座轉移門，Demo 任務距離不變"
+    note: "賭場北側廣場，商隊集結與貨物清點點（provisional）；不是第二座轉移門，也不是封蠟帳本交付點——帳本 deliver_to 為萊克西奧圓心的 teleport_gate，舊版誤標於此座標，本版更正"
 
 routes:
   # 路線定義以 README lore 為準（2026-12-15 層主拍板 a）：雙路線終點同為迷宮塔，
@@ -130,7 +130,7 @@ routes:
     segments:
       - from: "lexio"
         to: "volupta_arena"
-        note: "萊克西奧南行進沃爾普塔，商隊與觀光客主線；下層商隊耐熱香料經此運入"
+        note: "起點 lexio 圓心即 teleport_gate（128, 118，唯一轉移門）；萊克西奧南行進沃爾普塔，商隊與觀光客主線，下層商隊耐熱香料經此運入，封蠟帳本亦護送至此轉移門交付"
       - from: "volupta_arena"
         to: "volupta_harbor"
         note: "穿城往西南海濱平坦帶，地形平坦、怪物稀少"
