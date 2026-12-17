@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { AincradClock } from '../../shared/sky/sky-core.js';
-import { AincradSky, loadStarData, loadPreset, createBlockedProxy } from '../../shared/sky/sky-render.js';
+import { AincradSky, loadStarData, loadPreset } from '../../shared/sky/sky-render.js';
 import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
 
 const SPEC = {
@@ -255,6 +255,69 @@ function softRadialTexture(innerRgba, outerRgba, midStop = 0.45, midRgba = inner
   return tex;
 }
 
+function mistCurtainTexture() {
+  let s = 5177;
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 256, 256);
+
+  // Layered wispy steam plumes: richer near lower side brass nozzles, airy across mid-corridor,
+  // tapering softly clear near the upper center so the hanging copper bell stays crisp.
+  const puffs = [
+    // Side nozzle plumes (left & right lower-mid)
+    [42, 196, 86, 0.34], [214, 196, 86, 0.34],
+    [66, 152, 78, 0.28], [190, 152, 78, 0.28],
+    [54, 114, 66, 0.20], [202, 114, 66, 0.20],
+    // Low-drifting floor-to-waist mist across the threshold
+    [128, 206, 98, 0.30], [92, 178, 76, 0.24], [164, 178, 76, 0.24],
+    [128, 146, 82, 0.20], [104, 116, 62, 0.13], [152, 116, 62, 0.13],
+  ];
+  for (let i = 0; i < 18; i++) {
+    const px = 38 + r() * 180;
+    const py = 96 + r() * 132;
+    const rad = 36 + r() * 52;
+    const edgeWeight = 0.72 + 0.55 * (Math.abs(px - 128) / 128);
+    const lowWeight = clamp((py - 72) / 160, 0.15, 1.0);
+    puffs.push([px, py, rad, 0.10 * edgeWeight * lowWeight]);
+  }
+  for (const [x, y, rad, a] of puffs) {
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, `rgba(232, 244, 240, ${a.toFixed(3)})`);
+    gr.addColorStop(0.5, `rgba(222, 238, 234, ${(a * 0.45).toFixed(3)})`);
+    gr.addColorStop(1, 'rgba(216, 234, 230, 0)');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(x, y, rad, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // Soft perimeter feather so quad edges are completely invisible from every angle
+  g.globalCompositeOperation = 'destination-in';
+  const vMask = g.createLinearGradient(0, 0, 0, 256);
+  vMask.addColorStop(0.0, 'rgba(255,255,255,0)');
+  vMask.addColorStop(0.16, 'rgba(255,255,255,0.28)');
+  vMask.addColorStop(0.42, 'rgba(255,255,255,0.85)');
+  vMask.addColorStop(0.86, 'rgba(255,255,255,1)');
+  vMask.addColorStop(1.0, 'rgba(255,255,255,0)');
+  g.fillStyle = vMask;
+  g.fillRect(0, 0, 256, 256);
+
+  const hMask = g.createLinearGradient(0, 0, 256, 0);
+  hMask.addColorStop(0.0, 'rgba(255,255,255,0)');
+  hMask.addColorStop(0.10, 'rgba(255,255,255,1)');
+  hMask.addColorStop(0.90, 'rgba(255,255,255,1)');
+  hMask.addColorStop(1.0, 'rgba(255,255,255,0)');
+  g.fillStyle = hMask;
+  g.fillRect(0, 0, 256, 256);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // ─── Main World Entry ────────────────────────────────────────────────────────
 export async function startWorld() {
   const $ = (id) => document.getElementById(id);
@@ -274,6 +337,7 @@ export async function startWorld() {
 
   let steamMat = null;
   let innerSteamMat = null;
+  let northEntrySteamMat = null;
   let isPortrait = false;
   let lastViewW = 0;
   let lastViewH = 0;
@@ -302,6 +366,9 @@ export async function startWorld() {
     }
     if (innerSteamMat) {
       innerSteamMat.size = isPortrait ? 0.92 : 1.18;
+    }
+    if (northEntrySteamMat) {
+      northEntrySteamMat.size = isPortrait ? 1.26 : 1.56;
     }
   }
   syncViewport(true);
@@ -339,30 +406,45 @@ export async function startWorld() {
 
   // ─── Shared Sky (docs/shared/sky, relative path) ──────────────────────────
   let sky = null;
-  let blockedCeilingMat = null;
   const skyClock = new AincradClock(); // Real time (JST) by default
   let skyPreviewMode = 0; // 0: real JST, 1: night preview, 2: noon preview
 
   async function initSharedSky() {
     try {
       await loadStarData();
-      const preset = await loadPreset('../../shared/sky/presets/floor-005.json');
-      sky = new AincradSky({ renderer, scene, camera, preset });
-      const blockedCeiling = createBlockedProxy(preset, { color: 0xccd8d6 });
-      blockedCeiling.traverse((o) => {
-        if (o.isMesh && o.material) {
-          // Distant 360 m skylight rim: decouple from local gate/cavern fog so looking south
-          // from the gate keeps the plaza sky bright & airy; the outer belt is occluded by real cavern rock.
-          o.material.fog = false;
-          o.material.emissive?.setHex(0xbccac8);
-          o.material.emissiveIntensity = 0.72;
-          o.material.transparent = true;
-          o.material.opacity = 0.42;
-          o.material.depthWrite = false;
-          blockedCeilingMat = o.material;
-        }
-      });
-      scene.add(blockedCeiling);
+      const rawPreset = await loadPreset('../../shared/sky/presets/floor-005.json');
+      // Unify the Sterile Ring skylight dome across the full hemisphere so the sky has
+      // one consistent time-of-day gradient from every player position and viewing angle
+      // (outer belt is physically enclosed by 3D cavern rock, so no 360 m blocked proxy ring
+      // or distant crater projection disk creates position-dependent two-tone bands).
+      const skyPreset = {
+        ...rawPreset,
+        dome: {
+          ...rawPreset.dome,
+          areas: [
+            { shape: 'disk', center: [0, 0], radiusM: 500000, show: 'projection' },
+          ],
+          edgeFeatherM: 60,
+          seams: 0.0,
+        },
+        atmosphere: {
+          ...rawPreset.atmosphere,
+          exposure: 0.96,
+          tint: '#eef6f7',
+          gradient: {
+            mix: 0.30,
+            day: { zenith: '#5688a8', horizon: '#cfe0e2' },
+            dusk: { zenith: '#2a3e50', horizon: '#967c68' },
+            night: { zenith: '#07131c', horizon: '#122a33' },
+          },
+        },
+        fog: {
+          ...rawPreset.fog,
+          color: null, // derive natural time-of-day horizon haze rather than dark cavern #1b3d42
+          horizonHaze: 0.45,
+        },
+      };
+      sky = new AincradSky({ renderer, scene, camera, preset: skyPreset });
     } catch (err) {
       console.warn('[floor-005] Shared sky fallback:', err);
     }
@@ -806,6 +888,62 @@ export async function startWorld() {
   innerSteamParticles.visible = false;
   scene.add(innerSteamParticles);
 
+  // North entrance spill steam: warm corridor vapor spilling across the north threshold into the
+  // cool cavern so approaching the Fumigation Gate from the Glow Mat Belt clearly shows active mist
+  // without washing out or blocking the doorway frame, brass pipes, copper bell, or plaza beyond.
+  const northEntrySteamCount = 72;
+  const northEntrySteamGeo = new THREE.BufferGeometry();
+  const northEntrySteamPos = new Float32Array(northEntrySteamCount * 3);
+  const northEntrySteamVel = new Float32Array(northEntrySteamCount);
+  const pickNorthEntryX = () => {
+    if (rand() < 0.56) {
+      const side = rand() < 0.5 ? -1 : 1;
+      return side * (1.05 + rand() * 2.55);
+    }
+    return (rand() - 0.5) * 3.5;
+  };
+  for (let i = 0; i < northEntrySteamCount; i++) {
+    northEntrySteamPos[i * 3] = pickNorthEntryX();
+    northEntrySteamPos[i * 3 + 1] = 0.16 + rand() * 3.85;
+    northEntrySteamPos[i * 3 + 2] = SPEC.gateNorthZ - 1.7 + rand() * 6.0; // -43.2 .. -37.2
+    northEntrySteamVel[i] = 0.34 + rand() * 0.58;
+  }
+  northEntrySteamGeo.setAttribute('position', new THREE.BufferAttribute(northEntrySteamPos, 3));
+  northEntrySteamMat = new THREE.PointsMaterial({
+    map: steamTex,
+    color: 0x8fb5b0,
+    size: isPortrait ? 1.26 : 1.56,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+  });
+  const northEntrySteamParticles = new THREE.Points(northEntrySteamGeo, northEntrySteamMat);
+  scene.add(northEntrySteamParticles);
+
+  // Symmetrical low-density doorway mist veils near north & south brass nozzles:
+  // softly reveal corridor vapor against both the bright sunlit plaza and the dark cavern
+  // while fading smoothly on camera proximity and inside-gate depth (zero flat-plane pop).
+  const mistVeilTex = mistCurtainTexture();
+  const mistVeils = [
+    { z: -39.0, baseOpacity: 0.34, driftPhase: 0.0 },
+    { z: -33.0, baseOpacity: 0.24, driftPhase: 2.1 },
+  ].map((cfg) => {
+    const mat = new THREE.MeshBasicMaterial({
+      map: mistVeilTex,
+      color: 0x8fb5b0,
+      transparent: true,
+      opacity: cfg.baseOpacity,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.NormalBlending,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 5.4), mat);
+    mesh.position.set(0, 2.65, cfg.z);
+    scene.add(mesh);
+    return { ...cfg, mat, mesh };
+  });
+
   // ─── 3. Glow Mat Belt Outer Ring Segment (螢光菌毯外環一小段) ────────────
   // Continuous subdivided base ground covering both outer belt and plaza exterior (zero void gaps anywhere)
   const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(190, 210, 24, 26), ruinGroundMat);
@@ -1078,9 +1216,9 @@ export async function startWorld() {
     uGateFogColor: { value: new THREE.Color() },
     uBeltFogColor: { value: new THREE.Color() },
     uPlazaFogDensity: { value: SPEC.zones.plaza.fogDensity },
-    uGateFogDensity: { value: 0.008 },
+    uGateFogDensity: { value: 0.011 },
     uBeltFogDensity: { value: SPEC.zones.belt.fogDensity },
-    uDeepBeltFogAdd: { value: 0.007 },
+    uDeepBeltFogAdd: { value: 0.009 },
   };
 
   const patchedFogMaterials = new Set();
@@ -1157,7 +1295,7 @@ export async function startWorld() {
 
             float sfTauPlaza = sfRayLen * sfPlazaFrac * uPlazaFogDensity;
             float sfTauGate = sfRayLen * sfGateFrac * uGateFogDensity;
-            float sfTauBelt = sfRayLen * sfBeltFrac * ( uBeltFogDensity + uDeepBeltFogAdd * sfDeepBeltFrac );
+            float sfTauBelt = sfRayLen * sfBeltFrac * uBeltFogDensity + sfRayLen * sfDeepBeltFrac * uDeepBeltFogAdd;
             float sfTauTotal = sfTauPlaza + sfTauGate + sfTauBelt;
 
             vec3 sfFogColor = (
@@ -1168,7 +1306,7 @@ export async function startWorld() {
 
             float sfFogFactor = 1.0 - exp( - sfTauTotal * sfTauTotal );
             ${isAdditive
-              ? 'gl_FragColor.rgb *= ( 1.0 - sfFogFactor * 0.88 );'
+              ? 'gl_FragColor.rgb *= ( 1.0 - sfFogFactor * 0.985 );'
               : 'gl_FragColor.rgb = mix( gl_FragColor.rgb, sfFogColor, sfFogFactor );'
             }
           #endif`
@@ -1642,14 +1780,13 @@ export async function startWorld() {
   const gateFogNightCol = new THREE.Color(0x22363b);
   const gateFogLiveCol = new THREE.Color(0xc4d2cd);
   const beltFogCol = new THREE.Color(SPEC.zones.belt.fogColor);
-  const blockedDayCol = new THREE.Color(0xccd8d6);
-  const blockedNightCol = new THREE.Color(0x102026);
-  const blockedDayEm = new THREE.Color(0xbccac8);
-  const blockedNightEm = new THREE.Color(0x09161b);
-  const steamPlazaCol = new THREE.Color(0xd5ded8);
+  const steamPlazaCol = new THREE.Color(0xaec7c1);
   const steamBeltCol = new THREE.Color(0x6d9390);
-  const innerSteamPlazaCol = new THREE.Color(0xdfe6e0);
+  const innerSteamPlazaCol = new THREE.Color(0xc8dcd6);
   const innerSteamBeltCol = new THREE.Color(0x7aa09d);
+  const entryMistDayCol = new THREE.Color(0x8fb5b0);
+  const entryMistNorthCol = new THREE.Color(0x98bbb5);
+  const entryMistNightCol = new THREE.Color(0x223b40);
 
   let elapsed = 0;
   let lastZoneKey = 'plaza';
@@ -1728,11 +1865,6 @@ export async function startWorld() {
     limeWallMat.emissiveIntensity = lerp(0.22, 0.10, nightFactor);
     limeTrimMat.emissiveIntensity = lerp(0.18, 0.09, nightFactor);
 
-    if (blockedCeilingMat) {
-      blockedCeilingMat.color.copy(blockedDayCol).lerp(blockedNightCol, nightFactor);
-      blockedCeilingMat.emissive.copy(blockedDayEm).lerp(blockedNightEm, nightFactor);
-    }
-
     // Spatial ray-integrated fog uniforms: fog depends strictly on world geometry & ray segments,
     // never flipping density/color by player zone. Colors are uploaded in renderer.outputColorSpace
     // to match Three.js's post-colorspace fog_fragment pipeline identically.
@@ -1743,21 +1875,26 @@ export async function startWorld() {
     plazaFogLiveCol.getRGB(spatialFogUniforms.uPlazaFogColor.value, fogColorSpace);
     gateFogLiveCol.getRGB(spatialFogUniforms.uGateFogColor.value, fogColorSpace);
     beltFogCol.getRGB(spatialFogUniforms.uBeltFogColor.value, fogColorSpace);
-    spatialFogUniforms.uGateFogDensity.value = 0.008 + steamBoost * 0.010;
+    spatialFogUniforms.uGateFogDensity.value = 0.011 + steamBoost * 0.010;
 
     // Keep fallback scene.background & stock FogExp2 steady (day/night only, never tinted by outerMix)
     scene.fog.color.copy(plazaFogLiveCol);
     scene.fog.density = SPEC.zones.plaza.fogDensity;
     scene.background.copy(plazaFogLiveCol);
 
-    // Physical forward-scattering tint on gate steam: bright sunlit mist when backlit by the
-    // daytime plaza (including when looking south from outside the gate), cool dim mist toward cavern/night.
+    // Physical forward-scattering tint on gate steam: cool celadon-white vapor reads cleanly
+    // against both the bright sunlit plaza (looking south from belt) and dark cavern (looking north).
     camera.getWorldDirection(tmpVec);
     const targetLookNorth = smooth(-0.45, 0.45, -tmpVec.z); // 0 facing south (plaza), 1 facing north (belt)
     smoothLookNorth = lerp(smoothLookNorth, targetLookNorth, 1 - Math.exp(-dt * 8.0));
     const steamDarkMix = clamp(Math.max(smoothLookNorth, nightFactor * 0.85), 0, 1);
     steamMat.color.copy(steamPlazaCol).lerp(steamBeltCol, steamDarkMix);
     innerSteamMat.color.copy(innerSteamPlazaCol).lerp(innerSteamBeltCol, steamDarkMix);
+    tmpColorA.copy(entryMistDayCol).lerp(entryMistNorthCol, smoothLookNorth).lerp(entryMistNightCol, nightFactor * 0.85);
+    northEntrySteamMat.color.copy(tmpColorA);
+    for (const v of mistVeils) {
+      v.mat.color.copy(tmpColorA);
+    }
 
     // 3) Fumigation Gate transition detection, steam surge, bell & BGM crossfade
     const newZone = zoneAt(player.z);
@@ -1797,8 +1934,8 @@ export async function startWorld() {
 
     const steamSpeed = 1 + steamBoost * 1.45 + gateSteamDepth * 0.95;
     steamMat.opacity = clamp(
-      0.22 + gateSteamDepth * 0.36 + (0.35 + 0.65 * inGateFactor) * steamBoost * 0.16,
-      0.20,
+      0.28 + gateSteamDepth * 0.30 + (0.35 + 0.65 * inGateFactor) * steamBoost * 0.16,
+      0.26,
       0.68
     );
     steamMat.size = lerp(isPortrait ? 1.02 : 1.28, isPortrait ? 1.32 : 1.72, gateSteamDepth)
@@ -1809,6 +1946,22 @@ export async function startWorld() {
     innerSteamMat.size = lerp(isPortrait ? 0.92 : 1.18, isPortrait ? 1.18 : 1.52, gateSteamDepth)
       + steamBoost * (isPortrait ? 0.06 : 0.12);
     innerSteamParticles.visible = innerOpacity > 0.005;
+
+    // North threshold spill steam & symmetrical mist curtains: visible from outside either doorway,
+    // easing back inside the gate so approved inside-gate steam density is preserved without overexposure.
+    northEntrySteamMat.opacity = clamp(
+      lerp(0.34, 0.12, gateSteamDepth) + steamBoost * 0.06,
+      0.10,
+      0.40
+    );
+    northEntrySteamMat.size = (isPortrait ? 1.26 : 1.56) + steamBoost * (isPortrait ? 0.06 : 0.10);
+    for (const v of mistVeils) {
+      const distFade = smooth(0.65, 2.25, Math.abs(player.z - v.z));
+      const depthScale = lerp(1.0, 0.28, gateSteamDepth);
+      v.mat.opacity = v.baseOpacity * distFade * depthScale;
+      v.mesh.visible = v.mat.opacity > 0.005;
+      v.mesh.position.x = Math.sin(elapsed * 0.42 + v.driftPhase) * 0.22;
+    }
 
     const minClearR = isPortrait ? 1.45 : 1.0;
     const minClearRSq = minClearR * minClearR;
@@ -1828,7 +1981,7 @@ export async function startWorld() {
         px += Math.sin(elapsed * 1.45 + i * 1.17) * 0.22 * dt;
 
         // Part mist softly around camera lens so no single puff blankets a narrow portrait screen
-        if (inGateFactor > 0.05 && py > 0.7 && py < 2.75) {
+        if ((inGateFactor > 0.05 || Math.abs(player.z - SPEC.gateNorthZ) < 3.5) && py > 0.7 && py < 2.75) {
           const dx = px - player.x;
           const dz = pz - player.z;
           const dSq = dx * dx + dz * dz;
@@ -1858,6 +2011,9 @@ export async function startWorld() {
       stepSteam(innerSteamPos, innerSteamVel, innerSteamCount, 3.65, 0.26, pickInnerSteamX, SPEC.gateNorthZ + 0.8, gateLen - 1.6);
       innerSteamGeo.attributes.position.needsUpdate = true;
     }
+
+    stepSteam(northEntrySteamPos, northEntrySteamVel, northEntrySteamCount, 4.1, 0.16, pickNorthEntryX, SPEC.gateNorthZ - 1.7, 6.0);
+    northEntrySteamGeo.attributes.position.needsUpdate = true;
 
     // Gentle biological pulse for glowing mycelium mats & mushroom clusters
     for (let i = 0; i < glowingCapMats.length; i++) {
