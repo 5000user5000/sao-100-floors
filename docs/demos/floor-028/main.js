@@ -1139,7 +1139,7 @@ function updatePlayer(dt) {
   }
   // 可走範圍：狼之原（±lim）＋城門外的緩坡＋城牆內；出界就沿邊滑動
   const lim = MAP_HALF - 4;
-  const okPos = (x, z) => Math.abs(x) <= lim && z >= -lim && (z <= lim || (z <= TOWN.z1 - 1.6 && Math.abs(x) <= (z > TOWN.z0 ? TOWN.x1 - 1.6 : 60)));
+  const okPos = (x, z) => Math.abs(x) <= lim && z >= -lim && (z <= lim || (z <= TOWN.z1 - 1.6 && Math.abs(x) <= (z > TOWN.z0 ? TOWN.x1 - 1.6 : 60))) && !scenery.cliff?.blocks(x, z);   // 北側崖腳的崩積錐與崖壁
   if (!hallMode && !okPos(player.x, player.z)) {
     if (okPos(ox, player.z)) player.x = ox; else if (okPos(player.x, oz)) player.z = oz; else { player.x = ox; player.z = oz; }
   }
