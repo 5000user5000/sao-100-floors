@@ -62,6 +62,8 @@ const tdPropLoader = createPropLoader({
   basePath: "./models/props/",
   version: "td4j2v4",
   onMaterial: (mat, slug) => attachPropWeather(mat, slug),
+  // F-4f：畫質選單的當下值；道具貼圖載入時依它縮小，換檔要重新整理頁面才生效
+  getQuality: () => document.getElementById("selCloudQuality")?.value ?? "medium",
 });
 
 // 貼圖真實尺寸：TECH.md §1.1（由凸紋／磚皮／紋理線距實測推算）
