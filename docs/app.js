@@ -34,6 +34,7 @@ const COPY = {
     btnPlay3DBoss: (n) => `🌊 Link Start · 進入第 ${n} 層 3D 完整世界`,
     btnPlay3DF020: '☀️ Link Start · 試玩第 20 層太陽平原讀影 Demo',
     btnPlay3DF027: '🐉 Link Start · 試玩第 27 層龍眠呼吸週期 Demo',
+    btnPlay3DF068: '🔔 Link Start · 試玩第 68 層雙鐘開橋機制原型',
     btnPlay3DF032: '🌄 Link Start · 試玩第 32 層藏風谷晨市探索機制原型',
     btnWhitecat: '進入白貓小鎮 3D 漫遊',
     btnPlay3DF045: '💧 Link Start · 第 45 層琉璃水都 · 全層探索與澄階上城',
@@ -86,6 +87,7 @@ const COPY = {
     btnPlay3DBoss: (n) => `🌊 Link Start · Play 3D Floor ${String(n).padStart(3, '0')} World`,
     btnPlay3DF020: '☀️ Link Start · Play Floor 020 Sunlit Plains Demo',
     btnPlay3DF027: '🐉 Link Start · Play Floor 027 Dragon-Sleep Cycle Demo',
+    btnPlay3DF068: '🔔 Link Start · Floor 068 Twin Bells Mechanism Prototype',
     btnPlay3DF032: '🌄 Link Start · Play Floor 032 Morning Market Exploration Prototype',
     btnWhitecat: 'Explore Whitecat Coast in 3D',
     btnPlay3DF045: '💧 Link Start · Floor 045 · Explore Glasswater & the Upper City',
@@ -305,6 +307,9 @@ function selectFloor(f, scrollToAtlas = false) {
   } else if (f.floor === 30) {
     const suffix = LANG === 'en' ? '?lang=en' : '';
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-030/${suffix}">${T.btnPlay3DBoss(30)}</a>`);
+  } else if (f.floor === 68) {
+    const suffix = LANG === 'en' ? '?intro=1&lang=en' : '?intro=1';
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-068/${suffix}">${T.btnPlay3DF068}</a>`);
   } else if (f.floor === 76) {
     actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-076/">${T.btnPlay3DF076}</a>`);
   } else if (f.floor === 80) {
