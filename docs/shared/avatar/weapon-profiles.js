@@ -106,7 +106,7 @@ export const WEAPON_PRESETS = Object.freeze({
     role: 'weapon_shield',
     style: 'shield',
     mountPoint: 'leftForeArm',
-    targetLength: 1.04,
+    targetLength: 0.92,
     gripRatio: 0.50,
     crossguardYaw: 0,
     sheathColor: 0x1e293b,
@@ -225,6 +225,9 @@ export function ensureAvatarSockets(root, targetHeight = 1.74, prebuiltSockets =
       const qYtoZ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI * 0.5);
       leftHandSocket.quaternion.copy(qBlenderL).multiply(qYtoZ);
       leftHandSocket.position.set(-0.016, 0.036, 0.010);
+    } else if (bones.leftHand.name === 'LeftHandSocket') {
+      leftHandSocket.position.set(0.0, 0.0, 0.0);
+      leftHandSocket.rotation.set(Math.PI * 0.44, 0, -0.10);
     } else {
       leftHandSocket.position.set(0.045 * targetHeight, -0.135 * targetHeight, 0.025 * targetHeight);
       leftHandSocket.rotation.set(Math.PI * 0.44, 0, -0.10);

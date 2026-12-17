@@ -207,6 +207,7 @@
       <div class="row">
         <button id="pauseBtn">暫停 / 繼續</button>
         <button id="hitstopBtn">頓幀 Hitstop (120ms)</button>
+        <button id="autoStyleBtn" class="active" title="點擊全武器流派時自動切換對應武器/大盾">流派自動配裝</button>
         <button id="skelBtn">顯示骨骼線框</button>
         <button id="propsBtn" class="active">輔助道具（椅/欄/牆）</button>
         <button id="trailBtn" class="active">刀光軌跡</button>
@@ -335,6 +336,7 @@ scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋ACAL 全自�
     let skeletonHelper = null;
     let showProps = true;
     let showTrail = true;
+    let autoStyleWeapon = true;
     let paused = false;
     let playRate = 1.0;
     let currentLoco = 'Idle';
@@ -425,15 +427,26 @@ scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋ACAL 全自�
       document.getElementById('stAcal').textContent = st.acalId || '—';
       document.getElementById('stVer').textContent = st.version || '2.0.0';
       document.getElementById('stForm').textContent = st.form;
-      document.getElementById('stRight').textContent = st.rightInHand ? `Hand.R (${st.rightWeapon || 'none'})` : `Back (${st.rightWeapon || 'none'})`;
+      const rText = st.rightProp
+        ? `${st.rightProp} (Back: ${st.rightWeapon || 'none'})`
+        : (st.rightInHand ? `Hand.R (${st.rightWeapon || 'none'})` : `Back (${st.rightWeapon || 'none'})`);
+      document.getElementById('stRight').textContent = rText;
       const leftSocketTag = st.leftWeapon === 'paladin_shield' ? 'Forearm.L' : 'Hand.L';
       document.getElementById('stLeft').textContent = st.leftInHand
         ? `${leftSocketTag} (${st.leftWeapon || 'none'})`
-        : (st.form === 'dual' ? 'Back' : (st.leftWeapon === 'paladin_shield' ? 'Forearm.L (idle)' : 'Off'));
+        : (st.holsteredForAction && st.leftWeapon ? `Back (${st.leftWeapon})` : (st.form === 'dual' ? 'Back' : (st.leftWeapon === 'paladin_shield' ? 'Forearm.L (idle)' : 'Off')));
       document.querySelectorAll('#formRow button').forEach((b) => {
         b.classList.toggle('active', b.dataset.form === st.form);
       });
     }
+
+    const STYLE_AUTO_PRESETS = {
+      RapierFlurry: { right: 'lambent_light' },
+      IaidoSlash:   { right: 'crimson_katana' },
+      AxeHeavyCleave: { right: 'battleaxe' },
+      ShieldGuard:  { right: 'elucidator', left: 'paladin_shield' },
+      ShieldBash:   { right: 'elucidator', left: 'paladin_shield' }
+    };
 
     function setActiveClipButton(name) {
       document.querySelectorAll('.clip-btn').forEach((b) => {
@@ -463,7 +476,21 @@ scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋ACAL 全自�
           btn.textContent = name;
           if (acal) btn.title = `ACAL ${acal} · ${name}`;
           if (name === 'Idle') btn.classList.add('active');
-          btn.addEventListener('click', () => triggerClip(name));
+          btn.addEventListener('click', async () => {
+            if (autoStyleWeapon && STYLE_AUTO_PRESETS[name] && avatar) {
+              const p = STYLE_AUTO_PRESETS[name];
+              if (p.right && avatar.getState().rightWeapon !== p.right) {
+                document.getElementById('mainWepSel').value = p.right;
+                await avatar.equipWeapon(p.right, 'right');
+              }
+              if (p.left && avatar.getState().leftWeapon !== p.left) {
+                document.getElementById('offWepSel').value = p.left;
+                await avatar.equipWeapon(p.left, 'left');
+              }
+            }
+            triggerClip(name);
+            renderIfPaused();
+          });
           host.appendChild(btn);
         }
       }
@@ -563,10 +590,10 @@ scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋ACAL 全自�
     });
 
     document.getElementById('mainWepSel').addEventListener('change', (e) => {
-      avatar?.equipWeapon(e.target.value || null, 'right').then(updateStatus);
+      avatar?.equipWeapon(e.target.value || null, 'right').then(() => { updateStatus(); renderIfPaused(); });
     });
     document.getElementById('offWepSel').addEventListener('change', (e) => {
-      avatar?.equipWeapon(e.target.value || null, 'left').then(updateStatus);
+      avatar?.equipWeapon(e.target.value || null, 'left').then(() => { updateStatus(); renderIfPaused(); });
     });
 
     document.getElementById('speedRange').addEventListener('input', (e) => {
@@ -580,20 +607,27 @@ scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋ACAL 全自�
     document.getElementById('hitstopBtn').addEventListener('click', () => {
       avatar?.triggerHitstop(0.12);
     });
+    document.getElementById('autoStyleBtn').addEventListener('click', (e) => {
+      autoStyleWeapon = !e.target.classList.contains('active');
+      e.target.classList.toggle('active', autoStyleWeapon);
+    });
     document.getElementById('skelBtn').addEventListener('click', (e) => {
       const on = !e.target.classList.contains('active');
       e.target.classList.toggle('active', on);
       if (skeletonHelper) skeletonHelper.visible = on;
+      renderIfPaused();
     });
     document.getElementById('propsBtn').addEventListener('click', (e) => {
       showProps = !e.target.classList.contains('active');
       e.target.classList.toggle('active', showProps);
       syncPropsVisibility(avatar?.getState().activeAction || '');
+      renderIfPaused();
     });
     document.getElementById('trailBtn').addEventListener('click', (e) => {
       showTrail = !e.target.classList.contains('active');
       e.target.classList.toggle('active', showTrail);
       trailMesh.visible = showTrail;
+      renderIfPaused();
     });
 
     document.querySelectorAll('.cam-bar button').forEach((btn) => {

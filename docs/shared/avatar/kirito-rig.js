@@ -90,6 +90,34 @@ export const ONE_SHOT_CLIPS = new Set([
   'HandoverItem', 'InspectChestOpen', 'EatSnack', 'CheerApplaud', 'Victory'
 ]);
 
+const BARE_HAND_CLIPS = new Set([
+  'DrinkPotion', 'UseCrystal', 'ClimbUp', 'KnockdownGetup',
+  'SitBench', 'SitGround', 'LeanWall', 'LeanRail', 'ArmsCrossed',
+  'TalkPoint', 'Wave', 'KneelInspect', 'OpenSystemMenu', 'HandoverItem',
+  'BlacksmithHammer', 'InspectChestOpen', 'BrowseNoticeBoard', 'GrassNap',
+  'FishCastReel', 'EatSnack', 'CheerApplaud', 'ShiverCold'
+]);
+
+const HIDE_FOREARM_SHIELD_CLIPS = new Set([
+  'AxeHeavyCleave', 'ClimbUp', 'KnockdownGetup', 'LowHpKneel',
+  'SitBench', 'SitGround', 'LeanWall', 'LeanRail', 'ArmsCrossed',
+  'KneelInspect', 'OpenSystemMenu', 'HandoverItem', 'BlacksmithHammer',
+  'InspectChestOpen', 'BrowseNoticeBoard', 'GrassNap', 'FishCastReel',
+  'EatSnack', 'CheerApplaud', 'ShiverCold'
+]);
+
+const SINGLE_RIGHT_CLIPS = new Set([
+  'DrawSword', 'SheatheSword', 'Slash3', 'SkillVertical',
+  'RapierFlurry', 'IaidoSlash', 'AxeHeavyCleave', 'LowHpKneel',
+  'SwitchCall', 'Victory'
+]);
+
+const DUAL_ONLY_CLIPS = new Set([
+  'DualDraw', 'DualSheathe', 'DualIdle', 'DualSlash', 'DualParry', 'StarburstStream'
+]);
+
+const SHIELD_CLIPS = new Set(['ShieldGuard', 'ShieldBash']);
+
 const DEFAULT_PLAYER_URL = new URL('../../demos/floor-001/models/player-run.glb', import.meta.url).href;
 const DEFAULT_FALLBACK_URL = new URL('../../demos/floor-001/models/player_swordsman.glb', import.meta.url).href;
 const DEFAULT_ANIMS_URL = new URL('./kirito-anims.glb', import.meta.url).href;
@@ -277,6 +305,8 @@ export async function loadKiritoAvatar({
     swapTriggered: false,
     pendingDrawTarget: null,
     crystalActive: false,
+    potionActive: false,
+    holsteredForAction: false,
     speed: 0,
     walkPhase: 0,
     time: 0,
@@ -302,23 +332,58 @@ export async function loadKiritoAvatar({
     left:  { preset: null, assembly: null, scabbard: null, inHand: state.form === 'dual', bladeBase: null, bladeTip: null }
   };
 
-  // Lazy-loaded Crystal prop for UseCrystal SAO crystal activation pose
+  // Lazy-loaded Crystal & synchronous SAO Healing Potion props for UseCrystal / DrinkPotion
   let crystalPropGroup = null;
+  let crystalLoadPromise = null;
   async function setCrystalVisible(show) {
     state.crystalActive = !!show;
-    if (show && !crystalPropGroup && sockets.rightHandSocket) {
+    if (show && !crystalPropGroup && !crystalLoadPromise && sockets.rightHandSocket) {
       const preset = getWeaponPreset('polyhedron_crystal');
-      const mesh = await loadWeaponMesh(preset);
-      if (mesh) {
-        const { group: holder } = buildAlignedWeaponAssembly(mesh, preset);
-        crystalPropGroup = holder;
-        crystalPropGroup.position.set(0, 0.02, 0.015);
-        sockets.rightHandSocket.add(crystalPropGroup);
-      }
+      crystalLoadPromise = loadWeaponMesh(preset).then((mesh) => {
+        if (mesh) {
+          const { group: holder } = buildAlignedWeaponAssembly(mesh, preset);
+          crystalPropGroup = holder;
+          crystalPropGroup.position.set(0, 0.02, 0.015);
+          sockets.rightHandSocket.add(crystalPropGroup);
+          crystalPropGroup.visible = state.crystalActive;
+        }
+      });
     }
     if (crystalPropGroup) crystalPropGroup.visible = state.crystalActive;
-    if (slots.right.assembly && state.crystalActive) slots.right.assembly.visible = false;
-    else if (slots.right.assembly) slots.right.assembly.visible = true;
+  }
+
+  let potionPropGroup = null;
+  function buildPotionMesh() {
+    const g = new THREE.Group();
+    g.name = 'SAO_HealingPotionProp';
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd1fae5, roughness: 0.14, metalness: 0.05,
+      transparent: true, opacity: 0.65, transmission: 0.35
+    });
+    const liquidMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.85, roughness: 0.2
+    });
+    const corkMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.8 });
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.027, 0.072, 12), glassMat);
+    body.position.y = 0.012;
+    const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.023, 0.056, 12), liquidMat);
+    liquid.position.y = 0.008;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.024, 10), glassMat);
+    neck.position.y = 0.058;
+    const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.011, 0.018, 10), corkMat);
+    cork.position.y = 0.074;
+    g.add(body, liquid, neck, cork);
+    return g;
+  }
+  function setPotionVisible(show) {
+    state.potionActive = !!show;
+    if (show && !potionPropGroup && sockets.rightHandSocket) {
+      potionPropGroup = buildPotionMesh();
+      potionPropGroup.position.set(0, -0.008, 0.008);
+      sockets.rightHandSocket.add(potionPropGroup);
+    }
+    if (potionPropGroup) potionPropGroup.visible = state.potionActive;
   }
 
   function attachSlot(side, toHand) {
@@ -334,14 +399,66 @@ export async function loadKiritoAvatar({
     const targetParent = toHand ? handSock : backSock;
     if (!targetParent) return;
     targetParent.add(slot.assembly);
-    slot.assembly.position.set(0, 0, 0);
+    slot.assembly.position.set(0, (!toHand && slot.preset?.style === 'axe') ? 0.28 : 0, 0);
     slot.assembly.rotation.set(0, 0, 0);
   }
 
   function applyVisibilityForForm() {
+    syncWeaponSlotsForClip(state.activeAction);
+  }
+
+  function syncWeaponSlotsForClip(clipName = null) {
     const isShield = slots.left.preset?.mountPoint === 'leftForeArm';
-    if (slots.left.scabbard) slots.left.scabbard.visible = !isShield && (state.form === 'dual' || !!slots.left.inHand);
-    if (slots.left.assembly) slots.left.assembly.visible = state.form === 'dual' || !!slots.left.inHand;
+    const isCrystal = clipName === 'UseCrystal';
+    const isPotion = clipName === 'DrinkPotion';
+    setCrystalVisible(isCrystal);
+    setPotionVisible(isPotion);
+
+    const isDrawClip = clipName === 'DrawSword' || clipName === 'SheatheSword' || clipName === 'DualDraw' || clipName === 'DualSheathe';
+    if (!isDrawClip) {
+      let rInHand = state.form !== 'relaxed' && !!slots.right.assembly;
+      let lInHand = (state.form === 'dual' || (isShield && state.form === 'combat')) && !!slots.left.assembly;
+      let holstered = false;
+
+      if (clipName && BARE_HAND_CLIPS.has(clipName)) {
+        rInHand = false;
+        lInHand = false;
+        holstered = true;
+      } else if (clipName && SHIELD_CLIPS.has(clipName)) {
+        rInHand = !!slots.right.assembly;
+        lInHand = !!slots.left.assembly;
+      } else if (clipName && DUAL_ONLY_CLIPS.has(clipName)) {
+        rInHand = !!slots.right.assembly;
+        lInHand = !!slots.left.assembly;
+      } else if (clipName && SINGLE_RIGHT_CLIPS.has(clipName)) {
+        rInHand = !!slots.right.assembly;
+        lInHand = isShield && !HIDE_FOREARM_SHIELD_CLIPS.has(clipName) && state.form !== 'relaxed' && !!slots.left.assembly;
+        holstered = state.form === 'dual' || (isShield && HIDE_FOREARM_SHIELD_CLIPS.has(clipName));
+      } else if (clipName && ['CombatIdle', 'Slash1', 'Slash2', 'SkillCharge', 'SkillHorizontal', 'SkillSlant', 'SkillThrust', 'SkillPostStiffness', 'Parry', 'ParryDeflect', 'DodgeStep', 'DodgeForward', 'DodgeBackstep', 'DodgeLeft', 'DodgeRight', 'DodgeRoll', 'HitStagger', 'StatusParalysis'].includes(clipName)) {
+        rInHand = !!slots.right.assembly;
+        lInHand = (state.form === 'dual' || (isShield && state.form === 'combat')) && !!slots.left.assembly;
+      }
+
+      if (slots.right.inHand !== rInHand || (slots.right.assembly && !slots.right.assembly.parent)) {
+        attachSlot('right', rInHand);
+      }
+      if (slots.left.inHand !== lInHand || (slots.left.assembly && !slots.left.assembly.parent)) {
+        attachSlot('left', lInHand);
+      }
+      state.holsteredForAction = holstered && state.form !== 'relaxed';
+    } else {
+      state.holsteredForAction = false;
+    }
+
+    const forceShowDual = (clipName && DUAL_ONLY_CLIPS.has(clipName)) || state.form === 'dual';
+    if (slots.left.scabbard) {
+      slots.left.scabbard.visible = !isShield && (forceShowDual || !!slots.left.inHand);
+    }
+    if (slots.left.assembly) {
+      slots.left.assembly.visible = isShield
+        ? ((state.form === 'combat' || state.form === 'dual' || (clipName && SHIELD_CLIPS.has(clipName))) && !(clipName && HIDE_FOREARM_SHIELD_CLIPS.has(clipName)))
+        : (forceShowDual || !!slots.left.inHand);
+    }
   }
 
   async function equipWeapon(presetInput, side = 'right') {
@@ -372,7 +489,7 @@ export async function loadKiritoAvatar({
     slot.bladeTip = bladeTip;
 
     const backSock = targetSide === 'right' ? sockets.backSocketRight : sockets.backSocketLeft;
-    if (backSock && preset.mountPoint !== 'leftForeArm') {
+    if (backSock && preset.mountPoint !== 'leftForeArm' && preset.role !== 'weapon_axe' && preset.style !== 'crystal') {
       const scabbard = buildScabbardMesh(preset);
       backSock.add(scabbard);
       slot.scabbard = scabbard;
@@ -383,7 +500,7 @@ export async function loadKiritoAvatar({
       ? (state.form === 'combat' || state.form === 'dual')
       : (state.form === 'dual' || (isShield && state.form === 'combat'));
     attachSlot(targetSide, shouldBeInHand);
-    applyVisibilityForForm();
+    syncWeaponSlotsForClip(state.activeAction);
     return assembly;
   }
 
@@ -483,34 +600,22 @@ export async function loadKiritoAvatar({
     state.activeActionOnCue = onCue;
     state.activeActionClock = createClipCueClock(resolvedName, { duration: effDuration, holdSeconds, holdFrame });
     state.activeActionLoop = shouldLoop;
+    state.activeEmote = CLIP_CATALOG.emotes.includes(resolvedName) ? resolvedName : null;
 
-    if (resolvedName === 'UseCrystal') {
-      setCrystalVisible(true);
-    } else if (state.crystalActive) {
-      setCrystalVisible(false);
+    if (isDrawClipInit(resolvedName)) {
+      const toHandInit = resolvedName === 'SheatheSword' || resolvedName === 'DualSheathe';
+      attachSlot('right', toHandInit);
+      attachSlot('left', resolvedName === 'DualSheathe');
     }
-
-    if (['Slash1', 'Slash2', 'Slash3', 'SkillCharge', 'SkillHorizontal', 'SkillSlant', 'SkillVertical', 'SkillThrust', 'SkillPostStiffness', 'Parry', 'ParryDeflect', 'RapierFlurry', 'IaidoSlash', 'AxeHeavyCleave'].includes(resolvedName)) {
-      if (!slots.right.inHand && resolvedName !== 'UseCrystal') attachSlot('right', true);
-    } else if (['ShieldGuard', 'ShieldBash'].includes(resolvedName)) {
-      if (!slots.right.inHand) attachSlot('right', true);
-      if (slots.left.assembly) {
-        slots.left.assembly.visible = true;
-        attachSlot('left', true);
-      }
-    } else if (['DualSlash', 'DualParry', 'StarburstStream'].includes(resolvedName)) {
-      if (slots.left.assembly) slots.left.assembly.visible = true;
-      if (slots.left.scabbard) slots.left.scabbard.visible = slots.left.preset?.mountPoint !== 'leftForeArm';
-      if (!slots.right.inHand) attachSlot('right', true);
-      if (!slots.left.inHand) attachSlot('left', true);
-    } else if (CLIP_CATALOG.emotes.includes(resolvedName) && resolvedName !== 'Victory') {
-      if (slots.right.inHand) attachSlot('right', false);
-      if (slots.left.inHand) attachSlot('left', false);
-    }
+    syncWeaponSlotsForClip(resolvedName);
 
     const playbackScale = duration ? (rawDuration / Math.max(0.05, duration)) : timeScale;
     fadeToClip(resolvedName, { fadeIn, loop: shouldLoop, timeScale: playbackScale, clampEnd: !shouldLoop });
     return resolvedName;
+  }
+
+  function isDrawClipInit(n) {
+    return n === 'DrawSword' || n === 'SheatheSword' || n === 'DualDraw' || n === 'DualSheathe';
   }
 
   function triggerHitstop(sec = 0.085) {
@@ -531,10 +636,7 @@ export async function loadKiritoAvatar({
       state.activeAction = null;
       state.activeActionLoop = false;
       state.activeActionClock = null;
-      setCrystalVisible(false);
-      attachSlot('right', state.form !== 'relaxed');
-      attachSlot('left', state.form === 'dual' || (slots.left.preset?.mountPoint === 'leftForeArm' && state.form === 'combat'));
-      applyVisibilityForForm();
+      syncWeaponSlotsForClip(null);
       fadeToClip(resolveLocomotionClip(), { fadeIn, loop: true });
       return;
     }
@@ -553,18 +655,12 @@ export async function loadKiritoAvatar({
     const prev = state.form;
     state.form = target;
     state.activeEmote = null;
-    setCrystalVisible(false);
-
-    if (slots.left.scabbard) slots.left.scabbard.visible = slots.left.preset?.mountPoint !== 'leftForeArm' && target === 'dual';
-    if (slots.left.assembly) slots.left.assembly.visible = target === 'dual' || (slots.left.preset?.mountPoint === 'leftForeArm' && target === 'combat');
 
     if (!animate) {
       state.activeAction = null;
       state.activeActionClock = null;
       state.pendingDrawTarget = null;
-      attachSlot('right', target !== 'relaxed');
-      attachSlot('left', target === 'dual' || (slots.left.preset?.mountPoint === 'leftForeArm' && target === 'combat'));
-      applyVisibilityForForm();
+      syncWeaponSlotsForClip(null);
       fadeToClip(resolveLocomotionClip(), { fadeIn, loop: true });
       return;
     }
@@ -574,9 +670,9 @@ export async function loadKiritoAvatar({
     else if (prev === 'relaxed' && target === 'combat') playAction('DrawSword', { fadeIn });
     else if (prev === 'combat' && target === 'relaxed') playAction('SheatheSword', { fadeIn });
     else {
-      attachSlot('right', target !== 'relaxed');
-      attachSlot('left', target === 'dual' || (slots.left.preset?.mountPoint === 'leftForeArm' && target === 'combat'));
-      applyVisibilityForForm();
+      state.activeAction = null;
+      state.activeActionClock = null;
+      syncWeaponSlotsForClip(null);
       fadeToClip(resolveLocomotionClip(), { fadeIn: 0.2, loop: true });
     }
   }
@@ -672,10 +768,7 @@ export async function loadKiritoAvatar({
         state.activeActionComplete = null;
         state.activeActionOnCue = null;
         state.pendingDrawTarget = null;
-        setCrystalVisible(false);
-        attachSlot('right', state.form !== 'relaxed');
-        attachSlot('left', state.form === 'dual' || (slots.left.preset?.mountPoint === 'leftForeArm' && state.form === 'combat'));
-        applyVisibilityForForm();
+        syncWeaponSlotsForClip(null);
         fadeToClip(resolveLocomotionClip(), { fadeIn: fadeOut, loop: true });
         if (typeof doneCb === 'function') doneCb();
       }
@@ -775,6 +868,8 @@ export async function loadKiritoAvatar({
       activeEmote: state.activeEmote,
       rightInHand: slots.right.inHand,
       leftInHand: slots.left.inHand,
+      holsteredForAction: state.holsteredForAction,
+      rightProp: state.crystalActive ? 'polyhedron_crystal' : (state.potionActive ? 'healing_potion' : null),
       rightWeapon: slots.right.preset?.id || null,
       leftWeapon: slots.left.preset?.id || null
     }),

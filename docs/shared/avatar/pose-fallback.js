@@ -144,8 +144,8 @@ function evalLocomotionState({ H, relaxZ, speed, walkPhase, time, form, wade }) 
       s.headRy = -0.08;
       s.lLegRx = -0.42; s.lKneeRx = 0.55; s.lLegRz = -0.14;
       s.rLegRx = 0.24; s.rKneeRx = 0.36; s.rLegRz = 0.14;
-      s.rArmRz = relaxZ + 0.18; s.rArmRx = 0.12; s.rArmRy = -0.22; s.rForeRx = -0.48;
-      s.lArmRz = -relaxZ * 0.42; s.lArmRx = -0.82; s.lArmRy = -0.52; s.lForeRx = -1.15;
+      s.rArmRz = relaxZ + 0.16; s.rArmRx = 0.08; s.rArmRy = -0.18; s.rForeRx = -0.45;
+      s.lArmRz = -relaxZ * 0.55; s.lArmRx = -0.58; s.lArmRy = -0.35; s.lForeRx = -0.85;
       return s;
     }
     if (form === 'combat') {
@@ -699,9 +699,14 @@ function evalClipState({ clipName, prog, H, relaxZ, time }) {
       return s;
     }
     case 'ShiverCold': {
-      const sh = Math.sin(p * Math.PI * 8) * 0.04;
-      s.spineRx = 0.22; s.spineRz = sh; s.headRx = 0.18; s.headRy = sh * 2.5;
-      return evalClipState({ clipName: 'ArmsCrossed', prog: p, H, relaxZ, time });
+      const sh = Math.sin(p * Math.PI * 8) * 0.05;
+      const base = evalClipState({ clipName: 'ArmsCrossed', prog: p, H, relaxZ, time });
+      base.hipsY -= 0.02 * H;
+      base.spineRx = 0.24;
+      base.spineRz = sh;
+      base.headRx = 0.18;
+      base.headRy += sh * 2.4;
+      return base;
     }
     case 'CombatIdle':
       return evalLocomotionState({ H, relaxZ, speed: 0, walkPhase: 0, time, form: 'combat', wade: false });
