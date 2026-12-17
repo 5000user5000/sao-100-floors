@@ -670,7 +670,7 @@ function initPost(){try{
     float lum2=dot(c,vec3(0.2126,0.7152,0.0722));
     c=mix(vec3(lum2),c,1.14);
     c+=vec3(0.012,0.004,-0.014)*(1.0-lum2)+vec3(0.020,0.010,-0.006)*lum2;
-    c+=vec3(0.010,0.018,0.008)*pow(1.0-lum2,2.0); // 竹綠暗部抬升，只作用暗部不洗朱紅/天空
+    c+=vec3(0.010,0.018,0.008)*pow(max(1.0-lum2,0.0),2.0); // 竹綠暗部抬升，只作用暗部不洗朱紅/天空；max 防 lum2>1 時 pow 負底數 NaN
     float vig=smoothstep(1.25,0.45,length((vUv-0.5)*vec2(1.25,1.0))*1.35);
     c*=mix(0.82,1.0,vig);
     gl_FragColor=vec4(c,1.0);
