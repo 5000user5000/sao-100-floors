@@ -1,7 +1,7 @@
 // MIT · AI-assisted · Floor 045 scale study
 import * as T from '../floor-041/three.module.min.js';
 import {buildMarket} from './market.js';
-import {plateau,R,eye,roofY,places,clearBlocks,height,ground,walk,clamp} from './map.mjs';
+import {plateau,R,eye,roofY,places,canWalk,clearBlocks,height,ground,walk,clamp} from './map.mjs';
 import {build} from './landscape.js';
 
 const $=id=>document.getElementById(id);
@@ -55,7 +55,23 @@ function updateGrid(step){
  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));
  grid.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x112f3f,transparent:true,opacity:.42,depthTest:false})));
 }
-let cachedMap, dusk=false, shadowsDirty=true;
+let cachedMap, dusk=false, shadowsDirty=true, alternate=null;
+export function invalidate(){shadowsDirty=true;cachedMap=null}
+export function setView(view){
+ stop();alternate=view;cachedMap=null;
+ scene.fog=view||mode==='map'?null:fog;
+ grid.visible=!view&&gridOn&&mode==='map';
+ if(!view&&mode==='walk'&&!canWalk(cursor.x,cursor.z))spawn(place);
+ return mode==='map'?null:pov;
+}
+export function walkFrom(x,z,angle){
+ land(0);
+ if(canWalk(x,z)){
+  cursor.set(x,height(x,z)+eye,z);
+  yaw=angle;tilt=0;
+ }
+}
+export {scene,canvas,market};
 $('dusk').onclick=()=>{
  dusk=!dusk;
  $('dusk').ariaPressed=String(dusk);
@@ -71,7 +87,7 @@ $('dusk').onclick=()=>{
 function resize(){
  cachedMap=null;
  const w=innerWidth,h=innerHeight;
- renderer.setSize(w,h);pov.aspect=w/h;pov.fov=w<h?75:63;pov.updateProjectionMatrix();
+ renderer.setSize(w,h);alternate?.resize();pov.aspect=w/h;pov.fov=w<h?75:63;pov.updateProjectionMatrix();
  span=R*2/Math.min(w*.91,h*.79)/zoom;
  Object.assign(atlas,{left:-w*span/2,right:w*span/2,top:h*span/2,bottom:-h*span/2});
  atlas.updateProjectionMatrix();
@@ -163,10 +179,11 @@ $('reset').onclick=()=>switchMode('map');
 $('plus').onclick=()=>setZoom(zoom*1.6);
 $('minus').onclick=()=>setZoom(zoom/1.6);
 window.onresize=resize;window.onblur=stop;
-window.onkeydown=e=>{if(!$('dest').open)keys.add(e.code)};
+window.onkeydown=e=>{if(!alternate&&!$('dest').open)keys.add(e.code)};
 window.onkeyup=e=>keys.delete(e.code);
-canvas.onwheel=e=>{if(mode==='map')setZoom(zoom*Math.exp(-e.deltaY*.0015))};
+canvas.onwheel=e=>{if(!alternate&&mode==='map')setZoom(zoom*Math.exp(-e.deltaY*.0015))};
 canvas.onpointerdown=e=>{
+ if(alternate)return;
  canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,new T.Vector2(e.clientX,e.clientY));
 };
 canvas.onlostpointercapture=e=>fingers.delete(e.pointerId);
@@ -224,6 +241,13 @@ function frame(now){
  timer?.update(now);
  const dt=Math.min(.05,timer?.getDelta()??(now-last)/1000);elapsed+=(now-last)/1000;last=now;frames++;
 
+ if(alternate){
+  if(!alternate.needsFrame())return;
+  market.detail.visible=true;
+  if(shadowsDirty){renderer.shadowMap.needsUpdate=true;shadowsDirty=false}
+  renderer.render(scene,alternate.camera);
+  return;
+ }
  const map=mode==='map',camera=map?atlas:pov;
  if(map){
   const signature=[center.x,center.z,named].join(',');
@@ -258,6 +282,7 @@ window.addEventListener('pagehide',leave);
 export function dispose(){
  if(disposed)return;
  disposed=true;
+ alternate=null;
  renderer.setAnimationLoop(null);
  window.removeEventListener('pagehide',leave);
  window.onkeydown=window.onkeyup=window.onresize=window.onblur=null;

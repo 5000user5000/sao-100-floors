@@ -1,15 +1,18 @@
 // MIT · AI-assisted. North is negative Z. All dimensions in metres.
 import * as T from '../floor-041/three.module.min.js';
-import {block} from './map.mjs';
+import {fixtures,initial,footprint,allowed,floorY} from './fixtures.mjs';
+import {block,moveBlock,blocks,height} from './map.mjs';
 
 export function buildMarket(scene){
  const base=new T.Group(),detail=new T.Group();
- base.position.set(550,85.52,-1250);base.add(detail);scene.add(base);
+ base.position.set(550,floorY,-1250);base.add(detail);scene.add(base);
  const {PI,sin,cos}=Math, tau=PI*2;
  const cream=0xebdebb,limestone=0xd6bd94,ink=0x203d4a,bronze=0xac7736,gold=0xebb952;
  const pine=0x145966,sea=0x259598,brick=0xb5573f,glass=0x387e90;
  const cube=new T.BoxGeometry(),column=new T.CylinderGeometry(.5,.5,1,12);
  const ball=new T.IcosahedronGeometry(.5,1),arch=new T.TorusGeometry(1,.065,6,20,PI);
+ const objects=new Map();
+ let owner=null;
  const batches=new Map(),stamp=new T.Object3D();
  const paint=new T.MeshStandardMaterial({roughness:.78,metalness:.08});
  const shine=new T.MeshStandardMaterial({roughness:.24,metalness:.26,side:T.DoubleSide});
@@ -17,7 +20,7 @@ export function buildMarket(scene){
   const id=[g.id,parent.id,mat.id].join('/');
   if(!batches.has(id))batches.set(id,{g,parent,mat,rows:[]});
   stamp.position.set(x,y,z);stamp.rotation.set(pitch,angle,roll,'YXZ');stamp.scale.set(w,h,d);stamp.updateMatrix();
-  batches.get(id).rows.push([stamp.matrix.clone(),new T.Color(c)]);
+  batches.get(id).rows.push([stamp.matrix.clone(),new T.Color(c),owner]);
  }
  const box=(...args)=>piece(cube,...args);
  const trim=(c,x,y,z,w,h,d,a=0,r=0,p=0)=>piece(cube,c,x,y,z,w,h,d,a,r,p,detail);
@@ -72,15 +75,6 @@ export function buildMarket(scene){
    const z=-12-9*j;
    pier(18*s,z,6,.92);
    if(j<9)piece(arch,cream,18*s,5.9,z-4.5,4.5,3.35,5,PI/2);
-   if(j%2===0){
-    const x=8.95*s;
-    box(ink,x,2.35,z,.15,4.7,.15);solid(x,z,.22,.22);
-    piece(column,bronze,x,.45,z,.5,.9,.5);
-    trim(ink,x-.38*s,4.52,z,.98,.12,.13);
-    const lx=x-.76*s;
-    piece(column,0xebce73,lx,4,z,.58,.8,.58);
-    for(const y of [3.58,4.42])trim(ink,lx,y,z,.6,.09,.6);
-   }
   }
   for(let j=0;j<6;j++){
    const z=-18.5-13.6*j,x=32*s,h=12.5+j%3*1.5,c=[brick,pine,0x447489][(j+(s+1))%3];
@@ -103,22 +97,32 @@ export function buildMarket(scene){
     }
    }
    for(let k=0;k<12;k++)trim(k%2?c:cream,23.4*s,4.2,z+(k-5.5)*1.03,3.5,.15,1.03,0,s*.28);
-   for(let k=-1;k<=1;k++){
-    trim(ink,21*s,.38,z+4*k,1.35,.76,2.8);solid(21*s,z+4*k,1.35,2.8);
-    for(let a=0;a<6;a++)piece(ball,[0xe97663,0xe5b148,0x9abb74][k+1],21*s,.9,z+4*k-1+a*.4,.54,.55,.56,0,0,0,detail);
-   }
   }
   box(pine,21.3*s,9.55,-52.5,7.6,.32,82);
   box(bronze,17.55*s,9.8,-52.5,.35,.6,82);
-  // Cypress and flowering planters frame the broad cross streets.
-  for(const z of [10,-10,-51,-108,-177]){
-   const x=s*12;
-   box(limestone,x,.38,z,3,.76,3);solid(x,z,3,3);
+ }
+ for(const f of fixtures){
+  const x=f.x-550,z=f.z+1250,s=f.side;
+  owner={...f,pose:initial(f),parts:[],solid:block(f.x,f.z,f.w,f.d)};
+  objects.set(f.id,owner);
+  if(f.kind==='tree'){
+   box(limestone,x,.38,z,3,.76,3);
    piece(column,0x694730,x,2.1,z,.46,3.6,.46);
    for(let i=0;i<3;i++)piece(ball,[0x326659,0x428367,0x69925b][i],x,3.6+i*1.22,z,3-i*.68,3.6,3-i*.68);
    for(let i=0;i<18;i++)piece(ball,i%3?0xcd6463:0xebbe74,x+1.22*sin(i*.35),.96,z+1.22*cos(i*.35),.58,.56,.58,0,0,0,detail);
+  }else if(f.kind==='lamp'){
+    box(ink,x,2.35,z,.15,4.7,.15);
+    piece(column,bronze,x,.45,z,.5,.9,.5);
+    trim(ink,x-.38*s,4.52,z,.98,.12,.13);
+    const lx=x-.76*s;
+    piece(column,0xebce73,lx,4,z,.58,.8,.58);
+    for(const y of [3.58,4.42])trim(ink,lx,y,z,.6,.09,.6);
+  }else{
+   trim(ink,x,.38,z,1.35,.76,2.8);
+   for(let a=0;a<6;a++)piece(ball,f.tint,x,.9,z-1+a*.4,.54,.55,.56,0,0,0,detail);
   }
  }
+ owner=null;
  // Stone transfer arch, fluted supports and a suspended amber keystone.
  for(const s of [-1,1]){
   pier(s*10,-18,7,1.65);
@@ -158,8 +162,54 @@ export function buildMarket(scene){
  }
  for(const {g,parent,mat,rows} of batches.values()){
   const m=new T.InstancedMesh(g,mat,rows.length);
-  rows.forEach(([matrix,color],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color)});
+  m.userData.ids=[];
+  rows.forEach(([matrix,color,obj],i)=>{
+   m.setMatrixAt(i,matrix);m.setColorAt(i,color);
+   if(obj){
+    m.userData.ids[i]=obj.id;
+    obj.parts.push({m,i,local:new T.Matrix4().makeTranslation(550-obj.x,0,-1250-obj.z).multiply(matrix)});
+   }
+  });
   m.castShadow=g!==cube||parent!==detail;m.receiveShadow=true;m.computeBoundingSphere();m.matrixAutoUpdate=false;parent.add(m);
  }
- return {base,detail};
+ function apply(obj,p){
+  if(!allowed(obj,p,obj.solid))return false;
+  update(obj,p);
+  return true;
+ }
+ // Validate the complete proposed layout before changing any instances.
+ function restore(changes){
+  const movable=new Set([...objects.values()].map(o=>o.solid));
+  const obstacles=blocks.filter(b=>!movable.has(b));
+  const next=new Map([...objects.values()].map(o=>[o,initial(o)]));
+  if(!Array.isArray(changes)||changes.length>objects.size)return false;
+  const seen=new Set();
+  for(const row of changes){
+   const obj=objects.get(row?.id);
+   if(!obj||seen.has(obj))return false;
+   seen.add(obj);
+   const {x,z,y=height(x,z),yaw,scale}=row;
+   next.set(obj,{x,y,z,yaw,scale});
+  }
+  for(const [obj,p] of next){
+   if(!allowed(obj,p,null,obstacles))return false;
+   obstacles.push([p.x,p.z,...footprint(obj,p)]);
+  }
+  for(const [obj,p] of next)update(obj,p);
+  return true;
+ }
+ function update(obj,p){
+  const transform=new T.Matrix4().makeRotationY(p.yaw*Math.PI/180)
+   .scale(new T.Vector3().setScalar(p.scale)).setPosition(p.x-550,p.y-floorY,p.z+1250);
+  const dirty=new Set();
+  for(const {m,i,local} of obj.parts){
+   m.setMatrixAt(i,new T.Matrix4().multiplyMatrices(transform,local));
+   dirty.add(m);
+  }
+  for(const m of dirty){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere()}
+  moveBlock(obj.solid,p.x,p.z,...footprint(obj,p));
+  obj.solid.bottom=p.y;
+  obj.pose={...p};
+ }
+ return {base,detail,objects,apply,restore};
 }

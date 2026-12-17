@@ -378,3 +378,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;
   .menu-tabs button{font-size:13px;letter-spacing:.08em}
   #objective{width:min(240px,calc(100vw - 140px))}
 }
+
+/* 攻擊/武器觸控按鈕＋傳送光效 */
+#attack-btn{position:fixed;z-index:15;right:calc(126px + var(--sar));bottom:calc(84px + var(--sab));
+  width:76px;height:76px;border-radius:50%;display:none;touch-action:manipulation;cursor:pointer;
+  border:1.5px solid rgba(255,255,255,.85);background:rgba(122,42,32,.62);color:#fff;
+  font-family:var(--serif);font-size:16px;font-weight:700;letter-spacing:.12em;
+  box-shadow:inset 0 0 0 5px rgba(255,255,255,.1),inset 0 0 18px rgba(248,113,113,.35),
+    0 8px 24px rgba(10,16,26,.4)}
+#attack-btn:active{background:rgba(220,80,50,.92);transform:scale(.95)}
+#weapon-btn{position:fixed;z-index:15;right:calc(136px + var(--sar));bottom:calc(172px + var(--sab));
+  width:58px;height:58px;border-radius:50%;display:none;touch-action:manipulation;cursor:pointer;
+  border:1.5px solid rgba(255,255,255,.8);background:rgba(21,37,61,.57);color:#fff;
+  font-family:var(--serif);font-size:13px;font-weight:700;letter-spacing:.08em;
+  box-shadow:inset 0 0 0 4px rgba(255,255,255,.1),0 8px 24px rgba(10,16,26,.4)}
+#weapon-btn:active{background:rgba(239,166,51,.92);color:var(--ink);transform:scale(.95)}
+@media (pointer:coarse){#attack-btn:not([hidden]),#weapon-btn:not([hidden]){display:block}}
+#teleport-flash{position:fixed;inset:0;z-index:40;pointer-events:none;opacity:0;
+  background:radial-gradient(circle at 50% 55%,rgba(224,242,254,.95),rgba(56,189,248,.75) 45%,rgba(2,132,199,0) 78%)}
+#teleport-flash.go{animation:tp-flash .85s ease-out}
+@keyframes tp-flash{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
+#teleport-panel .choices button{text-align:left}
+#teleport-panel .choices button small{display:block;font-weight:400;opacity:.72;margin-top:2px}
+#teleport-panel{max-height:82vh;overflow-y:auto}

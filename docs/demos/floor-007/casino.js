@@ -37,14 +37,20 @@ export function createCasino({getChips,onChips,onStatus,grantGear,rng=Math.rando
    if(getChips()<g.price)return{ok:false,msg:`${g.name}需要 ${g.price} VC。`};
    pay(-g.price); owned.add(id); grantGear&&grantGear(id);
    return {ok:true,msg:`兌換${g.name}。`,bossReady:owned.has('cloak')&&owned.has('sword')}; }
+ let panel=null,onKey=null;
+ function closePanel(){ if(onKey&&typeof document!=='undefined'){document.removeEventListener('keydown',onKey);onKey=null;} panel?.remove(); panel=null; }
+ function isOpen(){ return Boolean(panel&&panel.isConnected!==false); }
+ function togglePanel(){ if(isOpen())closePanel(); else openPanel(); }
  function openPanel(){ if(typeof document==='undefined')return;
+   closePanel();
    document.querySelector('#casinoPanel')?.remove();
-   const p=document.createElement('section'); p.id='casinoPanel';
-   p.style.cssText='position:fixed;inset:auto 12px 12px 12px;z-index:60;background:#10201cee;color:#f4f3d6;border-radius:16px;padding:16px;max-height:72vh;overflow:auto';
-   p.innerHTML=`<h2>🏮 巨大賭場・溫遲鳴</h2><p>籌碼 <b id="cBal">${getChips()}</b> VC｜確定收入打底 1700／裝備 2300（74%）｜情報揭露 +10% 籤，改選才有正期望｜每日情報 ${DAILY_INFO_CAP} 局、注碼上限 ${DAILY_WAGER_CAP} VC（provisional）</p>
+   const p=document.createElement('section'); p.id='casinoPanel'; panel=p;
+   p.setAttribute('role','dialog'); p.setAttribute('aria-label','巨大賭場');
+   p.style.cssText='position:fixed;inset:auto 12px calc(12px + env(safe-area-inset-bottom)) 12px;z-index:60;background:#10201cee;color:#f4f3d6;border-radius:16px;padding:0 16px 16px;max-height:72vh;overflow:auto;pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch';
+   p.innerHTML=`<style>#casinoPanel button{min-height:44px;padding:8px 12px;margin:4px;touch-action:manipulation}</style><div style="position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#10201c;padding:12px 0"><h2 style="margin:0">🏮 巨大賭場・溫遲鳴</h2><button id="cCloseTop" type="button" aria-label="關閉賭場" style="flex:0 0 auto;font-weight:700">✕ 關閉</button></div><p>籌碼 <b id="cBal">${getChips()}</b> VC｜確定收入打底 1700／裝備 2300（74%）｜情報揭露 +10% 籤，改選才有正期望｜每日情報 ${DAILY_INFO_CAP} 局、注碼上限 ${DAILY_WAGER_CAP} VC（provisional）</p>
    <div>${LOTS.map(l=>`<button data-lot="${l.id}">${l.name} ${l.p*100}% ×${l.odds}</button>`).join('')}</div>
    <p>注碼 <button data-bet="20">20</button><button data-bet="50">50</button><button data-bet="100">100</button> <b id="cBet">50</b></p>
-   <button id="cInfo">買情報 10 VC</button><button id="cDice">骰子節奏（隨機停點示範）</button><button id="cBj">21點・停牌</button><button id="cClose">收手</button>
+   <button id="cInfo">買情報 10 VC</button><button id="cDice">骰子節奏（隨機停點示範）</button><button id="cBj">21點・停牌</button><button id="cClose" type="button">收手（關閉）</button>
    <p id="cMsg">每局獨立，機率公開。先領確定收入，再讀情報下注。</p>
    <h3>確定收入</h3>${DETERMINISTIC.map(s=>`<button data-claim="${s.id}">${s.name} +${s.amount}</button>`).join('')}
    <h3>兌換櫃</h3>${GEAR.map(g=>`<button data-gear="${g.id}">${g.name} ${g.price}</button>`).join('')}<p id="cGate">未集齊抗火裝，Boss 打不贏。</p>`;
@@ -56,6 +62,9 @@ export function createCasino({getChips,onChips,onStatus,grantGear,rng=Math.rando
    p.querySelector('#cBj').onclick=()=>msg(blackjack(bet,'stand').msg);
    p.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>msg(claimDeterministic(b.dataset.claim).msg));
    p.querySelectorAll('[data-gear]').forEach(b=>b.onclick=()=>{const r=buyGear(b.dataset.gear);msg(r.msg);if(r.bossReady)p.querySelector('#cGate').textContent='✅ 抗火裝集齊，可挑戰火龍。'});
-   p.querySelector('#cClose').onclick=()=>p.remove(); }
- return {buyInfo,playTide,dice,blackjack,claimDeterministic,buyGear,openPanel,getState:()=>({infoUsed,wagered,played,owned:[...owned],claimed:[...claimed]})};
+   p.querySelector('#cClose').onclick=closePanel;
+   p.querySelector('#cCloseTop').onclick=closePanel;
+   onKey=e=>{if(e.key==='Escape'&&isOpen()){e.preventDefault?.();e.stopPropagation?.();closePanel();}};
+   document.addEventListener('keydown',onKey); }
+ return {buyInfo,playTide,dice,blackjack,claimDeterministic,buyGear,openPanel,closePanel,togglePanel,isOpen,getState:()=>({infoUsed,wagered,played,owned:[...owned],claimed:[...claimed]})};
 }
