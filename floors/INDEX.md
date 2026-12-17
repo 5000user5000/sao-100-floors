@@ -55,7 +55,7 @@
 | 028 | 狼人森林與黑岩山道 | ✨ 自由原創  | 7.3 km | 🟡 建設中 | @clktease | [`floor-028/`](./floor-028/) |
 | 029 | 自由創作區 | ✨ 自由原創 | 7.2 km | ⬜ 待認領 | — | — |
 | 030 | 聽雨驛特里鐘與三十雨鐘（Tricampana） | ✨ 自由原創 | 7.1 km | 🤝 開放認領共創 | 優先保留：#61 @Weiqueren（初稿：@roblox01011） | [`floor-030/`](./floor-030/) |
-| 031 | 界碑深林與墨線驛市 | ✨ 自由原創 | 7.0 km | 🔵 審核中 | @james941022 | [`floor-031/`](./floor-031/) |
+| 031 | 灰石鎮與雙徽要塞（Greystone Village and Twin-Crest Citadel） | ✨ 自由原創 | 7.0 km | 🔵 審核中 | @angbp833-dotcom（初稿：@james941022） | [`floor-031/`](./floor-031/) |
 | 032 | 虹瀑群峰與藏風谷 | ✨ 自由原創 | 6.9 km | 🟡 建設中 | @CyberNovaPixelPulse | [`floor-032/`](./floor-032/) |
 | 033 | 自由創作區 | ✨ 自由原創 | 6.8 km | ⬜ 待認領 | — | — |
 | 034 | 競獵之森與獸道哨站 | ✨ 自由原創 | 6.7 km | 🟣 3D 實機演進中 | @jacky013579 | [`floor-034/`](./floor-034/) |
