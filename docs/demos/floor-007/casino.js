@@ -198,7 +198,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,rng=Math.rando
  function buyGear(id){ beginOp(); const g=GEAR.find(x=>x.id===id); if(!g||owned.has(id))return{ok:false,msg:'已持有或不存在。'};
    if(chipsNow()<g.price)return{ok:false,msg:`${g.name}需要 ${g.price} VC。`};
    owned.add(id); pay(-g.price); try{ grantGear&&grantGear(id); }catch{}
-   return {ok:true,msg:`兌換${g.name}。`,bossReady:owned.has('cloak')||owned.has('cloak_tribra')}; }
+   return {ok:true,msg:`兌換${g.name}。`,bossReady:(owned.has('cloak')||owned.has('cloak_tribra'))&&owned.has('sword')}; }
  let panel=null,backdrop=null,onKey=null,diceTimer=null,prevFocus=null;
  function closePanel(restoreFocus=true){ if(onKey&&typeof document!=='undefined'){document.removeEventListener('keydown',onKey,true);onKey=null;}
    if(diceTimer&&typeof cancelAnimationFrame!=='undefined')cancelAnimationFrame(diceTimer); diceTimer=null;
