@@ -252,6 +252,7 @@ import * as THREE from 'three';
 import { makeTextures } from './textures.js';
 import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT } from './scenery.js';
 import { createFloorLighting } from './lighting.js';
+import { detectPerfTier, createFpsDowngrader } from './perf-tier.js';
 import { buildChamber, createChamberStory, CHAMBER_VIEW } from './chamber.js';
 import { createGeometryBaker } from './baker.js';
 import { createSoundscape, createWindField } from './soundscape.js';
@@ -323,9 +324,20 @@ const setStatus = (text) => {
   statusTimer = setTimeout(() => statusEl.classList.remove('show'), 3000);
 };
 
-const ecoMode = new URLSearchParams(location.search).get('eco') === '1';
-const pixelCap = () => Math.min(devicePixelRatio || 1, ecoMode ? 1.25 : 1.55);
+// 效能分級：手機／觸控預設 mobile tier（降像素比、陰影、後處理成本，保留天空與 PBR），
+// 低階裝置沿用 eco，桌機維持現行畫質；?eco=1／?eco=0 明示覆寫。門檻 provisional，待實機 p95 校準。
+const perfTier = detectPerfTier({
+  search: location.search,
+  width: innerWidth,
+  height: innerHeight,
+  coarsePointer: matchMedia('(pointer: coarse)').matches,
+  hardwareConcurrency: navigator.hardwareConcurrency || 8,
+});
+const ecoMode = perfTier.eco;
+const fpsDowngrader = createFpsDowngrader();
+const pixelCap = () => Math.min(devicePixelRatio || 1, fpsDowngrader.level >= 3 ? 1 : perfTier.pixelCap);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.info.autoReset = false; // 每幀手動 reset，__F007_PERF__ 量到的 calls／tris 含後處理各 pass
 renderer.setPixelRatio(pixelCap());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -350,12 +362,12 @@ controls.maxPolarAngle = Math.PI * 0.495;
 controls.minDistance = 8;
 controls.maxDistance = 160;
 
-const lighting = createFloorLighting(renderer, scene, camera, document.querySelector('#lightingBadge'));
+const lighting = createFloorLighting(renderer, scene, camera, document.querySelector('#lightingBadge'), perfTier);
 
 const sun = new THREE.DirectionalLight(0xf6f9ff, 3.2); // 冷白日光，取代暖黃沙漠光
 sun.position.set(45, 70, 25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(perfTier.shadowSize, perfTier.shadowSize); // mobile 1024（provisional），其餘 2048
 sun.shadow.camera.left = -80; sun.shadow.camera.right = 80;
 sun.shadow.camera.top = 80; sun.shadow.camera.bottom = -80;
 sun.shadow.bias = -0.0004;
@@ -1763,8 +1775,30 @@ loadSkyEnvironment();
 
 const clock = new THREE.Clock();
 let lastShadowAt = -1, shadowWarmup = 3;
+// FPS 逐級降檔（只降不升，級距 provisional）：L1 關後處理 → L2 陰影減半 → L3 像素比降至 1。
+let lastFrameAt = 0;
+function applyPerfDowngrade(level) {
+  if (level === 1) lighting.downgradePost();
+  else if (level === 2 && sun.shadow.mapSize.x > 512) {
+    const next = Math.max(512, sun.shadow.mapSize.x / 2);
+    sun.shadow.mapSize.set(next, next);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    renderer.shadowMap.needsUpdate = true;
+  } else if (level === 3) {
+    renderer.setPixelRatio(pixelCap());
+    renderer.setSize(innerWidth, innerHeight);
+    lighting.resize?.(innerWidth, innerHeight);
+  }
+  setStatus(`效能自動降檔 L${level}（provisional，重新整理可還原）`);
+}
 function animate() {
   requestAnimationFrame(animate);
+  const frameNow = performance.now();
+  if (lastFrameAt) {
+    const downgradedTo = fpsDowngrader.feed(frameNow - lastFrameAt);
+    if (downgradedTo) applyPerfDowngrade(downgradedTo);
+  }
+  lastFrameAt = frameNow;
   const dt = Math.min(clock.getDelta(), .05);
   const t = clock.elapsedTime;
   platform.position.y += (platformTarget - platform.position.y) * .045;
@@ -1902,7 +1936,19 @@ function animate() {
     camShakePower *= Math.exp(-12 * dt);
   }
   hitFeel.applyCamera(camera, dt);
+  renderer.info.reset();
   lighting.render();
+  // 驗收量測口：tier／降檔級／中位幀時間／本幀 calls 與 tris（實機讀此值，不憑感覺）。
+  window.__F007_PERF__ = {
+    tier: perfTier.tier,
+    level: fpsDowngrader.level,
+    medianMs: fpsDowngrader.medianMs,
+    calls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    pixelRatio: renderer.getPixelRatio(),
+    shadowSize: sun.shadow.mapSize.x,
+    provisional: true,
+  };
   camera.position.sub(camShakeOffset);
 }
 // proof stills 固定機位（P0 規格 V1/V2/V3）：?proof=v1|v2|v3，淨景截圖用
