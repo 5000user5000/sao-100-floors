@@ -1,0 +1,16 @@
+{
+  "ai_assisted": true,
+  "human_reviewed": false,
+  "sources": ["records/habitat-surface.json","records/habitat-below.json","records/species.json","records/space.json"],
+  "elite": [
+    {"id":"H001-1","name":"岩鬃地龍棲地","layer":"surface","xyz":[-457.6145348693189,184.56089982879232,-2728.3921995210862],"radius":22,"vertical":7,"road":"L013","margin":373.371},
+    {"id":"H015-1","name":"披草穴熊棲地","layer":"surface","xyz":[-1463.2988881655513,101.97743175973989,1859.1059708455457],"radius":22,"vertical":7,"road":"L010","margin":43.173},
+    {"id":"H017-1","name":"覆舟角牛棲地","layer":"surface","xyz":[344.15443635106055,170.75409479472177,2505.0570886544215],"radius":28,"vertical":7,"road":"L044","margin":153.825},
+    {"id":"H028-1","name":"偏牙山豬棲地","layer":"surface","xyz":[1057.8203890710513,-58.36880432257807,697.6083355200535],"radius":22,"vertical":7,"road":"L002","margin":117.491},
+    {"id":"H042-1","name":"簾鬚大鯢棲地","layer":"surface","xyz":[2137.2220471377277,-120.38,-616.7804031428043],"radius":22,"vertical":7,"road":"L048","margin":198.578},
+    {"id":"H045-1","name":"斷木巨狸棲地","layer":"surface","xyz":[-1044.1354069842102,-124.16753599802468,1212.1299842780857],"radius":28,"vertical":7,"road":"L031","margin":28.87},
+    {"id":"H056-1","name":"抱砧獺棲地","layer":"cave","xyz":[-891.214,-156.61007,-250.56288],"radius":22,"vertical":7,"road":"L026","margin":59.794},
+    {"id":"H057-1","name":"蓑泥貘棲地","layer":"cave","xyz":[-1310.74902,-149.41983,-538.59153],"radius":22,"vertical":7,"road":"L027","margin":51.526},
+    {"id":"H060-1","name":"甕喉鼉棲地","layer":"cave","xyz":[-415.05452,-164.28356,-616.46216],"radius":28,"vertical":7,"road":"L043","margin":250.906}
+  ]
+}
