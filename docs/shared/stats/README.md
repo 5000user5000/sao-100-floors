@@ -1,8 +1,8 @@
-# 角色數值與體能系統 · 共用模組（草案 v0.1）
+# 角色數值與體能系統 · 共用模組（草案 v0.2）
 
 English: [README.en.md](README.en.md)
 
-全塔共用的角色數值計算：屬性、負重、攻速倍率、體力、飢餓與疲勞、裝備耐久、Arms Blast、異常狀態。規格見 RFC [`rfcs/XXXX-character-stats-and-stamina.md`](../../../rfcs/XXXX-character-stats-and-stamina.md)，討論在 Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)。
+全塔共用的角色數值計算：屬性、負重、攻速倍率、體力、飢餓與疲勞、裝備耐久、Arms Blast、異常狀態。規格見 RFC [`rfcs/0008-character-stats-and-stamina.md`](../../../rfcs/0008-character-stats-and-stamina.md)，討論在 Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)。
 
 **純邏輯**：不依賴 three.js、不碰 DOM、沒有亂數，所有函式都不修改輸入。瀏覽器、Node、Web Worker 都能用。**選用**：沒接入的樓層照常運作。
 
@@ -70,7 +70,7 @@ const { item, cost_col } = repairItem(weapon, rules);
 
 ### 移動速度
 
-`moveSpeed('walk' | 'run' | 'sprint', d, rules, { terrain_mult })` 回傳公尺／秒：`base_speed`（參考基準：走路 2.0、跑步 4.5、疾跑 6.5，#315 定案）× `d.move_mult` × 樓層自己的地形係數。疾跑被鎖住時退回跑步，被鎖住移動時為 0。樓層要用自己的基準值，就傳 `{ base: { walk_m_s, run_m_s, sprint_m_s } }` 或在舊設定寫 `base_speed`，並在樓層文件寫明理由。
+`moveSpeed('walk' | 'run' | 'sprint', d, rules, { terrain_mult })` 回傳公尺／秒：`base_speed`（參考基準：走路 2.0、跑步 4.5、疾跑 6.5，#315 定案）× `d.move_mult` × 樓層自己的地形係數。疾跑被鎖住時退回跑步，被鎖住移動時為 0。樓層要用自己的基準值，就傳 `{ base: { walk_m_s, run_m_s, sprint_m_s } }` 或在舊設定寫 `base_speed`，建議在樓層文件寫明理由。
 
 ### 耐久歸零
 

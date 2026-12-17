@@ -1,6 +1,6 @@
-# 角色數值與體能系統：資料（草案 v0.1）
+# 角色數值與體能系統：資料（草案 v0.2）
 
-規格見 RFC [`rfcs/XXXX-character-stats-and-stamina.md`](../../rfcs/XXXX-character-stats-and-stamina.md)，討論在 Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)。程式在 [`docs/shared/stats/`](../../docs/shared/stats/README.md)。
+規格見 RFC [`rfcs/0008-character-stats-and-stamina.md`](../../rfcs/0008-character-stats-and-stamina.md)，討論在 Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)。程式在 [`docs/shared/stats/`](../../docs/shared/stats/README.md)。
 
 | 檔案 | 內容 |
 |---|---|
@@ -24,6 +24,6 @@ python scripts/validate_item_stats.py            # 印出警告，一律回傳 0
 python scripts/validate_item_stats.py --strict   # 有警告就回傳 1（本機自查用）
 ```
 
-用 `stats.schema.json` 的 `$defs/item_stats` 檢查 `floors/*/items/*.md` 的 frontmatter。警告代碼：`S001` 不符合 schema、`S002` 素材／消耗品／工具的 `durability_max` 寫成 0 或 1（照字面是「一碰就壞」，建議不寫或改用 `indestructible: true`）、`S003` 裝備沒有 `durability_max`、`S004` 舊欄位名稱（`weight`、`durability`、`weapon_type`）、`S005` 非裝備卻有 `enhance_slots`。一檔多件的目錄式檔案會略過。要不要改由各層層主決定。
+用 `stats.schema.json` 的 `$defs/item_stats` 檢查 `floors/*/items/*.md` 的 frontmatter。警告代碼：`S001` 不符合 schema、`S002` 素材／消耗品／工具的 `durability_max` 寫成 0 或 1（照字面是「一碰就壞」，建議不寫或改用 `indestructible: true`；`indestructible` 只管耐久，能不能賣、丟、合成由 `key_item: true`／`key_items[]` 決定）、`S003` 裝備沒有 `durability_max`、`S004` 舊欄位名稱（`weight`、`durability`、`weapon_type`）、`S005` 非裝備卻有 `enhance_slots`。一檔多件的目錄式檔案會略過。要不要改由各層層主決定。
 
 English: [README.en.md](README.en.md)

@@ -56,7 +56,7 @@
 
     "base_speed": {
       "type": "object",
-      "description": "Optional tower-wide base movement speeds in m/s (under discussion in #315). Actual speed = base × move_mult × the floor's own terrain factor. Floors may override with a stated reason. build_stats_rules.py also checks walk ≤ run ≤ sprint.",
+      "description": "Optional tower-wide base movement speeds in m/s (#315 decision: reference values). Actual speed = base × move_mult × the floor's own terrain factor. Floors may override with a stated reason. build_stats_rules.py also checks walk ≤ run ≤ sprint.",
       "required": ["walk_m_s", "run_m_s", "sprint_m_s"],
       "additionalProperties": false,
       "properties": {
@@ -358,7 +358,7 @@
         "strata_act": { "type": "integer", "minimum": 1, "maximum": 10 },
         "weight_kg": { "type": "number", "minimum": 0 },
         "durability_max": { "type": "integer", "minimum": 1, "description": "Real durability, taken literally (1 = breaks on the first wear). Never 0, and never used to mean 'infinite'. Leave it out for materials and consumables." },
-        "indestructible": { "type": "boolean", "description": "Never wears or breaks: quest items, keys, story weapons. When true, durability_max must be left out and applyWear() does nothing." },
+        "indestructible": { "type": "boolean", "description": "No durability: never wears or breaks. Story keepsakes, quest items, keys, story weapons, consumables and materials may all use it (#315 decision 9). When true, durability_max must be left out and applyWear() does nothing. It only covers durability: whether an item can be sold, dropped or used in crafting is decided by key_item: true / the save's key_items[], not by this flag." },
         "atk": { "type": "number", "minimum": 0, "description": "Reserved attack-power field. Its scale and how it turns into damage (including hit locations such as head, heart and hand, and disarms) belong to a separate damage RFC; this RFC defines no algorithm for it." },
         "str_required": { "type": "integer", "minimum": 0, "description": "Overrides the default ceil(weight_kg × 6 × strata_act)." },
         "balance": { "enum": ["front", "center", "rear"] },

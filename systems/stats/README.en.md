@@ -1,8 +1,8 @@
-# Character Stats & Stamina: Data (draft v0.1)
+# Character Stats & Stamina: Data (draft v0.2)
 
 中文：[README.md](README.md)
 
-Specification: RFC [`rfcs/XXXX-character-stats-and-stamina.md`](../../rfcs/XXXX-character-stats-and-stamina.md) (Traditional Chinese); discussion in Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315). Code: [`docs/shared/stats/`](../../docs/shared/stats/README.en.md).
+Specification: RFC [`rfcs/0008-character-stats-and-stamina.md`](../../rfcs/0008-character-stats-and-stamina.md) (Traditional Chinese); discussion in Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315). Code: [`docs/shared/stats/`](../../docs/shared/stats/README.en.md).
 
 | File | Contents |
 |---|---|
@@ -32,7 +32,7 @@ It checks the frontmatter of `floors/*/items/*.md` against `$defs/item_stats` in
 | Code | Meaning |
 |---|---|
 | `S001` | Does not match the schema |
-| `S002` | `durability_max` is 0 or 1 on a material, consumable or tool. Read literally, 1 means "breaks on the first wear"; leave it out, or use `indestructible: true` |
+| `S002` | `durability_max` is 0 or 1 on a material, consumable or tool. Read literally, 1 means "breaks on the first wear"; leave it out, or use `indestructible: true` (it only covers durability; whether an item can be sold, dropped or crafted is decided by `key_item: true` / `key_items[]`) |
 | `S003` | Equipment (weapon, armor, accessory) without `durability_max` |
 | `S004` | Old field names (`weight`, `durability`, `weapon_type`) instead of `weight_kg`, `durability_max`, `weapon_class` |
 | `S005` | `enhance_slots` on something that is not equipment |

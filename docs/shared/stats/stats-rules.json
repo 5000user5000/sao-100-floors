@@ -2,7 +2,7 @@
   "_source": {
     "generated_by": "scripts/build_stats_rules.py",
     "from": "systems/stats/stats-rules.yaml",
-    "sha256": "933d7d79361d0bfeb5542232f49ce97c43b92d88dc021ac31439a9057ebca5ba",
+    "sha256": "57aec8ac90fb6bc4e8dfeef81821803d52ec3f7511a87fa1c0c881f17e0ca09a",
     "note": "Generated file. Edit the YAML, then run: python scripts/build_stats_rules.py"
   },
   "schema": "sao-100-floors/stats-rules/v1",

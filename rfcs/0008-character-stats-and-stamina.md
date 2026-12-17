@@ -1,11 +1,11 @@
 ---
-rfc_id: "RFC-XXXX" # 編號由維護者合併時指定（討論見 Issue #315；0001–0004、0006 已使用，0005 是 #364 的草案）
+rfc_id: "RFC-0008" # 討論見 Issue #315。0001–0004、0006 已使用，0005 是 #364、0007 是 #405 的草案，所以先用下一個空號；維護者要改號時，檔名、rfc_id、標題和 5 個連到這裡的連結會一起改
 title: "角色數值與體能系統（Character Stats & Stamina）：負重、耐久、攻速、體力與異常狀態的資料規格"
 author: "@jeffery0103"
 status: "Draft" # Draft | Under Review | Accepted | Rejected | Superseded
 created: "2026-12-15"
 ai_assisted: true
-ai_role: "由作者的 AI 助手盤點 upstream/main 與 The Seed 的現有規格、起草數值與 JSON Schema，並以 Node 實際跑過參考實作；待作者人工審校"
+ai_role: "由作者的 AI 助手盤點 upstream/main 與 The Seed 的現有規格、起草數值與 JSON Schema，並以 Node 實際跑過參考實作；經作者人工審校"
 human_curator: "@jeffery0103"
 affects:
   - "systems/CORE_MECHANICS_SPEC.md"
@@ -16,10 +16,11 @@ affects:
   - "systems/stats/stats.schema.json（新增）"
   - "docs/shared/stats/（新增，純邏輯參考實作、舊樓層轉接、node:test 測試）"
   - "scripts/build_stats_rules.py、scripts/test_build_stats_rules.py（新增，YAML→JSON 建置與檢查）"
+  - "scripts/validate_item_stats.py、scripts/test_validate_item_stats.py（新增，物品欄位檢查，只發警告）"
   - ".github/workflows/validate.yml（新增 stats 檢查工作）"
 ---
 
-# RFC-XXXX：角色數值與體能系統（Character Stats & Stamina）
+# RFC-0008：角色數值與體能系統（Character Stats & Stamina）
 
 > 討論：Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)；開放討論的各點已由[維護者 2026-12-16 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/315#issuecomment-7774541346)（原則：核心公式定案、其餘透過 `stats-rules.yaml` 可組態、不破壞既有樓層），本版已照定案修改，定案對照見 §5。作者在 Discord 詢問過，目前還沒有人負責角色數值與體能系統，所以先在本倉庫把它補齊。目標不是重寫戰鬥，而是把**已經寫在文件裡、但沒有公式或沒有機器可讀格式**的部分補齊，讓各層 3D demo 不必各自發明 HP、體力與耐久。
 >
@@ -67,7 +68,7 @@ affects:
 1. **VIT 只存在於 The Seed，不存在於本倉庫。** The Seed 的 `systems/CORE_MECHANICS_SPEC.md:16-19` 定義 STR／AGI／**VIT** 三屬性，`:23` 的 HP 是 `250 + 68(L−1) + 1.85(L−1)² + 14·VIT`；本倉庫只有 STR／AGI，HP 公式也不同（Lv.100 時本倉庫 20,373，The Seed 在 VIT=0 時 25,113）。The Seed 同一段允許「世界包自訂對映欄位」（`:16`），所以這不是錯誤，但**本倉庫從未宣告 VIT 要怎麼對映**。
 2. **傷害公式只存在於 The Seed。** `Damage = max(1, (WeaponATK + 2.4·STR) × SkillMult × (1 − Mitigation) × …)` 與 DEF 減傷（The Seed `:30-32`）在本倉庫找不到；本倉庫的武器也沒有 ATK 欄位（裝備規範 §3.4 還明文不鼓勵「攻擊力 +999」）。**決定：傷害公式與部位傷害另開一份 RFC**，本提案只預留欄位（§2.7）。
 3. **經驗曲線兩邊不同**：本倉庫 `120 × Lv^1.85`，The Seed `120 × L^2.15 + 80L`（The Seed `:15`）。
-4. **HP 錨點和等級表對不上。** CORE_MECHANICS 說「原著第 74 層前線玩家約 14,500 HP」，公式算出是 **Lv.74**；但 `progression-curve.yaml:78` 把第 61–75 層玩家定在 **Lv.78–96**（HP 15,305–19,433）。另外公式錨點只寫到 Lv.100，等級表卻到 Lv.135（HP 28,933），存檔上限是 150。（Lv.50 錨點寫「≈9,200」，實算 9,260，誤差可接受。）本提案不改公式，列為 §5 的討論題，原著對照也寫在那裡。
+4. **HP 錨點和等級表對不上。** CORE_MECHANICS 說「原著第 74 層前線玩家約 14,500 HP」，公式算出是 **Lv.74**；但 `progression-curve.yaml:78` 把第 61–75 層玩家定在 **Lv.78–96**（HP 15,305–19,433）。另外公式錨點只寫到 Lv.100，等級表卻到 Lv.135（HP 28,933），存檔上限是 150。（Lv.50 錨點寫「≈9,200」，實算 9,260，誤差可接受。）定案：公式不改，只把 CORE_MECHANICS 的註記改精確（§5 第 5 點），原著對照也寫在那裡。
 5. **強化上限**：裝備規範寫 `+1`～`+10`，存檔的 `enhance_level` 允許 0–15，道具範本另有每件物品的 `enhance_slots`（已有物品填到 12）。三者的關係沒有寫清楚。
 6. **稀有度沒有作用**：道具範本有 `rarity`，已經有 13 層填了，但沒有任何規格說明它影響什麼。目前 upstream `main` 有 13 層共填了 47 件（2026-12-16 試跑），其中可強化（`enhance_slots` > 0）的 17 件，全部是裝備：Uncommon 4–6、Rare 6–10、LastAttackBonus 3–12；也有 Rare 裝備填 0（例如 F003 精靈腰包、F049 護目晶片），還沒有一致的規律（也有 LA 防具只有 3，比 Rare 防具的 6 還少）。
 7. **「沒有耐久」的寫法不一**：同樣是素材／消耗品，有的寫 `durability_max: 0`（如 `floor-020/items/item-crystal-sand.md`），有的寫 `1`（如 `floor-003/items/item-treant-heartwood.md`），讀的人分不出是「不適用」「無限耐久」還是「一碰就壞」。
@@ -116,7 +117,7 @@ affects:
 | 超載 overloaded | ≤ 100% | ×0.70 | ×0.55 | 0 | ×1.50 | ×0.60 | 不能疾跑、不能閃避 |
 | 超出上限 over_cap | > 100% | ×0.50 | 0 | 0 | ×2.00 | ×0.40 | 不能疾跑、不能閃避 |
 
-**閃避無敵時間**（定案）：`dodge_iframe.base_s` 0.30 秒 × `iframe_mult`，但沒有被鎖住閃避的等級最少 `min_s` 0.20 秒；輕裝 0.33 秒對齊[技術手冊](../TECH_STACK_AND_ENGINE_MANUAL.md) §6「輕裝大衣翻滾享有 0.33 s 無敵幀」。一般重裝不壓得過死（維持 0.20–0.33 秒），超載直接不能閃避（含後撤）。`deriveStats()` 輸出 `iframe_s`；動畫怎麼配合仍屬戰鬥規格。
+**閃避無敵時間**（定案區間；0.30 秒與重裝 0.24 秒是本提案推算的值，實測再調）：`dodge_iframe.base_s` 0.30 秒 × `iframe_mult`，但沒有被鎖住閃避的等級最少 `min_s` 0.20 秒；輕裝 0.33 秒對齊[技術手冊](../TECH_STACK_AND_ENGINE_MANUAL.md) §6「輕裝大衣翻滾享有 0.33 s 無敵幀」。一般重裝不壓得過死（維持 0.20–0.33 秒），超載直接不能閃避（含後撤）。`deriveStats()` 輸出 `iframe_s`；動畫怎麼配合仍屬戰鬥規格。
 
 - 一般情況下系統**拒絕拾取或裝備**會超出上限的物品；`over_cap` 只會因任務貨物這種「不能拒絕的重量」出現。（這是本提案的設計，不是引用原著。）
 - 數字感覺：Lv.1 起始（劍 1.4 kg＋布甲 2.4 kg＋20 瓶藥水 6 kg）＝ 9.8 / 21.5 kg，**標準**。Lv.100 均衡配點（STR 160）上限 44 kg；同等級純 AGI 路線（STR 87）上限 33 kg，穿重甲＋塔盾＋戰錘（18.8 kg）仍是標準，再多背 10 kg 素材就進入重裝。
@@ -169,7 +170,7 @@ affects:
 | 對樓層的要求 | 鐵匠 NPC 要能處理「斷裂」狀態 | 低耐久提示要夠明顯；建議樓層附近有可取得的替代武器 |
 
 常數表寫成 `durability.default_mode: "explore"` 與 `zero_policy_by_mode: { explore: broken_repairable, ironman: shatter }`；樓層或存檔用 `applyWear()` 的 `opts.mode` 指定模式，也可以用 `opts.zero_policy` 直接指定。`repairItem()` 處理鐵匠修理（費用與 −10%）；碎裂的物品不能修。
-**不會損壞的物品**：任務道具、鑰匙和劇情武器標 `indestructible: true`，不寫 `durability_max`，磨損與低耐久規則都不適用。**`durability_max` 一律照字面解讀**（1 就是碰一次就壞），**禁止用 0 或 1 代表無限耐久**；素材和消耗品沒有耐久，直接不寫這個欄位。
+**不會損壞的物品**：劇情信物、任務道具、鑰匙、劇情武器，以及消耗品和素材，都可以標 `indestructible: true`（#315 定案第 9 點），意思是沒有耐久、不會壞；這時不寫 `durability_max`，磨損與低耐久規則都不適用。`indestructible` 只管耐久；能不能賣、丟、拿去合成，由 `key_item: true`／存檔的 `key_items[]` 決定，不看這個欄位。**`durability_max` 一律照字面解讀**（1 就是碰一次就壞），不再用 0 或 1 代表無限耐久（既有檔案只發警告）；素材和消耗品沒有耐久，可以不寫這個欄位，或標 `indestructible: true`。
 
 **修理**：鐵匠 NPC 修滿的費用 `base_price_col × 0.15 × 缺損比例`（例：碎潮曲刃 16,500 Col，修一半約 1,238 Col，約 Act II 的 3–7 晚旅館費）。野外可用磨刀石（`item_tags: ["whetstone"]`）一次回復 15%，但最高只能磨到 70%。
 
@@ -232,7 +233,7 @@ SP 回復 = 30 /秒 × 負重等級倍率 × 狀態倍率；任何消耗後停 0
 | | 定案：非戰鬥疾跑不扣 | 不採用：非戰鬥也照扣（8／秒） |
 | :--- | :--- | :--- |
 | 優點 | 跑圖順暢，大地圖探索不會被體力卡住；體力只在戰鬥中是需要管理的資源，玩家容易理解 | 規則只有一套，不需要判定「是否在戰鬥中」；負重與飢餓等狀態在探索時也有感覺（例如 F012 LA 披肩「探索移動的耐力消耗 −3%」才有意義）；逃跑與追擊不會因為切換戰鬥狀態而突然變便宜 |
-| 缺點 | 需要可靠的「戰鬥中」判定，判定邊界可能被利用（例如脫戰後疾跑回滿）；F012 披肩的探索效果要改寫 | 長距離移動要走走停停，探索節奏變慢；大型樓層（沙海、高原）需要額外的移動手段（如 F021 的風帆沙橇） |
+| 缺點 | 需要可靠的「戰鬥中」判定，判定邊界可能被利用（例如脫戰後疾跑回滿）；F012 披肩的探索效果，可能要由層主重新考慮 | 長距離移動要走走停停，探索節奏變慢；大型樓層（沙海、高原）需要額外的移動手段（如 F021 的風帆沙橇） |
 
 「非戰鬥也照扣」不採用（與 RFC-0004 對齊）；常數表的 `sprint_out_of_combat_per_s` 保留成可調的值，之後若要改，只要改這一個數字。
 
@@ -244,7 +245,7 @@ SP 回復 = 30 /秒 × 負重等級倍率 × 狀態倍率；任何消耗後停 0
 | 後撤 `backstep`（沒有指定方向） | 12 | 位移較短，所以較便宜 |
 | 跳躍 `jump` | 6 | |
 | 一般攻擊 `attack` | 2 + 1.5 × 武器重 kg | 1.4 kg 劍 ≈ 4.1，3.1 kg 錘 ≈ 6.7 |
-| 重擊 `heavy_attack`（蓄力或重型的一般攻擊） | 8 + 2.5 × 武器重 kg | 約 11–20：1.4 kg 劍 11.5、4.8 kg 重武器 20；略高於一般攻擊，又明顯低於閃避 20（定案參考值，實測再調） |
+| 重擊 `heavy_attack`（蓄力或重型的一般攻擊） | 8 + 2.5 × 武器重 kg | 約 11–20：1.4 kg 劍 11.5、4.8 kg 重武器 20；略高於一般攻擊，和閃避 20 形成取捨（定案參考值，實測再調） |
 | 劍技 `skill` | 6 + 3 × 段數 | 1 段 9、4 段 18、16 段 54 |
 | 格擋 `guard`（每擋下一擊） | 6 + 120 × 原始傷害 / HP 上限 | 用盾 ×0.6；舉盾期間回復 ×0.3 |
 | 精準彈反 `just_parry` | **回補 10** | 鼓勵技術而不是硬擋 |
@@ -342,7 +343,7 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
   x_f080: { cold_accum_mult: 0.5 }
 ```
 
-另外統一：**`durability_max` 照字面解讀，0 和 1 都不代表無限耐久**；不會壞的物品用 `indestructible: true`，素材和消耗品不寫 `durability_max`。schema 會擋下 `durability_max: 0`，以及同時寫 `indestructible` 和 `durability_max` 的物品。
+另外統一：**`durability_max` 照字面解讀，0 和 1 都不代表無限耐久**；不會壞的物品用 `indestructible: true`（只管耐久），素材和消耗品也可以直接不寫 `durability_max`。schema 會把 `durability_max: 0`，以及同時寫 `indestructible` 和 `durability_max` 的物品判為不符；CI 只發警告、不擋。
 
 **存檔**：`save-schema.json` 的 `player` 沒有設 `additionalProperties: false`，所以下列選填欄位加進去，v1.0 的存檔仍然有效；體力是瞬間值，不存檔。
 
@@ -484,10 +485,10 @@ export function staminaTick(state, dt, input, d, rules) {
 - **其他文件修改**（另送 PR）：
   - `systems/CORE_MECHANICS_SPEC.md` §2 補上體力一小節並連到 `stats-rules.yaml`；§1 註明 VIT 對映為 none。
   - `systems/items/WEAPONS_AND_GEAR_SPEC.md` 補選填欄位 `weapon_class`、`damage_type`、`str_required`、`balance`、`indestructible`，以及預留的 `atk`；`durability_max` 改為只對裝備必填，並註明「0 和 1 不代表無限耐久」。
-  - 現有物品中寫 `durability_max: 0` 或 `1` 的素材、消耗品、任務道具：驗證程式先只發警告，由各層作者改成「不寫」或 `indestructible: true`（2026-12-16 試跑：9 層 21 件，寫 0 的 12 件、寫 1 的 9 件，全部是素材或消耗品；裝備都有真實耐久）。
+  - 現有物品中寫 `durability_max: 0` 或 `1` 的素材、消耗品、任務道具：驗證程式先只發警告，要不要改成「不寫」或 `indestructible: true`，由各層作者決定（2026-12-16 試跑：9 層 21 件，寫 0 的 12 件、寫 1 的 9 件，全部是素材或消耗品；裝備都有真實耐久）。
   - `systems/combat/README.md` 的異常狀態表連到資料定義。
-  - `systems/save-schema.json` 加入 `$defs/save_extension` 的三個選填欄位（建議版本號升到 1.1；存檔 v1.1 的遷移方案在 #386 討論，這幾個欄位可以一起處理）。
-  - `scripts/validate_floors.py`：選擇性地用 `$defs/item_stats` 檢查物品 frontmatter（呼應 RFC-0002 要 CI 真正解析 YAML 的建議）。[#318](https://github.com/waterdolphinkiller/sao-100-floors/pull/318)（數值曲線校驗）也會改這支程式，兩邊要分開送、依序合併；若 §5 第 1 點決定改等級表，#318 的警告門檻要一起調。
+  - `systems/save-schema.json` 加入 `$defs/save_extension` 的三個選填欄位（存檔 v1.1 的遷移在 #386 討論，目前沒有包含這三個欄位；之後另外提）。
+- **物品檢查**（隨本 PR）：新增的 `scripts/validate_item_stats.py` 用 `$defs/item_stats` 檢查物品 frontmatter，只發警告（呼應 RFC-0002 要 CI 真正解析 YAML 的建議）；不改 `validate_floors.py`。
 - **CI**（隨本 PR）：`validate.yml` 新增 `stats` 工作，比照 `creatures` 安裝 `systems/stats/requirements.txt`，執行 `build_stats_rules.py --check`、建置腳本的 Python 測試與 `node --test`。
 - **現有 demo 的遷移**（各層自願）：
 
@@ -496,9 +497,9 @@ export function staminaTick(state, dt, input, d, rules) {
 | F001 | `fromLegacy(rules, { hp_max: 1000 })`：HP 維持 1000，其他照共用規則；之後刪掉這一欄就改用 `hpMax(level)` |
 | F015 | `fromLegacy` 的 `durability: { low_ratio: 0.25, low_damage_mult: 0.72, min_ratio: 0.05, percent_decimals: 1 }`，加上 `percentToItem`／`wearPercent`／`itemToPercent`，百分比與傷害倍率都和現在相同；之後可以改成 `durability / durability_max` 與共用的 0.75 |
 | F056 | `LEGACY_PROFILES.floor056`：上限 100、空中衝刺 20、回復 38／7、延遲 0.82 秒、落地立刻回復、沒有力竭，逐幀與現在相同；之後可以逐項刪掉改用共用規則 |
+| 其他 | 不用動 |
 
 三個轉接都有測試：測試裡重寫一份舊程式的邏輯，確認轉接後的結果相同。所以既有樓層可以先接上共用模組、**完全不改數字**，再一項一項換成共用規則。
-| 其他 | 不用動 |
 
 - **The Seed**：The Seed 倉庫目前沒有計算角色數值的模組（依 2026-12-15 的內容），本提案不改 The Seed。等本倉庫試行穩定後，可以把 `stats-rules` 的格式提回 The Seed，作為世界包可覆寫的預設值。
 
@@ -522,14 +523,14 @@ export function staminaTick(state, dt, input, d, rules) {
 | 3 | 重擊體力 | 獨立動作 `heavy_attack`，`8 + 2.5 × 武器重`（約 11–20） | `costs.heavy_attack_base`、`heavy_attack_per_kg`（§2.5，實測再調） |
 | 4 | 攀爬體力 | 選用動作 `climb`，攀爬時約 4–5 SP/s，靜止抓牆低耗；SP 歸零不瞬死，握力警告並沿牆滑落 | `costs.climb_per_s` 4.5、`climb_hold_per_s` 1；`staminaTick()` 的 `climbing`；力竭鎖住 `climb`（§2.5，實測再調） |
 | 5 | HP 錨點 | 公式不動；只把 CORE_MECHANICS 的文字說明依查到的出處補成更精確的註記 | `systems/CORE_MECHANICS_SPEC.md` §2 的說明（出處見下面） |
-| 6 | 負重與無敵幀 | 輕裝略增、超載禁用閃避；一般重裝維持 0.20–0.33 秒 | `dodge_iframe`（0.30 秒，最少 0.20）、輕裝 ×1.10、超載鎖住 `dodge`／`backstep`；`deriveStats()` 輸出 `iframe_s`（§2.2） |
+| 6 | 負重與無敵幀 | 輕裝略增、超載禁用閃避；一般重裝維持 0.20–0.33 秒 | `dodge_iframe`（0.30 秒，最少 0.20；實測再調）、輕裝 ×1.10、超載鎖住 `dodge`／`backstep`；`deriveStats()` 輸出 `iframe_s`（§2.2） |
 | 7 | Arms Blast | 一般攻擊與劍技都能觸發；提供角度寬容度；只作用於可損壞的敵方武器或特定 Boss 的破武機制 | `angle_tolerance_deg` 10（實測再調）、`breakable_only: true`（§2.3） |
 | 8 | 強化上限與稀有度 | 一般裝備上限 `+10`；`save-schema.json` 的 0–15 保留給極少數傳說／特殊成品；稀有度只給 `enhance_slots` 建議區間，不強制改寫既有物品，可填 0 | `enhance.level_cap` 10、`level_cap_special` 15、`slots_guide`（目前物品的現況，只供參考）；`WEAPONS_AND_GEAR_SPEC.md`、`save-schema.json` 的說明 |
-| 9 | 耐久 0／1 與 `indestructible` | 新增 `indestructible: true`；現存寫 0 或 1 的檔案只發警告、不擋 CI | schema 的 `indestructible`；`validate_item_stats.py` 只發警告 |
+| 9 | 耐久 0／1 與 `indestructible` | 新增 `indestructible: true`（劇情信物、消耗品與素材都可用）；現存寫 0 或 1 的檔案只發警告、不擋 CI | schema 的 `indestructible`（只管耐久，不管能不能賣、丟、合成）；`validate_item_stats.py` 只發警告 |
 | 10 | 疾跑體力 | 非戰鬥不扣、戰鬥中每秒 8（與 RFC-0004 對齊） | `sprint_per_s` 8、`sprint_out_of_combat_per_s` 0（§2.5） |
 | 11 | 基準移動速度 | 參考基準 走路 2.0／跑步 4.5／疾跑 6.5 m/s；實際 = 基準 × `move_mult` × 地形係數；既有 demo 向後相容 | 選填的 `base_speed`、`moveSpeed()`（§2.2） |
 
-**第 5 點的出處**（CORE_MECHANICS 的註記依此改寫；公式在 Lv.74 算出 14,412、Lv.75 算出 14,634）：
+**第 5 點的出處**（CORE_MECHANICS 的註記依此改寫；公式在 Lv.74 算出 14,412、Lv.75 算出 14,634。定案留言寫的「約 14,380／14,600」是概數，這裡寫的是公式實算後四捨五入的值（14,411.66、14,634.02），公式本身沒有改）：
 
 - 這個數字查得到的出處是第 2 集〈黑之劍士〉第 3 節（事件發生在第 35、47 層，2024 年 2 月，當時前線約在第 55 層〔來源 S5、S12〕），是**桐人個人**的數字，不是第 74 層前線的平均〔來源 S3〕。
 - 當時桐人的等級，二手資料有 **78**（引用動畫第 4 集）〔來源 S3〕和 **74**〔來源 S4〕兩種說法；當時前線約在第 55～56 層（2024-03-06 的攻略會議在第 56 層）〔來源 S5〕，而且桐人等級遠高於一般攻略組。
@@ -540,7 +541,7 @@ export function staminaTick(state, dt, input, d, rules) {
 
 **動作 ID**：本提案用 `sprint`、`dodge`（有指定方向）、`backstep`（沒有指定方向）、`jump`、`attack`、`heavy_attack`、`skill`、`guard`、`just_parry`、`climb`、`item`、`crystal`、`voice`。按鍵怎麼對應到這些動作由 [RFC-0004](0004-unified-desktop-input.md) 決定；RFC-0004 用的 `backstep`、`dodge`、`sprint` 與本提案一致，攀爬中鬆手是 RFC-0004 的 `move.drop`。
 
-**還會再調的**：重擊、攀爬、Arms Blast 角度寬容度與 `slots_guide` 的數字，都等試玩結果再改 YAML；改數字不需要新的 RFC。
+**還會再調的**：重擊、攀爬、閃避無敵時間（0.30 秒與重裝 0.24 秒是本提案推算的值）、Arms Blast 角度寬容度與 `slots_guide` 的數字，都等試玩結果再改 YAML；改數字不需要新的 RFC。
 
 ## 參考來源
 
