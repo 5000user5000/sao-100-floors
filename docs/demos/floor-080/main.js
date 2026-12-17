@@ -12,7 +12,7 @@ import { AincradClock, jstToMs, starInfo, getStarCatalog } from "../../shared/sk
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
 import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=m5c";
 import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m5c";
-import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdPropLoader } from "./materials.js?v=m5c";
+import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdPropLoader } from "./materials.js?v=m5c";
 import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=m5c";
 import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, startCloudNoise, sunElevationDeg } from "./sky.js?v=m5c";
 import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=m5c";
@@ -2123,6 +2123,7 @@ async function bootDraw() {
   const proxy = _parallel ? sendProxies() : null;
   await worldReady;
   performance.mark("f11:world");
+  tdCheckInstancedSurfaces(scene);
   // NPC、遊隼、冰晶、炭盆光池在第一次 updateMotion 時建立，之後不重建。要等 GLB 和 YAML 都到了才呼叫：
   // NPC 高度靠射線打 walkColliders，棧道火盆座標在 map.yaml。要在換替身材質和編譯之前呼叫
   updateMotion(0);
