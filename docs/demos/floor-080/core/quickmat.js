@@ -2,7 +2,7 @@
 // 換的是所有 MeshStandardMaterial／Physical；ShaderMaterial、Basic、Sprite、Points、Line 不換。
 import * as THREE from "three";
 
-export function createQuickTwins(scene) {
+export function createQuickTwins(scene, { surfaceOnly = false } = {}) {
   const cache = new Map(); // 依原材質 uuid
   let swapped = [];        // [物件, 原材質]
   function quickTwin(m) {
@@ -36,8 +36,9 @@ export function createQuickTwins(scene) {
       if (!o.isMesh || !o.material) return;
       const real = o.material;
       const list = [].concat(real);
-      if (!list.some((m) => m.isMeshStandardMaterial && m.name !== "f80Quick")) return;
-      const next = list.map((m) => (m.isMeshStandardMaterial && m.name !== "f80Quick" ? quickTwin(m) : m));
+      const wants = (m) => m.isMeshStandardMaterial && m.name !== "f80Quick" && (!surfaceOnly || Boolean(m.userData.tdParams));
+      if (!list.some(wants)) return;
+      const next = list.map((m) => (wants(m) ? quickTwin(m) : m));
       o.material = Array.isArray(real) ? next : next[0];
       swapped.push([o, real]);
     });

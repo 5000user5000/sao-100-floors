@@ -1,10 +1,11 @@
 // F-10f：主城（赫利奧斯破雲站）：剪影、防風穹頂、道具。從 index.html 原樣搬來。
 import * as THREE from "three";
-import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=f10f";
-import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=m2a";
+import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=m2d";
+import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=m2d";
 import { pbrMats, tdPropLoader } from "../materials.js?v=m2d";
 import { TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=m2d";
 import { buildMotionActors } from "../actors.js?v=m2d";
+import { TIER_CFG } from "../tier.js?v=m2d";
 
 // TD-4f：建築剪影（程序化屋頂、煙囪、外掛管線、屋頂桁架、齒輪中樞外牆設備）
 let townSilhouetteGroup = null;
@@ -1258,7 +1259,7 @@ function buildTownProps() {
   ];
   const targetGroup = townPropsGroup;
   window.__td.propsReady = Promise.all(
-    propJobs.map(([slug, list, opts]) => tdPropLoader.createInstancedProp(slug, list, opts)
+    (TIER_CFG && !TIER_CFG.props ? [] : propJobs).map(([slug, list, opts]) => tdPropLoader.createInstancedProp(slug, list, opts)
       .then((meshes) => (townPropsGroup === targetGroup && window.__td.compileProp ? window.__td.compileProp(meshes) : meshes)))
   ).then((results) => {
     if (townPropsGroup !== targetGroup) return null;
@@ -1389,7 +1390,7 @@ function buildTownProps() {
   buildTownSilhouettes();
 }
 
-export { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townWarnLightsMesh, townWarnRedIndices };
+export { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townSilhouetteGroup, townWarnLightsMesh, townWarnRedIndices };
 
 // 主城其他炭盆（A01 轉移門廣場前景兩座燈籠籃 + 廣場四側，餘燼亭以外）；lighting.js 依原順序串接
 export const EMBERS_TOWN = [

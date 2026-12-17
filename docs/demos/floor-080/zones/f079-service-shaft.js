@@ -1,5 +1,5 @@
 // F-10f：f079-service-shaft。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
-import { ctx } from "../core/ctx.js?v=f10f";
+import { ctx } from "../core/ctx.js?v=m2d";
 
 export default {
   id: "f079-service-shaft",

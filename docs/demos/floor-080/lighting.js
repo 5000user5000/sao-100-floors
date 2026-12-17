@@ -1,7 +1,7 @@
 // F-10b：光照（TD_LIGHT 的 ShaderChunk 修補、燈、光池、屋頂遮蔽烘焙、日夜）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
-import { camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state } from "./core/ctx.js?v=f10f";
+import { camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state } from "./core/ctx.js?v=m2d";
 
 // TD-1S §S3：全域光照遮蔽共用 uniform 與 ShaderChunk 修補
 // T-45-3：第 81 層是 r ≤ 1000、y 246～285 的實心圓柱；光線在這個 y 區間內只要有一點離軸心 ≤ 1000 m 就算被擋。

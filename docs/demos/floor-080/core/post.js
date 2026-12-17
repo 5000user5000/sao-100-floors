@@ -1,9 +1,24 @@
 // F-10c：後製（品質預設、render target、bloom 鏈、合成）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL } from "../cinema-chunks.js";
-import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=f10f";
-import { sunLight } from "../lighting.js?v=m2a";
+import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=m2d";
+import { sunLight } from "../lighting.js?v=m2d";
 import { pbrMats, pbrSuites } from "../materials.js?v=m2d";
+import { TIER, TIER_CFG } from "../tier.js?v=m2d";
+
+// M-5a：場景和 bloom 的 render target 用「CSS 尺寸 × 比例」，最後的 composite 放大到畫布。
+// high／medium（和不分級的 tdQ／tdFreeze）跟畫布像素比一樣；?tdScale= 強制指定。開機定案，之後不改
+const TIER_RT_SCALE = { low: 0.75, mobile: 1.0, minimal: 0.6 };
+const TD_SCALE = Number(new URLSearchParams(location.search).get("tdScale")) || 0;
+function sceneScale() {
+  if (TD_SCALE > 0) return Math.min(TD_SCALE, 2);
+  const canvas = renderer.getPixelRatio();
+  return Math.min(canvas, (TIER_CFG && TIER_RT_SCALE[TIER.tier]) || canvas);
+}
+function sceneSize() {
+  const s = sceneScale();
+  return [Math.max(1, Math.floor(innerWidth * s)), Math.max(1, Math.floor(innerHeight * s))];
+}
 
 const cloudUniforms = {
   uTime: tdSharedTime,
@@ -64,9 +79,7 @@ state.cloudFrame = 0;
 state.cloudAutoDowngraded = false;
 
 function createSceneRT(samples) {
-  const pr = renderer.getPixelRatio();
-  const w = Math.max(1, Math.floor(innerWidth * pr));
-  const h = Math.max(1, Math.floor(innerHeight * pr));
+  const [w, h] = sceneSize();
   const rt = new THREE.WebGLRenderTarget(w, h, {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
@@ -106,9 +119,8 @@ function syncSceneRTQuality() {
 }
 
 function resizeCloudTargets() {
-  const pr = renderer.getPixelRatio();
-  const w = Math.max(1, Math.floor(innerWidth * pr));
-  const h = Math.max(1, Math.floor(innerHeight * pr));
+  const [w, h] = sceneSize();
+  window.__td.sceneSize = [w, h];
   sceneRT.setSize(w, h);
   for (let i = 0; i < bloomDownRTs.length; i++) {
     const bw = Math.max(1, Math.ceil(w / (1 << (i + 1))));

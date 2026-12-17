@@ -1,14 +1,14 @@
 // F-10f：區域登錄表。detectSubZone 依 priority 由小到大逐一詢問各區；zoneProbe 是驗收用的對照表。
-import { ctx } from "../core/ctx.js?v=f10f";
-import hullRivetBlindspot from "./hull-rivet-blindspot.js?v=f10f";
-import starvaultCatwalk from "./starvault-catwalk.js?v=f10f";
+import { ctx } from "../core/ctx.js?v=m2d";
+import hullRivetBlindspot from "./hull-rivet-blindspot.js?v=m2d";
+import starvaultCatwalk from "./starvault-catwalk.js?v=m2d";
 import heliosOutpost, { EMBERS_TOWN } from "./helios-outpost.js?v=m2d";
-import gearworkCore, { EMBERS_DECK } from "./gearwork-wind-tunnel-core.js?v=f10f";
-import froststeelCistern from "./froststeel-cistern.js?v=f10f";
-import serviceShaft from "./f079-service-shaft.js?v=f10f";
-import centralPillars from "./central-load-pillars.js?v=f10f";
-import outerWalkway from "./outer-truss-walkway.js?v=f10f";
-import fields from "./fields.js?v=f10f";
+import gearworkCore, { EMBERS_DECK } from "./gearwork-wind-tunnel-core.js?v=m2d";
+import froststeelCistern from "./froststeel-cistern.js?v=m2d";
+import serviceShaft from "./f079-service-shaft.js?v=m2d";
+import centralPillars from "./central-load-pillars.js?v=m2d";
+import outerWalkway from "./outer-truss-walkway.js?v=m2d";
+import fields from "./fields.js?v=m2d";
 import mainSlab from "./main-slab.js?v=m2d";
 import { EMBERS_SPILL } from "./helios-outpost/ember-hall.js?v=m2d";
 

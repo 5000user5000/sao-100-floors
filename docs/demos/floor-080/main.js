@@ -10,22 +10,23 @@ import { launchLinkStartLogin } from "../../shared/link-start-login.js";
 import { createPropLoader } from "./prop-loader.js";
 import { AincradClock, jstToMs, starInfo, getStarCatalog } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
-import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=f10f";
-import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m2a";
+import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=m2d";
+import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m2d";
 import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdPropLoader } from "./materials.js?v=m2d";
 import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=m2d";
-import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, sunElevationDeg } from "./sky.js?v=m2d";
+import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, startCloudNoise, sunElevationDeg } from "./sky.js?v=m2d";
+import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=m2d";
 import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=m2d";
 import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=m2d";
 import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=m2d";
-import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=f10f";
+import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=m2d";
 import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=m2d";
 import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=m2d";
-import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m2d";
+import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townSilhouetteGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m2d";
 import { updateGroundDetailLOD } from "./zones/main-slab.js?v=m2d";
 import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=m2d";
 import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=m2d";
-import { FIELD_FALLBACK } from "./zones/fields.js?v=f10f";
+import { FIELD_FALLBACK } from "./zones/fields.js?v=m2d";
 import { createQuickTwins } from "./core/quickmat.js?v=m2d";
 // F-10b：lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
@@ -220,6 +221,8 @@ resizeCloudTargets();
 document.getElementById("selCloudQuality").onchange = (e) => {
   if (e && e.isTrusted) _tdManualQualityChosen = true;
   state.cloudQuality = e.target.value;
+  state.skyQualityHeld = null; // 玩家或腳本自己選的畫質，天空跟著走
+  if (state.cloudQuality !== "off") startCloudNoise();
   applySurfaceQuality(state.cloudQuality);
   syncSceneRTQuality();
   resizeCloudTargets();
@@ -230,6 +233,44 @@ document.getElementById("selCloudQuality").onchange = (e) => {
   shaftMat.uniforms.uShaftMax.value = p.shaftMax || 120.0;
   compositeMat.uniforms.uGodRaySamples.value = p.godSamples;
 };
+// M-1c.5：記下誰換了天空畫質（換了會重編），揭幕後新編 program 時一起印出來
+window.__td.skyQualityLog = [];
+const setSkyQuality = f80Sky.setQuality.bind(f80Sky);
+f80Sky.setQuality = (q) => {
+  window.__td.skyQualityLog.push({ q, ms: Math.round(performance.now()), stack: String(new Error().stack).split("\n").slice(2, 5).join(" | ") });
+  setSkyQuality(q);
+};
+// M-1c.5：?tdOff=post 直接把 sceneRT 貼到畫面（場景照樣畫到 sceneRT，材質的 program 不變）
+const blitScene = new THREE.Scene();
+if (TD_OFF.has("post")) {
+  blitScene.add(new THREE.Mesh(postGeo, new THREE.ShaderMaterial({
+    uniforms: { uTex: { value: null } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: "uniform sampler2D uTex; varying vec2 vUv; void main(){ gl_FragColor = texture2D(uTex, vUv);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}",
+    depthTest: false,
+    depthWrite: false,
+  })));
+}
+if (TD_OFF.has("props")) window.__td.post.props = false;
+function applyTdOff() {
+  if (!TD_OFF.size) return;
+  if (TD_OFF.has("dome")) f80Sky.skyMesh.visible = false;
+  if (TD_OFF.has("stars")) {
+    for (const o of f80Sky.group.children) if (o !== f80Sky.skyMesh && o !== f80Sky.rain && o !== f80Sky.snow) o.visible = false;
+  }
+  if (TD_OFF.has("f81") && f81Node) f81Node.visible = false;
+  if (TD_OFF.has("npc")) { const g = scene.getObjectByName("TD3i_NPCs"); if (g) g.visible = false; }
+}
+// M-1c：開機檔位在這裡套一次（像素比、雲海／後製／表面預設、天空畫質）
+window.__td.tier = { ...TIER, settings: TIER_CFG };
+if (TIER_CFG) {
+  console.info("[tier]", TIER.tier, TIER.reason, TIER.gpu);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, TIER_CFG.pixelRatio));
+  const selTier = document.getElementById("selCloudQuality");
+  selTier.value = TIER_CFG.cloud;
+  selTier.dispatchEvent(new Event("change"));
+  state.skyQualityHeld = TIER_CFG.sky;
+}
 
 
 // 高空切風粒子線（WNW → ESE）
@@ -595,14 +636,17 @@ function buildInstancedDetails() {
     shader.uniforms.uSegLen = { value: 1.80 };
     shader.uniforms.uAge = { value: 0.75 };
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vCableUv;\nvarying vec3 vCableNormW;")
+      .replace("#include <common>", "#include <common>\nvarying vec2 vCableUv;\nvarying vec3 vCableNormW;\nvarying float vCableSeed;")
       .replace(
         "#include <worldpos_vertex>",
         `#include <worldpos_vertex>
         vCableUv = uv;
+        vCableSeed = 0.0;
         vec3 cNormL = objectNormal;
         #ifdef USE_INSTANCING
           cNormL = mat3(instanceMatrix) * cNormL;
+          // one integer per cable, so ice beads do not repeat span after span
+          vCableSeed = floor(fract(dot(instanceMatrix[3].xyz, vec3(0.731, 1.913, 0.417))) * 97.0);
         #endif
         vCableNormW = normalize(mat3(modelMatrix) * cNormL);`
       );
@@ -613,6 +657,7 @@ function buildInstancedDetails() {
         uniform float uSegLen, uAge;
         varying vec2 vCableUv;
         varying vec3 vCableNormW;
+        varying float vCableSeed;
         float tdCableHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float tdCableNoise(vec2 p) {
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -626,14 +671,31 @@ function buildInstancedDetails() {
         float strandRust = smoothstep(0.0, 0.12, lay) * (1.0 - smoothstep(0.18, 0.30, lay))
                          * smoothstep(0.35, 0.65, tdCableNoise(vec2(vCableUv.y * uSegLen * 2.0, 0.0))) * uAge;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.028, 0.013), strandRust * 0.8);
-        float iceBead = smoothstep(-0.3, -0.7, normalize(vCableNormW).y)
-                      * smoothstep(0.6, 0.8, tdCableNoise(vec2(vCableUv.y * uSegLen * 4.0, 1.7)));
+        // ice beads: one per 0.22 m cell (4.5 per metre), 35-75 mm long, on the underside only
+        float iceSeed = floor(vCableSeed + 0.5);
+        float iceS = vCableUv.y * uSegLen + iceSeed / 97.0 * 0.22;   // metres along the cable
+        float iceCell = floor(iceS / 0.22);
+        vec2 iceKey = vec2(iceCell, iceSeed);
+        float iceLen = mix(0.035, 0.075, tdCableHash(iceKey));
+        float iceMid = (iceCell + 0.5) * 0.22 + (tdCableHash(iceKey + 17.0) - 0.5) * 0.09;
+        float icePx = fwidth(iceS);
+        float iceMask = clamp((iceLen * 0.5 - abs(iceS - iceMid)) / max(icePx, 0.004) + 0.5, 0.0, 1.0);
+        float iceFar = smoothstep(0.02, 0.06, icePx);
+        iceMask = mix(iceMask, 0.25, iceFar);   // far away: average coverage, no flicker
+        float iceT = (iceS - iceMid) / (iceLen * 0.5);
+        float iceCap = mix(sqrt(max(1.0 - iceT * iceT, 0.0)), 1.0, iceFar);   // rounded ends, not a band of tape
+        float iceBead = smoothstep(-0.3, -0.7, normalize(vCableNormW).y + (1.0 - iceCap) * 0.6) * iceMask;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.70, 0.78), iceBead);`
       )
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.12, iceBead);`
+        roughnessFactor = mix(roughnessFactor, 0.55, iceBead);`
+      )
+      .replace(
+        "#include <metalnessmap_fragment>",
+        `#include <metalnessmap_fragment>
+        metalnessFactor = mix(metalnessFactor, 0.0, iceBead);`
       )
       .replace(
         "#include <opaque_fragment>",
@@ -1341,6 +1403,50 @@ addEventListener("resize", () => {
 });
 let lastT = performance.now();
 
+// M-5d：每幀重用的暫存向量（不在迴圈裡 new／clone）
+const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _move = new THREE.Vector3(), _rayFrom = new THREE.Vector3();
+const _sunDirNow = new THREE.Vector3(), _shCenter = new THREE.Vector3(), _shX = new THREE.Vector3(), _shY = new THREE.Vector3(), _shZ = new THREE.Vector3();
+const _upY = new THREE.Vector3(0, 1, 0), _upZ = new THREE.Vector3(0, 0, 1), _clearColor = new THREE.Color();
+// M-5d：HUD 有變才寫 DOM。顏色和寬度瀏覽器會改寫成別的格式，所以記上次寫的值來比
+const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+const setShown = (el, v) => { if (el.style.display !== v) el.style.display = v; };
+const setCss = (el, prop, v) => { const k = `f80_${prop}`; if (el[k] === v) return; el[k] = v; el.style[prop] = v; };
+
+// M-5d：陰影圖只在內容或視角變了才重畫。key＝視角和光的參數；still＝投影物的清單、可見性、數量；
+// motion＝投影物的位移（NPC 走動、門）。low／mobile 只因位移重畫時最多每 4 幀一次
+const shadowCache = { casters: [], geoms: -1, age: 0, frame: 0, key: "", still: 0, motion: 0 };
+window.__td.shadowRedraws = 0;
+function shadowNeedsRedraw(key) {
+  const c = shadowCache;
+  c.frame += 1;
+  c.age += 1;
+  if (renderer.info.memory.geometries !== c.geoms || c.age >= 60) { // 有新幾何（道具到貨），或每 60 幀重新收一次
+    c.geoms = renderer.info.memory.geometries;
+    c.age = 0;
+    c.casters.length = 0;
+    scene.traverse((o) => { if (o.isMesh && o.castShadow) c.casters.push(o); });
+  }
+  let still = c.casters.length, motion = 0;
+  for (let i = 0; i < c.casters.length; i++) {
+    const o = c.casters[i];
+    let p = o;
+    while (p && p.visible) p = p.parent;
+    if (p) { still = (still * 31 + 1) | 0; continue; } // 自己或某一層上面是隱藏的
+    still = (still * 31 + 2 + (o.isInstancedMesh ? o.count : 0)) | 0;
+    if (o.isInstancedMesh) motion += o.instanceMatrix.version;
+    const e = o.matrixWorld.elements;
+    motion += e[0] + 3 * e[2] + 5 * e[5] + 7 * e[12] + 11 * e[13] + 13 * e[14];
+  }
+  const changed = key !== c.key || still !== c.still;
+  const slow = TIER.tier === "low" || TIER.tier === "mobile";
+  if (!changed && (motion === c.motion || (slow && c.frame % 4 !== 0))) return false;
+  c.key = key;
+  c.still = still;
+  c.motion = motion;
+  window.__td.shadowRedraws += 1;
+  return true;
+}
+
 function stepSimulation(dt) {
   cloudUniforms.uTime.value += dt;
   const targetLampW = state.isDayMode ? 0.0 : 70.0;
@@ -1401,9 +1507,9 @@ function stepSimulation(dt) {
   if (mode !== "walk") return;
 
   const speed = (keys["ShiftLeft"] || keys["ShiftRight"]) ? RUN_SPEED : WALK_SPEED;
-  const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
-  const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-  const move = new THREE.Vector3();
+  const fwd = _fwd.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const right = _right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+  const move = _move.set(0, 0, 0);
   if (keys["KeyW"] || keys["ArrowUp"]) move.add(fwd);
   if (keys["KeyS"] || keys["ArrowDown"]) move.sub(fwd);
   if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
@@ -1426,7 +1532,7 @@ function stepSimulation(dt) {
   if (state._tdHoverLock) {
     player.velY = 0;
   } else if (walkColliders.length > 0) {
-    raycaster.set(new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), downVec);
+    raycaster.set(_rayFrom.set(player.pos.x, player.pos.y + 1.2, player.pos.z), downVec);
     raycaster.far = 25;
     const hits = raycaster.intersectObjects(walkColliders, false);
     if (hits.length > 0) {
@@ -1501,15 +1607,15 @@ renderer.setAnimationLoop((now) => {
     const fps = Math.round(fpsFrames / fpsAccum);
     lastWallFps = fps;
     window.__td.perf.wallFps = fps;
-    hudFps.textContent = `${fps} fps`;
-    hudFps.style.color = fps >= 45 ? "#7ee787" : "#ffb347";
+    setText(hudFps, `${fps} fps`);
+    setCss(hudFps, "color", fps >= 45 ? "#7ee787" : "#ffb347");
     if (hudRender) {
       const ri = lastSceneRenderInfo;
-      hudRender.textContent = `渲染：${ri.calls} calls · ${(ri.triangles / 1000).toFixed(1)}k tris · aniso ${window.__td.anisotropy || 8}× · MSAA ${window.__td.sceneSamples || 0}×`;
+      setText(hudRender, `渲染：${ri.calls} calls · ${(ri.triangles / 1000).toFixed(1)}k tris · aniso ${window.__td.anisotropy || 8}× · MSAA ${window.__td.sceneSamples || 0}×`);
     }
     if (hudPerf && _tdShowPerfHud) {
       const gMs = window.__td.perf.gpuMs;
-      hudPerf.textContent = `GPU ${gMs !== null ? gMs.toFixed(1) : "--"} ms · ${_tdGpuRendererName}`;
+      setText(hudPerf, `GPU ${gMs !== null ? gMs.toFixed(1) : "--"} ms · ${_tdGpuRendererName}`);
     }
     const gateEnabled = !TD_FREEZE && !_tdGateDisabledByUrl && !_tdManualQualityChosen && document.visibilityState === "visible" && state.cloudQuality !== "off" && now > 10000;
     const gpuMsNow = window.__td.perf.gpuMs;
@@ -1519,10 +1625,11 @@ renderer.setAnimationLoop((now) => {
     if (gateEnabled && overBudget) {
       lowFpsAccum += fpsAccum;
       if (lowFpsAccum >= 5.0) {
-        const order = ["high", "medium", "low", "off"];
+        const order = ["high", "medium", "low"]; // M-1c：最低降到 low
         const nextIdx = Math.min(order.length - 1, order.indexOf(state.cloudQuality) + 1);
         if (order[nextIdx] !== state.cloudQuality) {
           const prevQ = state.cloudQuality;
+          state.skyQualityHeld ??= f80Sky.qualityName; // M-1c：自動降級不換天空畫質
           state.cloudQuality = order[nextIdx];
           state.cloudAutoDowngraded = true;
           document.getElementById("selCloudQuality").value = state.cloudQuality;
@@ -1555,11 +1662,12 @@ renderer.setAnimationLoop((now) => {
   const subDt = TD_FREEZE ? 0 : rawDt / steps;
   if (TD_FREEZE) cloudUniforms.uTime.value = TD_FREEZE_T;
   for (let i = 0; i < steps; i++) stepSimulation(subDt);
+  updateDrawDistance(rawDt);
 
   const cw = windClock < 20.0;
   const rem = cw ? (20.0 - windClock) : (40.0 - windClock);
-  hudWindCycle.textContent = (cw ? "順時針" : "逆時針") + ` · ${rem.toFixed(1)} s` + (rem <= 3.0 ? " ⚠ 洩氣哨音！" : "");
-  hudWindCycle.style.color = rem <= 3.0 ? "#ffb347" : "#a8d8ff";
+  setText(hudWindCycle, (cw ? "順時針" : "逆時針") + ` · ${rem.toFixed(1)} s` + (rem <= 3.0 ? " ⚠ 洩氣哨音！" : ""));
+  setCss(hudWindCycle, "color", rem <= 3.0 ? "#ffb347" : "#a8d8ff");
 
   if (mode === "walk" && state._heroBreathing && !_heroInputDone && !TD_FREEZE) { // F-10a：freeze 時不做呼吸機位（用 performance.now）
     const bt = performance.now() * 0.001;
@@ -1575,25 +1683,25 @@ renderer.setAnimationLoop((now) => {
 
     const mx = player.pos.x, my = -player.pos.z, mz = player.pos.y - EYE_H;
     const zInfo = detectSubZone(mx, my, mz);
-    hudPos.textContent = `x=${mx.toFixed(1)}, y=${my.toFixed(1)}, z=${mz.toFixed(1)} m`;
-    hudZone.textContent = zInfo.label;
-    hudWeather.textContent = formatWeather(zInfo.id);
-    hudTimer.textContent = `${state.walkTimer.toFixed(1)} s`;
+    setText(hudPos, `x=${mx.toFixed(1)}, y=${my.toFixed(1)}, z=${mz.toFixed(1)} m`);
+    setText(hudZone, zInfo.label);
+    setText(hudWeather, formatWeather(zInfo.id));
+    setText(hudTimer, `${state.walkTimer.toFixed(1)} s`);
 
     const bl = runtime.zones.blindspot;
     const nearLadder = Math.hypot(mx - bl.ladderX, my - bl.ladderY) <= 10.0 && mz > -5;
     const inBlind = zInfo.id === bl.subId;
     if (nearLadder) {
-      interactPrompt.textContent = `按 [E] 沿 15 m 維修爬梯下探「${bl.name}」室內`;
-      interactPrompt.style.display = "block";
+      setText(interactPrompt, `按 [E] 沿 15 m 維修爬梯下探「${bl.name}」室內`);
+      setShown(interactPrompt, "block");
     } else if (inBlind) {
-      interactPrompt.textContent = "按 [E] 沿維修爬梯返回「星穹觀測懸橋」";
-      interactPrompt.style.display = "block";
+      setText(interactPrompt, "按 [E] 沿維修爬梯返回「星穹觀測懸橋」");
+      setShown(interactPrompt, "block");
     } else if (Math.hypot(mx - 0.0, my - (-1218.0)) <= 4.0) {
-      interactPrompt.textContent = "未完名冊青銅鉚釘名板（懸橋盡頭）";
-      interactPrompt.style.display = "block";
+      setText(interactPrompt, "未完名冊青銅鉚釘名板（懸橋盡頭）");
+      setShown(interactPrompt, "block");
     } else {
-      interactPrompt.style.display = "none";
+      setShown(interactPrompt, "none");
     }
 
     const nearLitBrazier = state.braziersLit && outerBrazierCenters.some((b) => Math.hypot(mx - b.mx, my - b.my) <= runtime.warm.brazierRadius);
@@ -1611,19 +1719,19 @@ renderer.setAnimationLoop((now) => {
       if (state.braziersLit && zInfo.id === runtime.zones.walkway.subId) activeLabels.push("三爐棧道(×0.5)");
     }
     const rate = window.__lastHypoRate ?? 0;
-    hudHypo.textContent = `${hypo.toFixed(1)} / 720` + (hypo >= 720 ? " ⚠失溫低壓" : "");
-    hudHypo.style.color = hypo >= 720 ? "#ff6b6b" : "#d6e4f2";
-    hudRate.textContent = (rate >= 0 ? "+" : "") + rate.toFixed(4).replace(/0+$/, "").replace(/\.$/, "") + "/s";
-    hypoBar.style.width = `${(hypo / 720) * 100}%`;
-    hudBuffs.textContent = "防護：" + (activeLabels.length ? activeLabels.join(" · ") : "無");
+    setText(hudHypo, `${hypo.toFixed(1)} / 720` + (hypo >= 720 ? " ⚠失溫低壓" : ""));
+    setCss(hudHypo, "color", hypo >= 720 ? "#ff6b6b" : "#d6e4f2");
+    setText(hudRate, (rate >= 0 ? "+" : "") + rate.toFixed(4).replace(/0+$/, "").replace(/\.$/, "") + "/s");
+    setCss(hypoBar, "width", `${((hypo / 720) * 100).toFixed(2)}%`);
+    setText(hudBuffs, "防護：" + (activeLabels.length ? activeLabels.join(" · ") : "無"));
     updateAcousticState(zInfo.id, rem, mx, my);
   } else {
     controls.update();
     const mx = controls.target.x, my = -controls.target.z, mz = controls.target.y;
     const zInfo = detectSubZone(mx, my, mz);
-    hudPos.textContent = `x=${mx.toFixed(1)}, y=${my.toFixed(1)}, z=${mz.toFixed(1)} m`;
-    hudZone.textContent = zInfo.label;
-    hudWeather.textContent = formatWeather(zInfo.id);
+    setText(hudPos, `x=${mx.toFixed(1)}, y=${my.toFixed(1)}, z=${mz.toFixed(1)} m`);
+    setText(hudZone, zInfo.label);
+    setText(hudWeather, formatWeather(zInfo.id));
     updateAcousticState(zInfo.id, rem, mx, my);
   }
   const refLod = (mode === "walk") ? player.pos : controls.target;
@@ -1632,7 +1740,8 @@ renderer.setAnimationLoop((now) => {
   // TD-1Sb：以相機／目標為中心、品質分級與 texel 對齊的陰影貼圖
   // F-3s：天空更新（截圖鎖定時，雲帶漂移、閃爍、時間全部停住）；之後換算成本層的光照
   const skyDt = state.f80SkyLocked ? 0 : rawDt;
-  if (f80Sky.qualityName !== F80_SKY_Q[state.cloudQuality]) f80Sky.setQuality(F80_SKY_Q[state.cloudQuality]);
+  const skyQ = state.skyQualityHeld ?? F80_SKY_Q[state.cloudQuality];
+  if (f80Sky.qualityName !== skyQ) f80Sky.setQuality(skyQ);
   f80Sky.update(f80Clock.tick(skyDt), skyDt);
   f80SkyApply();
   {
@@ -1645,38 +1754,40 @@ renderer.setAnimationLoop((now) => {
     if (state.isDayMode && elNow < -4) setDayNight(false);
     else if (!state.isDayMode && elNow > -2) setDayNight(true);
   }
-  const sunDirNow = f80Sky.lighting.keyDir.clone();
+  const sunDirNow = _sunDirNow.copy(f80Sky.lighting.keyDir);
   const elRadSh = Math.asin(Math.min(1, Math.max(-1, sunDirNow.y)));
   const shDist = Math.min(3000.0, 300.0 / Math.max(Math.sin(elRadSh), 0.1));
   const isWalkSh = (mode === "walk");
   const effShQ = window.__td?._debugSaved ? window.__td._debugSaved.cloudQuality : state.cloudQuality;
   // M-2a：castShadow 一變所有表面 shader 都要重編，固定開著；low 檔走路改成不更新陰影圖並清成全亮
-  const shUpdate = !(isWalkSh && effShQ === "low");
-  const shHalf = isWalkSh ? (effShQ === "high" ? 200.0 : 140.0) : 450.0;
+  const shTierHalf = TIER_CFG?.walkShadowHalf; // M-1c：mobile 檔
+  const shUpdate = !(isWalkSh && effShQ === "low" && !shTierHalf);
+  const shHalf = isWalkSh ? (shTierHalf ?? (effShQ === "high" ? 200.0 : 140.0)) : 450.0;
   const shMapSize = (isWalkSh && effShQ === "high") ? 2048 : 1024;
   if (sunLight.shadow.mapSize.x !== shMapSize) {
     sunLight.shadow.mapSize.set(shMapSize, shMapSize);
     if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
   }
-  sunLight.shadow.autoUpdate = shUpdate;
+  sunLight.shadow.autoUpdate = false; // M-5d：要重畫時才設 needsUpdate（見下面）
   if (shUpdate) sunLight.userData.f80Cleared = null;
   else if (!sunLight.shadow.map) sunLight.shadow.needsUpdate = true; // 先建出陰影圖
   else if (sunLight.userData.f80Cleared !== sunLight.shadow.map) {
-    const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+    const cc = renderer.getClearColor(_clearColor), ca = renderer.getClearAlpha();
     renderer.setRenderTarget(sunLight.shadow.map);
     renderer.setClearColor(0xffffff, 1); // 深度 1＝最遠，看起來沒有陰影
     renderer.clear();
     renderer.setClearColor(cc, ca);
     sunLight.userData.f80Cleared = sunLight.shadow.map;
+    shadowCache.key = ""; // M-5d：清掉之後要恢復更新時一定重畫
   }
   const shCenter = isWalkSh
-    ? new THREE.Vector3(player.pos.x, 0, player.pos.z)
-    : controls.target.clone();
+    ? _shCenter.set(player.pos.x, 0, player.pos.z)
+    : _shCenter.copy(controls.target);
   const shTexel = (2.0 * shHalf) / shMapSize;
-  const shUp = Math.abs(sunDirNow.y) > 0.99 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
-  const shZ = sunDirNow.clone().normalize();
-  const shX = new THREE.Vector3().crossVectors(shUp, shZ).normalize();
-  const shY = new THREE.Vector3().crossVectors(shZ, shX);
+  const shUp = Math.abs(sunDirNow.y) > 0.99 ? _upZ : _upY;
+  const shZ = _shZ.copy(sunDirNow).normalize();
+  const shX = _shX.crossVectors(shUp, shZ).normalize();
+  const shY = _shY.crossVectors(shZ, shX);
   const shU = Math.round(shCenter.dot(shX) / shTexel) * shTexel;
   const shV = Math.round(shCenter.dot(shY) / shTexel) * shTexel;
   const shW = shCenter.dot(shZ);
@@ -1693,6 +1804,12 @@ renderer.setAnimationLoop((now) => {
   }
   sunLight.shadow.bias = -0.04 / (shFar - 1.0);
   sunLight.shadow.normalBias = 0.6 * shTexel;
+  if (shUpdate) {
+    const key = `${Math.round(shU / shTexel)},${Math.round(shV / shTexel)},${shHalf},${shMapSize},${Math.round(shFar)},` +
+      `${sunDirNow.x.toFixed(3)},${sunDirNow.y.toFixed(3)},${sunDirNow.z.toFixed(3)}`;
+    const redraw = shadowNeedsRedraw(key) || !sunLight.shadow.map;
+    if (redraw && !(TD_OFF.has("shadow") && sunLight.shadow.map)) sunLight.shadow.needsUpdate = true;
+  }
   TD_LIGHT.uTdF81On.value = (mode === "walk" && f81Node && f81Node.visible) ? 1.0 : 0.0;
 
   const curPreset = CLOUD_PRESETS[state.cloudQuality] || CLOUD_PRESETS.medium;
@@ -1715,6 +1832,7 @@ renderer.setAnimationLoop((now) => {
     _activeGpuQuery = _tdGl.createQuery();
     if (_activeGpuQuery) _tdGl.beginQuery(_tdGpuExt.TIME_ELAPSED_EXT, _activeGpuQuery);
   }
+  applyTdOff();
   const isDbgRender = Boolean(window.__td?.debugMode) || TD_LIGHT.uTdDbgLight.value > 0;
   if (townPropsGroup) {
     townPropsGroup.visible = (window.__td?.post?.props !== false);
@@ -1737,7 +1855,7 @@ renderer.setAnimationLoop((now) => {
     compositeMat.uniforms.uAoOn.value = (pFlags.ao !== false && pp.aoTaps > 0) ? 1.0 : 0.0;
     compositeMat.uniforms.uBloomOn.value = (pFlags.bloom !== false && pp.bloom > 0) ? 1.0 : 0.0;
     compositeMat.uniforms.uGradeOn.value = (pFlags.grade !== false && pp.grade > 0) ? 1.0 : 0.0;
-    compositeMat.uniforms.uCloudOn.value = (state.cloudQuality !== "off") ? 1.0 : 0.0;
+    compositeMat.uniforms.uCloudOn.value = (state.cloudQuality !== "off" && !TD_OFF.has("cloudsea")) ? 1.0 : 0.0;
     compositeMat.uniforms.uStretch.value.set(2.0 / camera.projectionMatrix.elements[0], 2.0 / camera.projectionMatrix.elements[5]);
     setMoodWeights(moodUniforms, { dusk: state.isDayMode ? state.duskT : 1.0, dawn: 0, warning: Number(pFlags.warning || 0) });
     const winOnVal = (pFlags.windows !== false) ? 1.0 : 0.0;
@@ -1749,12 +1867,17 @@ renderer.setAnimationLoop((now) => {
     renderer.setRenderTarget(sceneRT);
     renderer.render(scene, camera);
     lastSceneRenderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+    if (TD_OFF.has("post")) { // M-1c.5：跳過整個後製鏈
+      blitScene.children[0].material.uniforms.uTex.value = sceneRT.texture;
+      renderer.setRenderTarget(null);
+      renderer.render(blitScene, postCam);
+    } else {
 
     if (compositeMat.uniforms.uBloomOn.value > 0.5 && pp.bloomMips > 0) {
       renderBloomChain(pp.bloomMips);
     }
 
-    if (state.cloudQuality !== "off") {
+    if (state.cloudQuality !== "off" && !TD_OFF.has("cloudsea")) {
       state.cloudFrame += 1;
       const camMoved = (window._prevCamPos && (window._prevCamPos.distanceToSquared(camera.position) > 0.05 || Math.abs(window._prevCamQuatDot - Math.abs(camera.quaternion.dot(window._prevCamQuat))) > 0.0002));
       if (!window._prevCamPos) {
@@ -1823,6 +1946,7 @@ renderer.setAnimationLoop((now) => {
       _prevViewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       state._hasPrevViewProj = true;
     }
+    }
   }
   if (_activeGpuQuery && _tdGpuExt && _tdGl) {
     _tdGl.endQuery(_tdGpuExt.TIME_ELAPSED_EXT);
@@ -1836,7 +1960,7 @@ renderer.setAnimationLoop((now) => {
 // M-2a：開機順序。燈光和環境圖已定案 → 替代材質、後製在實際的 render target 上編好 → 蓋著畫暖機幀
 // （天空、陰影深度）→ 第一幀（FF）→ 最後才分批送真材質，編好就換上（LOOK）。
 // 先送小的、後送大的：GPU 行程大致照送進去的順序編，重型表面 shader 排前面的話後面全部要等。
-const quick = createQuickTwins(scene);
+const quick = createQuickTwins(scene, { surfaceOnly: Boolean(TIER_CFG?.quickSurface) });
 const _sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const _progress = (text) => { const el = document.getElementById("f80LoadingText"); if (el) el.textContent = text; };
 // 編譯時的 render target 決定 program 版本（色彩空間、tone mapping），要跟實際繪製用同一個
@@ -1886,9 +2010,29 @@ function warnLatePrograms() {
     if (state.knownPrograms.has(p.id)) continue;
     state.knownPrograms.add(p.id);
     window.__td.latePrograms.push(p.name || p.type);
-    console.warn("揭幕後新編的 program:", p.type, p.name);
+    console.warn("揭幕後新編的 program:", p.type, p.name, `tier=${TIER.tier} sky=${f80Sky.qualityName} cloud=${state.cloudQuality}`, window.__td.skyQualityLog.at(-1)?.stack || "");
   }
 }
+// M-1c：繪製距離。灰盒節點和各區群組的包圍球離相機超過檔位距離就不畫（看得見與否不影響 program）。
+// 只在走路模式做：軌道模式是整層俯瞰，裁掉會看到空的圓盤
+const drawCull = { list: null, ready: false, wait: 0 };
+function updateDrawDistance(dt) {
+  const far = TIER_CFG?.drawDist;
+  if (!far || !drawCull.ready) return;
+  drawCull.wait -= dt;
+  if (drawCull.wait > 0) return;
+  drawCull.wait = 0.5;
+  drawCull.list ??= [...root.children.flatMap((c) => (c.isGroup ? c.children : [c])), townPropsGroup, heliosDomeGroup, townSilhouetteGroup]
+    .filter((o) => o && o !== f81Node && !o.isInstancedMesh)
+    .map((o) => ({ o, ball: new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere()) }))
+    .filter((e) => e.ball.radius > 0);
+  for (const { o, ball } of drawCull.list) {
+    const out = mode === "walk" && camera.position.distanceTo(ball.center) - ball.radius > far;
+    if (out && o.visible) { o.visible = false; o.userData.tdCulled = true; }
+    else if (!out && o.userData.tdCulled) { o.visible = true; o.userData.tdCulled = false; }
+  }
+}
+window.__td.culled = () => (drawCull.list || []).filter((e) => e.o.userData.tdCulled).map((e) => e.o.name || e.o.type);
 // 沒有平行編譯的裝置：compileAsync 一樣會卡住，改成一幀編一個物件、更新進度
 async function compileOneByOne() {
   const gl = renderer.getContext();
@@ -1936,7 +2080,8 @@ function sendProxies() {
   // 原本沒掛的表面材質是沿用「同一個 program 上一個畫過的材質」的值，看繪製歷史；全部掛上才固定
   allSurfaceMats.forEach(tdAttachLight);
   const surfaceMat = pbrMats.hullSlab;
-  const surface = compileInto(sceneRT, group([[surfaceMat, false], [surfaceMat, true]]), camera, scene);
+  const surface = TIER_CFG?.quickSurface ? Promise.resolve() // M-1c：minimal 完全不編表面 shader
+    : compileInto(sceneRT, group([[surfaceMat, false], [surfaceMat, true]]), camera, scene);
   // 第一幀不等天空穹頂：編好之前不畫它，背景先用霧色（只動公開物件的 visible，不改共用天空）
   const skyMesh = f80Sky.skyMesh;
   const state_ = { domeOk: false, surfaceOk: false };
@@ -1954,7 +2099,7 @@ function sendProxies() {
   const twinReady = compileInto(sceneRT, twins, camera, scene);
   const post = compilePost();
   Object.assign(state_, { twins, post, domeReady });
-  surface.then(() => { state_.surfaceOk = true; performance.mark("f11:surface"); });
+  surface.then(() => { state_.surfaceOk = !TIER_CFG?.quickSurface; performance.mark("f11:surface"); });
   performance.mark("f11:proxySent");
   Promise.all([surface, lut, domeReady, twinReady, post]).then(() => performance.mark("f11:proxyDone"));
   return state_;
@@ -1989,6 +2134,7 @@ async function bootDraw() {
   } else {
     _progress("載入道具");
     await propsShown; // 沒有平行編譯：道具要在揭幕前到齊、編完
+    if (TIER_CFG?.quickSurface) quick.swapIn();
     await compileOneByOne();
     console.log("quick: skipped (no parallel compile)");
   }
@@ -2064,15 +2210,17 @@ async function bootDraw() {
     return quick.compileReal((mesh) => compileInto(sceneRT, mesh, camera, scene), _nextFrame);
   };
   const hot = Boolean(proxy?.surfaceOk);
-  if (proxy) console.log(hot ? "quick: skipped" : "quick: used");
+  const quickOnly = Boolean(TIER_CFG?.quickSurface); // M-1c：替代材質一直用下去
+  if (proxy) console.log(quickOnly ? "quick: only" : hot ? "quick: skipped" : "quick: used");
   if (hot) await sendReal();
   state.knownPrograms = new Set(renderer.info.programs.map((p) => p.id));
   performance.mark("f11:ff");
   performance.mark("f11:tti");
   document.getElementById("f80Loading")?.classList.add("done");
-  if (proxy && !hot) look = sendReal();
+  if (proxy && !hot && !quickOnly) look = sendReal();
   window.__td.lookReady = look.then(() => { performance.mark("f11:look"); });
   window.__td.allReady = Promise.all([window.__td.lookReady, propsShown, hdrReady, proxy?.domeReady]);
+  window.__td.allReady.then(() => { drawCull.ready = true; }); // 道具到齊後包圍球才完整
 }
 const _tdWarmupDone = bootDraw();
 // 回歸腳本等這個：真材質換上、道具和 HDR 都到齊才能拍
