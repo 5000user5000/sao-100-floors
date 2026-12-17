@@ -1314,6 +1314,19 @@ function teleportWalk(key) {
   state.walkTimer = 0;
 }
 
+// M-5c：軌道俯瞰離地面可達幾公里，24-bit 深度配 0.25 m 近面分不開只差幾公分的地面分層（z-fighting）。
+// 軌道模式近面照鏡頭到目標的距離拉遠（最多 5 m）；走路要貼牆，維持 0.25
+function applyCameraNear() {
+  const want = mode === "orbit" ? THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.005, 0.25, 5) : 0.25;
+  const near = Math.round(want * 20) / 20; // 0.05 m 一格，免得每幀更新投影矩陣
+  if (camera.near === near) return;
+  camera.near = near;
+  camera.updateProjectionMatrix();
+  compositeMat.uniforms.uNear.value = near; // 深度還原要跟著換
+  cloudRayMat.uniforms.uNear.value = near;
+  shaftMat.uniforms.uNear.value = near;
+}
+
 function setMode(next) {
   mode = next;
   document.getElementById("btnOrbit").classList.toggle("active", mode === "orbit");
@@ -1833,6 +1846,7 @@ renderer.setAnimationLoop((now) => {
     if (_activeGpuQuery) _tdGl.beginQuery(_tdGpuExt.TIME_ELAPSED_EXT, _activeGpuQuery);
   }
   applyTdOff();
+  applyCameraNear();
   const isDbgRender = Boolean(window.__td?.debugMode) || TD_LIGHT.uTdDbgLight.value > 0;
   if (townPropsGroup) {
     townPropsGroup.visible = (window.__td?.post?.props !== false);
