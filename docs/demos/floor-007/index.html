@@ -1219,7 +1219,7 @@ const lifeSkills = createLifeSkills({
 document.querySelector('#capLife').onclick = () => lifeSkills.openPanel();
 document.querySelector('#capBroker').onclick = () => lifeSkills.openNpcDialogue();
 const hallFader = createFader(); let hallTransition = false;
-let hallReady = null;
+let hallReady = null; let hallWanted = false; // 傳送進行中/idle 預建競態防護：想要進廳時預建不可藏/移除大廳
 // 大廳延後建立＋按需掛載：不在室內時不進場景（1,657 mesh 不遍歷、3 盞點光源不進
 // 室外材質光照），只在 idle 或第一次走近正門按 E 時建；進出以黑幕遮住掛載切換。
 // 點光源數量是 shader 快取鍵的一部分，建好後以大廳顯示／隱藏兩狀態各 compileAsync
@@ -1250,11 +1250,12 @@ function ensureHall() {
   if (!hallReady) {
     hallReady = (async () => {
       casinoHall = createCasinoHall(THREE, { casino: casinoSys, eco: ecoMode, onStatus: (msg) => { if (msg !== 'exit-hall') { setStatus(msg); return; } hallTeleport([HALL.cx, 5, HALL.doorZ + 2.5], Math.PI, '已離開賭場大廳, 回到正門外', false); } });
+      if (!casinoHall.group.userData.ambientLit) { casinoHall.group.userData.ambientLit = true; casinoHall.group.add(new THREE.AmbientLight(0xffe6c4, .55)); } // 地下 cell 室內保底光：地形陰影罩住時不至全黑空白
       scene.add(casinoHall.group); casinoHall.group.visible = true;
       await prewarmShaders(); // 含大廳點光源的 program 變體
-      casinoHall.group.visible = false;
+      if (!hallWanted && !hallInside) casinoHall.group.visible = false;
       await prewarmShaders(); // 無大廳點光源的室外變體
-      if (!hallInside) scene.remove(casinoHall.group);
+      if (!hallInside && !hallWanted) scene.remove(casinoHall.group); else { if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; }
       return casinoHall;
     })().catch((err) => {
       // 失敗清快取可重試：不留 rejected promise／半成品大廳，下次進場重新建立。
@@ -1268,7 +1269,7 @@ function ensureHall() {
 }
 async function hallTeleport(pos, yaw, msg, inside) {
   if (hallTransition) return;
-  hallTransition = true;
+  hallTransition = true; if (inside) hallWanted = true;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let faded = false;
   try {
@@ -1277,10 +1278,10 @@ async function hallTeleport(pos, yaw, msg, inside) {
     hallInside = Boolean(inside);
     explore.pos.set(...pos); explore.yaw = yaw; explore.pitch = -.05; camSnap = true;
     setStatus(msg);
-    if (!inside && casinoHall) { casinoHall.group.visible = false; scene.remove(casinoHall.group); }
+    if (!inside && casinoHall) { hallWanted = false; casinoHall.group.visible = false; scene.remove(casinoHall.group); }
   } catch (err) {
     // 建立／傳送失敗：不移動玩家、不改 hallInside，黑幕在 finally 收回，可直接再試。
-    console.warn('[floor-007] 賭場大廳傳送失敗', err);
+    if (inside) hallWanted = false; console.warn('[floor-007] 賭場大廳傳送失敗', err);
     setStatus('賭場大廳載入失敗，請再試一次');
   } finally {
     if (faded) { try { await hallFader.into(); } catch { /* 黑幕收回失敗不擋解鎖 */ } }
@@ -2250,7 +2251,7 @@ function animate() {
     if (!chamberOpen) { // 軌道鏡頭不鑽地、不穿賭場主體
       camera.position.y = Math.max(camera.position.y, .7);
       const cd = Math.hypot(camera.position.x, camera.position.z + 58);
-      if (cd < 13.4 && camera.position.y < 12) {
+      if (cd < 13.4) { // 不限高度：圓頂上方同樣不可鑽進外殼空腔（內部無建模，進去只見空白）
         const push = 13.4 / (cd || .001);
         camera.position.x *= push; camera.position.z = -58 + (camera.position.z + 58) * push;
       }
@@ -2338,7 +2339,7 @@ function animate() {
     triangles: renderer.info.render.triangles,
     pixelRatio: renderer.getPixelRatio(),
     pixelBudget: (perfTier.mobile || perfTier.eco) ? 950000 : 2600000,
-    hallBuilt: Boolean(casinoHall), hallInside,
+    hallBuilt: Boolean(casinoHall), hallInside, hallVisible: Boolean(casinoHall?.group?.visible), hallMounted: casinoHall?.group?.parent === scene,
     shadowSize: sun.shadow.mapSize.x,
     fps: perfSnap.fps,
     p95Ms: perfSnap.p95Ms,
