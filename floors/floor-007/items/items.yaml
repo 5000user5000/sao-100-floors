@@ -145,6 +145,7 @@ items:
     alternative_paths: ["gear_fire_cloak_tribra"]
     tradable: false
   - id: "gear_fire_cloak_tribra"
+    code_id: "cloak_tribra"
     name_zh: "耐熱披風・特里布拉製"
     type: "equipment"
     slot: "cloak"
