@@ -472,7 +472,7 @@ export function createCasinoHall(THREE, opts = {}) {
   };
 
   // ---------- 地面：大理石棋盤＋紅毯＋光池 ----------
-  const floor = add(new THREE.PlaneGeometry(W, D), MT(marbleTex, 0xe9e2d0, .16, .08, { envMapIntensity: .9 }), 0, 0, 0);
+  const floor = add(new THREE.PlaneGeometry(W, D), MT(marbleTex, 0xe9e2d0, .16, .08, { envMapIntensity: .9, side: THREE.DoubleSide ?? 2 }), 0, 0, 0);
   floor.rotation.x = -Math.PI / 2; floor.castShadow = false;
   const carpet = add(new THREE.PlaneGeometry(4.4, D - 2), MT(carpetTex, 0x8b1e2d, .94), 0, .02, 0);
   carpet.rotation.x = -Math.PI / 2; carpet.castShadow = false; carpet.receiveShadow = true;
@@ -485,12 +485,12 @@ export function createCasinoHall(THREE, opts = {}) {
   const wallPlane = (len, x, z, ry) => {
     const tex = wallTex ? wallTex.clone() : null;
     if (tex) { tex.repeat.set(len / 4, H / 4); tex.needsUpdate = true; }
-    const m = add(new THREE.PlaneGeometry(len, H), MT(tex, 0x0f5132, .82), x, H / 2, z);
+    const m = add(new THREE.PlaneGeometry(len, H), MT(tex, 0x0f5132, .82, 0, { side: THREE.DoubleSide ?? 2 }), x, H / 2, z);
     m.rotation.y = ry; m.castShadow = false; return m;
   };
   wallPlane(W, 0, -D / 2, 0); wallPlane(W, 0, D / 2, Math.PI);
   wallPlane(D, W / 2, 0, -Math.PI / 2); wallPlane(D, -W / 2, 0, Math.PI / 2);
-  const ceil = add(new THREE.PlaneGeometry(W, D), MT(ceilTex, 0xf1e5c9, .85), 0, H, 0);
+  const ceil = add(new THREE.PlaneGeometry(W, D), MT(ceilTex, 0xf1e5c9, .85, 0, { side: THREE.DoubleSide ?? 2 }), 0, H, 0);
   ceil.rotation.x = Math.PI / 2; ceil.castShadow = false;
   const wallTrim = (len, x, z, ry) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; group.add(g);
