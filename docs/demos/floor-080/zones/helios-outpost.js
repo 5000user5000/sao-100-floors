@@ -1,11 +1,11 @@
 // F-10f：主城（赫利奧斯破雲站）：剪影、防風穹頂、道具。從 index.html 原樣搬來。
 import * as THREE from "three";
-import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=m6d";
-import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=m6d";
-import { pbrMats, tdPropLoader } from "../materials.js?v=m6d";
-import { TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=m6d";
-import { buildMotionActors } from "../actors.js?v=m6d";
-import { TIER_CFG } from "../tier.js?v=m6d";
+import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=m6d2";
+import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=m6d2";
+import { pbrMats, tdPropLoader } from "../materials.js?v=m6d2";
+import { TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=m6d2";
+import { buildMotionActors } from "../actors.js?v=m6d2";
+import { TIER_CFG } from "../tier.js?v=m6d2";
 
 // TD-4f：建築剪影（程序化屋頂、煙囪、外掛管線、屋頂桁架、齒輪中樞外牆設備）
 let townSilhouetteGroup = null;
@@ -474,9 +474,10 @@ function buildHeliosDome() {
   };
   // M-6d：low／mobile／minimal 換成不算燈光的便宜材質。不透明度只有 0.10，完整的標準材質（4 盞點光、太陽、環境反射）是白花；
   // 而且「透明＋雙面」three 預設畫兩次、每次都設 needsUpdate（每幀重查 shader），forceSinglePass 一次畫完。
-  // 顏色跟霧色走（main.js 每幀把 glassMat.color 設成霧色 × 0.8），日、夜、黃昏自然跟著；南端開口和邊緣霜、頂部雪的透明度跟原本一樣
+  // 顏色由 main.js 每幀設：白天＝霧色的一小部分，夜晚＝固定微亮藍灰（見那裡的註解）；南端開口 discard 和邊緣霜、頂部雪造成的透明度（0.10～0.35）跟原本一樣，
+  // 原本那段把顏色往霜色混的部分沒有複製（便宜材質的顏色只由 main.js 決定）
   let glassMesh;
-  if (TIER_CFG) {
+  if (TIER_CFG?.cull) { // 只有 low／mobile／minimal（有 cull 的檔位）；high／medium 不動
     const cheap = new THREE.MeshBasicMaterial({
       color: new THREE.Color(0.80, 0.84, 0.88),
       transparent: true,
