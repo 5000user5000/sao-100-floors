@@ -460,6 +460,14 @@ export function createTouchHud(opt = {}) {
     wheel.classList.add('open');
     el.classList.add('wheel-open');
   });
+  // 方向判定：觸點相對按下點超過 22 px 死區才算，依角度分四個 90° 扇區；死區內＝null（回中心）。
+  // pointermove 和 pointerup 都用這個函式，放開前沒有回中心的 pointermove 時仍以放開座標為準。
+  const WHEEL_DEAD = 22;
+  function wheelDir(p, x, y) {
+    const vx = x - p.x0, vy = y - p.y0;
+    if (Math.hypot(vx, vy) < WHEEL_DEAD) return null;
+    return Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'down' : 'up');
+  }
   function selectWheel(dir) {
     if (wheelState) wheelState.sel = dir;
     for (const b of wheel.querySelectorAll('button')) b.classList.toggle('sel', b.dataset.dir === dir);
@@ -506,9 +514,7 @@ export function createTouchHud(opt = {}) {
       p.node.classList.remove('down');
       send({ type:'touchmove', pointerId:e.pointerId, inside:false, time:e.timeStamp });
     } else if (p.role === 'wheel' && wheelState && wheelState.pid === e.pointerId) {
-      const vx = p.x - p.x0, vy = p.y - p.y0;
-      if (Math.hypot(vx, vy) < 22) selectWheel(null);
-      else selectWheel(Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'down' : 'up'));
+      selectWheel(wheelDir(p, p.x, p.y));
     }
   };
   addEventListener('pointermove', onMove, { passive:true });
@@ -556,6 +562,8 @@ export function createTouchHud(opt = {}) {
       p.node.classList.remove('down');
       send({ type:'touchmove', pointerId:e.pointerId, inside:false, time:e.timeStamp });
     }
+    // 輪盤：用放開座標重算一次方向（例如上滑後直接在中心放開、中間沒有回中心的 pointermove＝取消）。
+    if (p && p.role === 'wheel' && wheelState?.pid === e.pointerId) selectWheel(wheelDir(p, e.clientX, e.clientY));
     dropPointer(e.pointerId, 'touchend', e.timeStamp);
   };
   const onCancel = e => dropPointer(e.pointerId, 'touchcancel', e.timeStamp);

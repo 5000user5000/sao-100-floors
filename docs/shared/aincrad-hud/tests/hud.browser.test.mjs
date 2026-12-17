@@ -210,6 +210,27 @@ test('輪盤：受理時往上滑放開，world.special 只觸發一次', { skip
   assert.deepEqual(r.log, ['ui.wheel:start', 'ui.wheel:stop', 'world.special:fire']);
 });
 
+test('輪盤：上滑後直接在中心放開（中間沒有回中心的 pointermove）＝取消，只送一次 stop、不送 fire', { skip }, async () => {
+  await freshPage();
+  const r = await run(`
+    const { hud, bridge, log } = mk();
+    const stops = [];
+    bridge.onDispatch(e => { if (e.id === 'ui.wheel' && e.phase === 'stop') stops.push({ dir:e.dir, select:e.select }); });
+    hud.setWheel([{ dir:'up', id:'world.special', label:['特殊','Special'] }]);
+    await frames(2);
+    const [x, y] = mid(document.querySelector('.th-wheelbtn'));
+    ptr('pointerdown', x, y);
+    ptr('pointermove', x, y - 80, 3, window);
+    const sel = document.querySelector('.th-wheel button.sel')?.dataset.dir ?? null;
+    ptr('pointerup', x, y, 3, window);
+    const open = document.querySelector('.th-wheel').classList.contains('open');
+    return { sel, open, log, stops };`);
+  assert.equal(r.sel, 'up');                 // 移動中確實選到上方
+  assert.equal(r.open, false);
+  assert.deepEqual(r.log, ['ui.wheel:start', 'ui.wheel:stop']);
+  assert.deepEqual(r.stops, [{ dir:null, select:null }]);
+});
+
 // ---------- 4. destroy() ----------
 test('按住跳躍時銷毀：放開持有、不再送 stop；重建的新實例正常運作、舊實例不再收事件', { skip }, async () => {
   await freshPage();
@@ -427,6 +448,79 @@ test('鍵盤：按著時停用，下一個按鍵事件放開先前的來源', { 
     enabled = false;
     key('keydown', 'KeyD', {}, document.body);
     return { moves:bridge.activeMoves(), log };`);
+  assert.deepEqual(r.moves, []);
+  assert.deepEqual(r.log, ['move.forward:start', 'move.forward:stop']);
+});
+
+// ---------- 停用時取消鍵盤持有的閃避來源（A 方案，停用後不再按其他鍵） ----------
+const SPRINT = `
+  const log = [];
+  const bridge = H.createActionBridge({ dispatch:e => { log.push(e.id + ':' + e.phase); return 'accepted'; }, reset() {} }, { scheme:'a' });
+  const hud = H.createTouchHud({ bridge, storage:null });
+  let enabled = true;
+  const kb = H.bindKeyboard(bridge, { isEnabled:() => enabled });
+  await frames(2);
+  const sprints = () => log.filter(s => s.startsWith('move.sprint'));
+`;
+test('鍵盤：按住 Shift 後停用、180 ms 內放開，不送 tap', { skip }, async () => {
+  await freshPage();
+  const r = await run(SPRINT + `
+    key('keydown', 'ShiftLeft', {}, document.body);
+    enabled = false;
+    key('keyup', 'ShiftLeft', {}, document.body);       // 立刻放開：還沒經過任何一幀
+    const quick = sprints();
+    enabled = true;
+    key('keydown', 'ShiftLeft', {}, document.body);
+    enabled = false;
+    await sleep(60);                                     // 停用後經過幾幀，仍在 180 ms 內放開
+    key('keyup', 'ShiftLeft', {}, document.body);
+    return { quick, all:sprints() };`);
+  assert.deepEqual(r.quick, []);
+  assert.deepEqual(r.all, []);
+});
+
+test('鍵盤：按住 Shift 後停用並繼續按住 320 ms，不送 hold，放開也不補 tap', { skip }, async () => {
+  await freshPage();
+  const r = await run(SPRINT + `
+    key('keydown', 'ShiftLeft', {}, document.body);
+    enabled = false;
+    await sleep(320);
+    const held = sprints();
+    key('keyup', 'ShiftLeft', {}, document.body);
+    await frames(2);
+    return { held, all:sprints() };`);
+  assert.deepEqual(r.held, []);
+  assert.deepEqual(r.all, []);
+});
+
+test('鍵盤：停用只取消鍵盤來源，同時按著的觸控閃避鍵保留', { skip }, async () => {
+  await freshPage();
+  const r = await run(SPRINT + `
+    const [x, y] = mid(document.querySelector('.th-dodge'));
+    ptr('pointerdown', x, y);
+    key('keydown', 'ShiftLeft', {}, document.body);
+    enabled = false;
+    await sleep(320);
+    const touchHeld = bridge.holds(3);
+    const mid1 = sprints();
+    key('keyup', 'ShiftLeft', {}, document.body);
+    ptr('pointerup', x, y, 3, window);
+    return { touchHeld, mid1, all:sprints() };`);
+  assert.equal(r.touchHeld, true);
+  assert.deepEqual(r.mid1, ['move.sprint:hold']);     // 觸控來源照常長按
+  assert.deepEqual(r.all, ['move.sprint:hold', 'move.sprint:stop']);
+});
+
+test('鍵盤：模態面板開啟時呼叫 release()，立刻取消，之後放開不送 tap／hold', { skip }, async () => {
+  await freshPage();
+  const r = await run(SPRINT + `
+    key('keydown', 'ShiftLeft', {}, document.body);
+    key('keydown', 'KeyW', {}, document.body);
+    enabled = false; kb.release();
+    const moves = bridge.activeMoves();
+    await sleep(250);
+    key('keyup', 'ShiftLeft', {}, document.body); key('keyup', 'KeyW', {}, document.body);
+    return { moves, log };`);
   assert.deepEqual(r.moves, []);
   assert.deepEqual(r.log, ['move.forward:start', 'move.forward:stop']);
 });

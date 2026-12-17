@@ -49,10 +49,11 @@ const bridge = createActionBridge({
 }, { scheme:'b', holdMs:180, deadzone:.18 });
 
 const hud = createTouchHud({ bridge, trapBack:true });
-bindKeyboard(bridge, {                // 桌面：WASD、F、左 Shift、Space、Esc
+const keyboard = bindKeyboard(bridge, {   // 桌面：WASD、F、左 Shift、Space、Esc
   getInteractTarget:() => hud.firstInteract,
   isEnabled:() => !hud.editing && !menuOpen,   // 編輯按鍵配置或模態面板開著時停用遊戲鍵與 Esc（面板自己處理 Esc）
 });
+// 開啟模態面板時：menuOpen = true; keyboard.release();   // 立刻取消按著的鍵（含左 Shift 的長按計時）
 
 hud.registerInteract({ id:'ladder', label:['攀爬','Climb'], icon:'up' });
 hud.setSkills([{ id:'slash', label:['劍技','Skill'] }, { id:'nova', label:['爆發','Burst'] }]);
@@ -66,7 +67,7 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 
 `hud.destroy()`：先取消這個 HUD 持有的所有輸入（以 `reset('destroy')` 通知橋接器，不補送 `stop`），再解除全域監聽、`onDispatch` 訂閱與每幀排程；之後同一根手指放開不會再送任何事件。可重複呼叫。
 
-**鍵盤焦點規則（RFC-0004「同鍵與輸入優先順序」第 2、4、6 點）**：瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）不攔截、不送動作，已按住的移動保留。`bindKeyboard` 遇到輸入法組字中（`isComposing`、`keyCode` 229）、焦點在文字輸入類控制項（文字型 `input`、`textarea`、`select`、`contenteditable`、`role=textbox／combobox／slider` 等），或 `isEnabled()` 回 `false`（模態面板、HUD 編輯模式）時完全不處理：不 `preventDefault`、不送動作，全域選單鍵 Esc 也不送，並放開所有按著的遊戲鍵。焦點在場景內的非模態按鈕類（`button`、`a[href]`、`summary`、`role=button／menuitem／tab` 等）時不打斷移動，WASD 照常；只有 Space、Enter、Tab 與方向鍵留給控制項。模態面板自己的 Esc 由面板處理：HUD 編輯模式按 Esc＝完成編輯，不送 `ui.back`。
+**鍵盤焦點規則（RFC-0004「同鍵與輸入優先順序」第 2、4、6 點）**：瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）不攔截、不送動作，已按住的移動保留。`bindKeyboard` 遇到輸入法組字中（`isComposing`、`keyCode` 229）、焦點在文字輸入類控制項（文字型 `input`、`textarea`、`select`、`contenteditable`、`role=textbox／combobox／slider` 等），或 `isEnabled()` 回 `false`（模態面板、HUD 編輯模式）時完全不處理：不 `preventDefault`、不送動作，全域選單鍵 Esc 也不送，並放開所有按著的遊戲鍵。焦點在場景內的非模態按鈕類（`button`、`a[href]`、`summary`、`role=button／menuitem／tab` 等）時不打斷移動，WASD 照常；只有 Space、Enter、Tab 與方向鍵留給控制項。模態面板自己的 Esc 由面板處理：HUD 編輯模式按 Esc＝完成編輯，不送 `ui.back`。停用時不等下一個按鍵：模態面板開啟時呼叫 `bindKeyboard` 回傳值的 `release()`，立刻取消鍵盤持有的來源（含左 Shift 的長按計時），之後放開不送 tap／hold；沒呼叫的面板，有鍵按著時每幀檢查一次 `isEnabled()`，下一幀內取消；停用期間放開的鍵一律送 `cancel`。只取消鍵盤自己的來源，同時按著的觸控鍵保留。
 
 ## 動作約定（對照表 v0.1）
 
@@ -88,7 +89,7 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 - **跳躍** `move.jump`：按下送 `start`，最後一個來源放開才送 `stop`（只在 `start` 被受理時）；觸控鍵與 Space 共用來源。按住期間滑出不中斷，讓支援飛行的樓層可以「按住上升」。
 - **攻擊** `combat.attack`：按下送 `fire`。
 - **技能鍵 2 顆，對齊 RFC-0004 的 E／Q**：劍技 `combat.skill`、爆發 `combat.burst`，按下各送 `fire`。樓層用 `setSkills([劍技, 爆發])` 登記圖示與名稱；沒登記的鍵半透明。三格以上的快捷欄不佔觸控鍵，由輪盤或樓層自己處理。
-- **輪盤** `ui.wheel`：按住輪盤鍵就在畫面中央展開；超過 22 px 死區後只看相對按下點的角度（四個 90° 扇區）。按下送 `start`；放開送 `stop`（附 `dir`、`select`，沒選到時為 `null`＝取消），選到時再對該動作送 `fire`（附 `via:'wheel'`）。`start` 被回 `rejected` 或 `unsupported` 時不展開、不提交任何選項。
+- **輪盤** `ui.wheel`：按住輪盤鍵就在畫面中央展開；超過 22 px 死區後只看相對按下點的角度（四個 90° 扇區）。按下送 `start`；放開時用放開座標再算一次方向（上滑後直接回中心放開＝取消），送 `stop`（附 `dir`、`select`，沒選到時為 `null`＝取消），選到時再對該動作送 `fire`（附 `via:'wheel'`）。`start` 被回 `rejected` 或 `unsupported` 時不展開、不提交任何選項。
 - **隊友** `party.select`：只有樓層用 `setParty([{slot, id, label, active}])` 登記了隊伍才出現。最多 4＋特殊第 5 位，點頭像送 `fire`（附 `slot`、`member`）。
 - **選單與返回** `ui.back`：左上角選單鍵與 Esc 送 `fire`。`trapBack:true` 時，Android 系統返回手勢也改送 `ui.back`（附 `via:'system-back'`）：使用者觸控時 `history.pushState` 多放一層，樓層回 `accepted` 就留在頁面，回其他值才照瀏覽器原本行為離開。限制：Chrome 會略過沒有使用者操作就加入的歷史紀錄，所以連按兩次返回、中間沒碰螢幕時，第二次會直接離開；iOS 邊緣滑動不保證觸發。
 
@@ -112,7 +113,7 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 
 ## 測試
 
-- 測試（不需要安裝套件，Node 22 以上；HUD 與鍵盤的測試會用本機的 Chrome 無頭模式跑，找不到 Chrome 時自動略過，可用 `CHROME_PATH` 指定）：`node --test "docs/shared/aincrad-hud/tests/*.test.mjs"`。涵蓋橋接器（八向、多來源、短長按 A／B、grace、滑出、跳躍、互動、`ui.back`、重設、adapter 例外）、版面偏好（讀寫、壞資料、範圍、直橫分開、恢復預設、夾在畫面內），以及 HUD 與鍵盤（放開座標核對、輪盤開啟被拒、按住時銷毀再重建、組合鍵／組字、文字輸入類與按鈕類焦點、編輯模式停用遊戲鍵與 Esc、焦點切換不卡鍵）。
+- 測試（不需要安裝套件，Node 22 以上；HUD 與鍵盤的測試會用本機的 Chrome 無頭模式跑，找不到 Chrome 時自動略過，可用 `CHROME_PATH` 指定）：`node --test "docs/shared/aincrad-hud/tests/*.test.mjs"`。涵蓋橋接器（八向、多來源、短長按 A／B、grace、滑出、跳躍、互動、`ui.back`、重設、adapter 例外）、版面偏好（讀寫、壞資料、範圍、直橫分開、恢復預設、夾在畫面內），以及 HUD 與鍵盤（放開座標核對、輪盤開啟被拒、輪盤放開時重算方向、按住時銷毀再重建、組合鍵／組字、文字輸入類與按鈕類焦點、編輯模式停用遊戲鍵與 Esc、停用時取消鍵盤閃避來源但保留觸控來源、焦點切換不卡鍵）。
 - 試驗頁：`?debug=1` 顯示指標、派送紀錄、safe-area、重設次數；`?party=0` 單人樓層；`?radar=0` 關閉小地圖；`?dodge=a` 切換閃避方案；`?edit=1` 直接進入編輯模式。
 
 ## 尚未包含

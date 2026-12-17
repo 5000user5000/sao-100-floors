@@ -152,7 +152,7 @@ const bridge = createActionBridge({ dispatch:floorDispatch, reset:floorReset }, 
 // ---------- 共用 HUD（所有按鈕由它畫） ----------
 const hud = createTouchHud({ bridge, debug:DEBUG, trapBack:true });
 // 編輯按鍵配置或測試清單（模態面板）開著時停用遊戲鍵與全域選單鍵；Esc 由面板自己處理。
-bindKeyboard(bridge, { getInteractTarget:() => hud.firstInteract, isEnabled:() => !hud.editing && !testsOpen });
+const keyboard = bindKeyboard(bridge, { getInteractTarget:() => hud.firstInteract, isEnabled:() => !hud.editing && !testsOpen });
 if (DEBUG) { window.__touchHud = hud; window.__bridge = bridge; }   // 方便在主控台檢查
 const dispatchLog = [];
 bridge.onDispatch((e, r) => { if (e.id !== 'camera.look' && e.id !== undefined) dispatchLog.push(`${Math.round(e.time)} ${e.id} ${e.phase}${r === 'accepted' ? '' : ' ' + r}`); else if (e.type === 'reset') dispatchLog.push(`${Math.round(e.time)} reset(${e.reason})`); if (dispatchLog.length > 200) dispatchLog.shift(); });
@@ -334,7 +334,7 @@ let testsOpen = false, lastAutoPaint = 0;
 function toggleTests(force) {
   testsOpen = force ?? !testsOpen;
   $('#tests').hidden = !testsOpen;
-  if (testsOpen) paintAuto();
+  if (testsOpen) { keyboard.release(); paintAuto(); }   // 面板開啟：立刻取消按著的鍵（含左 Shift 長按計時）
 }
 $('#tests-close').addEventListener('click', () => toggleTests(false));
 // 測試清單是模態面板：Esc 由清單自己關閉（bindKeyboard 在面板開著時不送 ui.back）。

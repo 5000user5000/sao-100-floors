@@ -261,6 +261,11 @@ const isButton = n => !!(asEl(n) && n.closest(BUTTON_SEL));
  * - 焦點在場景內的非模態按鈕類（button、a[href]、summary、role=button／menuitem／tab 等）：不打斷移動，
  *   WASD 等照常；只有 Space、Enter、Tab 與方向鍵留給控制項，不攔截、不送遊戲動作。
  * 焦點移到文字輸入類或視窗失焦時，放開所有仍按著的遊戲鍵（送 `cancel`），避免卡鍵。
+ * 停用（`isEnabled()` 回 false）時不等下一個按鍵：
+ * - 回傳的函式帶 `release()`：模態面板開啟時呼叫，立刻取消鍵盤持有的來源（含左 Shift 的長按計時），之後不會再送 tap／hold；
+ * - 沒呼叫 `release()` 的面板，有鍵按著時每幀檢查一次 `isEnabled()`，下一幀內取消；
+ * - 停用期間放開的鍵一律送 `cancel`，不送 `keyup`。
+ * 只取消鍵盤自己的來源，觸控來源（例如同時按著的觸控閃避鍵）保留。
  */
 export function bindKeyboard(bridge, { getInteractTarget, isEnabled } = {}) {
   const held = new Set();                          // 由這裡送出 keydown、還沒放開的遊戲鍵
@@ -281,21 +286,37 @@ export function bindKeyboard(bridge, { getInteractTarget, isEnabled } = {}) {
     if (!GAME_KEYS.includes(e.code)) return;
     e.preventDefault();
     held.add(e.code);
+    arm();
     bridge.send({ type:'keydown', code:e.code, repeat:e.repeat, time:e.timeStamp, target:e.code === 'KeyF' ? getInteractTarget?.() : undefined });
   };
+  const disabled = () => !!(isEnabled && !isEnabled());
   const up = e => {
     if (!held.delete(e.code)) return;              // 只放開自己按下的鍵
-    bridge.send({ type:'keyup', code:e.code, time:e.timeStamp });
+    // 停用期間放開＝取消：不補 tap，也不補放開時才發現已達門檻的 hold。
+    bridge.send({ type:disabled() ? 'cancel' : 'keyup', code:e.code, time:e.timeStamp });
   };
+  // 有鍵按著時每幀看一次是否停用，停用就主動取消（不等下一個按鍵，避免長按計時先送 hold）。
+  let watch = 0;
+  const check = () => {
+    watch = 0;
+    if (!held.size) return;
+    if (disabled()) { releaseAll(); return; }
+    watch = requestAnimationFrame(check);
+  };
+  const arm = () => { if (!watch && held.size && isEnabled) watch = requestAnimationFrame(check); };
   const onFocus = e => { if (held.size && isText(e.target)) releaseAll(e.timeStamp); };
   const onBlur = () => { if (held.size) releaseAll(); };
   addEventListener('keydown', down);
   addEventListener('keyup', up);
   addEventListener('focusin', onFocus);
   addEventListener('blur', onBlur);
-  return () => {
+  const unbind = () => {
     releaseAll();
+    if (watch) { cancelAnimationFrame(watch); watch = 0; }
     removeEventListener('keydown', down); removeEventListener('keyup', up);
     removeEventListener('focusin', onFocus); removeEventListener('blur', onBlur);
   };
+  /** 模態面板開啟時呼叫：立刻取消鍵盤持有的所有來源（送 `cancel`）。 */
+  unbind.release = time => releaseAll(time);
+  return unbind;
 }
