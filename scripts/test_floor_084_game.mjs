@@ -113,16 +113,24 @@ try {
     await at(150, -16);
     await press('e');
     assert.equal((await tel()).shortcut, true);
+    await at(171, 0);
+    await press('e');
+    assert.equal((await tel()).story, 2);
+    assert.match(await page.textContent('#toast'), /吊籠/);
     await at(157, -6);
     await press('e');
     assert.equal((await tel()).story, 3);
+    await at(171, 0);
+    await press('e');
+    assert.equal((await tel()).story, 3);
+    assert.match(await page.textContent('#toast'), /失控監工/);
     console.log('Story interactions and shortcut passed');
     await at(174, 3.9, 0);
     for (let i = 0; i < 10 && (await tel()).kills === 0; i++) {
       await page.keyboard.press('k'); await frames(22);
     }
     assert.ok((await tel()).kills > 0, 'the patrol must be defeated by normal attacks');
-    console.log('Patrol combat passed');
+    assert.match(await page.textContent('#objective'), /拉下配重井制動柄/);
     await at(171, 0);
     await press('e');
     assert.equal((await tel()).story, 4);
