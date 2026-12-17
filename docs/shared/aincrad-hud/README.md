@@ -51,7 +51,7 @@ const bridge = createActionBridge({
 const hud = createTouchHud({ bridge, trapBack:true });
 bindKeyboard(bridge, {                // 桌面：WASD、F、左 Shift、Space、Esc
   getInteractTarget:() => hud.firstInteract,
-  isEnabled:() => !hud.editing && !menuOpen,   // 編輯按鍵配置或面板開著時停用遊戲鍵（Esc 仍有效）
+  isEnabled:() => !hud.editing && !menuOpen,   // 編輯按鍵配置或模態面板開著時停用遊戲鍵與 Esc（面板自己處理 Esc）
 });
 
 hud.registerInteract({ id:'ladder', label:['攀爬','Climb'], icon:'up' });
@@ -66,7 +66,7 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 
 `hud.destroy()`：先取消這個 HUD 持有的所有輸入（以 `reset('destroy')` 通知橋接器，不補送 `stop`），再解除全域監聽、`onDispatch` 訂閱與每幀排程；之後同一根手指放開不會再送任何事件。可重複呼叫。
 
-**鍵盤焦點規則（RFC-0004）**：`bindKeyboard` 遇到瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）、輸入法組字中（`isComposing`、`keyCode` 229）、焦點在可編輯內容或任何控制項（表單元素、按鈕、連結、ARIA 控制項角色）時完全不處理，不 `preventDefault` 也不送動作；`isEnabled()` 回 `false` 時停用遊戲鍵，只保留 Esc。焦點移到控制項、視窗失焦或停用時，放開所有仍按著的遊戲鍵，避免卡鍵。
+**鍵盤焦點規則（RFC-0004「同鍵與輸入優先順序」第 2 點）**：`bindKeyboard` 遇到瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）、輸入法組字中（`isComposing`、`keyCode` 229）、焦點在文字輸入類控制項（文字型 `input`、`textarea`、`select`、`contenteditable`、`role=textbox／combobox／slider` 等），或 `isEnabled()` 回 `false`（模態面板、HUD 編輯模式）時完全不處理：不 `preventDefault`、不送動作，全域選單鍵 Esc 也不送，並放開所有按著的遊戲鍵。焦點在場景內的非模態按鈕類（`button`、`a[href]`、`summary`、`role=button／menuitem／tab` 等）時不打斷移動，WASD 照常；只有 Space、Enter、Tab 與方向鍵留給控制項。模態面板自己的 Esc 由面板處理：HUD 編輯模式按 Esc＝完成編輯，不送 `ui.back`。
 
 ## 動作約定（對照表 v0.1）
 
@@ -112,7 +112,7 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 
 ## 測試
 
-- 測試（不需要安裝套件，Node 22 以上；HUD 與鍵盤的測試會用本機的 Chrome 無頭模式跑，找不到 Chrome 時自動略過，可用 `CHROME_PATH` 指定）：`node --test "docs/shared/aincrad-hud/tests/*.test.mjs"`。涵蓋橋接器（八向、多來源、短長按 A／B、grace、滑出、跳躍、互動、`ui.back`、重設、adapter 例外）、版面偏好（讀寫、壞資料、範圍、直橫分開、恢復預設、夾在畫面內），以及 HUD 與鍵盤（放開座標核對、輪盤開啟被拒、按住時銷毀再重建、組合鍵／組字／控制項焦點、編輯模式停用遊戲鍵、焦點切換不卡鍵）。
+- 測試（不需要安裝套件，Node 22 以上；HUD 與鍵盤的測試會用本機的 Chrome 無頭模式跑，找不到 Chrome 時自動略過，可用 `CHROME_PATH` 指定）：`node --test "docs/shared/aincrad-hud/tests/*.test.mjs"`。涵蓋橋接器（八向、多來源、短長按 A／B、grace、滑出、跳躍、互動、`ui.back`、重設、adapter 例外）、版面偏好（讀寫、壞資料、範圍、直橫分開、恢復預設、夾在畫面內），以及 HUD 與鍵盤（放開座標核對、輪盤開啟被拒、按住時銷毀再重建、組合鍵／組字、文字輸入類與按鈕類焦點、編輯模式停用遊戲鍵與 Esc、焦點切換不卡鍵）。
 - 試驗頁：`?debug=1` 顯示指標、派送紀錄、safe-area、重設次數；`?party=0` 單人樓層；`?radar=0` 關閉小地圖；`?dodge=a` 切換閃避方案；`?edit=1` 直接進入編輯模式。
 
 ## 尚未包含

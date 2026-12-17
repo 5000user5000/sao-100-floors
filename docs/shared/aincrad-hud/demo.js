@@ -129,7 +129,6 @@ function floorDispatch(e) {
     case 'ui.back':
       // 試驗場把「測試清單」當主選單。系統返回時：清單關著＝打開；清單開著（沒有其他面板）＝回 rejected，讓瀏覽器離開頁面。
       // 畫面上的選單鍵與 Esc：開關清單。
-      if (hud.editing) { hud.editLayout(false); return 'accepted'; }   // 編輯按鍵配置中：Esc＝完成
       if (e.via === 'system-back' && testsOpen) return 'rejected';
       toggleTests(); return 'accepted';
     case 'party.select': {
@@ -152,7 +151,7 @@ const bridge = createActionBridge({ dispatch:floorDispatch, reset:floorReset }, 
 
 // ---------- 共用 HUD（所有按鈕由它畫） ----------
 const hud = createTouchHud({ bridge, debug:DEBUG, trapBack:true });
-// 編輯按鍵配置或測試清單（主選單）開著時停用遊戲鍵；Esc 仍可關閉。
+// 編輯按鍵配置或測試清單（模態面板）開著時停用遊戲鍵與全域選單鍵；Esc 由面板自己處理。
 bindKeyboard(bridge, { getInteractTarget:() => hud.firstInteract, isEnabled:() => !hud.editing && !testsOpen });
 if (DEBUG) { window.__touchHud = hud; window.__bridge = bridge; }   // 方便在主控台檢查
 const dispatchLog = [];
@@ -338,6 +337,8 @@ function toggleTests(force) {
   if (testsOpen) paintAuto();
 }
 $('#tests-close').addEventListener('click', () => toggleTests(false));
+// 測試清單是模態面板：Esc 由清單自己關閉（bindKeyboard 在面板開著時不送 ui.back）。
+addEventListener('keydown', e => { if (testsOpen && e.code === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); toggleTests(false); } }, true);
 // 玩家自訂版面：試驗頁的入口放在測試清單裡（各樓層可放在自己的設定頁，例如共用選單的設定分頁）。
 $('#edit-layout').addEventListener('click', () => { toggleTests(false); hud.editLayout(true); });
 $('#reset-layout').addEventListener('click', () => { hud.resetLayout(); toast('已恢復預設配置 Layout reset'); });

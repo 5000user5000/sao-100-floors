@@ -230,23 +230,35 @@ export function createActionBridge(adapter, opt = {}) {
 
 /** 遊戲鍵：bindKeyboard 會攔截（preventDefault）並送給橋接器的按鍵。 */
 const GAME_KEYS = ['KeyW','KeyA','KeyS','KeyD','KeyF','ShiftLeft','Space'];
-/** 這些元素有焦點時，按鍵屬於元素本身（RFC-0004 焦點規則），不當成遊戲鍵。 */
-const CONTROL_SEL = [
-  'input', 'textarea', 'select', 'button', 'a[href]', 'summary', 'iframe',
-  '[contenteditable]:not([contenteditable="false"])',
-  ...['button','checkbox','combobox','listbox','menu','menubar','menuitem','menuitemcheckbox','menuitemradio','option',
-      'radio','scrollbar','searchbox','slider','spinbutton','switch','tab','textbox','tree','treeitem','grid','gridcell']
+// RFC-0004「同鍵與輸入優先順序」第 2 點（焦點）把控制項分成兩類：
+// 文字輸入類（表單、聊天、改鍵）由控制項獨占：遊戲鍵與全域選單鍵都停用，並放開按著的鍵。
+const TEXT_SEL = [
+  'textarea', 'select', 'iframe', '[contenteditable]:not([contenteditable="false"])',
+  'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="image"]):not([type="color"]):not([type="file"])',
+  ...['textbox','searchbox','combobox','slider','spinbutton','listbox'].map(r => `[role="${r}"]`),
+].join(',');
+// 場景內的非模態按鈕類：取焦不打斷移動，只把 Space、Enter、Tab（和方向鍵）留給控制項自己。
+const BUTTON_SEL = [
+  'button', 'a[href]', 'summary', 'input[type="button"]', 'input[type="submit"]', 'input[type="reset"]',
+  'input[type="checkbox"]', 'input[type="radio"]', 'input[type="image"]', 'input[type="color"]', 'input[type="file"]',
+  ...['button','link','menuitem','menuitemcheckbox','menuitemradio','tab','checkbox','radio','switch','option','treeitem','gridcell']
     .map(r => `[role="${r}"]`),
 ].join(',');
-const isControl = n => !!(n && n.nodeType === 1 && (n.isContentEditable || n.closest?.(CONTROL_SEL)));
+const BUTTON_KEYS = ['Space','Enter','NumpadEnter','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+const asEl = n => (n && n.nodeType === 1 ? n : null);
+const isText = n => !!(asEl(n) && (n.isContentEditable || n.closest(TEXT_SEL)));
+const isButton = n => !!(asEl(n) && n.closest(BUTTON_SEL));
 
 /**
  * 桌面試用：把鍵盤（WASD、F、左 Shift、Space、Esc）接到橋接器。回傳解除函式。
- * 依 RFC-0004 焦點規則，下列情況完全不處理（不 preventDefault、不送動作）：
- * 瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）、輸入法組字中（isComposing 或 keyCode 229）、
- * 焦點在可編輯內容或任何控制項（表單元素、按鈕、連結、ARIA 控制項角色）。
- * `isEnabled()` 回 false 時（例如 HUD 編輯模式或面板開著）停用遊戲鍵，只保留 Esc（`ui.back`，用來關閉面板）。
- * 焦點移到控制項、視窗失焦或停用時，放開所有仍按著的遊戲鍵（送 `cancel`），避免卡鍵。
+ * 依 RFC-0004「同鍵與輸入優先順序」第 2 點（焦點）：
+ * - 瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）、輸入法組字中（isComposing 或 keyCode 229）、焦點在文字輸入類控制項
+ *   （文字型 input、textarea、select、contenteditable、role=textbox／combobox／slider 等），或 `isEnabled()` 回 false
+ *   （模態面板、HUD 編輯模式）：完全不處理（不 preventDefault、不送動作，全域選單鍵 Esc 也不送），並放開按著的遊戲鍵。
+ *   模態面板自己的 Esc（例如 HUD 編輯模式的「完成」）由面板處理。
+ * - 焦點在場景內的非模態按鈕類（button、a[href]、summary、role=button／menuitem／tab 等）：不打斷移動，
+ *   WASD 等照常；只有 Space、Enter、Tab 與方向鍵留給控制項，不攔截、不送遊戲動作。
+ * 焦點移到文字輸入類或視窗失焦時，放開所有仍按著的遊戲鍵（送 `cancel`），避免卡鍵。
  */
 export function bindKeyboard(bridge, { getInteractTarget, isEnabled } = {}) {
   const held = new Set();                          // 由這裡送出 keydown、還沒放開的遊戲鍵
@@ -254,13 +266,13 @@ export function bindKeyboard(bridge, { getInteractTarget, isEnabled } = {}) {
     const t = time ?? performance.now();
     for (const code of [...held]) { held.delete(code); bridge.send({ type:'cancel', code, time:t }); }
   };
-  const ignored = e => e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.keyCode === 229
-    || isControl(e.target) || isControl(document.activeElement);
+  const exclusive = e => e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.keyCode === 229
+    || isText(e.target) || isText(document.activeElement) || (isEnabled && !isEnabled());
   const down = e => {
-    if (ignored(e)) { if (held.size) releaseAll(e.timeStamp); return; }
+    if (exclusive(e)) { if (held.size) releaseAll(e.timeStamp); return; }
+    if (BUTTON_KEYS.includes(e.code) && (isButton(e.target) || isButton(document.activeElement))) return;   // 留給按鈕
     if (e.code === 'Escape') { bridge.send({ type:'keydown', code:e.code, repeat:e.repeat, time:e.timeStamp }); return; }
     if (!GAME_KEYS.includes(e.code)) return;
-    if (isEnabled && !isEnabled()) { if (held.size) releaseAll(e.timeStamp); return; }
     e.preventDefault();
     held.add(e.code);
     bridge.send({ type:'keydown', code:e.code, repeat:e.repeat, time:e.timeStamp, target:e.code === 'KeyF' ? getInteractTarget?.() : undefined });
@@ -269,8 +281,8 @@ export function bindKeyboard(bridge, { getInteractTarget, isEnabled } = {}) {
     if (!held.delete(e.code)) return;              // 只放開自己按下的鍵
     bridge.send({ type:'keyup', code:e.code, time:e.timeStamp });
   };
-  const onFocus = e => { if (held.size && isControl(e.target)) releaseAll(e.timeStamp); };
-  const onBlur = e => { if (held.size) releaseAll(e.timeStamp); };
+  const onFocus = e => { if (held.size && isText(e.target)) releaseAll(e.timeStamp); };
+  const onBlur = () => { if (held.size) releaseAll(); };
   addEventListener('keydown', down);
   addEventListener('keyup', up);
   addEventListener('focusin', onFocus);

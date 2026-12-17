@@ -294,36 +294,80 @@ test('鍵盤：輸入法組字中（isComposing、keyCode 229）不移動', { sk
   assert.deepEqual(r.log, []);
 });
 
-test('鍵盤：焦點在按鈕、select、ARIA 控制項、contenteditable 時不處理遊戲鍵', { skip }, async () => {
+test('鍵盤：焦點在文字輸入類（input、textarea、select、slider、contenteditable）時不處理遊戲鍵', { skip }, async () => {
   await freshPage();
   const r = await run(KB + `
     document.body.insertAdjacentHTML('beforeend',
-      '<button id="b">b</button><select id="s"><option>1</option></select><div id="r" role="slider" tabindex="0"></div>' +
-      '<div id="c" contenteditable="true">x</div><a id="a" href="#">a</a><input id="i">');
+      '<input id="i"><textarea id="t"></textarea><select id="s"><option>1</option></select>' +
+      '<div id="r" role="slider" tabindex="0"></div><div id="c" contenteditable="true">x</div>');
     const res = {};
-    for (const id of ['b', 's', 'r', 'c', 'a', 'i']) {
+    for (const id of ['i', 't', 's', 'r', 'c']) {
       const el = document.getElementById(id);
       el.focus();
-      res[id] = key('keydown', 'Space', {}, el);
-      key('keyup', 'Space', {}, el);
+      res[id] = [key('keydown', 'KeyW', {}, el), key('keydown', 'Space', {}, el), key('keydown', 'Escape', {}, el)];
+      key('keyup', 'KeyW', {}, el); key('keyup', 'Space', {}, el); key('keyup', 'Escape', {}, el);
     }
     return { res, log };`);
-  assert.deepEqual(Object.values(r.res), [false, false, false, false, false, false]);
-  assert.deepEqual(r.log, []);
+  for (const v of Object.values(r.res)) assert.deepEqual(v, [false, false, false]);
+  assert.deepEqual(r.log, []);   // 連全域選單鍵 Esc 也不送
 });
 
-test('鍵盤：停用時（編輯模式／面板）Space 不送 move.jump，Esc 仍送 ui.back', { skip }, async () => {
+test('鍵盤：焦點在非模態按鈕類（button、連結、role=button／tab）時移動不停，W 照常送', { skip }, async () => {
+  await freshPage();
+  const r = await run(KB + `
+    document.body.insertAdjacentHTML('beforeend',
+      '<button id="b">b</button><a id="a" href="#">a</a><div id="rb" role="button" tabindex="0"></div><div id="rt" role="tab" tabindex="0"></div>');
+    key('keydown', 'KeyW', {}, document.body);
+    const res = {};
+    for (const id of ['b', 'a', 'rb', 'rt']) {
+      const el = document.getElementById(id);
+      el.focus();
+      res[id] = bridge.activeMoves();
+    }
+    key('keyup', 'KeyW', {}, document.activeElement);
+    document.getElementById('b').focus();
+    const pressed = key('keydown', 'KeyD', {}, document.activeElement);
+    const moving = bridge.activeMoves();
+    key('keyup', 'KeyD', {}, document.activeElement);
+    return { res, pressed, moving, log };`);
+  for (const v of Object.values(r.res)) assert.deepEqual(v, ['move.forward']);
+  assert.equal(r.pressed, true);
+  assert.deepEqual(r.moving, ['move.right']);
+  assert.deepEqual(r.log, ['move.forward:start', 'move.forward:stop', 'move.right:start', 'move.right:stop']);
+});
+
+test('鍵盤：焦點在按鈕上時 Space、Enter、Tab 留給按鈕（不送 move.jump／world.interact、不 preventDefault）', { skip }, async () => {
+  await freshPage();
+  const r = await run(KB + `
+    document.body.insertAdjacentHTML('beforeend', '<button id="b">b</button>');
+    const b = document.getElementById('b');
+    b.focus();
+    key('keydown', 'KeyW', {}, b);
+    const prevented = ['Space', 'Enter', 'Tab'].map(c => key('keydown', c, {}, b));
+    ['Space', 'Enter', 'Tab'].forEach(c => key('keyup', c, {}, b));
+    const moving = bridge.activeMoves();
+    key('keyup', 'KeyW', {}, b);
+    return { prevented, moving, log };`);
+  assert.deepEqual(r.prevented, [false, false, false]);
+  assert.deepEqual(r.moving, ['move.forward']);
+  assert.deepEqual(r.log, ['move.forward:start', 'move.forward:stop']);
+});
+
+test('鍵盤：停用時（模態面板）Space 不送 move.jump，全域選單鍵 Esc 也不送', { skip }, async () => {
   await freshPage();
   const r = await run(KB + `
     enabled = false;
     const sp = key('keydown', 'Space'); key('keyup', 'Space');
+    const esc = key('keydown', 'Escape'); key('keyup', 'Escape');
+    enabled = true;
     key('keydown', 'Escape'); key('keyup', 'Escape');
-    return { sp, log };`);
+    return { sp, esc, log };`);
   assert.equal(r.sp, false);
-  assert.deepEqual(r.log, ['ui.back:fire']);
+  assert.equal(r.esc, false);
+  assert.deepEqual(r.log, ['ui.back:fire']);   // 只有啟用時那一次
 });
 
-test('鍵盤：HUD 編輯模式時（isEnabled 接 hud.editing）Space 不送 move.jump', { skip }, async () => {
+test('鍵盤：HUD 編輯模式時 Space 不送 move.jump；Esc＝完成編輯，不送 ui.back', { skip }, async () => {
   await freshPage();
   const r = await run(`
     const log = [];
@@ -333,10 +377,14 @@ test('鍵盤：HUD 編輯模式時（isEnabled 接 hud.editing）Space 不送 mo
     hud.editLayout(true);
     key('keydown', 'Space', {}, document.body); key('keyup', 'Space', {}, document.body);
     const during = log.slice();
-    hud.editLayout(false);
+    key('keydown', 'Escape', {}, document.body); key('keyup', 'Escape', {}, document.body);
+    const stillEditing = hud.editing;
+    const afterEsc = log.slice();
     key('keydown', 'Space', {}, document.body); key('keyup', 'Space', {}, document.body);
-    return { during, after:log.slice(during.length) };`);
+    return { during, stillEditing, afterEsc, after:log.slice(afterEsc.length) };`);
   assert.deepEqual(r.during, []);
+  assert.equal(r.stillEditing, false);
+  assert.deepEqual(r.afterEsc, []);
   assert.deepEqual(r.after, ['move.jump:start', 'move.jump:stop']);
 });
 

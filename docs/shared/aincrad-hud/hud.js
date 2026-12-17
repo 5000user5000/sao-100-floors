@@ -706,6 +706,7 @@ export function createTouchHud(opt = {}) {
     if (!!on === !!edit) return;
     if (!on) {
       for (const id of CONTROLS) for (const n of nodesOf(id)) n.classList.remove('th-sel');
+      removeEventListener('keydown', edit.onKey, true);
       edit.el.remove(); edit = null; el.classList.remove('th-editing'); persist(); relayout();
       opt.onEditEnd?.();
       return;
@@ -770,6 +771,13 @@ export function createTouchHud(opt = {}) {
       else return;
       persist(); relayout(); paintEdit();
     });
+    // 編輯模式是模態面板：Esc 由面板自己處理（＝完成編輯），不送 ui.back、不開主選單。
+    edit.onKey = e => {
+      if (e.code !== 'Escape' || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      editLayout(false);
+    };
+    addEventListener('keydown', edit.onKey, true);
     relayout(); paintEdit();
   }
 
