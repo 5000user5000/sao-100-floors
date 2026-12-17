@@ -859,7 +859,11 @@ function makeSurfaceMat(opts) {
           float upSnow = smoothstep(0.75, 0.95, vTriNorm.y);
           float shelter = 0.0;
           if (uTdRoofOn > 0.5 && upSnow > 0.01) {
+#ifdef TD_LIGHT_LITE
+            for (int si = 0; si < 1; si++) { // M-5b：積雪遮蔽只看上風 2 m 一次（原本 2、4、8、16 m 四次；2 m 的畫面最接近原本）
+#else
             for (int si = 0; si < 4; si++) {
+#endif
               float dUp = (si == 0) ? 2.0 : ((si == 1) ? 4.0 : ((si == 2) ? 8.0 : 16.0));
               vec2 pUp = wp - TD_WIND.xz * dUp;
               vec2 uvR = vec2(pUp.x + 1060.0, 1060.0 - pUp.y) / 2120.0;
