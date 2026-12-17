@@ -1,21 +1,29 @@
 // F-10f：區域登錄表。detectSubZone 依 priority 由小到大逐一詢問各區；zoneProbe 是驗收用的對照表。
-import { ctx } from "../core/ctx.js?v=m6f";
-import hullRivetBlindspot from "./hull-rivet-blindspot.js?v=m6f";
-import starvaultCatwalk from "./starvault-catwalk.js?v=m6f";
-import heliosOutpost, { EMBERS_TOWN } from "./helios-outpost.js?v=m6f";
-import gearworkCore, { EMBERS_DECK } from "./gearwork-wind-tunnel-core.js?v=m6f";
-import froststeelCistern from "./froststeel-cistern.js?v=m6f";
-import serviceShaft from "./f079-service-shaft.js?v=m6f";
-import centralPillars from "./central-load-pillars.js?v=m6f";
-import outerWalkway from "./outer-truss-walkway.js?v=m6f";
-import fields from "./fields.js?v=m6f";
-import mainSlab from "./main-slab.js?v=m6f";
-import { EMBERS_SPILL } from "./helios-outpost/ember-hall.js?v=m6f";
+import { ctx } from "../core/ctx.js?v=f1a";
+import hullRivetBlindspot from "./hull-rivet-blindspot.js?v=f1a";
+import starvaultCatwalk from "./starvault-catwalk.js?v=f1a";
+import heliosOutpost, { EMBERS_TOWN } from "./helios-outpost.js?v=f1a";
+import gearworkCore, { EMBERS_DECK } from "./gearwork-wind-tunnel-core.js?v=f1a";
+import froststeelCistern from "./froststeel-cistern.js?v=f1a";
+import serviceShaft from "./f079-service-shaft.js?v=f1a";
+import centralPillars from "./central-load-pillars.js?v=f1a";
+import outerWalkway from "./outer-truss-walkway.js?v=f1a";
+import fields from "./fields.js?v=f1a";
+import mainSlab from "./main-slab.js?v=f1a";
+import { EMBERS_SPILL } from "./helios-outpost/ember-hall.js?v=f1a";
 
 export const ZONES = [hullRivetBlindspot, starvaultCatwalk, heliosOutpost, gearworkCore, froststeelCistern, serviceShaft,
   centralPillars, outerWalkway, fields, mainSlab].sort((a, b) => a.priority - b.priority);
 
 export const EMBER_LISTS = { town: EMBERS_TOWN, deck: EMBERS_DECK, spill: EMBERS_SPILL };
+
+// F-1a：各區登錄的擋人形狀和可以走的面。zone.colliders／zone.walkable 可以是陣列，也可以是 (runtime) => 陣列
+export function collectColliders() {
+  return ZONES.flatMap((z) => (typeof z.colliders === "function" ? z.colliders(ctx.runtime) : z.colliders || []));
+}
+export function collectWalkables() {
+  return ZONES.flatMap((z) => (typeof z.walkable === "function" ? z.walkable(ctx.runtime) : z.walkable || []));
+}
 
 export function detectSubZone(mx, my, mz) {
   for (const zone of ZONES) {

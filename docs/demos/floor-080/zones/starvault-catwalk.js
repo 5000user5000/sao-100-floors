@@ -1,5 +1,5 @@
 // F-10f：starvault-catwalk。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
-import { ctx } from "../core/ctx.js?v=m6f";
+import { ctx } from "../core/ctx.js?v=f1a";
 
 export default {
   id: "starvault-catwalk",
@@ -16,5 +16,16 @@ export default {
   audio: { lowpassHz: 18000, atten: 1.0, layers: {} },
   warm: null,
   shots: {},
-  colliders: [],
+  // F-1a：舊的懸橋夾限（T-38）改寫成三道看不見的擋邊：左右兩側把 x 拉回橋寬內，尾端把 z 拉回橋尾；
+  // 範圍和舊的 if 條件一樣（z 在 1040.5 ～ 橋尾 + 1.5，離邊 0.8 m 內才拉；眼睛高度 ≥ 0）
+  colliders(rt) {
+    const cwHalf = (rt?.zones?.catwalk?.w || 6.0) * 0.5 - 0.42;
+    const cwEndZ = -(rt?.zones?.catwalk?.yEnd || -1220) - 0.42;
+    const z0 = 1040.5, z1 = cwEndZ + 1.5;
+    return [
+      { kind: "edgeGuard", ax: -cwHalf, az: z0, bx: -cwHalf, bz: z1, inx: 1, inz: 0, margin: 0.8, minEyeY: 0.0 },
+      { kind: "edgeGuard", ax: cwHalf, az: z0, bx: cwHalf, bz: z1, inx: -1, inz: 0, margin: 0.8, minEyeY: 0.0 },
+      { kind: "edgeGuard", ax: -cwHalf - 0.8, az: cwEndZ, bx: cwHalf + 0.8, bz: cwEndZ, inx: 0, inz: -1, margin: 1.5, minEyeY: 0.0 },
+    ];
+  },
 };

@@ -1,10 +1,10 @@
 // F-10f：餘燼亭（helios-outpost 內的大廳）：尺寸常數、配置、幾何、燈光、道具。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { ctx, scene } from "../../core/ctx.js?v=m6f";
-import { TD_GLASS, TD_LIGHT, tdAttachLight } from "../../lighting.js?v=m6f";
-import { makeSurfaceMat, pbrMats } from "../../materials.js?v=m6f";
-import { tdHallAddBox, tdHallBoxes } from "../../collision.js?v=m6f";
+import { ctx, scene } from "../../core/ctx.js?v=f1a";
+import { TD_GLASS, TD_LIGHT, tdAttachLight } from "../../lighting.js?v=f1a";
+import { makeSurfaceMat, pbrMats } from "../../materials.js?v=f1a";
+import { tdHallAddBox, tdHallAddStoves, tdHallClear } from "../../collision.js?v=f1a";
 
 // TD-4l：餘燼亭室內大廳尺寸總表（map (x, y) = Three.js (x, -z)；y_abs 為絕對高度，townY = 0.4）
 const HALL = {
@@ -111,7 +111,7 @@ function buildEmberHall() {
     });
     hallShellGroup = null;
   }
-  tdHallBoxes.length = 0;
+  tdHallClear();
   hallShellGroup = new THREE.Group();
   hallShellGroup.name = "TD4l_EmberHall";
   scene.add(hallShellGroup);
@@ -559,6 +559,7 @@ function buildEmberHall() {
   tdHallAddBox(HALL.xMin, HALL.inXMin, HALL.westDoor.y + wdHalf, HALL.inYMax);
   // 東牆
   tdHallAddBox(HALL.inXMax, HALL.xMax, HALL.inYMin, HALL.inYMax);
+  tdHallAddStoves(); // 主爐圓柱、副爐矩形（登錄在所有牆之後，推出順序跟舊版一樣）
 }
 
 

@@ -1,7 +1,7 @@
 // F-4a：材質稽核與效能預算（只讀場景，不改畫面）。
 import * as THREE from "three";
-import { renderer, scene } from "./core/ctx.js?v=m6f";
-import { pbrMats } from "./materials.js?v=m6f";
+import { renderer, scene } from "./core/ctx.js?v=f1a";
+import { pbrMats } from "./materials.js?v=f1a";
 
 const Y = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));

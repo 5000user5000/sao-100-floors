@@ -1,7 +1,7 @@
 // F-10d：HUD、toast、分區標籤和控制面板事件。從 index.html 原樣搬來。
 import * as THREE from "three";
-import { camera, ctx, scene, state } from "./core/ctx.js?v=m6f";
-import { f80Clock, f80Sky, f80SkyLock } from "./sky.js?v=m6f";
+import { camera, ctx, scene, state } from "./core/ctx.js?v=f1a";
+import { f80Clock, f80Sky, f80SkyLock } from "./sky.js?v=f1a";
 
 function showToast(msg, bg = "rgba(180,45,35,0.92)") {
   const toast = document.getElementById("toast");

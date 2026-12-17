@@ -1,7 +1,7 @@
 // M-1c：手機自動分級（D-139、D-144）。開機判一次裝置檔位，之後不再改；
 // 自動降級只調不會讓著色器重編的東西（雲的步數和解析度），天空畫質留在開機時的檔位。
 import * as skyRender from "../../shared/sky/sky-render.js";
-import { renderer } from "./core/ctx.js?v=m6f";
+import { renderer } from "./core/ctx.js?v=f1a";
 
 // 共用天空 v0.3（feat/shared-sky-v0.3）的 deviceProfile 合併後，下面兩段刪掉
 const WEAK_PHONE_GPU = /Mali-(4\d\d|T\d+|G31|G51|G52)\b|Adreno \(TM\) (3\d\d|4\d\d|50\d|61[023])\b|PowerVR (SGX|Rogue GE8)/i;
