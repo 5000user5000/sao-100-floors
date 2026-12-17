@@ -1838,7 +1838,7 @@ renderer.setAnimationLoop((now) => {
   f80SkyApply();
   { // M-6f：白天整個關掉主城光暈（白天每個像素算完都丟掉）。揭幕前（state.knownPrograms 還沒有）不關，免得第一次轉夜晚才編 program
     const halo = window.__td._haloMesh, hm = window.__td._haloMat;
-    if (halo && hm) halo.visible = !state.knownPrograms || hm.uniforms.uNight.value > 0;
+    if (halo && hm) halo.visible = !state.knownPrograms || hm.uniforms.uNight.value > 0.001;
   }
   const cheapGlass = heliosDomeGroup?.userData.glassMat; // M-6d：便宜的穹頂玻璃。白天是霧色的一小部分，夜晚是固定的微亮藍灰（原本被主城的燈打亮），中間照 dayW 內插
   if (cheapGlass) {
