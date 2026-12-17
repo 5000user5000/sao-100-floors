@@ -2,7 +2,8 @@
 //
 // 用法（在裝了 playwright-core 的資料夾執行；需要 Chrome 與 PATH 上的 ffmpeg）：
 //   node <repo>/docs/demos/floor-028/tools/record-tour.mjs record  --out <資料夾>   錄兩段畫面（主頁導覽＋Boss 頁）
-//   node <repo>/docs/demos/floor-028/tools/record-tour.mjs finish  --out <資料夾>   合併兩段、鋪配樂，再做 subs
+//   node <repo>/docs/demos/floor-028/tools/record-tour.mjs record --pages intro --out <資料夾>   只補錄片頭的 LINK START，接到既有兩段前面
+//   node <repo>/docs/demos/floor-028/tools/record-tour.mjs finish  --out <資料夾>   合併各段、鋪配樂，再做 subs
 //   node <repo>/docs/demos/floor-028/tools/record-tour.mjs subs    --out <資料夾>   只重做字幕：SRT、內嵌字幕軌（mp4／mkv）、燒繁中與燒英文兩支
 //
 // 錄影方式：頁面開 ?record=tour（tour.js 依時間表自己走），本腳本把 performance.now／Date.now／
@@ -75,18 +76,29 @@ async function record() {
       rt.fulfill({ status: 200, contentType: MIME[path.extname(fp)] || 'application/octet-stream', body: fs.readFileSync(fp) });
     });
     await p.addInitScript(VT_SHIM);
-    await p.goto(`http://127.0.0.1:8028/demos/floor-028/${page}.html?record=tour&fresh&h=${HOUR}${FROM ? '&tourFrom=' + FROM : ''}`, { waitUntil: 'load' });
-    await p.waitForFunction(() => window.__tour?.ready, null, { timeout: 120000 });
-    await p.waitForTimeout(1500);
+    const intro = page === 'intro';   // 片頭：一般進場的共用 LINK START（docs/shared/link-start-login.js），自動按下 LINK START
+    if (intro) {
+      await p.goto(`http://127.0.0.1:8028/demos/floor-028/index.html?fresh&h=${HOUR}`, { waitUntil: 'load' });
+      await p.waitForSelector('#sao-ls-submit', { timeout: 60000 });
+      await p.waitForFunction(() => window.__f028?.player.rig, null, { timeout: 120000 });
+      await p.evaluate(() => { document.body.classList.add('rec', 'clean'); document.getElementById('brief').style.visibility = 'hidden'; });
+      await p.waitForTimeout(1500);
+    } else {
+      await p.goto(`http://127.0.0.1:8028/demos/floor-028/${page}.html?record=tour&fresh&h=${HOUR}${FROM ? '&tourFrom=' + FROM : ''}`, { waitUntil: 'load' });
+      await p.waitForFunction(() => window.__tour?.ready, null, { timeout: 120000 });
+      await p.waitForTimeout(1500);
+    }
     const file = path.join(OUT, `part-${page}.mp4`);
     const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
       '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file], { stdio: ['pipe', 'inherit', 'inherit'] });
     const ffDone = new Promise((r) => ff.on('close', r));
-    await p.evaluate(() => { window.__vt.on(); window.__tour.start(); });
+    await p.evaluate((intro) => { window.__vt.on(); if (!intro) window.__tour.start(); }, intro);
     const t0 = Date.now(); let n = 0, renderMs = 0;
     for (;;) {
       const a = Date.now();
-      const done = await p.evaluate((ms) => { window.__vt.step(ms); return window.__tour.done; }, 1000 / FPS);
+      const done = intro
+        ? await p.evaluate(([ms, n]) => { window.__vt.step(ms); if (n === 84) document.getElementById('sao-ls-submit')?.click(); return !document.querySelector('.sao-ls-skip') || n > 900; }, [1000 / FPS, n])
+        : await p.evaluate((ms) => { window.__vt.step(ms); return window.__tour.done; }, 1000 / FPS);
       renderMs += Date.now() - a;
       const buf = await p.screenshot({ type: 'jpeg', quality: 93 });
       if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
@@ -95,13 +107,20 @@ async function record() {
       if (done) break;
     }
     ff.stdin.end(); await ffDone;
-    const T = await p.evaluate(() => ({ cues: window.__tour.cues, music: window.__tour.music, segs: window.__tour.segs, dlg: window.__tour.dlg, total: window.__tour.t }));
+    const T = intro ? { cues: [], music: [], segs: [], dlg: [] } : await p.evaluate(() => ({ cues: window.__tour.cues, music: window.__tour.music, segs: window.__tour.segs, dlg: window.__tour.dlg, total: window.__tour.t }));
     meta.parts.push({ page, file: path.basename(file), frames: n, seconds: n / FPS, wallS: (Date.now() - t0) / 1000, renderMsPerFrame: renderMs / n, errors: errs, ...T });
     console.log(`${page}: ${n} frames, errors ${errs.length}`, errs.slice(0, 3));
     await p.close();
   }
   await browser.close();
-  fs.writeFileSync(path.join(OUT, 'tour-meta.json'), JSON.stringify(meta, null, 1));
+  // 只補錄片頭時：接到既有的 tour-meta.json 最前面（取代舊片頭）
+  const mfile = path.join(OUT, 'tour-meta.json');
+  if (fs.existsSync(mfile) && !PAGES.includes('index')) {
+    const old = JSON.parse(fs.readFileSync(mfile, 'utf8'));
+    const keep = old.parts.filter((x) => !PAGES.includes(x.page));
+    meta.parts = [...meta.parts.filter((x) => x.page === 'intro'), ...keep, ...meta.parts.filter((x) => x.page !== 'intro')];
+  }
+  fs.writeFileSync(mfile, JSON.stringify(meta, null, 1));
   // 英文對白表：已有的保留，新抽到的句子留空待補
   const dfile = path.join(OUT, 'dialog-en.json');
   const dict = fs.existsSync(dfile) ? JSON.parse(fs.readFileSync(dfile, 'utf8')) : {};
@@ -125,9 +144,10 @@ function timeline() {
     off += part.seconds;
   }
   cues.sort((a, b) => a.t0 - b.t0);
-  const first = meta.parts[0], seg0 = first.segs?.[0];
-  if (first.page === 'index' && seg0) {
-    const TITLE_END = 5.0, end = (seg0.t1 ?? 17) - 0.2, inSeg = cues.filter((c) => c.t0 < end);
+  let idxOff = 0; for (const p of meta.parts) { if (p.page === 'index') break; idxOff += p.seconds; }
+  const first = meta.parts.find((p) => p.page === 'index'), seg0 = first?.segs?.[0];
+  if (seg0) {
+    const TITLE_END = idxOff + 5.0, end = idxOff + (seg0.t1 ?? 17) - 0.2, inSeg = cues.filter((c) => c.t0 >= idxOff && c.t0 < end);
     if (inSeg.length && inSeg[0].t0 < TITLE_END) {
       const gap = 0.12, durs = inSeg.map((c) => c.t1 - c.t0), k = (end - TITLE_END - gap * (inSeg.length - 1)) / durs.reduce((a, b) => a + b, 0);
       let t = TITLE_END;
@@ -191,11 +211,13 @@ function finish() {
   const segs = [];
   for (const m of music) { if (segs.length && segs.at(-1).name === m.name) continue; if (segs.length) segs.at(-1).t1 = m.t; segs.push({ name: m.name, t0: m.t }); }
   segs.at(-1).t1 = total;
+  if (segs[0].t0 > 0.01) segs.unshift({ name: null, t0: 0, t1: segs[0].t0 });   // 片頭（LINK START）沒有配樂：補一段靜音
   const ins = [], fl = [];
   segs.forEach((s, i) => {
     const len = s.t1 - s.t0;
+    if (!s.name) { ins.push('-f', 'lavfi', '-t', len.toFixed(3), '-i', 'anullsrc=r=48000:cl=stereo'); fl.push(`[${i + 1}:a]asetpts=PTS-STARTPTS[a${i}]`); return; }
     ins.push('-stream_loop', '-1', '-i', path.join(DOCS, 'demos/floor-001/audio', TRACKS[s.name]));
-    fl.push(`[${i + 1}:a]atrim=0:${len.toFixed(3)},asetpts=PTS-STARTPTS,afade=t=in:d=1.2,afade=t=out:st=${Math.max(0, len - 1.4).toFixed(3)}:d=1.4,volume=0.55[a${i}]`);
+    fl.push(`[${i + 1}:a]atrim=0:${len.toFixed(3)},asetpts=PTS-STARTPTS,aresample=48000,afade=t=in:d=1.2,afade=t=out:st=${Math.max(0, len - 1.4).toFixed(3)}:d=1.4,volume=0.55[a${i}]`);
   });
   fl.push(`${segs.map((_, i) => `[a${i}]`).join('')}concat=n=${segs.length}:v=0:a=1[aout]`);
   // 兩段畫面接起來、鋪配樂
