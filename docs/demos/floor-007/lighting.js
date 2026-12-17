@@ -2,11 +2,15 @@
 // eye/slope 法線重建＋14 點黃金角接觸 AO＋四分之一解析 bloom＋白牆防過曝曲線＋暗角。
 // 場景先繪進帶 DepthTexture 的 RT（WebGL2 MSAA，UnsignedByte，同 main），再以全螢幕 grade shader 輸出。
 // 降級鏈：coast 管線 → 共用 aincrad-lighting → 直繪；eco 直接直繪。badge 明示狀態，不黑畫面。
-export function createFloorLighting(renderer, scene, camera, badgeEl) {
+export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier = null) {
   const ecoParam = new URLSearchParams(location.search).get('eco');
   const lowEnd = Math.min(innerWidth, innerHeight) < 480 && (navigator.hardwareConcurrency || 8) <= 4;
   const touchNarrow = Math.min(innerWidth, innerHeight) < 640 && matchMedia('(pointer: coarse)').matches; // provisional，待實機 p95 驗
-  const eco = ecoParam === '1' || (ecoParam !== '0' && lowEnd);
+  // perfTier 由 index 的 detectPerfTier 統一判定（eco／mobile／desktop）；
+  // 未傳入時沿用舊判定，行為不變。
+  const eco = perfTier ? perfTier.eco : (ecoParam === '1' || (ecoParam !== '0' && lowEnd));
+  const mobileTier = Boolean(perfTier?.mobile);
+  let postDisabled = false; // FPS 降檔 L1：後處理全關直繪，只降不升
   let coast = null;      // { render(), resize(), setNight() }
   let pipeline = null;   // aincrad 降級管線
   let night = false;
@@ -34,7 +38,8 @@ export function createFloorLighting(renderer, scene, camera, badgeEl) {
     // HalfFloat 撤回：aincrad-lighting 檔頭明示避開 HalfFloat 白屏陷阱；本管線未實機前維持 main 的 UnsignedByte。
     const rtType = THREE.UnsignedByteType;
     const surface = new THREE.WebGLRenderTarget(size.x, size.y, {
-      samples: Math.min(renderer.capabilities.maxSamples || 0, touchNarrow ? 2 : 4), type: rtType
+      // mobile tier 不開 MSAA（provisional）；desktop 沿用既有窄觸控 2、其餘 4。
+      samples: Math.min(renderer.capabilities.maxSamples || 0, mobileTier ? perfTier.coastSamples : (touchNarrow ? 2 : 4)), type: rtType
     });
     surface.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType);
     const lightRT = new THREE.WebGLRenderTarget(Math.ceil(size.x / 4), Math.ceil(size.y / 4), { depthBuffer: false, type: rtType });
@@ -61,6 +66,7 @@ export function createFloorLighting(renderer, scene, camera, badgeEl) {
         }
         gl_FragColor=vec4(l*.25,1.);
       }`, { picture: { value: surface.texture }, texel });
+    const aoTaps = mobileTier ? perfTier.aoTaps : (touchNarrow ? 8 : 14); // mobile 8 點（provisional），desktop 沿用既有
     const compPass = makePass(`
       varying vec2 coord;
       uniform sampler2D picture, depth, light;
@@ -82,8 +88,8 @@ export function createFloorLighting(renderer, scene, camera, badgeEl) {
         float r=clamp(-p.z*.079,.21,1.96), occ=0.;
         float init=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583))))*3.;
         vec2 dir=vec2(cos(init),sin(init));
-        for(int i=0;i<${touchNarrow ? 8 : 14};i++){
-          float s=(float(i)+1.)/${touchNarrow ? '8.' : '14.'};
+        for(int i=0;i<${aoTaps};i++){
+          float s=(float(i)+1.)/${aoTaps}.;
           vec2 xy=coord+dir*(.057+s*s*.943)*r/(-p.z*stretch);
           vec3 d=eye(xy)-p;
           float dist=max(.00001,length(d));
@@ -154,10 +160,14 @@ export function createFloorLighting(renderer, scene, camera, badgeEl) {
   } else {
     setBadge('光影載入中…', 'loading');
     initCoast()
-      .then((c) => { coast = c; applyToneMapping(0); setBadge('光影 coast ON', 'coast'); }) // 0 = THREE.NoToneMapping（線性光）
+      .then((c) => {
+        if (postDisabled) return; // 降檔已先發生：不把後處理接回來
+        coast = c; applyToneMapping(0); setBadge(mobileTier ? '光影 coast ON（mobile）' : '光影 coast ON', 'coast');
+      }) // 0 = THREE.NoToneMapping（線性光）
       .catch((err) => {
+        if (postDisabled) return;
         console.warn('[floor-007] coast 光影接入失敗，降級 aincrad 管線', err);
-        return initAincrad().then((p) => { pipeline = p; setBadge('光影 ON', 'on'); });
+        return initAincrad().then((p) => { if (!postDisabled) { pipeline = p; setBadge('光影 ON', 'on'); } });
       })
       .catch((err) => {
         console.warn('[floor-007] aincrad-lighting 接入失敗，降級直繪', err);
@@ -168,6 +178,16 @@ export function createFloorLighting(renderer, scene, camera, badgeEl) {
   }
   return {
     get active() { return Boolean(coast || pipeline); },
+    // FPS 降檔 L1：關後處理改直繪（ACES 切回），只降不升；載入中的管線也不再接回。
+    downgradePost() {
+      if (postDisabled) return;
+      postDisabled = true;
+      coast = null;
+      pipeline = null;
+      applyToneMapping(savedToneMapping);
+      renderer.setRenderTarget(null);
+      setBadge('光影降檔直繪（效能）', 'downgraded');
+    },
     setNight(next) {
       night = next;
       try { pipeline?.setMood(night ? 'dusk' : 'afternoon'); } catch { /* mood 為增強層 */ }
