@@ -439,11 +439,11 @@ export function buildScenery(scene) {
     curtains.forEach((c) => {
       c.mat.uniforms.uAmt.value = ctx.stormAmt * c.amt;
       c.mat.uniforms.uSlant.value = 0.15 + 0.2 * ctx.windSpeed / 9;
-      c.m.visible = ctx.stormAmt > 0.01;
+      c.m.visible = ctx.stormAmt > 0.01 && !ctx.indoor;   // 旅店室內不下雨
       c.m.position.set(cx, cy + 4, cz);
     });
     // 遠方雨牆：預警 90 秒內從 360 m 推進到 40 m（朝上風方向的一段弧）
-    const wallOn = ctx.build > 0 && ctx.stormAmt < 0.95;
+    const wallOn = ctx.build > 0 && ctx.stormAmt < 0.95 && !ctx.indoor;
     wall.visible = wallOn;
     if (wallOn) {
       const r = THREE.MathUtils.lerp(360, 40, Math.min(1, ctx.build + ctx.stormAmt));

@@ -23,6 +23,7 @@ import { createCombatFx } from './combat.js';
 import { buildScenery } from './scenery.js';
 import { buildSky, buildBackdrop, buildProps, SUN_DIR } from './art.js';
 import { createMenu } from './menu.js';
+import { createInn, loadSave, SAVE_KEY } from './inn.js';
 // 技能清單／快捷欄：第 1 層共用模組（與 town-ui.js 相同 URL，才是同一份模組實例）
 import { mountBar, lessons, readSlot, highlight } from '../floor-001/palette.js?v=1';
 
@@ -132,6 +133,65 @@ const armed = () => CR.crafted && CR.equipped;
 const gathers = BOSS_PAGE ? [] : buildGatherPoints(scene, { heightAt, colliders: world.colliders, outcrops: OUTCROPS, rand: mulberry32(2828) });
 const G = { near: null, act: null, t: 0, shown: '' };
 let craftOpen = false;
+// 旅店「狼燈亭」（B1）：門、床（休息＝存檔＋回滿 HP）、寄物箱、布告板；走近出現 #actPrompt，按 E 互動
+const SAVE = BOSS_PAGE || QS.has('fresh') ? null : loadSave();
+const inn = BOSS_PAGE || !world.town?.inn ? null : createInn(world.town.inn, {
+  mats: CRAFT.materials,
+  getInv: () => CR.inv,
+  onInvChange: () => { saveCraft(CR); refreshCraft(); },
+  boardExtra: () => {
+    if (S.stormPhase === 'storm') return '暴風雨中。鐘響過了，今晚誰都別出城。';
+    if (S.stormPhase === 'warning') return '黑旗已升，鐘在響。還在城外的人，現在就回來。';
+    const next = storms.find((s) => s.start > S.weatherT + 1);
+    return next ? `下一場暴風雨約在 ${fmtClock((next.start - S.weatherT) / S.speed)} 後。黑旗升起、三聲鐘響，就回城。看旗子，不要看天。` : '近期無暴風雨。看旗子，不要看天。';
+  },
+  onOpen: () => { S.blocked = true; keys.clear(); G.act = null; },
+  onClose: () => { S.blocked = false; keys.clear(); },
+  sfx: (k) => {
+    if (k === 'open') { noiseBurst({ type: 'bandpass', freq: 1100, q: 4, dur: 0.55, gain: 0.05, to: 520 }); tone({ freq: 190, type: 'sawtooth', dur: 0.45, gain: 0.025, filter: 900, glide: [[130, 0.45]] }); }
+    else { tone({ freq: 95, type: 'sine', dur: 0.32, gain: 0.16, glide: [[48, 0.28]] }); noiseBurst({ type: 'lowpass', freq: 520, dur: 0.22, gain: 0.1 }); }
+  }
+});
+let innShown = '';
+function innAct() {
+  if (!inn || !player.active || P.hp <= 0) return false;
+  const k = inn.nearest(player.x, player.z);
+  if (!k) return false;
+  if (k === 'door') inn.toggleDoor(player.x, player.z);
+  else if (k === 'bed') innRest();
+  else inn.open(k);
+  innShown = null;
+  return true;
+}
+function updateInnPrompt() {
+  const k = player.active && view.mode === 'walk' && !inn.panel && !S.blocked ? inn.nearest(player.x, player.z) : null;
+  const busy = !$('npcPrompt').hidden || !$('npcTalk').hidden;
+  const key = k && !busy ? k + (k === 'door' ? inn.doorOpen : '') : '';
+  if (key === innShown) return;
+  innShown = key;
+  const el = $('actPrompt'); el.hidden = !key;
+  if (key) el.innerHTML = inn.promptHtml(k);
+}
+/** 在旅店床邊醒來：站到床邊、面向布告板，相機直接就位（不從門外飛進來）。 */
+function wakeAtInn() {
+  const w = world.town.inn.wake;
+  player.x = w.p.x; player.z = w.p.z; player.heading = w.ry; cam.yaw = w.ry + Math.PI; cam.pitch = 0.18;
+  inn.update(0, 0, player.x, player.z); S.indoorK = 1;
+  updateCamera(1);
+}
+/** 床：熄燈、睡一覺（1.4 秒），HP 全滿、氣味洗掉，存檔（下次從旅店醒來）。 */
+function innRest() {
+  if (inCombat()) { toast('戰鬥中不能休息', 'warn'); return; }
+  const f = $('restFade'); f.classList.add('show'); S.blocked = true; keys.clear();
+  setTimeout(() => {
+    P.hp = P.maxHp; P.lostAcc = 0; P.hurt = 0; S.scent = 0; S.trail.length = 0;
+    wakeAtInn();
+    saveCraft(CR);
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, at: 'inn', savedAt: Date.now() })); } catch { /* 無痕模式存不了 */ }
+    S.blocked = false; f.classList.remove('show');
+    toast('在狼燈亭睡了一覺：HP 全滿、氣味洗淨，進度已記錄（下次從旅店醒來）');
+  }, 1400);
+}
 const packs = BOSS_PAGE
   ? { packs: [], centroid: () => [0, 0], alive: () => false, inArc: () => [], damage: () => null, update: () => [], resetAll() {} }
   : createPacks(scene, { heightAt });
@@ -193,6 +253,7 @@ const S = {
   speed: CHOSEN.speedOptions.includes(+QS.get('speed')) ? +QS.get('speed') : CHOSEN.defaultSpeed,
   scent: 0, idleTime: 0, trail: [], lastTrailX: 0, lastTrailZ: 0,
   surface: 'grass', moving: false, running: false, rate: 0,
+  indoorK: 0,
   stormPhase: 'clear', stormAmt: 0, surgeT: 0, windSlot: -1, wind: DESIGN.dominantWind, windSpeed: 6,
   nextStrike: 3, strike: null, flash: 0, shake: 0,
   markers: new Set(), markerHold: 0, maxScent: 0, caught: 0, runTime: 0, won: false, level: 0,
@@ -212,6 +273,7 @@ const fx = createCombatFx(scene, camera);
 const keys = new Set();
 addEventListener('keydown', (e) => {
   if (craftOpen) { if ((e.code === 'KeyF' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCraft(); } return; }
+  if (inn?.panel) { if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); inn.close(); } return; }
   if (S.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
   keys.add(e.code);
   if (e.code === 'KeyM') toggleMute();
@@ -220,6 +282,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Space') { startDodge(); return; }
   if (e.code === 'KeyO') { setView(view.mode === 'bird' ? 'walk' : 'bird'); return; }
+  if (e.code === 'KeyE' && view.mode === 'walk' && innAct()) { e.preventDefault(); return; }
   if (e.code === 'KeyE' && view.mode === 'walk' && npcs.tryTalk(player.x, player.z)) { e.preventDefault(); npcShown = ''; return; }
   if (e.code === 'KeyE' && view.mode === 'walk' && nearTrailhead()) { e.preventDefault(); keys.clear(); $('bossBrief').classList.add('show'); return; }
   if (e.code === 'KeyE' && view.mode === 'walk' && startGather()) { e.preventDefault(); return; }
@@ -1008,6 +1071,7 @@ function updatePlayer(dt) {
   }
   // 主城的牆與建築（軸對齊方塊）：從最淺的一邊推出去
   if (!hallMode) for (const b of world.boxes) {
+    if (b.off) continue;                            // 打開的門
     if (player.x > b.x0 && player.x < b.x1 && player.z > b.z0 && player.z < b.z1) {
       const l = player.x - b.x0, r = b.x1 - player.x, n = player.z - b.z0, f = b.z1 - player.z, m = Math.min(l, r, n, f);
       if (m === l) player.x = b.x0; else if (m === r) player.x = b.x1; else if (m === n) player.z = b.z0; else player.z = b.z1;
@@ -1243,7 +1307,8 @@ function updateCamera(dt) {
     return;
   }
   if (S.surface === 'water') cy = Math.max(cy, waterLevelAt(cx, cz) + 0.5);
-  tmpV.set(cx, cy, cz);
+  if (inn?.inside) tmpV.set(...inn.clampCamera(player.x, py, player.z, cx, cy, cz));   // 旅店室內：不穿牆、不穿天花板
+  else tmpV.set(cx, cy, cz);
   camera.position.lerp(tmpV, Math.min(1, dt * 10));
   if (S.shake > 0) { S.shake -= dt; camera.position.x += (Math.random() - 0.5) * S.shake; camera.position.y += (Math.random() - 0.5) * S.shake; }
   // 注視點放在頭頂上方、略往前：角色落在畫面下三分之一，前方的路與地標佔畫面中央
@@ -1382,6 +1447,9 @@ function updateLighting(dt) {
     mood = kb < 0.5 ? 'dusk' : 'none';
   }
   scene.fog.density = density;
+  if (S.indoorK > 0.001) {                        // 旅店室內：天光、環境光與霧都收掉大半，留給壁爐與吊燈
+    const q = S.indoorK; hemi.intensity *= 1 - 0.5 * q; scene.environmentIntensity *= 1 - 0.55 * q; scene.fog.density *= 1 - 0.85 * q;
+  }
   if (pipeline && mood !== lastMood) { pipeline.setMood(mood); lastMood = mood; }
   if (view.mode === 'bird') scene.fog.density = Math.min(scene.fog.density, 0.55 / (view.dist + 120));
   // 調色：暴風雨降飽和、壓暗、提對比（CSS filter 作用在畫布上，不改共用管線）
@@ -1396,9 +1464,9 @@ function updateLighting(dt) {
   if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 3.2);
   if (audio.ctx) {
     const now = audio.ctx.currentTime;
-    audio.wind.g.gain.setTargetAtTime(0.05 + S.windSpeed / 14 * 0.12, now, 0.4);
+    audio.wind.g.gain.setTargetAtTime((0.05 + S.windSpeed / 14 * 0.12) * (1 - 0.7 * S.indoorK), now, 0.4);
     audio.wind.f.frequency.setTargetAtTime(260 + S.windSpeed * 30, now, 0.4);
-    audio.rain.g.gain.setTargetAtTime(k * 0.16, now, 0.6);
+    audio.rain.g.gain.setTargetAtTime(k * 0.16 * (1 - 0.6 * S.indoorK), now, 0.6);
   }
 }
 
@@ -1442,7 +1510,12 @@ function frame() {
       else npcShown = '';
     }
   }
-  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash };
+  if (inn) {
+    inn.update(dt, t, player.x, player.z, (1 - DAY.night) * (1 - 0.65 * S.stormAmt));
+    S.indoorK += ((inn.inside ? 1 : 0) - S.indoorK) * Math.min(1, dt * 3);
+    updateInnPrompt();
+  }
+  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash, indoor: !!inn?.inside };
   world.update(t, wctx);
   scenery.update(t, wctx);
   props.update(t, wctx);
@@ -1466,7 +1539,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { inn, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }
@@ -1475,7 +1548,8 @@ $('go').onclick = () => {
   initAudio();
   audio.ctx?.resume();
   player.active = true;
-  toast('從遺跡哨出發：讀風、管好自己的氣味');
+  if (SAVE && inn) { wakeAtInn(); toast('在狼燈亭醒來（上次休息時記錄的進度）；網址加 ?fresh 從遺跡哨出發'); }
+  else toast('從遺跡哨出發：讀風、管好自己的氣味');
 };
 // 主頁網址 ?boss=旗標 → 直接轉到 boss.html（測試用）
 if (!BOSS_PAGE && QS.has('boss')) location.replace(`./boss.html?boss=${encodeURIComponent(QS.get('boss'))}`);

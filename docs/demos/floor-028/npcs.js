@@ -321,6 +321,12 @@ function helgaIdle(npc, t, dt, near) {
     if (near) n.lookAt(near); return;
   }
   const a = t * 4.2;
+  if (npc.sp.wipe) {                                            // 站在櫃檯後擦檯面：右手畫圈、左手撐在檯邊
+    R.target.set(lamp.x + 0.1 + 0.11 * Math.cos(a * 0.7), lamp.y + 0.02, lamp.z + 0.06 * Math.sin(a * 0.7)); R.pole.set(1, -0.4, -0.6);
+    L.target.set(lamp.x - 0.26, lamp.y + 0.01, lamp.z - 0.05); L.pole.set(-1, -0.4, -0.6);
+    if (near && (t % 11) > 5) n.lookAt(near); else n.lookAt(V(lamp.x + 0.1, lamp.y, lamp.z));
+    return;
+  }
   R.target.set(lamp.x + 0.07 * Math.cos(a), lamp.y + 0.055 * Math.sin(a), lamp.z - 0.1); R.pole.set(1, -1, -0.2);
   L.target.set(lamp.x - 0.04, lamp.y - 0.24, lamp.z - 0.06); L.pole.set(-1, -1, -0.2);
   if ((t % 11) > 8.5) { L.target.set(-0.19, 0.98, 0.05); L.pole.set(-1, 0, -0.5); }
@@ -376,7 +382,9 @@ const LINES = {
     '「燈亮了，今晚誰都別出城。」',
     '「煙燻山羊肉？吃了味道會變重，你自己想清楚。」',
     '（你問她燈為什麼只在暴風雨夜點。她看向城門，沒有回答。）',
-    '「鐘響了，燈就亮。我跟索爾維從沒對過時間，也從沒錯過。」'
+    '「鐘響了，燈就亮。我跟索爾維從沒對過時間，也從沒錯過。」',
+    '「床在裡面那個角落，累了就去躺。箱子是給你寄東西的，鑰匙在我這，東西不會少。」',
+    '「布告板上的單子自己看。懸賞是真的，路線是凜貼的，其他的……看看就好。」'
   ] },
   solvi: { name: '索爾維', role: '風旗塔關守', lines: [
     '「看旗子，不要看天。」',

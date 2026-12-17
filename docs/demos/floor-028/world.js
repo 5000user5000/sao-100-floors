@@ -644,7 +644,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     });
     // 雨
     rain.mat.opacity = 0.55 * ctx.stormAmt;
-    rain.lines.visible = ctx.stormAmt > 0.01;
+    rain.lines.visible = ctx.stormAmt > 0.01 && !ctx.indoor;
     if (rain.lines.visible) {
       const { N, arr, seeds } = rain;
       const cx = ctx.camPos.x, cy = ctx.camPos.y, cz = ctx.camPos.z;
