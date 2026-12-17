@@ -885,13 +885,15 @@ function claimChipBox() {
 const raycaster = new THREE.Raycaster();
 let pointerStart = null;
 renderer.domElement.addEventListener('pointerdown', (event) => {
-  pointerStart = { x: event.clientX, y: event.clientY };
+  pointerStart = { x: event.clientX, y: event.clientY, t: performance.now(), id: event.pointerId };
 });
+renderer.domElement.addEventListener('pointercancel', () => { pointerStart = null; });
 renderer.domElement.addEventListener('pointerup', (event) => {
   if (!pointerStart) return;
   const moved = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
+  const heldMs = performance.now() - pointerStart.t;
   pointerStart = null;
-  if (moved > 6) return; // 拖曳旋轉不誤觸機關
+  if (moved > 6 || heldMs > 300) return; // 點擊判定：位移<6px 且 <300ms，拖曳/長按不誤觸
   const rect = renderer.domElement.getBoundingClientRect();
   const ndc = new THREE.Vector2(
     ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -1220,7 +1222,7 @@ const lifeSkills = createLifeSkills({
 });
 document.querySelector('#capLife').onclick = () => lifeSkills.openPanel();
 document.querySelector('#capBroker').onclick = () => lifeSkills.openNpcDialogue();
-const hallFader = createFader(); let hallTransition = false;
+const hallFader = createFader(); let hallTransition = false; let perfCooldownUntil = 0; // 進廳後 2s 不降檔，避免點擊瞬間重編譯
 let hallReady = null; let hallWanted = false; // 傳送進行中/idle 預建競態防護：想要進廳時預建不可藏/移除大廳
 // 大廳延後建立＋按需掛載：不在室內時不進場景（1,657 mesh 不遍歷、3 盞點光源不進
 // 室外材質光照），只在 idle 或第一次走近正門按 E 時建；進出以黑幕遮住掛載切換。
@@ -1248,14 +1250,18 @@ casinoSys = createCasino({
 });
 // 回訪玩家：casino 存檔已有遊玩／情報紀錄即視為教學局旗標已達成，不必再下注一次。
 if ((casinoSys.getState?.().played ?? 0) > 0 || (casinoSys.getState?.().infoUsed ?? 0) > 0) unlockDeterministic('tutorial');
+const idleSlice = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 500 }) : setTimeout(r, 0)));
 function ensureHall() {
   if (!hallReady) {
     hallReady = (async () => {
+      await idleSlice(); // 分片：建構前讓出一幀，不與點擊同 frame
       casinoHall = createCasinoHall(THREE, { casino: casinoSys, eco: ecoMode, onStatus: (msg) => { if (msg !== 'exit-hall') { setStatus(msg); return; } hallTeleport([HALL.cx, 5, HALL.doorZ + 2.5], Math.PI, '已離開賭場大廳, 回到正門外', false); } });
       if (!casinoHall.group.userData.ambientLit) { casinoHall.group.userData.ambientLit = true; casinoHall.group.add(new THREE.AmbientLight(0xffe6c4, .55)); } // 地下 cell 室內保底光：地形陰影罩住時不至全黑空白
       scene.add(casinoHall.group); casinoHall.group.visible = true;
-      await prewarmShaders(); // 含大廳點光源的 program 變體
+      await idleSlice();
+      await prewarmShaders(); // 含大廳點光源的 program 變體（compileAsync 預熱）
       if (!hallWanted && !hallInside) casinoHall.group.visible = false;
+      await idleSlice();
       await prewarmShaders(); // 無大廳點光源的室外變體
       if (!hallInside && !hallWanted) scene.remove(casinoHall.group); else { if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; }
       return casinoHall;
@@ -1287,7 +1293,7 @@ async function hallTeleport(pos, yaw, msg, inside) {
     setStatus('賭場大廳載入失敗，請再試一次');
   } finally {
     if (faded) { try { await hallFader.into(); } catch { /* 黑幕收回失敗不擋解鎖 */ } }
-    hallTransition = false;
+    hallTransition = false; perfCooldownUntil = performance.now() + 2000;
   }
 }
 // idle 先建（timeout 保證會跑），玩家走近正門前多半已就緒；建置成本不進啟動路徑。
@@ -2184,7 +2190,7 @@ function animate() {
     frameStats.feed(frameNow - lastFrameAt);
     const prevLevel = fpsDowngrader.level;
     const changedTo = fpsDowngrader.feed(frameNow - lastFrameAt);
-    if (changedTo !== null) applyPerfLevel(changedTo, prevLevel); // 回到 L0 時 changedTo 為 0，須用 !== null
+    if (changedTo !== null && !hallTransition && performance.now() > perfCooldownUntil) applyPerfLevel(changedTo, prevLevel); // 冷卻期跳過，下一視窗再判 // 回到 L0 時 changedTo 為 0，須用 !== null
   }
   lastFrameAt = frameNow;
   const dt = Math.min(clock.getDelta(), .05);
