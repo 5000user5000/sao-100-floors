@@ -53,6 +53,17 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "specify named exports"):
             self.validate(self.guide + extra.replace("#load,attach", ""))
 
+    def test_demo_and_test_entries_are_not_runtime_sources(self):
+        for name in ("demo.js", "demo.css", "tests/hud.browser.test.mjs"):
+            self.write("docs/shared/example/" + name, "/* example */")
+        self.validate(self.guide)
+        for name in ("hud.js", "hud.css", "demo-helper.js", "tests/helper.js", "nested/demo.js"):
+            path = "docs/shared/example/" + name
+            self.write(path, "/* runtime */")
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Register"):
+                self.validate(self.guide)
+            (self.root / path).unlink()
+
     def test_feature_source(self):
         amended = self.guide.replace("|X02 trigger|check|", "|X02 trigger|read `systems/map.md`|")
         with self.assertRaisesRegex(ValueError, "systems/map.md"):

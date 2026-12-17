@@ -63,6 +63,15 @@ def source_contract(root, key, token):
     return path, sorted(required)
 
 
+def runtime_source(relative):
+    """Exclude module demos and test entry points, not their runtime dependencies."""
+    if relative.suffix not in {".js", ".mjs", ".ts", ".css"}:
+        return False
+    if len(relative.parts) == 2 and relative.name in {"demo.js", "demo.css"}:
+        return False
+    return not (relative.parts[1:2] == ("tests",) and relative.name.endswith(".test.mjs"))
+
+
 def catalog(root):
     text = (root / GUIDE).read_text(encoding="utf-8")
     rows, sources = {}, set()
@@ -110,7 +119,7 @@ def catalog(root):
         rows[key]["check"] = body.strip()
     shared = root / "docs/shared"
     missing = {p.relative_to(root).as_posix() for p in shared.rglob("*")
-               if p.is_file() and p.suffix in {".js", ".mjs", ".ts", ".css"}} - sources
+               if p.is_file() and runtime_source(p.relative_to(shared))} - sources
     if missing:
         raise ValueError(f"Register in {GUIDE}: {sorted(missing)}")
     return rows

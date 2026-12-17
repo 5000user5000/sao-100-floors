@@ -3,7 +3,7 @@ ai_assisted: true
 ai_role: "Codex 核對上游契約、撰寫代理執行指引"
 human_reviewed: false
 repository: waterdolphinkiller/sao-100-floors
-verified_main: cb33e42b70feeb7542fbc9afe3d60c2f7825db7f
+verified_main: d729f0b1326cba743ed6d127f8dedcc820fecdc9
 verified_date: 2026-12-17
 status: integration_guide
 ---
@@ -19,16 +19,16 @@ status: integration_guide
 |ID|何時查|依據類型|原始檔或規範（倉庫相對路徑）|
 |---|---|---|---|
 |S01|登入、重入、玩家 ID|可用|docs/shared/link-start-login.js#launchLinkStartLogin|
-|S02|選單、HUD、偏好|可用|docs/shared/aincrad-ui/menu.js#createMenu,settingsPanel,syncSettings,paintVolume docs/shared/aincrad-ui/menu.css docs/demos/floor-001/interface.css|
+|S02|選單、HUD、偏好|可用|docs/shared/aincrad-ui/menu.js#createMenu,settingsPanel,syncSettings,paintVolume docs/shared/aincrad-ui/menu.css docs/demos/floor-001/interface.css docs/shared/aincrad-hud/README.md docs/shared/aincrad-hud/hud.js#createTouchHud docs/shared/aincrad-hud/hud.css docs/shared/aincrad-hud/layout-prefs.js#loadPrefs,savePrefs,resetPrefs|
 |S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
 |S04|戶外、天空與時鐘|現行+原型|docs/shared/sky/sky-core.js#AincradClock,validatePreset docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData docs/shared/sky/presets/index.json|
 |S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js#createAincradCinemaPipeline docs/demos/floor-041/three.module.min.js|
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
-|S08|可操作入口與焦點切換|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
+|S08|可操作入口與焦點切換、觸控 HUD|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-hud/action-bridge.js#createActionBridge,bindKeyboard|
 |S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
 |S10|生物、NPC 或任務|現行+可用|systems/creatures/README.md systems/characters/README.md systems/CORE_MECHANICS_SPEC.md|
-|S11|戰鬥、技能或 Boss|現行|systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
+|S11|戰鬥、技能或 Boss|現行|systems/CORE_MECHANICS_SPEC.md systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
 |S12|美術與模型載入|現行+可用|ART_DIRECTION_BIBLE.md lore/STRATA_BIBLE.md docs/demos/floor-001/env-model-loader.js#loadEnvGlb docs/demos/floor-001/town-assets.js#createTownPBRMaterials|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
@@ -77,6 +77,8 @@ status: integration_guide
 ### S02　系統選單、HUD、偏好
 可用 `shared/aincrad-ui/{README.md,menu.css,menu.js}`。樓層樣式後引入 CSS。每頁一個原生 dialog，`createMenu(dialog,tabs,floor)` → `menu.render({id,html,info})` → `dialog.showModal()`。例如 tabs 為 `{settings:["設定","SYSTEM"]}`，id 為 settings。只傳可信 HTML，外來文字用 textContent。由樓層處理 data-action、返回、關閉與恢復焦點。`settingsPanel`、`syncSettings`、`paintVolume` 只管畫面。syncSettings 需要完整設定 DOM，局部介面自行同步。同步改引擎與偏好，音量 0–100 轉 0–1。驗重整、換頁和返回後的顯示值、實際增益與畫質。按 systems/cardinal/README.md §3 對照裝備狀態、物品結晶、技能、組隊公會、地圖任務及訊息好友。只顯示實際支援的操作，不得捏造連線狀態。G05 光學 HUD 另驗。觸控 HUD 與系統選單分工，勿把預覽頁當遊戲實作。
 
+**觸控 HUD**。[#421](https://github.com/waterdolphinkiller/sao-100-floors/pull/421) 已合併。涉及觸控操作先讀 `docs/shared/aincrad-hud/README.md`，與 aincrad-ui 選單分工。從樓層 HTML 引入 `../../shared/aincrad-hud/hud.css`，用 S08 的 bridge 呼叫 `createTouchHud({bridge})`。透過 registerInteract、setSkills 連到實際目標及技能，更新 setAnchor。不要重複掛載既有觸控按鈕。直橫向版面分開驗，確認 safe-area、多指、編輯、還原。共用版面鍵 `aincrad-hud.layout.v1` 與進度分離，隔離試驗可傳 `storage:null`。未實際操作不得宣稱已接入。
+
 相容性參考。F028、032 沿用 F1/interface.css，保留既有樣式與層疊順序，檢查 dialog 遮擋。
 
 ### S03　玩家、NPC 外觀、骨架及動畫
@@ -97,7 +99,9 @@ F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedD
 手冊 §8.1 要求 UI 提供 `name_zh`、`name_en`。沿用本層 i18n 和網址／偏好優先序，靜態與動態文字、操作提示、選單、HUD、任務、錯誤及結算都要查。切換語言後重繪已開啟的 UI，驗插值、缺鍵回退、溢出、重入與進度不變。全文劇情翻譯範圍未決，列缺口。
 
 ### S08　鍵鼠、手把與觸控
-手冊 §9 是現行對照，WASD、左鍵攻擊／蓄力、右鍵彈反、Space 閃避、Q Switch、Tab 鎖敵、F 結晶。先列目標場景現有鍵位及衝突，勿擅改既有操作。所有裝置走相同動作語意與 §1 焦點守衛。驗探索→選單→文字→戰鬥→失焦→返回，查指標鎖定、卡鍵、重綁提示、手把震動、觸控方向及多指取消。沒實機就 PENDING。`rfcs/0004-unified-desktop-input.md` 的鍵表與 dispatch 仍是 Draft，勿當成現成函式。
+手冊 §9 是現行對照，WASD、左鍵攻擊／蓄力、右鍵彈反、Space 閃避、Q Switch、Tab 鎖敵、F 結晶。先列目標場景現有鍵位及衝突，勿擅改既有操作。所有裝置走相同動作語意與 §1 焦點守衛。驗探索→選單→文字→戰鬥→失焦→返回，查指標鎖定、卡鍵、重綁提示、手把震動、觸控方向及多指取消。沒實機就 PENDING。`rfcs/0004-unified-desktop-input.md` 的鍵表及 #355 事件約定仍屬草案。使用 #421 時依已合併模組的動作 ID 與實際介面，不擅改全塔鍵位。
+
+從 `shared/aincrad-hud/action-bridge.js` 建立 `bridge = createActionBridge(adapter)`。樓層提供同步 `adapter.dispatch(e)`，依動作回傳 accepted、rejected 或 unsupported，不重送。用 `adapter.reset(reason)` 清除移動與疾跑，失焦、旋轉、切背景不可等待後續 stop。若採用 `unbind = bindKeyboard(bridge, {isEnabled, getInteractTarget})`，先移除重複按鍵處理，編輯、選單、文字輸入時停用，開面板立即 `unbind.release()`。離場呼叫 `unbind()`（有綁定時）和 `hud.destroy()`。驗同一動作只觸發一次、重入無殘留。執行 `node --test docs/shared/aincrad-hud/tests/*.test.mjs`，另記瀏覽器略過項目。
 
 ### S09　音效、音樂與空間聲景
 查 `audio/`、`shared/audio/README.md` 及 `bgm-player.js`。可用 `new BgmCrossfader({tracks,defaultVolume})`，只在使用者互動後 unlock／play，接 setMasterVolume、setMuted、setIntensity，離場 stop／destroy。檢查授權、路徑、解碼、切區淡化、背景暫停與回復，SFX 定位及戰鬥曲另驗。自動測試隔離靜音，不改系統音量，未真人聽驗勿宣稱聽感合格。
@@ -109,6 +113,8 @@ F040 分別沿用 F1/audio-engine.js 的 SaoAudioEngine 和 town-audio.js 的 To
 
 ### S11　戰鬥、劍技、夥伴及 Boss
 讀 `systems/{combat,skills,bosses}/README.md`、核心機制 §1–3、手冊 §6–7。對齊 HP、STR／AGI、裝備負重、熟練度、技能槽、前搖／命中窗／硬直、仇恨和 Switch。遵守無魔法、無 MP。按動作時間驅動碰撞與判定，分驗安全區、野外、隊友接手、轉階、團滅、重試、Boss 結算、尾刀獎勵與回讀。主線、標題捷徑、測試直入分開記。G06 查多階段與實際 Hitbox。
+
+依 [#444](https://github.com/waterdolphinkiller/sao-100-floors/pull/444) 核對升級自動提升 HP、STR、AGI 與技能槽，無自由配點、INT 或 MP。HP 曲線、經驗衰減、尾刀獎勵、血條百分比和硬直秒數屬專案設計。對照核心規範 §1–3 實算，驗 Lv1 HP 342、升級與回讀。熟練度上限 1000，分段門檻依專案。區分打擊與貫通傷害。Skill Connect 只允許符合條件的非攻擊側手臂動作銜接，驗不符條件仍有收招硬直，禁止通用取消。
 
 F028、032 共享 F1/palette.js 的 mountBar、readSlot、highlight，F028 另用 practice.js 的 createPractice。mountBar 依賴 #hud-layer，readSlot(event.code) 用 != null 保留第 0 格。檢查查詢字串，?v=1 與 ?v=2 會建不同實例。先核對 f001.palette.v1 與 f001.practice.v1 的既有讀寫契約，避免重設跨層快捷欄，驗重入後按鍵只觸發一次。
 
@@ -126,7 +132,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 |X01 樓層資料、引擎輸入|核對 `floors/INDEX.md`、本層 README、map、environment.yaml 與 `world-pack.yaml`。單層資料留本層，共用定義先查 systems。依 `templates/environment-template.yaml` 和 `systems/cardinal/README.md` 對齊 sub_zones、五感、天候和物理，實機證明已被消費。涉及 Seed 才查 `systems/cardinal/UPSTREAM.json` 、同目錄的 CONVERSION.md 和 convert_floors.py。此版僅示範 F001，其他樓層不可假報已轉換。曲線檢查已執行，預設警告，--strict-progression 才阻擋。RFC-0001/2/3/6 為草案，不任意改引擎或生成資料。|
 |X02 地圖與移動|查 `systems/CORE_MECHANICS_SPEC.md`。區分 safe_zone、field、labyrinth、anti_crystal_zone。驗安全區傷害阻擋、反結晶限制、迷霧與測繪、地標、碰撞、相機遮擋、復活點和地圖邊界。對照核心規範 §5 與本層地圖。核心 §7 每幕至少一項新環境或物理機制，地形與手工地標分工。未定義的地圖資料不得擅加共用存檔欄位。|
 |X03 分區、切頁與轉移門|核對 `systems/save-schema.json` 的解鎖狀態。入口、暫停、離開、重入分開處理。取消 RAF、計時器、監聽、輸入和舊場景非同步回呼；釋放本層幾何、材質、貼圖、RenderTarget、音訊及 WASM／導航資源。共用資源等最後持有者釋放。驗連續切換三輪、記憶體及返回位置。已解鎖才可傳送，F100 無下一層。|
-|X04 成長、裝備、物品、背包|對照 `systems/progression-curve.yaml`、`systems/items/README.md`、技能與人物規範。用穩定 item_id、qty、equipped、crystals，核對等級、HP、熟練度、耐久、掉落與限制。不以名稱或陣列位置作唯一鍵，不用本層背包重建全塔背包。|
+|X04 成長、裝備、物品、背包|依 #444 分驗回復、解毒、轉移結晶。轉移目標須為已造訪主城，結晶無效區不得生效或扣物。迴廊、錄影結晶屬專案設計。對照 `systems/progression-curve.yaml`、`systems/items/README.md`、技能與人物規範。用穩定 item_id、qty、equipped、crystals，核對等級、HP、熟練度、耐久、掉落與限制。不以名稱或陣列位置作唯一鍵，不用本層背包重建全塔背包。|
 |X05 商店、鍛造、採集、料理、房產|查 `systems/items/README.md`。購租、旅館與 NPC 店員查核心規範，#417 寄售結算仍在討論。本層商人、資源點與配方依物品定義。分查 Col、買賣、材料、耐久、容量、互動距離和冷卻。用一次核准的事件結算，重按、失敗或重載不重扣、不複製。未定價值不能猜成全塔標準。|
 |X06 任務、對話與互動物|本層 quests、npcs、門、寶箱及 `templates/quest-template.md`。以穩定 ID 和本層旗標串起前置、狀態、完成與領獎。查切頁、對話中斷、重複觸發、返回後互動與文字一致。|
 |X07 公會、隊伍、玩家狀態與死亡|涉及休息和飲食查疲勞與飽食設計。查 `systems/guilds/README.md`、核心規範 §4、§6 與手冊 §8。區分公會、攻略夥伴、貢獻、游標顏色、守衛和安全區。探索模式預設復活與代價、選用硬核封存分開驗；不可拿正式檔測毀損、扣款或永封。|
@@ -139,7 +145,6 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 下列均在 `https://github.com/waterdolphinkiller/sao-100-floors` 下查。Issue 用 `/issues/編號`，PR 用 `/pull/編號`。每次先查目標提交有無檔案、API 和適用決議，認領、PR、原型及主線可用是不同狀態。
 
-- 手機 HUD 分工見 #355，PR #421 尚未進本基準。確認目標版本已提供並核對 API 前，不得直接引用 `docs/shared/aincrad-hud/`。既有系統選單與常駐觸控 HUD 不相互取代。
 - 人形 #334、F060 試接 #384、跨層載入 #326、ACAL PR #385/#406、ACL #286 與目錄 PR #394。保留現有外觀。ACL 管物種、ACAL 管動作、HCS 管人形外觀。不要預設 `docs/shared/characters/` 或新目錄已可用。
 - 體能 #315、鍵鼠 #297、存檔 #386、終局 #387、Cardinal PR #405（RFC-0007 草案）。決議中已明確的資料保護與焦點要求仍適用；未定案的公式、鍵表、資料欄位和網路協定不自動採用。
 - 新討論 #409 物品索引、#410 物價、#411 商店、#412 製作、#413 生活技能、#414 任務日誌、#415 探索地圖、#416 互動物件、#417 旅館與店員。依 X02、X04–X06 查現有規範與本層實作，保留可替換接點，不發明跨層套件。
@@ -149,7 +154,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 1. 全塔規格和資料留在 `systems/`，瀏覽器可直接使用的資源放 `docs/shared/`。樓層專屬轉接留在本層。只有範例可用時指向範例，不移動既有模組。單純提議列 §4。
 2. 同功能增加實作就更新原列。新功能在上表追加一列，沿用四欄與空格分隔的檔案路徑，取未使用的 S 編號。對具名匯出在路徑後加 `#函式名,類別名`（不加空格），例如 `docs/shared/example.js#mountPanel`。在 §2 加同號三級標題與正文，列適用條件、決議來源、版本、匯出、初始化與清理、替代路徑、成功與失敗驗法。只有功能契約時可在 §3 加 X 列，倉庫檔案用反引號包覆完整相對路徑。代號永久保留，淘汰時列遷移目的地及仍有效的規範路徑。
-3. 執行 `python3 scripts/validate_integration.py`。它檢查核心代號、接法配對、非空來源、指定具名匯出及 docs/shared 程式與樣式覆蓋。簽名、版本和語意變更仍須人工或執行測試比對。新模組的執行效果、既有 API 改動和資料規格仍需依 §0、§5 驗證。勿編輯產生的 JSON 或手動維護總數。
+3. 執行 `python3 scripts/validate_integration.py`。它檢查核心代號、接法配對、非空來源、指定具名匯出及 docs/shared 程式與樣式覆蓋。每個模組根目錄的 demo.js、demo.css 與 tests/ 下的 *.test.mjs 僅供示範與測試，不作執行期依賴。簽名、版本和語意變更仍須人工或執行測試比對。新模組的執行效果、既有 API 改動和資料規格仍需依 §0、§5 驗證。勿編輯產生的 JSON 或手動維護總數。
 
 ## 5　交付檢查
 
