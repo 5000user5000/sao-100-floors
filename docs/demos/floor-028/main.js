@@ -445,7 +445,15 @@ const sfx = {
   thud(g = 1) { tone({ freq: 70, type: 'sine', dur: 0.7, gain: 0.35 * g, glide: [[32, 0.6]] }); noiseBurst({ type: 'lowpass', freq: 380, dur: 0.6, gain: 0.25 * g }); },
   clang(g = 1) { [420, 613, 887, 1290].forEach((f, i) => tone({ freq: f, type: 'triangle', dur: 1.2 - i * 0.2, gain: 0.06 * g })); noiseBurst({ type: 'highpass', freq: 3000, dur: 0.25, gain: 0.12 * g }); },
   wind(dur = 0.6) { noiseBurst({ type: 'bandpass', freq: 300, q: 0.8, dur, gain: 0.22, to: 1800 }); },
-  bells() { bells(); }
+  bells() { bells(); },
+  // 討伐成功的號角：大三和弦往上走，最後一個長音加高八度泛音
+  fanfare() {
+    [[392, 0], [494, 0.16], [587, 0.32], [784, 0.52]].forEach(([f, dl], i) => {
+      tone({ freq: f, type: 'triangle', dur: i === 3 ? 2.4 : 0.5, gain: 0.12, delay: dl, filter: 2600 });
+      tone({ freq: f * 2, type: 'sine', dur: i === 3 ? 2.0 : 0.35, gain: 0.03, delay: dl });
+    });
+    [523, 659, 784].forEach((f) => tone({ freq: f, type: 'sine', dur: 2.6, gain: 0.05, delay: 0.52 }));
+  }
 };
 
 // ---------------- HUD ----------------

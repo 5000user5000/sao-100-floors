@@ -115,6 +115,33 @@ body.hall #bossBtn{display:none}
 #raid .hb b{display:block;height:100%;background:linear-gradient(0deg,#299673,#7fe0b0)}
 #raid .rm.tank .n{color:#a8c8ff}#raid .rm.heal .n{color:#9dffb0}#raid .rm.dps .n{color:#ffcfa8}#raid .rm.player .n{color:#ffd27a}
 #raid .rm.prey .s{color:#fff;opacity:1;font-weight:700}#raid .rm.down{opacity:.45}
+/* 朔牙頭上的名牌（第十四版） */
+.bplate{position:absolute;left:0;top:0;width:230px;pointer-events:none;will-change:transform;transform-origin:50% 100%;font-family:"Microsoft JhengHei",sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000}
+.bplate .nm{display:flex;flex-direction:column;align-items:center;margin-bottom:4px}
+.bplate .nm b{font-size:15px;letter-spacing:.12em;color:#ffe2d2}.bplate .nm i{font-style:normal;font-size:10px;letter-spacing:.08em;opacity:.8}
+.bplate .bars{display:flex;flex-direction:column;gap:3px}
+.bplate .seg{position:relative;height:7px;background:#160c0ecc;border:1px solid #ffffffaa;border-radius:1px;transform:skewX(-24deg);overflow:hidden;box-shadow:0 0 4px #000a}
+.bplate .seg:nth-child(2){margin:0 8px}.bplate .seg:nth-child(3){margin:0 16px}
+.bplate .seg s,.bplate .seg b{position:absolute;left:0;top:0;bottom:0;width:100%}
+.bplate .seg s{background:#e8a08a;transition:none}
+.bplate .seg b{background:linear-gradient(#9cf6a4,#46c25a);box-shadow:inset 0 1px #ffffff88}
+.bplate .seg b.mid{background:linear-gradient(#fbe68a,#d8a72c)}.bplate .seg b.low{background:linear-gradient(#ff9a86,#d2402c)}
+.bplate.hit .seg{border-color:#ffd0c0}
+/* 討伐成功（第十四版） */
+#victory{position:fixed;left:0;right:0;top:36%;display:none;flex-direction:column;align-items:center;pointer-events:none;z-index:40}
+#victory.show,#victory.out{display:flex}#victory.out{animation:vOut .9s forwards}
+#victory .vt{font:italic 700 clamp(40px,7vw,86px)/1 Georgia,"Times New Roman",serif;letter-spacing:.04em;color:#fff6dc;
+  text-shadow:0 0 12px #ffd77a,0 0 34px #ffb43a,0 3px 2px #6a3a00;animation:vIn 1s cubic-bezier(.2,1.4,.4,1) both}
+#victory .vl{height:4px;width:min(640px,70vw);margin-top:12px;background:linear-gradient(90deg,transparent,#fff 18%,#fff 82%,transparent);
+  box-shadow:0 0 12px #ffe7a8,0 0 26px #ffbe55;transform-origin:50% 50%;animation:vLine .9s .35s cubic-bezier(.3,1,.4,1) both}
+#victory .vs{margin-top:10px;font:600 16px "Microsoft JhengHei",sans-serif;letter-spacing:.3em;color:#ffeccc;text-shadow:0 0 8px #000;animation:vFade .8s .8s both}
+#victory .vp{position:absolute;inset:-60px -10vw}#victory .vp i{position:absolute;border-radius:50%;background:#fff3c4;box-shadow:0 0 8px #ffd36a,0 0 16px #ffb02e;opacity:0;animation:vSpark 2s ease-out infinite}
+@keyframes vIn{0%{opacity:0;transform:scale(1.8);filter:blur(8px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes vLine{0%{transform:scaleX(0);opacity:0}100%{transform:scaleX(1);opacity:1}}
+@keyframes vFade{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
+@keyframes vSpark{0%{opacity:0;transform:translateY(10px) scale(.4)}25%{opacity:1}100%{opacity:0;transform:translateY(-70px) scale(1.2)}}
+@keyframes vOut{to{opacity:0;transform:translateY(-14px)}}
+body.clean .bplate{visibility:hidden}
 #bossCall{position:absolute;top:27%;left:50%;transform:translateX(-50%);font-size:21px;font-weight:700;letter-spacing:.05em;padding:6px 18px;border-radius:6px;background:rgba(10,8,10,.6);opacity:0;transition:opacity .2s;pointer-events:none;text-shadow:0 2px 4px #000;white-space:nowrap;z-index:3}
 #bossCall.show{opacity:1}#bossCall.danger{color:#ff9a86;border:1px solid #ff5a40}#bossCall.warn{color:#ffd88a;border:1px solid #e0a040}#bossCall.ok{color:#9dffb0;border:1px solid #40c070}#bossCall.storm{color:#cfe0ff;border:1px solid #7f9fd0}#bossCall.info{color:#e8ecef;border:1px solid #889}
 .atag{position:absolute;left:0;top:0;width:74px;font:600 10.5px/1.2 "Microsoft JhengHei",sans-serif;color:#fff;text-shadow:0 1px 2px #000;will-change:transform;pointer-events:none}

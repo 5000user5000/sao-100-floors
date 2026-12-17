@@ -206,7 +206,7 @@ function clawSprite() {
 
 /**
  * opts: { fx, heightAt, uTime, camera, player():{x,z,hp,maxHp,scent,name,active}, hurtPlayer(dmg,{kbx,kbz,label}), setPlayerScent(v),
- *         sfx:{howl,growl,chain,thud,clang,wind,bells,snarl}, toast(text,kind), onEnd(result) }
+ *         sfx:{howl,growl,chain,thud,clang,wind,bells,snarl,fanfare}, toast(text,kind), onEnd(result) }
  */
 export function createBossFight(scene, opts) {
   const { fx, heightAt, uTime, camera, sfx } = opts;
@@ -284,6 +284,7 @@ export function createBossFight(scene, opts) {
 
   // ---------------- 開打 ----------------
   function start(flagKey = 'none') {
+    victory.hide();
     const flag = FLAGS[flagKey] || FLAGS.none;
     Object.assign(B, {
       active: true, flagKey, flag, t: 0, phase: 0, hp: C.hp, maxHp: C.hp, act: null, window: 0, windowKind: '', invuln: true,
@@ -314,7 +315,64 @@ export function createBossFight(scene, opts) {
   function call(text, kind = 'warn', dur = 2.4) {
     const c = el('bossCall'); c.textContent = text; c.className = 'show ' + kind; B.callT = dur;
   }
-  function hideHud() { el('bossHud').hidden = true; el('raid').hidden = true; el('bossCall').className = ''; for (const a of allies) a.tag.el.style.display = 'none'; }
+  function hideHud() { el('bossHud').hidden = true; el('raid').hidden = true; el('bossCall').className = ''; for (const a of allies) a.tag.el.style.display = 'none'; plate.el.style.display = 'none'; victory.hide(); }
+
+  // ---------------- 朔牙頭上的名牌：名字＋三條血（面向鏡頭、跟著頭部骨頭） ----------------
+  const plate = (() => {
+    const e = document.createElement('div'); e.className = 'bplate'; e.style.display = 'none';
+    e.innerHTML = '<div class="nm"><b>黑岩狼王・朔牙</b><i>Sakuga, the Blackrock Wolf King</i></div><div class="bars">'
+      + Array.from({ length: BOSS_DESIGN.bars }, () => '<div class="seg"><s></s><b></b></div>').join('') + '</div>';
+    el('fxLayer').appendChild(e);
+    // 每條血兩層：b＝目前血量、s＝剛扣掉的部分（淡紅，延遲追上）
+    return { el: e, segs: [...e.querySelectorAll('.seg')].map((s) => ({ fill: s.querySelector('b'), lag: s.querySelector('s'), lagV: 1 })) };
+  })();
+  const plateP = new THREE.Vector3();
+  function updatePlate(dt) {
+    const e = plate.el;
+    if (!B.active || B.phase >= 4 || B.phase < 1 && king.lie > 0.5 || !king.mesh.group.visible) { e.style.display = 'none'; return; }
+    king.mesh.headWorld(plateP); plateP.y += 2.2;
+    const dist = camera.position.distanceTo(plateP);
+    plateP.project(camera);
+    if (plateP.z > 1 || plateP.z < -1 || Math.abs(plateP.x) > 1.2 || Math.abs(plateP.y) > 1.2) { e.style.display = 'none'; return; }
+    e.style.display = '';
+    const sc = THREE.MathUtils.clamp(14 / dist, 0.55, 1.15);
+    // 名牌底邊不高過畫面上方的 Boss 血條（狼王很近、鏡頭很低時頭會出畫面上緣）
+    const hudBottom = el('bossHud').getBoundingClientRect().bottom + 70 * sc;
+    const sy = Math.max(hudBottom, (-plateP.y * 0.5 + 0.5) * innerHeight);
+    e.style.transform = `translate(${(plateP.x * 0.5 + 0.5) * innerWidth}px,${sy}px) translate(-50%,-100%) scale(${sc.toFixed(3)})`;
+    // 第 1 條＝最上面＝最先扣（第一階段），扣完換下一條
+    const per = B.maxHp / BOSS_DESIGN.bars;
+    plate.segs.forEach((g, i) => {
+      const v = THREE.MathUtils.clamp((B.hp - (BOSS_DESIGN.bars - 1 - i) * per) / per, 0, 1);
+      g.lagV = v > g.lagV ? v : Math.max(v, g.lagV - dt * 0.35);
+      g.fill.style.width = (v * 100).toFixed(1) + '%'; g.lag.style.width = (g.lagV * 100).toFixed(1) + '%';
+      g.fill.className = v < 0.25 ? 'low' : v < 0.5 ? 'mid' : '';
+    });
+    e.classList.toggle('hit', king.flash > 0.3);
+  }
+
+  // ---------------- 討伐成功的大字：Congratulations!! ----------------
+  const victory = (() => {
+    const e = document.createElement('div'); e.id = 'victory';
+    e.innerHTML = '<div class="vt">Congratulations!!</div><div class="vl"></div><div class="vs">黑岩狼王・朔牙　討伐成功</div><div class="vp"></div>';
+    document.body.appendChild(e);
+    let timer = 0;
+    return {
+      show() {
+        const sp = e.querySelector('.vp'); sp.innerHTML = '';
+        for (let i = 0; i < 46; i++) {           // 金色光點：從字的周圍往上飄
+          const p = document.createElement('i');
+          p.style.left = (6 + Math.random() * 88).toFixed(1) + '%'; p.style.top = (20 + Math.random() * 60).toFixed(1) + '%';
+          p.style.animationDelay = (Math.random() * 1.6).toFixed(2) + 's'; p.style.animationDuration = (1.6 + Math.random() * 1.8).toFixed(2) + 's';
+          const s = 3 + Math.random() * 5; p.style.width = p.style.height = s.toFixed(1) + 'px';
+          sp.appendChild(p);
+        }
+        e.className = 'show'; clearTimeout(timer);
+        timer = setTimeout(() => { e.className = 'out'; timer = setTimeout(() => { e.className = ''; }, 900); }, 5200);
+      },
+      hide() { clearTimeout(timer); e.className = ''; }
+    };
+  })();
 
   // ---------------- 小隊成員（玩家代理＋隊友） ----------------
   const P = { isPlayer: true, name: '你', role: 'player', x: 0, z: 0, hp: 1, maxHp: 1, scent: 0, down: false };
@@ -1182,9 +1240,15 @@ export function createBossFight(scene, opts) {
     for (const p of PENS) B.penOpen[p.id] = { open: true, t: 3.6, flare: 0.5 };
     const la = B.lastHitter === 'player' ? '你' : B.lastHitter;
     call(`朔牙倒下——最後一擊：${la}`, 'ok', 3.5);
+    B.death.cheer = false;
   }
   function deathKing(dt, t) {
     const Dd = B.death; Dd.t += dt;
+    if (!Dd.cheer && Dd.t > 0.5) {               // 討伐成功：大字、金色光點、號角（之後照原本的倒地與長嚎，再出結算）
+      Dd.cheer = true; victory.show(); sfx.fanfare?.();
+      const hp = king.mesh.headWorld(plateP);
+      fx.burst(hp.x, hp.y, hp.z, 90, { color: '#ffe6a0', speed: 9, life: 1.8, size: 1.1, up: 2.4 });
+    }
     const tx = HALL.x, tz = HALL.z - 11.5;
     const d = Math.hypot(tx - king.x, tz - king.z);
     if (Dd.t < 3.5 && d > 0.6) { faceTo(tx, tz, dt, 3); king.speedNow = 1.4; const [hx, hz] = fwd(); king.x += hx * 1.4 * dt; king.z += hz * 1.4 * dt; }
@@ -1309,6 +1373,7 @@ export function createBossFight(scene, opts) {
     preySprite.visible = !!pr && (B.phase === 2);
     if (pr) preySprite.position.set(pr.x, heightAt(pr.x, pr.z) + 2.35 + Math.sin(t * 4) * 0.05, pr.z);
     hud(t);
+    updatePlate(dt);
     if (B.callT > 0) { B.callT -= dt; if (B.callT <= 0) el('bossCall').className = ''; }
   }
 
