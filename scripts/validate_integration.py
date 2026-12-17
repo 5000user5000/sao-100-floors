@@ -41,7 +41,8 @@ def source_contract(root, key, token):
             or Path(path).is_absolute() or ".." in Path(path).parts
             or not source.is_file() or not source.resolve().is_relative_to(root.resolve())):
         raise ValueError(f"{key}: missing or invalid source {path}")
-    if not source.stat().st_size or (source.stat().st_size < 4096 and not source.read_bytes().strip()):
+    if not source.stat().st_size or (source.suffix in {".md", ".js", ".mjs", ".ts", ".json", ".yaml", ".css"}
+                                     and not source.read_bytes().strip()):
         raise ValueError(f"{key}: empty source {path}")
     owner, baseline = CORE.get(path, (key, set()))
     if owner != key:
@@ -51,6 +52,9 @@ def source_contract(root, key, token):
                    or any(not re.fullmatch(IDENT, name) for name in names)
                    or len(set(names)) != len(names)):
         raise ValueError(f"{key}: invalid export contract {token}")
+    if (path.startswith("docs/shared/") and source.suffix in {".js", ".mjs", ".ts"}
+            and not marker and not baseline and named_exports(source.read_text(encoding="utf-8"))):
+        raise ValueError(f"{key}: specify named exports for {path} after #")
     required = baseline.union(names)
     if required:
         missing = required - named_exports(source.read_text(encoding="utf-8"))
@@ -74,7 +78,10 @@ def catalog(root):
         if key.startswith("X"):
             _, trigger = fields[0].split(maxsplit=1)
             _, check = fields
-            rows[key] = dict(trigger=trigger, check=check)
+            # X entries cite repository files in backticks, alongside inline field names.
+            refs = re.findall(r"`((?:systems|templates|docs|floors|assets|lore|audio)/[^\s`]+|world-pack[.]yaml)`", check)
+            files = [source_contract(root, key, ref)[0] for ref in refs]
+            rows[key] = dict(trigger=trigger, check=check, sources=files)
             continue
         _, trigger, kind, paths = fields
         if set(kind.split("+")) - {"現行", "可用", "原型", "草案", "淘汰"}:

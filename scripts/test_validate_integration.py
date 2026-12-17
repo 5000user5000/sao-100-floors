@@ -50,6 +50,16 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing named exports"):
             self.validate(self.guide + extra.replace("attach", "local"))
 
+        with self.assertRaisesRegex(ValueError, "specify named exports"):
+            self.validate(self.guide + extra.replace("#load,attach", ""))
+
+    def test_feature_source(self):
+        amended = self.guide.replace("|X02 trigger|check|", "|X02 trigger|read `systems/map.md`|")
+        with self.assertRaisesRegex(ValueError, "systems/map.md"):
+            self.validate(amended)
+        self.write("systems/map.md", "Map rules")
+        self.assertEqual(self.validate(amended)["X02"]["sources"], ["systems/map.md"])
+
     def test_misplaced_module(self):
         swapped = self.guide.replace("S01", "TMP").replace("S02", "S01").replace("TMP", "S02")
         with self.assertRaisesRegex(ValueError, "belongs to S01"):
