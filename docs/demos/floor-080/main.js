@@ -271,6 +271,25 @@ if (TIER_CFG) {
   selTier.dispatchEvent(new Event("change"));
   state.skyQualityHeld = TIER_CFG.sky;
 }
+// M-6b：低檔位的不透明物件由近到遠分層（FABLE-f80-cull 第 2、5 節；M-6b 量測後只留這一步，見 HANDOFF）。
+// three 排不透明物件先比 renderOrder，再比材質編號，最後才比遠近，所以原本等於照材質建立的順序畫，
+// 室內時會先畫完外面的甲板、主城、第 81 層再被牆蓋掉。大廳 −30、主城和道具 −20、甲板 0、第 81 層 10。
+// 半透明的不動（它們照遠近排，換順序會換混色結果）。low／mobile 才套，high／medium、minimal 和回歸不變
+const LAYER_LITE = Boolean(TIER_CFG) && (TIER.tier === "low" || TIER.tier === "mobile"); // minimal（realme）A01 量到慢約 7%，不套
+function applyOpaqueLayers() {
+  if (!LAYER_LITE) return;
+  const layer = (top, order) => top?.traverse((o) => {
+    if (!o.isMesh || o.renderOrder !== 0) return;
+    const m = o.material;
+    if (Array.isArray(m) ? m.some((x) => x.transparent) : m?.transparent) return;
+    o.renderOrder = order;
+  });
+  layer(scene.getObjectByName("TD4l_EmberHall"), -30);
+  layer(root.getObjectByName("helios_outpost"), -20);
+  layer(townPropsGroup, -20);
+  layer(heliosDomeGroup, -20);
+  layer(f81Node, 10);
+}
 
 
 // 高空切風粒子線（WNW → ESE）
@@ -1243,6 +1262,8 @@ async function fetchFirstYaml(paths) {
     if (window.__loaded) {
       buildTownProps();
       bakeRoofMap();
+      applyOpaqueLayers();
+      window.__td.propsReady?.then(applyOpaqueLayers);
     }
     if (typeof tryApplyTdUrlParams === "function") tryApplyTdUrlParams();
     state.lastLodX = 1e9;
@@ -2154,6 +2175,8 @@ async function bootDraw() {
   if (!skipIntro && window.__td?.shot) window.__td.shot("H1", true);
   _progress("準備材質");
   const propsShown = (window.__td.propsReady || Promise.resolve()).catch((e) => console.warn("props", e));
+  applyOpaqueLayers();
+  propsShown.then(applyOpaqueLayers); // 道具是之後才到的
   if (_parallel) {
     quick.swapIn();
     _resolveQuickReady();
