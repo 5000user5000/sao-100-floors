@@ -6,7 +6,7 @@ import { noiseTexture, paintRock, pebbleGeometry } from './paint.js';
 import { buildCamp } from './camp.js';
 import { buildTown } from './town.js';
 import { inHall, hallHeight } from './boss-hall.js';
-import { buildWindShrine, buildCairns } from './shrine.js';
+import { buildWindShrine, buildCairns, shrineLayout } from './shrine.js';
 
 import { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, distToPolyline, smooth, rawHeight, groundHeight } from './terrain.js';
 export { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, distToPolyline, groundHeight };
@@ -26,10 +26,18 @@ export const MARKERS = [
   { id: 3, pos: [-46, -60], name: '北丘殘門' }
 ];
 
+const SHRINE_L = shrineLayout(SHRINE, groundHeight);   // 風信祠的台面與台階（站得上去）
+const PADS = [];                                       // 黑岩關裡走得上去的階梯石台（buildTown 回填：旗桿座、轉移門）
 export function heightAt(x, z) {
   if (inHall(x, z)) return hallHeight(x, z);          // 狼王的大廳（地圖外的要塞塔內部）
-  return groundHeight(x, z);
+  for (const p of PADS) {
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < p.tiers[0][0]) { let h = 0; for (const [r, top] of p.tiers) if (d < r) h = top; return p.y + h; }
+  }
+  return SHRINE_L.floorAt(x, z) ?? groundHeight(x, z);
 }
+/** 地形網格用：不含風信祠石台（石台與台階是自己的模型）。 */
+const terrainAt = (x, z) => (inHall(x, z) ? hallHeight(x, z) : groundHeight(x, z));
 
 /** 溪水水面高度（只在溪道附近有意義）。 */
 export function waterLevelAt(x, z) {
@@ -77,7 +85,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   const tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    pos.setY(i, heightAt(x, z));
+    pos.setY(i, terrainAt(x, z));
     const n = noise2(x * 0.08, z * 0.08), n2 = noise2(x * 0.5 + 40, z * 0.5);
     const sd = distToPolyline(x, z, STREAM).d, rq = distToPolyline(x, z, ROAD), rd = rq.d;
     {
@@ -474,9 +482,10 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
 
   // --- 主城黑岩關（town.js） ---
   const town = buildTown(scene, { town: TOWN, colliders, boxes, anim, rand, uTime: worldTime });
+  PADS.push(...town.pads);
 
   // --- 風信祠（主視覺地標）與碎石路兩側的路標石堆（shrine.js） ---
-  const shrine = buildWindShrine(scene, { center: SHRINE, heightAt, colliders, anim, rand, uTime: worldTime });
+  const shrine = buildWindShrine(scene, { center: SHRINE, heightAt: groundHeight, colliders, anim, rand, uTime: worldTime });
   {
     const spots = [];
     let acc = 0, side = 1;

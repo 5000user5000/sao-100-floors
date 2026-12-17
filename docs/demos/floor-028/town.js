@@ -38,7 +38,7 @@ function prep(geo) {
 
 export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) {
   const Y = town.y;
-  const out = { spots: {}, windFlags: [], blackFlags: [], bells: [], smoke: [], doors: [] };
+  const out = { spots: {}, windFlags: [], blackFlags: [], bells: [], smoke: [], doors: [], pads: [] };   // pads：走得上去的階梯石台（world.js 的 heightAt 讀）
   const buckets = new Map();
   const put = (mat, geo, m) => { let l = buckets.get(mat); if (!l) buckets.set(mat, (l = [])); l.push(prep(geo).applyMatrix4(m)); };
 
@@ -456,7 +456,8 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; put(M.iron, boxG(0.9, 0.03, 0.03), T(cx + Math.cos(a) * 0.45, pole.y + pole.h - 0.3, cz + Math.sin(a) * 0.45, -a)); }
     out.windFlags.push(makeFlag(scene, pole, pole.h - 0.5, 'wind', 2.6, 1.5));
     anim.push((t, ctx) => { if (!ctx.windFrom) return; const target = Math.atan2(-ctx.windFrom[1], ctx.windFrom[0]); let d = target - vane.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); vane.rotation.y += d * Math.min(1, (ctx.dt || 0.016) * 2); });
-    colliders.push({ x: cx, z: cz, r: 2.2 });
+    colliders.push({ x: cx, z: cz, r: 0.45 });                 // 只擋旗桿；三層石台走得上去
+    out.pads.push({ x: cx, z: cz, y: Y, tiers: [[2.0 * 0.95, 0.32], [1.55 * 0.95, 0.64], [1.1 * 0.95, 0.98]] });   // 八角形取略小的半徑
   }
   // 轉移門：三層石台、石環、鐵內環與鉚釘、漩渦光面、頂端的藍色水晶與符文石
   {
@@ -474,7 +475,9 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
     const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshStandardMaterial({ color: 0x9fe6ff, emissive: 0x4aa8ff, emissiveIntensity: 2.4, roughness: 0.2 }));
     crystal.position.copy(toWorld(F, 0, ry0 + R + 0.65, 0)); crystal.scale.set(1, 1.6, 1); scene.add(crystal);
     anim.push((t) => { crystal.rotation.y = t * 0.8; crystal.position.y = Y + ry0 + R + 0.65 + Math.sin(t * 1.7) * 0.06; });
-    colliders.push({ x: cx, z: cz, r: 3.7 });
+    // 三層石台走得上去；石環與兩側石塊那一線擋住（從前後兩邊上台）
+    for (let x = -2.75; x <= 2.76; x += 0.5) colliders.push({ x: cx + x, z: cz, r: 0.42 });
+    out.pads.push({ x: cx, z: cz, y: Y, tiers: [[3.85, 0.3], [3.25, 0.6], [2.7, 0.92]] });
   }
   // 水井（廣場東北緣）
   {
