@@ -252,9 +252,11 @@ const isButton = n => !!(asEl(n) && n.closest(BUTTON_SEL));
 /**
  * 桌面試用：把鍵盤（WASD、F、左 Shift、Space、Esc）接到橋接器。回傳解除函式。
  * 依 RFC-0004「同鍵與輸入優先順序」第 2 點（焦點）：
- * - 瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）、輸入法組字中（isComposing 或 keyCode 229）、焦點在文字輸入類控制項
+ * - 輸入法組字中（isComposing 或 keyCode 229）、焦點在文字輸入類控制項
  *   （文字型 input、textarea、select、contenteditable、role=textbox／combobox／slider 等），或 `isEnabled()` 回 false
  *   （模態面板、HUD 編輯模式）：完全不處理（不 preventDefault、不送動作，全域選單鍵 Esc 也不送），並放開按著的遊戲鍵。
+ * - 瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）：不攔截、不送動作，已按住的移動保留（第 4、6 點）。
+ *   本函式沒有走跑切換（左 Ctrl），所以沒有需要取消的切換。
  *   模態面板自己的 Esc（例如 HUD 編輯模式的「完成」）由面板處理。
  * - 焦點在場景內的非模態按鈕類（button、a[href]、summary、role=button／menuitem／tab 等）：不打斷移動，
  *   WASD 等照常；只有 Space、Enter、Tab 與方向鍵留給控制項，不攔截、不送遊戲動作。
@@ -266,10 +268,14 @@ export function bindKeyboard(bridge, { getInteractTarget, isEnabled } = {}) {
     const t = time ?? performance.now();
     for (const code of [...held]) { held.delete(code); bridge.send({ type:'cancel', code, time:t }); }
   };
-  const exclusive = e => e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.keyCode === 229
+  // 組字、文字輸入類焦點、模態面板：控制項獨占鍵盤，放開按著的遊戲鍵。
+  const exclusive = e => e.isComposing || e.keyCode === 229
     || isText(e.target) || isText(document.activeElement) || (isEnabled && !isEnabled());
   const down = e => {
     if (exclusive(e)) { if (held.size) releaseAll(e.timeStamp); return; }
+    // 瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）：交給瀏覽器，不攔截、不送動作，但已按住的移動保留
+    // （RFC-0004 第 4 點按左 Alt 保留水平移動、第 6 點 Ctrl 加新鍵不停步）。
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (BUTTON_KEYS.includes(e.code) && (isButton(e.target) || isButton(document.activeElement))) return;   // 留給按鈕
     if (e.code === 'Escape') { bridge.send({ type:'keydown', code:e.code, repeat:e.repeat, time:e.timeStamp }); return; }
     if (!GAME_KEYS.includes(e.code)) return;

@@ -283,6 +283,23 @@ test('鍵盤：Ctrl／Meta／Alt 組合鍵不攔截、不送動作（Ctrl+F 留�
   assert.deepEqual(r.log, []);
 });
 
+test('鍵盤：按著 W 時按 Ctrl+F、Alt+鍵、Meta+鍵，W 不會被放開，組合鍵不攔截、不送動作', { skip }, async () => {
+  await freshPage();
+  const r = await run(KB + `
+    key('keydown', 'KeyW', {}, document.body);
+    const prevented = [
+      key('keydown', 'KeyF', { ctrlKey:true }), key('keydown', 'Digit1', { altKey:true }),
+      key('keydown', 'KeyD', { altKey:true }), key('keydown', 'KeyR', { metaKey:true }),
+    ];
+    ['KeyF', 'Digit1', 'KeyD', 'KeyR'].forEach(c => key('keyup', c));
+    const moving = bridge.activeMoves();
+    key('keyup', 'KeyW', {}, document.body);
+    return { prevented, moving, log };`);
+  assert.deepEqual(r.prevented, [false, false, false, false]);
+  assert.deepEqual(r.moving, ['move.forward']);
+  assert.deepEqual(r.log, ['move.forward:start', 'move.forward:stop']);   // 沒有 world.interact，W 放開時才停
+});
+
 test('鍵盤：輸入法組字中（isComposing、keyCode 229）不移動', { skip }, async () => {
   await freshPage();
   const r = await run(KB + `

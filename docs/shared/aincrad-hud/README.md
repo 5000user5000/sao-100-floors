@@ -66,7 +66,7 @@ hud.setAnchor(px, py);                // 每幀：角色在畫面上的位置，
 
 `hud.destroy()`：先取消這個 HUD 持有的所有輸入（以 `reset('destroy')` 通知橋接器，不補送 `stop`），再解除全域監聽、`onDispatch` 訂閱與每幀排程；之後同一根手指放開不會再送任何事件。可重複呼叫。
 
-**鍵盤焦點規則（RFC-0004「同鍵與輸入優先順序」第 2 點）**：`bindKeyboard` 遇到瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）、輸入法組字中（`isComposing`、`keyCode` 229）、焦點在文字輸入類控制項（文字型 `input`、`textarea`、`select`、`contenteditable`、`role=textbox／combobox／slider` 等），或 `isEnabled()` 回 `false`（模態面板、HUD 編輯模式）時完全不處理：不 `preventDefault`、不送動作，全域選單鍵 Esc 也不送，並放開所有按著的遊戲鍵。焦點在場景內的非模態按鈕類（`button`、`a[href]`、`summary`、`role=button／menuitem／tab` 等）時不打斷移動，WASD 照常；只有 Space、Enter、Tab 與方向鍵留給控制項。模態面板自己的 Esc 由面板處理：HUD 編輯模式按 Esc＝完成編輯，不送 `ui.back`。
+**鍵盤焦點規則（RFC-0004「同鍵與輸入優先順序」第 2、4、6 點）**：瀏覽器組合鍵（Ctrl／Meta／Alt＋鍵）不攔截、不送動作，已按住的移動保留。`bindKeyboard` 遇到輸入法組字中（`isComposing`、`keyCode` 229）、焦點在文字輸入類控制項（文字型 `input`、`textarea`、`select`、`contenteditable`、`role=textbox／combobox／slider` 等），或 `isEnabled()` 回 `false`（模態面板、HUD 編輯模式）時完全不處理：不 `preventDefault`、不送動作，全域選單鍵 Esc 也不送，並放開所有按著的遊戲鍵。焦點在場景內的非模態按鈕類（`button`、`a[href]`、`summary`、`role=button／menuitem／tab` 等）時不打斷移動，WASD 照常；只有 Space、Enter、Tab 與方向鍵留給控制項。模態面板自己的 Esc 由面板處理：HUD 編輯模式按 Esc＝完成編輯，不送 `ui.back`。
 
 ## 動作約定（對照表 v0.1）
 
