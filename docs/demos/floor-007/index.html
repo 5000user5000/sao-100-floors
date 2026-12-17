@@ -568,7 +568,7 @@ const ecoMode = perfTier.eco;
 // 改用漸層天空球；金屬／水面反射變弱是刻意取捨，不是載入失敗。主選單 hint 同步明示。
 if (ecoMode) document.getElementById('f007MenuEco')?.removeAttribute('hidden');
 const fpsDowngrader = createFpsDowngrader();
-const pixelCap = () => pixelBudgetCap({ width: innerWidth, height: innerHeight, mobile: perfTier.mobile, eco: perfTier.eco, level: fpsDowngrader.level, pixelCap: perfTier.pixelCap, devicePixelRatio: devicePixelRatio || 1 }); // 像素預算：桌機 260 萬／mobile·eco 95 萬（provisional）
+const pixelCap = () => pixelBudgetCap({ width: innerWidth, height: innerHeight, mobile: perfTier.mobile, eco: perfTier.eco, level: fpsDowngrader.level, pixelCap: perfTier.pixelCap, devicePixelRatio: devicePixelRatio || 1 }); // 像素預算：桌機 200 萬／mobile·eco 95 萬（provisional）
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.info.autoReset = false; // 每幀手動 reset，__F007_PERF__ 量到的 calls／tris 含後處理各 pass
 renderer.setPixelRatio(pixelCap());
@@ -1052,8 +1052,8 @@ function updateExplore(dt) {
   // 分軸移動＋碰撞：撞牆沿牆滑移，不卡死（金標準鐵律 1 的第一步）。
   const prevX = explore.pos.x, prevZ = explore.pos.z;
   const stuckInCollider = exploreBlocked(explore.pos.x, explore.pos.z); if (hallInside && stuckInCollider) { explore.pos.set(HALL.cx, HALL.cy + 1.7, HALL.spawnZ); } // 陷碰撞直接回出生點，防永久卡死（2026-12-17 用戶分支版仍無法行走）
-  if (stuckInCollider || !exploreBlocked(explore.pos.x + dx, explore.pos.z)) explore.pos.x += dx;
-  if (stuckInCollider || !exploreBlocked(explore.pos.x, explore.pos.z + dz)) explore.pos.z += dz;
+  if (!exploreBlocked(explore.pos.x + dx, explore.pos.z)) explore.pos.x += dx;
+  if (!exploreBlocked(explore.pos.x, explore.pos.z + dz)) explore.pos.z += dz;
   // 材質腳步聲：依落點地表切換（水溝水花／泥濘黏響／木棧道／石地／沙地）。
   if (typeof combat !== 'undefined' && combat.on && typeof boss !== 'undefined') { const pushed = dragonPush(explore.pos, boss.worldPos(), boss.state.fsm); if (pushed && !exploreBlocked(pushed.x, pushed.z)) { explore.pos.x = pushed.x; explore.pos.z = pushed.z; } } // 龍身推擠，飛行俯衝不推
   explore.lastDist = Math.hypot(explore.pos.x - prevX, explore.pos.z - prevZ);
@@ -1133,14 +1133,14 @@ capPerfEl.onclick = () => togglePerfHud();
 
 // ---- 地圖介面（M）：拓撲示意＋地標＋玩家位置，中英（2026-12-17 用戶要求）----
 const mapUI=(()=>{const el=document.createElement('div');el.id='f007Map';el.style.cssText='position:fixed;inset:0;display:none;place-items:center;background:rgba(4,18,24,.72);z-index:60';el.innerHTML='<canvas width="640" height="640" style="max-width:92vw;max-height:92vh;background:#0b2a33;border:2px solid #d9b45b;border-radius:12px"></canvas>';document.body.appendChild(el);const cv=el.querySelector('canvas'),ctx=cv.getContext('2d');let open=false;
-const LM=[[.72,.38,'萊克西奧','Lexio'],[.30,.72,'沃爾普塔','Volupta'],[.24,.24,'特里布拉','Tribra'],[.38,.16,'哈林森林','Harin Forest'],[.72,.38,'轉移門','Teleport Gate']];
+const LM=[[.72,.38,'萊克西奧','Lexio'],[.30,.72,'沃爾普塔','Volupta'],[.24,.24,'特里布拉','Tribra'],[.38,.16,'哈林森林','Harin Forest'],[.75,.35,'轉移門','Teleport Gate']];
 function draw(){const en=window.__F007_MENU__?.lang==='en';ctx.clearRect(0,0,640,640);ctx.strokeStyle='#d9b45b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(320,320,290,0,7);ctx.stroke();ctx.fillStyle='#e8f4f2';ctx.font='bold 26px sans-serif';ctx.fillText(en?'Floor 7 Map (M to close)':'第 7 層地圖（M 關閉）',24,42);
 ctx.strokeStyle='rgba(217,180,91,.55)';ctx.lineWidth=5;ctx.beginPath();LM.slice(0,4).forEach(([x,y],i)=>i?ctx.lineTo(x*640,y*640):ctx.moveTo(x*640,y*640));ctx.stroke();
 LM.forEach(([x,y,zh,enN],i)=>{ctx.fillStyle=i===4?'#7ee0c3':'#ffd977';ctx.beginPath();ctx.arc(x*640,y*640,i===4?7:10,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='18px sans-serif';ctx.fillText(en?enN:zh,x*640+14,y*640+6);});
-const px=explore.on?explore.pos.x:camera.position.x,pz=explore.on?explore.pos.z:camera.position.z;const mx=320+Math.max(-280,Math.min(280,px*1.4)),my=320+Math.max(-280,Math.min(280,pz*1.4));ctx.fillStyle='#ff5a5a';ctx.beginPath();ctx.arc(mx,my,9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(en?'You':'你',mx+13,my+6);}
+const px=explore.on?explore.pos.x:camera.position.x,pz=explore.on?explore.pos.z:camera.position.z;const mx=Math.max(20,Math.min(620,(px/400+.5)*640)),my=Math.max(20,Math.min(620,(pz/400+.5)*640)); // 與地標同一拓撲比例：世界400m→640pxctx.fillStyle='#ff5a5a';ctx.beginPath();ctx.arc(mx,my,9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(en?'You':'你',mx+13,my+6);}
 function toggle(v){open=v??!open;el.style.display=open?'grid':'none';if(open)draw();}
 el.addEventListener('click',()=>toggle(false));
-addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)toggle();if(e.code==='Escape'&&open)toggle(false);});
+addEventListener('keydown',e=>{if(e.code==='KeyM'&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)toggle();if(e.code==='Escape'&&open)toggle(false);});
 setInterval(()=>{if(open)draw();},500);return{toggle,draw};})();
 
 addEventListener('keydown', (e) => {
@@ -2181,8 +2181,8 @@ const perfMergeStats = (() => {
   const candidates = [];
   scene.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material)) return;
-    if (o.material.transparent || o.material.isShaderMaterial || o.userData.noMerge) return; // 不透明靜態件全收，動畫根節點已排除
-    for (let a = o; a; a = a.parent) { if (excludeRoots.has(a) || a.visible === false) return; }
+    if (!whitelist.has(o.material) || o.material.transparent || o.material.isShaderMaterial || o.userData.noMerge) return; // 只合併白名單靜態材質
+    for (let a = o; a; a = a.parent) { if (excludeRoots.has(a) || a.visible === false || /boss|audience|chipRain|dragon/i.test(a.name||'')) return; }
     const g = o.geometry; if (!g?.attributes?.position || g.morphAttributes?.position?.length) return;
     if (!g.boundingSphere) g.computeBoundingSphere();
     const scale = Math.max(...new THREE.Vector3().setFromMatrixScale(o.matrixWorld).toArray());
@@ -2191,7 +2191,7 @@ const perfMergeStats = (() => {
     if (c.y < -5 || (c.y > 40 && c.y < 300)) return; // 地下/塔頂Boss/雲層不碰（380m桁架剪影可合併）
     candidates.push(o);
     const cell = `${Math.floor(c.x / CELL)},${Math.floor(c.z / CELL)}`;
-    const sig = `${g.type}|${JSON.stringify(g.parameters || {})}`;
+    const pa=g.attributes.position.array; const sig = `${g.type}|${JSON.stringify(g.parameters||{})}|${pa.length}|${pa[0]},${pa[1]},${pa[2]},${pa[pa.length-3]},${pa[pa.length-2]},${pa[pa.length-1]}`;
     const key = `${cell}|${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}`;
     if (!groups.has(key)) groups.set(key, { cell, material: o.material, cast: o.castShadow, receive: o.receiveShadow, items: [], bySig: new Map() });
     const grp = groups.get(key); grp.items.push(o);
@@ -2452,7 +2452,7 @@ function animate() {
     calls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
     pixelRatio: renderer.getPixelRatio(),
-    pixelBudget: (perfTier.mobile || perfTier.eco) ? 950000 : 2600000,
+    pixelBudget: (perfTier.mobile || perfTier.eco) ? 950000 : 2000000,
     hallBuilt: Boolean(casinoHall), hallInside, exploreOn: explore.on, pos: [explore.pos.x, explore.pos.y, explore.pos.z], keys: [...explore.keys], casinoOpen: Boolean(casinoSys?.isOpen()), hallVisible: Boolean(casinoHall?.group?.visible), hallMounted: casinoHall?.group?.parent === scene,
     shadowSize: sun.shadow.mapSize.x,
     fps: perfSnap.fps,
