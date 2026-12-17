@@ -112,7 +112,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,rng=Math.rando
    if(typeof canClaim==='function'){ try{ return Boolean(canClaim(id)); }catch{ return false; } }
    return false; } // truly locked by default; host must wire canClaim/unlockClaim
  function wagerGuard(bet){ if(!Number.isFinite(bet)||bet<=0) return '注碼無效。';
-   if(wagered+bet>DAILY_WAGER_CAP) return '今日注碼上限已達，溫遲鳴勸你收手。';
+   if(wagered+bet>DAILY_WAGER_CAP) return '今日注碼上限已達，阿爾戈勸你收手。';
    if(chipsNow()<bet) return '籌碼不足，生活技能保底回桌。'; return null; }
  function buyInfo(){ beginOp();
    if(infoLot) return {ok:false,lot:infoLot,msg:`情報已在手：本局${LOTS.find(l=>l.id===infoLot).name}勝率 +10%，先用掉再買。`};
@@ -220,7 +220,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,rng=Math.rando
    const p=document.createElement('section'); p.id='casinoPanel'; panel=p;
    p.setAttribute('role','dialog'); p.setAttribute('aria-modal','true'); p.setAttribute('aria-label','巨大賭場');
    p.style.cssText='position:fixed;inset:auto 12px calc(12px + env(safe-area-inset-bottom)) 12px;z-index:60;background:#10201cee;color:#f4f3d6;border-radius:16px;padding:0 16px 16px;max-height:72vh;overflow:auto;pointer-events:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch';
-   p.innerHTML=`<style>#casinoPanel button{min-height:44px;padding:8px 12px;margin:4px;touch-action:manipulation}#casinoPanel button[aria-pressed="true"]{outline:3px solid #ffd60a;font-weight:700}#casinoPanel button[data-info="1"]{box-shadow:inset 0 0 0 2px #7be0a3}#casinoPanel button:disabled{opacity:.45}#casinoPanel button:focus-visible{outline:3px solid #7be0a3;outline-offset:2px}</style><div style="position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#10201c;padding:12px 0"><h2 style="margin:0">🏮 巨大賭場・溫遲鳴</h2><button id="cCloseTop" type="button" aria-label="關閉賭場" style="flex:0 0 auto;font-weight:700">✕ 關閉</button></div><p>籌碼 <b id="cBal">${chipsNow()}</b> VC｜確定收入打底 1700／抗火套裝 2300（74%，回復水晶另計 300）｜情報揭露 +10% 籤，改選才有正期望｜每日情報 ${DAILY_INFO_CAP} 局、注碼上限 ${DAILY_WAGER_CAP} VC（provisional）</p>
+   p.innerHTML=`<style>#casinoPanel button{min-height:44px;padding:8px 12px;margin:4px;touch-action:manipulation}#casinoPanel button[aria-pressed="true"]{outline:3px solid #ffd60a;font-weight:700}#casinoPanel button[data-info="1"]{box-shadow:inset 0 0 0 2px #7be0a3}#casinoPanel button:disabled{opacity:.45}#casinoPanel button:focus-visible{outline:3px solid #7be0a3;outline-offset:2px}</style><div style="position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#10201c;padding:12px 0"><h2 style="margin:0">🏮 巨大賭場・阿爾戈</h2><button id="cCloseTop" type="button" aria-label="關閉賭場" style="flex:0 0 auto;font-weight:700">✕ 關閉</button></div><p>籌碼 <b id="cBal">${chipsNow()}</b> VC｜確定收入打底 1700／抗火套裝 2300（74%，回復水晶另計 300）｜情報揭露 +10% 籤，改選才有正期望｜每日情報 ${DAILY_INFO_CAP} 局、注碼上限 ${DAILY_WAGER_CAP} VC（provisional）</p>
    <div>${LOTS.map(l=>`<button data-lot="${l.id}" aria-pressed="false">${l.name} ${l.p*100}% ×${l.odds}</button>`).join('')}</div>
    <p>注碼 ${[20,50,100].map(v=>`<button data-bet="${v}" aria-pressed="${v===50}">${v}</button>`).join('')} <button id="cPlay" type="button">確認下注</button></p>
    <button id="cInfo">買情報 10 VC</button><button id="cDice">骰子節奏：開始</button><span id="cDicePos" aria-live="polite"></span><button id="cClose" type="button">收手（關閉）</button>

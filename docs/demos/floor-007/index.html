@@ -2158,6 +2158,98 @@ async function loadSkyEnvironment() {
 }
 // loadSkyEnvironment 已併入上方 idleEnhance（eco 跳過、idle 後生成），不在啟動路徑同步跑 PMREM。
 
+
+// ---- 效能：類別診斷 + 靜態分格合併/實例化（目標 calls 100-150，provisional）----
+// 只碰白名單靜態材質（白屋/賭場/鬥技場/大道）的小中型 mesh；動畫生物、NPC、Boss、
+// 密室、籠門、鐵盤、橫幅、水晶燈、透明/多材質/大件一律不碰，美術與互動不變。
+const perfMergeStats = (() => {
+  const CELL = 45, MIN_GROUP = 4, MIN_INST = 8;
+  const whitelist = new Set([mat.white, mat.cobalt, mat.roof, mat.stone, mat.windowGlow, mat.iron, mat.gold, mat.trunk]);
+  const excludeRoots = new Set([chamber, platform, casinoProxy, chamberMarker, terrainFx.group, seaFx.sea, skyFx.sky, ...gates, ...banners, ...crystalLights, ...braziers.map(b => b.flame), ...NPCS.map(n => n.group), ...(harbourBoats.boats||[]).map(b=>b.group), ...(gulls.gulls||[]).map(g=>g.group), ...(weather.clouds||[]).map(c=>c.group), monsters.crab, monsters.hound, grounding.group, friendlyAnimals.group].filter(Boolean));
+  const trisOf = (o) => { const g = o.geometry; if (!g?.attributes?.position) return 0;
+    const n = (g.index ? g.index.count : g.attributes.position.count) / 3;
+    return n * (o.isInstancedMesh ? o.count : 1); };
+  const diag = { before: {}, after: {}, mergedMeshes: 0, mergedCells: 0, instancedMeshes: 0, instancedCells: 0, cells: [] };
+  const categorize = (bucket) => { scene.traverse(o => { if (!o.isMesh) return;
+    const cat = o.isInstancedMesh ? 'instanced' : Array.isArray(o.material) ? 'multiMaterial'
+      : o.material?.transparent ? 'transparent' : whitelist.has(o.material) ? 'staticWhitelist' : 'otherMaterial';
+    bucket[cat] = bucket[cat] || { meshes: 0, tris: 0 };
+    bucket[cat].meshes++; bucket[cat].tris += Math.round(trisOf(o)); }); };
+  categorize(diag.before);
+  scene.updateMatrixWorld(true);
+  const groups = new Map();
+  const candidates = [];
+  scene.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material)) return;
+    if (o.material.transparent || o.material.isShaderMaterial || o.userData.noMerge) return; // 不透明靜態件全收，動畫根節點已排除
+    for (let a = o; a; a = a.parent) { if (excludeRoots.has(a) || a.visible === false) return; }
+    const g = o.geometry; if (!g?.attributes?.position || g.morphAttributes?.position?.length) return;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const scale = Math.max(...new THREE.Vector3().setFromMatrixScale(o.matrixWorld).toArray());
+    if (g.boundingSphere.radius * scale > 14) return; // 大件留 frustum culling
+    const c = g.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
+    if (c.y < -5 || (c.y > 40 && c.y < 300)) return; // 地下/塔頂Boss/雲層不碰（380m桁架剪影可合併）
+    candidates.push(o);
+    const cell = `${Math.floor(c.x / CELL)},${Math.floor(c.z / CELL)}`;
+    const sig = `${g.type}|${JSON.stringify(g.parameters || {})}`;
+    const key = `${cell}|${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}`;
+    if (!groups.has(key)) groups.set(key, { cell, material: o.material, cast: o.castShadow, receive: o.receiveShadow, items: [], bySig: new Map() });
+    const grp = groups.get(key); grp.items.push(o);
+    if (!grp.bySig.has(sig)) grp.bySig.set(sig, []);
+    grp.bySig.get(sig).push(o);
+  });
+  const removed = new Set();
+  const finishCell = (obj, items) => { obj.castShadow = items[0].castShadow; obj.receiveShadow = items[0].receiveShadow;
+    obj.matrixAutoUpdate = false; obj.updateMatrix();
+    const box = new THREE.Box3().setFromObject(obj);
+    obj.userData.perfCell = { center: box.getCenter(new THREE.Vector3()), radius: box.getSize(new THREE.Vector3()).length() / 2 };
+    scene.add(obj); diag.cells.push(obj); items.forEach(o => removed.add(o)); };
+  for (const grp of groups.values()) {
+    // 同幾何重複件（窗框/門/柱）→ InstancedMesh（分格，保 frustum culling）
+    for (const items of grp.bySig.values()) {
+      if (items.length < MIN_INST) continue;
+      const inst = new THREE.InstancedMesh(items[0].geometry, grp.material, items.length);
+      items.forEach((o, i) => inst.setMatrixAt(i, o.matrixWorld));
+      inst.instanceMatrix.needsUpdate = true; inst.name = 'perf-instanced-cell';
+      finishCell(inst, items); diag.instancedMeshes += items.length; diag.instancedCells++;
+    }
+    const rest = grp.items.filter(o => !removed.has(o));
+    if (rest.length < MIN_GROUP) continue;
+    // 其餘同材質靜態件 → 合併 BufferGeometry（世界座標烘焙，屬性 position/normal/uv[/color]）
+    const parts = rest.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      g.applyMatrix4(o.matrixWorld); return g; });
+    const attrs = ['position', 'normal', 'uv', 'color'].filter(a => parts.every(g => g.attributes[a]));
+    if (!attrs.includes('position')) continue;
+    const total = parts.reduce((n, g) => n + g.attributes.position.count, 0);
+    const merged = new THREE.BufferGeometry();
+    for (const a of attrs) { const itemSize = parts[0].attributes[a].itemSize;
+      const arr = new Float32Array(total * itemSize); let off = 0;
+      for (const g of parts) { arr.set(g.attributes[a].array, off); off += g.attributes[a].array.length; }
+      merged.setAttribute(a, new THREE.BufferAttribute(arr, itemSize)); }
+    merged.computeBoundingSphere();
+    const m = new THREE.Mesh(merged, grp.material); m.name = 'perf-merged-cell';
+    finishCell(m, rest); diag.mergedMeshes += rest.length; diag.mergedCells++;
+  }
+  removed.forEach(o => o.parent?.remove(o));
+  categorize(diag.after);
+  diag.beforeMeshes = Object.values(diag.before).reduce((n, b) => n + b.meshes, 0);
+  diag.afterMeshes = Object.values(diag.after).reduce((n, b) => n + b.meshes, 0);
+  diag.beforeTris = Object.values(diag.before).reduce((n, b) => n + b.tris, 0);
+  diag.afterTris = Object.values(diag.after).reduce((n, b) => n + b.tris, 0);
+  console.info('[floor-007 perf] 類別診斷', diag.before, '→', diag.after,
+    `合併 ${diag.mergedMeshes}→${diag.mergedCells} 格、實例化 ${diag.instancedMeshes}→${diag.instancedCells} 格`);
+  return diag;
+})();
+// 距離裁切：合併格中心距鏡頭 >340m 才隱藏（鳥瞰約 230m 不受影響），每 30 幀判一次。
+let perfCullFrame = 0;
+function updatePerfCellCulling() {
+  if ((perfCullFrame++ % 30) !== 0) return;
+  for (const cell of perfMergeStats.cells) {
+    const d = camera.position.distanceTo(cell.userData.perfCell.center) - cell.userData.perfCell.radius;
+    cell.visible = d < 340;
+  }
+}
+
 const clock = new THREE.Clock();
 let firstFrameReported = false;
 let lastShadowAt = -1, shadowWarmup = 3;
@@ -2178,6 +2270,7 @@ function renderPerfHud(now) {
     `效能檢查（P 關閉） tier=${p.tier ?? perfTier.tier} L${p.level ?? fpsDowngrader.level}\n` +
     `FPS ${fmt(st.fps, 0)}  幀 median ${fmt(st.medianMs)}ms  p95 ${fmt(st.p95Ms)}ms  最差 ${fmt(st.worstMs, 0)}ms（近 ${st.frames} 幀）\n` +
     `calls ${p.calls ?? '—'}  tris ${p.triangles != null ? Math.round(p.triangles).toLocaleString('en-US') : '—'}\n` +
+    `合併 ${p.merged ?? '—'} 實例 ${p.instanced ?? '—'} meshes ${p.sceneMeshes ?? '—'}\n` +
     `像素比 ${fmt(p.pixelRatio, 2)}  預算 ${p.pixelBudget ? (p.pixelBudget / 10000).toFixed(0) + '萬px' : '—'}  陰影 ${p.shadowSize ?? '—'}  大廳 ${p.hallBuilt ? (p.hallInside ? '內' : '已建') : '未建'}  eco=${ecoMode ? 'on·不載sky反射' : 'off'}`;
 }
 function applyPerfLevel(level, prevLevel) {
@@ -2343,6 +2436,7 @@ function animate() {
     camShakePower *= Math.exp(-12 * dt);
   }
   hitFeel.applyCamera(camera, dt);
+  updatePerfCellCulling();
   renderer.info.reset();
   lighting.render();
   if (!firstFrameReported) { // 第一幀真的畫出來才收 loading 畫面，下一幀淡出免閃爍
@@ -2365,6 +2459,9 @@ function animate() {
     p95Ms: perfSnap.p95Ms,
     worstMs: perfSnap.worstMs,
     perfHudOn: document.body.classList.contains('perf'),
+    diag: perfMergeStats.before, diagAfter: perfMergeStats.after,
+    merged: `${perfMergeStats.mergedMeshes}->${perfMergeStats.mergedCells}`, instanced: `${perfMergeStats.instancedMeshes}->${perfMergeStats.instancedCells}`,
+    sceneMeshes: `${perfMergeStats.beforeMeshes}->${perfMergeStats.afterMeshes}`, sceneTris: `${perfMergeStats.beforeTris}->${perfMergeStats.afterTris}`,
     provisional: true,
   };
   renderPerfHud(frameNow);
