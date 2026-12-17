@@ -34,10 +34,10 @@ const SPEC = {
       cls: 'gate',
       temp: 26.5,
       hum: 68,
-      vis: 36,
+      vis: 28,
       scent: '硫磺蒸氣與煮醋清香',
-      fogColor: 0x5e7d7e,
-      fogDensity: 0.024,
+      fogColor: 0x7a9a98,
+      fogDensity: 0.036,
     },
     belt: {
       name: '螢光菌毯外環・北段遺跡',
@@ -237,6 +237,8 @@ export async function startWorld() {
   camera.rotation.order = 'YXZ';
 
   let steamMat = null;
+  let innerSteamMat = null;
+  let isPortrait = false;
   let lastViewW = 0;
   let lastViewH = 0;
   let lastViewDpr = 0;
@@ -255,11 +257,15 @@ export async function startWorld() {
     // Keep updateStyle = false so CSS (position: fixed; inset: 0; 100%/100dvh) owns display sizing on mobile Safari.
     renderer.setSize(w, h, false);
     const aspect = w / h;
+    isPortrait = aspect < 1;
     camera.aspect = aspect;
     camera.fov = computeFov(aspect);
     camera.updateProjectionMatrix();
     if (steamMat) {
-      steamMat.size = aspect < 1 ? 1.05 : 1.25;
+      steamMat.size = isPortrait ? 1.02 : 1.28;
+    }
+    if (innerSteamMat) {
+      innerSteamMat.size = isPortrait ? 0.92 : 1.18;
     }
   }
   syncViewport(true);
@@ -616,37 +622,75 @@ export async function startWorld() {
   fGate.add(gateLight);
   scene.add(fGate);
 
-  // Steam / Mist particle curtain inside the Fumigation Gate (biased near side nozzles so center sightline stays clear)
-  const steamTex = softRadialTexture('rgba(210, 228, 224, 0.42)', 'rgba(210, 228, 224, 0)', 0.35, 'rgba(210, 228, 224, 0.18)');
-  const steamCount = 96;
+  // Steam / Mist particle curtain inside the Fumigation Gate
+  // Two-layer design: ambient nozzle curtain + inner sightline enveloping mist that intensifies inside the chamber
+  const steamTex = softRadialTexture(
+    'rgba(224, 238, 234, 0.62)',
+    'rgba(216, 232, 228, 0)',
+    0.42,
+    'rgba(220, 235, 231, 0.30)'
+  );
+  const steamCount = 112;
   const steamGeo = new THREE.BufferGeometry();
   const steamPos = new Float32Array(steamCount * 3);
   const steamVel = new Float32Array(steamCount);
   const pickSteamX = () => {
-    if (rand() < 0.72) {
+    if (rand() < 0.54) {
       const side = rand() < 0.5 ? -1 : 1;
-      return side * (1.35 + rand() * 2.45);
+      return side * (1.15 + rand() * 2.55);
     }
-    return (rand() - 0.5) * 3.0;
+    return (rand() - 0.5) * 3.4;
   };
   for (let i = 0; i < steamCount; i++) {
     steamPos[i * 3] = pickSteamX();
-    steamPos[i * 3 + 1] = 0.2 + rand() * 3.4;
-    steamPos[i * 3 + 2] = SPEC.gateNorthZ + rand() * gateLen;
-    steamVel[i] = 0.45 + rand() * 0.75;
+    steamPos[i * 3 + 1] = 0.2 + rand() * 3.8;
+    steamPos[i * 3 + 2] = SPEC.gateNorthZ + 0.35 + rand() * (gateLen - 0.7);
+    steamVel[i] = 0.42 + rand() * 0.72;
   }
   steamGeo.setAttribute('position', new THREE.BufferAttribute(steamPos, 3));
   steamMat = new THREE.PointsMaterial({
     map: steamTex,
-    color: 0xb8cfc9,
-    size: camera.aspect < 1 ? 1.05 : 1.25,
+    color: 0xc2d8d2,
+    size: isPortrait ? 1.02 : 1.28,
     transparent: true,
-    opacity: 0.16,
+    opacity: 0.22,
     depthWrite: false,
     blending: THREE.NormalBlending,
   });
   const steamParticles = new THREE.Points(steamGeo, steamMat);
   scene.add(steamParticles);
+
+  // Inner enveloping disinfection mist: focused along the center sightline, fades in smoothly as the player enters
+  const innerSteamCount = 80;
+  const innerSteamGeo = new THREE.BufferGeometry();
+  const innerSteamPos = new Float32Array(innerSteamCount * 3);
+  const innerSteamVel = new Float32Array(innerSteamCount);
+  const pickInnerSteamX = () => {
+    if (rand() < 0.68) {
+      return (rand() - 0.5) * 3.2;
+    }
+    const side = rand() < 0.5 ? -1 : 1;
+    return side * (1.3 + rand() * 2.1);
+  };
+  for (let i = 0; i < innerSteamCount; i++) {
+    innerSteamPos[i * 3] = pickInnerSteamX();
+    innerSteamPos[i * 3 + 1] = 0.3 + rand() * 3.3;
+    innerSteamPos[i * 3 + 2] = SPEC.gateNorthZ + 0.8 + rand() * (gateLen - 1.6);
+    innerSteamVel[i] = 0.36 + rand() * 0.64;
+  }
+  innerSteamGeo.setAttribute('position', new THREE.BufferAttribute(innerSteamPos, 3));
+  innerSteamMat = new THREE.PointsMaterial({
+    map: steamTex,
+    color: 0xcfe2dc,
+    size: isPortrait ? 0.92 : 1.18,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+  });
+  const innerSteamParticles = new THREE.Points(innerSteamGeo, innerSteamMat);
+  innerSteamParticles.visible = false;
+  scene.add(innerSteamParticles);
 
   // ─── 3. Glow Mat Belt Outer Ring Segment (螢光菌毯外環一小段) ────────────
   // Continuous subdivided base ground covering both outer belt and plaza exterior (zero void gaps anywhere)
@@ -1274,6 +1318,7 @@ export async function startWorld() {
 
     const outerMix = smooth(-SPEC.gateSouthZ, -SPEC.gateNorthZ, -player.z); // 0 in plaza -> 1 in outer belt
     const inGateFactor = Math.exp(-Math.pow((player.z - gateMidZ) / 4.2, 2));
+    const gateSteamDepth = smooth(0.06, 0.72, inGateFactor); // 0 outside corridor -> 1 across inner chamber
     const deeperBelt = smooth(55, 105, -player.z);
 
     // Lighting contrast: bright dry neutral plaza vs dim humid bioluminescent cavern belt
@@ -1297,10 +1342,10 @@ export async function startWorld() {
       scene.fog.color.lerp(gateFogCol, gateApproach * (1 - outerMix) * 0.35);
     }
     if (inGateFactor > 0.05) {
-      scene.fog.color.lerp(gateFogCol, inGateFactor * 0.42);
+      scene.fog.color.lerp(gateFogCol, inGateFactor * 0.52);
     }
     const baseDensity = lerp(SPEC.zones.plaza.fogDensity, SPEC.zones.belt.fogDensity + deeperBelt * 0.012, outerMix);
-    scene.fog.density = Math.max(baseDensity, baseDensity + inGateFactor * (0.008 + steamBoost * 0.010));
+    scene.fog.density = Math.max(baseDensity, baseDensity + gateSteamDepth * 0.017 + inGateFactor * steamBoost * 0.014);
     scene.background.copy(scene.fog.color);
 
     // 3) Fumigation Gate transition detection, steam surge, bell & BGM crossfade
@@ -1340,21 +1385,74 @@ export async function startWorld() {
     portalRing.rotation.z = elapsed * 0.28;
     portalVeil.material.opacity = 0.2 + Math.sin(elapsed * 2.1) * 0.05;
 
-    steamBoost = Math.max(0, steamBoost - dt * 0.45);
+    const boostDecay = newZone === 'gate' ? 0.30 : 0.85;
+    steamBoost = Math.max(0, steamBoost - dt * boostDecay);
     bellSwing *= Math.exp(-dt * 1.4);
     gateBell.rotation.z = Math.sin(elapsed * 10) * bellSwing;
 
-    const steamSpeed = 1 + steamBoost * 1.4 + inGateFactor * 0.8;
-    steamMat.opacity = clamp(0.13 + inGateFactor * 0.11 + steamBoost * 0.12, 0.12, 0.32);
-    for (let i = 0; i < steamCount; i++) {
-      steamPos[i * 3 + 1] += steamVel[i] * steamSpeed * dt;
-      steamPos[i * 3] += Math.sin(elapsed * 1.4 + i) * 0.18 * dt;
-      if (steamPos[i * 3 + 1] > 3.7) {
-        steamPos[i * 3 + 1] = 0.18;
-        steamPos[i * 3] = pickSteamX();
+    const steamSpeed = 1 + steamBoost * 1.45 + gateSteamDepth * 0.95;
+    steamMat.opacity = clamp(
+      0.22 + gateSteamDepth * 0.22 + (0.35 + 0.65 * inGateFactor) * steamBoost * 0.12,
+      0.20,
+      0.52
+    );
+    steamMat.size = lerp(isPortrait ? 1.02 : 1.28, isPortrait ? 1.32 : 1.72, gateSteamDepth)
+      + steamBoost * (isPortrait ? 0.08 : 0.14);
+
+    const innerOpacity = clamp(gateSteamDepth * 0.38 + inGateFactor * steamBoost * 0.14, 0, 0.46);
+    innerSteamMat.opacity = innerOpacity;
+    innerSteamMat.size = lerp(isPortrait ? 0.92 : 1.18, isPortrait ? 1.18 : 1.52, gateSteamDepth)
+      + steamBoost * (isPortrait ? 0.06 : 0.12);
+    innerSteamParticles.visible = innerOpacity > 0.005;
+
+    const minClearR = isPortrait ? 1.45 : 1.0;
+    const minClearRSq = minClearR * minClearR;
+    const inwardPull = 0.16 + gateSteamDepth * 0.24 + steamBoost * 0.22;
+
+    const stepSteam = (pos, vel, count, maxY, minY, pickX, zMin, zSpan) => {
+      for (let i = 0; i < count; i++) {
+        const idx = i * 3;
+        let px = pos[idx];
+        let py = pos[idx + 1] + vel[i] * steamSpeed * dt;
+        let pz = pos[idx + 2];
+
+        // Gentle inward curl from side brass nozzles + organic swirl
+        if (Math.abs(px) > 0.45) {
+          px -= Math.sign(px) * inwardPull * dt;
+        }
+        px += Math.sin(elapsed * 1.45 + i * 1.17) * 0.22 * dt;
+
+        // Part mist softly around camera lens so no single puff blankets a narrow portrait screen
+        if (inGateFactor > 0.05 && py > 0.7 && py < 2.75) {
+          const dx = px - player.x;
+          const dz = pz - player.z;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < minClearRSq) {
+            const dist = Math.sqrt(dSq);
+            const pushDir = Math.abs(dx) > 0.06 ? Math.sign(dx) : (i % 2 === 0 ? 1 : -1);
+            px += pushDir * (1 - dist / minClearR) * 3.4 * dt;
+          }
+        }
+
+        if (py > maxY) {
+          py = minY;
+          px = pickX();
+          pz = zMin + rand() * zSpan;
+        }
+
+        pos[idx] = clamp(px, -3.75, 3.75);
+        pos[idx + 1] = py;
+        pos[idx + 2] = pz;
       }
-    }
+    };
+
+    stepSteam(steamPos, steamVel, steamCount, 4.15, 0.18, pickSteamX, SPEC.gateNorthZ + 0.35, gateLen - 0.7);
     steamGeo.attributes.position.needsUpdate = true;
+
+    if (innerSteamParticles.visible) {
+      stepSteam(innerSteamPos, innerSteamVel, innerSteamCount, 3.65, 0.26, pickInnerSteamX, SPEC.gateNorthZ + 0.8, gateLen - 1.6);
+      innerSteamGeo.attributes.position.needsUpdate = true;
+    }
 
     // Gentle biological pulse for glowing mycelium mats & mushroom clusters
     for (let i = 0; i < glowingCapMats.length; i++) {
