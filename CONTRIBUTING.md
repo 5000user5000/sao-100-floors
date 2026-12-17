@@ -1,5 +1,7 @@
 # 🤝 貢獻指南（Contributing Guide）
 
+> AI 開發樓層前先查 [共用系統接入索引](systems/integration/README.md)。新增共用系統時同步登記適用條件、來源與驗法。
+
 歡迎加入 **SAO 100 Floors**！無論你是寫劇本的、畫地圖的、設計 Boss 機制的、寫音樂的、懂 AI Prompt 工程的，還是單純熱愛艾恩葛朗特、想為某一層添磚加瓦的玩家，這裡都有你的位置。
 
 *English contributors are also warmly welcome! You can submit PRs in English or bilingual format.*

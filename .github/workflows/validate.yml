@@ -22,6 +22,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          python scripts/validate_integration.py
           python scripts/validate_floors.py
           python scripts/validate_demos.py
           python scripts/test_validate_floors.py
