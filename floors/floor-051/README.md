@@ -56,6 +56,7 @@ human_curator: "SmileBear (@billcheng749)"
 - 52–54 層：喘息、學習與前哨；53 層信號學舍承接本層信號編碼。
 - 55 層：格朗札姆西山水晶龍驗收新編制；56／57 層承接紅名滲透伏筆。
 - 76 層：破第四面牆的前後呼應。
+- 全部接口的登錄表、資料契約與在地替代見 `interfaces.md`（V0.3.0.4）：只定本層端點，鄰層方向翻轉時本層零機制改動。
 
 ## 6. 唯一 NPC：SmileBear
 
@@ -67,4 +68,4 @@ human_curator: "SmileBear (@billcheng749)"
 
 ## 7. 交付節奏
 
-v0.1 骨架（本文件＋boss.md＋environment.yaml）→ quests／npcs／audio → items／assets。數值對齊 progression-curve Act VI。
+v0.1 骨架（本文件＋boss.md＋environment.yaml）→ quests／npcs／audio（V0.2，已合併）→ V0.3 基礎定義補完：items（V0.3.0.0，六件道具）／Boss 校準記憶（V0.3.0.1，副本不重置）／怪物編制數值（V0.3.0.2，monsters.md）／map 拓撲形式化（V0.3.0.3，map.yaml）／跨層接口文件化（V0.3.0.4，interfaces.md）／任務鏈補齊。數值對齊 progression-curve Act VI。
