@@ -2,6 +2,11 @@
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
 import { camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state } from "./core/ctx.js?v=m1c";
+import { TIER } from "./tier.js?v=m1c";
+
+// M-5b：low／mobile／minimal 用便宜的光照（屋頂遮蔽 4 次取樣、積雪遮蔽 1 次、PCF 陰影、炭盆先剔除）。開機定案，之後不變
+const TD_LIGHT_LITE = TIER.tier === "low" || TIER.tier === "mobile" || TIER.tier === "minimal";
+if (TD_LIGHT_LITE) renderer.shadowMap.type = THREE.PCFShadowMap;
 
 // TD-1S §S3：全域光照遮蔽共用 uniform 與 ShaderChunk 修補
 // T-45-3：第 81 層是 r ≤ 1000、y 246～285 的實心圓柱；光線在這個 y 區間內只要有一點離軸心 ≤ 1000 m 就算被擋。
@@ -38,6 +43,9 @@ const TD_LIGHT = {
   uTdDbgLight:  { value: 0 },
   uTdEmbers:    { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, 0, 0)) },
   uTdEmberCol:  { value: new THREE.Vector3(1.0, 0.56, 0.24) },
+  uTdEmberN:    { value: 0 }, // M-5b：以下三個只有 TD_LIGHT_LITE 的 shader 會讀
+  uTdEmberMin:  { value: new THREE.Vector3() },
+  uTdEmberMax:  { value: new THREE.Vector3() },
   uTdEmberFlicker: { value: 1.0 },
   uTdLampW:     { value: 0.0 },
   uTdLampCol:   { value: new THREE.Vector3(1.0, 0.70, 0.42) },
@@ -77,7 +85,12 @@ function tdAttachLight(mat) {
     mat.customProgramCacheKey = function () { return this.onBeforeCompile.toString() + prevSrc; };
   }
 }
-THREE.ShaderChunk.common += `
+THREE.ShaderChunk.common += (TD_LIGHT_LITE ? "\n#define TD_LIGHT_LITE\n" : "") + `
+#ifdef TD_LIGHT_LITE
+uniform int uTdEmberN;
+uniform vec3 uTdEmberMin;
+uniform vec3 uTdEmberMax;
+#endif
 uniform float uTdF81On;
 uniform float uTdRoofOn;
 uniform sampler2D uTdRoofTex;
@@ -138,9 +151,13 @@ float tdAmbVis(vec3 wp, vec3 nW) {
   if (uTdRoofOn < 0.5) return 1.0;
   vec2 p = wp.xz + nW.xz * 1.5;
   float y = wp.y;
+#ifdef TD_LIGHT_LITE
+  float c = tdRoofCover(p, y); // M-5b：只取中心一格（4 次取樣，原本 5 格 20 次）
+#else
   float c = 0.40 * tdRoofCover(p, y)
           + 0.15 * (tdRoofCover(p + vec2( 4.0, 0.0), y) + tdRoofCover(p + vec2(-4.0, 0.0), y)
                   + tdRoofCover(p + vec2( 0.0, 4.0), y) + tdRoofCover(p + vec2( 0.0,-4.0), y));
+#endif
   tdOpenOut = 1.0 - c;
   return mix(1.0, tdInHallAABB(wp) ? uTdHallAmb : uTdIndoorAmb, c);
 }
@@ -196,7 +213,14 @@ THREE.ShaderChunk.lights_fragment_end = `
   vec3 emb = vec3(0.0);
   vec3 embOut = vec3(0.0);
   bool tdInHallE = tdInHallAABB(tdEmWp);
+#ifdef TD_LIGHT_LITE
+  // M-5b：所有要算的炭盆光球包在一個盒子裡，盒外的片段整個迴圈跳過
+  if (all(greaterThanEqual(tdEmWp, uTdEmberMin)) && all(lessThanEqual(tdEmWp, uTdEmberMax)))
+#endif
   for (int i = 0; i < 16; i++) {
+#ifdef TD_LIGHT_LITE
+    if (i >= uTdEmberN) break;
+#endif
     vec4 e = uTdEmbers[i];
     float ew = e.w;
     if (ew < 0.0) { if (tdInHallE) continue; ew = -ew; }
@@ -416,10 +440,46 @@ function buildEmberPoolSources() {
   }
 }
 
+// M-5b：畫面外和遠處的炭盆不送進 shader。光球半徑 14 m（shader 的 d2 > 196 就不算），所以畫面外剔除不改畫面；
+// 只有超過 EMBER_FAR 的光池會消失（爐身的自發光還在）。轉頭就要換，所以每幀算，清單和暫存物件重用
+const EMBER_REACH = 14, EMBER_FAR = 250;
+const emberFrustum = new THREE.Frustum(), emberViewProj = new THREE.Matrix4();
+const emberSphere = new THREE.Sphere(new THREE.Vector3(), EMBER_REACH);
+const emberPicked = [];
+const byEmberDist = (a, b) => a.tdD2 - b.tdD2;
+function updateEmberPoolsLite() {
+  camera.updateMatrixWorld();
+  emberViewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  emberFrustum.setFromProjectionMatrix(emberViewProj);
+  emberPicked.length = 0;
+  const far2 = (EMBER_FAR + EMBER_REACH) ** 2;
+  for (const p of tdEmberSources) {
+    if (p.night && state.isDayMode) continue;
+    emberSphere.center.set(p.x, p.y, p.z);
+    p.tdD2 = camera.position.distanceToSquared(emberSphere.center);
+    if (p.tdD2 > far2 || !emberFrustum.intersectsSphere(emberSphere)) continue;
+    emberPicked.push(p);
+  }
+  emberPicked.sort(byEmberDist);
+  const n = Math.min(16, emberPicked.length);
+  const min = TD_LIGHT.uTdEmberMin.value.setScalar(1e9), max = TD_LIGHT.uTdEmberMax.value.setScalar(-1e9);
+  const arr = TD_LIGHT.uTdEmbers.value;
+  for (let i = 0; i < 16; i++) {
+    if (i >= n) { arr[i].set(0, 0, 0, 0); continue; }
+    const p = emberPicked[i];
+    arr[i].set(p.x, p.y, p.z, p.outsideOnly ? -p.w : p.w);
+    min.x = Math.min(min.x, p.x - EMBER_REACH); max.x = Math.max(max.x, p.x + EMBER_REACH);
+    min.y = Math.min(min.y, p.y - EMBER_REACH); max.y = Math.max(max.y, p.y + EMBER_REACH);
+    min.z = Math.min(min.z, p.z - EMBER_REACH); max.z = Math.max(max.z, p.z + EMBER_REACH);
+  }
+  TD_LIGHT.uTdEmberN.value = n;
+}
+
 function updateEmberPools(w) {
   if (!tdEmberSources) buildEmberPoolSources();
   const tNow = ctx.cloudUniforms.uTime.value;
   TD_LIGHT.uTdEmberFlicker.value = 0.92 + 0.08 * Math.sin(tNow * (7.0 + w.speed * 0.2));
+  if (TD_LIGHT_LITE) return updateEmberPoolsLite();
   if ((state.tdEmberFrame++ % 30) !== 0) return;
   const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
   const sorted = tdEmberSources
