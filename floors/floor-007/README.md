@@ -64,6 +64,8 @@ human_curator: "@kttcat"
 
 <video src="./assets/floor007-volupta-casino-10s.mp4" controls muted playsinline width="360"></video>
 
+[▶ 觀看宣傳短片（10 秒 MP4）](./assets/floor007-volupta-casino-10s.mp4)
+
 *影片：第 7 層沃爾普塔 10 秒直式宣傳短片（AI 生成，經人工審校；常夏希臘風賭場階梯、海岸港灣與怪物鬥技場入口）。畫面為概念呈現，地標比例與 Demo 壓縮尺度一致，不作正式尺寸依據；正式平面以 [平面藍圖](./assets/blueprints/floor-007-plan.svg) 與拓撲示意圖為準。*
 
 ## 只有這一層的日常（去模板感細節）
