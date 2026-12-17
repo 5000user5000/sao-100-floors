@@ -10,24 +10,24 @@ import { launchLinkStartLogin } from "../../shared/link-start-login.js";
 import { createPropLoader } from "./prop-loader.js";
 import { AincradClock, jstToMs, starInfo, getStarCatalog } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
-import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=m6d2";
-import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m6d2";
-import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdPropLoader } from "./materials.js?v=m6d2";
-import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, cloudPassDue, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=m6d2";
-import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, startCloudNoise, sunElevationDeg } from "./sky.js?v=m6d2";
-import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=m6d2";
-import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=m6d2";
-import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=m6d2";
-import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=m6d2";
-import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=m6d2";
-import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=m6d2";
-import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=m6d2";
-import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townSilhouetteGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m6d2";
-import { updateGroundDetailLOD } from "./zones/main-slab.js?v=m6d2";
-import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=m6d2";
-import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=m6d2";
-import { FIELD_FALLBACK } from "./zones/fields.js?v=m6d2";
-import { createQuickTwins } from "./core/quickmat.js?v=m6d2";
+import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=m6e";
+import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m6e";
+import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdPropLoader } from "./materials.js?v=m6e";
+import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, cloudPassDue, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=m6e";
+import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, startCloudNoise, sunElevationDeg } from "./sky.js?v=m6e";
+import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=m6e";
+import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=m6e";
+import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=m6e";
+import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=m6e";
+import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=m6e";
+import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=m6e";
+import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=m6e";
+import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townSilhouetteGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m6e";
+import { updateGroundDetailLOD } from "./zones/main-slab.js?v=m6e";
+import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=m6e";
+import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=m6e";
+import { FIELD_FALLBACK } from "./zones/fields.js?v=m6e";
+import { createQuickTwins } from "./core/quickmat.js?v=m6e";
 // F-10b：lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
   emberLists: { get: () => EMBER_LISTS },
@@ -260,6 +260,8 @@ function applyTdOff() {
   }
   if (TD_OFF.has("f81") && f81Node) f81Node.visible = false;
   if (TD_OFF.has("npc")) { const g = scene.getObjectByName("TD3i_NPCs"); if (g) g.visible = false; }
+  if (TD_OFF.has("rails")) for (const b of window.__td.railBatches || []) for (const o of b.objs) o.visible = false; // M-6e：量測用
+  if (TD_OFF.has("hallin")) { const h = scene.getObjectByName("TD4l_EmberHall"); if (h) for (const c of h.children) if (c.userData.tdCull === "hallInterior") c.visible = false; }
 }
 // M-1c：開機檔位在這裡套一次（像素比、雲海／後製／表面預設、天空畫質）
 window.__td.tier = { ...TIER, settings: TIER_CFG };
@@ -602,19 +604,21 @@ function buildInstancedDetails() {
   // 2. 懸橋與東側棧道欄杆柱（柱距 1.8 m、直徑 70 mm、高 1.10 m）＋頂端扶手管＋雙層 28 mm 鋼索
   const cw = runtime.zones.catwalk;
   const ww = runtime.zones.walkway;
-  const postPositions = [];
-  const railSpans = [];
+  // M-6e：欄杆柱、扶手、鋼索各切成懸橋和棧道兩批（一批散得太開，包圍球就永遠在畫面裡）
+  // 棧道的弧很長（球半徑 350 m），再分成 4 段，視錐和距離裁剪才切得掉遠的那幾段
+  const WALK_CHUNKS = 4;
+  const catPosts = [], catSpans = [], walkPostsC = [], walkSpansC = [];
   const halfCatW = (cw.w || 6.0) / 2.0 - 0.25;
   const catMinY = Math.min(cw.yStart, cw.yEnd) + 4.0;
   const catMaxY = Math.max(cw.yStart, cw.yEnd) - 4.0;
   const catSegs = Math.max(1, Math.round((catMaxY - catMinY) / 1.8));
   for (let k = 0; k <= catSegs; k++) {
     const my = catMinY + (catMaxY - catMinY) * (k / catSegs);
-    postPositions.push([-halfCatW, 0.55, -my], [halfCatW, 0.55, -my]);
+    catPosts.push([-halfCatW, 0.55, -my], [halfCatW, 0.55, -my]);
     if (k < catSegs) {
       const myNext = catMinY + (catMaxY - catMinY) * ((k + 1) / catSegs);
-      railSpans.push({ x0: -halfCatW, z0: -my, x1: -halfCatW, z1: -myNext, baseY: 0.0});
-      railSpans.push({ x0: halfCatW, z0: -my, x1: halfCatW, z1: -myNext, baseY: 0.0});
+      catSpans.push({ x0: -halfCatW, z0: -my, x1: -halfCatW, z1: -myNext, baseY: 0.0});
+      catSpans.push({ x0: halfCatW, z0: -my, x1: halfCatW, z1: -myNext, baseY: 0.0});
     }
   }
   const halfAng = (ww.arcLen / 2.0) / ww.arcR;
@@ -624,32 +628,13 @@ function buildInstancedDetails() {
   for (let k = 0; k <= WALK_SEGS; k++) {
     const ang = -halfAng + (2.0 * halfAng) * (k / WALK_SEGS);
     const px = outerPostR * Math.cos(ang), pz = -outerPostR * Math.sin(ang);
-    postPositions.push([px, ww.floorZ + 0.55, pz]);
+    (walkPostsC[Math.min(WALK_CHUNKS - 1, Math.floor(k * WALK_CHUNKS / (WALK_SEGS + 1)))] ??= []).push([px, ww.floorZ + 0.55, pz]);
     walkOuterPts.push([px, pz]);
     if (k > 0) {
       const [px0, pz0] = walkOuterPts[k - 1];
-      railSpans.push({ x0: px0, z0: pz0, x1: px, z1: pz, baseY: ww.floorZ});
+      (walkSpansC[Math.min(WALK_CHUNKS - 1, Math.floor(k * WALK_CHUNKS / (WALK_SEGS + 1)))] ??= []).push({ x0: px0, z0: pz0, x1: px, z1: pz, baseY: ww.floorZ});
     }
   }
-  const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1.10, 8), pbrMats.instancedPost, postPositions.length);
-  state.tdPostMesh = postMesh;
-  postMesh.castShadow = (state.cloudQuality === "medium" || state.cloudQuality === "high");
-  postMesh.receiveShadow = true;
-  postPositions.forEach((p, i) => {
-    dummy.position.set(p[0], p[1], p[2]);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    postMesh.setMatrixAt(i, dummy.matrix);
-});
-  postMesh.instanceMatrix.needsUpdate = true;
-  root.add(postMesh);
-
-  // 2b. 頂端扶手管（h = 1.10 m, 半徑 0.024 m）與雙層扶手鋼索（h = 0.55 / 0.85 m, 半徑 0.014 m）
-  const topRailMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.024, 0.024, 1.0, 8), pbrMats.instancedRail, railSpans.length);
-  state.tdTopRailMesh = topRailMesh;
-  topRailMesh.castShadow = (state.cloudQuality === "medium" || state.cloudQuality === "high");
-  topRailMesh.receiveShadow = true;
   const cableMat = new THREE.MeshStandardMaterial({ color: 0x8a9199, metalness: 0.85, roughness: 0.45 });
   cableMat.onBeforeCompile = (shader) => {
     shader.uniforms.uSegLen = { value: 1.80 };
@@ -723,30 +708,58 @@ function buildInstancedDetails() {
         #include <opaque_fragment>`
       );
   };
-  const cableMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 1.0, 6), cableMat, railSpans.length * 2);
-  cableMesh.castShadow = false;
-  cableMesh.receiveShadow = true;
-  let cIdx = 0;
-  railSpans.forEach((sp, idxR) => {
-    const mx = (sp.x0 + sp.x1) * 0.5, mz = (sp.z0 + sp.z1) * 0.5;
-    const len = Math.hypot(sp.x1 - sp.x0, sp.z1 - sp.z0) + 0.02;
-    const yaw = Math.atan2(sp.x1 - sp.x0, sp.z1 - sp.z0);
-    dummy.rotation.order = "YXZ";
-    dummy.rotation.set(Math.PI / 2, yaw, 0);
-    dummy.scale.set(1, len, 1);
-    dummy.position.set(mx, sp.baseY + 1.10, mz);
-    dummy.updateMatrix();
-    topRailMesh.setMatrixAt(idxR, dummy.matrix);
-    for (const hOff of [0.55, 0.85]) {
-      dummy.position.set(mx, sp.baseY + hOff, mz);
+  state.tdPostMeshes = [];
+  state.tdTopRailMeshes = [];
+  const railBatches = []; // M-6e：{ name, objs:[柱, 扶手, 鋼索] }，M-6a 的距離裁剪和 tdOff=rails 用
+  window.__td.railBatches = railBatches;
+  const buildRailBatch = (name, postPositions, railSpans) => {
+    const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1.10, 8), pbrMats.instancedPost, postPositions.length);
+    state.tdPostMeshes.push(postMesh);
+    postMesh.castShadow = (state.cloudQuality === "medium" || state.cloudQuality === "high");
+    postMesh.receiveShadow = true;
+    postPositions.forEach((p, i) => {
+      dummy.position.set(p[0], p[1], p[2]);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
-      cableMesh.setMatrixAt(cIdx++, dummy.matrix);
-    }
-});
-  topRailMesh.instanceMatrix.needsUpdate = true;
-  cableMesh.instanceMatrix.needsUpdate = true;
-  root.add(topRailMesh);
-  root.add(cableMesh);
+      postMesh.setMatrixAt(i, dummy.matrix);
+  });
+    postMesh.instanceMatrix.needsUpdate = true;
+    root.add(postMesh);
+
+    // 2b. 頂端扶手管（h = 1.10 m, 半徑 0.024 m）與雙層扶手鋼索（h = 0.55 / 0.85 m, 半徑 0.014 m）
+    const topRailMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.024, 0.024, 1.0, 8), pbrMats.instancedRail, railSpans.length);
+    state.tdTopRailMeshes.push(topRailMesh);
+    topRailMesh.castShadow = (state.cloudQuality === "medium" || state.cloudQuality === "high");
+    topRailMesh.receiveShadow = true;
+    const cableMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 1.0, 6), cableMat, railSpans.length * 2);
+    cableMesh.castShadow = false;
+    cableMesh.receiveShadow = true;
+    let cIdx = 0;
+    railSpans.forEach((sp, idxR) => {
+      const mx = (sp.x0 + sp.x1) * 0.5, mz = (sp.z0 + sp.z1) * 0.5;
+      const len = Math.hypot(sp.x1 - sp.x0, sp.z1 - sp.z0) + 0.02;
+      const yaw = Math.atan2(sp.x1 - sp.x0, sp.z1 - sp.z0);
+      dummy.rotation.order = "YXZ";
+      dummy.rotation.set(Math.PI / 2, yaw, 0);
+      dummy.scale.set(1, len, 1);
+      dummy.position.set(mx, sp.baseY + 1.10, mz);
+      dummy.updateMatrix();
+      topRailMesh.setMatrixAt(idxR, dummy.matrix);
+      for (const hOff of [0.55, 0.85]) {
+        dummy.position.set(mx, sp.baseY + hOff, mz);
+        dummy.updateMatrix();
+        cableMesh.setMatrixAt(cIdx++, dummy.matrix);
+      }
+  });
+    topRailMesh.instanceMatrix.needsUpdate = true;
+    cableMesh.instanceMatrix.needsUpdate = true;
+    root.add(topRailMesh);
+    root.add(cableMesh);
+    railBatches.push({ name, objs: [postMesh, topRailMesh, cableMesh] });
+  };
+  buildRailBatch("catwalk", catPosts, catSpans);
+  for (let c = 0; c < WALK_CHUNKS; c++) if (walkPostsC[c]?.length) buildRailBatch("walkway" + c, walkPostsC[c], walkSpansC[c] || []);
   dummy.scale.set(1, 1, 1);
   dummy.rotation.order = "XYZ";
 
@@ -2122,6 +2135,8 @@ function buildCullList() {
   // 餘燼亭室內的東西（提燈、火盆、掛燈、櫃台陳設）：外殼、屋頂、牆、窗、煙囪不在內
   const hall = scene.getObjectByName("TD4l_EmberHall");
   add("hallInterior", hall ? hall.children.filter((c) => c.userData.tdCull === "hallInterior") : [], cfg.hall);
+  // 欄杆（M-6e：懸橋、棧道各一批，每批的柱、扶手、鋼索一起關）
+  for (const b of window.__td.railBatches || []) add("rails-" + b.name, b.objs, cfg.rails);
   return list;
 }
 function updateDrawDistance(dt) {

@@ -1,5 +1,5 @@
 // F-10f：froststeel-cistern。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
-import { ctx } from "../core/ctx.js?v=m6d2";
+import { ctx } from "../core/ctx.js?v=m6e";
 
 export default {
   id: "froststeel-cistern",

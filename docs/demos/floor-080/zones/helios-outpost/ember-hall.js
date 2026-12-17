@@ -1,10 +1,10 @@
 // F-10f：餘燼亭（helios-outpost 內的大廳）：尺寸常數、配置、幾何、燈光、道具。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { ctx, scene } from "../../core/ctx.js?v=m6d2";
-import { TD_GLASS, TD_LIGHT, tdAttachLight } from "../../lighting.js?v=m6d2";
-import { makeSurfaceMat, pbrMats } from "../../materials.js?v=m6d2";
-import { tdHallAddBox, tdHallBoxes } from "../../collision.js?v=m6d2";
+import { ctx, scene } from "../../core/ctx.js?v=m6e";
+import { TD_GLASS, TD_LIGHT, tdAttachLight } from "../../lighting.js?v=m6e";
+import { makeSurfaceMat, pbrMats } from "../../materials.js?v=m6e";
+import { tdHallAddBox, tdHallBoxes } from "../../collision.js?v=m6e";
 
 // TD-4l：餘燼亭室內大廳尺寸總表（map (x, y) = Three.js (x, -z)；y_abs 為絕對高度，townY = 0.4）
 const HALL = {
@@ -683,7 +683,6 @@ function buildHallLighting() {
   const lampHalo = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), lampHaloMat, 8);
   lampHalo.renderOrder = 11;
   lampHalo.userData.tdSkipRoofBake = true;
-  lampHalo.frustumCulled = false;
   { let hi = 0; for (const my of lampYs) for (const x of lampXs) { m4.makeTranslation(x, 6.4, -my); lampHalo.setMatrixAt(hi++, m4); } }
   lampHalo.instanceMatrix.needsUpdate = true;
   hallShellGroup.add(lampHalo);
@@ -759,7 +758,7 @@ function buildHallLighting() {
   });
   hallShellGroup.add(chainInst);
   [shadeInst, bulbInst, bowlInst, coalInst, lanBody, lanGlow, chainInst].forEach((m) => {
-    m.instanceMatrix.needsUpdate = true; m.frustumCulled = false;
+    m.instanceMatrix.needsUpdate = true; // M-6e：位置固定，恢復視錐裁剪
     m.userData.tdSkipRoofBake = true;
   });
   window.__tdTune.hall = { bulbInst, coalInst, lanGlow, lampHaloMat, doorMesh };

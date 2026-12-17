@@ -1,12 +1,12 @@
 // F-10e：角色與動態物件（NPC、遊隼、冰晶、風向裝置）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=m6d2";
-import { TD_LIGHT, tdAttachLight, updateEmberPools } from "./lighting.js?v=m6d2";
-import { makeSurfaceMat, pbrMats } from "./materials.js?v=m6d2";
-import { raycaster, walkColliders } from "./collision.js?v=m6d2";
-import { cloudUniforms } from "./core/post.js?v=m6d2";
-import { TIER_CFG } from "./tier.js?v=m6d2";
+import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=m6e";
+import { TD_LIGHT, tdAttachLight, updateEmberPools } from "./lighting.js?v=m6e";
+import { makeSurfaceMat, pbrMats } from "./materials.js?v=m6e";
+import { raycaster, walkColliders } from "./collision.js?v=m6e";
+import { cloudUniforms } from "./core/post.js?v=m6e";
+import { TIER_CFG } from "./tier.js?v=m6e";
 
 // S-10 第 4 節固定站位（座標一個都不能改）＋ 8 名一般客人（站桌端或圍爐，poseType 1，不新增坐姿）
 const TD_HALL_NPCS = {
@@ -395,7 +395,7 @@ function buildMotionActors() {
     const st = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), steamMat, STEAM_N);
     st.castShadow = false;
     st.receiveShadow = false;
-    st.frustumCulled = false;
+    st.boundingSphere = new THREE.Sphere(new THREE.Vector3(40.0, 5.0, 840.0), 8.0); // M-6e：粒子會動，自動算的只算一次，所以給固定的球（中心 (40, 5, 840)、半徑 8）
     st.userData.tdSkipRoofBake = true;
     for (let i = 0; i < STEAM_N; i++) {
       motionSteamParticles.push({ age: (i / STEAM_N) * 6.1, seed: ((i * 17 + 5) % 23) / 23, jx: (((i * 7) % 11) / 11 - 0.5) * 0.5, jz: (((i * 13) % 9) / 9 - 0.5) * 0.5 });

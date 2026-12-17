@@ -1,10 +1,10 @@
 // F-10c：後製（品質預設、render target、bloom 鏈、合成）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL } from "../cinema-chunks.js";
-import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=m6d2";
-import { sunLight } from "../lighting.js?v=m6d2";
-import { pbrMats, pbrSuites } from "../materials.js?v=m6d2";
-import { TIER, TIER_CFG } from "../tier.js?v=m6d2";
+import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=m6e";
+import { sunLight } from "../lighting.js?v=m6e";
+import { pbrMats, pbrSuites } from "../materials.js?v=m6e";
+import { TIER, TIER_CFG } from "../tier.js?v=m6e";
 
 // M-5a：場景和 bloom 的 render target 用「CSS 尺寸 × 比例」，最後的 composite 放大到畫布。
 // high／medium（和不分級的 tdQ／tdFreeze）跟畫布像素比一樣；?tdScale= 強制指定。開機定案，之後不改
@@ -74,8 +74,8 @@ function applySurfaceQuality(tier) {
     if (u.uQFlake) u.uQFlake.value = sp.flake;
   }
   const railCast = (tier === "medium" || tier === "high");
-  if (typeof state.tdPostMesh !== "undefined" && state.tdPostMesh) state.tdPostMesh.castShadow = railCast;
-  if (typeof state.tdTopRailMesh !== "undefined" && state.tdTopRailMesh) state.tdTopRailMesh.castShadow = railCast;
+  for (const m of state.tdPostMeshes || []) m.castShadow = railCast; // M-6e：欄杆柱、扶手各兩批（懸橋、棧道）
+  for (const m of state.tdTopRailMeshes || []) m.castShadow = railCast;
   window.__td.anisotropy = maxA;
   window.__td.surfaceQuality = tier;
 }
