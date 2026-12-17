@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { createAincradMoodUniforms } from "../cinema-chunks.js";
 
 // M-5c：不用對數深度（每個材質寫 gl_FragDepth 會讓 early-Z 失效）。也不用反向深度：共用天空的星星寫在 z = w × 0.99999
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+// M-5e：畫布不要 MSAA。場景全畫在 render target 上，畫布只收最後一張全螢幕四邊形，沒有邊可以抗鋸齒
+const renderer = new THREE.WebGLRenderer({ antialias: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;

@@ -123,6 +123,16 @@ function syncSceneRTQuality() {
   }
 }
 
+// M-5e：low／mobile 檔位（開機定案）雲海 RT 有上限，而且隔幀才畫一次雲（沿用 cloudPrevRT 的時間混合）。
+// 不分級的 tdQ／tdFreeze（TIER_CFG 是 null）和 high／medium 完全不變
+const LOW_CLOUD_TIER = Boolean(TIER_CFG) && (TIER.tier === "low" || TIER.tier === "mobile");
+const CLOUD_RT_CAP = [480, 270];
+let cloudPassTick = 0;
+function cloudPassDue() {
+  if (!LOW_CLOUD_TIER) return true;
+  return (cloudPassTick++ & 1) === 0;
+}
+
 function resizeCloudTargets() {
   const [w, h] = sceneSize();
   window.__td.sceneSize = [w, h];
@@ -137,8 +147,14 @@ function resizeCloudTargets() {
   compositeMat.uniforms.uStretch.value.set(2.0 / camera.projectionMatrix.elements[0], 2.0 / camera.projectionMatrix.elements[5]);
   const preset = CLOUD_PRESETS[state.cloudQuality] || CLOUD_PRESETS.medium;
   const sc = Math.max(0.25, preset.resScale || 0.5);
-  const cw = Math.max(160, Math.floor(innerWidth * sc));
-  const ch = Math.max(90, Math.floor(innerHeight * sc));
+  let cw = Math.max(160, Math.floor(innerWidth * sc));
+  let ch = Math.max(90, Math.floor(innerHeight * sc));
+  if (LOW_CLOUD_TIER) { // M-5e：低檔位的雲海和光柱 RT 長寬比不變，最大 480×270
+    const k = Math.min(1, CLOUD_RT_CAP[0] / cw, CLOUD_RT_CAP[1] / ch);
+    cw = Math.max(160, Math.floor(cw * k));
+    ch = Math.max(90, Math.floor(ch * k));
+  }
+  cloudPassTick = 0; // RT 改了大小內容就清掉了，下一幀一定要畫
   state.cloudRT.setSize(cw, ch);
   state.cloudPrevRT.setSize(cw, ch);
   state.shaftRT.setSize(cw, ch);
@@ -400,4 +416,4 @@ const compositeMat = new THREE.ShaderMaterial({
 const compositeScene = new THREE.Scene();
 compositeScene.add(new THREE.Mesh(postGeo, compositeMat));
 
-export { CLOUD_PRESETS, POST_PRESETS, TD_DEPTH_GLSL, _prevViewProj, applySurfaceQuality, cloudUniforms, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality };
+export { CLOUD_PRESETS, POST_PRESETS, TD_DEPTH_GLSL, _prevViewProj, applySurfaceQuality, cloudUniforms, compositeMat, cloudPassDue, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality };
