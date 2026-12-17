@@ -31,7 +31,7 @@
 // 7. The panel is a modal with a Tab focus trap, Escape to close, and focus
 //    restored to the element that opened it.
 export const LOTS=[{id:'ping',name:'平潮',p:.65,odds:1.4},{id:'zhang',name:'漲潮',p:.50,odds:1.9},{id:'an',name:'暗潮',p:.30,odds:3.2}];
-export const GEAR=[{id:'cloak',name:'抗火披風',price:800},{id:'sword',name:'破勢劍',price:1500},{id:'crystal',name:'回復水晶',price:300}];
+export const GEAR=[{id:'cloak',name:'抗火披風',price:800},{id:'cloak_tribra',name:'耐熱披風・特里布拉製',price:0,hidden:true},{id:'sword',name:'破勢劍',price:1500},{id:'crystal',name:'回復水晶',price:300}];
 export const DETERMINISTIC=[{id:'tutorial',name:'潮汐教學局',amount:100},{id:'chamber',name:'密室查扣',amount:300},{id:'arena_quest',name:'鬥技場委託',amount:400},{id:'explore',name:'探索潮汐碎片',amount:300},{id:'life',name:'生活技能委託',amount:300},{id:'broker',name:'情報販子委託',amount:300}]; // total 1700 / gear 2300 = 73.9%
 export const INFO_COST=10, INFO_BONUS=.10, DAILY_INFO_CAP=10, DAILY_WAGER_CAP=2000;
 export const SAVE_KEY='floor007-casino-v1';
@@ -227,8 +227,8 @@ export function createCasino({getChips,onChips,onStatus,grantGear,rng=Math.rando
    <p>骰子（provisional 防套利）：金區 0.48–0.52 ×${DICE.goldOdds}、近區 0.42–0.58 ×${DICE.nearOdds}，停點另加 ±0.10 隨機滑移，完美停點期望約 ${diceExpectedAtPerfectAim().toFixed(2)}，節奏再準也刷不出正期望。</p>
    <p>21點：先發牌看自己的牌與莊家明牌，再決定要牌／停牌；派彩 ×${BJ_PAYOUT_ODDS}、和局退注（provisional）。<br><button id="cBjDeal" type="button">21點・發牌</button><button data-bj="hit" type="button">要牌</button><button data-bj="stand" type="button">停牌</button><span id="cBjHand" aria-live="polite"></span></p>
    <p id="cMsg">每局獨立，機率公開。先選籤與注碼，再按確認下注。</p>
-   <h3>確定收入（預設未解鎖，完成對應委託由主程式解鎖）</h3>${DETERMINISTIC.map(s=>`<button data-claim="${s.id}">${s.name} +${s.amount}</button>`).join('')}
-   <h3>兌換櫃</h3>${GEAR.map(g=>`<button data-gear="${g.id}">${g.name} ${g.price}</button>`).join('')}<p id="cGate">${owned.has('cloak')||owned.has('cloak_tribra')?'✅ 抗火裝集齊，可挑戰火龍。':'未集齊抗火裝，Boss 打不贏。'}</p>`;
+   <h3>確定收入（目前可達700 VC；其餘預設未解鎖，完成對應委託由主程式解鎖）</h3>${DETERMINISTIC.map(s=>`<button data-claim="${s.id}">${s.name} +${s.amount}</button>`).join('')}
+   <h3>兌換櫃</h3>${GEAR.filter(g=>!g.hidden).map(g=>`<button data-gear="${g.id}">${g.name} ${g.price}</button>`).join('')}<p id="cGate">${owned.has('cloak')||owned.has('cloak_tribra')?'✅ 抗火裝集齊，可挑戰火龍。':'未集齊抗火裝，Boss 打不贏。'}</p>`;
    document.body.append(p); let bet=50,selectedLot=null,dicePos=null,diceStart=0;
    const msg=t=>{p.querySelector('#cMsg').textContent=t;p.querySelector('#cBal').textContent=chipsNow();onStatus&&onStatus(t);refresh()};
    const refresh=()=>{ p.querySelector('#cBal').textContent=chipsNow();
