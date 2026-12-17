@@ -237,3 +237,10 @@ body.clean #craftStrip,body.clean #gatherPrompt,body.bird #gatherPrompt,body.bir
 #questBox.q-min ul{display:none}
 body.hall #questBox{display:none}
 #toast.good{border-color:#9fd89a;color:#d8f5d0}
+/* 導覽錄影模式（?record=tour，tour.js）：收掉除錯與操作介面，加淡入淡出與片頭標題 */
+body.rec #fps,body.rec #controls,body.rec #toast,body.rec #npcTalk,body.rec #loading,body.rec #info,body.rec #viewbar,body.rec #title,body.rec .box{display:none!important}
+#recFade{position:fixed;inset:0;background:#05070a;pointer-events:none;z-index:50;opacity:0}
+#recTitle{position:fixed;left:0;right:0;top:34%;text-align:center;pointer-events:none;z-index:51;opacity:0;color:#f4ead2;text-shadow:0 2px 18px rgba(0,0,0,.75)}
+#recTitle b{display:block;font-size:64px;letter-spacing:.18em;font-weight:600}
+#recTitle span{display:block;margin-top:10px;font-size:22px;letter-spacing:.42em;opacity:.85}
+#recTitle i{display:block;margin-top:18px;font-style:normal;font-size:20px;letter-spacing:.2em;opacity:.7}

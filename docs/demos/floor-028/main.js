@@ -38,6 +38,9 @@ const SHARED = {
 const QS = new URLSearchParams(location.search);
 // boss.html 與 index.html 共用這支程式：Boss 頁（body[data-page=boss]）不建狼之原與黑岩關，只建狼王的大廳
 const BOSS_PAGE = document.body.dataset.page === 'boss';
+const TOUR_ON = QS.get('record') === 'tour';          // 導覽錄影模式（tour.js；平常不載入）
+let tour = null;
+if (TOUR_ON) document.body.classList.add('rec', ...(BOSS_PAGE ? [] : ['clean']));   // Boss 頁留著 Boss 血條與隊伍
 // Boss 頁只放用得到的介面元素；找不到的 id 回傳一個不在畫面上的空元素（canvas，連 getContext 都能呼叫），寫入無害
 const NO_EL = document.createElement('canvas');
 const $ = (id) => document.getElementById(id) || NO_EL;
@@ -1091,10 +1094,12 @@ function updatePlayer(dt) {
     if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
     if (touchMove.id !== null) { ix += touchMove.x; iz -= touchMove.y; }
   }
+  const tin = tour ? tour.input(cam.yaw) : null;
+  if (tin) { ix += tin.ix; iz += tin.iz; }
   const len = Math.hypot(ix, iz);
   S.surface = surfaceAt(player.x, player.z);
   const inWater = S.surface === 'water';
-  const wantRun = (keys.has('ShiftLeft') || keys.has('ShiftRight') || (touchMove.id !== null && len > 0.95)) && !inWater;
+  const wantRun = (tin?.run || keys.has('ShiftLeft') || keys.has('ShiftRight') || (touchMove.id !== null && len > 0.95)) && !inWater;
   let target = 0, mx = 0, mz = 0;
   if (len > 0.05) {
     const n = Math.min(1, len);
@@ -1536,6 +1541,7 @@ let fpsAcc = 0, fpsN = 0;
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   const t = clock.elapsedTime;
+  if (tour) tour.update(dt);
   if (!S.blocked && view.mode === 'walk') {        // 選單開著或鳥瞰觀測時暫停模擬（只繼續渲染）
     if (player.active && !S.won) S.runTime += dt;
     S.simT += dt;
@@ -1628,7 +1634,7 @@ if (BOSS_PAGE) {
     boss.warmup(() => renderer.compile(scene, camera));
     $('loading').classList.add('hide'); $('bossBrief').classList.add('show');
   });
-} else if (QS.get('from') === 'boss') {
+} else if (QS.get('from') === 'boss' || TOUR_ON) {
   // 從 Boss 頁回來：跳過登入與說明卡，站在黑岩關廣場西側、面向北城門
   player.x = TOWN.plaza[0] - 6; player.z = TOWN.plaza[1] - 2; player.heading = Math.PI; cam.yaw = 0; cam.pitch = 0.12; cam.dist = 6.2;
   player.active = true;
@@ -1636,8 +1642,18 @@ if (BOSS_PAGE) {
   toast('回到黑岩關');
 }
 updateCamera(1); camera.position.set(player.x + Math.sin(cam.yaw) * cam.dist, heightAt(player.x, player.z) + 4, player.z + Math.cos(cam.yaw) * cam.dist);
+if (TOUR_ON) {
+  import('./tour.js').then(({ createTour }) => {
+    tour = createTour({
+      page: BOSS_PAGE ? 'boss' : 'index', player, cam, P, S, npcs, inn, packs, boss, town: world.town, startAttack, innAct, enterBoss, heightAt, $,
+      snapCamera: () => updateCamera(1), cliffReady: () => !!scenery.cliff?.ready
+    });
+    window.__tour = tour;
+    if (QS.has('autoplay')) tour.start();
+  });
+}
 requestAnimationFrame(frame);
-if (BOSS_PAGE || QS.get('from') === 'boss') { /* 不走 LINK START */ }
+if (BOSS_PAGE || TOUR_ON || QS.get('from') === 'boss') { /* 不走 LINK START */ }
 else if (QS.has('nologin')) showBriefing();
 else {
   import(SHARED.linkStartLogin)
