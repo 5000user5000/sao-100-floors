@@ -630,7 +630,7 @@ export async function startWorld() {
     0.42,
     'rgba(220, 235, 231, 0.30)'
   );
-  const steamCount = 112;
+  const steamCount = 128;
   const steamGeo = new THREE.BufferGeometry();
   const steamPos = new Float32Array(steamCount * 3);
   const steamVel = new Float32Array(steamCount);
@@ -661,7 +661,7 @@ export async function startWorld() {
   scene.add(steamParticles);
 
   // Inner enveloping disinfection mist: focused along the center sightline, fades in smoothly as the player enters
-  const innerSteamCount = 80;
+  const innerSteamCount = 96;
   const innerSteamGeo = new THREE.BufferGeometry();
   const innerSteamPos = new Float32Array(innerSteamCount * 3);
   const innerSteamVel = new Float32Array(innerSteamCount);
@@ -895,7 +895,14 @@ export async function startWorld() {
   let soundOn = true;
   let fallbackActive = false;
   let ac = null, sfxMaster = null, fallbackGain = null, fallbackFilter = null, fallbackOsc = null;
+  let steamLoopSrc = null, steamLoopFilter = null, steamLoopGain = null;
   let currentBgmTrack = 'town';
+  let lastBgmIntensity = 1.0;
+  let fumigationSfxUntil = 0;
+
+  const STEAM_LOOP_MAX_GAIN = 0.06; // subtle continuous corridor mist
+  const BGM_DUCK_MIN = 0.55;        // shared BGM intensity at full corridor depth
+  const BGM_DUCK_THRESHOLD = 0.025; // only re-fade BGM when target shifts noticeably
 
   const bgm = new BgmCrossfader({
     tracks: {
@@ -942,7 +949,7 @@ export async function startWorld() {
       filter.type = 'lowpass';
       filter.frequency.value = 320;
       const gain = ctx.createGain();
-      gain.gain.value = 0.035;
+      gain.gain.value = soundOn ? 0.032 * lastBgmIntensity : 0;
       osc.connect(filter).connect(gain).connect(sfxMaster);
       osc.start();
       fallbackOsc = osc;
@@ -951,26 +958,62 @@ export async function startWorld() {
     } catch { /* optional fallback */ }
   }
 
+  function ensureSteamLoop() {
+    if (!audioActivated || steamLoopSrc) return;
+    const ctx = ensureWebAudio();
+    if (!ctx) return;
+    try {
+      const len = Math.floor(ctx.sampleRate * 3.0);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      const xf = Math.min(256, Math.floor(len * 0.02));
+      for (let i = 0; i < xf; i++) {
+        const w = i / xf;
+        data[i] = data[i] * w + data[len - xf + i] * (1 - w);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 960;
+      bp.Q.value = 1.05;
+
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+
+      src.connect(bp).connect(gain).connect(sfxMaster);
+      src.start();
+
+      steamLoopSrc = src;
+      steamLoopFilter = bp;
+      steamLoopGain = gain;
+    } catch { /* optional continuous steam bed */ }
+  }
+
   function playFumigationSfx() {
     if (!audioActivated || !soundOn) return;
     const ctx = ensureWebAudio();
     if (!ctx) return;
     const t = ctx.currentTime;
-    // Soft steam hiss (bandpass noise)
-    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1.4), ctx.sampleRate);
+    fumigationSfxUntil = performance.now() + 2100;
+    // Denser steam hiss (bandpass noise)
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 2.05), ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1600, t);
-    bp.frequency.exponentialRampToValueAtTime(750, t + 1.2);
-    bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(1650, t);
+    bp.frequency.exponentialRampToValueAtTime(720, t + 1.85);
+    bp.Q.value = 1.15;
     const sg = ctx.createGain();
     sg.gain.setValueAtTime(0.001, t);
-    sg.gain.exponentialRampToValueAtTime(0.14, t + 0.18);
-    sg.gain.exponentialRampToValueAtTime(0.0005, t + 1.35);
+    sg.gain.exponentialRampToValueAtTime(0.17, t + 0.22);
+    sg.gain.exponentialRampToValueAtTime(0.0005, t + 1.98);
     src.connect(bp).connect(sg).connect(sfxMaster);
     src.start(t);
 
@@ -1026,9 +1069,46 @@ export async function startWorld() {
     $('audio-banner').classList.add('hidden');
     document.body.classList.add('audio-activated');
     ensureWebAudio();
+    ensureSteamLoop();
     bgm.unlock();
     bgm.play(currentBgmTrack, { fadeInMs: 2200 });
     updateBgmHud();
+  }
+
+  function updateSceneAudioMix(gateSteamDepth, outerMix) {
+    const sfxDuck = (audioActivated && soundOn && performance.now() < fumigationSfxUntil) ? 0.8 : 0;
+    const duckDepth = Math.max(gateSteamDepth, sfxDuck);
+    const targetBgmIntensity = lerp(1.0, BGM_DUCK_MIN, duckDepth);
+
+    // Continuous corridor steam bed (smooth WebAudio ramp, zero per-frame node creation)
+    if (steamLoopGain && steamLoopFilter && ac) {
+      const now = ac.currentTime;
+      const targetSteamGain = (audioActivated && soundOn) ? gateSteamDepth * STEAM_LOOP_MAX_GAIN : 0;
+      const targetSteamFreq = lerp(820, 1140, gateSteamDepth);
+      steamLoopGain.gain.setTargetAtTime(targetSteamGain, now, targetSteamGain > 0 ? 0.22 : 0.16);
+      steamLoopFilter.frequency.setTargetAtTime(targetSteamFreq, now, 0.28);
+    }
+
+    // Scene audio priority: duck shared BGM smoothly when corridor steam or gate SFX is active
+    if (audioActivated && soundOn) {
+      const atRestEndpoint = (targetBgmIntensity >= 1.0 - 0.0005 && lastBgmIntensity < 1.0 - 0.0005)
+        || (targetBgmIntensity <= BGM_DUCK_MIN + 0.001 && lastBgmIntensity > BGM_DUCK_MIN + 0.001);
+      if (Math.abs(targetBgmIntensity - lastBgmIntensity) >= BGM_DUCK_THRESHOLD || atRestEndpoint) {
+        const fadeMs = targetBgmIntensity < lastBgmIntensity ? 650 : 850;
+        lastBgmIntensity = targetBgmIntensity;
+        bgm.setIntensity(targetBgmIntensity, fadeMs);
+      }
+    }
+
+    // Update fallback synthetic tone subtly by zone and duck alongside shared BGM
+    if (fallbackOsc && fallbackFilter && fallbackGain && ac) {
+      const targetFreq = outerMix > 0.5 ? 78 : 132;
+      const targetCut = outerMix > 0.5 ? 210 : 420;
+      const targetFallbackGain = (audioActivated && soundOn) ? 0.032 * targetBgmIntensity : 0;
+      fallbackOsc.frequency.setTargetAtTime(targetFreq, ac.currentTime, 0.35);
+      fallbackFilter.frequency.setTargetAtTime(targetCut, ac.currentTime, 0.35);
+      fallbackGain.gain.setTargetAtTime(targetFallbackGain, ac.currentTime, 0.25);
+    }
   }
 
   function switchZoneBgm(trackId) {
@@ -1215,8 +1295,12 @@ export async function startWorld() {
       return;
     }
     soundOn = !soundOn;
+    if (!soundOn) fumigationSfxUntil = 0;
     bgm.setMuted(!soundOn);
     if (sfxMaster) sfxMaster.gain.value = soundOn ? 0.85 : 0;
+    if (!soundOn && steamLoopGain && ac) {
+      steamLoopGain.gain.setTargetAtTime(0, ac.currentTime, 0.05);
+    }
     updateBgmHud();
   });
 
@@ -1345,7 +1429,7 @@ export async function startWorld() {
       scene.fog.color.lerp(gateFogCol, inGateFactor * 0.52);
     }
     const baseDensity = lerp(SPEC.zones.plaza.fogDensity, SPEC.zones.belt.fogDensity + deeperBelt * 0.012, outerMix);
-    scene.fog.density = Math.max(baseDensity, baseDensity + gateSteamDepth * 0.017 + inGateFactor * steamBoost * 0.014);
+    scene.fog.density = Math.max(baseDensity, baseDensity + gateSteamDepth * 0.024 + inGateFactor * steamBoost * 0.019);
     scene.background.copy(scene.fog.color);
 
     // 3) Fumigation Gate transition detection, steam surge, bell & BGM crossfade
@@ -1372,14 +1456,8 @@ export async function startWorld() {
       lastZoneKey = newZone;
     }
 
-    // Update fallback synthetic tone subtly by zone
-    if (fallbackOsc && fallbackFilter && fallbackGain && ac) {
-      const targetFreq = outerMix > 0.5 ? 78 : 132;
-      const targetCut = outerMix > 0.5 ? 210 : 420;
-      fallbackOsc.frequency.setTargetAtTime(targetFreq, ac.currentTime, 0.35);
-      fallbackFilter.frequency.setTargetAtTime(targetCut, ac.currentTime, 0.35);
-      fallbackGain.gain.setTargetAtTime(soundOn ? 0.032 : 0, ac.currentTime, 0.25);
-    }
+    // Continuous corridor steam bed, scene-priority BGM ducking & fallback bed sync
+    updateSceneAudioMix(gateSteamDepth, outerMix);
 
     // 4) World animations (Transfer Gate, Fumigation Steam & Bell, Bioluminescence, Spores)
     portalRing.rotation.z = elapsed * 0.28;
@@ -1392,14 +1470,14 @@ export async function startWorld() {
 
     const steamSpeed = 1 + steamBoost * 1.45 + gateSteamDepth * 0.95;
     steamMat.opacity = clamp(
-      0.22 + gateSteamDepth * 0.22 + (0.35 + 0.65 * inGateFactor) * steamBoost * 0.12,
+      0.22 + gateSteamDepth * 0.36 + (0.35 + 0.65 * inGateFactor) * steamBoost * 0.16,
       0.20,
-      0.52
+      0.68
     );
     steamMat.size = lerp(isPortrait ? 1.02 : 1.28, isPortrait ? 1.32 : 1.72, gateSteamDepth)
       + steamBoost * (isPortrait ? 0.08 : 0.14);
 
-    const innerOpacity = clamp(gateSteamDepth * 0.38 + inGateFactor * steamBoost * 0.14, 0, 0.46);
+    const innerOpacity = clamp(gateSteamDepth * 0.52 + inGateFactor * steamBoost * 0.18, 0, 0.60);
     innerSteamMat.opacity = innerOpacity;
     innerSteamMat.size = lerp(isPortrait ? 0.92 : 1.18, isPortrait ? 1.18 : 1.52, gateSteamDepth)
       + steamBoost * (isPortrait ? 0.06 : 0.12);
