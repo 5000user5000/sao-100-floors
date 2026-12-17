@@ -67,9 +67,15 @@ const TD_GLASS = {
   uGlassSkyBoost: { value: 12.0 },
 };
 window.__tdTune = { TD_GLASS, TD_LIGHT };
-function tdSetGlassSky(isDay) {
-  if (isDay) { TD_GLASS.uGlassZen.value.set(0.04, 0.07, 0.13); TD_GLASS.uGlassHor.value.set(0.36, 0.41, 0.48); TD_GLASS.uGlassSkyBoost.value = 12.0; }
-  else { TD_GLASS.uGlassZen.value.set(0.005, 0.009, 0.022); TD_GLASS.uGlassHor.value.set(0.025, 0.045, 0.09); TD_GLASS.uGlassSkyBoost.value = 60.0; }
+// F-2c：w＝白天權重（1＝白天、0＝夜晚、中間依太陽仰角連續內插）；端點的數字跟以前的二選一完全一樣
+function tdSetGlassSky(w) {
+  if (w >= 1) { TD_GLASS.uGlassZen.value.set(0.04, 0.07, 0.13); TD_GLASS.uGlassHor.value.set(0.36, 0.41, 0.48); TD_GLASS.uGlassSkyBoost.value = 12.0; }
+  else if (w <= 0) { TD_GLASS.uGlassZen.value.set(0.005, 0.009, 0.022); TD_GLASS.uGlassHor.value.set(0.025, 0.045, 0.09); TD_GLASS.uGlassSkyBoost.value = 60.0; }
+  else {
+    TD_GLASS.uGlassZen.value.set(0.005 + (0.04 - 0.005) * w, 0.009 + (0.07 - 0.009) * w, 0.022 + (0.13 - 0.022) * w);
+    TD_GLASS.uGlassHor.value.set(0.025 + (0.36 - 0.025) * w, 0.045 + (0.41 - 0.045) * w, 0.09 + (0.48 - 0.09) * w);
+    TD_GLASS.uGlassSkyBoost.value = 60.0 + (12.0 - 60.0) * w;
+  }
 }
 function tdAttachLight(mat) {
   if (!mat || mat.userData.tdLight) return;
@@ -516,9 +522,9 @@ function syncLampNightVisuals(nightFactor) {
 
 // F-2a：霧濃度和飽和度＝日夜基準值 × 天氣倍率（晴天倍率是 1）
 function applyWeatherMood() {
-  const isDay = state.isDayMode, w = ctx.weather;
-  ctx.compositeMat.uniforms.uHazeSigma.value = (isDay ? (1.0 / 1400.0) : (1.0 / 2600.0)) * (w?.fogMul ?? 1);
-  if (moodUniforms.uSat) moodUniforms.uSat.value = (isDay ? 0.78 : 0.85) * (w?.satMul ?? 1);
+  const dw = state.dayW, w = ctx.weather;
+  ctx.compositeMat.uniforms.uHazeSigma.value = dayMix(1.0 / 2600.0, 1.0 / 1400.0, dw) * (w?.fogMul ?? 1);
+  if (moodUniforms.uSat) moodUniforms.uSat.value = dayMix(0.85, 0.78, dw) * (w?.satMul ?? 1);
 }
 
 // F-2a：色溫偏移（ctx.weather.kelvinShift，正值＝偏冷）。回傳保持亮度的線性 RGB 乘數；偏移 0 時回傳 null，晴天不碰任何顏色
@@ -540,16 +546,36 @@ function weatherTint(baseKelvin) {
   return r.map((v) => v / y);
 }
 
+// F-2c：日夜轉換連續化。曝光、霧、環境光、飽和度、半球光地面色、玻璃天空色，依太陽仰角在 F2C_EL_DAY～F2C_EL_NIGHT 之間線性內插；
+// 端點（≥ F2C_EL_DAY 和 ≤ F2C_EL_NIGHT）的數字跟以前的二選一完全一樣。二值的 state.isDayMode（−4°／−2° 遲滯）只留給路燈開關、按鈕狀態、光柱和神光開關。
+// 區間為什麼不是 TECH 寫的 +2°～−6°：驗收要求 600 倍速、每 0.25 s 取樣時曝光相鄰差 ≤ 0.05；那個速度下每筆太陽約走 0.65～1.1°，
+// 曝光總共差 0.93，所以區間至少要 21° 左右（線性）；8° 的區間最小也是每筆 0.1。鎖定時刻最低的白天是 DUSK（+5.94°）、最高的夜晚是 NIGHT（−32.4°），都在區間外，畫面不變。
+const F2C_EL_DAY = 5, F2C_EL_NIGHT = -17;
+function dayWeight(elDeg) {
+  if (elDeg >= F2C_EL_DAY) return 1;
+  if (elDeg <= F2C_EL_NIGHT) return 0;
+  return (elDeg - F2C_EL_NIGHT) / (F2C_EL_DAY - F2C_EL_NIGHT);
+}
+state.dayW = 1;
+function dayMix(night, day, w = state.dayW) { return w >= 1 ? day : w <= 0 ? night : night + (day - night) * w; }
+const _gcDay = new THREE.Color(0x2a2c30), _gcNight = new THREE.Color(0x101418), _gcTmp = new THREE.Color();
+function applyDayNightLook() {
+  const w = state.dayW;
+  applyWeatherMood();
+  scene.environmentIntensity = dayMix(0.42, 0.40, w);
+  renderer.toneMappingExposure = dayMix(1.75, 0.82, w);
+  if (w >= 1) hemiLight.groundColor.setHex(0x2a2c30);
+  else if (w <= 0) hemiLight.groundColor.setHex(0x101418);
+  else hemiLight.groundColor.copy(_gcTmp.copy(_gcNight).lerp(_gcDay, w));
+  tdSetGlassSky(w);
+}
+
 function setDayNight(isDay, instant = false) {
   state.isDayMode = isDay;
   document.getElementById("btnDay").classList.toggle("active", isDay);
   document.getElementById("btnNight").classList.toggle("active", !isDay);
-  // F-3s：天空背景、霧色、主光／半球光／雲海反射光的顏色與強度改由 f80SkyApply() 負責；這裡只留霧濃度、曝光、環境光強度
-  applyWeatherMood();
-  scene.environmentIntensity = isDay ? 0.40 : 0.42;
-  renderer.toneMappingExposure = isDay ? 0.82 : 1.75;
-  hemiLight.groundColor.setHex(isDay ? 0x2a2c30 : 0x101418);
-  tdSetGlassSky(isDay);
+  // F-3s：天空背景、霧色、主光／半球光／雲海反射光的顏色與強度改由 f80SkyApply() 負責；這裡只留霧濃度、曝光、環境光強度（F-2c：改成依 state.dayW 連續）
+  applyDayNightLook();
   ctx.cloudUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   if (instant) {
     TD_LIGHT.uTdLampW.value = isDay ? 0.0 : 70.0;
@@ -558,4 +584,4 @@ function setDayNight(isDay, instant = false) {
   setMoodWeights(moodUniforms, { dusk: isDay ? state.duskT : 1.0, dawn: 0, warning: Number(window.__td?.post?.warning || 0) });
 }
 
-export { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, applyWeatherMood, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools, weatherTint };
+export { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, applyDayNightLook, applyWeatherMood, dayMix, dayWeight, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools, weatherTint };

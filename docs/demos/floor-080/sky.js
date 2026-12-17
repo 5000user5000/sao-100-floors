@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { AincradClock, jstToMs } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
 import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postGeo, renderer, scene, state } from "./core/ctx.js?v=m5c";
-import { TD_F81_VIS_GLSL, TD_LIGHT, applyWeatherMood, cloudBounceLight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=m5c";
+import { TD_F81_VIS_GLSL, TD_LIGHT, applyDayNightLook, applyWeatherMood, cloudBounceLight, dayMix, dayWeight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=m5c";
 import { CLOUD_PRESETS, TD_DEPTH_GLSL, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=m5c";
 import { cloudNoiseData } from "./core/cloud-noise.js?v=m5c";
 import { TIER_CFG } from "./tier.js?v=m5c";
@@ -47,29 +47,49 @@ const F80_SKY_BASE = {
   },
 };
 const _f80R = (cur, ref) => cur.map((v, i) => Math.min(3, Math.max(0, v / Math.max(ref[i], 1e-6))));
-function f80SkyRatios() {
-  const L = f80Sky.lighting, mode = state.isDayMode ? "day" : "night", ref = F80_SKY_REF[mode];
+function f80SkyRatios(modeOverride) {
+  const L = f80Sky.lighting, mode = modeOverride ?? (state.isDayMode ? "day" : "night"), ref = F80_SKY_REF[mode];
   const K = [L.keyColor.r * L.keyIntensity, L.keyColor.g * L.keyIntensity, L.keyColor.b * L.keyIntensity];
   return {
     mode, K, H: [L.hemiSky.r, L.hemiSky.g, L.hemiSky.b], F: [L.fogColor.r, L.fogColor.g, L.fogColor.b],
     RK: _f80R(K, ref.K), RH: _f80R([L.hemiSky.r, L.hemiSky.g, L.hemiSky.b], ref.H), RF: _f80R([L.fogColor.r, L.fogColor.g, L.fogColor.b], ref.F),
   };
 }
+// F-2c：某個模式（day／night）的整套光照數值。f80SkyApply 在太陽仰角 +2°～−6° 之間把兩組依 state.dayW 內插
+function f80SkyLightSet(mode) {
+  const q = f80SkyRatios(mode), B = F80_SKY_BASE[mode];
+  const mul = (base, R) => base.map((v, i) => v * R[i]);
+  const yR = (0.2126 * q.K[0] + 0.7152 * q.K[1] + 0.0722 * q.K[2]) / Math.max(0.2126 * F80_SKY_REF[mode].K[0] + 0.7152 * F80_SKY_REF[mode].K[1] + 0.0722 * F80_SKY_REF[mode].K[2], 1e-6);
+  return {
+    sunCol: mul(B.sunCol, q.RK), sunInt: B.sunInt, hemiCol: mul(B.hemiCol, q.RH), hemiInt: B.hemiInt,
+    bounceCol: B.bounceCol, bounceInt: B.bounceInt * Math.min(3, Math.max(0, yR)),
+    cloudSun: mul(B.cloudSun, q.RK), cloudAmb: mul(B.cloudAmb, q.RH), haze: mul(B.haze, q.RF), hazeSun: mul(B.hazeSun, mode === "day" ? q.RK : q.RF),
+  };
+}
+const _f80Mix = (n, d, w) => (Array.isArray(n) ? n.map((v, i) => dayMix(v, d[i], w)) : dayMix(n, d, w));
+let _f2cLastW = 1;
 function f80SkyApply() {
   const L = f80Sky.lighting;
   f80Sky.applyLighting({ sun: sunLight, distance: 1800, target: sunLight.target.position });
-  const q = f80SkyRatios(), B = F80_SKY_BASE[q.mode];
-  const mul = (base, R) => base.map((v, i) => v * R[i]);
-  sunLight.color.setRGB(...mul(B.sunCol, q.RK)); sunLight.intensity = B.sunInt;
-  hemiLight.color.setRGB(...mul(B.hemiCol, q.RH)); hemiLight.intensity = B.hemiInt;
-  const yR = (0.2126 * q.K[0] + 0.7152 * q.K[1] + 0.0722 * q.K[2]) / Math.max(0.2126 * F80_SKY_REF[q.mode].K[0] + 0.7152 * F80_SKY_REF[q.mode].K[1] + 0.0722 * F80_SKY_REF[q.mode].K[2], 1e-6);
-  cloudBounceLight.color.setRGB(...B.bounceCol); cloudBounceLight.intensity = B.bounceInt * Math.min(3, Math.max(0, yR));
-  cloudUniforms.uCloudSunCol.value.set(...mul(B.cloudSun, q.RK));
-  cloudUniforms.uCloudAmbCol.value.set(...mul(B.cloudAmb, q.RH));
-  compositeMat.uniforms.uHazeCol.value.set(...mul(B.haze, q.RF));
-  compositeMat.uniforms.uHazeSunCol.value.set(...mul(B.hazeSun, q.mode === "day" ? q.RK : q.RF));
-  cloudUniforms.uSunDir.value.copy(L.keyDir);
   sunElevationDeg = (Math.asin(Math.min(1, Math.max(-1, L.sunDir.y))) * 180) / Math.PI;
+  // F-2c：白天權重只看太陽仰角（連續），不看二值的 isDayMode
+  const dw = dayWeight(sunElevationDeg);
+  state.dayW = dw;
+  let S;
+  if (dw >= 1) S = f80SkyLightSet("day");
+  else if (dw <= 0) S = f80SkyLightSet("night");
+  else { const d = f80SkyLightSet("day"), n = f80SkyLightSet("night"); S = {}; for (const k of Object.keys(d)) S[k] = _f80Mix(n[k], d[k], dw); }
+  sunLight.color.setRGB(...S.sunCol); sunLight.intensity = S.sunInt;
+  hemiLight.color.setRGB(...S.hemiCol); hemiLight.intensity = S.hemiInt;
+  cloudBounceLight.color.setRGB(...S.bounceCol); cloudBounceLight.intensity = S.bounceInt;
+  cloudUniforms.uCloudSunCol.value.set(...S.cloudSun);
+  cloudUniforms.uCloudAmbCol.value.set(...S.cloudAmb);
+  compositeMat.uniforms.uHazeCol.value.set(...S.haze);
+  compositeMat.uniforms.uHazeSunCol.value.set(...S.hazeSun);
+  cloudUniforms.uSunDir.value.copy(L.keyDir);
+  // 曝光、霧濃度、環境光、飽和度：過渡區間每幀更新；離開區間那一幀（dw 變成 0 或 1）補一次端點值；其餘時間不碰（setDayNight 才會寫）
+  if ((dw > 0 && dw < 1) || dw !== _f2cLastW) applyDayNightLook();
+  _f2cLastW = dw;
   state.duskT = Math.max(0, Math.min(1, (26 - sunElevationDeg) / 21));
   // F-2a：天氣的色溫偏移（晴天 tint 是 null，上面寫好的顏色原封不動）
   const tint = weatherTint(f80SunKelvin());
@@ -89,7 +109,7 @@ const F80_WEATHER = {
 };
 ctx.weather = { ...F80_WEATHER.clear };
 // 目前時刻的名目色溫：白天 6800 K → 黃昏 3100 K（environment.yaml lighting），月光用 6800 K
-function f80SunKelvin() { return state.isDayMode ? 6800 + (3100 - 6800) * state.duskT : 6800; }
+function f80SunKelvin() { return dayMix(6800, 6800 + (3100 - 6800) * state.duskT); }
 function f80SetWeather(name) {
   if (!Object.hasOwn(F80_WEATHER, name)) return false;
   Object.assign(ctx.weather, F80_WEATHER[name]);
@@ -103,6 +123,7 @@ function f80Look() {
   const u = compositeMat.uniforms;
   return {
     isDay: state.isDayMode,
+    dayW: state.dayW,
     weather: { ...ctx.weather },
     toneMappingExposure: renderer.toneMappingExposure,
     hazeSigma: u.uHazeSigma.value,
