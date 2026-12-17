@@ -63,6 +63,7 @@ kirito.triggerHitstop(0.12);                          // 命中頓幀（freezeFr
 2. **ACAL / RFC-0004 / PR #384 / #385 / #406 對齊**：`acal-compat.js` 提供 `M01..E19` ID、46 骨↔VRM 對應、`visualChoice()` 時裝減配自動降級，以及 `createClipCueClock()` 處理 `hit/recovery` 事件與 `Hitstop`。
 3. **`HandR` / `HandL` / `ForearmL` 全修復（#334）**：修正 `floor-001`、`floor-007` 與 `floor-015/shared-rig-loader.js` 骨骼正則，`HandR`/`HandL`/`ForearmL` 不再誤退回背部。
 4. **刀光即時座標**：`kirito.getBladeWorldSegment('right' | 'left')` 支援單手劍、戰斧、細劍與雙刀軌跡。
-5. **動作物理安全性與自動暫時收刀規則**：
+5. **動作物理安全性與自動暫時收刀／幾何防穿規則**：
    - `DrinkPotion`（治療藥水瓶）、`UseCrystal`（多面體結晶）、`ClimbUp`、`KnockdownGetup` 及所有非 `Victory` 日常互動動作，即使在 `combat`／`dual` 戰鬥形態下觸發，執行期也會**自動將雙手武器暫時收歸背後雙劍鞘**，避免長劍穿透喉部、胸部或地面，動作結束後自動恢復原持劍狀態；`DrinkPotion` 亦會在 `Hand.R` 自動生成 SAO 翡翠藥水瓶。
-   - `LowHpKneel`、`SwitchCall`、`AxeHeavyCleave`、`RapierFlurry`、`IaidoSlash`、`Slash3`、`SkillVertical` 等單右手／雙手握持同一兵器動作會自動收起副手劍（`AxeHeavyCleave` 與攀爬/日常姿勢亦會暫隱左小臂大盾），防止穿模。
+   - `LowHpKneel`、`SwitchCall`、`AxeHeavyCleave`、`RapierFlurry`、`IaidoSlash`、`Slash3`、`SkillVertical` 等單右手／雙手握持同一兵器動作會自動收起副手劍（`AxeHeavyCleave` 與攀爬/日常姿勢亦會暫隱左小臂大盾）；`GrassNap`、`KnockdownGetup`、`LeanWall` 會自動暫隱背鞘避免刺穿牆面或草地，`SitBench` 則自動前傾背鞘閃避長椅靠座。
+   - `paladin_shield` 使用依 `Forearm.L` 靜止基準反解的防穿軸向與腕側偏移避免左肩穿模；`battleaxe` 啟用 `gripOffsetZ` 軸心補償並於 `AxeHeavyCleave` 鎖定雙手握持長柄；循環移動 Clip（`Walk`、`Sprint`、`Jump`、`Wade`、`WalkBackward`、`StrafeLeft/Right`、`ClimbUp`、`FallLoop`）全數採用 C1 連續循環貝茲斜率平滑過渡。

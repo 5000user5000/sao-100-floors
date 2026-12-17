@@ -94,6 +94,8 @@ export const WEAPON_PRESETS = Object.freeze({
     style: 'axe',
     targetLength: 1.56,
     gripRatio: 0.34,
+    gripOffsetX: 0.0,
+    gripOffsetZ: 0.0781, // Compensate heavy overhanging axe head so wooden pole centerline sits at palm (0,0)
     crossguardYaw: 0,
     sheathColor: 0x3b2c20,
     trimColor: 0xc2b296,
@@ -106,8 +108,8 @@ export const WEAPON_PRESETS = Object.freeze({
     role: 'weapon_shield',
     style: 'shield',
     mountPoint: 'leftForeArm',
-    targetLength: 0.92,
-    gripRatio: 0.50,
+    targetLength: 0.74,
+    gripRatio: 0.45,
     crossguardYaw: 0,
     sheathColor: 0x1e293b,
     trimColor: 0xe2e8f0,
@@ -242,16 +244,16 @@ export function ensureAvatarSockets(root, targetHeight = 1.74, prebuiltSockets =
     leftForeArmSocket.name = 'KiritoLeftForeArmSocket';
     root.updateMatrixWorld(true);
     if (bones.is46Bone) {
-      // Align shield +Z face outward from dorsal forearm surface (+X/+Y in rest) and +Y shield top up toward elbow!
+      // Calibrated from Blender ShieldGuard pose so +Y shield top stands upright and +Z faces outward-forward ahead of chest/shoulder!
       const foreInv = bones.leftForeArm.matrixWorld.clone().invert();
       const rotOnly = new THREE.Matrix3().setFromMatrix4(foreInv);
-      const localTop = new THREE.Vector3(-0.36, 0.92, 0.12).normalize().applyMatrix3(rotOnly).normalize();
-      const localFace = new THREE.Vector3(0.88, 0.34, 0.32).normalize().applyMatrix3(rotOnly).normalize();
+      const localTop = new THREE.Vector3(0.0931, 0.8293, 0.5511).normalize().applyMatrix3(rotOnly).normalize();
+      const localFace = new THREE.Vector3(0.9101, -0.2954, 0.2908).normalize().applyMatrix3(rotOnly).normalize();
       const localX = new THREE.Vector3().crossVectors(localTop, localFace).normalize();
       const localY = new THREE.Vector3().crossVectors(localFace, localX).normalize();
       const m = new THREE.Matrix4().makeBasis(localX, localY, localFace);
       leftForeArmSocket.quaternion.setFromRotationMatrix(m);
-      leftForeArmSocket.position.copy(localFace.clone().multiplyScalar(0.065)).add(new THREE.Vector3(0, 0.105, 0));
+      leftForeArmSocket.position.copy(localFace.clone().multiplyScalar(0.095)).add(new THREE.Vector3(0, 0.145, 0));
     } else if (bones.leftForeArm.name === 'LeftForeArmSocket') {
       leftForeArmSocket.position.set(0, 0, 0);
       leftForeArmSocket.rotation.set(0, Math.PI * 0.5, 0);
@@ -317,14 +319,16 @@ export function buildAlignedWeaponAssembly(weaponGroup, presetKey = 'straight_sw
   const aligned = new THREE.Group();
   aligned.rotation.y = spec.crossguardYaw;
   const gripY = spec.targetLength * spec.gripRatio;
-  weaponGroup.position.set(0, -gripY, 0);
+  const ox = (spec.gripOffsetX || 0) * spec.targetLength;
+  const oz = (spec.gripOffsetZ || 0) * spec.targetLength;
+  weaponGroup.position.set(ox, -gripY, oz);
   aligned.add(weaponGroup);
   holder.add(aligned);
 
   const bladeBase = new THREE.Object3D();
-  bladeBase.position.set(0, spec.targetLength * 0.22 - gripY, 0);
+  bladeBase.position.set(ox, spec.targetLength * 0.22 - gripY, oz);
   const bladeTip = new THREE.Object3D();
-  bladeTip.position.set(0, spec.targetLength - gripY, 0);
+  bladeTip.position.set(ox, spec.targetLength - gripY, oz);
   holder.add(bladeBase, bladeTip);
 
   return { group: holder, assembly: holder, bladeBase, bladeTip, spec, gripY };

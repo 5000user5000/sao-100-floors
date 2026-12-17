@@ -292,8 +292,8 @@ scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋ACAL 全自�
     const propMat = new THREE.MeshStandardMaterial({ color: 0x4b3b2f, roughness: 0.75, metalness: 0.15 });
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x364152, roughness: 0.85, metalness: 0.08 });
 
-    const benchMesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.44), propMat);
-    benchMesh.position.set(0, 0.21, -0.21);
+    const benchMesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.38, 0.38), propMat);
+    benchMesh.position.set(0, 0.19, -0.24);
     benchMesh.castShadow = benchMesh.receiveShadow = true;
     benchMesh.visible = false;
     propsGroup.add(benchMesh);
@@ -310,7 +310,8 @@ scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋ACAL 全自�
     propsGroup.add(railGroup);
 
     const wallMesh = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, 0.35), stoneMat);
-    wallMesh.position.set(0, 1.1, -0.34);
+    // Front face rests at z = -0.415 so leaned back & propped heel touch the masonry flush without sinking inside!
+    wallMesh.position.set(0, 1.1, -0.59);
     wallMesh.castShadow = wallMesh.receiveShadow = true;
     wallMesh.visible = false;
     propsGroup.add(wallMesh);
@@ -503,9 +504,9 @@ scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋ACAL 全自�
       syncPropsVisibility(name);
 
       if (CLIP_CATALOG.locomotion.includes(name)) {
-        avatar.setEmote(null);
         if (LOOPING_LOCO_CLIPS.has(name)) {
           currentLoco = name;
+          avatar.setEmote(null);
         } else {
           currentLoco = 'Idle';
           avatar.playAction(name, { timeScale: 1.0 });
@@ -515,7 +516,6 @@ scene.add(kirito.group); // 71 動作＋8 武器＋盾牌/結晶＋ACAL 全自�
         avatar.setEmote(name);
       } else {
         currentLoco = 'Idle';
-        avatar.setEmote(null);
         if (name === 'DrawSword') avatar.setForm('combat', { animate: true });
         else if (name === 'SheatheSword') avatar.setForm('relaxed', { animate: true });
         else if (name === 'DualDraw') avatar.setForm('dual', { animate: true });
