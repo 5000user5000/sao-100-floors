@@ -8,6 +8,57 @@ ROOT = Path(__file__).resolve().parents[1]
 GUIDE = Path("systems/integration/README.md")
 
 
+REQUIRED = {f"S{i:02}" for i in range(1, 13)} | {f"X{i:02}" for i in range(1, 10)}
+# Regression anchors for existing public entry points. New systems only need the guide.
+CORE = {
+    "docs/shared/link-start-login.js": ("S01", {"launchLinkStartLogin"}),
+    "docs/shared/aincrad-ui/menu.css": ("S02", set()),
+    "docs/shared/aincrad-ui/menu.js": ("S02", {"createMenu", "settingsPanel", "syncSettings", "paintVolume"}),
+    "docs/shared/sky/sky-core.js": ("S04", {"AincradClock", "validatePreset"}),
+    "docs/shared/sky/sky-render.js": ("S04", {"loadStarData", "loadPreset", "AincradSky"}),
+    "docs/shared/audio/bgm-player.js": ("S09", {"BgmCrossfader"}),
+}
+IDENT = r"[A-Za-z_$][A-Za-z0-9_$]*"
+
+
+def named_exports(text):
+    """Check explicit ESM declarations/lists only. Never execute contributed code."""
+    code = re.sub(r"""//[^\n]*|/\*.*?\*/|(["'])(?:\\.|(?!\1)[^\n])*?\1|`(?:\\.|[^`\\])*`""", " ", text, flags=re.S)
+    names = set(re.findall(
+        rf"(?m)(?:^|[;}}])\s*export\s+(?:async\s+)?(?:class|function|const|let|var)\s+({IDENT})", code))
+    for group in re.findall(r"(?m)(?:^|[;}])\s*export\s*\{([^}]*)\}", code):
+        for item in group.split(","):
+            match = re.fullmatch(rf"({IDENT})(?:\s+as\s+({IDENT}))?", item.strip())
+            if match:
+                names.add(match[2] or match[1])
+    return names
+
+
+def source_contract(root, key, token):
+    path, marker, spec = token.partition("#")
+    source = root / path
+    if (not path or "\\" in path or ":" in path or Path(path).as_posix() != path
+            or Path(path).is_absolute() or ".." in Path(path).parts
+            or not source.is_file() or not source.resolve().is_relative_to(root.resolve())):
+        raise ValueError(f"{key}: missing or invalid source {path}")
+    if not source.stat().st_size or (source.stat().st_size < 4096 and not source.read_bytes().strip()):
+        raise ValueError(f"{key}: empty source {path}")
+    owner, baseline = CORE.get(path, (key, set()))
+    if owner != key:
+        raise ValueError(f"{key}: {path} belongs to {owner}")
+    names = spec.split(",") if marker else []
+    if marker and (source.suffix not in {".js", ".mjs", ".ts"}
+                   or any(not re.fullmatch(IDENT, name) for name in names)
+                   or len(set(names)) != len(names)):
+        raise ValueError(f"{key}: invalid export contract {token}")
+    required = baseline.union(names)
+    if required:
+        missing = required - named_exports(source.read_text(encoding="utf-8"))
+        if missing:
+            raise ValueError(f"{key}: {path} missing named exports {sorted(missing)}")
+    return path, sorted(required)
+
+
 def catalog(root):
     text = (root / GUIDE).read_text(encoding="utf-8")
     rows, sources = {}, set()
@@ -16,7 +67,7 @@ def catalog(root):
     for line in text.splitlines():
         if not line.startswith(("|S", "|X")):
             continue
-        fields = [v.strip() for v in line.strip("|").split("|")]
+        fields = [v.strip() for v in line[1:].removesuffix("|").split("|")]
         key = fields[0].split()[0]
         if not re.fullmatch("[SX][0-9]{2,}", key) or key in rows or not all(fields):
             raise ValueError(f"Invalid or duplicate ID/empty field: {line}")
@@ -28,13 +79,23 @@ def catalog(root):
         _, trigger, kind, paths = fields
         if set(kind.split("+")) - {"現行", "可用", "原型", "草案", "淘汰"}:
             raise ValueError(f"{key}: unknown status {kind}")
-        for path in paths.split():
-            if Path(path).is_absolute() or ".." in Path(path).parts or not (root / path).is_file():
-                raise ValueError(f"{key}: missing or invalid source {path}")
+        files, exports = [], {}
+        for token in paths.split():
+            path, names = source_contract(root, key, token)
+            if path in files:
+                raise ValueError(f"{key}: duplicate source {path}")
+            files.append(path)
+            if names:
+                exports[path] = names
             sources.add(path)
-        rows[key] = dict(trigger=trigger, kind=kind, sources=paths.split())
+        rows[key] = dict(trigger=trigger, kind=kind, sources=files, exports=exports)
+    missing = REQUIRED - rows.keys()
+    if missing:
+        raise ValueError(f"Missing required IDs: {sorted(missing)}")
+    if CORE.keys() - sources:
+        raise ValueError(f"Missing core sources: {sorted(CORE.keys() - sources)}")
     expected = {k for k in rows if k.startswith("S")}
-    if not expected or not rows.keys() - expected or sorted(expected) != sorted(details):
+    if sorted(expected) != sorted(details):
         raise ValueError(f"Check S/X tables and unique S headings: {sorted(expected)} vs {details}")
     for key, body in sections:
         if not body.strip():

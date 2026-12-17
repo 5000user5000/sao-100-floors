@@ -18,22 +18,29 @@ status: integration_guide
 
 |ID|何時查|依據類型|原始檔或規範（倉庫相對路徑）|
 |---|---|---|---|
-|S01|登入、重入、玩家 ID|可用|docs/shared/link-start-login.js|
-|S02|選單、HUD、偏好|可用|docs/shared/aincrad-ui/menu.js docs/shared/aincrad-ui/menu.css|
-|S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json docs/demos/floor-001/town-player.js docs/demos/floor-001/glb-rig-loader.js|
-|S04|戶外、天空與時鐘|原型|docs/shared/sky/sky-core.js docs/shared/sky/sky-render.js docs/shared/sky/presets/index.json|
-|S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js|
+|S01|登入、重入、玩家 ID|可用|docs/shared/link-start-login.js#launchLinkStartLogin|
+|S02|選單、HUD、偏好|可用|docs/shared/aincrad-ui/menu.js#createMenu,settingsPanel,syncSettings,paintVolume docs/shared/aincrad-ui/menu.css docs/demos/floor-001/interface.css|
+|S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
+|S04|戶外、天空與時鐘|現行+原型|docs/shared/sky/sky-core.js#AincradClock,validatePreset docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData docs/shared/sky/presets/index.json|
+|S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js#createAincradCinemaPipeline docs/demos/floor-041/three.module.min.js|
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
 |S08|可操作入口與焦點切換|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
-|S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js docs/shared/audio/README.md|
+|S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
 |S10|生物、NPC 或任務|現行+可用|systems/creatures/README.md systems/characters/README.md systems/CORE_MECHANICS_SPEC.md|
-|S11|戰鬥、技能或 Boss|現行|systems/combat/README.md systems/skills/README.md systems/bosses/README.md|
-|S12|美術與模型載入|現行+可用|ART_DIRECTION_BIBLE.md lore/STRATA_BIBLE.md docs/demos/floor-001/env-model-loader.js|
+|S11|戰鬥、技能或 Boss|現行|systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
+|S12|美術與模型載入|現行+可用|ART_DIRECTION_BIBLE.md lore/STRATA_BIBLE.md docs/demos/floor-001/env-model-loader.js#loadEnvGlb docs/demos/floor-001/town-assets.js#createTownPBRMaterials|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
 ## 0　先決定能做什麼
+
+**只給樓層編號的開發任務**。先核對入口和索引，再選第一個能在遊戲裡驗證的接入缺口。先讀樓層契約。若有已追蹤的入口卻在磁碟缺失，先用 `git show HEAD:路徑`、`git ls-files -t` 和 git status 區分稀疏簽出與使用者刪除。只在完整可寫的入口工作，不覆蓋刪除、不另建同名檔。資料樓層按其交付範圍處理。
+
+- **先定適用性**。每入口核對全部 S/X。來源明文要求才標必接，附依據和觸發條件。首要處理現行必接缺口、資料及輸入風險。不可降級成原型規避義務。
+- **再選實作**。已可操控的探索場景，檢查進場、設定和離場是否完整。若缺進場或玩家身分流程，優先評估 S01。若已有零散聲音、天空或畫面選項，優先用 S02 把它們接到可操作的選單。技術相容、情境適用且沒有等價功能時，優先主動引入既有模組，接通一個完整操作後再加新劇情。這是開發建議。保留原有快速入口、離線需求與等價自製方案，不為湊數強塞登入或重複 UI。新編號按同樣規則選用。
+- **驗證差異**。記下原版本的入口、缺失、預期及判據。回報區分首次接入、改善既有、沿用、自訂、不適用。首次接入須證明原入口沒有該模組、新版有真實呼叫、使用者能觸發效果、退出後可恢復。純程式檢查無法確認效果時保留 PENDING。
+
 
 1. 從任務與檔案推斷 `floor`（001–100）、`scope`（資料／機制原型／公開試玩／完整樓層／Gold）、`mode`（只查／修改／驗收）、允許寫入範圍。樓層不明先查，不得猜測後寫入。明示唯讀時只回報。授權開發時不要停在建議清單。不得自動發布、切分支或重設使用者改動。
 2. 讀適用的 AGENTS.md、樓層 README／CONTRACT、`CONTRIBUTING.md`、`ARCHITECTURE.md`、`AI_COLLABORATION.md`。核對 `git status --short --branch`、`git rev-parse HEAD`、`git remote -v`（輸出時遮蔽憑證）。有網路以官方倉庫 main SHA 核對差異。部署目標、工作樹和本文基準分列。若不同，以**目標版本的實際檔案**判定可用 API，另報上游差異。離線則寫明尚未查新，不猜最新。
@@ -65,19 +72,23 @@ status: integration_guide
 **寫入順序（建議）**　先定位 boot、場景建立、輸入、更新、渲染、存檔與 dispose 的所有者。沿用入口已註冊的實例，只在缺接點時增加最小轉接。先保護 S06／S08，再接 S01／S02／S07，按場景接角色、天空、光影、聲音及其餘適用項。支援的輸入與遊戲狀態由場景決定。每次改動先驗正常、拒絕、退出再進入，再進下一項。不要為了通過檢查修改測例期待值或別層資料。只獲局部授權時可盤點全層，但修改只限該功能。
 
 ### S01　登入與進場
-可用 `shared/link-start-login.js`。在啟用玩家控制前等待 `launchLinkStartLogin({floorNumber:Number(n),floorTitle,allowCustomId:true,muted:true})`，結果為 `{playerId,skipped}`。使用 Promise 或 `onComplete` 單一完成路徑。`sao_player_id` 是本機顯示名稱，不是授權依據。驗首次、自訂、略過、重入與卸載後不重複控制。G05 要求共用 LINK START。原型無登入只豁免本項，繼續查 S06、S08。
+可用 `shared/link-start-login.js`。舊 prototypes/link-start 引擎範例已被 Seed SDK 取代，與此登入不同。遮罩可能晚於 Promise 完成才移除，焦點恢復須核對 DOM。在啟用玩家控制前等待 `launchLinkStartLogin({floorNumber:Number(n),floorTitle,allowCustomId:true,muted:true})`，結果為 `{playerId,skipped}`。使用 Promise 或 `onComplete` 單一完成路徑。`sao_player_id` 是本機顯示名稱，不是授權依據。驗首次、自訂、略過、重入與卸載後不重複控制。G05 要求共用 LINK START。原型無登入只豁免本項，繼續查 S06、S08。
 
 ### S02　系統選單、HUD、偏好
-可用 `shared/aincrad-ui/{README.md,menu.css,menu.js}`。樓層樣式後引入 CSS。每頁一個原生 dialog，`createMenu(dialog,tabs,floor)` → `menu.render({id,html,info})` → `dialog.showModal()`。只傳可信 HTML，外來文字用 textContent。由樓層處理 data-action、返回、關閉與恢復焦點。`settingsPanel`、`syncSettings`、`paintVolume` 只管畫面。同步改引擎與偏好，音量 0–100 轉 0–1。驗重整、換頁和返回後的顯示值、實際增益與畫質。按 systems/cardinal/README.md §3 對照裝備狀態、物品結晶、技能、組隊公會、地圖任務及訊息好友。只顯示實際支援的操作，不得捏造連線狀態。G05 光學 HUD 另驗。觸控 HUD 與系統選單分工，勿把預覽頁當遊戲實作。
+可用 `shared/aincrad-ui/{README.md,menu.css,menu.js}`。樓層樣式後引入 CSS。每頁一個原生 dialog，`createMenu(dialog,tabs,floor)` → `menu.render({id,html,info})` → `dialog.showModal()`。例如 tabs 為 `{settings:["設定","SYSTEM"]}`，id 為 settings。只傳可信 HTML，外來文字用 textContent。由樓層處理 data-action、返回、關閉與恢復焦點。`settingsPanel`、`syncSettings`、`paintVolume` 只管畫面。同步改引擎與偏好，音量 0–100 轉 0–1。驗重整、換頁和返回後的顯示值、實際增益與畫質。按 systems/cardinal/README.md §3 對照裝備狀態、物品結晶、技能、組隊公會、地圖任務及訊息好友。只顯示實際支援的操作，不得捏造連線狀態。G05 光學 HUD 另驗。觸控 HUD 與系統選單分工，勿把預覽頁當遊戲實作。
+
+相容性參考。F028、032 沿用 F1/interface.css，保留既有樣式與層疊順序，檢查 dialog 遮擋。以上跨層引用不是新增的全塔義務。
 
 ### S03　玩家、NPC 外觀、骨架及動畫
-先讀 `systems/characters/README.md` 和 `shared/models/{README.md,manifest.json}`。共用或自製外觀均可，保留已有角色。主城玩家可用 `F1/town-player.js` 的 `await loadTownPlayer()`，掛 `group`，每幀 `updatePose({speed,time,walkPhase,turnBank})`。檢查實際回傳、Run／Idle、Chest、backSocket 與回退身分。`F1/glb-rig-loader.js` 的 `loadSmartGlb` 有第一層清單限制。跨層一般模型依 `relative_from_demo` 重算路徑，用 `getSmartGltfLoader()`，不可假定自動綁骨。驗動作切換、腳底、掛點與衣物。依人形規格查 Mixamo 對齊、socket_weapon_r／socket_weapon_l、socket_back_sheath／socket_hip_sheath、socket_cape_root 的實際映射（backSocket 名稱本身不能證明符合）、主角／核心 NPC 15k–30k、群眾 5k–10k 三角面。46 骨是對照基準，G05 查完整蒙皮與融合。
+先讀 `systems/characters/README.md` 和 `shared/models/{README.md,manifest.json}`。另核對 assets/models/manifest.yaml 的 floors_usable、面數、身高、壓縮與授權。共用或自製外觀均可，保留已有角色。主城玩家可用 `F1/town-player.js` 的 `await loadTownPlayer()`，掛 `group`，每幀 `updatePose({speed,time,walkPhase,turnBank})`。檢查實際回傳、Run／Idle、Chest、backSocket 與回退身分。`F1/glb-rig-loader.js` 的 `loadSmartGlb` 有第一層清單限制。跨層一般模型依 `relative_from_demo` 重算路徑，用 `getSmartGltfLoader()`，不可假定自動綁骨。驗動作切換、腳底、掛點與衣物。依人形規格查 Mixamo 對齊、socket_weapon_r／socket_weapon_l、socket_back_sheath／socket_hip_sheath、socket_cape_root 的實際映射（backSocket 名稱本身不能證明符合）、主角／核心 NPC 15k–30k、群眾 5k–10k 三角面。46 骨是對照基準，G05 查完整蒙皮與融合。
 
 ### S04　天空、塔鐘、氣候
 戶外先讀 `shared/sky/README.md`、`presets/index.json`、本層 `environment.yaml`。可用 v0.2 原型，採 Three.js WebGL2，其他渲染器先驗相容性。從 `sky-core.js` 取 AincradClock、validatePreset，從 `sky-render.js` 取 loadStarData、loadPreset、AincradSky。星表只載一次，validatePreset 回傳錯誤陣列，選實存預設並核對樓層，缺預設不可猜 URL。`new AincradSky({renderer,scene,camera,preset})`，每幀 `sky.update(clock.tick(dt),dt)`（dt 秒），再 `sky.applyLighting({sun,hemi,fog})`，卸載 dispose。統一 JST、35°N，核對[紅玉星決議](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7774665990)。自訂天幕、色調、遮蔽和天氣。驗同刻跨層、外緣接縫與玩法時間。室內可說明無可見天空，仍查時鐘。勿把未發布的參數當已支援。
 
 ### S05　光影、渲染及畫質
 先讀技術手冊 §0、§2、§4、§9。對齊 Three.js、addons、import map 與 WebGL／WebGPU，避免重複實例。例：手冊 §0 談 r187，本基準 F001 的 index.html 用 0.170.0。先查當地版本與實際支援，不要順手升級。可用 `F1/aincrad-lighting.js`。此版 `createAincradCinemaPipeline(renderer,camera)` 捕捉 camera，非 WebGL2 會回傳 null，先檢查再逐幀 `pipeline.render(scene)`，換鏡先查是否須重建，卸載 `dispose()`。CONTRIBUTING 示例另傳 camera，現行實作不靠第二參數換鏡。禁止空參數、吞錯或以備援冒充成功。驗陰影、曝光、尺寸變更、高低畫質、Console/WebGL。DPR 上限桌面 1.55、行動 1.25。UI 的 auto/detail/smooth 對應實際品質由樓層明訂。
+
+F007、010、045、058 引用 docs/demos/floor-041/three.module.min.js。本基準為 r170，它是既有版本依賴，先查 REVISION 與 addons，一個入口只用一份 Three。以上跨層引用不是新增的全塔義務。
 
 ### S06　進度、解鎖、換層
 F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedDB 加 `.sao.json` 匯出匯入，`schema_version:"1.0"`，保留 player、progression、inventory、world_flags 及原有擴充。層內快照不等於共用存檔。旗標沿用 `flag_fNNN_*` 命名空間。正常擊破才更新 cleared_bosses、unlocked_floors 與獎勵，重試、捷徑不得重發。轉移先提交、卸載舊場景、載入已解鎖目的地、驗返回與失敗回退。驗匯出→空測試槽→匯入→逐欄比對。執行 §1，不能只看格式。#386 的 v1.1、分區背包與遷移方式仍屬草案。
@@ -91,14 +102,20 @@ F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedD
 ### S09　音效、音樂與空間聲景
 查 `audio/`、`shared/audio/README.md` 及 `bgm-player.js`。可用 `new BgmCrossfader({tracks,defaultVolume})`，只在使用者互動後 unlock／play，接 setMasterVolume、setMuted、setIntensity，離場 stop／destroy。檢查授權、路徑、解碼、切區淡化、背景暫停與回復，SFX 定位及戰鬥曲另驗。自動測試隔離靜音，不改系統音量，未真人聽驗勿宣稱聽感合格。
 
+F040 分別沿用 F1/audio-engine.js 的 SaoAudioEngine 和 town-audio.js 的 TownAudioEngine。兩者內含 BgmCrossfader，前者用 setAmbientLevel，後者用 setLevels，均有 setMuted。先查場景生命週期，避免新增第二份播放來源，驗切場後舊場景無聲。以上跨層引用不是新增的全塔義務。
+
 ### S10　生物、NPC、任務
 讀 `systems/creatures/README.md`、`systems/characters/README.md`、`systems/CORE_MECHANICS_SPEC.md` §4。區分共用物種、樓層配置、實際模型與行為。ACL 資產查 `assets/models/manifest.yaml`，Demo 外觀查 `shared/models/manifest.json`。依 systems/creatures/creature.schema.json，物種資料建議放 records/<creature_version>/<creature_id>.json，舊版本不覆寫。核對物種 ID、適用樓層、引用、授權、動畫、碰撞與刷新。單層 NPC 放本層 npcs，對接日程、知識邊界、聲望、商店、對話和任務旗標。驗重進不重複領獎，G07 另查至少三名具象 3D NPC。ACL 規格仍在演進，已有驗證器的部分按實際 CI 執行。
 
 ### S11　戰鬥、劍技、夥伴及 Boss
 讀 `systems/{combat,skills,bosses}/README.md`、核心機制 §1–3、手冊 §6–7。對齊 HP、STR／AGI、裝備負重、熟練度、技能槽、前搖／命中窗／硬直、仇恨和 Switch。遵守無魔法、無 MP。按動作時間驅動碰撞與判定，分驗安全區、野外、隊友接手、轉階、團滅、重試、Boss 結算、尾刀獎勵與回讀。主線、標題捷徑、測試直入分開記。G06 查多階段與實際 Hitbox。
 
+F028、032 共享 F1/palette.js 的 mountBar、readSlot、highlight，F028 另用 practice.js 的 createPractice。mountBar 依賴 #hud-layer，readSlot(event.code) 用 != null 保留第 0 格。檢查查詢字串，?v=1 與 ?v=2 會建不同實例。先核對 f001.palette.v1 與 f001.practice.v1 的既有讀寫契約，避免重設跨層快捷欄，驗重入後按鍵只觸發一次。以上跨層引用不是新增的全塔義務。
+
 ### S12　美術、模型與場景
-讀 `ART_DIRECTION_BIBLE.md`、`lore/STRATA_BIBLE.md`、`assets/README.md` 及本層環境。1 單位 1 公尺，Y 向上。建物可查 `F1/env-model-loader.js` 的 loadEnvGlb，先確認來源目錄。共用 PBR 查 `F1/textures/pbr/`。漫反射 sRGB，法線、粗糙度等資料圖 NoColorSpace。檢查材質、尺度、接地、碰撞、LOD、陰影、局部風格、作者與逐件授權。共享快取按所有權釋放。圖片 ≤500 KB，GLB 按 CI ≤3 MB。超過 1 MB 的新增 GLB 見 E08，Gold 的 WebP 與手冊 KTX2 要求不同，遇衝突列明適用對象，勿擅自豁免。
+讀 `ART_DIRECTION_BIBLE.md`、`lore/STRATA_BIBLE.md`、`assets/README.md` 及本層環境。1 單位 1 公尺，Y 向上。建物可查 `F1/env-model-loader.js` 的 loadEnvGlb，確認 ./models/env/ 與空值回退。共用 PBR 查 `F1/textures/pbr/`。漫反射 sRGB，法線、粗糙度等資料圖 NoColorSpace。檢查材質、尺度、接地、碰撞、LOD、陰影、局部風格、作者與逐件授權。共享快取按所有權釋放。圖片 ≤500 KB，GLB 按 CI ≤3 MB。超過 1 MB 的新增 GLB 見 E08，Gold 的 WebP 與手冊 KTX2 要求不同，遇衝突列明適用對象，勿擅自豁免。
+
+F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參數與貼圖所有權，驗重入材質未失效。以上跨層引用不是新增的全塔義務。
 
 ## 3　沿功能查漏，沒有共用程式也要核對資料契約
 
@@ -106,13 +123,13 @@ F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedD
 
 |代號與觸發點|接入位置及必查效果|
 |---|---|
-|X01 樓層資料、引擎輸入|核對 `floors/INDEX.md`、本層 README、map、environment.yaml 與 `world-pack.yaml`。單層資料留本層，共用定義先查 systems。依 `templates/environment-template.yaml` 和 `systems/cardinal/README.md` 對齊 sub_zones、五感、天候和物理，實機證明已被消費。涉及 Seed 才查 `systems/cardinal/UPSTREAM.json` 、同目錄的 CONVERSION.md 和 convert_floors.py。此版僅示範 F001，其他樓層不可假報已轉換。RFC-0001/2/3/6 為草案，不任意改引擎或生成資料。|
+|X01 樓層資料、引擎輸入|核對 `floors/INDEX.md`、本層 README、map、environment.yaml 與 `world-pack.yaml`。單層資料留本層，共用定義先查 systems。依 `templates/environment-template.yaml` 和 `systems/cardinal/README.md` 對齊 sub_zones、五感、天候和物理，實機證明已被消費。涉及 Seed 才查 `systems/cardinal/UPSTREAM.json` 、同目錄的 CONVERSION.md 和 convert_floors.py。此版僅示範 F001，其他樓層不可假報已轉換。曲線檢查已執行，預設警告，--strict-progression 才阻擋。RFC-0001/2/3/6 為草案，不任意改引擎或生成資料。|
 |X02 地圖與移動|區分 safe_zone、field、labyrinth、anti_crystal_zone。驗安全區傷害阻擋、反結晶限制、迷霧與測繪、地標、碰撞、相機遮擋、復活點和地圖邊界。對照核心規範 §5 與本層地圖。核心 §7 每幕至少一項新環境或物理機制，地形與手工地標分工。未定義的地圖資料不得擅加共用存檔欄位。|
 |X03 分區、切頁與轉移門|入口、暫停、離開、重入分開處理。取消 RAF、計時器、監聽、輸入和舊場景非同步回呼；釋放本層幾何、材質、貼圖、RenderTarget、音訊及 WASM／導航資源。共用資源等最後持有者釋放。驗連續切換三輪、記憶體及返回位置。已解鎖才可傳送，F100 無下一層。|
 |X04 成長、裝備、物品、背包|對照 `systems/progression-curve.yaml`、`systems/items/README.md`、技能與人物規範。用穩定 item_id、qty、equipped、crystals，核對等級、HP、熟練度、耐久、掉落與限制。不以名稱或陣列位置作唯一鍵，不用本層背包重建全塔背包。|
-|X05 商店、鍛造、採集、料理|本層商人、資源點與配方依物品定義。分查 Col、買賣、材料、耐久、容量、互動距離和冷卻。用一次核准的事件結算，重按、失敗或重載不重扣、不複製。未定價值不能猜成全塔標準。|
+|X05 商店、鍛造、採集、料理、房產|購租、旅館與 NPC 店員查核心規範，#417 寄售結算仍在討論。本層商人、資源點與配方依物品定義。分查 Col、買賣、材料、耐久、容量、互動距離和冷卻。用一次核准的事件結算，重按、失敗或重載不重扣、不複製。未定價值不能猜成全塔標準。|
 |X06 任務、對話與互動物|本層 quests、npcs、門、寶箱及 `templates/quest-template.md`。以穩定 ID 和本層旗標串起前置、狀態、完成與領獎。查切頁、對話中斷、重複觸發、返回後互動與文字一致。|
-|X07 公會、隊伍、玩家狀態與死亡|查 `systems/guilds/README.md`、核心規範 §4、§6 與手冊 §8。區分公會、攻略夥伴、貢獻、游標顏色、守衛和安全區。探索模式預設復活與代價、選用硬核封存分開驗；不可拿正式檔測毀損、扣款或永封。|
+|X07 公會、隊伍、玩家狀態與死亡|涉及休息和飲食查疲勞與飽食設計。查 `systems/guilds/README.md`、核心規範 §4、§6 與手冊 §8。區分公會、攻略夥伴、貢獻、游標顏色、守衛和安全區。探索模式預設復活與代價、選用硬核封存分開驗；不可拿正式檔測毀損、扣款或永封。|
 |X08 共用特效與站點資源|如需站點光標、碎片或通知，先查 `docs/sao-vfx.js` 的 initSaoVfx 與使用端，避免重掛全域事件。先查 `docs/app.js`、現有連結、語系和部署基底，勿把官網腳本全數引入遊戲。只有授權站點變更才調整站點入口。|
 |X09 第 100 層|全社群共創，禁止單人占用。另讀手冊 §8.2 和 #387。核對終局入口、資格、離線降級、隱私及權威狀態。不能把可修改的本地存檔當線上可信證明，不得擅接外部服務或假造終局資格。F001–099 走本地單機規範。|
 
@@ -123,16 +140,16 @@ F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedD
 下列均在 `https://github.com/waterdolphinkiller/sao-100-floors` 下查。Issue 用 `/issues/編號`，PR 用 `/pull/編號`。每次先查目標提交有無檔案、API 和適用決議，認領、PR、原型及主線可用是不同狀態。
 
 - 手機 HUD 分工見 #355，PR #421 尚未進本基準。確認目標版本已提供並核對 API 前，不得直接引用 `docs/shared/aincrad-hud/`。既有系統選單與常駐觸控 HUD 不相互取代。
-- 人形 #334、跨層載入 #326、ACAL PR #385/#406、ACL #286 與目錄 PR #394。保留現有外觀。ACL 管物種、ACAL 管動作、HCS 管人形外觀。不要預設 `docs/shared/characters/` 或新目錄已可用。
-- 體能 #315、鍵鼠 #297、存檔 #386、終局 #387、Cardinal PR #405。決議中已明確的資料保護與焦點要求仍適用；未定案的公式、鍵表、資料欄位和網路協定不自動採用。
-- 新討論 #409 物品索引、#410 物價、#411 商店、#412 製作、#413 生活技能、#414 任務日誌、#415 探索地圖、#416 互動物件。依 X02、X04–X06 查現有規範與本層實作，保留可替換接點，不發明跨層套件。
+- 人形 #334、F060 試接 #384、跨層載入 #326、ACAL PR #385/#406、ACL #286 與目錄 PR #394。保留現有外觀。ACL 管物種、ACAL 管動作、HCS 管人形外觀。不要預設 `docs/shared/characters/` 或新目錄已可用。
+- 體能 #315、鍵鼠 #297、存檔 #386、終局 #387、Cardinal PR #405（RFC-0007 草案）。決議中已明確的資料保護與焦點要求仍適用；未定案的公式、鍵表、資料欄位和網路協定不自動採用。
+- 新討論 #409 物品索引、#410 物價、#411 商店、#412 製作、#413 生活技能、#414 任務日誌、#415 探索地圖、#416 互動物件、#417 旅館與店員。依 X02、X04–X06 查現有規範與本層實作，保留可替換接點，不發明跨層套件。
 - 版本更新時比較本文 SHA 與目標 SHA 的 `docs/shared/`、`docs/demos/floor-001/`、`docs/sao-vfx.js`、`systems/`、`rfcs/`、`templates/`、手冊、Gold、貢獻指南、CI 與實際入口。對新增模組補觸發條件、檔案、匯出、狀態、驗法及替代路徑。對破壞性變更列舊新行為、受影響入口、過渡期和回退法，重測後才更新基準。不得把舊證據換上新 SHA。
 
 ### 新增或更新共用系統
 
 1. 全塔規格和資料留在 `systems/`，瀏覽器可直接使用的資源放 `docs/shared/`。樓層專屬轉接留在本層。只有範例可用時指向範例，不移動既有模組。單純提議列 §4。
-2. 同功能增加實作就更新原列。新功能在上表追加一列，沿用四欄與空格分隔的檔案路徑，取未使用的 S 編號。在 §2 加同號三級標題與正文，列適用條件、決議來源、版本、匯出、初始化與清理、替代路徑、成功與失敗驗法。只有功能契約時可在 §3 加 X 列。代號永久保留，淘汰時列遷移目的地及仍有效的規範路徑。
-3. 執行 `python3 scripts/validate_integration.py`。它檢查索引、接法配對、路徑及 docs/shared 程式與樣式覆蓋。新模組的執行效果、既有 API 改動和資料規格仍需依 §0、§5 驗證。勿編輯產生的 JSON 或手動維護總數。
+2. 同功能增加實作就更新原列。新功能在上表追加一列，沿用四欄與空格分隔的檔案路徑，取未使用的 S 編號。對具名匯出在路徑後加 `#函式名,類別名`（不加空格），例如 `docs/shared/example.js#mountPanel`。在 §2 加同號三級標題與正文，列適用條件、決議來源、版本、匯出、初始化與清理、替代路徑、成功與失敗驗法。只有功能契約時可在 §3 加 X 列。代號永久保留，淘汰時列遷移目的地及仍有效的規範路徑。
+3. 執行 `python3 scripts/validate_integration.py`。它檢查核心代號、接法配對、非空來源、指定具名匯出及 docs/shared 程式與樣式覆蓋。簽名、版本和語意變更仍須人工或執行測試比對。新模組的執行效果、既有 API 改動和資料規格仍需依 §0、§5 驗證。勿編輯產生的 JSON 或手動維護總數。
 
 ## 5　交付檢查
 
