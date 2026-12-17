@@ -128,35 +128,278 @@ function limeWallTexture() {
 }
 
 function dampRuinGroundTexture() {
+  let s = 5201;
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
   return makeTexture(512, 512, (g, w, h) => {
-    g.fillStyle = '#182528';
+    g.fillStyle = '#23373b';
     g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 4200; i++) {
-      const r = rand();
-      g.fillStyle = r < 0.55
-        ? `rgba(${24 + rand() * 20},${38 + rand() * 22},${42 + rand() * 22},0.55)`
-        : r < 0.85
-          ? `rgba(${18 + rand() * 18},${58 + rand() * 34},${52 + rand() * 30},0.45)`
-          : `rgba(${45 + rand() * 35},${175 + rand() * 55},${160 + rand() * 50},0.22)`;
+    // Broad damp soil & mossy humus variation so close-up ground has clear texture
+    for (let i = 0; i < 180; i++) {
+      const m = r();
+      g.fillStyle = m < 0.55
+        ? `rgba(${28 + r() * 22},${52 + r() * 26},${56 + r() * 26},0.34)`
+        : `rgba(${26 + r() * 22},${76 + r() * 38},${70 + r() * 32},0.28)`;
       g.beginPath();
-      g.ellipse(rand() * w, rand() * h, 1.5 + rand() * 7, 1 + rand() * 4, rand() * 3, 0, Math.PI * 2);
+      g.ellipse(r() * w, r() * h, 14 + r() * 36, 10 + r() * 24, r() * Math.PI, 0, Math.PI * 2);
+      g.fill();
+    }
+    // Fine damp soil grain, pebbles & lichen flecks
+    for (let i = 0; i < 4200; i++) {
+      const t = r();
+      g.fillStyle = t < 0.55
+        ? `rgba(${34 + r() * 26},${54 + r() * 28},${58 + r() * 28},0.52)`
+        : t < 0.86
+          ? `rgba(${26 + r() * 24},${82 + r() * 44},${76 + r() * 38},0.42)`
+          : `rgba(${64 + r() * 42},${192 + r() * 52},${176 + r() * 48},0.26)`;
+      g.beginPath();
+      g.ellipse(r() * w, r() * h, 1.5 + r() * 7, 1 + r() * 4, r() * 3, 0, Math.PI * 2);
       g.fill();
     }
     // Fine branching mycelium filaments
-    g.strokeStyle = 'rgba(66, 224, 200, 0.28)';
-    g.lineWidth = 1.4;
-    for (let i = 0; i < 48; i++) {
-      let x = rand() * w, y = rand() * h;
+    g.strokeStyle = 'rgba(82, 228, 204, 0.34)';
+    g.lineWidth = 1.5;
+    for (let i = 0; i < 56; i++) {
+      let x = r() * w, y = r() * h;
       g.beginPath();
       g.moveTo(x, y);
-      for (let s = 0; s < 6; s++) {
-        x += (rand() - 0.5) * 42;
-        y += (rand() - 0.5) * 42;
+      for (let st = 0; st < 6; st++) {
+        x += (r() - 0.5) * 44;
+        y += (r() - 0.5) * 44;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    g.strokeStyle = 'rgba(104, 240, 218, 0.18)';
+    g.lineWidth = 0.9;
+    for (let i = 0; i < 40; i++) {
+      let x = r() * w, y = r() * h;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let st = 0; st < 5; st++) {
+        x += (r() - 0.5) * 32;
+        y += (r() - 0.5) * 32;
         g.lineTo(x, y);
       }
       g.stroke();
     }
   }, [22, 24]);
+}
+
+function feltWalkwayTexture(repeat = [1, 6], borderAxis = 'x') {
+  let s = 5309;
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  return makeTexture(512, 512, (g, w, h) => {
+    // Warm oatmeal-linen sound-dampening felt that harmonizes with Sterile Ring limestone
+    g.fillStyle = '#bab2a1';
+    g.fillRect(0, 0, w, h);
+
+    // Subtle longitudinal & cross woven textile banding
+    for (let y = 0; y < h; y += 4) {
+      const shade = 176 + Math.floor((r() - 0.5) * 14);
+      g.fillStyle = `rgba(${shade},${shade - 6},${shade - 18},0.22)`;
+      g.fillRect(0, y, w, 2);
+    }
+    for (let x = 0; x < w; x += 4) {
+      const shade = 180 + Math.floor((r() - 0.5) * 14);
+      g.fillStyle = `rgba(${shade},${shade - 7},${shade - 19},0.18)`;
+      g.fillRect(x, 0, 2, h);
+    }
+
+    // Fine felted fiber mottling so close-up view shows organic woven cloth grain
+    for (let i = 0; i < 4800; i++) {
+      const v = 156 + Math.floor(r() * 44);
+      g.fillStyle = `rgba(${v},${v - 6},${v - 16},0.26)`;
+      const lw = 1 + r() * 4;
+      const lh = 1 + r() * 3;
+      g.fillRect(r() * w, r() * h, lw, lh);
+    }
+
+    // Subtle woven runner selvedge trim lines along walkway edges
+    const drawTrim = (pos, thick, alpha) => {
+      g.fillStyle = `rgba(122, 114, 98, ${alpha})`;
+      if (borderAxis === 'x') g.fillRect(pos, 0, thick, h);
+      else g.fillRect(0, pos, w, thick);
+    };
+    const span = borderAxis === 'x' ? w : h;
+    drawTrim(0, span * 0.045, 0.24);
+    drawTrim(span * 0.955, span * 0.045, 0.24);
+    drawTrim(span * 0.06, span * 0.012, 0.34);
+    drawTrim(span * 0.928, span * 0.012, 0.34);
+  }, repeat);
+}
+
+function gateFloorTexture() {
+  let s = 5413;
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  return makeTexture(512, 512, (g, w, h) => {
+    // Slightly cooler dampened limestone pavers sized to match plaza slabs (not tiny tiles)
+    g.fillStyle = '#c8c5b9';
+    g.fillRect(0, 0, w, h);
+    const cols = 4, rows = 4, cw = w / cols, ch = h / rows;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const shade = 192 + Math.floor(r() * 18);
+        g.fillStyle = `rgb(${shade},${shade - 2},${shade - 9})`;
+        const off = (row % 2) * (cw * 0.5);
+        g.fillRect((col * cw + off) % w + 3, row * ch + 3, cw - 6, ch - 6);
+      }
+    }
+    for (let i = 0; i < 3200; i++) {
+      const v = 166 + Math.floor(r() * 48);
+      g.fillStyle = `rgba(${v},${v - 2},${v - 8},0.22)`;
+      g.fillRect(r() * w, r() * h, 1 + r() * 3.5, 1 + r() * 3.5);
+    }
+    // Subtle damp vapor sheen mottling across corridor floor
+    for (let i = 0; i < 45; i++) {
+      g.fillStyle = `rgba(148, 168, 164, ${(0.05 + r() * 0.06).toFixed(3)})`;
+      g.beginPath();
+      g.ellipse(r() * w, r() * h, 18 + r() * 44, 14 + r() * 36, r() * Math.PI, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.strokeStyle = 'rgba(104, 106, 100, 0.48)';
+    g.lineWidth = 3;
+    for (let row = 0; row <= rows; row++) {
+      g.beginPath(); g.moveTo(0, row * ch); g.lineTo(w, row * ch); g.stroke();
+    }
+    for (let col = 0; col <= cols; col++) {
+      g.beginPath(); g.moveTo(col * cw, 0); g.lineTo(col * cw, h); g.stroke();
+    }
+  }, [2, 3]);
+}
+
+function flagstoneTexture(repeat = [1, 1]) {
+  let s = 5521;
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  return makeTexture(256, 256, (g, w, h) => {
+    // Weathered damp blue-slate stone slab with worn lighter center and mossy crevices
+    g.fillStyle = '#5c7276';
+    g.fillRect(0, 0, w, h);
+
+    // Subtle worn stone center highlight vs weathered bevel perimeter
+    const bevel = g.createRadialGradient(w * 0.5, h * 0.5, w * 0.12, w * 0.5, h * 0.5, w * 0.68);
+    bevel.addColorStop(0, 'rgba(130, 156, 158, 0.34)');
+    bevel.addColorStop(0.68, 'rgba(84, 108, 112, 0.08)');
+    bevel.addColorStop(1, 'rgba(34, 50, 54, 0.52)');
+    g.fillStyle = bevel;
+    g.fillRect(0, 0, w, h);
+
+    // Organic damp rock mottling & mineral grain
+    for (let i = 0; i < 1400; i++) {
+      const t = r();
+      const v = 72 + Math.floor(r() * 54);
+      g.fillStyle = t < 0.78
+        ? `rgba(${v},${v + 16},${v + 20},0.30)`
+        : `rgba(${48 + r() * 34},${148 + r() * 52},${136 + r() * 44},0.22)`;
+      g.beginPath();
+      g.ellipse(r() * w, r() * h, 1.5 + r() * 7, 1 + r() * 4.5, r() * Math.PI, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Subtle natural hairline stone veins (gentle directional drift, no zigzag artifacts)
+    g.strokeStyle = 'rgba(28, 44, 48, 0.34)';
+    g.lineWidth = 1.1;
+    for (let i = 0; i < 5; i++) {
+      let x = w * (0.12 + r() * 0.76), y = h * (0.12 + r() * 0.76);
+      let a = r() * Math.PI * 2;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let k = 0; k < 5; k++) {
+        a += (r() - 0.5) * 0.55;
+        const step = 12 + r() * 18;
+        x += Math.cos(a) * step;
+        y += Math.sin(a) * step;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+
+    // Subtle damp cyan-moss hints along weathered slab borders
+    for (let i = 0; i < 36; i++) {
+      const edge = r() < 0.5;
+      const mx = edge ? (r() < 0.5 ? r() * 26 : w - r() * 26) : r() * w;
+      const my = edge ? r() * h : (r() < 0.5 ? r() * 26 : h - r() * 26);
+      g.fillStyle = `rgba(62, 190, 170, ${(0.12 + r() * 0.16).toFixed(3)})`;
+      g.beginPath();
+      g.arc(mx, my, 4 + r() * 14, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Soft weathered stone edge bevel
+    g.strokeStyle = 'rgba(38, 56, 60, 0.36)';
+    g.lineWidth = 3;
+    g.strokeRect(1.5, 1.5, w - 3, h - 3);
+  }, repeat);
+}
+
+function myceliumGlowPatchTexture() {
+  let s = 5639;
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 256, 256);
+
+  // Soft Gaussian-like core falloff (no solid bright plateau)
+  const core = g.createRadialGradient(128, 128, 0, 128, 128, 108);
+  core.addColorStop(0.0, 'rgba(92, 245, 218, 0.58)');
+  core.addColorStop(0.28, 'rgba(66, 224, 198, 0.34)');
+  core.addColorStop(0.56, 'rgba(42, 176, 162, 0.12)');
+  core.addColorStop(0.82, 'rgba(24, 112, 110, 0.02)');
+  core.addColorStop(1.0, 'rgba(18, 92, 92, 0)');
+  g.fillStyle = core;
+  g.fillRect(0, 0, 256, 256);
+
+  // Organic mottled mycelium clusters to break up perfect circular disc silhouette
+  for (let i = 0; i < 14; i++) {
+    const a = r() * Math.PI * 2;
+    const dist = 12 + r() * 52;
+    const px = 128 + Math.cos(a) * dist;
+    const py = 128 + Math.sin(a) * dist;
+    const rad = 18 + r() * 36;
+    const puff = g.createRadialGradient(px, py, 0, px, py, rad);
+    puff.addColorStop(0, `rgba(110, 250, 224, ${(0.12 + r() * 0.14).toFixed(3)})`);
+    puff.addColorStop(0.55, 'rgba(56, 206, 186, 0.05)');
+    puff.addColorStop(1, 'rgba(24, 112, 110, 0)');
+    g.fillStyle = puff;
+    g.beginPath();
+    g.arc(px, py, rad, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // Delicate luminous mycelium hyphae strands radiating loosely from center
+  g.strokeStyle = 'rgba(130, 255, 232, 0.22)';
+  g.lineWidth = 1.2;
+  for (let i = 0; i < 24; i++) {
+    const a0 = r() * Math.PI * 2;
+    let x = 128 + Math.cos(a0) * (4 + r() * 14);
+    let y = 128 + Math.sin(a0) * (4 + r() * 14);
+    g.beginPath();
+    g.moveTo(x, y);
+    let a = a0;
+    for (let st = 0; st < 5; st++) {
+      a += (r() - 0.5) * 0.7;
+      const len = 8 + r() * 14;
+      x += Math.cos(a) * len;
+      y += Math.sin(a) * len;
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
+  // Strict radial feather reaching zero by r = 0.82 so quad edges are 100% invisible
+  g.globalCompositeOperation = 'destination-in';
+  const mask = g.createRadialGradient(128, 128, 0, 128, 128, 105);
+  mask.addColorStop(0.0, 'rgba(255,255,255,1)');
+  mask.addColorStop(0.45, 'rgba(255,255,255,0.78)');
+  mask.addColorStop(0.75, 'rgba(255,255,255,0.22)');
+  mask.addColorStop(1.0, 'rgba(255,255,255,0)');
+  g.fillStyle = mask;
+  g.fillRect(0, 0, 256, 256);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function ruinStoneTexture() {
@@ -486,12 +729,13 @@ export async function startWorld() {
     roughness: 0.78,
   });
   // Transitional corridor materials for the Fumigation Gate (dimmer & damper than the sunlit plaza)
+  const gateFloorTex = gateFloorTexture();
   const gateFloorMat = new THREE.MeshStandardMaterial({
-    map: limeFloorTex,
+    map: gateFloorTex,
     emissive: 0xd8d4c8,
-    emissiveMap: limeFloorTex,
-    emissiveIntensity: 0.04,
-    roughness: 0.86,
+    emissiveMap: gateFloorTex,
+    emissiveIntensity: 0.06,
+    roughness: 0.84,
     metalness: 0.03,
   });
   const gateWallMat = new THREE.MeshStandardMaterial({
@@ -508,11 +752,21 @@ export async function startWorld() {
     emissiveIntensity: 0.04,
     roughness: 0.80,
   });
+  const feltNorthTex = feltWalkwayTexture([1, 6], 'x');
+  const feltEastTex = feltWalkwayTexture([4, 1], 'y');
   const feltMat = new THREE.MeshStandardMaterial({
-    color: 0x7b776c,
-    emissive: 0x3b3832,
+    map: feltNorthTex,
+    emissive: 0xd8d0be,
+    emissiveMap: feltNorthTex,
     emissiveIntensity: 0.16,
-    roughness: 0.98,
+    roughness: 0.95,
+  });
+  const feltEastMat = new THREE.MeshStandardMaterial({
+    map: feltEastTex,
+    emissive: 0xd8d0be,
+    emissiveMap: feltEastTex,
+    emissiveIntensity: 0.16,
+    roughness: 0.95,
   });
   const roofSlateMat = new THREE.MeshStandardMaterial({
     color: 0x5c6362,
@@ -522,7 +776,15 @@ export async function startWorld() {
   });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xb38e52, metalness: 0.78, roughness: 0.34 });
   const warmLampMat = new THREE.MeshBasicMaterial({ color: 0xfff0cc });
-  const ruinGroundMat = new THREE.MeshStandardMaterial({ map: dampRuinGroundTexture(), roughness: 0.82, metalness: 0.06 });
+  const ruinGroundTex = dampRuinGroundTexture();
+  const ruinGroundMat = new THREE.MeshStandardMaterial({
+    map: ruinGroundTex,
+    emissive: 0x8cc8c4,
+    emissiveMap: ruinGroundTex,
+    emissiveIntensity: 0.72,
+    roughness: 0.68,
+    metalness: 0.06,
+  });
   const ruinWallMat = new THREE.MeshStandardMaterial({ map: ruinStoneTexture(), roughness: 0.92, metalness: 0.05 });
 
   // ─── 1. Sterile Ring Plaza (無菌圈廣場) ──────────────────────────────────
@@ -534,14 +796,55 @@ export async function startWorld() {
   plazaDisc.position.y = 0.0;
   scene.add(plazaDisc);
 
-  // Quiet felt-lined walkways inside the Sterile Ring (stops cleanly at z = -29.5 so it never overlaps gateFloor)
-  const northWalk = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.03, 28.5), feltMat);
-  northWalk.position.set(0, 0.095, -15.25);
+  // Quiet felt-lined walkways inside the Sterile Ring with clean limestone curbs & gate landing transition
+  const northWalk = new THREE.Mesh(new THREE.BoxGeometry(5.36, 0.023, 27.6), feltMat);
+  northWalk.position.set(0, 0.0795, -14.8);
   scene.add(northWalk);
 
-  const eastWalk = new THREE.Mesh(new THREE.BoxGeometry(16, 0.03, 3.6), feltMat);
-  eastWalk.position.set(9.5, 0.095, -4);
+  for (const side of [-1, 1]) {
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.027, 24.0), limeTrimMat);
+    curb.position.set(side * 2.8, 0.0815, -16.6);
+    scene.add(curb);
+  }
+
+  // Full-corridor limestone threshold landing bridging northWalk (z=-28.6) into gateFloor (z=-29.5)
+  const plazaThresholdTex = gateFloorTex.clone();
+  plazaThresholdTex.needsUpdate = true;
+  plazaThresholdTex.repeat.set(2, 0.25);
+  const plazaThresholdMat = new THREE.MeshStandardMaterial({
+    map: plazaThresholdTex,
+    color: 0xdedad0,
+    emissive: 0xebe6da,
+    emissiveMap: plazaThresholdTex,
+    emissiveIntensity: 0.16,
+    roughness: 0.84,
+    metalness: 0.02,
+  });
+  const southGateThreshold = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.027, 0.90), plazaThresholdMat);
+  southGateThreshold.position.set(0, 0.0815, -29.05);
+  scene.add(southGateThreshold);
+
+  const southThresholdBarMat = new THREE.MeshStandardMaterial({
+    color: 0xa69474,
+    emissive: 0x5c5240,
+    emissiveIntensity: 0.14,
+    roughness: 0.52,
+    metalness: 0.38,
+  });
+  const gateSouthBar = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.020, 0.16), southThresholdBarMat);
+  gateSouthBar.position.set(0, 0.098, -29.50);
+  scene.add(gateSouthBar);
+
+  // East felt walkway starts flush outside northWalk's east curb (zero coplanar overlap)
+  const eastWalk = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.023, 3.4), feltEastMat);
+  eastWalk.position.set(10.22, 0.0795, -4);
   scene.add(eastWalk);
+
+  for (const ez of [-5.8, -2.2]) {
+    const eCurb = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.027, 0.20), limeTrimMat);
+    eCurb.position.set(10.22, 0.0815, ez);
+    scene.add(eCurb);
+  }
 
   // Circular 6 m lime-white perimeter wall (with North opening for Fumigation Gate)
   const wallSegs = 40;
@@ -758,6 +1061,32 @@ export async function startWorld() {
   gateFloor.position.set(0, 0.01, gateMidZ);
   fGate.add(gateFloor);
 
+  // North exit threshold bar & weathered damp step apron (smoothly steps gateFloor y=0.10 -> step y=0.08 -> flagstones y=0.065)
+  const northThresholdBarMat = new THREE.MeshStandardMaterial({
+    color: 0x6f7c78,
+    emissive: 0x2a3b3b,
+    emissiveIntensity: 0.30,
+    roughness: 0.58,
+    metalness: 0.32,
+  });
+  const gateNorthBar = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.020, 0.16), northThresholdBarMat);
+  gateNorthBar.position.set(0, 0.098, -42.50);
+  fGate.add(gateNorthBar);
+
+  const northStepTex = flagstoneTexture([3, 1]);
+  const northStepMat = new THREE.MeshStandardMaterial({
+    map: northStepTex,
+    color: 0xbfc8c6,
+    emissive: 0x4c7072,
+    emissiveMap: northStepTex,
+    emissiveIntensity: 0.38,
+    roughness: 0.64,
+    metalness: 0.07,
+  });
+  const northExitStep = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.12, 1.05), northStepMat);
+  northExitStep.position.set(0, 0.020, -43.025);
+  fGate.add(northExitStep);
+
   // Twin heavy gate walls & watch towers flanking the corridor
   for (const side of [-1, 1]) {
     const tower = new THREE.Mesh(new THREE.BoxGeometry(3.4, 8.6, gateLen + 1.2), gateWallMat);
@@ -951,42 +1280,65 @@ export async function startWorld() {
   outerGround.position.set(0, 0, -55);
   scene.add(outerGround);
 
-  // Cracked damp ruin flagstones forming the north road out of the gate
-  const flagstoneMat = new THREE.MeshStandardMaterial({ color: 0x354346, roughness: 0.78 });
+  // Cracked damp ruin flagstones forming the north road out of the gate (top y = 0.065, cleanly above outerGround & glow patches)
+  const flagstoneTex = flagstoneTexture([1, 1]);
+  const flagstoneMat = new THREE.MeshStandardMaterial({
+    map: flagstoneTex,
+    emissive: 0x528286,
+    emissiveMap: flagstoneTex,
+    emissiveIntensity: 0.56,
+    roughness: 0.56,
+    metalness: 0.08,
+  });
   for (let z = -43.4; z >= -106; z -= 3.2) {
     const curveX = Math.sin((z + 43) * 0.055) * 3.4;
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(3.8 + rand() * 1.1, 0.10, 2.3 + rand() * 0.4), flagstoneMat);
-    slab.position.set(curveX + (rand() - 0.5) * 0.4, 0.02, z);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(3.8 + rand() * 1.1, 0.11, 2.3 + rand() * 0.4), flagstoneMat);
+    slab.position.set(curveX + (rand() - 0.5) * 0.4, 0.01, z);
     slab.rotation.y = (rand() - 0.5) * 0.12;
     scene.add(slab);
   }
 
-  // Bioluminescent mycelium mat patches on the damp ground
+  // Bioluminescent mycelium mat patches on the damp ground (soft feathered glow, positioned clear of flagstones & gate exit)
   const glowMats = [];
-  const matPatchTex = softRadialTexture('rgba(62, 245, 214, 0.9)', 'rgba(18, 92, 92, 0)');
-  const matPalette = [0x2ce8c8, 0x3fe0f5, 0x52ebaa];
+  const matPatchTex = myceliumGlowPatchTexture();
+  const matPalette = [0x26d4b2, 0x32bede, 0x3ed89a];
   for (let i = 0; i < 46; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    const z = -44 - rand() * 64;
+    const rZ = rand();
+    const rRoad = rand();
+    const rSpread = rand();
+    const rRad = rand();
+    const rOp = rand();
+    const rRot = rand();
+    const rPhase = rand();
+
+    const radius = 1.35 + rRad * 1.85;
+    const zMax = -45.5 - radius * 0.55;
+    const z = zMax - rZ * (107.5 + zMax);
     const roadX = Math.sin((z + 43) * 0.055) * 3.4;
-    const spread = rand() < 0.25 ? (rand() - 0.5) * 6 : side * (3.2 + rand() * 22);
-    const x = clamp(roadX + spread, -31, 31);
-    const radius = 1.6 + rand() * 3.8;
+    const minOffset = 2.95 + radius * 0.85;
+    const distFromRoad = rRoad < 0.45
+      ? minOffset + rSpread * 6.5
+      : minOffset + 4.5 + rSpread * Math.max(2.0, 23.5 - minOffset - 4.5);
+    const x = clamp(roadX + side * distFromRoad, -31, 31);
     const col = matPalette[i % matPalette.length];
     const m = new THREE.MeshBasicMaterial({
       map: matPatchTex,
       color: col,
       transparent: true,
-      opacity: 0.62 + rand() * 0.24,
+      opacity: 0.34 + rOp * 0.18,
       depthWrite: false,
       blending: THREE.NormalBlending,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     });
     const patch = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), m);
     patch.rotation.x = -Math.PI / 2;
-    patch.rotation.z = rand() * Math.PI * 2;
-    patch.position.set(x, 0.06 + (i % 5) * 0.005, z);
+    patch.rotation.z = rRot * Math.PI * 2;
+    patch.position.set(x, 0.018 + (i % 6) * 0.003, z);
     scene.add(patch);
-    glowMats.push({ mat: m, base: m.opacity, phase: rand() * Math.PI * 2 });
+    glowMats.push({ mat: m, base: m.opacity, phase: rPhase * Math.PI * 2 });
   }
 
   // Bioluminescent Mushroom Clusters (螢光菌傘)
