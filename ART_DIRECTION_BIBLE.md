@@ -13,7 +13,7 @@
 | **環境、建築、地形、鋼鐵桁架** | **100% 物理寫實 PBR**：真實石材風化裂縫、潮濕青苔、拉絲鍛鐵與鉚釘氧化痕、物理大氣散射天空與體積雲霧 | ❌ 禁止塑膠感低多邊形（Low-Poly 卡通）、❌ 禁止體素／方塊像素風、❌ 禁止螢光高飽和廉價草地 |
 | **武器、鎧甲、大衣與道具** | **電影級寫實工藝 PBR**：鍛造紋理、皮革壓痕、布料針腳、磨損刮痕與真實金屬各向異性高光 | ❌ 禁止純色平塗貼紙、❌ 禁止賽博霓虹發光塑膠武器 |
 | **角色與人形 NPC** | **精緻日系半寫實 3D（7.2–7.5 頭身）**：保留 SAO 劇場版修長清秀的日系五官與髮絲層次，搭配柔潤皮膚次表面散射（SSS）與真實環境眼部高光 | ❌ 禁止歐美真人掃描恐怖谷大叔臉、❌ 禁止 Q 版大頭二頭身、❌ 禁止純黑粗描邊平面三渲二 |
-| **怪物與守層 Boss** | **寫實生物肌理 + 奇幻壓迫感**：真實毛髮／鱗片／骨骼／腐木／重鐵材質，細節對標《魔物獵人》×《艾爾登法環》清晰度，但保留 SAO 乾淨俐落的剪影辨識度 | ❌ 禁止卡通可愛 Q 版化、❌ 禁止無結構的 AI 融化亂肉 |
+| **怪物與守層 Boss** | **3D 資產可採寫實或動漫風**。寫實風強調毛髮、鱗片等自然肌理，動漫風可採用風格化造型與卡通著色（cel shading）。兩種風格都須保有清楚的生物結構、鮮明的剪影、可辨識的材質與奇幻壓迫感 | ❌ 禁止卡通可愛 Q 版化、❌ 禁止無結構的 AI 融化亂肉 |
 | **UI 介面（NerveGear HUD）** | **極簡建築美學半透明磨砂介面**：曜石黑半透底＋象牙白字＋香檳金／星銀青 1px 細線，典雅克制 | ❌ 禁止傳統頁遊大粗金邊、滿屏紅點與浮誇彈窗 |
 
 ---
@@ -41,9 +41,23 @@
 
 ## 4. 🤖 AI 生成 3D 資產與概念圖「統一畫風鎖定 Prompt」
 
-使用 **Tripo3D / Meshy / Rodin / 圖像生成模型** 產出任何怪物、武器、防具或建築構件時，**請在你的提示詞末尾統一加上以下畫風鎖定詞**，從源頭鎖死 100 層美學一致性：
+使用 **Tripo3D / Meshy / Rodin / 圖像生成模型** 時，請依資產類型選用下方的畫風鎖定詞，加在提示詞末尾。怪物與守層 Boss 可依樓層美術方向選擇寫實或動漫風。
 
-### 怪物／Boss／武器／場景 3D 資產鎖定詞（英文效果最佳）
+### 怪物與守層 Boss 3D 資產鎖定詞（擇一）
+
+**寫實風**
+
+```text
+, realistic fantasy creature 3D game asset, believable creature anatomy, detailed fur, scales or hide as appropriate, physically based materials, crisp recognizable silhouette, imposing fantasy presence, clean topology, muted cinematic palette, neutral studio lighting for PBR baking, no chibi proportions, no melted anatomy
+```
+
+**動漫風**
+
+```text
+, anime-style fantasy creature 3D game asset, stylized shapes, clear creature anatomy, cel shading, distinct PBR-ready material details, crisp recognizable silhouette, imposing fantasy presence, clean topology, muted cinematic palette, no chibi proportions, no melted anatomy
+```
+
+### 武器／防具／場景 3D 資產鎖定詞（英文效果最佳）
 ```text
 , stylized photorealistic Japanese RPG 3D game asset, Final Fantasy VII Remake and Sword Art Online Progressive film material quality, physically based realistic weathered metal, carved limestone, worn leather and organic textures, crisp silhouette, clean topology, muted cinematic natural palette, no cartoon cel-shading, no low-poly, no neon cyberpunk glow, neutral studio lighting for PBR baking
 ```
