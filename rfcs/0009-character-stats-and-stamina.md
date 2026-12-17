@@ -34,7 +34,7 @@ affects:
 
 | 項目 | 現況 | 出處 |
 | :--- | :--- | :--- |
-| 屬性 | **只有 STR（筋力）、AGI（敏捷力）**，明文「無 INT、無 MP」；升級時 HP、STR、AGI 與技能槽**自動上升，沒有自由配點**（依原作第 1 卷，#444） | `systems/CORE_MECHANICS_SPEC.md:15-18` |
+| 屬性 | **只有 STR（筋力）、AGI（敏捷力）**，明文「無 INT、無 MP」；升級時 HP、STR、AGI **自動成長、沒有自由配點**，技能槽隨等級增加（#444 的本專案規則；原作的說法見 §2.1） | `systems/CORE_MECHANICS_SPEC.md:15-18` |
 | STR 的用途 | 物理攻擊、重兵器門檻、**負重上限** | 同上 `:16`（只有文字，沒有公式） |
 | AGI 的用途 | 移速、攻擊與收招流暢度、翻滾距離、高速劍技連擊 | 同上 `:17`（只有文字，沒有公式） |
 | 經驗曲線 | `EXP_to_Next(Lv) = round(120 × Lv^1.85)` | 同上 `:12` |
@@ -93,7 +93,7 @@ affects:
 | 規則 | 提案 |
 | :--- | :--- |
 | 屬性 | 只有 STR、AGI（沿用 CORE_MECHANICS；原作有 STR、AGI〔來源 S9〕，但是否只有這兩項**未查證**）。`seed_vit_mapping: "none"`：在本世界包中 VIT 不存在，由 The Seed 匯入的 VIT 一律視為 0 |
-| 成長 | Lv.1 時 STR = AGI = **10**；之後**升級自動成長、沒有自由配點**（CORE_MECHANICS §1，依原作第 1 卷，#444）。Lv.L 的 STR = `10 + floor(str_per_level × (L−1))`，AGI 相同；每級各 1.5 是本專案設計（原作沒有給數字，實測再調），Lv.100 約 158。角色之間的差異由裝備與狀態的 `modifiers` 提供 |
+| 成長 | Lv.1 時 STR = AGI = **10**；之後**升級自動成長、沒有自由配點**（CORE_MECHANICS §1，#444 的本專案規則）。原作第 1 卷寫升級時 HP、筋力、敏捷力與技能槽會上升〔來源 S14〕；二手資料另寫每級 3 點、由玩家加在 STR 或 AGI〔來源 S13，標第 8 卷〈起始之日〉〕，兩者都還沒對照原書。Lv.L 的 STR = `10 + floor(str_per_level × (L−1))`，AGI 相同；每級各 1.5 是本專案設計（總量跟二手資料的每級 3 點〔來源 S13〕相同，平均分給兩項），實測再調，Lv.100 約 158。角色之間的差異由裝備與狀態的 `modifiers` 提供 |
 | HP 上限 | 照抄 CORE_MECHANICS（#444）：`round(342 + (L−1)×128.356 + (L−1)^1.52×5.8)`，只與等級有關；裝備可加 `hp_max_add` |
 | 存檔 | 只需要存檔裡原本就有的 `level`；STR、AGI 每次由等級算出，不存檔。`deriveStats()` 收到 `str`／`agi` 輸入時會報錯，避免沿用舊的配點寫法 |
 
@@ -301,7 +301,7 @@ SP 回復 = 30 /秒 × 負重等級倍率 × 狀態倍率；任何消耗後停 0
 schema: "sao-100-floors/stats-rules/v1"
 version: "0.2.0"
 magic_allowed: false
-attributes: { points_per_level: 3, stats: ["str", "agi"], base_str: 10, base_agi: 10, seed_vit_mapping: "none", level_cap: 135 }
+attributes: { stats: ["str", "agi"], base_str: 10, base_agi: 10, str_per_level: 1.5, agi_per_level: 1.5, seed_vit_mapping: "none", level_cap: 135 }
 carry: { base_kg: 20, per_str_kg: 0.15 }
 base_speed: { walk_m_s: 2.0, run_m_s: 4.5, sprint_m_s: 6.5 }   # 選填的參考基準（定案）
 dodge_iframe: { base_s: 0.30, min_s: 0.20 }
@@ -520,7 +520,7 @@ export function staminaTick(state, dt, input, d, rules) {
 
 | # | 題目 | 定案 | 本 PR 的對應 |
 | :--- | :--- | :--- | :--- |
-| 1 | 原則 | 保留 `HP_Max(Lv)`、`EXP_to_Next(Lv)` 與每級 3 點（只有 STR／AGI，無 VIT／INT／MP）。**之後 #444 合併**，CORE_MECHANICS 依原作第 1 卷改成升級自動成長、沒有自由配點，HP 公式也換了錨點 | 跟著 #444：`attributes.str_per_level`／`agi_per_level`（每級各 1.5，本專案設計、實測再調）、`hpMax()` 用新公式；EXP 公式不變（§2.1） |
+| 1 | 原則 | 保留 `HP_Max(Lv)`、`EXP_to_Next(Lv)` 與每級 3 點（只有 STR／AGI，無 VIT／INT／MP）。**之後 #444 合併**，CORE_MECHANICS 改成升級自動成長、沒有自由配點（#444 的本專案規則；原作說法見 §2.1），HP 公式也換了錨點 | 跟著 #444：`attributes.str_per_level`／`agi_per_level`（每級各 1.5，本專案設計、實測再調）、`hpMax()` 用新公式；EXP 公式不變（§2.1） |
 | 2 | 耐久歸零 | 依遊戲模式：探索模式（預設）損壞失效、可修，每次修理耐久上限永久 −10%；鐵人模式直接碎裂 | `durability.default_mode`、`zero_policy_by_mode`；`zeroPolicy()`、`repairItem()`（§2.3） |
 | 3 | 重擊體力 | 獨立動作 `heavy_attack`，`8 + 2.5 × 武器重`（約 11–20） | `costs.heavy_attack_base`、`heavy_attack_per_kg`（§2.5，實測再調） |
 | 4 | 攀爬體力 | 選用動作 `climb`，攀爬時約 4–5 SP/s，靜止抓牆低耗；SP 歸零不瞬死，握力警告並沿牆滑落 | `costs.climb_per_s` 4.5、`climb_hold_per_s` 1；`staminaTick()` 的 `climbing`；力竭鎖住 `climb`（§2.5，實測再調） |
@@ -534,8 +534,8 @@ export function staminaTick(state, dt, input, d, rules) {
 
 **第 5 點的出處**（#444 合併後的 CORE_MECHANICS §2 以此為準；新公式在 Lv.1 = 342、Lv.75 ≈ 13,864、Lv.78 = 14,500、Lv.100 ≈ 19,312）：
 
-- `14,500 HP` 是第 2 卷〈黑之劍士〉中**桐人個人**的數值，當時是 **Lv.78**，不是第 74 層前線的平均。依據：#444 合併後的 CORE_MECHANICS §2 錨點（「2 卷 Lv78 `14,500`」），以及 HentaiP 在 #315 的留言（2026-12-17）：第 2 卷裡桐人直接說自己 Lv.78、HP 14,500。我方沒有對照原書；二手資料另有 Lv.74 的說法〔來源 S4〕，以 #444 的版本為準。
-- Lv.1 `342/342` 與「升級時 HP、筋力、敏捷力與技能槽自動上升」出自第 1 卷（CORE_MECHANICS §1、§2，#444）。
+- `14,500 HP` 是第 2 卷〈黑之劍士〉中**桐人個人**的數值，當時是 **Lv.78**，不是第 74 層前線的平均。依據：#444 合併後的 CORE_MECHANICS §2 錨點與 #444 引用的第 2 卷原文〔來源 S14〕，以及 HentaiP 在 #315 的留言（2026-12-17）〔來源 S15〕：第 2 卷裡桐人直接說自己 Lv.78、HP 14,500。我方沒有對照原書；二手資料另有 Lv.74 的說法〔來源 S4〕，以 #444 的版本為準。
+- Lv.1 `342/342` 出自第 1 卷（#444 的引文〔來源 S14〕；我方未對照原書）；動畫第 1 集是 250〔來源 S16〕，小說和動畫可能不同。升級時 HP、筋力、敏捷力會上升、技能槽隨等級增加，同樣依 #444 引的第 1 卷〔來源 S14〕；「沒有自由配點」是 #444 的本專案規則，二手資料另有每級 3 點、由玩家分配的說法〔來源 S13〕。
 - 第 2 卷的事件發生在第 35、47 層（2024 年 2 月），當時前線約在第 55 層〔來源 S5、S12〕，而且桐人等級遠高於一般攻略組，所以用他一個人的等級推不出各層的平均等級。
 - 原著是否有等級上限、或「安全等級＝樓層＋10」之類的明文：**未查證**（只在粉絲 Wiki 看到〔來源 S8〕）。
 
@@ -559,3 +559,7 @@ export function staminaTick(state, dt, input, d, rules) {
 - S10 SAO fandom Wiki〈Status Effect〉：麻痺時只能慢慢動慣用手、嘴唇勉強能說話（標 Progressive 第 1 集〈虛幻之劍的輪舞曲〉第 12 節）。https://swordartonline.fandom.com/wiki/Status_Effect
 - S11 SAO fandom Wiki〈Enhancement System〉：每件可強化的物品有「最大強化嘗試次數」，成功和失敗都算一次（標 Progressive 第 1 集〈虛幻之劍的輪舞曲〉第 1 節）；名稱的 +X 只計成功次數，次數用完後再強化會碎掉（標同集〈虛幻之劍的輪舞曲〉第 9 節、〈無星夜的詠嘆調〉第 3 節）。https://swordartonline.fandom.com/wiki/Enhancement_System
 - S12 SAO fandom Wiki〈Sword Art Online Episode 04〉：2024-02-23，第 35 層。https://swordartonline.fandom.com/wiki/Sword_Art_Online_Episode_04
+- S13 SAO fandom Wiki〈Sword Art Online〉Level System：每次升級得到 3 點能力點，由玩家加在 STR 或 AGI（標第 8 卷〈起始之日〉）。二手資料，未對照原書。https://swordartonline.fandom.com/wiki/Sword_Art_Online
+- S14 #444（已合併）在 `systems/CORE_MECHANICS_SPEC.md` §1、§2 引用的第 1 卷（升級時 HP、筋力、敏捷力與技能槽上升；Lv.1 `342/342`）與第 2 卷（Lv.78、HP 14,500）原文。我方未對照原書。https://github.com/waterdolphinkiller/sao-100-floors/pull/444
+- S15 HentaiP 在 #315 的留言（2026-12-17）：第 2 卷〈黑之劍士〉桐人說自己 Lv.78、HP 14,500。https://github.com/waterdolphinkiller/sao-100-floors/issues/315#issuecomment-7811713022
+- S16 SAO fandom Wiki〈Hit Points〉：初始 HP 250（標動畫第 1 集）。https://swordartonline.fandom.com/wiki/Hit_Points
