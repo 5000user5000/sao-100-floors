@@ -116,7 +116,7 @@ export interface StaminaCosts {
 /** docs/shared/stats/stats-rules.json (built from systems/stats/stats-rules.yaml). */
 export interface StatsRules {
   version: string | number;
-  attributes: { base_str: number; base_agi: number; points_per_level: number; level_cap: number; [k: string]: unknown };
+  attributes: { base_str: number; base_agi: number; str_per_level: number; agi_per_level: number; level_cap: number; [k: string]: unknown };
   carry: { base_kg: number; per_str_kg: number; [k: string]: unknown };
   /** Optional; moveSpeed() throws when it is missing and no override is passed. */
   base_speed?: BaseSpeed;
@@ -171,9 +171,7 @@ export interface StatsRules {
 
 export interface CharacterInput {
   level: number;
-  /** Free points spent (base 10/10 is added by the module). */
-  str: number;
-  agi: number;
+  /** STR and AGI grow automatically with the level (no free points, #444). Passing str/agi throws. */
   gear?: Item[];
   /** Status effect IDs from rules.status_effects. */
   statuses?: string[];
@@ -257,7 +255,7 @@ export interface ArmsBlastHit {
   enemy_weapon_breakable?: boolean;
 }
 
-/** CORE_MECHANICS HP formula: round(250 + (L−1)×140 + (L−1)^1.52×5.8). */
+/** CORE_MECHANICS HP formula (#444): round(342 + (L−1)×128.356 + (L−1)^1.52×5.8). */
 export declare function hpMax(level: number): number;
 export declare function strRequired(item: Pick<Item, 'weight_kg' | 'strata_act' | 'str_required'>, rules: StatsRules): number;
 export declare function deriveStats(input: CharacterInput, rules: StatsRules): DerivedStats;

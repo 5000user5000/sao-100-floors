@@ -13,13 +13,14 @@
 
     "attributes": {
       "type": "object",
-      "required": ["points_per_level", "stats", "base_str", "base_agi", "level_cap"],
+      "required": ["stats", "base_str", "base_agi", "str_per_level", "agi_per_level", "level_cap"],
       "additionalProperties": false,
       "properties": {
-        "points_per_level": { "type": "integer", "const": 3 },
         "stats": { "type": "array", "items": { "enum": ["str", "agi"] }, "minItems": 2, "maxItems": 2, "uniqueItems": true },
-        "base_str": { "type": "integer", "minimum": 0, "description": "Starting STR at Lv.1, not taken from free points." },
+        "base_str": { "type": "integer", "minimum": 0, "description": "STR at Lv.1." },
         "base_agi": { "type": "integer", "minimum": 0 },
+        "str_per_level": { "type": "number", "minimum": 0, "description": "Automatic STR growth per level; there are no free points (CORE_MECHANICS_SPEC §1, #444). STR at Lv.L = base_str + floor(str_per_level × (L − 1))." },
+        "agi_per_level": { "type": "number", "minimum": 0, "description": "Automatic AGI growth per level, as str_per_level." },
         "seed_vit_mapping": { "enum": ["none"], "description": "How The Seed's VIT maps into this world-pack. 'none': this world-pack has only STR/AGI (CORE_MECHANICS). Whether canon SAO has only these two is unverified (RFC §2.1)." },
         "level_cap": { "type": "integer", "minimum": 100, "maximum": 150 }
       }
@@ -388,14 +389,11 @@
 
     "character_stats": {
       "type": "object",
-      "description": "Inputs to deriveStats(). Persisted in the save (see save_extension).",
-      "required": ["level", "str", "agi"],
+      "description": "Inputs to deriveStats(). Only the level: STR and AGI grow automatically with it (no free points, #444); differences between characters come from gear and status modifiers.",
+      "required": ["level"],
       "additionalProperties": false,
       "properties": {
-        "level": { "type": "integer", "minimum": 1, "maximum": 150 },
-        "str": { "type": "integer", "minimum": 0 },
-        "agi": { "type": "integer", "minimum": 0 },
-        "unspent_points": { "type": "integer", "minimum": 0 }
+        "level": { "type": "integer", "minimum": 1, "maximum": 150 }
       }
     },
 
@@ -427,10 +425,9 @@
 
     "save_extension": {
       "type": "object",
-      "description": "Optional fields proposed for save-schema.json player{}. All optional; a v1.0 save without them stays valid (defaults: str/agi split evenly, needs 100, no statuses).",
+      "description": "Optional fields proposed for save-schema.json player{}. All optional; a v1.0 save without them stays valid (defaults: needs 100, no statuses). The level is already in the save, so no attribute fields are needed.",
       "additionalProperties": false,
       "properties": {
-        "attributes": { "$ref": "#/$defs/character_stats" },
         "needs": {
           "type": "object",
           "additionalProperties": false,

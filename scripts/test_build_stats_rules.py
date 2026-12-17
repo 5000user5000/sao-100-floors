@@ -68,9 +68,11 @@ class BuildStatsRulesTest(unittest.TestCase):
     def test_owner_decisions_2026_12_16(self):
         """#315 decisions (issuecomment-7774541346) are written into the rules file."""
         data = yaml.safe_load(b.YAML_PATH.read_text(encoding="utf-8"))
-        # 1, 5: HP formula and 3 points per level unchanged
-        self.assertEqual(data["hp"]["formula"], "round(250 + (L - 1) * 140 + (L - 1)^1.52 * 5.8)")
-        self.assertEqual(data["attributes"]["points_per_level"], 3)
+        # 1, 5: HP formula follows CORE_MECHANICS_SPEC (#444); no free points, STR/AGI grow with level
+        self.assertEqual(data["hp"]["formula"], "round(342 + (L - 1) * 128.356 + (L - 1)^1.52 * 5.8)")
+        self.assertNotIn("points_per_level", data["attributes"])
+        self.assertGreater(data["attributes"]["str_per_level"], 0)
+        self.assertGreater(data["attributes"]["agi_per_level"], 0)
         self.assertEqual(data["attributes"]["stats"], ["str", "agi"])
         # 2: durability zero by game mode, explore is the default
         dur = data["durability"]

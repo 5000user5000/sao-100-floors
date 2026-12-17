@@ -37,7 +37,7 @@ import { deriveStats, spend, staminaTick, skillTiming, applyWear } from '../../s
 const rules = await (await fetch('../../shared/stats/stats-rules.json')).json();
 
 // recompute when gear, food or statuses change (not every frame)
-let d = deriveStats({ level, str, agi, gear, statuses, needs }, rules);
+let d = deriveStats({ level, gear, statuses, needs }, rules);
 
 // every frame
 stamina = staminaTick(stamina, dt, { sprinting, guarding, in_combat, climbing }, d, rules);   // climbing: 'move' | 'hold' | false
@@ -83,7 +83,7 @@ A demo that already has its own numbers does not need to change them first. Wrap
 ```js
 import { fromLegacy, LEGACY_PROFILES } from '../../shared/stats/legacy.js';
 const L = fromLegacy(rules, LEGACY_PROFILES.floor056);   // or write your own profile
-const d = L.derive({ level, str, agi, gear });          // HP, SP max etc. follow the profile
+const d = L.derive({ level, gear });          // HP, SP max etc. follow the profile
 stamina = L.tick(stamina, dt, { grounded, sprinting }, d);
 const r = spend(stamina, 'dodge', d, L.rules);
 ```

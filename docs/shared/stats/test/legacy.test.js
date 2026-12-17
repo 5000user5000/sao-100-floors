@@ -25,8 +25,8 @@ describe('floor 001: fixed 1000 HP (docs/demos/floor-001/game.js)', () => {
 
   test('HP stays 1000 at any level; everything else is the shared rule', () => {
     for (const level of [1, 10, 50]) {
-      const d = L.derive({ level, str: 3 * (level - 1), agi: 0, gear: [sword] });
-      const shared = S.deriveStats({ level, str: 3 * (level - 1), agi: 0, gear: [sword] }, R);
+      const d = L.derive({ level, gear: [sword] });
+      const shared = S.deriveStats({ level, gear: [sword] }, R);
       assert.equal(d.hp_max, 1000);
       assert.equal(d.sp_max, shared.sp_max);
       assert.equal(d.attack_speed_mult, shared.attack_speed_mult);
@@ -34,7 +34,7 @@ describe('floor 001: fixed 1000 HP (docs/demos/floor-001/game.js)', () => {
   });
 
   test('dropping the field adopts the shared HP formula', () => {
-    const d = fromLegacy(R, {}).derive({ level: 10, str: 27, agi: 0 });
+    const d = fromLegacy(R, {}).derive({ level: 10});
     assert.equal(d.hp_max, S.hpMax(10));
   });
 });
@@ -98,7 +98,7 @@ describe('floor 056: own stamina bar (docs/demos/floor-056/js/systems/combat.js)
   }
   const oldDash = (P) => { if (P.stamina < 20) return false; P.stamina -= 20; P.stamDelay = 0.82; return true; };
 
-  const d = L.derive({ level: 30, str: 40, agi: 47, gear: [sword, { slot: 'pack', weight_kg: 0.3, qty: 20 }] });
+  const d = L.derive({ level: 30, gear: [sword, { slot: 'pack', weight_kg: 0.3, qty: 20 }] });
 
   test('fixed max, regen and cost regardless of attributes and load', () => {
     assert.equal(d.sp_max, 100);
@@ -131,7 +131,7 @@ describe('floor 056: own stamina bar (docs/demos/floor-056/js/systems/combat.js)
   });
 
   test('without the profile the shared rules apply (exhaustion, 30/s regen)', () => {
-    const shared = S.deriveStats({ level: 30, str: 40, agi: 47, gear: [sword] }, R);
+    const shared = S.deriveStats({ level: 30, gear: [sword] }, R);
     assert.notEqual(shared.sp_max, 100);
     assert.equal(shared.sp_regen_per_s, R.stamina.regen_per_s);
   });
@@ -141,7 +141,7 @@ describe('base_speed in a legacy profile', () => {
   test("a floor's own base speeds replace the shared ones without touching the original rules", () => {
     const own = { walk_m_s: 1.4, run_m_s: 5.0, sprint_m_s: 7.0 };   // example numbers, not a real floor's
     const L = fromLegacy(R, { base_speed: own });
-    const d = L.derive({ level: 1, str: 0, agi: 0, gear: [] });
+    const d = L.derive({ level: 1, gear: [] });
     assert.equal(S.moveSpeed('run', d, L.rules), 5.0 * d.move_mult);
     assert.equal(S.moveSpeed('run', d, R), 4.5 * d.move_mult);
     assert.deepEqual(R.base_speed, { walk_m_s: 2.0, run_m_s: 4.5, sprint_m_s: 6.5 });

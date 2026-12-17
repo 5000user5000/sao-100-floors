@@ -2,7 +2,7 @@
 // All numbers come from `rules`: docs/shared/stats/stats-rules.json, generated from
 // systems/stats/stats-rules.yaml by scripts/build_stats_rules.py. Functions never mutate inputs.
 
-export const hpMax = (L) => Math.round(250 + (L - 1) * 140 + Math.pow(L - 1, 1.52) * 5.8);
+export const hpMax = (L) => Math.round(342 + (L - 1) * 128.356 + Math.pow(L - 1, 1.52) * 5.8);   // CORE_MECHANICS §2 (#444)
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 export function strRequired(item, rules) {
@@ -17,7 +17,9 @@ function needStatuses(needs, rules) {
   return out;
 }
 
-export function deriveStats({ level, str, agi, gear = [], statuses = [], needs }, rules) {
+export function deriveStats(input, rules) {
+  if ('str' in input || 'agi' in input) throw new Error('deriveStats: there are no free STR/AGI points (#444); they grow with level. Use gear or status modifiers for bonuses.');
+  const { level, gear = [], statuses = [], needs } = input;
   const R = rules, A = R.attack_speed, S = R.stamina;
   const ids = [...statuses, ...needStatuses(needs, R)];
   const fx = ids.map((id) => R.status_effects.find((e) => e.id === id)).filter(Boolean);
@@ -27,8 +29,9 @@ export function deriveStats({ level, str, agi, gear = [], statuses = [], needs }
   const mul = (k) => mods.reduce((m, o) => m * (o[k] ?? 1), 1);
   const add = (k) => mods.reduce((s, o) => s + (o[k] ?? 0), 0);
 
-  const B = R.attributes;                                   // base 10/10 at Lv.1, then 3 free points per level
-  const STR = B.base_str + str + add('str'), AGI = B.base_agi + agi + add('agi');
+  const B = R.attributes;                                   // grows automatically with level (#444), no free points
+  const STR = B.base_str + Math.floor(B.str_per_level * (level - 1)) + add('str');
+  const AGI = B.base_agi + Math.floor(B.agi_per_level * (level - 1)) + add('agi');
   const capacity = R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg');
   const load = gear.reduce((s, g) => s + (g.weight_kg || 0) * (g.qty || 1), 0);
   const ratio = load / capacity;

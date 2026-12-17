@@ -8,7 +8,7 @@ ai_assisted: true
 ai_role: "由作者的 AI 助手盤點 upstream/main 與 The Seed 的現有規格、起草數值與 JSON Schema，並以 Node 實際跑過參考實作；經作者人工審校"
 human_curator: "@jeffery0103"
 affects:
-  - "systems/CORE_MECHANICS_SPEC.md"
+  - "systems/CORE_MECHANICS_SPEC.md（不改；跟著 #444 的版本）"
   - "systems/save-schema.json"
   - "systems/items/WEAPONS_AND_GEAR_SPEC.md"
   - "systems/combat/README.md"
@@ -34,11 +34,11 @@ affects:
 
 | 項目 | 現況 | 出處 |
 | :--- | :--- | :--- |
-| 屬性 | **只有 STR、AGI**，每升 1 級 3 點，明文「無 INT、無 MP」 | `systems/CORE_MECHANICS_SPEC.md:15-17` |
+| 屬性 | **只有 STR（筋力）、AGI（敏捷力）**，明文「無 INT、無 MP」；升級時 HP、STR、AGI 與技能槽**自動上升，沒有自由配點**（依原作第 1 卷，#444） | `systems/CORE_MECHANICS_SPEC.md:15-18` |
 | STR 的用途 | 物理攻擊、重兵器門檻、**負重上限** | 同上 `:16`（只有文字，沒有公式） |
 | AGI 的用途 | 移速、攻擊與收招流暢度、翻滾距離、高速劍技連擊 | 同上 `:17`（只有文字，沒有公式） |
 | 經驗曲線 | `EXP_to_Next(Lv) = round(120 × Lv^1.85)` | 同上 `:12` |
-| HP 上限 | `HP_Max(Lv) = round(250 + (Lv−1)×140 + (Lv−1)^1.52×5.8)`，**不含任何屬性** | 同上 `:24-25` |
+| HP 上限 | `HP_Max(Lv) = round(342 + (Lv−1)×128.356 + (Lv−1)^1.52×5.8)`，**不含任何屬性**；錨點是第 1 卷 Lv.1 `342/342`、第 2 卷 Lv.78 `14,500`（#444） | 同上 `:24-26` |
 | 「體能系統」 | §2 標題是「血量（HP）與體能系統」，**內文沒有任何體力規則** | 同上 `:21` |
 | 劍技幀數據 | `pre_motion_ms`、`post_motion_delay_ms`、`hits[].at_ms` 等（本提案只用前兩個） | 同上 `:38-53` |
 | 收招硬直 | 0.4–1.8 秒 | `systems/combat/README.md:13` |
@@ -65,10 +65,10 @@ affects:
 
 ### 1.2 發現的不一致
 
-1. **VIT 只存在於 The Seed，不存在於本倉庫。** The Seed 的 `systems/CORE_MECHANICS_SPEC.md:16-19` 定義 STR／AGI／**VIT** 三屬性，`:23` 的 HP 是 `250 + 68(L−1) + 1.85(L−1)² + 14·VIT`；本倉庫只有 STR／AGI，HP 公式也不同（Lv.100 時本倉庫 20,373，The Seed 在 VIT=0 時 25,113）。The Seed 同一段允許「世界包自訂對映欄位」（`:16`），所以這不是錯誤，但**本倉庫從未宣告 VIT 要怎麼對映**。
+1. **VIT 只存在於 The Seed，不存在於本倉庫。** The Seed 的 `systems/CORE_MECHANICS_SPEC.md:16-19` 定義 STR／AGI／**VIT** 三屬性，`:23` 的 HP 是 `250 + 68(L−1) + 1.85(L−1)² + 14·VIT`；本倉庫只有 STR／AGI，HP 公式也不同（Lv.100 時本倉庫 19,312，The Seed 在 VIT=0 時 25,113）。The Seed 同一段允許「世界包自訂對映欄位」（`:16`），所以這不是錯誤，但**本倉庫從未宣告 VIT 要怎麼對映**。
 2. **傷害公式只存在於 The Seed。** `Damage = max(1, (WeaponATK + 2.4·STR) × SkillMult × (1 − Mitigation) × …)` 與 DEF 減傷（The Seed `:30-32`）在本倉庫找不到；本倉庫的武器也沒有 ATK 欄位（裝備規範 §3.4 還明文不鼓勵「攻擊力 +999」）。**決定：傷害公式與部位傷害另開一份 RFC**，本提案只預留欄位（§2.7）。
 3. **經驗曲線兩邊不同**：本倉庫 `120 × Lv^1.85`，The Seed `120 × L^2.15 + 80L`（The Seed `:15`）。
-4. **HP 錨點和等級表對不上。** CORE_MECHANICS 說「原著第 74 層前線玩家約 14,500 HP」，公式算出是 **Lv.74**；但 `progression-curve.yaml:78` 把第 61–75 層玩家定在 **Lv.78–96**（HP 15,305–19,433）。另外公式錨點只寫到 Lv.100，等級表卻到 Lv.135（HP 28,933），存檔上限是 150。（Lv.50 錨點寫「≈9,200」，實算 9,260，誤差可接受。）定案：公式不改，只把 CORE_MECHANICS 的註記改精確（§5 第 5 點），原著對照也寫在那裡。
+4. **HP 錨點（已由 #444 處理）。** 舊版 CORE_MECHANICS 把 `14,500 HP` 寫成「第 74 層前線玩家」的數值。#444 合併後改成：這是第 2 卷〈黑之劍士〉中**桐人個人** Lv.78 的數值，不是第 74 層前線的平均；HP 公式也改成以第 1 卷 Lv.1 `342`、第 2 卷 Lv.78 `14,500` 為錨點。本提案直接沿用，原作對照見 §5 第 5 點。
 5. **強化上限**：裝備規範寫 `+1`～`+10`，存檔的 `enhance_level` 允許 0–15，道具範本另有每件物品的 `enhance_slots`（已有物品填到 12）。三者的關係沒有寫清楚。
 6. **稀有度沒有作用**：道具範本有 `rarity`，已經有 13 層填了，但沒有任何規格說明它影響什麼。目前 upstream `main` 有 13 層共填了 47 件（2026-12-16 試跑），其中可強化（`enhance_slots` > 0）的 17 件，全部是裝備：Uncommon 4–6、Rare 6–10、LastAttackBonus 3–12；也有 Rare 裝備填 0（例如 F003 精靈腰包、F049 護目晶片），還沒有一致的規律（也有 LA 防具只有 3，比 Rare 防具的 6 還少）。
 7. **「沒有耐久」的寫法不一**：同樣是素材／消耗品，有的寫 `durability_max: 0`（如 `floor-020/items/item-crystal-sand.md`），有的寫 `1`（如 `floor-003/items/item-treant-heartwood.md`），讀的人分不出是「不適用」「無限耐久」還是「一碰就壞」。
@@ -83,7 +83,7 @@ affects:
 ### 2.0 原則
 
 - **純資料＋參考公式**：常數全部放在 `systems/stats/stats-rules.yaml`，由 `stats.schema.json` 驗證；公式由 `docs/shared/stats/` 的純邏輯模組實作（無 DOM、無 Three.js、無亂數）。The Seed kernel 之後要接手時，直接讀同一份 YAML。
-- **不動既有數字**：HP 公式、EXP 公式、每級 3 點、收招硬直 0.4 秒下限、劍技幀數據格式全部照舊。
+- **不動既有數字**：HP 公式、EXP 公式、升級自動成長、收招硬直 0.4 秒下限、劍技幀數據格式全部照 `CORE_MECHANICS_SPEC.md`（#444 合併後的版本）。
 - **無魔法**：所有效果都來自重量、材質、疲勞、溫度與道具；異常狀態必須有物理來源。
 - **選用、向下相容**：沒採用的樓層照舊運作；新欄位全部選填。
 - **只算數值，不管表現**：體力等數值一律在背景計算；HUD 怎麼顯示、動畫怎麼配合、按哪個鍵，都由各自的規格決定。
@@ -93,9 +93,9 @@ affects:
 | 規則 | 提案 |
 | :--- | :--- |
 | 屬性 | 只有 STR、AGI（沿用 CORE_MECHANICS；原作有 STR、AGI〔來源 S9〕，但是否只有這兩項**未查證**）。`seed_vit_mapping: "none"`：在本世界包中 VIT 不存在，由 The Seed 匯入的 VIT 一律視為 0 |
-| 起始值 | Lv.1 時 STR = AGI = **10**（不佔配點）；之後每級 3 點自由分配，Lv.L 共有 `3 × (L−1)` 點 |
-| HP 上限 | 照抄 CORE_MECHANICS：`round(250 + (L−1)×140 + (L−1)^1.52×5.8)`，只與等級有關；裝備可加 `hp_max_add` |
-| 存檔驗證 | `str + agi ≤ 3 × (level − 1)`（不含起始 10 點），可以交給 RFC-0002 的守門程式檢查 |
+| 成長 | Lv.1 時 STR = AGI = **10**；之後**升級自動成長、沒有自由配點**（CORE_MECHANICS §1，依原作第 1 卷，#444）。Lv.L 的 STR = `10 + floor(str_per_level × (L−1))`，AGI 相同；每級各 1.5 是本專案設計（原作沒有給數字，實測再調），Lv.100 約 158。角色之間的差異由裝備與狀態的 `modifiers` 提供 |
+| HP 上限 | 照抄 CORE_MECHANICS（#444）：`round(342 + (L−1)×128.356 + (L−1)^1.52×5.8)`，只與等級有關；裝備可加 `hp_max_add` |
+| 存檔 | 只需要存檔裡原本就有的 `level`；STR、AGI 每次由等級算出，不存檔。`deriveStats()` 收到 `str`／`agi` 輸入時會報錯，避免沿用舊的配點寫法 |
 
 **起始 10 點的理由**：沒有它，Lv.1 角色 STR = 0，連第 1 層的鐵劍都「力量不足」。
 
@@ -120,7 +120,7 @@ affects:
 **閃避無敵時間**（定案區間；0.30 秒與重裝 0.24 秒是本提案推算的值，實測再調）：`dodge_iframe.base_s` 0.30 秒 × `iframe_mult`，但沒有被鎖住閃避的等級最少 `min_s` 0.20 秒；輕裝 0.33 秒對齊[技術手冊](../TECH_STACK_AND_ENGINE_MANUAL.md) §6「輕裝大衣翻滾享有 0.33 s 無敵幀」。一般重裝不壓得過死（維持 0.20–0.33 秒），超載直接不能閃避（含後撤）。`deriveStats()` 輸出 `iframe_s`；動畫怎麼配合仍屬戰鬥規格。
 
 - 一般情況下系統**拒絕拾取或裝備**會超出上限的物品；`over_cap` 只會因任務貨物這種「不能拒絕的重量」出現。（這是本提案的設計，不是引用原著。）
-- 數字感覺：Lv.1 起始（劍 1.4 kg＋布甲 2.4 kg＋20 瓶藥水 6 kg）＝ 9.8 / 21.5 kg，**標準**。Lv.100 均衡配點（STR 160）上限 44 kg；同等級純 AGI 路線（STR 87）上限 33 kg，穿重甲＋塔盾＋戰錘（18.8 kg）仍是標準，再多背 10 kg 素材就進入重裝。
+- 數字感覺：Lv.1 起始（劍 1.4 kg＋布甲 2.4 kg＋20 瓶藥水 6 kg）＝ 9.8 / 21.5 kg，**標準**。Lv.100（STR 158）上限 43.7 kg，穿重甲＋塔盾＋戰錘（18.8 kg）仍是標準。
 - **樓層體重**：第 11 層吊橋的承重判定「玩家體重＋裝備＋貨物」由樓層自己加上體重，共用模組只提供 `load_kg`。
 
 **基準移動速度（選填，定案為參考基準）**：本提案原本只規定速度「倍率」（`move_mult`），沒有規定基準速度，所以各層各寫各的；依 #315 補充留言的盤點，走路從 1.4 到 10.2 m/s、跑步從 5.0 到 18 m/s 都有（F021、F028、F041、F080）。在 `stats-rules.yaml` 提供一組全塔參考基準值：
@@ -208,19 +208,19 @@ STR 不足係數 = 0.75 + 0.25 × STR / STR需求（STR 足夠時為 1）
 | 情境 | STR 需求 | 攻速倍率 | 垂直四方斬（220 / 620 ms）實際前搖／硬直 |
 | :--- | ---: | ---: | :--- |
 | Lv.1 起始，1.4 kg 鐵劍 | 9 | ×0.99 | — |
-| F015 碎潮曲刃 1.35 kg，Lv.28 均衡 | 17 | ×1.05 | — |
-| F021 加蘭銀紋短劍 1.05 kg，Lv.40 偏 AGI | 19 | ×1.15 | — |
-| F080 星塵破風劍 1.45 kg，Lv.100 均衡 | 70 | ×1.11 | 198 / 558 ms |
+| F015 碎潮曲刃 1.35 kg，Lv.28 | 17 | ×1.05 | — |
+| F021 加蘭銀紋短劍 1.05 kg，Lv.40 | 19 | ×1.12 | — |
+| F080 星塵破風劍 1.45 kg，Lv.100 | 70 | ×1.11 | 198 / 558 ms |
 | 同上，加上 F080「失溫低壓」 | 70 | ×1.11 | 198 / **708 ms**（+150 ms，與 F080 README 一致） |
-| F080 零號配重錘 3.10 kg，Lv.100 均衡（STR 160） | 149 | ×0.95 | — |
-| 同上，純 AGI 路線（STR 87） | 149 | ×0.88 | — |
+| F080 零號配重錘 3.10 kg，Lv.100（STR 158） | 149 | ×0.95 | — |
+| 同上，Lv.60（STR 98，未達需求） | 149 | ×0.85 | — |
 
 ### 2.5 體力（Stamina，SP）
 
 CORE_MECHANICS §2 的標題已經寫了「體能系統」，驗收標準也要求「耐力管理」，但規格裡沒有體力規則。本提案補上。體力**一律在背景計算**，不論樓層有沒有顯示它；HUD 怎麼顯示不在本提案範圍。
 
 ```text
-SP 上限 = min(180, 100 + 0.2 × AGI + 0.1 × STR) × 狀態倍率      # Lv.1 為 103，Lv.100 均衡約 147
+SP 上限 = min(180, 100 + 0.2 × AGI + 0.1 × STR) × 狀態倍率      # Lv.1 為 103，Lv.100 約 147
 SP 回復 = 30 /秒 × 負重等級倍率 × 狀態倍率；任何消耗後停 0.8 秒才開始回復
 ```
 
@@ -349,13 +349,12 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 
 ```json
 "player": {
-  "attributes": { "level": 98, "str": 150, "agi": 141, "unspent_points": 0 },
   "needs": { "satiety": 62, "rest": 40 },
   "status_effects": [{ "id": "f080_hypothermia", "remaining_s": null }]
 }
 ```
 
-**與 RFC-0002 的關係**：RFC-0002（PR #140）的開放問題 5 問到戰鬥與 HP 曲線要不要進守門流程。本提案的公式是**確定性的純函式**，同一份 YAML 可以同時給 Cardinal 服務與 3D 客戶端；守門程式至少可以檢查存檔的配點總和與屬性範圍。資料寫法沿用 RFC-0002 的方向：選填欄位、YAML 給人寫、JSON Schema 給機器驗。
+**與 RFC-0002 的關係**：RFC-0002（PR #140）的開放問題 5 問到戰鬥與 HP 曲線要不要進守門流程。本提案的公式是**確定性的純函式**，同一份 YAML 可以同時給 Cardinal 服務與 3D 客戶端；守門程式至少可以檢查存檔的等級與屬性範圍。資料寫法沿用 RFC-0002 的方向：選填欄位、YAML 給人寫、JSON Schema 給機器驗。
 
 ### 2.8 參考實作（`docs/shared/stats/`）
 
@@ -374,7 +373,7 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 | 函式 | 用途 |
 | :--- | :--- |
 | `hpMax(level)` | CORE_MECHANICS 的 HP 公式 |
-| `deriveStats({ level, str, agi, gear, statuses, needs }, rules)` | 算出 HP 上限、負重與負重等級、移速、閃避無敵秒數、SP 上限與回復、消耗倍率、攻速倍率、武器 STR 需求、被鎖定的動作 |
+| `deriveStats({ level, gear, statuses, needs }, rules)` | 算出 HP 上限、負重與負重等級、移速、閃避無敵秒數、SP 上限與回復、消耗倍率、攻速倍率、武器 STR 需求、被鎖定的動作 |
 | `moveSpeed(mode, derived, rules, { terrain_mult, base })` | 移動速度（m/s）：`base_speed` × `move_mult` × 地形係數；疾跑被鎖住時退回跑步 |
 | `actionCost(action, derived, rules, ctx)` | 單一動作的 SP 消耗 |
 | `spend(state, action, derived, rules, ctx)` | 扣體力，處理力竭與破防，回傳新狀態 |
@@ -391,9 +390,11 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 <summary>參考實作節錄：<code>deriveStats</code> 與 <code>staminaTick</code></summary>
 
 ```js
-export const hpMax = (L) => Math.round(250 + (L - 1) * 140 + Math.pow(L - 1, 1.52) * 5.8);
+export const hpMax = (L) => Math.round(342 + (L - 1) * 128.356 + Math.pow(L - 1, 1.52) * 5.8);   // CORE_MECHANICS §2（#444）
 
-export function deriveStats({ level, str, agi, gear = [], statuses = [], needs }, rules) {
+export function deriveStats(input, rules) {
+  if ('str' in input || 'agi' in input) throw new Error('沒有自由配點（#444）');
+  const { level, gear = [], statuses = [], needs } = input;
   const R = rules, A = R.attack_speed, S = R.stamina;
   const ids = [...statuses, ...needStatuses(needs, R)];
   const fx = ids.map((id) => R.status_effects.find((e) => e.id === id)).filter(Boolean);
@@ -402,8 +403,9 @@ export function deriveStats({ level, str, agi, gear = [], statuses = [], needs }
   const mul = (k) => mods.reduce((m, o) => m * (o[k] ?? 1), 1);
   const add = (k) => mods.reduce((s, o) => s + (o[k] ?? 0), 0);
 
-  const STR = R.attributes.base_str + str + add('str');
-  const AGI = R.attributes.base_agi + agi + add('agi');
+  const B = R.attributes;                                   // 升級自動成長（#444），沒有自由配點
+  const STR = B.base_str + Math.floor(B.str_per_level * (level - 1)) + add('str');
+  const AGI = B.base_agi + Math.floor(B.agi_per_level * (level - 1)) + add('agi');
   const capacity = R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg');
   const load = gear.reduce((s, g) => s + (g.weight_kg || 0) * (g.qty || 1), 0);
   const tier = R.load_tiers.find((t) => load / capacity <= t.max_ratio) || R.load_tiers.at(-1);
@@ -465,10 +467,10 @@ export function staminaTick(state, dt, input, d, rules) {
 
 **第 80 層（高空低溫，Act VIII，Lv.94–108）**
 
-- **寒害值**：720 點量表與累計速率留在樓層程式（`floors/floor-080/README.md:24`）。滿 720 時加上 `f080_hypothermia`，效果直接寫成資料：SP 回復 ×0.65、劍技收招 +150 ms。以 Lv.100 均衡配點計算，垂直四方斬的硬直從 558 ms 變成 708 ms；若同時飢餓，SP 回復從 30/秒降到 15.6/秒。
+- **寒害值**：720 點量表與累計速率留在樓層程式（`floors/floor-080/README.md:24`）。滿 720 時加上 `f080_hypothermia`，效果直接寫成資料：SP 回復 ×0.65、劍技收招 +150 ms。以 Lv.100 計算，垂直四方斬的硬直從 558 ms 變成 708 ms；若同時飢餓，SP 回復從 30/秒降到 15.6/秒。
 - **防風斗篷**：一般斗篷 `floor_modifiers.x_f080.cold_accum_mult: 0.5`、稀有披風《平流層織紋》0.25、熱香料湯給 20 分鐘的 `f080_spice_warmth`（同樣 0.5）、抗低壓藥劑 0。倍率相乘的規則照 README，由樓層程式讀這些欄位。斗篷本身也有 `weight_kg`，會算進負重。
 - **高空切風**：外殼棧道 18–26 m/s 的側風推力，樓層可用 `風力 / (體重 + load_kg)` 計算——重裝角色站得穩、輕裝 AGI 角色容易被吹偏，負重第一次有了「好處」。
-- **兩把 LA 武器**：星塵破風劍（1.45 kg、1180 耐久）STR 需求 70，均衡配點攻速 ×1.11；零號配重錘（3.10 kg、1120 耐久）STR 需求 149，純 AGI 路線拿它只有 ×0.88，自然形成「錘子給力量型」的取捨。
+- **兩把 LA 武器**：星塵破風劍（1.45 kg、1180 耐久）STR 需求 70，Lv.100 攻速 ×1.11；零號配重錘（3.10 kg、1120 耐久）STR 需求 149，Lv.100（STR 158）也只有 ×0.95，等級不夠時更慢（Lv.60 為 ×0.85）。
 
 **第 21 層（高原冷沙海，Act III，Lv.34–48）**
 
@@ -476,12 +478,12 @@ export function staminaTick(state, dt, input, d, rules) {
 - **鬆沙禁用重型劍技**：README 規定鬆沙上不能用 0.65 秒硬直的重型劍技。建議樓層判斷**原始**幀數據的 `post_motion_delay_ms ≥ 650`，不看 AGI 加速後的時間，讓文件上的規則永遠成立。
 - **上緊打樁機發條**（2 人推絞盤約 8 秒，`floors/floor-021/boss.md:33`）：做成持續動作，每人每秒消耗 5 SP（8 秒共 40），期間不回復；力竭時進度暫停。時間維持 8 秒，不受 STR 影響，保留 Boss 戰的節奏設計。
 - **風帆沙橇**：加速度用 `帆力 / (沙橇重 + 體重 + load_kg)`；收放帆每秒 4 SP；跳島下橇算一次 `dodge`。`over_cap` 的角色不能上橇。
-- **加蘭銀紋短劍**（1.05 kg、620 耐久）：STR 需求 19；Lv.40 偏 AGI 配點攻速 ×1.15，匕首的定位因此有了數字。
+- **加蘭銀紋短劍**（1.05 kg、620 耐久）：STR 需求 19；Lv.40 攻速 ×1.12，匕首的定位因此有了數字。
 
 ## 3. 影響範圍（Impact）
 
-- **不破壞任何東西**：沒有採用的樓層與 demo 照舊；新欄位全部選填；HP、EXP、每級 3 點、硬直下限等既有數字都不改。
-- **本 PR 一起改的規格文字**（定案第 5、8 點，只改說明、不改數字或結構）：`systems/CORE_MECHANICS_SPEC.md` §2 的 HP 錨點註記；`systems/items/WEAPONS_AND_GEAR_SPEC.md` 的強化上限（一般 +10，特殊成品最多 +15）；`systems/save-schema.json` 的 `enhance_level` 加上說明。
+- **不破壞任何東西**：沒有採用的樓層與 demo 照舊；新欄位全部選填；HP、EXP、升級成長與硬直下限都照 #444 合併後的 CORE_MECHANICS，本 PR 不另外改。
+- **本 PR 一起改的規格文字**（定案第 8 點，只改說明、不改數字或結構）：`systems/items/WEAPONS_AND_GEAR_SPEC.md` 的強化上限（一般 +10，特殊成品最多 +15）；`systems/save-schema.json` 的 `enhance_level` 加上說明。
 - **其他文件修改**（另送 PR）：
   - `systems/CORE_MECHANICS_SPEC.md` §2 補上體力一小節並連到 `stats-rules.yaml`；§1 註明 VIT 對映為 none。
   - `systems/items/WEAPONS_AND_GEAR_SPEC.md` 補選填欄位 `weapon_class`、`damage_type`、`str_required`、`balance`、`indestructible`，以及預留的 `atk`；`durability_max` 改為只對裝備必填，並註明「0 和 1 不代表無限耐久」。
@@ -518,11 +520,11 @@ export function staminaTick(state, dt, input, d, rules) {
 
 | # | 題目 | 定案 | 本 PR 的對應 |
 | :--- | :--- | :--- | :--- |
-| 1 | 原則 | 保留 `HP_Max(Lv)`、`EXP_to_Next(Lv)` 與每級 3 點（只有 STR／AGI，無 VIT／INT／MP）；Lv.1 起始各 10 點不佔配點 | 公式與配點不變（§2.1） |
+| 1 | 原則 | 保留 `HP_Max(Lv)`、`EXP_to_Next(Lv)` 與每級 3 點（只有 STR／AGI，無 VIT／INT／MP）。**之後 #444 合併**，CORE_MECHANICS 依原作第 1 卷改成升級自動成長、沒有自由配點，HP 公式也換了錨點 | 跟著 #444：`attributes.str_per_level`／`agi_per_level`（每級各 1.5，本專案設計、實測再調）、`hpMax()` 用新公式；EXP 公式不變（§2.1） |
 | 2 | 耐久歸零 | 依遊戲模式：探索模式（預設）損壞失效、可修，每次修理耐久上限永久 −10%；鐵人模式直接碎裂 | `durability.default_mode`、`zero_policy_by_mode`；`zeroPolicy()`、`repairItem()`（§2.3） |
 | 3 | 重擊體力 | 獨立動作 `heavy_attack`，`8 + 2.5 × 武器重`（約 11–20） | `costs.heavy_attack_base`、`heavy_attack_per_kg`（§2.5，實測再調） |
 | 4 | 攀爬體力 | 選用動作 `climb`，攀爬時約 4–5 SP/s，靜止抓牆低耗；SP 歸零不瞬死，握力警告並沿牆滑落 | `costs.climb_per_s` 4.5、`climb_hold_per_s` 1；`staminaTick()` 的 `climbing`；力竭鎖住 `climb`（§2.5，實測再調） |
-| 5 | HP 錨點 | 公式不動；只把 CORE_MECHANICS 的文字說明依查到的出處補成更精確的註記 | `systems/CORE_MECHANICS_SPEC.md` §2 的說明（出處見下面） |
+| 5 | HP 錨點 | 公式不動；只把 CORE_MECHANICS 的文字說明依查到的出處補成更精確的註記 | #444 已直接改寫 CORE_MECHANICS 的 HP 註記與公式，本 PR 不再改這個檔案；`hpMax()` 跟著新公式（出處見下面） |
 | 6 | 負重與無敵幀 | 輕裝略增、超載禁用閃避；一般重裝維持 0.20–0.33 秒 | `dodge_iframe`（0.30 秒，最少 0.20；實測再調）、輕裝 ×1.10、超載鎖住 `dodge`／`backstep`；`deriveStats()` 輸出 `iframe_s`（§2.2） |
 | 7 | Arms Blast | 一般攻擊與劍技都能觸發；提供角度寬容度；只作用於可損壞的敵方武器或特定 Boss 的破武機制 | `angle_tolerance_deg` 10（實測再調）、`breakable_only: true`（§2.3） |
 | 8 | 強化上限與稀有度 | 一般裝備上限 `+10`；`save-schema.json` 的 0–15 保留給極少數傳說／特殊成品；稀有度只給 `enhance_slots` 建議區間，不強制改寫既有物品，可填 0 | `enhance.level_cap` 10、`level_cap_special` 15、`slots_guide`（目前物品的現況，只供參考）；`WEAPONS_AND_GEAR_SPEC.md`、`save-schema.json` 的說明 |
@@ -530,14 +532,12 @@ export function staminaTick(state, dt, input, d, rules) {
 | 10 | 疾跑體力 | 非戰鬥不扣、戰鬥中每秒 8（與 RFC-0004 對齊） | `sprint_per_s` 8、`sprint_out_of_combat_per_s` 0（§2.5） |
 | 11 | 基準移動速度 | 參考基準 走路 2.0／跑步 4.5／疾跑 6.5 m/s；實際 = 基準 × `move_mult` × 地形係數；既有 demo 向後相容 | 選填的 `base_speed`、`moveSpeed()`（§2.2） |
 
-**第 5 點的出處**（CORE_MECHANICS 的註記依此改寫；公式在 Lv.74 算出 14,412、Lv.75 算出 14,634。定案留言寫的「約 14,380／14,600」是概數，這裡寫的是公式實算後四捨五入的值（14,411.66、14,634.02），公式本身沒有改）：
+**第 5 點的出處**（#444 合併後的 CORE_MECHANICS §2 以此為準；新公式在 Lv.1 = 342、Lv.75 ≈ 13,864、Lv.78 = 14,500、Lv.100 ≈ 19,312）：
 
-- 這個數字查得到的出處是第 2 集〈黑之劍士〉第 3 節（事件發生在第 35、47 層，2024 年 2 月，當時前線約在第 55 層〔來源 S5、S12〕），是**桐人個人**的數字，不是第 74 層前線的平均〔來源 S3〕。
-- 當時桐人的等級，二手資料有 **78**（引用動畫第 4 集）〔來源 S3〕和 **74**〔來源 S4〕兩種說法；當時前線約在第 55～56 層（2024-03-06 的攻略會議在第 56 層）〔來源 S5〕，而且桐人等級遠高於一般攻略組。
-- 破關時桐人 Lv.96 也只有二手資料：fandom 能力表沒有附出處，有畫面的 Lv.96 是 2024 年 10 月被麻痺時〔來源 S3、S6、S7〕。
-- 所以**既不能證明 CORE_MECHANICS 對，也不能證明 `progression-curve.yaml` 的 Lv.78–96 對**；用桐人一個人的等級推不出各層的平均等級。
+- `14,500 HP` 是第 2 卷〈黑之劍士〉中**桐人個人**的數值，當時是 **Lv.78**，不是第 74 層前線的平均。依據：#444 合併後的 CORE_MECHANICS §2 錨點（「2 卷 Lv78 `14,500`」），以及 HentaiP 在 #315 的留言（2026-12-17）：第 2 卷裡桐人直接說自己 Lv.78、HP 14,500。我方沒有對照原書；二手資料另有 Lv.74 的說法〔來源 S4〕，以 #444 的版本為準。
+- Lv.1 `342/342` 與「升級時 HP、筋力、敏捷力與技能槽自動上升」出自第 1 卷（CORE_MECHANICS §1、§2，#444）。
+- 第 2 卷的事件發生在第 35、47 層（2024 年 2 月），當時前線約在第 55 層〔來源 S5、S12〕，而且桐人等級遠高於一般攻略組，所以用他一個人的等級推不出各層的平均等級。
 - 原著是否有等級上限、或「安全等級＝樓層＋10」之類的明文：**未查證**（只在粉絲 Wiki 看到〔來源 S8〕）。
-- **以上都是二手資料，歡迎手邊有原書的人對照第 2 集〈黑之劍士〉第 3 節。**
 
 **動作 ID**：本提案用 `sprint`、`dodge`（有指定方向）、`backstep`（沒有指定方向）、`jump`、`attack`、`heavy_attack`、`skill`、`guard`、`just_parry`、`climb`、`item`、`crystal`、`voice`。按鍵怎麼對應到這些動作由 [RFC-0004](0004-unified-desktop-input.md) 決定；RFC-0004 用的 `backstep`、`dodge`、`sprint` 與本提案一致，攀爬中鬆手是 RFC-0004 的 `move.drop`。
 

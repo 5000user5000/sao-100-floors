@@ -2,25 +2,26 @@
   "_source": {
     "generated_by": "scripts/build_stats_rules.py",
     "from": "systems/stats/stats-rules.yaml",
-    "sha256": "57aec8ac90fb6bc4e8dfeef81821803d52ec3f7511a87fa1c0c881f17e0ca09a",
+    "sha256": "5bdcb0549da2c86840c0a6fe1f6d1a9e9f87a5cdc08289cc32abc3860614fe81",
     "note": "Generated file. Edit the YAML, then run: python scripts/build_stats_rules.py"
   },
   "schema": "sao-100-floors/stats-rules/v1",
   "version": "0.2.0",
   "magic_allowed": false,
   "attributes": {
-    "points_per_level": 3,
     "stats": [
       "str",
       "agi"
     ],
     "base_str": 10,
     "base_agi": 10,
+    "str_per_level": 1.5,
+    "agi_per_level": 1.5,
     "seed_vit_mapping": "none",
     "level_cap": 135
   },
   "hp": {
-    "formula": "round(250 + (L - 1) * 140 + (L - 1)^1.52 * 5.8)"
+    "formula": "round(342 + (L - 1) * 128.356 + (L - 1)^1.52 * 5.8)"
   },
   "carry": {
     "base_kg": 20,

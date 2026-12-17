@@ -49,10 +49,8 @@ function randomGear(g) {
 }
 function randomInput(g) {
   const level = g.int(1, 150);
-  const pts = 3 * (level - 1);
-  const str = g.int(0, pts);
   const input = {
-    level, str, agi: g.int(0, pts - str),
+    level,
     gear: randomGear(g),
     statuses: Array.from({ length: g.int(0, 3) }, () => g.pick(STATUS_IDS)),
   };
@@ -97,12 +95,15 @@ describe('invariants: deriveStats', () => {
     }
   });
 
-  test('more STR never lowers carry capacity; the load tier locks are always reported', () => {
+  test('a higher level or a STR bonus never lowers carry capacity; the load tier locks are always reported', () => {
     const g = gen(4);
     for (let i = 0; i < RUNS; i++) {
       const input = randomInput(g);
       const d1 = S.deriveStats(input, R);
-      const d2 = S.deriveStats({ ...input, str: input.str + g.int(1, 30) }, R);
+      const ring = { slot: 'accessory', weight_kg: 0, modifiers: { str: g.int(1, 30) } };
+      const d2 = S.deriveStats({ ...input, gear: [...input.gear, ring] }, R);
+      assert.ok(d2.carry_capacity_kg >= d1.carry_capacity_kg);
+      if (input.level < 150) assert.ok(S.deriveStats({ ...input, level: input.level + 1 }, R).carry_capacity_kg >= d1.carry_capacity_kg);
       assert.ok(d2.carry_capacity_kg >= d1.carry_capacity_kg);
       const tier = R.load_tiers.find((t) => t.id === d1.load_tier);
       for (const l of tier.locks || []) assert.ok(d1.locks.includes(l), `${d1.load_tier} should lock ${l}`);

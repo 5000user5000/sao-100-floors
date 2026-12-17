@@ -37,7 +37,7 @@ import { deriveStats, spend, staminaTick, skillTiming, applyWear } from '../../s
 const rules = await (await fetch('../../shared/stats/stats-rules.json')).json();
 
 // 換裝、吃東西、狀態增減時算一次（不需要每幀）
-let d = deriveStats({ level, str, agi, gear, statuses, needs }, rules);
+let d = deriveStats({ level, gear, statuses, needs }, rules);
 
 // 每幀
 stamina = staminaTick(stamina, dt, { sprinting, guarding, in_combat, climbing }, d, rules);   // climbing: 'move' | 'hold' | false
@@ -83,7 +83,7 @@ const { item, cost_col } = repairItem(weapon, rules);
 ```js
 import { fromLegacy, LEGACY_PROFILES } from '../../shared/stats/legacy.js';
 const L = fromLegacy(rules, LEGACY_PROFILES.floor056);   // 或自己寫一份 profile
-const d = L.derive({ level, str, agi, gear });          // HP、體力上限等照舊設定
+const d = L.derive({ level, gear });          // HP、體力上限等照舊設定
 stamina = L.tick(stamina, dt, { grounded, sprinting }, d);
 const r = spend(stamina, 'dodge', d, L.rules);
 ```

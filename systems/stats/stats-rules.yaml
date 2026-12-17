@@ -9,15 +9,18 @@ version: "0.2.0"
 magic_allowed: false
 
 attributes:
-  points_per_level: 3          # CORE_MECHANICS_SPEC §1：每升 1 級 3 點
-  stats: ["str", "agi"]        # 依 CORE_MECHANICS 的雙屬性；沒有 VIT、INT、MP（原著依據未查證）
-  base_str: 10                 # Lv.1 起始值（不佔配點），讓新手劍不會一開始就「力量不足」
+  # CORE_MECHANICS_SPEC §1（#444，依原作第 1 卷）：升級時 HP、筋力、敏捷力與技能槽自動上升，沒有自由配點。
+  # 每級成長量是本專案設計（原作沒有給數字），實測再調；Lv.L 的 STR = base_str + floor(str_per_level × (L − 1))。
+  stats: ["str", "agi"]        # 依 CORE_MECHANICS 的雙屬性；沒有 INT、MP（CORE_MECHANICS §1）
+  base_str: 10                 # Lv.1 起始值，讓新手劍不會一開始就「力量不足」
   base_agi: 10
+  str_per_level: 1.5           # 實測再調；Lv.100 約 158
+  agi_per_level: 1.5           # 實測再調；角色之間的差異由裝備與狀態的 modifiers 提供
   seed_vit_mapping: "none"     # The Seed 的 VIT 在本世界包不存在（見 RFC §2.1）
   level_cap: 135               # progression-curve.yaml Act 10 上限
 
 hp:
-  formula: "round(250 + (L - 1) * 140 + (L - 1)^1.52 * 5.8)"   # 照抄 CORE_MECHANICS_SPEC §2，不改
+  formula: "round(342 + (L - 1) * 128.356 + (L - 1)^1.52 * 5.8)"   # 照抄 CORE_MECHANICS_SPEC §2（#444）
 
 carry:
   base_kg: 20

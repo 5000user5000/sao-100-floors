@@ -23,20 +23,22 @@ const tick = (st, seconds, input, d, rules = R) => {
 };
 
 describe('hpMax', () => {
-  test('matches CORE_MECHANICS anchors', () => {
-    assert.equal(S.hpMax(1), 250);
-    assert.equal(S.hpMax(50), 9260);
-    assert.equal(S.hpMax(78), 15305);
-    assert.equal(S.hpMax(100), 20373);
+  test('matches the CORE_MECHANICS anchors (#444: Vol 1 Lv.1 342, Vol 2 Lv.78 14,500)', () => {
+    assert.equal(S.hpMax(1), 342);
+    assert.equal(S.hpMax(15), 2459);
+    assert.equal(S.hpMax(50), 8782);
+    assert.equal(S.hpMax(75), 13864);
+    assert.equal(S.hpMax(78), 14500);
+    assert.equal(S.hpMax(100), 19312);
   });
 });
 
 describe('deriveStats', () => {
   test('Lv.1 starter: base 10/10, medium load, no under-STR penalty', () => {
-    const d = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword, { slot: 'coat_armor', weight_kg: 2.4 }, potions] }, R);
+    const d = S.deriveStats({ level: 1, gear: [ironSword, { slot: 'coat_armor', weight_kg: 2.4 }, potions] }, R);
     assert.equal(d.str, 10);
     assert.equal(d.agi, 10);
-    assert.equal(d.hp_max, 250);
+    assert.equal(d.hp_max, 342);
     assert.equal(d.carry_capacity_kg, 21.5);
     assert.equal(d.load_kg, 9.8);
     assert.equal(d.load_tier, 'medium');
@@ -45,9 +47,19 @@ describe('deriveStats', () => {
     near(d.attack_speed_mult, 0.988, 1e-3);
   });
 
-  test('Lv.100 balanced with the F80 Galecleaver', () => {
-    const d = S.deriveStats({ level: 100, str: 150, agi: 147, gear: [galecleaver, cloak, potions] }, R);
-    assert.equal(d.carry_capacity_kg, 44);
+  test('STR and AGI grow automatically with level; free points are refused (#444)', () => {
+    const d = S.deriveStats({ level: 100 }, R);
+    assert.equal(d.str, 10 + Math.floor(R.attributes.str_per_level * 99));
+    assert.equal(d.agi, 10 + Math.floor(R.attributes.agi_per_level * 99));
+    assert.equal(S.deriveStats({ level: 2 }, R).str, 11);                    // floor(1.5) = 1
+    assert.equal(S.deriveStats({ level: 3 }, R).str, 13);
+    assert.throws(() => S.deriveStats({ level: 10, str: 27, agi: 0 }, R), /free STR\/AGI points/);
+  });
+
+  test('Lv.100 with the F80 Galecleaver', () => {
+    const d = S.deriveStats({ level: 100, gear: [galecleaver, cloak, potions] }, R);
+    assert.equal(d.str, 158);
+    assert.equal(d.carry_capacity_kg, 43.7);
     assert.equal(d.load_tier, 'light');
     assert.equal(d.sp_max, 147);
     assert.equal(d.weapon_str_required, 70);
@@ -55,22 +67,23 @@ describe('deriveStats', () => {
     assert.deepEqual(d.locks, []);
   });
 
-  test('pure AGI with a hammer is slowed by the STR requirement', () => {
-    const d = S.deriveStats({ level: 100, str: 77, agi: 220, gear: [hammer, plate, towerShield, potions] }, R);
-    assert.equal(d.weapon_str_required, 149);
+  test('a hammer above the STR requirement slows attacks', () => {
+    const d = S.deriveStats({ level: 60, gear: [hammer, plate, towerShield, potions] }, R);
     assert.equal(d.load_tier, 'medium');
-    near(d.attack_speed_mult, 0.876, 1e-3);
+    assert.ok(d.str < d.weapon_str_required);
+    assert.equal(d.weapon_str_required, 149);
+    near(d.attack_speed_mult, 0.846, 1e-3);
   });
 
   test('attack speed stays inside [min, max]', () => {
-    const fast = S.deriveStats({ level: 135, str: 0, agi: 402, gear: [{ slot: 'main_hand', weight_kg: 0.2, strata_act: 1 }] }, R);
-    const slow = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [{ slot: 'main_hand', weight_kg: 20, strata_act: 10 }] }, R);
+    const fast = S.deriveStats({ level: 135, gear: [{ slot: 'main_hand', weight_kg: 0.2, strata_act: 1 }] }, R);
+    const slow = S.deriveStats({ level: 1, gear: [{ slot: 'main_hand', weight_kg: 20, strata_act: 10 }] }, R);
     assert.equal(fast.attack_speed_mult, R.attack_speed.max);
     assert.equal(slow.attack_speed_mult, R.attack_speed.min);
   });
 
   test('statuses and needs stack: F80 hypothermia + hunger', () => {
-    const d = S.deriveStats({ level: 100, str: 150, agi: 147, gear: [galecleaver, cloak],
+    const d = S.deriveStats({ level: 100, gear: [galecleaver, cloak],
       statuses: ['f080_hypothermia'], needs: { satiety: 25, rest: 80 } }, R);
     near(d.sp_regen_per_s, 30 * 0.65 * 0.8);
     assert.equal(d.post_motion_add_ms, 150);
@@ -80,13 +93,13 @@ describe('deriveStats', () => {
   });
 
   test('over_cap locks sprint, dodge and backstep', () => {
-    const d = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [{ slot: 'pack', weight_kg: 30 }] }, R);
+    const d = S.deriveStats({ level: 1, gear: [{ slot: 'pack', weight_kg: 30 }] }, R);
     assert.equal(d.load_tier, 'over_cap');
     for (const a of ['sprint', 'dodge', 'backstep']) assert.ok(d.locks.includes(a), a);
   });
 
   test('does not mutate its inputs', () => {
-    const input = { level: 50, str: 70, agi: 77, gear: [clone(galecleaver)], statuses: ['f080_hypothermia'], needs: { satiety: 5, rest: 5 } };
+    const input = { level: 50, gear: [clone(galecleaver)], statuses: ['f080_hypothermia'], needs: { satiety: 5, rest: 5 } };
     const before = clone(input);
     S.deriveStats(input, R);
     assert.deepEqual(input, before);
@@ -95,7 +108,7 @@ describe('deriveStats', () => {
 
 describe('deriveStats: broken gear (#315 decision 2)', () => {
   const ring = { slot: 'accessory', weight_kg: 0.5, durability_max: 100, durability: 1, modifiers: { str: 40, hp_max_add: 500, sp_max_mult: 1.2 } };
-  const base = { level: 60, str: 70, agi: 107, gear: [galecleaver, cloak] };
+  const base = { level: 60, gear: [galecleaver, cloak] };
 
   test('a broken or shattered item gives no stat bonus, but its weight still counts', () => {
     const without = S.deriveStats(base, R);
@@ -122,7 +135,7 @@ describe('deriveStats: broken gear (#315 decision 2)', () => {
 });
 
 describe('moveSpeed', () => {
-  const light = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword] }, R);
+  const light = S.deriveStats({ level: 1, gear: [ironSword] }, R);
   test('proposal in #315: walk 2.0 / run 4.5 / sprint 6.5 m/s at move_mult 1', () => {
     assert.equal(light.move_mult, 1);
     assert.equal(S.moveSpeed('walk', light, R), 2.0);
@@ -130,7 +143,7 @@ describe('moveSpeed', () => {
     assert.equal(S.moveSpeed('sprint', light, R), 6.5);
   });
   test('actual = base × move_mult × terrain factor', () => {
-    const heavy = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword, plate, towerShield, potions] }, R);
+    const heavy = S.deriveStats({ level: 1, gear: [ironSword, plate, towerShield, potions] }, R);
     assert.equal(heavy.load_tier, 'heavy');
     assert.ok(heavy.move_mult < 1);
     near(S.moveSpeed('run', heavy, R, { terrain_mult: 0.8 }), 4.5 * heavy.move_mult * 0.8);
@@ -138,7 +151,7 @@ describe('moveSpeed', () => {
   test('a locked sprint falls back to run; a move lock gives 0', () => {
     const over = { ...light, locks: ['sprint'] };
     assert.equal(S.moveSpeed('sprint', over, R), 4.5);
-    const para = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword], statuses: ['paralysis'] }, R);
+    const para = S.deriveStats({ level: 1, gear: [ironSword], statuses: ['paralysis'] }, R);
     assert.equal(S.moveSpeed('run', para, R), 0);
   });
   test('a floor override replaces the base; no base at all throws', () => {
@@ -150,7 +163,7 @@ describe('moveSpeed', () => {
 });
 
 describe('spend', () => {
-  const d = S.deriveStats({ level: 22, str: 33, agi: 30, gear: [ironSword] }, R);
+  const d = S.deriveStats({ level: 22, gear: [ironSword] }, R);
 
   test('costs follow the rules table and the load tier multiplier', () => {
     assert.equal(d.load_tier, 'light');
@@ -199,7 +212,7 @@ describe('spend', () => {
 });
 
 describe('staminaTick', () => {
-  const d = S.deriveStats({ level: 22, str: 33, agi: 30, gear: [ironSword] }, R);
+  const d = S.deriveStats({ level: 22, gear: [ironSword] }, R);
 
   test('in-combat sprint drains per second; regen waits for the delay', () => {
     let st = tick(fresh(d), 3, { sprinting: true, in_combat: true }, d);
@@ -357,7 +370,7 @@ describe('applyWear and durability', () => {
 });
 
 describe('#315 decisions (2026-12-16): heavy attack, climbing, dodge i-frames', () => {
-  const lv1 = (gear = [], statuses = []) => S.deriveStats({ level: 1, str: 0, agi: 0, gear, statuses }, R);
+  const lv1 = (gear = [], statuses = []) => S.deriveStats({ level: 1, gear, statuses }, R);
 
   test('heavy attack costs 8 + 2.5 × weapon kg: about 11–20 SP, above a normal attack and below a dodge', () => {
     const d = lv1([ironSword]);                                  // light tier: sp_cost_mult 0.85
@@ -393,19 +406,19 @@ describe('#315 decisions (2026-12-16): heavy attack, climbing, dodge i-frames', 
   test('dodge i-frames: light 0.33 s, medium 0.30 s, heavy at least 0.20 s, overloaded cannot dodge', () => {
     const light = lv1([ironSword]);
     near(light.iframe_s, 0.33);
-    const medium = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword, plate, { slot: 'pack', weight_kg: 4.2 }] }, R);
+    const medium = S.deriveStats({ level: 1, gear: [ironSword, plate, { slot: 'pack', weight_kg: 4.2 }] }, R);
     assert.equal(medium.load_tier, 'medium');
     near(medium.iframe_s, 0.30);
-    const heavy = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword, plate, towerShield, potions] }, R);
+    const heavy = S.deriveStats({ level: 1, gear: [ironSword, plate, towerShield, potions] }, R);
     assert.equal(heavy.load_tier, 'heavy');
     assert.ok(heavy.iframe_s >= 0.20 && heavy.iframe_s <= 0.33);
-    const over = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [hammer, plate, towerShield, potions, { slot: 'pack', weight_kg: 2 }] }, R);   // 19.8 / 21.5 kg
+    const over = S.deriveStats({ level: 1, gear: [hammer, plate, towerShield, potions, { slot: 'pack', weight_kg: 2 }] }, R);   // 19.8 / 21.5 kg
     assert.equal(over.load_tier, 'overloaded');
     assert.equal(over.iframe_s, 0);
     assert.equal(S.spend(fresh(over), 'dodge', over, R).ok, false);
     assert.equal(S.spend(fresh(over), 'backstep', over, R).ok, false);
     // a rules file without dodge_iframe leaves iframe_s out (older world packs)
     const old = clone(R); delete old.dodge_iframe;
-    assert.equal('iframe_s' in S.deriveStats({ level: 1, str: 0, agi: 0 }, old), false);
+    assert.equal('iframe_s' in S.deriveStats({ level: 1}, old), false);
   });
 });
