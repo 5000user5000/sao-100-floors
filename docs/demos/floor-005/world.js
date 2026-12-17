@@ -47,7 +47,7 @@ const SPEC = {
       vis: 18,
       scent: '濕熱土腥與發酵麥糊甜味',
       fogColor: 0x1b3d42, // matches docs/shared/sky/presets/floor-005.json
-      fogDensity: 0.037,
+      fogDensity: 0.039,
     },
   },
 };
@@ -329,8 +329,8 @@ export async function startWorld() {
   plazaFill.position.set(0, 15, 0);
   scene.add(plazaFill);
 
-  const plazaNorthFill = new THREE.PointLight(0xfff8ec, 18.0, 22.0, 0.90);
-  plazaNorthFill.position.set(0, 10, -21);
+  const plazaNorthFill = new THREE.PointLight(0xfff8ec, 21.0, 28.5, 0.78);
+  plazaNorthFill.position.set(0, 11.5, -13.5);
   scene.add(plazaNorthFill);
 
   const plazaSouthFill = new THREE.PointLight(0xfff6e6, 18.0, 32.0, 0.82);
@@ -1061,10 +1061,130 @@ export async function startWorld() {
     opacity: 0.56,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    fog: false,
+    fog: true,
   });
   const spores = new THREE.Points(sporeGeo, sporeMat);
   scene.add(spores);
+
+  // ─── Spatial Ray-Integrated Fog (視線介質空間化霧) ────────────────────────
+  // Replaces Three.js global FogExp2 (which flipped density/color by player zone) with an
+  // exact analytical 1D ray integral along world Z across Plaza / Gate / Glow Mat Belt.
+  // Result: belt geometry & spores always sit in dense #1b3d42 spore fog whether viewed from
+  // the plaza, gate, or belt, while the sunlit plaza stays bright & clear when viewed back
+  // through the gate from outside.
+  const spatialFogUniforms = {
+    uSpatialCamPos: { value: new THREE.Vector3() },
+    uPlazaFogColor: { value: new THREE.Color() },
+    uGateFogColor: { value: new THREE.Color() },
+    uBeltFogColor: { value: new THREE.Color() },
+    uPlazaFogDensity: { value: SPEC.zones.plaza.fogDensity },
+    uGateFogDensity: { value: 0.008 },
+    uBeltFogDensity: { value: SPEC.zones.belt.fogDensity },
+    uDeepBeltFogAdd: { value: 0.007 },
+  };
+
+  const patchedFogMaterials = new Set();
+  function applySpatialFog(mat) {
+    if (!mat || patchedFogMaterials.has(mat)) return;
+    if (mat.fog === false || mat.isShaderMaterial) return;
+    patchedFogMaterials.add(mat);
+    const isAdditive = mat.blending === THREE.AdditiveBlending;
+    const cacheKey = isAdditive ? 'floor005-spatial-fog-add-v1' : 'floor005-spatial-fog-v1';
+    mat.customProgramCacheKey = () => cacheKey;
+    mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, spatialFogUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <fog_pars_vertex>',
+          `#ifdef USE_FOG
+            varying vec3 vSpatialFogWorldPos;
+          #endif`
+        )
+        .replace(
+          '#include <fog_vertex>',
+          `#ifdef USE_FOG
+            vec4 sfWorldPos = vec4( transformed, 1.0 );
+            #ifdef USE_INSTANCING
+              sfWorldPos = instanceMatrix * sfWorldPos;
+            #endif
+            sfWorldPos = modelMatrix * sfWorldPos;
+            vSpatialFogWorldPos = sfWorldPos.xyz;
+          #endif`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <fog_pars_fragment>',
+          `#ifdef USE_FOG
+            varying vec3 vSpatialFogWorldPos;
+            uniform vec3 uSpatialCamPos;
+            uniform vec3 uPlazaFogColor;
+            uniform vec3 uGateFogColor;
+            uniform vec3 uBeltFogColor;
+            uniform float uPlazaFogDensity;
+            uniform float uGateFogDensity;
+            uniform float uBeltFogDensity;
+            uniform float uDeepBeltFogAdd;
+
+            float sfRampIntegral( float u, float uA, float uB ) {
+              float span = max( uB - uA, 0.001 );
+              float t = clamp( u - uA, 0.0, span );
+              return 0.5 * t * t / span + max( u - uB, 0.0 );
+            }
+
+            float sfAvgRamp( float u0, float u1, float uA, float uB ) {
+              float du = u1 - u0;
+              if ( abs( du ) < 0.0005 ) {
+                return clamp( ( 0.5 * ( u0 + u1 ) - uA ) / max( uB - uA, 0.001 ), 0.0, 1.0 );
+              }
+              return clamp( ( sfRampIntegral( u1, uA, uB ) - sfRampIntegral( u0, uA, uB ) ) / du, 0.0, 1.0 );
+            }
+          #endif`
+        )
+        .replace(
+          '#include <fog_fragment>',
+          `#ifdef USE_FOG
+            float sfRayLen = length( vSpatialFogWorldPos - uSpatialCamPos );
+            float sfU0 = -uSpatialCamPos.z;
+            float sfU1 = -vSpatialFogWorldPos.z;
+
+            // Spatial medium fractions integrated along the camera-to-fragment ray:
+            // Plaza: z > -30.5 (u < 30.5), Gate corridor: -41.5.. -30.5 (u 30.5..41.5), Belt: z < -41.5 (u > 41.5)
+            float sfBeltFrac = sfAvgRamp( sfU0, sfU1, 40.0, 43.0 );
+            float sfGateEnter = sfAvgRamp( sfU0, sfU1, 30.0, 32.0 );
+            float sfGateFrac = max( 0.0, sfGateEnter - sfBeltFrac );
+            float sfPlazaFrac = max( 0.0, 1.0 - sfGateEnter );
+            float sfDeepBeltFrac = sfAvgRamp( sfU0, sfU1, 58.0, 108.0 );
+
+            float sfTauPlaza = sfRayLen * sfPlazaFrac * uPlazaFogDensity;
+            float sfTauGate = sfRayLen * sfGateFrac * uGateFogDensity;
+            float sfTauBelt = sfRayLen * sfBeltFrac * ( uBeltFogDensity + uDeepBeltFogAdd * sfDeepBeltFrac );
+            float sfTauTotal = sfTauPlaza + sfTauGate + sfTauBelt;
+
+            vec3 sfFogColor = (
+              uPlazaFogColor * sfTauPlaza +
+              uGateFogColor * sfTauGate +
+              uBeltFogColor * sfTauBelt
+            ) / max( sfTauTotal, 0.00001 );
+
+            float sfFogFactor = 1.0 - exp( - sfTauTotal * sfTauTotal );
+            ${isAdditive
+              ? 'gl_FragColor.rgb *= ( 1.0 - sfFogFactor * 0.88 );'
+              : 'gl_FragColor.rgb = mix( gl_FragColor.rgb, sfFogColor, sfFogFactor );'
+            }
+          #endif`
+        );
+    };
+    mat.needsUpdate = true;
+  }
+
+  scene.traverse((obj) => {
+    if (!obj.material) return;
+    if (Array.isArray(obj.material)) {
+      for (const m of obj.material) applySpatialFog(m);
+    } else {
+      applySpatialFog(obj.material);
+    }
+  });
 
   // ─── Shared BGM + Browser Autoplay Handling + Gate SFX ───────────────────
   let audioActivated = false;
@@ -1499,16 +1619,13 @@ export async function startWorld() {
     }
   });
 
-  function computeTargetAtmoMix() {
-    const outerMix = smooth(-SPEC.gateSouthZ, -SPEC.gateNorthZ, -player.z);
-    const corridorWin = smooth(28.5, 30.8, -player.z) * (1 - smooth(41.2, 44.0, -player.z));
-    const lookNorth = smooth(-0.45, 0.45, Math.cos(player.yaw) * Math.cos(player.pitch));
-    return lerp(outerMix, lookNorth, corridorWin);
+  function computeLookNorth() {
+    return smooth(-0.45, 0.45, Math.cos(player.yaw) * Math.cos(player.pitch));
   }
 
   $('btn-reset').addEventListener('click', () => {
     Object.assign(player, SPAWN);
-    smoothAtmoMix = computeTargetAtmoMix();
+    smoothLookNorth = computeLookNorth();
     showHint('已回到無菌圈轉移門廣場。');
   });
 
@@ -1521,6 +1638,9 @@ export async function startWorld() {
   const plazaFogDayCol = new THREE.Color(SPEC.zones.plaza.fogColor);
   const plazaFogNightCol = new THREE.Color(0x1b2c32);
   const plazaFogLiveCol = new THREE.Color(SPEC.zones.plaza.fogColor);
+  const gateFogDayCol = new THREE.Color(0xc4d2cd);
+  const gateFogNightCol = new THREE.Color(0x22363b);
+  const gateFogLiveCol = new THREE.Color(0xc4d2cd);
   const beltFogCol = new THREE.Color(SPEC.zones.belt.fogColor);
   const blockedDayCol = new THREE.Color(0xccd8d6);
   const blockedNightCol = new THREE.Color(0x102026);
@@ -1536,7 +1656,7 @@ export async function startWorld() {
   let lastOutside = false;
   let bellSwing = 0;
   let steamBoost = 0;
-  let smoothAtmoMix = 0;
+  let smoothLookNorth = computeLookNorth();
 
   function zoneAt(z) {
     if (z > SPEC.gateSouthZ) return 'plaza';
@@ -1601,7 +1721,7 @@ export async function startWorld() {
     plazaSun.intensity = lerp(16.5, 6.2, nightFactor);
     plazaSun.color.setHex(0xfffaf0).lerp(tmpColorA.setHex(0xcfe0ec), nightFactor * 0.55);
     plazaFill.intensity = lerp(22.0, 14.5, nightFactor);
-    plazaNorthFill.intensity = lerp(18.0, 12.0, nightFactor);
+    plazaNorthFill.intensity = lerp(21.0, 13.5, nightFactor);
     plazaSouthFill.intensity = lerp(18.0, 11.5, nightFactor);
 
     limeFloorMat.emissiveIntensity = lerp(0.22, 0.11, nightFactor);
@@ -1613,27 +1733,31 @@ export async function startWorld() {
       blockedCeilingMat.emissive.copy(blockedDayEm).lerp(blockedNightEm, nightFactor);
     }
 
-    // Auxiliary fog & steam scattering: across the full corridor span, smoothly align with
-    // the side the player is facing so entering from the plaza never washes the cavern white
-    // and returning from the belt never turns the sunlit plaza dark grey.
-    camera.getWorldDirection(tmpVec);
-    const lookNorth = smooth(-0.45, 0.45, -tmpVec.z); // 0 facing south (plaza), 1 facing north (belt)
-    const corridorWin = smooth(28.5, 30.8, -player.z) * (1 - smooth(41.2, 44.0, -player.z));
-    const targetAtmoMix = lerp(outerMix, lookNorth, corridorWin);
-    smoothAtmoMix = lerp(smoothAtmoMix, targetAtmoMix, 1 - Math.exp(-dt * 8.0));
-
+    // Spatial ray-integrated fog uniforms: fog depends strictly on world geometry & ray segments,
+    // never flipping density/color by player zone. Colors are uploaded in renderer.outputColorSpace
+    // to match Three.js's post-colorspace fog_fragment pipeline identically.
     plazaFogLiveCol.copy(plazaFogDayCol).lerp(plazaFogNightCol, nightFactor);
-    const fogColorT = smoothAtmoMix > 0 ? Math.pow(smoothAtmoMix, 0.55) : 0;
-    scene.fog.color.copy(plazaFogLiveCol).lerp(beltFogCol, fogColorT);
+    gateFogLiveCol.copy(gateFogDayCol).lerp(gateFogNightCol, nightFactor);
+    const fogColorSpace = renderer.outputColorSpace;
+    spatialFogUniforms.uSpatialCamPos.value.copy(camera.position);
+    plazaFogLiveCol.getRGB(spatialFogUniforms.uPlazaFogColor.value, fogColorSpace);
+    gateFogLiveCol.getRGB(spatialFogUniforms.uGateFogColor.value, fogColorSpace);
+    beltFogCol.getRGB(spatialFogUniforms.uBeltFogColor.value, fogColorSpace);
+    spatialFogUniforms.uGateFogDensity.value = 0.008 + steamBoost * 0.010;
 
-    const viewBaseDensity = lerp(SPEC.zones.plaza.fogDensity, SPEC.zones.belt.fogDensity + deeperBelt * 0.012, smoothAtmoMix);
-    const gateFogAdd = gateSteamDepth * lerp(0.015, 0.017, smoothAtmoMix) + inGateFactor * steamBoost * 0.013;
-    scene.fog.density = Math.max(viewBaseDensity, viewBaseDensity + gateFogAdd);
-    scene.background.copy(scene.fog.color);
+    // Keep fallback scene.background & stock FogExp2 steady (day/night only, never tinted by outerMix)
+    scene.fog.color.copy(plazaFogLiveCol);
+    scene.fog.density = SPEC.zones.plaza.fogDensity;
+    scene.background.copy(plazaFogLiveCol);
 
-    // Subtle physical forward-scattering tint on gate steam (cool cavern bounce north, sunlit airy south)
-    steamMat.color.copy(steamPlazaCol).lerp(steamBeltCol, smoothAtmoMix);
-    innerSteamMat.color.copy(innerSteamPlazaCol).lerp(innerSteamBeltCol, smoothAtmoMix);
+    // Physical forward-scattering tint on gate steam: bright sunlit mist when backlit by the
+    // daytime plaza (including when looking south from outside the gate), cool dim mist toward cavern/night.
+    camera.getWorldDirection(tmpVec);
+    const targetLookNorth = smooth(-0.45, 0.45, -tmpVec.z); // 0 facing south (plaza), 1 facing north (belt)
+    smoothLookNorth = lerp(smoothLookNorth, targetLookNorth, 1 - Math.exp(-dt * 8.0));
+    const steamDarkMix = clamp(Math.max(smoothLookNorth, nightFactor * 0.85), 0, 1);
+    steamMat.color.copy(steamPlazaCol).lerp(steamBeltCol, steamDarkMix);
+    innerSteamMat.color.copy(innerSteamPlazaCol).lerp(innerSteamBeltCol, steamDarkMix);
 
     // 3) Fumigation Gate transition detection, steam surge, bell & BGM crossfade
     const newZone = zoneAt(player.z);
@@ -1764,7 +1888,7 @@ export async function startWorld() {
     zoneEl.className = `zone ${zInfo.cls}`;
     const liveTemp = lerp(SPEC.zones.plaza.temp, SPEC.zones.belt.temp, outerMix) + inGateFactor * 4.5;
     const liveHum = Math.round(lerp(SPEC.zones.plaza.hum, SPEC.zones.belt.hum, outerMix) + inGateFactor * 12);
-    const hudBaseDensity = lerp(SPEC.zones.plaza.fogDensity, SPEC.zones.belt.fogDensity + deeperBelt * 0.012, outerMix);
+    const hudBaseDensity = lerp(SPEC.zones.plaza.fogDensity, SPEC.zones.belt.fogDensity + deeperBelt * 0.007, outerMix);
     const hudDensity = Math.max(hudBaseDensity, hudBaseDensity + gateSteamDepth * 0.020 + inGateFactor * steamBoost * 0.014);
     const liveVis = Math.max(8, Math.round(1.68 / Math.max(hudDensity, 0.002)));
     $('hud-climate').textContent = `${liveTemp.toFixed(1)}°C／${clamp(liveHum, 28, 96)}%`;
@@ -1794,7 +1918,7 @@ export async function startWorld() {
     player,
     setPlayer: (x, z, yaw = 0, pitch = 0.04) => {
       Object.assign(player, { x, z, yaw, pitch });
-      smoothAtmoMix = computeTargetAtmoMix();
+      smoothLookNorth = computeLookNorth();
     },
     get zone() { return zoneAt(player.z); },
     get skyReady() { return Boolean(sky); },
