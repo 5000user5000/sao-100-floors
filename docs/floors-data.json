@@ -1207,20 +1207,20 @@
   },
   {
     "floor": 68,
-    "name": "自由創作區",
+    "name": "灰燼聖都・鐸瓦倫（Dolvarren）",
     "canon_anchor": false,
     "diameter_km": 3.3,
-    "status": "open",
-    "status_label": "⬜ 待認領",
-    "keeper": "",
-    "folder": null,
-    "biome": "",
-    "recommended_level": "",
+    "status": "draft",
+    "status_label": "🟡 建設中",
+    "keeper": "@5000user5000",
+    "folder": "floor-068",
+    "biome": "寒帶高原、灰雪覆蓋的聖堂屋頂、埋藏於街谷的舊城與墓廊",
+    "recommended_level": "85-89",
     "modules": {
-      "map": false,
-      "boss": false,
-      "env": false,
-      "audio": false
+      "map": true,
+      "boss": true,
+      "env": true,
+      "audio": true
     }
   },
   {
