@@ -36,7 +36,7 @@ async function shrinkMaterialTextures(root, quality, slug) {
       }
     }
   });
-  const log = [];
+  const log = [], t0 = performance.now();
   await Promise.all([...sources].map(async ([source, { textures, role }]) => {
     const img = source.data;
     const w = img?.width, h = img?.height;
@@ -54,7 +54,7 @@ async function shrinkMaterialTextures(root, quality, slug) {
       console.warn(`[prop-loader] ${slug} 貼圖縮小失敗，保留原尺寸:`, err);
     }
   }));
-  if (typeof window !== "undefined") (window.__td ??= {}).propTexLog = [...(window.__td.propTexLog ?? []), { slug, quality, shrunk: log }];
+  if (typeof window !== "undefined") (window.__td ??= {}).propTexLog = [...(window.__td.propTexLog ?? []), { slug, quality, ms: Math.round(performance.now() - t0), shrunk: log }];
 }
 
 function getLoader() {
