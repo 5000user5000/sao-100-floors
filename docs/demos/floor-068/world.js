@@ -4,6 +4,7 @@ import { paths, elevation, sites } from './routes.js';
 import { canvasMap, randomSource, stoneSurface, roseWindow, skyMap } from './materials.js';
 import { buriedWitness } from './monument.js';
 import { oldCity } from './old-city.js';
+import { granary, settlement } from './street.js';
 
 const pi = Math.PI;
 const iron = 0x36383d, brass = 0x9b7043, bone = 0xc7bdaa, slate = 0x414854;
@@ -63,6 +64,8 @@ export function buildWorld(scene) {
       new T.Vector3(x, y + h / 2, z), new T.Vector3(w, h, d)));
   }
   oldCity(scene, models, solid);
+  granary(models);
+  const hearth = settlement(scene, models, solid);
   const sky = new T.Mesh(new T.SphereGeometry(200, 40, 32),
     new T.MeshBasicMaterial({ map: skyMap(), side: T.BackSide, fog: false, depthWrite: false }));
   scene.add(sky);
@@ -526,7 +529,7 @@ export function buildWorld(scene) {
     depthWrite: false, toneMapped: false,
   });
   const markers = [];
-  for (const id of ['ladder', 'lift', 'pin', 'birth', 'rest', 'line', 'lookUp', 'mason', 'name', 'number']) {
+  for (const id of ['ladder', 'lift', 'pin', 'birth', 'rest', 'line', 'lookUp', 'mason', 'name', 'number', 'oven', 'desk', 'tracks']) {
     const [x, y, z] = sites[id];
     const sprite = new T.Sprite(markerMaterial);
     sprite.position.set(x, y, z);
@@ -564,9 +567,12 @@ export function buildWorld(scene) {
   scene.add(flames);
 
   function animate(time, dt, player, state, area, hideMarkers) {
+    hearth(time, state.f068_lorn);
     for (const { id, sprite, top } of markers) {
       sprite.position.y = top + 0.11 * Math.sin(time * 2.3);
       sprite.visible = !hideMarkers && sprite.position.distanceTo(player) < 19 &&
+        (id !== 'tracks' || (state.f068_hound_cleared && area !== 'nave')) &&
+        (!['oven', 'desk'].includes(id) || player.z > 11) &&
         (id !== 'lookUp' || area === 'nave') &&
         !(id === 'pin' && state.f068_pin !== '門栓') &&
         !(id === 'birth' && state.f068_birth_rung) &&

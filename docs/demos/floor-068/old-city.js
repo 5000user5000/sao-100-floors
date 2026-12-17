@@ -32,6 +32,22 @@ function tablets(models) {
       if (entry.lines) {
         ctx.font = '37px Georgia, "PMingLiU", serif';
         entry.lines.forEach((line, i) => ctx.fillText(line, 256, 193 + i * 57, 434));
+        // A pair of boots below the last line, also visible from the lift.
+        for (const side of [-1, 1]) {
+          ctx.save();
+          ctx.translate(256 + side * 8, 459);
+          ctx.scale(side, 1);
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(2, -30);
+          ctx.lineTo(22, -30);
+          ctx.lineTo(23, -13);
+          ctx.quadraticCurveTo(48, -13, 47, 0);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        }
       }
     });
     carvings[id] = new T.MeshStandardMaterial({ map, roughness: 0.97, emissiveMap: map, emissive: 0x989490 });

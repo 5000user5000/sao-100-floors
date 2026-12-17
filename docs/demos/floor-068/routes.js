@@ -7,6 +7,7 @@ export const areas = {
   court: t('育幼庭', 'Nursery Court'),
   tower: t('白塔', 'White Tower'),
   well: t('舊井街', 'Old Well Street'),
+  yard: t('井南糧院', 'Granary Yard'),
   nave: t('井下聖堂', 'Buried Nave'),
   archive: t('名冊庫', 'Registry'),
   vault: t('千名墓廊', 'Gallery of Names'),
@@ -21,6 +22,7 @@ function path(area, left, right, north, south, height, rise = 0, across = false)
   paths.push({ area, left, right, north, south, height, rise, across });
 }
 path('hearth', -4, 4, 12, 18, 1, -1);
+path('hearth', -5, 5, 18, 24, 1);
 path('square', -10, 10, -7, 12, 0);
 for (const side of [-1, 1]) {
   const lower = side < 0;
@@ -32,6 +34,7 @@ for (const side of [-1, 1]) {
 }
 path('nave', -21, -4, 7, 11, -4, -6, true);
 path('nave', -4, 4, -4, 11, -10);
+path('yard', -29, -19, 11, 21, -4);
 path('vault', -26, -21, -28, -17, -8, -4);
 path('vault', -29, -18, -36, -28, -12);
 path('bridge', -2.5, 2.5, -17, -7, 0);
@@ -43,6 +46,9 @@ export function elevation(p, x, z) {
 }
 
 export const sites = {
+  oven: [-2.65, 1, 21.8],
+  desk: [2.65, 1, 21.8],
+  tracks: [-24, -4, 11],
   glass: [0, 0, 2],
   lookUp: [0, -10, 3.5],
   mason: [-25.8, -4, 5.65],
@@ -95,6 +101,7 @@ export function initial() {
   return {
     f068_ladder_down: false, f068_lift_ready: false, f068_birth_free: false,
     f068_pin: '門栓', f068_birth_rung: false, f068_rest_rung: false,
+    f068_hound_cleared: false, f068_paper: false, f068_rubbing: false, f068_lorn: false,
     reached: false,
   };
 }
@@ -113,6 +120,7 @@ export function readProgress(key) {
   if (!progress.f068_birth_free) progress.f068_birth_rung = false;
   if (progress.f068_pin !== '已裝回') progress.f068_rest_rung = false;
   if (!both(progress)) progress.reached = false;
+  if (!progress.f068_rubbing) progress.f068_lorn = false;
   return progress;
 }
 
@@ -122,9 +130,12 @@ export function both(s) {
 
 export function prompts(s) {
   return {
+    oven: s.f068_rubbing && !s.f068_lorn ? t('把拓片拿給米拉', 'Give Mira the rubbing') : t('和米拉說話', 'Talk to Mira'),
+    desk: t('找拓碑師奧倫', 'Speak to Oren'),
+    tracks: s.f068_hound_cleared ? t('循爪印再戰獵犬', 'Follow tracks to fight again') : '',
     glass: t('拂開窗上的灰', 'Brush the glass'),
     lookUp: t('仰望彩窗', 'Look up through the glass'),
-    mason: t('讀井旁的碑文', 'Read the well tablet'),
+    mason: s.f068_rubbing ? t('讀井旁的碑文', 'Read the well tablet') : t('拓下井旁的碑文', 'Copy the well tablet'),
     name: t('拂去碑上的石粉', 'Brush dust off the stone'),
     number: t('查看末排的編號', 'Read the last row'),
     bridge: t('查看橋鎖', 'Inspect locks'),
@@ -141,6 +152,12 @@ export function prompts(s) {
 }
 
 export function objective(p, s) {
+  if (p === 'hearth') return s.f068_lorn ? t('爐邊的倒字　·　已完成', 'Upside Down · Complete')
+    : s.f068_rubbing ? t('把洛恩的拓片帶到爐邊', 'Bring the rubbing to the oven')
+    : s.f068_paper ? t('去西側舊井街，拓下井旁的碑文', 'Copy the tablet beside the old well')
+    : t('到爐邊找米拉，或向北回廣場', 'Speak to Mira or go north to the plaza');
+  if (p === 'yard') return t('向北回舊井街', 'Go north to Old Well Street');
+  if (p === 'well' && s.f068_paper && !s.f068_rubbing) return t('井旁有塊記載石匠生平的碑', 'Find the mason’s tablet beside the well');
   if (p === 'nave') return t('沿長椅走到藍光下，原路可回舊井街', 'Find the blue light. Retrace the west stairs to the well.');
   if (s.reached) return t('雙鐘相應　·　已抵達前廳', 'Both bells answered · Vestibule reached');
   if (both(s) && p !== 'tower' && p !== 'archive' && p !== 'vault') return t('越過年祭橋，走到白線前', 'Cross the bridge to the white line');
@@ -153,5 +170,5 @@ export function objective(p, s) {
   }
   if (s.f068_birth_rung) return t('向西下行，尋找長眠之鐘', 'Go west to the Rest bell');
   if (s.f068_rest_rung) return t('向東登高，尋找初誕之鐘', 'Go east to the Birth bell');
-  return t('循兩側石階，敲響雙鐘', 'Follow the east and west steps to both bells');
+  return t('沿東西石階尋鐘　·　南邊是聚落', 'East & west to the bells · South to the hearth');
 }
