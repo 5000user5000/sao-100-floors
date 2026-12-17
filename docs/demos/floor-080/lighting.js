@@ -1,8 +1,8 @@
 // F-10b：光照（TD_LIGHT 的 ShaderChunk 修補、燈、光池、屋頂遮蔽烘焙、日夜）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
-import { camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state } from "./core/ctx.js?v=m6a";
-import { TIER } from "./tier.js?v=m6a";
+import { camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state } from "./core/ctx.js?v=m6a2";
+import { TIER } from "./tier.js?v=m6a2";
 
 // M-5b：low／mobile／minimal 用便宜的光照（屋頂遮蔽 4 次取樣、積雪遮蔽 1 次、PCF 陰影、炭盆先剔除）。開機定案，之後不變
 const TD_LIGHT_LITE = TIER.tier === "low" || TIER.tier === "mobile" || TIER.tier === "minimal";
@@ -548,9 +548,9 @@ function weatherTint(baseKelvin) {
 
 // F-2c：日夜轉換連續化。曝光、霧、環境光、飽和度、半球光地面色、玻璃天空色，依太陽仰角在 F2C_EL_DAY～F2C_EL_NIGHT 之間線性內插；
 // 端點（≥ F2C_EL_DAY 和 ≤ F2C_EL_NIGHT）的數字跟以前的二選一完全一樣。二值的 state.isDayMode（−4°／−2° 遲滯）只留給路燈開關、按鈕狀態、光柱和神光開關。
-// 區間為什麼不是 TECH 寫的 +2°～−6°：驗收要求 600 倍速、每 0.25 s 取樣時曝光相鄰差 ≤ 0.05；那個速度下每筆太陽約走 0.65～1.1°，
-// 曝光總共差 0.93，所以區間至少要 21° 左右（線性）；8° 的區間最小也是每筆 0.1。鎖定時刻最低的白天是 DUSK（+5.94°）、最高的夜晚是 NIGHT（−32.4°），都在區間外，畫面不變。
-const F2C_EL_DAY = 5, F2C_EL_NIGHT = -17;
+// 區間 +2°～−16°（F-2c 裁決）：起點留在 +2°，鎖定時刻最低的白天 DUSK（+5.94°）才在區間外；終點 −16°，NIGHT（−32.4°）也在區間外，畫面不變。
+// 曝光是倍率，用對數內插（每度 ×1.043）；其他欄位線性內插。
+const F2C_EL_DAY = 2, F2C_EL_NIGHT = -16;
 function dayWeight(elDeg) {
   if (elDeg >= F2C_EL_DAY) return 1;
   if (elDeg <= F2C_EL_NIGHT) return 0;
@@ -563,7 +563,7 @@ function applyDayNightLook() {
   const w = state.dayW;
   applyWeatherMood();
   scene.environmentIntensity = dayMix(0.42, 0.40, w);
-  renderer.toneMappingExposure = dayMix(1.75, 0.82, w);
+  renderer.toneMappingExposure = w >= 1 ? 0.82 : w <= 0 ? 1.75 : 0.82 * Math.pow(1.75 / 0.82, 1 - w);
   if (w >= 1) hemiLight.groundColor.setHex(0x2a2c30);
   else if (w <= 0) hemiLight.groundColor.setHex(0x101418);
   else hemiLight.groundColor.copy(_gcTmp.copy(_gcNight).lerp(_gcDay, w));

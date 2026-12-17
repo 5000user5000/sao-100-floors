@@ -2,11 +2,11 @@
 import * as THREE from "three";
 import { AincradClock, jstToMs } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
-import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postGeo, renderer, scene, state } from "./core/ctx.js?v=m6a";
-import { TD_F81_VIS_GLSL, TD_LIGHT, applyDayNightLook, applyWeatherMood, cloudBounceLight, dayMix, dayWeight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=m6a";
-import { CLOUD_PRESETS, TD_DEPTH_GLSL, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=m6a";
-import { cloudNoiseData } from "./core/cloud-noise.js?v=m6a";
-import { TIER_CFG } from "./tier.js?v=m6a";
+import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postGeo, renderer, scene, state } from "./core/ctx.js?v=m6a2";
+import { TD_F81_VIS_GLSL, TD_LIGHT, applyDayNightLook, applyWeatherMood, cloudBounceLight, dayMix, dayWeight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=m6a2";
+import { CLOUD_PRESETS, TD_DEPTH_GLSL, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=m6a2";
+import { cloudNoiseData } from "./core/cloud-noise.js?v=m6a2";
+import { TIER_CFG } from "./tier.js?v=m6a2";
 
 // ───────────────────────── F-3s：接入共用天空（docs/shared/sky/，不改共用檔案）─────────────────────────
 // 方向、太陽、月亮、星星、天空盒全部由 AincradSky／AincradClock 提供；第 80 層自己負責第 81 層底盤、腳下雲海、曝光、霧濃度，
@@ -55,7 +55,7 @@ function f80SkyRatios(modeOverride) {
     RK: _f80R(K, ref.K), RH: _f80R([L.hemiSky.r, L.hemiSky.g, L.hemiSky.b], ref.H), RF: _f80R([L.fogColor.r, L.fogColor.g, L.fogColor.b], ref.F),
   };
 }
-// F-2c：某個模式（day／night）的整套光照數值。f80SkyApply 在太陽仰角 +2°～−6° 之間把兩組依 state.dayW 內插
+// F-2c：某個模式（day／night）的整套光照數值。f80SkyApply 在太陽仰角 +2°～−16° 之間把兩組依 state.dayW 內插
 function f80SkyLightSet(mode) {
   const q = f80SkyRatios(mode), B = F80_SKY_BASE[mode];
   const mul = (base, R) => base.map((v, i) => v * R[i]);
@@ -167,7 +167,7 @@ function computeCloudNoise(size) {
   return new Promise((resolve) => {
     const fallback = (why) => { console.warn("[cloudNoise] Worker 不能用，改在主執行緒算：", why); resolve(cloudNoiseData(size)); };
     try {
-      const worker = new Worker(new URL("./core/cloud-noise.worker.js?v=m6a", import.meta.url), { type: "module" });
+      const worker = new Worker(new URL("./core/cloud-noise.worker.js?v=m6a2", import.meta.url), { type: "module" });
       worker.onmessage = (e) => { worker.terminate(); resolve(e.data); };
       worker.onerror = (e) => { e.preventDefault(); worker.terminate(); fallback(e.message || "worker error"); };
       worker.postMessage(size);
