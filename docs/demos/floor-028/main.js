@@ -24,6 +24,7 @@ import { buildScenery } from './scenery.js';
 import { buildSky, buildBackdrop, buildProps, SUN_DIR } from './art.js';
 import { createMenu } from './menu.js';
 import { createInn, loadSave, SAVE_KEY } from './inn.js';
+import { buildGrassland, LANDMARKS } from './grassland.js';
 // 技能清單／快捷欄：第 1 層共用模組（與 town-ui.js 相同 URL，才是同一份模組實例）
 import { mountBar, lessons, readSlot, highlight } from '../floor-001/palette.js?v=1';
 
@@ -107,6 +108,8 @@ if (renderer.capabilities.isWebGL2 && QS.get('sky') !== 'legacy') {
 }
 if (!BOSS_PAGE) buildBackdrop(scene);
 const props = BOSS_PAGE ? NOOP : buildProps(scene, { colliders: world.colliders, stoneMat: world.stoneMat });
+// 狼之原的灌木、岩堆、羽扇豆與四個小地標（獵人營地、翻倒的貨車、狼穴、指路石）
+const grassland = BOSS_PAGE ? NOOP : buildGrassland(scene, { colliders: world.colliders });
 // 黑岩山道登山口（北側崖壁缺口、碎石路盡頭）：走近按 E → Boss 說明卡 → 前往 boss.html
 const trailhead = BOSS_PAGE ? null : buildTrailhead(scene, heightAt, { uTime: uHallTime });
 if (trailhead) world.colliders.push(...trailhead.colliders);
@@ -580,6 +583,7 @@ function drawMinimap() {
   const line = (pts, color, w) => { mctx.strokeStyle = color; mctx.lineWidth = w; mctx.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = toMM(x, z); i ? mctx.lineTo(a, b) : mctx.moveTo(a, b); }); mctx.stroke(); };
   line(STREAM, '#5fa9c4', WATER_W_MM); line(ROAD, '#b9b2a2', ROAD_W_MM);
   OUTCROPS.forEach((o) => { const [a, b] = toMM(...o.pos); mctx.fillStyle = '#222'; mctx.beginPath(); mctx.arc(a, b, 3.4, 0, 7); mctx.fill(); });
+  Object.values(LANDMARKS).forEach((l) => { const [a, b] = toMM(...l.pos); mctx.fillStyle = '#e8d6a8'; mctx.fillRect(a - 2, b - 2, 4, 4); });   // 獵人營地、貨車、狼穴、指路石
   // 嗅得到的扇區（狼巢在下風、玩家在扇區內＝在上風且距離內）
   const level = scentLevel(S.scent);
   const range = level === 2 ? DESIGN.huntRangeM : DESIGN.trackRangeM;
@@ -1519,6 +1523,7 @@ function frame() {
   world.update(t, wctx);
   scenery.update(t, wctx);
   props.update(t, wctx);
+  grassland.update(t, wctx);
   npcs.update(t, dt, { ...wctx, px: player.x, py: heightAt(player.x, player.z), pz: player.z });
   updateCamera(dt);
   updateSky(t, dt);
@@ -1539,7 +1544,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { inn, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { inn, grassland, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }
