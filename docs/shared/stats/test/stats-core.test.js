@@ -93,6 +93,34 @@ describe('deriveStats', () => {
   });
 });
 
+describe('deriveStats: broken gear (#315 decision 2)', () => {
+  const ring = { slot: 'accessory', weight_kg: 0.5, durability_max: 100, durability: 1, modifiers: { str: 40, hp_max_add: 500, sp_max_mult: 1.2 } };
+  const base = { level: 60, str: 70, agi: 107, gear: [galecleaver, cloak] };
+
+  test('a broken or shattered item gives no stat bonus, but its weight still counts', () => {
+    const without = S.deriveStats(base, R);
+    const whole = S.deriveStats({ ...base, gear: [...base.gear, ring] }, R);
+    assert.equal(whole.str, without.str + 40);
+    assert.ok(whole.hp_max > without.hp_max && whole.sp_max > without.sp_max);
+
+    const broken = S.applyWear(ring, { kind: 'weapon_hit' }, R);            // explore mode: broken
+    assert.equal(broken.broken, true);
+    for (const item of [broken, { ...ring, durability: 0, shattered: true }]) {
+      const d = S.deriveStats({ ...base, gear: [...base.gear, item] }, R);
+      assert.deepEqual([d.str, d.hp_max, d.sp_max], [without.str, without.hp_max, without.sp_max]);
+      near(d.load_kg, without.load_kg + 0.5, 1e-9);
+    }
+  });
+
+  test('a broken main-hand weapon loses its attack-speed modifier', () => {
+    const sword = { ...galecleaver, modifiers: { attack_speed_mult: 1.1 } };
+    const ok = S.deriveStats({ ...base, gear: [sword, cloak] }, R);
+    const br = S.deriveStats({ ...base, gear: [{ ...sword, broken: true }, cloak] }, R);
+    assert.ok(br.attack_speed_mult < ok.attack_speed_mult);
+    near(br.attack_speed_mult * 1.1, ok.attack_speed_mult, 2e-3);   // outputs are rounded to 3 decimals
+  });
+});
+
 describe('moveSpeed', () => {
   const light = S.deriveStats({ level: 1, str: 0, agi: 0, gear: [ironSword] }, R);
   test('proposal in #315: walk 2.0 / run 4.5 / sprint 6.5 m/s at move_mult 1', () => {

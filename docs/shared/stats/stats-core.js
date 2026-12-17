@@ -21,7 +21,9 @@ export function deriveStats({ level, str, agi, gear = [], statuses = [], needs }
   const R = rules, A = R.attack_speed, S = R.stamina;
   const ids = [...statuses, ...needStatuses(needs, R)];
   const fx = ids.map((id) => R.status_effects.find((e) => e.id === id)).filter(Boolean);
-  const mods = [...gear.map((g) => g.modifiers || {}), ...fx.map((e) => e.modifiers || {})];
+  // Broken or shattered gear gives no stat or skill bonus (#315 decision 2); its weight still counts below.
+  const working = gear.filter((g) => !g.broken && !g.shattered);
+  const mods = [...working.map((g) => g.modifiers || {}), ...fx.map((e) => e.modifiers || {})];
   const mul = (k) => mods.reduce((m, o) => m * (o[k] ?? 1), 1);
   const add = (k) => mods.reduce((s, o) => s + (o[k] ?? 0), 0);
 

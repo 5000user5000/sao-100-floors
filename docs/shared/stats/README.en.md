@@ -74,7 +74,7 @@ A dodge (`dodge`; `backstep` when no direction is held) costs stamina once, thro
 
 ### Zero durability
 
-By game mode (#315 decision): **explore (default)** breaks the item (`broken: true`: no stat or sword-skill bonus, damage multiplier 0); a smith repairs it with `repairItem()`, and each repair lowers `durability_max` by 10 % for good. **Ironman** (`{ mode: 'ironman' }`) shatters it (`shattered: true`). `{ zero_policy }` or `rules.durability.zero_policy` can still set it directly.
+By game mode (#315 decision): **explore (default)** breaks the item (`broken: true`: no stat or sword-skill bonus, damage multiplier 0; `deriveStats()` skips the `modifiers` of broken and shattered gear but still counts its weight); a smith repairs it with `repairItem()`, and each repair lowers `durability_max` by 10 % for good. **Ironman** (`{ mode: 'ironman' }`) shatters it (`shattered: true`). `{ zero_policy }` or `rules.durability.zero_policy` can still set it directly.
 
 ## Existing floors (`legacy.js`)
 

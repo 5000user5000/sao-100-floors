@@ -74,7 +74,7 @@ const { item, cost_col } = repairItem(weapon, rules);
 
 ### 耐久歸零
 
-依遊戲模式（#315 定案）：**探索模式（預設）**損壞失效（`broken: true`，不提供屬性與劍技加成，傷害倍率 0），可找鐵匠用 `repairItem()` 修，每修一次耐久上限永久 −10%；**鐵人模式**（`{ mode: 'ironman' }`）直接碎裂消失（`shattered: true`）。也可以用 `{ zero_policy }` 或 `rules.durability.zero_policy` 直接指定。
+依遊戲模式（#315 定案）：**探索模式（預設）**損壞失效（`broken: true`，不提供屬性與劍技加成，傷害倍率 0；`deriveStats()` 會自動略過損壞與碎裂裝備的 `modifiers`，重量照算），可找鐵匠用 `repairItem()` 修，每修一次耐久上限永久 −10%；**鐵人模式**（`{ mode: 'ironman' }`）直接碎裂消失（`shattered: true`）。也可以用 `{ zero_policy }` 或 `rules.durability.zero_policy` 直接指定。
 
 ## 既有樓層怎麼接（`legacy.js`）
 
