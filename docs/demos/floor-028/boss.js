@@ -6,7 +6,37 @@ import * as THREE from 'three';
 import { createWolfBody } from './wolf-body.js';
 import { dressAlly, recolorAlly } from './ally-gear.js';
 import { HALL, PENS, ENTRY, THRONE, hallCollide, buildHall, polar } from './boss-hall.js';
-import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
+import { loadSmartGlb, getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
+
+// 朔牙的 3D 模型：Tripo 產生的網格，在 Blender 用腳本綁上四足骨架（22 根骨頭、自動權重），壓成 1K WebP＋Meshopt 放在 ./models/。
+// 不帶動畫片段：wolf-body.js 每幀照程序化狼王的步態與招式姿勢算出骨頭變換（見 wolf-rig.js），所以每一招的時間點與預警都不變。
+// ?bossmodel=legacy（或 procedural）改回原本的程序化狼王；模型載入失敗時也自動退回。
+const KING_MODEL_URL = './models/boss-sakuga-rigged.glb';
+const KING_MODEL_FIT = { scale: 0.225, dz: -0.33 };      // 骨架匯出時放大了 10 倍；縮回後肩高約 0.98，頸部對到 z≈0.42
+const KING_MODEL_TIPS = {                                // 模型四個腳掌著地點（Blender 骨架的腳掌末端，已換到狼身座標）
+  LH: [-0.27, 0.011, -0.69], LF: [-0.4725, 0.011, 0.4238], RH: [0.3825, 0.011, -0.7575], RF: [0.2925, 0.011, 0.3225]
+};
+// 步態用的腳位（順序同 wolf-body.js legs：左後、左前、右後、右前）：模型原本站成斜跨步，走起來改成左右對稱
+const KING_MODEL_FEET = [[-0.25, -0.72], [-0.3, 0.38], [0.25, -0.72], [0.3, 0.38]];
+async function loadKingModel() {
+  const gltf = await getSmartGltfLoader().loadAsync(KING_MODEL_URL);
+  const root = new THREE.Group();
+  root.scale.setScalar(KING_MODEL_FIT.scale);
+  root.position.z = KING_MODEL_FIT.dz;
+  root.add(gltf.scene);
+  let skinned = null;
+  gltf.scene.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    skinned = o;
+    o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;   // 骨頭會把網格帶出原本的包圍球
+  });
+  if (!skinned) throw new Error('模型裡沒有蒙皮網格');
+  const material = skinned.material;
+  material.side = THREE.FrontSide;
+  if (!material.emissive) material.emissive = new THREE.Color(0);
+  return { root, material, restTips: KING_MODEL_TIPS, feet: KING_MODEL_FEET };
+}
+const USE_KING_MODEL = !['legacy', 'procedural'].includes(new URLSearchParams(location.search).get('bossmodel'));
 import { DESIGN, bleedScent } from './scent-rules.js';
 
 // ---------------- 數值：照 boss.md ----------------
@@ -195,7 +225,12 @@ export function createBossFight(scene, opts) {
     decals = makeDecals(scene, uTime);
     onProgress('雕塑黑岩狼王・朔牙…');
     await new Promise((r) => setTimeout(r, 30));
-    const body = createWolfBody({ king: true, seed: 7 });
+    let model = null;
+    if (USE_KING_MODEL) {
+      onProgress('載入朔牙模型…');
+      model = await loadKingModel().catch((e) => { console.warn('[f028] 朔牙模型載入失敗，改用程序化狼王', e); return null; });
+    }
+    const body = createWolfBody({ king: true, seed: 7, model });
     body.group.scale.setScalar(C.scale);
     scene.add(body.group);
     king = { mesh: body, x: THRONE.x, z: THRONE.z, heading: 0, speedNow: 0, gait: 0, lie: 1, sniff: 0, howl: 0, fall: 0, flash: 0,

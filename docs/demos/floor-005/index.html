@@ -14,15 +14,19 @@
     --lime: #e8e2d0;
     --teal: #5ce8cf;
     --amber: #e2b878;
+    --safe-top: max(10px, calc(env(safe-area-inset-top, 0px) + 6px));
+    --safe-bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) + 6px));
+    --safe-left: max(10px, calc(env(safe-area-inset-left, 0px) + 6px));
+    --safe-right: max(10px, calc(env(safe-area-inset-right, 0px) + 6px));
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin: 0; height: 100%; overflow: hidden;
+    margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden;
     background: #142226; color: var(--ink);
     font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   }
   canvas#world {
-    position: fixed; inset: 0; width: 100%; height: 100%;
+    position: fixed; inset: 0; width: 100%; height: 100%; min-height: 100dvh;
     display: block; touch-action: none; cursor: grab;
   }
   canvas#world:active { cursor: grabbing; }
@@ -35,17 +39,38 @@
     left: max(12px, env(safe-area-inset-left));
     top: max(12px, env(safe-area-inset-top));
     padding: 10px 14px; min-width: 228px; font-size: 13px; line-height: 1.55;
+    pointer-events: none; z-index: 16;
+  }
+  #hud .hud-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin-bottom: 4px;
   }
   #hud .zone {
     font-size: 15px; font-weight: 600; color: var(--lime);
-    letter-spacing: 0.05em; margin-bottom: 4px; transition: color 0.5s;
+    letter-spacing: 0.05em; transition: color 0.5s;
+  }
+  #hud .hud-toggle {
+    display: none; position: relative; flex: 0 0 auto;
+    align-items: center; justify-content: center;
+    width: 22px; height: 20px; padding: 0; border-radius: 4px;
+    border: 1px solid var(--line); background: rgba(235, 242, 238, 0.08);
+    color: var(--dim); font: inherit; font-size: 11px; line-height: 1;
+    cursor: pointer; pointer-events: auto;
+  }
+  #hud .hud-toggle::after {
+    content: ""; position: absolute; inset: -6px;
+  }
+  #hud .hud-toggle:hover,
+  #hud .hud-toggle:focus-visible {
+    border-color: var(--teal); color: var(--teal); outline: none;
   }
   #hud .zone.wet { color: var(--teal); }
   #hud .zone.gate { color: var(--amber); }
   #hud .row { display: flex; justify-content: space-between; gap: 14px; }
-  #hud .k { color: var(--dim); }
+  #hud .k { color: var(--dim); flex: 0 0 auto; }
   #hud .bar { height: 3px; background: var(--line); margin-top: 6px; border-radius: 2px; overflow: hidden; }
   #hud .bar i { display: block; height: 100%; width: 28%; background: var(--teal); transition: width 0.4s, background 0.4s; }
+  .lbl-short { display: none; }
 
   #hint {
     left: 50%; transform: translateX(-50%);
@@ -59,7 +84,7 @@
   #audio-banner {
     left: 50%; transform: translateX(-50%);
     bottom: max(18px, env(safe-area-inset-bottom));
-    padding: 9px 16px; font-size: 13px; display: flex; align-items: center; gap: 10px;
+    padding: 9px 16px; font-size: 13px; color: var(--ink); display: flex; align-items: center; gap: 10px;
     border-color: rgba(92, 232, 207, 0.45); cursor: pointer; z-index: 20;
     transition: opacity 0.35s, transform 0.35s;
   }
@@ -73,7 +98,7 @@
   #controls {
     right: max(12px, env(safe-area-inset-right));
     bottom: max(14px, env(safe-area-inset-bottom));
-    display: flex; flex-direction: column; gap: 7px; padding: 8px;
+    display: flex; flex-direction: column; gap: 7px; padding: 8px; z-index: 18;
   }
   #controls button {
     font: inherit; font-size: 13px; color: var(--ink);
@@ -110,10 +135,77 @@
 
   @media (max-width: 680px) {
     #help, #credit { display: none; }
-    #hud { min-width: 0; font-size: 12px; padding: 8px 10px; }
-    #controls button { min-width: 126px; font-size: 12px; padding: 8px 10px; }
-    #hint { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 126px); }
-    #audio-banner { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 76px); font-size: 12px; }
+    .lbl-full { display: none; }
+    .lbl-short { display: inline; }
+
+    #hud {
+      left: var(--safe-left);
+      top: var(--safe-top);
+      min-width: 0;
+      max-width: min(192px, 46vw);
+      padding: 6px 8px;
+      font-size: 10.5px;
+      line-height: 1.4;
+    }
+    #hud.expanded {
+      max-width: min(244px, calc(100vw - var(--safe-left) - var(--safe-right)));
+    }
+    #hud .hud-head { gap: 5px; margin-bottom: 2px; }
+    #hud .zone {
+      font-size: 11.5px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #hud .hud-toggle { display: inline-flex; }
+    #hud:not(.expanded) .hud-details { display: none; }
+    #hud .row { gap: 8px; align-items: baseline; }
+    #hud .row > span:last-child { text-align: right; }
+    #hud .bar { margin-top: 4px; }
+
+    #controls {
+      right: var(--safe-right);
+      bottom: var(--safe-bottom);
+      flex-direction: row;
+      align-items: center;
+      gap: 5px;
+      padding: 5px;
+    }
+    #controls button {
+      min-width: 0;
+      min-height: 30px;
+      font-size: 11px;
+      line-height: 1.25;
+      padding: 5px 8px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    #audio-banner {
+      bottom: calc(var(--safe-bottom) + 56px);
+      padding: 6px 12px;
+      font-size: 11.5px;
+      line-height: 1.35;
+      gap: 8px;
+      max-width: calc(100vw - var(--safe-left) - var(--safe-right));
+      white-space: nowrap;
+    }
+
+    #hint {
+      top: auto;
+      bottom: calc(var(--safe-bottom) + 98px);
+      padding: 6px 12px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      width: max-content;
+      max-width: calc(100vw - var(--safe-left) - var(--safe-right));
+      z-index: 12;
+      transition: opacity 0.45s, bottom 0.3s ease;
+    }
+    body.audio-activated #hint {
+      bottom: calc(var(--safe-bottom) + 56px);
+    }
   }
 </style>
 <script type="importmap">
@@ -124,12 +216,19 @@
 <canvas id="world" aria-label="第 5 層卡爾路因無菌圈與螢光菌毯外環 3D 漫遊原型"></canvas>
 
 <div id="hud" class="panel" aria-live="polite">
-  <div class="zone" id="hud-zone">無菌圈・轉移門廣場</div>
-  <div class="row"><span class="k">氣溫／濕度</span><span id="hud-climate">22.0°C／28%</span></div>
-  <div class="row"><span class="k">能見度</span><span id="hud-vis">92 m</span></div>
-  <div class="row"><span class="k">氣味氛圍</span><span id="hud-scent">乾燥石灰與微硫磺</span></div>
-  <div class="row"><span class="k">塔鐘（JST）</span><span id="hud-sky">--:--</span></div>
-  <div class="row"><span class="k">背景音樂</span><span id="hud-bgm">待點擊啟動</span></div>
+  <div class="hud-head">
+    <div class="zone" id="hud-zone">無菌圈・轉移門廣場</div>
+    <button type="button" id="hud-toggle" class="hud-toggle" aria-expanded="false" aria-controls="hud-details" aria-label="展開環境詳細資訊">
+      <span class="hud-toggle-icon" aria-hidden="true">▾</span>
+    </button>
+  </div>
+  <div class="row row-primary"><span class="k">氣溫／濕度</span><span id="hud-climate">22.0°C／28%</span></div>
+  <div id="hud-details" class="hud-details">
+    <div class="row"><span class="k">能見度</span><span id="hud-vis">92 m</span></div>
+    <div class="row"><span class="k">氣味氛圍</span><span id="hud-scent">乾燥石灰與微硫磺</span></div>
+    <div class="row"><span class="k">塔鐘（JST）</span><span id="hud-sky">--:--</span></div>
+    <div class="row"><span class="k">背景音樂</span><span id="hud-bgm">待點擊啟動</span></div>
+  </div>
   <div class="bar"><i id="hud-hum-bar"></i></div>
 </div>
 
@@ -141,13 +240,14 @@
 
 <button type="button" id="audio-banner" class="panel">
   <span class="dot"></span>
-  <span>點擊畫面或此處啟動共用 BGM 與熏蒸門聲景</span>
+  <span class="lbl-full">點擊畫面或此處啟動共用 BGM 與熏蒸門聲景</span>
+  <span class="lbl-short">點擊啟動 BGM 與聲景</span>
 </button>
 
 <div id="controls" class="panel">
-  <button type="button" id="btn-sound">🔈 聲音：點擊啟動</button>
-  <button type="button" id="btn-sky">🕒 天幕：現實 JST</button>
-  <button type="button" id="btn-reset">↺ 回到轉移門廣場</button>
+  <button type="button" id="btn-sound" aria-label="聲音：點擊啟動"><span class="ico">🔈</span><span class="lbl-full"> 聲音：點擊啟動</span><span class="lbl-short"> 啟動</span></button>
+  <button type="button" id="btn-sky" aria-label="天幕：現實 JST"><span class="ico">🕒</span><span class="lbl-full"> 天幕：現實 JST</span><span class="lbl-short"> JST</span></button>
+  <button type="button" id="btn-reset" aria-label="回到轉移門廣場"><span class="ico">↺</span><span class="lbl-full"> 回到轉移門廣場</span><span class="lbl-short"> 廣場</span></button>
 </div>
 
 <div id="help" class="panel">
@@ -159,7 +259,7 @@
 <div id="stick"><i></i></div>
 
 <script type="module">
-  import { startWorld } from './world.js?v=3';
+  import { startWorld } from './world.js?v=12';
   startWorld();
 </script>
 </body>

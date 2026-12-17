@@ -1,0 +1,7 @@
+boss-sakuga-rigged.glb — 第 28 層守層 Boss「黑岩狼王・朔牙」模型
+
+來源：James（@clktease）以 Tripo（https://www.tripo3d.ai/）AI 生成的 3D 模型（原檔 black wolf 3d model.glb，195 MB，約 500 萬三角面、4K 貼圖，無骨架、無動畫）。
+處理（腳本 rig-sakuga.py）：gltf-transform 4 weld → simplify（約 6 萬三角面）→ 貼圖縮到 1024 → WebP；Blender 5.3 以腳本建立四足骨架（22 根骨頭）並自動計算權重（bone heat，透過體素重建的代理網格轉移），再 Meshopt 壓縮，約 935 KB。原檔不進 Git。
+動作：沒有動畫片段；由 wolf-rig.js 每幀把 wolf-body.js 的程序化步態與招式姿勢換算成骨頭變換。
+
+授權：待確認。生成時使用 Tripo 免費方案；本專案素材以 CC BY-SA 4.0 釋出，送 PR 前需由提供者確認 Tripo 的服務條款允許以 CC BY-SA 4.0 公開散布此模型。

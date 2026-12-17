@@ -14,7 +14,7 @@
 --shadow:4px 4px 0 rgba(20,26,18,.45);
 }
 html,body{margin:0;height:100%;background:var(--scene);color:var(--ink);font-family:var(--font-body);overflow:hidden;overflow-x:clip;touch-action:none}
-#gl{position:absolute;inset:0}#vig{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 58%,rgba(10,18,12,.24) 100%)}#c{position:absolute;inset:0;width:100%;height:100%;display:none}
+#gl{position:absolute;inset:0}#vig{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 64%,rgba(10,18,12,.10) 100%)}#c{position:absolute;inset:0;width:100%;height:100%;display:none}
 .panel{box-sizing:border-box;position:absolute;background:var(--paper-dim);border:1.5px solid var(--ink);border-radius:2px;box-shadow:var(--shadow);padding:7px 9px;font-size:12px;line-height:1.5;z-index:3}
 #ui{top:10px;left:10px;max-width:248px;font-size:11.5px;border-top:6px solid var(--bamboo)}
 #ui>b:first-child{font-family:var(--font-display);font-size:12.8px;white-space:nowrap;letter-spacing:.02em}
@@ -53,13 +53,13 @@ button:focus-visible{outline:3px solid var(--vermilion);outline-offset:2px}
 #tbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;pointer-events:auto}
 #tbtns button{padding:14px 10px;border-radius:50%;width:64px;height:64px;background:rgba(235,231,223,.88)}
 @media(pointer:coarse){#touch{display:flex}}
-@media(max-width:760px){#touch{display:flex;padding:8px}#joy{width:92px;height:92px}#stick{left:26px;top:26px}#tbtns button{width:54px;height:54px;padding:8px 4px;font-size:12px}#ui{max-width:47vw;font-size:11px;line-height:1.45;padding:6px 8px}#ui>b:first-child{font-size:13px}#obj{display:block;top:12px;right:12px;min-width:0;width:45vw;font-size:11px;line-height:1.45;padding:6px 8px}#ui button{padding:4px 6px;font-size:11px}#msg{min-height:0}#fps,#seedState,.keys-help,.hide-m{display:none}#info{max-width:92vw;max-height:42vh;z-index:5}#bossbar{top:auto;bottom:196px;width:72vw}#dlg{bottom:132px}}
+@media(max-width:760px){#touch{display:flex;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}#joy{width:88px;height:88px}#stick{left:24px;top:24px}#tbtns button{width:52px;height:52px;padding:6px 2px;font-size:12px}#ui{top:8px;left:8px;max-width:44vw;font-size:10.5px;line-height:1.4;padding:5px 7px}#ui>b:first-child{font-size:12px;white-space:normal}#obj{display:block;top:8px;right:8px;min-width:0;width:47vw;font-size:10.5px;line-height:1.4;padding:5px 7px}#obj>b{font-size:12px}#ui button{padding:3px 5px;font-size:10.5px;margin:1px 2px 1px 0}#msg{min-height:0;max-height:2.8em;overflow:hidden}#fps,#seedState,.keys-help,.hide-m{display:none}#info{max-width:92vw;max-height:42vh;z-index:5}#bossbar{top:auto;bottom:176px;width:72vw}#dlg{bottom:118px;padding:10px 12px}}
 </style></head><body>
 <div id="gl"></div><div id="vig"></div><canvas id="c"></canvas>
 <div class="panel" id="ui"><b>第 010 層・和風竹林與武士之城</b><span class="hide-m">《靜與鋒》劇情主線</span>（<span id="modeLabel">3D</span>）<br>
 <span class="keys-help">WASD 移動・拖曳視角・<b>F</b> 互動・<b>R</b> 補給・<b>E</b> 劍技・<b>Q</b> 爆發・<b>Shift</b> 閃避・<b>M</b> 地圖・<b>B</b> 背包・<b>C</b> 角色・<b>Esc</b> 選單（舊鍵 J 劍技／K 佯攻／Space 閃避相容；F 只對話、R／補給鈕只補給）</span>
 <div id="msg">竹取町南門。先去道場找師範宗一郎。</div>
-<button id="mode3d" class="active">3D</button><button id="mode2d">2D</button><button id="restart">重來</button><button id="supplyBtn">補給 R（3）</button><button id="qualityBtn" title="陰影／解析度效能分級">畫質 自動</button><button id="infoBtn">說明 ▾</button><button id="soundBtn" title="程序化音效：風聲／竹鳴／太鼓／劍風">音效 開</button>
+<button id="mode3d" class="active">3D</button><button id="mode2d">2D</button><button id="restart" class="hide-m">重來</button><button id="supplyBtn">補給 R（3）</button><button id="qualityBtn" class="hide-m" title="陰影／解析度效能分級">畫質 自動</button><button id="infoBtn">說明 ▾</button><button id="soundBtn" class="hide-m" title="程序化音效：風聲／竹鳴／太鼓／劍風">音效 開</button>
 <div>玩家 HP<div id="php"><i></i></div></div></div>
 <div class="panel" id="obj"><b>目標</b><div id="objText"></div><div id="wind"></div><div id="seedState"></div><div id="fps"></div></div>
 <div id="seedToast"></div>
@@ -67,7 +67,7 @@ button:focus-visible{outline:3px solid var(--vermilion);outline-offset:2px}
 <div class="bar"><i id="b1"></i></div><div class="bar"><i id="b2"></i></div><div class="bar"><i id="b3"></i></div><div class="bar"><i id="b4"></i></div></div>
 <div class="panel" id="dlg"><b id="dlgName"></b><div id="dlgText"></div><div id="dlgBtns"></div></div>
 <div class="panel" id="info"><b>照表數字</b>（floor-010 README／boss.md）：Lv.17–21、直徑 9.1 km；入林三則（辨風向／記竹節／莫追聲）；風向每 40 秒「南風→北風→無風」循環、提前 3 秒預告；Boss 4 條血、推薦攻略隊 36 人、演武場直徑約 40 m；Phase2 看破正面 120°、8 m 內劍技（Phase3 擴大 10 m），佯攻騙居合後硬直約 3 秒（P3 反擊後 3.5 秒）；高傷招前搖 ≥0.8 秒、視覺＋聽覺雙提示；假捷徑通往竹甲武者巢穴死路、迷路不致死耗補給；師範「他的刀，量的是你的急躁，不是距離」。<br>
-<b>Demo 詮釋</b>：單人縮放（正式為 36 人攻略隊）、玩家/Boss HP 數值、傷害與移動速度、場景尺度、地圖佈局、對話濃縮、分支對 Boss 的具體增減（揭穿→看破圈可見＋硬直延長；誤信→伏擊耗血耗補給＋看破圈不可見）、補給（R 或補給鈕使用回復 HP 30、耗 1 份；F 只互動對話）皆為展示詮釋，正式規則以樓層文件為準。外部素材已接入：Vinish 鳥居／石燈籠／Ronin（師範宗一郎）／Swordswoman（阿千代）／Sword Master（Boss 一文字）／障子門（町屋立面）／太鼓（道場・茶屋・演武場）＋ repo 共用野太刀（演武場展示）；音效為 WebAudio 程序化合成（風聲隨風向天氣、竹鳴、太鼓、劍風、鞘鳴），首次互動後啟動、可靜音，其餘程序化人形與材質；素材載入失敗自動保留程序化版本。渲染依《Three.js & WebGL 2 工程手記》：1 unit=1m、漫反射色板克制於 #14161A–#EBE7DF、DPR 上限 1.55、靜態陰影快取（autoUpdate 關閉，僅跨陰影格／切畫質／天氣時段變化時重算）、深度 Contact AO＋1/4 解析度 Bloom 線性合成（高/中畫質，低畫質降採樣）、世界空間風化 shader、批次 InstancedMesh 打包靜態道具。憲章 v4 可落地項（r170 WebGL 適配）：skyDome PMREM 環境 IBL（天氣/時段變化重烘）、24° 側逆光 Key:Fill≥4:1、熱路徑零 GC（快取 HUD 節點、血條 scaleX、文字 8Hz 節流、數值陰影鍵）、__QA_RIG__ 射線接地斷言與遙測、劍技光軌（玩家青藍/Boss 朱紅）＋60ms 頓幀；邏輯固定步長 1/60 accumulator（上限 5 步、alpha 插值渲染，60/120Hz 邏輯次數一致已模擬驗證）；CSM 經 A/B 量測未合入（多 cascade 陰影 draw calls 上升、真機未測），WebGPU/TSL/Rapier 等需換引擎或建置鏈者未套用，不宣稱次世代全套。畫質自動分級（高：3072 靜態陰影／中：2048／低：1024 並關竹幹陰影，依 FPS 與裝置調整，可手動固定；實機 GPU FPS 未測）。<br>
+<b>Demo 詮釋</b>：單人縮放（正式為 36 人攻略隊）、玩家/Boss HP 數值、傷害與移動速度、場景尺度、地圖佈局、對話濃縮、分支對 Boss 的具體增減（揭穿→看破圈可見＋硬直延長；誤信→伏擊耗血耗補給＋看破圈不可見）、補給（R 或補給鈕使用回復 HP 30、耗 1 份；F 只互動對話）、Boss 硬直窗口至多兩劍（鞘格退步提前重整）與 Phase2 起二段斬（前搖 0.8 秒、傷害照既有值）、分支演出對白皆為展示詮釋，正式規則以樓層文件為準。外部素材已接入：Vinish 鳥居／石燈籠／Ronin（師範宗一郎）／Swordswoman（阿千代）／Sword Master（Boss 一文字）／障子門（町屋立面）／太鼓（道場・茶屋・演武場）＋ repo 共用野太刀（演武場展示）；音效為 WebAudio 程序化合成（風聲隨風向天氣、竹鳴、太鼓、劍風、鞘鳴），首次互動後啟動、可靜音，其餘程序化人形與材質；素材載入失敗自動保留程序化版本。渲染依《Three.js & WebGL 2 工程手記》：1 unit=1m、漫反射色板克制於 #14161A–#EBE7DF、DPR 上限 1.55、靜態陰影快取（autoUpdate 關閉，僅跨陰影格／切畫質／天氣時段變化時重算）、深度 Contact AO＋1/4 解析度 Bloom 線性合成（高/中畫質，低畫質降採樣）、世界空間風化 shader、批次 InstancedMesh 打包靜態道具。憲章 v4 可落地項（r170 WebGL 適配）：skyDome PMREM 環境 IBL（天氣/時段變化重烘）、24° 側逆光 Key:Fill≥4:1、熱路徑零 GC（快取 HUD 節點、血條 scaleX、文字 8Hz 節流、數值陰影鍵）、__QA_RIG__ 射線接地斷言與遙測、劍技光軌（玩家青藍/Boss 朱紅）＋60ms 頓幀；邏輯固定步長 1/60 accumulator（上限 5 步、alpha 插值渲染，60/120Hz 邏輯次數一致已模擬驗證）；CSM 經 A/B 量測未合入（多 cascade 陰影 draw calls 上升、真機未測），WebGPU/TSL/Rapier 等需換引擎或建置鏈者未套用，不宣稱次世代全套。畫質自動分級（高：3072 靜態陰影／中：2048／低：1024 並關竹幹陰影，依 FPS 與裝置調整，可手動固定；實機 GPU FPS 未測）。<br>
 <b>The Seed 整合</b>（waterdolphinkiller/the-seed，引擎碼 MIT／系統文件 CC BY-SA 4.0）：世界狀態內核（遊戲時鐘、天氣狀態機照 environment.yaml 機率 45/30/20/5%、五感總線溫濕風速、結構化 world_flags）、NPC 分級與時段排程（師範 Tier5／阿千代 Tier2，knowledge_scope 知識邊界）、安全圈回復與邊界、安全/危險區、2D 戰爭迷霧測繪（走過才點亮）、HP 三段警戒色（&gt;50% #2EE6A6／20–50% #F5B841／&lt;20% #FF4D5A 脈動）、命中頓幀 60ms 與 160ms 精準閃避（Just Parry 規格改編）、多邊形消散 VFX 與世界空間 PBR 風化/接觸陰影 shader（engine/web3d/optical-vfx.js 4,811B、pbr-weathering.js 2,870B，MIT 改編內嵌並註明出處；原模組 import 'three' 裸規格與本 demo 相對引用不相容，故改編而非直接引用）。dive-login（20,850B）與 glb-rig-loader（19,593B）未整合：前者與 repo 既有 link-start-login 功能重疊，後者與本 demo 自帶 GLTFLoader 接入方式重疊。時鐘倍率、天氣持續時間、排程座標、回復速率為 demo 詮釋。<br>
 <b>授權</b>："Torii Gate"、"Stone Lantern"、"Ronin"、"Sword Master"、"Swordswoman"、"Shoji Sliding Doors"、"Taiko Drum" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0（已壓縮：Meshopt＋512 WebP 貼圖，模型未改色；署名檔 models/vinish-CREDITS.txt）；野太刀 weapon_nodachi.glb 為 repo 共用素材（../floor-001/models/ 相對引用，CC BY-SA 4.0，未複製上傳）；repo 共用 35 資源首選四件（../../shared/models/ 相對引用，未複製上傳，CC BY-SA 4.0；緋紅打刀為共用庫既有克萊因風格素材，不宣稱原創）：weapon_klein_crimson_katana.glb（緋紅打刀，演武場刀架）、prop_polyhedron_crystal.glb（多面體結晶，町口／迷宮入口／演武場）、prop_guild_quest_board.glb（公會佈告欄，竹取町口）、monster_maneater_flytrap.glb（食人花，竹海迷宮三株）；Three.js MIT（repo 既有 ../floor-041/three.module.min.js 相對引用，授權檔 floor-041/LICENSE-three.txt；GLTFLoader／MeshoptDecoder 同為 three r170 MIT，vendor/ 內附授權）；Discussion #340 全服共用資源（相對引用、未複製）：BgmCrossfader（../../shared/audio/bgm-player.js，MIT）＋第 1 層四首 BGM 音軌（../floor-001/audio/，CC BY-SA 4.0，場景切曲 town/plains/combat/boss）；全塔共用天空 v0.2（../../shared/sky/sky-render.js＋sky-core.js，MIT，星表 Yale BSC5 見 shared/sky/CREDITS.md，天幕高 380m 照 environment.yaml，時刻映射本層時鐘（正午軸壓縮，清晨呈上午光））；共用模組載入失敗自動保留程序化音效與原 skyDome。WebGL/模組失敗自動切 2D fallback。層主已完成逐字審校（2026-12-15）。樓層 🟣 3D 實機演進中，不宣稱完工／🟢，六維評審待社群。</div>
 <div id="touch"><div id="joy"><div id="stick"></div></div>
@@ -76,7 +76,7 @@ button:focus-visible{outline:3px solid var(--vermilion);outline-offset:2px}
 "use strict";
 const $=id=>document.getElementById(id);
 const S={mode:'3d',px:0,pz:44,yaw:Math.PI,php:100,stage:0,flag:null,supply:3,
- boss:{hp:400,active:false,x:0,z:-72,state:'idle',t:0,face:0},atkT:0,feintT:0,dodgeT:0,burstT:0,hurtT:0,over:false,time:0,dlgOpen:false,panel:null,vx:0,vz:0,atkBuf:0,atkBufBurst:false,dodgeBuf:0}; // vx/vz 移動平滑、atkBuf/dodgeBuf 輸入緩衝（手感包）
+ boss:{hp:400,active:false,x:0,z:-72,state:'idle',t:0,face:0,staggerHits:0,chain:false,slashMiss:false},atkT:0,feintT:0,dodgeT:0,burstT:0,hurtT:0,over:false,time:0,dlgOpen:false,panel:null,vx:0,vz:0,atkBuf:0,atkBufBurst:false,dodgeBuf:0}; // vx/vz 移動平滑、atkBuf/dodgeBuf 輸入緩衝（手感包）
 const NPCS=[{id:'master',name:'神無月宗一郎（道場師範）',x:18,z:36,c:0x33415e,tier:'Tier5 WORLD_UNIQUE',
   knows:'一文字看破居合、佯攻與風向架勢',notKnows:'假捷徑的真相（需玩家查證）',
   sched:[[6,18,36,'道場晨練'],[11,12,28,'參道巡視'],[15,18,36,'道場授課'],[19,14,40,'道場靜坐']]},
@@ -195,14 +195,14 @@ function talk(){const n=nearNPC();if(!n){msg('附近沒有可對話的人。');r
  if(n.id==='master'){
   if(S.stage===0)dlg(n.name,'「剛才那一劍，你看見什麼？」宗一郎看著演武場。「一文字的刀，量的是你的急躁，不是距離。在他正面蓄力，就是把硬直送給他。先佯攻騙出居合，再真打——記住：靜，才有鋒。」',
    [['「我記住了。」',()=>{S.stage=1;Seed.setFlag('flag_f010_master_lesson',true);seedAnnounce('主線更新：查假捷徑');msg('學會佯攻（K，爆發 Q）。去茶屋找阿千代查假捷徑。')}]]);
-  else dlg(n.name,'「不急。竹葉停下來的時候，就是最危險的時候。」',[['離開',()=>{}]])}
+  else dlg(n.name,S.flag==='believed'?'「被伏擊了？記住這口氣——急躁的人，先輸給自己。看破圈不會替你亮，佯攻更要沉住氣。」':'「不急。竹葉停下來的時候，就是最危險的時候。」',[['離開',()=>{}]])}
  else{
   if(S.stage===1)dlg(n.name,'阿千代斟茶：「今天帶來什麼消息？……町裡流傳一條『竹海捷徑』，說直通演武場。已有採集者迷路受傷。你信嗎？」',
-   [['查證並公開澄清',()=>{S.flag='exposed';S.stage=2;Seed.setFlag('flag_f010_shortcut_exposed',true);seedAnnounce('世界旗標：假捷徑已揭穿');msg('你實地驗證：捷徑是通往竹甲武者巢穴的死路。真相公開。Boss 看破範圍將以落葉圈顯示。')}],
-    ['相信捷徑，抄近路',()=>{S.flag='believed';S.stage=2;Seed.setFlag('flag_f010_shortcut_believed',true);S.px=-30;S.pz=-26;S.php-=20;S.supply=Math.max(0,S.supply-1);supplyLabel();msg('捷徑是死路！竹甲武者伏擊，你耗 1 份補給脫身（HP-20，補給剩 '+S.supply+'）。看破圈不會顯示。')}],
+   [['查證並公開澄清',()=>{S.flag='exposed';S.stage=2;Seed.setFlag('flag_f010_shortcut_exposed',true);seedAnnounce('世界旗標：假捷徑已揭穿');SeedVfx.burst(innerWidth/2,innerHeight*.4,'emerald',26);sfxTaiko();msg('你實地驗證：捷徑是通往竹甲武者巢穴的死路。阿千代把澄清貼上佈告欄，採集者紛紛改走正道。真相公開——Boss 看破範圍將以落葉圈顯示，硬直窗口延長。往北穿越竹海迷宮。')}],
+    ['相信捷徑，抄近路',()=>{S.flag='believed';S.stage=2;Seed.setFlag('flag_f010_shortcut_believed',true);S.px=-30;S.pz=-26;S.php-=20;S.supply=Math.max(0,S.supply-1);supplyLabel();S.hurtT=.6;SeedVfx.burst(innerWidth/2,innerHeight*.45,'ruby',26);sfxHit();seedAnnounce('伏擊：假捷徑是死路');msg('捷徑是死路！竹甲武者自竹影撲出，你耗 1 份補給脫身（HP-20，補給剩 '+S.supply+'）。沒有人替你驗證看破範圍——落葉圈不會顯示。往北穿越竹海迷宮。')}],
     ['先不決定',()=>{}]]);
   else if(S.stage===0)dlg(n.name,'「情報不標價，只流通。先去道場見師範吧，他嘴硬，心不硬。」',[['離開',()=>{}]]);
-  else dlg(n.name,'「情報的價格，從來不是 Col，是你願意為它負責到什麼程度。」',[['離開',()=>{}]])}}
+  else dlg(n.name,S.flag==='exposed'?'「佈告欄貼出去了，採集者都改走正道。這筆情報，值。」':S.flag==='believed'?'「……你身上有竹甲武者的爪痕。捷徑的事，我不該只說一半。」':'「情報的價格，從來不是 Col，是你願意為它負責到什麼程度。」',[['離開',()=>{}]])}}
 /* ===== 程序化音效（WebAudio 合成，零音檔）：風聲環境底噪隨風向/天氣，
    竹鳴敲擊、太鼓、劍風、鞘鳴、命中。首次互動才建 AudioContext（自動播放政策），可靜音。 ===== */
 let AC=null,sfxMaster=null,sfxWind=null,sfxOn=true;
@@ -247,12 +247,13 @@ function sfxWindUpdate(){if(!sfxWind||!AC)return;const wi=Math.floor(S.time/40)%
  sfxWind.g.gain.setTargetAtTime(target,AC.currentTime,.8);
  sfxWind.bp.frequency.setTargetAtTime(rain?760:calm?380:540,AC.currentTime,.8)}
 const WINDS=['南風','北風','無風'];
+function enterStagger(t){const b=S.boss;b.state='stagger';b.t=t;b.staggerHits=0;b.chain=false}
 function bossPhase(){return S.boss.hp>280?1:S.boss.hp>140?2:3}
 function counterRange(){return bossPhase()===3?10:8}
 function facingBoss(){return Math.hypot(S.boss.x-S.px,S.boss.z-S.pz)}
 function swordSkill(burst){const b=S.boss;if(!b.active){msg(burst?'爆發劍技揮空，竹葉沙沙。':'揮劍。竹葉沙沙。');return}
  const d=facingBoss(),ph=bossPhase();
- if(b.state==='stagger'){b.hp-=burst?68:34;Seed.hitStop=.06;SeedVfx.burst(innerWidth/2,innerHeight*.45,'amber',18);msg(burst?'爆發劍技命中！硬直窗口雙倍輸出。':'真打命中！硬直窗口輸出。（命中頓幀 60ms）');sfxHit();checkBoss();return}
+ if(b.state==='stagger'){b.hp-=burst?68:34;b.staggerHits++;Seed.hitStop=.06;SeedVfx.burst(innerWidth/2,innerHeight*.45,'amber',18);sfxHit();checkBoss();if(!S.over&&b.staggerHits>=2){b.state='idle';b.t=1.2;b.staggerHits=0;const bd=facingBoss()||1;b.x+=(b.x-S.px)/bd*4;b.z+=(b.z-S.pz)/bd*4;const br=Math.hypot(b.x,b.z+72);if(br>17){b.x*=17/br;b.z=-72+(b.z+72)*17/br}msg('第二劍命中——他以鞘格開後勢並退步拉開距離，提前重整架勢！硬直窗口至多兩劍。')}else msg(burst?'爆發劍技命中！硬直窗口雙倍輸出。':'真打命中！硬直窗口輸出。（命中頓幀 60ms）');return}
  if(ph>=2&&d<=counterRange()&&b.state!=='counter'){b.state='counter';b.t=.8;sfxSheath();
   msg('鞘鳴一響——看破！他讀了你的劍技起手（視覺：刀光／聽覺：鞘鳴）');return}
  if(d<3.4){b.hp-=burst?20:10;msg('擦中一劍，但他立刻收刀戒備。搶輸出只會被看破。');checkBoss()}
@@ -268,7 +269,7 @@ function supplyLabel(){$('supplyBtn').textContent='補給 R（'+S.supply+'）'}
 function useSupply(){if(S.supply<=0){msg('補給已用完。');return}if(S.php>=100){msg('HP 已滿，不耗補給。');return}S.supply--;S.php=Math.min(100,S.php+30);supplyLabel();beep(660,.12);msg('使用補給：HP+30（補給剩 '+S.supply+'）')}
 function hurt(n,why){if(S.dodgeT>0){ // Just Parry 規格改編：命中前 160ms 內閃避 = 精準閃避，Boss 失衡 1.4s
   if(S.boss.active&&S.time-(S.dodgeAt??-9)<=.16&&S.boss.state!=='stagger'){
-   S.boss.state='stagger';S.boss.t=1.4;Seed.hitStop=.06;SeedVfx.burst(innerWidth/2,innerHeight*.45,'emerald',22);
+   enterStagger(1.4);Seed.hitStop=.06;SeedVfx.burst(innerWidth/2,innerHeight*.45,'emerald',22);
    msg('精準閃避（160ms 窗口）！一文字失衡 1.4 秒——真打窗口！');beep(980,.15,.09);return}
   msg('閃避成功！'+why);return}S.php-=n;S.hurtT=.4;beep(140,.25,.1);
  msg(why+' HP-'+n);if(S.php<=0&&!S.over){S.over=true;msg('你倒在白砂上……「你的劍，太急。」按重來再挑戰。')}}
@@ -310,11 +311,13 @@ function update(dt){if(S.panel){hudTick(dt,S.boss);return} // 系統面板暫停
    if(b.t<=0){b.state='tele';b.t=bossPhase()===1?.9:1.0;sfxSheath();sfxBamboo();
     msg(bossPhase()===3?'竹葉全停，鞘鳴拉長——奧義・竹海一閃前搖！離開直線！':'刀舉至最高點靜止，竹葉聲停頓——一文字斬前搖！（雙提示）')}}
   else if(b.state==='tele'&&b.t<=0){b.state='slash';b.t=.35;sfxWhoosh();sfxTaiko();
-   if(d<4.2)hurt(bossPhase()===3?26:18,'一文字斬命中！');else{b.state='stagger';b.t=2.5;msg('斬擊落空——收刀硬直 2.5 秒，集火！')}}
-  else if(b.state==='slash'&&b.t<=0){b.state='idle';b.t=1.6}
+   if(d<4.2){b.slashMiss=false;hurt(bossPhase()===3?26:18,b.chain?'二段斬命中！':'一文字斬命中！')}
+   else if(bossPhase()>=2&&!b.chain){b.slashMiss=true;msg('一閃落空——但他沒有收刀！二段斬前搖！')}
+   else{b.slashMiss=false;enterStagger(2.5);msg('斬擊落空——收刀硬直 2.5 秒，集火！')}}
+  else if(b.state==='slash'&&b.t<=0){if(b.slashMiss){b.slashMiss=false;b.chain=true;b.state='tele';b.t=.8;sfxSheath();msg(bossPhase()===3?'鞘鳴再響——奧義二段・竹海一閃前搖！離開直線！':'鞘鳴再響——二段斬前搖！離開直線！')}else{b.chain=false;b.state='idle';b.t=1.6}}
   else if(b.state==='counter'&&b.t<=0){sfxWhoosh();
    if(d<4.5&&S.dodgeT<=0){hurt(22,'看破居合反擊！');b.state='idle';b.t=1.4}
-   else{b.state='stagger';b.t=(b.feinted?3:2.5)*(S.flag==='exposed'?1.2:1);b.feinted=false;msg('居合落空——硬直約 3 秒！真打窗口！')}}
+   else{enterStagger((b.feinted?3:2.5)*(S.flag==='exposed'?1.2:1));b.feinted=false;msg('居合落空——硬直約 3 秒！真打窗口！')}}
   else if(b.state==='stagger'&&b.t<=0){b.state='idle';b.t=1.2;msg('他收刀重整架勢。')}}
  hudTick(dt,b)} // HUD 走快取節點+scaleX，文字 8Hz 節流（憲章模板八/鐵律9/13）
 const HUD={obj:$('objText'),wind:$('wind'),phpBar:document.querySelector('#php>i'),php:$('php'),
@@ -329,16 +332,16 @@ function hudTick(dt,b){ // 熱路徑零 GC：無 querySelector、無每幀字串
   HUD.php.classList.toggle('low',pz==='danger'&&!S.over)}
  if(b.active){if(HUD.bossbar.style.display!=='block')HUD.bossbar.style.display='block';
   const ph=bossPhase();
-  if(ph!==HUD.phaseN){HUD.phaseN=ph;HUD.phase.textContent=' Phase'+ph+'（'+['','上段・試探','中段・看破','下段・誘敵'][ph]+'）'}
+  if(ph!==HUD.phaseN){const first=HUD.phaseN===0;HUD.phaseN=ph;HUD.phase.textContent=' Phase'+ph+'（'+['','上段・試探','中段・看破','下段・誘敵'][ph]+'）';if(!first&&ph>=2){seedAnnounce('一文字・'+['','上段・試探','中段・看破','下段・誘敵'][ph]);sfxTaiko(true);msg(ph===3?'下段・誘敵——二段斬傷害更重，落空也不收刀。':'中段・看破——斬擊落空將接二段斬，別急著集火。')}}
   for(let i=0;i<4;i++){const r=Math.max(0,Math.min(1,(b.hp-i*100)/100));
    if(Math.abs(r-HUD.bossR[i])>.0004){HUD.bossR[i]=r;HUD.bars[i].style.transform='scaleX('+r.toFixed(4)+')'}}}
  HUD.t-=dt;if(HUD.t>0)return;HUD.t=.125; // 文字型 HUD 8Hz 更新即可，避免每幀 layout
  HUD.obj.textContent=objective()+'｜'+zone()+(S.flag?'｜分支:'+(S.flag==='exposed'?'揭穿假捷徑':'誤信捷徑'):'');
  const wi=Math.floor(S.time/40)%3,wt=40-(S.time%40);
- HUD.wind.textContent='風向:'+WINDS[wi]+'（'+wt.toFixed(0)+'s 後轉'+WINDS[(wi+1)%3]+(wt<3?' ⚠竹葉預告':'')+'）補給'+S.supply;
+ HUD.wind.textContent='入林風向:'+WINDS[wi]+'（'+wt.toFixed(0)+'s 後轉'+WINDS[(wi+1)%3]+(wt<3?' ⚠竹葉預告':'')+'）補給'+S.supply;
  let npcTxt='';for(let i=0;i<NPCS.length;i++)npcTxt+=(i?'／':'')+NPCS[i].name.split('（')[0]+'·'+npcActivity(NPCS[i])[3];
  HUD.seed.textContent='🌱 '+Seed.clockText()+' '+Seed.phase()+'｜'+Seed.weather.name+
-  ' '+Seed.weather.temp+'°C 濕'+Seed.weather.hum+'% 能見'+Seed.weather.vis+'m 風速'+Seed.windSpeed()+'m/s'+
+  ' '+Seed.weather.temp+'°C 濕'+Seed.weather.hum+'% 能見'+Seed.weather.vis+'m 風速'+Seed.windSpeed()+'m/s（環境）'+
   (Object.keys(Seed.flags).length?'｜旗標 '+Object.keys(Seed.flags).length:'')+'｜NPC:'+npcTxt}
 function startBoss(){const b=S.boss;b.active=true;b.state='idle';b.t=3;if(typeof bgmSync==='function')bgmSync(true); // typeof 守衛：第二 script 失敗時 Boss 戰照常開始
  sfxTaiko(true);setTimeout(()=>sfxTaiko(),420);msg('演武場。一文字背對你緩慢收刀，轉身、行一禮、按住刀柄。竹葉聲停了一拍——3 秒整隊。');beep(440,.3)}
@@ -447,9 +450,9 @@ function applyWeather(){if(!T||!scene)return;const w=Seed.weather,h=Seed.hour();
  const dayK=h>=19||h<5?.32:h>=17?.68:h<8?.95:1; // 清晨光照不壓暗朱紅/竹綠（共用天空時刻映射後同步）
  if(sunLight){sunLight.intensity=w.sun*1.95*dayK;
   sunLight.color.set(h>=17&&h<19?0xffb36b:h<8?0xffe3b8:h>=19||h<5?0x9db8e8:0xfff2d8)}
- if(hemiLight){hemiLight.intensity=.24*w.sun*dayK; // 與主光同比例縮放，光比恆定 >=4:1（1.95/(0.24+0.07)=6.3）
+ if(hemiLight){hemiLight.intensity=.34*w.sun*dayK; // 前景暗部補光：與主光同比例縮放，光比恆定 >=4:1（1.95/(0.34+0.12)=4.24）
   hemiLight.color.set(h>=17&&h<19?0xffd9b0:0xeaf4ff);hemiLight.groundColor.set(w.wet>.5?0x2e4636:0x3a5a34)}
- if(fillLight)fillLight.intensity=.07*w.sun*dayK; // 竹林反彈補光，避免背光面死黑
+ if(fillLight)fillLight.intensity=.12*w.sun*dayK; // 竹林反彈補光（竹綠色溫不變），避免前景/背光面死黑
  if(ren)ren.toneMappingExposure=.98+w.sun*.05-(w.wet*.04);
  if(skyDome){skyDome.material.uniforms.top.value.set(w.sky).lerp(new T.Color(0x87a894),.22);
   skyDome.material.uniforms.horizon.value.set(w.sky).lerp(new T.Color(0xe3dcbf),.55)}
@@ -468,7 +471,7 @@ function bakeEnvIBL(){if(!T||!ren||!scene||!skyDome)return;try{
  const dome=new T.Mesh(skyDome.geometry,skyDome.material);es.add(dome);
  const rt=pm.fromScene(es,.04);pm.dispose();
  if(envRT)envRT.dispose();envRT=rt;scene.environment=rt.texture;
- if('environmentIntensity' in scene)scene.environmentIntensity=.35; // 克制：不洗掉側逆光光比（截圖驗證後下修）
+ if('environmentIntensity' in scene)scene.environmentIntensity=.42; // 克制：不洗掉側逆光光比（截圖驗證後下修）
  document.documentElement.dataset.ibl='pmrem-sky';
  }catch(e){document.documentElement.dataset.ibl='failed:'+(e&&e.message||e)}}
 function setMode(m,why){S.mode=m;$('modeLabel').textContent=m.toUpperCase();
@@ -653,7 +656,7 @@ function initPost(){try{
        occ+=nd*(1.0-dist/range);
       }
      }
-     ao=clamp(1.0-(occ/max(uAoTaps,1.0))*3.4,0.38,1.0);
+     ao=clamp(1.0-(occ/max(uAoTaps,1.0))*3.0,0.46,1.0);
     }
     c*=mix(vec3(0.94,0.96,1.0),vec3(1.0),ao)*ao;
     vec3 glow=vec3(0.0);
@@ -666,12 +669,13 @@ function initPost(){try{
     c+=glow*(uBloom+0.10*uDusk)*(1.0-clamp(c,0.0,1.0)*0.81);
     c=aces(c*uExposure);
     c=pow(max(c,vec3(0.0)),vec3(0.45455));
-    c=mix(c,c*c*(3.0-2.0*c),0.30);
+    c=mix(c,c*c*(3.0-2.0*c),0.18); // 前景暗部補光：放寬對比曲線暗部壓縮
     float lum2=dot(c,vec3(0.2126,0.7152,0.0722));
     c=mix(vec3(lum2),c,1.14);
     c+=vec3(0.012,0.004,-0.014)*(1.0-lum2)+vec3(0.020,0.010,-0.006)*lum2;
+    c+=vec3(0.016,0.028,0.012)*pow(max(1.0-lum2,0.0),2.0); // 竹綠暗部抬升第二段（遊玩報告前景仍暗），只作用暗部不洗朱紅/天空；max 防 lum2>1 時 pow 負底數 NaN
     float vig=smoothstep(1.25,0.45,length((vUv-0.5)*vec2(1.25,1.0))*1.35);
-    c*=mix(0.72,1.0,vig);
+    c*=mix(0.86,1.0,vig); // shader vignette 下限 .82→.86，前景邊角不再壓黑
     gl_FragColor=vec4(c,1.0);
    }`});
  const brightScene=new T.Scene();brightScene.add(new T.Mesh(quadGeo,brightMat));

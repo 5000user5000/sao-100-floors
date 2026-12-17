@@ -1,7 +1,8 @@
 // MIT · AI-assisted · Floor 045 scale study
 import * as T from '../floor-041/three.module.min.js';
+import {buildGardens} from './gardens.js';
 import {buildMarket} from './market.js';
-import {plateau,R,eye,roofY,places,canWalk,clearBlocks,height,ground,walk,clamp} from './map.mjs';
+import {plateau,R,eye,roofY,places,roads,streams,canWalk,clearBlocks,height,ground,walk,clamp} from './map.mjs';
 import {build} from './landscape.js';
 
 const $=id=>document.getElementById(id);
@@ -23,6 +24,7 @@ const keys=new Set(),stick=new T.Vector2(),fingers=new Map();
 let mode='map',yaw=0,tilt=0,zoom=1,span=1,place=0,fast=false,rise=0;
 let named=true,gridOn=false,spacing=100,frames=0,elapsed=0,last=performance.now();
 const market=buildMarket(scene);
+const gardens=buildGardens(scene);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFShadowMap;
 renderer.shadowMap.autoUpdate=false;
@@ -79,7 +81,7 @@ $('dusk').onclick=()=>{
  skyLight.color.setHex(dusk?0x9cb5f0:0xe4f3ff);
  skyLight.intensity=dusk?1.08:1.55;
  sun.color.setHex(dusk?0xffb278:0xffedd0);
- sun.position.set(616,dusk?135:209,-1292);
+ sun.position.copy(sun.target.position).add(new T.Vector3(66,dusk?50:124,43));
  fog.color.setHex(dusk?0xd5a99c:0xd1e4e7);
  shadowsDirty=true;
  cachedMap=null;
@@ -98,12 +100,35 @@ function resize(){
  $('grid').textContent=gridOn?'格線 '+step+' m':'格線';
 }
 function setZoom(v){zoom=clamp(v,1,105);resize()}
-function resetMap(){center.set(0,55,0);setZoom(1)}
+let town=false;
+const routes=document.createElementNS('http://www.w3.org/2000/svg','svg');
+routes.id='townRoutes';
+routes.setAttribute('aria-hidden','true');
+$('labels').before(routes);
+function trace(rows,color,alpha){
+ return rows.map(([a,b,c,d,w])=>`<path d="M${a} ${b}L${c} ${d}" stroke="${color}" stroke-opacity="${alpha}" stroke-width="${Math.max(w,10)}"/>`).join('');
+}
+routes.innerHTML=trace(streams,'#00f5ff',.68)+trace(roads,'#ffdd8c',.68);
+function cityView(active){
+ town=active;
+ $('town').ariaPressed=String(active);
+ routes.style.display=active?'block':'none';
+ $('hint').textContent=active?'藍綠為水道 · 金色為街道 · 點地名落地':'拖曳平移 · 滾輪縮放 · 點地名落地';
+}
+$('town').onclick=()=>{
+ if(town){resetMap();return}
+ cityView(true);
+ center.set(-70,70,-1040);
+ setZoom(R*2/Math.min(innerWidth*.91,innerHeight*.79)*Math.min(innerWidth/2800,innerHeight/1720));
+};
+function resetMap(){cityView(false);center.set(0,55,0);setZoom(1)}
+let travelled=0;
 function spawn(index){
+ travelled=0;
  place=index;
  const [,x,z,angle]=places[index];
  cursor.set(x,height(x,z)+eye,z);
- yaw=angle;tilt=index<2?.115:.015;
+ yaw=angle;tilt=index===15?-.095:index===16?-.08:index<2?.115:.015;
 }
 function stop(){
  keys.clear();fingers.clear();stick.set(0,0);rise=0;
@@ -119,7 +144,7 @@ function switchMode(next){
   else if(mode==='walk')cursor.y+=65;
   yaw=0;tilt=-.55;
   if(Math.hypot(cursor.x,cursor.z)<165){
-   cursor.set(0,220,510);tilt=-.22;
+   cursor.set(0,(roofY+ground(0,0))/2,1080);tilt=0;
   }
  }
  if(next==='map')resetMap();
@@ -133,7 +158,8 @@ function switchMode(next){
  $('hint').textContent=mode==='map'?'拖曳平移 · 滾輪縮放 · 點地名落地':mode==='fly'?'WASD 移動 · Q / E 升降 · 拖曳轉向':'WASD 移動 · Shift 慢跑 · 拖曳轉向';
  $('speed').textContent=mode==='fly'?'高速':'慢跑';
  $('speed').ariaPressed='false';fast=false;
- $('grid').hidden=mode!=='map';
+ $('town').hidden=$('grid').hidden=mode!=='map';
+ if(mode!=='map')routes.style.display='none';
  $('reset').textContent=mode==='map'?'歸位':'返回';
 }
 function land(i){
@@ -152,13 +178,15 @@ const point=new T.Vector3();
 function annotate(camera){
  const taken=[];
  // Order landmarks before adjacent shops. Hide overlapping tags on narrow screens.
- for(const i of [6,0,4,5,7,3,11,13,9,12,8,10,14,1,2]){
+ for(const i of (town?[15,1,17,18,20,5,3,22,19,21,16,0,2,4,6,7,8,9,10,11,12,13,14]:[6,0,4,5,7,3,11,13,9,12,8,10,14,1,2,15,16,17,18,19,20,21,22])){
   const tag=labels[i],[name,x,z]=places[i];
   const dist=Math.hypot(cursor.x-x,cursor.z-z);
-  if(!named||(mode!=='map'&&(dist<18||dist>(mode==='walk'?450:1750)))){tag.hidden=true;continue}
-  point.set(x,ground(x,z)+(mode==='map'?3:Math.min(68,dist*.17)),z).project(camera);
+  if(!named||(mode!=='map'&&(dist<(mode==="walk"&&i>=15?40:18)||dist>(mode==='walk'?450:1750)))){tag.hidden=true;continue}
+  point.set(x,height(x,z)+(mode==='map'?3:Math.min(68,dist*.17)),z).project(camera);
   const a=(1+point.x)*innerWidth/2,b=(1-point.y)*innerHeight/2;
-  const w=name.length*7+13;
+  const range=mode==='map'?'':' · '+Math.round(dist)+' m';
+  if(tag.textContent!==name+range)tag.textContent=name+range;
+  const w=name.length*7+13+range.length*3.7;
   const covered=taken.some(([x,y,r])=>Math.abs(a-x)<r+w&&Math.abs(b-y)<35);
   tag.hidden=covered||point.z>1||point.z< -1||a<w||a>innerWidth-w||
     b<84||b>innerHeight-55||(a>innerWidth-w-86&&b<380);
@@ -225,24 +253,36 @@ function travel(dt){
  dir.set(key('KeyD')-key('KeyA'),key('KeyS')-key('KeyW')+key('ArrowDown')-key('ArrowUp'))
     .add(stick).clampLength(0,1).rotateAround(zero,-yaw).multiplyScalar(dt*speed);
  if(mode==='walk'){
+  const x0=cursor.x,z0=cursor.z;
   walk(cursor,dir.x,dir.y);
+  travelled+=Math.hypot(cursor.x-x0,cursor.z-z0);
   cursor.y=T.MathUtils.damp(cursor.y,height(cursor.x,cursor.z)+eye,24,dt);
  }else{
   cursor.x+=dir.x;cursor.z+=dir.y;
   const ratio=Math.max(1,Math.hypot(cursor.x,cursor.z)/(R+230));
   cursor.x/=ratio;cursor.z/=ratio;
-  cursor.y=clamp(cursor.y+(key('KeyE')-key('KeyQ')+rise)*dt*speed,ground(cursor.x,cursor.z)+4,roofY-6);
+  cursor.y=clamp(cursor.y+(key('KeyE')-key('KeyQ')+rise)*dt*speed,ground(cursor.x,cursor.z)+4,roofY);
  }
  pov.position.copy(cursor);pov.rotation.set(tilt,yaw,0,'YXZ');
 }
 // r170 has no Timer. Both paths use the animation timestamp, capped at 50 ms.
 const timer=T.Timer?new T.Timer():null;
+let west=false;
+function lightDistrict(next){
+ if(west===next)return;
+ west=next;
+ shadowsDirty=true;
+ sun.target.position.set(west?-1000:550,west?80:85,west?-910:-1335);
+ sun.position.copy(sun.target.position).add(new T.Vector3(66,dusk?50:124,43));
+}
 function frame(now){
  timer?.update(now);
  const dt=Math.min(.05,timer?.getDelta()??(now-last)/1000);elapsed+=(now-last)/1000;last=now;frames++;
 
  if(alternate){
   if(!alternate.needsFrame())return;
+  lightDistrict(false);
+  gardens.update(false,false,now);
   market.detail.visible=true;
   if(shadowsDirty){renderer.shadowMap.needsUpdate=true;shadowsDirty=false}
   renderer.render(scene,alternate.camera);
@@ -253,6 +293,10 @@ function frame(now){
   const signature=[center.x,center.z,named].join(',');
   if(cachedMap===signature){elapsed=0;frames=0;return}
   cachedMap=signature;
+  if(town){
+   const w=innerWidth*span,h=innerHeight*span;
+   routes.setAttribute('viewBox',[center.x-w/2,center.z-h/2,w,h].join(' '));
+  }
   atlas.position.set(center.x,8000,center.z+.001);atlas.lookAt(center);
  }else if(!$('dest').open){
   const steps=Math.max(1,Math.ceil(dt*60));
@@ -260,7 +304,10 @@ function frame(now){
  }
  const close=!map&&Math.hypot(cursor.x-550,cursor.z+1340)<520;
  market.detail.visible=close;
- if(close&&shadowsDirty){renderer.shadowMap.needsUpdate=true;shadowsDirty=false}
+ const village=!map&&Math.hypot(cursor.x+1000,cursor.z+900)<400;
+ gardens.update(village,close,now,map?null:cursor);
+ if(close||village)lightDistrict(village);
+ if((close||village)&&shadowsDirty){renderer.shadowMap.needsUpdate=true;shadowsDirty=false}
  renderer.render(scene,camera);
  if(elapsed>.1||map)annotate(camera);
  if(map||elapsed>.45||!$('fps').textContent){
@@ -268,9 +315,9 @@ function frame(now){
  canvas.dataset.triangles=renderer.info.render.triangles;
   const p=map?center:cursor;
   const closest=places.reduce((a,b)=>Math.hypot(a[1]-p.x,a[2]-p.z)<Math.hypot(b[1]-p.x,b[2]-p.z)?a:b);
-  $('name').textContent=map?'直徑 5.6 km · 24.63 km²':closest[0];
+  $('name').textContent=map?(town?'澄階 · 城區水路':'直徑 5.6 km · 24.63 km²'):closest[0];
   $('coords').textContent='X '+Math.round(p.x)+'　Y '+(map?ground(p.x,p.z):p.y).toFixed(1)+'　Z '+Math.round(p.z);
-  $('fps').textContent=map?'北 ↑　中心地面':(mode==='fly'?'自由飛行':'視點高度')+' · '+Math.round(frames/Math.max(.01,elapsed))+' FPS · '+renderer.info.render.calls+' calls';
+  $('fps').textContent=map?'北 ↑　中心地面':(mode==='fly'?'自由飛行':'已走 '+Math.round(travelled)+' m')+' · '+Math.round(frames/Math.max(.01,elapsed))+' FPS · '+renderer.info.render.calls+' calls';
   elapsed=0;frames=0;
  }
 }
