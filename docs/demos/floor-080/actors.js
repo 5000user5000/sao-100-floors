@@ -1,11 +1,11 @@
 // F-10e：角色與動態物件（NPC、遊隼、冰晶、風向裝置）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=m5c";
-import { TD_LIGHT, tdAttachLight, updateEmberPools } from "./lighting.js?v=m5c";
-import { makeSurfaceMat, pbrMats } from "./materials.js?v=m5c";
-import { raycaster, walkColliders } from "./collision.js?v=m5c";
-import { cloudUniforms } from "./core/post.js?v=m5c";
+import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=m6a";
+import { TD_LIGHT, tdAttachLight, updateEmberPools } from "./lighting.js?v=m6a";
+import { makeSurfaceMat, pbrMats } from "./materials.js?v=m6a";
+import { raycaster, walkColliders } from "./collision.js?v=m6a";
+import { cloudUniforms } from "./core/post.js?v=m6a";
 
 // S-10 第 4 節固定站位（座標一個都不能改）＋ 8 名一般客人（站桌端或圍爐，poseType 1，不新增坐姿）
 const TD_HALL_NPCS = {

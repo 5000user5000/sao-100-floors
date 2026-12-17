@@ -1,7 +1,7 @@
 // M-1c：手機自動分級（D-139、D-144）。開機判一次裝置檔位，之後不再改；
 // 自動降級只調不會讓著色器重編的東西（雲的步數和解析度），天空畫質留在開機時的檔位。
 import * as skyRender from "../../shared/sky/sky-render.js";
-import { renderer } from "./core/ctx.js?v=m5c";
+import { renderer } from "./core/ctx.js?v=m6a";
 
 // 共用天空 v0.3（feat/shared-sky-v0.3）的 deviceProfile 合併後，下面兩段刪掉
 const WEAK_PHONE_GPU = /Mali-(4\d\d|T\d+|G31|G51|G52)\b|Adreno \(TM\) (3\d\d|4\d\d|50\d|61[023])\b|PowerVR (SGX|Rogue GE8)/i;
@@ -33,13 +33,13 @@ function f80DeviceTier(r) {
 const skyName = (name) => (skyRender.SKY_QUALITY[name] ? name : "mobile");
 const MOBILE_SKY_CAP = skyRender.SKY_QUALITY.mobile?.pixelRatioCap ?? 1;
 
-// cloud 同時決定雲海、後製、表面細節三組預設（三組用同一個檔名）。drawDist 0＝不限
+// cloud 同時決定雲海、後製、表面細節三組預設（三組用同一個檔名）。cull（M-6a）＝小物件的裁剪距離，沒有就不裁
 const TIERS = {
-  high:    { pixelRatio: 1.25, cloud: "high",   sky: skyName("high"),    shadows: true,  props: true,  quickSurface: false, lodRadius: 100, drawDist: 0 },
-  medium:  { pixelRatio: 1.25, cloud: "medium", sky: skyName("medium"),  shadows: true,  props: true,  quickSurface: false, lodRadius: 100, drawDist: 0 },
-  low:     { pixelRatio: 1.0,  cloud: "low",    sky: skyName("low"),     shadows: true,  props: true,  quickSurface: false, lodRadius: 60,  drawDist: 1500 },
-  mobile:  { pixelRatio: Math.min(1.5, MOBILE_SKY_CAP), cloud: "low", sky: skyName("mobile"), shadows: true, props: true, quickSurface: false, lodRadius: 60, drawDist: 1000, walkShadowHalf: 100 },
-  minimal: { pixelRatio: 1.0,  cloud: "off",    sky: skyName("minimal"), shadows: false, props: false, quickSurface: true,  lodRadius: 30,  drawDist: 600 },
+  high:    { pixelRatio: 1.25, cloud: "high",   sky: skyName("high"),    shadows: true,  props: true,  quickSurface: false, lodRadius: 100 },
+  medium:  { pixelRatio: 1.25, cloud: "medium", sky: skyName("medium"),  shadows: true,  props: true,  quickSurface: false, lodRadius: 100 },
+  low:     { pixelRatio: 1.0,  cloud: "low",    sky: skyName("low"),     shadows: true,  props: true,  quickSurface: false, lodRadius: 60,  cull: { npc: 500, hall: 120 } },
+  mobile:  { pixelRatio: Math.min(1.5, MOBILE_SKY_CAP), cloud: "low", sky: skyName("mobile"), shadows: true, props: true, quickSurface: false, lodRadius: 60, cull: { npc: 500, hall: 120 }, walkShadowHalf: 100 },
+  minimal: { pixelRatio: 1.0,  cloud: "off",    sky: skyName("minimal"), shadows: false, props: false, quickSurface: true,  lodRadius: 30,  cull: { npc: 300, hall: 80 } },
 };
 
 // ?tier= 強制指定；tdQ／tdFreeze（回歸和效能腳本）不判斷，維持原本的預設

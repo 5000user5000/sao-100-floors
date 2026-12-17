@@ -1,11 +1,11 @@
 // F-10f：主城（赫利奧斯破雲站）：剪影、防風穹頂、道具。從 index.html 原樣搬來。
 import * as THREE from "three";
-import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=m5c";
-import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=m5c";
-import { pbrMats, tdPropLoader } from "../materials.js?v=m5c";
-import { TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=m5c";
-import { buildMotionActors } from "../actors.js?v=m5c";
-import { TIER_CFG } from "../tier.js?v=m5c";
+import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=m6a";
+import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=m6a";
+import { pbrMats, tdPropLoader } from "../materials.js?v=m6a";
+import { TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=m6a";
+import { buildMotionActors } from "../actors.js?v=m6a";
+import { TIER_CFG } from "../tier.js?v=m6a";
 
 // TD-4f：建築剪影（程序化屋頂、煙囪、外掛管線、屋頂桁架、齒輪中樞外牆設備）
 let townSilhouetteGroup = null;

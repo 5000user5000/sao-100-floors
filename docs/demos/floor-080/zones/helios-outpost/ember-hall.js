@@ -1,10 +1,10 @@
 // F-10f：餘燼亭（helios-outpost 內的大廳）：尺寸常數、配置、幾何、燈光、道具。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { ctx, scene } from "../../core/ctx.js?v=m5c";
-import { TD_GLASS, TD_LIGHT, tdAttachLight } from "../../lighting.js?v=m5c";
-import { makeSurfaceMat, pbrMats } from "../../materials.js?v=m5c";
-import { tdHallAddBox, tdHallBoxes } from "../../collision.js?v=m5c";
+import { ctx, scene } from "../../core/ctx.js?v=m6a";
+import { TD_GLASS, TD_LIGHT, tdAttachLight } from "../../lighting.js?v=m6a";
+import { makeSurfaceMat, pbrMats } from "../../materials.js?v=m6a";
+import { tdHallAddBox, tdHallBoxes } from "../../collision.js?v=m6a";
 
 // TD-4l：餘燼亭室內大廳尺寸總表（map (x, y) = Three.js (x, -z)；y_abs 為絕對高度，townY = 0.4）
 const HALL = {
@@ -539,7 +539,10 @@ function buildEmberHall() {
   chimMesh.castShadow = true;
   hallShellGroup.add(chimMesh);
 
+  const shellCount = hallShellGroup.children.length;
   buildHallLighting();
+  // M-6a：之後加進來的都是室內的東西（距離裁剪用）
+  for (let i = shellCount; i < hallShellGroup.children.length; i++) hallShellGroup.children[i].userData.tdCull = "hallInterior";
 
   // 14. 註冊 2D 實心 AABB 碰撞（含 0.8 m 牆體完整厚度與玄關側牆，扣掉門洞）
   tdHallAddBox(HALL.xMin, HALL.southDoor.x - sdHalf, HALL.yMin, HALL.inYMin);

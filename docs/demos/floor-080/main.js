@@ -10,24 +10,24 @@ import { launchLinkStartLogin } from "../../shared/link-start-login.js";
 import { createPropLoader } from "./prop-loader.js";
 import { AincradClock, jstToMs, starInfo, getStarCatalog } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
-import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=m5c";
-import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m5c";
-import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdPropLoader } from "./materials.js?v=m5c";
-import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, cloudPassDue, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=m5c";
-import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, startCloudNoise, sunElevationDeg } from "./sky.js?v=m5c";
-import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=m5c";
-import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=m5c";
-import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=m5c";
-import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=m5c";
-import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=m5c";
-import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=m5c";
-import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=m5c";
-import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townSilhouetteGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m5c";
-import { updateGroundDetailLOD } from "./zones/main-slab.js?v=m5c";
-import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=m5c";
-import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=m5c";
-import { FIELD_FALLBACK } from "./zones/fields.js?v=m5c";
-import { createQuickTwins } from "./core/quickmat.js?v=m5c";
+import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=m6a";
+import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m6a";
+import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdPropLoader } from "./materials.js?v=m6a";
+import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, cloudPassDue, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=m6a";
+import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, startCloudNoise, sunElevationDeg } from "./sky.js?v=m6a";
+import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=m6a";
+import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=m6a";
+import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=m6a";
+import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=m6a";
+import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=m6a";
+import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=m6a";
+import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=m6a";
+import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townSilhouetteGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m6a";
+import { updateGroundDetailLOD } from "./zones/main-slab.js?v=m6a";
+import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=m6a";
+import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=m6a";
+import { FIELD_FALLBACK } from "./zones/fields.js?v=m6a";
+import { createQuickTwins } from "./core/quickmat.js?v=m6a";
 // F-10b：lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
   emberLists: { get: () => EMBER_LISTS },
@@ -2031,26 +2031,46 @@ function warnLatePrograms() {
     console.warn("揭幕後新編的 program:", p.type, p.name, `tier=${TIER.tier} sky=${f80Sky.qualityName} cloud=${state.cloudQuality}`, window.__td.skyQualityLog.at(-1)?.stack || "");
   }
 }
-// M-1c：繪製距離。灰盒節點和各區群組的包圍球離相機超過檔位距離就不畫（看得見與否不影響 program）。
-// 只在走路模式做：軌道模式是整層俯瞰，裁掉會看到空的圓盤
+// M-6a：小物件的距離裁剪。只裁下面明列的小東西；GLB 的大節點、迷宮、穹頂、剪影、三根鋼柱一律不裁（太大，1 km 外仍有十幾到幾十 px）。
+// 每項有自己的距離（TIER_CFG.cull）；關掉後要靠近到 90% 才重新打開，站在邊界不會閃。只在走路模式做：軌道模式是整層俯瞰
 const drawCull = { list: null, ready: false, wait: 0 };
+const CULL_PAD = 1.1;
+function buildCullList() {
+  const cfg = TIER_CFG?.cull || {};
+  const list = [];
+  const add = (name, objs, far) => {
+    objs = objs.filter(Boolean);
+    if (!far || !objs.length) return;
+    const ball = new THREE.Box3();
+    for (const o of objs) ball.union(new THREE.Box3().setFromObject(o));
+    const sp = ball.getBoundingSphere(new THREE.Sphere());
+    if (sp.radius > 0) list.push({ name, objs, far, ball: sp, culled: false });
+  };
+  // NPC：離「所有」NPC 都超過才整組關（球半徑多留 30 m，NPC 會走動）
+  const npc = scene.getObjectByName("TD3i_NPCs");
+  add("npc", npc ? [npc] : [], cfg.npc);
+  if (list.length) list.at(-1).ball.radius += 30;
+  // 餘燼亭室內的東西（提燈、火盆、掛燈、櫃台陳設）：外殼、屋頂、牆、窗、煙囪不在內
+  const hall = scene.getObjectByName("TD4l_EmberHall");
+  add("hallInterior", hall ? hall.children.filter((c) => c.userData.tdCull === "hallInterior") : [], cfg.hall);
+  return list;
+}
 function updateDrawDistance(dt) {
-  const far = TIER_CFG?.drawDist;
-  if (!far || !drawCull.ready) return;
+  if (!TIER_CFG?.cull || !drawCull.ready) return;
   drawCull.wait -= dt;
   if (drawCull.wait > 0) return;
   drawCull.wait = 0.5;
-  drawCull.list ??= [...root.children.flatMap((c) => (c.isGroup ? c.children : [c])), townPropsGroup, heliosDomeGroup, townSilhouetteGroup]
-    .filter((o) => o && o !== f81Node && !o.isInstancedMesh)
-    .map((o) => ({ o, ball: new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere()) }))
-    .filter((e) => e.ball.radius > 0);
-  for (const { o, ball } of drawCull.list) {
-    const out = mode === "walk" && camera.position.distanceTo(ball.center) - ball.radius > far;
-    if (out && o.visible) { o.visible = false; o.userData.tdCulled = true; }
-    else if (!out && o.userData.tdCulled) { o.visible = true; o.userData.tdCulled = false; }
+  drawCull.list ??= buildCullList();
+  for (const e of drawCull.list) {
+    const d = camera.position.distanceTo(e.ball.center) - e.ball.radius;
+    const out = mode === "walk" && (e.culled ? d > e.far / CULL_PAD : d > e.far);
+    if (out === e.culled) continue;
+    e.culled = out;
+    for (const o of e.objs) o.visible = !out;
   }
 }
-window.__td.culled = () => (drawCull.list || []).filter((e) => e.o.userData.tdCulled).map((e) => e.o.name || e.o.type);
+window.__td.culled = () => (drawCull.list || []).filter((e) => e.culled).map((e) => e.name);
+window.__td.cullList = () => (drawCull.list || []).map((e) => ({ name: e.name, far: e.far, r: +e.ball.radius.toFixed(1), c: [e.ball.center.x, e.ball.center.y, e.ball.center.z].map(Math.round), culled: e.culled, n: e.objs.length }));
 // 沒有平行編譯的裝置：compileAsync 一樣會卡住，改成一幀編一個物件、更新進度
 async function compileOneByOne() {
   const gl = renderer.getContext();
@@ -2238,7 +2258,7 @@ async function bootDraw() {
   if (proxy && !hot && !quickOnly) look = sendReal();
   window.__td.lookReady = look.then(() => { performance.mark("f11:look"); });
   window.__td.allReady = Promise.all([window.__td.lookReady, propsShown, hdrReady, proxy?.domeReady]);
-  window.__td.allReady.then(() => { drawCull.ready = true; }); // 道具到齊後包圍球才完整
+  window.__td.allReady.then(() => { drawCull.ready = true; }); // 道具和大廳到齊後才算包圍球
 }
 const _tdWarmupDone = bootDraw();
 // 回歸腳本等這個：真材質換上、道具和 HDR 都到齊才能拍
