@@ -1,11 +1,11 @@
 // F-10f：主城（赫利奧斯破雲站）：剪影、防風穹頂、道具。從 index.html 原樣搬來。
 import * as THREE from "three";
-import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=m6c";
-import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=m6c";
-import { pbrMats, tdPropLoader } from "../materials.js?v=m6c";
-import { TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=m6c";
-import { buildMotionActors } from "../actors.js?v=m6c";
-import { TIER_CFG } from "../tier.js?v=m6c";
+import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=m6d";
+import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=m6d";
+import { pbrMats, tdPropLoader } from "../materials.js?v=m6d";
+import { TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=m6d";
+import { buildMotionActors } from "../actors.js?v=m6d";
+import { TIER_CFG } from "../tier.js?v=m6d";
 
 // TD-4f：建築剪影（程序化屋頂、煙囪、外掛管線、屋頂桁架、齒輪中樞外牆設備）
 let townSilhouetteGroup = null;
@@ -472,7 +472,45 @@ function buildHeliosDome() {
           diffuseColor.a = clamp(0.10 + rimFrost + topSnow * 0.5, 0.10, 0.35);`
         );
   };
-  const glassMesh = new THREE.Mesh(glassGeo, glassMat);
+  // M-6d：low／mobile／minimal 換成不算燈光的便宜材質。不透明度只有 0.10，完整的標準材質（4 盞點光、太陽、環境反射）是白花；
+  // 而且「透明＋雙面」three 預設畫兩次、每次都設 needsUpdate（每幀重查 shader），forceSinglePass 一次畫完。
+  // 顏色跟霧色走（main.js 每幀把 glassMat.color 設成霧色 × 0.8），日、夜、黃昏自然跟著；南端開口和邊緣霜、頂部雪的透明度跟原本一樣
+  let glassMesh;
+  if (TIER_CFG) {
+    const cheap = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0.80, 0.84, 0.88),
+      transparent: true,
+      opacity: 0.10,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    cheap.forceSinglePass = true;
+    cheap.onBeforeCompile = (shader) => {
+      shader.uniforms.uDomeCenter = { value: new THREE.Vector2(cx, cz) };
+      shader.vertexShader =
+        "varying vec3 vDomeWp;\nvarying vec3 vDomeWn;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvDomeWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvDomeWn = normalize(mat3(modelMatrix) * normal);"
+        );
+      shader.fragmentShader =
+        "uniform vec2 uDomeCenter;\nvarying vec3 vDomeWp;\nvarying vec3 vDomeWn;\n" +
+        shader.fragmentShader.replace(
+          "#include <map_fragment>",
+          `#include <map_fragment>
+          if (vDomeWp.z > uDomeCenter.y + 250.0 && abs(vDomeWp.x - uDomeCenter.x) < 12.0 && vDomeWp.y < 18.0) discard;
+          float rDome = length(vDomeWp.xz - uDomeCenter);
+          float rimFrost = smoothstep(295.0, 300.0, rDome) * 0.20;
+          float topSnow = smoothstep(0.60, 0.80, vDomeWn.y) * 0.18;
+          diffuseColor.a = clamp(0.10 + rimFrost + topSnow * 0.5, 0.10, 0.35);`
+        );
+    };
+    glassMesh = new THREE.Mesh(glassGeo, cheap);
+    heliosDomeGroup.userData.glassMat = cheap;
+  } else {
+    glassMesh = new THREE.Mesh(glassGeo, glassMat);
+  }
   glassMesh.position.set(cx, sphYc, cz);
   glassMesh.castShadow = false;
   glassMesh.receiveShadow = false;

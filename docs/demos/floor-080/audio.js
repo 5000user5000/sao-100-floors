@@ -1,6 +1,6 @@
 // F-10d：聲景（WebAudio 圖、混音、聲學狀態）。從 index.html 原樣搬來。
-import { ctx, state } from "./core/ctx.js?v=m6c";
-import { hudAcoustic, showToast } from "./hud.js?v=m6c";
+import { ctx, state } from "./core/ctx.js?v=m6d";
+import { hudAcoustic, showToast } from "./hud.js?v=m6d";
 
 // ───────────────────────── 純 WebAudio 物理聲景合成（預設靜音，零外部音檔） ─────────────────────────
 let audioCtx = null;
