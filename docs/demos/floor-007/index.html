@@ -1131,6 +1131,19 @@ function togglePerfHud(force) {
   return on;
 }
 capPerfEl.onclick = () => togglePerfHud();
+
+// ---- 地圖介面（M）：拓撲示意＋地標＋玩家位置，中英（2026-12-17 用戶要求）----
+const mapUI=(()=>{const el=document.createElement('div');el.id='f007Map';el.style.cssText='position:fixed;inset:0;display:none;place-items:center;background:rgba(4,18,24,.72);z-index:60';el.innerHTML='<canvas width="640" height="640" style="max-width:92vw;max-height:92vh;background:#0b2a33;border:2px solid #d9b45b;border-radius:12px"></canvas>';document.body.appendChild(el);const cv=el.querySelector('canvas'),ctx=cv.getContext('2d');let open=false;
+const LM=[[.72,.38,'萊克西奧','Lexio'],[.30,.72,'沃爾普塔','Volupta'],[.24,.24,'特里布拉','Tribra'],[.38,.16,'哈林森林','Harin Forest'],[.72,.38,'轉移門','Teleport Gate']];
+function draw(){const en=window.__F007_MENU__?.lang==='en';ctx.clearRect(0,0,640,640);ctx.strokeStyle='#d9b45b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(320,320,290,0,7);ctx.stroke();ctx.fillStyle='#e8f4f2';ctx.font='bold 26px sans-serif';ctx.fillText(en?'Floor 7 Map (M to close)':'第 7 層地圖（M 關閉）',24,42);
+ctx.strokeStyle='rgba(217,180,91,.55)';ctx.lineWidth=5;ctx.beginPath();LM.slice(0,4).forEach(([x,y],i)=>i?ctx.lineTo(x*640,y*640):ctx.moveTo(x*640,y*640));ctx.stroke();
+LM.forEach(([x,y,zh,enN],i)=>{ctx.fillStyle=i===4?'#7ee0c3':'#ffd977';ctx.beginPath();ctx.arc(x*640,y*640,i===4?7:10,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='18px sans-serif';ctx.fillText(en?enN:zh,x*640+14,y*640+6);});
+const px=explore.on?explore.pos.x:camera.position.x,pz=explore.on?explore.pos.z:camera.position.z;const mx=320+Math.max(-280,Math.min(280,px*1.4)),my=320+Math.max(-280,Math.min(280,pz*1.4));ctx.fillStyle='#ff5a5a';ctx.beginPath();ctx.arc(mx,my,9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(en?'You':'你',mx+13,my+6);}
+function toggle(v){open=v??!open;el.style.display=open?'grid':'none';if(open)draw();}
+el.addEventListener('click',()=>toggle(false));
+addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)toggle();if(e.code==='Escape'&&open)toggle(false);});
+setInterval(()=>{if(open)draw();},500);return{toggle,draw};})();
+
 addEventListener('keydown', (e) => {
   if (e.code !== 'KeyP' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const t = e.target;
