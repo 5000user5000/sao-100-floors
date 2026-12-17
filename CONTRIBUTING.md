@@ -64,6 +64,7 @@
    ```bash
    python scripts/validate_floors.py
    ```
+7. **登記共用系統**：新增或修改跨層共用功能時，在同一個 PR 更新 [接入索引](systems/integration/README.md#新增或更新共用系統) 的適用條件、來源、接法及驗法，並執行 `python scripts/validate_integration.py`。CI 自動查漏涵蓋 `docs/shared/` 的 JS、MJS、TS、CSS（展示與測試入口的例外見指引）。資料、資產、規格及其他路徑的共用程式由貢獻者登記、審查者核對。
 
 ---
 

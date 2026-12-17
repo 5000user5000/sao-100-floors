@@ -3,8 +3,8 @@ ai_assisted: true
 ai_role: "Codex 核對上游契約、撰寫代理執行指引"
 human_reviewed: false
 repository: waterdolphinkiller/sao-100-floors
-verified_main: d729f0b1326cba743ed6d127f8dedcc820fecdc9
-verified_date: 2026-12-17
+verified_main: 8ee214ea94347848f927d7b837dc49eb75d9da65
+verified_date: 2026-12-18
 status: integration_guide
 ---
 
@@ -20,7 +20,7 @@ status: integration_guide
 |---|---|---|---|
 |S01|登入、重入、玩家 ID|可用|docs/shared/link-start-login.js#launchLinkStartLogin|
 |S02|選單、HUD、偏好|可用|docs/shared/aincrad-ui/menu.js#createMenu,settingsPanel,syncSettings,paintVolume docs/shared/aincrad-ui/menu.css docs/demos/floor-001/interface.css docs/shared/aincrad-hud/README.md docs/shared/aincrad-hud/hud.js#createTouchHud docs/shared/aincrad-hud/hud.css docs/shared/aincrad-hud/layout-prefs.js#loadPrefs,savePrefs,resetPrefs|
-|S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
+|S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/shared/avatar/README.md docs/shared/avatar/kirito-rig.js#loadKiritoAvatar docs/shared/avatar/kirito-anims.glb docs/shared/avatar/acal-compat.js#resolveClipAlias,visualChoice,createClipCueClock docs/shared/avatar/pose-fallback.js#applyFallbackPose docs/shared/avatar/weapon-profiles.js#getWeaponPreset,ensureAvatarSockets docs/shared/models/rig-loader.js#loadModelFromUrl,autoRigFromUrl,getSmartGltfLoader docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
 |S04|戶外、天空與時鐘|現行+原型|docs/shared/sky/sky-core.js#AincradClock,validatePreset docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData docs/shared/sky/presets/index.json|
 |S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js#createAincradCinemaPipeline docs/demos/floor-041/three.module.min.js|
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
@@ -35,12 +35,13 @@ status: integration_guide
 
 ## 0　先決定能做什麼
 
-**只給樓層編號的開發任務**。先核對入口和索引，再選第一個能在遊戲裡驗證的接入缺口。先讀樓層契約。若有已追蹤的入口卻在磁碟缺失，先用 `git show HEAD:路徑`、`git ls-files -t` 和 git status 區分稀疏簽出與使用者刪除。只在完整可寫的入口工作，不覆蓋刪除、不另建同名檔。資料樓層按其交付範圍處理。
+**只收到「開發第 N 層」時**，先讀樓層契約並核對入口及索引，再選第一個能在遊戲裡驗證的接入缺口。若有已追蹤的入口卻在磁碟缺失，先用 `git show HEAD:路徑`、`git ls-files -t` 和 git status 區分稀疏簽出與使用者刪除。只在完整可寫的入口工作，不覆蓋刪除、不另建同名檔。資料樓層按其交付範圍處理。
 
 - **先定適用性**。每入口核對全部 S/X。來源明文要求才標必接，附依據和觸發條件。明列「模組缺口」及「行為風險」兩欄。優先接通現行必接項目，保護資料及輸入。不可降級成原型規避義務。
 - **再選實作**。已可操控的探索場景，檢查進場、設定和離場是否完整。若缺進場或玩家身分流程，優先評估 S01。若已有零散聲音、天空或畫面選項，優先用 S02 把它們接到可操作的選單。技術相容、情境適用且沒有等價功能時，優先主動引入既有模組，接通一個完整操作後再加新劇情。這是開發建議。保留原有快速入口、離線需求與等價自製方案，不為湊數強塞登入或重複 UI。新編號按同樣規則選用。
 - **驗證差異**。記下原版本的入口、缺失、預期及判據。回報區分首次接入、改善既有、沿用、自訂、不適用。首次接入須證明原入口沒有該模組、新版有真實呼叫、使用者能觸發效果、退出後可恢復。純程式檢查無法確認效果時保留 PENDING。
 
+**指定功能、修錯或驗收時**，依任務核對適用的共用契約、既有接入及操作安全。實作限於任務相關的接入與修正，其他缺口列入回報。
 
 1. 從任務與檔案推斷 `floor`（001–100）、`scope`（資料／機制原型／公開試玩／完整樓層／Gold）、`mode`（只查／修改／驗收）、允許寫入範圍。樓層不明先查，不得猜測後寫入。明示唯讀時只回報。授權開發時不要停在建議清單。不得自動發布、切分支或重設使用者改動。
 2. 讀適用的 AGENTS.md、樓層 README／CONTRACT、`CONTRIBUTING.md`、`ARCHITECTURE.md`、`AI_COLLABORATION.md`。核對 `git status --short --branch`、`git rev-parse HEAD`、`git remote -v`（輸出時遮蔽憑證）。有網路以官方倉庫 main SHA 核對差異。部署目標、工作樹和本文基準分列。若不同，以**目標版本的實際檔案**判定可用 API，另報上游差異。離線則寫明尚未查新，不猜最新。
@@ -69,7 +70,7 @@ status: integration_guide
 
 下列跨層引用供相容性核對，沒有新增強制依賴。以下 `shared/` 指 `docs/shared/`，`F1/` 指 `docs/demos/floor-001/`。從 `docs/demos/floor-NNN/game.js` 到兩者分別用 `../../shared/` 和 `../floor-001/`。巢狀模組按實際位置重算。JS 資產可用 `new URL(relative, import.meta.url).href`，HTML 及 CSS 按各自基準解析。保留站點子路徑，檢查回應型別及解碼，不把回傳 HTML 的 200 當資產成功。不得複製引擎、GLB 或貼圖到各層。
 
-**寫入順序（建議）**　先定位 boot、場景建立、輸入、更新、渲染、存檔與 dispose 的所有者。沿用入口已註冊的實例，只在缺接點時增加最小轉接。先保護 S06／S08，再接 S01／S02／S07，按場景接角色、天空、光影、聲音及其餘適用項。支援的輸入與遊戲狀態由場景決定。每次改動先驗正常、拒絕、退出再進入，再進下一項。不要為了通過檢查修改測例期待值或別層資料。只獲局部授權時可盤點全層，但修改只限該功能。
+**寫入順序（建議）**　本次要接入或修改共用系統時，先定位 boot、場景建立、輸入、更新、渲染、存檔與 dispose 的所有者。沿用入口已註冊的實例，只在缺接點時增加最小轉接。先確認相關的 S06／S08 保護，再依任務接入選定的項目。支援的輸入與遊戲狀態由場景決定。每次改動先驗正常、拒絕、退出再進入，再進下一項。不要為了通過檢查修改測例期待值或別層資料。
 
 ### S01　登入與進場
 可用 `shared/link-start-login.js`。舊 prototypes/link-start 引擎範例已被 Seed SDK 取代，與此登入不同。遮罩可能晚於 Promise 完成才移除，焦點恢復須核對 DOM。在啟用玩家控制前等待 `launchLinkStartLogin({floorNumber:Number(n),floorTitle,allowCustomId:true,muted:true})`，結果為 `{playerId,skipped}`。使用 Promise 或 `onComplete` 單一完成路徑。`sao_player_id` 是本機顯示名稱，不是授權依據。驗首次、自訂、略過、重入與卸載後不重複控制。G05 要求共用 LINK START。原型無登入只豁免本項，繼續查 S06、S08。
@@ -82,7 +83,11 @@ status: integration_guide
 相容性參考。F028、032 沿用 F1/interface.css，保留既有樣式與層疊順序，檢查 dialog 遮擋。
 
 ### S03　玩家、NPC 外觀、骨架及動畫
-先讀 `systems/characters/README.md` 和 `shared/models/{README.md,manifest.json}`。另核對 assets/models/manifest.yaml 的 floors_usable、面數、身高、壓縮與授權。共用或自製外觀均可，保留已有角色。主城玩家可用 `F1/town-player.js` 的 `await loadTownPlayer()`，掛 `group`，每幀 `updatePose({speed,time,walkPhase,turnBank})`。檢查實際回傳、Run／Idle、Chest、backSocket 與回退身分。`F1/glb-rig-loader.js` 的 `loadSmartGlb` 有第一層清單限制。跨層一般模型依 `relative_from_demo` 重算路徑，用 `getSmartGltfLoader()`，不可假定自動綁骨。驗動作切換、腳底、掛點與衣物。依人形規格查 Mixamo 對齊、socket_weapon_r／socket_weapon_l、socket_back_sheath／socket_hip_sheath、socket_cape_root 的實際映射（backSocket 名稱本身不能證明符合）、主角／核心 NPC 15k–30k、群眾 5k–10k 三角面。46 骨是對照基準，G05 查完整蒙皮與融合。
+先讀 `systems/characters/README.md` 和 `shared/models/{README.md,manifest.json}`。核對 `assets/models/manifest.yaml` 的 floors_usable、面數、身高、壓縮與授權。共用或自製外觀均可，保留已有角色。主城可沿用 `F1/town-player.js` 的 `await loadTownPlayer()`，掛 `group`，每幀 `updatePose({speed,time,walkPhase,turnBank})`。驗實際回傳、Run／Idle、Chest、backSocket 與回退身分。
+
+**共用 Avatar v2**。需要共用角色的骨架、持武器與動畫時，先讀 [Avatar 接入說明](../../docs/shared/avatar/README.md)。沿用樓層的 Three.js import map，從 `shared/avatar/kirito-rig.js` 匯入 `loadKiritoAvatar`。呼叫後確認回傳的 `group`，掛入場景並每幀呼叫 `update(dt, {speed, walkPhase, wade, grounded})`。預設主模型與回退模型取自 F001，動畫庫位於 `shared/avatar/kirito-anims.glb`。如需換資產，依說明傳入 `playerUrl`、`animsUrl`、`fallbackUrl`。用現有遊戲入口驗 Idle／Run、裝卸武器、掛點及實際支援的動作，再用 `forceFallback: true` 驗 11 骨回退。離場呼叫 `dispose()` 停止動畫，從場景移除 `group` 並按本層所有權清理資源，重進時確認無殘留。
+
+**跨層模型載入**。一般 GLB 用 `shared/models/rig-loader.js` 的 `loadModelFromUrl(url, options)` 或其別名 `autoRigFromUrl`。使用模型清單時依 `relative_from_demo` 重算路徑，驗正確載入、回傳骨架及資產缺失時的處理。`F1/glb-rig-loader.js` 保留既有轉接，`loadSmartGlb(filename)` 仍先查第一層允許清單，樓層既有呼叫可沿用。依人形規格核對 Mixamo、socket_weapon_r／socket_weapon_l、socket_back_sheath／socket_hip_sheath、socket_cape_root 的實際映射，以及主角／核心 NPC 15k–30k、群眾 5k–10k 三角面。驗動作切換、腳底、掛點與衣物，G05 另查完整蒙皮與融合。
 
 ### S04　天空、塔鐘、氣候
 戶外先讀 `shared/sky/README.md`、`presets/index.json`、本層 `environment.yaml`。可用 v0.2 原型，採 Three.js WebGL2，其他渲染器先驗相容性。從 `sky-core.js` 取 AincradClock、validatePreset，從 `sky-render.js` 取 loadStarData、loadPreset、AincradSky。星表只載一次，validatePreset 回傳錯誤陣列，選實存預設並核對樓層，缺預設不可猜 URL。`new AincradSky({renderer,scene,camera,preset})`，每幀 `sky.update(clock.tick(dt),dt)`（dt 秒），再 `sky.applyLighting({sun,hemi,fog})`，卸載 dispose。統一 JST、35°N，核對[紅玉星決議](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7774665990)。自訂天幕、色調、遮蔽和天氣。驗同刻跨層、外緣接縫與玩法時間。室內可說明無可見天空，仍查時鐘。勿把未發布的參數當已支援。
@@ -145,7 +150,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 下列均在 `https://github.com/waterdolphinkiller/sao-100-floors` 下查。Issue 用 `/issues/編號`，PR 用 `/pull/編號`。每次先查目標提交有無檔案、API 和適用決議，認領、PR、原型及主線可用是不同狀態。
 
-- 人形 #334、F060 試接 #384、跨層載入 #326、ACAL PR #385/#406、ACL #286 與目錄 PR #394。保留現有外觀。ACL 管物種、ACAL 管動作、HCS 管人形外觀。不要預設 `docs/shared/characters/` 或新目錄已可用。
+- 人形 #334、F060 試接 #384、跨層載入 #326、ACAL PR #385/#406、ACL #286 與目錄 PR #394。現有 Avatar 和跨層載入器見 S03。ACL 管物種、ACAL 管動作、HCS 管人形外觀。依目標提交核對其他人形資產入口。
 - 體能 #315、鍵鼠 #297、存檔 #386、終局 #387、Cardinal PR #405（RFC-0007 草案）。決議中已明確的資料保護與焦點要求仍適用；未定案的公式、鍵表、資料欄位和網路協定不自動採用。
 - 新討論 #409 物品索引、#410 物價、#411 商店、#412 製作、#413 生活技能、#414 任務日誌、#415 探索地圖、#416 互動物件、#417 旅館與店員。依 X02、X04–X06 查現有規範與本層實作，保留可替換接點，不發明跨層套件。
 - 版本更新時比較本文 SHA 與目標 SHA 的 `docs/shared/`、`docs/demos/floor-001/`、`docs/sao-vfx.js`、`systems/`、`rfcs/`、`templates/`、手冊、Gold、貢獻指南、CI 與實際入口。對新增模組補觸發條件、檔案、匯出、狀態、驗法及替代路徑。對破壞性變更列舊新行為、受影響入口、過渡期和回退法，重測後才更新基準。不得把舊證據換上新 SHA。
@@ -154,7 +159,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 1. 全塔規格和資料留在 `systems/`，瀏覽器可直接使用的資源放 `docs/shared/`。樓層專屬轉接留在本層。只有範例可用時指向範例，不移動既有模組。單純提議列 §4。
 2. 同功能增加實作就更新原列。新功能在上表追加一列，沿用四欄與空格分隔的檔案路徑，取未使用的 S 編號。對具名匯出在路徑後加 `#函式名,類別名`（不加空格），例如 `docs/shared/example.js#mountPanel`。在 §2 加同號三級標題與正文，列適用條件、決議來源、版本、匯出、初始化與清理、替代路徑、成功與失敗驗法。只有功能契約時可在 §3 加 X 列，倉庫檔案用反引號包覆完整相對路徑。代號永久保留，淘汰時列遷移目的地及仍有效的規範路徑。
-3. 執行 `python3 scripts/validate_integration.py`。它檢查核心代號、接法配對、非空來源、指定具名匯出及 docs/shared 程式與樣式覆蓋。每個模組根目錄的 demo.js、demo.css 與 tests/ 下的 *.test.mjs 僅供示範與測試，不作執行期依賴。簽名、版本和語意變更仍須人工或執行測試比對。新模組的執行效果、既有 API 改動和資料規格仍需依 §0、§5 驗證。勿編輯產生的 JSON 或手動維護總數。
+3. 執行 `python3 scripts/validate_integration.py`。CI 檢查核心代號、S 列與同號接法、已登記來源是否存在且非空，以及指定的具名匯出。自動查漏限於 `docs/shared/` 內的 `.js`、`.mjs`、`.ts`、`.css`，排除各模組根目錄的 `demo.js`、`demo.css` 和模組 `tests/` 下的 `*.test.mjs`。JSON、YAML、GLB、`systems/` 規格和其他路徑的跨層程式，由同一個 PR 補登記，再由審查者核對。API 簽名、版本、資料語意和遊戲效果依 §0、§5 核對及實測。機讀清單由 `--json` 產生。
 
 ## 5　交付檢查
 
