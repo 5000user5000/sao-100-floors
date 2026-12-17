@@ -93,7 +93,7 @@ affects:
 | 規則 | 提案 |
 | :--- | :--- |
 | 屬性 | 只有 STR、AGI（沿用 CORE_MECHANICS；原作有 STR、AGI〔來源 S9〕，但是否只有這兩項**未查證**）。`seed_vit_mapping: "none"`：在本世界包中 VIT 不存在，由 The Seed 匯入的 VIT 一律視為 0 |
-| 成長 | Lv.1 時 STR = AGI = **10**；之後**升級自動成長、沒有自由配點**（CORE_MECHANICS §1，#444 的本專案規則）。原作第 1 卷寫升級時 HP、筋力、敏捷力與技能槽會上升〔來源 S14〕；二手資料另寫每級 3 點、由玩家加在 STR 或 AGI〔來源 S13，標第 8 卷〈起始之日〉〕，兩者都還沒對照原書。Lv.L 的 STR = `10 + floor(str_per_level × (L−1))`，AGI 相同；每級各 1.5 是本專案設計（總量跟二手資料的每級 3 點〔來源 S13〕相同，平均分給兩項），實測再調，Lv.100 約 158。角色之間的差異由裝備與狀態的 `modifiers` 提供 |
+| 成長 | Lv.1 時 STR = AGI = **10**；之後**升級自動成長、沒有自由配點**（CORE_MECHANICS §1，#444 的本專案規則）。原作第 1 卷寫升級時 HP、筋力、敏捷力與技能槽會上升〔來源 S14〕；二手資料另寫每級 3 點、由玩家加在 STR 或 AGI〔來源 S13，標第 8 卷〈起始之日〉〕，兩者都還沒對照原書。CORE_MECHANICS 標為原作規則，但引用的第 1 卷原句沒有提到能不能自己配點，所以本 RFC 只當成專案規則沿用。Lv.L 的 STR = `10 + floor(str_per_level × (L−1))`，AGI 相同；每級各 1.5 是本專案設計（總量跟二手資料的每級 3 點〔來源 S13〕相同，平均分給兩項），實測再調，Lv.100 約 158。角色之間的差異由裝備與狀態的 `modifiers` 提供 |
 | HP 上限 | 照抄 CORE_MECHANICS（#444）：`round(342 + (L−1)×128.356 + (L−1)^1.52×5.8)`，只與等級有關；裝備可加 `hp_max_add` |
 | 存檔 | 只需要存檔裡原本就有的 `level`；STR、AGI 每次由等級算出，不存檔。`deriveStats()` 收到 `str`／`agi` 輸入時會報錯，避免沿用舊的配點寫法 |
 
@@ -545,7 +545,7 @@ export function staminaTick(state, dt, input, d, rules) {
 
 ## 參考來源
 
-本 RFC 引用原著的地方都標了〔來源 Sn〕；沒有來源的，標為「未查證」。原著相關的來源**全部是二手資料**（粉絲 Wiki、問答網站），都尚未對照原書；fandom 頁面依原作查證報告（2026-12-15）讀取的內容整理。
+本 RFC 引用原著的地方都標了〔來源 Sn〕；沒有來源的，標為「未查證」。原著相關的來源是二手資料（粉絲 Wiki、問答網站），以及 #444 引用的原文與 #315 的留言；我方都還沒對照原書；fandom 頁面依原作查證報告（2026-12-15）讀取的內容整理。
 
 - S1 SAO fandom Wiki〈Kuradeel〉：決鬥時桐人用〈Sonic Leap〉瞄準對方武器的弱點把劍打斷（標第 1 集第 7 章）。https://swordartonline.fandom.com/wiki/Kuradeel
 - S2 SAO fandom Wiki〈Outside System Skill〉：Arms Blast＝攻擊武器的弱點把它破壞（標第 1 集第 7 章、第 7 集第 6 章）。https://swordartonline.fandom.com/wiki/Outside_System_Skill
@@ -560,6 +560,6 @@ export function staminaTick(state, dt, input, d, rules) {
 - S11 SAO fandom Wiki〈Enhancement System〉：每件可強化的物品有「最大強化嘗試次數」，成功和失敗都算一次（標 Progressive 第 1 集〈虛幻之劍的輪舞曲〉第 1 節）；名稱的 +X 只計成功次數，次數用完後再強化會碎掉（標同集〈虛幻之劍的輪舞曲〉第 9 節、〈無星夜的詠嘆調〉第 3 節）。https://swordartonline.fandom.com/wiki/Enhancement_System
 - S12 SAO fandom Wiki〈Sword Art Online Episode 04〉：2024-02-23，第 35 層。https://swordartonline.fandom.com/wiki/Sword_Art_Online_Episode_04
 - S13 SAO fandom Wiki〈Sword Art Online〉Level System：每次升級得到 3 點能力點，由玩家加在 STR 或 AGI（標第 8 卷〈起始之日〉）。二手資料，未對照原書。https://swordartonline.fandom.com/wiki/Sword_Art_Online
-- S14 #444（已合併）在 `systems/CORE_MECHANICS_SPEC.md` §1、§2 引用的第 1 卷（升級時 HP、筋力、敏捷力與技能槽上升；Lv.1 `342/342`）與第 2 卷（Lv.78、HP 14,500）原文。我方未對照原書。https://github.com/waterdolphinkiller/sao-100-floors/pull/444
+- S14 #444（已合併）的 PR 說明與 `systems/CORE_MECHANICS_SPEC.md` §1、§2 引用的第 1 卷（升級時 HP、筋力、敏捷力與技能槽上升；Lv.1 `342/342`）與第 2 卷（Lv.78、HP 14,500）原文。我方未對照原書。https://github.com/waterdolphinkiller/sao-100-floors/pull/444
 - S15 HentaiP 在 #315 的留言（2026-12-17）：第 2 卷〈黑之劍士〉桐人說自己 Lv.78、HP 14,500。https://github.com/waterdolphinkiller/sao-100-floors/issues/315#issuecomment-7811713022
 - S16 SAO fandom Wiki〈Hit Points〉：初始 HP 250（標動畫第 1 集）。https://swordartonline.fandom.com/wiki/Hit_Points
