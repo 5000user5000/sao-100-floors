@@ -10,24 +10,24 @@ import { launchLinkStartLogin } from "../../shared/link-start-login.js";
 import { createPropLoader } from "./prop-loader.js";
 import { AincradClock, jstToMs, starInfo, getStarCatalog } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
-import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=m6e";
-import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m6e";
-import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdPropLoader } from "./materials.js?v=m6e";
-import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, cloudPassDue, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=m6e";
-import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, startCloudNoise, sunElevationDeg } from "./sky.js?v=m6e";
-import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=m6e";
-import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=m6e";
-import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=m6e";
-import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=m6e";
-import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=m6e";
-import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=m6e";
-import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=m6e";
-import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townSilhouetteGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m6e";
-import { updateGroundDetailLOD } from "./zones/main-slab.js?v=m6e";
-import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=m6e";
-import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=m6e";
-import { FIELD_FALLBACK } from "./zones/fields.js?v=m6e";
-import { createQuickTwins } from "./core/quickmat.js?v=m6e";
+import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=m6f";
+import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m6f";
+import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdPropLoader } from "./materials.js?v=m6f";
+import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, cloudPassDue, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=m6f";
+import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, startCloudNoise, sunElevationDeg } from "./sky.js?v=m6f";
+import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=m6f";
+import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=m6f";
+import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=m6f";
+import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=m6f";
+import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=m6f";
+import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=m6f";
+import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=m6f";
+import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townSilhouetteGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m6f";
+import { updateGroundDetailLOD } from "./zones/main-slab.js?v=m6f";
+import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=m6f";
+import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=m6f";
+import { FIELD_FALLBACK } from "./zones/fields.js?v=m6f";
+import { createQuickTwins } from "./core/quickmat.js?v=m6f";
 // F-10b：lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
   emberLists: { get: () => EMBER_LISTS },
@@ -312,6 +312,8 @@ for (let i = 0; i < WIND_COUNT; i++) {
 }
 const windGeo = new THREE.BufferGeometry();
 windGeo.setAttribute("position", new THREE.BufferAttribute(windPos, 3));
+const WIND_N = TIER_CFG?.caps?.wind ?? WIND_COUNT; // M-6f：各檔位的風線數
+windGeo.setDrawRange(0, WIND_N * 2);
 const windLineMat = new THREE.LineBasicMaterial({ color: 0xcce6ff, transparent: true, opacity: 0.34 });
 windLineMat.onBeforeCompile = (shader) => {
   Object.assign(shader.uniforms, F80_FX_SKY);
@@ -1564,7 +1566,7 @@ function stepFrame(dt) {
 
   if (windLines.visible) {
     const arr = windGeo.attributes.position.array;
-    for (let i = 0; i < WIND_COUNT; i++) {
+    for (let i = 0; i < WIND_N; i++) {
       const w = windData[i];
       w.x += 0.92 * w.spd * dt;
       w.z += 0.38 * w.spd * dt;
@@ -1834,6 +1836,10 @@ renderer.setAnimationLoop((now) => {
   if (f80Sky.qualityName !== skyQ) f80Sky.setQuality(skyQ);
   f80Sky.update(f80Clock.tick(skyDt), skyDt);
   f80SkyApply();
+  { // M-6f：白天整個關掉主城光暈（白天每個像素算完都丟掉）。揭幕前（state.knownPrograms 還沒有）不關，免得第一次轉夜晚才編 program
+    const halo = window.__td._haloMesh, hm = window.__td._haloMat;
+    if (halo && hm) halo.visible = !state.knownPrograms || hm.uniforms.uNight.value > 0;
+  }
   const cheapGlass = heliosDomeGroup?.userData.glassMat; // M-6d：便宜的穹頂玻璃。白天是霧色的一小部分，夜晚是固定的微亮藍灰（原本被主城的燈打亮），中間照 dayW 內插
   if (cheapGlass) {
     const gt = window.__td.glassTune, w = state.dayW ?? 1, fc = f80Sky.lighting.fogColor;

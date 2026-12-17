@@ -1,12 +1,12 @@
 // F-10e：角色與動態物件（NPC、遊隼、冰晶、風向裝置）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=m6e";
-import { TD_LIGHT, tdAttachLight, updateEmberPools } from "./lighting.js?v=m6e";
-import { makeSurfaceMat, pbrMats } from "./materials.js?v=m6e";
-import { raycaster, walkColliders } from "./collision.js?v=m6e";
-import { cloudUniforms } from "./core/post.js?v=m6e";
-import { TIER_CFG } from "./tier.js?v=m6e";
+import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=m6f";
+import { TD_LIGHT, tdAttachLight, updateEmberPools } from "./lighting.js?v=m6f";
+import { makeSurfaceMat, pbrMats } from "./materials.js?v=m6f";
+import { raycaster, walkColliders } from "./collision.js?v=m6f";
+import { cloudUniforms } from "./core/post.js?v=m6f";
+import { TIER_CFG } from "./tier.js?v=m6f";
 
 // S-10 第 4 節固定站位（座標一個都不能改）＋ 8 名一般客人（站桌端或圍爐，poseType 1，不新增坐姿）
 const TD_HALL_NPCS = {
@@ -193,6 +193,14 @@ function buildMotionActors() {
     flagMesh.receiveShadow = true;
     motionFlagGroup = flagMesh;
     motionFlagSpecs = flagPositions;
+    { // M-6f：舊版的包圍球在矩陣還是單位矩陣時就算好了（(1,0,0) r=1），原點不在視野整批被裁；改成蓋住所有旗子的固定球
+      const c = new THREE.Vector3();
+      flagPositions.forEach((p) => c.add(new THREE.Vector3(p.x, p.y, p.z)));
+      c.multiplyScalar(1 / Math.max(1, flagPositions.length));
+      let r = 0;
+      flagPositions.forEach((p) => { r = Math.max(r, c.distanceTo(new THREE.Vector3(p.x, p.y, p.z))); });
+      flagMesh.boundingSphere = new THREE.Sphere(c, r + 4.0);
+    }
     motionGroup.add(flagMesh);
   }
 
@@ -248,7 +256,10 @@ function buildMotionActors() {
   for (const bz of braziers) {
     motionSmokeSources.push({ x: bz.x, y: (Number(bz.z) || 0.4) + 2.4, z: -bz.y });
   }
-  const perSource = 24;
+  const CAPS = TIER_CFG?.caps; // M-6f：low／mobile／minimal 的粒子上限；high／medium 沒有
+  const perSource = CAPS?.smoke ?? 24;
+  smokeMaxSize = CAPS?.smokeSize ?? 5.0;
+  smokeAlphaK = perSource < 24 ? 1.3 : 1.0; // 片數少了，透明度補回約 1.3 倍
   const totalSmoke = motionSmokeSources.length * perSource;
   if (totalSmoke > 0) {
     const smokeMat = new THREE.ShaderMaterial({
@@ -335,7 +346,7 @@ function buildMotionActors() {
         varying vec2 vUv;
         varying float vAlpha;
         varying float vSeed;
-        varying vec3 vWp;
+        varying vec3 vIrr;
         void main() {
           vUv = uv;
           #ifdef USE_INSTANCING_COLOR
@@ -346,7 +357,21 @@ function buildMotionActors() {
             vSeed = 0.0;
           #endif
           vec4 wc = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          vWp = wc.xyz;
+          // M-6f：燈光只用到片子中心，整片同一個值，所以在頂點算一次（以前每個像素算 22＋16 次）
+          vec3 irr = tdHallIrr(wc.xyz, vec3(0.0, 1.0, 0.0)) + vec3(0.012);
+          float emb = 0.0;
+          for (int i = 0; i < 16; i++) {
+            vec4 e = uTdEmbers[i];
+            float ew = abs(e.w);
+            if (e.w <= 0.0) continue;
+            vec3 L = e.xyz - wc.xyz;
+            float d2 = dot(L, L);
+            if (d2 > 196.0) continue;
+            float win = pow(clamp(1.0 - pow(sqrt(d2) / 14.0, 4.0), 0.0, 1.0), 2.0);
+            emb += ew * win / (1.0 + d2) * 0.7;
+          }
+          irr += emb * uTdEmberCol * uTdEmberFlicker;
+          vIrr = irr;
           vec4 centerView = viewMatrix * wc;
           float sx = length(vec3(instanceMatrix[0].xyz));
           float sy = length(vec3(instanceMatrix[1].xyz));
@@ -361,7 +386,7 @@ function buildMotionActors() {
         varying vec2 vUv;
         varying float vAlpha;
         varying float vSeed;
-        varying vec3 vWp;
+        varying vec3 vIrr;
         float tdHash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
         float tdNoise2(vec2 p) {
           vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -373,29 +398,15 @@ function buildMotionActors() {
           if (r >= 1.0) discard;
           float n = tdNoise2(vUv * 3.5 + vec2(vSeed, vSeed * 0.7));
           float a = (1.0 - smoothstep(0.2, 1.0, r)) * (0.55 + 0.45 * n) * vAlpha;
-          vec3 irr = tdHallIrr(vWp, vec3(0.0, 1.0, 0.0)) + vec3(0.012);
-          // 主爐／暖爐餘燼光（與 lights_fragment_end 同一組 uTdEmbers）
-          float emb = 0.0;
-          for (int i = 0; i < 16; i++) {
-            vec4 e = uTdEmbers[i];
-            float ew = abs(e.w);
-            if (e.w <= 0.0) continue;
-            vec3 L = e.xyz - vWp;
-            float d2 = dot(L, L);
-            if (d2 > 196.0) continue;
-            float win = pow(clamp(1.0 - pow(sqrt(d2) / 14.0, 4.0), 0.0, 1.0), 2.0);
-            emb += ew * win / (1.0 + d2) * 0.7;
-          }
-          irr += emb * uTdEmberCol * uTdEmberFlicker;
-          gl_FragColor = vec4(vec3(0.86, 0.88, 0.92) * irr, a);
+          gl_FragColor = vec4(vec3(0.86, 0.88, 0.92) * vIrr, a);
         }
       `,
     });
-    const STEAM_N = 12;
+    const STEAM_N = TIER_CFG?.caps?.steam ?? 12; // M-6f
     const st = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), steamMat, STEAM_N);
     st.castShadow = false;
     st.receiveShadow = false;
-    st.boundingSphere = new THREE.Sphere(new THREE.Vector3(40.0, 5.0, 840.0), 8.0); // M-6e：粒子會動，自動算的只算一次，所以給固定的球（中心 (40, 5, 840)、半徑 8）
+    st.boundingSphere = new THREE.Sphere(new THREE.Vector3(40.0, 5.0, 840.0), 12.0); // M-6e：粒子會動，自動算的只算一次，所以給固定的球（中心 (40, 5, 840)）；M-6f：半徑 8 → 12（審查：遠機位有蒸氣片在視錐內、球卻在外）
     st.userData.tdSkipRoofBake = true;
     for (let i = 0; i < STEAM_N; i++) {
       motionSteamParticles.push({ age: (i / STEAM_N) * 6.1, seed: ((i * 17 + 5) % 23) / 23, jx: (((i * 7) % 11) / 11 - 0.5) * 0.5, jz: (((i * 13) % 9) / 9 - 0.5) * 0.5 });
@@ -408,6 +419,7 @@ function buildMotionActors() {
 }
 
 const motionColorTmp = new THREE.Color();
+let smokeMaxSize = 5.0, smokeAlphaK = 1.0; // M-6f
 let smokeNear = null, smokeNearT = 0; // M-6c：每個煙源離相機夠近嗎（0.5 s 更新一次，遠了再靠近 10% 才算近）
 let steamFar = false, steamHidden = false;
 // M-6c：low／mobile／minimal 走路時，離大廳 120 m 外蒸氣不算（回到 108 m 內才恢復）
@@ -526,13 +538,13 @@ function updateMotion(dt) {
       const px = src.x + p.jitterX + w.dirX * w.speed * 0.15 * driftMult * p.age;
       const py = src.y + p.age * 0.8;
       const pz = src.z + p.jitterZ + w.dirZ * w.speed * 0.15 * driftMult * p.age;
-      const sz = 1.0 + 4.0 * u;
+      const sz = 1.0 + (smokeMaxSize - 1.0) * u;
       motionDummy.position.set(px, py, pz);
       motionDummy.rotation.set(0, 0, 0);
       motionDummy.scale.set(sz, sz, 1);
       motionDummy.updateMatrix();
       motionSmokeMesh.setMatrixAt(i, motionDummy.matrix);
-      motionColorTmp.setRGB(0.22 * (1.0 - u), p.seed, 0.0);
+      motionColorTmp.setRGB(0.22 * (1.0 - u) * smokeAlphaK, p.seed, 0.0);
       motionSmokeMesh.setColorAt(i, motionColorTmp);
     }
     if (smokeDirty) {
@@ -704,7 +716,7 @@ function updateIceMotes(dt, w) {
   if (!show) return;
 
   const isGust = w.gust > 0.5;
-  const iceN = isGust ? ICE_COUNT : 750; // M-6c：只算、只上傳實際要畫的數量
+  const iceN = isGust ? (TIER_CFG?.caps?.iceGust ?? ICE_COUNT) : (TIER_CFG?.caps?.iceNormal ?? 750); // M-6c：只算、只上傳實際要畫的數量；M-6f：各檔位上限
   iceMotesPoints.geometry.setDrawRange(0, iceN);
   iceMotesMat.uniforms.uPixelRatio.value = renderer.getPixelRatio();
 

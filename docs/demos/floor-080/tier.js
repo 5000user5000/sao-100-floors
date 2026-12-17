@@ -1,7 +1,7 @@
 // M-1c：手機自動分級（D-139、D-144）。開機判一次裝置檔位，之後不再改；
 // 自動降級只調不會讓著色器重編的東西（雲的步數和解析度），天空畫質留在開機時的檔位。
 import * as skyRender from "../../shared/sky/sky-render.js";
-import { renderer } from "./core/ctx.js?v=m6e";
+import { renderer } from "./core/ctx.js?v=m6f";
 
 // 共用天空 v0.3（feat/shared-sky-v0.3）的 deviceProfile 合併後，下面兩段刪掉
 const WEAK_PHONE_GPU = /Mali-(4\d\d|T\d+|G31|G51|G52)\b|Adreno \(TM\) (3\d\d|4\d\d|50\d|61[023])\b|PowerVR (SGX|Rogue GE8)/i;
@@ -37,9 +37,9 @@ const MOBILE_SKY_CAP = skyRender.SKY_QUALITY.mobile?.pixelRatioCap ?? 1;
 const TIERS = {
   high:    { pixelRatio: 1.25, cloud: "high",   sky: skyName("high"),    shadows: true,  props: true,  quickSurface: false, lodRadius: 100 },
   medium:  { pixelRatio: 1.25, cloud: "medium", sky: skyName("medium"),  shadows: true,  props: true,  quickSurface: false, lodRadius: 100 },
-  low:     { pixelRatio: 1.0,  cloud: "low",    sky: skyName("low"),     shadows: true,  props: true,  quickSurface: false, lodRadius: 60,  cull: { npc: 500, hall: 120, smoke: 600, steam: 120, rails: 250 } },
-  mobile:  { pixelRatio: Math.min(1.5, MOBILE_SKY_CAP), cloud: "low", sky: skyName("mobile"), shadows: true, props: true, quickSurface: false, lodRadius: 60, cull: { npc: 500, hall: 120, smoke: 600, steam: 120, rails: 250 }, walkShadowHalf: 100 },
-  minimal: { pixelRatio: 1.0,  cloud: "off",    sky: skyName("minimal"), shadows: false, props: false, quickSurface: true,  lodRadius: 30,  cull: { npc: 300, hall: 80, smoke: 600, steam: 120, rails: 150 } },
+  low:     { pixelRatio: 1.0,  cloud: "low",    sky: skyName("low"),     shadows: true,  props: true,  quickSurface: false, lodRadius: 60,  cull: { npc: 500, hall: 120, smoke: 600, steam: 120, rails: 250 }, caps: { iceGust: 1000, iceNormal: 500, smoke: 16, smokeSize: 5.0, steam: 12, wind: 220 } },
+  mobile:  { pixelRatio: Math.min(1.5, MOBILE_SKY_CAP), cloud: "low", sky: skyName("mobile"), shadows: true, props: true, quickSurface: false, lodRadius: 60, cull: { npc: 500, hall: 120, smoke: 600, steam: 120, rails: 250 }, caps: { iceGust: 800, iceNormal: 400, smoke: 12, smokeSize: 3.5, steam: 8, wind: 140 }, walkShadowHalf: 100 },
+  minimal: { pixelRatio: 1.0,  cloud: "off",    sky: skyName("minimal"), shadows: false, props: false, quickSurface: true,  lodRadius: 30,  cull: { npc: 300, hall: 80, smoke: 600, steam: 120, rails: 150 }, caps: { iceGust: 300, iceNormal: 150, smoke: 8, smokeSize: 3.5, steam: 6, wind: 80 } },
 };
 
 // ?tier= 強制指定；tdQ／tdFreeze（回歸和效能腳本）不判斷，維持原本的預設

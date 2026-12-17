@@ -1,16 +1,16 @@
 // F-10f：區域登錄表。detectSubZone 依 priority 由小到大逐一詢問各區；zoneProbe 是驗收用的對照表。
-import { ctx } from "../core/ctx.js?v=m6e";
-import hullRivetBlindspot from "./hull-rivet-blindspot.js?v=m6e";
-import starvaultCatwalk from "./starvault-catwalk.js?v=m6e";
-import heliosOutpost, { EMBERS_TOWN } from "./helios-outpost.js?v=m6e";
-import gearworkCore, { EMBERS_DECK } from "./gearwork-wind-tunnel-core.js?v=m6e";
-import froststeelCistern from "./froststeel-cistern.js?v=m6e";
-import serviceShaft from "./f079-service-shaft.js?v=m6e";
-import centralPillars from "./central-load-pillars.js?v=m6e";
-import outerWalkway from "./outer-truss-walkway.js?v=m6e";
-import fields from "./fields.js?v=m6e";
-import mainSlab from "./main-slab.js?v=m6e";
-import { EMBERS_SPILL } from "./helios-outpost/ember-hall.js?v=m6e";
+import { ctx } from "../core/ctx.js?v=m6f";
+import hullRivetBlindspot from "./hull-rivet-blindspot.js?v=m6f";
+import starvaultCatwalk from "./starvault-catwalk.js?v=m6f";
+import heliosOutpost, { EMBERS_TOWN } from "./helios-outpost.js?v=m6f";
+import gearworkCore, { EMBERS_DECK } from "./gearwork-wind-tunnel-core.js?v=m6f";
+import froststeelCistern from "./froststeel-cistern.js?v=m6f";
+import serviceShaft from "./f079-service-shaft.js?v=m6f";
+import centralPillars from "./central-load-pillars.js?v=m6f";
+import outerWalkway from "./outer-truss-walkway.js?v=m6f";
+import fields from "./fields.js?v=m6f";
+import mainSlab from "./main-slab.js?v=m6f";
+import { EMBERS_SPILL } from "./helios-outpost/ember-hall.js?v=m6f";
 
 export const ZONES = [hullRivetBlindspot, starvaultCatwalk, heliosOutpost, gearworkCore, froststeelCistern, serviceShaft,
   centralPillars, outerWalkway, fields, mainSlab].sort((a, b) => a.priority - b.priority);

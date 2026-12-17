@@ -1,10 +1,10 @@
 // F-10c：後製（品質預設、render target、bloom 鏈、合成）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL } from "../cinema-chunks.js";
-import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=m6e";
-import { sunLight } from "../lighting.js?v=m6e";
-import { pbrMats, pbrSuites } from "../materials.js?v=m6e";
-import { TIER, TIER_CFG } from "../tier.js?v=m6e";
+import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=m6f";
+import { sunLight } from "../lighting.js?v=m6f";
+import { pbrMats, pbrSuites } from "../materials.js?v=m6f";
+import { TIER, TIER_CFG } from "../tier.js?v=m6f";
 
 // M-5a：場景和 bloom 的 render target 用「CSS 尺寸 × 比例」，最後的 composite 放大到畫布。
 // high／medium（和不分級的 tdQ／tdFreeze）跟畫布像素比一樣；?tdScale= 強制指定。開機定案，之後不改
