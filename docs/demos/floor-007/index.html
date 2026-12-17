@@ -491,7 +491,7 @@ import { buildFriendlyAnimals } from './friendly-animals.js';
 import { buildTerrain } from './terrain.js';
 import { createLifeSkills } from './life-skills.js';
 import { createCasino } from './casino.js';import { createCasinoHall } from './js/world/casino-hall.js';import { HALL_CONFIG } from './js/config.js';let casinoHall = null; // 建立於 casinoSys 之後; 碰撞/互動函式先宣告避免 TDZ
-let hallInside = false; const HALL = { cx: HALL_CONFIG.center[0], cy: HALL_CONFIG.center[1], cz: HALL_CONFIG.center[2], doorZ: HALL_CONFIG.door[2], spawnZ: HALL_CONFIG.center[2] + 7.5 }; // 出生點 local z=7.5：輪盤 collider z 1.7-5.1（pad 後 5.45），舊 z=5 落在碰撞內，分軸移動每步目的地仍 blocked 故固定無法行走; // 大廳地下 cell（y=-80）：原位置落在北脊地形內，地形穿透整間大廳；座標單一來源 HALL_CONFIG
+let hallInside = false; const HALL = { cx: HALL_CONFIG.center[0], cy: HALL_CONFIG.center[1], cz: HALL_CONFIG.center[2], doorZ: HALL_CONFIG.door[2], spawnZ: HALL_CONFIG.center[2] + 6.6 }; // 出生點 local z=7.5：輪盤 collider z 1.7-5.1（pad 後 5.45），舊 z=5 落在碰撞內，分軸移動每步目的地仍 blocked 故固定無法行走; // 大廳地下 cell（y=-80）：原位置落在北脊地形內，地形穿透整間大廳；座標單一來源 HALL_CONFIG
 import { initSharedProps } from './shared-props.js';
 import { resolveSpatialHit, autoFaceYaw, dodgeVector, attackMoveFactor, dragonPush, clearInput, attachWeaponToRightHand, createInputBuffer, parryGrade, hitFeedback } from './combat-feel.js';
 import { createHitFeel, feelFromBossEvent } from './hit-feel.js';
@@ -959,7 +959,7 @@ const chamberColliders = [ // 密室世界座標（group 0,-14,-40）
   { x: 9.6, z: -45.8, r: 2.2 }, { x: 9.6, z: -39.8, r: 2.2 },
   { x: -9, z: -46, r: 1 }, { x: 9, z: -46, r: 1 }, { x: -9, z: -34, r: 1 }, { x: 9, z: -34, r: 1 }
 ];
-function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) < 13 && Math.abs(z - HALL.cz) < 10) { if (!casinoHall) return true; /* 大廳延後建立：未建好前室內視為不可走，進場走 ensureHall 傳送 */ const lx = x - HALL.cx, lz = z - HALL.cz; /* colliders 與室內界限皆大廳本地座標，x/z 都要減中心（cx 目前為 0 也不可省，中心一移就錯位） */ if (Math.abs(lx) > 12.15 - pad || Math.abs(lz) > 9.15 - pad) return true; for (const c of casinoHall.colliders) if (lx > c.min[0] - pad && lx < c.max[0] + pad && lz > c.min[2] - pad && lz < c.max[2] + pad) return true; return false; }
+function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) < 13 && Math.abs(z - HALL.cz) < 10) { if (!casinoHall) return true; /* 大廳延後建立：未建好前室內視為不可走，進場走 ensureHall 傳送 */ const lx = x - HALL.cx, lz = z - HALL.cz; /* colliders 與室內界限皆大廳本地座標，x/z 都要減中心（cx 目前為 0 也不可省，中心一移就錯位） */ if (Math.abs(lx) > 12.15 - pad || Math.abs(lz) > 9.15 - pad) return true; for (const c of casinoHall.colliders ?? []) if (lx > c.min[0] - pad && lx < c.max[0] + pad && lz > c.min[2] - pad && lz < c.max[2] + pad) return true; return false; }
   if (inTower) { // 塔頂只有四石柱圓體（本地座標換算）
     const lp = toTowerLocal({ x, z });
     return TOWER_TOP.pillars.some(pl => Math.hypot(lp.x - pl.x, lp.z - pl.z) < pl.r + .25 + pad);
@@ -1005,7 +1005,7 @@ function setExplore(on) {
 }
 addEventListener('keydown', (e) => {
   if (casinoSys?.isOpen()) return;
-  if (explore.on) explore.keys.add(e.code);
+  if (explore.on) { explore.keys.add(e.code); const km={w:'KeyW',a:'KeyA',s:'KeyS',d:'KeyD'}[e.key?.toLowerCase()]; if (km) explore.keys.add(km); }
   if (e.code === 'Space' && explore.on && !e.repeat && !(typeof combat !== 'undefined' && combat.on)) { e.preventDefault(); tryJump(); }
 });
 document.querySelector('#jumpBtn')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); tryJump(); });
@@ -1045,12 +1045,12 @@ function updateExplore(dt) {
   const speed = (explore.keys.has('ShiftLeft') || explore.keys.has('ShiftRight') ? 11 : 5.2) * friction * combatFactor * dt;
   const fwd = -joy.y + (explore.keys.has('KeyW') || explore.keys.has('ArrowUp') ? 1 : 0) - (explore.keys.has('KeyS') || explore.keys.has('ArrowDown') ? 1 : 0);
   const side = joy.x + (explore.keys.has('KeyD') || explore.keys.has('ArrowRight') ? 1 : 0) - (explore.keys.has('KeyA') || explore.keys.has('ArrowLeft') ? 1 : 0);
-  const sin = Math.sin(explore.yaw), cos = Math.cos(explore.yaw);
+  if (!Number.isFinite(explore.yaw)) explore.yaw = 0; const sin = Math.sin(explore.yaw), cos = Math.cos(explore.yaw);
   const dx = (-sin * fwd + cos * side) * speed;
   const dz = (-cos * fwd - sin * side) * speed;
   // 分軸移動＋碰撞：撞牆沿牆滑移，不卡死（金標準鐵律 1 的第一步）。
   const prevX = explore.pos.x, prevZ = explore.pos.z;
-  const stuckInCollider = exploreBlocked(explore.pos.x, explore.pos.z); // 已陷碰撞內時放行逃逸，防出生點/傳送落點與 collider 重疊永久卡死
+  const stuckInCollider = exploreBlocked(explore.pos.x, explore.pos.z); if (hallInside && stuckInCollider) { explore.pos.set(HALL.cx, HALL.cy + 1.7, HALL.spawnZ); } // 陷碰撞直接回出生點，防永久卡死（2026-12-17 用戶分支版仍無法行走）
   if (stuckInCollider || !exploreBlocked(explore.pos.x + dx, explore.pos.z)) explore.pos.x += dx;
   if (stuckInCollider || !exploreBlocked(explore.pos.x, explore.pos.z + dz)) explore.pos.z += dz;
   // 材質腳步聲：依落點地表切換（水溝水花／泥濘黏響／木棧道／石地／沙地）。
@@ -2342,7 +2342,7 @@ function animate() {
     triangles: renderer.info.render.triangles,
     pixelRatio: renderer.getPixelRatio(),
     pixelBudget: (perfTier.mobile || perfTier.eco) ? 950000 : 2600000,
-    hallBuilt: Boolean(casinoHall), hallInside, hallVisible: Boolean(casinoHall?.group?.visible), hallMounted: casinoHall?.group?.parent === scene,
+    hallBuilt: Boolean(casinoHall), hallInside, exploreOn: explore.on, pos: [explore.pos.x, explore.pos.y, explore.pos.z], keys: [...explore.keys], casinoOpen: Boolean(casinoSys?.isOpen()), hallVisible: Boolean(casinoHall?.group?.visible), hallMounted: casinoHall?.group?.parent === scene,
     shadowSize: sun.shadow.mapSize.x,
     fps: perfSnap.fps,
     p95Ms: perfSnap.p95Ms,
