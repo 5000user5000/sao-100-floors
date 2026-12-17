@@ -1,5 +1,5 @@
 floor: 68
-map_version: "0.3"
+map_version: "0.4"
 name_zh: "鐸瓦倫・鐘聲相應之地"
 name_en: "Dolvarren · Where Bells Answer"
 ai_assisted: true
@@ -19,7 +19,7 @@ locations:
     name: 餘燼聚落
     height_m: 4
     prototype_xyz: [0, 1, 18]
-    landmark: 石門外的燈火與一列積雪屋頂。
+    landmark: 穿過石拱，西邊是烤餅爐，東邊是拓碑桌。
   square:
     name: 彩窗廣場
     height_m: 0
@@ -39,7 +39,11 @@ locations:
     name: 舊井街
     height_m: -26
     prototype_xyz: [-24, -4, 4]
-    landmark: 井旁的石碑記著洛恩的生平。過斷拱往北到名冊庫，井南另有石階通往屋頂下。
+    landmark: 井旁的石碑記著洛恩的生平。北邊通往名冊庫，南邊岔路向東可到井下聖堂，繼續往南則到糧院。
+  yard:
+    name: 井南糧院
+    prototype_xyz: [-24, -4, 16]
+    landmark: 撒落的穀屑與爪印越過門檻上的銅線。北側開口可隨時撤回井邊。
   nave:
     name: 井下聖堂
     prototype_xyz: [0, -10, 3.5]
@@ -71,6 +75,7 @@ routes:
   upper: [square, court, tower]
   lower: [square, well, archive, vault]
   optional_detour: [well, nave]
+  optional_encounter: [well, yard]
   crossing:
     path: [square, bridge, hall]
     requires_all: [f068_birth_rung, f068_rest_rung]
@@ -106,6 +111,30 @@ interactions:
     requires: {f068_pin: 已裝回}
     set: {f068_rest_rung: true}
 repeat_bell: 僅播放鐘聲與鐘體擺動。兩側鎖銷與橋面位置依已敲響的鐘決定。
+
+side_quest:
+  title: 爐邊的倒字
+  paper_sources:
+    - {at: hearth, npc: mira, prototype_xyz: [-2.65, 1, 21.8]}
+    - {at: hearth, npc: oren, prototype_xyz: [2.65, 1, 21.8]}
+  accept: {set: {f068_paper: true}}
+  copy:
+    at: well
+    material: 有拓紙用拓紙，沒有則用包餅紙。
+    set: {f068_rubbing: true}
+  deliver:
+    at: hearth
+    npc: mira
+    requires: {f068_rubbing: true}
+    set: {f068_lorn: true}
+
+encounter:
+  at: yard
+  enemy: 灰燼獵犬
+  sill_xyz: [-24, -4, 11]
+  first_clear: {set: {f068_hound_cleared: true}}
+  replay: 首次擊退後，在石檻旁互動才重新出現。
+  on_defeat: 退回井旁，保留雙鐘、捷徑、拓片與首次擊退紀錄。
 
 # 沿途可選讀，與通行條件獨立。升降井由下往上以相反順序呈現。
 inscriptions:
