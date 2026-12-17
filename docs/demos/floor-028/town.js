@@ -38,7 +38,7 @@ function prep(geo) {
 
 export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) {
   const Y = town.y;
-  const out = { spots: {}, windFlags: [], blackFlags: [], bells: [], smoke: [] };
+  const out = { spots: {}, windFlags: [], blackFlags: [], bells: [], smoke: [], doors: [] };
   const buckets = new Map();
   const put = (mat, geo, m) => { let l = buckets.get(mat); if (!l) buckets.set(mat, (l = [])); l.push(prep(geo).applyMatrix4(m)); };
 
@@ -251,6 +251,8 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
       for (const s of [-1, 1]) beam(F, M.iron, V(sx, 2.81, zf + 0.95 + s * 0.5), V(sx, 3.0, zf + 0.95 + s * 0.5), 0.02);
     }
     if (!hollow) boxCollider(F, w + 0.5, d + 0.5);
+    // 門外一步的位置：NPC 夜裡回家、暴風雨時躲雨就走到這裡、進門（消失）
+    if (!hollow) { const p = toWorld(F, doorX, 0, d / 2 + 1.1), q = toWorld(F, doorX, 0, d / 2 + 3); out.doors.push({ x: p.x, z: p.z, ry: Math.atan2(p.x - q.x, p.z - q.z), sign }); }
     return { top, ridgeY, door: doorInfo, ix, iz, ceil: 0.35 + h1 - 0.42 };
   }
   function barrel(x, z, s = 1, lying = false) {
@@ -799,6 +801,16 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
         door: { p: toWorld(F, 0, 0, iz + 0.225), reach: 2.1 }
       },
       wake: { p: toWorld(F, -3.9, 0, -0.5), ry: 0 }
+    };
+    // NPC 在旅店裡的站位（晚上喝一杯、暴風雨躲雨、在爐邊烤火）：位置＋面向的點
+    const npcAt = (x, z, lx, lz) => { const p = toWorld(F, x, 0, z), q = toWorld(F, lx, 0, lz); return { x: p.x, y: Y + 0.05, z: p.z, ry: Math.atan2(q.x - p.x, q.z - p.z) }; };
+    out.inn.npcSpots = {
+      fire: npcAt(-ix + 1.75, fz + 0.5, -ix, fz),
+      tableA: npcAt(-2.7 + 1.3, 1.9 + 0.3, -2.7, 1.9),
+      tableA2: npcAt(-2.7, 1.9 - 1.3, -2.7, 1.9),
+      tableB: npcAt(-2.1 + 1.3, -1.7 + 0.2, -2.1, -1.7),
+      tableC: npcAt(3.7 - 1.3, 2.3 - 0.2, 3.7, 2.3),
+      doorIn: npcAt(0, iz - 1.4, 0, 0)
     };
     { const w = out.inn.wake.p, b = toWorld(F, 4.25, 0, -1.0); out.inn.wake.ry = Math.atan2(b.x - w.x, b.z - w.z); }
   }

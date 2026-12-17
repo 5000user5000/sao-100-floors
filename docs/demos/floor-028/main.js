@@ -25,6 +25,8 @@ import { buildSky, buildBackdrop, buildProps, SUN_DIR } from './art.js';
 import { createMenu } from './menu.js';
 import { createInn, loadSave, SAVE_KEY } from './inn.js';
 import { buildGrassland, LANDMARKS } from './grassland.js';
+import { createQuests } from './quests.js';
+import { createVoice } from './voice.js';
 // 技能清單／快捷欄：第 1 層共用模組（與 town-ui.js 相同 URL，才是同一份模組實例）
 import { mountBar, lessons, readSlot, highlight } from '../floor-001/palette.js?v=1';
 
@@ -116,10 +118,13 @@ if (trailhead) world.colliders.push(...trailhead.colliders);
 // 黑岩關五位 NPC：走近出現提示，E 對話（再按 E 下一句），走開就結束
 let npcShown = '';
 const npcs = BOSS_PAGE ? { list: [], update() {}, tryTalk: () => false } : createNpcs(scene, {
-  town: world.town, heightAt,
+  town: world.town, heightAt, colliders: world.colliders, boxes: world.boxes, bounds: TOWN,
+  hooks: { onTalk: (npc) => quests.emit('talk:' + npc.key) },
   onUI: (near, talking, text) => {
     const key = talking ? 'T' + talking.key + talking.line : near ? 'P' + near.key : '';
     if (key === npcShown) return;
+    // 說話的聲音：換到新的一句就唸；對話結束就停
+    if (talking && key.startsWith('T')) voice.say(text, talking.info.voice); else if (npcShown.startsWith('T')) voice.stop();
     npcShown = key;
     const pr = document.getElementById('npcPrompt'), tk = document.getElementById('npcTalk');
     pr.hidden = !(near && !talking);
@@ -128,7 +133,8 @@ const npcs = BOSS_PAGE ? { list: [], update() {}, tryTalk: () => false } : creat
     if (talking) tk.innerHTML = `<div class="who"><b>${talking.info.name}</b><span>${talking.info.role}</span></div><p>${text}</p><div class="hint">${talking.key === 'torg' ? '<kbd>F</kbd> 訂製「逆鬃」・' : ''}<kbd>E</kbd> 下一句・走開結束</div>`;
   }
 });
-for (const n of npcs.list) world.colliders.push({ x: n.n.group.position.x, z: n.n.group.position.z, r: 0.55 });
+// NPC 會走動：碰撞圓由 npcs.js 每幀更新位置（回家進門時半徑歸零）
+for (const n of npcs.list) world.colliders.push(n.col);
 // 素材與托爾格訂製劍「逆鬃」（floors/floor-028/items/；數值在 scent-rules.js 的 CRAFT）
 const CR = loadCraft();
 const WPN = CRAFT.weapon;
@@ -138,17 +144,30 @@ const G = { near: null, act: null, t: 0, shown: '' };
 let craftOpen = false;
 // 旅店「狼燈亭」（B1）：門、床（休息＝存檔＋回滿 HP）、寄物箱、布告板；走近出現 #actPrompt，按 E 互動
 const SAVE = BOSS_PAGE || QS.has('fresh') ? null : loadSave();
+// 任務追蹤（quests.js）：進度跟著旅店的床一起記錄
+const quests = createQuests({
+  saved: SAVE?.quest,
+  onDone: (q) => { toast(`✔ 任務完成：${q.title}`, 'good'); tone({ freq: 660, type: 'triangle', dur: 0.25, gain: 0.08 }); tone({ freq: 990, type: 'triangle', dur: 0.4, gain: 0.07, delay: 0.12 }); },
+  onStep: (q, s) => { toast(`任務・${q.title}：${typeof s.text === 'function' ? '收集素材' : s.text}`); tone({ freq: 740, type: 'triangle', dur: 0.18, gain: 0.05 }); }
+});
+// NPC 說話的聲音（voice.js）：Web Speech API 的中文語音；沒有中文語音就用短促的說話音
+const voice = createVoice({ isMuted: () => audio.muted, tone: (o) => tone(o) });
+function stormForecast() {
+  if (S.stormPhase === 'storm') return '暴風雨中。鐘響過了，今晚誰都別出城。';
+  if (S.stormPhase === 'warning') return '黑旗已升，鐘在響。還在城外的人，現在就回來。';
+  const next = storms.find((s) => s.start > S.weatherT + 1);
+  return next ? `下一場暴風雨約在 ${fmtClock((next.start - S.weatherT) / S.speed)} 後。黑旗升起、三聲鐘響，就回城。看旗子，不要看天。` : '近期無暴風雨。看旗子，不要看天。';
+}
+function matText() {
+  const miss = missingFor(CR.inv);
+  return Object.keys(CRAFT.recipe).map((k) => `${CRAFT.materials[k].short} ${Math.min(CR.inv[k] || 0, CRAFT.recipe[k])}/${CRAFT.recipe[k]}`).join('・') + (Object.keys(miss).length ? '' : '（齊了）');
+}
 const inn = BOSS_PAGE || !world.town?.inn ? null : createInn(world.town.inn, {
   mats: CRAFT.materials,
   getInv: () => CR.inv,
   onInvChange: () => { saveCraft(CR); refreshCraft(); },
-  boardExtra: () => {
-    if (S.stormPhase === 'storm') return '暴風雨中。鐘響過了，今晚誰都別出城。';
-    if (S.stormPhase === 'warning') return '黑旗已升，鐘在響。還在城外的人，現在就回來。';
-    const next = storms.find((s) => s.start > S.weatherT + 1);
-    return next ? `下一場暴風雨約在 ${fmtClock((next.start - S.weatherT) / S.speed)} 後。黑旗升起、三聲鐘響，就回城。看旗子，不要看天。` : '近期無暴風雨。看旗子，不要看天。';
-  },
-  onOpen: () => { S.blocked = true; keys.clear(); G.act = null; },
+  boardExtra: stormForecast,
+  onOpen: (kind) => { S.blocked = true; keys.clear(); G.act = null; if (kind === 'board') quests.emit('board'); },
   onClose: () => { S.blocked = false; keys.clear(); },
   sfx: (k) => {
     if (k === 'open') { noiseBurst({ type: 'bandpass', freq: 1100, q: 4, dur: 0.55, gain: 0.05, to: 520 }); tone({ freq: 190, type: 'sawtooth', dur: 0.45, gain: 0.025, filter: 900, glide: [[130, 0.45]] }); }
@@ -190,7 +209,8 @@ function innRest() {
     P.hp = P.maxHp; P.lostAcc = 0; P.hurt = 0; S.scent = 0; S.trail.length = 0;
     wakeAtInn();
     saveCraft(CR);
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, at: 'inn', savedAt: Date.now() })); } catch { /* 無痕模式存不了 */ }
+    quests.emit('rest');
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, at: 'inn', savedAt: Date.now(), quest: quests.serialize() })); } catch { /* 無痕模式存不了 */ }
     S.blocked = false; f.classList.remove('show');
     toast('在狼燈亭睡了一覺：HP 全滿、氣味洗淨，進度已記錄（下次從旅店醒來）');
   }, 1400);
@@ -281,6 +301,8 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'KeyH' && !e.repeat) toggleClean();
+  if (e.code === 'KeyL' && !e.repeat) toggleQuestBox();
+  if (e.code === 'KeyV' && !e.repeat) toggleVoice();
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'Space') { startDodge(); return; }
@@ -408,7 +430,14 @@ function toggleMute() {
   if (audio.master) audio.master.gain.value = audio.muted ? 0 : 0.8;
   bgm.setMuted(audio.muted);
   $('mute').textContent = audio.muted ? '🔇 聲音：關' : '🔊 聲音：開';
+  if (audio.muted) voice.stop();
 }
+function toggleVoice() {
+  const on = voice.toggle();
+  $('voiceBtn').textContent = on ? '🗣 語音：開' : '🗣 語音：關';
+  toast(on ? 'NPC 語音：開（V）' : 'NPC 語音：關（V）');
+}
+function toggleQuestBox() { $('questBox').classList.toggle('q-min'); }
 function tone({ freq, type = 'sine', dur = 1, gain = 0.2, delay = 0, glide = null, filter = null, pan = 0 }) {
   if (!audio.ctx) return;
   const ctx = audio.ctx, t0 = ctx.currentTime + delay;
@@ -543,6 +572,9 @@ $('restart').onclick = () => respawn(false, true);
 $('infoToggle').onclick = () => $('info').classList.toggle('open');
 // 介面減量：右上詳情、左下操作說明預設收起；H 淨景藏掉全部介面（參考第 41 層）
 function toggleClean() { document.body.classList.toggle('clean'); }
+$('voiceBtn').onclick = toggleVoice;
+$('voiceBtn').textContent = voice.enabled ? '🗣 語音：開' : '🗣 語音：關';
+$('questBox').onclick = toggleQuestBox;
 $('cleanBtn').onclick = toggleClean;
 $('hudMore').onclick = () => { const min = $('hud').classList.toggle('min'); document.body.classList.toggle('more', !min); $('hudMore').textContent = min ? '詳情 ▾' : '收起 ▴'; };
 $('helpToggle').onclick = () => { const min = $('controls').classList.toggle('min'); $('helpToggle').classList.toggle('on', !min); if (min) $('info').classList.remove('open'); };
@@ -599,6 +631,8 @@ function drawMinimap() {
   gathers.forEach((g) => { const [a, b] = toMM(g.x, g.z); const ready = S.simT >= g.readyAt; mctx.fillStyle = ready ? (g.kind === 'iron' ? '#aeb8c4' : '#f0a63a') : 'rgba(120,120,120,0.6)'; mctx.beginPath(); mctx.moveTo(a, b - 3); mctx.lineTo(a + 3, b); mctx.lineTo(a, b + 3); mctx.lineTo(a - 3, b); mctx.closePath(); mctx.fill(); });
   world.markers.forEach((m) => { const [a, b] = toMM(...m.pos); mctx.strokeStyle = m.done ? '#557788' : '#9fe6ff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(a, b, 4, 0, 7); mctx.stroke(); });
   { const [a, b] = toMM(...GOAL); mctx.fillStyle = S.markers.size === 3 ? '#ffd27a' : '#8b8b8b'; mctx.fillRect(a - 4, b - 2, 8, 4); }
+  // 任務記號：黃色菱形加驚嘆號（進行中任務目前那一步的位置）
+  for (const [x, z] of questMarks) { const [a, b] = toMM(x, z); mctx.fillStyle = '#ffd24a'; mctx.strokeStyle = '#3a2a00'; mctx.lineWidth = 1; mctx.beginPath(); mctx.moveTo(a, b - 5.5); mctx.lineTo(a + 4, b); mctx.lineTo(a, b + 5.5); mctx.lineTo(a - 4, b); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.fillStyle = '#3a2a00'; mctx.fillRect(a - 0.6, b - 3, 1.2, 3.4); mctx.fillRect(a - 0.6, b + 1.2, 1.2, 1.2); }
   { const [a, b] = toMM(...CAMP); mctx.strokeStyle = '#c99a5b'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(a, b, 10 * mmScale + 1, 0, 7); mctx.stroke(); }
   const [pa, pb] = toMM(player.x, player.z);
   mctx.save(); mctx.translate(pa, pb); mctx.rotate(-player.heading + Math.PI);
@@ -659,6 +693,28 @@ function gotoBoss(flagKey) { location.assign(flagKey === 'none' ? './boss.html' 
 let prepP = null;
 const prepareOnce = (cb) => (prepP ||= boss.prepare(cb));
 const TRAILHEAD_R = 3.2;
+// ---------------- 任務追蹤：每幀給 quests.js 的世界狀態、追蹤框、小地圖記號 ----------------
+let questMarks = [], questT = 0, questHtml = '';
+function questWorld() {
+  const ready = !Object.keys(missingFor(CR.inv)).length;
+  return {
+    px: player.x, pz: player.z,
+    npc: (k) => { const n = npcs.list.find((m) => m.key === k); return n && !n.mv.hidden ? [n.n.group.position.x, n.n.group.position.z] : null; },
+    inn: world.town?.inn ? { bed: world.town.inn.points.bed.p, board: world.town.inn.points.board.p } : {},
+    landmarks: LANDMARKS, trailhead: trailhead ? [trailhead.x, trailhead.z] : null,
+    atTrailhead: player.active && nearTrailhead(), matsReady: ready, matText: matText(), crafted: !!CR.crafted
+  };
+}
+function updateQuests(dt, W) {
+  if (BOSS_PAGE) return;
+  quests.update(W);
+  questT -= dt;
+  if (questT > 0 && !quests.dirty) return;
+  questT = 0.25;
+  questMarks = quests.markers(W);
+  const h = quests.html(W);
+  if (h !== questHtml) { questHtml = h; $('questBox').innerHTML = h; }
+}
 function nearTrailhead() { return !!trailhead && !hallMode && Math.hypot(player.x - trailhead.x, player.z - trailhead.z) < TRAILHEAD_R; }
 function showBossEnd(r) {
   if (r.won) {                                       // 朔牙的常規掉落裡有兩種逆鬃素材：收進背包
@@ -1524,7 +1580,9 @@ function frame() {
   scenery.update(t, wctx);
   props.update(t, wctx);
   grassland.update(t, wctx);
-  npcs.update(t, dt, { ...wctx, px: player.x, py: heightAt(player.x, player.z), pz: player.z });
+  const qW = questWorld();
+  npcs.update(t, dt, { ...wctx, px: player.x, py: heightAt(player.x, player.z), pz: player.z, hour: sky ? DAY.hours : skyClock.time.hours, q: quests, inn, stormText: stormForecast(), crafted: !!CR.crafted, matsReady: qW.matsReady, matText: qW.matText });
+  updateQuests(dt, qW);
   updateCamera(dt);
   updateSky(t, dt);
   updateLighting(dt);
@@ -1544,7 +1602,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { inn, grassland, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { inn, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }

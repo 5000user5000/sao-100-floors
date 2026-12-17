@@ -17,7 +17,7 @@ export function loadSave() {
  */
 export function createInn(inn, hooks) {
   const door = inn.door;
-  const D = { open: 0, want: 0, farT: 0 };
+  const D = { open: 0, want: 0, farT: 0, hold: 0 };
   let inside = false, panel = null;
   const $ = (id) => document.getElementById(id);
 
@@ -100,7 +100,7 @@ export function createInn(inn, hooks) {
   function open(kind) {
     panel = kind; render();
     $('innPanel').classList.add('show');
-    hooks.onOpen?.();
+    hooks.onOpen?.(kind);
   }
   function close() {
     if (!panel) return;
@@ -116,7 +116,9 @@ export function createInn(inn, hooks) {
     inn.paneMat.emissiveIntensity = 0.03 + 0.37 * day;
     inside = isInside(px, pz);
     // 門：動畫、碰撞（開到一半以上才讓人過）、玩家走遠 4 秒自動關
-    D.open += (D.want - D.open) * Math.min(1, dt * 5);
+    // NPC 進出時替他們開門（hold 秒內保持開著，不改玩家自己的開／關）
+    D.hold = Math.max(0, D.hold - dt);
+    D.open += (Math.max(D.want, D.hold > 0 ? 1 : 0) - D.open) * Math.min(1, dt * 5);
     door.leaf.rotation.y = D.open * 1.62;
     door.col.off = D.open > 0.55;
     const dd = Math.hypot(px - door.pos.x, pz - door.pos.z);
@@ -151,6 +153,8 @@ export function createInn(inn, hooks) {
 
   return {
     update, nearest, promptHtml, toggleDoor, open, close, clampCamera, isInside,
+    /** NPC 走到門邊時呼叫：門自己打開一會兒；回傳門是否已經開到能過。 */
+    holdDoor(sec = 1.2) { D.hold = Math.max(D.hold, sec); return door.col.off; },
     get inside() { return inside; }, get panel() { return panel; }, get doorOpen() { return D.want; },
     stash
   };

@@ -222,3 +222,18 @@ body.hall #craftStrip .mat,body.hall #craftStrip .lbl,body.hall #craftStrip .wpn
 #craftCard .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 #craftCard button:disabled{opacity:.4;cursor:not-allowed}
 body.clean #craftStrip,body.clean #gatherPrompt,body.bird #gatherPrompt,body.bird #gatherHold{visibility:hidden}
+/* 任務追蹤框（quests.js）：L 收起／展開，淨景時跟著 #title 一起隱藏 */
+#questBox{margin-top:8px;padding:7px 10px 6px;border-radius:6px;background:rgba(10,14,18,.62);border:1px solid rgba(255,214,120,.28);font-size:12.5px;line-height:1.45;cursor:pointer;max-width:330px;pointer-events:auto}
+#questBox .qh{display:flex;align-items:center;gap:6px;color:#ffd98a;font-weight:600;letter-spacing:.05em}
+#questBox .qh em{font-style:normal;font-weight:400;opacity:.75;font-size:11.5px}
+#questBox .qh kbd{margin-left:auto;font-size:10.5px;opacity:.7}
+#questBox ul{list-style:none;margin:4px 0 0;padding:0}
+#questBox li{margin:3px 0;padding-left:13px;position:relative}
+#questBox li::before{content:'◆';position:absolute;left:0;top:1px;font-size:9px;color:#ffd24a}
+#questBox li b{font-weight:600;color:#f3ead8}
+#questBox li span{display:block;opacity:.85;font-size:12px}
+#questBox li s{opacity:.5}
+#questBox li.done{opacity:.45}#questBox li.done::before{content:'✔';color:#9fd89a}
+#questBox.q-min ul{display:none}
+body.hall #questBox{display:none}
+#toast.good{border-color:#9fd89a;color:#d8f5d0}
