@@ -156,9 +156,9 @@ async function mount() {
     function selectInteraction() {
         if (near(...SPOTS.exit, 4.5))
             return 11;
-        if (near(...SPOTS.brake, 4.3))
+        if (progress.story < 4 && near(...SPOTS.brake, 4.3))
             return 10;
-        if (near(...SPOTS.worker))
+        if (progress.story < 3 && near(...SPOTS.worker))
             return 9;
         if (near(...SPOTS.shortcut))
             return 8;
@@ -205,7 +205,7 @@ async function mount() {
         if (progress.story === 2)
             return '沿配重槽找到工人，解開吊籠';
         if (progress.story === 3)
-            return '處理巡守機械，拉下制動柄';
+            return combat.canAdvance() ? '拉下配重井制動柄' : '擊敗配重井東側的失控監工';
         return party.bossLive ? '擊敗守層者・星穹鋼鐵帝王' : '穿過配重井，進入鋼冠殿';
     }
     function interact(i) {
@@ -299,12 +299,12 @@ async function mount() {
                     progress.story = 3;
                     progress.coins += 60;
                     persist();
-                    hud.message('失蹤的工人回到平台。東邊還有一台失控監工。', 4.1);
+                    hud.message('工人已回到平台。' + objectives(), 4.1);
                 }
                 break;
             case 10:
                 if (progress.story < 3 || !combat.canAdvance()) {
-                    hud.message('先救出工人並擊敗東側監工，才能安全釋放制動。');
+                    hud.message(objectives());
                     break;
                 }
                 if (progress.story === 3) {
