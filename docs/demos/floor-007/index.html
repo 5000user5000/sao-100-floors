@@ -703,7 +703,7 @@ backdrop.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); // �
 const ground = mesh(new THREE.CircleGeometry(73, 72), mat.beach, 0, -0.08, 0); // 沙面縮至護岸外緣（82→73），與海面北緣z=70只重疊護岸下、不再大面積互穿
 ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
 // 石地廣場環：城區地面以石地為主，沙只留外圈海濱，降低沙漠佔比。
-const plaza = mesh(new THREE.RingGeometry(44.5, 68, 72), mat.stone, 0, 0.02, 0); // 與ground高差0.03→0.10，消除整片Z-fighting
+const plaza = mesh(new THREE.RingGeometry(44.5, 68, 72), mat.stone, 0, 0.1, 0); // 與ground高差0.03→0.10，消除整片Z-fighting
 plaza.rotation.x = -Math.PI / 2; plaza.castShadow = false;
 
 // 鬥技場：Ø42m 戰鬥面、三層看台、外圈水溝。
