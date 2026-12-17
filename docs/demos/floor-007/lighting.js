@@ -2,6 +2,8 @@
 // eye/slope 法線重建＋14 點黃金角接觸 AO＋四分之一解析 bloom＋白牆防過曝曲線＋暗角。
 // 場景先繪進帶 DepthTexture 的 RT（WebGL2 MSAA，UnsignedByte，同 main），再以全螢幕 grade shader 輸出。
 // 降級鏈：coast 管線 → 共用 aincrad-lighting → 直繪；eco 直接直繪。badge 明示狀態，不黑畫面。
+// 光影機制借鑑（2026-12-17）：AO 距離截斷與 mood uniform 借 floor-001 aincrad-lighting 的做法
+// （該管線受 floor-041 啟發，credit: @michaelthwan）；只借機制，本層色票與常夏設定不變，不搬資產。
 export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier = null) {
   const ecoParam = new URLSearchParams(location.search).get('eco');
   const lowEnd = Math.min(innerWidth, innerHeight) < 480 && (navigator.hardwareConcurrency || 8) <= 4;
@@ -10,7 +12,8 @@ export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier =
   // 未傳入時沿用舊判定，行為不變。
   const eco = perfTier ? perfTier.eco : (ecoParam === '1' || (ecoParam !== '0' && lowEnd));
   const mobileTier = Boolean(perfTier?.mobile);
-  let postDisabled = false; // FPS 降檔 L1：後處理全關直繪，只降不升
+  let postDisabled = false; // FPS 降檔 L1：後處理全關直繪；連續快視窗達標可由 restorePost 恢復（遲滯見 perf-tier.js）
+  let mood = 'afternoon'; // afternoon／dawn／dusk／warning，只切 uniform 換氣氛（借 aincrad setMood 機制）
   let coast = null;      // { render(), resize(), setNight() }
   let pipeline = null;   // aincrad 降級管線
   let night = false;
@@ -47,6 +50,8 @@ export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier =
     const stretch = { value: new THREE.Vector2(2 / camera.projectionMatrix.elements[0], 2 / camera.projectionMatrix.elements[5]) };
     const frustum = { value: new THREE.Vector2(camera.near, camera.far) };
     const dusk = { value: night ? 1 : 0 };
+    const dawn = { value: mood === 'dawn' ? 1 : 0 };
+    const warning = { value: mood === 'warning' ? 1 : 0 };
     const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const quadGeo = new THREE.PlaneGeometry(2, 2);
     const vs = 'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -71,7 +76,7 @@ export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier =
       varying vec2 coord;
       uniform sampler2D picture, depth, light;
       uniform vec2 texel, stretch, frustum;
-      uniform float dusk;
+      uniform float dusk, dawn, warning;
       float zAt(vec2 uv){
         float d=texture2D(depth,uv).r;
         return frustum.x*frustum.y/(frustum.y+d*(frustum.x-frustum.y));
@@ -83,7 +88,7 @@ export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier =
       }
       float contact(){
         vec3 p=eye(coord);
-        if(-p.z>95.) return 1.;
+        if(-p.z<.25||-p.z>110.) return 1.; // AO 距離截斷：近處與天空遠景略過，省成本也免髒化
         vec3 n=normalize(cross(slope(p,vec2(texel.x,0.)),slope(p,vec2(0.,texel.y))));
         float r=clamp(-p.z*.079,.21,1.96), occ=0.;
         float init=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583))))*3.;
@@ -96,7 +101,7 @@ export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier =
           occ+=max(0.,dot(n,d)/dist-.106)*(1.-smoothstep(0.,r,dist));
           dir=mat2(-.73739,.67549,-.67549,-.73739)*dir;
         }
-        return 1.-min(.62,occ*.15)*(1.-smoothstep(45.,95.,-p.z));
+        return 1.-min(.62,occ*.15)*(1.-smoothstep(54.,110.,-p.z));
       }
       void main(){
         vec3 c=texture2D(picture,coord).rgb;
@@ -108,19 +113,22 @@ export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier =
         glow/=12.;
         float ao=contact();
         c*=mix(vec3(.94,.96,1.),vec3(1.),ao)*ao;
-        c+=glow*(.145+.24*dusk)*(1.-c*.81);
+        c+=glow*(.145+.24*dusk+.08*warning)*(1.-c*.81);
         c=pow(max(vec3(0.),c),vec3(.45455));
         c=mix(c,c*c*(3.-2.*c),.23);
         c+=vec3(.021,.025,.06)*(1.-c)*(1.-.56*dusk);
         c*=vec3(.996,1.,1.01); // grade 往海濱冷白靠，不再加暖
+        c*=mix(vec3(1.),vec3(1.03,.99,.94),dawn); // dawn 微暖只在 mood 明示時
+        c*=mix(vec3(1.),vec3(1.02,.96,.96),warning); // warning 微紅警戒，不改常夏底色
         vec2 rv=coord-.5; c*=1.033-.362*dot(rv,rv);
         gl_FragColor=vec4(c,1.);
       }`, {
         picture: { value: surface.texture }, depth: { value: surface.depthTexture },
-        light: { value: lightRT.texture }, frustum, dusk, texel, stretch
+        light: { value: lightRT.texture }, frustum, dusk, dawn, warning, texel, stretch
       });
     const curSize = new THREE.Vector2();
     let nightMix = night ? 1 : 0;
+    let dawnMix = dawn.value, warningMix = warning.value;
     const syncSize = () => {
       renderer.getDrawingBufferSize(curSize);
       if (surface.width !== curSize.x || surface.height !== curSize.y) {
@@ -136,6 +144,9 @@ export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier =
         syncSize();
         nightMix += ((night ? 1 : 0) - nightMix) * 0.06;
         dusk.value = nightMix;
+        dawnMix += ((mood === 'dawn' ? 1 : 0) - dawnMix) * 0.06;
+        warningMix += ((mood === 'warning' ? 1 : 0) - warningMix) * 0.06;
+        dawn.value = dawnMix; warning.value = warningMix;
         renderer.setRenderTarget(surface);
         renderer.render(scene, camera);
         renderer.setRenderTarget(lightRT);
@@ -155,49 +166,70 @@ export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier =
     return p;
   }
 
+  // 啟動期先定管線色調：非 eco 預設走 coast 線性光，在材質建立前就切 NoToneMapping，
+  // coast 就緒時 applyToneMapping(0) 為 no-op，不再全場景 needsUpdate 重編譯；
+  // 只有 coast＋aincrad 雙失敗降級直繪時才切回 ACES（一次重編譯，罕見路徑）。
+  if (!eco) renderer.toneMapping = 0;
+  let readyResolve;
+  const ready = new Promise((resolve) => { readyResolve = resolve; });
   if (eco) {
     setBadge('光影 eco（效能模式）', 'eco');
+    readyResolve('eco');
   } else {
     setBadge('光影載入中…', 'loading');
     initCoast()
       .then((c) => {
-        if (postDisabled) return; // 降檔已先發生：不把後處理接回來
-        coast = c; applyToneMapping(0); setBadge(mobileTier ? '光影 coast ON（mobile）' : '光影 coast ON', 'coast');
+        coast = c; // 降檔已先發生也先快取，restorePost 時直接接回，不重建管線
+        if (!postDisabled) { applyToneMapping(0); setBadge(mobileTier ? '光影 coast ON（mobile）' : '光影 coast ON', 'coast'); }
+        readyResolve('coast');
       }) // 0 = THREE.NoToneMapping（線性光）
       .catch((err) => {
-        if (postDisabled) return;
         console.warn('[floor-007] coast 光影接入失敗，降級 aincrad 管線', err);
-        return initAincrad().then((p) => { if (!postDisabled) { pipeline = p; setBadge('光影 ON', 'on'); } });
+        return initAincrad().then((p) => { pipeline = p; if (!postDisabled) setBadge('光影 ON', 'on'); readyResolve('on'); });
       })
       .catch((err) => {
         console.warn('[floor-007] aincrad-lighting 接入失敗，降級直繪', err);
         coast = null; pipeline = null;
         applyToneMapping(savedToneMapping);
         setBadge('光影 fallback', 'fallback');
+        readyResolve('fallback');
       });
   }
   return {
-    get active() { return Boolean(coast || pipeline); },
-    // FPS 降檔 L1：關後處理改直繪（ACES 切回），只降不升；載入中的管線也不再接回。
+    ready, // 管線定案 promise：index 等它（附逾時）才跑第一幀，loading 畫面撐住等待
+    get active() { return !postDisabled && Boolean(coast || pipeline); },
+    // FPS 降檔 L1：關後處理改直繪（ACES 切回）；管線保留快取供恢復，不重建。
     downgradePost() {
       if (postDisabled) return;
       postDisabled = true;
-      coast = null;
-      pipeline = null;
       applyToneMapping(savedToneMapping);
       renderer.setRenderTarget(null);
       setBadge('光影降檔直繪（效能）', 'downgraded');
     },
+    // FPS 升檔回到 L0：接回快取管線（coast 優先）；eco 或管線未就緒時維持直繪。
+    restorePost() {
+      if (!postDisabled || eco) return;
+      postDisabled = false;
+      if (coast) { applyToneMapping(0); setBadge(mobileTier ? '光影 coast ON（mobile）' : '光影 coast ON', 'coast'); }
+      else if (pipeline) setBadge('光影 ON', 'on');
+      else setBadge('光影載入中…', 'loading');
+    },
+    // mood 只切 uniform（afternoon／dawn／dusk／warning）；本層預設 afternoon、夜間 dusk。
+    setMood(next) {
+      if (!['afternoon', 'dawn', 'dusk', 'warning'].includes(next)) return;
+      mood = next;
+      night = next === 'dusk';
+      try { pipeline?.setMood(next); } catch { /* mood 為增強層 */ }
+    },
     setNight(next) {
-      night = next;
-      try { pipeline?.setMood(night ? 'dusk' : 'afternoon'); } catch { /* mood 為增強層 */ }
+      this.setMood(next ? 'dusk' : 'afternoon');
     },
     resize(w, h) {
       try { coast?.resize(w, h); } catch { /* coast resize 為增強層 */ }
       try { pipeline?.resize?.(w, h); } catch { /* pipeline resize 為增強層 */ }
     },
     render() {
-      if (coast) {
+      if (!postDisabled && coast) {
         try { coast.render(); return; }
         catch (err) {
           console.warn('[floor-007] coast render 失敗，降級直繪', err);
@@ -207,7 +239,7 @@ export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier =
           setBadge('光影 fallback', 'fallback');
         }
       }
-      if (pipeline) {
+      if (!postDisabled && pipeline) {
         try { pipeline.render(scene); return; }
         catch (err) {
           console.warn('[floor-007] pipeline.render 失敗，降級直繪', err);
