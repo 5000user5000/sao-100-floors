@@ -1,11 +1,12 @@
 // F-10e：角色與動態物件（NPC、遊隼、冰晶、風向裝置）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=m6a2";
-import { TD_LIGHT, tdAttachLight, updateEmberPools } from "./lighting.js?v=m6a2";
-import { makeSurfaceMat, pbrMats } from "./materials.js?v=m6a2";
-import { raycaster, walkColliders } from "./collision.js?v=m6a2";
-import { cloudUniforms } from "./core/post.js?v=m6a2";
+import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=m6c";
+import { TD_LIGHT, tdAttachLight, updateEmberPools } from "./lighting.js?v=m6c";
+import { makeSurfaceMat, pbrMats } from "./materials.js?v=m6c";
+import { raycaster, walkColliders } from "./collision.js?v=m6c";
+import { cloudUniforms } from "./core/post.js?v=m6c";
+import { TIER_CFG } from "./tier.js?v=m6c";
 
 // S-10 第 4 節固定站位（座標一個都不能改）＋ 8 名一般客人（站桌端或圍爐，poseType 1，不新增坐姿）
 const TD_HALL_NPCS = {
@@ -318,6 +319,7 @@ function buildMotionActors() {
       }
     }
     motionSmokeMesh = sm;
+    if (!sm.instanceColor) sm.setColorAt(0, new THREE.Color(0, 0, 0)); // M-6c：遠的煙源不寫顏色也要先有 instanceColor，不然第一次寫的時候換 shader 變體
     motionGroup.add(sm);
   }
 
@@ -399,12 +401,33 @@ function buildMotionActors() {
       motionSteamParticles.push({ age: (i / STEAM_N) * 6.1, seed: ((i * 17 + 5) % 23) / 23, jx: (((i * 7) % 11) / 11 - 0.5) * 0.5, jz: (((i * 13) % 9) / 9 - 0.5) * 0.5 });
     }
     motionSteamMesh = st;
+    if (!st.instanceColor) st.setColorAt(0, new THREE.Color(0, 0, 0)); // 同上
     motionGroup.add(st);
     window.__td._steam = { mesh: st, mat: steamMat, particles: motionSteamParticles };
   }
 }
 
 const motionColorTmp = new THREE.Color();
+let smokeNear = null, smokeNearT = 0; // M-6c：每個煙源離相機夠近嗎（0.5 s 更新一次，遠了再靠近 10% 才算近）
+let steamFar = false, steamHidden = false;
+// M-6c：low／mobile／minimal 走路時，離大廳 120 m 外蒸氣不算（回到 108 m 內才恢復）
+function steamSkip() {
+  const far = TIER_CFG?.cull?.steam;
+  if (!far || ctx.mode !== "walk") { steamFar = false; return false; }
+  const d = Math.hypot(camera.position.x - 40.0, camera.position.z - 840.0);
+  steamFar = steamFar ? d > far / 1.1 : d > far;
+  if (!steamFar) return false;
+  if (!steamHidden) {
+    steamHidden = true;
+    motionDummy.position.set(0, 0, 0);
+    motionDummy.scale.set(0, 0, 0);
+    motionDummy.updateMatrix();
+    for (let i = 0; i < motionSteamParticles.length; i++) motionSteamMesh.setMatrixAt(i, motionDummy.matrix);
+    motionSteamMesh.instanceMatrix.needsUpdate = true;
+  }
+  return true;
+}
+
 function updateMotion(dt) {
   const enabled = (window.__td?.post?.motion !== false);
   if (motionGroup) motionGroup.visible = enabled;
@@ -463,12 +486,39 @@ function updateMotion(dt) {
     ws.sockMesh.rotation.x = -tiltRad;
   }
 
-  // 4. 暖爐煙
+  // 4. 暖爐煙（M-6c：low／mobile／minimal 走路時，離相機太遠的煙源不算也不畫）
   if (motionSmokeMesh && motionSmokeParticles.length > 0) {
     const life = isGust ? 3.6 : 6.0;
     const driftMult = isGust ? 2.0 : 1.0;
+    const smokeFar = TIER_CFG?.cull?.smoke;
+    if (smokeFar && ctx.mode === "walk") {
+      smokeNearT -= dt;
+      if (!smokeNear || smokeNearT <= 0) {
+        smokeNearT = 0.5;
+        smokeNear ??= new Array(motionSmokeSources.length).fill(true);
+        for (let k = 0; k < motionSmokeSources.length; k++) {
+          const src = motionSmokeSources[k];
+          const d = Math.hypot(camera.position.x - src.x, camera.position.y - src.y, camera.position.z - src.z);
+          smokeNear[k] = smokeNear[k] ? d <= smokeFar : d <= smokeFar / 1.1;
+        }
+      }
+    } else if (smokeNear) smokeNear.fill(true);
+    let smokeDirty = false;
     for (let i = 0; i < motionSmokeParticles.length; i++) {
       const p = motionSmokeParticles[i];
+      if (smokeNear && !smokeNear[p.srcIdx]) {
+        if (!p.hid) { // 遠的：只寫一次零大小，之後不算、不上傳
+          p.hid = true;
+          motionDummy.position.set(0, 0, 0);
+          motionDummy.scale.set(0, 0, 0);
+          motionDummy.updateMatrix();
+          motionSmokeMesh.setMatrixAt(i, motionDummy.matrix);
+          smokeDirty = true;
+        }
+        continue;
+      }
+      p.hid = false;
+      smokeDirty = true;
       p.age += dt;
       if (p.age >= life) p.age = p.age % life;
       const u = p.age / life;
@@ -485,12 +535,17 @@ function updateMotion(dt) {
       motionColorTmp.setRGB(0.22 * (1.0 - u), p.seed, 0.0);
       motionSmokeMesh.setColorAt(i, motionColorTmp);
     }
-    motionSmokeMesh.instanceMatrix.needsUpdate = true;
-    if (motionSmokeMesh.instanceColor) motionSmokeMesh.instanceColor.needsUpdate = true;
+    if (smokeDirty) {
+      motionSmokeMesh.instanceMatrix.needsUpdate = true;
+      if (motionSmokeMesh.instanceColor) motionSmokeMesh.instanceColor.needsUpdate = true;
+    }
   }
 
   // 4b. TD-4l-3 熱湯蒸氣（12 片；y_abs 1.9 → 8，生命 6.1 s）
-  if (motionSteamMesh && motionSteamParticles.length > 0) {
+  if (motionSteamMesh && motionSteamParticles.length > 0 && steamSkip()) {
+    // M-6c：離大廳太遠，整組蒸氣跳過（零大小只寫一次）
+  } else if (motionSteamMesh && motionSteamParticles.length > 0) {
+    steamHidden = false;
     const sm = (t0, t1, x) => { const u = Math.min(1, Math.max(0, (x - t0) / (t1 - t0))); return u * u * (3 - 2 * u); };
     for (let i = 0; i < motionSteamParticles.length; i++) {
       const p = motionSteamParticles[i];
@@ -640,6 +695,7 @@ function buildIceMotes() {
   scene.add(iceMotesPoints);
 }
 
+let iceFrame = 0;
 function updateIceMotes(dt, w) {
   if (!iceMotesPoints) buildIceMotes();
   const camR = Math.hypot(camera.position.x, camera.position.z);
@@ -648,7 +704,8 @@ function updateIceMotes(dt, w) {
   if (!show) return;
 
   const isGust = w.gust > 0.5;
-  iceMotesPoints.geometry.setDrawRange(0, isGust ? ICE_COUNT : 750);
+  const iceN = isGust ? ICE_COUNT : 750; // M-6c：只算、只上傳實際要畫的數量
+  iceMotesPoints.geometry.setDrawRange(0, iceN);
   iceMotesMat.uniforms.uPixelRatio.value = renderer.getPixelRatio();
 
   const speedMult = isGust ? 1.6 : 1.0;
@@ -666,17 +723,27 @@ function updateIceMotes(dt, w) {
     return r - h;
   };
 
-  for (let i = 0; i < ICE_COUNT; i++) {
+  // low／mobile／minimal：每幀只算一半粒子的雜訊位移（另一半下一幀補，位移乘 2 倍 dt），位置每幀都照新的相機重寫
+  const stag = TIER_CFG?.cull ? 2 : 1;
+  iceFrame++;
+  const dtE = dt * stag;
+  for (let i = 0; i < iceN; i++) {
     const idx = i * 3;
     const ox = iceMotesOffsets[idx];
     const oy = iceMotesOffsets[idx + 1];
     const oz = iceMotesOffsets[idx + 2];
+    if (stag === 2 && ((i ^ iceFrame) & 1)) {
+      iceMotesPos[idx] = cx + ox;
+      iceMotesPos[idx + 1] = cy + oy;
+      iceMotesPos[idx + 2] = cz + oz;
+      continue;
+    }
     const tx = tdNoise3JS(ox * 0.15 + tNow * 0.7, oy * 0.15, oz * 0.15) * 0.8;
     const ty = tdNoise3JS(oy * 0.15, oz * 0.15 + tNow * 0.6, ox * 0.15) * 0.8;
     const tz = tdNoise3JS(oz * 0.15, ox * 0.15, oy * 0.15 + tNow * 0.7) * 0.8;
-    const nx = wrap(ox + (vxBase + tx) * dt, 40.0);
-    const ny = wrap(oy + ty * dt, 12.0);
-    const nz = wrap(oz + (vzBase + tz) * dt, 40.0);
+    const nx = wrap(ox + (vxBase + tx) * dtE, 40.0);
+    const ny = wrap(oy + ty * dtE, 12.0);
+    const nz = wrap(oz + (vzBase + tz) * dtE, 40.0);
     iceMotesOffsets[idx] = nx;
     iceMotesOffsets[idx + 1] = ny;
     iceMotesOffsets[idx + 2] = nz;
@@ -684,7 +751,10 @@ function updateIceMotes(dt, w) {
     iceMotesPos[idx + 1] = cy + ny;
     iceMotesPos[idx + 2] = cz + nz;
   }
-  iceMotesPoints.geometry.attributes.position.needsUpdate = true;
+  const iceAttr = iceMotesPoints.geometry.attributes.position;
+  iceAttr.clearUpdateRanges();
+  iceAttr.addUpdateRange(0, iceN * 3);
+  iceAttr.needsUpdate = true;
 }
 
 // TD-3f：遠空掠風隼剪影（1 InstancedMesh，6 隻 × 2 翼 = 12 實例）
@@ -1217,8 +1287,35 @@ function syncAllNpcMatrices() {
   for (const m of Object.values(npcMeshes)) m.instanceMatrix.needsUpdate = true;
 }
 
+// M-6c：整組被關掉（M-6a 的距離裁剪）時不算走動，只累積時間；再出現時一次補算，走到的位置跟一直在算的一樣，不會瞬移
+let npcSkipDt = 0;
+function npcCatchUp(total) {
+  for (let left = Math.min(total, 1800); left > 1e-6;) {
+    const dt = Math.min(0.25, left);
+    left -= dt;
+    for (let i = 0; i < npcSpecs.length; i++) {
+      const s = npcSpecs[i];
+      if (!s.walker) continue;
+      if (s.turnRem > 0.0) {
+        s.turnRem = Math.max(0.0, s.turnRem - dt);
+        const u = 1.0 - s.turnRem / 0.8;
+        const fromYaw = s.dir > 0 ? Math.PI : 0.0;
+        const toYaw = s.dir > 0 ? 0.0 : Math.PI;
+        s.yaw = fromYaw + (toYaw - fromYaw) * u;
+        continue;
+      }
+      s.z += s.dir * s.speed * dt;
+      if (s.z >= s.maxZ) { s.z = s.maxZ; s.dir = -1; s.turnRem = 0.8; }
+      else if (s.z <= s.minZ) { s.z = s.minZ; s.dir = 1; s.turnRem = 0.8; }
+      s.phase = (s.phase + (Math.PI * 2.0 * s.speed / 1.40) * dt) % (Math.PI * 2.0);
+    }
+  }
+}
+
 function updateNPCs(dt, w) {
   if (!npcMeshes) buildNPCs();
+  if (npcGroup && !npcGroup.visible) { npcSkipDt += dt; return; }
+  if (npcSkipDt > 0) { const t = npcSkipDt; npcSkipDt = 0; npcCatchUp(t); }
   npcUniforms.uNpcTime.value = cloudUniforms.uTime.value;
   npcUniforms.uWindDirX.value = w.dirX;
   npcUniforms.uWindDirZ.value = w.dirZ;

@@ -1,8 +1,8 @@
 // F-10b：光照（TD_LIGHT 的 ShaderChunk 修補、燈、光池、屋頂遮蔽烘焙、日夜）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
-import { camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state } from "./core/ctx.js?v=m6a2";
-import { TIER } from "./tier.js?v=m6a2";
+import { camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state } from "./core/ctx.js?v=m6c";
+import { TIER } from "./tier.js?v=m6c";
 
 // M-5b：low／mobile／minimal 用便宜的光照（屋頂遮蔽 4 次取樣、積雪遮蔽 1 次、PCF 陰影、炭盆先剔除）。開機定案，之後不變
 const TD_LIGHT_LITE = TIER.tier === "low" || TIER.tier === "mobile" || TIER.tier === "minimal";

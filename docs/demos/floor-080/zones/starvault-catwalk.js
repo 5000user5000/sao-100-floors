@@ -1,5 +1,5 @@
 // F-10f：starvault-catwalk。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
-import { ctx } from "../core/ctx.js?v=m6a2";
+import { ctx } from "../core/ctx.js?v=m6c";
 
 export default {
   id: "starvault-catwalk",

@@ -1,9 +1,9 @@
 // F-10f：主底板：地表分區常數和地面細節 LOD。從 index.html 原樣搬來。
 import * as THREE from "three";
-import { ctx, state } from "../core/ctx.js?v=m6a2";
-import { tdAttachLight } from "../lighting.js?v=m6a2";
-import { makeSurfaceMat, pbrMats } from "../materials.js?v=m6a2";
-import { TIER_CFG } from "../tier.js?v=m6a2";
+import { ctx, state } from "../core/ctx.js?v=m6c";
+import { tdAttachLight } from "../lighting.js?v=m6c";
+import { makeSurfaceMat, pbrMats } from "../materials.js?v=m6c";
+import { TIER_CFG } from "../tier.js?v=m6c";
 
 // 抄自 map.yaml ground_surfaces，YAML 改了要同步
 const GROUND_REGIONS = {

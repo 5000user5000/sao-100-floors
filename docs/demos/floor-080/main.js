@@ -10,24 +10,24 @@ import { launchLinkStartLogin } from "../../shared/link-start-login.js";
 import { createPropLoader } from "./prop-loader.js";
 import { AincradClock, jstToMs, starInfo, getStarCatalog } from "../../shared/sky/sky-core.js";
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
-import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=m6a2";
-import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m6a2";
-import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdPropLoader } from "./materials.js?v=m6a2";
-import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, cloudPassDue, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=m6a2";
-import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, startCloudNoise, sunElevationDeg } from "./sky.js?v=m6a2";
-import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=m6a2";
-import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=m6a2";
-import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=m6a2";
-import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=m6a2";
-import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=m6a2";
-import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=m6a2";
-import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=m6a2";
-import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townSilhouetteGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m6a2";
-import { updateGroundDetailLOD } from "./zones/main-slab.js?v=m6a2";
-import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=m6a2";
-import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=m6a2";
-import { FIELD_FALLBACK } from "./zones/fields.js?v=m6a2";
-import { createQuickTwins } from "./core/quickmat.js?v=m6a2";
+import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=m6c";
+import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=m6c";
+import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdPropLoader } from "./materials.js?v=m6c";
+import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, cloudPassDue, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=m6c";
+import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, startCloudNoise, sunElevationDeg } from "./sky.js?v=m6c";
+import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=m6c";
+import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=m6c";
+import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=m6c";
+import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=m6c";
+import { downVec, raycaster, tdHallAddBox, tdHallBoxes, tdHallCollide, walkColliders } from "./collision.js?v=m6c";
+import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=m6c";
+import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=m6c";
+import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townSilhouetteGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=m6c";
+import { updateGroundDetailLOD } from "./zones/main-slab.js?v=m6c";
+import { EMBER_LISTS, detectSubZone, zoneProbe } from "./zones/registry.js?v=m6c";
+import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=m6c";
+import { FIELD_FALLBACK } from "./zones/fields.js?v=m6c";
+import { createQuickTwins } from "./core/quickmat.js?v=m6c";
 // F-10b：lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
   emberLists: { get: () => EMBER_LISTS },
@@ -1481,7 +1481,28 @@ function shadowNeedsRedraw(key) {
   return true;
 }
 
-function stepSimulation(dt) {
+// M-6c：地面查詢。包在原本的射線外面的一層快取：水平位置（1 cm）和高度（1 cm）都沒變、沒有在下落、
+// 灰盒碰撞清單沒變時，直接用上次的結果；任何傳送、清單變動、_tdHoverLock 切換都用 invalidateGround() 清掉。F-1a 之後改這個函式的內容，名稱和快取保留
+const groundCache = { valid: false, x: 0, z: 0, y: 0, n: -1, hit: null };
+function invalidateGround() { groundCache.valid = false; }
+window.__td.invalidateGround = invalidateGround;
+function groundAt(x, z, yFoot) {
+  const c = groundCache;
+  const qx = Math.round(x * 100), qz = Math.round(z * 100), qy = Math.round(yFoot * 100);
+  if (c.valid && player.velY === 0 && qx === c.x && qz === c.z && qy === c.y && walkColliders.length === c.n) return c.hit;
+  raycaster.set(_rayFrom.set(x, yFoot + 1.2, z), downVec);
+  raycaster.far = 25;
+  const hits = raycaster.intersectObjects(walkColliders, false);
+  c.valid = true; c.x = qx; c.z = qz; c.y = qy; c.n = walkColliders.length;
+  c.hit = hits.length > 0 ? hits[0].point.y : null;
+  return c.hit;
+}
+
+// M-6c：每幀只跑一次的東西（動畫、風、警示燈、計時）用整幀的 dt；只有玩家移動和重力分子步（stepWalk）
+let warnRedOn = null; // 警示燈目前寫進去的亮暗，沒變就不重寫
+let _colMs = 0;
+window.__td.colTime = 0;
+function stepFrame(dt) {
   cloudUniforms.uTime.value += dt;
   const targetLampW = state.isDayMode ? 0.0 : 70.0;
   if (Math.abs(TD_LIGHT.uTdLampW.value - targetLampW) > 0.001) {
@@ -1495,11 +1516,14 @@ function stepSimulation(dt) {
   if (window.__td) window.__td.motionMs = performance.now() - _tM0;
   if (townWarnLightsMesh && townWarnRedIndices.length > 0 && townWarnLightsMesh.instanceColor) {
     const redOn = (cloudUniforms.uTime.value % 1.0) < 0.5;
-    const col = redOn ? TOWN_RED_ON_COLOR : TOWN_RED_OFF_COLOR;
-    for (let k = 0; k < townWarnRedIndices.length; k++) {
-      townWarnLightsMesh.setColorAt(townWarnRedIndices[k], col);
+    if (redOn !== warnRedOn) { // 亮暗切換時才寫、才上傳
+      warnRedOn = redOn;
+      const col = redOn ? TOWN_RED_ON_COLOR : TOWN_RED_OFF_COLOR;
+      for (let k = 0; k < townWarnRedIndices.length; k++) {
+        townWarnLightsMesh.setColorAt(townWarnRedIndices[k], col);
+      }
+      townWarnLightsMesh.instanceColor.needsUpdate = true;
     }
-    townWarnLightsMesh.instanceColor.needsUpdate = true;
   }
   windClock = (windClock + dt) % 40.0;
   const revSign = (windClock < 20.0) ? 1.0 : -1.0;
@@ -1538,7 +1562,12 @@ function stepSimulation(dt) {
     windGeo.attributes.position.needsUpdate = true;
   }
 
+}
+
+// M-6c：玩家移動、重力、掉出世界。每個子步一次
+function stepWalk(dt) {
   if (mode !== "walk") return;
+  const _tC0 = performance.now();
 
   const speed = (keys["ShiftLeft"] || keys["ShiftRight"]) ? RUN_SPEED : WALK_SPEED;
   const fwd = _fwd.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
@@ -1566,11 +1595,8 @@ function stepSimulation(dt) {
   if (state._tdHoverLock) {
     player.velY = 0;
   } else if (walkColliders.length > 0) {
-    raycaster.set(_rayFrom.set(player.pos.x, player.pos.y + 1.2, player.pos.z), downVec);
-    raycaster.far = 25;
-    const hits = raycaster.intersectObjects(walkColliders, false);
-    if (hits.length > 0) {
-      const groundY = hits[0].point.y;
+    const groundY = groundAt(player.pos.x, player.pos.z, player.pos.y);
+    if (groundY !== null) {
       const targetY = groundY + EYE_H;
       if (player.pos.y <= targetY + 0.6) {
         player.pos.y = targetY;
@@ -1589,9 +1615,15 @@ function stepSimulation(dt) {
     const sp = spawnPoints.gate;
     player.pos.set(sp.pos[0], sp.pos[1], sp.pos[2]);
     player.velY = 0;
+    invalidateGround();
     showToast("墜入雲海！已傳送回轉移門廣場");
   }
+  _colMs += performance.now() - _tC0;
+}
 
+// M-6c：藥水、湯、失溫計。每幀一次用整幀的 dt
+function stepStatus(dt) {
+  if (mode !== "walk") return;
   if (state.potionRem > 0) {
     state.potionRem = Math.max(0, state.potionRem - dt);
     if (state.potionRem === 0) document.getElementById("btnPotion").classList.remove("active");
@@ -1620,6 +1652,16 @@ function stepSimulation(dt) {
   hypo = Math.max(0, Math.min(720, hypo + rate * dt));
   window.__lastHypoRate = rate;
 }
+
+// M-6c：一幀的模擬。動畫等用整幀 dt 一次；玩家移動和重力照 50 ms 以內分子步；狀態（失溫等）一次
+function runSim(subDt, steps) {
+  _colMs = 0;
+  stepFrame(subDt * steps);
+  for (let i = 0; i < steps; i++) stepWalk(subDt);
+  stepStatus(subDt * steps);
+  window.__td.colTime = _colMs;
+}
+window.__td.runSim = (rawDt) => { const n = Math.max(1, Math.ceil(rawDt / 0.05)); runSim(rawDt / n, n); }; // 量測用：自己指定 dt 推進模擬
 
 let fpsFrames = 0;
 let fpsAccum = 0;
@@ -1695,7 +1737,7 @@ renderer.setAnimationLoop((now) => {
   const steps = Math.max(1, Math.ceil(rawDt / 0.05));
   const subDt = TD_FREEZE ? 0 : rawDt / steps;
   if (TD_FREEZE) cloudUniforms.uTime.value = TD_FREEZE_T;
-  for (let i = 0; i < steps; i++) stepSimulation(subDt);
+  runSim(subDt, steps);
   updateDrawDistance(rawDt);
 
   const cw = windClock < 20.0;
