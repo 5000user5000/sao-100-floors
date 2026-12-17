@@ -134,3 +134,22 @@ items:
     cost_chips: 100000           # provisional，economy-spec 既有
     stock_limit: 1
     stats: "未定，等維護者對兌換量級表態再補，不先給數值"
+  - id: "gear_fire_cloak_casino"
+    code_id: "cloak"
+    name_zh: "抗火披風"
+    type: "equipment"
+    slot: "cloak"
+    fire_resist_tier: 1.0
+    source: "賭場兌換櫃"
+    cost_chips: 800
+    alternative_paths: ["gear_fire_cloak_tribra"]
+    tradable: false
+  - id: "gear_fire_cloak_tribra"
+    name_zh: "耐熱披風・特里布拉製"
+    type: "equipment"
+    slot: "cloak"
+    fire_resist_tier: 0.85
+    source: "特里布拉村瑪莉娜製備"
+    recipe: {material_heat_leather: 6, material_vine_fiber: 4, spice_heat_resistant: 2}
+    requires: {cook_skill_min: 40, location: "特里布拉村"}
+    tradable: false
