@@ -2,7 +2,7 @@
 
 English: [README.en.md](README.en.md)
 
-全塔共用的角色數值計算：屬性、負重、攻速倍率、體力、飢餓與疲勞、裝備耐久、Arms Blast、異常狀態。規格見 RFC [`rfcs/0008-character-stats-and-stamina.md`](../../../rfcs/0008-character-stats-and-stamina.md)，討論在 Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)。
+全塔共用的角色數值計算：屬性、負重、攻速倍率、體力、飢餓與疲勞、裝備耐久、Arms Blast、異常狀態。規格見 RFC [`rfcs/0009-character-stats-and-stamina.md`](../../../rfcs/0009-character-stats-and-stamina.md)，討論在 Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)。
 
 **純邏輯**：不依賴 three.js、不碰 DOM、沒有亂數，所有函式都不修改輸入。瀏覽器、Node、Web Worker 都能用。**選用**：沒接入的樓層照常運作。
 

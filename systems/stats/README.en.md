@@ -2,7 +2,7 @@
 
 中文：[README.md](README.md)
 
-Specification: RFC [`rfcs/0008-character-stats-and-stamina.md`](../../rfcs/0008-character-stats-and-stamina.md) (Traditional Chinese); discussion in Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315). Code: [`docs/shared/stats/`](../../docs/shared/stats/README.en.md).
+Specification: RFC [`rfcs/0009-character-stats-and-stamina.md`](../../rfcs/0009-character-stats-and-stamina.md) (Traditional Chinese); discussion in Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315). Code: [`docs/shared/stats/`](../../docs/shared/stats/README.en.md).
 
 | File | Contents |
 |---|---|

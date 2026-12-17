@@ -2,7 +2,7 @@
 
 中文：[README.md](README.md)
 
-Tower-wide character stat logic: attributes, carry load, attack speed, stamina, hunger and fatigue, equipment durability, Arms Blast and status effects. Specification: RFC [`rfcs/0008-character-stats-and-stamina.md`](../../../rfcs/0008-character-stats-and-stamina.md) (Traditional Chinese); discussion in Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315).
+Tower-wide character stat logic: attributes, carry load, attack speed, stamina, hunger and fatigue, equipment durability, Arms Blast and status effects. Specification: RFC [`rfcs/0009-character-stats-and-stamina.md`](../../../rfcs/0009-character-stats-and-stamina.md) (Traditional Chinese); discussion in Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315).
 
 **Pure logic**: no three.js, no DOM, no randomness, and no function mutates its inputs. It runs in the browser, Node and Web Workers. **Opt-in**: floors that do not use it keep working as before.
 

@@ -1,5 +1,5 @@
 ---
-rfc_id: "RFC-0008" # 討論見 Issue #315。0001–0004、0006 已使用，0005 是 #364、0007 是 #405 的草案，所以先用下一個空號；維護者要改號時，檔名、rfc_id、標題和 5 個連到這裡的連結會一起改
+rfc_id: "RFC-0009" # 討論見 Issue #315。0001–0004、0006 已使用，0005 是 #364、0007 是 #405、0008 是 #441 的草案，所以先用下一個空號；維護者要改號時，檔名、rfc_id、標題和 5 個連到這裡的連結會一起改
 title: "角色數值與體能系統（Character Stats & Stamina）：負重、耐久、攻速、體力與異常狀態的資料規格"
 author: "@jeffery0103"
 status: "Draft" # Draft | Under Review | Accepted | Rejected | Superseded
@@ -20,7 +20,7 @@ affects:
   - ".github/workflows/validate.yml（新增 stats 檢查工作）"
 ---
 
-# RFC-0008：角色數值與體能系統（Character Stats & Stamina）
+# RFC-0009：角色數值與體能系統（Character Stats & Stamina）
 
 > 討論：Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)；開放討論的各點已由[維護者 2026-12-16 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/315#issuecomment-7774541346)（原則：核心公式定案、其餘透過 `stats-rules.yaml` 可組態、不破壞既有樓層），本版已照定案修改，定案對照見 §5。作者在 Discord 詢問過，目前還沒有人負責角色數值與體能系統，所以先在本倉庫把它補齊。目標不是重寫戰鬥，而是把**已經寫在文件裡、但沒有公式或沒有機器可讀格式**的部分補齊，讓各層 3D demo 不必各自發明 HP、體力與耐久。
 >
