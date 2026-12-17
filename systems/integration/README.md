@@ -37,7 +37,7 @@ status: integration_guide
 
 **只給樓層編號的開發任務**。先核對入口和索引，再選第一個能在遊戲裡驗證的接入缺口。先讀樓層契約。若有已追蹤的入口卻在磁碟缺失，先用 `git show HEAD:路徑`、`git ls-files -t` 和 git status 區分稀疏簽出與使用者刪除。只在完整可寫的入口工作，不覆蓋刪除、不另建同名檔。資料樓層按其交付範圍處理。
 
-- **先定適用性**。每入口核對全部 S/X。來源明文要求才標必接，附依據和觸發條件。首要處理現行必接缺口、資料及輸入風險。不可降級成原型規避義務。
+- **先定適用性**。每入口核對全部 S/X。來源明文要求才標必接，附依據和觸發條件。明列「模組缺口」及「行為風險」兩欄。優先接通現行必接項目，保護資料及輸入。不可降級成原型規避義務。
 - **再選實作**。已可操控的探索場景，檢查進場、設定和離場是否完整。若缺進場或玩家身分流程，優先評估 S01。若已有零散聲音、天空或畫面選項，優先用 S02 把它們接到可操作的選單。技術相容、情境適用且沒有等價功能時，優先主動引入既有模組，接通一個完整操作後再加新劇情。這是開發建議。保留原有快速入口、離線需求與等價自製方案，不為湊數強塞登入或重複 UI。新編號按同樣規則選用。
 - **驗證差異**。記下原版本的入口、缺失、預期及判據。回報區分首次接入、改善既有、沿用、自訂、不適用。首次接入須證明原入口沒有該模組、新版有真實呼叫、使用者能觸發效果、退出後可恢復。純程式檢查無法確認效果時保留 PENDING。
 
@@ -75,7 +75,7 @@ status: integration_guide
 可用 `shared/link-start-login.js`。舊 prototypes/link-start 引擎範例已被 Seed SDK 取代，與此登入不同。遮罩可能晚於 Promise 完成才移除，焦點恢復須核對 DOM。在啟用玩家控制前等待 `launchLinkStartLogin({floorNumber:Number(n),floorTitle,allowCustomId:true,muted:true})`，結果為 `{playerId,skipped}`。使用 Promise 或 `onComplete` 單一完成路徑。`sao_player_id` 是本機顯示名稱，不是授權依據。驗首次、自訂、略過、重入與卸載後不重複控制。G05 要求共用 LINK START。原型無登入只豁免本項，繼續查 S06、S08。
 
 ### S02　系統選單、HUD、偏好
-可用 `shared/aincrad-ui/{README.md,menu.css,menu.js}`。樓層樣式後引入 CSS。每頁一個原生 dialog，`createMenu(dialog,tabs,floor)` → `menu.render({id,html,info})` → `dialog.showModal()`。例如 tabs 為 `{settings:["設定","SYSTEM"]}`，id 為 settings。只傳可信 HTML，外來文字用 textContent。由樓層處理 data-action、返回、關閉與恢復焦點。`settingsPanel`、`syncSettings`、`paintVolume` 只管畫面。同步改引擎與偏好，音量 0–100 轉 0–1。驗重整、換頁和返回後的顯示值、實際增益與畫質。按 systems/cardinal/README.md §3 對照裝備狀態、物品結晶、技能、組隊公會、地圖任務及訊息好友。只顯示實際支援的操作，不得捏造連線狀態。G05 光學 HUD 另驗。觸控 HUD 與系統選單分工，勿把預覽頁當遊戲實作。
+可用 `shared/aincrad-ui/{README.md,menu.css,menu.js}`。樓層樣式後引入 CSS。每頁一個原生 dialog，`createMenu(dialog,tabs,floor)` → `menu.render({id,html,info})` → `dialog.showModal()`。例如 tabs 為 `{settings:["設定","SYSTEM"]}`，id 為 settings。只傳可信 HTML，外來文字用 textContent。由樓層處理 data-action、返回、關閉與恢復焦點。`settingsPanel`、`syncSettings`、`paintVolume` 只管畫面。syncSettings 需要完整設定 DOM，局部介面自行同步。同步改引擎與偏好，音量 0–100 轉 0–1。驗重整、換頁和返回後的顯示值、實際增益與畫質。按 systems/cardinal/README.md §3 對照裝備狀態、物品結晶、技能、組隊公會、地圖任務及訊息好友。只顯示實際支援的操作，不得捏造連線狀態。G05 光學 HUD 另驗。觸控 HUD 與系統選單分工，勿把預覽頁當遊戲實作。
 
 相容性參考。F028、032 沿用 F1/interface.css，保留既有樣式與層疊順序，檢查 dialog 遮擋。以上跨層引用不是新增的全塔義務。
 
@@ -113,7 +113,7 @@ F040 分別沿用 F1/audio-engine.js 的 SaoAudioEngine 和 town-audio.js 的 To
 F028、032 共享 F1/palette.js 的 mountBar、readSlot、highlight，F028 另用 practice.js 的 createPractice。mountBar 依賴 #hud-layer，readSlot(event.code) 用 != null 保留第 0 格。檢查查詢字串，?v=1 與 ?v=2 會建不同實例。先核對 f001.palette.v1 與 f001.practice.v1 的既有讀寫契約，避免重設跨層快捷欄，驗重入後按鍵只觸發一次。以上跨層引用不是新增的全塔義務。
 
 ### S12　美術、模型與場景
-讀 `ART_DIRECTION_BIBLE.md`、`lore/STRATA_BIBLE.md`、`assets/README.md` 及本層環境。1 單位 1 公尺，Y 向上。建物可查 `F1/env-model-loader.js` 的 loadEnvGlb，確認 ./models/env/ 與空值回退。共用 PBR 查 `F1/textures/pbr/`。漫反射 sRGB，法線、粗糙度等資料圖 NoColorSpace。檢查材質、尺度、接地、碰撞、LOD、陰影、局部風格、作者與逐件授權。共享快取按所有權釋放。圖片 ≤500 KB，GLB 按 CI ≤3 MB。超過 1 MB 的新增 GLB 見 E08，Gold 的 WebP 與手冊 KTX2 要求不同，遇衝突列明適用對象，勿擅自豁免。
+讀 `ART_DIRECTION_BIBLE.md`、`lore/STRATA_BIBLE.md`、`assets/README.md` 及本層環境。1 單位 1 公尺，Y 向上。建物可查 `F1/env-model-loader.js` 的 loadEnvGlb，確認 ./models/env/ 與空值回退，成功才掛載 result.group。共用 PBR 查 `F1/textures/pbr/`。漫反射 sRGB，法線、粗糙度等資料圖 NoColorSpace。檢查材質、尺度、接地、碰撞、LOD、陰影、局部風格、作者與逐件授權。共享快取按所有權釋放。圖片 ≤500 KB，GLB 按 CI ≤3 MB。超過 1 MB 的新增 GLB 見 E08，Gold 的 WebP 與手冊 KTX2 要求不同，遇衝突列明適用對象，勿擅自豁免。
 
 F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參數與貼圖所有權，驗重入材質未失效。以上跨層引用不是新增的全塔義務。
 
