@@ -26,9 +26,14 @@ const read = name => readFileSync(new URL(name, import.meta.url))
 const text = name => read(name).toString('utf8').replaceAll('\r\n', '\n')
 const kit = name => new Uint8Array(read('kit/' + name))
 const index = JSON.parse(text('catalog/entries.json'))
-const draft = text('../monsters.md')
+const draft = text('catalog/monsters.md')
 const rows = articles(draft, index)
-const titles = floorNames(text('../../INDEX.md'))
+const titles = floorNames(text('../../floors/INDEX.md'))
+test('發布資料與樓層原稿同步，若有變更請執行 node docs/creature-library/sync.mjs', () => {
+  assert.deepEqual(JSON.parse(text('catalog/floors.json')), [...titles])
+  assert.ok(draft === text('../../floors/floor-032/monsters.md'))
+})
+
 const hare = rows.find(row => row.ref === reference)
 const { files } = await template(undefined, kit)
 const zip = floor => archive(files, settings(floor))
@@ -191,7 +196,7 @@ test('兩層 ZIP 共用全部來源，只更換末筆放置設定和 ZIP 目錄'
 })
 test('兩個實際入口仍可唯一定位試接步驟與引擎版本', () => {
   for (const [floor, spec] of Object.entries(floors)) {
-    const folder = '../../../docs/demos/floor-' + floor + '/'
+    const folder = '../demos/floor-' + floor + '/'
     const r = recipe(floor)
     const main = text(folder + r.entry)
     for (const marker of [r.tick, r.start]) assert.equal(main.split(marker).length, 2, marker)
