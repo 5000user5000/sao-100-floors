@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -1912,6 +1913,54 @@ class TestRound8FrontmatterAndFallback(Base):
         self.assertEqual(extra["a\u0085b"], "nel-key")
         self.assertEqual(extra["a b"], "space-key")
         self.assertEqual(extra["nested"]["k\u0085"], "nel")
+
+
+class TestRound10JunctionProbabilityCycle(Base):
+    def test_windows_junction_in_fallback_is_refused(self):
+        d = write_floor(self.floors)
+        notes = d / "notes"
+        notes.mkdir()
+        (notes / "outside.txt").write_text("outside source root\n", encoding="utf-8")
+        flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+        real_lstat = os.lstat
+        target = os.path.abspath(str(notes))
+
+        def fake_lstat(path, *args, **kwargs):
+            result = real_lstat(path, *args, **kwargs)
+            if os.path.abspath(os.fspath(path)) == target:
+                return mock.Mock(st_mode=result.st_mode, st_file_attributes=flag)
+            return result
+
+        with mock.patch.object(cf, "HAVE_DIR_FD", False), \
+                mock.patch.object(cf.os, "lstat", side_effect=fake_lstat):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertIn("notes: a reparse point/junction", text)
+        self.assertNotIn("outside.txt", text)
+        self.assertFalse(self.out.exists())
+
+    def test_huge_finite_probability_is_refused_without_crashing(self):
+        env = yaml.safe_load(yaml.safe_dump(ENV))
+        env["climate"]["weather_cycle"] = [{"state": "clear", "probability": 1.0e308}]
+        write_floor(self.floors, env=env)
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(any("probability" in d for d in floor.differences), floor.differences)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertNotIn("Traceback", text)
+
+    def test_cyclic_yaml_alias_in_extras_is_refused(self):
+        d = write_floor(self.floors)
+        meta_text = yaml.safe_dump(README_META, allow_unicode=True, sort_keys=False).rstrip("\n")
+        (d / "README.md").write_text(
+            "---\n" + meta_text + "\ncyclic: &loop\n  self: *loop\n---\n" + README_BODY,
+            encoding="utf-8")
+        floor = cf.read_floor(d)
+        self.assertTrue(any("cyclic YAML alias" in x for x in floor.differences), floor.differences)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertIn("cyclic YAML alias", text)
+        self.assertNotIn("RecursionError", text)
 
 
 if __name__ == "__main__":

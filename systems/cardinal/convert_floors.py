@@ -267,6 +267,9 @@ def _open_read_beneath(path: Path) -> int:
             os.close(parent_fd)
     # Fallback for platforms without descriptor-relative calls. O_NOFOLLOW may also be absent there: check the
     # candidate with lstat before and after opening and refuse any symlink, or any substitution between the checks.
+    bad_reparse = _first_reparse_point(path)
+    if bad_reparse:
+        raise OSError(errno.ELOOP, f"reparse point/junction refused: {bad_reparse}")
     before = os.lstat(path)
     if stat.S_ISLNK(before.st_mode):
         raise OSError(errno.ELOOP, f"symlink refused (no O_NOFOLLOW): {path}")
@@ -381,7 +384,12 @@ def check_weather(env: dict, out: list[str]) -> None:
     cycle = climate.get("weather_cycle") if isinstance(climate, dict) else None
     if not isinstance(cycle, list) or not all(isinstance(w, dict) and is_number(w.get("probability")) for w in cycle):
         return                                    # validation already said what is wrong
-    cents = [round(w["probability"] * 100) for w in cycle]
+    probabilities = [w["probability"] for w in cycle]
+    if any(p <= 0 or p > 1 for p in probabilities):
+        out.append(f"{CONVERTER_LIMIT} environment.yaml: climate.weather_cycle[].probability: "
+                   "must be hundredths above 0 that add up to 1")
+        return
+    cents = [round(p * 100) for p in probabilities]
     if any(abs(w["probability"] * 100 - c) > 1e-6 or c <= 0 for w, c in zip(cycle, cents)) or sum(cents) != 100:
         out.append(f"{CONVERTER_LIMIT} environment.yaml: climate.weather_cycle[].probability: "
                    "must be hundredths above 0 that add up to 1")
@@ -565,8 +573,37 @@ def validate_environment(env: dict, out: list[str]) -> None:
             _text_field(s, "note", f"sensory_details.olfactory_scents[{i}]", out, required=True)
 
 
+def _has_cycle(value) -> bool:
+    """Whether a parsed YAML value contains a recursive alias (a cycle through dicts/lists)."""
+    done: set[int] = set()
+    active: set[int] = set()
+
+    def walk(node) -> bool:
+        if not isinstance(node, (dict, list)):
+            return False
+        ident = id(node)
+        if ident in active:
+            return True
+        if ident in done:
+            return False
+        active.add(ident)
+        try:
+            children = node.values() if isinstance(node, dict) else node
+            if any(walk(child) for child in children):
+                return True
+        finally:
+            active.discard(ident)
+        done.add(ident)
+        return False
+
+    return walk(value)
+
+
 def _add_extras(floor: Floor, rel: str, extra: dict) -> None:
     if not extra:
+        return
+    if _has_cycle(extra):
+        floor.differences.append(f"{CONVERTER_LIMIT} {rel}: extra fields contain a cyclic YAML alias; refused")
         return
     floor.extra_fields[rel] = extra
 
@@ -653,6 +690,9 @@ def _walk_dir_path(entry: Path, rel: str, floor: Floor) -> None:
         try:
             if item.is_symlink():
                 floor.differences.append(f"{CONVERTER_LIMIT} {child}: a link (this converter reads no links)")
+            elif _is_reparse_point(Path(item.path)):
+                floor.differences.append(
+                    f"{CONVERTER_LIMIT} {child}: a reparse point/junction (this converter reads no links)")
             elif item.is_dir(follow_symlinks=False):
                 _walk_dir_path(Path(item.path), child, floor)
             elif item.is_file(follow_symlinks=False):
@@ -669,9 +709,12 @@ def _walk_dir_path(entry: Path, rel: str, floor: Floor) -> None:
 def _preserve_path(entry: Path, rel: str, floor: Floor) -> None:
     """Copy one unknown file or directory tree unchanged, refusing links; report every read error by relative path."""
     try:
-        st = os.stat(entry, follow_symlinks=False)
+        st = os.lstat(entry)
     except OSError as e:
         floor.differences.append(f"{CONVERTER_LIMIT} {rel}: cannot be inspected ({e.strerror or type(e).__name__})")
+        return
+    if _stat_is_reparse_point(st):
+        floor.differences.append(f"{CONVERTER_LIMIT} {rel}: a reparse point/junction (this converter reads no links)")
         return
     if stat.S_ISLNK(st.st_mode):
         floor.differences.append(f"{CONVERTER_LIMIT} {rel}: a link (this converter reads no links)")
@@ -789,6 +832,35 @@ def _decode_source(raw: bytes, rel: str, diff: list[str]) -> str | None:
     except UnicodeDecodeError:
         diff.append(f"{SOURCE_CONTRACT} {rel}: cannot be decoded (UnicodeDecodeError)")
         return None
+
+
+def _stat_is_reparse_point(st) -> bool:
+    """Windows reparse point (junction/symlink) attribute; only platforms that expose st_file_attributes."""
+    if not hasattr(st, "st_file_attributes"):
+        return False
+    return bool(st.st_file_attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
+
+
+def _is_reparse_point(path: Path) -> bool:
+    try:
+        return _stat_is_reparse_point(os.lstat(path))
+    except OSError:
+        return False
+
+
+def _first_reparse_point(path: Path) -> str | None:
+    """First component of `path` that is a Windows reparse point (checked with lstat on every component)."""
+    p = Path(os.path.abspath(str(path)))
+    cur = Path(p.anchor) if p.anchor else Path()
+    for part in p.parts[1:]:
+        cur = cur / part
+        try:
+            st = os.lstat(cur)
+        except OSError:
+            return None
+        if _stat_is_reparse_point(st):
+            return str(cur)
+    return None
 
 
 def _first_symlink_ancestor(path: Path) -> str | None:
@@ -955,6 +1027,10 @@ def _scan_floor_path(path: Path, floor: Floor) -> dict:
     """Path-based fallback for platforms without descriptor-relative calls."""
     diff = floor.differences
     scan = {"readme": None, "env": None, "npcs": [], "quests": [], "passthrough": {}, "present": set()}
+    bad_reparse = _first_reparse_point(path)
+    if bad_reparse:
+        diff.append(f"{CONVERTER_LIMIT} {path.name}: reparse point/junction in source path {bad_reparse}")
+        return scan
     try:
         top_entries = sorted(path.iterdir(), key=lambda p: p.name)
     except OSError as e:
@@ -965,6 +1041,9 @@ def _scan_floor_path(path: Path, floor: Floor) -> dict:
         scan["present"].add(rel)
         if entry.is_symlink():
             diff.append(f"{CONVERTER_LIMIT} {rel}: a link (this converter reads no links)")
+            continue
+        if _is_reparse_point(entry):
+            diff.append(f"{CONVERTER_LIMIT} {rel}: a reparse point/junction (this converter reads no links)")
             continue
         if rel in IGNORED_DIRS:
             if not entry.is_dir():
@@ -983,6 +1062,8 @@ def _scan_floor_path(path: Path, floor: Floor) -> dict:
                 crel = f"{rel}/{child.name}"
                 if child.is_symlink():
                     diff.append(f"{CONVERTER_LIMIT} {crel}: a link (this converter reads no links)")
+                elif _is_reparse_point(child):
+                    diff.append(f"{CONVERTER_LIMIT} {crel}: a reparse point/junction (this converter reads no links)")
                 elif child.is_dir():
                     _preserve_path(child, crel, floor)
                 elif child.is_file():
@@ -1040,6 +1121,10 @@ def read_floor(path: Path, root: Path | None = None) -> Floor:
     bad_ancestor = _first_symlink_ancestor(root) or _first_symlink_ancestor(path)
     if bad_ancestor:
         diff.append(f"{CONVERTER_LIMIT} {path.name}: symlink in source path ancestor {bad_ancestor}")
+        return floor
+    bad_reparse = _first_reparse_point(root) or _first_reparse_point(path)
+    if bad_reparse:
+        diff.append(f"{CONVERTER_LIMIT} {path.name}: reparse point/junction in source path ancestor {bad_reparse}")
         return floor
     if path.is_symlink() or not path.is_dir():
         diff.append(f"{SOURCE_CONTRACT} {path.name}: must be a directory, not a link")
@@ -2329,6 +2414,10 @@ def main(argv: list[str] | None = None) -> int:
     bad_source_ancestor = _first_symlink_ancestor(floors_dir)
     if bad_source_ancestor:
         print(f"error: --floors path has a symlink ancestor: {bad_source_ancestor}", file=sys.stderr)
+        return 2
+    bad_source_reparse = _first_reparse_point(floors_dir)
+    if bad_source_reparse:
+        print(f"error: --floors path has a reparse point/junction: {bad_source_reparse}", file=sys.stderr)
         return 2
     manifest_path = floors_dir.parent / "world-pack.yaml"
     try:

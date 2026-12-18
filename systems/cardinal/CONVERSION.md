@@ -62,7 +62,7 @@ cd /path/to/seed-pack && seed preview zones/floor-002
 ```
 
 - **找 SDK 的順序**：`--seed-sdk PATH` → 環境變數 `SEED_SDK` → `systems/cardinal/` 底下任何一個含有 `sdk/python/theseed-pack/src` 的子目錄（包含釘版副本 `systems/cardinal/seed/`）。都找不到時結束碼 2；只想看轉出來的檔案可以加 `--no-audit`（但沒有稽核就沒有裁判）。
-- **平台與來源開檔**：明訂可信來源根（`--floors`，預設 repo 的 `floors/`）；先拒絕來源路徑上的任何符號連結祖先，再從此根描述符逐層開啟樓層／`npcs/`／`quests/`／extras 與 manifest（`O_NOFOLLOW`、`O_NONBLOCK`、`O_NOCTTY` 並先 fstat 確認一般檔案，FIFO／裝置不會阻塞）。不支援 dir_fd 的平台（例如部分 Windows 環境）會退回路徑檢查＋末端 `O_NOFOLLOW`／非阻塞與一般檔案檢查；若連 `O_NOFOLLOW` 也沒有，fallback 會在開檔前後各做一次 `lstat`，葉端是符號連結或開檔期間被替換就明確拒收（manifest 與所有經 fallback 開啟的來源檔都一樣）。上層目錄被同時替換的競態保護仍較弱；這是已知的平台降級限制。
+- **平台與來源開檔**：明訂可信來源根（`--floors`，預設 repo 的 `floors/`）；先拒絕來源路徑上的任何符號連結祖先，再從此根描述符逐層開啟樓層／`npcs/`／`quests/`／extras 與 manifest（`O_NOFOLLOW`、`O_NONBLOCK`、`O_NOCTTY` 並先 fstat 確認一般檔案，FIFO／裝置不會阻塞）。不支援 dir_fd 的平台（例如部分 Windows 環境）會退回路徑檢查＋末端 `O_NOFOLLOW`／非阻塞與一般檔案檢查；若連 `O_NOFOLLOW` 也沒有，fallback 會在開檔前後各做一次 `lstat`，葉端是符號連結或開檔期間被替換就明確拒收（manifest 與所有經 fallback 開啟的來源檔都一樣）。fallback 另對來源路徑每個元件檢查 Windows `st_file_attributes` 的 `FILE_ATTRIBUTE_REPARSE_POINT`，目錄 junction 也明確拒收（只有在平台提供 `st_file_attributes` 時檢查）。上層目錄被同時替換的競態保護仍較弱；這是已知的平台降級限制。
 - **結束碼**：`0` 所有要求的樓層都轉成功、且嚴格稽核通過（或在 `--no-audit` 下完整寫入）；`1` 有樓層被拒收，或稽核失敗；`2` 用法錯誤（參數、找不到 SDK、`--out` 不安全、寫入錯誤）。
 - **輸出安全**：`--out` 必須不存在或是空目錄；非空目錄只有在加了 `--force`、而且目錄裡有轉換器留下的 `.cardinal-converter` 標記檔時才會被替換。`--out` 不得含 `..` 路徑元件；`--out` 本身或裡面有任何符號連結就拒絕；`--out` 不能和 `floors/` 重疊。建立父目錄後、稽核後與正式替換前都會比對同一個目標身分與內容快照；搬移舊輸出後再驗證備份物件的身分／marker／快照，驗證不符就復原並中止，不會把後來出現的未標記目錄刪掉。替換在稽核通過後才發生；提交失敗時舊輸出保持原樣或依上述規則安全復原／回報備份位置（rollback 失敗時舊包可能只在備份位置，報告會寫明）。轉換器只讀 `floors/` 與 `world-pack.yaml`，從不修改它們。用白話說：`--out` 是「轉換器要建立的新資料夾」；如果那裡已經有別人的檔案，轉換器不會刪它，除非你明確加 `--force` 且那是一個先前由轉換器產生、帶 `.cardinal-converter` 標記的輸出。
 - **確定性**：同樣的輸入，輸出逐位元組相同（沒有時間戳記、鍵的順序固定；暫存目錄名不進輸出）。
@@ -133,7 +133,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 | `smell.primary_notes`（Seed 必填） | `olfactory_scents[]` | 每項寫成「`source`：`note`」 |
 | `cycles` | `climate.base_temp_c.day`／`night` | 見下方「一天」 |
 
-**天氣**：Seed 每 30 分鐘從 `weather_cycle` 清單抽一個（以世界種子決定），所以機率換成重複次數（0.72／0.20／0.08 → 18／5／2）。因此機率必須是加總為 1 的百分位數（0.01 的倍數），每個 `state` 只出現一次。
+**天氣**：Seed 每 30 分鐘從 `weather_cycle` 清單抽一個（以世界種子決定），所以機率換成重複次數（0.72／0.20／0.08 → 18／5／2）。因此機率必須是有限、大於 0 且不超過 1、加總為 1 的百分位數（0.01 的倍數），每個 `state` 只出現一次；超出範圍的數值直接拒收，不進入換算。
 
 **一天**：轉換器把 Seed 的預設一日（`morning`／`afternoon`／`evening`／`night`）明確寫成 `cycles`，換上樓層自己的日夜溫；時段 id 不變。
 
@@ -143,7 +143,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 
 - **支援轉換的檔案**：`README.md`、`environment.yaml`、`npcs/*.md`、`quests/*.md`；`boss.md`、`audio.md` 原樣複製；`images/` 不複製。`npcs/`、`quests/` 內的 `.md` 檔名必須符合 Seed 的 `Path(name).suffix == ".md"` 規則（有可見 stem、不以 `.` 開頭、不是 `.`／`..`）；`.md`、`..md`、`a.MD` 等會被拒收並列明，不當成 extras 默默複製。
 - **其他檔案**：原樣複製進區域目錄，名稱不變，列在 `cardinal-extras.yaml` 的 `preserved_files` 與 CLI 輸出。**Seed 保留路徑例外**（拒收，大小寫不敏感）：任何深度的 `world-pack.yaml`、`environment.yaml`，頂層的 `README.md`、`cardinal-extras.yaml`、`personas/`、`zones/` 目錄，以及 `npcs/`、`quests/` 的大小寫別名（子目錄中的一般 README 類文件不在此限）。
-- **其他欄位**：放入 `cardinal-extras.yaml` 的 `extra_fields.<來源檔>`，保留原始巢狀樹狀結構（不是 dotted path）；含點號的頂層鍵與巢狀鍵不會碰撞。含 U+0085（NEL）的鍵與字串值輸出時強制使用雙引號跳脫，重新載入仍是原字元，不會被折成空格而與其他鍵碰撞。轉換器衍生的未映射資料另放在 `unmapped` 獨立區段（例如未映射的 `persona.daily_routine` 項目以 `{key, value}` 清單保存，不覆蓋作者鍵，也不以 `str()` 造成整數／字串鍵碰撞）。
+- **其他欄位**：放入 `cardinal-extras.yaml` 的 `extra_fields.<來源檔>`，保留原始巢狀樹狀結構（不是 dotted path）；含點號的頂層鍵與巢狀鍵不會碰撞；含循環 YAML alias 的 extras 以 `id` 偵測循環並拒收，不會遞迴爆掉。含 U+0085（NEL）的鍵與字串值輸出時強制使用雙引號跳脫，重新載入仍是原字元，不會被折成空格而與其他鍵碰撞。轉換器衍生的未映射資料另放在 `unmapped` 獨立區段（例如未映射的 `persona.daily_routine` 項目以 `{key, value}` 清單保存，不覆蓋作者鍵，也不以 `str()` 造成整數／字串鍵碰撞）。
 - **其他 YAML 區塊**：NPC 的 personas 以外 YAML 區塊原文保存在 `extra_fields.<npc>.yaml_blocks`（含 1 起始的 `block` 序號；解析／建構失敗另有 `parse_error`），並在 CLI 列出。fence 行尾可有空白，例如 `` ```yaml  ``。
 - 以上 extra 欄位與檔案都不會被 Seed runtime 讀取（保留路徑已被拒收把關），只是保留與供人查閱。
 
