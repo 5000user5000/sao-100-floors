@@ -406,13 +406,14 @@ export function createCasinoHall(THREE, opts = {}) {
   const { w: W, d: D, h: H } = HALL_CONFIG.size;
   // 材質快取：同 color/roughness/metalness/extra（含 map 身分）共用一份，
   // 減少 program 變體與狀態切換；本檔不就地改材質屬性，共用安全。
+  const matCacheOn = opts.matCache ?? !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('matcache') === '0');
   const matCache = new Map(); const texIds = new WeakMap(); let texSeq = 0;
   const M = (color, roughness = .6, metalness = 0, extra = {}) => {
     const { map, ...rest } = extra;
     let mapId = 0;
     if (map) { mapId = texIds.get(map) ?? ++texSeq; texIds.set(map, mapId); }
     const key = [color, roughness, metalness, mapId, JSON.stringify(rest)].join('|');
-    let m = matCache.get(key);
+    let m = matCacheOn ? matCache.get(key) : null;
     if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }); matCache.set(key, m); }
     return m;
   };
@@ -421,6 +422,7 @@ export function createCasinoHall(THREE, opts = {}) {
   // shadow caster 只留大件（柱/桌/櫃/牆體量級）：小裝飾/籌碼/牌/薄片投不出
   // 可辨陰影，卻每幀進 shadow map。判準：非平面幾何、最大邊 >=0.4m 且
   // 次大邊 >=0.12m（桌板/柱身過、桌腳/細桿/小件不過）。呼叫端仍可覆寫。
+  const shadowGateOn = opts.shadowGate ?? !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('shadowgate') === '0');
   const shadowWorthy = (geo) => {
     if (!geo || geo.type === 'PlaneGeometry' || geo.type === 'CircleGeometry') return false;
     if (!geo.boundingBox) geo.computeBoundingBox?.();
@@ -430,7 +432,7 @@ export function createCasinoHall(THREE, opts = {}) {
   };
   const add = (geo, material, x, y, z, parent = group) => {
     const m = new THREE.Mesh(geo, material); m.position.set(x, y, z);
-    m.castShadow = shadowWorthy(geo); m.receiveShadow = true; parent.add(m); return m;
+    m.castShadow = shadowGateOn ? shadowWorthy(geo) : true; m.receiveShadow = true; parent.add(m); return m; // ?shadowgate=0 rollback 全投射
   };
   // Lathe 旋轉體（mock 退化為圓台）
   const latheAdd = (points, material, x, y, z, parent = group, seg = 28) => {
@@ -930,6 +932,17 @@ export function createCasinoHall(THREE, opts = {}) {
   finalizeInstanced(THREE.OctahedronGeometry ? new THREE.OctahedronGeometry(.07) : sph(.07, 8), crystalMat, crystalXforms, false, true);
 
   const npcs = createCasinoNpcs(THREE); group.add(npcs.group);
+  // 靜態矩陣凍結：大廳件除轉盤(spinners)/輪盤球/NPC 外永不移動，
+  // matrixAutoUpdate=false 省逐幀矩陣更新（1657 mesh 遍歷成本）。
+  // ?hallfreeze=0 可 rollback 對照。
+  const hallFreeze = opts.hallFreeze ?? !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('hallfreeze') === '0');
+  if (hallFreeze) {
+    const dynamic = new Set([...spinners, rouletteBall].filter(Boolean));
+    group.traverse(o => {
+      for (let a = o; a; a = a.parent) if (a === npcs.group || dynamic.has(a)) return;
+      o.matrixAutoUpdate = false; o.updateMatrix();
+    });
+  }
   const eco = opts.eco ?? (typeof location !== 'undefined' && new URLSearchParams(location.search).get('eco') === '1');
   if (eco) { // eco 降級（見檔頭）：陰影關、點光源 3→1、裝飾 instanced 隱藏
     group.traverse(m => { if (m.isMesh) m.castShadow = false; if (m.userData?.ecoHide) m.visible = false; });

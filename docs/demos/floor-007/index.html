@@ -937,7 +937,20 @@ function rayHit(objects) {
 }
 let pointerStart = null;
 renderer.domElement.addEventListener('pointerdown', (event) => {
-  if (!explore.on && !hallInside) ensureHall().catch(() => {}); // 點擊賭場前先預建，同步建構不落在 pointerup 進廳路徑
+  // 預建條件：飛行/軌道點中賭場 proxy，或步行已接近正門（<18m）才預建；
+  // 任意 pointerdown（運鏡拖曳/點別處）不觸發同步建構，idle 預建仍作保底。
+  if (!hallInside && !chamberOpen && !casinoHall) {
+    let wantHall = false;
+    if (explore.on) wantHall = Math.hypot(explore.pos.x - HALL.cx, explore.pos.z - HALL.doorZ) < 18;
+    else {
+      const rect = renderer.domElement.getBoundingClientRect();
+      raycaster.setFromCamera(new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1), camera);
+      wantHall = rayHit([casinoProxy]);
+    }
+    if (wantHall) ensureHall().catch(() => {});
+  }
   pointerStart = { x: event.clientX, y: event.clientY, t: performance.now(), id: event.pointerId };
 });
 renderer.domElement.addEventListener('pointercancel', () => { pointerStart = null; });
@@ -1382,6 +1395,7 @@ function ensureHall() {
 // 不在廳內把室外件重新打開。光源保留（室內仍吃 sun/hemisphere 基底光）。
 let outdoorSnapshot = null;
 function setOutdoorHidden(hidden) {
+  if (hidden && new URLSearchParams(location.search).get('hallhide') === '0') return; // ?hallhide=0 rollback
   if (hidden) {
     if (outdoorSnapshot) return;
     outdoorSnapshot = [];
@@ -2280,7 +2294,10 @@ async function loadSkyEnvironment() {
 // ---- 效能：類別診斷 + 靜態分格合併/實例化（目標 calls 100-150，provisional）----
 // 只碰白名單靜態材質（白屋/賭場/鬥技場/大道）的小中型 mesh；動畫生物、NPC、Boss、
 // 密室、籠門、鐵盤、橫幅、水晶燈、透明/多材質/大件一律不碰，美術與互動不變。
+// 功能開關（rollback/對照量測）：?merge=0 停用靜態合批、?hallhide=0 停用進廳隱藏室外。
+const perfFlags = new URLSearchParams(location.search);
 const perfMergeStats = (() => {
+  if (perfFlags.get('merge') === '0') return { before: {}, after: {}, mergedMeshes: 0, mergedCells: 0, instancedMeshes: 0, instancedCells: 0, cells: [], beforeMeshes: 0, afterMeshes: 0, beforeTris: 0, afterTris: 0, disabled: true };
   const CELL = 90, MIN_GROUP = 2, MIN_INST = 4; // 合批擴大：格90m/門檻降，目標calls 100-150（文件預算風景<120戰鬥<150）
   const whitelist = new Set([mat.white, mat.cobalt, mat.roof, mat.stone, mat.windowGlow, mat.iron, mat.gold, mat.trunk, mat.facade, mat.beach, mat.arenaSand]);
   const excludeRoots = new Set([chamber, platform, casinoProxy, chamberMarker, terrainFx.group, seaFx.sea, skyFx.sky, ...gates, ...banners, ...crystalLights, ...braziers.map(b => b.flame), ...NPCS.map(n => n.group), ...(harbourBoats.boats||[]).map(b=>b.group), ...(gulls.gulls||[]).map(g=>g.group), ...(weather.clouds||[]).map(c=>c.group), monsters.crab, monsters.hound, grounding.group, friendlyAnimals.group, audience?.group, palms?.group].filter(Boolean));
@@ -2317,6 +2334,9 @@ const perfMergeStats = (() => {
     grp.bySig.get(sig).push(o);
   });
   const removed = new Set();
+  // 靜態候選件（白名單、非排除根）即使未被合併也不逐幀更新矩陣；
+  // 候選判定已排除動畫/生物/Boss 根，凍結安全。合併後被移除者凍結無副作用。
+  for (const o of candidates) { o.matrixAutoUpdate = false; o.updateMatrix(); }
   const finishCell = (obj, items) => { obj.castShadow = items[0].castShadow; obj.receiveShadow = items[0].receiveShadow;
     obj.matrixAutoUpdate = false; obj.updateMatrix();
     const box = new THREE.Box3().setFromObject(obj);
