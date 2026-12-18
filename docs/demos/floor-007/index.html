@@ -1288,12 +1288,13 @@ function togglePerfHud(force) {
 capPerfEl.onclick = () => togglePerfHud();
 
 // ---- 地圖介面（M）：拓撲示意＋地標＋玩家位置，中英（2026-12-17 用戶要求）----
-const mapUI=(()=>{const el=document.createElement('div');el.id='f007Map';el.style.cssText='position:fixed;inset:0;display:none;place-items:center;background:rgba(4,18,24,.72);z-index:60';el.innerHTML='<div style="display:grid;gap:10px;place-items:center"><canvas width="640" height="640" style="max-width:92vw;max-height:82vh;background:#0b2a33;border:2px solid #d9b45b;border-radius:12px"></canvas><div id="f007SkyTime" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:92vw" role="group" aria-label="天空時間"><button data-sky-time="morning" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🌅 早上</button><button data-sky-time="noon" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">☀️ 中午</button><button data-sky-time="golden" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🌇 黃昏</button><button data-sky-time="night" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🌙 夜晚</button><button data-sky-time="live" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🕐 實時 LIVE</button></div><button id="f007MapLife" style="min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🍲 生活技能・稀有魚圖鑑</button></div>';document.body.appendChild(el);const cv=el.querySelector('canvas'),ctx=cv.getContext('2d');let open=false;
+const mapUI=(()=>{const el=document.createElement('div');el.id='f007Map';el.style.cssText='position:fixed;inset:0;display:none;place-items:center;background:rgba(4,18,24,.72);z-index:60';el.innerHTML='<div style="display:grid;gap:10px;place-items:center"><canvas width="640" height="640" style="width:min(96vw,86vh);height:auto;background:#0b2a33;border:2px solid #d9b45b;border-radius:12px"></canvas><div id="f007SkyTime" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:92vw" role="group" aria-label="天空時間"><button data-sky-time="morning" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🌅 早上</button><button data-sky-time="noon" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">☀️ 中午</button><button data-sky-time="golden" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🌇 黃昏</button><button data-sky-time="night" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🌙 夜晚</button><button data-sky-time="live" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🕐 實時 LIVE</button></div><button id="f007MapLife" style="min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🍲 生活技能・稀有魚圖鑑</button></div>';document.body.appendChild(el);const cv=el.querySelector('canvas'),ctx=cv.getContext('2d');let open=false;
 // 全層地圖（示意）：底圖為整層樓面（城鎮/森林/塔/轉移門），demo 可走區
 // 只是全層內一小框。已實作地標用場景真座標投影（x 東、z 南、北=-z 上）；
 // 框外地區未實作，一律標未探索、不假裝可走。沃爾普塔無場景座標，
 // 依拓撲示意置西南，位置 provisional。
-const MAP_EXT=760, MAP_CX=-10, MAP_CZ=-25, MAP_S=640/MAP_EXT;
+// uyu：地圖加大（範圍 760->620 拉近，demo 區直徑 190->233px）
+const MAP_EXT=620, MAP_CX=-10, MAP_CZ=-25, MAP_S=640/MAP_EXT;
 const proj=(x,z)=>[320+(x-MAP_CX)*MAP_S,320+(z-MAP_CZ)*MAP_S];
 // 框外地標（真座標，LANDMARK_PADS）＋沃爾普塔示意點
 const LM_OUT=[[128,-118,'萊克西奧','Lexio','🏘️'],[-107,-98,'特里布拉','Tribra','🏘️'],[-60,-150,'哈林森林','Harin Forest','🌲'],
@@ -1312,13 +1313,13 @@ function drawCoast(){ // 海岸線：heightAt>海平面 -0.38 為陸，8m 網格
 function draw(){const en=window.__F007_MENU__?.lang==='en';ctx.clearRect(0,0,640,640);
 ctx.fillStyle='#0b2a33';ctx.fillRect(0,0,640,640);
 // 全層樓面底圖（示意圓盤，非可走邊界）
-const [fcx,fcy]=proj(MAP_CX,MAP_CZ),FR=300;
+const [fcx,fcy]=proj(MAP_CX,MAP_CZ),FR=306;
 ctx.fillStyle='#23483f';ctx.beginPath();ctx.arc(fcx,fcy,FR,0,7);ctx.fill();
 ctx.strokeStyle='#d9b45b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(fcx,fcy,FR,0,7);ctx.stroke();
 if(!coastCache)drawCoast();ctx.drawImage(coastCache,0,0);
 // 未探索壓暗＋斜紋：樓面內、demo 框外（even-odd）
-const [bx0,by0]=proj(-MAP_R,-MAP_R),[bx1,by1]=proj(MAP_R,MAP_R);
-ctx.save();ctx.beginPath();ctx.arc(fcx,fcy,FR,0,7);ctx.rect(bx0,by0,bx1-bx0,by1-by0);
+const [dcx,dcy]=proj(0,0),DR=MAP_R*MAP_S; // demo 框用圓形對齊可走半徑，方形角落會誤包框外地標（如特里布拉）
+ctx.save();ctx.beginPath();ctx.arc(fcx,fcy,FR,0,7);ctx.arc(dcx,dcy,DR,0,7);
 ctx.fillStyle='rgba(4,18,24,.52)';ctx.fill('evenodd');ctx.clip('evenodd');
 ctx.strokeStyle='rgba(255,255,255,.06)';ctx.lineWidth=6;
 for(let i=-640;i<640;i+=28){ctx.beginPath();ctx.moveTo(i,640);ctx.lineTo(i+640,0);ctx.stroke();}
@@ -1332,13 +1333,13 @@ road([[0,58],[0,-44]],4);road([[-42,62],[42,62]],3);
 ctx.strokeStyle='rgba(232,220,190,.85)';ctx.lineWidth=3;ctx.beginPath();const[ocx,ocy]=proj(0,0);ctx.arc(ocx,ocy,95.5*MAP_S,0,7);ctx.stroke();
 LM_OUT.forEach(([x,z])=>road([[0,0],[x,z]],2,[6,7]));
 // demo 可走區半透明框（目前活動範圍，邊界 r=MAP_R 內接）
-ctx.fillStyle='rgba(255,209,102,.13)';ctx.fillRect(bx0,by0,bx1-bx0,by1-by0);
-ctx.strokeStyle='#ffd166';ctx.lineWidth=3;ctx.strokeRect(bx0,by0,bx1-bx0,by1-by0);
+ctx.fillStyle='rgba(255,209,102,.13)';ctx.beginPath();ctx.arc(dcx,dcy,DR,0,7);ctx.fill();
+ctx.strokeStyle='#ffd166';ctx.lineWidth=3;ctx.beginPath();ctx.arc(dcx,dcy,DR,0,7);ctx.stroke();
 ctx.fillStyle='#ffd166';ctx.font='bold 15px sans-serif';
-ctx.fillText(en?'Current area (demo)':'目前活動範圍（Demo）',bx0+8,by0+20);
+ctx.fillText(en?'Current area (demo)':'目前活動範圍（Demo）',dcx-72,dcy-DR+22);
 // 未探索標示（框外多處，不假裝能走）
 ctx.fillStyle='rgba(232,244,242,.75)';ctx.font='bold 17px sans-serif';
-[[505,330],[120,215],[300,560]].forEach(([x,y])=>ctx.fillText(en?'Unexplored':'未探索',x,y));
+[[510,330],[84,196],[292,578]].forEach(([x,y])=>ctx.fillText(en?'Unexplored':'未探索',x,y));
 ctx.fillStyle='#e8f4f2';ctx.font='bold 25px sans-serif';ctx.fillText(en?'Floor 7 Full Map (schematic, M to close)':'第 7 層全層地圖（示意・M 關閉）',24,40);
 ctx.font='18px sans-serif';ctx.fillText('N ↑',596,40);
 // 圖例
@@ -1352,7 +1353,7 @@ LM_IN.forEach(([x,z,zh,enN,icon])=>label(x,z,zh,enN,icon,false));
 // 非步行亦用玩家位置不用鏡頭，紅點永遠在框內。朝向箭頭跟轉。
 let px=explore.pos.x,pz=explore.pos.z;
 if(hallInside){px=0;pz=-58;}
-px=Math.max(-MAP_R,Math.min(MAP_R,px));pz=Math.max(-MAP_R,Math.min(MAP_R,pz));
+{const pr=Math.hypot(px,pz);if(pr>MAP_R){px*=MAP_R/pr;pz*=MAP_R/pr;}} // 紅點夾在可走圓內
 const[mx,my]=proj(px,pz);
 let fx,fz;
 if(explore.on){fx=-Math.sin(explore.yaw);fz=-Math.cos(explore.yaw);}
