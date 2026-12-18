@@ -257,6 +257,10 @@
   #casinoBackdrop{top:calc(64px + env(safe-area-inset-top))!important}
   /* 介面收起：只留展開鈕，賠率/機關列/狀態一併收，狀態記住 */
   body.ui-collapsed #topCapsule>*:not(#capCollapse){display:none!important}
+  #guideArrow{display:none;position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:13;align-items:center;gap:8px;color:#fff;background:rgba(20,44,54,.82);border:1px solid rgba(255,209,102,.75);border-radius:999px;padding:7px 14px;font-size:14px;font-weight:700;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.28)}
+  #guideArrow.show{display:flex}
+  #guideArrow .ga-arrow{display:inline-block;color:#ffd166;font-size:18px;line-height:1;transition:transform .12s linear}
+  body.clean #guideArrow,body.ui-collapsed #guideArrow{display:none!important}
   body.ui-collapsed #odds,body.ui-collapsed .bar,body.ui-collapsed #status,body.ui-collapsed #lightingBadge{display:none!important}
 </style>
 <!-- three 本地 floor-041 為 r170，與 addons r170 同版，非混版本 -->
@@ -476,6 +480,7 @@
 <div id="perfHud" role="status" aria-label="效能檢查面板">效能檢查（P 關閉）\n量測中…</div>
 <button id="cleanExit">✨ 離開淨景</button>
 <div id="interactPrompt" role="status"></div>
+<div id="guideArrow" role="status"><span class="ga-arrow">➤</span><span class="ga-label"></span></div>
 <div id="argoBubble" aria-live="polite"></div>
 <div id="npcBubble" aria-live="polite"></div>
 <button id="interactBtn" aria-label="互動">💬 互動</button>
@@ -2537,6 +2542,25 @@ function applyPerfLevel(level, prevLevel) {
     ? `效能自動降檔 L${level}（provisional，順暢後自動恢復）`
     : `效能恢復 L${level}（provisional）`);
 }
+// 步行引導箭頭：指向最近地標（賭場正門／鬥技場南入口／情報販子），箭頭跟鏡頭朝向旋轉＋距離。
+const guideArrowEl = document.querySelector('#guideArrow');
+function updateGuideArrow() {
+  const show = explore.on && !hallInside && !chamberOpen && !document.body.classList.contains('clean');
+  guideArrowEl.classList.toggle('show', show);
+  if (!show) return;
+  const targets = [
+    { x: HALL.cx, z: HALL.doorZ, label: '🎰 賭場正門' },
+    { x: 0, z: 37.2, label: '🏟️ 鬥技場入口' },
+    { x: 6.8, z: -39.5, label: '🕵️ 情報販子阿爾戈' },
+  ];
+  let best = null;
+  for (const t of targets) { const d = Math.hypot(t.x - explore.pos.x, t.z - explore.pos.z); if (!best || d < best.d) best = { ...t, d }; }
+  const dx = (best.x - explore.pos.x) / (best.d || 1), dz = (best.z - explore.pos.z) / (best.d || 1);
+  const sin = Math.sin(explore.yaw), cos = Math.cos(explore.yaw);
+  const rel = Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos); // 0=正前方
+  guideArrowEl.querySelector('.ga-arrow').style.transform = `rotate(${rel * 180 / Math.PI - 90}deg)`;
+  guideArrowEl.querySelector('.ga-label').textContent = `${best.label} ${Math.round(best.d)}m`;
+}
 function animate() {
   requestAnimationFrame(animate);
   const frameNow = performance.now();
@@ -2656,6 +2680,7 @@ function animate() {
   if (slashT < .28) { slashT += dt; slash.material.opacity = Math.max(0, .75 * (1 - slashT / .28)); slash.rotation.z += dt * 9; }
   else slash.visible = false;
   refreshInteract();
+  updateGuideArrow();
   updateArgoBubble(); // 相機定位完成後再投影，氣泡才跟得準
   // 分區切歌（主城／野外海濱／鬥技場鼓點／密室 Boss 底層）＋空間聲景 listener 跟相機。
   const focus = explore.on ? explore.pos : controls.target;
