@@ -27,6 +27,14 @@ export function forestK(x, z) {
 export const ROAD_HALF_W = 2.4;
 export const WATER_HALF_W = 3.4;
 
+// 2026-12 第六階段：草原地標（poi.js）——第一守望者雕像、旅商驛站、半倒的瞭望塔、牧羊人小屋；r＝樹叢與灌木避讓的半徑
+export const POIS = {
+  statue: { pos: [-16, 118], r: 8, name: '第一守望者像' },
+  post: { pos: [20, -40], r: 12, name: '旅商驛站' },
+  tower: { pos: [-104, -44], r: 10, name: '半倒的瞭望塔' },
+  hut: { pos: [-72, 104], r: 16, name: '牧羊人小屋' }
+};
+export const LAMB_START = [-54, 40];   // 走失的小羊
 export const OUTCROPS = [
   { pos: [-58, -84], h: 7.5, r: 15 },
   { pos: [64, -66], h: 8.5, r: 17 },

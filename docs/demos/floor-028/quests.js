@@ -36,6 +36,20 @@ export const QUESTS = [
     { text: '進洞（E），到最深處的舊巢石室找調查隊留下的東西', ev: 'cavenote', at: (W) => W.caveNote },
     { text: '回聯隊本部，把手記的事告訴葛雷', ev: 'talk:gray', at: (W) => W.npc('gray') }
   ] },
+  { id: 'watch', title: '第一守望者', steps: [
+    { text: '城門外碎石路西側的石像——讀台座上的銘牌', ev: 'statue', at: (W) => W.poi?.statue },
+    { text: '爬上西北溪邊那座半倒的瞭望塔，從塔頂看看整片狼之原', check: (W) => W.onTowerTop, at: (W) => W.poi?.towerFoot }
+  ] },
+  { id: 'post', title: '旅商驛站', steps: [
+    { text: '到碎石路北段東側的旅商驛站，跟佩爾打招呼', ev: 'talk:pell', at: (W) => W.poi?.pell },
+    { text: '跟佩爾換一次東西', ev: 'trade', at: (W) => W.poi?.pell }
+  ] },
+  { id: 'lamb', title: '走失的小羊', req: 'watch', steps: [
+    { text: '到西南的牧羊人小屋找歐林', ev: 'talk:orin', at: (W) => W.poi?.orin },
+    { text: '到西坡斷柱南邊找到走失的小羊（走近牠就會跟著你）', check: (W) => W.lambFollow, at: (W) => W.poi?.lamb },
+    { text: '把小羊帶回羊圈（從小屋那側的門口進去）', check: (W) => W.lambHome, at: (W) => W.poi?.pen },
+    { text: '回去跟歐林說一聲', ev: 'talk:orin', at: (W) => W.poi?.orin }
+  ] },
   { id: 'boss', title: '黑岩山道', req: 'scout', steps: [
     { text: '走到北邊崖壁缺口的登山口', check: (W) => W.atTrailhead, at: (W) => W.trailhead }
   ] }

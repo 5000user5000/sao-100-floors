@@ -44,6 +44,8 @@ b,.gold{color:#ffd27a}
 #innCard .note-card:nth-child(odd){transform:rotate(-.6deg)}#innCard .note-card:nth-child(even){transform:rotate(.7deg)}
 #innCard .note-card b{color:#6a2416}#innCard .note-card p{margin:4px 0}#innCard .note-card i{opacity:.7;font-size:12px}
 #innCard .inn-row{text-align:right;margin-top:8px}
+#innCard .trade-row{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}
+#innCard .trade-row small{opacity:.7}
 body.clean #actPrompt{display:none}
 #npcPrompt kbd,#npcTalk kbd{display:inline-block;min-width:18px;padding:1px 5px;border:1px solid rgba(255,255,255,.5);border-radius:4px;font:12px/16px monospace;text-align:center;margin-right:4px}
 #npcTalk{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);width:min(640px,88vw);padding:12px 18px 10px;border-radius:8px;background:rgba(10,14,18,.9);border:1px solid rgba(240,215,154,.35);pointer-events:none}
@@ -101,11 +103,11 @@ body.clean #actPrompt{display:none}
 .box button.menu{background:#3a2a1c;border-color:#ffae52}
 /* 視角與地點列（參考第 41 層 #places） */
 #viewbar{position:absolute;top:74px;left:50%;transform:translateX(-50%);display:flex;gap:4px;align-items:center;z-index:2;font-family:"Microsoft JhengHei",system-ui,sans-serif}
-#viewbar button{margin:0;padding:6px 12px;border-radius:16px;border:1px solid rgba(255,255,255,.35);background:rgba(14,18,22,.72);color:#e8ecef;font-size:12.5px;cursor:pointer;letter-spacing:.06em}
+#viewbar button{margin:0;padding:6px 8px;white-space:nowrap;border-radius:16px;border:1px solid rgba(255,255,255,.35);background:rgba(14,18,22,.72);color:#e8ecef;font-size:12.5px;cursor:pointer;letter-spacing:.06em}
 #viewbar button:hover{border-color:#ffd27a}
 #viewbar button.on{background:#ffba4f;border-color:#ffd787;color:#2e281d;font-weight:600}
 #viewbar i{width:1px;height:18px;background:rgba(255,255,255,.3);margin:0 6px}
-#viewbar b{color:inherit;opacity:.65;font-size:10px;margin-right:4px}
+#viewbar b{color:inherit;opacity:.65;font-size:10px;margin-right:3px}
 #birdNote{position:absolute;top:110px;left:50%;transform:translateX(-50%);font-size:12px;padding:4px 12px;background:rgba(10,14,18,.7);border-radius:4px;white-space:nowrap}
 body.bird #hud-layer,body.bird #hold,body.bird #fxLayer{visibility:hidden}
 /* ---- 守層 Boss 戰 ---- */

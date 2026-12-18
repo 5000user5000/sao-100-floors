@@ -17,10 +17,11 @@ import { loadCraft, saveCraft, craftStash, buildGatherPoints, decorateSword, str
 import { createNpcs } from './npcs.js';
 import { createBossFight, BOSS_FLAGS } from './boss.js';
 import { HALL, ENTRY, hallCollide, buildTrailhead } from './boss-hall.js';
-import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown, FOREST, TRAIL, KILN, POND, GLADE, CAVE, forestK } from './world.js';
+import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown, FOREST, TRAIL, KILN, POND, GLADE, CAVE, POIS, forestK } from './world.js';
 import { buildForest } from './forest.js';
 import { createAnimals } from './animals.js';
 import { buildCave } from './cave.js';
+import { buildPOI, TRADES } from './poi.js';
 import { createPacks } from './wolves.js';
 import { createCombatFx } from './combat.js';
 import { buildScenery } from './scenery.js';
@@ -170,6 +171,8 @@ const G = { near: null, act: null, t: 0, shown: '' };
 const cave = BOSS_PAGE ? null : buildCave(scene, { colliders: world.colliders, uTime: uForestTime });
 if (cave) gathers.push(...cave.gathers);
 const inCave = () => !!cave?.inside;
+// 第六階段：草原地標（poi.js）——第一守望者像、旅商驛站、半倒的瞭望塔、牧羊人小屋與走失的小羊
+const poi = BOSS_PAGE ? null : buildPOI(scene, { colliders: world.colliders, boxes: world.boxes, uTime: uForestTime });
 let craftOpen = false;
 // 旅店「狼燈亭」（B1）：門、床（休息＝存檔＋回滿 HP）、寄物箱、布告板；走近出現 #actPrompt，按 E 互動
 const SAVE = BOSS_PAGE || QS.has('fresh') ? null : loadSave();
@@ -179,6 +182,7 @@ const quests = createQuests({
   onDone: (q) => { toast(`✔ 任務完成：${q.title}`, 'good'); tone({ freq: 660, type: 'triangle', dur: 0.25, gain: 0.08 }); tone({ freq: 990, type: 'triangle', dur: 0.4, gain: 0.07, delay: 0.12 }); },
   onStep: (q, s) => { toast(`任務・${q.title}：${typeof s.text === 'function' ? '收集素材' : s.text}`); tone({ freq: 740, type: 'triangle', dur: 0.18, gain: 0.05 }); }
 });
+if (poi && (quests.done('lamb') || quests.step('lamb') >= 3)) poi.setLamb('home');
 // NPC 說話的聲音（voice.js）：Web Speech API 的中文語音；沒有中文語音就用短促的說話音
 const voice = createVoice({ isMuted: () => audio.muted, tone: (o) => tone(o) });
 function stormForecast() {
@@ -315,7 +319,70 @@ function openCaveNote() {
   quests.emit('cavenote');
 }
 function closeCaveNote() { if (!caveUI.note) return; caveUI.note = false; S.blocked = false; $('innPanel').classList.remove('show'); }
+// ---- 草原地標：銘牌、佩爾的以物易物、歐林 ----
+function openCard(html) {
+  caveUI.note = true; S.blocked = true; keys.clear(); G.act = null;
+  $('innCard').innerHTML = html + '<div class="inn-row"><button id="innClose">離開（E）</button></div>';
+  $('innPanel').classList.add('show');
+  $('innClose').onclick = () => closeCaveNote();
+}
+const matName = (o) => Object.entries(o).map(([k, n]) => `${CRAFT.materials[k].name} ×${n}`).join('、');
+function pellCard(msg = '') {
+  const first = !quests.met('pell');
+  openCard(`<h2>旅商佩爾<span class="badge">旅商驛站・以物易物</span></h2>
+    <p class="note">${first ? '「旅商佩爾，從第二十層一路做生意上來。不收 Col——狼皮、狼牙、樹脂、鐵，以物易物，公道。」' : '「又見面了。看看今天要換什麼？」'}</p>
+    ${TRADES.map((t) => { const ok = Object.entries(t.give).every(([k, n]) => (CR.inv[k] || 0) >= n); return `<div class="inn-row trade-row"><span>${matName(t.give)} → <b>${matName(t.get)}</b><br><small>${t.note}</small></span><button data-trade="${t.id}" ${ok ? '' : 'disabled'}>交換</button></div>`; }).join('')}
+    <p class="note">背包：${Object.keys(CRAFT.materials).map((k) => `${CRAFT.materials[k].name} ${CR.inv[k] || 0}`).join('・')}</p>
+    ${msg ? `<p><b>${msg}</b></p>` : ''}`);
+  quests.emit('talk:pell');
+  document.querySelectorAll('[data-trade]').forEach((b) => { b.onclick = () => pellCard(doTrade(b.dataset.trade)); });
+}
+function doTrade(id) {
+  const t = TRADES.find((x) => x.id === id); if (!t) return '';
+  const inv = { ...CR.inv };
+  for (const [k, n] of Object.entries(t.give)) { if ((inv[k] || 0) < n) return '素材不夠。'; inv[k] -= n; }
+  for (const [k, n] of Object.entries(t.get)) inv[k] = (inv[k] || 0) + n;
+  if (!saveCraft({ ...CR, inv })) { toast(STASH_FAIL, 'warn'); return '存檔寫入失敗，沒有交換。'; }
+  Object.assign(CR.inv, inv); refreshCraft();
+  tone({ freq: 620, type: 'triangle', dur: 0.12, gain: 0.05 }); tone({ freq: 930, type: 'triangle', dur: 0.16, gain: 0.04, delay: 0.08 });
+  quests.emit('trade');
+  return `換到了：${matName(t.get)}。「成交。」`;
+}
+function statueCard() {
+  openCard(`<h2>第一守望者・哈爾瓦德<span class="badge">台座銘牌</span></h2>
+    <p>第 28 層開放後的第十一天，狼群第一次出巢。</p>
+    <p>哈爾瓦德在這裡的石堆上點了一盞燈，守了三夜，讓城外的人循著燈光回到黑岩關。</p>
+    <p>第三夜過後，燈還亮著，他沒有回來。</p>
+    <p>他的同伴們成立了「守望隊」——也就是後來的鐵爪聯隊。聯隊徽章上的鐵爪，是那盞燈的提把。</p>
+    <p class="note" style="text-align:center"><b>燈不熄，人會回來。</b></p>
+    <p class="note">（台座前有新換的蠟燭，花圈還沒乾。）</p>`);
+  quests.emit('statue');
+}
+function orinCard() {
+  const st = quests.step('lamb'), done = quests.done('lamb');
+  let say;
+  if (!quests.done('watch') && !done && st === 0) say = '「旅人？……城門外那尊石像看過了嗎？在這片原野上走，先認識守望者。」';
+  else if (st === 0) say = '「我叫歐林，羊是我的命。昨晚狼群在西邊嚎，最小的那隻嚇得跑出圈——應該躲在西坡斷柱的南邊。牠認得人，你走近牠就會跟你走。拜託了。」';
+  else if (st === 1) say = '「西坡斷柱南邊。小心西側窪地那群狼，別讓牠們聞到你。」';
+  else if (st === 2) say = '「帶牠從靠小屋那側的門進圈，其他羊會照顧牠。」';
+  else if (st === 3) say = '「回來了！……好孩子。」（他蹲下摸了摸小羊）「上個月咬死我兩頭羊的狼，皮我留著——拿去，你比我用得上。」';
+  else say = '「羊都在。天黑前我會數一次，每天都數。」';
+  const reward = st === 3;
+  openCard(`<h2>牧羊人歐林<span class="badge">牧羊人小屋</span></h2><p>${say}</p>`);
+  quests.emit('talk:orin');
+  if (reward) gainMats({ hide: 2 }, player.x, heightAt(player.x, player.z), player.z);
+}
+function poiAct() {
+  if (!poi || !player.active || P.hp <= 0 || inCave()) return false;
+  const k = poi.nearest(player.x, player.z);
+  if (k === 'statue') { statueCard(); return true; }
+  if (k === 'pell') { pellCard(); return true; }
+  if (k === 'orin') { orinCard(); return true; }
+  return false;
+}
+const POI_PROMPT = { statue: '<kbd>E</kbd> 讀銘牌・<b>第一守望者</b>', pell: '<kbd>E</kbd> 交易・<b>旅商佩爾</b><span>以物易物</span>', orin: '<kbd>E</kbd> 說話・<b>牧羊人歐林</b>' };
 function caveAct() {
+  if (poiAct()) return true;
   if (!cave || !player.active || P.hp <= 0 || caveUI.busy) return false;
   if (!inCave() && cave.nearMouth(player.x, player.z)) { caveGo(true); return true; }
   if (cave.nearExit(player.x, player.z)) { caveGo(false); return true; }
@@ -325,14 +392,15 @@ function caveAct() {
 function updateCavePrompt() {
   if (!cave) return;
   const free = player.active && view.mode === 'walk' && !roomPanel() && !S.blocked && !caveUI.busy;
-  const k = !free ? '' : !inCave() && cave.nearMouth(player.x, player.z) ? 'in' : cave.nearExit(player.x, player.z) ? 'out' : cave.nearNote(player.x, player.z) ? 'note' : '';
+  const pk = free && poi ? poi.nearest(player.x, player.z) : null;
+  const k = !free ? '' : pk ? 'poi' + pk : !inCave() && cave.nearMouth(player.x, player.z) ? 'in' : cave.nearExit(player.x, player.z) ? 'out' : cave.nearNote(player.x, player.z) ? 'note' : '';
   if (k === caveUI.shown) return;
   if (!k && !caveUI.shown) return;
   caveUI.shown = k;
   const el = $('actPrompt');
   if (!k) { el.hidden = true; innShown = null; return; }
   el.hidden = false; innShown = 'cave' + k;
-  el.innerHTML = k === 'in' ? '<kbd>E</kbd> 進洞・<b>狼王舊巢</b><span>往下約三十步到岔路</span>' : k === 'out' ? '<kbd>E</kbd> 出洞・回到森林' : '<kbd>E</kbd> 讀調查隊的手記';
+  el.innerHTML = pk ? POI_PROMPT[pk] : k === 'in' ? '<kbd>E</kbd> 進洞・<b>狼王舊巢</b><span>往下約三十步到岔路</span>' : k === 'out' ? '<kbd>E</kbd> 出洞・回到森林' : '<kbd>E</kbd> 讀調查隊的手記';
 }
 function innAct() {
   if (caveAct()) return true;
@@ -400,7 +468,11 @@ const SPOTS = {
   camp: { name: '遺跡哨', pos: CAMP, yaw: 0.5 },
   plain: { name: '狼之原', pos: [12, 18], yaw: 2.4 },
   arch: { name: '石拱門', pos: GOAL, yaw: -0.4 },
-  town: { name: '黑岩關', pos: [TOWN.plaza[0], TOWN.plaza[1] - 6], yaw: Math.PI - 0.5 }
+  town: { name: '黑岩關', pos: [TOWN.plaza[0], TOWN.plaza[1] - 6], yaw: Math.PI - 0.5 },
+  forest: { name: '針葉人狼森林', pos: [GLADE.pos[0], GLADE.pos[1] - 10], yaw: -0.9 },
+  post: { name: '旅商驛站', pos: POIS.post.pos, yaw: 0.6 },
+  tower: { name: '瞭望塔', pos: POIS.tower.pos, yaw: 0.9 },
+  hut: { name: '牧羊人小屋', pos: POIS.hut.pos, yaw: 2.4 }
 };
 const view = { mode: 'walk', fx: 0, fz: 0, yaw: 0.6, pitch: 0.95, dist: 120, spot: null };
 
@@ -800,6 +872,7 @@ function drawMinimap() {
   { const [a0, b0] = toMM(POND[0], POND[1]); mctx.fillStyle = '#5fa9c4'; mctx.beginPath(); mctx.arc(a0, b0, 9 * mmScale + 0.5, 0, 7); mctx.fill(); }
   { const [a0, b0] = toMM(KILN[0], KILN[1]); mctx.fillStyle = '#e8d6a8'; mctx.fillRect(a0 - 2, b0 - 2, 4, 4); }
   OUTCROPS.forEach((o) => { const [a, b] = toMM(...o.pos); mctx.fillStyle = '#222'; mctx.beginPath(); mctx.arc(a, b, 3.4, 0, 7); mctx.fill(); });
+  Object.values(POIS).forEach((l) => { const [a, b] = toMM(...l.pos); mctx.fillStyle = '#9fd0e8'; mctx.beginPath(); mctx.arc(a, b, 2.6, 0, 6.3); mctx.fill(); });   // 第六階段的草原地標
   Object.values(LANDMARKS).forEach((l) => { const [a, b] = toMM(...l.pos); mctx.fillStyle = '#e8d6a8'; mctx.fillRect(a - 2, b - 2, 4, 4); });   // 獵人營地、貨車、狼穴、指路石
   // 嗅得到的扇區（狼巢在下風、玩家在扇區內＝在上風且距離內）
   const level = scentLevel(S.scent);
@@ -889,6 +962,8 @@ function questWorld() {
     hq: world.town?.hq ? { board: world.town.hq.points.board.p } : null,
     landmarks: LANDMARKS, trailhead: trailhead ? [trailhead.x, trailhead.z] : null,
     atTrailhead: player.active && nearTrailhead(),
+    poi: poi ? { statue: [poi.statue.read.x, poi.statue.read.z], towerFoot: [poi.tower.foot.x, poi.tower.foot.z], pell: [poi.post.pell.talk.x, poi.post.pell.talk.z], orin: [poi.hut.orin.x, poi.hut.orin.z], lamb: [poi.lamb.x, poi.lamb.z], pen: [poi.hut.pen.x, poi.hut.pen.z] } : null,
+    onTowerTop: !!poi?.tower.on, lambFollow: poi?.lamb.mode === 'follow' || poi?.lamb.mode === 'home', lambHome: poi?.lamb.mode === 'home',
     caveMouth: cave ? [cave.mouthOut.x, cave.mouthOut.z] : null, atCaveMouth: !!cave && (inCave() || cave.nearMouth(player.x, player.z)),
     caveNote: inCave() ? [cave.note.x, cave.note.z] : cave ? [cave.mouthOut.x, cave.mouthOut.z] : null, matsReady: ready, matText: matText(), crafted: !!CR.crafted
   };
@@ -1344,6 +1419,7 @@ function updatePlayer(dt) {
   const lim = MAP_HALF - 4;
   const xMax = (z) => (Math.abs(z) <= FOREST.z1 + 4 ? FOREST.x1 : lim);   // 東側森林帶可以一直走到 x 236
   const okPos = (x, z) => x >= -lim && x <= xMax(z) && z >= -lim && (z <= lim || (z <= TOWN.z1 - 1.6 && Math.abs(x) <= (z > TOWN.z0 ? TOWN.x1 - 1.6 : 60))) && !scenery.cliff?.blocks(x, z);   // 北側崖腳的崩積錐與崖壁
+  if (poi?.tower.on) [player.x, player.z] = poi.clamp(player.x, player.z, ox, oz);   // 瞭望塔頂：矮牆圈內
   if (inCave()) [player.x, player.z] = cave.clamp(player.x, player.z, ox, oz);   // 洞內：只能走洞室與通道
   else if (!hallMode && !okPos(player.x, player.z)) {
     if (okPos(ox, player.z)) player.x = ox; else if (okPos(player.x, oz)) player.z = oz; else { player.x = ox; player.z = oz; }
@@ -1814,6 +1890,14 @@ function frame() {
   grassland.update(t, wctx);
   uForestTime.value = t;
   forest.update(t, { ...wctx, night: DAY.night });
+  if (poi) {
+    poi.update(t, dt, { px: player.x, py: heightAt(player.x, player.z), pz: player.z, running: S.running, night: DAY.night, near: !inCave(), camX: camera.position.x, camZ: camera.position.z,
+      onTop: () => toast('瞭望塔頂——北邊是黑岩山道的崖壁缺口與石拱門，東邊一整片暗綠是針葉人狼森林，南邊是黑岩關的城牆。', 'ok'),
+      bleat: (a) => { const d = Math.hypot(a.x - player.x, a.z - player.z); if (d < 28) { const g = 0.05 * (1 - d / 28); tone({ freq: a.lamb ? 720 : 470, type: 'sawtooth', dur: 0.5, gain: g, filter: 1400, glide: [[a.lamb ? 640 : 410, 0.5]] }); } } });
+    const ls = quests.step('lamb'), lm = poi.lamb.mode;
+    if (quests.active('lamb') && (ls === 1 || ls === 2) && lm === 'lost' && poi.lambNear(player.x, player.z)) { poi.setLamb('follow'); toast('小羊咩了一聲，跟在你後面走——帶牠回歐林的羊圈'); }
+    if (lm === 'follow' && poi.lambInPen()) { poi.setLamb('home'); toast('小羊鑽進羊群裡了', 'ok'); }
+  }
   cave?.update(t, { dt, night: DAY.night, stormAmt: S.stormAmt, px: player.x, py: heightAt(player.x, player.z), pz: player.z });
   const qW = questWorld();
   npcs.update(t, dt, { ...wctx, px: player.x, py: heightAt(player.x, player.z), pz: player.z, hour: sky ? DAY.hours : skyClock.time.hours, q: quests, inn, stormText: stormForecast(), crafted: !!CR.crafted, matsReady: qW.matsReady, matText: qW.matText });
@@ -1837,7 +1921,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { inn, hq, shops, forest, animals, cave, caveGo, CRAFTSHOP: SHOP, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { inn, hq, shops, forest, animals, cave, caveGo, poi, CRAFTSHOP: SHOP, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }

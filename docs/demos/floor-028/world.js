@@ -8,8 +8,8 @@ import { buildTown } from './town.js';
 import { inHall, hallHeight } from './boss-hall.js';
 import { buildWindShrine, buildCairns, shrineLayout } from './shrine.js';
 
-import { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, forestK, distToPolyline, smooth, rawHeight, groundHeight } from './terrain.js';
-export { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, forestK, distToPolyline, groundHeight };
+import { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, POIS, LAMB_START, forestK, distToPolyline, smooth, rawHeight, groundHeight } from './terrain.js';
+export { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, POIS, LAMB_START, forestK, distToPolyline, groundHeight };
 export const CAMP = [0, 98];          // 遺跡哨（南側出發點）
 export const GOAL = [-2, -112];       // 北側半倒石拱門（終點）
 // 風信祠【本計畫原創】：遺跡哨北方小丘上的主視覺地標（shrine.js），從出生點往北就看得到

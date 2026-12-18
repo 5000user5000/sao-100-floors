@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { paintRock, weatherStone, needleTexture, barkTexture } from './paint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine, FOREST, forestClear } from './world.js';
+import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine, FOREST, forestClear, POIS } from './world.js';
 
 function mulberry(seed) {
   let a = seed >>> 0;
@@ -227,6 +227,7 @@ export function buildScenery(scene, { colliders = [] } = {}) {
       if (Math.hypot(x - GOAL[0], z - GOAL[1]) < 16 || Math.hypot(x - CAMP[0], z - CAMP[1]) < 18 || nearShrine(x, z, 9)) return;
       if (distToPolyline(x, z, ROAD).d < 5 || distToPolyline(x, z, STREAM).d < 6.5) return;
       if (MARKERS.some((m) => Math.hypot(x - m.pos[0], z - m.pos[1]) < 10)) return;
+      if (Object.values(POIS).some((m) => Math.hypot(x - m.pos[0], z - m.pos[1]) < m.r + 3)) return;   // 草原地標（第六階段）
       if (OUTCROPS.some((o) => Math.hypot(x - o.pos[0], z - o.pos[1]) < o.r * 0.7)) return;
       if (x > FOREST.x0 - 14 && !forestClear(x, z, 1.6 + s)) return;   // 林間空地、水潭、小徑、炭窯、洞口前留空
       if (x > FOREST.x0 - 14 && spots.some((q) => Math.abs(q[0] - x) < 3.1 && Math.abs(q[1] - z) < 3.1)) return;   // 林內樹幹不疊在一起

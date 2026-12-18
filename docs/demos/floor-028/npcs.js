@@ -1100,3 +1100,7 @@ function buildShield() {
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
+
+/** 第六階段（poi.js）：草原上不走動的人物（驛站商人、牧羊人）共用這裡的身體雕塑與小道具材質。 */
+export function makeFigure(o, extraBody) { return rig(o, extraBody); }
+export { attach as attachProp, M as PROP_MAT, K as FIG_K };
