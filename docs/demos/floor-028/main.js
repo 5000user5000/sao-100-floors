@@ -17,9 +17,10 @@ import { loadCraft, saveCraft, craftStash, buildGatherPoints, decorateSword, str
 import { createNpcs } from './npcs.js';
 import { createBossFight, BOSS_FLAGS } from './boss.js';
 import { HALL, ENTRY, hallCollide, buildTrailhead } from './boss-hall.js';
-import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown, FOREST, TRAIL, KILN, POND, GLADE, forestK } from './world.js';
+import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown, FOREST, TRAIL, KILN, POND, GLADE, CAVE, forestK } from './world.js';
 import { buildForest } from './forest.js';
 import { createAnimals } from './animals.js';
+import { buildCave } from './cave.js';
 import { createPacks } from './wolves.js';
 import { createCombatFx } from './combat.js';
 import { buildScenery } from './scenery.js';
@@ -165,6 +166,10 @@ const WPN = CRAFT.weapon;
 const armed = () => CR.crafted && CR.equipped;
 const gathers = BOSS_PAGE ? [] : buildGatherPoints(scene, { heightAt, colliders: world.colliders, outcrops: OUTCROPS, rand: mulberry32(2828) });
 const G = { near: null, act: null, t: 0, shown: '' };
+// 第五階段：東北角的「狼王舊巢」洞穴（cave.js）。洞內是地圖外另一處空間，洞口按 E 進出；礦脈的兩三處鐵礦併進採集點
+const cave = BOSS_PAGE ? null : buildCave(scene, { colliders: world.colliders, uTime: uForestTime });
+if (cave) gathers.push(...cave.gathers);
+const inCave = () => !!cave?.inside;
 let craftOpen = false;
 // 旅店「狼燈亭」（B1）：門、床（休息＝存檔＋回滿 HP）、寄物箱、布告板；走近出現 #actPrompt，按 E 互動
 const SAVE = BOSS_PAGE || QS.has('fresh') ? null : loadSave();
@@ -265,9 +270,72 @@ const shops = BOSS_PAGE || !world.town?.shops ? null : createShops(world.town, {
   onClose: () => { S.blocked = false; keys.clear(); },
   sfx: doorSfx
 });
-const roomPanel = () => inn?.panel || hq?.panel || shops?.panel;
+const roomPanel = () => inn?.panel || hq?.panel || shops?.panel || caveUI.note;
 let innShown = '';
+// ---- 洞穴：進出（淡出淡入）、手記 ----
+const caveUI = { note: false, busy: false, shown: '' };
+const caveFade = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:40'; document.body.appendChild(d); return d; })();
+function caveLights(on) {   // 洞內關掉地面上的點光（城裡的燈、炭窯），省下每個像素的光源迴圈
+  scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && !isCaveObj(o)) { if (!on) o.userData.caveOff = o.visible; o.visible = on ? (o.userData.caveOff ?? true) : false; } });
+}
+const isCaveObj = (o) => { for (let p = o; p; p = p.parent) if (p === cave.root) return true; return false; };
+function caveGo(enter) {
+  if (caveUI.busy) return;
+  caveUI.busy = true; keys.clear(); G.act = null; caveFade.style.opacity = '1';
+  setTimeout(() => {
+    if (enter) {
+      caveLights(false); cave.setInside(true);
+      const e = cave.entryPoint; player.x = e.x; player.z = e.z; player.heading = e.heading;
+      toast('狼王舊巢——洞裡比外面冷。手提燈點起來了（走回入口的天光按 E 出洞）');
+    } else {
+      cave.setInside(false); caveLights(true);
+      player.x = cave.mouthOut.x - 1; player.z = cave.mouthOut.z; player.heading = -Math.PI / 2;
+    }
+    player.kbx = player.kbz = 0; P.atk = null; highlight(null);
+    cam.yaw = player.heading + Math.PI; cam.pitch = 0.18;
+    const py = heightAt(player.x, player.z);
+    camera.position.set(player.x + Math.sin(cam.yaw) * 4, py + 2.6, player.z + Math.cos(cam.yaw) * 4);
+    S.trail.length = 0;
+    setTimeout(() => { caveFade.style.opacity = '0'; caveUI.busy = false; }, 120);
+  }, 380);
+}
+function openCaveNote() {
+  caveUI.note = true; S.blocked = true; keys.clear(); G.act = null;
+  $('innCard').innerHTML = `<h2>調查隊的手記<span class="badge">狼王舊巢・最深處</span></h2>
+    <p class="note">（皮背包旁攤開的幾頁紙，邊角被潮氣泡軟了。字很小、很工整。）</p>
+    <p>第七次下來。從洞口數起，往下三十一步到岔路；左邊有水聲，右邊的牆會發藍光——是黑岩鋼。</p>
+    <p>巢是空的，至少空了兩年。乾草爛成黑泥，骨頭被老鼠啃過，沒有新的毛。</p>
+    <p>可是東牆上那四道爪痕是新的。比我的手掌還寬，深到看得見石頭裡面的顏色。</p>
+    <p>不是普通的狼。牠回來過，在這裡站了一會兒，然後又走了。</p>
+    <p><b>朔牙回來過。</b>牠還記得這裡。</p>
+    <p class="note" style="text-align:right">——鐵爪聯隊・斥候（簽名被水暈開了）</p>
+    <div class="inn-row"><button id="innClose">合上手記（E）</button></div>`;
+  $('innPanel').classList.add('show');
+  $('innClose').onclick = () => closeCaveNote();
+  quests.emit('cavenote');
+}
+function closeCaveNote() { if (!caveUI.note) return; caveUI.note = false; S.blocked = false; $('innPanel').classList.remove('show'); }
+function caveAct() {
+  if (!cave || !player.active || P.hp <= 0 || caveUI.busy) return false;
+  if (!inCave() && cave.nearMouth(player.x, player.z)) { caveGo(true); return true; }
+  if (cave.nearExit(player.x, player.z)) { caveGo(false); return true; }
+  if (cave.nearNote(player.x, player.z)) { openCaveNote(); return true; }
+  return false;
+}
+function updateCavePrompt() {
+  if (!cave) return;
+  const free = player.active && view.mode === 'walk' && !roomPanel() && !S.blocked && !caveUI.busy;
+  const k = !free ? '' : !inCave() && cave.nearMouth(player.x, player.z) ? 'in' : cave.nearExit(player.x, player.z) ? 'out' : cave.nearNote(player.x, player.z) ? 'note' : '';
+  if (k === caveUI.shown) return;
+  if (!k && !caveUI.shown) return;
+  caveUI.shown = k;
+  const el = $('actPrompt');
+  if (!k) { el.hidden = true; innShown = null; return; }
+  el.hidden = false; innShown = 'cave' + k;
+  el.innerHTML = k === 'in' ? '<kbd>E</kbd> 進洞・<b>狼王舊巢</b><span>往下約三十步到岔路</span>' : k === 'out' ? '<kbd>E</kbd> 出洞・回到森林' : '<kbd>E</kbd> 讀調查隊的手記';
+}
 function innAct() {
+  if (caveAct()) return true;
   if (!inn || !player.active || P.hp <= 0) return false;
   const hk = hq?.nearest(player.x, player.z);
   if (hk) { if (hk === 'door') hq.toggleDoor(player.x, player.z); else hq.open(hk); innShown = null; return true; }
@@ -282,6 +350,7 @@ function innAct() {
   return true;
 }
 function updateInnPrompt() {
+  if (caveUI.shown) return;                        // 洞口／洞內的提示優先
   const free = player.active && view.mode === 'walk' && !roomPanel() && !S.blocked;
   const hk = free && hq ? hq.nearest(player.x, player.z) : null;
   const sk = !hk && free && shops ? shops.nearest(player.x, player.z) : null;
@@ -404,7 +473,7 @@ const fx = createCombatFx(scene, camera);
 const keys = new Set();
 addEventListener('keydown', (e) => {
   if (craftOpen) { if ((e.code === 'KeyF' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCraft(); } return; }
-  if (roomPanel()) { if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); inn.close(); hq?.close(); shops?.close(); } return; }
+  if (roomPanel()) { if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCaveNote(); inn.close(); hq?.close(); shops?.close(); } return; }
   if (S.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
   keys.add(e.code);
   if (e.code === 'KeyM') toggleMute();
@@ -750,7 +819,7 @@ function drawMinimap() {
   // 任務記號：黃色菱形加驚嘆號（進行中任務目前那一步的位置）
   for (const [x, z] of questMarks) { const [a, b] = toMM(x, z); mctx.fillStyle = '#ffd24a'; mctx.strokeStyle = '#3a2a00'; mctx.lineWidth = 1; mctx.beginPath(); mctx.moveTo(a, b - 5.5); mctx.lineTo(a + 4, b); mctx.lineTo(a, b + 5.5); mctx.lineTo(a - 4, b); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.fillStyle = '#3a2a00'; mctx.fillRect(a - 0.6, b - 3, 1.2, 3.4); mctx.fillRect(a - 0.6, b + 1.2, 1.2, 1.2); }
   { const [a, b] = toMM(...CAMP); mctx.strokeStyle = '#c99a5b'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(a, b, 10 * mmScale + 1, 0, 7); mctx.stroke(); }
-  const [pa, pb] = toMM(player.x, player.z);
+  const [pa, pb] = inCave() ? toMM(...CAVE) : toMM(player.x, player.z);   // 洞內：記號停在洞口
   mctx.save(); mctx.translate(pa, pb); mctx.rotate(-player.heading + Math.PI);
   mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.moveTo(0, -5); mctx.lineTo(3.5, 4); mctx.lineTo(-3.5, 4); mctx.closePath(); mctx.fill(); mctx.restore();
   // 風向箭頭（從來向吹往去向）
@@ -819,7 +888,9 @@ function questWorld() {
     inn: world.town?.inn ? { bed: world.town.inn.points.bed.p, board: world.town.inn.points.board.p } : {},
     hq: world.town?.hq ? { board: world.town.hq.points.board.p } : null,
     landmarks: LANDMARKS, trailhead: trailhead ? [trailhead.x, trailhead.z] : null,
-    atTrailhead: player.active && nearTrailhead(), matsReady: ready, matText: matText(), crafted: !!CR.crafted
+    atTrailhead: player.active && nearTrailhead(),
+    caveMouth: cave ? [cave.mouthOut.x, cave.mouthOut.z] : null, atCaveMouth: !!cave && (inCave() || cave.nearMouth(player.x, player.z)),
+    caveNote: inCave() ? [cave.note.x, cave.note.z] : cave ? [cave.mouthOut.x, cave.mouthOut.z] : null, matsReady: ready, matText: matText(), crafted: !!CR.crafted
   };
 }
 function updateQuests(dt, W) {
@@ -915,9 +986,9 @@ function updateGather(dt) {
     el.hidden = !key || key === 'act';
     if (near && key !== 'act') {
       const storm = S.stormPhase === 'storm';
-      const risk = near.kind === 'iron' ? (storm ? '雨中嗅跡不累積・⚡ 這裡是落雷點' : `嗅跡 +${def.scentPerS}/s・雨中不累積`) : `嗅跡 +${def.scentPerS}/s`;
-      el.innerHTML = S.simT < near.readyAt ? `<b>${def.name}</b><span>已採空・約 ${Math.ceil((near.readyAt - S.simT) / 60)} 分鐘後恢復</span>`
-        : `<kbd>E</kbd> ${def.verb}・<b>${def.name}</b><span>站定 ${def.workS} 秒・${risk}</span>`;
+      const risk = near.cave ? '洞裡的敲擊聲傳不出去・不加嗅跡' : near.kind === 'iron' ? (storm ? '雨中嗅跡不累積・⚡ 這裡是落雷點' : `嗅跡 +${def.scentPerS}/s・雨中不累積`) : `嗅跡 +${def.scentPerS}/s`;
+      el.innerHTML = S.simT < near.readyAt ? `<b>${near.label || def.name}</b><span>已採空・約 ${Math.ceil((near.readyAt - S.simT) / 60)} 分鐘後恢復</span>`
+        : `<kbd>E</kbd> ${def.verb}・<b>${near.label || def.name}</b><span>站定 ${def.workS} 秒・${risk}</span>`;
     }
   }
   $('gatherHold').style.display = G.act ? 'block' : 'none';
@@ -1273,7 +1344,8 @@ function updatePlayer(dt) {
   const lim = MAP_HALF - 4;
   const xMax = (z) => (Math.abs(z) <= FOREST.z1 + 4 ? FOREST.x1 : lim);   // 東側森林帶可以一直走到 x 236
   const okPos = (x, z) => x >= -lim && x <= xMax(z) && z >= -lim && (z <= lim || (z <= TOWN.z1 - 1.6 && Math.abs(x) <= (z > TOWN.z0 ? TOWN.x1 - 1.6 : 60))) && !scenery.cliff?.blocks(x, z);   // 北側崖腳的崩積錐與崖壁
-  if (!hallMode && !okPos(player.x, player.z)) {
+  if (inCave()) [player.x, player.z] = cave.clamp(player.x, player.z, ox, oz);   // 洞內：只能走洞室與通道
+  else if (!hallMode && !okPos(player.x, player.z)) {
     if (okPos(ox, player.z)) player.x = ox; else if (okPos(player.x, oz)) player.z = oz; else { player.x = ox; player.z = oz; }
   }
   S.moving = player.speed > 0.4;
@@ -1305,7 +1377,7 @@ function updatePlayer(dt) {
 function updateScent(dt) {
   const inStorm = hallMode ? boss.raining : S.stormPhase === 'storm';
   S.rate = player.active && !inTown(player.x, player.z) ? scentRate({ surface: S.surface, moving: S.moving, running: S.running, idleTime: S.idleTime, inStorm, inCombat: inCombat(), combatPerS: combatGain() }) : 0;
-  if (G.act && !inStorm && player.active && !inTown(player.x, player.z)) S.rate += CRAFT.gather[G.act.kind].scentPerS;   // 採集：敲擊聲與新鮮樹脂味
+  if (G.act && !G.act.cave && !inStorm && player.active && !inTown(player.x, player.z)) S.rate += CRAFT.gather[G.act.kind].scentPerS;   // 採集：敲擊聲與新鮮樹脂味
   // 炭火亭的薄荷茶：效果期間嗅跡累積（正的速率）打折；止血草膏見 hurtPlayer
   S.forestK = hallMode ? 0 : forestK(player.x, player.z);
   if (S.forestK > 0.5 && S.rate > 0) S.rate *= FOREST_SCENT;    // 針葉人狼森林：林內氣味散不掉，累積 ×1.5
@@ -1448,6 +1520,7 @@ const tmpV = new THREE.Vector3();
 const bgColor = new THREE.Color();
 function setView(mode, spot = null) {
   if (hallMode && mode === 'bird') { toast('Boss 戰中不能切鳥瞰'); return; }
+  if (inCave() && mode === 'bird') { toast('洞裡看不到天空——先出洞再切鳥瞰'); return; }
   view.mode = mode;
   view.spot = spot;
   if (mode === 'bird') {
@@ -1493,7 +1566,7 @@ function updateCamera(dt) {
   const py = heightAt(player.x, player.z) + 1.5;
   // 林內：相機拉近，免得卡進雲杉低垂的枝層（滾輪設定的距離不變，出林就回來）
   S.camForest = (S.camForest ?? cam.dist) + (Math.min(cam.dist, THREE.MathUtils.lerp(cam.dist, 4.2, S.forestDark || 0)) - (S.camForest ?? cam.dist)) * Math.min(1, dt * 3);
-  const dist = Math.min(cam.dist, S.camForest);
+  const dist = Math.min(cam.dist, S.camForest, inCave() ? 6.5 : 99);
   const cx = player.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * dist;
   const cz = player.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * dist;
   let cy = py + Math.sin(cam.pitch) * dist;
@@ -1510,7 +1583,8 @@ function updateCamera(dt) {
   if (S.surface === 'water') cy = Math.max(cy, waterLevelAt(cx, cz) + 0.5);
   if (inn?.inside) tmpV.set(...inn.clampCamera(player.x, py, player.z, cx, cy, cz));   // 旅店室內：不穿牆、不穿天花板
   else if (hq?.inside) tmpV.set(...hq.clampCamera(player.x, py, player.z, cx, cy, cz));   // 聯隊本部：同上（天花板看所在樓層）
-  else if (shops?.inside) tmpV.set(...shops.clampCamera(player.x, py, player.z, cx, cy, cz));   // 炭火亭、黑鋼甲冑：同上
+  else if (shops?.inside) tmpV.set(...shops.clampCamera(player.x, py, player.z, cx, cy, cz));
+  else if (inCave()) tmpV.set(...cave.camClamp(player.x, py, player.z, cx, cy, cz));   // 洞內：不穿岩壁   // 炭火亭、黑鋼甲冑：同上
   else tmpV.set(cx, cy, cz);
   camera.position.lerp(tmpV, Math.min(1, dt * 10));
   if (S.shake > 0) { S.shake -= dt; camera.position.x += (Math.random() - 0.5) * S.shake; camera.position.y += (Math.random() - 0.5) * S.shake; }
@@ -1655,7 +1729,11 @@ function updateLighting(dt) {
     const f = S.forestDark; hemi.intensity *= 1 - 0.38 * f; sun.intensity *= 1 - 0.25 * f; scene.environmentIntensity *= 1 - 0.35 * f;
     scene.fog.color.lerp(FOREST_FOG, 0.45 * f); scene.fog.density *= 1 + 1.1 * f;
   }
-  if (S.indoorK > 0.001) {                        // 旅店室內：天光、環境光與霧都收掉大半，留給壁爐與吊燈
+  if (inCave()) {                                 // 洞內：沒有天光，只剩手提燈、礦脈藍光、入口透進來的光
+    sun.intensity = 0; hemi.intensity = 0.05 + 0.04 * (1 - DAY.night); hemi.color.setRGB(0.55, 0.6, 0.7); hemi.groundColor.setRGB(0.12, 0.1, 0.08);
+    scene.environmentIntensity = 0.04; scene.fog.color.setRGB(0.01, 0.012, 0.014); scene.fog.density = 0.045; mood = 'none';
+  }
+  else if (S.indoorK > 0.001) {                   // 旅店室內：天光、環境光與霧都收掉大半，留給壁爐與吊燈
     const q = S.indoorK; hemi.intensity *= 1 - 0.5 * q; scene.environmentIntensity *= 1 - 0.55 * q; scene.fog.density *= 1 - 0.85 * q;
   }
   if (pipeline && mood !== lastMood) { pipeline.setMood(mood); lastMood = mood; }
@@ -1699,13 +1777,13 @@ function frame() {
       updateLightning(dt);
       const events = packs.update({
         dt, t: S.simT, player: [player.x, player.z], scent: S.scent, wind: S.wind, trail: S.trail,
-        stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won, camera, sightM: wolfSightNow()
+        stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won && !inCave(), camera, sightM: wolfSightNow()
       });
       handlePackEvents(events);
       updateObjectives(dt);
       updateGather(dt);
       fx.update(dt, { wolves: packs.packs.flatMap((p) => p.wolves), player, now: S.simT });
-      animals.update(dt, { playerActive: player.active && !S.won, px: player.x, pz: player.z, running: S.running, scent: S.scent, night: DAY.night,
+      animals.update(dt, { playerActive: player.active && !S.won && !inCave(), px: player.x, pz: player.z, running: S.running, scent: S.scent, night: DAY.night,
         wolves: packs.packs.flatMap((p) => p.wolves).filter((w) => w.active && !w.dead), camX: camera.position.x, camZ: camera.position.z });
     }
   }
@@ -1725,16 +1803,18 @@ function frame() {
     inn.update(dt, t, player.x, player.z, (1 - DAY.night) * (1 - 0.65 * S.stormAmt));
     hq?.update(dt, t, player.x, player.z);
     shops?.update(dt, t, player.x, player.z);
-    S.indoorK += ((inn.inside || hq?.inside || shops?.inside ? 1 : 0) - S.indoorK) * Math.min(1, dt * 3);
+    S.indoorK += ((inn.inside || hq?.inside || shops?.inside || inCave() ? 1 : 0) - S.indoorK) * Math.min(1, dt * 3);
+    updateCavePrompt();
     updateInnPrompt();
   }
-  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash, indoor: !!(inn?.inside || hq?.inside || shops?.inside) };
+  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash, indoor: !!(inn?.inside || hq?.inside || shops?.inside || inCave()) };
   world.update(t, wctx);
   scenery.update(t, wctx);
   props.update(t, wctx);
   grassland.update(t, wctx);
   uForestTime.value = t;
   forest.update(t, { ...wctx, night: DAY.night });
+  cave?.update(t, { dt, night: DAY.night, stormAmt: S.stormAmt, px: player.x, py: heightAt(player.x, player.z), pz: player.z });
   const qW = questWorld();
   npcs.update(t, dt, { ...wctx, px: player.x, py: heightAt(player.x, player.z), pz: player.z, hour: sky ? DAY.hours : skyClock.time.hours, q: quests, inn, stormText: stormForecast(), crafted: !!CR.crafted, matsReady: qW.matsReady, matText: qW.matText });
   updateQuests(dt, qW);
@@ -1757,7 +1837,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { inn, hq, shops, forest, animals, CRAFTSHOP: SHOP, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { inn, hq, shops, forest, animals, cave, caveGo, CRAFTSHOP: SHOP, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }

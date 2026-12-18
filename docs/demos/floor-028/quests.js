@@ -31,6 +31,11 @@ export const QUESTS = [
     { text: '擊倒血狼', ev: 'kill', count: 3, at: () => null },
     { text: '回本部向米拉回報', ev: 'talk:mira', at: (W) => W.npc('mira') }
   ] },
+  { id: 'den', title: '狼王舊巢', steps: [
+    { text: '穿過東邊的針葉人狼森林，沿林間小徑找到盡頭的洞口', check: (W) => W.atCaveMouth, at: (W) => W.caveMouth },
+    { text: '進洞（E），到最深處的舊巢石室找調查隊留下的東西', ev: 'cavenote', at: (W) => W.caveNote },
+    { text: '回聯隊本部，把手記的事告訴葛雷', ev: 'talk:gray', at: (W) => W.npc('gray') }
+  ] },
   { id: 'boss', title: '黑岩山道', req: 'scout', steps: [
     { text: '走到北邊崖壁缺口的登山口', check: (W) => W.atTrailhead, at: (W) => W.trailhead }
   ] }

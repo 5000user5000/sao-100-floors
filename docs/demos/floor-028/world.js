@@ -29,6 +29,11 @@ export const MARKERS = [
 const SHRINE_L = shrineLayout(SHRINE, groundHeight);   // 風信祠的台面與台階（站得上去）
 const PADS = [];                                       // 黑岩關裡走得上去的階梯石台（buildTown 回填：旗桿座、轉移門）
 const LEVELS = [];                                     // 多樓層建築（鐵爪聯隊本部）：依玩家目前的樓層回傳地板高度（buildTown 回填）
+/** 第五階段：洞穴之類的獨立空間登記一個 { heightAt(x, z) → 高度|null } 進來（與本部的樓層同一套）。 */
+export function registerLevel(L) { LEVELS.push(L); }
+let CAVE_SURF = null;
+/** 洞穴裡是石地（不吸氣味，同碎石路）。 */
+export function setCaveSurface(fn) { CAVE_SURF = fn; }
 export function heightAt(x, z) {
   if (inHall(x, z)) return hallHeight(x, z);          // 狼王的大廳（地圖外的要塞塔內部）
   for (const L of LEVELS) { const h = L.heightAt(x, z); if (h != null) return h; }
@@ -65,7 +70,7 @@ const inPond = (x, z) => Math.hypot(x - POND[0], z - POND[1]) < 9.2 && groundHei
 
 /** 'water' | 'gravel' | 'grass'（溪水優先：碎石路涉水處算溪水）。 */
 export function surfaceAt(x, z) {
-  if (inTown(x, z) || inHall(x, z)) return 'gravel';   // 城內與大廳石地：不吸氣味                 // 城內不留嗅跡（README §2：城內不累積）
+  if (inTown(x, z) || inHall(x, z) || (CAVE_SURF && CAVE_SURF(x, z))) return 'gravel';   // 城內、大廳、洞穴的石地：不吸氣味（README §2）
   if (distToPolyline(x, z, STREAM).d < WATER_HALF_W || (x > 190 && inPond(x, z))) return 'water';
   if (distToPolyline(x, z, ROAD).d < ROAD_HALF_W) return 'gravel';
   return 'grass';
