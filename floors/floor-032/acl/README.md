@@ -1,0 +1,65 @@
+---
+ai_assisted: true
+ai_role: "Codex 協作製作本機圖鑑、芽角兔試接工具與測試。概念圖由 AI 生成。"
+human_reviewed: false
+---
+
+# Aincrad Creature Library · 生物素材庫試接版
+
+這個網站讓層主從全塔搜尋生物、預覽一隻芽角兔，再把同一版本放進兩個樓層場景。網站放在第 032 層的獨立目錄，查詢範圍涵蓋 001–100 層。程式從專案讀取原文與場景，請保留完整的 PR 工作副本。
+
+## 快速試用
+
+在專案根目錄執行下列指令，開啟[本機素材庫](http://127.0.0.1:8000/floors/floor-032/acl/)。結束後按 Ctrl+C。圖鑑不需安裝套件。3D 頁面沿用兩個樓層的 jsDelivr Three.js 版本，需要網路、WebGL 2 與支援 Web Crypto 的瀏覽器。
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+1. 先看首頁的「可直接使用 0 種」。選「開發中」搜尋 **芽角兔**，點「預覽動作與習性」。試「短跳與動作」的七個選項，再切回「習性」調整距離。
+2. 點「匯入樓層」，保留 032 預設值，按「下載試接包」。點「開啟 032 空場景」，先確認有地面和 **0 隻** 生物。按「匯入試接包」，選剛下載的 ZIP，無須解壓。
+3. 按「靠近」觀察警戒，再「貼近」觀察跳離，最後「退遠」讓牠放鬆。可試「暫離一隻」、調整位置、匯出設定後再載入。若瀏覽器偏好減少動態效果，請按「繼續」。
+4. 回到匯入頁切換 034，下載另一個 ZIP，開啟該層空場景並匯入。試著選錯層的 ZIP，既有生物應保持原狀。
+5. 要接進自己的專案時，展開匯入頁「接進現有專案」，依照目前樓層的三段程式在**副本**試接。其他場景請看 [`attach` 範例與分拆方式](kit/README.md)。網站不會寫回遊戲檔案。
+
+| 預設試放 | 引擎 | 匯入後 | 暫離後回場 |
+| --- | --- | --- | --- |
+| [032 巨木步道](http://127.0.0.1:8000/floors/floor-032/acl/scene.html?floor=032#empty) | r187 | 1 隻 | 5 秒 |
+| [034 城外獸道](http://127.0.0.1:8000/floors/floor-032/acl/scene.html?floor=034#empty) | r170 | 3 隻 | 12 秒 |
+
+兩層使用相同的 `bud-hare.glb` 和程式。只有 `placement.json` 的落點、數量、時間和樓層等設定不同。請退離出生點 4.5 m 以上並保持場景播放。短倒數供審查使用，原稿的重生設定未變。
+
+## 收錄與製作
+
+- [生物素材庫](index.html)只展示已核定的完整版本。本次沒有匯入正式上架資料，正式可用與樓層採用皆為 0。
+- [開發中](http://127.0.0.1:8000/floors/floor-032/acl/#v=working)有 1 種。有模型、動作與距離反應，仍缺正式 `model_id`、`base_hp`、掉落物 ID、數量及授權與匯入審核。試驗場與場景試放不增加適用樓層。
+- [設計圖鑑](http://127.0.0.1:8000/floors/floor-032/acl/#v=guide)有 66 份第 032 層設計，含開發中的芽角兔，排除 067 守層者。每筆可看原稿、概念圖、缺件與製作紀錄。「認領製作」與「接續製作」只將筆記和收藏存到瀏覽器。可自行交付 JSON 給下一位創作者，對方在同一物種載入後確認再儲存。
+- 頁面直接讀[樓層索引](../../INDEX.md)和[圖鑑](../monsters.md)。[檢索資料](catalog/entries.json)沿用固定版作品 ID、適用層、標籤和完成度。`sourceIndex` 是匯出前索引的來源摘要。這份精簡資料只接受設計和開發中兩種狀態。正式上架須另接已核定的版本清單。
+- 試接包版本 `0.3.0-rc.1` 和圖鑑作品引用 `creature:f032_species_035@0.1.0` 各自版控。後者是試接索引引用。未新增[正式物種紀錄](../../../systems/creatures/README.md)或[共用模型登記](../../../assets/models/manifest.yaml)，不要求先合併其他 PR。
+
+## 重跑驗證
+
+從專案根目錄執行，第一組只使用 Node 內建模組（本輪以 Node 24 測試）。涵蓋圖鑑、搜尋、模型摘要、動作、距離反應、兩層 60 組設定、錯層、篡改與接入位置。
+
+```sh
+node --test floors/floor-032/acl/check.test.mjs
+python3 scripts/validate_floors.py
+python3 scripts/validate_demos.py
+```
+
+如需讓審查工具實際點選網頁，可在本機伺服器運行時另開終端。以下為 macOS / Linux 的選用步驟，需要 Chrome、Node、npm 及網路。測試使用獨立、靜音的瀏覽器環境。
+
+```sh
+qa_dir="$(mktemp -d)"
+npm install --prefix "$qa_dir" --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.66.0
+NODE_PATH="$qa_dir/node_modules" node floors/floor-032/acl/try-browser.cjs
+```
+
+預期輸出 `034 3 OK` 與 `032 1 OK`，後方兩個模型摘要相同。測試從網頁下載 ZIP，開啟預設空場，確認沒有另取範例模型。再檢查跳離 0.78 m、錯誤匯入保留原場、重生、卸載及重載。匯入頁只驗證這版的固定檔案和設定，不執行外來 ZIP 中的程式。解壓後自行接入前仍需檢查來源。
+
+## 來源與邊界
+
+- 原作 @CyberNovaPixelPulse，[第 032 層圖鑑](https://github.com/waterdolphinkiller/sao-100-floors/blob/2f5d753fb21d8b6f200aacc350ac6d882580bcdf/floors/floor-032/monsters.md)。九張圖像檔包含一張封面和八張物種圖版，均為 AI 生成的設計參考。原稿的狩獵、天候與收益描述沒有接入試接程式。
+- 芽角兔模型、骨架、貼圖和動作由團隊自製。這版合併中景網格與七段動作，保留署名與改作說明。創作內容見 [CC BY-SA 4.0](../../../LICENSE-CONTENT)，程式見 [MIT](../../../LICENSE-CODE)。完整署名與用法見[包內說明](kit/README.md)。
+- 試接頁直接引用 [032](../../../docs/demos/floor-032/world.js) 與 [034](../../../docs/demos/floor-034/town.js) 既有模組，沿用各自作者、引擎與資產聲明。相容基準為 [36f184b](https://github.com/waterdolphinkiller/sao-100-floors/tree/36f184b41958be7fb0cce88969c1423d5dde51ce)。場景和引擎未放進 ZIP。主線若更換場景結構或入口，需重測轉接。
+- 關聯 [#286](https://github.com/waterdolphinkiller/sao-100-floors/issues/286) 和 [#291](https://github.com/waterdolphinkiller/sao-100-floors/pull/291)。本機試接不涉及發布、帳號、戰鬥、獎勵或正式存檔。外部層主能否在 10 分鐘內獨立完成試接仍待真人驗證。
