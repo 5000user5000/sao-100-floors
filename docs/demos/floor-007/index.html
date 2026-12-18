@@ -2168,9 +2168,9 @@ async function loadSkyEnvironment() {
 // 只碰白名單靜態材質（白屋/賭場/鬥技場/大道）的小中型 mesh；動畫生物、NPC、Boss、
 // 密室、籠門、鐵盤、橫幅、水晶燈、透明/多材質/大件一律不碰，美術與互動不變。
 const perfMergeStats = (() => {
-  const CELL = 45, MIN_GROUP = 4, MIN_INST = 8;
-  const whitelist = new Set([mat.white, mat.cobalt, mat.roof, mat.stone, mat.windowGlow, mat.iron, mat.gold, mat.trunk]);
-  const excludeRoots = new Set([chamber, platform, casinoProxy, chamberMarker, terrainFx.group, seaFx.sea, skyFx.sky, ...gates, ...banners, ...crystalLights, ...braziers.map(b => b.flame), ...NPCS.map(n => n.group), ...(harbourBoats.boats||[]).map(b=>b.group), ...(gulls.gulls||[]).map(g=>g.group), ...(weather.clouds||[]).map(c=>c.group), monsters.crab, monsters.hound, grounding.group, friendlyAnimals.group].filter(Boolean));
+  const CELL = 90, MIN_GROUP = 2, MIN_INST = 4; // 合批擴大：格90m/門檻降，目標calls 100-150（文件預算風景<120戰鬥<150）
+  const whitelist = new Set([mat.white, mat.cobalt, mat.roof, mat.stone, mat.windowGlow, mat.iron, mat.gold, mat.trunk, mat.facade, mat.beach, mat.arenaSand, mat.palm, mat.banner, mat.crystal]);
+  const excludeRoots = new Set([chamber, platform, casinoProxy, chamberMarker, terrainFx.group, seaFx.sea, skyFx.sky, ...gates, ...banners, ...crystalLights, ...braziers.map(b => b.flame), ...NPCS.map(n => n.group), ...(harbourBoats.boats||[]).map(b=>b.group), ...(gulls.gulls||[]).map(g=>g.group), ...(weather.clouds||[]).map(c=>c.group), monsters.crab, monsters.hound, grounding.group, friendlyAnimals.group, audience?.group, palms?.group].filter(Boolean));
   const trisOf = (o) => { const g = o.geometry; if (!g?.attributes?.position) return 0;
     const n = (g.index ? g.index.count : g.attributes.position.count) / 3;
     return n * (o.isInstancedMesh ? o.count : 1); };
@@ -2191,7 +2191,7 @@ const perfMergeStats = (() => {
     const g = o.geometry; if (!g?.attributes?.position || g.morphAttributes?.position?.length) return;
     if (!g.boundingSphere) g.computeBoundingSphere();
     const scale = Math.max(...new THREE.Vector3().setFromMatrixScale(o.matrixWorld).toArray());
-    if (g.boundingSphere.radius * scale > 14) return; // 大件留 frustum culling
+    if (g.boundingSphere.radius * scale > 22) return; // 大件留 frustum culling
     const c = g.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
     if (c.y < -5 || (c.y > 40 && c.y < 300)) return; // 地下/塔頂Boss/雲層不碰（380m桁架剪影可合併）
     candidates.push(o);
