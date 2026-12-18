@@ -520,10 +520,11 @@ export function buildAudience(THREE, scene) {
   for (let tier = 0; tier < 3 && idx < COUNT; tier++) {
     const r = 26.6 + tier * 3.4, y = 2.05 + tier * 1.25;
     const per = 140;
-    for (let i = 0; i < per && idx < COUNT; i++, idx++) {
+    for (let i = 0; i < per * 2 && idx < COUNT; i++) {
       const a = i / per * Math.PI * 2 + tier * .11;
+      if (Math.abs(Math.cos(a) * r) < 4.5) continue; // 兩半圓中間南北通道不坐人，觀眾不浮在入口上
       seats.push({ x: Math.cos(a) * r, y, z: Math.sin(a) * r, a, phase: (i % 24) * .26 + tier });
-      bodies.setColorAt(idx, palette[(i * 7 + tier * 3) % palette.length]);
+      bodies.setColorAt(idx++, palette[(i * 7 + tier * 3) % palette.length]);
     }
   }
   bodies.instanceColor.needsUpdate = true;
@@ -929,7 +930,7 @@ export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBak
     [0, -58, 15.5, 15.5], [-10.5, -58, 3.2, 3.2], [10.5, -58, 3.2, 3.2],           // 大賭場＋雙塔
     [-35, 67.5, 3, 3], [-21, 67.5, 3, 3], [-7, 67.5, 3, 3], [7, 67.5, 3, 3], [21, 67.5, 3, 3], [35, 67.5, 3, 3], // 陽傘
     [-4.4, -38.5, 1.6, 1.6], [4.4, -38.5, 1.6, 1.6],                               // 大道花槽
-    [0, 44, 4.5, 4.5]                                                              // 南側噴泉周邊
+    [16, 46, 4.5, 4.5]                                                              // 南側噴泉周邊
   ];
   // 白屋聚落接地（共用 HOUSE_LAYOUT）
   for (const hse of HOUSE_LAYOUT) decalSpots.push([hse.x, hse.z, 6.2, 5.2]);

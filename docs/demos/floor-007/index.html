@@ -750,40 +750,26 @@ const floor = mesh(new THREE.CircleGeometry(21, 72), mat.arenaSand, 0, 0.02, 0, 
 floor.rotation.x = -Math.PI / 2;
 const ditch = mesh(new THREE.RingGeometry(21, 23.2, 72), mat.water, 0, 0.06, 0, arena);
 ditch.rotation.x = -Math.PI / 2;
-// 看台四入口（東/南/西/北）：看台幾何留缺口，唔再係睇得到入唔到嘅整圈牆。
-// RingGeometry 角度映射 (cos,sin)->(x,-z)；Cylinder 映射 x=sin,z=cos。缺口半寬約 3m。
-const STAND_GAP = .14; // 入口放寬：缺口半寬約 5m，入口前留空地唔擠
+// 鬥技場兩半圓：東／西半圓看台，中間南北通道（| 通道 |），入口只在南北兩端。
+// RingGeometry 角度映射 (cos,sin)->(x,-z)；Cylinder 映射 x=sin,z=cos。通道半寬約 5m。
+const STAND_GAP = .14;
 for (let tier = 0; tier < 3; tier++) {
   const r = 25 + tier * 3.4;
-  for (let q = 0; q < 4; q++) {
-    const a0 = q * Math.PI / 2 + STAND_GAP, len = Math.PI / 2 - STAND_GAP * 2;
+  for (let q = 0; q < 2; q++) {
+    const a0 = q * Math.PI + STAND_GAP, len = Math.PI - STAND_GAP * 2;
     mesh(new THREE.CylinderGeometry(r + 1.7, r + 1.7, 1.15, 28, 1, true, a0, len), mat.stone, 0, 1 + tier * 1.25, 0, arena);
     const tread = mesh(new THREE.RingGeometry(r, r + 3.4, 28, 1, -a0 - len, len), mat.stone, 0, 1.58 + tier * 1.25, 0, arena);
     tread.rotation.x = -Math.PI / 2;
   }
 }
-// 入口門框＋水溝橋板：四入口外口/內口立柱橫樑，橋板跨水溝 (r21-23.2) 入鬥技場面。
-for (let q = 0; q < 4; q++) {
-  const a = q * Math.PI / 2, dx = Math.sin(a), dz = Math.cos(a), px = dz, pz = -dx;
-  for (const rr of [35.6, 24.6]) for (const s of [-1, 1])
-    mesh(new THREE.BoxGeometry(.8, 5.2, .8), mat.white, dx * rr + px * 3.1 * s, 2.6, dz * rr + pz * 3.1 * s, arena);
-  for (const rr of [35.6, 24.6]) {
-    const lintel = mesh(new THREE.BoxGeometry(7, .7, .9), mat.cobalt, dx * rr, 5.4, dz * rr, arena);
-    lintel.rotation.y = a;
-  }
+// 入口上下方清空：南北通道兩端不放門框／前庭／拱門，只留跨水溝橋板（貼地）。
+for (const q of [0, 2]) {
+  const a = q * Math.PI / 2, dx = Math.sin(a), dz = Math.cos(a);
   const bridge = mesh(new THREE.BoxGeometry(4.6, .22, 4.4), mat.wood ?? mat.stone, dx * 22.1, .32, dz * 22.1, arena);
   bridge.rotation.y = a;
 }
-// 入口前庭空地：四入口外 r36-50 鋪石前庭，淨空唔放道具，入場動線一眼睇清。
-for (let q = 0; q < 4; q++) {
-  const a = q * Math.PI / 2, dx = Math.sin(a), dz = Math.cos(a);
-  const court = mesh(new THREE.BoxGeometry(13, .14, 15), mat.white, dx * 43, .16, dz * 43, arena);
-  court.rotation.y = a; court.castShadow = false;
-  const inlay = mesh(new THREE.BoxGeometry(3.4, .06, 14.4), mat.cobalt, dx * 43, .25, dz * 43, arena);
-  inlay.rotation.y = a; inlay.castShadow = false;
-}
-// 八個放射出口：拱門框＋藍頂。
-for (let i = 0; i < 8; i++) {
+// 放射拱門只留四斜角：東／西是半圓看台本體、南北是入口通道，軸線上不放東西。
+for (let i = 1; i < 8; i += 2) {
   const a = i / 8 * Math.PI * 2;
   const g = new THREE.Group();
   g.position.set(Math.cos(a) * 36, 0, Math.sin(a) * 36);
@@ -1043,15 +1029,15 @@ const colliders = [
   { x: 0, z: -58, r: 13.2 },
   ...pillars.map(pl => ({ x: pl.position.x, z: pl.position.z, r: 1.25 })),
   ...[[-44,49],[44,49],[-60,29],[60,29],[-36,62],[36,62],[-68,52],[68,52]].map(([x,z]) => ({ x, z, r: .8 })),
-  { x: 0, z: 44, r: 3.4 },            // 南廣場噴泉（半徑貼合水池視覺，舊 2.3 可走入池邊）
-  { x: -12, z: -38, r: 1.9 }, { x: -7, z: 44, r: 1.9 }, { x: 12.5, z: -38, r: 1.8 }, // 長椅／推車
+  { x: 16, z: 46, r: 3.4 },           // 南廣場噴泉移離南入口軸線（入口上下方清空）
+  { x: -12, z: -38, r: 1.9 }, { x: -14, z: 46, r: 1.9 }, { x: 12.5, z: -38, r: 1.8 }, // 長椅／推車
   { x: -8.5, z: 0, r: 2.6 }, { x: 8.5, z: 0, r: 2.4 },   // 巨蟹／鬣犬
   { x: 0, z: 0, r: 5.4 }              // 中央鐵盤
 ];
 // 白屋 AABB：共用 HOUSE_LAYOUT，依旋轉角算軸對齊包圍盒半寬。
 const boxColliders = HOUSE_LAYOUT.map(hse => ({ x: hse.x, z: hse.z, hw: hse.w / 2 + .4, hd: hse.d / 2 + .4, ry: hse.ry })); // OBB 貼合旋轉建模，不再撐成軸對齊正方形
-// 八出口拱門雙柱圓體（缺口中央可通行）。
-for (let i = 0; i < 8; i++) {
+// 四斜角拱門雙柱圓體（跟拱門幾何同步，南北入口軸線無碰撞物）。
+for (let i = 1; i < 8; i += 2) {
   const a = i / 8 * Math.PI * 2, cx = Math.cos(a) * 36, cz = Math.sin(a) * 36;
   const px = -Math.sin(a), pz = Math.cos(a);
   colliders.push({ x: cx + px * 2.1, z: cz + pz * 2.1, r: .85 }, { x: cx - px * 2.1, z: cz - pz * 2.1, r: .85 });
@@ -1118,10 +1104,10 @@ function exploreBlocked(x, z) {
   if (hallInside && Math.abs(x - HALL.cx) < 13 && Math.abs(z - HALL.cz) < 10) return pointBlocked(x, z, .35); if (chamberOpen) return pointBlocked(x, z, .35);
   const r = Math.hypot(x, z);
   if (r > MAP_R) return true;
-  // 看台帶 (r24.6-35.6) 只擋看台本體，四入口走廊 (南北 |x|<2.7、東西 |z|<2.7) 通行；
+  // 看台帶 (r24.6-35.6) 只擋兩半圓看台本體，中間南北通道 |x|<3.6 通行；
   // 水溝/看台後/拱門圈唔再整圈隱形牆封死，睇得到嘅空間入得到。
   const inStands = r > 24.6 && r < 35.6;
-  const entrance = Math.abs(x) < 3.6 || Math.abs(z) < 3.6; // 入口走廊放寬 2.7->3.6
+  const entrance = Math.abs(x) < 3.6; // 兩半圓中間南北通道，東／西看台連續無入口
   if (inStands && !entrance) return true;
   return pointBlocked(x, z, .35);
 }
@@ -2287,7 +2273,7 @@ async function loadSharedModels() {
   try {
     const { loadEnvGlb } = await import('../floor-001/env-model-loader.js');
     const envSpots = [
-      ['env_fountain.glb', { targetHeight: 4.2, sinkY: 0.04, preset: 'marble' }, 0, 44, 0],
+      ['env_fountain.glb', { targetHeight: 4.2, sinkY: 0.04, preset: 'marble' }, 16, 46, 0],
       ['env_bench_planter.glb', { targetWidth: 3.7, sinkY: 0.04, preset: 'prop' }, -12, -38, Math.PI],
       ['env_bench_planter.glb', { targetWidth: 3.7, sinkY: 0.04, preset: 'prop' }, -7, 44, Math.PI / 2],
       ['env_market_cart.glb', { targetHeight: 3.0, sinkY: 0.04, preset: 'prop' }, 12.5, -38, -Math.PI / 2]
