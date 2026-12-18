@@ -55,7 +55,21 @@ button:focus-visible{outline:3px solid var(--vermilion);outline-offset:2px}
 #minimap010{position:absolute;right:12px;bottom:12px;width:132px;height:132px;z-index:3;background:rgba(235,231,223,.82);border:1.5px solid var(--ink);border-radius:2px;box-shadow:var(--shadow)}
 @media(pointer:coarse){#touch{display:flex}}
 @media(max-width:760px){#touch{display:flex;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}#joy{width:88px;height:88px}#stick{left:24px;top:24px}#tbtns button{width:52px;height:52px;padding:6px 2px;font-size:12px}#ui{top:8px;left:8px;max-width:44vw;font-size:10.5px;line-height:1.4;padding:5px 7px}#ui>b:first-child{font-size:12px;white-space:normal}#obj{display:block;top:8px;right:8px;min-width:0;width:47vw;font-size:10.5px;line-height:1.4;padding:5px 7px}#obj>b{font-size:12px}#ui button{padding:3px 5px;font-size:10.5px;margin:1px 2px 1px 0}#msg{min-height:0;max-height:2.8em;overflow:hidden}#fps,#seedState,.keys-help,.hide-m{display:none}#info{max-width:92vw;max-height:42vh;z-index:5}#bossbar{top:auto;bottom:176px;width:72vw}#minimap010{width:88px;height:88px;right:8px;bottom:158px}#dlg{bottom:118px;padding:10px 12px}}
-</style><link rel="stylesheet" href="../../shared/aincrad-hud/hud.css"></head><body>
+</style><link rel="stylesheet" href="../../shared/aincrad-hud/hud.css">  <meta name="description" content="SAO 100 Floors 第 10 層「和風竹林與武士之城」瀏覽器實機世界（層主：@james941022）：無邊竹海、和風城下町、山溪參道與竹海迷宮。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-010/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-010/" />
+  <meta property="og:title" content="第 010 層：和風竹林與武士之城 — 劇情主線 Demo（3D／2D）" />
+  <meta property="og:description" content="SAO 100 Floors 第 10 層「和風竹林與武士之城」瀏覽器實機世界（層主：@james941022）：無邊竹海、和風城下町、山溪參道與竹海迷宮。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="第 010 層：和風竹林與武士之城 — 劇情主線 Demo（3D／2D）" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 10 層「和風竹林與武士之城」瀏覽器實機世界（層主：@james941022）：無邊竹海、和風城下町、山溪參道與竹海迷宮。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 010 層：和風竹林與武士之城 — 劇情主線 Demo（3D／2D）","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-010/","description":"SAO 100 Floors 第 10 層「和風竹林與武士之城」瀏覽器實機世界（層主：@james941022）：無邊竹海、和風城下町、山溪參道與竹海迷宮。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+</head><body>
 <div id="gl"></div><div id="vig"></div><canvas id="c"></canvas>
 <div class="panel" id="ui"><b>第 010 層・和風竹林與武士之城</b><span class="hide-m">《靜與鋒》劇情主線</span>（<span id="modeLabel">3D</span>）<br>
 <span class="keys-help">WASD 移動・拖曳視角・<b>F</b> 互動・<b>R</b> 補給・<b>E</b> 劍技・<b>Q</b> 爆發・<b>Shift</b> 閃避・<b>Tab</b> 鎖敵・<b>G</b> 彈反・<b>M</b> 地圖・<b>B</b> 背包・<b>C</b> 角色・<b>Esc</b> 選單（舊鍵 J 劍技／K 佯攻／Space 閃避相容；F 只對話、R／補給鈕只補給）</span>
@@ -1514,4 +1528,5 @@ window.__SF_PACK__={play:play,hooked:hooked,
 document.documentElement.dataset.sfPack='ready:'+FLOOR;
 })();
 </script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body></html>

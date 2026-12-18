@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SAO 100 Floors — Playable Floor Demo</title>
+<title>第 30 層：聽雨驛特里鐘與三十雨鐘（3D 實機世界）| SAO 100 Floors</title>
 <meta name="description" content="Playable 3D floor demo: explorable town/field, NPCs, quest chain, monster combat, boss hall. Original demo content labeled in world-data.js." />
 <script type="importmap">
 { "imports": {
@@ -60,6 +60,19 @@
   @media (pointer: coarse) { #joystick { display: block; } #hud-help { display: none; } }
   #sao-vfx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 95; pointer-events: none; }
 </style>
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-030/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-030/" />
+  <meta property="og:title" content="第 30 層：聽雨驛特里鐘與三十雨鐘（3D 實機世界）| SAO 100 Floors" />
+  <meta property="og:description" content="SAO 100 Floors 第 30 層「聽雨驛特里鐘與三十雨鐘（Tricampana）」瀏覽器實機世界（層主：優先保留：#61 @Weiqueren（初稿：@roblox01011））：針葉林、雨幕梯田、黑岩排水峽、湖底銀沙沉澱池與排水鐘樓迷宮。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="第 30 層：聽雨驛特里鐘與三十雨鐘（3D 實機世界）| SAO 100 Floors" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 30 層「聽雨驛特里鐘與三十雨鐘（Tricampana）」瀏覽器實機世界（層主：優先保留：#61 @Weiqueren（初稿：@roblox01011））：針葉林、雨幕梯田、黑岩排水峽、湖底銀沙沉澱池與排水鐘樓迷宮。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 30 層：聽雨驛特里鐘與三十雨鐘（3D 實機世界）| SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-030/","description":"SAO 100 Floors 第 30 層「聽雨驛特里鐘與三十雨鐘（Tricampana）」瀏覽器實機世界（層主：優先保留：#61 @Weiqueren（初稿：@roblox01011））：針葉林、雨幕梯田、黑岩排水峽、湖底銀沙沉澱池與排水鐘樓迷宮。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
 <canvas id="world-canvas"></canvas>
@@ -198,5 +211,6 @@ if (new URLSearchParams(location.search).get('autostart') === '1') enter();
 </script>
 <div id="lighting-badge" style="position:fixed;left:14px;bottom:52px;z-index:21;font:11px ui-monospace,monospace;color:#9fd8c9;background:rgba(8,16,24,.55);padding:4px 8px;border-radius:6px;pointer-events:none">aincrad-lighting: …</div>
 <script>setInterval(()=>{const b=document.getElementById("lighting-badge");const L=window.__F030_LIGHTING__;if(b&&L)b.textContent="aincrad-lighting: "+(L.pipeline?"ON ("+L.mood+")":"fallback");},600);</script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

@@ -69,7 +69,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Sync 100-floor data, Monument of Builders, and SVG Player Cards
+      - name: Sync 100-floor data, Monument of Builders, SVG Player Cards, and SEO/GEO files
         env:
           MERGED_PR_AUTHOR: ${{ steps.merged-pr.outputs.pr_author }}
           MERGED_PR_AUTHORS: ${{ steps.authors.outputs.list }}
@@ -77,6 +77,10 @@ jobs:
           python scripts/build_site_data.py
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
+          python scripts/enrich_demos_seo.py
+          python scripts/build_seo_files.py
+          mkdir -p docs/media
+          cp .github/sao-100-floors-trailer.mp4 .github/sao-100-floors-trailer.webp docs/media/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

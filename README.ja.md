@@ -7,7 +7,7 @@
 >
 > 🌱 **Powered by [`The Seed`](https://github.com/waterdolphinkiller/the-seed)** — 本リポジトリは、純粋なオープンソース仮想世界コアエンジン [`waterdolphinkiller/the-seed`](https://github.com/waterdolphinkiller/the-seed)（自律カーネル・クロスワールド移行プロトコル Seed Nexus・Web3D ランタイム）上で稼働する **コミュニティ世界パック #001** です。
 
-[繁體中文](./README.md) | [English](./README.en.md) | **🇯🇵 日本語** | [💬 公式 Discord](https://discord.gg/B5aDevWKFs) | [🏰 100層インタラクティブ観測塔](https://waterdolphinkiller.github.io/sao-100-floors/) | [🎮 第1層《はじまりの街》3D実機デモ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [⚔️ イルファング 3Dボス戦](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/boss.html) | [🌬️ 第80層 3Dグレーボックス](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)
+[繁體中文](./README.md) | [English](./README.en.md) | **🇯🇵 日本語** | [💬 公式 Discord](https://discord.gg/B5aDevWKFs) | [🏰 100層インタラクティブ観測塔（日本語版）](https://waterdolphinkiller.github.io/sao-100-floors/ja/) | [🎮 第1層《はじまりの街》3D実機デモ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/) | [⚔️ イルファング 3Dボス戦](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/boss.html) | [🌬️ 第80層 3Dグレーボックス](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-080/)
 
 <p align="left">
   <a href="https://discord.gg/B5aDevWKFs"><img src="https://img.shields.io/badge/Discord-公式コミュニティに参加（日本語チャンネルあり）-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Official Discord" /></a>
@@ -63,11 +63,11 @@
 
 | 開発者ハブ＆全層共用ラボ | 内容 | アクセス / ソース |
 | :--- | :--- | :--- |
-| **🛠️ 自分の階層を創る＆共用 3D 資産** | 空き階層の立候補（F76–F99 も開放中）・**共用フルカラー PBR 3D モデル 56 種**（NPC／魔物／武器／地標／小道具 35 種含む）・光影モジュール | **[⚔️ 階層に立候補](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord](https://discord.gg/B5aDevWKFs)** · **[🎨 共用3D資産](./assets/README.md)** · **[🧊 PBR 図鑑](./docs/shared/models/README.md)** · **[📢 開発者案内 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **🛠️ 自分の階層を創る＆共用 3D 資産** | 空き階層の立候補（F76–F99 も開放中）・**共用 3D モデル 61 種**（**フルカラー／アニメ対応 PBR 40 種**＋第1層建築・キャラ 21 種）・光影モジュール | **[⚔️ 階層に立候補](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord](https://discord.gg/B5aDevWKFs)** · **[🎨 共用3D資産](./assets/README.md)** · **[🧊 PBR Web図鑑](https://waterdolphinkiller.github.io/sao-100-floors/shared/models/)** · **[📢 開発者案内 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
 | **🌌 Sky Lab · 全塔共用スカイラボ（v0.2）** | JST 現実タワー時計、実太陽・月齢、変換済 BSC5 星表、流星群＆階層別スカイプリセット JSON リアルタイム切替 | **[▶️ Sky Lab を開く](https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/)** · [`docs/shared/sky/`](./docs/shared/sky/README.md) |
 | **🗡️ Kirito Multi-Form 3D Avatar Lab（v2.0.0）** | 階層共通 46 ボーン素体＆**71 モーションライブラリ**、共用武器 8 種、左腕パラディンシールド、結晶＆ ACAL／Hitstop 検証 | **[▶️ Avatar Lab を開く](https://waterdolphinkiller.github.io/sao-100-floors/shared/avatar/)** · [`docs/shared/avatar/`](./docs/shared/avatar/README.md) |
 | **📱 共用メニュー UI＆タッチ HUD 試験場** | ネイティブシステムメニュー（6 ナビ＋19 SVG アイコン）、RFC-0004 モバイルタッチ HUD（`aincrad-hud`）＆ 3 行導入 `LINK START` ログイン演出 | **[メニュー試用](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/)** · **[タッチ HUD 試験場](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-hud/)** · **[LINK START デモ](https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html)** · [`docs/shared/aincrad-ui/`](./docs/shared/aincrad-ui/README.md) |
-| **⚡ Link Start テキスト潜行エンジン** | 倉庫内 **61 階層の実装データ**の天候・NPC行動・フラグを決定論的に計算し AI が描写する Python ゲーム原型（`The Seed` Python SDK へ継承） | **[📂 エンジン＆起動ガイド](./prototypes/link-start/README.md)** · [`systems/cardinal/`](./systems/cardinal/README.md) |
+| **⚡ Link Start テキスト潜行エンジン** | 倉庫内 **62 階層の実装データ**の天候・NPC行動・フラグを決定論的に計算し AI が描写する Python ゲーム原型（`The Seed` Python SDK へ継承） | **[📂 エンジン＆起動ガイド](./prototypes/link-start/README.md)** · [`systems/cardinal/`](./systems/cardinal/README.md) |
 
 ---
 
