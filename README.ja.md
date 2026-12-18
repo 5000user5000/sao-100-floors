@@ -157,6 +157,11 @@ PR がマージされると、アインクラッド独自のシステム報酬�
 git clone https://github.com/waterdolphinkiller/sao-100-floors.git
 cd sao-100-floors
 
+# ローカルプレビュー（任意、Docker が必要）：http://127.0.0.1:8000/ を開く。Ctrl+C で終了
+docker compose up
+# 開発時はこちらを使用：保存するとブラウザが自動更新
+docker compose up dev
+
 # ローカル形式チェック
 python scripts/validate_floors.py
 ```

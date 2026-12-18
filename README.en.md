@@ -182,10 +182,15 @@ cd sao-100-floors
 # 2. Open the 100-floor index and pick a floor or system to build
 #    Use floors/floor-001/ as the reference sample and templates/ for the templates
 
-# 3. Run the local format check
+# 3. Optional: preview locally (requires Docker) at http://127.0.0.1:8000/, Ctrl+C to stop
+docker compose up
+# While developing, use this instead: the browser updates when you save
+docker compose up dev
+
+# 4. Run the local format check
 python scripts/validate_floors.py
 
-# 4. Open a Pull Request and let builders worldwide review it!
+# 5. Open a Pull Request and let builders worldwide review it!
 ```
 
 ---
