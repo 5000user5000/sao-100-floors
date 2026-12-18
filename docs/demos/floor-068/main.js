@@ -46,6 +46,34 @@ let bridgeProgress = both(state) ? 1 : 0;
 let footstep = 0;
 let story;
 let combatFocus = 0;
+let locked = false;
+let inCombat = false;
+let cameraYaw = 0;
+let explorationYaw = 0;
+
+function targetYaw() {
+  return Math.atan2(pos.x - fight.enemy.x, pos.z - fight.enemy.z);
+}
+
+function followTarget(dt) {
+  if (fight.status.active !== inCombat) {
+    inCombat = fight.status.active;
+    locked = inCombat && !touch;
+    // South enters the yard, but S backs out once locked. Require a fresh press.
+    if (!touch) {
+      if (inCombat) explorationYaw = yaw;
+      else yaw = explorationYaw;
+      stopMoving();
+    }
+  }
+  const delta = (locked ? targetYaw() : yaw) - cameraYaw;
+  const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+  cameraYaw += T.MathUtils.damp(0, turn, 8, dt);
+}
+
+function releaseMouse() {
+  if (document.pointerLockElement === canvas) document.exitPointerLock();
+}
 
 document.documentElement.lang = en ? 'en' : 'zh-Hant';
 document.title = t('第 68 層・鐸瓦倫 | 雙鐘開橋機制原型', 'Dolvarren 068 | Twin Bells Mechanism Prototype');
@@ -56,7 +84,7 @@ $('audio').textContent = t('音效 開', 'Sound on');
 $('map').textContent = t('地圖', 'Map');
 $('menu').ariaLabel = t('操作與設定', 'Help and options');
 $('close').ariaLabel = t('關閉', 'Close');
-$('controls').textContent = t('WASD 移動　拖曳轉向　E 互動　M 地圖', 'WASD Move　Drag Look　E Use　M Map');
+$('controls').textContent = t('WASD 移動　點擊跟隨滑鼠　Esc 釋放　E 互動　M 地圖', 'WASD Move　Click to look　Esc Release　E Use　M Map');
 $('home').textContent = t('返回廣場', 'Return to plaza');
 $('reset').textContent = t('重置進度', 'Reset progress');
 $('opponent').textContent = t('灰燼獵犬', 'Ash Hound');
@@ -87,12 +115,15 @@ function save() {
 }
 function resetView() {
   yaw = 0;
+  explorationYaw = 0;
   pitch = 0.26;
   distance = 10.4;
 }
 function arrive() {
   fight.reset();
   combatFocus = 0;
+  inCombat = locked = false;
+  cameraYaw = 0;
   stopMoving();
   $('notice').classList.remove('visible');
   pos.set(0, 0, 9);
@@ -294,8 +325,9 @@ function advance(dt) {
   const x = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')) + stick.x;
   const z = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')) + stick.y;
   const size = Math.max(1, Math.hypot(x, z));
-  const ux = (x * Math.cos(yaw) + z * Math.sin(yaw)) / size;
-  const uz = (z * Math.cos(yaw) - x * Math.sin(yaw)) / size;
+  const heading = locked ? targetYaw() : yaw;
+  const ux = (x * Math.cos(heading) + z * Math.sin(heading)) / size;
+  const uz = (z * Math.cos(heading) - x * Math.sin(heading)) / size;
   if (fight.status.active) {
     fight.advance(dt, ux, uz, move);
     return;
@@ -344,6 +376,7 @@ function showStory(id) {
   $('later').textContent = story.flag ? t('稍後再來', 'Maybe later') : t('告別', 'Leave');
   $('heading').textContent = story.title;
   $('help').textContent = story.text;
+  releaseMouse();
   dialog.showModal();
 }
 on($('accept'), 'click', () => {
@@ -379,7 +412,7 @@ function showPanel(map) {
   $('plan').hidden = !map;
   $('options').style.display = map ? 'none' : 'flex';
   $('help').textContent = map ? t('金色圓點是你的位置。藍色虛線通往井下聖堂。舊井街向南走到底可挑戰獵犬。', 'Gold marks your position. The blue trail leads to the nave. South of the well lies the hound’s yard.')
-    : t('WASD 或方向鍵移動，Shift 奔跑。拖曳轉向，滾輪縮放，R 回正。E 互動，M 地圖。手機用左下搖桿移動，點選畫面按鍵。\n\n井南糧院會自動鎖敵。J 或輕點畫面揮劍，搭配方向按空白鍵閃避。綠條是體力，停手就會恢復。向北越過石檻可撤退。\n\n沿廣場東西石階找鐘，向南回聚落。進度自動儲存在此瀏覽器。', 'Move with WASD, arrows or the touch stick. Shift runs. Drag to look, scroll to zoom, R to face north. E to interact, M for map.\n\nYou face the hound automatically. J or tap to strike. Space plus a direction to dodge. Rest to refill the green stamina bar. Retreat over the north sill.\n\nEast and west to the bells, south to the settlement. Progress saves in this browser.');
+    : t('WASD 或方向鍵移動，Shift 奔跑。點擊場景後移動滑鼠轉向，Esc 釋放，也可拖曳轉向。滾輪縮放，R 回正。E 互動，M 地圖。手機用左下搖桿移動，點選畫面按鍵。\n\n桌機進院自動鎖敵（◎），中鍵切換。鎖定時 W 接近、S 後退、A/D 環繞。J 或輕點畫面揮劍，搭配方向按空白鍵閃避。綠條是體力，停手就會恢復。向北越過石檻可撤退。\n\n沿廣場東西石階找鐘，向南回聚落。進度自動儲存在此瀏覽器。', 'Move with WASD, arrows or the touch stick. Shift runs. Click to enable mouse look, Esc to release, or drag to look. Scroll to zoom, R to face north. E to interact, M for map.\n\nDesktop auto-locks (◎). Middle-click to toggle. W approaches, S backs away, A/D circle. J or tap to strike. Space plus a direction to dodge. Rest to refill the green stamina bar. Retreat over the north sill.\n\nEast and west to the bells, south to the settlement. Progress saves in this browser.');
   if (map) {
     drawMap();
     const rubbing = state.f068_lorn ? t('孩子已寫下洛恩的名字', 'The child wrote Lorn’s name')
@@ -388,6 +421,7 @@ function showPanel(map) {
     $('help').textContent += '\n' + t('爐邊的倒字　·　', 'Upside Down · ') + rubbing;
     if (state.f068_hound_cleared) $('help').textContent += '\n' + t('獵犬已擊退　·　院口石檻可再戰', 'Hound defeated · Rematch at the yard entrance');
   }
+  releaseMouse();
   dialog.showModal();
 }
 function drawMap() {
@@ -455,6 +489,9 @@ if (new URLSearchParams(location.search).get('intro') === '1') {
   });
 }
 on(window, 'blur', stopMoving);
+on(document, 'pointerlockchange', () => {
+  if (document.pointerLockElement !== canvas) stopMoving();
+});
 on(document, 'visibilitychange', stopMoving);
 on(document, 'focusin', e => {
   if (e.composedPath().some(isEditing)) stopMoving();
@@ -515,20 +552,48 @@ const drag = new T.Vector2();
 const press = new T.Vector2();
 let tapped = false;
 on(canvas, 'pointerdown', event => {
+  if (event.button === 1 && fight.status.active && !touch) {
+    event.preventDefault();
+    if (locked) yaw = cameraYaw;
+    locked = !locked;
+    stopMoving();
+    return;
+  }
+  if (event.button !== 0) return;
   audio.start();
+  if (locked) {
+    fight.request('cut');
+    return;
+  }
+  if (document.pointerLockElement === canvas) {
+    if (fight.status.active) fight.request('cut');
+    return;
+  }
   drag.set(event.clientX, event.clientY);
   press.copy(drag);
   tapped = fight.status.active && event.button === 0;
   canvas.setPointerCapture(event.pointerId);
 });
-on(canvas, 'pointerup', () => {
+on(canvas, 'pointerup', event => {
+  if (event.button !== 0 || !canvas.hasPointerCapture(event.pointerId)) return;
+  if (!touch && !dialog.open && !fight.status.active && press.distanceToSquared(drag) <= 36) {
+    canvas.requestPointerLock?.()?.catch(() => {}); // Drag remains available if denied.
+  }
   if (tapped) fight.request('cut');
   tapped = false;
 });
+function look(dx, dy) {
+  if (locked || dialog.open) return;
+  yaw -= dx * 0.006;
+  cameraYaw -= dx * 0.006;
+  pitch = T.MathUtils.clamp(pitch + dy * 0.005, 0.17, 1.32);
+}
+on(document, 'mousemove', event => {
+  if (document.pointerLockElement === canvas) look(event.movementX, event.movementY);
+});
 on(canvas, 'pointermove', event => {
-  if (!canvas.hasPointerCapture(event.pointerId)) return;
-  yaw -= (event.clientX - drag.x) * 0.006;
-  pitch = T.MathUtils.clamp(pitch + (event.clientY - drag.y) * 0.005, 0.17, 1.32);
+  if (!canvas.hasPointerCapture(event.pointerId) || document.pointerLockElement === canvas) return;
+  look(event.clientX - drag.x, event.clientY - drag.y);
   drag.set(event.clientX, event.clientY);
   if (press.distanceToSquared(drag) > 36) tapped = false;
 });
@@ -590,7 +655,7 @@ function view() {
     camera.lookAt(0, 2, -9.3);
     return;
   }
-  const angle = travel ? 0 : yaw;
+  const angle = travel ? 0 : cameraYaw;
   const depthTilt = below ? 0 : 0.21 * T.MathUtils.smoothstep(-pos.y, 0, 4);
   const hearthTilt = T.MathUtils.smoothstep(pos.z, 12, 19) * T.MathUtils.smoothstep(pos.y, -1, 0);
   const tilt = travel ? 1.43 : Math.min(1.36, pitch + depthTilt + combatFocus * 0.21 + hearthTilt * 0.23);
@@ -631,6 +696,7 @@ function updateHud() {
   if (duel.active) {
     label('hp-value', String(duel.hp));
     label('cue', fight.cue());
+    if (!touch) label('opponent', t('灰燼獵犬', 'Ash Hound') + (locked ? ' ◎' : ''));
     $('cue').classList.toggle('danger', duel.phase === 'windup');
     for (const [id, value] of [['hp', duel.hp], ['stamina', duel.stamina], ['hound-hp', duel.enemy]]) {
       $(id).style.transform = 'scaleX(' + value / 100 + ')';
@@ -729,6 +795,7 @@ function frame(timestamp) {
   }
   hero.walk(time, moved, moved > 0.001);
   fight.animate(time, dt);
+  followTarget(dt);
   combatFocus = T.MathUtils.damp(combatFocus, fight.status.active ? 1 : 0, 6, dt);
   const hideMarkers = time < glassUntil || !!travel || !!reveal || fight.status.active;
   world.animate(time, dt, pos, state, current, hideMarkers);
@@ -741,6 +808,7 @@ function frame(timestamp) {
 renderer.setAnimationLoop(frame);
 
 export function dispose() {
+  releaseMouse();
   renderer.setAnimationLoop(null);
   events.abort();
   audio.dispose();
