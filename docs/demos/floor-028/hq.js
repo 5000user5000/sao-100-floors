@@ -1,11 +1,12 @@
 // 鐵爪聯隊本部（兩層、可進入）的互動【本計畫原創】：門（E 開關、走遠自動關）、樓層（一樓／樓梯／二樓，
 // 決定地板高度與哪一層的家具會擋人）、室內燈（走遠熄成 0，燈數固定）、討伐公告板、葛雷桌上的文件、陣形地圖、狼王頭顱獎盃、
-// 室內相機（不穿牆、不穿天花板）。幾何在 town-district.js 的 buildHQ。
+// 室內相機（不穿牆、不穿天花板）。幾何在 town-guild.js，樓層邏輯在 storey.js。
 // AI-assisted（Claude），human_curator: @clktease。
 import * as THREE from 'three';
+import { applyLevel, driveLights } from './storey.js';
 
 /**
- * @param hq    town-district.js 的 out.hq
+ * @param hq    town-guild.js 的 out.hq
  * @param hooks { bounty: () => { step, kills, need, done }, onOpen(kind), onClose(), sfx(kind) }
  */
 export function createHQ(hq, hooks = {}) {
@@ -91,25 +92,19 @@ export function createHQ(hq, hooks = {}) {
     inside = hq.inInterior(px, pz);
     // 只屬於某一層的碰撞：樓梯上兩層都不擋（樓梯側邊另有常駐的擋板）
     const L = lv === 2 ? 2 : lv === 1 ? 1 : 0;
-    if (L !== lastLevel) {
-      for (const c of hq.L1) { if ('off' in c) c.off = L !== 1; else c.r = L === 1 ? c.r0 : 0; }
-      for (const c of hq.L2) { if ('off' in c) c.off = L !== 2; else c.r = L === 2 ? c.r0 : 0; }
-      lastLevel = L;
-    }
+    if (L !== lastLevel) { applyLevel(hq.L1, hq.L2, L); lastLevel = L; }
     // 門：在二樓時門板不擋（陽台門洞與一樓大門在同一條線上）
     D.hold = Math.max(0, D.hold - dt);
     D.open += (Math.max(D.want, D.hold > 0 ? 1 : 0) - D.open) * Math.min(1, dt * 5);
-    door.leaf.rotation.y = D.open * 1.62;
+    if (door.leaves) for (const [lf, s] of door.leaves) lf.rotation.y = s * D.open * 1.55;
+    else door.leaf.rotation.y = D.open * 1.62;
     door.col.off = D.open > 0.55 || L !== 1;
     const dd = Math.hypot(px - door.pos.x, pz - door.pos.z);
     if (D.want && dd > 7) { D.farT += dt; if (D.farT > 4) { D.want = 0; D.farT = 0; } } else D.farT = 0;
-    // 室內燈：本部 26 m 內才點
+    // 室內燈：本部 32 m 內才點；大廳吊燈那一盞跟著玩家所在的樓層換位置
     const dc = Math.hypot(px - hq.centre.x, pz - hq.centre.z);
-    const on = THREE.MathUtils.clamp((30 - dc) / 8, 0, 1);
-    for (const Lt of hq.lights) {
-      const f = 1 - Lt.flicker * 0.5 + Lt.flicker * 0.5 * (0.6 * Math.sin(t * 12.3) * Math.sin(t * 6.9) + 0.4 * Math.sin(t * 19.7));
-      Lt.light.intensity = Lt.base * on * f;
-    }
+    const on = THREE.MathUtils.clamp((34 - dc) / 8, 0, 1);
+    driveLights(hq.lights, t, on, st.level);
     return inside;
   }
 
@@ -119,7 +114,7 @@ export function createHQ(hq, hooks = {}) {
     if (!hq.inInterior(px, pz)) return [cx, cy, cz];
     const [plx, plz] = hq.toLocal(px, pz), [clx, clz] = hq.toLocal(cx, cz);
     const bx = hq.ix - 0.3, bz = hq.iz - 0.3;
-    const top = (py > hq.FY1 + 2.6 ? hq.ceil2 : hq.ceil1) - 0.1, bot = py - 1.1;
+    const top = (py > (hq.FY1 + hq.FY2) / 2 ? hq.ceil2 : hq.ceil1) - 0.1, bot = py - 1.1;
     let k = 1;
     const lim = (p, c, lo, hi) => { const dv = c - p; if (Math.abs(dv) < 1e-5) return 1; return Math.max(0, ((dv > 0 ? hi : lo) - p) / dv); };
     if (Math.abs(clx) > bx) k = Math.min(k, lim(plx, clx, -bx, bx));

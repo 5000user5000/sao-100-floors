@@ -221,6 +221,7 @@ function updateInnPrompt() {
 function wakeAtInn() {
   const w = world.town.inn.wake;
   player.x = w.p.x; player.z = w.p.z; player.heading = w.ry; cam.yaw = w.ry + Math.PI; cam.pitch = 0.18;
+  if (w.level && world.town.inn.storey) world.town.inn.storey.level = w.level;     // 床在二樓：先定好樓層，地板高度才對
   inn.update(0, 0, player.x, player.z); S.indoorK = 1;
   updateCamera(1);
 }

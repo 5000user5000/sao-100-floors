@@ -26,7 +26,7 @@ export const QUESTS = [
     { text: '回鍛冶場，按 F 請托爾格打造逆鬃', check: (W) => W.crafted, at: (W) => W.npc('torg') }
   ] },
   { id: 'bounty', title: '鐵爪聯隊的討伐令', steps: [
-    { text: '到城南的鐵爪聯隊本部，看一樓的討伐公告板', ev: 'hqboard', at: (W) => pt(W.hq?.board) },
+    { text: '到轉移門廣場正南的鐵爪聯隊本部，看一樓的討伐公告板', ev: 'hqboard', at: (W) => pt(W.hq?.board) },
     { text: '到櫃台向接待員米拉登記', ev: 'talk:mira', at: (W) => W.npc('mira') },
     { text: '擊倒血狼', ev: 'kill', count: 3, at: () => null },
     { text: '回本部向米拉回報', ev: 'talk:mira', at: (W) => W.npc('mira') }
