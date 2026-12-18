@@ -118,13 +118,13 @@ def enrich_file(html_path: Path, floors_map: dict[int, dict]) -> bool:
 
     # 2. Build missing SEO head tags idempotently
     tags_to_add: list[str] = []
-    if not re.search(r'<meta\s+[^>]*name=["\']description["']', text, re.IGNORECASE):
+    if not re.search(r"""<meta\s+[^>]*name=["']description["']""", text, re.IGNORECASE):
         tags_to_add.append(f'  <meta name="description" content="{html.escape(desc_text, quote=True)}" />')
-    if not re.search(r'<meta\s+[^>]*name=["\']robots["']', text, re.IGNORECASE):
+    if not re.search(r"""<meta\s+[^>]*name=["']robots["']""", text, re.IGNORECASE):
         tags_to_add.append('  <meta name="robots" content="index, follow, max-image-preview:large" />')
-    if not re.search(r'<link\s+[^>]*rel=["\']canonical["']', text, re.IGNORECASE):
+    if not re.search(r"""<link\s+[^>]*rel=["']canonical["']""", text, re.IGNORECASE):
         tags_to_add.append(f'  <link rel="canonical" href="{html.escape(canonical, quote=True)}" />')
-    if not re.search(r'<meta\s+[^>]*property=["\']og:title["']', text, re.IGNORECASE):
+    if not re.search(r"""<meta\s+[^>]*property=["']og:title["']""", text, re.IGNORECASE):
         tags_to_add.extend([
             '  <meta property="og:type" content="website" />',
             '  <meta property="og:site_name" content="SAO 100 Floors" />',
@@ -133,7 +133,7 @@ def enrich_file(html_path: Path, floors_map: dict[int, dict]) -> bool:
             f'  <meta property="og:description" content="{html.escape(desc_text, quote=True)}" />',
             f'  <meta property="og:image" content="{OG_IMAGE}" />',
         ])
-    if not re.search(r'<meta\s+[^>]*name=["\']twitter:card["']', text, re.IGNORECASE):
+    if not re.search(r"""<meta\s+[^>]*name=["']twitter:card["']""", text, re.IGNORECASE):
         tags_to_add.extend([
             '  <meta name="twitter:card" content="summary_large_image" />',
             f'  <meta name="twitter:title" content="{html.escape(og_title, quote=True)}" />',
