@@ -1356,6 +1356,10 @@ function ensureHall() {
       if (!casinoHall.group.userData.ambientLit) { casinoHall.group.userData.ambientLit = true; casinoHall.group.add(new THREE.AmbientLight(0xffe6c4, .55)); } // 地下 cell 室內保底光：地形陰影罩住時不至全黑空白
       scene.add(casinoHall.group); casinoHall.group.visible = true;
       await idleSlice();
+      // 紋理預上傳：CanvasTexture 首次渲染才上傳+mipmap，idle 先 initTexture
+      // 把這筆成本移離進廳首幀（compileAsync 只編 program，不保證上傳紋理）。
+      if (renderer.initTexture) { const seen = new Set(); casinoHall.group.traverse(o => { const map = o.material?.map; if (map && !seen.has(map)) { seen.add(map); try { renderer.initTexture(map); } catch { /* 上傳失敗首幀再試 */ } } }); }
+      await idleSlice();
       await prewarmShaders(); // 含大廳點光源的 program 變體（compileAsync 預熱）
       if (!hallWanted && !hallInside) casinoHall.group.visible = false;
       await idleSlice();
@@ -1372,6 +1376,24 @@ function ensureHall() {
   }
   return hallReady;
 }
+// 進廳隱藏室外：大廳在地下 cell，室外場景進廳後全被牆擋卻仍逐幀遍歷/繪製
+// （calls 大廳約 1,136 的一部分）。進廳快照 scene.children 可見狀態並隱藏
+// 非大廳/非光源者，離廳逐一還原；合併格裁切與距離 LOD 另以 hallInside 守衛，
+// 不在廳內把室外件重新打開。光源保留（室內仍吃 sun/hemisphere 基底光）。
+let outdoorSnapshot = null;
+function setOutdoorHidden(hidden) {
+  if (hidden) {
+    if (outdoorSnapshot) return;
+    outdoorSnapshot = [];
+    for (const o of scene.children) {
+      if (o === casinoHall?.group || o.isLight || o === sun.target) continue;
+      outdoorSnapshot.push([o, o.visible]); o.visible = false;
+    }
+  } else if (outdoorSnapshot) {
+    for (const [o, v] of outdoorSnapshot) o.visible = v;
+    outdoorSnapshot = null;
+  }
+}
 async function hallTeleport(pos, yaw, msg, inside) {
   if (hallTransition) return;
   hallTransition = true; if (inside) hallWanted = true;
@@ -1379,17 +1401,20 @@ async function hallTeleport(pos, yaw, msg, inside) {
   let faded = false;
   try {
     if (!reduced) { await hallFader.out(); faded = true; }
-    if (inside) { if (!casinoHall) { setStatus('載入賭場大廳…'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } await ensureHall(); if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; }
+    else hallFader.snap?.('1'); // reduced-motion：即時黑幕遮同步建構，不凍結畫面
+    if (inside) { if (!casinoHall) { setStatus('載入賭場大廳…'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } await ensureHall(); if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; setOutdoorHidden(true); }
+    else setOutdoorHidden(false);
     hallInside = Boolean(inside);
     explore.pos.set(...pos); explore.yaw = yaw; explore.pitch = -.05; camSnap = true;
     setStatus(msg);
     if (!inside && casinoHall) { hallWanted = false; casinoHall.group.visible = false; scene.remove(casinoHall.group); }
   } catch (err) {
     // 建立／傳送失敗：不移動玩家、不改 hallInside，黑幕在 finally 收回，可直接再試。
-    if (inside) hallWanted = false; console.warn('[floor-007] 賭場大廳傳送失敗', err);
+    if (inside) { hallWanted = false; setOutdoorHidden(false); } console.warn('[floor-007] 賭場大廳傳送失敗', err);
     setStatus('賭場大廳載入失敗，請再試一次');
   } finally {
     if (faded) { try { await hallFader.into(); } catch { /* 黑幕收回失敗不擋解鎖 */ } }
+    else if (reduced) hallFader.snap?.('0');
     hallTransition = false; perfCooldownUntil = performance.now() + 2000;
   }
 }
@@ -2358,7 +2383,7 @@ function updatePerfCellCulling() {
     enqueueFrameJob(() => {
       for (const cell of slice) {
         const d = camera.position.distanceTo(cell.userData.perfCell.center) - cell.userData.perfCell.radius;
-        cell.visible = d < 340;
+        cell.visible = !hallInside && d < 340; // 廳內室外合併格保持隱藏（setOutdoorHidden）
       }
     });
   }
@@ -2373,8 +2398,10 @@ function updatePerfCellCulling() {
       if (d > 180) o.visible = false;
       else if (d < 160) o.visible = true;
     };
-    for (const c of crystalLights) lod(c);
-    for (const b of braziers) lod(b.flame);
+    if (!hallInside) { // 廳內不重開室外裝飾（setOutdoorHidden 快照還原負責）
+      for (const c of crystalLights) lod(c);
+      for (const b of braziers) lod(b.flame);
+    }
   });
 }
 

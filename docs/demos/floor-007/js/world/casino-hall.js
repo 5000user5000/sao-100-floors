@@ -403,13 +403,33 @@ export function createCasinoHall(THREE, opts = {}) {
   group.position.set(...HALL_CONFIG.center);
   const colliders = [], interactables = [], spinners = [], flickers = []; let lastT = 0, rouletteBall = null;
   const { w: W, d: D, h: H } = HALL_CONFIG.size;
-  const M = (color, roughness = .6, metalness = 0, extra = {}) =>
-    new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+  // 材質快取：同 color/roughness/metalness/extra（含 map 身分）共用一份，
+  // 減少 program 變體與狀態切換；本檔不就地改材質屬性，共用安全。
+  const matCache = new Map(); const texIds = new WeakMap(); let texSeq = 0;
+  const M = (color, roughness = .6, metalness = 0, extra = {}) => {
+    const { map, ...rest } = extra;
+    let mapId = 0;
+    if (map) { mapId = texIds.get(map) ?? ++texSeq; texIds.set(map, mapId); }
+    const key = [color, roughness, metalness, mapId, JSON.stringify(rest)].join('|');
+    let m = matCache.get(key);
+    if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }); matCache.set(key, m); }
+    return m;
+  };
   const MT = (tex, fallback, roughness = .6, metalness = 0, extra = {}) =>
     M(tex ? 0xffffff : fallback, roughness, metalness, tex ? { map: tex, ...extra } : extra);
+  // shadow caster 只留大件（柱/桌/櫃/牆體量級）：小裝飾/籌碼/牌/薄片投不出
+  // 可辨陰影，卻每幀進 shadow map。判準：非平面幾何、最大邊 >=0.4m 且
+  // 次大邊 >=0.12m（桌板/柱身過、桌腳/細桿/小件不過）。呼叫端仍可覆寫。
+  const shadowWorthy = (geo) => {
+    if (!geo || geo.type === 'PlaneGeometry' || geo.type === 'CircleGeometry') return false;
+    if (!geo.boundingBox) geo.computeBoundingBox?.();
+    const b = geo.boundingBox; if (!b) return true;
+    const dims = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].sort((a, c) => c - a);
+    return dims[0] >= .4 && dims[1] >= .12;
+  };
   const add = (geo, material, x, y, z, parent = group) => {
     const m = new THREE.Mesh(geo, material); m.position.set(x, y, z);
-    m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+    m.castShadow = shadowWorthy(geo); m.receiveShadow = true; parent.add(m); return m;
   };
   // Lathe 旋轉體（mock 退化為圓台）
   const latheAdd = (points, material, x, y, z, parent = group, seg = 28) => {
