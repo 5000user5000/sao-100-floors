@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Tests for the floor-001 demonstration converter (stdlib unittest + PyYAML).
+"""Tests for the Cardinal floor converter (stdlib unittest + PyYAML).
 
-The tests that run the Seed audit need The Seed SDK: set SEED_SDK to a checkout that holds sdk/python. Without it they
-are skipped, and everything else still runs.
+The tests that run the Seed audit or load the SDK World need The Seed SDK: set SEED_SDK to a checkout that holds
+sdk/python (the converter's tests also look for a pinned copy under systems/cardinal/). Without it they are skipped,
+and everything else still runs.
 """
 
 import contextlib
@@ -233,11 +234,13 @@ class TestRefusal(Base):
                                           extra={"npcs/a.md": "x", "map.yaml": "x: 1"}))
         # Only real missing/unusable Seed content is an error; extras are preserved and listed separately.
         self.assertEqual(floor.differences, [
-            'README.md frontmatter: recommended_level: must be a level range like "1-10"',
-            "README.md: no opening line (a line starting with `>`; the Seed sends it in the first request)",
-            "README.md: no places (a `## ` heading with 空間／地圖／Map／Layout and `- **地點**` bullets under it)",
-            "environment.yaml: climate.humidity_percent: must be a number",
-            "npcs/a.md: no frontmatter (--- lines); expected character_id/name_zh and a persona yaml block",
+            '[source contract] README.md frontmatter: recommended_level: must be a level range like "1-10"',
+            "[source contract] README.md: no opening line (a line starting with `>`; "
+            "the floor-001 reference contract expects one)",
+            "[source contract] README.md: no places (a `## ` heading with 空間／地圖／Map／Layout and "
+            "`- **地點**` bullets under it)",
+            "[source contract] environment.yaml: climate.humidity_percent: must be a number",
+            "[source contract] npcs/a.md: no frontmatter (--- lines); expected character_id/name_zh and a persona yaml block",
         ])
         self.assertIn("map.yaml: copied unchanged", floor.extras)
         self.assertIn("README.md: extra fields preserved in cardinal-extras.yaml: human_curator", floor.extras)
@@ -249,22 +252,25 @@ class TestRefusal(Base):
         env["climate"]["weather_cycle"] = [{"state": "clear", "probability": 0.333}, {"state": "rain", "probability": 0.5}]
         floor = cf.read_floor(write_floor(self.floors, env=env))
         self.assertEqual(floor.differences,
-                         ["environment.yaml: climate.weather_cycle[].probability: must be hundredths above 0 that add up to 1"])
+                         ["[Seed required] environment.yaml: climate.weather_cycle[].probability: "
+                          "must be hundredths above 0 that add up to 1"])
 
     def test_duplicate_yaml_key_is_refused(self):
         d = write_floor(self.floors)
         with open(d / "environment.yaml", "a", encoding="utf-8") as f:
             f.write("zone_name: 另一個名字\n")
-        self.assertEqual(cf.read_floor(d).differences, ["environment.yaml: does not parse (ConstructorError)"])
+        self.assertEqual(cf.read_floor(d).differences, ["[source contract] environment.yaml: does not parse (ConstructorError)"])
 
     def test_environment_that_is_not_a_mapping(self):
         d = write_floor(self.floors)
         (d / "environment.yaml").write_text("- a\n- b\n", encoding="utf-8")
-        self.assertEqual(cf.read_floor(d).differences, ["environment.yaml: the file: must be a mapping"])
+        self.assertEqual(cf.read_floor(d).differences,
+                         ["[source contract] environment.yaml: the file: must be a mapping"])
 
     def test_floor_numbers_must_agree(self):
         floor = cf.read_floor(write_floor(self.floors, name="floor-002"))
-        self.assertEqual(floor.differences, ["floor: README.md and environment.yaml must both say floor: 2"])
+        self.assertEqual(floor.differences,
+                         ["[source contract] floor: README.md and environment.yaml must both say floor: 2"])
 
     def test_missing_files_and_links(self):
         d = write_floor(self.floors)
@@ -272,7 +278,7 @@ class TestRefusal(Base):
         (d / "boss.md").unlink()
         (d / "boss.md").symlink_to(d / "audio.md")
         self.assertEqual(cf.read_floor(d).differences,
-                         ["boss.md: a link (this converter reads no links)", "environment.yaml: missing"])
+                         ["[converter limit] boss.md: a link (this converter reads no links)", "[Seed required] environment.yaml: missing"])
 
     def test_refused_floor_alone_writes_nothing(self):
         write_floor(self.floors, extra={"quests/q.md": "x"})
@@ -282,15 +288,14 @@ class TestRefusal(Base):
         self.assertIn("quests/q.md: no frontmatter", text)
         self.assertFalse(self.out.exists())
 
-    def test_refused_floor_leaves_no_partial_zone(self):
+    def test_any_refused_floor_leaves_no_partial_output(self):
         write_floor(self.floors)
         env = dict(ENV, floor=3)
         write_floor(self.floors, name="floor-003", meta=dict(README_META, floor=3), env=env, extra={"npcs/a.md": "x"})
         code, text = run("--floors", str(self.floors), "--only", "floor-001", "floor-003", "--out", str(self.out),
                          "--no-audit")
         self.assertEqual(code, 1, text)
-        self.assertTrue((self.out / "zones/floor-001/environment.yaml").is_file())
-        self.assertFalse((self.out / "zones/floor-003").exists())
+        self.assertFalse(self.out.exists())
 
     def test_unknown_manifest_key_writes_nothing(self):
         floors = make_repo(self.root / "repo2", manifest=dict(MANIFEST, galaxy="x"))
@@ -526,8 +531,8 @@ class TestExtras(Base):
         write_floor(self.floors, env=env)
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
         self.assertEqual(code, 1)
-        self.assertIn("environment.yaml: climate.base_temp_c.day: missing", text)
-        self.assertIn("Seed requires atmosphere.temperature_c", text)
+        self.assertIn("[Seed required] environment.yaml: climate.base_temp_c.day: missing", text)
+        self.assertIn("Seed atmosphere.temperature_c", text)
         self.assertFalse(self.out.exists())
 
     def test_minimal_environment_with_only_seed_required_content_converts(self):
@@ -556,19 +561,30 @@ class TestNpcAndQuest(Base):
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
         self.assertEqual(code, 0, text)
         card_text = (self.out / "zones/floor-001/npcs/npc-guide.md").read_text(encoding="utf-8")
-        self.assertIn("npc_id: char-f001-guide", card_text)
-        self.assertIn("name: 向導", card_text)
-        self.assertIn("aliases:", card_text)
-        self.assertIn("appears_when:", card_text)
-        self.assertIn("flag_test_done", card_text)
-        self.assertIn("does_not_know:", card_text)
-        self.assertIn("不知道地下迷宮的秘密", card_text)
-        self.assertIn("boundaries:", card_text)
+        blocks = cf.YAML_BLOCK.findall(card_text)
+        self.assertEqual(len(blocks), 1)
+        card = yaml.safe_load(blocks[0])
+        self.assertEqual(card["npc_id"], "char-f001-guide")
+        self.assertEqual(card["name"], "向導")
+        self.assertEqual(card["aliases"], ["Guide"])
+        # A "只在...flag" boundary is not an engine gate; only structured appears_when may become one.
+        self.assertNotIn("appears_when", card)
+        self.assertEqual(card["persona"]["knowledge_scope"]["knows"], ["知道石橋鎮的路"])
+        self.assertEqual(card["persona"]["knowledge_scope"]["does_not_know"], ["不知道地下迷宮的秘密"])
+        self.assertEqual(card["persona"]["boundaries"], [
+            "只在玩家完成測試委託（flag_test_done）時出現",
+            "不知道地下迷宮的秘密",
+            "不主動提起過去",
+        ])
         quest_text = (self.out / "zones/floor-001/quests/quest-test.md").read_text(encoding="utf-8")
-        self.assertIn("quest_id: quest-f001-test", quest_text)
-        self.assertIn("type: main_story", quest_text)
-        self.assertIn("world_flag.flag_test_done = true", quest_text)
-        self.assertNotIn("human_curator", quest_text.split("---")[1])
+        qfront, qbody = cf.split_frontmatter(quest_text)
+        qmeta = yaml.safe_load(qfront)
+        self.assertEqual(qmeta["quest_id"], "quest-f001-test")
+        self.assertEqual(qmeta["title"], "測試的委託")
+        self.assertEqual(qmeta["type"], "main_story")
+        self.assertEqual(qmeta["prerequisites"], ["向導對話"])
+        self.assertIn("world_flag.flag_test_done = true", qbody)
+        self.assertNotIn("human_curator", qmeta)
         manifest = yaml.safe_load((self.out / "zones/floor-001/cardinal-extras.yaml").read_text(encoding="utf-8"))
         npc_extra = manifest["extra_fields"]["npcs/npc-guide.md"]
         self.assertEqual(npc_extra["persona"]["dialogue_hooks"], ["往這邊。"])
@@ -591,7 +607,7 @@ class TestNpcAndQuest(Base):
         bad = "\n".join(keep)
         write_floor(self.floors, extra={"npcs/npc-guide.md": bad, "quests/quest-test.md": QUEST_SRC})
         floor = cf.read_floor(self.floors / "floor-001")
-        self.assertTrue(any("does_not_know" in d and "Seed requires" in d for d in floor.differences),
+        self.assertTrue(any("does_not_know" in d and "[Seed required]" in d for d in floor.differences),
                         floor.differences)
 
     def test_quest_without_world_flags_is_refused(self):
@@ -618,34 +634,458 @@ class TestNpcAndQuest(Base):
 
 
 @NEEDS_SDK
-class TestFloor003Acceptance(Base):
-    def test_floor_001_and_003_pass_the_strict_audit(self):
-        code, text = run("--only", "floor-001", "floor-003", "--out", str(self.out), "--seed-sdk", SEED_SDK)
+class TestAcceptance(Base):
+    def test_floor_001_and_005_pass_the_strict_audit(self):
+        code, text = run("--only", "floor-001", "floor-005", "--out", str(self.out), "--seed-sdk", SEED_SDK)
         self.assertEqual(code, 0, text)
         self.assertIn("Seed audit (strict): passed", text)
         self.assertIn("## ✓ zones/floor-001", text)
-        self.assertIn("## ✓ zones/floor-003", text)
-        zone = self.out / "zones/floor-003"
+        self.assertIn("## ✓ zones/floor-005", text)
+        zone = self.out / "zones/floor-005"
         self.assertEqual(len(list((zone / "npcs").glob("*.md"))), 4)
-        self.assertEqual(len(list((zone / "quests").glob("*.md"))), 4)
-        self.assertEqual((zone / "design-spec.yaml").read_bytes(),
-                         (REPO / "floors/floor-003/design-spec.yaml").read_bytes())
+        self.assertGreaterEqual(len(list((zone / "quests").glob("*.md"))), 5)
+        self.assertEqual((zone / "map.yaml").read_bytes(),
+                         (REPO / "floors/floor-005/map.yaml").read_bytes())
         self.assertTrue((zone / "cardinal-extras.yaml").is_file())
-        kizmel = (zone / "npcs/npc-kizmel.md").read_text(encoding="utf-8")
-        self.assertIn("appears_when:", kizmel)
-        self.assertIn("flag_f003_elfwar_side_dark", kizmel)
 
-    def test_floor_003_preview_and_first_request_load(self):
-        code, text = run("--only", "floor-003", "--out", str(self.out), "--seed-sdk", SEED_SDK)
+    def test_floor_005_preview_loads(self):
+        code, text = run("--only", "floor-005", "--out", str(self.out), "--seed-sdk", SEED_SDK)
         self.assertEqual(code, 0, text)
         srcs = sorted(str(p) for p in Path(SEED_SDK, "sdk", "python").glob("*/src"))
         envvars = dict(os.environ, PYTHONPATH=os.pathsep.join(srcs))
-        done = subprocess.run([sys.executable, "-m", "theseed.cli", "preview", "zones/floor-003"], cwd=self.out,
+        done = subprocess.run([sys.executable, "-m", "theseed.cli", "preview", "zones/floor-005"], cwd=self.out,
                               env=envvars, capture_output=True, text=True, encoding="utf-8", timeout=120)
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("第 3 層：迷霧森林與巨樹之城茲姆福特", done.stdout)
-        self.assertIn("瑪蒂達", done.stdout)
-        self.assertIn("霧裡的鈴聲", done.stdout)
+        self.assertIn("第 5 層", done.stdout)
+        self.assertIn("【任務】", done.stdout)
+
+    def test_floor_003_is_refused_for_kizmel_missing_knowledge_gap(self):
+        code, text = run("--only", "floor-003", "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertIn("npcs/npc-kizmel.md", text)
+        self.assertIn("does_not_know", text)
+        self.assertIn("[Seed required]", text)
+        self.assertFalse(self.out.exists())
+
+
+def clone(value):
+    return yaml.safe_load(yaml.safe_dump(value))
+
+
+def card_of(path: Path) -> dict:
+    blocks = cf.YAML_BLOCK.findall(path.read_text(encoding="utf-8"))
+    assert len(blocks) == 1, blocks
+    return yaml.safe_load(blocks[0])
+
+
+def quest_of(path: Path) -> tuple[dict, str]:
+    front, body = cf.split_frontmatter(path.read_text(encoding="utf-8"))
+    return yaml.safe_load(front), body
+
+
+def extras_of(out: Path, floor="floor-001") -> dict:
+    return yaml.safe_load((out / "zones" / floor / "cardinal-extras.yaml").read_text(encoding="utf-8"))
+
+
+class TestStrictContentRules(Base):
+    def test_behavior_rules_are_not_copied_into_does_not_know(self):
+        npc = NPC_SRC.replace('    - "不知道地下迷宮的秘密"\n', '')
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(any("does_not_know" in d and "[Seed required]" in d for d in floor.differences),
+                        floor.differences)
+
+    def test_only_literal_ignorance_boundaries_become_does_not_know(self):
+        npc = NPC_SRC.replace('    - "不知道地下迷宮的秘密"\n',
+                              '    - "沒見過海的另一邊"\n    - "不賒帳給陌生人"\n    - "不得生成矛盾設定"\n')
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        card = card_of(self.out / "zones/floor-001/npcs/npc-guide.md")
+        self.assertEqual(card["persona"]["knowledge_scope"]["does_not_know"], ["沒見過海的另一邊"])
+        self.assertIn("不賒帳給陌生人", card["persona"]["boundaries"])
+        self.assertIn("不得生成矛盾設定", card["persona"]["boundaries"])
+
+    def test_ignorance_sentence_in_old_knowledge_list_is_not_kept_as_knows(self):
+        npc = NPC_SRC.replace('    - "知道石橋鎮的路"\n',
+                              '    - "知道石橋鎮的路"\n    - "不知道黑森林的秘密"\n')
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        card = card_of(self.out / "zones/floor-001/npcs/npc-guide.md")
+        self.assertEqual(card["persona"]["knowledge_scope"]["knows"], ["知道石橋鎮的路"])
+        self.assertEqual(card["persona"]["knowledge_scope"]["does_not_know"], ["不知道地下迷宮的秘密"])
+        extra = extras_of(self.out)["extra_fields"]["npcs/npc-guide.md"]["persona"]
+        self.assertEqual(extra["knowledge_scope_ignorance_not_moved"], ["不知道黑森林的秘密"])
+
+    def test_explicit_structured_does_not_know_wins_over_boundary_text(self):
+        npc = NPC_SRC.replace('''  knowledge_scope:
+    - "知道石橋鎮的路"
+''', '''  knowledge_scope:
+    knows:
+      - "知道石橋鎮的路"
+    does_not_know:
+      - "沒見過王都的地下道"
+''')
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        card = card_of(self.out / "zones/floor-001/npcs/npc-guide.md")
+        self.assertEqual(card["persona"]["knowledge_scope"]["does_not_know"], ["沒見過王都的地下道"])
+
+    def test_top_level_explicit_does_not_know_is_accepted(self):
+        npc = NPC_SRC.replace('''  knowledge_scope:
+    - "知道石橋鎮的路"
+''', '''  knowledge_scope:
+    - "知道石橋鎮的路"
+  does_not_know:
+    - "沒有情報來源"
+''')
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        card = card_of(self.out / "zones/floor-001/npcs/npc-guide.md")
+        self.assertEqual(card["persona"]["knowledge_scope"]["does_not_know"], ["沒有情報來源"])
+
+
+class TestStructuredAppearsWhen(Base):
+    def test_boundary_only_condition_remains_text_and_never_becomes_a_gate(self):
+        write_floor(self.floors, extra={"npcs/npc-guide.md": NPC_SRC, "quests/quest-test.md": QUEST_SRC})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        card = card_of(self.out / "zones/floor-001/npcs/npc-guide.md")
+        self.assertNotIn("appears_when", card)
+        self.assertIn("只在玩家完成測試委託（flag_test_done）時出現", card["persona"]["boundaries"])
+
+    def test_structured_appears_when_is_preserved(self):
+        npc = NPC_SRC.replace('role: "測試向導"\n', 'role: "測試向導"\nappears_when:\n  requires_flags: ["flag_test_done"]\n')
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        card = card_of(self.out / "zones/floor-001/npcs/npc-guide.md")
+        self.assertEqual(card["appears_when"], {"requires_flags": ["flag_test_done"]})
+
+    def test_invalid_appears_when_is_refused_not_dropped(self):
+        for i, bad in enumerate(('appears_when: "always"\n',
+                                 'appears_when:\n  requires_flags: ["not a name"]\n',
+                                 'appears_when:\n  requires_flags: "flag_test_done"\n')):
+            with self.subTest(bad=bad):
+                root = self.root / f"appears-{i}"
+                floors = make_repo(root)
+                npc = NPC_SRC.replace('role: "測試向導"\n', 'role: "測試向導"\n' + bad)
+                write_floor(floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
+                floor = cf.read_floor(floors / "floor-001")
+                self.assertTrue(any("appears_when" in d and "[source contract]" in d for d in floor.differences),
+                                (bad, floor.differences))
+
+
+class TestReservedExtraPaths(Base):
+    def test_seed_reserved_paths_are_refused(self):
+        cases = {
+            "world-pack.yaml": "ruleset:\n  magic_system: custom\n",
+            "nested/environment.yaml": "zone_name: hidden\n",
+            "personas/extra.md": "persona_id: x\n",
+            "zones/extra/note.txt": "x\n",
+        }
+        for i, (rel, content) in enumerate(cases.items()):
+            with self.subTest(rel=rel):
+                root = self.root / f"reserved-{i}"
+                floors = make_repo(root)
+                write_floor(floors, extra={rel: content})
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn(rel, joined)
+                self.assertIn("reserved", joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertFalse((root / "out").exists())
+
+    def test_source_cardinal_extras_yaml_is_a_collision(self):
+        write_floor(self.floors, extra={"cardinal-extras.yaml": "original: keep\n"})
+        floor = cf.read_floor(self.floors / "floor-001")
+        joined = "\n".join(floor.differences)
+        self.assertIn("cardinal-extras.yaml", joined)
+        self.assertIn("reserved", joined)
+
+    def test_dotted_top_level_extra_does_not_collide_with_nested_extra(self):
+        env = clone(ENV)
+        env["climate.bar"] = "top-level"
+        env["climate"]["bar"] = {"x": 1}
+        write_floor(self.floors, env=env)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        extra = extras_of(self.out)["extra_fields"]["environment.yaml"]
+        self.assertEqual(extra["climate.bar"], "top-level")
+        self.assertEqual(extra["climate"]["bar"], {"x": 1})
+
+
+class TestWorldFlagMapping(Base):
+    def test_false_mapping_is_refused(self):
+        quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
+                                  'world_flags_set:\n  flag_test_done: false\n')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1)
+        self.assertIn("mappings are not accepted", text)
+        self.assertFalse(self.out.exists())
+
+    def test_non_string_flag_items_are_refused(self):
+        for i, item in enumerate(("123", "{name: flag_test_done}", "true")):
+            with self.subTest(item=item):
+                quest = QUEST_SRC.replace('  - "flag_test_done"\n', f"  - {item}\n")
+                root = self.root / f"item-{i}"
+                floors = make_repo(root)
+                write_floor(floors, extra={"quests/quest-test.md": quest})
+                floor = cf.read_floor(floors / "floor-001")
+                self.assertTrue(any("world_flags_set[0] must be a text flag name" in d
+                                    for d in floor.differences), floor.differences)
+
+    def test_declaration_source_matrix(self):
+        body_only = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', '')
+        body_only = body_only.replace('寫入 `flag_test_done`。', 'world_flag.flag_test_done = true\n')
+        rule_only = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
+                                      'flag_rules:\n  flag_test_done: {}\n')
+        cases = {
+            "list": (QUEST_SRC, 0),
+            "body": (body_only, 0),
+            "flag_rules": (rule_only, 0),
+            "none": (QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', ''), 1),
+        }
+        for i, (name, (quest, expected)) in enumerate(cases.items()):
+            with self.subTest(name=name):
+                root = self.root / f"flagcase-{i}"
+                floors = make_repo(root)
+                write_floor(floors, extra={"quests/quest-test.md": quest})
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, expected, (name, text))
+                if expected == 0:
+                    meta, body = quest_of(root / "out/zones/floor-001/quests/quest-test.md")
+                    self.assertTrue("flag_test_done" in meta.get("flag_rules", {})
+                                    or "world_flag.flag_test_done = true" in body)
+                else:
+                    self.assertIn("declares no world flags", text)
+
+
+class TestQuestConflicts(Base):
+    def test_matching_zone_id_is_kept(self):
+        quest = QUEST_SRC.replace('quest_id: "quest-f001-test"\n',
+                                  'quest_id: "quest-f001-test"\nzone_id: "floor-001-test"\n')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        meta, _ = quest_of(self.out / "zones/floor-001/quests/quest-test.md")
+        self.assertEqual(meta["zone_id"], "floor-001-test")
+
+    def test_conflicting_quest_zone_id_is_refused(self):
+        quest = QUEST_SRC.replace('quest_id: "quest-f001-test"\n',
+                                  'quest_id: "quest-f001-test"\nzone_id: "another-zone"\n')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(any("zone_id" in d and "does not match" in d and "[source contract]" in d
+                            for d in floor.differences), floor.differences)
+
+    def test_conflicting_readme_zone_id_is_refused(self):
+        meta = dict(README_META, zone_id="another-zone")
+        floor = cf.read_floor(write_floor(self.floors, meta=meta))
+        self.assertTrue(any("zone_id" in d and "does not match" in d for d in floor.differences),
+                        floor.differences)
+
+    def test_ambiguous_quest_type_is_omitted_and_kept_in_extras(self):
+        quest = QUEST_SRC.replace('quest_type: "主線戰役"', 'quest_type: "主線前置 / 支線"')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        meta, _ = quest_of(self.out / "zones/floor-001/quests/quest-test.md")
+        self.assertNotIn("type", meta)
+        extra = extras_of(self.out)["extra_fields"]["quests/quest-test.md"]["frontmatter"]
+        self.assertEqual(extra["quest_type"], "主線前置 / 支線")
+
+
+class TestYamlBlockPreservation(Base):
+    def test_non_persona_and_broken_yaml_blocks_are_preserved_with_numbers(self):
+        blocks = ("\n\n```yaml\ndaily_routine_engine:\n  evaluation: stack\n```\n\n"
+                  "```yaml\nbroken: [unclosed\n```\n")
+        write_floor(self.floors, extra={"npcs/npc-guide.md": NPC_SRC + blocks,
+                                        "quests/quest-test.md": QUEST_SRC})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertEqual(floor.differences, [])
+        self.assertTrue(any("yaml block 3 does not parse" in line for line in floor.extras), floor.extras)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        manifest = extras_of(self.out)
+        saved = manifest["extra_fields"]["npcs/npc-guide.md"]["yaml_blocks"]
+        self.assertEqual([b["block"] for b in saved], [2, 3])
+        self.assertIn("daily_routine_engine", saved[0]["raw"])
+        self.assertIn("broken:", saved[1]["raw"])
+        self.assertIn("parse_error", saved[1])
+
+
+class TestNullNormalization(Base):
+    def test_null_optional_mappings_are_treated_as_absent(self):
+        env = clone(ENV)
+        env["physics"] = None
+        env["climate"]["wind"] = None
+        write_floor(self.floors, env=env)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        out_env = env_of(self.out)
+        self.assertNotIn("gravity_g", out_env)
+        self.assertNotIn("wind_speed_ms", out_env["atmosphere"])
+        self.assertNotIn("air_feel", out_env["touch"])
+
+    def test_null_required_climate_is_refused_without_crash(self):
+        env = clone(ENV)
+        env["climate"] = None
+        write_floor(self.floors, env=env)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertIn("[Seed required]", text)
+        self.assertNotIn("Traceback", text)
+        self.assertFalse(self.out.exists())
+
+
+class TestPathSafety(Base):
+    def test_nested_symlink_is_refused_with_relative_path(self):
+        d = write_floor(self.floors)
+        (d / "extra" / "nested").mkdir(parents=True)
+        (d / "extra" / "nested" / "link").symlink_to(d / "audio.md")
+        floor = cf.read_floor(d)
+        self.assertTrue(any("extra/nested/link: a link" in x for x in floor.differences), floor.differences)
+
+    def test_broken_symlink_is_refused(self):
+        d = write_floor(self.floors)
+        (d / "extra").mkdir()
+        (d / "extra" / "broken").symlink_to(d / "does-not-exist")
+        floor = cf.read_floor(d)
+        self.assertTrue(any("extra/broken: a link" in x for x in floor.differences), floor.differences)
+
+    def test_unreadable_extra_file_is_reported_not_ignored(self):
+        if os.geteuid() == 0:
+            self.skipTest("root can read mode 000")
+        d = write_floor(self.floors)
+        (d / "extra").mkdir()
+        locked = d / "extra" / "locked.txt"
+        locked.write_text("secret", encoding="utf-8")
+        locked.chmod(0)
+        try:
+            floor = cf.read_floor(d)
+        finally:
+            locked.chmod(0o644)
+        self.assertTrue(any("extra/locked.txt: cannot be read" in x for x in floor.differences),
+                        floor.differences)
+
+
+class TestTransactional(Base):
+    @NEEDS_SDK
+    def test_strict_audit_failure_preserves_existing_output(self):
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 0, text)
+        before = digest(self.out)
+        npc_dir = self.floors / "floor-001" / "npcs"
+        npc_dir.mkdir()
+        (npc_dir / "a.md").write_text(NPC_SRC, encoding="utf-8")
+        (npc_dir / "b.md").write_text(NPC_SRC, encoding="utf-8")
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--force", "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 1, text)
+        self.assertIn("Seed audit (strict): FAILED", text)
+        self.assertEqual(digest(self.out), before)
+        self.assertEqual(list(self.root.glob(".cardinal-tmp-*")), [])
+
+    def test_refused_floor_preserves_existing_output(self):
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        before = digest(self.out)
+        (self.floors / "floor-001" / "npcs").mkdir()
+        (self.floors / "floor-001" / "npcs" / "bad.md").write_text("no frontmatter\n", encoding="utf-8")
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--force", "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertEqual(digest(self.out), before)
+
+    def test_write_error_leaves_existing_output_and_cleans_temp(self):
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        before = digest(self.out)
+        from unittest import mock
+        with mock.patch.object(cf, "write_file", side_effect=OSError("simulated write failure")):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out), "--force", "--no-audit")
+        self.assertEqual(code, 2, text)
+        self.assertEqual(digest(self.out), before)
+        self.assertEqual(list(self.root.glob(".cardinal-tmp-*")), [])
+
+
+@NEEDS_SDK
+class TestSdkLoad(Base):
+    def _load(self, out: Path, floor="floor-001"):
+        srcs = sorted(str(p) for p in Path(SEED_SDK, "sdk", "python").glob("*/src"))
+        for s in srcs:
+            if s not in sys.path:
+                sys.path.insert(0, s)
+        from theseed.fs import PackRoot
+        from theseed.pack import load_zone
+        from theseed.world import World, speakable
+        with PackRoot.open(str(out)) as root:
+            zone = load_zone(root, f"zones/{floor}")
+        return zone, World(zone), speakable
+
+    def test_floor_005_loads_with_rules_and_all_npcs_speakable(self):
+        code, text = run("--only", "floor-005", "--out", str(self.out), "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 0, text)
+        zone, world, speakable = self._load(self.out, "floor-005")
+        self.assertEqual(zone.world["ruleset"]["magic_system"], "none")
+        self.assertGreater(len(zone.npcs), 0)
+        self.assertEqual({n.id for n in speakable(world)}, {n.id for n in zone.npcs})
+
+    def test_boundary_only_npc_stays_speakable_and_structured_gate_works(self):
+        npc_gated = NPC_SRC.replace('character_id: "char-f001-guide"', 'character_id: "char-f001-gated"')
+        npc_gated = npc_gated.replace('name_zh: "向導"', 'name_zh: "守門"')
+        npc_gated = npc_gated.replace('name_en: "Guide"', 'name_en: "Gatekeeper"')
+        npc_gated = npc_gated.replace('role: "測試向導"\n',
+                                      'role: "守門人"\nappears_when:\n  requires_flags: ["flag_test_done"]\n')
+        write_floor(self.floors, extra={"npcs/npc-guide.md": NPC_SRC, "npcs/npc-gated.md": npc_gated,
+                                        "quests/quest-test.md": QUEST_SRC})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 0, text)
+        zone, world, speakable = self._load(self.out)
+        names = {n.name for n in speakable(world)}
+        self.assertIn("向導", names)
+        self.assertNotIn("守門", names)
+        world.flags.add("flag_test_done")
+        self.assertIn("守門", {n.name for n in speakable(world)})
+
+    def test_flag_rules_only_quest_loads_with_rule(self):
+        rule_only = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
+                                      'flag_rules:\n  flag_test_done: {}\n')
+        write_floor(self.floors, extra={"npcs/npc-guide.md": NPC_SRC, "quests/quest-test.md": rule_only})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 0, text)
+        zone, world, _ = self._load(self.out)
+        self.assertIn("flag_test_done", world.allowed_flags)
+        self.assertIn("flag_test_done", world.rules)
+
+    def test_structured_excludes_flags_is_kept_and_loaded(self):
+        quest = QUEST_SRC.replace(
+            'world_flags_set:\n  - "flag_test_done"\n',
+            'world_flags_set:\n  - "flag_test_done"\n  - "flag_other"\n'
+            'flag_rules:\n  flag_test_done:\n    excludes_flags: ["flag_other"]\n')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 0, text)
+        meta, _ = quest_of(self.out / "zones/floor-001/quests/quest-test.md")
+        self.assertEqual(meta["flag_rules"]["flag_test_done"]["excludes_flags"], ["flag_other"])
+        zone, world, _ = self._load(self.out)
+        self.assertIn(frozenset(("flag_test_done", "flag_other")), world.exclusive)
+
+    def test_world_pack_cannot_be_overridden_by_floor_extra(self):
+        case_root = self.root / "override"
+        floors = make_repo(case_root)
+        extra_manifest = "schema: the-seed/world-pack/v1\nruleset:\n  magic_system: custom\n"
+        write_floor(floors, extra={"world-pack.yaml": extra_manifest})
+        code, text = run("--floors", str(floors), "--out", str(case_root / "out"), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertFalse((case_root / "out").exists())
 
 
 if __name__ == "__main__":

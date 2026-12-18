@@ -4,10 +4,10 @@
     python systems/cardinal/convert_floors.py --out DIR [--only floor-001 ...] [--floors floors] [--seed-sdk PATH]
 
 The converter reads the seed-era floor shape (README.md, environment.yaml, optional boss.md/audio.md) and the
-per-floor NPC and quest folders (npcs/*.md, quests/*.md). Fields and files that floor-001 did not have are kept
-alongside the converted zone and listed: unknown files are copied unchanged, unknown fields go into
-zones/<zone>/cardinal-extras.yaml, and the CLI lists both. Only content the Seed actually requires is refused;
-when that content is missing the converter lists what is missing and writes nothing for that floor.
+per-floor NPC and quest folders (npcs/*.md, quests/*.md). Extra files are copied unchanged and extra fields are
+kept in zones/<zone>/cardinal-extras.yaml as a nested tree, unless the source would hit a path the Seed loader
+reads (world-pack.yaml, environment.yaml, personas/, zones/). It never guesses missing knowledge limits, appearance
+conditions or mutually exclusive branches; missing Seed-required data is listed and the floor is refused.
 
 Where to change what:
     REFERENCE_README / REFERENCE_ENV ... the floor-001 shape (used only to tell extra fields from mapped ones)
@@ -28,11 +28,14 @@ Needs Python 3.11+ and PyYAML. Reads floors/ and world-pack.yaml; never writes o
 from __future__ import annotations
 
 import argparse
+import copy
 import math
 import os
 import re
 import shutil
+import stat
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -49,6 +52,24 @@ PLACE_BULLET = re.compile(r"\s*[-*] \*\*[^*]+\*\*")
 YAML_BLOCK = re.compile(r"^```yaml\n(.*?)\n```[ \t]*$", re.S | re.M)
 FLAG_SET = re.compile(r"(?<![A-Za-z0-9_.])world_flag\.([A-Za-z][A-Za-z0-9_\-]{0,63})\s*=\s*true\b")
 SEED_QUEST_TYPES = ("main_story", "side_story", "dynamic_ecology", "hidden_chain")
+QUEST_TYPE_MAP = {
+    "main_story": "main_story", "side_story": "side_story",
+    "dynamic_ecology": "dynamic_ecology", "hidden_chain": "hidden_chain",
+    "main": "main_story", "side": "side_story",
+    "主線": "main_story", "主線任務": "main_story", "主線戰役": "main_story",
+    "支線": "side_story", "支線任務": "side_story", "公會衝突": "side_story",
+    "日常任務": "side_story", "隱藏事件": "hidden_chain",
+}
+SEED_REQUIRED = "[Seed required]"
+SOURCE_CONTRACT = "[source contract]"
+CONVERTER_LIMIT = "[converter limit]"
+IGNORANCE_WORDS = ("不知道", "不曉得", "沒見過", "未見過", "不清楚", "未曾聽聞",
+                   "不了解", "不瞭解", "不明白", "不記得", "沒聽過", "未曾聽過", "未曾見過",
+                   "無從得知", "不知曉")
+# Paths the Seed loader interprets at a zone or pack level. Preserved files must never land here.
+RESERVED_FILE_NAMES = ("world-pack.yaml", "environment.yaml")
+RESERVED_TOP_DIRS = ("personas", "zones")
+RESERVED_ROOT_FILES = ("README.md", "cardinal-extras.yaml")
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -121,7 +142,7 @@ REFERENCE_ENV = {                # floors/floor-001/environment.yaml
 
 REQUIRED_FILES = ("README.md", "environment.yaml")
 PASSTHROUGH = ("boss.md", "audio.md")          # copied unchanged; the Seed runtime does not read them
-IGNORED_DIRS = ("images",)                     # art for humans; not copied (listed in the README? no: reference art)
+IGNORED_DIRS = ("images",)                     # reference art for humans; not copied
 
 # world-pack.yaml keys the Seed manifest accepts; everything else must be listed in DROPPED_MANIFEST_KEYS.
 SEED_MANIFEST = {
@@ -142,44 +163,36 @@ SEED_PHASES = {pid for pid, _, _ in SEED_DEFAULT_DAY}
 STANDARD_GRAVITY = 9.80665
 
 
-def compare_shape(value, shape, path: str, out: list[str]) -> None:
-    """Append one line per difference between `value` and the reference `shape` (kept for compatibility)."""
+def extra_tree(value, shape):
+    """Return the part of `value` that has no slot in the reference `shape`, keeping the original nested tree.
+
+    A whole extra key is copied (including any nested mapping/list) under its literal key, so a top-level key such
+    as "climate.bar" cannot collide with a nested climate.bar. List items keep their positions as {}/extra mappings.
+    Returns None when there is nothing extra.
+    """
     if isinstance(shape, dict):
         if not isinstance(value, dict):
-            out.append(f"{path or 'the file'}: must be a mapping")
-            return
-        for key, sub in shape.items():
-            where = f"{path}.{key}" if path else key
-            if key not in value:
-                out.append(f"{where}: missing")
-            else:
-                compare_shape(value[key], sub, where, out)
-        for key in value:
-            if key not in shape:
-                where = f"{path}.{key}" if path else str(key)
-                out.append(f"{where}: not in the reference format (this converter does not read it)")
-    elif isinstance(shape, ListOf):
-        if not isinstance(value, list) or not value:
-            out.append(f"{path}: must be a non-empty list")
-            return
-        for i, item in enumerate(value):
-            compare_shape(item, shape.item, f"{path}[{i}]", out)
-    elif not shape(value):
-        out.append(f"{path}: must be {TYPE_NAMES[shape]}")
-
-
-def collect_extras(value, shape, path: str, out: dict) -> None:
-    """Collect every key in `value` that the floor-001 reference shape does not have, by dotted path."""
-    if isinstance(shape, dict) and isinstance(value, dict):
+            return None
+        out = {}
         for key, sub in value.items():
-            where = f"{path}.{key}" if path else str(key)
             if key not in shape:
-                out[where] = sub
+                out[key] = sub
             else:
-                collect_extras(sub, shape[key], where, out)
-    elif isinstance(shape, ListOf) and isinstance(value, list):
-        for i, item in enumerate(value):
-            collect_extras(item, shape.item, f"{path}[{i}]", out)
+                nested = extra_tree(sub, shape[key])
+                if nested is not None:
+                    out[key] = nested
+        return out or None
+    if isinstance(shape, ListOf):
+        if not isinstance(value, list):
+            return None
+        items = []
+        any_extra = False
+        for item in value:
+            nested = extra_tree(item, shape.item)
+            items.append({} if nested is None else nested)
+            any_extra = any_extra or nested is not None
+        return items if any_extra else None
+    return None
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -195,7 +208,6 @@ class Floor:
     env: dict = field(default_factory=dict)    # environment.yaml
     passthrough: dict[str, bytes] = field(default_factory=dict)
     differences: list[str] = field(default_factory=list)
-    # -- A2 additions ---------------------------------------------------------------------------------------------
     extras: list[str] = field(default_factory=list)              # human-readable preserved-extras lines
     extra_fields: dict[str, dict] = field(default_factory=dict)  # source relative path -> extra field values
     preserved: dict[str, bytes] = field(default_factory=dict)    # source extra files copied unchanged
@@ -213,10 +225,43 @@ def split_frontmatter(text: str) -> tuple[str | None, str]:
     return None, text
 
 
+def _read_fd(fd: int) -> bytes:
+    chunks = []
+    while True:
+        chunk = os.read(fd, 65536)
+        if not chunk:
+            return b"".join(chunks)
+        chunks.append(chunk)
+
+
 def read_text(path: Path) -> str:
-    if path.is_symlink() or not path.is_file():
-        raise ValueError("must be a regular file, not a link")
-    return path.read_bytes().decode("utf-8-sig")
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError("must be a regular file")
+        return _read_fd(fd).decode("utf-8-sig")
+    finally:
+        os.close(fd)
+
+
+def read_bytes_safe(path: Path, rel: str, diff: list[str]) -> bytes | None:
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as e:
+        diff.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({e.strerror or type(e).__name__})")
+        return None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            diff.append(f"{CONVERTER_LIMIT} {rel}: must be a regular file, not a link or special file")
+            return None
+        return _read_fd(fd)
+    except OSError as e:
+        diff.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({e.strerror or type(e).__name__})")
+        return None
+    finally:
+        os.close(fd)
 
 
 class StrictLoader(yaml.SafeLoader):
@@ -245,16 +290,18 @@ def check_weather(env: dict, out: list[str]) -> None:
         return                                    # validation already said what is wrong
     cents = [round(w["probability"] * 100) for w in cycle]
     if any(abs(w["probability"] * 100 - c) > 1e-6 or c <= 0 for w, c in zip(cycle, cents)) or sum(cents) != 100:
-        out.append("environment.yaml: climate.weather_cycle[].probability: must be hundredths above 0 that add up to 1")
+        out.append(f"{SEED_REQUIRED} environment.yaml: climate.weather_cycle[].probability: "
+                   "must be hundredths above 0 that add up to 1")
     states = [w.get("state") for w in cycle]
     if len(set(states)) != len(states):
-        out.append("environment.yaml: climate.weather_cycle[].state: each state once")
+        out.append(f"{SEED_REQUIRED} environment.yaml: climate.weather_cycle[].state: each state once")
 
 
 def check_readme_body(body: str, out: list[str]) -> None:
     lines = body.splitlines()
     if not any(line.startswith(">") for line in lines):
-        out.append("README.md: no opening line (a line starting with `>`; the Seed sends it in the first request)")
+        out.append(f"{SOURCE_CONTRACT} README.md: no opening line (a line starting with `>`; "
+                   "the floor-001 reference contract expects one)")
     in_map, places = False, 0
     for line in lines:
         if line.startswith("## "):
@@ -262,14 +309,15 @@ def check_readme_body(body: str, out: list[str]) -> None:
         elif in_map and PLACE_BULLET.match(line):
             places += 1
     if not places:
-        out.append("README.md: no places (a `## ` heading with 空間／地圖／Map／Layout and `- **地點**` bullets under it)")
+        out.append(f"{SOURCE_CONTRACT} README.md: no places (a `## ` heading with "
+                   "空間／地圖／Map／Layout and `- **地點**` bullets under it)")
 
 
 def _mapping(value, path: str, out: list[str]) -> dict:
     if value is None:
         return {}
     if not isinstance(value, dict):
-        out.append(f"environment.yaml: {path}: must be a mapping")
+        out.append(f"{SOURCE_CONTRACT} environment.yaml: {path}: must be a mapping")
         return {}
     return value
 
@@ -278,41 +326,60 @@ def _text_field(mapping: dict, key: str, path: str, out: list[str], required: bo
                 why: str = "") -> None:
     if key not in mapping:
         if required:
-            out.append(f"environment.yaml: {path}.{key}: missing" + (f" ({why})" if why else ""))
+            out.append(f"{SOURCE_CONTRACT} environment.yaml: {path}.{key}: missing" + (f" ({why})" if why else ""))
         return
     if not is_text(mapping[key]):
-        out.append(f"environment.yaml: {path}.{key}: must be text")
+        out.append(f"{SOURCE_CONTRACT} environment.yaml: {path}.{key}: must be text")
 
 
 def _num_field(mapping: dict, key: str, path: str, out: list[str], required: bool = False,
                why: str = "") -> None:
     if key not in mapping:
         if required:
-            out.append(f"environment.yaml: {path}.{key}: missing" + (f" ({why})" if why else ""))
+            out.append(f"{SOURCE_CONTRACT} environment.yaml: {path}.{key}: missing" + (f" ({why})" if why else ""))
         return
     if not is_number(mapping[key]):
-        out.append(f"environment.yaml: {path}.{key}: must be a number")
+        out.append(f"{SOURCE_CONTRACT} environment.yaml: {path}.{key}: must be a number")
+
+
+def normalize_environment(data: dict) -> dict:
+    """Treat a null optional mapping block as absent, once, for validation and generation alike."""
+    env = copy.deepcopy(data)
+    for path in (("physics",), ("climate",), ("climate", "base_temp_c"), ("climate", "wind"),
+                 ("sensory_details",), ("sensory_details", "soundscape_layers")):
+        parent = env
+        for key in path[:-1]:
+            parent = parent.get(key) if isinstance(parent, dict) else None
+            if not isinstance(parent, dict):
+                parent = None
+                break
+        if isinstance(parent, dict) and parent.get(path[-1]) is None and path[-1] in parent:
+            parent.pop(path[-1])
+    return env
 
 
 def validate_readme_meta(meta: dict, out: list[str]) -> None:
     """Check only fields the converter maps to the Seed README; unknown fields are preserved as extras."""
     checks = {"floor": is_int, "name_zh": is_text, "name_en": is_text, "status": is_text,
-              "floor_keeper": is_text, "canon_anchor": is_bool, "diameter_km": is_number,
-              "recommended_level": is_level_range, "biome": is_text, "ai_assisted": is_bool, "ai_role": is_text}
+              "floor_keeper": is_text, "diameter_km": is_number, "recommended_level": is_level_range}
     for key, check in checks.items():
         if key not in meta:
             continue
         if not check(meta[key]):
             if key == "recommended_level":
-                out.append('README.md frontmatter: recommended_level: must be a level range like "1-10"')
+                out.append(f'{SOURCE_CONTRACT} README.md frontmatter: recommended_level: '
+                           'must be a level range like "1-10"')
             else:
-                out.append(f"README.md frontmatter: {key}: must be {TYPE_NAMES[check]}")
+                out.append(f"{SOURCE_CONTRACT} README.md frontmatter: {key}: must be {TYPE_NAMES[check]}")
 
 
 def validate_environment(env: dict, out: list[str]) -> None:
     """Check the fields the converter needs for the Seed sensory bus; extra fields become extras, not errors."""
     def e(message: str) -> None:
-        out.append(f"environment.yaml: {message}")
+        out.append(f"{SOURCE_CONTRACT} environment.yaml: {message}")
+
+    def required(message: str) -> None:
+        out.append(f"{SEED_REQUIRED} environment.yaml: {message}")
 
     if "floor" in env and not is_int(env["floor"]):
         e("floor: must be an integer")
@@ -328,7 +395,7 @@ def validate_environment(env: dict, out: list[str]) -> None:
     climate = _mapping(env.get("climate"), "climate", out)
     base = _mapping(climate.get("base_temp_c"), "climate.base_temp_c", out)
     if "day" not in base:
-        e("climate.base_temp_c.day: missing (Seed requires atmosphere.temperature_c)")
+        required("climate.base_temp_c.day: missing (needed for Seed atmosphere.temperature_c)")
     elif not is_number(base["day"]):
         e("climate.base_temp_c.day: must be a number")
     _num_field(base, "night", "climate.base_temp_c", out)
@@ -378,11 +445,11 @@ def validate_environment(env: dict, out: list[str]) -> None:
     if isinstance(sound.get("midground_events"), list):
         layers.extend(x for x in sound["midground_events"] if is_text(x))
     if not layers:
-        e("sensory_details.soundscape_layers: missing or empty (Seed requires hearing.layers)")
+        required("sensory_details.soundscape_layers: missing or empty (needed for Seed hearing.layers)")
 
     surfaces = senses.get("tactile_surfaces")
     if not isinstance(surfaces, list) or not surfaces:
-        e("sensory_details.tactile_surfaces: missing or empty (Seed requires touch.ground_materials)")
+        required("sensory_details.tactile_surfaces: missing or empty (needed for Seed touch.ground_materials)")
     else:
         for i, s in enumerate(surfaces):
             if not isinstance(s, dict):
@@ -395,7 +462,7 @@ def validate_environment(env: dict, out: list[str]) -> None:
 
     scents = senses.get("olfactory_scents")
     if not isinstance(scents, list) or not scents:
-        e("sensory_details.olfactory_scents: missing or empty (Seed requires smell.primary_notes)")
+        required("sensory_details.olfactory_scents: missing or empty (needed for Seed smell.primary_notes)")
     else:
         for i, s in enumerate(scents):
             if not isinstance(s, dict):
@@ -411,51 +478,151 @@ def _add_extras(floor: Floor, rel: str, extra: dict) -> None:
     floor.extra_fields[rel] = extra
 
     def names(value, prefix=""):
-        for key, sub in value.items():
-            where = f"{prefix}.{key}" if prefix else str(key)
-            if isinstance(sub, dict) and sub and not isinstance(sub, (list, yaml.YAMLObject)):
-                yield from names(sub, where)
-            else:
-                yield where
+        if isinstance(value, dict):
+            for key, sub in value.items():
+                where = f"{prefix}.{key}" if prefix else str(key)
+                if isinstance(sub, dict) and sub:
+                    yield from names(sub, where)
+                else:
+                    yield where
+        elif isinstance(value, list):
+            yield prefix or "list"
 
     floor.extras.append(f"{rel}: extra fields preserved in cardinal-extras.yaml: {', '.join(names(extra))}")
 
 
+def _read_fd_preserved(fd: int, rel: str, diff: list[str]) -> bytes | None:
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            diff.append(f"{CONVERTER_LIMIT} {rel}: must be a regular file, not a link or special file")
+            return None
+        return _read_fd(fd)
+    except OSError as e:
+        diff.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({e.strerror or type(e).__name__})")
+        return None
+
+
+def _walk_dir_fd(dir_fd: int, rel: str, floor: Floor) -> None:
+    """Walk extra files through the opened directory descriptor, refusing links and reporting read errors."""
+    try:
+        names = sorted(os.listdir(dir_fd))
+    except OSError as e:
+        floor.differences.append(f"{CONVERTER_LIMIT} {rel}: cannot be listed ({e.strerror or type(e).__name__})")
+        return
+    for name in names:
+        child = f"{rel}/{name}"
+        try:
+            st = os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+        except OSError as e:
+            floor.differences.append(f"{CONVERTER_LIMIT} {child}: cannot be inspected ({e.strerror or type(e).__name__})")
+            continue
+        if stat.S_ISLNK(st.st_mode):
+            floor.differences.append(f"{CONVERTER_LIMIT} {child}: a link (this converter reads no links)")
+            continue
+        if stat.S_ISDIR(st.st_mode):
+            try:
+                child_fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0),
+                                   dir_fd=dir_fd)
+            except OSError as e:
+                floor.differences.append(f"{CONVERTER_LIMIT} {child}: cannot be read ({e.strerror or type(e).__name__})")
+                continue
+            try:
+                _walk_dir_fd(child_fd, child, floor)
+            finally:
+                os.close(child_fd)
+        elif stat.S_ISREG(st.st_mode):
+            try:
+                file_fd = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=dir_fd)
+            except OSError as e:
+                floor.differences.append(f"{CONVERTER_LIMIT} {child}: cannot be read ({e.strerror or type(e).__name__})")
+                continue
+            try:
+                data = _read_fd_preserved(file_fd, child, floor.differences)
+            finally:
+                os.close(file_fd)
+            if data is not None:
+                floor.preserved[child] = data
+                floor.extras.append(f"{child}: copied unchanged")
+        else:
+            floor.differences.append(f"{CONVERTER_LIMIT} {child}: not a regular file or directory")
+
+
 def _preserve_path(entry: Path, rel: str, floor: Floor) -> None:
-    """Copy one unknown file or directory tree unchanged, refusing links; list every copied file."""
-    if entry.is_symlink():
-        floor.differences.append(f"{rel}: a link (this converter reads no links)")
+    """Copy one unknown file or directory tree unchanged, refusing links; report every read error by relative path."""
+    try:
+        st = os.stat(entry, follow_symlinks=False)
+    except OSError as e:
+        floor.differences.append(f"{CONVERTER_LIMIT} {rel}: cannot be inspected ({e.strerror or type(e).__name__})")
         return
-    if entry.is_file():
-        floor.preserved[rel] = entry.read_bytes()
-        floor.extras.append(f"{rel}: copied unchanged")
+    if stat.S_ISLNK(st.st_mode):
+        floor.differences.append(f"{CONVERTER_LIMIT} {rel}: a link (this converter reads no links)")
         return
-    if not entry.is_dir():
-        floor.differences.append(f"{rel}: not a regular file or directory")
+    if stat.S_ISREG(st.st_mode):
+        data = read_bytes_safe(entry, rel, floor.differences)
+        if data is not None:
+            floor.preserved[rel] = data
+            floor.extras.append(f"{rel}: copied unchanged")
         return
-    for dirpath, dirnames, filenames in os.walk(entry, followlinks=False, topdown=True):
-        base = Path(dirpath)
-        for name in list(dirnames):
-            p = base / name
-            if p.is_symlink():
-                floor.differences.append(f"{rel}/{path_relative(base, entry)}/{name}: a link (this converter reads no links)")
-                dirnames.remove(name)
-        for name in sorted(filenames):
-            p = base / name
-            sub = path_relative(base, entry)
-            r = f"{rel}/{sub}/{name}" if sub else f"{rel}/{name}"
-            if p.is_symlink():
-                floor.differences.append(f"{r}: a link (this converter reads no links)")
-            elif p.is_file():
-                floor.preserved[r] = p.read_bytes()
-                floor.extras.append(f"{r}: copied unchanged")
-            elif not p.is_dir():
-                floor.differences.append(f"{r}: not a regular file or directory")
+    if not stat.S_ISDIR(st.st_mode):
+        floor.differences.append(f"{CONVERTER_LIMIT} {rel}: not a regular file or directory")
+        return
+    try:
+        dir_fd = os.open(entry, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError as e:
+        floor.differences.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({e.strerror or type(e).__name__})")
+        return
+    try:
+        _walk_dir_fd(dir_fd, rel, floor)
+    finally:
+        os.close(dir_fd)
 
 
-def path_relative(base: Path, root: Path) -> str:
-    rel = base.relative_to(root)
-    return "" if str(rel) == "." else rel.as_posix()
+def _check_reserved_output(rel: str) -> str | None:
+    parts = rel.split("/")
+    for name in RESERVED_FILE_NAMES:
+        if name in parts:
+            return f"would be read by the Seed loader as {name} (reserved path at any depth)"
+    if parts[0] in RESERVED_TOP_DIRS:
+        return f"would land in the Seed-reserved directory {parts[0]}/"
+    if rel in RESERVED_ROOT_FILES:
+        return f"would collide with the reserved root file {rel}"
+    return None
+
+
+def _check_floor_output(floor: Floor) -> None:
+    diff = floor.differences
+    for rel in sorted(floor.preserved):
+        reason = _check_reserved_output(rel)
+        if reason:
+            diff.append(f"{CONVERTER_LIMIT} {rel}: {reason}; floor refused")
+    paths: dict[str, str] = {}
+
+    def add(rel: str, origin: str) -> None:
+        if rel in paths:
+            diff.append(f"{CONVERTER_LIMIT} {rel}: duplicate output path ({paths[rel]} and {origin}); floor refused")
+        else:
+            paths[rel] = origin
+
+    add("README.md", "converted README.md")
+    add("environment.yaml", "converted environment.yaml")
+    for name in sorted(floor.passthrough):
+        add(name, f"copied {name}")
+    for rel in sorted(floor.generated_npcs):
+        add(rel, f"converted {rel}")
+    for rel in sorted(floor.generated_quests):
+        add(rel, f"converted {rel}")
+    for rel in sorted(floor.preserved):
+        add(rel, f"preserved {rel}")
+    if floor.extra_fields or floor.preserved:
+        add("cardinal-extras.yaml", "generated cardinal-extras.yaml")
+    for rel in sorted(paths):
+        parts = rel.split("/")
+        for i in range(1, len(parts)):
+            parent = "/".join(parts[:i])
+            if parent in paths:
+                diff.append(f"{CONVERTER_LIMIT} {rel}: output path conflicts with file {parent}; floor refused")
+                break
 
 
 def read_floor(path: Path) -> Floor:
@@ -464,99 +631,132 @@ def read_floor(path: Path) -> Floor:
     diff = floor.differences
     m = FLOOR_DIR.match(path.name)
     if not m:
-        diff.append(f"{path.name}: the directory name must be floor-NNN")
+        diff.append(f"{SOURCE_CONTRACT} {path.name}: the directory name must be floor-NNN")
     if path.is_symlink() or not path.is_dir():
-        diff.append(f"{path.name}: must be a directory, not a link")
+        diff.append(f"{SOURCE_CONTRACT} {path.name}: must be a directory, not a link")
         return floor
 
     npc_paths: list[Path] = []
     quest_paths: list[Path] = []
-    for entry in sorted(path.iterdir(), key=lambda p: p.name):
+    try:
+        top_entries = sorted(path.iterdir(), key=lambda p: p.name)
+    except OSError as e:
+        diff.append(f"{CONVERTER_LIMIT} {path.name}: cannot be listed ({e.strerror or type(e).__name__})")
+        return floor
+    for entry in top_entries:
         rel = entry.name
         if entry.is_symlink():
-            diff.append(f"{rel}: a link (this converter reads no links)")
+            diff.append(f"{CONVERTER_LIMIT} {rel}: a link (this converter reads no links)")
             continue
         if rel in IGNORED_DIRS:
             if not entry.is_dir():
-                diff.append(f"{rel}: must be a directory")
+                diff.append(f"{SOURCE_CONTRACT} {rel}: must be a directory")
             continue
         if rel in ("npcs", "quests"):
             if not entry.is_dir():
-                diff.append(f"{rel}: must be a directory")
+                diff.append(f"{SOURCE_CONTRACT} {rel}: must be a directory")
                 continue
-            for child in sorted(entry.iterdir(), key=lambda p: p.name):
+            try:
+                children = sorted(entry.iterdir(), key=lambda p: p.name)
+            except OSError as e:
+                diff.append(f"{CONVERTER_LIMIT} {rel}/: cannot be listed ({e.strerror or type(e).__name__})")
+                continue
+            for child in children:
                 crel = f"{rel}/{child.name}"
                 if child.is_symlink():
-                    diff.append(f"{crel}: a link (this converter reads no links)")
+                    diff.append(f"{CONVERTER_LIMIT} {crel}: a link (this converter reads no links)")
                 elif child.is_file() and child.suffix == ".md":
                     (npc_paths if rel == "npcs" else quest_paths).append(child)
                 elif child.is_file():
-                    floor.preserved[crel] = child.read_bytes()
-                    floor.extras.append(f"{crel}: copied unchanged")
+                    data = read_bytes_safe(child, crel, diff)
+                    if data is not None:
+                        floor.preserved[crel] = data
+                        floor.extras.append(f"{crel}: copied unchanged")
                 elif child.is_dir():
                     _preserve_path(child, crel, floor)
                 else:
-                    diff.append(f"{crel}: not a regular file or directory")
+                    diff.append(f"{CONVERTER_LIMIT} {crel}: not a regular file or directory")
             continue
         if rel in REQUIRED_FILES or rel in PASSTHROUGH:
             if not entry.is_file():
-                diff.append(f"{rel}: must be a regular file")
+                diff.append(f"{SOURCE_CONTRACT} {rel}: must be a regular file")
             continue
         _preserve_path(entry, rel, floor)
 
     for name in REQUIRED_FILES:
         if not (path / name).exists():
-            diff.append(f"{name}: missing")
+            diff.append(f"{SEED_REQUIRED} {name}: missing")
 
     readme = path / "README.md"
     if readme.is_file() and not readme.is_symlink():
         try:
             front, floor.body = split_frontmatter(read_text(readme))
+        except OSError as e:
+            diff.append(f"{SOURCE_CONTRACT} README.md: cannot be read ({e.strerror or type(e).__name__})")
+        except (ValueError, UnicodeDecodeError) as e:
+            diff.append(f"{SOURCE_CONTRACT} README.md: cannot be read ({type(e).__name__})")
+        else:
             if front is None:
-                diff.append("README.md: no frontmatter (--- lines)")
+                diff.append(f"{SOURCE_CONTRACT} README.md: no frontmatter (--- lines)")
             else:
-                meta = load_yaml(front)
-                if meta is None:
-                    meta = {}
-                if not isinstance(meta, dict):
-                    diff.append("README.md frontmatter: must be a mapping")
-                    meta = {}
-                floor.meta = meta
-                sub: list[str] = []
-                validate_readme_meta(meta, sub)
-                diff.extend(sub)
-                extra = {}
-                collect_extras(meta, REFERENCE_README, "", extra)
-                _add_extras(floor, "README.md", extra)
+                try:
+                    meta = load_yaml(front)
+                except yaml.YAMLError as e:
+                    diff.append(f"{SOURCE_CONTRACT} README.md: does not parse ({type(e).__name__})")
+                else:
+                    if meta is None:
+                        meta = {}
+                    if not isinstance(meta, dict):
+                        diff.append(f"{SOURCE_CONTRACT} README.md frontmatter: must be a mapping")
+                        meta = {}
+                    floor.meta = meta
+                    sub: list[str] = []
+                    validate_readme_meta(meta, sub)
+                    diff.extend(sub)
+                    extra = extra_tree(meta, REFERENCE_README) or {}
+                    _add_extras(floor, "README.md", extra)
             check_readme_body(floor.body, diff)
-        except (ValueError, UnicodeDecodeError, yaml.YAMLError) as e:
-            diff.append(f"README.md: does not parse ({type(e).__name__})")
 
     env = path / "environment.yaml"
     if env.is_file() and not env.is_symlink():
         try:
             env_data = load_yaml(read_text(env))
+        except OSError as e:
+            diff.append(f"{SOURCE_CONTRACT} environment.yaml: cannot be read ({e.strerror or type(e).__name__})")
+        except (ValueError, UnicodeDecodeError, yaml.YAMLError) as e:
+            diff.append(f"{SOURCE_CONTRACT} environment.yaml: does not parse ({type(e).__name__})")
+        else:
             if env_data is None:
                 env_data = {}
             if not isinstance(env_data, dict):
-                diff.append("environment.yaml: the file: must be a mapping")
+                diff.append(f"{SOURCE_CONTRACT} environment.yaml: the file: must be a mapping")
             else:
+                env_data = normalize_environment(env_data)
                 floor.env = env_data
                 sub = []
                 validate_environment(env_data, sub)
                 diff.extend(sub)
-                extra = {}
-                collect_extras(env_data, REFERENCE_ENV, "", extra)
+                extra = extra_tree(env_data, REFERENCE_ENV) or {}
                 _add_extras(floor, "environment.yaml", extra)
-        except (ValueError, UnicodeDecodeError, yaml.YAMLError) as e:
-            diff.append(f"environment.yaml: does not parse ({type(e).__name__})")
+
+    env_zone = floor.env.get("zone_id") if isinstance(floor.env, dict) else None
+    if "zone_id" in floor.meta:
+        rz = floor.meta.get("zone_id")
+        if not is_text(rz):
+            diff.append(f"{SOURCE_CONTRACT} README.md frontmatter: zone_id: must be text")
+        elif not is_text(env_zone):
+            diff.append(f"{SEED_REQUIRED} environment.yaml: zone_id is missing when README.md states zone_id "
+                        "(Seed requires both to be equal)")
+        elif rz != env_zone:
+            diff.append(f"{SOURCE_CONTRACT} README.md frontmatter: zone_id {rz!r} does not match "
+                        f"environment.yaml zone_id {env_zone!r}; source conflict, refusing to rewrite")
 
     if m:
         number = int(m.group(1))
         wrong = ((floor.meta.get("floor") is not None and floor.meta.get("floor") != number)
                  or (floor.env.get("floor") is not None and floor.env.get("floor") != number))
         if wrong:
-            diff.append(f"floor: README.md and environment.yaml must both say floor: {number}")
+            diff.append(f"{SOURCE_CONTRACT} floor: README.md and environment.yaml must both say floor: {number}")
 
     for npc in npc_paths:
         errors: list[str] = []
@@ -576,7 +776,10 @@ def read_floor(path: Path) -> Floor:
     for name in PASSTHROUGH:
         p = path / name
         if p.is_file() and not p.is_symlink():
-            floor.passthrough[name] = p.read_bytes()
+            data = read_bytes_safe(p, name, diff)
+            if data is not None:
+                floor.passthrough[name] = data
+    _check_floor_output(floor)
     return floor
 
 
@@ -601,9 +804,11 @@ def _text_list(value) -> list[str]:
     return []
 
 
-def _negative_boundaries(boundaries: list[str]) -> list[str]:
-    keys = ("不知道", "不得", "不會", "不能", "無法", "未", "不使", "不主", "不賒", "不承", "不洩")
-    return [x for x in boundaries if x.startswith("不") or any(k in x for k in keys)]
+def _explicit_text_list(value, rel: str, label: str, errors: list[str]) -> list[str] | None:
+    if not isinstance(value, list) or not value or not all(is_text(x) for x in value):
+        errors.append(f"{SOURCE_CONTRACT} {rel}: {label} must be a non-empty list of text")
+        return None
+    return list(value)
 
 
 def convert_npc(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
@@ -612,133 +817,188 @@ def convert_npc(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
     try:
         text = read_text(path)
     except (OSError, ValueError, UnicodeDecodeError) as e:
-        errors.append(f"{rel}: cannot be read ({type(e).__name__})")
+        errors.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({type(e).__name__})")
         return None
     front, body = split_frontmatter(text)
     if front is None:
-        errors.append(f"{rel}: no frontmatter (--- lines); expected character_id/name_zh and a persona yaml block")
+        errors.append(f"{SOURCE_CONTRACT} {rel}: no frontmatter (--- lines); "
+                      "expected character_id/name_zh and a persona yaml block")
         return None
     try:
         meta = load_yaml(front) or {}
     except yaml.YAMLError as e:
-        errors.append(f"{rel}: frontmatter does not parse ({type(e).__name__})")
+        errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter does not parse ({type(e).__name__})")
         return None
     if not isinstance(meta, dict):
-        errors.append(f"{rel}: frontmatter must be a mapping")
+        errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter must be a mapping")
         return None
-    raw_blocks = YAML_BLOCK.findall(body.replace("\r\n", "\n").replace("\r", "\n"))
-    if not raw_blocks:
-        errors.append(f"{rel}: must contain a ```yaml block with persona (found 0 yaml blocks)")
+
+    normalized_body = body.replace("\r\n", "\n").replace("\r", "\n")
+    matches = list(YAML_BLOCK.finditer(normalized_body))
+    if not matches:
+        errors.append(f"{CONVERTER_LIMIT} {rel}: must contain a ```yaml block with persona (found 0 yaml blocks)")
         return None
     candidates = []
-    parse_error = None
-    for raw_block in raw_blocks:
+    other_blocks = []
+    parse_errors = []
+    for block_no, match in enumerate(matches, 1):
+        raw_block = match.group(1)
+        parse_error = None
         try:
-            parsed = load_yaml(raw_block) or {}
+            parsed = load_yaml(raw_block)
         except yaml.YAMLError as e:
+            parsed = None
             parse_error = type(e).__name__
-            continue
+            parse_errors.append((block_no, parse_error))
         if isinstance(parsed, dict) and isinstance(parsed.get("persona"), dict):
-            candidates.append(parsed)
-    if not candidates:
-        if parse_error:
-            errors.append(f"{rel}: yaml block does not parse ({parse_error})")
+            candidates.append((block_no, parsed, raw_block))
         else:
-            errors.append(f"{rel}: no yaml block holds a persona mapping (found {len(raw_blocks)} yaml blocks)")
+            record = {"block": block_no, "raw": raw_block}
+            if parse_error:
+                record["parse_error"] = parse_error
+            other_blocks.append(record)
+    if not candidates:
+        for block_no, err in parse_errors:
+            errors.append(f"{SOURCE_CONTRACT} {rel}: yaml block {block_no} does not parse ({err})")
+        if not parse_errors:
+            errors.append(f"{CONVERTER_LIMIT} {rel}: no yaml block holds a persona mapping "
+                          f"(found {len(matches)} yaml blocks)")
         return None
     if len(candidates) > 1:
-        errors.append(f"{rel}: more than one yaml block holds a persona mapping ({len(candidates)})")
+        errors.append(f"{CONVERTER_LIMIT} {rel}: more than one yaml block holds a persona mapping "
+                      f"(blocks {', '.join(str(c[0]) for c in candidates)})")
         return None
-    block = candidates[0]
+    persona_block_no, block, persona_raw = candidates[0]
     persona_src = block["persona"]
 
+    if meta.get("character_id") is not None and meta.get("npc_id") is not None \
+            and meta.get("character_id") != meta.get("npc_id"):
+        errors.append(f"{SOURCE_CONTRACT} {rel}: character_id and npc_id disagree; refusing to choose one")
     npc_id = meta.get("character_id") if meta.get("character_id") is not None else meta.get("npc_id")
     if npc_id is None:
-        errors.append(f"{rel}: npc_id/character_id is missing (Seed requires npc_id)")
+        errors.append(f"{SEED_REQUIRED} {rel}: npc_id/character_id is missing (Seed requires npc_id)")
     elif not is_seed_name(npc_id):
-        errors.append(f"{rel}: npc_id/character_id must be a name ([A-Za-z][A-Za-z0-9_-]*, at most 64)")
+        errors.append(f"{SEED_REQUIRED} {rel}: npc_id/character_id must be a name "
+                      "([A-Za-z][A-Za-z0-9_-]*, at most 64)")
     name = meta.get("name_zh") if meta.get("name_zh") is not None else meta.get("name")
     if not is_text(name):
-        errors.append(f"{rel}: name_zh/name is missing (Seed requires name)")
+        errors.append(f"{SEED_REQUIRED} {rel}: name_zh/name is missing (Seed requires name)")
     role = meta.get("role") if meta.get("role") is not None else block.get("role")
+    if role is not None and not is_text(role):
+        errors.append(f"{SOURCE_CONTRACT} {rel}: role must be text")
+    if "is_ai_npc" in meta and not isinstance(meta.get("is_ai_npc"), bool):
+        errors.append(f"{SOURCE_CONTRACT} {rel}: is_ai_npc must be true or false")
 
     speech = persona_src.get("speech_style")
     if not is_text(speech):
-        errors.append(f"{rel}: persona.speech_style is missing (Seed requires it)")
+        errors.append(f"{SEED_REQUIRED} {rel}: persona.speech_style is missing (Seed requires it)")
 
     ks = persona_src.get("knowledge_scope")
     knows: list[str] = []
     does_not: list[str] = []
+    explicit_does_not = None
+    ks_ignored_ignorance: list[str] = []
     if isinstance(ks, dict):
-        knows = _text_list(ks.get("knows"))
-        does_not = _text_list(ks.get("does_not_know"))
-        for k in ks:
-            if k not in ("knows", "does_not_know"):
-                # kept as an extra field below
-                pass
+        if "knows" in ks:
+            explicit_knows = _explicit_text_list(ks.get("knows"), rel, "persona.knowledge_scope.knows", errors)
+            knows = explicit_knows or []
+        else:
+            errors.append(f"{SEED_REQUIRED} {rel}: persona.knowledge_scope.knows is missing (Seed requires it)")
+        if "does_not_know" in ks:
+            explicit_does_not = _explicit_text_list(
+                ks.get("does_not_know"), rel, "persona.knowledge_scope.does_not_know", errors)
+            if explicit_does_not:
+                does_not = explicit_does_not
     elif isinstance(ks, list):
-        knows = _text_list(ks)
+        if ks and all(is_text(x) for x in ks):
+            # Old cards sometimes put an ignorance sentence in the positive list. Do not tell the model
+            # that the NPC "knows" it, and do not use it as does_not_know (B1 only permits explicit fields
+            # or literal ignorance sentences in boundaries); preserve it as an extra for the author.
+            for item in ks:
+                if any(word in item for word in IGNORANCE_WORDS):
+                    ks_ignored_ignorance.append(item)
+                else:
+                    knows.append(item)
+        else:
+            errors.append(f"{SOURCE_CONTRACT} {rel}: persona.knowledge_scope list must contain only text")
     elif ks is not None:
-        errors.append(f"{rel}: persona.knowledge_scope must be a list or {knows, does_not_know} mapping")
+        errors.append(f"{SOURCE_CONTRACT} {rel}: persona.knowledge_scope must be a list or "
+                      "{knows, does_not_know} mapping")
     if not knows:
-        errors.append(f"{rel}: persona.knowledge_scope.knows is missing or empty (Seed requires it)")
-    boundaries = _text_list(persona_src.get("boundaries"))
-    if not does_not:
-        for key in ("does_not_know", "knowledge_boundaries", "knowledge_boundary", "unknown_scope"):
-            does_not = _text_list(persona_src.get(key))
-            if does_not:
-                break
-    if not does_not:
-        does_not = _negative_boundaries(boundaries)
-    if not does_not:
-        # The floor's stated boundaries are the closest existing content for the Seed knowledge limit; use them
-        # verbatim (they are already author-written) rather than inventing new lines.
-        does_not = list(boundaries)
-    if not does_not:
-        errors.append(f"{rel}: persona.knowledge_scope.does_not_know is missing and the floor states no boundaries "
-                      "(Seed requires a non-empty list; add content to the source card)")
+        errors.append(f"{SEED_REQUIRED} {rel}: persona.knowledge_scope.knows is missing or empty "
+                      "(Seed requires it)")
+
+    if "does_not_know" in persona_src:
+        top_level_does_not = _explicit_text_list(
+            persona_src.get("does_not_know"), rel, "persona.does_not_know", errors)
+        if top_level_does_not is not None:
+            if explicit_does_not is not None and top_level_does_not != explicit_does_not:
+                errors.append(f"{SOURCE_CONTRACT} {rel}: knowledge_scope.does_not_know and does_not_know disagree")
+            elif explicit_does_not is None:
+                explicit_does_not = top_level_does_not
+                does_not = top_level_does_not
+
+    boundaries = _text_list(persona_src.get("boundaries")) if "boundaries" in persona_src else []
+    if explicit_does_not is None:
+        # Only sentences that literally state the NPC does not know something may become does_not_know.
+        # Behavior rules, creative constraints and prices stay in boundaries and are never copied here.
+        does_not = list(dict.fromkeys(
+            b for b in boundaries if any(word in b for word in IGNORANCE_WORDS)))
+        if not does_not:
+            errors.append(f"{SEED_REQUIRED} {rel}: persona.knowledge_scope.does_not_know is missing and no "
+                          "boundary states the NPC does not know something; add explicit knowledge limits "
+                          "to the source card (this converter does not turn behavior rules into knowledge gaps)")
 
     routine_src = persona_src.get("daily_routine")
     routine: dict[str, str] = {}
     unmapped_routine: dict = {}
     if not isinstance(routine_src, dict) or not routine_src:
-        errors.append(f"{rel}: persona.daily_routine is missing (Seed requires a non-empty mapping of phase -> text)")
+        errors.append(f"{SEED_REQUIRED} {rel}: persona.daily_routine is missing "
+                      "(Seed requires a non-empty mapping of phase -> text)")
     else:
         for phase, doing in routine_src.items():
             if not isinstance(phase, str) or phase not in SEED_PHASES:
                 unmapped_routine[str(phase)] = doing
             elif not is_text(doing):
-                errors.append(f"{rel}: persona.daily_routine.{phase} must be text")
+                errors.append(f"{SOURCE_CONTRACT} {rel}: persona.daily_routine.{phase} must be text")
             else:
                 routine[phase] = doing
         if not routine:
-            errors.append(f"{rel}: persona.daily_routine has no entry for a phase of this zone "
+            errors.append(f"{CONVERTER_LIMIT} {rel}: persona.daily_routine has no entry for a phase of this zone "
                           f"({', '.join(sorted(SEED_PHASES))})")
 
     values = _text_list(persona_src.get("values")) if "values" in persona_src else []
 
-    aliases = _text_list(meta.get("aliases")) if "aliases" in meta else []
+    aliases: list[str] = []
+    if "aliases" in meta:
+        if isinstance(meta["aliases"], list) and all(is_text(x) for x in meta["aliases"]):
+            aliases = list(meta["aliases"])
+        else:
+            errors.append(f"{SOURCE_CONTRACT} {rel}: aliases must be a list of text")
     name_en = meta.get("name_en")
-    if is_text(name_en) and name_en.strip() != (name.strip() if isinstance(name, str) else "") and name_en not in aliases:
+    if is_text(name_en) and name_en.strip() != (name.strip() if isinstance(name, str) else "") \
+            and name_en not in aliases:
         aliases.append(name_en)
 
     appears_when = None
-    for source in (meta.get("appears_when"), persona_src.get("appears_when"), block.get("appears_when")):
-        if isinstance(source, dict) and isinstance(source.get("requires_flags"), list):
-            flags = _text_list(source["requires_flags"])
-            if flags and all(is_seed_name(f) for f in flags):
-                appears_when = {"requires_flags": flags}
-                break
-    if appears_when is None:
-        # An explicit "only when ...（flag_x）" boundary is the floor's stated appearance condition; move it to
-        # the field the engine reads (the boundary text stays in boundaries as the author wrote it).
-        for boundary in boundaries:
-            if "只在" in boundary:
-                found = list(dict.fromkeys(re.findall(r"(?<![A-Za-z0-9_-])(flag_[A-Za-z0-9_-]{1,55})(?![A-Za-z0-9_-])",
-                                                     boundary)))
-                if found:
-                    appears_when = {"requires_flags": found}
-                    break
+    appears_sources = []
+    for label, source_map in (("frontmatter", meta), ("persona", persona_src), ("yaml_block", block)):
+        if "appears_when" not in source_map:
+            continue
+        raw_aw = source_map.get("appears_when")
+        if not isinstance(raw_aw, dict) or set(raw_aw) - {"requires_flags"} \
+                or "requires_flags" not in raw_aw \
+                or not isinstance(raw_aw.get("requires_flags"), list) \
+                or not all(is_seed_name(f) for f in raw_aw.get("requires_flags", [])):
+            errors.append(f"{SOURCE_CONTRACT} {rel}: {label}.appears_when must be "
+                          "{requires_flags: [flag names]}; refusing to drop an invalid explicit condition")
+            continue
+        appears_sources.append({"requires_flags": list(raw_aw["requires_flags"])})
+    if appears_sources:
+        if any(src != appears_sources[0] for src in appears_sources[1:]):
+            errors.append(f"{SOURCE_CONTRACT} {rel}: appears_when fields disagree; refusing to choose one")
+        else:
+            appears_when = appears_sources[0]
 
     extra: dict = {}
     used_fm = {"character_id", "npc_id", "name_zh", "name", "name_en", "role", "is_ai_npc", "height_m",
@@ -749,19 +1009,25 @@ def convert_npc(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
     block_extra = {k: v for k, v in block.items() if k != "persona"}
     if block_extra:
         extra["yaml_block"] = block_extra
-    used_persona = {"speech_style", "knowledge_scope", "does_not_know", "knowledge_boundaries",
-                    "knowledge_boundary", "unknown_scope", "values", "daily_routine", "boundaries",
-                    "appears_when"}
+    used_persona = {"speech_style", "knowledge_scope", "does_not_know", "values", "daily_routine",
+                    "boundaries", "appears_when"}
     persona_extra = {k: v for k, v in persona_src.items() if k not in used_persona}
     if isinstance(ks, dict):
         ks_extra = {k: v for k, v in ks.items() if k not in ("knows", "does_not_know")}
         if ks_extra:
             persona_extra["knowledge_scope"] = ks_extra
+    if ks_ignored_ignorance:
+        persona_extra["knowledge_scope_ignorance_not_moved"] = ks_ignored_ignorance
     if unmapped_routine:
         persona_extra["daily_routine_unmapped"] = unmapped_routine
     if persona_extra:
         extra["persona"] = persona_extra
+    if other_blocks:
+        extra["yaml_blocks"] = other_blocks
     _add_extras(floor, rel, extra)
+    for block_no, err in parse_errors:
+        floor.extras.append(f"{rel}: yaml block {block_no} does not parse ({err}); raw text preserved in "
+                            "cardinal-extras.yaml")
 
     if errors:
         return None
@@ -774,7 +1040,7 @@ def convert_npc(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
         card["height_m"] = meta["height_m"]
     if aliases:
         card["aliases"] = aliases
-    if appears_when:
+    if appears_when is not None:
         card["appears_when"] = appears_when
     persona_out: dict = {"speech_style": speech,
                          "knowledge_scope": {"knows": knows, "does_not_know": does_not}}
@@ -789,20 +1055,37 @@ def convert_npc(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
 
 
 def map_quest_type(value) -> str | None:
-    if not isinstance(value, str) or not value.strip():
+    if not isinstance(value, str):
         return None
-    raw = value.strip()
-    if raw in SEED_QUEST_TYPES:
-        return raw
-    if "主線" in raw or raw.startswith("main"):
-        return "main_story"
-    if "支線" in raw or "公會" in raw or raw.startswith("side"):
-        return "side_story"
-    if "動態" in raw or "生態" in raw or raw.startswith("dynamic"):
-        return "dynamic_ecology"
-    if "隱藏" in raw or raw.startswith("hidden"):
-        return "hidden_chain"
-    return None
+    return QUEST_TYPE_MAP.get(value.strip())
+
+
+def _validate_flag_rules(value, rel: str, errors: list[str]) -> list[str]:
+    if not isinstance(value, dict):
+        errors.append(f"{SOURCE_CONTRACT} {rel}: flag_rules must be a mapping of flag name -> rule")
+        return []
+    flags = []
+    allowed = {"requires_flags", "excludes_flags", "phases", "npc_present", "trigger"}
+    for name, rule in value.items():
+        if not is_seed_name(name):
+            errors.append(f"{SOURCE_CONTRACT} {rel}: flag_rules key {name!r} is not a valid flag name")
+        else:
+            flags.append(name)
+        if not isinstance(rule, dict):
+            errors.append(f"{SOURCE_CONTRACT} {rel}: flag_rules.{name}: must be a mapping")
+            continue
+        unknown = sorted(set(rule) - allowed)
+        if unknown:
+            errors.append(f"{SOURCE_CONTRACT} {rel}: flag_rules.{name}: unknown keys {', '.join(map(str, unknown))}")
+        for key in ("requires_flags", "excludes_flags", "phases", "npc_present"):
+            if key in rule:
+                if not isinstance(rule[key], list) or not all(is_text(x) for x in rule[key]):
+                    errors.append(f"{SOURCE_CONTRACT} {rel}: flag_rules.{name}.{key}: must be a list of text")
+                elif key in ("requires_flags", "excludes_flags") and not all(is_seed_name(x) for x in rule[key]):
+                    errors.append(f"{SOURCE_CONTRACT} {rel}: flag_rules.{name}.{key}: must contain flag names")
+        if "trigger" in rule and not is_text(rule["trigger"]):
+            errors.append(f"{SOURCE_CONTRACT} {rel}: flag_rules.{name}.trigger: must be text")
+    return flags
 
 
 def convert_quest(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
@@ -811,19 +1094,19 @@ def convert_quest(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
     try:
         text = read_text(path)
     except (OSError, ValueError, UnicodeDecodeError) as e:
-        errors.append(f"{rel}: cannot be read ({type(e).__name__})")
+        errors.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({type(e).__name__})")
         return None
     front, body = split_frontmatter(text)
     if front is None:
-        errors.append(f"{rel}: no frontmatter (Seed quests need frontmatter)")
+        errors.append(f"{SOURCE_CONTRACT} {rel}: no frontmatter (Seed quests need frontmatter)")
         return None
     try:
         meta = load_yaml(front) or {}
     except yaml.YAMLError as e:
-        errors.append(f"{rel}: frontmatter does not parse ({type(e).__name__})")
+        errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter does not parse ({type(e).__name__})")
         return None
     if not isinstance(meta, dict):
-        errors.append(f"{rel}: frontmatter must be a mapping")
+        errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter must be a mapping")
         return None
 
     out_meta: dict = {}
@@ -833,13 +1116,34 @@ def convert_quest(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
     title = next((meta[k] for k in ("title_zh", "title", "name_zh", "name") if is_text(meta.get(k))), None)
     if title:
         out_meta["title"] = title
-    type_raw = meta.get("quest_type") if meta.get("quest_type") is not None else meta.get("type")
-    mapped_type = map_quest_type(type_raw)
-    if mapped_type:
-        out_meta["type"] = mapped_type
+
+    type_key = "quest_type" if "quest_type" in meta else ("type" if "type" in meta else None)
+    type_raw = meta.get(type_key) if type_key else None
+    mapped_type = None
+    if type_key:
+        if not is_text(type_raw):
+            errors.append(f"{SOURCE_CONTRACT} {rel}: {type_key} must be text")
+        else:
+            mapped_type = map_quest_type(type_raw)
+            if mapped_type:
+                out_meta["type"] = mapped_type
+
     env_zone = floor.env.get("zone_id") if isinstance(floor.env, dict) else None
-    if is_text(env_zone):
+    if "zone_id" in meta:
+        qzone = meta.get("zone_id")
+        if not is_text(qzone):
+            errors.append(f"{SOURCE_CONTRACT} {rel}: zone_id must be text")
+        else:
+            out_meta["zone_id"] = qzone
+            if not is_text(env_zone):
+                errors.append(f"{SEED_REQUIRED} {rel}: environment.yaml has no zone_id but this quest states "
+                              "zone_id; Seed requires the two to be equal")
+            elif qzone != env_zone:
+                errors.append(f"{SOURCE_CONTRACT} {rel}: zone_id {qzone!r} does not match "
+                              f"environment.yaml zone_id {env_zone!r}; source conflict, refusing to rewrite")
+    elif is_text(env_zone):
         out_meta["zone_id"] = env_zone
+
     raw_level = meta.get("recommended_level")
     if is_int(raw_level) and raw_level >= 0:
         out_meta["recommended_level"] = raw_level
@@ -852,38 +1156,46 @@ def convert_quest(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
         if isinstance(prereq, list) and all(is_text(x) for x in prereq):
             out_meta["prerequisites"] = prereq
         else:
-            errors.append(f"{rel}: prerequisites must be a list of text")
+            errors.append(f"{SOURCE_CONTRACT} {rel}: prerequisites must be a list of text")
+
+    rule_flags: list[str] = []
     if "flag_rules" in meta:
+        rule_flags = _validate_flag_rules(meta["flag_rules"], rel, errors)
         if isinstance(meta["flag_rules"], dict):
             out_meta["flag_rules"] = meta["flag_rules"]
-        else:
-            errors.append(f"{rel}: flag_rules must be a mapping")
 
-    world_flags_raw = meta.get("world_flags_set")
     flags: list[str] = []
-    if isinstance(world_flags_raw, list):
-        flags = [x for x in world_flags_raw if is_text(x)]
-    elif isinstance(world_flags_raw, dict):
-        flags = [x for x in world_flags_raw if isinstance(x, str)]
-    elif world_flags_raw is not None:
-        errors.append(f"{rel}: world_flags_set must be a list of flag names")
-    for flag in flags:
-        if not is_seed_name(flag):
-            errors.append(f"{rel}: world_flags_set: invalid flag name {flag!r}")
-    flags = [f for f in flags if is_seed_name(f)]
-    existing_in_body = set(FLAG_SET.findall(body))
-    if not flags and not existing_in_body:
-        errors.append(f"{rel}: declares no world flags (world_flags_set is missing or empty; "
-                      "Seed requires at least one)")
+    if "world_flags_set" in meta:
+        raw_flags = meta.get("world_flags_set")
+        if isinstance(raw_flags, dict):
+            errors.append(f"{SOURCE_CONTRACT} {rel}: world_flags_set must be a list of flag names; "
+                          "mappings are not accepted (a false or conditional value cannot become a true declaration)")
+        elif not isinstance(raw_flags, list):
+            errors.append(f"{SOURCE_CONTRACT} {rel}: world_flags_set must be a list of flag names")
+        else:
+            for i, item in enumerate(raw_flags):
+                if not isinstance(item, str):
+                    errors.append(f"{SOURCE_CONTRACT} {rel}: world_flags_set[{i}] must be a text flag name, "
+                                  f"got {type(item).__name__}")
+                elif not is_seed_name(item):
+                    errors.append(f"{SOURCE_CONTRACT} {rel}: world_flags_set[{i}] is not a valid flag name: {item!r}")
+                else:
+                    flags.append(item)
+
+    body_flags = set(FLAG_SET.findall(body))
+    declared = set(flags) | body_flags | set(rule_flags)
+    if not declared:
+        errors.append(f"{SEED_REQUIRED} {rel}: declares no world flags (Seed requires at least one; provide a "
+                      "world_flags_set list, a flag_rules key, or a world_flag.<name> = true body line)")
 
     extra: dict = {}
     used = {"quest_id", "title_zh", "title", "name_zh", "name", "quest_type", "type", "prerequisites",
-            "world_flags_set", "recommended_level", "repeatable", "flag_rules"}
+            "world_flags_set", "recommended_level", "repeatable", "flag_rules", "zone_id"}
     fm_extra = {k: v for k, v in meta.items() if k not in used}
-    if mapped_type is None and type_raw is not None:
-        fm_extra["quest_type (unmapped)"] = type_raw
+    if type_key and not mapped_type and type_raw is not None:
+        fm_extra[type_key] = type_raw
     if "recommended_level" in meta and "recommended_level" not in out_meta:
-        fm_extra["recommended_level (unmapped)"] = meta["recommended_level"]
+        fm_extra["recommended_level"] = meta["recommended_level"]
     if fm_extra:
         extra["frontmatter"] = fm_extra
     _add_extras(floor, rel, extra)
@@ -891,7 +1203,7 @@ def convert_quest(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
     if errors:
         return None
 
-    new_flags = [f for f in dict.fromkeys(flags) if f not in existing_in_body]
+    new_flags = [f for f in dict.fromkeys(flags) if f not in body_flags and f not in set(rule_flags)]
     body_out = body
     if new_flags:
         sep = "\n\n" if not body_out.endswith("\n\n") else ""
@@ -953,15 +1265,19 @@ def make_zone_readme(floor: Floor) -> str:
             + floor.body)
 
 
+def _as_dict(value) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
 def make_environment(floor: Floor) -> dict:
     """<out>/zones/<floor>/environment.yaml: the Seed sensory bus."""
-    env = floor.env
-    climate, physics = env.get("climate", {}), env.get("physics", {})
-    senses = env.get("sensory_details", {})
-    sound = senses.get("soundscape_layers", {})
-    base = climate.get("base_temp_c", {})
+    env = _as_dict(floor.env)
+    climate, physics = _as_dict(env.get("climate")), _as_dict(env.get("physics"))
+    senses = _as_dict(env.get("sensory_details"))
+    sound = _as_dict(senses.get("soundscape_layers"))
+    base = _as_dict(climate.get("base_temp_c"))
     day, night = base.get("day"), base.get("night")
-    wind = climate.get("wind", {})
+    wind = _as_dict(climate.get("wind"))
     out: dict = {"schema": "the-seed/sensory-bus/v1"}
     if is_text(env.get("zone_id")):
         out["zone_id"] = env["zone_id"]
@@ -1002,7 +1318,8 @@ def make_environment(floor: Floor) -> dict:
     out["hearing"] = hearing
 
     ground = []
-    for s in senses.get("tactile_surfaces", []):
+    tactile = senses.get("tactile_surfaces")
+    for s in tactile if isinstance(tactile, list) else []:
         if not isinstance(s, dict) or not is_text(s.get("material")):
             continue
         material = s["material"]
@@ -1015,7 +1332,8 @@ def make_environment(floor: Floor) -> dict:
     out["touch"] = touch
 
     notes = []
-    for s in senses.get("olfactory_scents", []):
+    scents = senses.get("olfactory_scents")
+    for s in scents if isinstance(scents, list) else []:
         if isinstance(s, dict) and is_text(s.get("source")) and is_text(s.get("note")):
             notes.append(f"{s['source']}：{s['note']}")
     out["smell"] = {"primary_notes": notes}
@@ -1049,8 +1367,8 @@ class UnsafeOutput(Exception):
     pass
 
 
-def prepare_out(out: Path, floors_dir: Path, force: bool) -> None:
-    """Refuse an --out that is a link, holds a link, lies inside floors/, or is not empty and was not made by us."""
+def check_out(out: Path, floors_dir: Path, force: bool) -> None:
+    """Refuse an --out that is a link, holds a link, lies inside floors/, or is not ours; never modifies it."""
     if out.is_symlink():
         raise UnsafeOutput(f"{out} is a symbolic link")
     resolved, floors_resolved = out.resolve(), floors_dir.resolve()
@@ -1060,7 +1378,10 @@ def prepare_out(out: Path, floors_dir: Path, force: bool) -> None:
         return
     if not out.is_dir():
         raise UnsafeOutput(f"{out} exists and is not a directory")
-    for dirpath, dirnames, filenames in os.walk(out, followlinks=False):
+    def on_walk_error(e: OSError) -> None:
+        raise UnsafeOutput(f"{out}: cannot be inspected ({e.strerror or type(e).__name__})")
+
+    for dirpath, dirnames, filenames in os.walk(out, onerror=on_walk_error, followlinks=False):
         for name in dirnames + filenames:
             if os.path.islink(os.path.join(dirpath, name)):
                 raise UnsafeOutput(f"{os.path.join(dirpath, name)} is a symbolic link; refusing to touch {out}")
@@ -1072,11 +1393,27 @@ def prepare_out(out: Path, floors_dir: Path, force: bool) -> None:
         raise UnsafeOutput(f"{out} is not empty (use --force to replace an earlier output of this converter)")
     if not (marker.is_file() and not marker.is_symlink()):
         raise UnsafeOutput(f"{out} is not empty and was not created by this converter (no {MARKER}); not touching it")
-    for entry in entries:
-        if entry.is_dir() and not entry.is_symlink():
-            shutil.rmtree(entry)
-        else:
-            entry.unlink()
+
+
+def replace_out(temp: Path, out: Path) -> None:
+    """Swap the completed temporary pack into place, keeping the old output until the rename succeeds."""
+    backup = None
+    if out.exists():
+        backup = Path(tempfile.mkdtemp(prefix=".cardinal-backup-", dir=out.parent))
+        backup.rmdir()
+        os.replace(out, backup)
+    try:
+        os.replace(temp, out)
+    except OSError:
+        if backup is not None and backup.exists() and not out.exists():
+            os.replace(backup, out)
+        raise
+    else:
+        if backup is not None:
+            if backup.is_dir() and not backup.is_symlink():
+                shutil.rmtree(backup)
+            else:
+                backup.unlink()
 
 
 def write_file(out: Path, rel: str, data: bytes) -> None:
@@ -1117,7 +1454,7 @@ def build_files(manifest: dict, floors: list[Floor]) -> dict[str, bytes]:
                 "extra_fields": {k: floor.extra_fields[k] for k in sorted(floor.extra_fields)},
             }
             files[f"{zone}/cardinal-extras.yaml"] = (
-                "# " + generated_note(f"floors/{floor.name}") + "。未被 Seed 讀取的檔案與欄位，原樣保留。\n"
+                "# " + generated_note(f"floors/{floor.name}") + " 未被 Seed 讀取的檔案與欄位，原樣保留。\n"
                 + dump_yaml(extra)).encode()
     return files
 
@@ -1191,7 +1528,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     _, unknown = make_world_pack(manifest)
     if unknown:
-        print(f"world-pack.yaml: keys not in the reference format: {', '.join(unknown)}; nothing written")
+        print(f"{SOURCE_CONTRACT} world-pack.yaml: keys not in the reference format: {', '.join(unknown)}; "
+              "nothing written")
         return 1
 
     print("SAO floor converter (The Seed zone format; extras preserved and listed)")
@@ -1212,27 +1550,46 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  preserved extras ({len(f.extras)}; see zones/{f.name}/cardinal-extras.yaml):")
                 for extra in f.extras:
                     print(f"    - {extra}")
-    if not good:
-        print("\nNo floor converted; nothing written.")
+    if len(good) != len(floors) or not good:
+        print("\nNo output written: at least one requested floor was refused; existing output (if any) is unchanged.")
         return 1
 
+    temp: Path | None = None
     try:
-        prepare_out(out, floors_dir, args.force)
-        out.mkdir(parents=True, exist_ok=True)
-        for rel, data in build_files(manifest, good).items():
-            write_file(out, rel, data)
-    except (UnsafeOutput, OSError) as e:
+        try:
+            check_out(out, floors_dir, args.force)
+            files = build_files(manifest, good)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            temp = Path(tempfile.mkdtemp(prefix=".cardinal-tmp-", dir=out.parent))
+            for rel, data in files.items():
+                write_file(temp, rel, data)
+        except (UnsafeOutput, OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+
+        if sdk is None:
+            replace_out(temp, out)
+            temp = None
+            print("\nSeed audit: not run (--no-audit); `seed audit --strict` is the judge.")
+            return 0
+
+        audit_code, text = seed_audit(temp, sdk)
+        if audit_code != 0:
+            print("\nSeed audit (strict): FAILED\n")
+            print(text.rstrip())
+            print("\nOutput not replaced: strict audit failed; existing output (if any) is unchanged.")
+            return 1
+        replace_out(temp, out)
+        temp = None
+        print("\nSeed audit (strict): passed\n")
+        print(text.rstrip())
+        return 0
+    except OSError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-
-    code = 0 if len(good) == len(floors) else 1
-    if sdk is None:
-        print("\nSeed audit: not run (--no-audit); `seed audit --strict` is the judge.")
-        return code
-    audit_code, text = seed_audit(out, sdk)
-    print(f"\nSeed audit (strict): {'passed' if audit_code == 0 else 'FAILED'}\n")
-    print(text.rstrip())
-    return code if audit_code == 0 else 1
+    finally:
+        if temp is not None and temp.exists():
+            shutil.rmtree(temp, ignore_errors=True)
 
 
 if __name__ == "__main__":

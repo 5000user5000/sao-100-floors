@@ -38,13 +38,15 @@
 
 ## 4. 轉成 The Seed 世界包（樓層轉換器）
 
-[`convert_floors.py`](./convert_floors.py) 把樓層轉成 The Seed 的世界包（`world-pack.yaml` + `zones/<floor>/`），並以 Seed SDK 的 `seed audit --strict` 稽核。除了 floor-001 的示範欄位，它也讀 `npcs/*.md`（對應 Seed NPC 卡）與 `quests/*.md`（宣告 `world_flags_set` 的旗標），可用 `--only floor-001 floor-003` 一次轉多層。
+[`convert_floors.py`](./convert_floors.py) 把樓層轉成 The Seed 的世界包（`world-pack.yaml` + `zones/<floor>/`），並以 Seed SDK 的 `seed audit --strict` 稽核。除了 floor-001 的示範欄位，它也讀 `npcs/*.md`（對應 Seed NPC 卡）與 `quests/*.md`（宣告 `world_flags_set` 字串清單、`flag_rules` 鍵或正文 `world_flag.<name> = true`），可用 `--only floor-001 floor-005` 一次轉多層。
 
-floor-001 參考格式以外的檔案與欄位不再整層拒收：額外檔案原樣複製進區域、額外欄位寫入 `zones/<floor>/cardinal-extras.yaml`，並在輸出列出。真正缺少 Seed 必要內容時才拒收，且逐條列出缺什麼（不代寫內容）。The Seed 的格式與 `seed audit --strict` 是目標，也是裁判。欄位對照與層主指南見 [`CONVERSION.md`](./CONVERSION.md)。
+floor-001 參考格式以外的檔案與欄位不再整層拒收：額外檔案原樣複製進區域、額外欄位以**巢狀樹狀**寫入 `zones/<floor>/cardinal-extras.yaml`，並在輸出列出；會落在 Seed loader 會讀取路徑的檔案（任何深度 `world-pack.yaml`、`environment.yaml`、頂層 `README.md`／`cardinal-extras.yaml`、`personas/`、`zones/`）則整層拒收。轉換器不猜測缺失的語意：`does_not_know` 只收明確結構化欄位或 `boundaries` 的明示無知句；`appears_when` 只收結構化 `requires_flags`；`world_flags_set` 只收字串清單。缺 Seed 必要內容時逐條列出（錯誤訊息以 `[Seed required]`／`[source contract]`／`[converter limit]` 標明來源），不代寫內容。
+
+輸出先在暫存目錄完整產生，strict audit 通過（或 `--no-audit` 完整寫入）才替換正式目錄；任何樓層被拒收、稽核失敗或寫入失敗都保留舊輸出、清除暫存。The Seed 的格式與 `seed audit --strict` 是目標，也是裁判；strict 只證明格式與宣告合法，未機讀的任務分支互斥等語意缺口見 [`CONVERSION.md`](./CONVERSION.md) 第 5 節。欄位對照與層主指南見 [`CONVERSION.md`](./CONVERSION.md)。
 
 ```bash
 python systems/cardinal/convert_floors.py --out /path/to/seed-pack --seed-sdk /path/to/the-seed   # 或設定 SEED_SDK
-python systems/cardinal/test_convert_floors.py                                                     # 沒有 SEED_SDK 時，稽核相關的測試會跳過
+python systems/cardinal/test_convert_floors.py   # 自動找 systems/cardinal/seed/ 的釘版 SDK；仍找不到時才跳過稽核相關測試
 ```
 
 ## 5. The Seed 引擎副本（`seed/`）
