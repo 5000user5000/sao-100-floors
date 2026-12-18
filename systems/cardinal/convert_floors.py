@@ -40,6 +40,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+from yaml.nodes import ScalarNode
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -286,11 +287,20 @@ def read_bytes_safe(path: Path, rel: str, diff: list[str]) -> bytes | None:
 
 
 class StrictLoader(yaml.SafeLoader):
-    """safe_load that refuses duplicate keys and leading-zero integers."""
+    """safe_load that refuses duplicate keys, non-scalar scalar nodes and leading-zero/non-ASCII integers."""
+
+    def construct_scalar(self, node):
+        if not isinstance(node, ScalarNode):
+            raise yaml.constructor.ConstructorError(
+                None, None, "explicit scalar tag on a non-scalar node", node.start_mark)
+        return super().construct_scalar(node)
 
     def construct_yaml_int(self, node):
         value = self.construct_scalar(node)
-        if re.fullmatch(r"[-+]?0[0-9_]+", value.strip()):
+        cleaned = value.strip().replace("_", "")
+        if not re.fullmatch(r"[-+]?[0-9]+", cleaned):
+            raise ValueError("integer must be ASCII digits")
+        if re.fullmatch(r"[-+]?0[0-9]+", cleaned):
             raise ValueError("integer with leading zero")
         return super().construct_yaml_int(node)
 
@@ -2275,6 +2285,13 @@ def main(argv: list[str] | None = None) -> int:
         if not FLOOR_DIR.match(name):
             print(f"error: {name!r} is not a floor directory name (floor-NNN)", file=sys.stderr)
             return 2
+    if ".." in floors_dir.parts:
+        print(f"error: --floors path {floors_dir} must not contain '..' path components", file=sys.stderr)
+        return 2
+    bad_source_ancestor = _first_symlink_ancestor(floors_dir)
+    if bad_source_ancestor:
+        print(f"error: --floors path has a symlink ancestor: {bad_source_ancestor}", file=sys.stderr)
+        return 2
     manifest_path = floors_dir.parent / "world-pack.yaml"
     try:
         manifest_text = read_text(manifest_path)

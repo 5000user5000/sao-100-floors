@@ -32,7 +32,7 @@ The Seed 的第一條規則是「先驗證，再執行」：區域裡只要有�
 - **任務的世界旗標**：`world_flags_set` 只接受**字串清單**、逐項驗證旗標名稱；mapping（含 `flag_x: false`）或非字串項目一律拒收，不會把 false 轉成 true。`flag_rules` 的鍵也算已宣告旗標，原樣（含 `excludes_flags` 等）輸出。
 - **參考格式以外的內容保留並列出**：樓層裡有 floor-001 沒有的檔案（`map.yaml`、`items/`、`rumors/`、`design-spec.yaml` ……）或欄位（`mist_system`、`sub_zones` ……），轉換器不整層拒收：檔案原樣複製到區域目錄、欄位收進 `zones/<floor>/cardinal-extras.yaml`（**巢狀樹狀結構**，不用 dotted path，頂層鍵含點號也不會碰撞），輸出時逐條列出。
 - **Seed 保留路徑不可覆蓋**：原樣複製的檔案若會落在 Seed loader 會解讀的路徑——任何深度的 `world-pack.yaml`、`environment.yaml`，頂層的 `README.md`、`cardinal-extras.yaml`、`personas/`、`zones/` 目錄，以及 `npcs/`、`quests/` 的大小寫別名（皆大小寫不敏感）——該樓層拒收並列明，不改名、不封存。輸出撞名與檔案／目錄相撞檢查也以 `casefold()` 正規鍵比較。
-- **其餘 YAML 區塊保存**：NPC 檔案中除了 persona 之外的其他 `yaml` 區塊（fence 行尾可有空白），原文連同區塊序號存進 extras；解析時的 YAML／建構例外（含 `ValueError`、`TypeError`）都轉成 `parse_error` 並保留原文；人格區塊本身壞掉則拒收。
+- **其餘 YAML 區塊保存**：NPC 檔案中除了 persona 之外的其他 `yaml` 區塊（fence 行尾可有空白），原文連同區塊序號存進 extras；解析時的 YAML／建構例外（含 `ValueError`、`TypeError`）都轉成 `parse_error` 並保留原文；人格區塊本身壞掉則拒收。顯式 scalar 標籤（`!!str`、`!!int` 等）只能包純量；拿來包 mapping／sequence 會當解析錯誤拒收，避免 `=` 特殊鍵讓內容被截斷或偽造旗標。
 - **先驗後寫與受控交易目錄**：每次輸出在 `--out` 父目錄建立一個本次交易專屬、mode `0700` 的私有交易目錄（隨機名），暫存世界包與搬出的舊輸出都放在其中，整個期間持有其描述符。`seed audit --strict` 通過（或 `--no-audit` 完整寫入成功）後，會用描述符核對即將提交的暫存包 dev/inode 與內容快照仍是稽核時那一份；不符即拒絕提交。替換時先驗證 `--out` 身分／內容快照，再用同一父目錄描述符把舊輸出搬進交易目錄的備份位置，**對已搬走的備份物件 fstat 核對身分、marker 與快照**；通過才安裝暫存包。只有確認備份仍屬於本次交易才透過描述符清除；清理前會再核對一次 inode 與快照，備份被換走或新增內容就保留原樣並回報（不遞迴刪除路徑）。任何樓層被拒收、稽核失敗或寫入失敗時只清私有交易目錄內仍確認屬於本次交易的物件，不清陌生物件；舊輸出保持不變或安全復原，rollback 失敗時報告會寫明舊包所在備份位置。
 
 ### 錯誤訊息的三種來源

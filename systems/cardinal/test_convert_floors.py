@@ -1770,5 +1770,46 @@ class TestRound6FilenameValuesAndNumbers(Base):
                         floor.differences)
 
 
+class TestRound7ExplicitScalarTags(Base):
+    def test_str_tag_wrapping_mapping_for_values_is_refused(self):
+        npc = NPC_SRC.replace('''  values:
+    - "先確認再帶路"
+''', '''  values: !!str {=: 誠實, 反對: [欺騙新手]}
+''')
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(floor.differences, floor.differences)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertFalse(self.out.exists())
+
+    def test_str_tag_wrapping_mapping_for_flag_list_is_refused(self):
+        quest = QUEST_SRC.replace('''world_flags_set:
+  - "flag_test_done"
+''', '''world_flags_set:
+  - !!str {=: flag_bonus, flag_bonus: false}
+''')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(floor.differences, floor.differences)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertFalse(self.out.exists())
+
+    def test_non_ascii_explicit_int_tag_is_refused(self):
+        quest = QUEST_SRC.replace('quest_id: "quest-f001-test"',
+                                  'quest_id: "quest-f001-test"\nrecommended_level: !!int 0１２')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(floor.differences, floor.differences)
+
+    def test_floors_path_with_symlink_ancestor_rejected_before_manifest_read(self):
+        link = self.root / "floors-link"
+        link.symlink_to(self.floors)
+        code, text = run("--floors", str(link), "--out", str(self.out / "x"), "--no-audit")
+        self.assertEqual(code, 2, text)
+        self.assertIn("symlink ancestor", text)
+
+
 if __name__ == "__main__":
     unittest.main()
