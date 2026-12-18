@@ -228,7 +228,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,rng=Math.rando
    <p>21點：先發牌看自己的牌與莊家明牌，再決定要牌／停牌；派彩 ×${BJ_PAYOUT_ODDS}、和局退注（provisional）。<br><button id="cBjDeal" type="button">21點・發牌</button><button data-bj="hit" type="button">要牌</button><button data-bj="stand" type="button">停牌</button><span id="cBjHand" aria-live="polite"></span></p>
    <p id="cMsg">每局獨立，機率公開。先選籤與注碼，再按確認下注。</p>
    <h3>確定收入（目前可達700 VC；其餘預設未解鎖，完成對應委託由主程式解鎖）</h3>${DETERMINISTIC.map(s=>`<button data-claim="${s.id}">${s.name} +${s.amount}</button>`).join('')}
-   <h3>兌換櫃</h3>${GEAR.filter(g=>!g.hidden).map(g=>`<button data-gear="${g.id}">${g.name} ${g.price}</button>`).join('')}<p id="cGate">${owned.has('cloak')||owned.has('cloak_tribra')?'✅ 抗火裝集齊，可挑戰火龍。':'未集齊抗火裝，Boss 打不贏。'}</p>`;
+   <h3>兌換櫃</h3>${GEAR.filter(g=>!g.hidden).map(g=>`<button data-gear="${g.id}">${g.name} ${g.price}</button>`).join('')}<p id="cGate">${(owned.has('cloak')||owned.has('cloak_tribra'))&&owned.has('sword')?'✅ 抗火裝集齊，可挑戰火龍。':'未集齊抗火裝，Boss 打不贏。'}</p>`;
    document.body.append(p); let bet=50,selectedLot=null,dicePos=null,diceStart=0;
    const msg=t=>{p.querySelector('#cMsg').textContent=t;p.querySelector('#cBal').textContent=chipsNow();onStatus&&onStatus(t);refresh()};
    const refresh=()=>{ p.querySelector('#cBal').textContent=chipsNow();
