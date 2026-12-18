@@ -1,0 +1,60 @@
+# 探索紀錄（exploration）
+
+討論：Issue #415「全塔地圖與探索」 · 存檔位置：配合 Issue #386 · 狀態：**第一版，可選用**
+
+不含畫面的模組：記住玩家在各層知道哪些區域與道路。2D 大地圖、3D 小地圖、快捷傳送讀同一份資料，各自繪製。
+
+## 三種紀錄分開存
+
+| 種類 | 何時記錄 | 用途 |
+| --- | --- | --- |
+| `visited` 親自到訪 | 玩家走進該區域；首次進入樓層時只記主城 | 完整顯示、快捷傳送 |
+| `walked` 走過的道路 | 玩家走在道路上 | 畫出已走過的路 |
+| `charted` 看過地圖 | 向 NPC 購圖等 | 只顯示道路與已知地標，完整地形留給親自走過的人 |
+
+鍵是「樓層 + 區域 ID」，不同樓層的同名區域互不影響。區域 ID 建議沿用各層 `environment.yaml` 的 `sub_zones`。紀錄只會增加。
+
+## 接入
+
+```js
+import { createExploration } from '../../shared/exploration/exploration.js';
+const map = createExploration();             // 預設 localStorage['aincrad-exploration.v1']
+map.enterFloor(24, 'panareze');              // 首次只亮主城
+map.walk(24, 'panareze--dawn-harbor');
+map.visit(24, 'dawn-harbor');
+map.chart(24, ['reed-shore']);               // NPC 購圖
+map.level(24, 'reed-shore');                 // 'visited' | 'charted' | 'hidden'
+map.canTravel(24, 'reed-shore');             // false：只認親自到訪
+map.known(24);                               // {visited:[], walked:[], charted:[]}，給地圖繪製
+const off = map.onChange(({floor, kind, ids}) => redraw());
+```
+
+| 匯出 | 說明 |
+| --- | --- |
+| `createExploration({storage, key, readOnly})` | `storage` 需有 `getItem`／`setItem`，傳 `null` 只存在記憶體；`readOnly:true` 永不寫入 |
+| `.enterFloor(floor, hub)`、`.visit(floor, zone)`、`.walk(floor, route)`、`.chart(floor, zones)` | 新增紀錄，回傳是否有新的 |
+| `.level(floor, zone)`、`.walked(floor, route)`、`.canTravel(floor, zone)`、`.known(floor)` | 查詢 |
+| `.status`、`.warning` | `empty`／`ok`／`unusable`；無法讀寫時給玩家看的說明 |
+| `.onChange(fn)`、`.exportJSON()` | 通知與匯出 |
+| `STORAGE_KEY`、`VERSION` | `aincrad-exploration.v1`、`1` |
+
+## 存檔安全
+
+- 每次寫入前先讀最新值再取聯集，兩個分頁交錯寫入不會互相覆蓋（`localStorage` 沒有交易，但紀錄只增不減，聯集結果與寫入順序無關）。
+- 毀損或未知版本：`status` 為 `unusable`，保留原值、不覆寫，本次進度只在記憶體。
+- 只寫自己的鍵，不碰 `sao_save_state` 與各層鍵。#386 的共用存檔定案後，可把 `exportJSON()` 的內容放進共用存檔的對應欄位，或傳入相容的 `storage` 轉接。
+- 測試請傳隔離的 `storage` 或 `readOnly:true`。
+
+## 不在範圍內
+
+畫面、迷霧繪製、地標資料、購圖交易（Col 扣款屬 X05）、伺服器同步。地圖要顯示什麼由樓層決定。
+
+## 測試
+
+```
+node --test docs/shared/exploration/tests/*.test.mjs
+```
+
+涵蓋 #415 的驗收：首次只亮主城；探索一條路再買鄰區地圖兩區都保留、迷宮深處仍隱藏；切換樓層後同名區域不會一起解鎖；快捷傳送只認親自到訪；另含分頁交錯、毀損檔不覆寫、唯讀模式。
+
+_AI 協作聲明：使用 Claude Code 協助撰寫，依第 24 層層主指示，待人工審閱。_
