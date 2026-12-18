@@ -247,6 +247,14 @@
   #topCapsule::-webkit-scrollbar{display:none}
   #topCapsule>*{flex:0 0 auto}
   .oddsrow button{flex:1 1 0;min-width:0;border-radius:12px;white-space:normal}
+
+  /* ROG 重疊修：步行提示/機關列/面板/賭場鈕分層不互壓 */
+  body.exploring #odds,body.exploring .bar{display:none!important} /* 步行時賠率/機關列收起，status 提示不被遮 */
+  body.hall-inside .bar,body.hall-inside #odds{display:none!important} /* 大廳內不顯示鬥技場機關列/賠率 */
+  body.exploring #capCasino{bottom:calc(232px + env(safe-area-inset-bottom))} /* 避開跳躍(84+64)與互動(150+64) */
+  #interactPrompt{z-index:13}
+  #topCapsule{z-index:70} /* 賭場面板 backdrop(z59)不遮頂部膠囊，可直接切視角離廳 */
+  #casinoBackdrop{top:calc(64px + env(safe-area-inset-top))!important}
 </style>
 <!-- three 本地 floor-041 為 r170，與 addons r170 同版，非混版本 -->
 <script type="importmap">
@@ -1016,7 +1024,7 @@ const colliders = [
   { x: 0, z: -58, r: 13.2 },
   ...pillars.map(pl => ({ x: pl.position.x, z: pl.position.z, r: 1.25 })),
   ...[[-34,38],[34,38],[-46,22],[46,22],[-28,48],[28,48],[-52,40],[52,40]].map(([x,z]) => ({ x, z, r: .8 })),
-  { x: 0, z: 44, r: 2.3 },            // 南廣場噴泉
+  { x: 0, z: 44, r: 3.4 },            // 南廣場噴泉（半徑貼合水池視覺，舊 2.3 可走入池邊）
   { x: -12, z: -38, r: 1.9 }, { x: -7, z: 44, r: 1.9 }, { x: 12.5, z: -38, r: 1.8 }, // 長椅／推車
   { x: -8.5, z: 0, r: 2.6 }, { x: 8.5, z: 0, r: 2.4 },   // 巨蟹／鬣犬
   { x: 0, z: 0, r: 5.4 }              // 中央鐵盤
@@ -1077,7 +1085,7 @@ function exploreBlocked(x, z) {
 }
 function forceExitHall() { // 視角/步行切換離廳也要清：否則 hallInside 殘留、戶外快照不還原、calls 疊加
   if (!hallInside) return;
-  hallInside = false; hallWanted = false;
+  hallInside = false; hallWanted = false; document.body.classList.remove('hall-inside');
   try { casinoSys?.closePanel?.(); } catch {}
   setOutdoorHidden(false);
   if (casinoHall) { casinoHall.group.visible = false; scene.remove(casinoHall.group); }
@@ -1098,7 +1106,7 @@ function setExplore(on) {
     controls.target.set(0, 3, 0);
     flyTo(VIEWS.bird);
   }
-  document.querySelectorAll('.views button').forEach(b => b.classList.toggle('active', on ? b.dataset.view === 'explore' : b.dataset.view === 'bird'));
+  document.querySelector('#capWalk')?.classList.toggle('active', on); document.querySelectorAll('#topCapsule button[data-view]').forEach(b => b.classList.toggle('active', !on && b.dataset.view === 'bird')); // 機位高亮與步行狀態一致
 }
 addEventListener('keydown', (e) => {
   if (casinoSys?.isOpen()) return;
@@ -1436,7 +1444,7 @@ async function hallTeleport(pos, yaw, msg, inside) {
     else hallFader.snap?.('1'); // reduced-motion：即時黑幕遮同步建構，不凍結畫面
     if (inside) { if (!casinoHall) { setStatus('載入賭場大廳…'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } await ensureHall(); if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; setOutdoorHidden(true); }
     else { hallInside = false; hallWanted = false; try { casinoSys?.closePanel?.(); } catch {} setOutdoorHidden(false); }
-    hallInside = Boolean(inside);
+    hallInside = Boolean(inside); document.body.classList.toggle('hall-inside', hallInside);
     explore.pos.set(...pos); explore.yaw = yaw; explore.pitch = -.05; camSnap = true;
     setStatus(msg);
     if (!inside && casinoHall) { hallWanted = false; casinoHall.group.visible = false; scene.remove(casinoHall.group); }
