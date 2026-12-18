@@ -1,10 +1,10 @@
 // MIT · AI-assisted. Static architecture in metres; only the water follows time.
 import * as T from '../floor-041/three.module.min.js';
-import {block,ground,villageFloor,wet,lots,hits,roads,levels,spillways,drops,stairCount,stairAxes} from './map.mjs';
+import {waterColors,block,ground,villageFloor,wet,lots,hits,roads,levels,spillways,drops,stairCount,stairAxes} from './map.mjs';
 
 const {PI,sin,cos}=Math;
 const chalk=0xe8d5ae,stone=0xcdae88,ochre=0xb7885c,wood=0x80502f,iron=0x253f48,
- brass=0xd89542,teal=0x196769,roof=0x287e77,water=0x3cbaba,leaf=0x407756,
+ brass=0xd89542,teal=0x196769,roof=0x287e77,water=waterColors.branch,leaf=0x407756,
  jade=0x77a746,petals=[0xe35b6a,0xe793ac,0xeba93f,0xbd78cb,0xebe2bb];
 
 export function buildGardens(scene){
@@ -53,7 +53,7 @@ export function buildGardens(scene){
   const g=new T.Group();g.position.set(x,y,z);scene.add(g);groups.set(g,new Map());return g;
  };
  const garden=group(-1000,villageFloor,-900),near=group(-1000,villageFloor,-900);
- const city=group(550,85.52,-1250),shops=group(550,85.52,-1250);
+ const city=group(550,215.52,-1250),shops=group(550,215.52,-1250);
  let layer=garden;
  function piece(geo,c,x,y,z,w,h,d,yaw=0,roll=0,pitch=0,mat=rock){
   const batches=groups.get(layer),key=geo.id+'-'+mat.id;
@@ -298,7 +298,7 @@ export function buildGardens(scene){
  }
  layer=group(0,0,0);
  // Pairs of bridge piers frame the carriageway, leaving the full path clear.
- for(const [x,z,len,width] of [[21,-1250,78,12],[26,-1350,80,8],[400,-1250,32,12],[700,-1150,52,12],
+ for(const [x,z,len,width] of [[21,-1250,49,12],[26,-1350,50,8],[400,-1250,32,12],[700,-1150,40,12],
    [-1000,-1000,24,8],[-560,-1080,27,8],[800,-1150,28,12],[402,-650,42,8]]){
   const y=ground(x,z)+.52;
   for(const s of [-1,1]){

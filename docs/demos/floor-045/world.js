@@ -2,7 +2,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import {buildGardens} from './gardens.js';
 import {buildMarket} from './market.js';
-import {plateau,R,eye,roofY,places,roads,streams,canWalk,clearBlocks,height,ground,walk,clamp} from './map.mjs';
+import {arrivalTilt,plateau,R,eye,roofY,places,roads,branches,trunks,lakes,waterColors,canWalk,clearBlocks,height,ground,walk,clamp} from './map.mjs';
 import {build} from './landscape.js';
 
 const $=id=>document.getElementById(id);
@@ -28,8 +28,8 @@ const gardens=buildGardens(scene);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFShadowMap;
 renderer.shadowMap.autoUpdate=false;
-sun.position.set(616,209,-1292);
-sun.target.position.set(550,85,-1335);
+sun.position.set(616,339,-1292);
+sun.target.position.set(550,215,-1335);
 scene.add(sun.target);
 sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
@@ -37,7 +37,7 @@ Object.assign(sun.shadow.camera,{left:-113,right:113,bottom:-113,top:113,near:1,
 sun.shadow.normalBias=.045;
 sun.shadow.bias=-.0002;
 $('district').onclick=()=>land(0);
-$('variant').textContent=plateau?'花槽村 85 m':'花槽村 65 m';
+$('variant').textContent=plateau?'花槽村 105 m':'花槽村 85 m';
 $('variant').onclick=()=>{
  const url=new URL(location.href);
  url.searchParams.set('village',plateau?'low':'high');url.hash='map';location.assign(url);
@@ -108,12 +108,25 @@ $('labels').before(routes);
 function trace(rows,color,alpha){
  return rows.map(([a,b,c,d,w])=>`<path d="M${a} ${b}L${c} ${d}" stroke="${color}" stroke-opacity="${alpha}" stroke-width="${Math.max(w,10)}"/>`).join('');
 }
-routes.innerHTML=trace(streams,'#00f5ff',.68)+trace(roads,'#ffdd8c',.68);
+function flowMarks(rows){
+ return rows.map(([x,z,u,v,w])=>{
+  const length=Math.hypot(u-x,v-z);
+  if(length<85)return '';
+  const a=(x+u)/2,b=(z+v)/2;
+  if(lakes.some(([cx,cz,rx,rz])=>((a-cx)/rx)**2+((b-cz)/rz)**2<1))return '';
+  const angle=Math.atan2(v-z,u-x)*180/Math.PI;
+  return `<path transform="translate(${a} ${b}) rotate(${angle})" d="M-6 -5L4 0 -6 5" stroke="#103d65" stroke-width="3.5" stroke-linejoin="round"/><path transform="translate(${a} ${b}) rotate(${angle})" d="M-6 -5L4 0 -6 5" stroke="white" stroke-width="1.8"/>`;
+ }).join('');
+}
+routes.innerHTML=`<defs><clipPath id="floorRim"><circle r="${R}"/></clipPath></defs><g clip-path="url(#floorRim)">`
+ +trace(branches,waterColors.branch,.93)+trace(trunks,waterColors.main,.9)
+ +lakes.map(([x,z,w,d])=>`<ellipse cx="${x}" cy="${z}" rx="${w}" ry="${d}" fill="${waterColors.main}"/>`).join('')
+ +flowMarks([...branches,...trunks])+trace(roads,'#ffdd8c',.74)+'</g>';
 function cityView(active){
  town=active;
  $('town').ariaPressed=String(active);
  routes.style.display=active?'block':'none';
- $('hint').textContent=active?'藍綠為水道 · 金色為街道 · 點地名落地':'拖曳平移 · 滾輪縮放 · 點地名落地';
+ $('hint').textContent=active?'深藍主河與湖 · 淺藍支渠 · 白箭頭順流 · 金色道路':'拖曳平移 · 滾輪縮放 · 點地名落地';
 }
 $('town').onclick=()=>{
  if(town){resetMap();return}
@@ -128,7 +141,7 @@ function spawn(index){
  place=index;
  const [,x,z,angle]=places[index];
  cursor.set(x,height(x,z)+eye,z);
- yaw=angle;tilt=index===15?-.095:index===16?-.08:index<2?.115:.015;
+ yaw=angle;tilt=arrivalTilt(index);
 }
 function stop(){
  keys.clear();fingers.clear();stick.set(0,0);rise=0;
@@ -143,6 +156,9 @@ function switchMode(next){
   if(mode==='map')cursor.set(center.x,Math.max(215,ground(center.x,center.z)+42),center.z);
   else if(mode==='walk')cursor.y+=65;
   yaw=0;tilt=-.55;
+  if(mode==="walk"&&Math.hypot(cursor.x-160,cursor.z+1790)<25){
+   cursor.y+=100; yaw=Math.atan2(cursor.x-10,cursor.z+1710);tilt=-.94;
+  }
   if(Math.hypot(cursor.x,cursor.z)<165){
    cursor.set(0,(roofY+ground(0,0))/2,1080);tilt=0;
   }
@@ -150,9 +166,9 @@ function switchMode(next){
  if(next==='map')resetMap();
  mode=next;document.body.className=mode;
  grid.visible=gridOn&&mode==='map';ceiling.visible=mode!=='map';
- pov.far=mode==='walk'?1200:8000;
+ pov.far=mode==='walk'?2700:8000;
  pov.updateProjectionMatrix();
- fog.density=mode==='walk'?.0019:.00042;
+ fog.density=mode==='walk'?.00083:.00042;
  scene.fog=mode==='map'?null:fog;
  for(const b of document.querySelectorAll('[data-mode]'))b.ariaPressed=String(b.dataset.mode===mode);
  $('hint').textContent=mode==='map'?'拖曳平移 · 滾輪縮放 · 點地名落地':mode==='fly'?'WASD 移動 · Q / E 升降 · 拖曳轉向':'WASD 移動 · Shift 慢跑 · 拖曳轉向';
@@ -178,7 +194,7 @@ const point=new T.Vector3();
 function annotate(camera){
  const taken=[];
  // Order landmarks before adjacent shops. Hide overlapping tags on narrow screens.
- for(const i of (town?[15,1,17,18,20,5,3,22,19,21,16,0,2,4,6,7,8,9,10,11,12,13,14]:[6,0,4,5,7,3,11,13,9,12,8,10,14,1,2,15,16,17,18,19,20,21,22])){
+ for(const i of (town?[25,15,23,1,24,17,18,20,5,3,22,19,21,16,0,2,4,6,7,8,9,10,11,12,13,14]:[6,0,4,5,24,25,23,7,3,11,13,9,12,8,10,14,1,2,15,16,17,18,19,20,21,22])){
   const tag=labels[i],[name,x,z]=places[i];
   const dist=Math.hypot(cursor.x-x,cursor.z-z);
   if(!named||(mode!=='map'&&(dist<(mode==="walk"&&i>=15?40:18)||dist>(mode==='walk'?450:1750)))){tag.hidden=true;continue}
@@ -272,7 +288,7 @@ function lightDistrict(next){
  if(west===next)return;
  west=next;
  shadowsDirty=true;
- sun.target.position.set(west?-1000:550,west?80:85,west?-910:-1335);
+ sun.target.position.set(west?-1000:550,west?100:215,west?-910:-1335);
  sun.position.copy(sun.target.position).add(new T.Vector3(66,dusk?50:124,43));
 }
 function frame(now){

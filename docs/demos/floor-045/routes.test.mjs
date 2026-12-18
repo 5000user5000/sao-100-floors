@@ -1,6 +1,6 @@
 import {buildGardens} from './gardens.js';
 import assert from 'node:assert/strict';
-import {R,ground,canWalk,places,roads,blocks,eye,roofY} from './map.mjs';
+import {R,cell,ground,canWalk,places,roads,blocks,eye,roofY} from './map.mjs';
 import {build} from './landscape.js';
 import * as T from '../floor-041/three.module.min.js';
 import {buildMarket} from './market.js';
@@ -23,10 +23,10 @@ assert.deepEqual(blocked,[]);
 
 import {canals,plateau,streams,wet} from './map.mjs';
 
-assert.equal(ground(-1100,-900),plateau?85:65);
-assert.equal(places.length,23);
-assert.equal(roads.length,150);
-assert.equal(streams.length,105);
+assert.equal(ground(-1100,-900),plateau?105:85);
+assert.equal(places.length,26);
+assert.equal(roads.length,164);
+assert.equal(streams.length,175);
 
 for(const path of canals){
  for(let k=1;k<path.length;k++){
@@ -47,7 +47,7 @@ for(const x of [534,550,566]){
  const p={x,z:-1250};
  walk(p,0,-110);
  assert.equal(p.z,-1360);
- assert.equal(height(p.x,p.z),85.52);
+ assert.equal(height(p.x,p.z),215.52);
  walk(p,0,110);
  assert.equal(p.z,-1250);
 }
@@ -87,16 +87,16 @@ console.log('56 fixtures, collision relocation and draft validation OK');
 
 const legacy={id:tree.id,x:535,z:-1260,yaw:15,scale:1.1};
 assert.ok(market.restore([legacy]));
-assert.equal(tree.pose.y,85.52);
+assert.equal(tree.pose.y,215.52);
 const part=tree.parts[0];
 part.m.getMatrixAt(part.i,matrix);
 const startY=matrix.elements[13];
-assert.ok(market.apply(tree,{...tree.pose,y:87.52}));
+assert.ok(market.apply(tree,{...tree.pose,y:217.52}));
 part.m.getMatrixAt(part.i,matrix);
 assert.ok(Math.abs(matrix.elements[13]-startY-2)<1e-5);
 assert.ok(canWalk(535,-1260));
 for(const y of [84,100,NaN,null,'1'])assert.ok(!market.restore([{...legacy,y}]));
-assert.equal(tree.pose.y,87.52);
+assert.equal(tree.pose.y,217.52);
 assert.ok(market.restore([legacy]));
 assert.ok(!canWalk(535,-1260));
 assert.ok(market.restore([]));
@@ -212,3 +212,104 @@ for(let i=0;i<rays.count;i++){
  assert.ok(tip.y<roofY&&tip.y>roofY-8);
 }
 console.log('All ceiling beams end inside their column capitals');
+
+// Sample the same camera centre rays as the first frame after a jump.
+import {arrivalTilt} from './map.mjs';
+scene.updateMatrixWorld(true);
+for(const [i,min,max] of [[0,1100,1400],[7,70,108],[23,300,620],[24,4,10],[25,32,38]]){
+ const [name,x,z,yaw]=places[i];
+ const origin=new T.Vector3(x,height(x,z)+eye,z);
+ const axis=new T.Vector3(0,0,-1).applyEuler(new T.Euler(arrivalTilt(i),yaw,0,'YXZ'));
+ const first=new T.Raycaster(origin,axis).intersectObjects(scene.children,true)[0];
+ assert.ok(first&&first.distance>min&&first.distance<max,name+' sightline '+first?.distance);
+}
+assert.ok(ground(-980,-2160)>590&&ground(-980,-2160)<650);
+assert.ok(ground(140,-225)-ground(180,-225)>75);
+assert.ok(height(-230,-1150)-height(-993,-899)>75);
+assert.equal(ground(0,-2100),400);
+for(const path of [[[-1100,1550],[-1010,1440],[-870,1260],[-810,1260],[-665,1160],[-450,1020],[450,875]],
+ [[250,-200],[205,-210],[203,-250]],[[160,-1790],[550,-1790],[220,-1740],[620,-1690],[200,-1640],[550,-1610],[550,-1360]]]){
+ for(const route of [path,[...path].reverse()]){
+  Object.assign(walker,{x:route[0][0],z:route[0][1]});
+  for(const [x,z] of route.slice(1))reach(x,z);
+ }
+}
+console.log('Ridge, curtain, five arrival views and new paths OK');
+
+// Check both flow directions. Only the common southern lake may join
+// non-coincident endpoints; a crossing elsewhere must have a shared node.
+import {trunks,branches,lakes,waterColors} from './map.mjs';
+assert.notEqual(waterColors.main,waterColors.branch);
+assert.deepEqual(new Set([...trunks,...branches]),new Set(streams));
+assert.equal(trunks.length+branches.length,streams.length);
+for(const [x,z,w,d] of lakes){
+ for(let i=0;i<360;i++){
+  const a=i*Math.PI/180;
+  assert.ok(Math.abs(ground(x+w*Math.cos(a),z+d*Math.sin(a))-ground(x,z))<1e-6);
+ }
+}
+const [lx,lz,lw,ld]=lakes[1];
+const nodeKey=(x,z)=>((x-lx)/lw)**2+((z-lz)/ld)**2<1?'south':[x,z].join(',');
+const edges=streams.map(([x,z,u,v])=>[nodeKey(x,z),nodeKey(u,v)]);
+for(const reverse of [false,true]){
+ const connected=new Set([reverse?'-120,2796':'0,-2100']);
+ let before;
+ do{
+  before=connected.size;
+  for(const [a,b] of edges)if(connected.has(reverse?b:a))connected.add(reverse?a:b);
+ }while(connected.size>before);
+ for(const k of edges.flat())assert.ok(connected.has(k),'isolated river node '+k);
+}
+for(const [i,[a,b,x,z]] of streams.entries())for(const [c,d,u,v] of streams.slice(i+1)){
+ const f=(p,q)=>(p-a)*(z-b)-(q-b)*(x-a),g=(p,q)=>(p-c)*(v-d)-(q-d)*(u-c);
+ assert.ok(f(c,d)*f(u,v)>=0||g(a,b)*g(x,z)>=0,'unjoined crossing '+[a,b,c,d]);
+}
+console.log(trunks.length,'main reaches,',branches.length,'branches, 5 level lakes and connected drainage OK');
+
+// The summit reach has a real transverse profile. Monotone centreline
+// samples alone would also pass for a painted strip across a hillside.
+import {outlet,gorgeEdges,bridge} from './map.mjs';
+assert.equal(gorgeEdges.size,outlet.length-1);
+for(let i=1;i<outlet.length;i++){
+ const [x,z,y,w]=outlet[i-1], [u,v,h,r]=outlet[i];
+ for(let b=z;b<v;b++){
+  const t=(b-z)/(v-z),cx=x+t*(u-x),half=w+t*(r-w),level=y+t*(h-y);
+  for(let k=-4;k<=4;k++){
+   const a=cx+half*k/4;
+   assert.ok(Math.abs(ground(a,b)-level)<1e-6,'slanted water '+[a,b]);
+   assert.ok(!bridge(a,b),'road intersects the falls');
+  }
+  if(b>=-1820&&b<=-1620)for(const s of [-1,1]){
+   assert.ok(ground(cx+s*(half+6),b)>level+1,'missing bank '+b);
+  }
+ }
+}
+for(const [a,b,c,d,w] of streams){
+ if(b!==-1580||d!==b)continue;
+ for(let x=Math.min(a,c);x<=Math.max(a,c);x++)
+  assert.ok(Math.abs(ground(x,b-w/2)-ground(x,b+w/2))<1e-6,'cross-slope '+x);
+}
+console.log('240 transverse sections, both banks, foot channels and mountain road OK');
+
+// Southern outlet regression. Sample beyond the band table as well as the
+// actual blue triangles: the centreline ended inside R, but its round cap did not.
+assert.equal(ground(-120,R+cell),ground(-120,R));
+const riverTint=new T.Color(waterColors.main);
+let mouthVertices=0,outerRadius=0;
+scene.traverse(mesh=>{
+ if(!mesh.isMesh||mesh.isInstancedMesh)return;
+ const {position,color}=mesh.geometry.attributes;
+ if(!color)return;
+ for(let i=0;i<position.count;i++){
+  const z=position.getZ(i);
+  if(z<2700||Math.abs(color.getX(i)-riverTint.r)>1e-6||
+    Math.abs(color.getY(i)-riverTint.g)>1e-6||Math.abs(color.getZ(i)-riverTint.b)>1e-6)continue;
+  const x=position.getX(i),y=position.getY(i);
+  assert.ok(Math.hypot(x,z)<=R+.001,'water outside floor');
+  assert.ok(y>=4.26&&y<5.1&&Math.abs(y-ground(x,z)-.27)<.001,'raised outlet '+[x,y,z]);
+  outerRadius=Math.max(outerRadius,Math.hypot(x,z));
+  mouthVertices++;
+ }
+});
+assert.ok(mouthVertices>0&&outerRadius>R-.1,'missing river mouth');
+console.log('South outlet:',mouthVertices,'vertices inside rim, correct surface height');

@@ -1,12 +1,12 @@
 // MIT · AI-assisted floor blockout. Repeated volumes share geometry and draw calls.
 import * as T from '../floor-041/three.module.min.js';
-import {R,cell,roofY,ground,roads,streams,lakes,hits,wet,block,places,lots} from './map.mjs';
+import {R,cell,roofY,ground,roads,streams,lakes,trunks,branches,waterColors,gorgeRows,gorgeEdges,hits,wet,block,places,lots} from './map.mjs';
 export function build(scene){
  const {sin,cos,PI,abs,hypot}=Math, tau=2*PI;
  let seed=45;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const choose=a=>a[Math.floor(rand()*a.length)];
- const sand=0xe4cca2,iron=0x38505a,blue=0x18aebc,teal=0x177d81,gold=0xebac44;
+ const sand=0xe4cca2,iron=0x38505a,blue=waterColors.main,teal=0x177d81,gold=0xebac44;
  const matte=new T.MeshLambertMaterial({flatShading:true,side:T.DoubleSide});
  const boxGeo=new T.BoxGeometry(),cyl=new T.CylinderGeometry(.5,.5,1,10),cone=new T.ConeGeometry(.5,1,7),hedge=new T.IcosahedronGeometry(.5,0);
  const batches=new Map(),stamp=new T.Object3D();
@@ -36,7 +36,9 @@ export function build(scene){
   if(hypot(x+10,z+10)>R+15)continue;
   const a=tile(x,z),b=tile(x,z+cell),c=tile(x+cell,z+cell),d=tile(x+cell,z);
   const shade=sin(x/280+cos(z/140))+cos(z/200)+rand()*.34;
-  const base=a[1]>165?0x9dada0:a[1]>120?0x69917e:
+  if(x>=-120&&x<120&&z>=-1840&&z< -1600)continue;
+  const base=a[1]>490?0xc4c7b7:a[1]>340?0x889a91:a[1]>236?0x558272:
+   x<180&&x> -240&&z> -470&&z<90?0x768077:
    abs(x-550)<450&&abs(z+1250)<370?0xbfae8e:
    x>=-680&&x<=-240&&z>=-820&&z< -600?(z< -760?0x879e65:z< -700?0x78a775:0xa4bb74):
    x>=-800&&x<=100&&z>=-1360&&z<=-960?(x< -380?0xb5b079:0xd4be97):
@@ -46,9 +48,82 @@ export function build(scene){
    shade<-.35?0x82a965:shade<1?0x99b969:0xaac479;
   quad(a,b,c,d,base);
  }
+ // A water section spans both banks at a single elevation. Faceted rock
+ // shoulders use the exact same triangle diagonal as the walking surface.
+ for(let i=1;i<gorgeRows.length;i++){
+  const a=gorgeRows[i-1],b=gorgeRows[i];
+  for(let j=0;j<a.length-1;j++){
+   const band=Math.min(j,10-j);
+   const grass=a[j][1]>340?0x889a91:a[j][1]>236?0x558272:0x82a965;
+   const rock=[grass,grass,0x77796b,0x605d58,0x4d534d,0x214257];
+   quad(a[j],b[j],b[j+1],a[j+1],rock[band]);
+  }
+  const drop=a[5][1]-b[5][1], plunge=drop>25;
+  const point=(row,k,h)=>[row[5][0]+(row[6][0]-row[5][0])*k,row[5][1]+h,row[5][2]];
+  const strip=(left,right,h,c)=>quad(point(a,left,h),point(b,left,h),point(b,right,h),point(a,right,h),c);
+  strip(0,1,.27,plunge?0x5ebed9:blue);
+  // Irregular, tapered foam lines follow the surface, not the side walls.
+  const lerp=(t,k)=>{
+   const p=point(a,k,.39),q=point(b,k,.39);
+   return p.map((v,n)=>v+(q[n]-v)*t);
+  };
+  for(let k=0;k<(drop>9?24:5);k++){
+   const seed=i*55+k*13;
+   const u=.5+.46*sin(seed*7.5);
+   const t=.27+.26*cos(seed*.27),w=.014+.009*sin(seed);
+   const v=.74+.24*sin(seed*.42);
+   const c=plunge?0xd1fbf9:drop>9?0x65c6da:0x4199bd;
+   quad(lerp(t,u),lerp(v,u-w),lerp(v,u+w),lerp(t,u+.004),c);
+  }
+  if(plunge){
+   for(let j=1;j<12;j++){
+    const [x,y,z]=point(b,j/12,.45);
+    add(hedge,0xe1f8ee,x,y,z+1+sin(j),5,1.1+.6*cos(j*3),4);
+   }
+  }
+  if(i===gorgeRows.length-1)continue;
+  for(const k of [2,3,8,9]){
+   const [x,y,z]=b[k];
+   const r=4.5+2.8*sin(i+k);
+   add(hedge,k%2?0x666663:0x777667,x,y,z,r*2,r*2.6,r*2.4);
+   for(let n=1;n<=5;n++){
+    const u=x+sin(k*12+i*7+n*2)*14,v=z+cos(i+k*2+n)*9;
+    if(wet(u,v,3))continue;
+    const h=ground(u,v),size=3+1.6*cos(k*i+n*13);
+    if(n<3)add(hedge,0x63665d,u,h,v,2*size,2.2*size,2.4*size);
+    else if(k===2||k===9)add(cone,0x325f49,u,h+size,v,1.8*size,4*size,1.8*size);
+   }
+  }
+ }
+ // Clip the complete footprint, including round caps, to the same 720
+ // chords as the steel rim. Only boundary polygons need the half-plane pass.
+ const rimSides=720,apothem=R*cos(PI/rimSides);
+ function clipRim(poly,level){
+  if(poly.every(([x,,z])=>hypot(x,z)<=apothem))return poly;
+  for(let i=0;i<rimSides&&poly.length>=3;i++){
+   const angle=(i+.5)*tau/rimSides,nx=sin(angle),nz=cos(angle);
+   const distance=p=>nx*p[0]+nz*p[2]-apothem;
+   if(!poly.some(p=>distance(p)>0))continue;
+   const inside=[];
+   let a=poly.at(-1),u=distance(a);
+   for(const b of poly){
+    const v=distance(b);
+    if(u*v<0){
+     const t=u/(u-v),x=a[0]+t*(b[0]-a[0]),z=a[2]+t*(b[2]-a[2]);
+     inside.push([x,ground(x,z)+level,z]);
+    }
+    if(v<=0)inside.push(b);
+    a=b;u=v;
+   }
+   poly=inside;
+  }
+  return poly;
+ }
  // Cut paved surfaces on the same X, Z and diagonal seams as ground().
  // Each resulting polygon lies on a single terrain plane.
  function pave(poly,color,level=.52){
+  poly=clipRim(poly,level);
+  if(poly.length<3)return;
   let pieces=[poly];
   for(const axis of [p=>p[0],p=>p[2],p=>p[0]-p[2]]){
    const values=poly.map(axis);
@@ -77,26 +152,23 @@ export function build(scene){
   }
   for(const face of pieces)for(let j=2;j<face.length;j++)tri(face[0],face[j-1],face[j],color);
  }
- function ribbon([x,z,u,v,w],level,color,paved=false){
-  const len=hypot(u-x,v-z),n=Math.ceil(len/(paved?40:6)),nx=(v-z)/len*w/2,nz=(x-u)/len*w/2;
+ function ribbon([x,z,u,v,w],level,color){
+  const len=hypot(u-x,v-z),n=Math.ceil(len/40),nx=(v-z)/len*w/2,nz=(x-u)/len*w/2;
   let l,r;
   for(let i=0;i<=n;i++){
    const a=x+(u-x)*i/n,b=z+(v-z)*i/n;
    const side=s=>[a+s*nx,ground(a+s*nx,b+s*nz)+level,b+s*nz];
    const L=side(1),D=side(-1);
-   if(i){if(paved)pave([l,L,D,r],color,level);else quad(l,L,D,r,color)}
+   if(i)pave([l,L,D,r],color,level);
    l=L;r=D;
   }
   for(let [a,b] of [[x,z],[u,v]]){
-   if(paved){
-    pave(Array.from({length:24},(_,i)=>{
+   if(level===.27&&(b===-1840||b===-1600))continue;
+   pave(Array.from({length:24},(_,i)=>{
      const X=a+cos(i*tau/24)*w/2,Z=b+sin(i*tau/24)*w/2;
      return [X,ground(X,Z)+level,Z];
     }),color,level);
-    continue;
-   }
-   const y=ground(a,b)+level;
-   post(color,a,y-.12,b,w,.24,w);
+
   }
  }
  for(const [x,z,w,d] of lakes){
@@ -105,22 +177,87 @@ export function build(scene){
    tri([x,ground(x,z)+.28,z],shore((i+1)*tau/96),shore(i*tau/96),blue);
   }
  }
- for(const e of streams)ribbon(e,.27,e[4]<20?0x66e4df:blue);
- for(const e of roads)ribbon(e,.52,0xd5bd96,true);
+ // Keep confluences below bridge decks and let lake water cover their mouths.
+ for(const e of branches)ribbon(e,.245,waterColors.branch);
+ for(const e of trunks)if(!gorgeEdges.has(e))ribbon(e,.27,blue);
+ for(const e of roads)ribbon(e,.52,0xd5bd96);
  // Contrast curb paving with the cartway. Reuse terrain triangles to avoid floating tiles.
  for(const [x,z,u,v,w] of roads){
   if(z< -1600||z> -550||x< -1240||x>1050||x===550||z===-1250&&x>450)continue;
   const len=hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len;
   for(const s of [-1,1]){
    const a=x+s*dz*(w/2-.8),b=z-s*dx*(w/2-.8);
-   ribbon([a,b,a+dx*len,b+dz*len,1.5],.554,0xb39771,true);
+   ribbon([a,b,a+dx*len,b+dz*len,1.5],.554,0xb39771);
+  }
+ }
+ // Old adit. The feed lip and tail stand on the same profile as the stream.
+ const basalt=0x52636a,chalk=0xe4d6b7,bronze=0xba8446;
+ const lip=ground(140,-225),pool=ground(180,-225);
+ for(let j=-4;j<=4;j++){
+  const z=-225+j*2.65;
+  const toe=187+2*cos(j*3);
+  const side=(n,y)=>[140+(toe-140)*n,lip+.6+(pool-lip)*n,z+y];
+  for(let k=0;k<10;k++){
+   const a=k/10,b=(k+1)/10;
+   quad(side(a,-1.27),side(a,1.27),side(b,1.27),side(b,-1.27),
+    k===9?0xe1ffff:[0x7fe1df,0xabe8dd,0x49c1cb][(j+6+k%2)%3]);
+  }
+  add(hedge,0xd5f8ed,toe,pool+1,z,9,2.9,5);
+ }
+ for(const s of [-1,1]){
+  for(let i=0;i<6;i++){
+   const z=-225+s*(15+9*i),top=lip+8*cos(i*2)-5*i;
+   const x=164-4*i+sin(i)*7;
+   post(basalt,x,(top+30)/2,z,22,top-30,20);
+   post(0x729353,x,top,z,23,2,21);
+   for(let n=0;n<3;n++)add(cone,0x31694f,x+n*4-5,top+4,z+3*sin(n),5,10+n,5);
+  }
+  box(iron,183,pool+7,-225+s*12,7,17,3);
+  for(let j=0;j<4;j++)box(bronze,183,pool+4*j,-225+s*12,7.3,.5,3.4);
+ }
+ // A stone archivolt is barely visible through gaps in the veil.
+ for(let i=0;i<19;i++){
+  const a=(i+.5)*PI/19;
+  box(i===9?gold:chalk,182,pool+15+12*sin(a),-225+12*cos(a),7,3,2.1,0,-a);
+ }
+ // Marked masonry bridge, old reeds and twin water-level staffs.
+ for(const s of [-1,1]){
+  const z=1260+3.9*s;
+  for(let i=-5;i<=5;i++){
+   const x=-810+4*i;
+   box(iron,x,10.2,z,1.2,2.8,1.2);
+   box(chalk,x,11.62,z,1.55,.28,1.55);
+   if(i<5)box(bronze,x+2,11.34,z,4,.19,.22);
+  }
+  for(const [x,b,h] of [[-817,1265,10],[398,-1214,215]]){
+   const u=x+s*2.4;
+   post(iron,u,h+2,b,.48,5,.48);
+   for(let k=0;k<10;k++)box(k%2?chalk:gold,u,h+.5+k*.38,b-.25,k%2?.48:.87,.15,.12);
+  }
+ }
+ post(0xc45332,398,215.67,-1214,3,.84,3);
+ post(chalk,398,216.27,-1214,1,.55,1);
+ for(let i=0;i<260;i++){
+  const x=-810+choose([-1,1])*(19+rand()*8),z=1120+rand()*201;
+  if(hits(x,z,roads,1))continue;
+  const y=ground(x,z);
+  for(let n=0;n<3;n++)box(n===1?0xad934c:0x868e4a,x+n*.22,y+.66,z,.11,1+rand(),.1,0,.23*n);
+ }
+ // Stone posts and brass coping on both sides of the west lookout.
+ for(const s of [-1,1])for(let i=0;i<6;i++){
+  const x=-230+s*(5+2*i),z=-1146,y=ground(x,z);
+  post(chalk,x,y+.74,z,.47,1.75,.47);
+  post(gold,x,y+1.67,z,.54,.18,.54);
+  if(i<5){
+   const rise=ground(x+2*s,z)-y;
+   box(bronze,x+s,y+1.45+rise/2,z,.15,.13,hypot(2,rise),s*PI/2,-Math.atan(rise/2));
   }
  }
  const underside=-88;
  // Cylinder wall, segmented guard rail, steel trusses and the underside.
- for(let i=0;i<720;i++){
+ for(let i=0;i<rimSides;i++){
   const edge=(a,h)=>[R*sin(a),h??ground(R*sin(a),R*cos(a)),R*cos(a)];
-  const a=i*tau/720,b=(i+1)*tau/720;
+  const a=i*tau/rimSides,b=(i+1)*tau/rimSides;
   quad(edge(a),edge(b),edge(b,underside),edge(a,underside),i%12===0?0xbe985c:iron);
   const x=(R-1)*sin(a),z=(R-1)*cos(a);
   post(iron,x,ground(x,z)+.8,z,1,1.6,1);
@@ -166,7 +303,7 @@ export function build(scene){
  function drum(d,bottom,top,color){
   add(shaft,color,0,(bottom+top)/2,0,d,top-bottom,d);
  }
- const base=ground(0,0),sill=base+22,crown=roofY-30;
+ const base=ground(0,150),sill=base+22,crown=roofY-30;
  drum(300,underside,sill,iron);
  drum(262,sill-2,crown+2,0xc4b28d);
  drum(298,crown,roofY,iron);
@@ -198,6 +335,8 @@ export function build(scene){
  const canBuild=(x,z,r)=>!(x>-1085&&x< -799&&z> -1000&&z< -842)&&!wet(x,z,r)&&!hits(x,z,roads,r)&&!places.some(([,a,b])=>hypot(x-a,z-b)<r+10);
  function house(x,z,w,d,f){
   const y=ground(x,z),h=f*3.25;
+  const bed=Math.min(...[-1,1].flatMap(a=>[-1,1].map(b=>ground(x+a*w/2,z+b*d/2))));
+  box(0x998977,x,(y+bed)/2-.5,z,w,y-bed+1.2,d);
   box(choose([0xebe7c6,0xebc596,0xe3d7c1]),x,y+h/2-1,z,w,h+2,d);
   box(choose([teal,0xa95537,0x4c6d76]),x,y+h+.56,z,w+.7,1.12,d+.7);
   box(iron,x,y+1.15,z+d/2+.03,1.3,2.3,.1);
@@ -205,7 +344,7 @@ export function build(scene){
   block(x,z,w,d);
  }
  for(let x=125;x<=975;x+=25)for(let z=-1575;z<=-925;z+=25){
-  if(x>700&&z> -1335||abs(x-550)<59&&abs(z+1310)<100||abs(x-550)<90&&abs(z+1400)<72)continue;
+  if(abs(x-550)<(z+1240)*.52&&z> -1240||x>700&&z> -1335||abs(x-550)<59&&abs(z+1310)<100||abs(x-550)<90&&abs(z+1400)<72)continue;
   if(!canBuild(x,z,11)||rand()<.22)continue;
   house(x,z,9+rand()*7,10+rand()*7,2+Math.floor(rand()*3));
  }
@@ -272,7 +411,45 @@ export function build(scene){
   }
   box(gold,x,y+9,z,n*16+5,2,4);
  }
- // Tree clusters are soft boundaries; keep roads and the city core clear.
+
+ // Contour fences and orchards between the last houses and the forest.
+ for(let row=0;row<7;row++){
+  const z=-925+row*24;
+  for(let k=0;k<36;k++){
+   const x=-1390+k*4,b=z+4*sin(k/8+row),y=ground(x,b);
+   if(!canBuild(x,b,4))continue;
+   if(row%3===0){
+    const rise=ground(x+4,b)-y;
+    box(0x957454,x,y+.62,b,.23,1.5,.23);
+    for(const h of [.51,1.12])box(0xbf9967,x+2,y+h+rise/2,b,.14,.15,hypot(4,rise),PI/2,-Math.atan(rise/4));
+   }else if(k%6===0){
+    post(0x754534,x,y+1.7,b,.42,3.7,.42);
+    add(hedge,0x528357,x,y+4,b,5,4.5,5);
+   }else{
+    for(let j=0;j<4;j++)add(hedge,[0xffca63,0xe98281,0xe7edb5][row%3],x+j,ground(x+j,b)+.31,b,1,.69,1.32);
+   }
+  }
+ }
+ // Low quay warehouses and broken arcades along the old works.
+ for(let i=0;i<10;i++){
+  const x=-1070+i*18,z=1508+9*sin(i);
+  if(!canBuild(x,z,10))continue;
+  house(x,z,12,13,1+i%2);
+  box(0xa04630,x,ground(x,z)+(1+i%2)*3.25+1.58,z,13,.45,15);
+ }
+ for(let i=0;i<11;i++){
+  const x=1430+16*i,z=687;
+  if(!canBuild(x,z,4))continue;
+  const y=ground(x,z),h=i===3||i===8?3:12;
+  post(0x8f9484,x,y+h/2-.5,z,4,h+1,4);
+  box(chalk,x,y+h,z,5,1.5,5);
+  block(x,z,3,3);
+  if(h===12&&i<10&&i!==2&&i!==7){
+   const slope=ground(x+16,z)-y;
+   box(0x828578,x+8,y+13.4+slope/2,z,4,2,hypot(16,slope),PI/2,-Math.atan(slope/16));
+  }
+ }
+ // Tree clusters are soft boundaries.
  for(let i=0;i<10500;i++){
   const x=rand()*5400-2700,z=rand()*5400-2700;
   if(hypot(x,z)>2720||hypot(x,z)<220||abs(x-550)<486&&abs(z+1250)<408||
