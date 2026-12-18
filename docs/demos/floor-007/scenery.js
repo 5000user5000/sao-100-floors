@@ -659,7 +659,7 @@ export function buildSky(THREE, scene) {
   let target = 0;
   return {
     sky,
-    setNight(night) { target = night ? 1 : 0; },
+    setNight(night) { target = typeof night === 'number' ? Math.min(1, Math.max(0, night)) : night ? 1 : 0; }, // 數字=日夜混合比（黃昏 .38）
     update(dt) { uniforms.mixNight.value += (target - uniforms.mixNight.value) * Math.min(1, dt * 1.6); }
   };
 }

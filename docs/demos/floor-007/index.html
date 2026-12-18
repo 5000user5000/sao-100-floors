@@ -1251,7 +1251,7 @@ function togglePerfHud(force) {
 capPerfEl.onclick = () => togglePerfHud();
 
 // ---- 地圖介面（M）：拓撲示意＋地標＋玩家位置，中英（2026-12-17 用戶要求）----
-const mapUI=(()=>{const el=document.createElement('div');el.id='f007Map';el.style.cssText='position:fixed;inset:0;display:none;place-items:center;background:rgba(4,18,24,.72);z-index:60';el.innerHTML='<div style="display:grid;gap:10px;place-items:center"><canvas width="640" height="640" style="max-width:92vw;max-height:82vh;background:#0b2a33;border:2px solid #d9b45b;border-radius:12px"></canvas><button id="f007MapLife" style="min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🍲 生活技能・稀有魚圖鑑</button></div>';document.body.appendChild(el);const cv=el.querySelector('canvas'),ctx=cv.getContext('2d');let open=false;
+const mapUI=(()=>{const el=document.createElement('div');el.id='f007Map';el.style.cssText='position:fixed;inset:0;display:none;place-items:center;background:rgba(4,18,24,.72);z-index:60';el.innerHTML='<div style="display:grid;gap:10px;place-items:center"><canvas width="640" height="640" style="max-width:92vw;max-height:82vh;background:#0b2a33;border:2px solid #d9b45b;border-radius:12px"></canvas><div id="f007SkyTime" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:92vw" role="group" aria-label="天空時間"><button data-sky-time="morning" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🌅 早上</button><button data-sky-time="noon" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">☀️ 中午</button><button data-sky-time="golden" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🌇 黃昏</button><button data-sky-time="night" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🌙 夜晚</button><button data-sky-time="live" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🕐 實時 LIVE</button></div><button id="f007MapLife" style="min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🍲 生活技能・稀有魚圖鑑</button></div>';document.body.appendChild(el);const cv=el.querySelector('canvas'),ctx=cv.getContext('2d');let open=false;
 const LM=[[.72,.38,'萊克西奧','Lexio'],[.30,.72,'沃爾普塔','Volupta'],[.24,.24,'特里布拉','Tribra'],[.38,.16,'哈林森林','Harin Forest'],[.75,.35,'轉移門','Teleport Gate']];
 function draw(){const en=window.__F007_MENU__?.lang==='en';ctx.clearRect(0,0,640,640);ctx.strokeStyle='#d9b45b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(320,320,290,0,7);ctx.stroke();ctx.fillStyle='#e8f4f2';ctx.font='bold 26px sans-serif';ctx.fillText(en?'Floor 7 Map (M to close)':'第 7 層地圖（M 關閉）',24,42);
 ctx.strokeStyle='rgba(217,180,91,.55)';ctx.lineWidth=5;ctx.beginPath();LM.slice(0,4).forEach(([x,y],i)=>i?ctx.lineTo(x*640,y*640):ctx.moveTo(x*640,y*640));ctx.stroke();
@@ -1259,7 +1259,7 @@ LM.forEach(([x,y,zh,enN],i)=>{ctx.fillStyle=i===4?'#7ee0c3':'#ffd977';ctx.beginP
 const px=explore.on?explore.pos.x:camera.position.x,pz=explore.on?explore.pos.z:camera.position.z;const mx=Math.max(20,Math.min(620,(px/400+.5)*640)),my=Math.max(20,Math.min(620,(pz/400+.5)*640)); // 與地標同一拓撲比例：世界400m→640px
                 ctx.fillStyle='#ff5a5a';ctx.beginPath();ctx.arc(mx,my,9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(en?'You':'你',mx+13,my+6);}
 function toggle(v){open=v??!open;el.style.display=open?'grid':'none';if(open)draw();}
-el.addEventListener('click',()=>toggle(false));el.querySelector('#f007MapLife').addEventListener('click',e=>{e.stopPropagation();toggle(false);lifeSkills.openPanel();});
+el.addEventListener('click',()=>toggle(false));el.querySelector('#f007MapLife').addEventListener('click',e=>{e.stopPropagation();toggle(false);lifeSkills.openPanel();});el.querySelectorAll('[data-sky-time]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();window.__F007_SKY_TIME__?.(b.dataset.skyTime);}));
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)toggle();if(e.code==='Escape'&&open)toggle(false);});
 setInterval(()=>{if(open)draw();},500);return{toggle,draw};})();
 
@@ -1328,8 +1328,51 @@ function onChips(delta) {
 function applySunIntensity() {
   const base = hallInside ? (state.night ? .3 : .55) : (state.night ? .55 : 3.2); // 室內 cell 不吃室外烈日，牆/天花 castShadow=false 會穿透洗白
   const weatherDim = hallInside ? 1 : (state.rain ? .55 : 1) * (state.sand ? .7 : 1); // 天氣壓光 provisional，待實機校準
-  sun.intensity = base * weatherDim;
+  sun.intensity = base * weatherDim * (state.skySunFactor ?? 1);
 }
+
+// ---- 天空時間（地圖內切換）：早上／中午／黃昏 Golden Hour／夜晚／實時 Live ----
+// 單一合成點：背景／霧／太陽位置與色溫／夜燈／共用天空塔鐘全在此，機關「切換夜賽」亦走本函式。
+const SKY_TIMES = {
+  morning: { hour: 8,    label: '🌅 早上', bg: 0xbfe3ea, fog: 0xd8ecec, sunPos: [75, 34, 14],  sunColor: 0xffe3b8, sunFactor: .85, night: false, skyMix: .08, spot: 0,   crystal: 0,   window: .3,  brazier: 0,  env: .85 },
+  noon:    { hour: 12.5, label: '☀️ 中午', bg: 0x9fd3e2, fog: 0xbfe0e8, sunPos: [28, 92, 18],  sunColor: 0xf6f9ff, sunFactor: 1,   night: false, skyMix: 0,   spot: 0,   crystal: 0,   window: .12, brazier: 0,  env: 1 },
+  golden:  { hour: 17.8, label: '🌇 黃昏 Golden Hour', bg: 0xf2c49b, fog: 0xecc39e, sunPos: [-78, 17, 22], sunColor: 0xff9a4d, sunFactor: .62, night: false, skyMix: .38, spot: 350, crystal: .9,  window: .9,  brazier: 26, env: .55 },
+  night:   { hour: 0,    label: '🌙 夜晚', bg: 0x18324a, fog: 0x24455e, sunPos: [-40, 55, -30], sunColor: 0xffb36b, sunFactor: 1,   night: true,  skyMix: 1,   spot: 900, crystal: 2.4, window: 1.9, brazier: 55, env: .25 },
+};
+let skyLiveTimer = null;
+function applySkyTime(mode, opts = {}) {
+  let key = mode;
+  if (mode === 'live') {
+    const h = (new Date().getUTCHours() + 9) % 24 + new Date().getUTCMinutes() / 60; // 塔鐘 JST
+    key = h < 5 || h >= 19 ? 'night' : h < 10.5 ? 'morning' : h < 16 ? 'noon' : 'golden';
+    clearInterval(skyLiveTimer);
+    skyLiveTimer = setInterval(() => { if (state.skyTime === 'live') applySkyTime('live', { quiet: true }); }, 60000);
+  } else { clearInterval(skyLiveTimer); skyLiveTimer = null; }
+  const p = SKY_TIMES[key]; if (!p) return;
+  state.skyTime = mode; state.night = p.night; state.skySunFactor = p.sunFactor;
+  scene.background.set(p.bg); scene.fog.color.set(p.fog);
+  state.skySunOffset = p.sunPos; sun.position.set(sun.target.position.x + p.sunPos[0], sun.target.position.y + p.sunPos[1], sun.target.position.z + p.sunPos[2]); sun.color.set(p.sunColor);
+  applySunIntensity();
+  spot.intensity = p.spot;
+  mat.crystal.emissiveIntensity = p.crystal;
+  mat.windowGlow.emissiveIntensity = p.window;
+  braziers.forEach(b => b.light.intensity = p.brazier);
+  lighting.setNight(p.night);
+  renderer.shadowMap.needsUpdate = true;
+  skyFx.setNight(p.skyMix);
+  terrainFx.setNight(p.night);
+  applyEnvIntensity(p.env);
+  if (sharedSky.ready) { if (mode === 'live') sharedSky.clock.sync(); else sharedSky.clock.setHours?.(p.hour); }
+  document.querySelectorAll('[data-sky-time]').forEach(b => {
+    const on = b.dataset.skyTime === mode;
+    b.style.background = on ? '#d9b45b' : '#10201c'; b.style.color = on ? '#10201c' : '#fff8e6';
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const dn = document.querySelector('[data-gimmick="daynight"]');
+  if (dn) { dn.textContent = p.night ? '🌙 切換日賽' : '🌙 切換夜賽'; dn.classList.toggle('active', p.night); }
+  if (!opts.quiet) setStatus(mode === 'live' ? `🕐 實時 LIVE：跟隨塔鐘（${p.label}）` : `${p.label}：天空時間已切換`);
+}
+window.__F007_SKY_TIME__ = applySkyTime;
 const ITEM_NAMES = { pass_vip_beach: '🎟️ VIP 海灘通行證', spice_heat_resistant: '🌶️ 耐熱料理香料', quest_sealed_ledger: '📜 封蠟帳本（未拆封）', la_wyrm_reverse_scale: '🔥 火龍的逆鱗（LA）' };
 const playerBag = new Set((() => { try { return JSON.parse(localStorage.getItem('f007_bag_v1') || '[]'); } catch { return []; } })());
 function grantItem(id) { if (!ITEM_NAMES[id] || playerBag.has(id)) return false; playerBag.add(id); try { localStorage.setItem('f007_bag_v1', JSON.stringify([...playerBag])); } catch {} setStatus(`🎒 獲得道具：${ITEM_NAMES[id]}`); return true; }
@@ -1894,22 +1937,7 @@ document.querySelector('.bar').addEventListener('click', (event) => {
     setStatus(state.sand ? '風沙橫吹：能見度下降，觀眾掩面' : '風沙停歇');
   }
   if (key === 'daynight') {
-    state.night = !state.night;
-    scene.background.set(state.night ? 0x18324a : 0x9fd3e2);
-    scene.fog.color.set(state.night ? 0x24455e : 0xbfe0e8);
-    applySunIntensity(); // 日夜只改 state，強度由單一寫入點合成（含大廳／天氣）
-    sun.color.set(state.night ? 0xffb36b : 0xf6f9ff);
-    spot.intensity = state.night ? 900 : 0;
-    mat.crystal.emissiveIntensity = state.night ? 2.4 : 0;
-    mat.windowGlow.emissiveIntensity = state.night ? 1.9 : .12;
-    braziers.forEach(b => b.light.intensity = state.night ? 55 : 0);
-    lighting.setNight(state.night);
-    renderer.shadowMap.needsUpdate = true;
-    skyFx.setNight(state.night);
-    if (sharedSky.ready) { if (state.night) sharedSky.clock.setHours?.(0); else sharedSky.clock.sync(); } // 夜賽鎖午夜；切回日賽 sync() 恢復跟隨即時塔鐘（JST）
-    terrainFx.setNight(state.night); // 場邊水晶冷光（縮小版，不進場中央）
-    applyEnvIntensity(state.night ? .25 : 1); // 夜賽壓低天空環境光，避免金屬在夜裡過亮
-    btn.textContent = state.night ? '切換日賽' : '切換夜賽';
+    applySkyTime(state.night ? 'noon' : 'night'); // 與地圖天空時間同一合成點
     setStatus(state.night ? '夜賽：水晶燈串與火盆暖光' : '日賽：常夏烈日');
   }
   const active = { platform: state.platformUp, mist: state.mist, wet: state.wet, gates: state.gatesOpen, daynight: state.night, rain: state.rain, sand: state.sand }[key];
@@ -2638,7 +2666,7 @@ function animate() {
     // 陰影相機 texel 對齊：焦點量化到 0.25m 網格，陰影邊緣不隨鏡頭微移爬行。
     const sx = Math.round(shadowFocus.x / .25) * .25, sy = Math.round(shadowFocus.y / .25) * .25, sz = Math.round(shadowFocus.z / .25) * .25;
     sun.target.position.set(sx, sy, sz);
-    sun.position.set(sx + 45, sy + 70, sz + 25);
+    const so = state.skySunOffset || [45, 70, 25]; sun.position.set(sx + so[0], sy + so[1], sz + so[2]); // 天空時間太陽方位
     renderer.shadowMap.needsUpdate = true;
   }
   applySunIntensity(); // sun.intensity 單一寫入點：日夜／大廳／天氣在此合成，不逐幀覆蓋天氣演出
