@@ -13,7 +13,13 @@ export const LEGACY_STASH_KEY = 'f028-stash-v1';
 export const SAVE_KEY = 'f028-save-v1';             // 旅店：在哪醒來＋任務進度
 
 const MATS = () => Object.fromEntries(Object.keys(CRAFT.materials).map((k) => [k, 0]));
-const store = (ls) => ls ?? globalThis.localStorage;
+// 導覽會快轉戰鬥並結算掉落，物品與任務只留在本頁記憶體。
+const tourData = new URLSearchParams(globalThis.location?.search).get('record') === 'tour' ? new Map() : null;
+const tourStore = tourData && {
+  getItem: key => tourData.get(key) ?? null,
+  setItem: (key, value) => tourData.set(key, value)
+};
+const store = (ls) => ls ?? tourStore ?? globalThis.localStorage;
 const readJson = (ls, key) => { try { return JSON.parse(store(ls)?.getItem(key) || 'null'); } catch { return null; } };
 const count = (v) => Math.max(0, v | 0);
 
@@ -84,11 +90,11 @@ export function writeSave(quest, ls, now = Date.now()) {
 
 /**
  * 在床上休息時的存檔：背包＋寄物箱、醒來位置＋任務進度兩筆都要寫成功才算「已記錄」。
- * 任一筆失敗不會動到另一筆以外的舊資料（舊的旅店存檔照樣讀得到）。回傳 { ok, goods, save }。
+ * 物品寫入失敗時保留舊任務，避免重載後已完成鍛造卻沒有武器。回傳 { ok, goods, save }。
  */
 export function restSave({ craft, stash, quest }, ls, now) {
   const goods = saveGoods(craft, stash, ls);
-  const save = writeSave(quest, ls, now);
+  const save = goods && writeSave(quest, ls, now);
   return { ok: goods && save, goods, save };
 }
 
