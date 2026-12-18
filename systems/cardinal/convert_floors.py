@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import errno
 import math
 import os
 import re
@@ -91,7 +92,12 @@ def is_text(v) -> bool:
 
 
 def is_number(v) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return False
+    try:
+        return math.isfinite(v)
+    except OverflowError:                  # an int too large for a float is not a usable number
+        return False
 
 
 def is_int(v) -> bool:
@@ -226,14 +232,20 @@ class Floor:
     source_paths: dict[str, str] = field(default_factory=dict)
 
 
+# Same pattern and newline normalisation as the Seed loader (theseed.pack.loader): CRLF first, then a lone CR.
+FRONT_RE = re.compile(r"\A---[ \t]*\n(?:(.*?)\n)??---[ \t]*(?:\n|\Z)", re.S)
+
+
+def normalize_newlines(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def split_frontmatter(text: str) -> tuple[str | None, str]:
-    lines = text.splitlines(keepends=True)
-    if not lines or lines[0].rstrip("\r\n") != "---":
+    text = normalize_newlines(text)
+    m = FRONT_RE.match(text)
+    if not m:
         return None, text
-    for i in range(1, len(lines)):
-        if lines[i].rstrip("\r\n") == "---":
-            return "".join(lines[1:i]), "".join(lines[i + 1:])
-    return None, text
+    return m.group(1) or "", text[m.end():]
 
 
 def _read_fd(fd: int) -> bytes:
@@ -253,7 +265,22 @@ def _open_read_beneath(path: Path) -> int:
             return os.open(path.name, OPEN_FILE_FLAGS, dir_fd=parent_fd)
         finally:
             os.close(parent_fd)
-    return os.open(path, OPEN_FILE_FLAGS)
+    # Fallback for platforms without descriptor-relative calls. O_NOFOLLOW may also be absent there: check the
+    # candidate with lstat before and after opening and refuse any symlink, or any substitution between the checks.
+    before = os.lstat(path)
+    if stat.S_ISLNK(before.st_mode):
+        raise OSError(errno.ELOOP, f"symlink refused (no O_NOFOLLOW): {path}")
+    fd = os.open(path, OPEN_FILE_FLAGS)
+    try:
+        opened = os.fstat(fd)
+        after = os.lstat(path)
+        if stat.S_ISLNK(after.st_mode) or (after.st_dev, after.st_ino) != (opened.st_dev, opened.st_ino) \
+                or (before.st_dev, before.st_ino) != (opened.st_dev, opened.st_ino):
+            raise OSError(errno.ELOOP, f"symlink refused (source changed while opening): {path}")
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
 
 
 def read_text(path: Path) -> str:
@@ -331,7 +358,7 @@ def parse_yaml_diag(text: str):
 
 def split_yaml_blocks(body: str):
     """Line-based ```yaml fence scanner; empty blocks are valid and consume only their own closing fence."""
-    lines = body.splitlines()
+    lines = normalize_newlines(body).split("\n")
     blocks = []
     buf = None
     for line in lines:
@@ -1126,7 +1153,8 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
         try:
             text = read_text(path)
         except (OSError, ValueError, UnicodeDecodeError) as e:
-            errors.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({type(e).__name__})")
+            detail = e.strerror if isinstance(e, OSError) and e.strerror else (str(e) or type(e).__name__)
+            errors.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({detail})")
             return None
     front, body = split_frontmatter(text)
     if front is None:
@@ -1412,7 +1440,8 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
         try:
             text = read_text(path)
         except (OSError, ValueError, UnicodeDecodeError) as e:
-            errors.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({type(e).__name__})")
+            detail = e.strerror if isinstance(e, OSError) and e.strerror else (str(e) or type(e).__name__)
+            errors.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({detail})")
             return None
     front, body = split_frontmatter(text)
     if front is None:
@@ -1702,6 +1731,15 @@ def make_environment(floor: Floor) -> dict:
 class NoAliasDumper(yaml.SafeDumper):
     def ignore_aliases(self, data):           # the Seed refuses YAML anchors and aliases
         return True
+
+    def represent_str(self, data):
+        # PyYAML writes NEL (U+0085) plain or single-quoted, where reloading folds it to a space and can collide with
+        # another key. Double quotes escape it as \N, which reloads as the original character.
+        style = '"' if "\x85" in data else None
+        return self.represent_scalar("tag:yaml.org,2002:str", data, style=style)
+
+
+NoAliasDumper.add_representer(str, NoAliasDumper.represent_str)
 
 
 def dump_yaml(data) -> str:
@@ -2296,7 +2334,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         manifest_text = read_text(manifest_path)
     except (OSError, ValueError, UnicodeDecodeError) as e:
-        print(f"error: {manifest_path} cannot be read ({type(e).__name__})", file=sys.stderr)
+        detail = e.strerror if isinstance(e, OSError) and e.strerror else (str(e) or type(e).__name__)
+        print(f"error: {manifest_path} cannot be read ({detail})", file=sys.stderr)
         return 2
     manifest, manifest_parse_error = parse_yaml_diag(manifest_text)
     if manifest_parse_error:

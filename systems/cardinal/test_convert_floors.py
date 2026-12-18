@@ -9,12 +9,14 @@ and everything else still runs.
 import contextlib
 import hashlib
 import io
+import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import yaml
 
@@ -1809,6 +1811,107 @@ class TestRound7ExplicitScalarTags(Base):
         code, text = run("--floors", str(link), "--out", str(self.out / "x"), "--no-audit")
         self.assertEqual(code, 2, text)
         self.assertIn("symlink ancestor", text)
+
+
+class TestRound8FrontmatterAndFallback(Base):
+    _load = TestSdkLoad._load
+
+    @staticmethod
+    def _injected_quest(separator):
+        return ("---\n"
+                f"# note{separator}---\n"
+                "# world_flag.bonus = true\n"
+                "flag_rules: {gated: {requires_flags: [done]}}\n"
+                "---\n"
+                "world_flag.done = true\n"
+                "world_flag.gated = true\n")
+
+    @staticmethod
+    def _declared(text):
+        front, body = cf.split_frontmatter(text)
+        meta, err = cf.parse_yaml_diag(front)
+        assert not err, err
+        meta = meta or {}
+        flags = (set(meta.get("world_flags_set") or []) | set(cf.FLAG_SET.findall(body))
+                 | set((meta.get("flag_rules") or {}).keys()))
+        return flags, meta.get("flag_rules") or {}
+
+    def test_line_separator_in_frontmatter_keeps_rules_and_adds_no_flag(self):
+        for separator in ("\u2028", "\u0085"):
+            with self.subTest(separator=ord(separator)):
+                root = self.root / str(ord(separator))
+                floors = make_repo(root / "repo")
+                out = root / "out"
+                write_floor(floors, extra={"quests/quest-test.md": self._injected_quest(separator)})
+                code, text = run("--floors", str(floors), "--out", str(out), "--no-audit")
+                self.assertEqual(code, 0, text)
+                out_text = (out / "zones/floor-001/quests/quest-test.md").read_text(encoding="utf-8")
+                self.assertNotIn("bonus", out_text)
+                source_flags, source_rules = self._declared(self._injected_quest(separator))
+                out_flags, out_rules = self._declared(out_text)
+                self.assertEqual(source_flags, {"done", "gated"})
+                self.assertEqual(out_flags, source_flags)
+                self.assertEqual(out_rules, {"gated": {"requires_flags": ["done"]}})
+                self.assertEqual(out_rules, source_rules)
+
+    def test_newline_normalization_matches_seed_loader(self):
+        front, body = cf.split_frontmatter("---\r\nquest_id: q\r\n---\r\nline1\r\nline2\r")
+        self.assertEqual(front, "quest_id: q")       # like Seed's FRONT_RE group: the newline before --- is not included
+        self.assertEqual(body, "line1\nline2\n")
+        blocks = cf.split_yaml_blocks(
+            "a\r\n```yaml\r\npersona:\n  speech_style: \"a\u2028b\"\r\n```\r\n")
+        self.assertEqual(blocks, ['persona:\n  speech_style: "a\u2028b"'])
+
+    def test_no_nofollow_fallback_refuses_symlinked_manifest(self):
+        real = self.root / "real-world-pack.yaml"
+        real.write_text(yaml.safe_dump(MANIFEST, allow_unicode=True), encoding="utf-8")
+        manifest = self.root / "repo" / "world-pack.yaml"
+        manifest.unlink()
+        manifest.symlink_to(real)
+        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0)
+        with mock.patch.object(cf, "HAVE_DIR_FD", False), mock.patch.object(cf, "OPEN_FILE_FLAGS", flags):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 2, text)
+        self.assertIn("symlink refused", text)
+        self.assertIn("world-pack.yaml", text)
+        self.assertFalse(self.out.exists())
+
+    def test_no_nofollow_fallback_refuses_other_source_file_symlinks(self):
+        write_floor(self.floors)
+        target = self.root / "real-readme.md"
+        target.write_text("# real\n", encoding="utf-8")
+        link = self.floors / "floor-001" / "README.md"
+        link.unlink()
+        link.symlink_to(target)
+        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0)
+        diff = []
+        with mock.patch.object(cf, "HAVE_DIR_FD", False), mock.patch.object(cf, "OPEN_FILE_FLAGS", flags):
+            data = cf.read_bytes_safe(link, "README.md", diff)
+        self.assertIsNone(data)
+        self.assertTrue(any("symlink refused" in line for line in diff), diff)
+
+    def test_huge_integer_is_rejected_not_an_overflow(self):
+        self.assertFalse(cf.is_number(10 ** 400))
+        env = yaml.safe_load(yaml.safe_dump(ENV))
+        env["physics"]["gravity_m_s2"] = 10 ** 400
+        write_floor(self.floors, env=env)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)          # refused diagnostic, never OverflowError
+        self.assertIn("gravity_m_s2", text)
+        self.assertIn("must be a number", text)
+
+    def test_extras_nel_keys_are_reversible_on_reload(self):
+        write_floor(self.floors)
+        meta = dict(README_META, **{"a\u0085b": "nel-key", "a b": "space-key", "nested": {"k\u0085": "nel"}})
+        (self.floors / "floor-001" / "README.md").write_text(
+            "---\n" + json.dumps(meta, ensure_ascii=True, indent=2) + "\n---\n" + README_BODY, encoding="utf-8")
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        loaded = yaml.safe_load((self.out / "zones/floor-001/cardinal-extras.yaml").read_text(encoding="utf-8"))
+        extra = loaded["extra_fields"]["README.md"]
+        self.assertEqual(extra["a\u0085b"], "nel-key")
+        self.assertEqual(extra["a b"], "space-key")
+        self.assertEqual(extra["nested"]["k\u0085"], "nel")
 
 
 if __name__ == "__main__":

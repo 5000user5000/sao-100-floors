@@ -32,6 +32,7 @@ The Seed 的第一條規則是「先驗證，再執行」：區域裡只要有�
 - **任務的世界旗標**：`world_flags_set` 只接受**字串清單**、逐項驗證旗標名稱；mapping（含 `flag_x: false`）或非字串項目一律拒收，不會把 false 轉成 true。`flag_rules` 的鍵也算已宣告旗標，原樣（含 `excludes_flags` 等）輸出。
 - **參考格式以外的內容保留並列出**：樓層裡有 floor-001 沒有的檔案（`map.yaml`、`items/`、`rumors/`、`design-spec.yaml` ……）或欄位（`mist_system`、`sub_zones` ……），轉換器不整層拒收：檔案原樣複製到區域目錄、欄位收進 `zones/<floor>/cardinal-extras.yaml`（**巢狀樹狀結構**，不用 dotted path，頂層鍵含點號也不會碰撞），輸出時逐條列出。
 - **Seed 保留路徑不可覆蓋**：原樣複製的檔案若會落在 Seed loader 會解讀的路徑——任何深度的 `world-pack.yaml`、`environment.yaml`，頂層的 `README.md`、`cardinal-extras.yaml`、`personas/`、`zones/` 目錄，以及 `npcs/`、`quests/` 的大小寫別名（皆大小寫不敏感）——該樓層拒收並列明，不改名、不封存。輸出撞名與檔案／目錄相撞檢查也以 `casefold()` 正規鍵比較。
+- **frontmatter 與 Seed 同一分界**：讀入文字先做與 Seed loader 相同的換行正規化（`\r\n`、單獨 `\r` → `\n`），再以同一 `FRONT_RE` 語意切 frontmatter（只認正規化後的 `\n`，`---` 行可帶空白）。U+2028／U+0085 等字元不會被當成切點；`split_yaml_blocks()` 也只切 `\n`。因此註解不會被移到正文變成旗標宣告，`flag_rules` 等前置條件也不會遺失。
 - **其餘 YAML 區塊保存**：NPC 檔案中除了 persona 之外的其他 `yaml` 區塊（fence 行尾可有空白），原文連同區塊序號存進 extras；解析時的 YAML／建構例外（含 `ValueError`、`TypeError`）都轉成 `parse_error` 並保留原文；人格區塊本身壞掉則拒收。顯式 scalar 標籤（`!!str`、`!!int` 等）只能包純量；拿來包 mapping／sequence 會當解析錯誤拒收，避免 `=` 特殊鍵讓內容被截斷或偽造旗標。
 - **先驗後寫與受控交易目錄**：每次輸出在 `--out` 父目錄建立一個本次交易專屬、mode `0700` 的私有交易目錄（隨機名），暫存世界包與搬出的舊輸出都放在其中，整個期間持有其描述符。`seed audit --strict` 通過（或 `--no-audit` 完整寫入成功）後，會用描述符核對即將提交的暫存包 dev/inode 與內容快照仍是稽核時那一份；不符即拒絕提交。替換時先驗證 `--out` 身分／內容快照，再用同一父目錄描述符把舊輸出搬進交易目錄的備份位置，**對已搬走的備份物件 fstat 核對身分、marker 與快照**；通過才安裝暫存包。只有確認備份仍屬於本次交易才透過描述符清除；清理前會再核對一次 inode 與快照，備份被換走或新增內容就保留原樣並回報（不遞迴刪除路徑）。任何樓層被拒收、稽核失敗或寫入失敗時只清私有交易目錄內仍確認屬於本次交易的物件，不清陌生物件；舊輸出保持不變或安全復原，rollback 失敗時報告會寫明舊包所在備份位置。
 
@@ -61,7 +62,7 @@ cd /path/to/seed-pack && seed preview zones/floor-002
 ```
 
 - **找 SDK 的順序**：`--seed-sdk PATH` → 環境變數 `SEED_SDK` → `systems/cardinal/` 底下任何一個含有 `sdk/python/theseed-pack/src` 的子目錄（包含釘版副本 `systems/cardinal/seed/`）。都找不到時結束碼 2；只想看轉出來的檔案可以加 `--no-audit`（但沒有稽核就沒有裁判）。
-- **平台與來源開檔**：明訂可信來源根（`--floors`，預設 repo 的 `floors/`）；先拒絕來源路徑上的任何符號連結祖先，再從此根描述符逐層開啟樓層／`npcs/`／`quests/`／extras 與 manifest（`O_NOFOLLOW`、`O_NONBLOCK`、`O_NOCTTY` 並先 fstat 確認一般檔案，FIFO／裝置不會阻塞）。不支援 dir_fd 的平台（例如部分 Windows 環境）會退回路徑檢查＋末端 `O_NOFOLLOW`／非阻塞與一般檔案檢查，上層目錄被同時替換的競態保護較弱；這是已知的平台降級限制。
+- **平台與來源開檔**：明訂可信來源根（`--floors`，預設 repo 的 `floors/`）；先拒絕來源路徑上的任何符號連結祖先，再從此根描述符逐層開啟樓層／`npcs/`／`quests/`／extras 與 manifest（`O_NOFOLLOW`、`O_NONBLOCK`、`O_NOCTTY` 並先 fstat 確認一般檔案，FIFO／裝置不會阻塞）。不支援 dir_fd 的平台（例如部分 Windows 環境）會退回路徑檢查＋末端 `O_NOFOLLOW`／非阻塞與一般檔案檢查；若連 `O_NOFOLLOW` 也沒有，fallback 會在開檔前後各做一次 `lstat`，葉端是符號連結或開檔期間被替換就明確拒收（manifest 與所有經 fallback 開啟的來源檔都一樣）。上層目錄被同時替換的競態保護仍較弱；這是已知的平台降級限制。
 - **結束碼**：`0` 所有要求的樓層都轉成功、且嚴格稽核通過（或在 `--no-audit` 下完整寫入）；`1` 有樓層被拒收，或稽核失敗；`2` 用法錯誤（參數、找不到 SDK、`--out` 不安全、寫入錯誤）。
 - **輸出安全**：`--out` 必須不存在或是空目錄；非空目錄只有在加了 `--force`、而且目錄裡有轉換器留下的 `.cardinal-converter` 標記檔時才會被替換。`--out` 不得含 `..` 路徑元件；`--out` 本身或裡面有任何符號連結就拒絕；`--out` 不能和 `floors/` 重疊。建立父目錄後、稽核後與正式替換前都會比對同一個目標身分與內容快照；搬移舊輸出後再驗證備份物件的身分／marker／快照，驗證不符就復原並中止，不會把後來出現的未標記目錄刪掉。替換在稽核通過後才發生；提交失敗時舊輸出保持原樣或依上述規則安全復原／回報備份位置（rollback 失敗時舊包可能只在備份位置，報告會寫明）。轉換器只讀 `floors/` 與 `world-pack.yaml`，從不修改它們。用白話說：`--out` 是「轉換器要建立的新資料夾」；如果那裡已經有別人的檔案，轉換器不會刪它，除非你明確加 `--force` 且那是一個先前由轉換器產生、帶 `.cardinal-converter` 標記的輸出。
 - **確定性**：同樣的輸入，輸出逐位元組相同（沒有時間戳記、鍵的順序固定；暫存目錄名不進輸出）。
@@ -142,7 +143,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 
 - **支援轉換的檔案**：`README.md`、`environment.yaml`、`npcs/*.md`、`quests/*.md`；`boss.md`、`audio.md` 原樣複製；`images/` 不複製。`npcs/`、`quests/` 內的 `.md` 檔名必須符合 Seed 的 `Path(name).suffix == ".md"` 規則（有可見 stem、不以 `.` 開頭、不是 `.`／`..`）；`.md`、`..md`、`a.MD` 等會被拒收並列明，不當成 extras 默默複製。
 - **其他檔案**：原樣複製進區域目錄，名稱不變，列在 `cardinal-extras.yaml` 的 `preserved_files` 與 CLI 輸出。**Seed 保留路徑例外**（拒收，大小寫不敏感）：任何深度的 `world-pack.yaml`、`environment.yaml`，頂層的 `README.md`、`cardinal-extras.yaml`、`personas/`、`zones/` 目錄，以及 `npcs/`、`quests/` 的大小寫別名（子目錄中的一般 README 類文件不在此限）。
-- **其他欄位**：放入 `cardinal-extras.yaml` 的 `extra_fields.<來源檔>`，保留原始巢狀樹狀結構（不是 dotted path）；含點號的頂層鍵與巢狀鍵不會碰撞。轉換器衍生的未映射資料另放在 `unmapped` 獨立區段（例如未映射的 `persona.daily_routine` 項目以 `{key, value}` 清單保存，不覆蓋作者鍵，也不以 `str()` 造成整數／字串鍵碰撞）。
+- **其他欄位**：放入 `cardinal-extras.yaml` 的 `extra_fields.<來源檔>`，保留原始巢狀樹狀結構（不是 dotted path）；含點號的頂層鍵與巢狀鍵不會碰撞。含 U+0085（NEL）的鍵與字串值輸出時強制使用雙引號跳脫，重新載入仍是原字元，不會被折成空格而與其他鍵碰撞。轉換器衍生的未映射資料另放在 `unmapped` 獨立區段（例如未映射的 `persona.daily_routine` 項目以 `{key, value}` 清單保存，不覆蓋作者鍵，也不以 `str()` 造成整數／字串鍵碰撞）。
 - **其他 YAML 區塊**：NPC 的 personas 以外 YAML 區塊原文保存在 `extra_fields.<npc>.yaml_blocks`（含 1 起始的 `block` 序號；解析／建構失敗另有 `parse_error`），並在 CLI 列出。fence 行尾可有空白，例如 `` ```yaml  ``。
 - 以上 extra 欄位與檔案都不會被 Seed runtime 讀取（保留路徑已被拒收把關），只是保留與供人查閱。
 
