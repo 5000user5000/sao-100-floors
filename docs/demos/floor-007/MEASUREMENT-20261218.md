@@ -8,7 +8,7 @@
 
 ## calls 合批
 - 實機基線（uyu/Muse 回報）：大廳約 1,136、主場景 763；文件預算風景 <120、戰鬥 <150。
-- 已有白名單靜態合併（分格 BufferGeometry 合併＋同幾何 InstancedMesh）；本票擴大：格 45→90m、MIN_GROUP 4→2、MIN_INST 8→4、大件門檻半徑 14→22、白名單加 facade/beach/arenaSand/palm/banner/crystal，排除根加 audience/palms 群組。
+- 已有白名單靜態合併（分格 BufferGeometry 合併＋同幾何 InstancedMesh）；本票擴大：格 45→90m、MIN_GROUP 4→2、MIN_INST 8→4、大件門檻半徑 14→22、白名單加 facade/beach/arenaSand，排除根加 audience/palms 群組（palm/banner/crystal 材質物件全在排除根內，加白名單為死碼，故不加）。
 - 未實機量測新 calls；合併前須實機讀 __F007_PERF__ 對照 763，目標 100–150，未達標再擴 otherMaterial 靜態件。
 
 ## 技法清單（只搬技法，不提來源專案名）
@@ -30,7 +30,7 @@ renderer.info.autoReset=false、類別診斷、ACES。
   結果等價、優先序不變。
 - 幀預算佇列：裁切判定與 LOD 切換經 frameJobs 分攤，每幀最多 3 job / 2ms，
   裁切判定每 job 16 格，不集中同一幀。
-- 距離 LOD（遲滯 180/160m）：水晶燈與火盆火焰遠距隱藏、近距恢復；
+- 距離 LOD（逐物件鏡頭距離，遲滯 180/160m）：水晶燈與火盆火焰遠距隱藏、近距恢復；
   不碰互動/碰撞/地標。
 - 陰影相機 texel 對齊：陰影焦點量化 0.25m 網格，邊緣不爬行。
 - 指數阻尼：鐵盤/籠門 lerp 改 1-exp(-k·dt)，幀率無關。

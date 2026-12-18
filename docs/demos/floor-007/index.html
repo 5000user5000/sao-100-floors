@@ -2191,7 +2191,7 @@ async function loadSkyEnvironment() {
 // 密室、籠門、鐵盤、橫幅、水晶燈、透明/多材質/大件一律不碰，美術與互動不變。
 const perfMergeStats = (() => {
   const CELL = 90, MIN_GROUP = 2, MIN_INST = 4; // 合批擴大：格90m/門檻降，目標calls 100-150（文件預算風景<120戰鬥<150）
-  const whitelist = new Set([mat.white, mat.cobalt, mat.roof, mat.stone, mat.windowGlow, mat.iron, mat.gold, mat.trunk, mat.facade, mat.beach, mat.arenaSand, mat.palm, mat.banner, mat.crystal]);
+  const whitelist = new Set([mat.white, mat.cobalt, mat.roof, mat.stone, mat.windowGlow, mat.iron, mat.gold, mat.trunk, mat.facade, mat.beach, mat.arenaSand]);
   const excludeRoots = new Set([chamber, platform, casinoProxy, chamberMarker, terrainFx.group, seaFx.sea, skyFx.sky, ...gates, ...banners, ...crystalLights, ...braziers.map(b => b.flame), ...NPCS.map(n => n.group), ...(harbourBoats.boats||[]).map(b=>b.group), ...(gulls.gulls||[]).map(g=>g.group), ...(weather.clouds||[]).map(c=>c.group), monsters.crab, monsters.hound, grounding.group, friendlyAnimals.group, audience?.group, palms?.group].filter(Boolean));
   const trisOf = (o) => { const g = o.geometry; if (!g?.attributes?.position) return 0;
     const n = (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -2283,6 +2283,7 @@ function processFrameJobs() {
 // 距離裁切：合併格中心距鏡頭 >340m 才隱藏（鳥瞰約 230m 不受影響），每 30 幀判一次，
 // 判定本身經幀預算佇列分片（每 job 16 格），不集中在同一幀。
 let perfCullFrame = 0;
+const _lodPos = new THREE.Vector3();
 function updatePerfCellCulling() {
   if ((perfCullFrame++ % 30) !== 0) return;
   const cells = perfMergeStats.cells;
@@ -2298,10 +2299,16 @@ function updatePerfCellCulling() {
   // 距離 LOD（遲滯 180/160m）：小裝飾遠距不可辨，隱藏省 calls；近距恢復。
   // 只碰水晶燈與火盆火焰，不碰互動/碰撞/地標物件。
   enqueueFrameJob(() => {
-    const far = camera.position.length() > 180, near = camera.position.length() < 160;
-    if (!far && !near) return;
-    for (const c of crystalLights) c.visible = near;
-    for (const b of braziers) if (b.flame) b.flame.visible = near;
+    // 逐物件距離（鏡頭→物件世界座標），非距原點；遲滯區間內維持現狀。
+    const lod = (o) => {
+      if (!o) return;
+      o.getWorldPosition(_lodPos);
+      const d = camera.position.distanceTo(_lodPos);
+      if (d > 180) o.visible = false;
+      else if (d < 160) o.visible = true;
+    };
+    for (const c of crystalLights) lod(c);
+    for (const b of braziers) lod(b.flame);
   });
 }
 
