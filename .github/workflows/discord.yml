@@ -28,11 +28,6 @@ permissions:
   issues: read
   pull-requests: read
 
-# 每次重讀公開狀態，排隊中的重複事件可由下一次同步涵蓋。
-concurrency:
-  group: discord-cardinal-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   notify:
     if: >-
@@ -43,6 +38,10 @@ jobs:
        github.event.workflow_run.event == 'pull_request' ||
        (github.event.workflow_run.name == 'Deploy 100-Floor Tower to GitHub Pages' &&
         github.event.workflow_run.conclusion == 'success'))
+    # 只讓符合條件的工作排隊，避免自動事件取代手動連線測試。
+    concurrency:
+      group: discord-cardinal-main
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -54,7 +53,7 @@ jobs:
           sparse-checkout: tools/discord
           sparse-checkout-cone-mode: false
       - name: Run notification tests
-        run: node --test tools/discord/*.test.mjs
+        run: node --test --test-reporter=dot tools/discord/*.test.mjs
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         if: inputs.mode != 'preview'
         with:
