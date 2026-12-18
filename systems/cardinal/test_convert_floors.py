@@ -1609,8 +1609,8 @@ class TestRound4AuditStaging(Base):
         from unittest import mock
         real_audit = cf.seed_audit
 
-        def audit_then_swap(path, sdk):
-            code, report = real_audit(path, sdk)
+        def audit_then_swap(path, sdk, *args, **kwargs):
+            code, report = real_audit(path, sdk, *args, **kwargs)
             p = Path(path)
             p.rename(p.parent / "original-pack")
             p.mkdir(mode=0o700)
@@ -1961,6 +1961,192 @@ class TestRound10JunctionProbabilityCycle(Base):
         self.assertEqual(code, 1, text)
         self.assertIn("cyclic YAML alias", text)
         self.assertNotIn("RecursionError", text)
+
+
+class TestRound11SolReview(Base):
+    def _existing_output(self):
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
+        return digest(self.out)
+
+    @NEEDS_SDK
+    def test_audit_refuses_different_staging_inode(self):
+        write_floor(self.floors)
+        real_snapshot = cf.PackTransaction.snapshot_staging
+        swapped = {"done": False}
+
+        def snapshot_then_swap(txn):
+            real_snapshot(txn)
+            if not swapped["done"]:
+                swapped["done"] = True
+                txn.staging_path.rename(txn.root / "pack-original")
+                txn.staging_path.mkdir(mode=0o700)
+
+        with mock.patch.object(cf.PackTransaction, "snapshot_staging", new=snapshot_then_swap):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                             "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 2, text)
+        self.assertIn("Seed audit opened a different directory", text)
+        self.assertFalse(self.out.exists())
+
+    def test_html_comment_and_code_fence_flags_are_refused_with_source_line(self):
+        cases = {
+            "comment": "<!-- world_flag.bonus = true -->",
+            "code": "```text\nworld_flag.bonus = true\n```",
+        }
+        for name, snippet in cases.items():
+            with self.subTest(kind=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                quest = QUEST_SRC.replace("寫入 `flag_test_done`。", snippet)
+                write_floor(floors, extra={"quests/quest-test.md": quest})
+                line = next(i for i, text_line in enumerate(quest.splitlines(), 1)
+                            if "world_flag.bonus = true" in text_line)
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn(f"quests/quest-test.md:{line}:", joined)
+                self.assertIn("world_flag.bonus = true", joined)
+                self.assertIn("HTML comment or fenced code block", joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertFalse((root / "out").exists())
+
+    def test_yaml_example_inside_outer_code_fence_is_not_a_persona_block(self):
+        example = ("````markdown\n"
+                   "```yaml\n"
+                   "persona:\n"
+                   "  speech_style: \"範例不應生效\"\n"
+                   "  knowledge_scope: {knows: [\"x\"], does_not_know: [\"y\"]}\n"
+                   "  daily_routine: {morning: \"x\"}\n"
+                   "```\n"
+                   "````\n\n")
+        npc = NPC_SRC.replace("# 向導\n\n", "# 向導\n\n" + example, 1)
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        card = card_of(self.out / "zones/floor-001/npcs/npc-guide.md")
+        self.assertEqual(card["persona"]["speech_style"], "簡短、務實")
+        self.assertEqual(card["persona"]["knowledge_scope"]["knows"], ["知道石橋鎮的路"])
+
+    def test_standalone_yaml_block_appears_when_is_converted(self):
+        npc = NPC_SRC + "\n```yaml\nappears_when:\n  requires_flags: [\"flag_test_done\"]\n```\n"
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        card = card_of(self.out / "zones/floor-001/npcs/npc-guide.md")
+        self.assertEqual(card["appears_when"], {"requires_flags": ["flag_test_done"]})
+
+    def test_appears_when_invalid_position_and_conflict_are_refused(self):
+        nested = NPC_SRC + "\n```yaml\nnotes:\n  appears_when:\n    requires_flags: [\"flag_test_done\"]\n```\n"
+        conflict = NPC_SRC + ("\n```yaml\nappears_when:\n  requires_flags: [\"flag_test_done\"]\n```\n"
+                              "\n```yaml\nappears_when:\n  requires_flags: [\"flag_other\"]\n```\n")
+        for name, npc, needle in (("nested", nested, "only valid at the top level"),
+                                  ("conflict", conflict, "appears_when fields disagree")):
+            with self.subTest(kind=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                write_floor(floors, extra={"npcs/npc-guide.md": npc})
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertIn(needle, text)
+                self.assertFalse((root / "out").exists())
+
+    def test_npc_markdown_body_is_preserved_in_extras(self):
+        npc = NPC_SRC.replace("# 向導\n", "# 向導\n\n## 背景故事\n\n被遺忘的敘事段落。\n", 1)
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        extra = extras_of(self.out)["extra_fields"]["npcs/npc-guide.md"]
+        self.assertIn("被遺忘的敘事段落", extra["markdown_body"])
+        self.assertIn("## 背景故事", extra["markdown_body"])
+        self.assertIn("markdown_body", text)
+
+    def test_shared_yaml_alias_in_extras_is_refused_without_expansion(self):
+        meta_text = yaml.safe_dump(README_META, allow_unicode=True, sort_keys=False).rstrip("\n")
+        d = write_floor(self.floors)
+        (d / "README.md").write_text(
+            "---\n" + meta_text + "\nshared: &s [a, b]\ncopy_one: *s\ncopy_two: *s\n---\n" + README_BODY,
+            encoding="utf-8")
+        floor = cf.read_floor(d)
+        joined = "\n".join(floor.differences)
+        self.assertIn("shared YAML alias", joined)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertNotIn("RecursionError", text)
+        self.assertFalse(self.out.exists())
+
+    def test_symlink_ancestor_of_out_is_refused_before_any_write(self):
+        write_floor(self.floors)
+        real = self.root / "real-output-parent"
+        real.mkdir()
+        link = self.root / "output-link"
+        link.symlink_to(real)
+        code, text = run("--floors", str(self.floors), "--out", str(link / "out"), "--no-audit")
+        self.assertEqual(code, 2, text)
+        self.assertIn("symlink ancestor", text)
+        self.assertFalse((real / "out").exists())
+        self.assertEqual(list(real.glob(".cardinal-txn-*")), [])
+
+    def test_pack_transaction_constructor_failure_cleans_created_directory(self):
+        with mock.patch.object(cf.os, "open", side_effect=OSError("simulated open failure")):
+            with self.assertRaises(OSError):
+                cf.PackTransaction(self.root)
+        self.assertEqual(list(self.root.glob(".cardinal-txn-*")), [])
+
+    def test_keyboard_interrupt_after_old_move_restores_output(self):
+        before = self._existing_output()
+        real_replace = os.replace
+        calls = {"n": 0}
+
+        def interrupt_install(*args, **kwargs):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise KeyboardInterrupt()
+            return real_replace(*args, **kwargs)
+
+        with mock.patch.object(cf.os, "replace", side_effect=interrupt_install):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                             "--force", "--no-audit")
+        self.assertEqual(code, 130, text)
+        self.assertEqual(digest(self.out), before)
+        self.assertEqual(list(self.root.glob(".cardinal-txn-*")), [])
+
+    def test_keyboard_interrupt_restore_failure_reports_backup_location(self):
+        before = self._existing_output()
+        real_replace = os.replace
+        calls = {"n": 0}
+
+        def interrupt_then_fail_restore(*args, **kwargs):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise KeyboardInterrupt()
+            if calls["n"] == 3:
+                raise OSError("simulated restore failure")
+            return real_replace(*args, **kwargs)
+
+        with mock.patch.object(cf.os, "replace", side_effect=interrupt_then_fail_restore):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                             "--force", "--no-audit")
+        backups = list(self.root.glob(".cardinal-txn-*/old"))
+        self.assertEqual(code, 2, text)
+        self.assertTrue(backups, text)
+        self.assertIn("safe restore failed", text)
+        self.assertIn(str(backups[0]), text)
+        self.assertEqual(digest(backups[0]), before)
+        self.assertFalse(self.out.exists())
+
+    def test_non_string_manifest_key_is_reported_without_crashing(self):
+        manifest = dict(MANIFEST)
+        manifest[1] = "non-string-key"
+        (self.floors.parent / "world-pack.yaml").write_text(
+            yaml.safe_dump(manifest, allow_unicode=True), encoding="utf-8")
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertIn("keys not in the reference format", text)
+        self.assertFalse(self.out.exists())
 
 
 if __name__ == "__main__":

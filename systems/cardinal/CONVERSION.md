@@ -28,12 +28,12 @@ The Seed 的第一條規則是「先驗證，再執行」：區域裡只要有�
       evening: "收攤回家"
   ```
 
-- **NPC 的出場條件**：只接受結構化的 `appears_when: {requires_flags: [...]}`。字串條件或「只在…（flag_x）…」的自然語言留在 `boundaries`，不會被推成引擎門檻；不合法的顯式 `appears_when` 會被拒收，不會被靜默省略。
-- **任務的世界旗標**：`world_flags_set` 只接受**字串清單**、逐項驗證旗標名稱；mapping（含 `flag_x: false`）或非字串項目一律拒收，不會把 false 轉成 true。`flag_rules` 的鍵也算已宣告旗標，原樣（含 `excludes_flags` 等）輸出。
+- **NPC 的出場條件**：只接受結構化的 `appears_when: {requires_flags: [...]}`。有效位置是 NPC frontmatter 頂層、persona 所在 YAML 區塊的頂層、`persona.appears_when`，或其他獨立 YAML 區塊的頂層；其他嵌套位置（例如 `notes.appears_when`）一律拒收。多個有效位置同時出現時內容必須完全相同，衝突就拒收。字串條件或「只在…（flag_x）…」的自然語言留在 `boundaries`，不會被推成引擎門檻；不合法的顯式 `appears_when` 會被拒收，不會被靜默省略。
+- **任務的世界旗標**：`world_flags_set` 只接受**字串清單**、逐項驗證旗標名稱；mapping（含 `flag_x: false`）或非字串項目一律拒收，不會把 false 轉成 true。`flag_rules` 的鍵也算已宣告旗標，原樣（含 `excludes_flags` 等）輸出。正文的 `world_flag.<name> = true` 只在一般散文（HTML 註解與 fenced code block 之外）有效；Seed 連註解與程式碼區塊都會掃到，出現在那裡會以檔案與行號拒收，不讓它們變成可設定的旗標。
 - **參考格式以外的內容保留並列出**：樓層裡有 floor-001 沒有的檔案（`map.yaml`、`items/`、`rumors/`、`design-spec.yaml` ……）或欄位（`mist_system`、`sub_zones` ……），轉換器不整層拒收：檔案原樣複製到區域目錄、欄位收進 `zones/<floor>/cardinal-extras.yaml`（**巢狀樹狀結構**，不用 dotted path，頂層鍵含點號也不會碰撞），輸出時逐條列出。
 - **Seed 保留路徑不可覆蓋**：原樣複製的檔案若會落在 Seed loader 會解讀的路徑——任何深度的 `world-pack.yaml`、`environment.yaml`，頂層的 `README.md`、`cardinal-extras.yaml`、`personas/`、`zones/` 目錄，以及 `npcs/`、`quests/` 的大小寫別名（皆大小寫不敏感）——該樓層拒收並列明，不改名、不封存。輸出撞名與檔案／目錄相撞檢查也以 `casefold()` 正規鍵比較。
 - **frontmatter 與 Seed 同一分界**：讀入文字先做與 Seed loader 相同的換行正規化（`\r\n`、單獨 `\r` → `\n`），再以同一 `FRONT_RE` 語意切 frontmatter（只認正規化後的 `\n`，`---` 行可帶空白）。U+2028／U+0085 等字元不會被當成切點；`split_yaml_blocks()` 也只切 `\n`。因此註解不會被移到正文變成旗標宣告，`flag_rules` 等前置條件也不會遺失。
-- **其餘 YAML 區塊保存**：NPC 檔案中除了 persona 之外的其他 `yaml` 區塊（fence 行尾可有空白），原文連同區塊序號存進 extras；解析時的 YAML／建構例外（含 `ValueError`、`TypeError`）都轉成 `parse_error` 並保留原文；人格區塊本身壞掉則拒收。顯式 scalar 標籤（`!!str`、`!!int` 等）只能包純量；拿來包 mapping／sequence 會當解析錯誤拒收，避免 `=` 特殊鍵讓內容被截斷或偽造旗標。
+- **其餘 YAML 區塊保存**：NPC 檔案中除了 persona 之外的其他 `yaml` 區塊（fence 行尾可有空白），原文連同區塊序號存進 extras；解析時的 YAML／建構例外（含 `ValueError`、`TypeError`）都轉成 `parse_error` 並保留原文；人格區塊本身壞掉則拒收。fence 邊界依 Markdown 規則辨識（同一字元、長度不短於開頭），外層 code block 裡的 `yaml` 範例不會被當成人格卡。顯式 scalar 標籤（`!!str`、`!!int` 等）只能包純量；拿來包 mapping／sequence 會當解析錯誤拒收，避免 `=` 特殊鍵讓內容被截斷或偽造旗標。NPC 的 Markdown 正文（標題、背景、人物關係等未轉換敘事）原文保存在 `extra_fields.<npc>.markdown_body` 並列出，不再靜默遺失；獨立 YAML 區塊頂層的 `appears_when` 會依上一條規則轉成登場條件，不是只收進 extras。
 - **先驗後寫與受控交易目錄**：每次輸出在 `--out` 父目錄建立一個本次交易專屬、mode `0700` 的私有交易目錄（隨機名），暫存世界包與搬出的舊輸出都放在其中，整個期間持有其描述符。`seed audit --strict` 通過（或 `--no-audit` 完整寫入成功）後，會用描述符核對即將提交的暫存包 dev/inode 與內容快照仍是稽核時那一份；不符即拒絕提交。替換時先驗證 `--out` 身分／內容快照，再用同一父目錄描述符把舊輸出搬進交易目錄的備份位置，**對已搬走的備份物件 fstat 核對身分、marker 與快照**；通過才安裝暫存包。只有確認備份仍屬於本次交易才透過描述符清除；清理前會再核對一次 inode 與快照，備份被換走或新增內容就保留原樣並回報（不遞迴刪除路徑）。任何樓層被拒收、稽核失敗或寫入失敗時只清私有交易目錄內仍確認屬於本次交易的物件，不清陌生物件；舊輸出保持不變或安全復原，rollback 失敗時報告會寫明舊包所在備份位置。
 
 ### 錯誤訊息的三種來源
@@ -155,7 +155,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 | `name` | `name_zh` 或 `name` | `[Seed required]` |
 | `role`、`is_ai_npc`、`height_m` | 同名欄位 | 型別錯誤為 `[source contract]` |
 | `aliases` | 來源 `aliases` + `name_en` | 保留其他稱呼 |
-| `appears_when` | 僅結構化 `appears_when.requires_flags` | 不合法 → 拒收（`[source contract]`）；自然語言條件只留在 `boundaries` |
+| `appears_when` | 僅結構化 `appears_when.requires_flags`；有效位置為 frontmatter 頂層、persona 區塊頂層、`persona.appears_when` 或獨立 YAML 區塊頂層 | 不合法位置／形狀或衝突 → 拒收（`[source contract]`）；自然語言條件只留在 `boundaries` |
 | `persona.speech_style` | `persona.speech_style` | `[Seed required]` |
 | `persona.knowledge_scope.knows` | `knowledge_scope`（清單或 mapping 的 `knows`） | `[Seed required]` |
 | `persona.knowledge_scope.does_not_know` | 只接受結構化 `knowledge_scope.does_not_know`／`does_not_know`（及同義結構鍵） | `boundaries` 不推導；沒有就拒收並列出補資料訊息 |
