@@ -125,7 +125,9 @@ function pushOut(sh, pos, r) {
     if (sh.minEyeY !== undefined && pos.y < sh.minEyeY) return false;
     const ex = sh.bx - sh.ax, ez = sh.bz - sh.az, len = Math.hypot(ex, ez) || 1;
     const t = ((pos.x - sh.ax) * ex + (pos.z - sh.az) * ez) / len;
-    if (t <= 0 || t > len) return false; // 線段範圍（跟舊版的 >／<= 一致）
+    // 只在相鄰線段確實相接的端點留出膠囊半徑，讓凸角接縫有重疊的推出區。
+    // 弧段首尾和其他真正的通道開口維持原範圍。
+    if (t <= (sh.joinStart ? -r : 0) || t > len + (sh.joinEnd ? r : 0)) return false;
     const sd = (pos.x - sh.ax) * sh.inx + (pos.z - sh.az) * sh.inz; // 到擋邊的有號距離，正＝在裡面
     if (sd >= 0 || sd < -(sh.margin ?? 0)) return false;
     pos.x -= sd * sh.inx;
@@ -161,21 +163,31 @@ function buildGroundGrid(meshes, surfaces) {
   groundGrid.tris = 0;
   const sources = new Set();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const batches = [];
   for (const mesh of meshes) {
     const rules = surfaces.filter(surface => surface.mesh === mesh.name);
     if (rules.length === 0) continue;
     mesh.updateWorldMatrix(true, false);
-    const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index;
+    batches.push({ pos: mesh.geometry.attributes.position, idx: mesh.geometry.index, matrix: mesh.matrixWorld, rules });
+  }
+  for (const surface of surfaces) {
+    if (!surface.positions) continue;
+    batches.push({
+      pos: new THREE.Float32BufferAttribute(surface.positions, 3), idx: null,
+      matrix: new THREE.Matrix4(), rules: [surface],
+    });
+  }
+  for (const { pos, idx, matrix, rules } of batches) {
     const count = idx ? idx.count : pos.count;
     for (let i = 0; i + 2 < count; i += 3) {
-      a.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mesh.matrixWorld);
-      b.fromBufferAttribute(pos, idx ? idx.getX(i + 1) : i + 1).applyMatrix4(mesh.matrixWorld);
-      c.fromBufferAttribute(pos, idx ? idx.getX(i + 2) : i + 2).applyMatrix4(mesh.matrixWorld);
+      a.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(matrix);
+      b.fromBufferAttribute(pos, idx ? idx.getX(i + 1) : i + 1).applyMatrix4(matrix);
+      c.fromBufferAttribute(pos, idx ? idx.getX(i + 2) : i + 2).applyMatrix4(matrix);
       const nx = (b.y - a.y) * (c.z - a.z) - (b.z - a.z) * (c.y - a.y);
       const ny = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
       const nz = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
       if (ny <= 1e-9) continue;
-      const rule = rules.find(surface => surface.includes(a, b, c));
+      const rule = rules.find(surface => surface.positions || surface.includes(a, b, c));
       if (!rule) continue;
       sources.add(rule.name);
       const t = {
@@ -206,7 +218,9 @@ function triY(t, x, z) {
   const d1 = (x - t.bx) * (t.az - t.bz) - (t.ax - t.bx) * (z - t.bz);
   const d2 = (x - t.cx) * (t.bz - t.cz) - (t.bx - t.cx) * (z - t.cz);
   const d3 = (x - t.ax) * (t.cz - t.az) - (t.cx - t.ax) * (z - t.az);
-  const neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
+  const tolerance = 1e-8;
+  const neg = d1 < -tolerance || d2 < -tolerance || d3 < -tolerance;
+  const pos = d1 > tolerance || d2 > tolerance || d3 > tolerance;
   if (neg && pos) return NaN;
   return t.ay - (t.nx * (x - t.ax) + t.nz * (z - t.az)) / t.ny;
 }

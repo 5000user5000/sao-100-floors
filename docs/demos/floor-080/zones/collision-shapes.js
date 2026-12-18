@@ -23,8 +23,8 @@ export function arcWall(label, x, z, radius, start, end, count, thickness, botto
   return segments;
 }
 
-export function edge(label, ax, az, bx, bz, inx, inz, bottom, top) {
-  return { kind: "edgeGuard", label, ax, az, bx, bz, inx, inz, margin: 1.3, zMin: bottom, zMax: top };
+export function edge(label, ax, az, bx, bz, inx, inz, bottom, top, joinStart = false, joinEnd = false) {
+  return { kind: "edgeGuard", label, ax, az, bx, bz, inx, inz, margin: 1.3, zMin: bottom, zMax: top, joinStart, joinEnd };
 }
 
 export function arcEdge(label, x, z, radius, start, end, count, inward, bottomAt, topAt = (y) => y + 1.1) {
@@ -35,7 +35,7 @@ export function arcEdge(label, x, z, radius, start, end, count, inward, bottomAt
     const mid = (a + b) / 2;
     const y = bottomAt(i / count);
     segments.push(edge(label, x + radius * Math.cos(a), z - radius * Math.sin(a),
-      x + radius * Math.cos(b), z - radius * Math.sin(b), -inward * Math.cos(mid), inward * Math.sin(mid), y - 0.35, topAt(bottomAt((i + 1) / count))));
+      x + radius * Math.cos(b), z - radius * Math.sin(b), -inward * Math.cos(mid), inward * Math.sin(mid), y - 0.35, topAt(bottomAt((i + 1) / count)), i > 0, i + 1 < count));
   }
   return segments;
 }
