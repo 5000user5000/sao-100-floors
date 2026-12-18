@@ -31,10 +31,10 @@
   @media(max-width:640px){#saoHud{display:none}}
   #interactPrompt{display:none;position:fixed;left:50%;bottom:calc(132px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;color:#fff;background:rgba(20,44,54,.82);border:1px solid rgba(255,209,102,.75);border-radius:999px;padding:9px 16px;font-size:14px;font-weight:650;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.28)}
   #interactPrompt.show{display:block}
-  #casinoEnter{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:14;color:#17313a;background:rgba(255,251,238,.96);border:1px solid rgba(217,164,65,.8);border-radius:18px;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.35);text-align:center;min-width:min(300px,calc(100vw - 48px))}
-  #casinoEnter.show{display:block}
-  #casinoEnter h2{margin:0 0 14px;font-size:20px}
-  #casinoEnter .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  #casinoEnter,#bossEnter{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:14;color:#17313a;background:rgba(255,251,238,.96);border:1px solid rgba(217,164,65,.8);border-radius:18px;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.35);text-align:center;min-width:min(300px,calc(100vw - 48px))}
+  #casinoEnter.show,#bossEnter.show{display:block}
+  #casinoEnter h2,#bossEnter h2{margin:0 0 14px;font-size:20px} #bossEnter p{margin:0 0 14px;font-size:13px;line-height:1.55;color:#47626b}
+  #casinoEnter .row,#bossEnter .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
   #capCasino{position:fixed;right:16px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:12;background:rgba(11,41,71,.82);color:#fff8e6;border:1px solid rgba(255,209,102,.75);border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;backdrop-filter:blur(8px)}
   #argoBubble{display:none;position:fixed;left:0;top:0;z-index:6;max-width:min(240px,calc(100vw - 32px));padding:9px 13px;border-radius:14px;background:rgba(255,251,238,.94);color:#17313a;border:1.5px solid #d9a441;font-size:13px;line-height:1.45;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;will-change:transform}
   #npcBubble{display:none;position:fixed;left:0;top:0;z-index:6;max-width:min(260px,calc(100vw - 32px));padding:9px 13px;border-radius:14px;background:rgba(255,251,238,.95);color:#17313a;border:1.5px solid #2456a6;font-size:13px;line-height:1.45;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;will-change:transform}
@@ -375,9 +375,11 @@
       ['[data-view="bird"]', '🦅 鳥瞰', '🦅 Bird view'], ['[data-view="vip"]', '🏟️ 看台', '🏟️ Stands'],
       // 03 鐵盤視角已移除；步行/淨景/賭場與頂部膠囊重複，合併為單列（見 #topCapsule）。
       ['#capBackToFloors', '← 回到樓層', '← Back to floors'], ['#capWalk', '🚶 步行', '🚶 Walk'],
-      ['#capDrawer', '🎲 賠率', '🎲 Odds'], ['#capMap', '🗺️ 地圖', '🗺️ Map'],
+      ['#capMap', '🗺️ 地圖', '🗺️ Map'], // 賠率入口併入看台：點看台跳出賠率介面，頂部不另設賠率鈕
       ['#capClean', '✨ 淨景', '✨ Clean'], ['#capBoss', '🐉 龍戰', '🐉 Dragon fight'],
-      ['#capTower', '🗼 塔頂龍戰', '🗼 Tower-top fight'], ['#capCasino', '🎰 賭場', '🎰 Casino'], ['#capPerf', '📊 效能', '📊 Perf'],
+      ['#capCasino', '🎰 賭場', '🎰 Casino'], ['#capPerf', '📊 效能', '📊 Perf'],
+      ['#bossEnter h2', '🐉 龍戰', '🐉 Dragon fight'], ['#bossEnterNote', '選戰場：看台有觀眾助威，塔頂無觀眾、水霧噴發、水溝燙腳。', 'Pick the arena: stands with a crowd, or the tower top — no crowd, mist bursts, scalding moat.'],
+      ['#bossEnterEasy', '🏟️ 看台・EASY', '🏟️ Stands · EASY'], ['#bossEnterHard', '🗼 塔頂・HARD', '🗼 Tower top · HARD'], ['#bossEnterCancel', '取消', 'Cancel'],
       ['#cleanExit', '✨ 離開淨景', '✨ Exit clean view'], ['#interactBtn', '💬 互動', '💬 Interact'], ['#jumpBtn', '⬆️ 跳', '⬆️ Jump'],
       ['#btnAttack', '⚔️ 揮劍', '⚔️ Attack'], ['#btnDodge', '💨 閃避', '💨 Dodge'], ['#btnParry', '🛡️ 彈反', '🛡️ Parry'],
       ['#odds h2', '🎲 賠率即情報', '🎲 Odds are intel'], ['#anomaly', '📣 異常聲浪', '📣 Anomaly buzz'],
@@ -453,7 +455,7 @@
   <h1>🏟️ 第 7 層：常夏賭場與怪物鬥技場</h1>
   <p>沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。</p>
 </section>
-<div id="topCapsule" aria-label="主選單"><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button data-view="bird" class="active">🦅 鳥瞰</button><button data-view="vip">🏟️ 看台</button><button id="capWalk">🚶 步行</button><button id="capDrawer">🎲 賠率</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capTower">🗼 塔頂龍戰</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<div id="topCapsule" aria-label="主選單"><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button data-view="bird" class="active">🦅 鳥瞰</button><button data-view="vip">🏟️ 看台</button><button id="capWalk">🚶 步行</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
 <button id="capCasino">🎰 賭場</button>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
@@ -481,6 +483,7 @@
   <p id="oddsNote">讀機關狀態，再下注；彩池抽成 10%。</p>
 </aside>
 <div id="casinoEnter" role="dialog" aria-label="進入賭場"><h2>🎰 進入賭場</h2><div class="row"><button id="casinoEnterHall" class="primary">🚪 進入賭場大廳</button><button id="casinoEnterPanel">🎲 賭場面板</button><button id="casinoEnterCancel">取消</button></div></div>
+<div id="bossEnter" role="dialog" aria-label="龍戰選戰場"><h2>🐉 龍戰</h2><p id="bossEnterNote">選戰場：看台有觀眾助威，塔頂無觀眾、水霧噴發、水溝燙腳。</p><div class="row"><button id="bossEnterEasy" class="primary">🏟️ 看台・EASY</button><button id="bossEnterHard">🗼 塔頂・HARD</button><button id="bossEnterCancel">取消</button></div></div>
 <nav class="bar" aria-label="鬥技場機關">
   <button data-gimmick="platform">🛗 中央鐵盤升降</button>
   <button data-gimmick="mist">🌫️ 石柱水霧</button>
@@ -1225,7 +1228,7 @@ function flyTo(view) {
 
 // 041 版面：右上膠囊（步行／夜賽／抽屜／淨景）＋手機虛擬搖桿。
 document.querySelector('#capWalk').onclick=()=>setExplore(!explore.on);
-document.querySelector('#capDrawer').onclick=()=>document.body.classList.toggle('drawer');document.querySelector('#capMap').onclick=()=>mapUI.toggle();
+document.querySelector('#capMap').onclick=()=>mapUI.toggle();
 document.querySelector('#capClean').onclick=()=>document.body.classList.add('clean');
 // 效能檢查開關（學 TST）：P 鍵／膠囊「效能」鈕／?perf=1；主選單開啟時 keydown 已被選單攔截，不會誤觸。
 const perfHudEl = document.querySelector('#perfHud');
@@ -1272,7 +1275,9 @@ joyEl.addEventListener('pointerup',joyEnd); joyEl.addEventListener('pointercance
 document.querySelector('#topCapsule').addEventListener('click', (event) => {
   const btn = event.target.closest('button[data-view]'); if (!btn) return;
   const key = btn.dataset.view;
-  document.body.classList.remove('drawer'); // 切視角關賠率抽屜，避免點看台時賠率面板留著
+  // 賠率併入看台：點看台跳出賠率介面（賠率牌＋機關列）；再點一次看台收起，點鳥瞰關閉。
+  const oddsOpen = document.body.classList.contains('drawer');
+  document.body.classList.toggle('drawer', key === 'vip' && !(btn.classList.contains('active') && oddsOpen));
   if (explore.on) setExplore(false);
   document.querySelectorAll('#topCapsule button[data-view]').forEach(b => b.classList.toggle('active', b === btn));
   if (chamberOpen) applyChamberState(false);
@@ -1677,8 +1682,7 @@ async function toggleBossFight(force, venue = 'city') {
   combat.on = on;
   inTower = on && venue === 'tower';
   document.body.classList.toggle('bossfight', on);
-  document.querySelector('#capBoss').classList.toggle('active', on && !inTower);
-  document.querySelector('#capTower').classList.toggle('active', on && inTower);
+  document.querySelector('#capBoss').classList.toggle('active', on); // 龍戰/塔頂合一鈕，任一戰場亮起
   if (on) {
     if (!explore.on) setExplore(true);
     if (inTower) {
@@ -1694,8 +1698,8 @@ async function toggleBossFight(force, venue = 'city') {
     combat.hp = 1000; combat.stunUntil = 0; combat.slowUntil = 0; combat.combo = 0; combat.hits = 0; combat.dmgDealt = 0; combat.parries = 0; combat.hitStreak = 0; combat.skillReady = false; combat.startedAt = performance.now(); syncPlayerHp(); syncSkillBtn();
     renderer.shadowMap.needsUpdate = true; // 陰影框隨 sun.target 平移至場地（animate 同步）
     setBossArenaMood(true); boss.start(); soundscape.setBossPhase(1); startBossIntroCutscene(); soundscape.unlock();
-    setStatus(inTower ? '🗼 塔頂競技場：無觀眾、水霧 45 秒一噴（嘶聲預警）、外圈水溝燙腳——左鍵／J 揮劍・右鍵／Q 彈反・空白閃避・R Switch'
-      : '🐉 火龍阿吉埃拉登場！左鍵／J 揮劍・右鍵／Q 彈反・空白閃避・R Switch');
+    setStatus(inTower ? '🗼 塔頂 HARD：無觀眾、水霧 45 秒一噴（嘶聲預警）、外圈水溝燙腳——左鍵／J 揮劍・右鍵／Q 彈反・空白閃避・R Switch'
+      : '🏟️ 看台 EASY：火龍阿吉埃拉登場！左鍵／J 揮劍・右鍵／Q 彈反・空白閃避・R Switch');
   } else {
     endBossIntroCutscene(); boss.stop(); soundscape.setBossPhase(1); setBossArenaMood(false);
     boss.setArena({ x: 0, y: 0, z: 0 }, 17);
@@ -1707,8 +1711,11 @@ async function toggleBossFight(force, venue = 'city') {
   if (!reduced) await towerFader.into();
   towerTransition = false;
 }
-document.querySelector('#capBoss').onclick = () => toggleBossFight(combat.on && !inTower ? false : true, 'city');
-document.querySelector('#capTower').onclick = () => toggleBossFight(combat.on && inTower ? false : true, 'tower');
+const bossEnterEl = document.querySelector('#bossEnter');
+document.querySelector('#capBoss').onclick = () => { if (combat.on) { toggleBossFight(false); return; } bossEnterEl.classList.add('show'); };
+document.querySelector('#bossEnterCancel').onclick = () => bossEnterEl.classList.remove('show');
+document.querySelector('#bossEnterEasy').onclick = () => { bossEnterEl.classList.remove('show'); toggleBossFight(true, 'city'); };
+document.querySelector('#bossEnterHard').onclick = () => { bossEnterEl.classList.remove('show'); toggleBossFight(true, 'tower'); };
 document.querySelector('#btnAttack').onclick = bossAttack;
 document.querySelector('#btnDodge').onclick = bossDodge;
 document.querySelector('#btnParry').onclick = bossParry;
