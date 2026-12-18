@@ -110,8 +110,11 @@ function save() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(state));
   } catch {
-    notice(t('此瀏覽器只能暫存本次進度。', 'Progress is limited to this session.'));
+    // 任務與戰鬥提示會輪替，存檔警告保留到下次寫入成功。
+    $('saveWarning').textContent = t('進度未儲存，僅限本次遊玩。', 'Not saved. Progress is limited to this session.');
+    return;
   }
+  $('saveWarning').textContent = '';
 }
 function resetView() {
   yaw = 0;
