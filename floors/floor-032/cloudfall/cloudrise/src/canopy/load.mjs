@@ -2,8 +2,10 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
-import pack from '../../../tools/.deps/tevy/tevy-png-v2.json' with { type: 'json' }
+import { fetchPack } from '../mobile-assets.mjs'
+import source from '../../../tools/.deps/tevy/tevy-png-v2.json' with { type: 'json' }
 export async function load() {
+  const pack = __MOBILE__ ? await (await fetchPack(source)).json() : source
   const manager = new T.LoadingManager()
   manager.setURLModifier((url) => {
     if (url.startsWith('blob:') || url.startsWith('data:')) return url
