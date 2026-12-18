@@ -40,4 +40,4 @@ human_curator: "@roblox01011"
 
 ## 完成狀態（誠實標明）
 
-文件包完整（README/overview/npcs/boss/quests/monsters/map.yaml/sword-skills.json 等）；本地 demo 已存在於 `docs/demos/floor-036/`（未送審），狀態與 README `status: review`／INDEX 🤝 開放認領共創一致；不宣稱 Gold／段位。
+文件包完整（README/overview/npcs/boss/quests/monsters/map.yaml/sword-skills.json 等）；本地 demo 已存在於 `docs/demos/floor-036/`（未送審），狀態與 README `status: draft`／INDEX 🟡 建設中一致；不宣稱 Gold／段位。

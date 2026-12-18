@@ -2,8 +2,8 @@
 floor: 36
 name_zh: "第 36 層：雙圖驛霧河測繪"
 name_en: "Floor 36: Twin-Map Ford & the Fog River Survey"
-status: "review"
-floor_keeper: "community-open"
+status: "draft"
+floor_keeper: "@roblox01011"
 pioneer_draft: "@roblox01011"
 canon_anchor: false
 diameter_km: 6.5
