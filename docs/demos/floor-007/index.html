@@ -255,6 +255,9 @@
   #interactPrompt{z-index:13}
   #topCapsule{z-index:70} /* 賭場面板 backdrop(z59)不遮頂部膠囊，可直接切視角離廳 */
   #casinoBackdrop{top:calc(64px + env(safe-area-inset-top))!important}
+  /* 介面收起：只留展開鈕，賠率/機關列/狀態一併收，狀態記住 */
+  body.ui-collapsed #topCapsule>*:not(#capCollapse){display:none!important}
+  body.ui-collapsed #odds,body.ui-collapsed .bar,body.ui-collapsed #status,body.ui-collapsed #lightingBadge{display:none!important}
 </style>
 <!-- three 本地 floor-041 為 r170，與 addons r170 同版，非混版本 -->
 <script type="importmap">
@@ -463,7 +466,7 @@
   <h1>🏟️ 第 7 層：常夏賭場與怪物鬥技場</h1>
   <p>沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。</p>
 </section>
-<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 鳥瞰</button><button data-view="vip">🏟️ 看台</button><button id="capWalk">🚶 步行</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 鳥瞰</button><button data-view="vip">🏟️ 看台</button><button id="capWalk">🚶 步行</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button><button id="capCollapse" aria-expanded="true" title="收起介面">▾ 收起</button></div>
 <button id="capCasino">🎰 賭場</button>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
@@ -1238,6 +1241,10 @@ function flyTo(view) {
 document.querySelector('#capWalk').onclick=()=>setExplore(!explore.on);
 document.querySelector('#capMap').onclick=()=>mapUI.toggle();
 document.querySelector('#capClean').onclick=()=>document.body.classList.add('clean');
+{ const capCollapseEl=document.querySelector('#capCollapse');
+  const setUiCollapsed=(on)=>{document.body.classList.toggle('ui-collapsed',on);capCollapseEl.textContent=on?'▸ 展開':'▾ 收起';capCollapseEl.setAttribute('aria-expanded',String(!on));try{localStorage.setItem('f007_ui_collapsed',on?'1':'0');}catch{}};
+  capCollapseEl.onclick=()=>setUiCollapsed(!document.body.classList.contains('ui-collapsed'));
+  try{ if(localStorage.getItem('f007_ui_collapsed')==='1') setUiCollapsed(true); }catch{} }
 // 效能檢查開關（學 TST）：P 鍵／膠囊「效能」鈕／?perf=1；主選單開啟時 keydown 已被選單攔截，不會誤觸。
 const perfHudEl = document.querySelector('#perfHud');
 const capPerfEl = document.querySelector('#capPerf');
