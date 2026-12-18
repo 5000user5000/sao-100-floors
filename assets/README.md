@@ -54,8 +54,8 @@
 | `env_blacksmith_stall.glb` | 紅棚鐵匠鍛造與武器攤（含鐵砧武器架） | ~1.5 MB | 高 `3.4 m` | F001–F075 武器鍛造區 |
 
 <!-- SHARED_3D_LIBRARY_V2_START -->
-### 1.8 🧊 全服擴充 3D PBR 共用模型庫（39 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
-- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **76.77 MB**，單檔全數 ≤ 3 MB）
+### 1.8 🧊 全服擴充 3D PBR 共用模型庫（40 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
+- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **77.93 MB**，單檔全數 ≤ 3 MB）
 - **目錄與完整視覺圖鑑**：[`docs/shared/models/README.md`](../docs/shared/models/README.md) · 機器可讀索引：[`docs/shared/models/manifest.json`](../docs/shared/models/manifest.json)
 - **在任何 `docs/demos/floor-XXX/` 中引用路徑**：`../../shared/models/<分類>/<檔名>.glb`（搭配 `../floor-001/glb-rig-loader.js` 的 `getSmartGltfLoader()`）
 
@@ -71,13 +71,14 @@
 | <img src="../docs/shared/models/previews/npc_intel_ranger.webp" width="64" alt="情報游俠 NPC（偵察與迷宮情報商）"> | `npcs/npc_intel_ranger.glb` | **情報游俠 NPC（偵察與迷宮情報商）** | 2379 KB | `1.72 m` | 深橄欖綠／灰褐兜帽斗篷、深棕輕革護甲與收納袋、暗鋼配件（`#482918` `#564935` `#797457` `#988B73`） |
 | <img src="../docs/shared/models/previews/npc_town_gate_guard.webp" width="64" alt="主城城門衛兵 NPC"> | `npcs/npc_town_gate_guard.glb` | **主城城門衛兵 NPC** | 2682 KB | `1.82 m` | 銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件（`#470A18` `#583628` `#170C09` `#795746`） |
 
-#### 2. 野外＆迷宮魔物與菁英敵人（14 款）
+#### 2. 野外＆迷宮魔物與菁英敵人（15 款）
 
 | 預覽 | 資產路徑（相對 `docs/shared/models/`） | 名稱 | 大小 | 建議尺度 | 色彩與材質（主色碼） |
 | :---: | :--- | :--- | :---: | :---: | :--- |
 | <img src="../docs/shared/models/previews/monster_frenzied_boar.webp" width="64" alt="狂暴野豬（Frenzy Boar — 起始草原經典小怪）"> | `monsters/monster_frenzied_boar.glb` | **狂暴野豬（Frenzy Boar — 起始草原經典小怪）** | 2617 KB | `1.35 m` | 深炭褐粗鬃毛皮、象牙白彎曲獠牙、暗紅粉鼻吻與暗灰蹄爪（`#352C25` `#564B45` `#75655B` `#CAB696`） |
 | <img src="../docs/shared/models/previews/monster_labyrinth_skeleton_swordsman.webp" width="64" alt="迷宮骷髏劍士（不死系迷宮雜兵）"> | `monsters/monster_labyrinth_skeleton_swordsman.glb` | **迷宮骷髏劍士（不死系迷宮雜兵）** | 2632 KB | `1.82 m` | 風化象牙白骨骼、鏽蝕古銅鐵肩甲與殘破胸鎧、暗灰破布披風、赤紅點綴（`#A69B86` `#484646` `#C4BBA7` `#776758`） |
 | <img src="../docs/shared/models/previews/monster_wasteland_dire_wolf.webp" width="64" alt="荒原巨狼（原野／雪原／森林通用狼型魔物）"> | `monsters/monster_wasteland_dire_wolf.glb` | **荒原巨狼（原野／雪原／森林通用狼型魔物）** | 1948 KB | `1.45 m` | 銀灰與炭黑漸層狼毛、淺灰腹毛、琥珀／赤紅兇眼與象牙尖牙（`#2C2724` `#756C64` `#544C46` `#A9A39B`） |
+| <img src="../docs/shared/models/previews/monster_reedshade_wolf.webp" width="64" alt="蘆影狼（水岸／蘆葦濕地動漫風狼型魔物）"> | `monsters/monster_reedshade_wolf.glb` | **蘆影狼（水岸／蘆葦濕地動漫風狼型魔物）** | 897 KB | `1.4 m` | 炭黑偏藍毛皮、褐灰四肢、左眼下舊疤、淡黃眼、肩頸纏著枯蘆葦，動漫風單張色彩貼圖，附 8 段動作（`#34363E` `#2B2B31` `#70625B` `#A8885D`） |
 | <img src="../docs/shared/models/previews/monster_maneater_flytrap.webp" width="64" alt="食人捕蠅花（森林／沼澤系植物魔物）"> | `monsters/monster_maneater_flytrap.glb` | **食人捕蠅花（森林／沼澤系植物魔物）** | 2701 KB | `2.4 m` | 深翠綠藤蔓與葉片、猩紅／紫紅捕蟲口器內壁、骨白色尖刺齒列（`#746A57` `#564B38` `#959878` `#ABB498`） |
 | <img src="../docs/shared/models/previews/monster_living_heavy_knight.webp" width="64" alt="迷宮活體重甲騎士（高階迷宮守衛／中 Boss）"> | `monsters/monster_living_heavy_knight.glb` | **迷宮活體重甲騎士（高階迷宮守衛／中 Boss）** | 2757 KB | `2.35 m` | 暗鐵黑曜重型板甲、古銅／冷銀雕紋鑲邊、深紅殘破戰裙（`#1A1917` `#393836` `#5A5855` `#777674`） |
 | <img src="../docs/shared/models/previews/monster_armored_cave_spider.webp" width="64" alt="迷宮洞窟鎧甲巨蛛（洞窟／地下迷宮魔物）"> | `monsters/monster_armored_cave_spider.glb` | **迷宮洞窟鎧甲巨蛛（洞窟／地下迷宮魔物）** | 1964 KB | `1.9 m` | 黑曜紫黑幾丁質甲殼、暗紅／毒綠斑紋與多眼點綴、骨刺節肢（`#484646` `#696664` `#352C26` `#88817B`） |

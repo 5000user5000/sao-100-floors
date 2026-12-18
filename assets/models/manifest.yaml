@@ -281,7 +281,7 @@ hdri_environments_cc0:
     usage: "Real 360° sunlit European sky IBL via Three.js RGBELoader + PMREMGenerator"
 
 shared_3d_library_v2:
-  # 39 cross-floor .glb models + WebP previews (added 2026-12-15)
+  # 40 cross-floor .glb models + WebP previews (35 added 2026-12-15, Reedshade Wolf added 2026-12-17, four Floor 024 monsters added 2026-12-18)
   # Except for the four Floor 024 monsters, every .glb embeds full-color sRGB BaseColor + Normal + MetallicRoughness (WebP) + EXT_meshopt_compression.
   base_path: "docs/shared/models/"
   relative_from_demo: "../../shared/models/"
@@ -484,6 +484,23 @@ shared_3d_library_v2:
       palette_hex: ["#2C2724", "#756C64", "#544C46", "#A9A39B"]
       compression: "EXT_meshopt_compression"
       floors_usable: ["001-090"]
+      license: "CC BY-SA 4.0"
+    - id: monster_reedshade_wolf
+      category: "monsters"
+      name: "蘆影狼（水岸／蘆葦濕地動漫風狼型魔物） (Reedshade Wolf)"
+      path: "docs/shared/models/monsters/monster_reedshade_wolf.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_reedshade_wolf.glb"
+      low_detail_path: "docs/shared/models/monsters/monster_reedshade_wolf_low.glb"
+      preview_image: "docs/shared/models/previews/monster_reedshade_wolf.webp"
+      design_sheet: "docs/shared/models/previews/monster_reedshade_wolf_sheet.webp"
+      size_kb: 897
+      target_height_m: 1.4
+      textures: "Anime-style hand-painted BaseColor only, 1024px JPEG (no Normal / MetallicRoughness)"
+      colors: "炭黑偏藍毛皮、褐灰四肢、左眼下舊疤、淡黃眼、肩頸纏著枯蘆葦"
+      palette_hex: ["#34363E", "#2B2B31", "#70625B", "#A8885D"]
+      compression: "none"
+      animations: ["idle", "walk", "run", "growl", "bite", "leap", "hit", "death"]
+      floors_usable: ["001-075"]
       license: "CC BY-SA 4.0"
     - id: monster_maneater_flytrap
       category: "monsters"

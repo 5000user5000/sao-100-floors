@@ -1,7 +1,7 @@
-# 🧊 SAO 100 Floors — 全服共用 3D PBR 模型與色彩圖鑑（39 款）
+# 🧊 SAO 100 Floors — 全服共用 3D PBR 模型與色彩圖鑑（40 款）
 
-> 本目錄收錄 **39 款全服跨樓層共用 3D 模型（`.glb`）與對應高清預覽圖（`.webp`）**。
-> 除第 24 層四隻怪物外，模型皆已保留**完整全彩 PBR 貼圖（`BaseColor / Albedo` + `Normal` + `MetallicRoughness`）**，無任何白模或掉色情形，並透過 `gltf-transform`（1K WebP PBR + 幾何簡化 + `EXT_meshopt_compression`）在幾乎不影響畫質的前提下完成輕量化壓縮（總計 **76.77 MB**，單檔皆嚴格 ≤ 3 MB）。
+> 本目錄收錄 **40 款全服跨樓層共用 3D 模型（`.glb`）與對應高清預覽圖（`.webp`）**。
+> 除第 24 層四隻怪物外，模型皆已保留**完整全彩 PBR 貼圖（`BaseColor / Albedo` + `Normal` + `MetallicRoughness`）**，無任何白模或掉色情形，並透過 `gltf-transform`（1K WebP PBR + 幾何簡化 + `EXT_meshopt_compression`）在幾乎不影響畫質的前提下完成輕量化壓縮（總計 **77.93 MB**，單檔皆嚴格 ≤ 3 MB）。
 >
 > - **授權**：`CC BY-SA 4.0`（本專案非營利原創同人 3D 資產）
 > - **機器可讀索引**：[`manifest.json`](./manifest.json) · [`assets/models/manifest.yaml`](../../../assets/models/manifest.yaml)
@@ -47,7 +47,7 @@ loader.load('../../shared/models/landmarks/landmark_teleport_gate_arch.glb', (gl
 | <img src="./previews/npc_intel_ranger.webp" width="84" alt="情報游俠 NPC（偵察與迷宮情報商）"> | [`npcs/npc_intel_ranger.glb`](./npcs/npc_intel_ranger.glb) | **情報游俠 NPC（偵察與迷宮情報商）**<br><sub>Intel Ranger / Scout NPC · 適用 F001-100</sub> | 2379 KB | `1.72 m` | Albedo + Normal + MR (1024px WebP) | 深橄欖綠／灰褐兜帽斗篷、深棕輕革護甲與收納袋、暗鋼配件<br><sub>主色：`#482918` `#564935` `#797457` `#988B73`</sub> |
 | <img src="./previews/npc_town_gate_guard.webp" width="84" alt="主城城門衛兵 NPC"> | [`npcs/npc_town_gate_guard.glb`](./npcs/npc_town_gate_guard.glb) | **主城城門衛兵 NPC**<br><sub>Main Town Gate Guard NPC · 適用 F001-075</sub> | 2682 KB | `1.82 m` | Albedo + Normal + MR (1024px WebP) | 銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件<br><sub>主色：`#470A18` `#583628` `#170C09` `#795746`</sub> |
 
-## 2. 野外＆迷宮魔物與菁英敵人（14 款）
+## 2. 野外＆迷宮魔物與菁英敵人（15 款）
 
 涵蓋起始草原、森林沼澤、洞窟遺跡、高層峽谷與不死迷宮的完整 360° PBR 怪物模型。
 
@@ -56,6 +56,7 @@ loader.load('../../shared/models/landmarks/landmark_teleport_gate_arch.glb', (gl
 | <img src="./previews/monster_frenzied_boar.webp" width="84" alt="狂暴野豬（Frenzy Boar — 起始草原經典小怪）"> | [`monsters/monster_frenzied_boar.glb`](./monsters/monster_frenzied_boar.glb) | **狂暴野豬（Frenzy Boar — 起始草原經典小怪）**<br><sub>Frenzy Boar · 適用 F001-015</sub> | 2617 KB | `1.35 m` | Albedo + Normal + MR (1024px WebP) | 深炭褐粗鬃毛皮、象牙白彎曲獠牙、暗紅粉鼻吻與暗灰蹄爪<br><sub>主色：`#352C25` `#564B45` `#75655B` `#CAB696`</sub> |
 | <img src="./previews/monster_labyrinth_skeleton_swordsman.webp" width="84" alt="迷宮骷髏劍士（不死系迷宮雜兵）"> | [`monsters/monster_labyrinth_skeleton_swordsman.glb`](./monsters/monster_labyrinth_skeleton_swordsman.glb) | **迷宮骷髏劍士（不死系迷宮雜兵）**<br><sub>Labyrinth Skeleton Swordsman · 適用 F001-099</sub> | 2632 KB | `1.82 m` | Albedo + Normal + MR (1024px WebP) | 風化象牙白骨骼、鏽蝕古銅鐵肩甲與殘破胸鎧、暗灰破布披風、赤紅點綴<br><sub>主色：`#A69B86` `#484646` `#C4BBA7` `#776758`</sub> |
 | <img src="./previews/monster_wasteland_dire_wolf.webp" width="84" alt="荒原巨狼（原野／雪原／森林通用狼型魔物）"> | [`monsters/monster_wasteland_dire_wolf.glb`](./monsters/monster_wasteland_dire_wolf.glb) | **荒原巨狼（原野／雪原／森林通用狼型魔物）**<br><sub>Wasteland Dire Wolf · 適用 F001-090</sub> | 1948 KB | `1.45 m` | Albedo + Normal + MR (1024px WebP) | 銀灰與炭黑漸層狼毛、淺灰腹毛、琥珀／赤紅兇眼與象牙尖牙<br><sub>主色：`#2C2724` `#756C64` `#544C46` `#A9A39B`</sub> |
+| <img src="./previews/monster_reedshade_wolf.webp" width="84" alt="蘆影狼（水岸／蘆葦濕地動漫風狼型魔物）"> | [`monsters/monster_reedshade_wolf.glb`](./monsters/monster_reedshade_wolf.glb)<br>[遠距版](./monsters/monster_reedshade_wolf_low.glb)<br>[2D 設定圖](./previews/monster_reedshade_wolf_sheet.webp) | **蘆影狼（水岸／蘆葦濕地動漫風狼型魔物）**<br><sub>Reedshade Wolf · 適用 F001-075 · 39 骨、8 段動作</sub> | 897 KB | `1.4 m` | 僅 Albedo (1024px JPEG)，動漫風手繪色塊 | 炭黑偏藍毛皮、褐灰四肢、左眼下舊疤、淡黃眼、肩頸纏著枯蘆葦<br><sub>主色：`#34363E` `#2B2B31` `#70625B` `#A8885D`</sub> |
 | <img src="./previews/monster_maneater_flytrap.webp" width="84" alt="食人捕蠅花（森林／沼澤系植物魔物）"> | [`monsters/monster_maneater_flytrap.glb`](./monsters/monster_maneater_flytrap.glb) | **食人捕蠅花（森林／沼澤系植物魔物）**<br><sub>Maneater Flytrap Plant · 適用 F001-075</sub> | 2701 KB | `2.4 m` | Albedo + Normal + MR (1024px WebP) | 深翠綠藤蔓與葉片、猩紅／紫紅捕蟲口器內壁、骨白色尖刺齒列<br><sub>主色：`#746A57` `#564B38` `#959878` `#ABB498`</sub> |
 | <img src="./previews/monster_living_heavy_knight.webp" width="84" alt="迷宮活體重甲騎士（高階迷宮守衛／中 Boss）"> | [`monsters/monster_living_heavy_knight.glb`](./monsters/monster_living_heavy_knight.glb) | **迷宮活體重甲騎士（高階迷宮守衛／中 Boss）**<br><sub>Labyrinth Living Heavy Knight · 適用 F010-100</sub> | 2757 KB | `2.35 m` | Albedo + Normal + MR (1024px WebP) | 暗鐵黑曜重型板甲、古銅／冷銀雕紋鑲邊、深紅殘破戰裙<br><sub>主色：`#1A1917` `#393836` `#5A5855` `#777674`</sub> |
 | <img src="./previews/monster_armored_cave_spider.webp" width="84" alt="迷宮洞窟鎧甲巨蛛（洞窟／地下迷宮魔物）"> | [`monsters/monster_armored_cave_spider.glb`](./monsters/monster_armored_cave_spider.glb) | **迷宮洞窟鎧甲巨蛛（洞窟／地下迷宮魔物）**<br><sub>Armored Cave Spider · 適用 F001-099</sub> | 1964 KB | `1.9 m` | Albedo + Normal + MR (1024px WebP) | 黑曜紫黑幾丁質甲殼、暗紅／毒綠斑紋與多眼點綴、骨刺節肢<br><sub>主色：`#484646` `#696664` `#352C26` `#88817B`</sub> |
@@ -67,6 +68,8 @@ loader.load('../../shared/models/landmarks/landmark_teleport_gate_arch.glb', (gl
 | <img src="./previews/monster_perch.webp" width="84" alt="裂帆鱸"> | [`monsters/monster_perch.glb`](./monsters/monster_perch.glb)<br>[遠距版](./monsters/monster_perch_low.glb)<br>[設定圖](./previews/monster_perch_sheet.webp) | **裂帆鱸** | 670 KB | `1 m` | JPEG | 潛伏淺水，目標離水後停止追擊。 30 骨、8 段動作。 |
 | <img src="./previews/monster_lockguard.webp" width="84" alt="鏽閘衛"> | [`monsters/monster_lockguard.glb`](./monsters/monster_lockguard.glb)<br>[遠距版](./monsters/monster_lockguard_low.glb)<br>[設定圖](./previews/monster_lockguard_sheet.webp) | **鏽閘衛** | 1158 KB | `2.65 m` | JPEG | 緩步接近，以重拳或砸擊攻擊。 40 骨、8 段動作。 |
 | <img src="./previews/monster_goblin.webp" width="84" alt="拾閘族"> | [`monsters/monster_goblin.glb`](./monsters/monster_goblin.glb)<br>[遠距版](./monsters/monster_goblin_low.glb)<br>[設定圖](./previews/monster_goblin_sheet.webp) | **拾閘族** | 883 KB | `1.35 m` | JPEG | 近身打擊，血量低於 35% 時逃開再投擲。 50 骨、9 段動作。 |
+
+> **蘆影狼的動作**：`idle`、`walk`、`run` 循環播放，`growl`、`bite`、`leap`、`hit`、`death` 播放一次。腳步不打滑的移動速度為走路 0.864 m/s、奔跑 4.018 m/s。`bite` 在 0.66 秒咬合，前面 0.54 秒是預備動作。`leap` 會讓 `root` 骨往前移 2.40 公尺，播完後請把這段距離加到物件位置。遠距版（6,879 面）骨架相同，不含動作，可直接套用近距版的動作。
 
 ## 3. 經典風格武器與重盾（6 款）
 

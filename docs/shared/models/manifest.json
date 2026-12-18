@@ -4,9 +4,9 @@
   "license": "CC BY-SA 4.0 (original non-commercial fan creation)",
   "optimization_pipeline": "gltf-transform (1024px WebP PBR BaseColor+Normal+MetallicRoughness + MeshoptSimplifier + EXT_meshopt_compression)",
   "summary": {
-    "model_count": 39,
-    "total_glb_mb": 76.77,
-    "total_preview_webp_mb": 4.46,
+    "model_count": 40,
+    "total_glb_mb": 77.93,
+    "total_preview_webp_mb": 4.48,
     "all_models_include_full_pbr_color_textures": false
   },
   "usage_from_floor_demo": {
@@ -15,7 +15,7 @@
   },
   "categories": {
     "npcs": 7,
-    "monsters": 14,
+    "monsters": 15,
     "weapons": 6,
     "landmarks": 8,
     "props": 4
@@ -339,6 +339,48 @@
       ],
       "floors_usable": [
         "001-090"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_reedshade_wolf",
+      "category": "monsters",
+      "name_zh": "蘆影狼（水岸／蘆葦濕地動漫風狼型魔物）",
+      "name_en": "Reedshade Wolf",
+      "path": "docs/shared/models/monsters/monster_reedshade_wolf.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_reedshade_wolf.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_reedshade_wolf.glb",
+      "low_detail_path": "docs/shared/models/monsters/monster_reedshade_wolf_low.glb",
+      "preview_path": "docs/shared/models/previews/monster_reedshade_wolf.webp",
+      "design_sheet_path": "docs/shared/models/previews/monster_reedshade_wolf_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_reedshade_wolf.webp",
+      "size_kb": 897,
+      "triangles": 20327,
+      "target_height_m": 1.4,
+      "pbr_maps": [
+        "BaseColor (Albedo)"
+      ],
+      "texture_format": "1024px JPEG",
+      "compression": "none",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "growl",
+        "bite",
+        "leap",
+        "hit",
+        "death"
+      ],
+      "colors_description": "炭黑偏藍毛皮、褐灰四肢、左眼下舊疤、淡黃眼、肩頸纏著枯蘆葦",
+      "dominant_palette_hex": [
+        "#34363E",
+        "#2B2B31",
+        "#70625B",
+        "#A8885D"
+      ],
+      "floors_usable": [
+        "001-075"
       ],
       "license": "CC BY-SA 4.0"
     },

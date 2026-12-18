@@ -1,3 +1,8 @@
+import { vineyard } from './vegetation/vines.js'
+import { cups, bottles } from './tableware.js'
+import { expansionExhibits, modelTools } from './expansion.js'
+import { fruits } from './fruit.js'
+import { cakes } from './confections.js'
 import * as T from '../three.module.min.js'
 import { coastalCats, residents } from '../cats.js'
 import { species, forms, treeLibrary } from './vegetation/trees.js'
@@ -44,11 +49,12 @@ export const catalogue = [
   cafe('chair','曲木椅','Bentwood chair',({town})=>town.chair(0,-1)),
   cafe('pendant','吊燈','Pendant light',({town},f)=>f?town.globe(0):town.pendant(0),['鐵罩','圓燈']),
   cafe('counter','甜點櫃','Pastry counter',({town})=>town.counter(-19.1)),
-  cafe('mug','金邊咖啡杯','Gilt coffee cup',({town},f)=>town.mug(0,0,0,f?0xfff8ec:0x225497),['靛藍','象牙白']),
+  cafe('mug','金邊咖啡杯','Gilt coffee cup',({town},f)=>town.mug(0,0,0,f),cups.map(([name])=>name)),
   cafe('tart','檸檬塔','Lemon tart',({town})=>town.tart(0)),
-  cafe('pastry','果醬蛋糕','Layer cake',({town},f)=>town.pastry(0,0,0,f),['莓果','香橙','可可','覆盆子']),
-  market('bottle','玻璃瓶','Bottled cordial',({town},f)=>town.bottle(0,0,-3,[0x315d55,0x7c3115,0x28677b,0xcc7626][f]),['墨綠','棕紅','海藍','琥珀']),
-  market('produce','鮮果攤','Market fruit',({town},f)=>town.produce(f>>2,f%4,0,0),['檸檬','橙','青果','柑橘','紅果','蜜桃','青梨','莓果']),
+  cafe('pastry','果醬蛋糕','Layer cake',({town},f)=>town.pastry(0,0,0,f),cakes),
+  market('bottle','玻璃瓶','Bottled cordial',({town},f)=>town.bottle(0,0,-3,f),bottles.map(([name])=>name)),
+  market('fruit','單顆水果','Individual fruit',({town},f)=>town.fruit(f,0,0,0,.36),fruits.map(([name])=>name)),
+  market('produce','鮮果攤','Market fruit',({town},f)=>town.produce(f>>2,f%4,0,0),fruits.map(([name])=>name)),
   market('bread','麵包','Bread loaves',({town})=>town.produce(3,0,0,0)),
   fishing('crate','果商木箱','Fruit crate',({gear},f)=>gear.crate(0,0,0,0,!f),['滿箱','空箱']),
   fishing('trap','捕蝦籠','Lobster pot',({gear})=>gear.lobsterPot(0,0,0,0)),
@@ -58,12 +64,27 @@ export const catalogue = [
   fishing('deck','棧橋木板','Pier decking',({quay})=>{for(let i=0;i<6;i++) quay.plank(0,0,i*.35,2.2,.35,i)}),
   fishing('skiff','近岸漁船','Fishing skiff',({boats},f)=>boats.skiff(f,[boats.teal,boats.indigo,boats.coral][f],false),['漁網','桅杆','紅舷']),
   fishing('sail','帆船','Sailing boat',({boats},f)=>boats.skiff(f,[boats.indigo,boats.coral,boats.teal,boats.gold][f],true),['靛藍','珊瑚','碧綠','金黃']),
+  garden('grapes','紫葡萄','Grape bunch',({kit})=>vineyard(kit).bunch(0,0,0,0)),
+  garden('vine','葡萄藤架','Grapevine trellis',({kit})=>{
+    const row=vineyard(kit)
+    for(const z of [-1.2,1.2])kit.cyl(0,.67,z,.071,1.67,0xbb7750)
+    kit.rod([0,1.03,-1.2],[0,1.03,1.2],.048,0x714433)
+    for(let i=0;i<2;i++)row.vine(0,0,i*1.2-.6,0,i)
+  }),
+  garden('lavender','薰衣草','Lavender',({kit})=>vineyard(kit).lavender(0,0,0,1,0)),
+  ...expansionExhibits,
 ]
 
 // Links reference the same exhibits, so a component can be inspected in isolation.
 export const components = {
   cafe: ['arch','column','window','balcony','rail','flowers','pot','wall-lamp','lights',
     'cat-sign','plaque','menu','terrace','pendant','counter','table','parasol','chair','tart','mug','pastry','bottle'],
+  'beacon-bridge': ['lighthouse','lookout'],
+  station: ['tram','viaduct','tunnel'],
+  villa: ['house','footbridge','pile'],
+  'shore-stall': ['crate','trap','fruit'],
+  watermill: ['house'],
+  house: ['trade-sign','courtyard'],
   balcony: ['rail','flowers'],
   wall: ['flowers'],
   pot: ['flowers'],
@@ -71,6 +92,9 @@ export const components = {
   terrace: ['parasol','table','chair','tart'],
   table: ['tart'],
   counter: ['bottle','mug','pastry'],
+  vine: ['grapes'],
+  produce: ['fruit'],
+  pastry: ['fruit'],
 }
 
 // Preview adapter for the same parametric builders used by scenery and districts.
@@ -88,19 +112,21 @@ export function previewLibrary(surfaces, limestone) {
     map.colorSpace = T.SRGBColorSpace
     return map
   }
+  const tools = modelTools(T, texture)
   const stone = new T.MeshStandardMaterial({map:limestone,roughness:.68,bumpMap:limestone,bumpScale:1.6})
-  function finish(color) {
-    if (!materials.has(color)) {
+  function finish(color, food=false) {
+    const key=food ? 'food-'+color : color
+    if (!materials.has(key)) {
       const metal = [0x183e54,0xf4b958,0xd49744,0x243d53,0xd09039].includes(color)
       const glass = [0xffde91,0xffdf8a,0xffe6a2].includes(color)
       const mat = new T.MeshStandardMaterial({
         color, side:T.DoubleSide, roughness:metal ? .39 : .73, metalness:metal ? .37 : 0,
         emissive:glass?0xffab42:0, emissiveIntensity:.55,
       })
-      mat.onBeforeCompile = sh => surfaces.apply(sh,mat.color)
-      materials.set(color,mat)
+      if (!food) mat.onBeforeCompile = sh => surfaces.apply(sh,mat.color)
+      materials.set(key,mat)
     }
-    return materials.get(color)
+    return materials.get(key)
   }
   let plantSeed = 41
   const sprays = plantSprays(T,texture,()=> (plantSeed=plantSeed*16807%2147483647)/2147483647)
@@ -111,8 +137,9 @@ export function previewLibrary(surfaces, limestone) {
       return new T.Mesh(geometry,material)
     }
     const group = new T.Group()
+    const food=['fruit','produce','tart','pastry','bread','bottle','mug','trade-sign','vine','grapes','lavender'].includes(id)
     function obj(g,color,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
-      const mesh = new T.Mesh(g,finish(color))
+      const mesh = new T.Mesh(g,finish(color,food || g.userData.smoothFinish))
       mesh.position.set(x,y,z)
       mesh.scale.set(w,h,d)
       mesh.rotation.set(rx,ry,rz)
@@ -159,7 +186,7 @@ export function previewLibrary(surfaces, limestone) {
     const gear = fishingGear(kit), town = townKit(kit), quay = quayKit(kit)
     const boats = ['skiff','sail'].includes(id) ? boatKit({T,scene:group,twilight:{value:0}}) : null
     const paving = () => mesh(new T.BoxGeometry(3.2,.1,3.2),stone,0,0,0)
-    catalogue.find(entry=>entry.id===id).draw({kit,gear,town,quay,boats,group,paving},form)
+    catalogue.find(entry=>entry.id===id).draw({kit,gear,town,quay,boats,group,paving,tools,trees:getTree},form)
     for (const [color,{positions,uv}] of faces) {
       const g = new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
