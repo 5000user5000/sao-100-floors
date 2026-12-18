@@ -883,6 +883,28 @@ function claimChipBox() {
 }
 
 const raycaster = new THREE.Raycaster();
+raycaster.far = 220; // 點擊射線距離上限，遠景不參與拾取
+// 粗篩：先以世界包圍球對射線距離篩掉不可能命中的物件，再做三角形級 intersect。
+// 等價性：包圍球未被射線穿過的物件不可能命中，跳過不改變結果（優先序不變）。
+const _pickSphere = new THREE.Sphere(), _pickCenter = new THREE.Vector3();
+function rayHit(objects) {
+  const near = [];
+  for (const o of objects) {
+    if (!o || o.visible === false) continue;
+    o.updateWorldMatrix(true, false);
+    const g = o.geometry;
+    if (g) {
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      _pickSphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+      if (!raycaster.ray.intersectsSphere(_pickSphere)) continue;
+    } else {
+      o.getWorldPosition(_pickCenter);
+      if (raycaster.ray.distanceToPoint(_pickCenter) > 4) continue;
+    }
+    near.push(o);
+  }
+  return near.length > 0 && raycaster.intersectObjects(near, false).length > 0;
+}
 let pointerStart = null;
 renderer.domElement.addEventListener('pointerdown', (event) => {
   pointerStart = { x: event.clientX, y: event.clientY, t: performance.now(), id: event.pointerId };
@@ -901,14 +923,14 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   );
   raycaster.setFromCamera(ndc, camera);
   if (chamberOpen) {
-    if (raycaster.intersectObjects([chipBox, chipBoxLid]).length) { claimChipBox(); return; }
-    if (spiceCrate && raycaster.intersectObjects([spiceCrate]).length) { takeSpiceDeal(); return; }
-    if (raycaster.intersectObjects(dyeBarrels).length) { setStatus(chamberStory.inspectDye()); beep(520, .2); return; }
-    if (raycaster.intersectObjects([ledger]).length) { setStatus(chamberStory.inspectLedger()); beep(620, .2); return; }
+    if (rayHit([chipBox, chipBoxLid])) { claimChipBox(); return; }
+    if (spiceCrate && rayHit([spiceCrate])) { takeSpiceDeal(); return; }
+    if (rayHit(dyeBarrels)) { setStatus(chamberStory.inspectDye()); beep(520, .2); return; }
+    if (rayHit([ledger])) { setStatus(chamberStory.inspectLedger()); beep(620, .2); return; }
   }
-  if (!chamberOpen && raycaster.intersectObjects([hatch, hatchRing, secretCrystal]).length) { toggleChamber(true); return; }
+  if (!chamberOpen && rayHit([hatch, hatchRing, secretCrystal])) { toggleChamber(true); return; }
   // 飛行／軌道模式點賭場建築直接進大廳：進廳原本只綁步行 explore.on 的 E 互動，飛行點了沒反應（2026-12-17 用戶親測）
-  if (!explore.on && !hallInside && !chamberOpen && raycaster.intersectObject(casinoProxy, false).length) { setExplore(true); hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true); }
+  if (!explore.on && !hallInside && !chamberOpen && rayHit([casinoProxy])) { setExplore(true); hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true); }
 });
 addEventListener('keydown', (event) => {
   if (casinoSys?.isOpen()) return;
@@ -2216,6 +2238,7 @@ const perfMergeStats = (() => {
       const inst = new THREE.InstancedMesh(items[0].geometry, grp.material, items.length);
       items.forEach((o, i) => inst.setMatrixAt(i, o.matrixWorld));
       inst.instanceMatrix.needsUpdate = true; inst.name = 'perf-instanced-cell';
+      inst.computeBoundingSphere(); // 規格要求：InstancedMesh 必算包圍球供剔除
       finishCell(inst, items); diag.instancedMeshes += items.length; diag.instancedCells++;
     }
     const rest = grp.items.filter(o => !removed.has(o));
@@ -2223,7 +2246,10 @@ const perfMergeStats = (() => {
     // 其餘同材質靜態件 → 合併 BufferGeometry（世界座標烘焙，屬性 position/normal/uv[/color]）
     const parts = rest.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       g.applyMatrix4(o.matrixWorld); return g; });
-    const attrs = ['position', 'normal', 'uv', 'color'].filter(a => parts.every(g => g.attributes[a]));
+    // 屬性精簡：材質無貼圖不帶 uv、無 vertexColors 不帶 color，省顯存與上傳。
+    const needUv = Boolean(grp.material.map || grp.material.bumpMap || grp.material.roughnessMap || grp.material.normalMap);
+    const attrs = ['position', 'normal', ...(needUv ? ['uv'] : []), ...(grp.material.vertexColors ? ['color'] : [])]
+      .filter(a => parts.every(g => g.attributes[a]));
     if (!attrs.includes('position')) continue;
     const total = parts.reduce((n, g) => n + g.attributes.position.count, 0);
     const merged = new THREE.BufferGeometry();
@@ -2245,14 +2271,38 @@ const perfMergeStats = (() => {
     `合併 ${diag.mergedMeshes}→${diag.mergedCells} 格、實例化 ${diag.instancedMeshes}→${diag.instancedCells} 格`);
   return diag;
 })();
-// 距離裁切：合併格中心距鏡頭 >340m 才隱藏（鳥瞰約 230m 不受影響），每 30 幀判一次。
+// 幀預算佇列：非急迫的逐件工作（裁切判定、LOD 切換）分攤到多幀，
+// 每幀最多 3 個 job 或 2ms，避免同一幀集中執行造成尖峰。
+const frameJobs = [];
+function enqueueFrameJob(fn) { frameJobs.push(fn); }
+function processFrameJobs() {
+  const start = performance.now();
+  let n = 0;
+  while (frameJobs.length && n < 3 && performance.now() - start < 2) { frameJobs.shift()(); n++; }
+}
+// 距離裁切：合併格中心距鏡頭 >340m 才隱藏（鳥瞰約 230m 不受影響），每 30 幀判一次，
+// 判定本身經幀預算佇列分片（每 job 16 格），不集中在同一幀。
 let perfCullFrame = 0;
 function updatePerfCellCulling() {
   if ((perfCullFrame++ % 30) !== 0) return;
-  for (const cell of perfMergeStats.cells) {
-    const d = camera.position.distanceTo(cell.userData.perfCell.center) - cell.userData.perfCell.radius;
-    cell.visible = d < 340;
+  const cells = perfMergeStats.cells;
+  for (let i = 0; i < cells.length; i += 16) {
+    const slice = cells.slice(i, i + 16);
+    enqueueFrameJob(() => {
+      for (const cell of slice) {
+        const d = camera.position.distanceTo(cell.userData.perfCell.center) - cell.userData.perfCell.radius;
+        cell.visible = d < 340;
+      }
+    });
   }
+  // 距離 LOD（遲滯 180/160m）：小裝飾遠距不可辨，隱藏省 calls；近距恢復。
+  // 只碰水晶燈與火盆火焰，不碰互動/碰撞/地標物件。
+  enqueueFrameJob(() => {
+    const far = camera.position.length() > 180, near = camera.position.length() < 160;
+    if (!far && !near) return;
+    for (const c of crystalLights) c.visible = near;
+    for (const b of braziers) if (b.flame) b.flame.visible = near;
+  });
 }
 
 const clock = new THREE.Clock();
@@ -2305,10 +2355,10 @@ function animate() {
   lastFrameAt = frameNow;
   const dt = Math.min(clock.getDelta(), .05);
   const t = clock.elapsedTime;
-  platform.position.y += (platformTarget - platform.position.y) * .045;
+  platform.position.y += (platformTarget - platform.position.y) * (1 - Math.exp(-2.8 * dt)); // 指數阻尼，幀率無關
   gates.forEach((gate, i) => {
     const target = state.gatesOpen && i % 2 === 0 ? 4.7 : 0;
-    gate.position.y += (target - gate.position.y) * .06;
+    gate.position.y += (target - gate.position.y) * (1 - Math.exp(-3.7 * dt));
   });
   if (mist.visible) mist.rotation.y = t * .035;
   windNow = windField.update(t, dt, state); // 統一風場：棕櫚／彩旗／橫幅／海風聲同源
@@ -2421,8 +2471,10 @@ function animate() {
   const shadowFocus = combat.on ? boss.worldPos() : focus;
   if (Math.hypot(sun.target.position.x - shadowFocus.x, sun.target.position.z - shadowFocus.z) > 3
       || Math.abs(sun.target.position.y - shadowFocus.y) > 3) {
-    sun.target.position.set(shadowFocus.x, shadowFocus.y, shadowFocus.z);
-    sun.position.set(shadowFocus.x + 45, shadowFocus.y + 70, shadowFocus.z + 25);
+    // 陰影相機 texel 對齊：焦點量化到 0.25m 網格，陰影邊緣不隨鏡頭微移爬行。
+    const sx = Math.round(shadowFocus.x / .25) * .25, sy = Math.round(shadowFocus.y / .25) * .25, sz = Math.round(shadowFocus.z / .25) * .25;
+    sun.target.position.set(sx, sy, sz);
+    sun.position.set(sx + 45, sy + 70, sz + 25);
     renderer.shadowMap.needsUpdate = true;
   }
   applySunIntensity(); // sun.intensity 單一寫入點：日夜／大廳／天氣在此合成，不逐幀覆蓋天氣演出
@@ -2442,6 +2494,7 @@ function animate() {
   }
   hitFeel.applyCamera(camera, dt);
   updatePerfCellCulling();
+  processFrameJobs(); // 幀預算：每幀最多 3 job / 2ms
   renderer.info.reset();
   lighting.render();
   if (!firstFrameReported) { // 第一幀真的畫出來才收 loading 畫面，下一幀淡出免閃爍

@@ -19,3 +19,28 @@
 - 靜態陰影 autoUpdate=false，機關/日夜才刷新。
 - renderer.info.autoReset=false 手動 reset，量測含後處理 pass。
 - FPS 逐級降檔遲滯：後處理→陰影減半→像素比，恢復不用重整。
+
+## 效能技法入 code（2026-12-18 補完）
+底檔已有（非本票新增，不重複宣稱）：FPS 逐級降檔遲滯、像素預算動態解析度
+（pixelBudgetCap）、合併格距離裁切 340m、靜態陰影 autoUpdate=false、
+renderer.info.autoReset=false、類別診斷、ACES。
+本票新增入 code：
+- raycast 粗篩：點擊拾取先以世界包圍球對射線距離篩除不可能命中者，
+  再做三角形級 intersect；raycaster.far=220。包圍球未穿過者不可能命中，
+  結果等價、優先序不變。
+- 幀預算佇列：裁切判定與 LOD 切換經 frameJobs 分攤，每幀最多 3 job / 2ms，
+  裁切判定每 job 16 格，不集中同一幀。
+- 距離 LOD（遲滯 180/160m）：水晶燈與火盆火焰遠距隱藏、近距恢復；
+  不碰互動/碰撞/地標。
+- 陰影相機 texel 對齊：陰影焦點量化 0.25m 網格，邊緣不爬行。
+- 指數阻尼：鐵盤/籠門 lerp 改 1-exp(-k·dt)，幀率無關。
+- 合併屬性精簡：材質無貼圖不帶 uv、無 vertexColors 不帶 color。
+- InstancedMesh computeBoundingSphere()（規格要求）。
+不適用（明寫理由）：
+- vertex welding：合併件多為程序化低面數幾何，焊接收益小且可能改變
+  硬邊法線觀感；待實機 tris 壓力證據再評估。
+- octree/BVH：點擊拾取已粗篩至個位數物件，碰撞走既有圓體/AABB，
+  實體量未達引入門檻。
+- bloom 預設開、霧/Mie：規格為選擇性 bloom，效能預算下不預設開。
+- voxel/transvoxel：地形非 voxel 分塊，無 LOD 接縫問題。
+未驗：新 calls/FPS/實機觀感未量，須實機讀 __F007_PERF__ 對照基線 763。
