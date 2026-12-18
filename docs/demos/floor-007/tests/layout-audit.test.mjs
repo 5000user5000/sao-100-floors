@@ -38,28 +38,38 @@ const indexSrc = src('index.html'), scenerySrc = src('scenery.js'),
   check('audience no double-ring loop', !scenerySrc.includes('per * 2'));
 }
 
-// 2) 外圈高度：白屋＋密度房屋位置地形壓平（廣場 r92 內 h=-0.18，不穿屋）
+// 2) 外圈高度＋分層次序：鬥技場 r<=35.6 → 走巷 → 市集 r~40-52
+//    → 房屋 r62-90（市集外側、山體之前）→ 山體；南北軸線清空、內圈無建築
 {
   const field = createTerrainField();
-  const outer = [[56, -52], [72, -44], [40, -66], [-56, -52], [-72, -44], [-40, -66],
-    [56, 52], [72, 44], [40, 68], [-56, 52], [-72, 44], [-40, 68], [82, 6], [-82, 6]];
-  const worst = Math.max(...[...outer, ...HOUSE_LAYOUT.map((h) => [h.x, h.z])]
+  const worst = Math.max(...[...OUTER_HOUSES, ...HOUSE_LAYOUT.map((h) => [h.x, h.z])]
     .map(([x, z]) => field.heightAt(x, z)));
   check('outer houses terrain flat', worst < 0.5, `worst h=${worst.toFixed(2)}`);
   check('mountain still rises outside plaza', field.heightAt(110, 0) > 5,
     `h(110,0)=${field.heightAt(110, 0).toFixed(1)}`);
+  check('outer houses count 34 eco 23', OUTER_HOUSES.length === 34
+    && OUTER_HOUSES.filter((_, i) => i % 3 !== 2).length === 23,
+    `n=${OUTER_HOUSES.length}`);
+  const houseR = OUTER_HOUSES.map(([x, z]) => Math.hypot(x, z));
+  const stallR = [...RING_STALLS.map(([x, z]) => Math.hypot(x, z)), 40, Math.hypot(33, 40)]; // 含南排 z40
+  check('layer order arena<alley<market<alley<houses<mountain',
+    35.6 < Math.min(...stallR) && Math.max(...stallR) < Math.min(...houseR)
+    && Math.max(...houseR) < 92,
+    `stall r${Math.min(...stallR).toFixed(1)}-${Math.max(...stallR).toFixed(1)} house r${Math.min(...houseR).toFixed(1)}-${Math.max(...houseR).toFixed(1)}`);
+  check('inner arena clear of houses', Math.min(...houseR) > 60);
+  check('north/south entrance axes clear', OUTER_HOUSES.every(([x]) => Math.abs(x) >= 40),
+    `min|x|=${Math.min(...OUTER_HOUSES.map(([x]) => Math.abs(x)))}`);
 }
 
 // 3) 棕櫚房屋重疊：場景棕櫚幹距所有房屋 >7m；植被取樣排除房屋 footprint
 {
-  const houses = [...HOUSE_LAYOUT.map((h) => [h.x, h.z]),
-    [56, -52], [72, -44], [40, -66], [-56, -52], [-72, -44], [-40, -66],
-    [56, 52], [72, 44], [40, 68], [-56, 52], [-72, 44], [-40, 68], [82, 6], [-82, 6]];
+  const houses = [...HOUSE_LAYOUT.map((h) => [h.x, h.z]), ...OUTER_HOUSES];
   let min = Infinity;
   for (const [px, pz] of PALM_LAYOUT) for (const [hx, hz] of houses)
     min = Math.min(min, Math.hypot(px - hx, pz - hz));
   check('palm-house trunk clearance', min > 7, `min=${min.toFixed(1)}m`);
   check('veg sample excludes houses', terrainSrc.includes('植被不入房屋 footprint'));
+  check('veg exclusion legacy-only (no seed drift)', terrainSrc.includes('buildings.slice(0, eco ? 10 : 14)'));
 }
 
 // 4) 樓梯頂隱形牆：走廊全寬 halfW、高台頂地面全寬、門面仍封
@@ -115,6 +125,7 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     if (d < a.r + b.r) hits.push(`${a.id}<->${b.id} ${d.toFixed(2)}<${(a.r + b.r).toFixed(2)}`);
   }
   check('layout footprints no overlap', hits.length === 0, `checked=${items.length} hits=${hits.join(';') || 0}`);
+  check('layout items 62 (white4+palm8+outer34+stall16)', items.length === 62, `n=${items.length}`);
   check('palm layout keeps 8 points', PALM_LAYOUT.length === 8, `n=${PALM_LAYOUT.length}`);
   check('wall stain at platform south face', scenerySrc.includes('-63.92') && !scenerySrc.includes('-43.92'));
   check('map casino coord synced -78', indexSrc.includes("[0,-78,'賭場'") && indexSrc.includes('pz=-78'));
