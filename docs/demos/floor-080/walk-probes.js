@@ -34,6 +34,7 @@ const blocking = [
   ["B8", "風道圓筒外壁", [60, -530, 0], [0, -1]],
   ["B8", "百葉塔", [-560, -464.5, 0.35], [0, -1]],
   ["B8", "主軸廣場擋牆", [-118, -311, 1], [-1, 0]],
+  ["B9", "餘燼亭東側木長椅", [45.22, 846.7, 0.4], [0, -1], "餘燼亭木長椅"],
   ["B10", "西側防風擋板", [-168, -247.5, 0], [0, -1]],
 ];
 
@@ -60,10 +61,11 @@ export const repairedPassages = [
   ["A8", "中央鋼柱東繞行", [[43, 46.5, 0], [46.6, 43.3, 0], [51, 39.37, 0]]],
   ["A8", "中央鋼柱西繞行", [[-43, 46.5, 0], [-46.6, 43.3, 0], [-51, 39.37, 0]]],
   ["A13", "登階塔出口與聯絡坡", [[-747.1, 487.5, 1.2], [-745.2, 492.3, 1.2], [-743.5, 496.7, 0.8]]],
+  ["C2", "L-07 孤立主桁檢修拱門", [[235, -124, 0], [235, -130, 0], [235, -136, 0]]],
 ];
 
 export function runWalkProbe(probe, player, advance, solidAt, hitAt, eyeHeight, speed) {
-  const [id, name, start, direction] = probe;
+  const [id, name, start, direction, expectedHit] = probe;
   const [x, z, y] = start;
   const length = Math.hypot(...direction);
   const dx = direction[0] / length, dz = direction[1] / length;
@@ -81,5 +83,6 @@ export function runWalkProbe(probe, player, advance, solidAt, hitAt, eyeHeight, 
   }
   const progress = (player.pos.x - x) * dx + (player.pos.z - z) * dz;
   return { id, name, start, direction, target: [x + 3 * dx, z + 3 * dz, y], actual: player.pos.toArray(),
-    progress, hits: [...hits], blocked: hits.size > 0 && progress >= 0.1 && progress < 2.9, rise, fell, penetrated };
+    progress, hits: [...hits], blocked: (expectedHit ? hits.has(expectedHit) : hits.size > 0) &&
+      progress >= 0.1 && progress < 2.9, rise, fell, penetrated };
 }

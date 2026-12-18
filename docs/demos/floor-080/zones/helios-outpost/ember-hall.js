@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ctx, scene } from "../../core/ctx.js?v=f1a";
 import { TD_GLASS, TD_LIGHT, tdAttachLight } from "../../lighting.js?v=f1a";
 import { makeSurfaceMat, pbrMats } from "../../materials.js?v=f1a";
-import { tdHallAddBox, tdHallAddStoves, tdHallClear } from "../../collision.js?v=f1a";
+import { addCollider, tdHallAddBox, tdHallAddStoves, tdHallClear } from "../../collision.js?v=f1a";
 
 // TD-4l：餘燼亭室內大廳尺寸總表（map (x, y) = Three.js (x, -z)；y_abs 為絕對高度，townY = 0.4）
 const HALL = {
@@ -969,10 +969,17 @@ function buildHallProps() {
   smallBoard.position.set(22.93, 1.7, 837.0);
   smallBoard.rotation.y = -Math.PI / 2;
 
-  // --- 碰撞：櫃台、長桌、軍用箱、油桶、工具箱（長椅、矮座、麻袋、管路不擋）---
+  // 碰撞：櫃台、長桌、長椅、軍用箱、油桶和工具箱。矮座、麻袋與管路留給分區打磨。
   tdHallAddBox(L.x0, L.x1, L.y0, L.y1);
   tdHallAddBox(S.x0, S.x1, S.y0, S.y1);
   for (const it of TD_HALL_PLAN.items) {
+    if (it.kind === "bench") {
+      addCollider("hall", {
+        kind: "box", label: "餘燼亭木長椅", cx: it.x, cz: -it.my, yaw: -it.ry,
+        hx: it.fw / 2, hz: it.fd / 2, zMin: HALL.wallBot, zMax: HALL.wallBot + 0.45,
+      });
+      continue;
+    }
     if (!["table", "barrel", "toolbox"].includes(it.kind) && !(it.kind === "mil" && it.dy === 0)) continue;
     const hx = it.fw * 0.5, hz = it.fd * 0.5, c = Math.abs(Math.cos(it.ry)), sn = Math.abs(Math.sin(it.ry));
     const ex = c * hx + sn * hz, ez = sn * hx + c * hz;
