@@ -1287,12 +1287,45 @@ capPerfEl.onclick = () => togglePerfHud();
 
 // ---- 地圖介面（M）：拓撲示意＋地標＋玩家位置，中英（2026-12-17 用戶要求）----
 const mapUI=(()=>{const el=document.createElement('div');el.id='f007Map';el.style.cssText='position:fixed;inset:0;display:none;place-items:center;background:rgba(4,18,24,.72);z-index:60';el.innerHTML='<div style="display:grid;gap:10px;place-items:center"><canvas width="640" height="640" style="max-width:92vw;max-height:82vh;background:#0b2a33;border:2px solid #d9b45b;border-radius:12px"></canvas><div id="f007SkyTime" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:92vw" role="group" aria-label="天空時間"><button data-sky-time="morning" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🌅 早上</button><button data-sky-time="noon" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">☀️ 中午</button><button data-sky-time="golden" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🌇 黃昏</button><button data-sky-time="night" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🌙 夜晚</button><button data-sky-time="live" style="min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🕐 實時 LIVE</button></div><button id="f007MapLife" style="min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🍲 生活技能・稀有魚圖鑑</button></div>';document.body.appendChild(el);const cv=el.querySelector('canvas'),ctx=cv.getContext('2d');let open=false;
-const LM=[[.72,.38,'萊克西奧','Lexio'],[.30,.72,'沃爾普塔','Volupta'],[.24,.24,'特里布拉','Tribra'],[.38,.16,'哈林森林','Harin Forest'],[.75,.35,'轉移門','Teleport Gate']];
-function draw(){const en=window.__F007_MENU__?.lang==='en';ctx.clearRect(0,0,640,640);ctx.strokeStyle='#d9b45b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(320,320,290,0,7);ctx.stroke();ctx.fillStyle='#e8f4f2';ctx.font='bold 26px sans-serif';ctx.fillText(en?'Floor 7 Map (M to close)':'第 7 層地圖（M 關閉）',24,42);
-ctx.strokeStyle='rgba(217,180,91,.55)';ctx.lineWidth=5;ctx.beginPath();LM.slice(0,4).forEach(([x,y],i)=>i?ctx.lineTo(x*640,y*640):ctx.moveTo(x*640,y*640));ctx.stroke();
-LM.forEach(([x,y,zh,enN],i)=>{ctx.fillStyle=i===4?'#7ee0c3':'#ffd977';ctx.beginPath();ctx.arc(x*640,y*640,i===4?7:10,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='18px sans-serif';ctx.fillText(en?enN:zh,x*640+14,y*640+6);});
-const px=explore.on?explore.pos.x:camera.position.x,pz=explore.on?explore.pos.z:camera.position.z;const mx=Math.max(20,Math.min(620,(px/400+.5)*640)),my=Math.max(20,Math.min(620,(pz/400+.5)*640)); // 與地標同一拓撲比例：世界400m→640px
-                ctx.fillStyle='#ff5a5a';ctx.beginPath();ctx.arc(mx,my,9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(en?'You':'你',mx+13,my+6);}
+// 真座標投影：世界 x 東、z 南（北=-z 上），等比縮放，涵蓋迷宮塔(-150,-30)至萊克西奧(128,-118)。
+const MAP_EXT=380, MAP_CX=-10, MAP_CZ=-25, MAP_S=640/MAP_EXT;
+const proj=(x,z)=>[320+(x-MAP_CX)*MAP_S,320+(z-MAP_CZ)*MAP_S];
+const LM=[[128,-118,'萊克西奧','Lexio','🏘️'],[-107,-98,'特里布拉','Tribra','🏘️'],[-60,-150,'哈林森林','Harin Forest','🌲'],
+[0,-58,'賭場','Casino','🎰'],[0,0,'鬥技場','Arena','🏟️'],[-150,-30,'迷宮塔','Labyrinth Tower','🗼'],
+[0,58,'轉移門','Teleport Gate','🌀']]; // 轉移門無場景物件，暫置出生入口 (0,58) provisional
+let coastCache=null;
+function drawCoast(){ // 海岸線：heightAt>海平面 -0.38 為陸，8m 網格快取一次（量測 2304 點約 44ms）
+  coastCache=document.createElement('canvas');coastCache.width=coastCache.height=640;
+  const c=coastCache.getContext('2d');c.fillStyle='#123a4a';c.fillRect(0,0,640,640);
+  const cell=8*MAP_S;
+  for(let x=MAP_CX-MAP_EXT/2;x<MAP_CX+MAP_EXT/2;x+=8)for(let z=MAP_CZ-MAP_EXT/2;z<MAP_CZ+MAP_EXT/2;z+=8){
+    if(terrainFx.heightAt(x,z)<=-0.38)continue;
+    const [mx,my]=proj(x,z);c.fillStyle='#2e5d4b';c.fillRect(mx-cell/2,my-cell/2,cell+1,cell+1);
+  }
+}
+function draw(){const en=window.__F007_MENU__?.lang==='en';ctx.clearRect(0,0,640,640);
+if(!coastCache)drawCoast();ctx.drawImage(coastCache,0,0);
+// 道路：南北大道、順風/逆風路線（terrain ROUTES 真座標）、南棧道、外圈步道 r95.5
+ctx.strokeStyle='rgba(232,220,190,.85)';ctx.lineCap='round';
+const road=(pts,w)=>{ctx.lineWidth=w;ctx.beginPath();pts.forEach(([x,z],i)=>{const[mx,my]=proj(x,z);i?ctx.lineTo(mx,my):ctx.moveTo(mx,my);});ctx.stroke();};
+road([[0,58],[0,-44]],5);road([[26,34],[30,52],[18,66],[-20,66]],3);road([[-30,-34],[-52,-58],[-72,-82],[-88,-104]],3);
+road([[-42,62],[42,62]],3);
+ctx.lineWidth=3;ctx.beginPath();const[ocx,ocy]=proj(0,0);ctx.arc(ocx,ocy,95.5*MAP_S,0,7);ctx.stroke();
+// 可玩邊界對齊：MAP_R=113 真半徑圓（舊圖 290px 假圓與邊界無關）
+ctx.strokeStyle='#d9b45b';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.beginPath();ctx.arc(ocx,ocy,MAP_R*MAP_S,0,7);ctx.stroke();ctx.setLineDash([]);
+ctx.fillStyle='#e8f4f2';ctx.font='bold 26px sans-serif';ctx.fillText(en?'Floor 7 Map (M to close)':'第 7 層地圖（M 關閉）',24,42);
+ctx.font='18px sans-serif';ctx.fillText('N ↑',596,42);
+LM.forEach(([x,z,zh,enN,icon])=>{const[mx,my]=proj(x,z);ctx.font='22px sans-serif';ctx.fillText(icon,mx-11,my+8);
+ctx.fillStyle='#fff';ctx.font='16px sans-serif';ctx.fillText(en?enN:zh,mx+14,my+6);});
+// 紅點朝向：forward=(-sin yaw,-cos yaw)，地圖 dy 同 z 向；非步行用相機朝向
+const px=explore.on?explore.pos.x:camera.position.x,pz=explore.on?explore.pos.z:camera.position.z;
+const[mx,my]=proj(px,pz);
+let fx,fz;
+if(explore.on){fx=-Math.sin(explore.yaw);fz=-Math.cos(explore.yaw);}
+else{const d=new THREE.Vector3();camera.getWorldDirection(d);const l=Math.hypot(d.x,d.z)||1;fx=d.x/l;fz=d.z/l;}
+ctx.fillStyle='#ff5a5a';ctx.beginPath();ctx.arc(mx,my,8,0,7);ctx.fill();
+ctx.strokeStyle='#ff5a5a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(mx,my);ctx.lineTo(mx+fx*22,my+fz*22);ctx.stroke();
+ctx.fillStyle='#fff';ctx.font='16px sans-serif';ctx.fillText(en?'You':'你',mx+13,my+6);}
 function toggle(v){open=v??!open;el.style.display=open?'grid':'none';if(open)draw();}
 el.addEventListener('click',()=>toggle(false));el.querySelector('#f007MapLife').addEventListener('click',e=>{e.stopPropagation();toggle(false);lifeSkills.openPanel();});el.querySelectorAll('[data-sky-time]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();window.__F007_SKY_TIME__?.(b.dataset.skyTime);}));
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)toggle();if(e.code==='Escape'&&open)toggle(false);});
