@@ -7,7 +7,7 @@ hp_bars: 6
 archetype: "巨獸"
 recommended_raid_size: 42
 weaknesses: ["打擊（立身時腹甲）", "突刺（碑座與背甲接縫）"]
-last_attack_bonus: "暫定：天青無字碑殘片（v0.3 定案）"
+last_attack_bonus: "韶華團牌（見 items/item-f046-shaohua-round-shield.md）"
 ai_assisted: true
 ai_role: "AI 協助參照既有樓層整理階段機制與機讀欄位；概念、風格與數值方向由層主決定並審校"
 human_curator: "@olivervvvv"
@@ -106,4 +106,4 @@ phase2_switch_window:
 ## 5. 掉落物與 LA 獎勵
 
 - **常規掉落**：v0.3 補齊（預計與 Act V 素材階梯「琳達斯溫泉淬火鋼」等串接）。
-- **Last Attack Bonus**：暫定「天青無字碑殘片」，外觀與數值 v0.3 定案。
+- **Last Attack Bonus**：「天青無字碑殘片」與「贔屓中央背甲」，交由霍廣與湯淬谷鐵匠製成全服唯一的 **韶華團牌** — 第五幕頂階主坦盾，帶緩慢自我修復（潮濕環境被動回復、溫泉加速、上限 90%）。完整規格見 [`items/item-f046-shaohua-round-shield.md`](./items/item-f046-shaohua-round-shield.md)。
