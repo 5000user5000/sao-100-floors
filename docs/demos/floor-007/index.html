@@ -796,7 +796,7 @@ for (let i = 0; i < 8; i++) {
 const { group: casino, crystalLights } = buildCasino(THREE, mat, mesh);
 scene.add(casino);
 // 飛行點擊 proxy：只 raycast 一個不可見八角柱，不掃賭場群組全部 mesh（點擊卡頓修復）
-const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), new THREE.MeshBasicMaterial({ visible: false }));
+const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })); // DoubleSide：鏡頭在 proxy 內時背面不被剔除
 casinoProxy.position.set(0, 9, -78); casinoProxy.name = 'casino-click-proxy'; casinoProxy.userData.pickProxy = true; // material invisible、object visible：rayHit 不可因 visible 檢查擋 proxy
 scene.add(casinoProxy);
 buildHouses(THREE, mat, mesh, scene);
@@ -3118,8 +3118,9 @@ function animate() {
   const shadowFocus = combat.on ? boss.worldPos() : focus;
   if (Math.hypot(sun.target.position.x - shadowFocus.x, sun.target.position.z - shadowFocus.z) > 3
       || Math.abs(sun.target.position.y - shadowFocus.y) > 3) {
-    // 陰影相機 texel 對齊：焦點量化到 0.25m 網格，陰影邊緣不隨鏡頭微移爬行。
-    const sx = Math.round(shadowFocus.x / .25) * .25, sy = Math.round(shadowFocus.y / .25) * .25, sz = Math.round(shadowFocus.z / .25) * .25;
+    // 陰影相機 texel 對齊：焦點量化到 0.3125m 網格（陰影框 160m/2048=0.078125m texel 的 4 倍，
+    // 1024 時 texel 0.15625m 的 2 倍，兩檔皆整數 texel），陰影邊緣不隨鏡頭微移爬行。
+    const sx = Math.round(shadowFocus.x / .3125) * .3125, sy = Math.round(shadowFocus.y / .3125) * .3125, sz = Math.round(shadowFocus.z / .3125) * .3125;
     sun.target.position.set(sx, sy, sz);
     const so = state.skySunOffset || [45, 70, 25]; sun.position.set(sx + so[0], sy + so[1], sz + so[2]); // 天空時間太陽方位
     renderer.shadowMap.needsUpdate = true;
@@ -3129,7 +3130,7 @@ function animate() {
   const sprinting = explore.on && (explore.keys.has('ShiftLeft') || explore.keys.has('ShiftRight')) && explore.lastDist > 0;
   const targetFov = combat.on ? 68 : sprinting ? 64 : 55;
   if (!introActive && Math.abs(camera.fov - targetFov) > .05) {
-    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6);
+    camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6 * dt));
     camera.updateProjectionMatrix();
   }
   // 微震：暫時偏移渲染，渲染後還原，軌道／跟拍基準不漂移。

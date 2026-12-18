@@ -552,6 +552,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     cobaltC = new THREE.Color(0x2e5f9e), terraC = new THREE.Color(0xb56545);
   const facadeStats = { windowFrames: 0, shutters: 0, balconies: 0, porches: 0, cornices: 0, bands: 0, plaques: 0, pots: 0, laundry: 0 };
   for (const b of buildings) {
+    const facadeRng = seededRng(TERRAIN_SEED + ':facade-detail:' + b.x + ',' + b.z); // 立面細節逐棟子種子（修作用域：舊版引用上一迴圈變數，ReferenceError）
     const front = b.d / 2;
     // 屋簷線腳＋簷下陰影帶：主體頂部整圈，陰影帶在線腳下方貼牆
     F.stone.push({ ...local(b, 0, b.h - 0.32, 0), sx: b.w + 0.55, sy: 0.34, sz: b.d + 0.55, color: stoneC });
@@ -625,6 +626,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     winByBuilding.get(best).push(w);
   }
   for (const [b, wins] of winByBuilding) {
+    const facadeRng = seededRng(TERRAIN_SEED + ':facade-window:' + b.x + ',' + b.z); // 窗框百葉逐棟子種子（同作用域修）
     const front = b.d / 2;
     for (const w of wins) {
       F.stone.push({ ...local(b, w.bx, w.by, front + 0.03), sx: 1.08, sy: 1.48, sz: 0.1, color: stoneC });
