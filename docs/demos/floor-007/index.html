@@ -723,11 +723,29 @@ const floor = mesh(new THREE.CircleGeometry(21, 72), mat.arenaSand, 0, 0.02, 0, 
 floor.rotation.x = -Math.PI / 2;
 const ditch = mesh(new THREE.RingGeometry(21, 23.2, 72), mat.water, 0, 0.06, 0, arena);
 ditch.rotation.x = -Math.PI / 2;
+// 看台四入口（東/南/西/北）：看台幾何留缺口，唔再係睇得到入唔到嘅整圈牆。
+// RingGeometry 角度映射 (cos,sin)->(x,-z)；Cylinder 映射 x=sin,z=cos。缺口半寬約 3m。
+const STAND_GAP = .105;
 for (let tier = 0; tier < 3; tier++) {
   const r = 25 + tier * 3.4;
-  mesh(new THREE.CylinderGeometry(r + 1.7, r + 1.7, 1.15, 72, 1, true), mat.stone, 0, 1 + tier * 1.25, 0, arena);
-  const tread = mesh(new THREE.RingGeometry(r, r + 3.4, 72), mat.stone, 0, 1.58 + tier * 1.25, 0, arena);
-  tread.rotation.x = -Math.PI / 2;
+  for (let q = 0; q < 4; q++) {
+    const a0 = q * Math.PI / 2 + STAND_GAP, len = Math.PI / 2 - STAND_GAP * 2;
+    mesh(new THREE.CylinderGeometry(r + 1.7, r + 1.7, 1.15, 28, 1, true, a0, len), mat.stone, 0, 1 + tier * 1.25, 0, arena);
+    const tread = mesh(new THREE.RingGeometry(r, r + 3.4, 28, 1, -a0 - len, len), mat.stone, 0, 1.58 + tier * 1.25, 0, arena);
+    tread.rotation.x = -Math.PI / 2;
+  }
+}
+// 入口門框＋水溝橋板：四入口外口/內口立柱橫樑，橋板跨水溝 (r21-23.2) 入鬥技場面。
+for (let q = 0; q < 4; q++) {
+  const a = q * Math.PI / 2, dx = Math.sin(a), dz = Math.cos(a), px = dz, pz = -dx;
+  for (const rr of [35.6, 24.6]) for (const s of [-1, 1])
+    mesh(new THREE.BoxGeometry(.8, 5.2, .8), mat.white, dx * rr + px * 3.1 * s, 2.6, dz * rr + pz * 3.1 * s, arena);
+  for (const rr of [35.6, 24.6]) {
+    const lintel = mesh(new THREE.BoxGeometry(7, .7, .9), mat.cobalt, dx * rr, 5.4, dz * rr, arena);
+    lintel.rotation.y = a;
+  }
+  const bridge = mesh(new THREE.BoxGeometry(4.6, .22, 4.4), mat.wood ?? mat.stone, dx * 22.1, .32, dz * 22.1, arena);
+  bridge.rotation.y = a;
 }
 // 八個放射出口：拱門框＋藍頂。
 for (let i = 0; i < 8; i++) {
@@ -792,7 +810,7 @@ const gates = [];
 for (let i = 0; i < 4; i++) {
   const a = i * Math.PI / 2;
   const gate = new THREE.Group();
-  gate.position.set(Math.cos(a) * 20.2, 0, Math.sin(a) * 20.2);
+  gate.position.set(Math.cos(a) * 20.2, 2.7, Math.sin(a) * 20.2); // 籠門升起開啟：四入口直通鬥技場面，唔擋玩家
   gate.rotation.y = -a + Math.PI / 2;
   const bars = new THREE.InstancedMesh(new THREE.CylinderGeometry(.07, .07, 4.6, 8), mat.iron, 9);
   { const d = new THREE.Object3D(); for (let bar = -4; bar <= 4; bar++) { d.position.set(bar * .55, 2.3, 0); d.updateMatrix(); bars.setMatrixAt(bar + 4, d.matrix); } }
@@ -1004,9 +1022,15 @@ function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) <
     if (x < -11.6 || x > 11.6 || z < -48.6 || z > -31.2) return true;
     return chamberColliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad);
   }
+  // 賭場門口走廊缺口：高台頂門前 (z-47.2..-43.5, |x|<1.9) 可達，唔被主體圓碰撞封死門口。
+  if (Math.abs(x) < 1.9 && z < -43.5 && z > -47.2) return false;
+  // 高台本體 (x±15, z-72..-44) 碰撞：唔可由側面穿入高台；大石階走廊 (|x|<4.4) 除外。
+  if (Math.abs(x) < 15.35 && z < -43.65 && z > -72.35 && !(Math.abs(x) < 4.4 && z > -44.6)) return true;
+  // 大石階兩側欄牆 (x=±4.8) 碰撞。
+  if (Math.abs(Math.abs(x) - 4.8) < .6 && z < -34.5 && z > -43.6) return true;
   if (colliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad)) return true;
   if (boxColliders.some(b => { const dx = x - b.x, dz = z - b.z, co = Math.cos(-b.ry), si = Math.sin(-b.ry); return Math.abs(dx * co - dz * si) < b.hw + pad && Math.abs(dx * si + dz * co) < b.hd + pad; })) return true;
-  return typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad);
+  return (typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad)) || Math.hypot(x - 6.8, z + 39.5) < .75 + pad; // 情報販子阿爾戈同其他 NPC 一樣有碰撞
 }
 function exploreBlocked(x, z) {
   if (inTower) { // 護欄內活動，不出塔頂面
@@ -1016,10 +1040,11 @@ function exploreBlocked(x, z) {
   if (hallInside && Math.abs(x - HALL.cx) < 13 && Math.abs(z - HALL.cz) < 10) return pointBlocked(x, z, .35); if (chamberOpen) return pointBlocked(x, z, .35);
   const r = Math.hypot(x, z);
   if (r > 84) return true;
-  const inRing = r > 20.4 && r < 37.2;
-  const avenueGap = Math.abs(x) < 5.2 && z < -18;
-  const southGap = Math.abs(x) < 4.2 && z > 18;
-  if (inRing && !avenueGap && !southGap) return true;
+  // 看台帶 (r24.6-35.6) 只擋看台本體，四入口走廊 (南北 |x|<2.7、東西 |z|<2.7) 通行；
+  // 水溝/看台後/拱門圈唔再整圈隱形牆封死，睇得到嘅空間入得到。
+  const inStands = r > 24.6 && r < 35.6;
+  const entrance = Math.abs(x) < 2.7 || Math.abs(z) < 2.7;
+  if (inStands && !entrance) return true;
   return pointBlocked(x, z, .35);
 }
 function setExplore(on) {
@@ -1086,9 +1111,21 @@ function updateExplore(dt) {
   const dz = (-cos * fwd - sin * side) * speed;
   // 分軸移動＋碰撞：撞牆沿牆滑移，不卡死（金標準鐵律 1 的第一步）。
   const prevX = explore.pos.x, prevZ = explore.pos.z;
-  const stuckInCollider = exploreBlocked(explore.pos.x, explore.pos.z); if (hallInside && stuckInCollider) { explore.pos.set(HALL.cx, HALL.cy + 1.7, HALL.spawnZ); } // 陷碰撞直接回出生點，防永久卡死（2026-12-17 用戶分支版仍無法行走）
-  if (!exploreBlocked(explore.pos.x + dx, explore.pos.z)) explore.pos.x += dx;
-  if (!exploreBlocked(explore.pos.x, explore.pos.z + dz)) explore.pos.z += dz;
+  // 陷碰撞脫困：螺旋搜尋最近可走點推出，唔再永久卡死/只限大廳傳送。
+  if (exploreBlocked(explore.pos.x, explore.pos.z)) {
+    let freed = false;
+    for (let rad = .2; rad <= 3 && !freed; rad += .2) for (let i = 0; i < 16 && !freed; i++) {
+      const a = i / 16 * Math.PI * 2, nx = explore.pos.x + Math.cos(a) * rad, nz = explore.pos.z + Math.sin(a) * rad;
+      if (!exploreBlocked(nx, nz)) { explore.pos.x = nx; explore.pos.z = nz; freed = true; }
+    }
+    if (!freed && hallInside) explore.pos.set(HALL.cx, HALL.cy + 1.7, HALL.spawnZ);
+  }
+  // 分步移動 (每步 <=0.18m)：快走/幀率抖動唔穿薄碰撞體，分軸沿牆滑移。
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .18));
+  for (let s = 0; s < steps; s++) {
+    if (!exploreBlocked(explore.pos.x + dx / steps, explore.pos.z)) explore.pos.x += dx / steps;
+    if (!exploreBlocked(explore.pos.x, explore.pos.z + dz / steps)) explore.pos.z += dz / steps;
+  }
   // 材質腳步聲：依落點地表切換（水溝水花／泥濘黏響／木棧道／石地／沙地）。
   if (typeof combat !== 'undefined' && combat.on && typeof boss !== 'undefined') { const pushed = dragonPush(explore.pos, boss.worldPos(), boss.state.fsm); if (pushed && !exploreBlocked(pushed.x, pushed.z)) { explore.pos.x = pushed.x; explore.pos.z = pushed.z; } } // 龍身推擠，飛行俯衝不推
   explore.lastDist = Math.hypot(explore.pos.x - prevX, explore.pos.z - prevZ);
@@ -1103,8 +1140,9 @@ function updateExplore(dt) {
   const onAvenue = Math.abs(explore.pos.x) < 6 && explore.pos.z < -33 && explore.pos.z > -44;
   const onBoardwalk = Math.abs(explore.pos.z - 62) < 2.6 || (Math.abs(explore.pos.x) < 2.6 && explore.pos.z > 46 && explore.pos.z < 62);
   // 賭場大石階貼合：z -35→-44.6 平滑爬升 0.55→4.0m（高台前停步，碰撞圓擋主體）。
-  const stair = Math.abs(explore.pos.x) < 4.4 && explore.pos.z < -35
-    ? .55 + Math.min(1, (-35 - explore.pos.z) / 9.6) * 3.45 : 0;
+  // 大石階貼合幾何：底階前緣 z=-34.9 頂 y=.55(大道面)，頂階 z=-43.4 頂 y=4(高台面)，線性對齊唔沉腳/浮空。
+  const stair = Math.abs(explore.pos.x) < 4.4 && explore.pos.z < -34.9
+    ? .55 + Math.min(1, (-34.9 - explore.pos.z) / 8.5) * 3.45 : 0;
   // 落地貼地：核心台地 heightAt=-0.18 為基準，地形起伏以 +0.18 歸零後與大道/棧道/石階取高。
   const terrainLift = chamberOpen ? 0 : Math.max(0, (terrainFx?.heightAt?.(explore.pos.x, explore.pos.z) ?? -0.18) + 0.18);
   const inCasinoHall = hallInside; const groundEyeY = inTower ? TOWER_TOP.floorY + 1.7 : inCasinoHall ? HALL.cy + 1.7 : chamberOpen ? -16.8 : 1.7 + Math.max(onAvenue ? .55 : 0, onBoardwalk ? .4 : 0, stair, terrainLift);
@@ -2033,7 +2071,7 @@ const colliderDebug = (() => {
     group.add(new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: .9 })));
   };
   for (const c of colliders) line(Array.from({ length: 28 }, (_, i) => { const a = i / 28 * Math.PI * 2; return [c.x + Math.cos(a) * (c.r + .35), c.z + Math.sin(a) * (c.r + .35)]; }), 0x37d67a);
-  for (const b of boxColliders) line([[b.x - b.hw - .35, b.z - b.hd - .35], [b.x + b.hw + .35, b.z - b.hd - .35], [b.x + b.hw + .35, b.z + b.hd + .35], [b.x - b.hw - .35, b.z + b.hd + .35]], 0xff9f43);
+  for (const b of boxColliders) { const co = Math.cos(b.ry), si = Math.sin(b.ry); line([[-1,-1],[1,-1],[1,1],[-1,1]].map(([sx,sz]) => { const lx = sx * (b.hw + .35), lz = sz * (b.hd + .35); return [b.x + lx * co - lz * si, b.z + lx * si + lz * co]; }), 0xff9f43); } // 除錯框跟 OBB 旋轉，唔再畫錯位軸對齊框
   for (const n of NPCS) line(Array.from({ length: 20 }, (_, i) => { const a = i / 20 * Math.PI * 2; return [n.x + Math.cos(a) * 1.1, n.z + Math.sin(a) * 1.1]; }), 0x54c8ff);
   line(Array.from({ length: 72 }, (_, i) => { const a = i / 72 * Math.PI * 2; return [Math.cos(a) * 37.2, Math.sin(a) * 37.2]; }), 0xff5a5a);
   line(Array.from({ length: 72 }, (_, i) => { const a = i / 72 * Math.PI * 2; return [Math.cos(a) * 84, Math.sin(a) * 84]; }), 0xff5a5a);
