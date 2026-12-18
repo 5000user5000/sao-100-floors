@@ -2,15 +2,15 @@
 floor: 36
 name_zh: "第 36 層：雙圖驛霧河測繪"
 name_en: "Floor 36: Twin-Map Ford & the Fog River Survey"
-status: "review"
-floor_keeper: "community-open"
+status: "draft"
+floor_keeper: "@roblox01011"
 pioneer_draft: "@roblox01011"
 canon_anchor: false
 diameter_km: 6.5
 recommended_level: "49-53"
 biome: "霧河淺峽與河階、雙圖驛渡口市集、白牆紅瓦與河石地基、測繪塔、三十六座路線標石與水位標尺、測繪迷宮"
 ai_assisted: true
-ai_role: "人類定方向（承第35層地圖接口、全面原創、不冒充正典）；AI 協助擴寫樓層/NPC/任務/Boss並對齊計畫數值，待逐字審校後再對外送出"
+ai_role: "人類定方向（承第35層地圖接口、全面原創、不冒充正典）；AI 協助擴寫樓層/NPC/任務/Boss並對齊計畫數值，已由本人逐字審校"
 human_curator: "@roblox01011"
 ---
 
