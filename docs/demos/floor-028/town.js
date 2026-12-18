@@ -135,6 +135,22 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
     put(M.beam, boxG(W, 0.2, 0.36, 0.4, 1.6), at(F, 0, ridgeY + 0.16, 0));
     return ridgeY;
   }
+  /** 四坡（廡殿）屋頂：屋脊沿 x，兩端也斜下來；回傳屋脊高度。屋面上下兩面都畫（從屋簷底下看也不會破）。 */
+  function hipRoof(F, w, d, top, pitch = 0.6, ov = 0.55) {
+    const W = w + 2 * ov, D = d + 2 * ov, t = Math.tan(pitch);
+    const eaveY = top - ov * t, rise = (D / 2) * t, ridgeY = eaveY + rise, rx = Math.max(0, W / 2 - D / 2);
+    const P = [[-W / 2, eaveY, D / 2], [W / 2, eaveY, D / 2], [W / 2, eaveY, -D / 2], [-W / 2, eaveY, -D / 2], [-rx, ridgeY, 0], [rx, ridgeY, 0]];
+    const faces = [[0, 1, 5, 4], [2, 3, 4, 5], [1, 2, 5], [3, 0, 4]];
+    const pos = [], uv = [];
+    const tri = (a, b, c) => { for (const i of [a, b, c]) { const p = P[i]; pos.push(p[0], p[1], p[2]); uv.push(p[0] * 0.5, (Math.abs(p[2]) + Math.abs(p[1] - eaveY)) * 0.5 + (Math.abs(p[0]) > rx ? Math.abs(p[0]) * 0.5 : 0)); } };
+    for (const f of faces) { tri(f[0], f[1], f[2]); if (f.length === 4) tri(f[0], f[2], f[3]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+    const under = g.clone(); { const a = under.attributes.position.array; for (let i = 0; i < a.length; i += 9) for (let k = 0; k < 3; k++) { const tmp = a[i + 3 + k]; a[i + 3 + k] = a[i + 6 + k]; a[i + 6 + k] = tmp; } under.computeVertexNormals(); }
+    put(M.roof, g, at(F, 0, 0.12, 0)); put(M.plank, under, at(F, 0, 0.02, 0));
+    if (rx > 0) put(M.beam, boxG(2 * rx + 0.3, 0.18, 0.3), at(F, 0, ridgeY + 0.16, 0));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) beam(F, M.beam, V(sx * W / 2, eaveY + 0.14, sz * D / 2), V(sx * rx, ridgeY + 0.14, 0), 0.12, 0.12);   // 角脊
+    return ridgeY;
+  }
   function chimney(F, x, z, topY, s = 1, y0 = 0) {
     put(M.wall, boxG(1.0 * s, topY - y0, 1.0 * s), at(F, x, (topY + y0) / 2, z));
     put(M.quoin, boxG(1.24 * s, 0.18, 1.24 * s), at(F, x, topY + 0.09, z));
@@ -161,7 +177,7 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
   }
   /** 民宅／店舖：石砌底層（角石、腰線）＋可選木構上層（外凸、斜撐）＋木瓦人字屋頂（交叉角板）＋窗、門、煙囪。 */
   function house(F, o) {
-    const { w, d, h1 = 3.2, h2 = 0, pitch = 0.72, ov = 0.55, doorX = 0, chim = [], sign = null, lit = 0.7, upperStone = false, skip = null, hollow = false } = o;
+    const { w, d, h1 = 3.2, h2 = 0, pitch = 0.72, ov = 0.55, doorX = 0, chim = [], sign = null, lit = 0.7, upperStone = false, skip = null, hollow = false, hip = false, balcony = false } = o;
     // 可進入的屋子（hollow）：牆改成四面 0.45 m 厚的殼、正面留門洞，室內有木地板與天花；碰撞改成每面牆各一個方塊
     const TW = 0.45, GAP = 1.6, ix = w / 2 - TW, iz = d / 2 - TW;
     const seg = (mat, x0, x1, z0, z1, y0, y1, su = 1) => put(mat, boxG(x1 - x0, y1 - y0, z1 - z0, su), at(F, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
@@ -199,7 +215,20 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
       else timberUpper(F, W2, D2, top, h2);
       top += h2;
     }
-    const ridgeY = roof(F, h2 > 0 && !upperStone ? W2 : w, h2 > 0 && !upperStone ? D2 : d, top, pitch, ov);
+    const ridgeY = (hip ? hipRoof : roof)(F, h2 > 0 && !upperStone ? W2 : w, h2 > 0 && !upperStone ? D2 : d, top, pitch, ov);
+    // 二樓正面的木陽台：托樑、地板、欄杆、兩根立柱撐到屋簷
+    if (balcony && h2 > 0) {
+      const yb = 0.35 + h1 + 0.1, zb = (upperStone ? d / 2 : D2 / 2), bw = Math.min(w - 1.6, 4.4), dep = 1.1;
+      put(M.plank, boxG(bw, 0.12, dep, 0.77, 0.38), at(F, 0, yb, zb + dep / 2));
+      for (const x of [-bw / 2 + 0.2, 0, bw / 2 - 0.2]) beam(F, M.beam, V(x, yb - 0.9, zb), V(x, yb - 0.06, zb + dep - 0.1), 0.1);
+      for (let x = -bw / 2 + 0.1; x <= bw / 2 - 0.09; x += 0.3) put(M.beam, boxG(0.05, 0.85, 0.05), at(F, x, yb + 0.48, zb + dep - 0.05));
+      for (const s of [-1, 1]) for (let z = zb + 0.15; z < zb + dep - 0.1; z += 0.3) put(M.beam, boxG(0.05, 0.85, 0.05), at(F, s * (bw / 2 - 0.03), yb + 0.48, z));
+      put(M.beam, boxG(bw + 0.1, 0.08, 0.1), at(F, 0, yb + 0.92, zb + dep - 0.05));
+      for (const s of [-1, 1]) put(M.beam, boxG(0.1, 0.08, dep), at(F, s * (bw / 2 - 0.03), yb + 0.92, zb + dep / 2));
+      for (const s of [-1, 1]) put(M.beam, boxG(0.14, h2 + 0.2, 0.14), at(F, s * (bw / 2 - 0.05), yb + (h2 + 0.2) / 2, zb + dep - 0.08));
+      put(M.door, boxG(0.95, 2.05, 0.08, 0.77, 0.38), at(F, 0.9, yb + 1.08, zb + 0.02));
+      if (rand() < 0.7) for (let k = 0; k < 3; k++) put(M.cloth, boxG(0.3, 0.22, 0.22), at(F, -bw / 2 + 0.5 + k * 0.4, yb + 0.17, zb + dep - 0.25));   // 花箱
+    }
     // 門與窗
     let doorInfo = null;
     if (!hollow) door(F, doorX, d / 2);
@@ -655,7 +684,7 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
   }
 
   // ================= 旅店「狼燈亭」（兩層民宿，鐵爪聯隊本部東側）：見 town-inn.js =================
-  buildInn({ THREE, scene, Y, M, put, T, at, V, boxG, beam, toWorld, spot, roof, chimney, windowAt, wallLantern, signMat, barrel, crate, woodpile, colliders, boxes, anim, rand, uTime, out });
+  buildInn({ OX: 47.6, OZ: 203, RY: -Math.PI / 2, THREE, scene, Y, M, put, T, at, V, boxG, beam, toWorld, spot, roof, chimney, windowAt, wallLantern, signMat, barrel, crate, woodpile, colliders, boxes, anim, rand, uTime, out });
 
   // ================= 民宅（填滿城內，屋頂高低錯落） =================
   const homes = [
@@ -672,7 +701,7 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
   }
 
   // ================= 擴建街區（town-district.js）：西側工匠街、東側市場街、南側公會廣場與住宅區 =================
-  buildDistricts({ THREE, scene, town, Y, M, put, uTime, T, at, V, boxG, beam, toWorld, boxCollider, spot, house, roof, chimney, windowAt, wallLantern, door, barrel, crate, woodpile, signMat, makeFlag, guildBannerTexture, colliders, boxes, anim, rand, out });
+  buildDistricts({ THREE, scene, town, Y, M, put, uTime, T, at, V, boxG, beam, toWorld, boxCollider, spot, house, roof, hipRoof, chimney, windowAt, wallLantern, door, barrel, crate, woodpile, signMat, makeFlag, guildBannerTexture, colliders, boxes, anim, rand, out });
 
   // ---------------- 合併網格 ----------------
   const noShadow = new Set([M.cobble, M.glass, M.glassDim, M.lamp, M.paper, M.board, M.formation, M.pane]);

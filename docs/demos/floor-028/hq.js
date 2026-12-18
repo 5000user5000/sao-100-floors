@@ -18,9 +18,9 @@ export function createHQ(hq, hooks = {}) {
   const nearDoorBox = (x, z) => x > door.col.x0 - 0.35 && x < door.col.x1 + 0.35 && z > door.col.z0 - 0.35 && z < door.col.z1 + 0.35;
   const levelNum = () => (st.level === 2 ? 2 : 1);
 
-  const NAME = { door: '鐵爪聯隊本部', board: '討伐公告板', desk: '葛雷的辦公桌', map: '陣形地圖桌', trophy: '狼王頭顱' };
-  const LABEL = { door: () => (D.want ? '關門' : '開門'), board: () => '看討伐公告', desk: () => '翻看桌上的文件', map: () => '看地圖', trophy: () => '端詳獎盃' };
-  const SUB = { door: '一樓櫃台・二樓公會長辦公室', board: '討伐令・懸賞・調查', desk: '名冊・信件・草圖', map: '狼之原的陣形與路線', trophy: '第 27 層帶回來的東西' };
+  const NAME = { door: '鐵爪聯隊本部', board: '討伐公告板', ranks: '隊員階級榜', storage: '倉庫・兌換櫃台', buyback: '素材收購櫃台', relic: '巨狼頭骨', desk: '葛雷的辦公桌', map: '陣形地圖桌', trophy: '狼王頭顱' };
+  const LABEL = { door: () => (D.want ? '關門' : '開門'), board: () => '看討伐公告', ranks: () => '看階級榜', storage: () => '看看', buyback: () => '看收購價', relic: () => '端詳', desk: () => '翻看桌上的文件', map: () => '看地圖', trophy: () => '端詳獎盃' };
+  const SUB = { door: '一樓櫃台・二樓公會長辦公室', board: '討伐令・懸賞・調查', ranks: '見習到隊長，五個階級', storage: '隊員的寄存與物資兌換', buyback: '血狼硬皮・利齒・黑岩鐵', relic: '戰利品展示', desk: '名冊・信件・草圖', map: '狼之原的陣形與路線', trophy: '第 27 層帶回來的東西' };
   function nearest(px, pz) {
     if (st.level === 'stairs') return null;
     let best = null, bd = Infinity;
@@ -56,6 +56,40 @@ export function createHQ(hq, hooks = {}) {
       ];
       el.innerHTML = `<h2>討伐公告板<span class="badge">鐵爪聯隊本部</span></h2>
         <div class="notes">${notes.map(([h, t, by]) => card(h, t, by)).join('')}</div>
+        <div class="inn-row"><button id="innClose">離開（E）</button></div>`;
+    } else if (panel === 'ranks') {
+      el.innerHTML = `<h2>隊員階級榜<span class="badge">鐵爪聯隊本部・一樓</span></h2>
+        <p class="note">一塊黑木板，五個階級各一個徽記。名字是用刀刻上去的，升階時就劃掉舊的那一行、在上面一格重刻。</p>
+        <div class="notes">
+          ${card('隊長', '葛雷。下面一行空著——「副隊長」這個位置從第 25 層之後就沒有人了。', '刻字')}
+          ${card('銀爪（6 人）', '能帶一支五人小隊出城。布蘭德的名字在這一格，旁邊有三道刮痕，數不清是誰劃的。', '刻字')}
+          ${card('鐵爪（11 人）', '完成過十張以上的討伐令。米拉的名字也在這裡，她說是隊長硬刻上去的。', '刻字')}
+          ${card('銅爪（9 人）', '完成第一張討伐令就會升到這裡。', '刻字')}
+          ${card('見習（5 人）', '剛登記的新人。凱和芙蘿的名字是用粉筆寫的，還沒刻。', '刻字')}
+        </div>
+        <div class="inn-row"><button id="innClose">離開（E）</button></div>`;
+    } else if (panel === 'storage') {
+      el.innerHTML = `<h2>倉庫・兌換櫃台<span class="badge">鐵爪聯隊本部・一樓</span></h2>
+        <p class="note">櫃台後面一整面牆的木箱，每一格貼著隊員的名字。今天沒有人值班，櫃台上壓著一張字條。</p>
+        <div class="notes">
+          ${card('字條', '「隊員寄存請找米拉登記。非隊員的素材，請寄放在狼燈亭的寄物箱（赫爾嘉保管鑰匙）。」', '倉庫管理')}
+          ${card('兌換表', '討伐賞金可以換成：回復結晶、繃帶、霧杉樹脂。黑旗升起的日子，兌換暫停。', '鐵爪聯隊')}
+        </div>
+        <div class="inn-row"><button id="innClose">離開（E）</button></div>`;
+    } else if (panel === 'buyback') {
+      el.innerHTML = `<h2>素材收購櫃台<span class="badge">鐵爪聯隊本部・一樓</span></h2>
+        <p class="note">天平、秤錘、一疊收據。牆上掛著兩張晾乾的血狼硬皮。收購價用炭筆寫在木板上，常常改。</p>
+        <div class="notes">
+          ${card('血狼硬皮', '一張 40 珂爾。邊緣破的打七折。黑鋼甲冑的薇拉也收，她給的是一件披肩。', '收購價')}
+          ${card('狼王利齒', '一枚 120 珂爾（本月）。托爾格抱怨過，下個月再議。', '收購價')}
+          ${card('黑岩重鐵', '不收。請直接拿去鍛冶場或黑鋼甲冑。', '收購價')}
+        </div>
+        <div class="inn-row"><button id="innClose">離開（E）</button></div>`;
+    } else if (panel === 'relic') {
+      el.innerHTML = `<h2>巨狼頭骨<span class="badge">鐵爪聯隊本部・戰利品展示</span></h2>
+        <p class="note">比一般血狼大上一倍的頭骨，牙齒有一根是後來用黑岩鐵補上的。石台上的銅牌寫著：
+        「第 28 層・狼之原北側。鐵爪聯隊第一次在這一層的大型討伐，9 人出城，9 人回城。」<br>
+        旁邊的玻璃櫃裡是一把斷成兩截的大劍，和一副咬穿的肩甲，沒有名牌。</p>
         <div class="inn-row"><button id="innClose">離開（E）</button></div>`;
     } else if (panel === 'desk') {
       el.innerHTML = `<h2>葛雷的辦公桌<span class="badge">二樓・公會長辦公室</span></h2>
@@ -113,12 +147,17 @@ export function createHQ(hq, hooks = {}) {
   function clampCamera(px, py, pz, cx, cy, cz) {
     if (!hq.inInterior(px, pz)) return [cx, cy, cz];
     const [plx, plz] = hq.toLocal(px, pz), [clx, clz] = hq.toLocal(cx, cz);
-    const bx = hq.ix - 0.3, bz = hq.iz - 0.3;
+    let bx0 = -(hq.ix - 0.3), bx1 = hq.ix - 0.3, bz0 = -(hq.iz - 0.3), bz1 = hq.iz - 0.3;
+    // 二樓：相機留在玩家所在的房間裡（不穿隔牆）
+    if (hq.rooms2 && st.level === 2) {
+      const r = hq.rooms2.find((q) => plx > q.x0 && plx < q.x1 && plz > q.z0 && plz < q.z1);
+      if (r) { bx0 = r.x0 + 0.3; bx1 = r.x1 - 0.3; bz0 = r.z0 + 0.3; bz1 = r.z1 - 0.3; }
+    }
     const top = (py > (hq.FY1 + hq.FY2) / 2 ? hq.ceil2 : hq.ceil1) - 0.1, bot = py - 1.1;
     let k = 1;
     const lim = (p, c, lo, hi) => { const dv = c - p; if (Math.abs(dv) < 1e-5) return 1; return Math.max(0, ((dv > 0 ? hi : lo) - p) / dv); };
-    if (Math.abs(clx) > bx) k = Math.min(k, lim(plx, clx, -bx, bx));
-    if (Math.abs(clz) > bz) k = Math.min(k, lim(plz, clz, -bz, bz));
+    if (clx < bx0 || clx > bx1) k = Math.min(k, lim(plx, clx, bx0, bx1));
+    if (clz < bz0 || clz > bz1) k = Math.min(k, lim(plz, clz, bz0, bz1));
     if (cy > top) k = Math.min(k, Math.max(0, (top - py) / (cy - py)));
     k = Math.max(0.12, k);
     tmp.set(px + (cx - px) * k, Math.max(bot, py + (cy - py) * k), pz + (cz - pz) * k);

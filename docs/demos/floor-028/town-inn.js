@@ -1,4 +1,4 @@
-// 旅店「狼燈亭」【本計畫原創】：擴建後移到鐵爪聯隊本部東側（轉移門廣場南邊），改成兩層的民宿。
+// 旅店「狼燈亭」【本計畫原創】：擴建後移到東側市場街（從北城門往南走的左手邊，正面朝西），改成兩層的民宿。
 // 一樓是酒吧：L 形吧台（赫爾嘉）、背牆酒架與酒桶、吧台高腳凳、壁爐、圓桌、布告板、吊燈。
 // 二樓是客房：沿正面牆的四張床（布簾與木板隔開）、你的床與床尾的寄物箱、衣櫃、洗臉台、小桌。
 // 外觀：石砌一樓＋木構二樓、門廊、長凳、酒桶、柴堆、門口的暴風雨燈（三聲鐘之後點亮）。
@@ -38,7 +38,7 @@ function peltGeo(THREE, w, h) {
 export function buildInn(K) {
   const { THREE, scene, Y, M, put, T, at, V, boxG, beam, toWorld, spot, roof, chimney, windowAt, wallLantern, signMat, barrel, crate, woodpile, colliders, anim, rand, uTime, out } = K;
   const PI = Math.PI, E = PI / 2;
-  const OX = 22.8, OZ = 194, RY = PI;                     // 正面（本地 +z）朝北
+  const { OX = 47.6, OZ = 203, RY = -E } = K;               // 2026-12 第二版：移到東側市場街（城的左側），正面朝西對著東街
   const F = T(OX, Y, OZ, RY);
   const w = 13, d = 10, TW = 0.45, ix = w / 2 - TW, iz = d / 2 - TW, zf = d / 2;
   const FY1 = 0.05, h1 = 3.6, yT1 = 0.35 + h1, FY2 = yT1 + 0.2, h2 = 3.1, yT2 = FY2 + h2;

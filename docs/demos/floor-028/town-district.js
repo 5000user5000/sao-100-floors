@@ -1,8 +1,10 @@
 // 第 028 層主城「黑岩關」擴建街區【本計畫原創】（floors/floor-028/README.md §1；2026-12 擴建）。
 // 舊城核心（城門、轉移門廣場、公會聯絡所、鍛冶場、道具屋）原地不動；城牆往西、東、南推出去後多出三個街區。
-// 廣場正南（原本狼燈亭的位置）改成城鎮門面「鐵爪聯隊本部」（town-guild.js），狼燈亭移到它東側、改成兩層民宿（town-inn.js）。
+// 廣場正南（原本狼燈亭的位置）改成城鎮門面「鐵爪聯隊本部」（town-guild.js，第二版放大成約兩倍），
+// 狼燈亭移到東側市場街（從北城門往南走的左手邊）、改成兩層民宿（town-inn.js）；本部兩旁換成造型不同的建築。
 //   西側工匠街：黑鋼甲冑（裝備店）、鞣皮坊、木工坊、倉庫、馬廄
-//   東側市場街：炭火亭（餐館）、麵包坊、藥草舖、裁縫屋、市集攤位
+//   東側市場街：炭火亭（餐館）、麵包坊、藥草舖、狼燈亭（民宿）、市集攤位
+//   本部兩旁：西邊圓塔（地圖師之塔）與 L 形雙屋；東邊市場會館（開放式木構、四坡頂）與裁縫屋（四坡頂、二樓陽台）
 //   南側：本部後方的狼牙碑廣場、訓練場、風信禮拜堂、浴場、民宅
 // 全部程序化幾何，沿用 town.js 的小工具與材質（靜態零件照樣合併進同材質的網格）。AI-assisted（Claude），human_curator: @clktease。
 
@@ -10,7 +12,7 @@ import { buildGuildHall } from './town-guild.js';
 import { buildShops } from './town-shops.js';
 
 export function buildDistricts(K) {
-  const { THREE, scene, town, Y, M, put, T, at, V, boxG, beam, toWorld, boxCollider, spot, house, chimney, wallLantern, barrel, crate, woodpile, signMat, guildBannerTexture, colliders, anim, rand, out } = K;
+  const { THREE, scene, town, Y, M, put, T, at, V, boxG, beam, toWorld, boxCollider, spot, house, hipRoof, windowAt, door, chimney, wallLantern, barrel, crate, woodpile, signMat, guildBannerTexture, colliders, anim, rand, out } = K;
   const PI = Math.PI, E = PI / 2, W = -PI / 2;            // 正面朝東（+x）／朝西（-x）
   const mat = (o) => new THREE.MeshStandardMaterial({ roughness: 0.9, ...o });
   const X = {
@@ -104,11 +106,11 @@ export function buildDistricts(K) {
   strip(-37, 189, 4, 86); strip(37, 189, 4, 86);
   strip(-24.5, 180.5, 3.6, 21, E); strip(23, 180.5, 3.6, 24, E);
   strip(-25.5, 210, 4, 27, E); strip(33.5, 210, 4, 43, E);
-  strip(0, 183.6, 17, 4.6, E);
-  strip(-14.7, 197, 2.6, 22); strip(14.65, 197, 2.4, 22);
+  strip(0, 183.4, 24, 5, E);
+  strip(-21.8, 199, 2.6, 22); strip(21.8, 199, 2.6, 22);
   for (const [x, z] of [[-40, 150], [-40, 166], [-40, 184], [-40, 200], [-40, 218], [-40, 232],
     [34.6, 150], [34.6, 166], [34.6, 197], [34.6, 216], [34.6, 232],
-    [-14, 212.4], [14, 211.6], [-28, 207.6], [28, 207.6], [50, 207.6], [-13, 182], [14.6, 184.4]]) lampPost(x, z);
+    [-14, 212.4], [14, 211.6], [-24.6, 210.6], [25.0, 210.6], [40.4, 212.0], [-13, 182], [14.6, 184.4]]) lampPost(x, z);
 
   // ================= 西側工匠街（正面朝東） =================
   // 黑鋼甲冑（裝備店）：店門口的兩具甲冑架與盾牌
@@ -223,17 +225,6 @@ export function buildDistricts(K) {
     const [x, z] = P(R, 0, 0); colliders.push({ x, z, r: 0.7 });
     for (const xx of [-3.2, -2.5]) { const [wx, wz] = P(F, xx, 4.2); put(M.beam, new THREE.CylinderGeometry(0.22, 0.18, 0.4, 10), T(wx, Y + 0.2, wz)); put(X.green, new THREE.SphereGeometry(0.28, 8, 6), T(wx, Y + 0.5, wz)); colliders.push({ x: wx, z: wz, r: 0.35 }); }
   });
-  // 裁縫屋：屋旁的曬布繩
-  shopHouse(46, 201, W, { w: 8, d: 7, h1: 3.1, h2: 2.4, doorX: 1.0, chim: [-1], sign: 'tailor', lit: 0.8 }, (F) => {
-    const a = toWorld(F, -5, 0, 2.5), b = toWorld(F, -5, 0, -2.5);
-    for (const p of [a, b]) { put(M.beam, boxG(0.12, 2.3, 0.12), T(p.x, Y + 1.15, p.z)); colliders.push({ x: p.x, z: p.z, r: 0.3 }); }
-    beam(new THREE.Matrix4(), M.iron, V(a.x, Y + 2.15, a.z), V(b.x, Y + 2.15, b.z), 0.015);
-    [X.clothBlue, X.clothRed, X.clothCream, X.clothGreen].forEach((m, k) => {
-      const t = 0.15 + k * 0.22, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
-      const g = new THREE.PlaneGeometry(0.9, 1.1, 2, 4); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.05 * Math.sin(p.getY(i) * 4 + k));
-      put(m, g, T(x, Y + 1.6, z, Math.atan2(b.x - a.x, b.z - a.z) + E));
-    });
-  });
   // 市集攤位（廣場東南的橫巷兩側）
   stall(16, 176.6, 0, X.clothRed, [X.red, X.green, X.orange]);
   stall(20.6, 176.6, 0, X.clothCream, [X.loaf, X.loaf]);
@@ -243,11 +234,11 @@ export function buildDistricts(K) {
 
   // ================= 本部後方的狼牙碑廣場 =================
   {
-    const cx = 0, cz = 214;
-    const disc = new THREE.CircleGeometry(9, 48); disc.rotateX(-PI / 2);
-    { const uv = disc.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 7.5, uv.getY(i) * 7.5); }
+    const cx = 0, cz = 220;
+    const disc = new THREE.CircleGeometry(7.6, 48); disc.rotateX(-PI / 2);
+    { const uv = disc.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6.3, uv.getY(i) * 6.3); }
     put(M.cobble, disc, T(cx, Y + 0.03, cz));
-    for (let k = 0; k < 56; k++) { const a = k / 56 * PI * 2; put(M.kerb, boxG(1.05, 0.22, 0.32), T(cx + Math.cos(a) * 9.1, Y + 0.05, cz + Math.sin(a) * 9.1, -a + E)); }
+    for (let k = 0; k < 48; k++) { const a = k / 48 * PI * 2; put(M.kerb, boxG(1.05, 0.22, 0.32), T(cx + Math.cos(a) * 7.7, Y + 0.05, cz + Math.sin(a) * 9.1, -a + E)); }
     // 廣場中央的「狼牙碑」：八角石台上三根向內彎的黑岩獠牙，中間一圈鐵箍與聯隊垂旗
     const F = T(cx, Y, cz);
     [[2.0, 2.1, 0.4], [1.5, 1.6, 0.4]].reduce((y, [r1, r2, h]) => { put(M.quoin, new THREE.CylinderGeometry(r1, r2, h, 8), at(F, 0, y + h / 2, 0, PI / 8)); return y + h; }, 0);
@@ -261,7 +252,7 @@ export function buildDistricts(K) {
     put(M.iron, new THREE.TorusGeometry(0.95, 0.08, 6, 24).rotateX(PI / 2), at(F, 0, 2.0, 0));
     for (let k = 0; k < 3; k++) { const a = k / 3 * PI * 2 + PI / 6; hangBanner(at(F, Math.cos(a) * 1.05, 0, Math.sin(a) * 1.05, -a + E), 0, 1.95, -0.1, 0.5, 0.95); }
     colliders.push({ x: cx, z: cz, r: 2.2 });
-    for (const a of [0.5, 2.6, 3.7, 5.8]) picnic(T(cx + Math.cos(a) * 6.6, Y, cz + Math.sin(a) * 6.6, -a + E));
+    for (const a of [0.5, 2.6, 3.7, 5.8]) picnic(T(cx + Math.cos(a) * 5.3, Y, cz + Math.sin(a) * 6.6, -a + E));
   }
   buildGuildHall(K, { X, hangBanner });
   // 訓練場（狼牙碑廣場東南）：圍欄、稻草假人、箭靶、武器架
@@ -319,18 +310,81 @@ export function buildDistricts(K) {
   // ================= 新民宅 =================
   const homes = [
     [-28, 148, E, 6.5, 6, 2.4, [1]], [26, 147.5, W, 6, 6, 0, [-1]],
-    [-22, 202, 0, 7, 5, 2.4, [1]], [23, 205.6, 0, 7, 5, 0, [-1]],
-    [-19.5, 194.5, PI, 6.5, 6, 2.4, [1]],
-    [-6.5, 228, PI, 7, 6, 2.5, [1]], [6, 228.5, PI, 7.5, 6, 0, [-1]],
+    [-7, 231.2, PI, 7, 5.5, 2.5, [1]], [6.5, 231.4, PI, 7.5, 5.5, 0, [-1]],
     [-31, 217, E, 7, 6, 2.5, [1]], [-31, 229, E, 7, 6, 0, [-1]],
     [47, 219, W, 7, 7, 2.6, [1]], [47, 230, W, 7, 7, 0, [1]]
   ];
-  for (const [x, z, ry, w, d, h2, chim] of homes) {
+  homes.forEach(([x, z, ry, w, d, h2, chim], i) => {
     const F = T(x, Y, z, ry);
-    house(F, { w, d, h1: 3.0 + rand() * 0.4, h2, pitch: 0.66 + rand() * 0.18, doorX: (rand() - 0.5) * (w - 3), chim, lit: 0.6, upperStone: h2 > 0 && rand() < 0.3 });
+    // 造型輪流變化：四坡頂、二樓陽台、石砌二樓、屋頂斜度
+    house(F, { w, d, h1: 3.0 + rand() * 0.4, h2, pitch: i % 3 === 1 ? 0.5 : 0.66 + rand() * 0.18, doorX: (rand() - 0.5) * (w - 3), chim, lit: 0.6, upperStone: h2 > 0 && i % 4 === 2, hip: i % 3 === 1, balcony: h2 > 0 && i % 2 === 0 });
     if (rand() < 0.7) barrel(...P(F, w / 2 - 0.6, d / 2 + 0.8), 0.85);
     if (rand() < 0.6) crate(...P(F, -w / 2 + 0.7, d / 2 + 0.8), 0.7, rand());
+  });
+
+  // ================= 本部兩旁：造型不同的四棟 =================
+  // 地圖師之塔（本部西側）：圓形石塔、三層小窗、圓錐頂、塔頂的風向儀
+  {
+    const x = -28.6, z = 194.5, r = 3.3, h = 9.5, F = T(x, Y, z, E);
+    put(M.quoin, new THREE.CylinderGeometry(r + 0.35, r + 0.45, 0.7, 24), at(F, 0, 0.0, 0));
+    put(M.wall, new THREE.CylinderGeometry(r, r + 0.12, h, 24, 1), at(F, 0, h / 2, 0));
+    for (const y of [3.4, 6.6]) put(M.quoin, new THREE.CylinderGeometry(r + 0.14, r + 0.14, 0.24, 24), at(F, 0, y, 0));
+    put(M.quoin, new THREE.CylinderGeometry(r + 0.4, r + 0.2, 0.4, 24), at(F, 0, h, 0));
+    put(M.roof, new THREE.ConeGeometry(r + 0.9, 4.6, 24), at(F, 0, h + 2.4, 0));
+    put(M.iron, new THREE.CylinderGeometry(0.04, 0.05, 1.6, 6), at(F, 0, h + 5.2, 0));
+    beam(F, M.iron, V(-0.5, h + 5.6, 0), V(0.5, h + 5.6, 0), 0.03); put(M.iron, new THREE.ConeGeometry(0.12, 0.3, 4).rotateZ(-E), at(F, 0.55, h + 5.6, 0));
+    for (const [y, a] of [[2.1, 0.7], [2.1, -0.7], [5.0, 0.3], [5.0, 2.6], [8.1, -0.4], [8.1, 1.9], [8.1, 3.6]]) windowAt(at(F, 0, 0, 0, a), 0, y, r + 0.06, 0, rand() < 0.7, false);
+    door(F, 0, r + 0.1);
+    wallLantern(F, 1.2, 2.4, r);
+    put(signMat('store'), boxG(1.2, 0.56, 0.06), at(F, -1.5, 2.6, r + 0.5));
+    colliders.push({ x, z, r: r + 0.6 });
+    const p = toWorld(F, 0, 0, r + 1.2); out.doors.push({ x: p.x, z: p.z, ry: -E, sign: null });
+    crate(...P(F, 1.6, r + 0.9), 0.6, 0.3);
   }
+  // L 形雙屋（本部西側後方）：兩棟交叉的屋頂，一高一低
+  {
+    const F = T(-29.2, Y, 205.0, E);
+    house(F, { w: 8, d: 5.5, h1: 3.2, h2: 2.4, pitch: 0.72, doorX: -1.5, chim: [1], lit: 0.6, balcony: true });
+    const G = at(F, 2.4, 0, -3.6, E);
+    house(G, { w: 5.5, d: 4.6, h1: 3.0, h2: 0, pitch: 0.8, doorX: 0.6, chim: [], lit: 0.5 });
+    barrel(...P(F, -3.4, 3.6), 0.85);
+  }
+  // 市場會館（本部東側）：石地坪、十二根木柱、四坡頂、底下的攤桌與貨箱、吊燈
+  {
+    const F = T(29.2, Y, 194.6, -E), w = 11, d = 8;
+    put(M.quoin, boxG(w + 0.6, 0.24, d + 0.6), at(F, 0, 0.12, 0));
+    for (let i = 0; i < 4; i++) for (const zz of [-d / 2, 0, d / 2]) {
+      if (zz === 0 && i % 3) continue;
+      const xx = -w / 2 + i * w / 3;
+      put(M.quoin, boxG(0.5, 0.3, 0.5), at(F, xx, 0.38, zz)); put(M.beam, boxG(0.26, 3.3, 0.26), at(F, xx, 1.95, zz));
+      beam(F, M.beam, V(xx, 3.0, zz), V(xx + (i < 2 ? 0.6 : -0.6), 3.55, zz), 0.1);
+      const p = toWorld(F, xx, 0, zz); colliders.push({ x: p.x, z: p.z, r: 0.35 });
+    }
+    for (const zz of [-d / 2, d / 2]) put(M.beam, boxG(w + 0.4, 0.3, 0.3), at(F, 0, 3.6, zz));
+    for (const xx of [-w / 2, w / 2]) put(M.beam, boxG(0.3, 0.3, d + 0.4), at(F, xx, 3.6, 0));
+    hipRoof(F, w, d, 3.75, 0.52, 0.8);
+    const goods = [X.red, X.green, X.orange, X.loaf, X.purple, X.fish];
+    for (const [xx, zz] of [[-3.0, -1.8], [0.4, -1.8], [-3.0, 1.8], [0.4, 1.8]]) {
+      put(M.door, boxG(2.2, 0.08, 1.0, 0.77, 0.38), at(F, xx, 0.86, zz)); for (const a of [-1, 1]) put(M.beam, boxG(0.1, 0.62, 0.9), at(F, xx + a * 0.95, 0.55, zz));
+      for (let k = 0; k < 8; k++) put(goods[(k + Math.round(xx)) % goods.length], new THREE.SphereGeometry(0.08, 6, 5), at(F, xx - 0.8 + (k % 4) * 0.5, 0.97, zz + (k < 4 ? -0.2 : 0.2)));
+      const p = toWorld(F, xx, 0, zz); colliders.push({ x: p.x, z: p.z, r: 1.15 });
+    }
+    for (const [xx, zz] of [[3.6, -2.6], [4.2, -2.0], [3.8, 2.4]]) crate(...P(F, xx, zz), 0.7, rand());
+    barrel(...P(F, 4.4, 0.2), 0.9);
+    for (const xx of [-2.0, 2.0]) { beam(F, M.iron, V(xx, 3.45, 0), V(xx, 2.9, 0), 0.015); put(M.lamp, boxG(0.2, 0.28, 0.2), at(F, xx, 2.75, 0)); }
+    put(signMat('shop'), boxG(1.3, 0.62, 0.06), at(F, 0, 3.15, d / 2 + 0.2));
+  }
+  // 裁縫屋（本部東側後方）：四坡頂、二樓陽台、屋旁的曬布繩
+  shopHouse(30.4, 205.6, -E, { w: 7.6, d: 6, h1: 3.1, h2: 2.4, pitch: 0.55, doorX: 1.0, chim: [-1], sign: 'tailor', lit: 0.8, hip: true, balcony: true }, (F) => {
+    const a = toWorld(F, -5, 0, 2.5), b = toWorld(F, -5, 0, -2.5);
+    for (const p of [a, b]) { put(M.beam, boxG(0.12, 2.3, 0.12), T(p.x, Y + 1.15, p.z)); colliders.push({ x: p.x, z: p.z, r: 0.3 }); }
+    beam(new THREE.Matrix4(), M.iron, V(a.x, Y + 2.15, a.z), V(b.x, Y + 2.15, b.z), 0.015);
+    [X.clothBlue, X.clothRed, X.clothCream, X.clothGreen].forEach((m, k) => {
+      const t = 0.15 + k * 0.22, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+      const g = new THREE.PlaneGeometry(0.9, 1.1, 2, 4); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.05 * Math.sin(p.getY(i) * 4 + k));
+      put(m, g, T(x, Y + 1.6, z, Math.atan2(b.x - a.x, b.z - a.z) + E));
+    });
+  });
   // 南大道西段的水井
   {
     const [wx, wz] = [-24, 213.8];
