@@ -5,7 +5,10 @@ import { levelAt } from './assets/vegetation/trees.js'
 import { surfaceAtlas } from './assets/materials/surfaces.js'
 
 const $ = id => document.getElementById(id)
-const options = new URLSearchParams(location.search)
+const options = new URLSearchParams()
+for (const [key,value] of new URLSearchParams(location.search)) {
+  if (['cat','lang','p0'].includes(key)) options.set(key,value)
+}
 const coast = document.querySelector('header a')
 const coastURL = () => './' + (options.size ? '?' + options : '')
 coast.href = coastURL()
@@ -38,7 +41,7 @@ disc(1,-0.013,0.038,0xf3f1dd)
 disc(0.94,0.007,0.005,0xc19550)
 disc(0.932,0.01,0.004,0xf8f7eb)
 scene.add(stand)
-const selected = () => catalogue.find(a=>a.id===location.hash.slice(1)) || catalogue[0]
+const selected = () => catalogue.find(a=>a.id===location.hash.slice(1).split('/')[0]) || catalogue[0]
 let asset = selected(), form = 0, manual = -1, wire = false
 let yaw, pitch, zoom, active, scale, target, drag
 function reset() {
@@ -54,9 +57,10 @@ function render() {
   const {width,height} = stage.getBoundingClientRect()
   renderer.setSize(width,height,false)
   cam.aspect = width/height
-  cam.updateProjectionMatrix()
   const span = asset.id==='cat' ? (action==='jump' ? 3.55 : 3) : 2.05
   const radius = scale * Math.max(2.55,span/cam.aspect) / zoom
+  cam.far = Math.max(150,radius+scale*2)
+  cam.updateProjectionMatrix()
   cam.position.set(Math.sin(yaw)*Math.cos(pitch)*radius,target+Math.sin(pitch)*radius,Math.cos(yaw)*Math.cos(pitch)*radius)
   cam.lookAt(0,target,0)
   renderer.render(scene,cam)
@@ -68,6 +72,7 @@ function lightStage() {
   sun.position.set(4,9,5).multiplyScalar(Math.max(1,scale/4))
   const extent = scale*1.1
   Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent})
+  sun.shadow.camera.far = Math.max(50,scale*6)
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = scale*.004
 }
@@ -103,7 +108,7 @@ function thumbnail(id,i) {
   scene.add(model)
   model.traverse(o=>{if(o.isMesh) o.material.wireframe=false})
   const span = Math.max(size.x,size.y,size.z)
-  const view = new T.OrthographicCamera(-0.72,0.72,0.72,-0.72,0.01,100)
+  const view = new T.OrthographicCamera(-0.72,0.72,0.72,-0.72,0.01,Math.max(100,4*span))
   view.zoom = 1/span
   view.updateProjectionMatrix()
   view.position.set(span,span*.8+size.y/2,span*2)
@@ -128,7 +133,7 @@ function button(parent,text,click,src) {
   return b
 }
 // Four seconds at 30 fps. Keep a fractional playhead for slow motion.
-const requestedCat = Number(new URLSearchParams(location.search).get('cat'))
+const requestedCat = Number(options.get('cat'))
 let resident = residents[requestedCat] ? requestedCat : 0
 let action = 'jump', frame = 0, previous, animation, clip, bench
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -217,7 +222,8 @@ function choose() {
   cancelAnimationFrame(animation)
   if (bench) bench.visible = false
   asset = selected()
-  form = 0
+  const variant = Number(location.hash.split('/')[1])
+  form = Number.isInteger(variant) && asset.forms?.[variant] ? variant : 0
   reset()
   if (active) scene.remove(active)
   stand.visible = renderer.shadowMap.enabled = false
@@ -225,7 +231,7 @@ function choose() {
   $('name').textContent = asset.name
   $('en').textContent = asset.en
   $('levels').hidden = !asset.tree
-  $('surface').hidden = !atlas || asset.tree || ['skiff','sail','paving','flowers'].includes(asset.id)
+  $('surface').hidden = !atlas || asset.tree || ['skiff','sail','paving','flowers','fruit','produce','pastry','bread','tart','bottle','mug','trade-sign','vine','grapes','lavender'].includes(asset.id)
   const isCat = asset.id==='cat'
   if (!isCat) {
     options.delete('cat')
@@ -238,7 +244,11 @@ function choose() {
     playback(playing)
   }
   $('forms').replaceChildren()
-  if (!isCat) asset.forms.forEach((label,i)=>button('forms',label,()=>{form=i; show()},thumbnail(asset.id,i)))
+  if (!isCat) asset.forms.forEach((label,i)=>button('forms',label,()=>{
+    form=i
+    history.replaceState(null,'','#'+asset.id+(i?'/'+i:''))
+    show()
+  },thumbnail(asset.id,i)))
   $('parts').replaceChildren()
   $('assembly').hidden = !components[asset.id]
   for (const id of components[asset.id] ?? []) {

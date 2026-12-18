@@ -1,3 +1,4 @@
+import { cafeX, marketX } from './plaza.js'
 // Local +Z points towards the nose. All dimensions are in metres before scaling.
 // A small hashing generator, so neighbouring cats do not draw related numbers.
 export function mulberry(seed) {
@@ -24,18 +25,18 @@ function stairs(x) {
 export const residents = [
   ['潮尾', 'Tide', '看船椅', 'Harbour bench', [0.6, 4.48, 5.1, 8.47], bench(6, -1)],
   ['白桃', 'Peach', '浪紋廣場東側', 'East mosaic', [1.4, 5.9, 0.4, 4.3]],
-  ['泡芙', 'Puff', '咖啡屋東座', 'East terrace', [-14.7, -9.5, 1.9, 4.6], chair(-11.58, 1)],
+  ['泡芙', 'Puff', '咖啡屋東座', 'East terrace', [cafeX(-14.7), cafeX(-9.5), 1.9, 4.6], chair(cafeX(-11.58), 1)],
   ['月光', 'Luna', '轉移門東階', 'East gate steps', [0.65, 3.7, -4.91, -0.6], stairs(1.28)],
   ['橘皮', 'Zest', '西岸長椅', 'West bench', [-5.5, -0.5, 5, 8.46], bench(-7, 1)],
   ['茉莉', 'Jasmine', '市集東椅', 'Market bench', [18.2, 22.52, 4.3, 8.55], bench(24, -1)],
-  ['海鹽', 'Salt', '香料走廊', 'Spice aisle', [9.6, 16.5, -3.6, -2.3]],
-  ['石墨', 'Slate', '咖啡屋西座', 'West terrace', [-20.9, -15.65, 1.9, 4.8], chair(-20.42, 1)],
-  ['鮮奶', 'Milk', '遮陽傘下', 'Parasol seat', [-16.1, -14.1, -5.8, -1.18], chair(-14.42, -1)],
-  ['小麥', 'Wheat', '檸檬港灣', 'Lemon quay', [12.4, 17.35, 4.8, 8.65]],
-  ['墨豆', 'Bean', '花攤小徑', 'Florist walk', [7.8, 11.5, 4.4, 7.6]],
+  ['海鹽', 'Salt', '香料走廊', 'Spice aisle', [marketX(9.6), marketX(16.5), -3.6, -2.3]],
+  ['石墨', 'Slate', '咖啡屋西座', 'West terrace', [cafeX(-20.9), cafeX(-15.65), 1.9, 4.8], chair(cafeX(-20.42), 1)],
+  ['鮮奶', 'Milk', '遮陽傘下', 'Parasol seat', [cafeX(-16.1), cafeX(-14.1), -5.8, -1.18], chair(cafeX(-14.42), -1)],
+  ['小麥', 'Wheat', '檸檬港灣', 'Lemon quay', [12.4, 16.1, 4.8, 8.65]],
+  ['墨豆', 'Bean', '花攤小徑', 'Florist walk', [16.5, 20.2, 4.4, 6.8]],
   ['雲朵', 'Cloud', '轉移門西階', 'West gate steps', [-3.8, -0.6, -4.91, -0.6], stairs(-1.32)],
   ['珍珠', 'Pearl', '花岸長椅', 'Garden bench', [-21.5, -16.5, 5.65, 8.55], bench(-23, 1)],
-  ['紙船', 'Skiff', '麵包走廊', 'Baker’s aisle', [17.5, 24.4, -3.6, -2.3]],
+  ['紙船', 'Skiff', '麵包走廊', 'Baker’s aisle', [marketX(17.5), marketX(24.4), -3.6, -2.3]],
   ['杏桃', 'Apricot', '浪紋廣場西側', 'West mosaic', [-5.5, 0.45, 0.55, 4.25]],
   ['雪糕', 'Snow', '棧橋木桶', 'Pier keg', [-0.32, 1.12, 16.6, 21.6],
     { from: [0.34, 18.7], to: [-1.26, 18.7, 1.301], clearance: 0.36, facing: -0.48, view: 0.29 }],

@@ -1,5 +1,5 @@
 // The flared cross is symmetric, so the reverse uses the same cloth texture.
-export function guildPennant(T, scene, texture) {
+export function guildPennant(T, scene, texture, x = 64, z = 30) {
   const width = 2.95, height = 1.96
   const map = texture(512, (c) => {
     // Draw in cloth proportions so the crest keeps its long, pointed foot.
@@ -32,7 +32,7 @@ export function guildPennant(T, scene, texture) {
   const material = new T.MeshLambertMaterial({ map, side: T.DoubleSide, emissiveMap: map, emissive: 0x888888 })
   const cloth = new T.PlaneGeometry(1, 1, 32, 8)
   const flag = new T.Mesh(cloth, material)
-  flag.position.set(64, 31.9, 30.04)
+  flag.position.set(x, 31.9, z + 0.04)
   flag.rotation.y = -Math.PI / 2
   const { position, uv } = cloth.attributes
   position.setUsage(T.DynamicDrawUsage)

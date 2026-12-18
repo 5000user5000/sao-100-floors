@@ -8,6 +8,7 @@ export async function makeRig(assets) {
   function readBytes(name) {
     if (!assets || !assets[name]) throw Error('M10 missing ' + name)
     const b64 = assets[name]
+    if (__PAGES__ && b64 instanceof Uint8Array) return b64
     if (Uint8Array.fromBase64) return Uint8Array.fromBase64(b64)
     const text = atob(b64),
       u = new Uint8Array(text.length)

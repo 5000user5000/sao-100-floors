@@ -1,5 +1,7 @@
 # 🤝 貢獻指南（Contributing Guide）
 
+> AI 開發樓層前先查 [共用系統接入索引](systems/integration/README.md)。新增共用系統時同步登記適用條件、來源與驗法。
+
 歡迎加入 **SAO 100 Floors**！無論你是寫劇本的、畫地圖的、設計 Boss 機制的、寫音樂的、懂 AI Prompt 工程的，還是單純熱愛艾恩葛朗特、想為某一層添磚加瓦的玩家，這裡都有你的位置。
 
 *English contributors are also warmly welcome! You can submit PRs in English or bilingual format.*
@@ -62,6 +64,7 @@
    ```bash
    python scripts/validate_floors.py
    ```
+7. **登記共用系統**：新增或修改跨層共用功能時，在同一個 PR 更新 [接入索引](systems/integration/README.md#新增或更新共用系統) 的適用條件、來源、接法及驗法，並執行 `python scripts/validate_integration.py`。CI 自動查漏涵蓋 `docs/shared/` 的 JS、MJS、TS、CSS（展示與測試入口的例外見指引）。資料、資產、規格及其他路徑的共用程式由貢獻者登記、審查者核對。
 
 ---
 

@@ -336,6 +336,16 @@ export function fleet({ T, scene, texture, twilight }) {
     [-40.98, 35.3, -0.08, indigo, [-39.1, 1, 31.7]],
     [-30.9, 25.45, 1.52, teal, [-32.9, 1, 27.4]],
   ]
+  docked.push(
+    [-173.6,33.6,1.68,indigo,[-176.8,.5,36.25]],
+    [-168.8,39.8,1.69,coral,[-171.6,.5,38.14]],
+    [-164.1,17.4,.78,teal,[-166.5,.5,18.4]],
+    [-152,18.7,-.48,coral,[-149,.5,16.1]],
+    [-147.3,21.6,-.48,teal,[-148,.5,19.75]],
+    [134.3,171.2,.1,coral,[132.3,.5,169]],
+    [133.9,165.7,-.23,indigo,[132.24,.5,163]],
+    [127.4,168,1.09,teal,[125.5,.5,169.12]],
+  )
   for (let [i, [x, z, yaw, paint, line]] of docked.entries()) {
     const o = skiff(i, paint, false)
     const anchor = line || [4 * Math.round((x - 2.49 * sin(yaw) - 2) / 4) + 2, 0.635, 9.74]
@@ -349,6 +359,9 @@ export function fleet({ T, scene, texture, twilight }) {
     [29, 53, 0.56, 1.7, indigo],
     [45, 44, -0.26, 1.45, coral],
     [57, 63, 0.41, 1.22, teal],
+    [-87,60,.46,1.68,teal], [-103,93,-.61,1.34,coral], [-146,123,.51,1.49,indigo],
+    [-61,213,.35,1.54,gold], [34,153,-.49,1.32,coral], [75,189,.46,1.7,teal],
+    [96,63,.51,1.31,indigo], [202,93,-.43,1.37,gold], [160,231,.56,1.81,indigo]
   ].entries()) {
     const o = skiff(i, paint, true)
     o.scale.setScalar(size)

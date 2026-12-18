@@ -50,13 +50,6 @@
         background: linear-gradient(transparent, #0b253c9c);
         padding-top: 65px;
       }
-      h1 {
-        font:
-          600 25px Georgia,
-          serif;
-        letter-spacing: 1px;
-        margin: 3px 0;
-      }
       small {
         font: 600 11px system-ui;
         letter-spacing: 3px;
@@ -90,6 +83,66 @@
         background: #fff8e6;
         color: #143b5c;
       }
+      header:has(#openPlan:not([hidden])) { flex-wrap: wrap; gap: 6px }
+      .coastLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+      .coastLinks select, #openPlan {
+        pointer-events: auto;
+        height: 32px;
+        border: 1px solid #ffffff85;
+        border-radius: 7px;
+        padding: 0 9px;
+        font: 600 13px system-ui;
+      }
+      .coastLinks select { color: #143b5c; background: #fffdf6 }
+      #openPlan { background: #0b2947d9 }
+      #openPlan:hover { background: #23537a }
+      #plan {
+        width: min(1060px, 96vw);
+        height: min(940px, 94dvh);
+        max-width: none;
+        max-height: none;
+        border: 1px solid #fffaf0;
+        border-radius: 14px;
+        background: #faf9f4;
+        color: #143b5c;
+        padding: 0;
+        overflow: hidden;
+        box-shadow: 0 16px 64px #102e4e70;
+      }
+      #plan[open] { display: flex; flex-direction: column }
+      #plan::backdrop { background: #092239aa }
+      #planBar {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: wrap;
+        padding: 7px 10px;
+        background: #143b5c;
+        color: white;
+      }
+      #planBar strong { margin: 0 auto 0 6px }
+      #planBar a { color: #ffe1a2; padding: 6px; font-size: 13px }
+      #planBar button { padding: 7px 10px; min-width: 34px; font-size: 14px }
+      #planBar [data-scale], #closePlan { font-size: 21px; line-height: 20px }
+      #planBar button:disabled { opacity: .45; cursor: default }
+      #planView { flex: 1; overflow: hidden; position: relative; touch-action: none; cursor: grab }
+      #planView:active { cursor: grabbing }
+      #planView img, #planPoint { position: absolute; pointer-events: none }
+      #planPoint {
+        width: 17px; height: 17px;
+        border-radius: 50%;
+        border: 3px solid white;
+        background: #e13625;
+        box-shadow: 0 1px 5px #672e20a6, 0 0 0 7px #ef442b38;
+        transform: translate(-50%, -50%);
+      }
+      @media (max-width: 520px) {
+        .coastLinks a:nth-child(2) { margin-left: 0 !important }
+        .coastLinks select, #openPlan { font-size: 12px; padding: 0 5px }
+        #planBar { padding: 5px; gap: 0 }
+        #planBar strong { font-size: 13px }
+        #planBar button { font-size: 12px; padding: 7px 5px }
+      }
       #catTools {
         position: absolute;
         left: 50%;
@@ -110,15 +163,40 @@
       #pins button {
         position: absolute;
         transform: translate(-50%, -50%);
-        padding: 0;
-        width: clamp(25px, 4vmin, 38px);
-        aspect-ratio: 1;
-        font: 600 clamp(12px, 1.7vmin, 16px) Georgia, serif;
-        background: #143b5c;
+        padding: 3px 9px;
+        font-size: clamp(12px, 1.7vmin, 16px);
+        font-weight: 600;
+        white-space: nowrap;
+        background: #61426d;
+        color: #fff9ec;
         border: 2px solid #ffe4a7;
         box-shadow: 0 2px 7px #07284499;
       }
-      #pins button:hover, #pins button.on {
+      #pins svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        fill: none;
+        stroke-width: 5px;
+        pointer-events: none;
+      }
+      #pins polyline + polyline { stroke-width: 2px; stroke-dasharray: 5 4 }
+      #train {
+        background: #103654;
+        color: #fff4d9;
+        border: 1px solid #ebce99;
+        border-radius: 12px;
+        min-width: min(270px,76vw);
+        padding: 22px;
+      }
+      #train::backdrop { background: #0d223873 }
+      #trainRoute { display: grid; gap: 5px; margin: 16px 0 }
+      #trainRoute button { text-align: left; padding: 10px; background: #1e506c }
+      #trainRoute button:disabled { color: #ffdc93; background: #103654; cursor: default }
+      #trainRoute button:enabled:hover { background: #336e86 }
+      #trainClose { float: right }
+      #pins button:hover {
         background: #fff8e6;
         color: #143b5c;
       }
@@ -221,9 +299,6 @@
         header {
           padding-top: 15px;
         }
-        h1 {
-          font-size: 19px;
-        }
         small {
           font-size: 9px;
           letter-spacing: 1px;
@@ -247,9 +322,6 @@
         footer button {
           padding: 9px 7px;
         }
-        h1 {
-          font-size: 16px;
-        }
       }
       @media (max-width: 480px) {
         header {
@@ -258,9 +330,6 @@
         }
         header nav button {
           padding: 7px 6px;
-        }
-        h1 {
-          font-size: 14px;
         }
         header small {
           font-size: 8px;
@@ -345,10 +414,24 @@
         }
       }
     </style>
-  </head>
+    <meta name="description" content="SAO 100 Floors 第 41 層「永夏海岸與白貓小鎮（Eversummer Coast）」瀏覽器實機世界（層主：@michaelthwan）：內海、石灰岩丘陵、果園與溫泉。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/" />
+  <meta property="og:title" content="Whitecat Coast • Floor 041" />
+  <meta property="og:description" content="SAO 100 Floors 第 41 層「永夏海岸與白貓小鎮（Eversummer Coast）」瀏覽器實機世界（層主：@michaelthwan）：內海、石灰岩丘陵、果園與溫泉。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Whitecat Coast • Floor 041" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 41 層「永夏海岸與白貓小鎮（Eversummer Coast）」瀏覽器實機世界（層主：@michaelthwan）：內海、石灰岩丘陵、果園與溫泉。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Whitecat Coast • Floor 041","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-041/","description":"SAO 100 Floors 第 41 層「永夏海岸與白貓小鎮（Eversummer Coast）」瀏覽器實機世界（層主：@michaelthwan）：內海、石灰岩丘陵、果園與溫泉。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+</head>
   <body>
     <header>
-      <div>
+      <div class="coastLinks">
         <a
           style="color: white; text-decoration: none; pointer-events: auto"
           href="../../"
@@ -356,7 +439,8 @@
           ><small>‹ 041　永夏海岸</small></a
         >
         <a href="./showcase.html" style="pointer-events:auto;color:white;font-size:13px;margin-left:12px">素材圖鑑</a>
-        <h1>Whitecat Coast</h1>
+        <select id="fastTravel" hidden></select>
+        <button id="openPlan" hidden aria-haspopup="dialog" aria-controls="plan">地圖</button>
       </div>
       <nav>
         <button id="walk" class="on">步行</button><button id="fly" title="F">飛行</button
@@ -364,10 +448,30 @@
         ><button id="hide" title="H 隱藏介面">淨景</button>
       </nav>
     </header>
+    <dialog id="plan" aria-labelledby="planTitle">
+      <div id="planBar">
+        <strong id="planTitle">九區地圖</strong>
+        <a href="./coast-plan.svg" target="_blank" rel="noopener">SVG ↗</a>
+        <button id="locatePlan">定位</button>
+        <button id="fitPlan">全圖</button>
+        <button data-scale="0.67" aria-label="縮小">−</button>
+        <button data-scale="1.5" aria-label="放大">+</button>
+        <button id="closePlan" aria-label="關閉" autofocus>×</button>
+      </div>
+      <div id="planView">
+        <img alt="永夏海岸九區街道圖" draggable="false" />
+        <span id="planPoint" role="img" aria-label="目前位置"></span>
+      </div>
+    </dialog>
     <div id="vertical" hidden>
       <button value="1" aria-label="Up">↑</button><button value="-1" aria-label="Down">↓</button>
     </div>
     <div id="stick"><div id="dot"></div></div>
+    <dialog id="train" aria-labelledby="trainTitle">
+      <strong id="trainTitle"></strong>
+      <div id="trainRoute"></div>
+      <form method="dialog"><button id="trainClose">取消</button></form>
+    </dialog>
     <button id="ferry" hidden></button>
     <footer>
       <nav id="places">

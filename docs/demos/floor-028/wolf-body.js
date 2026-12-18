@@ -732,6 +732,9 @@ export function createWolfBody({ leader = false, king = false, seed = 0, model =
     blob.scale.set(1 + fall * 0.8, 1, 1);
   }
 
-  return { group, eyeMat, update, armor: armor && armor.mesh };
+  // 頭部的世界座標（Boss 名牌掛在這裡）：有骨架的模型取 head 骨頭，程序化狼取頭部樞紐
+  const headNode = rig ? rig.bones.head : headJoint;
+  function headWorld(out) { headNode.updateWorldMatrix(true, false); return headNode.getWorldPosition(out); }
+  return { group, eyeMat, update, headWorld, armor: armor && armor.mesh };
 }
 const NO_POSE = { crouch: 0, rear: 0, pitch: 0, roll: 0, neck: 0, head: 0, jaw: 0, lock: 0, tail: 0, tailSwing: 0 };

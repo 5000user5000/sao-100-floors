@@ -149,8 +149,8 @@ async function mount() {
   }
   function selectInteraction() {
     if (near(...SPOTS.exit, 4.5)) return 11;
-    if (near(...SPOTS.brake, 4.3)) return 10;
-    if (near(...SPOTS.worker)) return 9;
+    if (progress.story < 4 && near(...SPOTS.brake, 4.3)) return 10;
+    if (progress.story < 3 && near(...SPOTS.worker)) return 9;
     if (near(...SPOTS.shortcut)) return 8;
     if (near(...SPOTS.mirror, 4)) return 7;
     for (let i = 0; i < SPOTS.records.length; i++) {
@@ -170,7 +170,7 @@ async function mount() {
       case 4: case 5: case 6: return '拾取觀測記錄';
       case 7: return progress.story >= 2 ? '和岑曜交談' : '校準子午巨鏡';
       case 8: return '解開外殼檢修路制動';
-      case 9: return '釋放吊籠、救出工人';
+      case 9: return '解開吊籠，救出工人';
       case 10: return '拉下配重井制動柄';
       case 11: return '啟動第 085 層轉移門';
       default: return '';
@@ -178,11 +178,11 @@ async function mount() {
   }
   function objectives() {
     if (progress.completed) return '星穹鋼鐵之城已攻略';
-    if (progress.bossCleared) return '啟動東側天梯的轉移門';
-    if (progress.story === 0) return '前往鉚火工棚，與陸鉚交談';
-    if (progress.story === 1) return '越過三衡風橋，校準子午巨鏡';
-    if (progress.story === 2) return '沿配重槽找到工人，解開吊籠';
-    if (progress.story === 3) return '處理巡守機械，拉下制動柄';
+    if (progress.bossCleared) return `前往東側天梯，${label(11)}`;
+    if (progress.story === 0) return `前往鉚火工棚，${label(2)}`;
+    if (progress.story === 1) return `越過三衡風橋，${label(7)}`;
+    if (progress.story === 2) return `沿配重槽前進，${label(9)}`;
+    if (progress.story === 3) return combat.canAdvance() ? label(10) : '擊敗配重井東側的失控監工';
     return party.bossLive ? '擊敗守層者・星穹鋼鐵帝王' : '穿過配重井，進入鋼冠殿';
   }
   function interact(i: number) {
@@ -215,14 +215,18 @@ async function mount() {
         }
         break;
       }
-      case 4: case 5: case 6:
+      case 4: case 5: case 6: {
         progress.records |= 1 << (i - 4);
         if (progress.records === 7) {
           progress.coins += 90;
           hud.message('星圖借據完成 · +90 Col');
-        } else hud.message('觀測記錄已收下');
+        } else {
+          const collected = SPOTS.records.filter((_, index) => progress.records & (1 << index)).length;
+          hud.message(`觀測記錄 ${collected}／${SPOTS.records.length}`);
+        }
         syncGates(); persist();
         break;
+      }
       case 7:
         if (!progress.story) { hud.message('岑曜：鏡台要先核對陸鉚的橋鎖記錄。'); break; }
         if (progress.story === 1) {
@@ -240,12 +244,12 @@ async function mount() {
       case 9:
         if (progress.story === 2) {
           progress.story = 3; progress.coins += 60; persist();
-          hud.message('失蹤的工人回到平台。東邊還有一台失控監工。', 4.1);
+          hud.message('工人已回到平台。' + objectives(), 4.1);
         }
         break;
       case 10:
         if (progress.story < 3 || !combat.canAdvance()) {
-          hud.message('先救出工人並擊敗東側監工，才能安全釋放制動。'); break;
+          hud.message(objectives()); break;
         }
         if (progress.story === 3) {
           progress.story = 4; party.heals = 4; party.hp = MAX_HP;
