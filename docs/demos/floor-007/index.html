@@ -253,6 +253,20 @@
 <link rel="modulepreload" href="./lighting.js">
 <link rel="modulepreload" href="./chamber.js">
 <link rel="modulepreload" href="./friendly-animals.js">
+  <meta name="description" content="SAO 100 Floors 第 7 層「常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔）」瀏覽器實機世界（層主：@kttcat）：常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/" />
+  <meta property="og:title" content="Floor 007 — 常夏賭場與怪物鬥技場 3D Demo（機制原型）" />
+  <meta property="og:description" content="SAO 100 Floors 第 7 層「常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔）」瀏覽器實機世界（層主：@kttcat）：常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Floor 007 — 常夏賭場與怪物鬥技場 3D Demo（機制原型）" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 7 層「常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔）」瀏覽器實機世界（層主：@kttcat）：常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Floor 007 — 常夏賭場與怪物鬥技場 3D Demo（機制原型）","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/","description":"SAO 100 Floors 第 7 層「常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔）」瀏覽器實機世界（層主：@kttcat）：常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
 <div id="f007Loading" role="status" aria-live="polite"><div class="box">
@@ -744,7 +758,7 @@ const { group: casino, crystalLights } = buildCasino(THREE, mat, mesh);
 scene.add(casino);
 // 飛行點擊 proxy：只 raycast 一個不可見八角柱，不掃賭場群組全部 mesh（點擊卡頓修復）
 const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), new THREE.MeshBasicMaterial({ visible: false }));
-casinoProxy.position.set(0, 9, -58); casinoProxy.name = 'casino-click-proxy'; scene.add(casinoProxy);
+casinoProxy.position.set(0, 9, -58); casinoProxy.name = 'casino-click-proxy'; casinoProxy.userData.pickProxy = true; // material invisible、object visible：rayHit 不可因 visible 檢查擋 proxy scene.add(casinoProxy);
 buildHouses(THREE, mat, mesh, scene);
 const palms = buildPalms(THREE, mat, mesh, scene); // 統一風場驅動葉片 shader
 const weather = buildWeather(THREE, mesh, scene);
@@ -883,14 +897,14 @@ function claimChipBox() {
 }
 
 const raycaster = new THREE.Raycaster();
-raycaster.far = 220; // 點擊射線距離上限，遠景不參與拾取
+raycaster.far = 600; // 對齊 camera.far：鳥瞰/軌道最遠點擊距離約185m，220餘裕太薄（proof機位285m會擋）；粗篩已擋遠景成本
 // 粗篩：先以世界包圍球對射線距離篩掉不可能命中的物件，再做三角形級 intersect。
 // 等價性：包圍球未被射線穿過的物件不可能命中，跳過不改變結果（優先序不變）。
 const _pickSphere = new THREE.Sphere(), _pickCenter = new THREE.Vector3();
 function rayHit(objects) {
   const near = [];
   for (const o of objects) {
-    if (!o || o.visible === false) continue;
+    if (!o || (o.visible === false && !o.userData?.pickProxy)) continue;
     o.updateWorldMatrix(true, false);
     const g = o.geometry;
     if (g) {
@@ -907,6 +921,7 @@ function rayHit(objects) {
 }
 let pointerStart = null;
 renderer.domElement.addEventListener('pointerdown', (event) => {
+  if (!explore.on && !hallInside) ensureHall().catch(() => {}); // 點擊賭場前先預建，同步建構不落在 pointerup 進廳路徑
   pointerStart = { x: event.clientX, y: event.clientY, t: performance.now(), id: event.pointerId };
 });
 renderer.domElement.addEventListener('pointercancel', () => { pointerStart = null; });
@@ -1320,7 +1335,7 @@ async function hallTeleport(pos, yaw, msg, inside) {
   let faded = false;
   try {
     if (!reduced) { await hallFader.out(); faded = true; }
-    if (inside) { await ensureHall(); if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; }
+    if (inside) { if (!casinoHall) { setStatus('載入賭場大廳…'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } await ensureHall(); if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; }
     hallInside = Boolean(inside);
     explore.pos.set(...pos); explore.yaw = yaw; explore.pitch = -.05; camSnap = true;
     setStatus(msg);
@@ -1335,7 +1350,7 @@ async function hallTeleport(pos, yaw, msg, inside) {
   }
 }
 // idle 先建（timeout 保證會跑），玩家走近正門前多半已就緒；建置成本不進啟動路徑。
-(window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 1500))(() => { ensureHall().catch((err) => console.warn('[floor-007] 大廳 idle 預建失敗，進場時可重試', err)); });
+(window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 1500))(() => { ensureHall().catch((err) => console.warn('[floor-007] 大廳 idle 預建失敗，進場時可重試', err)); });
 document.querySelector('#capCasino').onclick = () => casinoSys.openPanel();
 // 第三階段空間聲景：HRTF 定位（籠門／海浪／歡呼）＋材質腳步＋ogg 分區切歌，失敗靜默降級。
 const soundscape = createSoundscape({ eco: ecoMode });
@@ -2571,5 +2586,6 @@ function onResize() {
 addEventListener('resize', onResize);
 addEventListener('orientationchange', onResize);
 </script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

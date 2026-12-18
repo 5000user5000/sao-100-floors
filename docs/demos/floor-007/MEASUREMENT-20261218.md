@@ -44,3 +44,5 @@ renderer.info.autoReset=false、類別診斷、ACES。
 - bloom 預設開、霧/Mie：規格為選擇性 bloom，效能預算下不預設開。
 - voxel/transvoxel：地形非 voxel 分塊，無 LOD 接縫問題。
 未驗：新 calls/FPS/實機觀感未量，須實機讀 __F007_PERF__ 對照基線 763。
+
+![measurement](measurement-20261218.svg)

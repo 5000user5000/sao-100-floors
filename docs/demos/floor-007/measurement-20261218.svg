@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="420" viewBox="0 0 880 420">
+<rect width="880" height="420" fill="#101820"/>
+<text x="40" y="52" fill="#f4ecd8" font-family="sans-serif" font-size="28">Floor 007 measurement 2026-12-18</text>
+<text x="40" y="84" fill="#9fb4c7" font-family="sans-serif" font-size="16">upstream live, desktop, FPS 60 (not Draft branch)</text>
+<g font-family="sans-serif" font-size="18" fill="#f4ecd8">
+<text x="40" y="140">Bird view</text><text x="40" y="200">Stands</text><text x="40" y="260">Arena plate</text><text x="40" y="320">Casino</text>
+</g>
+<g fill="#c9a227">
+<rect x="220" y="118" width="505" height="26"/><rect x="220" y="178" width="326" height="26"/>
+<rect x="220" y="238" width="299" height="26"/><rect x="220" y="298" width="625" height="26" fill="#8b2436"/>
+</g>
+<g font-family="sans-serif" font-size="18" fill="#ffffff">
+<text x="735" y="138">757</text><text x="556" y="198">488</text><text x="529" y="258">448</text><text x="855" y="318" text-anchor="end">937</text>
+</g>
+<text x="40" y="385" fill="#9fb4c7" font-family="sans-serif" font-size="15">draw calls; budget scenery &lt;120 / combat &lt;150; Draft branch calls not yet measured</text>
+</svg>

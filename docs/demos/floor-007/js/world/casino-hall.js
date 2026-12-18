@@ -691,7 +691,7 @@ export function createCasinoHall(THREE, opts = {}) {
   for (const [ax, az] of [[.53, 0], [-.53, 0], [0, .53], [0, -.53]]) add(sph(.072, 14), goldBright, ax, .36, az, discGroup); // 把手端金球（白球只留軌道上 1 顆）
   add(sph(.095, 16), goldBright, 0, .54, 0, discGroup);
   rouletteBall = add(sph(.085, 18), ivory, Math.cos(.65) * 1.44, 1.24, Math.sin(.65) * 1.44, rg); // 象牙球（唯一白球）
-  spinners.push(discGroup); collide(0, 3.4, 1.7, 1.7, 0, 1.3);
+  spinners.push(discGroup); colliders.push({ shape: 'circle', x: 0, z: 3.4, r: 1.7 }); // 圓形貼合輪盤半徑1.67：舊方形 collider 四角隱形擋斜向通道
   const roulette = { spinUntil: -1, result: null };
   interactables.push({ id: 'roulette', label: 'E 輪盤・轉動（展示，不下注）', pos: [0, 1, 5.6],
     action: () => { roulette.spinUntil = lastT + 3.2; roulette.result = Math.floor(rnd() * 37);
