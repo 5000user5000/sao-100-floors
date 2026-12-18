@@ -1792,24 +1792,24 @@ function updateBossIntroCutscene(dt) {
   const ac = boss.arenaCenter();
   if (elapsed < 1.4) {
     introCamTarget.set(ac.x + 6.5, ac.y + 2.0, ac.z + 15.5);
-    camera.position.lerp(introCamTarget, Math.min(1, dt * 6));
+    camera.position.lerp(introCamTarget, 1 - Math.exp(-6 * dt)) // 指數阻尼，幀率無關;
     introLookTarget.copy(boss.worldPos()); introLookTarget.y += 2.5;
     introTargetFov = 46; // 長焦壓縮，俯衝巨物壓迫感
   } else if (elapsed < 2.2) {
     introCamTarget.set(ac.x + 4.2, ac.y + 2.4, ac.z + 7.2);
-    camera.position.lerp(introCamTarget, Math.min(1, dt * 5));
+    camera.position.lerp(introCamTarget, 1 - Math.exp(-5 * dt));
     introLookTarget.copy(boss.worldPos()); introLookTarget.y += 3.6; introLookTarget.z += 2.2;
     introTargetFov = 60 + Math.sin(elapsed * 18) * 1.4; // 咆哮呼吸脈動
   } else {
     document.body.classList.remove('boss-intro'); // 黑邊先收，鏡頭再退回
     introCamTarget.set(explore.pos.x + Math.sin(explore.yaw) * 7.2,
       explore.pos.y + 1.1, explore.pos.z + Math.cos(explore.yaw) * 7.2);
-    camera.position.lerp(introCamTarget, Math.min(1, dt * 6));
+    camera.position.lerp(introCamTarget, 1 - Math.exp(-6 * dt)) // 指數阻尼，幀率無關;
     introLookTarget.copy(boss.worldPos()); introLookTarget.y += 2.6;
     introTargetFov = 68; // 對齊開戰廣角，無縫交棒
   }
   // FOV 平滑跟隨曲線（主迴圈龍戰 68° 在運鏡期間讓位，見 animate 動態 FOV 段）。
-  camera.fov += (introTargetFov - camera.fov) * Math.min(1, dt * 7);
+  camera.fov += (introTargetFov - camera.fov) * (1 - Math.exp(-7 * dt));
   camera.updateProjectionMatrix();
   camera.lookAt(introLookTarget);
   if (bossIntroTimer <= 0) endBossIntroCutscene();
