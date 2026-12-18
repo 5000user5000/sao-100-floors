@@ -99,4 +99,4 @@ demo `seed-runtime.js` 實際接入 THE SEED kernel 概念：deterministic seed 
 
 [`overview.md`](./overview.md) 總覽｜[`boss.md`](./boss.md)｜[`monsters.md`](./monsters.md)｜[`audio.md`](./audio.md)｜[`environment.yaml`](./environment.yaml)｜[`design-spec.yaml`](./design-spec.yaml)｜[`map.yaml`](./map.yaml)｜[`sword-skills.json`](./sword-skills.json)｜[`frame-data.json`](./frame-data.json)｜[`rumors/source-notes-and-rumors.md`](./rumors/source-notes-and-rumors.md)｜[English](./README.en.md)
 
-> 狀態（與 INDEX／overview 統一）：`status: review`、keeper `community-open`（INDEX 🤝 開放認領共創，初稿 @roblox01011，非專屬認領）；本地 demo 已存在於 `docs/demos/floor-036/`（本地大包，未送審、未宣稱 Gold／段位），實機證據以 demo README 與 quality 紀錄為準。
+> 狀態（與 INDEX／overview 統一）：`status: draft`、keeper `@roblox01011`（INDEX 🟡 建設中，專屬認領）；本地 demo 已存在於 `docs/demos/floor-036/`（本地大包，未送審、未宣稱 Gold／段位），實機證據以 demo README 與 quality 紀錄為準。
