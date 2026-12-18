@@ -10,6 +10,7 @@ import {
   guildBannerTexture, formationTexture, portalMaterial, puffTexture
 } from './town-paint.js';
 import { makeFlag, ropeGeometry, ropeMaterial } from './camp.js';
+import { buildDistricts } from './town-district.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0), ONE = V(1, 1, 1);
@@ -281,13 +282,14 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
 
   // ================= 城牆（黑岩砌石、外側扶壁、雉堞、射口） =================
   const { x0, x1, z0, z1 } = town;
+  const ZC = 200;   // 擴建前的南牆線：舊城核心（狼燈亭、南側民宅）以它定位，擴建後原地不動
   const WH = 5.8, WT = 1.8;
   function wallSeg(ax, az, bx, bz) {
     const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), ry = Math.atan2(-dz, dx);
     const mx = (ax + bx) / 2, mz = (az + bz) / 2;
     const F = T(mx, Y, mz, ry);
     const lz = V(Math.sin(ry), 0, Math.cos(ry));
-    const os = lz.x * (mx - 0) + lz.z * (mz - 170) > 0 ? 1 : -1;     // 外側
+    const os = lz.x * (mx - (x0 + x1) / 2) + lz.z * (mz - (z0 + z1) / 2) > 0 ? 1 : -1;     // 外側
     put(M.wall, boxG(L, WH, WT), at(F, 0, WH / 2 - 0.4, 0));
     put(M.wall, boxG(L, 1.0, WT + 0.7), at(F, 0, 0.1, os * 0.2));
     put(M.quoin, boxG(L, 0.24, WT + 0.2), at(F, 0, WH - 0.4 + 0.12, 0));
@@ -820,7 +822,7 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
 
   // ================= 旅店「狼燈亭」（廣場南側，正面朝北）：門廊、店招、門口的暴風雨燈 =================
   {
-    const F = T(0, Y, z1 - 7.5, Math.PI);
+    const F = T(0, Y, ZC - 7.5, Math.PI);
     const w = 13, d = 9;
     const H = house(F, { w, d, h1: 3.5, h2: 3.0, doorX: 0, chim: [], sign: 'inn', lit: 1, hollow: true });
     buildInnInterior(F, H);
@@ -859,10 +861,10 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
   // ================= 民宅（填滿城內，屋頂高低錯落） =================
   const homes = [
     [-29, z0 + 21, Math.PI / 2, 6.5, 7, 0, 2.6, [-1]],
-    [-27.5, z1 - 10, Math.PI / 2, 8, 7, 0, 2.4, [1]],
-    [-14, z1 - 6, Math.PI, 7, 6, 0, 0, [1]],
-    [14, z1 - 6, Math.PI, 7.5, 6, 0, 2.6, [-1]],
-    [28.5, z1 - 10, -Math.PI / 2, 8, 6.5, 0, 0, [1]],
+    [-27.5, ZC - 10, Math.PI / 2, 8, 7, 0, 2.4, [1]],
+    [-14, ZC - 6, Math.PI, 7, 6, 0, 0, [1]],
+    [14, ZC - 6, Math.PI, 7.5, 6, 0, 2.6, [-1]],
+    [28.5, ZC - 10, -Math.PI / 2, 8, 6.5, 0, 0, [1]],
     [27.5, z0 + 19, -Math.PI / 2, 6.5, 7, 0, 2.5, []],
     [13.5, z0 + 9.5, -Math.PI / 2, 7, 6, 0, 2.2, [1]]
   ];
@@ -872,6 +874,9 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
     const p = toWorld(F, w / 2 - 0.6, 0, d / 2 + 0.8); if (rand() < 0.7) barrel(p.x, p.z, 0.85);
     if (rand() < 0.6) { const q = toWorld(F, -w / 2 + 0.7, 0, d / 2 + 0.8); crate(q.x, q.z, 0.7, rand()); }
   }
+
+  // ================= 擴建街區（town-district.js）：西側工匠街、東側市場街、南側公會廣場與住宅區 =================
+  buildDistricts({ THREE, scene, town, Y, M, put, T, at, V, boxG, beam, toWorld, boxCollider, spot, house, roof, chimney, windowAt, wallLantern, door, barrel, crate, woodpile, signMat, makeFlag, guildBannerTexture, colliders, boxes, anim, rand, out });
 
   // ---------------- 合併網格 ----------------
   const noShadow = new Set([M.cobble, M.glass, M.glassDim, M.lamp, M.paper, M.board, M.formation, M.pane]);

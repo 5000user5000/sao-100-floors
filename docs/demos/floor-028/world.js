@@ -71,8 +71,8 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   };
 
   // --- 地形（頂點色分出三種地面） ---
-  // 地形往南多延伸到主城背後的山（z 到 +250）
-  const SIZE = MAP_HALF * 2 + 60, SEG = 230, SOUTH = 90, SEGZ = Math.round(SEG * (SIZE + SOUTH) / SIZE);
+  // 地形往南多延伸到主城背後的山（z 到 +310）
+  const SIZE = MAP_HALF * 2 + 60, SEG = 230, SOUTH = 150, SEGZ = Math.round(SEG * (SIZE + SOUTH) / SIZE);
   const tg = new THREE.PlaneGeometry(SIZE, SIZE + SOUTH, SEG, SEGZ);
   tg.rotateX(-Math.PI / 2);
   tg.translate(0, 0, SOUTH / 2);
@@ -91,7 +91,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     {
       const [ax, az] = ROAD[rq.i], [bx, bz] = ROAD[rq.i + 1];
       const side = Math.sign((bx - ax) * (z - az) - (bz - az) * (x - ax)) || 1;
-      roadOff[i] = Math.min(6, rd) * side;
+      roadOff[i] = rd >= 6 ? 6 : rd * side;   // 遠離路面一律 +6：路的延長線上左右號誌翻轉時，內插不會穿過 0 畫出假車轍（城內南北中線）
     }
     tmp.copy(cGrassA).lerp(cGrassB, smooth(0.35, 0.8, n)).lerp(cGrassC, smooth(0.55, 0.95, n2) * 0.5);
     tmp.lerp(cHeath, smooth(0.62, 0.9, noise2(x * 0.03 + 71, z * 0.03 - 13)) * 0.55);   // 石楠叢的紫褐色塊
