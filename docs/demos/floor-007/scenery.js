@@ -164,8 +164,8 @@ export function buildCasino(THREE, mat, mesh) {
 // 減密分散：10 間四聚落（最近間距 12m、貼看台 r52–60）→ 6 間外移至 r65–67、
 // 東／西各 2；賭場門口東北／西北兩間再移除（門口太密集），南側海濱與北側大道留空。
 export const HOUSE_LAYOUT = [
-  { x: 60, z: 24, w: 8.5, d: 6.5, h: 5.7 }, { x: 66, z: -8, w: 9.5, d: 6.5, h: 6.8 },
-  { x: -60, z: 24, w: 7.5, d: 6.5, h: 6.8 }, { x: -66, z: -8, w: 8.5, d: 6.5, h: 4.6 },
+  { x: 81, z: 32, w: 8.5, d: 6.5, h: 5.7 }, { x: 89, z: -11, w: 9.5, d: 6.5, h: 6.8 },
+  { x: -81, z: 32, w: 7.5, d: 6.5, h: 6.8 }, { x: -89, z: -11, w: 8.5, d: 6.5, h: 4.6 },
 ].map((hse, i) => ({ ...hse, i, ry: Math.atan2(-hse.x, -hse.z) })); // 立面朝向場心
 
 // 聖托里尼階梯白屋：聚落成組、錯落平頂、藍門拱窗立面貼圖、露台、部分鈷藍小圓頂。
@@ -239,7 +239,7 @@ export function buildPalms(THREE, mat, mesh, scene) {
       leafXforms.push(new THREE.Matrix4().multiplyMatrices(baseM, new THREE.Matrix4().multiplyMatrices(holderM, leafM)));
     }
   }
-  [[-34, 38, 1], [34, 38, 1.1], [-46, 22, .9], [46, 22, .95], [-28, 48, 1.15], [28, 48, 1], [-52, 40, .85], [52, 40, .9]]
+  [[-44, 49, 1], [44, 49, 1.1], [-60, 29, .9], [60, 29, .95], [-36, 62, 1.15], [36, 62, 1], [-68, 52, .85], [68, 52, .9]]
     .forEach((p, i) => palm(p[0], p[1], p[2], i % 2 ? .13 : .07));
   // 批次化：8 棵棕櫚樹幹 32＋椰子 24＋葉 72 個 mesh 收成 3 個 InstancedMesh。
   const batch = (geo, material, xforms) => {

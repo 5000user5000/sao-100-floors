@@ -618,7 +618,7 @@ document.querySelector('#app').append(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fc9de);
-scene.fog = new THREE.Fog(0xc4e2ea, 110, 300);
+scene.fog = new THREE.Fog(0xc4e2ea, 150, 420); // 地圖加大 r84->113，霧同步推遠
 
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.8, 600); // 電影鏡頭：基礎 FOV 55（衝刺64／龍戰68動態拉廣）；near 0.8 深度精度，far 600 保天空球
 camera.position.set(28, 9, 86); // 開場低空海面仰角：前景海浪木棧道→鬥技場→賭場圓頂，不用沙盤俯視
@@ -628,7 +628,7 @@ controls.target.set(0, 8, -20); // 開場望向鬥技場與抬高後的賭場圓
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.495;
 controls.minDistance = 8;
-controls.maxDistance = 160;
+controls.maxDistance = 220;
 
 const lighting = createFloorLighting(renderer, scene, camera, document.querySelector('#lightingBadge'), perfTier);
 
@@ -735,10 +735,13 @@ const terrainFx = buildTerrain(THREE, scene, {
 window.__f007Terrain = terrainFx; // 驗收用：seed／heightAt／stats
 const backdrop = buildAegeanBackdrop(THREE, scene, { eco: ecoMode, heightAt: terrainFx.heightAt }); // world-map 遠景：迷宮塔／樹宮／特里布拉／萊克西奧／草原丘陵（可玩區外、零碰撞；道路分段貼地）
 backdrop.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); // 遠景 LOD：靜態矩陣不逐幀更新
-const ground = mesh(new THREE.CircleGeometry(73, 72), mat.beach, 0, -0.08, 0); // 沙面縮至護岸外緣（82→73），與海面北緣z=70只重疊護岸下、不再大面積互穿
+const MAP_R = 113; // 地圖加大：可玩半徑 84->113（面積約 +81%），核心賭場/鬥技場座標不動，周邊拉開
+const ground = mesh(new THREE.CircleGeometry(99, 96), mat.beach, 0, -0.08, 0); // 沙面擴至新外圈
 ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
 // 石地廣場環：城區地面以石地為主，沙只留外圈海濱，降低沙漠佔比。
-const plaza = mesh(new THREE.RingGeometry(44.5, 68, 72), mat.stone, 0, 0.1, 0); // 與ground高差0.03→0.10，消除整片Z-fighting
+const plaza = mesh(new THREE.RingGeometry(44.5, 92, 96), mat.stone, 0, 0.1, 0); // 石地廣場外擴 68->92
+const promenade = mesh(new THREE.RingGeometry(92, 99, 96), mat.white, 0, 0.12, 0); // 外圈環形步道
+promenade.rotation.x = -Math.PI / 2; promenade.castShadow = false;
 plaza.rotation.x = -Math.PI / 2; plaza.castShadow = false;
 
 // 鬥技場：Ø42m 戰鬥面、三層看台、外圈水溝。
@@ -749,7 +752,7 @@ const ditch = mesh(new THREE.RingGeometry(21, 23.2, 72), mat.water, 0, 0.06, 0, 
 ditch.rotation.x = -Math.PI / 2;
 // 看台四入口（東/南/西/北）：看台幾何留缺口，唔再係睇得到入唔到嘅整圈牆。
 // RingGeometry 角度映射 (cos,sin)->(x,-z)；Cylinder 映射 x=sin,z=cos。缺口半寬約 3m。
-const STAND_GAP = .105;
+const STAND_GAP = .14; // 入口放寬：缺口半寬約 5m，入口前留空地唔擠
 for (let tier = 0; tier < 3; tier++) {
   const r = 25 + tier * 3.4;
   for (let q = 0; q < 4; q++) {
@@ -770,6 +773,14 @@ for (let q = 0; q < 4; q++) {
   }
   const bridge = mesh(new THREE.BoxGeometry(4.6, .22, 4.4), mat.wood ?? mat.stone, dx * 22.1, .32, dz * 22.1, arena);
   bridge.rotation.y = a;
+}
+// 入口前庭空地：四入口外 r36-50 鋪石前庭，淨空唔放道具，入場動線一眼睇清。
+for (let q = 0; q < 4; q++) {
+  const a = q * Math.PI / 2, dx = Math.sin(a), dz = Math.cos(a);
+  const court = mesh(new THREE.BoxGeometry(13, .14, 15), mat.white, dx * 43, .16, dz * 43, arena);
+  court.rotation.y = a; court.castShadow = false;
+  const inlay = mesh(new THREE.BoxGeometry(3.4, .06, 14.4), mat.cobalt, dx * 43, .25, dz * 43, arena);
+  inlay.rotation.y = a; inlay.castShadow = false;
 }
 // 八個放射出口：拱門框＋藍頂。
 for (let i = 0; i < 8; i++) {
@@ -890,7 +901,7 @@ function applyChamberState(open) {
   chamber.visible = open;
   controls.maxPolarAngle = open ? Math.PI * .85 : Math.PI * .495;
   controls.minDistance = open ? 3 : 8;
-  controls.maxDistance = open ? 10 : 160; // 密室內鎖拉遠距離，避免鏡頭退出牆外穿幫
+  controls.maxDistance = open ? 10 : 220; // 密室內鎖拉遠距離，避免鏡頭退出牆外穿幫
   if (typeof window !== 'undefined' && window.__F007_SHARED__) window.__F007_SHARED__.chamber = open;
 }
 function toggleChamber(force) {
@@ -1031,7 +1042,7 @@ const introLookTarget = new THREE.Vector3(), introCamTarget = new THREE.Vector3(
 const colliders = [
   { x: 0, z: -58, r: 13.2 },
   ...pillars.map(pl => ({ x: pl.position.x, z: pl.position.z, r: 1.25 })),
-  ...[[-34,38],[34,38],[-46,22],[46,22],[-28,48],[28,48],[-52,40],[52,40]].map(([x,z]) => ({ x, z, r: .8 })),
+  ...[[-44,49],[44,49],[-60,29],[60,29],[-36,62],[36,62],[-68,52],[68,52]].map(([x,z]) => ({ x, z, r: .8 })),
   { x: 0, z: 44, r: 3.4 },            // 南廣場噴泉（半徑貼合水池視覺，舊 2.3 可走入池邊）
   { x: -12, z: -38, r: 1.9 }, { x: -7, z: 44, r: 1.9 }, { x: 12.5, z: -38, r: 1.8 }, // 長椅／推車
   { x: -8.5, z: 0, r: 2.6 }, { x: 8.5, z: 0, r: 2.4 },   // 巨蟹／鬣犬
@@ -1093,7 +1104,7 @@ function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) <
   return (typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad)) || Math.hypot(x - 6.8, z + 39.5) < .75 + pad; // 情報販子阿爾戈同其他 NPC 一樣有碰撞
 }
 let boundaryHintAt = -Infinity;
-function hintMapBoundary() { // 地圖外圍邊界 (r84)：撞界提示，4 秒節流唔刷屏
+function hintMapBoundary() { // 地圖外圍邊界 (r113)：撞界提示，4 秒節流唔刷屏
   const now = performance.now();
   if (now - boundaryHintAt < 4000) return;
   boundaryHintAt = now;
@@ -1106,11 +1117,11 @@ function exploreBlocked(x, z) {
   }
   if (hallInside && Math.abs(x - HALL.cx) < 13 && Math.abs(z - HALL.cz) < 10) return pointBlocked(x, z, .35); if (chamberOpen) return pointBlocked(x, z, .35);
   const r = Math.hypot(x, z);
-  if (r > 84) return true;
+  if (r > MAP_R) return true;
   // 看台帶 (r24.6-35.6) 只擋看台本體，四入口走廊 (南北 |x|<2.7、東西 |z|<2.7) 通行；
   // 水溝/看台後/拱門圈唔再整圈隱形牆封死，睇得到嘅空間入得到。
   const inStands = r > 24.6 && r < 35.6;
-  const entrance = Math.abs(x) < 2.7 || Math.abs(z) < 2.7;
+  const entrance = Math.abs(x) < 3.6 || Math.abs(z) < 3.6; // 入口走廊放寬 2.7->3.6
   if (inStands && !entrance) return true;
   return pointBlocked(x, z, .35);
 }
@@ -1199,7 +1210,7 @@ function updateExplore(dt) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .18));
   for (let s = 0; s < steps; s++) {
     const nx = explore.pos.x + dx / steps, nz = explore.pos.z + dz / steps;
-    if (!inTower && !hallInside && !chamberOpen && (Math.hypot(nx, explore.pos.z) > 84 || Math.hypot(explore.pos.x, nz) > 84)) hintMapBoundary();
+    if (!inTower && !hallInside && !chamberOpen && (Math.hypot(nx, explore.pos.z) > MAP_R || Math.hypot(explore.pos.x, nz) > MAP_R)) hintMapBoundary();
     if (!exploreBlocked(nx, explore.pos.z)) explore.pos.x = nx;
     if (!exploreBlocked(explore.pos.x, nz)) explore.pos.z = nz;
   }
@@ -1253,7 +1264,7 @@ function updateExplore(dt) {
 
 // ---- 視角切換（平滑飛行）＋淨景 ----
 const VIEWS = {
-  bird:   { pos: [46, 34, 58],  target: [0, 3, 0],    label: '鳥瞰全場' },
+  bird:   { pos: [62, 46, 78],  target: [0, 3, 0],    label: '鳥瞰全場' },
   vip:    { pos: [0, 10.5, 31], target: [0, 1.5, -10], label: '貴賓看台' } // 抬高內移：前景看台/拱門不遮鬥技場
 };
 let flight = null;
@@ -2216,7 +2227,7 @@ const colliderDebug = (() => {
   for (const b of boxColliders) { const co = Math.cos(b.ry), si = Math.sin(b.ry); line([[-1,-1],[1,-1],[1,1],[-1,1]].map(([sx,sz]) => { const lx = sx * (b.hw + .35), lz = sz * (b.hd + .35); return [b.x + lx * co - lz * si, b.z + lx * si + lz * co]; }), 0xff9f43); } // 除錯框跟 OBB 旋轉，唔再畫錯位軸對齊框
   for (const n of NPCS) line(Array.from({ length: 20 }, (_, i) => { const a = i / 20 * Math.PI * 2; return [n.x + Math.cos(a) * 1.1, n.z + Math.sin(a) * 1.1]; }), 0x54c8ff);
   line(Array.from({ length: 72 }, (_, i) => { const a = i / 72 * Math.PI * 2; return [Math.cos(a) * 37.2, Math.sin(a) * 37.2]; }), 0xff5a5a);
-  line(Array.from({ length: 72 }, (_, i) => { const a = i / 72 * Math.PI * 2; return [Math.cos(a) * 84, Math.sin(a) * 84]; }), 0xff5a5a);
+  line(Array.from({ length: 72 }, (_, i) => { const a = i / 72 * Math.PI * 2; return [Math.cos(a) * MAP_R, Math.sin(a) * MAP_R]; }), 0xff5a5a);
   const badge = document.querySelector('#debugBadge');
   const counts = `圓體 ${colliders.length}・AABB ${boxColliders.length}・NPC ${NPCS.length}・環牆/邊界 2`;
   function toggle(force) {
