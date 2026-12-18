@@ -106,4 +106,4 @@ phase2_switch_window:
 ## 5. 掉落物與 LA 獎勵
 
 - **常規掉落**：v0.3 補齊（預計與 Act V 素材階梯「琳達斯溫泉淬火鋼」等串接）。
-- **Last Attack Bonus**：「天青無字碑殘片」與「贔屓中央背甲」，交由霍廣與湯淬谷鐵匠製成全服唯一的 **韶華團牌** — 第五幕頂階主坦盾，帶緩慢自我修復（潮濕環境被動回復、溫泉加速、上限 90%）。完整規格見 [`items/item-f046-shaohua-round-shield.md`](./items/item-f046-shaohua-round-shield.md)。
+- **Last Attack Bonus**：「天青無字碑殘片」與「贔屓中央背甲」，交由霍廣與湯淬谷鐵匠製成全服唯一的 **韶華團牌** — 第五幕頂階主坦盾，材質是已知最硬的天然礦化龜甲，帶緩慢自我修復（潮濕環境被動回復、溫泉加速、上限 90%）。完整規格見 [`items/item-f046-shaohua-round-shield.md`](./items/item-f046-shaohua-round-shield.md)。
