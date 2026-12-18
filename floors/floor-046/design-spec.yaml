@@ -44,6 +44,7 @@ risk_reward_routes:
     dry_window_note: "中閘開啟剩餘時間 + 關閘後 20 分鐘，最長約 30 分鐘；之後中池回升到 mid，水道淹沒"
     reward: ["溫泉淬火鋼原礦（承接 F048 琳達斯工匠鏈）", "鉚釘碎片（鋼鐵之城錨點採集物）"]
     warning_signals: ["竹徑上的閘房掛鈴在灌水前 5 分鐘響起", "水道壁上的苔線開始滲水"]
+    side_objective: "水道深處可清通無字殿的排水暗渠，設定 flag_f046_hall_culvert_cleared"
     non_lethal_bypass: "水道每 40 m 有一處通往竹徑的爬梯，水位上升時一定有路撤出"
 
 # 3. 失敗狀態（不致死）
@@ -87,4 +88,4 @@ npc_sluice_schedule:
 # 6. 跨層接力
 cross_floor:
   reads_from: ["F048 琳達斯溫泉淬火鋼工匠鏈"]
-  outputs: ["flag_f046_sluice_original_kept", "flag_f046_sluice_steel_refit"]   # 詳見 quests/world-flags.yaml
+  outputs: ["flag_f046_sluice_schedule_kept", "flag_f046_gates_forced_open"]   # 詳見 quests/world-flags.yaml

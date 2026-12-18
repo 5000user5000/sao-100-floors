@@ -1,28 +1,34 @@
 # Floor 046 World Flags 登記表（v0.2-draft）
 # 規則：程式管狀態、AI 只敘事；旗標只能由任務 world_flags_set 或登記表 set_by 明列的事件寫入。
+# 主線前提：天青水園的水最後排進南側湯淬谷。多年前一次無控制的放水淹了谷中的淬火工坊，
+# 鎮上從此把三閘鎖死在高水位，只有老造園匠霍廣還記得「先通知工坊、再按時放水」的舊規。
 floor: 46
 version: "0.2-draft"
 provisional: true
 flags:
-  - id: "flag_f046_sluice_original_kept"
+  - id: "flag_f046_sluice_schedule_kept"
     default: false
-    set_by: ["quest_f046_garden_kept_for_whom_restore"]
+    set_by: ["quest_f046_garden_kept_for_whom_schedule"]
     effects:
-      - "依霍廣的舊法修復木閘：需到桂坡與湯淬谷採集修閘材料，主線多約 40 分鐘"
-      - "Boss Phase 2 開場時殿內水位從 mid 開始（而非 high），少一輪洩洪"
-      - "閘輪轉動時間維持 20 秒"
-    mutually_exclusive_with: ["flag_f046_sluice_steel_refit"]
-  - id: "flag_f046_sluice_steel_refit"
+      - "攻略組說服霍廣，依舊規只在每日 06:00、12:00、18:00 放水；放水前由霍廣先通知湯淬谷工坊清空淬火池"
+      - "代價：水園只能在這三個時段排乾，每天只有三次攻略窗口，推進較慢"
+      - "湯淬谷不淹水，工坊照常營業，F048 溫泉淬火鋼素材線不中斷"
+      - "霍廣為殿側三閘上油，並重新描清殿內『水則碑』上的水位刻度：Boss 戰閘輪轉動 20 秒 → 12 秒，殿內水位隨時可讀"
+    mutually_exclusive_with: ["flag_f046_gates_forced_open"]
+  - id: "flag_f046_gates_forced_open"
     default: false
-    set_by: ["quest_f046_garden_kept_for_whom_refit"]
+    set_by: ["quest_f046_garden_kept_for_whom_force"]
     effects:
-      - "改裝成鋼製閘門：閘輪轉動時間 20 秒 → 8 秒，主線較快完成"
-      - "代價：鋼閘每使用 2 次會卡死一次，需以打擊武器敲擊 15 秒才能鬆開（Boss Phase 2 同樣適用）"
-      - "霍廣對攻略組的態度轉冷，不再主動提供閘門情報"
-    mutually_exclusive_with: ["flag_f046_sluice_original_kept"]
-  - id: "flag_f046_steel_pillar_seen"
+      - "攻略組不等舊規，直接砸斷三閘的配重鏈，閘門從此卡在全開"
+      - "好處：水園永久維持 low，汀步與孤石鋼柱隱藏水道隨時可走，不再有時間窗口"
+      - "代價：水持續排入湯淬谷，淬火工坊被淹 3 天；期間 F048 溫泉淬火鋼停產，鎮上旅店與茶寮漲價 20%"
+      - "生態連帶：水園長期 low，汀鷺數量增加，汀步上的戰鬥變多"
+      - "霍廣拒絕再協助：殿側三閘維持 20 秒，水則碑刻度依舊模糊，殿內水位只能目測"
+    duration_days: 3   # 指工坊淹水期間；閘門卡死本身是永久的
+    mutually_exclusive_with: ["flag_f046_sluice_schedule_kept"]
+  - id: "flag_f046_hall_culvert_cleared"
     default: false
-    set_by: ["route_f046_steel_pillar_channel_first_entry"]
+    set_by: ["route_f046_steel_pillar_channel_culvert_cleared"]
     effects:
-      - "首次進入孤石鋼柱隱藏水道後設定"
-      - "Boss 戰中，殿內第一次洩洪的露出時間 +2 秒（玩家已看過鋼柱底部的排水結構，知道水會往哪裡退）"
+      - "在孤石鋼柱隱藏水道深處，發現無字殿的排水暗渠被淤泥與落葉堵住；清除後設定"
+      - "Boss 戰中殿內排水變快：每降一檔 60 秒 → 45 秒"
