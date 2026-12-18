@@ -1,7 +1,7 @@
-# 🧊 SAO 100 Floors — 全服共用 3D PBR 模型與色彩圖鑑（35 款）
+# 🧊 SAO 100 Floors — 全服共用 3D PBR 模型與色彩圖鑑（39 款）
 
-> 本目錄收錄 **35 款全服跨樓層共用 3D 模型（`.glb`）與對應高清預覽圖（`.webp`）**。
-> 所有模型皆已保留**完整全彩 PBR 貼圖（`BaseColor / Albedo` + `Normal` + `MetallicRoughness`）**，無任何白模或掉色情形，並透過 `gltf-transform`（1K WebP PBR + 幾何簡化 + `EXT_meshopt_compression`）在幾乎不影響畫質的前提下完成輕量化壓縮（總計 **72.48 MB**，單檔皆嚴格 ≤ 3 MB）。
+> 本目錄收錄 **39 款全服跨樓層共用 3D 模型（`.glb`）與對應高清預覽圖（`.webp`）**。
+> 除第 24 層四隻怪物外，模型皆已保留**完整全彩 PBR 貼圖（`BaseColor / Albedo` + `Normal` + `MetallicRoughness`）**，無任何白模或掉色情形，並透過 `gltf-transform`（1K WebP PBR + 幾何簡化 + `EXT_meshopt_compression`）在幾乎不影響畫質的前提下完成輕量化壓縮（總計 **76.77 MB**，單檔皆嚴格 ≤ 3 MB）。
 >
 > - **授權**：`CC BY-SA 4.0`（本專案非營利原創同人 3D 資產）
 > - **機器可讀索引**：[`manifest.json`](./manifest.json) · [`assets/models/manifest.yaml`](../../../assets/models/manifest.yaml)
@@ -47,7 +47,7 @@ loader.load('../../shared/models/landmarks/landmark_teleport_gate_arch.glb', (gl
 | <img src="./previews/npc_intel_ranger.webp" width="84" alt="情報游俠 NPC（偵察與迷宮情報商）"> | [`npcs/npc_intel_ranger.glb`](./npcs/npc_intel_ranger.glb) | **情報游俠 NPC（偵察與迷宮情報商）**<br><sub>Intel Ranger / Scout NPC · 適用 F001-100</sub> | 2379 KB | `1.72 m` | Albedo + Normal + MR (1024px WebP) | 深橄欖綠／灰褐兜帽斗篷、深棕輕革護甲與收納袋、暗鋼配件<br><sub>主色：`#482918` `#564935` `#797457` `#988B73`</sub> |
 | <img src="./previews/npc_town_gate_guard.webp" width="84" alt="主城城門衛兵 NPC"> | [`npcs/npc_town_gate_guard.glb`](./npcs/npc_town_gate_guard.glb) | **主城城門衛兵 NPC**<br><sub>Main Town Gate Guard NPC · 適用 F001-075</sub> | 2682 KB | `1.82 m` | Albedo + Normal + MR (1024px WebP) | 銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件<br><sub>主色：`#470A18` `#583628` `#170C09` `#795746`</sub> |
 
-## 2. 野外＆迷宮魔物與菁英敵人（10 款）
+## 2. 野外＆迷宮魔物與菁英敵人（14 款）
 
 涵蓋起始草原、森林沼澤、洞窟遺跡、高層峽谷與不死迷宮的完整 360° PBR 怪物模型。
 
@@ -63,6 +63,10 @@ loader.load('../../shared/models/landmarks/landmark_teleport_gate_arch.glb', (gl
 | <img src="./previews/monster_ancient_gargoyle.webp" width="84" alt="古代石像鬼（神殿／尖塔／哥德迷宮守衛）"> | [`monsters/monster_ancient_gargoyle.glb`](./monsters/monster_ancient_gargoyle.glb) | **古代石像鬼（神殿／尖塔／哥德迷宮守衛）**<br><sub>Ancient Stone Gargoyle · 適用 F001-100</sub> | 2708 KB | `2.8 m` | Albedo + Normal + MR (1024px WebP) | 風化花崗岩青灰石質、微青苔暗影縫隙、深邃石雕羽翼與利爪<br><sub>主色：`#332C25` `#1A130C` `#5B5447` `#7B7466`</sub> |
 | <img src="./previews/monster_goblin_raider.webp" width="84" alt="迷宮地精掠奪者（低～中層洞窟與迷宮雜兵）"> | [`monsters/monster_goblin_raider.glb`](./monsters/monster_goblin_raider.glb) | **迷宮地精掠奪者（低～中層洞窟與迷宮雜兵）**<br><sub>Labyrinth Goblin Raider · 適用 F001-050</sub> | 1946 KB | `1.38 m` | Albedo + Normal + MR (1024px WebP) | 橄欖暗綠皮膚、粗褐皮革護具與腰包、生鏽鍛鐵短兵<br><sub>主色：`#695647` `#887867` `#A59987` `#493629`</sub> |
 | <img src="./previews/monster_dark_elf_swordswoman.webp" width="84" alt="暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人）"> | [`monsters/monster_dark_elf_swordswoman.glb`](./monsters/monster_dark_elf_swordswoman.glb) | **暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人）**<br><sub>Dark Elf Swordswoman · 適用 F003-075</sub> | 1816 KB | `1.7 m` | Albedo + Normal + MR (1024px WebP) | 古銅麥色肌膚、銀白長髮、深紫黑與銀邊輕盈精靈戰甲<br><sub>主色：`#FAF9F9` `#373738` `#181816` `#555758`</sub> |
+| <img src="./previews/monster_crab.webp" width="84" alt="鋸額澤蟹"> | [`monsters/monster_crab.glb`](./monsters/monster_crab.glb)<br>[遠距版](./monsters/monster_crab_low.glb)<br>[設定圖](./previews/monster_crab_sheet.webp) | **鋸額澤蟹** | 807 KB | `0.95 m` | JPEG | 橫向移動，威嚇後衝刺，也會用螯夾擊。 40 骨、9 段動作。 |
+| <img src="./previews/monster_perch.webp" width="84" alt="裂帆鱸"> | [`monsters/monster_perch.glb`](./monsters/monster_perch.glb)<br>[遠距版](./monsters/monster_perch_low.glb)<br>[設定圖](./previews/monster_perch_sheet.webp) | **裂帆鱸** | 670 KB | `1 m` | JPEG | 潛伏淺水，目標離水後停止追擊。 30 骨、8 段動作。 |
+| <img src="./previews/monster_lockguard.webp" width="84" alt="鏽閘衛"> | [`monsters/monster_lockguard.glb`](./monsters/monster_lockguard.glb)<br>[遠距版](./monsters/monster_lockguard_low.glb)<br>[設定圖](./previews/monster_lockguard_sheet.webp) | **鏽閘衛** | 1158 KB | `2.65 m` | JPEG | 緩步接近，以重拳或砸擊攻擊。 40 骨、8 段動作。 |
+| <img src="./previews/monster_goblin.webp" width="84" alt="拾閘族"> | [`monsters/monster_goblin.glb`](./monsters/monster_goblin.glb)<br>[遠距版](./monsters/monster_goblin_low.glb)<br>[設定圖](./previews/monster_goblin_sheet.webp) | **拾閘族** | 883 KB | `1.35 m` | JPEG | 近身打擊，血量低於 35% 時逃開再投擲。 50 骨、9 段動作。 |
 
 ## 3. 經典風格武器與重盾（6 款）
 

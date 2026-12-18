@@ -54,8 +54,8 @@
 | `env_blacksmith_stall.glb` | 紅棚鐵匠鍛造與武器攤（含鐵砧武器架） | ~1.5 MB | 高 `3.4 m` | F001–F075 武器鍛造區 |
 
 <!-- SHARED_3D_LIBRARY_V2_START -->
-### 1.8 🧊 全服擴充 3D PBR 共用模型庫（35 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
-- **授權**：`CC BY-SA 4.0`（1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **72.48 MB**，單檔全數 ≤ 3 MB）
+### 1.8 🧊 全服擴充 3D PBR 共用模型庫（39 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
+- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **76.77 MB**，單檔全數 ≤ 3 MB）
 - **目錄與完整視覺圖鑑**：[`docs/shared/models/README.md`](../docs/shared/models/README.md) · 機器可讀索引：[`docs/shared/models/manifest.json`](../docs/shared/models/manifest.json)
 - **在任何 `docs/demos/floor-XXX/` 中引用路徑**：`../../shared/models/<分類>/<檔名>.glb`（搭配 `../floor-001/glb-rig-loader.js` 的 `getSmartGltfLoader()`）
 
@@ -71,7 +71,7 @@
 | <img src="../docs/shared/models/previews/npc_intel_ranger.webp" width="64" alt="情報游俠 NPC（偵察與迷宮情報商）"> | `npcs/npc_intel_ranger.glb` | **情報游俠 NPC（偵察與迷宮情報商）** | 2379 KB | `1.72 m` | 深橄欖綠／灰褐兜帽斗篷、深棕輕革護甲與收納袋、暗鋼配件（`#482918` `#564935` `#797457` `#988B73`） |
 | <img src="../docs/shared/models/previews/npc_town_gate_guard.webp" width="64" alt="主城城門衛兵 NPC"> | `npcs/npc_town_gate_guard.glb` | **主城城門衛兵 NPC** | 2682 KB | `1.82 m` | 銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件（`#470A18` `#583628` `#170C09` `#795746`） |
 
-#### 2. 野外＆迷宮魔物與菁英敵人（10 款）
+#### 2. 野外＆迷宮魔物與菁英敵人（14 款）
 
 | 預覽 | 資產路徑（相對 `docs/shared/models/`） | 名稱 | 大小 | 建議尺度 | 色彩與材質（主色碼） |
 | :---: | :--- | :--- | :---: | :---: | :--- |
@@ -85,6 +85,10 @@
 | <img src="../docs/shared/models/previews/monster_ancient_gargoyle.webp" width="64" alt="古代石像鬼（神殿／尖塔／哥德迷宮守衛）"> | `monsters/monster_ancient_gargoyle.glb` | **古代石像鬼（神殿／尖塔／哥德迷宮守衛）** | 2708 KB | `2.8 m` | 風化花崗岩青灰石質、微青苔暗影縫隙、深邃石雕羽翼與利爪（`#332C25` `#1A130C` `#5B5447` `#7B7466`） |
 | <img src="../docs/shared/models/previews/monster_goblin_raider.webp" width="64" alt="迷宮地精掠奪者（低～中層洞窟與迷宮雜兵）"> | `monsters/monster_goblin_raider.glb` | **迷宮地精掠奪者（低～中層洞窟與迷宮雜兵）** | 1946 KB | `1.38 m` | 橄欖暗綠皮膚、粗褐皮革護具與腰包、生鏽鍛鐵短兵（`#695647` `#887867` `#A59987` `#493629`） |
 | <img src="../docs/shared/models/previews/monster_dark_elf_swordswoman.webp" width="64" alt="暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人）"> | `monsters/monster_dark_elf_swordswoman.glb` | **暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人）** | 1816 KB | `1.7 m` | 古銅麥色肌膚、銀白長髮、深紫黑與銀邊輕盈精靈戰甲（`#FAF9F9` `#373738` `#181816` `#555758`） |
+| <img src="../docs/shared/models/previews/monster_crab.webp" width="64" alt="鋸額澤蟹"> | `monsters/monster_crab.glb` | **鋸額澤蟹** | 807 KB | `0.95 m` | 橫向移動，威嚇後衝刺，也會用螯夾擊。 40 骨、9 段動作。 |
+| <img src="../docs/shared/models/previews/monster_perch.webp" width="64" alt="裂帆鱸"> | `monsters/monster_perch.glb` | **裂帆鱸** | 670 KB | `1 m` | 潛伏淺水，目標離水後停止追擊。 30 骨、8 段動作。 |
+| <img src="../docs/shared/models/previews/monster_lockguard.webp" width="64" alt="鏽閘衛"> | `monsters/monster_lockguard.glb` | **鏽閘衛** | 1158 KB | `2.65 m` | 緩步接近，以重拳或砸擊攻擊。 40 骨、8 段動作。 |
+| <img src="../docs/shared/models/previews/monster_goblin.webp" width="64" alt="拾閘族"> | `monsters/monster_goblin.glb` | **拾閘族** | 883 KB | `1.35 m` | 近身打擊，血量低於 35% 時逃開再投擲。 50 骨、9 段動作。 |
 
 #### 3. 經典風格武器與重盾（6 款）
 

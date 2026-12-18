@@ -281,14 +281,70 @@ hdri_environments_cc0:
     usage: "Real 360° sunlit European sky IBL via Three.js RGBELoader + PMREMGenerator"
 
 shared_3d_library_v2:
-  # 35 cross-floor PBR .glb models + WebP previews (added 2026-12-15)
-  # Every .glb embeds full-color sRGB BaseColor + Normal + MetallicRoughness (WebP) + EXT_meshopt_compression.
+  # 39 cross-floor .glb models + WebP previews (added 2026-12-15)
+  # Except for the four Floor 024 monsters, every .glb embeds full-color sRGB BaseColor + Normal + MetallicRoughness (WebP) + EXT_meshopt_compression.
   base_path: "docs/shared/models/"
   relative_from_demo: "../../shared/models/"
   catalog_readme: "docs/shared/models/README.md"
   catalog_json: "docs/shared/models/manifest.json"
   license: "CC BY-SA 4.0 (original non-commercial fan creation)"
   models:
+    - id: monster_crab
+      category: "monsters"
+      name: "鋸額澤蟹"
+      path: "docs/shared/models/monsters/monster_crab.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_crab.glb"
+      low_detail_path: "docs/shared/models/monsters/monster_crab_low.glb"
+      preview_image: "docs/shared/models/previews/monster_crab.webp"
+      design_sheet: "docs/shared/models/previews/monster_crab_sheet.webp"
+      size_kb: 807
+      target_height_m: 0.95
+      textures: "JPEG"
+      animations: ["idle", "feed", "side", "walk", "threat", "charge", "pinch", "hit", "death"]
+      floors_usable: ["024"]
+      license: "CC BY-SA 4.0"
+    - id: monster_perch
+      category: "monsters"
+      name: "裂帆鱸"
+      path: "docs/shared/models/monsters/monster_perch.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_perch.glb"
+      low_detail_path: "docs/shared/models/monsters/monster_perch_low.glb"
+      preview_image: "docs/shared/models/previews/monster_perch.webp"
+      design_sheet: "docs/shared/models/previews/monster_perch_sheet.webp"
+      size_kb: 670
+      target_height_m: 1
+      textures: "JPEG"
+      animations: ["lurk", "swim", "cue", "leap", "flop", "dive", "hit", "death"]
+      floors_usable: ["024"]
+      license: "CC BY-SA 4.0"
+    - id: monster_lockguard
+      category: "monsters"
+      name: "鏽閘衛"
+      path: "docs/shared/models/monsters/monster_lockguard.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_lockguard.glb"
+      low_detail_path: "docs/shared/models/monsters/monster_lockguard_low.glb"
+      preview_image: "docs/shared/models/previews/monster_lockguard.webp"
+      design_sheet: "docs/shared/models/previews/monster_lockguard_sheet.webp"
+      size_kb: 1158
+      target_height_m: 2.65
+      textures: "JPEG"
+      animations: ["idle", "walk", "alert", "punch", "slam", "block", "hit", "death"]
+      floors_usable: ["024"]
+      license: "CC BY-SA 4.0"
+    - id: monster_goblin
+      category: "monsters"
+      name: "拾閘族"
+      path: "docs/shared/models/monsters/monster_goblin.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_goblin.glb"
+      low_detail_path: "docs/shared/models/monsters/monster_goblin_low.glb"
+      preview_image: "docs/shared/models/previews/monster_goblin.webp"
+      design_sheet: "docs/shared/models/previews/monster_goblin_sheet.webp"
+      size_kb: 883
+      target_height_m: 1.35
+      textures: "JPEG"
+      animations: ["idle", "sneak", "run", "taunt", "strike", "throw", "hit", "flee", "death"]
+      floors_usable: ["024"]
+      license: "CC BY-SA 4.0"
     - id: npc_assault_light_knight
       category: "npcs"
       name: "攻略組制式輕甲騎士 NPC (Assault Team Light-Armored Knight NPC)"
