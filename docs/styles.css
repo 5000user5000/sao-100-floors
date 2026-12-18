@@ -19,6 +19,9 @@
   --sao-green: #34E0A1;
   --line-subtle: rgba(243, 239, 230, 0.1);
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --sao-cursor-default: auto;
+  --sao-cursor-pointer: pointer;
+  --sao-cursor-ruby: pointer;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -255,7 +258,7 @@ body {
   gap: 8px;
   background: transparent;
   border: none;
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
   padding: 6px;
   color: var(--ink-ivory);
   transition: transform 0.25s var(--ease-editorial);
@@ -626,7 +629,7 @@ body {
   background: rgba(14, 17, 24, 0.76);
   border: 1px solid rgba(243, 239, 230, 0.20);
   color: var(--ink-stone);
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   transition: all 0.26s var(--ease-editorial);
@@ -766,7 +769,7 @@ section.band {
   background: transparent;
   border: 1px solid var(--line-subtle);
   color: var(--ink-stone);
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
   transition: all 0.25s var(--ease-editorial);
 }
 .filter-btn:hover { border-color: var(--brass-hairline); color: var(--ink-ivory); }
@@ -834,7 +837,7 @@ section.band {
   background: rgba(243, 239, 230, 0.11);
   border-left: 1px solid rgba(201, 169, 110, 0.16);
   border-right: 1px solid rgba(201, 169, 110, 0.16);
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
   transition: transform 0.16s var(--ease-editorial), background 0.16s ease, opacity 0.2s ease;
 }
 .tier-bar.canon { background: rgba(201, 169, 110, 0.24); }
@@ -970,7 +973,7 @@ section.band {
   font-family: "JetBrains Mono", monospace;
   font-size: 10.5px;
   letter-spacing: 0.12em;
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
   backdrop-filter: blur(12px);
   transition: border-color 0.25s var(--ease-editorial), color 0.25s, background 0.25s, box-shadow 0.25s;
 }
@@ -1061,7 +1064,7 @@ section.band {
   font-family: "JetBrains Mono", "Inter", sans-serif;
   font-size: 11.5px;
   letter-spacing: 0.04em;
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
   transition: all 0.24s var(--ease-editorial);
 }
 .sao-bfilter span {
@@ -1143,7 +1146,7 @@ section.band {
   border: 1px solid rgba(243, 239, 230, 0.08);
   border-left: 3px solid transparent;
   color: var(--ink-ivory);
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
   transition: background 0.22s var(--ease-editorial), border-color 0.22s, transform 0.22s var(--ease-editorial);
 }
 .builder-row:hover {
@@ -1340,7 +1343,7 @@ section.band {
   background: rgba(243, 239, 230, 0.05);
   border: 1px solid rgba(201, 169, 110, 0.32);
   color: var(--brass-bright);
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
   transition: all 0.2s var(--ease-editorial);
 }
 .builder-floor-chip:hover {
@@ -1372,7 +1375,7 @@ section.band {
   border: 1px solid var(--line-subtle);
   color: var(--ink-ivory);
   font-size: 12px;
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
   display: grid;
   place-items: center;
   transition: all 0.22s var(--ease-editorial);
@@ -1386,7 +1389,7 @@ section.band {
 .sao-copy-btn, .sao-profile-btn {
   padding: 8px 15px !important;
   font-size: 12px !important;
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
 }
 
 /* ============================================================================
@@ -1492,7 +1495,7 @@ section.band {
 .faq-item { border-bottom: 1px solid var(--line-subtle); }
 .faq-item summary {
   list-style: none;
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
   padding: 22px 0;
   display: flex;
   justify-content: space-between;
@@ -1584,13 +1587,13 @@ footer {
 }
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; transition: none; }
-  .sao-cursor, #sao-vfx-canvas { display: none !important; }
+  #sao-vfx-canvas { display: none !important; }
 }
 
 /* ============================================================================
    SIGNATURE SAO GLOBAL VFX LAYERS
    1. Polygon Shatter Glass Shard Canvas (#sao-vfx-canvas)
-   2. Aincrad Floating Double-Diamond Color Cursor (#sao-cursor)
+   2. Native System Cursor -> SAO Double-Diamond SVG Hardware Cursor (Desktop)
    3. Canon Horizontal Light-Beam System Announcement Toast (#sao-sys-toast)
    ============================================================================ */
 #sao-vfx-canvas {
@@ -1602,57 +1605,54 @@ footer {
   pointer-events: none;
 }
 
-.sao-cursor {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 18px;
-  height: 18px;
-  margin-left: 11px;
-  margin-top: 11px;
-  z-index: 96;
-  pointer-events: none;
-  opacity: 0;
-  will-change: transform, opacity;
-  transition: opacity 0.25s ease;
-}
-.sao-cursor.visible { opacity: 0.92; }
-.sao-cursor-outer {
-  position: absolute;
-  inset: 0;
-  border: 1.5px solid var(--sao-green);
-  transform: rotate(45deg);
-  box-shadow: 0 0 10px rgba(52, 224, 161, 0.45);
-  transition: transform 0.26s var(--ease-editorial), border-color 0.22s, box-shadow 0.22s;
-}
-.sao-cursor-inner {
-  position: absolute;
-  inset: 5px;
-  background: var(--sao-green);
-  transform: rotate(45deg);
-  box-shadow: 0 0 8px var(--sao-green);
-  transition: transform 0.26s var(--ease-editorial), background 0.22s, box-shadow 0.22s;
-}
-.sao-cursor.hovering .sao-cursor-outer {
-  border-color: var(--sao-amber);
-  transform: rotate(135deg) scale(1.22);
-  box-shadow: 0 0 16px var(--sao-amber-glow);
-}
-.sao-cursor.hovering .sao-cursor-inner {
-  background: var(--sao-amber);
-  transform: rotate(135deg) scale(0.82);
-  box-shadow: 0 0 12px var(--sao-amber);
-}
-.sao-cursor.ruby .sao-cursor-outer {
-  border-color: var(--ruby-bright);
-  box-shadow: 0 0 18px rgba(217, 75, 95, 0.72);
-}
-.sao-cursor.ruby .sao-cursor-inner {
-  background: var(--ruby-bright);
-  box-shadow: 0 0 12px var(--ruby-bright);
-}
-@media (pointer: coarse), (max-width: 900px) {
-  .sao-cursor { display: none; }
+@media (pointer: fine) {
+  :root {
+    --sao-cursor-default: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpolygon points='14,2 26,14 14,26 2,14' fill='%2308090B' fill-opacity='0.35' stroke='%2308090B' stroke-width='3.2'/%3E%3Cpolygon points='14,2 26,14 14,26 2,14' fill='none' stroke='%2334E0A1' stroke-width='1.7'/%3E%3Cpolygon points='14,8 20,14 14,20 8,14' fill='%2334E0A1' stroke='%2308090B' stroke-width='0.9'/%3E%3Ccircle cx='14' cy='14' r='1.35' fill='%23F8FAFC'/%3E%3C/svg%3E") 14 14, auto;
+    --sao-cursor-pointer: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpolygon points='14,1.6 26.4,14 14,26.4 1.6,14' fill='%2308090B' fill-opacity='0.42' stroke='%2308090B' stroke-width='3.4'/%3E%3Cpolygon points='14,1.6 26.4,14 14,26.4 1.6,14' fill='none' stroke='%23F5A623' stroke-width='1.9'/%3E%3Cpolygon points='14,7.5 20.5,14 14,20.5 7.5,14' fill='%23F5A623' stroke='%2308090B' stroke-width='0.9'/%3E%3Cline x1='14' y1='0' x2='14' y2='4.2' stroke='%23FFD980' stroke-width='1.4'/%3E%3Cline x1='14' y1='23.8' x2='14' y2='28' stroke='%23FFD980' stroke-width='1.4'/%3E%3Cline x1='0' y1='14' x2='4.2' y2='14' stroke='%23FFD980' stroke-width='1.4'/%3E%3Cline x1='23.8' y1='14' x2='28' y2='14' stroke='%23FFD980' stroke-width='1.4'/%3E%3Ccircle cx='14' cy='14' r='1.5' fill='%23FFF8E7'/%3E%3C/svg%3E") 14 14, pointer;
+    --sao-cursor-ruby: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpolygon points='14,1.6 26.4,14 14,26.4 1.6,14' fill='%2308090B' fill-opacity='0.42' stroke='%2308090B' stroke-width='3.4'/%3E%3Cpolygon points='14,1.6 26.4,14 14,26.4 1.6,14' fill='none' stroke='%23E13D52' stroke-width='1.9'/%3E%3Cpolygon points='14,7.5 20.5,14 14,20.5 7.5,14' fill='%23E13D52' stroke='%2308090B' stroke-width='0.9'/%3E%3Ccircle cx='14' cy='14' r='1.5' fill='%23FF8DA1'/%3E%3C/svg%3E") 14 14, pointer;
+  }
+
+  html,
+  body,
+  #hero-canvas {
+    cursor: var(--sao-cursor-default);
+  }
+
+  a,
+  button,
+  summary,
+  [role="button"],
+  select,
+  label[for],
+  .tier-bar,
+  .castle-pin,
+  .module-card,
+  .showcase-card,
+  .lab-card,
+  .builder-card,
+  .demo-dir-item,
+  .builder-floor-chip[data-jump-floor],
+  .sao-spine-btn,
+  .sfx-toggle,
+  .sao-pill-btn {
+    cursor: var(--sao-cursor-pointer);
+  }
+
+  input[type="text"],
+  input[type="search"],
+  input[type="email"],
+  input[type="url"],
+  textarea {
+    cursor: text;
+  }
+
+  .f100,
+  .ruby,
+  .ruby-mode,
+  .tier-bar.f100,
+  .castle-pin.f100 {
+    cursor: var(--sao-cursor-ruby);
+  }
 }
 
 /* Canon Horizontal Light-Beam System Announcement Toast */
@@ -1954,7 +1954,7 @@ footer {
   border: 1px solid var(--line-subtle);
 }
 .demo-archive summary {
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
   list-style: none;
   padding: 16px 22px;
   display: flex;
@@ -2027,7 +2027,7 @@ footer {
   font-family: "JetBrains Mono", "Inter", sans-serif;
   font-size: 11.5px;
   letter-spacing: 0.05em;
-  cursor: pointer;
+  cursor: var(--sao-cursor-pointer);
   white-space: nowrap;
   transition: all 0.24s var(--ease-editorial);
 }
