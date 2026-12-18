@@ -526,6 +526,8 @@ human_curator: "@keeper"
 # 測試
 
 寫入 `flag_test_done`。
+
+world_flag.flag_test_done = true
 '''
 
 
@@ -625,6 +627,7 @@ class TestNpcAndQuest(Base):
 
     def test_quest_without_world_flags_is_refused(self):
         bad = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', '')
+        bad = bad.replace('\nworld_flag.flag_test_done = true\n', '\n')
         write_floor(self.floors, extra={"quests/quest-test.md": bad})
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
         self.assertEqual(code, 1)
@@ -862,18 +865,21 @@ class TestWorldFlagMapping(Base):
         self.assertEqual(code, 0, text)
         meta, body = quest_of(self.out / "zones/floor-001/quests/quest-test.md")
         self.assertIn("flag_test_done", meta["flag_rules"])
-        self.assertNotIn("world_flag.flag_test_done = true", body)
+        self.assertEqual(body.count("world_flag.flag_test_done = true"), 1)
+        self.assertNotIn("世界旗標（由 world_flags_set 轉換）", body)
 
     def test_declaration_source_matrix(self):
         body_only = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', '')
         body_only = body_only.replace('寫入 `flag_test_done`。', 'world_flag.flag_test_done = true\n')
         rule_only = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
                                       'flag_rules:\n  flag_test_done: {}\n')
+        none = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', '')
+        none = none.replace('\nworld_flag.flag_test_done = true\n', '\n')
         cases = {
             "list": (QUEST_SRC, 0),
             "body": (body_only, 0),
             "flag_rules": (rule_only, 0),
-            "none": (QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', ''), 1),
+            "none": (none, 1),
         }
         for i, (name, (quest, expected)) in enumerate(cases.items()):
             with self.subTest(name=name):
@@ -926,22 +932,19 @@ class TestQuestConflicts(Base):
 
 
 class TestYamlBlockPreservation(Base):
-    def test_non_persona_and_broken_yaml_blocks_are_preserved_with_numbers(self):
+    def test_non_persona_yaml_block_is_preserved_but_broken_block_refuses_file(self):
         blocks = ("\n\n```yaml\ndaily_routine_engine:\n  evaluation: stack\n```\n\n"
                   "```yaml\nbroken: [unclosed\n```\n")
         write_floor(self.floors, extra={"npcs/npc-guide.md": NPC_SRC + blocks,
                                         "quests/quest-test.md": QUEST_SRC})
         floor = cf.read_floor(self.floors / "floor-001")
-        self.assertEqual(floor.differences, [])
-        self.assertTrue(any("yaml block 3 does not parse" in line for line in floor.extras), floor.extras)
+        joined = "\n".join(floor.differences)
+        self.assertIn("npcs/npc-guide.md:", joined)
+        self.assertIn("yaml block 3 does not parse", joined)
+        self.assertIn("refusing the file", joined)
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
-        self.assertEqual(code, 0, text)
-        manifest = extras_of(self.out)
-        saved = manifest["extra_fields"]["npcs/npc-guide.md"]["yaml_blocks"]
-        self.assertEqual([b["block"] for b in saved], [2, 3])
-        self.assertIn("daily_routine_engine", saved[0]["raw"])
-        self.assertIn("broken:", saved[1]["raw"])
-        self.assertIn("parse_error", saved[1])
+        self.assertEqual(code, 1, text)
+        self.assertFalse(self.out.exists())
 
 
 class TestNullNormalization(Base):
@@ -1093,6 +1096,8 @@ class TestSdkLoad(Base):
             'world_flags_set:\n  - "flag_test_done"\n',
             'world_flags_set:\n  - "flag_test_done"\n  - "flag_other"\n'
             'flag_rules:\n  flag_test_done:\n    excludes_flags: ["flag_other"]\n')
+        quest = quest.replace('world_flag.flag_test_done = true',
+                              'world_flag.flag_test_done = true\nworld_flag.flag_other = true')
         write_floor(self.floors, extra={"quests/quest-test.md": quest})
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--seed-sdk", SEED_SDK)
         self.assertEqual(code, 0, text)
@@ -1231,19 +1236,19 @@ class TestRound2YamlAndReadme(Base):
         self.assertEqual(saved[0]["block"], 2)
         self.assertIn("note_block", saved[0]["raw"])
 
-    def test_other_yaml_construction_errors_become_parse_diagnostics(self):
+    def test_other_yaml_construction_errors_refuse_the_file(self):
         extra_block = ("\n\n```yaml\nbad_date: 2024-02-31\n```\n"
                        "\n\n```yaml\n? [a, b]\n: value\n```\n")
         write_floor(self.floors, extra={"npcs/npc-guide.md": NPC_SRC + extra_block,
                                         "quests/quest-test.md": QUEST_SRC})
         floor = cf.read_floor(self.floors / "floor-001")
-        self.assertEqual(floor.differences, [])
+        joined = "\n".join(floor.differences)
+        self.assertIn("npcs/npc-guide.md:", joined)
+        self.assertIn("yaml block 2 does not parse", joined)
+        self.assertIn("refusing the file", joined)
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
-        self.assertEqual(code, 0, text)
-        saved = extras_of(self.out)["extra_fields"]["npcs/npc-guide.md"]["yaml_blocks"]
-        self.assertEqual(len(saved), 2)
-        self.assertEqual(saved[0].get("parse_error"), "ValueError")
-        self.assertTrue(saved[1].get("parse_error") in ("TypeError", "ConstructorError"), saved[1])
+        self.assertEqual(code, 1, text)
+        self.assertFalse(self.out.exists())
 
     def test_broken_persona_block_is_refused(self):
         npc = NPC_SRC.replace("```yaml\npersona:", "```yaml\nbad_date: 2024-02-31\npersona:")
@@ -1430,20 +1435,20 @@ class TestRound3OutputRace(Base):
 
 
 class TestRound3YamlAndPaths(Base):
-    def test_yaml_tag_construction_errors_become_diagnostics(self):
+    def test_yaml_tag_construction_errors_refuse_the_file(self):
         blocks = ("\n\n```yaml\nbad: !!timestamp abc\n```\n"
                   "\n\n```yaml\nbad: !!int ''\n```\n"
                   "\n\n```yaml\nbad: !!float ''\n```\n")
         write_floor(self.floors, extra={"npcs/npc-guide.md": NPC_SRC + blocks,
                                         "quests/quest-test.md": QUEST_SRC})
         floor = cf.read_floor(self.floors / "floor-001")
-        self.assertEqual(floor.differences, [])
+        joined = "\n".join(floor.differences)
+        self.assertIn("npcs/npc-guide.md:", joined)
+        self.assertIn("yaml block 2 does not parse", joined)
+        self.assertIn("refusing the file", joined)
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
-        self.assertEqual(code, 0, text)
-        saved = extras_of(self.out)["extra_fields"]["npcs/npc-guide.md"]["yaml_blocks"]
-        self.assertEqual(len(saved), 3)
-        for record in saved:
-            self.assertIn("parse_error", record)
+        self.assertEqual(code, 1, text)
+        self.assertFalse(self.out.exists())
 
     def test_empty_yaml_fence_before_and_between_blocks(self):
         npc = NPC_SRC.replace("\n```yaml\n", "\n```yaml\n```\n\n```yaml\n", 1)
@@ -1822,6 +1827,7 @@ class TestRound8FrontmatterAndFallback(Base):
         return ("---\n"
                 f"# note{separator}---\n"
                 "# world_flag.bonus = true\n"
+                "world_flags_set: [done, gated]\n"
                 "flag_rules: {gated: {requires_flags: [done]}}\n"
                 "---\n"
                 "world_flag.done = true\n"
@@ -1991,7 +1997,7 @@ class TestRound11SolReview(Base):
         self.assertIn("Seed audit opened a different directory", text)
         self.assertFalse(self.out.exists())
 
-    def test_html_comment_and_code_fence_flags_are_refused_with_source_line(self):
+    def test_body_only_flag_with_comment_or_fence_marker_is_refused_with_source_line(self):
         cases = {
             "comment": "<!-- world_flag.bonus = true -->",
             "code": "```text\nworld_flag.bonus = true\n```",
@@ -2000,20 +2006,22 @@ class TestRound11SolReview(Base):
             with self.subTest(kind=name):
                 root = self.root / name
                 floors = make_repo(root / "repo")
-                quest = QUEST_SRC.replace("寫入 `flag_test_done`。", snippet)
+                quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', '')
+                quest = quest.replace('\nworld_flag.flag_test_done = true\n', '\n')
+                quest = quest.replace("寫入 `flag_test_done`。", snippet)
                 write_floor(floors, extra={"quests/quest-test.md": quest})
                 line = next(i for i, text_line in enumerate(quest.splitlines(), 1)
-                            if "world_flag.bonus = true" in text_line)
+                            if "<!--" in text_line or "```" in text_line)
                 floor = cf.read_floor(floors / "floor-001")
                 joined = "\n".join(floor.differences)
                 self.assertIn(f"quests/quest-test.md:{line}:", joined)
-                self.assertIn("world_flag.bonus = true", joined)
-                self.assertIn("HTML comment or fenced code block", joined)
+                self.assertIn("body-only flag declarations are not accepted", joined)
+                self.assertIn("HTML comment or a fence marker", joined)
                 code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
                 self.assertEqual(code, 1, text)
                 self.assertFalse((root / "out").exists())
 
-    def test_yaml_example_inside_outer_code_fence_is_not_a_persona_block(self):
+    def test_outer_code_fence_yaml_example_is_refused(self):
         example = ("````markdown\n"
                    "```yaml\n"
                    "persona:\n"
@@ -2024,11 +2032,13 @@ class TestRound11SolReview(Base):
                    "````\n\n")
         npc = NPC_SRC.replace("# 向導\n\n", "# 向導\n\n" + example, 1)
         write_floor(self.floors, extra={"npcs/npc-guide.md": npc})
+        floor = cf.read_floor(self.floors / "floor-001")
+        joined = "\n".join(floor.differences)
+        self.assertIn("npcs/npc-guide.md:", joined)
+        self.assertIn("fence marker must be at column 0", joined)
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
-        self.assertEqual(code, 0, text)
-        card = card_of(self.out / "zones/floor-001/npcs/npc-guide.md")
-        self.assertEqual(card["persona"]["speech_style"], "簡短、務實")
-        self.assertEqual(card["persona"]["knowledge_scope"]["knows"], ["知道石橋鎮的路"])
+        self.assertEqual(code, 1, text)
+        self.assertFalse(self.out.exists())
 
     def test_standalone_yaml_block_appears_when_is_converted(self):
         npc = NPC_SRC + "\n```yaml\nappears_when:\n  requires_flags: [\"flag_test_done\"]\n```\n"
@@ -2147,6 +2157,213 @@ class TestRound11SolReview(Base):
         self.assertEqual(code, 1, text)
         self.assertIn("keys not in the reference format", text)
         self.assertFalse(self.out.exists())
+
+
+class TestRound12RawPolicy(Base):
+    def _existing_output(self):
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
+        return digest(self.out)
+
+    def test_quest_raw_body_flags_must_equal_structured_set(self):
+        missing = QUEST_SRC.replace("\nworld_flag.flag_test_done = true\n", "\n")
+        extra = QUEST_SRC.replace("world_flag.flag_test_done = true",
+                                  "world_flag.flag_test_done = true\nworld_flag.flag_extra = true")
+        for name, quest in (("missing", missing), ("extra", extra)):
+            with self.subTest(kind=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                write_floor(floors, extra={"quests/quest-test.md": quest})
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertIn("quests/quest-test.md:", text)
+                self.assertIn("do not exactly match structured declarations", text)
+                self.assertFalse((root / "out").exists())
+
+    def test_quest_body_only_flags_are_refused_when_any_comment_or_fence_marker_exists(self):
+        snippets = {
+            "html_comment": "\n<!-- note -->\n",
+            "quote_fence": "\n> ```text\n> example\n> ```\n",
+            "indented_fence": "\n  ~~~yaml\n  example: 1\n  ~~~\n",
+            "list_fence": "\n- ```yaml\n  example: 1\n  ```\n",
+            "numbered_fence": "\n1. ```yaml\n   example: 1\n   ```\n",
+        }
+        for name, addition in snippets.items():
+            with self.subTest(kind=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', '') + addition
+                write_floor(floors, extra={"quests/quest-test.md": quest})
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn("quests/quest-test.md:", joined)
+                self.assertIn("body-only flag declarations are not accepted", joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertFalse((root / "out").exists())
+
+    def test_npc_comment_and_misplaced_or_nested_fences_are_refused(self):
+        cases = {
+            "comment": NPC_SRC.replace("# 向導\n\n", "# 向導\n\n<!-- hidden:\n", 1),
+            "indented_fence": NPC_SRC.replace("```yaml\n", "  ```yaml\n", 1),
+            "quote_fence": NPC_SRC.replace("```yaml\n", "> ```yaml\n", 1),
+            "nested_fence": NPC_SRC + "\n```yaml\nnote: 1\n```yaml\nx: 2\n```\n",
+            "unclosed_fence": NPC_SRC + "\n```yaml\nnote: 1\n",
+        }
+        for name, npc in cases.items():
+            with self.subTest(kind=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                write_floor(floors, extra={"npcs/npc-guide.md": npc})
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn("npcs/npc-guide.md:", joined)
+                self.assertTrue("refusing the file" in joined, joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertFalse((root / "out").exists())
+
+    def test_npc_duplicate_key_in_appears_when_block_refuses_file(self):
+        npc = NPC_SRC + ("\n```yaml\nappears_when:\n  requires_flags: [\"flag_test_done\"]\n"
+                         "appears_when:\n  requires_flags: [\"flag_other\"]\n```\n")
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc})
+        floor = cf.read_floor(self.floors / "floor-001")
+        joined = "\n".join(floor.differences)
+        self.assertIn("npcs/npc-guide.md:", joined)
+        self.assertIn("yaml block 2 does not parse", joined)
+        self.assertIn("refusing the file", joined)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertFalse(self.out.exists())
+
+    def test_npc_cyclic_alias_is_refused_before_traversal(self):
+        cases = {
+            "block": NPC_SRC + "\n```yaml\nloop: &x\n  self: *x\n```\n",
+            "frontmatter": NPC_SRC.replace('role: "測試向導"\n', 'role: "測試向導"\nloop: &x\n  self: *x\n'),
+        }
+        for name, npc in cases.items():
+            with self.subTest(kind=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                write_floor(floors, extra={"npcs/npc-guide.md": npc})
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn("npcs/npc-guide.md", joined)
+                self.assertIn("cyclic YAML alias", joined)
+                self.assertNotIn("RecursionError", joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertNotIn("RecursionError", text)
+                self.assertFalse((root / "out").exists())
+
+    def test_first_rename_completed_then_interrupt_restores_old_output(self):
+        before = self._existing_output()
+        real_replace = os.replace
+        calls = {"n": 0}
+
+        def rename_then_interrupt(*args, **kwargs):
+            calls["n"] += 1
+            result = real_replace(*args, **kwargs)
+            if calls["n"] == 1:
+                raise KeyboardInterrupt()
+            return result
+
+        with mock.patch.object(cf.os, "replace", side_effect=rename_then_interrupt):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                             "--force", "--no-audit")
+        self.assertEqual(code, 130, text)
+        self.assertEqual(digest(self.out), before)
+        self.assertEqual(list(self.root.glob(".cardinal-txn-*")), [])
+
+    def test_second_rename_completed_then_interrupt_reports_active_output_and_backup(self):
+        before = self._existing_output()
+        real_replace = os.replace
+        calls = {"n": 0}
+
+        def rename_then_interrupt(*args, **kwargs):
+            calls["n"] += 1
+            result = real_replace(*args, **kwargs)
+            if calls["n"] == 2:
+                raise KeyboardInterrupt()
+            return result
+
+        with mock.patch.object(cf.os, "replace", side_effect=rename_then_interrupt):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                             "--force", "--no-audit")
+        backups = list(self.root.glob(".cardinal-txn-*/old"))
+        self.assertEqual(code, 2, text)
+        self.assertIn("new output is active at", text)
+        self.assertTrue(backups, text)
+        self.assertIn(str(backups[0]), text)
+        self.assertEqual(digest(backups[0]), before)
+        self.assertNotEqual(digest(self.out), before)
+
+    def test_pack_transaction_second_open_failure_cleans_up(self):
+        real_open = os.open
+        calls = {"n": 0}
+
+        def fail_third_open(*args, **kwargs):
+            calls["n"] += 1
+            if calls["n"] == 3:
+                raise OSError(24, "Too many open files")
+            return real_open(*args, **kwargs)
+
+        with mock.patch.object(cf.os, "open", side_effect=fail_third_open):
+            with self.assertRaises(OSError):
+                cf.PackTransaction(self.root)
+        self.assertEqual(calls["n"], 3)
+        self.assertEqual(list(self.root.glob(".cardinal-txn-*")), [])
+
+    @NEEDS_SDK
+    def test_md_named_directory_is_refused_before_audit_too(self):
+        d = write_floor(self.floors)
+        (d / "quests" / "notes.md").mkdir(parents=True)
+        (d / "quests" / "notes.md" / "child.txt").write_text("x\n", encoding="utf-8")
+        code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                         "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 1, text)
+        self.assertIn("quests/notes.md: a directory with a .md name", text)
+        self.assertFalse(self.out.exists())
+
+    def test_pack_transaction_cleanup_failure_reports_leftover(self):
+        real_open = os.open
+        real_rmdir = os.rmdir
+        calls = {"n": 0}
+
+        def fail_third_open(*args, **kwargs):
+            calls["n"] += 1
+            if calls["n"] == 3:
+                raise OSError(24, "Too many open files")
+            return real_open(*args, **kwargs)
+
+        def fail_pack_rmdir(path, *args, **kwargs):
+            if os.fspath(path) == "pack":
+                raise OSError(13, "simulated rmdir failure")
+            return real_rmdir(path, *args, **kwargs)
+
+        err = io.StringIO()
+        with mock.patch.object(cf.os, "open", side_effect=fail_third_open), \
+                mock.patch.object(cf.os, "rmdir", side_effect=fail_pack_rmdir), \
+                contextlib.redirect_stderr(err):
+            with self.assertRaises(OSError):
+                cf.PackTransaction(self.root)
+        self.assertIn("left at", err.getvalue())
+        self.assertTrue(list(self.root.glob(".cardinal-txn-*")), err.getvalue())
+
+    def test_md_named_directory_directly_under_quests_or_npcs_is_refused(self):
+        for folder in ("quests", "npcs"):
+            with self.subTest(folder=folder):
+                root = self.root / folder
+                floors = make_repo(root / "repo")
+                d = write_floor(floors)
+                (d / folder / "notes.md").mkdir(parents=True)
+                (d / folder / "notes.md" / "child.txt").write_text("x\n", encoding="utf-8")
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertIn(f"{folder}/notes.md: a directory with a .md name", text)
+                self.assertFalse((root / "out").exists())
 
 
 if __name__ == "__main__":

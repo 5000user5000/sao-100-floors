@@ -353,93 +353,86 @@ def load_yaml(text: str):
 
 
 def parse_yaml_diag(text: str):
-    """One parsing boundary for untrusted input: any constructor exception becomes (None, error-name)."""
+    """One parsing boundary for untrusted input: parse errors or unsafe alias graphs become (None, reason)."""
     try:
-        return load_yaml(text), None
+        data = load_yaml(text)
     except Exception as e:          # PyYAML tags can raise AttributeError/IndexError/ValueError/TypeError too
         return None, type(e).__name__
+    problem = _yaml_structure_problem(data)
+    if problem:
+        return None, f"structure: {problem}"
+    return data, None
 
 
-FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-
-
-def _markdown_fence_blocks(text: str):
-    """Yield every top-level Markdown fenced code block, with offsets and line indices.
-
-    A fence closes only with the same character at least as long as the opener, so a YAML example inside an outer
-    ```` ``` ```` / `~~~` block is not a block of its own. Unterminated fences run to the end of the document.
-    """
-    text = normalize_newlines(text)
-    lines = text.split("\n")
-    offsets: list[int] = []
-    pos = 0
-    for line in lines:
-        offsets.append(pos)
-        pos += len(line) + 1
-    i = 0
-    while i < len(lines):
-        m = FENCE_OPEN.match(lines[i])
-        if not m:
-            i += 1
-            continue
-        marks, info = m.group(1), m.group(2)
-        ch, size = marks[0], len(marks)
-        if ch == "`" and "`" in info:
-            i += 1
-            continue
-        close_re = re.compile(r" {0,3}" + re.escape(ch) + "{" + str(size) + r",}[ \t]*")
-        j = i + 1
-        while j < len(lines) and not close_re.fullmatch(lines[j]):
-            j += 1
-        closed = j < len(lines)
-        yield {
-            "start": offsets[i],
-            "end": offsets[j] + len(lines[j]) if closed else len(text),
-            "start_line": i,
-            "end_line": j if closed else len(lines) - 1,
-            "info": info.strip(),
-            "char": ch,
-            "closed": closed,
-            "content": "\n".join(lines[i + 1:j]),
-        }
-        i = j + 1 if closed else len(lines)
+NPC_FENCE_OPEN = re.compile(r"^```yaml[ \t]*$")
+NPC_FENCE_CLOSE = re.compile(r"^```[ \t]*$")
+ANY_FENCE = re.compile(r"`{3,}|~{3,}")
 
 
 def split_yaml_blocks(body: str):
-    """Top-level ```yaml fences only; empty blocks are valid and consume only their own closing fence."""
-    return [block["content"] for block in _markdown_fence_blocks(body)
-            if block["closed"] and block["char"] == "`" and block["info"] == "yaml"]
+    """Read only column-0 ```yaml blocks; empty blocks are valid and consume only their own closing fence.
 
-
-def _markdown_hidden_spans(text: str) -> list[tuple[int, int]]:
-    """Character spans that are not prose: fenced code blocks and HTML comments."""
-    spans = [(block["start"], block["end"]) for block in _markdown_fence_blocks(text)]
-    pos = 0
-    while True:
-        start = text.find("<!--", pos)
-        if start < 0:
-            break
-        end = text.find("-->", start + 4)
-        if end < 0:
-            spans.append((start, len(text)))
-            break
-        spans.append((start, end + 3))
-        pos = end + 3
-    return spans
-
-
-def _visible_body_flag_names(body: str, rel: str, line_offset: int, errors: list[str]) -> set[str]:
-    """Flag names declared as prose assignments; assignments inside comments/code blocks are refused with source line."""
-    spans = _markdown_hidden_spans(body)
-    valid: set[str] = set()
-    for match in FLAG_SET.finditer(body):
-        if any(start <= match.start() < end for start, end in spans):
-            line = line_offset + body.count("\n", 0, match.start()) + 1
-            errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: world_flag.{match.group(1)} = true is inside an HTML "
-                          f"comment or fenced code block (line {line}); Seed would still read it as a flag declaration")
+    Used for generated cards/tests; NPC conversion additionally rejects comments, misplaced markers and nesting.
+    """
+    blocks = []
+    buf = None
+    for line in normalize_newlines(body).split("\n"):
+        if buf is None:
+            if NPC_FENCE_OPEN.fullmatch(line):
+                buf = []
+            continue
+        if NPC_FENCE_CLOSE.fullmatch(line):
+            blocks.append("\n".join(buf))
+            buf = None
         else:
-            valid.add(match.group(1))
-    return valid
+            buf.append(line)
+    return blocks
+
+
+def _npc_yaml_blocks(body: str, rel: str, line_offset: int, errors: list[str]):
+    """Column-0-only NPC fences; no comment/fence context is interpreted: suspicious raw text refuses the file."""
+    if "<!--" in body:
+        line = line_offset + body[:body.index("<!--")].count("\n") + 1
+        errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: NPC body contains an HTML comment; refusing the file "
+                      "(use structured frontmatter or a column-0 ```yaml block)")
+        return None
+    blocks = []
+    buf = None
+    start_line = 0
+    for index, line in enumerate(normalize_newlines(body).split("\n"), 1):
+        if buf is None:
+            if NPC_FENCE_OPEN.fullmatch(line):
+                buf = []
+                start_line = index
+                continue
+            if ANY_FENCE.search(line):
+                errors.append(f"{SOURCE_CONTRACT} {rel}:{line_offset + index}: fence marker must be at column 0 "
+                              "as a ```yaml block opener; refusing the file")
+                return None
+            continue
+        if NPC_FENCE_CLOSE.fullmatch(line):
+            blocks.append((line_offset + start_line, "\n".join(buf)))
+            buf = None
+            continue
+        if ANY_FENCE.search(line):
+            errors.append(f"{SOURCE_CONTRACT} {rel}:{line_offset + index}: nested or misplaced fence marker inside "
+                          "a ```yaml block; refusing the file")
+            return None
+        buf.append(line)
+    if buf is not None:
+        errors.append(f"{SOURCE_CONTRACT} {rel}:{line_offset + start_line}: unclosed ```yaml block; refusing the file")
+        return None
+    return blocks
+
+
+def _first_quest_body_marker(body: str) -> int | None:
+    """First body-line containing an HTML comment or any fence marker (at any indentation or with any prefix)."""
+    if "<!--" in body:
+        return body[:body.index("<!--")].count("\n") + 1
+    for index, line in enumerate(body.split("\n"), 1):
+        if ANY_FENCE.search(line):
+            return index
+    return None
 
 
 def check_weather(env: dict, out: list[str]) -> None:
@@ -642,11 +635,11 @@ MAX_EXTRAS_DEPTH = 64
 MAX_EXTRAS_NODES = 100000
 
 
-def _extras_problem(value) -> str | None:
-    """Reject recursive/shared YAML aliases and excessive nesting before listing or serialising extras.
+def _yaml_structure_problem(value) -> str | None:
+    """Reject recursive/shared YAML aliases and excessive nesting before any caller walks or serialises a value.
 
     The Seed loader refuses anchors and aliases outright; the converter must not expand a small alias graph into a
-    huge tree while building the extras list or while the alias-free dumper serialises it.
+    huge tree while listing extras, walking appears_when paths, or serialising with the alias-free dumper.
     """
     seen: set[int] = set()
     active: set[int] = set()
@@ -655,17 +648,17 @@ def _extras_problem(value) -> str | None:
     def walk(node, depth: int) -> str | None:
         nonlocal nodes
         if depth > MAX_EXTRAS_DEPTH:
-            return "are nested too deeply"
+            return "nesting deeper than the converter limit"
         nodes += 1
         if nodes > MAX_EXTRAS_NODES:
-            return "contain too many nodes"
+            return "more nodes than the converter limit"
         if not isinstance(node, (dict, list)):
             return None
         ident = id(node)
         if ident in active:
-            return "contain a cyclic YAML alias"
+            return "a cyclic YAML alias"
         if ident in seen:
-            return "contain a shared YAML alias (a repeated mapping/list reference)"
+            return "a shared YAML alias (a repeated mapping/list reference)"
         seen.add(ident)
         active.add(ident)
         try:
@@ -678,16 +671,15 @@ def _extras_problem(value) -> str | None:
             active.discard(ident)
         return None
 
-    problem = walk(value, 0)
-    return None if problem is None else f"extra fields {problem}"
+    return walk(value, 0)
 
 
 def _add_extras(floor: Floor, rel: str, extra: dict) -> None:
     if not extra:
         return
-    problem = _extras_problem(extra)
+    problem = _yaml_structure_problem(extra)
     if problem:
-        floor.differences.append(f"{CONVERTER_LIMIT} {rel}: {problem}; refused")
+        floor.differences.append(f"{CONVERTER_LIMIT} {rel}: extra fields contain {problem}; refused")
         return
     floor.extra_fields[rel] = extra
 
@@ -1035,6 +1027,10 @@ def _scan_floor_fd(path: Path, floor: Floor, root: Path, rel_parts: list[str]) -
                         if stat.S_ISLNK(cst.st_mode):
                             diff.append(f"{CONVERTER_LIMIT} {crel}: a link (this converter reads no links)")
                         elif stat.S_ISDIR(cst.st_mode):
+                            if cname.casefold().endswith(".md"):
+                                diff.append(f"{CONVERTER_LIMIT} {crel}: a directory with a .md name; Seed would "
+                                            "treat it as a card candidate; floor refused")
+                                continue
                             try:
                                 grand_fd = os.open(cname, OPEN_DIR_FLAGS, dir_fd=child_fd)
                             except OSError as e:
@@ -1149,7 +1145,11 @@ def _scan_floor_path(path: Path, floor: Floor) -> dict:
                 elif _is_reparse_point(child):
                     diff.append(f"{CONVERTER_LIMIT} {crel}: a reparse point/junction (this converter reads no links)")
                 elif child.is_dir():
-                    _preserve_path(child, crel, floor)
+                    if child.name.casefold().endswith(".md"):
+                        diff.append(f"{CONVERTER_LIMIT} {crel}: a directory with a .md name; Seed would treat it "
+                                    "as a card candidate; floor refused")
+                    else:
+                        _preserve_path(child, crel, floor)
                 elif child.is_file():
                     kind = _card_file_kind(child.name)
                     if kind == "invalid":
@@ -1346,14 +1346,16 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
             detail = e.strerror if isinstance(e, OSError) and e.strerror else (str(e) or type(e).__name__)
             errors.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({detail})")
             return None
-    front, body = split_frontmatter(text)
+    normalized_text = normalize_newlines(text)
+    front, body = split_frontmatter(normalized_text)
     if front is None:
         errors.append(f"{SOURCE_CONTRACT} {rel}: no frontmatter (--- lines); "
                       "expected character_id/name_zh and a persona yaml block")
         return None
+    body_line_offset = normalized_text[:len(normalized_text) - len(body)].count("\n")
     meta, parse_error = parse_yaml_diag(front)
     if parse_error:
-        errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter does not parse ({parse_error})")
+        errors.append(f"{SOURCE_CONTRACT} {rel}:1: frontmatter does not parse ({parse_error})")
         return None
     if meta is None:
         meta = {}
@@ -1361,33 +1363,29 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
         errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter must be a mapping")
         return None
 
-    normalized_body = normalize_newlines(body)
-    raw_blocks = split_yaml_blocks(normalized_body)
+    raw_blocks = _npc_yaml_blocks(body, rel, body_line_offset, errors)
+    if raw_blocks is None:
+        return None
     if not raw_blocks:
         errors.append(f"{CONVERTER_LIMIT} {rel}: must contain a ```yaml block with persona (found 0 yaml blocks)")
         return None
     candidates = []
     other_blocks = []
-    parse_errors = []
     parsed_blocks: dict[int, object] = {}
-    for block_no, raw_block in enumerate(raw_blocks, 1):
+    for block_no, (block_line, raw_block) in enumerate(raw_blocks, 1):
         parsed, block_parse_error = parse_yaml_diag(raw_block)
-        parsed_blocks[block_no] = parsed
         if block_parse_error:
-            parse_errors.append((block_no, block_parse_error))
+            errors.append(f"{SOURCE_CONTRACT} {rel}:{block_line}: yaml block {block_no} does not parse "
+                          f"({block_parse_error}); refusing the file")
+            return None
+        parsed_blocks[block_no] = parsed
         if isinstance(parsed, dict) and isinstance(parsed.get("persona"), dict):
             candidates.append((block_no, parsed, raw_block))
         else:
-            record = {"block": block_no, "raw": raw_block}
-            if block_parse_error:
-                record["parse_error"] = block_parse_error
-            other_blocks.append(record)
+            other_blocks.append({"block": block_no, "raw": raw_block})
     if not candidates:
-        for block_no, err in parse_errors:
-            errors.append(f"{SOURCE_CONTRACT} {rel}: yaml block {block_no} does not parse ({err})")
-        if not parse_errors:
-            errors.append(f"{CONVERTER_LIMIT} {rel}: no yaml block holds a persona mapping "
-                          f"(found {len(raw_blocks)} yaml blocks)")
+        errors.append(f"{CONVERTER_LIMIT} {rel}: no yaml block holds a persona mapping "
+                      f"(found {len(raw_blocks)} yaml blocks)")
         return None
     if len(candidates) > 1:
         errors.append(f"{CONVERTER_LIMIT} {rel}: more than one yaml block holds a persona mapping "
@@ -1582,9 +1580,6 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
     if body:
         extra["markdown_body"] = body
     _add_extras(floor, rel, extra)
-    for block_no, err in parse_errors:
-        floor.extras.append(f"{rel}: yaml block {block_no} does not parse ({err}); raw text preserved in "
-                            "cardinal-extras.yaml")
 
     if errors:
         return None
@@ -1664,7 +1659,7 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
     body_line_offset = normalized_text[:len(normalized_text) - len(body)].count("\n")
     meta, parse_error = parse_yaml_diag(front)
     if parse_error:
-        errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter does not parse ({parse_error})")
+        errors.append(f"{SOURCE_CONTRACT} {rel}:1: frontmatter does not parse ({parse_error})")
         return None
     if meta is None:
         meta = {}
@@ -1767,8 +1762,30 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
                 else:
                     flags.append(item)
 
-    body_flags = _visible_body_flag_names(body, rel, body_line_offset, errors)
-    declared = set(flags) | body_flags | set(rule_flags)
+    structured_flags = set(flags) | set(rule_flags)
+    body_flags = set(FLAG_SET.findall(body))       # raw text: no comment or Markdown context is stripped
+    if structured_flags:
+        if body_flags != structured_flags:
+            extra = sorted(body_flags - structured_flags)
+            missing = sorted(structured_flags - body_flags)
+            if extra:
+                match = next(m for m in FLAG_SET.finditer(body) if m.group(1) in extra)
+                line = body_line_offset + body.count("\n", 0, match.start()) + 1
+            else:
+                target = missing[0]
+                line = next((i for i, text_line in enumerate(normalized_text.split("\n"), 1)
+                             if target in text_line), 1)
+            errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: raw body FLAG_SET_RE flags {sorted(body_flags)} do not "
+                          f"exactly match structured declarations {sorted(structured_flags)} "
+                          f"(extra={extra}, missing={missing}); use structured world_flags_set/flag_rules with "
+                          "matching body declarations")
+    elif body_flags:
+        marker = _first_quest_body_marker(body)
+        if marker is not None:
+            errors.append(f"{SOURCE_CONTRACT} {rel}:{body_line_offset + marker}: body-only flag declarations are "
+                          "not accepted while the body contains an HTML comment or a fence marker; declare flags in "
+                          "structured world_flags_set/flag_rules")
+    declared = structured_flags | body_flags
     if not declared:
         errors.append(f"{SEED_REQUIRED} {rel}: declares no world flags (Seed requires at least one; provide a "
                       "world_flags_set list, a flag_rules key, or a world_flag.<name> = true body line)")
@@ -1791,14 +1808,7 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
     if errors:
         return None
 
-    new_flags = [f for f in dict.fromkeys(flags) if f not in body_flags and f not in set(rule_flags)]
     body_out = body
-    if new_flags:
-        sep = "\n\n" if not body_out.endswith("\n\n") else ""
-        if body_out and not body_out.endswith("\n"):
-            sep = "\n\n"
-        body_out += (sep + "## 世界旗標（由 world_flags_set 轉換）\n\n"
-                     + "\n".join(f"world_flag.{f} = true" for f in new_flags) + "\n")
     # Never put the source filename in a quest's generated comment: Seed scans the whole quest body
     # (including HTML comments) for world_flag.<name> = true declarations.
     note = "由 systems/cardinal/convert_floors.py 產生；要修改請改原檔，不要改這裡。"
@@ -2164,11 +2174,18 @@ class PackTransaction:
                 st = os.fstat(self.staging_fd) if self.staging_fd is not None else os.lstat(self.staging_path)
                 self.staging_identity = (st.st_dev, st.st_ino)
         except BaseException:
-            self._cleanup_initialization()
+            warning = self._cleanup_initialization()
+            if warning:
+                print(f"warning: {warning}", file=sys.stderr)
             raise
 
-    def _cleanup_initialization(self) -> None:
-        """Undo whatever this constructor created before it failed: open descriptors and the fresh transaction dir."""
+    def _cleanup_initialization(self) -> str | None:
+        """Undo what this constructor created before failing; return where leftovers remain, if any.
+
+        During construction the staging `pack` directory is necessarily empty, so it is removed with rmdir through
+        the already-held root descriptor (never by opening it again, which may fail with EMFILE).
+        """
+        warnings: list[str] = []
         if self.staging_fd is not None:
             try:
                 os.close(self.staging_fd)
@@ -2178,35 +2195,41 @@ class PackTransaction:
         root_fd, parent_fd = self.root_fd, self.parent_fd
         if root_fd is not None:
             try:
-                _delete_tree_fd(root_fd)
-            except OSError:
+                os.rmdir("pack", dir_fd=root_fd)
+            except FileNotFoundError:
                 pass
+            except OSError as e:
+                warnings.append(f"could not remove empty staging directory {self.staging_path} ({e}); "
+                                f"left at {self.staging_path}")
             try:
                 os.close(root_fd)
             except OSError:
                 pass
             self.root_fd = None
-            if parent_fd is not None:
-                try:
-                    os.rmdir(self.root.name, dir_fd=parent_fd)
-                except OSError:
-                    pass
-            else:
-                try:
-                    self.root.rmdir()
-                except OSError:
-                    pass
-        else:
             try:
-                self.root.rmdir()
-            except OSError:
-                shutil.rmtree(self.root, ignore_errors=True)
+                if parent_fd is not None:
+                    os.rmdir(self.root.name, dir_fd=parent_fd)
+                else:
+                    self.root.rmdir()
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                warnings.append(f"could not remove transaction directory {self.root} ({e}); left at {self.root}")
+        else:
+            for path in (self.staging_path, self.root):
+                try:
+                    os.rmdir(path)
+                except FileNotFoundError:
+                    pass
+                except OSError as e:
+                    warnings.append(f"could not remove {path} ({e}); left at {path}")
         if parent_fd is not None:
             try:
                 os.close(parent_fd)
             except OSError:
                 pass
             self.parent_fd = None
+        return "; ".join(warnings) if warnings else None
 
     def adopt_path(self, temp: Path) -> None:
         if HAVE_DIR_FD and self.root_fd is not None and temp.parent.resolve() == self.parent.resolve():
@@ -2329,6 +2352,26 @@ class PackTransaction:
                     f"remains at {self.backup_path}: {e}")
         return None
 
+    def _out_path_identity(self, out: Path):
+        try:
+            if HAVE_DIR_FD and self.parent_fd is not None:
+                st = os.stat(out.name, dir_fd=self.parent_fd, follow_symlinks=False)
+            else:
+                st = os.lstat(out)
+        except OSError:
+            return None
+        return (st.st_dev, st.st_ino) if stat.S_ISDIR(st.st_mode) else None
+
+    def _backup_path_identity(self):
+        try:
+            if HAVE_DIR_FD and self.root_fd is not None:
+                st = os.stat("old", dir_fd=self.root_fd, follow_symlinks=False)
+            else:
+                st = os.lstat(self.backup_path)
+        except OSError:
+            return None
+        return (st.st_dev, st.st_ino) if stat.S_ISDIR(st.st_mode) else None
+
     def commit(self, out: Path, expected: OutTarget | None):
         self._out = out
         self.verify_staging()
@@ -2347,14 +2390,14 @@ class PackTransaction:
         backup_name = "old"
         self._backup_identity = expected.identity
         try:
-            if HAVE_DIR_FD and self.parent_fd is not None and self.root_fd is not None:
-                os.replace(out.name, backup_name, src_dir_fd=self.parent_fd, dst_dir_fd=self.root_fd)
-            else:
-                os.replace(out, self.backup_path)
-        except OSError as e:
-            raise OutputCommitError(f"could not move existing output aside: {e}; {out} is unchanged") from e
+            try:
+                if HAVE_DIR_FD and self.parent_fd is not None and self.root_fd is not None:
+                    os.replace(out.name, backup_name, src_dir_fd=self.parent_fd, dst_dir_fd=self.root_fd)
+                else:
+                    os.replace(out, self.backup_path)
+            except OSError as e:
+                raise OutputCommitError(f"could not move existing output aside: {e}") from e
 
-        try:
             try:
                 if HAVE_DIR_FD and self.root_fd is not None:
                     self.backup_fd = os.open(backup_name, OPEN_DIR_FLAGS, dir_fd=self.root_fd)
@@ -2370,7 +2413,7 @@ class PackTransaction:
                     fp = _tree_fingerprint(self.backup_path)
                     is_dir = stat.S_ISDIR(st.st_mode)
             except OSError as e:
-                raise OutputCommitError(f"cannot inspect moved old output: {e}; old output restored") from e
+                raise OutputCommitError(f"cannot inspect moved old output: {e}") from e
             mismatch = None
             if not is_dir or ident != expected.identity:
                 mismatch = "moved object identity does not match the validated target"
@@ -2379,7 +2422,7 @@ class PackTransaction:
             elif fp != expected.fingerprint:
                 mismatch = "moved object contents changed after validation"
             if mismatch:
-                raise OutputCommitError(f"post-move verification failed ({mismatch}); old output restored")
+                raise OutputCommitError(f"post-move verification failed ({mismatch})")
 
             self.verify_staging()
             try:
@@ -2388,13 +2431,35 @@ class PackTransaction:
                 else:
                     os.replace(self.staging_path, out)
             except OSError as e:
-                raise OutputCommitError(f"could not install new output: {e}; old output restored") from e
+                raise OutputCommitError(f"could not install new output: {e}") from e
             self.installed = True
-        except BaseException:
+        except BaseException as exc:
             if self.installed:
                 raise
-            self._restore_backup(out)       # also converts restore failure into a backup-location error
-            raise
+            out_id = self._out_path_identity(out)
+            backup_id = self._backup_path_identity()
+            if out_id == self.staging_identity:
+                self.installed = True
+                raise OutputCommitError(
+                    f"new output is active at {out}; old output backup remains at {self.backup_path}; "
+                    f"interrupted before backup cleanup ({exc})") from exc
+            if out_id == expected.identity:
+                detail = str(exc)
+                if f"{out} is unchanged" not in detail:
+                    detail += f"; {out} is unchanged"
+                raise OutputCommitError(detail) from exc
+            if backup_id == expected.identity:
+                self._restore_backup(out)       # converts restore failure into a backup-location error
+                if isinstance(exc, KeyboardInterrupt):
+                    raise
+                detail = str(exc)
+                if "old output restored" not in detail:
+                    detail += "; old output restored"
+                raise OutputCommitError(detail) from exc
+            raise OutputCommitError(
+                f"cannot determine transaction state after {exc}; out identity={out_id!r}, "
+                f"backup identity={backup_id!r}, expected={expected.identity!r}, "
+                f"staging={self.staging_identity!r}; backup path {self.backup_path}") from exc
 
         warning = self._remove_backup_safely(fp)
         try:
