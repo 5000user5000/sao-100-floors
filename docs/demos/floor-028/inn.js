@@ -4,16 +4,13 @@
 // AI-assisted（Claude），human_curator: @clktease。
 import * as THREE from 'three';
 
-export const SAVE_KEY = 'f028-save-v1';
-export const STASH_KEY = 'f028-stash-v1';
-
-export function loadSave() {
-  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.at === 'inn' ? s : null; } catch { return null; }
-}
+// 存檔讀寫都在 save-store.js（純函式，有 Node 測試）；這裡沿用舊的匯出名稱
+export { SAVE_KEY, LEGACY_STASH_KEY as STASH_KEY, loadSave } from './save-store.js';
 
 /**
  * @param inn   town.js 的 out.inn
- * @param hooks { mats, getInv, onInvChange, boardExtra, onOpen, onClose, sfx }
+ * @param hooks { mats, getInv, stash, transfer, boardExtra, onOpen, onClose, sfx }
+ *   stash：寄物箱（與背包同一筆存檔，見 save-store.js）；transfer(dir, k, n)：存取並整筆寫入，回傳 { ok, reason }
  */
 export function createInn(inn, hooks) {
   const door = inn.door;
@@ -22,12 +19,7 @@ export function createInn(inn, hooks) {
   const $ = (id) => document.getElementById(id);
 
   // ---- 寄物箱 ----
-  const stash = (() => {
-    const st = {}; for (const k in hooks.mats) st[k] = 0;
-    try { const raw = JSON.parse(localStorage.getItem(STASH_KEY) || 'null'); if (raw) for (const k in st) st[k] = Math.max(0, raw[k] | 0); } catch { /* 沒存過 */ }
-    return st;
-  })();
-  const saveStash = () => { try { localStorage.setItem(STASH_KEY, JSON.stringify(stash)); } catch { /* 無痕模式 */ } };
+  const stash = hooks.stash;
 
   const isInside = (x, z) => { const [lx, lz] = inn.toLocal(x, z); return Math.abs(lx) < inn.ix + 0.05 && Math.abs(lz) < inn.iz + 0.05; };
   const nearDoorBox = (x, z) => x > door.col.x0 - 0.35 && x < door.col.x1 + 0.35 && z > door.col.z0 - 0.35 && z < door.col.z1 + 0.35;
@@ -71,15 +63,8 @@ export function createInn(inn, hooks) {
         <table class="stash"><tr><th>素材</th><th class="n">身上</th><th></th><th></th><th class="n">箱內</th></tr>${rows}</table>
         <div class="inn-row"><button id="innClose">關上箱子（E）</button></div>`;
       card.querySelectorAll('button[data-mv]').forEach((b) => {
-        b.onclick = () => {
-          const k = b.dataset.k, inv = hooks.getInv();
-          const from = b.dataset.mv === 'in' ? inv : stash, to = b.dataset.mv === 'in' ? stash : inv;
-          const n = b.dataset.n === 'all' ? from[k] : Math.min(1, from[k]);
-          if (!n) return;
-          from[k] -= n; to[k] += n;
-          saveStash(); hooks.onInvChange();
-          render();
-        };
+        // 背包與箱子整筆寫入成功才更新數量；寫入失敗時兩邊維持原狀（main.js 會提示可以重試）
+        b.onclick = () => { hooks.transfer(b.dataset.mv, b.dataset.k, b.dataset.n === 'all' ? 'all' : 1); render(); };
       });
     } else if (panel === 'board') {
       const notes = [

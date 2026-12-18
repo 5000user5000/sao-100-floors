@@ -13,7 +13,7 @@ import {
   buildStormSchedule, stormPhaseAt, windAt, windForSlot, isUpwind, bleedScent, mulberry32,
   CRAFT, rollDrops, missingFor
 } from './scent-rules.js';
-import { loadCraft, saveCraft, buildGatherPoints, decorateSword, stripHtml, craftPanelHtml } from './craft.js';
+import { loadCraft, saveCraft, craftStash, buildGatherPoints, decorateSword, stripHtml, craftPanelHtml } from './craft.js';
 import { createNpcs } from './npcs.js';
 import { createBossFight, BOSS_FLAGS } from './boss.js';
 import { HALL, ENTRY, hallCollide, buildTrailhead } from './boss-hall.js';
@@ -23,7 +23,8 @@ import { createCombatFx } from './combat.js';
 import { buildScenery } from './scenery.js';
 import { buildSky, buildBackdrop, buildProps, SUN_DIR } from './art.js';
 import { createMenu } from './menu.js';
-import { createInn, loadSave, SAVE_KEY } from './inn.js';
+import { createInn, loadSave } from './inn.js';
+import { commitTransfer, restSave, restMessage, STASH_FAIL } from './save-store.js';
 import { buildGrassland, LANDMARKS } from './grassland.js';
 import { createQuests } from './quests.js';
 import { createVoice } from './voice.js';
@@ -168,7 +169,12 @@ function matText() {
 const inn = BOSS_PAGE || !world.town?.inn ? null : createInn(world.town.inn, {
   mats: CRAFT.materials,
   getInv: () => CR.inv,
-  onInvChange: () => { saveCraft(CR); refreshCraft(); },
+  stash: craftStash(),
+  transfer: (dir, k, n) => {
+    const r = commitTransfer(CR, craftStash(), dir, k, n);
+    if (r.ok) refreshCraft(); else if (r.reason === 'write') toast(STASH_FAIL, 'warn');
+    return r;
+  },
   boardExtra: stormForecast,
   onOpen: (kind) => { S.blocked = true; keys.clear(); G.act = null; if (kind === 'board') quests.emit('board'); },
   onClose: () => { S.blocked = false; keys.clear(); },
@@ -204,18 +210,25 @@ function wakeAtInn() {
   inn.update(0, 0, player.x, player.z); S.indoorK = 1;
   updateCamera(1);
 }
-/** 床：熄燈、睡一覺（1.4 秒），HP 全滿、氣味洗掉，存檔（下次從旅店醒來）。 */
+/** 床：熄燈、睡一覺（1.4 秒），HP 全滿、氣味洗掉，存檔（下次從旅店醒來）。
+ *  休息效果一定生效；只有背包＋寄物箱、醒來位置＋任務兩筆都寫成功才說「已記錄」，否則提示進度未儲存、可以再睡一次重試。
+ *  不論存檔成功與否（或中途出錯），遮罩與輸入鎖都會解除。 */
 function innRest() {
   if (inCombat()) { toast('戰鬥中不能休息', 'warn'); return; }
   const f = $('restFade'); f.classList.add('show'); S.blocked = true; keys.clear();
   setTimeout(() => {
-    P.hp = P.maxHp; P.lostAcc = 0; P.hurt = 0; S.scent = 0; S.trail.length = 0;
-    wakeAtInn();
-    saveCraft(CR);
-    quests.emit('rest');
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, at: 'inn', savedAt: Date.now(), quest: quests.serialize() })); } catch { /* 無痕模式存不了 */ }
-    S.blocked = false; f.classList.remove('show');
-    toast('在狼燈亭睡了一覺：HP 全滿、氣味洗淨，進度已記錄（下次從旅店醒來）');
+    let r = { ok: false };
+    try {
+      P.hp = P.maxHp; P.lostAcc = 0; P.hurt = 0; S.scent = 0; S.trail.length = 0;
+      wakeAtInn();
+      quests.emit('rest');
+      r = restSave({ craft: CR, stash: craftStash(), quest: quests.serialize() });
+    } catch (e) { console.warn('[f028] 休息時出錯', e); }
+    finally {
+      S.blocked = false; f.classList.remove('show');
+      const [msg, kind] = restMessage(r);
+      toast(msg, kind);
+    }
   }, 1400);
 }
 const packs = BOSS_PAGE
