@@ -55,7 +55,7 @@
 
 <!-- SHARED_3D_LIBRARY_V2_START -->
 ### 1.8 🧊 全服擴充 3D PBR 共用模型庫（40 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
-- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **77.93 MB**，單檔全數 ≤ 3 MB）
+- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **76.00 MB**，單檔全數 ≤ 3 MB）
 - **目錄與完整視覺圖鑑**：[`docs/shared/models/README.md`](../docs/shared/models/README.md) · 機器可讀索引：[`docs/shared/models/manifest.json`](../docs/shared/models/manifest.json)
 - **在任何 `docs/demos/floor-XXX/` 中引用路徑**：`../../shared/models/<分類>/<檔名>.glb`（搭配 `../floor-001/glb-rig-loader.js` 的 `getSmartGltfLoader()`）
 
@@ -69,7 +69,7 @@
 | <img src="../docs/shared/models/previews/npc_kob_shield_guard.webp" width="64" alt="攻略組白紅騎士團盾衛 NPC（血盟騎士團風格）"> | `npcs/npc_kob_shield_guard.glb` | **攻略組白紅騎士團盾衛 NPC（血盟騎士團風格）** | 2558 KB | `1.8 m` | 純白聖騎士板甲與長袍、緋紅十字紋飾與滾邊、亮銀重盾與鋼製護手（`#E6D9C8` `#989596` `#660707` `#3A2319`） |
 | <img src="../docs/shared/models/previews/npc_potion_crystal_merchant.webp" width="64" alt="藥水＆結晶道具商人 NPC（每層主城道具店通用）"> | `npcs/npc_potion_crystal_merchant.glb` | **藥水＆結晶道具商人 NPC（每層主城道具店通用）** | 2525 KB | `1.7 m` | 暖棕皮革與布袍、腰間翠綠／冰藍藥水瓶與結晶掛飾、黃銅扣具（`#0C2932` `#473419` `#291608` `#29444A`） |
 | <img src="../docs/shared/models/previews/npc_intel_ranger.webp" width="64" alt="情報游俠 NPC（偵察與迷宮情報商）"> | `npcs/npc_intel_ranger.glb` | **情報游俠 NPC（偵察與迷宮情報商）** | 2379 KB | `1.72 m` | 深橄欖綠／灰褐兜帽斗篷、深棕輕革護甲與收納袋、暗鋼配件（`#482918` `#564935` `#797457` `#988B73`） |
-| <img src="../docs/shared/models/previews/npc_town_gate_guard.webp" width="64" alt="主城城門衛兵 NPC"> | `npcs/npc_town_gate_guard.glb` | **主城城門衛兵 NPC** | 2682 KB | `1.82 m` | 銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件（`#470A18` `#583628` `#170C09` `#795746`） |
+| <img src="../docs/shared/models/previews/npc_town_gate_guard.webp" width="64" alt="主城城門衛兵 NPC"> | `npcs/npc_town_gate_guard.glb` | **主城城門衛兵 NPC** | 701 KB | `1.82 m` | 銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件（`#470A18` `#583628` `#170C09` `#795746`） |
 
 #### 2. 野外＆迷宮魔物與菁英敵人（15 款）
 
