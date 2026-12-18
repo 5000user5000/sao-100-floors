@@ -515,7 +515,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { makeTextures } from './textures.js';
-import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT, SPIRAL_STAIR } from './scenery.js';
+import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT, FRONT_STAIR } from './scenery.js';
 import { createFloorLighting } from './lighting.js';
 import { detectPerfTier, createFpsDowngrader, pixelBudgetCap, createFrameStats } from './perf-tier.js';
 import { buildChamber, createChamberStory, CHAMBER_VIEW } from './chamber.js';
@@ -1009,7 +1009,7 @@ addEventListener('keydown', (event) => {
 // ---- 散步模式（explore）：第一人稱 WASD／方向鍵＋拖曳環視＋碰撞 ----
 // 碰撞：鬥技場環牆（南北大道缺口可入）、大賭場圓體、石柱與棕櫚圓體；手機拖曳環視、雙擊前進。
 let inTower = false; // 塔頂龍戰模式：碰撞／地面高度／聲景切換（tower-arena.js）
-const explore = { on: false, yaw: 0, pitch: -.04, keys: new Set(), pos: new THREE.Vector3(0, 2.1, 58), lastDist: 0, turnBank: 0, vy: 0, jumpY: 0, grounded: true, spiralY: .55 };
+const explore = { on: false, yaw: 0, pitch: -.04, keys: new Set(), pos: new THREE.Vector3(0, 2.1, 58), lastDist: 0, turnBank: 0, vy: 0, jumpY: 0, grounded: true };
 // 跳躍物理：起跳速度由目標高度反推 v=sqrt(2gh)，g=18 手感較俐落，最高約 1.2m、滯空約 0.73s。
 const JUMP = { gravity: 18, height: 1.2, get v0() { return Math.sqrt(2 * this.gravity * this.height); } };
 function tryJump() {
@@ -1040,6 +1040,8 @@ const colliders = [
 const boxColliders = HOUSE_LAYOUT.map(hse => ({ x: hse.x, z: hse.z, hw: hse.w / 2 + .4, hd: hse.d / 2 + .4, ry: hse.ry })); // OBB 貼合旋轉建模，不再撐成軸對齊正方形
 // 外圈房子 OBB：terrain densityPlacements 同步（舊內圈房子無碰撞可穿，移外圈一併補）。
 for (const b of terrainFx.densityPlacements) boxColliders.push({ x: b.x, z: b.z, hw: b.w / 2 + .4, hd: b.d / 2 + .4, ry: b.rot });
+// 圈內市集攤位 OBB：terrain stallPlacements 同步，攤位唔可穿（南排中央留通道）。
+for (const b of terrainFx.stallPlacements ?? []) boxColliders.push({ x: b.x, z: b.z, hw: b.w / 2 + .15, hd: b.d / 2 + .15, ry: b.rot });
 // 四斜角拱門雙柱圓體（跟拱門幾何同步，南北入口軸線無碰撞物）。
 for (let i = 1; i < 8; i += 2) {
   const a = i / 8 * Math.PI * 2, cx = Math.cos(a) * 36, cz = Math.sin(a) * 36;
@@ -1051,21 +1053,11 @@ const chamberColliders = [ // 密室世界座標（group 0,-14,-40）
   { x: 9.6, z: -45.8, r: 2.2 }, { x: 9.6, z: -39.8, r: 2.2 },
   { x: -9, z: -46, r: 1 }, { x: 9, z: -46, r: 1 }, { x: -9, z: -34, r: 1 }, { x: 9, z: -34, r: 1 }
 ];
-// 螺旋樓梯地面高度：同一角度有兩層（1.5 圈），按上一幀高度揀最近圈層，唔會穿到上層／跌落下層。
-function spiralGroundY(x, z, prevY = explore.spiralY ?? SPIRAL_STAIR.baseY) {
-  const dx = x - SPIRAL_STAIR.cx, dz = z - SPIRAL_STAIR.cz, r = Math.hypot(dx, dz);
-  if (Math.abs(x) < 2.3 && z < -63.1 && z > -65.9) return SPIRAL_STAIR.topY; // 北出口橋
-  if (r < SPIRAL_STAIR.rIn - .15 || r > SPIRAL_STAIR.rOut + .25) return null;
-  let rel = Math.atan2(dz, dx) - Math.PI / 2;
-  rel = ((rel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-  const total = Math.PI * 2 * SPIRAL_STAIR.turns;
-  let best = null;
-  for (const a of [rel, rel + Math.PI * 2]) {
-    if (a > total) continue;
-    const y = SPIRAL_STAIR.baseY + a / total * (SPIRAL_STAIR.topY - SPIRAL_STAIR.baseY);
-    if (best === null || Math.abs(y - prevY) < Math.abs(best - prevY)) best = y;
-  }
-  return best;
+// 賭場正面樓梯地面高度：南端大道面 y.55 直上高台 y4，線性貼合 18 級石階（每級 .19m）。
+function frontStairGroundY(x, z) {
+  if (Math.abs(x) > FRONT_STAIR.halfW || z > FRONT_STAIR.zBottom || z < FRONT_STAIR.zTop) return null;
+  const t = (FRONT_STAIR.zBottom - z) / (FRONT_STAIR.zBottom - FRONT_STAIR.zTop);
+  return FRONT_STAIR.baseY + t * (FRONT_STAIR.topY - FRONT_STAIR.baseY);
 }
 function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) < 13 && Math.abs(z - HALL.cz) < 10) { if (!casinoHall) return true; /* 大廳延後建立：未建好前室內視為不可走，進場走 ensureHall 傳送 */ const lx = x - HALL.cx, lz = z - HALL.cz; /* colliders 與室內界限皆大廳本地座標，x/z 都要減中心（cx 目前為 0 也不可省，中心一移就錯位） */ if (Math.abs(lx) > HALL_CONFIG.size.w / 2 - HALL_CONFIG.boundsInset - pad || Math.abs(lz) > HALL_CONFIG.size.d / 2 - HALL_CONFIG.boundsInset - pad) return true; for (const c of casinoHall.colliders ?? []) { if (c.shape === 'circle') { if (Math.hypot(lx - c.x, lz - c.z) < c.r + pad) return true; } else if (c.shape === 'obb') { const dx = lx - c.x, dz = lz - c.z, co = Math.cos(-c.ry), si = Math.sin(-c.ry); if (Math.abs(dx * co - dz * si) < c.hw + pad && Math.abs(dx * si + dz * co) < c.hd + pad) return true; } else if (lx > c.min[0] - pad && lx < c.max[0] + pad && lz > c.min[2] - pad && lz < c.max[2] + pad) return true; } return false; }
   if (inTower) { // 塔頂只有四石柱圓體（本地座標換算）
@@ -1076,17 +1068,10 @@ function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) <
     if (x < -11.6 || x > 11.6 || z < -48.6 || z > -31.2) return true;
     return chamberColliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad);
   }
-  // 螺旋樓梯：中央柱擋、環形踏面通行；由側面入高層（高度差 >.7）擋，唔穿踏面。
-  // 北出口橋＋門口走廊 (|x|<2.3, z-66.15..-63.1) 通行到門面，基座/主體仍封好唔穿門破圖。
+  // 賭場正面樓梯：中央全寬通行到門面，兩側欄牆擋側面入中段；基座/主體仍封好唔穿門破圖。
   if (Math.abs(x) < 2.3 && z < -63.1 && z > -66.15) return false;
-  {
-    const dx = x - SPIRAL_STAIR.cx, dz = z - SPIRAL_STAIR.cz, r = Math.hypot(dx, dz);
-    if (r < SPIRAL_STAIR.rIn + pad) return true; // 中央柱
-    if (r < SPIRAL_STAIR.rOut + .25) {
-      const gy = spiralGroundY(x, z);
-      return gy === null || Math.abs(gy - (explore.spiralY ?? SPIRAL_STAIR.baseY)) > .7;
-    }
-  }
+  if (z <= FRONT_STAIR.zBottom + .2 && z >= FRONT_STAIR.zTop - .2
+    && Math.abs(x) > FRONT_STAIR.halfW - pad && Math.abs(x) < FRONT_STAIR.halfW + .75 + pad) return true;
   // 高台本體 (x±15, z-92..-64) 碰撞：唔可由側面穿入高台；北橋走廊 (|x|<2.3) 除外。
   if (Math.abs(x) < 15.35 && z < -63.65 && z > -92.35 && !(Math.abs(x) < 2.3 && z > -66.15)) return true;
   if (colliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad)) return true;
@@ -1217,13 +1202,11 @@ function updateExplore(dt) {
   }
   const onAvenue = Math.abs(explore.pos.x) < 6 && explore.pos.z < -33 && explore.pos.z > -55;
   const onBoardwalk = Math.abs(explore.pos.z - 62) < 2.6 || (Math.abs(explore.pos.x) < 2.6 && explore.pos.z > 46 && explore.pos.z < 62);
-  // 螺旋樓梯貼合：南入口 y.55 繞 1.5 圈上北橋 y4，再門檻階上門底 y4.81，連貫唔跳高。
-  const spiralY = spiralGroundY(explore.pos.x, explore.pos.z);
-  if (spiralY !== null) explore.spiralY = spiralY;
-  else explore.spiralY = explore.pos.z < -63 ? SPIRAL_STAIR.topY : SPIRAL_STAIR.baseY; // 離開樓梯重置圈層
+  // 正面樓梯貼合：大道 y.55 直上高台 y4，再門檻階上門底 y4.81，連貫唔跳高。
+  const stairY = frontStairGroundY(explore.pos.x, explore.pos.z);
   const threshold = Math.abs(explore.pos.x) < 2.3 && explore.pos.z < -64.4
     ? 4 + Math.min(1, (-64.4 - explore.pos.z) / 1.75) * .81 : 0;
-  const stair = Math.max(spiralY ?? 0, threshold);
+  const stair = Math.max(stairY ?? 0, threshold);
   // 落地貼地：核心台地 heightAt=-0.18 為基準，地形起伏以 +0.18 歸零後與大道/棧道/石階取高。
   const terrainLift = chamberOpen ? 0 : Math.max(0, (terrainFx?.heightAt?.(explore.pos.x, explore.pos.z) ?? -0.18) + 0.18);
   const inCasinoHall = hallInside; const groundEyeY = inTower ? TOWER_TOP.floorY + 1.7 : inCasinoHall ? HALL.cy + 1.7 : chamberOpen ? -16.8 : 1.7 + Math.max(onAvenue ? .55 : 0, onBoardwalk ? .4 : 0, stair, terrainLift);

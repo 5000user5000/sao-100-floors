@@ -420,27 +420,46 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   group.add(postIM, boardIM);
   scatterStats.signposts = signPts.length;
 
-  // 賭場街市集攤密度：台地邊緣一排攤位（箱＋棚，2 calls，棚色 seed 固定）
+  // 圈內市集：南排一列 + 東／西／四象限加攤（uyu：圈內市集多一些）。
+  // 全部在鬥技場看台 (r<=35.6) 外、石地廣場圈內；避南北入口通道、北大道 (|x|<12,z<-33)、
+  // 南棧道 (z>59)、噴泉 (16,46) 與推車／長椅。攤位朝場心，碰撞經 stallPlacements 同步 index。
   const stallPts = [];
   for (let i = 0; i < (eco ? 6 : 12); i++) {
     const x = -33 + i * 6 + (rng() - 0.5) * 1.6;
-    stallPts.push({ x, z: 40 + (rng() - 0.5) * 2, rot: (rng() - 0.5) * 0.3 });
+    stallPts.push({ x, z: 40 + (rng() - 0.5) * 2, rot: Math.PI, jitter: (rng() - 0.5) * 0.12 });
   }
+  const RING_STALLS = [
+    [21, -42], [30, -36], [40, -26], [-21, -42], [-30, -36], [-40, -26], // 北東／北西（大道兩側）
+    [47, -12], [48, 2], [47, 16], [-47, -12], [-48, 2], [-47, 16],       // 東／西圈
+    [23, 47], [34, 45], [-23, 47], [-34, 45],                             // 南東／南西第二排
+  ];
+  RING_STALLS.forEach(([x, z], i) => {
+    if (eco && i % 2 === 1) return; // eco 減半：16->8，總數 12->20（eco 6->14）
+    stallPts.push({ x, z, rot: Math.atan2(-x, -z), jitter: (rng() - 0.5) * 0.12 });
+  });
   const stallIM = new THREE.InstancedMesh(
     new THREE.BoxGeometry(2.6, 1.1, 1.8),
     new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: 0.95 }), stallPts.length);
   const canopyIM2 = new THREE.InstancedMesh(
     new THREE.ConeGeometry(2.1, 0.8, 4),
     new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), stallPts.length);
+  const goodsIM = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1.7, 0.35, 1.0),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), stallPts.length);
   stallPts.forEach((pt, i) => {
-    dummy.rotation.set(0, pt.rot + Math.PI / 4, 0); dummy.scale.setScalar(1);
+    // rot = 立面朝場心；棚為四角錐，轉 -45 度與攤身對齊。
+    dummy.rotation.set(0, pt.rot + pt.jitter, 0); dummy.scale.setScalar(1);
     dummy.position.set(pt.x, 0.55, pt.z); dummy.updateMatrix(); stallIM.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(pt.x, 1.2, pt.z); dummy.updateMatrix(); goodsIM.setMatrixAt(i, dummy.matrix);
+    goodsIM.setColorAt(i, new THREE.Color().setHSL([0.08, 0.33, 0.58, 0.95][i % 4], 0.6, 0.5));
+    dummy.rotation.set(0, pt.rot + pt.jitter - Math.PI / 4, 0);
     dummy.position.set(pt.x, 1.85, pt.z); dummy.updateMatrix(); canopyIM2.setMatrixAt(i, dummy.matrix);
-    canopyIM2.setColorAt(i, new THREE.Color().setHSL([0.02, 0.58, 0.13][i % 3], 0.55, 0.55));
+    canopyIM2.setColorAt(i, new THREE.Color().setHSL([0.02, 0.58, 0.13, 0.75][i % 4], 0.55, 0.55));
   });
   stallIM.castShadow = canopyIM2.castShadow = true;
-  group.add(stallIM, canopyIM2);
+  group.add(stallIM, canopyIM2, goodsIM);
   scatterStats.stalls = stallPts.length;
+  const stallPlacements = stallPts.map((pt) => ({ x: pt.x, z: pt.z, w: 2.6, d: 1.8, rot: pt.rot + pt.jitter }));
 
   // ---- 建築密度層（賭場街／港灣／競技場周邊，位置由台地與路線決定）----
   // 材質因果：白牆、石材、陶瓦身份權重決定 instance color 與 roughness 分級；
@@ -1119,7 +1138,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   return {
     group, field, heightAt: field.heightAt, seed: TERRAIN_SEED,
     stats: { addedCalls: calls, addedTris: Math.round(tris), scatter: scatterStats, segments: SEG },
-    densityPlacements,
+    densityPlacements, stallPlacements,
     update(t, wind) {
       vegWindU.uWindTime.value = t;
       if (wind) vegWindU.uWindVec.value.set(wind.x * 0.55, wind.z * 0.55);
