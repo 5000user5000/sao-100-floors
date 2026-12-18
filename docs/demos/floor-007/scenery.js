@@ -1063,7 +1063,7 @@ export function buildLifeProps(THREE, scene, createGeometryBaker) {
   // 牆腳污漬貼片（鬥技場外圈＋賭場基座）
   for(let i=0;i<40;i++){ const a=i/40*Math.PI*2;
     baker.add(new THREE.BoxGeometry(2.4,.7,.06),{matrix:M(Math.cos(a)*35.25,.36,Math.sin(a)*35.25,-a+Math.PI/2),color:0x9b8a72}); }
-  for(let i=0;i<12;i++) baker.add(new THREE.BoxGeometry(2.2,.8,.06),{matrix:M(-12+i*2.2,.4,-43.92),color:0x9b8a72}); // 高台南面 z=-64 外貼
+  for(let i=0;i<12;i++) baker.add(new THREE.BoxGeometry(2.2,.8,.06),{matrix:M(-12+i*2.2,.4,-63.92),color:0x9b8a72}); // 高台南面 z=-64 外貼
   const mesh=baker.build({roughness:.95}); mesh.name='lifeProps'; scene.add(mesh);
   return mesh;
 }

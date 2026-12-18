@@ -1315,7 +1315,7 @@ ctx.restore();
 // 道路：框內實線（南北大道/南棧道/外圈步道），框外往地標虛線（未探索路線）
 ctx.lineCap='round';
 const road=(pts,w,dash)=>{ctx.strokeStyle='rgba(232,220,190,.85)';ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();pts.forEach(([x,z],i)=>{const[mx,my]=proj(x,z);i?ctx.lineTo(mx,my):ctx.moveTo(mx,my);});ctx.stroke();ctx.setLineDash([]);};
-road([[0,58],[0,-64]],4);road([[-42,62],[42,62]],3);
+road([[0,58],[0,-54.6]],4) // 大道北端對齊正面樓梯底 z=-54.6，唔穿樓梯;road([[-42,62],[42,62]],3);
 ctx.strokeStyle='rgba(232,220,190,.85)';ctx.lineWidth=3;ctx.beginPath();const[ocx,ocy]=proj(0,0);ctx.arc(ocx,ocy,95.5*MAP_S,0,7);ctx.stroke();
 LM_OUT.forEach(([x,z])=>road([[0,0],[x,z]],2,[6,7]));
 // demo 可走區半透明框（目前活動範圍，邊界 r=MAP_R 內接）

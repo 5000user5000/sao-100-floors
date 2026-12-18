@@ -420,7 +420,7 @@ export function createCasinoHall(THREE, opts = {}) {
       else if (typeof v === 'function') restKey.push(k + '=fn:' + (v.name || 'anon')); // JSON 會丟棄函式造成鍵碰撞
       else restKey.push(k + '=' + JSON.stringify(v));
     }
-    const key = [color, roughness, metalness, texKey.sort().join(','), restKey.join(',')].join('|');
+    const key = [color?.isColor ? color.getHex() : color, roughness, metalness, texKey.sort().join(','), restKey.join(',')].join('|');
     let m = matCacheOn ? matCache.get(key) : null;
     if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }); matCache.set(key, m); }
     return m;

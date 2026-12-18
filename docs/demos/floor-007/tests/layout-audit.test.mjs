@@ -3,7 +3,7 @@
 // 斷言：觀眾席無雙圈重疊且 count 對齊、外圈房屋地形壓平、棕櫚不穿屋、
 // 樓梯頂走廊全寬、貼花跟 PALM_LAYOUT、seed 子流隔離、材質鍵穩定。
 import { readFileSync } from 'node:fs';
-import { createTerrainField, seededRng } from '../terrain.js';
+import { createTerrainField, seededRng, OUTER_HOUSES, RING_STALLS } from '../terrain.js';
 import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scenery.js';
 
 let failed = 0;
@@ -99,6 +99,28 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
 {
   const doc = src('MEASUREMENT-20261218.md');
   check('doc numbers current', !doc.includes('新 calls/FPS/實機觀感未量'));
+}
+
+// 11) 四類佈局兩兩外接圓無重疊＋貼花/污漬座標一致＋地圖座標同步（選 a：維持棕櫚 8 點）
+{
+  const items = [
+    ...HOUSE_LAYOUT.map((h) => ({ id: 'whiteHouse#' + h.i, x: h.x, z: h.z, r: Math.hypot(h.w, h.d) / 2 })),
+    ...PALM_LAYOUT.map(([x, z], i) => ({ id: 'palm#' + i, x, z, r: 2.2 })),
+    ...OUTER_HOUSES.map(([x, z], i) => ({ id: 'outerHouse#' + i, x, z, r: 5.5 })),
+    ...RING_STALLS.map(([x, z], i) => ({ id: 'stall#' + i, x, z, r: 1.7 })),
+  ];
+  const hits = [];
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+    const a = items[i], b = items[j], d = Math.hypot(a.x - b.x, a.z - b.z);
+    if (d < a.r + b.r) hits.push(`${a.id}<->${b.id} ${d.toFixed(2)}<${(a.r + b.r).toFixed(2)}`);
+  }
+  check('layout footprints no overlap', hits.length === 0, `checked=${items.length} hits=${hits.join(';') || 0}`);
+  check('palm layout keeps 8 points', PALM_LAYOUT.length === 8, `n=${PALM_LAYOUT.length}`);
+  check('wall stain at platform south face', scenerySrc.includes('-63.92') && !scenerySrc.includes('-43.92'));
+  check('map casino coord synced -78', indexSrc.includes("[0,-78,'賭場'") && indexSrc.includes('pz=-78'));
+  check('map avenue north end -54.6', indexSrc.includes('road([[0,58],[0,-54.6]],4)'));
+  check('hall material color key hex', hallSrc.includes('color?.isColor ? color.getHex() : color'));
+  check('flickers intensity only', hallSrc.includes('f.light.intensity') && !/flickers[^}]*\.position/.test(hallSrc));
 }
 
 console.log(`failed=${failed}`);

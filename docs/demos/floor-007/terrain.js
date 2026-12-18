@@ -95,6 +95,18 @@ export const LANDMARK_PADS = [
   { id: 'harin_tree_palace', x: -60, z: -150, core: 16, blend: 32, y: -0.15 },
 ];
 
+// 佈局單一真相源（建模／碰撞／layout-audit 共用，避免測試硬寫漂移）
+export const RING_STALLS = [
+  [21, -42], [30, -36], [40, -26], [-21, -42], [-30, -36], [-40, -26],
+  [47, -12], [48, 2], [47, 16], [-47, -12], [-48, 2], [-47, 16],
+  [23, 47], [34, 45], [-23, 47], [-34, 45],
+];
+export const OUTER_HOUSES = [
+  [56, -52], [72, -44], [40, -66], [-56, -52], [-72, -44], [-40, -66],
+  [56, 52], [72, 44], [40, 68], [-56, 52], [-72, 44], [-40, 68],
+  [82, 6], [-82, 6],
+];
+
 export function createTerrainField(seed = TERRAIN_SEED) {
   const P = TERRAIN_PARAMS;
   const noise = makeNoise(seed);
@@ -433,11 +445,6 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     const x = -33 + i * 6 + (stallRng() - 0.5) * 1.6;
     stallPts.push({ x, z: 40 + (stallRng() - 0.5) * 2, rot: Math.PI, jitter: (stallRng() - 0.5) * 0.12 });
   }
-  const RING_STALLS = [
-    [21, -42], [30, -36], [40, -26], [-21, -42], [-30, -36], [-40, -26], // 北東／北西（大道兩側）
-    [47, -12], [48, 2], [47, 16], [-47, -12], [-48, 2], [-47, 16],       // 東／西圈
-    [23, 47], [34, 45], [-23, 47], [-34, 45],                             // 南東／南西第二排
-  ];
   RING_STALLS.forEach(([x, z], i) => {
     if (eco && i % 2 === 1) return; // eco 減半：16->8，總數 12->20（eco 6->14）
     stallPts.push({ x, z, rot: Math.atan2(-x, -z), jitter: (stallRng() - 0.5) * 0.12 });
@@ -490,11 +497,6 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   // 避南北入口軸線 |x|<24、賭場高台 z<-44&|x|<34、南棧道 z59-65&|x|<46，
   // 與 HOUSE_LAYOUT 白屋（r87-90）最近 >=15m。外圈地形 heightAt 已隆起，
   // 落地用廣場面 y=0（同 HOUSE_LAYOUT），不用 groundY 以免浮空。
-  const OUTER_HOUSES = [
-    [56, -52], [72, -44], [40, -66], [-56, -52], [-72, -44], [-40, -66], // 北東／北西
-    [56, 52], [72, 44], [40, 68], [-56, 52], [-72, 44], [-40, 68],       // 南東／南西
-    [82, 6], [-82, 6],                                                   // 東／西中段
-  ];
   OUTER_HOUSES.forEach(([x, z], i) => {
     if (eco && i % 3 === 2) return; // eco 減密：14->10
     addBuilding(x, z, 0, 0, 0.95, 0);
