@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=f1a";
 import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=f1a";
 import { pbrMats, tdPropLoader } from "../materials.js?v=f1a";
-import { TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=f1a";
+import { addCollider, clearColliders } from "../collision.js?v=f1a";
+import { HALL, TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpost/ember-hall.js?v=f1a";
 import { buildMotionActors } from "../actors.js?v=f1a";
 import { TIER_CFG } from "../tier.js?v=f1a";
 
@@ -532,6 +533,7 @@ const TOWN_RED_ON_COLOR = new THREE.Color(0xff3a20).multiplyScalar(3.0);
 const TOWN_RED_OFF_COLOR = new THREE.Color(0x2a0804);
 
 function buildTownProps() {
+  clearColliders("town-benches");
   if (townPropsGroup) {
     scene.remove(townPropsGroup);
     townPropsGroup.traverse((o) => {
@@ -1263,16 +1265,18 @@ function buildTownProps() {
   ];
   const validHangingLamps = hangingLampInsts.filter((h) => isPropSafe(h) && inTownRim(h.x, -h.z, 3.0));
   // TD-4l-3：大廳道具併進同 slug 的清單（只附加在戶外清單後面，戶外 LOD 的 proc 索引不受影響）
-  const hallGlb = (kind) => TD_HALL_PLAN.items.filter((it) => it.kind === kind).map((it) => ({
+  const hallGlbItem = (it) => ({
     x: it.x, y: townY + it.dy, z: -it.my, ry: it.ry, sx: it.sx, sy: it.sy, sz: it.sz, lodR2: 80.0 * 80.0, hall: true,
-  }));
+  });
+  const hallGlb = (kind) => TD_HALL_PLAN.items.filter((it) => it.kind === kind).map(hallGlbItem);
   const hallViolations = TD_HALL_PLAN.items.filter((it) => !tdHallPlaceOk(it.x, it.my, it.exempt)).length;
   const validWoodenCrates = [...filterPropList(woodenCrates, 0.55), ...hallGlb("crate")];
   const validMilitaryCrates = [...filterPropList(militaryCrates, 0.50), ...hallGlb("mil")];
   const validBarrels = [...filterPropList(barrelInsts, 0.35), ...hallGlb("barrel")];
   const validToolboxes = [...filterPropList(toolboxInsts, 0.30), ...hallGlb("toolbox")];
   const validTables = [...filterPropList(tableInsts, 0.70), ...hallGlb("table")];
-  const validBenches = hallGlb("bench");
+  const hallBenches = TD_HALL_PLAN.items.filter((it) => it.kind === "bench");
+  const validBenches = hallBenches.map(hallGlbItem);
   const validLanterns = filterPropList(lanternInsts, 0.25);
   if (propViolations > 0) {
     console.warn(`[TD-4j2b] Filtered ${propViolations} prop placement(s) violating §7.4 tdPropPlaceOk.`);
@@ -1309,6 +1313,15 @@ function buildTownProps() {
           totalMeshes++;
         });
         totalInstances += propJobs[idx][1].length;
+        if (propJobs[idx][1] === validBenches) {
+          // 同一批模型加入場景時才登錄長椅。未載入、載入失敗或重建道具時都不留下碰撞。
+          for (const it of hallBenches) {
+            addCollider("town-benches", {
+              kind: "box", label: "餘燼亭木長椅", cx: it.x, cz: -it.my, yaw: -it.ry,
+              hx: it.fw / 2, hz: it.fd / 2, zMin: HALL.wallBot, zMax: HALL.wallBot + 0.45,
+            });
+          }
+        }
       }
     });
     const glbLampEmissiveMats = [];
