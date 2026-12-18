@@ -3,9 +3,24 @@ import * as T from 'three'
 import { load } from './canopy/load.mjs'
 import { groveAt } from './season/palette.mjs'
 export async function install(ctx) {
-  const start = performance.now(),
-    models = await load()
-  const loadMs = performance.now() - start
+  const start = performance.now()
+  let models = __MOBILE__ ? new Map() : await load()
+  let loadMs = __MOBILE__ ? 0 : performance.now() - start
+  let loading = false, retryAt = 0
+  async function requestTrees() {
+    loading = true
+    const begin = performance.now()
+    try {
+      models = await load()
+      loadMs = performance.now() - begin
+      ctx.force = true
+    } catch (error) {
+      console.warn('保留原森林，稍後重試', error)
+      retryAt = performance.now() + 15000
+    } finally {
+      loading = false
+    }
+  }
   const root = new T.Group()
   root.name = 'tevy · 春花山谷與秋色山林'
   ctx.scene.add(root)
@@ -25,6 +40,11 @@ export async function install(ctx) {
     if (!species.has(p)) species.set(p, choose(p))
     const slug = species.get(p)
     if (!slug) return false
+    // 載入中沿用森林原有樹木與碰撞，完成後強制刷新靜止鏡頭。
+    if (__MOBILE__ && !models.size) {
+      if (!loading && performance.now() > retryAt) void requestTrees()
+      return false
+    }
     const lod =
       d2 < 21 ** 2 && slug !== 'norway-spruce'
         ? 0
