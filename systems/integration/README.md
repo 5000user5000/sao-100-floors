@@ -31,6 +31,7 @@ status: integration_guide
 |S10|生物、NPC 或任務|現行+可用|systems/creatures/README.md systems/characters/README.md systems/CORE_MECHANICS_SPEC.md|
 |S11|戰鬥、技能或 Boss|現行|systems/CORE_MECHANICS_SPEC.md systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
 |S12|美術與模型載入|現行+可用|ART_DIRECTION_BIBLE.md lore/STRATA_BIBLE.md docs/demos/floor-001/env-model-loader.js#loadEnvGlb docs/demos/floor-001/town-assets.js#createTownPBRMaterials|
+|S14|門、寶箱、採集點等可互動物件的提示與觸發|可用|docs/shared/interact/README.md docs/shared/interact/target.js#createInteractTargets|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -131,6 +132,9 @@ F028、032 共享 F1/palette.js 的 mountBar、readSlot、highlight，F028 另�
 讀 `ART_DIRECTION_BIBLE.md`、`lore/STRATA_BIBLE.md`、`assets/README.md` 及本層環境。1 單位 1 公尺，Y 向上。建物可查 `F1/env-model-loader.js` 的 loadEnvGlb，確認 ./models/env/ 與空值回退，成功才掛載 result.group。共用 PBR 查 `F1/textures/pbr/`。漫反射 sRGB，法線、粗糙度等資料圖 NoColorSpace。檢查材質、尺度、接地、碰撞、LOD、陰影、局部風格、作者與逐件授權。共享快取按所有權釋放。圖片 ≤500 KB，GLB 按 CI ≤3 MB。超過 1 MB 的新增 GLB 見 E08，Gold 的 WebP 與手冊 KTX2 要求不同，遇衝突列明適用對象，勿擅自豁免。
 
 F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參數與貼圖所有權，驗重入材質未失效。
+
+### S14　互動目標選取
+場景有兩個以上可互動物件時查 `shared/interact/README.md`。依 [#416](https://github.com/waterdolphinkiller/sao-100-floors/issues/416)「目標選取與提示」製作的第一版，可選用，不含畫面。`createInteractTargets({margin,range,blocked})` 每幀 `update(candidates)` 從物件的距離、可用條件、提示中選出唯一目標，回傳 `{id,prompt}` 給提示文字與 `hud.registerInteract`。目前目標仍可用時，另一個需近 `margin`（預設 0.5 m）才切換。把 `dispatch` 接到 S08 adapter 的 `world.interact`，`getInteractTarget` 傳給 `bindKeyboard`，鍵盤與觸控走同一動作。目標不符、已用過、`blocked()` 為真時回 rejected，每次 update 之間最多執行一次 `use()`。發獎、存檔與動畫留在樓層。驗並排物件提示與執行一致、站在中間不跳動、連按只發一次、輸入 ID 時不觸發，執行 `node --test docs/shared/interact/tests/*.test.mjs`。
 
 ## 3　沿功能查漏，沒有共用程式也要核對資料契約
 
