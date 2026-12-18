@@ -82,7 +82,7 @@ export function buildCasino(THREE, mat, mesh) {
   const crystalLights = [];
 
   mesh(new THREE.BoxGeometry(30, 4, 28), mat.stone, 0, -2, 0, casino); // 摩納哥式高台：頂面 y=4，南面 z=-44
-  mesh(new THREE.BoxGeometry(31, .5, 29), mat.white, 0, -.25, 0, casino); // 高台簷口
+  mesh(new THREE.BoxGeometry(31, .5, 29), mat.white, 0, -.23, 0, casino); // 高台簷口（頂面高出高台 .02，免共面閃爍破圖）
   // 大石階：自高台南面（local z=14,y=0）向南下到大道（local z=23,y=-3.45），寬 9m
   for (let st = 0; st < 10; st++)
     mesh(new THREE.BoxGeometry(9, .38, 1.05), mat.stone, 0, -.19 - st * .36, 14.6 + st * .95, casino);
@@ -90,7 +90,7 @@ export function buildCasino(THREE, mat, mesh) {
     const wall = mesh(new THREE.BoxGeometry(.5, .9, 10.5), mat.white, sx, -1.55, 18.8, casino);
     wall.rotation.x = Math.atan2(3.45, 9.5);
   }
-  mesh(new THREE.CylinderGeometry(12.5, 13.5, 1.2, 8), mat.stone, 0, .6, 0, casino); // 基座
+  mesh(new THREE.CylinderGeometry(12.5, 13.5, 1.5, 8), mat.stone, 0, .45, 0, casino); // 基座（下沉咬入高台，底面不共面）
   mesh(new THREE.CylinderGeometry(11, 12, 10, 8), mat.white, 0, 6.2, 0, casino);    // 八角主體
   mesh(new THREE.CylinderGeometry(11.6, 11.6, .8, 8), mat.stone, 0, 11.5, 0, casino); // 簷口
 
@@ -115,6 +115,9 @@ export function buildCasino(THREE, mat, mesh) {
     const frame = mesh(new THREE.TorusGeometry(.95, .14, 6, 14, Math.PI), mat.cobalt, Math.cos(a) * 11.4, 9.1, Math.sin(a) * 11.4, casino);
     frame.rotation.y = -a + Math.PI / 2;
   }
+  // 門口裙座：實心石台封住門檻階與八角基座相交處，唔露空心破圖
+  mesh(new THREE.BoxGeometry(5.4, 1.3, 3.4), mat.stone, 0, .35, 12.6, casino);
+  mesh(new THREE.BoxGeometry(4.2, 6.2, .5), mat.stone, 0, 3.1, 11.15, casino); // 門框背板封門面與主體間隙
   // 門口門檻階：高台頂 (local y=0) 連貫上到門底 (local y=.8)，三階貼地唔懸空，
   // 大石階 -> 高台 -> 門檻 -> 門一條連續動線，唔斷開。
   for (let s = 0; s < 3; s++) {
@@ -140,12 +143,10 @@ export function buildCasino(THREE, mat, mesh) {
 
 // 白屋佈局（單一真相源：建模／接地貼花／index 碰撞共用，避免公式漂移）。
 // 減密分散：10 間四聚落（最近間距 12m、貼看台 r52–60）→ 6 間外移至 r65–67、
-// 東／西各 2、東北／西北各 1，最近間距約 33m；南側海濱與北側大道留空。
+// 東／西各 2；賭場門口東北／西北兩間再移除（門口太密集），南側海濱與北側大道留空。
 export const HOUSE_LAYOUT = [
   { x: 60, z: 24, w: 8.5, d: 6.5, h: 5.7 }, { x: 66, z: -8, w: 9.5, d: 6.5, h: 6.8 },
   { x: -60, z: 24, w: 7.5, d: 6.5, h: 6.8 }, { x: -66, z: -8, w: 8.5, d: 6.5, h: 4.6 },
-  { x: 50, z: -42, w: 8.5, d: 6.5, h: 7.9 },
-  { x: -50, z: -42, w: 9.5, d: 6.5, h: 5.7 }
 ].map((hse, i) => ({ ...hse, i, ry: Math.atan2(-hse.x, -hse.z) })); // 立面朝向場心
 
 // 聖托里尼階梯白屋：聚落成組、錯落平頂、藍門拱窗立面貼圖、露台、部分鈷藍小圓頂。
