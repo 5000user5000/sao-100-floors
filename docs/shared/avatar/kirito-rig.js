@@ -52,7 +52,7 @@ export {
   createClipCueClock
 };
 
-const AVATAR_ASSET_VER = '2';
+const AVATAR_ASSET_VER = '3';
 
 export const CLIP_CATALOG = Object.freeze({
   locomotion: [
@@ -117,6 +117,9 @@ const DUAL_ONLY_CLIPS = new Set([
 ]);
 
 const SHIELD_CLIPS = new Set(['ShieldGuard', 'ShieldBash']);
+
+// Clips where supine/wall-flush posture would drive slung back scabbards through floor/wall geometry:
+const HIDE_BACK_SCABBARDS_CLIPS = new Set(['GrassNap', 'KnockdownGetup', 'LeanWall']);
 
 const DEFAULT_PLAYER_URL = new URL('../../demos/floor-001/models/player-run.glb', import.meta.url).href;
 const DEFAULT_FALLBACK_URL = new URL('../../demos/floor-001/models/player_swordsman.glb', import.meta.url).href;
@@ -450,14 +453,29 @@ export async function loadKiritoAvatar({
       state.holsteredForAction = false;
     }
 
+    const hideBack = !!(clipName && HIDE_BACK_SCABBARDS_CLIPS.has(clipName));
+    const benchTilt = clipName === 'SitBench';
+    if (sockets.backSocketRight) {
+      sockets.backSocketRight.rotation.x = benchTilt ? -0.48 : 0.06;
+    }
+    if (sockets.backSocketLeft) {
+      sockets.backSocketLeft.rotation.x = benchTilt ? -0.48 : 0.08;
+    }
+
     const forceShowDual = (clipName && DUAL_ONLY_CLIPS.has(clipName)) || state.form === 'dual';
+    if (slots.right.scabbard) {
+      slots.right.scabbard.visible = !hideBack;
+    }
+    if (slots.right.assembly) {
+      slots.right.assembly.visible = slots.right.inHand || !hideBack;
+    }
     if (slots.left.scabbard) {
-      slots.left.scabbard.visible = !isShield && (forceShowDual || !!slots.left.inHand);
+      slots.left.scabbard.visible = !hideBack && !isShield && (forceShowDual || !!slots.left.inHand);
     }
     if (slots.left.assembly) {
       slots.left.assembly.visible = isShield
         ? ((state.form === 'combat' || state.form === 'dual' || (clipName && SHIELD_CLIPS.has(clipName))) && !(clipName && HIDE_FOREARM_SHIELD_CLIPS.has(clipName)))
-        : (forceShowDual || !!slots.left.inHand);
+        : ((!hideBack && forceShowDual) || !!slots.left.inHand);
     }
   }
 

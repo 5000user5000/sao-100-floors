@@ -26,20 +26,6 @@ const COPY = {
     btnClaim: (n) => `認領第 ${n} 層成為層主 ↗`,
     btnPolicy: '設定修改規則',
     btnPlay: '🎮 Link Start · 複製 AI 試玩提示詞',
-    btnPlay3D: '⚔️ Link Start · 進入 3D 實機試玩',
-    btnPlay3DF003: '🌲 Link Start · 進入第 3 層迷霧森林 3D 漫遊',
-    btnPlay3DF007: '🏟️ Link Start · 試玩第 7 層鬥技場 3D 機關原型',
-    btnPlay3DF010: '🎋 Link Start · 進入第 10 層和風竹林 3D 實機',
-    btnPlay3DF011: '🌉 Link Start · 試玩第 11 層載重吊橋互動 Demo',
-    btnPlay3DBoss: (n) => `🌊 Link Start · 進入第 ${n} 層 3D 完整世界`,
-    btnPlay3DF020: '☀️ Link Start · 試玩第 20 層太陽平原讀影 Demo',
-    btnPlay3DF027: '🐉 Link Start · 試玩第 27 層龍眠呼吸週期 Demo',
-    btnPlay3DF068: '🔔 Link Start · 試玩第 68 層雙鐘開橋機制原型',
-    btnPlay3DF032: '🌄 Link Start · 試玩第 32 層藏風谷晨市探索機制原型',
-    btnWhitecat: '進入白貓小鎮 3D 漫遊',
-    btnPlay3DF045: '💧 Link Start · 第 45 層琉璃水都 · 全層探索與澄階上城',
-    btnPlay3DF076: '⚡ Link Start · 進入第 76 層弧光之層 3D 世界',
-    btnPlay3DF080: '☁️ Link Start · 進入第 80 層雲層穿破點 3D 世界',
     btnPlayCopied: '✓ 已複製！貼給 AI 即可潛行試玩',
     claimTitle: (pad, name) => `[Floor Claim] 認領第 ${pad} 層：${name}`,
     statusText: (s, raw) => raw,
@@ -79,20 +65,6 @@ const COPY = {
     btnClaim: (n) => `Claim Floor ${n} ↗`,
     btnPolicy: 'Lore Edit Policy',
     btnPlay: '🎮 Link Start · Copy AI Play Prompt',
-    btnPlay3D: '⚔️ Link Start · Play 3D Floor 001',
-    btnPlay3DF003: '🌲 Link Start · Explore Floor 003 Mist Forest 3D',
-    btnPlay3DF007: '🏟️ Link Start · Play Floor 007 Arena 3D Prototype',
-    btnPlay3DF010: '🎋 Link Start · Play Floor 010 Bamboo Forest 3D',
-    btnPlay3DF011: '🌉 Link Start · Play Floor 011 Suspension Bridge Demo',
-    btnPlay3DBoss: (n) => `🌊 Link Start · Play 3D Floor ${String(n).padStart(3, '0')} World`,
-    btnPlay3DF020: '☀️ Link Start · Play Floor 020 Sunlit Plains Demo',
-    btnPlay3DF027: '🐉 Link Start · Play Floor 027 Dragon-Sleep Cycle Demo',
-    btnPlay3DF068: '🔔 Link Start · Floor 068 Twin Bells Mechanism Prototype',
-    btnPlay3DF032: '🌄 Link Start · Play Floor 032 Morning Market Exploration Prototype',
-    btnWhitecat: 'Explore Whitecat Coast in 3D',
-    btnPlay3DF045: '💧 Link Start · Floor 045 · Explore Glasswater & the Upper City',
-    btnPlay3DF076: '⚡ Link Start · Explore Floor 076 Arcturia 3D',
-    btnPlay3DF080: '☁️ Link Start · Explore Floor 080 Cloudbreak 3D',
     btnPlayCopied: '✓ Copied! Paste into any AI to play',
     claimTitle: (pad, name) => `[Floor Claim] Claim Floor ${pad}: ${name}`,
     statusText: (s) => ({ complete: 'Aincrad Gold', beta3d: '3D Playable Beta', review: 'Spec Complete', draft: 'In Progress', open: 'Open' }[s] || 'Open'),
@@ -247,6 +219,37 @@ if (spineBtns.length) {
 /* ============================================================================
    100-FLOOR ATLAS INSPECTOR
    ============================================================================ */
+const FLOOR_DEMOS = {
+  1:  { zh: '⚔️ Link Start · 進入 3D 實機試玩', en: '⚔️ Link Start · Play 3D Floor 001' },
+  3:  { zh: '🌲 Link Start · 進入第 3 層迷霧森林 3D 漫遊', en: '🌲 Link Start · Explore Floor 003 Mist Forest 3D' },
+  5:  { zh: '🍄 Link Start · 進入第 5 層卡爾路因 3D 漫遊原型', en: '🍄 Link Start · Explore Floor 005 Karluin 3D' },
+  7:  { zh: '🏟️ Link Start · 試玩第 7 層鬥技場 3D 機關原型', en: '🏟️ Link Start · Play Floor 007 Arena 3D Prototype' },
+  10: { zh: '🎋 Link Start · 進入第 10 層和風竹林 3D 實機', en: '🎋 Link Start · Play Floor 010 Bamboo Forest 3D' },
+  11: { zh: '🌉 Link Start · 試玩第 11 層載重吊橋互動 Demo', en: '🌉 Link Start · Play Floor 011 Suspension Bridge Demo' },
+  15: { zh: '🌊 Link Start · 進入第 15 層 3D 完整世界', en: '🌊 Link Start · Play 3D Floor 015 World', enQuery: '?lang=en' },
+  16: { zh: '🌿 Link Start · 進入第 16 層 3D 完整世界', en: '🌿 Link Start · Play 3D Floor 016 World', enQuery: '?lang=en' },
+  20: { zh: '☀️ Link Start · 試玩第 20 層太陽平原 3D／2D Demo', en: '☀️ Link Start · Play Floor 020 Sunlit Plains Demo' },
+  27: { zh: '🐉 Link Start · 進入第 27 層龍眠溪谷真 3D 版', en: '🐉 Link Start · Play Floor 027 Dragon-Sleep 3D' },
+  28: { zh: '🐺 Link Start · 試玩第 28 層狼之原 3D 嗅跡原型', en: '🐺 Link Start · Play Floor 028 Wolf Plains 3D' },
+  30: { zh: '☔ Link Start · 進入第 30 層 3D 完整世界', en: '☔ Link Start · Play 3D Floor 030 World', enQuery: '?lang=en' },
+  32: { zh: '🌄 Link Start · 試玩第 32 層藏風谷晨市探索機制原型', en: '🌄 Link Start · Play Floor 032 Morning Market Exploration Prototype', enQuery: '?lang=en' },
+  34: { zh: '🏹 Link Start · 進入第 34 層哨站鎮 3D 世界', en: '🏹 Link Start · Explore Floor 034 Outpost Town 3D' },
+  40: { zh: '⛓️ Link Start · 進入第 40 層監獄都市 3D 試作', en: '⛓️ Link Start · Explore Floor 040 Jaileum 3D' },
+  41: { zh: '🏖️ 進入白貓小鎮 3D 漫遊', en: '🏖️ Explore Whitecat Coast in 3D', enQuery: '?lang=en' },
+  45: { zh: '💧 Link Start · 第 45 層琉璃水都 · 全層探索與澄階上城', en: '💧 Link Start · Floor 045 · Explore Glasswater & the Upper City' },
+  47: { zh: '🌸 Link Start · 進入第 47 層繁花之城 3D 世界', en: '🌸 Link Start · Explore Floor 047 Floria 3D' },
+  49: { zh: '🏮 Link Start · 試玩第 49 層暗夜交易道互動原型', en: '🏮 Link Start · Play Floor 049 The Duskway Prototype' },
+  55: { zh: '🛡️ Link Start · 進入第 55 層格朗札姆 3D 世界', en: '🛡️ Link Start · Explore Floor 055 Grandzam 3D' },
+  56: { zh: '🪨 Link Start · 進入第 56 層帕尼村 3D 世界', en: '🪨 Link Start · Explore Floor 056 Pani Village 3D' },
+  58: { zh: '🌫️ Link Start · 進入第 58 層琉璃汐城 3D 原型', en: '🌫️ Link Start · Explore Floor 058 Glass-Tide Citadel 3D' },
+  59: { zh: '🌬️ Link Start · 進入第 59 層丹納克與風之高原 3D 世界', en: '🌬️ Link Start · Explore Floor 059 Danac 3D World' },
+  60: { zh: '🧱 Link Start · 試玩第 60 層築夢之城 3D 建造原型', en: '🧱 Link Start · Play Floor 060 Dreamwright City 3D' },
+  68: { zh: '🔔 Link Start · 試玩第 68 層雙鐘開橋機制原型', en: '🔔 Link Start · Floor 068 Twin Bells Mechanism Prototype', zhQuery: '?intro=1', enQuery: '?intro=1&lang=en' },
+  76: { zh: '⚡ Link Start · 進入第 76 層弧光之層 3D 世界', en: '⚡ Link Start · Explore Floor 076 Arcturia 3D' },
+  80: { zh: '☁️ Link Start · 進入第 80 層雲層穿破點 3D 世界', en: '☁️ Link Start · Explore Floor 080 Cloudbreak 3D' },
+  84: { zh: '⭐ Link Start · 進入第 84 層星穹鋼鐵之城 3D 世界', en: '⭐ Link Start · Play 3D Floor 084 World' }
+};
+
 function selectFloor(f, scrollToAtlas = false) {
   if (!f) return;
   selectedFloorNum = f.floor;
@@ -276,46 +279,10 @@ function selectFloor(f, scrollToAtlas = false) {
   document.getElementById('d-note').textContent = f.folder ? T.noteHasFolder : T.noteOpen;
 
   const actions = [];
-  if (f.floor === 1) {
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-001/">${T.btnPlay3D}</a>`);
-  } else if (f.floor === 3) {
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-003/">${T.btnPlay3DF003}</a>`);
-  } else if (f.floor === 7) {
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-007/">${T.btnPlay3DF007}</a>`);
-  } else if (f.floor === 10) {
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-010/">${T.btnPlay3DF010}</a>`);
-  } else if (f.floor === 11) {
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-011/">${T.btnPlay3DF011}</a>`);
-  } else if (f.floor === 15) {
-    const suffix = LANG === 'en' ? '?lang=en' : '';
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-015/${suffix}">${T.btnPlay3DBoss(15)}</a>`);
-  } else if (f.floor === 16) {
-    const suffix = LANG === 'en' ? '?lang=en' : '';
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-016/${suffix}">${T.btnPlay3DBoss(16)}</a>`);
-  } else if (f.floor === 20) {
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-020/">${T.btnPlay3DF020}</a>`);
-  } else if (f.floor === 27) {
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-027/">${T.btnPlay3DF027}</a>`);
-  } else if (f.floor === 32) {
-    const suffix = LANG === 'en' ? '?lang=en' : '';
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-032/${suffix}">${T.btnPlay3DF032}</a>`);
-  } else if (f.floor === 41) {
-    const suffix = LANG === 'en' ? '?lang=en' : '';
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-${pad}/${suffix}">${T.btnWhitecat}</a>`);
-  } else if (f.floor === 45) {
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-045/">${T.btnPlay3DF045}</a>`);
-  } else if (f.floor === 30) {
-    const suffix = LANG === 'en' ? '?lang=en' : '';
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-030/${suffix}">${T.btnPlay3DBoss(30)}</a>`);
-  } else if (f.floor === 68) {
-    const suffix = LANG === 'en' ? '?intro=1&lang=en' : '?intro=1';
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-068/${suffix}">${T.btnPlay3DF068}</a>`);
-  } else if (f.floor === 76) {
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-076/">${T.btnPlay3DF076}</a>`);
-  } else if (f.floor === 80) {
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-080/">${T.btnPlay3DF080}</a>`);
-  } else if (f.floor === 84) {
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-084/">${T.btnPlay3DBoss(84)}</a>`);
+  const demo = FLOOR_DEMOS[f.floor];
+  if (demo) {
+    const query = (LANG === 'en' ? demo.enQuery : demo.zhQuery) || '';
+    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-${pad}/${query}">${demo[LANG]}</a>`);
   }
   if (f.folder) {
     actions.push(`<a class="${actions.length ? 'btn-brass' : 'btn-ivory'}" href="${REPO_URL}/tree/main/floors/${f.folder}" target="_blank" rel="noopener">${T.btnView(f.floor)}</a>`);
