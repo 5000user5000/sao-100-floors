@@ -24,6 +24,7 @@ import { buildScenery } from './scenery.js';
 import { buildSky, buildBackdrop, buildProps, SUN_DIR } from './art.js';
 import { createMenu } from './menu.js';
 import { createInn, loadSave } from './inn.js';
+import { createHQ } from './hq.js';
 import { commitTransfer, restSave, restMessage, STASH_FAIL } from './save-store.js';
 import { buildGrassland, LANDMARKS } from './grassland.js';
 import { createQuests } from './quests.js';
@@ -166,6 +167,10 @@ function matText() {
   const miss = missingFor(CR.inv);
   return Object.keys(CRAFT.recipe).map((k) => `${CRAFT.materials[k].short} ${Math.min(CR.inv[k] || 0, CRAFT.recipe[k])}/${CRAFT.recipe[k]}`).join('・') + (Object.keys(miss).length ? '' : '（齊了）');
 }
+function doorSfx(k) {
+  if (k === 'open') { noiseBurst({ type: 'bandpass', freq: 1100, q: 4, dur: 0.55, gain: 0.05, to: 520 }); tone({ freq: 190, type: 'sawtooth', dur: 0.45, gain: 0.025, filter: 900, glide: [[130, 0.45]] }); }
+  else { tone({ freq: 95, type: 'sine', dur: 0.32, gain: 0.16, glide: [[48, 0.28]] }); noiseBurst({ type: 'lowpass', freq: 520, dur: 0.22, gain: 0.1 }); }
+}
 const inn = BOSS_PAGE || !world.town?.inn ? null : createInn(world.town.inn, {
   mats: CRAFT.materials,
   getInv: () => CR.inv,
@@ -178,14 +183,21 @@ const inn = BOSS_PAGE || !world.town?.inn ? null : createInn(world.town.inn, {
   boardExtra: stormForecast,
   onOpen: (kind) => { S.blocked = true; keys.clear(); G.act = null; if (kind === 'board') quests.emit('board'); },
   onClose: () => { S.blocked = false; keys.clear(); },
-  sfx: (k) => {
-    if (k === 'open') { noiseBurst({ type: 'bandpass', freq: 1100, q: 4, dur: 0.55, gain: 0.05, to: 520 }); tone({ freq: 190, type: 'sawtooth', dur: 0.45, gain: 0.025, filter: 900, glide: [[130, 0.45]] }); }
-    else { tone({ freq: 95, type: 'sine', dur: 0.32, gain: 0.16, glide: [[48, 0.28]] }); noiseBurst({ type: 'lowpass', freq: 520, dur: 0.22, gain: 0.1 }); }
-  }
+  sfx: doorSfx
 });
+// 鐵爪聯隊本部（hq.js）：兩層樓、門、討伐公告板（任務「鐵爪聯隊的討伐令」）、二樓公會長辦公室的桌子／地圖／獎盃
+const hq = BOSS_PAGE || !world.town?.hq ? null : createHQ(world.town.hq, {
+  bounty: () => ({ step: quests.step('bounty'), kills: quests.count('bounty'), need: 3, done: quests.done('bounty') }),
+  onOpen: (kind) => { S.blocked = true; keys.clear(); G.act = null; if (kind === 'board') quests.emit('hqboard'); },
+  onClose: () => { S.blocked = false; keys.clear(); },
+  sfx: doorSfx
+});
+const roomPanel = () => inn?.panel || hq?.panel;
 let innShown = '';
 function innAct() {
   if (!inn || !player.active || P.hp <= 0) return false;
+  const hk = hq?.nearest(player.x, player.z);
+  if (hk) { if (hk === 'door') hq.toggleDoor(player.x, player.z); else hq.open(hk); innShown = null; return true; }
   const k = inn.nearest(player.x, player.z);
   if (!k) return false;
   if (k === 'door') inn.toggleDoor(player.x, player.z);
@@ -195,13 +207,15 @@ function innAct() {
   return true;
 }
 function updateInnPrompt() {
-  const k = player.active && view.mode === 'walk' && !inn.panel && !S.blocked ? inn.nearest(player.x, player.z) : null;
+  const free = player.active && view.mode === 'walk' && !roomPanel() && !S.blocked;
+  const hk = free && hq ? hq.nearest(player.x, player.z) : null;
+  const k = !hk && free ? inn.nearest(player.x, player.z) : null;
   const busy = !$('npcPrompt').hidden || !$('npcTalk').hidden;
-  const key = k && !busy ? k + (k === 'door' ? inn.doorOpen : '') : '';
+  const key = hk && !busy ? 'hq' + hk + (hk === 'door' ? hq.doorOpen : '') : k && !busy ? k + (k === 'door' ? inn.doorOpen : '') : '';
   if (key === innShown) return;
   innShown = key;
   const el = $('actPrompt'); el.hidden = !key;
-  if (key) el.innerHTML = inn.promptHtml(k);
+  if (key) el.innerHTML = hk ? hq.promptHtml(hk) : inn.promptHtml(k);
 }
 /** 在旅店床邊醒來：站到床邊、面向布告板，相機直接就位（不從門外飛進來）。 */
 function wakeAtInn() {
@@ -312,7 +326,7 @@ const fx = createCombatFx(scene, camera);
 const keys = new Set();
 addEventListener('keydown', (e) => {
   if (craftOpen) { if ((e.code === 'KeyF' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCraft(); } return; }
-  if (inn?.panel) { if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); inn.close(); } return; }
+  if (roomPanel()) { if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); inn.close(); hq?.close(); } return; }
   if (S.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
   keys.add(e.code);
   if (e.code === 'KeyM') toggleMute();
@@ -717,6 +731,7 @@ function questWorld() {
     px: player.x, pz: player.z,
     npc: (k) => { const n = npcs.list.find((m) => m.key === k); return n && !n.mv.hidden ? [n.n.group.position.x, n.n.group.position.z] : null; },
     inn: world.town?.inn ? { bed: world.town.inn.points.bed.p, board: world.town.inn.points.board.p } : {},
+    hq: world.town?.hq ? { board: world.town.hq.points.board.p } : null,
     landmarks: LANDMARKS, trailhead: trailhead ? [trailhead.x, trailhead.z] : null,
     atTrailhead: player.active && nearTrailhead(), matsReady: ready, matText: matText(), crafted: !!CR.crafted
   };
@@ -937,7 +952,7 @@ function updateCombat(dt) {
         fx.number(w.x, y + (w.leader ? 2.0 : 1.5), w.z, String(dmg), crit ? 'crit' : '');
         fx.burst(w.x, y + 0.9, w.z, 10, { color: a.tint, speed: 3, life: 0.45, size: 0.7, up: 1.5 });
         if (res === 'kill') {
-          S.kills++;
+          S.kills++; quests.emit('kill');
           fx.shatter(w.x, y, w.z, w.leader);
           if (!hallMode) { toast(`擊倒${w.name}（${w.leader ? 600 : 180} 秒後在巢穴重生）`); dropLoot(w, y); }
         }
@@ -1386,6 +1401,7 @@ function updateCamera(dt) {
   }
   if (S.surface === 'water') cy = Math.max(cy, waterLevelAt(cx, cz) + 0.5);
   if (inn?.inside) tmpV.set(...inn.clampCamera(player.x, py, player.z, cx, cy, cz));   // 旅店室內：不穿牆、不穿天花板
+  else if (hq?.inside) tmpV.set(...hq.clampCamera(player.x, py, player.z, cx, cy, cz));   // 聯隊本部：同上（天花板看所在樓層）
   else tmpV.set(cx, cy, cz);
   camera.position.lerp(tmpV, Math.min(1, dt * 10));
   if (S.shake > 0) { S.shake -= dt; camera.position.x += (Math.random() - 0.5) * S.shake; camera.position.y += (Math.random() - 0.5) * S.shake; }
@@ -1591,10 +1607,11 @@ function frame() {
   }
   if (inn) {
     inn.update(dt, t, player.x, player.z, (1 - DAY.night) * (1 - 0.65 * S.stormAmt));
-    S.indoorK += ((inn.inside ? 1 : 0) - S.indoorK) * Math.min(1, dt * 3);
+    hq?.update(dt, t, player.x, player.z);
+    S.indoorK += ((inn.inside || hq?.inside ? 1 : 0) - S.indoorK) * Math.min(1, dt * 3);
     updateInnPrompt();
   }
-  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash, indoor: !!inn?.inside };
+  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash, indoor: !!(inn?.inside || hq?.inside) };
   world.update(t, wctx);
   scenery.update(t, wctx);
   props.update(t, wctx);
@@ -1621,7 +1638,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { inn, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { inn, hq, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }

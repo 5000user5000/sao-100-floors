@@ -39,7 +39,7 @@ function prep(geo) {
 
 export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) {
   const Y = town.y;
-  const out = { spots: {}, windFlags: [], blackFlags: [], bells: [], smoke: [], doors: [], pads: [] };   // pads：走得上去的階梯石台（world.js 的 heightAt 讀）
+  const out = { spots: {}, windFlags: [], blackFlags: [], bells: [], smoke: [], doors: [], pads: [], levels: [] };   // levels：多樓層建築（鐵爪聯隊本部）的地板高度   // pads：走得上去的階梯石台（world.js 的 heightAt 讀）
   const buckets = new Map();
   const put = (mat, geo, m) => { let l = buckets.get(mat); if (!l) buckets.set(mat, (l = [])); l.push(prep(geo).applyMatrix4(m)); };
 
@@ -876,7 +876,7 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
   }
 
   // ================= 擴建街區（town-district.js）：西側工匠街、東側市場街、南側公會廣場與住宅區 =================
-  buildDistricts({ THREE, scene, town, Y, M, put, T, at, V, boxG, beam, toWorld, boxCollider, spot, house, roof, chimney, windowAt, wallLantern, door, barrel, crate, woodpile, signMat, makeFlag, guildBannerTexture, colliders, boxes, anim, rand, out });
+  buildDistricts({ THREE, scene, town, Y, M, put, uTime, T, at, V, boxG, beam, toWorld, boxCollider, spot, house, roof, chimney, windowAt, wallLantern, door, barrel, crate, woodpile, signMat, makeFlag, guildBannerTexture, colliders, boxes, anim, rand, out });
 
   // ---------------- 合併網格 ----------------
   const noShadow = new Set([M.cobble, M.glass, M.glassDim, M.lamp, M.paper, M.board, M.formation, M.pane]);

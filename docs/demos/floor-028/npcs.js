@@ -300,6 +300,69 @@ const CHARS = {
       b.ell([0, 1.48, -0.02], [0.11, 0.05, 0.09], 0x6b5f4f, K.CLOTH, 0.02);
     });
     return { n, H: 1.82, idle: grayIdle };
+  },
+  // ---- 鐵爪聯隊本部（2026-12 擴建）----
+  // 米拉：本部一樓櫃台的接待員；聯隊暗紅制服、白領、長馬尾，手裡的討伐名冊
+  mira: () => {
+    const ledger = book(M.cover, 0.14, 0.19);
+    const o = {
+      bw: 0.86, sw: 0.88, skin: 0xe2c0a4, pants: 0x3a2a26, boots: 0x3a2a20, tunic: 0x7d1c16, sleeve: 0x7d1c16, cuff: 0xd8ccb0, belt: 0x2a2018, iris: 0x4a3a2a,
+      brow: 0x5a3a26, lips: 0xb06a60, jw: 0.9,
+      hair: (h) => {
+        h.ell([0, 0.132, -0.012], [0.106, 0.112, 0.112], 0x5a3a26, K.HAIR, 0);
+        h.cap([0, 0.15, -0.1], [0, -0.14, -0.14], 0.045, 0.03, 0x5a3a26, K.HAIR, 0.02);
+        h.cutBox([0, 0.06, 0.11], [0.085, 0.08, 0.06], 0.02, 0.02);
+      },
+      props: { L: attach(ledger, { y: -0.3, z: -0.06, rx: -0.5, ry: -0.4 }) }
+    };
+    const n = rig(o, (b) => {
+      b.setLayer(1);
+      b.cap([0, 1.0, 0], [0, 0.52, -0.01], 0.17, 0.23, 0x5e1712, K.CLOTH, 0.03);                  // 長裙
+      b.ell([0, 1.44, 0.05], [0.11, 0.04, 0.08], 0xd8ccb0, K.CLOTH, 0.02);                         // 白領
+      b.ell([0, 0.98, 0], [0.175, 0.03, 0.125], 0x2a2018, K.LEATHER, 0.004);
+    });
+    return { n, H: 1.66, idle: miraIdle };
+  },
+  // 布蘭德：鐵爪聯隊的盾兵，壯、短鬍子、鏈甲背心、紅腰帶
+  brand: () => {
+    const o = {
+      bw: 1.22, sw: 1.12, aw: 1.2, skin: 0xc89a7a, pants: 0x3a352f, boots: 0x2e2620, tunic: 0x5a5a58, sleeve: 0x4a4038, iris: 0x2e3a2a,
+      brow: 0x6a4a2a, lips: 0x9a6052, jw: 1.1, glove: 0x3a2a1e, belt: 0x7d1c16,
+      hair: (h) => { h.ell([0, 0.15, -0.016], [0.097, 0.075, 0.1], 0x6a4a2a, K.HAIR, 0); h.cutBox([0, 0.075, 0.1], [0.08, 0.075, 0.06], 0.02, 0.02); },
+      beard: (h) => { h.ell([0, 0.025, 0.06], [0.08, 0.05, 0.07], 0x6a4a2a, K.HAIR, 0.012); h.cutEll([0, 0.036, 0.108], [0.022, 0.006, 0.02], 0.004); }
+    };
+    const n = rig(o, (b) => {
+      b.setLayer(1);
+      b.ell([0, 1.22, 0.01], [0.2, 0.2, 0.135], 0x6e7378, K.METAL, 0.03);                         // 鏈甲背心
+      b.cap([0, 1.02, 0], [0, 0.7, 0], 0.19, 0.2, 0x6e7378, K.METAL, 0.03);
+      b.ell([0, 0.98, 0], [0.205, 0.04, 0.15], 0x7d1c16, K.CLOTH, 0.006);
+    });
+    return { n, H: 1.84, idle: () => {} };
+  },
+  // 凱：玩家・單手劍士；藍灰外套、皮護肩、亂翹的頭髮
+  kai: () => {
+    const o = {
+      bw: 0.98, sw: 1.0, skin: 0xdcb498, pants: 0x34383e, boots: 0x4a3626, tunic: 0x3e5266, sleeve: 0x3e5266, cuff: 0x4a3626, cuffKind: K.LEATHER, belt: 0x3a2a1e, iris: 0x2a3a4a,
+      brow: 0x2a2420, lips: 0xa86a60,
+      hair: (h) => { h.ell([0, 0.14, -0.01], [0.104, 0.1, 0.108], 0x2a2420, K.HAIR, 0); for (const s of [-1, 0, 1]) h.ell([s * 0.05, 0.2, 0.05], [0.03, 0.03, 0.05], 0x2a2420, K.HAIR, 0.02, [0.5, 0, s * 0.4]); h.cutBox([0, 0.07, 0.11], [0.085, 0.075, 0.06], 0.02, 0.02); },
+      upperExtra: (u) => u.ell([0, -0.02, 0], [0.085, 0.07, 0.085], 0x5a4030, K.LEATHER, 0.01)
+    };
+    const n = rig(o, (b) => { b.setLayer(1); b.cap([0, 1.05, -0.01], [0, 0.6, -0.02], 0.17, 0.21, 0x3e5266, K.CLOTH, 0.04); b.cutBox([0, 0.8, 0.2], [0.03, 0.25, 0.1], 0.01, 0.01); });
+    return { n, H: 1.76, idle: () => {} };
+  },
+  // 芙蘿：玩家・短槍使；綠色短斗篷、雙馬尾
+  flo: () => {
+    const o = {
+      bw: 0.84, sw: 0.86, skin: 0xe8c6ac, pants: 0x3a3428, boots: 0x5a4330, tunic: 0x4e6a3e, sleeve: 0x6e6450, belt: 0x3a2a1e, iris: 0x3a5a3a,
+      brow: 0x8a5a30, lips: 0xb87068, jw: 0.88,
+      hair: (h) => {
+        h.ell([0, 0.132, -0.01], [0.104, 0.11, 0.11], 0x8a5a30, K.HAIR, 0);
+        for (const s of [-1, 1]) h.cap([s * 0.09, 0.15, -0.05], [s * 0.12, -0.05, -0.08], 0.035, 0.022, 0x8a5a30, K.HAIR, 0.02);
+        h.cutBox([0, 0.06, 0.11], [0.085, 0.08, 0.06], 0.02, 0.02);
+      }
+    };
+    const n = rig(o, (b) => { b.setLayer(2); b.ell([0, 1.38, -0.02], [0.22, 0.12, 0.16], 0x4e6a3e, K.CLOTH, 0.03); b.cap([0, 1.36, -0.08], [0, 1.05, -0.14], 0.17, 0.2, 0x4e6a3e, K.CLOTH, 0.03); });
+    return { n, H: 1.62, idle: () => {} };
   }
 };
 
@@ -355,6 +418,12 @@ function torgIdle(npc, t, dt, near, ctx, fx) {
   npc.lastU = u;
   if (near && rest) n.lookAt(near); else n.lookAt(V(anv.x, anv.y, anv.z), 0.1);
   n.hot && (n.hot.material.emissiveIntensity = 1.8 + 0.5 * Math.sin(t * 3));
+}
+function miraIdle(npc, t, dt, near) {
+  const { n } = npc, [L, R] = n.arms;
+  L.target.set(-0.08, 1.0, 0.3); L.pole.set(-1, -0.6, -0.4);
+  R.target.set(0.06 + 0.02 * Math.sin(t * 5.3), 0.99 + 0.005 * Math.sin(t * 11), 0.32); R.pole.set(1, -0.6, -0.4);
+  if (near) n.lookAt(near); else if ((t % 11) < 2) n.lookAt(V(0, 1.6, 3)); else n.lookAt(V(0.1 * Math.sin(t * 0.4), 0.95, 0.45), 0.05);
 }
 function grayIdle(npc, t, dt, near) {
   const { n } = npc, [L, R] = n.arms, tb = npc.tableLocal;
@@ -453,6 +522,7 @@ const LINES = {
     evening: ['「今天的隊員都回來了。每天都要數一次。」'],
     drink: ['「隊員都睡了。隊長最後一個睡。」', '「凜那傢伙……一個人走得比誰都遠。我不認同，但我服氣。」'],
     look: ['「看到這個廣場嗎？三十個人排成圓陣，剛好。」'],
+    office: ['「坐。」（他指了指桌前）「這裡是我想事情的地方。陽台看得到整個公會廣場。」', '「名冊要每天看一次。少一個名字，我都要知道是誰。」', '「東邊森林那個洞……狼王舊巢。我在等人數湊齊。」'],
     storm: ['「雨天不出隊。這不是怕，是紀律。」'],
     quest: (c) => c.q.active('boss') ? '「黑岩山道在北邊的崖壁缺口。朔牙不是一個人能打的……但我看得出來你會去。」' : null,
     lines: [
@@ -461,6 +531,58 @@ const LINES = {
       '（他用手指在桌上畫出圓陣）「一個人能做到的，一群人都能做得更好。」',
       '「第 25 層？……站在一起的人活下來了。」（他突然停下來）「你會用盾嗎？」',
       '「索爾維的預報很準。可是隊形比風向重要。」'
+    ] },
+  mira: { name: '米拉', role: '鐵爪聯隊本部・接待', voice: { pitch: 1.1, rate: 1.0, blip: 470, female: true },
+    first: ['「歡迎來到鐵爪聯隊本部。」（她把帳簿轉過來）「我是米拉，櫃台的事都找我。討伐令貼在進門左手邊的公告板，看完再來登記。」'],
+    morning: ['「早。今天的討伐令剛貼上去。」'],
+    day: ['「要登記、回報，還是找隊長？隊長的辦公室在二樓。」'],
+    evening: ['「天快黑了，今天的討伐隊都回來了嗎……」（她低頭點名冊）'],
+    night: ['「這麼晚？櫃台還開著，聯隊的燈不熄。」'],
+    warning: ['「黑旗升了。今天的討伐令暫停，先待在城裡。」'],
+    storm: ['「暴風雨天不受理出城的登記。坐一下吧，壁爐那邊比較暖。」'],
+    quest: (c) => {
+      const s = c.q.step('bounty');
+      if (c.q.done('bounty')) return '「討伐名冊上有你的名字了。下一張討伐令貼出來，我第一個通知你。」';
+      if (s === 0) return '「公告板在進門左手邊。先看看，有興趣再來找我登記。」';
+      if (s === 1) return '「好，登記了。血狼三隻——數字我會記著，你回來說一聲就好。黑旗升起就先回城，賞金不會跑。」';
+      if (s === 2) return `「還差 ${Math.max(0, 3 - c.q.count('bounty'))} 隻。不用急，活著回來比較重要。」`;
+      return '「三隻，確認了。」（她在名冊上寫下你的名字）「賞金在這裡。葛雷隊長說，歡迎你隨時上二樓坐坐。」';
+    },
+    lines: [
+      '「二樓是葛雷隊長的辦公室。樓梯在後面，靠左邊那道。」',
+      '「名冊上每一個名字我都記得。回來的、沒回來的。」',
+      '「獨行者也可以接討伐令。凜？她從來不接，但她會把路線貼在外面。」',
+      '「賞金帳是我管的。托爾格每個月都來抱怨利齒的價格。」',
+      '「公告板上那張『狼王舊巢』，是隊長親手寫的。他已經盯著那個洞口很久了。」'
+    ] },
+  brand: { name: '布蘭德', role: '鐵爪聯隊・盾兵', voice: { pitch: 0.7, rate: 0.95, blip: 200 },
+    first: ['「新面孔。」（他把手從爐火前收回來）「我是布蘭德，盾兵。在這裡，盾比劍值錢。」'],
+    warm: ['「血狼的牙咬在盾上，聲音你一輩子忘不掉。」', '「今天扛了十二下。手還在抖。」'],
+    storm: ['「雨天不出隊。紀律。……其實我也不想出去。」'],
+    lines: [
+      '「隊長說，一個人會死，一群人才能活。我信。」',
+      '「楔陣最前面就是我。最前面的人最先聞到狼。」',
+      '「森林那邊的洞？聽說隊長想帶一隊人進去。我會跟。」',
+      '「托爾格打的盾最好，就是貴。」',
+      '「凱跟芙蘿是最近常來的玩家。他們還在爭要不要入隊。」'
+    ] },
+  kai: { name: '凱', role: '玩家・單手劍士', voice: { pitch: 1.0, rate: 1.05, blip: 380 },
+    first: ['「喔，你也是玩家？」（他舉了一下杯子）「這裡的賞金比外面好賺，就是規矩多。」'],
+    drink: ['「芙蘿說要入隊，我說再想想。一入隊就不能自己決定什麼時候出城了。」', '「這杯是蜂蜜酒。系統說不會醉，可是我覺得我有點醉。」'],
+    lines: [
+      '「血狼三隻的討伐令？我昨天接了。第二隻差點把我咬回城。」',
+      '「凜那種獨行者……我做不到。一個人在森林裡聞到狼的味道，會怕。」',
+      '「聽說二樓的狼王頭顱是第 27 層打下來的。你上去看過嗎？」',
+      '「這一層的狼會聞你的味道。我學乖了，出城前不吃炭火亭的煙燻肉。」'
+    ] },
+  flo: { name: '芙蘿', role: '玩家・短槍使', voice: { pitch: 1.2, rate: 1.05, blip: 560, female: true },
+    first: ['「你好！」（她探頭看你）「你也是來看討伐令的？一起去嗎？……啊，凱說不要隨便約陌生人。」'],
+    drink: ['「我想入鐵爪聯隊。至少有人會數我有沒有回來。」', '「米拉姊人很好，賞金都會多算一點零頭給新人。」'],
+    lines: [
+      '「短槍的好處是可以站在盾兵後面戳。壞處是……要有盾兵。」',
+      '「市集那邊的蘋果很甜，可是吃了味道會變重嗎？」',
+      '「我想去狼王舊巢看看。不是現在，等我等級再高一點。」',
+      '「葛雷隊長看起來很兇，其實會記得每個人的名字。」'
     ] }
 };
 function windLine(c) {
@@ -586,7 +708,12 @@ function buildSchedules(town) {
   const home = {}; for (const k of ['gray', 'torg', 'solvi', 'rin']) home[k] = homeOf(sp[k].x, sp[k].z);
   const lamp = town.stormLamp.pos;
   const P = town.plazaCentre || { x: 0, z: 168 };
+  // 鐵爪聯隊本部：葛雷白天會上二樓辦公室（走到本部門口就「進門」，直接出現在辦公桌後；離開時從門口走出來）
+  const office = sp.grayOffice && sp.hqVia ? { key: 'office', x: sp.grayOffice.x, z: sp.grayOffice.z, y: sp.grayOffice.y, ry: sp.grayOffice.ry, mode: 'office', dwell: 70, via: sp.hqVia } : null;
+  const post = (key, mode) => ({ loop: [{ key: 'post', x: sp[key].x, z: sp[key].z, y: sp[key].y, ry: sp[key].ry, mode, dwell: 1e9 }], times: [[0, 24, 'loop']], warning: null, storm: null });
+  const hqFolk = sp.mira ? { mira: { ...post('mira', 'work') }, brand: post('brand', 'warm'), kai: post('kai', 'drink'), flo: post('flo', 'drink') } : {};
   return {
+    ...hqFolk,
     rin: { loop: [work('rin', 75), at('gate', -3.2, 147.5, -3.2, 138, 'look', 35), at('plazaW', P.x - 9, P.z - 5, P.x, P.z, 'stand', 30)],
       times: [[6, 19, 'loop'], [19, 23.5, inn(S.tableA)], [23.5, 6, home.rin]], warning: null, storm: inn(S.tableA2) },
     helga: { loop: [work('helga', 95), inn(S.fire, 'warm'), inn(S.doorIn, 'stand')],
@@ -595,7 +722,7 @@ function buildSchedules(town) {
       times: [[5, 21.5, 'loop'], [21.5, 5, home.solvi]], warning: work('solvi', 1e9), storm: home.solvi },
     torg: { loop: [work('torg', 110), at('plazaE', P.x + 10, P.z + 3, P.x, P.z, 'stand', 30)],
       times: [[7, 19, 'loop'], [19, 22, inn(S.tableC)], [22, 7, home.torg]], warning: null, storm: home.torg },
-    gray: { loop: [work('gray', 80), at('plazaS', P.x - 6, P.z + 8, P.x, P.z, 'look', 35), at('gate', 0.2, 148.5, 0.2, 138, 'look', 25)],
+    gray: { loop: [work('gray', 80), at('plazaS', P.x - 6, P.z + 8, P.x, P.z, 'look', 35), ...(office ? [office] : []), at('gate', 0.2, 148.5, 0.2, 138, 'look', 25)],
       times: [[6, 19, 'loop'], [19, 23, inn(S.tableB)], [23, 6, home.gray]], warning: null, storm: inn(S.tableB) }
   };
 }
@@ -618,11 +745,12 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
   const sched = buildSchedules(town);
   const innR = town.inn, innFloor = town.spots.helga.y;
   const inInn = (x, z) => { const [lx, lz] = innR.toLocal(x, z); return Math.abs(lx) < innR.ix + 0.1 && Math.abs(lz) < innR.iz + 0.5; };
-  const groundAt = (x, z) => (inInn(x, z) ? innFloor : heightAt(x, z));
+  const hq = town.hq;   // 鐵爪聯隊本部：NPC 永遠走一樓（heightAt 會跟著玩家所在的樓層變）
+  const groundAt = (x, z) => (inInn(x, z) ? innFloor : hq && hq.contains(x, z) ? (hq.inInterior(x, z) ? hq.FY1 : hq.y) : heightAt(x, z));
   // 走路的步幅與擺幅（赫爾嘉穿長裙：步子小、膝蓋幾乎不彎）
-  const GAIT = { rin: [1.3, 0.42, 0.6], helga: [1.0, 0.24, 0.12], solvi: [1.15, 0.36, 0.45], torg: [1.15, 0.38, 0.5], gray: [1.25, 0.36, 0.45] };
+  const GAIT = { rin: [1.3, 0.42, 0.6], helga: [1.0, 0.24, 0.12], solvi: [1.15, 0.36, 0.45], torg: [1.15, 0.38, 0.5], gray: [1.25, 0.36, 0.45], mira: [1.0, 0.24, 0.12], brand: [1.15, 0.36, 0.45], kai: [1.25, 0.4, 0.55], flo: [1.2, 0.38, 0.5] };
 
-  for (const key of ['rin', 'helga', 'solvi', 'torg', 'gray']) {
+  for (const key of ['rin', 'helga', 'solvi', 'torg', 'gray', 'mira', 'brand', 'kai', 'flo']) {
     const sp = town.spots[key]; if (!sp) continue;
     const { n, H, idle } = CHARS[key]();
     n.group.scale.setScalar(H / 1.75);
@@ -635,7 +763,7 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
     n.body.material = wm.mat; n.body.customDepthMaterial = wm.depth;
     for (const a of n.arms) a.rest = new THREE.Vector3(a.S.x * 1.12, a.target.y + 0.05, 0.03);
     const npc = {
-      key, n, idle, sp, info: LINES[key], line: -1, lastU: 0, turn: 0, talk: false, turnable: key !== 'torg' && key !== 'gray',
+      key, n, idle, sp, info: LINES[key], line: -1, lastU: 0, turn: 0, talk: false, turnable: key !== 'torg' && key !== 'gray' && key !== 'mira',
       uWalk, gait: GAIT[key], sched: sched[key], loopI: 0,
       mv: { goal: null, path: [], pi: 0, arrived: true, dwellT: 0, v: 0, ph: 0, hidden: false, wait: 0, y: n.group.position.y },
       col: { x: sp.x, z: sp.z, r: 0.55 }, conv: null
@@ -672,15 +800,23 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
     mv.goal = stop; mv.dwellT = 0; mv.wait = 0;
     if (snap) {                                    // 一開場就直接站在該在的地方
       g.position.set(stop.x, stop.y ?? groundAt(stop.x, stop.z), stop.z); g.rotation.y = stop.ry; mv.y = g.position.y;
-      mv.path = []; mv.pi = 0; mv.arrived = true; arrive(npc);
+      mv.path = []; mv.pi = 0; mv.arrived = true; mv.inVia = stop.via || null; arrive(npc);
       return;
     }
     if (mv.hidden) { mv.hidden = false; g.visible = true; }   // 從家門走出來
-    mv.path = nav.path(g.position.x, g.position.z, stop.x, stop.z); mv.pi = 0; mv.arrived = false;
+    if (mv.inVia) {                                // 從本部二樓下來：直接出現在本部門口
+      const v = mv.inVia; mv.inVia = null;
+      g.position.set(v.x, groundAt(v.x, v.z), v.z); g.rotation.y = v.ry; mv.y = g.position.y;
+    }
+    const tx = stop.via ? stop.via.x : stop.x, tz = stop.via ? stop.via.z : stop.z;
+    mv.path = nav.path(g.position.x, g.position.z, tx, tz); mv.pi = 0; mv.arrived = false;
   }
   function arrive(npc) {
     const mv = npc.mv, stop = mv.goal;
     mv.arrived = true; mv.dwellT = 0;
+    if (stop.via && !mv.inVia) {                   // 走到本部門口：進門，直接站到樓上的位置
+      const g = npc.n.group; g.position.set(stop.x, stop.y, stop.z); g.rotation.y = stop.ry; mv.y = stop.y; mv.inVia = stop.via;
+    }
     if (stop.mode === 'home') { mv.hidden = true; npc.n.group.visible = false; }
     if (npc.key === 'helga') {
       npc.atLamp = stop.mode === 'lamp';
@@ -748,7 +884,7 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
     const gy = mv.goal && mv.arrived && mv.goal.y != null ? mv.goal.y : groundAt(g.position.x, g.position.z);
     mv.y += (gy - mv.y) * Math.min(1, dt * 10);
     g.position.y = mv.y;
-    npc.col.x = g.position.x; npc.col.z = g.position.z; npc.col.r = mv.hidden ? 0 : 0.55;
+    npc.col.x = g.position.x; npc.col.z = g.position.z; npc.col.r = mv.hidden || Math.abs((ctx.py ?? mv.y) - mv.y) > 2.5 ? 0 : 0.55;   // 不同樓層不擋人
   }
 
   // ---- 動作：走路（腿在 shader 裡擺、手臂反向擺、身體上下起伏）與各站的待機 ----
@@ -801,7 +937,7 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
       move(npc, dt, ctx);
       const g = npc.n.group, mv = npc.mv;
       if (mv.hidden) { if (npc.talk) talking = null; continue; }
-      const d = Math.hypot(ctx.px - g.position.x, ctx.pz - g.position.z);
+      const d = Math.abs(ctx.py - g.position.y) > 2.5 ? 99 : Math.hypot(ctx.px - g.position.x, ctx.pz - g.position.z);   // 不同樓層的 NPC 不算在旁邊
       const near = d < 5 ? g.worldToLocal(tmp.set(ctx.px, ctx.py + 1.55, ctx.pz)).clone() : null;
       const atWork = mv.arrived && mv.goal.mode === 'work';
       // 對話中停下來轉身面向玩家（鍛冶師與隊長在砧邊／桌邊工作時只轉頭）
@@ -839,7 +975,7 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
   }
   function tryTalk(px, pz) {
     let best = null, bd = 3.2;
-    for (const npc of list) { if (npc.mv.hidden) continue; const d = Math.hypot(px - npc.n.group.position.x, pz - npc.n.group.position.z); if (d < bd) { bd = d; best = npc; } }
+    for (const npc of list) { if (npc.mv.hidden || (lastCtx && Math.abs(lastCtx.py - npc.n.group.position.y) > 2.5)) continue; const d = Math.hypot(px - npc.n.group.position.x, pz - npc.n.group.position.z); if (d < bd) { bd = d; best = npc; } }
     if (!best || !lastCtx) return false;
     if (talking !== best || best.line < 0) { best.line = 0; startConv(best, lastCtx); }
     else { best.line += 1; if (best.line >= best.conv.length) { best.conv.push(...shuffle(best.info.lines)); } }

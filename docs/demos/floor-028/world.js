@@ -28,8 +28,10 @@ export const MARKERS = [
 
 const SHRINE_L = shrineLayout(SHRINE, groundHeight);   // 風信祠的台面與台階（站得上去）
 const PADS = [];                                       // 黑岩關裡走得上去的階梯石台（buildTown 回填：旗桿座、轉移門）
+const LEVELS = [];                                     // 多樓層建築（鐵爪聯隊本部）：依玩家目前的樓層回傳地板高度（buildTown 回填）
 export function heightAt(x, z) {
   if (inHall(x, z)) return hallHeight(x, z);          // 狼王的大廳（地圖外的要塞塔內部）
+  for (const L of LEVELS) { const h = L.heightAt(x, z); if (h != null) return h; }
   for (const p of PADS) {
     const d = Math.hypot(x - p.x, z - p.z);
     if (d < p.tiers[0][0]) { let h = 0; for (const [r, top] of p.tiers) if (d < r) h = top; return p.y + h; }
@@ -482,7 +484,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
 
   // --- 主城黑岩關（town.js） ---
   const town = buildTown(scene, { town: TOWN, colliders, boxes, anim, rand, uTime: worldTime });
-  PADS.push(...town.pads);
+  PADS.push(...town.pads); LEVELS.push(...town.levels);
 
   // --- 風信祠（主視覺地標）與碎石路兩側的路標石堆（shrine.js） ---
   const shrine = buildWindShrine(scene, { center: SHRINE, heightAt: groundHeight, colliders, anim, rand, uTime: worldTime });

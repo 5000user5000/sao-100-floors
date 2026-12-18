@@ -25,6 +25,12 @@ export const QUESTS = [
     { text: (W) => `收集素材：${W.matText}`, check: (W) => W.matsReady || W.crafted, at: () => null },
     { text: '回鍛冶場，按 F 請托爾格打造逆鬃', check: (W) => W.crafted, at: (W) => W.npc('torg') }
   ] },
+  { id: 'bounty', title: '鐵爪聯隊的討伐令', steps: [
+    { text: '到城南的鐵爪聯隊本部，看一樓的討伐公告板', ev: 'hqboard', at: (W) => pt(W.hq?.board) },
+    { text: '到櫃台向接待員米拉登記', ev: 'talk:mira', at: (W) => W.npc('mira') },
+    { text: '擊倒血狼', ev: 'kill', count: 3, at: () => null },
+    { text: '回本部向米拉回報', ev: 'talk:mira', at: (W) => W.npc('mira') }
+  ] },
   { id: 'boss', title: '黑岩山道', req: 'scout', steps: [
     { text: '走到北邊崖壁缺口的登山口', check: (W) => W.atTrailhead, at: (W) => W.trailhead }
   ] }
@@ -50,7 +56,17 @@ export function createQuests({ saved, onDone, onStep } = {}) {
   /** 事件：'talk:helga'、'board'、'rest'… */
   function emit(ev) {
     if (ev.startsWith('talk:')) st.met[ev.slice(5)] = true;
-    for (const q of QUESTS) if (active(q.id) && q.steps[step(q.id)].ev === ev) advance(q);
+    for (const q of QUESTS) {
+      if (!active(q.id)) continue;
+      const s = q.steps[step(q.id)];
+      if (s.ev !== ev) continue;
+      if (s.count) {                                   // 計數步驟（擊倒 N 隻）：記在 flags
+        const k = q.id + '#' + step(q.id), n = (st.flags[k] | 0) + 1;
+        st.flags[k] = n; dirty = true;
+        if (n < s.count) { onStep && onStep(q, { text: `${s.text}（${n}/${s.count}）` }); continue; }
+      }
+      advance(q);
+    }
   }
   /** 每幀：條件步驟、多點步驟。 */
   function update(W) {
@@ -66,6 +82,7 @@ export function createQuests({ saved, onDone, onStep } = {}) {
   function stepText(q, W) {
     const s = q.steps[step(q.id)];
     if (s.multi) return `${s.text}（${s.multi.filter((k) => st.flags[k]).length}/${s.multi.length}）：` + s.multi.map((k) => (st.flags[k] ? `<s>${LM_NAME[k]}</s>` : LM_NAME[k])).join('、');
+    if (s.count) return `${s.text}（${st.flags[q.id + '#' + step(q.id)] | 0}/${s.count}）`;
     return typeof s.text === 'function' ? s.text(W) : s.text;
   }
   /** 追蹤框的 HTML（W 變了或進度變了才重畫，由呼叫端比字串）。 */
@@ -88,6 +105,8 @@ export function createQuests({ saved, onDone, onStep } = {}) {
   return {
     emit, update, html, markers, step, done, active,
     met: (k) => !!st.met[k],
+    /** 計數步驟目前的數字（討伐公告板顯示進度用）。 */
+    count: (id) => st.flags[id + '#' + step(id)] | 0,
     serialize: () => JSON.parse(JSON.stringify(st)),
     get dirty() { const d = dirty; dirty = false; return d; }
   };
