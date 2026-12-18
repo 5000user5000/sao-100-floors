@@ -172,7 +172,6 @@ function makeSurfaceMat(opts) {
     age = 0.70,
     ageRimBoost = 0.0,
     vertexSat = 0.40,
-    rustWet = 1.0,
     rustMacro = 0.20,
     abrasionAmt = 0.50,
     flakeAmt = 0.0,
@@ -188,6 +187,21 @@ function makeSurfaceMat(opts) {
     windowOn = 0,
   } = opts;
 
+  // 舊呼叫點的連動只在建材質時換算一次，之後每一層有獨立的數值。
+  const oldSideWeather = modeSide > 0.5 && modeSide < 1.5;
+  const {
+    rustOn = 1, seamOn = 1, rivetOn = 1, wearOn = 1, grimeOn = 1,
+    plateGridWeather = Number(rustAmt > 0.001),
+    snowOn = Number(noSnow < 0.5), frostOn = Number(noSnow < 0.5),
+    baseGrime = Number(windowOn > 0.5),
+    sideRustMacro = oldSideWeather ? 0.20 : rustMacro,
+    sideAbrasion = oldSideWeather ? 1.0 : abrasionAmt,
+    sideFlake = oldSideWeather ? 1.0 : flakeAmt,
+  } = opts;
+  const sideWeather = oldSideWeather || sideRustMacro !== rustMacro || sideAbrasion !== abrasionAmt || sideFlake !== flakeAmt;
+  // 檔位套用後才建的材質，也沿用目前場景已套用的品質 uniform。
+  const activeQuality = allSurfaceMats[0]?.userData.tdUniforms;
+  const quality = (name, fallback) => activeQuality?.[name]?.value ?? fallback;
   const suite = loadPBRSuite(key);
   const ironSuite = loadPBRSuite("dark_iron");
   const realSpec = TEX_REAL_SIZE[key] || { tileM: 1.50, meanLum: 0.273 };
@@ -253,13 +267,21 @@ function makeSurfaceMat(opts) {
     uSnowBase: { value: snowBase },
     uFrostAmt: { value: frostAmt },
     uEnableFrostSector: { value: enableFrostSector },
-    uNoSnow: { value: noSnow },
-    uQMacroC: { value: 1.0 },
-    uQDriftCount: { value: 6 },
-    uQStreak: { value: 1.0 },
-    uQVoronoi: { value: 1.0 },
-    uQRivetsUp: { value: 1.0 },
-    uQRivetsSide: { value: 1.0 },
+    uRustOn: { value: rustOn },
+    uSeamOn: { value: seamOn },
+    uRivetOn: { value: rivetOn },
+    uWearOn: { value: wearOn },
+    uGrimeOn: { value: grimeOn },
+    uPlateGridWeather: { value: plateGridWeather },
+    uSnowOn: { value: snowOn },
+    uFrostOn: { value: frostOn },
+    uBaseGrime: { value: baseGrime },
+    uQMacroC: { value: quality("uQMacroC", 1.0) },
+    uQDriftCount: { value: quality("uQDriftCount", 6) },
+    uQStreak: { value: quality("uQStreak", 1.0) },
+    uQVoronoi: { value: quality("uQVoronoi", 1.0) },
+    uQRivetsUp: { value: quality("uQRivetsUp", 1.0) },
+    uQRivetsSide: { value: quality("uQRivetsSide", 1.0) },
     uDriftRings: { value: [
       new THREE.Vector4(0, 0, 1048.8, 1.5),
       new THREE.Vector4(0, 0, 1042.0, 0.8),
@@ -278,13 +300,16 @@ function makeSurfaceMat(opts) {
     uAge: { value: age },
     uAgeRimBoost: { value: ageRimBoost },
     uVertexSat: { value: vertexSat },
-    uRustWet: { value: rustWet },
+    uSideWeather: { value: Number(sideWeather) },
+    uSideRustMacro: { value: sideRustMacro },
+    uSideAbrasion: { value: sideAbrasion },
+    uSideFlake: { value: sideFlake },
     uRustMacro: { value: rustMacro },
     uAbrasionAmt: { value: abrasionAmt },
     uFlakeAmt: { value: flakeAmt },
     uBaseY: { value: baseY },
-    uQRustTail: { value: 1.0 },
-    uQFlake: { value: 1.0 },
+    uQRustTail: { value: quality("uQRustTail", 1.0) },
+    uQFlake: { value: quality("uQFlake", 1.0) },
     uZincPatina: { value: zincPatina },
     uRailPolish: { value: railPolish },
     uBrassVerdi: { value: brassVerdi },
@@ -307,7 +332,7 @@ function makeSurfaceMat(opts) {
   };
   mat.userData.tdUniforms = tdUniforms;
   // M-2b：原始碼不隨 key／useVertexColors 改變（差別全在 uniform），所以 cache key 只分開機版本
-  mat.customProgramCacheKey = () => `td-surf-v2-${SURFACE_BUILD}`;
+  mat.customProgramCacheKey = () => `td-surf-v3-${SURFACE_BUILD}`;
 
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, tdUniforms);
@@ -356,7 +381,8 @@ function makeSurfaceMat(opts) {
       uniform float uSeamHalfWSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, uRivetsSide;
       uniform float uPolarPlateUp, uCylR, uCaravanOverlay, uCatwalkMask, uF81Split;
       uniform float uRustAmt, uGrimeAmt, uStreakAmt, uWalkArcR, uWalkHalfW;
-      uniform float uSnowBase, uFrostAmt, uEnableFrostSector, uNoSnow;
+      uniform float uSnowBase, uFrostAmt, uEnableFrostSector, uSnowOn, uFrostOn;
+      uniform float uRustOn, uSeamOn, uRivetOn, uWearOn, uGrimeOn, uBaseGrime, uPlateGridWeather;
       uniform float uQMacroC, uQDriftCount, uQStreak, uQVoronoi, uQRivetsUp, uQRivetsSide;
       uniform vec4 uDriftRings[6];
       uniform vec3 uRustColor;
@@ -364,7 +390,8 @@ function makeSurfaceMat(opts) {
       uniform sampler2D uIronMap, uIronNor, uIronRough;
       uniform float uIronScale, uIronMeanLum, uUpAlbedoScale, uTdDebug;
       uniform float uAge, uAgeRimBoost, uVertexSat;
-      uniform float uRustWet, uRustMacro, uAbrasionAmt, uFlakeAmt, uBaseY, uQRustTail, uQFlake;
+      uniform float uRustMacro, uAbrasionAmt, uFlakeAmt, uBaseY, uQRustTail, uQFlake;
+      uniform float uSideWeather, uSideRustMacro, uSideAbrasion, uSideFlake;
       uniform float uZincPatina, uRailPolish, uBrassVerdi, uWarrenTruss, uArchedWin, uGearLouvers, uChainLinks;
       uniform float uWindowOn, uTdWinPost, uDusk, uTime, uIsDay;
       uniform float uUseVCol;
@@ -421,9 +448,8 @@ function makeSurfaceMat(opts) {
       }
 
       void evalPlateSeamRivets(vec2 pc, vec2 pSize, float seamHW, float doRivets, float rOffset, float rPitch, float rRad, float fNear, float fFar, float camDist, float dualRow, float cornerMode, out float seamOut, out float rivetOut, out float seamNearOut, out vec2 rivetGradOut, out float dSeamOut, out float dRivetOut) {
-        // T-43: skip the plate-grid evaluation only when nothing downstream uses it; a material with
-        // rustAmt > 0 still needs dSeam/dRivet for its rust and grime, so only rustAmt = 0 turns them off.
-        if (seamHW <= 0.0001 && doRivets < 0.5 && uRustAmt <= 0.001) {
+        // 繪製開關不改變結構距離。舊材質要不要為風化求板格，已在建材質時換算。
+        if (seamHW <= 0.0001 && doRivets < 0.5 && uPlateGridWeather < 0.5) {
           seamOut = 0.0; rivetOut = 0.0; seamNearOut = 0.0; rivetGradOut = vec2(0.0); dSeamOut = 10.0; dRivetOut = 10.0;
           return;
         }
@@ -570,7 +596,7 @@ function makeSurfaceMat(opts) {
           under = mix(under, vec3(0.06, 0.03, 0.015), 0.35 * ageW);
           vec3 iceCol = mix(under, vec3(0.55, 0.70, 0.80), 0.55 + 0.25 * tdNoise(vTriPos.xz / 6.0));
           diffuseColor.rgb = mix(iceCol, vec3(0.85, 0.90, 0.95), crack * 0.8);
-          dryFrost = uFrostAmt * smoothstep(0.4, 0.8, tdNoise(vTriPos.xz / 0.9 + vTriPos.y * 0.7));
+          dryFrost = uFrostOn * uFrostAmt * smoothstep(0.4, 0.8, tdNoise(vTriPos.xz / 0.9 + vTriPos.y * 0.7));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.62), dryFrost * 0.45);
         } else if (TD_SINGLE && activeMode > 3.5) {
           // M5 F81 天花板：12 m 板縫 + 48 m 主梁暗帶 + 巨觀 150/61 m，不取樣貼圖
@@ -590,15 +616,15 @@ function makeSurfaceMat(opts) {
           TdWeatherMasks m5 = tdWeatherMasks(normalize(vTriNorm), vTriPos, sn12, 0.0, 10.0);
           m5.wet = max(m5.wet, drip5);
           float rustN5 = tdNoise(vTriPos.xz * 4.0 + vTriPos.y * 3.0);
-          rustMask = smoothstep(0.30, 0.60, pow(ageW, 1.3) * (m5.wet * 0.80 + mA5 * 0.35) * (0.55 + 0.9 * rustN5));
+          rustMask = uRustOn * smoothstep(0.30, 0.60, pow(ageW, 1.3) * (m5.wet * 0.80 + mA5 * 0.35) * (0.55 + 0.9 * rustN5));
           float gM5 = smoothstep(0.35, 0.80, tdNoise(pcF81 / 95.0 + 5.3)) * 0.60;
           vec3 rustCol5 = mix(vec3(0.075, 0.028, 0.013), uRustColor, 0.35 * m5.wet);
           diffuseColor.rgb *= 0.80;
           diffuseColor.rgb = mix(diffuseColor.rgb, rustCol5, rustMask);
-          diffuseColor.rgb *= mix(1.0, 0.72, gM5);
+          diffuseColor.rgb *= mix(1.0, 0.72, gM5 * uGrimeOn);
           diffuseColor.rgb *= mix(1.0, 0.55, girderBand);
-          diffuseColor.rgb *= mix(1.0, 0.55, s12);
-          seam = s12;
+          seam = s12 * uSeamOn;
+          diffuseColor.rgb *= mix(1.0, 0.55, seam);
         } else {
           bool isGrating = (activeMode > 1.5 && activeMode < 2.5);
           if (uWarrenTruss > 0.5 && abs(vTriNorm.y) < 0.3) {
@@ -690,9 +716,9 @@ function makeSurfaceMat(opts) {
             if (effModeSide < 1.5) {
               evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide * uQRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, 0.0, seamSide, rivetSide, seamNearSide, rgSide, dSeamSide, dRivetSide);
             }
-            seam = mix(seamSide, seamUp, upMix);
-            rivet = mix(rivetSide, rivetUp, upMix);
-            rivetGrad = mix(rgSide, rgUp, upMix);
+            seam = mix(seamSide, seamUp, upMix) * uSeamOn;
+            rivet = mix(rivetSide, rivetUp, upMix) * uRivetOn;
+            rivetGrad = mix(rgSide, rgUp, upMix) * uRivetOn;
             seamNear = mix(seamNearSide, seamNearUp, upMix);
             dSeam = mix(dSeamSide, dSeamUp, upMix);
             dRivet = mix(dRivetSide, dRivetUp, upMix);
@@ -748,11 +774,10 @@ function makeSurfaceMat(opts) {
           }
           #endif
 
-          float isM3Side = (effModeSide > 0.5 && effModeSide < 1.5) ? (1.0 - upMix) : 0.0;
-          float effRustWet = mix(uRustWet, 1.0, isM3Side);
-          float effRustMacro = mix(uRustMacro, 0.20, isM3Side);
-          float effAbrAmt = mix(uAbrasionAmt, 1.0, isM3Side);
-          float effFlakeAmt = mix(uFlakeAmt, 1.0, isM3Side);
+          float sideWeather = (uF81Split > 0.5 && vTriPos.y > 200.0) ? 0.0 : (1.0 - upMix) * uSideWeather;
+          float effRustMacro = mix(uRustMacro, uSideRustMacro, sideWeather);
+          float effAbrAmt = mix(uAbrasionAmt, uSideAbrasion, sideWeather);
+          float effFlakeAmt = mix(uFlakeAmt, uSideFlake, sideWeather);
 
           abrasionOut = wm.windward * ageW * (0.55 + 0.45 * wm.scour) * effAbrAmt;
           // TD-4e：鏽只從接縫、鉚釘或格柵焊點／交叉點長出來（噪點加在距離上）
@@ -766,35 +791,35 @@ function makeSurfaceMat(opts) {
             float grRustNear = max(grWeld, (camDist < 4.0) ? grInter : 0.0);
             rustSeam = max(rustSeam, grRustNear * pow(ageW, 1.1));
           }
-          float rustEnable = smoothstep(0.0, 0.02, uRustAmt);
+          float rustEnable = smoothstep(0.0, 0.02, uRustAmt) * uRustOn;
           rustMask = clamp(max(rustSeam, rustRiv) + 0.5 * wm.lee * rustSeam * upMix, 0.0, 1.0) * (1.0 - 0.7 * abrasionOut) * (1.0 - worn) * rustEnable;
           vec3 rustCol = mix(vec3(0.075, 0.028, 0.013), uRustColor, 0.35 * wm.wet);
           diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, 0.10 * macroA * ageW * effRustMacro * rustEnable);
           if (isGrating && camDist >= 4.0) {
-            diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, 0.08 * ageW * grInter);
+            diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, 0.08 * ageW * grInter * uRustOn);
           }
           diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, rustMask);
-          seamDebugOut = clamp(max(1.0 - dSeam / 0.15, 1.0 - dRivet / 0.15), 0.0, 1.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.107, 0.110), abrasionOut * 0.8);
+          seamDebugOut = clamp(max(1.0 - dSeam / 0.15, 1.0 - dRivet / 0.15), 0.0, 1.0) * uSeamOn;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.107, 0.110), abrasionOut * 0.8 * uWearOn);
           #ifndef TD_SURF_LITE
           if (!isGrating && uQFlake > 0.5 && effFlakeAmt > 0.01) {
             float flake = (1.0 - step(0.3, abs(wNorm.y))) * seamNear * smoothstep(0.62, 0.78, tdNoise(pcSide / 0.12)) * ageW * effFlakeAmt;
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.040, 0.036, 0.034), flake);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.040, 0.036, 0.034), flake * uWearOn);
           }
           #endif
-          diffuseColor.rgb *= mix(1.0, 0.72, grimeMask);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), worn * 0.45);
+          diffuseColor.rgb *= mix(1.0, 0.72, grimeMask * uGrimeOn);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), worn * 0.45 * uWearOn);
           if (lugTop > 0.01) {
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.33, 0.34) * 0.6, lugTop);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.33, 0.34) * 0.6, lugTop * uWearOn);
           }
           if (uBrassVerdi > 0.5) {
             float verdiA = clamp((0.35 + 0.45 * ageW) * (0.55 + 0.45 * tdNoise(wp * 4.0 + vTriPos.y * 2.0)), 0.0, 1.0);
-            diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, verdiA);
+            diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, verdiA * uRustOn);
           }
           if (uRailPolish > 0.5 && !isGrating) {
             polishOut = smoothstep(0.55, 0.85, wNorm.y) * (0.7 + 0.3 * tdNoise(wp * 3.0));
             vec3 polCol = (uBrassVerdi > 0.5) ? vec3(0.55, 0.40, 0.18) : vec3(0.30, 0.31, 0.32);
-            diffuseColor.rgb = mix(diffuseColor.rgb, polCol, polishOut);
+            diffuseColor.rgb = mix(diffuseColor.rgb, polCol, polishOut * uWearOn);
             rustMask *= (1.0 - polishOut);
           }
 
@@ -806,10 +831,12 @@ function makeSurfaceMat(opts) {
             diffuseColor.rgb = mix(diffuseColor.rgb, uRustColor, clamp(streakOut * 0.85, 0.0, 1.0));
           }
           #endif
-          if (uWindowOn > 0.5 && abs(vTriNorm.y) < 0.3) {
+          if (uBaseGrime > 0.0 && abs(vTriNorm.y) < 0.3) {
             float hBot = max(0.0, vTriPos.y - uBaseY);
-            botGrimeOut = 1.0 - smoothstep(0.0, 1.5, hBot);
+            botGrimeOut = (1.0 - smoothstep(0.0, 1.5, hBot)) * uBaseGrime;
             diffuseColor.rgb *= mix(0.62, 1.0, 1.0 - botGrimeOut);
+          }
+          if (uWindowOn > 0.5 && abs(vTriNorm.y) < 0.3) {
             if (uTdWinPost > 0.5) {
               #ifdef USE_COLOR
                 const vec3 WIN_A = vec3(0.0203, 0.0343, 0.0545);
@@ -850,7 +877,7 @@ function makeSurfaceMat(opts) {
             float linkGap = smoothstep(0.35, 0.48, abs(cPh - 0.5));
             diffuseColor.rgb *= mix(0.28, 1.0, 1.0 - linkGap * 0.7);
           }
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), edgeWear * 0.40);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.31, 0.32), edgeWear * 0.40 * uWearOn);
           diffuseColor.rgb *= mix(1.0, 0.45, seam);
           diffuseColor.rgb *= mix(1.0, 1.18, rivet);
 
@@ -869,7 +896,6 @@ function makeSurfaceMat(opts) {
           }
 
           // TD-4e：雪依風向堆積（背風遮蔽 + 路緣積雪 + 順風條紋 + 柔邊 ±0.07）
-          if (uNoSnow < 0.5) {
           float frostSec = 0.0;
           if (uEnableFrostSector > 0.5) {
             float azS = degrees(atan(vTriPos.x, -vTriPos.z));
@@ -878,6 +904,7 @@ function makeSurfaceMat(opts) {
             frostSec = smoothstep(240.0, 255.0, azS) * (1.0 - smoothstep(325.0, 340.0, azS))
                      * smoothstep(220.0, 260.0, radS) * (1.0 - smoothstep(900.0, 940.0, radS));
           }
+          if (uSnowOn > 0.5) {
           float upSnow = smoothstep(0.75, 0.95, vTriNorm.y);
           float shelter = 0.0;
           if (uTdRoofOn > 0.5 && upSnow > 0.01) {
@@ -929,10 +956,18 @@ function makeSurfaceMat(opts) {
           float thinSnow = (1.0 - abs(2.0 * snow - 1.0)) * step(0.02, snow);
           vec3 snowAlbedo = mix(vec3(0.70, 0.73, 0.76), vec3(0.55, 0.58, 0.62), thinSnow * 0.40);
           diffuseColor.rgb = mix(diffuseColor.rgb, snowAlbedo, snow);
-          float effFrost = mix(uFrostAmt, 0.35, frostSec);
-          dryFrost = effFrost * smoothstep(0.4, 0.8, tdNoise(wp / 0.9 + vTriPos.y * 0.7));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.62), dryFrost * 0.45);
           }
+          if (uFrostOn > 0.5) {
+            float effFrost = mix(uFrostAmt, 0.35, frostSec);
+            dryFrost = effFrost * smoothstep(0.4, 0.8, tdNoise(wp / 0.9 + vTriPos.y * 0.7));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.62), dryFrost * 0.45);
+          }
+          // 雪與鏽已取用幾何磨耗遮罩。只在後續粗糙度和磨耗偵錯調整磨耗可見性。
+          abrasionOut *= uWearOn;
+          worn *= uWearOn;
+          edgeWear *= uWearOn;
+          polishOut *= uWearOn;
+          lugTop *= uWearOn;
         }
         #endif`
       )
@@ -1211,4 +1246,36 @@ const pbrMats = {
 
 const TD_MATS = Object.fromEntries(Object.entries(pbrMats).map(([k, m]) => [k, m.userData.tdParams]));
 
-export { SURFACE_BUILD, TD_MATS, allSurfaceMats, makeSurfaceMat, tdCheckInstancedSurfaces, pbrMats, pbrSuites, tdPropLoader };
+// F-4.1：基底亮度範圍以線性 Y 記錄。呼叫點保留舊值，之後由 F-4c 逐一對應。
+const MAT_LIB = {
+  steelPlate: { albedoY: [0.08, 0.16], options: { key: "plaster", tileM: 1.5, color: 0x606060, useVertexColors: false, roughMin: 0.50, roughMax: 0.72, age: 0.7, upAlbedoScale: 0.65, rustAmt: 0.35, rustColor: 0x7a4325 } },
+  galvSteel: { albedoY: [0.20, 0.30], options: { key: "plaster", tileM: 1.5, color: 0x898989, useVertexColors: false, roughMin: 0.48, roughMax: 0.75, age: 0.8, zincPatina: 1, rustAmt: 0.35, rustColor: 0x6b3a1e } },
+  treadSteel: { albedoY: [0.10, 0.16], options: { key: "plaster", tileM: 1.5, roughMin: 0.48, roughMax: 0.70, age: 0.7, upAlbedoScale: 0.65, rustAmt: 0.35, rustColor: 0x7a4325 } },
+  grating: { albedoY: [0.08, 0.16], options: { key: "plaster", tileM: 1.5, modeUp: 2, roughMin: 0.48, roughMax: 0.72, age: 0.9, rustAmt: 0.35, rustColor: 0x7a4325 } },
+  hullPaint: { albedoY: [0.015, 0.40], options: { key: "plaster", tileM: 1.5, roughMin: 0.50, roughMax: 0.72, age: 0.7, upAlbedoScale: 0.65, rustAmt: 0.35 } },
+  castIron: { albedoY: [0.03, 0.06], options: { key: "dark_iron", tileM: 0.6, color: 0x383a3e, useVertexColors: false, roughMin: 0.45, roughMax: 0.78, age: 0.6, rustAmt: 0.35, noSnow: 1 } },
+  brass: { albedoY: [0.25, 0.60], options: { key: "plaster", tileM: 1.5, color: 0xc59a55, useVertexColors: false, roughMin: 0.38, roughMax: 0.52, age: 0.6, brassVerdi: 1, rustAmt: 0.35, rustColor: 0x4a5236 } },
+  stoneWall: { albedoY: [0.15, 0.20], options: { key: "castle_stone", tileM: 2, color: 0x747474, useVertexColors: false, roughMin: 0.74, roughMax: 0.92, age: 0.45, upAlbedoScale: 0.85, rustAmt: 0, rustOn: 0, noSnow: 1 } },
+  oak: { albedoY: [0.04, 0.12], options: { key: "oak_wood", tileM: 0.5, color: 0x59432b, useVertexColors: false, roughMin: 0.62, roughMax: 0.88, age: 0.35, upAlbedoScale: 0.85, rustAmt: 0, rustOn: 0, noSnow: 1 } },
+  roof: { albedoY: [0.12, 0.22], options: { key: "roof", tileM: 1.5, color: 0x707070, useVertexColors: false, roughMin: 0.58, roughMax: 0.80, age: 0.55, upAlbedoScale: 0.72, rustAmt: 0.35, snowBase: 0.38, frostAmt: 0.15 } },
+  cobble: { albedoY: [0.15, 0.26], options: { key: "cobble", tileM: 1.5, roughMin: 0.75, roughMax: 0.92, age: 0.4, upAlbedoScale: 0.5, rustAmt: 0, rustOn: 0, noSnow: 1 } },
+  glass: { color: 0xe7ecf1, skylightGain: 0.24, eastWindowGain: 0.131 },
+  snow: { albedoY: [0.70, 0.80], linearColor: [0.70, 0.73, 0.76], thinSnowY: 0.58 },
+  frost: { albedoY: [0.25, 0.40], options: { key: "plaster", tileM: 1.5, modeUp: 3, roughMin: 0.48, roughMax: 0.70, age: 0.7, frostAmt: 0.20, rustAmt: 0.35 } },
+};
+
+function matLib(key, overrides = {}) {
+  if (!Object.hasOwn(MAT_LIB, key)) throw new Error(`材質庫沒有登記 ${key}`);
+  const entry = MAT_LIB[key];
+  if (!entry.options) throw new Error(`${key} 由玻璃或表面層程式處理`);
+  const options = { ...entry.options, ...overrides };
+  if (overrides.rust !== undefined) {
+    options.rustOn = Number(Boolean(overrides.rust));
+    options.rustAmt = overrides.rust ? (overrides.rustAmt ?? 0.35) : 0;
+  }
+  const material = makeSurfaceMat(options);
+  if (options.color !== undefined) material.color.set(options.color);
+  return material;
+}
+
+export { MAT_LIB, matLib, SURFACE_BUILD, TD_MATS, allSurfaceMats, makeSurfaceMat, tdCheckInstancedSurfaces, pbrMats, pbrSuites, tdPropLoader };

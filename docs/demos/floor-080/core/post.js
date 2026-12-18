@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL } from "../cinema-chunks.js";
 import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=f1a";
 import { sunLight } from "../lighting.js?v=f1a";
-import { pbrMats, pbrSuites } from "../materials.js?v=f1a";
+import { allSurfaceMats, pbrSuites } from "../materials.js?v=f1a";
 import { TIER, TIER_CFG } from "../tier.js?v=f1a";
 
 // M-5a：場景和 bloom 的 render target 用「CSS 尺寸 × 比例」，最後的 composite 放大到畫布。
@@ -61,7 +61,7 @@ function applySurfaceQuality(tier) {
       if (tex && tex.anisotropy !== maxA) { tex.anisotropy = maxA; tex.needsUpdate = true; }
     }
   }
-  for (const m of Object.values(pbrMats)) {
+  for (const m of allSurfaceMats) {
     const u = m.userData?.tdUniforms;
     if (!u) continue;
     u.uQMacroC.value = sp.macroC;
