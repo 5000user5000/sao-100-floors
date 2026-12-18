@@ -435,7 +435,7 @@ shared_3d_library_v2:
       path: "docs/shared/models/npcs/npc_town_gate_guard.glb"
       relative_from_demo: "../../shared/models/npcs/npc_town_gate_guard.glb"
       preview_image: "docs/shared/models/previews/npc_town_gate_guard.webp"
-      size_kb: 2682
+      size_kb: 701
       target_height_m: 1.82
       textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
       colors: "銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件"

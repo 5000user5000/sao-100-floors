@@ -1,7 +1,7 @@
 # 🧊 SAO 100 Floors — 全服共用 3D PBR 模型與色彩圖鑑（40 款）
 
 > 本目錄收錄 **40 款全服跨樓層共用 3D 模型（`.glb`）與對應高清預覽圖（`.webp`）**。
-> 除第 24 層四隻怪物外，模型皆已保留**完整全彩 PBR 貼圖（`BaseColor / Albedo` + `Normal` + `MetallicRoughness`）**，無任何白模或掉色情形，並透過 `gltf-transform`（1K WebP PBR + 幾何簡化 + `EXT_meshopt_compression`）在幾乎不影響畫質的前提下完成輕量化壓縮（總計 **77.93 MB**，單檔皆嚴格 ≤ 3 MB）。
+> 除第 24 層四隻怪物外，模型皆已保留**完整全彩 PBR 貼圖（`BaseColor / Albedo` + `Normal` + `MetallicRoughness`）**，無任何白模或掉色情形，並透過 `gltf-transform`（1K WebP PBR + 幾何簡化 + `EXT_meshopt_compression`）在幾乎不影響畫質的前提下完成輕量化壓縮（總計 **76.00 MB**，單檔皆嚴格 ≤ 3 MB）。
 >
 > - **授權**：`CC BY-SA 4.0`（本專案非營利原創同人 3D 資產）
 > - **機器可讀索引**：[`manifest.json`](./manifest.json) · [`assets/models/manifest.yaml`](../../../assets/models/manifest.yaml)
@@ -45,7 +45,7 @@ loader.load('../../shared/models/landmarks/landmark_teleport_gate_arch.glb', (gl
 | <img src="./previews/npc_kob_shield_guard.webp" width="84" alt="攻略組白紅騎士團盾衛 NPC（血盟騎士團風格）"> | [`npcs/npc_kob_shield_guard.glb`](./npcs/npc_kob_shield_guard.glb) | **攻略組白紅騎士團盾衛 NPC（血盟騎士團風格）**<br><sub>KoB White-and-Crimson Shield Knight NPC · 適用 F001-100</sub> | 2558 KB | `1.8 m` | Albedo + Normal + MR (1024px WebP) | 純白聖騎士板甲與長袍、緋紅十字紋飾與滾邊、亮銀重盾與鋼製護手<br><sub>主色：`#E6D9C8` `#989596` `#660707` `#3A2319`</sub> |
 | <img src="./previews/npc_potion_crystal_merchant.webp" width="84" alt="藥水＆結晶道具商人 NPC（每層主城道具店通用）"> | [`npcs/npc_potion_crystal_merchant.glb`](./npcs/npc_potion_crystal_merchant.glb) | **藥水＆結晶道具商人 NPC（每層主城道具店通用）**<br><sub>Potion & Crystal Item Merchant NPC · 適用 F001-100</sub> | 2525 KB | `1.7 m` | Albedo + Normal + MR (1024px WebP) | 暖棕皮革與布袍、腰間翠綠／冰藍藥水瓶與結晶掛飾、黃銅扣具<br><sub>主色：`#0C2932` `#473419` `#291608` `#29444A`</sub> |
 | <img src="./previews/npc_intel_ranger.webp" width="84" alt="情報游俠 NPC（偵察與迷宮情報商）"> | [`npcs/npc_intel_ranger.glb`](./npcs/npc_intel_ranger.glb) | **情報游俠 NPC（偵察與迷宮情報商）**<br><sub>Intel Ranger / Scout NPC · 適用 F001-100</sub> | 2379 KB | `1.72 m` | Albedo + Normal + MR (1024px WebP) | 深橄欖綠／灰褐兜帽斗篷、深棕輕革護甲與收納袋、暗鋼配件<br><sub>主色：`#482918` `#564935` `#797457` `#988B73`</sub> |
-| <img src="./previews/npc_town_gate_guard.webp" width="84" alt="主城城門衛兵 NPC"> | [`npcs/npc_town_gate_guard.glb`](./npcs/npc_town_gate_guard.glb) | **主城城門衛兵 NPC**<br><sub>Main Town Gate Guard NPC · 適用 F001-075</sub> | 2682 KB | `1.82 m` | Albedo + Normal + MR (1024px WebP) | 銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件<br><sub>主色：`#470A18` `#583628` `#170C09` `#795746`</sub> |
+| <img src="./previews/npc_town_gate_guard.webp" width="84" alt="主城城門衛兵 NPC"> | [`npcs/npc_town_gate_guard.glb`](./npcs/npc_town_gate_guard.glb) | **主城城門衛兵 NPC**<br><sub>Main Town Gate Guard NPC · 適用 F001-075</sub> | 701 KB | `1.82 m` | Albedo + Normal + MR (1024px WebP) | 銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件<br><sub>主色：`#470A18` `#583628` `#170C09` `#795746`</sub> |
 
 ## 2. 野外＆迷宮魔物與菁英敵人（15 款）
 
