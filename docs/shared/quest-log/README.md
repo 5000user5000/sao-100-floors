@@ -1,0 +1,56 @@
+# 任務日誌（quest-log）
+
+討論：Issue #414「全塔任務日誌」 · 存檔：配合 Issue #386 · 生成任務另見 #405（RFC-0007），本模組不處理 · 狀態：**第一版，可選用**
+
+不含畫面的模組：記錄作者手寫任務的接取、步驟進度、完成與一次性獎勵。日誌只讀遊戲判定的結果，對話、演出、何時算完成都留在各層。
+
+## 規則
+
+- 任務以「樓層 + 任務 ID」為鍵，不同樓層的同名任務互不影響。
+- 步驟只能照順序前進，不能跳過取件直接交貨。
+- `claim()` 只在全部步驟完成、尚未領獎時給一次獎勵；先寫入「已領」，寫入失敗就不給。重開、重進、連按都不會再領。
+- 步驟可以指定 `floor`（要去哪一層），日誌換層後仍能顯示下一步。
+- 步驟或任務需要的世界旗標用 `needs`／`requires` 列出，由樓層傳入的 `flags(name)` 讀取。讀不到（回傳 `undefined`，例如跨層旗標尚未支援）時不前進，並由 `unknownFlags()` 列出待確認的欄位。
+- 進度只增不減，寫入前先讀最新值合併，兩個分頁不會把「已領獎」蓋回去。毀損或未知版本保留原值不覆寫。
+
+## 接入
+
+```js
+import { defineQuests, createQuestLog } from '../../shared/quest-log/quest-log.js';
+const quests = defineQuests([{ floor: 24, id: 'board-shoelace', title: '鞋帶綁好再走',
+  steps: [{ id: 'accept-at-board' }, { id: 'mark-nails' }, { id: 'deliver-harbor' }],
+  reward: { id: 'item_f024_board_copy_shoelace' } }]);
+const log = createQuestLog({ quests, flags: name => save.world_flags?.[name] });
+log.accept(24, 'board-shoelace');
+log.advance(24, 'board-shoelace', 'accept-at-board');   // 樓層判定完成時呼叫
+const reward = log.claim(24, 'board-shoelace');          // 只給一次，發獎由樓層處理
+log.entries();                                            // 日誌畫面：狀態與下一步
+```
+
+| 匯出 | 說明 |
+| --- | --- |
+| `defineQuests(list)` | 檢查定義（ID、步驟、旗標格式 `flag_fNNN_*`、重複），回傳 Map |
+| `createQuestLog({quests, flags, storage, key, readOnly})` | 預設 `localStorage['aincrad-quest-log.v1']`；`storage:null` 只存在記憶體 |
+| `.accept(floor,id)`、`.advance(floor,id,step)` | 回傳 `{ok, missing}`，`missing` 是讀不到的旗標 |
+| `.claim(floor,id)` | 回傳獎勵物件或 `null` |
+| `.state(floor,id)` | `unknown`／`active`／`ready`／`done` |
+| `.next(floor,id)`、`.entries()`、`.unknownFlags(floor,id)` | 查詢 |
+| `.status`、`.warning`、`.exportJSON()` | 讀寫狀態與匯出 |
+
+範例資料 `example-floor-024.js`：第 24 層任務板委託「鞋帶綁好再走」（原創補完，步驟拆分與獎勵 ID 為示範用）。
+
+## 待確認
+
+- 跨層旗標的存放與讀取方式（#386、RFC-0006 開放問題 5）。目前由樓層傳入 `flags()`，讀不到就列為待確認。
+- 跨層任務由起始樓層維護整條任務（目前做法），還是各層只維護自己的步驟。
+- 獎勵實際發放（Col、物品）屬 X04／X05，本模組只保證「只領一次」。
+
+## 測試
+
+```
+node --test docs/shared/quest-log/tests/*.test.mjs
+```
+
+涵蓋：照順序完成不能跳步；中途重開繼續、交貨後重進只顯示已領獎、連按不重複領獎；分頁交錯不回退；寫入失敗不給獎勵；不同樓層同名任務不衝突；甲層接、乙層取件、甲層交貨，缺跨層旗標時列出待確認欄位；前置旗標、毀損存檔與唯讀模式。
+
+_AI 協作聲明：使用 Claude Code 協助撰寫，依第 24 層層主指示，待人工審閱。_
