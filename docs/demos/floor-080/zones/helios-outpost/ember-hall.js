@@ -75,7 +75,8 @@ const TD_HALL_PLAN = (() => {
   const tables = [[46.0, -845.0], [50.5, -845.0], [46.0, -834.5], [51.0, -834.5], [29.5, -845.0], [34.0, -845.0], [34.0, -834.5], [34.5, -850.0]];
   for (const [tx, ty] of tables) {
     add("table", "WoodenTable_03", tx, ty, HP, { sx: 1.52, sz: 1.3 });
-    for (const side of [-1, 1]) add("bench", "painted_wooden_bench", tx + side * 0.78, ty, HP, { sx: 2.45, sy: 0.9, sz: 1.3 });
+    // 長椅模型的椅背在本地 −Z 側，桌子兩側各朝桌心，椅背留在外側。
+    for (const side of [-1, 1]) add("bench", "painted_wooden_bench", tx + side * 0.78, ty, -side * HP, { sx: 2.45, sy: 0.9, sz: 1.3 });
   }
   // 圍爐矮座 5（r = 2.9 m，面向爐心；偏離規格的 165°／205° 以避開東西走道，見 HANDOFF）
   for (const deg of [25, 75, 115, 143, 228]) {
