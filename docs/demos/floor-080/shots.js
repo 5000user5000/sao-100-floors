@@ -13,6 +13,14 @@ const LOOK_SHOTS = {
   LK1: { from: [85.0, -690.0, 0.65], to: [135.0, -665.0], pitch: 0.10, fov: 60, time: "DUSK" },
 };
 
+// F-10 回歸固定相機的腳底基準；走路時仍使用各區的實際地面。
+const REGRESSION_FOOT_Y = {
+  H1: 0.65, A01: 0.4, A02: 0.4, A03: 6, A04: 2, A05: 8,
+  E1: 0.4, E1d: 0.4, E2: 0.4, X1: 0.4, X1d: 0.4, N2: 0.58,
+  P1: 0.65, U1: 0.5, S1: 6.15, S2: 0, S3: 6.15, S4: 0.15,
+  S5: 0.65, S6: 0, S8: 0.65, W1: 6,
+};
+
 window.__td = {
   look: f80Look, // F-2a
   setWeather: f80SetWeather, // F-2a："clear"｜"shear"
@@ -245,6 +253,11 @@ window.__td = {
     const _tt = new URLSearchParams(location.search).get("tdTime");
     if (_tt && F80_SKY_T[_tt]) lockSky(_tt);
     state._tdHoverLock = (name === "A06" || name === "E1u" || name === "SKYN" || name === "SKYS" || name === "SUN1" || name === "SKYST" || name === "SKYW");
+    if (TD_FREEZE && !keepSky && Object.hasOwn(REGRESSION_FOOT_Y, name)) {
+      ctx.player.pos.y = Math.fround(REGRESSION_FOOT_Y[name]) + ctx.EYE_H;
+      ctx.player.velY = 0;
+      state._tdHoverLock = true;
+    }
     if (window.__td?.updatePropLod) window.__td.updatePropLod(true);
     return { shot: name, mode: ctx.mode, pos: ctx.player.pos.toArray(), yaw: ctx.player.yaw, pitch: ctx.player.pitch, fov: camera.fov };
   },

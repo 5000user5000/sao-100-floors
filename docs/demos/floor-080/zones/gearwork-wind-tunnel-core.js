@@ -1,3 +1,4 @@
+import { arcWall, circle, edge, flatAt } from "./collision-shapes.js?v=f1a";
 // F-10f：gearwork-wind-tunnel-core。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
 import { ctx } from "../core/ctx.js?v=f1a";
 
@@ -21,5 +22,68 @@ export default {
   audio: { lowpassHz: 18000, atten: 1.0, layers: {} },
   warm: null,
   shots: {},
-  colliders: [],
+
+  colliders(rt) {
+    const g = rt.zones.gearwork, z = -g.y;
+    const door = -94.5 * Math.PI / 180, half = 7 / g.r;
+    const list = arcWall("齒輪風道圓筒", g.x, z, g.r - 6, door + half, door - half + 2 * Math.PI, 48, 12, 0, 8);
+    list.push(...arcWall("齒輪風道圓筒上段", g.x, z, g.r - 6, 0, 2 * Math.PI, 48, 12, 8, 67.98));
+    const ramp = g.spiral ?? { width_m: 6, start_z: 0, end_z: 68, turns: 0.75 };
+    const r = g.r + ramp.width_m / 2 + 0.5;
+    const points = Array.from({ length: 73 }, (_, i) => {
+      const t = i / 72, a = -Math.PI / 2 + t * ramp.turns * Math.PI * 2;
+      return [g.x + r * Math.cos(a), z - r * Math.sin(a), ramp.start_z + t * (ramp.end_z - ramp.start_z)];
+    });
+    for (let i = 1; i < points.length; i++) {
+      const [ax, az, ay] = points[i - 1], [bx, bz, by] = points[i];
+      const length = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / length, nz = (bx - ax) / length;
+      for (const side of [-1, 1]) {
+        const offset = side * (ramp.width_m / 2 - 0.45);
+        // 內緣末端接連橋，將擋邊收到橋面寬度之外。
+        const end = i === points.length - 1 && side < 0
+          ? Math.max(0, Math.min(1, (z - 3.5 - az - nz * offset) / (bz - az))) : 1;
+        list.push(edge("螺旋坡道擋邊", ax + nx * offset, az + nz * offset,
+          ax + (bx - ax) * end + nx * offset, az + (bz - az) * end + nz * offset,
+          -nx * side, -nz * side, ay - 0.4, by + 1.1));
+      }
+    }
+    const deck = 48, deckY = 68;
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, b = (i + 1) * Math.PI / 4;
+      const ax = g.x + deck * Math.cos(a), az = z - deck * Math.sin(a);
+      const bx = g.x + deck * Math.cos(b), bz = z - deck * Math.sin(b);
+      const length = Math.hypot(bx - ax, bz - az);
+      const nx = (bz - az) / length, nz = -(bx - ax) / length;
+      const start = [2,4].includes(i) ? 5 / length : 0;
+      const end = [1,3].includes(i) ? 1 - 5 / length : 1;
+      list.push(edge("破雲外甲板擋邊", ax + (bx - ax) * start + nx * 0.4, az + (bz - az) * start + nz * 0.4,
+        ax + (bx - ax) * end + nx * 0.4, az + (bz - az) * end + nz * 0.4, nx, nz, deckY - 0.35, deckY + 1.1));
+    }
+    for (const side of [-1, 1]) {
+      list.push(edge("甲板連橋", g.x - r, z + side * 3.5, g.x - 46, z + side * 3.5, 0, -side, 67.65, 69.1));
+      list.push(edge("樓梯井連橋", g.x + side * 1.65, z - 65, g.x + side * 1.65, z - 46, -side, 0, 67.65, 69.1));
+      list.push(circle("外甲板暖爐", g.x + side * 22, z, 1.5, 67.65, 70.2));
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + i * Math.PI / 2;
+      list.push(circle("風道承重柱", g.x + 85 * Math.cos(a), z - 85 * Math.sin(a), 7, 0, 36));
+    }
+    const shaft = g.stair ?? { center: { x: g.x, y: g.y + 60 }, radius_m: 10, top_z: 285 };
+    list.push(circle("第 81 層樓梯井外壁", shaft.center.x, -shaft.center.y, shaft.radius_m, 68, shaft.top_z));
+    return list;
+  },
+  walkable(rt) {
+    const g = rt.zones.gearwork, rampWidth = g.spiral?.width_m ?? 6, mesh = "gearwork_core_and_boss_arena";
+    const radius = p => Math.hypot(p.x - g.x, p.z + g.y);
+    const within = (a,b,c,fn) => fn(a) && fn(b) && fn(c);
+    return [
+      { mesh, name: "風道螺旋坡道", continuous: true, includes: (a,b,c) => within(a,b,c,p => radius(p) >= g.r + 0.2 && radius(p) <= g.r + rampWidth + 0.7 && p.y >= 0 && p.y <= 68.02)
+        && Math.max(a.y,b.y,c.y) - Math.min(a.y,b.y,c.y) > 0.12 },
+      { mesh, name: "破雲甲板與連橋", includes: (a,b,c) => flatAt(a,b,c,68,66.5)
+        && within(a,b,c,p => radius(p) <= 67 || (p.x < g.x && Math.abs(p.z + g.y) <= 4.02)) },
+      { mesh, name: "風道各層走道", includes: (a,b,c) => (flatAt(a,b,c,0.8,12,24,36) && within(a,b,c,p => radius(p) < 134))
+        || (within(a,b,c,p => radius(p) < 135 && p.y >= -0.01 && p.y <= 68.01)
+          && Math.max(a.y,b.y,c.y) - Math.min(a.y,b.y,c.y) > 0.2) },
+    ];
+  },
 };

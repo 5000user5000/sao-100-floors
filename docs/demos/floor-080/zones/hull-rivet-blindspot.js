@@ -1,3 +1,4 @@
+import { box, flatAt } from "./collision-shapes.js?v=f1a";
 // F-10f：hull-rivet-blindspot。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
 import { ctx } from "../core/ctx.js?v=f1a";
 
@@ -16,5 +17,19 @@ export default {
   audio: { lowpassHz: 18000, atten: 1.0, layers: {} },
   warm: null,
   shots: {},
-  colliders: [],
+
+  colliders(rt) {
+    const b = rt.zones.blindspot, z = -b.y, half = b.sx / 2, halfDepth = b.sy / 2;
+    const t = 0.8, side = half - 3;
+    return [
+      box("盲區北牆", b.x, z - halfDepth + t / 2, b.sx, t, b.floorZ, b.topZ),
+      box("盲區西牆", b.x - half + t / 2, z, t, b.sy, b.floorZ, b.topZ),
+      box("盲區東牆", b.x + half - t / 2, z, t, b.sy, b.floorZ, b.topZ),
+      ...[-1, 1].map(sign => box("盲區南牆", b.x + sign * (3 + side / 2), z + halfDepth - t / 2, side, t, b.floorZ, b.topZ)),
+    ];
+  },
+  walkable(rt) {
+    return [{ mesh: "starvault_catwalk_and_blindspot", name: "盲區鋼室地板",
+      includes: (a, b, c) => flatAt(a, b, c, rt.zones.blindspot.floorZ) }];
+  },
 };

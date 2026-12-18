@@ -1,3 +1,4 @@
+import { arcWall, box, circle, flatAt } from "./collision-shapes.js?v=f1a";
 // F-10f：六大野外區 F1～F6。矩形表是原本 runtime.fieldZones 的內建 fallback（啟動後由 map.yaml 覆寫），原樣搬來。
 import { ctx } from "../core/ctx.js?v=f1a";
 
@@ -29,5 +30,53 @@ export default {
   audio: { lowpassHz: 18000, atten: 1.0, layers: {} },
   warm: null,
   shots: {},
-  colliders: [],
+
+  colliders(rt) {
+    const groups = Object.fromEntries(rt.fieldZones.map(field => [field.subId, field]));
+    const result = [];
+    const addAt = (f, label, dx, dy, w, d, bottom, top, yaw = 0) => {
+      result.push(box(label, f.x + dx, -(f.y + dy), w, d, bottom, top, -yaw));
+    };
+    const rig = groups["floor-080-se-rigging-yard"];
+    if (rig) {
+      for (const x of [-110, 110]) for (const y of [-80, 80]) addAt(rig, "吊索場吊臂架", x, y, 10, 10, 0.35, 27.5);
+      for (const [x,y,w,d,h] of [[-55,-20,38,16,8],[50,-35,42,18,9],[0,55,56,20,8],[-85,45,32,16,7]]) {
+        addAt(rig, "吊索場貨櫃", x, y, w, d, 0.35, 0.35 + h);
+      }
+    }
+    const quarry = groups["floor-080-ne-starsteel-quarry"];
+    if (quarry) {
+      for (const [x,y,a] of [[-120,-90,0.25],[-60,-110,-0.15],[90,-85,0.4],[110,95,-0.35]]) {
+        addAt(quarry, "採場斜樑", x, y, 44, 9, 0.5, 7.5, a);
+      }
+      addAt(quarry, "採場中層立面", 25, 20, 260, 230, 0.5, 3.65);
+      addAt(quarry, "採場上層立面", 45, 35, 150, 130, 4, 7.65);
+    }
+    const forest = groups["floor-080-nw-louver-forest"];
+    if (forest) {
+      for (let x = -3; x <= 3; x++) for (let y = -2; y <= 2; y++) {
+        if ((x + y) % 2 === 0) addAt(forest, "百葉塔", x * 48, y * 54, 16, 6, 0.35, 14.35 + (Math.abs(x * 3 + y * 5) % 4) * 2.5, 0.22);
+      }
+    }
+    const salvage = groups["floor-080-sw-retired-truss"];
+    if (salvage) {
+      for (const [x,y,h] of [[-110,-70,14],[-40,-40,10],[35,-80,16],[95,-20,12],[-90,55,11],[10,60,18],[90,70,9]]) {
+        addAt(salvage, "廢桁架斷柱", x, y, 12, 12, 0.3, h);
+      }
+    }
+    const plaza = groups["floor-080-spine-plaza"] ?? groups["floor-080-north-central-spine-plaza"];
+    if (plaza) for (const x of [-122, 122]) addAt(plaza, "主軸廣場擋牆", x, 0, 6, 160, 1, 9);
+    const dock = groups["floor-080-mid-east-caravan-deck"] ?? groups["floor-080-caravan-deck"];
+    if (dock) for (const y of [-70,70]) addAt(dock, "裝卸坪棚架", -30, y, 160, 48, 0.35, 9);
+    for (const y of [130,190,250,310]) result.push(box("西側防風擋板", -168, -y, 14, 1.8, 0, 3.5, -0.25));
+    const stair = rt.arrivalStair ?? { x: -750, y: -520, r: 14, floorZ: 1.2 };
+    const angle = -68.7 * Math.PI / 180, half = 2.5 / (stair.r - 0.5);
+    result.push(...arcWall("登階塔外牆", stair.x, -stair.y, stair.r - 0.5, angle + half, angle - half + 2 * Math.PI, 23, 1, 0, 4.4));
+    result.push(circle("登階塔井口護欄", stair.x, -stair.y, 4.3, stair.floorZ - 0.35, stair.floorZ + 1.1));
+    return result;
+  },
+  walkable: [{ mesh: "field_districts_v03", name: "野外鋼台與聯絡坡",
+    includes: (a, b, c) => flatAt(a, b, c, 0.18, 0.3, 0.35, 0.5, 1, 1.2, 2, 4, 8)
+      || (Math.min(a.y, b.y, c.y) >= -0.01 && Math.max(a.y, b.y, c.y) <= 6.02
+        && Math.max(a.y, b.y, c.y) - Math.min(a.y, b.y, c.y) > 0.15) }],
 };

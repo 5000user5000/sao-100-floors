@@ -1,3 +1,4 @@
+import { arcWall, box, circle } from "./collision-shapes.js?v=f1a";
 // F-10f：主城（赫利奧斯破雲站）：剪影、防風穹頂、道具。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=f1a";
@@ -525,6 +526,7 @@ let townAwningMat = null;
 let townWarnLightsMesh = null;
 let townWarnRedIndices = [];
 let townFlagSpecs = [];
+let townPropColliders = [];
 let townLampHeadTargets = [];
 const TOWN_RED_ON_COLOR = new THREE.Color(0xff3a20).multiplyScalar(3.0);
 const TOWN_RED_OFF_COLOR = new THREE.Color(0x2a0804);
@@ -1255,6 +1257,10 @@ function buildTownProps() {
     return kept;
   };
   const validLamps = procLampPosts.filter((p) => isPropSafe(p) && inTownRim(p.x, -p.z, 3.0));
+  townPropColliders = [
+    ...validLamps.map(p => circle("主城路燈", p.x, p.z, 0.08, townY - 0.4, townY + 4.2)),
+    ...stoveInsts.map(p => circle("主城街道暖爐", p.x, p.z, 0.5, townY - 0.4, townY + 1.2)),
+  ];
   const validHangingLamps = hangingLampInsts.filter((h) => isPropSafe(h) && inTownRim(h.x, -h.z, 3.0));
   // TD-4l-3：大廳道具併進同 slug 的清單（只附加在戶外清單後面，戶外 LOD 的 proc 索引不受影響）
   const hallGlb = (kind) => TD_HALL_PLAN.items.filter((it) => it.kind === kind).map((it) => ({
@@ -1447,5 +1453,37 @@ export default {
   audio: { lowpassHz: 400, atten: 0.38, layers: {} },
   get warm() { return { rate: ctx.runtime.warm.townRate }; },
   shots: {},
-  colliders: [],
+
+  colliders(rt) {
+    const h = rt.zones.helios, r = h.r, z = -h.y;
+    const gates = [[-Math.PI / 2, 0.12], [Math.atan2(-665 - h.y, 290 - h.x), 0.03],
+      [45.7 * Math.PI / 180, 5 / r], [Math.PI / 2, 6 / r], [134.3 * Math.PI / 180, 5 / r], [143.1 * Math.PI / 180, 5 / r]];
+    const result = [];
+    gates.forEach(([angle, half], i) => {
+      const [nextAngle, nextHalf] = gates[(i + 1) % gates.length];
+      const start = angle + half;
+      const end = nextAngle - nextHalf + (i === gates.length - 1 ? Math.PI * 2 : 0);
+      result.push(...arcWall("主城防風外牆", h.x, z, r - 2.5, start, end,
+        Math.max(1, Math.round((end - start) * 180 / Math.PI / 6)), 5, 0, 9));
+    });
+    for (const i of [3, 5]) {
+      const [angle, half] = gates[i];
+      for (const sign of [-1, 1]) {
+        const a = angle + sign * (half + 0.70 / r);
+        result.push(box("主城門柱", h.x + (r - 2.5) * Math.cos(a), z - (r - 2.5) * Math.sin(a), 5.6, 1.5, 0, 9.1, -a));
+      }
+    }
+    for (const blk of h.townLayout?.blocks ?? []) {
+      if (blk.id === "ember-pavilion") continue;
+      const { x, y } = blk.center, top = 0.4 + blk.height_m, label = blk.name_zh ?? blk.id;
+      result.push(blk.radius_m ? circle(label, x, -y, blk.radius_m, 0, top)
+        : box(label, x, -y, blk.size_m.x, blk.size_m.y, 0, top));
+    }
+    result.push(box("卡蓮鍛造坊", -35, 530, 34, 24, 0, 10));
+    for (const x of [-7.5, 7.5]) result.push(box("轉移門拱門柱", x, 1036, 2.5, 2.5, 0, 13));
+    return result.concat(townPropColliders);
+  },
+  walkable: [{ mesh: "helios_outpost", name: "主城門外接坡",
+    includes: (a, b, c) => Math.max(a.y, b.y, c.y) < 0.67 && Math.min(a.y, b.y, c.y) > -0.01
+      && Math.max(a.y, b.y, c.y) - Math.min(a.y, b.y, c.y) > 0.1 }],
 };

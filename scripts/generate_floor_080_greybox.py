@@ -692,8 +692,8 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     b1_z = float(b1["floor_z"])
     hatch_r = float(b1["hatch_diameter_m"]) / 2.0
     top_ang = -math.pi / 2.0 + sr_turns * 2.0 * math.pi
-    p_ramp_top = (gx + sr_rad * math.cos(top_ang), gy + sr_rad * math.sin(top_ang), g_top - 0.75)
-    p_arena_edge = (gx + (b1_r - 2.0) * math.cos(top_ang), gy + (b1_r - 2.0) * math.sin(top_ang), g_top - 0.75)
+    p_ramp_top = (gx + sr_rad * math.cos(top_ang), gy + sr_rad * math.sin(top_ang), g_top)
+    p_arena_edge = (gx + (b1_r - 2.0) * math.cos(top_ang), gy + (b1_r - 2.0) * math.sin(top_ang), g_top)
     m_gw.add_beam(p_ramp_top, p_arena_edge, 8.0, 1.5, "#677688", "#8897a8")
 
     # Boss Phase 1 破雲外甲板（Ø96 m, z=68 m）＋ Ø24 m 中央檢修圓蓋＋5 m 外傾維修鋼網（北側開缺口）

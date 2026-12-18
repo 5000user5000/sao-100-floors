@@ -1,4 +1,5 @@
 // F-10f：starvault-catwalk。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
+import { flatAt } from "./collision-shapes.js?v=f1a";
 import { ctx } from "../core/ctx.js?v=f1a";
 
 export default {
@@ -16,6 +17,10 @@ export default {
   audio: { lowpassHz: 18000, atten: 1.0, layers: {} },
   warm: null,
   shots: {},
+  walkable(rt) {
+    return [{ mesh: "starvault_catwalk_and_blindspot", name: "星穹懸橋橋面",
+      includes: (a, b, c) => flatAt(a, b, c, rt.zones.catwalk.floorZ ?? 0.15) }];
+  },
   // F-1a：舊的懸橋夾限（T-38）改寫成三道看不見的擋邊：左右兩側把 x 拉回橋寬內，尾端把 z 拉回橋尾；
   // 範圍和舊的 if 條件一樣（z 在 1040.5 ～ 橋尾 + 1.5，離邊 0.8 m 內才拉；眼睛高度 ≥ 0）
   colliders(rt) {

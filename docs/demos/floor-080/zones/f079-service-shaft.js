@@ -1,3 +1,4 @@
+import { circle } from "./collision-shapes.js?v=f1a";
 // F-10f：f079-service-shaft。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
 import { ctx } from "../core/ctx.js?v=f1a";
 
@@ -15,5 +16,9 @@ export default {
   audio: { lowpassHz: 18000, atten: 1.0, layers: {} },
   warm: null,
   shots: {},
-  colliders: [],
+
+  colliders(rt) {
+    const shaft = rt.zones.shaft;
+    return [circle("維修通風井", shaft.x, -shaft.y, shaft.r, 0, shaft.topZ ?? 3.2)];
+  },
 };

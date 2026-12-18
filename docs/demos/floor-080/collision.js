@@ -6,10 +6,10 @@ const walkColliders = [];
 
 // F-1a：碰撞世界。擋人的形狀登錄在這裡，每個形狀有 zMin／zMax（腳底高度範圍，世界座標）；
 // 寬相用 8 m 的均勻格子，只查玩家所在的格子和相鄰 8 格。水平推出最多 3 輪、沿牆面滑動。
-// 地面（可以走的面）仍然是 main.js 的 groundAt，對 walkColliders（整個 GLB）打射線＝ `legacyGround`；F-1b 之後改成各區登錄的 walkable。
-const PLAYER = { radius: 0.30, height: 1.72, eye: 1.58, step: 0.35, slopeDeg: 35 };
+// 地面使用各區登錄的可走面與解析高度。
+const PLAYER = { radius: 0.38, height: 1.72, eye: 1.58, step: 0.35, slopeDeg: 35 };
 const CELL = 8;
-const world = { shapes: [], version: 0, gridVersion: -1, grid: new Map(), legacyGround: true };
+const world = { shapes: [], version: 0, gridVersion: -1, grid: new Map() };
 
 // 形狀：
 //   box       { cx, cz, hx, hz, yaw = 0 }（OBB；yaw 是 0 就是 AABB）。wall 也用 box 表示（線段 → 中心、半長、半厚、yaw）
@@ -76,10 +76,10 @@ function nearShapes(x, z) {
 function pushOut(sh, pos, r) {
   if (sh.kind === "circle") {
     const dx = pos.x - sh.cx, dz = pos.z - sh.cz, mr = sh.r + r, d2 = dx * dx + dz * dz;
-    if (d2 < mr * mr && d2 > 1e-8) {
+    if (d2 < mr * mr) {
       const d = Math.sqrt(d2);
-      pos.x = sh.cx + (dx / d) * mr;
-      pos.z = sh.cz + (dz / d) * mr;
+      pos.x = sh.cx + (d > 0 ? dx / d : 1) * mr;
+      pos.z = sh.cz + (d > 0 ? dz / d : 0) * mr;
       return true;
     }
     return false;
@@ -136,62 +136,70 @@ function pushOut(sh, pos, r) {
 }
 
 // 水平碰撞：把 pos 推出附近所有擋人的形狀（最多 3 輪）。footY ＝ 腳底的世界高度
-function resolveHorizontal(pos) {
+function resolveHorizontal(pos, radius = PLAYER.radius) {
   const footY = pos.y - ctx.EYE_H;
+  let hit = null;
   for (let pass = 0; pass < 3; pass++) {
     let moved = false;
     for (const sh of nearShapes(pos.x, pos.z)) {
       if (footY > sh.zMax || footY < sh.zMin) continue;
-      if (pushOut(sh, pos, PLAYER.radius)) moved = true;
+      if (pushOut(sh, pos, radius)) {
+        moved = true;
+        hit = sh.label ?? sh.group;
+      }
     }
     if (!moved) break;
   }
+  return hit;
 }
 
-// F-1a：垂直射線的地面查詢加速。開場把每個可站的網格的三角形（世界座標）放進 8 m 的 xz 格子（太大的三角形放另一張短清單），
-// 查詢時只測那一格的三角形：點在三角形的 xz 投影裡、高度在射線範圍內、朝上的面（FrontSide 的材質只算正面）。結果跟 three 的 raycaster 一樣，
-// 只是不用對整個 GLB 的 19,000 個三角形逐個測。walkColliders 變了就重建。
-const groundGrid = { n: -1, cells: new Map(), big: [], tris: 0 };
-function buildGroundGrid() {
-  groundGrid.n = walkColliders.length;
+// 將各區指定的三角面放進格子，與場景網格的顯示及 NPC 擺位分開。
+const groundGrid = { cells: new Map(), big: [], tris: 0, sources: [] };
+function buildGroundGrid(meshes, surfaces) {
   groundGrid.cells.clear();
-  groundGrid.big = [];
+  groundGrid.big.length = 0;
   groundGrid.tris = 0;
+  const sources = new Set();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  for (const mesh of walkColliders) {
+  for (const mesh of meshes) {
+    const rules = surfaces.filter(surface => surface.mesh === mesh.name);
+    if (rules.length === 0) continue;
     mesh.updateWorldMatrix(true, false);
-    const g = mesh.geometry, pos = g.attributes.position, idx = g.index;
-    const mats = [].concat(mesh.material);
-    const side = (mi) => (mats[Math.min(mi, mats.length - 1)] || mats[0]).side;
-    const groups = g.groups && g.groups.length ? g.groups : [{ start: 0, count: idx ? idx.count : pos.count, materialIndex: 0 }];
-    for (const gr of groups) {
-      const sd = side(gr.materialIndex ?? 0);
-      for (let i = gr.start; i + 2 < gr.start + gr.count; i += 3) {
-        const i0 = idx ? idx.getX(i) : i, i1 = idx ? idx.getX(i + 1) : i + 1, i2 = idx ? idx.getX(i + 2) : i + 2;
-        a.fromBufferAttribute(pos, i0).applyMatrix4(mesh.matrixWorld);
-        b.fromBufferAttribute(pos, i1).applyMatrix4(mesh.matrixWorld);
-        c.fromBufferAttribute(pos, i2).applyMatrix4(mesh.matrixWorld);
-        // 三角形的朝向：法線 y > 0 ＝ 朝上（從上面往下看是逆時針）
-        const nx = (b.y - a.y) * (c.z - a.z) - (b.z - a.z) * (c.y - a.y), ny = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z), nz = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-        const up = ny > 0, down = ny < 0;
-        // 垂直射線往下：正面朝上才算（FrontSide）；DoubleSide 兩面都算；BackSide 只算朝下
-        if (sd === THREE.FrontSide && !up) continue;
-        if (sd === THREE.BackSide && !down) continue;
-        if (ny === 0) continue; // 垂直於地面的面，垂直射線打不到
-        const t = { ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, cx: c.x, cy: c.y, cz: c.z, ny, nx, nz };
-        const x0 = Math.min(a.x, b.x, c.x), x1 = Math.max(a.x, b.x, c.x), z0 = Math.min(a.z, b.z, c.z), z1 = Math.max(a.z, b.z, c.z);
-        const gx0 = Math.floor(x0 / CELL), gx1 = Math.floor(x1 / CELL), gz0 = Math.floor(z0 / CELL), gz1 = Math.floor(z1 / CELL);
-        groundGrid.tris++;
-        if ((gx1 - gx0 + 1) * (gz1 - gz0 + 1) > 64) { t.x0 = x0; t.x1 = x1; t.z0 = z0; t.z1 = z1; groundGrid.big.push(t); continue; }
-        for (let gx = gx0; gx <= gx1; gx++) for (let gz = gz0; gz <= gz1; gz++) {
+    const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index;
+    const count = idx ? idx.count : pos.count;
+    for (let i = 0; i + 2 < count; i += 3) {
+      a.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mesh.matrixWorld);
+      b.fromBufferAttribute(pos, idx ? idx.getX(i + 1) : i + 1).applyMatrix4(mesh.matrixWorld);
+      c.fromBufferAttribute(pos, idx ? idx.getX(i + 2) : i + 2).applyMatrix4(mesh.matrixWorld);
+      const nx = (b.y - a.y) * (c.z - a.z) - (b.z - a.z) * (c.y - a.y);
+      const ny = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z);
+      const nz = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+      if (ny <= 1e-9) continue;
+      const rule = rules.find(surface => surface.includes(a, b, c));
+      if (!rule) continue;
+      sources.add(rule.name);
+      const t = {
+        ax: a.x, ay: a.y, az: a.z, bx: b.x, bz: b.z, cx: c.x, cz: c.z, ny, nx, nz,
+        slope: ny / Math.hypot(nx, ny, nz), source: rule.name, continuous: rule.continuous,
+      };
+      const x0 = Math.min(a.x, b.x, c.x), x1 = Math.max(a.x, b.x, c.x), z0 = Math.min(a.z, b.z, c.z), z1 = Math.max(a.z, b.z, c.z);
+      const gx0 = Math.floor(x0 / CELL), gx1 = Math.floor(x1 / CELL), gz0 = Math.floor(z0 / CELL), gz1 = Math.floor(z1 / CELL);
+      groundGrid.tris++;
+      if ((gx1 - gx0 + 1) * (gz1 - gz0 + 1) > 64) {
+        groundGrid.big.push(Object.assign(t, { x0, x1, z0, z1 }));
+        continue;
+      }
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gz = gz0; gz <= gz1; gz++) {
           const k = gx * 100003 + gz;
-          let l = groundGrid.cells.get(k);
-          if (!l) groundGrid.cells.set(k, (l = []));
-          l.push(t);
+          let list = groundGrid.cells.get(k);
+          if (!list) groundGrid.cells.set(k, (list = []));
+          list.push(t);
         }
       }
     }
   }
+  groundGrid.sources = Array.from(sources);
 }
 function triY(t, x, z) {
   // 點 (x, z) 在三角形 xz 投影裡嗎？在的話回傳該點的高度，不在回傳 NaN
@@ -202,26 +210,44 @@ function triY(t, x, z) {
   if (neg && pos) return NaN;
   return t.ay - (t.nx * (x - t.ax) + t.nz * (z - t.az)) / t.ny;
 }
-// 從高度 yTop 往下 far 的垂直射線，回傳最高的交點高度（沒有回傳 null）
-function groundFromGrid(x, z, yTop, far = 25) {
-  if (groundGrid.n !== walkColliders.length) buildGroundGrid();
-  const yBot = yTop - far;
-  let best = -Infinity;
-  const test = (t) => { const y = triY(t, x, z); if (y <= yTop && y >= yBot && y > best) best = y; };
-  const l = groundGrid.cells.get(Math.floor(x / CELL) * 100003 + Math.floor(z / CELL));
-  if (l) for (let i = 0; i < l.length; i++) test(l[i]);
-  for (let i = 0; i < groundGrid.big.length; i++) { const t = groundGrid.big[i]; if (x >= t.x0 && x <= t.x1 && z >= t.z0 && z <= t.z1) test(t); }
-  return best === -Infinity ? null : best;
-}
-
-// 主底板和主城地板的解析高度：主底板 0.0（半徑 = 外緣）、主城圓盤內 0.4。F-1b 把 legacyGround 關掉之後，地面查詢先問這裡，
-// 沒登錄 walkable 的地方不再對整個 GLB 打射線；legacyGround 開著時不用（量過：主底板上約 5% 的點、主城裡約 12% 的點，舊的射線會吸到別的網格，結果不是 0.0／0.4）
-function analyticGround(x, z) {
+// 從腳底上方取最高的地面，回傳高度、坡面方向及登錄來源。
+const slabFloor = { y: 0.0, slope: 1, source: "主底板" };
+const townFloor = { y: 0.4, slope: 1, source: "主城基座" };
+function analyticGround(x, z, yTop) {
   const rt = ctx.runtime, h = rt?.zones?.helios;
   if (!h) return null;
-  if (Math.hypot(x - h.x, z + h.y) <= h.r) return 0.4;
-  if (Math.hypot(x, z) <= (rt.rimRadius ?? 0)) return 0.0;
+  if (yTop >= townFloor.y && Math.hypot(x - h.x, z + h.y) <= h.r) return townFloor;
+  if (yTop >= slabFloor.y && Math.hypot(x, z) <= (rt.rimRadius ?? 0)) return slabFloor;
   return null;
+}
+
+function groundFromGrid(x, z, yTop, far = 25) {
+  const yBot = yTop - far;
+  let base = analyticGround(x, z, yTop);
+  if (base && base.y < yBot) base = null;
+  let best = base?.y ?? -Infinity;
+  let triangle = null;
+  let continuous = null;
+  const footY = yTop - PLAYER.step - 0.05;
+  const test = (t) => {
+    const y = triY(t, x, z);
+    if (t.continuous && y >= footY - PLAYER.step && y <= footY + PLAYER.step
+      && (!continuous || continuous.y < y)) {
+      continuous = { y, slope: t.slope, source: t.source };
+    }
+    if (y <= yTop + 1e-8 && y >= yBot && y > best + 1e-8) {
+      best = y;
+      triangle = t;
+    }
+  };
+  const list = groundGrid.cells.get(Math.floor(x / CELL) * 100003 + Math.floor(z / CELL));
+  if (list) for (const t of list) test(t);
+  for (const t of groundGrid.big) {
+    if (x >= t.x0 && x <= t.x1 && z >= t.z0 && z <= t.z1) test(t);
+  }
+  // 連橋頂面與螺旋坡道末段重疊。繼續貼著坡面，直到與連橋高度相接。
+  if (continuous && best - continuous.y > 0.05) return continuous;
+  return triangle ? { y: best, slope: triangle.slope, source: triangle.source } : base;
 }
 
 // 餘燼亭：舊的 API 名稱。牆的 AABB 用 box 登錄（group "hall"），爐用 circle／box
@@ -246,4 +272,4 @@ function tdHallCollide(pos) { resolveHorizontal(pos); }
 const raycaster = new THREE.Raycaster();
 const downVec = new THREE.Vector3(0, -1, 0);
 
-export { PLAYER, addCollider, analyticGround, groundFromGrid, groundGrid, clearColliders, downVec, raycaster, resolveHorizontal, tdHallAddBox, tdHallAddStoves, tdHallBoxes, tdHallClear, tdHallCollide, walkColliders, world };
+export { PLAYER, addCollider, buildGroundGrid, groundFromGrid, groundGrid, clearColliders, downVec, raycaster, resolveHorizontal, tdHallAddBox, tdHallAddStoves, tdHallBoxes, tdHallClear, tdHallCollide, walkColliders, world };

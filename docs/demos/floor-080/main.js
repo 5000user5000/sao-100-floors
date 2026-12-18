@@ -1,5 +1,6 @@
 // F-10f：開機、載 YAML 和 GLB、繪製迴圈、模式切換。原本是 index.html 裡的 <script type="module">。
 import * as THREE from "three";
+import { debugLines } from "./zones/collision-shapes.js?v=f1a";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
@@ -19,12 +20,12 @@ import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=f1a";
 import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=f1a";
 import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=f1a";
 import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=f1a";
-import { PLAYER, addCollider, analyticGround, clearColliders, downVec, groundFromGrid, raycaster, resolveHorizontal, walkColliders, world } from "./collision.js?v=f1a";
+import { PLAYER, addCollider, buildGroundGrid, clearColliders, groundFromGrid, groundGrid, resolveHorizontal, walkColliders, world } from "./collision.js?v=f1a";
 import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=f1a";
 import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=f1a";
 import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townSilhouetteGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=f1a";
 import { updateGroundDetailLOD } from "./zones/main-slab.js?v=f1a";
-import { EMBER_LISTS, collectColliders, detectSubZone, zoneProbe } from "./zones/registry.js?v=f1a";
+import { EMBER_LISTS, collectColliders, collectWalkables, detectSubZone, zoneProbe } from "./zones/registry.js?v=f1a";
 import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=f1a";
 import { FIELD_FALLBACK } from "./zones/fields.js?v=f1a";
 import { createQuickTwins } from "./core/quickmat.js?v=f1a";
@@ -1256,11 +1257,15 @@ async function fetchFirstYaml(paths) {
           subId: o.sub_zone_id, name: o.name_zh,
         },
         cistern:   { x: mustNum(c.center.x, "c.x"), y: mustNum(c.center.y, "c.y"), sx: mustNum(c.size_m.x, "c.sx"), sy: mustNum(c.size_m.y, "c.sy"), floorZ: mustNum(c.floor_z, "c.fz"), subId: c.sub_zone_id, name: c.name_zh },
-        shaft:     { x: mustNum(f.center.x, "f.x"), y: mustNum(f.center.y, "f.y"), r: mustNum(f.radius_m, "f.r"), subId: f.sub_zone_id, name: f.name_zh },
+        shaft:     { x: mustNum(f.center.x, "f.x"), y: mustNum(f.center.y, "f.y"), r: mustNum(f.radius_m, "f.r"), topZ: mustNum(f.top_z, "f.tz") + 1.2, subId: f.sub_zone_id, name: f.name_zh },
         pillars:   { x: mustNum(p.center.x, "p.x"), y: mustNum(p.center.y, "p.y"), r: mustNum(p.radius_m, "p.r"), subId: p.sub_zone_id, name: p.name_zh },
-        gearwork:  { x: mustNum(g.center.x, "g.x"), y: mustNum(g.center.y, "g.y"), r: mustNum(g.radius_m, "g.r"), floorZ: mustNum(g.floor_z, "g.fz"), subId: g.sub_zone_id, name: g.name_zh },
+        gearwork:  { x: mustNum(g.center.x, "g.x"), y: mustNum(g.center.y, "g.y"), r: mustNum(g.radius_m, "g.r"), floorZ: mustNum(g.floor_z, "g.fz"), spiral: g.exterior_spiral_ramp, stair: g.floor_81_stairwell, subId: g.sub_zone_id, name: g.name_zh },
       },
       fieldZones: nextFieldZones,
+      arrivalStair: (() => {
+        const a = byId["f079-arrival-stairwell"];
+        return a && { x: a.center.x, y: a.center.y, r: a.radius_m, floorZ: a.floor_z };
+      })(),
       routes: Array.isArray(mapDoc.routes) ? mapDoc.routes : [],
       groundDetails: mapDoc.ground_details || null,
       warm: nextWarm,
@@ -1451,14 +1456,64 @@ addEventListener("resize", () => {
   renderer.setSize(innerWidth, innerHeight);
   resizeCloudTargets();
 });
-// F-1a：各區登錄的擋人形狀（餘燼亭的牆和爐已經在 buildEmberHall 登錄過）。runtime 在這裡已經建好
-clearColliders("zone");
-for (const sh of collectColliders()) addCollider("zone", sh);
-window.__td.colWorld = () => ({ shapes: world.shapes.length, legacyGround: world.legacyGround, groups: [...new Set(world.shapes.map((s) => s.group))], kinds: world.shapes.reduce((o, s) => ((o[s.kind] = (o[s.kind] || 0) + 1), o), {}) });
+// 模型和區域資料都到齊後建碰撞，避免使用暫時的街區與道具配置。
+let collisionReady = false;
+worldReady.then(() => {
+  clearColliders("zone");
+  for (const sh of collectColliders()) addCollider("zone", sh);
+  buildGroundGrid(walkColliders, collectWalkables());
+  invalidateGround();
+  collisionReady = true;
+});
+window.__td.colWorld = () => ({
+  shapes: world.shapes.length, groups: [...new Set(world.shapes.map(s => s.group))],
+  kinds: world.shapes.reduce((counts, s) => ((counts[s.kind] = (counts[s.kind] || 0) + 1), counts), {}),
+  groundTriangles: groundGrid.tris, sources: groundGrid.sources.slice(),
+});
+let collisionLines = null;
+window.__td.colDebug = (on) => {
+  if (collisionLines) {
+    scene.remove(collisionLines);
+    collisionLines.geometry.dispose();
+    collisionLines.material.dispose();
+    collisionLines = null;
+  }
+  if (on) {
+    collisionLines = debugLines(world.shapes);
+    scene.add(collisionLines);
+  }
+  return Boolean(collisionLines);
+};
+
+function colliderDistance(shape, point) {
+  const dx = point.x - shape.cx, dz = point.z - shape.cz;
+  if (shape.kind === "circle") return Math.hypot(dx, dz) - shape.r;
+  const c = Math.cos(shape.yaw ?? 0), s = Math.sin(shape.yaw ?? 0);
+  return Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - shape.hx),
+    Math.max(0, Math.abs(-dx * s + dz * c) - shape.hz));
+}
+
+// 從建築正面朝實體外牆移動，用同一個步行碰撞解算測距。
+window.__td.colProbe = () => {
+  const labels = new Set((runtime.zones.helios.townLayout?.blocks ?? [])
+    .filter(b => b.id !== "ember-pavilion").map(b => b.name_zh ?? b.id));
+  labels.add("卡蓮鍛造坊");
+  return world.shapes.filter(shape => labels.has(shape.label)).map(shape => {
+    const half = shape.kind === "circle" ? shape.r : shape.hz;
+    const pos = new THREE.Vector3(shape.cx, EYE_H + 0.4, shape.cz + half + 1.5);
+    let min = Infinity;
+    for (let i = 0; i < 90; i++) {
+      pos.z -= 0.04;
+      resolveHorizontal(pos);
+      min = Math.min(min, colliderDistance(shape, pos));
+    }
+    return { name: shape.label, min, at: pos.toArray() };
+  });
+};
 let lastT = performance.now();
 
 // M-5d：每幀重用的暫存向量（不在迴圈裡 new／clone）
-const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _move = new THREE.Vector3(), _rayFrom = new THREE.Vector3();
+const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _move = new THREE.Vector3();
 const _sunDirNow = new THREE.Vector3(), _shCenter = new THREE.Vector3(), _shX = new THREE.Vector3(), _shY = new THREE.Vector3(), _shZ = new THREE.Vector3();
 const _upY = new THREE.Vector3(0, 1, 0), _upZ = new THREE.Vector3(0, 0, 1), _clearColor = new THREE.Color();
 // M-5d：HUD 有變才寫 DOM。顏色和寬度瀏覽器會改寫成別的格式，所以記上次寫的值來比
@@ -1501,35 +1556,26 @@ function shadowNeedsRedraw(key) {
   return true;
 }
 
-// M-6c：地面查詢。包在原本的射線外面的一層快取：水平位置（1 cm）和高度（1 cm）都沒變、沒有在下落、
-// 灰盒碰撞清單沒變時，直接用上次的結果；任何傳送、清單變動、_tdHoverLock 切換都用 invalidateGround() 清掉。F-1a 之後改這個函式的內容，名稱和快取保留
-// 舊的做法（對整個 GLB 打 three 的 raycaster）留著當對照：?tdGroundRay=1 走它，__td.groundAtRay 量測用
-const USE_GROUND_GRID = new URLSearchParams(location.search).get("tdGroundRay") !== "1";
-function groundRay(x, z, yFoot) {
-  raycaster.set(_rayFrom.set(x, yFoot + 1.2, z), downVec);
-  raycaster.far = 25;
-  const hits = raycaster.intersectObjects(walkColliders, false);
-  return hits.length > 0 ? hits[0].point.y : null;
-}
-window.__td.groundAtRay = groundRay;
-window.__td.groundAtGrid = (x, z, yFoot) => groundFromGrid(x, z, yFoot + 1.2);
-const groundCache = { valid: false, x: 0, z: 0, y: 0, n: -1, hit: null };
+// 快取站定時的查詢，移動、落下或傳送後仍以實際腳底為準。
+const groundCache = { valid: false, x: 0, z: 0, top: 0, hit: null };
 function invalidateGround() { groundCache.valid = false; }
 window.__td.invalidateGround = invalidateGround;
-window.__td.groundAt = (x, z, yFoot = 3) => groundAt(x, z, yFoot + Math.random() * 1e-3); // F-1a：量測用（加一點隨機高度讓快取不命中）
-function groundAt(x, z, yFoot) {
-  if (!world.legacyGround) { const a = analyticGround(x, z); if (a !== null) return a; } // F-1b 之後：主底板、主城地板用解析高度
+const maxSlopeCos = Math.cos(THREE.MathUtils.degToRad(PLAYER.slopeDeg));
+function groundAt(x, z, footY) {
   const c = groundCache;
-  const qx = Math.round(x * 100), qz = Math.round(z * 100), qy = Math.round(yFoot * 100);
-  if (c.valid && player.velY === 0 && qx === c.x && qz === c.z && qy === c.y && walkColliders.length === c.n) return c.hit;
-  const gy = USE_GROUND_GRID ? groundFromGrid(x, z, yFoot + 1.2) : groundRay(x, z, yFoot);
-  c.valid = true; c.x = qx; c.z = qz; c.y = qy; c.n = walkColliders.length;
-  c.hit = gy;
+  const top = footY + PLAYER.step + 0.05;
+  if (c.valid && c.x === x && c.z === z && c.top === top) return c.hit;
+  c.valid = true;
+  c.x = x;
+  c.z = z;
+  c.top = top;
+  c.hit = groundFromGrid(x, z, top);
   return c.hit;
 }
-
-// M-6c：每幀只跑一次的東西（動畫、風、警示燈、計時）用整幀的 dt；只有玩家移動和重力分子步（stepWalk）
-let warnRedOn = null; // 警示燈目前寫進去的亮暗，沒變就不重寫
+window.__td.groundAt = (x, z, eyeY = EYE_H + 1.3) => groundAt(x, z, eyeY - EYE_H)?.y ?? null;
+window.__td.groundAtGrid = window.__td.groundAt;
+// 只有玩家移動和重力分子步，場景動畫和警示燈每幀更新一次。
+let warnRedOn = null;
 let _colMs = 0;
 window.__td.colTime = 0;
 window.__td.glassTune = { day: [0.35, 0.23, 0.17], night: [0.085, 0.09, 0.14] }; // M-6d：便宜玻璃的顏色係數
@@ -1608,31 +1654,44 @@ function stepWalk(dt) {
   if (keys["KeyS"] || keys["ArrowDown"]) move.sub(fwd);
   if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
   if (keys["KeyA"] || keys["ArrowLeft"]) move.sub(right);
-  if (move.lengthSq() > 0) {
+  const oldX = player.pos.x, oldZ = player.pos.z, footY = player.pos.y - EYE_H;
+  const moving = move.lengthSq() > 0;
+  window.__td.colHit = null;
+  if (moving) {
     state._tdHoverLock = false;
     move.normalize().multiplyScalar(speed * dt);
     player.pos.add(move);
     state.walkTimer += dt;
-    // F-1a：水平碰撞統一走碰撞世界（餘燼亭牆和爐、星穹懸橋的擋邊 T-38、之後各區登錄的形狀）
-    resolveHorizontal(player.pos);
+    // 鏡頭轉向時，近平面的兩側仍要在牆外；超寬畫面才需加大水平保護。
+    const halfWidth = camera.near * camera.aspect * Math.tan(THREE.MathUtils.degToRad(25));
+    const radius = Math.max(PLAYER.radius, Math.hypot(camera.near, halfWidth) + 0.025);
+    window.__td.colHit = resolveHorizontal(player.pos, radius);
   }
 
   if (state._tdHoverLock) {
     player.velY = 0;
-  } else if (walkColliders.length > 0) {
-    const groundY = groundAt(player.pos.x, player.pos.z, player.pos.y);
-    if (groundY !== null) {
-      const targetY = groundY + EYE_H;
-      if (player.pos.y <= targetY + 0.6) {
-        player.pos.y = targetY;
-        player.velY = 0;
-      } else {
-        player.velY -= GRAVITY * dt;
-        player.pos.y = Math.max(targetY, player.pos.y + player.velY * dt);
-      }
+  } else if (collisionReady) {
+    let ground = groundAt(player.pos.x, player.pos.z, footY);
+    if (moving && ground && ground.y > footY + 1e-7
+      && (ground.y - footY > PLAYER.step + 1e-7 || ground.slope < maxSlopeCos)) {
+      window.__td.colHit = ground.source;
+      player.pos.x = oldX;
+      player.pos.z = oldZ;
+      ground = groundAt(oldX, oldZ, footY);
+    }
+    window.__td.groundSrc = ground?.source ?? null;
+    const maxRise = moving ? PLAYER.step : PLAYER.step + 0.05;
+    if (ground && ground.y - footY >= -PLAYER.step && ground.y - footY <= maxRise
+      && (player.velY === 0 || ground.y >= footY)) {
+      player.pos.y = ground.y + EYE_H;
+      player.velY = 0;
     } else {
       player.velY -= GRAVITY * dt;
       player.pos.y += player.velY * dt;
+      if (ground && ground.y <= footY && player.pos.y <= ground.y + EYE_H) {
+        player.pos.y = ground.y + EYE_H;
+        player.velY = 0;
+      }
     }
   }
 

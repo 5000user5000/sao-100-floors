@@ -1,3 +1,4 @@
+import { arcEdge } from "./collision-shapes.js?v=f1a";
 // F-10f：主底板：地表分區常數和地面細節 LOD。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { ctx, state } from "../core/ctx.js?v=f1a";
@@ -201,5 +202,10 @@ export default {
   audio: { lowpassHz: 18000, atten: 1.0, layers: {} },
   warm: null,
   shots: {},
-  colliders: [],
+
+  colliders(rt) {
+    const r = rt.rimRadius, gap = Math.asin(4 / r);
+    return arcEdge("主底板外緣", 0, 0, r - 1.5, -Math.PI / 2 + gap, Math.PI * 1.5 - gap, 128, 1, () => 0);
+  },
+  walkable: [{ mesh: "connecting_routes", name: "區間聯絡路", includes: () => true }],
 };
