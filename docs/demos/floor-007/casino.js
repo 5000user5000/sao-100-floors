@@ -32,7 +32,7 @@
 //    restored to the element that opened it.
 export const LOTS=[{id:'ping',name:'平潮',p:.65,odds:1.4},{id:'zhang',name:'漲潮',p:.50,odds:1.9},{id:'an',name:'暗潮',p:.30,odds:3.2}];
 export const GEAR=[{id:'cloak',name:'抗火披風',price:800},{id:'cloak_tribra',name:'耐熱披風・特里布拉製',price:0,hidden:true},{id:'sword',name:'破勢劍',price:1500},{id:'crystal',name:'回復水晶',price:300}];
-export const DETERMINISTIC=[{id:'tutorial',name:'潮汐教學局',amount:100},{id:'chamber',name:'密室查扣',amount:300},{id:'arena_quest',name:'鬥技場委託',amount:400},{id:'explore',name:'探索潮汐碎片',amount:300},{id:'life',name:'生活技能委託',amount:300},{id:'broker',name:'情報販子委託',amount:300}]; // total 1700 / gear 2300 = 73.9%
+export const DETERMINISTIC=[{id:'tutorial',name:'潮汐教學局',amount:100,hint:'可直接領取'},{id:'chamber',name:'密室查扣',amount:300,hint:'密室查扣籌碼箱後自動入帳'},{id:'arena_quest',name:'鬥技場委託',amount:400,hint:'委託尚未開放'},{id:'explore',name:'探索潮汐碎片',amount:300,hint:'委託尚未開放'},{id:'life',name:'生活技能委託',amount:300,hint:'完成生活技能烹調後可領'},{id:'broker',name:'情報販子委託',amount:300,hint:'委託尚未開放'}]; // total 1700 / gear 2300 = 73.9%
 export const INFO_COST=10, INFO_BONUS=.10, DAILY_INFO_CAP=10, DAILY_WAGER_CAP=2000;
 export const SAVE_KEY='floor007-casino-v1';
 // Provisional dice values (maintainer ruling pending): see header note 3.
@@ -234,7 +234,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,rng=Math.rando
    const refresh=()=>{ p.querySelector('#cBal').textContent=chipsNow();
      p.querySelectorAll('[data-lot]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.lot===selectedLot));b.dataset.info=infoLot===b.dataset.lot?'1':'';});
      p.querySelectorAll('[data-bet]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.bet===bet)));
-     p.querySelectorAll('[data-claim]').forEach(b=>{const done=claimed.has(b.dataset.claim),locked=!done&&!claimUnlocked(b.dataset.claim);b.disabled=done||locked;b.textContent=`${DETERMINISTIC.find(s=>s.id===b.dataset.claim).name} +${DETERMINISTIC.find(s=>s.id===b.dataset.claim).amount}${done?'（已領）':locked?'（未解鎖）':''}`;});
+     p.querySelectorAll('[data-claim]').forEach(b=>{const done=claimed.has(b.dataset.claim),locked=!done&&!claimUnlocked(b.dataset.claim);b.disabled=done||locked;b.textContent=`${DETERMINISTIC.find(s=>s.id===b.dataset.claim).name} +${DETERMINISTIC.find(s=>s.id===b.dataset.claim).amount}${done?'（已領）':locked?`（未解鎖：${DETERMINISTIC.find(s=>s.id===b.dataset.claim).hint}）`:''}`;});
      p.querySelectorAll('[data-gear]').forEach(b=>{b.disabled=owned.has(b.dataset.gear);});
      const hand=publicHand(bjHand);
      p.querySelector('#cBjDeal').disabled=Boolean(bjHand);
