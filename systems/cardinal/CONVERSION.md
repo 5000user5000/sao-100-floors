@@ -12,13 +12,28 @@ The Seed 的第一條規則是「先驗證，再執行」：區域裡只要有�
 
 - **機械式對應可以做**：改名、換單位、改形狀（例如機率換成重複次數），以及 Seed 格式本身定義的預設值（例如預設的一日四時段）。
 - **編造內容不可以做**：樓層缺少 Seed 需要的東西時，轉換器不代寫，只會拒收並列出缺什麼、該補在哪個檔案。
-- **NPC 的知識盲區**：`persona.knowledge_scope.does_not_know` 只接受兩種來源——(a) 作者明確寫的 `knowledge_scope.does_not_know` 或 `does_not_know` 結構化欄位；(b) `boundaries` 裡**整句本身就是直接、第一人稱或無主語的無知陳述**（句首「不知道…」「我不知道…」「未曾見過…」「不曉得…」「沒見過…」）。含有引號、命令／禁止（不得、禁止、不要）、條件（若、如果、假如、當…時）、否定包裝（不是…只是、並非）、假裝／假稱、第二／三人稱（你、他、她、玩家）等句子一律不採用；舊式 `knowledge_scope` 正面清單不按無知字面過濾。判不出來就拒收，由作者補結構化欄位。
+- **NPC 的知識盲區**：`does_not_know` **只接受作者明確的結構化欄位**：`persona.knowledge_scope.does_not_know`、`persona.does_not_know`（及同義的結構化鍵 `knowledge_boundaries`／`knowledge_boundary`／`unknown_scope`）。**不從 `boundaries` 或自然語言推導**：自然語言無法在機器層面證實整句是 NPC 自己的無知陳述（可能是命令、條件、引述、他人狀態或反諷），所以 `boundaries` 只原樣留在 `boundaries`。沒有結構化欄位就拒收，訊息是「NPC 沒有結構化 knowledge_scope.does_not_know；請層主在新格式的 NPC 卡加上這個欄位」，由層主補資料，不由轉換器或模型代寫。新格式示範：
+
+  ```yaml
+  persona:
+    speech_style: "照樓層作者原文"
+    knowledge_scope:
+      knows:
+        - "這一區公開的街道與傳聞"
+      does_not_know:
+        - "迷宮深處與其他樓層的內部情報"
+    daily_routine:
+      morning: "在攤位整理貨物"
+      afternoon: "接待冒險者"
+      evening: "收攤回家"
+  ```
+
 - **NPC 的出場條件**：只接受結構化的 `appears_when: {requires_flags: [...]}`。字串條件或「只在…（flag_x）…」的自然語言留在 `boundaries`，不會被推成引擎門檻；不合法的顯式 `appears_when` 會被拒收，不會被靜默省略。
 - **任務的世界旗標**：`world_flags_set` 只接受**字串清單**、逐項驗證旗標名稱；mapping（含 `flag_x: false`）或非字串項目一律拒收，不會把 false 轉成 true。`flag_rules` 的鍵也算已宣告旗標，原樣（含 `excludes_flags` 等）輸出。
 - **參考格式以外的內容保留並列出**：樓層裡有 floor-001 沒有的檔案（`map.yaml`、`items/`、`rumors/`、`design-spec.yaml` ……）或欄位（`mist_system`、`sub_zones` ……），轉換器不整層拒收：檔案原樣複製到區域目錄、欄位收進 `zones/<floor>/cardinal-extras.yaml`（**巢狀樹狀結構**，不用 dotted path，頂層鍵含點號也不會碰撞），輸出時逐條列出。
 - **Seed 保留路徑不可覆蓋**：原樣複製的檔案若會落在 Seed loader 會解讀的路徑——任何深度的 `world-pack.yaml`、`environment.yaml`，頂層的 `README.md`、`cardinal-extras.yaml`、`personas/`、`zones/` 目錄，以及 `npcs/`、`quests/` 的大小寫別名（皆大小寫不敏感）——該樓層拒收並列明，不改名、不封存。輸出撞名與檔案／目錄相撞檢查也以 `casefold()` 正規鍵比較。
 - **其餘 YAML 區塊保存**：NPC 檔案中除了 persona 之外的其他 `yaml` 區塊（fence 行尾可有空白），原文連同區塊序號存進 extras；解析時的 YAML／建構例外（含 `ValueError`、`TypeError`）都轉成 `parse_error` 並保留原文；人格區塊本身壞掉則拒收。
-- **先驗後寫**：轉換先在暫存目錄產出完整世界包；`seed audit --strict` 通過（或 `--no-audit` 的完整寫入成功）才替換正式輸出。任何樓層被拒收、稽核失敗或寫入失敗時，暫存內容清除，舊輸出保持原樣；`--force` 也一樣。替換成功但舊輸出備份清理失敗時，會明確回報「新輸出已生效」與備份殘留位置，不會報成未替換。
+- **先驗後寫**：轉換先在暫存目錄產出完整世界包；`seed audit --strict` 通過（或 `--no-audit` 的完整寫入成功）才替換正式輸出。任何樓層被拒收、稽核失敗或寫入失敗時，暫存內容清除，舊輸出保持不變；`--force` 也一樣。替換時先驗證目標身分／內容快照並把舊輸出搬到備份，**再對已搬走的備份物件 fstat 核對身分、marker 與快照**；不符就搬回並中止，不刪任何東西。提交失敗會嘗試安全復原；若 rollback 也失敗，報告會明確寫出舊輸出仍在哪個備份位置（不會佯稱已還原或刪除）。替換成功但舊輸出備份清理失敗時，會明確回報「新輸出已生效」與備份殘留位置，不會報成未替換。
 
 ### 錯誤訊息的三種來源
 
@@ -35,19 +50,20 @@ The Seed 的第一條規則是「先驗證，再執行」：區域裡只要有�
 需要 Python 3.11+ 與 PyYAML；稽核需要 The Seed SDK（the-seed 倉庫裡的 `sdk/python/`）。
 
 ```bash
-# 轉換 floor-001 與 floor-005，寫到一個新的（或空的）目錄，並以 Seed SDK 做嚴格稽核
-python systems/cardinal/convert_floors.py --only floor-001 floor-005 --out /path/to/seed-pack --seed-sdk /path/to/the-seed
+# 轉換 floor-001 與 floor-002，寫到一個新的（或空的）目錄，並以 Seed SDK 做嚴格稽核
+python systems/cardinal/convert_floors.py --only floor-001 floor-002 --out /path/to/seed-pack --seed-sdk /path/to/the-seed
 
 # 試試看某層的差異（不合格就逐條列出、什麼都不寫）
 python systems/cardinal/convert_floors.py --only floor-007 --out /path/to/seed-pack --seed-sdk /path/to/the-seed
 
 # 用 Seed 自己的工具看第一回合會送出的請求（不需要模型）
-cd /path/to/seed-pack && seed preview zones/floor-005
+cd /path/to/seed-pack && seed preview zones/floor-002
 ```
 
 - **找 SDK 的順序**：`--seed-sdk PATH` → 環境變數 `SEED_SDK` → `systems/cardinal/` 底下任何一個含有 `sdk/python/theseed-pack/src` 的子目錄（包含釘版副本 `systems/cardinal/seed/`）。都找不到時結束碼 2；只想看轉出來的檔案可以加 `--no-audit`（但沒有稽核就沒有裁判）。
+- **平台與來源開檔**：支援 `dir_fd` 的 POSIX 平台會從父目錄描述符逐層開啟來源與 manifest（`O_NOFOLLOW`、`O_NONBLOCK`、`O_NOCTTY` 並先 fstat 確認一般檔案，FIFO／裝置不會阻塞）。不支援 dir_fd 的平台（例如部分 Windows 環境）會退回路徑檢查＋末端 `O_NOFOLLOW`／非阻塞與一般檔案檢查，上層目錄被同時替換的競態保護較弱；這是已知的平台降級限制。
 - **結束碼**：`0` 所有要求的樓層都轉成功、且嚴格稽核通過（或在 `--no-audit` 下完整寫入）；`1` 有樓層被拒收，或稽核失敗；`2` 用法錯誤（參數、找不到 SDK、`--out` 不安全、寫入錯誤）。
-- **輸出安全**：`--out` 必須不存在或是空目錄；非空目錄只有在加了 `--force`、而且目錄裡有轉換器留下的 `.cardinal-converter` 標記檔時才會被替換。`--out` 不得含 `..` 路徑元件；`--out` 本身或裡面有任何符號連結就拒絕；`--out` 不能和 `floors/` 重疊。建立父目錄後與正式替換前都會重新驗證同一個已驗證的目標身分，不會把後來出現的既有未標記目錄當成可替換。替換在稽核通過後才發生；失敗時舊輸出原封不動。轉換器只讀 `floors/` 與 `world-pack.yaml`，從不修改它們。
+- **輸出安全**：`--out` 必須不存在或是空目錄；非空目錄只有在加了 `--force`、而且目錄裡有轉換器留下的 `.cardinal-converter` 標記檔時才會被替換。`--out` 不得含 `..` 路徑元件；`--out` 本身或裡面有任何符號連結就拒絕；`--out` 不能和 `floors/` 重疊。建立父目錄後、稽核後與正式替換前都會比對同一個目標身分與內容快照；搬移舊輸出後再驗證備份物件的身分／marker／快照，驗證不符就復原並中止，不會把後來出現的未標記目錄刪掉。替換在稽核通過後才發生；提交失敗時舊輸出保持原樣或依上述規則安全復原／回報備份位置（rollback 失敗時舊包可能只在備份位置，報告會寫明）。轉換器只讀 `floors/` 與 `world-pack.yaml`，從不修改它們。
 - **確定性**：同樣的輸入，輸出逐位元組相同（沒有時間戳記、鍵的順序固定；暫存目錄名不進輸出）。
 
 ## 3. 對照表：資料去了哪裡
@@ -141,7 +157,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 | `appears_when` | 僅結構化 `appears_when.requires_flags` | 不合法 → 拒收（`[source contract]`）；自然語言條件只留在 `boundaries` |
 | `persona.speech_style` | `persona.speech_style` | `[Seed required]` |
 | `persona.knowledge_scope.knows` | `knowledge_scope`（清單或 mapping 的 `knows`） | `[Seed required]` |
-| `persona.knowledge_scope.does_not_know` | 結構化 `does_not_know`，或 `boundaries` 中整句直接的無知陳述 | 引號／命令／條件／否定包裝／假裝／二三人稱不算；判不出就拒收 |
+| `persona.knowledge_scope.does_not_know` | 只接受結構化 `knowledge_scope.does_not_know`／`does_not_know`（及同義結構鍵） | `boundaries` 不推導；沒有就拒收並列出補資料訊息 |
 | `persona.values` | `values` | 選填 |
 | `persona.daily_routine` | `daily_routine` | 鍵必須是本區時段（預設四時段）；不符合的鍵收進 extras，至少一項有效 |
 | `persona.boundaries` | `boundaries` | 原文保留 |
@@ -186,7 +202,7 @@ python systems/cardinal/convert_floors.py --only floor-0XX --out /tmp/seed-0XX -
 - **任務分支互斥**：例如 floor-003《翡翠秘鑰》文字寫「選邊後不可更換」，來源 `world_flags_set` 同時宣告兩個陣營旗標，但沒有結構化 `flag_rules.excludes_flags`。轉出的 Seed 區域兩旗標都可被設定；strict 不會阻止——只有作者明確提供 `flag_rules.*.excludes_flags`（轉換器會原樣輸出）時引擎才會強制互斥。
 - **NPC 對話與交易限制**：`boundaries` 裡的「不賒帳」「任務完成後才打折」「只在某旗標後給情報」等文字保留在邊界與 extras；只有結構化 `appears_when` 會變成引擎登場門檻。若需要商品條件，應在未來支援的結構化欄位補寫，轉換器不會從文字推論。
 - **未機讀的任務狀態機、旗標 `trigger` 條件**：來源沒有提供結構化 `flag_rules` 時，旗標仍被宣告，但何時可成立由 Seed 規劃者依角色內容判斷，不由轉換器代寫條件。
-- **floor-003 的現況**：依 B1 規則，`npcs/npc-kizmel.md` 沒有結構化 `does_not_know`、`boundaries` 也沒有明示無知句，因此整層目前**被拒收**（缺知識盲區，待層主補）；不是繞過或代寫。這正是語意缺口要由來源層主補內容的例子。
+- **floor-003 的現況**：依 B1 規則，NPC 卡沒有結構化 `knowledge_scope.does_not_know`（`npcs/npc-kizmel.md` 等皆缺），因此整層目前**被拒收**（缺知識盲區，待層主補新格式欄位）；不是繞過或代寫。這正是語意缺口要由來源層主補內容的例子。
 
 ## 6. floor-001 目前的樣子
 

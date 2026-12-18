@@ -47,6 +47,10 @@ HAVE_DIR_FD = (hasattr(os, "O_DIRECTORY") and hasattr(os, "O_NOFOLLOW")
                and hasattr(os, "supports_dir_fd") and hasattr(os, "supports_fd")
                and os.open in os.supports_dir_fd and os.stat in os.supports_dir_fd
                and os.listdir in os.supports_fd)
+OPEN_FILE_FLAGS = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+                   | getattr(os, "O_NOCTTY", 0))
+OPEN_DIR_FLAGS = (os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+                  | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOCTTY", 0))
 MARKER = ".cardinal-converter"
 MARKER_TEXT = "created by systems/cardinal/convert_floors.py; --force may delete everything in this directory\n"
 SEED_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_\-]{0,63}\Z")
@@ -66,10 +70,6 @@ QUEST_TYPE_MAP = {
 SEED_REQUIRED = "[Seed required]"
 SOURCE_CONTRACT = "[source contract]"
 CONVERTER_LIMIT = "[converter limit]"
-DIRECT_IGNORANCE_PREFIXES = ("不知道", "不曉得", "沒見過", "未見過", "未曾見過", "未曾聽聞",
-                             "沒聽過", "未曾聽過", "不清楚", "不明白", "不了解", "不瞭解",
-                             "不記得", "無從得知", "不知曉")
-YAML_PARSE_ERRORS = (yaml.YAMLError, ValueError, TypeError)
 # Paths the Seed loader interprets at a zone or pack level. Preserved files must never land here.
 RESERVED_FILE_NAMES_ANY_DEPTH = ("world-pack.yaml", "environment.yaml")
 RESERVED_ROOT_FILE_NAMES = ("readme.md", "cardinal-extras.yaml")
@@ -112,50 +112,6 @@ def is_seed_name(v) -> bool:
 
 def is_number_pair(v) -> bool:           # [low, high]
     return isinstance(v, list) and len(v) == 2 and all(is_number(x) for x in v) and v[0] <= v[1]
-
-
-def direct_ignorance_sentence(value) -> bool:
-    """Conservative classifier for a boundary sentence that is itself a direct ignorance statement.
-
-    Only a subjectless or first-person opening ("不知道…", "我不知道…", "未曾見過…") is accepted; quotes,
-    commands, conditions, second/third-person subjects, negation wrappers and pretending are rejected.
-    Anything uncertain stays out of does_not_know and the card is refused for the author to fill explicitly.
-    """
-    if not isinstance(value, str):
-        return False
-    s = value.strip()
-    if not s:
-        return False
-    body = s.rstrip("。.")
-    if not body:
-        return False
-    stem = body[1:] if body.startswith("我") else body
-    prefix = next((p for p in DIRECT_IGNORANCE_PREFIXES if stem.startswith(p)), None)
-    if prefix is None:
-        return False
-    if not stem[len(prefix):].strip():
-        return False
-    if any(q in s for q in ('"', "'", "`", "「", "」", "『", "』", "“", "”", "‘", "’")):
-        return False
-    if any(ch in s for ch in "，,；;：:（）()\n\r"):
-        return False
-    for word in ("不得", "禁止", "不要", "不可", "不許", "不准", "嚴禁", "勿"):
-        if word in s:
-            return False
-    for word in ("若", "如果", "假如", "假設", "要是", "倘若", "萬一", "一旦"):
-        if word in s:
-            return False
-    if re.search(r"當.*時", s):
-        return False
-    for word in ("不是", "並非", "并非", "不代表", "不等於", "不等于", "未必"):
-        if word in s:
-            return False
-    for word in ("假裝", "假稱", "佯裝", "裝作", "謊稱", "宣稱", "假託"):
-        if word in s:
-            return False
-    if re.search(r"你|妳|您|玩家|她|(?<!其)他", s):
-        return False
-    return True
 
 
 @dataclass(frozen=True)
@@ -290,15 +246,13 @@ def _read_fd(fd: int) -> bytes:
 
 def _open_read_beneath(path: Path) -> int:
     """Open a regular candidate by name beneath its opened parent descriptor where the platform supports it."""
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     if HAVE_DIR_FD:
-        parent_flags = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
-        parent_fd = os.open(path.parent, parent_flags)
+        parent_fd = os.open(path.parent, OPEN_DIR_FLAGS)
         try:
-            return os.open(path.name, flags, dir_fd=parent_fd)
+            return os.open(path.name, OPEN_FILE_FLAGS, dir_fd=parent_fd)
         finally:
             os.close(parent_fd)
-    return os.open(path, flags)
+    return os.open(path, OPEN_FILE_FLAGS)
 
 
 def read_text(path: Path) -> str:
@@ -346,6 +300,32 @@ class StrictLoader(yaml.SafeLoader):
 
 def load_yaml(text: str):
     return yaml.load(text, Loader=StrictLoader)
+
+
+def parse_yaml_diag(text: str):
+    """One parsing boundary for untrusted input: any constructor exception becomes (None, error-name)."""
+    try:
+        return load_yaml(text), None
+    except Exception as e:          # PyYAML tags can raise AttributeError/IndexError/ValueError/TypeError too
+        return None, type(e).__name__
+
+
+def split_yaml_blocks(body: str):
+    """Line-based ```yaml fence scanner; empty blocks are valid and consume only their own closing fence."""
+    lines = body.splitlines()
+    blocks = []
+    buf = None
+    for line in lines:
+        if buf is None:
+            if re.fullmatch(r"```yaml[ \t]*", line):
+                buf = []
+            continue
+        if re.fullmatch(r"```[ \t]*", line):
+            blocks.append("\n".join(buf))
+            buf = None
+        else:
+            buf.append(line)
+    return blocks
 
 
 def check_weather(env: dict, out: list[str]) -> None:
@@ -589,8 +569,7 @@ def _walk_dir_fd(dir_fd: int, rel: str, floor: Floor) -> None:
             continue
         if stat.S_ISDIR(st.st_mode):
             try:
-                child_fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0),
-                                   dir_fd=dir_fd)
+                child_fd = os.open(name, OPEN_DIR_FLAGS, dir_fd=dir_fd)
             except OSError as e:
                 floor.differences.append(f"{CONVERTER_LIMIT} {child}: cannot be read ({e.strerror or type(e).__name__})")
                 continue
@@ -600,7 +579,7 @@ def _walk_dir_fd(dir_fd: int, rel: str, floor: Floor) -> None:
                 os.close(child_fd)
         elif stat.S_ISREG(st.st_mode):
             try:
-                file_fd = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=dir_fd)
+                file_fd = os.open(name, OPEN_FILE_FLAGS, dir_fd=dir_fd)
             except OSError as e:
                 floor.differences.append(f"{CONVERTER_LIMIT} {child}: cannot be read ({e.strerror or type(e).__name__})")
                 continue
@@ -664,7 +643,7 @@ def _preserve_path(entry: Path, rel: str, floor: Floor) -> None:
         _walk_dir_path(entry, rel, floor)
         return
     try:
-        dir_fd = os.open(entry, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0))
+        dir_fd = os.open(entry, OPEN_DIR_FLAGS)
     except OSError as e:
         floor.differences.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({e.strerror or type(e).__name__})")
         return
@@ -729,26 +708,176 @@ def _check_floor_output(floor: Floor) -> None:
                 break
 
 
-def read_floor(path: Path) -> Floor:
-    """Read one floor; `differences` holds only blocking errors. Extra files/fields go to `extras`."""
-    floor = Floor(name=path.name, path=path)
-    diff = floor.differences
-    m = FLOOR_DIR.match(path.name)
-    if not m:
-        diff.append(f"{SOURCE_CONTRACT} {path.name}: the directory name must be floor-NNN")
-    if path.is_symlink() or not path.is_dir():
-        diff.append(f"{SOURCE_CONTRACT} {path.name}: must be a directory, not a link")
-        return floor
+def _read_all_at(parent_fd: int, name: str, rel: str, diff: list[str]) -> bytes | None:
+    try:
+        fd = os.open(name, OPEN_FILE_FLAGS, dir_fd=parent_fd)
+    except OSError as e:
+        diff.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({e.strerror or type(e).__name__})")
+        return None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            diff.append(f"{CONVERTER_LIMIT} {rel}: must be a regular file, not a link or special file")
+            return None
+        return _read_fd(fd)
+    except OSError as e:
+        diff.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({e.strerror or type(e).__name__})")
+        return None
+    finally:
+        os.close(fd)
 
-    npc_paths: list[Path] = []
-    quest_paths: list[Path] = []
+
+def _decode_source(raw: bytes, rel: str, diff: list[str]) -> str | None:
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        diff.append(f"{SOURCE_CONTRACT} {rel}: cannot be decoded (UnicodeDecodeError)")
+        return None
+
+
+def _scan_floor_fd(path: Path, floor: Floor) -> dict:
+    """Read the floor tree from one opened floor descriptor; every nested open is descriptor-relative."""
+    diff = floor.differences
+    scan = {"readme": None, "env": None, "npcs": [], "quests": [], "passthrough": {}, "present": set()}
+    try:
+        root_fd = os.open(path.parent, OPEN_DIR_FLAGS)
+    except OSError as e:
+        diff.append(f"{CONVERTER_LIMIT} {path.name}: cannot be opened ({e.strerror or type(e).__name__})")
+        return scan
+    try:
+        try:
+            floor_fd = os.open(path.name, OPEN_DIR_FLAGS, dir_fd=root_fd)
+        except OSError as e:
+            diff.append(f"{CONVERTER_LIMIT} {path.name}: cannot be opened ({e.strerror or type(e).__name__})")
+            return scan
+    finally:
+        os.close(root_fd)
+    try:
+        try:
+            names = sorted(os.listdir(floor_fd))
+        except OSError as e:
+            diff.append(f"{CONVERTER_LIMIT} {path.name}: cannot be listed ({e.strerror or type(e).__name__})")
+            return scan
+        for name in names:
+            rel = name
+            scan["present"].add(name)
+            try:
+                st = os.stat(name, dir_fd=floor_fd, follow_symlinks=False)
+            except OSError as e:
+                diff.append(f"{CONVERTER_LIMIT} {rel}: cannot be inspected ({e.strerror or type(e).__name__})")
+                continue
+            if stat.S_ISLNK(st.st_mode):
+                diff.append(f"{CONVERTER_LIMIT} {rel}: a link (this converter reads no links)")
+                continue
+            if name in IGNORED_DIRS:
+                if not stat.S_ISDIR(st.st_mode):
+                    diff.append(f"{SOURCE_CONTRACT} {rel}: must be a directory")
+                continue
+            if name in ("npcs", "quests"):
+                if not stat.S_ISDIR(st.st_mode):
+                    diff.append(f"{SOURCE_CONTRACT} {rel}: must be a directory")
+                    continue
+                try:
+                    child_fd = os.open(name, OPEN_DIR_FLAGS, dir_fd=floor_fd)
+                except OSError as e:
+                    diff.append(f"{CONVERTER_LIMIT} {rel}/: cannot be read ({e.strerror or type(e).__name__})")
+                    continue
+                try:
+                    try:
+                        child_names = sorted(os.listdir(child_fd))
+                    except OSError as e:
+                        diff.append(f"{CONVERTER_LIMIT} {rel}/: cannot be listed ({e.strerror or type(e).__name__})")
+                        continue
+                    for cname in child_names:
+                        crel = f"{rel}/{cname}"
+                        try:
+                            cst = os.stat(cname, dir_fd=child_fd, follow_symlinks=False)
+                        except OSError as e:
+                            diff.append(f"{CONVERTER_LIMIT} {crel}: cannot be inspected "
+                                        f"({e.strerror or type(e).__name__})")
+                            continue
+                        if stat.S_ISLNK(cst.st_mode):
+                            diff.append(f"{CONVERTER_LIMIT} {crel}: a link (this converter reads no links)")
+                        elif stat.S_ISDIR(cst.st_mode):
+                            try:
+                                grand_fd = os.open(cname, OPEN_DIR_FLAGS, dir_fd=child_fd)
+                            except OSError as e:
+                                diff.append(f"{CONVERTER_LIMIT} {crel}: cannot be read "
+                                            f"({e.strerror or type(e).__name__})")
+                                continue
+                            try:
+                                _walk_dir_fd(grand_fd, crel, floor)
+                            finally:
+                                os.close(grand_fd)
+                        elif stat.S_ISREG(cst.st_mode):
+                            raw = _read_all_at(child_fd, cname, crel, diff)
+                            if raw is None:
+                                continue
+                            if cname.endswith(".md"):
+                                text = _decode_source(raw, crel, diff)
+                                if text is not None:
+                                    scan["npcs" if rel == "npcs" else "quests"].append(
+                                        (path / rel / cname, text))
+                            else:
+                                floor.preserved[crel] = raw
+                                floor.extras.append(f"{crel}: copied unchanged")
+                        else:
+                            diff.append(f"{CONVERTER_LIMIT} {crel}: not a regular file or directory")
+                finally:
+                    os.close(child_fd)
+                continue
+            if name in REQUIRED_FILES or name in PASSTHROUGH:
+                if not stat.S_ISREG(st.st_mode):
+                    diff.append(f"{SOURCE_CONTRACT} {rel}: must be a regular file")
+                    continue
+                raw = _read_all_at(floor_fd, name, rel, diff)
+                if raw is None:
+                    continue
+                if name in PASSTHROUGH:
+                    scan["passthrough"][name] = raw
+                else:
+                    text = _decode_source(raw, rel, diff)
+                    if text is not None:
+                        scan["readme" if name == "README.md" else "env"] = text
+                continue
+            if stat.S_ISDIR(st.st_mode):
+                try:
+                    child_fd = os.open(name, OPEN_DIR_FLAGS, dir_fd=floor_fd)
+                except OSError as e:
+                    diff.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({e.strerror or type(e).__name__})")
+                    continue
+                try:
+                    _walk_dir_fd(child_fd, rel, floor)
+                finally:
+                    os.close(child_fd)
+            elif stat.S_ISREG(st.st_mode):
+                raw = _read_all_at(floor_fd, name, rel, diff)
+                if raw is not None:
+                    floor.preserved[rel] = raw
+                    floor.extras.append(f"{rel}: copied unchanged")
+            else:
+                diff.append(f"{CONVERTER_LIMIT} {rel}: not a regular file or directory")
+        for name in REQUIRED_FILES:
+            if name not in scan["present"]:
+                tag = SEED_REQUIRED if name == "environment.yaml" else SOURCE_CONTRACT
+                diff.append(f"{tag} {name}: missing")
+    finally:
+        os.close(floor_fd)
+    return scan
+
+
+def _scan_floor_path(path: Path, floor: Floor) -> dict:
+    """Path-based fallback for platforms without descriptor-relative calls."""
+    diff = floor.differences
+    scan = {"readme": None, "env": None, "npcs": [], "quests": [], "passthrough": {}, "present": set()}
     try:
         top_entries = sorted(path.iterdir(), key=lambda p: p.name)
     except OSError as e:
         diff.append(f"{CONVERTER_LIMIT} {path.name}: cannot be listed ({e.strerror or type(e).__name__})")
-        return floor
+        return scan
     for entry in top_entries:
         rel = entry.name
+        scan["present"].add(rel)
         if entry.is_symlink():
             diff.append(f"{CONVERTER_LIMIT} {rel}: a link (this converter reads no links)")
             continue
@@ -769,45 +898,70 @@ def read_floor(path: Path) -> Floor:
                 crel = f"{rel}/{child.name}"
                 if child.is_symlink():
                     diff.append(f"{CONVERTER_LIMIT} {crel}: a link (this converter reads no links)")
-                elif child.is_file() and child.suffix == ".md":
-                    (npc_paths if rel == "npcs" else quest_paths).append(child)
-                elif child.is_file():
-                    data = read_bytes_safe(child, crel, diff)
-                    if data is not None:
-                        floor.preserved[crel] = data
-                        floor.extras.append(f"{crel}: copied unchanged")
                 elif child.is_dir():
                     _preserve_path(child, crel, floor)
+                elif child.is_file():
+                    raw = read_bytes_safe(child, crel, diff)
+                    if raw is None:
+                        continue
+                    if child.suffix == ".md":
+                        text = _decode_source(raw, crel, diff)
+                        if text is not None:
+                            scan["npcs" if rel == "npcs" else "quests"].append((child, text))
+                    else:
+                        floor.preserved[crel] = raw
+                        floor.extras.append(f"{crel}: copied unchanged")
                 else:
                     diff.append(f"{CONVERTER_LIMIT} {crel}: not a regular file or directory")
             continue
         if rel in REQUIRED_FILES or rel in PASSTHROUGH:
             if not entry.is_file():
                 diff.append(f"{SOURCE_CONTRACT} {rel}: must be a regular file")
+                continue
+            raw = read_bytes_safe(entry, rel, diff)
+            if raw is None:
+                continue
+            if rel in PASSTHROUGH:
+                scan["passthrough"][rel] = raw
+            else:
+                text = _decode_source(raw, rel, diff)
+                if text is not None:
+                    scan["readme" if rel == "README.md" else "env"] = text
             continue
         _preserve_path(entry, rel, floor)
-
     for name in REQUIRED_FILES:
         if not (path / name).exists():
             tag = SEED_REQUIRED if name == "environment.yaml" else SOURCE_CONTRACT
             diff.append(f"{tag} {name}: missing")
+    return scan
 
-    readme = path / "README.md"
-    if readme.is_file() and not readme.is_symlink():
+
+def read_floor(path: Path) -> Floor:
+    """Read one floor; `differences` holds only blocking errors. Extra files/fields go to `extras`."""
+    floor = Floor(name=path.name, path=path)
+    diff = floor.differences
+    m = FLOOR_DIR.match(path.name)
+    if not m:
+        diff.append(f"{SOURCE_CONTRACT} {path.name}: the directory name must be floor-NNN")
+    if path.is_symlink() or not path.is_dir():
+        diff.append(f"{SOURCE_CONTRACT} {path.name}: must be a directory, not a link")
+        return floor
+
+    scan = _scan_floor_fd(path, floor) if HAVE_DIR_FD else _scan_floor_path(path, floor)
+    floor.passthrough.update(scan["passthrough"])
+
+    if scan["readme"] is not None:
         try:
-            front, floor.body = split_frontmatter(read_text(readme))
-        except OSError as e:
-            diff.append(f"{SOURCE_CONTRACT} README.md: cannot be read ({e.strerror or type(e).__name__})")
-        except (ValueError, UnicodeDecodeError) as e:
+            front, floor.body = split_frontmatter(scan["readme"])
+        except ValueError as e:
             diff.append(f"{SOURCE_CONTRACT} README.md: cannot be read ({type(e).__name__})")
         else:
             if front is None:
                 diff.append(f"{SOURCE_CONTRACT} README.md: no frontmatter (--- lines)")
             else:
-                try:
-                    meta = load_yaml(front)
-                except YAML_PARSE_ERRORS as e:
-                    diff.append(f"{SOURCE_CONTRACT} README.md: does not parse ({type(e).__name__})")
+                meta, parse_error = parse_yaml_diag(front)
+                if parse_error:
+                    diff.append(f"{SOURCE_CONTRACT} README.md: does not parse ({parse_error})")
                 else:
                     if meta is None:
                         meta = {}
@@ -822,14 +976,10 @@ def read_floor(path: Path) -> Floor:
                     _add_extras(floor, "README.md", extra)
             check_readme_body(floor.body, diff)
 
-    env = path / "environment.yaml"
-    if env.is_file() and not env.is_symlink():
-        try:
-            env_data = load_yaml(read_text(env))
-        except OSError as e:
-            diff.append(f"{SOURCE_CONTRACT} environment.yaml: cannot be read ({e.strerror or type(e).__name__})")
-        except (UnicodeDecodeError, *YAML_PARSE_ERRORS) as e:
-            diff.append(f"{SOURCE_CONTRACT} environment.yaml: does not parse ({type(e).__name__})")
+    if scan["env"] is not None:
+        env_data, parse_error = parse_yaml_diag(scan["env"])
+        if parse_error:
+            diff.append(f"{SOURCE_CONTRACT} environment.yaml: does not parse ({parse_error})")
         else:
             if env_data is None:
                 env_data = {}
@@ -863,27 +1013,21 @@ def read_floor(path: Path) -> Floor:
         if wrong:
             diff.append(f"{SOURCE_CONTRACT} floor: README.md and environment.yaml must both say floor: {number}")
 
-    for npc in npc_paths:
+    for npc, text in scan["npcs"]:
         errors: list[str] = []
-        data = convert_npc(floor, npc, errors)
+        data = convert_npc(floor, npc, errors, text=text)
         if errors:
             diff.extend(errors)
         elif data is not None:
             floor.generated_npcs[f"npcs/{npc.name}"] = data
-    for quest in quest_paths:
+    for quest, text in scan["quests"]:
         errors = []
-        data = convert_quest(floor, quest, errors)
+        data = convert_quest(floor, quest, errors, text=text)
         if errors:
             diff.extend(errors)
         elif data is not None:
             floor.generated_quests[f"quests/{quest.name}"] = data
 
-    for name in PASSTHROUGH:
-        p = path / name
-        if p.is_file() and not p.is_symlink():
-            data = read_bytes_safe(p, name, diff)
-            if data is not None:
-                floor.passthrough[name] = data
     _check_floor_output(floor)
     return floor
 
@@ -916,58 +1060,55 @@ def _explicit_text_list(value, rel: str, label: str, errors: list[str]) -> list[
     return list(value)
 
 
-def convert_npc(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
+def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = None) -> bytes | None:
     """Turn a floor npcs/*.md dossier (frontmatter + one ```yaml persona block) into a Seed NPC card."""
     rel = f"npcs/{path.name}"
-    try:
-        text = read_text(path)
-    except (OSError, ValueError, UnicodeDecodeError) as e:
-        errors.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({type(e).__name__})")
-        return None
+    if text is None:
+        try:
+            text = read_text(path)
+        except (OSError, ValueError, UnicodeDecodeError) as e:
+            errors.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({type(e).__name__})")
+            return None
     front, body = split_frontmatter(text)
     if front is None:
         errors.append(f"{SOURCE_CONTRACT} {rel}: no frontmatter (--- lines); "
                       "expected character_id/name_zh and a persona yaml block")
         return None
-    try:
-        meta = load_yaml(front) or {}
-    except YAML_PARSE_ERRORS as e:
-        errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter does not parse ({type(e).__name__})")
+    meta, parse_error = parse_yaml_diag(front)
+    if parse_error:
+        errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter does not parse ({parse_error})")
         return None
+    if meta is None:
+        meta = {}
     if not isinstance(meta, dict):
         errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter must be a mapping")
         return None
 
     normalized_body = body.replace("\r\n", "\n").replace("\r", "\n")
-    matches = list(YAML_BLOCK.finditer(normalized_body))
-    if not matches:
+    raw_blocks = split_yaml_blocks(normalized_body)
+    if not raw_blocks:
         errors.append(f"{CONVERTER_LIMIT} {rel}: must contain a ```yaml block with persona (found 0 yaml blocks)")
         return None
     candidates = []
     other_blocks = []
     parse_errors = []
-    for block_no, match in enumerate(matches, 1):
-        raw_block = match.group(1)
-        parse_error = None
-        try:
-            parsed = load_yaml(raw_block)
-        except YAML_PARSE_ERRORS as e:
-            parsed = None
-            parse_error = type(e).__name__
-            parse_errors.append((block_no, parse_error))
+    for block_no, raw_block in enumerate(raw_blocks, 1):
+        parsed, block_parse_error = parse_yaml_diag(raw_block)
+        if block_parse_error:
+            parse_errors.append((block_no, block_parse_error))
         if isinstance(parsed, dict) and isinstance(parsed.get("persona"), dict):
             candidates.append((block_no, parsed, raw_block))
         else:
             record = {"block": block_no, "raw": raw_block}
-            if parse_error:
-                record["parse_error"] = parse_error
+            if block_parse_error:
+                record["parse_error"] = block_parse_error
             other_blocks.append(record)
     if not candidates:
         for block_no, err in parse_errors:
             errors.append(f"{SOURCE_CONTRACT} {rel}: yaml block {block_no} does not parse ({err})")
         if not parse_errors:
             errors.append(f"{CONVERTER_LIMIT} {rel}: no yaml block holds a persona mapping "
-                          f"(found {len(matches)} yaml blocks)")
+                          f"(found {len(raw_blocks)} yaml blocks)")
         return None
     if len(candidates) > 1:
         errors.append(f"{CONVERTER_LIMIT} {rel}: more than one yaml block holds a persona mapping "
@@ -995,6 +1136,8 @@ def convert_npc(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
         errors.append(f"{SOURCE_CONTRACT} {rel}: is_ai_npc must be true or false")
     if "height_m" in meta and not is_number(meta.get("height_m")):
         errors.append(f"{SOURCE_CONTRACT} {rel}: height_m must be a number")
+    if "name_en" in meta and not is_text(meta.get("name_en")):
+        errors.append(f"{SOURCE_CONTRACT} {rel}: name_en must be text")
 
     speech = persona_src.get("speech_style")
     if not is_text(speech):
@@ -1003,7 +1146,7 @@ def convert_npc(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
     ks = persona_src.get("knowledge_scope")
     knows: list[str] = []
     does_not: list[str] = []
-    explicit_does_not = None
+    structured_does_not: list[tuple[str, list[str]]] = []
     if isinstance(ks, dict):
         if "knows" in ks:
             explicit_knows = _explicit_text_list(ks.get("knows"), rel, "persona.knowledge_scope.knows", errors)
@@ -1011,13 +1154,13 @@ def convert_npc(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
         else:
             errors.append(f"{SEED_REQUIRED} {rel}: persona.knowledge_scope.knows is missing (Seed requires it)")
         if "does_not_know" in ks:
-            explicit_does_not = _explicit_text_list(
-                ks.get("does_not_know"), rel, "persona.knowledge_scope.does_not_know", errors)
-            if explicit_does_not:
-                does_not = explicit_does_not
+            values = _explicit_text_list(ks.get("does_not_know"), rel,
+                                         "persona.knowledge_scope.does_not_know", errors)
+            if values:
+                structured_does_not.append(("knowledge_scope.does_not_know", values))
     elif isinstance(ks, list):
         if ks and all(is_text(x) for x in ks):
-            # This is the author's positive knowledge list; do not filter it by guessing at words.
+            # This is the author's positive knowledge list; never infer does_not_know from it.
             knows = list(ks)
         else:
             errors.append(f"{SOURCE_CONTRACT} {rel}: persona.knowledge_scope list must contain only text")
@@ -1028,26 +1171,23 @@ def convert_npc(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
         errors.append(f"{SEED_REQUIRED} {rel}: persona.knowledge_scope.knows is missing or empty "
                       "(Seed requires it)")
 
-    if "does_not_know" in persona_src:
-        top_level_does_not = _explicit_text_list(
-            persona_src.get("does_not_know"), rel, "persona.does_not_know", errors)
-        if top_level_does_not is not None:
-            if explicit_does_not is not None and top_level_does_not != explicit_does_not:
-                errors.append(f"{SOURCE_CONTRACT} {rel}: knowledge_scope.does_not_know and does_not_know disagree")
-            elif explicit_does_not is None:
-                explicit_does_not = top_level_does_not
-                does_not = top_level_does_not
+    for key in ("does_not_know", "knowledge_boundaries", "knowledge_boundary", "unknown_scope"):
+        if key in persona_src:
+            values = _explicit_text_list(persona_src.get(key), rel, f"persona.{key}", errors)
+            if values:
+                structured_does_not.append((f"persona.{key}", values))
+    if structured_does_not:
+        _, first_values = structured_does_not[0]
+        if any(values != first_values for _, values in structured_does_not[1:]):
+            errors.append(f"{SOURCE_CONTRACT} {rel}: structured does_not_know fields disagree; "
+                          "refusing to choose one")
+        else:
+            does_not = first_values
+    else:
+        errors.append(f"{SEED_REQUIRED} {rel}: NPC 沒有結構化 knowledge_scope.does_not_know；"
+                      "請層主在新格式的 NPC 卡加上這個欄位")
 
     boundaries = _text_list(persona_src.get("boundaries")) if "boundaries" in persona_src else []
-    if explicit_does_not is None:
-        # Only a boundary sentence that is itself a direct, first-person/no-subject ignorance statement may
-        # become does_not_know. Commands, conditions, quotes, second/third-person subjects, double negation
-        # and pretend statements stay out; when nothing is certain, refuse for the author to add the field.
-        does_not = list(dict.fromkeys(b for b in boundaries if direct_ignorance_sentence(b)))
-        if not does_not:
-            errors.append(f"{SEED_REQUIRED} {rel}: persona.knowledge_scope.does_not_know is missing and no "
-                          "boundary sentence directly states the NPC does not know something; add explicit "
-                          "knowledge limits to the source card")
 
     routine_src = persona_src.get("daily_routine")
     routine: dict[str, str] = {}
@@ -1109,8 +1249,9 @@ def convert_npc(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
     block_extra = {k: v for k, v in block.items() if k != "persona"}
     if block_extra:
         extra["yaml_block"] = block_extra
-    used_persona = {"speech_style", "knowledge_scope", "does_not_know", "values", "daily_routine",
-                    "boundaries", "appears_when"}
+    used_persona = {"speech_style", "knowledge_scope", "does_not_know", "knowledge_boundaries",
+                    "knowledge_boundary", "unknown_scope", "values", "daily_routine", "boundaries",
+                    "appears_when"}
     persona_extra = {k: v for k, v in persona_src.items() if k not in used_persona}
     if isinstance(ks, dict):
         ks_extra = {k: v for k, v in ks.items() if k not in ("knows", "does_not_know")}
@@ -1175,7 +1316,7 @@ def _validate_flag_rules(value, rel: str, errors: list[str]) -> list[str]:
         if not isinstance(rule, dict):
             errors.append(f"{SOURCE_CONTRACT} {rel}: flag_rules.{name}: must be a mapping")
             continue
-        unknown = sorted(set(rule) - allowed)
+        unknown = sorted(set(rule) - allowed, key=str)
         if unknown:
             errors.append(f"{SOURCE_CONTRACT} {rel}: flag_rules.{name}: unknown keys {', '.join(map(str, unknown))}")
         for key in ("requires_flags", "excludes_flags", "phases", "npc_present"):
@@ -1189,31 +1330,39 @@ def _validate_flag_rules(value, rel: str, errors: list[str]) -> list[str]:
     return flags
 
 
-def convert_quest(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
+def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None = None) -> bytes | None:
     """Turn a floor quests/*.md (frontmatter + body) into a Seed quest file."""
     rel = f"quests/{path.name}"
-    try:
-        text = read_text(path)
-    except (OSError, ValueError, UnicodeDecodeError) as e:
-        errors.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({type(e).__name__})")
-        return None
+    if text is None:
+        try:
+            text = read_text(path)
+        except (OSError, ValueError, UnicodeDecodeError) as e:
+            errors.append(f"{CONVERTER_LIMIT} {rel}: cannot be read ({type(e).__name__})")
+            return None
     front, body = split_frontmatter(text)
     if front is None:
         errors.append(f"{SOURCE_CONTRACT} {rel}: no frontmatter (Seed quests need frontmatter)")
         return None
-    try:
-        meta = load_yaml(front) or {}
-    except YAML_PARSE_ERRORS as e:
-        errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter does not parse ({type(e).__name__})")
+    meta, parse_error = parse_yaml_diag(front)
+    if parse_error:
+        errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter does not parse ({parse_error})")
         return None
+    if meta is None:
+        meta = {}
     if not isinstance(meta, dict):
         errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter must be a mapping")
         return None
 
     out_meta: dict = {}
-    qid = meta.get("quest_id")
-    if is_text(qid):
-        out_meta["quest_id"] = qid
+    if "quest_id" in meta:
+        qid = meta.get("quest_id")
+        if not is_text(qid):
+            errors.append(f"{SOURCE_CONTRACT} {rel}: quest_id must be text")
+        else:
+            out_meta["quest_id"] = qid
+    for title_key in ("title_zh", "title", "name_zh", "name"):
+        if title_key in meta and not is_text(meta.get(title_key)):
+            errors.append(f"{SOURCE_CONTRACT} {rel}: {title_key} must be text")
     title = next((meta[k] for k in ("title_zh", "title", "name_zh", "name") if is_text(meta.get(k))), None)
     if title:
         out_meta["title"] = title
@@ -1245,11 +1394,14 @@ def convert_quest(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
     elif is_text(env_zone):
         out_meta["zone_id"] = env_zone
 
-    raw_level = meta.get("recommended_level")
-    if is_int(raw_level) and raw_level >= 0:
-        out_meta["recommended_level"] = raw_level
-    elif isinstance(raw_level, str) and raw_level.strip().isdigit():
-        out_meta["recommended_level"] = int(raw_level.strip())
+    if "recommended_level" in meta:
+        raw_level = meta.get("recommended_level")
+        if is_int(raw_level) and raw_level >= 0:
+            out_meta["recommended_level"] = raw_level
+        elif isinstance(raw_level, str) and re.fullmatch(r"[0-9]+", raw_level.strip()):
+            out_meta["recommended_level"] = int(raw_level.strip())
+        else:
+            errors.append(f"{SOURCE_CONTRACT} {rel}: recommended_level must be an ASCII integer >= 0")
     if "repeatable" in meta:
         if isinstance(meta.get("repeatable"), bool):
             out_meta["repeatable"] = meta["repeatable"]
@@ -1299,8 +1451,6 @@ def convert_quest(floor: Floor, path: Path, errors: list[str]) -> bytes | None:
     fm_extra = {k: v for k, v in meta.items() if k not in used}
     if type_key and not mapped_type and type_raw is not None:
         fm_extra[type_key] = type_raw
-    if "recommended_level" in meta and "recommended_level" not in out_meta:
-        fm_extra["recommended_level"] = meta["recommended_level"]
     if fm_extra:
         extra["frontmatter"] = fm_extra
     _add_extras(floor, rel, extra)
@@ -1478,6 +1628,13 @@ class OutputCommitError(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class OutTarget:
+    identity: tuple[int, int]
+    fingerprint: tuple
+    marker: bool
+
+
 def _dir_identity(path: Path) -> tuple[int, int]:
     st = os.stat(path, follow_symlinks=False)
     if not stat.S_ISDIR(st.st_mode):
@@ -1485,9 +1642,34 @@ def _dir_identity(path: Path) -> tuple[int, int]:
     return (st.st_dev, st.st_ino)
 
 
-def check_out(out: Path, floors_dir: Path, force: bool) -> tuple[int, int] | None:
+def _tree_fingerprint(root: Path) -> tuple:
+    """Cheap content/metadata snapshot used to detect files added or changed after validation."""
+    items = []
+
+    def on_error(e: OSError) -> None:
+        raise e
+
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False, onerror=on_error):
+        dirnames.sort()
+        filenames.sort()
+        base = Path(dirpath)
+        for name in dirnames + filenames:
+            child = base / name
+            st = os.lstat(child)
+            items.append((child.relative_to(root).as_posix(), stat.S_IFMT(st.st_mode), st.st_size,
+                          st.st_mtime_ns, st.st_ino))
+    items.sort(key=lambda item: item[0])
+    return tuple(items)
+
+
+def _out_target(out: Path, entries: list) -> OutTarget:
+    marker = (out / MARKER).is_file() and not (out / MARKER).is_symlink()
+    return OutTarget(_dir_identity(out), _tree_fingerprint(out), marker and bool(entries))
+
+
+def check_out(out: Path, floors_dir: Path, force: bool) -> OutTarget | None:
     """Refuse an --out that is a link, holds a link, lies inside floors/, or is not ours; never modifies it.
-    Returns the directory identity to re-check before committing, or None when the path does not exist yet."""
+    Returns the directory snapshot to re-check before committing, or None when the path does not exist yet."""
     if out.is_symlink():
         raise UnsafeOutput(f"{out} is a symbolic link")
     resolved, floors_resolved = out.resolve(), floors_dir.resolve()
@@ -1497,7 +1679,6 @@ def check_out(out: Path, floors_dir: Path, force: bool) -> tuple[int, int] | Non
         return None
     if not out.is_dir():
         raise UnsafeOutput(f"{out} exists and is not a directory")
-    identity = _dir_identity(out)
 
     def on_walk_error(e: OSError) -> None:
         raise UnsafeOutput(f"{out}: cannot be inspected ({e.strerror or type(e).__name__})")
@@ -1508,79 +1689,135 @@ def check_out(out: Path, floors_dir: Path, force: bool) -> tuple[int, int] | Non
                 raise UnsafeOutput(f"{os.path.join(dirpath, name)} is a symbolic link; refusing to touch {out}")
     entries = list(out.iterdir())
     if not entries:
-        return identity
-    marker = out / MARKER
+        return _out_target(out, entries)
     if not force:
         raise UnsafeOutput(f"{out} is not empty (use --force to replace an earlier output of this converter)")
-    if not (marker.is_file() and not marker.is_symlink()):
+    if not ((out / MARKER).is_file() and not (out / MARKER).is_symlink()):
         raise UnsafeOutput(f"{out} is not empty and was not created by this converter (no {MARKER}); not touching it")
-    return identity
+    return _out_target(out, entries)
 
 
-def revalidate_out(out: Path, expected: tuple[int, int] | None, floors_dir: Path, force: bool) -> None:
-    """Re-check that the output target is still the same thing validated before the temporary work began."""
+def revalidate_out(out: Path, expected: OutTarget | None, floors_dir: Path, force: bool) -> None:
+    """Re-check that the output target still matches the exact snapshot validated earlier."""
     if expected is None:
         if os.path.lexists(out):
             raise UnsafeOutput(f"{out} appeared after validation; refusing to replace an unvalidated path")
         return
     if out.is_symlink() or not os.path.lexists(out):
         raise UnsafeOutput(f"{out} disappeared or became a link before replacement")
-    if _dir_identity(out) != expected:
-        raise UnsafeOutput(f"{out} changed identity before replacement; refusing to replace it")
-    check_out(out, floors_dir, force)
+    current = check_out(out, floors_dir, force)
+    if current != expected:
+        raise UnsafeOutput(f"{out} changed after validation (identity, contents or marker); refusing to replace it")
 
 
-_CAPTURE_EXPECTED = object()
+def _open_parent_dir(out: Path):
+    if not HAVE_DIR_FD:
+        return None
+    return os.open(out.parent, OPEN_DIR_FLAGS)
 
 
-def replace_out(temp: Path, out: Path, expected=_CAPTURE_EXPECTED):
-    """Swap the completed temporary pack into place. Returns a warning when commit succeeded but backup cleanup failed.
-    Raises OutputCommitError when the swap (or its rollback) failed and the caller must report that the output was
-    not replaced (or where the old output remains)."""
-    if expected is _CAPTURE_EXPECTED:
-        expected = _dir_identity(out) if os.path.lexists(out) else None
-    if expected is None:
-        if os.path.lexists(out):
-            raise UnsafeOutput(f"{out} appeared before replacement; refusing to replace an unvalidated path")
+def _move_name(src_name: str, dst_name: str, out: Path, parent_fd) -> None:
+    if HAVE_DIR_FD and parent_fd is not None:
+        os.replace(src_name, dst_name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
     else:
+        os.replace(out.parent / src_name, out.parent / dst_name)
+
+
+def _marker_in_dir(root: Path) -> bool:
+    marker = root / MARKER
+    return marker.is_file() and not marker.is_symlink()
+
+
+def _backup_state(backup_name: str, backup_path: Path, parent_fd):
+    st = (os.stat(backup_name, dir_fd=parent_fd, follow_symlinks=False)
+          if HAVE_DIR_FD and parent_fd is not None else os.lstat(backup_path))
+    return (st.st_dev, st.st_ino), stat.S_ISDIR(st.st_mode), _marker_in_dir(backup_path), _tree_fingerprint(backup_path)
+
+
+def replace_out(temp: Path, out: Path, expected: OutTarget | None):
+    """Swap the completed temporary pack into place. `expected` is required: the snapshot returned by check_out
+    (or None only when the path was validated as absent). Returns a backup-cleanup warning after a successful
+    commit; raises OutputCommitError/UnsafeOutput without deleting unverified data when anything disagrees."""
+    parent_fd = None
+    try:
+        parent_fd = _open_parent_dir(out)
+        if expected is None:
+            if os.path.lexists(out):
+                raise UnsafeOutput(f"{out} appeared before replacement; refusing to replace an unvalidated path")
+            try:
+                if HAVE_DIR_FD and parent_fd is not None and temp.parent.resolve() == out.parent.resolve():
+                    os.replace(temp.name, out.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+                else:
+                    os.replace(temp, out)
+            except OSError as e:
+                raise OutputCommitError(f"could not install new output: {e}; existing output is unchanged") from e
+            return None
+
         if out.is_symlink() or not os.path.lexists(out):
             raise UnsafeOutput(f"{out} is no longer the validated output directory")
-        if _dir_identity(out) != expected:
+        if _dir_identity(out) != expected.identity:
             raise UnsafeOutput(f"{out} changed identity before replacement")
-    backup = None
-    if expected is not None:
+        if _tree_fingerprint(out) != expected.fingerprint:
+            raise UnsafeOutput(f"{out} contents changed before replacement; refusing to replace it")
+        if expected.marker and not _marker_in_dir(out):
+            raise UnsafeOutput(f"{out} lost its converter marker before replacement")
+
+        backup_dir = Path(tempfile.mkdtemp(prefix=".cardinal-backup-", dir=out.parent))
+        backup_dir.rmdir()
+        backup_name = backup_dir.name
+        backup_path = out.parent / backup_name
         try:
-            backup = Path(tempfile.mkdtemp(prefix=".cardinal-backup-", dir=out.parent))
-            backup.rmdir()
-        except OSError as e:
-            raise OutputCommitError(f"could not prepare backup path for {out}: {e}") from e
-        try:
-            os.replace(out, backup)
+            _move_name(out.name, backup_name, out, parent_fd)
         except OSError as e:
             raise OutputCommitError(f"could not move existing output aside: {e}; {out} is unchanged") from e
-    try:
-        os.replace(temp, out)
-    except OSError as e:
-        if backup is None:
-            raise OutputCommitError(f"could not install new output: {e}; existing output is unchanged") from e
+
+        # Inspect the object that was actually moved. Nothing is deleted until identity, marker and contents match.
+        mismatch = None
         try:
-            os.replace(backup, out)
-        except OSError as rollback_error:
-            raise OutputCommitError(
-                f"could not install new output: {e}; rollback also failed: {rollback_error}; "
-                f"the old output remains at {backup}") from e
-        raise OutputCommitError(f"could not install new output: {e}; old output restored") from e
-    if backup is None:
+            identity, is_dir, marker, fingerprint = _backup_state(backup_name, backup_path, parent_fd)
+            if not is_dir or identity != expected.identity:
+                mismatch = "moved object identity does not match the validated target"
+            elif expected.marker and not marker:
+                mismatch = "moved object lost its converter marker"
+            elif fingerprint != expected.fingerprint:
+                mismatch = "moved object contents changed after validation"
+        except OSError as e:
+            mismatch = f"cannot inspect moved object ({e.strerror or type(e).__name__})"
+        if mismatch:
+            try:
+                _move_name(backup_name, out.name, out, parent_fd)
+            except OSError as restore_error:
+                raise OutputCommitError(
+                    f"post-move verification failed ({mismatch}); safe restore also failed ({restore_error}); "
+                    f"the moved data remains at {backup_path}") from restore_error
+            raise OutputCommitError(f"post-move verification failed ({mismatch}); old output restored")
+
+        try:
+            if HAVE_DIR_FD and parent_fd is not None and temp.parent.resolve() == out.parent.resolve():
+                os.replace(temp.name, out.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+            else:
+                os.replace(temp, out)
+        except OSError as e:
+            try:
+                _move_name(backup_name, out.name, out, parent_fd)
+            except OSError as restore_error:
+                raise OutputCommitError(
+                    f"could not install new output: {e}; safe restore also failed ({restore_error}); "
+                    f"the old output remains at {backup_path}") from e
+            raise OutputCommitError(f"could not install new output: {e}; old output restored") from e
+
+        try:
+            if backup_path.is_dir() and not backup_path.is_symlink():
+                shutil.rmtree(backup_path)
+            else:
+                backup_path.unlink()
+        except OSError as e:
+            return (f"new output is active at {out}, but the old-output backup could not be removed and "
+                    f"remains at {backup_path}: {e}")
         return None
-    try:
-        if backup.is_dir() and not backup.is_symlink():
-            shutil.rmtree(backup)
-        else:
-            backup.unlink()
-    except OSError as e:
-        return (f"new output is active at {out}, but the old-output backup could not be removed and "
-                f"remains at {backup}: {e}")
-    return None
+    finally:
+        if parent_fd is not None:
+            os.close(parent_fd)
 
 
 def write_file(out: Path, rel: str, data: bytes) -> None:
@@ -1698,9 +1935,13 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     manifest_path = floors_dir.parent / "world-pack.yaml"
     try:
-        manifest = load_yaml(read_text(manifest_path))
-    except (OSError, UnicodeDecodeError, *YAML_PARSE_ERRORS) as e:
+        manifest_text = read_text(manifest_path)
+    except (OSError, ValueError, UnicodeDecodeError) as e:
         print(f"error: {manifest_path} cannot be read ({type(e).__name__})", file=sys.stderr)
+        return 2
+    manifest, manifest_parse_error = parse_yaml_diag(manifest_text)
+    if manifest_parse_error:
+        print(f"error: {manifest_path} cannot be parsed ({manifest_parse_error})", file=sys.stderr)
         return 2
     if not isinstance(manifest, dict):
         print(f"error: {manifest_path} is not a mapping", file=sys.stderr)
