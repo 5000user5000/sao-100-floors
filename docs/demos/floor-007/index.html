@@ -31,6 +31,10 @@
   @media(max-width:640px){#saoHud{display:none}}
   #interactPrompt{display:none;position:fixed;left:50%;bottom:calc(132px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;color:#fff;background:rgba(20,44,54,.82);border:1px solid rgba(255,209,102,.75);border-radius:999px;padding:9px 16px;font-size:14px;font-weight:650;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.28)}
   #interactPrompt.show{display:block}
+  #casinoEnter{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:14;color:#17313a;background:rgba(255,251,238,.96);border:1px solid rgba(217,164,65,.8);border-radius:18px;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.35);text-align:center;min-width:min(300px,calc(100vw - 48px))}
+  #casinoEnter.show{display:block}
+  #casinoEnter h2{margin:0 0 14px;font-size:20px}
+  #casinoEnter .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
   #argoBubble{display:none;position:fixed;left:0;top:0;z-index:6;max-width:min(240px,calc(100vw - 32px));padding:9px 13px;border-radius:14px;background:rgba(255,251,238,.94);color:#17313a;border:1.5px solid #d9a441;font-size:13px;line-height:1.45;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;will-change:transform}
   #npcBubble{display:none;position:fixed;left:0;top:0;z-index:6;max-width:min(260px,calc(100vw - 32px));padding:9px 13px;border-radius:14px;background:rgba(255,251,238,.95);color:#17313a;border:1.5px solid #2456a6;font-size:13px;line-height:1.45;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;will-change:transform}
   #interactBtn{display:none;position:fixed;right:18px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:8;width:64px;height:64px;border-radius:50%;background:rgba(11,41,71,.85);color:#fff8e6;border:2px solid rgba(255,209,102,.85);font-size:15px;font-weight:800}
@@ -368,7 +372,7 @@
       ['#capDrawer', '🎲 賠率', '🎲 Odds'], ['#capMap', '🗺️ 地圖', '🗺️ Map'],
       ['#capClean', '✨ 淨景', '✨ Clean'], ['#capBoss', '🐉 龍戰', '🐉 Dragon fight'],
       ['#capTower', '🗼 塔頂龍戰', '🗼 Tower-top fight'], ['#capLife', '🍳 生活', '🍳 Life'],
-      ['#capBroker', '🕵️ 情報販子', '🕵️ Info broker'], ['#capCasino', '🎰 賭場', '🎰 Casino'], ['#capPerf', '📊 效能', '📊 Perf'],
+      ['#capBroker', '🕵️ 情報販子', '🕵️ Info broker'], ['#capCasino', '🎰 04 賭場', '🎰 04 Casino'], ['#capPerf', '📊 效能', '📊 Perf'],
       ['#cleanExit', '✨ 離開淨景', '✨ Exit clean view'], ['#interactBtn', '💬 互動', '💬 Interact'], ['#jumpBtn', '⬆️ 跳', '⬆️ Jump'],
       ['#btnAttack', '⚔️ 揮劍', '⚔️ Attack'], ['#btnDodge', '💨 閃避', '💨 Dodge'], ['#btnParry', '🛡️ 彈反', '🛡️ Parry'],
       ['#odds h2', '🎲 賠率即情報', '🎲 Odds are intel'], ['#anomaly', '📣 異常聲浪', '📣 Anomaly buzz'],
@@ -444,7 +448,7 @@
   <h1>🏟️ 第 7 層：常夏賭場與怪物鬥技場</h1>
   <p>沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。</p>
 </section>
-<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 01 鳥瞰</button><button data-view="vip">🏟️ 02 看台</button><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button id="capWalk">🚶 步行</button><button id="capDrawer">🎲 賠率</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capTower">🗼 塔頂龍戰</button><button id="capLife">🍳 生活</button><button id="capBroker">🕵️ 情報販子</button><button id="capCasino">🎰 賭場</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 01 鳥瞰</button><button data-view="vip">🏟️ 02 看台</button><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button id="capWalk">🚶 步行</button><button id="capDrawer">🎲 賠率</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capTower">🗼 塔頂龍戰</button><button id="capLife">🍳 生活</button><button id="capBroker">🕵️ 情報販子</button><button id="capCasino">🎰 04 賭場</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
 <div id="saoHud" aria-label="SAO HUD"><span class="name">kttcat</span><span class="lv">Lv.15 ・ Floor 007</span><div class="hpbar"><div class="hpfill" id="hpFill"></div></div><div class="meta">HP <span id="hpText">842</span>/1000 ・ <span id="hudCol">500</span> Col</div></div>
@@ -470,6 +474,7 @@
   <p id="oddsForecast">下一場機關預告：中央鐵盤升降（絞盤組已就位）</p>
   <p id="oddsNote">讀機關狀態，再下注；彩池抽成 10%。</p>
 </aside>
+<div id="casinoEnter" role="dialog" aria-label="進入賭場"><h2>🎰 進入賭場</h2><div class="row"><button id="casinoEnterHall" class="primary">🚪 進入賭場大廳</button><button id="casinoEnterPanel">🎲 賭場面板</button><button id="casinoEnterCancel">取消</button></div></div>
 <nav class="bar" aria-label="鬥技場機關">
   <button data-gimmick="platform">🛗 中央鐵盤升降</button>
   <button data-gimmick="mist">🌫️ 石柱水霧</button>
@@ -749,7 +754,8 @@ const { group: casino, crystalLights } = buildCasino(THREE, mat, mesh);
 scene.add(casino);
 // 飛行點擊 proxy：只 raycast 一個不可見八角柱，不掃賭場群組全部 mesh（點擊卡頓修復）
 const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), new THREE.MeshBasicMaterial({ visible: false }));
-casinoProxy.position.set(0, 9, -58); casinoProxy.name = 'casino-click-proxy'; casinoProxy.userData.pickProxy = true; // material invisible、object visible：rayHit 不可因 visible 檢查擋 proxy scene.add(casinoProxy);
+casinoProxy.position.set(0, 9, -58); casinoProxy.name = 'casino-click-proxy'; casinoProxy.userData.pickProxy = true; // material invisible、object visible：rayHit 不可因 visible 檢查擋 proxy
+scene.add(casinoProxy);
 buildHouses(THREE, mat, mesh, scene);
 const palms = buildPalms(THREE, mat, mesh, scene); // 統一風場驅動葉片 shader
 const weather = buildWeather(THREE, mesh, scene);
@@ -1339,7 +1345,11 @@ async function hallTeleport(pos, yaw, msg, inside) {
 }
 // idle 先建（timeout 保證會跑），玩家走近正門前多半已就緒；建置成本不進啟動路徑。
 (window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 1500))(() => { ensureHall().catch((err) => console.warn('[floor-007] 大廳 idle 預建失敗，進場時可重試', err)); });
-document.querySelector('#capCasino').onclick = () => casinoSys.openPanel();
+const casinoEnterEl = document.querySelector('#casinoEnter');
+document.querySelector('#capCasino').onclick = () => { if (hallInside) { casinoSys.openPanel(); return; } casinoEnterEl.classList.add('show'); };
+document.querySelector('#casinoEnterCancel').onclick = () => casinoEnterEl.classList.remove('show');
+document.querySelector('#casinoEnterPanel').onclick = () => { casinoEnterEl.classList.remove('show'); casinoSys.openPanel(); };
+document.querySelector('#casinoEnterHall').onclick = () => { casinoEnterEl.classList.remove('show'); if (!explore.on) setExplore(true); hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true); };
 // 第三階段空間聲景：HRTF 定位（籠門／海浪／歡呼）＋材質腳步＋ogg 分區切歌，失敗靜默降級。
 const soundscape = createSoundscape({ eco: ecoMode });
 const windField = createWindField();
