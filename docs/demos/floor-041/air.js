@@ -239,6 +239,11 @@ void main(){
   // A faint high layer of sparkles that makes the sky feel deep.
   swarm(650, [-95, 11, -45], [75, 34, 45], { size: 0.24, rise: 0.12, sway: 2.5, pulse: 0.5, tint: 0xffe8f4, day: 0.35, night: 1 })
 
+  for (const [x,y,z,dx,dz] of [[88,38,-155,32,38], [135,22,-90,57,28], [-223,30,-151,44,37],
+    [-153,18,-76,49,29], [119,.7,139,42,34], [-31,.6,181,57,32], [-190,.1,16,54,35]]) {
+    swarm(390,[x,y,z],[x+dx,y+6,z+dz],{size:.128,rise:.055,sway:1.4,pulse:.82,
+      tint:z<0?0xcaed69:0x83f9ef,day:.15,night:2.4})
+  }
   const m = new T.Object3D(),
     bird = new T.Matrix4(),
     part = new T.Matrix4(),
