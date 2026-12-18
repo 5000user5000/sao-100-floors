@@ -1,5 +1,5 @@
 import { mountAincradScene } from './aincrad-scene.js';
-import { initSaoVfx } from './sao-vfx.js?v=3';
+import { initSaoVfx } from './sao-vfx.js?v=4';
 
 const saoVfx = initSaoVfx();
 
@@ -340,7 +340,7 @@ function selectFloor(f, scrollToAtlas = false) {
   }
   if (f.folder) {
     actions.push(`<a class="${actions.length ? 'btn-brass' : 'btn-ivory'}" href="${REPO_URL}/tree/main/floors/${f.folder}" target="_blank" rel="noopener">${T.btnView(f.floor)}</a>`);
-    actions.push(`<button type="button" class="btn-brass" id="btn-link-start" style="cursor:pointer;">${T.btnPlay}</button>`);
+    actions.push(`<button type="button" class="btn-brass" id="btn-link-start">${T.btnPlay}</button>`);
   } else {
     const title = encodeURIComponent(T.claimTitle(pad, f.name));
     actions.push(`<a class="btn-ivory" href="${REPO_URL}/issues/new?template=floor-claim.yml&title=${title}" target="_blank" rel="noopener">${T.btnClaim(f.floor)}</a>`);
@@ -525,7 +525,7 @@ function renderBuilderStage(b, idx, total, animate = true) {
   if (chipsEl) {
     const floors = Array.isArray(b.floors) ? b.floors : [];
     if (!floors.length) {
-      chipsEl.innerHTML = `<span class="builder-floor-chip" style="cursor:default;opacity:0.75;">${T.noFloorsTag}</span>`;
+      chipsEl.innerHTML = `<span class="builder-floor-chip" style="cursor:inherit;opacity:0.75;">${T.noFloorsTag}</span>`;
     } else {
       chipsEl.innerHTML = floors.map(num => {
         const pad = String(num).padStart(3, '0');
