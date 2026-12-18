@@ -1032,6 +1032,13 @@ function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) <
   if (boxColliders.some(b => { const dx = x - b.x, dz = z - b.z, co = Math.cos(-b.ry), si = Math.sin(-b.ry); return Math.abs(dx * co - dz * si) < b.hw + pad && Math.abs(dx * si + dz * co) < b.hd + pad; })) return true;
   return (typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad)) || Math.hypot(x - 6.8, z + 39.5) < .75 + pad; // 情報販子阿爾戈同其他 NPC 一樣有碰撞
 }
+let boundaryHintAt = -Infinity;
+function hintMapBoundary() { // 地圖外圍邊界 (r84)：撞界提示，4 秒節流唔刷屏
+  const now = performance.now();
+  if (now - boundaryHintAt < 4000) return;
+  boundaryHintAt = now;
+  setStatus('🧭 前面的區域，以後再來探索吧！');
+}
 function exploreBlocked(x, z) {
   if (inTower) { // 護欄內活動，不出塔頂面
     const lp = toTowerLocal({ x, z });
@@ -1123,8 +1130,10 @@ function updateExplore(dt) {
   // 分步移動 (每步 <=0.18m)：快走/幀率抖動唔穿薄碰撞體，分軸沿牆滑移。
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .18));
   for (let s = 0; s < steps; s++) {
-    if (!exploreBlocked(explore.pos.x + dx / steps, explore.pos.z)) explore.pos.x += dx / steps;
-    if (!exploreBlocked(explore.pos.x, explore.pos.z + dz / steps)) explore.pos.z += dz / steps;
+    const nx = explore.pos.x + dx / steps, nz = explore.pos.z + dz / steps;
+    if (!inTower && !hallInside && !chamberOpen && (Math.hypot(nx, explore.pos.z) > 84 || Math.hypot(explore.pos.x, nz) > 84)) hintMapBoundary();
+    if (!exploreBlocked(nx, explore.pos.z)) explore.pos.x = nx;
+    if (!exploreBlocked(explore.pos.x, nz)) explore.pos.z = nz;
   }
   // 材質腳步聲：依落點地表切換（水溝水花／泥濘黏響／木棧道／石地／沙地）。
   if (typeof combat !== 'undefined' && combat.on && typeof boss !== 'undefined') { const pushed = dragonPush(explore.pos, boss.worldPos(), boss.state.fsm); if (pushed && !exploreBlocked(pushed.x, pushed.z)) { explore.pos.x = pushed.x; explore.pos.z = pushed.z; } } // 龍身推擠，飛行俯衝不推
