@@ -1,17 +1,27 @@
+---
+ai_assisted: true
+ai_role: "六首主題曲的製作與音軌索引更新"
+human_reviewed: false
+---
+
 # 🎼 全塔通用主題配樂（Global BGM Themes）
 
 > 這裡收錄不屬於特定單一樓層、而是貫穿整個 100 層艾恩葛朗特體驗的**全服共用原創音樂規格與 MIDI / 音訊索引**。
 
-## 規劃曲目清單（歡迎作曲家與音樂創作者認領！）
+## 全塔原創主題曲
 
-| 曲目 ID | 場景用途 | 情緒與配器方向 | 狀態 |
-| :--- | :--- | :--- | :---: |
-| `bgm-link-start` | 登入與浮游鋼鐵之城主標題 | 莊嚴弦樂＋空靈女聲／鋼琴，仰望高空雲海的宏大與孤獨 | ⬜ 待認領 |
-| `bgm-monument-of-life` | 黑鐵宮生命之碑 | 肅穆管風琴、低音大提琴、遠處鐘聲 | ⬜ 待認領 |
-| `bgm-teleport-plaza` | 轉移門廣場與跨層啟程 | 溫暖木管與希望感弦樂過門 | ⬜ 待認領 |
-| `bgm-boss-cleared` | 守層 Boss 擊破 & Last Attack 結算 | 史詩銅管釋放後轉為溫柔凱旋餘韻 | ⬜ 待認領 |
-| `bgm-guild-hall` | 公會據點與作戰會議 | 沉穩中提琴、魯特琴與壁爐柴火感 | ⬜ 待認領 |
-| `bgm-requiem` | 陣亡悼念與悲劇過場 | 極簡獨奏大提琴與鋼琴留白 | ⬜ 待認領 |
+| 曲目 ID | 場景用途 | 情緒與配器方向 | 狀態 | 音軌 |
+| :--- | :--- | :--- | :---: | :--- |
+| `bgm-link-start` | 登入與浮游鋼鐵之城主標題 | 莊嚴弦樂＋空靈女聲／鋼琴，仰望高空雲海的宏大與孤獨 | ✅ 已認領／已提交 | [`bgm-link-start.ogg`](../../docs/demos/floor-001/audio/bgm-link-start.ogg) |
+| `bgm-monument-of-life` | 黑鐵宮生命之碑 | 肅穆管風琴、低音大提琴、遠處鐘聲 | ✅ 已認領／已提交 | [`bgm-monument-of-life.ogg`](../../docs/demos/floor-001/audio/bgm-monument-of-life.ogg) |
+| `bgm-teleport-plaza` | 轉移門廣場與跨層啟程 | 溫暖木管與希望感弦樂過門 | ✅ 已認領／已提交 | [`bgm-teleport-plaza.ogg`](../../docs/demos/floor-001/audio/bgm-teleport-plaza.ogg) |
+| `bgm-boss-cleared` | 守層 Boss 擊破 & Last Attack 結算 | 史詩銅管釋放後轉為溫柔凱旋餘韻 | ✅ 已認領／已提交 | [`bgm-boss-cleared.ogg`](../../docs/demos/floor-001/audio/bgm-boss-cleared.ogg) |
+| `bgm-guild-hall` | 公會據點與作戰會議 | 沉穩中提琴、魯特琴與壁爐柴火感 | ✅ 已認領／已提交 | [`bgm-guild-hall.ogg`](../../docs/demos/floor-001/audio/bgm-guild-hall.ogg) |
+| `bgm-requiem` | 陣亡悼念與悲劇過場 | 極簡獨奏大提琴與鋼琴留白 | ✅ 已認領／已提交 | [`bgm-requiem.ogg`](../../docs/demos/floor-001/audio/bgm-requiem.ogg) |
+
+認領與署名：[@waterdolphinkiller](https://github.com/waterdolphinkiller)。六首曲目皆有 AI 輔助，依 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授權公開。
+
+音軌規格為 Ogg Vorbis、44.1 kHz 立體聲。各樓層 Demo 可從 `../floor-001/audio/` 引用。
 
 ---
 
