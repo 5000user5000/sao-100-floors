@@ -796,7 +796,7 @@ const { group: casino, crystalLights } = buildCasino(THREE, mat, mesh);
 scene.add(casino);
 // 飛行點擊 proxy：只 raycast 一個不可見八角柱，不掃賭場群組全部 mesh（點擊卡頓修復）
 const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), new THREE.MeshBasicMaterial({ visible: false }));
-casinoProxy.position.set(0, 9, -58); casinoProxy.name = 'casino-click-proxy'; casinoProxy.userData.pickProxy = true; // material invisible、object visible：rayHit 不可因 visible 檢查擋 proxy
+casinoProxy.position.set(0, 9, -78); casinoProxy.name = 'casino-click-proxy'; casinoProxy.userData.pickProxy = true; // material invisible、object visible：rayHit 不可因 visible 檢查擋 proxy
 scene.add(casinoProxy);
 buildHouses(THREE, mat, mesh, scene);
 const palms = buildPalms(THREE, mat, mesh, scene); // 統一風場驅動葉片 shader
@@ -1028,7 +1028,7 @@ let bossIntroTimer = 0, introShook = false, introTargetFov = 68; // 登場 FOV �
 const introLookTarget = new THREE.Vector3(), introCamTarget = new THREE.Vector3();
 // 第二階段碰撞：圓體＋AABB 雙型，涵蓋賭場、白屋、拱門柱、環境件、怪物與 NPC。
 const colliders = [
-  { x: 0, z: -58, r: 13.2 },
+  { x: 0, z: -78, r: 13.2 },
   ...pillars.map(pl => ({ x: pl.position.x, z: pl.position.z, r: 1.25 })),
   ...[[-44,49],[44,49],[-60,29],[60,29],[-36,62],[36,62],[-68,52],[68,52]].map(([x,z]) => ({ x, z, r: .8 })),
   { x: 16, z: 46, r: 3.4 },           // 南廣場噴泉移離南入口軸線（入口上下方清空）
@@ -1054,7 +1054,7 @@ const chamberColliders = [ // 密室世界座標（group 0,-14,-40）
 // 螺旋樓梯地面高度：同一角度有兩層（1.5 圈），按上一幀高度揀最近圈層，唔會穿到上層／跌落下層。
 function spiralGroundY(x, z, prevY = explore.spiralY ?? SPIRAL_STAIR.baseY) {
   const dx = x - SPIRAL_STAIR.cx, dz = z - SPIRAL_STAIR.cz, r = Math.hypot(dx, dz);
-  if (Math.abs(x) < 2.3 && z < -43.1 && z > -45.9) return SPIRAL_STAIR.topY; // 北出口橋
+  if (Math.abs(x) < 2.3 && z < -63.1 && z > -65.9) return SPIRAL_STAIR.topY; // 北出口橋
   if (r < SPIRAL_STAIR.rIn - .15 || r > SPIRAL_STAIR.rOut + .25) return null;
   let rel = Math.atan2(dz, dx) - Math.PI / 2;
   rel = ((rel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
@@ -1077,8 +1077,8 @@ function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) <
     return chamberColliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad);
   }
   // 螺旋樓梯：中央柱擋、環形踏面通行；由側面入高層（高度差 >.7）擋，唔穿踏面。
-  // 北出口橋＋門口走廊 (|x|<2.3, z-46.15..-43.1) 通行到門面，基座/主體仍封好唔穿門破圖。
-  if (Math.abs(x) < 2.3 && z < -43.1 && z > -46.15) return false;
+  // 北出口橋＋門口走廊 (|x|<2.3, z-66.15..-63.1) 通行到門面，基座/主體仍封好唔穿門破圖。
+  if (Math.abs(x) < 2.3 && z < -63.1 && z > -66.15) return false;
   {
     const dx = x - SPIRAL_STAIR.cx, dz = z - SPIRAL_STAIR.cz, r = Math.hypot(dx, dz);
     if (r < SPIRAL_STAIR.rIn + pad) return true; // 中央柱
@@ -1087,11 +1087,11 @@ function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) <
       return gy === null || Math.abs(gy - (explore.spiralY ?? SPIRAL_STAIR.baseY)) > .7;
     }
   }
-  // 高台本體 (x±15, z-72..-44) 碰撞：唔可由側面穿入高台；北橋走廊 (|x|<2.3) 除外。
-  if (Math.abs(x) < 15.35 && z < -43.65 && z > -72.35 && !(Math.abs(x) < 2.3 && z > -46.15)) return true;
+  // 高台本體 (x±15, z-92..-64) 碰撞：唔可由側面穿入高台；北橋走廊 (|x|<2.3) 除外。
+  if (Math.abs(x) < 15.35 && z < -63.65 && z > -92.35 && !(Math.abs(x) < 2.3 && z > -66.15)) return true;
   if (colliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad)) return true;
   if (boxColliders.some(b => { const dx = x - b.x, dz = z - b.z, co = Math.cos(-b.ry), si = Math.sin(-b.ry); return Math.abs(dx * co - dz * si) < b.hw + pad && Math.abs(dx * si + dz * co) < b.hd + pad; })) return true;
-  return (typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad)) || Math.hypot(x - 6.8, z + 39.5) < .75 + pad; // 情報販子阿爾戈同其他 NPC 一樣有碰撞
+  return (typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad)) || Math.hypot(x - 6.8, z + 59.5) < .75 + pad; // 情報販子阿爾戈同其他 NPC 一樣有碰撞
 }
 let boundaryHintAt = -Infinity;
 function hintMapBoundary() { // 地圖外圍邊界 (r113)：撞界提示，4 秒節流唔刷屏
@@ -1215,14 +1215,14 @@ function updateExplore(dt) {
       : (rr > 44.5 && rr < 68) || rr < 37.2 ? 'stone' : 'sand';
     soundscape.footstep(surface, [explore.pos.x, explore.pos.y - 1.6, explore.pos.z]);
   }
-  const onAvenue = Math.abs(explore.pos.x) < 6 && explore.pos.z < -33 && explore.pos.z > -44;
+  const onAvenue = Math.abs(explore.pos.x) < 6 && explore.pos.z < -33 && explore.pos.z > -55;
   const onBoardwalk = Math.abs(explore.pos.z - 62) < 2.6 || (Math.abs(explore.pos.x) < 2.6 && explore.pos.z > 46 && explore.pos.z < 62);
   // 螺旋樓梯貼合：南入口 y.55 繞 1.5 圈上北橋 y4，再門檻階上門底 y4.81，連貫唔跳高。
   const spiralY = spiralGroundY(explore.pos.x, explore.pos.z);
   if (spiralY !== null) explore.spiralY = spiralY;
-  else explore.spiralY = explore.pos.z < -43 ? SPIRAL_STAIR.topY : SPIRAL_STAIR.baseY; // 離開樓梯重置圈層
-  const threshold = Math.abs(explore.pos.x) < 2.3 && explore.pos.z < -44.4
-    ? 4 + Math.min(1, (-44.4 - explore.pos.z) / 1.75) * .81 : 0;
+  else explore.spiralY = explore.pos.z < -63 ? SPIRAL_STAIR.topY : SPIRAL_STAIR.baseY; // 離開樓梯重置圈層
+  const threshold = Math.abs(explore.pos.x) < 2.3 && explore.pos.z < -64.4
+    ? 4 + Math.min(1, (-64.4 - explore.pos.z) / 1.75) * .81 : 0;
   const stair = Math.max(spiralY ?? 0, threshold);
   // 落地貼地：核心台地 heightAt=-0.18 為基準，地形起伏以 +0.18 歸零後與大道/棧道/石階取高。
   const terrainLift = chamberOpen ? 0 : Math.max(0, (terrainFx?.heightAt?.(explore.pos.x, explore.pos.z) ?? -0.18) + 0.18);
@@ -1300,7 +1300,7 @@ const proj=(x,z)=>[320+(x-MAP_CX)*MAP_S,320+(z-MAP_CZ)*MAP_S];
 const LM_OUT=[[128,-118,'萊克西奧','Lexio','🏘️'],[-107,-98,'特里布拉','Tribra','🏘️'],[-60,-150,'哈林森林','Harin Forest','🌲'],
 [-150,-30,'迷宮塔','Labyrinth Tower','🗼'],[-210,170,'沃爾普塔','Volputa','🏘️']];
 // demo 框內地標（真座標）
-const LM_IN=[[0,-58,'賭場','Casino','🎰'],[0,0,'鬥技場','Arena','🏟️'],[0,58,'轉移門','Teleport Gate','🌀']]; // 轉移門無場景物件，暫置出生入口 provisional
+const LM_IN=[[0,-78,'賭場','Casino','🎰'],[0,0,'鬥技場','Arena','🏟️'],[0,58,'轉移門','Teleport Gate','🌀']]; // 轉移門無場景物件，暫置出生入口 provisional
 let coastCache=null;
 function drawCoast(){ // 海岸線：heightAt>海平面 -0.38 為陸，8m 網格快取一次
   coastCache=document.createElement('canvas');coastCache.width=coastCache.height=640;
@@ -1329,7 +1329,7 @@ ctx.restore();
 // 道路：框內實線（南北大道/南棧道/外圈步道），框外往地標虛線（未探索路線）
 ctx.lineCap='round';
 const road=(pts,w,dash)=>{ctx.strokeStyle='rgba(232,220,190,.85)';ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();pts.forEach(([x,z],i)=>{const[mx,my]=proj(x,z);i?ctx.lineTo(mx,my):ctx.moveTo(mx,my);});ctx.stroke();ctx.setLineDash([]);};
-road([[0,58],[0,-44]],4);road([[-42,62],[42,62]],3);
+road([[0,58],[0,-64]],4);road([[-42,62],[42,62]],3);
 ctx.strokeStyle='rgba(232,220,190,.85)';ctx.lineWidth=3;ctx.beginPath();const[ocx,ocy]=proj(0,0);ctx.arc(ocx,ocy,95.5*MAP_S,0,7);ctx.stroke();
 LM_OUT.forEach(([x,z])=>road([[0,0],[x,z]],2,[6,7]));
 // demo 可走區半透明框（目前活動範圍，邊界 r=MAP_R 內接）
@@ -1352,7 +1352,7 @@ LM_IN.forEach(([x,z,zh,enN,icon])=>label(x,z,zh,enN,icon,false));
 // 紅點：玩家座標換算進 demo 框內（大廳 cell 座標不外露，廳內定位賭場）；
 // 非步行亦用玩家位置不用鏡頭，紅點永遠在框內。朝向箭頭跟轉。
 let px=explore.pos.x,pz=explore.pos.z;
-if(hallInside){px=0;pz=-58;}
+if(hallInside){px=0;pz=-78;}
 {const pr=Math.hypot(px,pz);if(pr>MAP_R){px*=MAP_R/pr;pz*=MAP_R/pr;}} // 紅點夾在可走圓內
 const[mx,my]=proj(px,pz);
 let fx,fz;
@@ -2258,8 +2258,8 @@ function nearestInteract() {
     for (const cp of friendlyAnimals.catPositions) cands.push({ x: cp.x, z: cp.z, r: 2.6, label: '撫摸愛琴海小貓', run: () => { friendlyAnimals.petNearestCat({ x: px, z: pz }); beep(880, .12); } });
     for (const cp of friendlyAnimals.crabPositions) cands.push({ x: cp.x, z: cp.z, r: 3.2, label: '蹲下觀察寄居蟹', run: () => { friendlyAnimals.observeNearestCrab({ x: px, z: pz }); beep(660, .12); } });
     for (const n of NPCS) cands.push({ x: n.x, z: n.z, r: 3.4, label: `與${n.name.split('・')[1]}對話`, run: () => { showNpcLine(n); n.line++; beep(740, .15); } });
-    // 情報販子阿爾戈（賭場階梯旁 6.8,-39.5）：NPC 互動直接跳出情報販子介面，與賭場面板內入口同一介面
-    if (!hallInside) cands.push({ x: 6.8, z: -39.5, r: 3.4, label: '🕵️ 與情報販子阿爾戈對話', run: () => { lifeSkills.openNpcDialogue(); beep(740, .15); } });
+    // 情報販子阿爾戈（賭場階梯旁 6.8,-59.5）：NPC 互動直接跳出情報販子介面，與賭場面板內入口同一介面
+    if (!hallInside) cands.push({ x: 6.8, z: -59.5, r: 3.4, label: '🕵️ 與情報販子阿爾戈對話', run: () => { lifeSkills.openNpcDialogue(); beep(740, .15); } });
   }
   let best = null;
   for (const c of cands) {
@@ -2314,7 +2314,7 @@ async function loadSharedModels() {
     const { loadSmartGlb } = await import('../floor-001/glb-rig-loader.js');
     const res = await loadSmartGlb('npc_argo.glb', { targetHeight: 1.58, role: 'npc_argo' });
     if (res?.group) {
-      res.group.position.set(6.8, 0, -39.5);
+      res.group.position.set(6.8, 0, -59.5);
       res.group.rotation.y = Math.PI; // 面向鬥技場（南）
       scene.add(res.group);
       sharedFx.argo = res;
@@ -2652,7 +2652,7 @@ function updateGuideArrow() {
   const targets = [
     { x: HALL.cx, z: HALL.doorZ, label: '🎰 賭場正門' },
     { x: 0, z: 37.2, label: '🏟️ 鬥技場入口' },
-    { x: 6.8, z: -39.5, label: '🕵️ 情報販子阿爾戈' },
+    { x: 6.8, z: -59.5, label: '🕵️ 情報販子阿爾戈' },
   ];
   let best = null;
   for (const t of targets) { const d = Math.hypot(t.x - explore.pos.x, t.z - explore.pos.z); if (!best || d < best.d) best = { ...t, d }; }
@@ -2746,7 +2746,7 @@ function animate() {
       const cd = Math.hypot(camera.position.x, camera.position.z + 58);
       if (cd < 13.4) { // 不限高度：圓頂上方同樣不可鑽進外殼空腔（內部無建模，進去只見空白）
         const push = 13.4 / (cd || .001);
-        camera.position.x *= push; camera.position.z = -58 + (camera.position.z + 58) * push;
+        camera.position.x *= push; camera.position.z = -78 + (camera.position.z + 78) * push;
       }
     }
   }

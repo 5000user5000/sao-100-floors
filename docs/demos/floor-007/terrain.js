@@ -157,7 +157,7 @@ export function createTerrainField(seed = TERRAIN_SEED) {
     // 3) 沉積：核心台地壓平（競技場／廣場／賭場）、沙灘帶、港灣平原
     const coreR = Math.hypot(x, z);
     const coreFlat = 1 - smoothstep(64, 64 + P.terraceBlendM, coreR);
-    const casinoD = Math.hypot(x / 34, (z + 58) / 26);
+    const casinoD = Math.hypot(x / 34, (z + 78) / 26); // 賭場北移貼山，台地壓平跟隨
     const casinoFlat = 1 - smoothstep(0.8, 1.5, casinoD);
     let deposition = Math.max(coreFlat, casinoFlat);
     h = lerp(h, P.arenaTerraceM, deposition);
