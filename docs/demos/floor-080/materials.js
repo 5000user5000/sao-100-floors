@@ -581,7 +581,7 @@ function makeSurfaceMat(opts) {
         float activeMode = mix(effModeSide, effModeUp, upMix);
         float caravanW = tdCaravanMask(vTriPos) * upMix;
 
-        float seam = 0.0, rivet = 0.0, seamNear = 0.0, edgeWear = 0.0, dSeam = 10.0, dRivet = 10.0, seamDebugOut = 0.0;
+        float seam = 0.0, rivet = 0.0, rivetWeather = 0.0, seamNear = 0.0, edgeWear = 0.0, dSeam = 10.0, dRivet = 10.0, seamDebugOut = 0.0;
         float rustMask = 0.0, worn = 0.0, snow = 0.0, dryFrost = 0.0, streakOut = 0.0;
         float abrasionOut = 0.0, polishOut = 0.0, lugTop = 0.0, zLossOut = 0.0, isZincOut = 0.0;
         float winGlass = 0.0, botGrimeOut = 0.0;
@@ -717,7 +717,9 @@ function makeSurfaceMat(opts) {
               evalPlateSeamRivets(pcSide, uPlateSizeSide, uSeamHalfWSide, uRivetsSide * uQRivetsSide, uRivetInsetSide, uRivetPitchSide, uRivetRSide, uRivetFadeNearSide, uRivetFadeFarSide, camDist, 0.0, 0.0, seamSide, rivetSide, seamNearSide, rgSide, dSeamSide, dRivetSide);
             }
             seam = mix(seamSide, seamUp, upMix) * uSeamOn;
-            rivet = mix(rivetSide, rivetUp, upMix) * uRivetOn;
+            // 風化使用板格原始鉚釘遮罩，繪製開關只影響鉚釘本身。
+            rivetWeather = mix(rivetSide, rivetUp, upMix);
+            rivet = rivetWeather * uRivetOn;
             rivetGrad = mix(rgSide, rgUp, upMix) * uRivetOn;
             seamNear = mix(seamNearSide, seamNearUp, upMix);
             dSeam = mix(dSeamSide, dSeamUp, upMix);
@@ -742,7 +744,7 @@ function makeSurfaceMat(opts) {
           }
 
           vec3 wNorm = normalize(vTriNorm);
-          TdWeatherMasks wm = tdWeatherMasks(wNorm, vTriPos, seamNear, rivet, vTriPos.y - vInstBaseY);
+          TdWeatherMasks wm = tdWeatherMasks(wNorm, vTriPos, seamNear, rivetWeather, vTriPos.y - vInstBaseY);
           if (uZincPatina > 0.5 && !isGrating) {
             float zincM4 = tdFbm2(wp / 0.35 + vTriPos.y * 1.7);
             zLossOut = smoothstep(1.0 - ageW - 0.08, 1.0 - ageW + 0.08, zincM4);
@@ -1268,7 +1270,9 @@ function matLib(key, overrides = {}) {
   if (!Object.hasOwn(MAT_LIB, key)) throw new Error(`材質庫沒有登記 ${key}`);
   const entry = MAT_LIB[key];
   if (!entry.options) throw new Error(`${key} 由玻璃或表面層程式處理`);
-  const options = { ...entry.options, ...overrides };
+  // 原型的板格需求先定案。呼叫端可獨立覆寫板格或開關鏽層。
+  const plateGridWeather = Number((entry.options.rustAmt ?? 0.45) > 0.001);
+  const options = { plateGridWeather, ...entry.options, ...overrides };
   if (overrides.rust !== undefined) {
     options.rustOn = Number(Boolean(overrides.rust));
     options.rustAmt = overrides.rust ? (overrides.rustAmt ?? 0.35) : 0;
