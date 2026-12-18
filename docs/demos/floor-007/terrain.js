@@ -449,34 +449,31 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   const densityNightMats = [];
   const groundY = (x, z) => Math.max(field.heightAt(x, z), 0);
   const buildings = [];
-  const addBuilding = (x, z, tx, tz, scale = 1) => {
+  const addBuilding = (x, z, tx, tz, scale = 1, yOverride = null) => {
     const f = field.fieldsAt(x, z);
     buildings.push({
-      x, z, y: groundY(x, z), rot: Math.atan2(tx - x, tz - z),
+      x, z, y: yOverride ?? groundY(x, z), rot: Math.atan2(tx - x, tz - z),
       w: (6 + densityRng() * 2.6) * scale, d: (5.4 + densityRng() * 1.6) * scale,
       h: (4.4 + densityRng() * 3.6) * scale, moisture: f.moisture,
       roof: [0xb56545, 0x2e5f9e, 0xc47a52, 0x8f9aa8][Math.floor(densityRng() * 4)],
       tier: densityRng() < 0.72, awning: densityRng() < 0.62,
     });
   };
-  // 賭場街：大道兩側雙排，立面朝大道；第二排 eco 減半
-  for (const side of [-1, 1]) {
-    for (let z = -40; z <= 24; z += 9.5) addBuilding(side * 31, z + (densityRng() - 0.5) * 1.4, 0, z);
-    for (let z = -34; z <= 18; z += 13) {
-      if (eco && densityRng() < 0.55) continue;
-      addBuilding(side * 40.5, z + (densityRng() - 0.5) * 1.6, 0, z, 0.92);
-    }
-  }
-  // 南市集後排：攤位之後的店屋，立面朝北向廣場
-  for (let x = -30; x <= 30; x += 10) {
-    if (Math.abs(x) < 6) continue;
-    addBuilding(x + (densityRng() - 0.5) * 1.5, 49, x, 30, 0.9);
-  }
-  // 港灣建築：沿西南海岸弧線，立面朝海，根位由 seed 與海岸場固定
-  for (const [x, z] of [[-38, 59], [-46, 63], [-54, 65], [-62, 63], [-69, 57], [-73, 49], [42, 56], [50, 60]]) {
-    if (eco && densityRng() < 0.4) continue;
-    addBuilding(x, z, x - 18, z + 26, 0.95);
-  }
+  // 房子主要在外圈（uyu 定案）：內圈鬥技場（看台 r<=35.6＋南北通道）不可有別建築，
+  // 舊賭場街雙排 x=±31/±40.5 貼看台、南市集後排 z=49、港灣排全撤。
+  // 改四象限外圈 r76-83 石地廣場（plaza ring 44.5-92, y=0.1）分散 14 間、立面朝場心；
+  // 避南北入口軸線 |x|<24、賭場高台 z<-44&|x|<34、南棧道 z59-65&|x|<46，
+  // 與 HOUSE_LAYOUT 白屋（r87-90）最近 >=15m。外圈地形 heightAt 已隆起，
+  // 落地用廣場面 y=0（同 HOUSE_LAYOUT），不用 groundY 以免浮空。
+  const OUTER_HOUSES = [
+    [56, -52], [72, -44], [40, -66], [-56, -52], [-72, -44], [-40, -66], // 北東／北西
+    [56, 52], [72, 44], [40, 68], [-56, 52], [-72, 44], [-40, 68],       // 南東／南西
+    [82, 6], [-82, 6],                                                   // 東／西中段
+  ];
+  OUTER_HOUSES.forEach(([x, z], i) => {
+    if (eco && i % 3 === 2) return; // eco 減密：14->10
+    addBuilding(x, z, 0, 0, 0.95, 0);
+  });
 
   const T = { body: [], tier: [], roof: [], skirt: [], door: [], window: [], awning: [] };
   const local = (b, lx, ly, lz) => ({
@@ -802,7 +799,7 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
   scatterStats.facade = facadeStats;
   scatterStats.facadeInstances = F.stone.length + F.painted.length + F.pots.length + F.foliage.length + F.porchCols.length;
   scatterStats.windowGrades = [0, 1, 2].map((g) => T.window.filter((w) => w.grade === g).length);
-  const densityPlacements = buildings.map((b) => ({ x: b.x, z: b.z, y: b.y, h: b.h }));
+  const densityPlacements = buildings.map((b) => ({ x: b.x, z: b.z, y: b.y, h: b.h, w: b.w, d: b.d, rot: b.rot }));
 
   // ---- 植被層次（喬木／灌木／草叢野花／藤蔓，依地形場分佈）----
   // 分佈由濕度、坡度、海拔、排水場決定：河道兩岸密、台地疏、陡坡稀，seed 固定根位。

@@ -1036,6 +1036,8 @@ const colliders = [
 ];
 // 白屋 AABB：共用 HOUSE_LAYOUT，依旋轉角算軸對齊包圍盒半寬。
 const boxColliders = HOUSE_LAYOUT.map(hse => ({ x: hse.x, z: hse.z, hw: hse.w / 2 + .4, hd: hse.d / 2 + .4, ry: hse.ry })); // OBB 貼合旋轉建模，不再撐成軸對齊正方形
+// 外圈房子 OBB：terrain densityPlacements 同步（舊內圈房子無碰撞可穿，移外圈一併補）。
+for (const b of terrainFx.densityPlacements) boxColliders.push({ x: b.x, z: b.z, hw: b.w / 2 + .4, hd: b.d / 2 + .4, ry: b.rot });
 // 四斜角拱門雙柱圓體（跟拱門幾何同步，南北入口軸線無碰撞物）。
 for (let i = 1; i < 8; i += 2) {
   const a = i / 8 * Math.PI * 2, cx = Math.cos(a) * 36, cz = Math.sin(a) * 36;
