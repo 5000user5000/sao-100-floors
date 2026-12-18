@@ -12,21 +12,21 @@ The Seed 的第一條規則是「先驗證，再執行」：區域裡只要有�
 
 - **機械式對應可以做**：改名、換單位、改形狀（例如機率換成重複次數），以及 Seed 格式本身定義的預設值（例如預設的一日四時段）。
 - **編造內容不可以做**：樓層缺少 Seed 需要的東西時，轉換器不代寫，只會拒收並列出缺什麼、該補在哪個檔案。
-- **NPC 的知識盲區**：`persona.knowledge_scope.does_not_know` 只接受兩種來源——(a) 作者明確寫的 `knowledge_scope.does_not_know` 或 `does_not_know` 結構化欄位；(b) `boundaries` 裡**明說自己不知道**的句子（「不知道」「不曉得」「沒見過」「未見過」「不清楚」「未曾聽聞」等明示無知字面）。行為限制、創作規範、交易規則（例如「不賒帳」「不得生成…」「不使用魔法」）不算，只留在 `boundaries`。沒有可用內容就拒收。
+- **NPC 的知識盲區**：`persona.knowledge_scope.does_not_know` 只接受兩種來源——(a) 作者明確寫的 `knowledge_scope.does_not_know` 或 `does_not_know` 結構化欄位；(b) `boundaries` 裡**整句本身就是直接、第一人稱或無主語的無知陳述**（句首「不知道…」「我不知道…」「未曾見過…」「不曉得…」「沒見過…」）。含有引號、命令／禁止（不得、禁止、不要）、條件（若、如果、假如、當…時）、否定包裝（不是…只是、並非）、假裝／假稱、第二／三人稱（你、他、她、玩家）等句子一律不採用；舊式 `knowledge_scope` 正面清單不按無知字面過濾。判不出來就拒收，由作者補結構化欄位。
 - **NPC 的出場條件**：只接受結構化的 `appears_when: {requires_flags: [...]}`。字串條件或「只在…（flag_x）…」的自然語言留在 `boundaries`，不會被推成引擎門檻；不合法的顯式 `appears_when` 會被拒收，不會被靜默省略。
 - **任務的世界旗標**：`world_flags_set` 只接受**字串清單**、逐項驗證旗標名稱；mapping（含 `flag_x: false`）或非字串項目一律拒收，不會把 false 轉成 true。`flag_rules` 的鍵也算已宣告旗標，原樣（含 `excludes_flags` 等）輸出。
 - **參考格式以外的內容保留並列出**：樓層裡有 floor-001 沒有的檔案（`map.yaml`、`items/`、`rumors/`、`design-spec.yaml` ……）或欄位（`mist_system`、`sub_zones` ……），轉換器不整層拒收：檔案原樣複製到區域目錄、欄位收進 `zones/<floor>/cardinal-extras.yaml`（**巢狀樹狀結構**，不用 dotted path，頂層鍵含點號也不會碰撞），輸出時逐條列出。
-- **Seed 保留路徑不可覆蓋**：原樣複製的檔案若會落在 Seed loader 會解讀的路徑——任何深度的 `world-pack.yaml`、`environment.yaml`，頂層 `README.md`、`cardinal-extras.yaml`，或 `personas/`、`zones/` 目錄——該樓層拒收並列明，不改名、不封存。任何輸出路徑重複或檔案／目錄相撞也拒收。
-- **其餘 YAML 區塊保存**：NPC 檔案中除了 persona 之外的其他 `yaml` 區塊，原文連同區塊序號存進 extras；解析失敗的區塊也會標明 `parse_error` 並保留原文，不會默默丟棄。
-- **先驗後寫**：轉換先在暫存目錄產出完整世界包；`seed audit --strict` 通過（或 `--no-audit` 的完整寫入成功）才替換正式輸出。任何樓層被拒收、稽核失敗或寫入失敗時，暫存內容清除，舊輸出保持原樣；`--force` 也一樣。
+- **Seed 保留路徑不可覆蓋**：原樣複製的檔案若會落在 Seed loader 會解讀的路徑——任何深度的 `world-pack.yaml`、`environment.yaml`，頂層的 `README.md`、`cardinal-extras.yaml`、`personas/`、`zones/` 目錄，以及 `npcs/`、`quests/` 的大小寫別名（皆大小寫不敏感）——該樓層拒收並列明，不改名、不封存。輸出撞名與檔案／目錄相撞檢查也以 `casefold()` 正規鍵比較。
+- **其餘 YAML 區塊保存**：NPC 檔案中除了 persona 之外的其他 `yaml` 區塊（fence 行尾可有空白），原文連同區塊序號存進 extras；解析時的 YAML／建構例外（含 `ValueError`、`TypeError`）都轉成 `parse_error` 並保留原文；人格區塊本身壞掉則拒收。
+- **先驗後寫**：轉換先在暫存目錄產出完整世界包；`seed audit --strict` 通過（或 `--no-audit` 的完整寫入成功）才替換正式輸出。任何樓層被拒收、稽核失敗或寫入失敗時，暫存內容清除，舊輸出保持原樣；`--force` 也一樣。替換成功但舊輸出備份清理失敗時，會明確回報「新輸出已生效」與備份殘留位置，不會報成未替換。
 
 ### 錯誤訊息的三種來源
 
 輸出的每一條拒收原因都有前綴，標明是誰的限制：
 
 - `[Seed required]`：The Seed 的嚴格格式要求（例如 `atmosphere.temperature_c`、`hearing.layers`、NPC 的 `does_not_know`、任務至少一個世界旗標）。
-- `[source contract]`：SAO 樓層來源契約或顯式欄位衝突（例如 floor-001 參考格式要求的 README 開場／地點清單、`zone_id` 與 environment 不一致、欄位型別錯誤）。
-- `[converter limit]`：轉換器自身的安全限制或未支援的來源形狀（例如 Seed 保留路徑、符號連結／非常規檔案、多個人格區塊、作息鍵不屬於本區時段）。
+- `[source contract]`：SAO 樓層來源契約或顯式欄位衝突（例如 floor-001 參考格式要求的 README 存在／開場／地點清單、`zone_id` 與 environment 不一致、欄位型別錯誤）。
+- `[converter limit]`：轉換器自身的安全限制或未支援的來源形狀（例如 Seed 保留路徑、符號連結／非常規檔案、多個人格區塊、作息鍵不屬於本區時段、天氣機率換算必須是加總為 1 的百分位）。
 
 拒收的樓層一個檔案都不會寫出；只要有一個要求的樓層被拒收，整次輸出都不更動（不會留下部分世界包），結束碼是 1。
 
@@ -47,7 +47,7 @@ cd /path/to/seed-pack && seed preview zones/floor-005
 
 - **找 SDK 的順序**：`--seed-sdk PATH` → 環境變數 `SEED_SDK` → `systems/cardinal/` 底下任何一個含有 `sdk/python/theseed-pack/src` 的子目錄（包含釘版副本 `systems/cardinal/seed/`）。都找不到時結束碼 2；只想看轉出來的檔案可以加 `--no-audit`（但沒有稽核就沒有裁判）。
 - **結束碼**：`0` 所有要求的樓層都轉成功、且嚴格稽核通過（或在 `--no-audit` 下完整寫入）；`1` 有樓層被拒收，或稽核失敗；`2` 用法錯誤（參數、找不到 SDK、`--out` 不安全、寫入錯誤）。
-- **輸出安全**：`--out` 必須不存在或是空目錄；非空目錄只有在加了 `--force`、而且目錄裡有轉換器留下的 `.cardinal-converter` 標記檔時才會被替換。`--out` 本身或裡面有任何符號連結就拒絕；`--out` 不能和 `floors/` 重疊。替換在稽核通過後才發生；失敗時舊輸出原封不動。轉換器只讀 `floors/` 與 `world-pack.yaml`，從不修改它們。
+- **輸出安全**：`--out` 必須不存在或是空目錄；非空目錄只有在加了 `--force`、而且目錄裡有轉換器留下的 `.cardinal-converter` 標記檔時才會被替換。`--out` 不得含 `..` 路徑元件；`--out` 本身或裡面有任何符號連結就拒絕；`--out` 不能和 `floors/` 重疊。建立父目錄後與正式替換前都會重新驗證同一個已驗證的目標身分，不會把後來出現的既有未標記目錄當成可替換。替換在稽核通過後才發生；失敗時舊輸出原封不動。轉換器只讀 `floors/` 與 `world-pack.yaml`，從不修改它們。
 - **確定性**：同樣的輸入，輸出逐位元組相同（沒有時間戳記、鍵的順序固定；暫存目錄名不進輸出）。
 
 ## 3. 對照表：資料去了哪裡
@@ -125,9 +125,9 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 ### 3.4 其他 extra 檔案與欄位
 
 - **支援轉換的檔案**：`README.md`、`environment.yaml`、`npcs/*.md`、`quests/*.md`；`boss.md`、`audio.md` 原樣複製；`images/` 不複製。
-- **其他檔案**：原樣複製進區域目錄，名稱不變，列在 `cardinal-extras.yaml` 的 `preserved_files` 與 CLI 輸出。**Seed 保留路徑例外**（拒收）：任何深度的 `world-pack.yaml`、`environment.yaml`，頂層 `README.md`、`cardinal-extras.yaml`，`personas/`、`zones/` 目錄。
-- **其他欄位**：放入 `cardinal-extras.yaml` 的 `extra_fields.<來源檔>`，保留原始巢狀樹狀結構（不是 dotted path）；含點號的頂層鍵與巢狀鍵不會碰撞。
-- **其他 YAML 區塊**：NPC 的 personas 以外 YAML 區塊原文保存在 `extra_fields.<npc>.yaml_blocks`（含 1 起始的 `block` 序號；解析失敗另有 `parse_error`），並在 CLI 列出。
+- **其他檔案**：原樣複製進區域目錄，名稱不變，列在 `cardinal-extras.yaml` 的 `preserved_files` 與 CLI 輸出。**Seed 保留路徑例外**（拒收，大小寫不敏感）：任何深度的 `world-pack.yaml`、`environment.yaml`，頂層的 `README.md`、`cardinal-extras.yaml`、`personas/`、`zones/` 目錄，以及 `npcs/`、`quests/` 的大小寫別名（子目錄中的一般 README 類文件不在此限）。
+- **其他欄位**：放入 `cardinal-extras.yaml` 的 `extra_fields.<來源檔>`，保留原始巢狀樹狀結構（不是 dotted path）；含點號的頂層鍵與巢狀鍵不會碰撞。轉換器衍生的未映射資料另放在 `unmapped` 獨立區段（例如未映射的 `persona.daily_routine` 項目以 `{key, value}` 清單保存，不覆蓋作者鍵，也不以 `str()` 造成整數／字串鍵碰撞）。
+- **其他 YAML 區塊**：NPC 的 personas 以外 YAML 區塊原文保存在 `extra_fields.<npc>.yaml_blocks`（含 1 起始的 `block` 序號；解析／建構失敗另有 `parse_error`），並在 CLI 列出。fence 行尾可有空白，例如 `` ```yaml  ``。
 - 以上 extra 欄位與檔案都不會被 Seed runtime 讀取（保留路徑已被拒收把關），只是保留與供人查閱。
 
 ### 3.5 `npcs/*.md`（`convert_npc`）
@@ -141,7 +141,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 | `appears_when` | 僅結構化 `appears_when.requires_flags` | 不合法 → 拒收（`[source contract]`）；自然語言條件只留在 `boundaries` |
 | `persona.speech_style` | `persona.speech_style` | `[Seed required]` |
 | `persona.knowledge_scope.knows` | `knowledge_scope`（清單或 mapping 的 `knows`） | `[Seed required]` |
-| `persona.knowledge_scope.does_not_know` | 結構化 `does_not_know`，或 `boundaries` 明示無知句 | 行為限制／規範不算；沒有就拒收 |
+| `persona.knowledge_scope.does_not_know` | 結構化 `does_not_know`，或 `boundaries` 中整句直接的無知陳述 | 引號／命令／條件／否定包裝／假裝／二三人稱不算；判不出就拒收 |
 | `persona.values` | `values` | 選填 |
 | `persona.daily_routine` | `daily_routine` | 鍵必須是本區時段（預設四時段）；不符合的鍵收進 extras，至少一項有效 |
 | `persona.boundaries` | `boundaries` | 原文保留 |
@@ -157,7 +157,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 | 世界旗標宣告 | `world_flags_set` 字串清單、`flag_rules` 鍵、正文 `world_flag.<name> = true` | 至少一個；mapping／非字串項目拒收 |
 | `flag_rules` | 來源 `flag_rules` | 原樣輸出（含 `excludes_flags`），並驗證基本形狀 |
 
-`world_flags_set` 清單中的旗標若尚未在正文宣告，轉換器會在任務內文附加一個「世界旗標（由 world_flags_set 轉換）」段，逐行寫 `world_flag.<name> = true`。
+`world_flags_set` 清單中的旗標若尚未在正文宣告、且不是 `flag_rules` 的鍵，轉換器會在任務內文附加一個「世界旗標（由 world_flags_set 轉換）」段，逐行寫 `world_flag.<name> = true`；已由 `flag_rules` 鍵或正文宣告的旗標不再重複附加。任務的生成註解使用固定文字，不插入來源檔名（原檔路徑保存在 `cardinal-extras.yaml` 的 `source_paths`），避免檔名被 Seed 的正文旗標掃描當成額外宣告。`height_m`、`repeatable` 等顯式欄位若型別錯誤會明確拒收，不會靜默省略。
 
 ## 4. 給層主：讓你的樓層轉得過去
 
