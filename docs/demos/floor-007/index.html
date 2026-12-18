@@ -382,7 +382,7 @@
       ['.hud p', '沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。', 'Volupta circular colosseum (Ø42m arena, mechanism prototype). Drag to orbit, scroll to zoom; switch views above and arena gimmicks below. Procedural geometry + canvas textures, no large models or images.'],
       ['[data-view="bird"]', '🦅 鳥瞰', '🦅 Bird view'], ['[data-view="vip"]', '🏟️ 看台', '🏟️ Stands'],
       // 03 鐵盤視角已移除；步行/淨景/賭場與頂部膠囊重複，合併為單列（見 #topCapsule）。
-      ['#capBackToFloors', '← 回到樓層', '← Back to floors'], ['#capWalk', '🚶 步行', '🚶 Walk'],
+      ['#capWalk', '🚶 步行', '🚶 Walk'],
       ['#capMap', '🗺️ 地圖', '🗺️ Map'], // 賠率入口併入看台：點看台跳出賠率介面，頂部不另設賠率鈕
       ['#capClean', '✨ 淨景', '✨ Clean'], ['#capBoss', '🐉 龍戰', '🐉 Dragon fight'],
       ['#capCasino', '🎰 賭場', '🎰 Casino'], ['#capPerf', '📊 效能', '📊 Perf'],
@@ -463,7 +463,7 @@
   <h1>🏟️ 第 7 層：常夏賭場與怪物鬥技場</h1>
   <p>沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。</p>
 </section>
-<div id="topCapsule" aria-label="主選單"><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button data-view="bird" class="active">🦅 鳥瞰</button><button data-view="vip">🏟️ 看台</button><button id="capWalk">🚶 步行</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 鳥瞰</button><button data-view="vip">🏟️ 看台</button><button id="capWalk">🚶 步行</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
 <button id="capCasino">🎰 賭場</button>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
