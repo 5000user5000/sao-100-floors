@@ -194,7 +194,7 @@ export function createCasino({getChips,onChips,onStatus,grantGear,rng=Math.rando
  function claimDeterministic(id){ beginOp(); const s=DETERMINISTIC.find(x=>x.id===id);
    if(!s||claimed.has(id))return{ok:false,msg:'已領或不存在。'};
    if(!claimUnlocked(id))return{ok:false,locked:true,msg:`${s.name}尚未解鎖，先完成對應委託（主程式解鎖後才能領）。`};
-   claimed.add(id); pay(s.amount); return {ok:true,amount:s.amount,msg:`${s.name} +${s.amount} VC（確定收入打底）。`}; }
+   claimed.add(id); pay(s.amount); return {ok:true,amount:s.amount,msg:`${s.name} +${s.amount} VC（確定收入，目前可達 700／總額 1700）。`}; }
  function buyGear(id){ beginOp(); const g=GEAR.find(x=>x.id===id); if(!g||owned.has(id))return{ok:false,msg:'已持有或不存在。'};
    if(chipsNow()<g.price)return{ok:false,msg:`${g.name}需要 ${g.price} VC。`};
    owned.add(id); pay(-g.price); try{ grantGear&&grantGear(id); }catch{}

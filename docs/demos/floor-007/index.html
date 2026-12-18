@@ -1254,10 +1254,10 @@ async function prewarmShaders() {
   } catch (err) { console.warn('[floor-007] shader 預熱失敗，改為首幀編譯', err); }
   finally { clearTimeout(timer); }
 }
-let gearHeatResist = false; // 抗火披風（cloak/cloak_tribra）持有旗標，grantGear 接線（含 restore 回放）
+let gearHeatTier = 0; // 抗火披風 tier（items.yaml fire_resist_tier：cloak 1.0／cloak_tribra 0.85），grantGear 接線（含 restore 回放）；疊加取較大（boss.md）
 casinoSys = createCasino({
   getChips: () => chips,
-  grantGear: (id) => { if (id === 'cloak' || id === 'cloak_tribra') gearHeatResist = true; },
+  grantGear: (id) => { if (id === 'cloak') gearHeatTier = Math.max(gearHeatTier, 1.0); else if (id === 'cloak_tribra') gearHeatTier = Math.max(gearHeatTier, 0.85); },
   // 賭桌支出（下注／買情報／兌換，delta<0 且非 restore 對帳）=潮汐教學局參與旗標。
   onChips: (delta) => { onChips(delta); if (delta < 0 && casinoSys) unlockDeterministic('tutorial'); },
   onStatus: setStatus,
@@ -1395,10 +1395,11 @@ const boss = createAghyellrBoss(THREE, scene, { eco: ecoMode, onEvent: (type, d)
       const grade = parryGrade(-(combat.parryUntil - now) / 1000 + 0.28); // 按下距命中秒數換算分級 provisional
       if (boss.applyParry(grade.staggerBonus || 1)) { hitFeel.trigger(grade.grade === 'perfect' ? 'parryPerfect' : 'parried'); setStatus(grade.grade === 'perfect' ? '🛡️ 完美彈反！破勢加成' : '🛡️ 彈反成功'); chargeSkill('彈反成功'); return; }
     }
-    const dmg = d.kind === 'breath' && (chamberStory.heatResist || lifeHeatBuff || gearHeatResist) ? Math.round(d.amount * .5) : d.amount;
+    const heatTier = Math.max(chamberStory.heatResist || lifeHeatBuff ? 1.0 : 0, gearHeatTier); // 料理/密室與披風疊加取較大不相乘（boss.md）；tier 1.0=吐息減半，0.85=減 42.5%
+    const dmg = d.kind === 'breath' && heatTier > 0 ? Math.round(d.amount * (1 - .5 * heatTier)) : d.amount;
     combat.hp -= dmg; syncPlayerHp(); triggerCamShake(.22);
     soundscape.tone({ freq: 140, dur: .3, vol: .16, type: 'square' });
-    setStatus(`🩸 受擊 -${dmg}（${d.kind}${dmg < d.amount ? '，🔥 耐熱減半' : ''}）HP ${Math.max(0, Math.round(combat.hp))}`);
+    setStatus(`🩸 受擊 -${dmg}（${d.kind}${dmg < d.amount ? '，🔥 耐熱減傷' : ''}）HP ${Math.max(0, Math.round(combat.hp))}`);
     if (combat.hp <= 0) {
       showBossBanner('YOU DIED', '死亡遊戲沒有重來——Demo 讓你重整再戰', 4);
       setTimeout(() => toggleBossFight(false), 1200);
