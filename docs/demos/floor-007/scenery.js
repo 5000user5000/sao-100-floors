@@ -76,6 +76,9 @@ export function buildLifeTraces(THREE, mat, tex, mesh, scene) {
 // 全部程序化幾何＋Canvas 貼圖，無新增模型／圖片檔。
 
 // 大賭場（北側地標）：八角主體、拱形列柱、發光彩窗、階梯入口、鈷藍圓頂＋金色頂尖、雙尖塔。
+// 螺旋樓梯參數（單一真相源：scenery 建模／index 地面高度＋碰撞共用）
+export const SPIRAL_STAIR = { cx: 0, cz: -39, rIn: 1.35, rOut: 4.8, baseY: .55, topY: 4, turns: 1.5, steps: 36 };
+
 export function buildCasino(THREE, mat, mesh) {
   const casino = new THREE.Group();
   casino.position.set(0, 4, -58); // 南低北高：賭場抬高 4m 成天際線主角，下方高台＋大石階銜接大道（非懸空）
@@ -83,13 +86,29 @@ export function buildCasino(THREE, mat, mesh) {
 
   mesh(new THREE.BoxGeometry(30, 4, 28), mat.stone, 0, -2, 0, casino); // 摩納哥式高台：頂面 y=4，南面 z=-44
   mesh(new THREE.BoxGeometry(31, .5, 29), mat.white, 0, -.23, 0, casino); // 高台簷口（頂面高出高台 .02，免共面閃爍破圖）
-  // 大石階：自高台南面（local z=14,y=0）向南下到大道（local z=23,y=-3.45），寬 9m
-  for (let st = 0; st < 10; st++)
-    mesh(new THREE.BoxGeometry(9, .38, 1.05), mat.stone, 0, -.19 - st * .36, 14.6 + st * .95, casino);
-  for (const sx of [-4.8, 4.8]) { // 石階兩側欄牆
-    const wall = mesh(new THREE.BoxGeometry(.5, .9, 10.5), mat.white, sx, -1.55, 18.8, casino);
-    wall.rotation.x = Math.atan2(3.45, 9.5);
+  // 螺旋樓梯（十字排法）：鬥技場北出口大道 (南, y.55) -> 螺旋塔 1.5 圈 -> 賭場高台 (北, y4)。
+  // 中心 world (0,-39) = local (0,19)；南入口／東西觀景平台／北出口橋成十字軸，取代太長直石階。
+  // 幾何參數單一真相源 SPIRAL_STAIR（index 地面高度／碰撞共用，唔漂移）。
+  const SP = SPIRAL_STAIR;
+  mesh(new THREE.CylinderGeometry(1.25, 1.45, 5.4, 12), mat.white, 0, -1.6, 19, casino); // 中央柱 world y -.3..5.1
+  mesh(new THREE.SphereGeometry(.55, 14, 10), mat.gold, 0, 1.35, 19, casino);            // 柱頂金球 world y5.35
+  for (let i = 0; i < SP.steps; i++) {
+    const th = Math.PI / 2 + (i + .5) / SP.steps * Math.PI * 2 * SP.turns;
+    const topY = SP.baseY + (i + 1) / SP.steps * (SP.topY - SP.baseY);
+    const step = mesh(new THREE.BoxGeometry(3.5, .18, 1.3), i % 6 === 0 ? mat.white : mat.stone,
+      Math.cos(th) * 3.05, topY - 4 - .09, 19 + Math.sin(th) * 3.05, casino);
+    step.rotation.y = -th;
+    if (i % 3 === 0) // 外緣欄柱
+      mesh(new THREE.CylinderGeometry(.07, .09, .95, 8), mat.gold,
+        Math.cos(th) * 4.62, topY - 4 + .45, 19 + Math.sin(th) * 4.62, casino);
   }
+  // 十字四向平台：南入口 (大道面)／東・西觀景 (中層)／北出口橋 (高台面)
+  mesh(new THREE.BoxGeometry(4.6, .18, 2.4), mat.stone, 0, SP.baseY - 4 - .09, 24.6, casino); // 南 world z-33.4
+  mesh(new THREE.BoxGeometry(2.6, .18, 3.2), mat.stone, 5.6, 2.28 - 4 - .09, 19, casino);     // 東 world x5.6
+  mesh(new THREE.BoxGeometry(2.6, .18, 3.2), mat.stone, -5.6, 3.42 - 4 - .09, 19, casino);    // 西 world x-5.6
+  mesh(new THREE.BoxGeometry(4.6, .18, 2.8), mat.stone, 0, SP.topY - 4 - .09, 13.6, casino);  // 北橋 world z-44.4
+  for (const sx of [-2.15, 2.15]) // 北橋欄牆
+    mesh(new THREE.BoxGeometry(.35, .8, 2.8), mat.white, sx, SP.topY - 4 + .4, 13.6, casino);
   mesh(new THREE.CylinderGeometry(12.5, 13.5, 1.5, 8), mat.stone, 0, .45, 0, casino); // 基座（下沉咬入高台，底面不共面）
   mesh(new THREE.CylinderGeometry(11, 12, 10, 8), mat.white, 0, 6.2, 0, casino);    // 八角主體
   mesh(new THREE.CylinderGeometry(11.6, 11.6, .8, 8), mat.stone, 0, 11.5, 0, casino); // 簷口
@@ -119,7 +138,7 @@ export function buildCasino(THREE, mat, mesh) {
   mesh(new THREE.BoxGeometry(5.4, 1.3, 3.4), mat.stone, 0, .35, 12.6, casino);
   mesh(new THREE.BoxGeometry(4.2, 6.2, .5), mat.stone, 0, 3.1, 11.15, casino); // 門框背板封門面與主體間隙
   // 門口門檻階：高台頂 (local y=0) 連貫上到門底 (local y=.8)，三階貼地唔懸空，
-  // 大石階 -> 高台 -> 門檻 -> 門一條連續動線，唔斷開。
+  // 螺旋樓梯 -> 北橋 -> 高台 -> 門檻 -> 門一條連續動線，唔斷開。
   for (let s = 0; s < 3; s++) {
     const top = .27 * (s + 1);
     mesh(new THREE.BoxGeometry(4.6, top, .9), mat.stone, 0, top / 2, 13.55 - s * .85, casino);
@@ -683,9 +702,9 @@ export function buildTerraceAvenue(THREE, mat, mesh, scene) {
     mesh(new THREE.CylinderGeometry(.09, .12, 2.2, 8), mat.iron, sx, 1.65, sz, g);
     mesh(new THREE.OctahedronGeometry(.34), mat.crystal, sx, 2.95, sz, g);
   }
-  for (const sx of [-4.4, 4.4]) {                                                  // 花槽綠球
-    mesh(new THREE.BoxGeometry(1.6, .55, 1.6), mat.white, sx, .83, -38.5, g);
-    mesh(new THREE.SphereGeometry(.72, 14, 10), mat.palm, sx, 1.45, -38.5, g);
+  for (const sx of [-4.9, 4.9]) {                                                  // 花槽綠球（移至南端，避螺旋樓梯東西臂）
+    mesh(new THREE.BoxGeometry(1.6, .55, 1.6), mat.white, sx, .83, -34.9, g);
+    mesh(new THREE.SphereGeometry(.72, 14, 10), mat.palm, sx, 1.45, -34.9, g);
   }
   return g;
 }
@@ -1050,8 +1069,7 @@ export function buildTerrainTerraces(THREE, mat, mesh, scene, createGeometryBake
     const tread = mesh(new THREE.RingGeometry(r - 3.6, r, 72), mat.stone, 0, h - .03, 0, g);
     tread.rotation.x = -Math.PI / 2; tread.castShadow = false;
   }
-  // 賭場南側迎賓台階三層（大道北端銜接賭場基座）
-  for (let s = 0; s < 3; s++)
-    mesh(new THREE.BoxGeometry(16 - s * 2, .22, 1.1), mat.stone, 0, .12 + s * .2, -44.6 - s * 1.05, g).castShadow = false;
+  // 螺旋樓梯北橋支撐墩（大道北端銜接賭場高台，唔再寬台階擋路）
+  mesh(new THREE.BoxGeometry(4.2, 3.6, 1.2), mat.stone, 0, 1.8, -44.9, g).castShadow = false;
   return g;
 }
