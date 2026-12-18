@@ -144,7 +144,8 @@ function resolveHorizontal(pos, radius = PLAYER.radius) {
   for (let pass = 0; pass < 3; pass++) {
     let moved = false;
     for (const sh of nearShapes(pos.x, pos.z)) {
-      if (footY > sh.zMax || footY < sh.zMin) continue;
+      // 可走面高度來自 Float32 幾何，保留接在同一高度的碰撞盒。
+      if (footY > sh.zMax + 1e-6 || footY < sh.zMin - 1e-6) continue;
       if (pushOut(sh, pos, radius)) {
         moved = true;
         hit = sh.label ?? sh.group;
@@ -153,6 +154,20 @@ function resolveHorizontal(pos, radius = PLAYER.radius) {
     if (!moved) break;
   }
   return hit;
+}
+
+// 路線測試只判定膠囊中心進入實體，不把正常接觸或防墜擋邊算作穿牆。
+function solidAt(pos) {
+  const centerY = pos.y - ctx.EYE_H + PLAYER.height / 2;
+  for (const shape of nearShapes(pos.x, pos.z)) {
+    if (shape.kind !== "box" || centerY <= shape.zMin || centerY >= shape.zMax) continue;
+    const dx = pos.x - shape.cx, dz = pos.z - shape.cz;
+    const c = Math.cos(shape.yaw ?? 0), s = Math.sin(shape.yaw ?? 0);
+    if (Math.abs(dx * c + dz * s) < shape.hx - 1e-7 && Math.abs(dz * c - dx * s) < shape.hz - 1e-7) {
+      return shape.label ?? shape.group;
+    }
+  }
+  return null;
 }
 
 // 將各區指定的三角面放進格子，與場景網格的顯示及 NPC 擺位分開。
@@ -286,4 +301,4 @@ function tdHallCollide(pos) { resolveHorizontal(pos); }
 const raycaster = new THREE.Raycaster();
 const downVec = new THREE.Vector3(0, -1, 0);
 
-export { PLAYER, addCollider, buildGroundGrid, groundFromGrid, groundGrid, clearColliders, downVec, raycaster, resolveHorizontal, tdHallAddBox, tdHallAddStoves, tdHallBoxes, tdHallClear, tdHallCollide, walkColliders, world };
+export { PLAYER, addCollider, buildGroundGrid, groundFromGrid, groundGrid, clearColliders, downVec, raycaster, resolveHorizontal, solidAt, tdHallAddBox, tdHallAddStoves, tdHallBoxes, tdHallClear, tdHallCollide, walkColliders, world };

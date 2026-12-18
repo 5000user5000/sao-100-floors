@@ -65,7 +65,25 @@ export default {
       }
     }
     const plaza = groups["floor-080-spine-plaza"] ?? groups["floor-080-north-central-spine-plaza"];
-    if (plaza) for (const x of [-122, 122]) addAt(plaza, "主軸廣場擋牆", x, 0, 6, 160, 1, 9);
+    if (plaza) {
+      for (const x of [-122, 122]) addAt(plaza, "主軸廣場擋牆", x, 0, 6, 160, 1, 9);
+      // 鋼台只在側邊擋住低處玩家。中央四段坡與 T-53 的西側坡保留開口。
+      for (const [halfWidth, south, north, base, name] of [
+        [130, -90, 90, 0, "迎風廣場外鋼台立面"],
+        [85, -40, 70, 1, "迎風廣場內鋼台立面"],
+      ]) {
+        for (const y of [south, north]) {
+          for (const side of [-1, 1]) {
+            addAt(plaza, name, side * (halfWidth + 4) / 2, y, halfWidth - 4, 0.4, base, base + 0.65);
+          }
+        }
+        addAt(plaza, name, halfWidth, (south + north) / 2, 0.4, north - south, base, base + 0.65);
+        const west = base === 0 ? [[south, 3], [17, north]] : [[south, north]];
+        for (const [from, to] of west) {
+          addAt(plaza, name, -halfWidth, (from + to) / 2, 0.4, to - from, base, base + 0.65);
+        }
+      }
+    }
     const dock = groups["floor-080-mid-east-caravan-deck"] ?? groups["floor-080-caravan-deck"];
     if (dock) for (const y of [-70,70]) addAt(dock, "裝卸坪棚架", -30, y, 160, 48, 0.35, 9);
     for (const y of [130,190,250,310]) result.push(box("西側防風擋板", -168, -y, 14, 1.8, 0, 3.5, -0.25));

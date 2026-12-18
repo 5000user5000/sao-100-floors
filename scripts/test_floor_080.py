@@ -548,6 +548,26 @@ class TestFloor080Consistency(unittest.TestCase):
             for val in re.findall(r"前搖\s*`?(\d+(?:\.\d+)?)\s*(?:秒|s)`?", txt):
                 self.assertGreaterEqual(float(val), 0.8, f"Telegraph < 0.8s in {doc}: {val}")
 
+    def test_routes_defined(self) -> None:
+        routes = {
+            "town": "helios-outpost.js",
+            "catwalk": "starvault-catwalk.js",
+            "walkway": "outer-truss-walkway.js",
+            "ramp": "gearwork-wind-tunnel-core.js",
+            "deck": "gearwork-wind-tunnel-core.js",
+        }
+        for name, module in routes.items():
+            with self.subTest(route=name):
+                source = (DEMO_DIR / "zones" / module).read_text(encoding="utf-8").split("routes:", 1)
+                self.assertEqual(len(source), 2)
+                marker = re.search(rf"\b{re.escape(name)}\s*:\s*(?=\[)", source[1])
+                self.assertIsNotNone(marker)
+                points, _ = json.JSONDecoder().raw_decode(source[1][marker.end():])
+                self.assertGreaterEqual(len(points), 8)
+                for point in points:
+                    self.assertEqual(len(point), 3)
+                    self.assertTrue(all(type(value) in (int, float) and math.isfinite(value) for value in point))
+
     def test_mat_audit_runs(self) -> None:
         """F-4a：材質稽核在 budget.js，main.js 掛到 __td；F-4.1 表的列和上限要在。"""
         budget = (DEMO_DIR / "budget.js").read_text(encoding="utf-8")

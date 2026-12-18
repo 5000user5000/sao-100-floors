@@ -1,5 +1,8 @@
 // F-10f：開機、載 YAML 和 GLB、繪製迴圈、模式切換。原本是 index.html 裡的 <script type="module">。
 import * as THREE from "three";
+import { followWalkRoute } from "./walk-test.js?v=f1a";
+import { collectWalkProbes, repairedPassages, runWalkProbe } from "./walk-probes.js?v=f1a";
+import { scaleAudit } from "./scale-audit.js?v=f1a";
 import { debugLines } from "./zones/collision-shapes.js?v=f1a";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -20,12 +23,12 @@ import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=f1a";
 import { applyEx, ex, hudBuffs, hudFps, hudHypo, hudPerf, hudPos, hudRate, hudRender, hudTimer, hudWeather, hudWindCycle, hudZone, hypoBar, interactPrompt, labelGroup, rebuildDistrictLabels, showToast, toggleBroth, togglePotion } from "./hud.js?v=f1a";
 import { audioCtx, audioNodes, setSoundscape, triggerMetallicClang, updateAcousticState } from "./audio.js?v=f1a";
 import { _tdGl, _tdGpuExt, _tdGpuPendingQueries, _tdGpuRendererName, pollGpuTimerQueries, tryApplyTdUrlParams } from "./shots.js?v=f1a";
-import { PLAYER, addCollider, buildGroundGrid, clearColliders, groundFromGrid, groundGrid, resolveHorizontal, walkColliders, world } from "./collision.js?v=f1a";
+import { PLAYER, addCollider, buildGroundGrid, clearColliders, groundFromGrid, groundGrid, resolveHorizontal, solidAt, walkColliders, world } from "./collision.js?v=f1a";
 import { F80_FX_SKY, F80_FX_SKY_GLSL, TD_HALL_NPCS, buildMotionActors, f80FxSkyUpdate, updateMotion } from "./actors.js?v=f1a";
 import { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk } from "./zones/helios-outpost/ember-hall.js?v=f1a";
 import { TOWN_RED_OFF_COLOR, TOWN_RED_ON_COLOR, buildTownProps, heliosDomeGroup, townAwningMat, townFlagSpecs, townLampHeadTargets, townPropsGroup, townSilhouetteGroup, townWarnLightsMesh, townWarnRedIndices } from "./zones/helios-outpost.js?v=f1a";
 import { updateGroundDetailLOD } from "./zones/main-slab.js?v=f1a";
-import { EMBER_LISTS, collectColliders, collectWalkables, detectSubZone, zoneProbe } from "./zones/registry.js?v=f1a";
+import { EMBER_LISTS, collectColliders, collectRoutes, collectWalkables, detectSubZone, zoneProbe } from "./zones/registry.js?v=f1a";
 import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=f1a";
 import { FIELD_FALLBACK } from "./zones/fields.js?v=f1a";
 import { createQuickTwins } from "./core/quickmat.js?v=f1a";
@@ -1259,7 +1262,7 @@ async function fetchFirstYaml(paths) {
         cistern:   { x: mustNum(c.center.x, "c.x"), y: mustNum(c.center.y, "c.y"), sx: mustNum(c.size_m.x, "c.sx"), sy: mustNum(c.size_m.y, "c.sy"), floorZ: mustNum(c.floor_z, "c.fz"), subId: c.sub_zone_id, name: c.name_zh },
         shaft:     { x: mustNum(f.center.x, "f.x"), y: mustNum(f.center.y, "f.y"), r: mustNum(f.radius_m, "f.r"), topZ: mustNum(f.top_z, "f.tz") + 1.2, subId: f.sub_zone_id, name: f.name_zh },
         pillars:   { x: mustNum(p.center.x, "p.x"), y: mustNum(p.center.y, "p.y"), r: mustNum(p.radius_m, "p.r"), subId: p.sub_zone_id, name: p.name_zh },
-        gearwork:  { x: mustNum(g.center.x, "g.x"), y: mustNum(g.center.y, "g.y"), r: mustNum(g.radius_m, "g.r"), floorZ: mustNum(g.floor_z, "g.fz"), spiral: g.exterior_spiral_ramp, stair: g.floor_81_stairwell, subId: g.sub_zone_id, name: g.name_zh },
+        gearwork:  { x: mustNum(g.center.x, "g.x"), y: mustNum(g.center.y, "g.y"), r: mustNum(g.radius_m, "g.r"), floorZ: mustNum(g.floor_z, "g.fz"), spiral: g.exterior_spiral_ramp, stair: g.floor_81_stairwell, labyrinth: g.labyrinth_levels, subId: g.sub_zone_id, name: g.name_zh },
       },
       fieldZones: nextFieldZones,
       arrivalStair: (() => {
@@ -1705,6 +1708,102 @@ function stepWalk(dt) {
   _colMs += performance.now() - _tC0;
 }
 
+let advanceWalkTest = null;
+let walkTestActive = false;
+async function withWalkTest(run) {
+  if (!collisionReady) throw new Error("碰撞世界尚未載入");
+  if (walkTestActive) throw new Error("已有步行測試執行中");
+  const saved = {
+    mode, position: player.pos.clone(), vy: player.velY, yaw: player.yaw, pitch: player.pitch,
+    cameraPosition: camera.position.clone(), cameraRotation: camera.rotation.clone(),
+    keys: { ...keys }, hover: state._tdHoverLock, timer: state.walkTimer, time: _colMs,
+    groundSrc: window.__td.groundSrc, hit: window.__td.colHit,
+  };
+  const clearKeys = () => { for (const key of Object.keys(keys)) delete keys[key]; };
+  walkTestActive = true;
+  mode = "walk";
+  applyCameraNear();
+  clearKeys();
+  keys.KeyW = true;
+  try {
+    return await run();
+  } finally {
+    advanceWalkTest = null;
+    walkTestActive = false;
+    mode = saved.mode;
+    clearKeys();
+    Object.assign(keys, saved.keys);
+    player.pos.copy(saved.position);
+    player.velY = saved.vy;
+    player.yaw = saved.yaw;
+    player.pitch = saved.pitch;
+    camera.position.copy(saved.cameraPosition);
+    camera.rotation.copy(saved.cameraRotation);
+    state._tdHoverLock = saved.hover;
+    state.walkTimer = saved.timer;
+    _colMs = saved.time;
+    window.__td.groundSrc = saved.groundSrc;
+    window.__td.colHit = saved.hit;
+    invalidateGround();
+    applyCameraNear();
+  }
+}
+
+function startWalkTest([x, z, y], speed) {
+  player.pos.set(x, y + EYE_H, z);
+  player.velY = 0;
+  player.pitch = 0;
+  state._tdHoverLock = false;
+  keys.ShiftLeft = speed === RUN_SPEED;
+  invalidateGround();
+}
+
+window.__td.walkTest = (routeName, { realtime = !TD_FREEZE } = {}) => {
+  const routes = collectRoutes();
+  if (!Object.hasOwn(routes, routeName)) throw new Error("找不到路線：" + routeName);
+  const points = routes[routeName];
+  return withWalkTest(async () => {
+    const results = [];
+    for (const speed of [WALK_SPEED, RUN_SPEED]) {
+      startWalkTest(points[0], speed);
+      const walk = followWalkRoute(points, speed, player, stepWalk, solidAt, EYE_H);
+      let next = walk.next();
+      if (realtime) {
+        await new Promise((resolve, reject) => {
+          advanceWalkTest = dt => {
+            if (next.done) return;
+            try {
+              next = walk.next(dt);
+              if (next.done) resolve();
+            } catch (error) {
+              reject(error);
+            }
+          };
+        });
+      } else {
+        while (!next.done) next = walk.next(1 / 60);
+      }
+      results.push(next.value);
+    }
+    return { route: routeName, points, results };
+  });
+};
+window.__td.walkProbes = () => withWalkTest(() => {
+  const probes = collectWalkProbes(world.shapes, runtime.zones.helios.townLayout?.blocks ?? []);
+  return probes.map(probe => {
+    startWalkTest(probe[2], WALK_SPEED);
+    return runWalkProbe(probe, player, stepWalk, solidAt, () => window.__td.colHit, EYE_H, WALK_SPEED);
+  });
+});
+window.__td.walkPassages = () => withWalkTest(() => repairedPassages.map(([id, name, points]) => {
+  startWalkTest(points[0], WALK_SPEED);
+  const walk = followWalkRoute(points, WALK_SPEED, player, stepWalk, solidAt, EYE_H);
+  let next = walk.next();
+  while (!next.done) next = walk.next(1 / 60);
+  return { id, name, points, result: next.value };
+}));
+window.__td.scaleAudit = () => scaleAudit(runtime, HALL, { eyeHeight: EYE_H, targetEye: PLAYER.eye });
+
 // M-6c：藥水、湯、失溫計。每幀一次用整幀的 dt
 function stepStatus(dt) {
   if (mode !== "walk") return;
@@ -1741,8 +1840,12 @@ function stepStatus(dt) {
 function runSim(subDt, steps) {
   _colMs = 0;
   stepFrame(subDt * steps);
-  for (let i = 0; i < steps; i++) stepWalk(subDt);
-  stepStatus(subDt * steps);
+  if (advanceWalkTest) {
+    for (let i = 0; i < steps; i++) advanceWalkTest(subDt);
+  } else {
+    for (let i = 0; i < steps; i++) stepWalk(subDt);
+    stepStatus(subDt * steps);
+  }
   window.__td.colTime = _colMs;
 }
 window.__td.runSim = (rawDt) => { const n = Math.max(1, Math.ceil(rawDt / 0.05)); runSim(rawDt / n, n); }; // 量測用：自己指定 dt 推進模擬

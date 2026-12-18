@@ -25,6 +25,10 @@ export function collectWalkables() {
   return ZONES.flatMap((z) => (typeof z.walkable === "function" ? z.walkable(ctx.runtime) : z.walkable || []));
 }
 
+export function collectRoutes() {
+  return Object.assign({}, ...ZONES.map(zone => zone.routes));
+}
+
 export function detectSubZone(mx, my, mz) {
   for (const zone of ZONES) {
     if (zone.contains(mx, my, mz)) return zone.info(mx, my, mz);
