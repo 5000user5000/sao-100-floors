@@ -115,7 +115,12 @@ export function buildCasino(THREE, mat, mesh) {
     const frame = mesh(new THREE.TorusGeometry(.95, .14, 6, 14, Math.PI), mat.cobalt, Math.cos(a) * 11.4, 9.1, Math.sin(a) * 11.4, casino);
     frame.rotation.y = -a + Math.PI / 2;
   }
-  // （原五階階梯入口與大石階重疊懸空，已移除：入口只留大石階一組）
+  // 門口門檻階：高台頂 (local y=0) 連貫上到門底 (local y=.8)，三階貼地唔懸空，
+  // 大石階 -> 高台 -> 門檻 -> 門一條連續動線，唔斷開。
+  for (let s = 0; s < 3; s++) {
+    const top = .27 * (s + 1);
+    mesh(new THREE.BoxGeometry(4.6, top, .9), mat.stone, 0, top / 2, 13.55 - s * .85, casino);
+  }
   // 鈷藍圓頂＋金色頂尖、雙尖塔。
   mesh(new THREE.SphereGeometry(8.5, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat.cobalt, 0, 11.9, 0, casino);
   mesh(new THREE.CylinderGeometry(.16, .3, 2.6, 8), mat.gold, 0, 21.2, 0, casino);
