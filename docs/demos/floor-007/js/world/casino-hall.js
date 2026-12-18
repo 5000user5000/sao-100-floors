@@ -8,6 +8,7 @@
 // 注意：Lathe/Tube/Instanced/Sprite 等幾何做 feature-detect，精簡 mock THREE 下自動退化為基本幾何。
 import { HALL_CONFIG } from '../config.js';
 import { createCasinoNpcs } from '../characters/casino-npcs.js';
+import { DETERMINISTIC } from '../../casino.js'; // 公告板收入單一來源：以 casino.js 為準，不另抄數字
 
 const SERIF = 'Georgia,"Noto Serif TC","Songti TC","PMingLiU",serif';
 function mulberry32(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -231,29 +232,29 @@ function drawFelt(kind, base, light) {
     }
   };
 }
-function drawBoard(x, w, h) { // 確定收入公告板（六項共 1700 VC）
+function drawBoard(x, w, h) { // 確定收入公告板（項目/金額來自 casino.js DETERMINISTIC）
   const g = x.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, '#1d2a3a'); g.addColorStop(1, '#10161f');
   x.fillStyle = g; x.fillRect(0, 0, w, h); speckle(x, w, h, 900, .03);
   doubleFrame(x, w, h, 22);
   goldText(x, '確 定 收 入 公 告', w / 2, 70, `700 68px ${SERIF}`);
   x.fillStyle = '#e8d9ae'; x.font = `600 30px ${SERIF}`; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('每日確定收入・六項共 1,700 VC（原創擴充）', w / 2, 128);
+  const boardTotal = DETERMINISTIC.reduce((a, it) => a + it.amount, 0);
+  x.fillText(`確定收入・六項共 ${boardTotal.toLocaleString('en-US')} VC，目前可達 700，其餘未解鎖（原創擴充）`, w / 2, 128);
   x.strokeStyle = 'rgba(201,162,39,.7)'; x.lineWidth = 2;
   x.beginPath(); x.moveTo(90, 162); x.lineTo(w - 90, 162); x.stroke();
-  const items = [['每日簽到', '200'], ['巡邏委託', '300'], ['討伐任務', '400'], ['採集交付', '250'], ['護送商隊', '350'], ['情報回報', '200']];
-  items.forEach(([name, amt], i) => { // 列 y 228/316/404，頁腳 468，互不重疊
+  DETERMINISTIC.forEach(({ name, amount }, i) => { // 列 y 228/316/404，頁腳 468，互不重疊
     const col = i % 2, row = i / 2 | 0, bx = 110 + col * (w / 2 - 60), by = 228 + row * 88;
     x.beginPath(); x.arc(bx + 26, by, 25, 0, 7); x.fillStyle = '#7a1f2b'; x.fill();
     x.strokeStyle = '#e8c766'; x.lineWidth = 3; x.stroke();
     goldText(x, String(i + 1), bx + 26, by + 2, `700 32px ${SERIF}`);
-    x.fillStyle = '#f3ead2'; x.font = `700 42px ${SERIF}`; x.textAlign = 'left'; x.fillText(name, bx + 74, by + 2);
+    x.fillStyle = '#f3ead2'; x.font = `700 38px ${SERIF}`; x.textAlign = 'left'; x.fillText(name, bx + 74, by + 2);
     x.fillStyle = 'rgba(232,217,174,.55)'; x.font = `400 28px ${SERIF}`;
-    x.fillText('·'.repeat(7), bx + 262, by + 4);
-    goldText(x, `${amt} VC`, bx + 560, by + 2, `700 42px ${SERIF}`, 'right');
+    x.fillText('·'.repeat(5), bx + 330, by + 4);
+    goldText(x, `${amount} VC`, bx + 560, by + 2, `700 42px ${SERIF}`, 'right');
   });
   x.fillStyle = 'rgba(232,217,174,.85)'; x.font = `600 27px ${SERIF}`; x.textAlign = 'center';
-  x.fillText('機率公開・僅遊戲內籌碼・每日上限沿用既有系統', w / 2, h - 44);
+  x.fillText('機率公開・僅遊戲內籌碼・完成對應委託後解鎖領取', w / 2, h - 44);
 }
 function drawSign(main, sub) {
   return (x, w, h) => {
@@ -790,7 +791,7 @@ export function createCasinoHall(THREE, opts = {}) {
     glowSprite(s * 2.1, 4.48, -D / 2 + .82, 1.6, .26);
   }
   interactables.push({ id: 'board', label: 'E 確定收入公告板', pos: [0, 1, -D / 2 + 1.8],
-    action: () => onStatus('確定收入六項共 1700 VC（既有系統，原創擴充標明）') });
+    action: () => onStatus(`確定收入六項共 ${DETERMINISTIC.reduce((a, it) => a + it.amount, 0)} VC，目前可達 700，其餘未解鎖（原創擴充標明）`) });
 
   // ---------- 老虎機列（北牆兩側，純裝飾） ----------
   const slotTex = canvasTex(THREE, drawSlotScreen, 384, 320, { clamp: true });

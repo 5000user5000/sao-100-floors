@@ -1415,7 +1415,7 @@ async function hallTeleport(pos, yaw, msg, inside) {
   } finally {
     if (faded) { try { await hallFader.into(); } catch { /* 黑幕收回失敗不擋解鎖 */ } }
     else if (reduced) hallFader.snap?.('0');
-    hallTransition = false; perfCooldownUntil = performance.now() + 2000;
+    hallTransition = false; perfCooldownUntil = performance.now() + 2000; fpsDowngrader.resetWindow?.(); // 寬限起點清窗，轉場樣本不帶入
   }
 }
 // idle 先建（timeout 保證會跑），玩家走近正門前多半已就緒；建置成本不進啟動路徑。
@@ -2412,6 +2412,16 @@ let lastShadowAt = -1, shadowWarmup = 3;
 // L1 關後處理 → L2 陰影減半 → L3 像素比降至 1；連續快視窗達標逐級恢復，不用重新整理。
 let lastFrameAt = 0;
 const frameStats = createFrameStats({ windowFrames: 300 }); // 近 300 幀 median／p95（效能預算規格口徑）
+// longtask 記錄：>50ms 主執行緒長任務（進廳建構/shader 編譯）獨立計數，
+// 補 ignoreAboveMs=250 把長幀吞掉的量測盲區；不支援的瀏覽器靜默降級。
+const longtaskStats = { count: 0, maxMs: 0, totalMs: 0, supported: false };
+try {
+  if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('longtask')) {
+    longtaskStats.supported = true;
+    new PerformanceObserver((list) => { for (const e of list.getEntries()) { longtaskStats.count += 1; longtaskStats.maxMs = Math.max(longtaskStats.maxMs, e.duration); longtaskStats.totalMs += e.duration; } })
+      .observe({ type: 'longtask', buffered: true });
+  }
+} catch { /* longtask 不可用：frameStats 長幀記錄仍在 */ }
 let perfHudAt = 0;
 let perfSnap = { fps: null, p95Ms: null, worstMs: null };
 let perfFrameNo = 0;
@@ -2424,6 +2434,7 @@ function renderPerfHud(now) {
   perfHudEl.textContent =
     `效能檢查（P 關閉） tier=${p.tier ?? perfTier.tier} L${p.level ?? fpsDowngrader.level}\n` +
     `FPS ${fmt(st.fps, 0)}  幀 median ${fmt(st.medianMs)}ms  p95 ${fmt(st.p95Ms)}ms  最差 ${fmt(st.worstMs, 0)}ms（近 ${st.frames} 幀）\n` +
+    `長幀>250ms ${st.longCount ?? 0} 次 最長 ${fmt(st.longMaxMs, 0)}ms  longtask ${longtaskStats.supported ? `${longtaskStats.count} 次 最長 ${fmt(longtaskStats.maxMs, 0)}ms` : '不支援'}\n` +
     `calls ${p.calls ?? '—'}  tris ${p.triangles != null ? Math.round(p.triangles).toLocaleString('en-US') : '—'}\n` +
     `合併 ${p.merged ?? '—'} 實例 ${p.instanced ?? '—'} meshes ${p.sceneMeshes ?? '—'}\n` +
     `像素比 ${fmt(p.pixelRatio, 2)}  預算 ${p.pixelBudget ? (p.pixelBudget / 10000).toFixed(0) + '萬px' : '—'}  陰影 ${p.shadowSize ?? '—'}  大廳 ${p.hallBuilt ? (p.hallInside ? '內' : '已建') : '未建'}  eco=${ecoMode ? 'on·不載sky反射' : 'off'}`;
@@ -2447,10 +2458,14 @@ function animate() {
   requestAnimationFrame(animate);
   const frameNow = performance.now();
   if (lastFrameAt) {
-    frameStats.feed(frameNow - lastFrameAt);
-    const prevLevel = fpsDowngrader.level;
-    const changedTo = fpsDowngrader.feed(frameNow - lastFrameAt);
-    if (changedTo !== null && !hallTransition && performance.now() > perfCooldownUntil) applyPerfLevel(changedTo, prevLevel); // 冷卻期跳過，下一視窗再判 // 回到 L0 時 changedTo 為 0，須用 !== null
+    frameStats.feed(frameNow - lastFrameAt); // 長幀在此留痕（longCount），不進 p95
+    // 進/離廳寬限：轉場中與轉場後 2s 不餵降檔器。舊寫法 feed 照吃、level
+    // 已變但 apply 被跳過，下一窗 changedTo=null 永不補套，level 與畫面脫節。
+    if (!hallTransition && frameNow > perfCooldownUntil) {
+      const prevLevel = fpsDowngrader.level;
+      const changedTo = fpsDowngrader.feed(frameNow - lastFrameAt);
+      if (changedTo !== null) applyPerfLevel(changedTo, prevLevel); // 回到 L0 時 changedTo 為 0，須用 !== null
+    }
   }
   lastFrameAt = frameNow;
   const dt = Math.min(clock.getDelta(), .05);
@@ -2616,6 +2631,8 @@ function animate() {
     fps: perfSnap.fps,
     p95Ms: perfSnap.p95Ms,
     worstMs: perfSnap.worstMs,
+    longFrames: perfSnap.longCount ?? 0, longMaxMs: perfSnap.longMaxMs ?? null, longTotalMs: perfSnap.longTotalMs ?? 0,
+    longtask: { ...longtaskStats },
     perfHudOn: document.body.classList.contains('perf'),
     diag: perfMergeStats.before, diagAfter: perfMergeStats.after,
     merged: `${perfMergeStats.mergedMeshes}->${perfMergeStats.mergedCells}`, instanced: `${perfMergeStats.instancedMeshes}->${perfMergeStats.instancedCells}`,
