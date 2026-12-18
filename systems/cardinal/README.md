@@ -42,7 +42,7 @@
 
 floor-001 參考格式以外的檔案與欄位不再整層拒收：額外檔案原樣複製進區域、額外欄位以**巢狀樹狀**寫入 `zones/<floor>/cardinal-extras.yaml`，並在輸出列出；會落在 Seed loader 會讀取路徑的檔案（任何深度 `world-pack.yaml`、`environment.yaml`；頂層 `README.md`、`cardinal-extras.yaml`、`personas/`、`zones/` 與 `npcs/`、`quests/` 的大小寫別名；全部 casefold 比較）則整層拒收。轉換器不猜測缺失的語意：`does_not_know` 只收明確結構化欄位（不從 `boundaries` 自然語言推導）；`appears_when` 只收結構化 `requires_flags`；`world_flags_set` 只收字串清單。缺 Seed 必要內容時逐條列出（錯誤訊息以 `[Seed required]`／`[source contract]`／`[converter limit]` 標明來源），不代寫內容。
 
-輸出在 `--out` 父目錄的私有 0700 交易目錄內產生，strict audit 通過後再核對暫存包仍是稽核時同一 inode／內容，才用描述符搬移舊輸出、驗證備份身分／marker／快照並安裝新包；清理備份前再核對 inode／快照，期間被換走或新增內容就保留備份並回報。`--out` 不得含 `..`；來源路徑的 symlink 祖先會被拒；建立父目錄後、替換前與搬移後都會重新驗證，驗證或提交失敗不會刪除未驗證資料。 The Seed 的格式與 `seed audit --strict` 是目標，也是裁判；strict 只證明格式與宣告合法，未機讀的任務分支互斥等語意缺口見 [`CONVERSION.md`](./CONVERSION.md) 第 5 節。欄位對照與層主指南見 [`CONVERSION.md`](./CONVERSION.md)。
+輸出在 `--out` 父目錄的私有 0700 交易目錄內產生，strict audit 通過後再核對暫存包仍是稽核時同一 inode／內容，才用描述符搬移舊輸出、驗證備份身分／marker／快照並安裝新包；清理備份前再核對 inode／快照，期間被換走或新增內容就保留備份並回報。`--out` 不得含 `..`；來源路徑的 symlink 祖先會被拒；建立父目錄後、替換前與搬移後都會重新驗證，驗證或提交失敗不會刪除未驗證資料。The Seed 的格式與 `seed audit --strict` 是目標，也是裁判；strict 只證明格式與宣告合法，未機讀的任務分支互斥等語意缺口見 [`CONVERSION.md`](./CONVERSION.md) 第 6 節。欄位對照與層主指南見 [`CONVERSION.md`](./CONVERSION.md)。
 
 ```bash
 python systems/cardinal/convert_floors.py --out /path/to/seed-pack --seed-sdk /path/to/the-seed   # 或設定 SEED_SDK

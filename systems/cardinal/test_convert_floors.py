@@ -1011,7 +1011,7 @@ class TestTransactional(Base):
         self.assertEqual(code, 1, text)
         self.assertIn("Seed audit (strict): FAILED", text)
         self.assertEqual(digest(self.out), before)
-        self.assertEqual(list(self.root.glob(".cardinal-tmp-*")), [])
+        self.assertEqual(list(self.root.glob(".cardinal-txn-*")), [])
 
     def test_refused_floor_preserves_existing_output(self):
         write_floor(self.floors)
@@ -1034,7 +1034,7 @@ class TestTransactional(Base):
             code, text = run("--floors", str(self.floors), "--out", str(self.out), "--force", "--no-audit")
         self.assertEqual(code, 2, text)
         self.assertEqual(digest(self.out), before)
-        self.assertEqual(list(self.root.glob(".cardinal-tmp-*")), [])
+        self.assertEqual(list(self.root.glob(".cardinal-txn-*")), [])
 
 
 @NEEDS_SDK
@@ -1686,6 +1686,38 @@ class TestRound4M7M9AndBoundaries(Base):
         floor = cf.read_floor(self.floors / "floor-001")
         self.assertTrue(any("persona.boundaries must be a list of text" in d for d in floor.differences),
                         floor.differences)
+
+
+class TestRound5SmallFixes(Base):
+    def test_recommended_level_unquoted_ten_digits_is_refused(self):
+        quest = QUEST_SRC.replace('quest_id: "quest-f001-test"',
+                                  'quest_id: "quest-f001-test"\nrecommended_level: 1234567890')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(any("recommended_level must be an ASCII integer" in d for d in floor.differences),
+                        floor.differences)
+
+    def test_quest_type_and_type_conflict_is_refused(self):
+        quest = QUEST_SRC.replace('quest_type: "主線戰役"',
+                                  'quest_type: "主線戰役"\ntype: "side_story"')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(any("conflicts with type" in d for d in floor.differences), floor.differences)
+
+    def test_read_floor_rejects_dotdot_path_escaping_root(self):
+        write_floor(self.floors)
+        outside = self.root / "outside"
+        outside.mkdir()
+        escaped = self.floors / ".." / "outside"
+        floor = cf.read_floor(escaped, root=self.floors)
+        self.assertTrue(any("must not contain '..'" in d for d in floor.differences), floor.differences)
+
+    def test_cli_only_dotdot_has_clear_message(self):
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--only", "../floor-001", "--out", str(self.out),
+                         "--no-audit")
+        self.assertEqual(code, 2, text)
+        self.assertIn("must not contain '..'", text)
 
 
 if __name__ == "__main__":

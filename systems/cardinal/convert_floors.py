@@ -968,6 +968,9 @@ def read_floor(path: Path, root: Path | None = None) -> Floor:
     if not m:
         diff.append(f"{SOURCE_CONTRACT} {path.name}: the directory name must be floor-NNN")
     root = Path(root) if root is not None else path.parent
+    if ".." in path.parts or ".." in root.parts:
+        diff.append(f"{SOURCE_CONTRACT} {path.name}: source path must not contain '..' or escape the trusted root")
+        return floor
     bad_ancestor = _first_symlink_ancestor(root) or _first_symlink_ancestor(path)
     if bad_ancestor:
         diff.append(f"{CONVERTER_LIMIT} {path.name}: symlink in source path ancestor {bad_ancestor}")
@@ -1418,9 +1421,15 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
     type_key = "quest_type" if "quest_type" in meta else ("type" if "type" in meta else None)
     type_raw = meta.get(type_key) if type_key else None
     mapped_type = None
+    if "quest_type" in type_texts and "type" in type_texts:
+        q_mapped = map_quest_type(type_texts["quest_type"])
+        t_mapped = map_quest_type(type_texts["type"])
+        if q_mapped is not None and t_mapped is not None and q_mapped != t_mapped:
+            errors.append(f"{SOURCE_CONTRACT} {rel}: quest_type {type_texts['quest_type']!r} conflicts with "
+                          f"type {type_texts['type']!r} ({q_mapped} vs {t_mapped}); refusing to choose one")
     if type_key and is_text(type_raw):
         mapped_type = map_quest_type(type_raw)
-        if mapped_type:
+        if mapped_type and not any("conflicts with type" in d for d in errors):
             out_meta["type"] = mapped_type
 
     env_zone = floor.env.get("zone_id") if isinstance(floor.env, dict) else None
@@ -1441,12 +1450,13 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
 
     if "recommended_level" in meta:
         raw_level = meta.get("recommended_level")
-        if is_int(raw_level) and raw_level >= 0:
+        if is_int(raw_level) and 0 <= raw_level <= 999_999_999:
             out_meta["recommended_level"] = raw_level
         elif isinstance(raw_level, str) and re.fullmatch(r"[0-9]{1,9}", raw_level.strip()):
             out_meta["recommended_level"] = int(raw_level.strip())
         else:
-            errors.append(f"{SOURCE_CONTRACT} {rel}: recommended_level must be an ASCII integer >= 0")
+            errors.append(f"{SOURCE_CONTRACT} {rel}: recommended_level must be an ASCII integer >= 0 "
+                          "with at most 9 digits")
     if "repeatable" in meta:
         if isinstance(meta.get("repeatable"), bool):
             out_meta["repeatable"] = meta["repeatable"]
@@ -2239,6 +2249,9 @@ def main(argv: list[str] | None = None) -> int:
                   file=sys.stderr)
             return 2
     for name in args.only:
+        if ".." in Path(name).parts:
+            print(f"error: --only path {name!r} must not contain '..' path components", file=sys.stderr)
+            return 2
         if not FLOOR_DIR.match(name):
             print(f"error: {name!r} is not a floor directory name (floor-NNN)", file=sys.stderr)
             return 2
