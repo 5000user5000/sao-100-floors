@@ -157,6 +157,10 @@ export function objective(p, s) {
     : s.f068_paper ? t('去西側舊井街，拓下井旁的碑文', 'Copy the tablet beside the old well')
     : t('到爐邊找米拉，或向北回廣場', 'Speak to Mira or go north to the plaza');
   if (p === 'yard') return t('向北回舊井街', 'Go north to Old Well Street');
+  if (s.f068_rubbing && !s.f068_lorn) {
+    if (p === 'well') return t('從井邊沿東側石階回廣場，再向南到聚落', 'Take the east steps from the well to the plaza, then head south to the settlement');
+    if (p === 'square') return t('向南到餘燼聚落，把拓片交給米拉', 'Head south to the Ember Settlement and bring the rubbing to Mira');
+  }
   if (p === 'well' && s.f068_paper && !s.f068_rubbing) return t('井旁有塊記載石匠生平的碑', 'Find the mason’s tablet beside the well');
   if (p === 'nave') return t('沿長椅走到藍光下，原路可回舊井街', 'Find the blue light. Retrace the west stairs to the well.');
   if (s.reached) return t('雙鐘相應　·　已抵達前廳', 'Both bells answered · Vestibule reached');

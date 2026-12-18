@@ -441,6 +441,10 @@ function stopMoving() {
   stick.set(0, 0);
   $('stick').firstElementChild.style.transform = '';
 }
+function isEditing(target) {
+  return target instanceof HTMLElement &&
+    (target.isContentEditable || target.matches('input, textarea, select'));
+}
 if (new URLSearchParams(location.search).get('intro') === '1') {
   await launchLinkStartLogin({
     floorNumber: 68,
@@ -452,11 +456,23 @@ if (new URLSearchParams(location.search).get('intro') === '1') {
 }
 on(window, 'blur', stopMoving);
 on(document, 'visibilitychange', stopMoving);
+on(document, 'focusin', e => {
+  if (e.composedPath().some(isEditing)) stopMoving();
+});
 on(window, 'keydown', e => {
-  if (fight.status.active && e.code === 'Space' && !dialog.open) e.preventDefault();
-  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (e.code === 'KeyM') showPanel(true);
+  if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey ||
+      isEditing(document.activeElement) || e.composedPath().some(isEditing) ||
+      document.querySelector('.sao-ls-overlay')) return;
+  if (e.code === 'KeyM' && !e.repeat) {
+    showPanel(true);
+    return;
+  }
   if (dialog.open) return;
+  if (fight.status.active && e.code === 'Space') {
+    if (document.activeElement?.matches('button:focus-visible, a:focus-visible')) return;
+    e.preventDefault();
+  }
+  if (e.repeat) return;
   audio.start();
   keys.add(e.code);
   if (e.code === 'KeyE') interact();
@@ -467,9 +483,17 @@ on(window, 'keydown', e => {
 on(window, 'keyup', e => keys.delete(e.code));
 on($('action'), 'click', interact);
 for (const id of ['cut', 'evade']) {
-  on($(id), 'click', () => {
+  const button = $(id);
+  const act = () => {
     audio.start();
     fight.request(id);
+  };
+  // A second finger on a combat button may never produce a click.
+  on(button, 'pointerdown', e => {
+    if (e.button === 0 && !button.disabled) act();
+  });
+  on(button, 'click', e => {
+    if (e.detail === 0) act(); // Keyboard and assistive activation.
   });
 }
 on($('map'), 'click', () => showPanel(true));

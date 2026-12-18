@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Group, Line3 } from '../floor-041/three.module.min.js';
 
 globalThis.location = new URL('http://localhost/demos/floor-068/');
-const { initial, ground, both, readProgress, prompts } = await import('./routes.js');
+const { initial, ground, both, readProgress, prompts, objective } = await import('./routes.js');
 const { conversation } = await import('./story.js');
 const { encounter } = await import('./encounter.js');
 
@@ -38,6 +38,19 @@ test('Mira accepts a rubbing with or without Oren’s paper. Walking away never 
     assert.equal(conversation('oven', state).flag, undefined);
     assert.equal(both(state), false);
   }
+});
+
+test('A pending rubbing gives return directions even after both bells and the vestibule', () => {
+  const s = {
+    ...initial(),
+    f068_birth_free: true, f068_birth_rung: true, f068_pin: '已裝回', f068_rest_rung: true,
+    f068_rubbing: true, reached: true,
+  };
+  assert.match(objective('well', s), /東側石階回廣場.*向南到聚落/);
+  assert.match(objective('square', s), /向南.*把拓片交給米拉/);
+  assert.match(objective('hearth', s), /拓片帶到爐邊/);
+  s.f068_lorn = true;
+  assert.match(objective('square', s), /已抵達前廳/);
 });
 
 // Drive the same encounter as the WebGL client, without a renderer or audio device.
