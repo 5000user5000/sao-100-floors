@@ -409,10 +409,16 @@ export function createCasinoHall(THREE, opts = {}) {
   const matCacheOn = opts.matCache ?? !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('matcache') === '0');
   const matCache = new Map(); const texIds = new WeakMap(); let texSeq = 0;
   const M = (color, roughness = .6, metalness = 0, extra = {}) => {
-    const { map, ...rest } = extra;
-    let mapId = 0;
-    if (map) { mapId = texIds.get(map) ?? ++texSeq; texIds.set(map, mapId); }
-    const key = [color, roughness, metalness, mapId, JSON.stringify(rest)].join('|');
+    // 快取鍵含全部貼圖身分（map/emissiveMap/bumpMap/alphaMap…）：只含 map 會讓
+    // 同色不同 emissiveMap 的材質共用錯貼圖；貼圖物件本身不進 JSON。
+    const rest = {}; const texKey = [];
+    for (const [k, v] of Object.entries(extra)) {
+      if (v && typeof v === 'object' && v.isTexture) {
+        let id = texIds.get(v); if (!id) { id = ++texSeq; texIds.set(v, id); }
+        texKey.push(k + '#' + id);
+      } else rest[k] = v;
+    }
+    const key = [color, roughness, metalness, texKey.sort().join(','), JSON.stringify(rest)].join('|');
     let m = matCacheOn ? matCache.get(key) : null;
     if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }); matCache.set(key, m); }
     return m;
@@ -891,11 +897,11 @@ export function createCasinoHall(THREE, opts = {}) {
   add(sph(.17, 16), goldBright, 0, 7.62, D / 2 - .95);
   add(box(5.0, 1.18, .2), woodDark, 0, 8.28, D / 2 - .5); // 招牌背板
   add(box(5.1, .09, .24), gold, 0, 8.9, D / 2 - .5); add(box(5.1, .09, .24), gold, 0, 7.66, D / 2 - .5);
+  const signTex = canvasTex(THREE, drawSign('黃金潮汐賭場', 'GOLDEN TIDE CASINO'), 1280, 272, { clamp: true });
   const mainSign = add(new THREE.PlaneGeometry(4.8, 1.02),
-    MT(canvasTex(THREE, drawSign('黃金潮汐賭場', 'GOLDEN TIDE CASINO'), 1280, 272, { clamp: true }), 0x7a1f2b, .42,
-      { emissive: 0xffffff, emissiveIntensity: .28 }), 0, 8.28, D / 2 - .62);
+    MT(signTex, 0x7a1f2b, .42, 0, signTex ? { emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: .28 } : {}), 0, 8.28, D / 2 - .62);
   mainSign.rotation.y = Math.PI; mainSign.castShadow = false;
-  if (mainSign.material.map) mainSign.material.emissiveMap = mainSign.material.map;
+  // 不就地改 material.emissiveMap：材質經快取共用，就地改會污染同鍵其他 mesh。
   interactables.push({ id: 'exit', label: 'E 離開賭場大廳', pos: [0, 1, D / 2 - 1.6], action: () => onStatus('exit-hall') });
 
   // ---------- instanced 收尾（籌碼/火焰/燭杯/蠟燭/水晶） ----------

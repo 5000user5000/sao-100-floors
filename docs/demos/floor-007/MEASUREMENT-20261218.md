@@ -9,7 +9,7 @@
 ## calls 合批
 - 實機基線（uyu/Muse 回報）：大廳約 1,136、主場景 763；文件預算風景 <120、戰鬥 <150。
 - 已有白名單靜態合併（分格 BufferGeometry 合併＋同幾何 InstancedMesh）；本票擴大：格 45→90m、MIN_GROUP 4→2、MIN_INST 8→4、大件門檻半徑 14→22、白名單加 facade/beach/arenaSand，排除根加 audience/palms 群組（palm/banner/crystal 材質物件全在排除根內，加白名單為死碼，故不加）。
-- 未實機量測新 calls；合併前須實機讀 __F007_PERF__ 對照 763，目標 100–150，未達標再擴 otherMaterial 靜態件。
+- 新 calls 已量（見文末深夜補記）：主場景 632–719、大廳 1,125，未達 100–150，室內另設預算。
 
 ## 技法清單（只搬技法，不提來源專案名）
 - 靜態分格合併：同材質小件按空間格烘世界座標合 BufferGeometry，保 frustum culling。
@@ -26,7 +26,7 @@
 renderer.info.autoReset=false、類別診斷、ACES。
 本票新增入 code：
 - raycast 粗篩：點擊拾取先以世界包圍球對射線距離篩除不可能命中者，
-  再做三角形級 intersect；raycaster.far=220。包圍球未穿過者不可能命中，
+  再做三角形級 intersect；raycaster.far=600（對齊 camera.far，鳥瞰點擊距離可超 220m）。包圍球未穿過者不可能命中，
   結果等價、優先序不變。
 - 幀預算佇列：裁切判定與 LOD 切換經 frameJobs 分攤，每幀最多 3 job / 2ms，
   裁切判定每 job 16 格，不集中同一幀。
@@ -46,3 +46,22 @@ renderer.info.autoReset=false、類別診斷、ACES。
 未驗：新 calls/FPS/實機觀感未量，須實機讀 __F007_PERF__ 對照基線 763。
 
 ![measurement](measurement-20261218.svg)
+
+## 實機/桌面量測補記（2026-12-18 深夜，Draft 分支）
+- 桌面瀏覽器（tier=desktop L0、1920×803、像素比 1.04、陰影 2048、eco=off，
+  非手機）：鳥瞰 calls 632–719、看台 363、步行 589、賭場大廳 1,125
+  （靠兌換櫃側 1,176–1,186）；FPS 56–60、median 16.7ms、p95 約 17ms。
+  大廳 tris 僅約 30 萬但 calls 最高（約看台 3 倍），仍是合批瓶頸；
+  室內預算另設，不硬押風景 <120／戰鬥 <150。
+- 首次進廳曾量到約 2.9s 長幀（idle 預建已完成仍發生，推測 shader/材質
+  冷編譯）；修後（跳過進廳中第二次預熱、逾時 800ms、idle slice 120ms）
+  重測進廳即時、離廳戶外恢復。熱啟動不重現。
+- 收入實測：教學局領取籌碼 580→680（+100），按鈕變已領停用、防重領。
+- 外部審查逐項核（本票）：賭場鈕重疊再核（步行/賠率列/淨景/收起四態分層）、
+  compileAsync 室外變體改離廳黑幕下補預熱、材質快取鍵含全部貼圖身分
+  （map/emissiveMap/bumpMap…）、招牌材質不再就地改共用材質、
+  perfSnap 長幀即時刷新、進廳戶外快照定期掃描補登記新物件、
+  BFS 出生點/邊界內縮抽入 HALL_CONFIG 單一來源。
+- 地圖改全層示意：底圖城鎮/森林/塔/轉移門，demo 可走區半透明框，
+  紅點框內，框外標未探索（不可達）；沃爾普塔位置為拓撲示意 provisional。
+- 未驗：手機 calls/FPS/版面、全層地圖實機觀感、離廳預熱耗時。

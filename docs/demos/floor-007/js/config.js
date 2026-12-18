@@ -9,6 +9,8 @@ export const HALL_CONFIG = {
   center: [0, -80, -95],
   door: [0, 4, -46.5],          // 賭場正門前（高台頂 y=4）
   size: { w: 26, d: 20, h: 9 },
+  spawnLocalZ: 6.6,        // 出生點本地 z（index HALL.spawnZ 與 BFS 測試共用，防漂移）
+  boundsInset: 0.85,       // 室內可走界限內縮（index pointBlocked 與 BFS 測試共用）
   interactRadius: 2.6,
   maxDeltaY: 1.8,
   npcCount: 9,

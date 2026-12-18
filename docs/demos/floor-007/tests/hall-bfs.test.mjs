@@ -1,6 +1,6 @@
 // hall-bfs.test.mjs — 賭場大廳碰撞 BFS 可達性測試（存檔版，取代一次性量測）
 // 跑法：node docs/demos/floor-007/tests/hall-bfs.test.mjs
-// 斷言：出生點 (0, 6.6) 以 0.1m 格網、pad 0.35（與 index.html pointBlocked
+// 斷言：出生點 (0, HALL_CONFIG.spawnLocalZ) 以 0.1m 格網、pad 0.35（與 index.html pointBlocked
 // 同口徑）可達全部互動點（賭桌/輪盤/兌換/情報/公告板/出口/NPC 前）且
 // 出生點本身不被碰撞包住。失敗 exit 1 並列出不可達項。
 import * as THREE from '../../floor-041/three.module.min.js';
@@ -13,7 +13,7 @@ const PAD = 0.35, STEP = 0.1;
 
 // 與 index.html pointBlocked 大廳分支同口徑（本地座標）
 function blocked(lx, lz) {
-  if (Math.abs(lx) > W / 2 - 0.85 - PAD || Math.abs(lz) > D / 2 - 0.85 - PAD) return true;
+  if (Math.abs(lx) > W / 2 - HALL_CONFIG.boundsInset - PAD || Math.abs(lz) > D / 2 - HALL_CONFIG.boundsInset - PAD) return true;
   for (const c of hall.colliders ?? []) {
     if (c.shape === 'circle') { if (Math.hypot(lx - c.x, lz - c.z) < c.r + PAD) return true; }
     else if (c.shape === 'obb') {
@@ -24,7 +24,7 @@ function blocked(lx, lz) {
   return false;
 }
 
-const spawn = [0, 6.6]; // HALL.spawnZ = center.z + 6.6，本地 z=6.6
+const spawn = [0, HALL_CONFIG.spawnLocalZ]; // 與 index HALL.spawnZ 同一來源，改出生點測試自動跟
 if (blocked(...spawn)) { console.error('FAIL spawn blocked', spawn); process.exit(1); }
 
 const key = (x, z) => `${Math.round(x / STEP)},${Math.round(z / STEP)}`;
