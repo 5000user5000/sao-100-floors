@@ -2,6 +2,8 @@
 
 # ⚔️ SAO 100 Floors — 刀劍神域 100 層開源共創計畫
 
+> AI 開發樓層前先查 [共用系統接入索引](systems/integration/README.md)。新增共用系統時同步登記適用條件、來源與驗法。
+
 > **「必須是真的飛上去的鋼鐵之城。」**
 > —— 在真正的全感官潛行與環境模擬硬體誕生之前，先用全球玩家與 AI 的力量，把艾恩葛朗特 100 層的靈魂與血肉完整建造出來。
 >
@@ -60,11 +62,11 @@
 
 | 開發者入口＆全塔共用實機試驗場 | 說明 | 入口 / 原始碼 |
 | :--- | :--- | :--- |
-| **🛠️ 認領樓層＆共用 3D 資產庫** | 想開發你的專屬樓層？一鍵認領（含 F76–F99 開放認領區！）＋取用 **56 個共用全彩 PBR 3D 模型**（含 35 款全新 NPC／魔物／武器／地標／道具）與光影模組 | **[⚔️ 認領樓層](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord 社群](https://discord.gg/B5aDevWKFs)** · **[🎨 3D 資產庫](./assets/README.md)** · **[🧊 全彩 PBR 圖鑑](./docs/shared/models/README.md)** · **[📢 開發者公告 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **🛠️ 認領樓層＆共用 3D 資產庫** | 想開發你的專屬樓層？一鍵認領（含 F76–F99 開放認領區！）＋取用 **61 款共用 3D 模型**（含 **40 款跨層全彩／動畫擴充 PBR 模型**＋21 款第 1 層建築與角色）與光影模組 | **[⚔️ 認領樓層](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord 社群](https://discord.gg/B5aDevWKFs)** · **[🎨 3D 資產庫](./assets/README.md)** · **[🧊 全彩 PBR 圖鑑網頁](https://waterdolphinkiller.github.io/sao-100-floors/shared/models/)** · **[📢 開發者公告 #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
 | **🌌 Sky Lab · 全塔共用天空實驗室** | 共用天空 `v0.2` 實機預覽：JST 現實塔鐘、真實日月星表（BSC5 旋轉＋鏡像）、流星雨、各樓層天空預設 JSON 即時切換 | **[▶️ 開啟 Sky Lab](https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/)** · [`docs/shared/sky/`](./docs/shared/sky/README.md) |
 | **🗡️ Kirito Multi-Form 3D Avatar Lab（v2.0.0）** | 跨層共用 46 骨角色與 **71 組動作庫**、8 款共用武器、左小臂聖騎士重盾、轉移結晶與 ACAL/Hitstop 即時檢視 | **[▶️ 開啟 Avatar Lab](https://waterdolphinkiller.github.io/sao-100-floors/shared/avatar/)** · [`docs/shared/avatar/`](./docs/shared/avatar/README.md) |
 | **📱 共用系統選單 UI＆觸控 HUD 試驗場** | 原生系統選單（6 導覽＋19 SVG 圖示）、RFC-0004 手機雙指觸控 HUD 試驗場（`aincrad-hud`）與 3 行接入的共用 `LINK START` 登入過場 | **[選單預覽](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/)** · **[觸控 HUD 試驗場](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-hud/)** · **[LINK START 示範](https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html)** · [`docs/shared/aincrad-ui/`](./docs/shared/aincrad-ui/README.md) |
-| **⚡ Link Start 文字潛行遊戲引擎** | `@HentaiP` 打造「引擎算世界狀態、模型只負責敘事」Python 原型，可載入倉庫 **61 個已建檔樓層**真實氣候／NPC／旗標開玩（已重寫進 `The Seed` Python SDK） | **[📂 查看引擎與試玩教學](./prototypes/link-start/README.md)** · [`systems/cardinal/`](./systems/cardinal/README.md) |
+| **⚡ Link Start 文字潛行遊戲引擎** | `@HentaiP` 打造「引擎算世界狀態、模型只負責敘事」Python 原型，可載入倉庫 **62 個已建檔樓層**真實氣候／NPC／旗標開玩（已重寫進 `The Seed` Python SDK） | **[📂 查看引擎與試玩教學](./prototypes/link-start/README.md)** · [`systems/cardinal/`](./systems/cardinal/README.md) |
 
 ---
 
@@ -191,10 +193,15 @@ cd sao-100-floors
 # 2. 查看 100 層總表，選一個你想建設的樓層或系統
 # 參考 floors/floor-001/ 示範樣板與 templates/ 模板
 
-# 3. 執行本地格式檢查
+# 3. 本機預覽（選用，需要 Docker），開啟 http://127.0.0.1:8000/，按 Ctrl+C 結束
+docker compose up
+# 開發時改用這行，存檔後瀏覽器自動更新
+docker compose up dev
+
+# 4. 執行本地格式檢查
 python scripts/validate_floors.py
 
-# 4. 提交 Pull Request，讓全球玩家一起 Review！
+# 5. 提交 Pull Request，讓全球玩家一起 Review！
 ```
 
 ---

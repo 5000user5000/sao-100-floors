@@ -1,5 +1,6 @@
 // MIT · AI-assisted. Static architecture in metres; only the water follows time.
 import * as T from '../floor-041/three.module.min.js';
+import {canopy,weather} from './craft.js';
 import {waterColors,block,ground,villageFloor,wet,lots,hits,roads,levels,spillways,drops,stairCount,stairAxes} from './map.mjs';
 
 const {PI,sin,cos}=Math;
@@ -10,7 +11,8 @@ const chalk=0xe8d5ae,stone=0xcdae88,ochre=0xb7885c,wood=0x80502f,iron=0x253f48,
 export function buildGardens(scene){
  let seed=441;
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
- const rock=new T.MeshStandardMaterial({roughness:.88});
+ const rock=weather(new T.MeshStandardMaterial({roughness:.88}));
+ const crown=canopy(9),leaves=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.91});
  const glass=new T.MeshStandardMaterial({roughness:.17,metalness:.18,transparent:true,opacity:.48,depthWrite:false,side:T.DoubleSide});
  const clock={value:0};
  const falls=new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,depthWrite:false});
@@ -66,11 +68,15 @@ export function buildGardens(scene){
  const solid=(x,z,w,d)=>block(layer.position.x+x,layer.position.z+z,w,d);
  function tree(x,y,z,r){
   post(wood,x,y+r,z,.3*r,r*2,.3*r);
-  for(let k=0;k<3;k++)ball([0x22554d,0x357257,0x618948][k],x,y+r*(2.1+k*.88),z,r*(1.65-k*.32),r*3,r*(1.65-k*.32));
+  piece(crown,0xd5ddc0,x,y,z,r*.69,r*.81,r*.69,x,0,0,leaves);
  }
  function cluster(x,y,z,size,color){
   ball(leaf,x,y,z,size,size*.65,size);
-  for(let j=0;j<4;j++)ball(color,x+cos(j*2)*size*.31,y+(.2+rand()*.22)*size,z+sin(j*2)*size*.3,size*.47,size*.4,size*.5);
+  for(let j=0;j<4;j++){
+   const h=y+(.2+rand()*.22)*size,a=x+cos(j*2)*size*.31,b=z+sin(j*2)*size*.3;
+   for(let k=0;k<5;k++)ball(color,a+cos(k*1.26)*size*.103,h,b+sin(k*1.26)*size*.103,size*.167,size*.112,size*.185,k*1.26);
+   ball(0xc88e47,a,h+.046*size,b,size*.105,size*.107,size*.105);
+  }
  }
  function lantern(x,y,z){
   for(const h of [0,.76])box(iron,x,y+h,z,.59,.12,.59,PI/4);
@@ -436,7 +442,7 @@ export function buildGardens(scene){
    }
   }
  }
- layer=group(0,0,0);
+ const nursery=group(0,0,0);layer=nursery;
  // A continuous nursery along the old village road visually ties the cliff to the header.
  for(let a=-906;a< -600;a+=12){
   for(const z of [-834,-804]){
@@ -472,7 +478,7 @@ export function buildGardens(scene){
   post([0x804877,0x3f6978,0xbb7553][i%3],x,y+1.6,z,3.6,.22,3.6);
  }
  // Mark the long west road with repeating brass lamps and trimmed windbreaks.
- layer=group(0,0,0);
+ const westRoad=group(0,0,0);layer=westRoad;
  for(const [x,z,u,v] of [[360,-1250,-500,-1250],[-500,-1250,-740,-900]]){
   const length=Math.hypot(u-x,v-z),nx=(v-z)/length,nz=(x-u)/length;
   for(let step=24;step<length-10;step+=35){
@@ -594,6 +600,12 @@ export function buildGardens(scene){
   m.computeBoundingSphere();m.matrixAutoUpdate=false;g.add(m);
  }
  return {update(west,east,time,view){
+  const within=(x,z,r)=>!view||Math.hypot(view.x-x,view.z-z)<r;
+  nursery.visible=within(-765,-820,730);
+  westRoad.visible=within(-225,-1150,840);
+  lower.visible=within(-430,-715,980);
+  garden.visible=within(-1000,-900,1200);
+  city.visible=within(550,-1340,900);
   stalls.visible=!!view&&Math.hypot(view.x+250,view.z+1160)<850;
   near.visible=west;shops.visible=east;
   clock.value=time*.001;

@@ -141,6 +141,8 @@ function addSway(mat, k = 1, upNormal = true) {
   return mat;
 }
 
+export { addSway, swayUniforms };   // grassland.js 的灌木與花穗跟著同一陣風擺
+
 // ---------------- 草原細節與遺跡佈景 ----------------
 export function buildProps(scene, { colliders = [], stoneMat = null } = {}) {
   const rand = mulberry(28028);

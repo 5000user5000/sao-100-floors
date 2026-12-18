@@ -3,8 +3,8 @@
  *
  * 1. Polygon Shatter Click Burst: translucent crystal triangles erupt & drift upward on clicks
  *    (0% idle CPU/GPU — RAF only runs while shards are alive).
- * 2. Aincrad Double-Diamond Color Cursor: smooth emerald safe-zone diamond that snaps 45° into
- *    SAO Amber-Gold (#F5A623) on interactive hover or Imperial Ruby on Floor 100.
+ * 2. Native SAO Double-Diamond Color Cursor is handled directly in docs/styles.css via
+ *    hardware SVG cursors (zero latency, zero duplicate cursor).
  * 3. Canon Horizontal Light-Beam System Announcement Toast.
  */
 
@@ -122,47 +122,7 @@ export function initSaoVfx() {
     spawnPolygonShatter(e.clientX, e.clientY, theme, 16);
   }, { passive: true });
 
-  /* 2. Aincrad Floating Double-Diamond Color Cursor (Desktop Only) */
-  if (!prefersReduced && !isTouch) {
-    const cursorEl = document.createElement('div');
-    cursorEl.className = 'sao-cursor';
-    cursorEl.setAttribute('aria-hidden', 'true');
-    cursorEl.innerHTML = '<span class="sao-cursor-outer"></span><span class="sao-cursor-inner"></span>';
-    document.body.appendChild(cursorEl);
-
-    let tx = -100, ty = -100, cx = -100, cy = -100;
-    let cursorVisible = false;
-
-    window.addEventListener('pointermove', (e) => {
-      tx = e.clientX;
-      ty = e.clientY;
-      if (!cursorVisible) {
-        cx = tx; cy = ty;
-        cursorVisible = true;
-        cursorEl.classList.add('visible');
-      }
-      const el = e.target && e.target.nodeType === 1 ? e.target : e.target?.parentElement;
-      const interactive = el?.closest?.('a, button, input, summary, .tier-bar, .castle-pin');
-      cursorEl.classList.toggle('hovering', !!interactive);
-      const isRuby = !!el?.closest?.('.f100, .ruby, .ruby-mode');
-      cursorEl.classList.toggle('ruby', isRuby);
-    }, { passive: true });
-
-    document.addEventListener('mouseleave', () => {
-      cursorVisible = false;
-      cursorEl.classList.remove('visible');
-    });
-
-    function animCursor() {
-      if (cursorVisible) {
-        cx += (tx - cx) * 0.24;
-        cy += (ty - cy) * 0.24;
-        cursorEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
-      }
-      requestAnimationFrame(animCursor);
-    }
-    requestAnimationFrame(animCursor);
-  }
+  /* 2. Native SAO Double-Diamond Color Cursor is styled via CSS custom SVG cursors (0ms lag, single cursor) */
 
   /* 3. Canon SAO Horizontal Light-Beam System Announcement Toast */
   const toastEl = document.createElement('div');

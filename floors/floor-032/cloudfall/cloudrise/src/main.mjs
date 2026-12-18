@@ -1,3 +1,4 @@
+import { installTouch, touchMode } from './touch.mjs'
 // 第 32 層 · 本機整合。AI 協助，未人工審閱。
 import * as T from 'three'
 import {
@@ -18,7 +19,19 @@ const progress = (label, n) => {
   $('loading').textContent = label
   $('progress').value = n
 }
+import { fetchPack, decodeHeight } from './mobile-assets.mjs'
 async function read(pack, key) {
+  if (__MOBILE__ && pack[key].shared) {
+    return Object.fromEntries(await Promise.all(pack[key].shared.map(async name => {
+      const response = await fetch('../../../' + name)
+      if (!response.ok) throw Error('無法取得 ' + name)
+      return [name, new Uint8Array(await response.arrayBuffer())]
+    })))
+  }
+  if (__MOBILE__ && pack[key].url) {
+    const response = await fetchPack(pack[key], reportDownload)
+    return key === 'height.bin' ? decodeHeight(await response.arrayBuffer(), size) : response.json()
+  }
   const str = atob(pack[key])
   delete pack[key]
   const buffer = new Uint8Array(str.length)
@@ -28,6 +41,12 @@ async function read(pack, key) {
     .pipeThrough(new DecompressionStream('gzip'))
   const result = new Response(decompressed)
   return key.endsWith('.json') ? result.json() : result.arrayBuffer()
+}
+let downloaded = 0, total = 0
+function reportDownload(bytes) {
+  downloaded += bytes
+  const ratio = Math.min(1, downloaded / total)
+  progress('下載地形資料 ' + Math.floor(ratio * 100) + '%', 2 + 13 * ratio)
 }
 function rng(seed) {
   let s = seed >>> 0
@@ -92,6 +111,7 @@ async function start() {
   scene.background = new T.Color(0xb3cfdb)
   const pack = JSON.parse($('pack').textContent)
   $('pack').remove()
+  if (__MOBILE__) total = pack['height.bin'].size + (pack['market.json'].size || 0)
   progress('展開山稜與河谷…', 15)
   const [atlas, h, landData, paths, water, assets] = await Promise.all(
     [
@@ -149,7 +169,7 @@ async function start() {
     frozen: false,
     force: true,
     test: location.hash.includes('test'),
-    scale: Math.min(1.35, devicePixelRatio),
+    scale: Math.min(touchMode ? 1 : 1.35, devicePixelRatio),
     target: null,
   }
   function resize() {
@@ -279,6 +299,7 @@ async function start() {
   ctx.render = render
   if (stage >= 2) controller.resume()
   else controller.overview()
+  if (touchMode) installTouch(ctx)
   ui.refresh(state)
   render()
   window.m10 = {

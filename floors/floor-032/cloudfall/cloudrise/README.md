@@ -47,3 +47,11 @@ node tools/build-atlas.mjs
 - [樹木清單](trees.json) 收錄 tevy 的 [櫻花樹](https://tevy.dev/models/cherry-blossom-tree)、[糖楓](https://tevy.dev/models/sugar-maple)和[挪威雲杉](https://tevy.dev/models/norway-spruce)。三款來源皆標示 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。[建置工具](../tools/cloudrise-trees.mjs) 核對固定 v1 網址、長度及 SHA-256，使用 Three.js 隨附的 Basis 轉碼器把貼圖轉為 PNG，糖楓選用原有秋葉節點。
 - 沿用 [晨市地景](../../../../docs/demos/floor-032/README.md)、[第一層角色及武器](../../../../docs/demos/floor-001/models/manifest.json)與[共用材質](../../../../docs/demos/floor-001/textures/pbr/CREDITS_CC0.json)。遊戲 HTML 保留 Three.js 和 meshoptimizer 解碼器的 MIT 聲明。
 - 依賴、下載快取和建置產物均在 Git 忽略的目錄內。AI 協作涵蓋場景、資料、工具及說明。M10 的審閱紀錄僅適用其原版本，M11 待人工審閱。
+
+## 手機全圖與靜態網站
+
+備好上述樹包與依賴後，在 cloudfall 目錄執行 `node tools/build.mjs --pages`。將 dist/pages/index.html 和同目錄 manifest.json 的 assets 所列兩個 .bin 原樣放在 docs/demos/floor-032/mobile/，由 HTTP 供應整個 docs。這兩個檔案是應用程式自行解壓的 gzip 資料，伺服器不可額外標記 Content-Encoding 為 gzip。網站沿用相對路徑下的晨市、角色、武器與共用 PBR，樹木沿用原授權及幾何，單張超過 500 KB 的 PNG 逐次減半。春花山谷和秋色山林接近時才讀取樹包，等候時保留基礎森林。存檔按網站來源隔離，本機試玩紀錄不會自動上傳。
+
+- 橫向開啟，左手移動，右手轉向。放開停步。右下跳躍、互動，空中檢視時點互動返回。右上開地圖和行旅簿。可加 `?touch=1` 強制觸控或 `?touch=0` 關閉。保留原鍵鼠操作。
+- 驗收用全新隔離瀏覽器並靜音。雙指同時前進與轉向，放手、取消、按住時開圖再關閉都應停步。點選春花山谷及羅盤指引，再到主城站月台試按互動。確認開發定位到春花山谷、秋色山林後出現櫻花、糖楓，重整可續行。開發定位會修改當前存檔。
+- `node tools/build.mjs --mobile` 是同網測試版，dist/mobile 自帶晨市，伺服器需原樣提供清單內的 .gz 位元組。離線單檔仍使用 --cloudrise。

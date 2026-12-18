@@ -253,6 +253,20 @@
 <link rel="modulepreload" href="./lighting.js">
 <link rel="modulepreload" href="./chamber.js">
 <link rel="modulepreload" href="./friendly-animals.js">
+  <meta name="description" content="SAO 100 Floors 第 7 層「常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔）」瀏覽器實機世界（層主：@kttcat）：常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/" />
+  <meta property="og:title" content="Floor 007 — 常夏賭場與怪物鬥技場 3D Demo（機制原型）" />
+  <meta property="og:description" content="SAO 100 Floors 第 7 層「常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔）」瀏覽器實機世界（層主：@kttcat）：常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Floor 007 — 常夏賭場與怪物鬥技場 3D Demo（機制原型）" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 7 層「常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔）」瀏覽器實機世界（層主：@kttcat）：常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Floor 007 — 常夏賭場與怪物鬥技場 3D Demo（機制原型）","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-007/","description":"SAO 100 Floors 第 7 層「常夏賭場與怪物鬥技場（萊克西奧／沃爾普塔）」瀏覽器實機世界（層主：@kttcat）：常夏海濱與草原、圓形主街區、賭場都市、怪物鬥技場、雙路線通往迷宮塔。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
 <div id="f007Loading" role="status" aria-live="polite"><div class="box">
@@ -352,7 +366,7 @@
       ['[data-view="arena"]', '03 鐵盤', '03 Arena'], ['[data-view="casino"]', '04 賭場', '04 Casino'],
       ['[data-view="explore"]', '05 步行', '05 Walk'], ['[data-view="clean"]', '淨景', 'Clean view'],
       ['#capBackToFloors', '← 回到樓層', '← Back to floors'], ['#capWalk', '步行', 'Walk'],
-      ['#capNight', '夜賽', 'Night race'], ['#capDrawer', '賠率／機關', 'Odds / Gimmicks'],
+      ['#capDrawer', '賠率', 'Odds'], ['#capMap', '地圖', 'Map'],
       ['#capClean', '淨景', 'Clean'], ['#capBoss', '龍戰', 'Dragon fight'],
       ['#capTower', '塔頂龍戰', 'Tower-top fight'], ['#capLife', '生活', 'Life'],
       ['#capBroker', '情報販子', 'Info broker'], ['#capCasino', '賭場', 'Casino'], ['#capPerf', '效能', 'Perf'],
@@ -380,7 +394,8 @@
       const notesEl = document.getElementById('f007MenuNotes');
       if (notesEl) notesEl.innerHTML = t.notes.map(([date, text]) => `<li><time>${date}</time>${text}</li>`).join('');
       const ml = document.getElementById('f007MenuLoading');
-      if (ml && ['載入場景模組…', 'Loading scene modules…'].includes(ml.textContent)) ml.textContent = t.loading;
+      const STAGE = { '載入場景模組…': 'Loading scene modules…', '建立沃爾普塔場景…': 'Building Volupta…', '場景就緒，準備第一幀…': 'Scene ready, preparing first frame…' };
+      if (ml) { const zh = Object.keys(STAGE).find((k) => k === ml.textContent || STAGE[k] === ml.textContent); if (zh) ml.textContent = lang === 'en' ? STAGE[zh] : zh; }
       menu.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
       for (const [sel, zh, en] of STATIC) { const el = document.querySelector(sel); if (el) el.textContent = lang === 'en' ? en : zh; }
       const status = document.getElementById('status');
@@ -438,7 +453,7 @@
   <button data-view="explore">05 步行</button>
   <button data-view="clean">淨景</button>
 </nav>
-<div id="topCapsule"><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button id="capWalk">步行</button><button id="capNight">夜賽</button><button id="capDrawer">賠率／機關</button><button id="capClean">淨景</button><button id="capBoss">龍戰</button><button id="capTower">塔頂龍戰</button><button id="capLife">生活</button><button id="capBroker">情報販子</button><button id="capCasino">賭場</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<div id="topCapsule"><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button id="capWalk">步行</button><button id="capDrawer">賠率</button><button id="capMap">地圖</button><button id="capClean">淨景</button><button id="capBoss">龍戰</button><button id="capTower">塔頂龍戰</button><button id="capLife">生活</button><button id="capBroker">情報販子</button><button id="capCasino">賭場</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
 <div id="saoHud" aria-label="SAO HUD"><span class="name">kttcat</span><span class="lv">Lv.15 ・ Floor 007</span><div class="hpbar"><div class="hpfill" id="hpFill"></div></div><div class="meta">HP <span id="hpText">842</span>/1000 ・ <span id="hudCol">500</span> Col</div></div>
@@ -490,7 +505,7 @@ import { buildFriendlyAnimals } from './friendly-animals.js';
 import { buildTerrain } from './terrain.js';
 import { createLifeSkills } from './life-skills.js';
 import { createCasino } from './casino.js';import { createCasinoHall } from './js/world/casino-hall.js';import { HALL_CONFIG } from './js/config.js';let casinoHall = null; // 建立於 casinoSys 之後; 碰撞/互動函式先宣告避免 TDZ
-let hallInside = false; const HALL = { cx: HALL_CONFIG.center[0], cy: HALL_CONFIG.center[1], cz: HALL_CONFIG.center[2], doorZ: HALL_CONFIG.door[2], spawnZ: HALL_CONFIG.center[2] + 5 }; // 大廳地下 cell（y=-80）：原位置落在北脊地形內，地形穿透整間大廳；座標單一來源 HALL_CONFIG
+let hallInside = false; const HALL = { cx: HALL_CONFIG.center[0], cy: HALL_CONFIG.center[1], cz: HALL_CONFIG.center[2], doorZ: HALL_CONFIG.door[2], spawnZ: HALL_CONFIG.center[2] + 6.6 }; // 出生點 local z=7.5：輪盤 collider z 1.7-5.1（pad 後 5.45），舊 z=5 落在碰撞內，分軸移動每步目的地仍 blocked 故固定無法行走; // 大廳地下 cell（y=-80）：原位置落在北脊地形內，地形穿透整間大廳；座標單一來源 HALL_CONFIG
 import { initSharedProps } from './shared-props.js';
 import { resolveSpatialHit, autoFaceYaw, dodgeVector, attackMoveFactor, dragonPush, clearInput, attachWeaponToRightHand, createInputBuffer, parryGrade, hitFeedback } from './combat-feel.js';
 import { createHitFeel, feelFromBossEvent } from './hit-feel.js';
@@ -567,7 +582,7 @@ const ecoMode = perfTier.eco;
 // 改用漸層天空球；金屬／水面反射變弱是刻意取捨，不是載入失敗。主選單 hint 同步明示。
 if (ecoMode) document.getElementById('f007MenuEco')?.removeAttribute('hidden');
 const fpsDowngrader = createFpsDowngrader();
-const pixelCap = () => pixelBudgetCap({ width: innerWidth, height: innerHeight, mobile: perfTier.mobile, eco: perfTier.eco, level: fpsDowngrader.level, pixelCap: perfTier.pixelCap, devicePixelRatio: devicePixelRatio || 1 }); // 像素預算：桌機 260 萬／mobile·eco 95 萬（provisional）
+const pixelCap = () => pixelBudgetCap({ width: innerWidth, height: innerHeight, mobile: perfTier.mobile, eco: perfTier.eco, level: fpsDowngrader.level, pixelCap: perfTier.pixelCap, devicePixelRatio: devicePixelRatio || 1 }); // 像素預算：桌機 200 萬／mobile·eco 95 萬（provisional）
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.info.autoReset = false; // 每幀手動 reset，__F007_PERF__ 量到的 calls／tris 含後處理各 pass
 renderer.setPixelRatio(pixelCap());
@@ -702,7 +717,7 @@ backdrop.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); // �
 const ground = mesh(new THREE.CircleGeometry(73, 72), mat.beach, 0, -0.08, 0); // 沙面縮至護岸外緣（82→73），與海面北緣z=70只重疊護岸下、不再大面積互穿
 ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
 // 石地廣場環：城區地面以石地為主，沙只留外圈海濱，降低沙漠佔比。
-const plaza = mesh(new THREE.RingGeometry(44.5, 68, 72), mat.stone, 0, 0.02, 0); // 與ground高差0.03→0.10，消除整片Z-fighting
+const plaza = mesh(new THREE.RingGeometry(44.5, 68, 72), mat.stone, 0, 0.1, 0); // 與ground高差0.03→0.10，消除整片Z-fighting
 plaza.rotation.x = -Math.PI / 2; plaza.castShadow = false;
 
 // 鬥技場：Ø42m 戰鬥面、三層看台、外圈水溝。
@@ -741,6 +756,9 @@ for (let i = 0; i < 8; i++) {
 // 大賭場改造（scenery.js）＋聖托里尼白屋＋棕櫚。
 const { group: casino, crystalLights } = buildCasino(THREE, mat, mesh);
 scene.add(casino);
+// 飛行點擊 proxy：只 raycast 一個不可見八角柱，不掃賭場群組全部 mesh（點擊卡頓修復）
+const casinoProxy = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 8), new THREE.MeshBasicMaterial({ visible: false }));
+casinoProxy.position.set(0, 9, -58); casinoProxy.name = 'casino-click-proxy'; scene.add(casinoProxy);
 buildHouses(THREE, mat, mesh, scene);
 const palms = buildPalms(THREE, mat, mesh, scene); // 統一風場驅動葉片 shader
 const weather = buildWeather(THREE, mesh, scene);
@@ -881,13 +899,15 @@ function claimChipBox() {
 const raycaster = new THREE.Raycaster();
 let pointerStart = null;
 renderer.domElement.addEventListener('pointerdown', (event) => {
-  pointerStart = { x: event.clientX, y: event.clientY };
+  pointerStart = { x: event.clientX, y: event.clientY, t: performance.now(), id: event.pointerId };
 });
+renderer.domElement.addEventListener('pointercancel', () => { pointerStart = null; });
 renderer.domElement.addEventListener('pointerup', (event) => {
   if (!pointerStart) return;
   const moved = Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y);
+  const heldMs = performance.now() - pointerStart.t;
   pointerStart = null;
-  if (moved > 6) return; // 拖曳旋轉不誤觸機關
+  if (moved > 6 || heldMs > 300) return; // 點擊判定：位移<6px 且 <300ms，拖曳/長按不誤觸
   const rect = renderer.domElement.getBoundingClientRect();
   const ndc = new THREE.Vector2(
     ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -900,7 +920,9 @@ renderer.domElement.addEventListener('pointerup', (event) => {
     if (raycaster.intersectObjects(dyeBarrels).length) { setStatus(chamberStory.inspectDye()); beep(520, .2); return; }
     if (raycaster.intersectObjects([ledger]).length) { setStatus(chamberStory.inspectLedger()); beep(620, .2); return; }
   }
-  if (!chamberOpen && raycaster.intersectObjects([hatch, hatchRing, secretCrystal]).length) toggleChamber(true);
+  if (!chamberOpen && raycaster.intersectObjects([hatch, hatchRing, secretCrystal]).length) { toggleChamber(true); return; }
+  // 飛行／軌道模式點賭場建築直接進大廳：進廳原本只綁步行 explore.on 的 E 互動，飛行點了沒反應（2026-12-17 用戶親測）
+  if (!explore.on && !hallInside && !chamberOpen && raycaster.intersectObject(casinoProxy, false).length) { setExplore(true); hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true); }
 });
 addEventListener('keydown', (event) => {
   if (casinoSys?.isOpen()) return;
@@ -940,11 +962,7 @@ const colliders = [
   { x: 0, z: 0, r: 5.4 }              // 中央鐵盤
 ];
 // 白屋 AABB：共用 HOUSE_LAYOUT，依旋轉角算軸對齊包圍盒半寬。
-const boxColliders = HOUSE_LAYOUT.map(hse => ({
-  x: hse.x, z: hse.z,
-  hw: Math.abs(Math.cos(hse.ry)) * hse.w / 2 + Math.abs(Math.sin(hse.ry)) * hse.d / 2 + .4,
-  hd: Math.abs(Math.sin(hse.ry)) * hse.w / 2 + Math.abs(Math.cos(hse.ry)) * hse.d / 2 + .4
-}));
+const boxColliders = HOUSE_LAYOUT.map(hse => ({ x: hse.x, z: hse.z, hw: hse.w / 2 + .4, hd: hse.d / 2 + .4, ry: hse.ry })); // OBB 貼合旋轉建模，不再撐成軸對齊正方形
 // 八出口拱門雙柱圓體（缺口中央可通行）。
 for (let i = 0; i < 8; i++) {
   const a = i / 8 * Math.PI * 2, cx = Math.cos(a) * 36, cz = Math.sin(a) * 36;
@@ -956,7 +974,7 @@ const chamberColliders = [ // 密室世界座標（group 0,-14,-40）
   { x: 9.6, z: -45.8, r: 2.2 }, { x: 9.6, z: -39.8, r: 2.2 },
   { x: -9, z: -46, r: 1 }, { x: 9, z: -46, r: 1 }, { x: -9, z: -34, r: 1 }, { x: 9, z: -34, r: 1 }
 ];
-function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) < 13 && Math.abs(z - HALL.cz) < 10) { if (!casinoHall) return true; /* 大廳延後建立：未建好前室內視為不可走，進場走 ensureHall 傳送 */ const lx = x - HALL.cx, lz = z - HALL.cz; /* colliders 與室內界限皆大廳本地座標，x/z 都要減中心（cx 目前為 0 也不可省，中心一移就錯位） */ if (Math.abs(lx) > 12.15 - pad || Math.abs(lz) > 9.15 - pad) return true; for (const c of casinoHall.colliders) if (lx > c.min[0] - pad && lx < c.max[0] + pad && lz > c.min[2] - pad && lz < c.max[2] + pad) return true; return false; }
+function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) < 13 && Math.abs(z - HALL.cz) < 10) { if (!casinoHall) return true; /* 大廳延後建立：未建好前室內視為不可走，進場走 ensureHall 傳送 */ const lx = x - HALL.cx, lz = z - HALL.cz; /* colliders 與室內界限皆大廳本地座標，x/z 都要減中心（cx 目前為 0 也不可省，中心一移就錯位） */ if (Math.abs(lx) > 12.15 - pad || Math.abs(lz) > 9.15 - pad) return true; for (const c of casinoHall.colliders ?? []) { if (c.shape === 'circle') { if (Math.hypot(lx - c.x, lz - c.z) < c.r + pad) return true; } else if (c.shape === 'obb') { const dx = lx - c.x, dz = lz - c.z, co = Math.cos(-c.ry), si = Math.sin(-c.ry); if (Math.abs(dx * co - dz * si) < c.hw + pad && Math.abs(dx * si + dz * co) < c.hd + pad) return true; } else if (lx > c.min[0] - pad && lx < c.max[0] + pad && lz > c.min[2] - pad && lz < c.max[2] + pad) return true; } return false; }
   if (inTower) { // 塔頂只有四石柱圓體（本地座標換算）
     const lp = toTowerLocal({ x, z });
     return TOWER_TOP.pillars.some(pl => Math.hypot(lp.x - pl.x, lp.z - pl.z) < pl.r + .25 + pad);
@@ -966,7 +984,7 @@ function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) <
     return chamberColliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad);
   }
   if (colliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad)) return true;
-  if (boxColliders.some(b => Math.abs(x - b.x) < b.hw + pad && Math.abs(z - b.z) < b.hd + pad)) return true;
+  if (boxColliders.some(b => { const dx = x - b.x, dz = z - b.z, co = Math.cos(-b.ry), si = Math.sin(-b.ry); return Math.abs(dx * co - dz * si) < b.hw + pad && Math.abs(dx * si + dz * co) < b.hd + pad; })) return true;
   return typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad);
 }
 function exploreBlocked(x, z) {
@@ -1002,7 +1020,7 @@ function setExplore(on) {
 }
 addEventListener('keydown', (e) => {
   if (casinoSys?.isOpen()) return;
-  if (explore.on) explore.keys.add(e.code);
+  if (explore.on) { explore.keys.add(e.code); const km={w:'KeyW',a:'KeyA',s:'KeyS',d:'KeyD'}[e.key?.toLowerCase()]; if (km) explore.keys.add(km); }
   if (e.code === 'Space' && explore.on && !e.repeat && !(typeof combat !== 'undefined' && combat.on)) { e.preventDefault(); tryJump(); }
 });
 document.querySelector('#jumpBtn')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); tryJump(); });
@@ -1042,11 +1060,12 @@ function updateExplore(dt) {
   const speed = (explore.keys.has('ShiftLeft') || explore.keys.has('ShiftRight') ? 11 : 5.2) * friction * combatFactor * dt;
   const fwd = -joy.y + (explore.keys.has('KeyW') || explore.keys.has('ArrowUp') ? 1 : 0) - (explore.keys.has('KeyS') || explore.keys.has('ArrowDown') ? 1 : 0);
   const side = joy.x + (explore.keys.has('KeyD') || explore.keys.has('ArrowRight') ? 1 : 0) - (explore.keys.has('KeyA') || explore.keys.has('ArrowLeft') ? 1 : 0);
-  const sin = Math.sin(explore.yaw), cos = Math.cos(explore.yaw);
+  if (!Number.isFinite(explore.yaw)) explore.yaw = 0; const sin = Math.sin(explore.yaw), cos = Math.cos(explore.yaw);
   const dx = (-sin * fwd + cos * side) * speed;
   const dz = (-cos * fwd - sin * side) * speed;
   // 分軸移動＋碰撞：撞牆沿牆滑移，不卡死（金標準鐵律 1 的第一步）。
   const prevX = explore.pos.x, prevZ = explore.pos.z;
+  const stuckInCollider = exploreBlocked(explore.pos.x, explore.pos.z); if (hallInside && stuckInCollider) { explore.pos.set(HALL.cx, HALL.cy + 1.7, HALL.spawnZ); } // 陷碰撞直接回出生點，防永久卡死（2026-12-17 用戶分支版仍無法行走）
   if (!exploreBlocked(explore.pos.x + dx, explore.pos.z)) explore.pos.x += dx;
   if (!exploreBlocked(explore.pos.x, explore.pos.z + dz)) explore.pos.z += dz;
   // 材質腳步聲：依落點地表切換（水溝水花／泥濘黏響／木棧道／石地／沙地）。
@@ -1112,8 +1131,7 @@ function flyTo(view) {
 
 // 041 版面：右上膠囊（步行／夜賽／抽屜／淨景）＋手機虛擬搖桿。
 document.querySelector('#capWalk').onclick=()=>setExplore(!explore.on);
-document.querySelector('#capNight').onclick=()=>document.querySelector('[data-gimmick="daynight"]')?.click();
-document.querySelector('#capDrawer').onclick=()=>document.body.classList.toggle('drawer');
+document.querySelector('#capDrawer').onclick=()=>document.body.classList.toggle('drawer');document.querySelector('#capMap').onclick=()=>mapUI.toggle();
 document.querySelector('#capClean').onclick=()=>document.body.classList.add('clean');
 // 效能檢查開關（學 TST）：P 鍵／膠囊「效能」鈕／?perf=1；主選單開啟時 keydown 已被選單攔截，不會誤觸。
 const perfHudEl = document.querySelector('#perfHud');
@@ -1126,6 +1144,20 @@ function togglePerfHud(force) {
   return on;
 }
 capPerfEl.onclick = () => togglePerfHud();
+
+// ---- 地圖介面（M）：拓撲示意＋地標＋玩家位置，中英（2026-12-17 用戶要求）----
+const mapUI=(()=>{const el=document.createElement('div');el.id='f007Map';el.style.cssText='position:fixed;inset:0;display:none;place-items:center;background:rgba(4,18,24,.72);z-index:60';el.innerHTML='<canvas width="640" height="640" style="max-width:92vw;max-height:92vh;background:#0b2a33;border:2px solid #d9b45b;border-radius:12px"></canvas>';document.body.appendChild(el);const cv=el.querySelector('canvas'),ctx=cv.getContext('2d');let open=false;
+const LM=[[.72,.38,'萊克西奧','Lexio'],[.30,.72,'沃爾普塔','Volupta'],[.24,.24,'特里布拉','Tribra'],[.38,.16,'哈林森林','Harin Forest'],[.75,.35,'轉移門','Teleport Gate']];
+function draw(){const en=window.__F007_MENU__?.lang==='en';ctx.clearRect(0,0,640,640);ctx.strokeStyle='#d9b45b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(320,320,290,0,7);ctx.stroke();ctx.fillStyle='#e8f4f2';ctx.font='bold 26px sans-serif';ctx.fillText(en?'Floor 7 Map (M to close)':'第 7 層地圖（M 關閉）',24,42);
+ctx.strokeStyle='rgba(217,180,91,.55)';ctx.lineWidth=5;ctx.beginPath();LM.slice(0,4).forEach(([x,y],i)=>i?ctx.lineTo(x*640,y*640):ctx.moveTo(x*640,y*640));ctx.stroke();
+LM.forEach(([x,y,zh,enN],i)=>{ctx.fillStyle=i===4?'#7ee0c3':'#ffd977';ctx.beginPath();ctx.arc(x*640,y*640,i===4?7:10,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='18px sans-serif';ctx.fillText(en?enN:zh,x*640+14,y*640+6);});
+const px=explore.on?explore.pos.x:camera.position.x,pz=explore.on?explore.pos.z:camera.position.z;const mx=Math.max(20,Math.min(620,(px/400+.5)*640)),my=Math.max(20,Math.min(620,(pz/400+.5)*640)); // 與地標同一拓撲比例：世界400m→640px
+                ctx.fillStyle='#ff5a5a';ctx.beginPath();ctx.arc(mx,my,9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(en?'You':'你',mx+13,my+6);}
+function toggle(v){open=v??!open;el.style.display=open?'grid':'none';if(open)draw();}
+el.addEventListener('click',()=>toggle(false));
+addEventListener('keydown',e=>{if(e.code==='KeyM'&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)toggle();if(e.code==='Escape'&&open)toggle(false);});
+setInterval(()=>{if(open)draw();},500);return{toggle,draw};})();
+
 addEventListener('keydown', (e) => {
   if (e.code !== 'KeyP' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const t = e.target;
@@ -1217,8 +1249,8 @@ const lifeSkills = createLifeSkills({
 });
 document.querySelector('#capLife').onclick = () => lifeSkills.openPanel();
 document.querySelector('#capBroker').onclick = () => lifeSkills.openNpcDialogue();
-const hallFader = createFader(); let hallTransition = false;
-let hallReady = null;
+const hallFader = createFader(); let hallTransition = false; let perfCooldownUntil = 0; // 進廳後 2s 不降檔，避免點擊瞬間重編譯
+let hallReady = null; let hallWanted = false; // 傳送進行中/idle 預建競態防護：想要進廳時預建不可藏/移除大廳
 // 大廳延後建立＋按需掛載：不在室內時不進場景（1,657 mesh 不遍歷、3 盞點光源不進
 // 室外材質光照），只在 idle 或第一次走近正門按 E 時建；進出以黑幕遮住掛載切換。
 // 點光源數量是 shader 快取鍵的一部分，建好後以大廳顯示／隱藏兩狀態各 compileAsync
@@ -1236,8 +1268,10 @@ async function prewarmShaders() {
   } catch (err) { console.warn('[floor-007] shader 預熱失敗，改為首幀編譯', err); }
   finally { clearTimeout(timer); }
 }
+let gearHeatTier = 0; // 抗火披風 tier（items.yaml fire_resist_tier：cloak 1.0／cloak_tribra 0.85），grantGear 接線（含 restore 回放）；疊加取較大（boss.md）
 casinoSys = createCasino({
   getChips: () => chips,
+  grantGear: (id) => { if (id === 'cloak') gearHeatTier = Math.max(gearHeatTier, 1.0); else if (id === 'cloak_tribra') gearHeatTier = Math.max(gearHeatTier, 0.85); },
   // 賭桌支出（下注／買情報／兌換，delta<0 且非 restore 對帳）=潮汐教學局參與旗標。
   onChips: (delta) => { onChips(delta); if (delta < 0 && casinoSys) unlockDeterministic('tutorial'); },
   onStatus: setStatus,
@@ -1245,15 +1279,20 @@ casinoSys = createCasino({
 });
 // 回訪玩家：casino 存檔已有遊玩／情報紀錄即視為教學局旗標已達成，不必再下注一次。
 if ((casinoSys.getState?.().played ?? 0) > 0 || (casinoSys.getState?.().infoUsed ?? 0) > 0) unlockDeterministic('tutorial');
+const idleSlice = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 500 }) : setTimeout(r, 0)));
 function ensureHall() {
   if (!hallReady) {
     hallReady = (async () => {
+      await idleSlice(); // 分片：建構前讓出一幀，不與點擊同 frame
       casinoHall = createCasinoHall(THREE, { casino: casinoSys, eco: ecoMode, onStatus: (msg) => { if (msg !== 'exit-hall') { setStatus(msg); return; } hallTeleport([HALL.cx, 5, HALL.doorZ + 2.5], Math.PI, '已離開賭場大廳, 回到正門外', false); } });
+      if (!casinoHall.group.userData.ambientLit) { casinoHall.group.userData.ambientLit = true; casinoHall.group.add(new THREE.AmbientLight(0xffe6c4, .55)); } // 地下 cell 室內保底光：地形陰影罩住時不至全黑空白
       scene.add(casinoHall.group); casinoHall.group.visible = true;
-      await prewarmShaders(); // 含大廳點光源的 program 變體
-      casinoHall.group.visible = false;
+      await idleSlice();
+      await prewarmShaders(); // 含大廳點光源的 program 變體（compileAsync 預熱）
+      if (!hallWanted && !hallInside) casinoHall.group.visible = false;
+      await idleSlice();
       await prewarmShaders(); // 無大廳點光源的室外變體
-      if (!hallInside) scene.remove(casinoHall.group);
+      if (!hallInside && !hallWanted) scene.remove(casinoHall.group); else { if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; }
       return casinoHall;
     })().catch((err) => {
       // 失敗清快取可重試：不留 rejected promise／半成品大廳，下次進場重新建立。
@@ -1267,7 +1306,7 @@ function ensureHall() {
 }
 async function hallTeleport(pos, yaw, msg, inside) {
   if (hallTransition) return;
-  hallTransition = true;
+  hallTransition = true; if (inside) hallWanted = true;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let faded = false;
   try {
@@ -1276,14 +1315,14 @@ async function hallTeleport(pos, yaw, msg, inside) {
     hallInside = Boolean(inside);
     explore.pos.set(...pos); explore.yaw = yaw; explore.pitch = -.05; camSnap = true;
     setStatus(msg);
-    if (!inside && casinoHall) { casinoHall.group.visible = false; scene.remove(casinoHall.group); }
+    if (!inside && casinoHall) { hallWanted = false; casinoHall.group.visible = false; scene.remove(casinoHall.group); }
   } catch (err) {
     // 建立／傳送失敗：不移動玩家、不改 hallInside，黑幕在 finally 收回，可直接再試。
-    console.warn('[floor-007] 賭場大廳傳送失敗', err);
+    if (inside) hallWanted = false; console.warn('[floor-007] 賭場大廳傳送失敗', err);
     setStatus('賭場大廳載入失敗，請再試一次');
   } finally {
     if (faded) { try { await hallFader.into(); } catch { /* 黑幕收回失敗不擋解鎖 */ } }
-    hallTransition = false;
+    hallTransition = false; perfCooldownUntil = performance.now() + 2000;
   }
 }
 // idle 先建（timeout 保證會跑），玩家走近正門前多半已就緒；建置成本不進啟動路徑。
@@ -1370,10 +1409,11 @@ const boss = createAghyellrBoss(THREE, scene, { eco: ecoMode, onEvent: (type, d)
       const grade = parryGrade(-(combat.parryUntil - now) / 1000 + 0.28); // 按下距命中秒數換算分級 provisional
       if (boss.applyParry(grade.staggerBonus || 1)) { hitFeel.trigger(grade.grade === 'perfect' ? 'parryPerfect' : 'parried'); setStatus(grade.grade === 'perfect' ? '🛡️ 完美彈反！破勢加成' : '🛡️ 彈反成功'); chargeSkill('彈反成功'); return; }
     }
-    const dmg = d.kind === 'breath' && (chamberStory.heatResist || lifeHeatBuff) ? Math.round(d.amount * .5) : d.amount;
+    const heatTier = Math.max(chamberStory.heatResist || lifeHeatBuff ? 1.0 : 0, gearHeatTier); // 料理/密室與披風疊加取較大不相乘（boss.md）；tier 1.0=吐息減半，0.85=減 42.5%
+    const dmg = d.kind === 'breath' && heatTier > 0 ? Math.round(d.amount * (1 - .5 * heatTier)) : d.amount;
     combat.hp -= dmg; syncPlayerHp(); triggerCamShake(.22);
     soundscape.tone({ freq: 140, dur: .3, vol: .16, type: 'square' });
-    setStatus(`🩸 受擊 -${dmg}（${d.kind}${dmg < d.amount ? '，🔥 耐熱減半' : ''}）HP ${Math.max(0, Math.round(combat.hp))}`);
+    setStatus(`🩸 受擊 -${dmg}（${d.kind}${dmg < d.amount ? '，🔥 耐熱減傷' : ''}）HP ${Math.max(0, Math.round(combat.hp))}`);
     if (combat.hp <= 0) {
       showBossBanner('YOU DIED', '死亡遊戲沒有重來——Demo 讓你重整再戰', 4);
       setTimeout(() => toggleBossFight(false), 1200);
@@ -2136,6 +2176,98 @@ async function loadSkyEnvironment() {
 }
 // loadSkyEnvironment 已併入上方 idleEnhance（eco 跳過、idle 後生成），不在啟動路徑同步跑 PMREM。
 
+
+// ---- 效能：類別診斷 + 靜態分格合併/實例化（目標 calls 100-150，provisional）----
+// 只碰白名單靜態材質（白屋/賭場/鬥技場/大道）的小中型 mesh；動畫生物、NPC、Boss、
+// 密室、籠門、鐵盤、橫幅、水晶燈、透明/多材質/大件一律不碰，美術與互動不變。
+const perfMergeStats = (() => {
+  const CELL = 45, MIN_GROUP = 4, MIN_INST = 8;
+  const whitelist = new Set([mat.white, mat.cobalt, mat.roof, mat.stone, mat.windowGlow, mat.iron, mat.gold, mat.trunk]);
+  const excludeRoots = new Set([chamber, platform, casinoProxy, chamberMarker, terrainFx.group, seaFx.sea, skyFx.sky, ...gates, ...banners, ...crystalLights, ...braziers.map(b => b.flame), ...NPCS.map(n => n.group), ...(harbourBoats.boats||[]).map(b=>b.group), ...(gulls.gulls||[]).map(g=>g.group), ...(weather.clouds||[]).map(c=>c.group), monsters.crab, monsters.hound, grounding.group, friendlyAnimals.group].filter(Boolean));
+  const trisOf = (o) => { const g = o.geometry; if (!g?.attributes?.position) return 0;
+    const n = (g.index ? g.index.count : g.attributes.position.count) / 3;
+    return n * (o.isInstancedMesh ? o.count : 1); };
+  const diag = { before: {}, after: {}, mergedMeshes: 0, mergedCells: 0, instancedMeshes: 0, instancedCells: 0, cells: [] };
+  const categorize = (bucket) => { scene.traverse(o => { if (!o.isMesh) return;
+    const cat = o.isInstancedMesh ? 'instanced' : Array.isArray(o.material) ? 'multiMaterial'
+      : o.material?.transparent ? 'transparent' : whitelist.has(o.material) ? 'staticWhitelist' : 'otherMaterial';
+    bucket[cat] = bucket[cat] || { meshes: 0, tris: 0 };
+    bucket[cat].meshes++; bucket[cat].tris += Math.round(trisOf(o)); }); };
+  categorize(diag.before);
+  scene.updateMatrixWorld(true);
+  const groups = new Map();
+  const candidates = [];
+  scene.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material)) return;
+    if (!whitelist.has(o.material) || o.material.transparent || o.material.isShaderMaterial || o.userData.noMerge) return; // 只合併白名單靜態材質
+    for (let a = o; a; a = a.parent) { if (excludeRoots.has(a) || a.visible === false || /boss|audience|chipRain|dragon/i.test(a.name||'')) return; }
+    const g = o.geometry; if (!g?.attributes?.position || g.morphAttributes?.position?.length) return;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const scale = Math.max(...new THREE.Vector3().setFromMatrixScale(o.matrixWorld).toArray());
+    if (g.boundingSphere.radius * scale > 14) return; // 大件留 frustum culling
+    const c = g.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
+    if (c.y < -5 || (c.y > 40 && c.y < 300)) return; // 地下/塔頂Boss/雲層不碰（380m桁架剪影可合併）
+    candidates.push(o);
+    const cell = `${Math.floor(c.x / CELL)},${Math.floor(c.z / CELL)}`;
+    const pa=g.attributes.position.array; const sig = `${g.type}|${JSON.stringify(g.parameters||{})}|${pa.length}|${pa[0]},${pa[1]},${pa[2]},${pa[pa.length-3]},${pa[pa.length-2]},${pa[pa.length-1]}`;
+    const key = `${cell}|${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}`;
+    if (!groups.has(key)) groups.set(key, { cell, material: o.material, cast: o.castShadow, receive: o.receiveShadow, items: [], bySig: new Map() });
+    const grp = groups.get(key); grp.items.push(o);
+    if (!grp.bySig.has(sig)) grp.bySig.set(sig, []);
+    grp.bySig.get(sig).push(o);
+  });
+  const removed = new Set();
+  const finishCell = (obj, items) => { obj.castShadow = items[0].castShadow; obj.receiveShadow = items[0].receiveShadow;
+    obj.matrixAutoUpdate = false; obj.updateMatrix();
+    const box = new THREE.Box3().setFromObject(obj);
+    obj.userData.perfCell = { center: box.getCenter(new THREE.Vector3()), radius: box.getSize(new THREE.Vector3()).length() / 2 };
+    scene.add(obj); diag.cells.push(obj); items.forEach(o => removed.add(o)); };
+  for (const grp of groups.values()) {
+    // 同幾何重複件（窗框/門/柱）→ InstancedMesh（分格，保 frustum culling）
+    for (const items of grp.bySig.values()) {
+      if (items.length < MIN_INST) continue;
+      const inst = new THREE.InstancedMesh(items[0].geometry, grp.material, items.length);
+      items.forEach((o, i) => inst.setMatrixAt(i, o.matrixWorld));
+      inst.instanceMatrix.needsUpdate = true; inst.name = 'perf-instanced-cell';
+      finishCell(inst, items); diag.instancedMeshes += items.length; diag.instancedCells++;
+    }
+    const rest = grp.items.filter(o => !removed.has(o));
+    if (rest.length < MIN_GROUP) continue;
+    // 其餘同材質靜態件 → 合併 BufferGeometry（世界座標烘焙，屬性 position/normal/uv[/color]）
+    const parts = rest.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      g.applyMatrix4(o.matrixWorld); return g; });
+    const attrs = ['position', 'normal', 'uv', 'color'].filter(a => parts.every(g => g.attributes[a]));
+    if (!attrs.includes('position')) continue;
+    const total = parts.reduce((n, g) => n + g.attributes.position.count, 0);
+    const merged = new THREE.BufferGeometry();
+    for (const a of attrs) { const itemSize = parts[0].attributes[a].itemSize;
+      const arr = new Float32Array(total * itemSize); let off = 0;
+      for (const g of parts) { arr.set(g.attributes[a].array, off); off += g.attributes[a].array.length; }
+      merged.setAttribute(a, new THREE.BufferAttribute(arr, itemSize)); }
+    merged.computeBoundingSphere();
+    const m = new THREE.Mesh(merged, grp.material); m.name = 'perf-merged-cell';
+    finishCell(m, rest); diag.mergedMeshes += rest.length; diag.mergedCells++;
+  }
+  removed.forEach(o => o.parent?.remove(o));
+  categorize(diag.after);
+  diag.beforeMeshes = Object.values(diag.before).reduce((n, b) => n + b.meshes, 0);
+  diag.afterMeshes = Object.values(diag.after).reduce((n, b) => n + b.meshes, 0);
+  diag.beforeTris = Object.values(diag.before).reduce((n, b) => n + b.tris, 0);
+  diag.afterTris = Object.values(diag.after).reduce((n, b) => n + b.tris, 0);
+  console.info('[floor-007 perf] 類別診斷', diag.before, '→', diag.after,
+    `合併 ${diag.mergedMeshes}→${diag.mergedCells} 格、實例化 ${diag.instancedMeshes}→${diag.instancedCells} 格`);
+  return diag;
+})();
+// 距離裁切：合併格中心距鏡頭 >340m 才隱藏（鳥瞰約 230m 不受影響），每 30 幀判一次。
+let perfCullFrame = 0;
+function updatePerfCellCulling() {
+  if ((perfCullFrame++ % 30) !== 0) return;
+  for (const cell of perfMergeStats.cells) {
+    const d = camera.position.distanceTo(cell.userData.perfCell.center) - cell.userData.perfCell.radius;
+    cell.visible = d < 340;
+  }
+}
+
 const clock = new THREE.Clock();
 let firstFrameReported = false;
 let lastShadowAt = -1, shadowWarmup = 3;
@@ -2156,6 +2288,7 @@ function renderPerfHud(now) {
     `效能檢查（P 關閉） tier=${p.tier ?? perfTier.tier} L${p.level ?? fpsDowngrader.level}\n` +
     `FPS ${fmt(st.fps, 0)}  幀 median ${fmt(st.medianMs)}ms  p95 ${fmt(st.p95Ms)}ms  最差 ${fmt(st.worstMs, 0)}ms（近 ${st.frames} 幀）\n` +
     `calls ${p.calls ?? '—'}  tris ${p.triangles != null ? Math.round(p.triangles).toLocaleString('en-US') : '—'}\n` +
+    `合併 ${p.merged ?? '—'} 實例 ${p.instanced ?? '—'} meshes ${p.sceneMeshes ?? '—'}\n` +
     `像素比 ${fmt(p.pixelRatio, 2)}  預算 ${p.pixelBudget ? (p.pixelBudget / 10000).toFixed(0) + '萬px' : '—'}  陰影 ${p.shadowSize ?? '—'}  大廳 ${p.hallBuilt ? (p.hallInside ? '內' : '已建') : '未建'}  eco=${ecoMode ? 'on·不載sky反射' : 'off'}`;
 }
 function applyPerfLevel(level, prevLevel) {
@@ -2180,7 +2313,7 @@ function animate() {
     frameStats.feed(frameNow - lastFrameAt);
     const prevLevel = fpsDowngrader.level;
     const changedTo = fpsDowngrader.feed(frameNow - lastFrameAt);
-    if (changedTo !== null) applyPerfLevel(changedTo, prevLevel); // 回到 L0 時 changedTo 為 0，須用 !== null
+    if (changedTo !== null && !hallTransition && performance.now() > perfCooldownUntil) applyPerfLevel(changedTo, prevLevel); // 冷卻期跳過，下一視窗再判 // 回到 L0 時 changedTo 為 0，須用 !== null
   }
   lastFrameAt = frameNow;
   const dt = Math.min(clock.getDelta(), .05);
@@ -2249,7 +2382,7 @@ function animate() {
     if (!chamberOpen) { // 軌道鏡頭不鑽地、不穿賭場主體
       camera.position.y = Math.max(camera.position.y, .7);
       const cd = Math.hypot(camera.position.x, camera.position.z + 58);
-      if (cd < 13.4 && camera.position.y < 12) {
+      if (cd < 13.4) { // 不限高度：圓頂上方同樣不可鑽進外殼空腔（內部無建模，進去只見空白）
         const push = 13.4 / (cd || .001);
         camera.position.x *= push; camera.position.z = -58 + (camera.position.z + 58) * push;
       }
@@ -2321,6 +2454,7 @@ function animate() {
     camShakePower *= Math.exp(-12 * dt);
   }
   hitFeel.applyCamera(camera, dt);
+  updatePerfCellCulling();
   renderer.info.reset();
   lighting.render();
   if (!firstFrameReported) { // 第一幀真的畫出來才收 loading 畫面，下一幀淡出免閃爍
@@ -2336,13 +2470,16 @@ function animate() {
     calls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
     pixelRatio: renderer.getPixelRatio(),
-    pixelBudget: (perfTier.mobile || perfTier.eco) ? 950000 : 2600000,
-    hallBuilt: Boolean(casinoHall), hallInside,
+    pixelBudget: (perfTier.mobile || perfTier.eco) ? 950000 : 2000000,
+    hallBuilt: Boolean(casinoHall), hallInside, exploreOn: explore.on, pos: [explore.pos.x, explore.pos.y, explore.pos.z], keys: [...explore.keys], casinoOpen: Boolean(casinoSys?.isOpen()), hallVisible: Boolean(casinoHall?.group?.visible), hallMounted: casinoHall?.group?.parent === scene,
     shadowSize: sun.shadow.mapSize.x,
     fps: perfSnap.fps,
     p95Ms: perfSnap.p95Ms,
     worstMs: perfSnap.worstMs,
     perfHudOn: document.body.classList.contains('perf'),
+    diag: perfMergeStats.before, diagAfter: perfMergeStats.after,
+    merged: `${perfMergeStats.mergedMeshes}->${perfMergeStats.mergedCells}`, instanced: `${perfMergeStats.instancedMeshes}->${perfMergeStats.instancedCells}`,
+    sceneMeshes: `${perfMergeStats.beforeMeshes}->${perfMergeStats.afterMeshes}`, sceneTris: `${perfMergeStats.beforeTris}->${perfMergeStats.afterTris}`,
     provisional: true,
   };
   renderPerfHud(frameNow);
@@ -2387,5 +2524,6 @@ function onResize() {
 addEventListener('resize', onResize);
 addEventListener('orientationchange', onResize);
 </script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

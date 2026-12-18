@@ -217,7 +217,7 @@ export function interfaceFor(ctx) {
       }
       if (depth) depth.textContent = below ? '看地表' : '看地底'
       sub.textContent =
-        '滾輪縮放，拖曳平移。' +
+        (document.body.classList.contains('touch32') ? '按 ＋ 或 − 縮放，拖曳平移。' : '滾輪縮放，拖曳平移。') +
         (below
           ? '金色三角是出口，藍色點線表示河槽，含乾床與伏流。'
           : ctx.stage >= 8
@@ -507,6 +507,15 @@ export function interfaceFor(ctx) {
         'E / W / S',
         '攀索端點握索 / 前進 / 折返，抵達兩端自動鬆手',
       ])
+    if (document.body.classList.contains('touch32')) {
+      entries.splice(0, entries.length,
+        ['左手拖曳', '移動，放開停步'],
+        ['右手滑動', '轉動視角，可同時移動'],
+        ['互動', '靠近設施後點按。在空中檢視時可回到角色'],
+        ['地圖', '按 ＋ 或 − 縮放，拖曳平移，點選地標'],
+        ['行旅簿', '選擇地區後按「羅盤指引」'],
+      )
+    }
     const d = make('dl', '', 'guide', null, body)
     for (const [key, action] of entries) {
       make('dt', key, '', null, d)

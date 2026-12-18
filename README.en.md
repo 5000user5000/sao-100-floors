@@ -60,11 +60,11 @@ This project is a **Data-Driven Game Architecture**: floor files (`environment.y
 
 | Developer Hub & Shared Tower-Wide Labs | Description | Launch / Source |
 | :--- | :--- | :--- |
-| **🛠️ Build Your Own Floor & Shared 3D Library** | Claim a blank floor (including open F76–F99!), reuse **56 shared full-color PBR 3D models** (incl. 35 NPCs/monsters/weapons/landmarks/props) & lighting modules | **[⚔️ Claim Floor](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord](https://discord.gg/B5aDevWKFs)** · **[🎨 3D Asset Registry](./assets/README.md)** · **[🧊 PBR Model Catalog](./docs/shared/models/README.md)** · **[📢 Builder Hub #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
+| **🛠️ Build Your Own Floor & Shared 3D Library** | Claim a blank floor (including open F76–F99!), reuse **61 shared 3D models** (incl. **40 full-color / animated PBR models** + 21 Floor 001 buildings & characters) & lighting modules | **[⚔️ Claim Floor](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=floor-claim.yml)** · **[💬 Discord](https://discord.gg/B5aDevWKFs)** · **[🎨 3D Asset Registry](./assets/README.md)** · **[🧊 PBR Model Web Catalog](https://waterdolphinkiller.github.io/sao-100-floors/shared/models/)** · **[📢 Builder Hub #150](https://github.com/waterdolphinkiller/sao-100-floors/discussions/150)** |
 | **🌌 Sky Lab — Shared Aincrad Sky (v0.2)** | Real-time JST tower clock, accurate solar/lunar phases, transformed BSC5 star catalog, meteor showers & per-floor sky JSON presets | **[▶️ Open Sky Lab](https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/)** · [`docs/shared/sky/`](./docs/shared/sky/README.md) |
 | **🗡️ Kirito Multi-Form 3D Avatar Lab (v2.0.0)** | Cross-floor 46-bone avatar & **71-clip animation pack**, 8 shared weapons, forearm Paladin Shield, crystals & ACAL/Hitstop inspector | **[▶️ Open Avatar Lab](https://waterdolphinkiller.github.io/sao-100-floors/shared/avatar/)** · [`docs/shared/avatar/`](./docs/shared/avatar/README.md) |
 | **📱 Shared Menu UI & Touch HUD Lab** | Native system menu (6 buttons + 19 SVG icons), RFC-0004 dual-thumb Touch HUD prototype (`aincrad-hud`) & 3-line `LINK START` login sequence | **[Menu Preview](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/)** · **[Touch HUD Lab](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-hud/)** · **[LINK START Demo](https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html)** · [`docs/shared/aincrad-ui/`](./docs/shared/aincrad-ui/README.md) |
-| **⚡ Link Start Text-Dive Engine** | `@HentaiP`'s deterministic Python engine ("engine computes world state, LLM only narrates") loading **61 floor directories** (now evolved into `The Seed` Python SDK) | **[📂 Engine & Play Guide](./prototypes/link-start/README.md)** · [`systems/cardinal/`](./systems/cardinal/README.md) |
+| **⚡ Link Start Text-Dive Engine** | `@HentaiP`'s deterministic Python engine ("engine computes world state, LLM only narrates") loading **62 floor directories** (now evolved into `The Seed` Python SDK) | **[📂 Engine & Play Guide](./prototypes/link-start/README.md)** · [`systems/cardinal/`](./systems/cardinal/README.md) |
 
 ---
 
@@ -182,10 +182,15 @@ cd sao-100-floors
 # 2. Open the 100-floor index and pick a floor or system to build
 #    Use floors/floor-001/ as the reference sample and templates/ for the templates
 
-# 3. Run the local format check
+# 3. Optional: preview locally (requires Docker) at http://127.0.0.1:8000/, Ctrl+C to stop
+docker compose up
+# While developing, use this instead: the browser updates when you save
+docker compose up dev
+
+# 4. Run the local format check
 python scripts/validate_floors.py
 
-# 4. Open a Pull Request and let builders worldwide review it!
+# 5. Open a Pull Request and let builders worldwide review it!
 ```
 
 ---

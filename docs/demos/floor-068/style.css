@@ -118,3 +118,73 @@ p { white-space: pre-line; line-height: 1.9; }
   #stick div { margin: 22px; }
   #notice { max-width: 55%; padding: 5px 10px; }
 }
+
+#choices:not([hidden]), #moves { display: flex; gap: 12px; }
+#accept, #cut { border-color: var(--gold); color: #ffe3b3; }
+#choices { padding-top: 8px; flex-wrap: wrap; }
+dialog.conversation {
+  width: min(43vw, 465px); margin-right: 6vw;
+  background: linear-gradient(135deg, #16181df5, #201d1bf5);
+}
+dialog.conversation::backdrop {
+  backdrop-filter: none;
+  background: linear-gradient(90deg, transparent 24%, #100d177a 92%);
+}
+body:has(.conversation[open]) :is(#quest, #controls, #action, #stick, nav, header) { visibility: hidden; }
+@media (max-aspect-ratio: 1.12) {
+  dialog.conversation { width: min(94vw, 510px); max-height: 52dvh; margin: auto auto 3dvh; padding: 18px; }
+  dialog.conversation::backdrop { background: linear-gradient(transparent 32%, #100d17aa 86%); }
+  .conversation h2 { font-size: 19px; }
+  .conversation p { font-size: 14px; line-height: 1.65; }
+}
+#foe, #vitals, #moves, #wound { position: fixed; }
+#foe, #vitals, #wound { pointer-events: none; }
+#wound { inset: 0; background: radial-gradient(ellipse at center, transparent 40%, #921910b3); opacity: 0; }
+@keyframes pulse { 0%, 100% { opacity: .32; } 50% { opacity: .84; } }
+#wound.critical { animation: pulse 1.2s infinite; }
+#foe {
+  top: 28px; left: 50%; transform: translateX(-50%);
+  width: min(34vw, 392px); text-align: center;
+  text-shadow: 0 1px 3px #10111c, 0 2px 6px #111113;
+}
+#opponent { letter-spacing: .18em; font: 22px Georgia, "PMingLiU", serif; }
+#cue { margin-top: 6px; color: #e9d4aa; font-size: 14px; }
+#cue.danger { color: #ffac84; }
+#vitals { bottom: 42px; left: 36px; width: min(30vw, 268px); font: 16px Georgia, serif; }
+#hp-value { padding-left: 6px; }
+.meter {
+  margin-top: 6px; background: #18161e; height: 12px;
+  padding: 2px; border: 1px solid #ceb48b9e; transform: skewX(-22deg);
+  box-shadow: 0 1px 7px #130c08cc;
+}
+.meter i { height: 100%; display: block; transform-origin: left; }
+#hp { background: linear-gradient(90deg, #813635, #ef7359); }
+#hound-hp { background: linear-gradient(90deg, #9a552f, #f9b769); }
+#stamina { background: linear-gradient(90deg, #3e796a, #99ddaa); }
+#moves { bottom: 40px; right: 32px; }
+#moves button { padding: 12px 20px; font-size: 16px; touch-action: none; }
+#moves button:disabled { opacity: .48; }
+@media (max-width: 840px) {
+  #foe { top: 78px; width: min(65vw, 330px); }
+  #opponent { font-size: 18px; }
+  #cue { font-size: 13px; }
+  #moves { bottom: 24px; right: 15px; gap: 9px; }
+  #moves button { padding: 12px; font-size: 14px; }
+  #vitals { width: 36vw; left: 18px; bottom: 25px; }
+}
+@media (any-pointer: coarse) {
+  #vitals { bottom: 160px; width: min(36vw, 210px); left: 24px; }
+  #moves { bottom: 38px; }
+  #moves button { border-radius: 50%; width: 72px; height: 72px; padding: 0; }
+  #cut { transform: translateY(-23px); }
+}
+@media (max-height: 480px) and (min-width: 610px) {
+  #foe { top: 12px; width: 32vw; }
+  #opponent { font-size: 15px; }
+  #cue { font-size: 12px; }
+  #vitals { left: 14px; width: 136px; bottom: 112px; font-size: 12px; }
+  .meter { height: 9px; margin-top: 3px; padding: 1px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #wound.critical { animation: none; opacity: .5 !important; }
+}

@@ -1,10 +1,14 @@
 import {buildGardens} from './gardens.js';
 import assert from 'node:assert/strict';
-import {R,cell,ground,canWalk,places,roads,blocks,eye,roofY} from './map.mjs';
+import {ridgeTrail,bents,R,cell,ground,canWalk,places,roads,blocks,eye,roofY} from './map.mjs';
+import {buildWorks} from './waterworks.js';
 import {build} from './landscape.js';
 import * as T from '../floor-041/three.module.min.js';
 import {buildMarket} from './market.js';
-const scene=new T.Scene();const lid=build(scene);buildGardens(scene);const market=buildMarket(scene);
+const scene=new T.Scene();const lid=build(scene);buildGardens(scene);const market=buildMarket(scene);buildWorks(scene);
+const rims=scene.children.filter(o=>o.geometry?.name==='east-mill-rim');
+assert.equal(rims.reduce((n,m)=>n+m.count,0),8,'two wheels with four rims each');
+for(const x of [1482,1502])assert.ok(!canWalk(x,614));
 assert.equal(R*2,5600);
 assert.equal(eye,1.62);
 assert.ok(!canWalk(0,0)&&!canWalk(R,0));
@@ -24,8 +28,8 @@ assert.deepEqual(blocked,[]);
 import {canals,plateau,streams,wet} from './map.mjs';
 
 assert.equal(ground(-1100,-900),plateau?105:85);
-assert.equal(places.length,26);
-assert.equal(roads.length,164);
+assert.equal(places.length,34);
+assert.equal(roads.length,256);
 assert.equal(streams.length,175);
 
 for(const path of canals){
@@ -131,8 +135,8 @@ for(const [a,b,c,d] of streams){
   prev=h;
  }
 }
-import {avenues,lots,gardenWalks} from './map.mjs';
-for(const path of [...avenues,...gardenWalks]){
+import {avenues,lots,gardenWalks,circuits} from './map.mjs';
+for(const path of [...avenues,...gardenWalks,...circuits]){
  for(const seq of [path,[...path].reverse()]){
   Object.assign(walker,{x:seq[0][0],z:seq[0][1]});
   for(const [x,z] of seq.slice(1))reach(x,z);
@@ -158,7 +162,7 @@ for(const [i,z] of drops.entries()){
 const gallery=[[-1000,-873],[-1000,-866],[-800,-866]];
 const garden=[-350,-630];
 for(const [name,path] of Object.entries({
- hillside:[...gallery,[-740,-820],[-740,-580],garden],
+ hillside:[...gallery,[-740,-840],[-740,-580],garden],
  shortcut:[...gallery,[-800,-840],[-680,-700],[-380,-700],[-380,-630],garden],
  court:[garden,[-240,-630],[-40,-650],[150,-650],[300,-650],[600,-650],[600,-550]],
  market:[[550,-1360],[550,-1250],[-500,-1250],[-740,-900],[-800,-900],...gallery.slice().reverse()]
@@ -227,8 +231,8 @@ assert.ok(ground(-980,-2160)>590&&ground(-980,-2160)<650);
 assert.ok(ground(140,-225)-ground(180,-225)>75);
 assert.ok(height(-230,-1150)-height(-993,-899)>75);
 assert.equal(ground(0,-2100),400);
-for(const path of [[[-1100,1550],[-1010,1440],[-870,1260],[-810,1260],[-665,1160],[-450,1020],[450,875]],
- [[250,-200],[205,-210],[203,-250]],[[160,-1790],[550,-1790],[220,-1740],[620,-1690],[200,-1640],[550,-1610],[550,-1360]]]){
+for(const path of [[[-1100,1550],[-1010,1440],[-870,1260],[-810,1260],[-766,1260],[-665,1160],[-450,1020],[450,875]],
+ [[250,-200],[228,-234],[200,-234]],[...ridgeTrail,[550,-1360]]]){
  for(const route of [path,[...path].reverse()]){
   Object.assign(walker,{x:route[0][0],z:route[0][1]});
   for(const [x,z] of route.slice(1))reach(x,z);
@@ -268,7 +272,7 @@ console.log(trunks.length,'main reaches,',branches.length,'branches, 5 level lak
 
 // The summit reach has a real transverse profile. Monotone centreline
 // samples alone would also pass for a painted strip across a hillside.
-import {outlet,gorgeEdges,bridge} from './map.mjs';
+import {outlet,gorgeEdges,bridge,freeboard} from './map.mjs';
 assert.equal(gorgeEdges.size,outlet.length-1);
 for(let i=1;i<outlet.length;i++){
  const [x,z,y,w]=outlet[i-1], [u,v,h,r]=outlet[i];
@@ -306,10 +310,123 @@ scene.traverse(mesh=>{
     Math.abs(color.getY(i)-riverTint.g)>1e-6||Math.abs(color.getZ(i)-riverTint.b)>1e-6)continue;
   const x=position.getX(i),y=position.getY(i);
   assert.ok(Math.hypot(x,z)<=R+.001,'water outside floor');
-  assert.ok(y>=4.26&&y<5.1&&Math.abs(y-ground(x,z)-.27)<.001,'raised outlet '+[x,y,z]);
+  assert.ok(y>=3.03&&y<4.1&&Math.abs(y-ground(x,z)+freeboard)<.001,'raised outlet '+[x,y,z]);
   outerRadius=Math.max(outerRadius,Math.hypot(x,z));
   mouthVertices++;
  }
 });
 assert.ok(mouthVertices>0&&outerRadius>R-.1,'missing river mouth');
 console.log('South outlet:',mouthVertices,'vertices inside rim, correct surface height');
+
+// Each journey must work in both directions without a quest flag.
+const journeys=[
+ [[-810,1260],[-821,1260],[-821,1268.5],[-815,1268.5]],
+ [[600,-550],[595,-550],[595,-573],[593,-573],[593,-572]],
+ [[-1100,1550],[-870,1550],[-855,1550]],
+ [[-830,940],[-821,940],[-821,1030],[-833,1030],[-833,1150],[-821,1150],[-821,1260]],
+ [[-833,940],[-833,1259],[-821,1259]],
+ [[250,-200],[228,-234],[201,-234],[164,-234],[122,-234],[96,-234],[72,-234]],
+ [[171,-234],[171,-230.45],[128,-230.45],[128,-234]],
+ [[171,-234],[171,-237.55],[128,-237.55],[128,-234]],
+ [[72,-234],[71.4,-230.6],[68,-230],[68,-211]],
+ [[72,-234],[71.4,-237.4],[68,-238],[68,-257]],
+ [[68,-230],[64.6,-230.6],[64,-234],[44,-234]]
+];
+for(const route of journeys)for(const way of [route,[...route].reverse()]){
+ Object.assign(walker,{x:way[0][0],z:way[0][1]});
+ for(const [x,z] of way.slice(1))reach(x,z);
+}
+assert.ok(!canWalk(68,-234)&&!canWalk(80,-246)&&!canWalk(148,-232));
+assert.ok(!canWalk(590,-572)&&!canWalk(111,-238));
+const tunnelRay=new T.Raycaster(new T.Vector3(199,47.12,-234),new T.Vector3(-1,0,0),0,21);
+assert.equal(tunnelRay.intersectObjects(scene.children,true).length,0,'portal obstructed');
+const spurRay=new T.Raycaster(new T.Vector3(-821,11.39,1260),new T.Vector3(0,0,1),0,8);
+assert.equal(spurRay.intersectObjects(scene.children,true).length,0,'spur railing blocks approach');
+console.log('Waterworks: eleven return routes, static obstacles and open portal OK');
+// Catch geometry rather than just declarations. Read the actual CPU meshes.
+const surfaces=scene.children.filter(m=>m.geometry?.attributes.channel);
+assert.ok(lots.length>800);
+for(const [i,p] of lots.entries()){
+ for(const q of lots.slice(i+1)){
+  assert.ok(Math.abs(p.x-q.x)>=(p.w+q.w)/2+1.89||Math.abs(p.z-q.z)>=(p.d+q.d)/2+1.89,'overlapping bays');
+ }
+}
+for(const [i,[x,z,u,v]] of roads.entries()){
+ const L=Math.hypot(u-x,v-z),dx=(u-x)/L,dz=(v-z)/L;
+ for(const [a,b,c,d] of roads.slice(i+1)){
+  if(Math.abs((a-x)*dz-(b-z)*dx)>1e-5||Math.abs((c-x)*dz-(d-z)*dx)>1e-5)continue;
+  const l=(a-x)*dx+(b-z)*dz,r=(c-x)*dx+(d-z)*dz;
+  assert.ok(Math.min(L,Math.max(l,r))-Math.max(0,Math.min(l,r))<.001,'coincident roads');
+ }
+}
+let crossings=0;
+for(const [x,z,u,v] of roads){
+ const L=Math.hypot(u-x,v-z);
+ for(let k=2.173;k<L;k+=4){
+  const X=x+(u-x)*k/L,Z=z+(v-z)*k/L;
+  if(!wet(X,Z,-.4)||Math.abs(X-550)<46&&Z>=-1443&&Z<=-1231||
+     Math.abs(X-595)<3&&Z< -552&&Z> -576||Math.abs(X+865)<12&&Math.abs(Z-1550)<4)continue;
+  const y=ground(X,Z);
+  const ray=new T.Raycaster(new T.Vector3(X,y+1,Z),new T.Vector3(0,-1,0),0,2.1);
+  const layers=ray.intersectObjects(surfaces,false).map(h=>h.point.y-y);
+  assert.ok(layers.some(h=>Math.abs(h+freeboard)<.003),'missing water '+[X,Z,layers]);
+  assert.ok(layers.some(h=>Math.abs(h-.52)<.082),'missing deck '+[X,Z,layers]);
+  crossings++;
+  break;
+ }
+}
+assert.ok(crossings>20);
+console.log('Survey:',crossings,'wet segments sampled, deck and water separation OK');
+
+// Do not turn a road junction or a long shoreline into a bridge merely
+// because the renderer is capable of giving it a deck.
+import {nearest} from './map.mjs';
+let longest=0,junctions=0;
+for(const e of roads){
+ for(const [x,z] of [e.slice(0,2),e.slice(2,4)]){
+  if(roads.some(other=>other!==e&&nearest(x,z,other)<.01))continue;
+  // The ferry stair and the west gallery stair are independent structures.
+  assert.ok(places.some(([,a,b])=>Math.hypot(x-a,z-b)<8)||
+   x===-875&&z===1550||x===-1036&&z===-866,'unserved road end '+[x,z]);
+ }
+}
+for(const [i,[a,b,c,d]] of roads.entries()){
+ const dx=c-a,dz=d-b,n=Math.ceil(Math.hypot(dx,dz));
+ let run=0;
+ for(let j=0;j<=n;j++){
+  const x=a+dx*j/n,z=b+dz*j/n;
+  assert.ok(!lakes.some(([u,v,w,h])=>((x-u)/w)**2+((z-v)/h)**2<1),'lake road '+[i,x,z]);
+  run=wet(x,z)?run+1:0;
+  longest=Math.max(longest,run);
+ }
+ for(const [x,z,u,v] of roads.slice(i+1)){
+  const du=u-x,dv=v-z,det=dx*dv-dz*du;
+  if(Math.abs(det)<1e-7)continue;
+  const t=((x-a)*dv-(z-b)*du)/det,s=((x-a)*dz-(z-b)*dx)/det;
+  if(t< -1e-6||s< -1e-6||t>1.000001||s>1.000001)continue;
+  assert.ok(!wet(a+t*dx,b+t*dz),'water junction '+[i,a+t*dx,b+t*dz]);
+  junctions++;
+ }
+}
+assert.ok(longest<=85);
+assert.ok(!wet(...places[10].slice(1,3),10));
+assert.ok(!bridge(-690,1550)&&!bridge(-900,850));
+assert.ok(bridge(-810,1260)&&!bridge(-810,1251));
+let grade=0;
+for(let i=1;i<bents.length;i++){
+ const [a,b,h]=bents[i-1],[x,z,y]=bents[i];
+ grade=Math.max(grade,Math.abs(y-h)/Math.hypot(x-a,z-b));
+ for(const [u,v,H,n,m] of [bents[i-1],bents[i]]){
+  for(const s of [-2.1,0,2.1])assert.ok(H-ground(u+n*s,v+m*s)>.28,'buried deck');
+ }
+}
+assert.ok(grade<.17501);
+for(const path of [[[-985,850],[-886,650],[-621,650],[-510,410],[-560,60]],
+ [[-985,850],[-927,940],[-855,940],[-742,940],[-450,1020]],
+ [[-985,850],[-1100,1550],[-875,1550],[-854,1550],[-852,1550]]]){
+ for(const seq of [path,[...path].reverse()]){
+  Object.assign(walker,{x:seq[0][0],z:seq[0][1]});
+  for(const point of seq.slice(1))reach(...point);
+ }
+}
+console.log('Dry crossings (pairwise)',junctions,'longest wet run',longest,'max boardwalk grade',grade);
