@@ -1,8 +1,8 @@
 import { trail032 } from '../kit/terrain.mjs'
 // ai_assisted: true · human_reviewed: false
 import * as T from 'three'
-import { valley, prepareSkylight } from '../../../../docs/demos/floor-032/world.js'
-import { canTraverse } from '../../../../docs/demos/floor-032/state.js'
+import { valley, prepareSkylight } from '../../demos/floor-032/world.js'
+import { canTraverse } from '../../demos/floor-032/state.js'
 export async function buildWorld(scene, renderer, camera) {
   if (T.REVISION !== '187') throw Error('步道需要 Three.js r187。')
   renderer.shadowMap.enabled = true

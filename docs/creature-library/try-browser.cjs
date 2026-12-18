@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { chromium } = require('playwright-core')
 const { createHash } = require('node:crypto')
 
-const base = 'http://127.0.0.1:8000/floors/floor-032/acl/'
+const base = process.env.ACL_BASE || 'http://127.0.0.1:8000/docs/creature-library/'
 const wait = (page, key, value) =>
   page.waitForFunction(([k, v]) => document.body.dataset[k] === v, [key, value])
 const status = page => page.locator('body').evaluate(body => ({ ...body.dataset }))
@@ -128,6 +128,9 @@ async function run() {
     await checkScene(page, b, a, 3, hash)
     await choose('032')
     await checkScene(page, a, b, 1, hash)
+    await page.goto(base + 'scene.html?floor=099')
+    await wait(page, 'ready', 'failed')
+    assert.match(await page.innerText('#cover'), /請從匯入頁選擇 032 或 034/)
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

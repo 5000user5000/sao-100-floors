@@ -6,6 +6,7 @@
 - 官方網站（繁體中文）：https://waterdolphinkiller.github.io/sao-100-floors/
 - 英文版網站（English）：https://waterdolphinkiller.github.io/sao-100-floors/en/
 - 日文版網站（日本語）：https://waterdolphinkiller.github.io/sao-100-floors/ja/
+- [ACL 生物素材庫](./creature-library/)（圖鑑、預覽與跨樓層試接）
 - GitHub 開源倉庫：https://github.com/waterdolphinkiller/sao-100-floors
 - 解耦底層引擎（The Seed）：https://github.com/waterdolphinkiller/the-seed
 - 開源協議：世界觀與創作內容採用 **CC BY-SA 4.0**，工具程式碼採用 **MIT License**。

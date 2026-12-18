@@ -1,5 +1,5 @@
 // ai_assisted: true · human_reviewed: false
-import { sections, fields, floorNames, matchFloors, articles, filter, shelves } from './data.mjs'
+import { sections, fields, matchFloors, articles, filter, shelves } from './data.mjs'
 import { escape, card, empty, detail, about } from './cards.mjs'
 import { icon, emblem } from './icons.mjs'
 import { download } from '../trial/packet.mjs'
@@ -262,13 +262,13 @@ async function start() {
   $('emblem').innerHTML = emblem
   for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon)
   const [levels, draft, index] = await Promise.all(
-    ['../../INDEX.md', '../monsters.md', 'catalog/entries.json'].map(async path => {
+    ['catalog/floors.json', 'catalog/monsters.md', 'catalog/entries.json'].map(async path => {
       const response = await fetch(path)
       if (!response.ok) throw Error('找不到 ' + path)
       return response.text()
     })
   )
-  titles = floorNames(levels)
+  titles = new Map(JSON.parse(levels))
   rows = articles(draft, JSON.parse(index))
   try {
     const local = JSON.parse(localStorage.getItem(storage))

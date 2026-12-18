@@ -1,8 +1,8 @@
 import { gate034 } from '../kit/terrain.mjs'
 // ai_assisted: true · human_reviewed: false
 import * as T from 'three'
-import { buildTown, FENCE_R } from '../../../../docs/demos/floor-034/town.js'
-import { createEcologyState } from '../../../../docs/demos/floor-034/ecology.js'
+import { buildTown, FENCE_R } from '../../demos/floor-034/town.js'
+import { createEcologyState } from '../../demos/floor-034/ecology.js'
 export async function buildWorld(scene, renderer) {
   if (T.REVISION !== '170') throw Error('城外入口需要 Three.js r170。')
   renderer.toneMapping = T.ACESFilmicToneMapping
