@@ -140,7 +140,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 
 ### 3.4 其他 extra 檔案與欄位
 
-- **支援轉換的檔案**：`README.md`、`environment.yaml`、`npcs/*.md`、`quests/*.md`；`boss.md`、`audio.md` 原樣複製；`images/` 不複製。
+- **支援轉換的檔案**：`README.md`、`environment.yaml`、`npcs/*.md`、`quests/*.md`；`boss.md`、`audio.md` 原樣複製；`images/` 不複製。`npcs/`、`quests/` 內的 `.md` 檔名必須符合 Seed 的 `Path(name).suffix == ".md"` 規則（有可見 stem、不以 `.` 開頭、不是 `.`／`..`）；`.md`、`..md`、`a.MD` 等會被拒收並列明，不當成 extras 默默複製。
 - **其他檔案**：原樣複製進區域目錄，名稱不變，列在 `cardinal-extras.yaml` 的 `preserved_files` 與 CLI 輸出。**Seed 保留路徑例外**（拒收，大小寫不敏感）：任何深度的 `world-pack.yaml`、`environment.yaml`，頂層的 `README.md`、`cardinal-extras.yaml`、`personas/`、`zones/` 目錄，以及 `npcs/`、`quests/` 的大小寫別名（子目錄中的一般 README 類文件不在此限）。
 - **其他欄位**：放入 `cardinal-extras.yaml` 的 `extra_fields.<來源檔>`，保留原始巢狀樹狀結構（不是 dotted path）；含點號的頂層鍵與巢狀鍵不會碰撞。轉換器衍生的未映射資料另放在 `unmapped` 獨立區段（例如未映射的 `persona.daily_routine` 項目以 `{key, value}` 清單保存，不覆蓋作者鍵，也不以 `str()` 造成整數／字串鍵碰撞）。
 - **其他 YAML 區塊**：NPC 的 personas 以外 YAML 區塊原文保存在 `extra_fields.<npc>.yaml_blocks`（含 1 起始的 `block` 序號；解析／建構失敗另有 `parse_error`），並在 CLI 列出。fence 行尾可有空白，例如 `` ```yaml  ``。
@@ -158,7 +158,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 | `persona.speech_style` | `persona.speech_style` | `[Seed required]` |
 | `persona.knowledge_scope.knows` | `knowledge_scope`（清單或 mapping 的 `knows`） | `[Seed required]` |
 | `persona.knowledge_scope.does_not_know` | 只接受結構化 `knowledge_scope.does_not_know`／`does_not_know`（及同義結構鍵） | `boundaries` 不推導；沒有就拒收並列出補資料訊息 |
-| `persona.values` | `values` | 選填 |
+| `persona.values` | `values` | 只接受文字清單或單一文字；mapping／其他形狀拒收，不攤平丟鍵 |
 | `persona.daily_routine` | `daily_routine` | 鍵必須是本區時段（預設四時段）；不符合的鍵收進 extras，至少一項有效 |
 | `persona.boundaries` | `boundaries` | 必須是文字清單；mapping／結構形狀無法無損轉換時拒收，不靜默攤平 |
 
@@ -169,7 +169,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 | `quest_id`、`title` | `quest_id`、`title_zh`／`title` | 原樣對應 |
 | `type` | 明確對照表 | `主線`／`主線任務`／`主線戰役` → `main_story`；`支線`／`支線任務`／`公會衝突`／`日常任務` → `side_story`；`隱藏事件` → `hidden_chain`；其餘原值不猜，不設 `type` 並記入 extras |
 | `zone_id` | 來源同名欄位，未填時用 environment 的 `zone_id` | 來源有寫但與 environment 不一致 → 拒收 |
-| `prerequisites`、`recommended_level`、`repeatable` | 同名欄位 | 型別驗證；`recommended_level` 僅接受 ASCII 數字且限定位數（超長字串拒收） |
+| `prerequisites`、`recommended_level`、`repeatable` | 同名欄位 | 型別驗證；`recommended_level` 接受 1–999 的 ASCII 整數（不加引號的領先零整數如 `0123` 會解析失敗拒收） |
 | 世界旗標宣告 | `world_flags_set` 字串清單、`flag_rules` 鍵、正文 `world_flag.<name> = true` | 至少一個；mapping／非字串項目拒收 |
 | `flag_rules` | 來源 `flag_rules` | 原樣輸出（含 `excludes_flags`），並驗證基本形狀 |
 
@@ -198,7 +198,8 @@ python systems/cardinal/convert_floors.py --only floor-0XX --out /tmp/seed-0XX -
 ## 5. 信任邊界與限制
 
 - **同 UID 並行寫入者在威脅模型之外**：轉換器假設執行期間沒有其他程序（尤其是同一 UID 的程序）改寫 `--out`、其父目錄或私有交易目錄。同 UID 的並行寫入者本來就能直接刪除或改寫檔案，無法用一般檔案 API 防住；本轉換器不為此增加競態防護。
-- **可預期的失敗情境**：正常執行、任何樓層被拒收、strict audit 失敗、錯誤輸入，以及中斷（Ctrl-C／斷電）時，不留下半成品正式輸出，也不把既有輸出覆寫成半成品；未提交的內容留在私有交易目錄，不會被當成正式輸出。若在替換瞬間中斷，既有輸出要嘛仍在原位置，要嘛完整留在交易目錄的備份位置（可由目錄與報告辨識），不會變成混雜的新舊檔。
+- **可預期的失敗情境**：正常執行、任何樓層被拒收、strict audit 失敗、錯誤輸入，以及中斷（Ctrl-C／程式錯誤）時，不留下半成品正式輸出，也不把既有輸出覆寫成半成品；未提交的內容留在私有交易目錄，不會被當成正式輸出。若在替換瞬間中斷，既有輸出要嘛仍在原位置，要嘛完整留在交易目錄的備份位置（可由目錄與報告辨識），不會變成混雜的新舊檔。
+- **斷電不保證**：本轉換器沒有對寫入檔案與目錄逐一 `fsync`；作業系統／硬體斷電可能使最近的寫入或 rename 尚未持久化，因此本文件只承諾 Ctrl-C／程式錯誤中斷下的上述行為，不承諾斷電後的完整保存。
 - **描述符為準**：轉換器自己的所有檔案操作以已開啟的描述符與其核對結果為準；正式輸出替換完成後，不再刪除備份以外的任何東西。備份若在清理前被改動或替換，會保留原樣並回報位置。
 
 ## 6. 已知語意缺口（strict 通過不等於行為全部被引擎強制）

@@ -1720,5 +1720,55 @@ class TestRound5SmallFixes(Base):
         self.assertIn("must not contain '..'", text)
 
 
+class TestRound6FilenameValuesAndNumbers(Base):
+    def test_invalid_card_markdown_filenames_are_refused(self):
+        for folder in ("npcs", "quests"):
+            for name in (".md", "..md", "a.MD"):
+                with self.subTest(folder=folder, name=name):
+                    root = self.root / f"badname-{folder}-{abs(hash(name))}"
+                    floors = make_repo(root)
+                    extra = {f"{folder}/{name}": "content"}
+                    if folder == "quests":
+                        extra["npcs/npc-guide.md"] = NPC_SRC
+                    else:
+                        extra["quests/quest-test.md"] = QUEST_SRC
+                    write_floor(floors, extra=extra)
+                    floor = cf.read_floor(floors / "floor-001")
+                    self.assertTrue(any("not a valid Seed card filename" in d for d in floor.differences),
+                                    (folder, name, floor.differences))
+                    self.assertNotIn(f"{folder}/{name}", floor.preserved)
+
+    def test_npc_values_mapping_is_refused(self):
+        npc = NPC_SRC.replace('''  values:
+    - "先確認再帶路"
+''', '''  values:
+    反對:
+      - "欺騙新手"
+''')
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(any("persona.values must be a list of text or text" in d for d in floor.differences),
+                        floor.differences)
+
+    def test_npc_values_single_string_is_accepted(self):
+        npc = NPC_SRC.replace('''  values:
+    - "先確認再帶路"
+''', '''  values: "先確認再帶路"
+''')
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        card = card_of(self.out / "zones/floor-001/npcs/npc-guide.md")
+        self.assertEqual(card["persona"]["values"], ["先確認再帶路"])
+
+    def test_unquoted_leading_zero_recommended_level_is_refused(self):
+        quest = QUEST_SRC.replace('quest_id: "quest-f001-test"',
+                                  'quest_id: "quest-f001-test"\nrecommended_level: 0123456701')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(any("does not parse" in d or "recommended_level" in d for d in floor.differences),
+                        floor.differences)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -286,7 +286,13 @@ def read_bytes_safe(path: Path, rel: str, diff: list[str]) -> bytes | None:
 
 
 class StrictLoader(yaml.SafeLoader):
-    """safe_load that refuses a key written twice (plain safe_load keeps the last one without a word)."""
+    """safe_load that refuses duplicate keys and leading-zero integers."""
+
+    def construct_yaml_int(self, node):
+        value = self.construct_scalar(node)
+        if re.fullmatch(r"[-+]?0[0-9_]+", value.strip()):
+            raise ValueError("integer with leading zero")
+        return super().construct_yaml_int(node)
 
     def construct_mapping(self, node, deep=False):
         seen = set()
@@ -296,6 +302,9 @@ class StrictLoader(yaml.SafeLoader):
                 raise yaml.constructor.ConstructorError(None, None, f"duplicate key {key!r}", key_node.start_mark)
             seen.add(key)
         return super().construct_mapping(node, deep=deep)
+
+
+StrictLoader.add_constructor("tag:yaml.org,2002:int", StrictLoader.construct_yaml_int)
 
 
 def load_yaml(text: str):
@@ -708,6 +717,16 @@ def _check_floor_output(floor: Floor) -> None:
                 break
 
 
+def _card_file_kind(name: str) -> str:
+    """Return 'card' for a filename Seed's Path(name).suffix scanner would load, 'invalid' for .md-like bad names."""
+    if not name.casefold().endswith(".md"):
+        return "extra"
+    p = Path(name)
+    if p.suffix != ".md" or not p.stem or p.stem in (".", "..") or p.stem.startswith("."):
+        return "invalid"
+    return "card"
+
+
 def _read_all_at(parent_fd: int, name: str, rel: str, diff: list[str]) -> bytes | None:
     try:
         fd = os.open(name, OPEN_FILE_FLAGS, dir_fd=parent_fd)
@@ -834,10 +853,15 @@ def _scan_floor_fd(path: Path, floor: Floor, root: Path, rel_parts: list[str]) -
                             finally:
                                 os.close(grand_fd)
                         elif stat.S_ISREG(cst.st_mode):
+                            kind = _card_file_kind(cname)
+                            if kind == "invalid":
+                                diff.append(f"{CONVERTER_LIMIT} {crel}: not a valid Seed card filename "
+                                            "(visible stem and exact .md suffix required); floor refused")
+                                continue
                             raw = _read_all_at(child_fd, cname, crel, diff)
                             if raw is None:
                                 continue
-                            if cname.endswith(".md"):
+                            if kind == "card":
                                 text = _decode_source(raw, crel, diff)
                                 if text is not None:
                                     scan["npcs" if rel == "npcs" else "quests"].append(
@@ -925,10 +949,15 @@ def _scan_floor_path(path: Path, floor: Floor) -> dict:
                 elif child.is_dir():
                     _preserve_path(child, crel, floor)
                 elif child.is_file():
+                    kind = _card_file_kind(child.name)
+                    if kind == "invalid":
+                        diff.append(f"{CONVERTER_LIMIT} {crel}: not a valid Seed card filename "
+                                    "(visible stem and exact .md suffix required); floor refused")
+                        continue
                     raw = read_bytes_safe(child, crel, diff)
                     if raw is None:
                         continue
-                    if child.suffix == ".md":
+                    if kind == "card":
                         text = _decode_source(raw, crel, diff)
                         if text is not None:
                             scan["npcs" if rel == "npcs" else "quests"].append((child, text))
@@ -1072,23 +1101,6 @@ def read_floor(path: Path, root: Path | None = None) -> Floor:
 # --------------------------------------------------------------------------------------------------------------------
 # Converting NPC cards and quests
 # --------------------------------------------------------------------------------------------------------------------
-
-def _text_list(value) -> list[str]:
-    """Normalize a list (or a mapping of lists/strings) of text into a flat list of non-empty strings."""
-    if isinstance(value, list):
-        return [x for x in value if is_text(x)]
-    if isinstance(value, str):
-        return [value] if is_text(value) else []
-    if isinstance(value, dict):
-        out = []
-        for k, v in value.items():
-            if isinstance(v, list):
-                out.extend(x for x in v if is_text(x))
-            elif is_text(v):
-                out.append(f"{k}: {v}" if isinstance(k, str) else v)
-        return out
-    return []
-
 
 def _explicit_text_list(value, rel: str, label: str, errors: list[str]) -> list[str] | None:
     if not isinstance(value, list) or not value or not all(is_text(x) for x in value):
@@ -1251,7 +1263,16 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
             errors.append(f"{CONVERTER_LIMIT} {rel}: persona.daily_routine has no entry for a phase of this zone "
                           f"({', '.join(sorted(SEED_PHASES))})")
 
-    values = _text_list(persona_src.get("values")) if "values" in persona_src else []
+    values: list[str] = []
+    if "values" in persona_src:
+        raw_values = persona_src.get("values")
+        if isinstance(raw_values, list) and all(is_text(x) for x in raw_values):
+            values = list(raw_values)
+        elif isinstance(raw_values, str) and is_text(raw_values):
+            values = [raw_values]
+        else:
+            errors.append(f"{SOURCE_CONTRACT} {rel}: persona.values must be a list of text or text; "
+                          "mapping/other shapes cannot be converted losslessly")
 
     aliases: list[str] = []
     if "aliases" in meta:
@@ -1450,13 +1471,12 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
 
     if "recommended_level" in meta:
         raw_level = meta.get("recommended_level")
-        if is_int(raw_level) and 0 <= raw_level <= 999_999_999:
+        if is_int(raw_level) and 1 <= raw_level <= 999:
             out_meta["recommended_level"] = raw_level
-        elif isinstance(raw_level, str) and re.fullmatch(r"[0-9]{1,9}", raw_level.strip()):
+        elif isinstance(raw_level, str) and re.fullmatch(r"[1-9][0-9]{0,2}", raw_level.strip()):
             out_meta["recommended_level"] = int(raw_level.strip())
         else:
-            errors.append(f"{SOURCE_CONTRACT} {rel}: recommended_level must be an ASCII integer >= 0 "
-                          "with at most 9 digits")
+            errors.append(f"{SOURCE_CONTRACT} {rel}: recommended_level must be an ASCII integer between 1 and 999")
     if "repeatable" in meta:
         if isinstance(meta.get("repeatable"), bool):
             out_meta["repeatable"] = meta["repeatable"]
