@@ -3,7 +3,7 @@ ai_assisted: true
 ai_role: "Codex 核對上游契約、撰寫代理執行指引"
 human_reviewed: false
 repository: waterdolphinkiller/sao-100-floors
-verified_main: 8ee214ea94347848f927d7b837dc49eb75d9da65
+verified_main: 36f184b41958be7fb0cce88969c1423d5dde51ce
 verified_date: 2026-12-18
 status: integration_guide
 ---
