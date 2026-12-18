@@ -122,6 +122,46 @@ body {
   transition: color 0.25s var(--ease-editorial);
 }
 .nav a.nav-link:hover { color: var(--ink-ivory); }
+.ledger-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  color: var(--brass);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ledger-link:hover { color: var(--ink-ivory); }
+@media (min-width: 981px) and (max-width: 1360px) {
+  .nav { gap: 12px; }
+  .nav a.nav-link { letter-spacing: normal; }
+}
+@media (max-width: 1180px) {
+  .nav a.nav-link { display: none; }
+}
+@media (max-width: 680px) {
+  .ledger-link { justify-content: center; min-width: 30px; font-size: 16px; }
+  .ledger-link span:last-child { display: none; }
+}
+@media (max-width: 600px) {
+  .topbar .brand-text { display: none; }
+}
+@media (max-width: 445px) {
+  .topbar .nav-cta { padding: 6px 4px; letter-spacing: 0; }
+  .topbar .lang-switch a { padding-inline: 4px; }
+}
+@media (max-width: 380px) {
+  .topbar .nav { gap: 3px; }
+  .topbar .sao-sfx-btn { padding-inline: 3px; }
+  header.topbar { padding-inline: 7px; }
+  .topbar .lang-switch a { padding-inline: 3px; }
+  .topbar .sao-sfx-btn .sfx-dot { display: none; }
+}
+@media (max-width: 345px) {
+  .topbar .nav { flex-wrap: wrap; justify-content: flex-end; }
+  .topbar .brand-mark { width: 13px; height: 13px; }
+}
 
 /* Canon SAO Frosted Optical Pill Language Switcher */
 .lang-switch {
