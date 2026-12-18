@@ -193,10 +193,15 @@ cd sao-100-floors
 # 2. 查看 100 層總表，選一個你想建設的樓層或系統
 # 參考 floors/floor-001/ 示範樣板與 templates/ 模板
 
-# 3. 執行本地格式檢查
+# 3. 本機預覽（選用，需要 Docker），開啟 http://127.0.0.1:8000/，按 Ctrl+C 結束
+docker compose up
+# 開發時改用這行，存檔後瀏覽器自動更新
+docker compose up dev
+
+# 4. 執行本地格式檢查
 python scripts/validate_floors.py
 
-# 4. 提交 Pull Request，讓全球玩家一起 Review！
+# 5. 提交 Pull Request，讓全球玩家一起 Review！
 ```
 
 ---
