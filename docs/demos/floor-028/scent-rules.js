@@ -145,6 +145,30 @@ export const CRAFT = Object.freeze({
   }
 });
 
+// 黑岩關的店（2026-12 擴建，第三階段）【本計畫原創】。本原型沒有 Col：防具用素材以物易物，餐點記在鐵爪聯隊的帳上。
+export const SHOP = Object.freeze({
+  // 黑鋼甲冑：穿上後外觀改變（ally-gear.js 的外掛件），被咬的傷害打折；三件全穿 −15%
+  gear: {
+    mantle: { name: '狼皮披肩', cost: { hide: 3 }, cut: 0.04, look: { pelt: true }, note: '血狼硬皮縫的短披肩，擋風也擋牙。' },
+    pauldrons: { name: '黑岩鋼肩甲', cost: { iron: 2, hide: 1 }, cut: 0.05, look: { pauldrons: true }, note: '兩片疊起來的黑岩鋼，狼從側面撲上來時先咬到它。' },
+    cuirass: { name: '黑岩鋼胸甲', cost: { iron: 3, hide: 2, resin: 1 }, cut: 0.06, look: { cuirass: true }, note: '前後兩片黑岩鋼板，內襯用霧杉樹脂封過，不會吸汗發臭。' }
+  },
+  // 餐點與補給：place＝哪一家（food 炭火亭／bread 麵包坊／herb 藥草舖）。
+  // heal：立刻回復最大 HP 的比例；scent：嗅跡立刻增減；mult＋durS：一段時間內嗅跡累積倍率；noBleed＋durS：失血不加嗅跡
+  meals: {
+    stew: { place: 'food', name: '炭烤根菜燉肉', heal: 0.4, note: '大塊根菜和燉到化開的肉。吃完身上暖起來。' },
+    mint: { place: 'food', name: '高原薄荷茶', mult: 0.8, durS: 300, note: '涼得發麻。五分鐘內，嗅跡累積變慢兩成。' },
+    goat: { place: 'food', name: '煙燻山羊肉', heal: 0.15, scent: 15, note: '炭火亭的招牌，香到隔一條街都聞得到——狼也聞得到。嗅跡 +15。' },
+    rye: { place: 'bread', name: '黑麥硬麵包', heal: 0.2, note: '能放一個禮拜不壞，討伐隊人手一條。' },
+    bun: { place: 'bread', name: '蜂蜜捲', heal: 0.1, note: '剛出爐的，蜂蜜從捲縫裡流出來。' },
+    salve: { place: 'herb', name: '止血草膏', noBleed: true, durS: 300, note: '抹在傷口上，血味就散不出去。五分鐘內，失血不會增加嗅跡。' },
+    incense: { place: 'herb', name: '霧杉薰香', scent: -20, cost: { resin: 1 }, note: '用你帶來的霧杉樹脂現調。往身上一熏，嗅跡 −20。' }
+  }
+});
+
+/** 身上穿的防具合計減傷（0–1）。 */
+export function gearCut(worn = []) { return worn.reduce((a, k) => a + (SHOP.gear[k]?.cut || 0), 0); }
+
 /** 擊倒一隻狼的掉落。kind: 'wolf' | 'leader'。回傳 { hide: n, ... }（沒掉的不列）。 */
 export function rollDrops(kind, rand = Math.random) {
   const out = {};

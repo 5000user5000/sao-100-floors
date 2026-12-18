@@ -25,7 +25,10 @@ import { buildSky, buildBackdrop, buildProps, SUN_DIR } from './art.js';
 import { createMenu } from './menu.js';
 import { createInn, loadSave } from './inn.js';
 import { createHQ } from './hq.js';
-import { commitTransfer, restSave, restMessage, STASH_FAIL } from './save-store.js';
+import { createShops } from './shops.js';
+import { dressAlly } from './ally-gear.js';
+import { SHOP, gearCut } from './scent-rules.js';
+import { commitTransfer, commitBarter, commitWear, restSave, restMessage, STASH_FAIL } from './save-store.js';
 import { buildGrassland, LANDMARKS } from './grassland.js';
 import { createQuests } from './quests.js';
 import { createVoice } from './voice.js';
@@ -133,9 +136,9 @@ const npcs = BOSS_PAGE ? { list: [], update() {}, tryTalk: () => false } : creat
     npcShown = key;
     const pr = document.getElementById('npcPrompt'), tk = document.getElementById('npcTalk');
     pr.hidden = !(near && !talking);
-    if (near && !talking) pr.innerHTML = `<kbd>E</kbd> 交談・<b>${near.info.name}</b><span>${near.info.role}</span>${near.key === 'torg' ? '　<kbd>F</kbd> 訂製' : ''}`;
+    if (near && !talking) pr.innerHTML = `<kbd>E</kbd> 交談・<b>${near.info.name}</b><span>${near.info.role}</span>${near.key === 'torg' ? '　<kbd>F</kbd> 訂製' : near.key === 'otto' ? '　<kbd>F</kbd> 點餐' : near.key === 'vera' ? '　<kbd>F</kbd> 換防具' : ''}`;
     tk.hidden = !talking;
-    if (talking) tk.innerHTML = `<div class="who"><b>${talking.info.name}</b><span>${talking.info.role}</span></div><p>${text}</p><div class="hint">${talking.key === 'torg' ? '<kbd>F</kbd> 訂製「逆鬃」・' : ''}<kbd>E</kbd> 下一句・走開結束</div>`;
+    if (talking) tk.innerHTML = `<div class="who"><b>${talking.info.name}</b><span>${talking.info.role}</span></div><p>${text}</p><div class="hint">${talking.key === 'torg' ? '<kbd>F</kbd> 訂製「逆鬃」・' : talking.key === 'otto' ? '<kbd>F</kbd> 點餐・' : talking.key === 'vera' ? '<kbd>F</kbd> 換防具・' : ''}<kbd>E</kbd> 下一句・走開結束</div>`;
   }
 });
 // NPC 會走動：碰撞圓由 npcs.js 每幀更新位置（回家進門時半徑歸零）
@@ -192,12 +195,68 @@ const hq = BOSS_PAGE || !world.town?.hq ? null : createHQ(world.town.hq, {
   onClose: () => { S.blocked = false; keys.clear(); },
   sfx: doorSfx
 });
-const roomPanel = () => inn?.panel || hq?.panel;
+// 黑岩關的店（shops.js，第三階段）：炭火亭點餐、黑鋼甲冑以物易物換防具、麵包坊與藥草舖的窗口
+const BUFF = { mint: 0, salve: 0 };                       // 餐點效果的剩餘秒數（薄荷茶：嗅跡累積變慢；止血草膏：失血不加嗅跡）
+const buffText = () => [BUFF.mint > 0 ? `薄荷茶 ${fmtClock(BUFF.mint)}` : '', BUFF.salve > 0 ? `止血草膏 ${fmtClock(BUFF.salve)}` : ''].filter(Boolean);
+function eatMeal(id) {
+  const m = SHOP.meals[id]; if (!m) return '';
+  if (m.cost) {
+    const inv = { ...CR.inv };
+    for (const [k, n] of Object.entries(m.cost)) { if ((inv[k] || 0) < n) return '素材不夠。'; inv[k] -= n; }
+    if (!saveCraft({ ...CR, inv })) { toast(STASH_FAIL, 'warn'); return '存檔寫入失敗，素材沒有扣。'; }
+    Object.assign(CR.inv, inv); refreshCraft();
+  }
+  const y = heightAt(player.x, player.z), bits = [];
+  if (m.heal && P.hp > 0) { const a = Math.min(P.maxHp - P.hp, Math.round(P.maxHp * m.heal)); P.hp += a; if (a > 0) fx.number(player.x, y + 2.1, player.z, '+' + a, 'heal'); bits.push(a > 0 ? `HP +${a}` : 'HP 本來就是滿的'); }
+  if (m.scent) { S.scent = THREE.MathUtils.clamp(S.scent + m.scent, 0, DESIGN.scentMax); fx.number(player.x, y + 2.4, player.z, `嗅跡 ${m.scent > 0 ? '+' : '−'}${Math.abs(m.scent)}`, 'scent'); bits.push(`嗅跡 ${m.scent > 0 ? '+' : '−'}${Math.abs(m.scent)}`); }
+  if (m.mult) { BUFF.mint = m.durS; bits.push(`${m.durS / 60} 分鐘內嗅跡累積變慢`); }
+  if (m.noBleed) { BUFF.salve = m.durS; bits.push(`${m.durS / 60} 分鐘內失血不加嗅跡`); }
+  tone({ freq: 520, type: 'triangle', dur: 0.12, gain: 0.05 }); tone({ freq: 780, type: 'triangle', dur: 0.16, gain: 0.04, delay: 0.08 });
+  return `${m.name}：${bits.join('・') || '吃飽了'}。`;
+}
+// 防具穿在玩家模型的骨頭上（ally-gear.js，和守層戰的隊友同一套外掛件）；換穿時先拆掉上一次掛的
+const PLAYER_H = 1.74;
+function wearGear() {
+  const res = player.rig; if (!res?.bones) return;
+  const bones = Object.values(res.bones).filter(Boolean);
+  for (const b of bones) for (const c of [...b.children]) if (c.userData.gear) { b.remove(c); c.traverse((m) => m.geometry?.dispose()); }
+  const look = {};
+  for (const k of CR.gear?.worn || []) Object.assign(look, SHOP.gear[k].look);
+  if (!Object.keys(look).length) return;
+  const before = new Map(bones.map((b) => [b, new Set(b.children)]));
+  dressAlly(res, PLAYER_H, { ...look, ...(look.pauldrons ? { pauldrons: 'light' } : {}) });
+  for (const b of bones) for (const c of b.children) if (!before.get(b).has(c)) c.userData.gear = true;
+}
+const shops = BOSS_PAGE || !world.town?.shops ? null : createShops(world.town, {
+  mats: CRAFT.materials,
+  getInv: () => CR.inv,
+  gear: () => CR.gear || { owned: [], worn: [] },
+  barter: (id) => {
+    const r = commitBarter(CR, craftStash(), id);
+    if (r.ok) { refreshCraft(); wearGear(); tone({ freq: 330, type: 'square', dur: 0.08, gain: 0.05 }); tone({ freq: 660, type: 'triangle', dur: 0.3, gain: 0.06, delay: 0.1 }); return `薇拉把${SHOP.gear[id].name}遞給你，幫你扣好了。「別讓狼咬在同一個地方兩次。」`; }
+    if (r.reason === 'write') { toast(STASH_FAIL, 'warn'); return '存檔寫入失敗，素材沒有扣。可以再試一次。'; }
+    return r.reason === 'short' ? '素材不夠。' : '';
+  },
+  wear: (id, on) => {
+    const r = commitWear(CR, craftStash(), id, on);
+    if (r.ok) { wearGear(); return `${on ? '穿上' : '脫下'}了${SHOP.gear[id].name}。`; }
+    if (r.reason === 'write') toast(STASH_FAIL, 'warn');
+    return '';
+  },
+  eat: eatMeal,
+  buffs: buffText,
+  onOpen: () => { S.blocked = true; keys.clear(); G.act = null; },
+  onClose: () => { S.blocked = false; keys.clear(); },
+  sfx: doorSfx
+});
+const roomPanel = () => inn?.panel || hq?.panel || shops?.panel;
 let innShown = '';
 function innAct() {
   if (!inn || !player.active || P.hp <= 0) return false;
   const hk = hq?.nearest(player.x, player.z);
   if (hk) { if (hk === 'door') hq.toggleDoor(player.x, player.z); else hq.open(hk); innShown = null; return true; }
+  const sk = shops?.nearest(player.x, player.z);
+  if (sk) { shops.act(sk, player.x, player.z); innShown = null; return true; }
   const k = inn.nearest(player.x, player.z);
   if (!k) return false;
   if (k === 'door') inn.toggleDoor(player.x, player.z);
@@ -209,13 +268,14 @@ function innAct() {
 function updateInnPrompt() {
   const free = player.active && view.mode === 'walk' && !roomPanel() && !S.blocked;
   const hk = free && hq ? hq.nearest(player.x, player.z) : null;
-  const k = !hk && free ? inn.nearest(player.x, player.z) : null;
+  const sk = !hk && free && shops ? shops.nearest(player.x, player.z) : null;
+  const k = !hk && !sk && free ? inn.nearest(player.x, player.z) : null;
   const busy = !$('npcPrompt').hidden || !$('npcTalk').hidden;
-  const key = hk && !busy ? 'hq' + hk + (hk === 'door' ? hq.doorOpen : '') : k && !busy ? k + (k === 'door' ? inn.doorOpen : '') : '';
+  const key = busy ? '' : hk ? 'hq' + hk + (hk === 'door' ? hq.doorOpen : '') : sk ? 'shop' + sk.s.id + sk.key + (sk.key === 'door' ? sk.s.D.want : '') : k ? k + (k === 'door' ? inn.doorOpen : '') : '';
   if (key === innShown) return;
   innShown = key;
   const el = $('actPrompt'); el.hidden = !key;
-  if (key) el.innerHTML = hk ? hq.promptHtml(hk) : inn.promptHtml(k);
+  if (key) el.innerHTML = hk ? hq.promptHtml(hk) : sk ? shops.promptHtml(sk) : inn.promptHtml(k);
 }
 /** 在旅店床邊醒來：站到床邊、面向布告板，相機直接就位（不從門外飛進來）。 */
 function wakeAtInn() {
@@ -277,6 +337,7 @@ loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' }).the
   if (!res) { toast('角色模型未載入（manifest 未啟用或網路失敗）', 'warn'); return; }
   player.rig = res;
   res.group.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+  wearGear();
   player.group.add(res.group);
   const sword = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.18, role: 'weapon_sword' });
   if (sword) {
@@ -327,7 +388,7 @@ const fx = createCombatFx(scene, camera);
 const keys = new Set();
 addEventListener('keydown', (e) => {
   if (craftOpen) { if ((e.code === 'KeyF' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCraft(); } return; }
-  if (roomPanel()) { if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); inn.close(); hq?.close(); } return; }
+  if (roomPanel()) { if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); inn.close(); hq?.close(); shops?.close(); } return; }
   if (S.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
   keys.add(e.code);
   if (e.code === 'KeyM') toggleMute();
@@ -343,6 +404,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && view.mode === 'walk' && nearTrailhead()) { e.preventDefault(); keys.clear(); $('bossBrief').classList.add('show'); return; }
   if (e.code === 'KeyE' && view.mode === 'walk' && startGather()) { e.preventDefault(); return; }
   if (e.code === 'KeyF' && view.mode === 'walk' && nearTorg()) { e.preventDefault(); openCraft(); return; }
+  if (e.code === 'KeyF' && view.mode === 'walk' && shops && /^[PT](otto|vera)/.test(npcShown) && player.active) { e.preventDefault(); shops.openFor(npcShown.match(/^[PT](otto|vera)/)[1]); return; }
   if (e.code === 'KeyK' || e.code === 'KeyJ' || e.code === 'KeyI') {
     e.preventDefault(); keys.clear();
     menu.show({ KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile' }[e.code]);
@@ -978,6 +1040,8 @@ function hurtPlayer(dmg, wolf, label = '') {
     return;
   }
   if (label) fx.number(player.x, heightAt(player.x, player.z) + 2.7, player.z, label, 'label');
+  const cut = gearCut(CR.gear?.worn);                 // 黑鋼甲冑換來的防具：被咬的傷害打折
+  if (cut > 0) dmg = Math.max(1, Math.round(dmg * (1 - cut)));
   P.hp = Math.max(0, P.hp - dmg);
   P.combatT = 0; P.hurt = 0.45; S.shake = Math.max(S.shake, 0.22);
   const y = heightAt(player.x, player.z);
@@ -985,7 +1049,8 @@ function hurtPlayer(dmg, wolf, label = '') {
   // 失血：每累計損失 10% 最大 HP，嗅跡 +10
   const r = bleedScent(P.lostAcc, dmg / P.maxHp);
   P.lostAcc = r.acc;
-  if (r.scentGain > 0) {
+  if (r.scentGain > 0 && BUFF.salve > 0) fx.number(player.x, y + 2.3, player.z, '草膏止血', 'label');
+  else if (r.scentGain > 0) {
     S.scent = Math.min(DESIGN.scentMax, S.scent + r.scentGain);
     fx.number(player.x, y + 2.3, player.z, `嗅跡 +${r.scentGain}`, 'scent');
   }
@@ -1207,6 +1272,9 @@ function updateScent(dt) {
   const inStorm = hallMode ? boss.raining : S.stormPhase === 'storm';
   S.rate = player.active && !inTown(player.x, player.z) ? scentRate({ surface: S.surface, moving: S.moving, running: S.running, idleTime: S.idleTime, inStorm, inCombat: inCombat(), combatPerS: combatGain() }) : 0;
   if (G.act && !inStorm && player.active && !inTown(player.x, player.z)) S.rate += CRAFT.gather[G.act.kind].scentPerS;   // 採集：敲擊聲與新鮮樹脂味
+  // 炭火亭的薄荷茶：效果期間嗅跡累積（正的速率）打折；止血草膏見 hurtPlayer
+  if (BUFF.mint > 0 && S.rate > 0) S.rate *= SHOP.meals.mint.mult;
+  if (player.active) { BUFF.mint = Math.max(0, BUFF.mint - dt); BUFF.salve = Math.max(0, BUFF.salve - dt); }
   S.scent = stepScent(S.scent, S.rate, dt);
   if (inStorm) S.scent = 0;
   S.maxScent = Math.max(S.maxScent, S.scent);
@@ -1403,6 +1471,7 @@ function updateCamera(dt) {
   if (S.surface === 'water') cy = Math.max(cy, waterLevelAt(cx, cz) + 0.5);
   if (inn?.inside) tmpV.set(...inn.clampCamera(player.x, py, player.z, cx, cy, cz));   // 旅店室內：不穿牆、不穿天花板
   else if (hq?.inside) tmpV.set(...hq.clampCamera(player.x, py, player.z, cx, cy, cz));   // 聯隊本部：同上（天花板看所在樓層）
+  else if (shops?.inside) tmpV.set(...shops.clampCamera(player.x, py, player.z, cx, cy, cz));   // 炭火亭、黑鋼甲冑：同上
   else tmpV.set(cx, cy, cz);
   camera.position.lerp(tmpV, Math.min(1, dt * 10));
   if (S.shake > 0) { S.shake -= dt; camera.position.x += (Math.random() - 0.5) * S.shake; camera.position.y += (Math.random() - 0.5) * S.shake; }
@@ -1609,10 +1678,11 @@ function frame() {
   if (inn) {
     inn.update(dt, t, player.x, player.z, (1 - DAY.night) * (1 - 0.65 * S.stormAmt));
     hq?.update(dt, t, player.x, player.z);
-    S.indoorK += ((inn.inside || hq?.inside ? 1 : 0) - S.indoorK) * Math.min(1, dt * 3);
+    shops?.update(dt, t, player.x, player.z);
+    S.indoorK += ((inn.inside || hq?.inside || shops?.inside ? 1 : 0) - S.indoorK) * Math.min(1, dt * 3);
     updateInnPrompt();
   }
-  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash, indoor: !!(inn?.inside || hq?.inside) };
+  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash, indoor: !!(inn?.inside || hq?.inside || shops?.inside) };
   world.update(t, wctx);
   scenery.update(t, wctx);
   props.update(t, wctx);
@@ -1639,7 +1709,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { inn, hq, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { inn, hq, shops, CRAFTSHOP: SHOP, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }

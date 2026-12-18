@@ -243,7 +243,7 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
       for (let i = 0; i < n; i++) windowAt(F, -w / 2 + (w / n) * (i + 0.5), yU, zf, 0, rand() < lit, rand() < 0.5);
       windowAt(F, 0, yU, -zf, Math.PI, rand() < lit * 0.5, false);
     }
-    for (const c of chim) chimney(F, c * (w / 2 - 0.9), -d / 4, ridgeY + 1.3);
+    for (const c of chim) chimney(F, c * (w / 2 - 0.9), -d / 4, ridgeY + 1.3, 1, hollow ? 0.35 + h1 : 0);   // 可進入的屋子：煙囪從天花板上方起
     if (sign) {
       const sx = doorX - 1.6, zf = d / 2;
       beam(F, M.iron, V(sx, 3.0, zf - 0.05), V(sx, 3.0, zf + 1.35), 0.06);

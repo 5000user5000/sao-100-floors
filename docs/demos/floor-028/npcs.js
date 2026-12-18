@@ -339,6 +339,58 @@ const CHARS = {
     });
     return { n, H: 1.84, idle: () => {} };
   },
+  // ---- 黑岩關的店（第三階段）----
+  // 奧托：炭火亭的廚師；大塊頭、捲起的袖子、沾了炭灰的白圍裙、頭上綁著布巾，手裡一把長柄鐵叉
+  otto: () => {
+    const fork = new THREE.Group();
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.62, 6), M.wood); sh.position.y = -0.18; fork.add(sh);
+    for (const s of [-1, 1]) { const tn = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.003, 0.14, 4), M.iron); tn.position.set(s * 0.018, 0.18, 0); fork.add(tn); }
+    const o = {
+      bw: 1.25, sw: 1.12, aw: 1.18, skin: 0xd09a78, pants: 0x3e3630, boots: 0x3a2a20, tunic: 0x8a7a64, sleeve: 0xd0c4aa, bareFore: true, belt: 0x4a3424, iris: 0x3a2a1a,
+      brow: 0x3a2a1e, lips: 0x9a5a4a, jw: 1.12,
+      hair: (h) => {
+        h.ell([0, 0.14, -0.01], [0.103, 0.09, 0.105], 0x3a2a1e, K.HAIR, 0);
+        h.ell([0, 0.17, -0.005], [0.112, 0.05, 0.115], 0xd8ccb0, K.CLOTH, 0.01);                 // 頭巾
+        h.cutBox([0, 0.07, 0.1], [0.08, 0.075, 0.06], 0.02, 0.02);
+      },
+      beard: (h) => { h.ell([0, 0.04, 0.085], [0.06, 0.018, 0.03], 0x3a2a1e, K.HAIR, 0.008); },          // 八字鬍
+      props: { R: attach(fork, { y: -0.3, z: 0.02, rx: -1.2 }) }
+    };
+    const n = rig(o, (b) => {
+      b.setLayer(1);
+      b.ell([0, 1.12, 0.06], [0.2, 0.24, 0.12], 0xe4dccb, K.CLOTH, 0.02);                          // 圍裙（胸前）
+      b.cap([0, 0.95, 0.04], [0, 0.52, 0.06], 0.2, 0.21, 0xe4dccb, K.CLOTH, 0.02);
+      b.cutBox([0, 0.7, -0.2], [0.3, 0.3, 0.12], 0.02, 0.02);
+      b.ell([0.08, 0.86, 0.19], [0.05, 0.04, 0.012], 0x4a4038, K.CLOTH, 0.02);                    // 炭灰手印
+      b.ell([0, 0.98, 0], [0.215, 0.03, 0.16], 0x4a3424, K.LEATHER, 0.004);
+    });
+    return { n, H: 1.8, idle: ottoIdle };
+  },
+  // 薇拉：黑鋼甲冑的甲冑師；精瘦、短髮綁頭帶、皮圍裙、一隻手套、鉚釘錘
+  vera: () => {
+    const hammer = new THREE.Group();
+    const hs = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.28, 6), M.wood); hs.position.y = -0.04; hammer.add(hs);
+    const hh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.035, 0.035), M.iron); hh.position.y = 0.1; hammer.add(hh);
+    const o = {
+      bw: 0.92, sw: 0.96, aw: 1.02, skin: 0xd8b090, pants: 0x34302c, boots: 0x2e2620, tunic: 0x4a4a4e, sleeve: 0x4a4a4e, cuff: 0x3a2a1e, cuffKind: K.LEATHER, belt: 0x2a2018, iris: 0x4a5a3a,
+      brow: 0x2a1e18, lips: 0xa8645a, jw: 0.94, glove: 0x3a2a1e,
+      hair: (h) => {
+        h.ell([0, 0.13, -0.012], [0.102, 0.105, 0.108], 0x2a1e18, K.HAIR, 0);
+        h.ell([0, 0.155, 0.0], [0.108, 0.02, 0.112], 0x7d1c16, K.CLOTH, 0.006);                  // 頭帶
+        h.cutBox([0, 0.06, 0.1], [0.08, 0.075, 0.06], 0.02, 0.02);
+      },
+      props: { R: attach(hammer, { y: -0.29, z: 0.02, rx: -0.9 }) }
+    };
+    const n = rig(o, (b) => {
+      b.setLayer(1);
+      b.ell([0, 1.1, 0.05], [0.17, 0.22, 0.11], 0x5a3e2a, K.LEATHER, 0.02);                        // 皮圍裙
+      b.cap([0, 0.95, 0.03], [0, 0.58, 0.05], 0.17, 0.18, 0x5a3e2a, K.LEATHER, 0.02);
+      b.cutBox([0, 0.75, -0.18], [0.28, 0.3, 0.1], 0.02, 0.02);
+      for (const x of [-0.06, 0.06]) b.sph([x, 1.28, 0.155], 0.012, 0x8d7a52, K.METAL, 0.003);      // 圍裙的鉚釘
+      b.ell([0, 0.98, 0], [0.18, 0.03, 0.13], 0x2a2018, K.LEATHER, 0.004);
+    });
+    return { n, H: 1.68, idle: veraIdle };
+  },
   // 凱：玩家・單手劍士；藍灰外套、皮護肩、亂翹的頭髮
   kai: () => {
     const o = {
@@ -424,6 +476,25 @@ function miraIdle(npc, t, dt, near) {
   L.target.set(-0.08, 1.0, 0.3); L.pole.set(-1, -0.6, -0.4);
   R.target.set(0.06 + 0.02 * Math.sin(t * 5.3), 0.99 + 0.005 * Math.sin(t * 11), 0.32); R.pole.set(1, -0.6, -0.4);
   if (near) n.lookAt(near); else if ((t % 11) < 2) n.lookAt(V(0, 1.6, 3)); else n.lookAt(V(0.1 * Math.sin(t * 0.4), 0.95, 0.45), 0.05);
+}
+/** 奧托：在爐前翻烤（右手長叉來回、左手撐腰），偶爾抬頭看櫃台。 */
+function ottoIdle(npc, t, dt, near) {
+  const { n } = npc, [L, R] = n.arms;
+  const turn = (t % 8) < 5;
+  if (turn) { const a = t * 2.2; R.target.set(0.12 + 0.12 * Math.sin(a), 1.02 + 0.04 * Math.abs(Math.sin(a * 2)), 0.34); R.pole.set(1, -0.5, -0.5); }
+  else { R.target.set(0.2, 1.05, 0.12); R.pole.set(1, -0.3, -0.5); }
+  L.target.set(-0.26, 1.0, 0.02); L.pole.set(-1, 0.2, -0.6);
+  if (near && !turn) n.lookAt(near); else if (turn) n.lookAt(V(0.1, 0.95, 0.6), 0.1); else n.lookAt(V(0, 1.6, 3));
+}
+/** 薇拉：在櫃台上敲鉚釘（右手小錘上下、左手按住鋼片）。 */
+function veraIdle(npc, t, dt, near) {
+  const { n } = npc, [L, R] = n.arms;
+  const T = 0.55, u = (t % T) / T, rest = Math.floor(t / T) % 9 > 6;
+  const k = rest ? 0.2 : u < 0.6 ? Math.sin(u / 0.6 * Math.PI / 2) : 1 - (u - 0.6) / 0.4;
+  R.target.set(0.06, 1.08 + 0.18 * k, 0.4 - 0.06 * k); R.pole.set(1, -0.4, -0.6);
+  L.target.set(-0.1, 1.07, 0.42); L.pole.set(-1, -0.5, -0.4);
+  n.root.rotation.x = 0.08;
+  if (near && rest) n.lookAt(near); else n.lookAt(V(0, 1.05, 0.45), 0.08);
 }
 function grayIdle(npc, t, dt, near) {
   const { n } = npc, [L, R] = n.arms, tb = npc.tableLocal;
@@ -565,6 +636,34 @@ const LINES = {
       '「森林那邊的洞？聽說隊長想帶一隊人進去。我會跟。」',
       '「托爾格打的盾最好，就是貴。」',
       '「凱跟芙蘿是最近常來的玩家。他們還在爭要不要入隊。」'
+    ] },
+  otto: { name: '奧托', role: '炭火亭的廚師', voice: { pitch: 0.75, rate: 1.0, blip: 220 },
+    first: ['「喔！新面孔！」（他用鐵叉指了指菜單板）「我是奧托。坐，坐。今天的燉肉燉了一整晚。」'],
+    morning: ['「早上的爐子最難伺候，炭還沒燒透。燉肉再等一下。」'],
+    day: ['「中午討伐隊回來就擠滿了。要吃趁現在。」'],
+    evening: ['「傍晚了，煙燻山羊肉剛好出爐。」（他壓低聲音）「出城前別吃，狼聞得到。」'],
+    night: ['「爐火不熄。鐵爪聯隊的人半夜回來也要吃飯。」'],
+    warning: ['「黑旗升了？那今晚的客人會很多。我再加一鍋。」'],
+    storm: ['「暴風雨天，整條街就我這裡最暖。」'],
+    lines: [
+      '「薄荷茶是凜教我的。她說出城前喝一杯，身上的味道比較淡。」',
+      '「煙燻山羊肉是招牌。香到隔一條街都聞得到——狼也聞得到，吃完別急著出城。」',
+      '「帳都記在聯隊身上。米拉每個月來結一次，每次都嘆氣。」',
+      '「凱每次都點燉肉。芙蘿只喝茶，說是為了省嗅跡。」',
+      '「黑岩關的炭是從東邊森林燒來的。那邊的樹，燒起來有樹脂香。」'
+    ] },
+  vera: { name: '薇拉', role: '黑鋼甲冑的甲冑師', voice: { pitch: 0.95, rate: 1.05, blip: 420, female: true },
+    first: ['（她沒抬頭，手上的錘子停了一下）「黑鋼甲冑。我是薇拉。不收珂爾，收素材——狼皮、黑岩鐵、霧杉樹脂。」'],
+    morning: ['「早上鍛爐才剛升溫。要訂東西先說，下午拿。」'],
+    evening: ['「天黑前要出城的話，肩甲先穿上。血狼喜歡從側面咬。」'],
+    warning: ['「黑旗？那我今天的鉚釘可以慢慢敲了。」'],
+    storm: ['「打雷的時候別碰鐵。……開玩笑的。坐吧。」'],
+    lines: [
+      '「狼皮披肩擋風也擋牙。三張硬皮就夠，邊要縫兩道。」',
+      '「黑岩鐵很硬，可是脆。所以胸甲裡面要襯皮，再用霧杉樹脂封起來。」',
+      '「托爾格打劍，我打甲。他說我的鉚釘排得太密，我說他的劍太重。」',
+      '「布蘭德那面塔盾是我補的。上面有十二道牙印，他一道都捨不得磨掉。」',
+      '「全套穿上，被咬的傷害少一成半。剩下的，靠你自己閃。」'
     ] },
   kai: { name: '凱', role: '玩家・單手劍士', voice: { pitch: 1.0, rate: 1.05, blip: 380 },
     first: ['「喔，你也是玩家？」（他舉了一下杯子）「這裡的賞金比外面好賺，就是規矩多。」'],
@@ -712,6 +811,8 @@ function buildSchedules(town) {
   const office = sp.grayOffice && sp.hqVia ? { key: 'office', x: sp.grayOffice.x, z: sp.grayOffice.z, y: sp.grayOffice.y, ry: sp.grayOffice.ry, mode: 'office', dwell: 70, via: sp.hqVia } : null;
   const post = (key, mode) => ({ loop: [{ key: 'post', x: sp[key].x, z: sp[key].z, y: sp[key].y, ry: sp[key].ry, mode, dwell: 1e9 }], times: [[0, 24, 'loop']], warning: null, storm: null });
   const hqFolk = sp.mira ? { mira: { ...post('mira', 'work') }, brand: post('brand', 'warm'), kai: post('kai', 'drink'), flo: post('flo', 'drink') } : {};
+  if (sp.otto) hqFolk.otto = post('otto', 'work');
+  if (sp.vera) hqFolk.vera = post('vera', 'work');
   return {
     ...hqFolk,
     rin: { loop: [work('rin', 75), at('gate', -3.2, 147.5, -3.2, 138, 'look', 35), at('plazaW', P.x - 9, P.z - 5, P.x, P.z, 'stand', 30)],
@@ -748,9 +849,9 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
   const hq = town.hq;   // 鐵爪聯隊本部：NPC 永遠走一樓（heightAt 會跟著玩家所在的樓層變）
   const groundAt = (x, z) => (inInn(x, z) ? innFloor : hq && hq.contains(x, z) ? (hq.inInterior(x, z) ? hq.FY1 : hq.y) : heightAt(x, z));
   // 走路的步幅與擺幅（赫爾嘉穿長裙：步子小、膝蓋幾乎不彎）
-  const GAIT = { rin: [1.3, 0.42, 0.6], helga: [1.0, 0.24, 0.12], solvi: [1.15, 0.36, 0.45], torg: [1.15, 0.38, 0.5], gray: [1.25, 0.36, 0.45], mira: [1.0, 0.24, 0.12], brand: [1.15, 0.36, 0.45], kai: [1.25, 0.4, 0.55], flo: [1.2, 0.38, 0.5] };
+  const GAIT = { rin: [1.3, 0.42, 0.6], helga: [1.0, 0.24, 0.12], solvi: [1.15, 0.36, 0.45], torg: [1.15, 0.38, 0.5], gray: [1.25, 0.36, 0.45], mira: [1.0, 0.24, 0.12], brand: [1.15, 0.36, 0.45], kai: [1.25, 0.4, 0.55], flo: [1.2, 0.38, 0.5], otto: [1.15, 0.36, 0.45], vera: [1.2, 0.38, 0.5] };
 
-  for (const key of ['rin', 'helga', 'solvi', 'torg', 'gray', 'mira', 'brand', 'kai', 'flo']) {
+  for (const key of ['rin', 'helga', 'solvi', 'torg', 'gray', 'mira', 'brand', 'kai', 'flo', 'otto', 'vera']) {
     const sp = town.spots[key]; if (!sp) continue;
     const { n, H, idle } = CHARS[key]();
     n.group.scale.setScalar(H / 1.75);
@@ -763,7 +864,7 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
     n.body.material = wm.mat; n.body.customDepthMaterial = wm.depth;
     for (const a of n.arms) a.rest = new THREE.Vector3(a.S.x * 1.12, a.target.y + 0.05, 0.03);
     const npc = {
-      key, n, idle, sp, info: LINES[key], line: -1, lastU: 0, turn: 0, talk: false, turnable: key !== 'torg' && key !== 'gray' && key !== 'mira',
+      key, n, idle, sp, info: LINES[key], line: -1, lastU: 0, turn: 0, talk: false, turnable: !['torg', 'gray', 'mira', 'otto', 'vera'].includes(key),
       uWalk, gait: GAIT[key], sched: sched[key], loopI: 0,
       mv: { goal: null, path: [], pi: 0, arrived: true, dwellT: 0, v: 0, ph: 0, hidden: false, wait: 0, y: n.group.position.y },
       col: { x: sp.x, z: sp.z, r: 0.55 }, conv: null

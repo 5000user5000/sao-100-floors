@@ -7,6 +7,7 @@
 // 全部程序化幾何，沿用 town.js 的小工具與材質（靜態零件照樣合併進同材質的網格）。AI-assisted（Claude），human_curator: @clktease。
 
 import { buildGuildHall } from './town-guild.js';
+import { buildShops } from './town-shops.js';
 
 export function buildDistricts(K) {
   const { THREE, scene, town, Y, M, put, T, at, V, boxG, beam, toWorld, boxCollider, spot, house, chimney, wallLantern, barrel, crate, woodpile, signMat, guildBannerTexture, colliders, anim, rand, out } = K;
@@ -96,6 +97,8 @@ export function buildDistricts(K) {
     extras && extras(F, H);
     return F;
   };
+  // 第三階段：炭火亭與黑鋼甲冑可以進門，麵包坊與藥草舖開對外窗口（town-shops.js）
+  const SH = buildShops(K, { X });
 
   // ================= 街道：西街、東街、南大道、廣場兩側的橫巷、本部前庭與兩側的小巷 =================
   strip(-37, 189, 4, 86); strip(37, 189, 4, 86);
@@ -109,7 +112,8 @@ export function buildDistricts(K) {
 
   // ================= 西側工匠街（正面朝東） =================
   // 黑鋼甲冑（裝備店）：店門口的兩具甲冑架與盾牌
-  shopHouse(-47, 154, E, { w: 10, d: 8, h1: 3.6, h2: 2.8, doorX: 1.8, chim: [-1], sign: 'armor', lit: 0.9 }, (F) => {
+  shopHouse(-47, 154, E, { w: 10, d: 8, h1: 3.6, h2: 2.8, doorX: 1.8, chim: [-1], sign: 'armor', lit: 0.9, hollow: true }, (F, H) => {
+    SH.armor(F, H);
     for (const sx of [-3.2, -1.2]) {
       const A = at(F, sx, 0, 5.3);
       put(M.beam, boxG(0.5, 0.1, 0.5), at(A, 0, 0.05, 0));
@@ -183,7 +187,8 @@ export function buildDistricts(K) {
 
   // ================= 東側市場街（正面朝西） =================
   // 炭火亭（餐館）：兩層樓、戶外桌、門口的炭爐
-  shopHouse(47, 154, W, { w: 12, d: 9, h1: 3.6, h2: 3.0, doorX: 0, chim: [-1, 1], sign: 'food', lit: 1 }, (F) => {
+  shopHouse(47, 154, W, { w: 12, d: 9, h1: 3.6, h2: 3.0, doorX: 0, chim: [-1], sign: 'food', lit: 1, hollow: true }, (F, H) => {
+    SH.food(F, H);
     for (const x of [-3.9, 3.9]) picnic(at(F, x, 0, 6.6));
     const G = at(F, 2.0, 0, 5.2);
     put(M.wall, new THREE.CylinderGeometry(0.45, 0.5, 0.8, 10), at(G, 0, 0.4, 0));
@@ -195,7 +200,8 @@ export function buildDistricts(K) {
     spot('cook', F, 2.0, 5.9, PI);
   });
   // 麵包坊：屋旁的圓頂石窯
-  shopHouse(46, 171, W, { w: 8, d: 7, h1: 3.2, h2: 2.4, doorX: 1.2, chim: [1], sign: 'bread', lit: 0.9 }, (F) => {
+  shopHouse(46, 171, W, { w: 8, d: 7, h1: 3.2, h2: 2.4, doorX: 1.2, chim: [1], sign: 'bread', lit: 0.9 }, (F, H) => {
+    SH.bread(F, H);
     const O = at(F, -5.6, 0, 1.0);
     put(M.wall, new THREE.SphereGeometry(1.15, 14, 8, 0, PI * 2, 0, PI / 2), at(O, 0, 0.5, 0));
     put(M.quoin, new THREE.CylinderGeometry(1.3, 1.35, 0.5, 14), at(O, 0, 0.25, 0));
@@ -203,11 +209,12 @@ export function buildDistricts(K) {
     put(M.lamp, new THREE.CircleGeometry(0.3, 10, 0, PI), at(O, 0, 0.52, 1.1));
     chimney(O, 0, -0.6, 2.4, 0.45, 1.2);
     const [x, z] = P(O, 0, 0); colliders.push({ x, z, r: 1.5 });
-    woodpile(at(F, -2.6, 0, 4.2), 10);
+    woodpile(at(F, -3.35, 0, 4.4), 10);
   });
   // 藥草舖：門口的晾草架
-  shopHouse(46, 187, W, { w: 8, d: 7, h1: 3.1, h2: 2.3, doorX: -1.4, chim: [], sign: 'herb', lit: 0.8 }, (F) => {
-    const R = at(F, 1.9, 0, 4.4);
+  shopHouse(46, 187, W, { w: 8, d: 7, h1: 3.1, h2: 2.3, doorX: -1.4, chim: [], sign: 'herb', lit: 0.8 }, (F, H) => {
+    SH.herb(F, H);
+    const R = at(F, 2.45, 0, 4.5);
     for (const s of [-1, 1]) beam(R, M.beam, V(s * 1.2, 0, 0), V(s * 1.2, 2.2, 0), 0.1);
     for (const y of [1.6, 2.1]) {
       beam(R, M.beam, V(-1.3, y, 0), V(1.3, y, 0), 0.06);
