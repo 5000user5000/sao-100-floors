@@ -124,7 +124,8 @@ export const CRAFT = Object.freeze({
   // 擊倒掉落：[素材, 機率, 數量]，逐條擲骰
   drops: {
     wolf: [['hide', 0.65, 1], ['fang', 0.15, 1]],
-    leader: [['hide', 1, 2], ['fang', 1, 2], ['fang', 0.5, 1]]
+    leader: [['hide', 1, 2], ['fang', 1, 2], ['fang', 0.5, 1]],
+    boar: [['hide', 1, 1], ['fang', 0.6, 1]]          // 野豬（第四階段）：獠牙算狼牙
   },
   // 採集點：站定 workS 秒（移動、揮劍、被咬、被雷震倒即中斷）；採集中嗅跡每秒 +scentPerS（暴風雨中不累積）
   gather: {

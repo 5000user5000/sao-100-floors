@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { paintRock, weatherStone, needleTexture, barkTexture } from './paint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine } from './world.js';
+import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine, FOREST, forestClear } from './world.js';
 
 function mulberry(seed) {
   let a = seed >>> 0;
@@ -29,7 +29,7 @@ function samplePolyline(pts, step) {
   });
 }
 
-export function buildScenery(scene) {
+export function buildScenery(scene, { colliders = [] } = {}) {
   const rand = mulberry(28041);
   const shared = { uTime: { value: 0 }, uWind: { value: new THREE.Vector2(0, 1) }, uGust: { value: 0.3 } };
   const updaters = [];
@@ -228,10 +228,19 @@ export function buildScenery(scene) {
       if (distToPolyline(x, z, ROAD).d < 5 || distToPolyline(x, z, STREAM).d < 6.5) return;
       if (MARKERS.some((m) => Math.hypot(x - m.pos[0], z - m.pos[1]) < 10)) return;
       if (OUTCROPS.some((o) => Math.hypot(x - o.pos[0], z - o.pos[1]) < o.r * 0.7)) return;
+      if (x > FOREST.x0 - 14 && !forestClear(x, z, 1.6 + s)) return;   // 林間空地、水潭、小徑、炭窯、洞口前留空
+      if (x > FOREST.x0 - 14 && spots.some((q) => Math.abs(q[0] - x) < 3.1 && Math.abs(q[1] - z) < 3.1)) return;   // 林內樹幹不疊在一起
       spots.push([x, z, s]);
+      if (x > FOREST.x0 - 6 && Math.abs(z) < FOREST.z1 + 8) colliders.push({ x, z, r: 0.28 * s + 0.22 });   // 林內的樹幹擋人
     };
-    // 東側人狼森林（密）
-    for (let i = 0; i < 900; i++) { const x = 100 + Math.pow(rand(), 0.7) * 60, z = (rand() * 2 - 1) * 150; tryAdd(x, z, 0.85 + rand() * 0.9); }
+    // 東側人狼森林（第四階段延伸到 x 236）：林緣較疏，往裡越密；雜訊決定一片片的密林與稀處，再往東是丘陵上的樹
+    for (let i = 0; i < 900; i++) { const x = 100 + Math.pow(rand(), 0.7) * 20, z = (rand() * 2 - 1) * 150; tryAdd(x, z, 0.85 + rand() * 0.9); }
+    for (let i = 0; i < 4200; i++) {
+      const x = FOREST.x0 - 2 + rand() * (FOREST.x1 + 40 - FOREST.x0), z = (rand() * 2 - 1) * (FOREST.z1 + 30);
+      const dens = 0.35 + 0.65 * Math.min(1, (x - FOREST.x0) / 30) * (0.45 + 0.75 * noise2(x * 0.025 + 5, z * 0.025 - 9));
+      if (rand() > dens) continue;
+      tryAdd(x, z, 0.9 + rand() * 1.0 + Math.min(0.4, (x - FOREST.x0) / 200));
+    }
     // 北側山腳與西側（疏）
     for (let i = 0; i < 260; i++) { tryAdd((rand() * 2 - 1) * 140, -112 - rand() * 18, 0.7 + rand() * 0.7); }
     for (let i = 0; i < 260; i++) { tryAdd(-110 - rand() * 40, (rand() * 2 - 1) * 140, 0.75 + rand() * 0.8); }
@@ -275,7 +284,7 @@ export function buildScenery(scene) {
       const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, list.length);
       list.forEach(([x, z, s], i) => {
         q.setFromEuler(e.set((rand() - 0.5) * 0.06, rand() * 6.28, (rand() - 0.5) * 0.06));
-        m4.compose(v.set(x, heightAt(x, z) - 0.15, z), q, sc.set(s, s * (0.85 + rand() * 0.5), s));
+        m4.compose(v.set(x, heightAt(x, z) - 0.15, z), q, sc.set(s, s * (0.85 + rand() * 0.5) * (x > FOREST.x0 - 4 ? 1.45 : 1), s));   // 林內的雲杉更高、枝下更空（相機與人走得過）
         crowns.setMatrixAt(i, m4); trunks.setMatrixAt(i, m4);
         crowns.setColorAt(i, c.setHSL(0.27 + rand() * 0.1, 0.3 + rand() * 0.2, 0.62 + rand() * 0.18, THREE.SRGBColorSpace));
       });

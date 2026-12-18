@@ -8,8 +8,8 @@ import { buildTown } from './town.js';
 import { inHall, hallHeight } from './boss-hall.js';
 import { buildWindShrine, buildCairns, shrineLayout } from './shrine.js';
 
-import { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, distToPolyline, smooth, rawHeight, groundHeight } from './terrain.js';
-export { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, distToPolyline, groundHeight };
+import { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, forestK, distToPolyline, smooth, rawHeight, groundHeight } from './terrain.js';
+export { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, forestK, distToPolyline, groundHeight };
 export const CAMP = [0, 98];          // 遺跡哨（南側出發點）
 export const GOAL = [-2, -112];       // 北側半倒石拱門（終點）
 // 風信祠【本計畫原創】：遺跡哨北方小丘上的主視覺地標（shrine.js），從出生點往北就看得到
@@ -43,15 +43,30 @@ const terrainAt = (x, z) => (inHall(x, z) ? hallHeight(x, z) : groundHeight(x, z
 
 /** 溪水水面高度（只在溪道附近有意義）。 */
 export function waterLevelAt(x, z) {
+  if (Math.hypot(x - POND[0], z - POND[1]) < 10) return pondLevel();
   const { i, t } = distToPolyline(x, z, STREAM);
   const [ax, az] = STREAM[i], [bx, bz] = STREAM[i + 1];
   return rawHeight(ax + (bx - ax) * t, az + (bz - az) * t) - 0.5;
 }
 
+/** 林內不種樹的地方：林間空地、水潭、小徑、炭窯、洞口前、老杉倒木。pad＝額外留空的半徑。 */
+export function forestClear(x, z, pad = 0) {
+  if (Math.hypot(x - GLADE.pos[0], z - GLADE.pos[1]) < GLADE.r - 3 + pad * 0.5) return false;
+  if (Math.hypot(x - POND[0], z - POND[1]) < 11 + pad) return false;
+  if (Math.hypot(x - KILN[0], z - KILN[1]) < 14 + pad) return false;
+  if (Math.hypot(x - CAVE[0], z - CAVE[1]) < 16 + pad) return false;
+  if (Math.abs(x - OLD_TREE[0]) < 13 + pad && Math.abs(z - OLD_TREE[1]) < 5 + pad) return false;
+  if (z < -20 && distToPolyline(x, z, TRAIL).d < TRAIL_HALF_W + 0.6 + pad) return false;
+  return true;
+}
+/** 水潭水面高度（terrain.js 的 POND_LEVEL）。 */
+export const pondLevel = () => POND_LEVEL;
+const inPond = (x, z) => Math.hypot(x - POND[0], z - POND[1]) < 9.2 && groundHeight(x, z) < pondLevel() - 0.05;
+
 /** 'water' | 'gravel' | 'grass'（溪水優先：碎石路涉水處算溪水）。 */
 export function surfaceAt(x, z) {
   if (inTown(x, z) || inHall(x, z)) return 'gravel';   // 城內與大廳石地：不吸氣味                 // 城內不留嗅跡（README §2：城內不累積）
-  if (distToPolyline(x, z, STREAM).d < WATER_HALF_W) return 'water';
+  if (distToPolyline(x, z, STREAM).d < WATER_HALF_W || (x > 190 && inPond(x, z))) return 'water';
   if (distToPolyline(x, z, ROAD).d < ROAD_HALF_W) return 'gravel';
   return 'grass';
 }
@@ -74,17 +89,19 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
 
   // --- 地形（頂點色分出三種地面） ---
   // 地形往南多延伸到主城背後的山（z 到 +310）
-  const SIZE = MAP_HALF * 2 + 60, SEG = 230, SOUTH = 150, SEGZ = Math.round(SEG * (SIZE + SOUTH) / SIZE);
-  const tg = new THREE.PlaneGeometry(SIZE, SIZE + SOUTH, SEG, SEGZ);
+  // 第四階段起往東多延伸 140 m（針葉人狼森林與森林後的丘陵）
+  const SIZE = MAP_HALF * 2 + 60, SEG = 230, SOUTH = 150, EAST = 140, SEGZ = Math.round(SEG * (SIZE + SOUTH) / SIZE), SEGX = Math.round(SEG * (SIZE + EAST) / SIZE);
+  const tg = new THREE.PlaneGeometry(SIZE + EAST, SIZE + SOUTH, SEGX, SEGZ);
   tg.rotateX(-Math.PI / 2);
-  tg.translate(0, 0, SOUTH / 2);
+  tg.translate(EAST / 2, 0, SOUTH / 2);
   const pos = tg.attributes.position;
   const col = new Float32Array(pos.count * 3);
   const roadOff = new Float32Array(pos.count);   // 到碎石路中線的有號距離（給著色器畫車轍與路中草）
   const cGrassA = new THREE.Color(0x4a6a2e), cGrassB = new THREE.Color(0x6e783a), cGrassC = new THREE.Color(0x36532a), cHeath = new THREE.Color(0x5a4448);
   const cGravel = new THREE.Color(0x8f8a76), cGravelDark = new THREE.Color(0x6b665e);
   const cBed = new THREE.Color(0x4a4537), cBank = new THREE.Color(0x5d5a3c), cTown = new THREE.Color(0x6a5c4a), cTownWet = new THREE.Color(0x4a4036), cTownDust = new THREE.Color(0x857864);
-  const tmp = new THREE.Color();
+  const cLitter = new THREE.Color(0x4a3a26), cLitterDark = new THREE.Color(0x2e261b), cMoss = new THREE.Color(0x3b4a24), cDirt = new THREE.Color(0x6b5639);
+  const tmp = new THREE.Color(), tmp2 = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     pos.setY(i, terrainAt(x, z));
@@ -110,6 +127,13 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
       tmp.lerp(cTownWet, tw * smooth(0.55, 0.85, nd) * 0.8).lerp(cTownDust, tw * smooth(0.6, 0.9, nm) * 0.5);
       tmp.lerp(cGrassC, tw * smooth(0.7, 0.95, noise2(x * 0.2 + 3, z * 0.2 + 50)) * 0.45);   // 牆腳與角落冒出的雜草
     }
+    // 針葉林地：針葉落葉的褐色、苔蘚的暗綠斑塊；林間空地保留草色；小徑是踩實的泥土
+    const fk = forestK(x, z);
+    if (fk > 0) {
+      const glade = 1 - smooth(GLADE.r - 5, GLADE.r + 2, Math.hypot(x - GLADE.pos[0], z - GLADE.pos[1]));
+      tmp.lerp(tmp2.copy(cLitter).lerp(cMoss, smooth(0.45, 0.8, noise2(x * 0.06 + 31, z * 0.06 - 8))).lerp(cLitterDark, smooth(0.5, 0.9, n2) * 0.5), fk * (1 - glade * 0.85));
+    }
+    if (x > 0 && z < -20) { const td = distToPolyline(x, z, TRAIL).d; if (td < TRAIL_HALF_W + 0.8) tmp.lerp(cDirt, (1 - smooth(TRAIL_HALF_W - 0.4, TRAIL_HALF_W + 0.8, td)) * (0.75 + 0.25 * n2)); }
     if (sd < 4.2) tmp.lerp(cBed, 1 - smooth(2.5, 4.2, sd));
     col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
   }

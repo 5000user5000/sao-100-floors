@@ -7,7 +7,23 @@ export const TOWN = { x0: -60, x1: 60, z0: 140, z1: 236, y: 1.2, plaza: [0, 168]
 
 // 碎石路（南→北蜿蜒）與溪水（西→東），座標 [x, z]，-Z 為北。
 export const ROAD = [[0, 139], [0, 124], [0, 110], [4, 84], [-6, 62], [-10, 40], [-3, 18], [8, 0], [10, -22], [2, -46], [-10, -68], [-8, -90], [-2, -112], [0, -126]];
-export const STREAM = [[-140, -30], [-96, -14], [-62, -4], [-30, 2], [-6, -6], [18, -18], [46, -28], [78, -22], [106, -8], [140, 2]];
+export const STREAM = [[-140, -30], [-96, -14], [-62, -4], [-30, 2], [-6, -6], [18, -18], [46, -28], [78, -22], [106, -8], [140, 2], [166, 12], [190, 18], [202, 17]];
+// 2026-12 第四階段：地圖往東延伸成「針葉人狼森林」（x 118～236）；溪水的源頭在林中的水潭（POND）。
+export const FOREST = { x0: 118, x1: 236, z0: -100, z1: 100 };
+export const POND = [212, 14];
+export const POND_FLOOR = -1.7, POND_LEVEL = -0.95;
+export const GLADE = { pos: [168, 44], r: 15 };          // 林間空地（鹿群、夜裡的螢火蟲）
+export const KILN = [170, -26];                            // 燒炭人的炭窯（黑岩關的炭從這裡來）
+export const CAVE = [222, -68];                            // 第五階段：狼王舊巢洞口（東北角岩壁腳）
+export const OLD_TREE = [192, -16];                        // 倒下的老杉（巨大倒木與翻起的根盤）
+// 林間小徑：從碎石路（溪北）往東穿過草原進林，通到東北角的岩壁（第五階段的洞穴）
+export const TRAIL = [[5, -38], [30, -45], [56, -46], [84, -38], [110, -31], [134, -28], [156, -36], [176, -50], [196, -58], [214, -64]];
+export const TRAIL_HALF_W = 1.1;
+const NE_RIDGE = [[108, -116], [128, -92], [150, -70]];
+/** 林內程度 0～1（林緣 12 m 漸入）：嗅跡 ×1.5、天光變暗都用它。 */
+export function forestK(x, z) {
+  return smooth(FOREST.x0 - 2, FOREST.x0 + 10, x) * smooth(FOREST.z0 - 4, FOREST.z0 + 8, z) * smooth(FOREST.z1 + 4, FOREST.z1 - 8, z);
+}
 export const ROAD_HALF_W = 2.4;
 export const WATER_HALF_W = 3.4;
 
@@ -45,7 +61,19 @@ export function rawHeight(x, z) {
     const d2 = (x - o.pos[0]) ** 2 + (z - o.pos[1]) ** 2;
     h += o.h * Math.exp(-d2 / (o.r * o.r));
   }
-  const rim = Math.max(Math.abs(x), Math.abs(z));
+  // 東側：森林帶（|z| < 104）內把邊緣丘陵推到 x ≈ 236 以外
+  // 東北崖壁（scenery.js 的 cliffLines 第二條，models/north-cliff.glb 依舊地形烘焙）附近 26 m 內維持原本的地面，40 m 外才換成森林地形
+  const keep = x > 80 && z < -40 ? smooth(26, 40, distToPolyline(x, z, NE_RIDGE).d) : 1;
+  const ex = x > 0 ? x - 110 * smooth(126, 104, Math.abs(z)) * smooth(60, 118, x) * keep : x;
+  const rim = Math.max(x > 0 ? Math.max(0, ex) : -x, Math.abs(z));
+  const fk = forestK(x, z) * keep;
+  if (fk > 0) {                                     // 林地：較大的起伏、往東北岩壁爬升
+    h += fk * (1.6 * Math.sin(x * 0.045 + 1.3) * Math.sin(z * 0.038 - 0.4) + 0.9 * Math.cos(x * 0.09 + z * 0.07)
+      + smooth(150, 236, x) * smooth(40, -80, z) * 7);
+    const pd = Math.hypot(x - POND[0], z - POND[1]);
+    const pm = 1 - smooth(5, 13, pd);               // 水潭：潭底整成一個碗
+    h = h * (1 - pm) + (POND_FLOOR - 0.15 * (1 - pd / 5)) * pm;
+  }
   h += smooth(MAP_HALF - 12, MAP_HALF + 20, rim) * 9; // 邊緣丘陵把這片草原圍起來
   h += smooth(TOWN.z1, TOWN.z1 + 50, z) * 16;           // 主城背後（南方）的山
   // 主城台地：城牆範圍內整平，北側一段緩坡從碎石路爬上城門
@@ -61,5 +89,6 @@ export function groundHeight(x, z) {
   h -= 1.1 * (1 - smooth(2.5, 6.0, s));          // 溪床
   const r = distToPolyline(x, z, ROAD).d;
   h -= 0.12 * (1 - smooth(1.6, ROAD_HALF_W + 0.6, r)); // 碎石路略凹
+  if (x > 0 && z < -20) h -= 0.08 * (1 - smooth(0.6, TRAIL_HALF_W + 0.5, distToPolyline(x, z, TRAIL).d));   // 林間小徑踩出的淺溝
   return h;
 }
