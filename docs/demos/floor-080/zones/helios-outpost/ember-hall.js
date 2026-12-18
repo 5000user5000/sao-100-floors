@@ -27,7 +27,7 @@ const HALL = {
 // TD-4l-3：餘燼亭室內道具擺放計畫（map 座標 y；Three.js z = -y）。尺寸 = prop-loader 實測（含 targetHeight 的未縮放 w × d）。
 const TD_HALL_DIMS = {
   table: [1.247, 0.541], bench: [0.655, 0.279], crate: [1.9, 0.938], mil: [1.737, 0.727],
-  barrel: [0.563, 0.563], toolbox: [0.552, 0.373], pipes: [1.148, 0.251], sack: [0.75, 0.45],
+  barrel: [0.563, 0.563], toolbox: [0.552, 0.373], sack: [0.75, 0.45],
 };
 function tdHallInside(mx, my) {
   return mx > HALL.inXMin && mx < HALL.inXMax && my > HALL.inYMin && my < HALL.inYMax;
@@ -92,13 +92,11 @@ const TD_HALL_PLAN = (() => {
   for (const [bx, by, dy, ry] of [[27.3, -824.1, 0, 0.05], [28.15, -824.1, 0, -0.04], [27.3, -824.75, 0, 0.0], [28.15, -824.75, 0, 0.06], [27.72, -824.1, 0.2, 0.1], [27.72, -824.75, 0.2, -0.08]]) {
     add("sack", null, bx, by, ry, { exempt: true, dy });
   }
-  // 東北貨運門內側油桶 2、工具箱 2（副爐旁、櫃台後方）、副爐兩側管路組 2
+  // 東北貨運門內側油桶 2、工具箱 2（副爐旁、櫃台後方）
   add("barrel", "Barrel_01", 52.8, -820.3, 0.0);
   add("barrel", "Barrel_01", 54.5, -820.2, 0.0);
   add("toolbox", "metal_toolbox", 42.6, -821.0, 0.1);
   add("toolbox", "metal_toolbox", 25.2, -827.6, 0.3, { exempt: true });
-  add("pipes", "modular_industrial_pipes_01", 37.6, -819.6, 0.0);
-  add("pipes", "modular_industrial_pipes_01", 42.4, -819.6, 0.0);
   return { items };
 })();
 // TD-4l-1：餘燼亭室內大廳外殼、5 榀鋼拱、屋面、天窗、門窗、碰撞與檢驗

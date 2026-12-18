@@ -1152,14 +1152,6 @@ function buildTownProps() {
   const HANGING_LAMP_H = 0.55;
   // T-41：吊燈只能吊在真實結構下（y = 吊點 - 模型高度），移除大道中央無結構懸空燈與外緣懸空燈
   const hangingLampInsts = [];
-  const pipeInsts = [
-    { x: -75.0, y: townY, z: 860.0, ry: 0.0 },
-    { x: 75.0, y: townY, z: 860.0, ry: Math.PI },
-    { x: -75.0, y: townY, z: 620.0, ry: 0.0 },
-    { x: 75.0, y: townY, z: 620.0, ry: Math.PI },
-    { x: 115.0, y: townY, z: 740.0, ry: Math.PI * 0.5 },
-    { x: -115.0, y: townY, z: 740.0, ry: -Math.PI * 0.5 },
-  ];
   const toolboxInsts = [
     { x: 135.0, y: townY, z: 670.0, ry: -0.4 },
     { x: 136.4, y: townY, z: 671.5, ry: 0.9 },
@@ -1276,7 +1268,6 @@ function buildTownProps() {
   const validTables = [...filterPropList(tableInsts, 0.70), ...hallGlb("table")];
   const validBenches = hallGlb("bench");
   const validLanterns = filterPropList(lanternInsts, 0.25);
-  pipeInsts.push(...hallGlb("pipes"));
   if (propViolations > 0) {
     console.warn(`[TD-4j2b] Filtered ${propViolations} prop placement(s) violating §7.4 tdPropPlaceOk.`);
   }
@@ -1291,7 +1282,6 @@ function buildTownProps() {
     ["wooden_military_crate", validMilitaryCrates, { targetHeight: 0.65, sinkY: 0.02 }],
     ["Lantern_01", validLanterns, { targetHeight: 0.45, sinkY: 0.01 }],
     ["hanging_industrial_lamp", validHangingLamps, { targetHeight: HANGING_LAMP_H, sinkY: 0.0 }],
-    ["modular_industrial_pipes_01", pipeInsts, { targetHeight: 1.6, sinkY: 0.02 }],
     ["metal_toolbox", validToolboxes, { targetHeight: 0.42, sinkY: 0.01 }],
     ["WoodenTable_03", validTables, { targetHeight: 0.78, sinkY: 0.02 }],
     ["painted_wooden_bench", validBenches, { targetHeight: 0.5, sinkY: 0.02 }],
@@ -1348,10 +1338,9 @@ function buildTownProps() {
     registerLod(results[4], validMilitaryCrates, null, null, null, null, 25.0);
     registerLod(results[5], validLanterns, null, null, null, null, 45.0);
     registerLod(results[6], validHangingLamps, null, null, null, null, 60.0);
-    registerLod(results[7], pipeInsts, null, null, null, null, 60.0);
-    registerLod(results[8], validToolboxes, null, null, null, null, 45.0);
-    registerLod(results[9], validTables, null, null, null, null, 45.0);
-    registerLod(results[10], validBenches, null, null, null, null, 45.0);
+    registerLod(results[7], validToolboxes, null, null, null, null, 45.0);
+    registerLod(results[8], validTables, null, null, null, null, 45.0);
+    registerLod(results[9], validBenches, null, null, null, null, 45.0);
 
     const _lodTmp = new THREE.Object3D();
     const _lodCol = new THREE.Color();
