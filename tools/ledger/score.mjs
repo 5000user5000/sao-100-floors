@@ -28,6 +28,9 @@ export function score(data,rules) {
     ids.add(id)
     const change=Object.hasOwn(overrides,id)?overrides[id]:null
     const names=unique(change?.people??people)
+    if(change && Object.hasOwn(change,'shares') && (lane!=='交付'||!extra.sha||names.length<2||(!id.startsWith('pr:')&&!id.startsWith('git:')))) {
+      throw Error('只有共同交付可以設定比例 '+id)
+    }
     const base=change?.points??weights[category]??0
     if(!Number.isFinite(base)||base<0||base>10||names.some(s=>skip(s)||!/^[\da-z-]{1,39}$/i.test(s))||(change&&!change.reason?.trim())) throw Error('規則無效 '+id)
     const record={id,at,date:day(at),source,lane,category,title:item.title,url:item.url,manual:!!change,...extra}
@@ -128,13 +131,35 @@ export function score(data,rules) {
 }
 
 // 看板沿用同一個函數，試算時不覆寫原始紀錄。
-export function settle(events,{dailyCaps,repeatFactors},equal=false) {
+export function settle(events,{dailyCaps,repeatFactors,overrides={},version='1.0'},equal=false,mode=version) {
   const lower=s=>s?.toLowerCase()
+  if(!['1.0','1.1'].includes(mode)) throw Error('未知計分版本 '+mode)
   if(equal) for(const e of events) if(!e.manual&&e.lane==='交付'&&e.base>0) e.base=8
-  // 先算高分交付，避免小修耗掉大項的額度。分攤後才套用個人上限。
+  // v1.1 先按完整作者組合結算一份交付，個人和每個團隊互不佔用額度。
+  const work=[],joint=new Map()
+  for(const e of events) {
+    delete e.team
+    if(mode==='1.0'||e.lane!=='交付'||e.share<2||!e.sha) {
+      work.push(e)
+      continue
+    }
+    if(!joint.has(e.id)) joint.set(e.id,[])
+    joint.get(e.id).push(e)
+  }
+  const teams=[]
+  for(const [id,rows] of joint) {
+    const members=rows.map(e=>lower(e.name)).sort()
+    if(new Set(members).size!==members.length||rows.some(e=>e.share!==members.length||e.base!==rows[0].base)) {
+      throw Error('共同交付署名不完整 '+id)
+    }
+    const unit={...rows[0],share:1,name:'team:'+members.join('+')}
+    work.push(unit)
+    teams.push({id,unit,rows,members})
+  }
+  // 先算高分交付，避免小修耗掉大項的額度。
   const counts=new Map(),groups=new Map()
   const value=e=>e.blocked||!e.name?0:e.base/e.share
-  for(const e of events.sort((a,b)=>value(b)-value(a)||a.at.localeCompare(b.at)||a.id.localeCompare(b.id))) {
+  for(const e of work.sort((a,b)=>value(b)-value(a)||a.at.localeCompare(b.at)||a.id.localeCompare(b.id))) {
     const k=[lower(e.name),e.date,e.lane].join('/')
     const n=k+'/'+e.category+'/'+(e.floors?.length===1?e.floors[0]:'*')
     const count=counts.get(n)||0
@@ -157,6 +182,35 @@ export function settle(events,{dailyCaps,repeatFactors},equal=false) {
       cents=next
       e.ratio=ratio
     }
+  }
+  // 以 0.01 分為單位按最大餘數法分配，避免三人平分時多發或少發。
+  for(const {id,unit,rows,members} of teams) {
+    const change=overrides[id]
+    const custom=change && Object.hasOwn(change,'shares')
+    const weights=new Map(members.map(name=>[name,1]))
+    if(custom) {
+      const shares=change.shares
+      if(!change.reason?.trim()||!shares||typeof shares!=='object'||Array.isArray(shares)) throw Error('無效分工比例 '+id)
+      const keys=Object.keys(shares).map(lower).sort()
+      if(keys.length!==members.length||keys.some((k,i)=>k!==members[i])) throw Error('分工名單與共同作者不符 '+id)
+      for(const [name,v] of Object.entries(shares)) {
+        if(!Number.isSafeInteger(v)||v<1||v>10000) throw Error('分工權重須為 1 到 10000 的整數 '+id)
+        weights.set(lower(name),v)
+      }
+    }
+    const total=[...weights.values()].reduce((a,b)=>a+b,0)
+    const cents=Math.round(unit.points*100)
+    const parts=rows.map(e=>{
+      const weight=weights.get(lower(e.name))
+      const portion=cents*weight
+      e.factor=unit.factor
+      e.ratio=unit.ratio
+      e.team={points:unit.points,weight,total}
+      return {e,cents:Math.floor(portion/total),remainder:portion%total}
+    })
+    parts.sort((a,b)=>b.remainder-a.remainder||lower(a.e.name).localeCompare(lower(b.e.name),'en'))
+    const extra=cents-parts.reduce((s,p)=>s+p.cents,0)
+    parts.forEach((p,i)=>{p.e.points=(p.cents+(i<extra?1:0))/100})
   }
   events.sort((a,b)=>b.at.localeCompare(a.at)||a.id.localeCompare(b.id))
   return events

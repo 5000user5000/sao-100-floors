@@ -65,3 +65,46 @@ test('人工覆核要求理由，未關聯者不猜帳號',()=>{
 test('重複合併 SHA 必須停下核查',()=>{
   assert.throws(()=>run({pulls:[pr,{...pr,number:2}]}))
 })
+
+function delivery(id,users,base=8,floor='041') {
+  return users.map(name=>({id:'pr:'+id,name,base,at,date:'2026-12-18',sha:'sha-'+id,
+    share:users.length,lane:'交付',category:'测试与工具',floors:[floor]}))
+}
+test('共同交付不受個人遞減和日限影響，v1.0 能獨立重算',()=>{
+  const solo=[1,2,3,4].flatMap(i=>delivery(i,['A'],10,String(i)))
+  const e=settle([...solo,...delivery(424,['A','B'])],R)
+  assert.deepEqual(e.filter(x=>x.team).map(x=>x.points),[4,4])
+  assert.equal(solo.reduce((sum,x)=>sum+x.points,0),30)
+  const old=settle(structuredClone(e),R,false,'1.0')
+  assert(!old.some(x=>x.team))
+  assert(old.find(x=>x.id==='pr:424'&&x.name==='A').points<4)
+  assert.equal(old.filter(x=>x.name==='A').reduce((s,x)=>s+Math.round(x.points*100),0),3000)
+  assert.deepEqual(settle(old,R),e)
+})
+test('同組帳號不分順序與大小寫，重複交付遞減，不擠占單人額度',()=>{
+  const e=settle([...delivery(1,['A','B']),...delivery(2,['b','a']),...delivery(3,['A'])],R)
+  assert.deepEqual(e.map(x=>x.points),[4,4,2,2,8])
+})
+test('同一組跨樓層每日最多 30 分，其他組獨立',()=>{
+  const e=settle([...Array.from({length:4},(_,i)=>delivery(i,['A','B'],10,String(i))).flat(),...delivery(5,['A','C'],10)],R)
+  assert.equal(e.reduce((s,x)=>s+x.points,0),40)
+  assert.equal(e.find(x=>x.name==='C').points,5)
+})
+test('三人均分按最大餘數分配，總和等於整筆，署名順序不影響結果',()=>{
+  for(const users of [['C','A','B'],['B','A','C']]){
+    const e=settle(delivery(1,users,10),R)
+    assert.deepEqual(Object.fromEntries(e.map(x=>[x.name,x.points])),{A:3.34,B:3.33,C:3.33})
+  }
+})
+test('共同作者可按確認比例分配，忽略大小寫，舊規則仍均分',()=>{
+  const r={...R,overrides:{'pr:1':{shares:{ann:7,BOB:3},reason:'雙方確認'}}}
+  const e=run({trunk:[{...main,paths:['tools/a.js']}],pulls:[{...pr,commits:[{authors:[{login:'Bob',name:'B'}]}]}]},r)
+  assert.deepEqual(e.map(x=>x.points),[5.6,2.4])
+  assert.deepEqual(settle(e,r,false,'1.0').map(x=>x.points),[4,4])
+})
+test('拒絕漏人、額外帳號、重複帳號、非正整數及非共同交付的比例',()=>{
+  for(const shares of [{A:1},{A:1,C:2},{A:2,a:1},{A:0,B:2},{A:1.5,B:1},{A:1,B:10001},null]){
+    assert.throws(()=>settle(delivery(1,['A','B']),{...R,overrides:{'pr:1':{shares,reason:'test'}}}))
+  }
+  assert.throws(()=>run({},{...R,overrides:{'pr:1':{shares:{Ann:1},reason:'test'}}}))
+})

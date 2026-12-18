@@ -17,7 +17,8 @@
 <header><div class="row"><svg width="46" height="54" viewBox="0 0 46 54" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M23 2 44 28 23 52 2 28Z M12 26 23 12 34 26 23 31Z M10 32 23 38 36 32 M18 41 23 44 28 41 M23 12V31"/></svg><div><div class="mono">AINCRAD &nbsp; / &nbsp; 100 FLOORS</div><h1>攻略组贡献排行榜</h1></div></div><div><div id="stamp"></div><small id="ref"></small></div></header>
 <div class="stat" id="stats"></div>
 <details><summary id="summary"></summary><div id="rules"></div></details>
-<nav><div class="tabs" id="lanes"></div><div class="row"><select id="window" aria-label="时间窗口"></select><select id="mode" aria-label="计分方案"><option value="normal">项目权重</option><option value="equal">模拟 · 交付统一 8 分</option></select><button id="download">导出明细 ↓</button></div></nav>
+<nav><div class="tabs" id="lanes"></div><div class="row"><select id="window" aria-label="时间窗口"></select><select id="mode" aria-label="计分方案"><option value="normal">v1.1 · 共同作品先计分</option><option value="legacy">v1.0 · 旧规则对照</option><option value="equal">模拟 · 交付统一 8 分</option></select><button id="download">导出明细 ↓</button></div></nav>
+<p id="method" class="dim" style="margin-bottom:14px" aria-live="polite"></p>
 <div class="grid">
 <section><div><div class="flex"><h2>贡献排行 <small id="count"></small></h2><input type="search" id="q" placeholder="查找账号" aria-label="查找账号"></div><div class="legend" id="legend"></div></div><div id="people" class="list"></div></section>
 <section id="right"><div id="profile"></div><aside class="row"><input id="filter" type="search" placeholder="搜标题、#编号、楼层或分类" aria-label="搜索此人明细"><label><input type="checkbox" id="zero" checked> 含零分</label><small id="amount"></small></aside><div id="events" class="list"></div></section>
@@ -37,14 +38,19 @@ $('stamp').textContent='快照 · '+new Date(Date.parse(D.asOf)+R.utcOffset*3600
 $('ref').textContent=D.repo+'  /  '+D.head.slice(0,7)
 $('stats').innerHTML=[[S.merged,'已合并 PR',S.authors+' 位 PR 作者'],[S.direct,'主线独立变更',S.total+' 次 Git 提交'],[S.reviews,'评审记录','含机器人及重复评审'],[S.issues,'Issues',S.claims+' 个带认领标签'],[S.comments,'协作留言','含 '+S.discussions+' 个讨论中的回复']].map(x=>'<div><b>'+x[0]+'</b>'+x[1]+'<small>'+x[2]+'</small></div>').join('')
 $('summary').textContent='计分规则 v'+R.version+'　·　全库统计不随筛选变化　·　'+D.warnings.length+' 项待核对　▾'
-$('rules').innerHTML='<p>'+esc(Object.entries(R.weights).map(([k,v])=>k+' '+v).join('　/　'))+'</p><p>按主线变更归账。跨领域取最高一类，已识别的共同作者均分。同人同日同类同楼层重复交付依次乘 '+esc(R.repeatFactors.join('、'))+'，之后沿用末档。多层或无楼层合并为一组。按 UTC+'+R.utcOffset+' 自然日分项封顶，超出按比例分摊。'+esc(Object.entries(R.dailyCaps).map(([k,v])=>k+' '+v).join(' / '))+'。</p><p>同人同主题的留言与评审只取最高一次。普通留言至少 '+R.commentMin+' 个非空白字符，排除链接、机器人和本人回复。认领、未合并 PR 和未确认的提案只留档。计分基于路径与可观察行为，无法自动判断作品质量。统一 8 分模拟仅调整非人工复核的交付基分。</p>'+D.warnings.map(s=>'<p class="gold">'+esc(s)+'</p>').join('')
+$('rules').innerHTML='<p>'+esc(Object.entries(R.weights).map(([k,v])=>k+' '+v).join('　/　'))+'</p><p>按主线变更归账。跨领域取最高一类。同日同类同楼层重复交付依次乘 '+esc(R.repeatFactors.join('、'))+'，之后沿用末档。多层或无楼层合并为一组。按 UTC+'+R.utcOffset+' 自然日分项封顶，超出按比例分摊。'+esc(Object.entries(R.dailyCaps).map(([k,v])=>k+' '+v).join(' / '))+'。v1.1 单人和各固定作者组合独立计算交付额度，团队先计分再均分或按复核比例分配。</p><p>同人同主题的留言与评审只取最高一次。普通留言至少 '+R.commentMin+' 个非空白字符，排除链接、机器人和本人回复。认领、未合并 PR 和未确认的提案只留档。计分基于路径与可观察行为，无法自动判断作品质量。统一 8 分模拟仅调整非人工复核的交付基分。</p>'+D.warnings.map(s=>'<p class="gold">'+esc(s)+'</p>').join('')
 $('window').innerHTML=[...new Set([R.windowDays,30,7,0])].map(n=>'<option value="'+n+'">'+(n?'近 '+n+' 天':'全部历史')+'</option>').join('')
 const labels=tot=>lanes.map(k=>'<span><i style="background:'+colors[k]+'"></i>'+k+(tot?' '+num(tot[k]||0):'')+'</span>').join('')
 $('legend').innerHTML=labels()
+const legacy=settle(D.events.map(e=>({...e})),R,false,'1.0')
+const oldPoints=new Map(legacy.map(e=>[e.id+'/'+e.name,e.points]))
+const previous=e=>oldPoints.get(e.id+'/'+e.name)
 function render(){
   $('lanes').innerHTML=['综合',...lanes].map(k=>'<button class="'+(lane===k?'active':'')+'">'+k+'</button>').join('')
   const g=new Map(),end=Date.parse(D.today)
-  const all=$('mode').value==='equal'?settle(D.events.map(x=>({...x})),R,true):D.events
+  const mode=$('mode').value
+  const all=mode==='legacy'?legacy:mode==='equal'?settle(D.events.map(x=>({...x})),R,true):D.events
+  $('method').textContent=mode==='legacy'?'旧规则对照 · 用同一份数据先均分，再套用个人递减与日限。此处不是历史快照。':mode==='equal'?'模拟 · 按 v1.1 结算，将未复核的有效交付统一设为 8 分。':'v1.1 · 单人和各作者组合分开计分，团队份额不占个人额度。查看个人明细可对比 v1.0。'
   days=+$('window').value||Math.max(1,...all.map(e=>1+(end-Date.parse(e.date))/86400000))
   first=end-(days-1)*86400000
   rows=all.filter(e=>Date.parse(e.date)>=first&&Date.parse(e.date)<=end&&(lane==='综合'||e.lane===lane))
@@ -76,11 +82,18 @@ function profile(){
   }
   $('profile').innerHTML='<div class="flex"><h2>'+esc(a.name)+'</h2><b class="big">'+num(a.total)+' 分</b></div><div class="legend">'+labels(a.parts)+'</div><div class="trend">'+chart+'</div><div class="flex"><small>'+from+'</small><small>日峰值 '+num(peak)+'</small><small>'+D.today+'</small></div>'
   const q=$('filter').value.trim().toLowerCase()
+  if($('mode').value==='normal'){
+    const old=a.items.reduce((sum,e)=>sum+previous(e),0), diff=Math.round((a.total-old)*100)/100
+    $('profile').insertAdjacentHTML('beforeend','<small>同一数据按 v1.0 计 '+num(old)+' 分 · '+(diff?'变化 '+(diff>0?'+':'')+num(diff):'总分不变')+'</small>')
+  }
   const items=a.items.filter(e=>($('zero').checked||e.points>0)&&[e.id,e.title,e.category,e.source,e.note,e.floors,e.tags,'#'+e.url.split('/').pop().split('#')[0]].join(' ').toLowerCase().includes(q))
   $('amount').textContent=items.length+' 条'
   $('events').innerHTML=items.map(e=>{
     const id=e.url.match(/\/(?:pull|issues|discussions)\/(\d+)/)?.[1]
-    const formula=e.blocked||(!e.base?'仅留档':'基分 '+e.base+(e.share>1?' ÷ '+e.share+' 人':'')+(e.factor<1?' × '+e.factor:'')+(e.ratio<1?' × 日限 '+num(e.ratio*100)+'%':''))
+    const multiplier=(e.factor<1?' × '+e.factor:'')+(e.ratio<1?' × 日限 '+num(e.ratio*100)+'%':'')
+    let formula=e.blocked||(!e.base?'仅留档':'基分 '+e.base+(e.share>1?' ÷ '+e.share+' 人':'')+multiplier)
+    if(e.team) formula='整笔 '+e.base+multiplier+' → 团队 '+num(e.team.points)+' 分 × 个人份额 '+e.team.weight+'/'+e.team.total
+    if($('mode').value==='normal'&&(e.team||e.points!==previous(e))) formula+=' · v1.0 得 '+num(previous(e))+' 分'
     const proof=e.paths?e.paths.length+' 个路径 · '+e.commits.length+' 次提交':e.length!==undefined?e.length+' 字符'+(e.inline?' · '+e.inline+' 条行内意见':''):''
     return '<article><small>'+e.date+'　<span style="color:'+colors[e.lane]+'">'+esc(e.category)+'</span>　'+esc(e.source)+' '+(id?'#'+id:esc(e.sha?.slice(0,7)))+'</small><div class="entry">'+link(e.url,e.title)+'<b>+'+num(e.points)+'</b></div><small>'+esc(formula)+(e.note&&!e.blocked?' · '+esc(e.note):'')+'</small><small>'+esc(e.id)+(proof?'　·　'+esc(proof):'')+'</small></article>'
   }).join('')||'<p class="empty">当前条件下没有记录</p>'
@@ -91,7 +104,8 @@ $('lanes').onclick=e=>{if(e.target.tagName==='BUTTON'){lane=e.target.textContent
 for(const k of ['q','mode','window'])$(k).oninput=()=>{$('people').scrollTop=0;render()}
 $('filter').oninput=$('zero').onchange=profile
 $('download').onclick=()=>{
-  const blob=new Blob([JSON.stringify({repo:D.repo,asOf:D.asOf,head:D.head,mode:$('mode').value,lane,days,rules:R,events:shown.flatMap(a=>a.items)},null,2)],{type:'application/json'})
+  const mode=$('mode').value
+  const blob=new Blob([JSON.stringify({repo:D.repo,asOf:D.asOf,head:D.head,mode,lane,days,rules:{...R,version:mode==='legacy'?'1.0':R.version},events:shown.flatMap(a=>a.items)},null,2)],{type:'application/json'})
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ledger-'+D.today+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 render()
