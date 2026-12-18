@@ -969,15 +969,9 @@ function buildHallProps() {
   smallBoard.position.set(22.93, 1.7, 837.0);
   smallBoard.rotation.y = -Math.PI / 2;
 
-  // 碰撞：櫃台、長桌、軍用箱、油桶和工具箱。長椅在主城道具模型載入後登錄。
+  // 櫃台是場景幾何。GLB 道具在模型成功加入場景時登錄碰撞。
   tdHallAddBox(L.x0, L.x1, L.y0, L.y1);
   tdHallAddBox(S.x0, S.x1, S.y0, S.y1);
-  for (const it of TD_HALL_PLAN.items) {
-    if (!["table", "barrel", "toolbox"].includes(it.kind) && !(it.kind === "mil" && it.dy === 0)) continue;
-    const hx = it.fw * 0.5, hz = it.fd * 0.5, c = Math.abs(Math.cos(it.ry)), sn = Math.abs(Math.sin(it.ry));
-    const ex = c * hx + sn * hz, ez = sn * hx + c * hz;
-    tdHallAddBox(it.x - ex, it.x + ex, it.my - ez, it.my + ez);
-  }
   window.__td.hallPropMeshes = { oakMesh, ironMesh, dispMesh, bottles, sackMesh, woodMesh, bigBoard, smallBoard };
 }
 

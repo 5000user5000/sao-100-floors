@@ -533,7 +533,7 @@ const TOWN_RED_ON_COLOR = new THREE.Color(0xff3a20).multiplyScalar(3.0);
 const TOWN_RED_OFF_COLOR = new THREE.Color(0x2a0804);
 
 function buildTownProps() {
-  clearColliders("town-benches");
+  clearColliders("town-glb-props");
   if (townPropsGroup) {
     scene.remove(townPropsGroup);
     townPropsGroup.traverse((o) => {
@@ -1259,10 +1259,8 @@ function buildTownProps() {
     return kept;
   };
   const validLamps = procLampPosts.filter((p) => isPropSafe(p) && inTownRim(p.x, -p.z, 3.0));
-  townPropColliders = [
-    ...validLamps.map(p => circle("主城路燈", p.x, p.z, 0.08, townY - 0.4, townY + 4.2)),
-    ...stoveInsts.map(p => circle("主城街道暖爐", p.x, p.z, 0.5, townY - 0.4, townY + 1.2)),
-  ];
+  // 極簡檔仍畫程序化的路燈。街道暖爐只在模型成功載入後登錄。
+  townPropColliders = validLamps.map(p => circle("主城路燈", p.x, p.z, 0.08, townY - 0.4, townY + 4.2));
   const validHangingLamps = hangingLampInsts.filter((h) => isPropSafe(h) && inTownRim(h.x, -h.z, 3.0));
   // TD-4l-3：大廳道具併進同 slug 的清單（只附加在戶外清單後面，戶外 LOD 的 proc 索引不受影響）
   const hallGlbItem = (it) => ({
@@ -1278,6 +1276,21 @@ function buildTownProps() {
   const hallBenches = TD_HALL_PLAN.items.filter((it) => it.kind === "bench");
   const validBenches = hallBenches.map(hallGlbItem);
   const validLanterns = filterPropList(lanternInsts, 0.25);
+  const hallPropBoxes = (kind, label) => TD_HALL_PLAN.items
+    .filter(it => it.kind === kind && (kind !== "mil" || it.dy === 0))
+    .map(it => {
+      const c = Math.abs(Math.cos(it.ry)), s = Math.abs(Math.sin(it.ry));
+      return box(label, it.x, -it.my, c * it.fw + s * it.fd, c * it.fd + s * it.fw, -Infinity, HALL.wallTop + 1);
+    });
+  const loadedPropColliders = new Map([
+    [stoveInsts, placedRoadStoves.map(p => circle("主城街道暖爐", p.mx, -p.my, 0.5, townY - 0.4, townY + 1.2))],
+    [validBarrels, hallPropBoxes("barrel", "餘燼亭油桶")],
+    [validMilitaryCrates, hallPropBoxes("mil", "餘燼亭落地軍用箱")],
+    [validToolboxes, hallPropBoxes("toolbox", "餘燼亭工具箱")],
+    [validTables, hallPropBoxes("table", "餘燼亭長桌")],
+    [validBenches, hallBenches.map(it =>
+      box("餘燼亭木長椅", it.x, -it.my, it.fw, it.fd, HALL.wallBot, HALL.wallBot + 0.45, -it.ry))],
+  ]);
   if (propViolations > 0) {
     console.warn(`[TD-4j2b] Filtered ${propViolations} prop placement(s) violating §7.4 tdPropPlaceOk.`);
   }
@@ -1313,15 +1326,8 @@ function buildTownProps() {
           totalMeshes++;
         });
         totalInstances += propJobs[idx][1].length;
-        if (propJobs[idx][1] === validBenches) {
-          // 同一批模型加入場景時才登錄長椅。未載入、載入失敗或重建道具時都不留下碰撞。
-          for (const it of hallBenches) {
-            addCollider("town-benches", {
-              kind: "box", label: "餘燼亭木長椅", cx: it.x, cz: -it.my, yaw: -it.ry,
-              hx: it.fw / 2, hz: it.fd / 2, zMin: HALL.wallBot, zMax: HALL.wallBot + 0.45,
-            });
-          }
-        }
+        // 模型與碰撞共用成功加入場景的條件。重建道具時會清除舊登錄。
+        for (const shape of loadedPropColliders.get(propJobs[idx][1]) ?? []) addCollider("town-glb-props", shape);
       }
     });
     const glbLampEmissiveMats = [];

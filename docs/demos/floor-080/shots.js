@@ -14,6 +14,8 @@ const LOOK_SHOTS = {
 };
 
 // F-10 回歸固定相機的腳底基準；走路時仍使用各區的實際地面。
+// 舊機位以 1.70 m 眼高定稿。只依新眼高垂直平移相機，沿用已定稿的視線角度。
+const SHOT_AIM_EYE_Y = 1.70;
 const REGRESSION_FOOT_Y = {
   H1: 0.65, A01: 0.4, A02: 0.4, A03: 6, A04: 2, A05: 8,
   E1: 0.4, E1d: 0.4, E2: 0.4, X1: 0.4, X1d: 0.4, N2: 0.58,
@@ -49,17 +51,19 @@ window.__td = {
       chkL.checked = false;
       chkL.dispatchEvent(new Event("change"));
     }
-    const lookAtMap = (mx0, my0, mz0, mx1, my1, pitch, mz1 = null) => {
+    const lookAtMap = (mx0, my0, mz0, mx1, my1, pitch, mz1 = null, aimEyeY = SHOT_AIM_EYE_Y) => {
       ctx.setMode("walk");
       ctx.player.pos.set(mx0, mz0 + ctx.EYE_H, -my0);
       ctx.player.velY = 0;
       const dx = mx1 - mx0, dz = (-my1) - (-my0);
       ctx.player.yaw = Math.atan2(-dx, -dz);
       ctx.player.pitch = (mz1 !== null)
-        ? Math.atan2(mz1 - (mz0 + ctx.EYE_H), Math.hypot(dx, dz))
+        ? Math.atan2(mz1 - (mz0 + aimEyeY), Math.hypot(dx, dz))
         : pitch;
     };
-    window.__td._lookAtMap = lookAtMap; // 除錯用：任意機位
+    // 自訂除錯機位仍瞄準指定的世界座標。
+    window.__td._lookAtMap = (mx0, my0, mz0, mx1, my1, pitch, mz1) =>
+      lookAtMap(mx0, my0, mz0, mx1, my1, pitch, mz1, ctx.EYE_H);
     window.__td._cam = { camera, controls: ctx.controls, setMode: ctx.setMode, player: ctx.player }; // 除錯用
     const ww = ctx.runtime.zones.walkway;
     const spW = ctx.spawnPoints.walkway;

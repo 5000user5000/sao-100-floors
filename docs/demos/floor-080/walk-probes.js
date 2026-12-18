@@ -35,6 +35,10 @@ const blocking = [
   ["B8", "百葉塔", [-560, -464.5, 0.35], [0, -1]],
   ["B8", "主軸廣場擋牆", [-118, -311, 1], [-1, 0]],
   ["B9", "餘燼亭東側木長椅", [45.22, 846.7, 0.4], [0, -1], "餘燼亭木長椅"],
+  ["D-183", "餘燼亭長桌", [46, 848.1, 0.4], [0, -1], "餘燼亭長桌"],
+  ["D-183", "餘燼亭油桶", [52.8, 823, 0.4], [0, -1], "餘燼亭油桶"],
+  ["D-183", "餘燼亭落地軍用箱", [30.7, 819.95, 0.4], [-1, 0], "餘燼亭落地軍用箱"],
+  ["D-183", "餘燼亭工具箱", [42.6, 823.25, 0.4], [0, -1], "餘燼亭工具箱"],
   ["B10", "西側防風擋板", [-168, -247.5, 0], [0, -1]],
 ];
 
@@ -45,11 +49,10 @@ export function collectWalkProbes(shapes, townBlocks) {
   const town = shapes.filter(shape => buildingNames.has(shape.label)).map(shape => [
     "B1", shape.label, [shape.cx, shape.cz + (shape.r ?? shape.hz) + 1.5, 0.4], [0, -1],
   ]);
-  const street = ["主城路燈", "主城街道暖爐"].map(label => {
-    const shape = shapes.filter(s => s.label === label && s.cz > 0 && s.cx !== 40).reduce((best, current) =>
-      Math.hypot(current.cx, current.cz - 900) < Math.hypot(best.cx, best.cz - 900) ? current : best);
-    return ["B9", label, [shape.cx, shape.cz + shape.r + 1.5, 0.4], [0, -1]];
-  });
+  const street = [
+    ["B9", "主城路燈", [-9, 901.58, 0.4], [0, -1], "主城路燈"],
+    ["B9", "主城街道暖爐", [-13.5, 622, 0.4], [0, -1], "主城街道暖爐"],
+  ];
   return [...blocking, ...town, ...street];
 }
 

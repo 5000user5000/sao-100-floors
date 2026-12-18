@@ -47,7 +47,7 @@ Object.defineProperties(ctx, {
   cloudRayMat: { get: () => cloudRayMat },
   shaftMat: { get: () => shaftMat },
   EYE_H: { get: () => EYE_H },
-  PLAYER: { value: PLAYER }, // F-1a：膠囊半徑 0.30、高 1.72、眼高 1.58（EYE_H 先不動）、台階 0.35、坡度 35°
+  PLAYER: { value: PLAYER }, // F-1a：膠囊半徑 0.30、高 1.72、眼高 1.58、台階 0.35、坡度 35°
   _heroInputDone: { get: () => _heroInputDone },
   brazierLights: { get: () => brazierLights },
   controls: { get: () => controls },
@@ -1089,7 +1089,7 @@ function computeEastLOS() {
 }
 
 // ───────────────────────── YAML 數據驅動層（W-1 / W-2） ─────────────────────────
-const EYE_H = 1.7;
+const EYE_H = PLAYER.eye;
 
 // 內建 fallback（僅在離線／無法 fetch YAML 時啟用，並於 HUD 明確標示）
 const runtime = {
