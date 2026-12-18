@@ -242,6 +242,11 @@
   body.clean #perfHud{display:none!important}
   #capPerf.active{background:#fff8e6;color:#143b5c}
   @media(max-width:640px){#perfHud{left:10px;bottom:calc(150px + env(safe-area-inset-bottom));font-size:11px}}
+  /* ROG 實測修：膠囊按鈕不收縮（賠率鈕被擠成圓形），超出橫滑 */
+  #topCapsule{max-width:calc(100vw - 24px);overflow-x:auto;scrollbar-width:none}
+  #topCapsule::-webkit-scrollbar{display:none}
+  #topCapsule>*{flex:0 0 auto}
+  .oddsrow button{flex:1 1 0;min-width:0;border-radius:12px;white-space:normal}
 </style>
 <!-- three 本地 floor-041 為 r170，與 addons r170 同版，非混版本 -->
 <script type="importmap">
@@ -367,12 +372,12 @@
     const STATIC = [
       ['.hud h1', '🏟️ 第 7 層：常夏賭場與怪物鬥技場', '🏟️ Floor 7: Eternal-Summer Casino & Monster Colosseum'],
       ['.hud p', '沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。', 'Volupta circular colosseum (Ø42m arena, mechanism prototype). Drag to orbit, scroll to zoom; switch views above and arena gimmicks below. Procedural geometry + canvas textures, no large models or images.'],
-      ['[data-view="bird"]', '🦅 01 鳥瞰', '🦅 01 Bird view'], ['[data-view="vip"]', '🏟️ 02 看台', '🏟️ 02 Stands'],
+      ['[data-view="bird"]', '🦅 鳥瞰', '🦅 Bird view'], ['[data-view="vip"]', '🏟️ 看台', '🏟️ Stands'],
       // 03 鐵盤視角已移除；步行/淨景/賭場與頂部膠囊重複，合併為單列（見 #topCapsule）。
       ['#capBackToFloors', '← 回到樓層', '← Back to floors'], ['#capWalk', '🚶 步行', '🚶 Walk'],
       ['#capDrawer', '🎲 賠率', '🎲 Odds'], ['#capMap', '🗺️ 地圖', '🗺️ Map'],
       ['#capClean', '✨ 淨景', '✨ Clean'], ['#capBoss', '🐉 龍戰', '🐉 Dragon fight'],
-      ['#capTower', '🗼 塔頂龍戰', '🗼 Tower-top fight'], ['#capCasino', '🎰 04 賭場', '🎰 04 Casino'], ['#capPerf', '📊 效能', '📊 Perf'],
+      ['#capTower', '🗼 塔頂龍戰', '🗼 Tower-top fight'], ['#capCasino', '🎰 賭場', '🎰 Casino'], ['#capPerf', '📊 效能', '📊 Perf'],
       ['#cleanExit', '✨ 離開淨景', '✨ Exit clean view'], ['#interactBtn', '💬 互動', '💬 Interact'], ['#jumpBtn', '⬆️ 跳', '⬆️ Jump'],
       ['#btnAttack', '⚔️ 揮劍', '⚔️ Attack'], ['#btnDodge', '💨 閃避', '💨 Dodge'], ['#btnParry', '🛡️ 彈反', '🛡️ Parry'],
       ['#odds h2', '🎲 賠率即情報', '🎲 Odds are intel'], ['#anomaly', '📣 異常聲浪', '📣 Anomaly buzz'],
@@ -448,8 +453,8 @@
   <h1>🏟️ 第 7 層：常夏賭場與怪物鬥技場</h1>
   <p>沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。</p>
 </section>
-<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 01 鳥瞰</button><button data-view="vip">🏟️ 02 看台</button><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button id="capWalk">🚶 步行</button><button id="capDrawer">🎲 賠率</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capTower">🗼 塔頂龍戰</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
-<button id="capCasino">🎰 04 賭場</button>
+<div id="topCapsule" aria-label="主選單"><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button data-view="bird" class="active">🦅 鳥瞰</button><button data-view="vip">🏟️ 看台</button><button id="capWalk">🚶 步行</button><button id="capDrawer">🎲 賠率</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capTower">🗼 塔頂龍戰</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<button id="capCasino">🎰 賭場</button>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
 <div id="saoHud" aria-label="SAO HUD"><span class="name">kttcat</span><span class="lv">Lv.15 ・ Floor 007</span><div class="hpbar"><div class="hpfill" id="hpFill"></div></div><div class="meta">HP <span id="hpText">842</span>/1000 ・ <span id="hudCol">500</span> Col</div></div>
@@ -1067,7 +1072,15 @@ function exploreBlocked(x, z) {
   if (inStands && !entrance) return true;
   return pointBlocked(x, z, .35);
 }
+function forceExitHall() { // 視角/步行切換離廳也要清：否則 hallInside 殘留、戶外快照不還原、calls 疊加
+  if (!hallInside) return;
+  hallInside = false; hallWanted = false;
+  try { casinoSys?.closePanel?.(); } catch {}
+  setOutdoorHidden(false);
+  if (casinoHall) { casinoHall.group.visible = false; scene.remove(casinoHall.group); }
+}
 function setExplore(on) {
+  if (!on) forceExitHall();
   explore.on = on;
   document.body.classList.toggle('exploring', on);
   controls.enabled = !on;
@@ -1198,7 +1211,7 @@ function updateExplore(dt) {
 // ---- 視角切換（平滑飛行）＋淨景 ----
 const VIEWS = {
   bird:   { pos: [46, 34, 58],  target: [0, 3, 0],    label: '鳥瞰全場' },
-  vip:    { pos: [0, 9, 34],    target: [0, 2, -8],   label: '貴賓看台' }
+  vip:    { pos: [0, 10.5, 31], target: [0, 1.5, -10], label: '貴賓看台' } // 抬高內移：前景看台/拱門不遮鬥技場
 };
 let flight = null;
 function flyTo(view) {
@@ -1259,7 +1272,7 @@ joyEl.addEventListener('pointerup',joyEnd); joyEl.addEventListener('pointercance
 document.querySelector('#topCapsule').addEventListener('click', (event) => {
   const btn = event.target.closest('button[data-view]'); if (!btn) return;
   const key = btn.dataset.view;
-  document.body.classList.remove('drawer'); // 切視角關賠率抽屜，避免點 02 看台時賠率面板留著
+  document.body.classList.remove('drawer'); // 切視角關賠率抽屜，避免點看台時賠率面板留著
   if (explore.on) setExplore(false);
   document.querySelectorAll('#topCapsule button[data-view]').forEach(b => b.classList.toggle('active', b === btn));
   if (chamberOpen) applyChamberState(false);
@@ -1341,7 +1354,7 @@ async function prewarmShaders() {
   try {
     if (renderer.compileAsync) await Promise.race([
       renderer.compileAsync(scene, camera),
-      new Promise((resolve) => { timer = setTimeout(() => { console.warn('[floor-007] shader 預熱逾時，先放行'); resolve(); }, 3000); }),
+      new Promise((resolve) => { timer = setTimeout(() => { console.warn('[floor-007] shader 預熱逾時，先放行'); resolve(); }, 800); }),
     ]);
     else renderer.compile?.(scene, camera);
   } catch (err) { console.warn('[floor-007] shader 預熱失敗，改為首幀編譯', err); }
@@ -1360,7 +1373,7 @@ casinoSys = createCasino({
 // 教學局 100 預設解鎖：確定收入 700（教學100＋密室300＋生活300）真可領，
 // 起始 500＋700=1200 湊向抗火套裝 2300，其餘靠賭桌判斷補足。
 unlockDeterministic('tutorial');
-const idleSlice = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 500 }) : setTimeout(r, 0)));
+const idleSlice = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 120 }) : setTimeout(r, 0)));
 function ensureHall() {
   if (!hallReady) {
     hallReady = (async () => {
@@ -1376,7 +1389,7 @@ function ensureHall() {
       await prewarmShaders(); // 含大廳點光源的 program 變體（compileAsync 預熱）
       if (!hallWanted && !hallInside) casinoHall.group.visible = false;
       await idleSlice();
-      await prewarmShaders(); // 無大廳點光源的室外變體
+      if (!hallWanted) await prewarmShaders(); // 室外變體只在 idle 預建時預熱；正在進廳不擋傳送（首次進廳 2.9s 根因）
       if (!hallInside && !hallWanted) scene.remove(casinoHall.group); else { if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; }
       return casinoHall;
     })().catch((err) => {
@@ -1417,7 +1430,7 @@ async function hallTeleport(pos, yaw, msg, inside) {
     if (!reduced) { await hallFader.out(); faded = true; }
     else hallFader.snap?.('1'); // reduced-motion：即時黑幕遮同步建構，不凍結畫面
     if (inside) { if (!casinoHall) { setStatus('載入賭場大廳…'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } await ensureHall(); if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; setOutdoorHidden(true); }
-    else setOutdoorHidden(false);
+    else { hallInside = false; hallWanted = false; try { casinoSys?.closePanel?.(); } catch {} setOutdoorHidden(false); }
     hallInside = Boolean(inside);
     explore.pos.set(...pos); explore.yaw = yaw; explore.pitch = -.05; camSnap = true;
     setStatus(msg);
@@ -1433,7 +1446,7 @@ async function hallTeleport(pos, yaw, msg, inside) {
   }
 }
 // idle 先建（timeout 保證會跑），玩家走近正門前多半已就緒；建置成本不進啟動路徑。
-(window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 1500))(() => { ensureHall().catch((err) => console.warn('[floor-007] 大廳 idle 預建失敗，進場時可重試', err)); });
+(window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 600 }) : (fn) => setTimeout(fn, 600))(() => { ensureHall().catch((err) => console.warn('[floor-007] 大廳 idle 預建失敗，進場時可重試', err)); });
 const casinoEnterEl = document.querySelector('#casinoEnter');
 document.querySelector('#capCasino').onclick = () => { if (hallInside) { casinoSys.openPanel(); return; } casinoEnterEl.classList.add('show'); };
 document.querySelector('#casinoEnterCancel').onclick = () => casinoEnterEl.classList.remove('show');
@@ -2541,6 +2554,7 @@ function animate() {
     const e = flight.t * flight.t * (3 - 2 * flight.t);
     camera.position.lerpVectors(flight.fromPos, flight.toPos, e);
     controls.target.lerpVectors(flight.fromTarget, flight.toTarget, e);
+    controls.syncFromCamera(); // 同步球座標，flight 後 controls 不拉回舊角度（看台前景遮擋根因）
     if (flight.t >= 1) flight = null;
   }
   // 靜態陰影刷新：暖機 3 幀＋鐵盤／籠門移動中每 .25s 一次，其餘幀零陰影重繪。
