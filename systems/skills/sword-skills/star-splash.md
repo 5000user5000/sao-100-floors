@@ -19,7 +19,12 @@ combat_spec:
   hit_multiplier: [0.78, 0.78, 0.78, 0.78, 0.78, 0.78, 0.78, 2.35]
   multiplier_baseline: normal_attack_average
   travel_distance_m: 1.3
-  cooldown_sec: 0.0
+floor_tuning:
+  floor_024:
+    provisional: true
+    cooldown_sec: 0.0
+    requires_full_energy: true
+    note: 第 24 層實測值，非全塔預設
 mod_compatibility:
   max_slots_ref: global_skill_handbook_tbd
   accepted_mod_tags: [thrust, multi_hit]
@@ -45,9 +50,10 @@ mod_compatibility:
 | 8 | 68–73 | 2.35 |
 
 倍率以同一把武器普通攻擊的平均單擊傷害為 1。收招硬直 0.6 秒，期間為破綻窗口，適合隊友 Switch 銜接。
-第 24 層以能量集滿作為施放條件，沒有固定冷卻，其他樓層可自訂。
 
 ## 3. 實戰定位與克制關係
 細劍的單體爆發。每一擊都輕，遇到厚甲要靠最後一擊。整套約 1.8 秒，中途不能轉向，對手側移就會打空後段。
+
+冷卻與能量條件均屬第 24 層暫定調校，其他樓層請以動作時間（`motion_duration_sec`）與收招硬直（`post_motion_delay_sec`）為準。
 
 > 數值全標 provisional，手冊定案後統一調整。

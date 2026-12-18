@@ -19,7 +19,12 @@ combat_spec:
   hit_multiplier: [1.49, 1.49, 1.71, 3.31]
   multiplier_baseline: normal_attack_average
   travel_distance_m: 1.4
-  cooldown_sec: 0.0
+floor_tuning:
+  floor_024:
+    provisional: true
+    cooldown_sec: 0.0
+    requires_full_energy: true
+    note: 第 24 層實測值，非全塔預設
 mod_compatibility:
   max_slots_ref: global_skill_handbook_tbd
   accepted_mod_tags: [slash, horizontal, multi_hit]
@@ -41,9 +46,10 @@ mod_compatibility:
 | 4 | 53–60 | 3.31 |
 
 倍率以同一把武器普通攻擊的平均單擊傷害為 1。收招硬直 0.6 秒，期間為破綻窗口，適合隊友 Switch 銜接。
-第 24 層以能量集滿作為施放條件，沒有固定冷卻，其他樓層可自訂。
 
 ## 3. 實戰定位與克制關係
 單體爆發，也能掃到站在一起的敵人。起手與收招都長，適合在對手失去平衡或隊友擋下攻擊後使用，空揮很危險。
+
+冷卻與能量條件均屬第 24 層暫定調校，其他樓層請以動作時間（`motion_duration_sec`）與收招硬直（`post_motion_delay_sec`）為準。
 
 > 數值全標 provisional，手冊定案後統一調整。

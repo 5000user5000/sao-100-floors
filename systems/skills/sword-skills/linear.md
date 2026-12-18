@@ -19,7 +19,11 @@ combat_spec:
   hit_multiplier: [2.04]
   multiplier_baseline: normal_attack_average
   travel_distance_m: 0.9
-  cooldown_sec: 4.0
+floor_tuning:
+  floor_024:
+    provisional: true
+    cooldown_sec: 4.0
+    note: 第 24 層實測值，非全塔預設
 mod_compatibility:
   max_slots_ref: global_skill_handbook_tbd
   accepted_mod_tags: [thrust]
@@ -41,5 +45,7 @@ mod_compatibility:
 
 ## 3. 實戰定位與克制關係
 細劍最基本也最快的劍技，適合打對手收招的空檔。判定是一條細線，瞄不準就會落空，也掃不到旁邊的敵人。
+
+冷卻與能量條件均屬第 24 層暫定調校，其他樓層請以動作時間（`motion_duration_sec`）與收招硬直（`post_motion_delay_sec`）為準。
 
 > 數值全標 provisional，手冊定案後統一調整。

@@ -19,7 +19,11 @@ combat_spec:
   hit_multiplier: [1.57]
   multiplier_baseline: normal_attack_average
   travel_distance_m: 6
-  cooldown_sec: 6.0
+floor_tuning:
+  floor_024:
+    provisional: true
+    cooldown_sec: 6.0
+    note: 第 24 層實測值，非全塔預設
 mod_compatibility:
   max_slots_ref: global_skill_handbook_tbd
   accepted_mod_tags: [charge, thrust]
@@ -41,5 +45,7 @@ mod_compatibility:
 
 ## 3. 實戰定位與克制關係
 拉近距離的手段，比單手直劍的突進更遠，但只打正前方一條線。被側閃後背部會露出來，開闊處比狹窄處好用。
+
+冷卻與能量條件均屬第 24 層暫定調校，其他樓層請以動作時間（`motion_duration_sec`）與收招硬直（`post_motion_delay_sec`）為準。
 
 > 數值全標 provisional，手冊定案後統一調整。
