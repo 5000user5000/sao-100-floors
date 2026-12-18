@@ -6,9 +6,10 @@ import { noiseTexture, paintRock, pebbleGeometry } from './paint.js';
 import { buildCamp } from './camp.js';
 import { buildTown } from './town.js';
 import { inHall, hallHeight } from './boss-hall.js';
-import { buildWindShrine, buildCairns } from './shrine.js';
+import { buildWindShrine, buildCairns, shrineLayout } from './shrine.js';
 
-export const MAP_HALF = 130;          // 260 m × 260 m 的一小片狼之原（全層直徑 7.3 km）
+import { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, distToPolyline, smooth, rawHeight, groundHeight } from './terrain.js';
+export { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, distToPolyline, groundHeight };
 export const CAMP = [0, 98];          // 遺跡哨（南側出發點）
 export const GOAL = [-2, -112];       // 北側半倒石拱門（終點）
 // 風信祠【本計畫原創】：遺跡哨北方小丘上的主視覺地標（shrine.js），從出生點往北就看得到
@@ -16,14 +17,7 @@ export const SHRINE = [14, 64];
 export const nearShrine = (x, z, pad = 0) => Math.hypot(x - SHRINE[0], z - SHRINE[1]) < 6.2 + pad;
 // 主城黑岩關【本計畫原創】：在遺跡哨南方的山腳台地上（README §1 地形由南往北爬升、主城在南側山腳）。
 // 城內地面整平在 y 高度；北牆中央是城門，城門外一段緩坡接回碎石路。
-export const TOWN = { x0: -36, x1: 36, z0: 140, z1: 200, y: 1.2, plaza: [0, 168], gateHalf: 2.9 };
 export function inTown(x, z) { return z > TOWN.z0 - 1 && z < TOWN.z1 && x > TOWN.x0 && x < TOWN.x1; }
-
-// 碎石路（南→北蜿蜒）與溪水（西→東），座標 [x, z]，-Z 為北。
-export const ROAD = [[0, 139], [0, 124], [0, 110], [4, 84], [-6, 62], [-10, 40], [-3, 18], [8, 0], [10, -22], [2, -46], [-10, -68], [-8, -90], [-2, -112], [0, -126]];
-export const STREAM = [[-140, -30], [-96, -14], [-62, -4], [-30, 2], [-6, -6], [18, -18], [46, -28], [78, -22], [106, -8], [140, 2]];
-export const ROAD_HALF_W = 2.4;
-export const WATER_HALF_W = 3.4;
 
 // 三座遺跡石柱上的舊路標（原型目標，自選），與三座黑岩高點（落雷點）。
 export const MARKERS = [
@@ -31,58 +25,19 @@ export const MARKERS = [
   { id: 2, pos: [40, -8], name: '溪畔雙柱' },
   { id: 3, pos: [-46, -60], name: '北丘殘門' }
 ];
-export const OUTCROPS = [
-  { pos: [-58, -84], h: 7.5, r: 15 },
-  { pos: [64, -66], h: 8.5, r: 17 },
-  { pos: [-30, 70], h: 6.0, r: 13 },
-  { pos: [92, 40], h: 6.5, r: 14 }
-];
 
-// ---------- 幾何工具 ----------
-export function distToPolyline(x, z, pts) {
-  let best = Infinity, bestT = 0, bestI = 0;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-    const dx = bx - ax, dz = bz - az;
-    const len2 = dx * dx + dz * dz;
-    let t = ((x - ax) * dx + (z - az) * dz) / len2;
-    t = Math.max(0, Math.min(1, t));
-    const px = ax + dx * t, pz = az + dz * t;
-    const d = Math.hypot(x - px, z - pz);
-    if (d < best) { best = d; bestT = t; bestI = i; }
-  }
-  return { d: best, i: bestI, t: bestT };
-}
-const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-function rawHeight(x, z) {
-  let h = 2.6 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.017)
-        + 1.6 * Math.sin((x + z) * 0.033)
-        + 0.8 * Math.cos(x * 0.06 - z * 0.045)
-        + 0.35 * Math.sin(x * 0.17 + z * 0.11);
-  h += Math.max(0, -z) * 0.035;                // 地形由南往北爬升（README §1）
-  for (const o of OUTCROPS) {
-    const d2 = (x - o.pos[0]) ** 2 + (z - o.pos[1]) ** 2;
-    h += o.h * Math.exp(-d2 / (o.r * o.r));
-  }
-  const rim = Math.max(Math.abs(x), Math.abs(z));
-  h += smooth(MAP_HALF - 12, MAP_HALF + 20, rim) * 9; // 邊緣丘陵把這片草原圍起來
-  h += smooth(TOWN.z1, TOWN.z1 + 50, z) * 16;           // 主城背後（南方）的山
-  // 主城台地：城牆範圍內整平，北側一段緩坡從碎石路爬上城門
-  const m = smooth(TOWN.x1 + 16, TOWN.x1 + 2.5, Math.abs(x)) * smooth(112, TOWN.z0 - 2, z) * smooth(TOWN.z1 + 16, TOWN.z1 + 3, z);
-  if (m > 0) h = h * (1 - m) + TOWN.y * m;
-  return h;
-}
-
+const SHRINE_L = shrineLayout(SHRINE, groundHeight);   // 風信祠的台面與台階（站得上去）
+const PADS = [];                                       // 黑岩關裡走得上去的階梯石台（buildTown 回填：旗桿座、轉移門）
 export function heightAt(x, z) {
   if (inHall(x, z)) return hallHeight(x, z);          // 狼王的大廳（地圖外的要塞塔內部）
-  let h = rawHeight(x, z);
-  const s = distToPolyline(x, z, STREAM).d;
-  h -= 1.1 * (1 - smooth(2.5, 6.0, s));          // 溪床
-  const r = distToPolyline(x, z, ROAD).d;
-  h -= 0.12 * (1 - smooth(1.6, ROAD_HALF_W + 0.6, r)); // 碎石路略凹
-  return h;
+  for (const p of PADS) {
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < p.tiers[0][0]) { let h = 0; for (const [r, top] of p.tiers) if (d < r) h = top; return p.y + h; }
+  }
+  return SHRINE_L.floorAt(x, z) ?? groundHeight(x, z);
 }
+/** 地形網格用：不含風信祠石台（石台與台階是自己的模型）。 */
+const terrainAt = (x, z) => (inHall(x, z) ? hallHeight(x, z) : groundHeight(x, z));
 
 /** 溪水水面高度（只在溪道附近有意義）。 */
 export function waterLevelAt(x, z) {
@@ -130,7 +85,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   const tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    pos.setY(i, heightAt(x, z));
+    pos.setY(i, terrainAt(x, z));
     const n = noise2(x * 0.08, z * 0.08), n2 = noise2(x * 0.5 + 40, z * 0.5);
     const sd = distToPolyline(x, z, STREAM).d, rq = distToPolyline(x, z, ROAD), rd = rq.d;
     {
@@ -527,9 +482,10 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
 
   // --- 主城黑岩關（town.js） ---
   const town = buildTown(scene, { town: TOWN, colliders, boxes, anim, rand, uTime: worldTime });
+  PADS.push(...town.pads);
 
   // --- 風信祠（主視覺地標）與碎石路兩側的路標石堆（shrine.js） ---
-  const shrine = buildWindShrine(scene, { center: SHRINE, heightAt, colliders, anim, rand, uTime: worldTime });
+  const shrine = buildWindShrine(scene, { center: SHRINE, heightAt: groundHeight, colliders, anim, rand, uTime: worldTime });
   {
     const spots = [];
     let acc = 0, side = 1;
@@ -644,7 +600,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     });
     // 雨
     rain.mat.opacity = 0.55 * ctx.stormAmt;
-    rain.lines.visible = ctx.stormAmt > 0.01;
+    rain.lines.visible = ctx.stormAmt > 0.01 && !ctx.indoor;
     if (rain.lines.visible) {
       const { N, arr, seeds } = rain;
       const cx = ctx.camPos.x, cy = ctx.camPos.y, cz = ctx.camPos.z;
