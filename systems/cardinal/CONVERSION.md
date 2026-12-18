@@ -12,7 +12,8 @@ The Seed 的第一條規則是「先驗證，再執行」：區域裡只要有�
 
 - **機械式對應可以做**：改名、換單位、改形狀（例如機率換成重複次數），以及 Seed 格式本身定義的預設值（例如預設的一日四時段）。
 - **編造內容不可以做**：樓層缺少 Seed 需要的東西（例如 NPC 的知識邊界、任務的世界旗標），轉換器不會替你寫，只會拒收並列出缺了什麼、該補在哪個檔案。
-- **看不懂的不轉**：樓層裡有參考格式沒有的檔案或欄位（`npcs/`、`quests/`、`map.yaml`、`tide_system` ……），轉換器不會默默丟掉它們，而是整層拒收、逐條列出差異。這不代表那些資料不好，只代表這支示範轉換器不讀它——要轉它，請照第 4 節自己擴充。
+- **參考格式以外的內容保留並列出**：樓層裡有 floor-001 沒有的檔案（`map.yaml`、`items/`、`rumors/`、`design-spec.yaml` ……）或欄位（`mist_system`、`sub_zones` ……），轉換器不再拒收：檔案原樣複製進區域目錄、欄位收進 `zones/<floor>/cardinal-extras.yaml`，輸出時逐條列出。Seed 不讀的欄位不會被默默丟掉。
+- **NPC 與任務**：`npcs/*.md` 的 `character_id`、`name_zh` 與 persona 區塊轉成 Seed NPC 卡（`persona.knowledge_scope` 的清單對到 `knows`、負面邊界對到 `does_not_know`；`boundaries` 原文保留）；`quests/*.md` 轉成 Seed 任務，`world_flags_set` 逐個宣告成 `world_flag.<name> = true`。缺 Seed 要求的欄位（例如 `persona.daily_routine`、任務沒有任何世界旗標）時照實列出，不代寫。
 
 拒收的樓層一個檔案都不會寫出（不會留下半個區域），結束碼是 1。
 

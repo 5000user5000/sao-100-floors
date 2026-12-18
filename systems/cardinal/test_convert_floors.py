@@ -231,17 +231,18 @@ class TestRefusal(Base):
         meta = dict(README_META, recommended_level="ten", human_curator="@x")
         floor = cf.read_floor(write_floor(self.floors, meta=meta, env=env, body="# 沒有開場\n",
                                           extra={"npcs/a.md": "x", "map.yaml": "x: 1"}))
+        # Only real missing/unusable Seed content is an error; extras are preserved and listed separately.
         self.assertEqual(floor.differences, [
-            "map.yaml: a file the reference floor does not have (this converter does not read it)",
-            "npcs: a directory the reference floor does not have (this converter does not read it)",
             'README.md frontmatter: recommended_level: must be a level range like "1-10"',
-            "README.md frontmatter: human_curator: not in the reference format (this converter does not read it)",
             "README.md: no opening line (a line starting with `>`; the Seed sends it in the first request)",
             "README.md: no places (a `## ` heading with 空間／地圖／Map／Layout and `- **地點**` bullets under it)",
             "environment.yaml: climate.humidity_percent: must be a number",
-            "environment.yaml: sensory_details.soundscape_layers.ambient_bed: missing",
-            "environment.yaml: tide_system: not in the reference format (this converter does not read it)",
+            "npcs/a.md: no frontmatter (--- lines); expected character_id/name_zh and a persona yaml block",
         ])
+        self.assertIn("map.yaml: copied unchanged", floor.extras)
+        self.assertIn("README.md: extra fields preserved in cardinal-extras.yaml: human_curator", floor.extras)
+        self.assertIn("environment.yaml: extra fields preserved in cardinal-extras.yaml: tide_system.phases",
+                      floor.extras)
 
     def test_weather_must_be_hundredths_adding_up_to_one(self):
         env = yaml.safe_load(yaml.safe_dump(ENV))
@@ -278,7 +279,7 @@ class TestRefusal(Base):
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
         self.assertEqual(code, 1)
         self.assertIn("✗ floor-001: not converted", text)
-        self.assertIn("quests: a directory", text)
+        self.assertIn("quests/q.md: no frontmatter", text)
         self.assertFalse(self.out.exists())
 
     def test_refused_floor_leaves_no_partial_zone(self):
@@ -445,6 +446,206 @@ class TestSeedAudit(Base):
         self.assertIn(floor.meta["name_zh"], done.stdout)
         self.assertIn("【本區地點】", done.stdout)
         self.assertIn(floor.env["climate"]["wind"]["dominant_direction"], done.stdout)
+
+
+
+NPC_SRC = '''---
+character_id: "char-f001-guide"
+name_zh: "向導"
+name_en: "Guide"
+role: "測試向導"
+is_ai_npc: true
+home_floor: 1
+ai_assisted: true
+human_curator: "@keeper"
+---
+
+# 向導
+
+```yaml
+persona:
+  speech_style: "簡短、務實"
+  knowledge_scope:
+    - "知道石橋鎮的路"
+  values:
+    - "先確認再帶路"
+  daily_routine:
+    morning: "在橋頭等客人"
+    afternoon: "帶人過橋"
+    evening: "收拾路標"
+  dialogue_hooks:
+    - "往這邊。"
+  boundaries:
+    - "只在玩家完成測試委託（flag_test_done）時出現"
+    - "不知道地下迷宮的秘密"
+    - "不主動提起過去"
+```
+'''
+
+QUEST_SRC = '''---
+quest_id: "quest-f001-test"
+floor: 1
+title_zh: "測試的委託"
+quest_type: "主線戰役"
+prerequisites:
+  - "向導對話"
+world_flags_set:
+  - "flag_test_done"
+human_curator: "@keeper"
+---
+
+# 測試
+
+寫入 `flag_test_done`。
+'''
+
+
+class TestExtras(Base):
+    def test_extra_files_and_fields_are_preserved_and_listed(self):
+        meta = dict(README_META, custom_meta="keep")
+        env = yaml.safe_load(yaml.safe_dump(ENV))
+        env["tide_system"] = {"phases": []}
+        write_floor(self.floors, meta=meta, env=env,
+                    extra={"map.yaml": "name: map\n", "rumors/note.md": "rumor\n"})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        self.assertIn("preserved extras", text)
+        self.assertIn("map.yaml: copied unchanged", text)
+        self.assertIn("custom_meta", text)
+        self.assertEqual((self.out / "zones/floor-001/map.yaml").read_text(encoding="utf-8"), "name: map\n")
+        self.assertEqual((self.out / "zones/floor-001/rumors/note.md").read_text(encoding="utf-8"), "rumor\n")
+        manifest = yaml.safe_load((self.out / "zones/floor-001/cardinal-extras.yaml").read_text(encoding="utf-8"))
+        self.assertIn("map.yaml", manifest["preserved_files"])
+        self.assertIn("rumors/note.md", manifest["preserved_files"])
+        self.assertEqual(manifest["extra_fields"]["README.md"]["custom_meta"], "keep")
+        self.assertEqual(manifest["extra_fields"]["environment.yaml"]["tide_system"], {"phases": []})
+
+    def test_missing_seed_required_content_is_listed_and_nothing_written(self):
+        env = yaml.safe_load(yaml.safe_dump(ENV))
+        del env["climate"]["base_temp_c"]["day"]
+        write_floor(self.floors, env=env)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1)
+        self.assertIn("environment.yaml: climate.base_temp_c.day: missing", text)
+        self.assertIn("Seed requires atmosphere.temperature_c", text)
+        self.assertFalse(self.out.exists())
+
+    def test_minimal_environment_with_only_seed_required_content_converts(self):
+        env = {
+            "climate": {"base_temp_c": {"day": 12.0}},
+            "sensory_details": {
+                "tactile_surfaces": [{"material": "石地"}],
+                "olfactory_scents": [{"source": "河邊", "note": "水氣"}],
+                "soundscape_layers": {"midground_events": ["水聲"]},
+            },
+        }
+        write_floor(self.floors, env=env)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        e = env_of(self.out)
+        self.assertEqual(e["atmosphere"]["temperature_c"], 12.0)
+        self.assertEqual(e["hearing"]["layers"], ["水聲"])
+        self.assertEqual(e["touch"]["ground_materials"], ["石地"])
+        self.assertEqual(e["smell"]["primary_notes"], ["河邊：水氣"])
+        self.assertNotIn("cycles", e)
+
+
+class TestNpcAndQuest(Base):
+    def test_npc_card_and_quest_are_converted(self):
+        write_floor(self.floors, extra={"npcs/npc-guide.md": NPC_SRC, "quests/quest-test.md": QUEST_SRC})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        card_text = (self.out / "zones/floor-001/npcs/npc-guide.md").read_text(encoding="utf-8")
+        self.assertIn("npc_id: char-f001-guide", card_text)
+        self.assertIn("name: 向導", card_text)
+        self.assertIn("aliases:", card_text)
+        self.assertIn("appears_when:", card_text)
+        self.assertIn("flag_test_done", card_text)
+        self.assertIn("does_not_know:", card_text)
+        self.assertIn("不知道地下迷宮的秘密", card_text)
+        self.assertIn("boundaries:", card_text)
+        quest_text = (self.out / "zones/floor-001/quests/quest-test.md").read_text(encoding="utf-8")
+        self.assertIn("quest_id: quest-f001-test", quest_text)
+        self.assertIn("type: main_story", quest_text)
+        self.assertIn("world_flag.flag_test_done = true", quest_text)
+        self.assertNotIn("human_curator", quest_text.split("---")[1])
+        manifest = yaml.safe_load((self.out / "zones/floor-001/cardinal-extras.yaml").read_text(encoding="utf-8"))
+        npc_extra = manifest["extra_fields"]["npcs/npc-guide.md"]
+        self.assertEqual(npc_extra["persona"]["dialogue_hooks"], ["往這邊。"])
+        self.assertEqual(npc_extra["frontmatter"]["human_curator"], "@keeper")
+        self.assertIn("human_curator", manifest["extra_fields"]["quests/quest-test.md"]["frontmatter"])
+
+    def test_npc_without_knowledge_limits_or_boundaries_is_refused(self):
+        lines = NPC_SRC.splitlines()
+        keep = []
+        skip = False
+        for line in lines:
+            if line.startswith("  boundaries:"):
+                skip = True
+                continue
+            if skip and line.startswith("    - "):
+                continue
+            if skip and not line.startswith("    - "):
+                skip = False
+            keep.append(line)
+        bad = "\n".join(keep)
+        write_floor(self.floors, extra={"npcs/npc-guide.md": bad, "quests/quest-test.md": QUEST_SRC})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(any("does_not_know" in d and "Seed requires" in d for d in floor.differences),
+                        floor.differences)
+
+    def test_quest_without_world_flags_is_refused(self):
+        bad = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', '')
+        write_floor(self.floors, extra={"quests/quest-test.md": bad})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1)
+        self.assertIn("declares no world flags", text)
+        self.assertFalse(self.out.exists())
+
+    def test_guild_conflict_quest_type_maps_to_side_story(self):
+        quest = QUEST_SRC.replace('quest_type: "主線戰役"', 'quest_type: "公會衝突"')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        self.assertEqual(run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")[0], 0)
+        self.assertIn("type: side_story",
+                      (self.out / "zones/floor-001/quests/quest-test.md").read_text(encoding="utf-8"))
+
+    @NEEDS_SDK
+    def test_npc_and_quest_pass_the_strict_audit(self):
+        write_floor(self.floors, extra={"npcs/npc-guide.md": NPC_SRC, "quests/quest-test.md": QUEST_SRC})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 0, text)
+        self.assertIn("Seed audit (strict): passed", text)
+
+
+@NEEDS_SDK
+class TestFloor003Acceptance(Base):
+    def test_floor_001_and_003_pass_the_strict_audit(self):
+        code, text = run("--only", "floor-001", "floor-003", "--out", str(self.out), "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 0, text)
+        self.assertIn("Seed audit (strict): passed", text)
+        self.assertIn("## ✓ zones/floor-001", text)
+        self.assertIn("## ✓ zones/floor-003", text)
+        zone = self.out / "zones/floor-003"
+        self.assertEqual(len(list((zone / "npcs").glob("*.md"))), 4)
+        self.assertEqual(len(list((zone / "quests").glob("*.md"))), 4)
+        self.assertEqual((zone / "design-spec.yaml").read_bytes(),
+                         (REPO / "floors/floor-003/design-spec.yaml").read_bytes())
+        self.assertTrue((zone / "cardinal-extras.yaml").is_file())
+        kizmel = (zone / "npcs/npc-kizmel.md").read_text(encoding="utf-8")
+        self.assertIn("appears_when:", kizmel)
+        self.assertIn("flag_f003_elfwar_side_dark", kizmel)
+
+    def test_floor_003_preview_and_first_request_load(self):
+        code, text = run("--only", "floor-003", "--out", str(self.out), "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 0, text)
+        srcs = sorted(str(p) for p in Path(SEED_SDK, "sdk", "python").glob("*/src"))
+        envvars = dict(os.environ, PYTHONPATH=os.pathsep.join(srcs))
+        done = subprocess.run([sys.executable, "-m", "theseed.cli", "preview", "zones/floor-003"], cwd=self.out,
+                              env=envvars, capture_output=True, text=True, encoding="utf-8", timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("第 3 層：迷霧森林與巨樹之城茲姆福特", done.stdout)
+        self.assertIn("瑪蒂達", done.stdout)
+        self.assertIn("霧裡的鈴聲", done.stdout)
 
 
 if __name__ == "__main__":

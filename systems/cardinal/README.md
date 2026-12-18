@@ -36,9 +36,11 @@
 
 ---
 
-## 4. 轉成 The Seed 世界包（floor-001 示範轉換器）
+## 4. 轉成 The Seed 世界包（樓層轉換器）
 
-[`convert_floors.py`](./convert_floors.py) 把 floor-001 轉成 The Seed 的世界包（`world-pack.yaml` + `zones/floor-001/`），並以 Seed SDK 的 `seed audit --strict` 稽核。它是**示範**：只認得 floor-001 的檔案形狀，其他樓層會被拒收並列出與參考格式的差異。每一層由層主自己轉換——對齊 floor-001 的格式，或複製這支轉換器改寫；The Seed 的格式與 `seed audit --strict` 是目標，也是裁判。欄位對照與層主指南見 [`CONVERSION.md`](./CONVERSION.md)。
+[`convert_floors.py`](./convert_floors.py) 把樓層轉成 The Seed 的世界包（`world-pack.yaml` + `zones/<floor>/`），並以 Seed SDK 的 `seed audit --strict` 稽核。除了 floor-001 的示範欄位，它也讀 `npcs/*.md`（對應 Seed NPC 卡）與 `quests/*.md`（宣告 `world_flags_set` 的旗標），可用 `--only floor-001 floor-003` 一次轉多層。
+
+floor-001 參考格式以外的檔案與欄位不再整層拒收：額外檔案原樣複製進區域、額外欄位寫入 `zones/<floor>/cardinal-extras.yaml`，並在輸出列出。真正缺少 Seed 必要內容時才拒收，且逐條列出缺什麼（不代寫內容）。The Seed 的格式與 `seed audit --strict` 是目標，也是裁判。欄位對照與層主指南見 [`CONVERSION.md`](./CONVERSION.md)。
 
 ```bash
 python systems/cardinal/convert_floors.py --out /path/to/seed-pack --seed-sdk /path/to/the-seed   # 或設定 SEED_SDK
