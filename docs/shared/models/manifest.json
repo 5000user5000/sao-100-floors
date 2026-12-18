@@ -1,12 +1,12 @@
 {
   "schema_version": "1.1",
-  "updated_at": "2026-12-17",
+  "updated_at": "2026-12-18",
   "license": "CC BY-SA 4.0 (original non-commercial fan creation)",
   "optimization_pipeline": "gltf-transform (1024px WebP PBR BaseColor+Normal+MetallicRoughness + MeshoptSimplifier + EXT_meshopt_compression)",
   "summary": {
-    "model_count": 36,
-    "total_glb_mb": 73.64,
-    "total_preview_webp_mb": 3.9,
+    "model_count": 40,
+    "total_glb_mb": 77.93,
+    "total_preview_webp_mb": 4.48,
     "all_models_include_full_pbr_color_textures": false
   },
   "usage_from_floor_demo": {
@@ -15,7 +15,7 @@
   },
   "categories": {
     "npcs": 7,
-    "monsters": 11,
+    "monsters": 15,
     "weapons": 6,
     "landmarks": 8,
     "props": 4
@@ -1184,6 +1184,144 @@
       ],
       "floors_usable": [
         "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_crab",
+      "category": "monsters",
+      "name_zh": "鋸額澤蟹",
+      "name_en": "Crab",
+      "path": "docs/shared/models/monsters/monster_crab.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_crab.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_crab.glb",
+      "low_detail_path": "docs/shared/models/monsters/monster_crab_low.glb",
+      "preview_path": "docs/shared/models/previews/monster_crab.webp",
+      "design_sheet_path": "docs/shared/models/previews/monster_crab_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_crab.webp",
+      "size_kb": 807,
+      "triangles": 15742,
+      "joints": 40,
+      "animations": [
+        "idle",
+        "feed",
+        "side",
+        "walk",
+        "threat",
+        "charge",
+        "pinch",
+        "hit",
+        "death"
+      ],
+      "low_detail_triangles": 5164,
+      "target_height_m": 0.95,
+      "texture_format": "JPEG",
+      "compression": "none",
+      "floors_usable": [
+        "024"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_perch",
+      "category": "monsters",
+      "name_zh": "裂帆鱸",
+      "name_en": "Perch",
+      "path": "docs/shared/models/monsters/monster_perch.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_perch.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_perch.glb",
+      "low_detail_path": "docs/shared/models/monsters/monster_perch_low.glb",
+      "preview_path": "docs/shared/models/previews/monster_perch.webp",
+      "design_sheet_path": "docs/shared/models/previews/monster_perch_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_perch.webp",
+      "size_kb": 670,
+      "triangles": 12222,
+      "joints": 30,
+      "animations": [
+        "lurk",
+        "swim",
+        "cue",
+        "leap",
+        "flop",
+        "dive",
+        "hit",
+        "death"
+      ],
+      "low_detail_triangles": 4026,
+      "target_height_m": 1,
+      "texture_format": "JPEG",
+      "compression": "none",
+      "floors_usable": [
+        "024"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_lockguard",
+      "category": "monsters",
+      "name_zh": "鏽閘衛",
+      "name_en": "Lockguard",
+      "path": "docs/shared/models/monsters/monster_lockguard.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_lockguard.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_lockguard.glb",
+      "low_detail_path": "docs/shared/models/monsters/monster_lockguard_low.glb",
+      "preview_path": "docs/shared/models/previews/monster_lockguard.webp",
+      "design_sheet_path": "docs/shared/models/previews/monster_lockguard_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_lockguard.webp",
+      "size_kb": 1158,
+      "triangles": 17992,
+      "joints": 40,
+      "animations": [
+        "idle",
+        "walk",
+        "alert",
+        "punch",
+        "slam",
+        "block",
+        "hit",
+        "death"
+      ],
+      "low_detail_triangles": 5208,
+      "target_height_m": 2.65,
+      "texture_format": "JPEG",
+      "compression": "none",
+      "floors_usable": [
+        "024"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "monster_goblin",
+      "category": "monsters",
+      "name_zh": "拾閘族",
+      "name_en": "Goblin",
+      "path": "docs/shared/models/monsters/monster_goblin.glb",
+      "relative_from_demo": "../../shared/models/monsters/monster_goblin.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/monsters/monster_goblin.glb",
+      "low_detail_path": "docs/shared/models/monsters/monster_goblin_low.glb",
+      "preview_path": "docs/shared/models/previews/monster_goblin.webp",
+      "design_sheet_path": "docs/shared/models/previews/monster_goblin_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/monster_goblin.webp",
+      "size_kb": 883,
+      "triangles": 16296,
+      "joints": 50,
+      "animations": [
+        "idle",
+        "sneak",
+        "run",
+        "taunt",
+        "strike",
+        "throw",
+        "hit",
+        "flee",
+        "death"
+      ],
+      "low_detail_triangles": 4564,
+      "target_height_m": 1.35,
+      "texture_format": "JPEG",
+      "compression": "none",
+      "floors_usable": [
+        "024"
       ],
       "license": "CC BY-SA 4.0"
     }
