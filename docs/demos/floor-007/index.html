@@ -942,7 +942,7 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   }
   if (!chamberOpen && rayHit([hatch, hatchRing, secretCrystal])) { toggleChamber(true); return; }
   // 飛行／軌道模式點賭場建築直接進大廳：進廳原本只綁步行 explore.on 的 E 互動，飛行點了沒反應（2026-12-17 用戶親測）
-  if (!explore.on && !hallInside && !chamberOpen && rayHit([casinoProxy])) { setExplore(true); hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true); }
+  if (!explore.on && !hallInside && !chamberOpen && rayHit([casinoProxy])) { enterCasinoHall(); }
 });
 addEventListener('keydown', (event) => {
   if (casinoSys?.isOpen()) return;
@@ -1349,7 +1349,8 @@ const casinoEnterEl = document.querySelector('#casinoEnter');
 document.querySelector('#capCasino').onclick = () => { if (hallInside) { casinoSys.openPanel(); return; } casinoEnterEl.classList.add('show'); };
 document.querySelector('#casinoEnterCancel').onclick = () => casinoEnterEl.classList.remove('show');
 document.querySelector('#casinoEnterPanel').onclick = () => { casinoEnterEl.classList.remove('show'); casinoSys.openPanel(); };
-document.querySelector('#casinoEnterHall').onclick = () => { casinoEnterEl.classList.remove('show'); if (!explore.on) setExplore(true); hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true); };
+async function enterCasinoHall() { if (!explore.on) setExplore(true); await hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true); if (hallInside) casinoSys.openPanel(); }
+document.querySelector('#casinoEnterHall').onclick = () => { casinoEnterEl.classList.remove('show'); enterCasinoHall(); };
 // 第三階段空間聲景：HRTF 定位（籠門／海浪／歡呼）＋材質腳步＋ogg 分區切歌，失敗靜默降級。
 const soundscape = createSoundscape({ eco: ecoMode });
 const windField = createWindField();
@@ -1994,7 +1995,7 @@ function nearestInteract() {
     cands.push({ x: 1.25, z: -35.3, r: 3.6, label: '查香料箱（商隊封條）', run: takeSpiceDeal });
     cands.push({ x: 0, z: -31.6, r: 1.8, label: '返回地表', run: () => toggleChamber(false) });
   } else {
-    if (explore.on && !hallInside) cands.push({ x: HALL.cx, z: HALL.doorZ, r: 2.6, label: '進入賭場大廳', run: () => hallTeleport([HALL.cx, HALL.cy + 1, HALL.spawnZ], 0, '已進入賭場大廳', true) }); const hallHit = explore.on && hallInside ? casinoHall?.nearestInteract(explore.pos) : null; if (hallHit) cands.push({ x: hallHit.pos[0] + HALL.cx, z: hallHit.pos[2] + HALL.cz, r: 2.6, label: hallHit.label.replace(/^E\s+/, ''), run: hallHit.action }); cands.push({ x: secretCrystal.position.x, z: secretCrystal.position.z, r: 5, label: '潛入地下密室', run: () => toggleChamber(true) });
+    if (explore.on && !hallInside) cands.push({ x: HALL.cx, z: HALL.doorZ, r: 2.6, label: '進入賭場大廳', run: () => enterCasinoHall() }); const hallHit = explore.on && hallInside ? casinoHall?.nearestInteract(explore.pos) : null; if (hallHit) cands.push({ x: hallHit.pos[0] + HALL.cx, z: hallHit.pos[2] + HALL.cz, r: 2.6, label: hallHit.label.replace(/^E\s+/, ''), run: hallHit.action }); cands.push({ x: secretCrystal.position.x, z: secretCrystal.position.z, r: 5, label: '潛入地下密室', run: () => toggleChamber(true) });
     cands.push({ x: hatch.position.x, z: hatch.position.z, r: 4, label: '潛入地下密室', run: () => toggleChamber(true) });
     for (const cp of friendlyAnimals.catPositions) cands.push({ x: cp.x, z: cp.z, r: 2.6, label: '撫摸愛琴海小貓', run: () => { friendlyAnimals.petNearestCat({ x: px, z: pz }); beep(880, .12); } });
     for (const cp of friendlyAnimals.crabPositions) cands.push({ x: cp.x, z: cp.z, r: 3.2, label: '蹲下觀察寄居蟹', run: () => { friendlyAnimals.observeNearestCrab({ x: px, z: pz }); beep(660, .12); } });
