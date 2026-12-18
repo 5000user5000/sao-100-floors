@@ -34,7 +34,7 @@ export function applyWeathering(materials) {
           float grain = fract(sin(dot(floor(vWeatherWorld.xz * 28.0 + vWeatherWorld.y * 19.0), vec2(12.9898, 78.233))) * 43758.5453);
           diffuseColor.rgb *= groundAO * (0.95 + 0.08 * grain);`);
     };
-    material.customProgramCacheKey = () => 'floor007-weathering-ground-v2';
+    material.customProgramCacheKey = () => 'floor007-weathering-ground-v3-' + groundY.toFixed(2); // groundY 烘入 shader 字串，鍵必須含之，否則不同接地高度共用錯 program
     material.needsUpdate = true;
   }
 }
@@ -98,13 +98,26 @@ export function buildCasino(THREE, mat, mesh) {
     mesh(new THREE.BoxGeometry(FS.halfW * 2, topY, tread + .04), i % 6 === 5 ? mat.white : mat.stone,
       0, topY / 2 - 4, wz + 78, casino); // 實心到地面，側面成階梯剖面
   }
-  // 中央藍毯斜面＋金邊：跟樓梯坡度，迎賓軸線由大道延續上門口。
+  // 中央藍毯＋金邊：逐級貼踏面（舊斜面毯被每級梯鼻埋住 .19m，只剩條紋露面）。
+  // InstancedMesh 2 calls：毯面 18 段＋金邊 36 段，頂面高出踏面 .02 不共面閃爍。
   const slope = Math.atan2(FS.topY - FS.baseY, run), slopeLen = Math.hypot(run, FS.topY - FS.baseY);
-  const carpet = mesh(new THREE.BoxGeometry(3.2, .07, slopeLen), mat.cobalt, 0, (FS.baseY + FS.topY) / 2 - 4 + .1, (FS.zBottom + FS.zTop) / 2 + 78, casino);
-  carpet.rotation.x = slope;
-  for (const sx of [-1.75, 1.75]) {
-    const trim = mesh(new THREE.BoxGeometry(.16, .09, slopeLen), mat.gold, sx, (FS.baseY + FS.topY) / 2 - 4 + .11, (FS.zBottom + FS.zTop) / 2 + 78, casino);
-    trim.rotation.x = slope;
+  {
+    const dummy = new THREE.Object3D();
+    const carpetIM = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, .04, tread + .02), mat.cobalt, FS.steps);
+    const trimIM = new THREE.InstancedMesh(new THREE.BoxGeometry(.16, .05, tread + .02), mat.gold, FS.steps * 2);
+    for (let i = 0; i < FS.steps; i++) {
+      const topY = FS.baseY + (i + 1) / FS.steps * (FS.topY - FS.baseY);
+      const wz = FS.zBottom - (i + .5) * tread;
+      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
+      dummy.position.set(0, topY - 4 + .02, wz + 78); dummy.updateMatrix();
+      carpetIM.setMatrixAt(i, dummy.matrix);
+      [-1.68, 1.68].forEach((sx, k) => {
+        dummy.position.set(sx, topY - 4 + .025, wz + 78); dummy.updateMatrix();
+        trimIM.setMatrixAt(i * 2 + k, dummy.matrix);
+      });
+    }
+    carpetIM.receiveShadow = trimIM.receiveShadow = true;
+    casino.add(carpetIM, trimIM);
   }
   // 兩側欄牆＋斜扶手＋柱頭金球：側面入唔到樓梯中段，入口只在南端全寬。
   for (const sx of [-FS.halfW - .28, FS.halfW + .28]) {
@@ -210,6 +223,9 @@ export function buildHouses(THREE, mat, mesh, scene) {
   return placed;
 }
 
+// 棕櫚佈局單一真相源：建模／接地貼花／index 碰撞共用（貼花舊座標與實物脫節教訓）。
+export const PALM_LAYOUT = [[-44, 49, 1], [44, 49, 1.1], [-60, 29, .9], [60, 29, .95], [-36, 62, 1.15], [36, 62, 1], [-68, 52, .85], [68, 52, .9]];
+
 // 棕櫚：彎曲分段樹幹＋下垂弧形葉片＋椰子。
 export function buildPalms(THREE, mat, mesh, scene) {
   const fronds = []; const trunkXforms = [], cocoXforms = [], leafXforms = [];
@@ -247,8 +263,7 @@ export function buildPalms(THREE, mat, mesh, scene) {
       leafXforms.push(new THREE.Matrix4().multiplyMatrices(baseM, new THREE.Matrix4().multiplyMatrices(holderM, leafM)));
     }
   }
-  [[-44, 49, 1], [44, 49, 1.1], [-60, 29, .9], [60, 29, .95], [-36, 62, 1.15], [36, 62, 1], [-68, 52, .85], [68, 52, .9]]
-    .forEach((p, i) => palm(p[0], p[1], p[2], i % 2 ? .13 : .07));
+  PALM_LAYOUT.forEach((p, i) => palm(p[0], p[1], p[2], i % 2 ? .13 : .07));
   // 批次化：8 棵棕櫚樹幹 32＋椰子 24＋葉 72 個 mesh 收成 3 個 InstancedMesh。
   const batch = (geo, material, xforms) => {
     const inst = new THREE.InstancedMesh(geo, material, xforms.length);
@@ -528,18 +543,20 @@ export function buildAudience(THREE, scene) {
   for (let tier = 0; tier < 3 && idx < COUNT; tier++) {
     const r = 26.6 + tier * 3.4, y = 2.05 + tier * 1.25;
     const per = 140;
-    for (let i = 0; i < per * 2 && idx < COUNT; i++) {
+    for (let i = 0; i < per && idx < COUNT; i++) { // 舊 per*2 令角度繞兩圈：同座位雙人重疊、第三層無人
       const a = i / per * Math.PI * 2 + tier * .11;
       if (Math.abs(Math.cos(a) * r) < 4.5) continue; // 兩半圓中間南北通道不坐人，觀眾不浮在入口上
       seats.push({ x: Math.cos(a) * r, y, z: Math.sin(a) * r, a, phase: (i % 24) * .26 + tier });
       bodies.setColorAt(idx++, palette[(i * 7 + tier * 3) % palette.length]);
     }
   }
+  bodies.count = heads.count = idx; // 實例數對齊實際座位，餘下 identity 實例不留在原點
   bodies.instanceColor.needsUpdate = true;
   bodies.castShadow = heads.castShadow = false;
   const armGeo = new THREE.BoxGeometry(.16, .78, .16);
   armGeo.translate(0, .39, 0);
   const arms = new THREE.InstancedMesh(armGeo, new THREE.MeshStandardMaterial({ color: 0xe8c39a, roughness: .85 }), COUNT);
+  arms.count = seats.length;
   arms.castShadow = false;
   scene.add(bodies, heads, arms);
   let excitement = 0, frame = 0, pendingDt = 0;
@@ -547,7 +564,7 @@ export function buildAudience(THREE, scene) {
     bodies, heads, arms, count: seats.length,
     cheer() { excitement = 1; },
     update(t, dt) {
-      // 觀眾降頻：420 人 × 3 實例改約 20Hz 更新（歡呼時 30Hz），矩陣運算降約 2/3。
+      // 觀眾降頻：382 人（126+128+128，通道扣座） × 3 實例改約 20Hz 更新（歡呼時 30Hz），矩陣運算降約 2/3。
       frame++; pendingDt += dt;
       const every = excitement > .05 ? 2 : 3;
       if (frame % every !== 0) return;
@@ -564,7 +581,7 @@ export function buildAudience(THREE, scene) {
         dummy.updateMatrix();
         heads.setMatrixAt(i, dummy.matrix);
         // 揮手：右臂舉起左右擺，興奮時幅度與速度拉高。
-        dummy.position.set(s.x + Math.cos(s.a) * .38, s.y + .38 + bob, s.z + Math.sin(s.a) * .38);
+        dummy.position.set(s.x + Math.sin(s.a) * .38, s.y + .38 + bob, s.z - Math.cos(s.a) * .38); // 肩位切向偏移，舊徑向偏移令手臂長在胸前
         dummy.rotation.set(Math.sin(t * (3 + excitement * 6) + s.phase * 2) * (.35 + excitement * .45), -s.a, -.5 - excitement * .4);
         dummy.updateMatrix();
         arms.setMatrixAt(i, dummy.matrix);
@@ -857,7 +874,7 @@ export function buildMonsters(THREE, mat, mesh, scene) {
 // 接地升級包（B）：懸鏈線彩旗繩索＋腳底接觸陰影貼花，補「生活感微細節」與接地感。
 // 彩旗：大道／賭場／鬥技場出口之間牽繩，繩索自然下垂、三角旗批次化並隨風微擺。
 // 貼花：棕櫚／陽傘／怪物／噴泉周邊半透明深色橢圓，靜態陰影之外再壓一層接觸暗角。
-export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBaker = null) {
+export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBaker = null, extraDecals = []) {
   const g = new THREE.Group(); scene.add(g);
   // ---- 懸鏈線彩旗 ----
   const spans = [
@@ -931,14 +948,14 @@ export function buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBak
   layoutFlags(0);
   // ---- 腳底接觸陰影貼花（批次化橢圓）----
   const decalSpots = [
-    // [x, z, 半徑x, 半徑z, 濃度縮放]
-    [-34, 38, 3.4, 2.6], [34, 38, 3.7, 2.8], [-46, 22, 3.1, 2.4], [46, 22, 3.2, 2.5],
-    [-28, 48, 3.9, 3], [28, 48, 3.4, 2.6], [-52, 40, 2.9, 2.2], [52, 40, 3.1, 2.4], // 棕櫚
+    // [x, z, 半徑x, 半徑z]；棕櫚讀 PALM_LAYOUT、花槽對齊大道實物 (±4.9,-34.9)，搬家自動跟
+    ...PALM_LAYOUT.map(([x, z, s]) => [x, z, 3.4 * s, 2.6 * s]),
     [-8.5, 0, 4.6, 3.8], [8.5, 0, 4.2, 2.6],                                       // 巨蟹／鬣犬
     [0, -78, 15.5, 15.5], [-10.5, -78, 3.2, 3.2], [10.5, -78, 3.2, 3.2],           // 大賭場＋雙塔
     [-35, 67.5, 3, 3], [-21, 67.5, 3, 3], [-7, 67.5, 3, 3], [7, 67.5, 3, 3], [21, 67.5, 3, 3], [35, 67.5, 3, 3], // 陽傘
-    [-4.4, -38.5, 1.6, 1.6], [4.4, -38.5, 1.6, 1.6],                               // 大道花槽
-    [16, 46, 4.5, 4.5]                                                              // 南側噴泉周邊
+    [-4.9, -34.9, 1.6, 1.6], [4.9, -34.9, 1.6, 1.6],                               // 大道花槽
+    [16, 46, 4.5, 4.5],                                                             // 南側噴泉周邊
+    ...extraDecals                                                                  // 外圈密度房屋（terrain densityPlacements 傳入）
   ];
   // 白屋聚落接地（共用 HOUSE_LAYOUT）
   for (const hse of HOUSE_LAYOUT) decalSpots.push([hse.x, hse.z, 6.2, 5.2]);

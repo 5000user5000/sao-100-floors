@@ -411,14 +411,16 @@ export function createCasinoHall(THREE, opts = {}) {
   const M = (color, roughness = .6, metalness = 0, extra = {}) => {
     // 快取鍵含全部貼圖身分（map/emissiveMap/bumpMap/alphaMap…）：只含 map 會讓
     // 同色不同 emissiveMap 的材質共用錯貼圖；貼圖物件本身不進 JSON。
-    const rest = {}; const texKey = [];
-    for (const [k, v] of Object.entries(extra)) {
+    const texKey = []; const restKey = [];
+    for (const [k, v] of Object.entries(extra).sort(([a], [b]) => a < b ? -1 : 1)) {
       if (v && typeof v === 'object' && v.isTexture) {
         let id = texIds.get(v); if (!id) { id = ++texSeq; texIds.set(v, id); }
         texKey.push(k + '#' + id);
-      } else rest[k] = v;
+      } else if (v && typeof v === 'object' && v.isColor) restKey.push(k + '=#' + v.getHexString());
+      else if (typeof v === 'function') restKey.push(k + '=fn:' + (v.name || 'anon')); // JSON 會丟棄函式造成鍵碰撞
+      else restKey.push(k + '=' + JSON.stringify(v));
     }
-    const key = [color, roughness, metalness, texKey.sort().join(','), JSON.stringify(rest)].join('|');
+    const key = [color, roughness, metalness, texKey.sort().join(','), restKey.join(',')].join('|');
     let m = matCacheOn ? matCache.get(key) : null;
     if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }); matCache.set(key, m); }
     return m;

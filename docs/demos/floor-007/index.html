@@ -515,7 +515,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { makeTextures } from './textures.js';
-import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT, FRONT_STAIR } from './scenery.js';
+import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT, FRONT_STAIR, PALM_LAYOUT } from './scenery.js';
 import { createFloorLighting } from './lighting.js';
 import { detectPerfTier, createFpsDowngrader, pixelBudgetCap, createFrameStats } from './perf-tier.js';
 import { buildChamber, createChamberStory, CHAMBER_VIEW } from './chamber.js';
@@ -725,7 +725,6 @@ const sharedGlbMode = new URLSearchParams(location.search).get('sharedGlb') || '
 const sharedProps = initSharedProps(scene, { eco: ecoMode, getChamber: () => chamberFx.group, sharedGlb: sharedGlbMode }); // 共用 glb 延後載入，eco 跳過，失敗 warn 降級
 buildLifeTraces(THREE, mat, tex, mesh, scene); // 招牌／菜單／木箱酒桶等生活痕跡（批次化）
 const monsters = buildMonsters(THREE, mat, mesh, scene); // 巨蟹 vs 鬣犬入場對峙
-const grounding = buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBaker); // 懸鏈線彩旗＋腳底陰影貼花（接地 B 包）
 buildBakedArchitecture(THREE, scene, createGeometryBaker); // baker 手刻：石塊牆／拱肋／條紋棚／屋簷線腳（合併 1 draw call）
 buildLifeProps(THREE, scene, createGeometryBaker); // 生活小物：窗框／花盆／門階／曬衣繩／牆腳污漬（烘焙合併）
 buildTerrainTerraces(THREE, mat, mesh, scene, createGeometryBaker); // 三層高差：護岸石階＋台地環＋賭場台階
@@ -735,6 +734,8 @@ const terrainFx = buildTerrain(THREE, scene, {
   debugField: new URLSearchParams(location.search).get('terrain'),
 });
 window.__f007Terrain = terrainFx; // 驗收用：seed／heightAt／stats
+const grounding = buildGroundingDetails(THREE, mat, mesh, scene, createGeometryBaker,
+  terrainFx.densityPlacements.map((b) => [b.x, b.z, b.w * .62, b.d * .62])); // 貼花跟外圈房屋搬（舊版房屋無貼花）
 const backdrop = buildAegeanBackdrop(THREE, scene, { eco: ecoMode, heightAt: terrainFx.heightAt }); // world-map 遠景：迷宮塔／樹宮／特里布拉／萊克西奧／草原丘陵（可玩區外、零碰撞；道路分段貼地）
 backdrop.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); // 遠景 LOD：靜態矩陣不逐幀更新
 const MAP_R = 113; // 地圖加大：可玩半徑 84->113（面積約 +81%），核心賭場/鬥技場座標不動，周邊拉開
@@ -1030,7 +1031,7 @@ const introLookTarget = new THREE.Vector3(), introCamTarget = new THREE.Vector3(
 const colliders = [
   { x: 0, z: -78, r: 13.2 },
   ...pillars.map(pl => ({ x: pl.position.x, z: pl.position.z, r: 1.25 })),
-  ...[[-44,49],[44,49],[-60,29],[60,29],[-36,62],[36,62],[-68,52],[68,52]].map(([x,z]) => ({ x, z, r: .8 })),
+  ...PALM_LAYOUT.map(([x, z]) => ({ x, z, r: .8 })), // 棕櫚碰撞讀 PALM_LAYOUT，搬家自動跟
   { x: 16, z: 46, r: 3.4 },           // 南廣場噴泉移離南入口軸線（入口上下方清空）
   { x: -12, z: -38, r: 1.9 }, { x: -14, z: 46, r: 1.9 }, { x: 12.5, z: -38, r: 1.8 }, // 長椅／推車
   { x: -8.5, z: 0, r: 2.6 }, { x: 8.5, z: 0, r: 2.4 },   // 巨蟹／鬣犬
@@ -1068,15 +1069,16 @@ function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) <
     if (x < -11.6 || x > 11.6 || z < -48.6 || z > -31.2) return true;
     return chamberColliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad);
   }
-  // 賭場正面樓梯：中央全寬通行到門面，兩側欄牆擋側面入中段；基座/主體仍封好唔穿門破圖。
-  if (Math.abs(x) < 2.3 && z < -63.1 && z > -66.15) return false;
+  // 賭場正面樓梯：樓梯全寬 (halfW 4.5) 通行到高台頂門面，兩側欄牆擋側面入中段；
+  // 舊走廊只開 |x|<2.3，樓梯頂兩側成隱形牆。門面 z-66.15 仍封，唔穿門破圖。
+  if (Math.abs(x) < FRONT_STAIR.halfW && z < -63.1 && z > -66.15) return false;
   if (z <= FRONT_STAIR.zBottom + .2 && z >= FRONT_STAIR.zTop - .2
     && Math.abs(x) > FRONT_STAIR.halfW - pad && Math.abs(x) < FRONT_STAIR.halfW + .75 + pad) return true;
   // 高台本體 (x±15, z-92..-64) 碰撞：唔可由側面穿入高台；北橋走廊 (|x|<2.3) 除外。
-  if (Math.abs(x) < 15.35 && z < -63.65 && z > -92.35 && !(Math.abs(x) < 2.3 && z > -66.15)) return true;
+  if (Math.abs(x) < 15.35 && z < -63.65 && z > -92.35 && !(Math.abs(x) < FRONT_STAIR.halfW && z > -66.15)) return true;
   if (colliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad)) return true;
   if (boxColliders.some(b => { const dx = x - b.x, dz = z - b.z, co = Math.cos(-b.ry), si = Math.sin(-b.ry); return Math.abs(dx * co - dz * si) < b.hw + pad && Math.abs(dx * si + dz * co) < b.hd + pad; })) return true;
-  return (typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad)) || Math.hypot(x - 6.8, z + 59.5) < .75 + pad; // 情報販子阿爾戈同其他 NPC 一樣有碰撞
+  return (typeof VILLAGERS !== 'undefined' && VILLAGERS.people.some(n => Math.hypot(x - n.x, z - n.z) < .55 + pad)) || (typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad)) || Math.hypot(x - 6.8, z + 59.5) < .75 + pad; // 情報販子阿爾戈同其他 NPC 一樣有碰撞
 }
 let boundaryHintAt = -Infinity;
 function hintMapBoundary() { // 地圖外圍邊界 (r113)：撞界提示，4 秒節流唔刷屏
@@ -1206,7 +1208,8 @@ function updateExplore(dt) {
   const stairY = frontStairGroundY(explore.pos.x, explore.pos.z);
   const threshold = Math.abs(explore.pos.x) < 2.3 && explore.pos.z < -64.4
     ? 4 + Math.min(1, (-64.4 - explore.pos.z) / 1.75) * .81 : 0;
-  const stair = Math.max(stairY ?? 0, threshold);
+  const platformTop = Math.abs(explore.pos.x) < FRONT_STAIR.halfW && explore.pos.z <= -64 && explore.pos.z > -66.15 ? 4 : 0; // 高台頂全寬地面，唔跌入台體
+  const stair = Math.max(stairY ?? 0, threshold, platformTop);
   // 落地貼地：核心台地 heightAt=-0.18 為基準，地形起伏以 +0.18 歸零後與大道/棧道/石階取高。
   const terrainLift = chamberOpen ? 0 : Math.max(0, (terrainFx?.heightAt?.(explore.pos.x, explore.pos.z) ?? -0.18) + 0.18);
   const inCasinoHall = hallInside; const groundEyeY = inTower ? TOWER_TOP.floorY + 1.7 : inCasinoHall ? HALL.cy + 1.7 : chamberOpen ? -16.8 : 1.7 + Math.max(onAvenue ? .55 : 0, onBoardwalk ? .4 : 0, stair, terrainLift);
@@ -2223,6 +2226,340 @@ function updateNpcs(t, dt) {
   }
 }
 
+
+// ---- 村民 NPC 市集行走＋生態系統（InstancedMesh 批次，合共約 13 calls）----
+// 村民：環市集圈 r42.5、南排攤前巷 z36.8、大道兩側三條路線，行到攤前停步望攤；
+// 攤主站攤後。全部部件 InstancedMesh（軀幹/頭/帽/雙臂/雙腿 7 calls），
+// 手腳擺幅鎖步頻、身體起伏，eco 人數減半。種子固定，同 seed 同人流。
+const VILLAGERS = (() => {
+  const group = new THREE.Group(); group.name = 'villagers'; scene.add(group);
+  let seed = 20261219;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
+  const coats = [0x2456a6, 0xa63d40, 0x2d8a6e, 0xd9a441, 0x7a4a8c, 0xe8e0cf, 0x3a7ca5, 0xc96f3b, 0x5b7a4a, 0x8c4a6b];
+  const skins = [0xe8b48f, 0xc98a5e, 0xf0c8a0, 0xa8703f];
+  const people = [];
+  const addPerson = (route, opts = {}) => {
+    const i = people.length;
+    people.push({
+      route, wp: opts.wp ?? Math.floor(rnd() * route.length),
+      x: 0, z: 0, y: 0, yaw: rnd() * Math.PI * 2,
+      speed: opts.speed ?? (0.85 + rnd() * 0.55), scale: opts.scale ?? (0.92 + rnd() * 0.14),
+      coat: coats[i % coats.length], skin: skins[Math.floor(rnd() * skins.length)],
+      hat: coats[(i * 3 + 2) % coats.length], phase: rnd() * Math.PI * 2,
+      pause: 0, vendor: Boolean(opts.vendor), faceYaw: opts.faceYaw ?? 0,
+    });
+    const p = people[i];
+    const start = route[p.wp];
+    p.x = start.x; p.z = start.z; p.y = start.y ?? 0;
+    if (p.vendor) p.yaw = p.faceYaw;
+    return p;
+  };
+  // 路線一：環市集圈（看台 r35.6 外、攤位 r47 內），停步面向外側攤位
+  const ringRoute = (dir) => Array.from({ length: 16 }, (_, i) => {
+    const a = dir * i / 16 * Math.PI * 2;
+    return { x: Math.cos(a) * 42.5, z: Math.sin(a) * 42.5, y: 0,
+      pause: i % 4 === 1 ? 2.5 + rnd() * 3 : 0, faceYaw: Math.atan2(Math.cos(a), Math.sin(a)) };
+  });
+  // 路線二：南排攤前巷來回（攤在 z40，客人在北側 z36.8 望南看攤）
+  const southRoute = [];
+  for (let x = -30; x <= 30; x += 10) southRoute.push({ x, z: 36.8, y: 0, pause: 2 + rnd() * 3, faceYaw: 0 });
+  for (let x = 20; x >= -20; x -= 10) southRoute.push({ x, z: 35.4, y: 0, pause: 0, faceYaw: 0 });
+  // 路線三：大道兩側北上逛北攤（大道面 y.55）
+  const avenueRoute = (side) => [
+    { x: side * 9.5, z: -36, y: .55, pause: 2, faceYaw: side * Math.PI / 2 },
+    { x: side * 9.5, z: -44, y: .55, pause: 3 + rnd() * 2, faceYaw: side * Math.PI / 2 },
+    { x: side * 9.5, z: -52, y: .55, pause: 2, faceYaw: side * Math.PI / 2 },
+    { x: side * 7.5, z: -44, y: .55, pause: 0, faceYaw: side * Math.PI / 2 },
+  ];
+  const walkers = ecoMode ? 8 : 16;
+  for (let i = 0; i < walkers; i++) {
+    if (i % 4 === 3) addPerson(avenueRoute(i % 8 === 3 ? 1 : -1));
+    else if (i % 4 === 2) addPerson(southRoute);
+    else addPerson(ringRoute(i % 2 ? 1 : -1), i === 5 ? { scale: .72, speed: 1.5 } : {}); // 一名小孩跑快些
+  }
+  // 攤主：站攤後面向客人（攤位 rot 朝場心，攤後 = 反朝向 1.7m）
+  const stalls = terrainFx.stallPlacements ?? [];
+  const vendorEvery = ecoMode ? 4 : 3;
+  stalls.forEach((s, i) => {
+    if (i % vendorEvery !== 0) return;
+    const fx = Math.sin(s.rot), fz = Math.cos(s.rot);
+    addPerson([{ x: s.x - fx * 1.7, z: s.z - fz * 1.7, y: 0 }], { vendor: true, faceYaw: s.rot, speed: 0 });
+  });
+  const N = people.length;
+  const part = (geo, color) => {
+    const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color, roughness: .88 }), N);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.frustumCulled = false; group.add(im); return im;
+  };
+  const legGeo = new THREE.CylinderGeometry(.075, .065, .58, 7); legGeo.translate(0, -.29, 0);
+  const armGeo = new THREE.CylinderGeometry(.06, .05, .58, 7); armGeo.translate(0, -.29, 0);
+  const parts = {
+    torso: part(new THREE.CylinderGeometry(.2, .29, .92, 9), 0xffffff),
+    head: part(new THREE.SphereGeometry(.165, 11, 9), 0xffffff),
+    hat: part(new THREE.CylinderGeometry(.2, .22, .15, 9), 0xffffff),
+    armL: part(armGeo, 0xffffff), armR: part(armGeo.clone(), 0xffffff),
+    legL: part(legGeo, 0x4a4238), legR: part(legGeo.clone(), 0x4a4238),
+  };
+  parts.torso.castShadow = parts.head.castShadow = true;
+  people.forEach((p, i) => {
+    parts.torso.setColorAt(i, new THREE.Color(p.coat));
+    parts.armL.setColorAt(i, new THREE.Color(p.coat));
+    parts.armR.setColorAt(i, new THREE.Color(p.coat));
+    parts.head.setColorAt(i, new THREE.Color(p.skin));
+    parts.hat.setColorAt(i, new THREE.Color(p.hat));
+  });
+  for (const im of Object.values(parts)) if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  const dummy = new THREE.Object3D(); dummy.rotation.order = 'YXZ';
+  const place = (im, i, p, lx, ly, lz, swing = 0, tilt = 0) => {
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+    dummy.position.set(p.x + (lx * c + lz * s) * p.scale, p.y + ly * p.scale, p.z + (-lx * s + lz * c) * p.scale);
+    dummy.rotation.set(swing, p.yaw, tilt);
+    dummy.scale.setScalar(p.scale);
+    dummy.updateMatrix();
+    im.setMatrixAt(i, dummy.matrix);
+  };
+  function update(t, dt) {
+    if (hallInside || chamberOpen) return; // 廳內戶外已隱藏，不更新矩陣
+    people.forEach((p, i) => {
+      let moving = 0;
+      if (!p.vendor) {
+        if (p.pause > 0) {
+          p.pause -= dt;
+          let diff = p.route[p.wp].faceYaw - p.yaw;
+          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+          p.yaw += diff * Math.min(1, dt * 3);
+        } else {
+          const target = p.route[(p.wp + 1) % p.route.length];
+          const dx = target.x - p.x, dz = target.z - p.z, d = Math.hypot(dx, dz);
+          if (d < .35) {
+            p.wp = (p.wp + 1) % p.route.length;
+            p.pause = target.pause ?? 0;
+          } else {
+            const step = Math.min(d, p.speed * dt);
+            p.x += dx / d * step; p.z += dz / d * step;
+            p.y += ((target.y ?? 0) - p.y) * Math.min(1, dt * 4);
+            let diff = Math.atan2(dx, dz) - p.yaw;
+            diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+            p.yaw += diff * Math.min(1, dt * 5);
+            moving = step / Math.max(dt, .001);
+            p.phase += step * 3.6; // 步頻鎖真實位移，防滑步
+          }
+        }
+      }
+      const swing = Math.sin(p.phase) * .55 * Math.min(1, moving);
+      const bob = moving > .05 ? Math.abs(Math.sin(p.phase)) * .045 : Math.sin(t * 1.6 + i * 1.7) * .012;
+      const base = { ...p, y: p.y + bob };
+      place(parts.torso, i, base, 0, .98, 0);
+      place(parts.head, i, base, 0, 1.62, 0);
+      place(parts.hat, i, base, 0, 1.79, 0);
+      place(parts.armL, i, base, -.3, 1.34, 0, -swing, .14);
+      place(parts.armR, i, base, .3, 1.34, 0, swing, -.14);
+      place(parts.legL, i, base, -.13, .58, 0, swing);
+      place(parts.legR, i, base, .13, .58, 0, -swing);
+    });
+    for (const im of Object.values(parts)) im.instanceMatrix.needsUpdate = true;
+  }
+  update(0, .016);
+  return { group, people, count: N, update };
+})();
+
+// 生態系統：蝴蝶（花槽/噴泉/市集）、蜜蜂（攤位貨品）、燕子（環場）、
+// 躍魚（鬥技場水溝＋南海）、螢火蟲（夜晚棕櫚/市集）。全批次，eco 減半。
+const ECOLOGY = (() => {
+  const group = new THREE.Group(); group.name = 'ecology'; scene.add(group);
+  let seed = 712367;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
+  const half = ecoMode ? .5 : 1;
+  const dummy = new THREE.Object3D(); dummy.rotation.order = 'YXZ';
+  const makeIM = (geo, mat, n) => {
+    const im = new THREE.InstancedMesh(geo, mat, n);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.frustumCulled = false; im.castShadow = false; group.add(im); return im;
+  };
+  // 蝴蝶：雙翼平面，拍翼以 scale.x 脈動，繞花心 Lissajous，玩家近身受驚散開
+  const bfCenters = [[16, 46], [-4.9, -34.9], [4.9, -34.9], [-20, 40], [20, 40], [0, 52]];
+  const bfN = Math.round(24 * half);
+  const butterflies = makeIM(new THREE.PlaneGeometry(.34, .24),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), bfN);
+  const bf = Array.from({ length: bfN }, (_, i) => ({
+    c: bfCenters[i % bfCenters.length], r: 1 + rnd() * 2.6, h: .8 + rnd() * 1.4,
+    sp: .5 + rnd() * .7, ph: rnd() * Math.PI * 2,
+  }));
+  bf.forEach((b, i) => butterflies.setColorAt(i,
+    new THREE.Color().setHSL([.08, .58, .78, .95, .13][i % 5], .75, .62)));
+  // 蜜蜂：繞攤位貨品小圈急飛
+  const stallPts = terrainFx.stallPlacements ?? [];
+  const beeN = Math.round(18 * half);
+  const bees = makeIM(new THREE.SphereGeometry(.055, 7, 6),
+    new THREE.MeshBasicMaterial({ color: 0xf2c230 }), beeN);
+  const bee = Array.from({ length: beeN }, (_, i) => ({
+    s: stallPts.length ? stallPts[i % stallPts.length] : { x: 0, z: 40 },
+    r: .5 + rnd() * .9, h: 1.3 + rnd() * .7, sp: 2.2 + rnd() * 1.6, ph: rnd() * Math.PI * 2,
+  }));
+  // 燕子：高空環鬥技場/賭場，俯衝起伏＋側傾
+  const swN = Math.round(10 * half);
+  const swGeo = new THREE.ConeGeometry(.16, .85, 5); swGeo.rotateX(Math.PI / 2); swGeo.scale(2.6, .35, 1);
+  const swallows = makeIM(swGeo, new THREE.MeshBasicMaterial({ color: 0x2c3e50 }), swN);
+  const sw = Array.from({ length: swN }, (_, i) => ({
+    cx: i % 2 ? 0 : 0, cz: i % 2 ? -58 : 0, r: 26 + rnd() * 22, h: 17 + rnd() * 10,
+    sp: (.16 + rnd() * .1) * (i % 3 ? 1 : -1), ph: rnd() * Math.PI * 2,
+  }));
+  // 躍魚：水溝環 r22.1 與南海，週期躍出水面
+  const fishN = Math.round(12 * half);
+  const fishGeo = new THREE.ConeGeometry(.13, .62, 6); fishGeo.rotateX(Math.PI / 2); fishGeo.scale(.55, 1, 1);
+  const fish = makeIM(fishGeo, new THREE.MeshStandardMaterial({ color: 0x9fd3e8, roughness: .35, metalness: .4 }), fishN);
+  const fishes = Array.from({ length: fishN }, (_, i) => {
+    const ditch = i % 2 === 0, a = rnd() * Math.PI * 2;
+    return { x: ditch ? Math.cos(a) * 22.1 : (rnd() - .5) * 90, z: ditch ? Math.sin(a) * 22.1 : 78 + rnd() * 26,
+      yaw: rnd() * Math.PI * 2, period: 3.5 + rnd() * 4, ph: rnd() * 10 };
+  });
+  // 螢火蟲：夜晚點光（Points 1 call），日間透明度 0
+  const ffN = Math.round(120 * half);
+  const ffPos = new Float32Array(ffN * 3);
+  const ffBase = Array.from({ length: ffN }, () => {
+    const a = rnd() * Math.PI * 2, r = 36 + rnd() * 30;
+    return [Math.cos(a) * r, .6 + rnd() * 2.2, Math.sin(a) * r, rnd() * Math.PI * 2];
+  });
+  const ffGeo = new THREE.BufferGeometry();
+  ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+  const ffMat = new THREE.PointsMaterial({ color: 0xd8f79a, size: .14, transparent: true, opacity: 0, depthWrite: false });
+  const fireflies = new THREE.Points(ffGeo, ffMat);
+  fireflies.frustumCulled = false; group.add(fireflies);
+  function update(t, dt) {
+    if (hallInside || chamberOpen) return;
+    const px = explore.on ? explore.pos.x : camera.position.x;
+    const pz = explore.on ? explore.pos.z : camera.position.z;
+    bf.forEach((b, i) => {
+      let x = b.c[0] + Math.cos(t * b.sp + b.ph) * b.r;
+      let z = b.c[1] + Math.sin(t * b.sp * 1.31 + b.ph) * b.r;
+      const d = Math.hypot(x - px, z - pz);
+      if (d < 2.2 && d > .01) { x += (x - px) / d * (2.2 - d) * 1.6; z += (z - pz) / d * (2.2 - d) * 1.6; } // 受驚散開
+      dummy.position.set(x, b.h + Math.sin(t * 2.1 + b.ph * 3) * .28, z);
+      dummy.rotation.set(-.5, t * b.sp + b.ph, 0);
+      dummy.scale.set(Math.abs(Math.sin(t * 14 + b.ph * 7)) * .85 + .15, 1, 1); // 拍翼
+      dummy.updateMatrix(); butterflies.setMatrixAt(i, dummy.matrix);
+    });
+    butterflies.instanceMatrix.needsUpdate = true;
+    bee.forEach((b, i) => {
+      dummy.position.set(b.s.x + Math.cos(t * b.sp + b.ph) * b.r,
+        b.h + Math.sin(t * 7 + b.ph) * .14, b.s.z + Math.sin(t * b.sp * 1.17 + b.ph) * b.r);
+      dummy.rotation.set(0, -t * b.sp, 0); dummy.scale.setScalar(1);
+      dummy.updateMatrix(); bees.setMatrixAt(i, dummy.matrix);
+    });
+    bees.instanceMatrix.needsUpdate = true;
+    sw.forEach((s, i) => {
+      const a = t * s.sp + s.ph;
+      dummy.position.set(s.cx + Math.cos(a) * s.r, s.h + Math.sin(t * .7 + s.ph) * 2.4, s.cz + Math.sin(a) * s.r);
+      dummy.rotation.set(0, -a + (s.sp > 0 ? 0 : Math.PI), Math.sign(s.sp) * .45); // 側傾轉彎
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix(); swallows.setMatrixAt(i, dummy.matrix);
+    });
+    swallows.instanceMatrix.needsUpdate = true;
+    fishes.forEach((f, i) => {
+      const cyc = ((t + f.ph) % f.period) / f.period;
+      const jump = cyc < .16 ? Math.sin(cyc / .16 * Math.PI) : 0; // 短躍、長潛
+      dummy.position.set(f.x + Math.sin(f.yaw) * jump * 1.6, -.32 + jump * 1.15, f.z + Math.cos(f.yaw) * jump * 1.6);
+      dummy.rotation.set(jump > 0 ? (cyc / .16 - .5) * 1.9 : 0, f.yaw, 0);
+      dummy.scale.setScalar(jump > 0 ? 1 : .001); // 潛水時縮走，不浮在水面
+      dummy.updateMatrix(); fish.setMatrixAt(i, dummy.matrix);
+    });
+    fish.instanceMatrix.needsUpdate = true;
+    ffMat.opacity += ((state.night ? .85 : 0) - ffMat.opacity) * Math.min(1, dt * 1.5);
+    if (ffMat.opacity > .01) {
+      ffBase.forEach(([x, y, z, ph], i) => {
+        ffPos[i * 3] = x + Math.sin(t * .6 + ph) * 1.4;
+        ffPos[i * 3 + 1] = y + Math.sin(t * 1.1 + ph * 2) * .35;
+        ffPos[i * 3 + 2] = z + Math.cos(t * .5 + ph) * 1.4;
+      });
+      ffGeo.attributes.position.needsUpdate = true;
+    }
+  }
+  update(0, .016);
+  return { group, update, counts: { butterflies: bfN, bees: beeN, swallows: swN, fish: fishN, fireflies: ffN } };
+})();
+
+
+// ---- 人文地理：五分區招牌＋區色旗幟＋入區提示 ----
+// 賭場區（鈷藍）／鬥技場市集（陶土）／迎賓大道（金）／南港海濱（海綠）／外圈住宅（橄欖）。
+// 招牌立在分區入口，旗幟沿區界；步行入區 status 提示區名＋一句生活描述。
+const DISTRICTS = (() => {
+  const group = new THREE.Group(); group.name = 'districts'; scene.add(group);
+  const defs = [
+    { id: 'casino', name: '🎰 賭場區', desc: '巨大賭場與情報販子，籌碼在這裡流動', color: 0x2456a6,
+      sign: [8.5, -56], signYaw: Math.PI, test: (x, z) => z < -54 && Math.abs(x) < 30 },
+    { id: 'market', name: '🏟️ 鬥技場市集', desc: '攤販圍著鬥技場，賠率與貨價一起漲跌', color: 0xc96f3b,
+      sign: [14, 44], signYaw: 0, test: (x, z) => Math.hypot(x, z) < 58 && z >= -54 },
+    { id: 'avenue', name: '🌴 迎賓大道', desc: '賭場與鬥技場之間的迎賓軸線', color: 0xd9a441,
+      sign: [-8.5, -36], signYaw: Math.PI / 2, test: (x, z) => Math.abs(x) < 13 && z < -33 && z >= -54 },
+    { id: 'harbour', name: '⛵ 南港海濱', desc: '陽傘、棧道與漁船，釣魚和料理的活計在這裡', color: 0x2d8a6e,
+      sign: [-14, 58], signYaw: 0, test: (x, z) => z > 56 },
+    { id: 'residential', name: '🏠 外圈住宅', desc: '白屋聚落，旅店與藥劑店的生活圈', color: 0x5b7a4a,
+      sign: [62, 34], signYaw: -Math.PI / 3, test: (x, z) => Math.hypot(x, z) >= 58 && z <= 56 },
+  ];
+  // 招牌：木柱批次＋Canvas 文字牌（每區一張貼圖，5 calls）
+  const postIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.09, .11, 2.6, 7),
+    new THREE.MeshStandardMaterial({ color: 0x6e5638, roughness: .95 }), defs.length * 2);
+  const dummy = new THREE.Object3D();
+  defs.forEach((d, i) => {
+    const [sx, sz] = d.sign;
+    const c = Math.cos(d.signYaw), s = Math.sin(d.signYaw);
+    [-1.05, 1.05].forEach((lx, k) => {
+      dummy.position.set(sx + lx * c, 1.3, sz - lx * s);
+      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+      postIM.setMatrixAt(i * 2 + k, dummy.matrix);
+    });
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#fff8e6'; ctx.fillRect(0, 0, 512, 160);
+    ctx.fillStyle = '#' + d.color.toString(16).padStart(6, '0'); ctx.fillRect(0, 0, 512, 26);
+    ctx.fillStyle = '#17313a'; ctx.font = 'bold 58px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(d.name, 256, 92);
+    const tex = new THREE.CanvasTexture(cv);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .82),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: .85, side: THREE.DoubleSide }));
+    board.position.set(sx, 2.15, sz); board.rotation.y = d.signYaw;
+    board.castShadow = true; group.add(board);
+  });
+  postIM.castShadow = true; group.add(postIM);
+  // 區色旗幟：沿市集圈與大道插旗，顏色即分區（批次 1 call，風中微擺由 rotation 靜態傾角表現）
+  const flagSpots = [];
+  for (let i = 0; i < 20; i++) {
+    const a = i / 20 * Math.PI * 2;
+    if (Math.abs(Math.cos(a) * 58) < 6) continue; // 南北入口留空
+    flagSpots.push({ x: Math.cos(a) * 58, z: Math.sin(a) * 58, yaw: -a, color: 0xc96f3b });
+  }
+  for (const side of [-1, 1]) for (let z = -50; z <= -36; z += 7)
+    flagSpots.push({ x: side * 12.5, z, yaw: side * Math.PI / 2, color: 0xd9a441 });
+  for (let x = -36; x <= 36; x += 12)
+    flagSpots.push({ x, z: 66, yaw: 0, color: 0x2d8a6e });
+  const flagGeo = new THREE.PlaneGeometry(.9, .55); flagGeo.translate(.45, 0, 0);
+  const flags = new THREE.InstancedMesh(flagGeo,
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, side: THREE.DoubleSide }), flagSpots.length);
+  const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(.045, .055, 3.1, 6),
+    new THREE.MeshStandardMaterial({ color: 0xe6dcc4, roughness: .9 }), flagSpots.length);
+  flagSpots.forEach((f, i) => {
+    dummy.position.set(f.x, 1.55, f.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1);
+    dummy.updateMatrix(); poles.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(f.x, 2.82, f.z); dummy.rotation.set(0, f.yaw, -.08); dummy.updateMatrix();
+    flags.setMatrixAt(i, dummy.matrix);
+    flags.setColorAt(i, new THREE.Color(f.color));
+  });
+  if (flags.instanceColor) flags.instanceColor.needsUpdate = true;
+  group.add(flags, poles);
+  let current = null, checkAt = 0;
+  function update(t) {
+    if (!explore.on || hallInside || chamberOpen || t < checkAt) return;
+    checkAt = t + .5; // 半秒判一次入區，不逐幀
+    const hit = defs.find((d) => d.test(explore.pos.x, explore.pos.z));
+    if (hit && hit.id !== current) {
+      current = hit.id;
+      setStatus(`${hit.name}——${hit.desc}`);
+    }
+  }
+  return { group, defs, update, current: () => current };
+})();
+
 // ---- 互動鍵系統：走到機關／NPC 旁按 E（手機點「互動」鈕）----
 const interactBtn = document.querySelector('#interactBtn');
 function nearestInteract() {
@@ -2452,7 +2789,7 @@ const perfMergeStats = (() => {
   if (perfFlags.get('merge') === '0') return { before: {}, after: {}, mergedMeshes: 0, mergedCells: 0, instancedMeshes: 0, instancedCells: 0, cells: [], beforeMeshes: 0, afterMeshes: 0, beforeTris: 0, afterTris: 0, disabled: true };
   const CELL = 90, MIN_GROUP = 2, MIN_INST = 4; // 合批擴大：格90m/門檻降，目標calls 100-150（文件預算風景<120戰鬥<150）
   const whitelist = new Set([mat.white, mat.cobalt, mat.roof, mat.stone, mat.windowGlow, mat.iron, mat.gold, mat.trunk, mat.facade, mat.beach, mat.arenaSand]);
-  const excludeRoots = new Set([chamber, platform, casinoProxy, chamberMarker, terrainFx.group, seaFx.sea, skyFx.sky, ...gates, ...banners, ...crystalLights, ...braziers.map(b => b.flame), ...NPCS.map(n => n.group), ...(harbourBoats.boats||[]).map(b=>b.group), ...(gulls.gulls||[]).map(g=>g.group), ...(weather.clouds||[]).map(c=>c.group), monsters.crab, monsters.hound, grounding.group, friendlyAnimals.group, audience?.group, palms?.group].filter(Boolean));
+  const excludeRoots = new Set([chamber, platform, casinoProxy, chamberMarker, terrainFx.group, seaFx.sea, skyFx.sky, ...gates, ...banners, ...crystalLights, ...braziers.map(b => b.flame), ...NPCS.map(n => n.group), ...(harbourBoats.boats||[]).map(b=>b.group), ...(gulls.gulls||[]).map(g=>g.group), ...(weather.clouds||[]).map(c=>c.group), monsters.crab, monsters.hound, grounding.group, friendlyAnimals.group, audience?.group, palms?.group, VILLAGERS.group, ECOLOGY.group, DISTRICTS.group].filter(Boolean));
   const trisOf = (o) => { const g = o.geometry; if (!g?.attributes?.position) return 0;
     const n = (g.index ? g.index.count : g.attributes.position.count) / 3;
     return n * (o.isInstancedMesh ? o.count : 1); };
@@ -2734,6 +3071,7 @@ function animate() {
     }
   }
   updateNpcs(t, dt);
+  VILLAGERS.update(t, dt); ECOLOGY.update(t, dt); DISTRICTS.update(t); // 市集人流＋生態（廳內自動停）
   if (combat.on) {
     let behindPillar = behindPillarCheck(), inMist = state.mist;
     if (inTower) {

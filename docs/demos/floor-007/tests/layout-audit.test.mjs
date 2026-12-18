@@ -1,0 +1,105 @@
+// layout-audit.test.mjs — 佈局審查回歸測試（2026-12-19 審查九項＋補審三項）
+// 跑法：node docs/demos/floor-007/tests/layout-audit.test.mjs
+// 斷言：觀眾席無雙圈重疊且 count 對齊、外圈房屋地形壓平、棕櫚不穿屋、
+// 樓梯頂走廊全寬、貼花跟 PALM_LAYOUT、seed 子流隔離、材質鍵穩定。
+import { readFileSync } from 'node:fs';
+import { createTerrainField, seededRng } from '../terrain.js';
+import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scenery.js';
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ' ' + detail : ''}`);
+};
+const src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const indexSrc = src('index.html'), scenerySrc = src('scenery.js'),
+  terrainSrc = src('terrain.js'), hallSrc = src('js/world/casino-hall.js');
+
+// 1) 觀眾席：stub THREE 實跑 buildAudience，座位無重疊、count 對齊實際座位
+{
+  class IM {
+    constructor(geo, mat, count) { this.count = count; this.instanceColor = null; }
+    setColorAt() { this.instanceColor = { needsUpdate: false }; }
+    setMatrixAt() {}
+  }
+  class Geo { translate() {} }
+  class Obj { constructor() { this.position = { set() {} }; this.rotation = { set() {} }; } updateMatrix() {} }
+  const THREE = {
+    InstancedMesh: IM, CylinderGeometry: Geo, SphereGeometry: Geo, BoxGeometry: Geo,
+    MeshStandardMaterial: class {}, Color: class { constructor(c) { this.c = c; } },
+    Object3D: Obj,
+  };
+  const scene = { add() {} };
+  const aud = buildAudience(THREE, scene);
+  check('audience count=382', aud.count === 382, `count=${aud.count}`);
+  check('audience instanced count aligned',
+    aud.bodies.count === aud.count && aud.heads.count === aud.count && aud.arms.count === aud.count,
+    `bodies=${aud.bodies.count} heads=${aud.heads.count} arms=${aud.arms.count}`);
+  check('audience no double-ring loop', !scenerySrc.includes('per * 2'));
+}
+
+// 2) 外圈高度：白屋＋密度房屋位置地形壓平（廣場 r92 內 h=-0.18，不穿屋）
+{
+  const field = createTerrainField();
+  const outer = [[56, -52], [72, -44], [40, -66], [-56, -52], [-72, -44], [-40, -66],
+    [56, 52], [72, 44], [40, 68], [-56, 52], [-72, 44], [-40, 68], [82, 6], [-82, 6]];
+  const worst = Math.max(...[...outer, ...HOUSE_LAYOUT.map((h) => [h.x, h.z])]
+    .map(([x, z]) => field.heightAt(x, z)));
+  check('outer houses terrain flat', worst < 0.5, `worst h=${worst.toFixed(2)}`);
+  check('mountain still rises outside plaza', field.heightAt(110, 0) > 5,
+    `h(110,0)=${field.heightAt(110, 0).toFixed(1)}`);
+}
+
+// 3) 棕櫚房屋重疊：場景棕櫚幹距所有房屋 >7m；植被取樣排除房屋 footprint
+{
+  const houses = [...HOUSE_LAYOUT.map((h) => [h.x, h.z]),
+    [56, -52], [72, -44], [40, -66], [-56, -52], [-72, -44], [-40, -66],
+    [56, 52], [72, 44], [40, 68], [-56, 52], [-72, 44], [-40, 68], [82, 6], [-82, 6]];
+  let min = Infinity;
+  for (const [px, pz] of PALM_LAYOUT) for (const [hx, hz] of houses)
+    min = Math.min(min, Math.hypot(px - hx, pz - hz));
+  check('palm-house trunk clearance', min > 7, `min=${min.toFixed(1)}m`);
+  check('veg sample excludes houses', terrainSrc.includes('植被不入房屋 footprint'));
+}
+
+// 4) 樓梯頂隱形牆：走廊全寬 halfW、高台頂地面全寬、門面仍封
+check('stair-top corridor full width',
+  indexSrc.includes('Math.abs(x) < FRONT_STAIR.halfW && z < -63.1 && z > -66.15'));
+check('platform-top ground full width', indexSrc.includes('platformTop'));
+check('stair geometry sane', FRONT_STAIR.halfW === 4.5 && FRONT_STAIR.steps === 18);
+
+// 5) 貼花跟搬：棕櫚貼花讀 PALM_LAYOUT、花槽座標對齊、花園房屋貼花傳入
+check('decals follow PALM_LAYOUT', scenerySrc.includes('...PALM_LAYOUT.map'));
+check('flower trough decal aligned', scenerySrc.includes('[-4.9, -34.9'));
+check('density house decals passed', indexSrc.includes('terrainFx.densityPlacements.map'));
+check('palm colliders follow layout', indexSrc.includes('...PALM_LAYOUT.map(([x, z])'));
+
+// 6) seed 漂移：子流隔離存在；同子種子可重現、不同子種子不同流
+{
+  for (const name of [':scatter-trees', ':scatter-rocks', ':stalls', ':veg-palms',
+    ':fill-patches', ':density:', ':facade:', ':crates:'])
+    check(`seed substream ${name}`, terrainSrc.includes(name));
+  const a = seededRng('f007-aegean01:stalls'), b = seededRng('f007-aegean01:stalls');
+  check('seed reproducible', a() === b() && a() === b());
+}
+
+// 7) 藍毯逐級貼踏面（非斜面埋鼻）
+check('carpet per-tread instanced', scenerySrc.includes('carpetIM') && !scenerySrc.includes('carpet.rotation.x'));
+
+// 8) 材質鍵：hall M() 穩定鍵＋函式入鍵；風化鍵含 groundY
+check('hall material key stable', hallSrc.includes('restKey') && hallSrc.includes("k + '=fn:'"));
+check('weathering key includes groundY', scenerySrc.includes("groundY.toFixed(2)"));
+
+// 9) 矩陣凍結：動態根排除村民/生態/分區，hall 凍結排除 spinners/NPC
+check('merge excludes dynamic groups',
+  indexSrc.includes('VILLAGERS.group, ECOLOGY.group, DISTRICTS.group'));
+check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
+
+// 10) 文件數字：量測文件不再宣稱新 calls 未量（深夜補記已量）
+{
+  const doc = src('MEASUREMENT-20261218.md');
+  check('doc numbers current', !doc.includes('新 calls/FPS/實機觀感未量'));
+}
+
+console.log(`failed=${failed}`);
+process.exit(failed ? 1 : 0);
