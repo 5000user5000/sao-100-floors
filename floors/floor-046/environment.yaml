@@ -1,0 +1,65 @@
+# 全感官環境規格（Sensory Environment Spec v0.1）
+# 第 46 層：藏春園城與天青水園 — 主城區
+floor: 46
+zone_id: "floor-046-hidden-spring-town"
+zone_name: "藏春鎮與天青水園"
+human_curator: "@olivervvvv"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 99.6
+  air_density_kg_m3: 1.19
+
+climate:
+  base_temp_c:
+    day: 23.0
+    night: 15.5
+  humidity_percent: 72
+  wind:
+    dominant_direction: "S"
+    speed_m_s_range: [0.8, 3.5]
+    gust_character: "從南側溫泉谷吹上來的溫濕微風，進入水園後幾乎靜止，只在竹梢與水面留下細紋"
+  weather_cycle:
+    - state: "clear"
+      probability: 0.55
+    - state: "hot_spring_mist"
+      probability: 0.30
+    - state: "light_rain"
+      probability: 0.15
+
+lighting:
+  sky_dome_ceiling_height_m: 395
+  sunlight_kelvin_noon: 5500
+  sunset_kelvin: 2700
+  night_ambient_source: "花街湯屋紙燈的暖光與水園池面的月色倒影；水園內不設路燈，刻意保留暗與留白"
+  steel_castle_visibility: "天青水園靜水面倒映出第 47 層鋼鐵底盤；園中最大孤賞立石內包覆巨型鉚接鋼柱，低水位時石根露出鉚釘與鋼板"
+
+sensory_details:
+  olfactory_scents:
+    - source: "藏春鎮溫泉明渠"
+      intensity: 0.5
+      note: "淡淡的硫磺與溫熱礦物水氣"
+    - source: "天青水園"
+      intensity: 0.4
+      note: "清淡焚香混著靜水與竹葉的涼氣"
+    - source: "點茶茶寮"
+      intensity: 0.3
+      note: "碾茶粉與熱湯的微苦清香"
+  tactile_surfaces:
+    - material: "素面青石板（花街）"
+      friction: 0.62
+      temperature_feel: "溫泉明渠旁的石板終日微溫"
+      footstep_feedback: "沉實平穩，霧天表面帶一層薄濕"
+    - material: "木棧與平橋桐木板（水園）"
+      friction: 0.55
+      temperature_feel: "涼，帶水氣"
+      footstep_feedback: "略帶彈性的空心木聲，高水位時板縫滲水"
+    - material: "汀步石（水園）"
+      friction: 0.48
+      temperature_feel: "剛露出水面時冰涼濕滑"
+      footstep_feedback: "低沉的石響，邊緣有青苔需小心"
+  soundscape_layers:
+    ambient_bed: "風過竹梢的沙沙聲與池面極輕的水波聲"
+    midground_events: ["水閘開啟時水流過閘口的低沉轟響", "茶寮裡茶筅擊拂的細響", "湯屋木桶碰撞聲"]
+    spatial_acoustics: "花街石牆間有短促回音；天青水園開闊水面幾乎無殘響，聲音像被水吸走"
