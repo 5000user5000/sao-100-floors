@@ -1,3 +1,6 @@
+import { tableware } from './tableware.js'
+import { fruits, fruitKit } from './fruit.js'
+import { confectionery } from './confections.js'
 import { TextureLoader, SRGBColorSpace, CatmullRomCurve3, Vector3, TubeGeometry } from '../three.module.min.js'
 import { boards, turned } from './profiles.js'
 import { archStone } from './architecture/stone.js'
@@ -170,11 +173,10 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
     }
   }
 
+  const fruit = fruitKit({obj,ball,leaf,rod})
+  const pastry = confectionery({box,cyl,ball,obj,leaf,rim},fruit)
+
   function produce(j, i, x, z) {
-    const colors = [
-      [0xfecd17, 0xf4820d, 0x98c232, 0xffba0f],
-      [0xf33821, 0xff8038, 0x78912d, 0xc51b38],
-    ]
     if (j === 2) return
     if (j === 3) {
       for (let k = 0; k < 7; k++) {
@@ -185,45 +187,16 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
       }
       return
     }
-    for (let k = 0; k < 18; k++) {
-      let u = x + ((k % 3) - 1) * 0.232 + 0.033 * (rnd() - 0.5),
-        v = z - 0.394 + Math.floor((k % 12) / 3) * 0.248
-      const h = k < 12 ? 1.28 : 1.443
-      if (k >= 12) v += 0.104
-      let size = j && i >= 2 ? 0.094 : 0.124
-      ball(colors[j][i], u, h, v, size, i === 0 && !j ? 0.15 : size, size, 0.13, k, 0.23)
-      if (k % 3 === 0) leaf(0x548537, u + 0.037, h + size, v, 0.083, 0.017, 0.039, 0, k * 0.3, 0.51)
+    const id=j*4+i, [, , , radius,bottom,top]=fruits[id]
+    for (let k=0;k<18;k++) {
+      const u=x+((k%3)-1)*.235+.022*(rnd()-.5)
+      const v=z-.377+Math.floor((k%12)/3)*.25+(k>=12?.112:0)
+      const base=1.16+(k<12?0:radius*(bottom+top)*.84)
+      fruit(id,u,base,v,k*2.4)
     }
   }
 
-  function bottle(x, y, z, col, s = 1) {
-    const c = s * 0.089
-    cyl(x, y + 0.143 * s, z, c, 0.286 * s, col)
-    ball(col, x, y + 0.27 * s, z, c, 0.073 * s, c)
-    cyl(x, y + 0.337 * s, z, c * 0.44, 0.129 * s, col)
-    cyl(x, y + 0.404 * s, z, c * 0.51, 0.035 * s, brass)
-    cyl(x, y + 0.151 * s, z, c * 1.02, 0.114 * s, 0xffe5b2)
-    cyl(x, y + 0.19 * s, z, c * 1.03, 0.01 * s, 0xb07625)
-    cyl(x, y + 0.103 * s, z, c * 1.03, 0.01 * s, 0xb07625)
-    ball(berry, x, y + 0.153 * s, z + (z > -2 ? -c : c), 0.022 * s, 0.03 * s, 0.006)
-  }
-  function pastry(x, y, z, k) {
-    const jam = [berry, 0xfbb322, 0x8a4225, 0xdc4e70][k % 4]
-    cyl(x, y + 0.009, z, 0.207, 0.019, white)
-    cyl(x, y + 0.064, z, 0.155, 0.09, k % 2 ? biscuit : mahogany)
-    cyl(x, y + 0.09, z, 0.157, 0.024, cream)
-    cyl(x, y + 0.117, z, 0.151, 0.042, jam)
-    for (let i = 0; i < 6; i++)
-      ball(cream, x + 0.119 * cos((i * pi) / 3), y + 0.146, z + 0.119 * sin((i * pi) / 3), 0.038, 0.035, 0.038)
-    ball(berry, x, y + 0.162, z, 0.047, 0.049, 0.047)
-  }
-  function mug(x, y, z, col) {
-    cyl(x, y + 0.012, z, 0.127, 0.024, white)
-    cyl(x, y + 0.084, z, 0.078, 0.131, col)
-    cyl(x, y + 0.15, z, 0.08, 0.014, gold)
-    cyl(x, y + 0.158, z, 0.073, 0.009, mahogany)
-    rim(x + 0.094, y + 0.096, z, 0.049, 0.011, col)
-  }
+  const {bottle,mug}=tableware({obj,cyl,box,ball,rim})
   function chalk(x, y, z, title, rows) {
     let t = texture(768, (c, n) => {
       c.fillStyle = '#1b393b'
@@ -319,7 +292,6 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
   function counter(x) {
     box(wood, x, 0.52, -8, 3.7, 1.04, 1)
     box(stone, x, 1.1, -8, 3.78, 0.13, 1.15)
-    for (let k = 0; k < 5; k++) ball(0xdb8936, x - 1.4 + k * 0.65, 1.29, -8, 0.31, 0.15, 0.21)
     for (let y of [1.33, 1.48]) box(0xd8a359, x, y, -9, 3.85, 0.043, 0.14)
     box(0x723918, x, 0.6, -7.48, 3.58, 0.93, 0.054)
     for (let k = 0; k < 12; k++) box(0xaf6533, x - 1.65 + k * 0.3, 0.57, -7.435, 0.259, 0.82, 0.06)
@@ -340,13 +312,13 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
         let y = 1.605 + j * 0.68
         if ((k + j) % 4 === 0) {
           for (let q = 0; q < 4; q++) cyl(a, y + 0.033 + q * 0.046, -9.114, 0.136, 0.036, q % 2 ? white : blue)
-        } else bottle(a, y, -9.113, pick([0x315d55, 0x7c3115, 0x28677b, 0xcc7626]), 0.77 + rnd() * 0.48)
+        } else bottle(a, y, -9.113, pick([0,1,2,3]), 0.77 + rnd() * 0.48)
       }
     }
     for (let i = 0; i < 6; i++) {
       let a = x - 1.46 + 0.58 * i
-      pastry(a, 1.18, -7.788, i + (x === -15 ? 1 : 0))
-      if (i % 2 === 1) mug(a, 1.81, -7.73, blue)
+      pastry(a, 1.165, -7.87, i + (x === -15 ? 1 : 0))
+      if (i % 2 === 1) mug(a, 1.802, -7.73, (i-1)/2)
     }
     box(mahogany, x, 1.772, -7.95, 3.56, 0.059, 0.98)
     box(gold, x, 1.78, -7.445, 3.61, 0.036, 0.047)
@@ -499,6 +471,7 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
   function table(x) {
     cyl(x, 0.85, 0.35, 0.93, 0.12, cream)
     cyl(x, 0.41, 0.35, 0.12, 0.84, wood)
+    let cup = 0
     for (let [dx, dz] of [
       [-0.43, 0.23],
       [0.26, -0.46],
@@ -506,10 +479,7 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
     ]) {
       let u = x + dx,
         z = 0.35 + dz
-      cyl(u, 0.928, z, 0.197, 0.02, white)
-      cyl(u, 0.997, z, 0.099, 0.13, white)
-      cyl(u, 1.064, z, 0.089, 0.01, 0x53231a)
-      rim(u + 0.102, 1, z, 0.041, 0.013, cream)
+      mug(u, .91, z, cup++)
     }
     tart(x)
   }
@@ -533,7 +503,7 @@ export function townKit({T, box, cyl, ball, rod, obj, sphere, cone, leaf, rim, c
   }
 
   return {
-    arch, column, globe, windowAt, flowers, pot, swags, plaque, wallLamp, railing, gardenWall, produce,
+    arch, column, globe, windowAt, flowers, pot, swags, plaque, wallLamp, railing, gardenWall, produce, fruit,
     bottle, pastry, mug, bench, catSign, menu, coffeeMenu, pendant, balcony, counter,
     cafeShell, cafeDetails, cafeInterior, cafe, parasol, chair, table, tart, terrace
   }

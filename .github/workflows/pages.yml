@@ -4,9 +4,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '23 0,6,12,18 * * *'
 
 permissions:
   contents: read
+  actions: read
+  discussions: read
   pages: write
   id-token: write
   pull-requests: write
@@ -14,10 +18,11 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   build-and-deploy:
+    if: github.repository == 'waterdolphinkiller/sao-100-floors' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -25,8 +30,52 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Verify scoring rules
+        run: node --test tools/ledger/score.test.mjs
+
+      # 普通推送沿用最近快照。排程、手動執行或工具變更時重新採集。
+      - name: Restore last published leaderboard build
+        id: previous
+        uses: actions/cache/restore@v4
+        with:
+          path: ledger-report
+          key: ledger-${{ hashFiles('tools/ledger/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ledger-${{ hashFiles('tools/ledger/**') }}-
+
+      - name: Refresh builder leaderboard
+        id: refresh
+        if: github.event_name != 'push' || !steps.previous.outputs.cache-matched-key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/ledger/run.mjs ledger-report
+
+      - name: Include leaderboard in the site
+        run: |
+          test -s ledger-report/index.html
+          test -s ledger-report/scoring.html
+          test -s ledger-report/ledger.json
+          mkdir -p docs/leaderboard
+          cp ledger-report/{index.html,scoring.html,ledger.json} docs/leaderboard/
+          node -e "const d=require('./ledger-report/ledger.json'); console.log('Leaderboard',d.asOf,d.head,d.events.length)"
+
+      - name: Cache refreshed leaderboard
+        if: steps.refresh.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ledger-report
+          key: ${{ steps.previous.outputs.cache-primary-key }}
 
       - name: Detect associated merged PR for this commit
+        if: github.event_name == 'push'
         id: merged-pr
         uses: actions/github-script@v7
         with:
@@ -69,7 +118,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Sync 100-floor data, Monument of Builders, and SVG Player Cards
+      - name: Sync 100-floor data, Monument of Builders, SVG Player Cards, and SEO/GEO files
         env:
           MERGED_PR_AUTHOR: ${{ steps.merged-pr.outputs.pr_author }}
           MERGED_PR_AUTHORS: ${{ steps.authors.outputs.list }}
@@ -77,6 +126,10 @@ jobs:
           python scripts/build_site_data.py
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
+          python scripts/enrich_demos_seo.py
+          python scripts/build_seo_files.py
+          mkdir -p docs/media
+          cp .github/sao-100-floors-trailer.mp4 .github/sao-100-floors-trailer.webp docs/media/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -111,7 +164,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
       - name: Auto-deliver live SAO Player Card to merged PR
-        if: steps.merged-pr.outputs.pr_number != ''
+        if: github.event_name == 'push' && steps.merged-pr.outputs.pr_number != ''
         uses: actions/github-script@v7
         with:
           script: |

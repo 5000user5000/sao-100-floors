@@ -1,3 +1,7 @@
+import { fallsSite, millSite, ridgeHeight } from './valley.js'
+import { beacon, keeperCrossing } from './lighthouse.js'
+export { lighthouseGround } from './lighthouse.js'
+import { cafeX, marketX } from './plaza.js'
 import { quayKit } from './assets/maritime/quay.js'
 import { fishingGear } from './assets/maritime/gear.js'
 import { stoneSteps } from './assets/architecture/stairs.js'
@@ -23,7 +27,7 @@ export function causeway(x, z) {
     v,
     deck,
     y: r < 9.6 ? 1.6 : deck(u),
-    inside: (u >= -0.6 && u <= 37 && Math.abs(v) < 1.52) || (r > 5.33 && r < 8.98),
+    inside: (u >= -0.6 && u <= 37 && Math.abs(v) < 1.52) || (r > 2.55 && r < 8.98),
   }
 }
 
@@ -89,7 +93,7 @@ export function buildCoast({
   gradeHill,
   texture,
   clearRock,
-  railGap,
+  modelsOnly = false,
 }) {
   const pi = Math.PI,
     { sin, cos, abs, hypot } = Math
@@ -635,6 +639,14 @@ export function buildCoast({
     if (detail) for (let i=0; i<9; i++) rand()
     plant(rose ? 'cherry' : 'oak',x,y,z,s * (detail ? 1.2 : 1.08))
   }
+  const foamClock = {value:0}, spray = []
+  const streams=cascades(T,scene,foamClock,twilight,noiseField)
+  // The turntable uses the same builders and atlas, with no surrounding town.
+  const { x: lx, z: lz } = beacon
+  const entrance = a => abs(a - beacon.angle) < 0.35
+  const light = (a, y, r) => [lx + r * sin(a), y, lz + r * cos(a)]
+  if (modelsOnly) return {house, frame, flush, lighthouse, watermill, emeraldFalls, buildCrossing, belvedere, rock}
+
   // Rows are staggered around lanes to keep the gate sightline open.
   for (let [i, z, y] of [
     [0, -16, 0],
@@ -660,47 +672,46 @@ export function buildCoast({
     flush()
   }
   for (let s of signs) {
-    for (let k = 0; k < 2; k++) house(s * (30 + k * 7.13), 0, -6.36, 6.4, 6, k + 2, -s * 0.19, true)
-    for (let k = 0; k < 3; k++) cypress(s * (28 + k * 4), 0, -2.31, 6 + k)
-    for (let j = 0; j < 5; j++) {
+    // Narrow the two end lots so the west row stops before Sunset Lane.
+    // Carry the easternmost lot over the rocks, clear of the market exit.
+    const firstLot = s < 0 ? 32.3 : 37
+    if (s > 0) box(0xd7af86, 42.3, -1.6, -6.36, 5, 3.2, 6.5)
+    for (let k = 0; k < 2; k++) {
+      const x = s * (firstLot + k * 5.3)
+      house(x, 0, -6.36, 4.55, 6, k + 2, -s * 0.035, true)
+    }
+    for (let k = 0; k < 3; k++) cypress(s * (firstLot - 1.25 + k * 4), 0, -2.31, 6 + k)
+    for (let j = 0; j < 2; j++) {
       let x = s * (48 + 11 * j),
         z = -14 - 3 * j
       hill(x, -5, z, 14, 10 + j * 2, 17)
-      if (s < 0 && j < 2) {
+      if (s < 0) {
         // Move the two old hillside houses behind the citrus grove.
         const rearX = -51.8 - j * 8.2
         box(0xd7af86, rearX, 4.03, -25.4, 7.8, 12.1, 7.5)
         house(rearX, 10.08, -25.4, 6, 5, 2, 0.14)
       } else house(x, 4 + j * 2, z, 6, 5, 2, -s * 0.72)
-      hill(x, -7, z - 36, 21, 24 + rand() * 12, 24)
     }
     flush()
   }
-  for (let j = 0; j < 10; j++) hill(-80 + 17 * j, -8, -78 + 12 * sin(j), 23, 25 + rand() * 17, 18)
   flush()
   // Across the bay, wrap the buildings around coves, leaving room for a ferry channel.
   for (let [cx, cz, rad, count] of [
     [-39, 89, 22, 6],
     [9, 92, 17, 5],
     [54, 92, 21, 6],
-    [-87, 45, 18, 5],
   ]) {
-    hill(cx, -6, cz, rad + 6, 14, rad + 5)
-    hill(cx + 3, -6, cz > 80 ? 115 : cz + 13, rad, 21 + rand() * 10, 18)
     for (let k = 0; k < count; k++) {
-      let a = pi + ((k + 0.5) / count - 0.5) * 2.44 + (cx === -87 ? -0.97 : 0)
+      let a = pi + ((k + 0.5) / count - 0.5) * 2.44
       let x = cx + sin(a) * rad,
         z = cz + cos(a) * rad
+      if (z > 80 || x < -52 || x > 52) continue
       const y = 1.1 + rand() * 1.5
       const { p, block, panel } = frame(x, y, z, a)
       block(0xd7af86, 0, -3.6, -1, 8.95, 7.12, 10)
       panel(2, 0xe2d2b7, 0, -5, 4.01, 8.95, 5)
       block(chalk, 0, -0.08, -0.91, 9.12, 0.24, 10.17)
       house(x, y, z, 6.3 + rand(), 4.9, pick([2, 2, 3]), a)
-      if (k % 2 === 0) {
-        const [hx, hy, hz] = p(1, 5.55, -8.51)
-        house(hx, hy, Math.min(hz, 85.6), 6.5, 5, 3, a - 0.14)
-      }
       cypress(...p(-3.81, -0.2, 2.94), 5 + rand() * 4)
       for (let j = -2; j < 3; j++) {
         cluster(j % 3 ? 'lemon' : 'pink', ...p(j * 2, 0.29, 4.26), 3.28, 2.39, a, 0.12)
@@ -881,18 +892,19 @@ export function buildCoast({
   belvedere(-12, 13, -55, 17, 4.34, true)
   belvedere(26, 13, -53, 14, 3.4, false)
   belvedere(-33, 8, -42, 15, 2.88, false)
-  belvedere(55, 11, 100, 13, 3.31, true)
-  belvedere(-40, 9, 92, 11, 2.78, false)
   flush()
   // The ring of the floor rests on paired stone abutments and an open spandrel truss.
-  const count = 28,
-    radius = 131,
+  // In the expansion the summit is 49.6 m high. Lift the complete truss,
+  // including its ornaments, and extend the piers down to the seabed.
+  const lift = 54,
+    count = 64,
+    radius = 364,
     L = 2 * radius * sin(pi / count)
   for (let i = 0; i < count; i++) {
     const a = (i * 2 * pi) / count,
       angle = a + pi / count,
       r = radius * cos(pi / count)
-    const { block, p } = frame(r * sin(angle), 0, r * cos(angle), angle)
+    const { block, p } = frame(r * sin(angle), lift, r * cos(angle), angle)
     const X = radius * sin(a),
       Z = radius * cos(a)
     for (let [width, y, h, c] of [
@@ -904,9 +916,11 @@ export function buildCoast({
       [2.86, 44.5, 2, teal],
       [2.4, 46, 0.52, honey],
     ]) {
-      cyl(X, y, Z, width, h, c)
+      cyl(X, y + lift, Z, width, h, c)
     }
-    obj(cone, teal, X, 48, Z, 2.7, 4, 2.7)
+    cyl(X, lift / 2, Z, 3.4, lift + 3, navy)
+    for (const h of [3, 26, 49]) cyl(X, h, Z, 3.72, 1.1, honey)
+    obj(cone, teal, X, 48 + lift, Z, 2.7, 4, 2.7)
     for (let y of [42.7, 44.4]) block(navy, 0, y, 0, L + 0.11, 0.61, 2.62)
     block(honey, 0, 45, 0, L + 0.13, 0.24, 2.93)
     function arc(j) {
@@ -916,7 +930,7 @@ export function buildCoast({
       rod(arc(j), arc(j + 1), 0.58, 0x2b5567)
       if (j % 2 === 0) {
         const [x, y, z] = arc(j)
-        cyl(x, (y + 42.6) * 0.5, z, 0.163, 42.6 - y, navy)
+        cyl(x, (y + lift + 42.6) * 0.5, z, 0.163, lift + 42.6 - y, navy)
       }
       const x = L * (j / 18 - 0.5),
         t = j % 2
@@ -930,7 +944,7 @@ export function buildCoast({
         const q = brace(k / 8),
           q1 = brace((k + 1) / 8)
         rod(q, q1, 0.187, navy)
-        if (k % 2 === 0) rod(p(end, q[1] + 1.3, -1.14), q1, 0.127, honey)
+        if (k % 2 === 0) rod(p(end, q[1] - lift + 1.3, -1.14), q1, 0.127, honey)
       }
       for (let j = 0; j < 7; j++) {
         const angle = ((j + 0.5) * pi) / 14
@@ -1054,8 +1068,8 @@ export function buildCoast({
 
   // The orchard wraps the square and follows the stairs above the shops.
   for (let [x, y, z, s] of [
-    [-26, 0, -0.85, 1.55],
-    [33.98, 0, 1.1, 1.87],
+    [-37, 0, -0.85, 1.55],
+    [36.4, 0, -1.1, 1.87],
     [-7.1, 0, -12.1, 1.69],
     [7.6, 0, -12.7, 1.68],
     [-18, 5, -22, 1.57],
@@ -1079,7 +1093,7 @@ export function buildCoast({
     }
   }
   for (let s of signs) {
-    for (let k = 0; k < 12; k++) {
+    for (let k = 0; k < 5; k++) {
       let x = (42 + k * 3.7) * s,
         z = -0.74 - k * 0.71
       const size = 2 + rand() * 3.9
@@ -1102,7 +1116,7 @@ export function buildCoast({
   }
   // Profile behind the distant arcade. Long, pale ridges keep the sea opening legible.
   for (let layer = 0; layer < 2; layer++) {
-    const radius = 164 + layer * 48
+    const radius = 354 + layer * 48
     function ridge(j, k) {
       let a = (j * 2 * pi) / 240
       let h =
@@ -1121,8 +1135,6 @@ export function buildCoast({
     }
     flush()
   }
-  const foamClock = { value: 0 }
-  const streams = cascades(T, scene, foamClock, twilight, noiseField)
   const mistMap = texture(128, (c) => {
     let g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
     g.addColorStop(0, '#ffffffdb')
@@ -1139,7 +1151,6 @@ export function buildCoast({
     side: T.DoubleSide,
     emissive: 0x4a5666,
   })
-  const spray = []
   function falls(x, z, a, h, w, source = 0, end = -1.13, lip = true) {
     const { p } = frame(x, source, z, a)
     const reach = h * 0.24 + 0.25
@@ -1163,48 +1174,41 @@ export function buildCoast({
         cluster(j === 2 ? 'pink' : 'grove', ...p(u - 0.56, y + 1.48, reach * 0.91), 2.21, 1.58, a, j * 0.17)
       }
       streams.drop((u, y, d) => p(u - ledge + 0.25, y, reach * 0.83 + d),
-        h * 0.34 + 0.19, end, w * 0.143, 2.62, z, true)
+        h * 0.34 + 0.19, end - source, w * 0.143, 2.62, z, true)
       for (const [offset, size] of [[-0.282, 0.71], [0.005, 0.91], [0.34, 0.57]]) {
         rock(...p(offset * w, h - size * 0.56, -0.17), size, 1, x + offset * 7)
-        rock(...p(offset * w, end - 0.17, reach * 1.23), size * 1.17, 0.94, z + offset * 4)
+        rock(...p(offset * w, end - source - 0.17, reach * 1.23), size * 1.17, 0.94, z + offset * 4)
       }
-      for (let j = -4; j <= 4; j++) {
-        const r = 1.53 + 0.48 * sin(j * 1.9 + x)
-        rock(...p(j * w / 8, h - 0.89, -5.31), r, 1.22, j)
-        cluster(j === 2 ? 'rose' : 'grove', ...p(j * w / 8, h + r - 0.13, -5.61), 3.68, 2.85, a, j * 0.15)
-      }
+      // Keep the footpath above Emerald Falls clear.
       seed = saved
-      streams.brook((u, t) => p(u * w, h + 0.04 * (1 - t), (t - 1) * 5.35), w, x + z)
+      streams.brook((u, t) => p(u * w, h + 0.04 * (1 - t), (t - 1) * 2.1), w, x + z)
     }
     for (let j = 0; j < (lip ? 14 : 4); j++) {
       const [x0, y0, z0] = p((rand() - 0.5) * w, end - source, reach + rand())
       spray.push({ x: x0, y: y0, z: z0, s: w * (0.18 + rand() * 0.19), seed: rand() * 19 })
     }
   }
-  function inlet(x, z, a, h, r) {
-    const { p } = frame(x, 0, z, a)
-    hill(...p(0, -6, -r * 0.83), r, h + 5, r)
-    for (let s of signs) {
-      for (let j = 0; j < 6; j++) {
-        const size = 2.56 + rand() * 2.64
-        let [u, v, q] = p(s * (r * 0.49 + rand() * 2.5), -1 + (h * j) / 6, 1.36 - j * 0.46)
-        rock(u, v, q, size, 1.59, rand() * pi)
-        for (let k = 0; k < 3; k++) {
-          let loc = p(s * (r * 0.56 + rand() * 1.54), v + size * 0.37 + k * 0.58, 3.76 - j * 0.37)
-          cluster(j % 3 === 2 ? 'rose' : 'grove', ...loc, 3.71, 3.31, a + k * 0.55, 0.28 * k)
-        }
-        if (j % 2 === 0) crown(u, v + size * 1.26, q, 1.52, j === 4, false)
+  function emeraldFalls() {
+    const [x, z, height] = fallsSite
+    const base = ridgeHeight(z)
+    for (const side of signs) {
+      for (let j = 0; j < 5; j++) {
+        const u = x + side * (5.8 + 0.9 * cos(j * 2.7 + side))
+        rock(u, base + 1.9 * j, z + 1.2, 2.35, 1.42, j)
+        if (j % 2 === 0) cluster(j === 2 && side < 0 ? 'pink' : 'grove',
+          u + side * 0.65, base + 2 + j * 1.9, z + 2.3, 3.2 + cos(j), 1.9, 0, 0)
+        const bank = 8.6 + j * 1.08
+        rock(x + side * bank, base + 5.2 - j * 1.15, z + 3.6 + j * 0.6, 3.3, 1.45, j + side)
       }
+      crown(x + side * 8.4, base + height - 0.9, z - 1, 1.15, side > 0, false)
     }
-    falls(x, z, a, h, r * 0.77)
+    falls(x, z + 0.32, 0, height + 0.2, 8, base, base - 0.74)
+    if (modelsOnly) streams.finish()
     flush()
   }
-  inlet(64, 3, -0.68, 14.32, 12.51)
-  inlet(-72, 18, 1.02, 19.67, 15.35)
-  inlet(87, 64, -1.85, 19.27, 15.33)
-  inlet(-64, 80, 2.19, 17.18, 15.33)
+  emeraldFalls()
 
-  // The seven arches and the keeper's island.
+  // The seven arches to the tidal lookout.
   const road = causeway(27, 6.4),
     axis = frame(27, 0, 6.4, road.a),
     along = axis.p
@@ -1262,20 +1266,14 @@ export function buildCoast({
           v = u + span / 8
         face(1, 0xffefd7, P(u, -0.3, k), P(v, -0.3, k), P(v, -0.09, k), P(u, -0.09, k))
         axis.block(chalk, (u + v) * 0.5, road.deck((u + v) * 0.5) - 0.104, k, span / 8 + 0.007, 0.172, 0.41)
-        // A district path may leave the causeway through an opening in one rail.
-        const open = railGap && railGap.side === s && u > railGap.from - 0.3 && u < railGap.to + 0.3
-        if (!open) axis.block(navy, u, road.deck(u) + 0.45, k, 0.079, 0.92, 0.078)
-        if (i > 0 && j === 2 && !open) {
+        axis.block(navy, u, road.deck(u) + 0.45, k, 0.079, 0.92, 0.078)
+        if (i > 0 && j === 2) {
           let t = u + 0.22
           cluster(i % 3 ? 'pink' : 'lemon', ...P(t, 0.36, k + 0.17 * s), 2.08, 1.72, road.a, 0.1)
           axis.block(0xae6441, t, road.deck(t) + 0.17, k + 0.198 * s, 1.45, 0.31, 0.36)
         }
       }
-      const cut = railGap && railGap.side === s && railGap.from < end && railGap.to > start
-      const runs = cut ? [[start, railGap.from], [railGap.to, end]].filter(([a, b]) => b - a > 0.05) : [[start, end]]
-      for (const [a, b] of runs)
-        for (let dy of [0.087, 0.71, 0.94]) rod(P(a, dy, k), P(b, dy, k), dy === 0.94 ? 0.057 : 0.043, dy === 0.94 ? honey : navy)
-      if (cut) for (const u of [railGap.from, railGap.to]) axis.block(navy, u, road.deck(u) + 0.45, k, 0.079, 0.92, 0.078)
+      for (let dy of [0.087, 0.71, 0.94]) rod(P(start, dy, k), P(end, dy, k), dy === 0.94 ? 0.057 : 0.043, dy === 0.94 ? honey : navy)
       swags(P(start, 2.32, k), P(end, 2.32, k), 0.53, 12, true)
     }
     for (let j = 0; j < 4; j++) {
@@ -1305,128 +1303,133 @@ export function buildCoast({
       rim(...along(x, y - 0.66, z + s * 0.401), 0.217, 0.04, navy, 0, road.a)
     }
   }
-  const light = (a, y, r) => [64 + r * sin(a), y, 30 + r * cos(a)]
-  function drum(y, h, r, R, id, tint, n = 48) {
-    for (let k = 0; k < n; k++) {
-      let a = (k * 2 * pi) / n,
-        b = a + (2 * pi) / n
-      face(id, tint, light(a, y, r), light(b, y, r), light(b, y + h, R), light(a, y + h, R), [0.83, 0.81, 1, 1])
-    }
-  }
-  cyl(64, 0.12, 30, 9.8, 2.92, 0xd3b899)
-  cyl(64, 1.544, 30, 9.53, 0.111, 0xf3dfc3)
-  drum(-1.65, 3.14, 9.97, 9.79, 2, chalk, 32)
-  // Carry the town square's mosaic around the keeper's gallery.
-  const pavingRing = new T.Mesh(new T.RingGeometry(5.41, 8.58, 96), new T.MeshLambertMaterial({ map: waves }))
-  pavingRing.rotation.x = -pi / 2
-  pavingRing.position.set(64, 1.609, 30)
-  pavingRing.receiveShadow = true
-  scene.add(pavingRing)
-  for (const r of [5.4, 8.59]) rim(64, 1.607, 30, r, 0.049, honey, pi / 2)
-  for (const side of signs) {
-    const angle = 20.5 * pi / 16 + side * 0.343
-    rod(light(angle, 4.3, 4.58), light(angle, 4.3, 5.36), 0.056, navy)
-    rod(light(angle, 4.03, 4.62), light(angle, 4.3, 5.16), 0.036, honey)
-    cyl(...light(angle, 4.16, 5.31), 0.033, 0.3, navy)
-    cyl(...light(angle, 3.8, 5.31), 0.15, 0.41, 0xffde91)
-    for (const h of [3.58, 4.02]) cyl(...light(angle, h, 5.31), 0.197, 0.065, navy)
-  }
-  for (let k = 0; k < 62; k++) {
-    let a = (k * pi) / 31
-    if (a > 3.8 && a < 4.47) continue
-    const v = rand(),
-      r = 9.87 + v
-    let [u, y, w] = light(a, 0, r)
-    leaf(
-      pick([0x95755c, 0xe1cdb2, 0xb6a39a, 0x9a8a82]),
-      u,
-      -0.8,
-      w,
-      1.1 + v,
-      1.26 + 2 * rand(),
-      1.91,
-      0.1,
-      a,
-      v * 0.4,
-    )
-    leaf(0x608544, ...light(a, 1.32, 9.47), 1.16, 0.72, 1.27, 0, a)
-    cluster(k % 3 ? 'lemon' : 'pink', ...light(a, 1.98, 9.51), 3.17, 2.65, a, rand() - 0.5)
-    if (k % 3 === 0) cluster('pink', ...light(a, 2.18, 9.51), 2.46, 2.43, a + 1.5, 0)
-    if (k % 4 === 0) leaf(0xc6aa8d, ...light(a, -1.08, r + 2), 1.72, 0.86, 1.45, 0, a)
-  }
-  // Limewashed cylindrical tower. Windows follow the taper and the bronze bands.
-  const stoneWhite = 0xfff4e2
-  const towerRadius = (t) => 4.96 - (t - 1.58) * 0.106
-  for (let j = 0; j < 3; j++) {
-    const y = 1.57 + j * 7.24
-    const r = towerRadius(y),
-      r1 = towerRadius(y + 7.24)
-    for (let k = 0; k < 32; k++) {
-      let a = (k * pi) / 16,
-        b = a + pi / 16
-      const pc = (angle, h) => light(angle, y + h, towerRadius(y + h))
-      const tint = pick([0xfff6e7, 0xfff4e4, 0xfff5e1])
-      face(0, tint, pc(a, 0), pc(b, 0), pc(b, 7.24), pc(a, 7.24), [0.87, 0.87, 1, 1])
-      if (k % 4 === 0) {
-        let f = a + pi / 32
-        const door = !j && k === 20
-        let h = door ? 0 : 1.64,
-          H = door ? 4.04 : 3.61
-        let left = f - (door ? 0.26 : 0.219),
-          right = f + (door ? 0.26 : 0.219)
-        function pane(u, v) {
-          return light(u, y + v, towerRadius(y + v) + 0.18)
-        }
-        face(door ? 9 : 5, stoneWhite, pane(left, h), pane(right, h), pane(right, h + H), pane(left, h + H))
-        for (let dy of [h, h + H])
-          box(
-            0xe4c69d,
-            ...light(f, y + dy, towerRadius(y + dy) + 0.13),
-            (door ? 0.58 : 0.49) * towerRadius(y),
-            0.17,
-            0.41,
-            0,
-            f,
-          )
+  flush()
+  const waveFlag = lighthouse()
+  function lighthouse() {
+    const doorIndex = 10
+    function drum(y, h, r, R, id, tint, n = 48) {
+      for (let k = 0; k < n; k++) {
+        let a = (k * 2 * pi) / n,
+          b = a + (2 * pi) / n
+        face(id, tint, light(a, y, r), light(b, y, r), light(b, y + h, R), light(a, y + h, R), [0.83, 0.81, 1, 1])
       }
     }
-    const crown = y + 7.24
-    const shelf = r1 + 0.94
-    for (let [dy, rad, h, c] of [
-      [-0.64, r1 + 0.22, 0.194, honey],
-      [-0.33, r1 + 0.47, 0.28, navy],
-      [-0.11, shelf, 0.29, 0xe5b26c],
-      [0.05, shelf + 0.03, 0.12, navy],
-    ]) {
-      cyl(64, crown + dy, 30, rad, h, c)
+    cyl(lx, 0.12, lz, 9.8, 2.92, 0xd3b899)
+    cyl(lx, 1.544, lz, 9.53, 0.111, 0xf3dfc3)
+    drum(-1.65, 3.14, 9.97, 9.79, 2, chalk, 32)
+    // Carry the town square's mosaic around the keeper's gallery.
+    const pavingRing = new T.Mesh(new T.RingGeometry(5.41, 8.58, 96), new T.MeshLambertMaterial({ map: waves }))
+    pavingRing.rotation.x = -pi / 2
+    pavingRing.position.set(lx, 1.609, lz)
+    pavingRing.receiveShadow = true
+    scene.add(pavingRing)
+    for (const r of [5.4, 8.59]) rim(lx, 1.607, lz, r, 0.049, honey, pi / 2)
+    for (const side of signs) {
+      const angle = (doorIndex + 0.5) * pi / 16 + side * 0.343
+      rod(light(angle, 4.3, 4.58), light(angle, 4.3, 5.36), 0.056, navy)
+      rod(light(angle, 4.03, 4.62), light(angle, 4.3, 5.16), 0.036, honey)
+      cyl(...light(angle, 4.16, 5.31), 0.033, 0.3, navy)
+      cyl(...light(angle, 3.8, 5.31), 0.15, 0.41, 0xffde91)
+      for (const h of [3.58, 4.02]) cyl(...light(angle, h, 5.31), 0.197, 0.065, navy)
     }
-    for (let k = 0; k < 40; k++) {
-      const a = (k * pi) / 20
-      cyl(...light(a, crown + 0.61, shelf - 0.082), 0.039, 1.06, navy)
-      if (k % 2 === 0) rod(light(a, crown - 1.18, r1 + 0.04), light(a, crown - 0.19, shelf - 0.058), 0.087, navy)
-      if (k % 5 === 0) ball(honey, ...light(a, crown + 1.26, shelf - 0.082), 0.101, 0.118, 0.101)
+    for (let k = 0; k < 62; k++) {
+      let a = (k * pi) / 31
+      if (entrance(a)) continue
+      const v = rand(),
+        r = 9.87 + v
+      let [u, y, w] = light(a, 0, r)
+      leaf(
+        pick([0x95755c, 0xe1cdb2, 0xb6a39a, 0x9a8a82]),
+        u,
+        -0.8,
+        w,
+        1.1 + v,
+        1.26 + 2 * rand(),
+        1.91,
+        0.1,
+        a,
+        v * 0.4,
+      )
+      leaf(0x608544, ...light(a, 1.32, 9.47), 1.16, 0.72, 1.27, 0, a)
+      cluster(k % 3 ? 'lemon' : 'pink', ...light(a, 1.98, 9.51), 3.17, 2.65, a, rand() - 0.5)
+      if (k % 3 === 0) cluster('pink', ...light(a, 2.18, 9.51), 2.46, 2.43, a + 1.5, 0)
+      if (k % 4 === 0) leaf(0xc6aa8d, ...light(a, -1.08, r + 2), 1.72, 0.86, 1.45, 0, a)
     }
-    for (let dy of [0.34, 0.76, 1.14])
-      rim(64, crown + dy, 30, shelf - 0.082, 0.054, dy === 1.14 ? honey : navy, pi / 2)
-  }
-  for (let i = 0; i < 3; i++) cyl(64, 1.73 + i * 0.25, 30, 5.26 - i * 0.092, 0.249, i === 1 ? navy : 0xe8c391)
-  cyl(64, 23.84, 30, 2.39, 0.76, navy)
-  cyl(64, 25.82, 30, 1.86, 3.24, 0xffcd6b)
-  for (let i = 0; i < 16; i++) {
-    let a = (i * pi) / 8
-    cyl(...light(a, 25.82, 2.14), 0.078, 3.29, navy)
-    rod(light(a, 27.65, 2.86), light(a, 29.32, 0.49), 0.056, honey)
-  }
-  for (let y of [24.29, 25.41, 26.31, 27.39]) rim(64, y, 30, 2.16, 0.079, navy, pi / 2)
-  cyl(64, 27.48, 30, 2.92, 0.31, navy)
-  drum(27.66, 1.68, 2.82, 0.43, 14, teal, 32)
-  cyl(64, 29.4, 30, 0.48, 0.37, honey)
-  cyl(64, 30.75, 30, 0.068, 2.56, navy)
-  ball(honey, 64, 32.05, 30, 0.117, 0.181, 0.117)
-  const waveFlag = guildPennant(T, scene, texture)
-  for (const y of [30, 31.87]) rim(64, y, 30, 0.091, 0.026, honey, pi / 2)
+    // Limewashed cylindrical tower. Windows follow the taper and the bronze bands.
+    const stoneWhite = 0xfff4e2
+    const towerRadius = (t) => 4.96 - (t - 1.58) * 0.106
+    for (let j = 0; j < 3; j++) {
+      const y = 1.57 + j * 7.24
+      const r = towerRadius(y),
+        r1 = towerRadius(y + 7.24)
+      for (let k = 0; k < 32; k++) {
+        let a = (k * pi) / 16,
+          b = a + pi / 16
+        const pc = (angle, h) => light(angle, y + h, towerRadius(y + h))
+        const tint = pick([0xfff6e7, 0xfff4e4, 0xfff5e1])
+        face(0, tint, pc(a, 0), pc(b, 0), pc(b, 7.24), pc(a, 7.24), [0.87, 0.87, 1, 1])
+        if ((k - doorIndex) % 4 === 0) {
+          let f = a + pi / 32
+          const door = !j && k === doorIndex
+          let h = door ? 0 : 1.64,
+            H = door ? 4.04 : 3.61
+          let left = f - (door ? 0.26 : 0.219),
+            right = f + (door ? 0.26 : 0.219)
+          function pane(u, v) {
+            return light(u, y + v, towerRadius(y + v) + 0.18)
+          }
+          face(door ? 9 : 5, stoneWhite, pane(left, h), pane(right, h), pane(right, h + H), pane(left, h + H))
+          for (let dy of [h, h + H])
+            box(
+              0xe4c69d,
+              ...light(f, y + dy, towerRadius(y + dy) + 0.13),
+              (door ? 0.58 : 0.49) * towerRadius(y),
+              0.17,
+              0.41,
+              0,
+              f,
+            )
+        }
+      }
+      const crown = y + 7.24
+      const shelf = r1 + 0.94
+      for (let [dy, rad, h, c] of [
+        [-0.64, r1 + 0.22, 0.194, honey],
+        [-0.33, r1 + 0.47, 0.28, navy],
+        [-0.11, shelf, 0.29, 0xe5b26c],
+        [0.05, shelf + 0.03, 0.12, navy],
+      ]) {
+        cyl(lx, crown + dy, lz, rad, h, c)
+      }
+      for (let k = 0; k < 40; k++) {
+        const a = (k * pi) / 20
+        cyl(...light(a, crown + 0.61, shelf - 0.082), 0.039, 1.06, navy)
+        if (k % 2 === 0) rod(light(a, crown - 1.18, r1 + 0.04), light(a, crown - 0.19, shelf - 0.058), 0.087, navy)
+        if (k % 5 === 0) ball(honey, ...light(a, crown + 1.26, shelf - 0.082), 0.101, 0.118, 0.101)
+      }
+      for (let dy of [0.34, 0.76, 1.14])
+        rim(lx, crown + dy, lz, shelf - 0.082, 0.054, dy === 1.14 ? honey : navy, pi / 2)
+    }
+    for (let i = 0; i < 3; i++) cyl(lx, 1.73 + i * 0.25, lz, 5.26 - i * 0.092, 0.249, i === 1 ? navy : 0xe8c391)
+    cyl(lx, 23.84, lz, 2.39, 0.76, navy)
+    cyl(lx, 25.82, lz, 1.86, 3.24, 0xffcd6b)
+    for (let i = 0; i < 16; i++) {
+      let a = (i * pi) / 8
+      cyl(...light(a, 25.82, 2.14), 0.078, 3.29, navy)
+      rod(light(a, 27.65, 2.86), light(a, 29.32, 0.49), 0.056, honey)
+    }
+    for (let y of [24.29, 25.41, 26.31, 27.39]) rim(lx, y, lz, 2.16, 0.079, navy, pi / 2)
+    cyl(lx, 27.48, lz, 2.92, 0.31, navy)
+    drum(27.66, 1.68, 2.82, 0.43, 14, teal, 32)
+    cyl(lx, 29.4, lz, 0.48, 0.37, honey)
+    cyl(lx, 30.75, lz, 0.068, 2.56, navy)
+    ball(honey, lx, 32.05, lz, 0.117, 0.181, 0.117)
+    const waveFlag = guildPennant(T, scene, texture, lx, lz)
+    for (const y of [30, 31.87]) rim(lx, y, lz, 0.091, 0.026, honey, pi / 2)
 
-  flush()
+    flush()
+    return waveFlag
+  }
 
   // Porcelain plaques and glass chimes on the quay. The signs are readable from both sides.
   function enamel(x, y, z, w, h, label, sub, yaw, light = false) {
@@ -1464,6 +1467,13 @@ export function buildCoast({
     plane.position.set(x, y, z)
     plane.rotation.y = yaw
     scene.add(plane)
+  }
+  const animateCrossing = buildCrossing()
+  function buildCrossing(part) {
+    return keeperCrossing({
+      part, T, scene, waves, twilight, face, flush, frame, stoneArch, enamel,
+      cyl, rod, obj, cone, ball, rim, leaf, cluster, chalk, honey, teal, navy,
+    })
   }
   const indigo = 0x204c77
   function curl(x, y, z, side, r, c) {
@@ -1573,7 +1583,6 @@ export function buildCoast({
           const h = southDeck - (j + 1) * (southDeck - 8) / 9
           block(chalk, s * (width / 2 + 0.2 + j * 0.4), h / 2 - y, 0, 0.4, h, 4.21)
         }
-        block(chalk, s * (width / 2 + 3.6), 8.39 - y, 0, 0.34, 0.8, 4.21)
       }
       const u = s * width * 0.397
       block(0xd6ba97, u, -(y + 2) * 0.5, 0, 2.18, y + 2, 5.91)
@@ -1704,78 +1713,88 @@ export function buildCoast({
   flush()
 
   // The spring hamlet's overshot wheel. Its axle is shared with the mill.
-  const mill = frame(55.5, 0, 4.66, -0.49)
-  const wheelRoot = new T.Group()
-  wheelRoot.position.set(...mill.p(0, 2.61, 1.44))
-  wheelRoot.rotation.y = -0.49
-  scene.add(wheelRoot)
-  const wheel = new T.Group()
-  wheelRoot.add(wheel)
-  const woodMat = new T.MeshLambertMaterial({ color: 0x914421 }),
-    bronzework = new T.MeshLambertMaterial({ color: honey })
-  const boards = new T.InstancedMesh(new T.BoxGeometry(), woodMat, 62)
-  const bolts = new T.InstancedMesh(new T.SphereGeometry(0.078, 7, 5), bronzework, 36)
-  const part = new T.Object3D()
-  let index = 0
-  for (let k = 0; k < 18; k++) {
-    let a = (k * pi) / 9
-    for (let s of signs) {
-      part.position.set(3.56 * cos(a), 3.56 * sin(a), s * 0.69)
-      part.scale.set(1, 1, 1)
-      part.updateMatrix()
-      bolts.setMatrixAt(2 * k + (s + 1) / 2, part.matrix)
-      part.position.set(1.79 * cos(a), 1.79 * sin(a), s * 0.55)
-      part.scale.set(3.34, 0.184, 0.192)
-      part.rotation.z = a
+  const wheel = watermill(millSite)
+  function watermill(site) {
+    const mill = frame(...site)
+    const millAngle = site[3]
+    const wheelRoot = new T.Group()
+    wheelRoot.position.set(...mill.p(0, 2.61, 1.44))
+    wheelRoot.rotation.y = millAngle
+    scene.add(wheelRoot)
+    const wheel = new T.Group()
+    wheelRoot.add(wheel)
+    const woodMat = new T.MeshLambertMaterial({ color: 0x914421 }),
+      bronzework = new T.MeshLambertMaterial({ color: honey })
+    const boards = new T.InstancedMesh(new T.BoxGeometry(), woodMat, 62)
+    const bolts = new T.InstancedMesh(new T.SphereGeometry(0.078, 7, 5), bronzework, 36)
+    const part = new T.Object3D()
+    let index = 0
+    for (let k = 0; k < 18; k++) {
+      let a = (k * pi) / 9
+      for (let s of signs) {
+        part.position.set(3.56 * cos(a), 3.56 * sin(a), s * 0.69)
+        part.scale.set(1, 1, 1)
+        part.updateMatrix()
+        bolts.setMatrixAt(2 * k + (s + 1) / 2, part.matrix)
+        part.position.set(1.79 * cos(a), 1.79 * sin(a), s * 0.55)
+        part.scale.set(3.34, 0.184, 0.192)
+        part.rotation.z = a
+        part.updateMatrix()
+        boards.setMatrixAt(index++, part.matrix)
+      }
+      part.position.set(3.81 * cos(a), 3.81 * sin(a), 0)
+      part.scale.set(0.764, 0.13, 1.67)
+      part.rotation.z = a - 0.13
       part.updateMatrix()
       boards.setMatrixAt(index++, part.matrix)
     }
-    part.position.set(3.81 * cos(a), 3.81 * sin(a), 0)
-    part.scale.set(0.764, 0.13, 1.67)
-    part.rotation.z = a - 0.13
-    part.updateMatrix()
-    boards.setMatrixAt(index++, part.matrix)
-  }
-  for (let i = 0; i < 8; i++) {
-    part.position.set(0, 0, 0)
-    part.scale.set(1, 0.96, 1.53)
-    part.rotation.z = (i * pi) / 16
-    part.updateMatrix()
-    boards.setMatrixAt(index++, part.matrix)
-  }
-  wheel.add(boards, bolts)
-  for (let s of signs)
-    for (let radius of [1.46, 3.47, 3.79]) {
-      const hoop = new T.Mesh(
-        new T.TorusGeometry(radius, radius === 3.47 ? 0.156 : 0.084, 6, 48),
-        radius === 3.47 ? woodMat : bronzework,
-      )
-      hoop.position.z = s * 0.562
-      wheel.add(hoop)
+    for (let i = 0; i < 8; i++) {
+      part.position.set(0, 0, 0)
+      part.scale.set(1, 0.96, 1.53)
+      part.rotation.z = (i * pi) / 16
+      part.updateMatrix()
+      boards.setMatrixAt(index++, part.matrix)
     }
-  const millY = 1.7
-  mill.block(0xdfc4a7, -2, -0.01, -3.3, 10.52, 3.42, 7.38)
-  mill.panel(2, 0xddc4ae, -2, -1.82, 0.41, 10.52, 3.54)
-  house(...mill.p(-2.25, millY, -3.68), 8.34, 5.36, 2, -0.49, true)
-  for (let s of signs) {
-    rod(mill.p(0, 2.61, 1.43), mill.p(0, 2.61, 1.43 + 1.8 * s), 0.334, navy)
-    rod(mill.p(1.37 * s, -1.3, 2.73), mill.p(0, 2.61, 2.73), 0.222, oak)
-  }
-  for (let u of [-6.95, -5.6, -4.11, 2.68])
-    cluster('pink', ...mill.p(u, millY + 0.29, 0.36), 2.44, 2.15, -0.49, 0.23)
-  mill.block(0xc3a176, 5.28, 6.87, 1.47, 6.86, 0.49, 1.26)
-  for (let dx of [3.04, 6.77]) {
+    wheel.add(boards, bolts)
+    for (let s of signs)
+      for (let radius of [1.46, 3.47, 3.79]) {
+        const hoop = new T.Mesh(
+          new T.TorusGeometry(radius, radius === 3.47 ? 0.156 : 0.084, 6, 48),
+          radius === 3.47 ? woodMat : bronzework,
+        )
+        hoop.position.z = s * 0.562
+        wheel.add(hoop)
+      }
+    const millY = 1.7
+    mill.block(0xdfc4a7, -2, -0.01, -3.3, 10.52, 3.42, 7.38)
+    mill.panel(2, 0xddc4ae, -2, -1.82, 0.41, 10.52, 3.54)
+    house(...mill.p(-2.25, millY, -3.68), 8.34, 5.36, 2, millAngle, true)
     for (let s of signs) {
-      mill.block(oak, dx, 2.8, 1.47 + 0.51 * s, 0.198, 7.88, 0.2)
-      for (let v of signs)
-        rod(mill.p(dx, 5.48, 1.47 + 0.51 * s), mill.p(dx + 1.14 * v, 6.73, 1.47 + 0.51 * s), 0.087, oak)
+      rod(mill.p(0, 2.61, 1.43), mill.p(0, 2.61, 1.43 + 1.8 * s), 0.334, navy)
+      rod(mill.p(1.37 * s, -1.3, 2.73), mill.p(0, 2.61, 2.73), 0.222, oak)
     }
-    for (let dz of [1.98, 0.96]) cluster('grove', ...mill.p(dx, 6.66, dz), 1.88, 1.52, -0.49, 0.11)
+    for (let u of [-6.95, -5.6, -4.11, 2.68])
+      cluster('pink', ...mill.p(u, millY + 0.29, 0.36), 2.44, 2.15, millAngle, 0.23)
+    mill.block(0xc3a176, 5.28, 6.87, 1.47, 6.86, 0.49, 1.26)
+    for (let dx of [3.04, 6.77]) {
+      for (let s of signs) {
+        mill.block(oak, dx, 2.8, 1.47 + 0.51 * s, 0.198, 7.88, 0.2)
+        for (let v of signs)
+          rod(mill.p(dx, 5.48, 1.47 + 0.51 * s), mill.p(dx + 1.14 * v, 6.73, 1.47 + 0.51 * s), 0.087, oak)
+      }
+      for (let dz of [1.98, 0.96]) cluster('grove', ...mill.p(dx, 6.66, dz), 1.88, 1.52, millAngle, 0.11)
+    }
+    // A stone intake at the upstream end supports the wooden millrace.
+    mill.block(0xc59e78, 8.52, 2.86, 1.47, 1.88, 8.34, 2.16)
+    for (const h of [0.25, 3.82, 6.8]) mill.block(chalk, 8.52, h, 1.47, 2.07, 0.23, 2.34)
+    mill.block(0x6cccc4, 8.52, 7.13, 1.47, 1.36, 0.12, 1.45)
+    mill.block(0x6cccc4, 5.28, 7.148, 1.47, 6.86, 0.066, 0.99)
+    for (let k of signs) mill.block(0x815535, 5.28, 7.21, 1.47 + 0.582 * k, 6.86, 0.54, 0.11)
+    const [mx, my, mz] = mill.p(2.03, 0, 1.38)
+    falls(mx, mz, millAngle - pi / 2, 2.37, 1.16, my + 4.84, my + 4.01, false)
+    if (modelsOnly) streams.finish()
+    return wheel
   }
-  mill.block(0x6cccc4, 5.28, 7.148, 1.47, 6.86, 0.066, 0.99)
-  for (let k of signs) mill.block(0x815535, 5.28, 7.21, 1.47 + 0.582 * k, 6.86, 0.54, 0.11)
-  const [mx, my, mz] = mill.p(2.03, 0, 1.38)
-  falls(mx, mz, -0.49 - pi / 2, 2.37, 1.16, 4.84, 4.01, false)
 
   // Glazed wave border around the mosaic and along the waterfront.
   const waveTile = texture(512, (c) => {
@@ -1825,7 +1844,7 @@ export function buildCoast({
   scene.add(walk)
   const trimMap = waveTile.clone()
   trimMap.repeat.set(6, 1)
-  for (let x of [-15, 17]) {
+  for (let x of [cafeX(-15), marketX(17)]) {
     const mat = new T.MeshLambertMaterial({ map: trimMap })
     const o = new T.Mesh(new T.PlaneGeometry(13, 0.37), mat)
     o.rotation.x = -pi / 2
@@ -1836,7 +1855,7 @@ export function buildCoast({
   // Handrails, ceramic thresholds and tiled cornices at the cafe's return walls.
   for (let s of signs) {
     const a = (s * pi) / 2,
-      x = -15 + 6.52 * s
+      x = cafeX(-15) + 6.52 * s
     const { p, block, panel } = frame(x, 0, -6.5, a)
     panel(0, 0xffecda, 0, 4.15, 0, 6.98, 3.39)
     for (let i = -1; i <= 1; i++) {
@@ -1848,7 +1867,7 @@ export function buildCoast({
       cluster(i === 1 ? 'lemon' : 'pink', ...p(u, 5.27, 0.32), 1.88, 1.06, a, 0.05)
     }
   }
-  for (let u of [-19.11, -15, -10.9]) {
+  for (let u of [-19.11, -15, -10.9].map(cafeX)) {
     for (let j = 0; j < 8; j++) {
       const x = u + (j - 3.5) * 0.402
       box(0xb37847, x, 7.37, -2.53, 0.092, 0.144, 0.36)
@@ -1857,7 +1876,7 @@ export function buildCoast({
     box(oak, u, 7.214, -2.51, 3.38, 0.112, 0.276)
   }
   // Fan lights in the market arcade and chimes beneath its iron canopy.
-  for (let x of [9, 25])
+  for (let x of [marketX(9), marketX(25)])
     for (let s of signs) {
       const { p, block } = frame(x, 3.54, -3, pi / 2)
       const q = 0.13 * s
@@ -1872,7 +1891,7 @@ export function buildCoast({
       }
     }
   for (let j = 0; j < 4; j++) {
-    const x = 11 + 4 * j
+    const x = marketX(11) + 4 * j
     for (let s of signs) {
       const dx = x + s * 1.24
       chime(dx, 2.49, 3.29, 0.56)
@@ -1923,243 +1942,11 @@ export function buildCoast({
     }
     for (let k = 0; k < 5; k++) rim(x, 0.046 * k, z, 0.274, 0.031, rope, pi / 2)
   }
-  // Frame the inlets outside the moving foam line.
-  for (let [x, z, a, h, w] of [
-    [64, 3, -0.68, 14.32, 12.51],
-    [-72, 18, 1.02, 19.67, 15.35],
-    [87, 64, -1.85, 19.27, 15.33],
-    [-64, 80, 2.19, 17.18, 15.33],
-  ]) {
-    const { p } = frame(x, 0, z, a)
-    for (let s of signs)
-      for (let j = 0; j < 7; j++) {
-        let u = s * (w * 0.52 + j * 0.72),
-          v = 4.23 + 0.87 * sin(j)
-        let [x0, y0, z0] = p(u, -1.12, v)
-        rock(x0, y0, z0, 1.52 + 0.73 * cos(j), 0.78 + rand() * 0.56, j)
-        if (j === 0 || j === 2 || j === 4) {
-          for (let k = 0; k < 4; k++)
-            cluster(
-              k === 2 ? 'pink' : 'grove',
-              x0 + 0.45 * sin(k),
-              1.12 + 0.851 * j + 0.453 * k,
-              z0 + 0.39 * cos(k),
-              2.83,
-              2.64,
-              a + 0.69 * k,
-              0.14,
-            )
-        }
-      }
-  }
-
   flush()
-  // Far side of the eastern cove. The terraces share their contours with
-  // the building foundations and the streams spilling from the long ledge.
-  const beforeHeadland = seed
-  seed = 6207
-  // The stream beds stay level across each ledge. Curve the two banks
-  // together between tiers and keep the cliff lip flush with the water.
-  const courses = [
-    { centres: [2, 3.7, 3.1, 4.8], widths: [2.4, 1.85, 2.1, 1.45] },
-    { centres: [18, 16.3, 17.8, 15.8], widths: [4.8, 3.8, 4.1, 3.1] },
-    { centres: [44, 46.2, 45, 43.6], widths: [3.4, 2.8, 2.1, 2.35] },
-  ]
-  const bed = (n, z) => courses.find(c => abs(z - c.centres[n]) < c.widths[n] * 0.5 + 2)
-  function levelBank(n, z) {
-    const tier = Math.min(n, 3)
-    const c = bed(tier, z)
-    if (!c) return z
-    const centre = c.centres[tier], r = c.widths[tier] * 0.5
-    return centre + (z - centre) * T.MathUtils.smoothstep(abs(z - centre), r + 0.5, r + 2)
-  }
-  const shelfEdge = (level, raw) => {
-    const z = levelBank(level, raw)
-    return (
-      90 +
-      7.7 * level +
-      3.66 * sin(0.137 * z + 0.21 * level) +
-      1.28 * cos(0.42 * z + 0.31 * level) +
-      0.69 * sin(z * 0.95)
-    )
-  }
-  const tiers = [-4.5, 5.8, 14.6, 23.5, 31.9]
-  const heightAt = (n, raw) => {
-    const z = levelBank(Math.max(n - 1, 0), raw)
-    const side = T.MathUtils.smoothstep(z, -22, -1) * (1 - T.MathUtils.smoothstep(z, 45, 66))
-    const roll = 1.9 * sin(z * 0.132 + 0.41 * n) + 1.49 * cos(z * 0.214 + 0.13 * n) + 0.053 * n * n * sin(0.61 * z)
-    return -4.5 + (tiers[n] + 4.5 + roll * n * 0.39) * side
-  }
-  for (let n = 0; n < 4; n++) {
-    const contour = (z, j) => {
-      const low = heightAt(n, z),
-        high = heightAt(n + 1, z)
-      const f = j / 7
-      const wear = (0.43 * sin(z * 3.17 + 0.5 * j) + 0.41 * cos(j * 2.22 - z * 0.94)) * sin(pi * f)
-      return [
-        shelfEdge(n, z) + f * 2 + wear,
-        low + (high - low) * f + sin(pi * f) * 0.62 * cos(0.7 * z + j * 0.68),
-        z,
-      ]
-    }
-    for (let i = 0; i < 74; i++) {
-      const z = i * 1.19 - 22,
-        next = z + 1.19
-      const c = pick([0x80695b, 0xb09582, 0x8f847d, 0x997a66, 0xb9a593, 0xa5a49e])
-      for (let j = 0; j < 7; j++) {
-        const top = j === 6 || (j === 5 && sin(i * 0.71) > 0.426)
-        const tint = top ? pick([0x6c9346, 0x476e36, 0x4e7e48]) : c
-        face(
-          top ? 15 : 11,
-          tint,
-          contour(z, j),
-          contour(next, j),
-          contour(next, j + 1),
-          contour(z, j + 1),
-          [0.79, 0.82, 0.98, 0.95],
-        )
-      }
-      const rear = (u) => [shelfEdge(n + 1, u) + 0.6, heightAt(n + 1, u), u]
-      face(15, 0x7c995a, contour(z, 7), contour(next, 7), rear(next), rear(z))
-      if (bed(n, z)) continue
-      if (i % 3 === 1) {
-        const [x, y, w] = contour(z, 6)
-        cluster('grove', x - 0.25, y + 0.66, w, 4.36, 3.48, -pi * 0.5, 0.13 * cos(i))
-      }
-      if (i % 2 === 0) {
-        const [x, y, w] = contour(z, 1)
-        rock(x - 0.035, y - 0.46, w, 1 + rand() * 1.27, 0.93, rand() * pi)
-      }
-    }
-    for (let z = -18 + n * 0.8; z < 61; z += 4.41 + rand() * 1.45) {
-      const high = heightAt(n + 1, z)
-      if (high < 1.85 || z > 53 || z < -10) continue
-      const x = shelfEdge(n, z) + 4.97 + 0.43 * sin(z * 2)
-      if (courses.some(c => abs(z - c.centres[n]) < 3.35 + c.widths[n] * 0.5)) continue
-      if (rand() < 0.225) {
-        cypress(x, high - 0.42, z, 3.94 + rand() * 4.33)
-        cluster('grove', x - 1.38, high + 0.66, z, 5.57, 3.33, -pi / 2, 0.1)
-        continue
-      }
-      const { p, panel } = frame(x, high, z, -pi / 2 + 0.18 * sin(z))
-      const width = 3.41 + rand() * 0.91,
-        w = width * 0.5,
-        d = 1.62,
-        stories = 1 + Math.floor(rand() * 2.48)
-      const pitch = 1.82 + 0.53 * rand(),
-        foundation = 0.22 + 0.94 * rand(),
-        h = stories * pitch + foundation
-      const wall = pick([0xffefdb, 0xe4d5b7, 0xfdf8e9, 0xe5c4a2, 0xf0b899]),
-        roof = pick([0xad5731, 0xca8965, 0x31706f, 0x6a8297])
-      for (let k = 0; k < 4; k++) {
-        const side = (j, y) => p(j === 0 || j === 3 ? -w : w, y, j < 2 ? d : -d)
-        face(
-          0,
-          wall,
-          side(k, -3.5),
-          side((k + 1) % 4, -3.5),
-          side((k + 1) % 4, h),
-          side(k, h),
-          [0.81, 0.94, 1, 0.93],
-        )
-      }
-      panel(1, 0xb69673, 0, 0, d + 0.042, width, foundation)
-      const shutters = pick([4, 5, 6, 7])
-      for (let k = 0; k < stories; k++) {
-        const y = foundation + k * pitch
-        for (let u of [-1.14, 0, 1.14]) {
-          panel(k === 0 && !u ? 9 : shutters, 0xfff8ea, u, y + 0.21, d + 0.056, 0.84, 1.39)
-          if ((k + n) % 2 === 1) panel(14, 0xf6dbae, u, y + 0.19, d + 0.116, 0.99, 0.147)
-        }
-        if (k === 0 && rand() > 0.63) {
-          for (let j = 0; j < 5; j++) {
-            const u = -w + 0.2 + width * j * 0.2
-            const v = u + 0.2 * width
-            face(
-              14,
-              j % 2 ? 0xe5aa39 : 0xfff4d3,
-              p(u, y + 1.74, d + 0.08),
-              p(v, y + 1.74, d + 0.08),
-              p(v, y + 1.27, d + 0.91),
-              p(u, y + 1.27, d + 0.91),
-            )
-          }
-        }
-      }
-      const ridge = 0.44 + rand() * 0.81
-      for (let s of signs) {
-        face(
-          3,
-          roof,
-          p(-w - 0.17, h, s * (d + 0.22)),
-          p(w + 0.17, h, s * (d + 0.22)),
-          p(w + 0.17, h + ridge, 0),
-          p(-w - 0.17, h + ridge, 0),
-        )
-        face(0, wall, p(s * w, h, d), p(s * w, h, -d), p(s * w, h + ridge, 0), p(s * w, h + ridge, 0))
-      }
-      if (rand() < 0.6) panel(14, 0xcdb69a, 1.22, h + 0.15, 0.22, 0.45, ridge + 0.58)
-      if (rand() < 0.57) cypress(...p(w + 0.5, -0.27, 1.25), 2.38 + rand() * 4.63)
-      cluster(rand() > 0.69 ? 'rose' : 'grove', ...p(-w + 0.32, 0.46, 2.1), 2.96, 2.78, -pi * 0.5, 0.24)
-      if (rand() > 0.42) cluster('grove', ...p(0.47, 0.14, 3.04), 3.96, 2.4, -pi * 0.5, 0.3)
-    }
-    for (const { centres, widths } of courses) {
-      const z = centres[n], w = widths[n]
-      const x = shelfEdge(n, z) + 2
-      const high = heightAt(n + 1, z) + 0.13
-      const low = n === 0 ? -1.13 : heightAt(n, centres[n - 1]) + 0.13
-      const reach = 3.45 + 0.37 * cos(z)
-      const { p } = frame(x, 0, z, -pi / 2)
-      streams.drop(p, high, low, w, reach, z, !n)
-      // Feed this lip from the foot of the next drop, or a spring at the ridge.
-      const next = Math.min(n + 1, 3)
-      const feed = shelfEdge(n + 1, centres[next]) - (n === 3 ? 0 : 1.45 + 0.37 * cos(centres[next]))
-      streams.brook((u, t) => {
-        const f = t * t * (3 - 2 * t)
-        const offset = centres[next] + (z - centres[next]) * f
-        const width = widths[next] + (w - widths[next]) * f
-        const bank = high + 0.075 * (1 - t)
-        return [feed + (x - feed) * t, bank, offset + u * width]
-      }, w, z)
-      for (const s of signs) {
-        const edge = (w * 0.5 + 0.61) * s
-        rock(...p(edge, high - 0.67, 0.03), 1.03, 1.05, z)
-        cluster('grove', ...p(edge + s, high + 0.56, -0.44), 2.8, 2.2, -pi / 2, 0.15)
-      }
-      for (let k = 0; k < 5; k++) {
-        const [a, b, c] = p((k / 5 - 0.4) * w, low, reach)
-        spray.push({ x: a, y: b, z: c, s: 0.53 * w, seed: z + 0.39 * k })
-      }
-    }
-    flush()
-  }
-  // Close the seaward terrace behind its roofline.
-  for (let z = -22; z < 65; z += 1.19) {
-    const summit = (u, f) => {
-      const r = shelfEdge(4, u) + 0.56
-      const base = heightAt(4, u)
-      const h =
-        base +
-        (6.1 + 4.73 * sin(0.24 * u) + 2.38 * cos(0.84 * u) + 1.91 * sin(1.45 * u)) *
-          sin(pi * f) *
-          T.MathUtils.smoothstep(base, 0, 20) -
-        (base + 4.5) * f ** 4
-      return [r + 12 * f, h, u]
-    }
-    for (let j = 0; j < 6; j++)
-      face(
-        j < 2 ? 15 : 11,
-        j < 2 ? 0x5a8245 : 0xa09285,
-        summit(z, j / 6),
-        summit(z + 1.19, j / 6),
-        summit(z + 1.19, (j + 1) / 6),
-        summit(z, (j + 1) / 6),
-      )
-  }
-  flush()
+  const beforeReef = seed
   for (let k = 0; k < 122; k++) {
     const a = (pi * k) / 61
-    if (a > 3.8 && a < 4.47) continue
+    if (entrance(a)) continue
     const r = 11.7 + rand() * 1.58,
       scale = 0.28 + rand() ** 2 * 0.87
     const [x, y, z] = light(a, -1.12 + rand() * 0.52, r)
@@ -2167,15 +1954,7 @@ export function buildCoast({
     if (k % 4 === 1) cluster('grove', x, y + scale * 0.77, z, scale * 1.76, scale * 1.63, a, 0.4)
   }
   flush()
-
-  for (let z = -10; z < 56; z += 1.73) {
-    const x = shelfEdge(4, z)
-    const y = heightAt(4, z)
-    if (y < 3 || bed(3, z)) continue
-    cluster('grove', x, y + 1.34, z, 6.03 + rand() * 2, 3.77 + rand() * 2, -pi / 2, 0.19)
-    if (rand() < 0.32) cypress(x + 0.87, y - 0.61, z, 4.14 + rand() * 3.28)
-  }
-  seed = beforeHeadland
+  seed = beforeReef
   streams.finish()
 
   const mistCloud = new T.InstancedMesh(new T.PlaneGeometry(1, 1), mist, spray.length)
@@ -2186,13 +1965,14 @@ export function buildCoast({
   const drop = new T.Object3D()
   // Builders shared with the outer districts; their random stream continues after the coast.
   animateCoast.kit = {
-    house, cypress, crown, frame, flush, solids, hills, plank, pile, crate, lobsterPot, lifeRing, waveTile,
+    house, belvedere, cypress, crown, frame, flush, solids, hills, plank, pile, crate, lobsterPot, lifeRing, waveTile,
     rock: (x, y, z, r, ratio, ang) => rock(x, y, z, r, ratio, ang, true),
   }
   return animateCoast
   function animateCoast(t, cam) {
     foamClock.value = t
     waveFlag(t)
+    if (animateCrossing) animateCrossing(t)
     wheel.rotation.z = -t * 0.31
     drop.quaternion.copy(cam.quaternion)
     for (let i = 0; i < spray.length; i++) {
