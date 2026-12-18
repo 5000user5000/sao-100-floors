@@ -101,8 +101,8 @@ def is_bool(v) -> bool:
     return isinstance(v, bool)
 
 
-def is_level_range(v) -> bool:           # "1-10"
-    m = re.fullmatch(r"(\d+)-(\d+)", v) if isinstance(v, str) else None
+def is_level_range(v) -> bool:           # "1-10" (ASCII digits only, bounded length)
+    m = re.fullmatch(r"([0-9]{1,9})-([0-9]{1,9})", v) if isinstance(v, str) else None
     return bool(m) and int(m.group(1)) <= int(m.group(2))
 
 
@@ -735,22 +735,46 @@ def _decode_source(raw: bytes, rel: str, diff: list[str]) -> str | None:
         return None
 
 
-def _scan_floor_fd(path: Path, floor: Floor) -> dict:
+def _first_symlink_ancestor(path: Path) -> str | None:
+    p = Path(os.path.abspath(str(path)))
+    cur = Path(p.anchor) if p.anchor else Path()
+    for part in p.parts[1:]:
+        cur = cur / part
+        try:
+            if cur.is_symlink():
+                return str(cur)
+        except OSError:
+            return str(cur)
+    return None
+
+
+def _scan_floor_fd(path: Path, floor: Floor, root: Path, rel_parts: list[str]) -> dict:
     """Read the floor tree from one opened floor descriptor; every nested open is descriptor-relative."""
     diff = floor.differences
     scan = {"readme": None, "env": None, "npcs": [], "quests": [], "passthrough": {}, "present": set()}
     try:
-        root_fd = os.open(path.parent, OPEN_DIR_FLAGS)
+        root_fd = os.open(root, OPEN_DIR_FLAGS)
     except OSError as e:
         diff.append(f"{CONVERTER_LIMIT} {path.name}: cannot be opened ({e.strerror or type(e).__name__})")
         return scan
+    cur_fd = root_fd
+    opened: list[int] = []
     try:
         try:
-            floor_fd = os.open(path.name, OPEN_DIR_FLAGS, dir_fd=root_fd)
+            for part in rel_parts[:-1]:
+                next_fd = os.open(part, OPEN_DIR_FLAGS, dir_fd=cur_fd)
+                opened.append(next_fd)
+                cur_fd = next_fd
+            if rel_parts:
+                floor_fd = os.open(rel_parts[-1], OPEN_DIR_FLAGS, dir_fd=cur_fd)
+            else:
+                floor_fd = os.open(".", OPEN_DIR_FLAGS, dir_fd=cur_fd)
         except OSError as e:
             diff.append(f"{CONVERTER_LIMIT} {path.name}: cannot be opened ({e.strerror or type(e).__name__})")
             return scan
     finally:
+        for fd in reversed(opened):
+            os.close(fd)
         os.close(root_fd)
     try:
         try:
@@ -936,18 +960,28 @@ def _scan_floor_path(path: Path, floor: Floor) -> dict:
     return scan
 
 
-def read_floor(path: Path) -> Floor:
+def read_floor(path: Path, root: Path | None = None) -> Floor:
     """Read one floor; `differences` holds only blocking errors. Extra files/fields go to `extras`."""
     floor = Floor(name=path.name, path=path)
     diff = floor.differences
     m = FLOOR_DIR.match(path.name)
     if not m:
         diff.append(f"{SOURCE_CONTRACT} {path.name}: the directory name must be floor-NNN")
+    root = Path(root) if root is not None else path.parent
+    bad_ancestor = _first_symlink_ancestor(root) or _first_symlink_ancestor(path)
+    if bad_ancestor:
+        diff.append(f"{CONVERTER_LIMIT} {path.name}: symlink in source path ancestor {bad_ancestor}")
+        return floor
     if path.is_symlink() or not path.is_dir():
         diff.append(f"{SOURCE_CONTRACT} {path.name}: must be a directory, not a link")
         return floor
+    try:
+        rel_parts = list(path.relative_to(root).parts)
+    except ValueError:
+        diff.append(f"{SOURCE_CONTRACT} {path.name}: is outside the trusted floors root {root}")
+        return floor
 
-    scan = _scan_floor_fd(path, floor) if HAVE_DIR_FD else _scan_floor_path(path, floor)
+    scan = _scan_floor_fd(path, floor, root, rel_parts) if HAVE_DIR_FD else _scan_floor_path(path, floor)
     floor.passthrough.update(scan["passthrough"])
 
     if scan["readme"] is not None:
@@ -1187,7 +1221,14 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
         errors.append(f"{SEED_REQUIRED} {rel}: NPC 沒有結構化 knowledge_scope.does_not_know；"
                       "請層主在新格式的 NPC 卡加上這個欄位")
 
-    boundaries = _text_list(persona_src.get("boundaries")) if "boundaries" in persona_src else []
+    boundaries: list[str] = []
+    if "boundaries" in persona_src:
+        raw_boundaries = persona_src.get("boundaries")
+        if isinstance(raw_boundaries, list) and all(is_text(x) for x in raw_boundaries):
+            boundaries = list(raw_boundaries)
+        elif raw_boundaries is not None:
+            errors.append(f"{SOURCE_CONTRACT} {rel}: persona.boundaries must be a list of text; "
+                          "mapping/structured shapes cannot be converted losslessly")
 
     routine_src = persona_src.get("daily_routine")
     routine: dict[str, str] = {}
@@ -1367,16 +1408,20 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
     if title:
         out_meta["title"] = title
 
+    type_texts = {}
+    for candidate in ("quest_type", "type"):
+        if candidate in meta:
+            if not is_text(meta.get(candidate)):
+                errors.append(f"{SOURCE_CONTRACT} {rel}: {candidate} must be text")
+            else:
+                type_texts[candidate] = meta[candidate]
     type_key = "quest_type" if "quest_type" in meta else ("type" if "type" in meta else None)
     type_raw = meta.get(type_key) if type_key else None
     mapped_type = None
-    if type_key:
-        if not is_text(type_raw):
-            errors.append(f"{SOURCE_CONTRACT} {rel}: {type_key} must be text")
-        else:
-            mapped_type = map_quest_type(type_raw)
-            if mapped_type:
-                out_meta["type"] = mapped_type
+    if type_key and is_text(type_raw):
+        mapped_type = map_quest_type(type_raw)
+        if mapped_type:
+            out_meta["type"] = mapped_type
 
     env_zone = floor.env.get("zone_id") if isinstance(floor.env, dict) else None
     if "zone_id" in meta:
@@ -1398,7 +1443,7 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
         raw_level = meta.get("recommended_level")
         if is_int(raw_level) and raw_level >= 0:
             out_meta["recommended_level"] = raw_level
-        elif isinstance(raw_level, str) and re.fullmatch(r"[0-9]+", raw_level.strip()):
+        elif isinstance(raw_level, str) and re.fullmatch(r"[0-9]{1,9}", raw_level.strip()):
             out_meta["recommended_level"] = int(raw_level.strip())
         else:
             errors.append(f"{SOURCE_CONTRACT} {rel}: recommended_level must be an ASCII integer >= 0")
@@ -1451,6 +1496,10 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
     fm_extra = {k: v for k, v in meta.items() if k not in used}
     if type_key and not mapped_type and type_raw is not None:
         fm_extra[type_key] = type_raw
+    if "type" in type_texts and type_key == "quest_type":
+        fm_extra["type"] = type_texts["type"]
+    if "quest_type" in type_texts and type_key == "type":
+        fm_extra["quest_type"] = type_texts["quest_type"]
     if fm_extra:
         extra["frontmatter"] = fm_extra
     _add_extras(floor, rel, extra)
@@ -1716,108 +1765,368 @@ def _open_parent_dir(out: Path):
     return os.open(out.parent, OPEN_DIR_FLAGS)
 
 
-def _move_name(src_name: str, dst_name: str, out: Path, parent_fd) -> None:
-    if HAVE_DIR_FD and parent_fd is not None:
-        os.replace(src_name, dst_name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
-    else:
-        os.replace(out.parent / src_name, out.parent / dst_name)
-
-
 def _marker_in_dir(root: Path) -> bool:
     marker = root / MARKER
     return marker.is_file() and not marker.is_symlink()
 
 
-def _backup_state(backup_name: str, backup_path: Path, parent_fd):
-    st = (os.stat(backup_name, dir_fd=parent_fd, follow_symlinks=False)
-          if HAVE_DIR_FD and parent_fd is not None else os.lstat(backup_path))
-    return (st.st_dev, st.st_ino), stat.S_ISDIR(st.st_mode), _marker_in_dir(backup_path), _tree_fingerprint(backup_path)
+def _fd_tree_fingerprint(root_fd: int) -> tuple:
+    items = []
+
+    def walk(fd: int, prefix: str) -> None:
+        for name in sorted(os.listdir(fd)):
+            st = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            rel = f"{prefix}{name}"
+            items.append((rel, stat.S_IFMT(st.st_mode), st.st_size, st.st_mtime_ns, st.st_ino))
+            if stat.S_ISDIR(st.st_mode):
+                child_fd = os.open(name, OPEN_DIR_FLAGS, dir_fd=fd)
+                try:
+                    walk(child_fd, rel + "/")
+                finally:
+                    os.close(child_fd)
+
+    walk(root_fd, "")
+    items.sort(key=lambda item: item[0])
+    return tuple(items)
 
 
-def replace_out(temp: Path, out: Path, expected: OutTarget | None):
-    """Swap the completed temporary pack into place. `expected` is required: the snapshot returned by check_out
-    (or None only when the path was validated as absent). Returns a backup-cleanup warning after a successful
-    commit; raises OutputCommitError/UnsafeOutput without deleting unverified data when anything disagrees."""
-    parent_fd = None
+def _fd_marker(root_fd: int) -> bool:
     try:
-        parent_fd = _open_parent_dir(out)
-        if expected is None:
-            if os.path.lexists(out):
-                raise UnsafeOutput(f"{out} appeared before replacement; refusing to replace an unvalidated path")
+        st = os.stat(MARKER, dir_fd=root_fd, follow_symlinks=False)
+        return stat.S_ISREG(st.st_mode)
+    except OSError:
+        return False
+
+
+def _delete_tree_fd(fd: int) -> None:
+    for name in sorted(os.listdir(fd)):
+        st = os.stat(name, dir_fd=fd, follow_symlinks=False)
+        if stat.S_ISDIR(st.st_mode):
+            child_fd = os.open(name, OPEN_DIR_FLAGS, dir_fd=fd)
             try:
-                if HAVE_DIR_FD and parent_fd is not None and temp.parent.resolve() == out.parent.resolve():
-                    os.replace(temp.name, out.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+                _delete_tree_fd(child_fd)
+            finally:
+                os.close(child_fd)
+            os.rmdir(name, dir_fd=fd)
+        else:
+            os.unlink(name, dir_fd=fd)
+
+
+def _validate_out_snapshot(out: Path, expected: OutTarget | None) -> None:
+    if expected is None:
+        if os.path.lexists(out):
+            raise UnsafeOutput(f"{out} appeared before replacement; refusing to replace an unvalidated path")
+        return
+    if out.is_symlink() or not os.path.lexists(out):
+        raise UnsafeOutput(f"{out} is no longer the validated output directory")
+    if _dir_identity(out) != expected.identity:
+        raise UnsafeOutput(f"{out} changed identity before replacement")
+    if _tree_fingerprint(out) != expected.fingerprint:
+        raise UnsafeOutput(f"{out} contents changed before replacement; refusing to replace it")
+    if expected.marker and not _marker_in_dir(out):
+        raise UnsafeOutput(f"{out} lost its converter marker before replacement")
+
+
+class PackTransaction:
+    """A private mode-0700 transaction directory holding the staging pack and the moved old output."""
+
+    def __init__(self, parent: Path, create_staging: bool = True):
+        self.parent = parent
+        self.root = Path(tempfile.mkdtemp(prefix=".cardinal-txn-", dir=parent))
+        try:
+            os.chmod(self.root, 0o700)
+        except OSError:
+            pass
+        self.parent_fd = os.open(parent, OPEN_DIR_FLAGS) if HAVE_DIR_FD else None
+        self.root_fd = os.open(self.root, OPEN_DIR_FLAGS) if HAVE_DIR_FD else None
+        self.staging_path = self.root / "pack"
+        self.backup_path = self.root / "old"
+        self.staging_fd = None
+        self.staging_identity = None
+        self.staging_fp = None
+        self.backup_fd = None
+        self.installed = False
+        if create_staging:
+            if HAVE_DIR_FD and self.root_fd is not None:
+                os.mkdir("pack", 0o700, dir_fd=self.root_fd)
+                self.staging_fd = os.open("pack", OPEN_DIR_FLAGS, dir_fd=self.root_fd)
+            else:
+                self.staging_path.mkdir(mode=0o700)
+            st = os.fstat(self.staging_fd) if self.staging_fd is not None else os.lstat(self.staging_path)
+            self.staging_identity = (st.st_dev, st.st_ino)
+
+    def adopt_path(self, temp: Path) -> None:
+        if HAVE_DIR_FD and self.root_fd is not None and temp.parent.resolve() == self.parent.resolve():
+            os.replace(temp.name, "pack", src_dir_fd=self.parent_fd, dst_dir_fd=self.root_fd)
+            self.staging_fd = os.open("pack", OPEN_DIR_FLAGS, dir_fd=self.root_fd)
+        else:
+            os.replace(temp, self.staging_path)
+            if HAVE_DIR_FD and self.root_fd is not None:
+                self.staging_fd = os.open("pack", OPEN_DIR_FLAGS, dir_fd=self.root_fd)
+        st = os.fstat(self.staging_fd) if self.staging_fd is not None else os.lstat(self.staging_path)
+        self.staging_identity = (st.st_dev, st.st_ino)
+
+    def snapshot_staging(self) -> None:
+        if HAVE_DIR_FD and self.staging_fd is not None:
+            st = os.fstat(self.staging_fd)
+            if (st.st_dev, st.st_ino) != self.staging_identity:
+                raise UnsafeOutput("staging directory identity changed while building")
+            st2 = os.stat("pack", dir_fd=self.root_fd, follow_symlinks=False)
+            if not stat.S_ISDIR(st2.st_mode) or (st2.st_dev, st2.st_ino) != self.staging_identity:
+                raise UnsafeOutput("staging directory was replaced before audit")
+            self.staging_fp = _fd_tree_fingerprint(self.staging_fd)
+        else:
+            st = os.lstat(self.staging_path)
+            if not stat.S_ISDIR(st.st_mode) or (st.st_dev, st.st_ino) != self.staging_identity:
+                raise UnsafeOutput("staging directory was replaced before audit")
+            self.staging_fp = _tree_fingerprint(self.staging_path)
+
+    def verify_staging(self) -> None:
+        if HAVE_DIR_FD and self.staging_fd is not None:
+            st = os.fstat(self.staging_fd)
+            if (st.st_dev, st.st_ino) != self.staging_identity:
+                raise UnsafeOutput("temporary pack descriptor no longer matches the audited staging directory")
+            try:
+                st2 = os.stat("pack", dir_fd=self.root_fd, follow_symlinks=False)
+            except OSError as e:
+                raise UnsafeOutput(f"temporary pack path cannot be verified ({e.strerror or type(e).__name__})") from e
+            if not stat.S_ISDIR(st2.st_mode) or (st2.st_dev, st2.st_ino) != self.staging_identity:
+                raise UnsafeOutput("temporary pack was replaced after audit; refusing to commit")
+            if self.staging_fp is not None and _fd_tree_fingerprint(self.staging_fd) != self.staging_fp:
+                raise UnsafeOutput("temporary pack contents changed after audit; refusing to commit")
+        else:
+            st = os.lstat(self.staging_path)
+            if not stat.S_ISDIR(st.st_mode) or (st.st_dev, st.st_ino) != self.staging_identity:
+                raise UnsafeOutput("temporary pack was replaced after audit; refusing to commit")
+            if self.staging_fp is not None and _tree_fingerprint(self.staging_path) != self.staging_fp:
+                raise UnsafeOutput("temporary pack contents changed after audit; refusing to commit")
+
+    def _staging_path_identity(self):
+        if HAVE_DIR_FD and self.root_fd is not None:
+            st = os.stat("pack", dir_fd=self.root_fd, follow_symlinks=False)
+        else:
+            st = os.lstat(self.staging_path)
+        return (st.st_dev, st.st_ino), stat.S_ISDIR(st.st_mode)
+
+    def _remove_known_staging(self) -> str | None:
+        """Clean staging only if it is still the exact object created here; never remove a replacement."""
+        try:
+            identity, is_dir = self._staging_path_identity()
+        except OSError as e:
+            return f"staging cleanup skipped: cannot inspect temporary pack ({e.strerror or type(e).__name__})"
+        if not is_dir or identity != self.staging_identity:
+            return f"staging cleanup skipped: temporary pack was replaced and left at {self.staging_path}"
+        if self.staging_fp is not None:
+            current_fp = _fd_tree_fingerprint(self.staging_fd) if HAVE_DIR_FD and self.staging_fd is not None \
+                else _tree_fingerprint(self.staging_path)
+            if current_fp != self.staging_fp:
+                return f"staging cleanup skipped: temporary pack contents changed and were left at {self.staging_path}"
+        try:
+            if HAVE_DIR_FD and self.staging_fd is not None:
+                _delete_tree_fd(self.staging_fd)
+                os.rmdir("pack", dir_fd=self.root_fd)
+            else:
+                shutil.rmtree(self.staging_path)
+        except OSError as e:
+            return f"staging cleanup failed: {e}; left at {self.staging_path}"
+        return None
+
+    def _remove_backup_safely(self, backup_fp: tuple) -> str | None:
+        """Delete the moved old output only after re-checking the exact inode and contents at cleanup time."""
+        try:
+            if HAVE_DIR_FD and self.root_fd is not None:
+                st = os.stat("old", dir_fd=self.root_fd, follow_symlinks=False)
+                if not stat.S_ISDIR(st.st_mode) or (st.st_dev, st.st_ino) != self._backup_identity:
+                    return (f"new output is active at {self._out}; backup changed after verification and was left "
+                            f"untouched at {self.backup_path}")
+                if self.backup_fd is not None:
+                    fst = os.fstat(self.backup_fd)
+                    if (fst.st_dev, fst.st_ino) != self._backup_identity:
+                        return (f"new output is active at {self._out}; backup descriptor changed and was left "
+                                f"untouched at {self.backup_path}")
+                    if _fd_tree_fingerprint(self.backup_fd) != backup_fp:
+                        return (f"new output is active at {self._out}; backup contents changed after verification "
+                                f"and were left untouched at {self.backup_path}")
+                # Re-stat the path immediately before deleting via the held descriptor.
+                st2 = os.stat("old", dir_fd=self.root_fd, follow_symlinks=False)
+                if (st2.st_dev, st2.st_ino) != self._backup_identity:
+                    return (f"new output is active at {self._out}; backup path changed before cleanup and was "
+                            f"left untouched at {self.backup_path}")
+                _delete_tree_fd(self.backup_fd)
+                try:
+                    st3 = os.stat("old", dir_fd=self.root_fd, follow_symlinks=False)
+                except OSError:
+                    st3 = None
+                if st3 is not None and (st3.st_dev, st3.st_ino) != self._backup_identity:
+                    return (f"new output is active at {self._out}; backup path was replaced during cleanup and "
+                            f"the replacement was left untouched at {self.backup_path}")
+                if st3 is not None:
+                    os.rmdir("old", dir_fd=self.root_fd)
+            else:
+                st = os.lstat(self.backup_path)
+                if not stat.S_ISDIR(st.st_mode) or (st.st_dev, st.st_ino) != self._backup_identity:
+                    return (f"new output is active at {self._out}; backup changed after verification and was left "
+                            f"untouched at {self.backup_path}")
+                if _tree_fingerprint(self.backup_path) != backup_fp:
+                    return (f"new output is active at {self._out}; backup contents changed after verification "
+                            f"and were left untouched at {self.backup_path}")
+                shutil.rmtree(self.backup_path)
+        except OSError as e:
+            return (f"new output is active at {self._out}, but the old-output backup could not be removed and "
+                    f"remains at {self.backup_path}: {e}")
+        return None
+
+    def commit(self, out: Path, expected: OutTarget | None):
+        self._out = out
+        self.verify_staging()
+        _validate_out_snapshot(out, expected)
+        if expected is None:
+            try:
+                if HAVE_DIR_FD and self.parent_fd is not None and self.root_fd is not None:
+                    os.replace("pack", out.name, src_dir_fd=self.root_fd, dst_dir_fd=self.parent_fd)
                 else:
-                    os.replace(temp, out)
+                    os.replace(self.staging_path, out)
             except OSError as e:
                 raise OutputCommitError(f"could not install new output: {e}; existing output is unchanged") from e
-            return None
+            self.installed = True
+            return self._close_success(no_backup=True)
 
-        if out.is_symlink() or not os.path.lexists(out):
-            raise UnsafeOutput(f"{out} is no longer the validated output directory")
-        if _dir_identity(out) != expected.identity:
-            raise UnsafeOutput(f"{out} changed identity before replacement")
-        if _tree_fingerprint(out) != expected.fingerprint:
-            raise UnsafeOutput(f"{out} contents changed before replacement; refusing to replace it")
-        if expected.marker and not _marker_in_dir(out):
-            raise UnsafeOutput(f"{out} lost its converter marker before replacement")
-
-        backup_dir = Path(tempfile.mkdtemp(prefix=".cardinal-backup-", dir=out.parent))
-        backup_dir.rmdir()
-        backup_name = backup_dir.name
-        backup_path = out.parent / backup_name
+        backup_name = "old"
+        self._backup_identity = expected.identity
         try:
-            _move_name(out.name, backup_name, out, parent_fd)
+            if HAVE_DIR_FD and self.parent_fd is not None and self.root_fd is not None:
+                os.replace(out.name, backup_name, src_dir_fd=self.parent_fd, dst_dir_fd=self.root_fd)
+            else:
+                os.replace(out, self.backup_path)
         except OSError as e:
             raise OutputCommitError(f"could not move existing output aside: {e}; {out} is unchanged") from e
 
-        # Inspect the object that was actually moved. Nothing is deleted until identity, marker and contents match.
-        mismatch = None
         try:
-            identity, is_dir, marker, fingerprint = _backup_state(backup_name, backup_path, parent_fd)
-            if not is_dir or identity != expected.identity:
-                mismatch = "moved object identity does not match the validated target"
-            elif expected.marker and not marker:
-                mismatch = "moved object lost its converter marker"
-            elif fingerprint != expected.fingerprint:
-                mismatch = "moved object contents changed after validation"
+            if HAVE_DIR_FD and self.root_fd is not None:
+                self.backup_fd = os.open(backup_name, OPEN_DIR_FLAGS, dir_fd=self.root_fd)
+                st = os.fstat(self.backup_fd)
+                ident = (st.st_dev, st.st_ino)
+                marker = _fd_marker(self.backup_fd)
+                fp = _fd_tree_fingerprint(self.backup_fd)
+                is_dir = stat.S_ISDIR(st.st_mode)
+            else:
+                st = os.lstat(self.backup_path)
+                ident = (st.st_dev, st.st_ino)
+                marker = _marker_in_dir(self.backup_path)
+                fp = _tree_fingerprint(self.backup_path)
+                is_dir = stat.S_ISDIR(st.st_mode)
         except OSError as e:
-            mismatch = f"cannot inspect moved object ({e.strerror or type(e).__name__})"
+            self._restore_backup(out)
+            raise OutputCommitError(f"cannot inspect moved old output: {e}; old output restored") from e
+        mismatch = None
+        if not is_dir or ident != expected.identity:
+            mismatch = "moved object identity does not match the validated target"
+        elif expected.marker and not marker:
+            mismatch = "moved object lost its converter marker"
+        elif fp != expected.fingerprint:
+            mismatch = "moved object contents changed after validation"
         if mismatch:
-            try:
-                _move_name(backup_name, out.name, out, parent_fd)
-            except OSError as restore_error:
-                raise OutputCommitError(
-                    f"post-move verification failed ({mismatch}); safe restore also failed ({restore_error}); "
-                    f"the moved data remains at {backup_path}") from restore_error
+            self._restore_backup(out)
             raise OutputCommitError(f"post-move verification failed ({mismatch}); old output restored")
 
         try:
-            if HAVE_DIR_FD and parent_fd is not None and temp.parent.resolve() == out.parent.resolve():
-                os.replace(temp.name, out.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
-            else:
-                os.replace(temp, out)
-        except OSError as e:
-            try:
-                _move_name(backup_name, out.name, out, parent_fd)
-            except OSError as restore_error:
-                raise OutputCommitError(
-                    f"could not install new output: {e}; safe restore also failed ({restore_error}); "
-                    f"the old output remains at {backup_path}") from e
-            raise OutputCommitError(f"could not install new output: {e}; old output restored") from e
+            self.verify_staging()
+        except Exception:
+            self._restore_backup(out)
+            raise
 
         try:
-            if backup_path.is_dir() and not backup_path.is_symlink():
-                shutil.rmtree(backup_path)
+            if HAVE_DIR_FD and self.parent_fd is not None and self.root_fd is not None:
+                os.replace("pack", out.name, src_dir_fd=self.root_fd, dst_dir_fd=self.parent_fd)
             else:
-                backup_path.unlink()
+                os.replace(self.staging_path, out)
         except OSError as e:
-            return (f"new output is active at {out}, but the old-output backup could not be removed and "
-                    f"remains at {backup_path}: {e}")
+            self._restore_backup(out)
+            raise OutputCommitError(f"could not install new output: {e}; old output restored") from e
+        self.installed = True
+
+        warning = self._remove_backup_safely(fp)
+        try:
+            if HAVE_DIR_FD and self.root_fd is not None and warning is None:
+                try:
+                    os.rmdir(self.root.name, dir_fd=self.parent_fd)
+                except OSError:
+                    pass
+            elif warning is None:
+                try:
+                    self.root.rmdir()
+                except OSError:
+                    pass
+        finally:
+            self._close_fds(keep_root=warning is not None)
+        return warning
+
+    def _restore_backup(self, out: Path) -> None:
+        try:
+            if HAVE_DIR_FD and self.parent_fd is not None and self.root_fd is not None:
+                os.replace("old", out.name, src_dir_fd=self.root_fd, dst_dir_fd=self.parent_fd)
+            else:
+                os.replace(self.backup_path, out)
+        except OSError as e:
+            raise OutputCommitError(f"safe restore failed: {e}; the old output remains at {self.backup_path}") from e
+
+    def _close_fds(self, keep_root: bool = False) -> None:
+        for attr in ("staging_fd", "backup_fd", "root_fd", "parent_fd"):
+            fd = getattr(self, attr, None)
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+                setattr(self, attr, None)
+
+    def _close_success(self, no_backup: bool = False) -> None:
+        if no_backup:
+            try:
+                if HAVE_DIR_FD and self.root_fd is not None and self.parent_fd is not None:
+                    try:
+                        os.rmdir(self.root.name, dir_fd=self.parent_fd)
+                    except OSError:
+                        pass
+                else:
+                    try:
+                        self.root.rmdir()
+                    except OSError:
+                        pass
+            finally:
+                self._close_fds()
         return None
-    finally:
-        if parent_fd is not None:
-            os.close(parent_fd)
+
+    def cleanup_failed(self) -> str | None:
+        """Clean only objects that still belong to this transaction; never delete replacements."""
+        warnings = []
+        if not self.installed and self.staging_identity is not None:
+            warning = self._remove_known_staging()
+            if warning:
+                warnings.append(warning)
+        if not self.installed:
+            try:
+                if HAVE_DIR_FD and self.root_fd is not None and self.parent_fd is not None:
+                    os.rmdir(self.root.name, dir_fd=self.parent_fd)
+                else:
+                    self.root.rmdir()
+            except OSError:
+                pass
+        self._close_fds()
+        return "; ".join(warnings) if warnings else None
+
+
+def replace_out(temp: Path, out: Path, expected: OutTarget | None):
+    """Compatibility helper for callers that already built a temp pack directory."""
+    _validate_out_snapshot(out, expected)
+    txn = PackTransaction(out.parent, create_staging=False)
+    try:
+        txn.adopt_path(temp)
+        txn.snapshot_staging()
+        return txn.commit(out, expected)
+    except Exception:
+        txn.cleanup_failed()
+        raise
 
 
 def write_file(out: Path, rel: str, data: bytes) -> None:
@@ -1953,7 +2262,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print("SAO floor converter (The Seed zone format; extras preserved and listed)")
-    floors = [read_floor(floors_dir / name) for name in dict.fromkeys(args.only)]
+    floors = [read_floor(floors_dir / name, root=floors_dir) for name in dict.fromkeys(args.only)]
     good = [f for f in floors if not f.differences]
     for f in floors:
         if f.differences:
@@ -1974,47 +2283,51 @@ def main(argv: list[str] | None = None) -> int:
         print("\nNo output written: at least one requested floor was refused; existing output (if any) is unchanged.")
         return 1
 
-    temp: Path | None = None
+    txn: PackTransaction | None = None
     try:
         try:
             out_identity = check_out(out, floors_dir, args.force)
             files = build_files(manifest, good)
             out.parent.mkdir(parents=True, exist_ok=True)
             revalidate_out(out, out_identity, floors_dir, args.force)
-            temp = Path(tempfile.mkdtemp(prefix=".cardinal-tmp-", dir=out.parent))
+            txn = PackTransaction(out.parent)
             for rel, data in files.items():
-                write_file(temp, rel, data)
-            verify_pack_layout(temp)
+                write_file(txn.staging_path, rel, data)
+            verify_pack_layout(txn.staging_path)
+            txn.snapshot_staging()
         except (UnsafeOutput, OSError, ValueError, KeyError, TypeError, AttributeError) as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
 
         if sdk is None:
             revalidate_out(out, out_identity, floors_dir, args.force)
+            txn.verify_staging()
             try:
-                warning = replace_out(temp, out, out_identity)
+                warning = txn.commit(out, out_identity)
             except OutputCommitError as e:
                 print(f"error: {e}", file=sys.stderr)
                 return 2
-            temp = None
+            txn = None
             print("\nSeed audit: not run (--no-audit); `seed audit --strict` is the judge.")
             if warning:
                 print(f"warning: {warning}", file=sys.stderr)
             return 0
 
-        audit_code, text = seed_audit(temp, sdk)
+        audit_code, text = seed_audit(txn.staging_path, sdk)
         if audit_code != 0:
             print("\nSeed audit (strict): FAILED\n")
             print(text.rstrip())
             print("\nOutput not replaced: strict audit failed; existing output (if any) is unchanged.")
             return 1
+        txn.verify_staging()
         revalidate_out(out, out_identity, floors_dir, args.force)
+        txn.verify_staging()
         try:
-            warning = replace_out(temp, out, out_identity)
+            warning = txn.commit(out, out_identity)
         except OutputCommitError as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
-        temp = None
+        txn = None
         print("\nSeed audit (strict): passed\n")
         print(text.rstrip())
         if warning:
@@ -2024,8 +2337,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 2
     finally:
-        if temp is not None and temp.exists():
-            shutil.rmtree(temp, ignore_errors=True)
+        if txn is not None:
+            warning = txn.cleanup_failed()
+            if warning:
+                print(f"warning: {warning}", file=sys.stderr)
 
 
 if __name__ == "__main__":

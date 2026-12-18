@@ -1308,8 +1308,7 @@ class TestRound2TransactionFailures(Base):
         self.assertEqual(code, 2, text)
         self.assertIn("could not move existing output aside", text)
         self.assertEqual(digest(self.out), before)
-        self.assertEqual(list(self.root.glob(".cardinal-tmp-*")), [])
-        self.assertEqual(list(self.root.glob(".cardinal-backup-*")), [])
+        self.assertEqual(list(self.root.glob(".cardinal-txn-*")), [])
 
     def test_second_rename_failure_rolls_back_old_output(self):
         before = self._setup_existing()
@@ -1329,8 +1328,7 @@ class TestRound2TransactionFailures(Base):
         self.assertIn("old output restored", text)
         self.assertEqual(digest(self.out), before)
         self.assertGreaterEqual(calls["n"], 3)
-        self.assertEqual(list(self.root.glob(".cardinal-tmp-*")), [])
-        self.assertEqual(list(self.root.glob(".cardinal-backup-*")), [])
+        self.assertEqual(list(self.root.glob(".cardinal-txn-*")), [])
 
     def test_rollback_failure_reports_backup_location(self):
         before = self._setup_existing()
@@ -1347,8 +1345,8 @@ class TestRound2TransactionFailures(Base):
         with mock.patch.object(cf.os, "replace", side_effect=flaky):
             code, text = run("--floors", str(self.floors), "--out", str(self.out), "--force", "--no-audit")
         self.assertEqual(code, 2, text)
-        self.assertIn("safe restore also failed", text)
-        backups = list(self.root.glob(".cardinal-backup-*"))
+        self.assertIn("safe restore failed", text)
+        backups = list(self.root.glob(".cardinal-txn-*/old"))
         self.assertEqual(len(backups), 1, text)
         self.assertEqual(digest(backups[0]), before)
         self.assertIn(str(backups[0]), text)
@@ -1356,21 +1354,15 @@ class TestRound2TransactionFailures(Base):
     def test_cleanup_failure_reports_new_output_active_and_backup(self):
         before = self._setup_existing()
         from unittest import mock
-        real_rmtree = __import__("shutil").rmtree
 
-        def flaky(path, *args, **kwargs):
-            if ".cardinal-backup-" in str(path):
-                raise OSError("simulated cleanup failure")
-            return real_rmtree(path, *args, **kwargs)
-
-        with mock.patch.object(cf.shutil, "rmtree", side_effect=flaky):
+        with mock.patch.object(cf, "_delete_tree_fd", side_effect=OSError("simulated cleanup failure")):
             code, text = run("--floors", str(self.floors), "--out", str(self.out), "--force", "--no-audit")
         self.assertEqual(code, 0, text)
         self.assertIn("new output is active", text)
         self.assertIn("backup", text)
         self.assertNotEqual(digest(self.out), before)
         self.assertTrue((self.out / "zones/floor-001/extra.txt").is_file())
-        backups = list(self.root.glob(".cardinal-backup-*"))
+        backups = list(self.root.glob(".cardinal-txn-*/old"))
         self.assertEqual(len(backups), 1, text)
         self.assertIn(str(backups[0]), text)
 
@@ -1419,25 +1411,19 @@ class TestRound3OutputRace(Base):
         self.assertNotEqual(code, 0, text)
         self.assertEqual((self.out / "keep.txt").read_text(encoding="utf-8"), "added later")
 
-    def test_moved_object_identity_mismatch_restores_old_output(self):
+    def test_moved_object_marker_mismatch_restores_old_output(self):
         write_floor(self.floors)
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
         self.assertEqual(code, 0, text)
         (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
         before = digest(self.out)
         from unittest import mock
-        real_state = cf._backup_state
-
-        def wrong_identity(backup_name, backup_path, parent_fd):
-            identity, is_dir, marker, fingerprint = real_state(backup_name, backup_path, parent_fd)
-            return (identity[0], identity[1] + 1), is_dir, marker, fingerprint
-
-        with mock.patch.object(cf, "_backup_state", side_effect=wrong_identity):
+        with mock.patch.object(cf, "_fd_marker", return_value=False):
             code, text = run("--floors", str(self.floors), "--out", str(self.out), "--force", "--no-audit")
         self.assertNotEqual(code, 0, text)
         self.assertIn("post-move verification failed", text)
         self.assertEqual(digest(self.out), before)
-        self.assertEqual(list(self.root.glob(".cardinal-backup-*")), [])
+        self.assertEqual(list(self.root.glob(".cardinal-txn-*")), [])
 
 
 class TestRound3YamlAndPaths(Base):
@@ -1559,6 +1545,147 @@ class TestRound3CaseAndAssertions(Base):
         floor = cf.read_floor(self.floors / "floor-001")
         self.assertTrue(any("output path conflicts" in d or "duplicate output path" in d
                             for d in floor.differences), floor.differences)
+
+
+class TestRound4BackupCleanup(Base):
+    def _setup_existing(self):
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
+        return digest(self.out)
+
+    def test_backup_swapped_after_verification_is_left_untouched(self):
+        before = self._setup_existing()
+        from unittest import mock
+        real_cleanup = cf.PackTransaction._remove_backup_safely
+        saved = self.root / "saved-old"
+
+        def swap_then_cleanup(self, backup_fp):
+            self.backup_path.rename(saved)
+            self.backup_path.mkdir(mode=0o700)
+            (self.backup_path / "keep.txt").write_text("untouched", encoding="utf-8")
+            return real_cleanup(self, backup_fp)
+
+        with mock.patch.object(cf.PackTransaction, "_remove_backup_safely", swap_then_cleanup):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out), "--force", "--no-audit")
+        self.assertEqual(code, 0, text)
+        self.assertIn("new output is active", text)
+        self.assertEqual(digest(saved), before)
+        keep = list(self.root.glob(".cardinal-txn-*/old/keep.txt"))
+        self.assertEqual(len(keep), 1, text)
+        self.assertEqual(keep[0].read_text(encoding="utf-8"), "untouched")
+
+    def test_backup_added_file_after_verification_is_left_untouched(self):
+        before = self._setup_existing()
+        from unittest import mock
+        real_cleanup = cf.PackTransaction._remove_backup_safely
+
+        def add_then_cleanup(self, backup_fp):
+            (self.backup_path / "keep.txt").write_text("added", encoding="utf-8")
+            return real_cleanup(self, backup_fp)
+
+        with mock.patch.object(cf.PackTransaction, "_remove_backup_safely", add_then_cleanup):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out), "--force", "--no-audit")
+        self.assertEqual(code, 0, text)
+        self.assertIn("backup contents changed", text)
+        self.assertNotEqual(digest(self.out), before)
+        keep = list(self.root.glob(".cardinal-txn-*/old/keep.txt"))
+        self.assertEqual(len(keep), 1, text)
+        self.assertEqual(keep[0].read_text(encoding="utf-8"), "added")
+
+
+@NEEDS_SDK
+class TestRound4AuditStaging(Base):
+    def test_temp_swapped_after_audit_refuses_commit(self):
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 0, text)
+        (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
+        before = digest(self.out)
+        from unittest import mock
+        real_audit = cf.seed_audit
+
+        def audit_then_swap(path, sdk):
+            code, report = real_audit(path, sdk)
+            p = Path(path)
+            p.rename(p.parent / "original-pack")
+            p.mkdir(mode=0o700)
+            (p / "other.txt").write_text("stranger", encoding="utf-8")
+            return code, report
+
+        with mock.patch.object(cf, "seed_audit", side_effect=audit_then_swap):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out), "--force",
+                             "--seed-sdk", SEED_SDK)
+        self.assertNotEqual(code, 0, text)
+        self.assertNotIn("Seed audit (strict): passed", text)
+        self.assertEqual(digest(self.out), before)
+        strangers = list(self.root.glob(".cardinal-txn-*/pack/other.txt"))
+        self.assertEqual(len(strangers), 1, text)
+        self.assertEqual(strangers[0].read_text(encoding="utf-8"), "stranger")
+
+
+class TestRound4M7M9AndBoundaries(Base):
+    def test_read_floor_rejects_symlink_in_source_root(self):
+        write_floor(self.floors)
+        link = self.root / "floors-link"
+        link.symlink_to(self.floors)
+        floor = cf.read_floor(link / "floor-001", root=link)
+        self.assertTrue(any("symlink in source path ancestor" in d for d in floor.differences),
+                        floor.differences)
+
+    def test_open_floor_descriptor_survives_path_replacement(self):
+        d = write_floor(self.floors, extra={"map.yaml": "old extra\n"})
+        moved = self.root / "moved-floor"
+        from unittest import mock
+        real_listdir = os.listdir
+        swapped = {"done": False}
+
+        def swap_after_open(fd):
+            if not swapped["done"] and isinstance(fd, int):
+                swapped["done"] = True
+                d.rename(moved)
+                d.mkdir()
+                (d / "new.txt").write_text("new", encoding="utf-8")
+            return real_listdir(fd)
+
+        with mock.patch.object(cf.os, "listdir", side_effect=swap_after_open):
+            floor = cf.read_floor(self.floors / "floor-001")
+        self.assertEqual(floor.differences, [])
+        self.assertIn("map.yaml", floor.preserved)
+
+    def test_readme_level_rejects_fullwidth_digits(self):
+        meta = dict(README_META, recommended_level="１-１０")
+        floor = cf.read_floor(write_floor(self.floors, meta=meta))
+        self.assertTrue(any("recommended_level" in d for d in floor.differences), floor.differences)
+
+    def test_huge_recommended_level_string_is_refused_without_valueerror(self):
+        huge = "9" * 4500
+        quest = QUEST_SRC.replace('quest_id: "quest-f001-test"',
+                                  'quest_id: "quest-f001-test"\nrecommended_level: "' + huge + '"')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(any("recommended_level must be an ASCII integer" in d for d in floor.differences),
+                        floor.differences)
+
+    def test_valid_quest_type_and_wrong_type_type_field_is_refused(self):
+        quest = QUEST_SRC.replace('quest_type: "主線戰役"', 'quest_type: "主線戰役"\ntype: [wrong]')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(any("type must be text" in d for d in floor.differences), floor.differences)
+
+    def test_boundaries_mapping_shape_is_refused(self):
+        npc = NPC_SRC.replace('''  boundaries:
+    - "只在玩家完成測試委託（flag_test_done）時出現"
+    - "不主動提起過去"
+''', '''  boundaries:
+    will_not:
+      - "交出名冊"
+''')
+        write_floor(self.floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertTrue(any("persona.boundaries must be a list of text" in d for d in floor.differences),
+                        floor.differences)
 
 
 if __name__ == "__main__":

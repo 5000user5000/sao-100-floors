@@ -33,7 +33,7 @@ The Seed 的第一條規則是「先驗證，再執行」：區域裡只要有�
 - **參考格式以外的內容保留並列出**：樓層裡有 floor-001 沒有的檔案（`map.yaml`、`items/`、`rumors/`、`design-spec.yaml` ……）或欄位（`mist_system`、`sub_zones` ……），轉換器不整層拒收：檔案原樣複製到區域目錄、欄位收進 `zones/<floor>/cardinal-extras.yaml`（**巢狀樹狀結構**，不用 dotted path，頂層鍵含點號也不會碰撞），輸出時逐條列出。
 - **Seed 保留路徑不可覆蓋**：原樣複製的檔案若會落在 Seed loader 會解讀的路徑——任何深度的 `world-pack.yaml`、`environment.yaml`，頂層的 `README.md`、`cardinal-extras.yaml`、`personas/`、`zones/` 目錄，以及 `npcs/`、`quests/` 的大小寫別名（皆大小寫不敏感）——該樓層拒收並列明，不改名、不封存。輸出撞名與檔案／目錄相撞檢查也以 `casefold()` 正規鍵比較。
 - **其餘 YAML 區塊保存**：NPC 檔案中除了 persona 之外的其他 `yaml` 區塊（fence 行尾可有空白），原文連同區塊序號存進 extras；解析時的 YAML／建構例外（含 `ValueError`、`TypeError`）都轉成 `parse_error` 並保留原文；人格區塊本身壞掉則拒收。
-- **先驗後寫**：轉換先在暫存目錄產出完整世界包；`seed audit --strict` 通過（或 `--no-audit` 的完整寫入成功）才替換正式輸出。任何樓層被拒收、稽核失敗或寫入失敗時，暫存內容清除，舊輸出保持不變；`--force` 也一樣。替換時先驗證目標身分／內容快照並把舊輸出搬到備份，**再對已搬走的備份物件 fstat 核對身分、marker 與快照**；不符就搬回並中止，不刪任何東西。提交失敗會嘗試安全復原；若 rollback 也失敗，報告會明確寫出舊輸出仍在哪個備份位置（不會佯稱已還原或刪除）。替換成功但舊輸出備份清理失敗時，會明確回報「新輸出已生效」與備份殘留位置，不會報成未替換。
+- **先驗後寫與受控交易目錄**：每次輸出在 `--out` 父目錄建立一個本次交易專屬、mode `0700` 的私有交易目錄（隨機名），暫存世界包與搬出的舊輸出都放在其中，整個期間持有其描述符。`seed audit --strict` 通過（或 `--no-audit` 完整寫入成功）後，會用描述符核對即將提交的暫存包 dev/inode 與內容快照仍是稽核時那一份；不符即拒絕提交。替換時先驗證 `--out` 身分／內容快照，再用同一父目錄描述符把舊輸出搬進交易目錄的備份位置，**對已搬走的備份物件 fstat 核對身分、marker 與快照**；通過才安裝暫存包。只有確認備份仍屬於本次交易才透過描述符清除；清理前會再核對一次 inode 與快照，備份被換走或新增內容就保留原樣並回報（不遞迴刪除路徑）。任何樓層被拒收、稽核失敗或寫入失敗時只清私有交易目錄內仍確認屬於本次交易的物件，不清陌生物件；舊輸出保持不變或安全復原，rollback 失敗時報告會寫明舊包所在備份位置。
 
 ### 錯誤訊息的三種來源
 
@@ -61,7 +61,7 @@ cd /path/to/seed-pack && seed preview zones/floor-002
 ```
 
 - **找 SDK 的順序**：`--seed-sdk PATH` → 環境變數 `SEED_SDK` → `systems/cardinal/` 底下任何一個含有 `sdk/python/theseed-pack/src` 的子目錄（包含釘版副本 `systems/cardinal/seed/`）。都找不到時結束碼 2；只想看轉出來的檔案可以加 `--no-audit`（但沒有稽核就沒有裁判）。
-- **平台與來源開檔**：支援 `dir_fd` 的 POSIX 平台會從父目錄描述符逐層開啟來源與 manifest（`O_NOFOLLOW`、`O_NONBLOCK`、`O_NOCTTY` 並先 fstat 確認一般檔案，FIFO／裝置不會阻塞）。不支援 dir_fd 的平台（例如部分 Windows 環境）會退回路徑檢查＋末端 `O_NOFOLLOW`／非阻塞與一般檔案檢查，上層目錄被同時替換的競態保護較弱；這是已知的平台降級限制。
+- **平台與來源開檔**：明訂可信來源根（`--floors`，預設 repo 的 `floors/`）；先拒絕來源路徑上的任何符號連結祖先，再從此根描述符逐層開啟樓層／`npcs/`／`quests/`／extras 與 manifest（`O_NOFOLLOW`、`O_NONBLOCK`、`O_NOCTTY` 並先 fstat 確認一般檔案，FIFO／裝置不會阻塞）。不支援 dir_fd 的平台（例如部分 Windows 環境）會退回路徑檢查＋末端 `O_NOFOLLOW`／非阻塞與一般檔案檢查，上層目錄被同時替換的競態保護較弱；這是已知的平台降級限制。
 - **結束碼**：`0` 所有要求的樓層都轉成功、且嚴格稽核通過（或在 `--no-audit` 下完整寫入）；`1` 有樓層被拒收，或稽核失敗；`2` 用法錯誤（參數、找不到 SDK、`--out` 不安全、寫入錯誤）。
 - **輸出安全**：`--out` 必須不存在或是空目錄；非空目錄只有在加了 `--force`、而且目錄裡有轉換器留下的 `.cardinal-converter` 標記檔時才會被替換。`--out` 不得含 `..` 路徑元件；`--out` 本身或裡面有任何符號連結就拒絕；`--out` 不能和 `floors/` 重疊。建立父目錄後、稽核後與正式替換前都會比對同一個目標身分與內容快照；搬移舊輸出後再驗證備份物件的身分／marker／快照，驗證不符就復原並中止，不會把後來出現的未標記目錄刪掉。替換在稽核通過後才發生；提交失敗時舊輸出保持原樣或依上述規則安全復原／回報備份位置（rollback 失敗時舊包可能只在備份位置，報告會寫明）。轉換器只讀 `floors/` 與 `world-pack.yaml`，從不修改它們。
 - **確定性**：同樣的輸入，輸出逐位元組相同（沒有時間戳記、鍵的順序固定；暫存目錄名不進輸出）。
@@ -160,7 +160,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 | `persona.knowledge_scope.does_not_know` | 只接受結構化 `knowledge_scope.does_not_know`／`does_not_know`（及同義結構鍵） | `boundaries` 不推導；沒有就拒收並列出補資料訊息 |
 | `persona.values` | `values` | 選填 |
 | `persona.daily_routine` | `daily_routine` | 鍵必須是本區時段（預設四時段）；不符合的鍵收進 extras，至少一項有效 |
-| `persona.boundaries` | `boundaries` | 原文保留 |
+| `persona.boundaries` | `boundaries` | 必須是文字清單；mapping／結構形狀無法無損轉換時拒收，不靜默攤平 |
 
 ### 3.6 `quests/*.md`（`convert_quest`）
 
@@ -169,7 +169,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 | `quest_id`、`title` | `quest_id`、`title_zh`／`title` | 原樣對應 |
 | `type` | 明確對照表 | `主線`／`主線任務`／`主線戰役` → `main_story`；`支線`／`支線任務`／`公會衝突`／`日常任務` → `side_story`；`隱藏事件` → `hidden_chain`；其餘原值不猜，不設 `type` 並記入 extras |
 | `zone_id` | 來源同名欄位，未填時用 environment 的 `zone_id` | 來源有寫但與 environment 不一致 → 拒收 |
-| `prerequisites`、`recommended_level`、`repeatable` | 同名欄位 | 型別驗證；字串數字可轉整數 |
+| `prerequisites`、`recommended_level`、`repeatable` | 同名欄位 | 型別驗證；`recommended_level` 僅接受 ASCII 數字且限定位數（超長字串拒收） |
 | 世界旗標宣告 | `world_flags_set` 字串清單、`flag_rules` 鍵、正文 `world_flag.<name> = true` | 至少一個；mapping／非字串項目拒收 |
 | `flag_rules` | 來源 `flag_rules` | 原樣輸出（含 `excludes_flags`），並驗證基本形狀 |
 
