@@ -311,7 +311,7 @@ shared_3d_library_v2:
       low_detail_path: "docs/shared/models/monsters/monster_perch_low.glb"
       preview_image: "docs/shared/models/previews/monster_perch.webp"
       design_sheet: "docs/shared/models/previews/monster_perch_sheet.webp"
-      size_kb: 670
+      size_kb: 678
       target_height_m: 1
       textures: "JPEG"
       animations: ["lurk", "swim", "cue", "leap", "flop", "dive", "hit", "death"]
@@ -325,7 +325,7 @@ shared_3d_library_v2:
       low_detail_path: "docs/shared/models/monsters/monster_lockguard_low.glb"
       preview_image: "docs/shared/models/previews/monster_lockguard.webp"
       design_sheet: "docs/shared/models/previews/monster_lockguard_sheet.webp"
-      size_kb: 1158
+      size_kb: 1156
       target_height_m: 2.65
       textures: "JPEG"
       animations: ["idle", "walk", "alert", "punch", "slam", "block", "hit", "death"]
