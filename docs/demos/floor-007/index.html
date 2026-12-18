@@ -35,6 +35,7 @@
   #casinoEnter.show{display:block}
   #casinoEnter h2{margin:0 0 14px;font-size:20px}
   #casinoEnter .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  #capCasino{position:fixed;right:16px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:12;background:rgba(11,41,71,.82);color:#fff8e6;border:1px solid rgba(255,209,102,.75);border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;backdrop-filter:blur(8px)}
   #argoBubble{display:none;position:fixed;left:0;top:0;z-index:6;max-width:min(240px,calc(100vw - 32px));padding:9px 13px;border-radius:14px;background:rgba(255,251,238,.94);color:#17313a;border:1.5px solid #d9a441;font-size:13px;line-height:1.45;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;will-change:transform}
   #npcBubble{display:none;position:fixed;left:0;top:0;z-index:6;max-width:min(260px,calc(100vw - 32px));padding:9px 13px;border-radius:14px;background:rgba(255,251,238,.95);color:#17313a;border:1.5px solid #2456a6;font-size:13px;line-height:1.45;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.28);pointer-events:none;will-change:transform}
   #interactBtn{display:none;position:fixed;right:18px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:8;width:64px;height:64px;border-radius:50%;background:rgba(11,41,71,.85);color:#fff8e6;border:2px solid rgba(255,209,102,.85);font-size:15px;font-weight:800}
@@ -448,7 +449,8 @@
   <h1>🏟️ 第 7 層：常夏賭場與怪物鬥技場</h1>
   <p>沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。</p>
 </section>
-<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 01 鳥瞰</button><button data-view="vip">🏟️ 02 看台</button><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button id="capWalk">🚶 步行</button><button id="capDrawer">🎲 賠率</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capTower">🗼 塔頂龍戰</button><button id="capLife">🍳 生活</button><button id="capBroker">🕵️ 情報販子</button><button id="capCasino">🎰 04 賭場</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 01 鳥瞰</button><button data-view="vip">🏟️ 02 看台</button><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button id="capWalk">🚶 步行</button><button id="capDrawer">🎲 賠率</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capTower">🗼 塔頂龍戰</button><button id="capLife">🍳 生活</button><button id="capBroker">🕵️ 情報販子</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<button id="capCasino">🎰 04 賭場</button>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
 <div id="saoHud" aria-label="SAO HUD"><span class="name">kttcat</span><span class="lv">Lv.15 ・ Floor 007</span><div class="hpbar"><div class="hpfill" id="hpFill"></div></div><div class="meta">HP <span id="hpText">842</span>/1000 ・ <span id="hudCol">500</span> Col</div></div>
