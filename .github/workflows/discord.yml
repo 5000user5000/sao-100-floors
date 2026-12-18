@@ -42,6 +42,8 @@ jobs:
     concurrency:
       group: discord-cardinal-main
       queue: max
+    # workflow_run 預設只能讀取快取。此工作只用 main 的程式記錄已送出的通知。
+    cache-mode: write
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
