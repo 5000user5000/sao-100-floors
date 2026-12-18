@@ -372,8 +372,7 @@
       ['#capBackToFloors', '← 回到樓層', '← Back to floors'], ['#capWalk', '🚶 步行', '🚶 Walk'],
       ['#capDrawer', '🎲 賠率', '🎲 Odds'], ['#capMap', '🗺️ 地圖', '🗺️ Map'],
       ['#capClean', '✨ 淨景', '✨ Clean'], ['#capBoss', '🐉 龍戰', '🐉 Dragon fight'],
-      ['#capTower', '🗼 塔頂龍戰', '🗼 Tower-top fight'], ['#capLife', '🍳 生活', '🍳 Life'],
-      ['#capBroker', '🕵️ 情報販子', '🕵️ Info broker'], ['#capCasino', '🎰 04 賭場', '🎰 04 Casino'], ['#capPerf', '📊 效能', '📊 Perf'],
+      ['#capTower', '🗼 塔頂龍戰', '🗼 Tower-top fight'], ['#capCasino', '🎰 04 賭場', '🎰 04 Casino'], ['#capPerf', '📊 效能', '📊 Perf'],
       ['#cleanExit', '✨ 離開淨景', '✨ Exit clean view'], ['#interactBtn', '💬 互動', '💬 Interact'], ['#jumpBtn', '⬆️ 跳', '⬆️ Jump'],
       ['#btnAttack', '⚔️ 揮劍', '⚔️ Attack'], ['#btnDodge', '💨 閃避', '💨 Dodge'], ['#btnParry', '🛡️ 彈反', '🛡️ Parry'],
       ['#odds h2', '🎲 賠率即情報', '🎲 Odds are intel'], ['#anomaly', '📣 異常聲浪', '📣 Anomaly buzz'],
@@ -449,7 +448,7 @@
   <h1>🏟️ 第 7 層：常夏賭場與怪物鬥技場</h1>
   <p>沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。</p>
 </section>
-<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 01 鳥瞰</button><button data-view="vip">🏟️ 02 看台</button><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button id="capWalk">🚶 步行</button><button id="capDrawer">🎲 賠率</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capTower">🗼 塔頂龍戰</button><button id="capLife">🍳 生活</button><button id="capBroker">🕵️ 情報販子</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
+<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 01 鳥瞰</button><button data-view="vip">🏟️ 02 看台</button><a id="capBackToFloors" href="../../index.html" aria-label="回到 100 層互動塔圖" title="回到 100 層互動塔圖">← 回到樓層</a><button id="capWalk">🚶 步行</button><button id="capDrawer">🎲 賠率</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capTower">🗼 塔頂龍戰</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button></div>
 <button id="capCasino">🎰 04 賭場</button>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
@@ -1166,7 +1165,7 @@ function togglePerfHud(force) {
 capPerfEl.onclick = () => togglePerfHud();
 
 // ---- 地圖介面（M）：拓撲示意＋地標＋玩家位置，中英（2026-12-17 用戶要求）----
-const mapUI=(()=>{const el=document.createElement('div');el.id='f007Map';el.style.cssText='position:fixed;inset:0;display:none;place-items:center;background:rgba(4,18,24,.72);z-index:60';el.innerHTML='<canvas width="640" height="640" style="max-width:92vw;max-height:92vh;background:#0b2a33;border:2px solid #d9b45b;border-radius:12px"></canvas>';document.body.appendChild(el);const cv=el.querySelector('canvas'),ctx=cv.getContext('2d');let open=false;
+const mapUI=(()=>{const el=document.createElement('div');el.id='f007Map';el.style.cssText='position:fixed;inset:0;display:none;place-items:center;background:rgba(4,18,24,.72);z-index:60';el.innerHTML='<div style="display:grid;gap:10px;place-items:center"><canvas width="640" height="640" style="max-width:92vw;max-height:82vh;background:#0b2a33;border:2px solid #d9b45b;border-radius:12px"></canvas><button id="f007MapLife" style="min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid #d9b45b;background:#10201c;color:#fff8e6;font-size:15px;font-weight:700">🍲 生活技能・稀有魚圖鑑</button></div>';document.body.appendChild(el);const cv=el.querySelector('canvas'),ctx=cv.getContext('2d');let open=false;
 const LM=[[.72,.38,'萊克西奧','Lexio'],[.30,.72,'沃爾普塔','Volupta'],[.24,.24,'特里布拉','Tribra'],[.38,.16,'哈林森林','Harin Forest'],[.75,.35,'轉移門','Teleport Gate']];
 function draw(){const en=window.__F007_MENU__?.lang==='en';ctx.clearRect(0,0,640,640);ctx.strokeStyle='#d9b45b';ctx.lineWidth=3;ctx.beginPath();ctx.arc(320,320,290,0,7);ctx.stroke();ctx.fillStyle='#e8f4f2';ctx.font='bold 26px sans-serif';ctx.fillText(en?'Floor 7 Map (M to close)':'第 7 層地圖（M 關閉）',24,42);
 ctx.strokeStyle='rgba(217,180,91,.55)';ctx.lineWidth=5;ctx.beginPath();LM.slice(0,4).forEach(([x,y],i)=>i?ctx.lineTo(x*640,y*640):ctx.moveTo(x*640,y*640));ctx.stroke();
@@ -1174,7 +1173,7 @@ LM.forEach(([x,y,zh,enN],i)=>{ctx.fillStyle=i===4?'#7ee0c3':'#ffd977';ctx.beginP
 const px=explore.on?explore.pos.x:camera.position.x,pz=explore.on?explore.pos.z:camera.position.z;const mx=Math.max(20,Math.min(620,(px/400+.5)*640)),my=Math.max(20,Math.min(620,(pz/400+.5)*640)); // 與地標同一拓撲比例：世界400m→640px
                 ctx.fillStyle='#ff5a5a';ctx.beginPath();ctx.arc(mx,my,9,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(en?'You':'你',mx+13,my+6);}
 function toggle(v){open=v??!open;el.style.display=open?'grid':'none';if(open)draw();}
-el.addEventListener('click',()=>toggle(false));
+el.addEventListener('click',()=>toggle(false));el.querySelector('#f007MapLife').addEventListener('click',e=>{e.stopPropagation();toggle(false);lifeSkills.openPanel();});
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||'')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)toggle();if(e.code==='Escape'&&open)toggle(false);});
 setInterval(()=>{if(open)draw();},500);return{toggle,draw};})();
 
@@ -1266,8 +1265,7 @@ const lifeSkills = createLifeSkills({
   onChips,
   getChips: () => chips,
 });
-document.querySelector('#capLife').onclick = () => lifeSkills.openPanel();
-document.querySelector('#capBroker').onclick = () => lifeSkills.openNpcDialogue();
+// 生活技能入口在地圖介面、情報販子入口在賭場介面（頂部膠囊不再重複）
 const hallFader = createFader(); let hallTransition = false; let perfCooldownUntil = 0; // 進廳後 2s 不降檔，避免點擊瞬間重編譯
 let hallReady = null; let hallWanted = false; // 傳送進行中/idle 預建競態防護：想要進廳時預建不可藏/移除大廳
 // 大廳延後建立＋按需掛載：不在室內時不進場景（1,657 mesh 不遍歷、3 盞點光源不進
@@ -1294,6 +1292,7 @@ casinoSys = createCasino({
   // 賭桌支出（下注／買情報／兌換，delta<0 且非 restore 對帳）=潮汐教學局參與旗標。
   onChips: (delta) => { onChips(delta); if (delta < 0 && casinoSys) unlockDeterministic('tutorial'); },
   onStatus: setStatus,
+  onBroker: () => lifeSkills.openNpcDialogue(),
   canClaim: canClaimDeterministic, // 無任務旗標的確定收入誠實 locked（見 questFlags 註解）
 });
 // 教學局 100 預設解鎖：確定收入 700（教學100＋密室300＋生活300）真可領，
