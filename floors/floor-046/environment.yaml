@@ -63,3 +63,47 @@ sensory_details:
     ambient_bed: "風過竹梢的沙沙聲與池面極輕的水波聲"
     midground_events: ["水閘開啟時水流過閘口的低沉轟響", "茶寮裡茶筅擊拂的細響", "湯屋木桶碰撞聲"]
     spatial_acoustics: "花街石牆間有短促回音；天青水園開闊水面幾乎無殘響，聲音像被水吸走"
+
+# === 玩法修正（gameplay_modifiers）：本層核心機制「水位即路徑」的單一資料來源 ===
+# boss.md 與 design-spec.yaml 一律引用此處，不重複定義數字。
+gameplay_modifiers:
+  sluice_state:
+    description: "天青水園由北坡高處往下分三池，三座水閘串聯；水只能往下游流。水位決定哪些路露出水面。"
+    basins:
+      - id: "upper"
+        name_zh: "上池"
+        controls: "通往無字殿的主路（汀步）"
+        gate: "上閘"
+        drains_into: "middle"
+      - id: "middle"
+        name_zh: "中池"
+        controls: "孤石鋼柱與隱藏水道"
+        gate: "中閘"
+        drains_into: "lower"
+      - id: "lower"
+        name_zh: "下池（殿前池）"
+        controls: "殿前平台與無字殿地坪"
+        gate: "下閘"
+        drains_into: "out"   # 排入南側湯淬谷，不再回灌任何池
+    water_levels_m:          # 相對步道基準面的水深；水位只有這三檔
+      low: 0.2
+      mid: 0.8
+      high: 1.6
+    path_exposure:           # 各類路面頂部高度，水深低於此值才可通行
+      stepping_stones_top_m: 0.4   # 汀步：只有 low 可走
+      flat_bridge_deck_m: 1.2      # 平橋：low / mid 可走
+      bamboo_path_m: 2.0           # 竹徑與亭：任何水位都可走（安全點）
+    gate_operation:
+      winch_time_sec: 20           # 轉動閘輪所需時間，操作者期間無法格擋
+      open_duration_min: 10        # 閘門靠配重維持開啟，10 分鐘後自動回落關閉
+      drain_step_sec: 60           # 閘門開啟期間，本池每 60 秒下降一檔，最低到 low
+    cascade:
+      delay_sec: 90                # 上游放下的水，90 秒後抵達下游
+      if_downstream_open: "直接流過，下游水位不變"
+      if_downstream_closed: "上游每放下一檔，下游上升一檔"
+      if_downstream_full: "下游已在 high 時，多出的水溢流到再下一池；溢到下池就漫上殿前平台"
+    natural_refill:
+      source: "第 47 層底盤滲落的水，經孤石鋼柱導入各池"
+      closed_basin_step_up_every_min: 20   # 閘門關閉的池，每 20 分鐘自然回升一檔
+    rule_of_thumb: "由下往上開閘：先開下閘，再開中閘，最後開上閘，三座都開著時水才會一路流出去。順序錯了，下游反而被淹高。"
+    initial_state: { upper: "high", middle: "high", lower: "high" }  # 攻略組初到時，三閘鏽死於高水位

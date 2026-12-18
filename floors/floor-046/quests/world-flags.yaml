@@ -1,0 +1,28 @@
+# Floor 046 World Flags 登記表（v0.2-draft）
+# 規則：程式管狀態、AI 只敘事；旗標只能由任務 world_flags_set 或登記表 set_by 明列的事件寫入。
+floor: 46
+version: "0.2-draft"
+provisional: true
+flags:
+  - id: "flag_f046_sluice_original_kept"
+    default: false
+    set_by: ["quest_f046_garden_kept_for_whom_restore"]
+    effects:
+      - "依霍廣的舊法修復木閘：需到桂坡與湯淬谷採集修閘材料，主線多約 40 分鐘"
+      - "Boss Phase 2 開場時殿內水位從 mid 開始（而非 high），少一輪洩洪"
+      - "閘輪轉動時間維持 20 秒"
+    mutually_exclusive_with: ["flag_f046_sluice_steel_refit"]
+  - id: "flag_f046_sluice_steel_refit"
+    default: false
+    set_by: ["quest_f046_garden_kept_for_whom_refit"]
+    effects:
+      - "改裝成鋼製閘門：閘輪轉動時間 20 秒 → 8 秒，主線較快完成"
+      - "代價：鋼閘每使用 2 次會卡死一次，需以打擊武器敲擊 15 秒才能鬆開（Boss Phase 2 同樣適用）"
+      - "霍廣對攻略組的態度轉冷，不再主動提供閘門情報"
+    mutually_exclusive_with: ["flag_f046_sluice_original_kept"]
+  - id: "flag_f046_steel_pillar_seen"
+    default: false
+    set_by: ["route_f046_steel_pillar_channel_first_entry"]
+    effects:
+      - "首次進入孤石鋼柱隱藏水道後設定"
+      - "Boss 戰中，殿內第一次洩洪的露出時間 +2 秒（玩家已看過鋼柱底部的排水結構，知道水會往哪裡退）"

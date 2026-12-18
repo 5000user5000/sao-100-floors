@@ -1,0 +1,90 @@
+# 第 46 層機讀設計規格（design-spec v0.2-draft）
+# 水位數字的單一來源是 environment.yaml#gameplay_modifiers.sluice_state；本檔只引用，不重複定義。
+floor: 46
+version: "0.2-draft"
+provisional: true
+human_curator: "@olivervvvv"
+ai_assisted: true
+sluice_ref: "environment.yaml#gameplay_modifiers.sluice_state"
+
+# 1. 迷宮解法：三池串聯的放水順序
+labyrinth_solution:
+  goal: "讓上池降到 low，露出通往無字殿的汀步"
+  correct_order: ["lower", "middle", "upper"]   # 由下往上開閘
+  why: "上游放下的水 90 秒後抵達下游；下游閘門若關著，會被抬高一檔，已滿就溢流到再下一池，最後漫上殿前平台"
+  time_pressure: "閘門只能開 10 分鐘就自動關閉，所以三座閘要在第一座開啟後 10 分鐘內依序開完；三閘之間沿竹徑步行約 2 分鐘"
+  dry_window: "上池降到 low 後，關閘起算約 20 分鐘回升到 mid；攻略組必須在這段時間內走過汀步"
+  teaching_moment:
+    location: "上閘閘房"
+    method: "閘房石刻的水流圖與霍廣的口述；玩家第一次開錯順序時，可在竹徑上親眼看到下游被抬高，不會致死"
+
+# 2. 區域與路線
+zones:
+  - id: "floor-046-hidden-spring-town"
+    name_zh: "藏春鎮"
+    type: "safe_town"
+  - id: "floor-046-osmanthus-slope"
+    name_zh: "桂坡"
+    type: "field"
+  - id: "floor-046-quench-valley"
+    name_zh: "湯淬谷"
+    type: "field"
+  - id: "floor-046-celadon-garden"
+    name_zh: "天青水園"
+    type: "labyrinth"
+    min_corridor_width_m: 3.6   # 汀步成排鋪設時，也保留 3.6 m 寬的通行帶
+  - id: "floor-046-wordless-hall"
+    name_zh: "無字殿"
+    type: "boss_arena"
+
+risk_reward_routes:
+  - id: "route_f046_steel_pillar_channel"
+    name_zh: "孤石鋼柱隱藏水道"
+    unlock_condition: "middle 池處於 low"
+    dry_window_note: "中閘開啟剩餘時間 + 關閘後 20 分鐘，最長約 30 分鐘；之後中池回升到 mid，水道淹沒"
+    reward: ["溫泉淬火鋼原礦（承接 F048 琳達斯工匠鏈）", "鉚釘碎片（鋼鐵之城錨點採集物）"]
+    warning_signals: ["竹徑上的閘房掛鈴在灌水前 5 分鐘響起", "水道壁上的苔線開始滲水"]
+    non_lethal_bypass: "水道每 40 m 有一處通往竹徑的爬梯，水位上升時一定有路撤出"
+
+# 3. 失敗狀態（不致死）
+failure_states:
+  swept_by_rising_water:
+    trigger: "站在汀步或平橋上時，水深超過該路面頂部高度"
+    result: "被水推回最近的亭（安全點）"
+    penalty: "隨身 Col -10% 或主武器耐久 -15%，二擇一由玩家選"
+
+# 4. 生態鏈：隨水位變化
+ecology:
+  - id: "mob_f046_heron"
+    name_zh: "汀鷺"
+    active_when: "任一池處於 low"
+    behavior: "在淺水窪啄食受困小魚；玩家踏上牠覓食範圍內的汀步時轉為敵對"
+    drop: ["鷺羽（插花支線素材）"]
+  - id: "mob_f046_mandarin_fish"
+    name_zh: "石鱖"
+    active_when: "任一池處於 mid"
+    behavior: "埋伏在平橋下方，攻擊在橋面停留超過 6 秒的玩家；水位一降到 low 就退入深槽"
+    drop: ["鱖鱗"]
+  - id: "mob_f046_carp_shoal"
+    name_zh: "青鯉群"
+    active_when: "任一池處於 high"
+    behavior: "非敵對；成群游過時會暫時擋住水道視線"
+  - id: "mob_f046_bamboo_rat"
+    name_zh: "竹鼠"
+    active_when: "always"
+    behavior: "竹徑上的低階群居怪，任何水位都在"
+ecology_food_chain_note: "水位降到 low 時小魚困在淺窪 → 汀鷺聚集 → 汀步上的戰鬥變多；水位到 mid 時小魚散開 → 石鱖出來獵食 → 平橋變危險"
+
+# 5. NPC 作息與水閘時刻（完整人格卡見 v0.3 npcs/）
+npc_sluice_schedule:
+  - npc: "霍廣"
+    routine_rule: "每日 06:00、12:00、18:00 例行放水；放水時刻優先於一切日常行程"
+  - npc: "溫晴"
+    routine_rule: "上池處於 high 的日子，茶寮供應『採水茶』"
+  - npc: "白榆"
+    routine_rule: "只在任一池處於 low 時出現在水園，帶新手走汀步"
+
+# 6. 跨層接力
+cross_floor:
+  reads_from: ["F048 琳達斯溫泉淬火鋼工匠鏈"]
+  outputs: ["flag_f046_sluice_original_kept", "flag_f046_sluice_steel_refit"]   # 詳見 quests/world-flags.yaml
