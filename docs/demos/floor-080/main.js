@@ -1340,6 +1340,8 @@ function resetShotFovOnUserMove() {
   }
 }
 const keys = {};
+// 步行自動測試自己的按鍵，跟玩家的實體按鍵分開（測試期間的 keyup、失焦都不會改到路線，測完也不會恢復舊的按鍵）
+const walkTestKeys = {};
 state.walkTimer = 0;
 
 let hypo = 0.0;
@@ -1446,6 +1448,7 @@ const TOUCH_HUD_ON = (() => {
 })();
 const touchMove = { "move.forward": false, "move.back": false, "move.left": false, "move.right": false };
 let touchSprint = false;
+const NO_TOUCH_MOVE = Object.freeze({});
 let touchHud = null, touchHudLoading = null, touchInteractId = null;
 const TOUCH_LOOK = 0.0045; // rad / CSS px（滑鼠是 0.0022 / 實體 px；手指拖一個畫面寬約轉 1.7 rad）
 function clearTouchInput(reason) {
@@ -1557,9 +1560,8 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => { keys[e.code] = false;});
 // 解除滑鼠鎖定、視窗失焦或分頁隱藏時，瀏覽器不一定會送出按住鍵的 keyup（例如按住 W 時按 Esc），
-// 角色會一直走下去。這三種情況一律清掉按住的鍵（步行自動測試自己控制按鍵，不清）
+// 角色會一直走下去。這三種情況一律清掉按住的鍵（步行自動測試用自己的 walkTestKeys，不受影響）
 function releaseHeldKeys() {
-  if (walkTestActive) return;
   for (const key of Object.keys(keys)) delete keys[key];
 }
 let _wasPointerLocked = false;
@@ -1765,14 +1767,17 @@ function stepWalk(dt) {
   if (mode !== "walk") return;
   const _tC0 = performance.now();
 
-  const speed = (keys["ShiftLeft"] || keys["ShiftRight"] || touchSprint) ? RUN_SPEED : WALK_SPEED;
+  // 步行自動測試期間只看測試自己的按鍵，玩家的鍵盤和觸控不影響路線
+  const K = walkTestActive ? walkTestKeys : keys;
+  const tMove = walkTestActive ? NO_TOUCH_MOVE : touchMove;
+  const speed = (K["ShiftLeft"] || K["ShiftRight"] || (!walkTestActive && touchSprint)) ? RUN_SPEED : WALK_SPEED;
   const fwd = _fwd.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   const right = _right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
   const move = _move.set(0, 0, 0);
-  if (keys["KeyW"] || keys["ArrowUp"] || touchMove["move.forward"]) move.add(fwd);
-  if (keys["KeyS"] || keys["ArrowDown"] || touchMove["move.back"]) move.sub(fwd);
-  if (keys["KeyD"] || keys["ArrowRight"] || touchMove["move.right"]) move.add(right);
-  if (keys["KeyA"] || keys["ArrowLeft"] || touchMove["move.left"]) move.sub(right);
+  if (K["KeyW"] || K["ArrowUp"] || tMove["move.forward"]) move.add(fwd);
+  if (K["KeyS"] || K["ArrowDown"] || tMove["move.back"]) move.sub(fwd);
+  if (K["KeyD"] || K["ArrowRight"] || tMove["move.right"]) move.add(right);
+  if (K["KeyA"] || K["ArrowLeft"] || tMove["move.left"]) move.sub(right);
   const oldX = player.pos.x, oldZ = player.pos.z, footY = player.pos.y - EYE_H;
   const moving = move.lengthSq() > 0;
   window.__td.colHit = null;
@@ -1832,15 +1837,15 @@ async function withWalkTest(run) {
   const saved = {
     mode, position: player.pos.clone(), vy: player.velY, yaw: player.yaw, pitch: player.pitch,
     cameraPosition: camera.position.clone(), cameraRotation: camera.rotation.clone(),
-    keys: { ...keys }, hover: state._tdHoverLock, timer: state.walkTimer, time: _colMs,
+    hover: state._tdHoverLock, timer: state.walkTimer, time: _colMs,
     groundSrc: window.__td.groundSrc, hit: window.__td.colHit,
   };
-  const clearKeys = () => { for (const key of Object.keys(keys)) delete keys[key]; };
+  const clearKeys = () => { for (const key of Object.keys(walkTestKeys)) delete walkTestKeys[key]; };
   walkTestActive = true;
   mode = "walk";
   applyCameraNear();
   clearKeys();
-  keys.KeyW = true;
+  walkTestKeys.KeyW = true;
   try {
     return await run();
   } finally {
@@ -1848,7 +1853,6 @@ async function withWalkTest(run) {
     walkTestActive = false;
     mode = saved.mode;
     clearKeys();
-    Object.assign(keys, saved.keys);
     player.pos.copy(saved.position);
     player.velY = saved.vy;
     player.yaw = saved.yaw;
@@ -1870,7 +1874,7 @@ function startWalkTest([x, z, y], speed) {
   player.velY = 0;
   player.pitch = 0;
   state._tdHoverLock = false;
-  keys.ShiftLeft = speed === RUN_SPEED;
+  walkTestKeys.ShiftLeft = speed === RUN_SPEED;
   invalidateGround();
 }
 
