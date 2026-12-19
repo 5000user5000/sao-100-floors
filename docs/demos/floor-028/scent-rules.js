@@ -71,6 +71,10 @@ export const CHOSEN = Object.freeze({
   // 本原型自選；日夜與月相來自全塔共用天空（現實時間 JST、真實月相）。
   nightSightM: 8,
   surgeSightM: 25,             // 雨停出巢潮時的主動巡獵目視距離
+  // 試玩回饋（2026-12「出城沒多遠狼就來、一下子又來」）：
+  townSafeM: 45,               // 城牆外 45 m 內是安全帶：狼群不開始循跡、追到這裡就回巢
+  packCalmS: 150,              // 一群狼追丟（或被甩回安全帶）後休息 150 秒才會再循跡（被你先攻擊不算）
+  surgeRangeM: 150,            // 雨停出巢潮只會找離巢 150 m 內的人（不再全圖朝玩家圍過來）
   trailSpacingM: 1.0,          // 草地上每走 1 m 留一個嗅跡點（碎石／溪水不留）
   trailLifeS: 90,
   // 風向預報的方位權重（以主風向 N 為主）。
@@ -81,8 +85,8 @@ export const CHOSEN = Object.freeze({
   lightningIntervalS: [5, 11], // 真實秒數
   lightningRadiusM: 5,         // 落點 5 m 內被雷擊
   lightningStunS: 1.5,         // 被雷擊震倒 1.5 秒
-  speedOptions: [1, 10, 60],   // 天氣時鐘加速倍率；1× 為正式速度
-  defaultSpeed: 10,
+  speedOptions: [1, 4, 10, 60],   // 天氣時鐘加速倍率；1× 為正式速度
+  defaultSpeed: 4,             // 試玩回饋：10× 時約 9 分鐘一場雨＋出巢潮，探索一直被打斷；預設改成 4×（約 22 分鐘一場）
   // ---- 戰鬥（第二版新增）----
   // 「戰鬥中」＝最近 5 秒內打中狼或被咬；戰鬥中的 +3/s 取代走／跑的基礎累積，地面衰減照算（溪水裡戰鬥淨 −1/s）。
   combatWindowS: 5,

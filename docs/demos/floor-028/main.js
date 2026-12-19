@@ -17,7 +17,7 @@ import { loadCraft, saveCraft, craftStash, buildGatherPoints, decorateSword, str
 import { createNpcs } from './npcs.js';
 import { createBossFight, BOSS_FLAGS } from './boss.js';
 import { HALL, ENTRY, hallCollide, buildTrailhead } from './boss-hall.js';
-import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown, FOREST, TRAIL, KILN, POND, GLADE, CAVE, POIS, forestK } from './world.js';
+import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown, FOREST, TRAIL, KILN, POND, GLADE, CAVE, POIS, OLD_TREE, SHRINE, forestK } from './world.js';
 import { buildForest } from './forest.js';
 import { createAnimals } from './animals.js';
 import { buildCave } from './cave.js';
@@ -171,6 +171,8 @@ const G = { near: null, act: null, t: 0, shown: '' };
 const cave = BOSS_PAGE ? null : buildCave(scene, { colliders: world.colliders, uTime: uForestTime });
 if (cave) gathers.push(...cave.gathers);
 const inCave = () => !!cave?.inside;
+/** 城牆外的安全帶（狼群不循跡、追到這裡就回巢）。 */
+const inTownSafe = (x, z) => x > TOWN.x0 - CHOSEN.townSafeM && x < TOWN.x1 + CHOSEN.townSafeM && z > TOWN.z0 - CHOSEN.townSafeM;
 // 第六階段：草原地標（poi.js）——第一守望者像、旅商驛站、半倒的瞭望塔、牧羊人小屋與走失的小羊
 const poi = BOSS_PAGE ? null : buildPOI(scene, { colliders: world.colliders, boxes: world.boxes, uTime: uForestTime });
 let craftOpen = false;
@@ -545,6 +547,8 @@ const fx = createCombatFx(scene, camera);
 const keys = new Set();
 addEventListener('keydown', (e) => {
   if (craftOpen) { if ((e.code === 'KeyF' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCraft(); } return; }
+  if (bigMap.open) { if ((e.code === 'Tab' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); toggleBigMap(false); } else if (e.code === 'Tab') e.preventDefault(); return; }
+  if (e.code === 'Tab' && !e.repeat && !roomPanel() && !S.blocked && !e.ctrlKey && !e.altKey) { e.preventDefault(); toggleBigMap(true); return; }
   if (roomPanel()) { if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCaveNote(); inn.close(); hq?.close(); shops?.close(); } return; }
   if (S.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
   keys.add(e.code);
@@ -857,48 +861,138 @@ const mm = $('minimap'), mctx = mm.getContext('2d');
 // 第四階段：範圍放大到 x −135～245、z −135～245，東側森林與南邊的黑岩關都在圖上
 const MM = 180, MM_X0 = -135, MM_Z0 = -135, mmScale = MM / 380;
 const toMM = (x, z) => [(x - MM_X0) * mmScale, (z - MM_Z0) * mmScale];
-function drawMinimap() {
-  const dpr = Math.min(2, devicePixelRatio);
-  if (mm.width !== MM * dpr) { mm.width = mm.height = MM * dpr; }
-  mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  mctx.clearRect(0, 0, MM, MM);
-  mctx.fillStyle = 'rgba(52,66,42,0.92)'; mctx.fillRect(0, 0, MM, MM);
-  const line = (pts, color, w) => { mctx.strokeStyle = color; mctx.lineWidth = w; mctx.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = toMM(x, z); i ? mctx.lineTo(a, b) : mctx.moveTo(a, b); }); mctx.stroke(); };
-  { const [a0, b0] = toMM(FOREST.x0, FOREST.z0), [a1, b1] = toMM(FOREST.x1, FOREST.z1); mctx.fillStyle = 'rgba(22,40,24,0.75)'; mctx.fillRect(a0, b0, a1 - a0, b1 - b0); }   // 針葉人狼森林
-  { const [a0, b0] = toMM(GLADE.pos[0], GLADE.pos[1]); mctx.fillStyle = 'rgba(80,110,60,0.9)'; mctx.beginPath(); mctx.arc(a0, b0, GLADE.r * mmScale, 0, 7); mctx.fill(); }
-  { const [a0, b0] = toMM(TOWN.x0, TOWN.z0), [a1, b1] = toMM(TOWN.x1, TOWN.z1); mctx.fillStyle = 'rgba(70,62,54,0.9)'; mctx.fillRect(a0, b0, a1 - a0, b1 - b0); mctx.strokeStyle = '#1e1a16'; mctx.lineWidth = 1.5; mctx.strokeRect(a0, b0, a1 - a0, b1 - b0); }   // 黑岩關
-  line(STREAM, '#5fa9c4', WATER_W_MM); line(ROAD, '#b9b2a2', ROAD_W_MM);
-  mctx.setLineDash([2, 2]); line(TRAIL, '#a08a64', 1.4); mctx.setLineDash([]);   // 林間小徑
-  { const [a0, b0] = toMM(POND[0], POND[1]); mctx.fillStyle = '#5fa9c4'; mctx.beginPath(); mctx.arc(a0, b0, 9 * mmScale + 0.5, 0, 7); mctx.fill(); }
-  { const [a0, b0] = toMM(KILN[0], KILN[1]); mctx.fillStyle = '#e8d6a8'; mctx.fillRect(a0 - 2, b0 - 2, 4, 4); }
-  OUTCROPS.forEach((o) => { const [a, b] = toMM(...o.pos); mctx.fillStyle = '#222'; mctx.beginPath(); mctx.arc(a, b, 3.4, 0, 7); mctx.fill(); });
-  Object.values(POIS).forEach((l) => { const [a, b] = toMM(...l.pos); mctx.fillStyle = '#9fd0e8'; mctx.beginPath(); mctx.arc(a, b, 2.6, 0, 6.3); mctx.fill(); });   // 第六階段的草原地標
-  Object.values(LANDMARKS).forEach((l) => { const [a, b] = toMM(...l.pos); mctx.fillStyle = '#e8d6a8'; mctx.fillRect(a - 2, b - 2, 4, 4); });   // 獵人營地、貨車、狼穴、指路石
+/**
+ * 地圖繪製（小地圖與 Tab 大地圖共用）。V＝{ x0, z0, s（px/m）, W, H, big }；big 時加上地名、方位羅盤、比例尺與安全帶。
+ */
+function drawMapOn(c, V) {
+  const { s: sc, W: MW, H: MH, big } = V;
+  const to = (x, z) => [(x - V.x0) * sc, (z - V.z0) * sc];
+  const k = big ? Math.max(1, sc / mmScale * 0.45) : 1;          // 大地圖的記號放大
+  const line = (pts, color, w) => { c.strokeStyle = color; c.lineWidth = w; c.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = to(x, z); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.stroke(); };
+  const rect = (x0, z0, x1, z1) => { const [a0, b0] = to(x0, z0), [a1, b1] = to(x1, z1); return [a0, b0, a1 - a0, b1 - b0]; };
+  // 走不到的地方（地圖邊界外）暗色，走得到的範圍（狼之原、東側森林帶、城與城門前）草原色
+  c.fillStyle = big ? 'rgb(26,30,24)' : 'rgba(40,50,34,0.95)'; c.fillRect(0, 0, MW, MH);
+  c.fillStyle = 'rgba(52,66,42,1)';
+  c.fillRect(...rect(-MAP_HALF, -MAP_HALF, MAP_HALF, MAP_HALF)); c.fillRect(...rect(FOREST.x0, FOREST.z0, FOREST.x1, FOREST.z1)); c.fillRect(...rect(-60, MAP_HALF - 1, 60, TOWN.z0 + 1));
+  c.fillStyle = 'rgba(22,40,24,0.8)'; c.fillRect(...rect(FOREST.x0, FOREST.z0, FOREST.x1, FOREST.z1));   // 針葉人狼森林
+  { const [a0, b0] = to(GLADE.pos[0], GLADE.pos[1]); c.fillStyle = 'rgba(80,110,60,0.9)'; c.beginPath(); c.arc(a0, b0, GLADE.r * sc, 0, 7); c.fill(); }
+  if (big) { c.setLineDash([6, 5]); c.strokeStyle = 'rgba(140,220,150,0.55)'; c.lineWidth = 1.5; c.strokeRect(...rect(TOWN.x0 - CHOSEN.townSafeM, TOWN.z0 - CHOSEN.townSafeM, TOWN.x1 + CHOSEN.townSafeM, TOWN.z1)); c.setLineDash([]); }   // 城外安全帶
+  c.fillStyle = 'rgba(70,62,54,0.95)'; c.fillRect(...rect(TOWN.x0, TOWN.z0, TOWN.x1, TOWN.z1)); c.strokeStyle = '#1e1a16'; c.lineWidth = 1.5 * k; c.strokeRect(...rect(TOWN.x0, TOWN.z0, TOWN.x1, TOWN.z1));   // 黑岩關
+  line(STREAM, '#5fa9c4', WATER_W_MM * sc / mmScale); line(ROAD, '#b9b2a2', ROAD_W_MM * sc / mmScale);
+  c.setLineDash([2 * k, 2 * k]); line(TRAIL, '#a08a64', 1.4 * k); c.setLineDash([]);   // 林間小徑
+  { const [a0, b0] = to(POND[0], POND[1]); c.fillStyle = '#5fa9c4'; c.beginPath(); c.arc(a0, b0, 9 * sc + 0.5, 0, 7); c.fill(); }
+  { const [a0, b0] = to(KILN[0], KILN[1]); c.fillStyle = '#e8d6a8'; c.fillRect(a0 - 2 * k, b0 - 2 * k, 4 * k, 4 * k); }
+  OUTCROPS.forEach((o) => { const [a, b] = to(...o.pos); c.fillStyle = '#222'; c.beginPath(); c.arc(a, b, big ? o.r * sc * 0.6 : 3.4, 0, 7); c.fill(); });
+  Object.values(POIS).forEach((l) => { const [a, b] = to(...l.pos); c.fillStyle = '#9fd0e8'; c.beginPath(); c.arc(a, b, 2.6 * k, 0, 6.3); c.fill(); });   // 草原地標
+  Object.values(LANDMARKS).forEach((l) => { const [a, b] = to(...l.pos); c.fillStyle = '#e8d6a8'; c.fillRect(a - 2 * k, b - 2 * k, 4 * k, 4 * k); });
+  { const [a, b] = to(...CAVE); c.fillStyle = '#111'; c.strokeStyle = '#e8d6a8'; c.lineWidth = 1.2 * k; c.beginPath(); c.arc(a, b, 3.2 * k, Math.PI, 0); c.lineTo(a + 3.2 * k, b + 2 * k); c.lineTo(a - 3.2 * k, b + 2 * k); c.closePath(); c.fill(); c.stroke(); }   // 洞口
   // 嗅得到的扇區（狼巢在下風、玩家在扇區內＝在上風且距離內）
   const level = scentLevel(S.scent);
   const range = level === 2 ? DESIGN.huntRangeM : DESIGN.trackRangeM;
   const [fx, fz] = windFromVector(S.wind);
   const windAng = Math.atan2(fz, fx), cone = CHOSEN.upwindConeDeg * Math.PI / 180;
   packs.packs.forEach((p) => {
-    const c = packs.centroid(p); const [a, b] = toMM(...c);
+    const cc = packs.centroid(p); const [a, b] = to(...cc);
     const chasing = p.mode === 'track' || p.mode === 'hunt';
-    mctx.fillStyle = chasing ? (p.mode === 'hunt' ? 'rgba(170,20,20,0.32)' : 'rgba(230,150,40,0.28)') : 'rgba(255,255,255,0.10)';
-    mctx.beginPath(); mctx.moveTo(a, b); mctx.arc(a, b, range * mmScale, windAng - cone, windAng + cone); mctx.closePath(); mctx.fill();
-    p.wolves.forEach((w) => { if (!w.active || w.dead) return; const [wa, wb] = toMM(w.x, w.z); mctx.fillStyle = w.leader ? '#ff5533' : (chasing ? '#ffb347' : '#d9cfc4'); mctx.fillRect(wa - 1.6, wb - 1.6, 3.2, 3.2); });
+    c.fillStyle = chasing ? (p.mode === 'hunt' ? 'rgba(170,20,20,0.32)' : 'rgba(230,150,40,0.28)') : 'rgba(255,255,255,0.10)';
+    c.beginPath(); c.moveTo(a, b); c.arc(a, b, range * sc, windAng - cone, windAng + cone); c.closePath(); c.fill();
+    p.wolves.forEach((w) => { if (!w.active || w.dead) return; const [wa, wb] = to(w.x, w.z); c.fillStyle = w.leader ? '#ff5533' : (chasing ? '#ffb347' : '#d9cfc4'); c.fillRect(wa - 1.6 * k, wb - 1.6 * k, 3.2 * k, 3.2 * k); });
   });
-  gathers.forEach((g) => { const [a, b] = toMM(g.x, g.z); const ready = S.simT >= g.readyAt; mctx.fillStyle = ready ? (g.kind === 'iron' ? '#aeb8c4' : '#f0a63a') : 'rgba(120,120,120,0.6)'; mctx.beginPath(); mctx.moveTo(a, b - 3); mctx.lineTo(a + 3, b); mctx.lineTo(a, b + 3); mctx.lineTo(a - 3, b); mctx.closePath(); mctx.fill(); });
-  world.markers.forEach((m) => { const [a, b] = toMM(...m.pos); mctx.strokeStyle = m.done ? '#557788' : '#9fe6ff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(a, b, 4, 0, 7); mctx.stroke(); });
-  { const [a, b] = toMM(...GOAL); mctx.fillStyle = S.markers.size === 3 ? '#ffd27a' : '#8b8b8b'; mctx.fillRect(a - 4, b - 2, 8, 4); }
-  // 任務記號：黃色菱形加驚嘆號（進行中任務目前那一步的位置）
-  for (const [x, z] of questMarks) { const [a, b] = toMM(x, z); mctx.fillStyle = '#ffd24a'; mctx.strokeStyle = '#3a2a00'; mctx.lineWidth = 1; mctx.beginPath(); mctx.moveTo(a, b - 5.5); mctx.lineTo(a + 4, b); mctx.lineTo(a, b + 5.5); mctx.lineTo(a - 4, b); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.fillStyle = '#3a2a00'; mctx.fillRect(a - 0.6, b - 3, 1.2, 3.4); mctx.fillRect(a - 0.6, b + 1.2, 1.2, 1.2); }
-  { const [a, b] = toMM(...CAMP); mctx.strokeStyle = '#c99a5b'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(a, b, 10 * mmScale + 1, 0, 7); mctx.stroke(); }
-  const [pa, pb] = inCave() ? toMM(...CAVE) : toMM(player.x, player.z);   // 洞內：記號停在洞口
-  mctx.save(); mctx.translate(pa, pb); mctx.rotate(-player.heading + Math.PI);
-  mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.moveTo(0, -5); mctx.lineTo(3.5, 4); mctx.lineTo(-3.5, 4); mctx.closePath(); mctx.fill(); mctx.restore();
-  // 風向箭頭（從來向吹往去向）
-  mctx.save(); mctx.translate(MM - 18, 18); mctx.rotate(windAng + Math.PI / 2); // 箭頭指向下風
-  mctx.strokeStyle = '#fff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.moveTo(0, -9); mctx.lineTo(0, 9); mctx.lineTo(-4, 4); mctx.moveTo(0, 9); mctx.lineTo(4, 4); mctx.stroke(); mctx.restore();
-  mctx.fillStyle = '#fff'; mctx.font = '10px system-ui'; mctx.fillText('N', MM / 2 - 3, 10);
+  gathers.forEach((g) => { if (g.cave) return; const [a, b] = to(g.x, g.z); const ready = S.simT >= g.readyAt; const r = 3 * k; c.fillStyle = ready ? (g.kind === 'iron' ? '#aeb8c4' : '#f0a63a') : 'rgba(120,120,120,0.6)'; c.beginPath(); c.moveTo(a, b - r); c.lineTo(a + r, b); c.lineTo(a, b + r); c.lineTo(a - r, b); c.closePath(); c.fill(); });
+  world.markers.forEach((m) => { const [a, b] = to(...m.pos); c.strokeStyle = m.done ? '#557788' : '#9fe6ff'; c.lineWidth = 2; c.beginPath(); c.arc(a, b, 4 * k, 0, 7); c.stroke(); });
+  { const [a, b] = to(...GOAL); c.fillStyle = S.markers.size === 3 ? '#ffd27a' : '#8b8b8b'; c.fillRect(a - 4 * k, b - 2 * k, 8 * k, 4 * k); }
+  { const [a, b] = to(...CAMP); c.strokeStyle = '#c99a5b'; c.lineWidth = 1.5; c.beginPath(); c.arc(a, b, 10 * sc + 1, 0, 7); c.stroke(); }
+  if (big) {
+    // 地名
+    const label = (x, z, t, col = '#f4ecd8', size = 13, dy = -10) => { const [a, b] = to(x, z); if (a < -40 || b < -20 || a > MW + 40 || b > MH + 20) return; c.font = `bold ${size}px "Microsoft JhengHei",system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeText(t, a, b + dy); c.fillStyle = col; c.fillText(t, a, b + dy); };
+    label(TOWN.plaza[0], (TOWN.z0 + TOWN.z1) / 2, '黑岩關', '#ffe2a8', 18, 6);
+    label(0, TOWN.z0 - 2, '北城門', '#e8d6a8', 12, -4);
+    label(FOREST.x0 + 60, FOREST.z0 + 14, '針葉人狼森林', '#bfe0b0', 16, 0);
+    label(GLADE.pos[0], GLADE.pos[1], '林間空地', '#d8f0c0', 12, 4);
+    label(POND[0], POND[1], '水潭', '#bfe6f4', 12, -12);
+    label(KILN[0], KILN[1], '炭窯', '#e8d6a8', 12);
+    label(OLD_TREE[0], OLD_TREE[1], '倒下的老杉', '#e8d6a8', 11);
+    label(CAVE[0], CAVE[1], '狼王舊巢（洞口）', '#ffcf8a', 13, -12);
+    label(...CAMP, '遺跡哨', '#e8c890', 12, -14);
+    label(...GOAL, '石拱門', '#e8e0d0', 12);
+    if (trailhead) label(trailhead.x, trailhead.z, '黑岩山道登山口（Boss）', '#ff9a7a', 12, -10);
+    label(...SHRINE, '風信祠', '#d8e8f0', 12);
+    Object.values(LANDMARKS).forEach((l) => label(...l.pos, l.name, '#e8d6a8', 12));
+    Object.values(POIS).forEach((l) => label(...l.pos, l.name, '#bfe6f4', 13));
+    world.markers.forEach((m) => label(...m.pos, m.name, '#9fe6ff', 11, 16));
+    CHOSEN.packs.forEach((p) => label(p.den[0], p.den[1], `🐺 ${p.name}`, '#ff9a8a', 12, 18));
+    // 比例尺（50 m）
+    const L = 50 * sc; c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(14, MH - 40, L + 20, 28); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(24, MH - 20); c.lineTo(24 + L, MH - 20); c.moveTo(24, MH - 25); c.lineTo(24, MH - 15); c.moveTo(24 + L, MH - 25); c.lineTo(24 + L, MH - 15); c.stroke();
+    c.fillStyle = '#fff'; c.font = '11px system-ui'; c.textAlign = 'center'; c.fillText('50 m', 24 + L / 2, MH - 26);
+  }
+  // 任務記號：黃色菱形加驚嘆號
+  for (const [x, z] of questMarks) { const [a, b] = to(x, z); c.save(); c.translate(a, b); c.scale(k, k); c.fillStyle = '#ffd24a'; c.strokeStyle = '#3a2a00'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, -5.5); c.lineTo(4, 0); c.lineTo(0, 5.5); c.lineTo(-4, 0); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#3a2a00'; c.fillRect(-0.6, -3, 1.2, 3.4); c.fillRect(-0.6, 1.2, 1.2, 1.2); c.restore(); }
+  // 玩家（洞內：停在洞口）
+  const [pa, pb] = inCave() ? to(...CAVE) : to(player.x, player.z);
+  c.save(); c.translate(pa, pb); c.rotate(-player.heading + Math.PI); c.scale(k * (big ? 1.3 : 1), k * (big ? 1.3 : 1));
+  c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, -5); c.lineTo(3.5, 4); c.lineTo(0, 2.2); c.lineTo(-3.5, 4); c.closePath(); c.fill(); if (big) c.stroke(); c.restore();
+  if (big) { c.font = 'bold 12px system-ui'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(inCave() ? '你（洞內）' : '你', pa, pb + 22); c.fillStyle = '#fff'; c.fillText(inCave() ? '你（洞內）' : '你', pa, pb + 22); }
+  // 風向箭頭（從來向吹往去向）＋北方
+  const wx = MW - (big ? 70 : 18), wy = big ? 70 : 18;
+  if (big) {   // 方位羅盤
+    c.save(); c.translate(wx, wy); c.fillStyle = 'rgba(0,0,0,0.5)'; c.beginPath(); c.arc(0, 0, 46, 0, 7); c.fill();
+    c.font = 'bold 15px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const [t, a, col] of [['北', 0, '#ff6a5a'], ['東', 1, '#fff'], ['南', 2, '#fff'], ['西', 3, '#fff']]) { const ang = a * Math.PI / 2; c.fillStyle = col; c.fillText(t, Math.sin(ang) * 34, -Math.cos(ang) * 34); }
+    c.fillStyle = '#ff6a5a'; c.beginPath(); c.moveTo(0, -22); c.lineTo(5, 0); c.lineTo(-5, 0); c.closePath(); c.fill(); c.fillStyle = '#ddd'; c.beginPath(); c.moveTo(0, 22); c.lineTo(5, 0); c.lineTo(-5, 0); c.closePath(); c.fill();
+    c.restore(); c.textBaseline = 'alphabetic';
+    c.save(); c.translate(wx, wy + 74); c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(-46, -16, 92, 34); c.rotate(windAng + Math.PI / 2);
+    c.strokeStyle = '#9fe6ff'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -9); c.lineTo(0, 9); c.lineTo(-4, 4); c.moveTo(0, 9); c.lineTo(4, 4); c.stroke(); c.restore();
+    c.fillStyle = '#9fe6ff'; c.font = '11px system-ui'; c.textAlign = 'center'; c.fillText('風向', wx, wy + 100);
+  } else {
+    c.save(); c.translate(wx, wy); c.rotate(windAng + Math.PI / 2);
+    c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -9); c.lineTo(0, 9); c.lineTo(-4, 4); c.moveTo(0, 9); c.lineTo(4, 4); c.stroke(); c.restore();
+    c.fillStyle = '#ff6a5a'; c.font = 'bold 11px system-ui'; c.textAlign = 'left'; c.fillText('N', MW / 2 - 4, 11);
+  }
+}
+function drawMinimap() {
+  const dpr = Math.min(2, devicePixelRatio);
+  if (mm.width !== MM * dpr) { mm.width = mm.height = MM * dpr; }
+  mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  mctx.clearRect(0, 0, MM, MM);
+  drawMapOn(mctx, { x0: MM_X0, z0: MM_Z0, s: mmScale, W: MM, H: MM, big: false });
+  if (bigMap.open) drawBigMap();
+}
+// ---- 大地圖（Tab 或點小地圖）：滾輪縮放、拖曳平移、「回到我的位置」 ----
+const bigMap = { open: false, cx: 50, cz: 55, zoom: 1, drag: null };
+const bmCanvas = $('bigmapCanvas'), bmCtx = bmCanvas?.getContext('2d');
+function bigMapFit() { const r = bmCanvas.getBoundingClientRect(); return { W: r.width, H: r.height, s0: Math.min(r.width, r.height) / 400 }; }
+function drawBigMap() {
+  if (!bmCtx) return;
+  const { W: BW, H: BH, s0 } = bigMapFit(), dpr = Math.min(2, devicePixelRatio);
+  if (bmCanvas.width !== Math.round(BW * dpr) || bmCanvas.height !== Math.round(BH * dpr)) { bmCanvas.width = Math.round(BW * dpr); bmCanvas.height = Math.round(BH * dpr); }
+  bmCtx.setTransform(dpr, 0, 0, dpr, 0, 0); bmCtx.clearRect(0, 0, BW, BH);
+  const sc = s0 * bigMap.zoom;
+  drawMapOn(bmCtx, { x0: bigMap.cx - BW / 2 / sc, z0: bigMap.cz - BH / 2 / sc, s: sc, W: BW, H: BH, big: true });
+}
+function toggleBigMap(on = !bigMap.open) {
+  if (hallMode || !bmCanvas) return;
+  bigMap.open = on; $('bigmap').classList.toggle('show', on);
+  if (on) { S.blocked = true; keys.clear(); G.act = null; bigMap.zoom = 1; bigMap.cx = 50; bigMap.cz = 55; drawBigMap(); }
+  else S.blocked = false;
+}
+if (bmCanvas) {
+  bmCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = bmCanvas.getBoundingClientRect(), { W: BW, H: BH, s0 } = bigMapFit(), sc = s0 * bigMap.zoom;
+    const mx = bigMap.cx + (e.clientX - r.left - BW / 2) / sc, mz = bigMap.cz + (e.clientY - r.top - BH / 2) / sc;
+    bigMap.zoom = Math.min(5, Math.max(0.8, bigMap.zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+    const s2 = s0 * bigMap.zoom; bigMap.cx = mx - (e.clientX - r.left - BW / 2) / s2; bigMap.cz = mz - (e.clientY - r.top - BH / 2) / s2;
+    drawBigMap();
+  }, { passive: false });
+  bmCanvas.addEventListener('pointerdown', (e) => { bigMap.drag = [e.clientX, e.clientY, bigMap.cx, bigMap.cz]; bmCanvas.setPointerCapture(e.pointerId); });
+  bmCanvas.addEventListener('pointermove', (e) => { if (!bigMap.drag) return; const sc = bigMapFit().s0 * bigMap.zoom; bigMap.cx = bigMap.drag[2] - (e.clientX - bigMap.drag[0]) / sc; bigMap.cz = bigMap.drag[3] - (e.clientY - bigMap.drag[1]) / sc; drawBigMap(); });
+  bmCanvas.addEventListener('pointerup', () => { bigMap.drag = null; });
+  $('bigmapClose').onclick = () => toggleBigMap(false);
+  $('bigmapMe').onclick = () => { const p = inCave() ? CAVE : [player.x, player.z]; bigMap.cx = p[0]; bigMap.cz = p[1]; bigMap.zoom = Math.max(bigMap.zoom, 2); drawBigMap(); };
+  $('bigmapZoomIn').onclick = () => { bigMap.zoom = Math.min(5, bigMap.zoom * 1.4); drawBigMap(); };
+  $('bigmapZoomOut').onclick = () => { bigMap.zoom = Math.max(0.8, bigMap.zoom / 1.4); drawBigMap(); };
+  mm.style.cursor = 'zoom-in'; mm.title = '點一下打開大地圖（Tab）';
+  mm.addEventListener('click', () => toggleBigMap(true));
 }
 const ROAD_W_MM = 2.5, WATER_W_MM = 3.5;
 
@@ -1515,6 +1609,7 @@ function handlePackEvents(events) {
     if (ev.type === 'track') { toast(`⚠ ${ev.pack.name}聞到你了——從下風處循跡包抄（遠方一聲狼嚎）`, 'warn'); howl(ev.pack); }
     if (ev.type === 'hunt') { toast('⚠ 血狼首領召集嚎叫：200 m 內狼群合流（兩聲連續狼嚎）', 'danger'); const p = packs.packs.find((x) => x.leader) || ev.pack || packs.packs[0]; howl(p); howl(p, 1.9); }
     if (ev.type === 'lost') toast(`${ev.pack.name}失去你的氣味，回巢了`);
+    if (ev.type === 'safe') toast(`${ev.pack.name}在城外停下了腳步，掉頭回巢（城牆外 ${CHOSEN.townSafeM} m 內狼不追）`, 'ok');
     if (ev.type === 'surge-spot') { toast(`⚠ 出巢潮中的${ev.pack.name}看見你了！`, 'danger'); howl(ev.pack); }
     if (ev.type === 'bite') hurtPlayer(ev.dmg, ev.wolf);
     if (ev.type === 'respawn' && ev.wolf.leader) toast('血狼首領回到了巢穴');
@@ -1853,7 +1948,7 @@ function frame() {
       updateLightning(dt);
       const events = packs.update({
         dt, t: S.simT, player: [player.x, player.z], scent: S.scent, wind: S.wind, trail: S.trail,
-        stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won && !inCave(), camera, sightM: wolfSightNow()
+        stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won && !inCave(), safe: inTownSafe(player.x, player.z), camera, sightM: wolfSightNow()
       });
       handlePackEvents(events);
       updateObjectives(dt);
@@ -1972,7 +2067,7 @@ else {
   import(SHARED.linkStartLogin)
     .then((m) => m.launchLinkStartLogin({
       floorNumber: 28,
-      floorTitle: '狼之原・嗅跡與風向（機制原型）',
+      floorTitle: '狼之原・嗅跡與風向',
       floorSubtitle: 'FLOOR 028 // WOLF PLAINS — SCENT & WIND PROTOTYPE',
       allowCustomId: true,
       onComplete: () => showBriefing()
