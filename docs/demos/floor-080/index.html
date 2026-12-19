@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <title>第 80 層：雲層穿破點 3D 灰盒與生存模擬檢視器</title>
 <style>
   html, body { margin: 0; height: 100%; background: #142238; font-family: "Microsoft JhengHei", sans-serif; overflow: hidden; }
@@ -44,6 +44,14 @@
   #f80Loading .ring { width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(130,160,195,0.25); border-top-color: #ffd27a;
                       animation: f80spin 0.9s linear infinite; }
   @keyframes f80spin { to { transform: rotate(360deg); } }
+  /* v0.14：共用觸控 HUD 掛上時（body.th-on），左上改用 HUD 的選單鍵開控制面板；本層沒有 HP，藏起 HUD 的 HP 條。
+     面板和右上的狀態鍵要疊在 HUD（z-index 40）上面才點得到。 */
+  body.th-on #toggleUi, body.th-on .th-hp { display: none; }
+  body.th-on #toggleHud, body.th-on #ui, body.th-on #hud { z-index: 45; }
+  /* 底部是搖桿和拇指區：桌機操作說明收起來，提示和 toast 移到上方 */
+  body.th-on #info { display: none; }
+  body.th-on #interactPrompt { top: calc(64px + env(safe-area-inset-top, 0px)); bottom: auto; z-index: 41; }
+  body.th-on #toast { top: calc(108px + env(safe-area-inset-top, 0px)); bottom: auto; z-index: 41; }
   /* M-1a：手機版面（直向 ≤ 600 px 寬，或橫向 ≤ 500 px 高）。桌機尺寸不套用。 */
   @media (max-width: 600px), (max-height: 500px) {
     .panelToggle { top: calc(12px + env(safe-area-inset-top, 0px)); }

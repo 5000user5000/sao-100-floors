@@ -1380,6 +1380,7 @@ function setMode(next) {
   document.getElementById("crosshair").style.display = mode === "walk" ? "block" : "none";
   document.getElementById("interactPrompt").style.display = "none";
   controls.enabled = (mode === "orbit");
+  syncTouchHud();
   if (mode === "walk") {
     document.getElementById("ex").value = "1";
     applyEx();
@@ -1432,6 +1433,102 @@ function tryLadderInteract() {
   } else {
     showToast("這裡沒有可以攀爬的東西", "rgba(180, 95, 40, 0.92)");
   }
+}
+
+// v0.14：觸控裝置的步行模式接上全塔共用觸控 HUD（docs/shared/aincrad-hud，S08 / #421）。
+// 只在步行模式掛載、離開就 destroy；鍵盤照舊由本層處理（F 互動、E 別名），不另外 bindKeyboard，避免同一個鍵觸發兩次。
+// 共用模組用動態 import：載入失敗時頁面照常運作，只是沒有觸控按鈕。
+const TOUCH_HUD_ON = (() => {
+  const q = new URLSearchParams(location.search).get("touchHud");
+  if (q === "1") return true;
+  if (q === "0") return false;
+  return matchMedia("(pointer: coarse)").matches;
+})();
+const touchMove = { "move.forward": false, "move.back": false, "move.left": false, "move.right": false };
+let touchSprint = false;
+let touchHud = null, touchHudLoading = null, touchInteractId = null;
+const TOUCH_LOOK = 0.0045; // rad / CSS px（滑鼠是 0.0022 / 實體 px；手指拖一個畫面寬約轉 1.7 rad）
+function clearTouchInput(reason) {
+  if (reason) { touchEvents.push(`reset ${reason}`); if (touchEvents.length > 20) touchEvents.shift(); }
+  for (const k of Object.keys(touchMove)) touchMove[k] = false;
+  touchSprint = false;
+}
+function touchDispatch(e) {
+  const r = touchDispatchInner(e);
+  if (e.id !== "camera.look") { touchEvents.push(`${e.id} ${e.phase} ${r}`); if (touchEvents.length > 20) touchEvents.shift(); }
+  return r;
+}
+function touchDispatchInner(e) {
+  if (mode !== "walk") return "rejected";
+  if (e.id in touchMove) {
+    if (e.phase === "start") { touchMove[e.id] = true; stopHeroBreathing(); resetShotFovOnUserMove(); }
+    else if (e.phase === "stop") touchMove[e.id] = false;
+    return "accepted";
+  }
+  if (e.id === "camera.look") {
+    stopHeroBreathing();
+    resetShotFovOnUserMove();
+    player.yaw -= e.dx * TOUCH_LOOK;
+    player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch - e.dy * TOUCH_LOOK));
+    return "accepted";
+  }
+  if (e.id === "move.sprint") {
+    if (e.phase === "hold") touchSprint = true;
+    else if (e.phase === "stop") touchSprint = false;
+    return "accepted"; // tap（閃避）本層沒有，按一下不做事
+  }
+  if (e.id === "world.interact") {
+    if (e.target !== "ladder" || !touchInteractId) return "rejected";
+    tryLadderInteract();
+    return "accepted";
+  }
+  if (e.id === "ui.back") {
+    document.getElementById("ui").classList.toggle("open");
+    return "accepted";
+  }
+  return "unsupported";
+}
+async function mountTouchHud() {
+  const base = new URL("../../shared/aincrad-hud/", import.meta.url).href;
+  if (!document.querySelector("link[data-aincrad-hud]")) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = base + "hud.css";
+    link.dataset.aincradHud = "";
+    document.head.append(link);
+  }
+  const [{ createTouchHud }, { createActionBridge }] = await Promise.all([import(base + "hud.js"), import(base + "action-bridge.js")]);
+  const bridge = createActionBridge({ dispatch: touchDispatch, reset: clearTouchInput });
+  touchInteractId = null;
+  return createTouchHud({ bridge, trapBack: false });
+}
+function syncTouchHud() {
+  if (!TOUCH_HUD_ON) return;
+  const want = mode === "walk";
+  document.body.classList.toggle("th-on", want);
+  if (want && !touchHud && !touchHudLoading) {
+    touchHudLoading = mountTouchHud()
+      .then((hud) => { if (mode === "walk") touchHud = hud; else hud.destroy(); })
+      .catch((err) => { console.warn("共用觸控 HUD 載入失敗，改用無觸控按鈕的版本", err); document.body.classList.remove("th-on"); })
+      .finally(() => { touchHudLoading = null; });
+  } else if (!want && touchHud) {
+    touchHud.destroy();
+    touchHud = null;
+    touchInteractId = null;
+    clearTouchInput();
+  }
+}
+// 測試用：__td.touch.events 記最近的派送（headless／DevTools 驗收）
+const touchEvents = [];
+window.__td.touch = { get hud() { return touchHud; }, move: touchMove, get sprint() { return touchSprint; }, events: touchEvents };
+// 每幀呼叫：靠近爬梯時登記互動目標，離開就撤銷（只在狀態改變時動 DOM）
+function syncTouchInteract(kind) {
+  if (!touchHud) return;
+  if (kind === touchInteractId) return;
+  touchHud.unregisterInteract("ladder");
+  touchInteractId = kind;
+  if (kind === "down") touchHud.registerInteract({ id: "ladder", label: ["下探爬梯", "Climb down"], icon: "up" });
+  else if (kind === "up") touchHud.registerInteract({ id: "ladder", label: ["返回懸橋", "Climb up"], icon: "up" });
 }
 
 addEventListener("keydown", (e) => {
@@ -1650,14 +1747,14 @@ function stepWalk(dt) {
   if (mode !== "walk") return;
   const _tC0 = performance.now();
 
-  const speed = (keys["ShiftLeft"] || keys["ShiftRight"]) ? RUN_SPEED : WALK_SPEED;
+  const speed = (keys["ShiftLeft"] || keys["ShiftRight"] || touchSprint) ? RUN_SPEED : WALK_SPEED;
   const fwd = _fwd.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   const right = _right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
   const move = _move.set(0, 0, 0);
-  if (keys["KeyW"] || keys["ArrowUp"]) move.add(fwd);
-  if (keys["KeyS"] || keys["ArrowDown"]) move.sub(fwd);
-  if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
-  if (keys["KeyA"] || keys["ArrowLeft"]) move.sub(right);
+  if (keys["KeyW"] || keys["ArrowUp"] || touchMove["move.forward"]) move.add(fwd);
+  if (keys["KeyS"] || keys["ArrowDown"] || touchMove["move.back"]) move.sub(fwd);
+  if (keys["KeyD"] || keys["ArrowRight"] || touchMove["move.right"]) move.add(right);
+  if (keys["KeyA"] || keys["ArrowLeft"] || touchMove["move.left"]) move.sub(right);
   const oldX = player.pos.x, oldZ = player.pos.z, footY = player.pos.y - EYE_H;
   const moving = move.lengthSq() > 0;
   window.__td.colHit = null;
@@ -1955,11 +2052,12 @@ renderer.setAnimationLoop((now) => {
     const bl = runtime.zones.blindspot;
     const nearLadder = Math.hypot(mx - bl.ladderX, my - bl.ladderY) <= 10.0 && mz > -5;
     const inBlind = zInfo.id === bl.subId;
+    syncTouchInteract(nearLadder ? "down" : inBlind ? "up" : null);
     if (nearLadder) {
-      setText(interactPrompt, `按 [F] 沿 15 m 維修爬梯下探「${bl.name}」室內`);
+      setText(interactPrompt, touchHud ? `點「下探爬梯」沿 15 m 維修爬梯進入「${bl.name}」室內` : `按 [F] 沿 15 m 維修爬梯下探「${bl.name}」室內`);
       setShown(interactPrompt, "block");
     } else if (inBlind) {
-      setText(interactPrompt, "按 [F] 沿維修爬梯返回「星穹觀測懸橋」");
+      setText(interactPrompt, touchHud ? "點「返回懸橋」沿維修爬梯回到「星穹觀測懸橋」" : "按 [F] 沿維修爬梯返回「星穹觀測懸橋」");
       setShown(interactPrompt, "block");
     } else if (Math.hypot(mx - 0.0, my - (-1218.0)) <= 4.0) {
       setText(interactPrompt, "未完名冊青銅鉚釘名板（懸橋盡頭）");
