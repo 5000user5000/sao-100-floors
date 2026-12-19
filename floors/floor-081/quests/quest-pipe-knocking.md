@@ -1,4 +1,4 @@
-
+---
 floor: 81
 ai_assisted: true
 ai_role: "人類層主定調角色、抉擇與平衡，逐項人工審稿；AI 協助結構化整理"
