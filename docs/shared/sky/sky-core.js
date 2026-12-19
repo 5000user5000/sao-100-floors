@@ -1453,16 +1453,36 @@ function numberError(path, v, lo, hi, nullable = false) {
   if (!finite(v)) return `${path}: must be a number${v === null ? ' (leave it out for the default)' : ''}`;
   return v < lo || v > hi ? `${path}: ${v} outside [${lo}, ${hi}]` : null;
 }
+/*
+ * fog.densityCurve hours on the tower clock's 24-hour circle. The duplicate check and the curve itself
+ * both use curveHour(): with two different sums, 0.3 and 0.30000000000000004 (0.1 + 0.2) were two
+ * hours to the check and one to the curve, whose 0-hour-wide segment then gave NaN fog all day. Two
+ * hours less than one millisecond of tower time apart (the clock's own step) are the same moment;
+ * neighbours further apart (6 and 6.0001 h, 0.36 s) are kept as written.
+ */
+const CURVE_SAME_MOMENT_H = 1 / 3600000;
+function curveHour(h) {
+  const x = Number(h) % 24, y = x < 0 ? x + 24 : x;
+  return y >= 24 ? 0 : y;
+}
+/** Points of a curve at the same moment: [earlier index, later index] pairs, the wrap at 24 h included. */
+function curveClashes(c) {
+  const pts = c.map((pt, i) => [curveHour(pt[0]), i]).filter(([h]) => Number.isFinite(h)).sort((a, b) => a[0] - b[0]);
+  const out = [], pair = (a, b) => out.push([Math.min(a[1], b[1]), Math.max(a[1], b[1])]);
+  for (let k = 1; k < pts.length; k++) if (pts[k][0] - pts[k - 1][0] < CURVE_SAME_MOMENT_H) pair(pts[k - 1], pts[k]);
+  const last = pts[pts.length - 1];
+  if (pts.length > 1 && pts[0][0] + 24 - last[0] < CURVE_SAME_MOMENT_H) pair(last, pts[0]);
+  return out;
+}
 function fogCurveErrors(c) {
   if (!Array.isArray(c) || c.length < 2 || c.length > 24) return ['fog.densityCurve: 2–24 points [hour, density] (one value: use fog.density)'];
-  const errs = [], seen = new Set();
+  const errs = [];
   c.forEach((pt, i) => {
     if (!Array.isArray(pt) || pt.length !== 2) { errs.push(`fog.densityCurve[${i}]: [hour, density]`); return; }
     for (const e of [numberError(`fog.densityCurve[${i}] hour`, pt[0] ?? null, 0, 24), numberError(`fog.densityCurve[${i}] density`, pt[1] ?? null, 0, FOG_DENSITY_MAX)]) if (e) errs.push(e);
-    const h = Number(pt[0]) % 24;
-    if (seen.has(h)) errs.push(`fog.densityCurve[${i}]: hour ${pt[0]} appears twice (24 is 0)`);
-    seen.add(h);
   });
+  if (errs.length) return errs;
+  for (const [i, j] of curveClashes(c)) errs.push(`fog.densityCurve[${j}]: hour ${c[j][0]} is the same moment as point ${i} (hour ${c[i][0]}): points must be at least 1 ms of tower time apart, and 24 is 0`);
   return errs;
 }
 /*
@@ -1493,6 +1513,12 @@ function keepUsableValues(p) {
     const [box, key] = at(path);
     if (!isObj(box) || box[key] === undefined || (box[key] === null && nullable) || isHex(box[key])) continue;
     fallback(box, key, path);
+  }
+  // a colour set without a colour is left out (it used to be drawn white); none left: no gradient
+  const gr = p.atmosphere.gradient;
+  if (gr) {
+    for (const k of GRADIENT_SETS) if (gr[k] && !isHex(gr[k].zenith) && !isHex(gr[k].horizon)) delete gr[k];
+    if (!GRADIENT_SETS.some((k) => gr[k])) p.atmosphere.gradient = null;
   }
 }
 /** What is wrong with one dome area (empty when it can be drawn). */
@@ -1527,7 +1553,11 @@ export function validatePreset(preset) {
   }
   const g = pathGet(preset, 'atmosphere.gradient');
   if (isObj(g)) {
-    for (const k of GRADIENT_SETS) if (g[k] !== undefined && !isObj(g[k])) errs.push(`atmosphere.gradient.${k}: must be an object { zenith, horizon }`);
+    for (const k of GRADIENT_SETS) {
+      if (g[k] === undefined) continue;
+      if (!isObj(g[k])) errs.push(`atmosphere.gradient.${k}: must be an object { zenith, horizon }`);
+      else if (g[k].zenith === undefined && g[k].horizon === undefined) errs.push(`atmosphere.gradient.${k}: needs zenith or horizon (one colour is used for both)`);
+    }
     if (!GRADIENT_SETS.some((k) => isObj(g[k]))) errs.push('atmosphere.gradient: needs at least one of day, dusk, night (null turns the gradient off)');
   }
   const lock = pathGet(preset, 'time.lock');
@@ -1583,23 +1613,30 @@ export function fogVisibilityM(density, contrast = 0.05) {
 }
 /** Density of a fog.densityCurve at `hours` (JST, any real number; wraps every 24 h). */
 export function fogCurveDensity(curve, hours) {
-  const pts = curve.map(([h, d]) => [((Number(h) % 24) + 24) % 24, Math.log(Math.max(Number(d), FOG_LOG_FLOOR))]).sort((a, b) => a[0] - b[0]);
+  const pts = curve.map(([h, d]) => [curveHour(h), Math.log(Math.max(Number(d), FOG_LOG_FLOOR))])
+    .filter(([h, y]) => Number.isFinite(h) && Number.isFinite(y)).sort((a, b) => a[0] - b[0]);
+  // points at the same moment (validatePreset reports them) count once, so no segment is 0 h wide
+  for (let i = pts.length - 1; i > 0; i--) if (pts[i][0] - pts[i - 1][0] < CURVE_SAME_MOMENT_H) pts.splice(i, 1);
+  while (pts.length > 1 && pts[0][0] + 24 - pts[pts.length - 1][0] < CURVE_SAME_MOMENT_H) pts.pop();
   const n = pts.length;
   if (n === 0) return null;
   if (n === 1) return Math.exp(pts[0][1]);
   // two points either side from the neighbouring days, so every segment has its neighbours
   const E = [[pts[n - 2][0] - 24, pts[n - 2][1]], [pts[n - 1][0] - 24, pts[n - 1][1]], ...pts, [pts[0][0] + 24, pts[0][1]], [pts[1][0] + 24, pts[1][1]]];
-  const x = ((hours % 24) + 24) % 24;
+  const x = curveHour(hours);
   let k = 1;
   while (E[k + 1][0] <= x) k++;
   const tangent = (i) => {   // PCHIP (Fritsch & Butland 1984): weighted harmonic mean of the secants, 0 at a turn
     const h0 = E[i][0] - E[i - 1][0], h1 = E[i + 1][0] - E[i][0];
+    if (!(h0 > 0 && h1 > 0)) return 0;
     const d0 = (E[i][1] - E[i - 1][1]) / h0, d1 = (E[i + 1][1] - E[i][1]) / h1;
     if (d0 * d1 <= 0) return 0;
     const w1 = 2 * h1 + h0, w2 = h1 + 2 * h0;
     return (w1 + w2) / (w1 / d0 + w2 / d1);
   };
-  const [x0, y0] = E[k], [x1, y1] = E[k + 1], h = x1 - x0, t = (x - x0) / h;
+  const [x0, y0] = E[k], [x1, y1] = E[k + 1], h = x1 - x0;
+  if (!(h > 0)) return Math.exp(y0);
+  const t = (x - x0) / h;
   const m0 = tangent(k), m1 = tangent(k + 1);
   const t2 = t * t, t3 = t2 * t;
   const y = (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h * m1;

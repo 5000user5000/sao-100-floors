@@ -604,15 +604,46 @@ describe('stars and presets', () => {
     assert.ok(Number.isFinite(core.domeMs(0, core.resolvePreset({ floor: 60, time: { lock: 'toString' } }))));
   });
 
-  test('a gradient needs a colour set: without one it is reported, and resolves to no gradient', () => {
-    const cases = [[undefined, true], [null, true], [{ day: GRAD_DAY }, true], [{ dusk: GRAD_DAY }, true], [{ night: GRAD_DAY, mix: 0 }, true],
-      [{}, false], [{ mix: 0.4 }, false], [{ mix: 0 }, false], [{ day: 'red' }, false], ['sunset', false], [{ day: null, mix: 0.5 }, false]];
-    for (const [g, ok] of cases) {
-      const pr = { floor: 60, atmosphere: g === undefined ? {} : { gradient: g } };
+  test('a gradient needs a colour set with a colour: without one it is reported, and resolves to no gradient', () => {
+    const HEXRE = /^#[0-9a-fA-F]{6}$/;
+    // [gradient, validates, sets kept after resolving]
+    const cases = [[undefined, true, null], [null, true, null], [{ day: GRAD_DAY }, true, ['day']], [{ dusk: GRAD_DAY }, true, ['dusk']], [{ night: GRAD_DAY, mix: 0 }, true, ['night']],
+      [{ day: GRAD_DAY, dusk: GRAD_DAY, night: GRAD_DAY }, true, ['day', 'dusk', 'night']], [{ day: { zenith: '#112233' } }, true, ['day']], [{ night: { horizon: '#112233' } }, true, ['night']],
+      [{}, false, null], [{ mix: 0.4 }, false, null], [{ mix: 0 }, false, null], [{ day: 'red' }, false, null], ['sunset', false, null], [{ day: null, mix: 0.5 }, false, null],
+      // Codex round 4: an empty set passed "at least one set" and was drawn white
+      [{ day: {} }, false, null], [{ dusk: {} }, false, null], [{ night: {}, mix: 1 }, false, null], [{ day: GRAD_DAY, dusk: {} }, false, ['day']], [{ day: { zenith: 'blue' } }, false, null]];
+    for (const [g, ok, kept] of cases) {
+      const pr = { floor: 60, atmosphere: g === undefined ? {} : { gradient: g } }, before = JSON.stringify(pr);
       assert.equal(core.validatePreset(pr).length === 0, ok, JSON.stringify(g));
       const got = core.resolvePreset(pr).atmosphere.gradient;
-      assert.ok(got === null || ['day', 'dusk', 'night'].some((k) => got[k] && typeof got[k] === 'object'), `${JSON.stringify(g)} resolves to ${JSON.stringify(got)}`);
-      assert.equal(got !== null, ok && g != null, JSON.stringify(g));
+      assert.deepEqual(got && ['day', 'dusk', 'night'].filter((k) => got[k]), kept, `${JSON.stringify(g)} resolves to ${JSON.stringify(got)}`);
+      for (const k of kept || []) assert.ok(HEXRE.test(got[k].zenith) || HEXRE.test(got[k].horizon), `${k} has a colour`);
+      assert.equal(JSON.stringify(pr), before, 'resolving never changes the caller\'s preset');
+    }
+  });
+
+  test('fog curve points at the same moment are reported, and the fog is never NaN (Codex round 4)', () => {
+    const DAY = Date.UTC(2026, 5, 20, 15);   // 2026-06-21 00:00 JST
+    const clash = { sum: [[0.3, 0.003], [0.1 + 0.2, 0.003], [12, 0.001]], tiny: [[0, 0.003], [1e-16, 0.003], [12, 0.001]],
+      wrap: [[0, 0.003], [23.999999999999996, 0.003], [12, 0.001]], six: [[6, 0.003], [6.000000000000001, 0.003], [12, 0.001]],
+      chain: [[6, 0.003], [6 + 0.6 / 3600000, 0.002], [6 + 1.2 / 3600000, 0.001], [12, 0.001]], midnight24: [[0, 0.003], [24, 0.003], [12, 0.001]] };
+    for (const [k, c] of Object.entries(clash)) {
+      const pr = { floor: 60, fog: { densityCurve: c, heightM: 50 } };
+      assert.ok(core.validatePreset(pr).some((e) => e.includes('same moment')), `${k} is reported`);
+      const p = core.resolvePreset(pr);
+      assert.equal(p.fog.densityCurve, null, `${k}: resolving drops the curve`);
+      for (let i = 0; i < 96; i++) {
+        assert.ok(Number.isFinite(core.fogCurveDensity(c, i / 4)), `${k}: the curve itself at ${i / 4} h`);
+        assert.equal(core.fogDensityAt(p, DAY + i * 900000), core.PRESET_DEFAULTS.fog.density, `${k}: the default fog at ${i / 4} h`);
+      }
+    }
+    // neighbours that are distinct moments are kept, and the curve still runs through every point
+    for (const c of [[[6, 0.003], [6.0001, 0.002], [12, 0.001]], [[22, 0.002], [2, 0.004], [12, 0.001]], [[0, 0.003], [23.9999, 0.001], [12, 0.002]]]) {
+      const pr = { floor: 60, fog: { densityCurve: c } };
+      assert.deepEqual(core.validatePreset(pr), [], JSON.stringify(c));
+      assert.equal(core.resolvePreset(pr).fog.densityCurve, c);
+      for (const [h, d] of c) assert.ok(Math.abs(core.fogCurveDensity(c, h) - d) < 1e-12, `${JSON.stringify(c)} at ${h} h`);
+      for (let i = 0; i < 96; i++) assert.ok(Number.isFinite(core.fogCurveDensity(c, i / 4)));
     }
   });
 

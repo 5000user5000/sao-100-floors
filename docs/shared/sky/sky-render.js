@@ -2175,15 +2175,15 @@ export class AincradSky {
     u.uAuroraSpeed.value = au?.speed ?? 1;
     u.uAuroraA.value.copy(hexToLinear(au?.colorA || '#2dff9a'));
     u.uAuroraB.value.copy(hexToLinear(au?.colorB || '#b04dff'));
-    // resolvePreset keeps a gradient only with a colour set; checked again here, as the lighting
-    // reads one every frame (a gradient of {} or only mix used to stop the frame loop)
-    const g = p.atmosphere.gradient, gradOn = !!(g && (g.day || g.dusk || g.night));
+    // resolvePreset keeps a gradient only with a colour set that has a colour; checked again here, as
+    // the lighting reads one every frame (a gradient of {} or only mix used to stop the frame loop, and
+    // an empty set was drawn white). A set with one colour uses it for zenith and horizon.
+    const g = p.atmosphere.gradient;
+    const set = (c) => (c && (c.zenith || c.horizon) ? [hexToLinear(c.zenith || c.horizon), hexToLinear(c.horizon || c.zenith)] : null);
+    const sets = g ? { day: set(g.day), dusk: set(g.dusk), night: set(g.night) } : null;
+    const gradOn = !!(sets && (sets.day || sets.dusk || sets.night));
     u.uGradMix.value = gradOn ? g.mix ?? 0.4 : 0;
-    this._grad = gradOn ? {
-      day: g.day ? [hexToLinear(g.day.zenith), hexToLinear(g.day.horizon)] : null,
-      dusk: g.dusk ? [hexToLinear(g.dusk.zenith), hexToLinear(g.dusk.horizon)] : null,
-      night: g.night ? [hexToLinear(g.night.zenith), hexToLinear(g.night.horizon)] : null
-    } : null;
+    this._grad = gradOn ? sets : null;
     // above the main layer the air is clean (aerosols stay under the cloud tops): deeper blue, less extinction
     this._turbReal = 1 - 0.7 * smoothstep(0, 4000, p.edge.aboveLayerM);
     u.uStarExt.value = 0.5 + 0.5 * this._turbReal;
@@ -2875,7 +2875,9 @@ export class AincradSky {
     return {
       floor: this.preset.floor, act: this.preset.act,
       iso: s.real.time.iso, realTime: hhmm(s.real.time), domeTime: hhmm(s.dome.time),
-      locked: this.preset.time.lock != null, aincradDay: s.real.time.aincradDay,
+      locked: this.preset.time.lock != null, offsetHours: this.preset.time.offsetHours || 0,
+      domeDayShift: Math.round((Date.UTC(s.dome.time.year, s.dome.time.month - 1, s.dome.time.day) - Date.UTC(s.real.time.year, s.real.time.month - 1, s.real.time.day)) / 86400000),
+      hasProjection: !!this.preset.hasProjection, aincradDay: s.real.time.aincradDay,
       sunAz: s.lit.sun.az, sunEl: s.lit.sun.el, sunTrueEl: s.lit.sun.trueEl ?? s.lit.sun.el,
       moonPhase: s.real.moon.phase, moonIllum: s.real.moon.illumination,
       meteors: s.meteors.map((m) => `${m.zh} ${Math.round(m.rate)}/h`), meteorsNow: this.activeMeteors.length,

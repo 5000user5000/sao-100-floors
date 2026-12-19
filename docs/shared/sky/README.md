@@ -414,7 +414,7 @@ const visible = pole.el > edgeEl;                              // false：從懸
 | `dome.seams` | 投影面板接縫（外觀，例如第六幕的天穹人工光盤）。每一種畫質都會畫（`mobile`、`minimal` 也是）；只有漸進載入一開始那 1～3 秒的簡化版天空沒有，完整版淡入後就有。畫面上一格太小時（遠處、低解析度）接縫自己淡掉 |
 | `dome.lightingFrom` | 樓層被天幕的太陽還是外緣真正的太陽照亮 |
 | `time.lock` | 鎖定天幕的時刻（`midnight` 等或 0～24 時）。只影響天幕，外緣仍跟塔鐘，交界在 `edgeFeatherM` 內漸變 |
-| `atmosphere`、`fog`、`clouds`、`weather` | 色調、漸層（`atmosphere.gradient` 至少要有 `day`、`dusk`、`night` 其中一組色，缺的那組借用有寫的：dusk 用 day、night 用 dusk，沒寫 day 時用第一組有寫的；null 是不用漸層）、霧（`fog.densityCurve` 讓霧隨時刻漲落，見下方）、天幕上自己的雲層、雨／雪／霧。`clouds.speed` 是風速倍率（1＝8 m/s，以前的 preset 照樣可用）；`clouds.windDeg` 是風「吹來」的方向（氣象慣例，270＝西風） |
+| `atmosphere`、`fog`、`clouds`、`weather` | 色調、漸層（`atmosphere.gradient` 至少要有 `day`、`dusk`、`night` 其中一組色，每組至少寫 `zenith`、`horizon` 其中一個（只寫一個時天頂和地平線都用它）；缺的那組借用有寫的：dusk 用 day、night 用 dusk，沒寫 day 時用第一組有寫的；null 是不用漸層）、霧（`fog.densityCurve` 讓霧隨時刻漲落，見下方）、天幕上自己的雲層、雨／雪／霧。`clouds.speed` 是風速倍率（1＝8 m/s，以前的 preset 照樣可用）；`clouds.windDeg` 是風「吹來」的方向（氣象慣例，270＝西風） |
 | `stars`、`sun`、`moon` | 天幕上的亮度、銀河強度、日月色調和大小；`moon.forcePhase`（例如永遠滿月的血月）。星星閃爍不在這裡，是玩家設定（見「玩家顯示設定」） |
 | `specials.aurora` | 極光 |
 
@@ -437,7 +437,7 @@ const visible = pole.el > edgeEl;                              // false：從懸
 
 上面這條是第 9 層在 [#305](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7760995189) 回覆的曲線：0 時能見度 40 m、5 時 25 m、6.5 時 15 m、9 時 50 m、12 時 300 m、16 時 100 m、18.5 時 15 m、21 時 25 m。算出來 3 時約 33 m、10.5 時約 149 m、14 時約 213 m、20 時約 20 m。`heightM` 30 m 是這裡舉例用的，第 9 層沒有指定。
 
-- **時刻**是塔鐘的 JST 小時（0～24，可以有小數；24 跟 0 是同一刻，不能重複）。跟天幕的 `time.lock` 無關：霧是樓層自己的天氣。控制點 2～24 個，順序不拘。
+- **時刻**是塔鐘的 JST 小時（0～24，可以有小數；24 跟 0 是同一刻，不能重複）。相差不到 1 毫秒的兩個點算同一刻，也不能重複（例如 `0.3` 和 `0.1 + 0.2` 算出的 0.30000000000000004）；再近一點的控制點照寫的用（例如 6 和 6.0001）。跟天幕的 `time.lock` 無關：霧是樓層自己的天氣。控制點 2～24 個，順序不拘。
 - **密度**是 three.js `FogExp2` 的密度，跟 `fog.density` 同單位，上限 0.5。
 - **從能見度換算**：FogExp2 的霧讓距離 d 的物體只剩 exp(−(密度·d)²) 的對比。以「對比剩 5%」當能見度 V（氣象慣例）：密度 = √(ln 20) / V ≈ 1.731 / V。程式裡用 `fogDensityForVisibility(V)`，反過來用 `fogVisibilityM(密度)`。
 

@@ -867,7 +867,7 @@
         ['樓層 / 幕', `F${d.floor} · Act ${d.act}`],
         ['開服日數', `開服第 ${d.aincradDay} 日`],
         ['頭頂', `${proj ? (sky.preset.domeShowsReal ? '天幕投影（跟真實天空一樣）' : '天幕投影') : ''}${proj && blocked ? '＋' : ''}${blocked ? '實體結構遮擋' : ''}${!proj && !blocked ? '真正的天空' : ''}`],
-        ['天幕時間', d.locked ? `${d.domeTime}（鎖定，外緣 ${d.realTime}）` : `${d.domeTime}（同一片天空）`],
+        ['天幕時間', domeTimeLabel(d)],
         ['太陽', `${compass(d.sunAz)} ${d.sunAz.toFixed(0)}° · 仰角 ${d.sunEl.toFixed(1)}°` + (d.sunEl - d.sunTrueEl > 0.005 ? `（折射 +${((d.sunEl - d.sunTrueEl) * 60).toFixed(0)}′）` : '')],
         ['月相（真實）', `${phaseName(d.moonPhase)} ${(d.moonIllum * 100).toFixed(0)}%`],
         ['流星雨', d.meteors.length ? `${d.meteors.join('、')}${d.meteorsNow ? ` · 現在 ${d.meteorsNow} 顆` : ''}` : '無（偶發流星）'],
@@ -951,6 +951,16 @@
     const timer = new THREE.Clock();
     let fpsFrames = 0, fpsTime = 0, fps = 0, hudTime = 0;
     function moodFor(el) { return el < 12 && el > -8 ? (sky.state.lit.sun.az < 180 ? 'dawn' : 'dusk') : 'afternoon'; }
+    // the dome's hour against the rim's: same sky, locked, shifted (time.offsetHours), or no dome at all
+    function domeTimeLabel(d) {
+      if (!d.hasProjection) return `${d.realTime}（沒有天幕投影，頭上是外緣的天空）`;
+      const off = d.offsetHours, sign = off > 0 ? '+' : '−';
+      const shift = off ? `時差 ${sign}${+Math.abs(off).toFixed(2)} 小時` : '';
+      const day = d.domeDayShift < 0 ? '，天幕是前一天' : d.domeDayShift > 0 ? '，天幕是隔天' : '';
+      if (d.locked) return `${d.domeTime}（鎖定${shift ? `＋${shift}` : ''}，外緣 ${d.realTime}${day}）`;
+      if (off) return `${d.domeTime}（${shift}，外緣 ${d.realTime}${day}）`;
+      return `${d.domeTime}（同一片天空）`;
+    }
     let frameError = '';
     function frame() {
       const realDt = timer.getDelta(), dt = Math.min(realDt, 0.05);   // animation steps are capped; the fps count is not

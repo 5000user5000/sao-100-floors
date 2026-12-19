@@ -100,7 +100,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setConstellations(defs, { key, visible, color, opacity })` | 登記一組星座連線（預設隱藏）。`defs` 的格式見 README「樓層星座與傳說」。 |
 | `showConstellations(key, on)` | 顯示或隱藏一組星座連線。 |
 | `projectEq(eq)` | 塔上赤道座標方向在畫面上的位置（NDC），給星名標籤用；在背後時回傳 `null`。 |
-| `describe()` | 給 HUD 的摘要：時刻、太陽方位與仰角、月相、流星、日月蝕、層高。 |
+| `describe()` | 給 HUD 的摘要：時刻、太陽方位與仰角、月相、流星、日月蝕、層高。天幕和外緣的時刻：`domeTime`、`realTime`，`locked`（鎖定時刻）、`offsetHours`（時差）、`domeDayShift`（天幕比外緣早一天是 −1、晚一天是 +1），`hasProjection`（沒有投影區時頭上就是外緣的天空）。 |
 | `dispose()` | 釋放所有 GPU 資源並從場景移除。 |
 
 可以讀、不要改的欄位：
@@ -270,12 +270,12 @@ new AincradSky({ renderer, scene, camera, preset,
 | `LOCK_HOURS` | `time.lock` 的名稱對應的 JST 時刻。 |
 | `deepMerge(base, over)` | 深層合併，`base` 不會被改。 |
 | `resolvePreset(json)` | 預設值＋樓層覆寫＋這一層的外緣資料。`dome.heightM` 沒寫時用這一層自己的天幕高度。`domeShowsReal` 是 `true` 時，天幕就是真實天空（樓層沒改天幕的時刻、也沒寫天幕外觀，見 README「天幕預設就是真實天空」）。寫錯的值不會傳到繪製：不是數字的數值、不是 `#rrggbb` 的顏色、不認得的 `time.lock` 用預設，超出範圍的數字夾回範圍，沒有色組的漸層當成關掉（`setPreset` 也一樣）。傳進來的物件不會被改動。 |
-| `validatePreset(json)` | 對照 `sky-preset.schema.json` 檢查，回傳錯誤訊息的陣列（空的就是可以照寫的用）。每個數值欄位和顏色欄位都照 schema 的型別和範圍檢查；null 只在 schema 允許的地方可以用；`atmosphere.gradient` 至少要有一組色（`day`、`dusk`、`night`）。 |
+| `validatePreset(json)` | 檢查一份 preset，回傳錯誤訊息的陣列（空的就是可以照寫的用）。跟 `sky-preset.schema.json` 完全一致的部分：每個數值欄位和顏色欄位的型別和範圍、null 只在 schema 允許的地方可以用。另外檢查天幕區域的尺寸、漸層至少有一組有顏色的色組（`day`、`dusk`、`night`）、霧曲線的點數和時刻不重複。布林欄位、拼錯的欄位名等其他結構只有 schema 會擋，要完整檢查請再用 schema 驗證。 |
 | `domeMs(ms, preset)` | 天幕顯示的時刻（`time.lock` 會固定 JST 的時刻）。 |
 | `FOG_DENSITY_MAX` | 霧密度的上限 0.5（能見度約 3.5 m）。 |
 | `fogDensityForVisibility(m, contrast = 0.05)` | 能見度（公尺）→ FogExp2 密度：√(ln(1/contrast)) / m，約 1.731 / m。 |
 | `fogVisibilityM(density, contrast = 0.05)` | 反過來：密度 → 能見度（公尺）。 |
-| `fogCurveDensity(curve, hours)` | `fog.densityCurve` 在某個時刻（JST 的小時，跨 24 小時循環）的密度。 |
+| `fogCurveDensity(curve, hours)` | `fog.densityCurve` 在某個時刻（JST 的小時，跨 24 小時循環）的密度。相差不到 1 毫秒的點只算一個（`validatePreset` 會回報），不是數字的點略過，所以不會算出 NaN。 |
 | `fogDensityAt(preset, ms, { scale = 1 })` | 這一層在塔鐘時刻 `ms` 的霧密度（不含天氣與覆寫）：有曲線用曲線，沒有就用 `fog.density`；再乘上 `scale`（`setFogScale` 的倍數，不超過 `FOG_DENSITY_MAX`）。 |
 | `fogFade(from, to, t, fadeS)` | 霧的漸變（`setFogOverride`、`setFogScale` 共用）：從 `from` 到 `to`、共 `fadeS` 秒的漸變，在第 `t` 秒的值。在 log 上做 smoothstep，能見度均勻變化；兩端是 0 也會剛好到。 |
 | `skyState(ms, preset, { refraction = true })` | 這一刻的完整狀態：真實天空與天幕各自的太陽、月亮、星空矩陣、日月蝕、流星。日月預設是折射後看到的位置（`apparentBody`）；日月蝕用真位置算。 |

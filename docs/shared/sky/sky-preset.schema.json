@@ -28,7 +28,20 @@
         "horizon": {
           "$ref": "#/$defs/hex"
         }
-      }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "zenith"
+          ]
+        },
+        {
+          "required": [
+            "horizon"
+          ]
+        }
+      ],
+      "description": "A colour set: zenith, horizon or both. With one colour it is used for both."
     }
   },
   "properties": {
