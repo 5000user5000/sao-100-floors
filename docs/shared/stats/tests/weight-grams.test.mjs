@@ -45,3 +45,27 @@ describe('weights are rounded half-up to whole grams, free of float error', () =
     assert.deepEqual(d.map((x) => x.load_tier), ['heavy', 'heavy', 'overloaded']);
   });
 });
+
+test('values on either side of a half gram retain their load tier', () => {
+  const cases = [
+    [0.5005, 0.501],
+    [19.35049999999, 19.350],
+    [19.3505, 19.351],
+    [19.35050000001, 19.351],
+    [12345.00049999, 12345],
+    [0e-20, 0],
+  ];
+  for (const [kg, expected] of cases) assert.equal(load(1, [kg]).load_kg, expected, String(kg));
+  // Adjacent representable doubles around the boundary.
+  const f = new Float64Array([19.3505]);
+  const bits = new BigUint64Array(f.buffer);
+  bits[0] -= 1n;
+  const below = f[0];
+  bits[0] += 2n;
+  const above = f[0];
+  assert.equal(load(1, [below]).load_kg, 19.350);
+  assert.equal(load(1, [below]).load_tier, 'heavy');
+  assert.equal(load(1, [19.35049999999]).load_tier, 'heavy');
+  assert.equal(load(1, [19.3505]).load_tier, 'overloaded');
+  assert.equal(load(1, [above]).load_tier, 'overloaded');
+});

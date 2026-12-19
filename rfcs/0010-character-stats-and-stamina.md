@@ -396,7 +396,13 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 
 ```js
 export const hpMax = (L) => Math.round(342 + (L - 1) * 128.356 + Math.pow(L - 1, 1.52) * 5.8);   // CORE_MECHANICS §2（#444）
-const grams = (kg) => Math.round(+(kg * 1000).toPrecision(12));   // 重量一律換成整數公克：十進位數值四捨五入（半公克進位），先去掉浮點誤差
+// 重量換成整數公克，半公克進位。直接以 kg 比較半公克邊界，避免乘法造成誤判。
+const grams = (kg) => {
+  const scaled = kg * 1000;
+  const whole = Math.floor(scaled);
+  if (!Number.isFinite(scaled) || Math.abs(whole) >= 2 ** 52) return Math.round(scaled);
+  return kg >= (whole + 0.5) / 1000 ? whole + 1 : whole;
+};
 const MIN_DIVISOR_KG = 0.001;                  // 當分母的重量至少 1 g，0 kg 武器不會除以零
 
 export function deriveStats(input, rules) {
