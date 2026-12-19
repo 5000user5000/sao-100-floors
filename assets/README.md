@@ -54,10 +54,24 @@
 | `env_blacksmith_stall.glb` | 紅棚鐵匠鍛造與武器攤（含鐵砧武器架） | ~1.5 MB | 高 `3.4 m` | F001–F075 武器鍛造區 |
 
 <!-- SHARED_3D_LIBRARY_V2_START -->
-### 1.8 🧊 全服擴充 3D PBR 共用模型庫（40 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
-- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **76.00 MB**，單檔全數 ≤ 3 MB）
+### 1.8 🧊 全服擴充 3D PBR 共用模型庫（45 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
+- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物與動漫風角色、武器組（`art_style: anime-stylized`）外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **82.29 MB**，單檔全數 ≤ 3 MB）
 - **目錄與完整視覺圖鑑**：[`docs/shared/models/README.md`](../docs/shared/models/README.md) · 機器可讀索引：[`docs/shared/models/manifest.json`](../docs/shared/models/manifest.json)
 - **在任何 `docs/demos/floor-XXX/` 中引用路徑**：`../../shared/models/<分類>/<檔名>.glb`（搭配 `../floor-001/glb-rig-loader.js` 的 `getSmartGltfLoader()`）
+
+#### 可操作玩家角色（3 款）與第 24 層配套武器
+
+第 24 層用 `?heroes=new` 載入角色，動作由樓層程式控制。其他樓層可用 GLTFLoader 載入下表檔案，路徑以 `../../shared/models/` 開頭。
+
+| 預覽 | 模型 | 遠距版 | 全身設定圖 | 三角面 |
+|---|---|---|---|---:|
+| <img src="../docs/shared/models/previews/hero_kirito.webp" width="84" alt="桐人"> | [桐人](../docs/shared/models/players/hero_kirito.glb) | [低面數](../docs/shared/models/players/hero_kirito_low.glb) | [設定圖](../docs/shared/models/previews/hero_kirito_sheet.webp) | 32,223 |
+| <img src="../docs/shared/models/previews/hero_asuna.webp" width="84" alt="亞絲娜"> | [亞絲娜](../docs/shared/models/players/hero_asuna.glb) | [低面數](../docs/shared/models/players/hero_asuna_low.glb) | [設定圖](../docs/shared/models/previews/hero_asuna_sheet.webp) | 30,623 |
+| <img src="../docs/shared/models/previews/hero_yuuki.webp" width="84" alt="優希"> | [優希](../docs/shared/models/players/hero_yuuki.glb) | [低面數](../docs/shared/models/players/hero_yuuki_low.glb) | [設定圖](../docs/shared/models/previews/hero_yuuki_sheet.webp) | 31,209 |
+| <img src="../docs/shared/models/previews/arms.webp" width="84" alt="桐人與亞絲娜武器組"> | [桐人與亞絲娜武器組](../docs/shared/models/weapons/arms.glb) | — | — | 3,096 |
+| <img src="../docs/shared/models/previews/arms_yuuki.webp" width="84" alt="優希武器組"> | [優希武器組](../docs/shared/models/weapons/arms_yuuki.glb) | — | — | 1,750 |
+
+> 本區 5 筆條目於清冊標記 `art_style: "anime-stylized"`，屬動漫風可選風格變體，與主線 7.2–7.5 頭身日系半寫實 PBR 角色（`player_swordsman.glb`、`ally_rapier_fencer.glb`）並存。優希為跨篇致敬（Mother's Rosario），屬第 24 層選用造型，與艾恩葛朗特正史時間線區隔。兩組武器歸在本表，不計入下方「經典風格武器與重盾」。
 
 #### 1. 全服通用 NPC 角色（7 款）
 

@@ -1,7 +1,7 @@
-# 🧊 SAO 100 Floors — 全服共用 3D PBR 模型與色彩圖鑑（40 款）
+# 🧊 SAO 100 Floors — 全服共用 3D PBR 模型與色彩圖鑑（45 款）
 
-> 本目錄收錄 **40 款全服跨樓層共用 3D 模型（`.glb`）與對應高清預覽圖（`.webp`）**。
-> 除第 24 層四隻怪物外，模型皆已保留**完整全彩 PBR 貼圖（`BaseColor / Albedo` + `Normal` + `MetallicRoughness`）**，無任何白模或掉色情形，並透過 `gltf-transform`（1K WebP PBR + 幾何簡化 + `EXT_meshopt_compression`）在幾乎不影響畫質的前提下完成輕量化壓縮（總計 **76.00 MB**，單檔皆嚴格 ≤ 3 MB）。
+> 本目錄收錄 **45 款全服跨樓層共用 3D 模型（`.glb`）與對應高清預覽圖（`.webp`）**。
+> 除第 24 層四隻怪物與動漫風角色、武器組（`art_style: anime-stylized`）外，模型皆已保留**完整全彩 PBR 貼圖（`BaseColor / Albedo` + `Normal` + `MetallicRoughness`）**，無任何白模或掉色情形，並透過 `gltf-transform`（1K WebP PBR + 幾何簡化 + `EXT_meshopt_compression`）在幾乎不影響畫質的前提下完成輕量化壓縮（總計 **82.29 MB**，單檔皆嚴格 ≤ 3 MB）。
 >
 > - **授權**：`CC BY-SA 4.0`（本專案非營利原創同人 3D 資產）
 > - **機器可讀索引**：[`manifest.json`](./manifest.json) · [`assets/models/manifest.yaml`](../../../assets/models/manifest.yaml)
@@ -32,6 +32,20 @@ loader.load('../../shared/models/landmarks/landmark_teleport_gate_arch.glb', (gl
 ```
 
 ---
+
+## 可操作玩家角色（3 款）與第 24 層配套武器
+
+第 24 層用 `?heroes=new` 載入角色，動作由樓層程式控制。其他樓層可用 GLTFLoader 載入下表檔案，路徑以 `../../shared/models/` 開頭。
+
+| 預覽 | 模型 | 遠距版 | 全身設定圖 | 三角面 |
+|---|---|---|---|---:|
+| <img src="./previews/hero_kirito.webp" width="84" alt="桐人"> | [桐人](./players/hero_kirito.glb) | [低面數](./players/hero_kirito_low.glb) | [設定圖](./previews/hero_kirito_sheet.webp) | 32,223 |
+| <img src="./previews/hero_asuna.webp" width="84" alt="亞絲娜"> | [亞絲娜](./players/hero_asuna.glb) | [低面數](./players/hero_asuna_low.glb) | [設定圖](./previews/hero_asuna_sheet.webp) | 30,623 |
+| <img src="./previews/hero_yuuki.webp" width="84" alt="優希"> | [優希](./players/hero_yuuki.glb) | [低面數](./players/hero_yuuki_low.glb) | [設定圖](./previews/hero_yuuki_sheet.webp) | 31,209 |
+| <img src="./previews/arms.webp" width="84" alt="桐人與亞絲娜武器組"> | [桐人與亞絲娜武器組](./weapons/arms.glb) | — | — | 3,096 |
+| <img src="./previews/arms_yuuki.webp" width="84" alt="優希武器組"> | [優希武器組](./weapons/arms_yuuki.glb) | — | — | 1,750 |
+
+> 本區 5 筆條目於清冊標記 `art_style: "anime-stylized"`，屬動漫風可選風格變體，與主線 7.2–7.5 頭身日系半寫實 PBR 角色（`player_swordsman.glb`、`ally_rapier_fencer.glb`）並存。優希為跨篇致敬（Mother's Rosario），屬第 24 層選用造型，與艾恩葛朗特正史時間線區隔。兩組武器歸在本表，不計入下方「經典風格武器與重盾」。
 
 ## 1. 全服通用 NPC 角色（7 款）
 

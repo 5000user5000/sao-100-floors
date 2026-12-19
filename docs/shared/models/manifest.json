@@ -4,9 +4,9 @@
   "license": "CC BY-SA 4.0 (original non-commercial fan creation)",
   "optimization_pipeline": "gltf-transform (1024px WebP PBR BaseColor+Normal+MetallicRoughness + MeshoptSimplifier + EXT_meshopt_compression)",
   "summary": {
-    "model_count": 40,
-    "total_glb_mb": 76.00,
-    "total_preview_webp_mb": 4.48,
+    "model_count": 45,
+    "total_glb_mb": 82.29,
+    "total_preview_webp_mb": 4.85,
     "all_models_include_full_pbr_color_textures": false
   },
   "usage_from_floor_demo": {
@@ -16,9 +16,10 @@
   "categories": {
     "npcs": 7,
     "monsters": 15,
-    "weapons": 6,
+    "weapons": 8,
     "landmarks": 8,
-    "props": 4
+    "props": 4,
+    "players": 3
   },
   "models": [
     {
@@ -1320,6 +1321,154 @@
       "target_height_m": 1.35,
       "texture_format": "JPEG",
       "compression": "none",
+      "floors_usable": [
+        "024"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "hero_kirito",
+      "category": "players",
+      "name_zh": "桐人",
+      "name_en": "Kirito",
+      "path": "docs/shared/models/players/hero_kirito.glb",
+      "relative_from_demo": "../../shared/models/players/hero_kirito.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/players/hero_kirito.glb",
+      "low_detail_path": "docs/shared/models/players/hero_kirito_low.glb",
+      "preview_path": "docs/shared/models/previews/hero_kirito.webp",
+      "design_sheet_path": "docs/shared/models/previews/hero_kirito_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/hero_kirito.webp",
+      "size_kb": 1486,
+      "triangles": 32223,
+      "joints": 46,
+      "animations": [],
+      "low_detail_triangles": 11528,
+      "target_height_m": 1.74,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "WebP (BaseColor 2048px, Normal 1024px, MetallicRoughness 1024px; low detail all 1024px)",
+      "compression": "none",
+      "art_style": "anime-stylized",
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "hero_asuna",
+      "category": "players",
+      "name_zh": "亞絲娜",
+      "name_en": "Asuna",
+      "path": "docs/shared/models/players/hero_asuna.glb",
+      "relative_from_demo": "../../shared/models/players/hero_asuna.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/players/hero_asuna.glb",
+      "low_detail_path": "docs/shared/models/players/hero_asuna_low.glb",
+      "preview_path": "docs/shared/models/previews/hero_asuna.webp",
+      "design_sheet_path": "docs/shared/models/previews/hero_asuna_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/hero_asuna.webp",
+      "size_kb": 1344,
+      "triangles": 30623,
+      "joints": 55,
+      "animations": [],
+      "low_detail_triangles": 12493,
+      "target_height_m": 1.64,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "WebP (BaseColor 2048px, Normal 1024px, MetallicRoughness 1024px; low detail all 1024px)",
+      "compression": "none",
+      "art_style": "anime-stylized",
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "hero_yuuki",
+      "category": "players",
+      "name_zh": "優希",
+      "name_en": "Yuuki",
+      "path": "docs/shared/models/players/hero_yuuki.glb",
+      "relative_from_demo": "../../shared/models/players/hero_yuuki.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/players/hero_yuuki.glb",
+      "low_detail_path": "docs/shared/models/players/hero_yuuki_low.glb",
+      "preview_path": "docs/shared/models/previews/hero_yuuki.webp",
+      "design_sheet_path": "docs/shared/models/previews/hero_yuuki_sheet.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/hero_yuuki.webp",
+      "size_kb": 1389,
+      "triangles": 31209,
+      "joints": 55,
+      "animations": [],
+      "low_detail_triangles": 12935,
+      "target_height_m": 1.65,
+      "pbr_maps": [
+        "BaseColor (Albedo)",
+        "Normal",
+        "MetallicRoughness"
+      ],
+      "texture_format": "WebP (BaseColor 2048px, Normal 1024px, MetallicRoughness 1024px; low detail all 1024px)",
+      "compression": "none",
+      "art_style": "anime-stylized",
+      "canon_note": "跨篇致敬：取材自 Mother's Rosario（ALO 新生艾恩葛朗特第 24 層）的絕劍優紀，為第 24 層選用造型；與艾恩葛朗特正史（SAO 2022–2024）時間線區隔，不代表她出現在原版浮游城。",
+      "floors_usable": [
+        "024"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "arms",
+      "category": "weapons",
+      "name_zh": "桐人與亞絲娜武器組",
+      "name_en": "Arms",
+      "path": "docs/shared/models/weapons/arms.glb",
+      "relative_from_demo": "../../shared/models/weapons/arms.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/weapons/arms.glb",
+      "preview_path": "docs/shared/models/previews/arms.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/arms.webp",
+      "size_kb": 136,
+      "triangles": 3096,
+      "joints": 0,
+      "animations": [],
+      "target_height_m": 1.2,
+      "pbr_maps": [
+        "BaseColor (vertex color x factor)",
+        "Metallic/Roughness factors"
+      ],
+      "texture_format": "none (vertex colors COLOR_0 x material baseColorFactor, no image textures)",
+      "compression": "none",
+      "art_style": "anime-stylized",
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "arms_yuuki",
+      "category": "weapons",
+      "name_zh": "優希武器組",
+      "name_en": "Arms Yuuki",
+      "path": "docs/shared/models/weapons/arms_yuuki.glb",
+      "relative_from_demo": "../../shared/models/weapons/arms_yuuki.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/weapons/arms_yuuki.glb",
+      "preview_path": "docs/shared/models/previews/arms_yuuki.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/arms_yuuki.webp",
+      "size_kb": 108,
+      "triangles": 1750,
+      "joints": 0,
+      "animations": [],
+      "target_height_m": 1.12,
+      "pbr_maps": [
+        "BaseColor (vertex color x factor)",
+        "Metallic/Roughness factors"
+      ],
+      "texture_format": "none (vertex colors COLOR_0 x material baseColorFactor, no image textures)",
+      "compression": "none",
+      "art_style": "anime-stylized",
       "floors_usable": [
         "024"
       ],
