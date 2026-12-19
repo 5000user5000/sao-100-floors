@@ -156,11 +156,13 @@ export function modelRows(models) {
   return models.map(model => {
     const floors = []
     for (const range of model.ranges) {
-      const [start, end = start] = range.split('-').map(Number)
-      if (!(start >= 1 && start <= end && end <= 100)) throw Error('模型樓層範圍錯誤')
+      const parts = range.split('-')
+      if (parts.length > 2 || !parts.every(p => /^\d+$/.test(p))) throw Error('模型樓層範圍錯誤')
+      const [start, end = start] = parts.map(Number)
+      if (!(Number.isInteger(start) && Number.isInteger(end) && start >= 1 && start <= end && end <= 100)) throw Error('模型樓層範圍錯誤')
       for (let i = start; i <= end; i++) floors.push(number(i))
     }
-    const format = model.sources ? '樓層程式' : model.preview ? '共用 GLB' : '樓層 GLB'
+    const format = model.sources ? '樓層程式' : model.path.startsWith('shared/models/') ? '共用 GLB' : '樓層 GLB'
     const stage = model.sources ? model.stage : model.clips.length ? '內建動作' : model.joints ? '已有骨架' : '已有模型'
     return {
       id: model.id, name: model.name, model, status: 'working', format, stage, floors,

@@ -6,13 +6,20 @@ import { createHash } from 'node:crypto'
 const file = path => new URL('../' + path, import.meta.url)
 const read = path => readFileSync(file(path))
 
+function stripDocs(path) {
+  if (typeof path !== 'string' || !path.startsWith('docs/')) throw Error('預期 docs/ 相對路徑：' + path)
+  return path.slice(5)
+}
+
 // Read only the model container. Runtime behaviour and approval cannot be inferred from it.
 function inspect(path) {
   const bytes = read(path)
-  if (bytes.toString('ascii', 0, 4) !== 'glTF' || bytes.readUInt32LE(4) !== 2 ||
+  if (bytes.length < 20 || bytes.toString('ascii', 0, 4) !== 'glTF' || bytes.readUInt32LE(4) !== 2 ||
       bytes.readUInt32LE(8) !== bytes.length || bytes.toString('ascii', 16, 20) !== 'JSON')
     throw Error('無效的 GLB：' + path)
-  const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)))
+  const chunkLength = bytes.readUInt32LE(12)
+  if (chunkLength % 4 || 20 + chunkLength > bytes.length) throw Error('無效的 GLB JSON 區塊：' + path)
+  const gltf = JSON.parse(bytes.subarray(20, 20 + chunkLength))
   if (!gltf.meshes?.some(mesh => mesh.primitives.length)) throw Error('缺少網格：' + path)
   return {
     path,
@@ -33,10 +40,10 @@ export function inventory() {
   const models = manifest.models.filter(m => m.category === 'monsters').map(m => ({
     id: m.id, name: m.name_zh.split('（')[0], aliases: [m.name_zh, m.name_en],
     ranges: m.floors_usable, license: m.license, source: 'shared/models/README.md',
-    preview: m.preview_path.slice(5),
+    preview: stripDocs(m.preview_path),
     ...(['monster_goblin', 'monster_lockguard', 'monster_perch'].includes(m.id) && { revision: 495 }),
-    ...inspect(m.path.slice(5)),
-    ...(m.low_detail_path && { low: inspect(m.low_detail_path.slice(5)) }),
+    ...inspect(stripDocs(m.path)),
+    ...(m.low_detail_path && { low: inspect(stripDocs(m.low_detail_path)) }),
   }))
   models.push(
     demo('001', '狗頭人領主・伊爾方', 'models/boss_illfang.glb', 'CC BY-SA 4.0', 'models/README.md', '守層 Boss'),

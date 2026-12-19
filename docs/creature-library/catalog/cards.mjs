@@ -147,7 +147,7 @@ function modelCard(row, saved) {
     <div class="text">
       <div class="eyeline">${escape(row.format)} · ${escape(m.ranges.join('、'))} 層</div>
       <h3 class="name">${escape(row.name)}</h3>
-      <div class="tags"><span>${row.stage}</span>${m.joints ? '<span>' + m.joints + ' 關節</span>' : ''}
+      <div class="tags"><span>${escape(row.stage)}</span>${m.joints ? '<span>' + m.joints + ' 關節</span>' : ''}
       ${m.clips.length ? '<span>' + m.clips.length + ' 段動作</span>' : ''}</div>
       ${m.note ? '<p>' + escape(m.note) + '</p>' : ''}
       <p>${escape(m.license)}</p>

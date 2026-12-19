@@ -31,13 +31,13 @@ human_reviewed: false
 
 其餘 14 層此次未新增程式卡。掃描不能排除其他命名方式或嵌在大型場景中的模型。純 2D 繪製、標記、載具、只有生態數值的物種、既有 GLB 的載入程式不另計。程式碼索引不載入遊戲，也不證明實機表現、授權或跨層採用。
 
-## 在途成果
+## 在途成果與合併後同步
 
-- [#495](https://github.com/waterdolphinkiller/sao-100-floors/pull/495) 的 `db5a7420` 修改拾閘族、鏽閘衛及裂帆鱸。讀取六個 GLB 後，主檔依序為 50／40／30 關節與 9／8／8 段動畫，遠距版保留關節且無內嵌動畫。沿用三張主倉卡，合併後重跑同步並核對摘要。
-- [#437](https://github.com/waterdolphinkiller/sao-100-floors/pull/437) 的 009 和 [#461](https://github.com/waterdolphinkiller/sao-100-floors/pull/461) 的 045 場景變更，本次搜尋未定位可新增的獨立生物實作。[#500](https://github.com/waterdolphinkiller/sao-100-floors/pull/500) 的 066 為樓層設計草案。未將提案或尚未合併的檔案發布為模型。
+- [#495](https://github.com/waterdolphinkiller/sao-100-floors/pull/495)（`db5a7420`，已併入主倉）修改拾閘族、鏽閘衛及裂帆鱸。讀取六個 GLB 後，主檔依序為 50／40／30 關節與 9／8／8 段動畫，遠距版保留關節且無內嵌動畫。沿用三張主倉卡，已重跑同步並更新 `catalog/models.json` 摘要。
+- [#437](https://github.com/waterdolphinkiller/sao-100-floors/pull/437) 的 009 和已併入主倉的 [#461](https://github.com/waterdolphinkiller/sao-100-floors/pull/461)（045 場景變更），搜尋未定位可新增的獨立生物實作。[#500](https://github.com/waterdolphinkiller/sao-100-floors/pull/500) 的 066 為樓層設計草案。未將提案或尚未合併的檔案發布為模型。
 
 ## 下一步如何選
 
 1. 先測 [068 灰燼獵犬](../demos/floor-068/hound.js)。造型與[遭遇邏輯](../demos/floor-068/encounter.js)分檔，已有側步、落空、離場、勝敗與重玩的測試。先列出 Three.js、材質、地面座標、存檔和音效依賴，確認能否在第二個場景獨立建立、重設和移除。保留原層程式。
 2. 再看 [028 血狼](../demos/floor-028/wolves.js)。確認地形取高、風向、氣味和群體狀態可由其他樓層提供，再評估是否值得共用。不要把血狼、蘆影狼與朔牙的授權或動作混用。
-3. GLB 優先核對蘆影狼的主檔和遠距動作銜接，等 #495 定版再驗三款修訂。只有模型、未確認來源或只有替身的項目留在原級別。不新製模型，不自行核准任何素材。
+3. GLB 優先核對蘆影狼的主檔和遠距動作銜接，以及 #495 已併入主倉的三款修訂。只有模型、未確認來源或只有替身的項目留在原級別。不新製模型，不自行核准任何素材。

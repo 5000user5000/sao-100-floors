@@ -261,7 +261,7 @@
     "preview": "shared/models/previews/monster_perch.webp",
     "revision": 495,
     "path": "shared/models/monsters/monster_perch.glb",
-    "sha256": "3af6790c1a6b13c51f8a1da7a27b7ee51fc3b53da87df5cdfaceacea34d11a37",
+    "sha256": "b15292eb7b136b12943214fbe4e791cbf67ecd959f34be9daf32b4a888b23a43",
     "joints": 30,
     "clips": [
       "lurk",
@@ -275,7 +275,7 @@
     ],
     "low": {
       "path": "shared/models/monsters/monster_perch_low.glb",
-      "sha256": "09fd312b9b66056c0f7c6a33617bd276482d21560db5d446864efd416cc9a6db",
+      "sha256": "c6693ed450690443c23dc3e1c7fab33cbd7709737bd9a6a1ad6c6f4b5090bac7",
       "joints": 30,
       "clips": []
     }
@@ -295,7 +295,7 @@
     "preview": "shared/models/previews/monster_lockguard.webp",
     "revision": 495,
     "path": "shared/models/monsters/monster_lockguard.glb",
-    "sha256": "7b1eb31ac1923f3e67cffec7189f5a7ff04fab6a9c35536d51b9f35c329a7b78",
+    "sha256": "3566d969682d594b7dbafac2b0f44ce897ea00876bd05ab2bfa3bde2d02d3d6c",
     "joints": 40,
     "clips": [
       "idle",
@@ -309,7 +309,7 @@
     ],
     "low": {
       "path": "shared/models/monsters/monster_lockguard_low.glb",
-      "sha256": "433d934ba66083305c889b39fe001e52008b24d55f1983e6ce959fc211b468fd",
+      "sha256": "0f0609ef91949ad5bb8d07a65abc29ef94a97a0e0ea9a6bc2890057804969420",
       "joints": 40,
       "clips": []
     }
@@ -329,7 +329,7 @@
     "preview": "shared/models/previews/monster_goblin.webp",
     "revision": 495,
     "path": "shared/models/monsters/monster_goblin.glb",
-    "sha256": "2e8aa051766900365362c02be18ed5c83ca60377119bf5d2bf4fe2759da77191",
+    "sha256": "282601ae45ed874716e433583c2ba3ac6a2a085bc252ba65262f600ce44f1b5f",
     "joints": 50,
     "clips": [
       "idle",
@@ -344,7 +344,7 @@
     ],
     "low": {
       "path": "shared/models/monsters/monster_goblin_low.glb",
-      "sha256": "9d4d3632b2de9a31aa619fa39b5750c6508946f2e710e56fb1b2d2d8fca4e752",
+      "sha256": "fd104c2a3793ba33d27c512dcfd405916cdea7faad98b3885f4193d2c7299103",
       "joints": 50,
       "clips": []
     }
