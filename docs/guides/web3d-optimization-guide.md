@@ -122,17 +122,3 @@ WebP 檔案雖小，但在 Chrome WebGL 中會被解壓為**未壓縮 RGBA** 進
 | **12** | 地面出現規律假亮點／噪點 | 週期函數假高光＋過銳高頻法線 | 改隨機視角微晶高光並限距淡出＋柔化低頻法線 |
 | **13** | `2K` 模式仍下載／解壓爆顯存 | 只放 1 份 `4K` 靠 JS 動態縮圖 | 改採 `xxx.glb`（2K）＋ `xxx_4k.glb`（按需）雙檔 |
 
----
-
-## 七、精簡摘要（可直接轉貼回覆 `xiaojie_hunterxhunter`）
-
-> 把 250 個 `.glb` 場景實測驗證過的通用 WebGL 優化與避坑經驗整理成跨主題版了（三組獨立基準：管道減負後 Draw Calls **`1,055 → 344`**；首轉視角凍結 **`5,314 ms → 553 ms`**；滿載減重後 **`26 → 90 FPS`〔補滿碰撞 `83`〕、Tris `16.2M → 9.5M`、估算 VRAM `8.85 → 4.19 GB`**），核心 6 點如下：
->
-> 1. **先抓 `KHR_materials_transmission`**：折射材質會讓 Three.js 每幀重繪整個不透明場景，歸零改輕量半透明反光材質，Draw Calls 直接砍半。
-> 2. **消滅轉視角凍結**：`onBeforeCompile` 浮點參數全走 `uniform` 收斂為 ≤4 套 Program，載入後執行 `renderer.compile`，動畫迴圈每幀 `initTexture` 預傳 2 張貼圖。
-> 3. **貼圖分級控制 RGBA VRAM**：WebP 進 Chrome 會解壓為未壓縮 RGBA（單張 `4K` ≈ `85 MB`，BC7 的 4 倍）。主角／大結構留 `2K`，重複 Props 壓 `1K`，共通材質去重共享並 `dispose()`。
-> 4. **6 層視距預算**：`0–28m` 才跑 POM／微光／Detail Albedo；`14–62m` Detail Normal／貼地粒子；`65–95m` 雙級 LOD 並關閉細法線；`75–175m` 小中件 `cullDistance` 剔除；動態陰影只鎖玩家周邊。
-> 5. **合批＋免費光池＋碰撞分離**：`InstancedMesh` 跨度 `>160m` 才切 `2×2=4` 桶；靜態光源烘進既有遮罩貼圖空餘通道（0 額外 `PointLight`）；中空結構一律另導無材質低面數 `*_col.glb`。
-> 6. **AI 轉 3D 避坑**：主力鎖 `2K 无接缝`（`8K` 救不了柱後退縮暗室），一樓改實心外牆＋凸雕盲拱；如需 `2K/4K` 切換必採雙檔按需載入。
->
-> *(完整規範與 13 項速查表已整理至 `docs/guides/web3d-optimization-guide.md`，並掛入 `TECH_STACK_AND_ENGINE_MANUAL.md` 第 10 節，任何主題樓層皆可直接對照使用。)*
