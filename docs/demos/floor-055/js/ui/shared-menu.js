@@ -100,7 +100,7 @@ export async function init(context){
  bar.addEventListener('click',e=>{if(e.target.closest('[data-skill]')){attack();e.target.closest('button')?.blur();}});
  addEventListener('keydown',e=>{
    const t=e.target; if(t&&(t.isContentEditable||t.closest?.('input,textarea,select')))return;
-   if(['Digit1','Digit2','Digit3'].includes(e.code)&&!document.getElementById('ac-sheet')?.open)attack();
+   if(!e.repeat&&['Digit1','Digit2','Digit3'].includes(e.code)&&!document.getElementById('ac-sheet')?.open)attack(); // 三顆技能目前皆呼叫同一 attack，待各層技能分流後再拆
  });
  let menu;
  try{
@@ -120,7 +120,7 @@ export async function init(context){
    btn.addEventListener('click',()=>{open('profile');btn.blur();});document.body.appendChild(btn);
    addEventListener('keydown',e=>{
      const t=e.target; if(t&&(t.isContentEditable||t.closest?.('input,textarea,select')))return;
-     if(e.code==='KeyI'||e.code==='Tab'){e.preventDefault();sheet.open?close():open('profile');}
+     if(e.code==='KeyI'){e.preventDefault();sheet.open?close():open('profile');}
      if(e.code==='KeyJ'&&e.shiftKey){e.preventDefault();sheet.open?close():open('journal');}
    });
    if(new URLSearchParams(location.search).has('menu'))open(new URLSearchParams(location.search).get('menu')||'profile');
