@@ -1,5 +1,5 @@
 """Two shrubs for the open ground behind the rock bank of the duel island, after the accepted sheets
-.omc/floor-024-work/concept-bushes/A-low.png and B-high.png: small round leaves on cut-out cards, one picture atlas with
+A-low.png and B-high.png (the concept sheets, kept outside the repo): small round leaves on cut-out cards, one picture atlas with
 the meadow plants of isle.glb, so they join the island's bushes in its one draw of leafy cover. Every card is turned 45 degrees
 round the vertical from the way out of its clump, so none shows its edge on the outline; shade leaves fill the foot and inside.
 
@@ -11,7 +11,8 @@ The long axis of each crown runs along x; seen from the front means looking towa
 
 blender -b --factory-startup -P scripts/build_floor_024_bushes.py   three views of both shrubs from isle.glb
 python scripts/build_floor_024_bushes.py                            placement.json and model-compare-v3.png
-Both write into .omc/floor-024-work/concept-bushes/.
+Both write into --out DIR (default: <temp>/floor-024-concept-bushes); under Blender pass it after `--`.
+The concept sheets A-low.png and B-high.png are read from the same folder.
 """
 import json
 import math
@@ -28,7 +29,15 @@ except ImportError:
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "scripts"))
-OUT = root / ".omc/floor-024-work/concept-bushes"
+def _out_dir():
+    import tempfile
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    out = Path(args[args.index("--out") + 1]) if "--out" in args else Path(tempfile.gettempdir()) / "floor-024-concept-bushes"
+    out.mkdir(parents=True, exist_ok=True)
+    return out
+
+
+OUT = _out_dir()
 tau = math.tau
 
 # Pictures in the isle plant atlas, pixels from the top left, and metres. All are painted flat in sRGB, as the atlas is kept.
