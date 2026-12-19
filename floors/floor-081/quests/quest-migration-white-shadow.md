@@ -7,7 +7,7 @@ quest_type: "支線"
 world_flags_read:
   -  herd_affinity
 world_flags_set:
-  - herd_affinity_side
+  - herd_escort_completed
 ---
 
 # 支線《遷徙道上的白影》
