@@ -2,14 +2,20 @@
 import { createTouchHud } from '../../../../../docs/shared/aincrad-hud/hud.js'
 import { createActionBridge } from '../../../../../docs/shared/aincrad-hud/action-bridge.js'
 
+import { phoneInput } from '../../../../../docs/demos/floor-032/device.js'
+const preference = 'f032.input.v1'
+let mode = 'auto'
+try { mode = localStorage.getItem(preference) || 'auto' } catch {}
 const override = new URLSearchParams(location.search).get('touch')
-export const touchMode = override === '1' || (override !== '0' && matchMedia('(pointer: coarse)').matches)
+if (override === '1' || override === '0') mode = override
+const enabled = () => mode === '1' || (mode !== '0' && phoneInput())
+export const touchMode = enabled()
 const directions = {
   'move.forward': 'forward', 'move.back': 'backward',
   'move.left': 'left', 'move.right': 'right',
 }
 
-export function installTouch(ctx) {
+function attach(ctx) {
   const game = ctx.features.get('play')
   const { keys } = game
   const { held, clear } = keys
@@ -57,4 +63,64 @@ export function installTouch(ctx) {
     clear()
     hud.reset('floor')
   }
+
+  return () => {
+    hud.destroy()
+    keys.held = held
+    keys.clear = clear
+    document.body.classList.remove('touch32')
+  }
+}
+
+export function installTouch(ctx, ui) {
+  let detach
+  function sync() {
+    if (enabled() === !!detach) return
+    ctx.stop()
+    if (detach) {
+      detach()
+      detach = null
+    } else detach = attach(ctx)
+    ctx.scale = Math.min(detach ? 1 : 1.35, devicePixelRatio)
+    ctx.resize()
+  }
+  sync()
+  matchMedia('(pointer: coarse)').addEventListener('change', sync)
+  addEventListener('resize', sync)
+  ctx.inputMode = () => mode
+  ctx.setInput = next => {
+    mode = next
+    try { localStorage.setItem(preference, mode) } catch {}
+    const url = new URL(location.href)
+    url.searchParams.delete('touch')
+    try { history.replaceState(history.state, '', url) } catch {}
+    sync()
+    ui.close()
+  }
+
+  const button = document.getElementById('screen32')
+  const root = document.documentElement
+  const standalone = matchMedia('(display-mode: standalone)')
+  const full = () => document.fullscreenElement || document.webkitFullscreenElement
+  function refresh() {
+    button.hidden = !!(navigator.standalone || standalone.matches) && !full()
+    button.textContent = full() ? '退出全螢幕' : '全螢幕'
+    button.setAttribute('aria-label', button.textContent)
+    ctx.resize()
+  }
+  for (const name of ['fullscreenchange', 'webkitfullscreenchange'])
+    document.addEventListener(name, refresh)
+  button.onclick = async () => {
+    ctx.stop()
+    try {
+      if (full()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+      else if (root.requestFullscreen && document.fullscreenEnabled)
+        await root.requestFullscreen({ navigationUI: 'hide' })
+      else if (root.webkitRequestFullscreen && document.webkitFullscreenEnabled)
+        await root.webkitRequestFullscreen()
+      else return ui.screenHelp()
+      ctx.canvas.focus({ preventScroll: true })
+    } catch { ui.screenHelp() }
+  }
+  refresh()
 }

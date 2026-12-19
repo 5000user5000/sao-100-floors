@@ -22,3 +22,20 @@
 @media(max-width:420px) {
   .touch32 .th-interact { bottom:calc(110px + env(safe-area-inset-bottom))!important; right:calc(14px + env(safe-area-inset-right))!important }
 }
+#screen32[hidden] { display:none }
+#screen32, #helpbtn { font-size:14px; min-height:44px; padding:0 10px; white-space:nowrap }
+#helpbtn svg { display:none }
+.input32 { display:flex; flex-wrap:wrap; gap:6px }
+.input32 button { min-height:44px }
+.input32 [aria-pressed=true] { background:var(--brass);color:var(--ink) }
+@media(max-width:1000px) {
+  #hud nav button:not(#screen32,#helpbtn) { font-size:0;gap:0;padding:6px }
+  #hud nav kbd { display:none }
+  #hud nav { gap:4px; right:calc(6px + env(safe-area-inset-right)) }
+  #hud #heading { top:calc(66px + env(safe-area-inset-top)) }
+}
+@media(max-width:450px) {
+  #hud nav { top:calc(66px + env(safe-area-inset-top)) }
+  #hud #heading { top:calc(115px + env(safe-area-inset-top)) }
+  #hud header { max-width:90vw }
+}
