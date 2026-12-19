@@ -53,5 +53,5 @@ GLB 來源的 `glb` 欄逐檔記錄主檔或遠距版、摘要、位元組、三
 
 - `dual_license_checked` 僅代表該投稿範本明確勾選專案雙授權。即使該欄為 true，仍須核對每件素材的創作人、第三方例外及再散布條件。程式碼參照倉庫 [LICENSE](../../../LICENSE) 第 2 節，不因此推論匯出網格或貼圖的權利。
 - `lod` 依共用清單記錄主檔與遠距版。`rig_layout` 將每個 skin 的關節名稱和最近上層關節索引依序做摘要，僅供辨認相同配置，不檢查綁定矩陣、縮放或動作相容。沒有佐證時不推定不同物種共用骨架。
-- `revision` 對照 [#495](https://github.com/waterdolphinkiller/sao-100-floors/pull/495) 的六個候選檔及來源提交。`matches` 表示兩個檔案的位元摘要均與該修訂相同，不推論 PR 已合併。改版後依據公開提交重新核對並更新 [evidence.mjs](evidence.mjs)。
+- `revision` 對照 [#495](https://github.com/waterdolphinkiller/sao-100-floors/pull/495)（`db5a7420`，已併入主倉）的六個修訂檔及來源提交。`matches` 表示兩個檔案的位元摘要均與該修訂相同，本身不推論 PR 是否合併。改版後依據公開提交重新核對並更新 [evidence.mjs](evidence.mjs)。
 - `floor032_proxies` 讀第 032 層 Cloudrise 的 species 及地表、地下棲地 JSON，稽核 ID、中文名稱及圖鑑版本。代理的 `rig_label` 只記原始分派標籤，與 GLB 關節無關。`related_assets` 以既有物種引用對照，不新增管理筆數或驗收狀態。

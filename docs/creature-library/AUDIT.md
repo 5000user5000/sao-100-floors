@@ -163,6 +163,6 @@ human_reviewed: false
 
 ## 在途與未驗範圍
 
-- [#495](https://github.com/waterdolphinkiller/sao-100-floors/pull/495) 的 `db5a7420` 更換既有三款及三個遠距版，逐檔讀取後維持[首批盤點](INVENTORY.md)的關節與動畫數。未把修訂檔併入主倉清單。
-- 依公開 PR 變更範圍檢查 [009](https://github.com/waterdolphinkiller/sao-100-floors/pull/437)、[045](https://github.com/waterdolphinkiller/sao-100-floors/pull/461) 場景與 [066](https://github.com/waterdolphinkiller/sao-100-floors/pull/500) 草案，未定位額外可分列生物。[#460](https://github.com/waterdolphinkiller/sao-100-floors/pull/460) 為人物模型，未算入。
+- [#495](https://github.com/waterdolphinkiller/sao-100-floors/pull/495)（`db5a7420`，已併入主倉）更換既有三款及三個遠距版，逐檔讀取後維持[首批盤點](INVENTORY.md)的關節與動畫數。重跑同步後 `registry.json` 的三筆 `revision.matches` 皆為 `true`。
+- 依公開 PR 變更範圍檢查 [009](https://github.com/waterdolphinkiller/sao-100-floors/pull/437)、已併入主倉的 [045](https://github.com/waterdolphinkiller/sao-100-floors/pull/461) 場景與 [066](https://github.com/waterdolphinkiller/sao-100-floors/pull/500) 草案，未定位額外可分列生物。[#460](https://github.com/waterdolphinkiller/sao-100-floors/pull/460) 為人物模型，未算入。
 - 比較本機 41 個分支尖端的 GLB 物件，基準以外僅見城門 NPC、巡邏動畫與 080 灰盒版本。未掃描未追蹤的私人檔、所有外部 fork 或私有分支。未實機驗證每張卡，也未判定所有程序化網格的跨層相容性。

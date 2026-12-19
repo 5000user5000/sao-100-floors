@@ -97,7 +97,10 @@ function register({ id, name, model, format, stage, floors: ranges }) {
     assert.ok(line, 'Missing driver: ' + path)
     sources.push({ path, line, anchor })
   }
-  if (model.low) sources.push({ path: model.low.path })
+  if (model.low) {
+    assert.notEqual(model.path, model.low.path, 'Duplicate main/low path: ' + model.path)
+    sources.push({ path: model.low.path })
+  }
   if (kit) for (const item of kitFiles) sources.push({ path: 'creature-library/kit/' + item })
   const path = sources[0].path
   const [commit, contributor] = additions[path] || []
@@ -136,7 +139,7 @@ function register({ id, name, model, format, stage, floors: ranges }) {
     license,
     license_note: model.license,
     origin_floor: kit ? 32 : origin ? Number(origin) : null,
-    applicable_floors: kit || model.preview || id === 'minion_kobold_sentinel' ? ranges.map(Number) : [],
+    applicable_floors: kit || (!program && model.path.startsWith('shared/models/')) || id === 'minion_kobold_sentinel' ? ranges.map(Number) : [],
     trial_floors: kit ? Object.keys(floors).map(Number) : [],
     used_by_floors: [],
     sources,

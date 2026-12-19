@@ -1757,7 +1757,7 @@
       "name": "裂帆鱸",
       "format": "共用 GLB",
       "stage": "內建動作",
-      "source_version": "sha256:93d5857395ec2f0ad8408e819f8dcbc07ebd3e4baede139682707a88ff06377f",
+      "source_version": "sha256:996236e9ba87c1514df793e46f26dfba8774410ddc3b963030fcf3407421b95c",
       "release_version": null,
       "species_ref": null,
       "level": "L2",
@@ -1812,7 +1812,7 @@
           "shared/models/monsters/monster_perch.glb": "b15292eb7b136b12943214fbe4e791cbf67ecd959f34be9daf32b4a888b23a43",
           "shared/models/monsters/monster_perch_low.glb": "c6693ed450690443c23dc3e1c7fab33cbd7709737bd9a6a1ad6c6f4b5090bac7"
         },
-        "matches": false
+        "matches": true
       },
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
@@ -1827,9 +1827,9 @@
           "path": "shared/models/monsters/monster_perch.glb",
           "glb": {
             "detail": "main",
-            "sha256": "3af6790c1a6b13c51f8a1da7a27b7ee51fc3b53da87df5cdfaceacea34d11a37",
+            "sha256": "b15292eb7b136b12943214fbe4e791cbf67ecd959f34be9daf32b4a888b23a43",
             "rig_layout": "2cc62e395073373acaa47e82fec8fa027158d9f98cdd8755be340045e7762371",
-            "bytes": 686124,
+            "bytes": 694328,
             "triangles": 12222,
             "materials": 1,
             "image_formats": [
@@ -1853,9 +1853,9 @@
           "path": "shared/models/monsters/monster_perch_low.glb",
           "glb": {
             "detail": "low",
-            "sha256": "09fd312b9b66056c0f7c6a33617bd276482d21560db5d446864efd416cc9a6db",
+            "sha256": "c6693ed450690443c23dc3e1c7fab33cbd7709737bd9a6a1ad6c6f4b5090bac7",
             "rig_layout": "2cc62e395073373acaa47e82fec8fa027158d9f98cdd8755be340045e7762371",
-            "bytes": 186632,
+            "bytes": 188644,
             "triangles": 4026,
             "materials": 1,
             "image_formats": [
@@ -1874,7 +1874,7 @@
       "name": "鏽閘衛",
       "format": "共用 GLB",
       "stage": "內建動作",
-      "source_version": "sha256:c6ea9eb4bde9439356e9227f743b8c5995a1f1bf9871cc2393506817fd2f212e",
+      "source_version": "sha256:fe9af5603fe1a023ad318e79aab10f10aebbb25e9f2f62d139542458474a765d",
       "release_version": null,
       "species_ref": null,
       "level": "L2",
@@ -1929,7 +1929,7 @@
           "shared/models/monsters/monster_lockguard.glb": "3566d969682d594b7dbafac2b0f44ce897ea00876bd05ab2bfa3bde2d02d3d6c",
           "shared/models/monsters/monster_lockguard_low.glb": "0f0609ef91949ad5bb8d07a65abc29ef94a97a0e0ea9a6bc2890057804969420"
         },
-        "matches": false
+        "matches": true
       },
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
@@ -1944,9 +1944,9 @@
           "path": "shared/models/monsters/monster_lockguard.glb",
           "glb": {
             "detail": "main",
-            "sha256": "7b1eb31ac1923f3e67cffec7189f5a7ff04fab6a9c35536d51b9f35c329a7b78",
+            "sha256": "3566d969682d594b7dbafac2b0f44ce897ea00876bd05ab2bfa3bde2d02d3d6c",
             "rig_layout": "08079cad6c0ae57b0fa64cd024712dc4cf1f541a46c0bcae1e4af37f3390a574",
-            "bytes": 1185304,
+            "bytes": 1184108,
             "triangles": 17992,
             "materials": 2,
             "image_formats": [
@@ -1970,9 +1970,9 @@
           "path": "shared/models/monsters/monster_lockguard_low.glb",
           "glb": {
             "detail": "low",
-            "sha256": "433d934ba66083305c889b39fe001e52008b24d55f1983e6ce959fc211b468fd",
+            "sha256": "0f0609ef91949ad5bb8d07a65abc29ef94a97a0e0ea9a6bc2890057804969420",
             "rig_layout": "08079cad6c0ae57b0fa64cd024712dc4cf1f541a46c0bcae1e4af37f3390a574",
-            "bytes": 262236,
+            "bytes": 261832,
             "triangles": 5208,
             "materials": 2,
             "image_formats": [
@@ -1991,7 +1991,7 @@
       "name": "拾閘族",
       "format": "共用 GLB",
       "stage": "內建動作",
-      "source_version": "sha256:b8002d6e5df66d1e319e7e5cbacb58d3636b65ce87bf8892517bd996694241bf",
+      "source_version": "sha256:4811d99b90282e0aa4ad50c4f8bc726d08316e40735b4b9859fcdac0e6bf5746",
       "release_version": null,
       "species_ref": null,
       "level": "L2",
@@ -2047,7 +2047,7 @@
           "shared/models/monsters/monster_goblin.glb": "282601ae45ed874716e433583c2ba3ac6a2a085bc252ba65262f600ce44f1b5f",
           "shared/models/monsters/monster_goblin_low.glb": "fd104c2a3793ba33d27c512dcfd405916cdea7faad98b3885f4193d2c7299103"
         },
-        "matches": false
+        "matches": true
       },
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
@@ -2062,9 +2062,9 @@
           "path": "shared/models/monsters/monster_goblin.glb",
           "glb": {
             "detail": "main",
-            "sha256": "2e8aa051766900365362c02be18ed5c83ca60377119bf5d2bf4fe2759da77191",
+            "sha256": "282601ae45ed874716e433583c2ba3ac6a2a085bc252ba65262f600ce44f1b5f",
             "rig_layout": "2b02ffa6f5e69a70a3f60e6ae7848a5c4704da362a550fc5b677143da1587d9e",
-            "bytes": 904164,
+            "bytes": 903912,
             "triangles": 16296,
             "materials": 1,
             "image_formats": [
@@ -2089,9 +2089,9 @@
           "path": "shared/models/monsters/monster_goblin_low.glb",
           "glb": {
             "detail": "low",
-            "sha256": "9d4d3632b2de9a31aa619fa39b5750c6508946f2e710e56fb1b2d2d8fca4e752",
+            "sha256": "fd104c2a3793ba33d27c512dcfd405916cdea7faad98b3885f4193d2c7299103",
             "rig_layout": "2b02ffa6f5e69a70a3f60e6ae7848a5c4704da362a550fc5b677143da1587d9e",
-            "bytes": 222068,
+            "bytes": 221992,
             "triangles": 4564,
             "materials": 1,
             "image_formats": [
