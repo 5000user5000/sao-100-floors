@@ -1,1192 +1,170 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Greystone Village & Twin-Crest Citadel - Floor 31</title>
-    <!-- Tailwind CSS for minimal, crisp preset switcher styling -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Three.js & OrbitControls via CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        html, body {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background-color: #14161A;
-            font-family: 'Inter', sans-serif;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-        #canvas-container {
-            width: 100%;
-            height: 100%;
-            position: relative;
-        }
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-            outline: none;
-        }
-        /* Subtle auto-dimming minimal camera bar */
-        #camera-hud {
-            transition: opacity 0.35s ease, transform 0.35s ease;
-            opacity: 0.45;
-        }
-        #camera-hud:hover, #camera-hud:focus-within {
-            opacity: 1;
-        }
-        .preset-btn.active {
-            background-color: rgba(235, 231, 223, 0.2);
-            color: #EBE7DF;
-            border-color: rgba(235, 231, 223, 0.45);
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第 31 層：灰石鎮與雙徽要塞（3D 地圖）| SAO 100 Floors</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #141c24;
+      --glass: rgba(16, 20, 26, 0.84);
+      --ivory: #ebe7df;
+      --dim: #b5b0a4;
+      --gold: #c8a96a;
+      --cyan: #8ba8b8;
+      --safe: #6fb58e;
+      --danger: #d46a6a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--ivory);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+      user-select: none;
+    }
+    #world-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+    #world-canvas:active { cursor: grabbing; }
+
+    #hud-title {
+      position: fixed; top: 16px; left: 16px; z-index: 10;
+      background: var(--glass); border: 1px solid rgba(139, 168, 184, 0.35);
+      backdrop-filter: blur(10px); border-radius: 8px; padding: 10px 14px;
+    }
+    #hud-title h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.04em; }
+    #hud-title .sub { font-size: 11px; color: var(--dim); margin-top: 2px; }
+
+    #hud-top-right {
+      position: fixed; top: 16px; right: 16px; z-index: 10;
+      display: flex; gap: 8px; align-items: center;
+    }
+    .pill {
+      background: var(--glass); border: 1px solid rgba(200, 169, 106, 0.42);
+      color: var(--ivory); text-decoration: none; font-size: 12px;
+      padding: 6px 12px; border-radius: 999px; backdrop-filter: blur(10px);
+    }
+    .pill:hover { border-color: var(--gold); color: var(--gold); }
+    .pill strong { color: var(--gold); font-weight: 600; }
+
+    #hud-info {
+      position: fixed; top: 62px; right: 16px; width: 290px; z-index: 10;
+      background: var(--glass); border: 1px solid rgba(200, 169, 106, 0.38);
+      border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(12px);
+    }
+    #hud-info .title-zh { font-size: 14px; font-weight: 700; }
+    #hud-info .title-en { font-size: 11px; color: var(--cyan); margin-top: 2px; }
+    .badge {
+      display: inline-block; margin: 8px 0 6px; padding: 2px 8px; border-radius: 4px;
+      font-size: 10.5px; font-weight: 600;
+    }
+    .badge-safe { background: rgba(111, 181, 142, 0.16); border: 1px solid var(--safe); color: #a6dfbf; }
+    .badge-danger { background: rgba(212, 106, 106, 0.16); border: 1px solid var(--danger); color: #f0a3a3; }
+    #hud-info p { font-size: 12px; line-height: 1.55; color: #dbd5ca; }
+    #hud-stats {
+      margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(235, 231, 223, 0.12);
+      font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--dim);
+    }
+    #load-error {
+      position: fixed; top: 16px; left: 50%; z-index: 20; max-width: min(680px, calc(100vw - 32px));
+      transform: translateX(-50%); padding: 10px 14px; border: 1px solid var(--danger);
+      border-radius: 8px; background: rgba(48, 18, 22, 0.94); color: #ffd9d9;
+      font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap;
+    }
+
+    #hud-bottom {
+      position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 10;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 10px;
+      pointer-events: none;
+    }
+    .bar-group { display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; }
+    .btn {
+      background: var(--glass); border: 1px solid rgba(235, 231, 223, 0.24);
+      color: var(--ivory); font-size: 11.5px; padding: 6px 10px; border-radius: 6px;
+      cursor: pointer; backdrop-filter: blur(8px); transition: 0.15s ease;
+    }
+    .btn:hover, .btn.active {
+      border-color: var(--gold); background: rgba(200, 169, 106, 0.24);
+    }
+    @media (max-width: 720px) {
+      #hud-info { display: none; }
+    }
+  </style>
 </head>
 <body>
-    <div id="canvas-container">
-        <!-- Minimal, discreet camera preset switcher tucked at bottom right -->
-        <div id="camera-hud" class="fixed bottom-4 right-4 z-20 flex flex-wrap items-center gap-1.5 rounded-full bg-[#14161A]/75 backdrop-blur-md border border-[#EBE7DF]/15 px-2.5 py-1.5 shadow-2xl">
-            <button data-preset="balcony" class="preset-btn active text-[11px] sm:text-xs font-medium text-[#EBE7DF]/75 hover:text-[#EBE7DF] px-3 py-1 rounded-full border border-transparent transition-all duration-200 cursor-pointer">
-                Overlook Balcony
-            </button>
-            <button data-preset="arena" class="preset-btn text-[11px] sm:text-xs font-medium text-[#EBE7DF]/75 hover:text-[#EBE7DF] px-3 py-1 rounded-full border border-transparent transition-all duration-200 cursor-pointer">
-                Arena Floor
-            </button>
-            <button data-preset="citadel" class="preset-btn text-[11px] sm:text-xs font-medium text-[#EBE7DF]/75 hover:text-[#EBE7DF] px-3 py-1 rounded-full border border-transparent transition-all duration-200 cursor-pointer">
-                Citadel Approach
-            </button>
-            <button data-preset="orbit" class="preset-btn text-[11px] sm:text-xs font-medium text-[#EBE7DF]/75 hover:text-[#EBE7DF] px-3 py-1 rounded-full border border-transparent transition-all duration-200 cursor-pointer">
-                Free Orbit
-            </button>
-        </div>
+  <canvas id="world-canvas"></canvas>
+
+  <div id="hud-title">
+    <h1>第 31 層：灰石鎮與雙徽要塞</h1>
+    <div class="sub">FLOOR 031 // DIRECT GLB SCENE</div>
+  </div>
+
+  <div id="hud-top-right">
+    <span class="pill">Lv. <strong>46–50</strong></span>
+    <a class="pill" href="./map.html">2D 地形圖 Map</a>
+  </div>
+
+  <aside id="hud-info">
+    <div class="title-zh">灰石鎮與雙徽要塞</div>
+    <div class="title-en">Greystone Village &amp; Twin-Crest Citadel</div>
+    <div class="badge badge-safe">GLB SCENE</div>
+    <p>Orbit to inspect the loaded Floor 31 model. Use Fit Model to restore the full view.</p>
+    <div id="hud-stats">Floor 031 · loading model…</div>
+  </aside>
+
+  <div id="load-error" role="alert" hidden></div>
+
+  <div id="hud-bottom">
+    <div class="bar-group">
+      <button class="btn" id="fit-model" type="button">Fit Model</button>
     </div>
-
-    <script>
-        // =========================================================================
-        // 1. PROCEDURAL PBR CANVAS TEXTURES
-        //    Generates crisp diffuse + bump textures for limestone, slate roofs,
-        //    radial damp cobblestones, half-timbered plaster, arena sand, forged
-        //    iron, and twin-crest banners.
-        // =========================================================================
-
-        function createLimestoneTexture() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 512;
-            canvas.height = 512;
-            const ctx = canvas.getContext('2d');
-
-            // Base weathered ivory limestone
-            ctx.fillStyle = '#CFC9BD';
-            ctx.fillRect(0, 0, 512, 512);
-
-            const rows = 12;
-            const rowH = 512 / rows;
-            for (let r = 0; r < rows; r++) {
-                const offset = (r % 2) * 32;
-                let x = -offset;
-                while (x < 512) {
-                    const w = 52 + Math.floor(Math.random() * 44);
-                    // Subtle stone shade variation
-                    const v = 188 + Math.floor(Math.random() * 32);
-                    const warm = Math.floor(Math.random() * 10);
-                    ctx.fillStyle = `rgb(${v + warm}, ${v + warm - 3}, ${v - 8})`;
-                    ctx.fillRect(x + 2, r * rowH + 2, w - 4, rowH - 4);
-
-                    // Micro-grain speckles
-                    for (let i = 0; i < 18; i++) {
-                        const sx = x + 3 + Math.random() * (w - 6);
-                        const sy = r * rowH + 3 + Math.random() * (rowH - 6);
-                        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(60,58,54,0.12)' : 'rgba(255,252,245,0.15)';
-                        ctx.fillRect(sx, sy, 2, 2);
-                    }
-                    x += w;
-                }
-                // Mortar line
-                ctx.fillStyle = '#7C776E';
-                ctx.fillRect(0, r * rowH, 512, 2);
-            }
-
-            const tex = new THREE.CanvasTexture(canvas);
-            tex.wrapS = THREE.RepeatWrapping;
-            tex.wrapT = THREE.RepeatWrapping;
-            tex.encoding = THREE.sRGBEncoding;
-            return tex;
-        }
-
-        function createSlateRoofTexture() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 512;
-            canvas.height = 512;
-            const ctx = canvas.getContext('2d');
-
-            ctx.fillStyle = '#2B2F36';
-            ctx.fillRect(0, 0, 512, 512);
-
-            const rows = 18;
-            const cols = 14;
-            const rh = 512 / rows;
-            const cw = 512 / cols;
-
-            for (let r = 0; r < rows; r++) {
-                const shift = (r % 2) * (cw * 0.5);
-                for (let c = -1; c <= cols; c++) {
-                    const x = c * cw + shift;
-                    const y = r * rh;
-                    const shade = 52 + Math.floor(Math.random() * 28);
-                    ctx.fillStyle = `rgb(${shade}, ${shade + 4}, ${shade + 10})`;
-                    ctx.fillRect(x + 1, y + 1, cw - 2, rh - 3);
-                    // Subtle lower shadow lip on each shingle
-                    ctx.fillStyle = 'rgba(12, 14, 18, 0.55)';
-                    ctx.fillRect(x, y + rh - 3, cw, 3);
-                }
-            }
-
-            const tex = new THREE.CanvasTexture(canvas);
-            tex.wrapS = THREE.RepeatWrapping;
-            tex.wrapT = THREE.RepeatWrapping;
-            tex.repeat.set(2, 2);
-            tex.encoding = THREE.sRGBEncoding;
-            return tex;
-        }
-
-        function createRadialCobbleTexture() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 1024;
-            canvas.height = 1024;
-            const ctx = canvas.getContext('2d');
-            const cx = 512, cy = 512;
-
-            // Damp dark mortar base
-            ctx.fillStyle = '#33363B';
-            ctx.fillRect(0, 0, 1024, 1024);
-
-            // Draw concentric rings of cobblestones
-            for (let r = 110; r < 508; r += 16) {
-                const circumference = 2 * Math.PI * r;
-                const count = Math.floor(circumference / 18);
-                for (let i = 0; i < count; i++) {
-                    const angle = (i / count) * Math.PI * 2 + (r % 32 === 0 ? 0.02 : 0);
-                    const px = cx + Math.cos(angle) * r;
-                    const py = cy + Math.sin(angle) * r;
-
-                    ctx.save();
-                    ctx.translate(px, py);
-                    ctx.rotate(angle + Math.PI / 2);
-                    const shade = 92 + Math.floor(Math.random() * 38);
-                    ctx.fillStyle = `rgb(${shade}, ${shade + 1}, ${shade - 3})`;
-                    ctx.fillRect(-7, -6, 14, 12);
-                    // Subtle specular sheen hint
-                    ctx.fillStyle = 'rgba(235,231,223,0.12)';
-                    ctx.fillRect(-5, -5, 10, 2);
-                    ctx.restore();
-                }
-            }
-
-            const tex = new THREE.CanvasTexture(canvas);
-            tex.encoding = THREE.sRGBEncoding;
-            return tex;
-        }
-
-        function createSandTexture() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 512;
-            canvas.height = 512;
-            const ctx = canvas.getContext('2d');
-
-            const grad = ctx.createRadialGradient(256, 256, 30, 256, 256, 256);
-            grad.addColorStop(0, '#D4C09E');
-            grad.addColorStop(0.72, '#C2AC88');
-            grad.addColorStop(1, '#9E8B6C');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, 512, 512);
-
-            for (let i = 0; i < 6000; i++) {
-                const x = Math.random() * 512;
-                const y = Math.random() * 512;
-                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(90,74,52,0.14)' : 'rgba(248,238,218,0.18)';
-                ctx.fillRect(x, y, 2, 2);
-            }
-
-            const tex = new THREE.CanvasTexture(canvas);
-            tex.encoding = THREE.sRGBEncoding;
-            return tex;
-        }
-
-        function createBannerTexture(isSilver) {
-            const canvas = document.createElement('canvas');
-            canvas.width = 256;
-            canvas.height = 512;
-            const ctx = canvas.getContext('2d');
-
-            // Base cloth
-            ctx.fillStyle = isSilver ? '#DDD9D0' : '#1E2127';
-            ctx.fillRect(0, 0, 256, 512);
-
-            // Border trim
-            ctx.strokeStyle = isSilver ? '#6D7178' : '#7D7B76';
-            ctx.lineWidth = 10;
-            ctx.strokeRect(16, 16, 224, 480);
-
-            // Central heraldic crest (shield + twin-sword diamond emblem)
-            ctx.fillStyle = isSilver ? '#4A4E54' : '#B9B5AC';
-            ctx.beginPath();
-            ctx.moveTo(128, 120);
-            ctx.lineTo(188, 165);
-            ctx.lineTo(170, 285);
-            ctx.lineTo(128, 330);
-            ctx.lineTo(86, 285);
-            ctx.lineTo(68, 165);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.fillStyle = isSilver ? '#EBE7DF' : '#14161A';
-            ctx.beginPath();
-            ctx.moveTo(128, 152);
-            ctx.lineTo(160, 220);
-            ctx.lineTo(128, 290);
-            ctx.lineTo(96, 220);
-            ctx.closePath();
-            ctx.fill();
-
-            const tex = new THREE.CanvasTexture(canvas);
-            tex.encoding = THREE.sRGBEncoding;
-            return tex;
-        }
-
-        function createHalfTimberPlasterTexture() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 256;
-            canvas.height = 256;
-            const ctx = canvas.getContext('2d');
-
-            // Weathered ivory plaster
-            ctx.fillStyle = '#E2DDD2';
-            ctx.fillRect(0, 0, 256, 256);
-
-            // Subtle grime
-            for (let i = 0; i < 600; i++) {
-                ctx.fillStyle = 'rgba(70,65,58,0.06)';
-                ctx.fillRect(Math.random() * 256, Math.random() * 256, 4, 4);
-            }
-
-            // Dark forest-timber framing
-            ctx.fillStyle = '#2B221B';
-            ctx.fillRect(0, 0, 256, 18);
-            ctx.fillRect(0, 238, 256, 18);
-            ctx.fillRect(0, 0, 18, 256);
-            ctx.fillRect(238, 0, 18, 256);
-            ctx.fillRect(120, 0, 16, 256);
-            ctx.fillRect(0, 120, 256, 14);
-
-            // Diagonal X cross-bracing on lower half
-            ctx.strokeStyle = '#2B221B';
-            ctx.lineWidth = 12;
-            ctx.beginPath();
-            ctx.moveTo(14, 130); ctx.lineTo(122, 240);
-            ctx.moveTo(122, 130); ctx.lineTo(14, 240);
-            ctx.moveTo(134, 130); ctx.lineTo(242, 240);
-            ctx.moveTo(242, 130); ctx.lineTo(134, 240);
-            ctx.stroke();
-
-            // Dark leaded glass window centered upper half
-            ctx.fillStyle = '#232830';
-            ctx.fillRect(46, 40, 44, 58);
-            ctx.fillRect(166, 40, 44, 58);
-            ctx.strokeStyle = '#14161A';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(46, 40, 44, 58);
-            ctx.strokeRect(166, 40, 44, 58);
-
-            const tex = new THREE.CanvasTexture(canvas);
-            tex.encoding = THREE.sRGBEncoding;
-            return tex;
-        }
-
-        // =========================================================================
-        // 2. SCENE, CAMERA, RENDERER & LIGHTING (Overcast 5500K Midday)
-        // =========================================================================
-        let scene, camera, renderer, controls;
-        const clock = new THREE.Clock();
-
-        // Animated element registries
-        const smokeParticles = [];
-        const emberParticles = [];
-        const brazierLights = [];
-        const wavingBanners = [];
-
-        // Camera preset state
-        const cameraPresets = {
-            balcony: { pos: new THREE.Vector3(0, 15.6, 46.5), target: new THREE.Vector3(0, 6.2, -12) },
-            arena:   { pos: new THREE.Vector3(-12, 5.2, 13.5), target: new THREE.Vector3(0, 2.2, -4) },
-            citadel: { pos: new THREE.Vector3(14, 14.5, -24),  target: new THREE.Vector3(0, 24, -76) },
-            orbit:   { pos: new THREE.Vector3(58, 42, 54),     target: new THREE.Vector3(0, 8, -22) }
-        };
-        let activeTransition = null;
-
-        // Shared Materials
-        let mats = {};
-
-        function init() {
-            const container = document.getElementById('canvas-container');
-
-            scene = new THREE.Scene();
-            scene.background = new THREE.Color('#BFC6CE'); // Cool overcast 5500K sky
-            scene.fog = new THREE.FogExp2('#AEB6C0', 0.0046);
-
-            camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.5, 450);
-            camera.position.copy(cameraPresets.balcony.pos);
-
-            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-            renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.toneMappingExposure = 1.05;
-            renderer.outputEncoding = THREE.sRGBEncoding;
-            container.appendChild(renderer.domElement);
-
-            // Smooth OrbitControls
-            controls = new THREE.OrbitControls(camera, renderer.domElement);
-            controls.target.copy(cameraPresets.balcony.target);
-            controls.enableDamping = true;
-            controls.dampingFactor = 0.06;
-            controls.maxPolarAngle = Math.PI * 0.485;
-            controls.minDistance = 8;
-            controls.maxDistance = 165;
-            controls.update();
-
-            // Cancel camera transition if user manually drags/zooms
-            controls.addEventListener('start', () => { activeTransition = null; });
-
-            setupLighting();
-            buildMaterials();
-
-            // Build World Layers
-            buildGroundAndPlaza();
-            buildForegroundBalcony();
-            buildSwordTrialArena();
-            buildGreystoneVillage();
-            buildFortifiedCurtainWall();
-            buildCliffAndRampBridge();
-            buildTwinCrestCitadel();
-
-            // Hook UI & Events
-            setupPresetButtons();
-            window.addEventListener('resize', onWindowResize);
-            animate();
-        }
-
-        function setupLighting() {
-            // Overcast 5500K sky fill
-            const hemi = new THREE.HemisphereLight('#E6EDF5', '#504C46', 0.85);
-            scene.add(hemi);
-
-            // Soft diffuse midday directional sun
-            const dirLight = new THREE.DirectionalLight('#FFF7EC', 1.18);
-            dirLight.position.set(55, 88, 42);
-            dirLight.castShadow = true;
-            dirLight.shadow.mapSize.width = 2048;
-            dirLight.shadow.mapSize.height = 2048;
-            dirLight.shadow.camera.near = 10;
-            dirLight.shadow.camera.far = 260;
-            const d = 95;
-            dirLight.shadow.camera.left = -d;
-            dirLight.shadow.camera.right = d;
-            dirLight.shadow.camera.top = d;
-            dirLight.shadow.camera.bottom = -d;
-            dirLight.shadow.bias = -0.0006;
-            scene.add(dirLight);
-
-            // Subtle cool rim light from northern horizon
-            const rimLight = new THREE.DirectionalLight('#B8CBE0', 0.35);
-            rimLight.position.set(-45, 40, -90);
-            scene.add(rimLight);
-        }
-
-        function buildMaterials() {
-            const limestoneTex = createLimestoneTexture();
-            const limestoneWallTex = limestoneTex.clone();
-            limestoneWallTex.needsUpdate = true;
-            limestoneWallTex.repeat.set(3, 1.5);
-
-            mats = {
-                limestone: new THREE.MeshStandardMaterial({ map: limestoneTex, roughness: 0.84, metalness: 0.04 }),
-                limestoneWall: new THREE.MeshStandardMaterial({ map: limestoneWallTex, roughness: 0.86, metalness: 0.05 }),
-                limestoneTrim: new THREE.MeshStandardMaterial({ color: '#DCD6C9', roughness: 0.78, metalness: 0.06 }),
-                slateRoof: new THREE.MeshStandardMaterial({ map: createSlateRoofTexture(), roughness: 0.72, metalness: 0.14 }),
-                cobble: new THREE.MeshStandardMaterial({ map: createRadialCobbleTexture(), roughness: 0.62, metalness: 0.12 }),
-                sand: new THREE.MeshStandardMaterial({ map: createSandTexture(), roughness: 0.96, metalness: 0.0 }),
-                halfTimber: new THREE.MeshStandardMaterial({ map: createHalfTimberPlasterTexture(), roughness: 0.88, metalness: 0.02 }),
-                darkWood: new THREE.MeshStandardMaterial({ color: '#332820', roughness: 0.86, metalness: 0.04 }),
-                warmWood: new THREE.MeshStandardMaterial({ color: '#7D5C3E', roughness: 0.82, metalness: 0.04 }),
-                forgedIron: new THREE.MeshStandardMaterial({ color: '#1B1E23', roughness: 0.42, metalness: 0.82 }),
-                brushedSteel: new THREE.MeshStandardMaterial({ color: '#8E949B', roughness: 0.34, metalness: 0.85 }),
-                cliffRock: new THREE.MeshStandardMaterial({ color: '#4A4E54', roughness: 0.92, metalness: 0.06, flatShading: true }),
-                distantHill: new THREE.MeshStandardMaterial({ color: '#69717B', roughness: 0.95, metalness: 0.0, flatShading: true }),
-                pineGreen: new THREE.MeshStandardMaterial({ color: '#2F3E32', roughness: 0.92, flatShading: true }),
-                awningTan: new THREE.MeshStandardMaterial({ color: '#8E7558', roughness: 0.92 }),
-                awningSlate: new THREE.MeshStandardMaterial({ color: '#484E57', roughness: 0.92 }),
-                bannerSilver: new THREE.MeshStandardMaterial({ map: createBannerTexture(true), side: THREE.DoubleSide, roughness: 0.82 }),
-                bannerBlack: new THREE.MeshStandardMaterial({ map: createBannerTexture(false), side: THREE.DoubleSide, roughness: 0.82 }),
-                domeLead: new THREE.MeshStandardMaterial({ color: '#565D66', roughness: 0.48, metalness: 0.45 })
-            };
-        }
-
-        // =========================================================================
-        // 3. GROUND & RADIAL COBBLESTONE PLAZA
-        // =========================================================================
-        function buildGroundAndPlaza() {
-            // Outer valley terrain
-            const outerGround = new THREE.Mesh(
-                new THREE.PlaneGeometry(420, 420),
-                new THREE.MeshStandardMaterial({ color: '#5E645C', roughness: 0.98 })
-            );
-            outerGround.rotation.x = -Math.PI / 2;
-            outerGround.position.y = -0.35;
-            outerGround.receiveShadow = true;
-            scene.add(outerGround);
-
-            // Radial cobblestone plaza surrounding the central arena
-            const plaza = new THREE.Mesh(new THREE.CircleGeometry(56, 64), mats.cobble);
-            plaza.rotation.x = -Math.PI / 2;
-            plaza.position.y = 0.02;
-            plaza.receiveShadow = true;
-            scene.add(plaza);
-
-            // Subtle distant rolling mountains for horizon framing
-            const hillGeo = new THREE.ConeGeometry(42, 28, 7);
-            const hillCoords = [[-110, -120], [118, -110], [-135, -35], [140, -55]];
-            hillCoords.forEach(([x, z]) => {
-                const h = new THREE.Mesh(hillGeo, mats.distantHill);
-                h.position.set(x, 10, z);
-                h.scale.set(1.5, 0.9 + Math.random() * 0.5, 1.3);
-                scene.add(h);
-            });
-        }
-
-        // =========================================================================
-        // 4. FOREGROUND OVERLOOK BALCONY (Weathered Ivory Pillars + Forged-Iron Railing)
-        // =========================================================================
-        function buildForegroundBalcony() {
-            const group = new THREE.Group();
-            group.position.set(0, 0, 38.5);
-
-            // Stone terrace deck
-            const deck = new THREE.Mesh(new THREE.BoxGeometry(34, 11.2, 8.5), mats.limestone);
-            deck.position.set(0, 5.6, 2.2);
-            deck.castShadow = true;
-            deck.receiveShadow = true;
-            group.add(deck);
-
-            // Coping ledge
-            const ledge = new THREE.Mesh(new THREE.BoxGeometry(34.8, 0.65, 9.2), mats.limestoneTrim);
-            ledge.position.set(0, 11.4, 2.2);
-            ledge.receiveShadow = true;
-            group.add(ledge);
-
-            // Weathered ivory stone pillars along front railing
-            const pillarPositions = [-13.5, -5.2, 5.2, 13.5];
-            pillarPositions.forEach(px => {
-                const p = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.35, 1.35), mats.limestone);
-                p.position.set(px, 12.6, -2.0);
-                p.castShadow = true;
-                p.receiveShadow = true;
-                group.add(p);
-
-                const cap = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.28, 1.62), mats.limestoneTrim);
-                cap.position.set(px, 13.88, -2.0);
-                cap.castShadow = true;
-                group.add(cap);
-            });
-
-            // Detailed forged-iron railing spans between pillars
-            const spans = [[-12.8, -5.9], [-4.5, 4.5], [5.9, 12.8]];
-            spans.forEach(([x1, x2]) => {
-                const w = x2 - x1;
-                const cx = (x1 + x2) * 0.5;
-                // Top and bottom rails
-                const topRail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, 0.14), mats.forgedIron);
-                topRail.position.set(cx, 13.45, -2.0);
-                group.add(topRail);
-
-                const midRail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.1), mats.forgedIron);
-                midRail.position.set(cx, 13.05, -2.0);
-                group.add(midRail);
-
-                const botRail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, 0.12), mats.forgedIron);
-                botRail.position.set(cx, 11.88, -2.0);
-                group.add(botRail);
-
-                // Vertical wrought-iron bars
-                const barCount = Math.floor(w / 0.55);
-                for (let i = 1; i < barCount; i++) {
-                    const bx = x1 + (i / barCount) * w;
-                    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.56, 6), mats.forgedIron);
-                    bar.position.set(bx, 12.66, -2.0);
-                    group.add(bar);
-                }
-            });
-
-            scene.add(group);
-        }
-
-        // =========================================================================
-        // 5. CENTERPIECE: CIRCULAR SUNKEN SWORD-TRIAL ARENA
-        // =========================================================================
-        function buildSwordTrialArena() {
-            const arena = new THREE.Group();
-
-            // Sandy circular floor
-            const sandFloor = new THREE.Mesh(new THREE.CircleGeometry(12.2, 48), mats.sand);
-            sandFloor.rotation.x = -Math.PI / 2;
-            sandFloor.position.y = 0.08;
-            sandFloor.receiveShadow = true;
-            arena.add(sandFloor);
-
-            // Inner low curb ring
-            const innerCurb = new THREE.Mesh(
-                new THREE.RingGeometry(11.9, 12.8, 48),
-                mats.limestoneTrim
-            );
-            innerCurb.rotation.x = -Math.PI / 2;
-            innerCurb.position.y = 0.12;
-            innerCurb.receiveShadow = true;
-            arena.add(innerCurb);
-
-            // Concentric carved stone amphitheater seating tiers (leaving narrow south entrance & north gatehouse)
-            const tierCount = 5;
-            for (let t = 0; t < tierCount; t++) {
-                const rInner = 12.8 + t * 1.45;
-                const rOuter = rInner + 1.5;
-                const h = 0.72 + t * 0.62;
-
-                // West arc
-                const westArc = buildArcRing(rInner, rOuter, h, Math.PI * 0.56, Math.PI * 0.88);
-                arena.add(westArc);
-                // East arc
-                const eastArc = buildArcRing(rInner, rOuter, h, -Math.PI * 0.44, Math.PI * 0.88);
-                arena.add(eastArc);
-            }
-
-            // Arched North Arena Gatehouse
-            const northGate = new THREE.Group();
-            northGate.position.set(0, 0, -14.2);
-
-            const ngLeft = new THREE.Mesh(new THREE.BoxGeometry(2.6, 5.2, 3.2), mats.limestone);
-            ngLeft.position.set(-2.5, 2.6, 0);
-            ngLeft.castShadow = true; ngLeft.receiveShadow = true;
-            northGate.add(ngLeft);
-
-            const ngRight = ngLeft.clone();
-            ngRight.position.x = 2.5;
-            northGate.add(ngRight);
-
-            const ngTop = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.5, 3.4), mats.limestoneTrim);
-            ngTop.position.set(0, 4.9, 0);
-            ngTop.castShadow = true; northGate.add(ngTop);
-
-            // Iron portcullis grille inside arena north gate
-            for (let gx = -1.1; gx <= 1.1; gx += 0.44) {
-                const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.1, 6), mats.forgedIron);
-                bar.position.set(gx, 2.05, 0.2);
-                northGate.add(bar);
-            }
-            arena.add(northGate);
-
-            // Wrought-iron perimeter fence posts around the sand pit
-            for (let i = 0; i < 32; i++) {
-                const angle = (i / 32) * Math.PI * 2;
-                // Skip south entrance and north gate
-                if (Math.abs(angle - Math.PI / 2) < 0.24 || Math.abs(angle - Math.PI * 1.5) < 0.22) continue;
-                const x = Math.cos(angle) * 12.15;
-                const z = Math.sin(angle) * 12.15;
-                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.45, 6), mats.forgedIron);
-                post.position.set(x, 0.8, z);
-                post.castShadow = true;
-                arena.add(post);
-            }
-
-            // Wooden training dummies inside the arena
-            const dummyCoords = [[-6.5, -2.5], [6.5, -2.5], [-4.8, 3.2], [5.2, 3.6]];
-            dummyCoords.forEach(([x, z]) => {
-                const dummy = createTrainingDummy();
-                dummy.position.set(x, 0.08, z);
-                dummy.rotation.y = Math.atan2(-x, -z);
-                arena.add(dummy);
-            });
-
-            // Brushed-steel weapon racks holding wooden training swords
-            const rack1 = createWeaponRack();
-            rack1.position.set(-4.2, 0.08, -7.8);
-            rack1.rotation.y = 0.35;
-            arena.add(rack1);
-
-            const rack2 = createWeaponRack();
-            rack2.position.set(4.2, 0.08, -7.8);
-            rack2.rotation.y = -0.35;
-            arena.add(rack2);
-
-            // Lit iron fire braziers flanking the southern entrance
-            const brazierCoords = [[-3.1, 12.2], [3.1, 12.2], [-8.8, 8.6], [8.8, 8.6]];
-            brazierCoords.forEach(([x, z]) => {
-                const b = createFireBrazier();
-                b.position.set(x, 0.15, z);
-                arena.add(b);
-            });
-
-            // Two vertical banners flanking southern entrance (silver-white left, charcoal-black right)
-            const leftBanner = createVerticalBanner(true, 1.35, 3.6, 5.8);
-            leftBanner.position.set(-5.8, 0.15, 11.4);
-            arena.add(leftBanner);
-
-            const rightBanner = createVerticalBanner(false, 1.35, 3.6, 5.8);
-            rightBanner.position.set(5.8, 0.15, 11.4);
-            arena.add(rightBanner);
-
-            scene.add(arena);
-        }
-
-        function buildArcRing(rInner, rOuter, height, startAngle, thetaLength) {
-            const shape = new THREE.Shape();
-            shape.absarc(0, 0, rOuter, startAngle, startAngle + thetaLength, false);
-            shape.absarc(0, 0, rInner, startAngle + thetaLength, startAngle, true);
-            const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 24 });
-            geo.rotateX(-Math.PI / 2);
-            const mesh = new THREE.Mesh(geo, mats.limestone);
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-            return mesh;
-        }
-
-        function createTrainingDummy() {
-            const g = new THREE.Group();
-            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.25, 8), mats.darkWood);
-            base.position.y = 0.12;
-            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.9, 8), mats.warmWood);
-            post.position.y = 1.05;
-            post.castShadow = true;
-            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.85, 8), mats.awningTan);
-            torso.position.y = 1.35;
-            torso.castShadow = true;
-            const arms = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.14, 0.14), mats.warmWood);
-            arms.position.y = 1.55;
-            const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), mats.awningTan);
-            head.position.y = 2.02;
-            g.add(base, post, torso, arms, head);
-            return g;
-        }
-
-        function createWeaponRack() {
-            const g = new THREE.Group();
-            // Frame
-            const legL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.45, 0.9), mats.brushedSteel);
-            legL.position.set(-1.35, 0.72, 0);
-            const legR = legL.clone();
-            legR.position.x = 1.35;
-            const barTop = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.1, 0.1), mats.brushedSteel);
-            barTop.position.set(0, 1.15, 0);
-            const barBot = barTop.clone();
-            barBot.position.y = 0.45;
-            g.add(legL, legR, barTop, barBot);
-
-            // Wooden training swords angled in rack
-            for (let i = -3; i <= 3; i++) {
-                const sword = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.55, 0.04), mats.warmWood);
-                sword.position.set(i * 0.34, 0.92, 0.08);
-                sword.rotation.x = -0.18;
-                sword.castShadow = true;
-                g.add(sword);
-            }
-            return g;
-        }
-
-        function createFireBrazier() {
-            const g = new THREE.Group();
-            const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 1.25, 8), mats.limestone);
-            ped.position.y = 0.62;
-            ped.castShadow = true;
-            const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.32, 0.45, 10), mats.forgedIron);
-            bowl.position.y = 1.45;
-            bowl.castShadow = true;
-
-            const fireCore = new THREE.Mesh(
-                new THREE.DodecahedronGeometry(0.32, 0),
-                new THREE.MeshBasicMaterial({ color: '#FF8A2B' })
-            );
-            fireCore.position.y = 1.72;
-            g.add(ped, bowl, fireCore);
-
-            // Warm point light
-            const pl = new THREE.PointLight('#FF7A22', 1.4, 14);
-            pl.position.set(0, 2.2, 0);
-            g.add(pl);
-            brazierLights.push({ light: pl, core: fireCore, phase: Math.random() * Math.PI * 2 });
-
-            // Rising embers
-            const eGeo = new THREE.BoxGeometry(0.06, 0.06, 0.06);
-            const eMat = new THREE.MeshBasicMaterial({ color: '#FFB347' });
-            for (let i = 0; i < 6; i++) {
-                const e = new THREE.Mesh(eGeo, eMat);
-                e.userData = {
-                    basePos: new THREE.Vector3((Math.random() - 0.5) * 0.4, 1.75, (Math.random() - 0.5) * 0.4),
-                    speed: 0.9 + Math.random() * 1.1,
-                    offset: Math.random() * 10
-                };
-                g.add(e);
-                emberParticles.push(e);
-            }
-            return g;
-        }
-
-        function createVerticalBanner(isSilver, w, h, poleHeight) {
-            const g = new THREE.Group();
-            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, poleHeight, 8), mats.forgedIron);
-            pole.position.y = poleHeight * 0.5;
-            pole.castShadow = true;
-            g.add(pole);
-
-            const crossBar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, w + 0.35, 6), mats.forgedIron);
-            crossBar.rotation.z = Math.PI / 2;
-            crossBar.position.y = poleHeight - 0.22;
-            g.add(crossBar);
-
-            const clothGeo = new THREE.PlaneGeometry(w, h, 4, 8);
-            const cloth = new THREE.Mesh(clothGeo, isSilver ? mats.bannerSilver : mats.bannerBlack);
-            cloth.position.y = poleHeight - 0.22 - h * 0.5;
-            cloth.castShadow = true;
-            g.add(cloth);
-            wavingBanners.push({ mesh: cloth, phase: Math.random() * Math.PI * 2 });
-
-            return g;
-        }
-
-        // =========================================================================
-        // 6. GREYSTONE VILLAGE (Radial Half-Timbered Houses, Chimneys, Props)
-        // =========================================================================
-        function buildGreystoneVillage() {
-            const village = new THREE.Group();
-
-            // Place modular medieval houses radially around the arena plaza
-            const houseConfigs = [
-                // West side
-                { x: -24.5, z: 14.5, rot: 1.05, w: 7.4, d: 6.2, h: 4.0, hasChimney: true, awning: true },
-                { x: -28.0, z: 4.0,  rot: 1.48, w: 8.2, d: 6.4, h: 4.3, hasChimney: true },
-                { x: -24.5, z: -7.5, rot: 1.98, w: 7.0, d: 6.0, h: 3.9, awning: true },
-                { x: -16.8, z: -18.0,rot: 2.52, w: 8.6, d: 6.6, h: 4.4, hasChimney: true },
-                // East side
-                { x: 24.5,  z: 14.5, rot: -1.05, w: 7.6, d: 6.2, h: 4.1, awning: true },
-                { x: 28.0,  z: 4.0,  rot: -1.48, w: 8.0, d: 6.2, h: 4.2, hasChimney: true },
-                { x: 24.5,  z: -7.5, rot: -1.98, w: 7.2, d: 6.0, h: 4.0, hasChimney: true, awning: true },
-                { x: 16.8,  z: -18.0,rot: -2.52, w: 8.4, d: 6.4, h: 4.3 },
-                // Outer secondary ring
-                { x: -37.5, z: -1.0, rot: 1.55, w: 7.5, d: 6.0, h: 4.2 },
-                { x: 37.5,  z: -1.0, rot: -1.55, w: 7.5, d: 6.0, h: 4.2, hasChimney: true }
-            ];
-
-            houseConfigs.forEach(cfg => {
-                const house = createHalfTimberHouse(cfg.w, cfg.d, cfg.h, cfg.hasChimney, cfg.awning);
-                house.position.set(cfg.x, 0, cfg.z);
-                house.rotation.y = cfg.rot;
-                village.add(house);
-            });
-
-            scene.add(village);
-        }
-
-        function createHalfTimberHouse(w, d, h1, hasChimney, hasAwning) {
-            const g = new THREE.Group();
-
-            // Ground floor: weathered ivory limestone
-            const groundFloor = new THREE.Mesh(new THREE.BoxGeometry(w, h1, d), mats.limestone);
-            groundFloor.position.y = h1 * 0.5;
-            groundFloor.castShadow = true;
-            groundFloor.receiveShadow = true;
-            g.add(groundFloor);
-
-            // Second floor: slightly overhanging half-timbered upper story
-            const h2 = 3.6;
-            const upperFloor = new THREE.Mesh(new THREE.BoxGeometry(w + 0.45, h2, d + 0.45), mats.halfTimber);
-            upperFloor.position.y = h1 + h2 * 0.5;
-            upperFloor.castShadow = true;
-            upperFloor.receiveShadow = true;
-            g.add(upperFloor);
-
-            // Steep grey slate-shingle pitched roof
-            const roofH = 3.6;
-            const roofGeo = new THREE.ConeGeometry(Math.max(w, d) * 0.78, roofH, 4);
-            roofGeo.rotateY(Math.PI / 4);
-            const roof = new THREE.Mesh(roofGeo, mats.slateRoof);
-            roof.scale.set(w / Math.max(w, d) * 1.08, 1, d / Math.max(w, d) * 1.08);
-            roof.position.y = h1 + h2 + roofH * 0.46;
-            roof.castShadow = true;
-            roof.receiveShadow = true;
-            g.add(roof);
-
-            // Stone chimney with drifting pale smoke particles
-            if (hasChimney) {
-                const ch = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.8, 1.1), mats.limestoneWall);
-                ch.position.set(w * 0.28, h1 + h2 + 2.4, -d * 0.16);
-                ch.castShadow = true;
-                g.add(ch);
-
-                const smokeMat = new THREE.MeshBasicMaterial({ color: '#DDE2E8', transparent: true, opacity: 0.22, depthWrite: false });
-                for (let s = 0; s < 5; s++) {
-                    const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), smokeMat.clone());
-                    puff.position.set(ch.position.x, ch.position.y + 2.1 + s * 1.1, ch.position.z);
-                    puff.userData = {
-                        origin: new THREE.Vector3(ch.position.x, ch.position.y + 2.0, ch.position.z),
-                        phase: s * 0.8 + Math.random()
-                    };
-                    g.add(puff);
-                    smokeParticles.push(puff);
-                }
-            }
-
-            // Fabric shop awning + crates/barrels out front
-            if (hasAwning) {
-                const awning = new THREE.Mesh(
-                    new THREE.BoxGeometry(w * 0.58, 0.12, 1.6),
-                    Math.random() > 0.5 ? mats.awningTan : mats.awningSlate
-                );
-                awning.position.set(0, 2.55, d * 0.5 + 0.72);
-                awning.rotation.x = 0.28;
-                awning.castShadow = true;
-                g.add(awning);
-
-                const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.85, 10), mats.warmWood);
-                barrel.position.set(-1.3, 0.42, d * 0.5 + 0.6);
-                barrel.castShadow = true;
-                g.add(barrel);
-
-                const crate = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), mats.darkWood);
-                crate.position.set(1.2, 0.37, d * 0.5 + 0.6);
-                crate.castShadow = true;
-                g.add(crate);
-            }
-
-            return g;
-        }
-
-        // =========================================================================
-        // 7. FORTIFIED STONE CURTAIN WALL & ARCHED NORTH TOWN GATE
-        // =========================================================================
-        function buildFortifiedCurtainWall() {
-            const wallGroup = new THREE.Group();
-            const wallRadius = 49.5;
-            const towerAngles = [-2.35, -1.9, -1.25, -0.7, 0.0, 0.7, 1.25, 1.9, 2.35, 3.14];
-
-            // Wall segments around the perimeter (skipping north gate opening)
-            const segs = 28;
-            for (let i = 0; i < segs; i++) {
-                const a = (i / segs) * Math.PI * 2;
-                // Opening straight north toward cliff ramp (-PI/2)
-                if (Math.abs(a - Math.PI * 1.5) < 0.22) continue;
-                const x = Math.cos(a) * wallRadius;
-                const z = Math.sin(a) * wallRadius;
-
-                const seg = new THREE.Mesh(new THREE.BoxGeometry(11.8, 9.2, 3.4), mats.limestoneWall);
-                seg.position.set(x, 4.6, z);
-                seg.rotation.y = -a + Math.PI / 2;
-                seg.castShadow = true;
-                seg.receiveShadow = true;
-                wallGroup.add(seg);
-            }
-
-            // Crenellated square watchtowers
-            towerAngles.forEach(a => {
-                const tx = Math.cos(a) * (wallRadius + 0.5);
-                const tz = Math.sin(a) * (wallRadius + 0.5);
-                const tower = createSquareWatchtower(5.6, 13.8);
-                tower.position.set(tx, 0, tz);
-                tower.rotation.y = -a;
-                wallGroup.add(tower);
-            });
-
-            // Arched North Town Gate flanking the ramp bridge
-            const gateL = createSquareWatchtower(5.4, 12.2);
-            gateL.position.set(-5.8, 0, -48.5);
-            wallGroup.add(gateL);
-
-            const gateR = createSquareWatchtower(5.4, 12.2);
-            gateR.position.set(5.8, 0, -48.5);
-            wallGroup.add(gateR);
-
-            const gateSpan = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.2, 4.4), mats.limestone);
-            gateSpan.position.set(0, 7.6, -48.5);
-            gateSpan.castShadow = true;
-            wallGroup.add(gateSpan);
-
-            scene.add(wallGroup);
-        }
-
-        function createSquareWatchtower(size, height) {
-            const g = new THREE.Group();
-            const body = new THREE.Mesh(new THREE.BoxGeometry(size, height, size), mats.limestoneWall);
-            body.position.y = height * 0.5;
-            body.castShadow = true;
-            body.receiveShadow = true;
-            g.add(body);
-
-            // Top parapet lip
-            const lip = new THREE.Mesh(new THREE.BoxGeometry(size + 0.85, 1.35, size + 0.85), mats.limestoneTrim);
-            lip.position.y = height + 0.45;
-            lip.castShadow = true;
-            g.add(lip);
-
-            // Corner crenellations (merlons)
-            const mSize = 1.05;
-            const offset = size * 0.5 + 0.1;
-            const corners = [[-offset, -offset], [offset, -offset], [-offset, offset], [offset, offset]];
-            corners.forEach(([cx, cz]) => {
-                const merlon = new THREE.Mesh(new THREE.BoxGeometry(mSize, 1.05, mSize), mats.limestone);
-                merlon.position.set(cx, height + 1.55, cz);
-                merlon.castShadow = true;
-                g.add(merlon);
-            });
-            return g;
-        }
-
-        // =========================================================================
-        // 8. BACKGROUND NORTH: JAGGED SLATE ROCK CLIFF & STRAIGHT RAMP BRIDGE
-        // =========================================================================
-        function buildCliffAndRampBridge() {
-            const cliffGroup = new THREE.Group();
-
-            // Main massive elevated slate-grey cliff mesa supporting Twin-Crest Citadel
-            const mainCliff = new THREE.Mesh(new THREE.CylinderGeometry(28, 36, 22, 11), mats.cliffRock);
-            mainCliff.scale.set(1.45, 1, 0.85);
-            mainCliff.position.set(0, 10.5, -80);
-            mainCliff.castShadow = true;
-            mainCliff.receiveShadow = true;
-            cliffGroup.add(mainCliff);
-
-            // Jagged rocky buttresses along cliff face
-            const rocks = [[-32, 8, -74, 14, 18], [32, 8, -74, 15, 19], [-20, 7, -64, 9, 15], [20, 7, -64, 9, 15]];
-            rocks.forEach(([x, y, z, r, h]) => {
-                const crag = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mats.cliffRock);
-                crag.position.set(x, y, z);
-                crag.rotation.y = Math.random() * Math.PI;
-                crag.castShadow = true;
-                cliffGroup.add(crag);
-            });
-
-            // Pine trees clustered along the cliff ridges
-            const pineCoords = [
-                [-34, 21.5, -78], [-30, 21.8, -72], [-25, 21.6, -70],
-                [26, 21.6, -70],  [31, 21.8, -74],  [36, 21.4, -79],
-                [-38, 17.5, -68], [38, 17.5, -68]
-            ];
-            pineCoords.forEach(([x, y, z]) => {
-                const tree = createPineTree();
-                tree.position.set(x, y - 0.5, z);
-                cliffGroup.add(tree);
-            });
-
-            // Straight sloped stone ramp bridge connecting North Town Gate to Citadel Gate
-            const rampLength = 26;
-            const ramp = new THREE.Mesh(new THREE.BoxGeometry(7.6, 2.2, rampLength), mats.limestone);
-            ramp.position.set(0, 10.8, -56.5);
-            ramp.rotation.x = 0.62;
-            ramp.castShadow = true;
-            ramp.receiveShadow = true;
-            cliffGroup.add(ramp);
-
-            // Ramp parapets
-            [-3.45, 3.45].forEach(rx => {
-                const rail = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.35, rampLength), mats.limestoneTrim);
-                rail.position.set(rx, 12.15, -56.5);
-                rail.rotation.x = 0.62;
-                rail.castShadow = true;
-                cliffGroup.add(rail);
-            });
-
-            scene.add(cliffGroup);
-        }
-
-        function createPineTree() {
-            const g = new THREE.Group();
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 2.2, 6), mats.darkWood);
-            trunk.position.y = 1.1;
-            const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.2, 7), mats.pineGreen);
-            c1.position.y = 3.2; c1.castShadow = true;
-            const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.6, 7), mats.pineGreen);
-            c2.position.y = 5.4; c2.castShadow = true;
-            g.add(trunk, c1, c2);
-            return g;
-        }
-
-        // =========================================================================
-        // 9. TWIN-CREST CITADEL (Twin Gatehouse Towers + Ribbed Boss Sanctum Dome)
-        // =========================================================================
-        function buildTwinCrestCitadel() {
-            const citadel = new THREE.Group();
-            citadel.position.set(0, 21.2, -79);
-
-            // Outer crenellated fortress curtain wall
-            const frontWall = new THREE.Mesh(new THREE.BoxGeometry(58, 9.8, 4.2), mats.limestoneWall);
-            frontWall.position.set(0, 4.9, 13.5);
-            frontWall.castShadow = true;
-            frontWall.receiveShadow = true;
-            citadel.add(frontWall);
-
-            // Corner & flanking citadel towers
-            [-28, -19, 19, 28].forEach(tx => {
-                const t = createSquareWatchtower(6.2, 13.5);
-                t.position.set(tx, 0, 14.0);
-                citadel.add(t);
-            });
-
-            // Twin Front Gatehouse Towers flanking the central portcullis gate
-            const twinLeft = createSquareWatchtower(7.4, 17.5);
-            twinLeft.position.set(-7.6, 0, 15.2);
-            citadel.add(twinLeft);
-
-            const twinRight = createSquareWatchtower(7.4, 17.5);
-            twinRight.position.set(7.6, 0, 15.2);
-            citadel.add(twinRight);
-
-            // Draped monumental crest banners on twin towers (Left: Silver-Ivory, Right: Obsidian-Charcoal)
-            const leftCrest = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 8.6), mats.bannerSilver);
-            leftCrest.position.set(-7.6, 11.2, 19.05);
-            citadel.add(leftCrest);
-
-            const rightCrest = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 8.6), mats.bannerBlack);
-            rightCrest.position.set(7.6, 11.2, 19.05);
-            citadel.add(rightCrest);
-
-            // Central dark arched portcullis entrance
-            const gateArch = new THREE.Mesh(new THREE.BoxGeometry(5.6, 6.2, 1.5), mats.forgedIron);
-            gateArch.position.set(0, 3.1, 15.6);
-            citadel.add(gateArch);
-
-            // Massive Ribbed Domed Boss Sanctum rising prominently at the highest peak
-            const sanctumBase = new THREE.Mesh(new THREE.CylinderGeometry(13.8, 14.8, 12.2, 16), mats.limestone);
-            sanctumBase.position.set(0, 9.2, -3.5);
-            sanctumBase.castShadow = true;
-            sanctumBase.receiveShadow = true;
-            citadel.add(sanctumBase);
-
-            const domeDrum = new THREE.Mesh(new THREE.CylinderGeometry(11.6, 12.2, 4.8, 16), mats.limestoneTrim);
-            domeDrum.position.set(0, 17.5, -3.5);
-            domeDrum.castShadow = true;
-            citadel.add(domeDrum);
-
-            const mainDome = new THREE.Mesh(
-                new THREE.SphereGeometry(11.4, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-                mats.domeLead
-            );
-            mainDome.position.set(0, 19.6, -3.5);
-            mainDome.castShadow = true;
-            citadel.add(mainDome);
-
-            // Decorative forged-iron dome ribs
-            for (let r = 0; r < 8; r++) {
-                const rib = new THREE.Mesh(
-                    new THREE.TorusGeometry(11.45, 0.24, 6, 24, Math.PI),
-                    mats.forgedIron
-                );
-                rib.position.set(0, 19.6, -3.5);
-                rib.rotation.y = (r / 8) * Math.PI;
-                citadel.add(rib);
-            }
-
-            // Crown spire finial atop the Boss Sanctum
-            const finial = new THREE.Mesh(new THREE.ConeGeometry(0.9, 4.2, 8), mats.forgedIron);
-            finial.position.set(0, 32.2, -3.5);
-            citadel.add(finial);
-
-            scene.add(citadel);
-        }
-
-        // =========================================================================
-        // 10. CAMERA PRESETS & ANIMATION LOOP
-        // =========================================================================
-        function setupPresetButtons() {
-            const buttons = document.querySelectorAll('.preset-btn');
-            buttons.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const key = btn.getAttribute('data-preset');
-                    if (!cameraPresets[key]) return;
-                    buttons.forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    activeTransition = {
-                        fromPos: camera.position.clone(),
-                        toPos: cameraPresets[key].pos.clone(),
-                        fromTarget: controls.target.clone(),
-                        toTarget: cameraPresets[key].target.clone(),
-                        t: 0
-                    };
-                });
-            });
-        }
-
-        function onWindowResize() {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        }
-
-        function animate() {
-            requestAnimationFrame(animate);
-            const dt = Math.min(clock.getDelta(), 0.05);
-            const elapsed = clock.getElapsedTime();
-
-            // Smooth camera preset interpolation
-            if (activeTransition) {
-                activeTransition.t += dt * 1.15;
-                const k = Math.min(activeTransition.t, 1);
-                const ease = k < 0.5 ? 2 * k * k : -1 + (4 - 2 * k) * k;
-                camera.position.lerpVectors(activeTransition.fromPos, activeTransition.toPos, ease);
-                controls.target.lerpVectors(activeTransition.fromTarget, activeTransition.toTarget, ease);
-                if (k >= 1) activeTransition = null;
-            }
-
-            // Flicker fire braziers
-            brazierLights.forEach(b => {
-                const flick = Math.sin(elapsed * 12 + b.phase) * 0.22 + Math.cos(elapsed * 7 + b.phase) * 0.14;
-                b.light.intensity = 1.35 + flick;
-                b.core.scale.setScalar(1 + flick * 0.25);
-            });
-
-            // Animate rising embers
-            emberParticles.forEach(e => {
-                const cycle = ((elapsed * e.userData.speed + e.userData.offset) % 1.4) / 1.4;
-                e.position.set(
-                    e.userData.basePos.x + Math.sin(elapsed * 4 + e.userData.offset) * 0.16,
-                    e.userData.basePos.y + cycle * 2.1,
-                    e.userData.basePos.z + Math.cos(elapsed * 3.5 + e.userData.offset) * 0.16
-                );
-                e.scale.setScalar(1 - cycle * 0.85);
-            });
-
-            // Animate drifting chimney smoke
-            smokeParticles.forEach(s => {
-                const cycle = ((elapsed * 0.24 + s.userData.phase) % 1.0);
-                s.position.set(
-                    s.userData.origin.x + cycle * 2.2,
-                    s.userData.origin.y + cycle * 5.8,
-                    s.userData.origin.z - cycle * 1.1
-                );
-                s.scale.setScalar(0.6 + cycle * 1.4);
-                s.material.opacity = (1 - cycle) * 0.24;
-            });
-
-            // Gentle breeze sway on vertical banners
-            wavingBanners.forEach(b => {
-                b.mesh.rotation.x = Math.sin(elapsed * 2.1 + b.phase) * 0.045;
-            });
-
-            controls.update();
-            renderer.render(scene, camera);
-        }
-
-        window.onload = init;
-    </script>
+    <div class="bar-group" id="weather-bar"></div>
+  </div>
+
+  <script type="module">
+    import { FLOOR_META, WEATHER_PRESETS } from './world-data.js';
+    import { startFloor31Viewer } from './world-engine.js';
+
+    const statsEl = document.getElementById('hud-stats');
+    const weatherBar = document.getElementById('weather-bar');
+    const loadError = document.getElementById('load-error');
+
+    let lastStatsTick = 0;
+    const viewer = startFloor31Viewer(document.getElementById('world-canvas'), {
+      onLoadError(message) {
+        loadError.textContent = message;
+        loadError.hidden = false;
+      },
+      onStats({ calls, tris }) {
+        const now = performance.now();
+        if (now - lastStatsTick < 500) return;
+        lastStatsTick = now;
+        statsEl.textContent = `seed=${FLOOR_META.seed} · draws=${calls} · tris=${tris.toLocaleString()}`;
+      },
+    });
+
+    document.getElementById('fit-model').addEventListener('click', () => viewer.frameModel());
+
+    for (const [key, w] of Object.entries(WEATHER_PRESETS)) {
+      const btn = document.createElement('button');
+      btn.className = 'btn' + (key === 'canopy_gloom' ? ' active' : '');
+      btn.textContent = w.label;
+      btn.addEventListener('click', () => {
+        weatherBar.querySelectorAll('.btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        viewer.setWeather(key);
+      });
+      weatherBar.appendChild(btn);
+    }
+
+    window.__FLOOR31_VIEWER__ = viewer;
+  </script>
 </body>
 </html>
+
