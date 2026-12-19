@@ -120,5 +120,42 @@ export function procedural() {
     ['guard', '守衛（guard）', 'function createRig(', '共用角色組裝，守衛配置'],
     ['boss', '星穹鋼鐵帝王', "if (kind === 'boss')", '共用角色組裝，Boss 分支'],
   ])
+  // Additional ambient life. Keep previous catalog order and stable IDs.
+  group('001', 'town-world.js', null, 'for (const d of this._doves)', [
+    ['dove', '廣場白鴿', 'const doveMat =', '雙三角翼面，沿廣場上空盤旋', '程式動作'],
+  ])
+  group('003', 'world.js', null, 'if (!muffled) for (const s of spiders)', [
+    ['spider', '鐘聲引誘的蜘蛛', 'const spiderMat =', '場景生物，七隻共用造型。聽距內的鐘響會改變移動目標和步速，未確認戰鬥能力。'],
+  ])
+  group('020', '3d.html', null, 'function updateBoss(dt)', [
+    ['warden', '守晷者', 'bossGroup=new THREE.Group()', '3D 場景的旋轉刃臂、過載與核心曝露'],
+  ])
+  group('041', 'cats.js', null, 'function animateCats(', [
+    ['cat', '白貓小鎮海岸貓群', 'function bodyMesh(cat, bind)', '步態、身體變形與跳躍互動'],
+  ])
+  group('041', 'air.js', null, 'const g = gulls[i]', [
+    ['gull', '港灣海鷗', 'const gullBody =', '分段雙翼，港口群飛', '程式動作'],
+  ])
+  group('041', 'air.js', null, 'const s = swifts[i]', [
+    ['swift', '屋頂雨燕', 'const swiftShape =', '弧形翼面，屋頂低飛', '程式動作'],
+  ])
+  group('047', 'js/systems/particles.js', 'js/world/ambient-animation.js', 'const B=kernel.anim.butterflies', [
+    ['butterfly', '花田蝴蝶', 'const wingG=new', '立體蟲身與兩側振翅', '程式動作'],
+  ])
+  group('047', 'js/systems/particles.js', 'js/world/ambient-animation.js', 'kernel.anim.birds.dat.forEach', [
+    ['birds', '花田鳥群', 'const birdG=', '合併鳥身與雙翼，群體飛行', '程式動作'],
+  ])
+  group('047', 'js/world/expansion-props.js', 'js/systems/expansion.js', 'const np = kernel.ExpansionLogic.fishGather', [
+    ['fish', '池塘魚群', 'const fishGeo =', '餵食聚集，依移動方向調整朝向'],
+  ])
+  group('058', 'npcs.js', null, 'if (n.catTail)', [
+    ['cat', '圍巾貓', 'const cat = new T.Group()', '依附 NPC 的貓咪造型與尾巴擺動', '程式動作'],
+  ])
+  group('059', 'danac-nature.js', null, 'for (const h of hawks)', [
+    ['hawk', '盤旋鷹', 'const hawks = []', '以兩片翼面呈現盤旋動作', '程式動作'],
+  ])
+  group('060', 'slipway.js', null, 'function riverBird(', [
+    ['riverbird', '棧橋河鳥', 'mesh("bird",', '停棲、啟飛與收翅，與鳥后分列', '程式動作'],
+  ])
   return models
 }

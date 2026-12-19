@@ -1369,5 +1369,269 @@
       }
     ],
     "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_001_dove",
+    "name": "廣場白鴿",
+    "ranges": [
+      "001"
+    ],
+    "stage": "程式動作",
+    "note": "雙三角翼面，沿廣場上空盤旋",
+    "sources": [
+      {
+        "path": "demos/floor-001/town-world.js",
+        "line": 1983,
+        "anchor": "const doveMat ="
+      },
+      {
+        "path": "demos/floor-001/town-world.js",
+        "line": 2676,
+        "anchor": "for (const d of this._doves)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_003_spider",
+    "name": "鐘聲引誘的蜘蛛",
+    "ranges": [
+      "003"
+    ],
+    "stage": "程式行為",
+    "note": "場景生物，七隻共用造型。聽距內的鐘響會改變移動目標和步速，未確認戰鬥能力。",
+    "sources": [
+      {
+        "path": "demos/floor-003/world.js",
+        "line": 235,
+        "anchor": "const spiderMat ="
+      },
+      {
+        "path": "demos/floor-003/world.js",
+        "line": 474,
+        "anchor": "if (!muffled) for (const s of spiders)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_020_warden",
+    "name": "守晷者",
+    "ranges": [
+      "020"
+    ],
+    "stage": "程式行為",
+    "note": "3D 場景的旋轉刃臂、過載與核心曝露",
+    "sources": [
+      {
+        "path": "demos/floor-020/3d.html",
+        "line": 1341,
+        "anchor": "bossGroup=new THREE.Group()"
+      },
+      {
+        "path": "demos/floor-020/3d.html",
+        "line": 2856,
+        "anchor": "function updateBoss(dt)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_041_cat",
+    "name": "白貓小鎮海岸貓群",
+    "ranges": [
+      "041"
+    ],
+    "stage": "程式行為",
+    "note": "步態、身體變形與跳躍互動",
+    "sources": [
+      {
+        "path": "demos/floor-041/cats.js",
+        "line": 297,
+        "anchor": "function bodyMesh(cat, bind)"
+      },
+      {
+        "path": "demos/floor-041/cats.js",
+        "line": 1024,
+        "anchor": "function animateCats("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_041_gull",
+    "name": "港灣海鷗",
+    "ranges": [
+      "041"
+    ],
+    "stage": "程式動作",
+    "note": "分段雙翼，港口群飛",
+    "sources": [
+      {
+        "path": "demos/floor-041/air.js",
+        "line": 60,
+        "anchor": "const gullBody ="
+      },
+      {
+        "path": "demos/floor-041/air.js",
+        "line": 266,
+        "anchor": "const g = gulls[i]"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_041_swift",
+    "name": "屋頂雨燕",
+    "ranges": [
+      "041"
+    ],
+    "stage": "程式動作",
+    "note": "弧形翼面，屋頂低飛",
+    "sources": [
+      {
+        "path": "demos/floor-041/air.js",
+        "line": 122,
+        "anchor": "const swiftShape ="
+      },
+      {
+        "path": "demos/floor-041/air.js",
+        "line": 307,
+        "anchor": "const s = swifts[i]"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_047_butterfly",
+    "name": "花田蝴蝶",
+    "ranges": [
+      "047"
+    ],
+    "stage": "程式動作",
+    "note": "立體蟲身與兩側振翅",
+    "sources": [
+      {
+        "path": "demos/floor-047/js/systems/particles.js",
+        "line": 60,
+        "anchor": "const wingG=new"
+      },
+      {
+        "path": "demos/floor-047/js/world/ambient-animation.js",
+        "line": 95,
+        "anchor": "const B=kernel.anim.butterflies"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_047_birds",
+    "name": "花田鳥群",
+    "ranges": [
+      "047"
+    ],
+    "stage": "程式動作",
+    "note": "合併鳥身與雙翼，群體飛行",
+    "sources": [
+      {
+        "path": "demos/floor-047/js/systems/particles.js",
+        "line": 82,
+        "anchor": "const birdG="
+      },
+      {
+        "path": "demos/floor-047/js/world/ambient-animation.js",
+        "line": 118,
+        "anchor": "kernel.anim.birds.dat.forEach"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_047_fish",
+    "name": "池塘魚群",
+    "ranges": [
+      "047"
+    ],
+    "stage": "程式行為",
+    "note": "餵食聚集，依移動方向調整朝向",
+    "sources": [
+      {
+        "path": "demos/floor-047/js/world/expansion-props.js",
+        "line": 323,
+        "anchor": "const fishGeo ="
+      },
+      {
+        "path": "demos/floor-047/js/systems/expansion.js",
+        "line": 619,
+        "anchor": "const np = kernel.ExpansionLogic.fishGather"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_058_cat",
+    "name": "圍巾貓",
+    "ranges": [
+      "058"
+    ],
+    "stage": "程式動作",
+    "note": "依附 NPC 的貓咪造型與尾巴擺動",
+    "sources": [
+      {
+        "path": "demos/floor-058/npcs.js",
+        "line": 190,
+        "anchor": "const cat = new T.Group()"
+      },
+      {
+        "path": "demos/floor-058/npcs.js",
+        "line": 227,
+        "anchor": "if (n.catTail)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_059_hawk",
+    "name": "盤旋鷹",
+    "ranges": [
+      "059"
+    ],
+    "stage": "程式動作",
+    "note": "以兩片翼面呈現盤旋動作",
+    "sources": [
+      {
+        "path": "demos/floor-059/danac-nature.js",
+        "line": 404,
+        "anchor": "const hawks = []"
+      },
+      {
+        "path": "demos/floor-059/danac-nature.js",
+        "line": 452,
+        "anchor": "for (const h of hawks)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_060_riverbird",
+    "name": "棧橋河鳥",
+    "ranges": [
+      "060"
+    ],
+    "stage": "程式動作",
+    "note": "停棲、啟飛與收翅，與鳥后分列",
+    "sources": [
+      {
+        "path": "demos/floor-060/slipway.js",
+        "line": 199,
+        "anchor": "mesh(\"bird\","
+      },
+      {
+        "path": "demos/floor-060/slipway.js",
+        "line": 249,
+        "anchor": "function riverBird("
+      }
+    ],
+    "license": "跨層使用待核對"
   }
 ]

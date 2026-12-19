@@ -11,6 +11,10 @@ human_reviewed: false
 
 一份 JSON 描述一種野外或迷宮生物。物種記錄體型、基準 HP、習性和物理行為，模型沿用[共用索引](../../assets/models/manifest.yaml)。各層自行決定等級、數量、出現地點、刷新及任務條件。既有樓層可繼續使用原資料，Cardinal 仍負責全局生態調整。[討論 #286](https://github.com/waterdolphinkiller/sao-100-floors/issues/286#issuecomment-7724732268)
 
+## 製作與登記（草案）
+
+準備新增生物時，先查[全塔稽核](../../docs/creature-library/AUDIT.md)與既有版本。只有模型或程式時，依[資產登記說明](registry/README.md)保留來源和缺件。物種數據足夠時再依下方格式送驗。模型登記本身不會核准物種、授權或跨層使用。
+
 ## 試填一筆
 
 在儲存庫根目錄用 Python 3.11 的虛擬環境執行。以下指令不需要模型檔、瀏覽器或網站。
