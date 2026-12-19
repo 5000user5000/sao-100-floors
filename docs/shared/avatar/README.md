@@ -53,10 +53,11 @@ if (choice.mode === 'clip') avatar.playAction(choice.clipName)
 node scripts/avatar/build.mjs --write
 node scripts/avatar/build.mjs
 node --test docs/shared/avatar/tests/*.test.mjs
+node scripts/avatar/smoke.mjs
 python3 scripts/validate_integration.py
 ```
 
-預設檢查不寫檔。GLB 檢查涵蓋 JSON 結構、節點、父鏈與檔案指紋，未代替視覺和權利審閱。資料變動需同步審核清冊差異與測試基準。
+預設檢查不寫檔。smoke.mjs 使用 Lab 的 Three.js 與實際 GLB，在記憶體略過材質和貼圖，核對主模型與降級路徑的動作狀態、節點有限值及巡邏順序。GLB 檢查涵蓋 JSON 結構、節點、父鏈與檔案指紋，未代替視覺和權利審閱。資料變動需同步審核清冊差異與測試基準。
 
 ## 檔案清單
 
