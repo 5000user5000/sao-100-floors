@@ -23,6 +23,9 @@ node --test docs/shared/audio/synth/tests/
 - 路徑可為檔案或目錄（目錄只讀其中的 `.json`）；含 `voices` 的視為樂譜，含 `layers` 的視為音效。
 - `check` 有任何檔案不合格時結束碼為 1，可放進 CI 或樓層自己的測試。
 - `render` 輸出單聲道 22050 Hz、16-bit PCM WAV，檔名取 `id`。樂譜渲染一個循環（不循環時渲染整首），峰值壓到 0.9；音效峰值壓到 0.92。同一份 JSON 每次輸出相同。
+- `check` 與 `render` 逐檔處理：某檔結構錯誤只會讓該檔失敗並列出檔名與欄位位置（例如 `voices[0].instrument`），其餘檔案照常檢查，最後結束碼為 1。
+- `id` 同時是輸出檔名，樂譜與音效共用同一規則：英數開頭，只含英數、`_`、`-`，最長 64 字元（不可含 `/`、`\`、`.`）。寫檔前會確認路徑仍在 `--out` 目錄內；同一批出現重複 `id` 時後者報錯、不覆蓋。
+- 渲染上限：拍號分子 1–32；取樣率 8000–48000 Hz；單次渲染最多 `RENDER_BUDGET_SAMPLES`（22050 × 600，約 10 分鐘）個取樣。配置記憶體前先以 `estimateSamples` 預估，超過即報錯。
 - 程式內使用：`import { check, render, encodeWav } from "../../shared/audio/synth/synth.mjs"`。
 
 ## 樂譜格式（track）
@@ -47,7 +50,7 @@ node --test docs/shared/audio/synth/tests/
 - 每小節拍數 = 分子 × 4 ÷ 分母，例如 7/8 為 3.5 拍；拍以四分音符計。
 - `voices[].sequence` 一格一小節，長度必須等於 `bars`；`null` 表示該小節休止。
 - `loop.startBeat`、`loop.endBeat` 須落在小節邊界；不循環寫 `"loop": { "enabled": false }`。
-- 範圍：`bpm` 30–240、`bars` 1–128、`gain` 0–1、`sustain` 0–1。`scene`、`description`、`key` 等欄位自由使用，不受檢查。
+- 範圍：`bpm` 30–240、`bars` 1–128、拍號分子 1–32、`gain` 0–1、`sustain` 0–1。`scene`、`description`、`key` 等欄位自由使用，不受檢查。
 
 ## 音效格式（effect）
 

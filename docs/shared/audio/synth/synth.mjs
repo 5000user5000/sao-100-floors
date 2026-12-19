@@ -7,6 +7,47 @@ const TRACK_WAVES = new Set(["sine", "triangle", "sawtooth", "square", "noise"])
 const EFFECT_WAVES = new Set(["sine", "triangle", "sawtooth", "square"]);
 const FILTERS = new Set(["lowpass", "highpass", "bandpass", "notch"]);
 const CURVES = new Set(["linear", "exponential"]);
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+
+// 限制：拍號分子 1–32、取樣率 8000–48000 Hz，單次渲染最多 RENDER_BUDGET_SAMPLES 個取樣
+// （約為 22050 Hz 下 10 分鐘），在配置 Float32Array 之前檢查。
+export const MAX_NUMERATOR = 32;
+export const MIN_SAMPLE_RATE = 8000;
+export const MAX_SAMPLE_RATE = 48000;
+export const RENDER_BUDGET_SAMPLES = SAMPLE_RATE * 600;
+
+// track 與 effect 共用的輸出檔名規則：英數開頭，只含英數、底線、連字號，最長 64 字元。
+// 不允許路徑分隔符與 "."，因此也排除 ".."。
+const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+export function safeFileName(id) {
+  if (typeof id !== "string" || !SAFE_ID.test(id)) return null;
+  return `${id}.wav`;
+}
+
+function checkSampleRate(sampleRate) {
+  if (!Number.isInteger(sampleRate) || sampleRate < MIN_SAMPLE_RATE || sampleRate > MAX_SAMPLE_RATE) {
+    throw new RangeError(`sampleRate 必須為 ${MIN_SAMPLE_RATE}–${MAX_SAMPLE_RATE} 的整數`);
+  }
+}
+
+function trackSeconds(track) {
+  const beatsPerBar = track.timeSignature[0] * 4 / track.timeSignature[1];
+  const noLoop = track.loop?.enabled === false;
+  const beats = noLoop ? track.bars * beatsPerBar : track.loop.endBeat - track.loop.startBeat;
+  return beats * 60 / track.bpm;
+}
+
+// 預估渲染總取樣數（不配置記憶體）。超過預算或非安全整數時丟出 RangeError。
+export function estimateSamples(data, { sampleRate = SAMPLE_RATE } = {}) {
+  checkSampleRate(sampleRate);
+  const seconds = kindOf(data) === "track" ? trackSeconds(data) : data.duration;
+  const total = Math.ceil(seconds * sampleRate);
+  if (!Number.isSafeInteger(total) || total < 0) throw new RangeError("預估取樣數不是安全整數");
+  if (total > RENDER_BUDGET_SAMPLES) {
+    throw new RangeError(`預估 ${total} 個取樣，超過渲染預算 ${RENDER_BUDGET_SAMPLES}`);
+  }
+  return total;
+}
 
 export function kindOf(data) {
   if (data && Array.isArray(data.layers)) return "effect";
@@ -17,16 +58,18 @@ export function kindOf(data) {
 export function checkTrack(track) {
   const errors = [];
   const fail = message => errors.push(message);
+  if (!isObject(track)) return ["樂譜必須是物件"];
   if (track.schemaVersion !== 1) fail("schemaVersion 必須為 1");
   for (const field of ["id", "title"]) {
     if (typeof track[field] !== "string" || track[field].length === 0) fail(`${field} 必須為非空字串`);
   }
+  if (typeof track.id === "string" && !safeFileName(track.id)) fail("id 只能含英數、底線、連字號（英數開頭，最長 64 字）");
   if (track.original !== true) fail("original 必須為 true");
   if (!finite(track.bpm) || track.bpm < 30 || track.bpm > 240) fail("bpm 必須在 30–240");
   const sig = track.timeSignature;
-  if (!Array.isArray(sig) || sig.length !== 2 || !Number.isInteger(sig[0]) || sig[0] < 1 ||
+  if (!Array.isArray(sig) || sig.length !== 2 || !Number.isInteger(sig[0]) || sig[0] < 1 || sig[0] > MAX_NUMERATOR ||
       ![2, 4, 8, 16].includes(sig[1])) {
-    fail("timeSignature 必須是有效拍號");
+    fail(`timeSignature 必須是有效拍號（分子 1–${MAX_NUMERATOR}，分母 2/4/8/16）`);
     return errors;
   }
   if (!Number.isInteger(track.bars) || track.bars < 1 || track.bars > 128) fail("bars 必須為 1–128 的整數");
@@ -40,21 +83,25 @@ export function checkTrack(track) {
       Math.abs(loop.endBeat / beatsPerBar - Math.round(loop.endBeat / beatsPerBar)) > 1e-9) {
     fail("loop 必須位於曲目內，並落在小節邊界");
   }
-  if (!track.instruments || typeof track.instruments !== "object") {
+  if (!isObject(track.instruments)) {
     fail("instruments 必須是物件");
     return errors;
   }
+  const usable = new Map();
   for (const [name, inst] of Object.entries(track.instruments)) {
+    if (!isObject(inst)) { fail(`instruments.${name} 必須是物件`); continue; }
+    const rangeOk = Array.isArray(inst.range) && inst.range.length === 2 &&
+      inst.range.every(v => Number.isInteger(v) && v >= 0 && v <= 127) && inst.range[0] <= inst.range[1];
+    if (rangeOk) usable.set(name, inst);
     if (!TRACK_WAVES.has(inst.waveform)) fail(`樂器 ${name} waveform 無效`);
-    if (!Array.isArray(inst.range) || inst.range.length !== 2 ||
-        inst.range.some(v => !Number.isInteger(v) || v < 0 || v > 127) || inst.range[0] > inst.range[1]) {
+    if (!rangeOk) {
       fail(`樂器 ${name} range 必須是有效 MIDI 區間`);
     }
     if (!finite(inst.gain) || inst.gain < 0 || inst.gain > 1) fail(`樂器 ${name} gain 必須在 0–1`);
     if (!validEnvelope(inst.envelope)) fail(`樂器 ${name} envelope 無效`);
     if (!finite(inst.filterHz) || inst.filterHz <= 0) fail(`樂器 ${name} filterHz 必須大於 0`);
   }
-  if (!track.patterns || typeof track.patterns !== "object" || Object.keys(track.patterns).length === 0) {
+  if (!isObject(track.patterns) || Object.keys(track.patterns).length === 0) {
     fail("patterns 必須含至少一個單小節模式");
     return errors;
   }
@@ -76,38 +123,48 @@ export function checkTrack(track) {
     return errors;
   }
   track.voices.forEach((voice, v) => {
-    const inst = track.instruments[voice.instrument];
-    if (!inst) { fail(`voice ${v} 引用不存在的樂器 ${voice.instrument}`); return; }
+    if (!isObject(voice)) { fail(`voices[${v}] 必須是物件`); return; }
+    if (typeof voice.instrument !== "string" || !Object.hasOwn(track.instruments, voice.instrument)) {
+      fail(`voices[${v}].instrument 引用不存在的樂器 ${voice.instrument}`);
+      return;
+    }
+    const inst = usable.get(voice.instrument);
+    if (!inst) { fail(`voices[${v}].instrument 引用的樂器 ${voice.instrument} 無效`); return; }
     if (!Array.isArray(voice.sequence) || voice.sequence.length !== track.bars) {
-      fail(`voice ${v} sequence 長度必須等於 bars（${track.bars}）`);
+      fail(`voices[${v}].sequence 長度必須等於 bars（${track.bars}）`);
       return;
     }
     for (const name of voice.sequence) {
       if (name === null) continue;
-      const notes = track.patterns[name];
-      if (!notes) { fail(`voice ${v} 引用不存在的 pattern ${name}`); continue; }
+      const notes = typeof name === "string" && Object.hasOwn(track.patterns, name) ? track.patterns[name] : null;
+      if (!Array.isArray(notes)) { fail(`voices[${v}].sequence 引用不存在的 pattern ${name}`); continue; }
       notes.forEach((note, i) => {
         if (Array.isArray(note) && (note[1] < inst.range[0] || note[1] > inst.range[1])) {
-          fail(`voice ${v} pattern ${name} 音符 ${i} 超出 ${voice.instrument} 音域`);
+          fail(`voices[${v}].sequence pattern ${name} 音符 ${i} 超出 ${voice.instrument} 音域`);
         }
       });
     }
   });
+  if (errors.length === 0) {
+    try { estimateSamples(track); } catch (error) { fail(error.message); }
+  }
   return errors;
 }
 
 function validEnvelope(env) {
-  return !!env && ["attack", "decay", "sustain", "release"].every(k => finite(env[k])) &&
+  return isObject(env) && ["attack", "decay", "sustain", "release"].every(k => finite(env[k])) &&
     env.attack >= 0 && env.decay >= 0 && env.release >= 0 && env.sustain >= 0 && env.sustain <= 1;
 }
 
 export function checkEffect(effect) {
   const errors = [];
   const fail = message => errors.push(message);
+  if (!isObject(effect)) return ["音效必須是物件"];
   if (effect.schemaVersion !== 1) fail("schemaVersion 必須為 1");
   for (const key of ["id", "title"]) {
     if (typeof effect[key] !== "string" || effect[key].length === 0) fail(`${key} 必須是非空字串`);
   }
+  if (typeof effect.id === "string" && !safeFileName(effect.id)) fail("id 只能含英數、底線、連字號（英數開頭，最長 64 字）");
   if (effect.original !== true) fail("original 必須為 true");
   if (!finite(effect.duration) || effect.duration < 0.02 || effect.duration > 60) {
     fail("duration 必須在 0.02–60 秒");
@@ -121,7 +178,8 @@ export function checkEffect(effect) {
     return errors;
   }
   effect.layers.forEach((layer, i) => {
-    const label = `layer ${i}`;
+    const label = `layers[${i}]`;
+    if (!isObject(layer)) { fail(`${label} 必須是物件`); return; }
     if (!["oscillator", "noise"].includes(layer.source)) fail(`${label} source 無效`);
     if (layer.source === "oscillator" && !EFFECT_WAVES.has(layer.waveform)) fail(`${label} waveform 無效`);
     if (layer.source === "noise" && Object.hasOwn(layer, "waveform")) fail(`${label} noise 不應設定 waveform`);
@@ -130,7 +188,7 @@ export function checkEffect(effect) {
       return;
     }
     const f = layer.frequency;
-    if (!f || !finite(f.from) || !finite(f.to) || f.from <= 20 || f.from > 12000 ||
+    if (!isObject(f) || !finite(f.from) || !finite(f.to) || f.from <= 20 || f.from > 12000 ||
         f.to <= 20 || f.to > 12000 || !CURVES.has(f.curve)) fail(`${label} frequency 無效`);
     if (!finite(layer.gain) || layer.gain < 0 || layer.gain > 1) fail(`${label} gain 必須在 0–1`);
     const env = layer.envelope;
@@ -139,7 +197,7 @@ export function checkEffect(effect) {
       return;
     }
     const flt = layer.filter;
-    if (!flt || !FILTERS.has(flt.type) || !finite(flt.from) || !finite(flt.to) ||
+    if (!isObject(flt) || !FILTERS.has(flt.type) || !finite(flt.from) || !finite(flt.to) ||
         flt.from <= 20 || flt.from > 12000 || flt.to <= 20 || flt.to > 12000 ||
         !finite(flt.q) || flt.q < 0.1 || flt.q > 24) fail(`${label} filter 無效`);
     if (layer.start + layer.duration + env.release > effect.duration + 0.001) fail(`${label} 含 release 後超出 duration`);
@@ -148,6 +206,7 @@ export function checkEffect(effect) {
 }
 
 export function check(data) {
+  if (!isObject(data)) return ["頂層必須是 JSON 物件"];
   const kind = kindOf(data);
   if (kind === "track") return checkTrack(data);
   if (kind === "effect") return checkEffect(data);
@@ -193,7 +252,7 @@ export function renderTrack(track, { sampleRate = SAMPLE_RATE } = {}) {
   const loopStart = noLoop ? 0 : track.loop.startBeat;
   const loopEnd = noLoop ? track.bars * beatsPerBar : track.loop.endBeat;
   const duration = (loopEnd - loopStart) * beatSeconds;
-  const samples = new Float32Array(Math.ceil(duration * sampleRate));
+  const samples = new Float32Array(estimateSamples(track, { sampleRate }));
   let seed = 0x5a17c9e3;
   for (const voice of track.voices) {
     const inst = track.instruments[voice.instrument];
@@ -243,7 +302,7 @@ function biquad(type, input, cutoff, q, s, sampleRate) {
 }
 
 export function renderEffect(effect, { sampleRate = SAMPLE_RATE } = {}) {
-  const samples = new Float32Array(Math.ceil(effect.duration * sampleRate));
+  const samples = new Float32Array(estimateSamples(effect, { sampleRate }));
   effect.layers.forEach((layer, index) => {
     const first = Math.floor(layer.start * sampleRate);
     const last = Math.min(samples.length, Math.ceil((layer.start + layer.duration + layer.envelope.release) * sampleRate));
