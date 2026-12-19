@@ -12,7 +12,7 @@ human_reviewed: false
 
 ## 我要製作或登記生物
 
-已經有樓層作品時，查[全塔盤點](AUDIT.md)及[資產登記說明](../../systems/creatures/registry/README.md)，用[登記資料](registry/registry.json)的 `catalog_id` 對回本站卡片。公開站會隨主倉發布，可能落後於本機草案。
+從[製作指南草案](../../systems/creatures/guides/CREATURE_CREATION_GUIDE.md)選擇模型、骨架、動作或行為範本。已經有樓層作品時，查[全塔盤點](AUDIT.md)及[資產登記說明](../../systems/creatures/registry/README.md)，用[登記資料](registry/registry.json)的 `catalog_id` 對回本站卡片。公開站會隨主倉發布，可能落後於本機草案。
 
 ## 如何查模型
 

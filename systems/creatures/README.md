@@ -13,7 +13,7 @@ human_reviewed: false
 
 ## 製作與登記（草案）
 
-準備新增生物時，先查[全塔稽核](../../docs/creature-library/AUDIT.md)與既有版本。只有模型或程式時，依[資產登記說明](registry/README.md)保留來源和缺件。物種數據足夠時再依下方格式送驗。模型登記本身不會核准物種、授權或跨層使用。
+準備新增生物時，先按[生物製作指南](guides/CREATURE_CREATION_GUIDE.md)查同名作品與可重用素材。現有模型可從[遷移指南](guides/MIGRATION_GUIDE.md)開始。只有模型或程式時，依[資產登記說明](registry/README.md)保留來源和缺件。物種數據足夠時再依下方格式送驗。模型登記本身不會核准物種、授權或跨層使用。
 
 ## 試填一筆
 
