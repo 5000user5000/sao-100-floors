@@ -176,10 +176,16 @@ export function buildFerryBoat(THREE, x, y, z, ry = 0) {
   return g;
 }
 
-export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null } = {}) {
+export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null, scheduler = null } = {}) {
+  // 開場分批建構：碰撞/BFS 資料（CITY2_COLLIDERS/ROAD/STAIRS）為純資料先載，
+  // 幾何分 4 步經 frameJobs 分批（每幀最多 3 個/2ms 預算由呼叫端佇列保證）；
+  // 出生點附近（主城傳送門/港口）由 index 先建，第二城未建區碰撞先行不穿模，
+  // 傳送/渡船前 ensureBuilt() 同步補完。不做完整空間分段，鳥瞰靠合併/instanced。
   const group = new THREE.Group(); group.name = 'second-city'; scene.add(group);
   const dummy = new THREE.Object3D();
 
+  const steps = [];
+  steps.push(() => {
   // 梯田地形 patch（覆蓋盤山走廊＋第二城；與主地形重疊區取主地形下 0.05 防 z-fight）
   const X0 = 55, X1 = 350, Z0 = -300, Z1 = -52, SX = eco ? 98 : 147, SZ = eco ? 82 : 124;
   const geo = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, SX, SZ);
@@ -203,6 +209,8 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
   const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96 }));
   terrain.receiveShadow = true; terrain.name = 'second-city-terrain'; group.add(terrain);
 
+  });
+  steps.push(() => {
   // 盤山路面 ribbon（單一幾何）
   {
     const P = [], idx = [];
@@ -251,6 +259,8 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
   walls.castShadow = walls.receiveShadow = true; domeIM.castShadow = coneIM.castShadow = true;
   group.add(walls, domeIM, coneIM, winIM);
 
+  });
+  steps.push(() => {
   // 階梯 InstancedMesh：一條天階＋等高線巷＋門口石台階，全部 1 call
   {
     const steps = [];
@@ -324,6 +334,8 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
     crates.castShadow = true; group.add(crates);
   }
 
+  });
+  steps.push(() => {
   // 盤山路燈＋路緣石（instanced，夜間暖光點綴、不洗白）
   {
     const lampPts = [];
@@ -379,13 +391,23 @@ export function buildSecondCity(THREE, scene, { eco = false, mainHeightAt = null
   group.add(buildFerryBoat(THREE, CITY2_PORT.boat[0], 0.55, CITY2_PORT.boat[1], 0.7));
   group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) { o.matrixAutoUpdate = false; o.updateMatrix(); } });
   portal.userData.ring.matrixAutoUpdate = true; portal.userData.disc.matrixAutoUpdate = true;
-
-  let meshes = 0, tris = 0;
-  group.traverse((o) => {
-    if (!o.isMesh) return;
-    meshes++;
-    const g = o.geometry;
-    tris += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1);
   });
-  return { group, portal, stats: { meshes, tris: Math.round(tris), buildings: CITY2_BUILDINGS.length } };
+  const stats = { meshes: 0, tris: 0, buildings: CITY2_BUILDINGS.length };
+  let nextStep = 0;
+  const runStep = () => {
+    if (nextStep >= steps.length) return;
+    steps[nextStep++]();
+    let meshes = 0, tris = 0;
+    group.traverse((o) => {
+      if (!o.isMesh) return;
+      meshes++;
+      const g = o.geometry;
+      tris += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1);
+    });
+    stats.meshes = meshes; stats.tris = Math.round(tris);
+  };
+  const ensureBuilt = () => { while (nextStep < steps.length) runStep(); };
+  if (scheduler) steps.forEach(() => scheduler(runStep));
+  else ensureBuilt();
+  return { group, stats, ensureBuilt, isBuilt: () => nextStep >= steps.length };
 }
