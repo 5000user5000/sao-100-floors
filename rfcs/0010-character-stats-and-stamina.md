@@ -104,7 +104,7 @@ affects:
 ### 2.2 負重（Carry Weight）
 
 ```text
-負重上限 capacity_kg = 20 + 0.15 × STR（再加裝備與狀態的 carry_kg，合計後至少 carry.min_kg = 1）
+負重上限 capacity_kg = 20 + 0.15 × STR（再加裝備與狀態的 carry_kg，合計後至少 carry.min_kg = 1；STR 加成以千分之一點、carry_kg 以公克換成整數加總，上限算成整數毫克後四捨五入一次到公克）
 目前負重 load_kg     = 所有已裝備物品＋背包物品的 weight_kg × 數量
 負重比 load_ratio    = load_kg / capacity_kg
 ```
@@ -418,11 +418,19 @@ export function deriveStats(input, rules) {
 
   const B = R.attributes;                                   // 升級自動成長（#444），沒有自由配點
   // 合計後的數值在算出的地方就夾限：裝備、狀態、損壞怎麼組合都不會出現負 HP、負上限或會回補的消耗倍率
-  const STR = Math.max(0, B.base_str + Math.floor(B.str_per_level * (level - 1)) + add('str'));
-  const AGI = Math.max(0, B.base_agi + Math.floor(B.agi_per_level * (level - 1)) + add('agi'));
+  // STR／AGI 加成以千分之一點、carry_kg 以公克換成整數再加總，裝備順序不會改變合計
+  const addFixed = (k, per) => mods.reduce((s, o) => {
+    const x = o[k] ?? 0, scaled = x * per, whole = Math.floor(scaled);
+    // 在原單位比較半值，避免乘法先將接近半值的數字進位。
+    if (!Number.isFinite(scaled) || Math.abs(whole) >= 2 ** 52) return s + Math.round(scaled);
+    return s + (x >= (whole + 0.5) / per ? whole + 1 : whole);
+  }, 0);
+  const strMilli = Math.max(0, (B.base_str + Math.floor(B.str_per_level * (level - 1))) * 1000 + addFixed('str', 1000));
+  const STR = strMilli / 1000;
+  const AGI = Math.max(0, (B.base_agi + Math.floor(B.agi_per_level * (level - 1))) * 1000 + addFixed('agi', 1000)) / 1000;
   // 重量用整數公克加總，與排列順序無關；分界比較精確（正好 90% 算 heavy）
   const capG = Math.max(Math.ceil(R.carry.min_kg * 1000 - 1e-9), 1,
-    grams(R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg')));   // 上限再低也不會解除超重
+    Math.floor(((grams(R.carry.base_kg) + addFixed('carry_kg', 1000)) * 1000 + grams(R.carry.per_str_kg) * strMilli + 500) / 1000));   // 毫克整數，四捨五入一次；上限再低也不會解除超重
   const loadG = gear.reduce((s, g) => s + grams(Math.max(0, g.weight_kg || 0)) * (g.qty || 1), 0);
   const tier = R.load_tiers.find((t) => loadG <= t.max_ratio * capG + 1e-6) || R.load_tiers.at(-1);
   const capacity = capG / 1000, load = loadG / 1000;

@@ -56,16 +56,26 @@ export function deriveStats(input, rules) {
   const mods = [...working.map((g) => g.modifiers || {}), ...fx.map((e) => e.modifiers || {})];
   const mul = (k) => mods.reduce((m, o) => m * (o[k] ?? 1), 1);
   const add = (k) => mods.reduce((s, o) => s + (o[k] ?? 0), 0);
+  // STR / AGI bonuses (thousandths of a point) and carry_kg (grams) are summed as whole numbers, so the order of the
+  // gear list can never change a total: 0.10 + 2.05 + 2.15 kg is 4,300 g in any order.
+  const addFixed = (k, per) => mods.reduce((s, o) => {
+    const x = o[k] ?? 0, scaled = x * per, whole = Math.floor(scaled);
+    // Compare in original units to avoid rounding up to a half during multiplication.
+    if (!Number.isFinite(scaled) || Math.abs(whole) >= 2 ** 52) return s + Math.round(scaled);
+    return s + (x >= (whole + 0.5) / per ? whole + 1 : whole);
+  }, 0);
 
   const B = R.attributes;                                   // grows automatically with level (#444), no free points
   // Totals are clamped where they are made, so no mix of gear, statuses or breakage can produce an impossible value
   // (negative HP or capacity, a cost multiplier that refunds, a ratio that is not a number).
-  const STR = Math.max(0, B.base_str + Math.floor(B.str_per_level * (level - 1)) + add('str'));
-  const AGI = Math.max(0, B.base_agi + Math.floor(B.agi_per_level * (level - 1)) + add('agi'));
+  const strMilli = Math.max(0, (B.base_str + Math.floor(B.str_per_level * (level - 1))) * 1000 + addFixed('str', 1000));
+  const STR = strMilli / 1000;
+  const AGI = Math.max(0, (B.base_agi + Math.floor(B.agi_per_level * (level - 1))) * 1000 + addFixed('agi', 1000)) / 1000;
   // capacity never drops below carry.min_kg (rounded up to a whole gram): a lower capacity can only raise the load ratio,
   // never unlock dodge or sprint
-  const capG = Math.max(Math.ceil(R.carry.min_kg * 1000 - 1e-9), 1,
-    grams(R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg')));
+  // the raw capacity is an exact whole number of milligrams (g per STR x thousandths of STR), rounded half-up once
+  const capMg = (grams(R.carry.base_kg) + addFixed('carry_kg', 1000)) * 1000 + grams(R.carry.per_str_kg) * strMilli;
+  const capG = Math.max(Math.ceil(R.carry.min_kg * 1000 - 1e-9), 1, Math.floor((capMg + 500) / 1000));
   const loadG = gear.reduce((s, g) => s + grams(Math.max(0, g.weight_kg || 0)) * (g.qty || 1), 0);
   // exact boundary: load <= max_ratio x capacity, with a tolerance far below one gram for the float product
   const tier = R.load_tiers.find((t) => loadG <= t.max_ratio * capG + 1e-6) || R.load_tiers.at(-1);
