@@ -157,6 +157,13 @@ REFERENCE_ENV = {                # floors/floor-001/environment.yaml
     },
 }
 
+# Quest semantic fields: only frontmatter may define them; a body YAML block's top-level key in this set is refused.
+QUEST_BODY_RESERVED_KEYS = frozenset({
+    "quest_id", "title", "title_zh", "name_zh", "name", "type", "quest_type", "zone_id",
+    "recommended_level", "repeatable", "prerequisites", "flag_rules", "world_flags_set",
+    "requires_flags", "excludes_flags", "phases", "npc_present", "trigger",
+})
+
 REQUIRED_FILES = ("README.md", "environment.yaml")
 PASSTHROUGH = ("boss.md", "audio.md")          # copied unchanged; the Seed runtime does not read them
 IGNORED_DIRS = ("images",)                     # reference art for humans; not copied
@@ -462,9 +469,12 @@ def _validate_json_yaml_node(loader, node, seen: set[int]) -> None:
         if node.tag == YAML_TAG_PREFIX + "str" and getattr(node, "style", None) is None:
             default_tag = _default_yaml_resolver_tag(node.value)
             if default_tag is not None and default_tag != YAML_TAG_PREFIX + "str":
+                preview = repr(node.value)
+                if len(preview) > 60:
+                    preview = preview[:57] + "...'"
                 raise yaml.constructor.ConstructorError(
-                    None, None, f"unquoted scalar {node.value!r} would be parsed as {default_tag} by YAML 1.1; "
-                    "quote it to use as a string (若要字串請加引號)", node.start_mark)
+                    None, None, f"quote it to use as a string (若要字串請加引號); unquoted scalar {preview} "
+                    f"would be parsed as {default_tag} by YAML 1.1", node.start_mark)
         if node.tag == YAML_TAG_PREFIX + "float":
             try:
                 value = loader.construct_yaml_float(node)
@@ -555,7 +565,15 @@ def split_yaml_blocks(body: str):
 
 def _raw_body_yaml_blocks(body: str, rel: str, line_offset: int, errors: list[str], subject: str):
     """Column-0-only yaml fences for `subject`; no comment/fence context is interpreted: suspicious text refuses."""
-    if subject != "NPC" and "<!--" in body:
+    if subject == "NPC":
+        match = re.search(r"<[^\s]", body)
+        if match:
+            line = line_offset + body[:match.start()].count("\n") + 1
+            kind = "HTML comment" if body.startswith("<!--", match.start()) else "raw HTML tag"
+            errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: NPC body contains a {kind}; refusing the file "
+                          "(move settings to a column-0 ```yaml block)")
+            return None
+    elif "<!--" in body:
         line = line_offset + body[:body.index("<!--")].count("\n") + 1
         errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: {subject} body contains an HTML comment; refusing the file "
                       "(use structured frontmatter or a column-0 ```yaml block)")
@@ -573,13 +591,6 @@ def _raw_body_yaml_blocks(body: str, rel: str, line_offset: int, errors: list[st
                 errors.append(f"{SOURCE_CONTRACT} {rel}:{line_offset + index}: {subject} fence marker must be at "
                               "column 0 as a ```yaml block opener; refusing the file")
                 return None
-            if subject == "NPC":
-                match = re.search(r"<[^\s]", line)
-                if match:
-                    kind = "HTML comment" if "<!--" in line else "raw HTML tag"
-                    errors.append(f"{SOURCE_CONTRACT} {rel}:{line_offset + index}: NPC body contains a {kind}; "
-                                  "refusing the file (move settings to a column-0 ```yaml block)")
-                    return None
             continue
         if NPC_FENCE_CLOSE.fullmatch(line):
             blocks.append((line_offset + start_line + 1, "\n".join(buf)))
@@ -597,17 +608,42 @@ def _raw_body_yaml_blocks(body: str, rel: str, line_offset: int, errors: list[st
     return blocks
 
 
+def _first_reserved_quest_key(raw_block: str, block_line: int):
+    loader = StrictLoader(raw_block)
+    try:
+        root = loader.get_single_node()
+        if not isinstance(root, MappingNode):
+            return None
+        for key_node, _ in root.value:
+            if isinstance(key_node, ScalarNode) and key_node.value in QUEST_BODY_RESERVED_KEYS:
+                marks = loader.mapping_key_marks.get((id(root), id(key_node)), [])
+                mark = marks[0] if marks else key_node.start_mark
+                return key_node.value, _line_from_mark(raw_block, mark, block_line)
+    except Exception:
+        return None
+    finally:
+        loader.dispose()
+    return None
+
+
 def _validate_quest_body(body: str, rel: str, line_offset: int, errors: list[str]) -> bool:
     blocks = _raw_body_yaml_blocks(body, rel, line_offset, errors, "quest")
     if blocks is None:
         return False
     for block_no, (block_line, raw_block) in enumerate(blocks, 1):
-        _parsed, error = parse_yaml_diag(raw_block, block_line)
+        parsed, error = parse_yaml_diag(raw_block, block_line)
         if error:
             line = _yaml_error_line(error, block_line)
             errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: yaml block {block_no} does not parse ({error}); "
                           "refusing the file")
             return False
+        if isinstance(parsed, dict):
+            reserved = _first_reserved_quest_key(raw_block, block_line)
+            if reserved is not None:
+                key, line = reserved
+                errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: quest body YAML block defines quest field "
+                              f"{key!r}; move it to frontmatter")
+                return False
     return True
 
 
@@ -2694,6 +2730,30 @@ class PackTransaction:
             return f"new output is active at {out}; old-output backup is unclear at {self.backup_path}"
         return f"new output is active at {out}; old-output backup remains: {status}"
 
+    def interrupt_status(self) -> str:
+        """State after an interrupt, checking both output and backup inodes even during rollback."""
+        active = self.active_output_status()
+        if active:
+            return active
+        context = self._commit_context
+        if context is None:
+            return ""
+        out, had_backup, expected_identity = context
+        out_id = self._out_path_identity(out)
+        backup_id = self._backup_path_identity()
+        if had_backup:
+            if out_id == expected_identity:
+                return f"existing output is unchanged at {out}"
+            if out_id is None and backup_id == expected_identity:
+                return f"old output remains at backup {self.backup_path}; {out} does not exist"
+            if out_id is None and backup_id is None:
+                return f"old output and backup are both missing at {out} and {self.backup_path}"
+            return (f"output transaction state is incomplete; out={out} identity={out_id!r}, "
+                    f"backup={self.backup_path} identity={backup_id!r}")
+        if out_id is None:
+            return f"{out} was not created; there is no old-output backup"
+        return f"unexpected output at {out}; there is no old-output backup"
+
     def commit(self, out: Path, expected: OutTarget | None):
         self._out = out
         self._commit_context = (out, expected is not None, expected.identity if expected is not None else None)
@@ -3151,15 +3211,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"warning: {warning}", file=sys.stderr)
         return 0
     except KeyboardInterrupt:
-        status = txn.active_output_status() if txn is not None else ""
+        status = txn.interrupt_status() if txn is not None else ""
         if status:
-            print(f"error: interrupted after commit; {status}", file=sys.stderr)
+            print(f"error: interrupted; {status}", file=sys.stderr)
         else:
-            print("error: interrupted before the output transaction finished; existing output is unchanged or restored",
-                  file=sys.stderr)
+            print("error: interrupted before the output transaction finished", file=sys.stderr)
         return 130
     except (UnsafeOutput, OSError) as e:
-        status = txn.active_output_status() if txn is not None else ""
+        status = txn.interrupt_status() if txn is not None else ""
         if status:
             print(f"error: {e}; {status}", file=sys.stderr)
         else:

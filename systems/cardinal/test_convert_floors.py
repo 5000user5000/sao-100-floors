@@ -2928,11 +2928,20 @@ class TestRound18ExplicitTagsAndStepInterrupts(Base):
                 write_floor(floors2, extra={"npcs/npc-guide.md": npc})
                 c2, t2 = run("--floors", str(floors2), "--out", str(root2 / "out"), "--no-audit")
                 self.assertEqual(c2, 1, (name, t2))
-                self.assertIn("explicit YAML tag" if value.startswith("!") else "quote it", t2)
-                self.assertIn("at line ", t2)
+                if value.startswith("!"):
+                    expected_npc = "explicit YAML tag"
+                elif name == "merge":
+                    expected_npc = "raw HTML tag"
+                else:
+                    expected_npc = "quote it"
+                self.assertIn(expected_npc, t2)
+                if name == "merge":
+                    self.assertIn("npcs/npc-guide.md:", t2)
+                else:
+                    self.assertIn("at line ", t2)
 
     def test_quoted_legacy_scalars_are_accepted_as_strings(self):
-        for index, value in enumerate(("1_0.0", "1.0_0", "1_.2e+3", "2026-12-19", "<<")):
+        for index, value in enumerate(("1_0.0", "1.0_0", "1_.2e+3", "2026-12-19")):
             with self.subTest(value=value):
                 root = self.root / f"quoted-{index}"
                 floors = make_repo(root / "repo")
@@ -2942,6 +2951,9 @@ class TestRound18ExplicitTagsAndStepInterrupts(Base):
                 self.assertEqual(c, 0, (value, t))
                 card = card_of(root / "out/zones/floor-001/npcs/npc-guide.md")
                 self.assertEqual(card["persona"]["knowledge_scope"]["does_not_know"], [value])
+        parsed, error = cf.parse_yaml_diag('x: "<<"')
+        self.assertIsNone(error)
+        self.assertEqual(parsed, {"x": "<<"})
         root = self.root / "quoted-flag"
         floors = make_repo(root / "repo")
         quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
@@ -2996,6 +3008,100 @@ class TestRound18ExplicitTagsAndStepInterrupts(Base):
         joined = "\n".join(floor.differences)
         self.assertIn(f"quests/quest-test.md:{alias_lines[0]}:", joined)
         self.assertNotIn(f"quests/quest-test.md:{alias_lines[1]}:", joined)
+
+
+class TestRound19QuestBodyFieldsAndRecovery(Base):
+    def _existing_output(self):
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
+        return digest(self.out)
+
+    def test_quest_body_yaml_top_level_semantic_fields_are_refused_with_line(self):
+        blocks = {
+            "flag_rules": "flag_rules:\n  flag_extra:\n    requires_flags: [flag_test_done]",
+            "world_flags_set": "world_flags_set: [flag_extra]",
+            "requires_flags": "requires_flags: [flag_test_done]",
+            "type": "type: side_story",
+        }
+        for name, block in blocks.items():
+            with self.subTest(kind=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                quest = QUEST_SRC + "\n```yaml\n" + block + "\n```\n"
+                key_line = next(i for i, line in enumerate(quest.splitlines(), 1)
+                                if i > len(QUEST_SRC.splitlines()) and line.strip().startswith(f"{name}:"))
+                write_floor(floors, extra={"quests/quest-test.md": quest})
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn(f"quests/quest-test.md:{key_line}:", joined)
+                self.assertIn(f"quest body YAML block defines quest field '{name}'", joined)
+                self.assertIn("move it to frontmatter", joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertFalse((root / "out").exists())
+
+    def test_quest_body_yaml_without_reserved_top_level_keys_is_allowed(self):
+        quest = QUEST_SRC + "\n```yaml\nnotes:\n  flag_rules: {}\n```\n"
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+
+    def test_npc_raw_html_tag_inside_and_outside_yaml_fence_is_refused(self):
+        cases = {
+            "inside_fence": NPC_SRC.replace('- "不知道地下迷宮的秘密"', '- "<未知>"'),
+            "outside_fence": NPC_SRC.replace("# 向導\n\n", "# 向導\n\n<details>背景</details>\n\n", 1),
+        }
+        for name, npc in cases.items():
+            with self.subTest(kind=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                target = "<未知>" if name == "inside_fence" else "<details>"
+                line = next(i for i, l in enumerate(npc.splitlines(), 1) if target in l)
+                write_floor(floors, extra={"npcs/npc-guide.md": npc})
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn(f"npcs/npc-guide.md:{line}:", joined)
+                self.assertIn("raw HTML tag", joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertFalse((root / "out").exists())
+
+    def test_interrupt_during_restore_reports_backup_path(self):
+        before = self._existing_output()
+        real_replace = os.replace
+        calls = {"n": 0}
+
+        def interrupt_restore(*args, **kwargs):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise KeyboardInterrupt()
+            return real_replace(*args, **kwargs)
+
+        with mock.patch.object(cf, "_fd_marker", return_value=False), \
+                mock.patch.object(cf.os, "replace", side_effect=interrupt_restore):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                             "--force", "--no-audit")
+        backups = list(self.root.glob(".cardinal-txn-*/old"))
+        self.assertEqual(code, 130, text)
+        self.assertTrue(backups, text)
+        self.assertIn("old output remains at backup", text)
+        self.assertIn(str(backups[0]), text)
+        self.assertNotIn("unchanged or restored", text)
+        self.assertFalse(self.out.exists())
+        self.assertEqual(digest(backups[0]), before)
+
+    def test_long_legacy_scalar_diagnostic_keeps_quote_hint_before_limited_preview(self):
+        value = "0x" + "f" * 500
+        data, error = cf.parse_yaml_diag(f"x: {value}\n")
+        self.assertIsNone(data)
+        self.assertIn("若要字串請加引號", error)
+        self.assertIn("quote it", error)
+        self.assertIn("unquoted scalar", error)
+        self.assertLess(error.index("若要字串請加引號"), error.index("unquoted scalar"))
+        self.assertIn("...", error)
+        self.assertLess(len(error), 400)
 
 
 if __name__ == "__main__":
