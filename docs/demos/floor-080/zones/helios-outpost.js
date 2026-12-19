@@ -1311,7 +1311,7 @@ function buildTownProps() {
       box("餘燼亭木長椅", it.x, -it.my, it.fw, it.fd, HALL.wallBot, HALL.wallBot + 0.45, -it.ry))],
   ]);
   if (propViolations > 0) {
-    console.warn(`[TD-4j2b] Filtered ${propViolations} prop placement(s) violating §7.4 tdPropPlaceOk.`);
+    console.warn(`[floor-080] Filtered ${propViolations} outdoor prop placement(s) that break the placement rules (tdPropPlaceOk).`);
   }
   window.__td.propViolations = hallViolations; // 戶外違規已被過濾（0）；室內大廳道具照室內分支計數，必須為 0
   window.__td.propFilteredCount = propViolations;
