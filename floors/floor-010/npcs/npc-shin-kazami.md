@@ -38,7 +38,9 @@ persona:
   home_floor: 10
   is_ai_npc: false
   speech_style: "精確、愛報誤差範圍；糾正玩家把估計當保證"
-  knowledge_scope: ["竹海路線與風向時段", "採集點與怪物分布", "町內物價與商隊需求"]
+  knowledge_scope:
+    knows: ["竹海路線與風向時段", "採集點與怪物分布", "町內物價與商隊需求"]
+    does_not_know: ["不知道守層 Boss 內部機制與 LA 獎勵"]
   values: ["明碼標價", "誤差要寫在價錢裡", "錯情報的代價由賣家承擔"]
   daily_routine:
     morning: "商店街更新情報牌與價格"

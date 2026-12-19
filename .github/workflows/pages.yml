@@ -124,6 +124,7 @@ jobs:
           MERGED_PR_AUTHORS: ${{ steps.authors.outputs.list }}
         run: |
           python scripts/build_site_data.py
+          python scripts/build_sky_dome_heights.py
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
           python scripts/enrich_demos_seo.py

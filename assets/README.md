@@ -54,10 +54,24 @@
 | `env_blacksmith_stall.glb` | 紅棚鐵匠鍛造與武器攤（含鐵砧武器架） | ~1.5 MB | 高 `3.4 m` | F001–F075 武器鍛造區 |
 
 <!-- SHARED_3D_LIBRARY_V2_START -->
-### 1.8 🧊 全服擴充 3D PBR 共用模型庫（40 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
-- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **76.00 MB**，單檔全數 ≤ 3 MB）
+### 1.8 🧊 全服擴充 3D PBR 共用模型庫（45 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
+- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物與動漫風角色、武器組（`art_style: anime-stylized`）外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **82.29 MB**，單檔全數 ≤ 3 MB）
 - **目錄與完整視覺圖鑑**：[`docs/shared/models/README.md`](../docs/shared/models/README.md) · 機器可讀索引：[`docs/shared/models/manifest.json`](../docs/shared/models/manifest.json)
 - **在任何 `docs/demos/floor-XXX/` 中引用路徑**：`../../shared/models/<分類>/<檔名>.glb`（搭配 `../floor-001/glb-rig-loader.js` 的 `getSmartGltfLoader()`）
+
+#### 可操作玩家角色（3 款）與第 24 層配套武器
+
+第 24 層用 `?heroes=new` 載入角色，動作由樓層程式控制。其他樓層可用 GLTFLoader 載入下表檔案，路徑以 `../../shared/models/` 開頭。
+
+| 預覽 | 模型 | 遠距版 | 全身設定圖 | 三角面 |
+|---|---|---|---|---:|
+| <img src="../docs/shared/models/previews/hero_kirito.webp" width="84" alt="桐人"> | [桐人](../docs/shared/models/players/hero_kirito.glb) | [低面數](../docs/shared/models/players/hero_kirito_low.glb) | [設定圖](../docs/shared/models/previews/hero_kirito_sheet.webp) | 32,223 |
+| <img src="../docs/shared/models/previews/hero_asuna.webp" width="84" alt="亞絲娜"> | [亞絲娜](../docs/shared/models/players/hero_asuna.glb) | [低面數](../docs/shared/models/players/hero_asuna_low.glb) | [設定圖](../docs/shared/models/previews/hero_asuna_sheet.webp) | 30,623 |
+| <img src="../docs/shared/models/previews/hero_yuuki.webp" width="84" alt="優希"> | [優希](../docs/shared/models/players/hero_yuuki.glb) | [低面數](../docs/shared/models/players/hero_yuuki_low.glb) | [設定圖](../docs/shared/models/previews/hero_yuuki_sheet.webp) | 31,209 |
+| <img src="../docs/shared/models/previews/arms.webp" width="84" alt="桐人與亞絲娜武器組"> | [桐人與亞絲娜武器組](../docs/shared/models/weapons/arms.glb) | — | — | 3,096 |
+| <img src="../docs/shared/models/previews/arms_yuuki.webp" width="84" alt="優希武器組"> | [優希武器組](../docs/shared/models/weapons/arms_yuuki.glb) | — | — | 1,750 |
+
+> 本區 5 筆條目於清冊標記 `art_style: "anime-stylized"`，屬動漫風可選風格變體，與主線 7.2–7.5 頭身日系半寫實 PBR 角色（`player_swordsman.glb`、`ally_rapier_fencer.glb`）並存。優希為跨篇致敬（Mother's Rosario），屬第 24 層選用造型，與艾恩葛朗特正史時間線區隔。兩組武器歸在本表，不計入下方「經典風格武器與重盾」。
 
 #### 1. 全服通用 NPC 角色（7 款）
 
@@ -87,8 +101,8 @@
 | <img src="../docs/shared/models/previews/monster_goblin_raider.webp" width="64" alt="迷宮地精掠奪者（低～中層洞窟與迷宮雜兵）"> | `monsters/monster_goblin_raider.glb` | **迷宮地精掠奪者（低～中層洞窟與迷宮雜兵）** | 1946 KB | `1.38 m` | 橄欖暗綠皮膚、粗褐皮革護具與腰包、生鏽鍛鐵短兵（`#695647` `#887867` `#A59987` `#493629`） |
 | <img src="../docs/shared/models/previews/monster_dark_elf_swordswoman.webp" width="64" alt="暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人）"> | `monsters/monster_dark_elf_swordswoman.glb` | **暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人）** | 1816 KB | `1.7 m` | 古銅麥色肌膚、銀白長髮、深紫黑與銀邊輕盈精靈戰甲（`#FAF9F9` `#373738` `#181816` `#555758`） |
 | <img src="../docs/shared/models/previews/monster_crab.webp" width="64" alt="鋸額澤蟹"> | `monsters/monster_crab.glb` | **鋸額澤蟹** | 807 KB | `0.95 m` | 橫向移動，威嚇後衝刺，也會用螯夾擊。 40 骨、9 段動作。 |
-| <img src="../docs/shared/models/previews/monster_perch.webp" width="64" alt="裂帆鱸"> | `monsters/monster_perch.glb` | **裂帆鱸** | 670 KB | `1 m` | 潛伏淺水，目標離水後停止追擊。 30 骨、8 段動作。 |
-| <img src="../docs/shared/models/previews/monster_lockguard.webp" width="64" alt="鏽閘衛"> | `monsters/monster_lockguard.glb` | **鏽閘衛** | 1158 KB | `2.65 m` | 緩步接近，以重拳或砸擊攻擊。 40 骨、8 段動作。 |
+| <img src="../docs/shared/models/previews/monster_perch.webp" width="64" alt="裂帆鱸"> | `monsters/monster_perch.glb` | **裂帆鱸** | 678 KB | `1 m` | 潛伏淺水，目標離水後停止追擊。 30 骨、8 段動作。 |
+| <img src="../docs/shared/models/previews/monster_lockguard.webp" width="64" alt="鏽閘衛"> | `monsters/monster_lockguard.glb` | **鏽閘衛** | 1156 KB | `2.65 m` | 緩步接近，以重拳或砸擊攻擊。 40 骨、8 段動作。 |
 | <img src="../docs/shared/models/previews/monster_goblin.webp" width="64" alt="拾閘族"> | `monsters/monster_goblin.glb` | **拾閘族** | 883 KB | `1.35 m` | 近身打擊，血量低於 35% 時逃開再投擲。 50 骨、9 段動作。 |
 
 #### 3. 經典風格武器與重盾（6 款）
@@ -125,6 +139,13 @@
 | <img src="../docs/shared/models/previews/prop_polyhedron_crystal.webp" width="64" alt="多面體轉移／回復結晶（SAO 經典棱柱結晶道具）"> | `props/prop_polyhedron_crystal.glb` | **多面體轉移／回復結晶（SAO 經典棱柱結晶道具）** | 964 KB | `0.45 m` | 冰藍／青碧半透感多面體結晶體、高光切面稜線（可在材質中調色切換轉移藍／回復綠／解毒黃）（`#077BB5` `#858786` `#6B6B6B` `#4A7E99`） |
 
 <!-- SHARED_3D_LIBRARY_V2_END -->
+
+### 1.9 ❄️ 聖誕冬日 3D 素材包 v1.0（46 件暖冬與節慶 `.glb`，第 1～100 層皆可直接複用！）
+- **貢獻者**：`Km`（第 90 層《蒼穹迴廊》層主）
+- **授權與 AI 協作**：`CC BY-SA 4.0`（非營利同人原創資產；經 Tripo Studio H3.5 AI 輔助生成，並經人工四方向審校、Blender 5.3 `1e-5` 接縫焊接／減面、碰撞殼／`LOD1` 製作與 WebGL 實機驗收）
+- **目錄與規格**：[`docs/shared/winter-christmas-pack/`](../docs/shared/winter-christmas-pack/README.md)（共 `19.77 MB`，**`0 Draco / 0 Meshopt` + `EXT_texture_webp`**，單檔 `81.6 KB – 1.79 MB`，原生 `GLTFLoader` 免解碼器直載；各樓層 `docs/demos/floor-XXX/` 請直接以相對路徑 `../../shared/winter-christmas-pack/...` 引用，嚴禁重複複製）
+- **包含分類**：跨街迎賓松枝拱門（附 `_col.glb`）、花環燈柱、大雪人、雙人／貨運雪橇（6 件）｜4 款覆雪聖誕松林含 `LOD1`（保留 `bushy_lod1`/`wide_lod1` 2K WebP 不降質）與紅果冬青灌木／花槽（14 件）｜6 色條紋市集木攤（6 件）｜歐式街燈、火盆與積雪堆（11 件）｜八角涼亭與長椅亭（附 `_col.glb`）、長椅、牛奶籃、郵筒、A 字招牌、指路燈牌（9 件）
+- **下載包**：[網頁即用版 `f090-winter-christmas-pack-v1-web-ready.zip`](https://github.com/tommykm/sao-100-floors/releases/download/winter-christmas-pack-v1.0/f090-winter-christmas-pack-v1-web-ready.zip)（`16.37 MB` ZIP）｜[UE5・Unity・Godot 原始 2K 母檔包 `f090-winter-christmas-pack-v1-raw-2k-masters.zip`](https://github.com/tommykm/sao-100-floors/releases/download/winter-christmas-pack-v1.0/f090-winter-christmas-pack-v1-raw-2k-masters.zip)（39 件，`175.99 MB` ZIP）｜[Release 頁面](https://github.com/tommykm/sao-100-floors/releases/tag/winter-christmas-pack-v1.0)
 
 ### 2. 真實攝影掃描 PBR 材質套件（6 套 18 張 1K WebP）＋ 1K 晴空 HDRI
 - **來源與授權**：**Poly Haven (`CC0 1.0 Public Domain`)** — 完整出處見 [`docs/demos/floor-001/textures/pbr/CREDITS_CC0.json`](../docs/demos/floor-001/textures/pbr/CREDITS_CC0.json)

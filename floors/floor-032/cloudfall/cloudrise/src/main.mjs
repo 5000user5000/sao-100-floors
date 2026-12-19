@@ -299,7 +299,7 @@ async function start() {
   ctx.render = render
   if (stage >= 2) controller.resume()
   else controller.overview()
-  if (touchMode) installTouch(ctx)
+  installTouch(ctx, ui)
   ui.refresh(state)
   render()
   window.m10 = {

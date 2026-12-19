@@ -3,8 +3,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { articles, filter, floorNames, matchFloors, shelves } from './catalog/data.mjs'
-import { detail } from './catalog/cards.mjs'
+import { inventory } from './inventory.mjs'
+import { modelRows, siteTitles, articles, filter, floorNames, matchFloors, shelves } from './catalog/data.mjs'
+import { card, detail } from './catalog/cards.mjs'
 import { FPS, Senses, frames } from './kit/senses.mjs'
 import {
   version,
@@ -30,7 +31,7 @@ const draft = text('catalog/monsters.md')
 const rows = articles(draft, index)
 const titles = floorNames(text('../../floors/INDEX.md'))
 test('發布資料與樓層原稿同步，若有變更請執行 node docs/creature-library/sync.mjs', () => {
-  assert.deepEqual(JSON.parse(text('catalog/floors.json')), [...titles])
+  assert.deepEqual(JSON.parse(text('catalog/models.json')), inventory())
   assert.ok(draft === text('../../floors/floor-032/monsters.md'))
 })
 
@@ -202,4 +203,54 @@ test('兩個實際入口仍可唯一定位試接步驟與引擎版本', () => {
     for (const marker of [r.tick, r.start]) assert.equal(main.split(marker).length, 2, marker)
     assert.ok(text(folder + 'index.html').includes('three@0.' + spec.engine + '.0/'))
   }
+})
+
+test('官網樓名支援前綴和缺層檢查', () => {
+  const data = JSON.parse(text('../floors-data.json'))
+  const names = siteTitles(data)
+  assert.equal(names.size, 100)
+  assert.equal(names.get('077'), titles.get('077'))
+  assert.throws(() => siteTitles(data.slice(1)))
+})
+
+test('模型按主檔分類，遠距版不重複列，來源樓層範圍不代表正式採用', () => {
+  const models = modelRows(inventory())
+  const all = shelves([...rows, ...models])
+  assert.equal(all.working.length, models.length + 1)
+  assert.equal(all.guide.length, 66)
+  assert.deepEqual(all.library, [])
+  assert.ok(!models.some(m => m.id.endsWith('_low')))
+  const [wolf] = filter(models, { q: '蘆影狼', filters: { stage: '內建動作' } })
+  assert.ok(wolf.model.low)
+  assert.ok(wolf.floors.includes('075') && !wolf.floors.includes('076'))
+  assert.equal(filter(models, { q: '裂帆鱸', floor: '032' }).length, 0)
+  assert.equal(filter(models, { q: '裂帆鱸', floor: '024' }).length, 1)
+  assert.equal(filter(models, { q: '朔牙' })[0].stage, '已有骨架')
+  assert.equal(filter(models, { q: '狂暴野豬' })[0].stage, '已有模型')
+})
+
+test('程式來源可定位，沒有 GLB 下載或跨層認證，變體與替身合併搜尋', () => {
+  const models = modelRows(inventory())
+  const scripts = filter(models, { filters: { format: '樓層程式' } })
+  assert.ok(scripts.length > 0)
+  for (const row of scripts) {
+    assert.deepEqual(row.floors, [row.id.split('_')[1]])
+    assert.equal(row.status, 'working')
+    assert.equal(row.model.sources.length, 2)
+    const html = card(row, new Set([row.id]), true)
+    assert.match(html, /aria-pressed="true"/)
+    assert.doesNotMatch(html, /\.glb|import\.html|preview\.html|undefined/)
+    for (const { path, line, anchor } of row.model.sources) {
+      assert.ok(path.startsWith('demos/floor-' + row.floors[0] + '/'))
+      assert.ok(text('../' + path).split('\n')[line - 1].includes(anchor))
+      assert.ok(html.includes(path + '#L' + line))
+    }
+  }
+  const query = q => filter(scripts, { q }).map(r => r.id)
+  assert.deepEqual(query('血狼首領'), ['proc_028_pack'])
+  assert.deepEqual(query('雪原狼王'), query('雪原白狼'))
+  assert.deepEqual(query('雨針松鼠'), ['proc_030_figure'])
+  assert.equal(filter(scripts, { floor: '030', filters: { stage: '共用替身' } }).length, 1)
+  assert.equal(filter(scripts, { floor: '032', q: '血狼' }).length, 0)
+  assert.equal(filter(models, { filters: { format: '共用 GLB' } }).some(r => r.model.sources), false)
 })

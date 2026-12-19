@@ -34,7 +34,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_baseline_and_required_ids(self):
         self.assertEqual(self.validate(self.guide).keys(), REQUIRED)
-        for key in ("X09", "S12"):
+        for key in ("X09", "S12", "S15", "S16"):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
                 self.validate(self.guide.replace(key, key[0] + "99"))
 
@@ -75,6 +75,16 @@ class CatalogTests(unittest.TestCase):
         swapped = self.guide.replace("S01", "TMP").replace("S02", "S01").replace("TMP", "S02")
         with self.assertRaisesRegex(ValueError, "belongs to S01"):
             self.validate(swapped)
+
+    def test_protected_imports_cannot_disappear(self):
+        for path, (_, names) in CORE.items():
+            original = (self.root / path).read_text(encoding="utf-8")
+            for name in names:
+                with self.subTest(path=path, name=name):
+                    self.write(path, original.replace(f"function {name}(", "function renamed("))
+                    with self.assertRaisesRegex(ValueError, name):
+                        self.validate(self.guide)
+                    self.write(path, original)
 
     def test_stale_api(self):
         self.write("docs/shared/link-start-login.js", """
