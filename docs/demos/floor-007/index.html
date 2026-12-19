@@ -378,7 +378,7 @@
         hint: '場景會在背景載入；選好語言，按開始才進入 LINK START 登入。', back: '← 回到樓層',
         other: '其他', notesTitle: '最近更新',
         notes: [
-          ['進行中', '莊家 Elias Vane 落地、遠景山脊重做、海岸水深色階與邊界過渡、第二城預留區（東北沿岸）。'],
+          ['進行中', '莊家 Elias Vane（伊萊亞斯・韋恩）落地、遠景山脊重做、海岸水深色階與邊界過渡、第二城預留區（東北沿岸）。'],
           ['#604', 'SVG 規劃圖地圖（中英）、外圈遠景融合、生物署名與芽角兔試接。'],
           ['#430', '完整地圖設定與拓撲圖、Demo 效能分級（手機 mobile tier 與 FPS 逐級降檔）。'],
           ['#389', 'jimmy77733 協助 3D 賭場大廳場景與 panel 接入。'],
@@ -2188,12 +2188,12 @@ const argoProjPos = new THREE.Vector3();
 let argoBubbleLine = '';
 let argoBubbleVisible = false;
 function getArgoLine() {
-  if (chamberStory.act >= 4) return '🏮 Elias Vane：證據齊了。黑幕情報我收下。300 VC，拿去。慢慢下。';
-  if (anomaly) return '🏮 Elias Vane：噓。鬣犬毛色不對。去我背後紫水晶，或左邊鐵蓋。慢慢查。';
-  if (chamberStory.act >= 1) return '🏮 Elias Vane：密室裡有染色桶與封蠟帳本。證據湊齊，再查扣。';
-  if (chips < 100) return '🏮 Elias Vane：籌碼見底，就別買情報了。清晨魚市釣魚、草原採藥。先把命續上。';
-  if (bet) return '🏮 Elias Vane：注都下了？對沖消息另計。彩池越熱，價越貴。想清楚再加。';
-  return '🏮 Elias Vane：想買情報？先看賠率牌的異常聲浪。潮退了，才看得清。';
+  if (chamberStory.act >= 4) return '🏮 Elias：證據齊了。黑幕情報我收下。300 VC，拿去。慢慢下。';
+  if (anomaly) return '🏮 Elias：噓。鬣犬毛色不對。去我背後紫水晶，或左邊鐵蓋。慢慢查。';
+  if (chamberStory.act >= 1) return '🏮 Elias：密室裡有染色桶與封蠟帳本。證據湊齊，再查扣。';
+  if (chips < 100) return '🏮 Elias：籌碼見底，就別買情報了。清晨魚市釣魚、草原採藥。先把命續上。';
+  if (bet) return '🏮 Elias：注都下了？對沖消息另計。彩池越熱，價越貴。想清楚再加。';
+  return '🏮 Elias：想買情報？先看賠率牌的異常聲浪。潮退了，才看得清。';
 }
 function setArgoBubbleVisible(visible) {
   if (visible === argoBubbleVisible) return;
@@ -2710,7 +2710,7 @@ function nearestInteract() {
     for (const cp of friendlyAnimals.crabPositions) cands.push({ x: cp.x, z: cp.z, r: 3.2, label: '蹲下觀察寄居蟹', run: () => { friendlyAnimals.observeNearestCrab({ x: px, z: pz }); beep(660, .12); } });
     for (const n of NPCS) cands.push({ x: n.x, z: n.z, r: 3.4, label: `與${n.name.split('・')[1]}對話`, run: () => { showNpcLine(n); n.line++; beep(740, .15); } });
     // 情報販子Elias Vane（賭場階梯旁 6.8,-59.5）：NPC 互動直接跳出情報販子介面，與賭場面板內入口同一介面
-    if (!hallInside) cands.push({ x: 6.8, z: -59.5, r: 3.4, label: '🏮 與Elias Vane · 落潮先生對話', run: () => { lifeSkills.openNpcDialogue(); beep(740, .15); } });
+    if (!hallInside) cands.push({ x: 6.8, z: -59.5, r: 3.4, label: '🏮 與 Elias Vane（伊萊亞斯・韋恩）· 落潮先生對話', run: () => { lifeSkills.openNpcDialogue(); beep(740, .15); } });
   }
   let best = null;
   for (const c of cands) {
@@ -3103,7 +3103,7 @@ function updateGuideArrow() {
   const targets = [
     { x: HALL.cx, z: HALL.doorZ, label: '🎰 賭場正門' },
     { x: 0, z: 37.2, label: '🏟️ 鬥技場入口' },
-    { x: 6.8, z: -59.5, label: '🏮 Elias Vane · 落潮先生' },
+    { x: 6.8, z: -59.5, label: '🏮 Elias Vane（伊萊亞斯・韋恩）· 落潮先生' },
   ];
   let best = null;
   for (const t of targets) { const d = Math.hypot(t.x - explore.pos.x, t.z - explore.pos.z); if (!best || d < best.d) best = { ...t, d }; }
