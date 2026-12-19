@@ -104,12 +104,12 @@ affects:
 ### 2.2 負重（Carry Weight）
 
 ```text
-負重上限 capacity_kg = 20 + 0.15 × STR（再加裝備與狀態的 carry_kg，合計後至少 carry.min_kg = 1）
+負重上限 capacity_kg = 20 + 0.15 × STR（再加裝備與狀態的 carry_kg，合計後至少 carry.min_kg = 1；STR 加成以千分之一點、carry_kg 以公克換成整數加總，上限算成整數毫克後四捨五入一次到公克）
 目前負重 load_kg     = 所有已裝備物品＋背包物品的 weight_kg × 數量
 負重比 load_ratio    = load_kg / capacity_kg
 ```
 
-重量和上限都換算成整數公克再加總、比較，所以同一組物品不管排列順序如何都落在同一檔，正好在分界上（例如正好 90%）算較輕的那一檔。
+重量和上限都換算成整數公克再加總、比較（每件的 `weight_kg` 照十進位數值四捨五入到公克，半公克進位；0.5005 kg 算 501 g），所以同一組物品不管排列順序如何都落在同一檔，正好在分界上（例如正好 90%）算較輕的那一檔。
 
 裝備與狀態的加減值合計後會套用下限，所以疊加或損壞怎麼組合都不會出現不合理的結果；若計算後仍有非有限值（輸入本身不是有限數字，或有限倍率大到合計溢位），`deriveStats` 會指出欄位並拒絕輸出。下限是：負重上限至少 `carry.min_kg`（上限再低只會讓負重比變高，不會解除超重）、HP 上限是至少 1 的整數（`hp_max_add` 只收整數）、STR／AGI 至少 0、SP 上限至少 1、移速與消耗倍率至少 0（消耗不會變成回補）。
 
@@ -192,7 +192,7 @@ affects:
 ```text
 AGI 加成     = 1 + 0.30 × AGI / (AGI + 150)        # 漸近 +30%，AGI 150 時 +15%
 重量係數     = (1.2 / weight_kg) ^ 0.2              # 1.2 kg 為中性
-STR 需求     = 武器的 str_required，沒寫就用 ceil(weight_kg × 6 × strata_act)
+STR 需求     = 武器的 str_required，沒寫就用 ceil(weight_kg × 6 × strata_act)（重量以整數公克、係數以千分之一計算，不受浮點誤差影響：1.6 kg、第五幕正好 48）
 STR 不足係數 = 0.75 + 0.25 × STR / STR需求（STR 足夠時為 1）
 攻速倍率 m   = clamp(AGI 加成 × 重量係數 × STR 不足係數 × 狀態倍率, 0.75, 1.30)
 ```
@@ -396,7 +396,13 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 
 ```js
 export const hpMax = (L) => Math.round(342 + (L - 1) * 128.356 + Math.pow(L - 1, 1.52) * 5.8);   // CORE_MECHANICS §2（#444）
-const grams = (kg) => Math.round(kg * 1000);   // 重量一律換成整數公克
+// 重量換成整數公克，半公克進位。直接以 kg 比較半公克邊界，避免乘法造成誤判。
+const grams = (kg) => {
+  const scaled = kg * 1000;
+  const whole = Math.floor(scaled);
+  if (!Number.isFinite(scaled) || Math.abs(whole) >= 2 ** 52) return Math.round(scaled);
+  return kg >= (whole + 0.5) / 1000 ? whole + 1 : whole;
+};
 const MIN_DIVISOR_KG = 0.001;                  // 當分母的重量至少 1 g，0 kg 武器不會除以零
 
 export function deriveStats(input, rules) {
@@ -412,11 +418,19 @@ export function deriveStats(input, rules) {
 
   const B = R.attributes;                                   // 升級自動成長（#444），沒有自由配點
   // 合計後的數值在算出的地方就夾限：裝備、狀態、損壞怎麼組合都不會出現負 HP、負上限或會回補的消耗倍率
-  const STR = Math.max(0, B.base_str + Math.floor(B.str_per_level * (level - 1)) + add('str'));
-  const AGI = Math.max(0, B.base_agi + Math.floor(B.agi_per_level * (level - 1)) + add('agi'));
+  // STR／AGI 加成以千分之一點、carry_kg 以公克換成整數再加總，裝備順序不會改變合計
+  const addFixed = (k, per) => mods.reduce((s, o) => {
+    const x = o[k] ?? 0, scaled = x * per, whole = Math.floor(scaled);
+    // 在原單位比較半值，避免乘法先將接近半值的數字進位。
+    if (!Number.isFinite(scaled) || Math.abs(whole) >= 2 ** 52) return s + Math.round(scaled);
+    return s + (x >= (whole + 0.5) / per ? whole + 1 : whole);
+  }, 0);
+  const strMilli = Math.max(0, (B.base_str + Math.floor(B.str_per_level * (level - 1))) * 1000 + addFixed('str', 1000));
+  const STR = strMilli / 1000;
+  const AGI = Math.max(0, (B.base_agi + Math.floor(B.agi_per_level * (level - 1))) * 1000 + addFixed('agi', 1000)) / 1000;
   // 重量用整數公克加總，與排列順序無關；分界比較精確（正好 90% 算 heavy）
   const capG = Math.max(Math.ceil(R.carry.min_kg * 1000 - 1e-9), 1,
-    grams(R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg')));   // 上限再低也不會解除超重
+    Math.floor(((grams(R.carry.base_kg) + addFixed('carry_kg', 1000)) * 1000 + grams(R.carry.per_str_kg) * strMilli + 500) / 1000));   // 毫克整數，四捨五入一次；上限再低也不會解除超重
   const loadG = gear.reduce((s, g) => s + grams(Math.max(0, g.weight_kg || 0)) * (g.qty || 1), 0);
   const tier = R.load_tiers.find((t) => loadG <= t.max_ratio * capG + 1e-6) || R.load_tiers.at(-1);
   const capacity = capG / 1000, load = loadG / 1000;

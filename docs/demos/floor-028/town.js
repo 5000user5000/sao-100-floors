@@ -4,12 +4,14 @@
 // 全部程序化幾何；同材質的靜態零件合併成一個網格（每種材質一次 draw call）。AI-assisted（Claude），human_curator: @clktease。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { paintRock, weatherStone, woodTexture, barkTexture, clothTexture, noiseTexture, pebbleGeometry, flameMaterial } from './paint.js';
+import { paintRock, weatherStone, woodTexture, barkTexture, clothTexture, noiseTexture, pebbleGeometry } from './paint.js';
 import {
   ashlarTexture, shingleTexture, plankTexture, cobbleTexture, windowTexture, noticeBoardTexture, signTexture,
   guildBannerTexture, formationTexture, portalMaterial, puffTexture
 } from './town-paint.js';
 import { makeFlag, ropeGeometry, ropeMaterial } from './camp.js';
+import { buildInn } from './town-inn.js';
+import { buildDistricts } from './town-district.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0), ONE = V(1, 1, 1);
@@ -38,7 +40,7 @@ function prep(geo) {
 
 export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) {
   const Y = town.y;
-  const out = { spots: {}, windFlags: [], blackFlags: [], bells: [], smoke: [], doors: [], pads: [] };   // pads：走得上去的階梯石台（world.js 的 heightAt 讀）
+  const out = { spots: {}, windFlags: [], blackFlags: [], bells: [], smoke: [], doors: [], pads: [], levels: [] };   // levels：多樓層建築（鐵爪聯隊本部）的地板高度   // pads：走得上去的階梯石台（world.js 的 heightAt 讀）
   const buckets = new Map();
   const put = (mat, geo, m) => { let l = buckets.get(mat); if (!l) buckets.set(mat, (l = [])); l.push(prep(geo).applyMatrix4(m)); };
 
@@ -133,6 +135,22 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
     put(M.beam, boxG(W, 0.2, 0.36, 0.4, 1.6), at(F, 0, ridgeY + 0.16, 0));
     return ridgeY;
   }
+  /** 四坡（廡殿）屋頂：屋脊沿 x，兩端也斜下來；回傳屋脊高度。屋面上下兩面都畫（從屋簷底下看也不會破）。 */
+  function hipRoof(F, w, d, top, pitch = 0.6, ov = 0.55) {
+    const W = w + 2 * ov, D = d + 2 * ov, t = Math.tan(pitch);
+    const eaveY = top - ov * t, rise = (D / 2) * t, ridgeY = eaveY + rise, rx = Math.max(0, W / 2 - D / 2);
+    const P = [[-W / 2, eaveY, D / 2], [W / 2, eaveY, D / 2], [W / 2, eaveY, -D / 2], [-W / 2, eaveY, -D / 2], [-rx, ridgeY, 0], [rx, ridgeY, 0]];
+    const faces = [[0, 1, 5, 4], [2, 3, 4, 5], [1, 2, 5], [3, 0, 4]];
+    const pos = [], uv = [];
+    const tri = (a, b, c) => { for (const i of [a, b, c]) { const p = P[i]; pos.push(p[0], p[1], p[2]); uv.push(p[0] * 0.5, (Math.abs(p[2]) + Math.abs(p[1] - eaveY)) * 0.5 + (Math.abs(p[0]) > rx ? Math.abs(p[0]) * 0.5 : 0)); } };
+    for (const f of faces) { tri(f[0], f[1], f[2]); if (f.length === 4) tri(f[0], f[2], f[3]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+    const under = g.clone(); { const a = under.attributes.position.array; for (let i = 0; i < a.length; i += 9) for (let k = 0; k < 3; k++) { const tmp = a[i + 3 + k]; a[i + 3 + k] = a[i + 6 + k]; a[i + 6 + k] = tmp; } under.computeVertexNormals(); }
+    put(M.roof, g, at(F, 0, 0.12, 0)); put(M.plank, under, at(F, 0, 0.02, 0));
+    if (rx > 0) put(M.beam, boxG(2 * rx + 0.3, 0.18, 0.3), at(F, 0, ridgeY + 0.16, 0));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) beam(F, M.beam, V(sx * W / 2, eaveY + 0.14, sz * D / 2), V(sx * rx, ridgeY + 0.14, 0), 0.12, 0.12);   // 角脊
+    return ridgeY;
+  }
   function chimney(F, x, z, topY, s = 1, y0 = 0) {
     put(M.wall, boxG(1.0 * s, topY - y0, 1.0 * s), at(F, x, (topY + y0) / 2, z));
     put(M.quoin, boxG(1.24 * s, 0.18, 1.24 * s), at(F, x, topY + 0.09, z));
@@ -159,7 +177,7 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
   }
   /** 民宅／店舖：石砌底層（角石、腰線）＋可選木構上層（外凸、斜撐）＋木瓦人字屋頂（交叉角板）＋窗、門、煙囪。 */
   function house(F, o) {
-    const { w, d, h1 = 3.2, h2 = 0, pitch = 0.72, ov = 0.55, doorX = 0, chim = [], sign = null, lit = 0.7, upperStone = false, skip = null, hollow = false } = o;
+    const { w, d, h1 = 3.2, h2 = 0, pitch = 0.72, ov = 0.55, doorX = 0, chim = [], sign = null, lit = 0.7, upperStone = false, skip = null, hollow = false, hip = false, balcony = false } = o;
     // 可進入的屋子（hollow）：牆改成四面 0.45 m 厚的殼、正面留門洞，室內有木地板與天花；碰撞改成每面牆各一個方塊
     const TW = 0.45, GAP = 1.6, ix = w / 2 - TW, iz = d / 2 - TW;
     const seg = (mat, x0, x1, z0, z1, y0, y1, su = 1) => put(mat, boxG(x1 - x0, y1 - y0, z1 - z0, su), at(F, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
@@ -197,7 +215,20 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
       else timberUpper(F, W2, D2, top, h2);
       top += h2;
     }
-    const ridgeY = roof(F, h2 > 0 && !upperStone ? W2 : w, h2 > 0 && !upperStone ? D2 : d, top, pitch, ov);
+    const ridgeY = (hip ? hipRoof : roof)(F, h2 > 0 && !upperStone ? W2 : w, h2 > 0 && !upperStone ? D2 : d, top, pitch, ov);
+    // 二樓正面的木陽台：托樑、地板、欄杆、兩根立柱撐到屋簷
+    if (balcony && h2 > 0) {
+      const yb = 0.35 + h1 + 0.1, zb = (upperStone ? d / 2 : D2 / 2), bw = Math.min(w - 1.6, 4.4), dep = 1.1;
+      put(M.plank, boxG(bw, 0.12, dep, 0.77, 0.38), at(F, 0, yb, zb + dep / 2));
+      for (const x of [-bw / 2 + 0.2, 0, bw / 2 - 0.2]) beam(F, M.beam, V(x, yb - 0.9, zb), V(x, yb - 0.06, zb + dep - 0.1), 0.1);
+      for (let x = -bw / 2 + 0.1; x <= bw / 2 - 0.09; x += 0.3) put(M.beam, boxG(0.05, 0.85, 0.05), at(F, x, yb + 0.48, zb + dep - 0.05));
+      for (const s of [-1, 1]) for (let z = zb + 0.15; z < zb + dep - 0.1; z += 0.3) put(M.beam, boxG(0.05, 0.85, 0.05), at(F, s * (bw / 2 - 0.03), yb + 0.48, z));
+      put(M.beam, boxG(bw + 0.1, 0.08, 0.1), at(F, 0, yb + 0.92, zb + dep - 0.05));
+      for (const s of [-1, 1]) put(M.beam, boxG(0.1, 0.08, dep), at(F, s * (bw / 2 - 0.03), yb + 0.92, zb + dep / 2));
+      for (const s of [-1, 1]) put(M.beam, boxG(0.14, h2 + 0.2, 0.14), at(F, s * (bw / 2 - 0.05), yb + (h2 + 0.2) / 2, zb + dep - 0.08));
+      put(M.door, boxG(0.95, 2.05, 0.08, 0.77, 0.38), at(F, 0.9, yb + 1.08, zb + 0.02));
+      if (rand() < 0.7) for (let k = 0; k < 3; k++) put(M.cloth, boxG(0.3, 0.22, 0.22), at(F, -bw / 2 + 0.5 + k * 0.4, yb + 0.17, zb + dep - 0.25));   // 花箱
+    }
     // 門與窗
     let doorInfo = null;
     if (!hollow) door(F, doorX, d / 2);
@@ -241,7 +272,7 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
       for (let i = 0; i < n; i++) windowAt(F, -w / 2 + (w / n) * (i + 0.5), yU, zf, 0, rand() < lit, rand() < 0.5);
       windowAt(F, 0, yU, -zf, Math.PI, rand() < lit * 0.5, false);
     }
-    for (const c of chim) chimney(F, c * (w / 2 - 0.9), -d / 4, ridgeY + 1.3);
+    for (const c of chim) chimney(F, c * (w / 2 - 0.9), -d / 4, ridgeY + 1.3, 1, hollow ? 0.35 + h1 : 0);   // 可進入的屋子：煙囪從天花板上方起
     if (sign) {
       const sx = doorX - 1.6, zf = d / 2;
       beam(F, M.iron, V(sx, 3.0, zf - 0.05), V(sx, 3.0, zf + 1.35), 0.06);
@@ -281,13 +312,14 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
 
   // ================= 城牆（黑岩砌石、外側扶壁、雉堞、射口） =================
   const { x0, x1, z0, z1 } = town;
+  const ZC = 200;   // 擴建前的南牆線：舊城核心的民宅以它定位，擴建後原地不動
   const WH = 5.8, WT = 1.8;
   function wallSeg(ax, az, bx, bz) {
     const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), ry = Math.atan2(-dz, dx);
     const mx = (ax + bx) / 2, mz = (az + bz) / 2;
     const F = T(mx, Y, mz, ry);
     const lz = V(Math.sin(ry), 0, Math.cos(ry));
-    const os = lz.x * (mx - 0) + lz.z * (mz - 170) > 0 ? 1 : -1;     // 外側
+    const os = lz.x * (mx - (x0 + x1) / 2) + lz.z * (mz - (z0 + z1) / 2) > 0 ? 1 : -1;     // 外側
     put(M.wall, boxG(L, WH, WT), at(F, 0, WH / 2 - 0.4, 0));
     put(M.wall, boxG(L, 1.0, WT + 0.7), at(F, 0, 0.1, os * 0.2));
     put(M.quoin, boxG(L, 0.24, WT + 0.2), at(F, 0, WH - 0.4 + 0.12, 0));
@@ -651,218 +683,13 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
     boxCollider(F, 3.6, 0.9, -1.4, d / 2 + 0.95, 0.1);
   }
 
-  // ================= 狼燈亭室內：壁爐、櫃檯、床、寄物箱、布告板、桌椅、吊燈（B1：可進入的旅店） =================
-  function innBoardTexture() {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d');
-    g.fillStyle = '#6b5236'; g.fillRect(0, 0, 512, 320);
-    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${40 + Math.random() * 40},${28 + Math.random() * 25},15,${0.25 + Math.random() * 0.3})`; g.fillRect(Math.random() * 512, Math.random() * 320, 2 + Math.random() * 3, 2); }
-    const notes = [[30, 26, 150, 120, '#e8dfc4'], [200, 18, 120, 150, '#ddd2b0'], [345, 34, 140, 104, '#efe6cf'], [44, 168, 130, 128, '#e2d6b6'], [214, 190, 150, 110, '#ebe1c6'], [384, 160, 104, 136, '#d9cba6']];
-    for (const [x, y, w, h, col] of notes) {
-      g.save(); g.translate(x + w / 2, y + h / 2); g.rotate((Math.random() - 0.5) * 0.12);
-      g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(-w / 2 + 3, -h / 2 + 4, w, h);
-      g.fillStyle = col; g.fillRect(-w / 2, -h / 2, w, h);
-      g.fillStyle = '#4a3a2a'; for (let k = 0; k < 6; k++) g.fillRect(-w / 2 + 12, -h / 2 + 18 + k * (h - 30) / 6, (w - 24) * (0.5 + Math.random() * 0.5), 3);
-      g.fillStyle = '#7a2a1c'; g.beginPath(); g.arc(0, -h / 2 + 7, 4, 0, 7); g.fill();
-      g.restore();
-    }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-  }
-  /** 攤開的狼皮輪廓（身體、四條腿、頭、尾），寬 w、長 h；UV 依外框正規化。 */
-  function peltGeo(w, h) {
-    const P = [[0, 0.5], [0.09, 0.42], [0.13, 0.46], [0.16, 0.36], [0.3, 0.33], [0.42, 0.38], [0.48, 0.22], [0.38, 0.1], [0.36, -0.05], [0.44, -0.2], [0.5, -0.38],
-      [0.36, -0.34], [0.22, -0.3], [0.08, -0.38], [0.04, -0.5]];
-    const pts = P.map(([x, y]) => new THREE.Vector2(x * w, y * h));
-    const full = [...pts, ...pts.slice().reverse().map((v) => new THREE.Vector2(-v.x, v.y))];
-    const g = new THREE.ShapeGeometry(new THREE.Shape(full));
-    const uv = g.attributes.uv, pos = g.attributes.position;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
-    return g;
-  }
-  function buildInnInterior(F, H) {
-    const { ix, iz, ridgeY } = H;
-    const seg = (mat, x0, x1, z0, z1, y0, y1) => put(mat, boxG(x1 - x0, y1 - y0, z1 - z0), at(F, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
-    const col = (x0, x1, z0, z1, pad = 0.22) => boxCollider(F, x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2, pad);
-    const circ = (x, z, r) => { const p = toWorld(F, x, 0, z); colliders.push({ x: p.x, z: p.z, r }); };
-    const object = (o, x, y, z, ry = 0) => { at(F, x, y, z, ry).decompose(o.position, o.quaternion, o.scale); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); scene.add(o); return o; };
-    const lights = [];
-    const bottle = new THREE.MeshStandardMaterial({ color: 0x2c4630, roughness: 0.18, metalness: 0.1 });
-
-    // ---- 壁爐（西牆）：石砌爐台、爐口、木樑爐架、柴架、火焰與一盞會閃的火光；爐架上掛一張狼皮 ----
-    const fz = 1.7, f0 = -ix, f1 = -ix + 0.75;
-    seg(M.quoin, f0, f0 + 1.2, fz - 1.3, fz + 1.3, 0, 0.1);
-    for (const s of [-1, 1]) seg(M.wall, f0, f1, fz + s * 0.72 - (s < 0 ? 0.38 : 0), fz + s * 0.72 + (s > 0 ? 0.38 : 0), 0.1, 1.32);
-    seg(M.wall, f0, f1 - 0.1, fz - 1.0, fz + 1.0, 1.44, 3.73);
-    seg(M.beam, f0, f1 + 0.14, fz - 1.28, fz + 1.28, 1.3, 1.46);
-    seg(M.slit, f0, f0 + 0.12, fz - 0.72, fz + 0.72, 0.1, 1.3);
-    seg(M.slit, f0, f1 - 0.12, fz - 0.72, fz + 0.72, 1.24, 1.3);
-    for (const s of [-1, 1]) seg(M.slit, f0, f1 - 0.05, fz + s * 0.7 - 0.02, fz + s * 0.7 + 0.02, 0.1, 1.24);
-    const log = new THREE.CylinderGeometry(0.075, 0.085, 0.8, 7).rotateX(Math.PI / 2);
-    put(M.bark, log, at(F, f0 + 0.32, 0.2, fz, 0.25)); put(M.bark, log, at(F, f0 + 0.48, 0.2, fz, -0.3)); put(M.bark, log, at(F, f0 + 0.4, 0.33, fz, 0.05, 0, 0.15));
-    for (const s of [-1, 1]) { seg(M.iron, f0 + 0.12, f0 + 0.66, fz + s * 0.42 - 0.025, fz + s * 0.42 + 0.025, 0.1, 0.15); seg(M.iron, f0 + 0.62, f0 + 0.67, fz + s * 0.42 - 0.025, fz + s * 0.42 + 0.025, 0.1, 0.42); }
-    chimney(F, -ix + 0.05, fz, ridgeY + 1.3, 1, 3.7);
-    put(M.pelt, peltGeo(1.25, 1.0).rotateZ(Math.PI / 2), at(F, f1 - 0.09, 2.42, fz, Math.PI / 2));
-    woodpile(at(F, -ix + 0.45, 0.05, fz + 1.75, 0), 10);
-    put(M.cloth, new THREE.PlaneGeometry(2.0, 1.4), at(F, -4.3, 0.065, fz, 0, -Math.PI / 2));
-    const fireMat = flameMaterial(uTime);
-    for (let k = 0; k < 3; k++) for (const r of [0, Math.PI / 2]) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42 - Math.abs(k - 1) * 0.1, 0.62 - Math.abs(k - 1) * 0.16), fireMat);
-      at(F, f0 + 0.4, 0.5 - Math.abs(k - 1) * 0.08, fz + (k - 1) * 0.2, r + k * 0.4).decompose(m.position, m.quaternion, m.scale);
-      m.renderOrder = 2; scene.add(m);
-    }
-    const fire = new THREE.PointLight(0xff7a30, 0, 11, 1.7); fire.position.copy(toWorld(F, f0 + 1.0, 0.75, fz)); scene.add(fire);
-    lights.push({ light: fire, base: 7, flicker: 1 });
-
-    // ---- 櫃檯（東側 L 形）＋背牆酒架與酒桶：赫爾嘉站在後面擦桌子 ----
-    const c0 = 2.5;
-    seg(M.plank, c0, ix, -0.95, -0.35, 0.05, 0.92); seg(M.beam, c0 - 0.08, ix, -1.02, -0.28, 0.92, 1.0);
-    seg(M.plank, c0, c0 + 0.6, -2.3, -0.95, 0.05, 0.92); seg(M.beam, c0 - 0.08, c0 + 0.68, -2.38, -1.02, 0.92, 1.0);
-    for (let x = c0 + 0.2; x < ix; x += 0.72) seg(M.beam, x - 0.05, x + 0.05, -0.35, -0.3, 0.05, 0.92);
-    seg(M.beam, c0, ix, -0.36, -0.3, 0.05, 0.14);
-    col(c0, ix, -0.95, -0.35); col(c0, c0 + 0.6, -2.3, -0.95);
-    const mug = new THREE.CylinderGeometry(0.045, 0.04, 0.11, 10);
-    for (const [x, z] of [[3.0, -0.6], [3.16, -0.72], [5.5, -0.58]]) put(M.bronze, mug, at(F, x, 1.055, z));
-    put(M.paper, boxG(0.32, 0.03, 0.24), at(F, 5.0, 1.015, -0.66, 0.2));
-    put(M.lamp, boxG(0.05, 0.12, 0.05), at(F, 3.7, 1.06, -0.55));
-    for (const x of [3.3, 4.6, 5.95]) seg(M.beam, x - 0.05, x + 0.05, -iz, -iz + 0.36, 0.05, 2.45);
-    for (const y of [1.2, 1.7, 2.2]) {
-      seg(M.plank, 3.25, ix, -iz, -iz + 0.36, y, y + 0.05);
-      for (let x = 3.45; x < 5.85; x += 0.17 + rand() * 0.12) if (rand() < 0.75) {
-        const h = 0.18 + rand() * 0.12;
-        put(rand() < 0.75 ? bottle : M.bronze, new THREE.CylinderGeometry(0.04, 0.045, h, 8), at(F, x, y + 0.05 + h / 2, -iz + 0.18 + (rand() - 0.5) * 0.08));
-      }
-    }
-    for (const [x, z] of [[5.5, -3.35], [4.7, -3.4]]) { const p = toWorld(F, x, 0, z); barrel(p.x, p.z, 0.85); }
-    spot('helga', F, 4.25, -1.7, 0);
-    out.spots.helga.lamp = toWorld(F, 4.25, 1.02, -0.66); out.spots.helga.wipe = true;
-
-    // ---- 床（西北角）：床架、床單、毯子、枕頭，半拉的布簾，床邊一張狼皮 ----
-    const b0 = -ix, b1 = -4.85, bz0 = -iz, bz1 = -1.95;
-    seg(M.beam, b0, b1, bz0 + 0.05, bz1, 0.22, 0.36);
-    for (const x of [b0 + 0.06, b1 - 0.06]) for (const z of [bz0 + 0.1, bz1 - 0.06]) seg(M.beam, x - 0.06, x + 0.06, z - 0.06, z + 0.06, 0.05, 0.3);
-    seg(M.beam, b0, b1, bz0, bz0 + 0.1, 0.05, 1.12); seg(M.beam, b0, b1, bz1 - 0.08, bz1, 0.05, 0.72);
-    seg(M.paper, b0 + 0.06, b1 - 0.06, bz0 + 0.12, bz1 - 0.1, 0.36, 0.54);
-    seg(M.cloth, b0 + 0.02, b1 - 0.02, bz0 + 0.78, bz1 - 0.09, 0.47, 0.6);
-    seg(M.paper, b0 + 0.18, b1 - 0.18, bz0 + 0.16, bz0 + 0.56, 0.54, 0.67);
-    put(M.pelt, peltGeo(1.0, 1.6), at(F, -4.3, 0.066, -3.0, 0.25, -Math.PI / 2));
-    beam(F, M.iron, V(-4.62, 2.55, -iz), V(-4.62, 2.55, -2.3), 0.03);
-    put(M.cloth, new THREE.PlaneGeometry(1.05, 2.45), at(F, -4.62, 1.3, -iz + 0.55, Math.PI / 2));
-    col(b0, b1, bz0, bz1, 0.15);
-
-    // ---- 寄物箱（床尾）：木箱、鐵條、鎖扣；箱蓋可以打開 ----
-    const chest = new THREE.Group(), lid = new THREE.Group();
-    { const base = new THREE.Mesh(boxG(0.9, 0.42, 0.52, 0.77, 0.38), M.door); base.position.y = 0.21; chest.add(base);
-      const inner = new THREE.Mesh(boxG(0.84, 0.02, 0.46), M.slit); inner.position.y = 0.405; chest.add(inner);
-      for (const x of [-0.3, 0.3]) { const b = new THREE.Mesh(boxG(0.05, 0.44, 0.54), M.iron); b.position.set(x, 0.21, 0); chest.add(b); }
-      lid.position.set(0, 0.42, -0.26); chest.add(lid);
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.9, 12, 1, false, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.45, 1), M.door); top.position.set(0, 0, 0.26); lid.add(top);
-      for (const x of [-0.3, 0.3]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 12, 1, false, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.45, 1), M.iron); b.position.set(x, 0, 0.26); lid.add(b); }
-      const lock = new THREE.Mesh(boxG(0.1, 0.13, 0.03), M.bronze); lock.position.set(0, -0.02, 0.535); lid.add(lock); }
-    object(chest, -5.5, 0.05, -1.42);
-    col(-5.95, -5.05, -1.68, -1.16, 0.15);
-
-    // ---- 布告板（北牆正中、面向門口） ----
-    const nb = 0.6, nbz = -iz + 0.07;
-    put(new THREE.MeshStandardMaterial({ map: innBoardTexture(), roughness: 0.95 }), new THREE.PlaneGeometry(1.7, 1.06), at(F, nb, 1.75, nbz));
-    seg(M.beam, nb - 0.95, nb + 0.95, -iz, nbz + 0.04, 2.28, 2.4); seg(M.beam, nb - 0.95, nb + 0.95, -iz, nbz + 0.04, 1.1, 1.22);
-    for (const s of [-1, 1]) seg(M.beam, nb + s * 0.9 - 0.06, nb + s * 0.9 + 0.06, -iz, nbz + 0.04, 0.05, 2.4);
-    seg(M.plank, nb - 1.05, nb + 1.05, -iz, nbz + 0.28, 2.4, 2.46);
-
-    // ---- 桌椅與燭台 ----
-    const tableAt = (x, z) => {
-      put(M.door, new THREE.CylinderGeometry(0.58, 0.56, 0.06, 18), at(F, x, 0.78, z));
-      put(M.beam, new THREE.CylinderGeometry(0.07, 0.09, 0.72, 8), at(F, x, 0.41, z));
-      for (const r of [0, Math.PI / 2]) put(M.beam, boxG(0.8, 0.06, 0.1), at(F, x, 0.08, z, r));
-      put(M.lamp, new THREE.CylinderGeometry(0.03, 0.03, 0.1, 8), at(F, x + 0.12, 0.86, z - 0.05));
-      put(M.bronze, mug, at(F, x - 0.2, 0.865, z + 0.15));
-      for (let k = 0; k < 3; k++) {
-        const a = k / 3 * Math.PI * 2 + x, sx = x + Math.cos(a) * 0.85, sz = z + Math.sin(a) * 0.85;
-        put(M.door, new THREE.CylinderGeometry(0.19, 0.18, 0.05, 12), at(F, sx, 0.47, sz));
-        for (let l = 0; l < 3; l++) { const b = l / 3 * Math.PI * 2; beam(F, M.beam, V(sx + Math.cos(b) * 0.12, 0.45, sz + Math.sin(b) * 0.12), V(sx + Math.cos(b) * 0.17, 0.05, sz + Math.sin(b) * 0.17), 0.04); }
-      }
-      circ(x, z, 0.95);
-    };
-    tableAt(-2.7, 1.9); tableAt(-2.1, -1.7); tableAt(3.7, 2.3);
-
-    // ---- 吊燈（天花板正中）：鐵鍊、燈籠、一盞暖光 ----
-    const hx = 0.4, hz = 0.7;
-    beam(F, M.iron, V(hx, 3.72, hz), V(hx, 3.0, hz), 0.025);
-    put(M.lamp, boxG(0.24, 0.32, 0.24), at(F, hx, 2.84, hz));
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(M.iron, boxG(0.03, 0.36, 0.03), at(F, hx + sx * 0.125, 2.84, hz + sz * 0.125));
-    put(M.iron, new THREE.ConeGeometry(0.22, 0.16, 4).rotateY(Math.PI / 4), at(F, hx, 3.08, hz));
-    const hang = new THREE.PointLight(0xffb468, 0, 13, 1.5); hang.position.copy(toWorld(F, hx, 2.6, hz)); scene.add(hang);
-    lights.push({ light: hang, base: 6.5, flicker: 0.25 });
-
-    const inv = F.clone().invert();
-    out.inn = {
-      ix, iz, y: Y, ceil: Y + H.ceil, door: H.door, lights, fireMat, chestLid: lid, paneMat: M.pane,
-      toLocal: (x, z) => { const p = V(x, Y, z).applyMatrix4(inv); return [p.x, p.z]; },
-      centre: toWorld(F, 0, 0, 0),
-      points: {
-        bed: { p: toWorld(F, -5.45, 0, -3.0), reach: 1.75 },
-        chest: { p: toWorld(F, -5.5, 0, -1.42), reach: 1.45 },
-        board: { p: toWorld(F, nb, 0, -iz), reach: 2.0 },
-        door: { p: toWorld(F, 0, 0, iz + 0.225), reach: 2.1 }
-      },
-      wake: { p: toWorld(F, -3.9, 0, -0.5), ry: 0 }
-    };
-    // NPC 在旅店裡的站位（晚上喝一杯、暴風雨躲雨、在爐邊烤火）：位置＋面向的點
-    const npcAt = (x, z, lx, lz) => { const p = toWorld(F, x, 0, z), q = toWorld(F, lx, 0, lz); return { x: p.x, y: Y + 0.05, z: p.z, ry: Math.atan2(q.x - p.x, q.z - p.z) }; };
-    out.inn.npcSpots = {
-      fire: npcAt(-ix + 1.75, fz + 0.5, -ix, fz),
-      tableA: npcAt(-2.7 + 1.3, 1.9 + 0.3, -2.7, 1.9),
-      tableA2: npcAt(-2.7, 1.9 - 1.3, -2.7, 1.9),
-      tableB: npcAt(-2.1 + 1.3, -1.7 + 0.2, -2.1, -1.7),
-      tableC: npcAt(3.7 - 1.3, 2.3 - 0.2, 3.7, 2.3),
-      doorIn: npcAt(0, iz - 1.4, 0, 0)
-    };
-    { const w = out.inn.wake.p, b = toWorld(F, 4.25, 0, -1.0); out.inn.wake.ry = Math.atan2(b.x - w.x, b.z - w.z); }
-  }
-
-  // ================= 旅店「狼燈亭」（廣場南側，正面朝北）：門廊、店招、門口的暴風雨燈 =================
-  {
-    const F = T(0, Y, z1 - 7.5, Math.PI);
-    const w = 13, d = 9;
-    const H = house(F, { w, d, h1: 3.5, h2: 3.0, doorX: 0, chim: [], sign: 'inn', lit: 1, hollow: true });
-    buildInnInterior(F, H);
-    // 門廊
-    const zf = d / 2;
-    for (const s of [-1, 1]) { beam(F, M.beam, V(s * 1.7, 0.35, zf + 1.7), V(s * 1.7, 3.05, zf + 1.7), 0.24); beam(F, M.beam, V(s * 1.7, 2.6, zf + 1.7), V(s * 1.7, 3.05, zf + 1.2), 0.12); }
-    beam(F, M.beam, V(-2.0, 3.05, zf + 1.7), V(2.0, 3.05, zf + 1.7), 0.2);
-    put(M.roof, boxG(4.6, 0.14, 2.25, 0.5, 0.5), at(F, 0, 3.4, zf + 1.0, 0, 0.36, 0));
-    // 長凳、酒桶、柴堆、窗台花箱
-    for (const s of [-1, 1]) { put(M.door, boxG(1.8, 0.08, 0.42, 0.77, 0.38), at(F, s * 3.6, 0.5, zf + 0.45)); for (const k of [-1, 1]) put(M.beam, boxG(0.08, 0.45, 0.36), at(F, s * 3.6 + k * 0.75, 0.25, zf + 0.45)); }
-    for (const [x, z] of [[-5.6, zf + 0.7], [-6.2, zf + 1.4], [5.9, zf + 0.9]]) { const p = toWorld(F, x, 0, z); barrel(p.x, p.z, 0.95); }
-    woodpile(at(F, w / 2 + 0.6, 0, 0, Math.PI / 2), 15);
-    // 暴風雨燈：鐵臂、鐵框玻璃燈、頂蓋；三聲鐘之後點亮（README「鐘響了，燈就亮」）
-    const lx = 2.0, ly = 1.66, lz = zf + 0.62;
-    beam(F, M.iron, V(lx, 2.75, zf), V(lx, 2.75, lz + 0.05), 0.06);
-    beam(F, M.iron, V(lx, 2.25, zf), V(lx, 2.75, lz - 0.25), 0.04);
-    beam(F, M.iron, V(lx, 2.75, lz), V(lx, ly + 0.3, lz), 0.015);
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0xd8c8a8, emissive: 0xffa040, emissiveIntensity: 0, roughness: 0.15, transparent: true, opacity: 0.85 });
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.36, 6), glassMat); glass.position.copy(toWorld(F, lx, ly, lz)); scene.add(glass);
-    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; put(M.iron, boxG(0.025, 0.42, 0.025), at(F, lx + Math.cos(a) * 0.15, ly, lz + Math.sin(a) * 0.15)); }
-    put(M.iron, new THREE.ConeGeometry(0.22, 0.2, 6), at(F, lx, ly + 0.3, lz));
-    put(M.iron, new THREE.CylinderGeometry(0.17, 0.12, 0.06, 6), at(F, lx, ly - 0.21, lz));
-    put(M.iron, new THREE.TorusGeometry(0.06, 0.012, 5, 10), at(F, lx, ly + 0.45, lz));
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0 });
-    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6).scale(1, 1.8, 1), flameMat); flame.position.copy(glass.position); scene.add(flame);
-    const lampLight = new THREE.PointLight(0xffa850, 0, 12, 2); lampLight.position.copy(toWorld(F, lx, ly, lz + 0.3)); scene.add(lampLight);
-    out.stormLamp = { pos: glass.position.clone(), lit: 0 };
-    anim.push((t, ctx) => {
-      const want = ctx.stormPhase && ctx.stormPhase !== 'clear' ? 1 : 0;
-      out.stormLamp.lit += (want - out.stormLamp.lit) * Math.min(1, (ctx.dt || 0.016) * 1.5);
-      const k = out.stormLamp.lit * (0.9 + 0.1 * Math.sin(t * 11) * Math.sin(t * 5.3));
-      glassMat.emissiveIntensity = 3.2 * k; flameMat.opacity = k; lampLight.intensity = 9 * k;
-    });
-  }
+  // ================= 旅店「狼燈亭」（兩層民宿，鐵爪聯隊本部東側）：見 town-inn.js =================
+  buildInn({ OX: 47.6, OZ: 203, RY: -Math.PI / 2, THREE, scene, Y, M, put, T, at, V, boxG, beam, toWorld, spot, roof, chimney, windowAt, wallLantern, signMat, barrel, crate, woodpile, colliders, boxes, anim, rand, uTime, out });
 
   // ================= 民宅（填滿城內，屋頂高低錯落） =================
   const homes = [
     [-29, z0 + 21, Math.PI / 2, 6.5, 7, 0, 2.6, [-1]],
-    [-27.5, z1 - 10, Math.PI / 2, 8, 7, 0, 2.4, [1]],
-    [-14, z1 - 6, Math.PI, 7, 6, 0, 0, [1]],
-    [14, z1 - 6, Math.PI, 7.5, 6, 0, 2.6, [-1]],
-    [28.5, z1 - 10, -Math.PI / 2, 8, 6.5, 0, 0, [1]],
+    [-27.5, ZC - 10, Math.PI / 2, 8, 7, 0, 2.4, [1]],
     [27.5, z0 + 19, -Math.PI / 2, 6.5, 7, 0, 2.5, []],
     [13.5, z0 + 9.5, -Math.PI / 2, 7, 6, 0, 2.2, [1]]
   ];
@@ -872,6 +699,9 @@ export function buildTown(scene, { town, colliders, boxes, anim, rand, uTime }) 
     const p = toWorld(F, w / 2 - 0.6, 0, d / 2 + 0.8); if (rand() < 0.7) barrel(p.x, p.z, 0.85);
     if (rand() < 0.6) { const q = toWorld(F, -w / 2 + 0.7, 0, d / 2 + 0.8); crate(q.x, q.z, 0.7, rand()); }
   }
+
+  // ================= 擴建街區（town-district.js）：西側工匠街、東側市場街、南側公會廣場與住宅區 =================
+  buildDistricts({ THREE, scene, town, Y, M, put, uTime, T, at, V, boxG, beam, toWorld, boxCollider, spot, house, roof, hipRoof, chimney, windowAt, wallLantern, door, barrel, crate, woodpile, signMat, makeFlag, guildBannerTexture, colliders, boxes, anim, rand, out });
 
   // ---------------- 合併網格 ----------------
   const noShadow = new Set([M.cobble, M.glass, M.glassDim, M.lamp, M.paper, M.board, M.formation, M.pane]);

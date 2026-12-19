@@ -5,7 +5,7 @@
 // 存取寄物箱時不會只寫成一邊（重新載入後少一份或多一份素材）。舊版分開的兩筆（f028-craft-v1、f028-stash-v1）
 // 在讀不到新格式時讀進來；之後第一次成功寫入就換成新格式（舊鍵留著不刪，新格式存在時不再讀）。
 // 所有寫入都回傳成功與否，由呼叫端決定要不要更新記憶體、畫面與提示。
-import { CRAFT } from './scent-rules.js';
+import { CRAFT, SHOP } from './scent-rules.js';
 
 export const GOODS_KEY = 'f028-goods-v2';
 export const LEGACY_CRAFT_KEY = CRAFT.storageKey;   // 'f028-craft-v1'
@@ -23,11 +23,19 @@ const store = (ls) => ls ?? tourStore ?? globalThis.localStorage;
 const readJson = (ls, key) => { try { return JSON.parse(store(ls)?.getItem(key) || 'null'); } catch { return null; } };
 const count = (v) => Math.max(0, v | 0);
 
+/** 黑鋼甲冑換來的防具：owned 擁有、worn 穿在身上（只留認得的、不重複、穿的一定是擁有的）。 */
+function cleanGear(raw) {
+  const ok = (k) => Object.prototype.hasOwnProperty.call(SHOP.gear, k);
+  const owned = [...new Set(Array.isArray(raw?.owned) ? raw.owned.filter(ok) : [])];
+  const worn = [...new Set(Array.isArray(raw?.worn) ? raw.worn.filter((k) => owned.includes(k)) : [])];
+  return { owned, worn };
+}
 function cleanCraft(raw) {
-  const st = { inv: MATS(), crafted: false, equipped: false };
+  const st = { inv: MATS(), crafted: false, equipped: false, gear: cleanGear(null) };
   if (raw && raw.inv) {
     for (const k in st.inv) st.inv[k] = count(raw.inv[k]);
     st.crafted = !!raw.crafted; st.equipped = st.crafted && !!raw.equipped;
+    st.gear = cleanGear(raw.gear);
   }
   return st;
 }
@@ -47,7 +55,7 @@ export function loadGoods(ls) {
 /** 背包與寄物箱一起寫成一筆。成功回傳 true；儲存空間不足、無痕模式等寫入例外回傳 false（不丟例外）。 */
 export function saveGoods(craft, stash, ls) {
   try {
-    const rec = { v: 2, craft: { inv: { ...craft.inv }, crafted: !!craft.crafted, equipped: !!craft.equipped }, stash: { ...stash } };
+    const rec = { v: 2, craft: { inv: { ...craft.inv }, crafted: !!craft.crafted, equipped: !!craft.equipped, gear: cleanGear(craft.gear) }, stash: { ...stash } };
     store(ls).setItem(GOODS_KEY, JSON.stringify(rec));
     return true;
   } catch { return false; }
@@ -103,3 +111,30 @@ export const REST_FAIL = '已休息（HP 全滿、氣味洗淨），但進度未
 export const STASH_FAIL = '寄物箱沒有存進去（瀏覽器的儲存空間不足或被封鎖），素材維持原狀，可以再試一次。';
 /** 休息後的提示：只有兩筆都寫成功才說「已記錄」。回傳 [文字, toast 樣式]。 */
 export const restMessage = (r) => (r.ok ? [REST_OK, ''] : [REST_FAIL, 'warn']);
+
+/**
+ * 黑鋼甲冑以物易物並存檔：素材夠才換；先算副本、整筆寫入，成功才套回記憶體（craft.inv、craft.gear 原地更新）。
+ * 回傳 { ok, reason }：reason 'owned'（已經有了）、'short'（素材不夠）、'write'（寫入失敗，數量不變）。
+ */
+export function commitBarter(craft, stash, id, ls) {
+  const item = SHOP.gear[id];
+  if (!item) return { ok: false, reason: 'unknown' };
+  const gear = cleanGear(craft.gear);
+  if (gear.owned.includes(id)) return { ok: false, reason: 'owned' };
+  const inv = { ...craft.inv };
+  for (const [k, n] of Object.entries(item.cost)) { if (count(inv[k]) < n) return { ok: false, reason: 'short' }; inv[k] = count(inv[k]) - n; }
+  const gear2 = { owned: [...gear.owned, id], worn: [...gear.worn, id] };
+  if (!saveGoods({ ...craft, inv, gear: gear2 }, stash, ls)) return { ok: false, reason: 'write' };
+  Object.assign(craft.inv, inv); craft.gear = gear2;
+  return { ok: true };
+}
+/** 穿上／脫下一件已擁有的防具並存檔（寫入失敗時維持原狀）。 */
+export function commitWear(craft, stash, id, on, ls) {
+  const gear = cleanGear(craft.gear);
+  if (!gear.owned.includes(id)) return { ok: false, reason: 'unknown' };
+  const worn = on ? [...new Set([...gear.worn, id])] : gear.worn.filter((k) => k !== id);
+  const gear2 = { owned: gear.owned, worn };
+  if (!saveGoods({ ...craft, gear: gear2 }, stash, ls)) return { ok: false, reason: 'write' };
+  craft.gear = gear2;
+  return { ok: true };
+}

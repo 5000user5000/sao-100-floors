@@ -378,15 +378,19 @@
         hint: '場景會在背景載入；選好語言，按開始才進入 LINK START 登入。', back: '← 回到樓層',
         other: '其他', notesTitle: '最近更新',
         notes: [
+          ['進行中', '莊家 Elias Vane（伊萊亞斯・韋恩）落地、遠景山脊重做、海岸水深色階與邊界過渡、第二城預留區（東北沿岸）。'],
+          ['#604', 'SVG 規劃圖地圖（中英）、外圈遠景融合、生物署名與芽角兔試接。'],
           ['#430', '完整地圖設定與拓撲圖、Demo 效能分級（手機 mobile tier 與 FPS 逐級降檔）。'],
           ['#389', 'jimmy77733 協助 3D 賭場大廳場景與 panel 接入。'],
-          ['#371', '巨大賭場系統：潮汐三籤、確定收入、兌換抗火裝打 Boss。'],
+          ['#371', '沃爾普塔賭場系統：潮汐三籤、確定收入、兌換抗火裝打 Boss。'],
         ],
         docTitle: 'Floor 007 — 常夏賭場與怪物鬥技場 3D Demo（機制原型）', loading: '載入場景模組…' },
       en: { title: 'Main Menu', sub: 'Floor 7 · Eternal-Summer Casino & Monster Colosseum', langLabel: 'Choose language', start: 'Start login',
         hint: 'The scene loads in the background. Pick a language, then press start to enter LINK START login.', back: '← Back to floors',
         other: 'Other', notesTitle: 'Recent updates',
         notes: [
+          ['In progress', 'Banker Elias Vane, rebuilt distant ridgelines, coastal depth shading and boundary transitions, second-city reserve (northeast coast).'],
+          ['#604', 'SVG planning-map (zh/en), distant-scenery fusion, creature credits and bud-hare trial.'],
           ['#430', 'Complete map settings with topology map, plus demo performance tiers (mobile tier and step-down FPS scaling).'],
           ['#389', 'jimmy77733 helped build the 3D casino hall scene and panel integration.'],
           ['#371', 'Grand casino system: tide lots, deterministic income, and fire gear for the boss.'],
@@ -1188,7 +1192,7 @@ function pointBlocked(x, z, pad = 0) { if (hallInside && Math.abs(x - HALL.cx) <
   if (Math.abs(x) < 15.35 && z < -63.65 && z > -92.35 && !(Math.abs(x) < FRONT_STAIR.halfW && z > -66.15)) return true;
   if (colliders.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad)) return true;
   if (boxColliders.some(b => { const dx = x - b.x, dz = z - b.z, co = Math.cos(-b.ry), si = Math.sin(-b.ry); return Math.abs(dx * co - dz * si) < b.hw + pad && Math.abs(dx * si + dz * co) < b.hd + pad; })) return true;
-  return (typeof VILLAGERS !== 'undefined' && VILLAGERS.people.some(n => Math.hypot(x - n.x, z - n.z) < .55 + pad)) || (typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad)) || Math.hypot(x - 6.8, z + 59.5) < .75 + pad; // 情報販子阿爾戈同其他 NPC 一樣有碰撞
+  return (typeof VILLAGERS !== 'undefined' && VILLAGERS.people.some(n => Math.hypot(x - n.x, z - n.z) < .55 + pad)) || (typeof NPCS !== 'undefined' && NPCS.some(n => Math.hypot(x - n.x, z - n.z) < .75 + pad)) || Math.hypot(x - 6.8, z + 59.5) < .75 + pad; // 情報販子Elias Vane同其他 NPC 一樣有碰撞
 }
 let boundaryHintAt = -Infinity;
 function hintMapBoundary() { // 地圖外圍邊界 (r113)：撞界提示，4 秒節流唔刷屏
@@ -2172,11 +2176,11 @@ document.querySelector('.bar').addEventListener('click', (event) => {
 
 
 // ---- 全服共用資產（相對路徑零複製，全部降級保護）----
-// PBR 貼圖、情報商阿爾戈、雕花火盆皆為增強層：載入失敗保留 Canvas 貼圖與程序化幾何，不黑畫面。
+// PBR 貼圖、情報商Elias Vane、雕花火盆皆為增強層：載入失敗保留 Canvas 貼圖與程序化幾何，不黑畫面。
 const sharedFx = { argo: null, argoBaseY: 0, player: null, walkPhase: 0, playerYaw: null };
 if (typeof window !== 'undefined') window.__F007_SHARED__ = { pbr: 0, argo: false, argoBubble: false, braziers: 0, env: 0, player: false, chamberEnv: 0, npcs: 0, collision: 'circle+aabb+springarm', chamber: chamberOpen, chipBoxClaimed };
 
-// 阿爾戈對話氣泡：3D 頭頂座標投影到 2D 螢幕，台詞隨異常聲浪與密室三幕切換。
+// Elias Vane對話氣泡：3D 頭頂座標投影到 2D 螢幕，台詞隨異常聲浪與密室三幕切換。
 // 純 HTML 覆蓋層、零 3D 渲染負擔；走近 18m 內才顯示，鳥瞰／密室／淨景自動隱藏。
 const argoBubbleEl = document.querySelector('#argoBubble');
 const argoHeadPos = new THREE.Vector3();
@@ -2184,12 +2188,12 @@ const argoProjPos = new THREE.Vector3();
 let argoBubbleLine = '';
 let argoBubbleVisible = false;
 function getArgoLine() {
-  if (chamberStory.act >= 4) return '🐭 阿爾戈：幹得漂亮！這份黑幕情報我收下了，300 VC 拿去下注吧！';
-  if (anomaly) return '🐭 阿爾戈：噓…鬣犬毛色不對勁！快去我背後紫水晶或左邊鐵蓋查查看！';
-  if (chamberStory.act >= 1) return '🐭 阿爾戈：密室裡的染色桶與封蠟帳本，證據要湊齊再查扣喔～';
-  if (chips < 100) return '🐭 阿爾戈：籌碼見底就別買情報了。清晨魚市釣魚、草原採藥，零工線先把命續上。';
-  if (bet) return '🐭 阿爾戈：注都下了？對沖消息另計——彩池越熱，我的價越貴。';
-  return '🐭 阿爾戈：想買必勝情報嗎？先注意賠率牌的「異常聲浪」，有黑幕喔～';
+  if (chamberStory.act >= 4) return '🏮 Elias：證據齊了。黑幕情報我收下。300 VC，拿去。慢慢下。';
+  if (anomaly) return '🏮 Elias：噓。鬣犬毛色不對。去我背後紫水晶，或左邊鐵蓋。慢慢查。';
+  if (chamberStory.act >= 1) return '🏮 Elias：密室裡有染色桶與封蠟帳本。證據湊齊，再查扣。';
+  if (chips < 100) return '🏮 Elias：籌碼見底，就別買情報了。清晨魚市釣魚、草原採藥。先把命續上。';
+  if (bet) return '🏮 Elias：注都下了？對沖消息另計。彩池越熱，價越貴。想清楚再加。';
+  return '🏮 Elias：想買情報？先看賠率牌的異常聲浪。潮退了，才看得清。';
 }
 function setArgoBubbleVisible(visible) {
   if (visible === argoBubbleVisible) return;
@@ -2203,7 +2207,7 @@ function updateArgoBubble() {
     return;
   }
   argoHeadPos.copy(sharedFx.argo.group.position);
-  argoHeadPos.y += 1.95; // 阿爾戈身高 1.58m，氣泡錨點略高於頭頂
+  argoHeadPos.y += 1.95; // 角色身高 1.58m，氣泡錨點略高於頭頂
   if (camera.position.distanceTo(argoHeadPos) > 18) {
     setArgoBubbleVisible(false);
     return;
@@ -2612,7 +2616,7 @@ const ECOLOGY = (() => {
 const DISTRICTS = (() => {
   const group = new THREE.Group(); group.name = 'districts'; scene.add(group);
   const defs = [
-    { id: 'casino', name: '🎰 賭場區', desc: '巨大賭場與情報販子，籌碼在這裡流動', color: 0x2456a6,
+    { id: 'casino', name: '🎰 賭場區', desc: '沃爾普塔賭場與情報販子，籌碼在這裡流動', color: 0x2456a6,
       sign: [8.5, -56], signYaw: Math.PI, test: (x, z) => z < -54 && Math.abs(x) < 30 },
     { id: 'market', name: '🏟️ 鬥技場市集', desc: '攤販圍著鬥技場，賠率與貨價一起漲跌', color: 0xc96f3b,
       sign: [14, 44], signYaw: 0, test: (x, z) => Math.hypot(x, z) < 58 && z >= -54 },
@@ -2705,8 +2709,8 @@ function nearestInteract() {
     for (const cp of friendlyAnimals.catPositions) cands.push({ x: cp.x, z: cp.z, r: 2.6, label: '撫摸愛琴海小貓', run: () => { friendlyAnimals.petNearestCat({ x: px, z: pz }); beep(880, .12); } });
     for (const cp of friendlyAnimals.crabPositions) cands.push({ x: cp.x, z: cp.z, r: 3.2, label: '蹲下觀察寄居蟹', run: () => { friendlyAnimals.observeNearestCrab({ x: px, z: pz }); beep(660, .12); } });
     for (const n of NPCS) cands.push({ x: n.x, z: n.z, r: 3.4, label: `與${n.name.split('・')[1]}對話`, run: () => { showNpcLine(n); n.line++; beep(740, .15); } });
-    // 情報販子阿爾戈（賭場階梯旁 6.8,-59.5）：NPC 互動直接跳出情報販子介面，與賭場面板內入口同一介面
-    if (!hallInside) cands.push({ x: 6.8, z: -59.5, r: 3.4, label: '🕵️ 與情報販子阿爾戈對話', run: () => { lifeSkills.openNpcDialogue(); beep(740, .15); } });
+    // 情報販子Elias Vane（賭場階梯旁 6.8,-59.5）：NPC 互動直接跳出情報販子介面，與賭場面板內入口同一介面
+    if (!hallInside) cands.push({ x: 6.8, z: -59.5, r: 3.4, label: '🏮 與 Elias Vane（伊萊亞斯・韋恩）· 落潮先生對話', run: () => { lifeSkills.openNpcDialogue(); beep(740, .15); } });
   }
   let best = null;
   for (const c of cands) {
@@ -2756,7 +2760,7 @@ const colliderDebug = (() => {
 })();
 
 async function loadSharedModels() {
-  // 情報商阿爾戈：賭場階梯旁，呼應「賠率即情報」；待機呼吸微動。
+  // 情報商Elias Vane：賭場階梯旁，呼應「賠率即情報」；待機呼吸微動。
   try {
     const { loadSmartGlb } = await import('../floor-001/glb-rig-loader.js');
     const res = await loadSmartGlb('npc_argo.glb', { targetHeight: 1.58, role: 'npc_argo' });
@@ -2767,7 +2771,7 @@ async function loadSharedModels() {
       sharedFx.argo = res;
       if (typeof window !== 'undefined') window.__F007_SHARED__.argo = true;
     }
-  } catch (err) { console.warn('[floor-007] 阿爾戈載入失敗，場景照常', err); }
+  } catch (err) { console.warn('[floor-007] Elias Vane載入失敗，場景照常', err); }
   // 第二階段 3 位 NPC 共用 glb：逐件降級，失敗保留程序化替身。
   try {
     const { loadSmartGlb } = await import('../floor-001/glb-rig-loader.js');
@@ -3099,7 +3103,7 @@ function updateGuideArrow() {
   const targets = [
     { x: HALL.cx, z: HALL.doorZ, label: '🎰 賭場正門' },
     { x: 0, z: 37.2, label: '🏟️ 鬥技場入口' },
-    { x: 6.8, z: -59.5, label: '🕵️ 情報販子阿爾戈' },
+    { x: 6.8, z: -59.5, label: '🏮 Elias Vane（伊萊亞斯・韋恩）· 落潮先生' },
   ];
   let best = null;
   for (const t of targets) { const d = Math.hypot(t.x - explore.pos.x, t.z - explore.pos.z); if (!best || d < best.d) best = { ...t, d }; }

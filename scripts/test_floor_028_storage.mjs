@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {
   GOODS_KEY, LEGACY_CRAFT_KEY, LEGACY_STASH_KEY, SAVE_KEY,
-  loadGoods, saveGoods, commitTransfer, loadSave, restSave, restMessage, REST_OK, REST_FAIL
+  loadGoods, saveGoods, commitTransfer, commitBarter, commitWear, loadSave, restSave, restMessage, REST_OK, REST_FAIL
 } from '../docs/demos/floor-028/save-store.js';
 
 class FakeStorage {
@@ -104,7 +104,7 @@ test('舊版存檔遷移：素材、逆鬃與箱內物品都保留', () => {
   });
   const g = loadGoods(ls);
   assert.equal(g.migrated, true);
-  assert.deepEqual(g.craft, { inv: { hide: 3, fang: 2, iron: 1, resin: 0 }, crafted: true, equipped: true });
+  assert.deepEqual(g.craft, { inv: { hide: 3, fang: 2, iron: 1, resin: 0 }, crafted: true, equipped: true, gear: { owned: [], worn: [] } });
   assert.deepEqual(g.stash, { hide: 4, fang: 0, iron: 0, resin: 2 });
   assert.ok(saveGoods(g.craft, g.stash, ls));
   const back = loadGoods(ls);
@@ -150,6 +150,31 @@ test('沒有存檔或存檔損毀：loadSave 回傳 null、loadGoods 回傳空�
   const ls = new FakeStorage({ [SAVE_KEY]: '{bad json', [GOODS_KEY]: 'nope' });
   assert.equal(loadSave(ls), null);
   assert.equal(total(loadGoods(ls)), 0);
+});
+
+test('黑鋼甲冑以物易物：素材夠才換、扣素材、穿上，重載後仍在', () => {
+  const ls = new FakeStorage();
+  const g = loadGoods(ls); g.craft.inv.hide = 4; saveGoods(g.craft, g.stash, ls);
+  assert.deepEqual(commitBarter(g.craft, g.stash, 'cuirass', ls), { ok: false, reason: 'short' });
+  assert.deepEqual(commitBarter(g.craft, g.stash, 'mantle', ls), { ok: true });
+  assert.deepEqual(commitBarter(g.craft, g.stash, 'mantle', ls), { ok: false, reason: 'owned' });
+  const r = loadGoods(ls);
+  assert.equal(r.craft.inv.hide, 1); assert.deepEqual(r.craft.gear, { owned: ['mantle'], worn: ['mantle'] });
+  assert.deepEqual(commitWear(r.craft, r.stash, 'mantle', false, ls), { ok: true });
+  assert.deepEqual(loadGoods(ls).craft.gear.worn, []);
+});
+test('以物易物寫入失敗：素材不扣、防具不給', () => {
+  const ls = new FakeStorage();
+  const g = loadGoods(ls); g.craft.inv.hide = 3; saveGoods(g.craft, g.stash, ls);
+  ls.fail.add('*');
+  assert.deepEqual(commitBarter(g.craft, g.stash, 'mantle', ls), { ok: false, reason: 'write' });
+  assert.equal(g.craft.inv.hide, 3); assert.deepEqual(g.craft.gear.owned, []);
+  ls.fail.clear();
+  assert.equal(loadGoods(ls).craft.inv.hide, 3);
+});
+test('存檔裡的防具清單被竄改：不認得的丟掉、沒擁有的不能穿', () => {
+  const ls = new FakeStorage({ [GOODS_KEY]: JSON.stringify({ v: 2, craft: { inv: {}, gear: { owned: ['mantle', 'laser', 'mantle'], worn: ['cuirass', 'mantle'] } }, stash: {} }) });
+  assert.deepEqual(loadGoods(ls).craft.gear, { owned: ['mantle'], worn: ['mantle'] });
 });
 
 console.log(`\n${n} tests passed`);

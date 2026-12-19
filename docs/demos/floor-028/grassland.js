@@ -6,7 +6,7 @@
 // 同材質的地標零件合併成一個網格；灌木、岩石、花穗都是 InstancedMesh。AI-assisted（Claude），human_curator: @clktease。
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt, surfaceAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, SHRINE } from './world.js';
+import { heightAt, surfaceAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, SHRINE, POIS, onBridge } from './world.js';
 import { paintRock, barkTexture, woodTexture, clothTexture, noiseTexture, runeTexture, flameMaterial, pebbleGeometry, canvasTexture } from './paint.js';
 import { addSway, swayUniforms } from './art.js';
 import { T, at, boxG, prep } from './town.js';
@@ -122,9 +122,11 @@ export function buildGrassland(root, { colliders = [], craft = CRAFT } = {}) {
   // 避讓：路、溪、出發點、終點、祠、路標、黑岩高點、採集點、四個地標
   const keepOut = [
     ...Object.values(LANDMARKS).map((l) => [l.pos[0], l.pos[1], 7.5]),
+    ...Object.values(POIS).map((l) => [l.pos[0], l.pos[1], l.r]),
     ...(craft.resinTrees || []).map(([x, z]) => [x, z, 4])
   ];
   const clear = (x, z, road = 3.6, water = WATER_HALF_W + 1.4) => {
+    if (onBridge(x, z, 3)) return false;               // 橋與兩端引道
     if (Math.abs(x) > MAP_HALF - 2 || Math.abs(z) > MAP_HALF - 2) return false;
     if (distToPolyline(x, z, ROAD).d < road || distToPolyline(x, z, STREAM).d < water) return false;
     if (Math.hypot(x - CAMP[0], z - CAMP[1]) < 13 || Math.hypot(x - GOAL[0], z - GOAL[1]) < 7 || Math.hypot(x - SHRINE[0], z - SHRINE[1]) < 11) return false;

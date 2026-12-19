@@ -1,10 +1,10 @@
 ---
 ai_assisted: true
-ai_role: "Codex 核對上游契約、撰寫代理執行指引，新增素材庫導引待人工審閱"
+ai_role: "Codex 核對上游契約、撰寫代理執行指引，補充採用清單與證據分級，待人工審閱"
 human_reviewed: false
 human_curator: "@CyberNovaPixelPulse"
 repository: waterdolphinkiller/sao-100-floors
-verified_main: c744d6e0934add29d8cc666fe09113e79dda578d
+verified_main: f514c751df418955adc4395d57140350dea5e580
 verified_date: 2026-12-19
 verified_scope: "索引與使用端靜態引用，未作全塔實機驗收"
 status: integration_guide
@@ -22,7 +22,7 @@ status: integration_guide
 |---|---|---|---|
 |S01|登入、重入、玩家 ID|可用|docs/shared/link-start-login.js#launchLinkStartLogin|
 |S02|選單、HUD、偏好|可用|docs/shared/aincrad-ui/menu.js#createMenu,settingsPanel,syncSettings,paintVolume,symbol,quality docs/shared/aincrad-ui/menu.css docs/demos/floor-001/interface.css docs/shared/aincrad-hud/README.md docs/shared/aincrad-hud/hud.js#createTouchHud docs/shared/aincrad-hud/hud.css docs/shared/aincrad-hud/layout-prefs.js#loadPrefs,savePrefs,resetPrefs|
-|S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/shared/avatar/README.md docs/shared/avatar/kirito-rig.js#loadKiritoAvatar docs/shared/avatar/kirito-anims.glb docs/shared/avatar/acal-compat.js#resolveClipAlias,visualChoice,createClipCueClock docs/shared/avatar/pose-fallback.js#applyFallbackPose docs/shared/avatar/weapon-profiles.js#getWeaponPreset,ensureAvatarSockets docs/shared/models/rig-loader.js#loadModelFromUrl,autoRigFromUrl,getSmartGltfLoader,SAO_RIG_SPEC,buildAutoSkinnedHumanoid,enhanceNativePbrMaterial docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
+|S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/shared/avatar/README.md docs/shared/avatar/kirito-rig.js#loadKiritoAvatar docs/shared/avatar/kirito-anims.glb docs/shared/avatar/acal-compat.js#resolveClipAlias,visualChoice,createClipCueClock,outfitChoice docs/shared/avatar/catalog.json docs/shared/avatar/catalog.mjs#resolveMotion,selectMotion docs/shared/avatar/clip-data.mjs#CLIP_CATALOG,ONE_SHOT_CLIPS,BARE_HAND_CLIPS docs/shared/avatar/timeline.mjs#timingFor,cueClock docs/shared/avatar/pose-fallback.js#applyFallbackPose docs/shared/avatar/weapon-profiles.js#getWeaponPreset,ensureAvatarSockets docs/shared/models/rig-loader.js#loadModelFromUrl,autoRigFromUrl,getSmartGltfLoader,SAO_RIG_SPEC,buildAutoSkinnedHumanoid,enhanceNativePbrMaterial docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
 |S04|戶外、天空與時鐘|現行+原型|docs/shared/sky/README.md docs/shared/sky/API.md docs/shared/sky/sky-core.js#AincradClock,validatePreset,jstToMs,getStarCatalog,starInfo docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData,loadSkyData,detectQuality docs/shared/sky/presets/index.json docs/shared/sky/sky-preset.schema.json docs/shared/sky/data/bsc5.bin docs/shared/sky/data/eclipses.json docs/shared/sky/data/dome-heights.json|
 |S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js#createAincradCinemaPipeline docs/demos/floor-041/three.module.min.js|
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
@@ -37,6 +37,8 @@ status: integration_guide
 |S16|角色數值、負重、體力、耐久、異常狀態|可用|systems/stats/stats-rules.yaml systems/stats/stats.schema.json systems/stats/README.md rfcs/0010-character-stats-and-stamina.md docs/shared/stats/README.md docs/shared/stats/stats-rules.json docs/shared/stats/stats-core.js#ACTION_IDS,SPEND_ACTIONS,hpMax,strRequired,deriveStats,moveSpeed,actionCost,explainAction,canAct,spend,staminaTick,skillTiming,zeroPolicy,applyWear,repairItem,damageMultFromDurability,armsBlastWear docs/shared/stats/stats-core.d.ts docs/shared/stats/legacy.js#withRules,fromLegacy,LEGACY_PROFILES docs/shared/stats/legacy.d.ts|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
+
+查單層或全塔採用情況可執行 `python3 scripts/integration_adoption.py`。加 `--json` 讀 `floors["032"].checks.S02.paths` 等實際引用鏈，再核對入口和適用性。空白不能推定需重做。詳見 §4 採用清單。
 
 ## 0　先決定能做什麼
 
@@ -89,6 +91,8 @@ status: integration_guide
 
 ### S03　玩家、NPC 外觀、骨架及動畫
 先讀 `systems/characters/README.md` 和 `shared/models/{README.md,manifest.json}`。核對 `assets/models/manifest.yaml` 的 floors_usable、面數、身高、壓縮與授權。共用或自製外觀均可，保留已有角色。主城可沿用 `F1/town-player.js` 的 `await loadTownPlayer()`，掛 `group`，每幀 `updatePose({speed,time,walkPhase,turnBank})`。驗實際回傳、Run／Idle、Chest、backSocket 與回退身分。
+
+**AVATAR 資源查詢**。模型、服裝、表情、裝備、NPC 與動作先查 [清冊](../../docs/shared/avatar/catalog.json) 的 routes、assets、clips。可執行 `node scripts/avatar/find.mjs 鐵匠`。主線用 `avatar@2/Jump` 這類明確鍵。辨識舊碼用 `resolveMotion`，僅在 `selectMotion` 回傳 clip 時交給 `playAction`。查無版本或相容證據時保留原生表現。核對 [限制與驗法](../../docs/shared/avatar/README.md)，執行 `node scripts/avatar/build.mjs` 及 `node --test docs/shared/avatar/tests/*.test.mjs`。
 
 **共用 Avatar v2**。需要共用角色的骨架、持武器與動畫時，先讀 [Avatar 接入說明](../../docs/shared/avatar/README.md)。沿用樓層的 Three.js import map，從 `shared/avatar/kirito-rig.js` 匯入 `loadKiritoAvatar`。呼叫後確認回傳的 `group`，掛入場景並每幀呼叫 `update(dt, {speed, walkPhase, wade, grounded})`。預設主模型與回退模型取自 F001，動畫庫位於 `shared/avatar/kirito-anims.glb`。如需換資產，依說明傳入 `playerUrl`、`animsUrl`、`fallbackUrl`。用現有遊戲入口驗 Idle／Run、裝卸武器、掛點及實際支援的動作，再用 `forceFallback: true` 驗 11 骨回退。離場呼叫 `dispose()` 停止動畫，從場景移除 `group` 並按本層所有權清理資源，重進時確認無殘留。
 
@@ -176,7 +180,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 下列均在 `https://github.com/waterdolphinkiller/sao-100-floors` 下查。Issue 用 `/issues/編號`，PR 用 `/pull/編號`。每次先查目標提交有無檔案、API 和適用決議，認領、PR、原型及主線可用是不同狀態。
 
-- 人形 #334、F060 試接 #384、跨層載入 #326、ACAL PR #385/#406、ACL #286 與已合併的[引用草案](../creature-catalog/README.md)（#394）。現有 Avatar 和跨層載入器見 S03。ACL 管物種、ACAL 管動作、HCS 管人形外觀。依目標提交核對其他人形資產入口。
+- 人形 #334、F060 試接 #384、跨層載入 #326、歷史動作草稿 #385/#406、ACL #286 與已合併的[引用草案](../creature-catalog/README.md)（#394）。現有 Avatar 和跨層載入器見 S03。ACL 管物種、AVATAR 提供人形動作與選用資料、HCS 管人形外觀。依目標提交核對其他人形資產入口。
 - 體能 #315（共用模組見 S16）、鍵鼠 #297、存檔 #386、終局 #387、Cardinal PR #405（RFC-0007 草案）。決議中已明確的資料保護與焦點要求仍適用；未定案的公式、鍵表、資料欄位和網路協定不自動採用。
 - 新討論 #409 物品索引、#410 物價、#411 商店、#412 製作、#413 生活技能、#414 任務日誌（可用實作見 S15）、#415 探索地圖、#416 互動物件、#417 旅館與店員。依 X02、X04–X06 查現有規範與本層實作，保留可替換接點，不發明跨層套件。
 - 版本更新時比較本文 SHA 與目標 SHA 的 `docs/shared/`、`docs/demos/floor-001/`、`docs/sao-vfx.js`、`systems/`、`rfcs/`、`templates/`、手冊、Gold、貢獻指南、CI 與實際入口。對新增模組補觸發條件、檔案、匯出、狀態、驗法及替代路徑。對破壞性變更列舊新行為、受影響入口、過渡期和回退法，重測後才更新基準。不得把舊證據換上新 SHA。
@@ -189,6 +193,28 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 4. 共用模組作者用 `python3 scripts/integration_impact.py docs/shared/aincrad-ui/menu.js` 查受影響樓層（替換為實際路徑，可多個）。不給路徑列全塔相依，`--json` 供工具讀取，`--base <提交>` 比對該提交和 HEAD 的已提交變更。PR 的 CI 用合併結果與第一個父提交比較，主線列全表。樓層作者依清單從入口重測，破壞性變更由模組作者說明遷移與回退，維護者審查。
 5. 報告從 `docs/demos/floor-NNN/index.html` 追同層 HTML 連結、相對路徑、簡單 import map、字面量 import 和樣式表。列出的樓層包含來源層自身（若有引用）。缺檔、跨模組具名引用漏登、共用區改動未同步索引列提醒。內部同目錄引用不要求公開。僅看目前檔案樹，刪除引用後的舊使用者、運算網址、外部套件、執行期分支和素材載入需另查。另列 `source_hints`，只表示 `floors/floor-NNN/` 程式或建置腳本出現共用路徑字串，例如 F032 手機版 HUD。改動後查是否須重新打包，不併入網頁載入數。靜態可達不代表已啟用，空清單也不能證明可安全刪除。
+
+### 採用清單與證據分級
+
+從 `floors/INDEX.md` 讀樓層，按本頁 S 表建立欄位。X 表是跨系統檢查，另列代號。每層從 `docs/demos/floor-NNN/index.html` 追到的子頁歸回該層。缺入口先檢查稀疏簽出；沒有主入口的層不計入採用統計。沿用影響報告的掃描限制。
+
+|證據|適用範圍|判讀|
+|---|---|---|
+|L0|系統|已登記。本輪未取得模組測試通過紀錄。|
+|L1|模組|加 `--test-modules` 在可信版本用 Node 22 執行探索、任務日誌、數值的純程式測試。限列出的套件，失敗或跳過列提醒。|
+|L2|層與系統|從入口可達至少一個已登記具名匯出的執行模組。只計一次，含來源樓層自身。範例、型別、合成工具、單獨 CSS、底層 Three.js 與打包線索均不算。|
+|L3|入口情境|§6 同版本隔離或真人操作紀錄，確認透過共用模組或轉接生效。|
+|L4|入口情境|同時附本次回歸案例和各自的通過證據。只限所列案例。|
+
+模組測試和入口證據各自記錄。例：S02 的選單和 HUD 可分別由 `paths` 和 `source_hints` 追查；一項有引用不代表另一項生效。只追到樣式、只有資料契約、未找到或可能有自製替代時保留待查。每層的 `next` 優先列失效、已確認的接入缺口，再核對打包、樣式與引用，並未自動判定樓層違規。
+
+PR 與 main 驗證會在 Actions 摘要列矩陣，`integration-adoption` 產物保留 JSON 14 天。預設不匯入外部驗收紀錄。可在本機加 `--output 新檔路徑` 同時保留 JSON。報告放在工作樹外；有未提交變更時版本為空，不能套用實測證據。
+
+**匯入驗收紀錄**　可重複加 `--evidence 報告.json`，沿用 §6 格式。先由驗收者彙整為每層每個 S 一筆主入口結論，子情境寫入證據。上限依所有適用情境共同通過的範圍，仍有反例時保留 FAIL。工具只核對結構，不會開啟或認證證據檔。
+
+- `floor` 用三位數字字串，`target_sha` 必須是乾淨工作樹的完整 HEAD，`entry` 用主入口倉庫相對路徑。每筆附 `location`、`expected`、`observed` 與非空字串陣列 `evidence`。不同版本、重複結論或錯誤入口須先釐清。
+- PASS 的 `evidence_kind` 限隔離執行或真人。直接共用或轉接的 `source` 用 S 表模組路徑（不帶匯出名）；另加 `regression` 物件以案例名稱對應通過紀錄位置。自訂等價功能另列，不計共用採用。FAIL、N/A 分別列失效、不適用。
+- 尚未接入用 PENDING 且 `method` 為未接。只有 `applicable: true`、`compatible: true`、`equivalent: false` 同時明確，且已有可用模組、無衝突的引用或打包線索才建議試接。其他 PENDING 保留自動掃描結果。
 
 ## 5　交付檢查
 
