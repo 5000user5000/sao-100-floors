@@ -33,9 +33,10 @@ export function createInteractTargets({ margin = 0.5, range = 2, blocked = () =>
     return held && best.distance > held.distance - margin ? held : best;
   }
   function set(next) {
-    const before = current?.id ?? null, after = next?.id ?? null;
+    const before = view();
     current = next;
-    if (before !== after) for (const fn of listeners) fn(view());
+    const after = view();
+    if (before?.id !== after?.id || before?.prompt !== after?.prompt) for (const fn of listeners) fn(view());
   }
   const view = () => current ? { id: current.id, prompt: current.prompt ?? '' } : null;
 
@@ -57,13 +58,14 @@ export function createInteractTargets({ margin = 0.5, range = 2, blocked = () =>
     dispatch(e) {
       if (e?.id !== 'world.interact') return 'unsupported';
       if (blocked() || spent || !current) return 'rejected';
-      if (e.target !== undefined && e.target !== current.id) return 'rejected';
+      // target 必須明確等於目前目標；省略、undefined、null 一律拒絕。
+      if (typeof e.target !== 'string' || e.target !== current.id) return 'rejected';
       if (!ready(current)) return 'rejected';
       spent = true;
       current.use?.({ id: current.id, time: e.time });
       return 'accepted';
     },
-    /** 目前目標換了（包含變成沒有）時通知：fn({id, prompt} | null)。回傳取消函式。 */
+    /** 目前目標換了（包含變成沒有）或同一目標的提示文字改變時通知：fn({id, prompt} | null)。回傳取消函式。 */
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     /** 離場或開啟對話時清掉目標。 */
     clear() { set(null); },

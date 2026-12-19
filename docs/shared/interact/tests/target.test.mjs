@@ -99,3 +99,48 @@ test('超出距離、不可用與 clear 時沒有目標，通知只在換目標�
   assert.deepEqual(seen, ['lever', null]);
   assert.equal(pick.dispatch({ id: 'move.forward', phase: 'start' }), 'unsupported');
 });
+
+test('省略、undefined、null 的 target 一律拒絕且不呼叫 use()', () => {
+  const { used, at } = scene();
+  const pick = createInteractTargets();
+  pick.update(at(1));
+  assert.equal(pick.current.id, 'chest');
+  assert.equal(pick.dispatch({ id: 'world.interact', phase: 'fire' }), 'rejected');
+  assert.equal(pick.dispatch({ id: 'world.interact', phase: 'fire', target: undefined }), 'rejected');
+  assert.equal(pick.dispatch({ id: 'world.interact', phase: 'fire', target: null }), 'rejected');
+  assert.deepEqual(used, []);
+});
+
+test('觸控按下時選中門，放開前換成寶箱或清除目標，舊事件不啟動任何物件', () => {
+  for (const change of ['switch', 'clear']) {
+    const { used, at } = scene();
+    const pick = createInteractTargets();
+    pick.update(at(0));
+    const target = pick.getInteractTarget();
+    assert.equal(target, 'door');
+    if (change === 'switch') { pick.update(at(1.2)); assert.equal(pick.current.id, 'chest'); }
+    else pick.clear();
+    assert.equal(pick.dispatch({ id: 'world.interact', phase: 'fire', target }), 'rejected', change);
+    assert.deepEqual(used, [], change);
+  }
+});
+
+test('拒絕錯誤事件後同一輪仍可接受一次正確目標，重複觸發才被拒絕', () => {
+  const { used, at } = scene();
+  const pick = createInteractTargets();
+  pick.update(at(0));
+  assert.equal(pick.dispatch({ id: 'world.interact', phase: 'fire' }), 'rejected');
+  assert.equal(pick.dispatch({ id: 'world.interact', phase: 'fire', target: 'chest' }), 'rejected');
+  assert.equal(pick.dispatch({ id: 'world.interact', phase: 'fire', target: 'door' }), 'accepted');
+  assert.equal(pick.dispatch({ id: 'world.interact', phase: 'fire', target: 'door' }), 'rejected');
+  assert.deepEqual(used, ['door']);
+});
+
+test('同一物件的提示文字改變時也通知 onChange', () => {
+  const pick = createInteractTargets(), seen = [];
+  pick.onChange(v => seen.push(v && `${v.id}:${v.prompt}`));
+  pick.update([{ id: 'door', distance: 1, prompt: '開門' }]);
+  pick.update([{ id: 'door', distance: 1, prompt: '開門' }]);
+  pick.update([{ id: 'door', distance: 1, prompt: '關門' }]);
+  assert.deepEqual(seen, ['door:開門', 'door:關門']);
+});
