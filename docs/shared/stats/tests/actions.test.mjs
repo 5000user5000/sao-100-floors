@@ -683,3 +683,94 @@ describe('hand-built derived stats', () => {
     near(S.spend(st, 'just_parry', d, R).state.sp, 60);
   });
 });
+
+describe('load is counted in whole grams: order never matters, tier boundaries are exact', () => {
+  const pack = (weight_kg) => ({ slot: 'pack', weight_kg });
+  const perms = (a) => a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p]));
+  const sig = (d) => JSON.stringify([d.load_kg, d.load_tier, d.iframe_s, [...d.locks].sort()]);
+
+  test('Lv.21, 23.4 kg of 26 kg: all 6 orders give heavy', () => {
+    const results = new Set(perms([0.35, 1.05, 22]).map((g) => sig(S.deriveStats({ level: 21, gear: g.map(pack) }, R))));
+    assert.equal(results.size, 1);
+    assert.equal(S.deriveStats({ level: 21, gear: [0.35, 22, 1.05].map(pack) }, R).load_tier, 'heavy');
+  });
+
+  test('Lv.48, six items summing to exactly 90% (28.8 of 32 kg): all 720 orders give heavy, dodge allowed', () => {
+    const items = [0.35, 1.05, 2.2, 3.3, 7.1, 14.8];
+    const all = perms(items);
+    assert.equal(all.length, 720);
+    const results = new Set(all.map((g) => sig(S.deriveStats({ level: 48, gear: g.map(pack) }, R))));
+    assert.equal(results.size, 1);
+    const d = S.deriveStats({ level: 48, gear: items.map(pack) }, R);
+    assert.equal(d.carry_capacity_kg, 32);
+    assert.equal(d.load_tier, 'heavy');
+    assert.equal(S.canAct(fresh(d), 'dodge', d, R), true);
+  });
+
+  test('Lv.12, 21.51 kg of 23.9 kg is exactly 90%: heavy, not overloaded', () => {
+    const d = S.deriveStats({ level: 12, gear: [pack(21.51)] }, R);
+    assert.equal(d.load_tier, 'heavy');
+    assert.ok(d.iframe_s > 0);
+  });
+
+  test('every level 1-135, every boundary: exactly on it stays, 1 g over moves up, also when split over 3 items', () => {
+    const order = R.load_tiers.map((t) => t.id);
+    let checked = 0;
+    for (let level = 1; level <= 135; level++) {
+      const capG = Math.round(S.deriveStats({ level }, R).carry_capacity_kg * 1000);
+      R.load_tiers.slice(0, -1).forEach((t, i) => {
+        const edgeG = Math.floor(t.max_ratio * capG + 1e-6);
+        for (const [g, want] of [[edgeG - 1, i], [edgeG, i], [edgeG + 1, i + 1]]) {
+          const a = Math.floor(g / 3), b = Math.floor(g / 3), c = g - a - b;
+          for (const gear of [[pack(g / 1000)], [pack(a / 1000), pack(b / 1000), pack(c / 1000)]]) {
+            const tier = S.deriveStats({ level, gear }, R).load_tier;
+            assert.ok(order.indexOf(tier) === want || (g === edgeG - 1 && order.indexOf(tier) <= want), `Lv.${level} ${g} g: ${tier}`);
+            checked++;
+          }
+        }
+      });
+    }
+    assert.ok(checked >= 135 * 4 * 3 * 2);
+  });
+});
+
+describe('zero-weight weapons and overflow', () => {
+  const zero = (modifiers = {}) => ({ slot: 'main_hand', weight_kg: 0, durability: 2, durability_max: 2, modifiers });
+  test('a 0 kg main hand counts as 1 g: attack speed stays finite and in range', () => {
+    for (const gear of [[zero()], [zero({ attack_speed_mult: 0 })], [zero(), { slot: 'accessory', weight_kg: 0, modifiers: { attack_speed_mult: 0 } }]]) {
+      const a = lv1(gear).attack_speed_mult;
+      assert.ok(a >= R.attack_speed.min && a <= R.attack_speed.max, String(a));
+    }
+    assert.equal(lv1([zero()]).attack_speed_mult, R.attack_speed.max);
+    assert.equal(lv1([zero({ attack_speed_mult: 0 })]).attack_speed_mult, R.attack_speed.min);
+  });
+  test('broken and then repaired: both derive', () => {
+    const broken = S.applyWear(zero({ attack_speed_mult: 0 }), { kind: 'weapon_guard', heavy: true, env_mult: 100 }, R, { mode: 'explore' });
+    assert.equal(broken.broken, true);
+    assert.ok(Number.isFinite(lv1([broken]).attack_speed_mult));
+    const { item } = S.repairItem(broken, R);
+    assert.equal(lv1([item]).attack_speed_mult, R.attack_speed.min);
+  });
+  test('Arms Blast with 0 kg weapons on either or both sides: a finite whole number', () => {
+    const hit = { angle_deg: 0, timing_ms: 0, is_skill: false, enemy_weapon_breakable: true };
+    for (const [my, en] of [[0, 0], [0, 2], [2, 0]]) {
+      const w = S.armsBlastWear({ ...hit, my_weapon_kg: my, enemy_weapon_kg: en }, R);
+      assert.ok(Number.isInteger(w) && w >= 0, `${my}/${en}: ${w}`);
+    }
+  });
+  test('finite modifiers that overflow a total: a clear error that names the field', () => {
+    assert.throws(() => lv1([{ slot: 'accessory', weight_kg: 0, modifiers: { sp_max_mult: 1e308 } }, { slot: 'accessory', weight_kg: 0, modifiers: { sp_max_mult: 1e308 } }]), /deriveStats: sp_max = Infinity .*overflows/);
+  });
+});
+
+describe('carry.min_kg that is not 1 kg', () => {
+  for (const min_kg of [0.004, 0.015, 0.125, 0.01, 1]) {
+    test(`min_kg ${min_kg}: capacity is > 0 and never below min_kg`, () => {
+      const rules = { ...R, carry: { ...R.carry, min_kg } };
+      const d = S.deriveStats({ level: 1, gear: [{ slot: 'accessory', weight_kg: 1, modifiers: { carry_kg: -22 } }, { slot: 'pack', weight_kg: 5 }] }, rules);
+      assert.ok(d.carry_capacity_kg > 0 && d.carry_capacity_kg >= min_kg, String(d.carry_capacity_kg));
+      assert.ok(Number.isFinite(d.load_ratio));
+      assert.equal(d.load_tier, 'over_cap');
+    });
+  }
+});

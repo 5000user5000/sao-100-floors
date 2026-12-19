@@ -11,6 +11,10 @@ export const SPEND_ACTIONS = Object.freeze(['attack', 'heavy_attack', 'skill', '
 
 export const hpMax = (L) => Math.round(342 + (L - 1) * 128.356 + Math.pow(L - 1, 1.52) * 5.8);   // CORE_MECHANICS §2 (#444)
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+// Weights are counted in whole grams, so a sum never depends on the order of the gear list and a tier boundary is exact.
+const grams = (kg) => Math.round(kg * 1000);
+// a weight used as a divisor (weapon factor, Arms Blast ratio) is at least 1 g, so a 0 kg item never divides by zero
+const MIN_DIVISOR_KG = 0.001;
 
 export function strRequired(item, rules) {
   if (item.str_required != null) return item.str_required;
@@ -41,17 +45,20 @@ export function deriveStats(input, rules) {
   // (negative HP or capacity, a cost multiplier that refunds, a ratio that is not a number).
   const STR = Math.max(0, B.base_str + Math.floor(B.str_per_level * (level - 1)) + add('str'));
   const AGI = Math.max(0, B.base_agi + Math.floor(B.agi_per_level * (level - 1)) + add('agi'));
-  // capacity never drops below carry.min_kg: a lower capacity can only raise the load ratio, never unlock dodge or sprint
-  const capacity = Math.max(R.carry.min_kg, R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg'));
-  const load = gear.reduce((s, g) => s + Math.max(0, g.weight_kg || 0) * (g.qty || 1), 0);
-  const ratio = load / capacity;
-  const tier = R.load_tiers.find((t) => ratio <= t.max_ratio) || R.load_tiers.at(-1);
+  // capacity never drops below carry.min_kg (rounded up to a whole gram): a lower capacity can only raise the load ratio,
+  // never unlock dodge or sprint
+  const capG = Math.max(Math.ceil(R.carry.min_kg * 1000 - 1e-9), 1,
+    grams(R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg')));
+  const loadG = gear.reduce((s, g) => s + grams(Math.max(0, g.weight_kg || 0)) * (g.qty || 1), 0);
+  // exact boundary: load <= max_ratio x capacity, with a tolerance far below one gram for the float product
+  const tier = R.load_tiers.find((t) => loadG <= t.max_ratio * capG + 1e-6) || R.load_tiers.at(-1);
+  const capacity = capG / 1000, load = loadG / 1000, ratio = loadG / capG;
 
   // a broken or shattered main-hand weapon no longer sets attack speed (it counts as bare-handed), but still weighs
   const weapon = working.find((g) => g.slot === 'main_hand');
   let atk = 1 + A.agi_max_bonus * AGI / (AGI + A.agi_half);
   if (weapon) {
-    atk *= Math.pow(A.weight_ref_kg / weapon.weight_kg, A.weight_exp);
+    atk *= Math.pow(A.weight_ref_kg / Math.max(MIN_DIVISOR_KG, weapon.weight_kg || 0), A.weight_exp);
     const req = strRequired(weapon, R);
     if (STR < req) atk *= A.under_str_floor + (1 - A.under_str_floor) * (STR / req);
   }
@@ -71,7 +78,7 @@ export function deriveStats(input, rules) {
   const out = {
     str: STR, agi: AGI,
     hp_max: Math.max(1, Math.round(hpMax(level) + add('hp_max_add'))),   // a whole number, at least 1
-    carry_capacity_kg: +capacity.toFixed(2), load_kg: +load.toFixed(2),
+    carry_capacity_kg: capacity, load_kg: load,   // whole grams, so never rounded below carry.min_kg
     load_ratio: +ratio.toFixed(3), load_tier: tier.id,
     move_mult: Math.max(0, tier.move_mult * mul('move_mult')),
     roll_distance_mult: tier.roll_distance_mult, iframe_mult: tier.iframe_mult,
@@ -85,9 +92,10 @@ export function deriveStats(input, rules) {
     locks: [...locks],
     lock_sources,
   };
-  // after the clamps only a non-finite input (a NaN or Infinity modifier or weight) can get here
+  // Totals get the floors above. If a value is still not finite (a NaN or Infinity input, or finite modifiers so large
+  // that a product overflows), refuse the output and name the field.
   for (const [k, v] of Object.entries(out)) {
-    if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`deriveStats: ${k} = ${v} (check gear weights and modifiers)`);
+    if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`deriveStats: ${k} = ${v} (a weight or modifier is not finite, or so large that a total overflows)`);
   }
   return out;
 }
@@ -346,5 +354,6 @@ export function armsBlastWear(hit, rules) {
   if (B.normal_attacks_only && hit.is_skill) return 0;
   if (B.breakable_only && !hit.enemy_weapon_breakable) return 0;
   if (Math.abs(hit.angle_deg) > B.angle_deg + (B.angle_tolerance_deg ?? 0) || hit.timing_ms > B.window_ms) return 0;
-  return Math.round(B.base_wear * clamp(hit.my_weapon_kg / hit.enemy_weapon_kg, B.weight_ratio_min, B.weight_ratio_max));
+  const ratio = Math.max(MIN_DIVISOR_KG, hit.my_weapon_kg || 0) / Math.max(MIN_DIVISOR_KG, hit.enemy_weapon_kg || 0);   // 0 kg counts as 1 g
+  return Math.round(B.base_wear * clamp(ratio, B.weight_ratio_min, B.weight_ratio_max));
 }

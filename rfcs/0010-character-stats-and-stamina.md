@@ -109,7 +109,9 @@ affects:
 負重比 load_ratio    = load_kg / capacity_kg
 ```
 
-裝備與狀態的加減值合計後才夾限，所以疊加或損壞怎麼組合都不會出現不合理的結果：負重上限至少 `carry.min_kg`（上限再低只會讓負重比變高，不會解除超重）、HP 上限是至少 1 的整數（`hp_max_add` 只收整數）、STR／AGI 至少 0、SP 上限至少 1、移速與消耗倍率至少 0（消耗不會變成回補）。
+重量和上限都換算成整數公克再加總、比較，所以同一組物品不管排列順序如何都落在同一檔，正好在分界上（例如正好 90%）算較輕的那一檔。
+
+裝備與狀態的加減值合計後會套用下限，所以疊加或損壞怎麼組合都不會出現不合理的結果；若計算後仍有非有限值（輸入本身不是有限數字，或有限倍率大到合計溢位），`deriveStats` 會指出欄位並拒絕輸出。下限是：負重上限至少 `carry.min_kg`（上限再低只會讓負重比變高，不會解除超重）、HP 上限是至少 1 的整數（`hp_max_add` 只收整數）、STR／AGI 至少 0、SP 上限至少 1、移速與消耗倍率至少 0（消耗不會變成回補）。
 
 | 等級 | `load_ratio` | 移速 | 翻滾距離 | 無敵時間倍率 | 體力消耗 | 體力回復 | 限制 |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
@@ -121,7 +123,7 @@ affects:
 
 **閃避無敵時間**（定案區間；0.30 秒與重裝 0.24 秒是本提案推算的值，實測再調）：`dodge_iframe.base_s` 0.30 秒 × `iframe_mult`，但沒有被鎖住閃避的等級最少 `min_s` 0.20 秒；輕裝 0.33 秒對齊[技術手冊](../TECH_STACK_AND_ENGINE_MANUAL.md) §6「輕裝大衣翻滾享有 0.33 s 無敵幀」。一般重裝不壓得過死（維持 0.20–0.33 秒），超載直接不能閃避（含後撤）。`deriveStats()` 輸出 `iframe_s`；動畫怎麼配合仍屬戰鬥規格。
 
-- 一般情況下系統**拒絕拾取或裝備**會超出上限的物品；`over_cap` 只會因任務貨物這種「不能拒絕的重量」出現。（這是本提案的設計，不是引用原著。）
+- 一般拾取或裝備時，系統會**拒絕**超出上限的操作。不可拒絕的任務貨物、裝備損壞或增益結束導致容量下降時，角色仍可能進入 `over_cap`。（這是本提案的設計，不是引用原著。）
 - 數字感覺：Lv.1 起始（劍 1.4 kg＋布甲 2.4 kg＋20 瓶藥水 6 kg）＝ 9.8 / 21.5 kg，**標準**。Lv.100（STR 158）上限 43.7 kg，穿重甲＋塔盾＋戰錘（18.8 kg）仍是標準。
 - **樓層體重**：第 11 層吊橋的承重判定「玩家體重＋裝備＋貨物」由樓層自己加上體重，共用模組只提供 `load_kg`。
 
@@ -394,6 +396,8 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 
 ```js
 export const hpMax = (L) => Math.round(342 + (L - 1) * 128.356 + Math.pow(L - 1, 1.52) * 5.8);   // CORE_MECHANICS §2（#444）
+const grams = (kg) => Math.round(kg * 1000);   // 重量一律換成整數公克
+const MIN_DIVISOR_KG = 0.001;                  // 當分母的重量至少 1 g，0 kg 武器不會除以零
 
 export function deriveStats(input, rules) {
   if ('str' in input || 'agi' in input) throw new Error('沒有自由配點（#444）');
@@ -410,14 +414,17 @@ export function deriveStats(input, rules) {
   // 合計後的數值在算出的地方就夾限：裝備、狀態、損壞怎麼組合都不會出現負 HP、負上限或會回補的消耗倍率
   const STR = Math.max(0, B.base_str + Math.floor(B.str_per_level * (level - 1)) + add('str'));
   const AGI = Math.max(0, B.base_agi + Math.floor(B.agi_per_level * (level - 1)) + add('agi'));
-  const capacity = Math.max(R.carry.min_kg, R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg'));   // 上限再低也不會解除超重
-  const load = gear.reduce((s, g) => s + Math.max(0, g.weight_kg || 0) * (g.qty || 1), 0);
-  const tier = R.load_tiers.find((t) => load / capacity <= t.max_ratio) || R.load_tiers.at(-1);
+  // 重量用整數公克加總，與排列順序無關；分界比較精確（正好 90% 算 heavy）
+  const capG = Math.max(Math.ceil(R.carry.min_kg * 1000 - 1e-9), 1,
+    grams(R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg')));   // 上限再低也不會解除超重
+  const loadG = gear.reduce((s, g) => s + grams(Math.max(0, g.weight_kg || 0)) * (g.qty || 1), 0);
+  const tier = R.load_tiers.find((t) => loadG <= t.max_ratio * capG + 1e-6) || R.load_tiers.at(-1);
+  const capacity = capG / 1000, load = loadG / 1000;
 
   const weapon = working.find((g) => g.slot === 'main_hand');      // 損壞的主手武器當作空手
   let atk = 1 + A.agi_max_bonus * AGI / (AGI + A.agi_half);
   if (weapon) {
-    atk *= Math.pow(A.weight_ref_kg / weapon.weight_kg, A.weight_exp);
+    atk *= Math.pow(A.weight_ref_kg / Math.max(MIN_DIVISOR_KG, weapon.weight_kg || 0), A.weight_exp);   // 0 kg 當 1 g
     const req = strRequired(weapon, R);
     if (STR < req) atk *= A.under_str_floor + (1 - A.under_str_floor) * (STR / req);
   }
