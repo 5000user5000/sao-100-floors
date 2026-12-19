@@ -551,6 +551,7 @@ import { createAghyellrBoss, buildAegeanBackdrop } from './boss-aghyellr.js';
 import { TOWER_TOP, toTowerLocal, clampToDeck, towerBehindPillar, createTowerArena, createFader } from './tower-arena.js';
 import { buildFriendlyAnimals } from './friendly-animals.js';
 import { buildDistant } from './distant.js';
+import { createBootMarks } from './boot-marks.js';
 import { buildSecondCity, buildPortal, buildFerryBoat, secondCityHeightAt, inSecondCityWalkable, CITY2_COLLIDERS, CITY2_LOOKOUT, CITY2_PORTAL, MAIN_PORTAL, MAIN_PORT, CITY2_PORT } from './second-city.js'; // 外圈遠景融合層（與地圖同源 blockout）
 import { buildBudHares } from './bud-hare.js'; // 芽角兔（生物庫試接包，懶載入）
 import { buildTerrain, ALLEYS, OUTER_HOUSES } from './terrain.js';
@@ -561,7 +562,9 @@ import { initSharedProps } from './shared-props.js';
 import { resolveSpatialHit, autoFaceYaw, dodgeVector, attackMoveFactor, dragonPush, clearInput, attachWeaponToRightHand, createInputBuffer, parryGrade, hitFeedback } from './combat-feel.js';
 import { createHitFeel, feelFromBossEvent } from './hit-feel.js';
 import { resolveSwingLock } from './soft-lock.js';
-window.__F007_LOADING__?.mark('modules-loaded');
+const bootMarks = createBootMarks(window.__F007_LOADING__?.t0);
+window.__F007_BOOT_MARKS__ = bootMarks;
+bootMarks.mark('modules-loaded');
 window.__F007_LOADING__?.stage('modules', '建立沃爾普塔場景…');
 
 
@@ -758,16 +761,16 @@ buildBakedArchitecture(THREE, scene, createGeometryBaker); // baker 手刻：石
 buildLifeProps(THREE, scene, createGeometryBaker); // 生活小物：窗框／花盆／門階／曬衣繩／牆腳污漬（烘焙合併）
 buildTerrainTerraces(THREE, mat, mesh, scene, createGeometryBaker); // 三層高差：護岸石階＋台地環＋賭場台階
 // 地形場：脊線→排水→沉積→裂縫，heightAt 單一真相源；核心台地壓平不動玩法。
-window.__F007_LOADING__?.mark('buildTerrain-start');
+bootMarks.mark('buildTerrain-start');
 const terrainFx = buildTerrain(THREE, scene, {
   eco: ecoMode,
   debugField: new URLSearchParams(location.search).get('terrain'),
 });
-window.__F007_LOADING__?.mark('buildTerrain-end');
+bootMarks.mark('buildTerrain-end');
 window.__f007Terrain = terrainFx; // 驗收用：seed／heightAt／stats
 // 第二城（維護者拍板擴可走世界）：梯田山城＋盤山路＋傳送門/渡船雙向；instanced 合批，calls 增量小。
 const secondCity = buildSecondCity(THREE, scene, { eco: ecoMode, mainHeightAt: terrainFx.heightAt });
-window.__F007_LOADING__?.mark('secondCity-end');
+bootMarks.mark('secondCity-end');
 const mainPortal = buildPortal(THREE, MAIN_PORTAL.x, 0.4, MAIN_PORTAL.z, Math.PI / 2); // 出生點東側，不擋出生朝向/移動
 scene.add(mainPortal);
 { // 主城南岸港口：碼頭西伸入海灣（出生棧道西側，不擋出生）＋渡船停泊
@@ -3312,7 +3315,7 @@ function animate() {
   lighting.render();
   if (!firstFrameReported) { // 第一幀真的畫出來才收 loading 畫面，下一幀淡出免閃爍
     firstFrameReported = true;
-    window.__F007_LOADING__?.mark('first-frame'); window.__F007_LOADING__?.mark('interactive');
+    bootMarks.mark('first-frame'); bootMarks.mark('interactive');
     requestAnimationFrame(() => window.__F007_LOADING__?.done());
   }
   if (++perfFrameNo % 30 === 0) { perfSnap = frameStats.snapshot(); if (hallInside) sweepOutdoorHidden(); } // 統計每 30 幀算一次，量測不拖效能
@@ -3333,7 +3336,7 @@ function animate() {
     longFrames: perfSnap.longCount ?? 0, longMaxMs: perfSnap.longMaxMs ?? null, longTotalMs: perfSnap.longTotalMs ?? 0,
     longtask: { ...longtaskStats },
     programs: renderer.info.programs?.length ?? null,
-    timeline: { ...(window.__F007_LOADING__?.marks || {}), firstFrameMs: window.__F007_LOADING__?.firstFrameMs ?? null },
+    timeline: { ...bootMarks.timeline(), firstFrameMs: window.__F007_LOADING__?.firstFrameMs ?? null },
     perfHudOn: document.body.classList.contains('perf'),
     diag: perfMergeStats.before, diagAfter: perfMergeStats.after,
     merged: `${perfMergeStats.mergedMeshes}->${perfMergeStats.mergedCells}`, instanced: `${perfMergeStats.instancedMeshes}->${perfMergeStats.instancedCells}`,

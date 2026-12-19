@@ -956,7 +956,7 @@ export function createCasinoHall(THREE, opts = {}) {
     group.traverse(m => { if (m.isMesh) m.castShadow = false; if (m.userData?.ecoHide) m.visible = false; });
     flickers.forEach((f, i) => { if (i > 0) f.light.visible = false; });
   }
-  // 靜態合批（沿用室外 perfMergeStats 同邏輯）：大廳延後建立、室外合批跑時不存在，
+  // 靜態合批（沿用室外 perfMergeStats 同邏輯；BufferGeometry 手工合併本地化，不依賴 CDN BufferGeometryUtils）：大廳延後建立、室外合批跑時不存在，
   // 故在此對 hall group 跑同判準。依 (material, castShadow, receiveShadow, 屬性簽名) 分組，
   // 幾何烘進 group 本地座標合併。排除：NPC、spinners、rouletteBall、sprites（非 Mesh）、
   // instanced、多材質、透明（保排序）、shader 材質、隱藏件。colliders/interactables 為座標式，不受影響。
@@ -971,13 +971,15 @@ export function createCasinoHall(THREE, opts = {}) {
     group.traverse(o => {
       if (o.isMesh && o.visible) mergeStats.before++;
       if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material)) return;
-      if (!o.material || o.material.transparent || o.material.isShaderMaterial || o.userData?.noMerge) return;
-      for (let a = o; a; a = a.parent) { if (a === npcs.group || dynamic.has(a) || a.visible === false) return; }
+      if (!o.material || o.material.transparent || o.material.isShaderMaterial || o.userData?.noMerge || o.userData?.dynamic) return; // skip dynamic 標記
+      for (let a = o; a; a = a.parent) { if (a === npcs.group || dynamic.has(a) || a.visible === false || a.userData?.dynamic) return; }
       const g = o.geometry;
       if (!g?.attributes?.position?.array || g.morphAttributes?.position?.length) return;
       if (typeof g.clone !== 'function' || typeof g.applyMatrix4 !== 'function') return;
       const sig = ['position', 'normal', 'uv', 'color'].filter(a => g.attributes[a]).join(',');
-      const key = `${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${sig}`;
+      const wp = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+      const quad = `${wp.x >= HALL_CONFIG.center[0] ? 1 : 0}${wp.z >= HALL_CONFIG.center[2] ? 1 : 0}`; // 象限分桶保 frustum culling
+      const key = `${quad}|${o.material.uuid}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}|${sig}`;
       if (!groups.has(key)) groups.set(key, { material: o.material, cast: o.castShadow, receive: o.receiveShadow, sig, items: [] });
       groups.get(key).items.push(o);
     });

@@ -94,7 +94,7 @@ tech:
   budgets:
     measured_desktop: {fps: 60, calls: [606, 650], tris: 2060000, p95_ms: 16.9, note: "ROG Chrome 實測 2026-12-19，合併後 main"}
     hall_calls_before_merge: [1107, 1125]
-    hall_merge: "大廳靜態合批（material+cast/receiveShadow，透明排除，?merge=0 rollback）：Node 量測 mesh 1657→917、tris 不變、shadow caster 362→22；實機 calls/FPS 待驗"
+    hall_merge: "大廳靜態合批（material+cast/receiveShadow，透明排除，?merge=0 rollback）：Node 量測 mesh 1657→999（象限分桶）、tris 不變、shadow caster 362→52；實機 calls/FPS 待驗"
     scenery_calls_target: 120
     combat_calls_target: 150
   pbr:

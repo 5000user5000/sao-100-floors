@@ -32,8 +32,8 @@
 
 大廳靜態合批已落地（沿用室外 perfMergeStats 同邏輯）：依 material+cast/receiveShadow 分組，
 透明/多材質/NPC/spinners/rouletteBall/sprites/instanced 排除，`?merge=0` rollback。
-Node 量測（無 canvas 貼圖口徑）：mesh 1,657→917（合批 782→42 組）、tris 330,806 不變、
-shadow caster 362→22、draw calls 估計 1,820→1,080（未含 frustum culling）。
+Node 量測（無 canvas 貼圖口徑）：mesh 1,657→999（合批 753→95 組，象限分桶保剔除）、tris 330,806 不變、
+shadow caster 362→52、draw calls 估計 1,820→1,162（未含 frustum culling）。
 NPC 751 件為剩餘大頭，動畫群組內合併列下一階段。實機 calls/FPS 待驗。
 
 ## 莊家：Elias Vane（伊萊亞斯・韋恩）· 落潮先生
