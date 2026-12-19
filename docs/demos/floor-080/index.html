@@ -50,6 +50,8 @@
   body.th-on #toggleHud, body.th-on #ui, body.th-on #hud { z-index: 45; }
   /* 底部是搖桿和拇指區：桌機操作說明收起來，提示和 toast 移到上方 */
   body.th-on #info, body.th-on #sao-seo-backlink { display: none; }
+  /* 載入畫面還蓋著時不顯示觸控按鈕（場景還沒好，按了也沒有作用） */
+  body:has(#f80Loading:not(.done)) .th-root { visibility: hidden; }
   body.th-on #interactPrompt { top: calc(64px + env(safe-area-inset-top, 0px)); bottom: auto; z-index: 41; }
   body.th-on #toast { top: calc(108px + env(safe-area-inset-top, 0px)); bottom: auto; z-index: 41; }
   /* M-1a：手機版面（直向 ≤ 600 px 寬，或橫向 ≤ 500 px 高）。桌機尺寸不套用。 */
