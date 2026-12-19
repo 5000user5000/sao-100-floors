@@ -2435,6 +2435,11 @@ function updateDrawDistance(dt) {
 window.__td.culled = () => (drawCull.list || []).filter((e) => e.culled).map((e) => e.name);
 window.__td.cullList = () => (drawCull.list || []).map((e) => ({ name: e.name, far: e.far, r: +e.ball.radius.toFixed(1), c: [e.ball.center.x, e.ball.center.y, e.ball.center.z].map(Math.round), culled: e.culled, n: e.objs.length }));
 // 沒有平行編譯的裝置：compileAsync 一樣會卡住，改成一幀編一個物件、更新進度
+// LINK START 的潛行動畫正在播（登入畫面開著、輸入框已經收起）
+const _diving = () => {
+  const ov = document.querySelector(".sao-ls-overlay.active");
+  return Boolean(ov && !ov.querySelector(".sao-ls-login.show"));
+};
 async function compileOneByOne() {
   const gl = renderer.getContext();
   const seen = new Set(), list = [];
@@ -2448,6 +2453,8 @@ async function compileOneByOne() {
   for (let i = 0; i < jobs.length; i++) {
     const [object, target, cam, lightScene] = jobs[i];
     _progress(`準備材質 ${i + 1}/${jobs.length}`);
+    // 同步編譯一個 program 要卡住一幀：潛行動畫播放中先暫停，動畫結束（或略過）再繼續；玩家在輸入 ID 時照常編
+    while (_diving()) await _nextFrame();
     await _nextFrame();
     const before = renderer.info.programs.length;
     const prev = renderer.getRenderTarget();
