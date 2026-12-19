@@ -474,8 +474,22 @@ export function interfaceFor(ctx) {
       }
     }
   }
+  function screenHelp() {
+    open('隱藏瀏覽器網址列')
+    make('p', '此分頁無法直接全螢幕。請從主畫面開啟遊戲。', '', null, body)
+    make('p', 'iPhone／iPad：用 Safari 開啟本頁，點「分享」→「加入主畫面」。若有「作為網頁 App 打開」，請開啟它，再點「加入」。', '', null, body)
+    make('p', 'Android：用 Chrome 開啟本頁，點右上角「⋮」→「安裝應用程式」或「加到主畫面」。', '', null, body)
+    make('p', '從新圖示啟動。主畫面版的存檔可能與瀏覽器分開。', '', null, body)
+    make('button', '繼續遊戲', 'primary', close, body)
+  }
   function help() {
-    open('探索操作')
+    open('操作設定')
+    const modes = make('div', '', 'actions input32', null, body)
+    for (const [id, label] of [['auto','自動辨識'],['1','手機觸控'],['0','鍵盤滑鼠']]) {
+      const button = make('button', label, '', () => ctx.setInput(id), modes)
+      button.setAttribute('aria-pressed', String(ctx.inputMode() === id))
+    }
+    if (__PAGES__) make('button', '回晨市', '', () => location.assign('../?market=1'), modes)
     const walk = ctx.stage >= 2
     const entries = [
       ['W A S D', '移動　按住 Shift 加速'],
@@ -825,5 +839,5 @@ export function interfaceFor(ctx) {
   $('mapbtn').onclick = showMap
   $('helpbtn').onclick = help
   $('close').onclick = close
-  return { refresh, showMap, help, notice, close, hide }
+  return { refresh, showMap, help, notice, close, hide, screenHelp }
 }
