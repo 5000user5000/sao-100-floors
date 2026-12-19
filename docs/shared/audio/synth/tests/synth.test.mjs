@@ -167,3 +167,27 @@ test("渲染預算：拍號、取樣率與預估總取樣數在配置前檢查",
   assert.throws(() => estimateSamples(base, { sampleRate: 22050.5 }), /sampleRate/);
   assert.throws(() => estimateSamples({ layers: [], duration: 1e300 }), RangeError);
 });
+
+test("輸出檔名僅大小寫不同視為衝突：後者報錯、前者 WAV 保留", () => withDir(dir => {
+  const src = join(dir, "src"); const out = join(dir, "out");
+  mkdirSync(src);
+  const track = clone(load("track-example.json")); track.id = "Demo";
+  const fx = clone(load("sfx-example.json")); fx.id = "demo";
+  writeFileSync(join(src, "1-track.json"), JSON.stringify(track));
+  writeFileSync(join(src, "2-fx.json"), JSON.stringify(fx));
+  const r = runCli("render", "--out", out, src);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /2-fx\.json[\s\S]*大小寫/);
+  assert.deepEqual(readdirSync(out), ["Demo.wav"]);
+  assert.ok(readFileSync(join(out, "Demo.wav")).length > 1000);
+  assert.equal(runCli("check", src).status, 1);
+}));
+
+test("CLI 不存在的路徑只記該路徑的錯，後面的合法檔仍檢查", () => withDir(dir => {
+  const good = join(dir, "good.json");
+  writeFileSync(good, JSON.stringify(load("sfx-example.json")));
+  const r = runCli("check", join(dir, "missing.json"), good);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /missing\.json/);
+  assert.match(r.stdout, /✓ good\.json/);
+}));

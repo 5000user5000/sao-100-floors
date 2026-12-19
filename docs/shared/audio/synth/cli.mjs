@@ -4,14 +4,18 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, join, relative, resolve, isAbsolute } from "node:path";
 import { check, encodeWav, render, safeFileName } from "./synth.mjs";
 
+// 逐路徑收集；某個路徑讀不到只記錯，其餘路徑照常檢查。
 async function collect(paths) {
   const files = [];
+  const errors = [];
   for (const path of paths) {
-    if ((await stat(path)).isDirectory()) {
-      for (const name of (await readdir(path)).sort()) if (name.endsWith(".json")) files.push(join(path, name));
-    } else files.push(path);
+    try {
+      if ((await stat(path)).isDirectory()) {
+        for (const name of (await readdir(path)).sort()) if (name.endsWith(".json")) files.push(join(path, name));
+      } else files.push(path);
+    } catch (error) { errors.push(`${path}：${error.message}`); }
   }
-  return files;
+  return { files, errors };
 }
 
 // 解析後的輸出路徑必須仍在輸出目錄內，否則回傳 null。
@@ -37,10 +41,9 @@ if (!["check", "render"].includes(command) || paths.length === 0 || (command ===
   process.exit(2);
 }
 
-let files = [];
+const { files, errors: pathErrors } = await collect(paths);
 let failed = 0;
-try { files = await collect(paths); }
-catch (error) { console.error(`✗ 讀取路徑失敗：${error.message}`); failed++; }
+for (const message of pathErrors) { console.error(`✗ 讀取路徑失敗：${message}`); failed++; }
 if (out) await mkdir(out, { recursive: true });
 const seen = new Map();
 const report = (file, messages) => {
@@ -55,8 +58,14 @@ for (const file of files) {
     catch (error) { report(file, [`JSON 解析失敗：${error.message}`]); continue; }
     const errors = check(data);
     if (errors.length) { report(file, errors); continue; }
-    if (seen.has(data.id)) { report(file, [`id ${data.id} 與 ${seen.get(data.id)} 重複，未輸出`]); continue; }
-    seen.set(data.id, file);
+    // 以小寫檔名比對：不分大小寫的檔案系統上 Demo 與 demo 會寫到同一個檔。
+    const key = (safeFileName(data.id) ?? String(data.id)).toLowerCase();
+    if (seen.has(key)) {
+      const prev = seen.get(key);
+      const why = prev.id === data.id ? "重複" : `僅大小寫不同（${prev.id}），在不分大小寫的檔案系統上會覆蓋`;
+      report(file, [`id ${data.id} 與 ${prev.file} ${why}，未輸出`]); continue;
+    }
+    seen.set(key, { id: data.id, file });
     if (command === "check") { console.log(`✓ ${basename(file)}`); continue; }
     const target = outputPath(out, data.id);
     if (!target) { report(file, [`id ${data.id} 不能作為輸出檔名`]); continue; }
