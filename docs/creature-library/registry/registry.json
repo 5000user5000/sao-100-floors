@@ -5117,6 +5117,66 @@
       ]
     },
     {
+      "asset_id": "proc_003_spider",
+      "catalog_id": "proc_003_spider",
+      "name": "鐘聲引誘的蜘蛛",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:a35c5ba7c8b30a190d60c5d6ea9c45078a5ce34ad51ce8d4fc63ef5d301bbeba",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-003/world.js",
+      "file_addition": {
+        "commit": "fee04160c77e38a0adf8c2a5eb69bd4c53fa6261",
+        "contributor": "BearTechnician"
+      },
+      "submission": {
+        "pr": 168,
+        "contributor": "@BearTechnician",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #168 的製作紀錄與原始素材署名",
+        "rights_basis": "MIT · demos/floor-003/world.js",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 3,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-003/world.js",
+          "line": 235,
+          "anchor": "const spiderMat ="
+        },
+        {
+          "path": "demos/floor-003/world.js",
+          "line": 474,
+          "anchor": "if (!muffled) for (const s of spiders)"
+        }
+      ]
+    },
+    {
       "asset_id": "proc_020_warden",
       "catalog_id": "proc_020_warden",
       "name": "守晷者",

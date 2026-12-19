@@ -5,6 +5,7 @@ export const additions = {
   'demos/floor-001/models/boss_illfang.glb': ['3b76f3bc265e22f218b8343ddcee80ec3b3799a0', 'waterdolphin'],
   'demos/floor-001/models/minion_kobold_sentinel.glb': ['3b76f3bc265e22f218b8343ddcee80ec3b3799a0', 'waterdolphin'],
   'demos/floor-001/town-world.js': ['5274dfc14564f724ca44babf3ef6d04980373039', 'waterdolphin'],
+  'demos/floor-003/world.js': ['fee04160c77e38a0adf8c2a5eb69bd4c53fa6261', 'BearTechnician'],
   'demos/floor-007/boss-aghyellr.js': ['264ab836d84e36f224c6d212b3cc5b862aadc1cf', 'kttcat'],
   'demos/floor-007/friendly-animals.js': ['bd442336560d43c4af5ffe3db2c379afa71ac227', 'kttcat'],
   'demos/floor-007/scenery.js': ['54448e72a5e5f172e9322536ddad1ad0c2a6623e', 'kttcat'],
@@ -89,4 +90,5 @@ export const submissions = {
   'e0d7188a': [423, 'clktease', true],
   'e7fcfaf8': [335, 'rg147258', true],
   'e8dc8d28': [298, 'jimmy77733', true],
+  'fee04160': [168, 'BearTechnician', true],
 }

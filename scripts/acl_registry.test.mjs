@@ -118,3 +118,14 @@ test('M11 棲地和代理只對照圖鑑，不新增正式資產或採用', () =
   assert.equal(rows.find(s => s.id === '067').design, null)
   assert.deepEqual(rows.find(s => s.id === '067').related_assets, [])
 })
+
+test('第 003 層環境蜘蛛保留一筆造型，鐘響反應不推定戰鬥驗收', () => {
+  const spiders = assets.filter(a => a.catalog_id === 'proc_003_spider')
+  assert.equal(spiders.length, 1)
+  const [spider] = spiders
+  assert.equal(spider.submission.pr, 168)
+  assert.equal(spider.level, 'L3')
+  assert.equal(spider.origin_floor, 3)
+  assert.match(spider.sources[1].anchor, /muffled/)
+  assert.equal(spider.capabilities.floor_verified, false)
+})
