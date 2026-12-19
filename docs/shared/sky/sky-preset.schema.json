@@ -203,7 +203,8 @@
         "turbidity": {
           "type": "number",
           "minimum": 0.2,
-          "maximum": 10
+          "maximum": 10,
+          "description": "Projection only: haze of the projection's air (1 = a clear day near the ground). Left out, it is the open sky's own air at this floor (1, or cleaner above the main cloud layer), so a projection with no air of its own has the rim's colour."
         },
         "rayleigh": {
           "type": "number",

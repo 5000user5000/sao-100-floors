@@ -411,14 +411,16 @@ const visible = pole.el > edgeEl;                              // false：從懸
 | `dome.areas` | **頭頂哪裡是天幕、哪裡被實體結構擋住**。在 `y = dome.heightM` 的平面上畫 `disk`／`ring`／`rect`，`show` 是 `projection` 或 `blocked`，後面的蓋過前面的；都沒蓋到的地方是外緣真正的天空。不寫＝一整片和上一層一樣大的天幕；`[]`＝全部是真正的天空（例如第 100 層的建議範例）。**實體結構由樓層自己畫**，`createBlockedProxy()` 只是原型用的平板 |
 | `dome.edgeFeatherM` | 天幕的邊在天幕平面上淡出到外緣天空的寬度（公尺，預設 250） |
 | `dome.edgeFadeDeg` | 天幕跟外緣是同一時刻時，再從邊往內依「看過去的角度」淡入（預設 8°，0 是關掉）。低天幕的邊靠近地平線，固定公尺數在畫面上只剩一條線，所以加上角度。最寬只到該區寬度的 1/4（圓盤是半徑的一半），窄環和天窗中間仍是完整的天幕；`blocked` 區和鎖時間的樓層不套用 |
-| `dome.seams` | 投影面板接縫（外觀，例如第六幕的天穹人工光盤） |
+| `dome.seams` | 投影面板接縫（外觀，例如第六幕的天穹人工光盤）。每一種畫質都會畫（`mobile`、`minimal` 也是）；只有漸進載入一開始那 1～3 秒的簡化版天空沒有，完整版淡入後就有。畫面上一格太小時（遠處、低解析度）接縫自己淡掉 |
 | `dome.lightingFrom` | 樓層被天幕的太陽還是外緣真正的太陽照亮 |
 | `time.lock` | 鎖定天幕的時刻（`midnight` 等或 0～24 時）。只影響天幕，外緣仍跟塔鐘，交界在 `edgeFeatherM` 內漸變 |
 | `atmosphere`、`fog`、`clouds`、`weather` | 色調、漸層、霧（`fog.densityCurve` 讓霧隨時刻漲落，見下方）、天幕上自己的雲層、雨／雪／霧。`clouds.speed` 是風速倍率（1＝8 m/s，以前的 preset 照樣可用）；`clouds.windDeg` 是風「吹來」的方向（氣象慣例，270＝西風） |
 | `stars`、`sun`、`moon` | 天幕上的亮度、銀河強度、日月色調和大小；`moon.forcePhase`（例如永遠滿月的血月）。星星閃爍不在這裡，是玩家設定（見「玩家顯示設定」） |
 | `specials.aurora` | 極光 |
 
-**天幕預設就是真實天空（v0.3）**：樓層沒有改天幕的時刻（`time.lock`、`time.offsetHours`），也沒有寫天幕的外觀（`atmosphere`、`clouds`、`stars`、`sun`、`moon`、`specials.aurora`、`fog.color`、`fog.horizonHaze`、`dome.seams`）時，天幕投影的就是外面真正的天空：跟外緣是同一片天空，看不出交界，樓層也照真實天空打光（`dome.lightingFrom` 沒寫時是 `real`）。所以主雲層以下的樓層，頭頂會看到主雲層的雲底；第 51～75 層在雲裡，天幕是雲中的灰色。只要寫了上面任何一個欄位，天幕就照樓層自己的設定畫，外緣仍然是真實天空。沒鎖時間時，兩者在 `edgeFeatherM` 加上 `edgeFadeDeg`（從天幕裡看過去的 8°）內漸變，從天幕裡往外看是一段漸層，不是一條線；但樓層的色調、雲、星的亮度只在天幕裡，漸層還是看得出顏色在變。鎖了時間或位移時刻的樓層只有 `edgeFeatherM`，交界是故意的。`fog.density`、`fog.densityCurve`、`fog.heightM` 和 `weather` 是樓層自己的霧和雨雪，不算天幕的外觀。
+**天幕預設就是真實天空（v0.3）**：樓層沒有改天幕的時刻（`time.lock`、`time.offsetHours`），也沒有寫天幕的外觀（`atmosphere`、`clouds`、`stars`、`sun`、`moon`、`specials.aurora`、`fog.color`、`fog.horizonHaze`、`dome.seams`）時，天幕投影的就是外面真正的天空：跟外緣是同一片天空，看不出交界，樓層也照真實天空打光（`dome.lightingFrom` 沒寫時是 `real`）。所以主雲層以下的樓層，頭頂會看到主雲層的雲底；第 51～75 層在雲裡，天幕是雲中的灰色。只要寫了上面任何一個欄位，天幕就照樓層自己的設定畫，外緣仍然是真實天空。沒鎖時間時，兩者在 `edgeFeatherM` 加上 `edgeFadeDeg`（從天幕裡看過去的 8°）內漸變，從天幕裡往外看是一段漸層，不是一條線；但樓層的色調、雲、星的亮度只在天幕裡，漸層還是看得出顏色在變。鎖了時間或位移時刻的樓層只有 `edgeFeatherM`，交界是故意的。
+- 只畫在天幕裡的東西：樓層自己的雲（`clouds`）、極光、接縫、星星的亮度，還有地平霾的形狀（天幕是 `horizonHaze × e^(−9×仰角)`，外緣是 `0.30 × e^(−14×仰角)`）。外緣不會補上這些：第 76 層以上的外緣是平流層，物理上就沒有雲。它們在天幕邊緣跟著 `edgeFadeDeg` 一起淡出。
+- 天幕的大氣（`atmosphere.turbidity`）沒寫時跟外緣一樣（主雲層以上的空氣比較乾淨）；寫了就照寫的值。`fog.density`、`fog.densityCurve`、`fog.heightM` 和 `weather` 是樓層自己的霧和雨雪，不算天幕的外觀。
 
 **沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`fog.densityCurve`、`weather`（只會加濃樓層的霧）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。第 80 層（草案）是例外：第 81 層底盤的天穹光盤沒有點亮，頭頂看到的是底盤的實體結構，所以整片寫 `blocked`；其他樓層照開頭「世界觀」的說明，頭頂是擬真天幕。
 

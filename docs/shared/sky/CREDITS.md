@@ -64,3 +64,4 @@
 - 大氣散射：Nishita 等人（1993）的單次散射模型，參數取自 Hillaire（2020）。
 - 環境光照：three.js 的 `PMREMGenerator`（預過濾的環境貼圖），做法參考 #301（第 15 層用 HDRI 加 PMREM），差別在於這裡的環境貼圖是即時的天空。
 - 色溫換算：Ballesteros（2012）B−V → 溫度公式；溫度 → RGB 用 Tanner Helland 的近似式。
+- 極光切片的逐像素錯開：interleaved gradient noise，Jimenez, J. 2014, *Next Generation Post Processing in Call of Duty: Advanced Warfare*, SIGGRAPH 2014 Advances in Real-Time Rendering。

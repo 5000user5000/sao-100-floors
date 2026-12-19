@@ -61,7 +61,7 @@ export const SKY_QUALITY = {
   // optics: thin-cloud optics, 2 = halo + sun/moon dogs + corona over a droplet spread, 1 = halo + simple corona, 0 = off
   // nightGlow: 2 = airglow (van Rhijn) + zodiacal light + gegenschein, 1 = airglow only, 0 = v0.2 night base
   // aurora: 2 = full (3 noises a slice, ray shimmer), 1 = cheap (2 noises, no shimmer), 0 = none
-  //   (AURORA_STEPS slices; under 16 each pixel jitters its slices, so few slices do not band)
+  //   (AURORA_STEPS slices, jittered per pixel so they do not band)
   // skyScale: the sky (gradient, clouds, aurora, sun and moon) is drawn at this fraction of the screen's
   //   width and height into a small render target and scaled up (1 = full resolution, the default).
   //   Stars, planets, meteors and rain stay sharp. The sky shader runs per pixel, so on slow phone GPUs
@@ -408,13 +408,16 @@ vec3 aurora(vec3 rd) {
   if (uAurora <= 0.0 || rd.y < 0.02) return vec3(0.0);
   vec3 acc = vec3(0.0);
   float tt = uTime * 0.02 * uAuroraSpeed;
-#if AURORA_STEPS < 16
-  // few slices: each pixel starts at its own random offset (white noise, still in time), so the
-  // slices blend into a fine grain instead of separate bands (an ordered pattern would show as a
-  // grid once a low-resolution sky is scaled up)
+  // each pixel starts its slices at its own offset (still in time, like the dither when reducing
+  // flicker): unjittered, every slice drew its own copy of a curtain a little further out, and a
+  // bright curtain showed as parallel ripples (Floor 94 TD, 00:30). Interleaved gradient noise
+  // (Jimenez 2014) spreads the offsets evenly over neighbouring pixels, a finer grain than white
+  // noise; the low-resolution sky (skyScale) keeps white noise, as an ordered pattern scaled up
+  // would show as a grid.
+#if SKY_PASS == 1
   float jit = hash12(gl_FragCoord.xy + 0.37);
 #else
-  float jit = 0.0;
+  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 #endif
   for (int i = 0; i < KEEP_LOOP(AURORA_STEPS); i++) {
     float fi = (float(i) + jit) / float(AURORA_STEPS);
@@ -2158,7 +2161,11 @@ export class AincradSky {
     // above the main layer the air is clean (aerosols stay under the cloud tops): deeper blue, less extinction
     this._turbReal = 1 - 0.7 * smoothstep(0, 4000, p.edge.aboveLayerM);
     u.uStarExt.value = 0.5 + 0.5 * this._turbReal;
-    this._domeAtmosphereDiffers = p.atmosphere.turbidity !== this._turbReal || p.atmosphere.rayleigh !== 1;
+    // the projection's air: a preset that leaves out atmosphere.turbidity gets the open sky's air at
+    // this floor (cleaner above the layer), so a projection with no air of its own is the rim's colour.
+    // (Before, 1 was filled in, which above the layer is hazier than the rim's ~0.3.)
+    this._turbDome = json?.atmosphere?.turbidity == null ? this._turbReal : p.atmosphere.turbidity;
+    this._domeAtmosphereDiffers = this._turbDome !== this._turbReal || p.atmosphere.rayleigh !== 1;
     const w = p.weather;
     this.rain.visible = w.type === 'rain' && w.intensity > 0 && p.hasProjection;
     this.snow.visible = w.type === 'snow' && w.intensity > 0 && p.hasProjection;
@@ -2306,7 +2313,7 @@ export class AincradSky {
     // sky-view LUTs: the real sky always; the projection's only when there is one and it differs
     this._renderLut(this.lutReal, this._w(st.real.sun.dir), this._turbReal, 1);
     const shareLut = !p.hasProjection || p.domeShowsReal || (st.sameMoment && !this._domeAtmosphereDiffers);
-    if (!shareLut) this._renderLut(this.lutDome, this._w(st.dome.sun.dir), p.atmosphere.turbidity, p.atmosphere.rayleigh);
+    if (!shareLut) this._renderLut(this.lutDome, this._w(st.dome.sun.dir), this._turbDome, p.atmosphere.rayleigh);
     u.uLutDome.value = shareLut ? this.lutReal.texture : this.lutDome.texture;
 
     this._updatePlanets(ms);
@@ -2709,9 +2716,9 @@ export class AincradSky {
     const u = this.uniforms, p = this.preset, at = p.atmosphere;
     const tr = this._turbReal;
     u.uSunLightReal.value.copy(this._sunLightFor(st.real, tr, 1));
-    u.uSunLightDome.value.copy(this._sunLightFor(st.dome, at.turbidity, at.rayleigh));
+    u.uSunLightDome.value.copy(this._sunLightFor(st.dome, this._turbDome, at.rayleigh));
     u.uAmbReal.value.copy(this._ambientFor(st.real, tr, 1, 1));
-    u.uAmbDome.value.copy(this._ambientFor(st.dome, at.turbidity, at.rayleigh, at.exposure));
+    u.uAmbDome.value.copy(this._ambientFor(st.dome, this._turbDome, at.rayleigh, at.exposure));
 
     if (this._grad) {
       const g = this._grad, y = st.dome.sun.dir[1];
@@ -2744,7 +2751,7 @@ export class AincradSky {
     }
     this._meteorT = e.regime === 'below' ? CLOUD_LAYER.gapShare : e.regime === 'inside' ? Math.exp(-3.912 * e.layerTopY / Math.max(this._cloudVisM || 1500, 1)) : 1;
     u.uFogReal.value.copy(fogReal);
-    let fogDome = this._horizonFor(st.dome, at.turbidity, at.rayleigh, at.exposure);
+    let fogDome = this._horizonFor(st.dome, this._turbDome, at.rayleigh, at.exposure);
     if (this._grad) fogDome.lerp(u.uGradHor.value, u.uGradMix.value);
     if (p.fog.color) fogDome = hexToLinear(p.fog.color).multiplyScalar(st.dome.sun.dir[1] > -0.1 ? 1 : 0.6);
     fogDome.multiply(u.uTint.value);
