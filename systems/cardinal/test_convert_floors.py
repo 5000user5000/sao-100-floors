@@ -3037,7 +3037,10 @@ class TestRound19QuestBodyFieldsAndRecovery(Base):
                 joined = "\n".join(floor.differences)
                 self.assertIn(f"quests/quest-test.md:{key_line}:", joined)
                 self.assertIn(f"quest body YAML block defines quest field '{name}'", joined)
-                self.assertIn("move it to frontmatter", joined)
+                if name == "requires_flags":
+                    self.assertIn("move it under flag_rules.<flag-name>.requires_flags", joined)
+                else:
+                    self.assertIn("move it to frontmatter", joined)
                 code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
                 self.assertEqual(code, 1, text)
                 self.assertFalse((root / "out").exists())
@@ -3102,6 +3105,97 @@ class TestRound19QuestBodyFieldsAndRecovery(Base):
         self.assertLess(error.index("若要字串請加引號"), error.index("unquoted scalar"))
         self.assertIn("...", error)
         self.assertLess(len(error), 400)
+
+
+class TestRound20RuleFieldsAndNumericScalars(Base):
+    def test_misplaced_rule_subfields_are_refused_with_flag_rules_target(self):
+        values = {"requires_flags": "  - flag_test_done", "excludes_flags": "  - flag_other",
+                  "phases": "  - morning", "npc_present": "  - npc-guide", "trigger": "  \"條件\""}
+        cases = []
+        for key, value in values.items():
+            quest = QUEST_SRC.replace("prerequisites:\n", f"{key}:\n{value}\nprerequisites:\n", 1)
+            cases.append((key, quest, key))
+        cases.append(("nested", QUEST_SRC.replace(
+            "prerequisites:\n", "custom:\n  requires_flags: [flag_test_done]\nprerequisites:\n", 1),
+            "requires_flags"))
+        for name, quest, key in cases:
+            with self.subTest(case=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                line = next(i for i, l in enumerate(quest.splitlines(), 1) if l.strip().startswith(f"{key}:"))
+                write_floor(floors, extra={"quests/quest-test.md": quest})
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn(f"quests/quest-test.md:{line}: quest frontmatter defines rule field '{key}'", joined)
+                self.assertIn(f"move it under flag_rules.<flag-name>.{key}", joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertFalse((root / "out").exists())
+
+    def _rewritten_rule_quest(self):
+        quest = QUEST_SRC.replace(
+            'world_flags_set:\n  - "flag_test_done"\n',
+            'world_flags_set:\n  - "flag_test_done"\n  - "flag_other"\n'
+            'flag_rules:\n  flag_test_done:\n    requires_flags: ["flag_other"]\n')
+        return quest.replace("world_flag.flag_test_done = true\n",
+                             "world_flag.flag_test_done = true\nworld_flag.flag_other = true\n")
+
+    @NEEDS_SDK
+    def test_rule_rewritten_under_flag_rules_is_accepted_and_loaded_by_seed(self):
+        write_floor(self.floors, extra={"quests/quest-test.md": self._rewritten_rule_quest()})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 0, text)
+        meta, _ = quest_of(self.out / "zones/floor-001/quests/quest-test.md")
+        self.assertEqual(meta["flag_rules"]["flag_test_done"]["requires_flags"], ["flag_other"])
+        srcs = sorted(str(p) for p in Path(SEED_SDK, "sdk", "python").glob("*/src"))
+        for src in srcs:
+            if src not in sys.path:
+                sys.path.insert(0, src)
+        from theseed.fs import PackRoot
+        from theseed.pack import load_zone
+        from theseed.world import World
+        with PackRoot.open(str(self.out)) as root:
+            zone = load_zone(root, "zones/floor-001")
+        world = World(zone)
+        self.assertEqual(world.rules["flag_test_done"]["requires_flags"], ["flag_other"])
+
+    def test_numeric_looking_plain_scalars_must_match_core_spellings(self):
+        for value in ("08", "09", "007", "1e", "+.5", "1__0"):
+            with self.subTest(value=value):
+                data, error = cf.parse_yaml_diag(f"v: {value}\n")
+                self.assertIsNone(data)
+                self.assertIn("若要字串請加引號", error)
+                self.assertIn("quote it", error)
+                parsed, quote_error = cf.parse_yaml_diag(f'v: "{value}"\n')
+                self.assertIsNone(quote_error)
+                self.assertEqual(parsed, {"v": value})
+        for value, expected in (("0", 0), ("8", 8), ("-12", -12), ("1.5", 1.5), ("1e3", 1000.0), ("true", True)):
+            with self.subTest(valid=value):
+                parsed, error = cf.parse_yaml_diag(f"v: {value}\n")
+                self.assertIsNone(error)
+                self.assertEqual(parsed, {"v": expected})
+
+    def test_interrupt_status_keeps_backup_path_and_error_when_inode_check_fails(self):
+        import errno
+        txn = cf.PackTransaction(self.root, create_staging=False)
+        try:
+            txn._commit_context = (self.out, True, (12345, 67890))
+            txn._commit_state = None
+            real_stat = os.stat
+
+            def eio_on_backup(path, *args, **kwargs):
+                if path == "old":
+                    raise OSError(errno.EIO, "Input/output error")
+                return real_stat(path, *args, **kwargs)
+
+            with mock.patch.object(cf.os, "stat", side_effect=eio_on_backup):
+                status = txn.interrupt_status()
+            self.assertIn("cannot be verified", status)
+            self.assertIn(str(txn.backup_path), status)
+            self.assertIn("Input/output error", status)
+            self.assertNotIn("both missing", status)
+        finally:
+            txn._close_fds()
 
 
 if __name__ == "__main__":

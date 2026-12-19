@@ -157,6 +157,9 @@ REFERENCE_ENV = {                # floors/floor-001/environment.yaml
     },
 }
 
+# Seed quest flag_rules subfields: allowed only directly under flag_rules.<flag-name>.
+RULE_SUBFIELDS = frozenset({"requires_flags", "excludes_flags", "phases", "npc_present", "trigger"})
+
 # Quest semantic fields: only frontmatter may define them; a body YAML block's top-level key in this set is refused.
 QUEST_BODY_RESERVED_KEYS = frozenset({
     "quest_id", "title", "title_zh", "name_zh", "name", "type", "quest_type", "zone_id",
@@ -440,7 +443,8 @@ _add_yaml_implicit(YAML_TAG_PREFIX + "null", r"^(?:~|null|)$", ["~", "n", ""])
 _add_yaml_implicit(YAML_TAG_PREFIX + "bool", r"^(?:true|false)$", ["t", "f"])
 _add_yaml_implicit(YAML_TAG_PREFIX + "int", r"^[-+]?(?:0|[1-9][0-9]*)$", "-+0123456789")
 _add_yaml_implicit(YAML_TAG_PREFIX + "float",
-                   r"^[-+]?(?:(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?|[0-9]+[eE][-+]?[0-9]+)$",
+                   r"^(?:[-+]?(?:[0-9]+\.[0-9]*(?:[eE][-+]?[0-9]+)?|[0-9]+[eE][-+]?[0-9]+)"
+                   r"|\.[0-9]+(?:[eE][-+]?[0-9]+)?)$",
                    "-+.0123456789")
 _DEFAULT_YAML_RESOLVERS = yaml.resolver.Resolver.yaml_implicit_resolvers
 
@@ -452,6 +456,23 @@ def _default_yaml_resolver_tag(value: str) -> str | None:
         if regexp.match(value):
             return tag
     return None
+
+
+_NUMERIC_LOOKING_CHARS = frozenset("0123456789_.eE+-:xXoObB")
+
+
+def _looks_numeric_plain(value: str) -> bool:
+    """True for a plain scalar made only of numeric characters that is not a valid core integer or float.
+
+    Level ranges such as 2-6 are the established README recommended_level spelling and stay strings.
+    """
+    if is_level_range(value):
+        return False
+    if not value or not any(ch.isdigit() for ch in value):
+        return False
+    if not all(ch in _NUMERIC_LOOKING_CHARS for ch in value):
+        return False
+    return True
 
 
 def _validate_json_yaml_node(loader, node, seen: set[int]) -> None:
@@ -468,10 +489,14 @@ def _validate_json_yaml_node(loader, node, seen: set[int]) -> None:
                 None, None, "string is not valid UTF-8", node.start_mark) from None
         if node.tag == YAML_TAG_PREFIX + "str" and getattr(node, "style", None) is None:
             default_tag = _default_yaml_resolver_tag(node.value)
+            preview = repr(node.value)
+            if len(preview) > 60:
+                preview = preview[:57] + "...'"
+            if _looks_numeric_plain(node.value):
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"quote it to use as a string (若要字串請加引號); unquoted scalar {preview} looks numeric "
+                    f"but is not a valid core decimal integer or float", node.start_mark)
             if default_tag is not None and default_tag != YAML_TAG_PREFIX + "str":
-                preview = repr(node.value)
-                if len(preview) > 60:
-                    preview = preview[:57] + "...'"
                 raise yaml.constructor.ConstructorError(
                     None, None, f"quote it to use as a string (若要字串請加引號); unquoted scalar {preview} "
                     f"would be parsed as {default_tag} by YAML 1.1", node.start_mark)
@@ -626,6 +651,44 @@ def _first_reserved_quest_key(raw_block: str, block_line: int):
     return None
 
 
+def _first_misplaced_rule_subfield(raw_front: str, first_line: int = 2):
+    """Report a Seed flag-rule subfield anywhere except flag_rules.<flag>.<field>, with its source line."""
+    loader = StrictLoader(raw_front)
+
+    def walk(node, path, stack):
+        if id(node) in stack:
+            return None
+        stack.add(id(node))
+        try:
+            if isinstance(node, MappingNode):
+                for key_node, value_node in node.value:
+                    key = key_node.value if isinstance(key_node, ScalarNode) else None
+                    under_flag_rules = bool(path) and path[0] == "flag_rules" and len(path) in (1, 2)
+                    if key in RULE_SUBFIELDS and not under_flag_rules:
+                        marks = loader.mapping_key_marks.get((id(node), id(key_node)), [])
+                        mark = marks[0] if marks else key_node.start_mark
+                        return key, _line_from_mark(raw_front, mark, first_line)
+                    found = walk(value_node, path + (key if key is not None else "<key>",), stack)
+                    if found is not None:
+                        return found
+            elif isinstance(node, SequenceNode):
+                for item in node.value:
+                    found = walk(item, path + ("<sequence>",), stack)
+                    if found is not None:
+                        return found
+            return None
+        finally:
+            stack.remove(id(node))
+
+    try:
+        root = loader.get_single_node()
+        return walk(root, (), set()) if root is not None else None
+    except Exception:
+        return None
+    finally:
+        loader.dispose()
+
+
 def _validate_quest_body(body: str, rel: str, line_offset: int, errors: list[str]) -> bool:
     blocks = _raw_body_yaml_blocks(body, rel, line_offset, errors, "quest")
     if blocks is None:
@@ -641,8 +704,12 @@ def _validate_quest_body(body: str, rel: str, line_offset: int, errors: list[str
             reserved = _first_reserved_quest_key(raw_block, block_line)
             if reserved is not None:
                 key, line = reserved
+                if key in RULE_SUBFIELDS:
+                    hint = f"move it under flag_rules.<flag-name>.{key}"
+                else:
+                    hint = "move it to frontmatter"
                 errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: quest body YAML block defines quest field "
-                              f"{key!r}; move it to frontmatter")
+                              f"{key!r}; {hint}")
                 return False
     return True
 
@@ -1867,7 +1934,7 @@ def _validate_flag_rules(value, rel: str, errors: list[str]) -> list[str]:
         errors.append(f"{SOURCE_CONTRACT} {rel}: flag_rules must be a mapping of flag name -> rule")
         return []
     flags = []
-    allowed = {"requires_flags", "excludes_flags", "phases", "npc_present", "trigger"}
+    allowed = RULE_SUBFIELDS
     for name, rule in value.items():
         if not is_seed_name(name):
             errors.append(f"{SOURCE_CONTRACT} {rel}: flag_rules key {name!r} is not a valid flag name")
@@ -1954,6 +2021,12 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
         meta = {}
     if not isinstance(meta, dict):
         errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter must be a mapping")
+        return None
+    bad_rule_field = _first_misplaced_rule_subfield(front)
+    if bad_rule_field is not None:
+        key, line = bad_rule_field
+        errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: quest frontmatter defines rule field {key!r} outside "
+                      f"flag_rules.<flag-name>; move it under flag_rules.<flag-name>.{key}")
         return None
     if not _validate_quest_body(body, rel, body_line_offset, errors):
         return None
@@ -2655,25 +2728,37 @@ class PackTransaction:
                     f"remains at {self.backup_path}: {e}")
         return None
 
-    def _out_path_identity(self, out: Path):
+    def _out_path_identity_detail(self, out: Path):
+        """Return (identity, error). Identity None with error None means confirmed absent."""
         try:
             if HAVE_DIR_FD and self.parent_fd is not None:
                 st = os.stat(out.name, dir_fd=self.parent_fd, follow_symlinks=False)
             else:
                 st = os.lstat(out)
-        except OSError:
-            return None
-        return (st.st_dev, st.st_ino) if stat.S_ISDIR(st.st_mode) else None
+        except FileNotFoundError:
+            return None, None
+        except OSError as e:
+            return None, e
+        return ((st.st_dev, st.st_ino) if stat.S_ISDIR(st.st_mode) else None), None
 
-    def _backup_path_identity(self):
+    def _backup_path_identity_detail(self):
+        """Return (identity, error). Identity None with error None means confirmed absent."""
         try:
             if HAVE_DIR_FD and self.root_fd is not None:
                 st = os.stat("old", dir_fd=self.root_fd, follow_symlinks=False)
             else:
                 st = os.lstat(self.backup_path)
-        except OSError:
-            return None
-        return (st.st_dev, st.st_ino) if stat.S_ISDIR(st.st_mode) else None
+        except FileNotFoundError:
+            return None, None
+        except OSError as e:
+            return None, e
+        return ((st.st_dev, st.st_ino) if stat.S_ISDIR(st.st_mode) else None), None
+
+    def _out_path_identity(self, out: Path):
+        return self._out_path_identity_detail(out)[0]
+
+    def _backup_path_identity(self):
+        return self._backup_path_identity_detail()[0]
 
     @property
     def installed(self) -> bool:
@@ -2701,8 +2786,10 @@ class PackTransaction:
         if not had_backup:
             self._commit_state = (out, False, "none")
             return self._commit_state
-        backup_id = self._backup_path_identity()
-        if backup_id is None:
+        backup_id, backup_err = self._backup_path_identity_detail()
+        if backup_err is not None:
+            status = f"backup cannot be verified at {self.backup_path}: {backup_err}"
+        elif backup_id is None:
             status = "removed"
         elif expected_identity is not None and backup_id == expected_identity:
             status = "pending"
@@ -2721,8 +2808,11 @@ class PackTransaction:
         if status == "removed":
             return f"new output is active at {out}; old-output backup was removed"
         if status == "pending":
-            backup_id = self._backup_path_identity()
+            backup_id, backup_err = self._backup_path_identity_detail()
             expected_identity = self._commit_context[2] if self._commit_context else None
+            if backup_err is not None:
+                return (f"new output is active at {out}; old-output backup cannot be verified at "
+                        f"{self.backup_path}: {backup_err}")
             if backup_id is not None and backup_id == expected_identity:
                 return f"new output is active at {out}; old-output backup remains at {self.backup_path}"
             if backup_id is None:
@@ -2739,8 +2829,19 @@ class PackTransaction:
         if context is None:
             return ""
         out, had_backup, expected_identity = context
-        out_id = self._out_path_identity(out)
-        backup_id = self._backup_path_identity()
+        out_id, out_err = self._out_path_identity_detail(out)
+        backup_id, backup_err = self._backup_path_identity_detail()
+        if out_err is not None or backup_err is not None:
+            parts = []
+            if out_err is not None:
+                parts.append(f"out={out} cannot be verified ({out_err})")
+            else:
+                parts.append(f"out={out} identity={out_id!r}")
+            if backup_err is not None:
+                parts.append(f"backup={self.backup_path} cannot be verified ({backup_err})")
+            else:
+                parts.append(f"backup={self.backup_path} identity={backup_id!r}")
+            return "output transaction state cannot be verified; " + ", ".join(parts)
         if had_backup:
             if out_id == expected_identity:
                 return f"existing output is unchanged at {out}"
@@ -2840,8 +2941,8 @@ class PackTransaction:
         except BaseException as exc:
             if self.installed:
                 raise
-            out_id = self._out_path_identity(out)
-            backup_id = self._backup_path_identity()
+            out_id, out_err = self._out_path_identity_detail(out)
+            backup_id, backup_err = self._backup_path_identity_detail()
             if out_id == self.staging_identity:
                 self._mark_installed(out, had_backup=True)
                 raise OutputCommitError(
@@ -2863,14 +2964,20 @@ class PackTransaction:
             raise OutputCommitError(
                 f"cannot determine transaction state after {exc}; out identity={out_id!r}, "
                 f"backup identity={backup_id!r}, expected={expected.identity!r}, "
-                f"staging={self.staging_identity!r}; backup path {self.backup_path}") from exc
+                f"staging={self.staging_identity!r}; backup path {self.backup_path}"
+                + (f"; out query error: {out_err}" if out_err is not None else "")
+                + (f"; backup query error: {backup_err}" if backup_err is not None else "")) from exc
 
         try:
             warning = self._remove_backup_safely(fp)
         except BaseException as exc:
             self._mark_installed(out, had_backup=True)
-            if self._backup_path_identity() is not None:
+            backup_id, backup_err = self._backup_path_identity_detail()
+            if backup_id is not None:
                 backup_state = f"backup may be partially removed at {self.backup_path}"
+                self._update_backup_status(backup_state)
+            elif backup_err is not None:
+                backup_state = f"backup cannot be verified at {self.backup_path}: {backup_err}"
                 self._update_backup_status(backup_state)
             else:
                 backup_state = f"backup was already removed (expected location {self.backup_path})"
