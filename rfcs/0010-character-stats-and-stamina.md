@@ -104,10 +104,12 @@ affects:
 ### 2.2 負重（Carry Weight）
 
 ```text
-負重上限 capacity_kg = 20 + 0.15 × STR
+負重上限 capacity_kg = 20 + 0.15 × STR（再加裝備與狀態的 carry_kg，合計後至少 carry.min_kg = 1）
 目前負重 load_kg     = 所有已裝備物品＋背包物品的 weight_kg × 數量
 負重比 load_ratio    = load_kg / capacity_kg
 ```
+
+裝備與狀態的加減值合計後才夾限，所以疊加或損壞怎麼組合都不會出現不合理的結果：負重上限至少 `carry.min_kg`（上限再低只會讓負重比變高，不會解除超重）、HP 上限是至少 1 的整數（`hp_max_add` 只收整數）、STR／AGI 至少 0、SP 上限至少 1、移速與消耗倍率至少 0（消耗不會變成回補）。
 
 | 等級 | `load_ratio` | 移速 | 翻滾距離 | 無敵時間倍率 | 體力消耗 | 體力回復 | 限制 |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
@@ -302,7 +304,7 @@ schema: "sao-100-floors/stats-rules/v1"
 version: "0.2.0"
 magic_allowed: false
 attributes: { stats: ["str", "agi"], base_str: 10, base_agi: 10, str_per_level: 1.5, agi_per_level: 1.5, seed_vit_mapping: "none", level_cap: 135 }
-carry: { base_kg: 20, per_str_kg: 0.15 }
+carry: { base_kg: 20, per_str_kg: 0.15, min_kg: 1 }
 base_speed: { walk_m_s: 2.0, run_m_s: 4.5, sprint_m_s: 6.5 }   # 選填的參考基準（定案）
 dodge_iframe: { base_s: 0.30, min_s: 0.20 }
 attack_speed: { agi_max_bonus: 0.30, agi_half: 150, weight_ref_kg: 1.2, weight_exp: 0.2,
@@ -405,10 +407,11 @@ export function deriveStats(input, rules) {
   const add = (k) => mods.reduce((s, o) => s + (o[k] ?? 0), 0);
 
   const B = R.attributes;                                   // 升級自動成長（#444），沒有自由配點
-  const STR = B.base_str + Math.floor(B.str_per_level * (level - 1)) + add('str');
-  const AGI = B.base_agi + Math.floor(B.agi_per_level * (level - 1)) + add('agi');
-  const capacity = R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg');
-  const load = gear.reduce((s, g) => s + (g.weight_kg || 0) * (g.qty || 1), 0);
+  // 合計後的數值在算出的地方就夾限：裝備、狀態、損壞怎麼組合都不會出現負 HP、負上限或會回補的消耗倍率
+  const STR = Math.max(0, B.base_str + Math.floor(B.str_per_level * (level - 1)) + add('str'));
+  const AGI = Math.max(0, B.base_agi + Math.floor(B.agi_per_level * (level - 1)) + add('agi'));
+  const capacity = Math.max(R.carry.min_kg, R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg'));   // 上限再低也不會解除超重
+  const load = gear.reduce((s, g) => s + Math.max(0, g.weight_kg || 0) * (g.qty || 1), 0);
   const tier = R.load_tiers.find((t) => load / capacity <= t.max_ratio) || R.load_tiers.at(-1);
 
   const weapon = working.find((g) => g.slot === 'main_hand');      // 損壞的主手武器當作空手
@@ -421,17 +424,22 @@ export function deriveStats(input, rules) {
   atk = clamp(atk * mul('attack_speed_mult'), A.min, A.max);
 
   return {
-    hp_max: hpMax(level) + add('hp_max_add'),
+    hp_max: Math.max(1, Math.round(hpMax(level) + add('hp_max_add'))),   // 整數、至少 1
     carry_capacity_kg: capacity, load_kg: load, load_tier: tier.id,
-    move_mult: tier.move_mult * mul('move_mult'),
-    sp_max: Math.round(Math.min(S.max, S.base + S.per_agi * AGI + S.per_str * STR) * mul('sp_max_mult')),
-    sp_regen_per_s: S.regen_per_s * tier.sp_regen_mult * mul('sp_regen_mult'),
-    sp_cost_mult: tier.sp_cost_mult * mul('sp_cost_mult'),
+    move_mult: Math.max(0, tier.move_mult * mul('move_mult')),
+    sp_max: Math.max(1, Math.round(Math.min(S.max, S.base + S.per_agi * AGI + S.per_str * STR) * mul('sp_max_mult'))),
+    sp_regen_per_s: Math.max(0, S.regen_per_s * tier.sp_regen_mult * mul('sp_regen_mult')),
+    sp_cost_mult: Math.max(0, tier.sp_cost_mult * mul('sp_cost_mult')),   // 消耗不會變成回補
     attack_speed_mult: atk,
     post_motion_add_ms: add('post_motion_add_ms'),
     locks: [...new Set([...(tier.locks || []), ...fx.flatMap((e) => e.locks || [])])],
     // …其餘欄位見完整檔案
   };
+}
+
+// a hand-built d must still carry the fields every check reads
+function checkDerived(d, fn) {
+  if (!d || !Array.isArray(d.locks)) throw new Error(`${fn}: d.locks is missing (pass the result of deriveStats())`);
 }
 
 // With exhaustion on, SP 0 always means exhausted. A state that says SP 0 but not exhausted (new character, a loaded
@@ -469,6 +477,7 @@ function continuousCost(kind, input, d, rules) {
 // Climbing drains SP and stops regen. When climbing is not possible (exhausted or locked) the result has
 // climbing: false: the floor then shows the grip warning and lets the character slide down (never instant death).
 export function staminaTick(state, dt, input, d, rules) {
+  checkDerived(d, 'staminaTick');
   const S = rules.stamina;
   let { sp, delay, exhausted, exhausted_t } = syncExhaustion(state, rules);
   if (!Number.isFinite(sp)) throw new Error('staminaTick: state.sp is not a finite number');

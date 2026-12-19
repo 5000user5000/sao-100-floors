@@ -37,10 +37,13 @@ export function deriveStats(input, rules) {
   const add = (k) => mods.reduce((s, o) => s + (o[k] ?? 0), 0);
 
   const B = R.attributes;                                   // grows automatically with level (#444), no free points
-  const STR = B.base_str + Math.floor(B.str_per_level * (level - 1)) + add('str');
-  const AGI = B.base_agi + Math.floor(B.agi_per_level * (level - 1)) + add('agi');
-  const capacity = R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg');
-  const load = gear.reduce((s, g) => s + (g.weight_kg || 0) * (g.qty || 1), 0);
+  // Totals are clamped where they are made, so no mix of gear, statuses or breakage can produce an impossible value
+  // (negative HP or capacity, a cost multiplier that refunds, a ratio that is not a number).
+  const STR = Math.max(0, B.base_str + Math.floor(B.str_per_level * (level - 1)) + add('str'));
+  const AGI = Math.max(0, B.base_agi + Math.floor(B.agi_per_level * (level - 1)) + add('agi'));
+  // capacity never drops below carry.min_kg: a lower capacity can only raise the load ratio, never unlock dodge or sprint
+  const capacity = Math.max(R.carry.min_kg, R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg'));
+  const load = gear.reduce((s, g) => s + Math.max(0, g.weight_kg || 0) * (g.qty || 1), 0);
   const ratio = load / capacity;
   const tier = R.load_tiers.find((t) => ratio <= t.max_ratio) || R.load_tiers.at(-1);
 
@@ -65,29 +68,40 @@ export function deriveStats(input, rules) {
   const iframe_s = !I ? undefined
     : locks.has('dodge') || tier.iframe_mult === 0 ? 0
     : +Math.max(I.min_s, I.base_s * tier.iframe_mult).toFixed(3);
-  return {
+  const out = {
     str: STR, agi: AGI,
-    hp_max: hpMax(level) + add('hp_max_add'),
+    hp_max: Math.max(1, Math.round(hpMax(level) + add('hp_max_add'))),   // a whole number, at least 1
     carry_capacity_kg: +capacity.toFixed(2), load_kg: +load.toFixed(2),
     load_ratio: +ratio.toFixed(3), load_tier: tier.id,
-    move_mult: tier.move_mult * mul('move_mult'),
+    move_mult: Math.max(0, tier.move_mult * mul('move_mult')),
     roll_distance_mult: tier.roll_distance_mult, iframe_mult: tier.iframe_mult,
     ...(iframe_s === undefined ? {} : { iframe_s }),
-    sp_max: Math.round(Math.min(S.max, S.base + S.per_agi * AGI + S.per_str * STR) * mul('sp_max_mult')),
-    sp_regen_per_s: S.regen_per_s * tier.sp_regen_mult * mul('sp_regen_mult'),
-    sp_cost_mult: tier.sp_cost_mult * mul('sp_cost_mult'),
+    sp_max: Math.max(1, Math.round(Math.min(S.max, S.base + S.per_agi * AGI + S.per_str * STR) * mul('sp_max_mult'))),
+    sp_regen_per_s: Math.max(0, S.regen_per_s * tier.sp_regen_mult * mul('sp_regen_mult')),
+    sp_cost_mult: Math.max(0, tier.sp_cost_mult * mul('sp_cost_mult')),   // never below 0: a cost must not turn into a refund
     attack_speed_mult: +atk.toFixed(3),
     post_motion_add_ms: add('post_motion_add_ms'),
     weapon_str_required: weapon ? strRequired(weapon, R) : 0,
     locks: [...locks],
     lock_sources,
   };
+  // after the clamps only a non-finite input (a NaN or Infinity modifier or weight) can get here
+  for (const [k, v] of Object.entries(out)) {
+    if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`deriveStats: ${k} = ${v} (check gear weights and modifiers)`);
+  }
+  return out;
+}
+
+// a hand-built d must still carry the fields every check reads
+function checkDerived(d, fn) {
+  if (!d || !Array.isArray(d.locks)) throw new Error(`${fn}: d.locks is missing (pass the result of deriveStats())`);
 }
 
 // movement speed in m/s. mode = 'walk' | 'run' | 'sprint'.
 // actual = base (rules.base_speed, or opts.base for a floor override) × d.move_mult × opts.terrain_mult.
 // A locked sprint falls back to run; anything that locks 'move' (paralysis, guard break) gives 0.
 export function moveSpeed(mode, d, rules, opts = {}) {
+  checkDerived(d, 'moveSpeed');
   const base = opts.base ?? rules.base_speed;
   if (!base) throw new Error('moveSpeed: rules.base_speed is not set (pass opts.base for a floor override)');
   const v = base[`${mode}_m_s`];
@@ -112,8 +126,11 @@ export function actionCost(action, d, rules, ctx = {}) {
     guard: C.guard_base + C.guard_dmg_scale * (ctx.raw_damage || 0) / d.hp_max * (ctx.shield ? C.shield_mult : 1),
     just_parry: -C.just_parry_refund,
   }[action];
+  if (action === 'guard' && !(Number.isFinite(d.hp_max) && d.hp_max > 0)) throw new Error(`actionCost: d.hp_max = ${d.hp_max} (must be a finite number > 0)`);
   const cost = base * (base > 0 ? d.sp_cost_mult : 1);
   if (!Number.isFinite(cost)) throw new Error(`actionCost: cost of '${action}' is not a finite number (check rules.stamina.costs, d and ctx)`);
+  // only just_parry refunds; any other negative cost means a broken d (e.g. a hand-built negative sp_cost_mult)
+  if (action !== 'just_parry' && cost < 0) throw new Error(`actionCost: cost of '${action}' is ${cost}; only just_parry may refund (check d.sp_cost_mult)`);
   return cost;
 }
 
@@ -172,6 +189,7 @@ function syncExhaustion(state, rules) {
 // It answers "can this start now". At 0 SP it matches what spend() / staminaTick() do next; a continuous action
 // that starts with a little SP and empties it on this frame stops in staminaTick(), which then reports false.
 export function explainAction(state, action, d, rules, ctx = {}) {
+  checkDerived(d, 'explainAction');
   if (!ACTION_IDS.includes(action)) throw new Error(`explainAction: unknown action '${action}' (${ACTION_IDS.join(', ')})`);
   if (!Number.isFinite(state.sp)) throw new Error('explainAction: state.sp is not a finite number');
   const S = rules.stamina;
@@ -237,6 +255,7 @@ function sprintRate(input, rules) {
 // Climbing drains SP and stops regen. When climbing is not possible (exhausted or locked) the result has
 // climbing: false: the floor then shows the grip warning and lets the character slide down (never instant death).
 export function staminaTick(state, dt, input, d, rules) {
+  checkDerived(d, 'staminaTick');
   const S = rules.stamina;
   let { sp, delay, exhausted, exhausted_t } = syncExhaustion(state, rules);
   if (!Number.isFinite(sp)) throw new Error('staminaTick: state.sp is not a finite number');

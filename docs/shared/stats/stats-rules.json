@@ -2,7 +2,7 @@
   "_source": {
     "generated_by": "scripts/build_stats_rules.py",
     "from": "systems/stats/stats-rules.yaml",
-    "sha256": "824917ab6f77fb76a803009d4355ba8a74e525ef4ed81c07527c247379eba57d",
+    "sha256": "d3c807850c50ac66f4dce30bc1ee30a0609071d6c2d0e5e1b7c05c1360425a4f",
     "note": "Generated file. Edit the YAML, then run: python scripts/build_stats_rules.py"
   },
   "schema": "sao-100-floors/stats-rules/v1",
@@ -25,7 +25,8 @@
   },
   "carry": {
     "base_kg": 20,
-    "per_str_kg": 0.15
+    "per_str_kg": 0.15,
+    "min_kg": 1
   },
   "base_speed": {
     "walk_m_s": 2.0,

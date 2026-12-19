@@ -36,11 +36,12 @@
 
     "carry": {
       "type": "object",
-      "required": ["base_kg", "per_str_kg"],
+      "required": ["base_kg", "per_str_kg", "min_kg"],
       "additionalProperties": false,
       "properties": {
         "base_kg": { "type": "number", "exclusiveMinimum": 0 },
-        "per_str_kg": { "type": "number", "minimum": 0 }
+        "per_str_kg": { "type": "number", "minimum": 0 },
+        "min_kg": { "type": "number", "exclusiveMinimum": 0, "description": "Floor for the total carry capacity after gear and statuses, so a lower capacity can only raise the load ratio." }
       }
     },
 
@@ -255,7 +256,7 @@
       "properties": {
         "str": { "type": "number" },
         "agi": { "type": "number" },
-        "hp_max_add": { "type": "number" },
+        "hp_max_add": { "type": "integer", "description": "Whole HP points; the total HP max is a whole number of at least 1." },
         "carry_kg": { "type": "number" },
         "move_mult": { "type": "number", "minimum": 0 },
         "sp_max_mult": { "type": "number", "minimum": 0 },
@@ -400,12 +401,12 @@
     "derived_stats": {
       "type": "object",
       "description": "Output of deriveStats(). Never saved: always recomputed from character_stats + gear + statuses.",
-      "required": ["hp_max", "carry_capacity_kg", "load_kg", "load_ratio", "load_tier", "move_mult", "sp_max", "sp_regen_per_s", "sp_cost_mult", "attack_speed_mult"],
+      "required": ["hp_max", "carry_capacity_kg", "load_kg", "load_ratio", "load_tier", "move_mult", "sp_max", "sp_regen_per_s", "sp_cost_mult", "attack_speed_mult", "locks"],
       "properties": {
-        "str": { "type": "number" },
-        "agi": { "type": "number" },
+        "str": { "type": "number", "minimum": 0 },
+        "agi": { "type": "number", "minimum": 0 },
         "hp_max": { "type": "integer", "minimum": 1 },
-        "carry_capacity_kg": { "type": "number", "minimum": 0 },
+        "carry_capacity_kg": { "type": "number", "exclusiveMinimum": 0 },
         "load_kg": { "type": "number", "minimum": 0 },
         "load_ratio": { "type": "number", "minimum": 0 },
         "load_tier": { "type": "string" },
@@ -413,7 +414,7 @@
         "roll_distance_mult": { "type": "number", "minimum": 0 },
         "iframe_mult": { "type": "number", "minimum": 0 },
         "iframe_s": { "type": "number", "minimum": 0, "description": "Dodge invulnerability in seconds (needs rules.dodge_iframe)." },
-        "sp_max": { "type": "integer", "minimum": 0 },
+        "sp_max": { "type": "integer", "minimum": 1 },
         "sp_regen_per_s": { "type": "number", "minimum": 0 },
         "sp_cost_mult": { "type": "number", "minimum": 0 },
         "attack_speed_mult": { "type": "number", "minimum": 0.5, "maximum": 2 },

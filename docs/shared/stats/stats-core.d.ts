@@ -118,7 +118,8 @@ export interface StaminaCosts {
 export interface StatsRules {
   version: string | number;
   attributes: { base_str: number; base_agi: number; str_per_level: number; agi_per_level: number; level_cap: number; [k: string]: unknown };
-  carry: { base_kg: number; per_str_kg: number; [k: string]: unknown };
+  /** min_kg: floor for the total capacity after gear and statuses. */
+  carry: { base_kg: number; per_str_kg: number; min_kg: number; [k: string]: unknown };
   /** Optional; moveSpeed() throws when it is missing and no override is passed. */
   base_speed?: BaseSpeed;
   /** Dodge invulnerability: base_s × tier iframe_mult, at least min_s while dodging is allowed. */

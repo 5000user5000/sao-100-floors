@@ -470,7 +470,7 @@ describe('RFC excerpt', () => {
     const lf = (t) => t.replace(/\r\n/g, '\n');
     const core = lf(fs.readFileSync(new URL('../stats-core.js', import.meta.url), 'utf8'));
     const rfc = lf(fs.readFileSync(new URL('../../../../rfcs/0010-character-stats-and-stamina.md', import.meta.url), 'utf8'));
-    for (const name of ['syncExhaustion', 'sprintRate', 'continuousCost', 'staminaTick']) {
+    for (const name of ['checkDerived', 'syncExhaustion', 'sprintRate', 'continuousCost', 'staminaTick']) {
       const m = core.match(new RegExp(`\\n(?:export )?function ${name}\\(.*?\\n}\\n`, 's'));
       assert.ok(m, name);
       assert.ok(rfc.includes(m[0].trim()), `${name} in the RFC differs from stats-core.js`);
@@ -562,5 +562,124 @@ describe('per-second cost overflow (finite rate x sp_cost_mult)', () => {
     }
     const inCombat = { sprinting: true, in_combat: true, sprint_out_of_combat_per_s: Number.MAX_VALUE };
     assert.ok(Number.isFinite(S.staminaTick(st, 1 / 60, inCombat, heavy, R).sp));
+  });
+});
+
+describe('deriveStats clamps totals: gear, statuses and breakage can never make an impossible value', () => {
+  const st = Object.freeze(fresh(lv1(), 50));
+  const acc = (modifiers, extra = {}) => ({ slot: 'accessory', weight_kg: 1, durability_max: 100, modifiers, ...extra });
+  const guardNeverRefunds = (d) => {
+    for (const raw_damage of [0, 1, 10, 1000]) {
+      const r = S.spend(st, 'guard', d, R, { raw_damage });
+      assert.ok(r.state.sp <= 50, `guard at raw_damage ${raw_damage} gave ${r.state.sp}`);
+    }
+  };
+
+  for (const [name, gear, hp] of [
+    ['+0.5 HP (rounded)', [acc({ hp_max_add: 0.5 })], 343],
+    ['-342 HP', [acc({ hp_max_add: -342 })], 1],
+    ['-350 HP on one item', [acc({ hp_max_add: -350 })], 1],
+    ['-350 HP over two items', [acc({ hp_max_add: -175 }), acc({ hp_max_add: -175 })], 1],
+  ]) {
+    test(`HP max: ${name} -> ${hp}, and a normal guard never refunds`, () => {
+      const d = lv1(gear);
+      assert.equal(d.hp_max, hp);
+      assert.ok(Number.isInteger(d.hp_max));
+      guardNeverRefunds(d);
+      near(S.spend(st, 'just_parry', d, R).state.sp, 60);   // the designed refund stays
+    });
+  }
+
+  const bag = { slot: 'pack', weight_kg: 25 };
+  for (const [name, mods] of [['-21 kg', [-21]], ['-21.5 kg', [-21.5]], ['-22 kg', [-22]], ['-8, -8, -6 kg', [-8, -8, -6]]]) {
+    test(`carry capacity ${name}: still over the cap, dodge and sprint stay locked, ratio finite`, () => {
+      const d = lv1([...mods.map((c) => acc({ carry_kg: c })), bag]);
+      assert.ok(d.carry_capacity_kg >= R.carry.min_kg);
+      assert.ok(Number.isFinite(d.load_ratio));
+      assert.equal(d.load_tier, 'over_cap');
+      assert.equal(S.canAct(st, 'dodge', d, R), false);
+      assert.equal(S.staminaTick(st, 1 / 60, { sprinting: true }, d, R).sprinting, false);
+    });
+  }
+
+  test('zero capacity and nothing carried: ratio 0, light, finite', () => {
+    const d = S.deriveStats({ level: 1, gear: [{ slot: 'accessory', weight_kg: 0, modifiers: { carry_kg: -21.5 } }] }, R);
+    assert.equal(d.load_ratio, 0);
+    assert.equal(d.load_tier, 'light');
+  });
+
+  test('a lower capacity never moves the load tier down', () => {
+    const order = Object.fromEntries(R.load_tiers.map((t, i) => [t.id, i]));
+    let prev = -1;
+    for (let c = 30; c >= -60; c -= 0.5) {
+      const tier = order[lv1([acc({ carry_kg: c }), bag]).load_tier];
+      assert.ok(tier >= prev, `carry_kg ${c}`);
+      prev = tier;
+    }
+  });
+
+  test('through the real API: a shield bonus breaks, HP and capacity stay legal, dodge stays locked', () => {
+    const ring = acc({ hp_max_add: -600, carry_kg: -38 });
+    const shield = { slot: 'off_hand', weight_kg: 0, durability: 0.001, durability_max: 10, modifiers: { hp_max_add: 350, carry_kg: 21 } };
+    const before = lv1([ring, shield, { slot: 'pack', weight_kg: 25 }]);
+    assert.equal(before.hp_max, 92);
+    const broken = S.applyWear(shield, { kind: 'shield_guard' }, R, { mode: 'explore' });
+    assert.equal(broken.broken, true);
+    const after = lv1([ring, broken, { slot: 'pack', weight_kg: 25 }]);
+    assert.equal(after.hp_max, 1);
+    assert.equal(after.carry_capacity_kg, R.carry.min_kg);
+    assert.equal(after.load_tier, 'over_cap');
+    assert.equal(S.canAct(st, 'dodge', after, R), false);
+    guardNeverRefunds(after);
+  });
+
+  test('random gear and statuses (seeded): every output is legal', () => {
+    let seed = 12345;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    const num = (lo, hi) => lo + (hi - lo) * rnd();
+    const statusIds = R.status_effects.map((e) => e.id);
+    for (let i = 0; i < 400; i++) {
+      const gear = Array.from({ length: Math.floor(num(0, 5)) }, () => ({
+        slot: ['accessory', 'pack', 'off_hand', 'coat_armor'][Math.floor(num(0, 4))], weight_kg: num(0, 20),
+        broken: rnd() < 0.2,
+        modifiers: { hp_max_add: Math.round(num(-2000, 500)), carry_kg: num(-60, 20), str: Math.round(num(-200, 50)),
+          agi: Math.round(num(-200, 50)), sp_max_mult: num(0, 2), sp_cost_mult: num(0, 2), move_mult: num(0, 2) },
+      }));
+      const statuses = statusIds.filter(() => rnd() < 0.15);
+      const d = S.deriveStats({ level: 1 + Math.floor(num(0, 100)), gear, statuses }, R);
+      for (const [k, v] of Object.entries(d)) if (typeof v === 'number') assert.ok(Number.isFinite(v), `${k} = ${v}`);
+      assert.ok(Number.isInteger(d.hp_max) && d.hp_max >= 1);
+      assert.ok(Number.isInteger(d.sp_max) && d.sp_max >= 1);
+      assert.ok(d.carry_capacity_kg >= R.carry.min_kg && d.str >= 0 && d.agi >= 0);
+      assert.ok(d.sp_cost_mult >= 0 && d.move_mult >= 0 && d.sp_regen_per_s >= 0);
+      if (!d.locks.includes('guard')) {
+        const r = S.spend({ sp: 50, delay: 0, exhausted: false, exhausted_t: 0 }, 'guard', d, R, { raw_damage: num(0, 5000) });
+        assert.ok(r.state.sp <= 50);
+      }
+    }
+  });
+
+  test('a non-finite weight or modifier throws instead of producing NaN', () => {
+    assert.throws(() => lv1([{ slot: 'pack', weight_kg: Infinity }]), /deriveStats/);
+    assert.throws(() => lv1([acc({ hp_max_add: NaN })]), /deriveStats/);
+  });
+});
+
+describe('hand-built derived stats', () => {
+  const st = Object.freeze(fresh(lv1(), 50));
+  test('without locks: a clear error, not a TypeError', () => {
+    const d = { ...lv1() }; delete d.locks;
+    assert.throws(() => S.explainAction(st, 'dodge', d, R), /d\.locks is missing/);
+    assert.throws(() => S.spend(st, 'dodge', d, R), /d\.locks is missing/);
+    assert.throws(() => S.staminaTick(st, 1 / 60, {}, d, R), /d\.locks is missing/);
+    assert.throws(() => S.moveSpeed('run', d, R), /d\.locks is missing/);
+  });
+  test('HP max 0 or below: guard throws', () => {
+    for (const hp_max of [0, -8]) assert.throws(() => S.spend(st, 'guard', { ...lv1(), hp_max }, R, { raw_damage: 10 }), /hp_max/);
+  });
+  test('a negative sp_cost_mult: paid actions throw instead of refunding; just parry still refunds', () => {
+    const d = { ...lv1(), sp_cost_mult: -1 };
+    assert.throws(() => S.spend(st, 'dodge', d, R), /only just_parry may refund/);
+    near(S.spend(st, 'just_parry', d, R).state.sp, 60);
   });
 });
