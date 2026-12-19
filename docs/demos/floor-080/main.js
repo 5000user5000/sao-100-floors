@@ -1548,6 +1548,20 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyF") tryLadderInteract();
 });
 addEventListener("keyup", (e) => { keys[e.code] = false;});
+// 解除滑鼠鎖定、視窗失焦或分頁隱藏時，瀏覽器不一定會送出按住鍵的 keyup（例如按住 W 時按 Esc），
+// 角色會一直走下去。這三種情況一律清掉按住的鍵（步行自動測試自己控制按鍵，不清）
+function releaseHeldKeys() {
+  if (walkTestActive) return;
+  for (const key of Object.keys(keys)) delete keys[key];
+}
+let _wasPointerLocked = false;
+document.addEventListener("pointerlockchange", () => {
+  const locked = document.pointerLockElement === renderer.domElement;
+  if (_wasPointerLocked && !locked) releaseHeldKeys();
+  _wasPointerLocked = locked;
+});
+addEventListener("blur", releaseHeldKeys);
+document.addEventListener("visibilitychange", () => { if (document.hidden) releaseHeldKeys(); });
 rebuildDistrictLabels();
 ex.oninput = applyEx; applyEx();
 
