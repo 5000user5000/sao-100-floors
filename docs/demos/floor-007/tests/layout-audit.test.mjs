@@ -136,7 +136,8 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('map plan svg single source', src('floor-007-plan.svg').includes('viewBox="-450 -450 900 900"')
     && src('floor-007-plan-en.svg').includes('viewBox="-450 -450 900 900"')
     && indexSrc.includes("'./floor-007-plan.svg'") && indexSrc.includes("'./floor-007-plan-en.svg'")
-    && blockout.pois.length === 8);
+    && blockout.pois.length === 9
+    && blockout.pois.some((q) => q.name === '第二城預留區' && q.provisional && q.x === 255 && q.z === -205));
   check('bud hare lazy eco-gated', src('bud-hare.js').includes("count: 2")
     && src('bud-hare.js').includes('../../creature-library/kit/install.mjs')
     && indexSrc.includes('buildBudHares(scene, { eco: ecoMode'));
