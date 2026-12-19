@@ -26,7 +26,7 @@ import { createPacks } from './wolves.js';
 import { createCombatFx } from './combat.js';
 import { buildScenery } from './scenery.js';
 import { buildSky, buildBackdrop, buildProps, SUN_DIR } from './art.js';
-import { createMenu } from './menu.js';
+import { createMenu } from './menu.js?v=20261219';   // ?v＝改版時換掉，避免瀏覽器拿到舊的選單
 import { createInn, loadSave } from './inn.js';
 import { createHQ } from './hq.js';
 import { createShops } from './shops.js';
@@ -545,15 +545,20 @@ const fx = createCombatFx(scene, camera);
 
 // ---------------- 輸入（WASD＋滑鼠拖曳環視＋滾輪縮放；觸控：左半拖曳移動、右半拖曳環視） ----------------
 const keys = new Set();
+// 快捷鍵（B／K／J／I／M／N）：先看輸入的字母（非 QWERTY 配置也對得上），輸入法組字中（key 是 Process）才用實體鍵位
+const hotKey = (e) => (/^[a-z]$/i.test(e.key || '') ? 'Key' + e.key.toUpperCase() : e.code);
+const typing = (e) => !!e.target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
 addEventListener('keydown', (e) => {
+  if (typing(e)) return;                       // 登入框、技能改鍵下拉選單等輸入中，不觸發遊戲快捷鍵
+  const hk = hotKey(e);
   if (craftOpen) { if ((e.code === 'KeyF' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCraft(); } return; }
-  if (bigMap.open) { if ((e.code === 'KeyM' || e.code === 'Tab' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); toggleBigMap(false); } else if (e.code === 'Tab') e.preventDefault(); return; }
+  if (bigMap.open) { if ((hk === 'KeyM' || e.code === 'Tab' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); toggleBigMap(false); } else if (e.code === 'Tab') e.preventDefault(); return; }
   // 大地圖：M（照 RFC-0004 草案的 ui.map）；Tab 暫留作備用鍵，草案的快捷輪盤做出來時再收回
-  if ((e.code === 'KeyM' || e.code === 'Tab') && !e.repeat && !roomPanel() && !S.blocked && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); toggleBigMap(true); return; }
+  if ((hk === 'KeyM' || e.code === 'Tab') && !e.repeat && !roomPanel() && !S.blocked && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); toggleBigMap(true); return; }
   if (roomPanel()) { if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCaveNote(); inn.close(); hq?.close(); shops?.close(); } return; }
   if (S.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
   keys.add(e.code);
-  if (e.code === 'KeyN') { if (!e.repeat) toggleMute(); return; }   // 靜音：N（M 讓給地圖）
+  if (hk === 'KeyN') { if (!e.repeat) toggleMute(); return; }   // 靜音：N（M 讓給地圖）
   if (e.code === 'KeyH' && !e.repeat) toggleClean();
   if (e.code === 'KeyL' && !e.repeat) toggleQuestBox();
   if (e.code === 'KeyV' && !e.repeat) toggleVoice();
@@ -567,9 +572,10 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && view.mode === 'walk' && startGather()) { e.preventDefault(); return; }
   if (e.code === 'KeyF' && view.mode === 'walk' && nearTorg()) { e.preventDefault(); openCraft(); return; }
   if (e.code === 'KeyF' && view.mode === 'walk' && shops && /^[PT](otto|vera)/.test(npcShown) && player.active) { e.preventDefault(); shops.openFor(npcShown.match(/^[PT](otto|vera)/)[1]); return; }
-  if (e.code === 'KeyK' || e.code === 'KeyJ' || e.code === 'KeyI' || e.code === 'KeyB') {
+  const page = { KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile', KeyB: 'bag' }[hk];
+  if (page) {
     e.preventDefault(); e.stopImmediatePropagation(); keys.clear();   // 同一次按鍵不要再被選單的「再按一次關閉」處理
-    menu.show({ KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile', KeyB: 'bag' }[e.code]);
+    menu.show(page);
     return;
   }
   const id = readSlot(e.code);

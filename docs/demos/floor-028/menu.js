@@ -172,9 +172,10 @@ export function createMenu(opts) {
   }
   addEventListener('keydown', (e) => {
     if (e.target.matches?.('select')) return;
-    if (sheet.open && !ask.open && HOTKEYS[e.code] && (HOTKEYS[e.code] !== 'map' || opts.onMap) && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    const hk = HOTKEYS[/^[a-z]$/i.test(e.key || '') ? 'Key' + e.key.toUpperCase() : e.code];
+    if (sheet.open && !ask.open && hk && (hk !== 'map' || opts.onMap) && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.matches?.('input, textarea')) {
       e.preventDefault();
-      if (page === HOTKEYS[e.code]) close(); else show(HOTKEYS[e.code]);
+      if (page === hk) close(); else show(hk);
       return;
     }
     if (sheet.open && !ask.open && page === 'skills' && e.code === 'Space') {
