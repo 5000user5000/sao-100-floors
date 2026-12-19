@@ -10,6 +10,10 @@ human_reviewed: false
 
 [公開網站](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/) · [開發中](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/#v=working)
 
+## 我要製作或登記生物
+
+已經有樓層作品時，查[全塔盤點](AUDIT.md)及[資產登記說明](../../systems/creatures/registry/README.md)，用[登記資料](registry/registry.json)的 `catalog_id` 對回本站卡片。公開站會隨主倉發布，可能落後於本機草案。
+
 ## 如何查模型
 
 在「開發中」展開篩選，選擇 [樓層程式](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/#v=working&format=樓層程式)、共用 GLB、樓層 GLB 或試接包。程式卡的「造型來源」與「更新邏輯」直接連到主倉對應行。共用替身和同造型變體可用別名搜尋，一筆不等於一個獨立物種。
