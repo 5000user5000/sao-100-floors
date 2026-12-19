@@ -419,7 +419,13 @@
         "attack_speed_mult": { "type": "number", "minimum": 0.5, "maximum": 2 },
         "post_motion_add_ms": { "type": "number" },
         "weapon_str_required": { "type": "integer", "minimum": 0 },
-        "locks": { "type": "array", "items": { "$ref": "#/$defs/action" } }
+        "locks": { "type": "array", "items": { "$ref": "#/$defs/action" } },
+        "lock_sources": {
+          "type": "object",
+          "description": "Who locks each action: 'load:<tier id>' or a status id (e.g. exhausted, guard_break).",
+          "propertyNames": { "$ref": "#/$defs/action" },
+          "additionalProperties": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+        }
       }
     },
 

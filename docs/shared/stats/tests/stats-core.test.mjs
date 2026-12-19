@@ -271,10 +271,14 @@ describe('staminaTick', () => {
     assert.equal(st.exhausted, false);
   });
 
-  const refillTime = (st) => { let t = 0; while (st.sp < d.sp_max && t < 20) { st = S.staminaTick(st, 1 / 60, {}, d, R); t += 1 / 60; } return t; };
+  const refillTime = (st, rules = R) => { let t = 0; while (st.sp < d.sp_max && t < 20) { st = S.staminaTick(st, 1 / 60, {}, d, rules); t += 1 / 60; } return t; };
 
   test('refill at Lv.22: ~3.7 s from 0 with no delay, ~5.3 s after exhaustion', () => {
-    near(refillTime({ ...fresh(d), sp: 0 }), 112 / 30, 0.02);
+    // the bare regen rate: with exhaustion on, SP 0 always means exhausted, so measure it with exhaustion off
+    const noEx = { ...R, stamina: { ...R.stamina, exhaustion: false } };
+    near(refillTime({ ...fresh(d), sp: 0 }, noEx), 112 / 30, 0.02);
+    // with exhaustion on, an unsynced SP 0 state refills like an exhausted one
+    near(refillTime({ ...fresh(d), sp: 0 }), 1.6 + 112 / 30, 0.02);
     const ex = { sp: 0, delay: R.stamina.exhausted_regen_delay_s, exhausted: true, exhausted_t: R.stamina.exhausted_s };
     near(refillTime(ex), 1.6 + 112 / 30, 0.02);
   });

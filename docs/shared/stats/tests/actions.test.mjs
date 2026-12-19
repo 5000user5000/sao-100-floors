@@ -90,12 +90,13 @@ describe('explainAction / canAct', () => {
     assert.equal(S.spend(fresh(d, 2), 'guard', d, R, { raw_damage: d.hp_max }).state.guard_break, true);
   });
 
-  test('sprint and climb report a per-second cost and need SP > 0 to start', () => {
+  test('sprint and climb report a per-second cost; at 0 SP (exhaustion on) they wait for exhaustion to end', () => {
     near(S.explainAction(fresh(d), 'sprint', d, R).cost_per_s, R.stamina.costs.sprint_per_s * d.sp_cost_mult);
     assert.equal(S.explainAction(fresh(d), 'sprint', d, R, { in_combat: false }).cost_per_s, 0);
     near(S.explainAction(fresh(d), 'climb', d, R, { climbing: 'hold' }).cost_per_s, R.stamina.costs.climb_hold_per_s * d.sp_cost_mult);
-    assert.equal(S.explainAction(fresh(d, 0), 'climb', d, R).reason, 'no_sp');
-    assert.equal(S.explainAction(fresh(d, 0), 'sprint', d, R, { in_combat: false }).ok, true);   // free sprint
+    assert.equal(S.explainAction(fresh(d, 0), 'climb', d, R).reason, 'exhausted');
+    assert.equal(S.explainAction(fresh(d, 0), 'sprint', d, R, { in_combat: false }).reason, 'exhausted');   // even a free sprint
+    assert.equal(S.explainAction(fresh(d, 0.5), 'sprint', d, R, { in_combat: false }).ok, true);
   });
 
   test('move, item, crystal and voice only check locks', () => {
@@ -351,5 +352,128 @@ describe('bad inputs never refund or poison SP', () => {
     assert.equal(next.exhausted, true);
     const rested = S.staminaTick({ ...st, sp: 1 }, 3600, {}, d, R);
     assert.ok(rested.sp <= d.sp_max && Number.isFinite(rested.sp));
+  });
+});
+
+describe('sprint rate overrides are checked in one place', () => {
+  const d = lv1();
+  const st = Object.freeze(fresh(d, 50));
+  for (const rate of [-1, NaN, Infinity, -Infinity]) {
+    for (const dt of [0, 1 / 60]) {
+      test(`out-of-combat rate ${rate}, dt ${dt.toFixed(3)}: preview and tick both throw`, () => {
+        const input = { sprinting: true, in_combat: false, sprint_out_of_combat_per_s: rate };
+        assert.throws(() => S.staminaTick(st, dt, input, d, R), /sprint rate/);
+        assert.throws(() => S.explainAction(st, 'sprint', d, R, input), /sprint rate/);
+        assert.throws(() => S.canAct(st, 'sprint', d, R, input), /sprint rate/);
+      });
+    }
+  }
+  for (const rate of [0, 8]) {
+    for (const dt of [0, 1 / 60]) {
+      test(`out-of-combat rate ${rate}, dt ${dt.toFixed(3)}: allowed, SP stays finite`, () => {
+        const input = { sprinting: true, in_combat: false, sprint_out_of_combat_per_s: rate };
+        const next = S.staminaTick(st, dt, input, d, R);
+        assert.ok(Number.isFinite(next.sp));
+        assert.equal(next.sprinting, true);
+        assert.equal(S.explainAction(st, 'sprint', d, R, input).ok, true);
+        near(S.explainAction(st, 'sprint', d, R, input).cost_per_s, rate * d.sp_cost_mult);
+        if (rate === 8) near(next.sp, 50 - 8 * d.sp_cost_mult * dt);
+      });
+    }
+  }
+  test('a bad out-of-combat override is ignored in combat, and still checked when sprint is blocked', () => {
+    const bad = { sprinting: true, in_combat: true, sprint_out_of_combat_per_s: NaN };
+    assert.ok(Number.isFinite(S.staminaTick(st, 1 / 60, bad, d, R).sp));
+    const locked = lv1([], ['paralysis']);
+    assert.throws(() => S.staminaTick(st, 1 / 60, { ...bad, in_combat: false }, locked, R), /sprint rate/);
+  });
+});
+
+describe('SP 0 not yet marked exhausted (new character, loaded save, SP set from outside)', () => {
+  const noEx = { ...R, stamina: { ...R.stamina, exhaustion: false } };
+  for (const [mode, rules] of [['exhaustion on', R], ['exhaustion off', noEx]]) {
+    const d = S.deriveStats({ level: 1 }, rules);
+    for (const in_combat of [true, false]) for (const delay of [0, 0.5]) for (const dt of [0, 1 / 60]) {
+      for (const [a, input] of [['sprint', { sprinting: true }], ['climb', { climbing: 'move' }], ['climb', { climbing: 'hold' }]]) {
+        const label = `${mode}, ${in_combat ? 'combat' : 'no combat'}, delay ${delay}, dt ${dt.toFixed(3)}: ${a} ${input.climbing ?? ''}`;
+        test(label, () => {
+          const st = { sp: 0, delay, exhausted: false, exhausted_t: 0 };
+          const ctx = { in_combat, climbing: input.climbing };
+          const e = S.explainAction(st, a, d, rules, ctx);
+          const next = S.staminaTick(st, dt, { ...input, in_combat }, d, rules);
+          assert.equal(Boolean(a === 'sprint' ? next.sprinting : next.climbing), e.ok);
+          if (mode === 'exhaustion on') {
+            assert.equal(e.reason, 'exhausted');
+            assert.equal(next.exhausted, true);
+          }
+        });
+      }
+    }
+  }
+  test('a little SP left: the preview says it can start, the frame that empties it stops it', () => {
+    const d = lv1();
+    const st = { sp: 0.01, delay: 0, exhausted: false, exhausted_t: 0 };
+    assert.equal(S.explainAction(st, 'climb', d, R).ok, true);
+    assert.equal(S.staminaTick(st, 1 / 60, { climbing: 'move' }, d, R).climbing, false);
+  });
+});
+
+describe('refusal reasons once exhausted is back in statuses (as the README timer does)', () => {
+  const EX = ['sprint', 'climb', 'dodge', 'backstep', 'skill'];
+  const afterAttack = (gear = [], extra = []) => {
+    const d0 = S.deriveStats({ level: 1, gear }, R);
+    let st = S.spend({ sp: 1, delay: 0, exhausted: false, exhausted_t: 0 }, 'attack', d0, R).state;
+    st = S.staminaTick(st, 1 / 60, {}, d0, R);
+    assert.equal(st.exhausted, true);
+    return { st, d: S.deriveStats({ level: 1, gear, statuses: [...extra, 'exhausted'] }, R) };
+  };
+
+  test('only exhausted: the reason is exhausted, with or without the status in statuses', () => {
+    const { st, d } = afterAttack();
+    const bare = lv1();
+    for (const a of EX) {
+      assert.equal(S.explainAction(st, a, d, R).reason, 'exhausted', a);
+      assert.deepEqual(S.explainAction(st, a, d, R).locked_by, ['exhausted'], a);
+      assert.equal(S.explainAction(st, a, bare, R).reason, 'exhausted', a);
+    }
+    assert.deepEqual(d.lock_sources.dodge, ['exhausted']);
+  });
+
+  test('exhausted and guard break: locked, and locked_by names both', () => {
+    const { st, d } = afterAttack([], ['guard_break']);
+    for (const a of EX) {
+      const e = S.explainAction(st, a, d, R);
+      assert.equal(e.reason, 'locked', a);
+      assert.ok(e.locked_by.includes('guard_break') && e.locked_by.includes('exhausted'), a);
+    }
+  });
+
+  test('exhausted and overloaded: dodge is locked by the load as well', () => {
+    const anvil = { slot: 'pack', weight_kg: 21 };           // Lv.1 capacity 20 + 0.15 x 10 = 21.5 kg -> overloaded
+    const { st, d } = afterAttack([anvil]);
+    assert.equal(d.load_tier, 'overloaded');
+    const e = S.explainAction(st, 'dodge', d, R);
+    assert.equal(e.reason, 'locked');
+    assert.deepEqual(e.locked_by.sort(), ['exhausted', 'load:overloaded']);
+    assert.equal(S.explainAction(st, 'skill', d, R).reason, 'exhausted');   // the load does not lock sword skills
+  });
+
+  test('a hand-built d without lock_sources still works (reported as locks)', () => {
+    const d = { ...lv1(), locks: ['dodge'] };
+    delete d.lock_sources;
+    assert.deepEqual(S.explainAction(fresh(d), 'dodge', d, R).locked_by, ['locks']);
+  });
+});
+
+describe('RFC excerpt', () => {
+  test('the staminaTick excerpt in RFC-0010 is the module code, word for word', () => {
+    const lf = (t) => t.replace(/\r\n/g, '\n');
+    const core = lf(fs.readFileSync(new URL('../stats-core.js', import.meta.url), 'utf8'));
+    const rfc = lf(fs.readFileSync(new URL('../../../../rfcs/0010-character-stats-and-stamina.md', import.meta.url), 'utf8'));
+    for (const name of ['syncExhaustion', 'sprintRate', 'staminaTick']) {
+      const m = core.match(new RegExp(`\\n(?:export )?function ${name}\\(.*?\\n}\\n`, 's'));
+      assert.ok(m, name);
+      assert.ok(rfc.includes(m[0].trim()), `${name} in the RFC differs from stats-core.js`);
+    }
   });
 });

@@ -60,9 +60,9 @@ weapon = applyWear(weapon, { kind: 'weapon_hit', env_mult: 1.0 }, rules, { mode 
 const { item, cost_col } = repairItem(weapon, rules);
 ```
 
-`spend()`／`actionCost()` 只收一次性動作（`SPEND_ACTIONS`：`attack`、`heavy_attack`、`skill`、`guard`、`just_parry`、`dodge`、`backstep`、`jump`）；疾跑和攀爬每秒扣，交給 `staminaTick()`；`move`、`item`、`crystal`、`voice` 不扣 SP。傳其他 ID 會丟錯，SP 不會變成 NaN。`explainAction()`／`canAct()` 收全部 14 種動作 ID（`ACTION_IDS`），拒絕原因是 `locked`（負重或狀態鎖住；鎖格擋也會鎖精準彈反）、`exhausted`、`no_sp`、`not_enough_sp`。
+`spend()`／`actionCost()` 只收一次性動作（`SPEND_ACTIONS`：`attack`、`heavy_attack`、`skill`、`guard`、`just_parry`、`dodge`、`backstep`、`jump`）；疾跑和攀爬每秒扣，交給 `staminaTick()`；`move`、`item`、`crystal`、`voice` 不扣 SP。傳其他 ID 會丟錯，SP 不會變成 NaN。`explainAction()`／`canAct()` 收全部 14 種動作 ID（`ACTION_IDS`），拒絕原因是 `locked`（負重或狀態鎖住；鎖格擋也會鎖精準彈反）、`exhausted`、`no_sp`、`not_enough_sp`。只有力竭擋住時回 `exhausted`（不論力竭只記在體力狀態，或照下面的範例放回 `statuses`）；負重或其他狀態也鎖住時回 `locked`，`locked_by` 列出全部來源（例如 `['guard_break', 'exhausted']`、`['load:overloaded', 'exhausted']`），來源也在 `deriveStats()` 的 `lock_sources`。
 
-**SP 為 0 時的預覽**（`explainAction()` 的答案一定等於接著呼叫 `spend()`／`staminaTick()` 的結果，`tests/actions.test.mjs` 對每個動作 ID 逐一比對）：
+**SP 為 0 時的預覽**：`explainAction()` 回答的是「現在能不能開始」。SP 為 0 時，它和接著呼叫的 `spend()`／`staminaTick()` 結果一致（`tests/actions.test.mjs` 對每個動作 ID、戰鬥與非戰鬥、有無回復延遲、暫停幀逐一比對）。開啟力竭時，SP 0 一律當作力竭：新角色、讀檔或從外部把 SP 設成 0 而還沒標 `exhausted` 的狀態，兩個函式都會先補成剛力竭的樣子。SP 只剩一點時，持續動作會預覽成可以開始，但如果這一幀就把 SP 用完，`staminaTick()` 結算後回傳停止；持續動作以 `staminaTick()` 回傳的 `sprinting`／`climbing` 為準。
 
 | 動作 | 開啟力竭（預設）：SP 0 時已力竭 | 關閉力竭（`exhaustion: false`，舊樓層） |
 |---|---|---|
@@ -71,7 +71,7 @@ const { item, cost_col } = repairItem(weapon, rules);
 | 格擋 | 可以，擋下後破防 | 可以（沒有力竭，所以不破防） |
 | 移動、道具、結晶、說話 | 可以（沒有被狀態鎖住時） | 可以 |
 
-**不合理的輸入一律丟錯，不會回補 SP**：`ctx.weapon_kg`、`ctx.raw_damage` 要是 ≥ 0 的有限數字，`ctx.hits` 要是 ≥ 1 的整數（只檢查該動作會用到的欄位，省略時照預設）；`staminaTick()` 的 `dt` 要是 ≥ 0 的有限秒數，0 代表暫停的那一幀。太大的 `dt` 不會被截斷，會照實扣或回復（結果仍在 0 到 SP 上限之間）；分頁切回時要不要把 `dt` 限在例如 0.1 秒，由樓層的遊戲迴圈決定。
+**不合理的輸入一律丟錯，不會回補 SP**：`ctx.weapon_kg`、`ctx.raw_damage` 要是 ≥ 0 的有限數字，`ctx.hits` 要是 ≥ 1 的整數（只檢查該動作會用到的欄位，省略時照預設）；`staminaTick()` 的 `dt` 要是 ≥ 0 的有限秒數，0 代表暫停的那一幀。太大的 `dt` 不會被截斷，結果仍在 0 到 SP 上限之間；分頁切回時要不要把 `dt` 限在例如 0.1 秒，由樓層的遊戲迴圈決定。注意單次更新跨越回復延遲時，不會把剩下的時間接著拿來回復（3 秒一次更新和 180 次 1/60 秒結果不同）；需要模擬完整經過時間的樓層，請按所需精度切步。`dt` 0 也可能重設疾跑的回復延遲，要完全凍結狀態就不要呼叫 `staminaTick()`。非戰鬥疾跑的費率（`sprint_out_of_combat_per_s`，不論來自常數表或 `input` 覆寫）也要是 ≥ 0 的有限數字，否則 `explainAction()`、`canAct()`、`staminaTick()` 都會丟錯；戰鬥中用不到的覆寫不檢查。
 
 `stamina` 的初始值是 `{ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 }`。樓層自己的量表（寒害、潮位等）留在樓層程式，觸發時把狀態 ID 加進 `statuses` 再呼叫一次 `deriveStats()`。
 

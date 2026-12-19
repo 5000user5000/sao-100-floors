@@ -55,6 +55,11 @@ export function deriveStats(input, rules) {
   atk = clamp(atk * mul('attack_speed_mult'), A.min, A.max);
 
   const locks = new Set([...(tier.locks || []), ...fx.flatMap((e) => e.locks || [])]);
+  // who locks what: 'load:<tier id>' or a status id, so explainAction() can tell "exhausted" from other locks
+  const lock_sources = {};
+  const addSources = (ids, src) => { for (const a of ids || []) lock_sources[a] = [...new Set([...(lock_sources[a] || []), src])]; };
+  addSources(tier.locks, `load:${tier.id}`);
+  for (const e of fx) addSources(e.locks, e.id);
   // dodge invulnerability: base x tier mult, but at least min_s while dodging is still allowed
   const I = R.dodge_iframe;
   const iframe_s = !I ? undefined
@@ -75,6 +80,7 @@ export function deriveStats(input, rules) {
     post_motion_add_ms: add('post_motion_add_ms'),
     weapon_str_required: weapon ? strRequired(weapon, R) : 0,
     locks: [...locks],
+    lock_sources,
   };
 }
 
@@ -124,27 +130,48 @@ const exhaustedLocks = (rules) => rules.status_effects.find((e) => e.id === 'exh
 // a just parry is a timed guard: whatever locks guard also locks just_parry
 const lockedBy = (action, locks) => locks.includes(action) || (action === 'just_parry' && locks.includes('guard'));
 
+// where a lock on this action comes from (also: guard locks just_parry, move locks sprint).
+// A hand-built d without lock_sources reports 'locks'.
+function lockSources(action, d) {
+  const ids = [action, ...(action === 'just_parry' ? ['guard'] : []), ...(action === 'sprint' ? ['move'] : [])];
+  const out = new Set();
+  for (const a of ids) if (d.locks.includes(a)) for (const s of d.lock_sources?.[a] ?? ['locks']) out.add(s);
+  return [...out];
+}
+
+// With exhaustion on, SP 0 always means exhausted. A state that says SP 0 but not exhausted (new character, a loaded
+// save, SP set from outside) is treated as if it had just run out, the same way in explainAction() and staminaTick().
+function syncExhaustion(state, rules) {
+  const S = rules.stamina;
+  if (S.exhaustion === false || state.exhausted || !(state.sp <= 0)) return state;
+  return { ...state, exhausted: true, exhausted_t: S.exhausted_s, delay: S.exhausted_regen_delay_s };
+}
+
 // The one check that both the HUD and spend() use. action is any ACTION_IDS entry; anything else throws.
-// returns { ok, action, reason, cost, sp_before, sp_after, guard_break }
-//   reason: null | 'locked' (gear load or a status) | 'exhausted' | 'no_sp' | 'not_enough_sp' (rules.stamina.require_full_cost)
+// returns { ok, action, reason, cost, sp_before, sp_after, guard_break, locked_by? }
+//   reason: null | 'locked' | 'exhausted' | 'no_sp' | 'not_enough_sp' (rules.stamina.require_full_cost)
+//     'exhausted' when exhaustion is the only thing in the way (from the stamina state, or the `exhausted` status put
+//     back into statuses); 'locked' when the load tier or another status locks it too. locked_by lists the sources.
 //   cost / sp_after: for SPEND_ACTIONS only (null otherwise); sp_after is what spend() would leave.
-//   sprint and climb also report cost_per_s (ctx.in_combat, ctx.climbing 'move' | 'hold') and answer what staminaTick()
-//   would let through on the next frame: with exhaustion on, a paid one needs SP > 0 (at 0 SP the character is exhausted,
-//   so the reason is normally 'exhausted'); with rules.stamina.exhaustion === false (legacy floors) 0 SP does not stop them.
+//   sprint and climb also report cost_per_s (ctx.in_combat, ctx.climbing 'move' | 'hold').
+// It answers "can this start now". At 0 SP it matches what spend() / staminaTick() do next; a continuous action
+// that starts with a little SP and empties it on this frame stops in staminaTick(), which then reports false.
 export function explainAction(state, action, d, rules, ctx = {}) {
   if (!ACTION_IDS.includes(action)) throw new Error(`explainAction: unknown action '${action}' (${ACTION_IDS.join(', ')})`);
   if (!Number.isFinite(state.sp)) throw new Error('explainAction: state.sp is not a finite number');
   const S = rules.stamina;
   const out = { ok: false, action, reason: null, cost: null, sp_before: state.sp, sp_after: null, guard_break: false };
-  const fail = (reason) => ({ ...out, reason });
-  const locked = lockedBy(action, d.locks) || (action === 'sprint' && d.locks.includes('move'));
-  const exLocked = state.exhausted && lockedBy(action, exhaustedLocks(rules));
+  const fail = (reason, extra = {}) => ({ ...out, reason, ...extra });
+  state = syncExhaustion(state, rules);
+  const sources = lockSources(action, d);
+  const others = sources.filter((s) => s !== 'exhausted');
+  const exLocked = sources.includes('exhausted') || (state.exhausted && lockedBy(action, exhaustedLocks(rules)));
   if (action === 'sprint' || action === 'climb') {
     out.cost_per_s = (action === 'climb' ? (ctx.climbing === 'hold' ? S.costs.climb_hold_per_s : S.costs.climb_per_s)
       : sprintRate(ctx, rules)) * d.sp_cost_mult;
   }
-  if (locked) return fail('locked');
-  if (exLocked) return fail('exhausted');
+  if (others.length) return fail('locked', { locked_by: sources });
+  if (exLocked) return fail('exhausted', { locked_by: ['exhausted'] });
   if (!SPEND_ACTIONS.includes(action)) {
     if ((action === 'sprint' || action === 'climb') && out.cost_per_s > 0 && state.sp <= 0 && S.exhaustion !== false) return fail('no_sp');
     return { ...out, ok: true };
@@ -180,10 +207,16 @@ export function spend(state, action, d, rules, ctx = {}) {
 
 // sprint drain per second. Out of combat comes from the rules (#315 decision: 0 = free sprint):
 // set costs.sprint_out_of_combat_per_s (0 = free sprint) or pass input.sprint_out_of_combat_per_s.
+// The one place a sprint rate is read, for explainAction() and staminaTick() alike: it must be a finite number >= 0.
+// An override that is not used (out-of-combat rate while in combat) is ignored.
 function sprintRate(input, rules) {
-  if (input.in_combat ?? true) return rules.stamina.costs.sprint_per_s;
-  const r = input.sprint_out_of_combat_per_s ?? rules.stamina.costs.sprint_out_of_combat_per_s;
+  const inCombat = input.in_combat ?? true;
+  const r = inCombat ? rules.stamina.costs.sprint_per_s
+    : input.sprint_out_of_combat_per_s ?? rules.stamina.costs.sprint_out_of_combat_per_s;
   if (r == null) throw new Error('staminaTick: sprint_out_of_combat_per_s is not set (#315: 0 = free)');
+  if (!(Number.isFinite(r) && r >= 0)) {
+    throw new Error(`sprint rate ${inCombat ? 'sprint_per_s' : 'sprint_out_of_combat_per_s'} = ${r} (must be a finite number >= 0)`);
+  }
   return r;
 }
 
@@ -192,15 +225,16 @@ function sprintRate(input, rules) {
 // climbing: false: the floor then shows the grip warning and lets the character slide down (never instant death).
 export function staminaTick(state, dt, input, d, rules) {
   const S = rules.stamina;
-  let { sp, delay, exhausted, exhausted_t } = state;
+  let { sp, delay, exhausted, exhausted_t } = syncExhaustion(state, rules);
   if (!Number.isFinite(sp)) throw new Error('staminaTick: state.sp is not a finite number');
   // dt = 0 is allowed (paused frame). Large dt is not capped: capping after a tab switch is the floor loop's choice.
   if (!(Number.isFinite(dt) && dt >= 0)) throw new Error(`staminaTick: dt = ${dt} (must be a finite number of seconds >= 0)`);
+  const sprintCost = input.sprinting ? sprintRate(input, rules) : 0;   // validated even when sprint is blocked this frame
   const climbing = input.climbing && !exhausted && !d.locks.includes('climb') ? input.climbing : false;
   // standing still (anything that locks move, e.g. fear_stun) is not sprinting and costs no SP
   const sprinting = !climbing && input.sprinting && !exhausted && !d.locks.includes('sprint') && !d.locks.includes('move');
   const rate = climbing ? (climbing === 'hold' ? S.costs.climb_hold_per_s : S.costs.climb_per_s)
-    : sprinting ? sprintRate(input, rules) : 0;
+    : sprinting ? sprintCost : 0;
   if (rate > 0) { sp -= rate * d.sp_cost_mult * dt; delay = S.regen_delay_s; }
   else if (delay > 0) delay = Math.max(0, delay - dt);
   else sp += d.sp_regen_per_s * (input.guarding ? S.costs.guard_hold_regen_mult : 1) * dt;

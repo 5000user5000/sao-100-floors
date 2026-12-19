@@ -200,6 +200,8 @@ export interface DerivedStats {
   post_motion_add_ms: number;
   weapon_str_required: number;
   locks: ActionId[];
+  /** Who locks each action: 'load:<tier id>' or a status id (e.g. 'exhausted', 'guard_break'). */
+  lock_sources?: Partial<Record<ActionId, string[]>>;
 }
 
 export interface StaminaState {
@@ -247,6 +249,8 @@ export interface ActionCheck {
   sp_after: number | null;
   /** This guard empties SP and becomes a Guard Break. */
   guard_break: boolean;
+  /** When refused by a lock: its sources ('load:<tier id>', status ids, or 'locks' for a d without lock_sources). */
+  locked_by?: string[];
 }
 
 export interface StaminaInput {
