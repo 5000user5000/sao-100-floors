@@ -53,6 +53,17 @@ export function createQuickTwins(scene, { surfaceOnly = false } = {}) {
     swapIn: () => swap(scene),
     add: (objects) => objects.forEach(swap), // 還沒送編真材質前才到的道具
     get active() { return swapped.length > 0; },
+    // 程式已經編好的材質提早換回真材質（之後 compileReal 不會再送它們）
+    restore(pred) {
+      const keep = [];
+      for (const e of swapped) {
+        if ([].concat(e[1]).some(pred)) e[0].material = e[1];
+        else keep.push(e);
+      }
+      const n = swapped.length - keep.length;
+      swapped = keep;
+      return n;
+    },
     // 掛著替代材質時要改材質參數的程式，要改到真材質上
     realMaterial: (o) => swapped.find(([x]) => x === o)?.[1] ?? o.material,
     swapOut,

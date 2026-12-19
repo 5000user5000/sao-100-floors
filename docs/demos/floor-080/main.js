@@ -16,7 +16,7 @@ import { AincradClock, jstToMs, starInfo, getStarCatalog } from "../../shared/sk
 import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
 import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=f1a";
 import { TD_F81_VIS_GLSL, TD_GLASS, TD_LIGHT, bakeRoofMap, cloudBounceLight, hemiLight, setDayNight, sunLight, syncLampNightVisuals, tdAttachLight, tdF81SunVisJS, updateEmberPools } from "./lighting.js?v=f1a";
-import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdPropLoader } from "./materials.js?v=f1a";
+import { TD_MATS, allSurfaceMats, makeSurfaceMat, pbrMats, pbrSuites, tdCheckInstancedSurfaces, tdFoldSurfaces, tdPropLoader } from "./materials.js?v=f1a";
 import { CLOUD_PRESETS, POST_PRESETS, _prevViewProj, applySurfaceQuality, cloudUniforms, cloudPassDue, compositeMat, compositeScene, renderBloomChain, resizeCloudTargets, sceneRT, syncSceneRTQuality } from "./core/post.js?v=f1a";
 import { F80_SKY_Q, F80_SKY_REF, F80_SKY_T, cloudQuadScene, cloudRayMat, f80Clock, f80Sky, f80SkyApply, f80SkyLock, f80SkyRatios, shaftMat, shaftQuadScene, startCloudNoise, sunElevationDeg } from "./sky.js?v=f1a";
 import { TD_OFF, TIER, TIER_CFG } from "./tier.js?v=f1a";
@@ -2338,6 +2338,9 @@ renderer.setAnimationLoop((now) => {
 // 先送小的、後送大的：GPU 行程大致照送進去的順序編，重型表面 shader 排前面的話後面全部要等。
 const quick = createQuickTwins(scene, { surfaceOnly: Boolean(TIER_CFG?.quickSurface) });
 const _sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const FLOOR_WAIT_MS = 4000;
+// 第一眼看到的地面（兩者都只用在一般 Mesh 上，不用 instancing）
+const FLOOR_MATS = [pbrMats.hullTown, pbrMats.hullSlab];
 const _progress = (text) => { const el = document.getElementById("f80LoadingText"); if (el) el.textContent = text; };
 // 編譯時的 render target 決定 program 版本（色彩空間、tone mapping），要跟實際繪製用同一個
 function compileInto(target, object, cam, lightScene) {
@@ -2477,12 +2480,17 @@ function sendProxies() {
   // 表面材質全部先掛 tdAttachLight 再編：之後 program 相同，three 不會重跑 onBeforeCompile，光池的 uniform 就缺了。
   // 原本沒掛的表面材質是沿用「同一個 program 上一個畫過的材質」的值，看繪製歷史；全部掛上才固定
   allSurfaceMats.forEach(tdAttachLight);
-  const surfaceMat = pbrMats.hullSlab;
-  const surface = TIER_CFG?.quickSurface ? Promise.resolve() // M-1c：minimal 完全不編表面 shader
-    : compileInto(sceneRT, group([[surfaceMat, false], [surfaceMat, true]]), camera, scene);
+  // 地面（第一眼最大的一塊：赫利俄斯前哨站和主板）用精簡版、最先送；揭幕前等它，揭幕時就是鋼板。
+  // 其他表面材質共用的完整版等地面編好才送，不跟地面搶編譯（內顯上完整版要 10 秒以上）
+  const quickOnly = Boolean(TIER_CFG?.quickSurface); // minimal 完全不編表面 shader
+  if (!quickOnly) tdFoldSurfaces(FLOOR_MATS); // 兩個地面共用一個精簡版 program
+  const surfaceMat = allSurfaceMats.find((m) => !FLOOR_MATS.includes(m));
+  const floor = quickOnly ? Promise.resolve() : compileInto(sceneRT, group(FLOOR_MATS.map((m) => [m, false])), camera, scene);
+  const surface = quickOnly ? Promise.resolve()
+    : floor.then(() => compileInto(sceneRT, group([[surfaceMat, false], [surfaceMat, true]]), camera, scene));
   // 第一幀不等天空穹頂：編好之前不畫它，背景先用霧色（只動公開物件的 visible，不改共用天空）
   const skyMesh = f80Sky.skyMesh;
-  const state_ = { domeOk: false, surfaceOk: false };
+  const state_ = { domeOk: false, surfaceOk: false, floorOk: false, floor };
   // 天空 LUT 的 pass 不在主場景裡，不送的話要到第一個暖機幀才發現
   const lut = compileInto(f80Sky.lutDome, f80Sky.lutScene, f80Sky.lutCamera);
   const domeReady = compileInto(sceneRT, skyMesh, camera, scene)
@@ -2497,9 +2505,10 @@ function sendProxies() {
   const twinReady = compileInto(sceneRT, twins, camera, scene);
   const post = compilePost();
   Object.assign(state_, { twins, post, domeReady });
-  surface.then(() => { state_.surfaceOk = !TIER_CFG?.quickSurface; performance.mark("f11:surface"); });
+  floor.then(() => { state_.floorOk = !quickOnly; performance.mark("f11:floorShader"); });
+  surface.then(() => { state_.surfaceOk = !quickOnly; performance.mark("f11:surface"); });
   performance.mark("f11:proxySent");
-  Promise.all([surface, lut, domeReady, twinReady, post]).then(() => performance.mark("f11:proxyDone"));
+  Promise.all([floor, surface, lut, domeReady, twinReady, post]).then(() => performance.mark("f11:proxyDone"));
   return state_;
 }
 async function bootDraw() {
@@ -2602,6 +2611,8 @@ async function bootDraw() {
   lastT = performance.now();
   state.worldReadyToDraw = true;
   await waitProgramsStable(); // 載入畫面蓋著跑暖機幀：天空 LUT、陰影深度、雲、後製都畫過、program 數停住才揭幕
+  // 地面精簡版通常早就編好；還沒好就多等一下（最多 FLOOR_WAIT_MS），再不好就先用替代材質揭幕
+  if (proxy && !proxy.floorOk) await Promise.race([proxy.floor, _sleep(FLOOR_WAIT_MS)]);
   if (proxy) scene.remove(proxy.twins);
   // FF 這一刻表面材質已經編好（熱快取）就直接用真材質；還沒好就用替代材質揭幕，之後分批換
   let look = Promise.resolve();
@@ -2609,15 +2620,22 @@ async function bootDraw() {
     _realSent = true;
     return quick.compileReal((mesh) => compileInto(sceneRT, mesh, camera, scene), _nextFrame);
   };
-  const hot = Boolean(proxy?.surfaceOk);
+  const hot = Boolean(proxy?.surfaceOk && proxy?.floorOk);
   const quickOnly = Boolean(TIER_CFG?.quickSurface); // M-1c：替代材質一直用下去
   if (proxy) console.log(quickOnly ? "quick: only" : hot ? "quick: skipped" : "quick: used");
+  // 地面換回真材質的時刻記成 f11:floor（量測用）
+  const floorIn = () => { if (!performance.getEntriesByName("f11:floor").length) performance.mark("f11:floor"); };
   if (hot) await sendReal();
+  else if (proxy?.floorOk) quick.restore((m) => FLOOR_MATS.includes(m));
   state.knownPrograms = new Set(renderer.info.programs.map((p) => p.id));
   performance.mark("f11:ff");
   performance.mark("f11:tti");
+  if (!quickOnly && (!proxy || hot || proxy.floorOk)) floorIn();
   document.getElementById("f80Loading")?.classList.add("done");
-  if (proxy && !hot && !quickOnly) look = sendReal();
+  if (proxy && !hot && !quickOnly) {
+    if (!proxy.floorOk) proxy.floor.then(() => { quick.restore((m) => FLOOR_MATS.includes(m)); floorIn(); });
+    look = sendReal();
+  }
   window.__td.lookReady = look.then(() => { performance.mark("f11:look"); });
   window.__td.allReady = Promise.all([window.__td.lookReady, propsShown, hdrReady, proxy?.domeReady]);
   window.__td.allReady.then(() => { drawCull.ready = true; }); // 道具和大廳到齊後才算包圍球

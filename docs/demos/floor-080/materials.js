@@ -106,8 +106,30 @@ const TD_SINGLE_ONLY = ["uPolarPlateUp", "uCaravanOverlay", "uCatwalkMask", "uF8
 const _tdInstDefines = (instancing) => instancing
   ? `#define TD_SINGLE false\n${TD_SINGLE_ONLY.map((n) => `#define ${n} 0.0`).join("\n")}`
   : "#define TD_SINGLE true";
+// 地面專用的精簡版：把建材質之後就不會再改的結構開關（模式、各功能開關、特殊疊層）直接寫成常數，
+// 編譯器會把其他模式的分支整段拿掉（D3D 上編譯時間約少 60%）。只給第一眼就看得到的地面用，其他表面材質仍共用完整版。
+// 幾個地面材質一起傳進來時，只把它們值都相同的開關寫成常數，讓它們共用同一個 program（D3D 上兩個 program 平行編並不會比較快）。
+// 品質、視窗後製、除錯這些執行中會改的 uniform 不在清單裡；之後要在執行中改清單裡的任何一項，先從這裡移掉。
+const TD_FOLDABLE = ["uModeUp", "uModeSide", "uPolarPlateUp", "uCaravanOverlay", "uCatwalkMask", "uF81Split", "uRustOn", "uSeamOn", "uRivetOn",
+  "uWearOn", "uGrimeOn", "uPlateGridWeather", "uSnowOn", "uFrostOn", "uBaseGrime", "uEnableFrostSector", "uSideWeather", "uZincPatina",
+  "uRailPolish", "uBrassVerdi", "uWarrenTruss", "uArchedWin", "uGearLouvers", "uChainLinks", "uWindowOn", "uUseVCol", "uWalkArcR", "uCylR"];
+function tdFoldSurfaces(mats) {
+  const us = mats.map((m) => m?.userData?.tdUniforms);
+  if (!us.length || us.some((u) => !u) || mats.some((m) => m.userData.tdFold)) return;
+  const fold = TD_FOLDABLE.filter((n) => us.every((u) => u[n].value === us[0][n].value)).map((n) => [n, us[0][n].value]);
+  const key = fold.map(([n, v]) => `${n}=${v}`).join(",");
+  for (const m of mats) { m.userData.tdFold = fold; m.userData.tdFoldKey = key; }
+}
+// 宣告之後才 #define，宣告本身不受影響；instancing 版已經把 TD_SINGLE_ONLY 定成 0，不重複定義
+const _tdFoldDefines = (mat, instancing) => (mat.userData.tdFold || [])
+  .filter(([n]) => !(instancing && TD_SINGLE_ONLY.includes(n)))
+  .map(([n, v]) => `#define ${n} ${Number(v).toFixed(4)}`).join("\n");
 // 場景建好後檢查一次：有 InstancedMesh 的表面材質開了被拿掉的功能（或冰面、天花板模式）就報錯
 function tdCheckInstancedSurfaces(scene) {
+  for (const m of allSurfaceMats) {
+    const changed = (m.userData.tdFold || []).filter(([n, v]) => m.userData.tdUniforms[n].value !== v).map(([n]) => n);
+    if (changed.length) console.error(`地面精簡版寫成常數的 uniform 被改過（${m.userData.tdParams.key}）：${changed.join()}`);
+  }
   scene.traverse((o) => {
     if (!o.isInstancedMesh) return;
     for (const m of [].concat(o.material)) {
@@ -332,7 +354,7 @@ function makeSurfaceMat(opts) {
   };
   mat.userData.tdUniforms = tdUniforms;
   // M-2b：原始碼不隨 key／useVertexColors 改變（差別全在 uniform），所以 cache key 只分開機版本
-  mat.customProgramCacheKey = () => `td-surf-v3-${SURFACE_BUILD}`;
+  mat.customProgramCacheKey = () => `td-surf-v3-${SURFACE_BUILD}` + (mat.userData.tdFoldKey ? `-fold:${mat.userData.tdFoldKey}` : "");
 
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, tdUniforms);
@@ -396,6 +418,7 @@ function makeSurfaceMat(opts) {
       uniform float uWindowOn, uTdWinPost, uDusk, uTime, uIsDay;
       uniform float uUseVCol;
       ${_tdInstDefines(shader.instancing)}
+      ${_tdFoldDefines(mat, shader.instancing)}
       // M-2b：精簡版少掉低畫質本來就關掉的功能（鉚釘、冰裂 voronoi、鏽尾、剝漆、水痕、3 圈以後的積雪環）
       #ifdef TD_SURF_LITE
         #define TD_DRIFT_RINGS 2
@@ -1282,4 +1305,4 @@ function matLib(key, overrides = {}) {
   return material;
 }
 
-export { MAT_LIB, matLib, SURFACE_BUILD, TD_MATS, allSurfaceMats, makeSurfaceMat, tdCheckInstancedSurfaces, pbrMats, pbrSuites, tdPropLoader };
+export { MAT_LIB, matLib, SURFACE_BUILD, TD_MATS, allSurfaceMats, makeSurfaceMat, tdCheckInstancedSurfaces, tdFoldSurfaces, pbrMats, pbrSuites, tdPropLoader };
