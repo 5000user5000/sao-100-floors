@@ -10,11 +10,11 @@ Tower-wide character stat logic: attributes, carry load, attack speed, stamina, 
 
 | File | Contents |
 |---|---|
-| `stats-core.js` | Main module: `hpMax`, `deriveStats`, `moveSpeed`, `actionCost`, `spend`, `staminaTick`, `skillTiming`, `zeroPolicy`, `applyWear`, `repairItem`, `damageMultFromDurability`, `armsBlastWear` |
+| `stats-core.js` | Main module: `hpMax`, `deriveStats`, `moveSpeed`, `actionCost`, `explainAction`, `canAct`, `spend`, `staminaTick`, `skillTiming`, `zeroPolicy`, `applyWear`, `repairItem`, `damageMultFromDurability`, `armsBlastWear` |
 | `legacy.js` | `fromLegacy()`: lets an existing floor keep its own numbers and adopt the module step by step (see "Existing floors" below) |
 | `stats-core.d.ts`, `legacy.d.ts` | Hand-written type declarations, picked up automatically by editors and TypeScript. `tests/types-sync.test.mjs` checks they match the module exports |
 | `stats-rules.json` | **Generated, do not edit.** Built from [`systems/stats/stats-rules.yaml`](../../../systems/stats/stats-rules.yaml) |
-| `tests/*.test.mjs` | `node:test` suites: `stats-core` (pinned numbers), `invariants` (rules that hold whatever the constants are, on seeded random inputs), `legacy` (frame-by-frame against the old floor code), `rules-sync` (JSON matches YAML), `types-sync` |
+| `tests/*.test.mjs` | `node:test` suites: `stats-core` (pinned numbers), `actions` (action ids, status locks, guard-break timing, the frame that empties SP, broken weapons), `invariants` (rules that hold whatever the constants are, on seeded random inputs), `legacy` (frame-by-frame against the old floor code), `rules-sync` (JSON matches YAML), `types-sync` |
 
 ## Changing numbers
 
@@ -33,7 +33,7 @@ node --test "docs/shared/stats/tests/*.test.mjs"   # a directory argument does n
 ## Using it
 
 ```js
-import { deriveStats, spend, staminaTick, skillTiming, applyWear } from '../../shared/stats/stats-core.js';
+import { deriveStats, spend, explainAction, staminaTick, skillTiming, applyWear, repairItem } from '../../shared/stats/stats-core.js';
 const rules = await (await fetch('../../shared/stats/stats-rules.json')).json();
 
 // recompute when gear, food or statuses change (not every frame)
@@ -46,6 +46,9 @@ stamina = staminaTick(stamina, dt, { sprinting, guarding, in_combat, climbing },
 const r = spend(stamina, 'dodge', d, rules);          // use 'backstep' when no direction is held
 if (r.ok) { stamina = r.state; playDodge(); }
 
+// HUD: the same check spend() uses: allowed or not, why, the cost and the SP left
+const why = explainAction(stamina, 'skill', d, rules, { hits: 4 });   // { ok, reason, cost, sp_after, ... }
+
 // a sword skill starts: only the authored pre-motion and post-motion times are scaled
 const t = skillTiming({ pre_motion_ms: 220, post_motion_delay_ms: 620 }, d, rules);
 
@@ -56,7 +59,34 @@ weapon = applyWear(weapon, { kind: 'weapon_hit', env_mult: 1.0 }, rules, { mode 
 const { item, cost_col } = repairItem(weapon, rules);
 ```
 
+`spend()` and `actionCost()` take one-off actions only (`SPEND_ACTIONS`: `attack`, `heavy_attack`, `skill`, `guard`, `just_parry`, `dodge`, `backstep`, `jump`); sprint and climb drain per second through `staminaTick()`; `move`, `item`, `crystal` and `voice` cost no SP. Any other id throws, so SP never becomes NaN. `explainAction()` and `canAct()` take all 14 ids (`ACTION_IDS`); refusal reasons are `locked` (load tier or a status; a guard lock also locks `just_parry`), `exhausted`, `no_sp` and `not_enough_sp`.
+
 Start `stamina` at `{ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 }`. A floor's own gauges (cold, tide and so on) stay in the floor's code; when one triggers, add its status ID to `statuses` and call `deriveStats()` again.
+
+### Guard break and status timers
+
+When a guard empties SP, `spend()` returns `guard_break: true`. It is a **one-off event** that the next `staminaTick()` clears, so the floor starts the `guard_break` status on that same frame and times it from its `duration_s` in `stats-rules.json` (1.1 s). Put `exhausted` into `statuses` as well, or `moveSpeed()` will not apply the ×0.8. A minimal timer (`tests/actions.test.mjs` runs the same code at 0 s, 1.09 s and just after it ends):
+
+```js
+const until = new Map();   // status id -> time it ends
+let now = 0;
+function startStatus(id) {
+  const fx = rules.status_effects.find((e) => e.id === id);
+  if (!fx || fx.duration_s == null) return;                    // exhausted and the needs are not timed here
+  if (fx.stacking === 'ignore' && until.has(id)) return;       // a second guard break does not restart it
+  until.set(id, now + fx.duration_s);
+}
+
+// every frame
+const r = spend(stamina, 'guard', d, rules, { raw_damage });   // only on the frame a hit is blocked
+if (r.ok) { stamina = r.state; if (stamina.guard_break) startStatus('guard_break'); }
+now += dt;
+for (const [id, t] of until) if (now >= t - 1e-9) until.delete(id);
+stamina = staminaTick(stamina, dt, input, d, rules);
+d = deriveStats({ level, gear, needs, statuses: [...until.keys(), ...(stamina.exhausted ? ['exhausted'] : [])] }, rules);
+```
+
+During a guard break only talking (`voice`) is allowed; items, crystals, jump and just parry are locked. If the character is still exhausted when it ends, dodge, backstep, sword skills, sprint and climb stay locked.
 
 ### Dodge and sprint
 
@@ -64,17 +94,17 @@ A dodge (`dodge`; `backstep` when no direction is held) costs stamina once, thro
 
 ### Movement speed
 
-`moveSpeed('walk' | 'run' | 'sprint', d, rules, { terrain_mult })` returns metres per second: `base_speed` (reference walk 2.0, run 4.5, sprint 6.5; #315 decision) × `d.move_mult` × the floor's own terrain factor. A locked sprint falls back to run; a `move` lock gives 0. A floor that keeps its own base speeds passes `{ base: { walk_m_s, run_m_s, sprint_m_s } }` or sets `base_speed` in its legacy profile, and states the reason in the floor docs.
+`moveSpeed('walk' | 'run' | 'sprint', d, rules, { terrain_mult })` returns metres per second: `base_speed` (reference walk 2.0, run 4.5, sprint 6.5; #315 decision) × `d.move_mult` × the floor's own terrain factor. A locked sprint falls back to run; a `move` lock gives 0 (and holding sprint during fear_stun costs no SP). A floor that keeps its own base speeds passes `{ base: { walk_m_s, run_m_s, sprint_m_s } }` or sets `base_speed` in its legacy profile, and states the reason in the floor docs.
 
 ### Heavy attacks, climbing and i-frames (#315 decisions)
 
 - `spend(stamina, 'heavy_attack', d, rules, { weapon_kg })` costs 8 + 2.5 × weapon kg (about 11–20).
-- Climbing: pass `climbing: 'move'` (4.5 SP/s) or `'hold'` (1 SP/s) to `staminaTick()`; no regen while climbing. When SP runs out the returned `climbing` is `false`: **never instant death**; the floor shows a grip warning and lets the character slide down.
+- Climbing: pass `climbing: 'move'` (4.5 SP/s) or `'hold'` (1 SP/s) to `staminaTick()`; no regen while climbing. On the very frame SP runs out the returned `climbing` (and `sprinting`) is `false`: **never instant death**; the floor shows a grip warning and lets the character slide down.
 - `d.iframe_s` is the dodge invulnerability in seconds: light 0.33, medium 0.30, heavy at least 0.20; overloaded cannot dodge.
 
 ### Zero durability
 
-By game mode (#315 decision): **explore (default)** breaks the item (`broken: true`: no stat or sword-skill bonus, damage multiplier 0; `deriveStats()` skips the `modifiers` of broken and shattered gear but still counts its weight); a smith repairs it with `repairItem()`, and each repair lowers `durability_max` by 10 % for good. **Ironman** (`{ mode: 'ironman' }`) shatters it (`shattered: true`). `{ zero_policy }` or `rules.durability.zero_policy` can still set it directly.
+By game mode (#315 decision): **explore (default)** breaks the item (`broken: true`: no stat or sword-skill bonus, damage multiplier 0; `deriveStats()` skips the `modifiers` of broken and shattered gear, and a broken main-hand weapon counts as bare hands for attack speed and STR requirement, but its weight still counts); a smith repairs it with `repairItem()`, and each repair lowers `durability_max` by 10 % for good. **Ironman** (`{ mode: 'ironman' }`) shatters it (`shattered: true`): the shared module only marks it, and **the floor (or a later inventory system) removes the shards from gear and pack**; until then they still weigh and give nothing. `{ zero_policy }` or `rules.durability.zero_policy` can still set it directly.
 
 ## Existing floors (`legacy.js`)
 

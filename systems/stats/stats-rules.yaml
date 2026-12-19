@@ -147,7 +147,7 @@ status_effects:
     kind: "debuff"
     duration_s: 10
     stacking: "refresh"
-    locks: ["move", "attack", "heavy_attack", "skill", "guard", "dodge", "backstep", "sprint", "climb", "item", "crystal"]
+    locks: ["move", "jump", "attack", "heavy_attack", "skill", "guard", "just_parry", "dodge", "backstep", "sprint", "climb", "item", "crystal"]   # 仍可說話（voice 不鎖）
     cured_by: { item_tags: ["anti_paralysis"] }
   - id: "poison"
     name_zh: "中毒"
@@ -188,13 +188,13 @@ status_effects:
     duration_s: 1.2
     stacking: "ignore"
     immunity_after_s: 8
-    locks: ["move", "attack", "heavy_attack", "skill", "dodge", "backstep", "climb"]
+    locks: ["move", "jump", "attack", "heavy_attack", "skill", "dodge", "backstep", "climb"]   # 格擋與精準彈反照常；鎖 move 時 staminaTick 不算疾跑、不扣 SP
   - id: "guard_break"
     name_zh: "破防"
     kind: "system"
     duration_s: 1.1
     stacking: "ignore"
-    locks: ["move", "attack", "heavy_attack", "skill", "guard", "dodge", "backstep", "sprint", "climb"]
+    locks: ["move", "jump", "attack", "heavy_attack", "skill", "guard", "just_parry", "dodge", "backstep", "sprint", "climb", "item", "crystal"]   # 全動作鎖定，只有說話（voice）不鎖；由樓層依 duration_s 計時（README 有範例）
   - id: "exhausted"
     name_zh: "力竭"
     kind: "system"

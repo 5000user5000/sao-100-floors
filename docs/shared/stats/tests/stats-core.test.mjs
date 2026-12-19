@@ -125,12 +125,14 @@ describe('deriveStats: broken gear (#315 decision 2)', () => {
     }
   });
 
-  test('a broken main-hand weapon loses its attack-speed modifier', () => {
+  test('a broken main-hand weapon no longer sets attack speed (bare-handed), but still weighs', () => {
     const sword = { ...galecleaver, modifiers: { attack_speed_mult: 1.1 } };
     const ok = S.deriveStats({ ...base, gear: [sword, cloak] }, R);
     const br = S.deriveStats({ ...base, gear: [{ ...sword, broken: true }, cloak] }, R);
-    assert.ok(br.attack_speed_mult < ok.attack_speed_mult);
-    near(br.attack_speed_mult * 1.1, ok.attack_speed_mult, 2e-3);   // outputs are rounded to 3 decimals
+    const none = S.deriveStats({ ...base, gear: [cloak] }, R);
+    assert.equal(br.attack_speed_mult, none.attack_speed_mult);
+    assert.equal(br.weapon_str_required, 0);
+    assert.equal(br.load_kg, ok.load_kg);
   });
 });
 

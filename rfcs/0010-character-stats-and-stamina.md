@@ -169,7 +169,7 @@ affects:
 | 缺點 | 和原著中武器碎裂的描寫不同；斷裂的懲罰較輕，玩家可能不太在意耐久 | 一次失誤可能永久失去 LA 武器或劇情外的稀有裝備，挫折感大；樓層作者得考慮「武器碎掉後玩家還能不能繼續這一層」 |
 | 對樓層的要求 | 鐵匠 NPC 要能處理「斷裂」狀態 | 低耐久提示要夠明顯；建議樓層附近有可取得的替代武器 |
 
-常數表寫成 `durability.default_mode: "explore"` 與 `zero_policy_by_mode: { explore: broken_repairable, ironman: shatter }`；樓層或存檔用 `applyWear()` 的 `opts.mode` 指定模式，也可以用 `opts.zero_policy` 直接指定。`repairItem()` 處理鐵匠修理（費用與 −10%）；碎裂的物品不能修。
+常數表寫成 `durability.default_mode: "explore"` 與 `zero_policy_by_mode: { explore: broken_repairable, ironman: shatter }`；樓層或存檔用 `applyWear()` 的 `opts.mode` 指定模式，也可以用 `opts.zero_policy` 直接指定。`repairItem()` 處理鐵匠修理（費用與 −10%）；碎裂的物品不能修。損壞或碎裂的物品重量照算，但不提供任何加成；主手武器損壞時攻速和 STR 需求都當作空手。鐵人模式下，共用模組只把物品標成 `shattered: true`，**由樓層（或之後的背包系統）把碎片移出裝備與背包**。
 **不會損壞的物品**：劇情信物、任務道具、鑰匙、劇情武器，以及消耗品和素材，都可以標 `indestructible: true`（#315 定案第 9 點），意思是沒有耐久、不會壞；這時不寫 `durability_max`，磨損與低耐久規則都不適用。`indestructible` 只管耐久；能不能賣、丟、拿去合成，由 `key_item: true`／存檔的 `key_items[]` 決定，不看這個欄位。**`durability_max` 一律照字面解讀**（1 就是碰一次就壞），不再用 0 或 1 代表無限耐久（既有檔案只發警告）；素材和消耗品沒有耐久，可以不寫這個欄位，或標 `indestructible: true`。
 
 **修理**：鐵匠 NPC 修滿的費用 `base_price_col × 0.15 × 缺損比例`（例：碎潮曲刃 16,500 Col，修一半約 1,238 Col，約 Act II 的 3–7 晚旅館費）。野外可用磨刀石（`item_tags: ["whetstone"]`）一次回復 15%，但最高只能磨到 70%。
@@ -255,8 +255,8 @@ SP 回復 = 30 /秒 × 負重等級倍率 × 狀態倍率；任何消耗後停 0
 
 - **最後一點體力也能動**：只要 SP > 0，任何動作都能發動，即使消耗比剩下的多；動作完成後 SP 歸零並進入「力竭」。
 - **力竭（exhausted）**：SP 歸零時觸發，至少 2 秒，且 SP 回到 30% 才解除；期間不能疾跑、閃避（含後撤）、發動劍技、攀爬，但一般攻擊（含重擊）與格擋照常，移速 ×0.8，回復延遲改為 1.6 秒。
-- **攀爬中體力用完不會瞬死**（定案）：`staminaTick()` 回傳 `climbing: false`，由樓層顯示握力警告，讓角色沿牆滑落。
-- **破防（Guard Break）**：格擋時 SP 歸零，直接進入 1.1 秒全動作鎖定（數值沿用 The Seed `systems/CORE_MECHANICS_SPEC.md:58`）。
+- **攀爬中體力用完不會瞬死**（定案）：SP 歸零的**那一幀**，`staminaTick()` 就回傳 `climbing: false`（疾跑也回傳 `sprinting: false`），由樓層顯示握力警告，讓角色沿牆滑落。
+- **破防（Guard Break）**：格擋時 SP 歸零，直接進入 1.1 秒全動作鎖定（數值沿用 The Seed `systems/CORE_MECHANICS_SPEC.md:58`）：移動、跳躍、攻擊、重擊、劍技、格擋、精準彈反、閃避、後撤、疾跑、攀爬、**道具與結晶**都鎖住，只有說話（`voice`）不鎖。`spend()` 回傳的 `guard_break: true` 是一次性事件，樓層在同一幀開始 `guard_break` 狀態，依常數表的 `duration_s` 計時（共用模組 README 附範例）；破防結束後若仍在力竭，照力竭的限制。
 - 數字感覺：Lv.22（SP 112）（只帶一把劍、屬輕裝）在戰鬥中可以連續疾跑約 16 秒，或連續閃避 7 次（第 7 次進入力竭）；SP 回滿需要約 3.7 秒，力竭時還要先等 1.6 秒延遲（共約 5.3 秒）。
 
 **和疲勞、飽食的關係**（CORE_MECHANICS §6.4）：飽食度 `satiety` 與休息度 `rest` 都是 0–100，以**遊戲內時間**下降（每小時 −12 與 −6；換算成現實時間時，跟隨各層 `environment.yaml` 的時間週期，對接 RFC-0002 的 `cycles`）。低於門檻時自動掛上對應的狀態（門檻累加）：
@@ -276,17 +276,17 @@ SP 回復 = 30 /秒 × 負重等級倍率 × 狀態倍率；任何消耗後停 0
 
 | ID | 名稱 | 持續 | 主要效果 | 解除 |
 | :--- | :--- | ---: | :--- | :--- |
-| `paralysis` | 麻痺 | 10 秒 | 鎖定移動、攻擊、劍技、格擋、翻滾、**道具與結晶** | 防麻痺結晶／藥劑、時間到 |
+| `paralysis` | 麻痺 | 10 秒 | 鎖定移動、跳躍、攻擊、劍技、格擋與精準彈反、翻滾、**道具與結晶**（只有說話不鎖） | 防麻痺結晶／藥劑、時間到 |
 | `poison` | 中毒 | 30 秒 | 每秒 −0.5% HP 上限 | 解毒結晶／藥劑 |
 | `burn` | 灼傷 | 8 秒 | 每秒 −1%；**只能來自物理熱源**（焦油火、熾熱金屬、蒸汽） | 進水、連續翻滾 |
 | `bleed` | 出血 | 20 秒 | 每秒 −0.4%，疾跑時加倍，最多疊 3 層 | 繃帶、解毒 |
 | `blind` | 致盲 | 6 秒 | 視野半徑 3 m | 時間到 |
-| `fear_stun` | 恐懼僵直 | 1.2 秒 | 鎖定移動與攻擊；結束後 8 秒免疫 | 時間到 |
-| `guard_break` | 破防 | 1.1 秒 | 鎖定全部動作 | 時間到 |
+| `fear_stun` | 恐懼僵直 | 1.2 秒 | 鎖定移動、跳躍、疾跑與攻擊；格擋、精準彈反、道具、結晶照常；結束後 8 秒免疫 | 時間到 |
+| `guard_break` | 破防 | 1.1 秒 | 鎖定說話以外的全部動作（含道具與結晶） | 時間到 |
 | `exhausted` | 力竭 | 直到回復 | 見 §2.5 | SP 回到 30% |
 | `hungry` 等 4 種 | 需求狀態 | 持續 | 見 §2.5 | 進食、睡眠 |
 
-樓層自訂的狀態加上樓層前綴（例如 `f080_hypothermia`），只在該層生效，避免名稱衝突。麻痺時仍可說話、但不能使用結晶，所以 `voice` 不鎖、`crystal` 鎖住。「麻痺時只能慢慢動慣用手、勉強能說話」有二手資料支持（Progressive 第 1 集〔來源 S10〕）；「麻痺時不能用結晶」是本提案的設計，查不到原作依據。
+樓層自訂的狀態加上樓層前綴（例如 `f080_hypothermia`），只在該層生效，避免名稱衝突。麻痺時仍可說話、但不能使用結晶，所以 `voice` 不鎖、`crystal` 鎖住；目前沒有任何狀態鎖說話。鎖住格擋的狀態也一定鎖精準彈反（共用模組會自動補上）；任何鎖住移動的狀態下按住疾跑都不算疾跑、不扣 SP。「麻痺時只能慢慢動慣用手、勉強能說話」有二手資料支持（Progressive 第 1 集〔來源 S10〕）；「麻痺時不能用結晶」是本提案的設計，查不到原作依據。
 
 ### 2.7 機器可讀格式
 
@@ -375,16 +375,17 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 | `hpMax(level)` | CORE_MECHANICS 的 HP 公式 |
 | `deriveStats({ level, gear, statuses, needs }, rules)` | 算出 HP 上限、負重與負重等級、移速、閃避無敵秒數、SP 上限與回復、消耗倍率、攻速倍率、武器 STR 需求、被鎖定的動作 |
 | `moveSpeed(mode, derived, rules, { terrain_mult, base })` | 移動速度（m/s）：`base_speed` × `move_mult` × 地形係數；疾跑被鎖住時退回跑步 |
-| `actionCost(action, derived, rules, ctx)` | 單一動作的 SP 消耗 |
-| `spend(state, action, derived, rules, ctx)` | 扣體力，處理力竭與破防，回傳新狀態 |
-| `staminaTick(state, dt, { sprinting, guarding, in_combat, climbing }, derived, rules)` | 每幀更新體力；非戰鬥疾跑的消耗讀 `sprint_out_of_combat_per_s`（常數表沒有這個值時直接報錯）；攀爬時扣 `climb_per_s`／`climb_hold_per_s`，不能攀爬時回傳 `climbing: false` |
+| `actionCost(action, derived, rules, ctx)` | 單一動作的 SP 消耗；只收一次性動作（`SPEND_ACTIONS`：攻擊、重擊、劍技、格擋、精準彈反、閃避、後撤、跳躍），其他 ID 直接報錯，SP 不會變成 NaN |
+| `explainAction(state, action, derived, rules, ctx)`、`canAct(…)` | 判斷某個動作現在能不能做：拒絕原因（被鎖、力竭、沒有 SP）、消耗、做完剩多少 SP、會不會破防；收全部 14 種動作 ID，HUD 和 `spend()` 用同一套判定 |
+| `spend(state, action, derived, rules, ctx)` | 扣體力，處理力竭與破防，回傳新狀態；只收一次性動作 |
+| `staminaTick(state, dt, { sprinting, guarding, in_combat, climbing }, derived, rules)` | 每幀更新體力；非戰鬥疾跑的消耗讀 `sprint_out_of_combat_per_s`（常數表沒有這個值時直接報錯）；攀爬時扣 `climb_per_s`／`climb_hold_per_s`，不能攀爬時回傳 `climbing: false`；回傳的 `climbing`／`sprinting` 是這一幀結算後實際允許的動作 |
 | `skillTiming(skill, derived, rules)` | 攻速倍率介面：作者寫的前搖與收招 → 縮放後的時間 |
 | `zeroPolicy(rules, { mode, zero_policy })` | 耐久歸零時的處理：探索模式（預設）可修、鐵人模式碎裂 |
 | `applyWear(item, event, rules, { mode, zero_policy })`、`damageMultFromDurability(item, rules)` | 耐久磨損與低耐久傷害倍率（`indestructible` 物品不磨損，倍率恆為 1） |
 | `repairItem(item, rules)` | 鐵匠修滿：回傳修好的物品與費用；損壞過的物品耐久上限永久 −10%，碎裂的不能修 |
 | `armsBlastWear(hit, rules)` | Arms Blast 判定與扣耐久量 |
 
-所有函式都**不修改輸入**、不碰畫面，所以可以用 Node 直接測試，也可以放進 Cardinal 服務或 Web Worker。本提案附上 `node:test` 測試（`docs/shared/stats/tests/`），涵蓋 `deriveStats`、`spend`、`staminaTick`（含攀爬）、`applyWear` 與 `repairItem`（含兩種遊戲模式、不會損壞的物品）、§2.2–§2.5 表格中的數字、YAML 與 JSON 是否同步，以及三個舊樓層的轉接；另有 Python 測試檢查建置腳本。執行方式見 `docs/shared/stats/README.md`。
+所有函式都**不修改輸入**、不碰畫面，所以可以用 Node 直接測試，也可以放進 Cardinal 服務或 Web Worker。本提案附上 `node:test` 測試（`docs/shared/stats/tests/`），涵蓋 `deriveStats`、`spend`、`explainAction`（schema 的每個動作 ID 都測）、`staminaTick`（含攀爬與體力耗盡那一幀）、破防計時（0、1.09 秒、剛解除）、損壞武器（損壞、碎裂、修好）、`applyWear` 與 `repairItem`（含兩種遊戲模式、不會損壞的物品）、§2.2–§2.5 表格中的數字、YAML 與 JSON 是否同步，以及三個舊樓層的轉接；另有 Python 測試檢查建置腳本。執行方式見 `docs/shared/stats/README.md`。
 
 <details>
 <summary>參考實作節錄：<code>deriveStats</code> 與 <code>staminaTick</code></summary>
@@ -410,7 +411,7 @@ export function deriveStats(input, rules) {
   const load = gear.reduce((s, g) => s + (g.weight_kg || 0) * (g.qty || 1), 0);
   const tier = R.load_tiers.find((t) => load / capacity <= t.max_ratio) || R.load_tiers.at(-1);
 
-  const weapon = gear.find((g) => g.slot === 'main_hand');
+  const weapon = working.find((g) => g.slot === 'main_hand');      // 損壞的主手武器當作空手
   let atk = 1 + A.agi_max_bonus * AGI / (AGI + A.agi_half);
   if (weapon) {
     atk *= Math.pow(A.weight_ref_kg / weapon.weight_kg, A.weight_exp);
@@ -436,7 +437,7 @@ export function deriveStats(input, rules) {
 export function staminaTick(state, dt, input, d, rules) {
   const S = rules.stamina;
   let { sp, delay, exhausted, exhausted_t } = state;
-  const sprinting = input.sprinting && !exhausted && !d.locks.includes('sprint');
+  const sprinting = input.sprinting && !exhausted && !d.locks.includes('sprint') && !d.locks.includes('move');
   if (sprinting) { sp -= S.costs.sprint_per_s * d.sp_cost_mult * dt; delay = S.regen_delay_s; }
   else if (delay > 0) delay = Math.max(0, delay - dt);
   else sp += d.sp_regen_per_s * (input.guarding ? S.costs.guard_hold_regen_mult : 1) * dt;
@@ -446,7 +447,7 @@ export function staminaTick(state, dt, input, d, rules) {
     exhausted_t = Math.max(0, exhausted_t - dt);
     if (exhausted_t === 0 && sp >= S.exhausted_recover_ratio * d.sp_max) exhausted = false;
   }
-  return { ...state, sp, delay, exhausted, exhausted_t, sprinting };
+  return { ...state, sp, delay, exhausted, exhausted_t, sprinting: sprinting && !exhausted };   // 耗盡那一幀就停
 }
 ```
 
@@ -456,7 +457,7 @@ export function staminaTick(state, dt, input, d, rules) {
 
 1. 載入時 `import` 共用模組與 `stats-rules.json`。
 2. 玩家換裝、吃東西、狀態增減時呼叫一次 `deriveStats()`（不需要每幀算）。
-3. 每幀呼叫 `staminaTick()`；按下動作時先 `spend()`，回傳 `ok: false` 就不播動畫。
+3. 每幀呼叫 `staminaTick()`；按下動作時先 `spend()`，回傳 `ok: false` 就不播動畫。HUD 要顯示能不能做、還差多少時用 `explainAction()`。破防和其他有持續時間的狀態由樓層依 `duration_s` 計時。
 4. 劍技開始時用 `skillTiming()` 取得縮放後的前搖與收招時間。
 5. 命中、格擋、被打時呼叫 `applyWear()`；樓層自己的環境倍率（鹽霧、沙塵）用 `env_mult` 傳入。
 6. 樓層特有的量表（寒害值、潮位）留在樓層程式，觸發時把對應狀態 ID 加進 `statuses` 即可。

@@ -10,11 +10,11 @@ English: [README.en.md](README.en.md)
 
 | 檔案 | 內容 |
 |---|---|
-| `stats-core.js` | 主模組：`hpMax`、`deriveStats`、`moveSpeed`、`actionCost`、`spend`、`staminaTick`、`skillTiming`、`zeroPolicy`、`applyWear`、`repairItem`、`damageMultFromDurability`、`armsBlastWear` |
+| `stats-core.js` | 主模組：`hpMax`、`deriveStats`、`moveSpeed`、`actionCost`、`explainAction`、`canAct`、`spend`、`staminaTick`、`skillTiming`、`zeroPolicy`、`applyWear`、`repairItem`、`damageMultFromDurability`、`armsBlastWear` |
 | `legacy.js` | `fromLegacy()`：讓既有樓層保留自己的數字、一步一步接入（見下面「既有樓層怎麼接」） |
 | `stats-rules.json` | **自動產生，不要手改**。來源是 [`systems/stats/stats-rules.yaml`](../../../systems/stats/stats-rules.yaml) |
 | `stats-core.d.ts`、`legacy.d.ts` | 型別宣告（手寫；編輯器與 TypeScript 會自動讀取）。`tests/types-sync.test.mjs` 檢查宣告和模組的匯出一致 |
-| `tests/*.test.mjs` | `node:test` 測試：`stats-core`（固定數字）、`invariants`（不論數字怎麼調都成立的規則，用固定種子的亂數輸入）、`legacy`（逐幀對照舊程式）、`rules-sync`（JSON 與 YAML 同步）、`types-sync` |
+| `tests/*.test.mjs` | `node:test` 測試：`stats-core`（固定數字）、`actions`（動作 ID、狀態鎖定、破防計時、體力耗盡那一幀、損壞武器）、`invariants`（不論數字怎麼調都成立的規則，用固定種子的亂數輸入）、`legacy`（逐幀對照舊程式）、`rules-sync`（JSON 與 YAML 同步）、`types-sync` |
 
 ## 改數字
 
@@ -33,7 +33,7 @@ JSON 裡的 `_source.sha256` 是 YAML 的雜湊（換行統一成 LF）。忘了
 ## 接入
 
 ```js
-import { deriveStats, spend, staminaTick, skillTiming, applyWear } from '../../shared/stats/stats-core.js';
+import { deriveStats, spend, explainAction, staminaTick, skillTiming, applyWear, repairItem } from '../../shared/stats/stats-core.js';
 const rules = await (await fetch('../../shared/stats/stats-rules.json')).json();
 
 // 換裝、吃東西、狀態增減時算一次（不需要每幀）
@@ -42,9 +42,12 @@ let d = deriveStats({ level, gear, statuses, needs }, rules);
 // 每幀
 stamina = staminaTick(stamina, dt, { sprinting, guarding, in_combat, climbing }, d, rules);   // climbing: 'move' | 'hold' | false
 
-// 玩家按下動作
+// 玩家按下動作（spend 只收一次性動作，其他 ID 會丟錯）
 const r = spend(stamina, 'dodge', d, rules);          // 沒有指定方向時用 'backstep'
 if (r.ok) { stamina = r.state; playDodge(); }
+
+// HUD：和 spend 用同一套判定，顯示能不能做、為什麼不能、消耗多少、剩多少
+const why = explainAction(stamina, 'skill', d, rules, { hits: 4 });   // { ok, reason, cost, sp_after, ... }
 
 // 劍技開始：只縮放作者寫的前搖與收招
 const t = skillTiming({ pre_motion_ms: 220, post_motion_delay_ms: 620 }, d, rules);
@@ -56,7 +59,34 @@ weapon = applyWear(weapon, { kind: 'weapon_hit', env_mult: 1.0 }, rules, { mode 
 const { item, cost_col } = repairItem(weapon, rules);
 ```
 
+`spend()`／`actionCost()` 只收一次性動作（`SPEND_ACTIONS`：`attack`、`heavy_attack`、`skill`、`guard`、`just_parry`、`dodge`、`backstep`、`jump`）；疾跑和攀爬每秒扣，交給 `staminaTick()`；`move`、`item`、`crystal`、`voice` 不扣 SP。傳其他 ID 會丟錯，SP 不會變成 NaN。`explainAction()`／`canAct()` 收全部 14 種動作 ID（`ACTION_IDS`），拒絕原因是 `locked`（負重或狀態鎖住；鎖格擋也會鎖精準彈反）、`exhausted`、`no_sp`、`not_enough_sp`。
+
 `stamina` 的初始值是 `{ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 }`。樓層自己的量表（寒害、潮位等）留在樓層程式，觸發時把狀態 ID 加進 `statuses` 再呼叫一次 `deriveStats()`。
+
+### 破防與狀態計時
+
+`spend()` 在格擋把 SP 打到 0 時回傳 `guard_break: true`。這是**一次性事件**，下一次 `staminaTick()` 就會清掉，所以樓層要在同一幀開始 `guard_break` 狀態，用 `stats-rules.json` 裡的 `duration_s`（1.1 秒）計時。力竭也要放進 `statuses`，`moveSpeed()` 才會套用 ×0.8。以下是最小範例（`tests/actions.test.mjs` 用同一段程式測 0 秒、1.09 秒、剛解除）：
+
+```js
+const until = new Map();   // 狀態 ID → 結束時間
+let now = 0;
+function startStatus(id) {
+  const fx = rules.status_effects.find((e) => e.id === id);
+  if (!fx || fx.duration_s == null) return;                    // 力竭與需求狀態不在這裡計時
+  if (fx.stacking === 'ignore' && until.has(id)) return;       // 破防中再破防不重算
+  until.set(id, now + fx.duration_s);
+}
+
+// 每幀
+const r = spend(stamina, 'guard', d, rules, { raw_damage });   // 只在擋下攻擊的那一幀
+if (r.ok) { stamina = r.state; if (stamina.guard_break) startStatus('guard_break'); }
+now += dt;
+for (const [id, t] of until) if (now >= t - 1e-9) until.delete(id);
+stamina = staminaTick(stamina, dt, input, d, rules);
+d = deriveStats({ level, gear, needs, statuses: [...until.keys(), ...(stamina.exhausted ? ['exhausted'] : [])] }, rules);
+```
+
+破防期間只有說話（`voice`）不鎖；道具、結晶、跳躍、精準彈反都鎖住。破防結束後若還在力竭，仍不能閃避、後撤、劍技、疾跑、攀爬。
 
 ### 閃避與疾跑
 
@@ -66,15 +96,15 @@ const { item, cost_col } = repairItem(weapon, rules);
 
 ### 攀爬
 
-攀爬陡壁或機關梯時傳 `climbing: 'move'`（每秒扣 4.5），靜止抓牆傳 `'hold'`（每秒扣 1），攀爬中不回復。體力用完時回傳的 `climbing` 會是 `false`：**不會瞬死**，由樓層顯示握力警告並讓角色沿牆滑落。
+攀爬陡壁或機關梯時傳 `climbing: 'move'`（每秒扣 4.5），靜止抓牆傳 `'hold'`（每秒扣 1），攀爬中不回復。體力用完的**那一幀**回傳的 `climbing`（和 `sprinting`）就會是 `false`：**不會瞬死**，由樓層顯示握力警告並讓角色沿牆滑落。
 
 ### 移動速度
 
-`moveSpeed('walk' | 'run' | 'sprint', d, rules, { terrain_mult })` 回傳公尺／秒：`base_speed`（參考基準：走路 2.0、跑步 4.5、疾跑 6.5，#315 定案）× `d.move_mult` × 樓層自己的地形係數。疾跑被鎖住時退回跑步，被鎖住移動時為 0。樓層要用自己的基準值，就傳 `{ base: { walk_m_s, run_m_s, sprint_m_s } }` 或在舊設定寫 `base_speed`，建議在樓層文件寫明理由。
+`moveSpeed('walk' | 'run' | 'sprint', d, rules, { terrain_mult })` 回傳公尺／秒：`base_speed`（參考基準：走路 2.0、跑步 4.5、疾跑 6.5，#315 定案）× `d.move_mult` × 樓層自己的地形係數。疾跑被鎖住時退回跑步，被鎖住移動時為 0（恐懼僵直時按住疾跑也不扣 SP）。樓層要用自己的基準值，就傳 `{ base: { walk_m_s, run_m_s, sprint_m_s } }` 或在舊設定寫 `base_speed`，建議在樓層文件寫明理由。
 
 ### 耐久歸零
 
-依遊戲模式（#315 定案）：**探索模式（預設）**損壞失效（`broken: true`，不提供屬性與劍技加成，傷害倍率 0；`deriveStats()` 會自動略過損壞與碎裂裝備的 `modifiers`，重量照算），可找鐵匠用 `repairItem()` 修，每修一次耐久上限永久 −10%；**鐵人模式**（`{ mode: 'ironman' }`）直接碎裂消失（`shattered: true`）。也可以用 `{ zero_policy }` 或 `rules.durability.zero_policy` 直接指定。
+依遊戲模式（#315 定案）：**探索模式（預設）**損壞失效（`broken: true`，不提供屬性與劍技加成，傷害倍率 0；`deriveStats()` 會自動略過損壞與碎裂裝備的 `modifiers`；主手武器損壞時攻速和 STR 需求都當作空手，重量照算），可找鐵匠用 `repairItem()` 修，每修一次耐久上限永久 −10%；**鐵人模式**（`{ mode: 'ironman' }`）直接碎裂消失（`shattered: true`）：共用模組只標記，**由樓層（或之後的背包系統）把碎裂的物品移出裝備與背包**；移出前重量照算、不提供任何加成。也可以用 `{ zero_policy }` 或 `rules.durability.zero_policy` 直接指定。
 
 ## 既有樓層怎麼接（`legacy.js`）
 

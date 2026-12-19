@@ -32,7 +32,7 @@ const gen = (seed) => {
 };
 
 const STATUS_IDS = R.status_effects.map((e) => e.id);
-const ACTIONS = ['dodge', 'backstep', 'jump', 'attack', 'skill', 'guard', 'just_parry'];
+const ACTIONS = [...S.SPEND_ACTIONS];   // every one-off action; the rest throw (tests/actions.test.mjs)
 const TIER_INDEX = Object.fromEntries(R.load_tiers.map((t, i) => [t.id, i]));
 
 function randomGear(g) {
@@ -163,6 +163,21 @@ describe('invariants: stamina', () => {
         assert.ok(!d.locks.includes(action), `${action} is locked but passed`);
         assert.ok(state.sp >= 0 && state.sp <= d.sp_max + EPS);
         st = state;
+      }
+    }
+  });
+
+  test('explainAction() agrees with spend() on every one-off action (the HUD shows what will happen)', () => {
+    const g = gen(11);
+    for (let i = 0; i < RUNS; i++) {
+      const d = S.deriveStats(randomInput(g), R);
+      const st = { ...freshState(d), sp: g.bool(0.1) ? 0 : g.num(0, d.sp_max), exhausted: g.bool(0.2), exhausted_t: 0 };
+      const ctx = { weapon_kg: g.num(0.5, 6), hits: g.int(1, 8), raw_damage: g.num(0, d.hp_max), shield: g.bool() };
+      for (const a of ACTIONS) {
+        const e = S.explainAction(st, a, d, R, ctx);
+        const r = S.spend(st, a, d, R, ctx);
+        assert.equal(e.ok, r.ok, a);
+        if (r.ok) { assert.ok(Math.abs(e.sp_after - r.state.sp) < 1e-9, a); assert.ok(Number.isFinite(r.state.sp)); }
       }
     }
   });

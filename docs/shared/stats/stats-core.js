@@ -2,6 +2,13 @@
 // All numbers come from `rules`: docs/shared/stats/stats-rules.json, generated from
 // systems/stats/stats-rules.yaml by scripts/build_stats_rules.py. Functions never mutate inputs.
 
+// Every action id in stats.schema.json $defs/action (shared with the key-binding RFC).
+export const ACTION_IDS = Object.freeze(['move', 'sprint', 'dodge', 'backstep', 'jump', 'attack', 'heavy_attack', 'skill',
+  'guard', 'just_parry', 'climb', 'item', 'crystal', 'voice']);
+// One-off actions with a fixed SP cost: actionCost() and spend() take only these.
+// sprint and climb drain per second through staminaTick(); move, item, crystal and voice cost no SP.
+export const SPEND_ACTIONS = Object.freeze(['attack', 'heavy_attack', 'skill', 'guard', 'just_parry', 'dodge', 'backstep', 'jump']);
+
 export const hpMax = (L) => Math.round(342 + (L - 1) * 128.356 + Math.pow(L - 1, 1.52) * 5.8);   // CORE_MECHANICS §2 (#444)
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
@@ -37,7 +44,8 @@ export function deriveStats(input, rules) {
   const ratio = load / capacity;
   const tier = R.load_tiers.find((t) => ratio <= t.max_ratio) || R.load_tiers.at(-1);
 
-  const weapon = gear.find((g) => g.slot === 'main_hand');
+  // a broken or shattered main-hand weapon no longer sets attack speed (it counts as bare-handed), but still weighs
+  const weapon = working.find((g) => g.slot === 'main_hand');
   let atk = 1 + A.agi_max_bonus * AGI / (AGI + A.agi_half);
   if (weapon) {
     atk *= Math.pow(A.weight_ref_kg / weapon.weight_kg, A.weight_exp);
@@ -83,8 +91,11 @@ export function moveSpeed(mode, d, rules, opts = {}) {
   return speed * d.move_mult * (opts.terrain_mult ?? 1);
 }
 
-// cost of one action, before checking locks
+// cost of one action, before checking locks. Only SPEND_ACTIONS: anything else throws, so SP never becomes NaN.
 export function actionCost(action, d, rules, ctx = {}) {
+  if (!SPEND_ACTIONS.includes(action)) {
+    throw new Error(`actionCost: unsupported action '${action}' (one-off actions only: ${SPEND_ACTIONS.join(', ')}; sprint and climb drain through staminaTick)`);
+  }
   const C = rules.stamina.costs;
   const base = {
     dodge: C.dodge, backstep: C.backstep, jump: C.jump,
@@ -94,19 +105,60 @@ export function actionCost(action, d, rules, ctx = {}) {
     guard: C.guard_base + C.guard_dmg_scale * (ctx.raw_damage || 0) / d.hp_max * (ctx.shield ? C.shield_mult : 1),
     just_parry: -C.just_parry_refund,
   }[action];
-  return base * (base > 0 ? d.sp_cost_mult : 1);
+  const cost = base * (base > 0 ? d.sp_cost_mult : 1);
+  if (!Number.isFinite(cost)) throw new Error(`actionCost: cost of '${action}' is not a finite number (check rules.stamina.costs, d and ctx)`);
+  return cost;
 }
+
+const exhaustedLocks = (rules) => rules.status_effects.find((e) => e.id === 'exhausted')?.locks ?? [];
+// a just parry is a timed guard: whatever locks guard also locks just_parry
+const lockedBy = (action, locks) => locks.includes(action) || (action === 'just_parry' && locks.includes('guard'));
+
+// The one check that both the HUD and spend() use. action is any ACTION_IDS entry; anything else throws.
+// returns { ok, action, reason, cost, sp_before, sp_after, guard_break }
+//   reason: null | 'locked' (gear load or a status) | 'exhausted' | 'no_sp' | 'not_enough_sp' (rules.stamina.require_full_cost)
+//   cost / sp_after: for SPEND_ACTIONS only (null otherwise); sp_after is what spend() would leave.
+//   sprint and climb also report cost_per_s (ctx.in_combat, ctx.climbing 'move' | 'hold'); they need SP > 0 to start.
+export function explainAction(state, action, d, rules, ctx = {}) {
+  if (!ACTION_IDS.includes(action)) throw new Error(`explainAction: unknown action '${action}' (${ACTION_IDS.join(', ')})`);
+  if (!Number.isFinite(state.sp)) throw new Error('explainAction: state.sp is not a finite number');
+  const S = rules.stamina;
+  const out = { ok: false, action, reason: null, cost: null, sp_before: state.sp, sp_after: null, guard_break: false };
+  const fail = (reason) => ({ ...out, reason });
+  const locked = lockedBy(action, d.locks) || (action === 'sprint' && d.locks.includes('move'));
+  const exLocked = state.exhausted && lockedBy(action, exhaustedLocks(rules));
+  if (action === 'sprint' || action === 'climb') {
+    out.cost_per_s = (action === 'climb' ? (ctx.climbing === 'hold' ? S.costs.climb_hold_per_s : S.costs.climb_per_s)
+      : sprintRate(ctx, rules)) * d.sp_cost_mult;
+  }
+  if (locked) return fail('locked');
+  if (exLocked) return fail('exhausted');
+  if (!SPEND_ACTIONS.includes(action)) {
+    if ((action === 'sprint' || action === 'climb') && out.cost_per_s > 0 && state.sp <= 0) return fail('no_sp');
+    return { ...out, ok: true };
+  }
+  const cost = actionCost(action, d, rules, ctx);
+  if (state.sp <= 0 && action !== 'guard') return { ...fail('no_sp'), cost };
+  if (S.require_full_cost && action !== 'guard' && cost > state.sp) return { ...fail('not_enough_sp'), cost };
+  const sp_after = clamp(state.sp - cost, 0, d.sp_max);
+  return { ...out, ok: true, cost, sp_after, guard_break: action === 'guard' && sp_after <= 0 && S.exhaustion !== false };
+}
+
+export const canAct = (state, action, d, rules, ctx = {}) => explainAction(state, action, d, rules, ctx).ok;
 
 // returns { ok, state }. Any action may start while sp > 0, even if it costs more than is left:
 // the last roll still happens, then the character is exhausted (a guard at 0 SP is a Guard Break).
+// Only SPEND_ACTIONS; anything else throws (sprint and climb go through staminaTick).
+// While exhausted, only the actions the `exhausted` status locks are refused (sprint, dodge, backstep, skill, climb).
+// guard_break: true marks the frame a guard emptied SP. It is a one-off event that the next staminaTick clears:
+// the floor starts the guard_break status that same frame and times it from its duration_s (see README).
 export function spend(state, action, d, rules, ctx = {}) {
-  // while exhausted, only the actions the `exhausted` status locks are refused (sprint, dodge, backstep, skill)
-  const exLocks = state.exhausted ? (rules.status_effects.find((e) => e.id === 'exhausted')?.locks ?? []) : [];
-  if (d.locks.includes(action) || exLocks.includes(action)) return { ok: false, state };
-  const cost = actionCost(action, d, rules, ctx);
-  if (state.sp <= 0 && action !== 'guard') return { ok: false, state };
-  if (rules.stamina.require_full_cost && action !== 'guard' && cost > state.sp) return { ok: false, state };
-  const sp = clamp(state.sp - cost, 0, d.sp_max);
+  if (!SPEND_ACTIONS.includes(action)) {
+    throw new Error(`spend: unsupported action '${action}' (one-off actions only: ${SPEND_ACTIONS.join(', ')}; sprint and climb drain through staminaTick)`);
+  }
+  const check = explainAction(state, action, d, rules, ctx);
+  if (!check.ok) return { ok: false, state };
+  const { cost, sp_after: sp } = check;
   const S = rules.stamina;
   const next = { ...state, sp, delay: cost > 0 ? S.regen_delay_s : state.delay };
   if (sp <= 0 && S.exhaustion !== false) Object.assign(next, { exhausted: true, exhausted_t: S.exhausted_s, delay: S.exhausted_regen_delay_s,
@@ -129,8 +181,10 @@ function sprintRate(input, rules) {
 export function staminaTick(state, dt, input, d, rules) {
   const S = rules.stamina;
   let { sp, delay, exhausted, exhausted_t } = state;
+  if (!Number.isFinite(sp)) throw new Error('staminaTick: state.sp is not a finite number');
   const climbing = input.climbing && !exhausted && !d.locks.includes('climb') ? input.climbing : false;
-  const sprinting = !climbing && input.sprinting && !exhausted && !d.locks.includes('sprint');
+  // standing still (anything that locks move, e.g. fear_stun) is not sprinting and costs no SP
+  const sprinting = !climbing && input.sprinting && !exhausted && !d.locks.includes('sprint') && !d.locks.includes('move');
   const rate = climbing ? (climbing === 'hold' ? S.costs.climb_hold_per_s : S.costs.climb_per_s)
     : sprinting ? sprintRate(input, rules) : 0;
   if (rate > 0) { sp -= rate * d.sp_cost_mult * dt; delay = S.regen_delay_s; }
@@ -142,7 +196,10 @@ export function staminaTick(state, dt, input, d, rules) {
     exhausted_t = Math.max(0, exhausted_t - dt);
     if (exhausted_t === 0 && sp >= S.exhausted_recover_ratio * d.sp_max) exhausted = false;
   }
-  return { ...state, sp, delay, exhausted, exhausted_t, sprinting, climbing, guard_break: false };
+  // report what is actually allowed after this frame: the frame that empties SP already stops climbing and sprinting
+  // (with exhaustion: false nothing changes, as before)
+  return { ...state, sp, delay, exhausted, exhausted_t,
+           sprinting: sprinting && !exhausted, climbing: exhausted ? false : climbing, guard_break: false };
 }
 
 // attack-speed interface only: scales the authored pre-motion and post-motion times by m.

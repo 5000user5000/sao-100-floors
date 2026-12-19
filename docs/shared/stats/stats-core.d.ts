@@ -7,6 +7,10 @@ export type ActionId =
   | 'sprint' | 'dodge' | 'backstep' | 'jump' | 'attack' | 'heavy_attack' | 'skill'
   | 'guard' | 'just_parry' | 'climb' | 'item' | 'crystal' | 'voice' | 'move';
 
+/** One-off actions with a fixed SP cost: the only ids actionCost() and spend() take (others throw).
+ *  sprint and climb drain per second through staminaTick(); move, item, crystal and voice cost no SP. */
+export type SpendActionId = 'attack' | 'heavy_attack' | 'skill' | 'guard' | 'just_parry' | 'dodge' | 'backstep' | 'jump';
+
 export type MoveMode = 'walk' | 'run' | 'sprint';
 
 /** Tower-wide reference base speeds in m/s (optional section; #315 decision 2.0 / 4.5 / 6.5). */
@@ -222,6 +226,31 @@ export interface ActionContext {
   shield?: boolean;
 }
 
+/** Context for explainAction(): ActionContext plus what sprint and climb need for cost_per_s. */
+export interface ActionCheckContext extends ActionContext {
+  in_combat?: boolean;
+  sprint_out_of_combat_per_s?: number;
+  climbing?: ClimbMode;
+}
+
+export type ActionRefusal = 'locked' | 'exhausted' | 'no_sp' | 'not_enough_sp';
+
+export interface ActionCheck {
+  ok: boolean;
+  action: ActionId;
+  /** null when ok. 'locked' = gear load or a status locks it (guard also locks just_parry). */
+  reason: ActionRefusal | null;
+  /** SP cost for one-off actions (negative = refund); null for the others. */
+  cost: number | null;
+  /** Per-second drain for sprint and climb only. */
+  cost_per_s?: number;
+  sp_before: number;
+  /** SP that spend() would leave; null when refused or not a one-off action. */
+  sp_after: number | null;
+  /** This guard empties SP and becomes a Guard Break. */
+  guard_break: boolean;
+}
+
 export interface StaminaInput {
   sprinting?: boolean;
   guarding?: boolean;
@@ -256,14 +285,21 @@ export interface ArmsBlastHit {
 }
 
 /** CORE_MECHANICS HP formula (#444): round(342 + (L−1)×128.356 + (L−1)^1.52×5.8). */
+export declare const ACTION_IDS: readonly ActionId[];
+export declare const SPEND_ACTIONS: readonly SpendActionId[];
 export declare function hpMax(level: number): number;
 export declare function strRequired(item: Pick<Item, 'weight_kg' | 'strata_act' | 'str_required'>, rules: StatsRules): number;
 export declare function deriveStats(input: CharacterInput, rules: StatsRules): DerivedStats;
 /** base × move_mult × terrain_mult; a locked sprint falls back to run; a 'move' lock gives 0. */
 export declare function moveSpeed(mode: MoveMode, d: Pick<DerivedStats, 'move_mult' | 'locks'>, rules: StatsRules,
   opts?: { terrain_mult?: number; base?: BaseSpeed }): number;
-export declare function actionCost(action: ActionId, d: DerivedStats, rules: StatsRules, ctx?: ActionContext): number;
-export declare function spend(state: StaminaState, action: ActionId, d: DerivedStats, rules: StatsRules,
+export declare function actionCost(action: SpendActionId, d: DerivedStats, rules: StatsRules, ctx?: ActionContext): number;
+/** The same check spend() uses, for the HUD: whether, why not, cost and SP left. Throws on unknown ids. */
+export declare function explainAction(state: StaminaState, action: ActionId, d: DerivedStats, rules: StatsRules,
+  ctx?: ActionCheckContext): ActionCheck;
+export declare function canAct(state: StaminaState, action: ActionId, d: DerivedStats, rules: StatsRules,
+  ctx?: ActionCheckContext): boolean;
+export declare function spend(state: StaminaState, action: SpendActionId, d: DerivedStats, rules: StatsRules,
   ctx?: ActionContext): { ok: boolean; state: StaminaState };
 export declare function staminaTick(state: StaminaState, dt: number, input: StaminaInput, d: DerivedStats,
   rules: StatsRules): StaminaState;

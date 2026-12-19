@@ -1,0 +1,285 @@
+// node:test suite for the action checks: which action ids spend() takes, explainAction()/canAct(),
+// what each status locks, guard break timing from duration_s, and the frame that empties SP.
+// Run from the repository root: node --test "docs/shared/stats/tests/*.test.mjs"
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as S from '../stats-core.js';
+
+const R = JSON.parse(fs.readFileSync(new URL('../stats-rules.json', import.meta.url), 'utf8'));
+const SCHEMA = JSON.parse(fs.readFileSync(new URL('../../../../systems/stats/stats.schema.json', import.meta.url), 'utf8'));
+const SCHEMA_ACTIONS = SCHEMA.$defs.action.enum;
+const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
+const fresh = (d, sp = d.sp_max) => ({ sp, delay: 0, exhausted: false, exhausted_t: 0 });
+const lv1 = (gear = [], statuses = []) => S.deriveStats({ level: 1, gear, statuses }, R);
+
+describe('action ids', () => {
+  test('ACTION_IDS is exactly the schema action list; SPEND_ACTIONS is a subset', () => {
+    assert.deepEqual([...S.ACTION_IDS].sort(), [...SCHEMA_ACTIONS].sort());
+    for (const a of S.SPEND_ACTIONS) assert.ok(SCHEMA_ACTIONS.includes(a), a);
+  });
+
+  test('every schema action: spend() either refuses it by throwing or leaves a finite SP', () => {
+    const d = lv1();
+    for (const id of SCHEMA_ACTIONS) {
+      const st = fresh(d, 50);
+      if (S.SPEND_ACTIONS.includes(id)) {
+        const r = S.spend(st, id, d, R, { weapon_kg: 1.4, hits: 2, raw_damage: 20 });
+        assert.equal(r.ok, true, id);
+        assert.ok(Number.isFinite(r.state.sp), id);
+        assert.ok(Number.isFinite(S.actionCost(id, d, R)), id);
+      } else {
+        assert.throws(() => S.spend(st, id, d, R), /unsupported action/, id);
+        assert.throws(() => S.actionCost(id, d, R), /unsupported action/, id);
+      }
+    }
+  });
+
+  test('a later frame never turns SP into NaN after a refused action', () => {
+    const d = lv1();
+    let st = fresh(d, 50);
+    for (const id of ['move', 'sprint', 'climb', 'item', 'crystal', 'voice']) assert.throws(() => S.spend(st, id, d, R));
+    st = S.staminaTick(st, 1 / 60, {}, d, R);
+    assert.ok(Number.isFinite(st.sp));
+    assert.throws(() => S.staminaTick({ ...st, sp: NaN }, 1 / 60, {}, d, R), /finite/);
+  });
+
+  test('a non-finite cost throws instead of being written to SP', () => {
+    const d = lv1();
+    assert.throws(() => S.spend(fresh(d), 'attack', d, R, { weapon_kg: Infinity }), /finite/);
+    assert.throws(() => S.spend(fresh(d), 'guard', { ...d, hp_max: 0 }, R, { raw_damage: 10 }), /finite/);
+  });
+
+  test('explainAction takes every schema id and throws on unknown ones', () => {
+    const d = lv1();
+    for (const id of SCHEMA_ACTIONS) assert.equal(typeof S.explainAction(fresh(d), id, d, R).ok, 'boolean', id);
+    assert.throws(() => S.explainAction(fresh(d), 'teleport', d, R), /unknown action/);
+  });
+});
+
+describe('explainAction / canAct', () => {
+  const d = lv1();
+
+  test('reports cost and the SP left, the same numbers spend() writes', () => {
+    const st = fresh(d, 50);
+    const e = S.explainAction(st, 'dodge', d, R);
+    const r = S.spend(st, 'dodge', d, R);
+    assert.equal(e.ok, true);
+    assert.equal(e.reason, null);
+    near(e.cost, 20 * d.sp_cost_mult);
+    near(e.sp_after, r.state.sp);
+    assert.equal(S.canAct(st, 'dodge', d, R), true);
+  });
+
+  test('reasons: locked, exhausted, no_sp, not_enough_sp', () => {
+    assert.equal(S.explainAction(fresh(d), 'dodge', { ...d, locks: ['dodge'] }, R).reason, 'locked');
+    const ex = { ...fresh(d, 20), exhausted: true, exhausted_t: 1 };
+    assert.equal(S.explainAction(ex, 'dodge', d, R).reason, 'exhausted');
+    assert.equal(S.explainAction(ex, 'attack', d, R, { weapon_kg: 1 }).ok, true);
+    assert.equal(S.explainAction(fresh(d, 0), 'jump', d, R).reason, 'no_sp');
+    const strict = { ...R, stamina: { ...R.stamina, require_full_cost: true } };
+    const e = S.explainAction(fresh(d, 5), 'dodge', d, strict);
+    assert.equal(e.reason, 'not_enough_sp');
+    near(e.cost, 20 * d.sp_cost_mult);
+  });
+
+  test('a guard that empties SP is flagged as a guard break before it happens', () => {
+    const e = S.explainAction(fresh(d, 2), 'guard', d, R, { raw_damage: d.hp_max });
+    assert.equal(e.ok, true);
+    assert.equal(e.guard_break, true);
+    assert.equal(S.spend(fresh(d, 2), 'guard', d, R, { raw_damage: d.hp_max }).state.guard_break, true);
+  });
+
+  test('sprint and climb report a per-second cost and need SP > 0 to start', () => {
+    near(S.explainAction(fresh(d), 'sprint', d, R).cost_per_s, R.stamina.costs.sprint_per_s * d.sp_cost_mult);
+    assert.equal(S.explainAction(fresh(d), 'sprint', d, R, { in_combat: false }).cost_per_s, 0);
+    near(S.explainAction(fresh(d), 'climb', d, R, { climbing: 'hold' }).cost_per_s, R.stamina.costs.climb_hold_per_s * d.sp_cost_mult);
+    assert.equal(S.explainAction(fresh(d, 0), 'climb', d, R).reason, 'no_sp');
+    assert.equal(S.explainAction(fresh(d, 0), 'sprint', d, R, { in_combat: false }).ok, true);   // free sprint
+  });
+
+  test('move, item, crystal and voice only check locks', () => {
+    for (const a of ['move', 'item', 'crystal', 'voice']) {
+      const e = S.explainAction(fresh(d, 0), a, d, R);
+      assert.equal(e.ok, true, a);
+      assert.equal(e.cost, null, a);
+    }
+  });
+});
+
+describe('status locks', () => {
+  const lockedIn = (status) => {
+    const d = lv1([], [status]);
+    return S.ACTION_IDS.filter((a) => !S.canAct(fresh(d, 50), a, d, R));
+  };
+
+  test('guard_break locks every action except voice (talking)', () => {
+    assert.deepEqual(lockedIn('guard_break').sort(), S.ACTION_IDS.filter((a) => a !== 'voice').sort());
+  });
+
+  test('paralysis locks everything but voice, including jump and just_parry', () => {
+    assert.deepEqual(lockedIn('paralysis').sort(), S.ACTION_IDS.filter((a) => a !== 'voice').sort());
+  });
+
+  test('fear_stun: no moving, jumping, sprinting or attacking; guard and just_parry still work', () => {
+    const locked = lockedIn('fear_stun');
+    for (const a of ['move', 'jump', 'sprint', 'attack', 'heavy_attack', 'skill', 'dodge', 'backstep', 'climb']) assert.ok(locked.includes(a), a);
+    for (const a of ['guard', 'just_parry', 'item', 'crystal', 'voice']) assert.ok(!locked.includes(a), a);
+  });
+
+  test('just_parry follows guard even when a floor status only lists guard', () => {
+    const d = { ...lv1(), locks: ['guard'] };
+    assert.equal(S.spend(fresh(d, 50), 'just_parry', d, R).ok, false);
+  });
+
+  test('holding sprint during fear_stun costs no SP', () => {
+    const d = lv1([], ['fear_stun']);
+    let st = fresh(d, 50);
+    for (let i = 0; i < 60; i++) st = S.staminaTick(st, 1 / 60, { sprinting: true }, d, R);
+    assert.equal(st.sprinting, false);
+    assert.ok(st.sp >= 50);
+    assert.equal(S.moveSpeed('sprint', d, R), 0);
+  });
+});
+
+// The floor-side status timer from docs/shared/stats/README.md ("破防與狀態計時"), kept identical here.
+function makeStatusTimers(rules) {
+  const until = new Map();          // status id -> clock time it ends
+  let now = 0;
+  return {
+    start(id) {
+      const fx = rules.status_effects.find((e) => e.id === id);
+      if (!fx || fx.duration_s == null) return;              // exhausted and needs are not timed here
+      if (fx.stacking === 'ignore' && until.has(id)) return;
+      until.set(id, now + fx.duration_s);
+    },
+    tick(dt) {
+      now += dt;
+      for (const [id, t] of until) if (now >= t - 1e-9) until.delete(id);
+    },
+    ids: () => [...until.keys()],
+  };
+}
+
+describe('guard break timing (floor timer driven by duration_s)', () => {
+  const level = 1, gear = [];
+  // one frame as the README shows it
+  function frame(world, dt, input, guard) {
+    if (guard) {
+      const r = S.spend(world.st, 'guard', world.d, R, guard);
+      if (r.ok) { world.st = r.state; if (world.st.guard_break) world.timers.start('guard_break'); }
+    }
+    world.timers.tick(dt);
+    world.st = S.staminaTick(world.st, dt, input, world.d, R);
+    const statuses = [...world.timers.ids(), ...(world.st.exhausted ? ['exhausted'] : [])];
+    world.d = S.deriveStats({ level, gear, statuses }, R);
+  }
+  const start = () => {
+    const d = S.deriveStats({ level, gear }, R);
+    const world = { st: fresh(d, 3), d, timers: makeStatusTimers(R) };
+    frame(world, 0, {}, { raw_damage: d.hp_max });          // the guard that breaks, at t = 0
+    return world;
+  };
+  const allowed = (w) => S.ACTION_IDS.filter((a) => S.canAct(w.st, a, w.d, R));
+
+  test('duration comes from the rules (1.1 s)', () => {
+    assert.equal(R.status_effects.find((e) => e.id === 'guard_break').duration_s, 1.1);
+  });
+
+  test('t = 0: everything but voice is locked, and exhaustion slows movement', () => {
+    const w = start();
+    assert.equal(w.st.guard_break, false);                   // the event flag is cleared by the next staminaTick ...
+    assert.ok(w.timers.ids().includes('guard_break'));        // ... but the timer caught it the same frame
+    assert.deepEqual(allowed(w), ['voice']);
+    assert.ok(w.d.locks.includes('jump') && w.d.locks.includes('just_parry'));
+    assert.equal(S.spend(w.st, 'just_parry', w.d, R).ok, false);
+  });
+
+  test('t = 1.09 s: still locked', () => {
+    const w = start();
+    for (let i = 0; i < 109; i++) frame(w, 0.01, {});
+    assert.ok(w.timers.ids().includes('guard_break'));
+    assert.deepEqual(allowed(w), ['voice']);
+  });
+
+  test('t = 1.1 s: guard break ends; the exhausted limits still apply', () => {
+    const w = start();
+    for (let i = 0; i < 110; i++) frame(w, 0.01, {});
+    assert.ok(!w.timers.ids().includes('guard_break'));
+    assert.equal(w.st.exhausted, true);
+    assert.ok(w.d.locks.includes('dodge'));                   // from the exhausted status
+    const ok = allowed(w);
+    for (const a of ['move', 'guard', 'item', 'crystal', 'voice']) assert.ok(ok.includes(a), a);
+    for (const a of ['dodge', 'backstep', 'skill', 'sprint', 'climb']) assert.ok(!ok.includes(a), a);
+    near(S.moveSpeed('run', w.d, R), R.base_speed.run_m_s * 0.8);
+  });
+
+  test('a second guard break while one is running does not restart it (stacking: ignore)', () => {
+    const w = start();
+    for (let i = 0; i < 50; i++) frame(w, 0.01, {});
+    w.timers.start('guard_break');
+    for (let i = 0; i < 60; i++) frame(w, 0.01, {});
+    assert.ok(!w.timers.ids().includes('guard_break'));
+  });
+});
+
+describe('staminaTick: the frame that empties SP', () => {
+  const d = lv1();
+  for (const [name, input, key] of [['climbing', { climbing: 'move' }, 'climbing'], ['holding on', { climbing: 'hold' }, 'climbing'],
+    ['sprinting', { sprinting: true }, 'sprinting']]) {
+    test(`${name} stops on that same frame`, () => {
+      const next = S.staminaTick({ ...fresh(d), sp: 0.01 }, 1 / 60, input, d, R);
+      assert.equal(next.sp, 0);
+      assert.equal(next.exhausted, true);
+      assert.equal(next[key], false);
+    });
+  }
+
+  test('one frame earlier it is still allowed', () => {
+    const next = S.staminaTick({ ...fresh(d), sp: 5 }, 1 / 60, { climbing: 'move' }, d, R);
+    assert.equal(next.climbing, 'move');
+  });
+
+  test('exhaustion: false keeps the old behaviour (no exhaustion, climbing continues at 0 SP)', () => {
+    const noEx = { ...R, stamina: { ...R.stamina, exhaustion: false } };
+    const next = S.staminaTick({ ...fresh(d), sp: 0.01 }, 1 / 60, { climbing: 'move' }, d, noEx);
+    assert.equal(next.sp, 0);
+    assert.equal(next.exhausted, false);
+    assert.equal(next.climbing, 'move');
+  });
+});
+
+describe('broken main-hand weapon', () => {
+  const sword = { slot: 'main_hand', weight_kg: 0.5, durability: 1, durability_max: 10, modifiers: { attack_speed_mult: 1.1 } };
+  const bare = lv1();
+
+  test('broken: weight still counts, attack speed is bare-handed, like the same item in the pack', () => {
+    const item = S.applyWear(sword, { kind: 'weapon_hit' }, R, { mode: 'explore' });
+    assert.equal(item.broken, true);
+    const hand = lv1([item]), pack = lv1([{ ...item, slot: 'pack' }]);
+    assert.equal(hand.load_kg, 0.5);
+    assert.equal(hand.load_kg, pack.load_kg);
+    assert.equal(hand.attack_speed_mult, pack.attack_speed_mult);
+    assert.equal(hand.attack_speed_mult, bare.attack_speed_mult);
+    assert.equal(hand.weapon_str_required, 0);
+  });
+
+  test('shattered (ironman): same as broken while the floor still keeps it in the gear list', () => {
+    const item = S.applyWear(sword, { kind: 'weapon_hit' }, R, { mode: 'ironman' });
+    assert.equal(item.shattered, true);
+    const hand = lv1([item]);
+    assert.equal(hand.load_kg, 0.5);
+    assert.equal(hand.attack_speed_mult, bare.attack_speed_mult);
+  });
+
+  test('repaired: the weapon sets attack speed again', () => {
+    const whole = lv1([sword]);
+    const broken = S.applyWear(sword, { kind: 'weapon_hit' }, R, { mode: 'explore' });
+    const { item } = S.repairItem(broken, R);
+    assert.equal(item.broken, undefined);
+    const fixed = lv1([item]);
+    assert.equal(fixed.attack_speed_mult, whole.attack_speed_mult);
+    assert.ok(fixed.attack_speed_mult > bare.attack_speed_mult);
+    assert.equal(fixed.weapon_str_required, whole.weapon_str_required);
+  });
+});
