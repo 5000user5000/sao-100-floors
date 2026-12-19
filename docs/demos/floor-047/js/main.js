@@ -58,7 +58,11 @@ import * as m44 from './systems/npc-schedule.js';
 import * as m45 from './ui/exploration-ui.js';
 import * as m46 from './world/art-polish.js';
 
-const modules = [m40, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, mSky, mSkyBridge, m33, m34, m35, m36, m38, m39, m41, m42, m43, m44, m45, m46, m37];
+import * as mSharedMenu from './ui/shared-menu.js';
+import * as mSharedHud from './ui/shared-hud.js';
+import * as mSharedModels from './world/shared-models.js';
+
+const modules = [mSharedMenu, m40, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, mSky, mSkyBridge, m33, m34, m35, m36, m38, m39, m41, m42, m43, m44, m45, m46, m37, mSharedHud, mSharedModels];
 
 // 原單檔把 Three.js 與 addons 打包成全域 THREE；模組版用 importmap 載入，
 // 再組回同形狀的物件，場景程式碼一行不用改。
