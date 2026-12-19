@@ -2755,5 +2755,127 @@ class TestRound16StructuredOnlyFlags(Base):
         self.assertTrue(self.out.is_dir())
 
 
+class TestRound17YamlCoreAndState(Base):
+    def _existing_output(self):
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
+        return digest(self.out)
+
+    def test_npc_processing_instruction_tags_wrapping_persona_or_appears_when_are_refused(self):
+        cases = {
+            "pi_persona": NPC_SRC.replace("```yaml\npersona:",
+                                          "<?xml version=\"1.0\"?>\n```yaml\npersona:", 1),
+            "pi_appears": NPC_SRC + ("\n<?php\n```yaml\nappears_when:\n"
+                                     "  requires_flags: [\"flag_test_done\"]\n```\n?>\n"),
+        }
+        for name, npc in cases.items():
+            with self.subTest(kind=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                write_floor(floors, extra={"npcs/npc-guide.md": npc})
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn("npcs/npc-guide.md:", joined)
+                self.assertIn("raw HTML tag", joined)
+                self.assertIn("column-0 ```yaml block", joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertFalse((root / "out").exists())
+
+    def test_yaml_core_boolean_spelling_is_required_even_with_yaml12_directive(self):
+        for value in ("yes", "on", "True", "FALSE"):
+            with self.subTest(value=value):
+                root = self.root / f"front-{value}"
+                floors = make_repo(root / "repo")
+                quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
+                                          f'world_flags_set:\n  flag_test_done: {value}\n')
+                write_floor(floors, extra={"quests/quest-test.md": quest})
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertIn("boolean must be lowercase true or false", text)
+                self.assertIn("at line ", text)
+                self.assertFalse((root / "out").exists())
+        root = self.root / "yaml12"
+        floors = make_repo(root / "repo")
+        quest = QUEST_SRC + ("\n```yaml\n%YAML 1.2\n---\nworld_flags_set:\n"
+                             "  flag_test_done: yes\n```\n")
+        write_floor(floors, extra={"quests/quest-test.md": quest})
+        code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertIn("boolean must be lowercase true or false", text)
+        self.assertFalse((root / "out").exists())
+
+    def test_yaml_core_schema_rejects_legacy_numeric_and_null_spellings(self):
+        bad = {
+            "hex": "x: 0x10", "octal_prefix": "x: 0o10", "old_octal": "x: 0123",
+            "sexagesimal": "x: 1:20", "inf": "x: .inf", "nan": "x: .nan",
+            "upper_null": "x: Null", "explicit_bool": "x: !!bool yes",
+            "explicit_int": "x: !!int 0x10", "explicit_float": "x: !!float .inf",
+        }
+        for name, text in bad.items():
+            with self.subTest(bad=name):
+                data, error = cf.parse_yaml_diag(text)
+                self.assertIsNone(data, name)
+                self.assertIn("at line 1", error)
+        good = {
+            "true": "x: true", "false": "x: false", "null": "x: null", "tilde": "x: ~",
+            "empty": "x:", "zero": "x: 0", "int": "x: -12", "float": "x: 1.5",
+            "exp": "x: 1e3", "point_float": "x: .5",
+        }
+        for name, text in good.items():
+            with self.subTest(good=name):
+                data, error = cf.parse_yaml_diag(text)
+                self.assertIsNone(error, (name, error))
+                self.assertIn("x", data)
+
+    def test_commit_just_returned_then_interrupt_reads_transaction_state(self):
+        before = self._existing_output()
+        real_commit = cf.PackTransaction.commit
+
+        def commit_then_interrupt(transaction, *args, **kwargs):
+            result = real_commit(transaction, *args, **kwargs)
+            raise KeyboardInterrupt()
+
+        with mock.patch.object(cf.PackTransaction, "commit", new=commit_then_interrupt):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                             "--force", "--no-audit")
+        self.assertEqual(code, 130, text)
+        self.assertIn("new output is active at", text)
+        self.assertIn("old-output backup was removed", text)
+        self.assertNotIn("unchanged or restored", text)
+        self.assertNotEqual(digest(self.out), before)
+        self.assertEqual(list(self.root.glob(".cardinal-txn-*")), [])
+
+    def test_commit_just_returned_then_interrupt_first_install(self):
+        write_floor(self.floors)
+        real_commit = cf.PackTransaction.commit
+
+        def commit_then_interrupt(transaction, *args, **kwargs):
+            result = real_commit(transaction, *args, **kwargs)
+            raise KeyboardInterrupt()
+
+        with mock.patch.object(cf.PackTransaction, "commit", new=commit_then_interrupt):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 130, text)
+        self.assertIn("new output is active at", text)
+        self.assertIn("there is no old-output backup", text)
+        self.assertTrue(self.out.is_dir())
+
+    def test_duplicate_flag_key_via_alias_reports_alias_use_line(self):
+        quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
+                                  'flag_rules:\n  &f flag_extra: {}\n  *f: {}\n')
+        alias_line = next(i for i, line in enumerate(quest.splitlines(), 1) if line.strip().startswith("*f:"))
+        anchor_line = next(i for i, line in enumerate(quest.splitlines(), 1) if "&f flag_extra" in line)
+        self.assertNotEqual(alias_line, anchor_line)
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        joined = "\n".join(floor.differences)
+        self.assertIn(f"quests/quest-test.md:{alias_line}:", joined)
+        self.assertIn(f"duplicate key 'flag_extra'", joined)
+        self.assertIn("at line ", joined)
+
+
 if __name__ == "__main__":
     unittest.main()
