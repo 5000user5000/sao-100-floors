@@ -29,7 +29,7 @@ ai_assisted: true
 
 ## 2. 野外與迷宮氛圍（Field & Labyrinth）
 
-對應 [environment.yaml](https://www.google.com/search?q=.%2Fenvironment.yaml) 的氣候循環（陰天 45%、突發暴雨 30%、細雨 15%、乾冷晴天 10%）與空間聲學。
+對應 [`environment.yaml`](./environment.yaml) 的氣候循環（陰天 45%、突發暴雨 30%、細雨 15%、乾冷晴天 10%）與空間聲學。
 
 ### 2.1 野外主題《鐵雨荒原的窄風》（Ironrain Moor & Windbreak Gorge）
 - **情緒關鍵詞**：壓抑、濕冷山風、急行軍、未知威脅
@@ -52,7 +52,7 @@ ai_assisted: true
 
 ## 3. 守層 Boss 戰配樂《鐵壁暴君・阿爾卡斯》（Arcas, the Ironclad Tyrant）
 
-嚴格對齊 [boss.md](https://www.google.com/search?q=.%2Fboss.md) 的三階段轉折與無魔法蒸汽機關巨像設定。
+嚴格對齊 [`boss.md`](./boss.md) 的三階段轉折與無魔法蒸汽機關巨像設定。
 
 - **Phase 1（HP 100% ～ 60%：重裝陣地壓制）**
   - **BPM / 拍號 / 調性**：132 BPM · 4/4 拍 · D 小調
@@ -69,7 +69,7 @@ ai_assisted: true
 
 ## 4. 3D 空間聲景與戰術音效對齊（Spatial Acoustics & Foley）
 
-對接 [environment.yaml](https://www.google.com/search?q=.%2Fenvironment.yaml) 觸感材質與 [boss.md](https://www.google.com/search?q=.%2Fboss.md) 的 `≥ 0.8 s` 聽覺前搖規範：
+對接 [`environment.yaml`](./environment.yaml) 觸感材質與 [`boss.md`](./boss.md) 的 `≥ 0.8 s` 聽覺前搖規範：
 
 | 聲源類別 | 對應材質／招式 | 空間聲學與音訊設計 |
 | :--- | :--- | :--- |
@@ -84,7 +84,7 @@ ai_assisted: true
 
 ## 5. 全塔共用 BGM 與 `BgmCrossfader` 對接表
 
-在尚未錄製完成第 25 層專屬 OGG 音軌前，3D 原型（`beta3d`）階段優先複用儲存庫 `audio/bgm/` 既有全塔原創主題曲（CC BY-SA 4.0）與第 1 層共用音訊套件，並透過 [docs/shared/audio/bgm-player.js](https://www.google.com/search?q=..%2F..%2Fdocs%2Fshared%2Faudio%2Fbgm-player.js)（`BgmCrossfader`）執行平滑交叉淡入／淡出：
+在尚未錄製完成第 25 層專屬 OGG 音軌前，3D 原型（`beta3d`）階段優先複用儲存庫 `audio/bgm/` 既有全塔原創主題曲（CC BY-SA 4.0）與第 1 層共用音訊套件，並透過 [`docs/shared/audio/bgm-player.js`](../../docs/shared/audio/bgm-player.js)
 
 | 遊戲場景狀態 | 專屬目標檔名（未來實裝） | 現行共用音軌映射（可直接引用） | 淡入／淡出時序 |
 | :--- | :--- | :--- | :--- |
