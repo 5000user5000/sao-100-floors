@@ -532,7 +532,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { makeTextures } from './textures.js';
-import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT, FRONT_STAIR, PALM_LAYOUT } from './scenery.js';
+import { buildCasino, buildHouses, buildPalms, buildStreetTrees, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT, FRONT_STAIR, PALM_LAYOUT, STREET_TREES } from './scenery.js';
 import { createFloorLighting } from './lighting.js';
 import { detectPerfTier, createFpsDowngrader, pixelBudgetCap, createFrameStats } from './perf-tier.js';
 import { buildChamber, createChamberStory, CHAMBER_VIEW } from './chamber.js';
@@ -903,6 +903,7 @@ casinoProxy.position.set(0, 9, -78); casinoProxy.name = 'casino-click-proxy'; ca
 scene.add(casinoProxy);
 buildHouses(THREE, mat, mesh, scene);
 const palms = buildPalms(THREE, mat, mesh, scene); // 統一風場驅動葉片 shader
+buildStreetTrees(THREE, mat, scene); // 市區街道樹 16 棵，3 InstancedMesh
 const weather = buildWeather(THREE, mesh, scene);
 const gulls = buildGulls(THREE, mesh, scene);
 const audience = buildAudience(THREE, scene);
@@ -1134,6 +1135,7 @@ const colliders = [
   { x: 0, z: -78, r: 13.2 },
   ...pillars.map(pl => ({ x: pl.position.x, z: pl.position.z, r: 1.25 })),
   ...PALM_LAYOUT.map(([x, z]) => ({ x, z, r: .8 })), // 棕櫚碰撞讀 PALM_LAYOUT，搬家自動跟
+  ...STREET_TREES.map(([x, z]) => ({ x, z, r: .4 })), // 街道樹幹碰撞讀 STREET_TREES
   { x: 16, z: 46, r: 3.4 },           // 南廣場噴泉移離南入口軸線（入口上下方清空）
   { x: -12, z: -38, r: 1.9 }, { x: -14, z: 46, r: 1.9 }, { x: 12.5, z: -38, r: 1.8 }, // 長椅／推車
   { x: -8.5, z: 0, r: 2.6 }, { x: 8.5, z: 0, r: 2.4 },   // 巨蟹／鬣犬
