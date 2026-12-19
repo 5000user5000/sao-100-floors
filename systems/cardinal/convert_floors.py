@@ -167,6 +167,8 @@ QUEST_BODY_RESERVED_KEYS = frozenset({
     "recommended_level", "repeatable", "prerequisites", "flag_rules", "world_flags_set",
     "requires_flags", "excludes_flags", "phases", "npc_present", "trigger",
 })
+# At any depth in a quest body YAML block, only flag-semantic keys are refused; other task fields are top-level only.
+BODY_RECURSIVE_RESERVED_KEYS = frozenset({"flag_rules", "world_flags_set"}) | RULE_SUBFIELDS
 
 REQUIRED_FILES = ("README.md", "environment.yaml")
 PASSTHROUGH = ("boss.md", "audio.md")          # copied unchanged; the Seed runtime does not read them
@@ -646,7 +648,10 @@ def _raw_body_yaml_blocks(body: str, rel: str, line_offset: int, errors: list[st
 
 
 def _first_reserved_quest_key(raw_block: str, block_line: int):
-    """Report a quest field key anywhere in a body YAML block, within the normal depth/node limits."""
+    """Report a quest field key in a body YAML block within the normal depth/node limits.
+
+    Top-level mapping keys use the full quest-field set; nested mappings/sequences only refuse flag-semantic keys.
+    """
     loader = StrictLoader(raw_block)
     nodes = 0
 
@@ -660,8 +665,9 @@ def _first_reserved_quest_key(raw_block: str, block_line: int):
         stack.add(id(node))
         try:
             if isinstance(node, MappingNode):
+                reserved_keys = QUEST_BODY_RESERVED_KEYS if depth == 0 else BODY_RECURSIVE_RESERVED_KEYS
                 for key_node, value_node in node.value:
-                    if isinstance(key_node, ScalarNode) and key_node.value in QUEST_BODY_RESERVED_KEYS:
+                    if isinstance(key_node, ScalarNode) and key_node.value in reserved_keys:
                         marks = loader.mapping_key_marks.get((id(node), id(key_node)), [])
                         mark = marks[0] if marks else key_node.start_mark
                         return key_node.value, _line_from_mark(raw_block, mark, block_line)

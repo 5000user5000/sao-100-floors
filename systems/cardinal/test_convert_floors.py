@@ -3295,5 +3295,39 @@ class TestRound21NestedQuestFieldsNumericAndInodeErrors(Base):
         self.assertNotIn("old-output backup was removed", text)
 
 
+class TestRound22NarrowRecursiveBodyCheck(Base):
+    def test_nested_general_task_fields_are_accepted(self):
+        block = ("quest_state_machine:\n"
+                 "  quest_id: \"quest-f024-late-rivets\"\n"
+                 "  zone_id: \"floor-001-test\"\n"
+                 "  recommended_level: 5\n"
+                 "  prerequisites: [\"向導對話\"]\n"
+                 "  states:\n"
+                 "    - {id: \"S0\", type: \"side_story\", title: \"開始\"}\n"
+                 "persona:\n"
+                 "  name_zh: \"奧托\"\n")
+        quest = QUEST_SRC + "\n```yaml\n" + block + "```\n"
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertEqual(floor.differences, [])
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+
+    def test_nested_rule_subfield_is_still_refused(self):
+        quest = QUEST_SRC + ("\n```yaml\nnotes:\n  requires_flags: [flag_test_done]\n```\n")
+        base_lines = len(QUEST_SRC.splitlines())
+        line = next(i for i, l in enumerate(quest.splitlines(), 1)
+                    if i > base_lines and "requires_flags:" in l)
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        joined = "\n".join(floor.differences)
+        self.assertIn(f"quests/quest-test.md:{line}: quest body YAML block defines quest field 'requires_flags'",
+                      joined)
+        self.assertIn("move it under flag_rules.<flag-name>.requires_flags in frontmatter", joined)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertFalse(self.out.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
