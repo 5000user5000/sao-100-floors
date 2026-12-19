@@ -163,6 +163,51 @@ float nn(vec3 p) {
 }
 `;
 let sharedMat = null;
+// 走路：身體是一整塊雕塑網格（腿沒有骨頭），改在頂點 shader 裡把髖以下的頂點繞髖關節前後擺、膝以下再往後彎。
+// 左右腿依 x 的正負分開，越靠中線權重越小（裙子、長外套的中間不會撕開）。uWalk = (大腿擺幅 rad, 相位, 膝彎幅度, 0)。
+const WALK_GLSL = `
+uniform vec4 uWalk;
+vec2 wRot(vec2 d, float a) { float c = cos(a), s = sin(a); return vec2(d.x * c + d.y * s, -d.x * s + d.y * c); }
+vec2 wAng(vec3 p) {
+  float sg = p.x < 0.0 ? -1.0 : 1.0, w = clamp(abs(p.x) / 0.075, 0.0, 1.0);
+  // 離腿軸遠的是衣襬（斗篷、棉甲下擺、裙子）：膝以上只跟著擺一點點，免得整片布被腿掀起來；靴子與腳一律全擺
+  float ax = length(vec2(abs(p.x) - 0.1, p.z - 0.012));
+  w *= mix(1.0, smoothstep(0.17, 0.1, ax), smoothstep(0.24, 0.32, p.y));
+  float A = uWalk.x * sin(uWalk.y) * sg * w * smoothstep(0.97, 0.8, p.y);
+  float Kn = uWalk.z * max(0.0, sg * cos(uWalk.y)) * w * smoothstep(0.58, 0.44, p.y);
+  return vec2(A, Kn);
+}
+vec3 walkP(vec3 p) {
+  if (uWalk.x == 0.0 || p.y > 0.97) return p;
+  vec2 a = wAng(p);
+  vec2 d = vec2(p.y - 0.5, p.z - 0.012); d = wRot(d, -a.y); p.y = d.x + 0.5; p.z = d.y + 0.012;
+  d = vec2(p.y - 0.93, p.z); d = wRot(d, a.x); p.y = d.x + 0.93; p.z = d.y;
+  return p;
+}
+vec3 walkN(vec3 p, vec3 n) {
+  if (uWalk.x == 0.0 || p.y > 0.97) return n;
+  vec2 a = wAng(p);
+  n.yz = wRot(n.yz, -a.y); n.yz = wRot(n.yz, a.x);
+  return n;
+}
+`;
+function patchWalk(sh, uWalk) {
+  sh.uniforms.uWalk = uWalk;
+  sh.vertexShader = WALK_GLSL + sh.vertexShader
+    .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = walkN(position, objectNormal);')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = walkP(position);');
+}
+/** 會走路的身體材質（每人一份、共用同一支 shader 程式）；另附陰影用的深度材質。 */
+export function npcWalkMaterial(uWalk) {
+  const base = npcMaterial();
+  const m = base.clone();
+  m.onBeforeCompile = (sh, r) => { base.onBeforeCompile(sh, r); patchWalk(sh, uWalk); };
+  m.customProgramCacheKey = () => 'npc-sculpt-walk';
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  depth.onBeforeCompile = (sh) => patchWalk(sh, uWalk);
+  depth.customProgramCacheKey = () => 'npc-walk-depth';
+  return { mat: m, depth };
+}
 export function npcMaterial() {
   if (sharedMat) return sharedMat;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });

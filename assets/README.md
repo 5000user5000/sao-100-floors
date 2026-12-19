@@ -54,8 +54,8 @@
 | `env_blacksmith_stall.glb` | 紅棚鐵匠鍛造與武器攤（含鐵砧武器架） | ~1.5 MB | 高 `3.4 m` | F001–F075 武器鍛造區 |
 
 <!-- SHARED_3D_LIBRARY_V2_START -->
-### 1.8 🧊 全服擴充 3D PBR 共用模型庫（35 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
-- **授權**：`CC BY-SA 4.0`（1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **72.48 MB**，單檔全數 ≤ 3 MB）
+### 1.8 🧊 全服擴充 3D PBR 共用模型庫（40 款全彩 PBR `.glb` ＋ 配色與預覽圖鑑，第 1～100 層即插即用！）
+- **授權**：`CC BY-SA 4.0`（除第 24 層四隻怪物外，採用 1K WebP 全彩 `BaseColor + Normal + MetallicRoughness` ＋ `EXT_meshopt_compression`，總體積僅 **76.00 MB**，單檔全數 ≤ 3 MB）
 - **目錄與完整視覺圖鑑**：[`docs/shared/models/README.md`](../docs/shared/models/README.md) · 機器可讀索引：[`docs/shared/models/manifest.json`](../docs/shared/models/manifest.json)
 - **在任何 `docs/demos/floor-XXX/` 中引用路徑**：`../../shared/models/<分類>/<檔名>.glb`（搭配 `../floor-001/glb-rig-loader.js` 的 `getSmartGltfLoader()`）
 
@@ -69,15 +69,16 @@
 | <img src="../docs/shared/models/previews/npc_kob_shield_guard.webp" width="64" alt="攻略組白紅騎士團盾衛 NPC（血盟騎士團風格）"> | `npcs/npc_kob_shield_guard.glb` | **攻略組白紅騎士團盾衛 NPC（血盟騎士團風格）** | 2558 KB | `1.8 m` | 純白聖騎士板甲與長袍、緋紅十字紋飾與滾邊、亮銀重盾與鋼製護手（`#E6D9C8` `#989596` `#660707` `#3A2319`） |
 | <img src="../docs/shared/models/previews/npc_potion_crystal_merchant.webp" width="64" alt="藥水＆結晶道具商人 NPC（每層主城道具店通用）"> | `npcs/npc_potion_crystal_merchant.glb` | **藥水＆結晶道具商人 NPC（每層主城道具店通用）** | 2525 KB | `1.7 m` | 暖棕皮革與布袍、腰間翠綠／冰藍藥水瓶與結晶掛飾、黃銅扣具（`#0C2932` `#473419` `#291608` `#29444A`） |
 | <img src="../docs/shared/models/previews/npc_intel_ranger.webp" width="64" alt="情報游俠 NPC（偵察與迷宮情報商）"> | `npcs/npc_intel_ranger.glb` | **情報游俠 NPC（偵察與迷宮情報商）** | 2379 KB | `1.72 m` | 深橄欖綠／灰褐兜帽斗篷、深棕輕革護甲與收納袋、暗鋼配件（`#482918` `#564935` `#797457` `#988B73`） |
-| <img src="../docs/shared/models/previews/npc_town_gate_guard.webp" width="64" alt="主城城門衛兵 NPC"> | `npcs/npc_town_gate_guard.glb` | **主城城門衛兵 NPC** | 2682 KB | `1.82 m` | 銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件（`#470A18` `#583628` `#170C09` `#795746`） |
+| <img src="../docs/shared/models/previews/npc_town_gate_guard.webp" width="64" alt="主城城門衛兵 NPC"> | `npcs/npc_town_gate_guard.glb` | **主城城門衛兵 NPC** | 701 KB | `1.82 m` | 銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件（`#470A18` `#583628` `#170C09` `#795746`） |
 
-#### 2. 野外＆迷宮魔物與菁英敵人（10 款）
+#### 2. 野外＆迷宮魔物與菁英敵人（15 款）
 
 | 預覽 | 資產路徑（相對 `docs/shared/models/`） | 名稱 | 大小 | 建議尺度 | 色彩與材質（主色碼） |
 | :---: | :--- | :--- | :---: | :---: | :--- |
 | <img src="../docs/shared/models/previews/monster_frenzied_boar.webp" width="64" alt="狂暴野豬（Frenzy Boar — 起始草原經典小怪）"> | `monsters/monster_frenzied_boar.glb` | **狂暴野豬（Frenzy Boar — 起始草原經典小怪）** | 2617 KB | `1.35 m` | 深炭褐粗鬃毛皮、象牙白彎曲獠牙、暗紅粉鼻吻與暗灰蹄爪（`#352C25` `#564B45` `#75655B` `#CAB696`） |
 | <img src="../docs/shared/models/previews/monster_labyrinth_skeleton_swordsman.webp" width="64" alt="迷宮骷髏劍士（不死系迷宮雜兵）"> | `monsters/monster_labyrinth_skeleton_swordsman.glb` | **迷宮骷髏劍士（不死系迷宮雜兵）** | 2632 KB | `1.82 m` | 風化象牙白骨骼、鏽蝕古銅鐵肩甲與殘破胸鎧、暗灰破布披風、赤紅點綴（`#A69B86` `#484646` `#C4BBA7` `#776758`） |
 | <img src="../docs/shared/models/previews/monster_wasteland_dire_wolf.webp" width="64" alt="荒原巨狼（原野／雪原／森林通用狼型魔物）"> | `monsters/monster_wasteland_dire_wolf.glb` | **荒原巨狼（原野／雪原／森林通用狼型魔物）** | 1948 KB | `1.45 m` | 銀灰與炭黑漸層狼毛、淺灰腹毛、琥珀／赤紅兇眼與象牙尖牙（`#2C2724` `#756C64` `#544C46` `#A9A39B`） |
+| <img src="../docs/shared/models/previews/monster_reedshade_wolf.webp" width="64" alt="蘆影狼（水岸／蘆葦濕地動漫風狼型魔物）"> | `monsters/monster_reedshade_wolf.glb` | **蘆影狼（水岸／蘆葦濕地動漫風狼型魔物）** | 897 KB | `1.4 m` | 炭黑偏藍毛皮、褐灰四肢、左眼下舊疤、淡黃眼、肩頸纏著枯蘆葦，動漫風單張色彩貼圖，附 8 段動作（`#34363E` `#2B2B31` `#70625B` `#A8885D`） |
 | <img src="../docs/shared/models/previews/monster_maneater_flytrap.webp" width="64" alt="食人捕蠅花（森林／沼澤系植物魔物）"> | `monsters/monster_maneater_flytrap.glb` | **食人捕蠅花（森林／沼澤系植物魔物）** | 2701 KB | `2.4 m` | 深翠綠藤蔓與葉片、猩紅／紫紅捕蟲口器內壁、骨白色尖刺齒列（`#746A57` `#564B38` `#959878` `#ABB498`） |
 | <img src="../docs/shared/models/previews/monster_living_heavy_knight.webp" width="64" alt="迷宮活體重甲騎士（高階迷宮守衛／中 Boss）"> | `monsters/monster_living_heavy_knight.glb` | **迷宮活體重甲騎士（高階迷宮守衛／中 Boss）** | 2757 KB | `2.35 m` | 暗鐵黑曜重型板甲、古銅／冷銀雕紋鑲邊、深紅殘破戰裙（`#1A1917` `#393836` `#5A5855` `#777674`） |
 | <img src="../docs/shared/models/previews/monster_armored_cave_spider.webp" width="64" alt="迷宮洞窟鎧甲巨蛛（洞窟／地下迷宮魔物）"> | `monsters/monster_armored_cave_spider.glb` | **迷宮洞窟鎧甲巨蛛（洞窟／地下迷宮魔物）** | 1964 KB | `1.9 m` | 黑曜紫黑幾丁質甲殼、暗紅／毒綠斑紋與多眼點綴、骨刺節肢（`#484646` `#696664` `#352C26` `#88817B`） |
@@ -85,6 +86,10 @@
 | <img src="../docs/shared/models/previews/monster_ancient_gargoyle.webp" width="64" alt="古代石像鬼（神殿／尖塔／哥德迷宮守衛）"> | `monsters/monster_ancient_gargoyle.glb` | **古代石像鬼（神殿／尖塔／哥德迷宮守衛）** | 2708 KB | `2.8 m` | 風化花崗岩青灰石質、微青苔暗影縫隙、深邃石雕羽翼與利爪（`#332C25` `#1A130C` `#5B5447` `#7B7466`） |
 | <img src="../docs/shared/models/previews/monster_goblin_raider.webp" width="64" alt="迷宮地精掠奪者（低～中層洞窟與迷宮雜兵）"> | `monsters/monster_goblin_raider.glb` | **迷宮地精掠奪者（低～中層洞窟與迷宮雜兵）** | 1946 KB | `1.38 m` | 橄欖暗綠皮膚、粗褐皮革護具與腰包、生鏽鍛鐵短兵（`#695647` `#887867` `#A59987` `#493629`） |
 | <img src="../docs/shared/models/previews/monster_dark_elf_swordswoman.webp" width="64" alt="暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人）"> | `monsters/monster_dark_elf_swordswoman.glb` | **暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人）** | 1816 KB | `1.7 m` | 古銅麥色肌膚、銀白長髮、深紫黑與銀邊輕盈精靈戰甲（`#FAF9F9` `#373738` `#181816` `#555758`） |
+| <img src="../docs/shared/models/previews/monster_crab.webp" width="64" alt="鋸額澤蟹"> | `monsters/monster_crab.glb` | **鋸額澤蟹** | 807 KB | `0.95 m` | 橫向移動，威嚇後衝刺，也會用螯夾擊。 40 骨、9 段動作。 |
+| <img src="../docs/shared/models/previews/monster_perch.webp" width="64" alt="裂帆鱸"> | `monsters/monster_perch.glb` | **裂帆鱸** | 670 KB | `1 m` | 潛伏淺水，目標離水後停止追擊。 30 骨、8 段動作。 |
+| <img src="../docs/shared/models/previews/monster_lockguard.webp" width="64" alt="鏽閘衛"> | `monsters/monster_lockguard.glb` | **鏽閘衛** | 1158 KB | `2.65 m` | 緩步接近，以重拳或砸擊攻擊。 40 骨、8 段動作。 |
+| <img src="../docs/shared/models/previews/monster_goblin.webp" width="64" alt="拾閘族"> | `monsters/monster_goblin.glb` | **拾閘族** | 883 KB | `1.35 m` | 近身打擊，血量低於 35% 時逃開再投擲。 50 骨、9 段動作。 |
 
 #### 3. 經典風格武器與重盾（6 款）
 
@@ -133,6 +138,9 @@
   - `aincrad_sky_1k.hdr`（歐洲晴空 360° 環境光 HDRI `kloofendal_48d_partly_cloudy_puresky`）
 
 ### 3. 共用引擎與 SAO 特效模組（`MIT` 授權，直接 `import` 即可用！）
+- **[共用多形態桐人骨架與 71 動作庫 `v2.0.0`](../docs/shared/avatar/README.md)**（[**互動 3D 展示實驗室**](../docs/shared/avatar/index.html)）：
+  - `../../shared/avatar/kirito-rig.js` + `kirito-anims.glb`（46 骨專用伴生動畫庫＋`pose-fallback.js` 71 動作 11 骨降級全支援）＋ `acal-compat.js`（ACAL / RFC-0004 `M01..E19` ID、時裝降級、Hitstop 頓幀時鐘）＋ `weapon-profiles.js`：完整收錄 **行走／急停／四向閃避／後退／橫移／攀爬／墜落／重落地、單手拔收劍與三段斬、四式劍技與蓄力硬直、Switch／彈反、細劍刺擊／居合／雙手戰斧／舉盾衝撞、二刀流／星爆氣流斬、轉移結晶／飲藥／麻痺／殘血單膝跪／擊倒起身** 以及 **系統選單／交易遞物／打鐵／開寶箱／佈告欄／草地小睡／釣魚／吃點心／歡呼／發抖** 等 **71 個共用骨架動作**，涵蓋全 8 款共用武器＋結晶，並精準對齊 `HandR` / `HandL` / `ForearmL`（左小臂大盾）與背部雙劍鞘掛點（同時修復 F001/F007/F015 `HandR` 匹配問題）。
+- **`../../shared/models/rig-loader.js`（⭐ 推薦全樓層沿用！）**：**跨樓層通用 URL 角色與 11 骨自動綁骨載入器**——支援任意樓層或 `docs/shared/models/` `.glb` 路徑（徹底解除 Issue `#326` Floor-1 寫死限制），內建 `MeshoptDecoder`、靜態 `boundingBox`/`boundingSphere` 計算（預設 `frustumCulled: true` 修復角色邊緣裁剪）與 46 骨原生手／小臂／背部插座；`../floor-001/glb-rig-loader.js` 已重構為向下兼容轉接層。
 - **[共用系統選單](../docs/shared/aincrad-ui/README.md)** · [免載入 3D 的互動預覽](https://waterdolphinkiller.github.io/sao-100-floors/shared/aincrad-ui/)。引用 `../../shared/aincrad-ui/menu.css` 和 `menu.js` 即可使用浮動導覽、設定面板、畫質切換與音量控制。各樓層自行接入遊戲狀態、音訊及存檔。
 - **`../../shared/link-start-login.js`（⭐ 推薦全樓層沿用！）**：**零依賴即插即用「LINK START 帳號登入過場」**——把第 1 層的純白光學五感校準、半透明 NerveGear 帳號登入玻璃窗（支援自動登入或讓玩家自訂帳號 ID 並跨層記憶）、彩虹光環潛行與自訂樓層名稱揭示抽成獨立模組，不佔 WebGL 上下文，3 行程式碼即可套用到第 2～100 層！👉 [線上試看示範頁](https://waterdolphinkiller.github.io/sao-100-floors/shared/link-start-demo.html)
 - `../floor-001/glb-rig-loader.js`：內建 `MeshoptDecoder` 與 **GPU 11 骨骼程序化自動綁骨（含真實膝蓋彎曲與腳步鎖地步態）**，把靜態 A-Pose `.glb` 直接轉成會跑步、揮劍、呼吸的 `THREE.SkinnedMesh`。

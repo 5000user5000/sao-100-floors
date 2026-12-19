@@ -1,9 +1,10 @@
 // 第 028 層五位 NPC【本計畫原創，照 floors/floor-028/npcs/*.md 的外貌、口頭禪與對話鉤子】：
 // 凜（布告欄右半邊）、赫爾嘉（狼燈亭門口擦燈）、索爾維（風旗塔門口拿記錄簿看旗）、托爾格（鍛冶場打鐵）、葛雷（公會聯絡所桌邊畫陣形）。
 // 每人各有雕塑身體（npc-body.js）、站位、待機動作；走近出現提示，按 E 對話、再按 E 下一句、走開就結束。
+// v16：照塔鐘作息（白天在幾個地方之間走動、傍晚去狼燈亭、夜裡回家、暴風雨躲雨），台詞隨時段／天氣／初見／任務變化。
 // AI-assisted（Claude），human_curator: @clktease。
 import * as THREE from 'three';
-import { Sculpt, K, assemble } from './npc-body.js';
+import { Sculpt, K, assemble, npcWalkMaterial } from './npc-body.js';
 
 const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
 const mixHex = (c, hex, t) => c.lerp(new THREE.Color(hex), Math.max(0, Math.min(1, t)));
@@ -321,6 +322,12 @@ function helgaIdle(npc, t, dt, near) {
     if (near) n.lookAt(near); return;
   }
   const a = t * 4.2;
+  if (npc.sp.wipe && !npc.atLamp) {                                            // 站在櫃檯後擦檯面：右手畫圈、左手撐在檯邊
+    R.target.set(lamp.x + 0.1 + 0.11 * Math.cos(a * 0.7), lamp.y + 0.02, lamp.z + 0.06 * Math.sin(a * 0.7)); R.pole.set(1, -0.4, -0.6);
+    L.target.set(lamp.x - 0.26, lamp.y + 0.01, lamp.z - 0.05); L.pole.set(-1, -0.4, -0.6);
+    if (near && (t % 11) > 5) n.lookAt(near); else n.lookAt(V(lamp.x + 0.1, lamp.y, lamp.z));
+    return;
+  }
   R.target.set(lamp.x + 0.07 * Math.cos(a), lamp.y + 0.055 * Math.sin(a), lamp.z - 0.1); R.pole.set(1, -1, -0.2);
   L.target.set(lamp.x - 0.04, lamp.y - 0.24, lamp.z - 0.06); L.pole.set(-1, -1, -0.2);
   if ((t % 11) > 8.5) { L.target.set(-0.19, 0.98, 0.05); L.pole.set(-1, 0, -0.5); }
@@ -361,48 +368,240 @@ function grayIdle(npc, t, dt, near) {
 }
 
 // ---------------- 對話（照人物卡口頭禪與對話鉤子） ----------------
+// 每人：first（第一次見面）、時段（morning 5–10／day 10–17／evening 17–21／night 21–5）、天氣（warning 黑旗、storm 暴風雨）、
+// 所在位置（drink 旅店喝一杯、look 城門看人、warm 爐邊、lamp 點燈）各一小撮台詞；開口第一句從符合當下的池子隨機挑，
+// 接著是跟任務有關的一句（quest，沒有就略過），再來是平常的台詞（lines）洗牌輪流。台詞可以是 (ctx) => 字串。
 const DIR8 = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
 const dirName = (x, z) => DIR8[(Math.round(Math.atan2(x, -z) / (Math.PI / 4)) + 8) % 8];
 const LINES = {
-  rin: { name: '凜', role: '獨行者・布告欄右半邊', lines: [
-    '（她的眼睛一直看著路面）「人越多，味道越重。」',
-    '「碎石不會說謊。」',
-    '「西坡那條碎石路？今天早上剛走過。斷柱後面的樹線有人狼斥候，別在那裡停。」',
-    '「為什麼不組隊？……你知道一支隊伍的味道有多重嗎？」',
-    '「路線我都貼在右半邊了，免費的。一個人也能活，這種方法應該讓每個人都知道。」'
-  ] },
-  helga: { name: '赫爾嘉', role: '旅店「狼燈亭」老闆', lines: [
-    '「湯是熱的，你先坐下。」',
-    '「燈亮了，今晚誰都別出城。」',
-    '「煙燻山羊肉？吃了味道會變重，你自己想清楚。」',
-    '（你問她燈為什麼只在暴風雨夜點。她看向城門，沒有回答。）',
-    '「鐘響了，燈就亮。我跟索爾維從沒對過時間，也從沒錯過。」'
-  ] },
-  solvi: { name: '索爾維', role: '風旗塔關守', lines: [
-    '「看旗子，不要看天。」',
-    (ctx) => { const [fx, fz] = ctx.windFrom; return `（他指著塔頂的旗子）「風從${dirName(fx, fz)}邊來，往${dirName(-fx, -fz)}吹，風速 ${Math.max(4, Math.round(ctx.windSpeed - 1))}–${Math.min(9, Math.round(ctx.windSpeed + 1))} m/s。站在狼的下風，牠們就聞不到你。」`; },
-    '「風不會騙人，騙人的是你鼻子。」',
-    '「記錄簿最後一頁為什麼空白？……給下一個人。」',
-    '「鐘響了就回城。我再說一次：鐘響了，就回城。」'
-  ] },
-  torg: { name: '托爾格', role: '黑岩鍛冶場鍛造師', lines: [
-    '（錘聲）「好鋼——」（錘聲）「——要好牙。」',
-    '「煙囪為什麼在南邊？煙往南走，狼就不會往北來。」',
-    '（他停下錘子）「利齒的行情？上個月還算公道，這個月聯隊又壓了價。不收沒素材，收了等於認了這個價。」',
-    '「索爾維的旗桿鉚釘是我打的，每年送他一把新的。」',
-    '「狼燈亭那盞燈的燈罩框，也是我打的。」'
-  ] },
-  gray: { name: '葛雷', role: '鐵爪聯隊隊長', lines: [
-    '「一個人會死，一群人才能活。」',
-    '「先排隊形，再談別的。」',
-    '（他用手指在桌上畫出圓陣）「一個人能做到的，一群人都能做得更好。」',
-    '「第 25 層？……站在一起的人活下來了。」（他突然停下來）「你會用盾嗎？」',
-    '「索爾維的預報很準。可是隊形比風向重要。」'
-  ] }
+  rin: { name: '凜', role: '獨行者・布告欄右半邊', voice: { pitch: 1.15, rate: 1.02, blip: 520, female: true, prefer: 'Yating|HsiaoYu' },
+    first: ['（她抬眼看了你一下，又看回路面）「新來的？布告欄右半邊是我的。路線免費，照著走就活得下來。」'],
+    morning: ['「早上的露水會把味道壓低。想去狼穴那邊，就趁現在。」', '「嗯。」（她點了一下頭，繼續看路面）'],
+    day: ['「今天碎石路很乾，腳步聲傳得遠。走慢一點。」', '「嗯。」（她點了一下頭）'],
+    evening: ['「天快黑了。黃昏的狼最餓。」', '「今天出城的人，回來的比出去的少一個。……不是你就好。」'],
+    night: ['「睡不著。夜裡的風比較好聞。」'],
+    drink: ['「……我不喝酒。熱茶。」', '「赫爾嘉的湯，是這一層唯一不會騙人的東西。」'],
+    look: ['「我在看今天誰出去，誰沒回來。」'],
+    warning: ['「黑旗升了。你還站在這裡幹什麼？」'],
+    storm: ['「雨聲會蓋掉腳步聲，也會蓋掉牠們的。兩邊都聽不見，誰先動誰輸。」', '「別出去。這不是勇敢的天氣。」'],
+    quest: (c) => c.q.active('scout') ? '「指路石就在出城往北的路邊。獵人營地偏東北，狼穴在西北的坡下。三個都貼在右半邊了。」'
+      : c.q.active('boss') ? '「山道入口在北邊崖壁的缺口。……一個人去？跟我一樣。」' : null,
+    lines: [
+      '（她的眼睛一直看著路面）「人越多，味道越重。」',
+      '「碎石不會說謊。」',
+      '「西坡那條碎石路？今天早上剛走過。斷柱後面的樹線有人狼斥候，別在那裡停。」',
+      '「為什麼不組隊？……你知道一支隊伍的味道有多重嗎？」',
+      '「路線我都貼在右半邊了，免費的。一個人也能活，這種方法應該讓每個人都知道。」'
+    ] },
+  helga: { name: '赫爾嘉', role: '旅店「狼燈亭」老闆', voice: { pitch: 0.9, rate: 0.92, blip: 330, female: true },
+    first: ['「新面孔。」（她打量你的靴子）「我是赫爾嘉。湯是熱的，床在裡面那個角落——睡過一晚，我就記得你。」'],
+    morning: ['「早。麵包剛出爐，先吃再出城。」', '「昨晚有人沒回來。你別是下一個。」'],
+    day: ['「湯是熱的，你先坐下。」'],
+    evening: ['「晚上的客人多，別佔著爐邊不走。」', '「天黑前回來的人，我都會多舀一勺。」'],
+    night: ['「這麼晚還醒著？去睡。」', '「燈我顧著，你顧好你自己。」'],
+    warm: ['「爐火要一直添，跟記性一樣，一停就冷了。」'],
+    lamp: ['「別擋著，我要點燈。」', '（她劃亮一根火柴，用手掌護著火苗）「鐘響了，燈就亮。」'],
+    warning: ['「黑旗升了。進來，把門關好。」'],
+    storm: ['「進來，把門關上。雨天的客人最多，也最安靜。」', '（雨打在窗上）「燈還亮著。今晚誰都別出城。」'],
+    quest: (c) => c.q.step('inn') === 1 ? '「累了就去角落那張床躺一晚。睡過了，你的東西跟你走過的路我都記著。」'
+      : c.q.active('storm') && c.q.step('storm') === 0 ? '「布告板在櫃檯對面那面牆。索爾維的預報每天都會換，自己看。」' : null,
+    lines: [
+      '「燈亮了，今晚誰都別出城。」',
+      '「煙燻山羊肉？吃了味道會變重，你自己想清楚。」',
+      '（你問她燈為什麼只在暴風雨夜點。她看向城門，沒有回答。）',
+      '「鐘響了，燈就亮。我跟索爾維從沒對過時間，也從沒錯過。」',
+      '「床在裡面那個角落，累了就去躺。箱子是給你寄東西的，鑰匙在我這，東西不會少。」',
+      '「布告板上的單子自己看。懸賞是真的，路線是凜貼的，其他的……看看就好。」'
+    ] },
+  solvi: { name: '索爾維', role: '風旗塔關守', voice: { pitch: 0.72, rate: 0.88, blip: 210 },
+    first: ['「你是新來的。」（他沒看你，看著旗子）「記住一件事：看旗子，不要看天。」'],
+    morning: ['「今天的風很穩。穩的風最危險，大家都以為沒事。」'],
+    day: [(c) => windLine(c)],
+    evening: ['「天暗了，旗子還看得見。看得見旗子，就還來得及。」'],
+    night: ['「夜班的旗子掛的是燈。風向一樣看得出來。」'],
+    look: ['「我在數今天出去幾個人。回來的時候，我也會數。」'],
+    warning: ['「黑旗升了！鐘響了就回城！」', '（他拉著鐘繩，頭也不回）「進城！別在門口看熱鬧！」'],
+    storm: ['「這種雨，旗子都濕透了也照樣指著風。」'],
+    quest: (c) => c.q.active('storm') && c.q.step('storm') === 1 ? (c.stormText ? `「布告板那張預報是我寫的。${c.stormText}」` : '「布告板那張預報是我寫的。看旗子，照預報，鐘響了就回城。」') : null,
+    lines: [
+      '「看旗子，不要看天。」',
+      (c) => windLine(c),
+      '「風不會騙人，騙人的是你鼻子。」',
+      '「記錄簿最後一頁為什麼空白？……給下一個人。」',
+      '「鐘響了就回城。我再說一次：鐘響了，就回城。」'
+    ] },
+  torg: { name: '托爾格', role: '黑岩鍛冶場鍛造師', voice: { pitch: 0.6, rate: 0.95, blip: 160 },
+    first: ['（錘子停在半空）「……你的劍。」（他瞄了一眼）「砍狼不夠。帶素材來，我幫你打一把『逆鬃』。」'],
+    morning: ['「爐子剛升火，鐵還沒紅。」'],
+    day: ['（錘聲）「好鋼——」（錘聲）「——要好牙。」'],
+    evening: ['「今天打完最後一把就收工。」'],
+    drink: ['「打了一天鐵，耳朵還在響。」', '「狼燈亭的燈罩框……我說過了？嗯，那是我打的。」'],
+    quest: (c) => c.crafted ? '「逆鬃用起來怎樣？刃口別拿去砍石頭。」'
+      : c.matsReady ? '「素材齊了？放上來。按 F，我現在就打。」'
+      : c.q.active('blade') ? `「逆鬃要的東西：${c.matText}。帶齊了再來找我，按 F 看單子。」` : null,
+    lines: [
+      '（錘聲）「好鋼——」（錘聲）「——要好牙。」',
+      '「煙囪為什麼在南邊？煙往南走，狼就不會往北來。」',
+      '（他停下錘子）「利齒的行情？上個月還算公道，這個月聯隊又壓了價。不收沒素材，收了等於認了這個價。」',
+      '「索爾維的旗桿鉚釘是我打的，每年送他一把新的。」',
+      '「狼燈亭那盞燈的燈罩框，也是我打的。」'
+    ] },
+  gray: { name: '葛雷', role: '鐵爪聯隊隊長', voice: { pitch: 0.8, rate: 1.0, blip: 240 },
+    first: ['「新人。」（他用手指敲了敲桌面）「我是葛雷，鐵爪聯隊。你一個人？……先排隊形，再談別的。」'],
+    morning: ['「早上的操練從不遲到。遲到的人，在野外也會遲到。」'],
+    day: ['「先排隊形，再談別的。」'],
+    evening: ['「今天的隊員都回來了。每天都要數一次。」'],
+    drink: ['「隊員都睡了。隊長最後一個睡。」', '「凜那傢伙……一個人走得比誰都遠。我不認同，但我服氣。」'],
+    look: ['「看到這個廣場嗎？三十個人排成圓陣，剛好。」'],
+    storm: ['「雨天不出隊。這不是怕，是紀律。」'],
+    quest: (c) => c.q.active('boss') ? '「黑岩山道在北邊的崖壁缺口。朔牙不是一個人能打的……但我看得出來你會去。」' : null,
+    lines: [
+      '「一個人會死，一群人才能活。」',
+      '「先排隊形，再談別的。」',
+      '（他用手指在桌上畫出圓陣）「一個人能做到的，一群人都能做得更好。」',
+      '「第 25 層？……站在一起的人活下來了。」（他突然停下來）「你會用盾嗎？」',
+      '「索爾維的預報很準。可是隊形比風向重要。」'
+    ] }
 };
+function windLine(c) {
+  const [fx, fz] = c.windFrom;
+  return `（他指著塔頂的旗子）「風從${dirName(fx, fz)}邊來，往${dirName(-fx, -fz)}吹，風速 ${Math.max(4, Math.round(c.windSpeed - 1))}–${Math.min(9, Math.round(c.windSpeed + 1))} m/s。站在狼的下風，牠們就聞不到你。」`;
+}
+const partOfDay = (h) => (h >= 5 && h < 10 ? 'morning' : h >= 10 && h < 17 ? 'day' : h >= 17 && h < 21 ? 'evening' : 'night');
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const shuffle = (a) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+/** 開口第一句：天氣池優先，否則所在位置＋時段兩池合併隨機挑。 */
+function greeting(info, mode, ctx) {
+  const ph = ctx.stormPhase;
+  if (ph !== 'clear' && info[ph]) return pick(info[ph]);
+  const pool = [...(info[mode] || []), ...(info[partOfDay(ctx.hour)] || [])];
+  return pick(pool.length ? pool : info.lines);
+}
+
+// ---------------- 尋路：主城 0.5 m 格子＋A*，再拉直成幾段直線 ----------------
+function buildNav(colliders, boxes, B, cell = 0.5) {
+  const nx = Math.ceil((B.x1 - B.x0) / cell), nz = Math.ceil((B.z1 - B.z0) / cell), N = nx * nz;
+  const grid = new Uint8Array(N);
+  const cxOf = (i) => B.x0 + (i + 0.5) * cell, czOf = (j) => B.z0 + (j + 0.5) * cell;
+  const mark = (x0, x1, z0, z1, test) => {
+    const i0 = Math.max(0, Math.floor((x0 - B.x0) / cell)), i1 = Math.min(nx - 1, Math.floor((x1 - B.x0) / cell));
+    const j0 = Math.max(0, Math.floor((z0 - B.z0) / cell)), j1 = Math.min(nz - 1, Math.floor((z1 - B.z0) / cell));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (test(cxOf(i), czOf(j))) grid[j * nx + i] = 1;
+  };
+  const PB = 0.22, PC = 0.3;
+  for (const b of boxes) {
+    if ('off' in b) continue;                                   // 可開關的門：NPC 會自己開
+    const x0 = b.x0 - PB, x1 = b.x1 + PB, z0 = b.z0 - PB, z1 = b.z1 + PB;
+    mark(x0, x1, z0, z1, (x, z) => x > x0 && x < x1 && z > z0 && z < z1);
+  }
+  for (const c of colliders) {
+    const r = c.r + PC;
+    if (c.x + r < B.x0 || c.x - r > B.x1 || c.z + r < B.z0 || c.z - r > B.z1) continue;
+    mark(c.x - r, c.x + r, c.z - r, c.z + r, (x, z) => (x - c.x) ** 2 + (z - c.z) ** 2 < r * r);
+  }
+  const free = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && !grid[j * nx + i];
+  const cellOf = (x, z) => [Math.floor((x - B.x0) / cell), Math.floor((z - B.z0) / cell)];
+  function nearestFree(i, j) {
+    if (free(i, j)) return [i, j];
+    for (let r = 1; r < 12; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+      if (Math.max(Math.abs(di), Math.abs(dj)) === r && free(i + di, j + dj)) return [i + di, j + dj];
+    }
+    return null;
+  }
+  const g = new Float32Array(N), from = new Int32Array(N), seen = new Uint32Array(N), shut = new Uint32Array(N);
+  let run = 0;
+  const heap = [], hf = [];
+  const push = (n, f) => { heap.push(n); hf.push(f); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (hf[p] <= hf[k]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; [hf[p], hf[k]] = [hf[k], hf[p]]; k = p; } };
+  const pop = () => {
+    const top = heap[0], ln = heap.pop(), lf = hf.pop();
+    if (heap.length) {
+      heap[0] = ln; hf[0] = lf; let k = 0;
+      for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < heap.length && hf[a] < hf[m]) m = a; if (b < heap.length && hf[b] < hf[m]) m = b; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; [hf[m], hf[k]] = [hf[k], hf[m]]; k = m; }
+    }
+    return top;
+  };
+  const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+  function astar(s, e) {
+    run++; heap.length = 0; hf.length = 0;
+    const si = s[1] * nx + s[0], ei = e[1] * nx + e[0];
+    const H = (i, j) => { const dx = Math.abs(i - e[0]), dz = Math.abs(j - e[1]); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+    g[si] = 0; seen[si] = run; from[si] = -1; push(si, H(s[0], s[1]));
+    while (heap.length) {
+      const c = pop();
+      if (c === ei) { const out = []; for (let k = c; k >= 0; k = from[k]) out.push(k); return out.reverse(); }
+      if (shut[c] === run) continue; shut[c] = run;
+      const ci = c % nx, cj = (c - ci) / nx;
+      for (const [di, dj, w] of NB) {
+        const i = ci + di, j = cj + dj;
+        if (!free(i, j) || (di && dj && (!free(ci + di, cj) || !free(ci, cj + dj)))) continue;   // 斜走不切牆角
+        const n = j * nx + i, ng = g[c] + w;
+        if (seen[n] === run && ng >= g[n]) continue;
+        seen[n] = run; g[n] = ng; from[n] = c; push(n, ng + H(i, j));
+      }
+    }
+    return null;
+  }
+  function los(x0, z0, x1, z1) {
+    const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / (cell * 0.35));
+    for (let k = 1; k < n; k++) { const [i, j] = cellOf(x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n); if (!free(i, j)) return false; }
+    return true;
+  }
+  /** 從 (ax,az) 走到 (bx,bz) 的折線（不含起點、含終點）。起點或終點在擋格裡（站在桌邊、砧邊）時先走到最近的空格。 */
+  function path(ax, az, bx, bz) {
+    const s = nearestFree(...cellOf(ax, az)), e = nearestFree(...cellOf(bx, bz));
+    if (!s || !e) return [[bx, bz]];
+    const cells = astar(s, e);
+    if (!cells) return [[bx, bz]];
+    const pts = cells.map((k) => [cxOf(k % nx), czOf(Math.floor(k / nx))]);
+    const out = [pts[0]];
+    let k = 0;
+    while (k < pts.length - 1) {
+      let m = k + 1;
+      while (m + 1 < pts.length && los(pts[k][0], pts[k][1], pts[m + 1][0], pts[m + 1][1])) m++;
+      out.push(pts[m]); k = m;
+    }
+    if (Math.hypot(out[0][0] - ax, out[0][1] - az) < 0.4) out.shift();
+    out.push([bx, bz]);
+    return out;
+  }
+  return { path, free: (x, z) => free(...cellOf(x, z)), los };
+}
+
+// ---------------- 作息：照塔鐘（真實時間）與天氣 ----------------
+// 白天在 2–4 個地方之間來回（loop，每站停 dwell 秒）；傍晚去狼燈亭喝一杯；夜裡回家（走到自家門口就進門不見）；
+// 黑旗（warning）與暴風雨（storm）各有躲雨的去處。赫爾嘉一直在旅店，黑旗時出門到門口點燈。
+function inHours(h, a, b) { return a <= b ? h >= a && h < b : h >= a || h < b; }
+function buildSchedules(town) {
+  const S = town.inn.npcSpots, sp = town.spots;
+  const at = (key, x, z, fx, fz, mode = 'stand', dwell = 40) => ({ key, x, z, ry: Math.atan2(fx - x, fz - z), mode, dwell });
+  const work = (key, dwell) => ({ key: 'work', x: sp[key].x, z: sp[key].z, y: sp[key].y, ry: sp[key].ry, mode: 'work', dwell });
+  const inn = (s, mode = 'drink') => ({ key: 'inn', x: s.x, z: s.z, y: s.y, ry: s.ry, mode, dwell: 1e9 });
+  const taken = new Set();
+  const homeOf = (x, z) => {                       // 離工作地點最近、還沒人住的那間
+    let best = null, bd = 1e9;
+    for (const d of town.doors) { const dd = Math.hypot(d.x - x, d.z - z); if (dd < bd && !taken.has(d)) { bd = dd; best = d; } }
+    taken.add(best);
+    return { key: 'home', x: best.x, z: best.z, ry: best.ry + Math.PI, mode: 'home', dwell: 1e9 };
+  };
+  const home = {}; for (const k of ['gray', 'torg', 'solvi', 'rin']) home[k] = homeOf(sp[k].x, sp[k].z);
+  const lamp = town.stormLamp.pos;
+  const P = town.plazaCentre || { x: 0, z: 168 };
+  return {
+    rin: { loop: [work('rin', 75), at('gate', -3.2, 147.5, -3.2, 138, 'look', 35), at('plazaW', P.x - 9, P.z - 5, P.x, P.z, 'stand', 30)],
+      times: [[6, 19, 'loop'], [19, 23.5, inn(S.tableA)], [23.5, 6, home.rin]], warning: null, storm: inn(S.tableA2) },
+    helga: { loop: [work('helga', 95), inn(S.fire, 'warm'), inn(S.doorIn, 'stand')],
+      times: [[0, 24, 'loop']], warning: at('lamp', lamp.x, lamp.z - 0.75, lamp.x, lamp.z, 'lamp', 1e9), storm: work('helga', 1e9) },
+    solvi: { loop: [work('solvi', 90), at('gate', 3.4, 147.5, 3.4, 138, 'look', 35), at('plazaN', P.x + 6, P.z - 9, P.x, P.z, 'stand', 30)],
+      times: [[5, 21.5, 'loop'], [21.5, 5, home.solvi]], warning: work('solvi', 1e9), storm: home.solvi },
+    torg: { loop: [work('torg', 110), at('plazaE', P.x + 10, P.z + 3, P.x, P.z, 'stand', 30)],
+      times: [[7, 19, 'loop'], [19, 22, inn(S.tableC)], [22, 7, home.torg]], warning: null, storm: home.torg },
+    gray: { loop: [work('gray', 80), at('plazaS', P.x - 6, P.z + 8, P.x, P.z, 'look', 35), at('gate', 0.2, 148.5, 0.2, 138, 'look', 25)],
+      times: [[6, 19, 'loop'], [19, 23, inn(S.tableB)], [23, 6, home.gray]], warning: null, storm: inn(S.tableB) }
+  };
+}
 
 /** 建立五位 NPC，放到 town.spots；回傳 { update, tryTalk, list }。 */
-export function createNpcs(scene, { town, heightAt, onUI }) {
+export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, bounds, hooks = {} }) {
   const list = [];
   // 打鐵火星：每次錘落在砧上噴一小撮
   const SN = 60, sPos = new Float32Array(SN * 3), sVel = new Float32Array(SN * 3), sLife = new Float32Array(SN);
@@ -414,6 +613,15 @@ export function createNpcs(scene, { town, heightAt, onUI }) {
   let sNext = 0;
   const sparks = (w) => { for (let k = 0; k < 14; k++) { const i = sNext++ % SN; sPos[i * 3] = w.x; sPos[i * 3 + 1] = w.y + 0.02; sPos[i * 3 + 2] = w.z; const a = Math.random() * 6.28, sp = 0.8 + Math.random() * 2.2; sVel[i * 3] = Math.cos(a) * sp; sVel[i * 3 + 1] = 1 + Math.random() * 2.2; sVel[i * 3 + 2] = Math.sin(a) * sp; sLife[i] = 0.35 + Math.random() * 0.4; } };
   const stepSparks = (dt) => { for (let i = 0; i < SN; i++) { if (sLife[i] <= 0) { sPos[i * 3 + 1] = -100; continue; } sLife[i] -= dt; sVel[i * 3 + 1] -= 9 * dt; sPos[i * 3] += sVel[i * 3] * dt; sPos[i * 3 + 1] += sVel[i * 3 + 1] * dt; sPos[i * 3 + 2] += sVel[i * 3 + 2] * dt; } sGeo.attributes.position.needsUpdate = true; };
+
+  const nav = buildNav(colliders, boxes, { x0: bounds.x0, x1: bounds.x1, z0: bounds.z0 - 3, z1: bounds.z1 });
+  const sched = buildSchedules(town);
+  const innR = town.inn, innFloor = town.spots.helga.y;
+  const inInn = (x, z) => { const [lx, lz] = innR.toLocal(x, z); return Math.abs(lx) < innR.ix + 0.1 && Math.abs(lz) < innR.iz + 0.5; };
+  const groundAt = (x, z) => (inInn(x, z) ? innFloor : heightAt(x, z));
+  // 走路的步幅與擺幅（赫爾嘉穿長裙：步子小、膝蓋幾乎不彎）
+  const GAIT = { rin: [1.3, 0.42, 0.6], helga: [1.0, 0.24, 0.12], solvi: [1.15, 0.36, 0.45], torg: [1.15, 0.38, 0.5], gray: [1.25, 0.36, 0.45] };
+
   for (const key of ['rin', 'helga', 'solvi', 'torg', 'gray']) {
     const sp = town.spots[key]; if (!sp) continue;
     const { n, H, idle } = CHARS[key]();
@@ -422,12 +630,21 @@ export function createNpcs(scene, { town, heightAt, onUI }) {
     n.group.rotation.y = sp.ry;
     scene.add(n.group);
     n.group.updateMatrixWorld(true);
-    const npc = { key, n, idle, sp, info: LINES[key], line: -1, lastU: 0, turn: 0, talk: false, turnable: key !== 'torg' && key !== 'gray' };
-    if (key === 'helga') npc.lampLocal = toLocal(npc, sp.lamp);
+    const uWalk = { value: new THREE.Vector4() };
+    const wm = npcWalkMaterial(uWalk);
+    n.body.material = wm.mat; n.body.customDepthMaterial = wm.depth;
+    for (const a of n.arms) a.rest = new THREE.Vector3(a.S.x * 1.12, a.target.y + 0.05, 0.03);
+    const npc = {
+      key, n, idle, sp, info: LINES[key], line: -1, lastU: 0, turn: 0, talk: false, turnable: key !== 'torg' && key !== 'gray',
+      uWalk, gait: GAIT[key], sched: sched[key], loopI: 0,
+      mv: { goal: null, path: [], pi: 0, arrived: true, dwellT: 0, v: 0, ph: 0, hidden: false, wait: 0, y: n.group.position.y },
+      col: { x: sp.x, z: sp.z, r: 0.55 }, conv: null
+    };
+    if (key === 'helga') { npc.counterLocal = toLocal(npc, sp.lamp); npc.lampLocal = npc.counterLocal; }
     if (key === 'torg') { npc.anvilWorld = town.anvil.clone(); npc.anvilLocal = toLocal(npc, town.anvil); }
     if (key === 'gray') {
       npc.tableLocal = toLocal(npc, town.grayTable);
-      // 長槍立在左手邊、塔盾靠著桌腳
+      // 長槍立在桌邊、塔盾靠著桌腳（他走開時留在原地）
       const spear = new THREE.Group();
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 2.5, 8), M.wood); shaft.position.y = 1.25; spear.add(shaft);
       const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.3, 4), M.iron); tip.position.y = 2.65; tip.scale.set(1, 1, 0.35); spear.add(tip);
@@ -437,41 +654,199 @@ export function createNpcs(scene, { town, heightAt, onUI }) {
       n.group.add(spear); spear.traverse((m) => { if (m.isMesh) m.castShadow = true; });
       npc.spearLocal = V(-0.4, 1.12, 0.12);
       const shield = buildShield(); shield.position.set(0.55, 0, 0.55); shield.rotation.set(-0.22, -0.5, 0); n.group.add(shield);
+      n.group.updateMatrixWorld(true); scene.attach(spear); scene.attach(shield);
     }
     list.push(npc);
   }
-  let talking = null;
+
+  // ---- 作息與移動 ----
+  function planFor(npc, ctx) {
+    const s = npc.sched, ph = ctx.stormPhase;
+    if (ph === 'storm' && s.storm) return s.storm;
+    if (ph !== 'clear' && s.warning) return s.warning;
+    for (const [a, b, stop] of s.times) if (inHours(ctx.hour, a, b)) return stop === 'loop' ? s.loop[npc.loopI % s.loop.length] : stop;
+    return s.loop[0];
+  }
+  function setGoal(npc, stop, snap) {
+    const g = npc.n.group, mv = npc.mv;
+    mv.goal = stop; mv.dwellT = 0; mv.wait = 0;
+    if (snap) {                                    // 一開場就直接站在該在的地方
+      g.position.set(stop.x, stop.y ?? groundAt(stop.x, stop.z), stop.z); g.rotation.y = stop.ry; mv.y = g.position.y;
+      mv.path = []; mv.pi = 0; mv.arrived = true; arrive(npc);
+      return;
+    }
+    if (mv.hidden) { mv.hidden = false; g.visible = true; }   // 從家門走出來
+    mv.path = nav.path(g.position.x, g.position.z, stop.x, stop.z); mv.pi = 0; mv.arrived = false;
+  }
+  function arrive(npc) {
+    const mv = npc.mv, stop = mv.goal;
+    mv.arrived = true; mv.dwellT = 0;
+    if (stop.mode === 'home') { mv.hidden = true; npc.n.group.visible = false; }
+    if (npc.key === 'helga') {
+      npc.atLamp = stop.mode === 'lamp';
+      npc.lampLocal = npc.atLamp ? localAt(stop, town.stormLamp.pos, npc.n.group.scale.x) : npc.counterLocal;
+    }
+  }
+  /** 世界座標點 → 站在 stop（位置＋朝向）時的身體座標。 */
+  function localAt(stop, w, s) {
+    const dx = w.x - stop.x, dz = w.z - stop.z, c = Math.cos(stop.ry), sn = Math.sin(stop.ry);
+    return V((c * dx - sn * dz) / s, (w.y - (stop.y ?? groundAt(stop.x, stop.z))) / s, (sn * dx + c * dz) / s);
+  }
+  let started = false;
+  function move(npc, dt, ctx) {
+    const g = npc.n.group, mv = npc.mv;
+    const want = planFor(npc, ctx);
+    if (want !== mv.goal) setGoal(npc, want, !started);
+    let speed = 0;
+    if (!mv.hidden && !mv.arrived && !npc.talk) {
+      const tgt = mv.path[mv.pi];
+      let dx = tgt[0] - g.position.x, dz = tgt[1] - g.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.18) { mv.pi++; if (mv.pi >= mv.path.length) arrive(npc); }
+      else {
+        dx /= d; dz /= d;
+        // 玩家擋在前面就停下來等；旅店門口先把門推開
+        const px = ctx.px - g.position.x, pz = ctx.pz - g.position.z, pd = Math.hypot(px, pz);
+        let blocked = pd < 1.15 && (px * dx + pz * dz) / (pd || 1) > 0.35;
+        const door = innR.door;
+        const dd = Math.hypot(door.pos.x - g.position.x, door.pos.z - g.position.z);
+        if (ctx.inn && dd < 3) { const open = ctx.inn.holdDoor(1.0); if (!open && dd < 1.5) blocked = true; }
+        if (blocked) {
+          // 停一下；玩家還擋著就從旁邊繞過去（往玩家的另一側插一個繞行點）
+          mv.wait += dt;
+          if (mv.wait > 1.2 && pd < 1.15) {
+            const side = (dx * pz - dz * px) > 0 ? -1 : 1, nx = -dz * side, nz = dx * side;
+            for (const k of [1.3, 0.9]) {
+              const wx = g.position.x + nx * k + dx * 0.9, wz = g.position.z + nz * k + dz * 0.9;
+              if (nav.free(wx, wz) && nav.los(g.position.x, g.position.z, wx, wz)) { mv.path.splice(mv.pi, 0, [wx, wz]); break; }
+            }
+            mv.wait = 0;
+          } else if (mv.wait > 4) { mv.path = nav.path(g.position.x, g.position.z, mv.goal.x, mv.goal.z); mv.pi = 0; mv.wait = 0; }
+        }
+        else {
+          mv.wait = 0;
+          speed = npc.gait[0];
+          const step = Math.min(d, mv.v * dt);
+          g.position.x += dx * step; g.position.z += dz * step;
+          let dA = Math.atan2(dx, dz) - g.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
+          g.rotation.y += dA * Math.min(1, dt * 7);
+        }
+      }
+    }
+    mv.v += (speed - mv.v) * Math.min(1, dt * (speed ? 4 : 8));
+    if (mv.v < 0.02 && !speed) mv.v = 0;
+    // 到站：轉向該站的朝向、停 dwell 秒再往下一站（對話中不算時間）
+    if (mv.arrived && !mv.hidden) {
+      if (!npc.talk) {
+        let dA = mv.goal.ry - g.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
+        g.rotation.y += dA * Math.min(1, dt * 3);
+        mv.dwellT += dt;
+        const s = npc.sched;
+        if (s.loop.includes(mv.goal) && mv.dwellT > mv.goal.dwell) npc.loopI = (s.loop.indexOf(mv.goal) + 1) % s.loop.length;
+      }
+    }
+    const gy = mv.goal && mv.arrived && mv.goal.y != null ? mv.goal.y : groundAt(g.position.x, g.position.z);
+    mv.y += (gy - mv.y) * Math.min(1, dt * 10);
+    g.position.y = mv.y;
+    npc.col.x = g.position.x; npc.col.z = g.position.z; npc.col.r = mv.hidden ? 0 : 0.55;
+  }
+
+  // ---- 動作：走路（腿在 shader 裡擺、手臂反向擺、身體上下起伏）與各站的待機 ----
+  function walkPose(npc, dt) {
+    const { n } = npc, mv = npc.mv, [L, R] = n.arms;
+    const k = Math.min(1, mv.v / npc.gait[0]);
+    mv.ph += mv.v * dt * Math.PI * 2 / (npc.gait[0] * 1.05);
+    npc.uWalk.value.set(npc.gait[1] * k, mv.ph, npc.gait[2] * k, 0);
+    const s = Math.sin(mv.ph);
+    L.target.set(L.rest.x, L.rest.y + 0.03 * k * Math.max(0, s), L.rest.z + 0.17 * k * s); L.pole.set(-0.4, 0, -1);
+    R.target.set(R.rest.x, R.rest.y + 0.03 * k * Math.max(0, -s), R.rest.z - 0.17 * k * s); R.pole.set(0.4, 0, -1);
+    n.root.position.y = 0.022 * k * (Math.abs(Math.cos(mv.ph)) - 0.5);
+    n.root.rotation.set(0.04 * k, 0.05 * k * s, 0);
+    n.lookAt(V(0, 1.6, 3), 0.08);
+  }
+  function standIdle(npc, t, near, mode) {
+    const { n } = npc, [L, R] = n.arms;
+    L.pole.set(-0.4, 0, -1); R.pole.set(0.4, 0, -1);
+    const sway = Math.sin(t * 0.5);
+    n.root.position.y = 0; n.root.rotation.set(0, 0, 0.012 * sway);
+    if (mode === 'drink') {                         // 手撐在桌邊，偶爾舉杯
+      L.target.set(-0.16, 0.83, 0.34); R.target.set(0.15, 0.83, 0.34);
+      L.pole.set(-1, -0.3, -0.4); R.pole.set(1, -0.3, -0.4);
+      if ((t % 9) < 1.6) { R.target.set(0.05, 1.5, 0.17); R.pole.set(1, -1, 0); }
+      n.root.rotation.x = 0.08;
+    } else if (mode === 'warm') {                   // 雙手伸向爐火
+      const r = 0.015 * Math.sin(t * 3);
+      L.target.set(-0.1 + r, 1.06, 0.36); R.target.set(0.1 - r, 1.06, 0.36);
+      L.pole.set(-1, -0.6, -0.2); R.pole.set(1, -0.6, -0.2);
+    } else if (mode === 'look') {                   // 雙手交握在身前，望著遠處
+      L.target.set(-0.03, 0.98, 0.17); R.target.set(0.03, 0.98, 0.17);
+      L.pole.set(-1, -0.5, -0.3); R.pole.set(1, -0.5, -0.3);
+    } else {
+      L.target.copy(L.rest); R.target.copy(R.rest);
+      if ((t % 13) < 2.2) { R.target.set(0.2, 1.12, 0.3); R.pole.set(1, -0.8, -0.3); }   // 偶爾比個手勢
+    }
+    if (near) n.lookAt(near);
+    else if (mode === 'drink') n.lookAt(V(0, 0.85, 0.45), 0.1);
+    else n.lookAt(V(0.9 * Math.sin(t * 0.23), 1.62, 3), 0);
+  }
+
+  let talking = null, lastCtx = null;
   const tmp = new THREE.Vector3();
   function update(t, dt, ctx) {
     stepSparks(dt);
+    lastCtx = ctx;
     let best = null, bd = 3.2;
     for (const npc of list) {
-      const d = Math.hypot(ctx.px - npc.n.group.position.x, ctx.pz - npc.n.group.position.z);
-      const near = d < 5 ? npc.n.group.worldToLocal(tmp.set(ctx.px, ctx.py + 1.55, ctx.pz)).clone() : null;
-      // 對話中轉身面向玩家（鍛冶師與隊長在桌邊／砧邊，只轉頭）
       npc.talk = npc === talking;
-      if (npc.turnable) {
-        const want = npc.talk ? Math.atan2(ctx.px - npc.n.group.position.x, ctx.pz - npc.n.group.position.z) : npc.sp.ry;
-        let dA = want - npc.n.group.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
-        npc.n.group.rotation.y += dA * Math.min(1, dt * 3);
+      move(npc, dt, ctx);
+      const g = npc.n.group, mv = npc.mv;
+      if (mv.hidden) { if (npc.talk) talking = null; continue; }
+      const d = Math.hypot(ctx.px - g.position.x, ctx.pz - g.position.z);
+      const near = d < 5 ? g.worldToLocal(tmp.set(ctx.px, ctx.py + 1.55, ctx.pz)).clone() : null;
+      const atWork = mv.arrived && mv.goal.mode === 'work';
+      // 對話中停下來轉身面向玩家（鍛冶師與隊長在砧邊／桌邊工作時只轉頭）
+      if (npc.talk && (npc.turnable || !atWork)) {
+        const want = Math.atan2(ctx.px - g.position.x, ctx.pz - g.position.z);
+        let dA = want - g.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
+        g.rotation.y += dA * Math.min(1, dt * 3);
       }
-      npc.idle(npc, t + npc.key.length * 1.7, dt, near, ctx, sparks);
+      if (mv.v > 0.05 || !mv.arrived) walkPose(npc, dt);
+      else {
+        npc.uWalk.value.x = 0;
+        if (atWork || mv.goal.mode === 'lamp') { npc.n.root.position.y = 0; npc.n.root.rotation.set(0, 0, 0); npc.idle(npc, t + npc.key.length * 1.7, dt, near, ctx, sparks); }
+        else standIdle(npc, t + npc.key.length * 1.7, near, mv.goal.mode);
+      }
       npc.n.body.scale.y = 1 + 0.006 * Math.sin(t * 1.7 + npc.key.length);
       npc.n.pose(dt);
       if (d < bd) { bd = d; best = npc; }
     }
+    started = true;
     if (talking && talking !== best) { talking.line = -1; talking = null; }
     onUI(best, talking, talking ? lineOf(talking, ctx) : null);
   }
-  const lineOf = (npc, ctx) => { const l = npc.info.lines[npc.line % npc.info.lines.length]; return typeof l === 'function' ? l(ctx) : l; };
+  const lineOf = (npc, ctx) => { const l = npc.conv[npc.line]; return typeof l === 'function' ? l(ctx) : l; };
+  /** 開口時排好這次的台詞：招呼（第一次見面／天氣／位置／時段）→ 任務相關 → 平常台詞洗牌。 */
+  function startConv(npc, ctx) {
+    const info = npc.info, q = ctx.q;
+    const first = !q.met(npc.key);
+    const conv = [first ? pick(info.first) : greeting(info, npc.mv.goal?.mode, ctx)];
+    const ql = info.quest && info.quest(ctx);
+    if (ql) conv.push(ql);
+    const said = conv.filter((l) => typeof l === 'string').join('');
+    for (const l of shuffle(info.lines)) if (typeof l !== 'string' || !said.includes(l.replace(/^（[^）]*）/, ''))) conv.push(l);   // 剛講過的不重複
+    npc.conv = conv;
+    hooks.onTalk && hooks.onTalk(npc, first);
+  }
   function tryTalk(px, pz) {
     let best = null, bd = 3.2;
-    for (const npc of list) { const d = Math.hypot(px - npc.n.group.position.x, pz - npc.n.group.position.z); if (d < bd) { bd = d; best = npc; } }
-    if (!best) return false;
-    best.line += 1; talking = best;
+    for (const npc of list) { if (npc.mv.hidden) continue; const d = Math.hypot(px - npc.n.group.position.x, pz - npc.n.group.position.z); if (d < bd) { bd = d; best = npc; } }
+    if (!best || !lastCtx) return false;
+    if (talking !== best || best.line < 0) { best.line = 0; startConv(best, lastCtx); }
+    else { best.line += 1; if (best.line >= best.conv.length) { best.conv.push(...shuffle(best.info.lines)); } }
+    talking = best;
     return true;
   }
-  return { update, tryTalk, list };
+  return { update, tryTalk, list, nav };
 }
 
 function buildShield() {

@@ -1,9 +1,14 @@
 // One geometry pass, a quarter-size light buffer and a depth-aware composite.
 // Work in linear light. Only the final canvas pass applies display encoding.
-export function coastLight(T, renderer, cam, twilight) {
-  const surface = new T.WebGLRenderTarget(2, 2, { samples: Math.min(renderer.capabilities.maxSamples, 4) })
+export function coastLight(T, renderer, cam, twilight, preview = false) {
+  const hdr = preview && renderer.extensions.has('EXT_color_buffer_float')
+  const type = hdr ? T.HalfFloatType : T.UnsignedByteType
+  const gl = renderer.getContext()
+  const available = hdr ? gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)?.[0] ?? 0
+    : renderer.capabilities.maxSamples
+  const surface = new T.WebGLRenderTarget(2, 2, { type, samples: Math.min(available, 4) })
   surface.depthTexture = new T.DepthTexture(2, 2, T.UnsignedIntType)
-  const light = new T.WebGLRenderTarget(2, 2, { depthBuffer: false })
+  const light = new T.WebGLRenderTarget(2, 2, { type, depthBuffer: false })
   const texel = { value: new T.Vector2() },
     stretch = { value: new T.Vector2() }
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
@@ -11,6 +16,7 @@ export function coastLight(T, renderer, cam, twilight) {
   const vertexShader = 'varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}'
   function pass(fragmentShader, uniforms) {
     const mat = new T.ShaderMaterial({
+      defines: hdr ? { QUAY_HDR: 1 } : {},
       vertexShader,
       fragmentShader,
       uniforms,
@@ -31,7 +37,11 @@ export function coastLight(T, renderer, cam, twilight) {
    for(int i=0;i<4;i++){
     vec2 p=vec2(i%2,i/2)*2.-1.;
     vec3 c=texture2D(picture,coord+texel*p).rgb;
+    #ifdef QUAY_HDR
+    light+=min(c,vec3(6.))*smoothstep(.85,1.65,dot(c,vec3(.32,.52,.16)));
+    #else
     light+=c*smoothstep(.53,.91,dot(c,vec3(.32,.52,.16)));
+    #endif
    }
    gl_FragColor=vec4(light*.25,1.);
   }
@@ -81,7 +91,13 @@ export function coastLight(T, renderer, cam, twilight) {
    glow/=12.;
    float ao=contact();
    c*=mix(vec3(.94,.96,1.),vec3(1.),ao)*ao;
+   #ifdef QUAY_HDR
+   // Narkowicz ACES fit on linear scene light, before display encoding.
+   c=max(vec3(0.),c+glow*(.065+.12*dusk))*.89;
+   c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
+   #else
    c+=glow*(.145+.24*dusk)*(1.-c*.81);
+   #endif
    // A restrained contrast curve and warm highlights help the white walls retain colour.
    c=pow(max(vec3(.0),c),vec3(.45455));
    c=mix(c, c*c*(3.-2.*c),.23);

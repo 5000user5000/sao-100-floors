@@ -13,7 +13,7 @@ import { initSaoVfx } from '../../sao-vfx.js';
 import { Floor015WorldEngine } from './world-engine.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
-  QUEST_CATALOG, TAVERN_RUMORS, getPrice, persistState
+  QUEST_CATALOG, TAVERN_RUMORS, getPrice, loadPersistedState, persistState
 } from './world-data.js';
 
 try { initSaoVfx(); } catch {}
@@ -919,7 +919,7 @@ function renderNpc() {
           st.col -= cost;
           if (fl >= 3) st.materials.fen_leather -= 3;
           st.hasCoat = true;
-          st.hpMax = 1260;
+          st.hpMax = Math.max(1260, st.hpMax + 60);
           st.hp = Math.min(st.hpMax, st.hp + 60);
           addToast('🧥 已裝備《礁霧韌革防潮大衣》！齊膝海水移速懲罰壓低至 -6%，鹽沼濃霧視野大幅清晰！', 'good');
         }
@@ -1300,9 +1300,9 @@ function useAction(action) {
     if (!engine.started) enterWorldDirect();
     engine.teleportTo(k);
   } else if (type === 'equip') {
+    if (!engine.started) return;
     if (k === 'falchion' && !engine.state.hasFalchion) return;
     engine.equipWeapon(k);
-    persistState(engine.state);
     show(page, true);
   } else if (type === 'item') {
     if (ITEMS[k]) {
@@ -1351,8 +1351,13 @@ window.addEventListener('keydown', (e) => {
     show(keys[(keys.indexOf(page) + step + keys.length) % keys.length]);
     return;
   }
-  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || ask.open || !exploring()) return;
-  if (e.target.matches?.('input, textarea, select')) return;
+  if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || ask.open || !exploring()) return;
+  if (
+    e.target?.matches?.('input, textarea, select') ||
+    e.target?.isContentEditable ||
+    document.activeElement?.matches?.('input, textarea, select') ||
+    document.activeElement?.isContentEditable
+  ) return;
 
   const mapKey = { KeyM: lastTab, KeyI: 'storage', KeyK: 'skills', KeyL: 'journal' }[e.code];
   if (mapKey) {
@@ -1409,7 +1414,10 @@ $('btn-pov-mode')?.addEventListener('click', () => engine.toggleFirstPerson());
 $('btn-cam-mode')?.addEventListener('click', () => engine.toggleCameraMode());
 $('btn-lang-top').addEventListener('click', () => applyWorldLang(lang === 'en' ? 'zh' : 'en'));
 $('btn-hero-lang').addEventListener('click', () => applyWorldLang(lang === 'en' ? 'zh' : 'en'));
-$('link-hero-boss').addEventListener('click', () => persistState(engine.state));
+$('link-hero-boss').addEventListener('click', () => {
+  if (!engine.started) engine.state = loadPersistedState();
+  persistState(engine.state);
+});
 $('radar-canvas').addEventListener('click', () => show('map'));
 interactBtn.addEventListener('click', () => engine.triggerInteract());
 
