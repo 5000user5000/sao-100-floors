@@ -1532,12 +1532,16 @@ function syncTouchInteract(kind) {
 }
 
 addEventListener("keydown", (e) => {
-  if (document.querySelector(".sao-ls-overlay") || e.target?.tagName === "INPUT" || e.target?.tagName === "TEXTAREA") return;
+  if (document.querySelector(".sao-ls-overlay") || e.target?.tagName === "INPUT" || e.target?.tagName === "TEXTAREA" || e.target?.isContentEditable) return;
+  if (e.isComposing || e.keyCode === 229) return; // 輸入法組字中
   stopHeroBreathing();
   if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
     resetShotFovOnUserMove();
   }
   keys[e.code] = true;
+  // 以下是按一次做一次的動作：按住時的自動重複和 Ctrl／Alt／Meta 組合鍵（瀏覽器快捷鍵）都不算。
+  // 爬梯上下是兩個相反的動作，按住 F 時自動重複會讓角色下去又上來
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.code === "Digit1") togglePotion();
   if (e.code === "Digit2") {
     const sel = document.getElementById("selCloak");
