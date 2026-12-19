@@ -20,7 +20,13 @@ export function strRequired(item, rules) {
   if (item.str_required != null) return item.str_required;
   // in whole numbers (grams x thousandths of the coefficient), then rounded up: 1.6 kg x 6 x 5 is exactly 48, where
   // the float product 48.00000000000001 would round up to 49 and charge a character who meets it the under-STR penalty
-  const kMilli = Math.round(+(rules.attack_speed.str_req_per_kg_per_act * 1000).toPrecision(12));
+  const k = rules.attack_speed.str_req_per_kg_per_act;
+  const scaled = k * 1000;
+  const whole = Math.floor(scaled);
+  // Compare in the original units to avoid rounding the scaled value twice.
+  const kMilli = Number.isFinite(scaled) && Math.abs(whole) < 2 ** 52
+    ? whole + (k >= (whole + 0.5) / 1000 ? 1 : 0)
+    : Math.round(scaled);
   const n = grams(item.weight_kg) * kMilli * (item.strata_act || 1);   // STR x 1,000,000
   return Math.floor((n + 999999) / 1000000);
 }

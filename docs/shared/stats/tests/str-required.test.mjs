@@ -43,3 +43,10 @@ describe('default STR requirement: exact, never one point too many', () => {
     assert.equal(S.strRequired({ weight_kg: 3.10, strata_act: 8 }, R), 149);
   });
 });
+
+test('coefficient rounds to the nearest thousandth before computing STR', () => {
+  const withK = (k) => ({ ...R, attack_speed: { ...R.attack_speed, str_req_per_kg_per_act: k } });
+  const required = (k, weight_kg) => S.strRequired({ weight_kg, strata_act: 1 }, withK(k));
+  assert.deepEqual([6.000499999999, 6.0005, 6.000500000001].map((k) => required(k, 1)), [6, 7, 7]);
+  assert.equal(required(0.5005, 2), 2);
+});
