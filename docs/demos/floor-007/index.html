@@ -320,13 +320,15 @@
     const params = new URLSearchParams(location.search);
     const api = window.__F007_LOADING__ = {
       t0: performance.now(), stages: {}, firstFrameMs: null, doneFlag: false,
+      marks: {}, mark(name) { try { performance.mark('f007:' + name); } catch {}
+        this.marks[name] = Math.round(performance.now() - this.t0); }, 
       stage(name, label) { this.stages[name] = Math.round(performance.now() - this.t0);
         const EN = { '載入場景模組…': 'Loading scene modules…', '建立沃爾普塔場景…': 'Building Volupta…', '場景就緒，準備第一幀…': 'Scene ready, preparing first frame…' };
         if (label && !this.doneFlag) { text.textContent = window.__F007_MENU__?.lang === 'en' ? (EN[label] || label) : label; const ml = document.getElementById('f007MenuLoading'); if (ml) ml.textContent = text.textContent; } },
       done() {
         if (this.doneFlag) return;
         this.doneFlag = true;
-        this.firstFrameMs = Math.round(performance.now() - this.t0);
+        this.firstFrameMs = Math.round(performance.now() - this.t0); this.mark('interactive');
         el.classList.add('done');
         setTimeout(() => el.remove(), 400);
       },
@@ -559,6 +561,7 @@ import { initSharedProps } from './shared-props.js';
 import { resolveSpatialHit, autoFaceYaw, dodgeVector, attackMoveFactor, dragonPush, clearInput, attachWeaponToRightHand, createInputBuffer, parryGrade, hitFeedback } from './combat-feel.js';
 import { createHitFeel, feelFromBossEvent } from './hit-feel.js';
 import { resolveSwingLock } from './soft-lock.js';
+window.__F007_LOADING__?.mark('modules-loaded');
 window.__F007_LOADING__?.stage('modules', '建立沃爾普塔場景…');
 
 
@@ -755,13 +758,16 @@ buildBakedArchitecture(THREE, scene, createGeometryBaker); // baker 手刻：石
 buildLifeProps(THREE, scene, createGeometryBaker); // 生活小物：窗框／花盆／門階／曬衣繩／牆腳污漬（烘焙合併）
 buildTerrainTerraces(THREE, mat, mesh, scene, createGeometryBaker); // 三層高差：護岸石階＋台地環＋賭場台階
 // 地形場：脊線→排水→沉積→裂縫，heightAt 單一真相源；核心台地壓平不動玩法。
+window.__F007_LOADING__?.mark('buildTerrain-start');
 const terrainFx = buildTerrain(THREE, scene, {
   eco: ecoMode,
   debugField: new URLSearchParams(location.search).get('terrain'),
 });
+window.__F007_LOADING__?.mark('buildTerrain-end');
 window.__f007Terrain = terrainFx; // 驗收用：seed／heightAt／stats
 // 第二城（維護者拍板擴可走世界）：梯田山城＋盤山路＋傳送門/渡船雙向；instanced 合批，calls 增量小。
 const secondCity = buildSecondCity(THREE, scene, { eco: ecoMode, mainHeightAt: terrainFx.heightAt });
+window.__F007_LOADING__?.mark('secondCity-end');
 const mainPortal = buildPortal(THREE, MAIN_PORTAL.x, 0.4, MAIN_PORTAL.z, Math.PI / 2); // 出生點東側，不擋出生朝向/移動
 scene.add(mainPortal);
 { // 主城南岸港口：碼頭西伸入海灣（出生棧道西側，不擋出生）＋渡船停泊
@@ -3102,7 +3108,8 @@ function renderPerfHud(now) {
     `效能檢查（P 關閉） tier=${p.tier ?? perfTier.tier} L${p.level ?? fpsDowngrader.level}\n` +
     `FPS ${fmt(st.fps, 0)}  幀 median ${fmt(st.medianMs)}ms  p95 ${fmt(st.p95Ms)}ms  最差 ${fmt(st.worstMs, 0)}ms（近 ${st.frames} 幀）\n` +
     `長幀>250ms ${st.longCount ?? 0} 次 最長 ${fmt(st.longMaxMs, 0)}ms  longtask ${longtaskStats.supported ? `${longtaskStats.count} 次 最長 ${fmt(longtaskStats.maxMs, 0)}ms` : '不支援'}\n` +
-    `calls ${p.calls ?? '—'}  tris ${p.triangles != null ? Math.round(p.triangles).toLocaleString('en-US') : '—'}\n` +
+    `calls ${p.calls ?? '—'}  tris ${p.triangles != null ? Math.round(p.triangles).toLocaleString('en-US') : '—'}  programs ${p.programs ?? '—'}\n` +
+    `時間線 ms 模組 ${p.timeline?.['modules-loaded'] ?? '—'} 地形 ${p.timeline?.['buildTerrain-end'] ?? '—'} 首幀 ${p.timeline?.['first-frame'] ?? '—'} 可操作 ${p.timeline?.interactive ?? p.timeline?.firstFrameMs ?? '—'}\n` +
     `合併 ${p.merged ?? '—'} 實例 ${p.instanced ?? '—'} meshes ${p.sceneMeshes ?? '—'}\n` +
     `像素比 ${fmt(p.pixelRatio, 2)}  預算 ${p.pixelBudget ? (p.pixelBudget / 10000).toFixed(0) + '萬px' : '—'}  陰影 ${p.shadowSize ?? '—'}  大廳 ${p.hallBuilt ? (p.hallInside ? '內' : '已建') : '未建'}  eco=${ecoMode ? 'on·不載sky反射' : 'off'}`;
 }
@@ -3305,6 +3312,7 @@ function animate() {
   lighting.render();
   if (!firstFrameReported) { // 第一幀真的畫出來才收 loading 畫面，下一幀淡出免閃爍
     firstFrameReported = true;
+    window.__F007_LOADING__?.mark('first-frame'); window.__F007_LOADING__?.mark('interactive');
     requestAnimationFrame(() => window.__F007_LOADING__?.done());
   }
   if (++perfFrameNo % 30 === 0) { perfSnap = frameStats.snapshot(); if (hallInside) sweepOutdoorHidden(); } // 統計每 30 幀算一次，量測不拖效能
@@ -3324,6 +3332,8 @@ function animate() {
     worstMs: perfSnap.worstMs,
     longFrames: perfSnap.longCount ?? 0, longMaxMs: perfSnap.longMaxMs ?? null, longTotalMs: perfSnap.longTotalMs ?? 0,
     longtask: { ...longtaskStats },
+    programs: renderer.info.programs?.length ?? null,
+    timeline: { ...(window.__F007_LOADING__?.marks || {}), firstFrameMs: window.__F007_LOADING__?.firstFrameMs ?? null },
     perfHudOn: document.body.classList.contains('perf'),
     diag: perfMergeStats.before, diagAfter: perfMergeStats.after,
     merged: `${perfMergeStats.mergedMeshes}->${perfMergeStats.mergedCells}`, instanced: `${perfMergeStats.instancedMeshes}->${perfMergeStats.instancedCells}`,
