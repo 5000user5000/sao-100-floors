@@ -35,7 +35,7 @@ loader.load('../../shared/models/landmarks/landmark_teleport_gate_arch.glb', (gl
 
 ## 可操作玩家角色（3 款）與第 24 層配套武器
 
-第 24 層用 `?heroes=new` 載入角色，動作由樓層程式控制。其他樓層可用 GLTFLoader 載入下表檔案，路徑以 `../../shared/models/` 開頭。
+第 24 層預設載入角色，動作由樓層程式控制。其他樓層可用 GLTFLoader 載入下表檔案，路徑以 `../../shared/models/` 開頭。
 
 | 預覽 | 模型 | 遠距版 | 全身設定圖 | 三角面 |
 |---|---|---|---|---:|
