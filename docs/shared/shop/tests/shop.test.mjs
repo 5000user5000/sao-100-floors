@@ -116,3 +116,61 @@ test('讀檔版本或店名不符時拒絕並保留現狀', () => {
   assert.equal(s.load({ ...s.toJSON(), shop: 'other' }).reason, 'wrong_shop');
   assert.equal(s.stock('potion'), 1);
 });
+
+test('審查1：扣物失敗不付款，狀態不變，同一 txId 可重試', () => {
+  const p = player(0, { ore: 1 }); let fail = true;
+  const remove = p.inventory.remove;
+  p.inventory.remove = (id, n) => (fail ? false : remove(id, n));
+  const s = createShop({ id: 's', basePrice: () => 30, buyBackBudget: 100, now: () => 0, ...p });
+  const before = JSON.stringify(s.toJSON());
+  const r = s.sell('ore', 1, { txId: 'r1' });
+  assert.equal(r.ok, false); assert.equal(r.reason, 'remove_failed');
+  assert.equal(p.wallet.col(), 0); assert.equal(p.bag.ore, 1);
+  assert.equal(s.budgetLeft(), 100); assert.equal(JSON.stringify(s.toJSON()), before);
+  fail = false;
+  const again = s.sell('ore', 1, { txId: 'r1' });
+  assert.equal(again.ok, true); assert.equal(again.duplicate, undefined);
+  assert.equal(p.wallet.col(), 15); assert.equal(p.bag.ore, 0); assert.equal(s.budgetLeft(), 85);
+});
+
+test('審查2：persist 回傳 Promise 時拒絕並還原；回傳 false 也還原', () => {
+  for (const [persist, reason] of [[async () => true, 'async_persist_unsupported'], [() => false, 'save_failed']]) {
+    const p = player(100);
+    const s = createShop({ id: 's', shelf: { potion: { price: 10, stock: 1 } }, now: () => 0, persist, ...p });
+    const r = s.buy('potion', 1, { txId: 'a' });
+    assert.equal(r.ok, false); assert.equal(r.reason, reason);
+    assert.equal(p.wallet.col(), 100); assert.equal(p.bag.potion || 0, 0);
+    assert.equal(s.stock('potion'), 1); assert.equal(s.toJSON().done.length, 0);
+  }
+});
+
+test('審查3：負值、非有限、超出安全整數的價格一律拒絕且不改狀態', () => {
+  const big = Number.MAX_SAFE_INTEGER;
+  const p = player(100, { ore: 2, gem: 2, odd: 2 });
+  const s = createShop({ id: 's', now: () => 0, ...p,
+    shelf: { neg: { price: -5 }, nan: { price: NaN }, frac: { price: 1.5 }, huge: { price: big } },
+    basePrice: (id) => ({ ore: -10, gem: Infinity, odd: big })[id] });
+  for (const id of ['neg', 'nan', 'frac']) {
+    assert.equal(s.quote(id).buyReason, 'bad_price');
+    assert.deepEqual(s.buy(id), { ok: false, reason: 'bad_price', item: id });
+  }
+  assert.deepEqual(s.buy('huge', 2), { ok: false, reason: 'bad_price', item: 'huge' });   // 結算超出安全整數
+  for (const id of ['ore', 'gem']) assert.equal(s.sell(id).reason, 'bad_price');
+  const bad = createShop({ id: 'b', sellRatio: -1, basePrice: () => 10, now: () => 0, ...p });
+  assert.equal(bad.sell('ore').reason, 'bad_price');
+  assert.equal(p.wallet.col(), 100); assert.deepEqual(p.bag, { ore: 2, gem: 2, odd: 2 });
+});
+
+test('審查4：同店收購價高於售價預設拒收並回報物品；跨店價差保留；補貼需設上限', () => {
+  const p = player(10);
+  const cfg = { shelf: { fish: { price: 10 } }, basePrice: () => 30, now: () => 0, ...p };
+  const s = createShop({ id: 's', ...cfg });
+  assert.equal(s.buy('fish').ok, true);
+  assert.deepEqual(s.sell('fish'), { ok: false, reason: 'buyback_above_price', item: 'fish' });
+  const other = createShop({ id: 'o', basePrice: () => 30, now: () => 0, ...p });
+  assert.equal(other.sell('fish').gain, 15);
+  const sub = createShop({ id: 'sub', subsidy: { limit: 1 }, ...cfg });
+  sub.buy('fish'); sub.buy('fish');
+  assert.equal(sub.sell('fish').ok, true);
+  assert.equal(sub.sell('fish').reason, 'subsidy_exhausted');
+});
