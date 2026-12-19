@@ -249,7 +249,8 @@ export interface ActionCheck {
   sp_after: number | null;
   /** This guard empties SP and becomes a Guard Break. */
   guard_break: boolean;
-  /** When refused by a lock: its sources ('load:<tier id>', status ids, or 'locks' for a d without lock_sources). */
+  /** When refused by a lock: its sources ('load:<tier id>', status ids, 'exhausted' when exhaustion also blocks,
+   *  or 'locks' when d has no or empty lock_sources). d.locks alone decides what is locked. */
   locked_by?: string[];
 }
 

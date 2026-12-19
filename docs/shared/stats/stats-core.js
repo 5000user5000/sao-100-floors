@@ -131,12 +131,27 @@ const exhaustedLocks = (rules) => rules.status_effects.find((e) => e.id === 'exh
 const lockedBy = (action, locks) => locks.includes(action) || (action === 'just_parry' && locks.includes('guard'));
 
 // where a lock on this action comes from (also: guard locks just_parry, move locks sprint).
-// A hand-built d without lock_sources reports 'locks'.
+// d.locks decides what is locked; lock_sources only explains it. A locked action whose sources are missing or empty
+// (a hand-built d) reports 'locks', so it is still refused.
 function lockSources(action, d) {
   const ids = [action, ...(action === 'just_parry' ? ['guard'] : []), ...(action === 'sprint' ? ['move'] : [])];
   const out = new Set();
-  for (const a of ids) if (d.locks.includes(a)) for (const s of d.lock_sources?.[a] ?? ['locks']) out.add(s);
+  for (const a of ids) {
+    if (!d.locks.includes(a)) continue;
+    const src = d.lock_sources?.[a];
+    for (const s of Array.isArray(src) && src.length ? src : ['locks']) out.add(s);
+  }
   return [...out];
+}
+
+// SP per second for sprint or climb, after sp_cost_mult; the same check for explainAction() and staminaTick().
+// rate is the rules (or override) value, per_s what is actually drained; both must be finite.
+function continuousCost(kind, input, d, rules) {
+  const C = rules.stamina.costs;
+  const rate = kind === 'climb' ? (input.climbing === 'hold' ? C.climb_hold_per_s : C.climb_per_s) : sprintRate(input, rules);
+  const per_s = rate * d.sp_cost_mult;
+  if (!Number.isFinite(per_s)) throw new Error(`${kind} cost per second = ${rate} x sp_cost_mult ${d.sp_cost_mult} is not a finite number`);
+  return { rate, per_s };
 }
 
 // With exhaustion on, SP 0 always means exhausted. A state that says SP 0 but not exhausted (new character, a loaded
@@ -166,11 +181,9 @@ export function explainAction(state, action, d, rules, ctx = {}) {
   const sources = lockSources(action, d);
   const others = sources.filter((s) => s !== 'exhausted');
   const exLocked = sources.includes('exhausted') || (state.exhausted && lockedBy(action, exhaustedLocks(rules)));
-  if (action === 'sprint' || action === 'climb') {
-    out.cost_per_s = (action === 'climb' ? (ctx.climbing === 'hold' ? S.costs.climb_hold_per_s : S.costs.climb_per_s)
-      : sprintRate(ctx, rules)) * d.sp_cost_mult;
-  }
-  if (others.length) return fail('locked', { locked_by: sources });
+  if (action === 'sprint' || action === 'climb') out.cost_per_s = continuousCost(action, ctx, d, rules).per_s;
+  // other locks win the reason, but locked_by still names exhaustion when it also blocks
+  if (others.length) return fail('locked', { locked_by: [...new Set([...sources, ...(exLocked ? ['exhausted'] : [])])] });
   if (exLocked) return fail('exhausted', { locked_by: ['exhausted'] });
   if (!SPEND_ACTIONS.includes(action)) {
     if ((action === 'sprint' || action === 'climb') && out.cost_per_s > 0 && state.sp <= 0 && S.exhaustion !== false) return fail('no_sp');
@@ -229,16 +242,18 @@ export function staminaTick(state, dt, input, d, rules) {
   if (!Number.isFinite(sp)) throw new Error('staminaTick: state.sp is not a finite number');
   // dt = 0 is allowed (paused frame). Large dt is not capped: capping after a tab switch is the floor loop's choice.
   if (!(Number.isFinite(dt) && dt >= 0)) throw new Error(`staminaTick: dt = ${dt} (must be a finite number of seconds >= 0)`);
-  const sprintCost = input.sprinting ? sprintRate(input, rules) : 0;   // validated even when sprint is blocked this frame
+  // validated whenever held, even when blocked this frame, so preview and tick reject the same input
+  const sprintCost = input.sprinting ? continuousCost('sprint', input, d, rules) : null;
+  const climbCost = input.climbing ? continuousCost('climb', input, d, rules) : null;
   const climbing = input.climbing && !exhausted && !d.locks.includes('climb') ? input.climbing : false;
   // standing still (anything that locks move, e.g. fear_stun) is not sprinting and costs no SP
   const sprinting = !climbing && input.sprinting && !exhausted && !d.locks.includes('sprint') && !d.locks.includes('move');
-  const rate = climbing ? (climbing === 'hold' ? S.costs.climb_hold_per_s : S.costs.climb_per_s)
-    : sprinting ? sprintCost : 0;
-  if (rate > 0) { sp -= rate * d.sp_cost_mult * dt; delay = S.regen_delay_s; }
+  const cost = climbing ? climbCost : sprinting ? sprintCost : null;
+  if (cost && cost.rate > 0) { sp -= cost.per_s * dt; delay = S.regen_delay_s; }
   else if (delay > 0) delay = Math.max(0, delay - dt);
   else sp += d.sp_regen_per_s * (input.guarding ? S.costs.guard_hold_regen_mult : 1) * dt;
   sp = clamp(sp, 0, d.sp_max);
+  if (!Number.isFinite(sp)) throw new Error('staminaTick: SP came out non-finite (check d.sp_max, d.sp_regen_per_s, d.sp_cost_mult)');
   if (sp <= 0 && !exhausted && S.exhaustion !== false) { exhausted = true; exhausted_t = S.exhausted_s; delay = S.exhausted_regen_delay_s; }
   if (exhausted) {
     exhausted_t = Math.max(0, exhausted_t - dt);

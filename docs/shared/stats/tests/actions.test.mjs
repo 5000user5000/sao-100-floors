@@ -470,10 +470,97 @@ describe('RFC excerpt', () => {
     const lf = (t) => t.replace(/\r\n/g, '\n');
     const core = lf(fs.readFileSync(new URL('../stats-core.js', import.meta.url), 'utf8'));
     const rfc = lf(fs.readFileSync(new URL('../../../../rfcs/0010-character-stats-and-stamina.md', import.meta.url), 'utf8'));
-    for (const name of ['syncExhaustion', 'sprintRate', 'staminaTick']) {
+    for (const name of ['syncExhaustion', 'sprintRate', 'continuousCost', 'staminaTick']) {
       const m = core.match(new RegExp(`\\n(?:export )?function ${name}\\(.*?\\n}\\n`, 's'));
       assert.ok(m, name);
       assert.ok(rfc.includes(m[0].trim()), `${name} in the RFC differs from stats-core.js`);
     }
+  });
+});
+
+describe('d.locks decides; missing or empty lock_sources never let a locked action through', () => {
+  const base = lv1();
+  const st = Object.freeze(fresh(base, 50));
+  const variants = (lock, real) => [
+    ['no lock_sources', (() => { const d = { ...base, locks: [lock] }; delete d.lock_sources; return d; })()],
+    ['empty sources', { ...base, locks: [lock], lock_sources: { [lock]: [] } }],
+    ['real sources', { ...base, locks: [lock], lock_sources: { [lock]: [real] } }],
+  ];
+  // [locked id, action checked, a real source name]
+  for (const [lock, action, real] of [['dodge', 'dodge', 'paralysis'], ['guard', 'just_parry', 'guard_break'],
+    ['move', 'sprint', 'fear_stun'], ['climb', 'climb', 'paralysis']]) {
+    for (const [name, d] of variants(lock, real)) {
+      test(`${lock} locked, ${name}: ${action} is refused`, () => {
+        const e = S.explainAction(st, action, d, R);
+        assert.equal(e.ok, false);
+        assert.equal(e.reason, 'locked');
+        assert.deepEqual(e.locked_by, name === 'real sources' ? [real] : ['locks']);
+        if (S.SPEND_ACTIONS.includes(action)) {
+          const r = S.spend(st, action, d, R);
+          assert.equal(r.ok, false);
+          assert.equal(r.state.sp, 50);
+        } else {
+          const next = S.staminaTick(st, 1 / 60, action === 'sprint' ? { sprinting: true } : { climbing: 'move' }, d, R);
+          assert.equal(action === 'sprint' ? next.sprinting : next.climbing, false);
+        }
+      });
+    }
+  }
+  test('sources for an action that is not in d.locks do not lock it', () => {
+    const d = { ...base, locks: [], lock_sources: { dodge: ['paralysis'] } };
+    assert.equal(S.explainAction(st, 'dodge', d, R).ok, true);
+  });
+});
+
+describe('locked_by also names exhaustion when other locks win the reason', () => {
+  const anvil = { slot: 'pack', weight_kg: 21 };
+  const cases = [['load:overloaded', [anvil], []], ['guard_break', [], ['guard_break']], ['fear_stun', [], ['fear_stun']]];
+  for (const [src, gear, statuses] of cases) {
+    const reps = {
+      'exhausted only in the stamina state': [{ sp: 0, delay: 1.6, exhausted: true, exhausted_t: 2 }, statuses],
+      'exhausted also in statuses': [{ sp: 0, delay: 1.6, exhausted: true, exhausted_t: 2 }, [...statuses, 'exhausted']],
+      'loaded save, SP 0 not yet marked': [{ sp: 0, delay: 0, exhausted: false, exhausted_t: 0 }, statuses],
+    };
+    for (const [rep, [st, sts]] of Object.entries(reps)) {
+      test(`${src}, ${rep}: dodge is locked by both`, () => {
+        const d = S.deriveStats({ level: 1, gear, statuses: sts }, R);
+        const e = S.explainAction(st, 'dodge', d, R);
+        assert.equal(e.reason, 'locked');
+        assert.deepEqual([...e.locked_by].sort(), [src, 'exhausted'].sort());
+      });
+    }
+  }
+  test('straight from the API: overloaded, an attack empties SP, dodge lists both', () => {
+    const d = S.deriveStats({ level: 1, gear: [anvil] }, R);
+    const empty = S.spend({ sp: 1, delay: 0, exhausted: false, exhausted_t: 0 }, 'attack', d, R).state;
+    assert.deepEqual(S.explainAction(empty, 'dodge', d, R).locked_by.sort(), ['exhausted', 'load:overloaded']);
+    assert.equal(S.explainAction(empty, 'skill', d, R).reason, 'exhausted');   // the load does not lock skills
+    assert.deepEqual(S.explainAction(empty, 'skill', d, R).locked_by, ['exhausted']);
+  });
+});
+
+describe('per-second cost overflow (finite rate x sp_cost_mult)', () => {
+  const heavy = S.deriveStats({ level: 1, gear: [{ slot: 'pack', weight_kg: 14 }] }, R);
+  const st = Object.freeze(fresh(heavy, 50));
+  test('heavy load (x1.25) times Number.MAX_VALUE: preview, canAct and tick all throw', () => {
+    assert.equal(heavy.load_tier, 'heavy');
+    const ctx = { sprinting: true, in_combat: false, sprint_out_of_combat_per_s: Number.MAX_VALUE };
+    for (const dt of [0, 1 / 60]) assert.throws(() => S.staminaTick(st, dt, ctx, heavy, R), /not a finite number/);
+    assert.throws(() => S.explainAction(st, 'sprint', heavy, R, ctx), /not a finite number/);
+    assert.throws(() => S.canAct(st, 'sprint', heavy, R, ctx), /not a finite number/);
+  });
+  test('climb with a non-finite sp_cost_mult throws too', () => {
+    const d = { ...heavy, sp_cost_mult: Infinity };
+    assert.throws(() => S.staminaTick(st, 0, { climbing: 'move' }, d, R), /climb cost per second/);
+    assert.throws(() => S.explainAction(st, 'climb', d, R), /climb cost per second/);
+  });
+  test('legal rates on the heavy load still work; unused in-combat override still ignored', () => {
+    for (const rate of [0, 8]) {
+      const ctx = { sprinting: true, in_combat: false, sprint_out_of_combat_per_s: rate };
+      near(S.explainAction(st, 'sprint', heavy, R, ctx).cost_per_s, rate * 1.25);
+      near(S.staminaTick(st, 1 / 60, ctx, heavy, R).sp, rate ? 50 - rate * 1.25 / 60 : 50 + heavy.sp_regen_per_s / 60);
+    }
+    const inCombat = { sprinting: true, in_combat: true, sprint_out_of_combat_per_s: Number.MAX_VALUE };
+    assert.ok(Number.isFinite(S.staminaTick(st, 1 / 60, inCombat, heavy, R).sp));
   });
 });

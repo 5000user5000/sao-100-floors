@@ -376,7 +376,7 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 | `deriveStats({ level, gear, statuses, needs }, rules)` | 算出 HP 上限、負重與負重等級、移速、閃避無敵秒數、SP 上限與回復、消耗倍率、攻速倍率、武器 STR 需求、被鎖定的動作 |
 | `moveSpeed(mode, derived, rules, { terrain_mult, base })` | 移動速度（m/s）：`base_speed` × `move_mult` × 地形係數；疾跑被鎖住時退回跑步 |
 | `actionCost(action, derived, rules, ctx)` | 單一動作的 SP 消耗；只收一次性動作（`SPEND_ACTIONS`：攻擊、重擊、劍技、格擋、精準彈反、閃避、後撤、跳躍），其他 ID 直接報錯，SP 不會變成 NaN |
-| `explainAction(state, action, derived, rules, ctx)`、`canAct(…)` | 判斷某個動作現在能不能做：拒絕原因（被鎖、力竭、沒有 SP）、消耗、做完剩多少 SP、會不會破防；收全部 14 種動作 ID，HUD 和 `spend()` 用同一套判定。回答「現在能不能開始」：SP 為 0 時和接著 `spend()`／`staminaTick()` 的結果一致（開啟力竭時 SP 0 一律當作力竭，包含讀檔等還沒標記的狀態；關閉力竭的舊模式下，疾跑和攀爬在 0 SP 照舊可以）；持續動作在這一幀把剩下的 SP 用完時，以 `staminaTick()` 回傳的結果為準。只有力竭擋住時回 `exhausted`，負重或其他狀態也鎖住時回 `locked`，`locked_by` 列出來源。負重量、負傷害、非正整數段數、不合理的疾跑費率直接報錯，不會變成回補 |
+| `explainAction(state, action, derived, rules, ctx)`、`canAct(…)` | 判斷某個動作現在能不能做：拒絕原因（被鎖、力竭、沒有 SP）、消耗、做完剩多少 SP、會不會破防；收全部 14 種動作 ID，HUD 和 `spend()` 用同一套判定。回答「現在能不能開始」：SP 為 0 時和接著 `spend()`／`staminaTick()` 的結果一致（開啟力竭時 SP 0 一律當作力竭，包含讀檔等還沒標記的狀態；關閉力竭的舊模式下，疾跑和攀爬在 0 SP 照舊可以）；持續動作在這一幀把剩下的 SP 用完時，以 `staminaTick()` 回傳的結果為準。只有力竭擋住時回 `exhausted`，負重或其他狀態也鎖住時回 `locked`，`locked_by` 列出全部來源（含力竭）；能不能做只看 `locks`。負重量、負傷害、非正整數段數、不合理的疾跑費率或溢位的每秒消耗直接報錯，不會變成回補 |
 | `spend(state, action, derived, rules, ctx)` | 扣體力，處理力竭與破防，回傳新狀態；只收一次性動作 |
 | `staminaTick(state, dt, { sprinting, guarding, in_combat, climbing }, derived, rules)` | 每幀更新體力；非戰鬥疾跑的消耗讀 `sprint_out_of_combat_per_s`（常數表沒有這個值時直接報錯）；攀爬時扣 `climb_per_s`／`climb_hold_per_s`，不能攀爬時回傳 `climbing: false`；回傳的 `climbing`／`sprinting` 是這一幀結算後實際允許的動作；`dt` 必須是 ≥ 0 的有限秒數，否則報錯 |
 | `skillTiming(skill, derived, rules)` | 攻速倍率介面：作者寫的前搖與收招 → 縮放後的時間 |
@@ -455,6 +455,16 @@ function sprintRate(input, rules) {
   return r;
 }
 
+// SP per second for sprint or climb, after sp_cost_mult; the same check for explainAction() and staminaTick().
+// rate is the rules (or override) value, per_s what is actually drained; both must be finite.
+function continuousCost(kind, input, d, rules) {
+  const C = rules.stamina.costs;
+  const rate = kind === 'climb' ? (input.climbing === 'hold' ? C.climb_hold_per_s : C.climb_per_s) : sprintRate(input, rules);
+  const per_s = rate * d.sp_cost_mult;
+  if (!Number.isFinite(per_s)) throw new Error(`${kind} cost per second = ${rate} x sp_cost_mult ${d.sp_cost_mult} is not a finite number`);
+  return { rate, per_s };
+}
+
 // called every frame; input = { sprinting, guarding, in_combat (default true), climbing: 'move' | 'hold' }
 // Climbing drains SP and stops regen. When climbing is not possible (exhausted or locked) the result has
 // climbing: false: the floor then shows the grip warning and lets the character slide down (never instant death).
@@ -464,16 +474,18 @@ export function staminaTick(state, dt, input, d, rules) {
   if (!Number.isFinite(sp)) throw new Error('staminaTick: state.sp is not a finite number');
   // dt = 0 is allowed (paused frame). Large dt is not capped: capping after a tab switch is the floor loop's choice.
   if (!(Number.isFinite(dt) && dt >= 0)) throw new Error(`staminaTick: dt = ${dt} (must be a finite number of seconds >= 0)`);
-  const sprintCost = input.sprinting ? sprintRate(input, rules) : 0;   // validated even when sprint is blocked this frame
+  // validated whenever held, even when blocked this frame, so preview and tick reject the same input
+  const sprintCost = input.sprinting ? continuousCost('sprint', input, d, rules) : null;
+  const climbCost = input.climbing ? continuousCost('climb', input, d, rules) : null;
   const climbing = input.climbing && !exhausted && !d.locks.includes('climb') ? input.climbing : false;
   // standing still (anything that locks move, e.g. fear_stun) is not sprinting and costs no SP
   const sprinting = !climbing && input.sprinting && !exhausted && !d.locks.includes('sprint') && !d.locks.includes('move');
-  const rate = climbing ? (climbing === 'hold' ? S.costs.climb_hold_per_s : S.costs.climb_per_s)
-    : sprinting ? sprintCost : 0;
-  if (rate > 0) { sp -= rate * d.sp_cost_mult * dt; delay = S.regen_delay_s; }
+  const cost = climbing ? climbCost : sprinting ? sprintCost : null;
+  if (cost && cost.rate > 0) { sp -= cost.per_s * dt; delay = S.regen_delay_s; }
   else if (delay > 0) delay = Math.max(0, delay - dt);
   else sp += d.sp_regen_per_s * (input.guarding ? S.costs.guard_hold_regen_mult : 1) * dt;
   sp = clamp(sp, 0, d.sp_max);
+  if (!Number.isFinite(sp)) throw new Error('staminaTick: SP came out non-finite (check d.sp_max, d.sp_regen_per_s, d.sp_cost_mult)');
   if (sp <= 0 && !exhausted && S.exhaustion !== false) { exhausted = true; exhausted_t = S.exhausted_s; delay = S.exhausted_regen_delay_s; }
   if (exhausted) {
     exhausted_t = Math.max(0, exhausted_t - dt);
