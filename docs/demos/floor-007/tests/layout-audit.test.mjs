@@ -3,7 +3,7 @@
 // 斷言：觀眾席無雙圈重疊且 count 對齊、外圈房屋地形壓平、棕櫚不穿屋、
 // 樓梯頂走廊全寬、貼花跟 PALM_LAYOUT、seed 子流隔離、材質鍵穩定。
 import { readFileSync } from 'node:fs';
-import { createTerrainField, seededRng, OUTER_HOUSES, RING_STALLS } from '../terrain.js';
+import { createTerrainField, seededRng, OUTER_HOUSES, RING_STALLS, ALLEYS } from '../terrain.js';
 import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scenery.js';
 
 let failed = 0;
@@ -132,6 +132,77 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('map avenue north end -54.6', indexSrc.includes('road([[0,58],[0,-54.6]],4)'));
   check('hall material color key hex', hallSrc.includes('color?.isColor ? color.getHex() : color'));
   check('flickers intensity only', hallSrc.includes('f.light.intensity') && !/flickers[^}]*\.position/.test(hallSrc));
+}
+
+// 12) 走巷：分層半徑次序、放射道淨空、南北軸線無放射道、地圖同源
+{
+  const stallR = [...RING_STALLS.map(([x, z]) => Math.hypot(x, z)), 40, Math.hypot(33, 40)];
+  const houseR = OUTER_HOUSES.map(([x, z]) => Math.hypot(x, z));
+  // 南角兩攤 r56.4 佔外圈巷帶中段：驗兩側通行寬度，不假裝巷帶全空
+  const encroach = stallR.filter((r) => r > ALLEYS.outer.r0);
+  check('alley layer radii arena<inner<market<outer<houses',
+    35.6 < ALLEYS.inner.r0 && ALLEYS.inner.r1 <= 44.5
+    && ALLEYS.outer.r1 < Math.min(...houseR) - 2.4
+    && encroach.length === 2
+    && encroach.every((r) => r - 0.9 - ALLEYS.outer.r0 >= 1.5 && ALLEYS.outer.r1 - (r + 0.9) >= 1.5),
+    `inner ${ALLEYS.inner.r0}-${ALLEYS.inner.r1} outer ${ALLEYS.outer.r0}-${ALLEYS.outer.r1} encroach=${encroach.map((r) => r.toFixed(1)).join(',')} houseMin=${Math.min(...houseR).toFixed(1)}`);
+  check('alley widths walkable', ALLEYS.inner.r1 - ALLEYS.inner.r0 >= 4
+    && ALLEYS.outer.r1 - ALLEYS.outer.r0 >= 4 && ALLEYS.spokeWidth >= 3);
+  // 放射道淨空：線段距攤位/房屋/白屋/棕櫚/噴泉 footprint 外接圓 > 半寬
+  const items = [
+    ...RING_STALLS.map(([x, z]) => ({ x, z, r: 1.7 })),
+    ...Array.from({ length: 12 }, (_, i) => ({ x: -33 + i * 6, z: 40, r: 1.7 })),
+    ...OUTER_HOUSES.map(([x, z]) => ({ x, z, r: 5.5 })),
+    ...HOUSE_LAYOUT.map((h) => ({ x: h.x, z: h.z, r: Math.hypot(h.w, h.d) / 2 })),
+    ...PALM_LAYOUT.map(([x, z]) => ({ x, z, r: 2.2 })),
+    { x: 16, z: 46, r: 3.4 },
+  ];
+  const segDist = (px, pz, ax, az, bx, bz) => {
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+  };
+  let worst = Infinity;
+  for (const deg of ALLEYS.spokesDeg) {
+    const a = deg * Math.PI / 180, ux = Math.cos(a), uz = Math.sin(a);
+    for (const it of items)
+      worst = Math.min(worst, segDist(it.x, it.z, ux * ALLEYS.inner.r0, uz * ALLEYS.inner.r0,
+        ux * ALLEYS.outer.r1, uz * ALLEYS.outer.r1) - it.r - ALLEYS.spokeWidth / 2);
+  }
+  check('alley spokes clear of footprints', worst > 0, `worst clearance=${worst.toFixed(2)}m spokes=${ALLEYS.spokesDeg.length}`);
+  check('alley spokes off north/south axis',
+    ALLEYS.spokesDeg.every((d) => Math.abs(((d - 90) % 180 + 180) % 180) > 20
+      && Math.abs(((d - 90) % 180 + 180) % 180) < 160),
+    `spokes=${ALLEYS.spokesDeg.join(',')}`);
+  check('alley single-source scene+map', indexSrc.includes("import { buildTerrain, ALLEYS, OUTER_HOUSES }")
+    && indexSrc.includes('ALLEYS.inner.r0') && indexSrc.includes('ALLEYS.spokesDeg'));
+  check('alley zero collision (pavement only)', !indexSrc.includes('alleys') || !/colliders\.push\([^)]*alley/i.test(indexSrc));
+  // 道路分級：主大道 > 環路 > 放射道 > 巷弄（寬度遞減）
+  check('road hierarchy widths main>ring>spoke>lane',
+    ALLEYS.mainWidth > ALLEYS.inner.r1 - ALLEYS.inner.r0
+    && ALLEYS.outer.r1 - ALLEYS.outer.r0 > ALLEYS.spokeWidth
+    && ALLEYS.spokeWidth > ALLEYS.laneWidth && ALLEYS.laneWidth >= 2,
+    `main=${ALLEYS.mainWidth} ring=${(ALLEYS.inner.r1 - ALLEYS.inner.r0).toFixed(1)}/${(ALLEYS.outer.r1 - ALLEYS.outer.r0).toFixed(1)} spoke=${ALLEYS.spokeWidth} lane=${ALLEYS.laneWidth}`);
+  // 巷弄：起點接外圈環路、終點接外圈步道（無斷頭），逐段避房屋 footprint
+  const laneItems = [
+    ...OUTER_HOUSES.map(([x, z]) => ({ x, z, r: 4.3 })),
+    ...HOUSE_LAYOUT.map((h) => ({ x: h.x, z: h.z, r: 4.6 })),
+    ...PALM_LAYOUT.map(([x, z]) => ({ x, z, r: 1.2 })),
+  ];
+  let laneWorst = Infinity;
+  for (const lane of ALLEYS.lanes)
+    for (let i = 0; i < lane.length - 1; i++)
+      for (const it of laneItems)
+        laneWorst = Math.min(laneWorst, segDist(it.x, it.z, lane[i][0], lane[i][1],
+          lane[i + 1][0], lane[i + 1][1]) - it.r - ALLEYS.laneWidth / 2);
+  check('lanes clear of house footprints', laneWorst > 0,
+    `worst clearance=${laneWorst.toFixed(2)}m lanes=${ALLEYS.lanes.length}`);
+  check('lanes connect ring to promenade (no dead ends)', ALLEYS.lanes.every((lane) => {
+    const r0 = Math.hypot(...lane[0]), r1 = Math.hypot(...lane[lane.length - 1]);
+    return r0 >= ALLEYS.outer.r0 && r0 <= ALLEYS.outer.r1 && r1 >= 92 && r1 <= 99;
+  }), ALLEYS.lanes.map((l) => `${Math.hypot(...l[0]).toFixed(0)}->${Math.hypot(...l[l.length - 1]).toFixed(0)}`).join(' '));
+  check('road structure single-source map', indexSrc.includes('ALLEYS.lanes')
+    && indexSrc.includes('ALLEYS.mainSouthZ') && indexSrc.includes('GRADE'));
 }
 
 console.log(`failed=${failed}`);

@@ -542,7 +542,7 @@ import { createPointerLook, smoothAngle, advanceStride } from './player-controls
 import { createAghyellrBoss, buildAegeanBackdrop } from './boss-aghyellr.js';
 import { TOWER_TOP, toTowerLocal, clampToDeck, towerBehindPillar, createTowerArena, createFader } from './tower-arena.js';
 import { buildFriendlyAnimals } from './friendly-animals.js';
-import { buildTerrain } from './terrain.js';
+import { buildTerrain, ALLEYS, OUTER_HOUSES } from './terrain.js';
 import { createLifeSkills } from './life-skills.js';
 import { createCasino } from './casino.js';import { createCasinoHall } from './js/world/casino-hall.js';import { HALL_CONFIG } from './js/config.js';let casinoHall = null; // 建立於 casinoSys 之後; 碰撞/互動函式先宣告避免 TDZ
 let hallInside = false; const HALL = { cx: HALL_CONFIG.center[0], cy: HALL_CONFIG.center[1], cz: HALL_CONFIG.center[2], doorZ: HALL_CONFIG.door[2], spawnZ: HALL_CONFIG.center[2] + HALL_CONFIG.spawnLocalZ }; // 出生點 local z=7.5：輪盤 collider z 1.7-5.1（pad 後 5.45），舊 z=5 落在碰撞內，分軸移動每步目的地仍 blocked 故固定無法行走; // 大廳地下 cell（y=-80）：原位置落在北脊地形內，地形穿透整間大廳；座標單一來源 HALL_CONFIG
@@ -763,7 +763,92 @@ const plaza = mesh(new THREE.RingGeometry(44.5, 92, 96), mat.stone, 0, 0.1, 0); 
 const promenade = mesh(new THREE.RingGeometry(92, 99, 96), mat.white, 0, 0.12, 0); // 外圈環形步道
 promenade.rotation.x = -Math.PI / 2; promenade.castShadow = false;
 plaza.rotation.x = -Math.PI / 2; plaza.castShadow = false;
-
+// 道路結構（分級：主大道 → 環路 → 放射連接道 → 房屋間巷弄）：
+// 主大道北段為既有迎賓大道高台（12m＋藍中軸），此處補南北入口銜接段；
+// 環路兩圈、放射道 6 條、巷弄 6 條折線穿房屋帶接外圈步道（無斷頭），
+// 房屋門前踏台接地面路網。全部合併單一幾何 1 draw call，頂點色分級
+// （主道最亮 → 巷弄最淡），材質同外圈步道灰泥、不新增貼圖；
+// 半徑/角度/巷線讀 ALLEYS 單一真相源（地圖/audit 共用）。只鋪面零碰撞；
+// 南北軸線地面連續可走，軸線上不放物件的既有規則不變。
+{
+  const GRADE = { main: 0xffffff, ring: 0xf3ead6, spoke: 0xe6d9bd, lane: 0xd8c6a4, apron: 0xe2d4b8 };
+  const parts = [];
+  const push = (geo, color, x, z, rotY = 0, y = 0.14) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    g.applyMatrix4(new THREE.Matrix4().makeRotationX(-Math.PI / 2));
+    if (rotY) g.applyMatrix4(new THREE.Matrix4().makeRotationY(rotY));
+    g.applyMatrix4(new THREE.Matrix4().makeTranslation(x, y, z));
+    const c = new THREE.Color(color), n = g.attributes.position.count;
+    const carr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { carr[i * 3] = c.r; carr[i * 3 + 1] = c.g; carr[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(carr, 3));
+    parts.push(g);
+  };
+  const strip = (ax, az, bx, bz, width, color, y = 0.14) => {
+    const len = Math.hypot(bx - ax, bz - az), a = Math.atan2(bz - az, bx - ax);
+    const geo = new THREE.PlaneGeometry(width, len);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * len / width);
+    push(geo, color, (ax + bx) / 2, (az + bz) / 2, -a - Math.PI / 2, y);
+  };
+  // 主大道銜接段（南北軸，寬 8m 最醒目；南段攤位立面朝主街）
+  strip(0, ALLEYS.mainSouthZ[0], 0, ALLEYS.mainSouthZ[1], ALLEYS.mainWidth, GRADE.main, 0.15);
+  strip(0, ALLEYS.mainNorthZ[0], 0, ALLEYS.mainNorthZ[1], ALLEYS.mainWidth, GRADE.main, 0.15);
+  // 環路兩圈
+  push(new THREE.RingGeometry(ALLEYS.inner.r0, ALLEYS.inner.r1, 96), GRADE.ring, 0, 0);
+  push(new THREE.RingGeometry(ALLEYS.outer.r0, ALLEYS.outer.r1, 96), GRADE.ring, 0, 0);
+  // 放射連接道（內圈環路 → 外圈環路）
+  for (const deg of ALLEYS.spokesDeg) {
+    const a = deg * Math.PI / 180;
+    strip(Math.cos(a) * ALLEYS.inner.r0, Math.sin(a) * ALLEYS.inner.r0,
+      Math.cos(a) * ALLEYS.outer.r1, Math.sin(a) * ALLEYS.outer.r1, ALLEYS.spokeWidth, GRADE.spoke);
+  }
+  // 巷弄（外圈環路 → 穿房屋帶 → 外圈步道，折角圓盤接順）
+  const bendPts = [];
+  for (const lane of ALLEYS.lanes) {
+    for (let i = 0; i < lane.length - 1; i++)
+      strip(lane[i][0], lane[i][1], lane[i + 1][0], lane[i + 1][1], ALLEYS.laneWidth, GRADE.lane, 0.135);
+    for (let i = 1; i < lane.length - 1; i++) {
+      push(new THREE.CircleGeometry(ALLEYS.laneWidth / 2, 12), GRADE.lane, lane[i][0], lane[i][1], 0, 0.135);
+      bendPts.push(lane[i]);
+    }
+  }
+  // 房屋門前踏台（立面朝場心，踏台接地面路網）
+  for (const [hx, hz] of [...OUTER_HOUSES, ...HOUSE_LAYOUT.map((h) => [h.x, h.z])]) {
+    const r = Math.hypot(hx, hz), ux = -hx / r, uz = -hz / r, a = Math.atan2(uz, ux);
+    push(new THREE.PlaneGeometry(2.6, 2.4), GRADE.apron, hx + ux * 4.1, hz + uz * 4.1, -a - Math.PI / 2, 0.145);
+  }
+  const total = parts.reduce((n, g) => n + g.attributes.position.count, 0);
+  const merged = new THREE.BufferGeometry();
+  for (const attr of ['position', 'normal', 'uv', 'color']) {
+    const itemSize = parts[0].attributes[attr].itemSize;
+    const arr = new Float32Array(total * itemSize); let off = 0;
+    for (const g of parts) { arr.set(g.attributes[attr].array, off); off += g.attributes[attr].array.length; }
+    merged.setAttribute(attr, new THREE.BufferAttribute(arr, itemSize));
+  }
+  merged.computeBoundingSphere();
+  const roadMat = mat.white.clone(); roadMat.vertexColors = true;
+  const alleys = new THREE.Mesh(merged, roadMat);
+  alleys.name = 'alleys'; alleys.castShadow = false; alleys.receiveShadow = true;
+  alleys.userData.noMerge = true; // 已是單一合併幾何，不進靜態合批二次處理
+  scene.add(alleys);
+  // 巷弄轉角生活痕跡：木箱與燈籠交替沿巷邊放（批次各 1 call，不擋巷寬）
+  const dummy = new THREE.Object3D();
+  const crates = bendPts.filter((_, i) => i % 2 === 0), lanterns = bendPts.filter((_, i) => i % 2 === 1);
+  const crateIM = new THREE.InstancedMesh(new THREE.BoxGeometry(.75, .75, .75), mat.trunk, crates.length);
+  crates.forEach(([x, z], i) => {
+    dummy.position.set(x + 1.55, .38, z + .4); dummy.rotation.set(0, i * .7, 0); dummy.scale.setScalar(1);
+    dummy.updateMatrix(); crateIM.setMatrixAt(i, dummy.matrix);
+  });
+  crateIM.castShadow = true; crateIM.receiveShadow = true; scene.add(crateIM);
+  const lanternIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.17, .22, .5, 8),
+    new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xff9f1c, emissiveIntensity: .55, roughness: .6 }), lanterns.length);
+  lanterns.forEach(([x, z], i) => {
+    dummy.position.set(x - 1.55, .3, z - .4); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); // 落地石燈籠
+    dummy.updateMatrix(); lanternIM.setMatrixAt(i, dummy.matrix);
+  });
+  scene.add(lanternIM);
+}
 // 鬥技場：Ø42m 戰鬥面、三層看台、外圈水溝。
 const arena = new THREE.Group(); scene.add(arena);
 const floor = mesh(new THREE.CircleGeometry(21, 72), mat.arenaSand, 0, 0.02, 0, arena);
@@ -1334,6 +1419,13 @@ ctx.lineCap='round';
 const road=(pts,w,dash)=>{ctx.strokeStyle='rgba(232,220,190,.85)';ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();pts.forEach(([x,z],i)=>{const[mx,my]=proj(x,z);i?ctx.lineTo(mx,my):ctx.moveTo(mx,my);});ctx.stroke();ctx.setLineDash([]);};
 road([[0,58],[0,-54.6]],4) // 大道北端對齊正面樓梯底 z=-54.6，唔穿樓梯;road([[-42,62],[42,62]],3);
 ctx.strokeStyle='rgba(232,220,190,.85)';ctx.lineWidth=3;ctx.beginPath();const[ocx,ocy]=proj(0,0);ctx.arc(ocx,ocy,95.5*MAP_S,0,7);ctx.stroke();
+// 道路結構同步地圖（分級線寬/濃淡）：主大道→環路→放射道→巷弄，
+// 全部讀 ALLEYS 同源常數投影，唔手寫第二套座標
+road([[0,ALLEYS.mainSouthZ[0]],[0,ALLEYS.mainSouthZ[1]]],Math.max(3,ALLEYS.mainWidth*MAP_S));
+road([[0,ALLEYS.mainNorthZ[0]],[0,ALLEYS.mainNorthZ[1]]],Math.max(3,ALLEYS.mainWidth*MAP_S));
+for(const ring of [ALLEYS.inner,ALLEYS.outer]){ctx.strokeStyle='rgba(232,220,190,.55)';ctx.lineWidth=Math.max(2,(ring.r1-ring.r0)*MAP_S);ctx.beginPath();ctx.arc(ocx,ocy,(ring.r0+ring.r1)/2*MAP_S,0,7);ctx.stroke();}
+for(const deg of ALLEYS.spokesDeg){const a=deg*Math.PI/180;road([[Math.cos(a)*ALLEYS.inner.r0,Math.sin(a)*ALLEYS.inner.r0],[Math.cos(a)*ALLEYS.outer.r1,Math.sin(a)*ALLEYS.outer.r1]],2);}
+ctx.strokeStyle='rgba(232,220,190,.4)';for(const lane of ALLEYS.lanes){ctx.lineWidth=Math.max(1.2,ALLEYS.laneWidth*MAP_S);ctx.beginPath();lane.forEach(([x,z],i)=>{const[mx,my]=proj(x,z);i?ctx.lineTo(mx,my):ctx.moveTo(mx,my);});ctx.stroke();}
 LM_OUT.forEach(([x,z])=>road([[0,0],[x,z]],2,[6,7]));
 // demo 可走區半透明框（目前活動範圍，邊界 r=MAP_R 內接）
 ctx.fillStyle='rgba(255,209,102,.13)';ctx.beginPath();ctx.arc(dcx,dcy,DR,0,7);ctx.fill();
