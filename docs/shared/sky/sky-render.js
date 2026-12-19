@@ -78,8 +78,8 @@ export const SKY_QUALITY = {
 /** Tiers from the most to the least expensive (setAutoQuality steps along this list). */
 export const SKY_QUALITY_ORDER = Object.freeze(['high', 'medium', 'low', 'mobile', 'minimal']);
 
-// GPUs of low-end phones, where the sky starts at 'minimal' (fill rate). Measured on a Mali-G52 MC2
-// (realme C3, 1280×720): 'mobile' 70–80 ms a frame (aurora 184), 'minimal' 30–35 ms (aurora 56).
+// GPUs of low-end phones, where the sky starts at 'minimal' (fill rate). Measured on a Mali-G52
+// (1280×720): 'mobile' 70–80 ms a frame (aurora 184), 'minimal' 30–35 ms (aurora 56).
 // Mali-4xx/T/G31/G51/G52, Adreno 3xx/4xx/50x/610/612/613, PowerVR SGX/GE8xxx. A phone that is
 // slow anyway is caught by setAutoQuality.
 const WEAK_PHONE_GPU = /Mali-(4\d\d|T\d+|G31|G51|G52)\b|Adreno \(TM\) (3\d\d|4\d\d|50\d|61[023])\b|PowerVR (SGX|Rogue GE8)/i;
@@ -212,7 +212,7 @@ const COMMON_GLSL = /* glsl */ `
 #define PI 3.14159265359
 // always 0: loop bounds a compiler cannot see. D3D's compiler (fxc, under ANGLE: Chrome and Edge on
 // Windows) unrolls every loop it can count and inlines every call, which made the sky shader take
-// 30 s to compile on an Intel UHD laptop the first time; with these it keeps the loops.
+// 30 s to compile on Intel UHD Graphics the first time; with these it keeps the loops.
 uniform int uZeroI;
 #define KEEP_LOOP(n) ((n) + uZeroI)
 ${REFRACT_GLSL}
