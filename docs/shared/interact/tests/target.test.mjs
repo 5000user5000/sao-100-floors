@@ -155,3 +155,11 @@ test('同一物件原地改提示：開門→關門→關門只通知兩次', ()
   pick.update([door]);
   assert.deepEqual(seen, ['開門', '關門']);
 });
+
+test('距離為負數的候選一律忽略，不會搶走正常目標', () => {
+  const pick = createInteractTargets({ range: 2 });
+  pick.update([{ id: 'bad', distance: -1, prompt: '錯誤' }]);
+  assert.equal(pick.current, null);
+  pick.update([{ id: 'bad', distance: -0.5, prompt: '錯誤' }, { id: 'door', distance: 1, prompt: '開門' }]);
+  assert.equal(pick.current?.id, 'door');
+});

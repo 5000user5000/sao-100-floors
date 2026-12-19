@@ -53,6 +53,6 @@ promptText.textContent = shown?.prompt ?? '';
 node --test docs/shared/interact/tests/*.test.mjs
 ```
 
-涵蓋 #416 的驗收：門和寶箱並排時提示哪個就啟動哪個、站在中間不來回跳；連按不重複發獎；輸入 ID 時按鍵不觸發，回到遊戲按一次只觸發一次；鍵盤 F 與觸控經 action-bridge 選到相同目標。
+共 13 項，涵蓋 #416 的驗收：門和寶箱並排時提示哪個就啟動哪個、站在中間不來回跳；連按不重複發獎；輸入 ID 時按鍵不觸發，回到遊戲按一次只觸發一次；鍵盤 F 與觸控經 action-bridge 選到相同目標；距離須為 0 以上的有限數，負數或 NaN 的候選一律忽略。
 
 _AI 協作聲明：使用 Claude Code 協助撰寫，依第 24 層層主指示，待人工審閱。_

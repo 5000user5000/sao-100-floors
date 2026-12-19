@@ -19,7 +19,7 @@
 export function createInteractTargets({ margin = 0.5, range = 2, blocked = () => false } = {}) {
   let current = null, spent = false;
   const listeners = new Set();
-  const ready = c => c && typeof c.id === 'string' && Number.isFinite(c.distance)
+  const ready = c => c && typeof c.id === 'string' && Number.isFinite(c.distance) && c.distance >= 0
     && c.distance <= (c.range ?? range) && (typeof c.available === 'function' ? c.available() : c.available !== false);
 
   function choose(candidates) {
