@@ -166,7 +166,7 @@ mist_system:
     hold: 180
     exhale: 45
     stir: 140
-    note: "能見度依 weather_cycle 與呼吸相位雙重切換；呼息期霧面掩護降低震動累積但推高熱計量"
+  note: "能見度依 weather_cycle 與呼吸相位雙重切換；呼息期霧面掩護降低震動累積但推高熱計量"
 
 gameplay_modifiers:
   breath_cycle_clock:
