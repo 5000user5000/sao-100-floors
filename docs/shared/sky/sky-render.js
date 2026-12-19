@@ -124,13 +124,28 @@ const nextFrame = () => new Promise((res) => {
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { clearTimeout(t); res(); });
 });
 const DATA_LOAD = { stars: null, eclipses: null, heights: null };   // { promise, ms (null while loading) }
-function trackLoad(key, start) {
-  if (DATA_LOAD[key]) return DATA_LOAD[key].promise;                 // once per page
+// the skies not yet disposed (weakly held: a sky dropped without dispose() is not kept alive), so
+// shared data that arrives later, even from a retry after a failure, reaches every one of them
+const LIVE_SKIES = new Set();
+function eachLiveSky(fn) {
+  for (const ref of LIVE_SKIES) {
+    const sky = typeof ref.deref === 'function' ? ref.deref() : ref;
+    if (!sky || sky._disposed) LIVE_SKIES.delete(ref);
+    else try { fn(sky); } catch (e) { console.error('[sky]', e); }   // one sky's error does not stop the others
+  }
+}
+/**
+ * Once per page. A load that fails, or ends with `failed(result)` true (the star catalogue resolves
+ * null and keeps the procedural stand-in), is forgotten, so the next call (perhaps with another URL)
+ * tries again; calls made while it is on its way share it. A load that succeeds is kept and handed
+ * to every live sky.
+ */
+function trackLoad(key, start, failed = () => false) {
+  if (DATA_LOAD[key]) return DATA_LOAD[key].promise;
   const t0 = now(), rec = { promise: null, ms: null };
+  const forget = () => { if (DATA_LOAD[key] === rec) DATA_LOAD[key] = null; };
   rec.promise = Promise.resolve().then(start).finally(() => { rec.ms = now() - t0; });
-  // a failed load is forgotten, so the next call (perhaps with another URL) tries again; calls made
-  // while it is on its way still share it
-  rec.promise.catch(() => { if (DATA_LOAD[key] === rec) DATA_LOAD[key] = null; });
+  rec.promise.then((v) => { if (failed(v)) forget(); else eachLiveSky((sky) => sky._sharedDataArrived(key)); }, forget);
   DATA_LOAD[key] = rec;
   return rec.promise;
 }
@@ -141,7 +156,7 @@ const dataLoading = (key) => !!DATA_LOAD[key] && DATA_LOAD[key].ms == null;
  * is still on its way shows no stars and fades them in when it arrives (see AincradSky.precompile).
  */
 export function loadStarData(url = new URL('./data/bsc5.bin', import.meta.url).href) {
-  return trackLoad('stars', () => loadStarCatalog(url));
+  return trackLoad('stars', () => loadStarCatalog(url), (raw) => !raw);
 }
 
 /** Load NASA's eclipse table that ships with the module (call once; without it there are no eclipses). */
@@ -1373,9 +1388,10 @@ export class AincradSky {
     this.setPreset(preset || { floor: 1 });
     this._auto = null;
     if (autoQuality) this.setAutoQuality(true, typeof autoQuality === 'object' ? autoQuality : {});
-    // shared data still on its way: the real stars replace the stand-in (and fade in), the floor heights re-place the preset
-    DATA_LOAD.stars?.promise.then(() => { if (this._starsStale()) this._buildStars(); }, () => {});
-    if (dataLoading('heights')) DATA_LOAD.heights.promise.then(() => { if (!this._disposed) this.setPreset(this._presetJson); }, () => {});
+    // shared data that arrives later (still on its way, or a retry after a failure) reaches this sky
+    // until dispose(): see _sharedDataArrived
+    this._liveRef = typeof WeakRef === 'function' ? new WeakRef(this) : this;
+    LIVE_SKIES.add(this._liveRef);
     this._progressive = !!progressive;
     this._beginLoading();
     this._timing.buildMs = now() - this._t0;
@@ -1384,6 +1400,12 @@ export class AincradSky {
   // ── loading (v0.3) ─────────────────────────────────────────────────────────
   _starsWaiting() { return !hasStarCatalog() && dataLoading('stars'); }
   _starsStale() { return hasStarCatalog() && this.starSource !== getStarCatalog({ mode: this.starMode }).source; }
+  /** Shared data arrived: the real stars replace the stand-in (and fade in), the floor heights re-place the preset. */
+  _sharedDataArrived(key) {
+    if (this._disposed) return;
+    if (key === 'stars' && this._starsStale()) this._buildStars();
+    if (key === 'heights') this.setPreset(this._presetJson);
+  }
 
   // progressive: the quick sky now, every full shader compiled in parallel (compileAsync), then the
   // full sky cross-fades in; otherwise everything compiles on the first frame as in v0.2
@@ -1607,7 +1629,7 @@ export class AincradSky {
     await this._startCompile(renderTarget !== undefined ? [renderTarget] : this._drawTargets());
     await this._envCompiling;
     await Promise.all(Object.values(DATA_LOAD).filter(Boolean).map((d) => d.promise.catch(() => {})));
-    if (this._starsStale()) this._buildStars();
+    if (!this._disposed && this._starsStale()) this._buildStars();
     this._markReady(true);
     return this.loadTimings;
   }
@@ -2101,10 +2123,12 @@ export class AincradSky {
 
   /** Switch floor preset (JSON object). Time keeps running. */
   setPreset(json) {
-    this._presetJson = json;
     const errs = validatePreset(json);
     if (errs.length) console.warn('[sky] preset', json?.id, errs.join('; '));
+    // resolvePreset leaves out what it cannot use (a section that is not an object, an area without a
+    // size), so nothing below reads a missing field; nothing is changed before it has returned
     const p = resolvePreset(json);
+    this._presetJson = json;
     this.preset = p;
     const u = this.uniforms;
     u.uDomeH.value = p.dome.heightM;
@@ -2877,6 +2901,7 @@ export class AincradSky {
 
   dispose() {
     this._disposed = true;                     // loading stops: nothing compiles or allocates any more
+    LIVE_SKIES.delete(this._liveRef);          // and data that arrives later is not handed to it
     for (const s of new Set([this.scene, ...(this._envPrev?.keys() || [])])) if (this._isOwnEnv(s.environment)) this._restoreEnv(s);
     this._motionWatch?.(); this._motionWatch = null;
     this._compileKick = null;

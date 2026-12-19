@@ -40,9 +40,10 @@ function frame(dt) {
 | 名稱 | 說明 |
 |---|---|
 | `loadSkyData()` | 一次載入全部共用資料：`loadStarData()`、`loadEclipseData()`、`loadFloorHeightData()`。回傳 Promise。 |
-| `loadStarData(url?)` | 載入 `data/bsc5.bin`（Yale 亮星星表）。 |
+| `loadStarData(url?)` | 載入 `data/bsc5.bin`（Yale 亮星星表）。下載失敗時先用程序產生的替代星表，下一次呼叫（可以換網址）會重新下載。 |
 | `loadEclipseData(url?)` | 載入 `data/eclipses.json`（NASA 2001～2100 年日月蝕表）。沒載入就不會有日月蝕。 |
 | `loadFloorHeightData(url?)` | 載入 `data/dome-heights.json`（各層天幕高度）。沒載入時每層都用 `fallbackDomeHeightM`。 |
+| 載入失敗與晚到的資料 | 三種資料第一次下載失敗後，下一次呼叫會重新下載（同時發出的呼叫共用一次下載）。資料晚到（還在下載，或失敗後重試成功）時，每個還沒 `dispose()` 的天空都會收到：星表換掉替代星表，層高表重新套用 preset。已經 `dispose()` 的天空不會再動。 |
 | `loadPreset(url)` | 讀樓層預設 JSON；格式有問題只警告、不丟錯，樓層照樣能載入。 |
 
 ### 畫質
@@ -70,7 +71,7 @@ new AincradSky({ renderer, scene, camera, preset,
 
 | 方法／屬性 | 說明 |
 |---|---|
-| `update(ms, dt, { previewSpeed })` | 每幀呼叫。`ms` 是塔鐘（`clock.tick(dt)`），`dt` 是真實經過的秒數。`previewSpeed` 是快轉倍率，只用來決定要不要畫流星。 |
+| `update(ms, dt, { previewSpeed })` | 每幀呼叫。`ms` 是塔鐘（`clock.tick(dt)`），`dt` 是真實經過的秒數。`previewSpeed` 是快轉倍率，只用在流星：超過 4 倍不畫；減少閃爍時，流星按塔鐘分格、每格最多一顆，格子跟著倍率變寬（換算成真實時間約一秒一格）。加速預覽時請傳入。 |
 | `applyLighting({ sun, hemi, fog, scene, distance, target })` | 把天空的光照套到樓層的平行光、半球光、霧。傳 `scene` 才有天空的環境光照（PMREM），此時半球光只留 `envHemiShare`（0.3）。 |
 | `refreshLighting({ environment })` | 立刻依目前的時刻重算光照（平常每 0.1 秒一次）；`environment: false` 不重拍環境光照。 |
 | `setLightingInterval(seconds)` | 光照重算的間隔（真實秒數，預設 0.1；0 = 每幀）。塔鐘一次跳超過 5 分鐘一定會重算。 |
@@ -81,7 +82,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `setStarMode(mode)` | `'aincrad'` 或 `'earth'`。 |
 | `setNorth(deg)` | 這一層的真北在哪：0 = −Z（共用慣例）、90 = +X、180 = +Z。日月星、風、樓層光照一起轉。旋轉 `sky.group` 沒有用。 |
 | `setTwinkle(x)` | 星星閃爍強度 0～1（玩家設定）。 |
-| `setReduceFlicker(on)` | 減少閃爍：一次關掉所有閃動（玩家設定，優先於 `setTwinkle`）。`true`／`false` 是玩家的選擇；`'auto'`（預設）在系統要求減少動態效果（`prefers-reduced-motion`）或 `<body>` 有 class `still` 時打開，並持續跟著變。 |
+| `setReduceFlicker(on)` | 減少閃爍（玩家設定，優先於 `setTwinkle`）：關掉星星的亮度與色彩閃爍，放慢極光的光束抖動，降低流星亮度並改成淡入淡出，畫面抖色改成靜止。流星仍可能出現。`true`／`false` 是玩家的選擇；`'auto'`（預設）在系統要求減少動態效果（`prefers-reduced-motion`）或 `<body>` 有 class `still` 時打開，並持續跟著變。 |
 | `setNightVision(on)` | 夜視（浦金野效應），預設開（玩家設定）。 |
 | `comfort` | 目前的玩家設定 `{ twinkle, reduceFlicker, reduceFlickerAuto, nightVision }`（唯讀）；`reduceFlicker` 是實際狀態，`reduceFlickerAuto` 表示是否自動跟隨。 |
 | `setEnvironment(on)` | 開關天空的環境光照。環境光照只在樓層要用時才編譯、才拍：第一次 `applyLighting({ scene })` 或 `setEnvironment(true)`。要在 `precompile()` 裡就編好，先呼叫 `setEnvironment(true)`。 |

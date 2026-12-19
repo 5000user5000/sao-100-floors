@@ -637,7 +637,8 @@
     }
     $('skyView').addEventListener('change', () => sky.setPreset(withFog(presets[sel.value])));
     if (['dome', 'rim'].includes(params.get('sv'))) $('skyView').value = params.get('sv');
-    // a preset file from this computer: validated first; with errors the current preset stays
+    // a preset file from this computer: checked in full first; with errors, or if applying it fails,
+    // the preset, scene, menu and note stay as they were, and only a file that is on screen says 已套用
     let localCount = 0;
     $('importBtn').addEventListener('click', () => $('importPreset').click());
     $('importPreset').addEventListener('change', async () => {
@@ -651,12 +652,22 @@
         $('importMsg').style.color = '#e66';
         return;
       }
-      const id = `local-${++localCount}`;
+      const id = `local-${localCount + 1}`, prev = sel.value;
       presets[id] = json;
       const o = document.createElement('option'); o.value = id; o.textContent = `本機：${json.name?.zh || f.name}（第 ${json.floor} 層）`; sel.appendChild(o);
+      try {
+        selectPreset(id);
+      } catch (e) {
+        console.error('[sky-lab] import', e);
+        o.remove(); delete presets[id];
+        try { selectPreset(prev); } catch (e2) { console.error('[sky-lab] restore', e2); }
+        $('importMsg').textContent = `沒有套用 ${f.name}：套用時出錯（${e.message}），已還原原本的設定`;
+        $('importMsg').style.color = '#e66';
+        return;
+      }
+      localCount++;
       $('importMsg').textContent = `已套用 ${f.name}`;
       $('importMsg').style.color = '';
-      selectPreset(id);
     });
     function setFogSpec(spec) {
       const ok = !spec || parseFogSpec(spec);

@@ -168,7 +168,79 @@
               "rotationDeg": {
                 "type": "number"
               }
-            }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "shape": {
+                      "const": "disk"
+                    }
+                  },
+                  "required": [
+                    "shape"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "radiusM"
+                  ],
+                  "properties": {
+                    "radiusM": {
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "shape": {
+                      "const": "ring"
+                    }
+                  },
+                  "required": [
+                    "shape"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "innerM",
+                    "outerM"
+                  ],
+                  "properties": {
+                    "outerM": {
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "shape": {
+                      "const": "rect"
+                    }
+                  },
+                  "required": [
+                    "shape"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "size"
+                  ],
+                  "properties": {
+                    "size": {
+                      "items": {
+                        "exclusiveMinimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "description": "A disk needs radiusM > 0, a ring innerM and outerM (innerM < outerM, checked by validatePreset), a rect size [width, depth] > 0. An area without them is reported and left out."
           }
         },
         "edgeFeatherM": {

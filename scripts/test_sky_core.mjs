@@ -511,6 +511,31 @@ describe('stars and presets', () => {
     assert.ok(errs({ floor: 94, dome: { edgeFadeDeg: 31 } }).some((e) => e.includes('edgeFadeDeg')));
   });
 
+  test('an incomplete or mistyped preset is reported, and resolving it uses only what it can', () => {
+    const errs = (pr) => core.validatePreset(pr);
+    const area = (a) => ({ floor: 94, dome: { areas: [{ show: 'projection', ...a }] } });
+    // the shapes need their size (Codex round 2: a rect with no size passed and then threw)
+    for (const [a, field] of [[{ shape: 'rect' }, 'size'], [{ shape: 'rect', size: [10] }, 'size'], [{ shape: 'rect', size: [10, 0] }, 'size'],
+      [{ shape: 'disk' }, 'radiusM'], [{ shape: 'disk', radiusM: 0 }, 'radiusM'], [{ shape: 'disk', radiusM: '5' }, 'radiusM'],
+      [{ shape: 'ring', outerM: 10 }, 'innerM'], [{ shape: 'ring', innerM: 50, outerM: 10 }, 'innerM'], [{ shape: 'disk', radiusM: 5, center: [0] }, 'center']]) {
+      assert.ok(errs(area(a)).some((e) => e.includes(field)), JSON.stringify(a));
+      assert.deepEqual(core.resolvePreset(area(a)).dome.areas, [], 'an area that cannot be drawn is left out: ' + JSON.stringify(a));
+    }
+    assert.deepEqual(errs(area({ shape: 'rect', size: [10, 20] })), []);
+    assert.deepEqual(errs(area({ shape: 'ring', innerM: 0, outerM: 20 })), []);
+    assert.ok(errs({ floor: 94, dome: { areas: [null] } }).length);
+    // null is not "left out": a section or a value given as null is reported, and resolves to the default
+    for (const [pr, field] of [[{ floor: 94, dome: null }, 'dome'], [{ floor: 94, atmosphere: null }, 'atmosphere'], [{ floor: 94, weather: 'snow' }, 'weather'],
+      [{ floor: 94, dome: { edgeFadeDeg: null } }, 'edgeFadeDeg'], [{ floor: 94, clouds: { color: null } }, 'clouds.color'], [{ floor: 94, dome: { areas: null } }, 'areas']]) {
+      assert.ok(errs(pr).some((e) => e.includes(field)), JSON.stringify(pr));
+      const p = core.resolvePreset(pr);
+      assert.equal(p.dome.edgeFadeDeg, 8); assert.equal(p.atmosphere.turbidity, 1); assert.equal(p.weather.type, 'clear'); assert.equal(p.clouds.color, '#ffffff');
+      assert.equal(p.dome.areas.length, 1, 'the default disk');
+    }
+    // where the schema allows null, it is fine
+    assert.deepEqual(errs({ floor: 94, fog: { color: null, heightM: null, densityCurve: null }, time: { lock: null }, specials: { aurora: null }, atmosphere: { gradient: null } }), []);
+  });
+
   test('every shipped preset validates', () => {
     const dir = path.join(SKY, 'presets');
     for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json')) {

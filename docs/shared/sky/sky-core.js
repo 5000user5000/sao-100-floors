@@ -1374,7 +1374,8 @@ export function deepMerge(base, over) {
  * Star twinkle is a player display setting (AincradSky.setTwinkle / setReduceFlicker), not a preset.
  */
 export function resolvePreset(preset = {}) {
-  const p = deepMerge(PRESET_DEFAULTS, preset);
+  const raw = usablePart(PRESET_DEFAULTS, preset);
+  const p = deepMerge(PRESET_DEFAULTS, raw);
   const act = actOf(p.floor);
   p.act = act.act;
   if (p.dome.areas == null) {
@@ -1383,50 +1384,88 @@ export function resolvePreset(preset = {}) {
     p.dome.areas = p.floor < 100 ? [{ shape: 'disk', center: [0, 0], radiusM: floorRadiusM(p.floor + 1), show: 'projection' }] : [];
   }
   if (p.dome.heightM == null) p.dome.heightM = Math.round(domeHeightM(p.floor));
-  p.dome.areas = p.dome.areas.map((a) => ({ center: [0, 0], rotationDeg: 0, ...a }));
+  p.dome.areas = (Array.isArray(p.dome.areas) ? p.dome.areas : []).filter((a) => areaErrors(a).length === 0)
+    .map((a) => ({ center: [0, 0], rotationDeg: 0, ...a }));
   const anyProjection = p.dome.areas.some((a) => a.show === 'projection');
-  p.domeShowsReal = anyProjection && !ownDomeLook(preset);
+  p.domeShowsReal = anyProjection && !ownDomeLook(raw);
   if (p.dome.lightingFrom == null) p.dome.lightingFrom = anyProjection && !p.domeShowsReal ? 'dome' : 'real';
   p.hasProjection = anyProjection;
   p.edge = { ...p.edge, ...edgeView(p.floor) };
   return p;
 }
 
+/*
+ * What resolvePreset takes from a raw preset. A section that is not an object (null, a string…) and a
+ * null where the default is a value fall back to the default, and an area without a usable size is
+ * left out, so a bad file never reaches the shaders half-read. validatePreset reports each of them.
+ */
+function usablePart(base, over) {
+  if (!isObj(over)) return over;
+  const out = {};
+  for (const k of Object.keys(over)) {
+    const b = base?.[k], v = over[k];
+    if (isObj(b) && !isObj(v)) continue;
+    if (v === null && b != null) continue;
+    out[k] = isObj(b) ? usablePart(b, v) : v;
+  }
+  return out;
+}
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+/** What is wrong with one dome area (empty when it can be drawn). */
+function areaErrors(a) {
+  if (!isObj(a)) return ['must be an object'];
+  const e = [];
+  if (!['disk', 'ring', 'rect'].includes(a.shape)) e.push('shape: disk | ring | rect');
+  if (!['projection', 'blocked'].includes(a.show)) e.push('show: projection | blocked');
+  if (a.shape === 'disk' && !(finite(a.radiusM) && a.radiusM > 0)) e.push('radiusM: a disk needs a radius over 0');
+  if (a.shape === 'ring' && !(finite(a.innerM) && a.innerM >= 0 && finite(a.outerM) && a.outerM > a.innerM)) e.push('innerM, outerM: a ring needs 0 ≤ innerM < outerM');
+  if (a.shape === 'rect' && !(Array.isArray(a.size) && a.size.length === 2 && a.size.every((v) => finite(v) && v > 0))) e.push('size: a rect needs [width, depth], both over 0');
+  if (a.center !== undefined && !(Array.isArray(a.center) && a.center.length === 2 && a.center.every(finite))) e.push('center: [x, z]');
+  if (a.rotationDeg !== undefined && !finite(a.rotationDeg)) e.push('rotationDeg: must be a number');
+  return e;
+}
+const PRESET_SECTIONS = ['name', 'time', 'dome', 'atmosphere', 'fog', 'clouds', 'weather', 'stars', 'sun', 'moon', 'specials', 'edge'];
+
 /** Light validation mirroring the JSON schema. Returns a list of human-readable errors. */
 export function validatePreset(preset) {
   const errs = [];
-  const num = (path, v, lo, hi) => {
-    if (v == null) return;
-    if (typeof v !== 'number' || Number.isNaN(v)) errs.push(`${path}: must be a number`);
+  // a field left out takes its default; null is only allowed where the schema allows it
+  const num = (path, v, lo, hi, nullable = false) => {
+    if (v === undefined || (v === null && nullable)) return;
+    if (typeof v !== 'number' || !Number.isFinite(v)) errs.push(`${path}: must be a number${v === null ? ' (leave it out for the default)' : ''}`);
     else if (v < lo || v > hi) errs.push(`${path}: ${v} outside [${lo}, ${hi}]`);
   };
-  const hex = (path, v) => { if (v != null && !/^#[0-9a-fA-F]{6}$/.test(v)) errs.push(`${path}: must be #rrggbb`); };
+  const hex = (path, v, nullable = false) => {
+    if (v === undefined || (v === null && nullable)) return;
+    if (typeof v !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(v)) errs.push(`${path}: must be #rrggbb`);
+  };
   if (!isObj(preset)) return ['preset must be an object'];
   if (!Number.isInteger(preset.floor) || preset.floor < 1 || preset.floor > 100) errs.push('floor: required integer 1..100');
-  const t = preset.time || {};
+  for (const k of PRESET_SECTIONS) if (k in preset && !isObj(preset[k])) errs.push(`${k}: must be an object (leave it out for the defaults)`);
+  for (const [k, v] of [['atmosphere.gradient', preset.atmosphere?.gradient], ['specials.aurora', preset.specials?.aurora]]) {
+    if (v != null && !isObj(v)) errs.push(`${k}: must be an object or null`);
+  }
+  const t = isObj(preset.time) ? preset.time : {};
   if (t.lock != null && typeof t.lock !== 'number' && !(t.lock in LOCK_HOURS)) errs.push(`time.lock: unknown "${t.lock}"`);
   if (typeof t.lock === 'number') num('time.lock', t.lock, 0, 24);
   num('time.offsetHours', t.offsetHours, -12, 12);
-  const d = preset.dome || {};
+  const d = isObj(preset.dome) ? preset.dome : {};
   num('dome.heightM', d.heightM, 20, 2000); num('dome.seams', d.seams, 0, 1); num('dome.edgeFeatherM', d.edgeFeatherM, 0, 5000); num('dome.edgeFadeDeg', d.edgeFadeDeg, 0, 30);
   if (d.lightingFrom != null && !['dome', 'real'].includes(d.lightingFrom)) errs.push('dome.lightingFrom: dome | real');
-  if (d.areas != null) {
-    if (!Array.isArray(d.areas)) errs.push('dome.areas: must be an array');
+  if (d.areas !== undefined) {
+    if (!Array.isArray(d.areas)) errs.push('dome.areas: must be an array (leave it out for one disk the size of the floor above)');
     else {
       if (d.areas.length > 8) errs.push('dome.areas: at most 8');
-      d.areas.forEach((a, i) => {
-        if (!['disk', 'ring', 'rect'].includes(a.shape)) errs.push(`dome.areas[${i}].shape: disk | ring | rect`);
-        if (!['projection', 'blocked'].includes(a.show)) errs.push(`dome.areas[${i}].show: projection | blocked`);
-      });
+      d.areas.forEach((a, i) => areaErrors(a).forEach((e) => errs.push(`dome.areas[${i}]${isObj(a) ? '.' : ': '}${e}`)));
     }
   }
-  const c = preset.clouds || {};
+  const c = isObj(preset.clouds) ? preset.clouds : {};
   num('clouds.coverage', c.coverage, 0, 1); num('clouds.density', c.density, 0, 2); num('clouds.speed', c.speed, 0, 20); hex('clouds.color', c.color);
-  const w = preset.weather || {};
+  const w = isObj(preset.weather) ? preset.weather : {};
   if (w.type != null && !['clear', 'rain', 'snow', 'fog'].includes(w.type)) errs.push('weather.type: clear | rain | snow | fog');
   num('weather.intensity', w.intensity, 0, 1);
-  const f = preset.fog || {};
-  hex('fog.color', f.color); num('fog.density', f.density, 0, FOG_DENSITY_MAX); num('fog.heightM', f.heightM, 1, 5000);
+  const f = isObj(preset.fog) ? preset.fog : {};
+  hex('fog.color', f.color, true); num('fog.density', f.density, 0, FOG_DENSITY_MAX); num('fog.heightM', f.heightM, 1, 5000, true);
   if (f.densityCurve != null) {
     const c = f.densityCurve;
     if (!Array.isArray(c) || c.length < 2 || c.length > 24) errs.push('fog.densityCurve: 2–24 points [hour, density] (one value: use fog.density)');
@@ -1443,9 +1482,9 @@ export function validatePreset(preset) {
   }
   hex('moon.tint', preset.moon?.tint); hex('sun.tint', preset.sun?.tint); hex('atmosphere.tint', preset.atmosphere?.tint);
   const g = preset.atmosphere?.gradient;
-  if (g) for (const k of ['day', 'dusk', 'night']) if (g[k]) { hex(`atmosphere.gradient.${k}.zenith`, g[k].zenith); hex(`atmosphere.gradient.${k}.horizon`, g[k].horizon); }
+  if (isObj(g)) for (const k of ['day', 'dusk', 'night']) if (g[k]) { hex(`atmosphere.gradient.${k}.zenith`, g[k].zenith); hex(`atmosphere.gradient.${k}.horizon`, g[k].horizon); }
   const au = preset.specials?.aurora;
-  if (au) { num('specials.aurora.intensity', au.intensity, 0, 3); hex('specials.aurora.colorA', au.colorA); hex('specials.aurora.colorB', au.colorB); }
+  if (isObj(au)) { num('specials.aurora.intensity', au.intensity, 0, 3); hex('specials.aurora.colorA', au.colorA); hex('specials.aurora.colorB', au.colorB); }
   num('stars.brightness', preset.stars?.brightness, 0, 4); num('stars.milkyWay', preset.stars?.milkyWay, 0, 4);
   return errs;
 }
