@@ -319,7 +319,6 @@ def read_bytes_safe(path: Path, rel: str, diff: list[str]) -> bytes | None:
 
 
 YAML_TAG_PREFIX = "tag:yaml.org,2002:"
-ALLOWED_YAML_TAGS = frozenset(YAML_TAG_PREFIX + name for name in ("str", "int", "float", "bool", "null", "seq", "map"))
 
 
 class StrictLoader(yaml.SafeLoader):
@@ -328,13 +327,15 @@ class StrictLoader(yaml.SafeLoader):
     def __init__(self, stream):
         super().__init__(stream)
         self.alias_use_marks: dict[int, list] = {}
+        self.mapping_key_marks: dict[tuple[int, int], list] = {}
 
     def compose_node(self, parent, index):
         event = self.peek_event()
         tag = getattr(event, "tag", None)
-        if tag is not None and tag != "!" and tag not in ALLOWED_YAML_TAGS:
+        if tag is not None:
             raise yaml.composer.ComposerError(
-                None, None, f"YAML tag {tag!r} is not accepted (standard JSON-compatible tags only)", event.start_mark)
+                None, None, f"explicit YAML tag {tag!r} is not accepted; use plain core scalars or quoted strings",
+                event.start_mark)
         is_alias = isinstance(event, AliasEvent)
         if is_alias:
             if isinstance(parent, MappingNode):
@@ -346,6 +347,8 @@ class StrictLoader(yaml.SafeLoader):
         node = super().compose_node(parent, index)
         if is_alias:
             self.alias_use_marks.setdefault(id(node), []).append((role, event.start_mark, id(parent)))
+        if isinstance(parent, MappingNode) and index is None:
+            self.mapping_key_marks.setdefault((id(parent), id(node)), []).append(event.start_mark)
         return node
 
     def get_single_data(self):
@@ -399,14 +402,14 @@ class StrictLoader(yaml.SafeLoader):
 
     def construct_mapping(self, node, deep=False):
         seen = set()
+        occurrences: dict[int, int] = {}
         for key_node, _ in node.value:
             key = self.construct_object(key_node, deep=deep)
+            occurrence = occurrences.get(id(key_node), 0)
+            occurrences[id(key_node)] = occurrence + 1
             if key in seen:
-                mark = key_node.start_mark
-                alias_marks = [mark for role, mark, parent_id in self.alias_use_marks.get(id(key_node), [])
-                               if role == "key" and parent_id == id(node)]
-                if alias_marks:
-                    mark = alias_marks[-1]
+                marks = self.mapping_key_marks.get((id(node), id(key_node)), [])
+                mark = marks[occurrence] if occurrence < len(marks) else key_node.start_mark
                 raise yaml.constructor.ConstructorError(None, None, f"duplicate key {key!r}", mark)
             seen.add(key)
         return super().construct_mapping(node, deep=deep)
@@ -417,20 +420,8 @@ StrictLoader.add_constructor("tag:yaml.org,2002:null", StrictLoader.construct_ya
 StrictLoader.add_constructor("tag:yaml.org,2002:int", StrictLoader.construct_yaml_int)
 StrictLoader.add_constructor("tag:yaml.org,2002:float", StrictLoader.construct_yaml_float)
 
-# Custom YAML 1.2-core-only implicit resolver. Reject tags are recognised by _validate_json_yaml_node before
-# construction, so ambiguous YAML 1.1 spellings (yes/on, 0x/0o/old octal, sexagesimal, .inf/.nan) never become strings.
-YAML_REJECT_BOOL = "!cardinal-invalid-bool"
-YAML_REJECT_NULL = "!cardinal-invalid-null"
-YAML_REJECT_INT = "!cardinal-invalid-int"
-YAML_REJECT_FLOAT = "!cardinal-invalid-float"
-YAML_REJECT_MESSAGES = {
-    YAML_REJECT_BOOL: "boolean must be lowercase true or false",
-    YAML_REJECT_NULL: "null must be null, ~, or empty",
-    YAML_REJECT_INT: "integer must be decimal (no hex/octal/sexagesimal/underscores)",
-    YAML_REJECT_FLOAT: "float must be finite and decimal or exponent form (no .inf/.nan)",
-}
-
-
+# Custom YAML 1.2-core-only implicit resolver. Any other unquoted scalar is checked against PyYAML's default
+# YAML 1.1 implicit rules before being accepted as a string; explicit tags are refused at compose time.
 def _add_yaml_implicit(tag: str, pattern: str, chars, flags=0) -> None:
     regexp = re.compile(pattern, flags)
     for ch in chars:
@@ -444,12 +435,16 @@ _add_yaml_implicit(YAML_TAG_PREFIX + "int", r"^[-+]?(?:0|[1-9][0-9]*)$", "-+0123
 _add_yaml_implicit(YAML_TAG_PREFIX + "float",
                    r"^[-+]?(?:(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?|[0-9]+[eE][-+]?[0-9]+)$",
                    "-+.0123456789")
-_add_yaml_implicit(YAML_REJECT_BOOL, r"^(?:y|n|yes|no|on|off|true|false)$", "yYnNtTfFoO", re.I)
-_add_yaml_implicit(YAML_REJECT_NULL, r"^null$", "nN", re.I)
-_add_yaml_implicit(YAML_REJECT_INT, r"^[-+]?(?:0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|0[0-9_]+|"
-                   r"[0-9][0-9_]*_[0-9_]*|[0-9][0-9_]*(?::[0-5]?[0-9])+(?:\.[0-9_]*)?)$",
-                   "-+0123456789")
-_add_yaml_implicit(YAML_REJECT_FLOAT, r"^[-+]?\.(?:inf|nan)$", "-+.", re.I)
+_DEFAULT_YAML_RESOLVERS = yaml.resolver.Resolver.yaml_implicit_resolvers
+
+
+def _default_yaml_resolver_tag(value: str) -> str | None:
+    """The tag PyYAML's stock (YAML 1.1) resolver would assign to a plain scalar, or None for a plain string."""
+    candidates = _DEFAULT_YAML_RESOLVERS.get(value[0] if value else "", []) + _DEFAULT_YAML_RESOLVERS.get(None, [])
+    for tag, regexp in candidates:
+        if regexp.match(value):
+            return tag
+    return None
 
 
 def _validate_json_yaml_node(loader, node, seen: set[int]) -> None:
@@ -459,13 +454,17 @@ def _validate_json_yaml_node(loader, node, seen: set[int]) -> None:
         return
     seen.add(ident)
     if isinstance(node, ScalarNode):
-        if node.tag in YAML_REJECT_MESSAGES:
-            raise yaml.constructor.ConstructorError(None, None, YAML_REJECT_MESSAGES[node.tag], node.start_mark)
         try:
             node.value.encode("utf-8")
         except UnicodeEncodeError:
             raise yaml.constructor.ConstructorError(
                 None, None, "string is not valid UTF-8", node.start_mark) from None
+        if node.tag == YAML_TAG_PREFIX + "str" and getattr(node, "style", None) is None:
+            default_tag = _default_yaml_resolver_tag(node.value)
+            if default_tag is not None and default_tag != YAML_TAG_PREFIX + "str":
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"unquoted scalar {node.value!r} would be parsed as {default_tag} by YAML 1.1; "
+                    "quote it to use as a string (若要字串請加引號)", node.start_mark)
         if node.tag == YAML_TAG_PREFIX + "float":
             try:
                 value = loader.construct_yaml_float(node)
@@ -556,15 +555,7 @@ def split_yaml_blocks(body: str):
 
 def _raw_body_yaml_blocks(body: str, rel: str, line_offset: int, errors: list[str], subject: str):
     """Column-0-only yaml fences for `subject`; no comment/fence context is interpreted: suspicious text refuses."""
-    if subject == "NPC":
-        match = re.search(r"<[^\s]", body)
-        if match:
-            line = line_offset + body[:match.start()].count("\n") + 1
-            kind = "HTML comment" if body.startswith("<!--", match.start()) else "raw HTML tag"
-            errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: NPC body contains a {kind}; refusing the file "
-                          "(move settings to a column-0 ```yaml block)")
-            return None
-    elif "<!--" in body:
+    if subject != "NPC" and "<!--" in body:
         line = line_offset + body[:body.index("<!--")].count("\n") + 1
         errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: {subject} body contains an HTML comment; refusing the file "
                       "(use structured frontmatter or a column-0 ```yaml block)")
@@ -582,6 +573,13 @@ def _raw_body_yaml_blocks(body: str, rel: str, line_offset: int, errors: list[st
                 errors.append(f"{SOURCE_CONTRACT} {rel}:{line_offset + index}: {subject} fence marker must be at "
                               "column 0 as a ```yaml block opener; refusing the file")
                 return None
+            if subject == "NPC":
+                match = re.search(r"<[^\s]", line)
+                if match:
+                    kind = "HTML comment" if "<!--" in line else "raw HTML tag"
+                    errors.append(f"{SOURCE_CONTRACT} {rel}:{line_offset + index}: NPC body contains a {kind}; "
+                                  "refusing the file (move settings to a column-0 ```yaml block)")
+                    return None
             continue
         if NPC_FENCE_CLOSE.fullmatch(line):
             blocks.append((line_offset + start_line + 1, "\n".join(buf)))
@@ -2423,9 +2421,8 @@ class PackTransaction:
         self.staging_identity = None
         self.staging_fp = None
         self.backup_fd = None
-        self.installed = False
-        self.commit_had_backup = False
-        self.commit_backup_status = None
+        self._commit_state = None
+        self._commit_context = None
         self.staging_path = self.root / "pack"
         self.backup_path = self.root / "old"
         try:
@@ -2642,27 +2639,64 @@ class PackTransaction:
             return None
         return (st.st_dev, st.st_ino) if stat.S_ISDIR(st.st_mode) else None
 
-    def _mark_installed(self, out: Path, had_backup: bool) -> None:
-        """Atomically record that the new output is active (read by CLI interrupt handling)."""
-        self._out = out
-        self.installed = True
-        self.commit_had_backup = had_backup
-        self.commit_backup_status = "pending" if had_backup else "none"
+    @property
+    def installed(self) -> bool:
+        return self._commit_state is not None
+
+    def _mark_installed(self, out: Path, had_backup: bool, status: str | None = None) -> None:
+        """Atomically record installation and backup state in one tuple assignment."""
+        self._commit_state = (out, had_backup, status if status is not None else
+                              ("pending" if had_backup else "none"))
+
+    def _update_backup_status(self, status: str) -> None:
+        if self._commit_state is None:
+            return
+        out, had_backup, _ = self._commit_state
+        self._commit_state = (out, had_backup, status)
+
+    def _recover_commit_state(self):
+        """After a rename, recover the actual commit state from inode identities when the state write was interrupted."""
+        context = self._commit_context
+        if context is None:
+            return None
+        out, had_backup, expected_identity = context
+        if self._out_path_identity(out) != self.staging_identity:
+            return None
+        if not had_backup:
+            self._commit_state = (out, False, "none")
+            return self._commit_state
+        backup_id = self._backup_path_identity()
+        if backup_id is None:
+            status = "removed"
+        elif expected_identity is not None and backup_id == expected_identity:
+            status = "pending"
+        else:
+            status = f"backup changed at {self.backup_path}"
+        self._commit_state = (out, True, status)
+        return self._commit_state
 
     def active_output_status(self) -> str:
-        out = getattr(self, "_out", "")
-        if not self.installed:
+        state = self._commit_state or self._recover_commit_state()
+        if state is None:
             return ""
-        if not self.commit_had_backup:
+        out, had_backup, status = state
+        if not had_backup:
             return f"new output is active at {out}; there is no old-output backup"
-        if self.commit_backup_status == "removed":
+        if status == "removed":
             return f"new output is active at {out}; old-output backup was removed"
-        if self.commit_backup_status == "pending":
-            return f"new output is active at {out}; old-output backup cleanup is incomplete at {self.backup_path}"
-        return f"new output is active at {out}; old-output backup remains: {self.commit_backup_status}"
+        if status == "pending":
+            backup_id = self._backup_path_identity()
+            expected_identity = self._commit_context[2] if self._commit_context else None
+            if backup_id is not None and backup_id == expected_identity:
+                return f"new output is active at {out}; old-output backup remains at {self.backup_path}"
+            if backup_id is None:
+                return f"new output is active at {out}; old-output backup was removed"
+            return f"new output is active at {out}; old-output backup is unclear at {self.backup_path}"
+        return f"new output is active at {out}; old-output backup remains: {status}"
 
     def commit(self, out: Path, expected: OutTarget | None):
         self._out = out
+        self._commit_context = (out, expected is not None, expected.identity if expected is not None else None)
         self.verify_staging()
         _validate_out_snapshot(out, expected)
         if expected is None:
@@ -2777,14 +2811,14 @@ class PackTransaction:
             self._mark_installed(out, had_backup=True)
             if self._backup_path_identity() is not None:
                 backup_state = f"backup may be partially removed at {self.backup_path}"
-                self.commit_backup_status = backup_state
+                self._update_backup_status(backup_state)
             else:
                 backup_state = f"backup was already removed (expected location {self.backup_path})"
-                self.commit_backup_status = "removed"
+                self._update_backup_status("removed")
             raise OutputCommitError(
                 f"new output is active at {out}; old-output backup cleanup was interrupted ({exc}); {backup_state}"
             ) from exc
-        self.commit_backup_status = "removed" if warning is None else warning
+        self._update_backup_status("removed" if warning is None else warning)
         try:
             try:
                 if HAVE_DIR_FD and self.root_fd is not None and warning is None:
@@ -2849,14 +2883,13 @@ class PackTransaction:
             warning = self._remove_known_staging()
             if warning:
                 warnings.append(warning)
-        if not self.installed:
-            try:
-                if HAVE_DIR_FD and self.root_fd is not None and self.parent_fd is not None:
-                    os.rmdir(self.root.name, dir_fd=self.parent_fd)
-                else:
-                    self.root.rmdir()
-            except OSError:
-                pass
+        try:
+            if HAVE_DIR_FD and self.root_fd is not None and self.parent_fd is not None:
+                os.rmdir(self.root.name, dir_fd=self.parent_fd)
+            else:
+                self.root.rmdir()
+        except OSError:
+            pass
         self._close_fds()
         return "; ".join(warnings) if warnings else None
 
@@ -3118,15 +3151,17 @@ def main(argv: list[str] | None = None) -> int:
             print(f"warning: {warning}", file=sys.stderr)
         return 0
     except KeyboardInterrupt:
-        if txn is not None and txn.installed:
-            print(f"error: interrupted after commit; {txn.active_output_status()}", file=sys.stderr)
+        status = txn.active_output_status() if txn is not None else ""
+        if status:
+            print(f"error: interrupted after commit; {status}", file=sys.stderr)
         else:
             print("error: interrupted before the output transaction finished; existing output is unchanged or restored",
                   file=sys.stderr)
         return 130
     except (UnsafeOutput, OSError) as e:
-        if txn is not None and txn.installed:
-            print(f"error: {e}; {txn.active_output_status()}", file=sys.stderr)
+        status = txn.active_output_status() if txn is not None else ""
+        if status:
+            print(f"error: {e}; {status}", file=sys.stderr)
         else:
             print(f"error: {e}", file=sys.stderr)
         return 2

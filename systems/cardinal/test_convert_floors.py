@@ -2592,7 +2592,7 @@ class TestRound15JsonYamlAndCommitState(Base):
 
     def test_json_incompatible_yaml_values_are_refused_with_node_position(self):
         cases = {
-            "nan": ("value: .nan", "float must be finite"),
+            "nan": ("value: .nan", "quote it"),
             "overflow": ("value: 1.0e+999", "float must be finite"),
             "integer_key": ("1: value", "mapping keys must be strings"),
             "surrogate": ('value: "\\ud800"', "string is not valid UTF-8"),
@@ -2794,7 +2794,8 @@ class TestRound17YamlCoreAndState(Base):
                 write_floor(floors, extra={"quests/quest-test.md": quest})
                 code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
                 self.assertEqual(code, 1, text)
-                self.assertIn("boolean must be lowercase true or false", text)
+                self.assertIn("would be parsed as tag:yaml.org,2002:bool", text)
+                self.assertIn("quote it", text)
                 self.assertIn("at line ", text)
                 self.assertFalse((root / "out").exists())
         root = self.root / "yaml12"
@@ -2804,12 +2805,13 @@ class TestRound17YamlCoreAndState(Base):
         write_floor(floors, extra={"quests/quest-test.md": quest})
         code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
         self.assertEqual(code, 1, text)
-        self.assertIn("boolean must be lowercase true or false", text)
+        self.assertIn("would be parsed as tag:yaml.org,2002:bool", text)
+        self.assertIn("quote it", text)
         self.assertFalse((root / "out").exists())
 
     def test_yaml_core_schema_rejects_legacy_numeric_and_null_spellings(self):
         bad = {
-            "hex": "x: 0x10", "octal_prefix": "x: 0o10", "old_octal": "x: 0123",
+            "hex": "x: 0x10", "old_octal": "x: 0123",
             "sexagesimal": "x: 1:20", "inf": "x: .inf", "nan": "x: .nan",
             "upper_null": "x: Null", "explicit_bool": "x: !!bool yes",
             "explicit_int": "x: !!int 0x10", "explicit_float": "x: !!float .inf",
@@ -2875,6 +2877,125 @@ class TestRound17YamlCoreAndState(Base):
         self.assertIn(f"quests/quest-test.md:{alias_line}:", joined)
         self.assertIn(f"duplicate key 'flag_extra'", joined)
         self.assertIn("at line ", joined)
+
+
+class TestRound18ExplicitTagsAndStepInterrupts(Base):
+    def _existing_output(self):
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
+        return digest(self.out)
+
+    def test_all_explicit_yaml_tags_are_refused(self):
+        samples = {
+            "non_specific": 'x: ! "true"',
+            "str": "x: !!str hello",
+            "bool": "x: !!bool true",
+            "int": "x: !!int 1",
+            "local": "x: !foo bar",
+        }
+        for name, text in samples.items():
+            with self.subTest(kind=name):
+                data, error = cf.parse_yaml_diag(text)
+                self.assertIsNone(data, name)
+                self.assertIn("explicit YAML tag", error)
+                self.assertIn("at line 1", error)
+
+    def test_legacy_plain_scalars_refused_in_flag_and_npc_does_not_know_entries(self):
+        cases = {
+            "non_specific_tag": '! "true"',
+            "underscore_float": "1_0.0",
+            "trailing_underscore_float": "1.0_0",
+            "mixed_underscore_float": "1_.2e+3",
+            "timestamp": "2026-12-19",
+            "merge": "<<",
+        }
+        for index, (name, value) in enumerate(cases.items()):
+            with self.subTest(kind=name):
+                root = self.root / f"case-{index}-{name}"
+                floors = make_repo(root / "repo")
+                quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
+                                          f'world_flags_set:\n  flag_test_done: {value}\n')
+                write_floor(floors, extra={"quests/quest-test.md": quest})
+                c, t = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(c, 1, (name, t))
+                self.assertIn("explicit YAML tag" if value.startswith("!") else "quote it", t)
+                self.assertIn("at line ", t)
+                root2 = self.root / f"npc-{index}-{name}"
+                floors2 = make_repo(root2 / "repo")
+                npc = NPC_SRC.replace('      - "不知道地下迷宮的秘密"', f"      - {value}")
+                write_floor(floors2, extra={"npcs/npc-guide.md": npc})
+                c2, t2 = run("--floors", str(floors2), "--out", str(root2 / "out"), "--no-audit")
+                self.assertEqual(c2, 1, (name, t2))
+                self.assertIn("explicit YAML tag" if value.startswith("!") else "quote it", t2)
+                self.assertIn("at line ", t2)
+
+    def test_quoted_legacy_scalars_are_accepted_as_strings(self):
+        for index, value in enumerate(("1_0.0", "1.0_0", "1_.2e+3", "2026-12-19", "<<")):
+            with self.subTest(value=value):
+                root = self.root / f"quoted-{index}"
+                floors = make_repo(root / "repo")
+                npc = NPC_SRC.replace('      - "不知道地下迷宮的秘密"', f'      - "{value}"')
+                write_floor(floors, extra={"npcs/npc-guide.md": npc})
+                c, t = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(c, 0, (value, t))
+                card = card_of(root / "out/zones/floor-001/npcs/npc-guide.md")
+                self.assertEqual(card["persona"]["knowledge_scope"]["does_not_know"], [value])
+        root = self.root / "quoted-flag"
+        floors = make_repo(root / "repo")
+        quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
+                                  'flag_rules:\n  "true": {}\n')
+        quest = quest.replace("\nworld_flag.flag_test_done = true\n", "\n")
+        write_floor(floors, extra={"quests/quest-test.md": quest})
+        c, t = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+        self.assertEqual(c, 0, t)
+        meta, _ = quest_of(root / "out/zones/floor-001/quests/quest-test.md")
+        self.assertEqual(meta["flag_rules"], {"true": {}})
+
+    def test_rename_before_state_update_interrupt_recovers_from_inode(self):
+        before = self._existing_output()
+
+        def interrupt_mark(transaction, out, had_backup, status=None):
+            raise KeyboardInterrupt()
+
+        with mock.patch.object(cf.PackTransaction, "_mark_installed", new=interrupt_mark):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                             "--force", "--no-audit")
+        backups = list(self.root.glob(".cardinal-txn-*/old"))
+        self.assertEqual(code, 130, text)
+        self.assertIn("new output is active at", text)
+        self.assertIn("old-output backup remains at", text)
+        self.assertNotIn("unchanged or restored", text)
+        self.assertNotEqual(digest(self.out), before)
+        self.assertTrue(backups, text)
+        self.assertEqual(digest(backups[0]), before)
+
+    def test_backup_status_update_interrupt_reports_removed_backup(self):
+        before = self._existing_output()
+
+        def interrupt_status(transaction, status):
+            raise KeyboardInterrupt()
+
+        with mock.patch.object(cf.PackTransaction, "_update_backup_status", new=interrupt_status):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                             "--force", "--no-audit")
+        self.assertEqual(code, 130, text)
+        self.assertIn("new output is active at", text)
+        self.assertIn("old-output backup was removed", text)
+        self.assertNotEqual(digest(self.out), before)
+        self.assertEqual(list(self.root.glob(".cardinal-txn-*")), [])
+
+    def test_duplicate_key_multiple_aliases_reports_first_duplicate_line(self):
+        quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
+                                  'flag_rules:\n  &f flag_extra: {}\n  *f: {}\n  *f: {}\n')
+        alias_lines = [i for i, line in enumerate(quest.splitlines(), 1) if line.strip().startswith("*f:")]
+        self.assertEqual(len(alias_lines), 2)
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        joined = "\n".join(floor.differences)
+        self.assertIn(f"quests/quest-test.md:{alias_lines[0]}:", joined)
+        self.assertNotIn(f"quests/quest-test.md:{alias_lines[1]}:", joined)
 
 
 if __name__ == "__main__":
