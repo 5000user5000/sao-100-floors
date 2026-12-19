@@ -38,6 +38,8 @@ ai_role: ""
 - 連結或簡述該層代表性 NPC、商人、原創攻略組/生活玩家角色
 
 ## 4. 怪物生態與守層 Boss（Ecosystem & Floor Boss）
+<!-- 規劃生態前，在儲存庫根目錄跑 node scripts/acl_search.mjs --query 蟹（替換關鍵字），或直接查 docs/shared/models/manifest.json 及 docs/creature-library/registry/registry.json。逐件核對授權和樓層範圍。 -->
+
 - **野外生態鏈**：低階怪 → 中階群居怪 → 菁英怪（說明彼此的覓食/領地關係）
 - **守層 Boss**：簡述並連結至同資料夾下的 [`boss.md`](./boss.md)
 

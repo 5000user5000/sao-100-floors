@@ -1,5 +1,7 @@
 # 🧊 SAO 100 Floors — 全服共用 3D PBR 模型與色彩圖鑑（45 款）
 
+查找野怪前先看 [ACL 生物清冊](../../creature-library/registry/registry.json)。按 [面數與手機候選說明](../../../systems/creatures/SCAN.md)比較主檔和遠距版。逐件查閱條款、適用樓層與驗收證據。
+
 > 本目錄收錄 **45 款全服跨樓層共用 3D 模型（`.glb`）與對應高清預覽圖（`.webp`）**。
 > 除第 24 層四隻怪物與動漫風角色、武器組（`art_style: anime-stylized`）外，模型皆已保留**完整全彩 PBR 貼圖（`BaseColor / Albedo` + `Normal` + `MetallicRoughness`）**，無任何白模或掉色情形，並透過 `gltf-transform`（1K WebP PBR + 幾何簡化 + `EXT_meshopt_compression`）在幾乎不影響畫質的前提下完成輕量化壓縮（總計 **82.29 MB**，單檔皆嚴格 ≤ 3 MB）。
 >
