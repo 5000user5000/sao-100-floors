@@ -503,6 +503,14 @@ describe('stars and presets', () => {
     assert.equal(core.resolvePreset(r).domeShowsReal, true);   // resolving again keeps it
   });
 
+  test('the dome edge also fades by angle (edgeFadeDeg, default 8, 0–30)', () => {
+    assert.equal(core.resolvePreset({ floor: 94 }).dome.edgeFadeDeg, 8);
+    assert.equal(core.resolvePreset({ floor: 94, dome: { edgeFadeDeg: 0 } }).dome.edgeFadeDeg, 0);
+    const errs = (pr) => { const r = core.validatePreset(pr); return Array.isArray(r) ? r : r.errors || []; };
+    assert.deepEqual(errs({ floor: 94, dome: { edgeFadeDeg: 12 } }), []);
+    assert.ok(errs({ floor: 94, dome: { edgeFadeDeg: 31 } }).some((e) => e.includes('edgeFadeDeg')));
+  });
+
   test('every shipped preset validates', () => {
     const dir = path.join(SKY, 'presets');
     for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json')) {

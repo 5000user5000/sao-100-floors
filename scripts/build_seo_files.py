@@ -266,7 +266,7 @@ def build_llms_files(floors: list[dict], builders: list[dict], today: str) -> No
         "",
         f"- [Shared 3D PBR Model Web Catalog (40 Cross-Floor + 21 F001 Assets)]({BASE_URL}/shared/models/): Visual catalog and `.glb` downloads (`CC BY-SA 4.0`, Meshopt + 1K WebP PBR).",
         f"- [Kirito Multi-Form 3D Avatar Lab v2.0.0 (71 Motion Clips)]({BASE_URL}/shared/avatar/): Cross-floor 46-bone rig, 8 weapons, Paladin shield, and Hitstop/ACAL inspector.",
-        f"- [Sky Lab — Shared Aincrad Sky v0.2]({BASE_URL}/demos/sky-lab/): JST tower clock, solar/lunar phases, transformed BSC5 star catalog, and per-floor sky JSON presets.",
+        f"- [Sky Lab — Shared Aincrad Sky v0.3]({BASE_URL}/demos/sky-lab/): JST tower clock, solar/lunar phases, transformed BSC5 star catalog, and per-floor sky JSON presets.",
         f"- [Shared System Menu UI]({BASE_URL}/shared/aincrad-ui/): Zero-dependency native SAO menu (`menu.js` + 19 SVG icons).",
         f"- [Touch HUD Lab (RFC-0004)]({BASE_URL}/shared/aincrad-hud/): Dual-thumb mobile touch HUD (`aincrad-hud`) and unified `action-bridge.js`.",
         f"- [Shared LINK START Login Sequence]({BASE_URL}/shared/link-start-demo.html): Drop-in 3-line NerveGear calibration & player login overlay.",

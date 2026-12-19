@@ -12,7 +12,7 @@
  * One sky for the whole tower (RFC #305): the dome and the open sky past the rim show the
  * SAME sun, moon and stars. A floor's preset only adds its own tone, weather and special
  * phenomena inside its projection areas, and those fade out toward the open sky
- * (dome.edgeFeatherM) so walking to the rim never shows a seam.
+ * (dome.edgeFeatherM, and dome.edgeFadeDeg when dome and rim show the same moment).
  *
  * What the sky module does NOT draw: the physical underside of the floor above, other
  * floors, the rim. A floor declares where its overhead is projection and where it is
@@ -128,6 +128,9 @@ function trackLoad(key, start) {
   if (DATA_LOAD[key]) return DATA_LOAD[key].promise;                 // once per page
   const t0 = now(), rec = { promise: null, ms: null };
   rec.promise = Promise.resolve().then(start).finally(() => { rec.ms = now() - t0; });
+  // a failed load is forgotten, so the next call (perhaps with another URL) tries again; calls made
+  // while it is on its way still share it
+  rec.promise.catch(() => { if (DATA_LOAD[key] === rec) DATA_LOAD[key] = null; });
   DATA_LOAD[key] = rec;
   return rec.promise;
 }
@@ -239,8 +242,9 @@ uniform float uScotopic;                        // 0 day … 1 fully dark-adapte
 uniform vec3 uEclPoleDome, uEclPoleReal;        // ecliptic north pole (world), for the zodiacal light
 // where the floor's projection is (areas on the plane y = uDomeH)
 uniform float uDomeH, uFeather, uAreaCount;
+uniform float uFadeK;                // dome.edgeFadeDeg in radians while the dome shows the rim's moment, else 0
 uniform vec4 uAreaA[${MAX_AREAS}];   // kind (1 disk, 2 ring, 3 rect), cx, cz, target (1 projection, 0 blocked)
-uniform vec4 uAreaB[${MAX_AREAS}];   // disk: r · ring: rin, rout · rect: half w, half d, rotation
+uniform vec4 uAreaB[${MAX_AREAS}];   // disk: r · ring: rin, rout · rect: half w, half d, rotation; w: widest inner fade (m)
 // shared edge view
 uniform float uDeckY, uSeaY, uAlt;                // main cloud layer TOP, low clouds under Floor 1, atmosphere altitude
 uniform float uLayerBaseY, uLayerTau;            // main cloud layer BASE (rel. to the floor), mean column optical depth
@@ -321,11 +325,18 @@ float areaSd(int i, vec2 q) {
 float domeWeight(vec3 ro, vec3 rd, out vec2 q) {
   q = vec2(0.0);
   if (uAreaCount < 0.5 || rd.y <= 1e-4 || ro.y >= uDomeH) return 0.0;
-  q = ro.xz + rd.xz * ((uDomeH - ro.y) / rd.y);
+  float h = uDomeH - ro.y;
+  q = ro.xz + rd.xz * (h / rd.y);
+  // inside a projection area the dome also fades in over the angle uFadeK as seen from here (a low
+  // dome's edge is near the horizon, where a fixed width in metres is a thin line on screen): moving
+  // dd metres toward the viewer on the plane turns the view by about dd·h/L²
+  vec2 dq = q - ro.xz;
+  float fadeM = uFadeK * (dot(dq, dq) + h * h) / h;
   float w = 0.0;
   for (int i = 0; i < KEEP_LOOP(${MAX_AREAS}); i++) {
     if (float(i) >= uAreaCount) break;
-    float cov = 1.0 - smoothstep(-0.5 * uFeather, 0.5 * uFeather, areaSd(i, q));
+    float inner = uAreaA[i].w > 0.5 ? min(fadeM, uAreaB[i].w) : 0.0;
+    float cov = 1.0 - smoothstep(-0.5 * uFeather - inner, 0.5 * uFeather, areaSd(i, q));
     w = mix(w, uAreaA[i].w, cov);
   }
   return w;
@@ -1193,8 +1204,10 @@ uniform float uWIntensity;
 varying float vA;
 void main() {
   float a = vA * uWIntensity;
-  if (uKind > 1.5) a *= smoothstep(1.0, 0.2, length(gl_PointCoord * 2.0 - 1.0));
-  else a *= 0.35;
+  if (uKind > 1.5) {
+    a *= smoothstep(1.0, 0.2, length(gl_PointCoord * 2.0 - 1.0));
+    a = a * (2.0 - a);   // one point per flake now: as opaque as the two coincident points it replaces
+  } else a *= 0.35;
   gl_FragColor = vec4(uWColor, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -1359,7 +1372,7 @@ export class AincradSky {
     if (autoQuality) this.setAutoQuality(true, typeof autoQuality === 'object' ? autoQuality : {});
     // shared data still on its way: the real stars replace the stand-in (and fade in), the floor heights re-place the preset
     DATA_LOAD.stars?.promise.then(() => { if (this._starsStale()) this._buildStars(); }, () => {});
-    if (dataLoading('heights')) DATA_LOAD.heights.promise.then(() => this.setPreset(this._presetJson), () => {});
+    if (dataLoading('heights')) DATA_LOAD.heights.promise.then(() => { if (!this._disposed) this.setPreset(this._presetJson); }, () => {});
     this._progressive = !!progressive;
     this._beginLoading();
     this._timing.buildMs = now() - this._t0;
@@ -1625,7 +1638,7 @@ export class AincradSky {
       uCelDome: { value: new THREE.Matrix3() }, uCelReal: { value: new THREE.Matrix3() },
       uSunLightDome: V(), uSunLightReal: V(), uAmbDome: V(), uAmbReal: V(),
       uNightDome: F(), uNightReal: F(), uStarFadeDome: F(), uStarFadeReal: F(),
-      uDomeH: F(380), uFeather: F(250), uAreaCount: F(0),
+      uDomeH: F(380), uFeather: F(250), uAreaCount: F(0), uFadeK: F(0),
       uAreaA: { value: Array.from({ length: MAX_AREAS }, () => new THREE.Vector4()) },
       uAreaB: { value: Array.from({ length: MAX_AREAS }, () => new THREE.Vector4()) },
       uDeckY: F(), uSeaY: F(), uAlt: F(2000), uRefrK: F(0), uLayerBaseY: F(-1e6), uLayerTau: F(30), uCloudSigma: F(0), uStarExt: F(1),
@@ -1693,9 +1706,17 @@ export class AincradSky {
     }
     this.lutMaterial.defines = this._defines();
     this.lutMaterial.needsUpdate = true;
+    this._lutKeys = new WeakMap();   // what each LUT target last showed (none yet: draw them)
   }
 
   _renderLut(target, sunDir, turb, rayl) {
+    // the same sun, air and altitude draw the same picture: skip it. The sun moves ~0.004°/s on the
+    // tower clock, so with the clock running it is redrawn about every 1.4 s instead of every frame
+    // (1e-4 rad of sun is far below what the LUT resolves).
+    const k = this._lutKeys?.get(target), alt = this.uniforms.uAlt.value;
+    if (k && k.turb === turb && k.rayl === rayl && k.alt === alt &&
+        Math.abs(k.x - sunDir[0]) < 1e-4 && Math.abs(k.y - sunDir[1]) < 1e-4 && Math.abs(k.z - sunDir[2]) < 1e-4) return;
+    (this._lutKeys ||= new WeakMap()).set(target, { x: sunDir[0], y: sunDir[1], z: sunDir[2], turb, rayl, alt });
     const r = this.renderer;
     const prev = r.getRenderTarget();
     const lu = this.lutMaterial.uniforms;
@@ -1959,15 +1980,22 @@ export class AincradSky {
     const n = this.quality.weather, box = 70;
     let s = 0x5eed;
     const rng = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    // rain: a streak per drop (two ends); snow: one point per flake (the same flakes, first ends only:
+    // drawing both ends put every flake on screen twice)
     const pos = new Float32Array(n * 6), seed = new Float32Array(n * 8);
+    const fPos = new Float32Array(n * 3), fSeed = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
       const x = (rng() - 0.5) * box, y = (rng() - 0.5) * box, z = (rng() - 0.5) * box, sd = [rng(), rng(), rng()];
       for (let e = 0; e < 2; e++) { pos.set([x, y, z], (i * 2 + e) * 3); seed.set([sd[0], sd[1], sd[2], e], (i * 2 + e) * 4); }
+      fPos.set([x, y, z], i * 3); fSeed.set([sd[0], sd[1], sd[2], 0], i * 4);
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    const mkGeo = (p, sd) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+      g.setAttribute('aSeed', new THREE.BufferAttribute(sd, 4));
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+      return g;
+    };
     const wu = {
       uCam: this.uniforms.uCam, uDomeH: this.uniforms.uDomeH, uPxScale: this.uniforms.uPxScale,
       uBox: { value: box }, uKind: { value: 0 }, uSpeed: { value: 1 }, uWTime: { value: 0 },
@@ -1975,8 +2003,8 @@ export class AincradSky {
     };
     this.weatherUniforms = wu;
     const mat = new THREE.ShaderMaterial({ name: 'AincradWeather', uniforms: wu, vertexShader: WEATHER_VERT, fragmentShader: WEATHER_FRAG, transparent: true, depthWrite: false, fog: false });
-    this.rain = new THREE.LineSegments(geo, mat);
-    this.snow = new THREE.Points(geo, mat);
+    this.rain = new THREE.LineSegments(mkGeo(pos, seed), mat);
+    this.snow = new THREE.Points(mkGeo(fPos, fSeed), mat);
     for (const o of [this.rain, this.snow]) { o.frustumCulled = false; o.visible = false; o.renderOrder = 10; this.lateGroup.add(o); }
   }
 
@@ -2086,9 +2114,11 @@ export class AincradSky {
     areas.forEach((a, i) => {
       const kind = a.shape === 'disk' ? 1 : a.shape === 'ring' ? 2 : 3;
       u.uAreaA.value[i].set(kind, a.center[0], a.center[1], a.show === 'projection' ? 1 : 0);
-      if (kind === 1) u.uAreaB.value[i].set(a.radiusM, 0, 0, 0);
-      else if (kind === 2) u.uAreaB.value[i].set(a.innerM, a.outerM, 0, 0);
-      else u.uAreaB.value[i].set(a.size[0] / 2, a.size[1] / 2, (a.rotationDeg || 0) * D2R, 0);
+      // the inner fade stays within half of the area's own half-width: a narrow ring or a skylight keeps
+      // its full look along its middle (blocked areas get none: their edge is the floor's structure)
+      if (kind === 1) u.uAreaB.value[i].set(a.radiusM, 0, 0, 0.5 * a.radiusM);
+      else if (kind === 2) u.uAreaB.value[i].set(a.innerM, a.outerM, 0, 0.25 * (a.outerM - a.innerM));
+      else u.uAreaB.value[i].set(a.size[0] / 2, a.size[1] / 2, (a.rotationDeg || 0) * D2R, 0.25 * Math.min(a.size[0], a.size[1]));
     });
     u.uDeckY.value = p.edge.layerTopY;
     u.uLayerBaseY.value = p.edge.layerBaseY;
@@ -2215,7 +2245,7 @@ export class AincradSky {
     this._applySkyScale();
     this._buildStars();
     for (const o of [this.rain, this.snow]) this.lateGroup.remove(o);
-    this.rain.geometry.dispose(); this.rain.material.dispose();
+    this.rain.geometry.dispose(); this.snow.geometry.dispose(); this.rain.material.dispose();
     this._buildWeather();
     this.setPreset(this._presetJson);
   }
@@ -2255,6 +2285,9 @@ export class AincradSky {
     const eclPole = (t, C) => { const e = obliquityDeg(t) * D2R; return v3(this._w(mul3(C, [0, -Math.sin(e), Math.cos(e)]))); };
     u.uEclPoleReal.value.copy(eclPole(ms, st.real.celestial));
     u.uEclPoleDome.value.copy(st.sameMoment ? u.uEclPoleReal.value : eclPole(st.dome.time.ms, st.dome.celestial));
+    // the angular edge fade only where dome and rim show one moment: a locked or shifted hour is a
+    // different sky on purpose, and its edge keeps edgeFeatherM alone
+    u.uFadeK.value = st.sameMoment ? p.dome.edgeFadeDeg * D2R : 0;
     this._setEclipseUniforms(st.real, 'Real');
     this._setEclipseUniforms(st.dome, 'Dome');
     const nightOf = (s) => Math.max(1 - smoothstep(-0.16, 0.06, s.sun.dir[1]), eclipseDark(s));
@@ -2338,6 +2371,9 @@ export class AincradSky {
       this.cubeCamera = new THREE.CubeCamera(0.5, 1000, this.envCube);
       this.cubeCamera.layers.set(ENV_LAYER);
       this.pmrem = this.pmrem || new THREE.PMREMGenerator(r);
+      // PMREMGenerator sizes its output (and its blur passes) only when it allocates one: reusing the
+      // old target at another cube size drew a 32 cube into a 64 layout. A new size gets a new target.
+      this.envRT?.dispose(); this.envRT = null;
     }
     const g = this.lighting.hemiGround;
     u.uEnvGround.value.set(g.r * 0.5, g.g * 0.5, g.b * 0.5);
@@ -2350,6 +2386,7 @@ export class AincradSky {
     u.uEnvPass.value = 0;
     this.envRT = this.pmrem.fromCubemap(this.envCube.texture, this.envRT);
     this.envTexture = this.envRT.texture;
+    (this._ownEnv ||= new WeakSet()).add(this.envTexture);
     return this.envTexture;
   }
 
@@ -2598,9 +2635,13 @@ export class AincradSky {
     if (Math.abs(previewSpeed) <= 4 && night > 0.05) {
       const calm = this._comfort.reduceFlicker;
       let list = meteorsBetween(ms, ms, { rateScale: this.meteorRateScale });
-      // reducing flicker: only the first meteor of each one-second slot, so even at preview rates
-      // no more than two brighten in any second
-      if (calm) list = list.filter((m) => m.id === this._firstMeteorIn(Math.floor(m.startMs / 1000)));
+      // reducing flicker: only the first meteor of each slot of one REAL second (tower seconds × the
+      // preview speed: at 4× a slot is 4 tower seconds), so even sped up no more than two brighten in
+      // any second of the player's time
+      if (calm) {
+        const slotMs = 1000 * Math.max(1, Math.ceil(Math.abs(previewSpeed)));
+        list = list.filter((m) => m.id === this._firstMeteorIn(Math.floor(m.startMs / slotMs), slotMs));
+      }
       list = list.slice(0, MAX_METEORS);
       const C = this._wm(this.state.real.celestial);
       list.forEach((m, i) => {
@@ -2624,13 +2665,13 @@ export class AincradSky {
     geo.attributes.aOther.needsUpdate = true;
     geo.attributes.aAlpha.needsUpdate = true;
   }
-  /** Id of the earliest meteor starting in one-second slot `slot` (shown alone when reducing flicker). */
-  _firstMeteorIn(slot) {
-    const key = slot + ':' + this.meteorRateScale, memo = (this._meteorSlots ??= new Map());
+  /** Id of the earliest meteor starting in slot `slot` of `slotMs` (shown alone when reducing flicker). */
+  _firstMeteorIn(slot, slotMs = 1000) {
+    const key = slot + ':' + slotMs + ':' + this.meteorRateScale, memo = (this._meteorSlots ??= new Map());
     if (!memo.has(key)) {
       let first = null;
-      for (const m of meteorsBetween(slot * 1000, slot * 1000 + 1000, { rateScale: this.meteorRateScale })) {
-        if (Math.floor(m.startMs / 1000) === slot && (!first || m.startMs < first.startMs)) first = m;
+      for (const m of meteorsBetween(slot * slotMs, slot * slotMs + slotMs, { rateScale: this.meteorRateScale })) {
+        if (Math.floor(m.startMs / slotMs) === slot && (!first || m.startMs < first.startMs)) first = m;
       }
       if (memo.size > 16) memo.clear();
       memo.set(key, first?.id);
@@ -2769,8 +2810,11 @@ export class AincradSky {
     if (scene && this.environmentEnabled) this._wantEnvironment();
     const env = scene && this.environmentEnabled && this.quality.envSize ? this.envTexture : null;
     if (scene) {
-      if (env) { scene.environment = env; scene.environmentIntensity = this.envIntensity; }
-      else if (this.envTexture && scene.environment === this.envTexture) scene.environment = null;
+      if (env) {
+        // remember what the floor had (an HDRI, or nothing) the first time the sky takes over
+        if (!this._isOwnEnv(scene.environment)) (this._envPrev ||= new Map()).set(scene, { env: scene.environment, intensity: scene.environmentIntensity });
+        scene.environment = env; scene.environmentIntensity = this.envIntensity;
+      } else if (this._isOwnEnv(scene.environment)) this._restoreEnv(scene);
     }
     if (sun) {
       const t = target || sun.target.position;
@@ -2815,8 +2859,18 @@ export class AincradSky {
     };
   }
 
+  _isOwnEnv(t) { return !!t && !!this._ownEnv?.has(t); }
+  // give a scene back the environment it had before the sky's (only while it still shows the sky's)
+  _restoreEnv(scene) {
+    const prev = this._envPrev?.get(scene);
+    scene.environment = prev ? prev.env : null;
+    if (prev) scene.environmentIntensity = prev.intensity;
+    this._envPrev?.delete(scene);
+  }
+
   dispose() {
     this._disposed = true;                     // loading stops: nothing compiles or allocates any more
+    for (const s of new Set([this.scene, ...(this._envPrev?.keys() || [])])) if (this._isOwnEnv(s.environment)) this._restoreEnv(s);
     this._motionWatch?.(); this._motionWatch = null;
     this._compileKick = null;
     this.lutDome.dispose(); this.lutReal.dispose(); this.lutMaterial.dispose();

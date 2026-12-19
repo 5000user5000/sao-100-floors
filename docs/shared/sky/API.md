@@ -321,3 +321,4 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
 22. **建立天空時就先編第一幀的 shader（內部改動，不用改程式）**：LUT 和簡化版天空在建構時就交給瀏覽器編，跟樓層建場景的時間重疊。簡化版的 shader 跟場景的燈光、陰影設定有關，所以建議**先加燈光、設好 `renderer.shadowMap.enabled`，再建立天空**；順序反過來也能跑，只是第一幀會再編一次（`loadTimings.earlyCompile` 是 `'miss'`）。
 23. **霧的倍數（新增，向下相容）**：`sky.setFogScale(k, { fadeS })` 保留霧曲線的起落、只調濃淡（第 9 層在 #305 提到之後可能需要，先加上供試用）。`fogDensityAt()` 多了選用的第三個參數 `{ scale }`；sky-core 多了 `fogFade()`。
 24. **天幕預設就是真實天空**：沒改天幕時刻、也沒寫天幕外觀（`atmosphere`、`clouds`、`stars`、`sun`、`moon`、`specials.aurora`、`fog.color`、`fog.horizonHaze`、`dome.seams`）的樓層，天幕直接顯示真實天空，跟外緣沒有交界，打光也改用真實天空。v0.2 時這種樓層的天幕是預設的晴空加 35% 的雲。主線上有天幕的 preset 都寫了外觀欄位，不受影響；要原本的樣子，寫上任何一個外觀欄位（例如 `clouds`）即可。
+25. **天幕邊緣依角度淡入（新增 `dome.edgeFadeDeg`，預設 8°）**：天幕跟外緣同一時刻時，邊緣除了 `edgeFeatherM`，再從邊往內依看過去的角度淡入，低天幕的邊不再是一條線。鎖時間的樓層和 `blocked` 區不受影響；設成 0 就是 v0.2 的邊。

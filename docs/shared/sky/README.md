@@ -10,7 +10,7 @@
 > 一個開關就能全部關掉：`sky.setReduceFlicker(true)`（或建立天空時傳 `reduceFlicker: true`）。預設是 `'auto'`：玩家的系統開了「減少動態效果」，或樓層照共用選單的做法在 `<body>` 加上 `still`，就會自動打開（見下方「跟共用選單的「減少動態效果」連動」）。它會關掉的閃動效果如下：
 > - **星星閃爍**（亮度）與**色彩閃爍**（地平線附近的亮星閃出不同顏色）：完全關閉。
 > - **極光**的光束抖動：放慢到約 1/7（preset 的 `speed` 開到最大 10 也慢於每秒 1 次），整體的緩慢飄動保留。
-> - **流星**：亮度上限壓低，不會出現突然的亮光（大火球）；改成平滑地淡入淡出，任何一秒內最多兩顆（示範頁加快流星時也一樣）。
+> - **流星**：亮度上限壓低，不會出現突然的亮光（大火球）；改成平滑地淡入淡出；每一個整秒最多開始一顆（以玩家實際經過的時間算，示範頁加快時間、加多流星時也一樣）。
 > - **畫面抖色**（dither）：改成靜止的圖樣，不再逐幀變化。
 >
 > 打開後，共用天空的亮度明暗交替每秒不超過 3 次。雲跟著風飄、雨雪落下、極光整體飄動屬於緩慢的移動，沒有改。
@@ -176,6 +176,7 @@ sky-lab 的網址會跟著畫面更新，貼給別人就看到同一個畫面（
 | `t=2026-11-06T21:00`、`sp=60` | 塔鐘（日本時間，到分）與倍速，沒有 `sp` 就是暫停；沒有 `t` 就是跟現實同步。舊的 `date=2026-11-06&h=21` 也能用 |
 | `view=rim`、`yaw=-180&pitch=30`、`fov=50`、`pos=12.5,-30` | 站位（`mid`／`rim`／`rimUp`／`south`）、視角（度）、視野、走動後的位置（x,z）。`yaw` 是方位角的負值（`yaw=-120` 看方位 120°）。`fov` 在網址裡可以小到 1°（望遠，看日月的圓盤），用滾輪只能到 18° |
 | `q=low` | 畫質；沒寫就是自動（含自動降級） |
+| `sv=dome`（或 `sv=rim`） | 只看天幕（天幕蓋滿整片天空）或只看外緣（沒有天幕），同一個時刻、鏡位、畫質下比對兩者的顏色；面板上的「匯入本機 preset」可以先驗證、再套用還沒合併的樓層 preset（網址只記它的樓層） |
 | `stars=earth`、`lines=1`、`meteors=20`、`post=1` | 地球原始星空、星座線、流星預覽 ×20、電影後處理 |
 | `calm=1`（或 `calm=0`）、`tw=0`、`nv=0`、`env=0`、`refr=0`、`planets=0` | 減少閃爍開（或關；不寫是自動）、星星不閃、關夜視、關環境光照、關大氣折射、不畫行星 |
 | `fog=6:15,12:300,18:15@30`、`fog=f9`、`fogScale=0.5` | 試樓層的霧曲線（時刻:能見度 m，`@` 後是霧層厚度 m）；`f9` 是第 9 層的例子；`fogScale` 是霧的濃淡倍數（`setFogScale`，0～3） |
@@ -408,7 +409,8 @@ const visible = pole.el > edgeEl;                              // false：從懸
 | 區塊 | 作用 |
 |---|---|
 | `dome.areas` | **頭頂哪裡是天幕、哪裡被實體結構擋住**。在 `y = dome.heightM` 的平面上畫 `disk`／`ring`／`rect`，`show` 是 `projection` 或 `blocked`，後面的蓋過前面的；都沒蓋到的地方是外緣真正的天空。不寫＝一整片和上一層一樣大的天幕；`[]`＝全部是真正的天空（例如第 100 層的建議範例）。**實體結構由樓層自己畫**，`createBlockedProxy()` 只是原型用的平板 |
-| `dome.edgeFeatherM` | 樓層的覆寫在天幕邊緣多寬的範圍內淡出，讓外緣沒有接縫 |
+| `dome.edgeFeatherM` | 天幕的邊在天幕平面上淡出到外緣天空的寬度（公尺，預設 250） |
+| `dome.edgeFadeDeg` | 天幕跟外緣是同一時刻時，再從邊往內依「看過去的角度」淡入（預設 8°，0 是關掉）。低天幕的邊靠近地平線，固定公尺數在畫面上只剩一條線，所以加上角度。最寬只到該區寬度的 1/4（圓盤是半徑的一半），窄環和天窗中間仍是完整的天幕；`blocked` 區和鎖時間的樓層不套用 |
 | `dome.seams` | 投影面板接縫（外觀，例如第六幕的天穹人工光盤） |
 | `dome.lightingFrom` | 樓層被天幕的太陽還是外緣真正的太陽照亮 |
 | `time.lock` | 鎖定天幕的時刻（`midnight` 等或 0～24 時）。只影響天幕，外緣仍跟塔鐘，交界在 `edgeFeatherM` 內漸變 |
@@ -416,7 +418,7 @@ const visible = pole.el > edgeEl;                              // false：從懸
 | `stars`、`sun`、`moon` | 天幕上的亮度、銀河強度、日月色調和大小；`moon.forcePhase`（例如永遠滿月的血月）。星星閃爍不在這裡，是玩家設定（見「玩家顯示設定」） |
 | `specials.aurora` | 極光 |
 
-**天幕預設就是真實天空（v0.3）**：樓層沒有改天幕的時刻（`time.lock`、`time.offsetHours`），也沒有寫天幕的外觀（`atmosphere`、`clouds`、`stars`、`sun`、`moon`、`specials.aurora`、`fog.color`、`fog.horizonHaze`、`dome.seams`）時，天幕投影的就是外面真正的天空：跟外緣是同一片天空，看不出交界，樓層也照真實天空打光（`dome.lightingFrom` 沒寫時是 `real`）。所以主雲層以下的樓層，頭頂會看到主雲層的雲底；第 51～75 層在雲裡，天幕是雲中的灰色。只要寫了上面任何一個欄位，天幕就照樓層自己的設定畫，外緣仍然是真實天空，兩者在 `edgeFeatherM` 內漸變，交界看得出來。`fog.density`、`fog.densityCurve`、`fog.heightM` 和 `weather` 是樓層自己的霧和雨雪，不算天幕的外觀。
+**天幕預設就是真實天空（v0.3）**：樓層沒有改天幕的時刻（`time.lock`、`time.offsetHours`），也沒有寫天幕的外觀（`atmosphere`、`clouds`、`stars`、`sun`、`moon`、`specials.aurora`、`fog.color`、`fog.horizonHaze`、`dome.seams`）時，天幕投影的就是外面真正的天空：跟外緣是同一片天空，看不出交界，樓層也照真實天空打光（`dome.lightingFrom` 沒寫時是 `real`）。所以主雲層以下的樓層，頭頂會看到主雲層的雲底；第 51～75 層在雲裡，天幕是雲中的灰色。只要寫了上面任何一個欄位，天幕就照樓層自己的設定畫，外緣仍然是真實天空。沒鎖時間時，兩者在 `edgeFeatherM` 加上 `edgeFadeDeg`（從天幕裡看過去的 8°）內漸變，從天幕裡往外看是一段漸層，不是一條線；但樓層的色調、雲、星的亮度只在天幕裡，漸層還是看得出顏色在變。鎖了時間或位移時刻的樓層只有 `edgeFeatherM`，交界是故意的。`fog.density`、`fog.densityCurve`、`fog.heightM` 和 `weather` 是樓層自己的霧和雨雪，不算天幕的外觀。
 
 **沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`fog.densityCurve`、`weather`（只會加濃樓層的霧）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。第 80 層（草案）是例外：第 81 層底盤的天穹光盤沒有點亮，頭頂看到的是底盤的實體結構，所以整片寫 `blocked`；其他樓層照開頭「世界觀」的說明，頭頂是擬真天幕。
 
@@ -467,7 +469,7 @@ const visible = pole.el > edgeEl;                              // false：從懸
 
 閃爍在星點的 vertex shader 裡計算，每顆星每幀 2～16 次 1D value noise（簡化 2 次、完整 16 次），成本可以忽略。要完全關掉，把 tier 的 `twinkle` 設成 0（例如 `SKY_QUALITY.mobile.twinkle = 0`），或讓玩家用 `setTwinkle(0)`／`setReduceFlicker(true)` 關掉。
 
-大氣散射只在 LUT 裡算（每幀一到兩張小圖；樓層沒有投影區，或天幕和外緣同一刻、大氣也相同時，只畫一張）。RTX 4060 筆電 1600×900 high 約 2 ms／幀。
+大氣散射只在 LUT 裡算（一到兩張小圖；樓層沒有投影區，或天幕和外緣同一刻、大氣也相同時，只畫一張。太陽、大氣和高度都沒變時不重畫：塔鐘照常走時約每 1.4 秒畫一次，暫停時不畫）。RTX 4060 筆電 1600×900 high 約 2 ms／幀。
 
 ### 慢的裝置：自動降級
 

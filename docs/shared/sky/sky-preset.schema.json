@@ -175,7 +175,13 @@
           "type": "number",
           "minimum": 0,
           "maximum": 5000,
-          "description": "Projection only: no effect without a 'projection' area. The floor's overrides fade out toward the open sky over this width, so the rim shows no seam."
+          "description": "Projection only: no effect without a 'projection' area. Width (m, on the dome plane) over which the projection's edge fades to the open sky."
+        },
+        "edgeFadeDeg": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30,
+          "description": "Projection only. While the projection shows the same moment as the open sky (no time.lock, offsetHours 0, no moon.forcePhase), it also fades in over this angle as seen from the viewer, inward from its edge, so a low dome's edge near the horizon is a gradient, not a line. Capped at a quarter of the area's width (half a disk's radius); blocked areas and locked or shifted hours keep edgeFeatherM alone. Default 8; 0 turns it off."
         },
         "seams": {
           "$ref": "#/$defs/unit",

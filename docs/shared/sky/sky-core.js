@@ -1305,7 +1305,8 @@ export const PRESET_DEFAULTS = Object.freeze({
   dome: {
     heightM: null,           // null → the floor's own dome height (data/dome-heights.json, i.e. environment.yaml)
     areas: null,             // null → one projection disk the size of the floor above (none on F100, which has no floor above)
-    edgeFeatherM: 250,       // overrides fade out toward the open sky over this width: no seam
+    edgeFeatherM: 250,       // the projection's edge on the dome plane: it fades to the open sky over this width
+    edgeFadeDeg: 8,          // and, while it shows the rim's moment, also fades in over this angle seen from the viewer
     seams: 0,                // projector panel seams (a look, e.g. Act VI 天穹人工光盤)
     lightingFrom: null       // 'dome' | 'real' | null (→ dome if any projection area)
   },
@@ -1407,7 +1408,7 @@ export function validatePreset(preset) {
   if (typeof t.lock === 'number') num('time.lock', t.lock, 0, 24);
   num('time.offsetHours', t.offsetHours, -12, 12);
   const d = preset.dome || {};
-  num('dome.heightM', d.heightM, 20, 2000); num('dome.seams', d.seams, 0, 1); num('dome.edgeFeatherM', d.edgeFeatherM, 0, 5000);
+  num('dome.heightM', d.heightM, 20, 2000); num('dome.seams', d.seams, 0, 1); num('dome.edgeFeatherM', d.edgeFeatherM, 0, 5000); num('dome.edgeFadeDeg', d.edgeFadeDeg, 0, 30);
   if (d.lightingFrom != null && !['dome', 'real'].includes(d.lightingFrom)) errs.push('dome.lightingFrom: dome | real');
   if (d.areas != null) {
     if (!Array.isArray(d.areas)) errs.push('dome.areas: must be an array');

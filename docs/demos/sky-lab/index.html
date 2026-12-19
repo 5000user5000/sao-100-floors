@@ -53,20 +53,20 @@
     }
   }
   </script>
-  <meta name="description" content="SAO 100 Floors 全塔共用天空 v0.2 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。" />
+  <meta name="description" content="SAO 100 Floors 全塔共用天空 v0.3 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="SAO 100 Floors" />
   <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/" />
   <meta property="og:title" content="Sky Lab 全塔共用天空實驗室 — JST 塔鐘與 BSC5 星表" />
-  <meta property="og:description" content="SAO 100 Floors 全塔共用天空 v0.2 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。" />
+  <meta property="og:description" content="SAO 100 Floors 全塔共用天空 v0.3 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。" />
   <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Sky Lab 全塔共用天空實驗室 — JST 塔鐘與 BSC5 星表" />
-  <meta name="twitter:description" content="SAO 100 Floors 全塔共用天空 v0.2 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。" />
+  <meta name="twitter:description" content="SAO 100 Floors 全塔共用天空 v0.3 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。" />
   <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Sky Lab 全塔共用天空實驗室 — JST 塔鐘與 BSC5 星表","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/","description":"SAO 100 Floors 全塔共用天空 v0.2 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Sky Lab 全塔共用天空實驗室 — JST 塔鐘與 BSC5 星表","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/sky-lab/","description":"SAO 100 Floors 全塔共用天空 v0.3 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
   <canvas id="view"></canvas>
@@ -77,6 +77,14 @@
     <div class="row">
       <div class="label"><span>樓層預設 Floor preset</span><span>1–6</span></div>
       <select id="preset"></select>
+      <div class="btns" style="margin-top:6px;align-items:center">
+        <button id="importBtn" title="本機的樓層 preset JSON（樓層還沒合併也能先看）：先驗證，有錯就不套用">匯入本機 preset</button>
+        <input id="importPreset" type="file" accept=".json,application/json" hidden>
+        <select id="skyView" style="width:auto" title="比對天幕和外緣的顏色：同一個時刻、鏡位、畫質，只換頭頂畫的是哪一個">
+          <option value="both">合成（天幕＋外緣）</option><option value="dome">只看天幕</option><option value="rim">只看外緣</option>
+        </select>
+      </div>
+      <div id="importMsg" style="font-size:11px;margin-top:4px"></div>
       <div id="presetNote"></div>
     </div>
 
@@ -619,8 +627,37 @@
     }
     function withFog(preset) {
       const fog = parseFogSpec(fogSpec);
-      return fog ? { ...preset, fog: { ...(preset.fog || {}), ...fog } } : preset;
+      let p = fog ? { ...preset, fog: { ...(preset.fog || {}), ...fog } } : preset;
+      // 只看天幕／只看外緣: the same preset with its projection over the whole sky, or none at all
+      // (to compare their colours; the hour, view and quality stay as they are)
+      const v = $('skyView').value;
+      if (v === 'rim') p = { ...p, dome: { ...(p.dome || {}), areas: [] } };
+      if (v === 'dome') p = { ...p, dome: { ...(p.dome || {}), areas: [{ shape: 'disk', center: [0, 0], radiusM: 1e6, show: 'projection' }], edgeFeatherM: 1, edgeFadeDeg: 0 } };
+      return p;
     }
+    $('skyView').addEventListener('change', () => sky.setPreset(withFog(presets[sel.value])));
+    if (['dome', 'rim'].includes(params.get('sv'))) $('skyView').value = params.get('sv');
+    // a preset file from this computer: validated first; with errors the current preset stays
+    let localCount = 0;
+    $('importBtn').addEventListener('click', () => $('importPreset').click());
+    $('importPreset').addEventListener('change', async () => {
+      const f = $('importPreset').files[0];
+      $('importPreset').value = '';
+      if (!f) return;
+      let json = null, errs;
+      try { json = JSON.parse(await f.text()); errs = validatePreset(json); } catch (e) { errs = [`不是 JSON（${e.message}）`]; }
+      if (errs.length) {
+        $('importMsg').textContent = `沒有套用 ${f.name}：${errs.slice(0, 3).join('；')}${errs.length > 3 ? `……共 ${errs.length} 項` : ''}`;
+        $('importMsg').style.color = '#e66';
+        return;
+      }
+      const id = `local-${++localCount}`;
+      presets[id] = json;
+      const o = document.createElement('option'); o.value = id; o.textContent = `本機：${json.name?.zh || f.name}（第 ${json.floor} 層）`; sel.appendChild(o);
+      $('importMsg').textContent = `已套用 ${f.name}`;
+      $('importMsg').style.color = '';
+      selectPreset(id);
+    });
     function setFogSpec(spec) {
       const ok = !spec || parseFogSpec(spec);
       fogSpec = ok ? (spec || '') : fogSpec;
@@ -834,7 +871,8 @@
     function urlState() {
       const q = new URLSearchParams();
       const id = sel.value, r1 = (x) => String(Math.round(x * 10) / 10);
-      if (presetIds.includes(id)) q.set('preset', id); else q.set('floor', String(Number(id.slice(6))));
+      if (presetIds.includes(id)) q.set('preset', id); else q.set('floor', String(presets[id].floor));   // (an imported file reloads as its floor's defaults)
+      if ($('skyView').value !== 'both') q.set('sv', $('skyView').value);
       if (!clock.following) { q.set('t', fmtT(clock.ms)); if (speed) q.set('sp', String(speed)); }
       q.set('view', ctl.view);
       // a load measurement stays in the URL, so reloading the page measures again (a warm shader cache)
@@ -894,9 +932,9 @@
     let fpsFrames = 0, fpsTime = 0, fps = 0, hudTime = 0;
     function moodFor(el) { return el < 12 && el > -8 ? (sky.state.lit.sun.az < 180 ? 'dawn' : 'dusk') : 'afternoon'; }
     function frame() {
-      const dt = Math.min(timer.getDelta(), 0.05);
+      const realDt = timer.getDelta(), dt = Math.min(realDt, 0.05);   // animation steps are capped; the fps count is not
       renderFrame(dt);
-      fpsFrames++; fpsTime += dt; hudTime += dt;
+      fpsFrames++; fpsTime += realDt; hudTime += dt;
       if (fpsTime >= 0.5) { fps = fpsFrames / fpsTime; fpsFrames = 0; fpsTime = 0; $('fps').textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} draws`; }
       if (hudTime > 0.2) { hudTime = 0; updateHud(); }
       urlTimer += dt; if (urlTimer > 1) { urlTimer = 0; syncUrl(); }
