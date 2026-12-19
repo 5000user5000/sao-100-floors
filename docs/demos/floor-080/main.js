@@ -1534,6 +1534,8 @@ function syncTouchInteract(kind) {
 addEventListener("keydown", (e) => {
   if (document.querySelector(".sao-ls-overlay") || e.target?.tagName === "INPUT" || e.target?.tagName === "TEXTAREA" || e.target?.isContentEditable) return;
   if (e.isComposing || e.keyCode === 229) return; // 輸入法組字中
+  // 按住的鍵被清掉後（失焦、解除鎖定），瀏覽器可能還在送同一個鍵的自動重複；要放開再按才算
+  if (e.repeat && !keys[e.code]) return;
   stopHeroBreathing();
   if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
     resetShotFovOnUserMove();
