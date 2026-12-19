@@ -61,8 +61,15 @@ function serialize(floors) {
  * @param {string} [options.key] 儲存鍵前綴，預設 STORAGE_KEY。
  * @param {boolean} [options.readOnly] 為 true 時讀取但永不寫入（測試、預覽用）。
  */
-export function createExploration({ storage = globalThis.localStorage ?? null, key = STORAGE_KEY, readOnly = false } = {}) {
+export function createExploration(options = {}) {
+  const { key = STORAGE_KEY, readOnly = false } = options;
   let floors = {}, status = 'empty', warning = '';
+  let storage = null;
+  if ('storage' in options && options.storage !== undefined) storage = options.storage;
+  else {
+    // 瀏覽器停用儲存空間時，讀 localStorage 本身就會丟 SecurityError：改為只存在記憶體。
+    try { storage = globalThis.localStorage ?? null; } catch { warning = '瀏覽器停用儲存空間，本次進度不會保存'; }
+  }
   if (storage) {
     try {
       const result = load(storage, key);
@@ -78,13 +85,17 @@ export function createExploration({ storage = globalThis.localStorage ?? null, k
   const listeners = new Set();
   const has = (floor, kind, id) => Boolean(floors[checkFloor(floor)]?.[kind].has(id));
 
-  // 只新增自己的鍵，不讀也不改寫其他紀錄。
-  function save(floorKey, kind, ids) {
-    if (readOnly || !storage || status === 'unusable') return false;
+  // 已記在記憶體、但尚未存妥的鍵。寫入失敗時留在這裡，下次任何新增或 flush() 時再試。
+  const pending = new Set();
+  const writable = () => !readOnly && storage && status !== 'unusable';
+  // 只新增自己的鍵，不讀也不改寫其他紀錄。每筆寫成功才從 pending 移除；中途失敗時其餘留待重試。
+  function flush() {
+    if (!writable() || !pending.size) return !pending.size;
     try {
       if (storage.getItem(key) === null) storage.setItem(key, JSON.stringify({ version: VERSION }));
-      for (const id of ids) storage.setItem(`${key}/${floorKey}/${kind}/${id}`, '1');
+      for (const name of [...pending]) { storage.setItem(name, '1'); pending.delete(name); }
       status = 'ok';
+      warning = '';
       return true;
     } catch {
       warning = '本次探索紀錄未保存';
@@ -98,10 +109,11 @@ export function createExploration({ storage = globalThis.localStorage ?? null, k
     for (const id of list) checkId(id);
     const record = floors[floorKey] ?? emptyRecord();
     const fresh = [...new Set(list)].filter(id => !record[kind].has(id));
-    if (!fresh.length) return false;
+    if (!fresh.length) { flush(); return false; }
     floors[floorKey] = record;
     for (const id of fresh) record[kind].add(id);
-    save(floorKey, kind, fresh);
+    if (writable()) for (const id of fresh) pending.add(`${key}/${floorKey}/${kind}/${id}`);
+    flush();
     for (const fn of listeners) fn({ floor, kind, ids: fresh });
     return true;
   }
@@ -109,6 +121,10 @@ export function createExploration({ storage = globalThis.localStorage ?? null, k
   return {
     get status() { return status; },
     get warning() { return warning; },
+    /** 已在記憶體、尚未存妥的筆數。0 代表全部已保存（或本來就不保存）。商店交付請以此判斷。 */
+    get unsaved() { return pending.size; },
+    /** 重試保存尚未存妥的紀錄。回傳是否已全部存妥。 */
+    flush,
     /** 首次進入某層：只點亮主城（轉移門所在區域）。已有紀錄時不變。 */
     enterFloor(floor, hub) { return add(floor, 'visited', hub); },
     /** 親自走進某區域。回傳是否為新紀錄。 */

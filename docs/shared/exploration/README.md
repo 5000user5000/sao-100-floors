@@ -35,6 +35,7 @@ const off = map.onChange(({floor, kind, ids}) => redraw());
 | `.enterFloor(floor, hub)`、`.visit(floor, zone)`、`.walk(floor, route)`、`.chart(floor, zones)` | 新增紀錄，回傳是否有新的 |
 | `.level(floor, zone)`、`.walked(floor, route)`、`.canTravel(floor, zone)`、`.known(floor)` | 查詢 |
 | `.status`、`.warning` | `empty`／`ok`／`unusable`；無法讀寫時給玩家看的說明 |
+| `.unsaved`、`.flush()` | 已在記憶體但尚未存妥的筆數；`flush()` 重試保存，回傳是否全部存妥。之後任何新增也會順便重試 |
 | `.onChange(fn)`、`.exportJSON()` | 通知與匯出 |
 | `STORAGE_KEY`、`VERSION` | `aincrad-exploration.v1`、`1` |
 
@@ -43,6 +44,8 @@ const off = map.onChange(({floor, kind, ids}) => redraw());
 - 分筆紀錄：每筆一個鍵 `aincrad-exploration.v1/<樓層>/<種類>/<ID>` = `'1'`，版本記在 `aincrad-exploration.v1` = `{"version":1}`。寫入只新增自己的鍵，從不讀取後改寫整份資料，兩個分頁交錯寫入不會互相覆蓋。
 - 毀損、未知版本或任何一筆鍵名不合規（樓層限 `001`–`100`、種類限三種、ID 規則同上、值須為 `'1'`）：`status` 為 `unusable`，保留原值、之後所有操作都不寫入，本次進度只在記憶體。
 - 批次（如 `chart(floor, [...])`）先驗證整批，任一筆不合法就丟錯，記憶體、存檔與通知都不變。
+- 寫入中途失敗（如容量滿）時，記憶體與通知照常更新，未寫成功的筆留在 `unsaved`，恢復可寫後 `flush()` 或下一次新增會補寫。
+- 未傳 `storage` 時才讀 `globalThis.localStorage`；瀏覽器停用儲存空間而丟錯時，改為只存在記憶體並給 `warning`。顯式傳 `null` 同樣只存在記憶體。
 - 只寫自己的鍵，不碰 `sao_save_state` 與各層鍵。#386 的共用存檔定案後，可把 `exportJSON()` 的內容放進共用存檔的對應欄位，或傳入相容的 `storage` 轉接。
 - 測試請傳隔離的 `storage` 或 `readOnly:true`。
 

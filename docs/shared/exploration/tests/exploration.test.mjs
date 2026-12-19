@@ -170,3 +170,51 @@ test('只在有新增時通知，ID 與樓層會檢查', () => {
   assert.throws(() => map.visit(0, 'x'), RangeError);
   assert.throws(() => map.visit(F, 'Bad Id'), TypeError);
 });
+
+test('批次購圖中途寫入失敗：記為未存妥，恢復可寫後重試，重開讀得到兩區', () => {
+  const storage = memory();
+  const map = createExploration({ storage });
+  const setItem = storage.setItem;
+  storage.setItem = (k, v) => { if (k.endsWith('/charted/b')) throw new Error('QuotaExceededError'); setItem(k, v); };
+  assert.equal(map.chart(F, ['a', 'b']), true);
+  assert.equal(map.level(F, 'b'), 'charted');
+  assert.equal(map.unsaved, 1);
+  assert.ok(map.warning);
+  assert.equal(createExploration({ storage }).level(F, 'b'), 'hidden');
+  assert.equal(map.flush(), false);                    // 仍不可寫：保留待重試
+  assert.equal(map.unsaved, 1);
+  storage.setItem = setItem;                            // 恢復可寫
+  assert.equal(map.chart(F, ['b']), false);             // 已有紀錄，但會順便補寫
+  assert.equal(map.unsaved, 0);
+  assert.equal(map.warning, '');
+  const reopened = createExploration({ storage });
+  assert.equal(reopened.level(F, 'a'), 'charted');
+  assert.equal(reopened.level(F, 'b'), 'charted');
+});
+
+test('flush() 可直接重試未存妥的紀錄', () => {
+  const storage = memory();
+  const map = createExploration({ storage });
+  const setItem = storage.setItem;
+  storage.setItem = () => { throw new Error('QuotaExceededError'); };
+  map.chart(F, ['a', 'b']);
+  assert.equal(map.unsaved, 2);
+  storage.setItem = setItem;
+  assert.equal(map.flush(), true);
+  assert.deepEqual(createExploration({ storage }).known(F).charted, ['a', 'b']);
+});
+
+test('localStorage 被禁用（getter 丟 SecurityError）時仍可建立，只存在記憶體並警告', () => {
+  const desc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { const e = new Error('denied'); e.name = 'SecurityError'; throw e; } });
+  try {
+    const map = createExploration();
+    assert.ok(map.warning);
+    assert.equal(map.visit(F, 'a'), true);
+    assert.equal(map.canTravel(F, 'a'), true);
+    assert.equal(map.unsaved, 0);
+    assert.equal(createExploration({ storage: null }).warning, '');   // 顯式 null 不讀 localStorage
+  } finally {
+    if (desc) Object.defineProperty(globalThis, 'localStorage', desc); else delete globalThis.localStorage;
+  }
+});
