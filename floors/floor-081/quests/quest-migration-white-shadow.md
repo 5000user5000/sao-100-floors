@@ -6,7 +6,7 @@ human_curator: "@KevinSinceVol1"
 quest_type: "支線"
 world_flags_read:
   -  herd_affinity
-  world_flags_set:
+world_flags_set:
   - herd_affinity_side
 ---
 
