@@ -7,7 +7,7 @@
     "zh": "（範例）第 68 層・永夜血月",
     "en": "(sample) Floor 68 · Eternal night, blood moon"
   },
-  "notes": "Sample only (floor unclaimed). Act VII 'blood-coloured twilight' taken to its end: the dome is locked at midnight and projects a swollen dark-red full moon. The real sky past the rim keeps the tower clock, so at noon the rim shows daylight — the dome is a simulation, never a spell.",
+  "notes": "Sample. Floor 68's draft refers to this sample in its environment.yaml; the floor keeper decides the final sky. Act VII 'blood-coloured twilight' taken to its end: the dome is locked at midnight and projects a swollen dark-red full moon. The real sky past the rim keeps the tower clock, so at noon the rim shows daylight — the dome is a simulation, never a spell.",
   "time": {
     "lock": "midnight"
   },

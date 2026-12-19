@@ -27,7 +27,7 @@ TITLE_OVERRIDES = {
 SHARED_META = {
     "demos/sky-lab/index.html": (
         "Sky Lab 全塔共用天空實驗室 — JST 塔鐘與 BSC5 星表",
-        "SAO 100 Floors 全塔共用天空 v0.2 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。",
+        "SAO 100 Floors 全塔共用天空 v0.3 互動預覽：JST 現實塔鐘、真實太陽月亮相位、BSC5 星表與各樓層天空預設即時切換。",
     ),
     "shared/avatar/index.html": (
         "Kirito Multi-Form 3D Avatar Lab v2.0.0 — 71 動作庫與 8 款兵器",

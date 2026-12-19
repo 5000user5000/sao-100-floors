@@ -102,3 +102,22 @@ jobs:
         run: node --test "docs/shared/stats/tests/*.test.mjs"
       - name: Type-check the stats declarations (strict)
         run: npx --yes --package typescript@7.1.2 tsc --noEmit --strict --module nodenext --moduleResolution nodenext --target es2022 docs/shared/stats/stats-core.d.ts docs/shared/stats/legacy.d.ts
+
+  shared-sky:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Shared sky numeric tests (sun, moon, NASA eclipses, floor stack, wind)
+        run: node scripts/test_sky_core.mjs
+      - name: Dome heights table (the Pages deploy rebuilds it, so out of date is only a warning)
+        run: python scripts/build_sky_dome_heights.py --warn
