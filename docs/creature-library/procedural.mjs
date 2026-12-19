@@ -124,6 +124,9 @@ export function procedural() {
   group('001', 'town-world.js', null, 'for (const d of this._doves)', [
     ['dove', '廣場白鴿', 'const doveMat =', '雙三角翼面，沿廣場上空盤旋', '程式動作'],
   ])
+  group('003', 'world.js', null, 'if (!muffled) for (const s of spiders)', [
+    ['spider', '鐘聲引誘的蜘蛛', 'const spiderMat =', '場景生物，七隻共用造型。聽距內的鐘響會改變移動目標和步速，未確認戰鬥能力。'],
+  ])
   group('020', '3d.html', null, 'function updateBoss(dt)', [
     ['warden', '守晷者', 'bossGroup=new THREE.Group()', '3D 場景的旋轉刃臂、過載與核心曝露'],
   ])

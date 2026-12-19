@@ -1393,6 +1393,28 @@
     "license": "跨層使用待核對"
   },
   {
+    "id": "proc_003_spider",
+    "name": "鐘聲引誘的蜘蛛",
+    "ranges": [
+      "003"
+    ],
+    "stage": "程式行為",
+    "note": "場景生物，七隻共用造型。聽距內的鐘響會改變移動目標和步速，未確認戰鬥能力。",
+    "sources": [
+      {
+        "path": "demos/floor-003/world.js",
+        "line": 235,
+        "anchor": "const spiderMat ="
+      },
+      {
+        "path": "demos/floor-003/world.js",
+        "line": 474,
+        "anchor": "if (!muffled) for (const s of spiders)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
     "id": "proc_020_warden",
     "name": "守晷者",
     "ranges": [
