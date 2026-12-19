@@ -5,6 +5,8 @@
 import { readFileSync } from 'node:fs';
 import { createTerrainField, seededRng, OUTER_HOUSES, RING_STALLS, ALLEYS } from '../terrain.js';
 import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scenery.js';
+import { createCasino } from '../casino.js';
+import { CITY2_BUILDINGS, CITY2_ROAD, city2RoadInfo, inSecondCityWalkable, secondCityHeightAt, MAIN_PORTAL, CITY2_PORTAL, MAIN_PORT, CITY2_PORT, CITY2_STAIRS, CITY2_SEED, city2StairInfo, city2LayoutData } from '../second-city.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -136,8 +138,8 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('map plan svg single source', src('floor-007-plan.svg').includes('viewBox="-450 -450 900 900"')
     && src('floor-007-plan-en.svg').includes('viewBox="-450 -450 900 900"')
     && indexSrc.includes("'./floor-007-plan.svg'") && indexSrc.includes("'./floor-007-plan-en.svg'")
-    && blockout.pois.length === 9
-    && blockout.pois.some((q) => q.name === '第二城預留區' && q.provisional && q.x === 255 && q.z === -205));
+    && blockout.pois.length === 11
+    && blockout.pois.some((q) => q.name === '第二城' && !q.provisional && q.x === 255 && q.z === -205));
   check('bud hare lazy eco-gated', src('bud-hare.js').includes("count: 2")
     && src('bud-hare.js').includes('../../creature-library/kit/install.mjs')
     && indexSrc.includes('buildBudHares(scene, { eco: ecoMode'));
@@ -218,5 +220,88 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
     && indexSrc.includes('ALLEYS.mainSouthZ') && indexSrc.includes('GRADE'));
 }
 
+// 13) 第二城：40 棟避盤山路、入口淨空、BFS 主城→第二城連通
+{
+  check('second city buildings 40', CITY2_BUILDINGS.length === 40, `n=${CITY2_BUILDINGS.length}`);
+  const worst = Math.min(...CITY2_BUILDINGS.map((b) => city2RoadInfo(b.x, b.z).d - Math.hypot(b.w, b.d) / 2));
+  check('second city buildings clear of road', worst > 1.5, `worst clearance=${worst.toFixed(2)}m`);
+  check('second city entrance clear', CITY2_BUILDINGS.every((b) => Math.hypot(b.x - 248, b.z + 142) > 12));
+  const blocked = (x, z) => CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + .7 && Math.abs(z - b.z) < b.d / 2 + .7);
+  const walk = (x, z) => (Math.hypot(x, z) <= 113 || inSecondCityWalkable(x, z)) && !blocked(x, z);
+  const seen = new Set(['80,-80']), q = [[80, -80]];
+  while (q.length) { const [x, z] = q.pop();
+    for (const [dx, dz] of [[4,0],[-4,0],[0,4],[0,-4]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+      if (!seen.has(k) && walk(nx, nz)) { seen.add(k); q.push([nx, nz]); } } }
+  const near = (tx, tz) => [...seen].some((k) => { const [x, z] = k.split(',').map(Number); return Math.hypot(x - tx, z - tz) < 9; });
+  check('BFS main->harbour->residential->lookout', near(248, -142) && near(255, -205) && near(255, -250), `cells=${seen.size}`);
+  check('second city heights tiers', secondCityHeightAt(255, -250) > 24 && secondCityHeightAt(248, -142) > 8);
+}
+// 14) 傳送門：兩端存在、落點淨空、出生點淨空
+{
+  const clear = (x, z) => !CITY2_BUILDINGS.some((b) => Math.abs(x - b.x) < b.w / 2 + 1 && Math.abs(z - b.z) < b.d / 2 + 1);
+  check('portals exist in index', indexSrc.includes('MAIN_PORTAL') && indexSrc.includes('CITY2_PORTAL')
+    && indexSrc.includes('Portal to Second City') && indexSrc.includes('Portal to Spawn'));
+  check('portal landings clear', clear(...CITY2_PORTAL.landing) && inSecondCityWalkable(...CITY2_PORTAL.landing));
+  check('spawn clear of portal', Math.hypot(MAIN_PORTAL.x - 0, MAIN_PORTAL.z - 58) > 5
+    && Math.hypot(MAIN_PORTAL.landing[0], MAIN_PORTAL.landing[1] - 58) > 3);
+}
+// 15) 港口渡船：碼頭可達、落點淨空、船不壓道路
+{
+  const blockout = JSON.parse(src('blockout.json'));
+  check('ports in blockout', blockout.pois.some((q) => q.name === '主城港口')
+    && blockout.pois.some((q) => q.name === '第二城港口'));
+  check('ferry labels bilingual', indexSrc.includes('Ferry to Second City Port') && indexSrc.includes('Ferry to Main Port'));
+  check('main pier reachable (r<113)', Math.hypot(MAIN_PORT.x, MAIN_PORT.z) < 113);
+  check('city port landing walkable+clear', inSecondCityWalkable(...CITY2_PORT.landing)
+    && !CITY2_BUILDINGS.some((b) => Math.hypot(b.x - CITY2_PORT.landing[0], b.z - CITY2_PORT.landing[1]) < 8));
+  check('boats clear of road', city2RoadInfo(...CITY2_PORT.boat).d > 12 && Math.hypot(MAIN_PORT.boat[0], MAIN_PORT.boat[1] - 58) > 12);
+}
+// 16) 階梯：台階連續、heightAt 對齊台階面、blockout 同資料源
+{
+  let continuous = true, aligned = true;
+  for (const r of CITY2_STAIRS) {
+    let prev = null;
+    for (let i = 0; i <= 240; i++) {
+      const t = i / 240, x = r.from[0] + (r.to[0] - r.from[0]) * t, z = r.from[1] + (r.to[1] - r.from[1]) * t;
+      const info = city2StairInfo(x, z);
+      if (!info) { continuous = false; break; }
+      // 路線自身台階連續（交叉口以最近路線計，不假裝兩路線同高）
+      const rawY = r.from[2] + (r.to[2] - r.from[2]) * t;
+      const routeY = r.from[2] + Math.floor((rawY - r.from[2]) / r.stepH) * r.stepH;
+      if (prev !== null && Math.abs(routeY - prev) > r.stepH + 1e-9) continuous = false;
+      if (info.route.id === r.id && Math.abs(secondCityHeightAt(x, z) - info.y) > 1e-9) aligned = false;
+      prev = routeY;
+    }
+  }
+  check('stairs continuous steps', continuous);
+  check('heightAt aligns stair treads', aligned);
+  const blockout = JSON.parse(src('blockout.json'));
+  check('blockout stairs same source', blockout.secondCity?.seed === CITY2_SEED
+    && blockout.secondCity.stairs.length === CITY2_STAIRS.length
+    && blockout.secondCity.stairs.every((q, i) => q.id === CITY2_STAIRS[i].id
+      && q.from.join() === CITY2_STAIRS[i].from.join() && q.to.join() === CITY2_STAIRS[i].to.join()));
+  check('stepRise <= 0.2', CITY2_STAIRS.every((r) => {
+    const n = Math.max(2, Math.ceil(Math.abs(r.to[2] - r.from[2]) / 0.2),
+      Math.round(Math.hypot(r.to[0] - r.from[0], r.to[1] - r.from[1]) / 0.95));
+    return r.stepH <= 0.2 && Math.abs(r.to[2] - r.from[2]) / n <= 0.2 + 1e-9;
+  }));
+  check('stairs calls budget 1 instanced', (src('second-city.js').match(/stepIM/g) || []).length >= 2
+    && (src('second-city.js').match(/new THREE\.InstancedMesh\(new THREE\.BoxGeometry\(1, \.34, 1\)/g) || []).length === 1);
+  check('layout data decoupled', city2LayoutData().seed === CITY2_SEED
+    && city2LayoutData().buildings.length === 40);
+}
+// 17) 經濟：hidden 商品擋、playTide 單注上限 100、可達籌碼計算、勞務日上限
+{
+  let chips = 500; const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  const c = createCasino({ getChips: () => chips, onChips: (d) => { chips += d; }, storage, rng: () => 0.1 });
+  check('buyGear blocks hidden', c.buyGear('cloak_tribra').ok === false && chips === 500);
+  check('playTide single bet cap 100', c.playTide('ping', 101).ok === false && chips === 500);
+  c.unlockClaim('tutorial'); c.unlockClaim('chamber'); c.unlockClaim('life');
+  check('reachable deterministic computed 700', c.getState().reachableDeterministic === 700);
+  const l1 = c.claimLabour(), l2 = c.claimLabour();
+  check('labour 300/day cap', l1.ok && l1.amount === 300 && chips === 800 && l2.ok === false
+    && c.getState().labourClaimedToday === true);
+}
 console.log(`failed=${failed}`);
 process.exit(failed ? 1 : 0);
