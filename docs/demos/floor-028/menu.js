@@ -3,7 +3,7 @@
 // 樣式來自 ../floor-001/interface.css（index.html 以 <link> 引用）；技能頁直接用第 1 層的 createPractice。
 // 用與 town-ui.js 相同的 URL（含 ?v=）import，確保與 palette.js 共用同一份模組實例（快捷欄配置才會同步）。
 import { LANG, LANGS, LANG_NAME, setLang } from './i18n.js';
-import { QUALITY, setQuality } from './quality.js';
+import { QUALITY, QUALITIES, QUALITY_NAMES, needsReload, setQuality } from './quality.js';
 import { createPractice } from '../floor-001/practice.js?v=2';
 
 const $ = (id) => document.getElementById(id);
@@ -84,8 +84,8 @@ export function createMenu(opts) {
     if (id === 'settings') {
       return `<div class="row lang" data-i18n-skip><span>🌐 語言 Language</span><span class="langs">${LANGS.map((l) =>
           `<button data-action="lang-${l}" aria-pressed="${l === LANG}" lang="${l === 'zh' ? 'zh-Hant' : l}">${LANG_NAME[l]}</button>`).join('')}</span></div>
-        <div class="row lang"><span>🖥 畫質</span><span class="langs">${[['high', '標準'], ['low', '低畫質']].map(([q, n]) =>
-          `<button data-action="q-${q}" aria-pressed="${q === QUALITY}">${n}</button>`).join('')}</span></div>
+        <div class="row lang"><span>🖥 畫質</span><span class="langs">${QUALITIES.map((q) =>
+          `<button data-action="q-${q}" aria-pressed="${q === QUALITY}">${QUALITY_NAMES[q]}</button>`).join('')}</span></div>
         ${toggle('muted', '靜音', opts.prefs.muted)}
         ${toggle('info', '顯示數值來源表', opts.prefs.info)}
         ${row('restart', '重新開始', '路標、計時與狼群全部重置', 'seal')}
@@ -168,8 +168,9 @@ export function createMenu(opts) {
     if (action.startsWith('q-')) {
       const q = action.slice(2);
       if (q === QUALITY) return;
-      return question(q === 'low' ? '切換成低畫質並重新載入？' : '切換成標準畫質並重新載入？',
-        q === 'low' ? '降低解析度、陰影、草量、視距與粒子；回到上次在旅店休息時的進度。' : '恢復完整的解析度、陰影、草量、視距與後製；回到上次在旅店休息時的進度。', () => setQuality(q));
+      if (!needsReload(q)) { setQuality(q); return show('settings', true); }   // 自動↔精細：只換解析度，即時生效
+      return question(q === 'smooth' ? '切換成流暢畫質並重新載入？' : '離開流暢畫質並重新載入？',
+        q === 'smooth' ? '降低解析度、陰影、草量、視距與粒子；回到上次在旅店休息時的進度。' : '恢復完整的解析度、陰影、草量、視距與後製；回到上次在旅店休息時的進度。', () => setQuality(q));
     }
     if (action === 'restart') return question('重新開始？', '路標、計時、HP 與狼群都會重置。', () => { close(); opts.onRestart(); });
     if (action === 'home') return question('返回百層觀測塔？', '本頁的試玩進度不會保留。', () => location.assign('../../'));

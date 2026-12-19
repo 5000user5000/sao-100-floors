@@ -2,7 +2,8 @@
 // AI-assisted（Claude），human_curator: @clktease。
 // 共用模組一律以相對路徑 import，不複製進本樓層資料夾（CONTRIBUTING.md 3D Demo 紅線第 4 條）。
 import { LANG, LANG_NAME } from './i18n.js';
-import { LOW, Q } from './quality.js';
+import { LOW, Q, bindBudget } from './quality.js';
+import { createBudget } from '../floor-001/frame-budget.js?v=1';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
@@ -60,9 +61,7 @@ const $ = (id) => document.getElementById(id) || NO_EL;
 
 // ---------------- 渲染器、場景、相機 ----------------
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-// 低畫質（quality.js）：解析度 ×0.75（以 1 倍螢幕為上限）、陰影貼圖 1024 與較小範圍、不跑後製、視距 420 m
-renderer.setPixelRatio(LOW ? Math.min(devicePixelRatio, 1) * Q.pixelRatio : Math.min(devicePixelRatio, 1.5));
-renderer.setSize(innerWidth, innerHeight);
+renderer.setSize(innerWidth, innerHeight, false);   // 畫布 CSS 由 style.css 撐滿視窗；渲染解析度（像素比）由下方第 1 層的 createBudget 管：自動／精細／流暢
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
@@ -82,6 +81,9 @@ scene.background = CLEAR_FOG.clone();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, Q.far);
 const fitFov = () => { camera.fov = camera.aspect < 1 ? 76 : 60; };
 fitFov(); camera.updateProjectionMatrix();
+// 畫質（quality.js，沿用第 1 層三檔）：解析度交給第 1 層 frame-budget.js；流暢另外不跑後製、陰影 1024、視距 420 m 等
+const budget = createBudget(renderer, (w, h) => { camera.aspect = w / h; fitFov(); camera.updateProjectionMatrix(); });
+bindBudget(budget);
 const pipeline = Q.post ? createAincradCinemaPipeline(renderer, camera) : null; // 不支援 WebGL2 時回傳 null → 直接 renderer.render
 // 色調映射由共用管線的合成 pass 負責（它算圖時會關掉 renderer 的 toneMapping）；只有退回直接算圖時才用 ACES
 if (!pipeline) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
@@ -2098,6 +2100,7 @@ function frame() {
   updateBgm(dt);
   if (LOW) renderer.shadowMap.needsUpdate = (++shadowTick & 1) === 0;   // 低畫質：陰影隔一格更新（陰影 pass 的 draw call 減半）
   if (pipeline) pipeline.render(scene, camera); else renderer.render(scene, camera);
+  if (!S.blocked && view.mode === 'walk' && !document.hidden) budget.sample(performance.now()); else budget.reset();   // 自動檔：連續偏慢就降解析度
   updateHUD();
   if (!hallMode) drawMinimap();
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').className = ''; }
@@ -2106,10 +2109,6 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; fitFov(); camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
 window.__f028 = { renderer, bridges: bridgesBuilt, inn, hq, shops, forest, animals, cave, caveGo, poi, CRAFTSHOP: SHOP, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };

@@ -1163,4 +1163,9 @@ export default {
   "切換成標準畫質並重新載入？": "Switch to standard graphics and reload?",
   "降低解析度、陰影、草量、視距與粒子；回到上次在旅店休息時的進度。": "Lowers resolution, shadows, grass, view distance and particles. You'll return to your last rest at the inn.",
   "恢復完整的解析度、陰影、草量、視距與後製；回到上次在旅店休息時的進度。": "Restores full resolution, shadows, grass, view distance and post-processing. You'll return to your last rest at the inn.",
+  "自動": "Auto",
+  "精細": "Detail",
+  "流暢": "Smooth",
+  "切換成流暢畫質並重新載入？": "Switch to Smooth graphics and reload?",
+  "離開流暢畫質並重新載入？": "Leave Smooth graphics and reload?",
 };

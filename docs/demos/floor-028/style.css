@@ -1,6 +1,6 @@
 /* 第 028 層共用樣式：index.html（狼之原）與 boss.html（狼王的大廳）都引用。AI-assisted（Claude），human_curator: @clktease。 */
 html,body{margin:0;height:100%;overflow:hidden;background:#1a1f22;color:#e8ecef;font-family:"Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif}
-#app canvas{display:block;touch-action:none}
+#app canvas{display:block;touch-action:none;position:fixed;inset:0;width:100vw;height:100vh}
 .box{position:absolute;background:rgba(14,18,22,.78);border:1px solid rgba(170,190,200,.28);border-radius:8px;padding:10px 13px;font-size:13px;line-height:1.6;backdrop-filter:blur(3px)}
 b,.gold{color:#ffd27a}
 .badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;background:#b4531b;color:#fff;font-size:11px;vertical-align:2px}
