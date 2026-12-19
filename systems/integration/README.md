@@ -37,6 +37,7 @@ status: integration_guide
 |S15|作者手寫任務的進度、日誌與一次性獎勵|可用|docs/shared/quest-log/README.md docs/shared/quest-log/quest-log.js#createQuestLog,defineQuests docs/shared/quest-log/example-floor-024.js#floor024Quests|
 |S16|角色數值、負重、體力、耐久、異常狀態|可用|systems/stats/stats-rules.yaml systems/stats/stats.schema.json systems/stats/README.md rfcs/0010-character-stats-and-stamina.md docs/shared/stats/README.md docs/shared/stats/stats-rules.json docs/shared/stats/stats-core.js#ACTION_IDS,SPEND_ACTIONS,hpMax,strRequired,deriveStats,moveSpeed,actionCost,explainAction,canAct,spend,staminaTick,skillTiming,zeroPolicy,applyWear,repairItem,damageMultFromDurability,armsBlastWear docs/shared/stats/stats-core.d.ts docs/shared/stats/legacy.js#withRules,fromLegacy,LEGACY_PROFILES docs/shared/stats/legacy.d.ts|
 |S17|採集、配方、生活技能熟練度與使用物品|可用|docs/shared/life-skills/README.md docs/shared/life-skills/life-skills.js#createLifeSkills,createGathering,createRecipes,createProficiency,createItemUse,createInventory|
+|S19|NPC 商店買賣、庫存補貨、報價與收購|可用|docs/shared/shop/README.md docs/shared/shop/shop.js#createShop,DEFAULT_SELL_RATIO|
 |S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
@@ -165,6 +166,9 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 常數只改 `systems/stats/stats-rules.yaml`，再執行 `python scripts/build_stats_rules.py` 產生 `docs/shared/stats/stats-rules.json`。樓層讀 JSON，import `docs/shared/stats/stats-core.js` 的具名匯出（純 ES module，不碰 DOM、Three.js，沒有全域狀態，不需要初始化或清理）。舊 demo 可用 `legacy.js` 的 `fromLegacy(rules, profile)` 保留原本的 HP、體力或耐久數字，再逐項換成共用規則。沒有自由配點：`deriveStats()` 只收等級，收到 `str`／`agi` 會丟錯。`spend()` 只收一次性動作，疾跑與攀爬交給 `staminaTick()`；HUD 要顯示能不能做、拒絕原因和剩餘 SP 時用 `explainAction()`，與實際扣款同一套判定。破防等有持續時間的狀態由樓層依 `duration_s` 計時，`docs/shared/stats/README.md` 有範例。替代路徑：不接模組時，依 RFC §2 和 YAML 的數字自行實作，並以 `stats.schema.json` 的 `$defs` 核對物品與存檔欄位。
 
 驗證：`python scripts/build_stats_rules.py --check`、`python scripts/test_build_stats_rules.py`、`node --test "docs/shared/stats/tests/*.test.mjs"`；改了型別宣告時另跑 `tsc --noEmit --strict` 編譯 `stats-core.d.ts` 與 `legacy.d.ts`（指令見 `docs/shared/stats/README.md`）；物品 frontmatter 用 `python scripts/validate_item_stats.py`（只發警告）。樓層實測：Lv.1 HP 342、Lv.78 HP 14,500；超載時不能閃避或疾跑；SP 歸零進入力竭，攀爬與疾跑在同一幀停止；破防 1.1 秒內只能說話；探索模式耐久歸零是損壞可修、鐵人模式碎裂。失敗時：`--check` 不同步、`deriveStats()` 丟錯、或數字跟 YAML 不符，先確認 JSON 已重建、沒有傳入舊的配點欄位。
+
+### S19　商店與收購
+有 NPC 商店、攤位或收購時查 `shared/shop/README.md`。依 [#411](https://github.com/waterdolphinkiller/sao-100-floors/issues/411) 與 [#410](https://github.com/waterdolphinkiller/sao-100-floors/issues/410) 製作的第一版，可選用，不含畫面與樓層資料。`createShop({id,shelf,restock,sellRatio,basePrice,isKey,buyBackBudget,now,wallet,inventory,persist})` 建立一間店，`quote` 報價不動背包，`buy`／`sell` 全部檢查通過才成交，同一 `txId` 只成交一次，`persist` 失敗整筆還原。收購價為基準價乘倍率（預設 0.5），關鍵物品拒收。補貨依注入時間按日或固定間隔，讀檔不補滿。#386 定案前不寫入共用存檔。驗兩攤搶最後一瓶、連按、寫檔失敗、0.4／0.6 倍率報價，執行 `node --test docs/shared/shop/tests/*.test.mjs`。
 
 ## 3　沿功能查漏，沒有共用程式也要核對資料契約
 
