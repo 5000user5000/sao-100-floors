@@ -3,6 +3,12 @@
 
 const VERSION = 1;
 
+/** 數量必須是正的安全整數。 */
+export const isQty = (n) => Number.isSafeInteger(n) && n > 0;
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isNumMap = (v, ok) => isObj(v) && Object.values(v).every(ok);
+const isNonNeg = (n) => Number.isFinite(n) && n >= 0;
+
 /** 熟練度：按種類分開累計。levelXp(level) 為升到下一級所需經驗。 */
 export function createProficiency({ levelXp = (lv) => 10 * lv } = {}) {
   let xp = {};
@@ -29,9 +35,14 @@ export function createInventory(initial = {}) {
   let items = { ...initial };
   return {
     count: (id) => items[id] || 0,
-    add(id, n = 1) { items[id] = (items[id] || 0) + n; },
+    /** 數量不是正安全整數、或加總超出安全整數時拒絕，回傳 false 且不改動。 */
+    add(id, n = 1) {
+      if (!id || !isQty(n) || !Number.isSafeInteger((items[id] || 0) + n)) return false;
+      items[id] = (items[id] || 0) + n;
+      return true;
+    },
     remove(id, n = 1) {
-      if ((items[id] || 0) < n) return false;
+      if (!id || !isQty(n) || (items[id] || 0) < n) return false;
       items[id] -= n;
       if (!items[id]) delete items[id];
       return true;
@@ -85,8 +96,8 @@ export function createGathering({ nodes = [], now, hour = () => 12, inventory, p
       const def = defs.get(active.nodeId);
       active = null;
       if (!inHours(hour(), def.hours)) return { ok: false, reason: 'closed' };
-      const amount = def.amount || 1;
-      inventory.add(def.item, amount);
+      const amount = def.amount ?? 1;
+      if (!inventory.add(def.item, amount)) return { ok: false, reason: 'bad-amount' };
       proficiency?.add('gather', def.xp ?? 1);
       readyAt[def.id] = now() + (def.respawnMs || 0);
       return { ok: true, item: def.item, amount };
@@ -102,22 +113,28 @@ export function createGathering({ nodes = [], now, hour = () => 12, inventory, p
  */
 export function createRecipes({ recipes = [], inventory, proficiency }) {
   const defs = new Map(recipes.map((r) => [r.id, r]));
+  // 投入與產出數量都必須是正安全整數，否則整筆拒絕（避免負數投入憑空增加材料）。
+  const validRecipe = (r) => isObj(r.inputs) && Object.keys(r.inputs).length > 0
+    && Object.values(r.inputs).every(isQty)
+    && isObj(r.output) && !!r.output.item && isQty(r.output.amount ?? 1);
   const missing = (r) => Object.entries(r.inputs)
     .filter(([id, n]) => inventory.count(id) < n)
     .map(([id, n]) => ({ item: id, need: n, have: inventory.count(id) }));
   return {
-    canCraft(id) { const r = defs.get(id); return !!r && missing(r).length === 0; },
-    missing(id) { const r = defs.get(id); return r ? missing(r) : []; },
+    canCraft(id) { const r = defs.get(id); return !!r && validRecipe(r) && missing(r).length === 0; },
+    missing(id) { const r = defs.get(id); return r && validRecipe(r) ? missing(r) : []; },
     craft(id) {
       const r = defs.get(id);
       if (!r) return { ok: false, reason: 'unknown' };
+      if (!validRecipe(r)) return { ok: false, reason: 'bad-recipe' };
       const lack = missing(r);
       if (lack.length) return { ok: false, reason: 'missing', missing: lack };
-      for (const [item, n] of Object.entries(r.inputs)) inventory.remove(item, n);
       const kind = r.kind || 'brew';
       const lv = proficiency ? proficiency.level(kind) : 1;
       const quality = r.quality ? r.quality(lv) : 'normal';
-      const out = { item: r.output.item, amount: r.output.amount || 1, quality };
+      const out = { item: r.output.item, amount: r.output.amount ?? 1, quality };
+      if (inventory.count(out.item) + out.amount > Number.MAX_SAFE_INTEGER) return { ok: false, reason: 'overflow' };
+      for (const [item, n] of Object.entries(r.inputs)) inventory.remove(item, n);
       inventory.add(out.item, out.amount);
       proficiency?.add(kind, r.xp ?? 1);
       return { ok: true, ...out };
@@ -149,6 +166,17 @@ export function createItemUse({ effects = {}, inventory, onEffect, newId }) {
   };
 }
 
+function validSave(d) {
+  if (!isObj(d) || d.v !== VERSION) return false;
+  if (!isNumMap(d.inventory, isQty)) return false;
+  if (!isNumMap(d.proficiency, isNonNeg)) return false;
+  if (!isObj(d.gather) || !isNumMap(d.gather.readyAt, Number.isFinite)) return false;
+  const u = d.use;
+  if (!isObj(u) || !Array.isArray(u.applied) || !u.applied.every((x) => typeof x === 'string')) return false;
+  if (!(Number.isSafeInteger(u.seq) && u.seq >= 0)) return false;
+  return true;
+}
+
 /** 組合四個部分，共用背包與熟練度，整體存讀。 */
 export function createLifeSkills({ nodes, recipes, effects, now = () => Date.now(), hour, onEffect, levelXp, inventory: inv } = {}) {
   const inventory = createInventory(inv);
@@ -165,9 +193,12 @@ export function createLifeSkills({ nodes, recipes, effects, now = () => Date.now
       gather: gather.toJSON(),
       use: use.toJSON(),
     }),
-    /** 讀檔只還原狀態，不重送任何效果事件。版本不符回傳 false 且不改動。 */
+    /**
+     * 讀檔只還原狀態，不重送任何效果事件。
+     * 先完整驗證所有欄位；版本不符、缺欄或型別錯誤時回傳 false，不丟錯、不改動任何狀態。
+     */
     load(data) {
-      if (!data || data.v !== VERSION) return false;
+      if (!validSave(data)) return false;
       inventory.load(data.inventory);
       proficiency.load(data.proficiency);
       gather.load(data.gather);

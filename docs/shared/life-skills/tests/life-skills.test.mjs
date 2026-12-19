@@ -137,3 +137,83 @@ test('不可使用或沒有庫存時不發事件；未知版本讀檔不改動',
   assert.equal(s.ls.load({ v: 99 }), false);
   assert.equal(s.ls.inventory.count('berry'), 3);
 });
+
+test('讀檔失敗回傳 false、不丟錯、前後 toJSON 完全一致', () => {
+  const s = setup();
+  s.ls.inventory.add('berry', 2);
+  gatherOnce(s);
+  s.ls.inventory.add('fruit-soup', 1); s.ls.use.use('fruit-soup');
+  const before = JSON.stringify(s.ls.toJSON());
+  const good = s.ls.toJSON();
+  const bad = [
+    null, undefined, 42, 'x', [], { v: 99 }, { v: 1 },
+    { v: 1, inventory: {}, use: { applied: 1 } },
+    { ...good, inventory: { berry: -1 } },
+    { ...good, inventory: { berry: 1.5 } },
+    { ...good, inventory: [] },
+    { ...good, proficiency: { brew: 'x' } },
+    { ...good, gather: {} },
+    { ...good, gather: { readyAt: { bush: 'soon' } } },
+    { ...good, use: { applied: [1], seq: 0 } },
+    { ...good, use: { applied: [], seq: -1 } },
+    { ...good, use: undefined },
+  ];
+  for (const d of bad) {
+    let r;
+    assert.doesNotThrow(() => { r = s.ls.load(d); });
+    assert.equal(r, false);
+    assert.equal(JSON.stringify(s.ls.toJSON()), before);
+  }
+  assert.equal(s.ls.load(JSON.parse(before)), true);
+  assert.equal(JSON.stringify(s.ls.toJSON()), before);
+});
+
+test('配方投入或產出數量為負數、零、小數或不安全整數時整筆拒絕', () => {
+  for (const [inputs, output] of [
+    [{ berry: -2 }, { item: 'soup' }], [{ berry: 0 }, { item: 'soup' }], [{ berry: 1.5 }, { item: 'soup' }],
+    [{ berry: Number.MAX_SAFE_INTEGER + 1 }, { item: 'soup' }],
+    [{ berry: 2 }, { item: 'soup', amount: -1 }], [{ berry: 2 }, { item: 'soup', amount: 0 }],
+    [{ berry: 2 }, { item: 'soup', amount: 0.5 }], [{ berry: 2 }, { item: 'soup', amount: 2 ** 60 }],
+  ]) {
+    const s = setup({ recipes: [{ id: 'bad', kind: 'brew', inputs, output, xp: 3 }] });
+    s.ls.inventory.add('berry', 2);
+    const before = JSON.stringify(s.ls.toJSON());
+    assert.equal(s.ls.recipes.canCraft('bad'), false);
+    assert.deepEqual(s.ls.recipes.craft('bad'), { ok: false, reason: 'bad-recipe' });
+    assert.equal(JSON.stringify(s.ls.toJSON()), before);
+    assert.equal(s.ls.inventory.count('berry'), 2);
+    assert.equal(s.ls.inventory.count('soup'), 0);
+    assert.equal(s.ls.proficiency.xp('brew'), 0);
+  }
+});
+
+test('背包增減拒絕非正整數數量，不改動', () => {
+  const inv = createInventory({ a: 2 });
+  for (const n of [-1, 0, 1.5, NaN, Infinity, '1', Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(inv.add('a', n), false);
+    assert.equal(inv.remove('a', n), false);
+  }
+  assert.equal(inv.add('a', Number.MAX_SAFE_INTEGER), false);
+  assert.deepEqual(inv.toJSON(), { a: 2 });
+  assert.equal(inv.add('a', 1), true);
+  assert.equal(inv.remove('a', 3), true);
+  assert.deepEqual(inv.toJSON(), {});
+});
+
+test('跨實例冷卻：預設 Date.now() 存讀後依實際經過時間解除', () => {
+  const real = Date.now;
+  let wall = 1_700_000_000_000;
+  Date.now = () => wall;
+  try {
+    const opts = { nodes: [{ id: 'bush', item: 'berry', respawnMs: 60000, durationMs: 2000 }] };
+    const a = createLifeSkills(opts);
+    a.gather.start('bush'); wall += 2000; a.gather.complete();
+    const saved = JSON.parse(JSON.stringify(a.toJSON()));
+    wall += 30000;                     // 關頁、30 秒後重開
+    const b = createLifeSkills(opts);
+    assert.equal(b.load(saved), true);
+    assert.equal(b.gather.status('bush'), 'respawning');
+    wall += 30000;                     // 共經過 60 秒
+    assert.equal(b.gather.status('bush'), 'ready');
+  } finally { Date.now = real; }
+});
