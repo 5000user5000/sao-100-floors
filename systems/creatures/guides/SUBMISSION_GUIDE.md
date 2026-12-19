@@ -75,10 +75,10 @@ node --test scripts/acl_submission.test.mjs
 
 首兩案沿用原有來源紀錄，演練從清單缺件到補回的流程。全新路徑另依[登記說明](../registry/README.md)提交來源證據。三案僅驗證資料流程，沒有測試載入器、視覺品質、遊戲行為或授權。
 
-若本機已有 [#495 的 db5a7420](https://github.com/waterdolphinkiller/sao-100-floors/pull/495/commits/db5a74204086a0c1c59276bda0c2e9f67051dbc7) 且主倉仍為修訂前版本，可選用實際改版。只讀取兩個 GLB，沒有切換分支、下載或執行投稿程式。修訂已合併時使用上面的離線案例。
+[#495 的 db5a7420](https://github.com/waterdolphinkiller/sao-100-floors/pull/495/commits/db5a74204086a0c1c59276bda0c2e9f67051dbc7) 現已併入主倉。`ACL_TEST_PR495=1` 僅供在修訂前基準提交上重現實際換檔（主倉上執行會因新舊摘要相同而失敗）；目前請直接執行上方離線案例。
 
 ```sh
 ACL_TEST_PR495=1 node --test scripts/acl_submission.test.mjs
 ```
 
-在 76 筆基準以 Node 24.21.0 實測，兩種模式各通過三案。實際換檔時拾閘族來源摘要前十二碼由 `b8002d6e5df6` 變為 `4811d99b9028`，其餘 75 筆不變。測試檔見[隔離演練](../../../scripts/acl_submission.test.mjs)。
+在 76 筆基準以 Node 24.21.0 實測時，兩種模式各通過三案；實際換檔時拾閘族來源摘要前十二碼由 `b8002d6e5df6` 變為 `4811d99b9028`，其餘 75 筆不變。測試檔見[隔離演練](../../../scripts/acl_submission.test.mjs)。

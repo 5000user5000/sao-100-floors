@@ -73,7 +73,7 @@ test('GLB 投稿：蘆影狼的主檔與遠距版只登記一次', t => {
 test('程式投稿：灰燼獵犬保留兩處證據，錯誤更新位置會被拒絕', t => {
   const { read, write, checkStale, rebuild } = workspace(t)
   const file = catalog + 'procedural.mjs'
-  const source = read(file).toString()
+  const source = read(file).toString().replaceAll('\r\n', '\n')
   const id = 'proc_068_hound'
   const entry = source.match(/^  group\('068', 'hound\.js',[^]*?^  \]\)\n/m)?.[0]
   assert.ok(entry)
