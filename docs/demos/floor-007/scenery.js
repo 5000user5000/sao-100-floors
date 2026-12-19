@@ -320,8 +320,23 @@ export function buildSea(THREE, mat, mesh, scene) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uSeaTime;\nvarying vec3 vSeaWorld;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        // 動態泡沫：依海岸距離 shore 產生波紋帶，取代長方形白浪條。
         float shoreD = vSeaWorld.z - 72.0;
+        // 水深色階：離岸距離換算緩坡水深，Beer-Lambert 吸收
+        // exp(-k·d) 把淺灘綠松石漸層到深海鈷藍，不用硬色帶。
+        float depthM = max(shoreD, 0.0) * 0.14;
+        float absorb = 1.0 - exp(-depthM * 0.55);
+        float seaLum = dot(diffuseColor.rgb, vec3(0.333));
+        vec3 shallowCol = vec3(0.16, 0.62, 0.60);
+        vec3 deepCol = vec3(0.01, 0.16, 0.34);
+        diffuseColor.rgb = mix(shallowCol, deepCol, absorb) * (0.55 + 0.9 * seaLum);
+        // 淺灘焦散：三道正弦干涉，吸收越強（越深）越淡，
+        // 只在近岸透光帶出現，不另加幾何與段數。
+        float caustic = sin(vSeaWorld.x * 1.4 + uSeaTime * 1.3)
+          * sin(vSeaWorld.z * 1.7 - uSeaTime * 1.1)
+          + sin((vSeaWorld.x + vSeaWorld.z) * 0.9 - uSeaTime * 0.7);
+        caustic = pow(max(caustic / 3.0, 0.0), 3.0);
+        diffuseColor.rgb += caustic * (1.0 - absorb) * vec3(0.35, 0.42, 0.40);
+        // 動態泡沫：依海岸距離 shore 產生波紋帶，取代長方形白浪條。
         float foamBand = smoothstep(26.0, 2.0, shoreD) * smoothstep(-4.0, 3.0, shoreD);
         float foamWave = .5 + .5 * sin(shoreD * 1.35 - uSeaTime * 1.7 + sin(vSeaWorld.x * .23) * 2.2);
         float foam = foamBand * smoothstep(.62, .95, foamWave);
@@ -343,7 +358,32 @@ export function buildSea(THREE, mat, mesh, scene) {
         float fade = shore * shore * (3.0 - 2.0 * shore);
         transformed.y += (sin(position.x * .11 + uSeaTime * 1.15) * .16 + cos(position.z * .17 + uSeaTime * .8) * .13) * fade;`);
   };
-  mat.sea.customProgramCacheKey = () => 'floor007-sea-gpu-v1';
+  mat.sea.customProgramCacheKey = () => 'floor007-sea-gpu-v2-depth-caustics';
+  // 岸邊濕沙帶：地面圓盤南向岸緣（r 84→96）壓暗並降低粗糙度，
+  // 與海面泡沫線同一岸線敘事；同一 wet 係數同時驅動顏色與反射。
+  if (mat.beach) {
+    const prevBeachCompile = mat.beach.onBeforeCompile;
+    mat.beach.onBeforeCompile = (shader) => {
+      if (prevBeachCompile) prevBeachCompile(shader); // 保留風化 shader
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWetWorld;')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          vWetWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+      const wetExpr = `float wetR = length(vWetWorld.xz);
+        float wetSouth = smoothstep(0.15, 0.55, vWetWorld.z / max(wetR, 1.0));
+        float wetSand = smoothstep(82.0, 95.0, wetR) * wetSouth;`;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWetWorld;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          { ${wetExpr}
+          diffuseColor.rgb *= 1.0 - 0.38 * wetSand; }`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          { ${wetExpr}
+          roughnessFactor = mix(roughnessFactor, 0.35, wetSand); }`);
+    };
+    mat.beach.customProgramCacheKey = () => 'floor007-beach-wetsand-v1';
+    mat.beach.needsUpdate = true;
+  }
   const sea = mesh(geo, mat.sea, 0, -0.38, 165); // 北緣z=70對齊護岸/泡沫shore=72不南移（南移171會留3m缺口）；降至-0.38，浪峰約-0.09不穿沙面-0.08
   sea.castShadow = false;
   const foam = []; // 白浪改走海面 shader 動態泡沫，不再用長方形 Plane 條。
@@ -751,6 +791,20 @@ export function buildBoardwalk(THREE, mat, mesh, scene) {
     planks.setMatrixAt(n++, dummy.matrix);
   }
   planks.count = n; planks.receiveShadow = true; g.add(planks);
+  // 棧道邊界收尾：東西兩端與北接步道端補石階逐級入沙，不硬切沙灘
+  const steps = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, .16, 4.8), mat.stone, 10);
+  let sn = 0;
+  for (const dir of [-1, 1]) for (let i = 0; i < 3; i++) {
+    dummy.position.set(dir * (44.2 + i * 1.9), .26 - i * .11, 62);
+    dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+    steps.setMatrixAt(sn++, dummy.matrix);
+  }
+  for (let i = 0; i < 2; i++) {
+    dummy.position.set(0, .26 - i * .11, 45.2 - i * 1.9);
+    dummy.rotation.set(0, Math.PI / 2, 0); dummy.updateMatrix();
+    steps.setMatrixAt(sn++, dummy.matrix);
+  }
+  steps.count = sn; steps.receiveShadow = true; g.add(steps);
   for (const sz of [59.9, 64.1]) {                                                 // 棧道邊樑
     mesh(new THREE.BoxGeometry(86, .3, .35), mat.trunk, 0, .18, sz, g);
   }

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1800" viewBox="-450 -450 900 900" font-family="Segoe UI,Microsoft JhengHei,Noto Sans CJK TC,PingFang TC,sans-serif" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title desc">
 <title id="title">第七層全層規劃圖（900m）</title>
-<desc id="desc">北朝上，900 × 900 公尺。東為 X 正向，南為 Z 正向。中心 demo 可玩區 r=113m；框外座標為灰盒暫定，非 canon。沃爾普塔與轉移門位置暫定。</desc>
+<desc id="desc">北朝上，900 × 900 公尺。東為 X 正向，南為 Z 正向。中心 demo 可玩區 r=113m；框外座標為灰盒暫定，非 canon。沃爾普塔、轉移門與第二城預留區（東北沿岸）位置暫定，僅規劃預留。</desc>
 <defs><pattern id="hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="#000" fill-opacity=".10"/><path d="M0 0V14" stroke="#5b6b7a" stroke-width="2" stroke-opacity=".35"/></pattern><g id="tree"><circle r="7" fill="#5e9c52"/><circle cx="-3" cy="-3" r="4.5" fill="#79b46a"/></g><clipPath id="floor"><circle r="450"/></clipPath></defs>
 <g id="geography">
 <rect x="-450" y="-450" width="900" height="900" fill="#aad3df"/>
@@ -47,6 +47,8 @@
 <rect x="-18.0" y="-14.0" width="36" height="28" rx="10" transform="rotate(0 128 -118)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="萊克西奧" data-provisional="false"/>
 <rect x="-12.0" y="-12.0" width="24" height="24" rx="10" transform="rotate(0 -60 -150)" fill="#5e9c52" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="哈林樹宮" data-provisional="false"/>
 <rect x="-16.0" y="-13.0" width="32" height="26" rx="10" transform="rotate(0 -255 205)" fill="#e08a3c" fill-opacity=".85" stroke="#ffffff" stroke-width="2.5" data-name="沃爾普塔" data-provisional="true"/>
+<ellipse cx="255" cy="-205" rx="62" ry="44" transform="rotate(-38 255 -205)" fill="#e08a3c" fill-opacity=".14" stroke="#e08a3c" stroke-width="2.5" stroke-dasharray="9 7"/>
+<rect x="-17.0" y="-13.0" width="34" height="26" rx="10" transform="rotate(0 255 -205)" fill="#e08a3c" fill-opacity=".45" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="6 4" data-name="第二城預留區" data-provisional="true"/>
 </g>
 <g id="houses">
 <rect x="-5" y="-4" width="10" height="8" rx="1.5" transform="rotate(47 56 -52)" fill="#e8dfc8" stroke="#c9bfa6" stroke-width="1"/>
@@ -260,6 +262,7 @@
 <text x="154.0" y="-111" text-anchor="start">萊克西奧</text>
 <text x="-80.0" y="-143" text-anchor="end">哈林樹宮</text>
 <text x="-279.0" y="212" text-anchor="end">沃爾普塔（暫定）</text>
+<text x="255" y="-238" text-anchor="middle">第二城預留區（暫定）</text>
 <text x="-95" y="-345" text-anchor="middle" font-size="24">哈林森林</text>
 <text x="0" y="140" text-anchor="middle" fill="#3b7dd8" font-size="19">目前活動範圍（Demo r=113m）</text>
 <text x="300" y="-330" font-size="22" fill="#5b6b7a">未探索</text>
