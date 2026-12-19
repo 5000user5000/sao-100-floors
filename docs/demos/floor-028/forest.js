@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { heightAt, distToPolyline, noise2, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, STREAM, WATER_HALF_W, forestClear, forestK } from './world.js';
 import { paintRock, barkTexture, ringTexture, needleTexture, fernTexture, woodTexture, clothTexture, blobTexture, pebbleGeometry, canvasTexture } from './paint.js';
 import { addSway } from './art.js';
+import { Q } from './quality.js';
 import { T, at, boxG, prep } from './town.js';
 
 function mulberry(seed) {
@@ -225,7 +226,7 @@ export function buildForest(scene, { colliders = [], uTime = { value: 0 } } = {}
 
   // ---------- 林床：蕨、菇、苔石、倒木、樹樁 ----------
   const fernMat = addSway(new THREE.MeshStandardMaterial({ map: fernTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }), 0.12, true);
-  const ferns = pick(900, (x, z) => inF(x, z, -6) && forestClear(x, z, 0.4) && nearStream(x, z) > WATER_HALF_W + 0.6 && Math.hypot(x - POND[0], z - POND[1]) > 10 && noise2(x * 0.07, z * 0.07 + 12) > 0.38, 20000);
+  const ferns = pick(Math.round(900 * Q.ferns), (x, z) => inF(x, z, -6) && forestClear(x, z, 0.4) && nearStream(x, z) > WATER_HALF_W + 0.6 && Math.hypot(x - POND[0], z - POND[1]) > 10 && noise2(x * 0.07, z * 0.07 + 12) > 0.38, 20000);
   instanced(fernGeo(), fernMat, ferns, ([x, z], M, i, im) => { const sc = 0.7 + rand() * 0.8; M.compose(v.set(x, heightAt(x, z) - 0.05, z), q.setFromEuler(e.set(0, rand() * 6.28, 0)), s.set(sc, sc * (0.8 + rand() * 0.4), sc)); im.setColorAt(i, c.setHSL(0.22 + rand() * 0.06, 0.45, 0.55 + rand() * 0.25, THREE.SRGBColorSpace)); }, { shadow: false, far: 75 });
 
   const mushMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
@@ -260,11 +261,11 @@ export function buildForest(scene, { colliders = [], uTime = { value: 0 } } = {}
   const meadowMat = addSway(new THREE.MeshStandardMaterial({ map: meadowTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }), 0.25, true);
   const tuft = (() => { const ps = []; for (let k = 0; k < 3; k++) { const p = new THREE.PlaneGeometry(1.1, 0.75); p.translate(0, 0.37, 0); p.rotateY(k * Math.PI / 3); ps.push(p); } return mergeGeometries(ps); })();
   const tufts = [];
-  for (let i = 0; i < 4000 && tufts.length < 420; i++) {
+  for (let i = 0; i < 4000 && tufts.length < 420 * Q.tufts; i++) {
     const a = rand() * 6.283, d = Math.sqrt(rand()) * (GLADE.r + 1), x = GLADE.pos[0] + Math.cos(a) * d, z = GLADE.pos[1] + Math.sin(a) * d;
     tufts.push([x, z]);
   }
-  for (let i = 0; i < 3000 && tufts.length < 560; i++) {   // 林緣的零星草叢
+  for (let i = 0; i < 3000 && tufts.length < 560 * Q.tufts; i++) {   // 林緣的零星草叢
     const x = FOREST.x0 - 6 + rand() * 18, z = (rand() * 2 - 1) * FOREST.z1; if (forestClear(x, z, 0)) tufts.push([x, z]);
   }
   instanced(tuft, meadowMat, tufts, ([x, z], M, i, im) => { const sc = 0.7 + rand() * 0.6; M.compose(v.set(x, heightAt(x, z) - 0.03, z), q.setFromEuler(e.set(0, rand() * 6.28, 0)), s.set(sc, sc * (0.8 + rand() * 0.5), sc)); im.setColorAt(i, c.setHSL(0.2 + rand() * 0.06, 0.3, 0.7 + rand() * 0.25, THREE.SRGBColorSpace)); }, { shadow: false, far: 90 });
@@ -417,8 +418,8 @@ export function buildForest(scene, { colliders = [], uTime = { value: 0 } } = {}
     });
   }
 
-  // ---------- 光柱：白天從樹冠縫隙斜斜落下 ----------
-  {
+  // ---------- 光柱：白天從樹冠縫隙斜斜落下（低畫質不做） ----------
+  if (Q.rays) {
     const rayMat = new THREE.MeshBasicMaterial({ map: rayTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0, fog: false });
     const rg = new THREE.PlaneGeometry(2.4, 16); rg.translate(0, 8, 0);
     const rays = pick(22, (x, z) => inF(x, z, 14) && forestClear(x, z, 0), 4000);

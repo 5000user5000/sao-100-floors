@@ -2,6 +2,7 @@
 // AI-assisted（Claude），human_curator: @clktease。
 // 共用模組一律以相對路徑 import，不複製進本樓層資料夾（CONTRIBUTING.md 3D Demo 紅線第 4 條）。
 import { LANG, LANG_NAME } from './i18n.js';
+import { LOW, Q } from './quality.js';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
@@ -59,11 +60,14 @@ const $ = (id) => document.getElementById(id) || NO_EL;
 
 // ---------------- 渲染器、場景、相機 ----------------
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+// 低畫質（quality.js）：解析度 ×0.75（以 1 倍螢幕為上限）、陰影貼圖 1024 與較小範圍、不跑後製、視距 420 m
+renderer.setPixelRatio(LOW ? Math.min(devicePixelRatio, 1) * Q.pixelRatio : Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = !LOW;
+let shadowTick = 0;
 $('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -75,18 +79,18 @@ const FOREST_FOG = new THREE.Color(0x3a4a3a), FOREST_SCENT = 1.5;
 scene.fog = new THREE.FogExp2(CLEAR_FOG.clone(), FOG_CLEAR);
 scene.background = CLEAR_FOG.clone();
 
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 900);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, Q.far);
 const fitFov = () => { camera.fov = camera.aspect < 1 ? 76 : 60; };
 fitFov(); camera.updateProjectionMatrix();
-const pipeline = createAincradCinemaPipeline(renderer, camera); // 不支援 WebGL2 時回傳 null → 直接 renderer.render
+const pipeline = Q.post ? createAincradCinemaPipeline(renderer, camera) : null; // 不支援 WebGL2 時回傳 null → 直接 renderer.render
 // 色調映射由共用管線的合成 pass 負責（它算圖時會關掉 renderer 的 toneMapping）；只有退回直接算圖時才用 ACES
 if (!pipeline) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; }
 
 const NOON = new THREE.Color(0xffd2a0), STORM_LIGHT = new THREE.Color(0xd9e0ff); // 金色時段暖光約 3600K / 暴風雨 7200K
 const sun = new THREE.DirectionalLight(NOON.clone(), 3.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
+sun.shadow.mapSize.set(Q.shadowMap, Q.shadowMap);
+Object.assign(sun.shadow.camera, { left: -Q.shadowRange, right: Q.shadowRange, top: Q.shadowRange, bottom: -Q.shadowRange, near: 1, far: 220 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight(0xc4dcff, 0x9a7d5a, 1.15);   // 天空清藍補光、地面暖褐反光（參考第 41 層 1.13）
@@ -1985,7 +1989,7 @@ function updateLighting(dt) {
     sun.target.position.set(lx, ly, lz);
     mood = kb < 0.5 ? 'dusk' : 'none';
   }
-  scene.fog.density = density;
+  scene.fog.density = density * Q.fog;   // 低畫質視距較短，霧濃一點蓋住遠處的切面
   S.forestDark = (S.forestDark || 0) + ((S.forestK || 0) - (S.forestDark || 0)) * 0.05;
   if (S.forestDark > 0.001 && view.mode === 'walk') {   // 林內：樹冠擋掉天光，霧帶一點綠、更濃
     const f = S.forestDark; hemi.intensity *= 1 - 0.38 * f; sun.intensity *= 1 - 0.25 * f; scene.environmentIntensity *= 1 - 0.35 * f;
@@ -2092,6 +2096,7 @@ function frame() {
   updateSky(t, dt);
   updateLighting(dt);
   updateBgm(dt);
+  if (LOW) renderer.shadowMap.needsUpdate = (++shadowTick & 1) === 0;   // 低畫質：陰影隔一格更新（陰影 pass 的 draw call 減半）
   if (pipeline) pipeline.render(scene, camera); else renderer.render(scene, camera);
   updateHUD();
   if (!hallMode) drawMinimap();

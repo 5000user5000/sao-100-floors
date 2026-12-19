@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { paintRock, weatherStone, needleTexture, barkTexture } from './paint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Q } from './quality.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
 import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine, FOREST, forestClear, POIS, onBridge } from './world.js';
 
@@ -442,7 +443,8 @@ export function buildScenery(scene, { colliders = [] } = {}) {
       float fade = smoothstep(0.0, 0.15, vH) * smoothstep(1.0, 0.75, vH);
       gl_FragColor = vec4(uTint, a * fade * uAmt);
     }`;
-  const curtains = [[6, 520, 15, 0.55], [14, 900, 12, 0.42], [30, 1400, 9, 0.36]].map(([r, dens, spd, amt]) => {
+  const curtains = [[6, 520, 15, 0.55], [14, 900, 12, 0.42], [30, 1400, 9, 0.36]].slice(0, Q.rain).map(   // 低畫質少最外一層雨幕
+    ([r, dens, spd, amt]) => {
     const mat = new THREE.ShaderMaterial({
       uniforms: { uTime: shared.uTime, uWind: shared.uWind, uSlant: { value: 0.3 }, uAmt: { value: 0 }, uDensity: { value: dens }, uSpeed: { value: spd }, uTint: { value: new THREE.Color(0xc9d3dc) } },
       vertexShader: RAIN_VS, fragmentShader: RAIN_FS,

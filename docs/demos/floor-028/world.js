@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { noiseTexture, paintRock, pebbleGeometry } from './paint.js';
 import { buildCamp } from './camp.js';
+import { Q } from './quality.js';
 import { buildTown } from './town.js';
 import { inHall, hallHeight } from './boss-hall.js';
 import { buildWindShrine, buildCairns, shrineLayout } from './shrine.js';
@@ -323,7 +324,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     };
     // 成簇分佈（參考第 41 層的手繪密度）：先撒「草叢中心」，每叢 6–24 片葉往外張開；
     // 大尺度雜訊決定哪裡是茂密草甸、哪裡是短草皮。顏色依地勢：溪邊濕地翠綠、坡地黃綠、高處乾草金黃，每叢一個色調
-    const COUNT = 140000, CLUMPED = 76000;   // 成簇的高草叢＋均勻鋪底的短草
+    const COUNT = Math.round(140000 * Q.grass), CLUMPED = Math.round(76000 * Q.grass);   // 低畫質約 35%   // 成簇的高草叢＋均勻鋪底的短草
     const im = new THREE.InstancedMesh(geo, mat, COUNT);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
     const c = new THREE.Color(), cLush = new THREE.Color(), cDry = new THREE.Color(), cMid = new THREE.Color();
