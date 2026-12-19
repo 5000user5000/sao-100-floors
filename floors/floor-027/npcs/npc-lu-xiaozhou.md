@@ -40,7 +40,9 @@ persona:
   home_floor: 27
   is_ai_npc: false
   speech_style: "輕聲、快語；談路線時最自信，談信時最沉默"
-  knowledge_scope: ["隆貝爾與溪谷的潛行路線", "信使排程與互助會委託", "呼吸相位實地判讀"]
+  knowledge_scope:
+    knows: ["隆貝爾與溪谷的潛行路線", "信使排程與互助會委託", "呼吸相位實地判讀"]
+    does_not_know: ["不知道守層 Boss 內部機制與 LA 獎勵"]
   values: ["有些守望只能悄悄做", "藥是活下去、信是回頭看", "屏息時連呼吸都要等"]
   daily_routine:
     morning: "公會聯絡所與溪聲亭之間送信跑腿"
