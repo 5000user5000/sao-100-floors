@@ -55,7 +55,7 @@ test('完整驗收與單件權利分列，無結果時指向未驗收候選', ()
 })
 
 test('樓層、Demo 和範本都能直接找到無 Node 的查詢入口', () => {
-  for (const path of ['floors/AGENTS.md','docs/demos/AGENTS.md','templates/floor-template.md']) {
+  for (const path of ['floors/AGENTS.md','docs/AGENTS.md','templates/floor-template.md']) {
     const s = read(path)
     for (const word of ['acl_search.mjs','manifest.json','registry.json']) assert.ok(s.includes(word))
     for (const [,href] of s.matchAll(/\]\(([^)]+)\)/g))
