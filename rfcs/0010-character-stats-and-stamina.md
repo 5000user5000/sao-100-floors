@@ -1,5 +1,5 @@
 ---
-rfc_id: "RFC-0010" # 討論見 Issue #315。0001–0004、0006 已使用，0005 是 #364、0007 是 #405、0008 是 #441、0009 是 #457 的草案，所以先用下一個空號；維護者要改號時，檔名、rfc_id、標題和 4 個連到這裡的連結會一起改
+rfc_id: "RFC-0010" # 討論見 Issue #315。0001–0004、0006 已使用，0005 是 #364、0007 是 #405、0008 是 #441、0009 是 #457 的草案，所以先用下一個空號；維護者要改號時，檔名、rfc_id、標題、4 個連結和接入索引（systems/integration/README.md S16）裡的 2 處路徑會一起改
 title: "角色數值與體能系統（Character Stats & Stamina）：負重、耐久、攻速、體力與異常狀態的資料規格"
 author: "@jeffery0103"
 status: "Draft" # Draft | Under Review | Accepted | Rejected | Superseded
