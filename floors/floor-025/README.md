@@ -52,7 +52,7 @@ ai_role: "世界觀規格統整、全感官環境與機讀數值建模及格式�
 
 完整四時段作息與 The Seed 結構化 `knowledge_scope` 人格卡收錄於 [`npcs/`](./npcs/)：
 
-- [`npc-garvin.md`](./npcs/npc-gravin.md) — **鐵匠・加爾文（Garvin）**：黑磐鎮鍛造工坊老師傅，擅長「黑岩鋼／銀紋合金」淬火工藝。
+- [`npc-garvin.md`](./npcs/npc-garvin.md) — **鐵匠・加爾文（Garvin）**：黑磐鎮鍛造工坊老師傅，擅長「黑岩鋼／銀紋合金」淬火工藝。
 - [`npc-marina.md`](./npcs/npc-marina.md) — **哨站長・瑪麗娜（Marina）**：駐守灰楔哨站的情報整理員，持有機械懷錶與真實巡邏紀錄簿。
 - [`npc-tobias.md`](./npcs/npc-tobias.md) — **礦營工頭・托比亞斯（Tobias）**：駐守斷崖礦營，熟悉暴雨徵兆與懸索滑輪檢修。
 
