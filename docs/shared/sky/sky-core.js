@@ -1113,7 +1113,7 @@ export const FLOOR_STACK_DEFAULTS = Object.freeze({
   towerBaseAltitudeM: 1000,      // Floor 1's ground above sea level
   seaBelowFloor1M: 1570,         // the cloud sea under Floor 1, below Floor 1's ground
   // The atmosphere is still drawn for v0.2's altitudes (1000 m + 100 m per floor) so no floor's
-  // sky changes look. Under the stack Floor 80 stands ~30.6 km up and its zenith is ~15× darker;
+  // sky changes look. Under the stack Floor 80 stands ~30.5 km up and its zenith is ~15× darker;
   // whether the atmosphere should follow the stack is an open question (#305). true = follow it.
   atmosphereFollowsStack: false,
   atmosphereStepM: 100
