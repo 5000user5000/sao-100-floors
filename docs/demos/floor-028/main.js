@@ -547,12 +547,13 @@ const fx = createCombatFx(scene, camera);
 const keys = new Set();
 addEventListener('keydown', (e) => {
   if (craftOpen) { if ((e.code === 'KeyF' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCraft(); } return; }
-  if (bigMap.open) { if ((e.code === 'Tab' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); toggleBigMap(false); } else if (e.code === 'Tab') e.preventDefault(); return; }
-  if (e.code === 'Tab' && !e.repeat && !roomPanel() && !S.blocked && !e.ctrlKey && !e.altKey) { e.preventDefault(); toggleBigMap(true); return; }
+  if (bigMap.open) { if ((e.code === 'KeyM' || e.code === 'Tab' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); toggleBigMap(false); } else if (e.code === 'Tab') e.preventDefault(); return; }
+  // 大地圖：M（照 RFC-0004 草案的 ui.map）；Tab 暫留作備用鍵，草案的快捷輪盤做出來時再收回
+  if ((e.code === 'KeyM' || e.code === 'Tab') && !e.repeat && !roomPanel() && !S.blocked && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); toggleBigMap(true); return; }
   if (roomPanel()) { if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCaveNote(); inn.close(); hq?.close(); shops?.close(); } return; }
   if (S.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
   keys.add(e.code);
-  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyN') { if (!e.repeat) toggleMute(); return; }   // 靜音：N（M 讓給地圖）
   if (e.code === 'KeyH' && !e.repeat) toggleClean();
   if (e.code === 'KeyL' && !e.repeat) toggleQuestBox();
   if (e.code === 'KeyV' && !e.repeat) toggleVoice();
@@ -887,7 +888,7 @@ const mm = $('minimap'), mctx = mm.getContext('2d');
 const MM = 180, MM_X0 = -135, MM_Z0 = -135, mmScale = MM / 380;
 const toMM = (x, z) => [(x - MM_X0) * mmScale, (z - MM_Z0) * mmScale];
 /**
- * 地圖繪製（小地圖與 Tab 大地圖共用）。V＝{ x0, z0, s（px/m）, W, H, big }；big 時加上地名、方位羅盤、比例尺與安全帶。
+ * 地圖繪製（小地圖與大地圖共用）。V＝{ x0, z0, s（px/m）, W, H, big }；big 時加上地名、方位羅盤、比例尺與安全帶。
  */
 function drawMapOn(c, V) {
   const { s: sc, W: MW, H: MH, big } = V;
@@ -982,7 +983,7 @@ function drawMinimap() {
   drawMapOn(mctx, { x0: MM_X0, z0: MM_Z0, s: mmScale, W: MM, H: MM, big: false });
   if (bigMap.open) drawBigMap();
 }
-// ---- 大地圖（Tab 或點小地圖）：滾輪縮放、拖曳平移、「回到我的位置」 ----
+// ---- 大地圖（M 或 Tab，或點小地圖）：滾輪縮放、拖曳平移、「回到我的位置」 ----
 const bigMap = { open: false, cx: 50, cz: 55, zoom: 1, drag: null };
 const bmCanvas = $('bigmapCanvas'), bmCtx = bmCanvas?.getContext('2d');
 function bigMapFit() { const r = bmCanvas.getBoundingClientRect(); return { W: r.width, H: r.height, s0: Math.min(r.width, r.height) / 400 }; }
@@ -1016,7 +1017,7 @@ if (bmCanvas) {
   $('bigmapMe').onclick = () => { const p = inCave() ? CAVE : [player.x, player.z]; bigMap.cx = p[0]; bigMap.cz = p[1]; bigMap.zoom = Math.max(bigMap.zoom, 2); drawBigMap(); };
   $('bigmapZoomIn').onclick = () => { bigMap.zoom = Math.min(5, bigMap.zoom * 1.4); drawBigMap(); };
   $('bigmapZoomOut').onclick = () => { bigMap.zoom = Math.max(0.8, bigMap.zoom / 1.4); drawBigMap(); };
-  mm.style.cursor = 'zoom-in'; mm.title = '點一下打開大地圖（Tab）';
+  mm.style.cursor = 'zoom-in'; mm.title = '點一下打開大地圖（M）';
   mm.addEventListener('click', () => toggleBigMap(true));
 }
 const ROAD_W_MM = 2.5, WATER_W_MM = 3.5;

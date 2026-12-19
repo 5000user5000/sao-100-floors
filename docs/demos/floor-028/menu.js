@@ -22,8 +22,8 @@ const paths = {
 };
 export const icon = (k) => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`;
 
-// 快捷鍵（照第 1 層 town-ui.js 的做法：同一頁再按一次就關）；地圖不是選單頁，而是全畫面大地圖（Tab）
-const HOTKEYS = { KeyB: 'bag', KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile' };
+// 快捷鍵（照第 1 層 town-ui.js 的做法：同一頁再按一次就關）；地圖不是選單頁，而是全畫面大地圖（M）
+const HOTKEYS = { KeyB: 'bag', KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile', KeyM: 'map' };
 const tabs = {
   profile: ['角色', 'STATUS'], bag: ['背包', 'ITEMS'], map: ['地圖', 'MAP'], skills: ['技能', 'SKILLS'], journal: ['說明', 'GUIDE'], settings: ['設定', 'SYSTEM']
 };
@@ -70,11 +70,11 @@ export function createMenu(opts) {
         <div class="label">素材${b.need ? `<small>　逆鬃需求 ${b.need}</small>` : ''}</div><div class="bag-mats">${mats}</div>
         <div class="label">防具</div>${gear}
         ${b.buffs.length ? `<div class="label">效果中</div><p class="bag-line">${b.buffs.join('　·　')}</p>` : ''}
-        <p class="bag-line" id="bagMsg"><small>B 開關背包・Tab 開地圖。寄物箱在旅店房間裡。</small></p>`;
+        <p class="bag-line" id="bagMsg"><small>B 開關背包・M 開地圖。寄物箱在旅店房間裡。</small></p>`;
     }
     if (id === 'skills') return practice.markup();
     if (id === 'journal') {
-      return `<h3>移動與視角</h3><p>WASD 移動，Shift 奔跑。拖曳轉動視角，滾輪縮放。B 背包，Tab 地圖（或點小地圖），I 角色，K 技能，J 本頁，M 靜音。</p>
+      return `<h3>移動與視角</h3><p>WASD 移動，Shift 奔跑。拖曳轉動視角，滾輪縮放。B 背包，M 地圖（或點小地圖），I 角色，K 技能，J 本頁，N 靜音。</p>
         <h3>攻擊</h3><p>滑鼠左鍵（點一下，不拖曳）揮劍＝普通斬。技能欄預設 1、2、3：水平斬（170° 橫掃）、斜斬（強擊退）、垂直斬（直劈、擊倒 2 秒）。按 K 開啟本頁的技能配置，點欄位登錄，下拉選單改鍵；設定與第 1 層共用。</p>
         <h3>氣味的代價</h3><p>戰鬥中（最近 5 秒內打中或被咬）每秒 +3 氣味，取代走路的累積；每損失 10% 最大 HP 再 +10。打得越久，上風處的狼群越容易循跡而來。</p>
         <h3>觸控</h3><p>左半邊拖動行走，右半邊點一下揮劍、拖曳轉向。點技能圖示發動，長按管理。</p>`;
@@ -172,7 +172,7 @@ export function createMenu(opts) {
   }
   addEventListener('keydown', (e) => {
     if (e.target.matches?.('select')) return;
-    if (sheet.open && !ask.open && HOTKEYS[e.code] && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (sheet.open && !ask.open && HOTKEYS[e.code] && (HOTKEYS[e.code] !== 'map' || opts.onMap) && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault();
       if (page === HOTKEYS[e.code]) close(); else show(HOTKEYS[e.code]);
       return;
