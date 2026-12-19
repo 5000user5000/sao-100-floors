@@ -81,6 +81,8 @@ const { item, cost_col } = repairItem(weapon, rules);
 
 `stamina` 的初始值是 `{ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 }`。樓層自己的量表（寒害、潮位等）留在樓層程式，觸發時把狀態 ID 加進 `statuses` 再呼叫一次 `deriveStats()`。
 
+`sp_cost_mult` 以各倍率的最短十進位表示合併負重、有效裝備和狀態，最後只轉回一次浮點數。同一組倍率不受排列順序影響。
+
 ### 破防與狀態計時
 
 `spend()` 在格擋把 SP 打到 0 時回傳 `guard_break: true`。這是**一次性事件**，下一次 `staminaTick()` 就會清掉，所以樓層要在同一幀開始 `guard_break` 狀態，用 `stats-rules.json` 裡的 `duration_s`（1.1 秒）計時。力竭也要放進 `statuses`，`moveSpeed()` 才會套用 ×0.8。以下是最小範例（`tests/actions.test.mjs` 用同一段程式測 0 秒、1.09 秒、剛解除）：

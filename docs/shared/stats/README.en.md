@@ -81,6 +81,8 @@ Weights are rounded half-up from their decimal value to whole grams, free of flo
 
 Start `stamina` at `{ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 }`. A floor's own gauges (cold, tide and so on) stay in the floor's code; when one triggers, add its status ID to `statuses` and call `deriveStats()` again.
 
+`sp_cost_mult` multiplies the shortest decimal representations of the load tier, active gear and status factors before rounding once to a Number. The same factors produce the same result in any order.
+
 ### Guard break and status timers
 
 When a guard empties SP, `spend()` returns `guard_break: true`. It is a **one-off event** that the next `staminaTick()` clears, so the floor starts the `guard_break` status on that same frame and times it from its `duration_s` in `stats-rules.json` (1.1 s). Put `exhausted` into `statuses` as well, or `moveSpeed()` will not apply the ×0.8. A minimal timer (`tests/actions.test.mjs` runs the same code at 0 s, 1.09 s and just after it ends):
