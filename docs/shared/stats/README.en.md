@@ -75,6 +75,8 @@ const { item, cost_col } = repairItem(weapon, rules);
 
 `deriveStats()` clamps totals where they are computed: carry capacity at least `carry.min_kg` (1 kg; a lower capacity never lifts the over-cap locks), HP max a whole number of at least 1 (`hp_max_add` takes whole numbers), STR / AGI at least 0, SP max at least 1, move and SP cost multipliers at least 0. So no stack of gear, and no recompute after a bonus item breaks, can give a negative HP that turns a guard into a refund, or a negative capacity that lets an overloaded character dodge again. Totals get these floors; if a value is still not finite afterwards (an input that is NaN or infinite, or finite multipliers so large that a total overflows, e.g. two `sp_max_mult: 1e308`), `deriveStats` names the field and refuses to return. Weights are summed in whole grams, so the order of the gear list never matters and a load exactly on a boundary (e.g. exactly 90%) stays in the lighter tier. A 0 kg main-hand weapon counts as 1 g in the attack-speed and Arms Blast weight ratios. A hand-built `d` passed to the other functions needs at least `locks`; a guard needs `hp_max` > 0, and any cost other than just parry that comes out negative throws.
 
+`sp_cost_mult` multiplies the shortest decimal representations of the load tier, active gear and status factors before rounding once to a Number. The same factors produce the same result in any order.
+
 Start `stamina` at `{ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 }`. A floor's own gauges (cold, tide and so on) stay in the floor's code; when one triggers, add its status ID to `statuses` and call `deriveStats()` again.
 
 ### Guard break and status timers

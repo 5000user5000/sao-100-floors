@@ -85,7 +85,7 @@ export function deriveStats(input, rules) {
     ...(iframe_s === undefined ? {} : { iframe_s }),
     sp_max: Math.max(1, Math.round(Math.min(S.max, S.base + S.per_agi * AGI + S.per_str * STR) * mul('sp_max_mult'))),
     sp_regen_per_s: Math.max(0, S.regen_per_s * tier.sp_regen_mult * mul('sp_regen_mult')),
-    sp_cost_mult: Math.max(0, tier.sp_cost_mult * mul('sp_cost_mult')),   // never below 0: a cost must not turn into a refund
+    sp_cost_mult: Math.max(0, spCostProduct(tier.sp_cost_mult, mods)),   // never below 0: a cost must not turn into a refund
     attack_speed_mult: +atk.toFixed(3),
     post_motion_add_ms: add('post_motion_add_ms'),
     weapon_str_required: weapon ? strRequired(weapon, R) : 0,
@@ -98,6 +98,36 @@ export function deriveStats(input, rules) {
     if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`deriveStats: ${k} = ${v} (a weight or modifier is not finite, or so large that a total overflows)`);
   }
   return out;
+}
+
+// Multiply the shortest decimal representations, then round the product once
+// to Number. This keeps the load, gear and status factors independent of order.
+function spCostProduct(tierFactor, mods) {
+  const factors = [];
+  for (const mod of mods) {
+    const factor = +(mod.sp_cost_mult ?? 1);
+    if (factor !== 1) factors.push(factor);
+  }
+  const loadFactor = +tierFactor;
+  if (factors.length === 0) return loadFactor;
+
+  // Preserve the existing NaN/Infinity handling, including a zero times Infinity.
+  if (!Number.isFinite(loadFactor) || factors.some((factor) => !Number.isFinite(factor))) {
+    return loadFactor * factors.reduce((product, factor) => product * factor, 1);
+  }
+  if (loadFactor !== 1) factors.push(loadFactor);
+  if (factors.length === 1) return factors[0];
+  if (factors.includes(0)) return 0;
+
+  let coefficient = 1n;
+  let exponent = 0;
+  for (const factor of factors) {
+    const [mantissa, power = '0'] = factor.toString().split('e');
+    const [whole, fraction = ''] = mantissa.split('.');
+    coefficient *= BigInt(whole + fraction);
+    exponent += Number(power) - fraction.length;
+  }
+  return Number(coefficient + 'e' + exponent);
 }
 
 // a hand-built d must still carry the fields every check reads
