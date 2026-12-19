@@ -1,7 +1,7 @@
-// Invariant (property) tests for stats-core.js. Unlike stats-core.test.js, these do not pin numbers:
+// Invariant (property) tests for stats-core.js. Unlike stats-core.test.mjs, these do not pin numbers:
 // every expected value is read from the rules, so they keep passing whatever #315 decides
 // for the constants. Random inputs come from a seeded generator, so a failure is reproducible.
-// Run from the repository root: node --test "docs/shared/stats/test/*.test.js"
+// Run from the repository root: node --test "docs/shared/stats/tests/*.test.mjs"
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

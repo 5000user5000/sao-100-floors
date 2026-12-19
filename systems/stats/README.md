@@ -1,6 +1,6 @@
 # 角色數值與體能系統：資料（草案 v0.2）
 
-規格見 RFC [`rfcs/0009-character-stats-and-stamina.md`](../../rfcs/0009-character-stats-and-stamina.md)，討論在 Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)。程式在 [`docs/shared/stats/`](../../docs/shared/stats/README.md)。
+規格見 RFC [`rfcs/0010-character-stats-and-stamina.md`](../../rfcs/0010-character-stats-and-stamina.md)，討論在 Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)。程式在 [`docs/shared/stats/`](../../docs/shared/stats/README.md)。
 
 | 檔案 | 內容 |
 |---|---|

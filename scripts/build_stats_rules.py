@@ -11,7 +11,7 @@ Usage (from the repository root, Python 3.11):
   python scripts/build_stats_rules.py           # rebuild the JSON
   python scripts/build_stats_rules.py --check   # exit 1 if the JSON is missing or out of date
 
-The Node tests (docs/shared/stats/test/) recompute the same hash, so they also
+The Node tests (docs/shared/stats/tests/) recompute the same hash, so they also
 fail when someone edits the YAML and forgets to rebuild.
 """
 from __future__ import annotations

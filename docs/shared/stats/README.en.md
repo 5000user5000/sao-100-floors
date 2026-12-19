@@ -2,7 +2,7 @@
 
 中文：[README.md](README.md)
 
-Tower-wide character stat logic: attributes, carry load, attack speed, stamina, hunger and fatigue, equipment durability, Arms Blast and status effects. Specification: RFC [`rfcs/0009-character-stats-and-stamina.md`](../../../rfcs/0009-character-stats-and-stamina.md) (Traditional Chinese); discussion in Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315).
+Tower-wide character stat logic: attributes, carry load, attack speed, stamina, hunger and fatigue, equipment durability, Arms Blast and status effects. Specification: RFC [`rfcs/0010-character-stats-and-stamina.md`](../../../rfcs/0010-character-stats-and-stamina.md) (Traditional Chinese); discussion in Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315).
 
 **Pure logic**: no three.js, no DOM, no randomness, and no function mutates its inputs. It runs in the browser, Node and Web Workers. **Opt-in**: floors that do not use it keep working as before.
 
@@ -12,9 +12,9 @@ Tower-wide character stat logic: attributes, carry load, attack speed, stamina, 
 |---|---|
 | `stats-core.js` | Main module: `hpMax`, `deriveStats`, `moveSpeed`, `actionCost`, `spend`, `staminaTick`, `skillTiming`, `zeroPolicy`, `applyWear`, `repairItem`, `damageMultFromDurability`, `armsBlastWear` |
 | `legacy.js` | `fromLegacy()`: lets an existing floor keep its own numbers and adopt the module step by step (see "Existing floors" below) |
-| `stats-core.d.ts`, `legacy.d.ts` | Hand-written type declarations, picked up automatically by editors and TypeScript. `test/types-sync.test.js` checks they match the module exports |
+| `stats-core.d.ts`, `legacy.d.ts` | Hand-written type declarations, picked up automatically by editors and TypeScript. `tests/types-sync.test.mjs` checks they match the module exports |
 | `stats-rules.json` | **Generated, do not edit.** Built from [`systems/stats/stats-rules.yaml`](../../../systems/stats/stats-rules.yaml) |
-| `test/*.test.js` | `node:test` suites: `stats-core` (pinned numbers), `invariants` (rules that hold whatever the constants are, on seeded random inputs), `legacy` (frame-by-frame against the old floor code), `rules-sync` (JSON matches YAML), `types-sync` |
+| `tests/*.test.mjs` | `node:test` suites: `stats-core` (pinned numbers), `invariants` (rules that hold whatever the constants are, on seeded random inputs), `legacy` (frame-by-frame against the old floor code), `rules-sync` (JSON matches YAML), `types-sync` |
 
 ## Changing numbers
 
@@ -25,10 +25,10 @@ python -m pip install -r systems/stats/requirements.txt
 python scripts/build_stats_rules.py          # validate the YAML (stats.schema.json) and regenerate stats-rules.json
 python scripts/build_stats_rules.py --check  # check only: fails if the JSON is missing or stale
 python scripts/test_build_stats_rules.py -v
-node --test "docs/shared/stats/test/*.test.js"   # a directory argument does not work; pass the quoted glob
+node --test "docs/shared/stats/tests/*.test.mjs"   # a directory argument does not work; pass the quoted glob
 ```
 
-`_source.sha256` in the JSON is the hash of the YAML (line endings normalised to LF). If you forget to rebuild, both the Python `--check` and the Node `rules-sync.test.js` fail.
+`_source.sha256` in the JSON is the hash of the YAML (line endings normalised to LF). If you forget to rebuild, both the Python `--check` and the Node `rules-sync.test.mjs` fail.
 
 ## Using it
 

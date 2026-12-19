@@ -1,6 +1,6 @@
 // Type declarations for stats-core.js (hand-written; the JS module stays plain ES2020).
 // Editors and TypeScript pick this file up automatically when importing './stats-core.js'.
-// test/types-sync.test.js checks that every export here exists in the module and vice versa.
+// tests/types-sync.test.mjs checks that every export here exists in the module and vice versa.
 
 /** Action IDs used by stamina costs and locks. Key bindings live in RFC-0004 (#317). */
 export type ActionId =

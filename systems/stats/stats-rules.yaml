@@ -9,7 +9,7 @@ version: "0.2.0"
 magic_allowed: false
 
 attributes:
-  # CORE_MECHANICS_SPEC §1（#444 的本專案規則）：升級時 HP、筋力、敏捷力自動成長，沒有自由配點；技能槽隨等級增加。
+  # 升級時 HP、筋力、敏捷力自動成長、技能槽隨等級增加（CORE_MECHANICS_SPEC §1 引第 1 卷）；沒有自由配點（#444 的本專案規則）。
   # 原作說法見 RFC §2.1（二手資料另有每級 3 點、由玩家分配的說法，未對照原書）。
   # 每級各 1.5 是本專案設計（總量跟二手資料的每級 3 點相同，平均分給兩項），實測再調；Lv.L 的 STR = base_str + floor(str_per_level × (L − 1))。
   stats: ["str", "agi"]        # 依 CORE_MECHANICS 的雙屬性；沒有 INT、MP（CORE_MECHANICS §1）

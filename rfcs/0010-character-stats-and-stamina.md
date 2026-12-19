@@ -1,5 +1,5 @@
 ---
-rfc_id: "RFC-0009" # 討論見 Issue #315。0001–0004、0006 已使用，0005 是 #364、0007 是 #405、0008 是 #441 的草案，所以先用下一個空號；維護者要改號時，檔名、rfc_id、標題和 5 個連到這裡的連結會一起改
+rfc_id: "RFC-0010" # 討論見 Issue #315。0001–0004、0006 已使用，0005 是 #364、0007 是 #405、0008 是 #441、0009 是 #457 的草案，所以先用下一個空號；維護者要改號時，檔名、rfc_id、標題和 4 個連到這裡的連結會一起改
 title: "角色數值與體能系統（Character Stats & Stamina）：負重、耐久、攻速、體力與異常狀態的資料規格"
 author: "@jeffery0103"
 status: "Draft" # Draft | Under Review | Accepted | Rejected | Superseded
@@ -20,7 +20,7 @@ affects:
   - ".github/workflows/validate.yml（新增 stats 檢查工作）"
 ---
 
-# RFC-0009：角色數值與體能系統（Character Stats & Stamina）
+# RFC-0010：角色數值與體能系統（Character Stats & Stamina）
 
 > 討論：Issue [#315](https://github.com/waterdolphinkiller/sao-100-floors/issues/315)；開放討論的各點已由[維護者 2026-12-16 定案](https://github.com/waterdolphinkiller/sao-100-floors/issues/315#issuecomment-7774541346)（原則：核心公式定案、其餘透過 `stats-rules.yaml` 可組態、不破壞既有樓層），本版已照定案修改，定案對照見 §5。作者在 Discord 詢問過，目前還沒有人負責角色數值與體能系統，所以先在本倉庫把它補齊。目標不是重寫戰鬥，而是把**已經寫在文件裡、但沒有公式或沒有機器可讀格式**的部分補齊，讓各層 3D demo 不必各自發明 HP、體力與耐久。
 >
@@ -34,7 +34,7 @@ affects:
 
 | 項目 | 現況 | 出處 |
 | :--- | :--- | :--- |
-| 屬性 | **只有 STR（筋力）、AGI（敏捷力）**，明文「無 INT、無 MP」；升級時 HP、STR、AGI **自動成長、沒有自由配點**，技能槽隨等級增加（#444 的本專案規則；原作的說法見 §2.1） | `systems/CORE_MECHANICS_SPEC.md:15-18` |
+| 屬性 | **只有 STR（筋力）、AGI（敏捷力）**，明文「無 INT、無 MP」；升級時 HP、STR、AGI 自動成長、技能槽隨等級增加（CORE §1 引第 1 卷）；沒有自由配點（#444 的本專案規則；原作說法見 §2.1） | `systems/CORE_MECHANICS_SPEC.md:15-18` |
 | STR 的用途 | 物理攻擊、重兵器門檻、**負重上限** | 同上 `:16`（只有文字，沒有公式） |
 | AGI 的用途 | 移速、攻擊與收招流暢度、翻滾距離、高速劍技連擊 | 同上 `:17`（只有文字，沒有公式） |
 | 經驗曲線 | `EXP_to_Next(Lv) = round(120 × Lv^1.85)` | 同上 `:12` |
@@ -93,7 +93,7 @@ affects:
 | 規則 | 提案 |
 | :--- | :--- |
 | 屬性 | 只有 STR、AGI（沿用 CORE_MECHANICS；原作有 STR、AGI〔來源 S9〕，但是否只有這兩項**未查證**）。`seed_vit_mapping: "none"`：在本世界包中 VIT 不存在，由 The Seed 匯入的 VIT 一律視為 0 |
-| 成長 | Lv.1 時 STR = AGI = **10**；之後**升級自動成長、沒有自由配點**（CORE_MECHANICS §1，#444 的本專案規則）。原作第 1 卷寫升級時 HP、筋力、敏捷力與技能槽會上升〔來源 S14〕；二手資料另寫每級 3 點、由玩家加在 STR 或 AGI〔來源 S13，標第 8 卷〈起始之日〉〕，兩者都還沒對照原書。CORE_MECHANICS 標為原作規則，但引用的第 1 卷原句沒有提到能不能自己配點，所以本 RFC 只當成專案規則沿用。Lv.L 的 STR = `10 + floor(str_per_level × (L−1))`，AGI 相同；每級各 1.5 是本專案設計（總量跟二手資料的每級 3 點〔來源 S13〕相同，平均分給兩項），實測再調，Lv.100 約 158。角色之間的差異由裝備與狀態的 `modifiers` 提供 |
+| 成長 | Lv.1 時 STR = AGI = **10**；之後升級時 HP、STR、AGI 自動成長、技能槽隨等級增加（CORE §1 引第 1 卷）；**沒有自由配點**（#444 的本專案規則）。原作第 1 卷寫升級時 HP、筋力、敏捷力與技能槽會上升〔來源 S14〕；二手資料另寫每級 3 點、由玩家加在 STR 或 AGI〔來源 S13，標第 8 卷〈起始之日〉〕，兩者都還沒對照原書。CORE_MECHANICS 標為原作規則，但引用的第 1 卷原句沒有提到能不能自己配點，所以本 RFC 只當成專案規則沿用。Lv.L 的 STR = `10 + floor(str_per_level × (L−1))`，AGI 相同；每級各 1.5 是本專案設計（總量跟二手資料的每級 3 點〔來源 S13〕相同，平均分給兩項），實測再調，Lv.100 約 158。角色之間的差異由裝備與狀態的 `modifiers` 提供 |
 | HP 上限 | 照抄 CORE_MECHANICS（#444）：`round(342 + (L−1)×128.356 + (L−1)^1.52×5.8)`，只與等級有關；裝備可加 `hp_max_add` |
 | 存檔 | 只需要存檔裡原本就有的 `level`；STR、AGI 每次由等級算出，不存檔。`deriveStats()` 收到 `str`／`agi` 輸入時會報錯，避免沿用舊的配點寫法 |
 
@@ -365,7 +365,7 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 | `stats-core.js` | 下表的函式 |
 | `legacy.js` | `fromLegacy()`：既有樓層保留自己的數字、逐步接入（見 §3） |
 | `stats-rules.json` | 自動產生，不手改 |
-| `test/*.test.js` | `node:test` 測試 |
+| `tests/*.test.mjs` | `node:test` 測試 |
 | `README.md` | 各層怎麼接 |
 
 `stats-core.js` 的函式：
@@ -384,7 +384,7 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 | `repairItem(item, rules)` | 鐵匠修滿：回傳修好的物品與費用；損壞過的物品耐久上限永久 −10%，碎裂的不能修 |
 | `armsBlastWear(hit, rules)` | Arms Blast 判定與扣耐久量 |
 
-所有函式都**不修改輸入**、不碰畫面，所以可以用 Node 直接測試，也可以放進 Cardinal 服務或 Web Worker。本提案附上 `node:test` 測試（`docs/shared/stats/test/`），涵蓋 `deriveStats`、`spend`、`staminaTick`（含攀爬）、`applyWear` 與 `repairItem`（含兩種遊戲模式、不會損壞的物品）、§2.2–§2.5 表格中的數字、YAML 與 JSON 是否同步，以及三個舊樓層的轉接；另有 Python 測試檢查建置腳本。執行方式見 `docs/shared/stats/README.md`。
+所有函式都**不修改輸入**、不碰畫面，所以可以用 Node 直接測試，也可以放進 Cardinal 服務或 Web Worker。本提案附上 `node:test` 測試（`docs/shared/stats/tests/`），涵蓋 `deriveStats`、`spend`、`staminaTick`（含攀爬）、`applyWear` 與 `repairItem`（含兩種遊戲模式、不會損壞的物品）、§2.2–§2.5 表格中的數字、YAML 與 JSON 是否同步，以及三個舊樓層的轉接；另有 Python 測試檢查建置腳本。執行方式見 `docs/shared/stats/README.md`。
 
 <details>
 <summary>參考實作節錄：<code>deriveStats</code> 與 <code>staminaTick</code></summary>
@@ -520,7 +520,7 @@ export function staminaTick(state, dt, input, d, rules) {
 
 | # | 題目 | 定案 | 本 PR 的對應 |
 | :--- | :--- | :--- | :--- |
-| 1 | 原則 | 保留 `HP_Max(Lv)`、`EXP_to_Next(Lv)` 與每級 3 點（只有 STR／AGI，無 VIT／INT／MP）。**之後 #444 合併**，CORE_MECHANICS 改成升級自動成長、沒有自由配點（#444 的本專案規則；原作說法見 §2.1），HP 公式也換了錨點 | 跟著 #444：`attributes.str_per_level`／`agi_per_level`（每級各 1.5，本專案設計、實測再調）、`hpMax()` 用新公式；EXP 公式不變（§2.1） |
+| 1 | 原則 | 保留 `HP_Max(Lv)`、`EXP_to_Next(Lv)` 與每級 3 點（只有 STR／AGI，無 VIT／INT／MP）。**之後 #444 合併**，CORE_MECHANICS 改成升級時 HP、STR、AGI 自動成長、技能槽隨等級增加（CORE §1 引第 1 卷）；沒有自由配點（#444 的本專案規則；原作說法見 §2.1），HP 公式也換了錨點 | 跟著 #444：`attributes.str_per_level`／`agi_per_level`（每級各 1.5，本專案設計、實測再調）、`hpMax()` 用新公式；EXP 公式不變（§2.1） |
 | 2 | 耐久歸零 | 依遊戲模式：探索模式（預設）損壞失效、可修，每次修理耐久上限永久 −10%；鐵人模式直接碎裂 | `durability.default_mode`、`zero_policy_by_mode`；`zeroPolicy()`、`repairItem()`（§2.3） |
 | 3 | 重擊體力 | 獨立動作 `heavy_attack`，`8 + 2.5 × 武器重`（約 11–20） | `costs.heavy_attack_base`、`heavy_attack_per_kg`（§2.5，實測再調） |
 | 4 | 攀爬體力 | 選用動作 `climb`，攀爬時約 4–5 SP/s，靜止抓牆低耗；SP 歸零不瞬死，握力警告並沿牆滑落 | `costs.climb_per_s` 4.5、`climb_hold_per_s` 1；`staminaTick()` 的 `climbing`；力竭鎖住 `climb`（§2.5，實測再調） |
