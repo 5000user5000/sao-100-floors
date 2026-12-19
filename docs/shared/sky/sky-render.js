@@ -425,7 +425,7 @@ vec3 aurora(vec3 rd) {
   float tt = uTime * 0.02 * uAuroraSpeed;
   // each pixel starts its slices at its own offset (still in time, like the dither when reducing
   // flicker): unjittered, every slice drew its own copy of a curtain a little further out, and a
-  // bright curtain showed as parallel ripples (Floor 94 TD, 00:30). Interleaved gradient noise
+  // bright curtain showed as parallel ripples (seen on Floor 94 at 00:30). Interleaved gradient noise
   // (Jimenez 2014) spreads the offsets evenly over neighbouring pixels, a finer grain than white
   // noise; the low-resolution sky (skyScale) keeps white noise, as an ordered pattern scaled up
   // would show as a grid.
