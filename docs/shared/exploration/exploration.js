@@ -1,11 +1,14 @@
 // 探索紀錄（Issue #415）：玩家對各層各區域知道多少。不含畫面，不碰 DOM，Node 與瀏覽器都能用。
 // 三種紀錄分開存：visited 親自到訪的區域、walked 走過的道路、charted 從地圖（如 NPC 購圖）得知的區域。
-// 每筆都以「樓層 + 區域 ID」為鍵，不同樓層的同名區域互不影響。紀錄只增不減，寫入時與最新存檔取聯集。
+// 每筆都以「樓層 + 區域 ID」為鍵，不同樓層的同名區域互不影響。紀錄只增不減。
+// 存法採分筆紀錄：每筆一個鍵（`<key>/<樓層>/<種類>/<ID>` = '1'），寫入只新增自己的鍵、從不改寫整份資料，
+// 因此兩個分頁交錯寫入也不會互相覆蓋（沒有「讀取→合併→寫回」的空檔）。版本記在 `<key>` = {"version":1}。
 
 export const STORAGE_KEY = 'aincrad-exploration.v1';
 export const VERSION = 1;
 const KINDS = ['visited', 'walked', 'charted'];
 const ID = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
+const FLOOR = /^(0\d\d|100)$/;
 
 function checkFloor(floor) {
   if (!Number.isInteger(floor) || floor < 1 || floor > 100) throw new RangeError(`樓層需為 1–100 的整數：${floor}`);
@@ -15,22 +18,33 @@ function checkId(id) {
   if (typeof id !== 'string' || !ID.test(id)) throw new TypeError(`區域或道路 ID 只能用小寫英數、底線、點、連字號：${id}`);
   return id;
 }
+const emptyRecord = () => Object.fromEntries(KINDS.map(k => [k, new Set()]));
 
-// 存檔內容 → {floors:{'024':{visited:Set,walked:Set,charted:Set}}}；格式不對時丟出錯誤。
-function parse(raw) {
-  const data = JSON.parse(raw);
-  if (data?.version !== VERSION || typeof data.floors !== 'object' || data.floors === null) throw new Error('unknown version');
+// 讀出所有屬於本模組的鍵 → {floors, found}；任何一筆結構不對就丟錯（整份判為 unusable）。
+function load(storage, key) {
   const floors = {};
-  for (const [floor, record] of Object.entries(data.floors)) {
-    if (!/^\d{3}$/.test(floor)) throw new Error('bad floor');
-    floors[floor] = {};
-    for (const kind of KINDS) {
-      const list = record?.[kind] ?? [];
-      if (!Array.isArray(list) || !list.every(id => typeof id === 'string' && ID.test(id))) throw new Error('bad ids');
-      floors[floor][kind] = new Set(list);
-    }
+  const meta = storage.getItem(key);
+  let found = false;
+  if (meta !== null && meta !== undefined) {
+    const data = JSON.parse(meta);
+    if (typeof data !== 'object' || data === null || Array.isArray(data) || data.version !== VERSION || Object.keys(data).length !== 1) throw new Error('unknown version');
+    found = true;
   }
-  return floors;
+  const prefix = key + '/';
+  const names = [];
+  for (let i = 0; i < storage.length; i++) {
+    const name = storage.key(i);
+    if (typeof name === 'string' && name.startsWith(prefix)) names.push(name);
+  }
+  for (const name of names) {
+    const [floor, kind, id, ...rest] = name.slice(prefix.length).split('/');
+    const n = Number(floor);
+    if (rest.length || !FLOOR.test(floor ?? '') || n < 1 || n > 100 || !KINDS.includes(kind) || !ID.test(id ?? '')) throw new Error(`bad entry: ${name}`);
+    if (storage.getItem(name) !== '1') throw new Error(`bad value: ${name}`);
+    (floors[floor] ??= emptyRecord())[kind].add(id);
+    found = true;
+  }
+  return { floors, found };
 }
 function serialize(floors) {
   const out = {};
@@ -42,38 +56,34 @@ function serialize(floors) {
 
 /**
  * @param {object} [options]
- * @param {{getItem(k:string):string|null, setItem(k:string,v:string):void}|null} [options.storage] 預設 globalThis.localStorage；null 只存在記憶體。
- * @param {string} [options.key] 儲存鍵，預設 STORAGE_KEY。
+ * @param {{getItem(k:string):string|null, setItem(k:string,v:string):void, key(i:number):string|null, length:number}|null} [options.storage]
+ *   預設 globalThis.localStorage；需能列舉鍵（length／key(i)）。null 只存在記憶體。
+ * @param {string} [options.key] 儲存鍵前綴，預設 STORAGE_KEY。
  * @param {boolean} [options.readOnly] 為 true 時讀取但永不寫入（測試、預覽用）。
  */
 export function createExploration({ storage = globalThis.localStorage ?? null, key = STORAGE_KEY, readOnly = false } = {}) {
   let floors = {}, status = 'empty', warning = '';
-  const read = () => {
-    const raw = storage ? storage.getItem(key) : null;
-    return raw === null || raw === undefined ? null : parse(raw);
-  };
-  try {
-    const found = read();
-    if (found) { floors = found; status = 'ok'; }
-  } catch {
-    // 未知版本或毀損：保留原值不覆寫，本次只記在記憶體。
-    status = 'unusable';
-    warning = '探索紀錄無法讀取，本次進度不會保存';
+  if (storage) {
+    try {
+      const result = load(storage, key);
+      floors = result.floors;
+      if (result.found) status = 'ok';
+    } catch {
+      // 未知版本或結構損壞：保留原值不覆寫，本次只記在記憶體。
+      floors = {};
+      status = 'unusable';
+      warning = '探索紀錄無法讀取，本次進度不會保存';
+    }
   }
   const listeners = new Set();
-  const floorOf = floor => (floors[checkFloor(floor)] ??= Object.fromEntries(KINDS.map(k => [k, new Set()])));
   const has = (floor, kind, id) => Boolean(floors[checkFloor(floor)]?.[kind].has(id));
 
-  function save() {
+  // 只新增自己的鍵，不讀也不改寫其他紀錄。
+  function save(floorKey, kind, ids) {
     if (readOnly || !storage || status === 'unusable') return false;
     try {
-      // 先讀最新（其他分頁可能剛寫過），取聯集後再寫，紀錄不會被舊快照蓋掉。
-      const latest = read() ?? {};
-      for (const [floor, record] of Object.entries(latest)) {
-        const mine = floors[floor] ??= Object.fromEntries(KINDS.map(k => [k, new Set()]));
-        for (const kind of KINDS) for (const id of record[kind]) mine[kind].add(id);
-      }
-      storage.setItem(key, serialize(floors));
+      if (storage.getItem(key) === null) storage.setItem(key, JSON.stringify({ version: VERSION }));
+      for (const id of ids) storage.setItem(`${key}/${floorKey}/${kind}/${id}`, '1');
       status = 'ok';
       return true;
     } catch {
@@ -82,16 +92,18 @@ export function createExploration({ storage = globalThis.localStorage ?? null, k
     }
   }
   function add(floor, kind, ids) {
-    const record = floorOf(floor), fresh = [];
-    for (const id of [].concat(ids)) {
-      checkId(id);
-      if (!record[kind].has(id)) { record[kind].add(id); fresh.push(id); }
-    }
-    if (fresh.length) {
-      save();
-      for (const fn of listeners) fn({ floor, kind, ids: fresh });
-    }
-    return fresh.length > 0;
+    // 先驗證整批，全部合法才異動；任何一筆不合法時記憶體、存檔與通知都不變。
+    const floorKey = checkFloor(floor);
+    const list = [].concat(ids);
+    for (const id of list) checkId(id);
+    const record = floors[floorKey] ?? emptyRecord();
+    const fresh = [...new Set(list)].filter(id => !record[kind].has(id));
+    if (!fresh.length) return false;
+    floors[floorKey] = record;
+    for (const id of fresh) record[kind].add(id);
+    save(floorKey, kind, fresh);
+    for (const fn of listeners) fn({ floor, kind, ids: fresh });
+    return true;
   }
 
   return {
@@ -103,7 +115,7 @@ export function createExploration({ storage = globalThis.localStorage ?? null, k
     visit(floor, zone) { return add(floor, 'visited', zone); },
     /** 走過某條道路。 */
     walk(floor, route) { return add(floor, 'walked', route); },
-    /** 看過地圖（例如向 NPC 購圖）：一次可揭露多個區域。 */
+    /** 看過地圖（例如向 NPC 購圖）：一次可揭露多個區域。整批驗證，失敗時不留局部變更。 */
     chart(floor, zones) { return add(floor, 'charted', zones); },
     /** 'visited' | 'charted' | 'hidden'。親自到訪優先於看過地圖。 */
     level(floor, zone) {

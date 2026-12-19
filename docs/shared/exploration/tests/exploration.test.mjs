@@ -6,7 +6,13 @@ import { createExploration, STORAGE_KEY } from '../exploration.js';
 // 隔離的記憶體儲存區，不碰真實玩家資料。
 function memory(initial = {}) {
   const data = new Map(Object.entries(initial)), writes = [];
-  return { data, writes, getItem: k => data.has(k) ? data.get(k) : null, setItem: (k, v) => { writes.push(k); data.set(k, String(v)); } };
+  return {
+    data, writes,
+    get length() { return data.size; },
+    key: i => [...data.keys()][i] ?? null,
+    getItem: k => data.has(k) ? data.get(k) : null,
+    setItem: (k, v) => { writes.push(k); data.set(k, String(v)); },
+  };
 }
 const F = 24, HUB = 'panareze';
 
@@ -81,6 +87,66 @@ test('毀損或未知版本的紀錄保留原值，不覆寫', () => {
   }
 });
 
+test('交錯寫入：A 讀完快照後 B 搶先寫入，第三個實例仍看得到兩區與傳送資格', () => {
+  const storage = memory();
+  const a = createExploration({ storage });           // A 先讀到空白
+  const b = createExploration({ storage });
+  // 在 A 寫入的過程中插入 B 的完整寫入，模擬另一分頁搶在讀寫之間。
+  const setItem = storage.setItem;
+  let injected = false;
+  storage.setItem = (k, v) => {
+    if (!injected) { injected = true; storage.setItem = setItem; b.visit(F, 'b'); }
+    setItem(k, v);
+  };
+  a.visit(F, 'a');
+  assert.equal(injected, true);
+  const c = createExploration({ storage });
+  assert.equal(c.status, 'ok');
+  assert.equal(c.level(F, 'a'), 'visited');
+  assert.equal(c.level(F, 'b'), 'visited');
+  assert.equal(c.canTravel(F, 'a'), true);
+  assert.equal(c.canTravel(F, 'b'), true);
+});
+
+test('結構損壞判為 unusable，保留原值，後續操作不覆寫', () => {
+  const P = STORAGE_KEY + '/';
+  const cases = [
+    { [STORAGE_KEY]: '{"version":1,"floors":{"024":["port"]}}' },
+    { [STORAGE_KEY]: '[1]' },
+    { [STORAGE_KEY]: '{"version":1}', [P + '000/visited/a']: '1' },
+    { [STORAGE_KEY]: '{"version":1}', [P + '101/visited/a']: '1' },
+    { [STORAGE_KEY]: '{"version":1}', [P + '24/visited/a']: '1' },
+    { [STORAGE_KEY]: '{"version":1}', [P + '024/flown/a']: '1' },
+    { [STORAGE_KEY]: '{"version":1}', [P + '024/visited/Bad Id']: '1' },
+    { [STORAGE_KEY]: '{"version":1}', [P + '024/visited/a']: '["port"]' },
+    { [STORAGE_KEY]: 'null' },
+  ];
+  for (const initial of cases) {
+    const storage = memory(initial);
+    const before = new Map(storage.data);
+    const map = createExploration({ storage });
+    assert.equal(map.status, 'unusable', JSON.stringify(initial));
+    map.visit(25, 'town');
+    map.chart(24, ['port']);
+    map.walk(24, 'road');
+    assert.equal(storage.writes.length, 0);
+    assert.deepEqual(storage.data, before);
+  }
+});
+
+test('批次購圖有一筆不合法時整批不異動，重試合法清單只通知一次', () => {
+  const storage = memory();
+  const map = createExploration({ storage }), seen = [];
+  map.onChange(e => seen.push(e));
+  assert.throws(() => map.chart(F, ['port', 'BAD']), TypeError);
+  assert.equal(map.level(F, 'port'), 'hidden');
+  assert.equal(storage.writes.length, 0);
+  assert.equal(seen.length, 0);
+  assert.equal(map.chart(F, ['port']), true);
+  assert.deepEqual(seen, [{ floor: F, kind: 'charted', ids: ['port'] }]);
+  assert.equal(createExploration({ storage }).level(F, 'port'), 'charted');
+});
+
 test('readOnly 只讀不寫，重複紀錄不重寫', () => {
   const storage = memory();
   const map = createExploration({ storage, readOnly: true });
@@ -88,8 +154,9 @@ test('readOnly 只讀不寫，重複紀錄不重寫', () => {
   assert.equal(storage.writes.length, 0);
   const live = createExploration({ storage });
   live.visit(F, HUB);
+  const before = storage.writes.length;
   live.visit(F, HUB);
-  assert.equal(storage.writes.length, 1);
+  assert.equal(storage.writes.length, before);
 });
 
 test('只在有新增時通知，ID 與樓層會檢查', () => {
