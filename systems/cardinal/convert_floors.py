@@ -336,9 +336,16 @@ class StrictLoader(yaml.SafeLoader):
             raise yaml.composer.ComposerError(
                 None, None, f"YAML tag {tag!r} is not accepted (standard JSON-compatible tags only)", event.start_mark)
         is_alias = isinstance(event, AliasEvent)
+        if is_alias:
+            if isinstance(parent, MappingNode):
+                role = "key" if index is None else "value"
+            elif isinstance(parent, SequenceNode):
+                role = "sequence"
+            else:
+                role = "root"
         node = super().compose_node(parent, index)
         if is_alias:
-            self.alias_use_marks.setdefault(id(node), []).append(event.start_mark)
+            self.alias_use_marks.setdefault(id(node), []).append((role, event.start_mark))
         return node
 
     def get_single_data(self):
@@ -491,7 +498,15 @@ def split_yaml_blocks(body: str):
 
 def _raw_body_yaml_blocks(body: str, rel: str, line_offset: int, errors: list[str], subject: str):
     """Column-0-only yaml fences for `subject`; no comment/fence context is interpreted: suspicious text refuses."""
-    if "<!--" in body:
+    if subject == "NPC":
+        match = re.search(r"<[A-Za-z/!]", body)
+        if match:
+            line = line_offset + body[:match.start()].count("\n") + 1
+            kind = "HTML comment" if body.startswith("<!--", match.start()) else "raw HTML tag"
+            errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: NPC body contains a {kind}; refusing the file "
+                          "(move settings to a column-0 ```yaml block)")
+            return None
+    elif "<!--" in body:
         line = line_offset + body[:body.index("<!--")].count("\n") + 1
         errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: {subject} body contains an HTML comment; refusing the file "
                       "(use structured frontmatter or a column-0 ```yaml block)")
@@ -1791,8 +1806,9 @@ def _flag_declaration_line(front_text: str, name: str, from_world_flags_set: boo
         if not isinstance(root, MappingNode):
             return None
 
-        def mark_for(node, parent):
-            marks = loader.alias_use_marks.get(id(node), [])
+        def mark_for(node, parent, role):
+            entries = loader.alias_use_marks.get(id(node), [])
+            marks = [mark for mark_role, mark in entries if mark_role == role]
             if marks:
                 start = getattr(parent.start_mark, "index", 0)
                 end = getattr(parent.end_mark, "index", len(front_text))
@@ -1809,11 +1825,11 @@ def _flag_declaration_line(front_text: str, name: str, from_world_flags_set: boo
             if from_world_flags_set and isinstance(value_node, SequenceNode):
                 for item in value_node.value:
                     if isinstance(item, ScalarNode) and item.value == name:
-                        return _line_from_mark(front_text, mark_for(item, value_node), 2)
+                        return _line_from_mark(front_text, mark_for(item, value_node, "sequence"), 2)
             if isinstance(value_node, MappingNode):
                 for item_key, _ in value_node.value:
                     if isinstance(item_key, ScalarNode) and item_key.value == name:
-                        return _line_from_mark(front_text, mark_for(item_key, value_node), 2)
+                        return _line_from_mark(front_text, mark_for(item_key, value_node, "key"), 2)
         return None
     except Exception:
         return None
@@ -1921,6 +1937,7 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
         else:
             errors.append(f"{SOURCE_CONTRACT} {rel}: prerequisites must be a list of text")
 
+    structured_flag_fields = "world_flags_set" in meta or "flag_rules" in meta
     rule_flags: list[str] = []
     rules_out: dict = {}
     if "flag_rules" in meta:
@@ -1955,39 +1972,33 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
                 else:
                     flags.append(item)
 
-    structured_flags = set(flags) | set(rule_flags)
-    body_flags = set(FLAG_SET.findall(body))       # raw text: no comment or Markdown context is stripped
-    if structured_flags and not body_flags:
-        # Structured-only declaration: declare each world_flags_set flag through the Seed flag_rules table without
-        # touching the body. Existing rules win; adding a missing key with {} is Seed's "key declares the flag".
-        for flag in flags:
-            rules_out.setdefault(flag, {})
+    for flag in flags:
+        rules_out.setdefault(flag, {})
+    if rules_out:
         out_meta["flag_rules"] = rules_out
-    elif structured_flags:
-        if body_flags != structured_flags:
-            extra = sorted(body_flags - structured_flags)
-            missing = sorted(structured_flags - body_flags)
-            if extra:
-                match = next(m for m in FLAG_SET.finditer(body) if m.group(1) in extra)
-                line = body_line_offset + body.count("\n", 0, match.start()) + 1
-            else:
-                target = missing[0]
-                line = _flag_declaration_line(front, target, target in set(flags)) or 2
-            errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: raw body FLAG_SET_RE flags {sorted(body_flags)} do not "
-                          f"exactly match structured declarations {sorted(structured_flags)} "
-                          f"(extra={extra}, missing={missing}); use structured world_flags_set/flag_rules with "
-                          "matching body declarations")
-    elif body_flags:
-        fence_line = next((i for i, text_line in enumerate(body.split("\n"), 1) if ANY_FENCE.search(text_line)),
-                          None)
-        if fence_line is not None:
-            errors.append(f"{SOURCE_CONTRACT} {rel}:{body_line_offset + fence_line}: body-only flag declarations "
-                          "are not accepted when the body contains any fence marker line (including a column-0 yaml "
-                          "block); declare flags in structured world_flags_set/flag_rules")
-    declared = structured_flags | body_flags
+
+    structured_flags = set(flags) | set(rule_flags)
+    body_matches = list(FLAG_SET.finditer(body))
+    body_flags = {match.group(1) for match in body_matches}
+    if not structured_flag_fields:
+        if body_matches:
+            first = body_matches[0]
+            line = body_line_offset + body.count("\n", 0, first.start()) + 1
+            errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: body declares world_flag.{first.group(1)} = true but "
+                          "quest has no structured world_flags_set/flag_rules; add world_flags_set (structured "
+                          "fields are the only accepted source of flag declarations)")
+    else:
+        extra_flags = body_flags - structured_flags
+        if extra_flags:
+            match = next(match for match in body_matches if match.group(1) in extra_flags)
+            line = body_line_offset + body.count("\n", 0, match.start()) + 1
+            errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: raw body world_flag.{match.group(1)} = true is not "
+                          f"declared in structured world_flags_set/flag_rules ({sorted(extra_flags)} extra); "
+                          "body assignments may only repeat structured declarations")
+    declared = structured_flags if structured_flag_fields else set()
     if not declared:
         errors.append(f"{SEED_REQUIRED} {rel}: declares no world flags (Seed requires at least one; provide a "
-                      "world_flags_set list, a flag_rules key, or a world_flag.<name> = true body line)")
+                      "world_flags_set list or a flag_rules key)")
 
     floor.source_paths[rel] = f"floors/{floor.name}/{rel}"
     extra: dict = {}
@@ -2976,6 +2987,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     txn: PackTransaction | None = None
+    committed = False
+    commit_warning: str | None = None
+    commit_expected_existing = False
     try:
         try:
             out_identity = check_out(out, floors_dir, args.force)
@@ -2999,6 +3013,9 @@ def main(argv: list[str] | None = None) -> int:
             except OutputCommitError as e:
                 print(f"error: {e}", file=sys.stderr)
                 return 2
+            committed = True
+            commit_warning = warning
+            commit_expected_existing = out_identity is not None
             txn = None
             print("\nSeed audit: not run (--no-audit); `seed audit --strict` is the judge.")
             if warning:
@@ -3020,6 +3037,9 @@ def main(argv: list[str] | None = None) -> int:
         except OutputCommitError as e:
             print(f"error: {e}", file=sys.stderr)
             return 2
+        committed = True
+        commit_warning = warning
+        commit_expected_existing = out_identity is not None
         txn = None
         print("\nSeed audit (strict): passed\n")
         print(text.rstrip())
@@ -3027,8 +3047,18 @@ def main(argv: list[str] | None = None) -> int:
             print(f"warning: {warning}", file=sys.stderr)
         return 0
     except KeyboardInterrupt:
-        print("error: interrupted before the output transaction finished; existing output is unchanged or restored",
-              file=sys.stderr)
+        if committed:
+            if not commit_expected_existing:
+                backup_state = "there is no old-output backup"
+            elif commit_warning is None:
+                backup_state = "old-output backup was removed"
+            else:
+                backup_state = f"old-output backup status: {commit_warning}"
+            print(f"error: interrupted after commit; new output is active at {out}; {backup_state}",
+                  file=sys.stderr)
+        else:
+            print("error: interrupted before the output transaction finished; existing output is unchanged or restored",
+                  file=sys.stderr)
         return 130
     except (UnsafeOutput, OSError) as e:
         print(f"error: {e}", file=sys.stderr)

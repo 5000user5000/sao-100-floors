@@ -880,7 +880,7 @@ class TestWorldFlagMapping(Base):
         none = none.replace('\nworld_flag.flag_test_done = true\n', '\n')
         cases = {
             "list": (QUEST_SRC, 0),
-            "body": (body_only, 0),
+            "body": (body_only, 1),
             "flag_rules": (rule_only, 0),
             "none": (none, 1),
         }
@@ -1861,8 +1861,8 @@ class TestRound8FrontmatterAndFallback(Base):
                 out_flags, out_rules = self._declared(out_text)
                 self.assertEqual(source_flags, {"done", "gated"})
                 self.assertEqual(out_flags, source_flags)
-                self.assertEqual(out_rules, {"gated": {"requires_flags": ["done"]}})
-                self.assertEqual(out_rules, source_rules)
+                self.assertEqual(source_rules, {"gated": {"requires_flags": ["done"]}})
+                self.assertEqual(out_rules, {"gated": {"requires_flags": ["done"]}, "done": {}})
 
     def test_newline_normalization_matches_seed_loader(self):
         front, body = cf.split_frontmatter("---\r\nquest_id: q\r\n---\r\nline1\r\nline2\r")
@@ -2170,21 +2170,28 @@ class TestRound12RawPolicy(Base):
         (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
         return digest(self.out)
 
-    def test_quest_raw_body_flags_must_match_structured_set(self):
-        missing = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
-                                    'world_flags_set:\n  - "flag_test_done"\n  - "flag_extra"\n')
+    def test_quest_body_flags_must_be_subset_of_structured_set(self):
+        superset = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
+                                     'world_flags_set:\n  - "flag_test_done"\n  - "flag_extra"\n')
         extra = QUEST_SRC.replace("world_flag.flag_test_done = true",
                                   "world_flag.flag_test_done = true\nworld_flag.flag_extra = true")
-        for name, quest in (("missing", missing), ("extra", extra)):
-            with self.subTest(kind=name):
-                root = self.root / name
-                floors = make_repo(root / "repo")
-                write_floor(floors, extra={"quests/quest-test.md": quest})
-                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
-                self.assertEqual(code, 1, text)
-                self.assertIn("quests/quest-test.md:", text)
-                self.assertIn("do not exactly match structured declarations", text)
-                self.assertFalse((root / "out").exists())
+        with self.subTest(kind="superset"):
+            root = self.root / "superset"
+            floors = make_repo(root / "repo")
+            write_floor(floors, extra={"quests/quest-test.md": superset})
+            code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+            self.assertEqual(code, 0, text)
+            meta, _ = quest_of(root / "out/zones/floor-001/quests/quest-test.md")
+            self.assertEqual(set(meta["flag_rules"]), {"flag_test_done", "flag_extra"})
+        with self.subTest(kind="extra"):
+            root = self.root / "extra"
+            floors = make_repo(root / "repo")
+            write_floor(floors, extra={"quests/quest-test.md": extra})
+            code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+            self.assertEqual(code, 1, text)
+            self.assertIn("quests/quest-test.md:", text)
+            self.assertIn("is not declared in structured world_flags_set/flag_rules", text)
+            self.assertFalse((root / "out").exists())
 
     def test_quest_body_only_flags_are_refused_when_any_comment_or_fence_marker_exists(self):
         snippets = {
@@ -2520,17 +2527,16 @@ class TestRound14SolReview(Base):
         self.assertIn(str(backups[0]), text)
         self.assertNotEqual(digest(self.out), before)
 
-    def test_missing_flag_location_uses_declaration_node_line(self):
+    def test_structured_flag_absent_from_body_is_declared_via_flag_rules(self):
         quest = QUEST_SRC.replace('title_zh: "測試的委託"', 'title_zh: "關於 flag_extra 的測試"')
         quest = quest.replace('world_flags_set:\n  - "flag_test_done"\n',
                               'world_flags_set:\n  - "flag_test_done"\n  - "flag_extra"\n')
-        expected = next(i for i, line in enumerate(quest.splitlines(), 1)
-                        if '- "flag_extra"' in line)
         write_floor(self.floors, extra={"quests/quest-test.md": quest})
-        floor = cf.read_floor(self.floors / "floor-001")
-        joined = "\n".join(floor.differences)
-        self.assertIn(f"quests/quest-test.md:{expected}:", joined)
-        self.assertIn("missing=['flag_extra']", joined)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        meta, body = quest_of(self.out / "zones/floor-001/quests/quest-test.md")
+        self.assertEqual(set(meta["flag_rules"]), {"flag_test_done", "flag_extra"})
+        self.assertNotIn("world_flag.flag_extra", body)
 
     def test_yaml_parse_error_keeps_parser_line(self):
         quest = QUEST_SRC + "\n```yaml\nfirst: 1\nfirst: 2\n```\n"
@@ -2567,18 +2573,19 @@ class TestRound15JsonYamlAndCommitState(Base):
         (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
         return digest(self.out)
 
-    def test_body_only_flag_inside_valid_yaml_fence_is_refused_with_first_fence_line(self):
+    def test_body_flag_without_structured_flags_is_refused_at_body_line(self):
         quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', '')
         quest = quest.replace("\nworld_flag.flag_test_done = true\n", "\n")
         quest = quest.replace("寫入 `flag_test_done`。",
                               "```yaml\nnote: world_flag.flag_test_done = true\n```")
-        fence_line = next(i for i, line in enumerate(quest.splitlines(), 1) if line.startswith("```yaml"))
+        body_line = next(i for i, line in enumerate(quest.splitlines(), 1)
+                         if "world_flag.flag_test_done = true" in line)
         write_floor(self.floors, extra={"quests/quest-test.md": quest})
         floor = cf.read_floor(self.floors / "floor-001")
         joined = "\n".join(floor.differences)
-        self.assertIn(f"quests/quest-test.md:{fence_line}:", joined)
-        self.assertIn("body-only flag declarations are not accepted", joined)
-        self.assertIn("any fence marker line", joined)
+        self.assertIn(f"quests/quest-test.md:{body_line}:", joined)
+        self.assertIn("quest has no structured world_flags_set/flag_rules", joined)
+        self.assertIn("add world_flags_set", joined)
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
         self.assertEqual(code, 1, text)
         self.assertFalse(self.out.exists())
@@ -2630,18 +2637,122 @@ class TestRound15JsonYamlAndCommitState(Base):
         self.assertIsNone(data)
         self.assertIn("at line 2", error)
 
-    def test_missing_flag_alias_location_points_to_alias_use(self):
+    def test_declaration_line_uses_alias_use_position_not_rule_value_alias(self):
         quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
                                   'flag_alias: &f "flag_extra"\nworld_flags_set:\n'
                                   '  - "flag_test_done"\n  - *f\n')
+        front, _ = cf.split_frontmatter(quest)
         alias_line = next(i for i, line in enumerate(quest.splitlines(), 1) if line.strip() == "- *f")
         anchor_line = next(i for i, line in enumerate(quest.splitlines(), 1) if "flag_alias" in line)
+        self.assertEqual(cf._flag_declaration_line(front, "flag_extra", True), alias_line)
         self.assertNotEqual(alias_line, anchor_line)
+
+        rules_quest = ('---\n'
+                       'quest_id: "q"\n'
+                       'flag_rules:\n'
+                       '  &r flag_extra:\n'
+                       '    trigger: *r\n'
+                       '---\n')
+        rules_front, _ = cf.split_frontmatter(rules_quest)
+        key_line = next(i for i, line in enumerate(rules_quest.splitlines(), 1)
+                        if line.strip().startswith("&r flag_extra:"))
+        value_alias_line = next(i for i, line in enumerate(rules_quest.splitlines(), 1)
+                                if line.strip() == "trigger: *r")
+        self.assertEqual(cf._flag_declaration_line(rules_front, "flag_extra", False), key_line)
+        self.assertNotEqual(key_line, value_alias_line)
+
+
+class TestRound16StructuredOnlyFlags(Base):
+    def _import_builtin_print(self):
+        import builtins
+        return builtins.print
+
+    def _run_with_print_interrupt(self, marker, *argv):
+        real_print = self._import_builtin_print()
+
+        def interrupt_print(*args, **kwargs):
+            if args and marker in str(args[0]):
+                raise KeyboardInterrupt()
+            return real_print(*args, **kwargs)
+
+        with mock.patch.object(cf, "print", side_effect=interrupt_print, create=True):
+            return run(*argv)
+
+    def test_body_declaration_without_structured_flags_is_refused_at_body_line(self):
+        quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', '')
+        quest = quest.replace("\nworld_flag.flag_test_done = true\n", "\n")
+        quest = quest.replace("寫入 `flag_test_done`。", "範例：world_flag.flag_test_done = true")
+        body_line = next(i for i, line in enumerate(quest.splitlines(), 1)
+                         if "world_flag.flag_test_done = true" in line)
         write_floor(self.floors, extra={"quests/quest-test.md": quest})
         floor = cf.read_floor(self.floors / "floor-001")
         joined = "\n".join(floor.differences)
-        self.assertIn(f"quests/quest-test.md:{alias_line}:", joined)
-        self.assertIn("missing=['flag_extra']", joined)
+        self.assertIn(f"quests/quest-test.md:{body_line}:", joined)
+        self.assertIn("has no structured world_flags_set/flag_rules", joined)
+        self.assertIn("add world_flags_set", joined)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertFalse(self.out.exists())
+
+    def test_empty_structured_fields_cannot_be_overridden_by_body_flags(self):
+        for name, decl in (("empty_list", 'world_flags_set: []\n'), ("empty_rules", 'flag_rules: {}\n')):
+            with self.subTest(kind=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', decl)
+                write_floor(floors, extra={"quests/quest-test.md": quest})
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn("quests/quest-test.md:", joined)
+                self.assertIn("is not declared in structured world_flags_set/flag_rules", joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertFalse((root / "out").exists())
+
+    def test_html_pre_code_and_details_wrapping_persona_or_appears_when_are_refused(self):
+        cases = {
+            "pre_persona": NPC_SRC.replace("```yaml\npersona:", "<pre>\n```yaml\npersona:", 1) + "\n</pre>\n",
+            "code_persona": NPC_SRC.replace("```yaml\npersona:", "<code>\n```yaml\npersona:", 1)
+                            + "\n</code>\n",
+            "details_appears": NPC_SRC + ("\n<details>\n```yaml\nappears_when:\n"
+                                          "  requires_flags: [\"flag_test_done\"]\n```\n</details>\n"),
+        }
+        for name, npc in cases.items():
+            with self.subTest(kind=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                write_floor(floors, extra={"npcs/npc-guide.md": npc})
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn("npcs/npc-guide.md:", joined)
+                self.assertIn("raw HTML tag", joined)
+                self.assertIn("column-0 ```yaml block", joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertFalse((root / "out").exists())
+
+    def test_commit_return_then_interrupt_during_no_audit_summary(self):
+        write_floor(self.floors)
+        code, text = self._run_with_print_interrupt("Seed audit: not run",
+                                                    "--floors", str(self.floors), "--out", str(self.out),
+                                                    "--no-audit")
+        self.assertEqual(code, 130, text)
+        self.assertIn("new output is active at", text)
+        self.assertIn("there is no old-output backup", text)
+        self.assertNotIn("unchanged or restored", text)
+        self.assertTrue(self.out.is_dir())
+
+    @NEEDS_SDK
+    def test_commit_return_then_interrupt_during_audit_summary(self):
+        write_floor(self.floors)
+        code, text = self._run_with_print_interrupt("Seed audit (strict): passed",
+                                                    "--floors", str(self.floors), "--out", str(self.out),
+                                                    "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 130, text)
+        self.assertIn("new output is active at", text)
+        self.assertIn("there is no old-output backup", text)
+        self.assertNotIn("unchanged or restored", text)
+        self.assertTrue(self.out.is_dir())
 
 
 if __name__ == "__main__":
