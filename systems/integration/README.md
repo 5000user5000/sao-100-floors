@@ -1,10 +1,10 @@
 ---
 ai_assisted: true
-ai_role: "Codex 核對上游契約、撰寫代理執行指引，新增素材庫導引待人工審閱"
+ai_role: "Codex 核對上游契約、撰寫代理執行指引，補充採用清單與證據分級，待人工審閱"
 human_reviewed: false
 human_curator: "@CyberNovaPixelPulse"
 repository: waterdolphinkiller/sao-100-floors
-verified_main: c744d6e0934add29d8cc666fe09113e79dda578d
+verified_main: f514c751df418955adc4395d57140350dea5e580
 verified_date: 2026-12-19
 verified_scope: "索引與使用端靜態引用，未作全塔實機驗收"
 status: integration_guide
@@ -37,6 +37,8 @@ status: integration_guide
 |S16|角色數值、負重、體力、耐久、異常狀態|可用|systems/stats/stats-rules.yaml systems/stats/stats.schema.json systems/stats/README.md rfcs/0010-character-stats-and-stamina.md docs/shared/stats/README.md docs/shared/stats/stats-rules.json docs/shared/stats/stats-core.js#ACTION_IDS,SPEND_ACTIONS,hpMax,strRequired,deriveStats,moveSpeed,actionCost,explainAction,canAct,spend,staminaTick,skillTiming,zeroPolicy,applyWear,repairItem,damageMultFromDurability,armsBlastWear docs/shared/stats/stats-core.d.ts docs/shared/stats/legacy.js#withRules,fromLegacy,LEGACY_PROFILES docs/shared/stats/legacy.d.ts|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
+
+查單層或全塔採用情況可執行 `python3 scripts/integration_adoption.py`。加 `--json` 讀 `floors["032"].checks.S02.paths` 等實際引用鏈，再核對入口和適用性。空白不能推定需重做。詳見 §4 採用清單。
 
 ## 0　先決定能做什麼
 
@@ -189,6 +191,28 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 4. 共用模組作者用 `python3 scripts/integration_impact.py docs/shared/aincrad-ui/menu.js` 查受影響樓層（替換為實際路徑，可多個）。不給路徑列全塔相依，`--json` 供工具讀取，`--base <提交>` 比對該提交和 HEAD 的已提交變更。PR 的 CI 用合併結果與第一個父提交比較，主線列全表。樓層作者依清單從入口重測，破壞性變更由模組作者說明遷移與回退，維護者審查。
 5. 報告從 `docs/demos/floor-NNN/index.html` 追同層 HTML 連結、相對路徑、簡單 import map、字面量 import 和樣式表。列出的樓層包含來源層自身（若有引用）。缺檔、跨模組具名引用漏登、共用區改動未同步索引列提醒。內部同目錄引用不要求公開。僅看目前檔案樹，刪除引用後的舊使用者、運算網址、外部套件、執行期分支和素材載入需另查。另列 `source_hints`，只表示 `floors/floor-NNN/` 程式或建置腳本出現共用路徑字串，例如 F032 手機版 HUD。改動後查是否須重新打包，不併入網頁載入數。靜態可達不代表已啟用，空清單也不能證明可安全刪除。
+
+### 採用清單與證據分級
+
+從 `floors/INDEX.md` 讀樓層，按本頁 S 表建立欄位。X 表是跨系統檢查，另列代號。每層從 `docs/demos/floor-NNN/index.html` 追到的子頁歸回該層。缺入口先檢查稀疏簽出；沒有主入口的層不計入採用統計。沿用影響報告的掃描限制。
+
+|證據|適用範圍|判讀|
+|---|---|---|
+|L0|系統|已登記。本輪未取得模組測試通過紀錄。|
+|L1|模組|加 `--test-modules` 在可信版本用 Node 22 執行探索、任務日誌、數值的純程式測試。限列出的套件，失敗或跳過列提醒。|
+|L2|層與系統|從入口可達至少一個已登記具名匯出的執行模組。只計一次，含來源樓層自身。範例、型別、合成工具、單獨 CSS、底層 Three.js 與打包線索均不算。|
+|L3|入口情境|§6 同版本隔離或真人操作紀錄，確認透過共用模組或轉接生效。|
+|L4|入口情境|同時附本次回歸案例和各自的通過證據。只限所列案例。|
+
+模組測試和入口證據各自記錄。例：S02 的選單和 HUD 可分別由 `paths` 和 `source_hints` 追查；一項有引用不代表另一項生效。只追到樣式、只有資料契約、未找到或可能有自製替代時保留待查。每層的 `next` 優先列失效、已確認的接入缺口，再核對打包、樣式與引用，並未自動判定樓層違規。
+
+PR 與 main 驗證會在 Actions 摘要列矩陣，`integration-adoption` 產物保留 JSON 14 天。預設不匯入外部驗收紀錄。可在本機加 `--output 新檔路徑` 同時保留 JSON。報告放在工作樹外；有未提交變更時版本為空，不能套用實測證據。
+
+**匯入驗收紀錄**　可重複加 `--evidence 報告.json`，沿用 §6 格式。先由驗收者彙整為每層每個 S 一筆主入口結論，子情境寫入證據。上限依所有適用情境共同通過的範圍，仍有反例時保留 FAIL。工具只核對結構，不會開啟或認證證據檔。
+
+- `floor` 用三位數字字串，`target_sha` 必須是乾淨工作樹的完整 HEAD，`entry` 用主入口倉庫相對路徑。每筆附 `location`、`expected`、`observed` 與非空字串陣列 `evidence`。不同版本、重複結論或錯誤入口須先釐清。
+- PASS 的 `evidence_kind` 限隔離執行或真人。直接共用或轉接的 `source` 用 S 表模組路徑（不帶匯出名）；另加 `regression` 物件以案例名稱對應通過紀錄位置。自訂等價功能另列，不計共用採用。FAIL、N/A 分別列失效、不適用。
+- 尚未接入用 PENDING 且 `method` 為未接。只有 `applicable: true`、`compatible: true`、`equivalent: false` 同時明確，且已有可用模組、無衝突的引用或打包線索才建議試接。其他 PENDING 保留自動掃描結果。
 
 ## 5　交付檢查
 

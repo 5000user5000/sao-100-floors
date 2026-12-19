@@ -25,11 +25,25 @@ jobs:
           python scripts/validate_integration.py
           python scripts/test_validate_integration.py
           python scripts/test_integration_impact.py
+          python scripts/test_integration_adoption.py
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             python scripts/integration_impact.py --base HEAD^1
           else
             python scripts/integration_impact.py
           fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Summarize adoption evidence
+        run: |
+          python scripts/integration_adoption.py --test-modules --output "$RUNNER_TEMP/adoption.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integration-adoption
+          path: ${{ runner.temp }}/adoption.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Run floor spec validator and site generators
         env:
