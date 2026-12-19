@@ -41,6 +41,7 @@ status: integration_guide
 |S19|NPC 商店買賣、庫存補貨、報價與收購|可用|docs/shared/shop/README.md docs/shared/shop/shop.js#createShop,DEFAULT_SELL_RATIO|
 |S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
 |S22|Demo 驗收：固定機位截圖、每視角三角面與繪製次數上限、手機觸控視窗|可用|docs/shared/acceptance/README.md docs/shared/acceptance/example.json docs/shared/acceptance/probe.js scripts/demo_acceptance.py|
+|S23|模型面數過高、要做遠距或手機版模型|可用|scripts/reduce_glb/README.md scripts/reduce_glb/reduce_glb.py scripts/reduce_glb/batch.py scripts/reduce_glb/test_reduce_glb.py|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -181,6 +182,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 ### S22　Demo 驗收腳本
 
 依 [#487](https://github.com/waterdolphinkiller/sao-100-floors/issues/487) 製作的第一版，可選用，不納入 CI。樓層在場景建好後設 `window.__demo = {renderer, scene, camera, setView?}`，再寫一份機位設定（格式見 `docs/shared/acceptance/example.json`），執行 `python scripts/demo_acceptance.py 設定檔 --channel msedge`。腳本在桌機與手機觸控視窗各拍每個機位，量繪製次數、三角面與貼圖記憶體估計，超過設定上限時結束碼為 1，並輸出 `report.json`、`report.md`。全塔尚無統一上限，數字由樓層自訂並在 PR 說明。驗證 `python scripts/test_demo_acceptance.py`。編號 S17–S21 由其他分支使用，合併順序不同時可能需要重新編號。
+
+### S23　模型減面
+
+模型面數過高、或要做 `_low.glb` 遠距版時查 `scripts/reduce_glb/README.md`。依 [#488](https://github.com/waterdolphinkiller/sao-100-floors/issues/488) 製作，可選用，只需 Blender。`reduce_glb.py` 以 `--ratio` 或 `--tris` 減面，焊回接縫並鎖住 UV 島邊界，保留材質、節點名稱、骨架權重與動畫；預設不動貼圖，`--max-texture` 才縮圖；有形態鍵的網格原樣保留。`batch.py` 處理整個資料夾。meshopt 壓縮的檔案須先解開。同版 Blender、同參數時面數可重現。驗證：`BLENDER=路徑 python scripts/reduce_glb/test_reduce_glb.py`（找不到 Blender 時略過）。編號 S17–S22 由其他分支使用，合併時若衝突依序改號。
 
 ## 3　沿功能查漏，沒有共用程式也要核對資料契約
 
