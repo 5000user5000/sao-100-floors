@@ -143,7 +143,9 @@ function f80SkyLock(key) {
   setDayNight(!(key === "NIGHT" || key === "STAR"), true);
   f80Sky._lightTimer = 0;
   if (TD_FREEZE) f80Sky.elapsed = TD_FREEZE_T; // F-10a：共用天空的 elapsed（星閃、極光、抖動相位）每次載入頁面都不同，freeze 時固定
-  if (TD_FREEZE) { f80Sky.deckOffset.set(75, 0); f80Sky.cloudOffset.set(78.89862008886624, 6.902734825614532); } // F-10a：共用天空的雲海漂移在開機鎖定前累加的幀數不固定，freeze 時釘在 F10_base 拍攝時的值（3 幀）
+  // 舊版共用天空的雲海漂移是逐幀累加的，開機鎖定前累加的幀數不固定，freeze 時釘在回歸基準拍攝時的值（3 幀）。
+  // 新版共用天空的漂移直接由塔內時鐘決定（沒有 deckOffset／cloudOffset），鎖住時鐘就固定了，不用再釘
+  if (TD_FREEZE && f80Sky.deckOffset && f80Sky.cloudOffset) { f80Sky.deckOffset.set(75, 0); f80Sky.cloudOffset.set(78.89862008886624, 6.902734825614532); }
   f80Sky.update(F80_SKY_T[key], 0);
   f80SkyApply();
   return true;
