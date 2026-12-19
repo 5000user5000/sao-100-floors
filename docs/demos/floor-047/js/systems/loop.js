@@ -15,6 +15,7 @@ function loop(){
   const now=performance.now();
   let dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   if(dt<=0)dt=.016;
+  if(kernel.hitstopT>0){kernel.hitstopT-=dt;dt*=.07} /* hitstop 45-90ms 頓幀 */
   frame(dt);
 }
 
@@ -26,11 +27,20 @@ function frame(dt,skipRender){
     kernel.nightT=kernel.damp(kernel.nightT,kernel.nightTarget,.5,dt);
     if(Math.abs(kernel.nightT-kernel.nightTarget)<.002)kernel.nightT=kernel.nightTarget;
     kernel.applyDayNight();
+    if(kernel.updateExpansion)kernel.updateExpansion(t,dt);
     kernel.updatePlayer(t,dt);
     kernel.updateNPCs(t,dt);
     kernel.updateMonsters(t,dt);
+    if(kernel.updateBoss)kernel.updateBoss(t,dt);
     kernel.updateAmbient(t,dt);
     kernel.updateFX(dt);
+    // 旅館休息對話自動關閉：dist>4.5m 或滿 4 秒淡出
+    if(kernel.dlgState&&kernel.dlgState.autoClose&&kernel.ExpansionLogic){
+      const ac=kernel.dlgState.autoClose;
+      const dist=Math.hypot(kernel.player.pos.x-ac.x,kernel.player.pos.z-ac.z);
+      if(kernel.ExpansionLogic.dialogueAutoClose(dist,performance.now()/1000-kernel.dlgState.openedAt))
+        kernel.cancelDialogue(true);
+    }
     // 對話打字機
     if(kernel.dlgState){
       const line=kernel.dlgState.lines[kernel.dlgState.i];
@@ -108,7 +118,7 @@ fpsT = 0;
 
 window.__fps=0;
 
-kernel.$("btnStart").addEventListener("click",kernel.startGame);
+kernel.$("btnStart").addEventListener("click",e=>{e.currentTarget.blur();kernel.startGame()}); /* 防 Enter/Space 焦點殘留誤觸 */
 
 addEventListener("resize",()=>{
   kernel.camera.aspect=innerWidth/innerHeight;kernel.camera.updateProjectionMatrix();
@@ -123,7 +133,12 @@ window.__warp=(x,z,yaw,pitch,dist)=>{kernel.player.pos.set(x,0,z);kernel.player.
 
 window.__state=()=>({pos:[kernel.player.pos.x,kernel.player.y,kernel.player.pos.z],hp:kernel.player.hp,stage:kernel.quest.stage,
   draws:window.__drawCalls,tris:window.__tris,fps:window.__fps,npcs:kernel.npcs.length,monsters:kernel.monsters.length,
-  colliders:kernel.colliders.length,night:kernel.nightT});
+  colliders:kernel.colliders.length,night:kernel.nightT,
+  inside:kernel.playerInside?kernel.playerInside.id:null,
+  buildings:kernel.buildings?kernel.buildings.length:0,
+  expansion:kernel.expansionState?{chests:kernel.expansionState.chests.length,
+    seeds:kernel.expansionState.seeds.length,viewpoints:kernel.expansionState.viewpoints.length,
+    petals:kernel.expansionState.petals,visited:kernel.expansionState.visited.length}:null});
 
 window.__night=v=>{kernel.nightTarget=v?1:0;kernel.nightT=v?1:0};
 

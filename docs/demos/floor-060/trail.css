@@ -1,0 +1,288 @@
+.spread .sceneBar:has(.trail-enter){padding-block:6px;gap:5px}
+.spread .trail-enter{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:6px 15px;color:#fffef5;background:#226976;border-color:#50898b;box-shadow:inset 0 0 0 2px #fff3;letter-spacing:.055em;border-radius:25px;font-size:.92rem}
+.spread .trail-enter:hover:enabled{background:#165465;color:#fff}
+#journey{--deep:#174658;--paper:#fffdf2f5;--thin:#ffffffa1;--hud:#103c4be8;--mint:#b2e7cf;--sun:#ffdf9d;--space:clamp(10px,2.3vw,30px);--r:clamp(47px,4.4vw,58px);--ring:calc(var(--r)*2.86);
+  position:fixed;margin:0;inset:0;max-width:none;max-height:none;width:100vw;height:100dvh;padding:0;border:0;overflow:hidden;background:#316083;color:var(--deep);font-size:16px;text-align:left;line-height:1.48;isolation:isolate}
+#journey::backdrop{background:#1a4a59}
+html:has(#journey[open]){overflow:hidden}
+#journey [hidden]{display:none!important}
+#journey canvas{display:block;width:100%;height:100%;touch-action:none;border:0;outline:none;cursor:grab}
+#journey :where(button,aside,section){box-sizing:border-box}
+#journey button{margin:0;min-height:44px;background:var(--hud);color:#fffef3;border:1px solid var(--thin);padding:9px 17px;border-radius:28px;font:600 .9em/1.32 system-ui;box-shadow:0 3px 15px #112c3a29;touch-action:manipulation}
+#journey button:enabled:hover,#journey button:enabled:active{color:#fffbd8;background:#20566a;transform:none}
+#journey :focus-visible{outline:3px solid #ffe18d;outline-offset:2px}
+#journey canvas:focus-visible{outline:0}
+#journey .hud{position:absolute;pointer-events:none;inset:max(12px,env(safe-area-inset-top)) max(var(--space),env(safe-area-inset-right)) max(var(--space),env(safe-area-inset-bottom)) max(var(--space),env(safe-area-inset-left));user-select:none}
+#journey .hud>*{position:absolute}
+#journey .hud :is(button,.pathWheel,.journal){pointer-events:auto}
+#journey .journeyHead{left:0;top:0;display:flex;align-items:center;gap:7px}
+#journey .journeyHead button{padding:10px 15px}
+#journey #journeyTitle{background:var(--paper);color:var(--deep);font-family:"Noto Serif TC",serif;font-size:1.04em;letter-spacing:.068em}
+#journey #journeyTitle:after{content:"⌄";padding-left:.47em;color:#2f716c}
+#journey .goal{left:1px;top:54px;max-width:min(305px,50vw);padding:10px 14px 11px;color:var(--paper);border-left:3px solid var(--sun);border-radius:4px 13px 13px 4px;background:linear-gradient(105deg,#0b3546ed,#143c4dc7);font-size:.91em;text-shadow:0 1px #154359}
+#journey .goal strong,#journey .goal small{display:block;line-height:1.45}
+#journey .goal small{color:#e7f2e9;font-size:.91em}
+#journey .goal strong{letter-spacing:.037em;margin-bottom:3px;color:#ffebbd}
+#journey .mapBox{right:0;top:0;display:grid;justify-items:end;gap:6px}
+#journey button.mini{position:relative;width:136px;height:136px;padding:0;border-radius:50%;overflow:hidden;background:linear-gradient(142deg,#134253e8,#2f6964eb);box-shadow:inset 0 0 0 3px #175063, inset 0 0 0 4px #ffd48a9e,0 4px 22px #163d4845}
+#journey .mini svg{width:100%;height:100%;display:block;pointer-events:none}
+#journey .mini>i{position:absolute;top:4px;left:50%;transform:translateX(-50%);font:600 12px/1.4 system-ui;letter-spacing:.02em;color:#ffe3ad}
+#journey .mapBox [data-journey-btn=view]{padding:7px 16px;font-size:.85em;min-width:88px}
+#journey .pathWheel{left:0;bottom:0;position:absolute;display:grid;width:var(--ring);height:var(--ring);padding:0;border-radius:50%;background:radial-gradient(circle at center,#f4dca900 31%,#c3eee92e 32%,#10394a4d 40%,#163a4c8e 75%);border:1px solid #f8ffef9c;touch-action:none;box-shadow:inset 0 0 0 4px #ffffff24,0 4px 24px #0a26383d}
+#journey .pathWheel::after{content:"";position:absolute;inset:42%;border-radius:50%;background:#fff0bd;box-shadow:0 0 0 7px #fffcdc3a;pointer-events:none}
+#journey .pathWheel button{position:absolute;width:var(--r);height:var(--r);border-radius:50%;border:none;box-shadow:none;background:#123c4b99;color:#fffce4;font-size:1.17em;display:grid;place-items:center;padding:0;touch-action:none}
+#journey .pathWheel button:active,#journey .pathWheel button.on{background:#2b8177}
+#journey [data-stride=w]{left:32.55%;top:1px}
+#journey [data-stride=s]{left:32.55%;bottom:1px}
+#journey [data-stride=left]{top:32.55%;left:1px}
+#journey [data-stride=right]{top:32.55%;right:1px}
+#journey .journeyAction{right:0;bottom:0;display:grid;justify-items:end;gap:8px}
+#journey .journeyAction div{display:flex;gap:6px;flex-wrap:nowrap}
+#journey .journeyAction div button{padding:8px 15px}
+#journey .journeyAction #stepHere{background:linear-gradient(111deg,#fff5cf,#ffdd9c);color:#254650;max-width:100%;min-height:58px;padding:10px 23px;letter-spacing:.036em;font-size:1.04em;border:1px solid #fff7df;box-shadow:inset 0 0 0 2px #96621636,0 5px 20px #40311f42}
+#journey #stepHere:hover,#journey #stepHere:active{background:#fff6d3}
+#journey #stepHere[data-ready=true]{background:linear-gradient(116deg,#f8ffdf,#a8ebce)}
+#journey .talkBack{bottom:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:min(456px,calc(100vw - 534px));background:var(--hud);color:#fffbe6;padding:10px 17px;box-shadow:0 6px 22px #00243329;border-radius:15px;text-wrap:pretty;font-size:.924em;text-align:center}
+#journey .talkBack:empty{display:none}
+#journey .journal{right:0;bottom:0;max-height:calc(100% - 5px);overflow:auto;overscroll-behavior:contain;width:min(437px,100%);padding:22px 24px 25px;box-shadow:0 14px 48px #0c33485c;border:1px solid #fff8e1;background:var(--paper);border-radius:20px}
+#journey .journal .line{display:flex;justify-content:space-between;align-items:center;color:#3b766c;letter-spacing:.06em;font-size:.86em}
+#journey .journal .line button{min-width:44px;padding:0;color:var(--deep);background:#dbebdf;box-shadow:none}
+#journey .journal h2{font-size:1.48em;line-height:1.32;margin:0 0 12px}
+#journey .journal p{margin:0 0 12px}
+#journey .journal blockquote{margin:11px 0;font-size:1.02em;line-height:1.62}
+#journey .journal .choices3d{display:grid;gap:7px}
+#journey .choices3d button{border-radius:13px;text-align:left;white-space:normal;padding:12px 14px;min-height:46px}
+#journey .choices3d button:first-child{background:#216a6d}
+#journey .choices3d button:hover{background:#135360}
+#journey .journal small{display:block;font-size:.84em;color:#406e72;margin-top:12px}
+#journey .hud.reading>:not(.journal){display:none}
+@media(max-width:930px){
+ #journey .talkBack{max-width:min(480px,92vw);bottom:calc(var(--ring) + 12px)}
+}
+@media(max-width:600px),(max-height:490px){
+ .spread .trail-enter{min-height:34px;font-size:13px;padding:6px 10px}
+ #journey{font-size:14px;--space:10px;--r:44px}
+ #journey .journeyHead{gap:4px}
+ #journey .journeyHead button,#journey .journeyAction div button{padding:7px 10px;min-height:44px}
+ #journey .journeyHead #journeyTitle{font-size:1em;letter-spacing:0}
+ #journey .journeyHead #journeyTitle:after{padding-left:.24em}
+ #journey .goal{max-width:calc(100% - 106px);top:50px;padding:8px 10px}
+ #journey button.mini{height:96px;width:96px}
+ #journey .mini>i{font-size:10px;top:3px}
+ #journey .mapBox [data-journey-btn=view]{min-width:82px;padding:5px 8px}
+ #journey .journeyAction{width:calc(100% - var(--ring) - 5px);gap:6px}
+ #journey .journeyAction div button{padding:7px 9px;font-size:13px}
+ #journey .journeyAction #stepHere{min-height:50px;font-size:14px;padding:9px 16px;letter-spacing:0}
+ #journey .journal{padding:14px 17px 17px;font-size:15px}
+ #journey .journal h2{font-size:1.28em}
+}
+@media(max-height:490px) and (min-width:540px){
+ #journey .journal{width:min(426px,72vw)}
+ #journey .talkBack{max-width:calc(100vw - 380px);bottom:8px;padding:7px 13px}
+ #journey .goal{max-width:222px;line-height:1.24}
+ #journey .mapBox{display:flex;flex-direction:row-reverse;align-items:start}
+}
+@media(max-width:340px){
+ #journey .journeyHead button{padding-inline:7px}
+ #journey button.mini{height:81px;width:81px}
+ #journey .goal{max-width:calc(100% - 93px)}
+ #journey .journeyAction div button{padding-inline:7px}
+}
+@media(prefers-reduced-motion:reduce){#journey button{transition:none}}
+
+#journey .flashback .utterance{display:grid;grid-template-columns:3.4em 1fr;align-items:baseline}
+#journey .flashback .utterance b{font-size:.81em;color:#297768}
+#journey .flashback .continued{visibility:hidden}
+#journey .flashback .gesture{display:block;color:#586867;font-size:.94em;margin:.25em 0}
+#journey .flashback .utterance span{display:block;overflow-wrap:anywhere}
+#journey #stepHere[data-ready=true]:hover{background:#e1f5d5}
+
+/* 廣場演出沿用實際畫布。照片保持全構圖，字幕能隨字級換行。 */
+#journey .replayRide{border:0;padding:6px 8px;background:transparent;box-shadow:none;color:#205c62;text-decoration:underline;text-underline-offset:4px}
+#journey .replayRide:hover{color:#143742;background:#def0e4}
+#journey .windowPlay{--spaceX:max(12px,3.45vw,env(safe-area-inset-left),env(safe-area-inset-right));--low:max(12px,3vh,env(safe-area-inset-bottom));position:absolute;inset:0;color:#fffdf2;background:linear-gradient(#0a25367a,transparent 18%,transparent 64%,#0a253638 78%,#072434bd 100%);touch-action:manipulation}
+#journey .reelHead,#journey .reelFooter{position:absolute;margin:0;display:flex;align-items:center;gap:10px;left:var(--spaceX);right:var(--spaceX)}
+#journey .reelHead{top:max(12px,env(safe-area-inset-top),2.8vh)}
+#journey .reelHead small{font-size:15px;font-weight:600;letter-spacing:.07em;margin-right:auto;color:#fffdf2;text-shadow:0 1px 4px #092738,0 1px 5px #092738}
+#journey .reelHead span{display:block;font-size:12px;letter-spacing:.055em;font-weight:500;margin-top:2px}
+#journey .reelHead em{font-style:normal;color:#ffdb86}
+#journey .windowPlay button{min-width:44px;min-height:44px;padding:0 18px;border:1px solid #eafff696;background:#092c3dd6;white-space:nowrap}
+#journey .windowPlay button:focus-visible,#journey .reelFooter input:focus-visible{outline-offset:2px;outline:3px solid #ffe18d}
+#journey .windowPlay button[aria-pressed=true]{color:#134354;background:#c8ecd5}
+#journey .reelFooter{max-width:850px;margin-inline:auto;bottom:var(--low);padding:4px 8px 4px 4px;gap:4px;background:#0c2b3ac9;box-shadow:inset 0 0 0 1px #e7fff34a;border-radius:29px}
+#journey .reelFooter button:not([data-film=play]){font:normal 29px/1 system-ui;padding:0 0 3px;box-shadow:none;border:0;background:#0000}
+#journey .reelFooter button:hover{background:#206576}
+#journey .reelFooter button[data-film=play]{background:#ffe5a8;color:#0a3642;border:0}
+#journey .reelFooter input{padding:0;margin:0;flex:1 1 60px;min-width:42px;accent-color:#ffdd8d;height:44px;cursor:pointer;touch-action:none}
+#journey .reelFooter time{padding:0 5px 0 0;font-size:14px;font-variant-numeric:tabular-nums;text-align:center;min-width:61px;white-space:nowrap;color:#fffbdc}
+#journey .reelCaption{position:absolute;bottom:calc(var(--low) + 78px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - var(--spaceX)*2);box-sizing:border-box;display:flex;align-items:center;gap:18px;border-radius:14px;background:#082d3ef2;box-shadow:0 5px 27px #0c2a4054,inset 0 0 0 1px #fff9d550;padding:12px 22px 12px 12px;color:#fffdf0;line-height:1.55;text-align:left;pointer-events:none}
+#journey .reelCaption img{width:150px;height:auto;border-radius:7px;flex:none}
+#journey .reelCaption b{font:600 15px/1.4 system-ui;letter-spacing:.16em;color:#ffdf98}
+#journey .reelCaption p{margin:4px 0 0;font:600 clamp(19px,1.69vw,27px)/1.49 system-ui;letter-spacing:.055em;max-width:22em;color:inherit}
+#journey .reelCaption.gesture p{font-weight:400;font-size:clamp(17px,1.51vw,23px)}
+#journey .reelCaption.layerTitle{padding:11px 35px 13px;text-align:center}
+#journey .reelCaption.layerTitle p{font-family:serif;letter-spacing:.25em;padding-left:.25em;font-size:clamp(24px,2.6vw,36px)}
+@media(max-width:599px){
+ #journey .windowPlay{--spaceX:max(9px,env(safe-area-inset-left),env(safe-area-inset-right))}
+ #journey .windowPlay button{font-size:14px;padding-inline:12px}
+ #journey .reelHead{gap:6px}
+ #journey .reelHead small{font-size:13px;letter-spacing:.01em;padding-left:4px}
+ #journey .reelFooter{gap:0}
+ #journey .reelFooter time{font-size:13px;padding:0}
+ #journey .reelCaption{bottom:calc(var(--low) + 67px);padding:12px;gap:11px;width:calc(100% - var(--spaceX)*2)}
+ #journey .reelCaption p{font-size:17px;letter-spacing:.01em}
+ #journey .reelCaption img{width:30%}
+ #journey .reelCaption.layerTitle{width:max-content}
+}
+@media(max-height:500px){
+ #journey .windowPlay{--low:max(6px,env(safe-area-inset-bottom));--spaceX:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}
+ #journey .reelHead{top:max(6px,env(safe-area-inset-top))}
+ #journey .reelHead small{font-size:13px}
+ #journey .reelCaption{bottom:calc(var(--low) + 59px);padding:6px 14px 6px 7px;gap:14px}
+ #journey .reelCaption img{width:79px}
+ #journey .reelCaption b{font-size:13px}
+ #journey .reelCaption p,#journey .reelCaption.gesture p{font-size:17px;letter-spacing:.012em;margin:0}
+ #journey .reelCaption.layerTitle{padding-block:6px}
+ #journey .reelCaption.layerTitle p{font-size:20px}
+}
+
+@media(min-width:800px) and (min-height:501px){
+ #journey .journal.rideDecision{left:0;right:auto;width:min(365px,32vw)}
+}
+@media(min-width:660px) and (max-height:500px){
+ #journey .reelCaption:not(.layerTitle){left:var(--spaceX);transform:none;display:block;width:min(23vw,234px);padding:9px 10px 11px;bottom:calc(var(--low) + 67px)}
+ #journey .reelCaption:not(.layerTitle) img{display:block;width:100%;height:auto;margin-bottom:6px}
+ #journey .reelCaption:not(.layerTitle) p{font-size:clamp(15px,1.94vw,17px);line-height:1.42}
+ #journey .journal.rideDecision{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:100%;padding:6px 9px 6px 14px;display:flex;align-items:center;gap:12px;border-radius:17px}
+ #journey .rideDecision .line{order:2}
+ #journey .rideDecision :is(.line span,.trailHint,.event){display:none}
+ #journey .rideDecision .choices3d{grid-template-columns:auto auto}
+}
+/* 橫放時只讓長文往下讀。把兩個回答、退出鍵和重看留在第一次觸碰的位置。 */
+@media(max-height:620px){
+ #journey .journal:is(.plazaTalk,.plazaLog){
+  display:flex;flex-direction:column;gap:7px;width:min(632px,100%);max-height:100%;
+  padding:7px 16px 10px;overflow:hidden;
+ }
+ #journey .journal:is(.plazaTalk,.plazaLog)>:not(.event){flex-shrink:0}
+ #journey .journal:is(.plazaTalk,.plazaLog) :is(.line button,.choices3d button){min-height:46px}
+ #journey .journal:is(.plazaTalk,.plazaLog) .choices3d{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #journey .journal:is(.plazaTalk,.plazaLog) .choices3d button{text-align:center;padding-inline:8px}
+ #journey :is(.plazaTalk,.plazaLog) .event{overflow:auto;min-height:0;overscroll-behavior:contain}
+ #journey .journal:is(.plazaTalk,.plazaLog) .trailHint{margin:0}
+ #journey .journal.plazaLog .trailHint{display:none}
+ #journey .journal.plazaLog .choices3d button:only-child{grid-column:1/-1}
+}
+@media(min-width:540px) and (max-height:620px){
+ #journey .journal:is(.plazaTalk,.plazaLog) .event{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);grid-template-rows:auto 1fr;column-gap:16px}
+ #journey .journal:is(.plazaTalk,.plazaLog) .event p{grid-column:1;grid-row:2;margin-bottom:0}
+ #journey .journal:is(.plazaTalk,.plazaLog) blockquote{grid-row:1/3;grid-column:2;margin:0;align-self:center}
+ #journey :is(.plazaTalk,.plazaLog) .event h2{align-self:start}
+}
+@media(max-height:360px){
+ #journey .journal.plazaTalk .trailHint{display:none}
+}
+
+@media(max-height:345px){
+ #journey .reelCaption:not(.layerTitle) img{display:none}
+}
+
+/* 車身收住後讓側欄靠街屋一側，選項也留在相同閱讀方向。 */
+@media(min-aspect-ratio:7/5) and (min-width:540px){
+ #journey .reelCaption,#journey .reelCaption.layerTitle{
+   display:block;left:var(--spaceX);transform:none;bottom:calc(var(--low) + 72px);
+   padding:10px;width:min(20vw,250px);text-align:left;
+ }
+ #journey .reelCaption img{width:100%;display:block;margin-bottom:9px}
+ #journey .reelCaption p{font-size:clamp(15px,1.67vw,21px);letter-spacing:.03em}
+ #journey .reelCaption.layerTitle p{font-size:clamp(19px,2.03vw,30px);letter-spacing:.13em;padding:0}
+}
+@media(min-aspect-ratio:7/5) and (min-height:501px) and (min-width:800px){
+ #journey .journal.rideDecision{width:min(22vw,326px);padding:14px clamp(12px,1.4vw,24px)}
+}
+@media(min-aspect-ratio:7/5) and (min-width:540px) and (max-height:500px){
+ #journey .reelCaption.layerTitle{width:min(23vw,214px);bottom:calc(var(--low) + 72px)}
+ #journey .reelCaption.layerTitle p{font-size:clamp(17px,2.15vw,23px)}
+}
+@media(min-width:540px) and (max-width:659px) and (max-height:500px){
+ #journey .reelCaption:not(.layerTitle){padding:6px 8px;bottom:calc(var(--low) + 67px);width:24vw}
+ #journey .reelCaption:not(.layerTitle) p{font-size:14px;line-height:1.45}
+}
+
+#streetArrival{
+ margin:auto;border:1px solid #b3c4b2;padding:0;width:min(445px,92vw);max-height:96dvh;
+ border-radius:18px;color:#184b56;background:#fffdf3;
+ box-shadow:0 22px 80px #092c3a4d;overflow:auto;letter-spacing:.04em;
+}
+#streetArrival::backdrop{background:#092f3ed4}
+#streetArrival.atPlaza::before{content:"";display:block;height:min(33vh,265px);background:#f9f7e9 var(--demo-plaza) 50% 41%/cover no-repeat}
+#streetArrival div{padding:22px 26px;text-align:left;position:relative}
+#streetArrival small{font-size:13px;color:#48796d;letter-spacing:.14em}
+#streetArrival strong{display:block;font:600 1.55rem/1.4 serif;margin:5px 0}
+#streetArrival p{font-size:14px;margin:0;color:#456860}
+#streetArrival button{position:absolute;right:20px;bottom:21px;border:0;background:#145364;color:white;
+ font-size:15px;border-radius:30px;min-height:46px;padding:10px 18px}
+#streetArrival button:focus-visible{outline:3px solid #c59742;outline-offset:3px}
+@media (max-width:450px){
+ #streetArrival div{padding:18px 16px}
+ #streetArrival button{right:14px;bottom:15px;padding-inline:13px}
+ #streetArrival strong{font-size:1.25rem;max-width:calc(100% - 88px)}
+}
+@media (max-height:352px){#streetArrival.atPlaza::before{height:26vh}}
+
+/* 矮視窗把手上的票和旁白攤開讀，回答與關閉留在原位。 */
+#journey .journal.storyPage .ticket small{margin-top:6px;color:#56442e}
+#journey .journal.storyPage .event:focus-visible{outline:2px solid #4a8988;outline-offset:1px}
+@media(max-height:620px){
+ #journey .journal.storyPage{
+  width:min(690px,100%);max-height:100%;display:flex;flex-direction:column;
+  padding:7px 16px 10px;gap:7px;overflow:hidden;
+ }
+ #journey .storyPage>:not(.event){flex-shrink:0}
+ #journey .storyPage .event{min-height:0;overscroll-behavior:contain;overflow:auto;padding:2px;touch-action:pan-y}
+ #journey .storyPage .event p{margin:0}
+ #journey .storyPage .event blockquote{margin:6px 0 0}
+ #journey .storyPage .choices3d{grid-template-columns:repeat(auto-fit,minmax(min(184px,100%),1fr))}
+ #journey .storyPage .choices3d button{text-align:center;min-height:46px;padding:9px 8px}
+ #journey .storyPage .trailHint{margin:0}
+}
+@media(min-width:540px) and (max-height:620px){
+ #journey .storyPage .event:has(.ticket){
+  display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);
+  grid-template-rows:auto auto 1fr;column-gap:18px;align-items:start;
+ }
+ #journey .storyPage .ticket{grid-column:2;grid-row:1/4;margin:0;padding:8px 12px}
+ #journey .storyPage .event:has(.ticket)>:not(.ticket){grid-column:1}
+ #journey .storyPage .event:has(.ticket)>h2{margin:0 0 6px}
+}
+@media(max-height:360px){#journey .storyPage .trailHint{display:none}}
+
+/* 以把手中心標目前一格。直式時間列跨滿底部，播放與逐格按鈕另排一行。 */
+#journey .reelFooter input{
+ --knob:20px;
+ --stop:calc(10px + (100% - 20px)*var(--played,0));
+ appearance:none;border:0;cursor:pointer;box-sizing:border-box;
+ background:linear-gradient(90deg,#ffe09e var(--stop),#8ca5ab var(--stop)) center/100% 5px no-repeat;
+}
+#journey .reelFooter input::-webkit-slider-thumb{
+ appearance:none;width:var(--knob);height:var(--knob);border-radius:100%;
+ border:2px solid #253a43;background:#ffdb92;box-shadow:0 0 0 1px #fff4d9;
+}
+#journey .reelFooter input::-moz-range-thumb{
+ width:var(--knob);height:var(--knob);box-sizing:border-box;border-radius:100%;
+ border:2px solid #253a43;background:#ffdb92;box-shadow:0 0 0 1px #fff4d9;
+}
+#journey .reelFooter time{min-width:5.5em}
+#journey .reelFooter input:focus-visible{outline:2px solid #ffe18d;outline-offset:-1px;border-radius:18px}
+#journey .reelCaption p{line-break:strict;text-wrap:balance}
+@media(max-width:539px) and (min-height:501px){
+ #journey .windowPlay{--low:max(10px,env(safe-area-inset-bottom))}
+ #journey .reelFooter{display:grid;grid-template-columns:minmax(66px,1fr) 48px 48px minmax(73px,1fr);
+  gap:0 5px;padding:1px 10px 7px;border-radius:21px}
+ #journey .reelFooter input{grid-area:1/1/2/-1;width:100%}
+ #journey .reelFooter button:not([data-film=play]){border:1px solid #cbe2de70;background:#103f52}
+ #journey .reelCaption{bottom:calc(var(--low) + 107px)}
+}
+@media(forced-colors:active){
+ #journey .reelFooter input{appearance:auto}
+}

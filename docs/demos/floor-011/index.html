@@ -14,8 +14,26 @@ input[type=range]{width:170px;vertical-align:middle}
 .fill{height:100%;width:0;background:linear-gradient(90deg,#4cc3ff,#ffb347,#ff4747);transition:width.15s}
 .tick{position:absolute;top:0;bottom:0;width:2px;background:#fff8}
 #warn{font-weight:bold}#info{bottom:10px;left:12px;font-size:12px;max-width:min(560px,92vw)}
-@media(max-width:760px){#hud{display:none}.panel{max-width:78vw}#info{max-width:92vw;font-size:11px;line-height:1.5}}
-</style></head><body>
+@media(max-width:760px){.panel{padding:8px 10px;font-size:12px;line-height:1.5}
+#ui{top:8px;left:8px;right:8px;max-width:none;max-height:44vh;overflow:auto}
+#hud{display:block;top:auto;bottom:8px;left:8px;right:8px;min-width:0;font-size:11px}
+#hud .bar{height:6px;margin:2px 0 4px}
+#info{bottom:172px;left:8px;right:8px;max-width:none;max-height:84px;overflow:auto;font-size:10px;line-height:1.45}}
+</style>  <meta name="description" content="SAO 100 Floors 第 11 層「塔夫特主城與鋼鐵橋谷（Taft）」瀏覽器實機世界（層主：@james941022）：橋頭台地主城、三段鋼索吊橋與深峽谷、橋塔垂直迷宮。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/" />
+  <meta property="og:title" content="第 011 層：塔夫特主城與鋼鐵橋谷 — 載重吊橋 Demo" />
+  <meta property="og:description" content="SAO 100 Floors 第 11 層「塔夫特主城與鋼鐵橋谷（Taft）」瀏覽器實機世界（層主：@james941022）：橋頭台地主城、三段鋼索吊橋與深峽谷、橋塔垂直迷宮。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="第 011 層：塔夫特主城與鋼鐵橋谷 — 載重吊橋 Demo" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 11 層「塔夫特主城與鋼鐵橋谷（Taft）」瀏覽器實機世界（層主：@james941022）：橋頭台地主城、三段鋼索吊橋與深峽谷、橋塔垂直迷宮。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 011 層：塔夫特主城與鋼鐵橋谷 — 載重吊橋 Demo","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-011/","description":"SAO 100 Floors 第 11 層「塔夫特主城與鋼鐵橋谷（Taft）」瀏覽器實機世界（層主：@james941022）：橋頭台地主城、三段鋼索吊橋與深峽谷、橋塔垂直迷宮。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+</head><body>
 <canvas id="c"></canvas>
 <div class="panel" id="ui">
 <b>第 011 層・塔夫特主城與鋼鐵橋谷</b><br>承重與通行 — 載重吊橋試玩<br>
@@ -29,9 +47,9 @@ input[type=range]{width:170px;vertical-align:middle}
 隊員（體重+裝備 90kg/人，可拖曳站位）：
 <button id="add">+1 人</button><button id="remove">−1 人</button>
 <button id="spread">分散站位</button><button id="pile">全擠左側</button><br>
-<button id="audio">🔇 索鳴：關</button><button id="reset">重置</button>
+<button id="audio">🔇 索鳴：關</button><button id="reset" title="重置定義：近橋段、12 人左右各 6 分散、貨物 600kg 放左側、棧道進度歸零">重置</button>
 <button id="maintGo">檢修棧道：派 1 人通過</button> <span id="maintStat" style="font-size:12px"></span>
-<div style="font-size:12px;opacity:.85">拖曳圓形隊員到橋面左右側；同側總重超上限 60%/80%/100% → 傾角 3°/6°/9°。檢修棧道單人通行（上限 300kg，含背貨）：同時 ≥2 人或總重 &gt;300kg 時棧道搖晃，超重者被緩推回入口、不墜落。</div>
+<div style="font-size:12px;opacity:.85">拖曳圓形隊員到橋面左右側（放開後自動均勻排位）；重置＝近橋段＋12 人左右各 6＋貨物 600kg 左側＋棧道歸零。同側總重超上限 60%/80%/100% → 傾角 3°/6°/9°。檢修棧道單人通行（上限 300kg，含背貨）：同時 ≥2 人或總重 &gt;300kg 時棧道搖晃，超重者被緩推回入口、不墜落。</div>
 </div>
 <div class="panel" id="hud">
 <div>左側 <span id="lw">0</span> kg（<span id="lp">0</span>%）</div>
@@ -56,10 +74,19 @@ slip:ratio>1, speedDown:ratio>0.8};
 // 檢修棧道（README §2）：單人通行；同時≥2人或總重>300kg→搖晃3秒、超重者緩推回入口、不墜落
 function computeMaint(persons,totalKg){const over=persons>=2||totalKg>300;
 return {persons,totalKg,limitKg:300,over,shake:over,pushBack:over,fall:false};}
-window.__f011={computeLoad,computeMaint,SEGMENTS,audioState:()=>AC?AC.state:"none"};
+function chooseAddSide(leftKg,rightKg){return leftKg<=rightKg?-1:1;}
+window.__f011={computeLoad,computeMaint,chooseAddSide,SEGMENTS,audioState:()=>AC?AC.state:"none",
+getState:()=>({seg,cargoKg,cargoSide,angle,memberCount:members.length,
+leftCount:members.filter(m=>m.side<0).length,rightCount:members.filter(m=>m.side>0).length,
+members:members.map(m=>({x:m.x,side:m.side,yF:m.yF})),
+maint:{crossed:maint.crossed,note:maint.note,walker:maint.walker?{x:maint.walker.x,phase:maint.walker.phase,total:maint.walker.total}:null}})};
 let seg="near",cargoKg=600,cargoSide=-1,members=[],angle=0,slipFlash=0;
 let maint={walker:null,crossed:0,shakeUntil:0,intruderUntil:0,note:""}; // walker:{x,phase:go|push}
-function reset(){members=Array.from({length:12},(_,i)=>({x:.18+.64*(i%6)/5,side:i<6?-1:1,slip:0}));}
+// 依側別重新排位：同側隊員沿橋面均勻分布、必要時兩列，避免圖示完全重疊或落到橋面外
+function layoutMembers(){for(const side of[-1,1]){const list=members.filter(m=>m.side===side);
+list.forEach((m,i)=>{const n=list.length;m.x=n===1?.5:.06+.88*(n===1?.5:i/(n-1));
+m.yF=side*(n>9?(i%2?.66:.26):.48);});}}
+function reset(){members=Array.from({length:12},(_,i)=>({x:.5,side:i<6?-1:1,yF:0,slip:0}));layoutMembers();}
 reset();
 const cv=document.getElementById("c"),ctx=cv.getContext("2d");
 let W,H;function resize(){W=cv.width=innerWidth*devicePixelRatio;H=cv.height=innerHeight*devicePixelRatio;}addEventListener("resize",resize);resize();
@@ -91,11 +118,16 @@ document.querySelectorAll(".seg").forEach(b=>b.onclick=()=>{seg=b.dataset.seg;
 document.querySelectorAll(".seg").forEach(x=>x.classList.toggle("active",x===b));});
 $("cargo").oninput=e=>{cargoKg=+e.target.value;$("cargoV").textContent=cargoKg;};
 $("cargoFlip").onclick=()=>{cargoSide*=-1;$("cargoSide").textContent=cargoSide<0?"左":"右";};
-$("add").onclick=()=>{if(members.length<40)members.push({x:.2+Math.random()*.6,side:Math.random()<.5?-1:1,slip:0});};
-$("remove").onclick=()=>members.pop();
-$("spread").onclick=()=>members.forEach((m,i)=>m.side=i%2?-1:1);
-$("pile").onclick=()=>members.forEach(m=>m.side=-1);
-$("reset").onclick=()=>{reset();cargoKg=600;$("cargo").value=600;$("cargoV").textContent=600;maint={walker:null,crossed:0,shakeUntil:0,intruderUntil:0,note:""};};
+$("add").onclick=()=>{if(members.length<40){const cur=loads(); // 依含貨物的左右總重補較輕側，不只平衡人數
+members.push({x:.5,side:chooseAddSide(cur.leftKg,cur.rightKg),yF:0,slip:0});layoutMembers();}};
+$("remove").onclick=()=>{members.pop();layoutMembers();};
+$("spread").onclick=()=>{members.forEach((m,i)=>m.side=i%2?-1:1);layoutMembers();};
+$("pile").onclick=()=>{members.forEach(m=>m.side=-1);cargoSide=-1;$("cargoSide").textContent="左";layoutMembers();};
+$("reset").onclick=()=>{reset();seg="near";
+document.querySelectorAll(".seg").forEach(x=>x.classList.toggle("active",x.dataset.seg==="near"));
+cargoKg=600;$("cargo").value=600;$("cargoV").textContent=600;
+cargoSide=-1;$("cargoSide").textContent="左";angle=0;lastTier=0;slipFlash=0;drag=null;
+maint={walker:null,crossed:0,shakeUntil:0,intruderUntil:0,note:""};$("maintStat").textContent="";};
 $("maintGo").onclick=()=>{ // 派1人上棧道（貨物滑桿=此人背貨）
 if(seg!=="maint")document.querySelector('[data-seg="maint"]').click();
 const now=performance.now();
@@ -107,29 +139,41 @@ maint.walker={x:.04,phase:r.over?"enter-over":"go",total};
 maint.note=r.over?`⛔ 總重 ${total}kg > 300kg：棧道搖晃，超重者被緩推回入口（不墜落）。請卸貨至 ≤210kg 再通過。`
 :`單人通行中：總重 ${total}kg ≤ 300kg，魚貫通過…`;if(r.over){maint.shakeUntil=now+3000;chime(2);}};
 // 拖曳隊員
-let drag=null;
-function deckGeom(){const y=H*.58,x0=W*.08,x1=W*.92;return{x0,x1,y,half:H*.055};}
-cv.addEventListener("pointerdown",e=>{const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*devicePixelRatio,my=(e.clientY-r.top)*devicePixelRatio,g=deckGeom();
-drag=members.find(m=>{const px=g.x0+(g.x1-g.x0)*m.x,py=g.y+m.side*g.half*.55;return Math.hypot(px-mx,py-my)<26*devicePixelRatio;})||null;});
-cv.addEventListener("pointermove",e=>{if(!drag)return;const r=cv.getBoundingClientRect(),g=deckGeom();
-drag.x=Math.min(.97,Math.max(.03,((e.clientX-r.left)*devicePixelRatio-g.x0)/(g.x1-g.x0)));
-drag.side=(e.clientY-r.top)*devicePixelRatio<g.y?-1:1;});
-addEventListener("pointerup",()=>drag=null);
+let drag=null,lastSway=0,lastTilt=0;
+function deckGeom(){const y=H*.58,x0=W*.08,x1=W*.92;return{x0,x1,y,half:H*.072};}
+// 畫面座標→橋面局部座標（逆旋轉/平移，與 draw 的 translate+rotate 一致）
+function toDeck(e){const r=cv.getBoundingClientRect(),g=deckGeom();
+const mx=(e.clientX-r.left)*devicePixelRatio-W/2,my=(e.clientY-r.top)*devicePixelRatio-(g.y+lastSway);
+const c=Math.cos(-lastTilt),sn=Math.sin(-lastTilt);
+return{g,lx:mx*c-my*sn,ly:mx*sn+my*c};}
+cv.addEventListener("pointerdown",e=>{const{g,lx,ly}=toDeck(e),dw=(g.x1-g.x0)/2;
+let best=34*devicePixelRatio;drag=null;
+for(const m of members){const d=Math.hypot(-dw+dw*2*m.x-lx,(m.yF??m.side*.48)*g.half-ly);
+if(d<best){best=d;drag=m;}}
+if(drag){try{cv.setPointerCapture(e.pointerId);}catch(_){}cv.style.cursor="grabbing";e.preventDefault();}});
+cv.addEventListener("pointermove",e=>{if(!drag)return;const{g,lx,ly}=toDeck(e),dw=(g.x1-g.x0)/2;
+drag.x=Math.min(.97,Math.max(.03,(lx+dw)/(dw*2)));
+drag.side=ly<0?-1:1;drag.yF=drag.side*.48;});
+const endDrag=()=>{if(drag){drag=null;cv.style.cursor="grab";layoutMembers();}};
+cv.addEventListener("pointerup",endDrag);cv.addEventListener("pointercancel",endDrag);
+let lastFrameT=0;
 function draw(t){
+const dt=lastFrameT?Math.min(.05,(t-lastFrameT)/1000):1/60;lastFrameT=t; // 以實際時間計，120Hz 不加速
 let s=loads();
-if(seg==="maint"){ // 棧道模式 HUD：左=棧道上總重/300，右=已通過人數
+if(seg==="maint"){
+// walker 先推進（速度以每秒計：go .21、enter-over .24、push .18，60Hz 等效原幀速），再更新 HUD，訊息不延遲一幀
+if(maint.walker){const w=maint.walker;
+if(w.phase==="go"){w.x+=.21*dt;if(w.x>=.96){maint.crossed++;maint.walker=null;maint.note="✅ 已魚貫通過檢修棧道。";}}
+else if(w.phase==="enter-over"){w.x+=.24*dt;if(w.x>=.18)w.phase="push";}
+else{w.x-=.18*dt;if(w.x<=.04){maint.walker=null;maint.note+=" 已回到入口。";}}}
+// 棧道模式 HUD：左=棧道上總重/300，右=已通過人數
 const total=maint.walker?maint.walker.total:0,over=computeMaint(maint.walker?1:0,total).over||t<maint.intruderUntil;
 s={leftKg:total,rightKg:maint.crossed,limitKg:300,ratio:total/300,tier:over?3:0,angleDeg:0,heavySide:0,slip:false};
 updateHUD(s);warn.textContent=over?"⛔ 棧道搖晃：緩推回入口":"單人通行・上限 300kg";
 msg.textContent=maint.note;$("maintStat").textContent=`已通過 ${maint.crossed} 人`;
-// walker 推進：go 走向對岸；enter-over 進到 .18 後轉 push 緩推回入口
-if(maint.walker){const w=maint.walker;
-if(w.phase==="go"){w.x+=.0035;if(w.x>=.96){maint.crossed++;maint.walker=null;maint.note="✅ 已魚貫通過檢修棧道。";}}
-else if(w.phase==="enter-over"){w.x+=.004;if(w.x>=.18)w.phase="push";}
-else{w.x-=.003;if(w.x<=.04){maint.walker=null;maint.note+=" 已回到入口。";}}}
 }else updateHUD(s);
-angle+=((s.heavySide*s.angleDeg)-angle)*.06; slipFlash*=.97;
-const g=deckGeom(),tilt=angle*Math.PI/180,sway=Math.sin(t/900)*H*.004*(1+s.tier);
+angle+=((s.heavySide*s.angleDeg)-angle)*(1-Math.pow(.94,dt*60)); slipFlash*=Math.pow(.97,dt*60);
+const g=deckGeom(),tilt=angle*Math.PI/180*.55,sway=Math.sin(t/900)*H*.004*(1+s.tier);lastSway=sway;lastTilt=tilt;
 // 天空與峽谷（程序化）
 const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#87b5d6");sky.addColorStop(.55,"#cfe0ea");sky.addColorStop(1,"#5b6b72");
 ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
@@ -152,7 +196,7 @@ const cy=topY+Math.sin(u*Math.PI)*sag+off*.35+(u-.5)*tilt*W*.12;
 ctx.beginPath();ctx.moveTo(x,cy);ctx.lineTo(x,g.y+off+Math.sin(u*Math.PI)*sway+(u-.5)*tilt*W*.12);ctx.stroke();}
 ctx.lineWidth=3*devicePixelRatio;}
 // 橋面（依傾角旋轉的透視帶）
-ctx.save();ctx.translate(W/2,g.y+sway);ctx.rotate(tilt*.55);
+ctx.save();ctx.translate(W/2,g.y+sway);ctx.rotate(tilt);
 const dw=(g.x1-g.x0)/2;
 ctx.fillStyle="#7a8288";ctx.beginPath();ctx.moveTo(-dw,-g.half);ctx.lineTo(dw,-g.half);ctx.lineTo(dw,g.half);ctx.lineTo(-dw,g.half);ctx.closePath();ctx.fill();
 ctx.strokeStyle="#565f66";ctx.lineWidth=1;
@@ -170,11 +214,12 @@ ctx.fillRect(-cs/2,cargoSide*g.half*.55-cs/2,cs,cs);ctx.strokeRect(-cs/2,cargoSi
 ctx.fillStyle="#fff";ctx.font=`${12*devicePixelRatio}px sans-serif`;ctx.textAlign="center";
 ctx.fillText(cargoKg+"kg",0,cargoSide*g.half*.55+4*devicePixelRatio);}
 // 隊員（抽象膠囊，非角色模型）
-members.forEach((m,i)=>{const x=-dw+dw*2*m.x;let y=m.side*g.half*.55;
+members.forEach((m,i)=>{const x=-dw+dw*2*m.x;let y=(m.yF??m.side*.55)*g.half;
 if(s.slip&&m.side===s.heavySide)y+=s.heavySide*g.half*.3*slipFlash; // 滑向低側護欄
+const ms=(members.length>24?.62:members.length>14?.78:1)*devicePixelRatio;
 ctx.fillStyle=i%2?"#31567d":"#7d3131";ctx.beginPath();
-ctx.arc(x,y-8*devicePixelRatio,7*devicePixelRatio,0,7);ctx.fill();
-ctx.fillRect(x-5*devicePixelRatio,y-2*devicePixelRatio,10*devicePixelRatio,14*devicePixelRatio);});
+ctx.arc(x,y-8*ms,7*ms,0,7);ctx.fill();
+ctx.fillRect(x-5*ms,y-2*ms,10*ms,14*ms);});
 ctx.restore();
 if(seg==="maint"){ // 檢修棧道：橋面下方窄棧道＋入口/出口標示＋walker
 const shake=t<maint.shakeUntil?Math.sin(t/28)*5*devicePixelRatio:0,py=g.y+H*.13+shake;
@@ -200,4 +245,5 @@ import("../../shared/link-start-login.js").then(m=>m.launchLinkStartLogin({
 floorNumber:11,floorTitle:"塔夫特主城與鋼鐵橋谷",
 floorSubtitle:"FLOOR 011 // TAFT & STEEL BRIDGE VALLEY",allowCustomId:true,onComplete:()=>{}
 })).catch(()=>console.info("link-start-login.js 未就緒（本地 pilot），略過登入過場"));
-</script></body></html>
+</script>  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
+</body></html>

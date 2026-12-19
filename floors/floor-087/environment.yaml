@@ -1,0 +1,53 @@
+# 第 87 層全感官環境規格（送審前草稿）
+# 數值為暫定的環境基準，並非既定世界觀或建模尺寸。
+floor: 87
+zone_id: "floor-087-silver-erosion"
+zone_name: "銀蝕大地與摺鋼聖殿"
+human_curator: "momo4091"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 86.0
+  air_density_kg_m3: 1.05
+
+climate:
+  base_temp_c:
+    day: 14.0
+    night: 6.0
+  humidity_percent: 35
+  wind:
+    speed_m_s_range: [4.0, 9.0]
+    gust_character: "銀棲鎮的屋簷下較少受風；到了平原，冷風沿折板掠過，鋼緣附近的風聲變得尖細。"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.85
+    - state: "passing_clouds"
+      probability: 0.15
+
+lighting:
+  sunlight_kelvin_noon: 6500
+  sunset_kelvin: 4200
+  night_ambient_source: "深藍天幕下的微光與銀棲鎮背風屋簷下的暖色爐火。"
+  steel_castle_visibility: "平原上可沿著鋼板接縫，看見銀白地表向內折起，成為聖殿外露的承力折板。"
+
+sensory_details:
+  olfactory_scents:
+    - source: "銀棲鎮背風屋簷"
+      intensity: 0.30
+      note: "靠近爐火時有淡淡煙氣，走出屋簷就被風帶散。"
+  tactile_surfaces:
+    - material: "銀蝕平原的鋼面"
+      friction: 0.55
+      temperature_feel: "摸起來偏冷，背風側與迎風側的冷感有別。"
+      footstep_feedback: "平整處踩踏紮實，跨過接縫時會有短促的金屬聲。"
+    - material: "摺鋼聖殿的承力折板"
+      friction: 0.60
+      temperature_feel: "廊內少了直吹的冷風，觸摸鋼面仍感到涼。"
+      footstep_feedback: "腳步聲比室外清楚，沿著廊道傳開。"
+  soundscape_layers:
+    ambient_bed: "戶外以風擦鋼緣的聲音為主；越往廊內，風聲越弱。"
+    midground_events:
+      - "硬底靴踩過折板接縫，響起短促的金屬聲。"
+      - "折板受力時響起低鳴，與腳步聲交錯。"
+    spatial_acoustics: "平原開闊，腳步容易被風聲蓋住；廊內腳步與受力低鳴更易辨認。"

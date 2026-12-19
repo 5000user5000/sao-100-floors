@@ -2,7 +2,7 @@
  * 第 47 層 回憶之丘與繁花之城 — 地標建築
  * 職責：噴泉、轉移門、教堂、旅館、回憶之丘花床
  * 來源：原單檔 index.html 第 1178–1609 行（逐字保留，只改模組邊界）
- * 依賴（kernel 共享）：BOX, CHAPEL, CONE, CYL, FOUNTAIN, GATE, INN, M, MAT, MM, RBOX, SHRINE, SPH, STALL_GOODS, TAU, TOR, V3, addSign, bench, cnv, colBox, colCircle, crate, fenceRun, flatDisc, flowerBed, flowerBucket, gableGeo, groundH, house, lampPost, lanternPts, lathe, mulberry, partMesh, pick, put, rng, rr, scaleUV, scene, softC, stall, tex, tube, vineArch, waterC
+ * 依賴（kernel 共享）：BOX, CHAPEL, CONE, CYL, ExpansionLogic, FOUNTAIN, GATE, INN, M, MAT, MM, RBOX, SHRINE, SPH, STALL_GOODS, TAU, TOR, V3, addSign, bench, cnv, colBox, colCircle, crate, fenceRun, flatDisc, flowerBed, flowerBucket, gableGeo, groundH, hedgeGeo, house, lampPost, lanternPts, lathe, mulberry, partMesh, pick, put, rng, rr, scaleUV, scene, softC, stall, tex, tube, vineArch, waterC
  * 匯出（kernel 共享）：anim, buildShrine, buildTown
  */
 
@@ -121,8 +121,8 @@ function buildGate(){
         gl_FragColor=vec4(c,a);}`}));
   curtain.position.set(x,4.1,z);kernel.scene.add(curtain);kernel.anim.gateCurtain=curtain;
   // 兩側花壇與旗
-  kernel.flowerBed(x-7.6,z+1,.3,4.6,1.8,0xff8fb8);
-  kernel.flowerBed(x+7.6,z+1,-.3,4.6,1.8,0x9a7fc9);
+  kernel.flowerBed(x-7.6,z+1,.3,4.6,1.8,0xff6b9d);
+  kernel.flowerBed(x+7.6,z+1,-.3,4.6,1.8,0xa882f5);
 }
 
 function bannerPole(x,z,col,emblem){
@@ -155,20 +155,37 @@ function buildChapel(){
   const {x,z}=kernel.CHAPEL, ry=Math.PI/2; // 正面朝東（+X）
   const base=kernel.M(x,0,z,ry);
   const w=9,d=15,h=7.4;
-  kernel.put("stone",kernel.scaleUV(kernel.BOX(w+.5,1,d+.5),2,.5),kernel.MM(base,kernel.M(0,.4,0)),0xcfc2a8);
-  kernel.put("plaster",kernel.scaleUV(kernel.BOX(w,h,d),1.8,1.5),kernel.MM(base,kernel.M(0,h/2+.7,0)),0xf8f1e2);
+  // 空心教堂（2026-12-15 世界擴充）：牆分段、正面留 2.4m 雙開門洞，室內可進。
+  // 本地座標：正面 +Z（世界朝東），w=橫寬 9、d=縱深 15。
+  kernel.put("stone",kernel.scaleUV(kernel.BOX(w+.5,1,.4),2,.5),kernel.MM(base,kernel.M(0,.4,-d/2-.05)),0xcfc2a8);
+  for(const sd of [-1,1]){
+    kernel.put("stone",kernel.scaleUV(kernel.BOX(.4,1,d+.5),2,.5),kernel.MM(base,kernel.M(sd*(w/2+.05),.4,0)),0xcfc2a8);
+    const fl=w/2-1.2;
+    kernel.put("stone",kernel.scaleUV(kernel.BOX(fl,1,.4),1,.5),kernel.MM(base,kernel.M(sd*(1.2+fl/2),.4,d/2+.05)),0xcfc2a8);
+    kernel.put("plaster",kernel.scaleUV(kernel.BOX(.36,h,d-.7),1.8,1.5),kernel.MM(base,kernel.M(sd*(w/2-.18),h/2+.7,0)),0xf2ede4);
+    kernel.put("plaster",kernel.scaleUV(kernel.BOX(fl,h,.36),1,1.5),kernel.MM(base,kernel.M(sd*(1.2+fl/2),h/2+.7,d/2-.18)),0xf2ede4);
+  }
+  kernel.put("plaster",kernel.scaleUV(kernel.BOX(w,h,.36),1.8,1.5),kernel.MM(base,kernel.M(0,h/2+.7,-d/2+.18)),0xf2ede4);
+  kernel.put("plaster",kernel.scaleUV(kernel.BOX(2.4,h-3.9,.36),.6,1),kernel.MM(base,kernel.M(0,.7+3.9+(h-3.9)/2,d/2-.18)),0xf2ede4);
+  // 室內地板（紅毯走道 + 石地）與高天花
+  kernel.put("stone",kernel.scaleUV(kernel.BOX(w-.5,.12,d-.5),2,3),kernel.MM(base,kernel.M(0,.06,0)),0xd8cdb4); // 地板 +0.04
+  kernel.put("chapelRed",kernel.BOX(2.2,.04,d-3.4),kernel.MM(base,kernel.M(0,.12,.6)),0xa8324a); // #A8324A 紅毯
+  kernel.put("chapelGold",kernel.BOX(2.34,.03,.3),kernel.MM(base,kernel.M(0,.11,d/2-1.4)),0xd4af5a); // #D4AF5A 金飾門檻
+  kernel.put("stone",kernel.BOX(2.6,.09,.62),kernel.MM(base,kernel.M(0,.045,d/2-.2)),0xd8cdb4); // 門檻條 +0.04 防石板穿入
+  kernel.put("wood",kernel.scaleUV(kernel.BOX(w-.6,.16,d-.6),2,3),kernel.MM(base,kernel.M(0,6.9,0)),0x7a5a3c);
+  for(let i=0;i<5;i++)kernel.put("beam",kernel.BOX(w-.7,.22,.24),kernel.MM(base,kernel.M(0,6.72,-d/2+2+i*(d-4)/4)),0x543c20);
   // 扶壁
   for(const s of [-1,1])for(let i=0;i<4;i++){const pz=-d/2+1.6+i*(d-3.2)/3;
     kernel.put("stone",kernel.scaleUV(kernel.BOX(.9,5.6,1.1),.4,1.4),kernel.MM(base,kernel.M(s*(w/2+.4),3.2,pz)),0xe2d8c2);
     kernel.put("stone",kernel.BOX(1.05,.5,1.3),kernel.MM(base,kernel.M(s*(w/2+.38),6.2,pz,0,0,s*.6)),0xece2cc);
-    kernel.put("stone",kernel.CONE(.42,1.3,8),kernel.MM(base,kernel.M(s*(w/2+.4),7.1,pz)),0x5d6e7d);
+    kernel.put("stone",kernel.CONE(.42,1.3,8),kernel.MM(base,kernel.M(s*(w/2+.4),7.1,pz)),0x5d6f8a);
     kernel.put("gold",kernel.SPH(.1,8,6),kernel.MM(base,kernel.M(s*(w/2+.4),7.86,pz)),0xe8b84d);
   }
   // 高聳屋頂
-  kernel.put("plaster",kernel.gableGeo(w-.1,4.4,d-.1,.2),kernel.MM(base,kernel.M(0,h+.72,0)),0xf8f1e2);
-  kernel.put("roof",kernel.gableGeo(w+1.3,4.7,d+1.2,.36),kernel.MM(base,kernel.M(0,h+.82,0)),0x4a5d6e);
+  kernel.put("plaster",kernel.gableGeo(w-.1,4.4,d-.1,.2),kernel.MM(base,kernel.M(0,h+.72,0)),0xf2ede4);
+  kernel.put("roof",kernel.gableGeo(w+1.3,4.7,d+1.2,.36),kernel.MM(base,kernel.M(0,h+.82,0)),0x5d6f8a);
   for(let i=0;i<Math.floor((d+1)/.52);i++)
-    kernel.put("roof",kernel.CYL(.18,.18,.5,9),kernel.MM(base,kernel.M(0,h+5.62,-(d+1)/2+.3+i*.52,0,Math.PI/2)),0x5d7284);
+    kernel.put("roof",kernel.CYL(.18,.18,.5,9),kernel.MM(base,kernel.M(0,h+5.62,-(d+1)/2+.3+i*.52,0,Math.PI/2)),0x5d6f8a);
   // 彩繪尖拱窗
   function stainWin(m,s){
     kernel.put("stone",kernel.BOX(1.5*s,4.1*s,.18),kernel.MM(m,kernel.M(0,0,.02)),0xe2d8c2);
@@ -203,10 +220,10 @@ function buildChapel(){
      new kernel.THREE.MeshStandardMaterial({map:kernel.tex(roseC,false),emissiveMap:kernel.tex(roseC,false),emissive:0xffffff,emissiveIntensity:.4,roughness:.35}));
    const rp=new kernel.V3(0,10.1,fz+.12).applyMatrix4(base);
    rose.position.copy(rp);rose.rotation.y=ry;kernel.scene.add(rose);kernel.anim.rose=rose;}
-  kernel.put("stone",kernel.BOX(3.2,4.6,.5),kernel.MM(base,kernel.M(0,2.9,fz+.12)),0xe2d8c2);
+  for(const s of [-1,1])kernel.put("stone",kernel.BOX(.42,4.6,.5),kernel.MM(base,kernel.M(s*1.41,2.9,fz+.12)),0xe2d8c2);
+  kernel.put("stone",kernel.BOX(3.24,.5,.5),kernel.MM(base,kernel.M(0,4.95,fz+.12)),0xe2d8c2);
   kernel.put("stone",kernel.CYL(1.6,1.6,.5,22),kernel.MM(base,kernel.M(0,5.2,fz+.12,0,Math.PI/2)),0xe2d8c2);
   for(const s of [-1,1]){
-    kernel.put("door",new kernel.THREE.PlaneGeometry(1.18,3.7),kernel.MM(base,kernel.M(s*.6,2.45,fz+.4)),0xbfae9c);
     kernel.put("stone",kernel.lathe([[.2,0],[.24,.3],[.15,.7],[.13,3.6],[.2,4.0],[.24,4.3]],12),kernel.MM(base,kernel.M(s*1.85,.6,fz+.35)),0xece2cc);
   }
   kernel.put("gold",kernel.SPH(.13,10,8),kernel.MM(base,kernel.M(-.14,2.5,fz+.5)),0xe8b84d);
@@ -218,7 +235,7 @@ function buildChapel(){
   for(let i=0;i<4;i++)kernel.put("stone",kernel.BOX(3.7,.34,3.7),kernel.MM(tm,kernel.M(0,3.2+i*3.3,0)),0xd0c2a4);
   for(const [px,pz] of [[-1.7,-1.7],[1.7,-1.7],[-1.7,1.7],[1.7,1.7]]){
     kernel.put("stone",kernel.CYL(.2,.26,13.5,9),kernel.MM(tm,kernel.M(px,6.75,pz)),0xd8cdb4);
-    kernel.put("stone",kernel.CONE(.34,1.7,8),kernel.MM(tm,kernel.M(px,15.6,pz)),0x4a5d6e);
+    kernel.put("stone",kernel.CONE(.34,1.7,8),kernel.MM(tm,kernel.M(px,15.6,pz)),0x5d6f8a);
     kernel.put("gold",kernel.SPH(.11,8,6),kernel.MM(tm,kernel.M(px,16.58,pz)),0xe8b84d);
   }
   stainWin(kernel.MM(tm,kernel.M(0,5.4,1.72)),.72);
@@ -231,7 +248,7 @@ function buildChapel(){
     kernel.put("stone",kernel.BOX(.14,3.1,.1),kernel.MM(m,kernel.M(0,0,.1)),0xd8cdb4);
   }
   kernel.put("stone",kernel.BOX(4.1,.5,4.1),kernel.MM(tm,kernel.M(0,13.75,0)),0xd0c2a4);
-  kernel.put("roof",kernel.CONE(3.1,4.6,4),kernel.MM(tm,kernel.M(0,16.3,0,Math.PI/4)),0x3f5a66);
+  kernel.put("roof",kernel.CONE(3.1,4.6,4),kernel.MM(tm,kernel.M(0,16.3,0,Math.PI/4)),0x5d6f8a);
   kernel.put("gold",kernel.CYL(.035,.035,1.7,7),kernel.MM(tm,kernel.M(0,19.3,0)),0xe8b84d);
   for(let i=0;i<8;i++){const a=i/8*kernel.TAU; // 塔尖金花
     kernel.put("gold",kernel.SPH(.3,10,8),kernel.MM(tm,kernel.M(Math.cos(a)*.42,19.9,Math.sin(a)*.42,0,0,0,1,.4,.6)),0xe8b84d);}
@@ -247,7 +264,51 @@ function buildChapel(){
     [kernel.SPH(.13,10,8),kernel.M(0,-1.78,0),0x6a5a34],
   ],kernel.MAT.gold);
   bellPivot.add(bell);kernel.scene.add(bellPivot);kernel.anim.bell=bellPivot;kernel.anim.bellSwing=0;
-  kernel.colBox(x,z,w/2+.7,d/2+.4,ry);
+  { // 高窗暖金光束（半透明錐 opacity .08 #FFE8B3，頂點垂直漸層：頂亮→底全淡出）＋縮小吊燈
+    const grp=new kernel.THREE.Group();grp.applyMatrix4(base);kernel.scene.add(grp);
+    const shaftMat=new kernel.THREE.MeshBasicMaterial({color:0xffe8b3,transparent:true,
+      opacity:kernel.ExpansionLogic.CHAPEL_SHAFT_OPACITY,vertexColors:true,
+      depthWrite:false,side:kernel.THREE.DoubleSide,blending:kernel.THREE.AdditiveBlending});
+    // 共用一份錐幾何（高度分段 12）：頂點色依本地 y 漸層，加色混合下底端色 0＝完全淡出
+    const shaftGeo=new kernel.THREE.ConeGeometry(1.15,6.2,18,12,true);
+    {const pos=shaftGeo.attributes.position,cols=new Float32Array(pos.count*3);
+     for(let i=0;i<pos.count;i++){
+       const f=kernel.ExpansionLogic.verticalFadeFactor((pos.getY(i)+3.1)/6.2);
+       cols[i*3]=cols[i*3+1]=cols[i*3+2]=f;}
+     shaftGeo.setAttribute("color",new kernel.THREE.BufferAttribute(cols,3));}
+    for(const s of [-1,1])for(let i=0;i<3;i++){
+      const pz=-d/2+3.4+i*(d-6.8)/2;
+      const cone=new kernel.THREE.Mesh(shaftGeo,shaftMat);
+      cone.position.set(s*(w/2-1.7),3.1,pz);cone.rotation.z=s*.62;grp.add(cone);
+      const glow=new kernel.THREE.Mesh(new kernel.THREE.PlaneGeometry(1.1,3.6),
+        new kernel.THREE.MeshBasicMaterial({color:0xbce6ff,transparent:true,opacity:.16,depthWrite:false,side:kernel.THREE.DoubleSide}));
+      glow.position.set(s*(w/2-.42),4.3,pz);glow.rotation.y=s*Math.PI/2;grp.add(glow); // #BCE6FF 窗光
+    }
+    for(const cz of [-2.6,2.2]){ // 小吊燈：金環 r=.55 + 6 小燭球 r=.05（非巨球）
+      const ring=new kernel.THREE.Mesh(kernel.TOR(.55,.035),
+        new kernel.THREE.MeshStandardMaterial({color:0xd4af5a,roughness:.32,metalness:.75}));
+      ring.position.set(0,5.15,cz);ring.rotation.x=Math.PI/2;grp.add(ring);
+      const rod=new kernel.THREE.Mesh(kernel.CYL(.018,.018,1.7,6),
+        new kernel.THREE.MeshStandardMaterial({color:0x5a4630,roughness:.8}));
+      rod.position.set(0,6.05,cz);grp.add(rod);
+      for(let i=0;i<6;i++){const a=i/6*kernel.TAU;
+        const candle=new kernel.THREE.Mesh(kernel.SPH(.05,8,6),
+          new kernel.THREE.MeshStandardMaterial({color:0xffe8b3,emissive:0xffc06a,emissiveIntensity:.7,roughness:.4}));
+        candle.position.set(Math.cos(a)*.55,5.3,cz+Math.sin(a)*.55);grp.add(candle);}
+    }
+    kernel.anim.chapelShafts=grp;
+  }
+  { // 牆碰撞分段（門洞可通行）+ 建築登記
+    const colLocal=(lx,lz,hw,hd)=>kernel.colBox(
+      x+lx*Math.cos(ry)+lz*Math.sin(ry), z-lx*Math.sin(ry)+lz*Math.cos(ry), hw, hd, ry);
+    colLocal(0,-d/2+.18,w/2+.15,.3);
+    for(const sd of [-1,1]){
+      colLocal(sd*(w/2-.18),0,.3,d/2+.1);
+      const fl=w/2-1.2; colLocal(sd*(1.2+fl/2),d/2-.18,fl/2+.05,.3);
+    }
+    kernel.buildings.push({id:'chapel',x,z,ry,w,d,h,base,doorX:0,doorW:2.4,doorH:3.85,
+      floors:1,gy:0,type:'chapel',name:'婚禮教堂',featured:true,ceilY:6.9});
+  }
   const tw=new kernel.V3(-w/2-1.2,0,fz-1.6).applyMatrix4(base);
   kernel.colBox(tw.x,tw.z,1.85,1.85,ry);
   // 婚禮庭園：白拱、長椅排、花柱
@@ -262,7 +323,8 @@ function buildChapel(){
 
 function buildInn(){
   const {x,z}=kernel.INN, ry=-Math.PI/2; // 正面朝西
-  const main=kernel.house(x,z,ry,{w:13,d:9,floors:3,col:0xf6e6cc,roof:0x2e6e66,rh:3.6,doorX:0});
+  const main=kernel.house(x,z,ry,{w:13,d:9,floors:3,col:0xefe7d8,roof:0xc96f4b,rh:3.6,doorX:0,type:'inn',name:'庭園旅館',featured:true});
+  main.id='inn';
   const base=main.base;
   // 門廊：柱 + 斜棚 + 吊燈 + 招牌
   for(const s of [-1,1])for(let i=0;i<2;i++){
@@ -274,7 +336,7 @@ function buildInn(){
   {const p=pg.attributes.position;
    for(let i=0;i<p.count;i++){const py=p.getY(i);p.setZ(i,Math.sin((py/3.4+.5)*Math.PI)*.16)}
    pg.computeVertexNormals();}
-  kernel.put("roof",kernel.scaleUV(pg,3.4,1.1),kernel.MM(base,kernel.M(0,3.95,5.9,0,-Math.PI/2+.34)),0x2e6e66);
+  kernel.put("roof",kernel.scaleUV(pg,3.4,1.1),kernel.MM(base,kernel.M(0,3.95,5.9,0,-Math.PI/2+.34)),0xc96f4b);
   kernel.put("beam",kernel.BOX(10.4,.16,.14),kernel.MM(base,kernel.M(0,3.42,7.35)),0x543c20);
   for(let i=0;i<9;i++){const px=-4.6+i*1.15;
     kernel.put("canopy",kernel.SPH(kernel.rr(.24,.4),8,6),kernel.MM(base,kernel.M(px,3.62,7.3)),kernel.pick([0x4f7040,0x5d7d46]));
@@ -315,10 +377,26 @@ function buildInn(){
   }
   // 溫室側翼（玻璃）
   const gm=kernel.MM(base,kernel.M(9.6,0,1.5));
-  kernel.put("stone",kernel.BOX(5.4,.7,7.4),kernel.MM(gm,kernel.M(0,.35,0)),0xd8cdb4);
+  // 石基周邊（門口留缺口，室內地板與地面齊平）
+  kernel.put("stone",kernel.BOX(5.4,.7,.36),kernel.MM(gm,kernel.M(0,.35,-3.52)),0xd8cdb4);
+  for(const sd of [-1,1]){
+    kernel.put("stone",kernel.BOX(.36,.7,7.4),kernel.MM(gm,kernel.M(sd*2.52,.35,0)),0xd8cdb4);
+    kernel.put("stone",kernel.BOX(1.9,.7,.36),kernel.MM(gm,kernel.M(sd*(0.65+0.95),.35,3.52)),0xd8cdb4);
+  }
+  kernel.put("stone",kernel.BOX(1.3,.14,.5),kernel.MM(gm,kernel.M(0,.07,3.55)),0xd8cdb4);
   const glass=new kernel.THREE.MeshPhysicalMaterial({color:0xbfe0d8,roughness:.08,metalness:0,transparent:true,opacity:.34,side:kernel.THREE.DoubleSide,envMapIntensity:1.3});
   const gh=new kernel.THREE.Group();gh.applyMatrix4(gm);kernel.scene.add(gh);
-  const walls=new kernel.THREE.Mesh(kernel.BOX(5,2.6,7),glass);walls.position.y=2;gh.add(walls);
+  // 玻璃牆分片（2026-12-15 世界擴充）：+Z 面中央留 1.3m 門洞可進溫室
+  const pane=(w2,h2,px,py,pz,ry2)=>{const m2=new kernel.THREE.Mesh(new kernel.THREE.PlaneGeometry(w2,h2),glass);
+    m2.position.set(px,py,pz);m2.rotation.y=ry2;gh.add(m2)};
+  pane(5,2.6,0,2,-3.5,0);
+  for(const sd of [-1,1]){
+    pane(7,2.6,sd*2.5,2,0,Math.PI/2);
+    pane(1.85,2.6,sd*(0.65+0.925),2,3.5,0);
+  }
+  pane(1.3,0.35,0,3.12,3.5,0);
+  kernel.put("wood",kernel.scaleUV(kernel.BOX(4.7,.1,6.7),2,3),kernel.MM(gm,kernel.M(0,.06,0)),0x9a7450); // 地板 +0.04
+  kernel.put("stone",kernel.BOX(1.54,.09,.62),kernel.MM(gm,kernel.M(0,.045,3.32)),0xd8cdb4); // 門檻條
   const groof=new kernel.THREE.Mesh(kernel.gableGeo(5.3,1.9,7.3,.3),glass);groof.position.y=3.3;gh.add(groof);
   for(let i=0;i<=6;i++){const pz=-3.5+i*7/6;
     kernel.put("metal",kernel.BOX(5.1,.07,.07),kernel.MM(gm,kernel.M(0,3.3,pz)),0x3f5a54);
@@ -328,11 +406,22 @@ function buildInn(){
   }
   for(let i=0;i<26;i++){ // 溫室裡的花
     const px=kernel.rr(-2,2),pz=kernel.rr(-3,3);
-    kernel.put("canopy",kernel.SPH(kernel.rr(.3,.55),9,7),kernel.MM(gm,kernel.M(px,kernel.rr(.9,1.5),pz)),kernel.pick([0x4f7d42,0x5d8a4c,0x3f6e3a]));
+    {const hr=kernel.rr(.3,.55);kernel.put("canopy",kernel.hedgeGeo(),kernel.MM(gm,kernel.M(px,kernel.rr(.9,1.5),pz,0,0,0,hr,hr*1.05,hr)),kernel.pick([0x4f7d42,0x5d8a4c,0x3f6e3a]));}
     for(let k=0;k<4;k++)kernel.put("solid",kernel.SPH(.09,7,5),kernel.MM(gm,kernel.M(px+kernel.rr(-.35,.35),kernel.rr(1.1,1.8),pz+kernel.rr(-.35,.35))),kernel.pick(kernel.STALL_GOODS));
   }
   const gwp=new kernel.V3(9.6,0,1.5).applyMatrix4(base);
-  kernel.colBox(gwp.x,gwp.z,2.8,3.8,ry);
+  { // 溫室牆碰撞分段 + 登記（本地座標以旅館 base 為準，門在 +Z 面）
+    const colLocal=(lx,lz,hw,hd)=>kernel.colBox(
+      x+lx*Math.cos(ry)+lz*Math.sin(ry), z-lx*Math.sin(ry)+lz*Math.cos(ry), hw, hd, ry);
+    colLocal(9.6,1.5-3.5,2.65,.24);
+    for(const sd of [-1,1]){
+      colLocal(9.6+sd*2.5,1.5,.24,3.65);
+      colLocal(9.6+sd*(0.65+0.925),1.5+3.5,0.98,.24);
+    }
+    kernel.buildings.push({id:'greenhouse',x:gwp.x,z:gwp.z,ry,w:5,d:7,h:3.3,base:gm,
+      doorX:0,doorW:1.3,doorH:2.5,floors:1,gy:0,type:'greenhouse',name:'旅館溫室',
+      featured:true,ceilY:3.3,localOrigin:{x:9.6,z:1.5},parentBase:base,parentX:x,parentZ:z});
+  }
   kernel.flowerBed(x-6,z+13.5,.1,7,2,0xe86a7a);
   kernel.anim.innDoor=new kernel.V3(x-7.2,0,z);
 }
@@ -352,6 +441,11 @@ function buildTown(){
       const hse=kernel.house(cx,cz,ry,{w,d:kernel.rr(6.4,7.6),floors:kernel.rng()>.3?2:3,gableFront:kernel.rng()>.55});
       if(ni<shopNames.length&&kernel.rng()>.18){
         const [t,sub]=shopNames[ni++];
+        hse.name=t;
+        hse.type={'花冠工坊':'flowershop','花茶館':'teahouse','蜜與香草':'honey',
+          '種子行':'seeds','染坊':'dye','使魔小舖':'familiar','香水鋪':'perfume',
+          '花材倉庫':'warehouse'}[t]||'shop';
+        if(hse.type==='flowershop'||hse.type==='teahouse'){hse.featured=true;hse.id=hse.type;}
         const sp=new kernel.V3(0,3.6,hse.d/2+.55).applyMatrix4(hse.base);
         kernel.addSign(sp.x,sp.y,sp.z,ry,2.7,1.0,t,sub);
         // 店面遮陽棚
@@ -367,7 +461,7 @@ function buildTown(){
   }
   // 廣場周邊與後巷房屋（圍合感）
   const ring=[[-19,26,.9],[-23,14,1.35],[19,27,-.9],[24,15,-1.3],[-16,40,.45],[17,41,-.5],
-    [-26,34,.7],[27,35,-.7],[-20,-16,1.2],[21,-17,-1.15],[-34,10,1.57],[36,12,-1.57],
+    [-26,34,.7],[27,35,-.7],[-24,-20,1.2] /* 避開蜜與香草側牆重疊擋門 */,[23.5,-18,-1.15] /* 避開花茶館牆面重疊擋門 */,[-34,10,1.57],[36,12,-1.57],
     [-36,-18,1.3],[38,-14,-1.4],[-13,50,.15],[14,52,-.1],[0,58,0],[-30,48,.5],[31,49,-.45]];
   for(const [x,z,ry] of ring)kernel.house(x,z,ry,{floors:kernel.rng()>.4?2:1});
   // 花攤
@@ -415,7 +509,7 @@ function buildTown(){
   signpost(4.6,10.5,[["回憶之丘 →",Math.PI],["婚禮教堂",Math.PI/2],["庭園旅館",-Math.PI/2]]);
   signpost(-3.4,-26.5,[["靈魂之花",Math.PI+.3],["巨大花森林",Math.PI-.6],["弗洛莉亞",.2]]);
   // 水井式花泉小品 + 推車 + 木桶
-  for(const [x,z,ry] of [[-9,17,.6],[10,-9,-.4],[-15,30,1.2]]){
+  for(const [x,z,ry] of [[-9,17,.6],[8.6,-4.2,-.4] /* 推車避開種子行門口 */,[-15,30,1.2]]){
     const base=kernel.M(x,kernel.groundH(x,z),z,ry);
     kernel.put("wood",kernel.scaleUV(kernel.BOX(2.1,.5,1.25),1,.5),kernel.MM(base,kernel.M(0,.82,0,0,0,.05)),0x9a7450);
     for(const s of [-1,1]){
@@ -439,7 +533,7 @@ function buildTown(){
     kernel.colCircle(x,z,.95);
   }
   // 庭園矮籬與鐵欄
-  kernel.fenceRun(-22,6.5,-22,-1,"iron"); kernel.fenceRun(22.5,8,22.5,2.5,"iron");
+  kernel.fenceRun(-22,6.5,-22,-1,"iron"); kernel.fenceRun(22.5,6.0,22.5,2.5,"iron"); /* 溫室門口留缺口 */
   kernel.fenceRun(-38,4,-38,-14,"iron"); kernel.fenceRun(-38,-14,-24,-14,"iron");
 }
 
@@ -477,7 +571,7 @@ function buildShrine(){
     const m=kernel.MM(base,kernel.M(px,0,pz));
     kernel.put("stone",kernel.lathe([[.34,0],[.2,.2],[.13,.5],[.12,1.15],[.24,1.3]],12),m,0xe2d8c2);
     kernel.put("lamp",kernel.BOX(.42,.44,.42),kernel.MM(m,kernel.M(0,1.56,0)),0xffe4b8);
-    kernel.put("stone",kernel.CONE(.52,.42,4),kernel.MM(m,kernel.M(0,2.0,0,Math.PI/4)),0x5d6e7d);
+    kernel.put("stone",kernel.CONE(.52,.42,4),kernel.MM(m,kernel.M(0,2.0,0,Math.PI/4)),0x5d6f8a);
     kernel.put("gold",kernel.SPH(.08,8,6),kernel.MM(m,kernel.M(0,2.3,0)),0xe8b84d);
     kernel.lanternPts.push(new kernel.V3(x+px,y+1.56,z+pz));
     kernel.colCircle(x+px,z+pz,.4);

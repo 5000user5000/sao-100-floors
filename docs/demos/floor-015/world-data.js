@@ -171,7 +171,7 @@ export const LANDMARKS = {
     id: 'belltower',
     name: '雙擺青銅潮鐘樓 & 潮痕亭',
     zone: 'brinehold',
-    x: -82, z: 22, elev: 32,
+    x: -86.5, z: 14.5, elev: 32,
     safe: true,
     note: 'E2 青銅大鐘報時 45/20/5m・海因茨與洛緹常駐區'
   },
@@ -555,14 +555,42 @@ export function createDefaultState() {
   };
 }
 
+const F015_MANAGED_ITEM_PREFIX = 'item-f015-';
+const VALID_CURSOR_COLORS = new Set(['Green', 'Orange', 'Red']);
+
+function isFloor015ManagedItemId(itemId) {
+  return typeof itemId === 'string' && (
+    itemId.startsWith(F015_MANAGED_ITEM_PREFIX) ||
+    Object.hasOwn(ITEMS, itemId)
+  );
+}
+
+function isFloor015GearId(gearId) {
+  return typeof gearId === 'string' && (
+    gearId.startsWith(F015_MANAGED_ITEM_PREFIX) ||
+    gearId.startsWith('f015-')
+  );
+}
+
+function isFloor015WorldFlag(key) {
+  return typeof key === 'string' && (
+    key.startsWith('flag_f015_') ||
+    Object.hasOwn(DEFAULT_WORLD_FLAGS, key)
+  );
+}
+
 export function loadPersistedState() {
   const st = createDefaultState();
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return st;
     const save = JSON.parse(raw);
-    if (save.world_flags) {
-      Object.assign(st.world_flags, save.world_flags);
+    if (save.world_flags && typeof save.world_flags === 'object') {
+      for (const [k, v] of Object.entries(save.world_flags)) {
+        if (isFloor015WorldFlag(k)) {
+          st.world_flags[k] = v;
+        }
+      }
     }
     if (save.progression?.cleared_bosses?.includes(15)) {
       st.world_flags.flag_f015_boss_cleared = true;
@@ -570,15 +598,18 @@ export function loadPersistedState() {
     if (save.progression?.last_attack_bonuses?.includes('item-f015-tide-cleaver-falchion')) {
       st.hasFalchion = true;
     }
-    if (save.floor015_world) {
-      const w = save.floor015_world;
-      if (typeof w.col === 'number') st.col = w.col;
-      if (typeof w.lv === 'number') st.lv = w.lv;
-      if (typeof w.exp === 'number') st.exp = w.exp;
-      if (typeof w.hp === 'number') st.hp = w.hp;
-      if (typeof w.durability === 'number') st.durability = w.durability;
-      if (typeof w.oilTimerMin === 'number') st.oilTimerMin = w.oilTimerMin;
-      if (typeof w.filletBuffMin === 'number') st.filletBuffMin = w.filletBuffMin;
+    const worldSnap = (save.floor015_world && typeof save.floor015_world === 'object')
+      ? save.floor015_world
+      : null;
+    if (worldSnap) {
+      const w = worldSnap;
+      if (typeof w.col === 'number' && Number.isFinite(w.col)) st.col = Math.max(0, Math.round(w.col));
+      if (typeof w.lv === 'number' && Number.isFinite(w.lv)) st.lv = Math.min(150, Math.max(1, Math.round(w.lv)));
+      if (typeof w.exp === 'number' && Number.isFinite(w.exp)) st.exp = Math.max(0, Math.round(w.exp));
+      if (typeof w.hp === 'number' && Number.isFinite(w.hp)) st.hp = Math.max(0, Math.round(w.hp));
+      if (typeof w.durability === 'number' && Number.isFinite(w.durability)) st.durability = w.durability;
+      if (typeof w.oilTimerMin === 'number' && Number.isFinite(w.oilTimerMin)) st.oilTimerMin = w.oilTimerMin;
+      if (typeof w.filletBuffMin === 'number' && Number.isFinite(w.filletBuffMin)) st.filletBuffMin = w.filletBuffMin;
       if (w.weaponId && WEAPONS[w.weaponId]) st.weaponId = w.weaponId;
       if (typeof w.hasBoots === 'boolean') st.hasBoots = w.hasBoots;
       if (typeof w.hasCoat === 'boolean') st.hasCoat = w.hasCoat;
@@ -586,12 +617,25 @@ export function loadPersistedState() {
       if (typeof w.hasFalchion === 'boolean') st.hasFalchion = st.hasFalchion || w.hasFalchion;
       if (typeof w.freeCablePass === 'boolean') st.freeCablePass = w.freeCablePass;
       if (w.title) st.title = w.title;
-      if (w.items) Object.assign(st.items, w.items);
-      if (w.materials) Object.assign(st.materials, w.materials);
-      if (w.quests) {
+      if (w.items && typeof w.items === 'object') Object.assign(st.items, w.items);
+      if (w.materials && typeof w.materials === 'object') Object.assign(st.materials, w.materials);
+      if (w.quests && typeof w.quests === 'object') {
         for (const k of Object.keys(st.quests)) {
           if (w.quests[k]) Object.assign(st.quests[k], w.quests[k]);
         }
+      }
+    }
+    // Authoritative cross-floor sync from save.player (falls back to floor015_world or defaults when absent)
+    const sharedPlayer = (save.player && typeof save.player === 'object') ? save.player : null;
+    if (sharedPlayer) {
+      if (typeof sharedPlayer.level === 'number' && Number.isFinite(sharedPlayer.level)) {
+        st.lv = Math.min(150, Math.max(1, Math.round(sharedPlayer.level)));
+      }
+      if (typeof sharedPlayer.col === 'number' && Number.isFinite(sharedPlayer.col)) {
+        st.col = Math.max(0, Math.round(sharedPlayer.col));
+      }
+      if (typeof sharedPlayer.exp === 'number' && Number.isFinite(sharedPlayer.exp)) {
+        st.exp = Math.max(0, Math.round(sharedPlayer.exp));
       }
     }
     if (st.world_flags.flag_f015_boss_cleared) {
@@ -604,8 +648,24 @@ export function loadPersistedState() {
     if (st.world_flags.flag_f015_cableway_reinforced) {
       st.freeCablePass = true;
     }
-    st.hpMax = st.hasCoat ? 1260 : 1200;
-    st.hp = Math.min(st.hp, st.hpMax);
+    const baseHpMax = st.hasCoat ? 1260 : 1200;
+    const sharedHpMax = (sharedPlayer && typeof sharedPlayer.hp_max === 'number' && Number.isFinite(sharedPlayer.hp_max))
+      ? Math.max(1, Math.round(sharedPlayer.hp_max))
+      : 0;
+    const worldHpMax = (worldSnap && typeof worldSnap.hpMax === 'number' && Number.isFinite(worldSnap.hpMax))
+      ? Math.max(1, Math.round(worldSnap.hpMax))
+      : 0;
+    st.hpMax = Math.max(baseHpMax, sharedHpMax, worldHpMax);
+    if (
+      sharedPlayer &&
+      typeof sharedPlayer.hp === 'number' &&
+      Number.isFinite(sharedPlayer.hp) &&
+      (!worldSnap || typeof worldSnap.hp !== 'number' || !Number.isFinite(worldSnap.hp))
+    ) {
+      st.hp = Math.max(0, Math.min(st.hpMax, Math.round(sharedPlayer.hp)));
+    } else {
+      st.hp = Math.max(0, Math.min(st.hpMax, Math.round(st.hp)));
+    }
   } catch {}
   return st;
 }
@@ -614,64 +674,111 @@ export function persistState(st) {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     const save = raw ? JSON.parse(raw) : {};
-    const handle = localStorage.getItem('sao_player_id') || save.player?.handle || 'KIRITO';
+    const prevPlayer = (save.player && typeof save.player === 'object') ? save.player : {};
+    const handle = localStorage.getItem('sao_player_id') || prevPlayer.handle || 'KIRITO';
+    const prevHpMax = (typeof prevPlayer.hp_max === 'number' && Number.isFinite(prevPlayer.hp_max))
+      ? Math.max(1, Math.round(prevPlayer.hp_max))
+      : 0;
+    const nextHpMax = Math.max(1, Math.round(st.hpMax), prevHpMax);
+    const nextHp = Math.max(0, Math.min(nextHpMax, Math.round(st.hp)));
+    const nextLv = Math.min(150, Math.max(1, Math.round(st.lv)));
+    const nextExp = Math.max(0, Math.round(st.exp));
+    const nextCol = Math.max(0, Math.round(st.col));
+    const cursorColor = VALID_CURSOR_COLORS.has(prevPlayer.cursor_color) ? prevPlayer.cursor_color : 'Green';
 
-    // Strict systems/save-schema.json v1.0 compliance
+    // Strict systems/save-schema.json v1.0 compliance with bidirectional player sync
     save.schema_version = '1.0';
     save.saved_at_iso = new Date().toISOString();
     save.player = {
-      ...(save.player || {}),
+      ...prevPlayer,
       handle,
-      level: Math.max(1, Math.round(st.lv)),
-      exp: Math.max(0, Math.round(st.exp)),
-      hp: Math.max(0, Math.round(st.hp)),
-      hp_max: Math.max(1, Math.round(st.hpMax)),
-      col: Math.max(0, Math.round(st.col)),
-      cursor_color: 'Green'
+      level: nextLv,
+      exp: nextExp,
+      hp: nextHp,
+      hp_max: nextHpMax,
+      col: nextCol,
+      cursor_color: cursorColor
     };
 
-    save.progression = save.progression || { current_floor: 15, unlocked_floors: [1, 15], cleared_bosses: [], last_attack_bonuses: [] };
-    save.progression.current_floor = 15;
-    save.progression.unlocked_floors = Array.isArray(save.progression.unlocked_floors) ? save.progression.unlocked_floors : [1, 15];
-    save.progression.cleared_bosses = Array.isArray(save.progression.cleared_bosses) ? save.progression.cleared_bosses : [];
-    save.progression.last_attack_bonuses = Array.isArray(save.progression.last_attack_bonuses) ? save.progression.last_attack_bonuses : [];
-    if (!save.progression.unlocked_floors.includes(15)) save.progression.unlocked_floors.push(15);
+    const prevProg = (save.progression && typeof save.progression === 'object') ? save.progression : {};
+    const unlockedFloors = Array.isArray(prevProg.unlocked_floors) ? [...prevProg.unlocked_floors] : [1, 15];
+    const clearedBosses = Array.isArray(prevProg.cleared_bosses) ? [...prevProg.cleared_bosses] : [];
+    const lastAttackBonuses = Array.isArray(prevProg.last_attack_bonuses) ? [...prevProg.last_attack_bonuses] : [];
+    if (!unlockedFloors.includes(15)) unlockedFloors.push(15);
     if (st.world_flags.flag_f015_boss_cleared) {
-      if (!save.progression.cleared_bosses.includes(15)) save.progression.cleared_bosses.push(15);
-      if (!save.progression.unlocked_floors.includes(16)) save.progression.unlocked_floors.push(16);
+      if (!clearedBosses.includes(15)) clearedBosses.push(15);
+      if (!unlockedFloors.includes(16)) unlockedFloors.push(16);
     }
-    if (st.hasFalchion && !save.progression.last_attack_bonuses.includes('item-f015-tide-cleaver-falchion')) {
-      save.progression.last_attack_bonuses.push('item-f015-tide-cleaver-falchion');
+    if (st.hasFalchion && !lastAttackBonuses.includes('item-f015-tide-cleaver-falchion')) {
+      lastAttackBonuses.push('item-f015-tide-cleaver-falchion');
+    }
+    save.progression = {
+      ...prevProg,
+      current_floor: 15,
+      unlocked_floors: unlockedFloors,
+      cleared_bosses: clearedBosses,
+      last_attack_bonuses: lastAttackBonuses
+    };
+
+    // Non-destructive inventory merge: preserve all non-Floor-015 items and gear
+    const prevInv = (save.inventory && typeof save.inventory === 'object') ? save.inventory : {};
+    const prevItems = Array.isArray(prevInv.items) ? prevInv.items : [];
+    const preservedItems = prevItems
+      .filter((entry) => entry && typeof entry === 'object' && typeof entry.item_id === 'string' && !isFloor015ManagedItemId(entry.item_id))
+      .map((entry) => ({ ...entry }));
+
+    const f015Items = new Map();
+    for (const [item_id, rawQty] of Object.entries(st.items || {})) {
+      const qty = Math.floor(Number(rawQty) || 0);
+      if (qty > 0) f015Items.set(item_id, qty);
+    }
+    if (st.hasDial && !f015Items.has('item-f015-tide-gauge-dial')) {
+      f015Items.set('item-f015-tide-gauge-dial', 1);
+    }
+    const invItems = [...preservedItems];
+    for (const [item_id, qty] of f015Items.entries()) {
+      invItems.push({ item_id, qty });
     }
 
-    const invItems = [];
-    for (const [item_id, qty] of Object.entries(st.items || {})) {
-      if (qty > 0) invItems.push({ item_id, qty });
-    }
-    if (st.hasDial) invItems.push({ item_id: 'item-f015-tide-gauge-dial', qty: 1 });
+    const prevEquipped = (prevInv.equipped && typeof prevInv.equipped === 'object') ? prevInv.equipped : {};
+    const f015MainHand = st.weaponId === 'falchion' ? 'item-f015-tide-cleaver-falchion' : `f015-${st.weaponId}`;
+    const preserveForeignMainHand = !!prevEquipped.main_hand && !isFloor015GearId(prevEquipped.main_hand) && !st._weaponEquipped;
+    const equipped = {
+      ...prevEquipped,
+      main_hand: preserveForeignMainHand ? prevEquipped.main_hand : f015MainHand,
+      off_hand: prevEquipped.off_hand ?? null,
+      coat_armor: st.hasCoat ? 'item-f015-brine-mist-coat' : (isFloor015GearId(prevEquipped.coat_armor) ? null : (prevEquipped.coat_armor ?? null)),
+      boots: st.hasBoots ? 'item-f015-hemp-cleat-boots' : (isFloor015GearId(prevEquipped.boots) ? null : (prevEquipped.boots ?? null)),
+      accessory: st.hasDial ? 'item-f015-tide-gauge-dial' : (isFloor015GearId(prevEquipped.accessory) ? null : (prevEquipped.accessory ?? null))
+    };
+
+    const prevCrystals = (prevInv.crystals && typeof prevInv.crystals === 'object') ? prevInv.crystals : {};
     save.inventory = {
-      equipped: {
-        main_hand: st.weaponId === 'falchion' ? 'item-f015-tide-cleaver-falchion' : `f015-${st.weaponId}`,
-        off_hand: null,
-        coat_armor: st.hasCoat ? 'item-f015-brine-mist-coat' : null,
-        boots: st.hasBoots ? 'item-f015-hemp-cleat-boots' : null,
-        accessory: st.hasDial ? 'item-f015-tide-gauge-dial' : null
-      },
+      ...prevInv,
+      equipped,
       items: invItems,
       crystals: {
-        healing: save.inventory?.crystals?.healing ?? 3,
-        antidote: save.inventory?.crystals?.antidote ?? 1,
-        teleport: save.inventory?.crystals?.teleport ?? 1,
-        corridor: save.inventory?.crystals?.corridor ?? 0
+        ...prevCrystals,
+        healing: prevCrystals.healing ?? 3,
+        antidote: prevCrystals.antidote ?? 1,
+        teleport: prevCrystals.teleport ?? 1,
+        corridor: prevCrystals.corridor ?? 0
       }
     };
 
-    save.world_flags = { ...(save.world_flags || {}), ...st.world_flags };
+    const f015Flags = {};
+    for (const [k, v] of Object.entries(st.world_flags || {})) {
+      if (isFloor015WorldFlag(k)) {
+        f015Flags[k] = v;
+      }
+    }
+    save.world_flags = { ...(save.world_flags || {}), ...f015Flags };
     save.floor015_world = {
-      col: st.col,
-      lv: st.lv,
-      exp: st.exp,
-      hp: st.hp,
+      col: nextCol,
+      lv: nextLv,
+      exp: nextExp,
+      hp: nextHp,
+      hpMax: nextHpMax,
       durability: st.durability,
       oilTimerMin: st.oilTimerMin,
       filletBuffMin: st.filletBuffMin,

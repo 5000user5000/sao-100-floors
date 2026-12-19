@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="./css/dialogue.css" />
 <link rel="stylesheet" href="./css/panels.css" />
 <link rel="stylesheet" href="./css/touch.css" />
+<link rel="stylesheet" href="./css/expansion.css" />
+<link rel="stylesheet" href="./css/boss.css" />
 <script type="importmap">
 {
   "imports": {
@@ -18,8 +20,26 @@
   }
 }
 </script>
+  <meta name="description" content="SAO 100 Floors 第 55 層「鋼鐵要塞格朗札姆（Grandzam）」瀏覽器實機世界（層主：@jimmy77733（初稿：@roblox01011））：丘陵草原鋼鐵主城、乾旱峽谷迷宮區、西部雪原與西山水晶柱。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-055/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-055/" />
+  <meta property="og:title" content="第55層 格朗札姆 — 鋼鐵之城" />
+  <meta property="og:description" content="SAO 100 Floors 第 55 層「鋼鐵要塞格朗札姆（Grandzam）」瀏覽器實機世界（層主：@jimmy77733（初稿：@roblox01011））：丘陵草原鋼鐵主城、乾旱峽谷迷宮區、西部雪原與西山水晶柱。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="第55層 格朗札姆 — 鋼鐵之城" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 55 層「鋼鐵要塞格朗札姆（Grandzam）」瀏覽器實機世界（層主：@jimmy77733（初稿：@roblox01011））：丘陵草原鋼鐵主城、乾旱峽谷迷宮區、西部雪原與西山水晶柱。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第55層 格朗札姆 — 鋼鐵之城","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-055/","description":"SAO 100 Floors 第 55 層「鋼鐵要塞格朗札姆（Grandzam）」瀏覽器實機世界（層主：@jimmy77733（初稿：@roblox01011））：丘陵草原鋼鐵主城、乾旱峽谷迷宮區、西部雪原與西山水晶柱。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+<link rel="stylesheet" href="../../shared/aincrad-ui/menu.css" />
+<link rel="stylesheet" href="../../shared/aincrad-hud/hud.css" />
+<link rel="stylesheet" href="./css/shared-hud.css" />
+<link rel="stylesheet" href="./css/shared-menu.css" />
 </head>
-<body>
+<body class="ui-modal modal-open"><!-- modal-open: 介紹卡開啟時隱藏周邊操作列，startGame 後移除 -->
 <canvas id="gl"></canvas>
 <div id="vig"></div><div id="flash"></div><div id="dmg"></div>
 
@@ -37,7 +57,7 @@
   <div class="f">AINCRAD · FLOOR 55</div>
   <div class="n">格朗札姆</div>
   <div class="s" id="locSub">鋼鐵之城 · 轉移門廣場</div>
-  <div id="clock">16:40　鉛灰冷風</div>
+  <div id="clock">16:40　晴雪冷風</div>
 </div>
 <div class="hud" id="objective"><div class="t">委託</div><div class="b" id="objText">商隊領隊在轉移門旁等你——格朗札姆 → 帕尼的補給線需要護衛。</div></div>
 <div class="hud" id="prompt"><span class="key">E</span><span id="promptText">互動</span></div>
@@ -48,7 +68,7 @@
   <span>水晶錠 <b id="invIngot">0</b></span>
   <span>柯爾 <b id="invCol">128,400</b></span>
 </div>
-<div class="hud" id="help"><b>W A S D</b> 移動　<b>拖曳</b> 視角　<b>Shift</b> 衝刺　<b>空白</b> 二段跳 · 空中再按衝刺<br><b>左鍵 / J</b> 劍技三連　<b>E</b> 互動對話　<b>Q</b> 回復結晶　<b>N</b> 晝夜</div>
+<div class="hud" id="help"><b>W A S D</b> 移動　<b>拖曳</b> 視角　<b>Shift</b> 衝刺　<b>空白</b> 二段跳 · 空中再按衝刺<br><b>左鍵 / J</b> 劍技三連　<b>E</b> 互動對話　<b>Q</b> 回復結晶　<b>N</b> 晝夜　<b>M</b> 探索地圖<br><b>C</b> 閃避（無敵幀）　<b>V</b> 按住格擋（剛按下=彈反）　東峽谷迷宮塔門：出征登記後挑戰守層 Boss</div>
 <div id="stats"></div>
 
 <div id="topbtns">
@@ -60,6 +80,8 @@
   <button class="abtn" id="btnJump" aria-label="跳躍"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg>跳躍</button>
   <button class="abtn" id="btnAtk" aria-label="劍技"><svg viewBox="0 0 24 24"><path d="M4 20L16 8M14 4l6 6-3 1-4-4zM4 16l4 4"/></svg>劍技</button>
   <button class="abtn" id="btnRun" aria-label="衝刺"><svg viewBox="0 0 24 24"><path d="M3 8h9M3 12h13M3 16h9M16 6l5 6-5 6"/></svg>衝刺</button>
+  <button class="abtn" id="btnDodge" aria-label="閃避"><svg viewBox="0 0 24 24"><path d="M4 12h11M11 5l7 7-7 7M4 6v12"/></svg>閃避</button>
+  <button class="abtn" id="btnBlock" aria-label="格擋"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>格擋</button>
   <button class="abtn" id="btnAct" aria-label="互動"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3.2"/></svg>互動</button>
 </div>
 <div id="joy"><div id="joyKnob"></div></div>
@@ -90,9 +112,9 @@
     <h4>三種氣候，一條大道</h4>
     <p>西門外是初夏仍積雪的雪原與西山，水晶柱群在冷光裡發亮，夜行性的白龍 X'rphan 棲於山頂深坑；東門外乾旱峽谷揚塵，迷宮塔入口就在裂谷盡頭。出城前先選對裝備，別想一套走到底。</p>
     <h4>可以做的事</h4>
-    <p>跟城裡的人說話（E）、登西牆巡邏、開關城門、打訓練假人、向軍需官領結晶、看公告欄、白天進龍巢採水晶錠、夜裡挑戰醒來的白龍，或從轉移門前往 56 層帕尼村。</p>
+    <p>建築都可開門進入：鍛造鋪打鐵節奏強化、軍需庫領補給整理裝備、食堂點餐 Buff、訓練場 30 秒連擊挑戰、西南瞭望塔登高標記探索點。NPC 會進建築作息、夜裡回兵營。西北釣魚池可釣魚集圖鑑，西門外凍結之湖可冰面滑行收集冰晶；還有隱藏寶箱、觀景點、收集品與吊橋/篝火/路燈/升降台/機關門可操作（M 開探索地圖）。也可登西牆巡邏、開關城門、看公告欄、白天進龍巢採水晶錠、夜裡挑戰醒來的白龍，或從轉移門前往 56 層帕尼村。東峽谷迷宮塔門可向東門守衛辦理出征登記，進入熔爐競技場挑戰守層 Boss「裂谷鑄鐵君主・巴爾幹」（7 條血、多階段、機關可利用）。</p>
     <h4>考據與原創</h4>
-    <p style="font-size:12px;color:#5d7484">正典錨點：鋼鐵之城、血盟總部、三氣候、西山水晶柱與白龍、水晶錠、凍骨（Frozen Bone）、轉移門廣場。本層守層 Boss 原著未描寫；街景分區、NPC 姓名與委託為本計畫原創補完。粉絲共創原型，無官方素材；《刀劍神域》為川原礫／KADOKAWA 之作品，本頁與官方無關。程式與程序化美術為本原型原創。</p>
+    <p style="font-size:12px;color:#5d7484">正典錨點：鋼鐵之城、血盟總部、三氣候、西山水晶柱與白龍、水晶錠、凍骨（Frozen Bone）、轉移門廣場。三氣候方位為配合 Demo 探索動線之空間配置。本層守層 Boss 原著未描寫；「裂谷鑄鐵君主・巴爾幹」概念出自先驅初稿（@roblox01011，Issue #42），本實作沿用其 7 條血概念並保留署名，熔爐競技場與戰鬥為原創。街景分區、NPC 姓名與委託為本計畫原創補完。粉絲共創原型，無官方素材；《刀劍神域》為川原礫／KADOKAWA 之作品，本頁與官方無關。程式與程序化美術為本原型原創。</p>
   </div>
 </div>
 
@@ -106,6 +128,8 @@
 </div></div>
 <div id="err"></div>
 
+<dialog id="ac-sheet" aria-label="共用角色選單"></dialog>
 <script type="module" src="./js/main.js"></script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

@@ -11,8 +11,8 @@ let kernel;
 
 function bindBtn(id,fn){
   const b=kernel.$(id);
-  if(window.PointerEvent)b.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();kernel.Snd.init();fn()});
-  else b.addEventListener("touchstart",e=>{e.preventDefault();e.stopPropagation();kernel.Snd.init();fn()},{passive:false});
+  if(window.PointerEvent)b.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();kernel.Snd.init();fn();b.blur()});
+  else b.addEventListener("touchstart",e=>{e.preventDefault();e.stopPropagation();kernel.Snd.init();fn();b.blur()},{passive:false});
 }
 
 function toggleScenic(){
@@ -21,8 +21,9 @@ function toggleScenic(){
 }
 
 function tryJump(){
-  if(!kernel.started||kernel.dlgState)return;
+  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen)return; /* 傳送選單/考據面板開啟禁跳 */
   if(kernel.player.sitting){kernel.player.sitting=null;return}
+  if((kernel.player.rooted||0)>0)return; /* 束縛中跳躍改掙脫（boss.js 處理） */
   if(kernel.player.grounded){kernel.player.vy=7.6;kernel.player.grounded=false;kernel.player.jumps=1;kernel.Snd.noise(.01,.14,.07,500,200,.8)}
   else if(kernel.player.jumps===1){ // 二段跳：花瓣踏環
     kernel.player.jumps=2;kernel.player.vy=7.2;kernel.Snd.noise(.01,.2,.1,700,1800,1.2);kernel.Snd.tone(880,"sine",.01,.3,.07,1320);
@@ -39,7 +40,7 @@ function tryJump(){
 }
 
 function doInteract(){
-  if(!kernel.started)return;
+  if(!kernel.started||kernel.loreOpen||kernel.exploreOpen)return;
   kernel.Snd.init();
   if(kernel.dlgState){kernel.advanceDialogue();return}
   const it=kernel.nearestInteract();
@@ -47,7 +48,8 @@ function doInteract(){
 }
 
 function tryAttack(){
-  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.player.sitting)return;
+  if((kernel.player.rooted||0)>0){if(kernel.bossSwordHit)kernel.bossSwordHit(1);return}
+  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.player.sitting||kernel.player.guarding)return;
   kernel.Snd.init();
   if(kernel.player.atk===0){kernel.player.atk=1;kernel.player.atkT=0;kernel.player.atkHit=false;kernel.Snd.swing(0);
     // 自動面向最近怪物
@@ -55,12 +57,15 @@ function tryAttack(){
     for(const m of kernel.monsters){if(m.dead>0)continue;
       const d=Math.hypot(m.pos.x-kernel.player.pos.x,m.pos.z-kernel.player.pos.z);
       if(d<bd){bd=d;best=m}}
+    if(kernel.bossState&&kernel.bossState.active){
+      const bd2=Math.hypot(kernel.bossState.pos.x-kernel.player.pos.x,kernel.bossState.pos.z-kernel.player.pos.z);
+      if(bd2<6.5&&bd2<bd+2.5)best={pos:kernel.bossState.pos};}
     if(best)kernel.player.yaw=Math.atan2(best.pos.x-kernel.player.pos.x,best.pos.z-kernel.player.pos.z);
   }else kernel.player.atkQueue=1;
 }
 
 function swordHit(combo){
-  let hitAny=false;
+  let hitAny=kernel.bossSwordHit?kernel.bossSwordHit(combo):false;
   for(const m of kernel.monsters){
     if(m.dead>0)continue;
     const dx=m.pos.x-kernel.player.pos.x,dz=m.pos.z-kernel.player.pos.z,d=Math.hypot(dx,dz);
@@ -154,15 +159,20 @@ kernel.joyVec = {x:0,y:0,m:0};
 kernel.touchSprint = false;
 
 addEventListener("keydown",e=>{
+  const _t=e.target; /* 登入框等可編輯元素打字時不觸發遊戲鍵（Space/E/Enter 不穿透） */
+  if(_t&&(_t.tagName==="INPUT"||_t.tagName==="TEXTAREA"||_t.isContentEditable))return;
   if(e.repeat)return;
   kernel.keys[e.code]=true;
+  if(e.code==="KeyL"&&kernel.toggleLore){kernel.toggleLore();return}
+  if(kernel.loreOpen&&e.code!=="Escape")return; /* 考據面板開啟時鎖遊戲輸入 */
   if(!kernel.started&&(e.code==="Enter"||e.code==="Space")){kernel.startGame();return}
   if(e.code==="KeyE")kernel.doInteract();
   if(e.code==="KeyJ")kernel.tryAttack();
   if(e.code==="KeyN")kernel.toggleNight();
   if(e.code==="KeyC")toggleScenic();
   if(e.code==="Space"){e.preventDefault();kernel.tryJump()}
-  if(e.code==="Escape"){kernel.closeChoices();if(kernel.dlgState)kernel.cancelDialogue()}
+  if(e.code==="Escape"){kernel.closeChoices();if(kernel.loreOpen&&kernel.toggleLore)kernel.toggleLore(false);
+    if(kernel.dlgState)kernel.cancelDialogue()}
 });
 
 addEventListener("keyup",e=>kernel.keys[e.code]=false);
@@ -170,14 +180,14 @@ addEventListener("keyup",e=>kernel.keys[e.code]=false);
 {
   const el=kernel.renderer.domElement;let drag=null;
   const cap=(n,id)=>{try{if(n.setPointerCapture)n.setPointerCapture(id)}catch(_){}};
-  function camDown(id,x,y){kernel.Snd.init();if(drag)return; /* 已有一指轉視角時不被第二指搶走 */
-    drag={x,y,t:performance.now(),moved:0,id}}
+  function camDown(id,x,y){if(drag)return false; /* 已佔用直接 return，不搶指標/不 capture */
+    kernel.Snd.init();drag={x,y,t:performance.now(),moved:0,id};return true}
   function camMove(id,x,y){
     if(!drag||id!==drag.id)return;
     const dx=x-drag.x,dy=y-drag.y;
     drag.moved+=Math.abs(dx)+Math.abs(dy);
     kernel.cam.yaw-=dx*.0052;
-    kernel.cam.pitch=kernel.clamp(kernel.cam.pitch+dy*.0042,-.12,1.15);
+    kernel.cam.pitch=kernel.clamp(kernel.cam.pitch+dy*.0042,kernel.playerInside?.12:-.12,1.15); /* 室內俯仰下限 */
     kernel.cam.scenic=0;
     drag.x=x;drag.y=y;
   }
@@ -201,16 +211,16 @@ addEventListener("keyup",e=>kernel.keys[e.code]=false);
     knob.style.transform=`translate(calc(-50% + ${dx*42}px),calc(-50% + ${dy*42}px))`;
     knob.style.boxShadow=m>=.92?"0 0 0 3px rgba(255,210,62,.85),0 4px 12px rgba(0,0,0,.45)":"0 4px 12px rgba(0,0,0,.45)";
   }
-  function joyDown(id,x,y){if(joyId!==null)return;joyId=id;joySet(x,y)}
+  function joyDown(id,x,y){if(joyId!==null)return false;joyId=id;joySet(x,y);return true}
   function joyMove(id,x,y){if(id===joyId)joySet(x,y)}
   function joyUp(id){if(id!==joyId)return;joyId=null;kernel.joyVec={x:0,y:0,m:0};
     knob.style.transform="translate(-50%,-50%)";knob.style.boxShadow="0 4px 12px rgba(0,0,0,.45)"}
   if(window.PointerEvent){
-    el.addEventListener("pointerdown",e=>{camDown(e.pointerId,e.clientX,e.clientY);cap(el,e.pointerId)});
+    el.addEventListener("pointerdown",e=>{if(!camDown(e.pointerId,e.clientX,e.clientY))return;cap(el,e.pointerId)});
     el.addEventListener("pointermove",e=>camMove(e.pointerId,e.clientX,e.clientY));
     el.addEventListener("pointerup",e=>camUp(e.pointerId,e.pointerType));
     el.addEventListener("pointercancel",e=>camUp(e.pointerId,"cancel"));
-    joy.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();joyDown(e.pointerId,e.clientX,e.clientY);cap(joy,e.pointerId)});
+    joy.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();if(!joyDown(e.pointerId,e.clientX,e.clientY))return;cap(joy,e.pointerId)});
     joy.addEventListener("pointermove",e=>{e.preventDefault();joyMove(e.pointerId,e.clientX,e.clientY)});
     joy.addEventListener("pointerup",e=>joyUp(e.pointerId));
     joy.addEventListener("pointercancel",e=>joyUp(e.pointerId));
@@ -241,6 +251,13 @@ addEventListener("keyup",e=>kernel.keys[e.code]=false);
   document.addEventListener("gesturechange",e=>e.preventDefault());
   document.addEventListener("contextmenu",e=>e.preventDefault());
   document.addEventListener("dblclick",e=>e.preventDefault());
+  /* 失焦/切背景：清空按鍵與拖曳/搖桿，防卡鍵卡鏡 */
+  const clearInputState=()=>{for(const k in kernel.keys)kernel.keys[k]=false;
+    drag=null;if(joyId!==null)joyUp(joyId);kernel.joyVec={x:0,y:0,m:0};kernel.touchSprint=false;
+    const br=kernel.$("btnRun");if(br)br.classList.remove("lock")};
+  addEventListener("blur",clearInputState);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)clearInputState()});
+  kernel.clearInputState=clearInputState;
   window.__joy=()=>kernel.joyVec; /* 驗收掛鉤 */
 }
 
@@ -252,14 +269,15 @@ bindBtn("btnAct",()=>kernel.doInteract());
 
 bindBtn("btnRun",()=>{kernel.touchSprint=!kernel.touchSprint;kernel.$("btnRun").classList.toggle("lock",kernel.touchSprint)});
 
-kernel.$("btnDay").addEventListener("click",()=>{kernel.Snd.init();kernel.toggleNight()});
+kernel.$("btnDay").addEventListener("click",e=>{kernel.Snd.init();kernel.toggleNight();e.currentTarget.blur()});
 
-kernel.$("btnCam").addEventListener("click",()=>toggleScenic());
+kernel.$("btnCam").addEventListener("click",e=>{toggleScenic();e.currentTarget.blur()});
 
 kernel.$("btnSound").addEventListener("click",e=>{
   kernel.Snd.init();kernel.Snd.on=!kernel.Snd.on;
   if(kernel.Snd.master)kernel.Snd.master.gain.value=kernel.Snd.on?.8:0;
   e.currentTarget.style.opacity=kernel.Snd.on?1:.45;
   kernel.toast(kernel.Snd.on?"聲音開啟":"聲音關閉","",1300);
+  e.currentTarget.blur();
 });
 }

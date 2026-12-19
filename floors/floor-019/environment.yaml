@@ -71,3 +71,44 @@ sensory_details:
   touch:
     - "潮濕空氣與泥濘地面"
     - "枯葉下不平整的陷阱地面"
+  soundscape_layers:
+    ambient_bed: "林間弱風穿過樹冠，枯葉沙沙作響；遠處哥布林敲擊聲與尖笑若隱若現，提醒巢穴與伏擊接近"
+    midground_events:
+      - "哥布林敲擊聲與尖笑從林間或隧道深處傳來，方向隨回聲變化"
+      - "腳下枯葉被踩碎的脆響，步伐越急越容易暴露位置"
+      - "陷阱觸發前細微金屬提示聲：卡榫與彈簧輕響，提醒玩家立即停步"
+    spatial_acoustics: "陷阱鎮開闊而聲音乾澀；陷阱森林樹幹與枯葉吸收高頻，敲擊聲方向難辨；地下巢穴隧道狹窄，尖笑與金屬聲沿石壁反射並逐層變悶"
+  tactile_surfaces:
+    - material: "陷阱鎮夯土與舊木板地面"
+      friction: 0.58
+      temperature_feel: "潮濕微涼，木板表面粗糙"
+      footstep_feedback: "腳步沉實，舊木板偶有輕微吱呀聲"
+    - material: "陷阱森林枯葉覆蓋的潮濕泥土"
+      friction: 0.45
+      temperature_feel: "濕冷鬆軟"
+      footstep_feedback: "枯葉脆響明顯，泥土令鞋底略為下陷"
+    - material: "地下巢穴潮濕隧道石面與泥濘地面"
+      friction: 0.38
+      temperature_feel: "陰冷濕滑"
+      footstep_feedback: "容易打滑，腳步聲在隧道內被放大"
+    - material: "枯葉下木製陷阱踏板與不平整陷阱地面"
+      friction: 0.55
+      temperature_feel: "表面微濕，邊緣堅硬"
+      footstep_feedback: "踏板受壓時輕微下沉，並伴隨細微金屬提示聲"
+  olfactory_scents:
+    - source: "潮濕泥土"
+      intensity: 0.7
+      note: "陷阱鎮土路與林地雨後的潮濕泥土味，越接近陷阱森林越濃"
+    - source: "腐木與枯葉"
+      intensity: 0.65
+      note: "腐木味混雜枯葉氣息，掩蓋陷阱與巢穴入口"
+    - source: "地下巢穴潮濕空氣"
+      intensity: 0.55
+      note: "隧道內潮濕空氣與泥濘地面氣味，深入巢穴後逐層變悶"
+
+# ── 全服共用天空（docs/shared/sky）────────────────────────────
+shared_sky:
+  preset: "../../docs/shared/sky/presets/floor-019.json"
+  schema: "../../docs/shared/sky/sky-preset.schema.json"
+  readme: "../../docs/shared/sky/README.md"
+  notes: "濕度 75%、陰天為主；preset 只覆寫霧氣 density 0.0012、雲覆蓋 0.68、星光 0.55，未實機驗證。樹冠屬實體結構，由本層繪製；天幕高度同地圖座標未定，不寫入 preset。"

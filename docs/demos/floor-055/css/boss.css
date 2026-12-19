@@ -1,0 +1,37 @@
+/* 第 55 層 — 守層 Boss「裂谷鑄鐵君主」戰鬥 UI（分段血條/進場演出/結算） */
+#bossBar2{position:fixed;z-index:6;left:50%;bottom:calc(118px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);width:min(640px,88vw);display:none;text-align:center;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.6))}
+#bossBar2 .bb-name{font-size:15px;font-weight:800;letter-spacing:.34em;text-indent:.34em;color:#ffe8d2;text-shadow:0 1px 6px #000,0 0 18px rgba(255,106,30,.55)}
+#bossBar2 .bb-name span{font-size:11px;font-weight:600;letter-spacing:.2em;color:#ffb98a}
+#bossBar2 .bb-segs{display:flex;gap:4px;margin-top:7px}
+#bossBar2 .bb-seg{flex:1;height:11px;background:rgba(8,10,14,.78);border:1px solid rgba(255,214,170,.75);clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);overflow:hidden}
+#bossBar2 .bb-fill{height:100%;width:100%;background:linear-gradient(180deg,#ffd9a0,#ff7a26 48%,#c22e12);transition:width .28s cubic-bezier(.2,.8,.2,1)}
+#bossBar2 .bb-sub{margin-top:5px;display:flex;justify-content:center;gap:16px;font-size:11px;letter-spacing:.16em;color:#ffd9b8;text-shadow:0 1px 4px #000}
+#bossBar2 .bb-heatwrap{display:inline-flex;align-items:center;gap:6px}
+#bossBar2 .bb-heat{display:inline-block;width:110px;height:6px;background:rgba(8,10,14,.75);border:1px solid rgba(255,190,140,.6);vertical-align:middle}
+#bossBar2 #bbHeat{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff8a30,#e83a1e);transition:width .2s}
+#bossBar2 #bbState{color:#ffe9a8;font-weight:700}
+#bossIntro{position:fixed;z-index:9;left:50%;top:26%;transform:translate(-50%,-50%) scale(1.04);text-align:center;pointer-events:none;opacity:0;transition:opacity .7s,transform .7s;width:min(94vw,760px)}
+#bossIntro.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#bossIntro .bi-floor{font-size:11px;letter-spacing:.5em;text-indent:.5em;color:#ffc9a0;text-shadow:0 1px 6px #000}
+#bossIntro .bi-name{font-size:clamp(38px,7.5vw,68px);font-weight:900;letter-spacing:.22em;text-indent:.22em;color:#fff3e2;text-shadow:0 2px 22px rgba(255,90,20,.75),0 2px 6px #000;margin-top:8px}
+#bossIntro .bi-title{font-size:14px;letter-spacing:.42em;text-indent:.42em;color:#ffb98a;margin-top:6px;text-shadow:0 1px 6px #000}
+#bossIntro .bi-rule{height:1px;background:linear-gradient(90deg,transparent,rgba(255,170,90,.95),transparent);margin:16px 8% 12px}
+#bossIntro .bi-credit{font-size:11px;letter-spacing:.18em;color:#e8d8c8;text-shadow:0 1px 5px #000}
+#bossSwitch{position:fixed;z-index:7;left:50%;bottom:32%;transform:translate(-50%,8px);background:linear-gradient(90deg,rgba(20,12,6,.0),rgba(40,18,6,.82) 18%,rgba(40,18,6,.82) 82%,rgba(20,12,6,0));color:#ffe9a8;font-size:clamp(14px,2.6vw,19px);font-weight:800;letter-spacing:.18em;padding:9px 34px;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap;max-width:96vw;text-overflow:ellipsis;overflow:hidden}
+#bossSwitch.on{opacity:1;transform:translate(-50%,0)}
+#bossHeatVig{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 46%,rgba(220,50,10,.5) 100%);transition:opacity .4s}
+#bossCongrats{position:fixed;z-index:10;left:50%;top:38%;transform:translate(-50%,-50%) scale(.96);text-align:center;pointer-events:none;opacity:0;transition:opacity .8s,transform .8s;width:min(94vw,820px)}
+#bossCongrats.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#bossCongrats .bc-big{font-size:clamp(30px,6.4vw,58px);font-weight:900;letter-spacing:.3em;text-indent:.3em;color:#fff8ec;text-shadow:0 0 34px rgba(255,180,80,.9),0 2px 8px #000}
+#bossCongrats .bc-sub{margin-top:10px;font-size:14px;letter-spacing:.34em;text-indent:.34em;color:#ffe2b8;text-shadow:0 1px 6px #000}
+#bossCongrats .bc-la{margin-top:18px;display:inline-block;background:linear-gradient(180deg,rgba(60,36,10,.88),rgba(34,20,6,.88));border:1px solid rgba(255,205,130,.85);color:#ffd98a;font-size:clamp(15px,3vw,20px);font-weight:800;letter-spacing:.2em;padding:12px 30px}
+#bossCongrats .bc-detail{margin-top:14px;font-size:12.5px;letter-spacing:.14em;color:#f2e4d2;text-shadow:0 1px 5px #000}
+#bossCongrats .bc-hint{margin-top:8px;font-size:11.5px;letter-spacing:.2em;color:#d8c8b2;text-shadow:0 1px 5px #000}
+.bossFloat{position:fixed;z-index:7;pointer-events:none;transform:translate(-50%,-50%);font-weight:900;letter-spacing:.14em;font-size:19px;color:#f2f7fa;text-shadow:0 1px 4px #000,0 0 12px rgba(0,0,0,.55)}
+.bossFloat.dodge{color:#9fe8ff}
+.bossFloat.parry{color:#ffd24d;font-size:24px}
+.bossFloat.block{color:#cfe4f6;font-size:16px}
+@media (max-width:700px){
+ #bossBar2{bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+ #bossSwitch{bottom:44%;font-size:13px;padding:8px 16px}
+}

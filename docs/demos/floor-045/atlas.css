@@ -59,3 +59,5 @@ body.fly #lift{display:grid;gap:6px;right:23px;bottom:156px}
 #variant{margin-bottom:10px;color:var(--gold)}
 body.walk #sky,body.fly #sky{background:linear-gradient(#5c9fc7,#c4e8e9 55%,#fff1d1)}
 @media(max-width:380px){#district{padding:4px 7px;font-size:13px}}
+#townRoutes{position:fixed;inset:0;width:100%;height:100%;fill:none;pointer-events:none;stroke-linecap:round;display:none}
+body:not(.map) #townRoutes,body.tuning #townRoutes{display:none!important}

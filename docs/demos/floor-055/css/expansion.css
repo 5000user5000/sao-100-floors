@@ -1,0 +1,66 @@
+/* 第 55 層 世界擴充 UI（2026-12-15）：Buff 列、進度、時機條、軍需/食堂/地圖面板 */
+#xBuffs{position:fixed;z-index:6;left:16px;top:230px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+#xBuffs span{background:rgba(20,32,24,.72);border:1px solid rgba(159,232,176,.5);color:#c9f2d4;
+  padding:3px 9px;font-size:11px;letter-spacing:.08em;border-radius:3px;backdrop-filter:blur(4px)}
+/* 探索進度：左上委託卡下方（不再壓左下鍵盤提示/搖桿），M 徽章提示開地圖 */
+#xProgress{position:fixed;z-index:6;left:16px;top:192px;max-width:min(340px,72vw);
+  background:rgba(11,18,25,.68);border:1px solid rgba(205,224,236,.32);padding:5px 10px;
+  font-size:11.5px;letter-spacing:.08em;backdrop-filter:blur(4px);pointer-events:none;
+  transition:opacity .25s,visibility .25s}
+#xProgress .mbadge{display:inline-block;background:#22303a;color:#ffd24d;border:1px solid rgba(255,210,77,.6);
+  border-radius:3px;padding:0 6px;margin-right:7px;font-weight:800;letter-spacing:.05em}
+#xNav{position:fixed;z-index:6;left:50%;top:calc(52px + env(safe-area-inset-top,0px));transform:translateX(-50%);
+  background:rgba(11,18,25,.78);border:1px solid rgba(255,210,77,.55);color:#ffe9a8;padding:5px 14px;
+  font-size:12px;letter-spacing:.1em;border-radius:3px;pointer-events:none;display:none;white-space:nowrap}
+body.modal-open #xProgress,body.modal-open #xBuffs,body.modal-open #xNav,
+body.ui-modal #xProgress,body.ui-modal #xBuffs,body.ui-modal #xNav{
+  opacity:0;visibility:hidden;pointer-events:none!important}
+#xProgress b{color:#9fe8ff;font-variant-numeric:tabular-nums}
+#xTiming{position:fixed;z-index:12;left:50%;bottom:19%;transform:translateX(-50%);
+  width:min(520px,92vw);background:rgba(10,17,24,.88);border:1px solid rgba(220,235,244,.55);
+  border-radius:6px;padding:14px 18px 12px;display:none;box-shadow:0 14px 44px rgba(0,0,0,.55);
+  backdrop-filter:blur(5px);cursor:pointer}
+#xTiming .t{font-size:15px;font-weight:700;letter-spacing:.22em;text-align:center}
+#xTiming .sub{font-size:11.5px;color:#b9cfdd;letter-spacing:.12em;text-align:center;margin-top:3px;min-height:16px}
+#xTrack{position:relative;height:22px;margin-top:12px;border-radius:4px;overflow:hidden;
+  background:linear-gradient(90deg,#5a2e2a,#8a6a2e 32%,#c8a83e 44%,#58c94e 47%,#8fe87a 50%,#58c94e 53%,#c8a83e 56%,#8a6a2e 68%,#5a2e2a);
+  border:1px solid rgba(255,255,255,.5)}
+#xMarker{position:absolute;top:-2px;bottom:-2px;width:5px;margin-left:-2.5px;background:#fff;
+  box-shadow:0 0 9px #fff,0 0 3px #000;border-radius:2px}
+/* 小遊戲主題化：打鐵=溫度條（暗紅→橙→白熱中心），釣魚=張力條（深藍→青，兩端斷線紅區） */
+#xTiming[data-theme="forge"]{border-color:rgba(255,150,70,.75);background:rgba(24,12,8,.92)}
+#xTiming[data-theme="forge"] .t{color:#ffb98a}
+#xTiming[data-theme="forge"] #xTrack{
+  background:linear-gradient(90deg,#2a0d08,#7a2410 30%,#c8501a 43%,#ff8a30 48%,#fff3d8 50%,#ff8a30 52%,#c8501a 57%,#7a2410 70%,#2a0d08)}
+#xTiming[data-theme="fishing"]{border-color:rgba(120,200,235,.75);background:rgba(6,18,28,.92)}
+#xTiming[data-theme="fishing"] .t{color:#a8dcf2}
+#xTiming[data-theme="fishing"] #xTrack{
+  background:linear-gradient(90deg,#8a2020,#1d4a5e 14%,#2e7aa8 38%,#7fd4c8 48%,#d8fff4 50%,#7fd4c8 52%,#2e7aa8 62%,#1d4a5e 86%,#8a2020)}
+#xTiming[data-theme="fishing"] #xMarker{background:#eaf7ff;box-shadow:0 0 9px #7fd4f8,0 0 3px #000}
+#xMeter{position:relative;height:9px;margin-top:8px;border-radius:3px;overflow:hidden;display:none;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35)}
+#xMeterFill{height:100%;width:0;background:linear-gradient(90deg,#3d9cc8,#7fd4c8)}
+#xMeterFill.danger{background:linear-gradient(90deg,#e8a83e,#e84b3c)}
+#xTiming .hint{font-size:11px;color:#9db4c4;text-align:center;margin-top:9px;letter-spacing:.14em}
+#xTiming .pips{text-align:center;margin-top:7px;font-size:13px;letter-spacing:.35em;color:#ffd24d;min-height:18px}
+.xrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(255,255,255,.55);
+  border:1px solid rgba(70,95,115,.28);padding:11px 13px;margin-top:8px;border-radius:4px;color:#1e2c37;
+  font-family:inherit;min-height:54px;cursor:pointer}
+.xrow:hover:not([disabled]){background:#fff;border-color:#e08a2e}
+.xrow[disabled]{opacity:.5;cursor:default}
+.xrow b{font-size:14px;letter-spacing:.08em;display:block}
+.xrow small{font-size:11.5px;color:#61778a;line-height:1.5;display:block;margin-top:2px}
+.xrow .tag{margin-left:auto;font-size:11px;letter-spacing:.1em;color:#a85d12;border:1px solid #d99a4e;
+  padding:3px 8px;border-radius:2px;white-space:nowrap}
+#xMapCanvas{width:100%;height:auto;display:block;border-radius:4px;border:1px solid rgba(60,85,105,.35);
+  background:#16222e}
+.xprog{margin-top:9px;font-size:12.5px}
+.xprog .bar{height:8px;background:rgba(30,44,55,.18);border-radius:4px;overflow:hidden;margin-top:3px}
+.xprog .fill{height:100%;background:linear-gradient(90deg,#3d9cc8,#8fe87a);border-radius:4px}
+.xfish{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+.xfish div{background:rgba(255,255,255,.5);border:1px solid rgba(70,95,115,.25);border-radius:4px;padding:8px 10px}
+.xfish b{font-size:13px;letter-spacing:.06em}
+.xfish small{display:block;font-size:11px;color:#61778a;line-height:1.5;margin-top:2px}
+.xfish .cnt{float:right;color:#a85d12;font-weight:700}
+.xfish .unknown{opacity:.45}
+@media (max-width:640px){#xProgress{top:178px;font-size:10.5px;padding:4px 8px}#xBuffs{top:212px}}

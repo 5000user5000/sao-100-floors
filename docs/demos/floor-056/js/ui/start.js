@@ -33,20 +33,29 @@ export async function init(context) {
 
 kernel.$("enter").addEventListener("click",kernel.startGame);
 
-kernel.$("bNight").addEventListener("click",e=>{e.stopPropagation();kernel.audioInit();kernel.toggleNight()});
+/* 點擊後 blur：焦點不殘留在按鈕上，之後 Space/Enter 回到遊戲而非重觸按鈕 */
+kernel.$("bNight").addEventListener("click",e=>{e.stopPropagation();e.currentTarget.blur();kernel.audioInit();kernel.toggleNight()});
 
 kernel.$("bSound").addEventListener("click",e=>{
-  e.stopPropagation();kernel.audioInit();
+  e.stopPropagation();e.currentTarget.blur();kernel.audioInit();
   kernel.AU.on=!kernel.AU.on;
   if(kernel.AU.master)kernel.AU.master.gain.value=kernel.AU.on?.9:0;
   kernel.$("soundLab").textContent=kernel.AU.on?"音效":"靜音";
 });
 
 kernel.$("bLore").addEventListener("click",e=>{
-  e.stopPropagation();kernel.audioInit();kernel.$("lore").classList.toggle("on");kernel.SFX.ui();
+  e.stopPropagation();e.currentTarget.blur();kernel.audioInit();
+  if(!kernel.$("lore").classList.contains("on")){kernel.P.atkBuffered=false;kernel.P.jumpPrep=0}
+  kernel.$("lore").classList.toggle("on");kernel.SFX.ui();
+});
+
+const bMap=kernel.$("bMap");
+if(bMap)bMap.addEventListener("click",e=>{
+  e.stopPropagation();e.currentTarget.blur();kernel.audioInit();
+  if(kernel.expUI)kernel.expUI.showMap();
 });
 
 kernel.$("loreClose").addEventListener("click",e=>{
-  e.stopPropagation();kernel.$("lore").classList.remove("on");kernel.SFX.ui();
+  e.stopPropagation();e.currentTarget.blur();kernel.$("lore").classList.remove("on");kernel.SFX.ui();
 });
 }

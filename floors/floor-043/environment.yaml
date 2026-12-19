@@ -1,0 +1,86 @@
+floor: 43
+zone_id: "floor-043-starbloom"
+zone_name: "星芒花海與孤塔"
+human_curator: "@waterdolphinkiller"
+ai_assisted: true
+ai_role: "Codex 依 #498 整理分區感官與物理參數草案"
+human_reviewed: false
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 96.0
+  air_density_kg_m3: 1.13
+
+climate:
+  base_temp_c:
+    day: 23
+    night: 15
+  humidity_percent: 64
+  wind:
+    dominant_direction: "ENE"
+    speed_m_s_range: [1.5, 4.5]
+    gust_character: "湖風在堤頭帶著細水珠，掠過花田後轉暖，進城吹動攤棚下緣"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.65
+    - state: "passing_clouds"
+      probability: 0.20
+    - state: "gentle_shower"
+      probability: 0.15
+
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5550
+  sunset_kelvin: 2950
+  night_ambient_source: "市集棚下的黃銅燈與巨拱上已亮的門紋"
+  steel_castle_visibility: "第五幕 35%。塔側鉚接鋼柱貫入上層底盤，傍晚柱影跨過湖面落在望塔街。"
+
+sensory_details:
+  olfactory_scents:
+    - source: "廣場蜜餅攤"
+      intensity: 0.65
+      note: "焦糖與烤麥香，順風時飄到背街"
+    - source: "花田車轍"
+      intensity: 0.45
+      note: "車輪壓碎花莖後的青澀汁味"
+    - source: "鏡堤曬索亭"
+      intensity: 0.55
+      note: "濕麻繩混著石縫裡的青苔味"
+  gustatory_notes:
+    - "熱蜜餅的糖殼先碎，餅心帶一點粗鹽的鹹味"
+  tactile_surfaces:
+    - material: "廣場花磚"
+      friction: 0.72
+      temperature_feel: "午後溫熱"
+      footstep_feedback: "鞋跟落下短而清脆"
+    - material: "花田車轍"
+      friction: 0.61
+      temperature_feel: "草尖溫暖，轍底微涼"
+      footstep_feedback: "濕土略陷，拔腳帶出細碎草響"
+    - material: "湖岸濕階"
+      friction: 0.38
+      temperature_feel: "水霧貼上腳踝時發涼"
+      footstep_feedback: "急停易滑，踩實後鞋底擠出水聲"
+    - material: "圓廳外圈磨石"
+      friction: 0.48
+      temperature_feel: "陰涼"
+      footstep_feedback: "急轉有鞋底摩擦聲"
+    - material: "圓廳粗面嵌銅槽"
+      friction: 0.74
+      temperature_feel: "透涼"
+      footstep_feedback: "鞋釘扣入橫紋，落腳回震清楚"
+  soundscape_layers:
+    ambient_bed: "花田近處蜂鳴與遠處市集人聲隨風交替"
+    midground_events: ["輪軸轉動", "曬索亭收纜", "拱門退閂時的五聲敲擊"]
+    spatial_acoustics: "望塔街兩側鋼棚傳遞門響，塔內石壁把腳步反射回身後"
+
+sub_zones:
+  - {id: town, name: "五梭城", type: safe_zone, friction: 0.72, cue: "棚布拍打銅線"}
+  - {id: fields, name: "五色花田", type: field, friction: 0.61, cue: "花梗擦過護腿"}
+  - {id: metal, name: "鳴鉚嶺", type: field, friction: 0.68, cue: "鬆釘沿軌跳響"}
+  - {id: water, name: "鏡堤", type: field, friction: 0.38, humidity_percent: 88, cue: "石階積水，麻纜滴水"}
+  - {id: wood, name: "軸木林", type: field, friction: 0.76, cue: "厚木屑吸去腳步高音"}
+  - {id: fire, name: "鳴汽谷", type: field, friction: 0.57, cue: "裂隙冒出暖氣，白灰先揚起"}
+  - {id: earth, name: "階硯臺", type: field, friction: 0.79, cue: "碎石逐級滾落"}
+  - {id: tower, name: "孤塔", type: labyrinth, friction: 0.69, cue: "過橋護欄連震兩次"}
+  - {id: arena, name: "塔頂圓廳", type: labyrinth, friction: 0.48, cue: "踩上銅槽後回震增強"}

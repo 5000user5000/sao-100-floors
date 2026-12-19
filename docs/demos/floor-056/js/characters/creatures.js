@@ -10,13 +10,38 @@ let kernel;
 let SPECIES;
 
 
+/* 位置雜湊微噪點：打破 lathe/圓柱的完美曲面（同座標位移一致不裂縫） */
+function jitterGeo(geo,amp,seed){
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    const h=Math.sin(x*12.9898+y*78.233+z*37.719+(seed||0)*17.17)*43758.5453;
+    const n=(h-Math.floor(h)-.5)*amp,r=Math.hypot(x,z)||1;
+    p.setXYZ(i,x+x/r*n,y+n*.4,z+z/r*n);
+  }
+  geo.computeVertexNormals();return geo;
+}
+/* 沿 +Z 的收分輪廓體（身體/頭）：lathe 繞 Y 後轉向，非圓球拼湊 */
+function profileZ(pts,seg,amp,seed){
+  const g=kernel.lathe(pts,seg||14);g.rotateX(Math.PI/2);
+  return amp?jitterGeo(g,amp,seed):g;
+}
+
 function creatureLeg(root,x,y,z,o){
   const g=new kernel.THREE.Group();g.position.set(x,y,z);root.add(g);
   g.add(kernel.limbSeg(c=>{
-    c.put(kernel.CAP(o.r||.07,o.upper||.22),o.col,0,-(o.upper||.22)/2-.05,0,{});
-    c.put(kernel.CYL((o.r||.07)*.78,(o.r||.07)*.95,o.lower||.34,9),o.lowerCol||o.col,
+    if(o.thigh) // 後腿大腿：倒角盒肌塊 + 收分上段
+      c.put(kernel.RB(.17,.36,.27,.06),o.col,0,-.1,-.03,{rx:.22});
+    c.put(kernel.CYL((o.r||.07)*.82,(o.r||.07)*1.3,o.upper||.22,9),o.col,0,-(o.upper||.22)/2-.05,0,{});
+    c.put(kernel.CYL((o.r||.07)*.62,(o.r||.07)*.85,o.lower||.34,9),o.lowerCol||o.col,
       0,-(o.upper||.22)-(o.lower||.34)/2-.08,.025,{rx:o.bend||.08});
-    c.put(kernel.RB(.11,.075,.2,.025),o.foot||0x2c241c,0,-y+.045,.07,{});
+    if(o.tuft) // 膝/踝毛簇
+      c.put(kernel.CONE(.075,.2,7),o.tuftCol||o.col,0,-(o.upper||.22)-.1,-.05,{rx:Math.PI-.5,sz:.6});
+    if(o.splitHoof){ // 山羊分趾蹄：兩枚前傾倒角趾
+      [-1,1].forEach(s=>c.put(kernel.RB(.055,.07,.17,.02),o.foot||0x2c241c,s*.035,-y+.04,.08,{ry:s*-.14,rx:.1}));
+      c.put(kernel.RB(.1,.05,.08,.015),o.foot||0x2c241c,0,-y+.075,-.01,{});
+    }else
+      c.put(kernel.RB(.11,.075,.2,.025),o.foot||0x2c241c,0,-y+.045,.07,{});
     if(o.claws)for(let i=-1;i<=1;i++)
       c.put(kernel.CONE(.025,.16,6),0xd8cdb6,i*.055,-y+.055,.2,{rx:1.35});
   }));
@@ -66,33 +91,68 @@ function makeQuadruped(type,seed){
       g.rotation.z=p[0]<0?.42:-.42;return g;
     });
   }else if(type==="goat"){
-    const wool=R()>.5?0xd8d0c0:0xb8aa94,dark=R()>.5?0x5a4a3a:0x3e3830;
+    /* Gemini：非圓球拼湊——身體/頭用 lathe 輪廓體、毛用下垂錐簇、
+       角用漸細分段管、腿用收分柱+分趾蹄（creatureLeg splitHoof） */
+    const wool=R()>.5?0xd8d0c0:0xb8aa94,wool2=0xcabfa8,dark=R()>.5?0x5a4a3a:0x3e3830;
     body.position.y=.86;
     body.add(kernel.limbSeg(c=>{
-      c.put(kernel.rockGeo(seed,16,.18,.35),wool,0,0,-.05,{sx:.5,sy:.5,sz:.82});
-      c.put(kernel.SPH(.42,15,11),wool,0,.08,.42,{sx:.88,sy:.9,sz:.9});
-      for(let i=0;i<22;i++)c.put(kernel.SPH(.11+R()*.07,8,6),R()>.45?wool:0xcabfa8,
-        (R()-.5)*.72,.12+R()*.3,.55-R()*1.25,{sy:.75});
-      c.put(kernel.TOR(.24,.035),0x8e3038,0,.22,.68,{rx:Math.PI/2-.35});
-      c.put(kernel.SPH(.07,9,7),kernel.BRASS,0,-.02,.82,{sy:1.2});
+      // 軀幹：後臀圓收、腹垂、肩隆起的輪廓（軸向 +Z 為頭側），側面壓扁
+      c.put(profileZ([[.02,-.8],[.3,-.7],[.44,-.4],[.485,-.02],[.46,.32],[.38,.6],[.24,.8],[.02,.88]],15,.035,seed),
+        wool,0,0,-.02,{sx:.8,sy:1.02});
+      // 頸：前傾收分柱銜接頭部
+      c.put(kernel.CYL(.21,.34,.66,11),wool,0,.24,.68,{rx:.62,sx:.82});
+      // 背脊毛簇：沿脊下垂的扁錐，交錯兩色
+      for(let i=0;i<9;i++){
+        const z=.62-i*.16,s=1-Math.abs(i-4)*.06;
+        c.put(kernel.CONE(.15*s,.42*s,7),i%2?wool:wool2,(R()-.5)*.14,.44-Math.abs(i-4)*.02,z,
+          {rx:Math.PI-.55,rz:(R()-.5)*.5,sz:.55});
+      }
+      // 腹側毛裙：兩側下垂錐簇
+      [-1,1].forEach(s=>{for(let i=0;i<6;i++)
+        c.put(kernel.CONE(.13,.4,7),i%2?wool2:wool,s*.36,.08,.5-i*.2,
+          {rx:Math.PI-.25,rz:s*.42,sz:.6})});
+      // 胸前鬃毛
+      c.put(kernel.CONE(.17,.5,8),wool2,0,-.12,.66,{rx:Math.PI-.3,sz:.6});
+      c.put(kernel.TOR(.24,.035),0x8e3038,0,.3,.72,{rx:Math.PI/2-.5});
+      c.put(kernel.CYL(.045,.07,.12,9),kernel.BRASS,0,.02,.88,{rx:.3}); // 鈴鐺
     }));
-    head=new kernel.THREE.Group();head.position.set(0,1.12,.82);root.add(head);
+    head=new kernel.THREE.Group();head.position.set(0,1.14,.86);root.add(head);
     head.add(kernel.limbSeg(c=>{
-      c.put(kernel.SPH(.24,15,11),wool,0,0,0,{sx:.78,sy:.95,sz:1.05});
-      c.put(kernel.RB(.2,.24,.38,.06),0xcabfa8,0,-.1,.28,{rx:.12});
-      c.put(kernel.SPH(.07,9,7),0x4a382e,0,-.08,.48,{sx:1.1,sy:.7});
-      c.put(kernel.CONE(.09,.34,8),dark,0,-.38,.3,{rx:Math.PI,sx:.75});
+      // 頭顱+口鼻一體輪廓：額寬、鼻樑收分、吻端圓收
+      c.put(profileZ([[.02,-.32],[.17,-.24],[.215,-.04],[.185,.14],[.135,.32],[.105,.46],[.02,.54]],14,.02,seed+3),
+        wool,0,0,0,{sx:.76,sy:1.06});
+      // 下顎薄片 + 鼻頭 + 鼻孔
+      c.put(kernel.RB(.15,.07,.4,.03),wool2,0,-.17,.26,{rx:.1});
+      c.put(kernel.RB(.13,.09,.1,.035),0x4a382e,0,-.05,.5,{rx:.25});
+      [-1,1].forEach(s=>c.put(kernel.RB(.035,.025,.03,.01),0x241a10,s*.04,-.03,.55,{}));
+      // 額前毛簇 + 鬍鬚（三束細錐）
+      c.put(kernel.CONE(.13,.3,7),wool2,0,.24,.08,{rx:-.5,sz:.6});
+      [-.05,0,.05].forEach(dx=>
+        c.put(kernel.CONE(.045,.36,6),dark,dx,-.38,.34,{rx:Math.PI-.18,rz:dx*2,sz:.6}));
       [-1,1].forEach(s=>{
-        c.put(kernel.SPH(.04,8,6),0x241a10,s*.14,.06,.18,{sx:.6,sy:1.25});
-        c.put(kernel.CONE(.07,.28,8),wool,s*.25,.05,-.02,{rz:s*-1.15,sx:1,sz:.45});
-        c.put(kernel.tube([[s*.1,.2,-.02],[s*.24,.48,-.18],[s*.3,.42,-.48],[s*.22,.18,-.62]],.055,14,7),dark,0,0,0,{});
-        c.put(kernel.tube([[s*.08,.18,.02],[s*.17,.36,-.1],[s*.2,.3,-.34]],.035,10,6),0x7a6a54,0,0,0,{});
+        // 眼：橫瞳感小扁盒 + 眉骨
+        c.put(kernel.RB(.03,.045,.075,.012),0x241a10,s*.155,.05,.16,{ry:s*.35});
+        c.put(kernel.RB(.05,.04,.16,.015),wool2,s*.14,.13,.14,{ry:s*.3,rz:s*-.2});
+        // 耳：外耳扁錐下垂 + 內耳淺色小錐
+        c.put(kernel.CONE(.085,.34,8),wool,s*.27,-.02,-.04,{rz:s*-1.9,rx:.15,sz:.42});
+        c.put(kernel.CONE(.045,.2,7),0xc9a08a,s*.3,-.05,.0,{rz:s*-1.9,rx:.15,sz:.35});
+        // 角：弧線分段管，半徑漸細（.062→.026）帶節感
+        const horn=[[s*.09,.2,-.04],[s*.2,.42,-.16],[s*.28,.46,-.36],[s*.29,.32,-.56],[s*.22,.14,-.66]];
+        const hr=[.062,.052,.042,.032];
+        for(let i=0;i<4;i++)
+          c.put(kernel.tube([horn[i],
+            [(horn[i][0]+horn[i+1][0])/2,(horn[i][1]+horn[i+1][1])/2+.02,(horn[i][2]+horn[i+1][2])/2],
+            horn[i+1]],hr[i],8,7),i%2?0x6b5a44:dark,0,0,0,{});
       });
     }));
-    tail=new kernel.THREE.Group();tail.position.set(0,1.02,-.82);root.add(tail);
-    tail.add(kernel.limbSeg(c=>{c.put(kernel.CONE(.11,.42,9),wool,0,.16,-.08,{rx:-.65})}));
-    legs=[[-.27,.48],[.27,.48],[-.28,-.55],[.28,-.55]].map(p=>
-      creatureLeg(root,p[0],.72,p[1],{col:dark,lowerCol:0x4a3e32,r:.06,upper:.26,lower:.34,foot:0x2c241c}));
+    tail=new kernel.THREE.Group();tail.position.set(0,1.04,-.8);root.add(tail);
+    tail.add(kernel.limbSeg(c=>{
+      c.put(kernel.CYL(.045,.075,.3,8),wool,0,.12,-.06,{rx:-.6});
+      c.put(kernel.CONE(.12,.4,8),wool2,0,.34,-.14,{rx:-.85,sz:.65});
+    }));
+    legs=[[-.26,.46],[.26,.46],[-.27,-.54],[.27,-.54]].map((p,i)=>
+      creatureLeg(root,p[0],.72,p[1],{col:dark,lowerCol:0x4a3e32,r:.058,upper:.26,lower:.34,
+        foot:0x2c241c,splitHoof:true,tuft:true,tuftCol:wool,thigh:i>=2,bend:i>=2?-.12:.1}));
   }else{
     const coat=[0x5d554c,0x6d5a44,0x45484c,0x77644e][seed%4],dark=0x2e2a26;
     body.position.y=.7;

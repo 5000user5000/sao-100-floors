@@ -124,7 +124,7 @@ export async function init(context) {
   kernel = context;
 
 kernel.plasterC = kernel.cnv(512,512,(g,w,h)=>{const R=kernel.mulberry(11);
-  g.fillStyle="#f3ead9";g.fillRect(0,0,w,h);
+  g.fillStyle="#f4efe6";g.fillRect(0,0,w,h); // 白石牆基色
   for(let i=0;i<70;i++){const x=R()*w,y=R()*h,r=30+R()*110;const gr=g.createRadialGradient(x,y,2,x,y,r);
     const c=R()>.5?"232,219,194":"250,244,230";gr.addColorStop(0,`rgba(${c},.5)`);gr.addColorStop(1,`rgba(${c},0)`);
     g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
@@ -179,34 +179,51 @@ kernel.cobbleC = kernel.cnv(512,512,(g,w,h)=>{const R=kernel.mulberry(97);
   const n=9,s=w/n;
   for(let j=-1;j<=n;j++)for(let i=-1;i<=n;i++){
     const cx=(i+.5+(j%2?.28:-.1))*s+(R()-.5)*7, cy=(j+.5)*s+(R()-.5)*7, r=s*(.4+R()*.09), t=R();
-    const warm=R()>.42, L=168+t*58;
+    /* Gemini：每塊地磚色相/明度微擾約 ±10%（jit 明度、hue 冷暖連續偏移） */
+    const jit=.90+R()*.20, hue=(R()-.5)*.20, L=(168+t*58)*jit;
+    const warm=R()>.42;
     const gr=g.createRadialGradient(cx-r*.3,cy-r*.35,r*.1,cx,cy,r*1.15);
-    gr.addColorStop(0,warm?`rgb(${L+22|0},${L+2|0},${L-26|0})`:`rgb(${L|0},${L+4|0},${L+10|0})`);
-    gr.addColorStop(.78,warm?`rgb(${L*.82|0},${L*.74|0},${L*.62|0})`:`rgb(${L*.8|0},${L*.82|0},${L*.86|0})`);
+    gr.addColorStop(0,warm?`rgb(${L*(1.10+hue)|0},${L*(1.01+hue*.3)|0},${L*(.88-hue)|0})`:`rgb(${L*(1+hue*.5)|0},${L*1.02|0},${L*(1.05-hue*.5)|0})`);
+    gr.addColorStop(.78,warm?`rgb(${L*(.82+hue*.6)|0},${L*.74|0},${L*(.62-hue*.6)|0})`:`rgb(${L*.8|0},${L*.82|0},${L*(.86-hue*.4)|0})`);
     gr.addColorStop(1,"rgba(96,88,72,.95)");
     g.fillStyle=gr;g.beginPath();
     for(let a=0;a<=10;a++){const th=a/10*kernel.TAU,rad=r*(1+ (kernel.hash2(i*7+a,j*13)-.5)*.16);
       const px=cx+Math.cos(th)*rad,py=cy+Math.sin(th)*rad*.88;a?g.lineTo(px,py):g.moveTo(px,py)}
     g.closePath();g.fill();
     g.globalAlpha=.35;g.strokeStyle="rgba(255,246,226,.8)";g.lineWidth=2;
-    g.beginPath();g.arc(cx,cy,r*.9,Math.PI*1.05,Math.PI*1.62);g.stroke();g.globalAlpha=1;}
+    g.beginPath();g.arc(cx,cy,r*.9,Math.PI*1.05,Math.PI*1.62);g.stroke();g.globalAlpha=1;
+    /* 磚縫邊緣苔蘚 #6EA852：沿石塊周緣散布 */
+    g.fillStyle="#6EA852";
+    for(let m=0;m<14;m++){const th=R()*kernel.TAU,rad=r*(.90+R()*.12);
+      g.globalAlpha=.18+R()*.42;g.beginPath();
+      g.ellipse(cx+Math.cos(th)*rad,cy+Math.sin(th)*rad*.88,.8+R()*2.6,.6+R()*1.6,th,0,7);g.fill()}
+    g.globalAlpha=1;}
   speckle(g,w,h,2000,["#3f3a2e","#e8dcc2","#6d7a4e"],.6,2.4,.4,R);});
 
 kernel.brickC = kernel.cnv(512,512,(g,w,h)=>{const R=kernel.mulberry(103); // 回憶之丘紅磚
   g.fillStyle="#7c6a5c";g.fillRect(0,0,w,h);const bh=42,bw=104;let row=0;
   for(let y=0;y<h;y+=bh,row++){for(let x=-bw;x<w+bw;x+=bw){const jx=x+(row%2?bw/2:0),t=R();
-    const r0=158+t*52,g0=74+t*30,b0=56+t*20;
+    /* Gemini：每塊紅磚色相/明度微擾約 ±10% */
+    const jit=.90+R()*.20,hue=(R()-.5)*.20;
+    const r0=(158+t*52)*jit*(1+hue*.5),g0=(74+t*30)*jit,b0=(56+t*20)*jit*(1-hue*.5);
     const gr=g.createLinearGradient(jx,y,jx,y+bh);
     gr.addColorStop(0,`rgb(${r0+26|0},${g0+16|0},${b0+10|0})`);gr.addColorStop(1,`rgb(${r0*.78|0},${g0*.76|0},${b0*.76|0})`);
     g.fillStyle=gr;g.fillRect(jx+3,y+3,bw-6,bh-6);
     g.fillStyle="rgba(255,214,190,.4)";g.fillRect(jx+3,y+3,bw-6,2.5);
     for(let i=0;i<36;i++){g.globalAlpha=.1+R()*.32;g.fillStyle=R()>.5?"#5e2f22":"#f0b294";
       g.beginPath();g.ellipse(jx+6+R()*(bw-12),y+5+R()*(bh-10),.7+R()*2.4,.6+R()*1.6,R()*3,0,7);g.fill()}
+    /* 磚縫邊緣苔蘚 #6EA852：沿磚塊四邊（灰縫）散布 */
+    g.fillStyle="#6EA852";
+    for(let m=0;m<16;m++){const side=(R()*4)|0,u=R();
+      const mx=side<2?jx+3+u*(bw-6):jx+(side===2?2.5:bw-2.5);
+      const my=side<2?y+(side===0?2.5:bh-2.5):y+3+u*(bh-6);
+      g.globalAlpha=.16+R()*.4;g.beginPath();
+      g.ellipse(mx,my,.8+R()*2.8,.6+R()*1.5,R()*3,0,7);g.fill()}
     g.globalAlpha=1;}}
   speckle(g,w,h,700,["#4c3a2e","#e6d3ba"],.6,2,.35,R);});
 
 kernel.grassC = kernel.cnv(512,512,(g,w,h)=>{const R=kernel.mulberry(113);
-  g.fillStyle="#c9d2b4";g.fillRect(0,0,w,h);
+  g.fillStyle="#d8e2c2";g.fillRect(0,0,w,h); // 草地紋理提亮，頂點色定受光/暗部
   for(let i=0;i<90;i++){const x=R()*w,y=R()*h,r=26+R()*90;const gr=g.createRadialGradient(x,y,2,x,y,r);
     const c=R()>.5?"178,190,148":"216,222,190";gr.addColorStop(0,`rgba(${c},.55)`);gr.addColorStop(1,`rgba(${c},0)`);
     g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill()}

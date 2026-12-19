@@ -6,15 +6,28 @@
  * 匯出（kernel 共享）：currentInteract, doInteract, findInteract, useHeal
  */
 
+import { interiorAt, sameInterior, lineOfSightBlocked, interactHeightOk } from "./expansion-logic.js";
+
 let kernel;
 
 
 function findInteract(){
   var p=kernel.player.pos,best=null,bestD=3.6;
-  function consider(x,z,d,label,fn,y){
-    if(y!==undefined&&Math.abs(p.y-y)>2.6)return;
+  var pIn=kernel.xInteriors?interiorAt(kernel.xInteriors,p.x,p.z,p.y):null;
+  kernel.insideBuilding=pIn||null;
+  function consider(x,z,d,label,fn,y,boundary){
+    var ty=y===undefined?0:y;
+    if(!interactHeightOk(p.y,ty))return; /* |Δy|<1.8，隔樓層不觸發 */
     var dist=Math.hypot(x-p.x,z-p.z);
-    if(dist<d&&dist<bestD+1.2&&(!best||dist<best.dist))best={label:label,fn:fn,dist:dist};
+    if(!(dist<d&&dist<bestD+1.2&&(!best||dist<best.dist)))return;
+    /* 室內外一致 + 視線 raycast：隔牆/隔床/隔櫃台不觸發。
+       門是室內外邊界點（boundary）：門心落在室內 footprint 邊緣，
+       室外玩家也要能觸發，故跳過室內外一致與視線（半徑已收緊 1.6m）。 */
+    if(boundary){best={label:label,fn:fn,dist:dist};return;}
+    if(kernel.xInteriors&&!sameInterior(pIn,interiorAt(kernel.xInteriors,x,z,ty)))return;
+    if(kernel.colliders&&dist>0.9&&
+       lineOfSightBlocked(kernel.colliders,p.x,p.y,p.z,x,ty,z))return;
+    best={label:label,fn:fn,dist:dist};
   }
   kernel.npcs.forEach(function(n){
     consider(n.x,n.z,3.2,"跟 "+n.def.name+" 說話",function(){kernel.openDialogue(n)},n.y);
@@ -41,13 +54,18 @@ function findInteract(){
     kernel.toast("軍需領取","回復結晶 ×2　·　已登記",2.6);kernel.checkQuestReady();
   });
   consider(0,-18.6,3.6,"血盟騎士團總部",function(){
-    kernel.toast("血盟騎士團總部","接待廳開放，會議區需公會身分。落地窗後半圓桌與紅底聖十字旗，今夜無人。",4);
+    kernel.toast("血盟騎士團總部","大門開著——接待大廳、迴廊與兩翼會議廳/騎士宿舍都可進去參觀。",4);
     kernel.sfx("chime");
   });
   consider(99,2,4.2,"迷宮區入口",function(){
     kernel.toast("第 55 層迷宮區","守層 Boss 原著未描寫、檔案殘缺。門後只有揚塵與前人的斷劍——這一層的答案，等層主來寫。",4.6);
     kernel.sfx("roar");
   });
+  if(kernel.expansionInteractables){ /* 世界擴充互動點（建築玩法/釣魚/探索/機關） */
+    kernel.expansionInteractables().forEach(function(it){
+      consider(it.x,it.z,it.r,it.label,it.fn,it.y,it.door);
+    });
+  }
   kernel.dummies.forEach(function(dm){
     consider(dm.x,dm.z,2.4,"訓練假人（用劍技打它）",function(){kernel.startAttack()});
   });
@@ -68,8 +86,9 @@ function findInteract(){
 
 function doInteract(){
   kernel.initAudio();
-  if(kernel.dlgNPC){kernel.advanceDialogue();return}
-  if(kernel.panelOpen){kernel.closePanels();return}
+  if(kernel.dlgNPC){kernel.currentInteract=null;kernel.advanceDialogue();return}
+  if(kernel.panelOpen){kernel.currentInteract=null;kernel.closePanels();return}
+  kernel.currentInteract=findInteract(); /* 按下時重算，不用上一輪過期候選 */
   if(kernel.currentInteract)kernel.currentInteract.fn();
 }
 
