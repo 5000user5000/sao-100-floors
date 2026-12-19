@@ -416,6 +416,8 @@ const visible = pole.el > edgeEl;                              // false：從懸
 | `stars`、`sun`、`moon` | 天幕上的亮度、銀河強度、日月色調和大小；`moon.forcePhase`（例如永遠滿月的血月）。星星閃爍不在這裡，是玩家設定（見「玩家顯示設定」） |
 | `specials.aurora` | 極光 |
 
+**天幕預設就是真實天空（v0.3）**：樓層沒有改天幕的時刻（`time.lock`、`time.offsetHours`），也沒有寫天幕的外觀（`atmosphere`、`clouds`、`stars`、`sun`、`moon`、`specials.aurora`、`fog.color`、`fog.horizonHaze`、`dome.seams`）時，天幕投影的就是外面真正的天空：跟外緣是同一片天空，看不出交界，樓層也照真實天空打光（`dome.lightingFrom` 沒寫時是 `real`）。所以主雲層以下的樓層，頭頂會看到主雲層的雲底；第 51～75 層在雲裡，天幕是雲中的灰色。只要寫了上面任何一個欄位，天幕就照樓層自己的設定畫，外緣仍然是真實天空，兩者在 `edgeFeatherM` 內漸變，交界看得出來。`fog.density`、`fog.densityCurve`、`fog.heightM` 和 `weather` 是樓層自己的霧和雨雪，不算天幕的外觀。
+
 **沒有投影區的樓層**（`dome.areas` 只有 `blocked`，或是 `[]`）：外緣的天空是全塔共用的，樓層不能改，所以 `time`、`atmosphere`、`fog.color`、`fog.horizonHaze`、`clouds`、`weather` 的雨雪粒子、`stars`、`sun`、`moon`、`specials`、`dome.edgeFeatherM`／`seams`／`lightingFrom` 都**不起作用**。這時還有作用的只有 `dome.areas`、`dome.heightM`（樓層自己的結構在哪裡）、`fog.density`、`fog.densityCurve`、`weather`（只會加濃樓層的霧）和 `edge`，樓層一律由真正的太陽照亮。`presets/floor-080.json`、`floor-100.json` 都只寫這些欄位。第 80 層（草案）是例外：第 81 層底盤的天穹光盤沒有點亮，頭頂看到的是底盤的實體結構，所以整片寫 `blocked`；其他樓層照開頭「世界觀」的說明，頭頂是擬真天幕。
 
 ### 霧隨時刻變化（`fog.densityCurve`）

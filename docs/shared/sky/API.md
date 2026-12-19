@@ -268,7 +268,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | `PRESET_DEFAULTS` | 所有欄位的預設值（凍結，不會被改動）。 |
 | `LOCK_HOURS` | `time.lock` 的名稱對應的 JST 時刻。 |
 | `deepMerge(base, over)` | 深層合併，`base` 不會被改。 |
-| `resolvePreset(json)` | 預設值＋樓層覆寫＋這一層的外緣資料。`dome.heightM` 沒寫時用這一層自己的天幕高度。 |
+| `resolvePreset(json)` | 預設值＋樓層覆寫＋這一層的外緣資料。`dome.heightM` 沒寫時用這一層自己的天幕高度。`domeShowsReal` 是 `true` 時，天幕就是真實天空（樓層沒改天幕的時刻、也沒寫天幕外觀，見 README「天幕預設就是真實天空」）。 |
 | `validatePreset(json)` | 簡易檢查（對應 `sky-preset.schema.json`），回傳錯誤訊息的陣列。 |
 | `domeMs(ms, preset)` | 天幕顯示的時刻（`time.lock` 會固定 JST 的時刻）。 |
 | `FOG_DENSITY_MAX` | 霧密度的上限 0.5（能見度約 3.5 m）。 |
@@ -320,3 +320,4 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
 21. **低階手機一開始就是 `minimal`，自動降級變快**：`detectQuality()` 對低階手機（GPU 在低階名單上，或記憶體 2 GB 以下）回傳 `minimal`，不再是所有手機都 `mobile`；判斷依據用新的 `deviceProfile()` 看。`setAutoQuality` 改成完整天空就緒後才開始量，每段 1.5 秒而不是 90 幀，太慢（超過目標兩倍）一段就降。低階手機想用 mobile 的樓層，建立天空時直接指定 `quality: 'mobile'`。
 22. **建立天空時就先編第一幀的 shader（內部改動，不用改程式）**：LUT 和簡化版天空在建構時就交給瀏覽器編，跟樓層建場景的時間重疊。簡化版的 shader 跟場景的燈光、陰影設定有關，所以建議**先加燈光、設好 `renderer.shadowMap.enabled`，再建立天空**；順序反過來也能跑，只是第一幀會再編一次（`loadTimings.earlyCompile` 是 `'miss'`）。
 23. **霧的倍數（新增，向下相容）**：`sky.setFogScale(k, { fadeS })` 保留霧曲線的起落、只調濃淡（第 9 層在 #305 提到之後可能需要，先加上供試用）。`fogDensityAt()` 多了選用的第三個參數 `{ scale }`；sky-core 多了 `fogFade()`。
+24. **天幕預設就是真實天空**：沒改天幕時刻、也沒寫天幕外觀（`atmosphere`、`clouds`、`stars`、`sun`、`moon`、`specials.aurora`、`fog.color`、`fog.horizonHaze`、`dome.seams`）的樓層，天幕直接顯示真實天空，跟外緣沒有交界，打光也改用真實天空。v0.2 時這種樓層的天幕是預設的晴空加 35% 的雲。主線上有天幕的 preset 都寫了外觀欄位，不受影響；要原本的樣子，寫上任何一個外觀欄位（例如 `clouds`）即可。

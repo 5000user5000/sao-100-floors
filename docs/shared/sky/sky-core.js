@@ -1320,6 +1320,19 @@ export const PRESET_DEFAULTS = Object.freeze({
   edge: { railing: true }
 });
 
+// Preset fields that give a floor's projection a look of its own. Without any of them (and with no
+// locked or shifted hour) the projection is the real sky above, so dome and open sky are one sky.
+const DOME_LOOK_KEYS = ['atmosphere', 'clouds', 'stars', 'sun', 'moon'];
+function hasValue(v) { return isObj(v) ? Object.keys(v).length > 0 : v != null; }
+/** True when a raw preset asks its projection to differ from the real sky. */
+function ownDomeLook(preset) {
+  if (typeof preset.domeShowsReal === 'boolean') return !preset.domeShowsReal;   // already resolved
+  const t = preset.time || {}, f = preset.fog || {}, d = preset.dome || {};
+  return t.lock != null || (t.offsetHours || 0) !== 0
+    || DOME_LOOK_KEYS.some((k) => hasValue(preset[k]))
+    || preset.specials?.aurora != null || f.color != null || f.horizonHaze != null || (d.seams || 0) > 0;
+}
+
 /** Dome lock hours (JST). */
 export const LOCK_HOURS = { midnight: 0, dawn: 6.0, morning: 9, noon: 12, afternoon: 15, dusk: 17.5, night: 21 };
 
@@ -1354,6 +1367,9 @@ export function deepMerge(base, over) {
  * The open sky is the tower's: with no 'projection' area (only 'blocked', or []), time, atmosphere,
  * clouds, stars, sun, moon, specials, fog colour/haze and weather particles have no effect; only
  * dome.areas/heightM, fog.density, weather's extra fog density and edge still apply (p.hasProjection).
+ * A projection with no look of its own (no time.lock/offsetHours, atmosphere, clouds, stars, sun,
+ * moon, specials.aurora, fog.color, fog.horizonHaze or dome.seams) shows the real sky above it:
+ * p.domeShowsReal, and the floor is lit by that real sky unless dome.lightingFrom says otherwise.
  * Star twinkle is a player display setting (AincradSky.setTwinkle / setReduceFlicker), not a preset.
  */
 export function resolvePreset(preset = {}) {
@@ -1368,7 +1384,8 @@ export function resolvePreset(preset = {}) {
   if (p.dome.heightM == null) p.dome.heightM = Math.round(domeHeightM(p.floor));
   p.dome.areas = p.dome.areas.map((a) => ({ center: [0, 0], rotationDeg: 0, ...a }));
   const anyProjection = p.dome.areas.some((a) => a.show === 'projection');
-  if (p.dome.lightingFrom == null) p.dome.lightingFrom = anyProjection ? 'dome' : 'real';
+  p.domeShowsReal = anyProjection && !ownDomeLook(preset);
+  if (p.dome.lightingFrom == null) p.dome.lightingFrom = anyProjection && !p.domeShowsReal ? 'dome' : 'real';
   p.hasProjection = anyProjection;
   p.edge = { ...p.edge, ...edgeView(p.floor) };
   return p;

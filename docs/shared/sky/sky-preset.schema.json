@@ -186,7 +186,7 @@
             "dome",
             "real"
           ],
-          "description": "Which sun lights the floor: the projection's or the open sky's. Default: dome if any projection area. Without a projection area the floor is always lit by the open sky's (real) sun."
+          "description": "Which sun lights the floor: the projection's or the open sky's. Default: dome if the projection has a look of its own (time.lock/offsetHours, atmosphere, clouds, stars, sun, moon, specials.aurora, fog.color, fog.horizonHaze or dome.seams), otherwise real: such a projection shows the real sky. Without a projection area the floor is always lit by the open sky's (real) sun."
         }
       }
     },

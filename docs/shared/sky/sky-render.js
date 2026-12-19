@@ -1799,7 +1799,8 @@ export class AincradSky {
   // the full sky's meshes on or off (the projection's is off while the low-resolution image stands in)
   _showFullSky(on) {
     this.skyMesh.visible = on;
-    this.skyProjMesh.visible = on && this.skyScale === 1;
+    // a projection that shows the real sky adds nothing: the real sky is drawn over the whole view
+    this.skyProjMesh.visible = on && this.skyScale === 1 && !this.preset?.domeShowsReal;
   }
 
   /** Half-float colour targets can be drawn to (EXT_color_buffer_float / _half_float). */
@@ -2078,7 +2079,10 @@ export class AincradSky {
     u.uDomeH.value = p.dome.heightM;
     u.uFeather.value = Math.max(1, p.dome.edgeFeatherM);
     const areas = p.dome.areas.slice(0, MAX_AREAS);
-    u.uAreaCount.value = areas.length;
+    // no look of its own: the projection is the real sky above, so the shaders see no dome at all
+    // (no seam at its edge; blocked areas are the floor's own structure either way)
+    u.uAreaCount.value = p.domeShowsReal ? 0 : areas.length;
+    if (this.skyProjMesh && this.skyMesh.visible) this._showFullSky(true);
     areas.forEach((a, i) => {
       const kind = a.shape === 'disk' ? 1 : a.shape === 'ring' ? 2 : 3;
       u.uAreaA.value[i].set(kind, a.center[0], a.center[1], a.show === 'projection' ? 1 : 0);
@@ -2213,7 +2217,7 @@ export class AincradSky {
     for (const o of [this.rain, this.snow]) this.lateGroup.remove(o);
     this.rain.geometry.dispose(); this.rain.material.dispose();
     this._buildWeather();
-    this.setPreset(this.preset);
+    this.setPreset(this._presetJson);
   }
 
   /**
@@ -2268,7 +2272,7 @@ export class AincradSky {
 
     // sky-view LUTs: the real sky always; the projection's only when there is one and it differs
     this._renderLut(this.lutReal, this._w(st.real.sun.dir), this._turbReal, 1);
-    const shareLut = !p.hasProjection || (st.sameMoment && !this._domeAtmosphereDiffers);
+    const shareLut = !p.hasProjection || p.domeShowsReal || (st.sameMoment && !this._domeAtmosphereDiffers);
     if (!shareLut) this._renderLut(this.lutDome, this._w(st.dome.sun.dir), p.atmosphere.turbidity, p.atmosphere.rayleigh);
     u.uLutDome.value = shareLut ? this.lutReal.texture : this.lutDome.texture;
 

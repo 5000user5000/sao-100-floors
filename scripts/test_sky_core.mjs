@@ -484,6 +484,25 @@ describe('stars and presets', () => {
     assert.equal(JSON.stringify(core.PRESET_DEFAULTS), before);
   });
 
+  test('a dome with no look of its own shows the real sky (no seam at its edge)', () => {
+    const real = (pr) => core.resolvePreset(pr).domeShowsReal;
+    assert.equal(real({ floor: 21 }), true);
+    assert.equal(real({ floor: 21, fog: { density: 0.001, densityCurve: [[6, 0.002], [12, 0.0005]] } }), true);   // floor fog is not a dome look
+    assert.equal(real({ floor: 21, weather: { type: 'rain', intensity: 0.5 }, dome: { heightM: 300, edgeFeatherM: 100 } }), true);
+    assert.equal(real({ floor: 21, time: { lock: 'dusk' } }), false);
+    assert.equal(real({ floor: 21, time: { offsetHours: 2 } }), false);
+    for (const k of ['atmosphere', 'clouds', 'stars', 'sun', 'moon']) assert.equal(real({ floor: 21, [k]: { x: 1 } }), false, k);
+    assert.equal(real({ floor: 21, fog: { horizonHaze: 0.2 } }), false);
+    assert.equal(real({ floor: 21, fog: { color: '#808080' } }), false);
+    assert.equal(real({ floor: 21, specials: { aurora: { color: '#80ffa0' } } }), false);
+    assert.equal(real({ floor: 21, dome: { seams: 0.3 } }), false);
+    assert.equal(real({ floor: 80, dome: { areas: [{ shape: 'disk', radiusM: 900, show: 'blocked' }] } }), false);   // no projection at all
+    assert.equal(core.resolvePreset({ floor: 21 }).dome.lightingFrom, 'real');
+    assert.equal(core.resolvePreset({ floor: 21, clouds: { coverage: 0.5 } }).dome.lightingFrom, 'dome');
+    const r = core.resolvePreset({ floor: 21 });
+    assert.equal(core.resolvePreset(r).domeShowsReal, true);   // resolving again keeps it
+  });
+
   test('every shipped preset validates', () => {
     const dir = path.join(SKY, 'presets');
     for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json')) {
