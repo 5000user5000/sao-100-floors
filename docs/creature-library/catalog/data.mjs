@@ -2,6 +2,7 @@
 // Read the repository's text directly. The index adds searchable tags and stable work IDs.
 export const sections = { library: '生物素材庫', working: '開發中', guide: '設計圖鑑' }
 export const fields = {
+  format: '素材來源',
   stage: '開發進度',
   zone: '主要棲地',
   terrain: '環境',
@@ -102,6 +103,7 @@ export function articles(markdown, index) {
     )
     return {
       ...entry,
+      format: entry.status === 'working' ? '試接包' : '設計稿',
       stage: entry.status === 'working' ? '可跨層試接' : '設計稿',
       zone,
       role,
@@ -158,10 +160,11 @@ export function modelRows(models) {
       if (!(start >= 1 && start <= end && end <= 100)) throw Error('模型樓層範圍錯誤')
       for (let i = start; i <= end; i++) floors.push(number(i))
     }
-    const stage = model.clips.length ? '內建動作' : model.joints ? '已有骨架' : '已有模型'
+    const format = model.sources ? '樓層程式' : model.preview ? '共用 GLB' : '樓層 GLB'
+    const stage = model.sources ? model.stage : model.clips.length ? '內建動作' : model.joints ? '已有骨架' : '已有模型'
     return {
-      id: model.id, name: model.name, model, status: 'working', stage, floors,
-      search: fold([model.name, model.id, model.aliases, stage, model.note, model.license, ...model.clips].join(' ')),
+      id: model.id, name: model.name, model, status: 'working', format, stage, floors,
+      search: fold([model.name, model.id, model.aliases, stage, model.note, model.license, format, ...(model.clips || [])].join(' ')),
     }
   })
 }

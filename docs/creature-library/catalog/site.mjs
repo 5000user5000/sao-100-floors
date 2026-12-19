@@ -152,7 +152,7 @@ function draw() {
   document.title = views[view] + ' · ACL'
   $('title').textContent =
     view === 'library' ? '可直接使用' : view === 'working' ? '開發中' : views[view]
-  $('count').textContent = result.length + ' 種'
+  $('count').textContent = result.length + (view === 'working' || view === 'saved' ? ' 筆' : ' 種')
   $('total').textContent = saved.size
   $('chosen').textContent = floor ? floor + ' 層' : '全塔'
   $('applied').textContent = Object.keys(filters).length || ''
@@ -176,13 +176,13 @@ function draw() {
       <div class="actions"><button class="primary" data-switch="${all.guide.length ? 'guide' : 'working'}">${all.guide.length ? '查看設計圖鑑' : '查看開發中模型'}</button>${reset}</div></div>`
   } else {
     const featured = view === 'working'
-    html = featured ? '<p class="note">依 GLB 內的模型、骨架與動作分類。樓層範圍依來源標示，未代表實際採用。行為、授權與匯入仍須逐項驗收。</p>' : ''
+    html = featured ? '<p class="note">可按「素材來源」篩選 GLB 或樓層程式。程式卡連到造型與更新邏輯，進度依原始碼判讀。樓層標示不保證已採用，跨層使用仍須核對授權與相容性。</p>' : ''
     html += `<div class="cards">${result
       .slice(0, limit)
       .map(r => card(r, saved, featured))
       .join('')}</div>`
     if (result.length > limit)
-      html += `<button id="more" class="outline">繼續瀏覽 · 還有 ${result.length - limit} 種</button>`
+      html += `<button id="more" class="outline">繼續瀏覽 · 還有 ${result.length - limit} 筆</button>`
     if (view === 'guide') html += '<p class="note">插畫為概念圖。點選物種可查看原稿、缺件與本機製作紀錄。</p>'
   }
   $('list').innerHTML = html

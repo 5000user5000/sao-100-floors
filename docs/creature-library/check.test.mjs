@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { inventory } from './inventory.mjs'
 import { modelRows, siteTitles, articles, filter, floorNames, matchFloors, shelves } from './catalog/data.mjs'
-import { detail } from './catalog/cards.mjs'
+import { card, detail } from './catalog/cards.mjs'
 import { FPS, Senses, frames } from './kit/senses.mjs'
 import {
   version,
@@ -227,4 +227,30 @@ test('模型按主檔分類，遠距版不重複列，來源樓層範圍不代�
   assert.equal(filter(models, { q: '裂帆鱸', floor: '024' }).length, 1)
   assert.equal(filter(models, { q: '朔牙' })[0].stage, '已有骨架')
   assert.equal(filter(models, { q: '狂暴野豬' })[0].stage, '已有模型')
+})
+
+test('程式來源可定位，沒有 GLB 下載或跨層認證，變體與替身合併搜尋', () => {
+  const models = modelRows(inventory())
+  const scripts = filter(models, { filters: { format: '樓層程式' } })
+  assert.ok(scripts.length > 0)
+  for (const row of scripts) {
+    assert.deepEqual(row.floors, [row.id.split('_')[1]])
+    assert.equal(row.status, 'working')
+    assert.equal(row.model.sources.length, 2)
+    const html = card(row, new Set([row.id]), true)
+    assert.match(html, /aria-pressed="true"/)
+    assert.doesNotMatch(html, /\.glb|import\.html|preview\.html|undefined/)
+    for (const { path, line, anchor } of row.model.sources) {
+      assert.ok(path.startsWith('demos/floor-' + row.floors[0] + '/'))
+      assert.ok(text('../' + path).split('\n')[line - 1].includes(anchor))
+      assert.ok(html.includes(path + '#L' + line))
+    }
+  }
+  const query = q => filter(scripts, { q }).map(r => r.id)
+  assert.deepEqual(query('血狼首領'), ['proc_028_pack'])
+  assert.deepEqual(query('雪原狼王'), query('雪原白狼'))
+  assert.deepEqual(query('雨針松鼠'), ['proc_030_figure'])
+  assert.equal(filter(scripts, { floor: '030', filters: { stage: '共用替身' } }).length, 1)
+  assert.equal(filter(scripts, { floor: '032', q: '血狼' }).length, 0)
+  assert.equal(filter(models, { filters: { format: '共用 GLB' } }).some(r => r.model.sources), false)
 })

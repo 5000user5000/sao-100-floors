@@ -423,5 +423,951 @@
     "sha256": "674979b37461686a874d6fae1bdd850d855085b48760b302b1be9d2d8159d593",
     "joints": 22,
     "clips": []
+  },
+  {
+    "id": "proc_007_cat",
+    "name": "愛琴海小貓",
+    "ranges": [
+      "007"
+    ],
+    "stage": "程式行為",
+    "note": "靠近轉頭搖尾，可撫摸",
+    "sources": [
+      {
+        "path": "demos/floor-007/friendly-animals.js",
+        "line": 35,
+        "anchor": "const cats ="
+      },
+      {
+        "path": "demos/floor-007/friendly-animals.js",
+        "line": 188,
+        "anchor": "function update(t, playerPos)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_007_hermit",
+    "name": "沙灘寄居蟹",
+    "ranges": [
+      "007"
+    ],
+    "stage": "程式行為",
+    "note": "靠近縮殼，可觀察",
+    "sources": [
+      {
+        "path": "demos/floor-007/friendly-animals.js",
+        "line": 114,
+        "anchor": "const crabs ="
+      },
+      {
+        "path": "demos/floor-007/friendly-animals.js",
+        "line": 188,
+        "anchor": "function update(t, playerPos)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_007_dolphin",
+    "name": "海豚",
+    "ranges": [
+      "007"
+    ],
+    "stage": "程式動作",
+    "note": "躍水演出",
+    "sources": [
+      {
+        "path": "demos/floor-007/friendly-animals.js",
+        "line": 128,
+        "anchor": "const dolphins ="
+      },
+      {
+        "path": "demos/floor-007/friendly-animals.js",
+        "line": 188,
+        "anchor": "function update(t, playerPos)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_007_gull",
+    "name": "海鷗",
+    "ranges": [
+      "007"
+    ],
+    "stage": "程式行為",
+    "note": "雨天降低飛行高度並加速",
+    "sources": [
+      {
+        "path": "demos/floor-007/scenery.js",
+        "line": 445,
+        "anchor": "function buildGulls("
+      },
+      {
+        "path": "demos/floor-007/scenery.js",
+        "line": 472,
+        "anchor": "update(t, raining)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_007_crab",
+    "name": "沙灘巨蟹",
+    "ranges": [
+      "007"
+    ],
+    "stage": "程式動作",
+    "note": "雙螯擺動，雨天調整高度",
+    "sources": [
+      {
+        "path": "demos/floor-007/scenery.js",
+        "line": 733,
+        "anchor": "const crab = new THREE.Group()"
+      },
+      {
+        "path": "demos/floor-007/scenery.js",
+        "line": 810,
+        "anchor": "update(t, state, anomaly)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_007_hound",
+    "name": "熱浪鬣犬",
+    "ranges": [
+      "007"
+    ],
+    "stage": "程式動作",
+    "note": "呼吸與淋雨甩水",
+    "sources": [
+      {
+        "path": "demos/floor-007/scenery.js",
+        "line": 771,
+        "anchor": "const hound = new THREE.Group()"
+      },
+      {
+        "path": "demos/floor-007/scenery.js",
+        "line": 810,
+        "anchor": "update(t, state, anomaly)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_007_dragon",
+    "name": "火龍阿吉埃拉",
+    "ranges": [
+      "007"
+    ],
+    "stage": "程式行為",
+    "note": "Boss 原型，破勢與飛行落點",
+    "sources": [
+      {
+        "path": "demos/floor-007/boss-aghyellr.js",
+        "line": 8,
+        "anchor": "function createAghyellrBoss("
+      },
+      {
+        "path": "demos/floor-007/boss-aghyellr.js",
+        "line": 268,
+        "anchor": "function update(dt, t, info"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_015_hermit",
+    "name": "鹽殼寄居蟹",
+    "ranges": [
+      "015"
+    ],
+    "stage": "程式行為",
+    "note": "brine_hermit，中央石龕誘遷",
+    "sources": [
+      {
+        "path": "demos/floor-015/world-assets.js",
+        "line": 3183,
+        "anchor": "if (typeId === 'brine_hermit')"
+      },
+      {
+        "path": "demos/floor-015/world-engine.js",
+        "line": 2807,
+        "anchor": "_updateMonstersAndWorld(dt) {"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_015_monitor",
+    "name": "礁霧蜥",
+    "ranges": [
+      "015"
+    ],
+    "stage": "程式行為",
+    "note": "reef_monitor，樓層生成及戰鬥更新",
+    "sources": [
+      {
+        "path": "demos/floor-015/world-assets.js",
+        "line": 3237,
+        "anchor": "if (typeId === 'reef_monitor')"
+      },
+      {
+        "path": "demos/floor-015/world-engine.js",
+        "line": 2807,
+        "anchor": "_updateMonstersAndWorld(dt) {"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_015_osprey",
+    "name": "斷崖索翼鶚",
+    "ranges": [
+      "015"
+    ],
+    "stage": "程式行為",
+    "note": "cable_osprey，樓層生成及戰鬥更新",
+    "sources": [
+      {
+        "path": "demos/floor-015/world-assets.js",
+        "line": 3259,
+        "anchor": "if (typeId === 'cable_osprey')"
+      },
+      {
+        "path": "demos/floor-015/world-engine.js",
+        "line": 2807,
+        "anchor": "_updateMonstersAndWorld(dt) {"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_015_lobster",
+    "name": "潮穴巨螯蝦",
+    "ranges": [
+      "015"
+    ],
+    "stage": "程式行為",
+    "note": "hollow_lobster，樓層生成及戰鬥更新",
+    "sources": [
+      {
+        "path": "demos/floor-015/world-assets.js",
+        "line": 3280,
+        "anchor": "if (typeId === 'hollow_lobster')"
+      },
+      {
+        "path": "demos/floor-015/world-engine.js",
+        "line": 2807,
+        "anchor": "_updateMonstersAndWorld(dt) {"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_015_guard",
+    "name": "海閘重裝蟹衛",
+    "ranges": [
+      "015"
+    ],
+    "stage": "程式行為",
+    "note": "sluice_guard，海閘菁英守衛",
+    "sources": [
+      {
+        "path": "demos/floor-015/world-assets.js",
+        "line": 3160,
+        "anchor": "function buildMonsterRig("
+      },
+      {
+        "path": "demos/floor-015/world-engine.js",
+        "line": 2807,
+        "anchor": "_updateMonstersAndWorld(dt) {"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_015_bird",
+    "name": "海岸飛鳥",
+    "ranges": [
+      "015"
+    ],
+    "stage": "程式動作",
+    "note": "群飛與翅膀著色器",
+    "sources": [
+      {
+        "path": "demos/floor-015/world-ecology.js",
+        "line": 430,
+        "anchor": "function buildSeabirdGeo()"
+      },
+      {
+        "path": "demos/floor-015/world-ecology.js",
+        "line": 1024,
+        "anchor": "const a = elapsed * birdSpd[i]"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_015_crassus",
+    "name": "斷潮重螯・克萊斯",
+    "ranges": [
+      "015"
+    ],
+    "stage": "程式行為",
+    "note": "Boss，螯足、鹽甲與鎖鏈",
+    "sources": [
+      {
+        "path": "demos/floor-015/game.js",
+        "line": 494,
+        "anchor": "function buildCrassusBossRig("
+      },
+      {
+        "path": "demos/floor-015/game.js",
+        "line": 2605,
+        "anchor": "_updateBoss(dt) {"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_016_figure",
+    "name": "共用替身（016）",
+    "ranges": [
+      "016"
+    ],
+    "stage": "共用替身",
+    "note": "鹽殼跳蜥、濕木根蛙、鹽塵獵犬、濕木甲蟲、沼澤鱷群、鱷魚王琦利克、土蛟・雷萊納共用造型",
+    "sources": [
+      {
+        "path": "demos/floor-016/game.js",
+        "line": 66,
+        "anchor": "function figure("
+      },
+      {
+        "path": "demos/floor-016/game.js",
+        "line": 77,
+        "anchor": "const mobs = FLOOR16.monsters.map"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_027_pantong",
+    "name": "龍眠守望者・磐瞳",
+    "ranges": [
+      "027"
+    ],
+    "stage": "程式動作",
+    "note": "獨眼石體，招式提示與浮動",
+    "sources": [
+      {
+        "path": "demos/floor-027/index.html",
+        "line": 1052,
+        "anchor": "const bossGeo=new T.DodecahedronGeometry"
+      },
+      {
+        "path": "demos/floor-027/index.html",
+        "line": 1195,
+        "anchor": "bossEye.material.emissiveIntensity="
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_028_pack",
+    "name": "血狼",
+    "ranges": [
+      "028"
+    ],
+    "stage": "程式行為",
+    "note": "含血狼首領變體，狼群循跡、受擊與重生",
+    "sources": [
+      {
+        "path": "demos/floor-028/wolf-body.js",
+        "line": 403,
+        "anchor": "function createWolfBody("
+      },
+      {
+        "path": "demos/floor-028/wolves.js",
+        "line": 90,
+        "anchor": "function update(ctx)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_030_figure",
+    "name": "共用替身（030）",
+    "ranges": [
+      "030"
+    ],
+    "stage": "共用替身",
+    "note": "雨針松鼠、黑岩排水蟹、針葉狼共用帶角人形",
+    "sources": [
+      {
+        "path": "demos/floor-030/world-assets.js",
+        "line": 174,
+        "anchor": "function makeMonster(def)"
+      },
+      {
+        "path": "demos/floor-030/world-engine.js",
+        "line": 89,
+        "anchor": "const mesh = makeMonster(m)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_040_slime",
+    "name": "史萊姆",
+    "ranges": [
+      "040"
+    ],
+    "stage": "程式行為",
+    "note": "凝膠形變與野外狩獵",
+    "sources": [
+      {
+        "path": "demos/floor-040/figures.js",
+        "line": 134,
+        "anchor": "if(kind==='slime')"
+      },
+      {
+        "path": "demos/floor-040/hunt.mjs",
+        "line": 97,
+        "anchor": "function tickHunt("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_040_kobold",
+    "name": "狗頭人",
+    "ranges": [
+      "040"
+    ],
+    "stage": "程式行為",
+    "note": "野外狩獵，與 001 的 GLB 分開記錄",
+    "sources": [
+      {
+        "path": "demos/floor-040/figures.js",
+        "line": 142,
+        "anchor": "const fur=paint(0x7d594c)"
+      },
+      {
+        "path": "demos/floor-040/hunt.mjs",
+        "line": 97,
+        "anchor": "function tickHunt("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_041_mio",
+    "name": "歸港獸・澪",
+    "ranges": [
+      "041"
+    ],
+    "stage": "程式行為",
+    "note": "燈塔機關聯動浮出水面",
+    "sources": [
+      {
+        "path": "demos/floor-041/mio.js",
+        "line": 70,
+        "anchor": "const whale = new T.Group()"
+      },
+      {
+        "path": "demos/floor-041/mio.js",
+        "line": 242,
+        "anchor": "whale.position.y ="
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_047_flytrap",
+    "name": "巨型捕蠅草",
+    "ranges": [
+      "047"
+    ],
+    "stage": "程式行為",
+    "note": "植物系近戰，巡邏與警戒",
+    "sources": [
+      {
+        "path": "demos/floor-047/js/characters/monsters.js",
+        "line": 12,
+        "anchor": "function makeFlytrap("
+      },
+      {
+        "path": "demos/floor-047/js/characters/monster-ai.js",
+        "line": 14,
+        "anchor": "function updateMonsters("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_047_anemone",
+    "name": "陸地海葵",
+    "ranges": [
+      "047"
+    ],
+    "stage": "程式行為",
+    "note": "植物系近戰，巡邏與警戒",
+    "sources": [
+      {
+        "path": "demos/floor-047/js/characters/monsters.js",
+        "line": 57,
+        "anchor": "function makeAnemone("
+      },
+      {
+        "path": "demos/floor-047/js/characters/monster-ai.js",
+        "line": 14,
+        "anchor": "function updateMonsters("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_047_gerbera",
+    "name": "豔麗非洲菊",
+    "ranges": [
+      "047"
+    ],
+    "stage": "程式行為",
+    "note": "遠距攻擊，巡邏與警戒",
+    "sources": [
+      {
+        "path": "demos/floor-047/js/characters/monsters.js",
+        "line": 94,
+        "anchor": "function makeGerbera("
+      },
+      {
+        "path": "demos/floor-047/js/characters/monster-ai.js",
+        "line": 14,
+        "anchor": "function updateMonsters("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_047_dragon",
+    "name": "使魔羽龍",
+    "ranges": [
+      "047"
+    ],
+    "stage": "程式動作",
+    "note": "使魔姿勢與振翼",
+    "sources": [
+      {
+        "path": "demos/floor-047/js/characters/familiar.js",
+        "line": 14,
+        "anchor": "function makeDragon("
+      },
+      {
+        "path": "demos/floor-047/js/characters/familiar.js",
+        "line": 65,
+        "anchor": "function poseDragon("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_047_flora",
+    "name": "繁花女王・維奧拉",
+    "ranges": [
+      "047"
+    ],
+    "stage": "程式行為",
+    "note": "Demo 原創 Boss，花瓣裙與藤蔓臂",
+    "sources": [
+      {
+        "path": "demos/floor-047/js/characters/boss-flora.js",
+        "line": 65,
+        "anchor": "function buildBossFlora("
+      },
+      {
+        "path": "demos/floor-047/js/systems/boss.js",
+        "line": 1200,
+        "anchor": "function updateBoss("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_055_bone",
+    "name": "凍骨",
+    "ranges": [
+      "055"
+    ],
+    "stage": "程式行為",
+    "note": "含凍骨衛士、峽谷遺骸變體",
+    "sources": [
+      {
+        "path": "demos/floor-055/js/characters/monsters.js",
+        "line": 19,
+        "anchor": "function makeFrozenBone("
+      },
+      {
+        "path": "demos/floor-055/js/characters/monsters.js",
+        "line": 211,
+        "anchor": "function updateMonster("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_055_wolf",
+    "name": "雪原白狼",
+    "ranges": [
+      "055"
+    ],
+    "stage": "程式行為",
+    "note": "含雪原狼王變體，群體行動",
+    "sources": [
+      {
+        "path": "demos/floor-055/js/characters/monsters.js",
+        "line": 63,
+        "anchor": "function makeWolf("
+      },
+      {
+        "path": "demos/floor-055/js/characters/monsters.js",
+        "line": 211,
+        "anchor": "function updateMonster("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_055_scorpion",
+    "name": "鑄鐵蠍",
+    "ranges": [
+      "055"
+    ],
+    "stage": "程式行為",
+    "note": "含裂谷蠍衛變體",
+    "sources": [
+      {
+        "path": "demos/floor-055/js/characters/monsters.js",
+        "line": 102,
+        "anchor": "function makeScorpion("
+      },
+      {
+        "path": "demos/floor-055/js/characters/monsters.js",
+        "line": 211,
+        "anchor": "function updateMonster("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_055_ironlord",
+    "name": "裂谷鑄鐵君主・巴爾幹",
+    "ranges": [
+      "055"
+    ],
+    "stage": "程式行為",
+    "note": "Boss，熔爐核心與鐵錘",
+    "sources": [
+      {
+        "path": "demos/floor-055/js/characters/boss-ironlord.js",
+        "line": 42,
+        "anchor": "function makeIronLord("
+      },
+      {
+        "path": "demos/floor-055/js/systems/boss.js",
+        "line": 885,
+        "anchor": "function updateBossAI("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_055_minion",
+    "name": "召喚鑄鐵蠍",
+    "ranges": [
+      "055"
+    ],
+    "stage": "程式行為",
+    "note": "Boss 召喚物，另有專用建模函式",
+    "sources": [
+      {
+        "path": "demos/floor-055/js/characters/boss-ironlord.js",
+        "line": 259,
+        "anchor": "function makeIronScorpion("
+      },
+      {
+        "path": "demos/floor-055/js/systems/boss.js",
+        "line": 1117,
+        "anchor": "function updateMinions("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_056_lizard",
+    "name": "峽谷岩蜥",
+    "ranges": [
+      "056"
+    ],
+    "stage": "程式行為",
+    "note": "警戒、追擊與受擊",
+    "sources": [
+      {
+        "path": "demos/floor-056/js/characters/creatures.js",
+        "line": 55,
+        "anchor": "if(type===\"lizard\")"
+      },
+      {
+        "path": "demos/floor-056/js/characters/monster-ai.js",
+        "line": 216,
+        "anchor": "function updateCreature("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_056_goat",
+    "name": "高空山羊",
+    "ranges": [
+      "056"
+    ],
+    "stage": "程式行為",
+    "note": "含馴養的帕尼山羊變體",
+    "sources": [
+      {
+        "path": "demos/floor-056/js/characters/creatures.js",
+        "line": 93,
+        "anchor": "if(type===\"goat\")"
+      },
+      {
+        "path": "demos/floor-056/js/characters/monster-ai.js",
+        "line": 216,
+        "anchor": "function updateCreature("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_056_dog",
+    "name": "峽谷野犬",
+    "ranges": [
+      "056"
+    ],
+    "stage": "程式行為",
+    "note": "四足模型，犬群警戒",
+    "sources": [
+      {
+        "path": "demos/floor-056/js/characters/creatures.js",
+        "line": 157,
+        "anchor": "const coat=[0x5d554c"
+      },
+      {
+        "path": "demos/floor-056/js/characters/monster-ai.js",
+        "line": 216,
+        "anchor": "function updateCreature("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_056_snake",
+    "name": "鐵甲幼蛇",
+    "ranges": [
+      "056"
+    ],
+    "stage": "程式行為",
+    "note": "刺激感知與戰鬥",
+    "sources": [
+      {
+        "path": "demos/floor-056/js/characters/creatures.js",
+        "line": 194,
+        "anchor": "function makeYoungSnake("
+      },
+      {
+        "path": "demos/floor-056/js/characters/monster-ai.js",
+        "line": 216,
+        "anchor": "function updateCreature("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_056_serpent",
+    "name": "鐵甲大蛇",
+    "ranges": [
+      "056"
+    ],
+    "stage": "程式動作",
+    "note": "野外 Boss，分節蛇身更新",
+    "sources": [
+      {
+        "path": "demos/floor-056/js/characters/geocrawler.js",
+        "line": 13,
+        "anchor": "function buildSnake("
+      },
+      {
+        "path": "demos/floor-056/js/characters/geocrawler.js",
+        "line": 97,
+        "anchor": "function updateSnake("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_056_colossus",
+    "name": "守門巨像",
+    "ranges": [
+      "056"
+    ],
+    "stage": "程式行為",
+    "note": "巨像本體與武器",
+    "sources": [
+      {
+        "path": "demos/floor-056/js/characters/boss-colossus.js",
+        "line": 160,
+        "anchor": "function buildColossus("
+      },
+      {
+        "path": "demos/floor-056/js/systems/boss.js",
+        "line": 718,
+        "anchor": "function updateBoss("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_056_minion",
+    "name": "小巨像",
+    "ranges": [
+      "056"
+    ],
+    "stage": "程式行為",
+    "note": "巨像召喚物",
+    "sources": [
+      {
+        "path": "demos/floor-056/js/characters/boss-colossus.js",
+        "line": 286,
+        "anchor": "function buildMinion("
+      },
+      {
+        "path": "demos/floor-056/js/systems/boss.js",
+        "line": 861,
+        "anchor": "function updateMinions("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_060_queen",
+    "name": "鳥后",
+    "ranges": [
+      "060"
+    ],
+    "stage": "程式動作",
+    "note": "翼羽與飛行姿勢",
+    "sources": [
+      {
+        "path": "demos/floor-060/trail-tower.js",
+        "line": 12,
+        "anchor": "function queen(g)"
+      },
+      {
+        "path": "demos/floor-060/trail-tower.js",
+        "line": 83,
+        "anchor": "return {mesh:queen,sample:"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_068_hound",
+    "name": "灰燼獵犬",
+    "ranges": [
+      "068"
+    ],
+    "stage": "程式行為",
+    "note": "糧院遭遇，伏身、躍擊與受傷姿勢",
+    "sources": [
+      {
+        "path": "demos/floor-068/hound.js",
+        "line": 6,
+        "anchor": "function ashHound("
+      },
+      {
+        "path": "demos/floor-068/encounter.js",
+        "line": 106,
+        "anchor": "function houndStep("
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_084_beast",
+    "name": "獸型敵人（beast）",
+    "ranges": [
+      "084"
+    ],
+    "stage": "程式行為",
+    "note": "共用角色組裝，獸型分支",
+    "sources": [
+      {
+        "path": "demos/floor-084/runtime/kitbash-zones.js",
+        "line": 391,
+        "anchor": "if (kind === 'beast')"
+      },
+      {
+        "path": "demos/floor-084/runtime/combat-ai.js",
+        "line": 187,
+        "anchor": "function ai(mob,"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_084_guard",
+    "name": "守衛（guard）",
+    "ranges": [
+      "084"
+    ],
+    "stage": "程式行為",
+    "note": "共用角色組裝，守衛配置",
+    "sources": [
+      {
+        "path": "demos/floor-084/runtime/kitbash-zones.js",
+        "line": 343,
+        "anchor": "function createRig("
+      },
+      {
+        "path": "demos/floor-084/runtime/combat-ai.js",
+        "line": 187,
+        "anchor": "function ai(mob,"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_084_boss",
+    "name": "星穹鋼鐵帝王",
+    "ranges": [
+      "084"
+    ],
+    "stage": "程式行為",
+    "note": "共用角色組裝，Boss 分支",
+    "sources": [
+      {
+        "path": "demos/floor-084/runtime/kitbash-zones.js",
+        "line": 359,
+        "anchor": "if (kind === 'boss')"
+      },
+      {
+        "path": "demos/floor-084/runtime/combat-ai.js",
+        "line": 187,
+        "anchor": "function ai(mob,"
+      }
+    ],
+    "license": "跨層使用待核對"
   }
 ]

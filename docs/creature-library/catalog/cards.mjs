@@ -17,6 +17,7 @@ export const escape = value =>
 
 // Nine illustrations per contact sheet. Leave a narrow gutter around adjacent tiles.
 function art(row) {
+  if (row.model?.sources) return `<span class="photo model-art">F${escape(row.floors[0])} · 程式</span>`
   if (row.model) return `<span class="photo model-art">${row.model.preview
     ? `<img loading="lazy" src="../${escape(row.model.preview)}" alt="${escape(row.name)}模型預覽">`
     : 'F' + escape(row.floors[0]) + ' · GLB'}</span>`
@@ -39,7 +40,7 @@ export function empty(working, guide) {
   const show = (view, label, list, description, action) => {
     const first = view === 'guide' ? list.find(x => x.id === '010') || list[0] : list[0]
     return `<button data-switch="${view}" class="portal ${view}">${first ? art(first) : ''}
-      <span><strong>${label}</strong> <small>${list.length} 種</small></span>
+      <span><strong>${label}</strong> <small>${list.length} ${view === 'guide' ? '種' : '筆'}</small></span>
       <span>${description}</span><b>${action} ${icon('right', 15)}</b>
     </button>`
   }
@@ -49,7 +50,7 @@ export function empty(working, guide) {
     <button data-about>收錄標準 ${icon('right', 15)}</button>
   </div>
   <div class="portals">
-    ${show('working', '開發中', working, '查看模型、骨架與動作。', '查看進度')}
+    ${show('working', '開發中', working, '查看模型與樓層程式。', '查看進度')}
     ${show('guide', '設計圖鑑', guide, '依棲地與習性挑選物種。', '瀏覽設計')}
   </div>
   <p class="note">圖鑑含開發中的物種，兩區數量不相加。插畫為概念圖。</p>`
@@ -116,7 +117,7 @@ export function about() {
     `<h3>第一次試接</h3>
     <p>進入「開發中」選芽角兔，預覽七段動作。按「匯入樓層」選擇場景，下載 ZIP，開啟同一層的空場景並匯入。在「試驗場」看到的動作與樓層試放各自獨立，皆不計入正式採用。</p>
     <h3>收錄標準</h3><p>首頁只收錄模型、動作、習性、相容性、授權和遊戲匯入均已核定的版本。部分素材可試用時放在開發中。認領或收藏不會改動完成度。</p>
-    <h3>全塔範圍</h3><p>可以查詢 001 至 100 層。開發中收錄共用清單與各層 GLB，檔案已有動作不代表具備遊戲行為。設計圖鑑收錄第 032 層 66 份設計，未收錄 067 守層者。篩選依原稿和索引適用樓層，試放地點不會增加結果。收益及互動屬於原稿設定。</p>
+    <h3>全塔範圍</h3><p>可以查詢 001 至 100 層。開發中包含 GLB 和樓層程式。程式卡列出造型與更新邏輯，僅按原始碼分類，尚未逐一實機驗收。共用替身可能對應多個名稱。設計圖鑑收錄第 032 層 66 份設計，未收錄 067 守層者。篩選依原稿和索引適用樓層，試放地點不會增加結果。收益及互動屬於原稿設定。</p>
     <h3>作品來源</h3><p><a href="catalog/monsters.md">第 032 層圖鑑</a>由 @CyberNovaPixelPulse 撰寫。團隊自製芽角兔，概念圖由 AI 生成。AI 協作整理標籤與試接工具，待人工審閱。032 圖鑑內容 CC BY-SA 4.0，程式 MIT。其他模型依各檔來源核對授權。</p>
     <a href="README.md">查看試接說明與來源</a>`
   )
@@ -125,10 +126,26 @@ export function about() {
 function modelCard(row, saved) {
   const m = row.model
   const source = 'https://github.com/waterdolphinkiller/sao-100-floors/blob/main/docs/'
+  if (m.sources) {
+    const links = m.sources.map(({ path, line }, i) =>
+      `<a class="jump" href="${source + escape(path)}#L${line}">${i ? '更新邏輯' : '造型來源'} ↗</a>`
+    )
+    return `<article class="panel card model procedural">
+      ${save(row, saved)}
+      <div class="text">
+        <div class="eyeline">${icon('cube', 15)} ${escape(row.floors[0])} 層 · 樓層程式</div>
+        <h3 class="name">${escape(row.name)}</h3>
+        <div class="tags"><span>${escape(row.stage)}</span></div>
+        <p>${escape(m.note)}</p>
+        <p class="eyeline">${escape(m.license)}</p>
+        <div class="actions">${links.join('')}</div>
+      </div>
+    </article>`
+  }
   return `<article class="panel card model">
     ${art(row)}${save(row, saved)}
     <div class="text">
-      <div class="eyeline">${m.preview ? '共用清單' : '樓層模型'} · ${escape(m.ranges.join('、'))} 層</div>
+      <div class="eyeline">${escape(row.format)} · ${escape(m.ranges.join('、'))} 層</div>
       <h3 class="name">${escape(row.name)}</h3>
       <div class="tags"><span>${row.stage}</span>${m.joints ? '<span>' + m.joints + ' 關節</span>' : ''}
       ${m.clips.length ? '<span>' + m.clips.length + ' 段動作</span>' : ''}</div>

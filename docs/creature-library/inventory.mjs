@@ -1,5 +1,6 @@
 // ai_assisted: true · human_reviewed: false
 import { readFileSync, accessSync } from 'node:fs'
+import { procedural } from './procedural.mjs'
 import { createHash } from 'node:crypto'
 
 const file = path => new URL('../' + path, import.meta.url)
@@ -51,6 +52,7 @@ export function inventory() {
     accessSync(file(m.source))
     if (m.preview) accessSync(file(m.preview))
   }
+  models.push(...procedural())
   if (new Set(models.map(m => m.id)).size !== models.length) throw Error('模型 ID 重複')
   return models
 }
