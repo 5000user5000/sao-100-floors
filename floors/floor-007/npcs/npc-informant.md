@@ -22,7 +22,6 @@ boundaries:
 schedule:
   - { time: "10:00-16:00", place: "貴賓席", activity: "白天場次賣情報" }
   - { time: "18:00-24:00", place: "貴賓席", activity: "夜晚場次賣情報" }
-appears_when: "always"
 aliases: ["灰帽", "情報商"]
 ---
 
@@ -45,4 +44,10 @@ persona:
   bottom_line: "不賣會害死買家的假情報（會標風險等級）"
   resources: ["賽事怪與野外怪對照表", "跨層商隊消息", "封蠟帳本的下落"]
   speech_style: "先報價、後內容；每句情報附可信度百分比"
+  knowledge_scope:
+    knows: ["怪物招式與前搖", "香料與飼料的跨層物流路線", "誰在打聽封蠟帳本"]
+    does_not_know: ["Boss 飛行階段細節（沒人活著賣過）", "哈林樹宮內部"]
+  daily_routine:
+    morning: "10:00-16:00 貴賓席：白天場次賣情報"
+    evening: "18:00-24:00 貴賓席：夜晚場次賣情報"
 ```

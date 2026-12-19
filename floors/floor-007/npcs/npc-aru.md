@@ -23,7 +23,6 @@ schedule:
   - { time: "07:00-12:00", place: "獸醫站", activity: "賽前驗傷" }
   - { time: "13:00-18:00", place: "飼育欄", activity: "餵食與傷勢追蹤" }
   - { time: "19:00-23:00", place: "鬥技場側門", activity: "夜賽待命" }
-appears_when: "always"
 aliases: ["阿爐", "學徒"]
 ---
 
@@ -46,4 +45,11 @@ persona:
   bottom_line: "不替任何人改驗傷紀錄"
   resources: ["四道籠門音高辨位", "驗傷紀錄簿", "飼料異常氣味辨識"]
   speech_style: "小聲、快、常先講聲音再講結論"
+  knowledge_scope:
+    knows: ["每隻參賽怪的傷勢與飼料狀態", "籠門釋放方向（聽聲）", "哪批飼料混了草藥味"]
+    does_not_know: ["誰下的毒（只知結果不知主使）", "賠率與下注"]
+  daily_routine:
+    morning: "07:00-12:00 獸醫站：賽前驗傷"
+    afternoon: "13:00-18:00 飼育欄：餵食與傷勢追蹤"
+    evening: "19:00-23:00 鬥技場側門：夜賽待命"
 ```

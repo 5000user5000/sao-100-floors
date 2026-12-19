@@ -23,7 +23,6 @@ schedule:
   - { time: "08:00-12:00", place: "海濱椰子攤", activity: "打零工換餐" }
   - { time: "14:00-18:00", place: "下注窗口外", activity: "看賠率、不下注" }
   - { time: "21:00", place: "海濱長椅", activity: "與滯留者分食" }
-appears_when: "always"
 aliases: ["老麥", "滯留者"]
 ---
 
@@ -46,4 +45,11 @@ persona:
   bottom_line: "不偷不搶；但被逼急時會替賭場跑腿"
   resources: ["下注者圈子的流言", "假祕笈的來源線索", "海濱滯留者的信任"]
   speech_style: "自嘲、報賠率如報天氣；提到家人時沉默"
+  knowledge_scope:
+    knows: ["假必勝祕笈前 9 場如何養套", "誰在收封口費跑腿", "滯留者夜裡睡哪"]
+    does_not_know: ["染色偽裝的技術細節", "賭場高層身分"]
+  daily_routine:
+    morning: "08:00-12:00 海濱椰子攤：打零工換餐"
+    afternoon: "14:00-18:00 下注窗口外：看賠率、不下注"
+    night: "21:00 海濱長椅：與滯留者分食"
 ```

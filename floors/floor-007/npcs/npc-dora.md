@@ -23,7 +23,6 @@ schedule:
   - { time: "05:00-11:00", place: "韋爾迪亞草原", activity: "捕捉與巡界" }
   - { time: "14:00-17:00", place: "飼育欄", activity: "交貨、驗傷、談價" }
   - { time: "20:00", place: "捕捉隊宿舍", activity: "隊員點名與明日配額" }
-appears_when: "always"
 aliases: ["隊長", "朵拉"]
 ---
 
@@ -46,4 +45,11 @@ persona:
   bottom_line: "不抓幼獸、不進保護區、不賣假情報"
   resources: ["捕捉隊 12 人", "野外怪物真實戰力情報", "罷工號召力"]
   speech_style: "慢、準、帶草原比喻；生氣時只說「收隊」"
+  knowledge_scope:
+    knows: ["各級怪物野外真實強度與習性", "哪隻參賽怪被動過手腳（看狀態）", "保護區邊界與精靈巡邏節奏"]
+    does_not_know: ["賭場帳目與抽成去向", "下注者身分"]
+  daily_routine:
+    morning: "05:00-11:00 韋爾迪亞草原：捕捉與巡界"
+    afternoon: "14:00-17:00 飼育欄：交貨、驗傷、談價"
+    evening: "20:00 捕捉隊宿舍：隊員點名與明日配額"
 ```
