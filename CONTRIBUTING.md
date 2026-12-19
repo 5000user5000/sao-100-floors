@@ -32,6 +32,7 @@
 不想管一整層也沒關係！你可以只做你最擅長的事：
 - 給某層寫一個支線任務或隱藏事件
 - 設計一名有血有肉的 NPC（例如 37 層的古怪武器鑑定師）
+- 製作或更新生物、怪物與 Boss。先搜[生物素材庫](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/)，再按[製作指南草案](systems/creatures/guides/CREATURE_CREATION_GUIDE.md)選擇模型、動作或行為。既有作品可參考[遷移範例](systems/creatures/guides/MIGRATION_GUIDE.md)。
 - 設計一套劍技動作拆解與前後搖數值
 - 幫某層補完 `environment.yaml`（氣溫、風速、氣味、地面材質觸感、聲景）
 - 寫一首城鎮或迷宮的原創配樂 / 編曲規格
@@ -48,6 +49,8 @@
 ---
 
 ## ✅ 提交 Pull Request 前的檢查清單
+
+涉及生物素材時，可依[投稿指南](systems/creatures/guides/SUBMISSION_GUIDE.md)附上[交件單](systems/creatures/guides/templates/HANDOFF.md)。請列出舊版或新增 ID、作品來源、權利狀態、實測範圍與仍缺的項目。這套分級供試行，不取代既有物種校驗。
 
 1. **命名規範**：
    - 樓層資料夾統一使用三位數編號：`floors/floor-001/` ～ `floors/floor-100/`。

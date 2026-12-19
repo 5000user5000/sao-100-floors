@@ -4,6 +4,8 @@
 
 > AI 開發樓層前先查 [共用系統接入索引](systems/integration/README.md)。新增共用系統時同步登記適用條件、來源與驗法。
 
+> 製作野怪、動物或 Boss 前，先查 [ACL 生物素材庫](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/) · [製作指南草案](systems/creatures/guides/CREATURE_CREATION_GUIDE.md) · [投稿範例](systems/creatures/guides/SUBMISSION_GUIDE.md)
+
 > **「必須是真的飛上去的鋼鐵之城。」**
 > —— 在真正的全感官潛行與環境模擬硬體誕生之前，先用全球玩家與 AI 的力量，把艾恩葛朗特 100 層的靈魂與血肉完整建造出來。
 >
