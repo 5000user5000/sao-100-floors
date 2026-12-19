@@ -1,7 +1,7 @@
 // F-10c：天空（共用天空接線 F-3s、雲噪聲、雲海與體積光材質）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AincradClock, jstToMs } from "../../shared/sky/sky-core.js";
-import { AincradSky, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
+import { AincradSky, SKY_QUALITY, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
 import { TD_FREEZE, TD_FREEZE_T, camera, ctx, moodUniforms, postGeo, renderer, scene, state } from "./core/ctx.js?v=f1a";
 import { TD_F81_VIS_GLSL, TD_LIGHT, applyDayNightLook, applyWeatherMood, cloudBounceLight, dayMix, dayWeight, hemiLight, setDayNight, sunLight, weatherTint } from "./lighting.js?v=f1a";
 import { CLOUD_PRESETS, TD_DEPTH_GLSL, cloudUniforms, compositeMat, sceneRT } from "./core/post.js?v=f1a";
@@ -20,7 +20,9 @@ await loadStarData(); // 先載星表，否則會退回程序星表
 const f80SkyPreset = await loadPreset("../../shared/sky/presets/floor-080.json");
 const f80Clock = new AincradClock(); // 預設＝現實時間（JST）
 if (TIER_CFG && !TIER_CFG.shadows) sunLight.castShadow = false; // M-1c：minimal 不開陰影
-const f80Sky = new AincradSky({ renderer, scene, camera, preset: f80SkyPreset, quality: TIER_CFG?.sky ?? "medium" });
+// 夜間沿用原本的深藍夜空：共用天空 v0.3 的夜空輝光（nightGlow）和夜視（nightVision，暗處偏藍灰、褪色）先不啟用
+for (const q of Object.values(SKY_QUALITY)) q.nightGlow = 0;
+const f80Sky = new AincradSky({ renderer, scene, camera, preset: f80SkyPreset, quality: TIER_CFG?.sky ?? "medium", nightVision: false });
 state.f80SkyLocked = false;
 // 星座：先登記、預設隱藏（連線／名稱屬於 F-3b）
 try {
@@ -143,9 +145,6 @@ function f80SkyLock(key) {
   setDayNight(!(key === "NIGHT" || key === "STAR"), true);
   f80Sky._lightTimer = 0;
   if (TD_FREEZE) f80Sky.elapsed = TD_FREEZE_T; // F-10a：共用天空的 elapsed（星閃、極光、抖動相位）每次載入頁面都不同，freeze 時固定
-  // 舊版共用天空的雲海漂移是逐幀累加的，開機鎖定前累加的幀數不固定，freeze 時釘在回歸基準拍攝時的值（3 幀）。
-  // 新版共用天空的漂移直接由塔內時鐘決定（沒有 deckOffset／cloudOffset），鎖住時鐘就固定了，不用再釘
-  if (TD_FREEZE && f80Sky.deckOffset && f80Sky.cloudOffset) { f80Sky.deckOffset.set(75, 0); f80Sky.cloudOffset.set(78.89862008886624, 6.902734825614532); }
   f80Sky.update(F80_SKY_T[key], 0);
   f80SkyApply();
   return true;
