@@ -5,7 +5,10 @@ import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { scan } from './acl_scan.mjs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { scan, synchronize, checkCatalog } from './acl_scan.mjs'
 
 const path = 'docs/shared/models/monsters/monster_crab.glb'
 const bytes = readFileSync(new URL('../' + path, import.meta.url))
@@ -73,4 +76,23 @@ test('低模、LOD 和版號僅按名稱建議關聯，不與其他物種混用'
   const r = check(files)
   assert.deepEqual(r.relatedCandidates, [family])
   assert.deepEqual(r.duplicates, [])
+})
+
+test('網站模型清單落後時，即使物種文字一致也要報錯', () => {
+  assert.deepEqual(checkCatalog(path => path.endsWith('models.json') ? '[]' : 'same'), ['Stale model catalog'])
+})
+
+test('第二步產生器失敗時還原所有網站輸出', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'acl-rollback-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const site = 'docs/creature-library/'
+  for (const sub of [site + 'catalog', site + 'registry', 'scripts'])
+    mkdirSync(join(dir, sub), { recursive: true })
+  const files = ['catalog/models.json', 'catalog/monsters.md', 'registry/registry.json'].map(f => site + f)
+  for (const f of files) writeFileSync(join(dir, f), f)
+  const change = f => "import { writeFileSync } from 'node:fs'\nwriteFileSync('" + f + "', 'changed')\n"
+  writeFileSync(join(dir, site + 'sync.mjs'), change(files[0]) + "writeFileSync('" + files[1] + "', 'changed')")
+  writeFileSync(join(dir, 'scripts/build_acl_registry.mjs'), change(files[2]) + 'process.exit(1)')
+  assert.throws(() => synchronize(dir), /Sync failed/)
+  for (const f of files) assert.equal(readFileSync(join(dir, f), 'utf8'), f)
 })

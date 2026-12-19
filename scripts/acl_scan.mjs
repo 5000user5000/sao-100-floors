@@ -6,6 +6,7 @@ import { readFileSync, readdirSync, writeFileSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
+import { inventory } from '../docs/creature-library/inventory.mjs'
 import { build, output } from './build_acl_registry.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -136,6 +137,13 @@ const targets = [
   'docs/creature-library/registry/registry.json',
 ]
 
+export function checkCatalog(read) {
+  const errors = []
+  if (!isDeepStrictEqual(JSON.parse(read(targets[0])), inventory())) errors.push('Stale model catalog')
+  if (read(targets[1]) !== read('floors/floor-032/monsters.md')) errors.push('Stale monster catalog')
+  return errors
+}
+
 export function synchronize(directory = root) {
   const backups = targets.map(path => {
     const target = join(directory, path)
@@ -169,7 +177,7 @@ function main(args) {
   try {
     if (!isDeepStrictEqual(registry, build())) report.errors.push('Registry differs from current sources')
     const read = path => readFileSync(join(root, path), 'utf8').replaceAll('\r\n', '\n')
-    if (read(targets[1]) !== read('floors/floor-032/monsters.md')) report.errors.push('Stale monster catalog')
+    report.errors.push(...checkCatalog(read))
   } catch (e) { report.errors.push(e.message.slice(0, 240)) }
   if (flags.has('--json')) console.log(JSON.stringify(report, null, 2))
   else {

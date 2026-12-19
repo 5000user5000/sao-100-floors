@@ -23,7 +23,7 @@ node --test scripts/acl_scan.test.mjs
 - `unregistered` 是未被 ACL 引用的所有 GLB，包含道具、NPC 與場景，需逐件判斷。`duplicates` 只列完全相同的內容，不能排除不同壓縮或低模版本的關聯。另看 `relatedCandidates`，去除 low、high、near、far、LOD 數字和 v 版號等後綴後比對檔名，跨目錄同名也可能誤判，僅供人工核對。
 - `candidates` 只以命名與幾何關鍵字篩選 `docs/demos`、`docs/shared`、`floors` 下的 JS、TS 與 HTML 等來源。檢查 `hits` 的函式或變數以及更新邏輯。`references` 列出同檔既有資產，不能證明命中的每個造型已收錄。範圍不含隱藏目錄、符號連結、依賴及常見打包輸出。非典型命名、跨檔拆分可能漏列。工具不執行樓層程式。
 - `missingCredit` 和 `missingLicense` 列出未知作者與授權條款。欄位已填仍須核對來源和人工許可。重複、待分類及權利缺件均僅提示。
-- `--check` 遇 GLB 解析錯誤、已登記 GLB 漂移、登記重建不一致或圖鑑原稿不同時回傳 1。一般盤點完成回傳 0。引數、Git、讀寫或同步失敗回傳 2。
+- `--check` 遇 GLB 解析錯誤、已登記 GLB 漂移、登記重建不一致、網站模型清單或圖鑑與原稿不同時回傳 1。一般盤點完成回傳 0。引數、Git、讀寫或同步失敗回傳 2。
 
 ## 確認後同步
 
