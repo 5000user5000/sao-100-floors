@@ -188,7 +188,7 @@ export function buildForest(scene, { colliders = [], uTime = { value: 0 } } = {}
   const crownMat = addSway(new THREE.MeshStandardMaterial({ map: needleTexture(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.9, color: 0xb6c49a }), 0.0016, false);
   const pineBark = new THREE.MeshStandardMaterial({ map: barkTexture(), color: 0xb0704a, roughness: 1 });
   const pine = pineGeos();
-  const pines = pick(150, (x, z) => inF(x, z, 6) && forestClear(x, z, 3) && nearStream(x, z) > 8 && noise2(x * 0.02 + 40, z * 0.02) > 0.42 && free(x, z, 2.6));
+  const pines = pick(100, (x, z) => inF(x, z, 6) && forestClear(x, z, 3) && nearStream(x, z) > 8 && noise2(x * 0.02 + 40, z * 0.02) > 0.42 && free(x, z, 2.6));
   pines.forEach(([x, z]) => { used.push([x, z, 1.2]); colliders.push({ x, z, r: 0.45 }); });
   // 每棵樹的變換只算一次，樹冠與樹幹共用（it[3]）
   const fixTree = (list, sMin, sVar) => list.forEach((it) => {

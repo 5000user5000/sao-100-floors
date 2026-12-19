@@ -236,7 +236,7 @@ export function buildScenery(scene, { colliders = [] } = {}) {
     };
     // 東側人狼森林（第四階段延伸到 x 236）：林緣較疏，往裡越密；雜訊決定一片片的密林與稀處，再往東是丘陵上的樹
     for (let i = 0; i < 900; i++) { const x = 100 + Math.pow(rand(), 0.7) * 20, z = (rand() * 2 - 1) * 150; tryAdd(x, z, 0.85 + rand() * 0.9); }
-    for (let i = 0; i < 4200; i++) {
+    for (let i = 0; i < 2700; i++) {   // 林內疏一些（原 4200）：留出小木屋、動物活動的空間
       const x = FOREST.x0 - 2 + rand() * (FOREST.x1 + 40 - FOREST.x0), z = (rand() * 2 - 1) * (FOREST.z1 + 30);
       const dens = 0.35 + 0.65 * Math.min(1, (x - FOREST.x0) / 30) * (0.45 + 0.75 * noise2(x * 0.025 + 5, z * 0.025 - 9));
       if (rand() > dens) continue;

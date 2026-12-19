@@ -16,6 +16,12 @@ export const GLADE = { pos: [168, 44], r: 15 };          // 林間空地（鹿�
 export const KILN = [170, -26];                            // 燒炭人的炭窯（黑岩關的炭從這裡來）
 export const CAVE = [222, -68];                            // 第五階段：狼王舊巢洞口（東北角岩壁腳）
 export const OLD_TREE = [192, -16];                        // 倒下的老杉（巨大倒木與翻起的根盤）
+// 2026-12 第二輪試玩回饋：森林裡的小木屋（forest-folk.js）——樵夫埃納爾、獵人希爾德、旅人的避雨小屋；樹不種在空地上
+export const CABINS = [
+  { id: 'wood', pos: [186, 78], yaw: 0, name: '樵夫小屋' },
+  { id: 'hunt', pos: [160, -80], yaw: Math.PI / 2, name: '獵人小屋' },
+  { id: 'rest', pos: [214, 84], yaw: Math.PI, name: '避雨小屋' }
+];
 // 林間小徑：從碎石路（溪北）往東穿過草原進林，通到東北角的岩壁（第五階段的洞穴）
 export const TRAIL = [[5, -38], [30, -45], [56, -46], [84, -38], [110, -31], [134, -28], [156, -36], [176, -50], [196, -58], [214, -64]];
 export const TRAIL_HALF_W = 1.1;

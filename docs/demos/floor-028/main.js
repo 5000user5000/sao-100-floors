@@ -18,11 +18,12 @@ import { loadCraft, saveCraft, craftStash, buildGatherPoints, decorateSword, str
 import { createNpcs } from './npcs.js';
 import { createBossFight, BOSS_FLAGS } from './boss.js';
 import { HALL, ENTRY, hallCollide, buildTrailhead } from './boss-hall.js';
-import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown, FOREST, TRAIL, KILN, POND, GLADE, CAVE, POIS, OLD_TREE, SHRINE, forestK } from './world.js';
+import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown, FOREST, TRAIL, KILN, POND, GLADE, CAVE, POIS, OLD_TREE, SHRINE, CABINS, forestK } from './world.js';
 import { buildForest } from './forest.js';
 import { createAnimals } from './animals.js';
 import { buildCave } from './cave.js';
 import { buildPOI, TRADES } from './poi.js';
+import { buildForestFolk } from './forest-folk.js';
 import { buildBridges } from './bridges.js';
 import { createPacks } from './wolves.js';
 import { createCombatFx } from './combat.js';
@@ -178,6 +179,8 @@ const inTownSafe = (x, z) => x > TOWN.x0 - CHOSEN.townSafeM && x < TOWN.x1 + CHO
 // 第六階段：草原地標（poi.js）——第一守望者像、旅商驛站、半倒的瞭望塔、牧羊人小屋與走失的小羊
 const bridgesBuilt = BOSS_PAGE ? null : buildBridges(scene, { colliders: world.colliders });   // 溪上的三座橋（bridges.js）
 const poi = BOSS_PAGE ? null : buildPOI(scene, { colliders: world.colliders, boxes: world.boxes, uTime: uForestTime });
+// 森林裡的小木屋與住民（forest-folk.js）：樵夫埃納爾、獵人希爾德、避雨小屋
+const folk = BOSS_PAGE ? null : buildForestFolk(scene, { colliders: world.colliders, boxes: world.boxes });
 let craftOpen = false;
 // 旅店「狼燈亭」（B1）：門、床（休息＝存檔＋回滿 HP）、寄物箱、布告板；走近出現 #actPrompt，按 E 互動
 const SAVE = BOSS_PAGE || QS.has('fresh') ? null : loadSave();
@@ -377,15 +380,48 @@ function orinCard() {
   quests.emit('talk:orin');
   if (reward) gainMats({ hide: 2 }, player.x, heightAt(player.x, player.z), player.z);
 }
+const FOLK = {
+  einar: { name: '樵夫埃納爾', badge: '樵夫小屋', voice: { pitch: 0.8, rate: 0.95, blip: 200 },
+    first: '「喲，迷路了？」（他把斧頭插回墩上）「我是埃納爾，砍這片林子的。炭窯那邊燒的木頭，都是我砍的。」',
+    night: '「晚上別在林子裡亂走。燈籠我會點到天亮，看到亮光就往這邊來。」',
+    storm: '「暴風雨？往東那間避雨小屋去，門不鎖。狼也怕雷，這種時候反而安靜。」',
+    lines: ['「我只砍枯的、倒的，還有擋路的。活的樹記得狼走過的路，砍了牠們就換路，換了路我就不知道牠們從哪來。」',
+      '「松鼠會把松果藏在我的柴堆裡。我不趕牠們——冬天柴堆底下最熱鬧。」',
+      '「黑旗升起的時候，林子裡聽不到鐘。我看松鴉——牠們一飛走，我就收工。」',
+      '「往東那間空屋是避雨小屋，誰都可以進去。門不鎖，柴自己添。」'] },
+  hilde: { name: '獵人希爾德', badge: '獵人小屋', voice: { pitch: 1.1, rate: 1.0, blip: 360, female: true },
+    first: '「噓——」（她示意你放低聲音）「兔子剛從那邊過去。我是希爾德，在這裡打獵。放心，我不獵狼。」',
+    night: '「夜裡貓頭鷹比我更會打獵。你也早點回城吧。」',
+    storm: '「下這種雨，獵物都躲起來了，我也是。等雨停——雨停那一刻狼會出巢，到時候別在林子裡。」',
+    lines: ['「狼皮我不碰，那是鐵爪聯隊的生意。我只打野豬和兔子，皮給薇拉，肉給奧托。」',
+      '「走路要讓風吹在臉上。風從背後來，林子裡每一隻耳朵都知道你來了。」',
+      '「洞口那邊的狼腳印，最近又多了。大的那個……我不追。」',
+      '「白樺樹下多半有松鼠。牠們吵起來，就是有東西靠近——有時候是你，有時候不是。」'] }
+};
+const folkTalk = { einar: -1, hilde: -1 };
+function folkCard(k) {
+  const f = FOLK[k];
+  let say;
+  if (folkTalk[k] < 0) say = f.first;
+  else if (S.stormPhase === 'storm') say = f.storm;
+  else if (DAY.night > 0.6 && folkTalk[k] % 2 === 0) say = f.night;
+  else say = f.lines[folkTalk[k] % f.lines.length];
+  folkTalk[k]++;
+  openCard(`<h2>${f.name}<span class="badge">${f.badge}</span></h2><p>${say}</p>`);
+  voice.say(say, f.voice);
+}
 function poiAct() {
-  if (!poi || !player.active || P.hp <= 0 || inCave()) return false;
+  if (!player.active || P.hp <= 0 || inCave()) return false;
+  const fk = folk?.nearest(player.x, player.z);
+  if (fk) { folkCard(fk); return true; }
+  if (!poi) return false;
   const k = poi.nearest(player.x, player.z);
   if (k === 'statue') { statueCard(); return true; }
   if (k === 'pell') { pellCard(); return true; }
   if (k === 'orin') { orinCard(); return true; }
   return false;
 }
-const POI_PROMPT = { statue: '<kbd>E</kbd> 讀銘牌・<b>第一守望者</b>', pell: '<kbd>E</kbd> 交易・<b>旅商佩爾</b><span>以物易物</span>', orin: '<kbd>E</kbd> 說話・<b>牧羊人歐林</b>' };
+const POI_PROMPT = { einar: '<kbd>E</kbd> 說話・<b>樵夫埃納爾</b>', hilde: '<kbd>E</kbd> 說話・<b>獵人希爾德</b>', statue: '<kbd>E</kbd> 讀銘牌・<b>第一守望者</b>', pell: '<kbd>E</kbd> 交易・<b>旅商佩爾</b><span>以物易物</span>', orin: '<kbd>E</kbd> 說話・<b>牧羊人歐林</b>' };
 function caveAct() {
   if (poiAct()) return true;
   if (!cave || !player.active || P.hp <= 0 || caveUI.busy) return false;
@@ -397,7 +433,7 @@ function caveAct() {
 function updateCavePrompt() {
   if (!cave) return;
   const free = player.active && view.mode === 'walk' && !roomPanel() && !S.blocked && !caveUI.busy;
-  const pk = free && poi ? poi.nearest(player.x, player.z) : null;
+  const pk = free && !inCave() ? (folk?.nearest(player.x, player.z) || poi?.nearest(player.x, player.z) || null) : null;
   const k = !free ? '' : pk ? 'poi' + pk : !inCave() && cave.nearMouth(player.x, player.z) ? 'in' : cave.nearExit(player.x, player.z) ? 'out' : cave.nearNote(player.x, player.z) ? 'note' : '';
   if (k === caveUI.shown) return;
   if (!k && !caveUI.shown) return;
@@ -954,6 +990,7 @@ function drawMapOn(c, V) {
     label(POND[0], POND[1], '水潭', '#bfe6f4', 12, -12);
     for (const b of bridgesBuilt?.list || []) label(b.cx, b.cz, b.name, '#e8dcc0', 11, 14);
     label(KILN[0], KILN[1], '炭窯', '#e8d6a8', 12);
+    for (const cb of CABINS) { const [a0, b0] = to(cb.pos[0], cb.pos[1]); c.fillStyle = '#c89a62'; c.fillRect(a0 - 2.5 * k, b0 - 2 * k, 5 * k, 4 * k); label(cb.pos[0], cb.pos[1] + 7, cb.name, '#e8d0a8', 12); }   // 字放在記號下方，避開「狼森林」標題
     label(OLD_TREE[0], OLD_TREE[1], '倒下的老杉', '#e8d6a8', 11);
     label(CAVE[0], CAVE[1], '狼王舊巢（洞口）', '#ffcf8a', 13, -12);
     label(...CAMP, '遺跡哨', '#e8c890', 12, -14);
@@ -2038,6 +2075,7 @@ function frame() {
   grassland.update(t, wctx);
   uForestTime.value = t;
   forest.update(t, { ...wctx, night: DAY.night });
+  folk?.update(t, dt, { px: player.x, py: heightAt(player.x, player.z), pz: player.z, camX: camera.position.x, camZ: camera.position.z, night: DAY.night });
   if (poi) {
     poi.update(t, dt, { px: player.x, py: heightAt(player.x, player.z), pz: player.z, running: S.running, night: DAY.night, near: !inCave(), camX: camera.position.x, camZ: camera.position.z,
       onTop: () => toast('瞭望塔頂——北邊是黑岩山道的崖壁缺口與石拱門，東邊一整片暗綠是針葉人狼森林，南邊是黑岩關的城牆。', 'ok'),

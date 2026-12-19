@@ -8,7 +8,7 @@
 // 鹿、兔、狐、烏鴉會被玩家（跑步或氣味重時距離加大）和狼群驚跑。AI-assisted（Claude），human_curator: @clktease。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt, waterLevelAt, surfaceAt, inTown, FOREST, GLADE, POND, STREAM, forestK, forestClear } from './world.js';
+import { heightAt, waterLevelAt, surfaceAt, inTown, FOREST, GLADE, POND, STREAM, forestK, forestClear, CABINS } from './world.js';
 
 function mulberry(seed) {
   return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -194,9 +194,12 @@ export function createAnimals(scene, { snagTops = [], birches = [], hooks = {} }
   for (const [x, z] of [[176, -30], [204, -40], [140, 70]]) make('boar', x, z, { homeX: x, homeZ: z });
   for (const [x, z] of [[112, 60], [60, 88]]) make('fox', x, z, { homeX: x, homeZ: z });
   for (const [x, z] of [[30, 50], [-50, 40], [-70, -40], [70, 10], [-30, -30], [90, -70], [-100, 80], [20, 100]]) make('hare', x, z, { homeX: x, homeZ: z });
+  // 林內的野兔：小木屋附近、林間空地邊、林緣（森林住民篇）
+  for (const c of CABINS) for (let i = 0; i < 2; i++) { const a = rand() * 6.28, r = 11 + rand() * 5, x = c.pos[0] + Math.cos(a) * r, z = c.pos[1] + Math.sin(a) * r; make('hare', x, z, { homeX: x, homeZ: z }); }
+  for (const [x, z] of [[GLADE.pos[0] + 14, GLADE.pos[1] - 6], [GLADE.pos[0] - 12, GLADE.pos[1] + 10], [130, 30], [150, 100], [200, -100]]) make('hare', x, z, { homeX: x, homeZ: z });
   for (let i = 0; i < 7; i++) make('crow', -40 + (rand() - 0.5) * 8, 60 + (rand() - 0.5) * 8, { homeX: -40, homeZ: 60 });
   snagTops.filter((t) => t.x < FOREST.x1 - 8 && Math.abs(t.z) < FOREST.z1 - 8).slice(0, 4).forEach((s) => { const o = make('owl', s.x, s.z, { perchY: s.y }); o.heading = rand() * 6.28; });
-  birches.filter(([x]) => x < FOREST.x0 + 24).slice(0, 7).forEach(([x, z]) => { make('squirrel', x, z, { treeX: x, treeZ: z, climb: 1 + rand() * 1.5, side: rand() * 6.28 }); });
+  [...birches.filter(([x]) => x < FOREST.x0 + 24).slice(0, 7), ...birches.filter(([x]) => x >= FOREST.x0 + 24).filter((_, i) => i % 6 === 0).slice(0, 14)].forEach(([x, z]) => { make('squirrel', x, z, { treeX: x, treeZ: z, climb: 1 + rand() * 1.5, side: rand() * 6.28 }); });
   for (let i = 0; i < 12; i++) { const k = 2 + Math.floor(rand() * 9), [ax, az] = STREAM[k], [bx, bz] = STREAM[k + 1], t = rand(); make('fish', ax + (bx - ax) * t, az + (bz - az) * t, { seg: k, segT: t, dir: rand() < 0.5 ? 1 : -1 }); }
 
   const ok = (x, z) => x > -122 && x < 232 && Math.abs(z) < 118 && !inTown(x, z) && surfaceAt(x, z) !== 'water';

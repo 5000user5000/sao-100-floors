@@ -8,8 +8,8 @@ import { buildTown } from './town.js';
 import { inHall, hallHeight } from './boss-hall.js';
 import { buildWindShrine, buildCairns, shrineLayout } from './shrine.js';
 
-import { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, POIS, LAMB_START, forestK, distToPolyline, smooth, rawHeight, groundHeight, onBridge, bridges, bridgeDeckY, BRIDGE_LEN } from './terrain.js';
-export { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, POIS, LAMB_START, forestK, distToPolyline, groundHeight, onBridge, bridges, bridgeDeckY, BRIDGE_LEN };
+import { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, POIS, LAMB_START, CABINS, forestK, distToPolyline, smooth, rawHeight, groundHeight, onBridge, bridges, bridgeDeckY, BRIDGE_LEN } from './terrain.js';
+export { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, POIS, LAMB_START, CABINS, forestK, distToPolyline, groundHeight, onBridge, bridges, bridgeDeckY, BRIDGE_LEN };
 export const CAMP = [0, 98];          // 遺跡哨（南側出發點）
 export const GOAL = [-2, -112];       // 北側半倒石拱門（終點）
 // 風信祠【本計畫原創】：遺跡哨北方小丘上的主視覺地標（shrine.js），從出生點往北就看得到
@@ -64,6 +64,7 @@ export function forestClear(x, z, pad = 0) {
   if (Math.abs(x - OLD_TREE[0]) < 13 + pad && Math.abs(z - OLD_TREE[1]) < 5 + pad) return false;
   if (z < -20 && distToPolyline(x, z, TRAIL).d < TRAIL_HALF_W + 0.6 + pad) return false;
   if (onBridge(x, z, 3 + pad)) return false;          // 林中木橋與兩端的引道
+  if (CABINS.some((c) => Math.hypot(x - c.pos[0], z - c.pos[1]) < 10 + pad)) return false;   // 森林小木屋的空地
   return true;
 }
 /** 水潭水面高度（terrain.js 的 POND_LEVEL）。 */
