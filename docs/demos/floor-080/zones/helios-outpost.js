@@ -379,12 +379,11 @@ function buildHeliosDome() {
   const nMeridians = 36;
   const nRings = 8;
   const subPerMeridian = 24;
-  const southOpenRad = THREE.MathUtils.degToRad(4.0);
 
   for (let mi = 0; mi < nMeridians; mi++) {
     const az = (mi / nMeridians) * Math.PI * 2.0; // az=0 為正南 (+Z)
-    const azNorm = Math.atan2(Math.sin(az), Math.cos(az));
-    if (Math.abs(azNorm) < southOpenRad) continue; // 拿掉南端開口處兩根經線
+    // 使用者回報（12-19）：原本整根正南經線都拿掉，南側留下 20° 寬、從頂到緣都沒有鋼肋的玻璃帶，從 H1 抬頭看是一大片發亮的平面。
+    // 改成只在南端開口內拿掉（下面逐段的開口判斷），開口外照常有肋。
     for (let si = 0; si < subPerMeridian; si++) {
       const r0 = (si / subPerMeridian) * baseR;
       const r1 = ((si + 1) / subPerMeridian) * baseR;
@@ -408,6 +407,26 @@ function buildHeliosDome() {
       if (midZ > cz + 250 && Math.abs(midX - cx) < 12.0 && midY < 18.0) continue;
       ribSegs.push({ p0, p1 });
     }
+  }
+
+  // 南端開口在玻璃上切出的缺口（|x| < 12、z > cz + 250）原本邊緣沒有鋼材，玻璃直接斷在半空中。
+  // 沿缺口兩側和內側端各補一根肋，讓玻璃收在鋼框上（跟其他格子一樣）。
+  {
+    const slotZ0 = cz + 250.0;
+    const onDomeXZ = (x, z) => {
+      const r = Math.hypot(x - cx, z - cz);
+      return new THREE.Vector3(x, sphYc + Math.sqrt(Math.max(0.0, sphR * sphR - r * r)), z);
+    };
+    const zEnd = cz + Math.sqrt(Math.max(0.0, baseR * baseR - 12.0 * 12.0)); // x = ±12 碰到圓頂外緣的位置
+    const nSide = 4;
+    for (const sx of [-12.0, 12.0]) {
+      for (let k = 0; k < nSide; k++) {
+        const z0 = slotZ0 + (zEnd - slotZ0) * (k / nSide);
+        const z1 = slotZ0 + (zEnd - slotZ0) * ((k + 1) / nSide);
+        ribSegs.push({ p0: onDomeXZ(cx + sx, z0), p1: onDomeXZ(cx + sx, z1) });
+      }
+    }
+    ribSegs.push({ p0: onDomeXZ(cx - 12.0, slotZ0), p1: onDomeXZ(cx + 12.0, slotZ0) });
   }
 
   // 加上南端 24 × 18 m 鋼製防風門框（左右門柱 + 門楣）
