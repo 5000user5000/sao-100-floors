@@ -37,6 +37,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -458,21 +459,32 @@ def _default_yaml_resolver_tag(value: str) -> str | None:
     return None
 
 
-_NUMERIC_LOOKING_CHARS = frozenset("0123456789_.eE+-:xXoObB")
+_NUMERIC_LOOKING_CHARS = frozenset("0123456789_.eE+-:xXoObB,−＋－")
+_NUMERIC_SIGNS = "+-−＋－"
+
+
+def _is_nd(ch: str) -> bool:
+    return unicodedata.category(ch) == "Nd"
 
 
 def _looks_numeric_plain(value: str) -> bool:
-    """True for a plain scalar made only of numeric characters that is not a valid core integer or float.
+    """True for a numeric-looking plain scalar that is not a valid core integer or float.
 
-    Level ranges such as 2-6 are the established README recommended_level spelling and stay strings.
+    Covers decimal and base spellings, any Unicode Nd digits, leading signs and comma/Unicode-minus variants;
+    level ranges such as 2-6 are the established README recommended_level spelling and stay strings.
     """
     if is_level_range(value):
         return False
-    if not value or not any(ch.isdigit() for ch in value):
+    if not value or not any(_is_nd(ch) for ch in value):
         return False
-    if not all(ch in _NUMERIC_LOOKING_CHARS for ch in value):
-        return False
-    return True
+    rest = value
+    while rest and rest[0] in _NUMERIC_SIGNS:
+        rest = rest[1:]
+    if rest and _is_nd(rest[0]):
+        return True
+    if value[0] in ".+-−＋－" and len(rest) > 1 and rest[0] == "." and _is_nd(rest[1]):
+        return True
+    return all(_is_nd(ch) or ch in _NUMERIC_LOOKING_CHARS for ch in value)
 
 
 def _validate_json_yaml_node(loader, node, seen: set[int]) -> None:
@@ -634,21 +646,44 @@ def _raw_body_yaml_blocks(body: str, rel: str, line_offset: int, errors: list[st
 
 
 def _first_reserved_quest_key(raw_block: str, block_line: int):
+    """Report a quest field key anywhere in a body YAML block, within the normal depth/node limits."""
     loader = StrictLoader(raw_block)
+    nodes = 0
+
+    def walk(node, depth, stack):
+        nonlocal nodes
+        if depth > MAX_EXTRAS_DEPTH:
+            return None
+        nodes += 1
+        if nodes > MAX_EXTRAS_NODES or id(node) in stack:
+            return None
+        stack.add(id(node))
+        try:
+            if isinstance(node, MappingNode):
+                for key_node, value_node in node.value:
+                    if isinstance(key_node, ScalarNode) and key_node.value in QUEST_BODY_RESERVED_KEYS:
+                        marks = loader.mapping_key_marks.get((id(node), id(key_node)), [])
+                        mark = marks[0] if marks else key_node.start_mark
+                        return key_node.value, _line_from_mark(raw_block, mark, block_line)
+                    found = walk(value_node, depth + 1, stack)
+                    if found is not None:
+                        return found
+            elif isinstance(node, SequenceNode):
+                for item in node.value:
+                    found = walk(item, depth + 1, stack)
+                    if found is not None:
+                        return found
+            return None
+        finally:
+            stack.remove(id(node))
+
     try:
         root = loader.get_single_node()
-        if not isinstance(root, MappingNode):
-            return None
-        for key_node, _ in root.value:
-            if isinstance(key_node, ScalarNode) and key_node.value in QUEST_BODY_RESERVED_KEYS:
-                marks = loader.mapping_key_marks.get((id(root), id(key_node)), [])
-                mark = marks[0] if marks else key_node.start_mark
-                return key_node.value, _line_from_mark(raw_block, mark, block_line)
+        return walk(root, 0, set()) if root is not None else None
     except Exception:
         return None
     finally:
         loader.dispose()
-    return None
 
 
 def _first_misplaced_rule_subfield(raw_front: str, first_line: int = 2):
@@ -700,12 +735,12 @@ def _validate_quest_body(body: str, rel: str, line_offset: int, errors: list[str
             errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: yaml block {block_no} does not parse ({error}); "
                           "refusing the file")
             return False
-        if isinstance(parsed, dict):
+        if parsed is not None:
             reserved = _first_reserved_quest_key(raw_block, block_line)
             if reserved is not None:
                 key, line = reserved
                 if key in RULE_SUBFIELDS:
-                    hint = f"move it under flag_rules.<flag-name>.{key}"
+                    hint = f"move it under flag_rules.<flag-name>.{key} in frontmatter"
                 else:
                     hint = "move it to frontmatter"
                 errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: quest body YAML block defines quest field "
@@ -2687,7 +2722,12 @@ class PackTransaction:
         """Delete the moved old output only after re-checking the exact inode and contents at cleanup time."""
         try:
             if HAVE_DIR_FD and self.root_fd is not None:
-                st = os.stat("old", dir_fd=self.root_fd, follow_symlinks=False)
+                st, err = self._backup_stat_detail()
+                if err is not None:
+                    return (f"new output is active at {self._out}; backup at {self.backup_path} cannot be verified: "
+                            f"{err}")
+                if st is None:
+                    return (f"new output is active at {self._out}; backup is missing at {self.backup_path}")
                 if not stat.S_ISDIR(st.st_mode) or (st.st_dev, st.st_ino) != self._backup_identity:
                     return (f"new output is active at {self._out}; backup changed after verification and was left "
                             f"untouched at {self.backup_path}")
@@ -2700,22 +2740,33 @@ class PackTransaction:
                         return (f"new output is active at {self._out}; backup contents changed after verification "
                                 f"and were left untouched at {self.backup_path}")
                 # Re-stat the path immediately before deleting via the held descriptor.
-                st2 = os.stat("old", dir_fd=self.root_fd, follow_symlinks=False)
+                st2, err2 = self._backup_stat_detail()
+                if err2 is not None:
+                    return (f"new output is active at {self._out}; backup at {self.backup_path} cannot be verified "
+                            f"before cleanup: {err2}")
+                if st2 is None:
+                    return (f"new output is active at {self._out}; backup is missing at {self.backup_path} before "
+                            f"cleanup")
                 if (st2.st_dev, st2.st_ino) != self._backup_identity:
                     return (f"new output is active at {self._out}; backup path changed before cleanup and was "
                             f"left untouched at {self.backup_path}")
                 _delete_tree_fd(self.backup_fd)
-                try:
-                    st3 = os.stat("old", dir_fd=self.root_fd, follow_symlinks=False)
-                except OSError:
-                    st3 = None
+                st3, err3 = self._backup_stat_detail()
+                if err3 is not None:
+                    return (f"new output is active at {self._out}; backup cleanup at {self.backup_path} cannot be "
+                            f"verified: {err3}")
                 if st3 is not None and (st3.st_dev, st3.st_ino) != self._backup_identity:
                     return (f"new output is active at {self._out}; backup path was replaced during cleanup and "
                             f"the replacement was left untouched at {self.backup_path}")
                 if st3 is not None:
                     os.rmdir("old", dir_fd=self.root_fd)
             else:
-                st = os.lstat(self.backup_path)
+                st, err = self._backup_stat_detail()
+                if err is not None:
+                    return (f"new output is active at {self._out}; backup at {self.backup_path} cannot be verified: "
+                            f"{err}")
+                if st is None:
+                    return (f"new output is active at {self._out}; backup is missing at {self.backup_path}")
                 if not stat.S_ISDIR(st.st_mode) or (st.st_dev, st.st_ino) != self._backup_identity:
                     return (f"new output is active at {self._out}; backup changed after verification and was left "
                             f"untouched at {self.backup_path}")
@@ -2727,6 +2778,17 @@ class PackTransaction:
             return (f"new output is active at {self._out}, but the old-output backup could not be removed and "
                     f"remains at {self.backup_path}: {e}")
         return None
+
+    def _backup_stat_detail(self):
+        """Return (stat, error). Stat None with error None means confirmed absent (ENOENT)."""
+        try:
+            if HAVE_DIR_FD and self.root_fd is not None:
+                return os.stat("old", dir_fd=self.root_fd, follow_symlinks=False), None
+            return os.lstat(self.backup_path), None
+        except FileNotFoundError:
+            return None, None
+        except OSError as e:
+            return None, e
 
     def _out_path_identity_detail(self, out: Path):
         """Return (identity, error). Identity None with error None means confirmed absent."""
@@ -2743,15 +2805,9 @@ class PackTransaction:
 
     def _backup_path_identity_detail(self):
         """Return (identity, error). Identity None with error None means confirmed absent."""
-        try:
-            if HAVE_DIR_FD and self.root_fd is not None:
-                st = os.stat("old", dir_fd=self.root_fd, follow_symlinks=False)
-            else:
-                st = os.lstat(self.backup_path)
-        except FileNotFoundError:
-            return None, None
-        except OSError as e:
-            return None, e
+        st, err = self._backup_stat_detail()
+        if err is not None or st is None:
+            return None, err
         return ((st.st_dev, st.st_ino) if stat.S_ISDIR(st.st_mode) else None), None
 
     def _out_path_identity(self, out: Path):
@@ -2873,7 +2929,8 @@ class PackTransaction:
             except BaseException as exc:
                 if self.installed:
                     raise
-                if self._out_path_identity(out) == self.staging_identity:
+                out_id, out_err = self._out_path_identity_detail(out)
+                if out_id == self.staging_identity:
                     self._mark_installed(out, had_backup=False)
                     try:
                         self._close_success(no_backup=True)
@@ -2882,6 +2939,15 @@ class PackTransaction:
                     raise OutputCommitError(
                         f"new output is active at {out}; the first-install rename completed before the interruption "
                         f"({exc}); there is no old-output backup") from exc
+                if out_err is not None:
+                    raise OutputCommitError(
+                        f"new output at {out} cannot be verified after the first-install interruption: {out_err}; "
+                        f"rename outcome is unknown ({exc})") from exc
+                if out_id is not None:
+                    raise OutputCommitError(
+                        f"new output at {out} cannot be verified after the first-install interruption: "
+                        f"path has unexpected identity {out_id!r} (staging {self.staging_identity!r}); "
+                        f"rename outcome is unknown ({exc})") from exc
                 detail = str(exc)
                 if "could not install new output" not in detail:
                     detail = f"could not install new output: {exc}"

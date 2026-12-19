@@ -1668,7 +1668,8 @@ class TestRound4M7M9AndBoundaries(Base):
     def test_readme_level_rejects_fullwidth_digits(self):
         meta = dict(README_META, recommended_level="１-１０")
         floor = cf.read_floor(write_floor(self.floors, meta=meta))
-        self.assertTrue(any("recommended_level" in d for d in floor.differences), floor.differences)
+        self.assertTrue(any("recommended_level" in d or "quote it" in d for d in floor.differences),
+                        floor.differences)
 
     def test_huge_recommended_level_string_is_refused_without_valueerror(self):
         huge = "9" * 4500
@@ -3046,7 +3047,7 @@ class TestRound19QuestBodyFieldsAndRecovery(Base):
                 self.assertFalse((root / "out").exists())
 
     def test_quest_body_yaml_without_reserved_top_level_keys_is_allowed(self):
-        quest = QUEST_SRC + "\n```yaml\nnotes:\n  flag_rules: {}\n```\n"
+        quest = QUEST_SRC + "\n```yaml\nnotes:\n  heading: \"note\"\n  items: [a, b]\n```\n"
         write_floor(self.floors, extra={"quests/quest-test.md": quest})
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
         self.assertEqual(code, 0, text)
@@ -3196,6 +3197,102 @@ class TestRound20RuleFieldsAndNumericScalars(Base):
             self.assertNotIn("both missing", status)
         finally:
             txn._close_fds()
+
+
+class TestRound21NestedQuestFieldsNumericAndInodeErrors(Base):
+    def test_nested_body_yaml_quest_fields_are_refused_with_key_line(self):
+        base_lines = len(QUEST_SRC.splitlines())
+        cases = {
+            "mapping": ("notes:\n  requires_flags: [flag_test_done]", "requires_flags", True),
+            "sequence": ("notes:\n  - excludes_flags: [flag_other]", "excludes_flags", True),
+            "root_sequence": ("- phases: [morning]", "phases", True),
+            "nested_field": ("notes:\n  inner:\n    world_flags_set: [flag_extra]", "world_flags_set", False),
+        }
+        for name, (block, key, is_rule) in cases.items():
+            with self.subTest(case=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                quest = QUEST_SRC + "\n```yaml\n" + block + "\n```\n"
+                line = next(i for i, l in enumerate(quest.splitlines(), 1)
+                            if i > base_lines and f"{key}:" in l)
+                write_floor(floors, extra={"quests/quest-test.md": quest})
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn(f"quests/quest-test.md:{line}: quest body YAML block defines quest field '{key}'",
+                              joined)
+                if is_rule:
+                    self.assertIn(f"move it under flag_rules.<flag-name>.{key} in frontmatter", joined)
+                else:
+                    self.assertIn("move it to frontmatter", joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertFalse((root / "out").exists())
+
+    def test_numeric_variants_are_refused_and_quoted_values_are_strings(self):
+        for value in ("1,000", "１２３", "1e−3", "١٢٣", "−12"):
+            with self.subTest(value=value):
+                data, error = cf.parse_yaml_diag(f"v: {value}\n")
+                self.assertIsNone(data)
+                self.assertIn("若要字串請加引號", error)
+                self.assertIn("quote it", error)
+                parsed, quote_error = cf.parse_yaml_diag(f'v: "{value}"\n')
+                self.assertIsNone(quote_error)
+                self.assertEqual(parsed, {"v": value})
+        parsed, error = cf.parse_yaml_diag("v: 1e3\n")
+        self.assertIsNone(error)
+        self.assertEqual(parsed, {"v": 1000.0})
+
+    def test_first_install_inode_query_eio_is_not_reported_as_not_created(self):
+        import errno
+        write_floor(self.floors)
+        state = {"after_rename": False}
+        real_stat = os.stat
+
+        def interrupt_mark(transaction, out, had_backup, status=None):
+            state["after_rename"] = True
+            raise KeyboardInterrupt()
+
+        def eio_after_rename(path, *args, **kwargs):
+            if state["after_rename"] and path == self.out.name and kwargs.get("dir_fd") is not None:
+                raise OSError(errno.EIO, "Input/output error")
+            return real_stat(path, *args, **kwargs)
+
+        with mock.patch.object(cf.PackTransaction, "_mark_installed", new=interrupt_mark), \
+                mock.patch.object(cf.os, "stat", side_effect=eio_after_rename):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 2, text)
+        self.assertIn(str(self.out), text)
+        self.assertIn("cannot be verified", text)
+        self.assertIn("Input/output error", text)
+        self.assertNotIn("was not created", text)
+
+    def test_backup_cleanup_final_stat_eio_is_not_success(self):
+        import errno
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
+        real_stat = os.stat
+        calls = {"old": 0}
+
+        def eio_on_final_old_stat(path, *args, **kwargs):
+            if path == "old" and kwargs.get("dir_fd") is not None:
+                calls["old"] += 1
+                if calls["old"] == 3:
+                    raise OSError(errno.EIO, "Input/output error")
+            return real_stat(path, *args, **kwargs)
+
+        with mock.patch.object(cf.os, "stat", side_effect=eio_on_final_old_stat):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                             "--force", "--no-audit")
+        backups = list(self.root.glob(".cardinal-txn-*/old"))
+        self.assertEqual(code, 0, text)
+        self.assertTrue(backups, text)
+        self.assertIn("warning:", text)
+        self.assertIn("cannot be verified", text)
+        self.assertIn(str(backups[0]), text)
+        self.assertIn("Input/output error", text)
+        self.assertNotIn("old-output backup was removed", text)
 
 
 if __name__ == "__main__":
