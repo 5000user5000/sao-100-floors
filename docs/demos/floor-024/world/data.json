@@ -1,0 +1,347 @@
+{
+  "climate": {
+    "base_temp_c": {
+      "day": 22,
+      "night": 15
+    },
+    "humidity_percent": 78,
+    "weather_cycle": [
+      {
+        "probability": 0.55,
+        "state": "clear"
+      },
+      {
+        "probability": 0.25,
+        "state": "light_rain"
+      },
+      {
+        "probability": 0.2,
+        "state": "lake_fog"
+      }
+    ],
+    "wind": {
+      "dominant_direction": "NW",
+      "gust_character": "桅杆旗繩先響，浮板接著由西北向東南起伏",
+      "speed_m_s_range": [
+        1,
+        10
+      ]
+    }
+  },
+  "ferry": {
+    "crossing_game_minutes": 6,
+    "from": "dawn-harbor",
+    "interval_game_minutes": 30,
+    "path": [
+      [
+        -424,
+        -10
+      ],
+      [
+        -416,
+        -44
+      ],
+      [
+        -330,
+        -150
+      ],
+      [
+        -200,
+        -206
+      ],
+      [
+        180,
+        -206
+      ],
+      [
+        420,
+        -120
+      ],
+      [
+        520,
+        60
+      ],
+      [
+        540,
+        300
+      ],
+      [
+        470,
+        560
+      ],
+      [
+        406.2,
+        640
+      ],
+      [
+        406.2,
+        670
+      ]
+    ],
+    "suspend_at_wind_m_s": 9,
+    "suspend_weather": [
+      "lake_fog"
+    ],
+    "to": "duel-island",
+    "walking_route": [
+      "dawn-harbor",
+      "panareze",
+      "duel-island"
+    ]
+  },
+  "opened": [
+    "panareze",
+    "dawn-harbor"
+  ],
+  "routes": [
+    {
+      "from": "panareze",
+      "name": "西岸石道",
+      "to": "dawn-harbor"
+    },
+    {
+      "from": "dawn-harbor",
+      "name": "工棚側道",
+      "to": "pontoon-market"
+    },
+    {
+      "from": "pontoon-market",
+      "name": "貨運浮橋（貨車）",
+      "requires": "flag_f024_bridge_repaired",
+      "to": "panareze"
+    },
+    {
+      "from": "panareze",
+      "name": "東北步橋",
+      "to": "duel-island"
+    },
+    {
+      "from": "dawn-harbor",
+      "name": "渡船",
+      "requires": "船班正常",
+      "to": "duel-island"
+    },
+    {
+      "from": "duel-island",
+      "name": "高架橋",
+      "to": "mist-isles"
+    },
+    {
+      "from": "mist-isles",
+      "name": "屋頂棧道",
+      "to": "sunken-town"
+    },
+    {
+      "from": "sunken-town",
+      "name": "引水渠步道",
+      "to": "reed-shore"
+    },
+    {
+      "from": "duel-island",
+      "name": "北向高架步道",
+      "to": "reed-shore"
+    },
+    {
+      "from": "panareze",
+      "name": "蘆葦長堤",
+      "to": "reed-shore"
+    },
+    {
+      "from": "reed-shore",
+      "name": "水閘石階",
+      "to": "old-sluice"
+    },
+    {
+      "from": "old-sluice",
+      "name": "檢修廊",
+      "requires": "側渠開啟",
+      "to": "bellback-arena"
+    },
+    {
+      "from": "bellback-arena",
+      "name": "上行階梯",
+      "requires": "擊敗撞鐘背甲",
+      "to": "exit-025"
+    }
+  ],
+  "zone_id": "floor-024-dawn-harbor",
+  "zones": [
+    {
+      "center": {
+        "x": 0,
+        "y": 0
+      },
+      "id": "panareze",
+      "name_zh": "帕納雷澤",
+      "safe_zone": true,
+      "training_area": {
+        "arrive": [
+          115.5,
+          22
+        ],
+        "depth": 10,
+        "id": "training-yard",
+        "level": 0.8,
+        "name": "訓練場",
+        "objects": [
+          {
+            "center": [
+              115.8,
+              37.8
+            ],
+            "kind": "straw-dummy",
+            "radius": 0.32,
+            "rot": 270
+          },
+          {
+            "center": [
+              116.6,
+              34
+            ],
+            "kind": "straw-dummy",
+            "radius": 0.32,
+            "rot": 270
+          },
+          {
+            "center": [
+              115.8,
+              30.2
+            ],
+            "kind": "straw-dummy",
+            "radius": 0.32,
+            "rot": 270
+          },
+          {
+            "center": [
+              109.5,
+              37
+            ],
+            "kind": "drill-dummy",
+            "radius": 0.35,
+            "rot": 0
+          },
+          {
+            "center": [
+              107.2,
+              29.8
+            ],
+            "kind": "arms-rack",
+            "radius": 0.6,
+            "rot": 90
+          },
+          {
+            "center": [
+              117.4,
+              38.6
+            ],
+            "kind": "lamp",
+            "radius": 0.2,
+            "rot": 0
+          },
+          {
+            "center": [
+              106.6,
+              38.6
+            ],
+            "kind": "lamp",
+            "radius": 0.2,
+            "rot": 0
+          },
+          {
+            "center": [
+              118,
+              22.5
+            ],
+            "kind": "travel-stone",
+            "radius": 0.5,
+            "range": 120,
+            "rot": 0
+          }
+        ],
+        "stone": [
+          118,
+          22.5
+        ],
+        "width": 12,
+        "x": 112,
+        "y": 34,
+        "yaw": -1.57
+      }
+    },
+    {
+      "center": {
+        "x": -430,
+        "y": 0
+      },
+      "id": "dawn-harbor",
+      "name_zh": "晨曦漁港",
+      "safe_zone": true
+    },
+    {
+      "center": {
+        "x": -650,
+        "y": 0
+      },
+      "id": "pontoon-market",
+      "name_zh": "浮橋商業街",
+      "safe_zone": true
+    },
+    {
+      "center": {
+        "x": 400,
+        "y": 700
+      },
+      "consent_duel": true,
+      "id": "duel-island",
+      "name_zh": "決鬥小島"
+    },
+    {
+      "center": {
+        "x": 1850,
+        "y": 950
+      },
+      "id": "mist-isles",
+      "name_zh": "霧隱群島"
+    },
+    {
+      "center": {
+        "x": 1040,
+        "y": 1850
+      },
+      "id": "sunken-town",
+      "name_zh": "沉沒舊城"
+    },
+    {
+      "center": {
+        "x": 0,
+        "y": 1460
+      },
+      "id": "reed-shore",
+      "name_zh": "蘆葦淺灘"
+    },
+    {
+      "center": {
+        "x": 0,
+        "y": 2380
+      },
+      "id": "old-sluice",
+      "name_zh": "舊水閘"
+    },
+    {
+      "center": {
+        "x": 0,
+        "y": 2990
+      },
+      "id": "bellback-arena",
+      "name_zh": "撞鐘背甲的閘室"
+    },
+    {
+      "center": {
+        "x": 0,
+        "y": 3290
+      },
+      "id": "exit-025",
+      "name_zh": "第25層出口"
+    }
+  ]
+}

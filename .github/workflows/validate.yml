@@ -33,6 +33,23 @@ jobs:
           python scripts/sync_builders.py
           python scripts/generate_player_cards.py
 
+  floor-024:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: "python -m pip install --only-binary=:all: PyYAML==6.0.3"
+      - run: python scripts/build_floor_024_world.py --check
+      - run: node scripts/test_floor_024.mjs
   creatures:
     runs-on: ubuntu-latest
     permissions:
