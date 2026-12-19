@@ -553,6 +553,7 @@ export async function createAincradPhysics(groundFriction = 0.75) {
 | **4. 全站零依賴「LINK START」**帳號登入過場模組 | `docs/shared/link-start-login.js` | 零外部依賴、不搶渲染上下文，3 行代碼即可接入五感校準、NerveGear 玻璃登入窗（跨層記憶本地玩家 ID）、彩虹光環潛行與樓層標題揭示。 |
 | **5. 11 骨骼真實人體步態載入器 ＋ 零重複複用共用 CC0 PBR / HDRI** | `docs/demos/floor-001/glb-rig-loader.js`<br>`assets/README.md` | 內建 `MeshoptDecoder` 與 11 骨真實膝蓋彎曲鎖地步態；石材、木紋與晴空 HDRI 直接以相對路徑 `../floor-001/textures/pbr/` 複用。 |
 | **6. 1.62 m 人眼高度英雄框景構圖進場 ＋ 日暮切換 ＋ 免音檔 WebAudio** 聲景 | `docs/demos/floor-041/index.html`<br>`docs/demos/floor-080/index.html` | 預設進場落在 1.62 m 人眼高度的街道或觀景台框景構圖（前景拱門框景＋中景地標＋微動態），搭配一鍵日暮切換與程序化海浪／強風聲景。 |
+| **7. Web 3D 大型場景效能優化與 AI 轉 3D 避坑指南（1–100 層通用工程版）** | `docs/guides/web3d-optimization-guide.md` | 整理自 250 個 `.glb` 壓力測試的跨主題通用規範：6 層視距預算、移除 `transmission` 重繪、`uniform` 收斂與預傳貼圖根治轉視角凍結、貼圖分級控 VRAM、Chrome 4 大限制、`2K/4K` 雙檔策略、AI 轉 3D 防糊與 13 項速查表。 |
 
 ---
 

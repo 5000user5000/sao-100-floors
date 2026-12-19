@@ -1,5 +1,5 @@
 // ai_assisted: true · human_reviewed: false
-import { sections, fields, matchFloors, articles, filter, shelves } from './data.mjs'
+import { sections, fields, siteTitles, modelRows, matchFloors, articles, filter, shelves } from './data.mjs'
 import { escape, card, empty, detail, about } from './cards.mjs'
 import { icon, emblem } from './icons.mjs'
 import { download } from '../trial/packet.mjs'
@@ -92,7 +92,7 @@ function showOptions() {
     if (key === 'sort') {
       for (const [value, name] of Object.entries(sort)) select.add(new Option(name, value))
     } else {
-      choices[key] = [...new Set(rows.flatMap(r => r[key]))]
+      choices[key] = [...new Set(rows.flatMap(r => r[key]).filter(Boolean))]
       select.add(new Option('全部', ''))
       for (const value of choices[key]) select.add(new Option(value, value))
     }
@@ -151,8 +151,8 @@ function draw() {
   $('heading').textContent = views[view]
   document.title = views[view] + ' · ACL'
   $('title').textContent =
-    view === 'library' ? '可直接使用' : view === 'working' ? '可接續製作' : views[view]
-  $('count').textContent = result.length + ' 種'
+    view === 'library' ? '可直接使用' : view === 'working' ? '開發中' : views[view]
+  $('count').textContent = result.length + (view === 'working' || view === 'saved' ? ' 筆' : ' 種')
   $('total').textContent = saved.size
   $('chosen').textContent = floor ? floor + ' 層' : '全塔'
   $('applied').textContent = Object.keys(filters).length || ''
@@ -170,19 +170,20 @@ function draw() {
     if (!matches.length) html = noMatches
     else html = empty(all.working, all.guide)
   } else if (!result.length) {
-    html = !matches.length
+    html = !matches.length || view === 'guide'
       ? noMatches
       : `<div class="panel no-results"><h3>${view === 'saved' ? '目前的清單沒有相符的生物' : '目前沒有相符的開發中作品'}</h3>
-      <div class="actions"><button class="primary" data-switch="guide">查看設計圖鑑 · ${matches.length} 種</button>${reset}</div></div>`
+      <div class="actions"><button class="primary" data-switch="${all.guide.length ? 'guide' : 'working'}">${all.guide.length ? '查看設計圖鑑' : '查看開發中模型'}</button>${reset}</div></div>`
   } else {
     const featured = view === 'working'
-    html = `<div class="${featured ? 'work' : 'cards'}">${result
+    html = featured ? '<p class="note">可按「素材來源」篩選 GLB 或樓層程式。程式卡連到造型與更新邏輯，進度依原始碼判讀。樓層標示不保證已採用，跨層使用仍須核對授權與相容性。</p>' : ''
+    html += `<div class="cards">${result
       .slice(0, limit)
       .map(r => card(r, saved, featured))
       .join('')}</div>`
     if (result.length > limit)
-      html += `<button id="more" class="outline">繼續瀏覽 · 還有 ${result.length - limit} 種</button>`
-    html += '<p class="note">插畫為概念圖。點選物種可查看原稿、缺件與本機製作紀錄。</p>'
+      html += `<button id="more" class="outline">繼續瀏覽 · 還有 ${result.length - limit} 筆</button>`
+    if (view === 'guide') html += '<p class="note">插畫為概念圖。點選物種可查看原稿、缺件與本機製作紀錄。</p>'
   }
   $('list').innerHTML = html
   if ($('more'))
@@ -197,7 +198,7 @@ function listFloors() {
     ids
       .map(
         id => `<button data-floor="${id}" aria-pressed="${id === state.floor}">
-    <b>${id}</b>${escape(titles.get(id))}<small>${rows.filter(r => r.floors.includes(id)).length} 份設計</small></button>`
+    <b>${id}</b>${escape(titles.get(id))}<small>${rows.filter(r => r.floors.includes(id)).length} 筆素材</small></button>`
       )
       .join('') || '<p>沒有相符的樓層。</p>'
 }
@@ -261,15 +262,15 @@ function bind() {
 async function start() {
   $('emblem').innerHTML = emblem
   for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon)
-  const [levels, draft, index] = await Promise.all(
-    ['catalog/floors.json', 'catalog/monsters.md', 'catalog/entries.json'].map(async path => {
+  const [levels, draft, index, models] = await Promise.all(
+    ['../floors-data.json', 'catalog/monsters.md', 'catalog/entries.json', 'catalog/models.json'].map(async path => {
       const response = await fetch(path)
       if (!response.ok) throw Error('找不到 ' + path)
       return response.text()
     })
   )
-  titles = new Map(JSON.parse(levels))
-  rows = articles(draft, JSON.parse(index))
+  titles = siteTitles(JSON.parse(levels))
+  rows = [...articles(draft, JSON.parse(index)), ...modelRows(JSON.parse(models))]
   try {
     const local = JSON.parse(localStorage.getItem(storage))
     for (const { id } of rows) {

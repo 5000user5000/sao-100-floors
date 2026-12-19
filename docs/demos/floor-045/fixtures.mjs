@@ -1,6 +1,6 @@
 // MIT · AI-assisted. Stable IDs, world metres, positive yaw around Y.
 import {blocks,height} from './map.mjs';
-export const floorY=85.52;
+export const floorY=215.52;
 export const fixtures=[];
 for(const side of [-1,1]){
  const add=(kind,name,n,x,z,w,d,tint)=>{

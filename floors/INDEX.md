@@ -67,7 +67,7 @@
 | 040 | 監獄都市傑伊雷烏姆（Jaileum） | ⭐ 原著錨點 | 6.1 km | 🟣 3D 實機演進中 | @chiaomao666 | [`floor-040/`](./floor-040/) |
 | 041 | 永夏海岸與白貓小鎮（Eversummer Coast） | ✨ 自由原創 | 6.0 km | 🟣 3D 實機演進中 | @michaelthwan | [`floor-041/`](./floor-041/) |
 | 042 | 自由創作區 | ✨ 自由原創 | 5.9 km | ⬜ 待認領 | — | — |
-| 043 | 自由創作區 | ✨ 自由原創 | 5.8 km | ⬜ 待認領 | — | — |
+| 043 | 星芒花海與孤塔 | ✨ 自由原創 | 5.8 km | 🟡 建設中 | @waterdolphinkiller | [`floor-043/`](./floor-043/) |
 | 044 | 自由創作區 | ✨ 自由原創 | 5.7 km | ⬜ 待認領 | — | — |
 | 045 | 琉璃水都與千瀑花園 | ✨ 自由原創 | 5.6 km | 🟣 3D 實機演進中 | @KuoBoss | [`floor-045/`](./floor-045/) |
 | 046 | 藏春園城與天青水園（Hidden-Spring Town & the Celadon Water Garden） | ✨ 自由原創 | 5.5 km | 🟡 建設中 | @olivervvvv | [`floor-046/`](./floor-046/) |

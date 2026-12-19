@@ -8,6 +8,10 @@
 
 ---
 
+## 生物與怪物製作
+
+先查 [ACL 生物製作指南草案](systems/creatures/guides/CREATURE_CREATION_GUIDE.md)與[本機登記資料](docs/creature-library/registry/registry.json)，比對素材 ID、名稱、路徑和版本。查不到時再提議新 ID。替身、遠距模型與換版都要說明原作關係。核對時執行 `node scripts/build_acl_registry.mjs --check`。需要更新資料時按[投稿指南](systems/creatures/guides/SUBMISSION_GUIDE.md)操作，交代實際測試範圍，保留未確認的授權與人工審閱狀態。
+
 ## ✅ 鼓勵的 AI 使用方式（全力運用最新敘事工程技術！）
 
 我們不只「允許」AI，更強烈鼓勵創作者**動用 2026 最前沿的多代理（Multi-Agent）敘事工程技術**來打磨頂級劇本與樓層——因為本專案實行 [**品質優勝演進制（Craft Upgrade Challenge）**](./lore/NARRATIVE_CRAFT_STANDARD.md)，單薄敷衍的草稿隨時可能被更強版本演進覆蓋！
