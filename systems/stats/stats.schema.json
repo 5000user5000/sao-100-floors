@@ -408,7 +408,7 @@
         "hp_max": { "type": "integer", "minimum": 1 },
         "carry_capacity_kg": { "type": "number", "exclusiveMinimum": 0 },
         "load_kg": { "type": "number", "minimum": 0 },
-        "load_ratio": { "type": "number", "minimum": 0 },
+        "load_ratio": { "type": "number", "minimum": 0, "description": "For display only (3 decimals). Use load_tier, locks and the action API to decide what is allowed; do not recompute tiers from this value." },
         "load_tier": { "type": "string" },
         "move_mult": { "type": "number", "minimum": 0 },
         "roll_distance_mult": { "type": "number", "minimum": 0 },

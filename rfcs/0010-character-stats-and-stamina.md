@@ -109,7 +109,7 @@ affects:
 負重比 load_ratio    = load_kg / capacity_kg
 ```
 
-重量和上限都換算成整數公克再加總、比較，所以同一組物品不管排列順序如何都落在同一檔，正好在分界上（例如正好 90%）算較輕的那一檔。
+重量和上限都換算成整數公克再加總、比較（每件的 `weight_kg` 照十進位數值四捨五入到公克，半公克進位；0.5005 kg 算 501 g），所以同一組物品不管排列順序如何都落在同一檔，正好在分界上（例如正好 90%）算較輕的那一檔。
 
 裝備與狀態的加減值合計後會套用下限，所以疊加或損壞怎麼組合都不會出現不合理的結果；若計算後仍有非有限值（輸入本身不是有限數字，或有限倍率大到合計溢位），`deriveStats` 會指出欄位並拒絕輸出。下限是：負重上限至少 `carry.min_kg`（上限再低只會讓負重比變高，不會解除超重）、HP 上限是至少 1 的整數（`hp_max_add` 只收整數）、STR／AGI 至少 0、SP 上限至少 1、移速與消耗倍率至少 0（消耗不會變成回補）。
 
@@ -396,7 +396,13 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 
 ```js
 export const hpMax = (L) => Math.round(342 + (L - 1) * 128.356 + Math.pow(L - 1, 1.52) * 5.8);   // CORE_MECHANICS §2（#444）
-const grams = (kg) => Math.round(kg * 1000);   // 重量一律換成整數公克
+// 重量換成整數公克，半公克進位。直接以 kg 比較半公克邊界，避免乘法造成誤判。
+const grams = (kg) => {
+  const scaled = kg * 1000;
+  const whole = Math.floor(scaled);
+  if (!Number.isFinite(scaled) || Math.abs(whole) >= 2 ** 52) return Math.round(scaled);
+  return kg >= (whole + 0.5) / 1000 ? whole + 1 : whole;
+};
 const MIN_DIVISOR_KG = 0.001;                  // 當分母的重量至少 1 g，0 kg 武器不會除以零
 
 export function deriveStats(input, rules) {
