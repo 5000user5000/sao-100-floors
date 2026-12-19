@@ -39,6 +39,7 @@ status: integration_guide
 |S17|採集、配方、生活技能熟練度與使用物品|可用|docs/shared/life-skills/README.md docs/shared/life-skills/life-skills.js#createLifeSkills,createGathering,createRecipes,createProficiency,createItemUse,createInventory|
 |S18|任務或生活技能的解謎小遊戲（1A2B、燈陣、順序記憶、時機條、撬鎖）|可用|docs/shared/puzzles/README.md docs/shared/puzzles/puzzles.js#createPuzzle,loadPuzzle,createBullsCows,createLightsOut,createSequence,createTimingBar,createLockpick,LOCK_TIERS,qualityOf docs/shared/puzzles/puzzle-panel.js#mountPuzzlePanel|
 |S21|第三人稱鏡頭不穿牆、不穿進 Boss|可用|docs/shared/camera/README.md docs/shared/camera/follow-camera.js#createFollowCamera,clearDistance,castShapes,rayBox,rayCapsule,fadeFor|
+|S22|Demo 驗收：固定機位截圖、每視角三角面與繪製次數上限、手機觸控視窗|可用|docs/shared/acceptance/README.md docs/shared/acceptance/example.json docs/shared/acceptance/probe.js scripts/demo_acceptance.py|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -175,6 +176,10 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 ### S18　解謎小遊戲
 任務或生活技能需要解開機關時查 `shared/puzzles/README.md`。可選用，規則與畫面分開。`createPuzzle(type,opts)` 建立 1A2B、燈陣、順序記憶、時機條或撬鎖，`input` 錯誤回傳 `{ok:false,reason}`；時機條的 `quality` 可接 S17 配方品質。上鎖寶箱用 `createLockpick({tier,cycle})`，難度分級見 `LOCK_TIERS`，以 `attempt(angle,timing)` 作答。失敗 N 次後可開放 `hint()` 與 `skip()`，跳過費用只回報，由樓層扣除。存檔用 `toJSON()`、`loadPuzzle()`，#386 定案前不寫入共用存檔。觸控面板 `mountPuzzlePanel` 用 CSS 變數換外觀。執行 `node --test docs/shared/puzzles/tests/`。已有自製解謎的樓層可沿用，不強制遷移。
+
+### S22　Demo 驗收腳本
+
+依 [#487](https://github.com/waterdolphinkiller/sao-100-floors/issues/487) 製作的第一版，可選用，不納入 CI。樓層在場景建好後設 `window.__demo = {renderer, scene, camera, setView?}`，再寫一份機位設定（格式見 `docs/shared/acceptance/example.json`），執行 `python scripts/demo_acceptance.py 設定檔 --channel msedge`。腳本在桌機與手機觸控視窗各拍每個機位，量繪製次數、三角面與貼圖記憶體估計，超過設定上限時結束碼為 1，並輸出 `report.json`、`report.md`。全塔尚無統一上限，數字由樓層自訂並在 PR 說明。驗證 `python scripts/test_demo_acceptance.py`。編號 S17–S21 由其他分支使用，合併順序不同時可能需要重新編號。
 
 ## 3　沿功能查漏，沒有共用程式也要核對資料契約
 
