@@ -2472,8 +2472,8 @@ async function compileOneByOne() {
     const [object, target, cam, lightScene] = jobs[i];
     _progress(`準備材質 ${i + 1}/${jobs.length}`);
     // 同步編譯一個 program 要卡住一幀：潛行動畫播放中先暫停，動畫結束（或略過）再繼續；玩家在輸入 ID 時照常編
-    while (_diving()) await _nextFrame();
-    await _nextFrame();
+    // 等完一幀後再確認一次：動畫可能剛好在這一幀之間開始
+    do { await _nextFrame(); } while (_diving());
     const before = renderer.info.programs.length;
     const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(target);
