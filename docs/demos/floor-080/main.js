@@ -1436,7 +1436,7 @@ function tryLadderInteract() {
 }
 
 // v0.14：觸控裝置的步行模式接上全塔共用觸控 HUD（docs/shared/aincrad-hud，S08 / #421）。
-// 只在步行模式掛載、離開就 destroy；鍵盤照舊由本層處理（F 互動、E 別名），不另外 bindKeyboard，避免同一個鍵觸發兩次。
+// 只在步行模式掛載、離開就 destroy；鍵盤照舊由本層處理（F 互動），不另外 bindKeyboard，避免同一個鍵觸發兩次。
 // 共用模組用動態 import：載入失敗時頁面照常運作，只是沒有觸控按鈕。
 const TOUCH_HUD_ON = (() => {
   const q = new URLSearchParams(location.search).get("touchHud");
@@ -1544,8 +1544,8 @@ addEventListener("keydown", (e) => {
     sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length;
   }
   if (e.code === "Digit3") toggleBroth();
-  // 互動統一用 F（對齊上游共用 HUD 的 world.interact）；E 暫時保留當別名
-  if (e.code === "KeyF" || e.code === "KeyE") tryLadderInteract();
+  // 互動只用 F（RFC-0004 的 world.interact）；E 是 combat.skill（劍技），不拿來互動
+  if (e.code === "KeyF") tryLadderInteract();
 });
 addEventListener("keyup", (e) => { keys[e.code] = false;});
 rebuildDistrictLabels();
