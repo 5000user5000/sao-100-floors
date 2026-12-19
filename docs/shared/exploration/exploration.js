@@ -131,7 +131,8 @@ export function createExploration(options = {}) {
     get saved() { return pending.size === 0; },
     /** 重試保存尚未存妥的紀錄。回傳是否已全部確認寫入；無法保存時有新增就回傳 false。 */
     flush,
-    /** 首次進入某層：只點亮主城（轉移門所在區域）。已有紀錄時不變。 */
+    /** 進入某層時呼叫：把主城（轉移門所在區域）記為親自到訪。主城已記過則不變並回傳 false；
+     *  已有其他紀錄但缺主城（例如舊紀錄）時會補記主城。不會清除或改動其他區域。 */
     enterFloor(floor, hub) { return add(floor, 'visited', hub); },
     /** 親自走進某區域。回傳是否為新紀錄。 */
     visit(floor, zone) { return add(floor, 'visited', zone); },
