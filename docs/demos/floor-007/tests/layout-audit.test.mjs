@@ -224,6 +224,9 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('street trees count 16', STREET_TREES.length === 16, `n=${STREET_TREES.length}`);
   check('street trees off entrance axis', STREET_TREES.every(([x]) => Math.abs(x) >= 8),
     `min|x|=${Math.min(...STREET_TREES.map(([x]) => Math.abs(x))).toFixed(1)}`);
+  // 鬥技場半徑 35.6（看台/石牆）：樹幹＋樹冠不得入場，留邊距 r>40
+  check('street trees outside arena', STREET_TREES.every(([x, z]) => Math.hypot(x, z) > 40),
+    `min r=${Math.min(...STREET_TREES.map(([x, z]) => Math.hypot(x, z))).toFixed(1)}`);
   const near = (pts, d) => Math.min(...STREET_TREES.flatMap(([x, z]) =>
     pts.map(([px, pz]) => Math.hypot(x - px, z - pz)))) > d;
   check('street trees clear of stalls', near(RING_STALLS, 4));
