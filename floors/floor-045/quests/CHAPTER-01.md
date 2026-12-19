@@ -1,4 +1,6 @@
 ---
+world_flags_set:
+  - "flag_f045_dry_street_chapter_01_complete"
 ai_assisted: true
 ai_role: "協助撰寫分章對白、水工機制、任務分支與文件校對"
 human_curator: "@KuoBoss"
