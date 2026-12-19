@@ -8,7 +8,7 @@ import * as S from '../stats-core.js';
 const R = JSON.parse(readFileSync(new URL('../stats-rules.json', import.meta.url), 'utf8'));
 const perms = (a) => a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p]));
 const st = () => ({ sp: 50, delay: 0, exhausted: false, exhausted_t: 0 });
-const sig = (d) => JSON.stringify([d.str, d.agi, d.carry_capacity_kg, d.load_kg, d.load_tier, d.iframe_s, [...d.locks].sort(), d.sp_max, d.attack_speed_mult]);
+const sig = (d) => JSON.stringify(d);
 
 // exact capacity in grams from the same inputs, in integers: 20 kg + 0.15 kg x STR + sum(carry_kg), half-up
 function exactCapG(level, gear) {
@@ -30,6 +30,7 @@ describe('capacity bonuses: the order of the gear list never matters', () => {
       assert.equal(d.load_tier, 'heavy');
       const r = S.spend(st(), 'dodge', d, R);
       assert.ok(r.ok);
+      assert.equal(r.state.sp, 25);
     }
   });
 
@@ -54,6 +55,27 @@ describe('capacity bonuses: the order of the gear list never matters', () => {
       checked += 24;
     }
     assert.equal(checked, 300 * 24);
+  });
+
+  test('bonuses round at the half in original units, including negative halves', () => {
+    const cases = [
+      [1.0004999999999, 1], [1.0005, 1.001],
+      [-1.0005000000001, -1.001], [-1.0005, -1],
+      [0.0004999999999, 0], [0.0005, 0.001],
+      [-0.0005000000001, -0.001], [-0.0005, 0],
+      [-0.0015, -0.001],
+    ];
+    for (const [value, rounded] of cases) {
+      const gear = [{ slot: 'accessory', weight_kg: 0, modifiers: { str: value, agi: value } }];
+      const d = S.deriveStats({ level: 1, gear }, R);
+      const expected = (10000 + Math.round(rounded * 1000)) / 1000;
+      assert.equal(d.str, expected, `STR ${value}`);
+      assert.equal(d.agi, expected, `AGI ${value}`);
+      const carry = S.deriveStats({ level: 1, gear: [
+        { slot: 'accessory', weight_kg: 0, modifiers: { carry_kg: value } },
+      ] }, R).carry_capacity_kg;
+      assert.equal(carry, (21500 + Math.round(rounded * 1000)) / 1000, `carry_kg ${value}`);
+    }
   });
 
   test('STR and AGI totals are exact to a thousandth', () => {

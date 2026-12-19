@@ -413,7 +413,12 @@ export function deriveStats(input, rules) {
   const B = R.attributes;                                   // 升級自動成長（#444），沒有自由配點
   // 合計後的數值在算出的地方就夾限：裝備、狀態、損壞怎麼組合都不會出現負 HP、負上限或會回補的消耗倍率
   // STR／AGI 加成以千分之一點、carry_kg 以公克換成整數再加總，裝備順序不會改變合計
-  const addFixed = (k, per) => mods.reduce((s, o) => s + Math.round(+((o[k] ?? 0) * per).toPrecision(12)), 0);
+  const addFixed = (k, per) => mods.reduce((s, o) => {
+    const x = o[k] ?? 0, scaled = x * per, whole = Math.floor(scaled);
+    // 在原單位比較半值，避免乘法先將接近半值的數字進位。
+    if (!Number.isFinite(scaled) || Math.abs(whole) >= 2 ** 52) return s + Math.round(scaled);
+    return s + (x >= (whole + 0.5) / per ? whole + 1 : whole);
+  }, 0);
   const strMilli = Math.max(0, (B.base_str + Math.floor(B.str_per_level * (level - 1))) * 1000 + addFixed('str', 1000));
   const STR = strMilli / 1000;
   const AGI = Math.max(0, (B.base_agi + Math.floor(B.agi_per_level * (level - 1))) * 1000 + addFixed('agi', 1000)) / 1000;

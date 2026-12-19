@@ -41,7 +41,12 @@ export function deriveStats(input, rules) {
   const add = (k) => mods.reduce((s, o) => s + (o[k] ?? 0), 0);
   // STR / AGI bonuses (thousandths of a point) and carry_kg (grams) are summed as whole numbers, so the order of the
   // gear list can never change a total: 0.10 + 2.05 + 2.15 kg is 4,300 g in any order.
-  const addFixed = (k, per) => mods.reduce((s, o) => s + Math.round(+((o[k] ?? 0) * per).toPrecision(12)), 0);
+  const addFixed = (k, per) => mods.reduce((s, o) => {
+    const x = o[k] ?? 0, scaled = x * per, whole = Math.floor(scaled);
+    // Compare in original units to avoid rounding up to a half during multiplication.
+    if (!Number.isFinite(scaled) || Math.abs(whole) >= 2 ** 52) return s + Math.round(scaled);
+    return s + (x >= (whole + 0.5) / per ? whole + 1 : whole);
+  }, 0);
 
   const B = R.attributes;                                   // grows automatically with level (#444), no free points
   // Totals are clamped where they are made, so no mix of gear, statuses or breakage can produce an impossible value
