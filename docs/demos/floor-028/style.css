@@ -1,6 +1,6 @@
 /* 第 028 層共用樣式：index.html（狼之原）與 boss.html（狼王的大廳）都引用。AI-assisted（Claude），human_curator: @clktease。 */
 html,body{margin:0;height:100%;overflow:hidden;background:#1a1f22;color:#e8ecef;font-family:"Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif}
-#app canvas{display:block;touch-action:none}
+#app canvas{display:block;touch-action:none;position:fixed;inset:0;width:100vw;height:100vh}
 .box{position:absolute;background:rgba(14,18,22,.78);border:1px solid rgba(170,190,200,.28);border-radius:8px;padding:10px 13px;font-size:13px;line-height:1.6;backdrop-filter:blur(3px)}
 b,.gold{color:#ffd27a}
 .badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;background:#b4531b;color:#fff;font-size:11px;vertical-align:2px}
@@ -44,6 +44,8 @@ b,.gold{color:#ffd27a}
 #innCard .note-card:nth-child(odd){transform:rotate(-.6deg)}#innCard .note-card:nth-child(even){transform:rotate(.7deg)}
 #innCard .note-card b{color:#6a2416}#innCard .note-card p{margin:4px 0}#innCard .note-card i{opacity:.7;font-size:12px}
 #innCard .inn-row{text-align:right;margin-top:8px}
+#innCard .trade-row{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}
+#innCard .trade-row small{opacity:.7}
 body.clean #actPrompt{display:none}
 #npcPrompt kbd,#npcTalk kbd{display:inline-block;min-width:18px;padding:1px 5px;border:1px solid rgba(255,255,255,.5);border-radius:4px;font:12px/16px monospace;text-align:center;margin-right:4px}
 #npcTalk{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);width:min(640px,88vw);padding:12px 18px 10px;border-radius:8px;background:rgba(10,14,18,.9);border:1px solid rgba(240,215,154,.35);pointer-events:none}
@@ -54,7 +56,7 @@ body.clean #actPrompt{display:none}
 #scentfog{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .8s,box-shadow .8s}
 #scentfog.track{opacity:1;box-shadow:inset 0 0 120px 40px rgba(214,160,70,.45)}
 #scentfog.hunt{opacity:1;box-shadow:inset 0 0 150px 60px rgba(120,10,10,.6)}
-#lightning{position:absolute;inset:0;background:#f4f8ff;opacity:0;pointer-events:none;mix-blend-mode:screen}
+#lightning{position:absolute;inset:0;background:#f4f8ff;opacity:0;pointer-events:none}
 #hold{position:absolute;left:50%;top:62%;transform:translateX(-50%);width:200px;display:none;text-align:center;font-size:12px}
 #hold .bar{height:8px}#holdFill{height:100%;width:0;background:#9fe6ff}
 .overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,9,12,.55);z-index:10}
@@ -101,11 +103,11 @@ body.clean #actPrompt{display:none}
 .box button.menu{background:#3a2a1c;border-color:#ffae52}
 /* 視角與地點列（參考第 41 層 #places） */
 #viewbar{position:absolute;top:74px;left:50%;transform:translateX(-50%);display:flex;gap:4px;align-items:center;z-index:2;font-family:"Microsoft JhengHei",system-ui,sans-serif}
-#viewbar button{margin:0;padding:6px 12px;border-radius:16px;border:1px solid rgba(255,255,255,.35);background:rgba(14,18,22,.72);color:#e8ecef;font-size:12.5px;cursor:pointer;letter-spacing:.06em}
+#viewbar button{margin:0;padding:6px 8px;white-space:nowrap;border-radius:16px;border:1px solid rgba(255,255,255,.35);background:rgba(14,18,22,.72);color:#e8ecef;font-size:12.5px;cursor:pointer;letter-spacing:.06em}
 #viewbar button:hover{border-color:#ffd27a}
 #viewbar button.on{background:#ffba4f;border-color:#ffd787;color:#2e281d;font-weight:600}
 #viewbar i{width:1px;height:18px;background:rgba(255,255,255,.3);margin:0 6px}
-#viewbar b{color:inherit;opacity:.65;font-size:10px;margin-right:4px}
+#viewbar b{color:inherit;opacity:.65;font-size:10px;margin-right:3px}
 #birdNote{position:absolute;top:110px;left:50%;transform:translateX(-50%);font-size:12px;padding:4px 12px;background:rgba(10,14,18,.7);border-radius:4px;white-space:nowrap}
 body.bird #hud-layer,body.bird #hold,body.bird #fxLayer{visibility:hidden}
 /* ---- 守層 Boss 戰 ---- */
@@ -244,3 +246,32 @@ body.rec #fps,body.rec #controls,body.rec #toast,body.rec #npcTalk,body.rec #loa
 #recTitle b{display:block;font-size:64px;letter-spacing:.18em;font-weight:600}
 #recTitle span{display:block;margin-top:10px;font-size:22px;letter-spacing:.42em;opacity:.85}
 #recTitle i{display:block;margin-top:18px;font-style:normal;font-size:20px;letter-spacing:.2em;opacity:.7}
+
+/* 大地圖（Tab／點小地圖） */
+#bigmap{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
+#bigmap.show{display:flex}
+#bigmap .bm-card{width:min(92vw,1100px);height:min(88vh,860px);display:flex;flex-direction:column;background:rgba(14,18,22,.94);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:10px;box-sizing:border-box;color:#e8ecef;font-family:"Microsoft JhengHei",system-ui,sans-serif}
+#bigmap .bm-head{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+#bigmap .bm-head b{font-size:16px}#bigmap .bm-head span{font-size:12px;opacity:.65;flex:1}
+#bigmap .bm-head button{padding:4px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.35);background:rgba(40,46,52,.9);color:#e8ecef;cursor:pointer}
+#bigmapCanvas{flex:1;width:100%;min-height:0;border-radius:6px;cursor:grab;touch-action:none}
+#bigmap .bm-legend{font-size:11.5px;opacity:.8;margin-top:6px;line-height:1.8}
+#bigmap .bm-legend i{display:inline-block;width:10px;height:10px;margin:0 4px 0 10px;vertical-align:-1px}
+/* 背包頁（選單 B） */
+#window .bag-mats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 10px}
+#window .bag-mat{display:flex;align-items:baseline;gap:6px;padding:7px 10px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:rgba(255,255,255,.04)}
+#window .bag-mat i{width:10px;height:10px;border-radius:50%;flex:none;align-self:center}
+#window .bag-mat span{flex:1}
+#window .bag-mat b{font-size:1.15em}
+#window .bag-mat small,#window .bag-line small,#window .label small{opacity:.7;font-size:.82em;margin-left:4px}
+#window .bag-line{margin:4px 0 10px}
+#window .bag-line b{margin-right:8px}
+#window .bag-chip{font-style:normal;font-size:.8em;padding:2px 9px;border-radius:10px;border:1px solid rgba(0,0,0,.25);opacity:.75;white-space:nowrap}
+#window .bag-chip.on{background:#ffae52;border-color:#d7832a;color:#2a1a0c;opacity:1;font-weight:600}
+
+/* 語言切換（選單 › 設定）：三個並排的小按鈕，目前的語言反白 */
+.row.lang { cursor: default; gap: 10px; }
+.row.lang > span:first-child { white-space: nowrap; }
+.row.lang .langs { display: flex; gap: 6px; }
+.row.lang .langs button { white-space: nowrap; padding: 4px 10px; border-radius: 999px; border: 1px solid #1a86ae55; background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.row.lang .langs button[aria-pressed="true"] { background: #1a86ae; border-color: #1a86ae; color: #fff; }

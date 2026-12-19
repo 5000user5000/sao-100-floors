@@ -36,7 +36,7 @@ export function createPacks(scene, { heightAt }) {
       scene.add(mesh.group);
       wolves.push(w);
     }
-    return { ...cfg, wolves, mode: 'rest', lowTimer: 0, searchA: 0, aggro: 0 };
+    return { ...cfg, wolves, mode: 'rest', lowTimer: 0, searchA: 0, aggro: 0, calmT: 0 };
   });
   let packsHuntAnnounced = false;
   const alive = (w) => w.active && !w.dead;
@@ -111,24 +111,30 @@ export function createPacks(scene, { heightAt }) {
       if (!pack.wolves.some(alive)) { pack.mode = 'rest'; continue; }
       const c = centroid(pack);
       const chasing = pack.mode === 'track' || pack.mode === 'hunt';
+      pack.calmT = Math.max(0, pack.calmT - ctx.dt);
       if (!ctx.playerActive) { if (chasing) pack.mode = 'return'; pack.aggro = 0; continue; }
+      // 試玩回饋（2026-12）：城牆外一段安全距離內狼群不追；追丟或被甩回城後，這群狼要休息一陣子才會再循跡
+      if (ctx.safe) {
+        if (chasing || pack.mode === 'surge') { pack.mode = 'return'; pack.calmT = CHOSEN.packCalmS; if (chasing) events.push({ type: 'safe', pack }); }
+        pack.aggro = 0; pack.lowTimer = 0; continue;
+      }
       if (pack.aggro > 0) pack.aggro = Math.max(0, pack.aggro - ctx.dt / CHOSEN.aggroS);
-      if (!chasing && shouldStartTracking(ctx.scent, ctx.player, c, ctx.wind)) {
+      if (!chasing && (pack.calmT <= 0 || pack.aggro > 0) && shouldStartTracking(ctx.scent, ctx.player, c, ctx.wind)) {
         pack.mode = level === 2 ? 'hunt' : 'track'; pack.lowTimer = 0;
         events.push({ type: 'track', pack });
         pack.wolves.forEach((w) => { if (alive(w)) w.howl = w.leader ? 1.6 : 0; });
       } else if (chasing) {
         if (ctx.scent < DESIGN.trackThreshold && pack.aggro <= 0) {
           pack.lowTimer += ctx.dt;
-          if (pack.lowTimer >= DESIGN.loseTrackS) { pack.mode = 'return'; pack.lowTimer = 0; events.push({ type: 'lost', pack }); }
+          if (pack.lowTimer >= DESIGN.loseTrackS) { pack.mode = 'return'; pack.lowTimer = 0; pack.calmT = CHOSEN.packCalmS; events.push({ type: 'lost', pack }); }
         } else {
           pack.lowTimer = 0;
           if (level === 2 && pack.mode === 'track') pack.mode = 'hunt';
           if (level < 2 && pack.mode === 'hunt') pack.mode = 'track';
         }
-      } else if (ctx.surge && pack.mode !== 'surge') {
-        pack.mode = 'surge'; events.push({ type: 'surge', pack });
-      } else if (!ctx.surge && pack.mode === 'surge') {
+      } else if (ctx.surge && pack.mode !== 'surge' && pack.calmT <= 0 && Math.hypot(px - pack.den[0], pz - pack.den[1]) <= CHOSEN.surgeRangeM) {
+        pack.mode = 'surge'; events.push({ type: 'surge', pack });   // 出巢潮只找巢附近（surgeRangeM 內）的人
+      } else if (pack.mode === 'surge' && (!ctx.surge || Math.hypot(px - pack.den[0], pz - pack.den[1]) > CHOSEN.surgeRangeM + 30)) {
         pack.mode = 'return';
       }
       // 雨停出巢潮：+50% 的兩隻出巢
