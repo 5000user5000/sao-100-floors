@@ -12,7 +12,7 @@ Tower-wide character stat logic: attributes, carry load, attack speed, stamina, 
 |---|---|
 | `stats-core.js` | Main module: `hpMax`, `deriveStats`, `moveSpeed`, `actionCost`, `explainAction`, `canAct`, `spend`, `staminaTick`, `skillTiming`, `zeroPolicy`, `applyWear`, `repairItem`, `damageMultFromDurability`, `armsBlastWear` |
 | `legacy.js` | `fromLegacy()`: lets an existing floor keep its own numbers and adopt the module step by step (see "Existing floors" below) |
-| `stats-core.d.ts`, `legacy.d.ts` | Hand-written type declarations, picked up automatically by editors and TypeScript. `tests/types-sync.test.mjs` checks they match the module exports |
+| `stats-core.d.ts`, `legacy.d.ts` | Hand-written type declarations, picked up automatically by editors and TypeScript. `tests/types-sync.test.mjs` checks they match the module exports; CI also compiles both with `tsc --strict` (command under "Changing numbers") |
 | `stats-rules.json` | **Generated, do not edit.** Built from [`systems/stats/stats-rules.yaml`](../../../systems/stats/stats-rules.yaml) |
 | `tests/*.test.mjs` | `node:test` suites: `stats-core` (pinned numbers), `actions` (action ids, status locks, guard-break timing, the frame that empties SP, broken weapons), `invariants` (rules that hold whatever the constants are, on seeded random inputs), `legacy` (frame-by-frame against the old floor code), `rules-sync` (JSON matches YAML), `types-sync` |
 
@@ -26,6 +26,7 @@ python scripts/build_stats_rules.py          # validate the YAML (stats.schema.j
 python scripts/build_stats_rules.py --check  # check only: fails if the JSON is missing or stale
 python scripts/test_build_stats_rules.py -v
 node --test "docs/shared/stats/tests/*.test.mjs"   # a directory argument does not work; pass the quoted glob
+npx --yes --package typescript@7.1.2 tsc --noEmit --strict --module nodenext --moduleResolution nodenext --target es2022 docs/shared/stats/stats-core.d.ts docs/shared/stats/legacy.d.ts   # after editing a .d.ts (CI runs it too)
 ```
 
 `_source.sha256` in the JSON is the hash of the YAML (line endings normalised to LF). If you forget to rebuild, both the Python `--check` and the Node `rules-sync.test.mjs` fail.
@@ -60,6 +61,17 @@ const { item, cost_col } = repairItem(weapon, rules);
 ```
 
 `spend()` and `actionCost()` take one-off actions only (`SPEND_ACTIONS`: `attack`, `heavy_attack`, `skill`, `guard`, `just_parry`, `dodge`, `backstep`, `jump`); sprint and climb drain per second through `staminaTick()`; `move`, `item`, `crystal` and `voice` cost no SP. Any other id throws, so SP never becomes NaN. `explainAction()` and `canAct()` take all 14 ids (`ACTION_IDS`); refusal reasons are `locked` (load tier or a status; a guard lock also locks `just_parry`), `exhausted`, `no_sp` and `not_enough_sp`.
+
+**Preview at 0 SP** (`explainAction()` always matches what the following `spend()` / `staminaTick()` does; `tests/actions.test.mjs` checks every action id):
+
+| Action | Exhaustion on (default): 0 SP means exhausted | Exhaustion off (`exhaustion: false`, legacy floors) |
+|---|---|---|
+| dodge, backstep, sword skill, sprint, climb | no, `exhausted` | one-off actions no (`no_sp`); sprint and climb still go (the old mode never stopped at 0 SP) |
+| attack, heavy attack, jump, just parry | no, `no_sp` | no, `no_sp` |
+| guard | yes, and it becomes a Guard Break | yes (no exhaustion, so no Guard Break) |
+| move, item, crystal, voice | yes (unless a status locks them) | yes |
+
+**Bad input always throws and never refunds SP**: `ctx.weapon_kg` and `ctx.raw_damage` must be finite and >= 0, `ctx.hits` an integer >= 1 (only the fields the action reads are checked; omitted ones keep their defaults). `staminaTick()` needs a finite `dt` >= 0 in seconds; 0 is a paused frame. A large `dt` is not capped: it drains or regenerates the full amount (still between 0 and the SP max). Whether to cap `dt` (say at 0.1 s) after a tab switch is the floor's game loop's choice.
 
 Start `stamina` at `{ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 }`. A floor's own gauges (cold, tide and so on) stay in the floor's code; when one triggers, add its status ID to `statuses` and call `deriveStats()` again.
 

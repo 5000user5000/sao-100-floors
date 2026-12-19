@@ -68,9 +68,6 @@ export interface Item {
   modifiers?: Modifiers;
   /** Stack size when carried (pack items). Default 1. */
   qty?: number;
-  /** Set by applyWear() when durability reaches 0. */
-  shattered?: boolean;
-  broken?: boolean;
   [key: string]: unknown;
 }
 
@@ -219,6 +216,7 @@ export interface StaminaState {
 
 export type ClimbMode = 'move' | 'hold';
 
+/** Only the fields an action uses are checked; a bad value throws (weight and damage: finite, >= 0; hits: integer >= 1). */
 export interface ActionContext {
   weapon_kg?: number;
   hits?: number;
@@ -301,6 +299,7 @@ export declare function canAct(state: StaminaState, action: ActionId, d: Derived
   ctx?: ActionCheckContext): boolean;
 export declare function spend(state: StaminaState, action: SpendActionId, d: DerivedStats, rules: StatsRules,
   ctx?: ActionContext): { ok: boolean; state: StaminaState };
+/** dt in seconds: finite and >= 0 (0 is allowed), else it throws. Large dt is not capped here. */
 export declare function staminaTick(state: StaminaState, dt: number, input: StaminaInput, d: DerivedStats,
   rules: StatsRules): StaminaState;
 export declare function skillTiming(skill: SkillTimingInput, d: Pick<DerivedStats, 'attack_speed_mult' | 'post_motion_add_ms'>,

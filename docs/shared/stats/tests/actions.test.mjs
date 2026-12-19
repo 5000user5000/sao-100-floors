@@ -283,3 +283,73 @@ describe('broken main-hand weapon', () => {
     assert.equal(fixed.weapon_str_required, whole.weapon_str_required);
   });
 });
+
+describe('preview contract at 0 SP (explainAction agrees with what spend / staminaTick then do)', () => {
+  // exhaustion on: SP 0 normally comes with exhausted; exhaustion off (legacy floors): SP 0, never exhausted
+  const modes = [
+    ['exhaustion on, exhausted', R, { sp: 0, delay: 0, exhausted: true, exhausted_t: 2 }],
+    ['exhaustion on, not yet flagged', R, { sp: 0, delay: 0, exhausted: false, exhausted_t: 0 }],
+    ['exhaustion off', { ...R, stamina: { ...R.stamina, exhaustion: false } }, { sp: 0, delay: 0, exhausted: false, exhausted_t: 0 }],
+  ];
+  const ctx = { weapon_kg: 1.4, hits: 2, raw_damage: 20 };
+  for (const [name, rules, st] of modes) {
+    const d = S.deriveStats({ level: 1 }, rules);
+    for (const a of S.ACTION_IDS) {
+      test(`${name}: ${a}`, () => {
+        const e = S.explainAction(st, a, d, rules, { ...ctx, climbing: 'move' });
+        if (S.SPEND_ACTIONS.includes(a)) {
+          assert.equal(S.spend(st, a, d, rules, ctx).ok, e.ok);
+          if (a !== 'guard') assert.equal(e.ok, false);                       // a paid action never starts at 0 SP
+          else assert.equal(e.ok, true);                                      // a guard at 0 SP is a Guard Break
+        } else if (a === 'sprint' || a === 'climb') {
+          const input = a === 'sprint' ? { sprinting: true } : { climbing: 'move' };
+          const next = S.staminaTick(st, 1 / 60, input, d, rules);
+          assert.equal(Boolean(a === 'sprint' ? next.sprinting : next.climbing), e.ok);
+        } else {
+          assert.equal(e.ok, true);                                           // move, item, crystal, voice cost nothing
+        }
+      });
+    }
+  }
+
+  test('reason at 0 SP while exhausted: exhausted for what the exhausted status locks, no_sp for other paid actions', () => {
+    const [, rules, st] = modes[0];
+    const d = S.deriveStats({ level: 1 }, rules);
+    for (const a of ['dodge', 'backstep', 'skill', 'sprint', 'climb']) assert.equal(S.explainAction(st, a, d, rules).reason, 'exhausted', a);
+    for (const a of ['attack', 'heavy_attack', 'jump', 'just_parry']) assert.equal(S.explainAction(st, a, d, rules, ctx).reason, 'no_sp', a);
+  });
+});
+
+describe('bad inputs never refund or poison SP', () => {
+  const d = lv1();
+  const st = Object.freeze(fresh(d, 50));
+  for (const [a, c] of [['attack', { weapon_kg: -10 }], ['heavy_attack', { weapon_kg: NaN }], ['skill', { hits: -5 }], ['skill', { hits: 0 }],
+    ['skill', { hits: 1.5 }], ['guard', { raw_damage: -10000 }], ['guard', { raw_damage: Infinity }]]) {
+    test(`${a} ${JSON.stringify(c)} throws and leaves the state alone`, () => {
+      assert.throws(() => S.spend(st, a, d, R, c), /ctx\./);
+      assert.throws(() => S.explainAction(st, a, d, R, c), /ctx\./);
+      assert.equal(st.sp, 50);
+    });
+  }
+
+  test('omitted fields keep their defaults; just parry still refunds 10', () => {
+    near(S.spend(st, 'attack', d, R).state.sp, 50 - 2 * d.sp_cost_mult);
+    near(S.spend(st, 'skill', d, R).state.sp, 50 - 9 * d.sp_cost_mult);
+    near(S.spend(st, 'just_parry', d, R).state.sp, 60);
+    assert.equal(S.spend(st, 'attack', d, R, { weapon_kg: 0 }).ok, true);
+  });
+
+  test('staminaTick: dt must be finite and >= 0; 0 is a paused frame', () => {
+    for (const dt of [NaN, -1, Infinity, -Infinity]) assert.throws(() => S.staminaTick(st, dt, { sprinting: true }, d, R), /dt/, String(dt));
+    assert.equal(S.staminaTick(st, 0, { sprinting: true }, d, R).sp, 50);
+    near(S.staminaTick(st, 1 / 60, { sprinting: true }, d, R).sp, 50 - 8 * d.sp_cost_mult / 60);
+  });
+
+  test('a large dt is not capped but stays in range', () => {
+    const next = S.staminaTick(st, 3600, { sprinting: true }, d, R);
+    assert.equal(next.sp, 0);
+    assert.equal(next.exhausted, true);
+    const rested = S.staminaTick({ ...st, sp: 1 }, 3600, {}, d, R);
+    assert.ok(rested.sp <= d.sp_max && Number.isFinite(rested.sp));
+  });
+});

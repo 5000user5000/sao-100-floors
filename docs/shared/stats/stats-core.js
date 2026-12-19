@@ -97,6 +97,7 @@ export function actionCost(action, d, rules, ctx = {}) {
     throw new Error(`actionCost: unsupported action '${action}' (one-off actions only: ${SPEND_ACTIONS.join(', ')}; sprint and climb drain through staminaTick)`);
   }
   const C = rules.stamina.costs;
+  checkCtx(action, ctx);
   const base = {
     dodge: C.dodge, backstep: C.backstep, jump: C.jump,
     attack: C.attack_base + C.attack_per_kg * (ctx.weapon_kg || 0),
@@ -110,6 +111,15 @@ export function actionCost(action, d, rules, ctx = {}) {
   return cost;
 }
 
+// validate only the ctx fields this action reads, so a bad value can never turn a cost into a refund
+function checkCtx(action, ctx) {
+  const bad = (k, v, why) => { throw new Error(`actionCost: ctx.${k} = ${v} for '${action}' (${why})`); };
+  const nonNeg = (k) => { const v = ctx[k]; if (v != null && !(Number.isFinite(v) && v >= 0)) bad(k, v, 'must be a finite number >= 0'); };
+  if (action === 'attack' || action === 'heavy_attack') nonNeg('weapon_kg');
+  if (action === 'guard') nonNeg('raw_damage');
+  if (action === 'skill' && ctx.hits != null && !(Number.isInteger(ctx.hits) && ctx.hits >= 1)) bad('hits', ctx.hits, 'must be an integer >= 1');
+}
+
 const exhaustedLocks = (rules) => rules.status_effects.find((e) => e.id === 'exhausted')?.locks ?? [];
 // a just parry is a timed guard: whatever locks guard also locks just_parry
 const lockedBy = (action, locks) => locks.includes(action) || (action === 'just_parry' && locks.includes('guard'));
@@ -118,7 +128,9 @@ const lockedBy = (action, locks) => locks.includes(action) || (action === 'just_
 // returns { ok, action, reason, cost, sp_before, sp_after, guard_break }
 //   reason: null | 'locked' (gear load or a status) | 'exhausted' | 'no_sp' | 'not_enough_sp' (rules.stamina.require_full_cost)
 //   cost / sp_after: for SPEND_ACTIONS only (null otherwise); sp_after is what spend() would leave.
-//   sprint and climb also report cost_per_s (ctx.in_combat, ctx.climbing 'move' | 'hold'); they need SP > 0 to start.
+//   sprint and climb also report cost_per_s (ctx.in_combat, ctx.climbing 'move' | 'hold') and answer what staminaTick()
+//   would let through on the next frame: with exhaustion on, a paid one needs SP > 0 (at 0 SP the character is exhausted,
+//   so the reason is normally 'exhausted'); with rules.stamina.exhaustion === false (legacy floors) 0 SP does not stop them.
 export function explainAction(state, action, d, rules, ctx = {}) {
   if (!ACTION_IDS.includes(action)) throw new Error(`explainAction: unknown action '${action}' (${ACTION_IDS.join(', ')})`);
   if (!Number.isFinite(state.sp)) throw new Error('explainAction: state.sp is not a finite number');
@@ -134,7 +146,7 @@ export function explainAction(state, action, d, rules, ctx = {}) {
   if (locked) return fail('locked');
   if (exLocked) return fail('exhausted');
   if (!SPEND_ACTIONS.includes(action)) {
-    if ((action === 'sprint' || action === 'climb') && out.cost_per_s > 0 && state.sp <= 0) return fail('no_sp');
+    if ((action === 'sprint' || action === 'climb') && out.cost_per_s > 0 && state.sp <= 0 && S.exhaustion !== false) return fail('no_sp');
     return { ...out, ok: true };
   }
   const cost = actionCost(action, d, rules, ctx);
@@ -182,6 +194,8 @@ export function staminaTick(state, dt, input, d, rules) {
   const S = rules.stamina;
   let { sp, delay, exhausted, exhausted_t } = state;
   if (!Number.isFinite(sp)) throw new Error('staminaTick: state.sp is not a finite number');
+  // dt = 0 is allowed (paused frame). Large dt is not capped: capping after a tab switch is the floor loop's choice.
+  if (!(Number.isFinite(dt) && dt >= 0)) throw new Error(`staminaTick: dt = ${dt} (must be a finite number of seconds >= 0)`);
   const climbing = input.climbing && !exhausted && !d.locks.includes('climb') ? input.climbing : false;
   // standing still (anything that locks move, e.g. fear_stun) is not sprinting and costs no SP
   const sprinting = !climbing && input.sprinting && !exhausted && !d.locks.includes('sprint') && !d.locks.includes('move');

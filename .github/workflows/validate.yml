@@ -100,3 +100,5 @@ jobs:
         run: python scripts/validate_item_stats.py
       - name: Test the shared stats module
         run: node --test "docs/shared/stats/tests/*.test.mjs"
+      - name: Type-check the stats declarations (strict)
+        run: npx --yes --package typescript@7.1.2 tsc --noEmit --strict --module nodenext --moduleResolution nodenext --target es2022 docs/shared/stats/stats-core.d.ts docs/shared/stats/legacy.d.ts

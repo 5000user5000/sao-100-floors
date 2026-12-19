@@ -376,9 +376,9 @@ floor_modifiers:                   # 只給該層程式讀的數字，共用模�
 | `deriveStats({ level, gear, statuses, needs }, rules)` | 算出 HP 上限、負重與負重等級、移速、閃避無敵秒數、SP 上限與回復、消耗倍率、攻速倍率、武器 STR 需求、被鎖定的動作 |
 | `moveSpeed(mode, derived, rules, { terrain_mult, base })` | 移動速度（m/s）：`base_speed` × `move_mult` × 地形係數；疾跑被鎖住時退回跑步 |
 | `actionCost(action, derived, rules, ctx)` | 單一動作的 SP 消耗；只收一次性動作（`SPEND_ACTIONS`：攻擊、重擊、劍技、格擋、精準彈反、閃避、後撤、跳躍），其他 ID 直接報錯，SP 不會變成 NaN |
-| `explainAction(state, action, derived, rules, ctx)`、`canAct(…)` | 判斷某個動作現在能不能做：拒絕原因（被鎖、力竭、沒有 SP）、消耗、做完剩多少 SP、會不會破防；收全部 14 種動作 ID，HUD 和 `spend()` 用同一套判定 |
+| `explainAction(state, action, derived, rules, ctx)`、`canAct(…)` | 判斷某個動作現在能不能做：拒絕原因（被鎖、力竭、沒有 SP）、消耗、做完剩多少 SP、會不會破防；收全部 14 種動作 ID，HUD 和 `spend()` 用同一套判定。SP 為 0 時的答案一定等於接著 `spend()`／`staminaTick()` 的結果（關閉力竭的舊模式下，疾跑和攀爬在 0 SP 照舊可以）；負重量、負傷害、非正整數段數直接報錯，不會變成回補 |
 | `spend(state, action, derived, rules, ctx)` | 扣體力，處理力竭與破防，回傳新狀態；只收一次性動作 |
-| `staminaTick(state, dt, { sprinting, guarding, in_combat, climbing }, derived, rules)` | 每幀更新體力；非戰鬥疾跑的消耗讀 `sprint_out_of_combat_per_s`（常數表沒有這個值時直接報錯）；攀爬時扣 `climb_per_s`／`climb_hold_per_s`，不能攀爬時回傳 `climbing: false`；回傳的 `climbing`／`sprinting` 是這一幀結算後實際允許的動作 |
+| `staminaTick(state, dt, { sprinting, guarding, in_combat, climbing }, derived, rules)` | 每幀更新體力；非戰鬥疾跑的消耗讀 `sprint_out_of_combat_per_s`（常數表沒有這個值時直接報錯）；攀爬時扣 `climb_per_s`／`climb_hold_per_s`，不能攀爬時回傳 `climbing: false`；回傳的 `climbing`／`sprinting` 是這一幀結算後實際允許的動作；`dt` 必須是 ≥ 0 的有限秒數，否則報錯 |
 | `skillTiming(skill, derived, rules)` | 攻速倍率介面：作者寫的前搖與收招 → 縮放後的時間 |
 | `zeroPolicy(rules, { mode, zero_policy })` | 耐久歸零時的處理：探索模式（預設）可修、鐵人模式碎裂 |
 | `applyWear(item, event, rules, { mode, zero_policy })`、`damageMultFromDurability(item, rules)` | 耐久磨損與低耐久傷害倍率（`indestructible` 物品不磨損，倍率恆為 1） |

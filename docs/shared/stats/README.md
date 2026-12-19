@@ -13,7 +13,7 @@ English: [README.en.md](README.en.md)
 | `stats-core.js` | 主模組：`hpMax`、`deriveStats`、`moveSpeed`、`actionCost`、`explainAction`、`canAct`、`spend`、`staminaTick`、`skillTiming`、`zeroPolicy`、`applyWear`、`repairItem`、`damageMultFromDurability`、`armsBlastWear` |
 | `legacy.js` | `fromLegacy()`：讓既有樓層保留自己的數字、一步一步接入（見下面「既有樓層怎麼接」） |
 | `stats-rules.json` | **自動產生，不要手改**。來源是 [`systems/stats/stats-rules.yaml`](../../../systems/stats/stats-rules.yaml) |
-| `stats-core.d.ts`、`legacy.d.ts` | 型別宣告（手寫；編輯器與 TypeScript 會自動讀取）。`tests/types-sync.test.mjs` 檢查宣告和模組的匯出一致 |
+| `stats-core.d.ts`、`legacy.d.ts` | 型別宣告（手寫；編輯器與 TypeScript 會自動讀取）。`tests/types-sync.test.mjs` 檢查宣告和模組的匯出一致；CI 另用 `tsc --strict` 編譯兩份宣告檔（指令見「改數字」） |
 | `tests/*.test.mjs` | `node:test` 測試：`stats-core`（固定數字）、`actions`（動作 ID、狀態鎖定、破防計時、體力耗盡那一幀、損壞武器）、`invariants`（不論數字怎麼調都成立的規則，用固定種子的亂數輸入）、`legacy`（逐幀對照舊程式）、`rules-sync`（JSON 與 YAML 同步）、`types-sync` |
 
 ## 改數字
@@ -26,6 +26,7 @@ python scripts/build_stats_rules.py          # 驗證 YAML（stats.schema.json�
 python scripts/build_stats_rules.py --check  # 只檢查：JSON 不存在或過期時失敗
 python scripts/test_build_stats_rules.py -v
 node --test "docs/shared/stats/tests/*.test.mjs"   # 目錄參數不能用，要給加引號的 glob
+npx --yes --package typescript@7.1.2 tsc --noEmit --strict --module nodenext --moduleResolution nodenext --target es2022 docs/shared/stats/stats-core.d.ts docs/shared/stats/legacy.d.ts   # 改了 .d.ts 時（CI 也會跑）
 ```
 
 JSON 裡的 `_source.sha256` 是 YAML 的雜湊（換行統一成 LF）。忘了重建時，Python 的 `--check` 和 Node 的 `rules-sync.test.mjs` 都會失敗。
@@ -60,6 +61,17 @@ const { item, cost_col } = repairItem(weapon, rules);
 ```
 
 `spend()`／`actionCost()` 只收一次性動作（`SPEND_ACTIONS`：`attack`、`heavy_attack`、`skill`、`guard`、`just_parry`、`dodge`、`backstep`、`jump`）；疾跑和攀爬每秒扣，交給 `staminaTick()`；`move`、`item`、`crystal`、`voice` 不扣 SP。傳其他 ID 會丟錯，SP 不會變成 NaN。`explainAction()`／`canAct()` 收全部 14 種動作 ID（`ACTION_IDS`），拒絕原因是 `locked`（負重或狀態鎖住；鎖格擋也會鎖精準彈反）、`exhausted`、`no_sp`、`not_enough_sp`。
+
+**SP 為 0 時的預覽**（`explainAction()` 的答案一定等於接著呼叫 `spend()`／`staminaTick()` 的結果，`tests/actions.test.mjs` 對每個動作 ID 逐一比對）：
+
+| 動作 | 開啟力竭（預設）：SP 0 時已力竭 | 關閉力竭（`exhaustion: false`，舊樓層） |
+|---|---|---|
+| 閃避、後撤、劍技、疾跑、攀爬 | 不行，`exhausted` | 一次性動作不行（`no_sp`）；疾跑、攀爬照舊可以（舊模式 0 SP 不會停） |
+| 攻擊、重擊、跳躍、精準彈反 | 不行，`no_sp` | 不行，`no_sp` |
+| 格擋 | 可以，擋下後破防 | 可以（沒有力竭，所以不破防） |
+| 移動、道具、結晶、說話 | 可以（沒有被狀態鎖住時） | 可以 |
+
+**不合理的輸入一律丟錯，不會回補 SP**：`ctx.weapon_kg`、`ctx.raw_damage` 要是 ≥ 0 的有限數字，`ctx.hits` 要是 ≥ 1 的整數（只檢查該動作會用到的欄位，省略時照預設）；`staminaTick()` 的 `dt` 要是 ≥ 0 的有限秒數，0 代表暫停的那一幀。太大的 `dt` 不會被截斷，會照實扣或回復（結果仍在 0 到 SP 上限之間）；分頁切回時要不要把 `dt` 限在例如 0.1 秒，由樓層的遊戲迴圈決定。
 
 `stamina` 的初始值是 `{ sp: d.sp_max, delay: 0, exhausted: false, exhausted_t: 0 }`。樓層自己的量表（寒害、潮位等）留在樓層程式，觸發時把狀態 ID 加進 `statuses` 再呼叫一次 `deriveStats()`。
 
