@@ -212,9 +212,40 @@ test('localStorage 被禁用（getter 丟 SecurityError）時仍可建立，只�
     assert.ok(map.warning);
     assert.equal(map.visit(F, 'a'), true);
     assert.equal(map.canTravel(F, 'a'), true);
-    assert.equal(map.unsaved, 0);
+    assert.equal(map.persistent, false);
+    assert.equal(map.unsaved, 1);                       // 沒存到：不可判為已保存
+    assert.equal(map.saved, false);
+    assert.equal(map.flush(), false);
     assert.equal(createExploration({ storage: null }).warning, '');   // 顯式 null 不讀 localStorage
   } finally {
     if (desc) Object.defineProperty(globalThis, 'localStorage', desc); else delete globalThis.localStorage;
   }
+});
+
+test('只存在記憶體或唯讀時：購圖照常生效，但不判為已保存', () => {
+  for (const map of [createExploration({ storage: null }), createExploration({ storage: memory(), readOnly: true })]) {
+    assert.equal(map.flush(), true);                    // 尚無新增：沒有待存
+    assert.equal(map.chart(F, ['a']), true);
+    assert.equal(map.level(F, 'a'), 'charted');
+    assert.equal(map.persistent, false);
+    assert.equal(map.unsaved, 1);
+    assert.equal(map.saved, false);
+    assert.equal(map.flush(), false);
+  }
+});
+
+test('暫時寫入失敗後重試成功：判為已保存', () => {
+  const storage = memory();
+  const map = createExploration({ storage });
+  const setItem = storage.setItem;
+  storage.setItem = () => { throw new Error('QuotaExceededError'); };
+  map.chart(F, ['a']);
+  assert.equal(map.persistent, true);
+  assert.equal(map.saved, false);
+  assert.equal(map.flush(), false);
+  storage.setItem = setItem;
+  assert.equal(map.flush(), true);
+  assert.equal(map.saved, true);
+  assert.equal(map.unsaved, 0);
+  assert.deepEqual(createExploration({ storage }).known(F).charted, ['a']);
 });

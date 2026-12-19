@@ -85,12 +85,14 @@ export function createExploration(options = {}) {
   const listeners = new Set();
   const has = (floor, kind, id) => Boolean(floors[checkFloor(floor)]?.[kind].has(id));
 
-  // 已記在記憶體、但尚未存妥的鍵。寫入失敗時留在這裡，下次任何新增或 flush() 時再試。
+  // 已記在記憶體、但尚未存妥的鍵。寫入失敗或無法保存（只存在記憶體、唯讀、紀錄損壞）時都留在這裡，
+  // 因此 unsaved 不會在沒存到時歸零；可寫時下次任何新增或 flush() 會再試。
   const pending = new Set();
   const writable = () => !readOnly && storage && status !== 'unusable';
   // 只新增自己的鍵，不讀也不改寫其他紀錄。每筆寫成功才從 pending 移除；中途失敗時其餘留待重試。
   function flush() {
-    if (!writable() || !pending.size) return !pending.size;
+    if (!pending.size) return true;
+    if (!writable()) return false;
     try {
       if (storage.getItem(key) === null) storage.setItem(key, JSON.stringify({ version: VERSION }));
       for (const name of [...pending]) { storage.setItem(name, '1'); pending.delete(name); }
@@ -112,7 +114,7 @@ export function createExploration(options = {}) {
     if (!fresh.length) { flush(); return false; }
     floors[floorKey] = record;
     for (const id of fresh) record[kind].add(id);
-    if (writable()) for (const id of fresh) pending.add(`${key}/${floorKey}/${kind}/${id}`);
+    for (const id of fresh) pending.add(`${key}/${floorKey}/${kind}/${id}`);
     flush();
     for (const fn of listeners) fn({ floor, kind, ids: fresh });
     return true;
@@ -121,9 +123,13 @@ export function createExploration(options = {}) {
   return {
     get status() { return status; },
     get warning() { return warning; },
-    /** 已在記憶體、尚未存妥的筆數。0 代表全部已保存（或本來就不保存）。商店交付請以此判斷。 */
+    /** 是否有可寫的儲存空間（false：只存在記憶體、唯讀或紀錄損壞，重開會遺失本次新增）。 */
+    get persistent() { return Boolean(writable()); },
+    /** 已在記憶體、尚未確認寫入的筆數。無法保存時新增的紀錄也算在內，不會歸零。 */
     get unsaved() { return pending.size; },
-    /** 重試保存尚未存妥的紀錄。回傳是否已全部存妥。 */
+    /** 本次新增是否全部確認寫入。商店交付請以此（或 flush() 的回傳值）判斷。 */
+    get saved() { return pending.size === 0; },
+    /** 重試保存尚未存妥的紀錄。回傳是否已全部確認寫入；無法保存時有新增就回傳 false。 */
     flush,
     /** 首次進入某層：只點亮主城（轉移門所在區域）。已有紀錄時不變。 */
     enterFloor(floor, hub) { return add(floor, 'visited', hub); },

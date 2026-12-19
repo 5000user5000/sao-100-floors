@@ -35,9 +35,20 @@ const off = map.onChange(({floor, kind, ids}) => redraw());
 | `.enterFloor(floor, hub)`、`.visit(floor, zone)`、`.walk(floor, route)`、`.chart(floor, zones)` | 新增紀錄，回傳是否有新的 |
 | `.level(floor, zone)`、`.walked(floor, route)`、`.canTravel(floor, zone)`、`.known(floor)` | 查詢 |
 | `.status`、`.warning` | `empty`／`ok`／`unusable`；無法讀寫時給玩家看的說明 |
-| `.unsaved`、`.flush()` | 已在記憶體但尚未存妥的筆數；`flush()` 重試保存，回傳是否全部存妥。之後任何新增也會順便重試 |
+| `.persistent` | 是否有可寫的儲存空間；`false` 代表只存在記憶體（停用儲存、傳 `null`、唯讀或紀錄損壞），重開會遺失本次新增 |
+| `.unsaved`、`.saved`、`.flush()` | 尚未確認寫入的筆數（無法保存時新增的紀錄也算，不會歸零）；`saved` 即 `unsaved === 0`；`flush()` 重試保存，回傳是否全部確認寫入，無法保存時有新增就回傳 `false`。之後任何新增也會順便重試 |
 | `.onChange(fn)`、`.exportJSON()` | 通知與匯出 |
 | `STORAGE_KEY`、`VERSION` | `aincrad-exploration.v1`、`1` |
+
+### 商店交付（購圖）
+
+只有確認寫入後才算交付完成；沒存到就不扣款或可退款：
+
+```js
+map.chart(24, ['reed-shore']);
+if (map.flush()) completePurchase();          // 已確認寫入
+else showWarning(map.warning || '地圖未能保存，本次不收費'); // 可稍後再 flush() 重試
+```
 
 ## 存檔安全
 
@@ -45,7 +56,7 @@ const off = map.onChange(({floor, kind, ids}) => redraw());
 - 毀損、未知版本或任何一筆鍵名不合規（樓層限 `001`–`100`、種類限三種、ID 規則同上、值須為 `'1'`）：`status` 為 `unusable`，保留原值、之後所有操作都不寫入，本次進度只在記憶體。
 - 批次（如 `chart(floor, [...])`）先驗證整批，任一筆不合法就丟錯，記憶體、存檔與通知都不變。
 - 寫入中途失敗（如容量滿）時，記憶體與通知照常更新，未寫成功的筆留在 `unsaved`，恢復可寫後 `flush()` 或下一次新增會補寫。
-- 未傳 `storage` 時才讀 `globalThis.localStorage`；瀏覽器停用儲存空間而丟錯時，改為只存在記憶體並給 `warning`。顯式傳 `null` 同樣只存在記憶體。
+- 未傳 `storage` 時才讀 `globalThis.localStorage`；瀏覽器停用儲存空間而丟錯時，改為只存在記憶體並給 `warning`。顯式傳 `null` 同樣只存在記憶體。這些情況下 `persistent` 為 `false`、新增的紀錄計入 `unsaved`、`flush()` 回傳 `false`，不會被誤判為已保存。
 - 只寫自己的鍵，不碰 `sao_save_state` 與各層鍵。#386 的共用存檔定案後，可把 `exportJSON()` 的內容放進共用存檔的對應欄位，或傳入相容的 `storage` 轉接。
 - 測試請傳隔離的 `storage` 或 `readOnly:true`。
 
