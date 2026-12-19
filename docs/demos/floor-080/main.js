@@ -1447,7 +1447,8 @@ addEventListener("keydown", (e) => {
     sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length;
   }
   if (e.code === "Digit3") toggleBroth();
-  if (e.code === "KeyE") tryLadderInteract();
+  // 互動統一用 F（對齊上游共用 HUD 的 world.interact）；E 暫時保留當別名
+  if (e.code === "KeyF" || e.code === "KeyE") tryLadderInteract();
 });
 addEventListener("keyup", (e) => { keys[e.code] = false;});
 rebuildDistrictLabels();
@@ -1955,10 +1956,10 @@ renderer.setAnimationLoop((now) => {
     const nearLadder = Math.hypot(mx - bl.ladderX, my - bl.ladderY) <= 10.0 && mz > -5;
     const inBlind = zInfo.id === bl.subId;
     if (nearLadder) {
-      setText(interactPrompt, `按 [E] 沿 15 m 維修爬梯下探「${bl.name}」室內`);
+      setText(interactPrompt, `按 [F] 沿 15 m 維修爬梯下探「${bl.name}」室內`);
       setShown(interactPrompt, "block");
     } else if (inBlind) {
-      setText(interactPrompt, "按 [E] 沿維修爬梯返回「星穹觀測懸橋」");
+      setText(interactPrompt, "按 [F] 沿維修爬梯返回「星穹觀測懸橋」");
       setShown(interactPrompt, "block");
     } else if (Math.hypot(mx - 0.0, my - (-1218.0)) <= 4.0) {
       setText(interactPrompt, "未完名冊青銅鉚釘名板（懸橋盡頭）");
