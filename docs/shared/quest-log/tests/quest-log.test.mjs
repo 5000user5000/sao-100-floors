@@ -11,7 +11,7 @@ function memory(initial = {}) {
 const quests = defineQuests(floor024Quests);
 const Q = [24, 'board-shoelace'];
 
-test('第 24 層範例：照順序完成，不能跳過步驟', () => {
+test('第 24 層範例：照順序完成，不能跳過步驟', async () => {
   const log = createQuestLog({ quests, storage: memory() });
   assert.equal(log.state(...Q), 'unknown');
   assert.equal(log.accept(...Q).ok, true);
@@ -20,7 +20,7 @@ test('第 24 層範例：照順序完成，不能跳過步驟', () => {
   assert.equal(log.state(...Q), 'ready');
 });
 
-test('中途重開能繼續，交貨後重進只顯示已領獎、不重複領獎', () => {
+test('中途重開能繼續，交貨後重進只顯示已領獎、不重複領獎', async () => {
   const storage = memory();
   const a = createQuestLog({ quests, storage });
   a.accept(...Q);
@@ -29,34 +29,34 @@ test('中途重開能繼續，交貨後重進只顯示已領獎、不重複領�
   assert.equal(b.next(...Q).id, 'mark-nails');
   b.advance(...Q, 'mark-nails');
   b.advance(...Q, 'deliver-harbor');
-  assert.equal(b.claim(...Q).id, 'item_f024_board_copy_shoelace');
-  assert.equal(b.claim(...Q), null);                            // 連按
+  assert.equal((await b.claim(...Q)).id, 'item_f024_board_copy_shoelace');
+  assert.equal(await b.claim(...Q), null);                            // 連按
   const c = createQuestLog({ quests, storage });               // 重進
   assert.equal(c.state(...Q), 'done');
-  assert.equal(c.claim(...Q), null);
+  assert.equal(await c.claim(...Q), null);
   assert.deepEqual(c.entries().map(e => e.state), ['done']);
 });
 
-test('兩個分頁交錯：舊分頁不會把已領獎蓋回未領', () => {
+test('兩個分頁交錯：舊分頁不會把已領獎蓋回未領', async () => {
   const storage = memory();
   const a = createQuestLog({ quests, storage }), b = createQuestLog({ quests, storage });
   a.accept(...Q); for (const s of ['accept-at-board', 'mark-nails', 'deliver-harbor']) a.advance(...Q, s);
-  assert.ok(a.claim(...Q));
+  assert.ok(await a.claim(...Q));
   b.accept(...Q);                                               // b 的記憶體裡還是未接
   assert.equal(createQuestLog({ quests, storage }).state(...Q), 'done');
 });
 
-test('寫入失敗時不給獎勵，下次仍可領', () => {
+test('寫入失敗時不給獎勵，下次仍可領', async () => {
   const storage = memory();
   const log = createQuestLog({ quests, storage });
   log.accept(...Q); for (const s of ['accept-at-board', 'mark-nails', 'deliver-harbor']) log.advance(...Q, s);
   storage.setItem = () => { throw new Error('quota'); };
-  assert.equal(log.claim(...Q), null);
+  assert.equal(await log.claim(...Q), null);
   assert.equal(log.state(...Q), 'ready');
   assert.ok(log.warning);
 });
 
-test('不同樓層的同名任務不衝突', () => {
+test('不同樓層的同名任務不衝突', async () => {
   const both = defineQuests([
     { floor: 24, id: 'lost-net', title: '補網', steps: [{ id: 'find' }] },
     { floor: 25, id: 'lost-net', title: '另一張網', steps: [{ id: 'find' }, { id: 'return' }] },
@@ -68,7 +68,7 @@ test('不同樓層的同名任務不衝突', () => {
   assert.throws(() => defineQuests([{ floor: 24, id: 'x', steps: [{ id: 'a' }] }, { floor: 24, id: 'x', steps: [{ id: 'a' }] }]));
 });
 
-test('跨層任務：甲層接、乙層取件、甲層交貨；缺跨層旗標時列出待確認欄位', () => {
+test('跨層任務：甲層接、乙層取件、甲層交貨；缺跨層旗標時列出待確認欄位', async () => {
   const cross = defineQuests([{
     floor: 10, id: 'caravan-seed', title: '商隊的種子',
     steps: [
@@ -86,13 +86,13 @@ test('跨層任務：甲層接、乙層取件、甲層交貨；缺跨層旗標�
   world.flag_f010_caravan_seed_to_f011 = true;
   assert.equal(log.advance(10, 'caravan-seed', 'pick-up').ok, true);
   assert.equal(log.advance(10, 'caravan-seed', 'deliver').ok, true);
-  assert.deepEqual(log.claim(10, 'caravan-seed'), { id: 'col_500' });
+  assert.deepEqual(await log.claim(10, 'caravan-seed'), { id: 'col_500' });
   assert.deepEqual(log.unknownFlags(10, 'caravan-seed'), []);
 });
 
-test('前置旗標未成立不能接；毀損存檔保留原值；readOnly 不寫', () => {
+test('前置旗標未成立不能接；毀損存檔保留原值；readOnly 不寫', async () => {
   const gated = defineQuests([{ floor: 24, id: 'after-duel', requires: ['flag_f024_duel_won'], steps: [{ id: 'talk' }] }]);
-  const log = createQuestLog({ quests: gated, storage: null, flags: f => (f === 'flag_f024_duel_won' ? false : undefined) });
+  const log = createQuestLog({ quests: gated, memoryOnly: true, flags: f => (f === 'flag_f024_duel_won' ? false : undefined) });
   assert.deepEqual(log.accept(24, 'after-duel'), { ok: false, missing: [] });
   const raw = '{broken';
   const bad = memory({ [STORAGE_KEY]: raw });
@@ -103,4 +103,86 @@ test('前置旗標未成立不能接；毀損存檔保留原值；readOnly 不�
   const ro = memory();
   createQuestLog({ quests, storage: ro, readOnly: true }).accept(...Q);
   assert.equal(ro.writes.length, 0);
+});
+
+const finish = log => { log.accept(...Q); for (const s of ['accept-at-board', 'mark-nails', 'deliver-harbor']) log.advance(...Q, s); };
+
+test('兩個實例先後領取：只有一份獎勵，另一方 null，重開仍為 done', async () => {
+  const storage = memory();
+  const a = createQuestLog({ quests, storage });
+  finish(a);
+  const b = createQuestLog({ quests, storage });               // 兩邊都讀到 ready
+  assert.equal(b.state(...Q), 'ready');
+  assert.ok(await a.claim(...Q));
+  assert.equal(await b.claim(...Q), null);
+  assert.equal(b.state(...Q), 'done');
+  assert.equal(createQuestLog({ quests, storage }).state(...Q), 'done');
+});
+
+test('兩個實例交錯競爭：同時領取只有一方成功', async () => {
+  const storage = memory();
+  const a = createQuestLog({ quests, storage });
+  finish(a);
+  const b = createQuestLog({ quests, storage });
+  const results = await Promise.all([a.claim(...Q), b.claim(...Q), a.claim(...Q), b.claim(...Q)]);
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(results.filter(r => r === null).length, 3);
+  assert.equal(createQuestLog({ quests, storage }).state(...Q), 'done');
+});
+
+test('交錯競爭（互斥區段內讓出執行權）仍只有一份獎勵', async () => {
+  const storage = memory();
+  let chain = Promise.resolve();
+  const lock = (name, fn) => { const run = chain.then(async () => { await new Promise(r => setTimeout(r, 1)); return fn(); }); chain = run.catch(() => {}); return run; };
+  const a = createQuestLog({ quests, storage, lock });
+  finish(a);
+  const b = createQuestLog({ quests, storage, lock });
+  const [ra, rb] = await Promise.all([b.claim(...Q), a.claim(...Q)]);
+  assert.equal([ra, rb].filter(Boolean).length, 1);
+});
+
+for (const [name, raw] of [['損壞 JSON', '{broken'], ['未知版本', JSON.stringify({ version: 99, quests: {} })], ['quests 為陣列', JSON.stringify({ version: 1, quests: [] })]]) {
+  test(`正常模式下${name}：保留原值、警告、不發獎`, async () => {
+    const storage = memory({ [STORAGE_KEY]: raw });
+    const log = createQuestLog({ quests, storage });
+    assert.equal(log.status, 'unusable');
+    finish(log);
+    assert.equal(await log.claim(...Q), null);
+    assert.ok(log.warning);
+    assert.equal(storage.data.get(STORAGE_KEY), raw);
+    assert.equal(storage.writes.length, 0);
+  });
+}
+
+test('領獎時存檔被改成損壞內容：保留原值、警告、不發獎', async () => {
+  const storage = memory();
+  const log = createQuestLog({ quests, storage });
+  finish(log);
+  storage.data.set(STORAGE_KEY, '{broken');
+  assert.equal(await log.claim(...Q), null);
+  assert.ok(log.warning);
+  assert.equal(storage.data.get(STORAGE_KEY), '{broken');
+});
+
+test('寫入失敗：原存檔不變、不發獎', async () => {
+  const storage = memory();
+  const log = createQuestLog({ quests, storage });
+  finish(log);
+  const before = storage.data.get(STORAGE_KEY);
+  storage.setItem = () => { throw new Error('quota'); };
+  assert.equal(await log.claim(...Q), null);
+  assert.equal(storage.data.get(STORAGE_KEY), before);
+  assert.ok(log.warning);
+});
+
+test('沒有 storage 且未指定 memoryOnly：不發獎；明確 memoryOnly 才在記憶體內發獎一次', async () => {
+  const none = createQuestLog({ quests, storage: null });
+  finish(none);
+  assert.equal(none.status, 'unusable');
+  assert.equal(await none.claim(...Q), null);
+  const mem = createQuestLog({ quests, memoryOnly: true });
+  finish(mem);
+  assert.equal(mem.status, 'memory');
+  assert.ok(await mem.claim(...Q));
+  assert.equal(await mem.claim(...Q), null);
 });

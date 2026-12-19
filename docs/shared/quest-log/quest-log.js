@@ -41,26 +41,47 @@ export function defineQuests(list) {
 
 function parse(raw) {
   const data = JSON.parse(raw);
-  if (data?.version !== VERSION || typeof data.quests !== 'object' || data.quests === null) throw new Error('unknown version');
+  if (data?.version !== VERSION || typeof data.quests !== 'object' || data.quests === null || Array.isArray(data.quests)) throw new Error('unknown version');
   for (const [key, r] of Object.entries(data.quests)) {
     if (!/^f\d{3}:[a-z0-9][a-z0-9_.-]{0,63}$/.test(key) || !Number.isInteger(r?.done) || r.done < 0 || typeof r.claimed !== 'boolean') throw new Error('bad record');
   }
   return data.quests;
 }
 
+// 同一頁內的互斥：沒有 Web Locks 時使用（例如 Node 測試）。以存檔鍵分組。
+const chains = new Map();
+function localLock(name, fn) {
+  const prev = chains.get(name) ?? Promise.resolve();
+  const run = prev.then(fn, fn);
+  const tail = run.catch(() => {});
+  chains.set(name, tail);
+  tail.then(() => { if (chains.get(name) === tail) chains.delete(name); });
+  return run;
+}
+const defaultLock = (name, fn) => globalThis.navigator?.locks?.request
+  ? globalThis.navigator.locks.request(name, () => fn())
+  : localLock(name, fn);
+
 /**
  * @param {object} options
  * @param {Map} options.quests defineQuests() 的結果
  * @param {(flag:string) => boolean|string|number|undefined} [options.flags] 讀世界旗標；讀不到回傳 undefined
- * @param {{getItem, setItem}|null} [options.storage] 預設 localStorage；null 只存在記憶體
+ * @param {{getItem, setItem}|null} [options.storage] 預設 localStorage
+ * @param {boolean} [options.memoryOnly] 明確的記憶體測試模式：不讀寫存檔，領獎只在本實例內防重複
  * @param {string} [options.key]
  * @param {boolean} [options.readOnly]
+ * @param {(name:string, fn:() => any) => Promise<any>} [options.lock] 跨分頁互斥；預設 navigator.locks，沒有時用同頁互斥
  */
-export function createQuestLog({ quests, flags = () => undefined, storage = globalThis.localStorage ?? null, key = STORAGE_KEY, readOnly = false }) {
+export function createQuestLog({ quests, flags = () => undefined, storage = globalThis.localStorage ?? null, memoryOnly = false, key = STORAGE_KEY, readOnly = false, lock = defaultLock }) {
   let records = {}, status = 'empty', warning = '';
-  const read = () => { const raw = storage ? storage.getItem(key) : null; return raw == null ? null : parse(raw); };
-  try { const found = read(); if (found) { records = found; status = 'ok'; } }
-  catch { status = 'unusable'; warning = '任務紀錄無法讀取，本次進度不會保存'; }
+  const persistent = !memoryOnly;
+  const read = () => { const raw = storage.getItem(key); return raw == null ? null : parse(raw); };
+  if (memoryOnly) status = 'memory';
+  else if (!storage) { status = 'unusable'; warning = '沒有可用的存檔，本次進度不會保存，也不會發獎'; }
+  else {
+    try { const found = read(); if (found) { records = found; status = 'ok'; } }
+    catch { status = 'unusable'; warning = '任務紀錄無法讀取，已保留原檔；本次進度不會保存，也不會發獎'; }
+  }
 
   const quest = (floor, id) => {
     const q = quests.get(keyOf(floor, id));
@@ -69,11 +90,11 @@ export function createQuestLog({ quests, flags = () => undefined, storage = glob
   };
   // 合併：接取、步驟數、領獎都只會前進。
   const merge = (a, b) => ({ done: Math.max(a?.done ?? 0, b?.done ?? 0), claimed: Boolean(a?.claimed || b?.claimed) });
+  const absorb = latest => { for (const [k, r] of Object.entries(latest)) records[k] = merge(records[k], r); };
   function save() {
-    if (readOnly || !storage || status === 'unusable') return true;
+    if (readOnly || !persistent || status === 'unusable') return true;
     try {
-      const latest = read() ?? {};
-      for (const [k, r] of Object.entries(latest)) records[k] = merge(records[k], r);
+      absorb(read() ?? {});
       storage.setItem(key, JSON.stringify({ version: VERSION, quests: records }));
       status = 'ok';
       return true;
@@ -120,16 +141,32 @@ export function createQuestLog({ quests, flags = () => undefined, storage = glob
       return { ok: true, missing: [] };
     },
     /**
-     * 領獎：只有 'ready' 才給，先寫入「已領」再回傳獎勵；寫入失敗不給，避免重讀後再領一次。
-     * 回傳獎勵物件或 null。
+     * 領獎（非同步）：在互斥區段內讀最新存檔、確認未領、寫入「已領」，只有成功翻轉的呼叫拿到獎勵。
+     * 存檔不可用（毀損、未知版本、寫入失敗、沒有 storage）或 readOnly 時保留原值、設 warning、回傳 null。
+     * 回傳 Promise<獎勵物件|null>。
      */
-    claim(floor, id) {
+    async claim(floor, id) {
       const q = quest(floor, id), k = keyOf(floor, id);
-      if (api.state(floor, id) !== 'ready') return null;
-      const before = records[k];
-      records[k] = { ...before, claimed: true };
-      if (!save()) { records[k] = before; return null; }
-      return q.reward ?? {};
+      if (!persistent) {
+        if (api.state(floor, id) !== 'ready') return null;
+        records[k] = { ...records[k], claimed: true };
+        return q.reward ?? {};
+      }
+      if (readOnly || status === 'unusable') { warning ||= '任務紀錄無法保存，不發獎'; return null; }
+      return lock(`${key}:claim`, () => {
+        let latest;
+        try { latest = read() ?? {}; }
+        catch { status = 'unusable'; warning = '任務紀錄無法讀取，已保留原檔，不發獎'; return null; }
+        absorb(latest);
+        const r = records[k];
+        if (!r || r.claimed || r.done < q.steps.length) return null;
+        const next = { ...records, [k]: { ...r, claimed: true } };
+        try { storage.setItem(key, JSON.stringify({ version: VERSION, quests: next })); }
+        catch { warning = '本次任務紀錄未保存，不發獎'; return null; }
+        records = next;
+        status = 'ok';
+        return q.reward ?? {};
+      });
     },
     /** 這個任務還沒走完的步驟裡，讀不到的旗標（待確認欄位）。 */
     unknownFlags(floor, id) {
