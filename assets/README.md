@@ -126,6 +126,13 @@
 
 <!-- SHARED_3D_LIBRARY_V2_END -->
 
+### 1.9 ❄️ 聖誕冬日 3D 素材包 v1.0（46 件暖冬與節慶 `.glb`，第 1～100 層皆可直接複用！）
+- **貢獻者**：`Km`（第 90 層《蒼穹迴廊》層主）
+- **授權與 AI 協作**：`CC BY-SA 4.0`（非營利同人原創資產；經 Tripo Studio H3.5 AI 輔助生成，並經人工四方向審校、Blender 5.3 `1e-5` 接縫焊接／減面、碰撞殼／`LOD1` 製作與 WebGL 實機驗收）
+- **目錄與規格**：[`docs/shared/winter-christmas-pack/`](../docs/shared/winter-christmas-pack/README.md)（共 `19.77 MB`，**`0 Draco / 0 Meshopt` + `EXT_texture_webp`**，單檔 `81.6 KB – 1.79 MB`，原生 `GLTFLoader` 免解碼器直載；各樓層 `docs/demos/floor-XXX/` 請直接以相對路徑 `../../shared/winter-christmas-pack/...` 引用，嚴禁重複複製）
+- **包含分類**：跨街迎賓松枝拱門（附 `_col.glb`）、花環燈柱、大雪人、雙人／貨運雪橇（6 件）｜4 款覆雪聖誕松林含 `LOD1`（保留 `bushy_lod1`/`wide_lod1` 2K WebP 不降質）與紅果冬青灌木／花槽（14 件）｜6 色條紋市集木攤（6 件）｜歐式街燈、火盆與積雪堆（11 件）｜八角涼亭與長椅亭（附 `_col.glb`）、長椅、牛奶籃、郵筒、A 字招牌、指路燈牌（9 件）
+- **下載包**：[網頁即用版 `f090-winter-christmas-pack-v1-web-ready.zip`](https://github.com/tommykm/sao-100-floors/releases/download/winter-christmas-pack-v1.0/f090-winter-christmas-pack-v1-web-ready.zip)（`16.37 MB` ZIP）｜[UE5・Unity・Godot 原始 2K 母檔包 `f090-winter-christmas-pack-v1-raw-2k-masters.zip`](https://github.com/tommykm/sao-100-floors/releases/download/winter-christmas-pack-v1.0/f090-winter-christmas-pack-v1-raw-2k-masters.zip)（39 件，`175.99 MB` ZIP）｜[Release 頁面](https://github.com/tommykm/sao-100-floors/releases/tag/winter-christmas-pack-v1.0)
+
 ### 2. 真實攝影掃描 PBR 材質套件（6 套 18 張 1K WebP）＋ 1K 晴空 HDRI
 - **來源與授權**：**Poly Haven (`CC0 1.0 Public Domain`)** — 完整出處見 [`docs/demos/floor-001/textures/pbr/CREDITS_CC0.json`](../docs/demos/floor-001/textures/pbr/CREDITS_CC0.json)
 - **目錄**：`docs/demos/floor-001/textures/pbr/`（在你的 `docs/demos/floor-XXX/` 用 `../floor-001/textures/pbr/` 引用）

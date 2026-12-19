@@ -965,3 +965,22 @@ shared_avatar_library_v1:
       emotes: ["SitBench", "SitGround", "LeanWall", "LeanRail", "ArmsCrossed", "TalkPoint", "Wave", "KneelInspect", "Victory", "OpenSystemMenu", "HandoverItem", "BlacksmithHammer", "InspectChestOpen", "BrowseNoticeBoard", "GrassNap", "FishCastReel", "EatSnack", "CheerApplaud", "ShiverCold"]
     floors_usable: ["001-100"]
     license: "MIT / CC BY-SA 4.0"
+
+shared_asset_packs:
+  - id: winter_christmas_pack_v1
+    name: "聖誕冬日 3D 素材包 v1.0（Winter & Christmas 3D Pack）"
+    path: "docs/shared/winter-christmas-pack/"
+    relative_from_demo: "../../shared/winter-christmas-pack/"
+    documentation: "docs/shared/winter-christmas-pack/README.md"
+    contributor: "Km (Floor 090)"
+    file_count: 46
+    total_size_mb: 19.77
+    compression: "None (0 Draco / 0 Meshopt; EXT_texture_webp embedded)"
+    max_single_file_mb: 1.79
+    license: "CC BY-SA 4.0 (original non-commercial fan creation)"
+    ai_disclosure: "Tripo Studio H3.5 assisted generation; manual 4-view orientation audit, Blender 5.3 1e-5 UV seam welding, decimation, hollow _col.glb & LOD1 authoring, WebGL verified"
+    release_url: "https://github.com/tommykm/sao-100-floors/releases/tag/winter-christmas-pack-v1.0"
+    web_ready_zip_url: "https://github.com/tommykm/sao-100-floors/releases/download/winter-christmas-pack-v1.0/f090-winter-christmas-pack-v1-web-ready.zip"
+    raw_masters_zip_url: "https://github.com/tommykm/sao-100-floors/releases/download/winter-christmas-pack-v1.0/f090-winter-christmas-pack-v1-raw-2k-masters.zip"
+    notes: "Pre-released ahead of Floor 090 so Floors 001-100 can reuse winter/festive assets immediately without duplicating binaries. Raw 2K masters (39 GLBs) hosted on GitHub Releases."
+    floors_usable: ["001-100"]
