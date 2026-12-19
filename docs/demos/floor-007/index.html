@@ -259,6 +259,14 @@
   #casinoBackdrop{top:calc(64px + env(safe-area-inset-top))!important}
   /* 介面收起：只留展開鈕，賠率/機關列/狀態一併收，狀態記住 */
   body.ui-collapsed #topCapsule>*:not(#capCollapse){display:none!important}
+  /* 地圖/效能/收起只留圖標，移到膠囊右邊（收起鈕仍在最右）：點擊區 >=44px 寬 */
+  #topCapsule .cap-icon{min-width:44px;padding-left:8px;padding-right:8px;font-size:16px;line-height:1;text-align:center}
+  @media(max-width:640px){#topCapsule .cap-icon{min-height:44px}
+    /* 手機膠囊改兩行靠右：圖標鈕在右邊不被橫滑藏起，狀態/龍戰 HUD 讓位 */
+    #topCapsule{flex-wrap:wrap;justify-content:flex-end;overflow-x:visible;border-radius:24px;row-gap:3px}
+    #status{top:calc(106px + env(safe-area-inset-top))}
+    #bossHud{top:calc(106px + env(safe-area-inset-top))}
+    #guideArrow{top:calc(112px + env(safe-area-inset-top))}}
   #guideArrow{display:none;position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:13;align-items:center;gap:8px;color:#fff;background:rgba(20,44,54,.82);border:1px solid rgba(255,209,102,.75);border-radius:999px;padding:7px 14px;font-size:14px;font-weight:700;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.28)}
   #guideArrow.show{display:flex}
   #guideArrow .ga-arrow{display:inline-block;color:#ffd166;font-size:18px;line-height:1;transition:transform .12s linear}
@@ -392,9 +400,9 @@
       ['[data-view="bird"]', '🦅 鳥瞰', '🦅 Bird view'], ['[data-view="vip"]', '🏟️ 看台', '🏟️ Stands'],
       // 03 鐵盤視角已移除；步行/淨景/賭場與頂部膠囊重複，合併為單列（見 #topCapsule）。
       ['#capWalk', '🚶 步行', '🚶 Walk'],
-      ['#capMap', '🗺️ 地圖', '🗺️ Map'], // 賠率入口併入看台：點看台跳出賠率介面，頂部不另設賠率鈕
+      ['#capMap', '🗺️', '🗺️'], // 地圖只留圖標放膠囊右邊；賠率入口併入看台，頂部不另設賠率鈕
       ['#capClean', '✨ 淨景', '✨ Clean'], ['#capBoss', '🐉 龍戰', '🐉 Dragon fight'],
-      ['#capCasino', '🎰 賭場', '🎰 Casino'], ['#capPerf', '📊 效能', '📊 Perf'],
+      ['#capCasino', '🎰 賭場', '🎰 Casino'], ['#capPerf', '📊', '📊'], // 效能只留圖標放膠囊右邊
       ['#bossEnter h2', '🐉 龍戰', '🐉 Dragon fight'], ['#bossEnterNote', '選戰場：看台有觀眾助威，塔頂無觀眾、水霧噴發、水溝燙腳。', 'Pick the arena: stands with a crowd, or the tower top — no crowd, mist bursts, scalding moat.'],
       ['#bossEnterEasy', '🏟️ 看台・EASY', '🏟️ Stands · EASY'], ['#bossEnterHard', '🗼 塔頂・HARD', '🗼 Tower top · HARD'], ['#bossEnterCancel', '取消', 'Cancel'],
       ['#cleanExit', '✨ 離開淨景', '✨ Exit clean view'], ['#interactBtn', '💬 互動', '💬 Interact'], ['#jumpBtn', '⬆️ 跳', '⬆️ Jump'],
@@ -425,6 +433,15 @@
       if (ml) { const zh = Object.keys(STAGE).find((k) => k === ml.textContent || STAGE[k] === ml.textContent); if (zh) ml.textContent = lang === 'en' ? STAGE[zh] : zh; }
       menu.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
       for (const [sel, zh, en] of STATIC) { const el = document.querySelector(sel); if (el) el.textContent = lang === 'en' ? en : zh; }
+      // 圖標鈕無文字：名稱走 aria-label/title，中英同步
+      for (const [sel, zh, en, zhT, enT] of [['#capMap', '地圖', 'Map', '地圖（M）', 'Map (M)'], ['#capPerf', '效能', 'Performance', '效能檢查（P）', 'Performance check (P)']]) {
+        const el = document.querySelector(sel); if (el) { el.setAttribute('aria-label', lang === 'en' ? en : zh); el.title = lang === 'en' ? enT : zhT; }
+      }
+      // 收起鈕只留 ▾/▸ 圖標：aria-label/title 依收起狀態中英同步，不寫回可見文字
+      const capCollapseEl = document.querySelector('#capCollapse');
+      if (capCollapseEl) { const on = document.body.classList.contains('ui-collapsed');
+        const label = lang === 'en' ? (on ? 'Expand interface' : 'Collapse interface') : (on ? '展開介面' : '收起介面');
+        capCollapseEl.setAttribute('aria-label', label); capCollapseEl.title = label; }
       const status = document.getElementById('status');
       if (status && (status.textContent === 'LINK START 待命' || status.textContent === 'LINK START standby'))
         status.textContent = lang === 'en' ? 'LINK START standby' : 'LINK START 待命';
@@ -472,7 +489,7 @@
   <h1>🏟️ 第 7 層：常夏賭場與怪物鬥技場</h1>
   <p>沃爾普塔圓形鬥技場（戰鬥面 Ø42m，機制原型）。拖曳旋轉、滾輪縮放；上方切視角，下方切賽事機關。程序化幾何＋Canvas 貼圖，不新增大型模型或圖片。</p>
 </section>
-<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 鳥瞰</button><button data-view="vip">🏟️ 看台</button><button id="capWalk">🚶 步行</button><button id="capMap">🗺️ 地圖</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capPerf" aria-pressed="false" title="效能檢查（P）">📊 效能</button><button id="capSound" aria-label="聲音開關">🔊</button><button id="capCollapse" aria-expanded="true" title="收起介面">▾ 收起</button></div>
+<div id="topCapsule" aria-label="主選單"><button data-view="bird" class="active">🦅 鳥瞰</button><button data-view="vip">🏟️ 看台</button><button id="capWalk">🚶 步行</button><button id="capClean">✨ 淨景</button><button id="capBoss">🐉 龍戰</button><button id="capSound" aria-label="聲音開關">🔊</button><button id="capMap" class="cap-icon" aria-label="地圖" title="地圖（M）">🗺️</button><button id="capPerf" class="cap-icon" aria-pressed="false" aria-label="效能" title="效能檢查（P）">📊</button><button id="capCollapse" class="cap-icon" aria-expanded="true" aria-label="收起介面" title="收起介面">▾</button></div>
 <button id="capCasino">🎰 賭場</button>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
@@ -1258,7 +1275,7 @@ document.querySelector('#capWalk').onclick=()=>setExplore(!explore.on);
 document.querySelector('#capMap').onclick=()=>mapUI.toggle();
 document.querySelector('#capClean').onclick=()=>document.body.classList.add('clean');
 { const capCollapseEl=document.querySelector('#capCollapse');
-  const setUiCollapsed=(on)=>{document.body.classList.toggle('ui-collapsed',on);capCollapseEl.textContent=on?'▸ 展開':'▾ 收起';capCollapseEl.setAttribute('aria-expanded',String(!on));try{localStorage.setItem('f007_ui_collapsed',on?'1':'0');}catch{}};
+  const setUiCollapsed=(on)=>{document.body.classList.toggle('ui-collapsed',on);capCollapseEl.textContent=on?'▸':'▾';capCollapseEl.setAttribute('aria-expanded',String(!on));const label=window.__F007_MENU__?.lang==='en'?(on?'Expand interface':'Collapse interface'):(on?'展開介面':'收起介面');capCollapseEl.setAttribute('aria-label',label);capCollapseEl.title=label;try{localStorage.setItem('f007_ui_collapsed',on?'1':'0');}catch{}};
   capCollapseEl.onclick=()=>setUiCollapsed(!document.body.classList.contains('ui-collapsed'));
   try{ if(localStorage.getItem('f007_ui_collapsed')==='1') setUiCollapsed(true); }catch{} }
 // 效能檢查開關（學 TST）：P 鍵／膠囊「效能」鈕／?perf=1；主選單開啟時 keydown 已被選單攔截，不會誤觸。
