@@ -281,8 +281,9 @@ hdri_environments_cc0:
     usage: "Real 360° sunlit European sky IBL via Three.js RGBELoader + PMREMGenerator"
 
 shared_3d_library_v2:
-  # 40 cross-floor .glb models + WebP previews (35 added 2026-12-15, Reedshade Wolf added 2026-12-17, four Floor 024 monsters added 2026-12-18)
-  # Except for the four Floor 024 monsters, every .glb embeds full-color sRGB BaseColor + Normal + MetallicRoughness (WebP) + EXT_meshopt_compression.
+  # 45 cross-floor .glb models + WebP previews (35 added 2026-12-15, Reedshade Wolf added 2026-12-17, four Floor 024 monsters added 2026-12-18,
+  # three anime-stylized heroes and two weapon sets added 2026-12-18)
+  # Except for the four Floor 024 monsters and the five hero/arms entries (art_style: anime-stylized), every .glb embeds full-color sRGB BaseColor + Normal + MetallicRoughness (WebP) + EXT_meshopt_compression.
   base_path: "docs/shared/models/"
   relative_from_demo: "../../shared/models/"
   catalog_readme: "docs/shared/models/README.md"
@@ -343,6 +344,101 @@ shared_3d_library_v2:
       target_height_m: 1.35
       textures: "JPEG"
       animations: ["idle", "sneak", "run", "taunt", "strike", "throw", "hit", "flee", "death"]
+      floors_usable: ["024"]
+      license: "CC BY-SA 4.0"
+    - id: hero_kirito
+      category: "players"
+      name: "桐人"
+      path: "docs/shared/models/players/hero_kirito.glb"
+      relative_from_demo: "../../shared/models/players/hero_kirito.glb"
+      pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/players/hero_kirito.glb"
+      low_detail_path: "docs/shared/models/players/hero_kirito_low.glb"
+      preview_image: "docs/shared/models/previews/hero_kirito.webp"
+      design_sheet: "docs/shared/models/previews/hero_kirito_sheet.webp"
+      size_kb: 1486
+      triangles: 32223
+      low_detail_triangles: 11528
+      joints: 46
+      target_height_m: 1.74
+      textures: "WebP (BaseColor 2048px, Normal 1024px, MetallicRoughness 1024px; low detail all 1024px)"
+      compression: "none"
+      art_style: "anime-stylized"
+      animations: []
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: hero_asuna
+      category: "players"
+      name: "亞絲娜"
+      path: "docs/shared/models/players/hero_asuna.glb"
+      relative_from_demo: "../../shared/models/players/hero_asuna.glb"
+      pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/players/hero_asuna.glb"
+      low_detail_path: "docs/shared/models/players/hero_asuna_low.glb"
+      preview_image: "docs/shared/models/previews/hero_asuna.webp"
+      design_sheet: "docs/shared/models/previews/hero_asuna_sheet.webp"
+      size_kb: 1344
+      triangles: 30623
+      low_detail_triangles: 12493
+      joints: 55
+      target_height_m: 1.64
+      textures: "WebP (BaseColor 2048px, Normal 1024px, MetallicRoughness 1024px; low detail all 1024px)"
+      compression: "none"
+      art_style: "anime-stylized"
+      animations: []
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: hero_yuuki
+      category: "players"
+      name: "優希"
+      path: "docs/shared/models/players/hero_yuuki.glb"
+      relative_from_demo: "../../shared/models/players/hero_yuuki.glb"
+      pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/players/hero_yuuki.glb"
+      low_detail_path: "docs/shared/models/players/hero_yuuki_low.glb"
+      preview_image: "docs/shared/models/previews/hero_yuuki.webp"
+      design_sheet: "docs/shared/models/previews/hero_yuuki_sheet.webp"
+      size_kb: 1389
+      triangles: 31209
+      low_detail_triangles: 12935
+      joints: 55
+      target_height_m: 1.65
+      textures: "WebP (BaseColor 2048px, Normal 1024px, MetallicRoughness 1024px; low detail all 1024px)"
+      compression: "none"
+      art_style: "anime-stylized"
+      canon_note: "跨篇致敬：取材自 Mother's Rosario（ALO 新生艾恩葛朗特第 24 層）的絕劍優紀，為第 24 層選用造型；與艾恩葛朗特正史（SAO 2022–2024）時間線區隔，不代表她出現在原版浮游城。"
+      animations: []
+      floors_usable: ["024"]
+      license: "CC BY-SA 4.0"
+    - id: arms
+      category: "weapons"
+      name: "桐人與亞絲娜武器組"
+      path: "docs/shared/models/weapons/arms.glb"
+      relative_from_demo: "../../shared/models/weapons/arms.glb"
+      pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/weapons/arms.glb"
+      preview_image: "docs/shared/models/previews/arms.webp"
+      size_kb: 136
+      triangles: 3096
+      joints: 0
+      target_height_m: 1.2
+      textures: "none (vertex colors COLOR_0 x material baseColorFactor, no image textures)"
+      compression: "none"
+      art_style: "anime-stylized"
+      animations: []
+      floors_usable: ["001-100"]
+      license: "CC BY-SA 4.0"
+    - id: arms_yuuki
+      category: "weapons"
+      name: "優希武器組"
+      path: "docs/shared/models/weapons/arms_yuuki.glb"
+      relative_from_demo: "../../shared/models/weapons/arms_yuuki.glb"
+      pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/weapons/arms_yuuki.glb"
+      preview_image: "docs/shared/models/previews/arms_yuuki.webp"
+      size_kb: 108
+      triangles: 1750
+      joints: 0
+      target_height_m: 1.12
+      textures: "none (vertex colors COLOR_0 x material baseColorFactor, no image textures)"
+      compression: "none"
+      art_style: "anime-stylized"
+      animations: []
       floors_usable: ["024"]
       license: "CC BY-SA 4.0"
     - id: npc_assault_light_knight
@@ -965,3 +1061,22 @@ shared_avatar_library_v1:
       emotes: ["SitBench", "SitGround", "LeanWall", "LeanRail", "ArmsCrossed", "TalkPoint", "Wave", "KneelInspect", "Victory", "OpenSystemMenu", "HandoverItem", "BlacksmithHammer", "InspectChestOpen", "BrowseNoticeBoard", "GrassNap", "FishCastReel", "EatSnack", "CheerApplaud", "ShiverCold"]
     floors_usable: ["001-100"]
     license: "MIT / CC BY-SA 4.0"
+
+shared_asset_packs:
+  - id: winter_christmas_pack_v1
+    name: "聖誕冬日 3D 素材包 v1.0（Winter & Christmas 3D Pack）"
+    path: "docs/shared/winter-christmas-pack/"
+    relative_from_demo: "../../shared/winter-christmas-pack/"
+    documentation: "docs/shared/winter-christmas-pack/README.md"
+    contributor: "Km (Floor 090)"
+    file_count: 46
+    total_size_mb: 19.77
+    compression: "None (0 Draco / 0 Meshopt; EXT_texture_webp embedded)"
+    max_single_file_mb: 1.79
+    license: "CC BY-SA 4.0 (original non-commercial fan creation)"
+    ai_disclosure: "Tripo Studio H3.5 assisted generation; manual 4-view orientation audit, Blender 5.3 1e-5 UV seam welding, decimation, hollow _col.glb & LOD1 authoring, WebGL verified"
+    release_url: "https://github.com/tommykm/sao-100-floors/releases/tag/winter-christmas-pack-v1.0"
+    web_ready_zip_url: "https://github.com/tommykm/sao-100-floors/releases/download/winter-christmas-pack-v1.0/f090-winter-christmas-pack-v1-web-ready.zip"
+    raw_masters_zip_url: "https://github.com/tommykm/sao-100-floors/releases/download/winter-christmas-pack-v1.0/f090-winter-christmas-pack-v1-raw-2k-masters.zip"
+    notes: "Pre-released ahead of Floor 090 so Floors 001-100 can reuse winter/festive assets immediately without duplicating binaries. Raw 2K masters (39 GLBs) hosted on GitHub Releases."
+    floors_usable: ["001-100"]

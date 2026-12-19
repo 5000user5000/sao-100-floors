@@ -27,10 +27,11 @@ status: integration_guide
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
 |S08|可操作入口與焦點切換、觸控 HUD|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-hud/action-bridge.js#createActionBridge,bindKeyboard|
-|S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
+|S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/shared/audio/synth/synth.mjs#check docs/shared/audio/synth/cli.mjs docs/shared/audio/synth/README.md docs/shared/audio/synth/tests/synth.test.mjs docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
 |S10|生物、NPC 或任務|現行+可用|systems/creatures/README.md systems/characters/README.md systems/CORE_MECHANICS_SPEC.md|
 |S11|戰鬥、技能或 Boss|現行|systems/CORE_MECHANICS_SPEC.md systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
 |S12|美術與模型載入|現行+可用|ART_DIRECTION_BIBLE.md lore/STRATA_BIBLE.md docs/demos/floor-001/env-model-loader.js#loadEnvGlb docs/demos/floor-001/town-assets.js#createTownPBRMaterials|
+|S15|作者手寫任務的進度、日誌與一次性獎勵|可用|docs/shared/quest-log/README.md docs/shared/quest-log/quest-log.js#createQuestLog,defineQuests docs/shared/quest-log/example-floor-024.js#floor024Quests|
 
 只需機讀清單時可執行 `python3 scripts/validate_integration.py --json`。無 Python 時直接讀兩表。索引完整不證明樓層有載入。
 
@@ -110,13 +111,15 @@ F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedD
 從 `shared/aincrad-hud/action-bridge.js` 建立 `bridge = createActionBridge(adapter)`。樓層提供同步 `adapter.dispatch(e)`，依動作回傳 accepted、rejected 或 unsupported，不重送。用 `adapter.reset(reason)` 清除移動與疾跑，失焦、旋轉、切背景不可等待後續 stop。若採用 `unbind = bindKeyboard(bridge, {isEnabled, getInteractTarget})`，先移除重複按鍵處理，編輯、選單、文字輸入時停用，開面板立即 `unbind.release()`。離場呼叫 `unbind()`（有綁定時）和 `hud.destroy()`。驗同一動作只觸發一次、重入無殘留。執行 `node --test docs/shared/aincrad-hud/tests/*.test.mjs`，另記瀏覽器略過項目。
 
 ### S09　音效、音樂與空間聲景
-查 `audio/`、`shared/audio/README.md` 及 `bgm-player.js`。可用 `new BgmCrossfader({tracks,defaultVolume})`，只在使用者互動後 unlock／play，接 setMasterVolume、setMuted、setIntensity，離場 stop／destroy。檢查授權、路徑、解碼、切區淡化、背景暫停與回復，SFX 定位及戰鬥曲另驗。自動測試隔離靜音，不改系統音量，未真人聽驗勿宣稱聽感合格。
+查 `audio/`、`shared/audio/README.md` 及 `bgm-player.js`。可用 `new BgmCrossfader({tracks,defaultVolume})`，只在使用者互動後 unlock／play，接 setMasterVolume、setMuted、setIntensity，離場 stop／destroy。檢查授權、路徑、解碼、切區淡化、背景暫停與回復，SFX 定位及戰鬥曲另驗。自動測試隔離靜音，不改系統音量，未真人聽驗勿宣稱聽感合格。原創合成樂譜／音效 JSON 用 `shared/audio/synth/`：`cli.mjs check` 校驗、`render --out` 出 WAV 試聽，格式見其 README。
 
 F040 分別沿用 F1/audio-engine.js 的 SaoAudioEngine 和 town-audio.js 的 TownAudioEngine。兩者內含 BgmCrossfader，前者用 setAmbientLevel，後者用 setLevels，均有 setMuted。先查場景生命週期，避免新增第二份播放來源，驗切場後舊場景無聲。
 
 ### S10　生物、NPC、任務
 
-[ACL 生物素材庫](../../docs/creature-library/README.md)提供圖鑑、模型預覽與 032／034 試接包。共用物種規格與正式紀錄以 `systems/creatures/` 為準。試接成功不代表已核准授權或完成人工驗收。
+製作或盤點生物先查[製作指南草案](../creatures/guides/CREATURE_CREATION_GUIDE.md)和[資產登記說明](../creatures/registry/README.md)，沿用既有 ID，找不到作者或尚未驗收時保留未知。先用 [本機掃描](../creatures/SCAN.md) `node scripts/acl_scan.mjs --check` 找出模型變更與待查線索。登記變更可用 `node scripts/build_acl_registry.mjs --check` 核對。這套分級仍在討論，現行物種校驗照常執行。
+
+[ACL 生物素材庫](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/)（[操作與同步說明](../../docs/creature-library/README.md)）提供圖鑑、模型預覽與 032／034 試接包。共用物種規格與正式紀錄以 `systems/creatures/` 為準。試接成功不代表已核准授權或完成人工驗收。
 
 讀 `systems/creatures/README.md`、`systems/characters/README.md`、`systems/CORE_MECHANICS_SPEC.md` §4。區分共用物種、樓層配置、實際模型與行為。ACL 資產查 `assets/models/manifest.yaml`，Demo 外觀查 `shared/models/manifest.json`。依 systems/creatures/creature.schema.json，物種資料建議放 records/<creature_version>/<creature_id>.json，舊版本不覆寫。核對物種 ID、適用樓層、引用、授權、動畫、碰撞與刷新。單層 NPC 放本層 npcs，對接日程、知識邊界、聲望、商店、對話和任務旗標。驗重進不重複領獎，G07 另查至少三名具象 3D NPC。ACL 規格仍在演進，已有驗證器的部分按實際 CI 執行。
 
@@ -132,13 +135,16 @@ F028、032 共享 F1/palette.js 的 mountBar、readSlot、highlight，F028 另�
 
 F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參數與貼圖所有權，驗重入材質未失效。
 
+### S15　任務日誌
+有作者手寫任務、委託或任務獎勵時查 `shared/quest-log/README.md`。依 [#414](https://github.com/waterdolphinkiller/sao-100-floors/issues/414) 製作的第一版，可選用，不含畫面，與 #405 的生成任務分開。`defineQuests(list)` 以樓層加任務 ID 定義步驟、前置與獎勵，`createQuestLog({quests,flags,storage,readOnly})` 記錄進度。樓層判定完成時呼叫 `advance`，只接受下一步；`claim` 先寫入已領再回傳獎勵，寫入失敗不給。旗標由樓層的 `flags()` 讀取，讀不到時不前進，並由 `unknownFlags` 列出待確認欄位。預設鍵 `aincrad-quest-log.v1`，寫前讀最新合併，毀損保留原值。#386 定案前不寫入共用存檔。驗不能跳步、重開續做、重進不重複領獎、同名任務跨層不衝突，執行 `node --test docs/shared/quest-log/tests/*.test.mjs`。
+
 ## 3　沿功能查漏，沒有共用程式也要核對資料契約
 
 用 `systems/CORE_MECHANICS_SPEC.md`、`TECH_STACK_AND_ENGINE_MANUAL.md` §1–9、`lore/world-charter.md`、`templates/` 和實際樓層檔案交叉核對。下列代號只供代理追蹤，不是官方新增門檻。對每項判斷是否觸發。已有資料規範不代表存在可 import 的服務。
 
 |代號與觸發點|接入位置及必查效果|
 |---|---|
-|X01 樓層資料、引擎輸入|核對 `floors/INDEX.md`、本層 README、map、environment.yaml 與 `world-pack.yaml`。單層資料留本層，共用定義先查 systems。依 `templates/environment-template.yaml` 和 `systems/cardinal/README.md` 對齊 sub_zones、五感、天候和物理，實機證明已被消費。涉及 Seed 才查 `systems/cardinal/UPSTREAM.json` 、同目錄的 CONVERSION.md 和 convert_floors.py。此版僅示範 F001，其他樓層不可假報已轉換。曲線檢查已執行，預設警告，--strict-progression 才阻擋。RFC-0001/2/3/6 為草案，不任意改引擎或生成資料。|
+|X01 樓層資料、引擎輸入|核對 `floors/INDEX.md`、本層 README、map、environment.yaml 與 `world-pack.yaml`。單層資料留本層，共用定義先查 systems。依 `templates/environment-template.yaml` 和 `systems/cardinal/README.md` 對齊 sub_zones、五感、天候和物理，實機證明已被消費。涉及 Seed 才查 `systems/cardinal/UPSTREAM.json`、同目錄的 CONVERSION.md 和 convert_floors.py；轉換器支援 F001 基本形狀與 `npcs`／`quests`，其他檔案原樣保留（巢狀 extras）但會落在 `world-pack.yaml`、`environment.yaml`、`README.md`、`cardinal-extras.yaml`、`personas/`、`zones/`、`npcs/`、`quests/` 等 Seed 保留路徑（大小寫不敏感）者拒收；`images/` 不複製；先寫暫存包，strict audit 通過才替換正式輸出（`--no-audit` 是唯一不稽核就提交的例外），且 strict 不代表未機讀的行為規則被強制。其他樓層是否已轉換仍以實際輸出與 audit 為準，不可假報。曲線檢查已執行，預設警告，--strict-progression 才阻擋。RFC-0001/2/3/6 為草案，不任意改引擎或生成資料。|
 |X02 地圖與移動|查 `systems/CORE_MECHANICS_SPEC.md`。區分 safe_zone、field、labyrinth、anti_crystal_zone。驗安全區傷害阻擋、反結晶限制、迷霧與測繪、地標、碰撞、相機遮擋、復活點和地圖邊界。對照核心規範 §5 與本層地圖。核心 §7 每幕至少一項新環境或物理機制，地形與手工地標分工。未定義的地圖資料不得擅加共用存檔欄位。|
 |X03 分區、切頁與轉移門|核對 `systems/save-schema.json` 的解鎖狀態。入口、暫停、離開、重入分開處理。取消 RAF、計時器、監聽、輸入和舊場景非同步回呼；釋放本層幾何、材質、貼圖、RenderTarget、音訊及 WASM／導航資源。共用資源等最後持有者釋放。驗連續切換三輪、記憶體及返回位置。已解鎖才可傳送，F100 無下一層。|
 |X04 成長、裝備、物品、背包|依 #444 分驗回復、解毒、轉移結晶。轉移目標須為已造訪主城，結晶無效區不得生效或扣物。迴廊、錄影結晶屬專案設計。對照 `systems/progression-curve.yaml`、`systems/items/README.md`、技能與人物規範。用穩定 item_id、qty、equipped、crystals，核對等級、HP、熟練度、耐久、掉落與限制。不以名稱或陣列位置作唯一鍵，不用本層背包重建全塔背包。|
