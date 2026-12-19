@@ -382,7 +382,7 @@
           ['#604', 'SVG 規劃圖地圖（中英）、外圈遠景融合、生物署名與芽角兔試接。'],
           ['#430', '完整地圖設定與拓撲圖、Demo 效能分級（手機 mobile tier 與 FPS 逐級降檔）。'],
           ['#389', 'jimmy77733 協助 3D 賭場大廳場景與 panel 接入。'],
-          ['#371', '巨大賭場系統：潮汐三籤、確定收入、兌換抗火裝打 Boss。'],
+          ['#371', '沃爾普塔賭場系統：潮汐三籤、確定收入、兌換抗火裝打 Boss。'],
         ],
         docTitle: 'Floor 007 — 常夏賭場與怪物鬥技場 3D Demo（機制原型）', loading: '載入場景模組…' },
       en: { title: 'Main Menu', sub: 'Floor 7 · Eternal-Summer Casino & Monster Colosseum', langLabel: 'Choose language', start: 'Start login',
@@ -2616,7 +2616,7 @@ const ECOLOGY = (() => {
 const DISTRICTS = (() => {
   const group = new THREE.Group(); group.name = 'districts'; scene.add(group);
   const defs = [
-    { id: 'casino', name: '🎰 賭場區', desc: '巨大賭場與情報販子，籌碼在這裡流動', color: 0x2456a6,
+    { id: 'casino', name: '🎰 賭場區', desc: '沃爾普塔賭場與情報販子，籌碼在這裡流動', color: 0x2456a6,
       sign: [8.5, -56], signYaw: Math.PI, test: (x, z) => z < -54 && Math.abs(x) < 30 },
     { id: 'market', name: '🏟️ 鬥技場市集', desc: '攤販圍著鬥技場，賠率與貨價一起漲跌', color: 0xc96f3b,
       sign: [14, 44], signYaw: 0, test: (x, z) => Math.hypot(x, z) < 58 && z >= -54 },
