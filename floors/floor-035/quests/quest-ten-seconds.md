@@ -48,8 +48,7 @@ state_machine:
   quest_id: "quest-ten-seconds"
   initial: "rumor_spreads"
   states: ["rumor_spreads", "verify_truth", "branch_tell_truth", "branch_accompany", "branch_false_info", "christmas_morning", "resolved"]
-  world_flags_set:
-    - "flag_f035_ten_seconds_understood"
+
   branch_costs:
     note: "各分支代價見第 3 節分支矩陣；分支一經選定寫入 world_flags，不可回溯"
   sensory_hooks:
