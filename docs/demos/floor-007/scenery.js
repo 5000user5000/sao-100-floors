@@ -1020,16 +1020,31 @@ export function buildBakedArchitecture(THREE, scene, createGeometryBaker) {
       pt.y -= h * (.16 + .12 * Math.sqrt(Math.max(0, 1 - (2 * frac - 1) ** 2)));
       pt.z += h * .05; return pt;
     };
-    for (let j = 0; j < 10; j++) for (let k = 0; k < 4; k++) {
-      const u0 = j + k / 4, u1 = j + (k + 1) / 4;
-      for (let l = 0; l < 6; l++) {
-        const v0 = l / 6, v1 = (l + 1) / 6;
-        awningBaker.addPanel(shape(u0, v0), shape(u1, v0), shape(u1, v1), shape(u0, v1),
-          { color: j % 2 ? 0xfff4d8 : 0x2456a6, shade: .95 + .05 * Math.sin(k) });
-      }
-      awningBaker.addPanel(hem(u0, 0), hem(u1, 0), hem(u1, 1), hem(u0, 1),
-        { color: j % 2 ? 0xfff4d8 : 0x2456a6, shade: .9 });
+    // 完整 solidify：參數網格沿法線擠出 6cm 厚度，底面反向＋邊界封邊，
+    // 側看／仰看不再是零厚度紙片。頂面取樣與條紋色階同舊版，同一烘焙 mesh、calls 不變。
+    const NU = 40, NV = 7, THICK = .06;
+    const gridPt = (i, j) => j <= 6 ? shape(i / 4, j / 6) : hem(i / 4, 1);
+    const top = [], bot = [];
+    for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
+      const p = gridPt(i, j);
+      const du = gridPt(Math.min(i + 1, NU), j).sub(gridPt(Math.max(i - 1, 0), j));
+      const dv = gridPt(i, Math.min(j + 1, NV)).sub(gridPt(i, Math.max(j - 1, 0)));
+      const n = new V().crossVectors(dv, du).normalize();
+      top.push(p); bot.push(p.clone().addScaledVector(n, -THICK));
     }
+    const idx = (i, j) => j * (NU + 1) + i;
+    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) {
+      const stripe = Math.floor(i / 4), k = i % 4;
+      const opts = { color: stripe % 2 ? 0xfff4d8 : 0x2456a6,
+        shade: j < 6 ? .95 + .05 * Math.sin(k) : .9 };
+      awningBaker.addPanel(top[idx(i, j)], top[idx(i + 1, j)], top[idx(i + 1, j + 1)], top[idx(i, j + 1)], opts);
+      awningBaker.addPanel(bot[idx(i, j)], bot[idx(i, j + 1)], bot[idx(i + 1, j + 1)], bot[idx(i + 1, j)],
+        { color: opts.color, shade: opts.shade * .82 });
+    }
+    const edge = (a, b) => awningBaker.addPanel(top[a], bot[a], bot[b], top[b],
+      { color: 0x8a6847, shade: .9 });
+    for (let i = 0; i < NU; i++) { edge(idx(i, 0), idx(i + 1, 0)); edge(idx(i + 1, NV), idx(i, NV)); }
+    for (let j = 0; j < NV; j++) { edge(idx(NU, j), idx(NU, j + 1)); edge(idx(0, j + 1), idx(0, j)); }
     // 支柱落地，棚面不再懸空
     for (const px of [-2.6, 2.6]) awningBaker.add(new THREE.CylinderGeometry(.07, .09, 2.85, 8),
       { matrix: M(side * 9.5 + px, 1.42, -39.55), color: 0x8a6847 });
