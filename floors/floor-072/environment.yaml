@@ -23,13 +23,13 @@ climate:
     speed: "常態 6-10 m/s，石林通道口可達 14 m/s"
     gust_character: "凜冽高空風，帶細冰砂，陣風時銘文石牆會發出低鳴，斗篷與旗幟獵獵作響"
   weather_cycle:
-    - type: "clear"
+    - state: "clear"
       probability: 0.55
-    - type: "overcast"
+    - state: "overcast"
       probability: 0.25
-    - type: "light_snow"
+    - state: "light_snow"
       probability: 0.12
-    - type: "ice_haze"
+    - state: "ice_haze"
       probability: 0.08
 
 lighting:
