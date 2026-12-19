@@ -1,0 +1,471 @@
+{
+  "_source": {
+    "generated_by": "scripts/build_stats_rules.py",
+    "from": "systems/stats/stats-rules.yaml",
+    "sha256": "d3c807850c50ac66f4dce30bc1ee30a0609071d6c2d0e5e1b7c05c1360425a4f",
+    "note": "Generated file. Edit the YAML, then run: python scripts/build_stats_rules.py"
+  },
+  "schema": "sao-100-floors/stats-rules/v1",
+  "version": "0.2.0",
+  "magic_allowed": false,
+  "attributes": {
+    "stats": [
+      "str",
+      "agi"
+    ],
+    "base_str": 10,
+    "base_agi": 10,
+    "str_per_level": 1.5,
+    "agi_per_level": 1.5,
+    "seed_vit_mapping": "none",
+    "level_cap": 135
+  },
+  "hp": {
+    "formula": "round(342 + (L - 1) * 128.356 + (L - 1)^1.52 * 5.8)"
+  },
+  "carry": {
+    "base_kg": 20,
+    "per_str_kg": 0.15,
+    "min_kg": 1
+  },
+  "base_speed": {
+    "walk_m_s": 2.0,
+    "run_m_s": 4.5,
+    "sprint_m_s": 6.5
+  },
+  "dodge_iframe": {
+    "base_s": 0.3,
+    "min_s": 0.2
+  },
+  "load_tiers": [
+    {
+      "id": "light",
+      "max_ratio": 0.3,
+      "move_mult": 1.0,
+      "roll_distance_mult": 1.1,
+      "iframe_mult": 1.1,
+      "sp_cost_mult": 0.85,
+      "sp_regen_mult": 1.0
+    },
+    {
+      "id": "medium",
+      "max_ratio": 0.6,
+      "move_mult": 1.0,
+      "roll_distance_mult": 1.0,
+      "iframe_mult": 1.0,
+      "sp_cost_mult": 1.0,
+      "sp_regen_mult": 1.0
+    },
+    {
+      "id": "heavy",
+      "max_ratio": 0.9,
+      "move_mult": 0.88,
+      "roll_distance_mult": 0.8,
+      "iframe_mult": 0.8,
+      "sp_cost_mult": 1.25,
+      "sp_regen_mult": 0.85
+    },
+    {
+      "id": "overloaded",
+      "max_ratio": 1.0,
+      "move_mult": 0.7,
+      "roll_distance_mult": 0.55,
+      "iframe_mult": 0.0,
+      "sp_cost_mult": 1.5,
+      "sp_regen_mult": 0.6,
+      "locks": [
+        "sprint",
+        "dodge",
+        "backstep"
+      ]
+    },
+    {
+      "id": "over_cap",
+      "max_ratio": 99,
+      "move_mult": 0.5,
+      "roll_distance_mult": 0.0,
+      "iframe_mult": 0.0,
+      "sp_cost_mult": 2.0,
+      "sp_regen_mult": 0.4,
+      "locks": [
+        "sprint",
+        "dodge",
+        "backstep"
+      ]
+    }
+  ],
+  "attack_speed": {
+    "agi_max_bonus": 0.3,
+    "agi_half": 150,
+    "weight_ref_kg": 1.2,
+    "weight_exp": 0.2,
+    "str_req_per_kg_per_act": 6,
+    "under_str_floor": 0.75,
+    "min": 0.75,
+    "max": 1.3,
+    "post_motion_floor_ms": 400
+  },
+  "stamina": {
+    "base": 100,
+    "per_agi": 0.2,
+    "per_str": 0.1,
+    "max": 180,
+    "regen_per_s": 30,
+    "regen_delay_s": 0.8,
+    "exhausted_regen_delay_s": 1.6,
+    "exhausted_s": 2.0,
+    "exhausted_recover_ratio": 0.3,
+    "costs": {
+      "sprint_per_s": 8,
+      "sprint_out_of_combat_per_s": 0,
+      "dodge": 20,
+      "backstep": 12,
+      "jump": 6,
+      "attack_base": 2,
+      "attack_per_kg": 1.5,
+      "heavy_attack_base": 8,
+      "heavy_attack_per_kg": 2.5,
+      "skill_base": 6,
+      "skill_per_hit": 3,
+      "guard_base": 6,
+      "guard_dmg_scale": 120,
+      "shield_mult": 0.6,
+      "guard_hold_regen_mult": 0.3,
+      "just_parry_refund": 10,
+      "climb_per_s": 4.5,
+      "climb_hold_per_s": 1
+    }
+  },
+  "needs": {
+    "satiety_drain_per_h": 12,
+    "rest_drain_per_h": 6,
+    "thresholds": [
+      {
+        "gauge": "satiety",
+        "below": 30,
+        "status": "hungry"
+      },
+      {
+        "gauge": "satiety",
+        "below": 10,
+        "status": "starving"
+      },
+      {
+        "gauge": "rest",
+        "below": 30,
+        "status": "drowsy"
+      },
+      {
+        "gauge": "rest",
+        "below": 10,
+        "status": "worn_out"
+      }
+    ]
+  },
+  "durability": {
+    "wear": {
+      "weapon_hit": 1,
+      "resisted_mult": 2,
+      "weapon_guard": 3,
+      "weapon_guard_heavy": 8,
+      "shield_guard": 2,
+      "shield_guard_heavy": 6,
+      "armor_hit": 1
+    },
+    "warn_ratio": 0.5,
+    "low_ratio": 0.25,
+    "low_damage_mult": 0.75,
+    "default_mode": "explore",
+    "zero_policy_by_mode": {
+      "explore": "broken_repairable",
+      "ironman": "shatter"
+    },
+    "broken_repair_max_loss_ratio": 0.1,
+    "repair_col_ratio": 0.15,
+    "whetstone_restore_ratio": 0.15,
+    "whetstone_cap_ratio": 0.7
+  },
+  "arms_blast": {
+    "window_ms": 160,
+    "angle_deg": 15,
+    "angle_tolerance_deg": 10,
+    "breakable_only": true,
+    "base_wear": 120,
+    "weight_ratio_min": 0.5,
+    "weight_ratio_max": 2.0,
+    "normal_attacks_only": false
+  },
+  "enhance": {
+    "level_cap": 10,
+    "level_cap_special": 15,
+    "slots_guide": {
+      "Uncommon": [
+        4,
+        6
+      ],
+      "Rare": [
+        6,
+        10
+      ],
+      "LastAttackBonus": [
+        3,
+        12
+      ]
+    }
+  },
+  "status_effects": [
+    {
+      "id": "paralysis",
+      "name_zh": "麻痺",
+      "kind": "debuff",
+      "duration_s": 10,
+      "stacking": "refresh",
+      "locks": [
+        "move",
+        "jump",
+        "attack",
+        "heavy_attack",
+        "skill",
+        "guard",
+        "just_parry",
+        "dodge",
+        "backstep",
+        "sprint",
+        "climb",
+        "item",
+        "crystal"
+      ],
+      "cured_by": {
+        "item_tags": [
+          "anti_paralysis"
+        ]
+      }
+    },
+    {
+      "id": "poison",
+      "name_zh": "中毒",
+      "kind": "debuff",
+      "duration_s": 30,
+      "tick_s": 1,
+      "hp_per_tick_ratio": -0.005,
+      "stacking": "refresh",
+      "cured_by": {
+        "item_tags": [
+          "antidote"
+        ]
+      }
+    },
+    {
+      "id": "burn",
+      "name_zh": "灼傷",
+      "kind": "debuff",
+      "note": "只能來自物理熱源（焦油火、熾熱金屬、蒸汽），不能來自魔法",
+      "duration_s": 8,
+      "tick_s": 1,
+      "hp_per_tick_ratio": -0.01,
+      "stacking": "refresh",
+      "cleared_on": [
+        "enter_water",
+        "roll_x3"
+      ]
+    },
+    {
+      "id": "bleed",
+      "name_zh": "出血",
+      "kind": "debuff",
+      "duration_s": 20,
+      "tick_s": 1,
+      "hp_per_tick_ratio": -0.004,
+      "tick_mult_while": {
+        "sprinting": 2
+      },
+      "stacking": "stack",
+      "max_stacks": 3,
+      "cured_by": {
+        "item_tags": [
+          "bandage",
+          "antidote"
+        ]
+      }
+    },
+    {
+      "id": "blind",
+      "name_zh": "致盲",
+      "kind": "debuff",
+      "duration_s": 6,
+      "stacking": "refresh",
+      "modifiers": {
+        "vision_radius_m": 3
+      }
+    },
+    {
+      "id": "fear_stun",
+      "name_zh": "恐懼僵直",
+      "kind": "debuff",
+      "duration_s": 1.2,
+      "stacking": "ignore",
+      "immunity_after_s": 8,
+      "locks": [
+        "move",
+        "jump",
+        "attack",
+        "heavy_attack",
+        "skill",
+        "dodge",
+        "backstep",
+        "climb"
+      ]
+    },
+    {
+      "id": "guard_break",
+      "name_zh": "破防",
+      "kind": "system",
+      "duration_s": 1.1,
+      "stacking": "ignore",
+      "locks": [
+        "move",
+        "jump",
+        "attack",
+        "heavy_attack",
+        "skill",
+        "guard",
+        "just_parry",
+        "dodge",
+        "backstep",
+        "sprint",
+        "climb",
+        "item",
+        "crystal"
+      ]
+    },
+    {
+      "id": "exhausted",
+      "name_zh": "力竭",
+      "kind": "system",
+      "duration_s": null,
+      "stacking": "ignore",
+      "modifiers": {
+        "move_mult": 0.8
+      },
+      "locks": [
+        "sprint",
+        "dodge",
+        "backstep",
+        "skill",
+        "climb"
+      ]
+    },
+    {
+      "id": "hungry",
+      "name_zh": "飢餓",
+      "kind": "need",
+      "duration_s": null,
+      "modifiers": {
+        "sp_regen_mult": 0.8
+      }
+    },
+    {
+      "id": "starving",
+      "name_zh": "極度飢餓",
+      "kind": "need",
+      "duration_s": null,
+      "modifiers": {
+        "sp_max_mult": 0.85,
+        "sp_regen_mult": 0.85
+      }
+    },
+    {
+      "id": "drowsy",
+      "name_zh": "睏倦",
+      "kind": "need",
+      "duration_s": null,
+      "modifiers": {
+        "attack_speed_mult": 0.95
+      }
+    },
+    {
+      "id": "worn_out",
+      "name_zh": "精神疲憊",
+      "kind": "need",
+      "duration_s": null,
+      "modifiers": {
+        "sp_max_mult": 0.85,
+        "status_chance_mult": 1.25
+      }
+    },
+    {
+      "id": "f080_hypothermia",
+      "name_zh": "失溫低壓",
+      "kind": "environment",
+      "origin_floor": 80,
+      "note": "floor-080 README：寒害值 720 點時觸發；寒害值本身留在樓層程式裡算",
+      "duration_s": null,
+      "stacking": "ignore",
+      "modifiers": {
+        "sp_regen_mult": 0.65,
+        "post_motion_add_ms": 150
+      },
+      "cleared_on": [
+        "floor_event"
+      ]
+    },
+    {
+      "id": "f080_spice_warmth",
+      "name_zh": "香料暖身",
+      "kind": "buff",
+      "origin_floor": 80,
+      "note": "熱香料湯：寒害值累計 ×0.5，20 分鐘",
+      "duration_s": 1200,
+      "stacking": "refresh",
+      "floor_modifiers": {
+        "x_f080": {
+          "cold_accum_mult": 0.5
+        }
+      }
+    }
+  ],
+  "example_items": [
+    {
+      "item_id": "item-weapon-f080-starsteel-galecleaver",
+      "slot": "main_hand",
+      "weapon_class": "one_handed_sword",
+      "damage_type": "slash",
+      "strata_act": 8,
+      "weight_kg": 1.45,
+      "durability_max": 1180,
+      "balance": "center"
+    },
+    {
+      "item_id": "item-f080-windbreak-cloak",
+      "slot": "coat_armor",
+      "strata_act": 8,
+      "weight_kg": 1.6,
+      "durability_max": 420,
+      "floor_modifiers": {
+        "x_f080": {
+          "cold_accum_mult": 0.5
+        }
+      }
+    },
+    {
+      "item_id": "item-f080-hot-spice-soup",
+      "slot": "pack",
+      "strata_act": 8,
+      "weight_kg": 0.4,
+      "satiety_restore": 45,
+      "applies_status": [
+        {
+          "id": "f080_spice_warmth",
+          "duration_s": 1200
+        }
+      ]
+    },
+    {
+      "item_id": "item-f080-lift-shaft-key",
+      "slot": "pack",
+      "strata_act": 8,
+      "weight_kg": 0.1,
+      "indestructible": true
+    }
+  ]
+}
