@@ -61,12 +61,13 @@ function ringsGeo(rings,seg,opt){
 }
 
 /* a sculpted hair lock: wide root, tapered point, curved along its length */
-function lockGeo(len,wid,thick,bend,side){
-  const rings=[],N=9;
+function lockGeo(len,wid,thick,bend,side,taper,wave){
+  // taper：末梢收斂比（Gemini 髮束 0.12）；wave：6 節 sin 波浪振幅（動態長髮）
+  const rings=[],N=wave?13:9;
   for(let i=0;i<N;i++){const t=i/(N-1);
-    const prof=Math.max(.004,Math.pow(1-t,.36)*(.88+.12*kernel.sstep(0,.2,t)));
+    const prof=Math.max(taper==null?.004:taper,Math.pow(1-t,.36)*(.88+.12*kernel.sstep(0,.2,t)));
     rings.push({y:-t*len,x:wid*.5*prof,z:thick*.5*Math.max(.01,Math.pow(1-t,.6)),
-      zo:(bend||0)*t*t,xo:(side||0)*t*t,v:1-t,p:.8})}
+      zo:(bend||0)*t*t+(wave?Math.sin(t*Math.PI*3)*wave*t:0),xo:(side||0)*t*t,v:1-t,p:.8})}
   return kernel.ringsGeo(rings,9,{capTop:.012});
 }
 
@@ -124,7 +125,7 @@ kernel.capeC = kernel.cnv(256,384,(g,w,h)=>{const R=kernel.mulberry(401);
    leather, steel, mail, fur and hair each shade like themselves without
    multiplying draw calls. The rig, colliders and procedural animation are
    unchanged in spirit: same joints, truer proportions. */
-kernel.SKIN = 0xf0c8a8;
+kernel.SKIN = 0xffe4d2; // Gemini 膚色基色
 kernel.HAIR = 0x3a2a1c;
 kernel.COAT = 0x243b42;
 COAT2 = 0x1a2c32;
@@ -181,8 +182,9 @@ charAtlasC = kernel.cnv(2048,256,(g,W,H)=>{const R=kernel.mulberry(7701),S=256;
       g.fillStyle=b;g.beginPath();g.arc(x,y,r,0,7);g.fill()}});
   cell(3,()=>{                                        // hair strands, root at top
     const gr=g.createLinearGradient(0,0,0,S);
-    gr.addColorStop(0,"#b2b2b2");gr.addColorStop(.30,"#c8c8c8");
-    gr.addColorStop(.46,"#dcdcdc");gr.addColorStop(.62,"#c0c0c0");gr.addColorStop(1,"#a4a4a4");
+    // 天使環：65% 高度 mix 白 0.32 的亮帶（v 由髮根往髮梢，canvas y 向下）
+    gr.addColorStop(0,"#8f8f8f");gr.addColorStop(.35,"#a8a8a8");gr.addColorStop(.58,"#c9c9c9");
+    gr.addColorStop(.65,"#e2e2e2");gr.addColorStop(.74,"#b4b4b4");gr.addColorStop(1,"#969696");
     g.fillStyle=gr;g.fillRect(0,0,S,S);
     for(let i=0;i<340;i++){const x=R()*S,dark=R()>.38;
       g.strokeStyle=dark?"rgba(18,12,8,"+(.10+R()*.20)+")":"rgba(255,250,240,"+(.10+R()*.24)+")";
@@ -194,9 +196,7 @@ charAtlasC = kernel.cnv(2048,256,(g,W,H)=>{const R=kernel.mulberry(7701),S=256;
       g.beginPath();g.moveTo(x,-4);
       g.bezierCurveTo(x+(R()-.5)*10,S*.4,x+(R()-.5)*14,S*.75,x+(R()-.5)*8,S+4);g.stroke()}});
   cell(4,()=>{                                        // skin
-    g.fillStyle="#f2ece8";g.fillRect(0,0,S,S);
-    for(let i=0;i<1600;i++){g.globalAlpha=.03+R()*.06;g.fillStyle=R()>.5?"#c89a80":"#ffffff";
-      g.beginPath();g.arc(R()*S,R()*S,.6+R()*1.6,0,7);g.fill()}g.globalAlpha=1});
+    g.fillStyle="#f2ece8";g.fillRect(0,0,S,S);}); // Gemini：皮膚 cell 亦移除噪點
   cell(5,()=>{                                        // chain mail
     g.fillStyle="#585f66";g.fillRect(0,0,S,S);
     const r=7.5;
@@ -237,11 +237,12 @@ charMat.onBeforeCompile=sh=>{
     .replace("#include <roughnessmap_fragment>",
       "#include <roughnessmap_fragment>\n"+
       "float ck=floor(vMapUv.x*8.0+0.001);\n"+
-      "roughnessFactor = ck<0.5?0.94 : ck<1.5?0.60 : ck<2.5?0.30 : ck<3.5?0.46 :"+
-      " ck<4.5?0.56 : ck<5.5?0.42 : ck<6.5?0.97 : 0.80;\n")
+      // Gemini 材質：布.85 皮革.46 鋼甲.24 髮.52 皮膚.72 鎖子甲.38 呢/毛.80 錦緞.80
+      "roughnessFactor = ck<0.5?0.85 : ck<1.5?0.46 : ck<2.5?0.24 : ck<3.5?0.52 :"+
+      " ck<4.5?0.72 : ck<5.5?0.38 : ck<6.5?0.80 : 0.80;\n")
     .replace("#include <metalnessmap_fragment>",
       "#include <metalnessmap_fragment>\n"+
-      "metalnessFactor = (ck>1.5&&ck<2.5)?0.92 : (ck>4.5&&ck<5.5)?0.85 : 0.0;\n");
+      "metalnessFactor = (ck>1.5&&ck<2.5)?0.86 : (ck>4.5&&ck<5.5)?0.85 : (ck>0.5&&ck<1.5)?0.06 : (ck>2.5&&ck<3.5)?0.08 : 0.0;\n"); // 鋼.86 皮革.06 髮.08
 };
 
 kernel.CCol.prototype.put=function(geo,col,x,y,z,o){

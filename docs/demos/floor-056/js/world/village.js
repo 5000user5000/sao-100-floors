@@ -2,8 +2,13 @@
  * 第 56 層 帕尼村與巨樹古道 — 帕尼村
  * 職責：岩鑿屋、市集、鐵匠鋪、羊圈、小門
  * 來源：原單檔 index.html 第 1463–1728 行（逐字保留，只改模組邊界）
- * 依賴（kernel 共享）：CONE, CYL, HOUSES, MAT, PLANE, RB, SPH, TAU, TOR, WELL, archPlane, barrel, beam, bigGlowPts, chimneys, collide, collideBox, collideRock, collideSeg, crate, fenceRun, fireSrc, glowPts, groundH, lanternHead, lanternPost, lathe, lerp, mulberry, pop, push, put, rng, rockGeo, rr, sack, supportCircle, tube, woodPile, worldPt
- * 匯出（kernel 共享）：archTrim, buildVillage, canopy, cart, flags, leafCards, smallTree
+ * 依賴（kernel 共享）：CONE, CYL, HOUSES, M4, MAT, PLANE, RB, SPH, TAU, THREE, TOR,
+ *   WELL, archPlane, barrel, beam, bigGlowPts, chimneys, collide, collideBox,
+ *   collideRock, collideSeg, composeM, crate, fenceRun, fireSrc, glowPts, groundH,
+ *   lanternHead, lanternPost, lathe, lerp, mulberry, pop, prep, push, put, rng,
+ *   rockGeo, rr, sack, supportCircle, tube, woodPile, worldPt
+ * 匯出（kernel 共享）：archTrim, buildVillage, canopy, cart, flags, houseDoorTrims,
+ *   houseFacades, leafCards, smallTree
  */
 
 let kernel;
@@ -11,13 +16,15 @@ let kernel;
 
 
 /* ══════════ rock-cut dwellings ══════════ */
-function archTrim(w,h,z,mat){ // voussoir stones around an arch
+function archTrim(w,h,z,mat,collect){ // voussoir stones around an arch
+  // collect 給定時零件不進全域 bucket，交呼叫端合併成獨立 mesh（門框柱隨牆淡出）
+  const put=(key,geo,x,y,zz,o)=>collect?collect(key,geo,x,y,zz,o):kernel.put(key,geo,x,y,zz,o);
   const r=w/2+.14,n=9;
   for(let i=0;i<n;i++){const a=Math.PI-(i+.5)/n*Math.PI;
-    kernel.put(mat||"stone",kernel.RB(.34,.46,.24,.04),Math.cos(a)*r,(h-w/2)+Math.sin(a)*r,z,{rz:a-Math.PI/2,uv:1.2})}
+    put(mat||"stone",kernel.RB(.34,.46,.24,.04),Math.cos(a)*r,(h-w/2)+Math.sin(a)*r,z,{rz:a-Math.PI/2,uv:1.2})}
   [-1,1].forEach(s=>{for(let y=.3;y<h-w/2;y+=.62)
-    kernel.put(mat||"stone",kernel.RB(.36,.58,.24,.04),s*(w/2+.16),y,z,{uv:1.2})});
-  kernel.put("stone",kernel.RB(w+.9,.2,.34,.04),0,h+.32,z,{uv:1.4});                    // drip lintel
+    put(mat||"stone",kernel.RB(.36,.58,.24,.04),s*(w/2+.16),y,z,{uv:1.2})});
+  put("stone",kernel.RB(w+.9,.2,.34,.04),0,h+.32,z,{uv:1.4});                    // drip lintel
 }
 
 function houseWindow(x,y,z,w,h,shutters){
@@ -33,42 +40,72 @@ function houseWindow(x,y,z,w,h,shutters){
   kernel.pop();
 }
 
+/* 岩體裁切：主岩/肩岩只留在室內牆外，避免球體凸進可進入室內與樓梯 */
+function clipRock(g,axis,limit,keepLess){
+  const p=g.attributes.position,ai=axis==="x"?0:2;
+  for(let i=0;i<p.count;i++){
+    const v=p.getComponent(i,ai);
+    if(keepLess ? v>limit : v<limit) p.setComponent(i,ai,limit);
+  }
+  p.needsUpdate=true;g.computeVertexNormals();return g;
+}
 function buildHouse(hs,idx){
   const[x,z,ry,w,h]=hs;const R=kernel.mulberry(200+idx*17);
   kernel.push(x,0,z,{ry:ry});
   // the crag it is carved from, plus shoulders — colliders measured from
   // the same geometry; the crag's front is clipped flat so the carved
   // facade, door and porch stay reachable while the back and sides are solid
-  {const g=kernel.rockGeo(idx*3.1+2,30,.36,.42),o={sx:w*.82,sy:h*.98,sz:5.2,uv:2.6};
-   kernel.put("rock",g,0,h*.36,-3.4,o);
-   kernel.collideRock(g,0,h*.36,-3.4,o,{y0:-1,y1:h+2.4,kind:"house",clipZ:.75,surfY:-.2});}
-  {const g=kernel.rockGeo(idx*5.7+8,20,.44,.4),o={sx:3.2,sy:h*.55,sz:3.4,uv:2};
-   kernel.put("rock",g,-w*.72,h*.2,-2.2,o);
-   kernel.collideRock(g,-w*.72,h*.2,-2.2,o,{y0:-1,y1:h*.8,kind:"houserock",surfY:-.2});}
-  {const g=kernel.rockGeo(idx*7.3+4,20,.44,.4),o={sx:2.8,sy:h*.46,sz:3.2,uv:2};
-   kernel.put("rock",g,w*.74,h*.16,-2.4,o);
-   kernel.collideRock(g,w*.74,h*.16,-2.4,o,{y0:-1,y1:h*.72,kind:"houserock",surfY:-.2});}
-  kernel.put("rock",kernel.rockGeo(idx*9.1,16,.4,.35),w*.2,h*.92,-3.6,{sx:3.4,sy:1.7,sz:2.8,uv:1.8});
-  // chiselled facade with an irregular brow
+  /* 主岩體後移讓出可進入室內（interiors.js 建內牆/家具/門）；
+     碰撞改由室內牆段承擔（kind:"house"，含防翻牆高度），不再用整顆岩體徑向碰撞擋門。 */
+  {const g=clipRock(kernel.rockGeo(idx*3.1+2,30,.36,.42),"z",.16,true),
+     o=Object.assign({sx:w*.82,sy:h*.98,sz:4.6},kernel.wallUV(w*1.64,h*1.96,5.2));
+   kernel.put("rock",g,0,h*.36,-5.7,o);}
+  {const g=clipRock(kernel.rockGeo(idx*5.7+8,20,.44,.4),"x",(.28*w+.57)/3.2,true),
+     o={sx:3.2,sy:h*.55,sz:3.4,uv:2};
+   kernel.put("rock",g,-w*.78,h*.2,-2.9,o);
+   kernel.collideRock(g,-w*.78,h*.2,-2.9,o,{y0:-1,y1:h*.8,kind:"houserock",surfY:-.2});}
+  {const g=clipRock(kernel.rockGeo(idx*7.3+4,20,.44,.4),"x",(-.3*w-.57)/2.8,false),
+     o={sx:2.8,sy:h*.46,sz:3.2,uv:2};
+   kernel.put("rock",g,w*.8,h*.16,-3.0,o);
+   kernel.collideRock(g,w*.8,h*.16,-3.0,o,{y0:-1,y1:h*.72,kind:"houserock",surfY:-.2});}
+  kernel.put("rock",clipRock(kernel.rockGeo(idx*9.1,16,.4,.35),"z",-.05,true),
+    w*.2,h*.92,-4.8,{sx:3.4,sy:1.7,sz:2.8,uv:1.8});
+  // chiselled facade with an irregular brow; 拱門洞真開口（門扇由 interiors.js 動態掛載）
+  const dx=(idx%3-1)*1.5;
   const sh=new kernel.THREE.Shape();const hw=w/2;
   sh.moveTo(-hw,0);sh.lineTo(-hw,h*.62);
   sh.quadraticCurveTo(-hw*.92,h*.94,-hw*.42,h*.99);
   sh.quadraticCurveTo(0,h*1.06,hw*.45,h*.97);
   sh.quadraticCurveTo(hw*.95,h*.9,hw,h*.58);sh.lineTo(hw,0);sh.closePath();
+  {const hole=new kernel.THREE.Path();
+   hole.moveTo(dx-.72,0);hole.lineTo(dx-.72,2.24);
+   hole.absarc(dx,2.24,.72,Math.PI,0,true);
+   hole.lineTo(dx+.72,0);hole.closePath();sh.holes.push(hole);}
   const fg=new kernel.THREE.ExtrudeGeometry(sh,{depth:.9,bevelEnabled:true,bevelThickness:.22,bevelSize:.2,bevelSegments:2,curveSegments:10});
-  kernel.put("chisel",fg,0,0,-.75,{uv:.21});
+  /* Gemini 二包：立面獨立 mesh（室內過肩鏡頭時 interiors 淡出牆面/門框），UV 依牆寬高 */
+  {const g2=kernel.prep(fg,{uv:1,uvx:.21,uvy:.21}); // Extrude UV 本身以公尺計，固定比例即不拉伸
+   g2.applyMatrix4(kernel.M4.clone().multiply(kernel.composeM(0,0,-.75,{})));
+   const fm=new kernel.THREE.Mesh(g2,kernel.MAT.chisel.clone());
+   fm.material.transparent=true;fm.castShadow=true;fm.receiveShadow=true;
+   kernel.scene.add(fm);
+   (kernel.houseFacades=kernel.houseFacades||[])[idx]=fm;}
   // timber eaves shelf over the facade, mossy shingles
   kernel.put("shingle",kernel.RB(w*.94,.13,1.7,.04),0,h*.86,.62,{rx:.42,uvx:4,uvy:1.1,uv:1});
   for(let i=0;i<7;i++){const bx=kernel.lerp(-w*.42,w*.42,i/6);
     kernel.beam("log",[bx,h*.72,.1],[bx,h*.8,1.25],.07)}
-  // door: deep reveal, arched leaf, stone trim, steps
-  const dx=(idx%3-1)*1.5;
+  // door: deep reveal, stone trim, steps（可開門扇見 interiors.js）
   kernel.push(dx,0,.16,{});
-  kernel.put("dark",kernel.archPlane(1.72,3.15),0,0,.02);
-  kernel.put("door",kernel.archPlane(1.42,2.95),0,.04,.14);
-  kernel.archTrim(1.62,3.1,.1);
-  kernel.put("iron",kernel.TOR(.17,.032),.48,1.45,.24,{rx:.15});
-  kernel.put("brass",kernel.SPH(.07,9,7),.48,1.62,.2);
+  { // 門框柱獨立 mesh（克隆材質）：interiors 註冊淡出，與立面/門扇同步 0.15
+   const geos=[];
+   archTrim(1.62,3.1,.1,null,(key,geo,x,y,z,o)=>{
+     const g=kernel.prep(geo,o||{});
+     g.applyMatrix4(kernel.M4.clone().multiply(kernel.composeM(x,y,z,o||{})));
+     geos.push(g);});
+   const tm=new kernel.THREE.Mesh(
+     kernel.THREE.BufferGeometryUtils.mergeGeometries(geos,false),
+     kernel.MAT.stone.clone());
+   tm.castShadow=true;tm.receiveShadow=true;kernel.scene.add(tm);
+   (kernel.houseDoorTrims=kernel.houseDoorTrims||[])[idx]=tm;}
   for(let i=0;i<3;i++)kernel.put("stone",kernel.RB(2.3-i*.3,.17,.62,.04),0,.08+i*.13,.95-i*.3,{uv:1.3});
   kernel.lanternHead(1.35,2.5,.55,.95);
   kernel.beam("iron",[1.35,3.05,.1],[1.35,2.95,.55],.03);
@@ -110,8 +147,12 @@ function buildHouse(hs,idx){
   const P=(lx,lz)=>[x+rx2*lx+fx*lz, z+rz2*lx+fz*lz];
   let p=P(side*w*.42,1.6);kernel.woodPile(p[0],p[1],ry,6);
   p=P(-side*w*.4,1.3);kernel.barrel(p[0],p[1],1);p=P(-side*w*.4+.8,1.7);kernel.barrel(p[0],p[1],.88);
-  p=P(-side*2.2,2.6);kernel.crate(p[0],p[1],1,ry+.3);
-  if(idx%3===0){p=P(side*2.6,3.2);kernel.sack(p[0],p[1],1.1);p=P(side*3.3,2.7);kernel.sack(p[0],p[1],.9)}
+  // 庭院雜物避開門口通道（dx 門心 ±1.3m 內不放碰撞物，否則擋進出）
+  const crateLx = Math.abs(dx-(-side*2.2))<1.6 ? -dx+ (dx>=0?-2.6:2.6) : -side*2.2;
+  p=P(crateLx,2.6);kernel.crate(p[0],p[1],1,ry+.3);
+  if(idx%3===0){const sackLx=Math.abs(dx-side*2.6)<1.6?-side*2.6:side*2.6;
+    p=P(sackLx,3.2);kernel.sack(p[0],p[1],1.1);
+    p=P(sackLx+(sackLx>=0?.7:-.7),2.7);kernel.sack(p[0],p[1],.9)}
   p=P(0,4.6);
   for(let i=0;i<5;i++){const q=P(dx+(kernel.rng()-.5)*.5,1.6+i*.85);
     kernel.put("stone",kernel.CYL(kernel.rr(.42,.6),kernel.rr(.5,.68),.09,9),q[0],kernel.groundH(q[0],q[1])+.04,q[1],{uv:1.2,ry:kernel.rr(0,3)})}
@@ -122,16 +163,12 @@ function buildHouse(hs,idx){
 function buildWell(){
   const[x,z]=[kernel.WELL.x,kernel.WELL.z];kernel.push(x,0,z,{ry:.5});
   kernel.put("stone",kernel.lathe([[1.35,0],[1.42,.2],[1.3,.75],[1.38,1.02],[1.5,1.12],[1.24,1.18],[1.12,1.05],[1.1,.4]],22),0,0,0,{uvx:5,uv:1});
-  kernel.put("dark",new kernel.THREE.CircleGeometry(1.12,22),0,.72,0,{rx:-Math.PI/2});
+  /* 井水面改動態反射 shader（world/well.js） */
   [-1.45,1.45].forEach(px=>{kernel.put("log",kernel.CYL(.12,.16,3.6,10),px,1.8,0,{uvy:1.6,uv:1});
     kernel.beam("log",[px,2.6,0],[px*.55,3.5,0],.07)});
   kernel.put("log",kernel.CYL(.13,.13,3.1,11),0,2.75,0,{rz:Math.PI/2});                 // windlass
   for(let i=0;i<7;i++)kernel.put("rope",kernel.TOR(.15,.032),-.3+i*.1,2.75,0,{ry:Math.PI/2});
-  kernel.put("iron",kernel.tube([[1.6,2.75,0],[1.95,2.75,0],[1.95,2.3,0],[1.8,2.18,0]],.035,12,6),0,0,0); // crank
-  kernel.put("rope",kernel.CYL(.02,.02,1.15,6),0,2.15,0);
-  kernel.put("wood",kernel.lathe([[.2,0],[.27,.1],[.3,.4],[.32,.46]],13),0,1.12,0,{uvx:2.4,uv:1});
-  kernel.put("iron",kernel.TOR(.3,.025),0,1.3,0,{rx:Math.PI/2});
-  kernel.put("iron",kernel.TOR(.3,.02,Math.PI),0,1.58,0,{});
+  /* 轆轤搖柄/繩/水桶改動態（world/well.js 打水小遊戲驅動） */
   [-1,1].forEach(s=>kernel.put("shingle",kernel.RB(4.0,.1,1.9,.03),0,4.0,s*.78,{rx:s*.66,uvx:2.6,uvy:1.1,uv:1}));
   kernel.put("log",kernel.CYL(.09,.1,4.2,9),0,4.62,0,{rz:Math.PI/2});
   kernel.lanternHead(1.7,3.1,.5,1);
@@ -163,7 +200,7 @@ function marketStall(x,z,ry,tint){
   for(let i=0;i<4;i++)kernel.put("brass",kernel.lathe([[.02,0],[.13,.03],[.16,.2],[.08,.34],[.1,.42]],11),1.15+i*.3,1.1,-.62);
   kernel.put("iron",kernel.tube([[-1.7,2.6,1.1],[-1.7,2.2,1.1]],.02,4,5),0,0,0);
   kernel.lanternHead(-1.7,1.95,1.1,.9);kernel.lanternHead(1.7,1.95,1.1,.9);
-  kernel.pop();kernel.collideBox(x,z,1.95,1.18,ry,{y1:kernel.groundH(x,z)+2.78,kind:"stall"});
+  kernel.pop();kernel.collideBox(x,z,1.85,.62,ry,{y1:kernel.groundH(x,z)+1.45,kind:"stall"}); /* 只擋櫃台，棚下可進入 */
   kernel.crate(x+2.6,z+.6,1.1,ry+.4);kernel.crate(x+2.6,z+.6,.9,ry+.9,kernel.groundH(x+2.6,z+.6)+.8);
   kernel.sack(x-2.7,z+.4,1.15);kernel.barrel(x-2.4,z+1.5,1);
 }
@@ -211,7 +248,7 @@ function forge(x,z,ry){
   kernel.put("iron",kernel.RB(.4,.24,.26,.03),1.8,.62,1.0);
   [-1,1].forEach(s=>kernel.put("log",kernel.CYL(.07,.09,3.4,8),s*2.2,1.7,-.6));
   kernel.put("shingle",kernel.RB(5.6,.1,3.0,.03),0,3.75,-.2,{rx:.22,uvx:3.4,uvy:1.4,uv:1});
-  kernel.pop();kernel.collideBox(x,z,1.55,1.18,ry,{y1:kernel.groundH(x,z)+3.2,kind:"forge"});
+  kernel.pop();kernel.collideBox(x,z,1.35,.95,ry,{y1:kernel.groundH(x,z)+3.2,kind:"forge"}); /* 只擋爐體，棚下可走動 */
   kernel.barrel(x+2.6,z+1.6,1);kernel.woodPile(x-3,z+1.2,ry+.5,5);
 }
 

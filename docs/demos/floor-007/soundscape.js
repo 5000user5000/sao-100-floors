@@ -3,10 +3,10 @@
 // 對接 audio.md：籠門鐵鏈四道音高辨位、海浪拍岸、觀眾歡呼／異常寂靜、主城→野外→鬥技場→Boss 切歌。
 
 const MUSIC = {
-  town:  { src: '../../../floors/floor-007/audio/floor-007-town-theme.ogg',    vol: .34 }, // 100 BPM G 大調
-  field: { src: '../../../floors/floor-007/audio/floor-007-field-ambience.ogg', vol: .30 }, // 72 BPM A 小調
-  arena: { src: '../../../floors/floor-007/audio/floor-007-arena-drums.ogg',    vol: .36 }, // 96 BPM 鼓點
-  boss:  { src: '../../../floors/floor-007/audio/floor-007-boss-theme.ogg',     vol: .40 }  // 132 BPM D 小調
+  town:  { file: 'floor-007-town-theme',    vol: .34 }, // 100 BPM G 大調
+  field: { file: 'floor-007-field-ambience', vol: .30 }, // 72 BPM A 小調
+  arena: { file: 'floor-007-arena-drums',    vol: .36 }, // 96 BPM 鼓點
+  boss:  { file: 'floor-007-boss-theme',     vol: .40 }  // 132 BPM D 小調
 };
 
 export function createSoundscape({ eco = false } = {}) {
@@ -14,6 +14,10 @@ export function createSoundscape({ eco = false } = {}) {
   const loops = {};           // sea / crowd / wind：{ gain, base }
   const tracks = {};          // zone -> HTMLAudioElement（ogg 增強層，載入失敗即缺席）
   let zone = null, crowdLevel = .5, windLevel = .3, cheerBoost = 0;
+  // Boss 三階段動態音軌最小實作（audio.md §4）：ogg 單一混音無 stem，
+  // Phase 2 疊程序化鐵鏈打擊層，Phase 3 壓低底層曲並疊鼓與鈴鐺鏈（provisional）。
+  let bossPhase = 1, bossLayerTimer = 0;
+  const BOSS_PHASE_MIX = { 1: { vol: .40, layerEvery: 0 }, 2: { vol: .40, layerEvery: 1.82 }, 3: { vol: .22, layerEvery: .91 } }; // 132 BPM 四拍/兩拍，provisional
 
   function ensureCtx() {
     if (ctx) return true;
@@ -131,11 +135,13 @@ export function createSoundscape({ eco = false } = {}) {
     if (eco || tracks[z] === null) return null;
     if (!tracks[z]) {
       try {
-        const a = new Audio(MUSIC[z].src);
+        const probe = document.createElement('audio');
+        if (!probe.canPlayType('audio/ogg; codecs="vorbis"')) { console.warn('[floor-007] 此瀏覽器不支援 ogg，音樂缺席（m4a 未產出）'); tracks[z] = null; return null; }
+        const a = new Audio('./audio/' + MUSIC[z].file + '.ogg'); // Pages 只發布 docs/，音檔隨 Demo 出貨
         a.loop = true; a.preload = 'auto'; a.volume = 0;
-        a.addEventListener('error', () => { tracks[z] = null; }, { once: true });
+        a.addEventListener('error', () => { console.warn('[floor-007] 音檔載入失敗', a.src); tracks[z] = null; }, { once: true });
         tracks[z] = a;
-      } catch { tracks[z] = null; return null; }
+      } catch (err) { console.warn('[floor-007] 音檔建立失敗', err); tracks[z] = null; return null; }
     }
     return tracks[z];
   }
@@ -154,7 +160,7 @@ export function createSoundscape({ eco = false } = {}) {
       step();
     };
     const cur = trackFor(next);
-    if (cur) { cur.play().catch(() => { tracks[next] = null; }); fade(cur, MUSIC[next].vol); }
+    if (cur) { cur.play().catch(() => { tracks[next] = null; }); fade(cur, next === 'boss' ? BOSS_PHASE_MIX[bossPhase].vol : MUSIC[next].vol); }
     if (prev && tracks[prev]) fade(tracks[prev], 0, () => { try { tracks[prev].pause(); } catch { /* 同上 */ } });
   }
 
@@ -175,16 +181,33 @@ export function createSoundscape({ eco = false } = {}) {
       if (!m && unlocked && zone) { const z = zone; zone = null; setZone(z); }
     },
     setZone,
+    // Boss phase 切換：1 底層曲／2 疊鐵鏈打擊／3 壓低底層曲疊鼓與鈴鐺鏈（provisional，完整抽旋律待分軌 stem）。
+    setBossPhase(p) {
+      const next = Math.min(3, Math.max(1, p | 0));
+      if (next === bossPhase) return bossPhase;
+      bossPhase = next; bossLayerTimer = 0;
+      if (zone === 'boss' && tracks.boss) { try { tracks.boss.volume = BOSS_PHASE_MIX[bossPhase].vol; } catch { /* 降級 */ } }
+      return bossPhase;
+    },
+    get bossPhase() { return bossPhase; },
     chain, cheer, footstep, tone,
     // 每幀：listener 跟相機、loop 音量平滑趨近目標（歡呼衰減／異常寂靜／風場強度）。
     update(camera, dt, { crowd = .5, wind = .3 } = {}) {
       crowdLevel = crowd; windLevel = wind;
+      // Boss 動態層節拍：Phase 2 鐵鏈、Phase 3 鼓加鈴鐺鏈（provisional 間隔）。
+      if (zone === 'boss' && bossPhase >= 2 && unlocked && !muted && !eco) {
+        bossLayerTimer += dt;
+        if (bossLayerTimer >= BOSS_PHASE_MIX[bossPhase].layerEvery) {
+          bossLayerTimer = 0;
+          chain(bossPhase - 2, [0, 2.5, 0]);
+          if (bossPhase === 3) { burst({ type: 'lowpass', freq: 160, dur: .18, vol: .3 }); tone({ freq: 2637, dur: .3, vol: .035, type: 'sine' }); }
+        }
+      }
       if (!ctx || !unlocked) return;
       try {
         const L = ctx.listener, p = camera.position;
-        const fwd = { x: -Math.sin(camera.rotation.y) * Math.cos(camera.rotation.x),
-                      y: Math.sin(camera.rotation.x),
-                      z: -Math.cos(camera.rotation.y) * Math.cos(camera.rotation.x) };
+        const e = camera.matrixWorld.elements; // 前向 = -Z 軸，零依賴讀矩陣
+        const fwd = { x: -e[8], y: -e[9], z: -e[10] };
         if (L.positionX) {
           const t = ctx.currentTime;
           L.positionX.setTargetAtTime(p.x, t, .05); L.positionY.setTargetAtTime(p.y, t, .05); L.positionZ.setTargetAtTime(p.z, t, .05);

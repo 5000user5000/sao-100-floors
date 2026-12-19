@@ -20,7 +20,7 @@ export async function init(context) {
   kernel = context;
 
 /* ---------- 天空、雲、遠景 ---------- */
-kernel.skyUni = {uTop:{value:new kernel.THREE.Color(0x2f6fb8)},uMid:{value:new kernel.THREE.Color(0x8ec3e8)},
+kernel.skyUni = {uTop:{value:new kernel.THREE.Color(0x2e86de)},uMid:{value:new kernel.THREE.Color(0x8ec3e8)},
   uBot:{value:new kernel.THREE.Color(0xf2ddc0)},uSunDir:{value:new kernel.V3(.55,.62,.35).normalize()},
   uSunCol:{value:new kernel.THREE.Color(0xffe3b0)},uNight:{value:0},uTime:{value:0}};
 
@@ -58,7 +58,7 @@ sky.frustumCulled=false;
   for(let i=0;i<15;i++){const a=R()*kernel.TAU,d=R()*9,r=2.6+R()*4.4;
     parts.push([kernel.SPH(r,11,8),kernel.M(Math.cos(a)*d*1.7,(R()-.5)*2.2-Math.abs(d)*.12,Math.sin(a)*d,0,0,0,1,.55,1),0xffffff])}
   const g=kernel.THREE.BufferGeometryUtils.mergeGeometries(parts.map(([a,b,c])=>kernel.prepGeo(a,b,c)),false);
-  const m=new kernel.THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:false,transparent:true,opacity:.94,emissive:0xfff2e2,emissiveIntensity:.22});
+  const m=new kernel.THREE.MeshStandardMaterial({color:0xfffdf5,roughness:1,flatShading:false,transparent:true,opacity:.94,emissive:0xb8c4e0,emissiveIntensity:.18});
   kernel.cloudMesh=new kernel.THREE.InstancedMesh(g,m,26);
   for(let i=0;i<26;i++)kernel.cloudData.push({x:kernel.rr(-330,330),y:kernel.rr(72,128),z:kernel.rr(-360,190),s:kernel.rr(1.5,4.2),v:kernel.rr(.5,1.4),ry:kernel.rr(0,kernel.TAU)});
   kernel.cloudMesh.instanceMatrix.setUsage(kernel.THREE.DynamicDrawUsage);

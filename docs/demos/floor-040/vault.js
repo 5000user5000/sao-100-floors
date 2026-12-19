@@ -49,108 +49,155 @@ function column(g,t,x,z,h,r){
     disc(g,t.gold,x,y+.21,z,r*1.19,.09);
   }
 }
+// Tower 23F: two offset, elevated inspection walks between cell galleries.
+function flame(g,t,x,y,z){
+  disc(g,t.iron,x,y-.23,z,.093,.67);
+  disc(g,t.gold,x,y+.06,z,.21,.13);
+  sphere(g,t.fire,x,y+.37,z,.172,.35,.172);
+  shape(g,new T.ConeGeometry(.16,.55,7),t.fire,x,y+.65,z).rotation.z=-.17;
+}
+function cellWall(g,t,x,z,a,n,levels,y=0){
+  const wing=group(g,x,y,z);wing.rotation.y=a;
+  const dark=paint(0x111621);
+  for(let k=0;k<n;k++){
+    const dx=(k-(n-1)/2)*4;
+    for(let j=0;j<levels;j++){
+      const b=4.2*j;
+      box(wing,t.rock,dx,b+2,-.64,4,4.22,1);
+      box(wing,dark,dx,b+1.7,-.06,3.05,3.4,.14);
+      for(let v=-4;v<=4;v++)box(wing,t.iron,dx+v*.34,b+1.65,.09,.096,3.38,.13);
+      box(wing,t.iron,dx,b+1.58,.15,3,.16,.1);
+      box(wing,t.gold,dx+.86,b+1.58,.23,.22,.3,.08);
+      box(wing,t.rock,dx-1.83,b+2,.23,.49,4.2,.57);
+      box(wing,t.iron,dx,b+4,.24,4.1,.29,1.3);
+      if((j+k)%3===0)flame(wing,t,dx-1.83,b+2.04,.65);
+    }
+  }
+}
+function chain(g,t,x,z,y,n,dx=0){
+  const geo=new T.TorusGeometry(.35,.079,6,14);
+  for(let i=0;i<n;i++){
+    const o=shape(g,geo,t.iron,x+dx*i,y+i*.56,z);
+    o.scale.set(.76,1.12,1);
+    o.rotation.order='ZXY';o.rotation.z=-Math.atan2(dx,.56);o.rotation.y=i%2?1.23:0;
+  }
+}
 export function stairwell(materials){
   const scene=new T.Scene(),g=group(scene,0,0,0),t=palette(materials);
   vaultLight(scene);
-  const lights=[];
-  const steps=tile(materials.labyrinthStoneMat,2,.35);steps.color.set(0xa8b2b9);
-  for(const x of [-12,0,12]){
-    const k=x===0?-1:1;
-    for(let i=0;i<24;i++){
-      const z=k*(9-(i+.5)*.75),y=stairsHeight(x,z);
-      box(g,steps,x,y-.27,z,6,.54,.76);
-      box(g,t.gold,x,y-.024,z+k*.361,5.95,.05,.032);
+  const lights=[],floor=tile(t.paving,1.8,1.8),slab=tile(t.rock,1.8,.32);
+  const rail=(x,z,y,otherX,otherZ,otherY)=>{
+    beam(g,t.iron,new V(x,y+.95,z),new V(otherX,otherY+.95,otherZ),.16);
+    for(let j=0;j<=8;j++){
+      const f=j/8;
+      box(g,t.iron,x+(otherX-x)*f,y+(otherY-y)*f+.38,z+(otherZ-z)*f,.104,1.16,.104);
     }
-    for(const side of [-1,1]){
-      const edge=x+2.91*side;
-      beam(g,t.iron,new V(edge,stairsHeight(x,9*k)+.83,9*k),new V(edge,stairsHeight(x,-9*k)+.83,-9*k),.12);
-      for(let j=0;j<=6;j++){
-        const z=9-j*3,y=stairsHeight(x,z);
-        box(g,t.iron,edge,y+.38,z,.18,.96,.18);
-        box(g,t.blue,edge,y+.94,z,.12,.07,.12);
-      }
-    }
-  }
-  const floor=tile(t.paving,1.65,1.65);
+  };
   for(const [i,[x,z]] of landings.entries()){
     const y=stairsHeight(x,z);
-    box(g,floor,x,y-.51,z,6,1.02,6);
+    box(g,floor,x,y-.35,z,6,.7,6);
     if(i>0&&i<5){
-      box(g,floor,x+(i%2?4.5:-4.5),y-.51,z,3,1.02,6);
-      const dz=Math.sign(z);
-      column(g,t,x,z+dz*2.9,6,.69);
-      const signal=lit(0xffac38);
-      lights.push(signal);
-      for(let j=0;j<=i;j++)
-        sphere(g,signal,x+.25*(j-i*.5),y+1.95,z+dz*2.23,.089,.089,.089);
-      const circle=ring(g,signal,x,y+.04,z,1.7,.044);circle.rotation.x=-pi/2;
-      const arrow=shape(g,new T.ConeGeometry(.38,.78,4),signal,x,y+.11,z);
-      arrow.rotation.z=i%2?-pi/2:0;
-      if(!(i%2))arrow.rotation.x=-dz*pi/2;
-      arrow.scale.z=.12;
-      if(i%2===0)arrow.scale.y=1;
-      box(g,t.iron,x+1.55*(i%2?1:-1),y+.4,z+dz*2.8,2.5,.8,.28);
+      const glow=lit(0xffcf75);lights.push(glow);
+      ring(g,glow,x,y+.03,z,1.3,.035).rotation.x=-pi/2;
+      const arrow=shape(g,new T.ConeGeometry(.34,.85,4),glow,x,y+.09,z);
+      if(i%2)arrow.rotation.z=-pi/2;else arrow.rotation.x=-pi/2;
+      const k=i%2?-1:1;
+      column(g,t,x+k*2.64,z+k*2.64,17,.37);
+      chain(g,t,x+k*2.06,z+k*2.06,y+1.5,16);
+      flame(g,t,x+k*2,y+1.1,z+k*2);
+      rail(x+3*k,z-3,y,x+3*k,z+3,y);
+      rail(x-3,z+3*k,y,x+3,z+3*k,y);
+    }
+    if(i===5)break;
+    const [xx,zz]=landings[i+1],rise=stairsHeight(xx,zz)-y;
+    if(x===xx){
+      const len=z-zz-6,n=rise?18:1;
+      for(let k=0;k<n;k++){
+        const u=(k+.5)/n;
+        box(g,slab,x,y+rise*(k+1)/n-.31,z-3-u*len,6,.62,len/n+.008);
+      }
+      for(const k of [-3,3])rail(x+k,z-3,y,x+k,zz+3,y+rise);
+    }else{
+      const len=xx-x-6;box(g,floor,x+3+len/2,y-.35,z,len,.7,6);
+      for(const k of [-3,3])rail(x+3,z+k,y,xx-3,z+k,y);
     }
   }
-  doorway(g,t,12,12,-15);
-  for(const side of [-1,1]){
-    box(g,t.rock,0,7,side*18,42,36,1);
-    box(g,t.rock,side*20,7,0,1,36,40);
-    for(let i=-2;i<=2;i++){
-      const z=i*7.5;
-      column(g,t,side*17.5,z,25,1.2);
-      box(g,t.blue,side*16.25,10,z,.08,20,.1);
-    }
-    for(let i=-1;i<=1;i++){
-      const x=side*6;
-      column(g,t,x,i*7.5,24,1);
-      for(let j=-1;j<=1;j++)disc(g,t.gold,x,5+j*4,i*7.5,1.1,.12);
-    }
+  for(const k of [-1,1]){
+    cellWall(g,t,k*17.5,-4,-k*pi/2,10,6,-6);
+    cellWall(g,t,0,-4+k*20,k>0?pi:0,9,6,-6);
   }
-  // A recessed shaft below the flights.
-  box(g,t.iron,0,-8,0,42,.8,42);
-  for(let x=-16;x<=16;x+=4)box(g,t.blue,x,-7.56,0,.1,.1,32);
-  const lamp=put(scene,new T.PointLight(0xffc37a,38,11),0,2,0);
+  box(g,t.iron,0,-6.5,-4,36,.8,41);
+  for(let i=-4;i<=4;i++){
+    box(g,t.iron,0,17,-4+i*4,36,.45,.53);
+    if(i%2===0)box(g,t.rock,0,17.6,-4+i*4,36,.62,3.9);
+  }
+  doorway(g,t,12,6,-23);
+  const lamp=put(scene,new T.PointLight(0xffaf5a,65,11),0,2,0);
   batch(g);
   return {scene,update(p,visited){
     lamp.position.set(p.x,p.y+3,p.z+1);
     lights.forEach((m,i)=>m.color.set(visited.has(i+1)?0x65ffda:0xffab3d));
   }};
 }
-
 export function chamber(materials,small){
   const scene=new T.Scene(),g=group(scene,0,0,0),t=palette(materials);
   vaultLight(scene);
-  const r=small?8.5:21.5,h=small?11:22;
-  const pavement=tile(t.paving,r*.47,r*.47);
-  disc(g,pavement,0,-.18,0,small?12:r,.36,80);
-  const dais=tile(materials.labyrinthStoneMat,6,6);
-  dais.color.set(0x525d6c);
-  disc(g,dais,0,-.032,0,r*.53,.074,56);
-  for(const rad of [.16,.48,.5,.53,.78,.8])floorRing(g,t.gold,r*rad);
-  for(let i=0;i<24;i++){
-    const a=i*tau/24,x=Math.sin(a),z=Math.cos(a);
-    const wall=group(g,r*x,0,r*z);wall.rotation.y=a;
-    box(wall,t.rock,0,h/2,0,r*.27,h,1.15);
-    for(const y of [1.6,h*.56,h*.91])box(wall,t.iron,0,y,0,r*.29,.45,1.62);
-    if(i%2===0){
-      column(wall,t,0,-.6,h,.6);
-      if(i!==12){
-        box(wall,t.cloth,0,h*.46,-1.35,2.3,h*.52,.06);
-        box(wall,t.gold,0,h*.42,-1.4,1.07,1.07,.06).rotation.z=pi/4;
-        box(wall,t.cloth,0,h*.42,-1.47,.74,.74,.05).rotation.z=pi/4;
-        box(wall,t.gold,0,h*.2,-1.38,2.36,.09,.1);
-      }
-    }else{
-      for(const j of [-1,0,1])
-        box(wall,t.blue,j*.48,h*.5,-.66,.19,h*(j===0?.57:.48),.1);
-      disc(wall,t.gold,0,1.3,-1.2,.62,.16);
-      sphere(wall,t.fire,0,1.65,-1.2,.31,.56,.31);
+  const r=small?8.5:21.5;
+  const floor=tile(t.paving,small?5:13,small?7:13);
+  box(g,floor,0,-.26,0,r*2+2,.52,r*2+5);
+  const height=small?10:24;
+  // The short, torchlit checkpoint and the warden's four galleries are separate rooms.
+  for(const k of [-1,1]){
+    cellWall(g,t,r*k,0,-k*pi/2,small?5:11,small?2:5);
+    cellWall(g,t,0,(r+1)*k,k>0?pi:0,small?5:11,small?2:5);
+    for(let j=-1;j<=1;j++){
+      const z=j*r*.66;
+      flame(g,t,k*(r-1.08),1.65,z);
+      chain(g,t,k*(r-1.36),z,3,small?11:34);
     }
-    box(g,t.gold,x*r*.64,.018,z*r*.64,.13,.016,r*.19).rotation.y=a;
-    box(g,t.gold,x*r*.73,.02,z*r*.73,.34,.016,.34).rotation.y=a+pi/4;
   }
-  for(const {x,z} of small?[]:pillars)column(g,t,x,z,h,1);
+  if(small){
+    for(let z=-8;z<=8;z+=4){
+      box(g,t.iron,0,8.93,z,18,.5,.54);
+      for(const k of [-1,1]){
+        beam(g,t.rock,new V(k*8,5.7,z),new V(k*4.5,9,z),.59);
+        box(g,t.iron,k*3.9,.015,0,.25,.03,18);
+      }
+    }
+    box(g,t.rock,0,9.55,0,19,.62,22);
+    for(const k of [-1,1])put(scene,new T.PointLight(0xff8032,89,12),k*6.8,3,0);
+  }else{
+    const red=lit(0xff8043);
+    for(const {x,z} of pillars){
+      column(g,t,x,z,height,1);
+      box(g,t.cloth,x,10,z+1,2.46,10,.08);
+      ring(g,t.gold,x,12,z+1.1,.82,.12);
+      box(g,t.gold,x,9.26,z+1.1,.23,4,.14);
+      for(const y of [7.4,8.1])box(g,t.gold,x+.3,y,z+1.1,.72,.18,.13);
+      chain(g,t,x,z,10,20,-Math.sign(x)*.32);
+    }
+    for(const k of [-1,1]){
+      box(g,t.iron,15.5*k,17,0,13,.75,44);
+      box(g,t.iron,0,17,15.5*k,44,.75,13);
+      for(const x of [8,8.36,15.2])box(g,t.gold,x*k,.014,0,.088,.028,42);
+      for(let j=-3;j<=3;j++)box(g,t.gold,0,.013,j*5,16,.026,.106);
+      put(scene,new T.PointLight(0xff793a,205,19),k*9,5,-7);
+    }
+    for(const y of [16,17.1,18]){
+      ring(g,y===17.1?red:t.iron,0,y,0,8,.23).rotation.x=pi/2;
+    }
+    for(let j=0;j<24;j++){
+      const a=j*pi/12;
+      box(g,t.iron,8*Math.cos(a),16.96,8*Math.sin(a),.22,2.48,.23);
+    }
+    for(const r of [4.1,4.35,7])floorRing(g,t.gold,r);
+    for(let j=0;j<12;j++){
+      const a=j*pi/6;
+      box(g,t.gold,5.7*Math.sin(a),.022,5.7*Math.cos(a),.54,.044,.54).rotation.y=a+pi/4;
+    }
+    scene.background=new T.Color(0x93adc8);
+    scene.fog=new T.Fog(0x334557,17,62);
+  }
   const gate=doorway(g,t,0,0,-r+1.5);
   const portal=group(scene,0,0,-r+2.5);
   ring(portal,t.blue,0,2.85,0,2.72,.13);
@@ -168,11 +215,11 @@ export function chamber(materials,small){
 
 export function guardian(scene,small){
   const root=group(scene,0,0,0),body=group(root,0,2.2,0);
-  const armor=paint(0x344458,{roughness:.33,metalness:.45});
+  const armor=paint(small?0x8b352e:0x283141,{roughness:.33,metalness:.45});
   const brass=paint(0xc98a43,{metalness:.49,roughness:.34});
   const black=paint(0x131c2f),ruby=paint(0x811e29);
   const core=lit(0x80ebff);
-  const scale=small?.62:1.13;
+  const scale=small?.83:1.13;
   root.scale.setScalar(scale);
   const face=group(body,0,1.82,.23);
   disc(body,black,0,.02,0,.64,.86,8);
@@ -195,6 +242,13 @@ export function guardian(scene,small){
   for(let j=0;j<16;j++){
     const a=j*pi/8;
     box(body,brass,1.5*Math.sin(a),1.47+1.5*Math.cos(a),-.62,.16,.33,.19).rotation.z=-a;
+  }
+  if(small){
+    wheels.forEach(o=>o.visible=false);
+    for(const k of [-1,1])sphere(face,lit(0xffc633),k*.17,.09,.46,.086,.067,.063);
+    for(let i=-2;i<=2;i++)box(face,armor,i*.102,-.15,.46,.061,.27,.078);
+  }else{
+    for(let i=-2;i<=2;i++)box(face,brass,i*.17,.62,.075,.13,.6-.08*Math.abs(i),.11);
   }
   const joints=[-1,1].map(k=>{
     const leg=group(root,k*.53,1.96,0),ankle=group(leg,0,-1.66,0);

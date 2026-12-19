@@ -1,0 +1,193 @@
+# 第 83 層空間拓撲與機關規格（Floor 83 Spatial Map Spec v0.2）
+# 座標系：原點 = 樓層圓心，x 向東、y 向北、z 向上（單位：公尺）；與 README 地點表一致（README 以 km 標示）
+# Three.js 轉換：X = map.x、Y = map.z、Z = -map.y（北為 -Z）
+# 所有座標為概念暫定值（provisional），未經實機驗證
+floor: 83
+map_version: "0.2"
+name_zh: "第 83 層：密鑰之層與千鎖堡"
+name_en: "Floor 83: The Keyed Floor and Thousandlock Keep"
+human_curator: "@sanxian-4348"
+ai_assisted: true
+provisional: true
+
+coordinate_system:
+  origin: "floor_center"
+  x_axis: "east"
+  y_axis: "north"
+  z_axis: "up"
+  unit: "m"
+
+dimensions:
+  diameter_km: 1.90          # 與 floors/INDEX.md 一致
+  radius_m: 950
+  ceiling_height_m: 245      # 與 environment.yaml sky_dome_ceiling_height_m 一致
+  steel_visibility_percent: 80
+
+landmarks:
+  - id: "transfer_gate"
+    name_zh: "千鎖堡轉移門"
+    kind: "gate"
+    x: -520
+    y: 60
+    z: 0
+    note: "門旁告示牌只寫一個數字，每次換鎖由鐘坊傳令翻牌"
+  - id: "thousandlock_keep"
+    name_zh: "千鎖堡"
+    kind: "town_core"
+    x: -500
+    y: 50
+    z: 0
+    footprint_m: [360, 320]
+    note: "西牆即外殼鋼板內面，鉚釘列寬 1 m；城內為圈內安全區"
+  - id: "tally_market"
+    name_zh: "符契市集"
+    kind: "market"
+    x: -400
+    y: -80
+    z: 0
+    diameter_m: 60
+    note: "五坊交界的露天廣場；葛瑞塔的栗子攤在正中央"
+  - id: "maintenance_mezzanine"
+    name_zh: "外殼檢修夾層"
+    kind: "service_walkway"
+    x: -850
+    y: -300
+    z: -12
+    note: "格柵走道，腳下為雲海；主軸離合器與五個籤筒在此"
+  - id: "speaking_tube_bridge"
+    name_zh: "傳聲橋"
+    kind: "bridge"
+    x: -200
+    y: 250
+    z: 6
+    span_m: 140
+    note: "鋼索橋跨外殼凹槽；橋欄綁 14 條黃銅傳聲管；分管藏在中段鋼架下（支線二）"
+  - id: "tube_tap_platform"
+    name_zh: "分管平台"
+    kind: "hidden_spot"
+    x: -195
+    y: 238
+    z: -9
+    note: "橋下凹槽內的小平台；強風時分管口比主管低半音"
+  - id: "rustgear_slope"
+    name_zh: "鏽齒坡"
+    kind: "field"
+    x: 50
+    y: 350
+    z: 18
+    note: "半埋的巨型齒輪列；換鎖時齒輪停轉 4 秒"
+  - id: "key_bone_valley"
+    name_zh: "鑰骸谷"
+    kind: "field"
+    x: 100
+    y: -400
+    z: -8
+    note: "兩百年淘汰的轉子堆成；千鎖塔第三道門的半根符契藏在這裡；寇特被逼交貨的地點"
+  - id: "thousandlock_tower"
+    name_zh: "千鎖塔"
+    kind: "labyrinth_tower"
+    x: 600
+    y: 0
+    z: 0
+    height_m: 175
+    note: "三段轉子門，見 tower_doors"
+  - id: "five_key_gate"
+    name_zh: "五孔閘門"
+    kind: "boss_gate"
+    x: 650
+    y: 50
+    z: 165
+    note: "五個鑰孔沿半圓排列，間距 4 m；橫樑長 22 m"
+  - id: "beam_hall"
+    name_zh: "秤樑廳（Boss 房）"
+    kind: "boss_arena"
+    x: 650
+    y: 50
+    z: 168
+    diameter_m: 36
+    note: "五根鎖柱沿牆等距；地板格柵下為主軸；Phase 3 橫樑以 6 cm/s 下降至 1.2 m"
+  - id: "stairs_to_f084"
+    name_zh: "第 084 層階梯"
+    kind: "stairs"
+    x: 668
+    y: 62
+    z: 175
+
+wards:
+  # 五坊環繞符契市集；伊薇（符坊）與杜爾（聲坊）分在市集兩端
+  - id: "copper"
+    name_zh: "銅坊"
+    warden: "char-f083-oren-rotor-caster"
+    x: -330
+    y: -90
+    note: "熔爐在東側，西風把煙吹出城外"
+  - id: "tally"
+    name_zh: "符坊"
+    warden: "char-f083-ivy-tally-carver"
+    x: -480
+    y: -60
+    note: "對契窗口面向市集"
+  - id: "voice"
+    name_zh: "聲坊"
+    warden: "char-f083-dur-tube-master"
+    x: -340
+    y: 30
+    note: "總管口在坊內，直通傳聲橋"
+  - id: "vault"
+    name_zh: "庫坊"
+    warden: "char-f083-maeve-vault-keeper"
+    x: -430
+    y: -180
+    note: "40 座保管庫；雲帆商隊寄存庫在最深處，外門為五片刻輪"
+  - id: "bell"
+    name_zh: "鐘坊"
+    warden: "char-f083-hermann-bell-warden"
+    x: -620
+    y: -190
+    note: "最靠近檢修夾層；換鎖鐘吊在正上方第 84 層底盤的橫樑下"
+
+rekey_shaft:
+  driven_by: "本層外殼內的齒輪風道（與第 80 層同源、彼此獨立）"
+  clutch_at: "maintenance_mezzanine"
+  interval_hours: 6
+  offset_source: "赫爾曼每次換鎖從五個籤筒各抽一支籤，決定五坊各自的偏移（0–11）"
+  route: ["maintenance_mezzanine", "bell", "vault", "tally_market", "tally", "copper", "voice", "thousandlock_tower", "beam_hall"]
+  note: "主軸帶動千鎖堡的公用門與保管庫；它最後穿過千鎖塔、止於秤樑廳地板下，所以換鎖時 Boss 房地板會震動。塔內的轉子門是另一套機關，不隨換鎖偏移"
+
+rotor_rules:
+  glyphs_per_wheel: 12       # 每片刻輪 12 個凸起符紋，所有運算以 12 取餘
+  wheels_per_door: [3, 5]
+  wrong_attempts_before_lockdown: 3
+  town_lockdown: "落鐵柵、該坊警鈴；圈內不造成傷害，由守鑰人親自開門"
+
+tower_doors:
+  - segment: 1
+    z_range: [0, 60]
+    name_zh: "數鐘之門"
+    rule: "所有刻輪同一個偏移，偏移 = 今天換鎖鐘已經響過的次數（1–4）"
+    clue: "門框底部刻著一口鐘和四道刻痕"
+    failure: "錯三次，門後的鑰甲蟲群被警鈴驚出"
+  - segment: 2
+    z_range: [60, 120]
+    name_zh: "遞增之門"
+    rule: "第 n 片刻輪的偏移 = 第一道門的偏移 + n"
+    clue: "第一道門的背面刻著一排由短到長的刻痕"
+    failure: "錯三次，門前格柵翻落，玩家掉回第一段"
+  - segment: 3
+    z_range: [120, 165]
+    name_zh: "兩人之門"
+    rule: "門上兩組轉子相距 9 m，必須由兩名玩家在 0.5 秒內同時轉到最後一格；兩組組合分別刻在一根符契劈開的兩半上"
+    clue: "一半在第二道門的背面；另一半藏在鑰骸谷的舊刻輪堆裡"
+    failure: "錯三次或不同步，兩組轉子都回到原點，需重新對時"
+
+spawn_zones:
+  - creature: "鑰甲蟲"
+    level: 103
+    zones: ["key_bone_valley", "thousandlock_tower"]
+  - creature: "撬鉤鴉"
+    level: 105
+    zones: ["speaking_tube_bridge", "rustgear_slope"]
+  - creature: "鏽齒猞猁（精英）"
+    level: 107
+    zones: ["rustgear_slope"]
+    note: "只在齒輪轉動時出獵；換鎖停轉的 4 秒內現形"

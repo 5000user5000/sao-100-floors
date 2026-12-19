@@ -96,9 +96,9 @@ function lockGeo(pts,w0,cols,opts){
     const prof=opts.flat? (1-Math.pow(t,2.4)) :
       Math.min(1,.35+t*2.6)*(1-Math.pow(kernel.clamp((t-.18)/.82,0,1),1.7));
     const w=Math.max(.0006,w0*prof), ridge=w*(opts.ridge!==undefined?opts.ridge:.42);
-    const hi=Math.exp(-Math.pow((t-(opts.hiAt!==undefined?opts.hiAt:.34))/.17,2));
+    const hi=Math.exp(-Math.pow((t-.65)/.17,2)); // 天使環於髮束 65%（Gemini）
     let base=cols[0].clone().lerp(cols[1],Math.pow(t,.8));
-    if(cols[2])base.lerp(cols[2],hi*(opts.hiAmt!==undefined?opts.hiAmt:.38));
+    if(cols[2])base.lerp(cols[2],hi*(opts.hiAmt!==undefined?opts.hiAmt:.32)); // 天使環 mix 白 0.32
     const edge=base.clone().multiplyScalar(.55), mid=base.clone().multiplyScalar(1.06);
     const L=p.clone().addScaledVector(wid,-w), C2=p.clone().addScaledVector(nrm,ridge),
           Rp=p.clone().addScaledVector(wid,w);
@@ -145,9 +145,18 @@ export async function init(context) {
    真實比例骨架（身高 1.75m、頭長 0.233m）、五官起伏頭模＋貼合曲面的高解析臉部繪製
    （虹膜纖維/高光/睫毛/眉/鼻影/唇/腮紅＋眨眼）、三層髮束（髮蓋/瀏海/動態長髮，次級擺動）、
    服裝幾何分層＋Canvas PBR 紋理（領口/馬甲/外套飾條/裙褶陰影/蕾絲）、手指分節、腳踝關節。 */
-kernel.charMat = new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.78});
+kernel.charMat = new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0}); // 布 0.85/0
+/* Gemini 服裝 PBR 表（roughness/metalness）：布/皮/呢/鋼甲/黃銅/寶石 */
+kernel.garmentMats = {
+  cloth:  new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,metalness:0,side:kernel.THREE.DoubleSide}),
+  leather:new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.46,metalness:.06}),
+  wool:   new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.80,metalness:0,side:kernel.THREE.DoubleSide}),
+  steel:  new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.24,metalness:.86}),
+  brass:  new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.22,metalness:.90}),
+  gem:    new kernel.THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.12,metalness:.10,emissive:0xffffff,emissiveIntensity:.35}),
+};
 
-kernel.bodyMat = new kernel.THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.72,metalness:0,
+kernel.bodyMat = new kernel.THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.72,metalness:0, // 皮膚 rough 0.72／metal 0，無噪點
   sheen:.22,sheenRoughness:.6,sheenColor:new kernel.THREE.Color(0xffdcc6),envMapIntensity:.45,side:kernel.THREE.DoubleSide});
 
 hairTex = (()=>{const c=document.createElement("canvas");c.width=128;c.height=256;
@@ -160,7 +169,7 @@ hairTex = (()=>{const c=document.createElement("canvas");c.width=128;c.height=25
   const t=new kernel.THREE.CanvasTexture(c);t.colorSpace=kernel.THREE.SRGBColorSpace;
   t.wrapS=t.wrapT=kernel.THREE.RepeatWrapping;t.anisotropy=4;return t})();
 
-kernel.hairMat = new kernel.THREE.MeshPhysicalMaterial({vertexColors:true,map:hairTex,roughness:.56,metalness:0,side:kernel.THREE.DoubleSide,
+kernel.hairMat = new kernel.THREE.MeshPhysicalMaterial({vertexColors:true,map:hairTex,roughness:.52,metalness:.08,side:kernel.THREE.DoubleSide, // 髮 rough 0.48–0.55／metal 0.08
   sheen:.45,sheenRoughness:.45,sheenColor:new kernel.THREE.Color(0xfff0e0),envMapIntensity:.55});
 
 kernel.sball = (r,w,h)=>new kernel.THREE.SphereGeometry(r,w||20,h||15);

@@ -3,24 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>第 040 層｜艾恩葛朗特的攻略前線 · 3D 試作 v1.0.1</title>
+<title>第 040 層｜監獄都市傑伊雷烏姆（Jaileum） · 3D 試作 v1.0.4</title>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","meshopt-simplifier":"https://cdn.jsdelivr.net/gh/zeux/meshoptimizer@v0.23/js/meshopt_simplifier.module.js"}}
 </script>
+  <meta name="description" content="SAO 100 Floors 第 40 層「監獄都市傑伊雷烏姆（Jaileum）」瀏覽器實機世界（層主：@chiaomao666）：監獄都市、寒風荒原、岩壁狹道與石造迷宮。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-040/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-040/" />
+  <meta property="og:title" content="第 040 層｜監獄都市傑伊雷烏姆（Jaileum） · 3D 試作 v1.0.4" />
+  <meta property="og:description" content="SAO 100 Floors 第 40 層「監獄都市傑伊雷烏姆（Jaileum）」瀏覽器實機世界（層主：@chiaomao666）：監獄都市、寒風荒原、岩壁狹道與石造迷宮。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="第 040 層｜監獄都市傑伊雷烏姆（Jaileum） · 3D 試作 v1.0.4" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 40 層「監獄都市傑伊雷烏姆（Jaileum）」瀏覽器實機世界（層主：@chiaomao666）：監獄都市、寒風荒原、岩壁狹道與石造迷宮。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 040 層｜監獄都市傑伊雷烏姆（Jaileum） · 3D 試作 v1.0.4","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-040/","description":"SAO 100 Floors 第 40 層「監獄都市傑伊雷烏姆（Jaileum）」瀏覽器實機世界（層主：@chiaomao666）：監獄都市、寒風荒原、岩壁狹道與石造迷宮。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body class="entering">
 <canvas id="world" aria-label="第三人稱探索，WASD 移動，按住滑鼠拖曳轉向，E 互動"></canvas>
 <div id="entry" data-stage="title">
   <div id="front">
-    <div class="floorline">AINCRAD　/　FLOOR 040</div>
-    <h2>艾恩葛朗特的攻略前線</h2>
-    <p>穿越金葉鐘丘與五拱水道，循岩橋或溪谷前往迷宮塔。</p>
-    <div class="entryActions">
-      <button id="linkStart"><span lang="en">LINK START</span>　降臨轉移門廣場</button>
-      <button id="toBoss">直達守層王房　↗</button>
-    </div>
-    <div class="modelNote">人物使用暫代模型，樓層分工與對話為共創提案。</div>
+    <div class="floorline">AINCRAD <i></i> FLOOR 40</div>
+    <h2>監獄都市傑伊雷烏姆</h2>
+    <p>JAILEUM &nbsp; / &nbsp; THE PRISON CITY</p>
+    <button id="linkStart"><span data-glyph="seal"></span>LINK START</button>
+    <div class="modelNote">《Hopeful Chant》地景試作　·　路線與王房為共創，人物採暫代模型</div>
+    <button id="toBoss"><span data-glyph="tower"></span>直達守層王房</button>
   </div>
   <button id="entrySound" aria-pressed="true">音效開啟</button>
   <div id="optics" hidden>
@@ -32,23 +44,57 @@
     </div>
     <div id="dive"><b>LINK START</b><div>FULL DIVE　/　AINCRAD</div></div>
     <div id="welcome"><div>SYSTEM INITIALIZED</div><b>WELCOME TO SWORD ART ONLINE</b>
-      <div class="floorline">FLOOR 040　·　艾恩葛朗特的攻略前線</div>
+      <div class="floorline">FLOOR 040　·　監獄都市傑伊雷烏姆</div>
     </div>
   </div>
   <div id="arrival" hidden><div class="floorline">FLOOR 040　/　SAFE AREA</div>轉移門廣場</div>
   <button id="skipEntry" hidden>跳過　SKIP ▸</button>
 </div>
-<header><small>AINCRAD　/　FLOOR 40</small><h1 id="zone">轉移門廣場</h1></header>
-<div id="status"><div class="identity"><b id="playerName"></b> <span>Lv. 56</span></div><div class="bar"><i></i></div><b>100 / 100</b></div>
+<div id="scrim"></div>
+<header id="zoneBanner"><h1 id="zone">轉移門廣場</h1><small>AINCRAD　 /　第 40 層</small></header>
+<div id="status">
+  <div class="identity"><span data-glyph="seal"></span><b id="playerName"></b></div>
+  <div class="gauge"><div class="bar"><i id="hpFill"></i></div>
+    <div class="readout"><b id="life">100 / 100</b><span id="lv">LV. 56</span></div>
+  </div>
+</div>
+<div id="corner">
+  <button id="sound" class="orb" title="音效" aria-label="音效" aria-pressed="false" data-glyph="muted"></button>
+  <button id="system" class="orb" title="主選單" aria-label="主選單" aria-haspopup="dialog" data-glyph="menu"></button>
+  <button id="reset" class="orb" data-glyph="pause" title="暫停" aria-label="暫停"></button>
+</div>
 <section id="task"><strong id="goal"></strong><div id="detail"></div></section>
-<aside><canvas id="radar" width="340" height="340"></canvas><div id="height"></div></aside>
+<aside>
+  <button id="places" aria-label="樓層地圖 M" title="樓層地圖 M"><canvas id="radar" width="340" height="340"></canvas></button>
+  <div class="location"><b id="location"></b><div id="height"></div></div>
+</aside>
 <div id="conditions"></div>
+<div id="huntHUD">
+  <div id="growth"><div><b>EXP</b> <span id="xpText"></span> <strong id="cash"></strong></div><div class="progress"><i id="xpBar"></i></div></div>
+  <section id="prey" hidden>
+    <div><b id="mobName"></b><span id="mobHP"></span></div>
+    <div class="progress"><i id="mobFill"></i></div>
+    <div><span id="mobState"></span><span id="mobRange"></span></div>
+  </section>
+  <button id="huntButton" hidden><span data-glyph="slash"></span><span id="attackText">攻擊</span><kbd>J</kbd></button>
+  <section id="loot" hidden role="status"><b id="lootTitle"></b><strong id="gain"></strong></section>
+</div>
 <div id="mark" hidden></div>
 <div role="status" id="notice"></div>
-<div id="controls"><button id="quick">迷宮入口</button><button id="sound">開啟聲音</button><button id="reset">返回廣場</button></div>
+<button id="flight" class="orb" aria-pressed="false" title="自由飛行 G" aria-label="自由飛行 G"><span data-glyph="flight"></span><small>G</small></button>
+<div id="flyPanel">
+  <div id="flyBar">
+    <b>自由鏡頭</b><span id="flyData"></span>
+    <button id="flySpeed" title="切換飛行速度"></button>
+    <button id="flyHome">回角色旁</button>
+    <button id="flyHide" aria-label="隱藏介面，點畫面恢復">隱藏介面</button>
+  </div>
+  <div id="flyGuide">WASD 移動　E / Q 升降　拖曳轉向　滾輪調速　Shift 加速　H 隱藏介面</div>
+  <div id="lift"><button data-key="KeyE">上升</button><button data-key="KeyQ">下降</button></div>
+</div>
 <div id="combat">
-  <div id="foe"><div id="foeTitle"></div><div id="segments"></div><div id="tell"></div></div>
-  <div id="party"><div id="life"></div><div class="meter"><i></i></div><div id="stance"></div><div id="skillLevel"></div></div>
+  <div id="foe"><div class="bossTitle"><span id="foeTitle"></span><span id="phase"></span></div><div id="segments"></div><div class="bossFoot"><div id="tell"></div><span id="bossLife"></span></div></div>
+  <div id="party"><div id="stance"></div><div id="skillLevel"></div></div>
   <div id="skills">
     <button data-move="slash">J　短擊</button>
     <button data-move="combo">E　連擊</button>
@@ -67,18 +113,14 @@
   <p id="words" aria-live="polite"></p>
   <div id="responses"></div>
 </dialog>
-<footer>WASD　移動　／　Shift　跑步　／　拖曳　轉向　／　滾輪　縮放</footer>
+<footer>WASD 移動　·　拖曳轉向　·　M 地圖　·　G 飛行　·　Esc 選單</footer>
 <div id="touch"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <dialog id="panel" aria-labelledby="heading">
- <small>FLOOR 040　 /　共創試作 v1.0.1</small>
+ <small>FLOOR 040　 /　共創試作 v1.0.4</small>
  <h2 id="heading"></h2><p id="report"></p>
  <div id="entries"></div>
  <div id="options"></div>
 </dialog>
-<nav id="dock">
- <button id="places"><kbd>M</kbd> 樓層地圖</button><button id="models"><kbd>V</kbd> 人物與怪物</button>
- <button id="sky"><kbd>T</kbd> 天候</button>
-</nav>
 <div id="sample">
  <div class="plate"><small id="kind"></small><h2 id="subject"></h2><div id="traits"></div>
    <div id="modelStatus" class="modelNote" hidden>暫代模型 · 造型待更新</div>
@@ -87,10 +129,44 @@
  <button id="back">返回場景　×</button>
  <div class="caption">拖曳旋轉　·　滾輪或雙指縮放　·　共創造型</div>
 </div>
-<dialog id="mapSheet">
- <div class="row"><small>AINCRAD　/　40　·　共創場景 v1.0.1</small><button id="closeMap">關閉　×</button></div>
- <h2>樓層地圖</h2>
- <div class="spread"><canvas id="plan" width="620" height="690"></canvas><div id="stops"></div></div>
+<dialog id="mapSheet" aria-labelledby="pageTitle">
+  <nav aria-label="主選單">
+    <button data-page="profile" data-en="STATUS"><span data-glyph="profile"></span>角色</button>
+    <button data-page="skills" data-en="SKILLS"><span data-glyph="skills"></span>技能</button>
+    <button data-page="map" data-en="MAP"><span data-glyph="map"></span>地圖</button>
+    <button data-page="settings" data-en="SYSTEM"><span data-glyph="settings"></span>設定</button>
+  </nav>
+  <div class="paper">
+    <div class="pageHead"><span id="emblem"></span><h2 id="pageTitle"></h2>
+      <button id="closeMap" aria-label="關閉選單" data-glyph="close"></button></div>
+    <div class="pageBody">
+      <div id="profile" hidden>
+        <div class="hero"><span data-glyph="seal"></span><div><b id="profileName"></b><small><span id="charLv">LV. 56</span>　 /　單手直劍</small></div></div>
+        <dl><dt>HP</dt><dd id="fieldHP"></dd>
+          <dt>經驗 EXP</dt><dd id="xpDetail"></dd><dt>柯爾</dt><dd id="balance"></dd>
+          <dt>擊破野怪</dt><dd id="kills"></dd><dt>回復結晶</dt><dd id="stock"></dd>
+          <dt>所在區域</dt><dd id="currentZone"></dd><dt>隊友</dt><dd id="partner"></dd></dl>
+        <div id="attributes"><b id="points"></b><button id="str"></button><button id="agi"></button></div>
+        <small id="statNote">力量提高野外傷害，敏捷提高跑速與攻速。配點後即儲存。</small>
+        <small id="saveWarning" hidden>瀏覽器未開放儲存，進度僅限本次遊玩。</small>
+        <button class="line" id="models"><span data-glyph="profile"></span>人物與怪物<kbd>V</kbd></button>
+        <button class="line" id="quick"><span data-glyph="tower"></span>迷宮入口與練習戰</button>
+      </div>
+      <div id="skillPage" hidden><div id="skillList"></div>
+        <button id="train" class="line"><span data-glyph="tower"></span>選擇練習場</button>
+      </div>
+      <div id="mapPage" class="spread" hidden><canvas id="plan" width="620" height="690" aria-label="第 40 層地圖，西方朝上"></canvas><div id="stops"></div></div>
+      <div id="settings" hidden>
+        <button class="line" id="audioSwitch" role="switch"><span data-glyph="audio"></span>遊戲音效<i></i></button>
+        <button class="line" id="showRadar" role="switch"><span data-glyph="map"></span>小地圖<i></i></button>
+        <button class="line" id="showGuide" role="switch"><span data-glyph="guide"></span>操作提示<i></i></button>
+        <button class="line" id="sky"><span data-glyph="weather"></span>戶外天候<kbd>T</kbd></button>
+        <button class="line" id="launch"><span data-glyph="flight"></span>自由飛行<kbd>G</kbd></button>
+        <button class="line" id="home"><span data-glyph="home"></span>返回轉移門廣場</button>
+      </div>
+    </div>
+    <div class="pageFoot"><span data-glyph="seal"></span> AINCRAD　/　40 <span id="pageNote"></span></div>
+  </div>
 </dialog>
 <!-- character-data -->
 <div id="loading">正在載入第 040 層與共用角色…</div>
@@ -109,5 +185,6 @@
    }
  });
 </script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

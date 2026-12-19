@@ -87,14 +87,39 @@ export function bindField(canvas, game, enabled, menu) {
   return reset;
 }
 
+const SFX_CHIME_MAP = {
+  hover: { key: 'ui_hover', gain: 0.24, rateJitter: 0.04, minIntervalMs: 52, noFallback: true },
+  select: { key: 'ui_select', gain: 0.44, rateJitter: 0.03, minIntervalMs: 28 },
+  open: { key: 'ui_open', gain: 0.52, rateJitter: 0.025 },
+  back: { key: 'ui_close', gain: 0.48, rateJitter: 0.025 },
+  close: { key: 'ui_close', gain: 0.48, rateJitter: 0.025 },
+  confirm: { key: 'ui_confirm', gain: 0.58, rateJitter: 0.02 },
+  discover: { key: 'ui_discover', gain: 0.62, rateJitter: 0.015 },
+  alert: { key: 'ui_alert', gain: 0.54, rateJitter: 0.02 },
+  npc: { key: 'npc_chime', gain: 0.52, rateJitter: 0.03 },
+  equip: { key: 'equip_weapon', gain: 0.60, rateJitter: 0.025 },
+  gate: { key: 'boss_gate_open', gain: 0.72, rateJitter: 0.015 },
+  teleport: { key: 'teleport_seal', gain: 0.56, rateJitter: 0.02 },
+  note0: { key: 'skill_slash_1', gain: 0.52, rateJitter: 0.03 },
+  note1: { key: 'skill_slash_2', gain: 0.52, rateJitter: 0.03 },
+  note2: { key: 'skill_slash_3', gain: 0.54, rateJitter: 0.03 },
+};
+
 export function chime(audio, kind) {
   if (!audio || audio.muted) return;
   const ctx = audio.ctx;
   if (!ctx || ctx.state !== 'running') return;
+
+  const spec = SFX_CHIME_MAP[kind];
+  if (spec) {
+    const played = audio.sfx?.play(spec.key, spec);
+    if (played || spec.noFallback) return;
+  }
+
   const notes = {
     note0:[587,880,1175], note1:[740,1109,1480], note2:[1175,880,587,1175],
     open:[660,990,1320], back:[880,660], select:[1046], confirm:[784,1175],
-    alert:[740,554], discover:[587,880,1175,1479]
+    alert:[740,554], discover:[587,880,1175,1479], npc:[880,1318], equip:[740,1109]
   };
   (notes[kind] || notes.select).forEach((frequency, i) => {
     const t = ctx.currentTime + i * 0.045;

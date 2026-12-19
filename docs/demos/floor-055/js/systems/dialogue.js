@@ -10,8 +10,20 @@ let kernel;
 let dlgIdx, dlgChar, dlgTimer;
 
 
+/* UI 互斥：地圖/面板/小遊戲（panelOpen，含 xGame）/對話開啟時
+   body.modal-open（ui-modal 為舊別名）隱藏周邊操作列/鍵盤提示/觸控鈕，
+   全部關閉才恢復。訓練/冰晶挑戰不設 panelOpen，操作鈕保留。 */
+function syncModalUI(){
+  var open=!!(kernel.dlgNPC||kernel.panelOpen);
+  if(typeof document!=="undefined"&&document.body){
+    document.body.classList.toggle("modal-open",open);
+    document.body.classList.toggle("ui-modal",open);
+  }
+  return open;
+}
+
 function openDialogue(n){
-  kernel.dlgNPC=n;dlgIdx=0;
+  kernel.dlgNPC=n;dlgIdx=0;syncModalUI();
   kernel.$("dlgName").textContent=n.def.name;
   kernel.$("dlgRole").textContent=n.def.role;
   kernel.$("dlgFac").textContent=n.def.fac||"";
@@ -19,6 +31,7 @@ function openDialogue(n){
   var d=kernel.$("dlg");d.style.display="block";
   requestAnimationFrame(function(){d.classList.add("on")});
   kernel.sfx("chime");typeLine();
+  if(kernel.AudioSys)kernel.AudioSys.speak(n.def.lines[0],n.def.name,n.def.role);
 }
 
 function typeLine(){
@@ -43,10 +56,12 @@ function advanceDialogue(){
     return;
   }
   kernel.sfx("chime");typeLine();
+  if(kernel.AudioSys)kernel.AudioSys.speak(kernel.dlgNPC.def.lines[dlgIdx],kernel.dlgNPC.def.name,kernel.dlgNPC.def.role);
 }
 
 function closeDialogue(){
-  kernel.dlgNPC=null;clearInterval(dlgTimer);
+  if(kernel.AudioSys)kernel.AudioSys.stopVoice();
+  kernel.dlgNPC=null;clearInterval(dlgTimer);syncModalUI();
   var d=kernel.$("dlg");d.classList.remove("on");
   setTimeout(function(){if(!kernel.dlgNPC)d.style.display="none"},240);
 }
@@ -58,8 +73,14 @@ function dialogueReward(id){
     kernel.toast("委託接受","商隊補給線 · 格朗札姆 → 帕尼村",3);
     kernel.sfx("chime");
   }else if(id==="supply"){
-    kernel.quest.supply=true;kernel.player.heal+=2;kernel.refreshHUD();
-    kernel.toast("軍需領取","回復結晶 ×2　·　奧黛特已登記",2.6);kernel.sfx("heal");kernel.checkQuestReady();
+    /* 與軍需倉庫互動共用 supplyTaken 旗標：任一邊先領，另一邊不得重領結晶 */
+    if(kernel.quest.supplyTaken){
+      kernel.quest.supply=true;kernel.refreshHUD();
+      kernel.toast("軍需倉庫","今天的份額領過了。奧黛特的帳本記得清清楚楚。",2.6);kernel.checkQuestReady();
+    }else{
+      kernel.quest.supplyTaken=true;kernel.quest.supply=true;kernel.player.heal+=2;kernel.refreshHUD();
+      kernel.toast("軍需領取","回復結晶 ×2　·　奧黛特已登記",2.6);kernel.sfx("heal");kernel.checkQuestReady();
+    }
   }else if(id==="dda"){kernel.gainRep(0,1,"盤查通過");}
   else if(id==="forge"){
     kernel.toast("武器維護","布洛克幫你的劍過了火——刃口重新發亮。",2.6);kernel.sfx("hit");
@@ -68,7 +89,7 @@ function dialogueReward(id){
 }
 
 function checkQuestReady(){
-  if(kernel.quest.stage>=1&&kernel.quest.supply&&kernel.quest.board){
+  if(kernel.quest.stage===1&&kernel.quest.supply&&kernel.quest.board){ /* ===1：stage 2/3 後重查不得降級回 2 */
     kernel.quest.stage=2;
     kernel.setObjective("補給與情報都確認了。去轉移門，選擇 56 層帕尼村，跟車出發。");
     kernel.toast("準備完成","轉移門 · 56F 帕尼村",3);
@@ -78,12 +99,12 @@ function checkQuestReady(){
 
 /* panels */
 function openPanel(id){
-  kernel.closePanels();kernel.panelOpen=id;kernel.$(id).style.display="block";kernel.sfx("chime");
+  kernel.closePanels();kernel.panelOpen=id;kernel.$(id).style.display="block";kernel.sfx("chime");syncModalUI();
 }
 
 function closePanels(){
   ["panelGate","panelBoard","panelInfo"].forEach(function(i){kernel.$(i).style.display="none"});
-  kernel.panelOpen=null;
+  kernel.panelOpen=null;syncModalUI();
 }
 
 function doTeleport(dest,isPani){
@@ -114,6 +135,7 @@ export function register(context) {
   kernel.closeDialogue = closeDialogue;
   kernel.checkQuestReady = checkQuestReady;
   kernel.openPanel = openPanel;
+  kernel.syncModalUI = syncModalUI;
   kernel.closePanels = closePanels;
 }
 

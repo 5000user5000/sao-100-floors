@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fcfdfb">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; font-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>第 060 層｜築夢之城・拆城那天　3D 建造機制原型</title>
+<link rel="stylesheet" href="book.css">
+<link rel="stylesheet" href="city.css">
+<link rel="stylesheet" href="wild.css">
+<link rel="stylesheet" href="terrace.css">
+<link rel="stylesheet" href="window-seat.css">
+<link rel="stylesheet" href="ward-map.css">
+<link rel="stylesheet" href="neighbors.css">
+<link rel="stylesheet" href="trail.css">
+<link rel="stylesheet" href="street-journal.css">
+<link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
+<link rel="stylesheet" href="system.css">
+<link rel="stylesheet" href="demo.css">
+<link rel="stylesheet" href="story-paper.css">
+  <meta name="description" content="SAO 100 Floors 第 60 層「築夢之城」瀏覽器實機世界（層主：@rg147258）：建造前線 / 半成品城鎮與工地。免安裝點擊即玩。" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-060/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="SAO 100 Floors" />
+  <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-060/" />
+  <meta property="og:title" content="第 060 層｜築夢之城・拆城那天 3D 建造機制原型" />
+  <meta property="og:description" content="SAO 100 Floors 第 60 層「築夢之城」瀏覽器實機世界（層主：@rg147258）：建造前線 / 半成品城鎮與工地。免安裝點擊即玩。" />
+  <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="第 060 層｜築夢之城・拆城那天 3D 建造機制原型" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 60 層「築夢之城」瀏覽器實機世界（層主：@rg147258）：建造前線 / 半成品城鎮與工地。免安裝點擊即玩。" />
+  <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 060 層｜築夢之城・拆城那天 3D 建造機制原型","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-060/","description":"SAO 100 Floors 第 60 層「築夢之城」瀏覽器實機世界（層主：@rg147258）：建造前線 / 半成品城鎮與工地。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+</head>
+<body>
+<header><div class="brand"><span class="seal">窗</span><div><b>築夢之城</b><small>第 060 層　／　建造機制原型</small></div></div>
+<nav id="routes" aria-label="獨立試玩存檔">
+<button type="button" id="storyMode">故事試玩</button>
+<button type="button" id="townMode">建鎮試玩</button>
+<button type="button" id="walk">3D 試走</button>
+</nav>
+
+<nav aria-label="旅行工具"><button type="button" data-system aria-keyshortcuts="P" aria-haspopup="dialog" aria-controls="window">系統</button><button data-tool="switch" id="traveler">旅人</button><button data-tool="album">圖冊</button><button data-tool="sound" id="sound">音效・關</button><button data-tool="save">存檔</button><button data-tool="load">讀檔</button></nav></header><span id="legend" role="status"></span>
+<main id="book"></main>
+<footer><span id="local"></span><span>Tab 選擇　Enter 確認　數字鍵行動</span></footer>
+<dialog id="window" class="ac-menu"></dialog>
+<dialog id="systemFault" aria-labelledby="faultTitle"><h2 id="faultTitle">共用介面暫停</h2><p role="alert"></p><button type="button">重新載入</button></dialog>
+<dialog id="sheet" aria-labelledby="sheetTitle"><form method="dialog"><button aria-label="關閉">✕</button></form><section id="paper"></section></dialog>
+<script defer src="art.js"></script>
+<script defer src="story.js"></script>
+<script defer src="townfolk.js"></script>
+<script defer src="street-work.js"></script>
+<script defer src="seat-case.js"></script>
+<script defer src="letter-case.js"></script>
+<script defer src="beacon-case.js"></script>
+<script defer src="world.js"></script>
+<script defer src="city.js"></script>
+<script defer src="wild.js"></script>
+<script defer src="town-desk.js"></script>
+<script defer src="life.js"></script>
+<script defer src="trail-map.js"></script>
+<script defer src="story-paper.js"></script>
+<script defer src="game.js"></script>
+<script type="module" src="shared.js"></script>
+<script defer src="system-state.js"></script>
+<script defer src="system.js"></script>
+<script defer src="waymarks.js"></script>
+<script defer src="glasslight.js"></script>
+<script defer src="neighbor-rig.js"></script>
+<script defer src="neighbors.js"></script>
+<script defer src="terrace-gl.js"></script>
+<script defer src="terrace-lot.js"></script>
+<script defer src="housekeeping.js"></script>
+<script defer src="terrace-house.js"></script>
+<script defer src="porch.js"></script>
+<script defer src="paper-window.js"></script>
+<script defer src="quay-light.js"></script>
+<script defer src="arcade.js"></script>
+<script defer src="stalls.js"></script>
+<script defer src="square.js"></script>
+<script defer src="garden.js"></script>
+<script defer src="upper.js"></script>
+<script defer src="valley.js"></script>
+<script defer src="towpath.js"></script>
+<script defer src="riverwork.js"></script>
+<script defer src="slipway.js"></script>
+<script defer src="window-ride.js"></script>
+<script defer src="trail-street.js"></script>
+<script defer src="street-fittings.js"></script>
+<script defer src="letter-tools.js"></script>
+<script defer src="beacon-tools.js"></script>
+<script defer src="street-journal.js"></script>
+<script defer src="terrace-scene.js"></script>
+<script defer src="walk-input.js"></script>
+<script defer src="window-seat.js"></script>
+<script defer src="ward-path.js"></script>
+<script defer src="ward-map.js"></script>
+<script defer src="terrace.js"></script>
+<script defer src="trail-works.js"></script>
+<script defer src="trail-tower.js"></script>
+<script defer src="window-play.js"></script>
+<script defer src="trail.js"></script>
+  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
+</body></html>

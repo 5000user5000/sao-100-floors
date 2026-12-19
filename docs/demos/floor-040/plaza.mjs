@@ -32,14 +32,14 @@ export function conversation(id,stock,weather){
     case 'supplies':return stock===3?
       ['你的份我記下了。每場練習都有三枚回復結晶，受傷時按 F 就能用。',
         [['改回兩枚','normal']]]:
-      ['你手上有兩枚回復結晶。要多帶一枚嗎？到你離開遊戲前，每次進守門廳或王房，我都會替你補到三枚。',
+      ['你手上有兩枚回復結晶。要多帶一枚嗎？到你離開遊戲前，每次進獄吏長關口或王房，我都會替你補到三枚。',
         [['領取備用結晶','extra']]];
-    case 'training':return ['想練切換嗎？進守門廳試試。等石衛抬起手，按 Q 讓隊友接手。也可以先從石階走上去。',
-      [['進入守門廳','guard'],['走迴轉石階','stairs']]];
-    case 'travel':return ['現在的天候是「'+weather+'」。想看整座山谷就走岩橋，想沿著水邊走就選溪谷。兩條路都通往迷宮塔，要我送你到哪裡？',
-      [['前往岩橋','bridge'],['前往溪谷','creek']]];
-    case 'creatures':return ['岩狼的白鬃往後生，山豬低下頭時才看得清那對銅角。想近看哪一隻？',
-      [['查看霜鬃岩狼','wolf'],['查看銅角山豬','boar']]];
+    case 'training':return ['想練切換嗎？進獄吏長關口試試。等獄吏長抬起手，按 Q 讓隊友接手。也可以先從石階走上去。',
+      [['進入獄吏長關口','guard'],['走火炬廊','stairs']]];
+    case 'travel':return ['現在的天候是「'+weather+'」。出西門，沿南側岩壁走可到監獄遺跡。往北繞過岩壁通往迷宮塔。要去哪裡？',
+      [['前往監獄遺跡','prison'],['前往迷宮塔','tower']]];
+    case 'creatures':return ['監獄遺跡裡有狗頭人和史萊姆。想近看哪一隻？',
+      [['查看狗頭人','kobold'],['查看史萊姆','slime']]];
     default:throw Error('Unknown resident');
   }
 }

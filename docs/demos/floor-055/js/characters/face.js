@@ -11,9 +11,12 @@ let HEAD_RINGS, faceCache;
 
 
 function headRings(fem){
+  /* Gemini 頭模: 男 RX0.088/RZ0.096、女 RX0.085/RZ0.092 (RY0.120/0.117 由
+     buildHair 的 head.scale.y=0.9375 達成, 見 hair.js); 女下顎收尖至 0.44*RX */
   return HEAD_RINGS.map(function(r){
-    var rx=r[1],rz=r[2];
-    if(fem){rx*=r[0]<0.10?0.86:r[0]<0.15?0.94:0.97;rz*=r[0]<0.09?0.94:0.99;}
+    var rx=r[1]*0.967,rz=r[2]*0.941;
+    if(fem){rx*=r[0]<0.06?0.79:r[0]<0.10?0.85:r[0]<0.15?0.93:0.966;
+      rz*=r[0]<0.09?0.93:0.958;}
     return [r[0],rx,rz,r[3]];});
 }
 
@@ -32,8 +35,8 @@ function faceV(y){return kernel.clamp((y-0.008)/0.288,0,1)}
 function headGeo(fem,o){
   var bumps=[
     [0,0.145,-0.0045,0.85,0.075],                 /* flatter face plane */
-    [0,0.150,0.004,0.13,0.030],[0,0.118,0.009,0.15,0.020],
-    [0,0.106,0.0075,0.20,0.012],                  /* nose bridge, tip, base */
+    [0,0.150,0.007,0.13,0.030],[0,0.118,0.013,0.15,0.020],
+    [0,0.106,0.009,0.20,0.012],                   /* nose bridge, tip, base (加深) */
     [0,0.079,0.0042,0.30,0.013],[0,0.044,0.005,0.34,0.016],
     [0,fem?0.182:0.180,fem?0.0012:0.0032,0.55,0.014],
     [0.42,0.157,-0.0026,0.24,0.020],[-0.42,0.157,-0.0026,0.24,0.020],
@@ -56,7 +59,7 @@ function headGeo(fem,o){
   [-1,1].forEach(function(s){
     var ear=new kernel.THREE.SphereGeometry(0.018,12,9);
     kernel._e.set(0.08,s*0.25,s*0.10);kernel._q.setFromEuler(kernel._e);
-    kernel._m4.compose(new kernel.V3(s*(fem?0.080:0.084),0.130,-0.012),kernel._q,new kernel.V3(0.42,1.18,0.78));
+    kernel._m4.compose(new kernel.V3(s*(fem?0.078:0.082),0.130,-0.012),kernel._q,new kernel.V3(0.42,1.18,0.78));
     ear.applyMatrix4(kernel._m4);
     var eu=ear.attributes.uv;
     for(var i2=0;i2<eu.count;i2++)eu.setXY(i2,0.065,0.52);
@@ -73,8 +76,8 @@ function faceTexture(o,fem){
   var tex=kernel.makeTex(W,H,function(g){
     function X(th){return faceU(th)*W}
     function Y(y){return (1-faceV(y))*H}
-    var sh=kernel.mixHex(skin,0x8a5a44,0.42),deep=kernel.mixHex(skin,0x6a4030,0.62),
-        lite=kernel.mixHex(skin,0xfff2e2,0.5),blush=kernel.mixHex(skin,0xe07a68,fem?0.62:0.4);
+    var sh=kernel.mixHex(skin,0xe8b29a,0.58),deep=kernel.mixHex(skin,0xc98a72,0.55), /* 皮膚陰影 #E8B29A */
+        lite=kernel.mixHex(skin,0xfff2e2,0.5),blush=kernel.mixHex(skin,0xe88a7a,fem?0.62:0.4);
     g.fillStyle=kernel.css(skin);g.fillRect(0,0,W,H);
     var vg=g.createLinearGradient(0,0,0,H);
     vg.addColorStop(0,kernel.css(lite,0.55));vg.addColorStop(0.38,kernel.css(skin,0));
@@ -98,7 +101,7 @@ function faceTexture(o,fem){
       soft(s*0.42,0.172,46,26,sh,0.30);
       soft(s*0.80,0.098,44,58,sh,0.30);
       soft(s*0.66,0.128,38,24,lite,0.5);
-      soft(s*0.55,0.100,44,22,blush,fem?0.55:0.26);
+      soft(s*0.55,0.100,44,22,blush,fem?0.32:0.16); /* 女腮紅 0.32 */
       soft(s*0.72,0.052,36,44,sh,fem?0.16:0.30);
       soft(s*0.30,0.088,20,34,sh,0.14);});
     soft(0,0.215,86,52,lite,0.55);
@@ -122,7 +125,7 @@ function faceTexture(o,fem){
     g.strokeStyle=kernel.css(sh,0.4);g.lineWidth=2.4;
     g.beginPath();g.moveTo(X(0),Y(0.092));g.lineTo(X(0),Y(0.084));g.stroke();
     /* eyes */
-    var eyeY=0.1505,eyeTh=0.42,hw=fem?0.245:0.220,hh=fem?0.0225:0.0190;
+    var eyeY=0.142,eyeTh=0.435,hw=fem?0.245:0.220,hh=fem?0.0185:0.0150; /* ey=-0.012 ex=0.036 eh 女0.037/男0.030 (半高) */
     function drawEye(s){
       var cx=X(s*eyeTh),cy=Y(eyeY);
       var w=Math.abs(X(s*eyeTh+hw)-X(s*eyeTh-hw))/2,h=(Y(eyeY-hh)-Y(eyeY+hh))/2;
@@ -145,8 +148,8 @@ function faceTexture(o,fem){
       var rimC=kernel.shadeHex(eyes,0.32),midC=eyes,litC=kernel.mixHex(eyes,0x9fd0ff,0.34),
           warmC=kernel.mixHex(eyes,0xffd98a,0.45);
       var ig=g.createLinearGradient(0,icy-ir,0,icy+ir);
-      ig.addColorStop(0,kernel.css(rimC));ig.addColorStop(0.38,kernel.css(kernel.shadeHex(midC,0.75)));
-      ig.addColorStop(0.68,kernel.css(midC));ig.addColorStop(1,kernel.css(litC));
+      ig.addColorStop(0,kernel.css(rimC));ig.addColorStop(0.55,kernel.css(kernel.shadeHex(midC,0.45)));
+      ig.addColorStop(0.78,kernel.css(midC));ig.addColorStop(1,kernel.css(litC)); /* 虹膜上暗壓 55%, 下月牙提亮 +35% */
       g.fillStyle=ig;g.beginPath();g.ellipse(icx,icy,irx,ir,0,0,7);g.fill();
       for(var i=0;i<64;i++){var a=R()*6.283,r0=ir*(0.30+R()*0.2),r1=ir*(0.72+R()*0.26);
         g.strokeStyle=R()<0.5?kernel.css(litC,0.5):kernel.css(rimC,0.55);g.lineWidth=1+R()*1.4;
@@ -161,11 +164,11 @@ function faceTexture(o,fem){
       var sg=g.createLinearGradient(0,cy-h*1.2,0,cy+h*0.2);
       sg.addColorStop(0,"rgba(24,16,20,.62)");sg.addColorStop(1,"rgba(24,16,20,0)");
       g.fillStyle=sg;g.fillRect(cx-w-4,cy-h*1.3,w*2+8,h*1.6);
-      g.fillStyle="rgba(255,255,255,.97)";
-      g.beginPath();g.ellipse(icx-irx*0.34,icy-ir*0.42,irx*0.26,ir*0.30,-0.3,0,7);g.fill();
-      g.fillStyle="rgba(220,240,255,.9)";
-      g.beginPath();g.ellipse(icx+irx*0.40,icy+ir*0.46,irx*0.14,ir*0.13,0,0,7);g.fill();
-      g.strokeStyle=kernel.css(litC,0.9);g.lineWidth=ir*0.12;
+      g.fillStyle="rgba(255,255,255,.97)"; /* 主高光 0.16ir 左上 */
+      g.beginPath();g.ellipse(icx-ir*0.30,icy-ir*0.34,ir*0.16,ir*0.16,-0.3,0,7);g.fill();
+      g.fillStyle="rgba(220,240,255,.9)"; /* 副高光 0.07ir 右下 */
+      g.beginPath();g.ellipse(icx+ir*0.34,icy+ir*0.38,ir*0.07,ir*0.07,0,0,7);g.fill();
+      g.strokeStyle=kernel.css(litC,0.95);g.lineWidth=ir*0.18; /* 下月牙 */
       g.beginPath();g.ellipse(icx,icy,irx*0.84,ir*0.84,0,0.5,2.4);g.stroke();
       g.restore();
       /* tear duct, waterline */
@@ -256,11 +259,7 @@ function faceTexture(o,fem){
         g.strokeStyle=kernel.css(kernel.shadeHex(o.beard,0.7+R()*0.5),0.5+R()*0.5);g.lineWidth=1.4;
         var x=X(th2),yy=Y(y2);
         g.beginPath();g.moveTo(x,yy);g.lineTo(x+(R()-0.5)*4,yy+5+R()*6);g.stroke();}}
-    /* pores and warmth, kept whisper-quiet */
-    for(var p=0;p<1500;p++){g.globalAlpha=0.03+R()*0.05;
-      g.fillStyle=R()<0.5?"#a87a5e":"#fff4e6";
-      g.fillRect(R()*W,R()*H,1.6,1.6);}
-    g.globalAlpha=1;
+    /* 皮膚噪點已移除 (Gemini): 臉部保持乾淨基色+結構陰影 */
   },false);
   tex.anisotropy=8;
   faceCache[key]=tex;return tex;
@@ -269,10 +268,10 @@ function faceTexture(o,fem){
 function faceMaterial(o,fem){
   var t=faceTexture(o,fem);
   /* subsurface feel: warm emissive lift in shadow + peach sheen rim, T-zone gloss */
-  return new kernel.THREE.MeshPhysicalMaterial({map:t,roughness:0.54,metalness:0,
-    emissive:0x38180e,emissiveMap:t,emissiveIntensity:0.16,
-    sheen:0.55,sheenRoughness:0.6,sheenColor:new kernel.THREE.Color(0xffb490),
-    clearcoat:0.07,clearcoatRoughness:0.7,envMapIntensity:0.75});
+  return new kernel.THREE.MeshPhysicalMaterial({map:t,roughness:0.72,metalness:0,
+    emissive:0x38180e,emissiveMap:t,emissiveIntensity:0.12,
+    sheen:0.35,sheenRoughness:0.6,sheenColor:new kernel.THREE.Color(0xffb490),
+    clearcoat:0.03,clearcoatRoughness:0.7,envMapIntensity:0.75}); /* 皮膚 rough0.72 metal0 */
 }
 
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */

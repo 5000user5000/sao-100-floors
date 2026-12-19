@@ -538,77 +538,130 @@ function makeTideCompassMosaic() {
   return tex;
 }
 
-/** Floor-041-style World-Space Weathering, Salt Erosion & Zero-Point-Light Dusk Pools via onBeforeCompile */
+/**
+ * v4.0 Ultimate World-Space Triplanar Micro-Surface Normal + Dry/Wet Roughness Separation
+ * + Master Coastal Palette Harmonizer + Zero-Point-Light Dusk Glow Pools via onBeforeCompile.
+ */
 function injectWorldWeathering(material, noiseField, duskUniform, waterLevelUniform, {
   grainStrength = 0.28,
   saltStrength = 0.36,
   duskPools = true,
+  harmonyStrength = 0.16,
+  microNormalStrength = 0.22,
   key = 'std'
 } = {}) {
-  material.customProgramCacheKey = () => `f015-world-weather-${key}`;
+  const isPbr = !!(material.isMeshStandardMaterial || material.isMeshPhysicalMaterial);
+  material.customProgramCacheKey = () => `f015-world-weather-v4-${key}`;
   material.onBeforeCompile = (sh) => {
     sh.uniforms.uCoastNoise = { value: noiseField };
     sh.uniforms.uDusk = duskUniform;
     sh.uniforms.uWaterY = waterLevelUniform;
+    sh.uniforms.uMasterTint = { value: new THREE.Color(0xd8d2c5) };
 
     sh.vertexShader =
-      'varying vec3 vF15Site;\n' +
+      'varying vec3 vF15Site;\nvarying vec3 vF15Norm;\n' +
       sh.vertexShader.replace(
         '#include <project_vertex>',
         `#include <project_vertex>
         #ifdef USE_INSTANCING
           vF15Site = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+          vF15Norm = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
         #else
           vF15Site = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vF15Norm = normalize(mat3(modelMatrix) * objectNormal);
         #endif`
       );
 
-    sh.fragmentShader =
-      'uniform sampler2D uCoastNoise; uniform float uDusk; uniform float uWaterY; varying vec3 vF15Site;\n' +
-      sh.fragmentShader
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
+    let frag =
+      'uniform sampler2D uCoastNoise; uniform float uDusk; uniform float uWaterY; uniform vec3 uMasterTint; varying vec3 vF15Site; varying vec3 vF15Norm;\n' +
+      sh.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float f15DampMask = 0.0;
+        float f15MicroH = 0.0;
+        {
+          vec3 wp = vF15Site;
+          vec3 wn = abs(normalize(vF15Norm));
+          vec3 triW = wn / max(wn.x + wn.y + wn.z, 1e-5);
+          vec3 tp = wp * 0.48;
+          vec3 triN = texture2D(uCoastNoise, tp.zy).rgb * triW.x
+                    + texture2D(uCoastNoise, tp.xz).rgb * triW.y
+                    + texture2D(uCoastNoise, tp.xy).rgb * triW.z;
+          vec3 triFine = texture2D(uCoastNoise, tp.zy * 2.4).rgb * triW.x
+                       + texture2D(uCoastNoise, tp.xz * 2.4).rgb * triW.y
+                       + texture2D(uCoastNoise, tp.xy * 2.4).rgb * triW.z;
+
+          // 1. Master Coastal Palette Harmonizer (eliminates multi-source asset tone clash)
+          float rawLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uMasterTint * (rawLuma * 1.24), ${harmonyStrength.toFixed(3)});
+
+          // 2. Triplanar weathering grain & stone patina
+          float grain = triFine.g - 0.5;
+          vec3 fleck = triN - 0.5;
+          float patina = grain * ${(grainStrength * 1.05).toFixed(3)} + fleck.g * ${(grainStrength * 0.80).toFixed(3)} + fleck.r * 0.08;
+          diffuseColor.rgb *= clamp(1.0 + patina, 0.72, 1.24);
+          f15MicroH = triFine.r * 0.65 + triN.g * 0.35;
+
+          // 3. Capillary tide dampness above live waterline + Brinehold plaza plinth dampness
+          float tideBand = 1.0 - smoothstep(0.02, 1.55, wp.y - uWaterY);
+          float plazaBand = (1.0 - smoothstep(0.0, 1.20, abs(wp.y - 32.15))) * step(wp.x, -52.0);
+          f15DampMask = clamp(max(tideBand, plazaBand * 0.58) * smoothstep(-0.18, 0.24, fleck.b + grain * 0.45), 0.0, 1.0);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.58, 0.66, 0.70), f15DampMask * ${saltStrength.toFixed(3)});
+
+          // 4. High-tide mineral salt frost ring around +18m canyon mark
+          float saltLine = exp(-pow((wp.y - 18.0) * 0.9, 2.0)) * smoothstep(-0.08, 0.28, fleck.b + grain * 0.4);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.82, 0.77), saltLine * 0.22);
+        }`
+      );
+
+    if (isPbr) {
+      // 5. Dry/Wet Roughness Separation (wet waterline/plaza plinth catches crisp IBL reflections)
+      frag = frag.replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(mix(roughnessFactor, 0.17, smoothstep(0.30, 0.78, f15DampMask)), 0.14, 0.98);`
+      );
+      // 6. UV-free World-Space Derivative Micro-Normal Perturbation (crisp 1m stone/timber relief)
+      if (microNormalStrength > 0.01) {
+        frag = frag.replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
           {
-            vec3 wp = vF15Site;
-            vec2 uvW = vec2(wp.x + 0.47 * wp.z, wp.y + 0.37 * wp.z + 0.18 * wp.x);
-            float grain = texture2D(uCoastNoise, uvW * 0.62).g - 0.5;
-            vec3 fleck = texture2D(uCoastNoise, uvW * 0.082).rgb - 0.5;
-            float patina = grain * ${(grainStrength * 1.15).toFixed(3)} + fleck.g * ${(grainStrength * 0.85).toFixed(3)} + fleck.r * 0.08;
-            diffuseColor.rgb *= clamp(1.0 + patina, 0.72, 1.26);
-
-            // Capillary tide dampness above live waterline + Brinehold plaza deck plinth dampness
-            float tideBand = 1.0 - smoothstep(0.02, 1.45, wp.y - uWaterY);
-            float plazaBand = (1.0 - smoothstep(0.0, 1.15, abs(wp.y - 32.15))) * step(wp.x, -52.0);
-            float damp = max(tideBand, plazaBand * 0.55) * smoothstep(-0.18, 0.22, fleck.r + grain * 0.45);
-            diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.69, 0.72), damp * ${saltStrength.toFixed(3)});
-
-            // Subtle high-tide mineral salt frost ring around +18m canyon mark
-            float saltLine = exp(-pow((wp.y - 18.0) * 0.9, 2.0)) * smoothstep(-0.08, 0.28, fleck.b + grain * 0.4);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.82, 0.77), saltLine * 0.22);
+            float f15DistFade = 1.0 - smoothstep(14.0, 58.0, length(vViewPosition));
+            vec3 f15DpDx = dFdx(vViewPosition);
+            vec3 f15DpDy = dFdy(vViewPosition);
+            float f15DhDx = dFdx(f15MicroH);
+            float f15DhDy = dFdy(f15MicroH);
+            vec3 f15SurfGrad = normalize(cross(f15DpDy, normal) * f15DhDx + cross(normal, f15DpDx) * f15DhDy + vec3(1e-6));
+            float f15GradMag = clamp(length(vec2(f15DhDx, f15DhDy)) * 28.0, 0.0, 1.0);
+            normal = normalize(normal - f15SurfGrad * (f15GradMag * ${microNormalStrength.toFixed(3)} * f15DistFade));
           }`
-        )
-        .replace(
-          '#include <opaque_fragment>',
-          duskPools
-            ? `{
-                vec3 wp = vF15Site;
-                // Zero-point-light warm amber glow pools around Brinehold Harbor, Forge, Inn & Anchorpost + Teleport Cyan
-                float innPool = exp(-0.13 * length(wp - vec3(-95.0, 34.0, 19.0)));
-                float forgePool = exp(-0.16 * length(wp - vec3(-90.5, 33.5, -21.0)));
-                float bellPool = exp(-0.11 * length(wp - vec3(-78.0, 35.0, 26.0)));
-                float streetPool = exp(-0.08 * abs(wp.z) - 0.14 * abs(wp.y - 34.5)) * smoothstep(-116.0, -104.0, wp.x) * (1.0 - smoothstep(-64.0, -54.0, wp.x));
-                float anchorPool = exp(-0.12 * length(wp - vec3(44.0, 23.5, -122.5)));
-                float warm = (innPool * 0.85 + forgePool * 1.15 + bellPool * 0.65 + streetPool * 0.48 + anchorPool * 0.95);
-                float gatePool = exp(-0.18 * length(wp - vec3(-108.0, 33.2, 0.0)));
-                outgoingLight += diffuseColor.rgb * (
-                  vec3(1.12, 0.56, 0.18) * warm * (0.14 + 0.92 * uDusk) +
-                  vec3(0.14, 0.62, 1.05) * gatePool * (0.28 + 0.75 * uDusk)
-                );
-              }
-              #include <opaque_fragment>`
-            : '#include <opaque_fragment>'
         );
+      }
+    }
+
+    frag = frag.replace(
+      '#include <opaque_fragment>',
+      duskPools
+        ? `{
+            vec3 wp = vF15Site;
+            // Zero-point-light warm amber glow pools around Brinehold Harbor, Forge, Inn & Anchorpost + Teleport Cyan
+            float innPool = exp(-0.13 * length(wp - vec3(-95.0, 34.0, 19.0)));
+            float forgePool = exp(-0.16 * length(wp - vec3(-90.5, 33.5, -21.0)));
+            float bellPool = exp(-0.11 * length(wp - vec3(-78.0, 35.0, 26.0)));
+            float streetPool = exp(-0.08 * abs(wp.z) - 0.14 * abs(wp.y - 34.5)) * smoothstep(-116.0, -104.0, wp.x) * (1.0 - smoothstep(-64.0, -54.0, wp.x));
+            float anchorPool = exp(-0.12 * length(wp - vec3(44.0, 23.5, -122.5)));
+            float warm = (innPool * 0.85 + forgePool * 1.15 + bellPool * 0.65 + streetPool * 0.48 + anchorPool * 0.95);
+            float gatePool = exp(-0.18 * length(wp - vec3(-108.0, 33.2, 0.0)));
+            outgoingLight += diffuseColor.rgb * (
+              vec3(1.12, 0.56, 0.18) * warm * (0.14 + 0.92 * uDusk) +
+              vec3(0.14, 0.62, 1.05) * gatePool * (0.28 + 0.75 * uDusk)
+            );
+          }
+          #include <opaque_fragment>`
+        : '#include <opaque_fragment>'
+    );
+    sh.fragmentShader = frag;
   };
   return material;
 }
@@ -947,49 +1000,62 @@ export function createFloor15HeightTexture(res = 256) {
   return tex;
 }
 
-/** Canonical zone + tactile surface + friction from floors/floor-015/environment.yaml */
-export function getFloor15Surface(x, z, y, waterY) {
+/** Canonical zone + tactile surface + friction from floors/floor-015/environment.yaml (Zero-GC when `out` is supplied) */
+function _fillSurface(out, zone, zoneZh, safe, surface, surfaceZh, friction) {
+  const dst = out || {};
+  dst.zone = zone;
+  dst.zoneZh = zoneZh;
+  dst.safe = safe;
+  dst.surface = surface;
+  dst.surfaceZh = surfaceZh;
+  dst.friction = friction;
+  dst.effFriction = friction;
+  return dst;
+}
+
+export function getFloor15Surface(x, z, y, waterY, out = null) {
   if (x < -50 && z > -50 && z < 54 && y > 26) {
-    return { zone: 'brinehold', zoneZh: '主城：索橋鎮・布萊恩港（+32m 安全圈）', safe: true, surface: 'basalt', surfaceZh: '防滑玄武岩板', friction: 0.76 };
+    return _fillSurface(out, 'brinehold', '主城：索橋鎮・布萊恩港（+32m 安全圈）', true, 'basalt', '防滑玄武岩板', 0.76);
   }
   if (x > 50 && z > -38 && z < 46 && y > 24) {
-    return { zone: 'saltledge', zoneZh: '東岸採鹽村・索爾特崖（+28m 安全圈）', safe: true, surface: 'wood', surfaceZh: '松脂防潮木石路', friction: 0.70 };
+    return _fillSurface(out, 'saltledge', '東岸採鹽村・索爾特崖（+28m 安全圈）', true, 'wood', '松脂防潮木石路', 0.70);
   }
   if (Math.hypot(x - 44, z + 124) < 24 && y > 18) {
-    return { zone: 'anchorpost', zoneZh: '北岬避潮前哨・錨石站（+22m 安全圈）', safe: true, surface: 'basalt', surfaceZh: '岩窟石台', friction: 0.74 };
+    return _fillSurface(out, 'anchorpost', '北岬避潮前哨・錨石站（+22m 安全圈）', true, 'basalt', '岩窟石台', 0.74);
   }
   if (x > 50 && z <= -34 && z >= -126 && y > 18) {
-    return { zone: 'cliffline', zoneZh: '東岸斷崖棧道與鐵索吊橋群', safe: false, surface: 'wood', surfaceZh: '松脂木棧道／吊橋', friction: 0.62 };
+    return _fillSurface(out, 'cliffline', '東岸斷崖棧道與鐵索吊橋群', false, 'wood', '松脂木棧道／吊橋', 0.62);
   }
   if (x < -52 && z >= 60 && y < 14) {
-    return { zone: 'fen', zoneZh: '海霧鹽沼（西南濕地）', safe: false, surface: 'salt_mud', surfaceZh: '鹹濕沼澤泥地', friction: 0.36 };
+    return _fillSurface(out, 'fen', '海霧鹽沼（西南濕地）', false, 'salt_mud', '鹹濕沼澤泥地', 0.36);
   }
   if (x < -38 && z > 46 && z < 66 && y < 6) {
-    return { zone: 'quench_vault', zoneZh: '隱藏區域：沉鐵淬火室', safe: false, surface: 'basalt', surfaceZh: '古鍛爐濕鹽石', friction: 0.54 };
+    return _fillSurface(out, 'quench_vault', '隱藏區域：沉鐵淬火室', false, 'basalt', '古鍛爐濕鹽石', 0.54);
   }
   if (z < -138 && Math.abs(x) < 38) {
-    return { zone: 'labyrinth', zoneZh: '迷宮區：沉潮海閘塔', safe: false, surface: 'basalt', surfaceZh: '海閘濕石與銅標尺', friction: 0.44 };
+    return _fillSurface(out, 'labyrinth', '迷宮區：沉潮海閘塔', false, 'basalt', '海閘濕石與銅標尺', 0.44);
   }
   if (Math.hypot(x, z - 54) < 28 && y < 10) {
-    return { zone: 'rivet_hollow', zoneZh: '鋼柱潮穴（6×8m 防鏽鋼桁架柱）', safe: false, surface: 'salt_mud', surfaceZh: '潮穴濕鹽泥', friction: 0.34 };
+    return _fillSurface(out, 'rivet_hollow', '鋼柱潮穴（6×8m 防鏽鋼桁架柱）', false, 'salt_mud', '潮穴濕鹽泥', 0.34);
   }
   // White Crustflat: Ancient moss-slick stone causeway near center x ≈ sin(z*0.02)*4
   if (Math.abs(x) < 46 && y < 12) {
     const causewayDist = Math.abs(x - Math.sin(z * 0.025) * 4.5);
     if (causewayDist < 4.0) {
-      return { zone: 'crustflat', zoneZh: '白殼鹽灘・古石板路', safe: false, surface: 'salt_mud', surfaceZh: '濕鹽苔古石道（極滑！）', friction: 0.24 };
+      return _fillSurface(out, 'crustflat', '白殼鹽灘・古石板路', false, 'salt_mud', '濕鹽苔古石道（極滑！）', 0.24);
     }
     const isMud = (Math.sin(x * 0.16) * Math.cos(z * 0.14) > 0.38) || waterY > y + 0.05;
-    return {
-      zone: 'crustflat',
-      zoneZh: '白殼鹽灘（0m 潮汐底谷）',
-      safe: false,
-      surface: isMud ? 'salt_mud' : 'salt_crust',
-      surfaceZh: isMud ? '底層濕鹽泥' : '結晶鹽殼（踩踏喀滋）',
-      friction: isMud ? 0.34 : 0.68
-    };
+    return _fillSurface(
+      out,
+      'crustflat',
+      '白殼鹽灘（0m 潮汐底谷）',
+      false,
+      isMud ? 'salt_mud' : 'salt_crust',
+      isMud ? '底層濕鹽泥' : '結晶鹽殼（踩踏喀滋）',
+      isMud ? 0.34 : 0.68
+    );
   }
-  return { zone: 'crustflat', zoneZh: '潮汐鹽峽崖道', safe: false, surface: 'basalt', surfaceZh: '玄武岩坡道', friction: 0.66 };
+  return _fillSurface(out, 'crustflat', '潮汐鹽峽崖道', false, 'basalt', '玄武岩坡道', 0.66);
 }
 
 /* ============================================================================
@@ -1989,7 +2055,7 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
   board.position.set(0, 2.0, 4.65);
   tower.add(board);
   scene.add(tower);
-  addBoxCollider(-78, 26, 4.65, 4.65, 0, 31, 60);
+  addBoxCollider(-78, 26, 5.65, 5.65, 0, 31, 60);
 
   // Stream Cycles-baked Bronze Tide Bell Tower (.glb, uv1 aoMap + Meshopt, BoundingBox aligned, static castShadow disabled)
   loadFloor15BakedGlb('bronze_bell_tower_baked.glb', {
@@ -2506,17 +2572,31 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null) {
   flushStaticArchitecture();
 
   // --- K. STREAM SHARED 360° PBR ARCHITECTURAL & PROP .GLB KIT FROM ../floor-001/models/env/ ---
-  // (Zero binary duplication! Cached geometry clones + automatic ground weathering + exact colliders)
+  // (Zero binary duplication! Cached geometry clones + Master Coastal Palette Harmonizer + exact colliders)
+  const _f15HarmonyTint = new THREE.Color(0xd8d2c5);
+  const harmonizeExternalGlb = (root, strength = 0.14) => {
+    root.traverse((n) => {
+      if (!n.isMesh) return;
+      ensureBakedUv1AoMaterial(n, { aoMapIntensity: 0.95, envMapIntensity: 1.08 });
+      const matsArr = Array.isArray(n.material) ? n.material : [n.material];
+      for (let i = 0; i < matsArr.length; i++) {
+        const m = matsArr[i];
+        if (m && m.color) m.color.lerp(_f15HarmonyTint, strength);
+      }
+    });
+  };
+  if (!anim.qaAuditRoots) anim.qaAuditRoots = [];
+
   // 1. Replace placeholder town/village buildings with sculpted Tudor Tavern & Shop .glb models
   swappableBuildings.forEach((b) => {
     loadEnvGlb(b.file, { targetHeight: b.targetHeight, sinkY: 0.08, preset: 'stone' }).then((res) => {
       if (!res) return;
-      res.group.traverse((n) => {
-        if (n.isMesh) ensureBakedUv1AoMaterial(n, { aoMapIntensity: 0.95, envMapIntensity: 1.05 });
-      });
+      harmonizeExternalGlb(res.group, 0.14);
+      res.group.name = `building_${b.file}`;
       res.group.position.set(b.x, b.y, b.z);
       res.group.rotation.y = b.rotY;
       scene.add(res.group);
+      anim.qaAuditRoots.push(res.group);
       b.fallbackMesh.visible = false;
       onAsyncUpdate?.();
     }).catch(() => {});

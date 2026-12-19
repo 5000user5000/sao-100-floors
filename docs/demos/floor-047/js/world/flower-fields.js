@@ -3,7 +3,7 @@
  * 職責：地形染色與花朵散佈共用的色塊表
  * 來源：原單檔 index.html 第 753–771 行（逐字保留，只改模組邊界）
  * 依賴（kernel 共享）：_mark, fbm
- * 匯出（kernel 共享）：FIELDS, FIELD_COL, fieldAt
+ * 匯出（kernel 共享）：FIELDS, FIELD_COL, fieldAt, flowerBand
  */
 
 let kernel;
@@ -19,10 +19,23 @@ function fieldAt(x,z){
   return best;
 }
 
+/* Gemini 色帶：斜向噪聲分帶（珊瑚粉→金盞黃→薰衣草紫→天藍→白），
+   回傳 {t 本帶花種, t2 鄰帶花種, w 邊界權重 0..0.5}；同區同色、僅邊界混色。 */
+const BAND_TYPES=[0,1,2,5,4];
+function flowerBand(x,z){
+  const s=(x*.55+z*.83)/17+(kernel.fbm(x*.018+13,z*.018-7,3)-.5)*1.15;
+  const i=Math.floor(s), f=s-i, idx=((i%5)+5)%5;
+  const edge=Math.min(f,1-f);
+  const w=edge<.14?(.14-edge)/.14*.5:0;
+  const nIdx=f<.5?((idx+4)%5):((idx+1)%5);
+  return {t:BAND_TYPES[idx],t2:BAND_TYPES[nIdx],w};
+}
+
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */
 export function register(context) {
   kernel = context;
   kernel.fieldAt = fieldAt;
+  kernel.flowerBand = flowerBand;
 }
 
 /** 依原單檔順序執行本模組的頂層敘述。 */
@@ -38,7 +51,7 @@ kernel.FIELDS = [ // cx,cz,rx,rz, 種類index, 密度
   [-14,-46,9,6,2,1],[13,-47,9,6,0,1],
 ];
 
-kernel.FIELD_COL = [0xe88bb0,0xf2c94c,0x9a7fc9,0xe86a5e,0xf4e3ea,0x6f9fd8];
+kernel.FIELD_COL = [0xff6b9d,0xffc83d,0xa882f5,0xff6b9d,0xfff9f0,0x63b3ff]; // Gemini 五色（3 鬱金香同珊瑚粉）
 
 
 kernel._mark("fields");

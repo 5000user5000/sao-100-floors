@@ -72,9 +72,9 @@ kernel.groundPlane(kernel.texCobble,0,0,99,75,0.0,[17,13]);
       for(var i=0;i<n;i++){var a=i/n*6.283+(r%52?.1:0);
         g.beginPath();g.moveTo(256+Math.cos(a)*(r-24),256+Math.sin(a)*(r-24));
         g.lineTo(256+Math.cos(a)*r,256+Math.sin(a)*r);g.stroke();}}
-    g.strokeStyle="#8c1d18";g.lineWidth=9;g.beginPath();g.arc(256,256,86,0,7);g.stroke();
+    g.strokeStyle="#b8252a";g.lineWidth=9;g.beginPath();g.arc(256,256,86,0,7);g.stroke();
     g.strokeStyle="#b08a3e";g.lineWidth=3;g.beginPath();g.arc(256,256,72,0,7);g.stroke();
-    g.fillStyle="#8c1d18";g.fillRect(246,196,20,120);g.fillRect(206,226,100,20);
+    g.fillStyle="#b8252a";g.fillRect(246,196,20,120);g.fillRect(206,226,100,20);
     kernel.speckle(g,w,h,3000,["#454d55","#7d868e","#a8b0b6"],1,3,.4);
     kernel.stains(g,w,h,10,"rgba(28,34,40,1)",0.2);
   },false);

@@ -28,6 +28,9 @@ function prep(geo,o){o=o||{};
     g.setAttribute("color",new kernel.THREE.BufferAttribute(arr,3))}
   return g}
 
+/* Gemini 二包：岩壁 UV repeat 依牆寬/高（每 ~2.6m 一次重複），防大牆拉伸 */
+function wallUV(w,h,base){base=base||2.6;return {uv:1,uvx:Math.max(.6,w/base),uvy:Math.max(.6,h/base)}}
+
 function put(key,geo,x,y,z,o){o=o||{};const g=kernel.prep(geo,o);
   g.applyMatrix4(kernel.M4.clone().multiply(kernel.composeM(x||0,y||0,z||0,o)));
   (B[key]=B[key]||[]).push(g);return g}
@@ -91,6 +94,7 @@ export function register(context) {
   kernel.beam = beam;
   kernel.archPlane = archPlane;
   kernel.rockGeo = rockGeo;
+  kernel.wallUV = wallUV;
 }
 
 /** 依原單檔順序執行本模組的頂層敘述。 */
