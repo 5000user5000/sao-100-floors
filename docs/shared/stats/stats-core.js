@@ -12,13 +12,30 @@ export const SPEND_ACTIONS = Object.freeze(['attack', 'heavy_attack', 'skill', '
 export const hpMax = (L) => Math.round(342 + (L - 1) * 128.356 + Math.pow(L - 1, 1.52) * 5.8);   // CORE_MECHANICS §2 (#444)
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 // Weights are counted in whole grams, so a sum never depends on the order of the gear list and a tier boundary is exact.
-const grams = (kg) => Math.round(kg * 1000);
+// Compare in kg so multiplication cannot move a value just below a half gram onto it.
+// Beyond the range where whole + 0.5 is representable, use the scaled value directly.
+const grams = (kg) => {
+  const scaled = kg * 1000;
+  const whole = Math.floor(scaled);
+  if (!Number.isFinite(scaled) || Math.abs(whole) >= 2 ** 52) return Math.round(scaled);
+  return kg >= (whole + 0.5) / 1000 ? whole + 1 : whole;
+};
 // a weight used as a divisor (weapon factor, Arms Blast ratio) is at least 1 g, so a 0 kg item never divides by zero
 const MIN_DIVISOR_KG = 0.001;
 
 export function strRequired(item, rules) {
   if (item.str_required != null) return item.str_required;
-  return Math.ceil(item.weight_kg * rules.attack_speed.str_req_per_kg_per_act * (item.strata_act || 1));
+  // in whole numbers (grams x thousandths of the coefficient), then rounded up: 1.6 kg x 6 x 5 is exactly 48, where
+  // the float product 48.00000000000001 would round up to 49 and charge a character who meets it the under-STR penalty
+  const k = rules.attack_speed.str_req_per_kg_per_act;
+  const scaled = k * 1000;
+  const whole = Math.floor(scaled);
+  // Compare in the original units to avoid rounding the scaled value twice.
+  const kMilli = Number.isFinite(scaled) && Math.abs(whole) < 2 ** 52
+    ? whole + (k >= (whole + 0.5) / 1000 ? 1 : 0)
+    : Math.round(scaled);
+  const n = grams(item.weight_kg) * kMilli * (item.strata_act || 1);   // STR x 1,000,000
+  return Math.floor((n + 999999) / 1000000);
 }
 
 // needs (satiety / rest, 0–100) become ordinary status effects, so floors only deal with one list
@@ -39,16 +56,26 @@ export function deriveStats(input, rules) {
   const mods = [...working.map((g) => g.modifiers || {}), ...fx.map((e) => e.modifiers || {})];
   const mul = (k) => mods.reduce((m, o) => m * (o[k] ?? 1), 1);
   const add = (k) => mods.reduce((s, o) => s + (o[k] ?? 0), 0);
+  // STR / AGI bonuses (thousandths of a point) and carry_kg (grams) are summed as whole numbers, so the order of the
+  // gear list can never change a total: 0.10 + 2.05 + 2.15 kg is 4,300 g in any order.
+  const addFixed = (k, per) => mods.reduce((s, o) => {
+    const x = o[k] ?? 0, scaled = x * per, whole = Math.floor(scaled);
+    // Compare in original units to avoid rounding up to a half during multiplication.
+    if (!Number.isFinite(scaled) || Math.abs(whole) >= 2 ** 52) return s + Math.round(scaled);
+    return s + (x >= (whole + 0.5) / per ? whole + 1 : whole);
+  }, 0);
 
   const B = R.attributes;                                   // grows automatically with level (#444), no free points
   // Totals are clamped where they are made, so no mix of gear, statuses or breakage can produce an impossible value
   // (negative HP or capacity, a cost multiplier that refunds, a ratio that is not a number).
-  const STR = Math.max(0, B.base_str + Math.floor(B.str_per_level * (level - 1)) + add('str'));
-  const AGI = Math.max(0, B.base_agi + Math.floor(B.agi_per_level * (level - 1)) + add('agi'));
+  const strMilli = Math.max(0, (B.base_str + Math.floor(B.str_per_level * (level - 1))) * 1000 + addFixed('str', 1000));
+  const STR = strMilli / 1000;
+  const AGI = Math.max(0, (B.base_agi + Math.floor(B.agi_per_level * (level - 1))) * 1000 + addFixed('agi', 1000)) / 1000;
   // capacity never drops below carry.min_kg (rounded up to a whole gram): a lower capacity can only raise the load ratio,
   // never unlock dodge or sprint
-  const capG = Math.max(Math.ceil(R.carry.min_kg * 1000 - 1e-9), 1,
-    grams(R.carry.base_kg + R.carry.per_str_kg * STR + add('carry_kg')));
+  // the raw capacity is an exact whole number of milligrams (g per STR x thousandths of STR), rounded half-up once
+  const capMg = (grams(R.carry.base_kg) + addFixed('carry_kg', 1000)) * 1000 + grams(R.carry.per_str_kg) * strMilli;
+  const capG = Math.max(Math.ceil(R.carry.min_kg * 1000 - 1e-9), 1, Math.floor((capMg + 500) / 1000));
   const loadG = gear.reduce((s, g) => s + grams(Math.max(0, g.weight_kg || 0)) * (g.qty || 1), 0);
   // exact boundary: load <= max_ratio x capacity, with a tolerance far below one gram for the float product
   const tier = R.load_tiers.find((t) => loadG <= t.max_ratio * capG + 1e-6) || R.load_tiers.at(-1);
@@ -85,7 +112,7 @@ export function deriveStats(input, rules) {
     ...(iframe_s === undefined ? {} : { iframe_s }),
     sp_max: Math.max(1, Math.round(Math.min(S.max, S.base + S.per_agi * AGI + S.per_str * STR) * mul('sp_max_mult'))),
     sp_regen_per_s: Math.max(0, S.regen_per_s * tier.sp_regen_mult * mul('sp_regen_mult')),
-    sp_cost_mult: Math.max(0, tier.sp_cost_mult * mul('sp_cost_mult')),   // never below 0: a cost must not turn into a refund
+    sp_cost_mult: Math.max(0, spCostProduct(tier.sp_cost_mult, mods)),   // never below 0: a cost must not turn into a refund
     attack_speed_mult: +atk.toFixed(3),
     post_motion_add_ms: add('post_motion_add_ms'),
     weapon_str_required: weapon ? strRequired(weapon, R) : 0,
@@ -98,6 +125,36 @@ export function deriveStats(input, rules) {
     if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`deriveStats: ${k} = ${v} (a weight or modifier is not finite, or so large that a total overflows)`);
   }
   return out;
+}
+
+// Multiply the shortest decimal representations, then round the product once
+// to Number. This keeps the load, gear and status factors independent of order.
+function spCostProduct(tierFactor, mods) {
+  const factors = [];
+  for (const mod of mods) {
+    const factor = +(mod.sp_cost_mult ?? 1);
+    if (factor !== 1) factors.push(factor);
+  }
+  const loadFactor = +tierFactor;
+  if (factors.length === 0) return loadFactor;
+
+  // Preserve the existing NaN/Infinity handling, including a zero times Infinity.
+  if (!Number.isFinite(loadFactor) || factors.some((factor) => !Number.isFinite(factor))) {
+    return loadFactor * factors.reduce((product, factor) => product * factor, 1);
+  }
+  if (loadFactor !== 1) factors.push(loadFactor);
+  if (factors.length === 1) return factors[0];
+  if (factors.includes(0)) return 0;
+
+  let coefficient = 1n;
+  let exponent = 0;
+  for (const factor of factors) {
+    const [mantissa, power = '0'] = factor.toString().split('e');
+    const [whole, fraction = ''] = mantissa.split('.');
+    coefficient *= BigInt(whole + fraction);
+    exponent += Number(power) - fraction.length;
+  }
+  return Number(coefficient + 'e' + exponent);
 }
 
 // a hand-built d must still carry the fields every check reads

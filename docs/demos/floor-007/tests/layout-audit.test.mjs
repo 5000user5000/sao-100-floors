@@ -4,7 +4,7 @@
 // 樓梯頂走廊全寬、貼花跟 PALM_LAYOUT、seed 子流隔離、材質鍵穩定。
 import { readFileSync } from 'node:fs';
 import { createTerrainField, seededRng, OUTER_HOUSES, RING_STALLS, ALLEYS } from '../terrain.js';
-import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, STREET_TREES, buildAudience } from '../scenery.js';
+import { HOUSE_LAYOUT, PALM_LAYOUT, FRONT_STAIR, buildAudience } from '../scenery.js';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -128,8 +128,21 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   check('layout items 62 (white4+palm8+outer34+stall16)', items.length === 62, `n=${items.length}`);
   check('palm layout keeps 8 points', PALM_LAYOUT.length === 8, `n=${PALM_LAYOUT.length}`);
   check('wall stain at platform south face', scenerySrc.includes('-63.92') && !scenerySrc.includes('-43.92'));
-  check('map casino coord synced -78', indexSrc.includes("[0,-78,'賭場'") && indexSrc.includes('pz=-78'));
-  check('map avenue north end -54.6', indexSrc.includes('road([[0,58],[0,-54.6]],4)'));
+  // 地圖 SVG 單一真相：座標查 blockout.json（plan.svg 匯出）與 plan.svg 本體，
+  // 不再查 index 內手寫地圖座標（canvas 地圖已退役）。
+  const blockout = JSON.parse(src('blockout.json'));
+  const casinoPoi = blockout.pois.find((q) => q.name === '賭場');
+  check('map casino coord synced -78', casinoPoi?.x === 0 && casinoPoi?.z === -78 && indexSrc.includes('pz=-78'));
+  check('map plan svg single source', src('floor-007-plan.svg').includes('viewBox="-450 -450 900 900"')
+    && src('floor-007-plan-en.svg').includes('viewBox="-450 -450 900 900"')
+    && indexSrc.includes("'./floor-007-plan.svg'") && indexSrc.includes("'./floor-007-plan-en.svg'")
+    && blockout.pois.length === 9
+    && blockout.pois.some((q) => q.name === '第二城預留區' && q.provisional && q.x === 255 && q.z === -205));
+  check('bud hare lazy eco-gated', src('bud-hare.js').includes("count: 2")
+    && src('bud-hare.js').includes('../../creature-library/kit/install.mjs')
+    && indexSrc.includes('buildBudHares(scene, { eco: ecoMode'));
+  check('distant single mountain layer', indexSrc.includes("from './distant.js'")
+    && !src('terrain.js').includes('285 + backdropRng()'));
   check('hall material color key hex', hallSrc.includes('color?.isColor ? color.getHex() : color'));
   check('flickers intensity only', hallSrc.includes('f.light.intensity') && !/flickers[^}]*\.position/.test(hallSrc));
 }
@@ -203,55 +216,6 @@ check('hall freeze excludes dynamic', hallSrc.includes('dynamic.has(a)'));
   }), ALLEYS.lanes.map((l) => `${Math.hypot(...l[0]).toFixed(0)}->${Math.hypot(...l[l.length - 1]).toFixed(0)}`).join(' '));
   check('road structure single-source map', indexSrc.includes('ALLEYS.lanes')
     && indexSrc.includes('ALLEYS.mainSouthZ') && indexSrc.includes('GRADE'));
-}
-
-// 13) 鬥技場南北入口淨空：石牆/貼片/拱門/台地環不跨通道，淨寬 ≥7.2m
-{
-  // 石牆：中心 |x|<5.1 跳過、石寬 2.9 → 邊緣 |x|≥3.65，淨寬 ≥7.3
-  check('arena stone wall entrance gap', scenerySrc.includes('Math.abs(Math.cos(a)*r)<5.1')
-    && 2 * (5.1 - 2.9 / 2) >= 7.2, `clear=${(2 * (5.1 - 1.45)).toFixed(1)}m`);
-  check('arena arches skip north/south', scenerySrc.includes('gI===2||gI===6'));
-  // 貼片：中心 |x|<4.9 跳過、寬 2.4 → 邊緣 |x|≥3.6，淨寬 ≥7.2
-  check('wall stain entrance gap', scenerySrc.includes('Math.abs(Math.cos(a)*35.25)<4.9')
-    && 2 * (4.9 - 2.4 / 2) >= 7.2, `clear=${(2 * (4.9 - 1.2)).toFixed(1)}m`);
-  // 台地環：分段缺口半角 .11rad，r40.5 淨寬 2*r*sin(.11)≈8.9
-  check('terrace rings entrance gap', scenerySrc.includes('const gap = .11')
-    && 2 * 40.5 * Math.sin(.11) >= 7.2, `clear=${(2 * 40.5 * Math.sin(.11)).toFixed(1)}m`);
-}
-
-// 14) 街道樹：16 棵、離南北軸線、避攤位/房屋/棕櫚/巷弄/放射道、碰撞同步
-{
-  check('street trees count 16', STREET_TREES.length === 16, `n=${STREET_TREES.length}`);
-  check('street trees off entrance axis', STREET_TREES.every(([x]) => Math.abs(x) >= 8),
-    `min|x|=${Math.min(...STREET_TREES.map(([x]) => Math.abs(x))).toFixed(1)}`);
-  // 鬥技場半徑 35.6（看台/石牆）：樹幹＋樹冠不得入場，留邊距 r>40
-  check('street trees outside arena', STREET_TREES.every(([x, z]) => Math.hypot(x, z) > 40),
-    `min r=${Math.min(...STREET_TREES.map(([x, z]) => Math.hypot(x, z))).toFixed(1)}`);
-  const near = (pts, d) => Math.min(...STREET_TREES.flatMap(([x, z]) =>
-    pts.map(([px, pz]) => Math.hypot(x - px, z - pz)))) > d;
-  check('street trees clear of stalls', near(RING_STALLS, 4));
-  check('street trees clear of houses', near([...HOUSE_LAYOUT.map((h) => [h.x, h.z]),
-    ...OUTER_HOUSES], 7));
-  check('street trees clear of palms', near(PALM_LAYOUT, 6));
-  const segDist = (px, pz, ax, az, bx, bz) => {
-    const dx = bx - ax, dz = bz - az;
-    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
-    return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
-  };
-  let laneWorst = Infinity, spokeWorst = Infinity;
-  for (const [x, z] of STREET_TREES) {
-    for (const lane of ALLEYS.lanes)
-      for (let i = 0; i < lane.length - 1; i++)
-        laneWorst = Math.min(laneWorst, segDist(x, z, lane[i][0], lane[i][1], lane[i + 1][0], lane[i + 1][1]));
-    for (const deg of ALLEYS.spokesDeg) {
-      const a = deg * Math.PI / 180;
-      spokeWorst = Math.min(spokeWorst, segDist(x, z, Math.cos(a) * ALLEYS.inner.r0,
-        Math.sin(a) * ALLEYS.inner.r0, Math.cos(a) * ALLEYS.outer.r1, Math.sin(a) * ALLEYS.outer.r1));
-    }
-  }
-  check('street trees clear of lanes', laneWorst > 3, `worst=${laneWorst.toFixed(1)}m`);
-  check('street trees clear of spokes', spokeWorst > 3, `worst=${spokeWorst.toFixed(1)}m`);
-  check('street tree colliders synced', indexSrc.includes('...STREET_TREES.map(([x, z]) => ({ x, z, r: .4 }))'));
 }
 
 console.log(`failed=${failed}`);

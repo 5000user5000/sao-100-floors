@@ -1,3 +1,4 @@
+// 原作者：kttcat。程式碼 MIT、造型設計 CC BY-SA 4.0，零外部模型貼圖；歡迎跨層使用，請標示來源（見 CREDITS.md）。
 // 效能密度包：批次化 InstancedMesh、世界空間風化 shader、生活痕跡、GPU 海面、觀眾降頻。
 // 風化＋接地（B 包）：onBeforeCompile 注入世界座標噪聲（鹽蝕／污漬／鏽痕）、牆腳接地壓暗與微顆粒，
 // 不加貼圖檔、去塑膠感與飄浮感。materials 每項 [材質, 強度, 色調, 接地高度 groundY=0]。
@@ -302,50 +303,6 @@ export function buildPalms(THREE, mat, mesh, scene) {
   };
 }
 
-// 市區街道樹佈局單一真相源：建模／index 碰撞共用。北大道／賭場階梯兩側
-// x=±13.5、z=-57/-50＋南步道兩側 z=52/58（全在鬥技場 r35.6 外，勿入場內看台）
-// ＋外環路外緣 r=61 八方位（避南北軸線、放射道、巷弄起點）；闊葉行道樹，非棕櫚。
-export const STREET_TREES = [
-  ...[-57, -50, 52, 58].flatMap((z) => [[-13.5, z], [13.5, z]]),
-  ...[20, 70, 110, 160, 195, 245, 295, 345].map((deg) => {
-    const a = deg * Math.PI / 180;
-    return [Math.round(Math.cos(a) * 61 * 10) / 10, Math.round(Math.sin(a) * 61 * 10) / 10];
-  }),
-];
-
-// 街道樹：直幹＋三團闊葉樹冠＋樹池，全部 InstancedMesh（3 calls），樹幹碰撞 r=.4 同步 index。
-export function buildStreetTrees(THREE, mat, scene) {
-  const dummy = new THREE.Object3D();
-  const trunks = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(.22, .34, 3.4, 8), mat.trunk, STREET_TREES.length);
-  const planters = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(1.05, 1.15, .32, 10),
-    new THREE.MeshStandardMaterial({ color: 0xb8a888, roughness: .95 }), STREET_TREES.length);
-  const canopyGeo = new THREE.IcosahedronGeometry(1.9, 1);
-  const canopy = new THREE.InstancedMesh(canopyGeo,
-    new THREE.MeshStandardMaterial({ roughness: .9, flatShading: true }), STREET_TREES.length * 3);
-  const greens = [0x4d8b57, 0x5da364, 0x3f7d4c, 0x6fae5e];
-  STREET_TREES.forEach(([x, z], i) => {
-    const s = .92 + (i % 3) * .09;
-    dummy.position.set(x, 1.7 * s, z); dummy.scale.setScalar(s); dummy.rotation.set(0, i * 1.7, 0);
-    dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, .16, z); dummy.scale.setScalar(1); dummy.rotation.set(0, 0, 0);
-    dummy.updateMatrix(); planters.setMatrixAt(i, dummy.matrix);
-    [[0, 4.5, 0, 1], [-1.15, 3.85, .35, .72], [1.1, 3.95, -.3, .78]].forEach(([ox, oy, oz, os], k) => {
-      dummy.position.set(x + ox * s, oy * s, z + oz * s);
-      dummy.scale.set(s * os, s * os * .82, s * os);
-      dummy.rotation.set(0, i * 2.3 + k, 0); dummy.updateMatrix();
-      canopy.setMatrixAt(i * 3 + k, dummy.matrix);
-      canopy.setColorAt(i * 3 + k, new THREE.Color(greens[(i + k) % greens.length]));
-    });
-  });
-  for (const inst of [trunks, planters, canopy]) {
-    inst.castShadow = true; inst.receiveShadow = true; scene.add(inst);
-  }
-  canopy.instanceColor.needsUpdate = true;
-  return canopy;
-}
-
 // 海面：分段波浪頂點＋波光貼圖捲動＋岸邊白浪＋閃光點。
 export function buildSea(THREE, mat, mesh, scene) {
   const geo = new THREE.PlaneGeometry(440, 190, 72, 28);
@@ -363,8 +320,23 @@ export function buildSea(THREE, mat, mesh, scene) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uSeaTime;\nvarying vec3 vSeaWorld;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        // 動態泡沫：依海岸距離 shore 產生波紋帶，取代長方形白浪條。
         float shoreD = vSeaWorld.z - 72.0;
+        // 水深色階：離岸距離換算緩坡水深，Beer-Lambert 吸收
+        // exp(-k·d) 把淺灘綠松石漸層到深海鈷藍，不用硬色帶。
+        float depthM = max(shoreD, 0.0) * 0.14;
+        float absorb = 1.0 - exp(-depthM * 0.55);
+        float seaLum = dot(diffuseColor.rgb, vec3(0.333));
+        vec3 shallowCol = vec3(0.16, 0.62, 0.60);
+        vec3 deepCol = vec3(0.01, 0.16, 0.34);
+        diffuseColor.rgb = mix(shallowCol, deepCol, absorb) * (0.55 + 0.9 * seaLum);
+        // 淺灘焦散：三道正弦干涉，吸收越強（越深）越淡，
+        // 只在近岸透光帶出現，不另加幾何與段數。
+        float caustic = sin(vSeaWorld.x * 1.4 + uSeaTime * 1.3)
+          * sin(vSeaWorld.z * 1.7 - uSeaTime * 1.1)
+          + sin((vSeaWorld.x + vSeaWorld.z) * 0.9 - uSeaTime * 0.7);
+        caustic = pow(max(caustic / 3.0, 0.0), 3.0);
+        diffuseColor.rgb += caustic * (1.0 - absorb) * vec3(0.35, 0.42, 0.40);
+        // 動態泡沫：依海岸距離 shore 產生波紋帶，取代長方形白浪條。
         float foamBand = smoothstep(26.0, 2.0, shoreD) * smoothstep(-4.0, 3.0, shoreD);
         float foamWave = .5 + .5 * sin(shoreD * 1.35 - uSeaTime * 1.7 + sin(vSeaWorld.x * .23) * 2.2);
         float foam = foamBand * smoothstep(.62, .95, foamWave);
@@ -386,7 +358,32 @@ export function buildSea(THREE, mat, mesh, scene) {
         float fade = shore * shore * (3.0 - 2.0 * shore);
         transformed.y += (sin(position.x * .11 + uSeaTime * 1.15) * .16 + cos(position.z * .17 + uSeaTime * .8) * .13) * fade;`);
   };
-  mat.sea.customProgramCacheKey = () => 'floor007-sea-gpu-v1';
+  mat.sea.customProgramCacheKey = () => 'floor007-sea-gpu-v2-depth-caustics';
+  // 岸邊濕沙帶：地面圓盤南向岸緣（r 84→96）壓暗並降低粗糙度，
+  // 與海面泡沫線同一岸線敘事；同一 wet 係數同時驅動顏色與反射。
+  if (mat.beach) {
+    const prevBeachCompile = mat.beach.onBeforeCompile;
+    mat.beach.onBeforeCompile = (shader) => {
+      if (prevBeachCompile) prevBeachCompile(shader); // 保留風化 shader
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWetWorld;')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          vWetWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+      const wetExpr = `float wetR = length(vWetWorld.xz);
+        float wetSouth = smoothstep(0.15, 0.55, vWetWorld.z / max(wetR, 1.0));
+        float wetSand = smoothstep(82.0, 95.0, wetR) * wetSouth;`;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWetWorld;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          { ${wetExpr}
+          diffuseColor.rgb *= 1.0 - 0.38 * wetSand; }`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          { ${wetExpr}
+          roughnessFactor = mix(roughnessFactor, 0.35, wetSand); }`);
+    };
+    mat.beach.customProgramCacheKey = () => 'floor007-beach-wetsand-v1';
+    mat.beach.needsUpdate = true;
+  }
   const sea = mesh(geo, mat.sea, 0, -0.38, 165); // 北緣z=70對齊護岸/泡沫shore=72不南移（南移171會留3m缺口）；降至-0.38，浪峰約-0.09不穿沙面-0.08
   sea.castShadow = false;
   const foam = []; // 白浪改走海面 shader 動態泡沫，不再用長方形 Plane 條。
@@ -794,6 +791,20 @@ export function buildBoardwalk(THREE, mat, mesh, scene) {
     planks.setMatrixAt(n++, dummy.matrix);
   }
   planks.count = n; planks.receiveShadow = true; g.add(planks);
+  // 棧道邊界收尾：東西兩端與北接步道端補石階逐級入沙，不硬切沙灘
+  const steps = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, .16, 4.8), mat.stone, 10);
+  let sn = 0;
+  for (const dir of [-1, 1]) for (let i = 0; i < 3; i++) {
+    dummy.position.set(dir * (44.2 + i * 1.9), .26 - i * .11, 62);
+    dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+    steps.setMatrixAt(sn++, dummy.matrix);
+  }
+  for (let i = 0; i < 2; i++) {
+    dummy.position.set(0, .26 - i * .11, 45.2 - i * 1.9);
+    dummy.rotation.set(0, Math.PI / 2, 0); dummy.updateMatrix();
+    steps.setMatrixAt(sn++, dummy.matrix);
+  }
+  steps.count = sn; steps.receiveShadow = true; g.add(steps);
   for (const sz of [59.9, 64.1]) {                                                 // 棧道邊樑
     mesh(new THREE.BoxGeometry(86, .3, .35), mat.trunk, 0, .18, sz, g);
   }
@@ -1034,16 +1045,13 @@ export function buildBakedArchitecture(THREE, scene, createGeometryBaker) {
     new THREE.Vector3(x,y,z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz)), new THREE.Vector3(1,1,1));
   const stones=[0xe9cba0,0xf2d6aa,0xe6c19c,0xcfaf94,0xf6e4c7,0xffffff];
   // 鬥技場外圈三層凹凸石塊（逐層壓暗靠 baker AO＋色階）
-  // 南北入口通道 |x|<3.6 全空：石塊寬 2.9，中心 |x|<5.1 者跳過，淨空 ≥7.2m。
   for(let row=0;row<3;row++) for(let i=0;i<72;i++){
     const a=i/72*Math.PI*2 + (row%2)*.044, r=35.6+((i*7+row*3)%3)*.14;
-    if(Math.abs(Math.cos(a)*r)<5.1) continue;
     baker.add(new THREE.BoxGeometry(2.9,.62,.55),
       {matrix:M(Math.cos(a)*r,.35+row*.64,Math.sin(a)*r,-a+Math.PI/2),color:stones[(i+row*2)%stones.length]});
   }
-  // 6 座拱門（南北入口 gI=2、6 不放，入口上下方空地）：分段拱肋＋金邊＋柱身石塊
-  for(let gI=0;gI<8;gI++){ if(gI===2||gI===6) continue;
-    const a=gI/8*Math.PI*2, cx=Math.cos(a)*36, cz=Math.sin(a)*36, ry=-a+Math.PI/2;
+  // 8 座拱門：分段拱肋（strip 等效）＋金色鑲邊＋柱身石塊
+  for(let gI=0;gI<8;gI++){ const a=gI/8*Math.PI*2, cx=Math.cos(a)*36, cz=Math.sin(a)*36, ry=-a+Math.PI/2;
     const local=(lx,ly,lz)=>[cx+lx*Math.cos(ry)+lz*Math.sin(ry),ly,cz-lx*Math.sin(ry)+lz*Math.cos(ry)];
     for(const sx of [-2.1,2.1]) for(let row=0;row<6;row++){ const [x,y,z]=local(sx,.55+row*1.02,0);
       baker.add(new THREE.BoxGeometry(1.05,.96,1.25),{matrix:M(x,y,z,ry),color:stones[(row+gI)%stones.length]}); }
@@ -1122,9 +1130,8 @@ export function buildLifeProps(THREE, scene, createGeometryBaker) {
       baker.add(new THREE.BoxGeometry(.05,.05,.62),{matrix:M(x,y,z,0,Math.cos(t*Math.PI)*.14,0),color:0x8a6847});
       if(s%2===1) baker.add(new THREE.BoxGeometry(.05,.95,.8),{matrix:M(x,y-.5,z),color:cols[(line+s+(side>0?3:0))%cols.length]});
     } }
-  // 牆腳污漬貼片（鬥技場外圈＋賭場基座）；南北入口通道跳過（寬 2.4，中心 |x|<4.9）
+  // 牆腳污漬貼片（鬥技場外圈＋賭場基座）
   for(let i=0;i<40;i++){ const a=i/40*Math.PI*2;
-    if(Math.abs(Math.cos(a)*35.25)<4.9) continue;
     baker.add(new THREE.BoxGeometry(2.4,.7,.06),{matrix:M(Math.cos(a)*35.25,.36,Math.sin(a)*35.25,-a+Math.PI/2),color:0x9b8a72}); }
   for(let i=0;i<12;i++) baker.add(new THREE.BoxGeometry(2.2,.8,.06),{matrix:M(-12+i*2.2,.4,-63.92),color:0x9b8a72}); // 高台南面 z=-64 外貼
   const mesh=baker.build({roughness:.95}); mesh.name='lifeProps'; scene.add(mesh);
@@ -1151,21 +1158,12 @@ export function buildTerrainTerraces(THREE, mat, mesh, scene, createGeometryBake
     }
     const seawall = baker.build({ roughness: .92 }); seawall.name = 'seawallSteps'; g.add(seawall);
   }
-  // 鬥技場外圈兩層台地環（r 40.5 / 44.5）：分段環面，南北入口留缺口（半角 .11rad，
-  // r40.5 處淨寬約 8.9m > 通道 7.2m）。Cylinder θ：x=sinθ,z=cosθ，南=0、北=π；
-  // Ring φ 旋轉後 x=cosφ,z=-sinφ，南=3π/2、北=π/2。
+  // 鬥技場外圈兩層台地環（r 40.5 / 44），南北大道缺口留通路感靠低高度不擋探索。
   for (const [r, h] of [[40.5, .5], [44.5, .28]]) {
-    const gap = .11, arc = Math.PI - gap * 2;
-    for (const start of [gap, Math.PI + gap]) {
-      const ring = mesh(new THREE.CylinderGeometry(r, r + .6, h, 36, 1, true, start, arc),
-        mat.stone, 0, h / 2 - .04, 0, g);
-      ring.castShadow = false;
-    }
-    for (const start of [Math.PI / 2 + gap, Math.PI * 1.5 + gap]) {
-      const tread = mesh(new THREE.RingGeometry(r - 3.6, r, 36, 1, start, arc),
-        mat.stone, 0, h - .03, 0, g);
-      tread.rotation.x = -Math.PI / 2; tread.castShadow = false;
-    }
+    const ring = mesh(new THREE.CylinderGeometry(r, r + .6, h, 72, 1, true), mat.stone, 0, h / 2 - .04, 0, g);
+    ring.castShadow = false;
+    const tread = mesh(new THREE.RingGeometry(r - 3.6, r, 72), mat.stone, 0, h - .03, 0, g);
+    tread.rotation.x = -Math.PI / 2; tread.castShadow = false;
   }
   // 賭場正面樓梯本身實心落地，唔需支撐墩；高台南面唔再加擋路寬台階。
   return g;

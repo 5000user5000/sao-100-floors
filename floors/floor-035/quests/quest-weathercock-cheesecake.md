@@ -48,8 +48,7 @@ state_machine:
   quest_id: "quest-weathercock-cheesecake"
   initial: "inn_request"
   states: ["inn_request", "branch_escort_caravan", "branch_cheap_supply", "branch_forage", "dinner_service", "resolved"]
-  world_flags_set:
-    - "flag_f035_cheesecake_supply_secured"
+
   branch_costs:
     note: "各分支代價見第 3 節分支矩陣；分支一經選定寫入 world_flags，不可回溯"
   sensory_hooks:

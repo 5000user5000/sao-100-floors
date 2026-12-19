@@ -185,10 +185,23 @@ export const signTexture = (kind) => once('sign-' + kind, () => canvasTexture(25
   const icon = { inn: () => { c.strokeRect(34, 36, 36, 50); c.beginPath(); c.moveTo(30, 36); c.lineTo(52, 20); c.lineTo(74, 36); c.stroke(); c.fillStyle = '#f0b450'; c.fillRect(42, 48, 20, 28); },
     smith: () => { c.fillRect(26, 58, 58, 14); c.fillRect(44, 72, 22, 18); c.beginPath(); c.moveTo(26, 58); c.lineTo(14, 62); c.lineTo(26, 66); c.fill(); c.fillRect(56, 24, 8, 30); c.fillRect(46, 20, 28, 10); },
     shop: () => { c.beginPath(); c.moveTo(52, 20); c.lineTo(76, 54); c.lineTo(52, 98); c.lineTo(28, 54); c.closePath(); c.fillStyle = '#7fd6a8'; c.fill(); c.stroke(); },
-    guild: () => { for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(34 + k * 16, 24); c.quadraticCurveTo(44 + k * 16, 60, 38 + k * 16, 98); c.stroke(); } } }[kind];
+    guild: () => { for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(34 + k * 16, 24); c.quadraticCurveTo(44 + k * 16, 60, 38 + k * 16, 98); c.stroke(); } },
+    hq: () => { c.fillStyle = '#7d1c16'; c.fillRect(26, 18, 54, 84); c.strokeStyle = '#b8bcc0'; for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(36 + k * 14, 30); c.quadraticCurveTo(44 + k * 14, 60, 39 + k * 14, 90); c.stroke(); } },
+    armor: () => { c.beginPath(); c.moveTo(30, 26); c.lineTo(74, 26); c.lineTo(70, 70); c.lineTo(52, 98); c.lineTo(34, 70); c.closePath(); c.stroke(); c.fillRect(48, 36, 8, 46); },
+    food: () => { c.beginPath(); c.arc(52, 70, 26, 0, Math.PI); c.stroke(); c.fillStyle = '#e07a3a'; for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(38 + k * 14, 62); c.quadraticCurveTo(30 + k * 14, 40, 42 + k * 14, 22); c.quadraticCurveTo(48 + k * 14, 44, 38 + k * 14, 62); c.fill(); } },
+    bread: () => { c.beginPath(); c.ellipse(52, 64, 30, 18, 0, 0, 7); c.fillStyle = '#c88a48'; c.fill(); c.stroke(); for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(44 + k * 12, 54); c.lineTo(54 + k * 12, 72); c.stroke(); } },
+    herb: () => { c.beginPath(); c.moveTo(52, 100); c.lineTo(52, 30); c.stroke(); c.fillStyle = '#7fbf6a'; for (const [y, s] of [[40, -1], [56, 1], [72, -1], [44, 1], [64, -1]]) { c.beginPath(); c.ellipse(52 + s * 14, y, 13, 6, s * 0.5, 0, 7); c.fill(); } },
+    tailor: () => { c.beginPath(); c.arc(40, 80, 10, 0, 7); c.arc(66, 80, 10, 0, 7); c.stroke(); c.beginPath(); c.moveTo(44, 72); c.lineTo(70, 22); c.moveTo(62, 72); c.lineTo(36, 22); c.stroke(); },
+    tannery: () => { c.beginPath(); c.moveTo(30, 30); c.lineTo(74, 30); c.lineTo(80, 60); c.lineTo(70, 96); c.lineTo(52, 86); c.lineTo(34, 96); c.lineTo(24, 60); c.closePath(); c.fillStyle = '#8a6a4a'; c.fill(); c.stroke(); },
+    carpenter: () => { c.fillRect(28, 30, 14, 60); c.fillRect(28, 30, 44, 12); c.beginPath(); c.moveTo(60, 60); c.lineTo(86, 96); c.stroke(); },
+    stable: () => { c.beginPath(); c.arc(52, 62, 28, Math.PI * 0.15, Math.PI * 0.85, true); c.lineWidth = 9; c.stroke(); c.lineWidth = 5; },
+    bath: () => { c.fillRect(26, 70, 54, 8); for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(36 + k * 16, 64); c.bezierCurveTo(28 + k * 16, 50, 44 + k * 16, 40, 36 + k * 16, 24); c.stroke(); } },
+    store: () => { c.strokeRect(28, 34, 48, 56); c.beginPath(); c.moveTo(28, 34); c.lineTo(76, 90); c.moveTo(76, 34); c.lineTo(28, 90); c.stroke(); } }[kind];
   icon && icon();
   c.fillStyle = '#e8dcbc'; c.font = `bold 40px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText({ inn: '狼燈亭', smith: '鍛冶場', shop: '道具屋', guild: '聯絡所' }[kind], 162, 66);
+  const label = { inn: '狼燈亭', smith: '鍛冶場', shop: '道具屋', guild: '聯絡所', hq: '鐵爪本部', armor: '黑鋼甲冑', food: '炭火亭', bread: '麵包坊', herb: '藥草舖', tailor: '裁縫屋', tannery: '鞣皮坊', carpenter: '木工坊', stable: '馬廄', bath: '浴場', store: '倉庫' }[kind];
+  if (label.length > 3) c.font = `bold 32px ${FONT}`;
+  c.fillText(label, 162, 66);
 }, { repeat: false }));
 
 /** 鐵爪聯隊垂旗：暗紅底、鐵灰三道爪、下緣燕尾。 */

@@ -1174,30 +1174,8 @@ export function buildTerrain(THREE, scene, { eco = false, debugField = null } = 
     scrub: scrubPts.length, driftwood: driftPts.length, boats: boatPts.length,
   };
 
-  // ---- 遠景層：可玩島外圍遠山與遠島剪影環 ----
-  // 程序化脊線剪影由同一 seed 衍生，低面數錐體拉長成山脊，霧效融合進天際；
-  // 只作背景層次，不進玩法碰撞，不讀 heightAt，效能只佔一個批次。
-  const backdropRng = seededRng(TERRAIN_SEED + ':backdrop');
-  const backdropPts = [];
-  const backdropCount = eco ? 26 : 44;
-  for (let i = 0; i < backdropCount; i++) {
-    const a = (i / backdropCount) * Math.PI * 2 + (backdropRng() - 0.5) * 0.1;
-    // 南向海面留更多空隙，北東向山巒連續，呼應近景脊線走向
-    if (Math.sin(a) > 0.72 && backdropRng() < 0.55) continue;
-    const radius = 285 + backdropRng() * 165;
-    const hgt = 26 + backdropRng() * 62 * (0.55 + 0.45 * Math.max(0, -Math.sin(a)));
-    backdropPts.push({
-      x: Math.cos(a) * radius, z: Math.sin(a) * radius - 20,
-      y: hgt / 2 - 6, rot: backdropRng() * Math.PI,
-      sx: 55 + backdropRng() * 85, sy: hgt, sz: 26 + backdropRng() * 38,
-      color: new THREE.Color().setHSL(0.55 + backdropRng() * 0.06, 0.22, 0.42 + backdropRng() * 0.14),
-    });
-  }
-  const backdropMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, roughness: 1, flatShading: true, fog: true,
-  });
-  makeIM(new THREE.ConeGeometry(1, 1, 7), backdropMat, backdropPts, { shadow: false });
-  scatterStats.backdropPeaks = backdropPts.length;
+  // 外圈遠山由 distant.js 融合層負責（與地圖同源），此處不再另建剪影環，避免雙層山影。
+  scatterStats.backdropPeaks = 0;
 
   let tris = 0, calls = 0;
   group.traverse((o) => {
