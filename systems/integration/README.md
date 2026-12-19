@@ -116,7 +116,7 @@ F040 分別沿用 F1/audio-engine.js 的 SaoAudioEngine 和 town-audio.js 的 To
 
 ### S10　生物、NPC、任務
 
-[ACL 生物素材庫](../../docs/creature-library/README.md)提供圖鑑、模型預覽與 032／034 試接包。共用物種規格與正式紀錄以 `systems/creatures/` 為準。試接成功不代表已核准授權或完成人工驗收。
+[ACL 生物素材庫](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/)（[操作與同步說明](../../docs/creature-library/README.md)）提供圖鑑、模型預覽與 032／034 試接包。共用物種規格與正式紀錄以 `systems/creatures/` 為準。試接成功不代表已核准授權或完成人工驗收。
 
 讀 `systems/creatures/README.md`、`systems/characters/README.md`、`systems/CORE_MECHANICS_SPEC.md` §4。區分共用物種、樓層配置、實際模型與行為。ACL 資產查 `assets/models/manifest.yaml`，Demo 外觀查 `shared/models/manifest.json`。依 systems/creatures/creature.schema.json，物種資料建議放 records/<creature_version>/<creature_id>.json，舊版本不覆寫。核對物種 ID、適用樓層、引用、授權、動畫、碰撞與刷新。單層 NPC 放本層 npcs，對接日程、知識邊界、聲望、商店、對話和任務旗標。驗重進不重複領獎，G07 另查至少三名具象 3D NPC。ACL 規格仍在演進，已有驗證器的部分按實際 CI 執行。
 

@@ -2,6 +2,8 @@
 // Read the repository's text directly. The index adds searchable tags and stable work IDs.
 export const sections = { library: '生物素材庫', working: '開發中', guide: '設計圖鑑' }
 export const fields = {
+  format: '素材來源',
+  stage: '開發進度',
   zone: '主要棲地',
   terrain: '環境',
   role: '原始分類',
@@ -101,6 +103,8 @@ export function articles(markdown, index) {
     )
     return {
       ...entry,
+      format: entry.status === 'working' ? '試接包' : '設計稿',
+      stage: entry.status === 'working' ? '可跨層試接' : '設計稿',
       zone,
       role,
       line,
@@ -130,13 +134,39 @@ export function filter(rows, { floor = '', q = '', filters = {}, sort = 'id' } =
     const direct = r => terms.some(t => t === fold(r.name) || t === r.id)
     matches.sort((a, b) => Number(direct(b)) - Number(direct(a)))
   }
-  if (sort === 'small') matches.sort((a, b) => a.cm - b.cm)
-  if (sort === 'large') matches.sort((a, b) => b.cm - a.cm)
+  if (sort === 'small') matches.sort((a, b) => (a.cm ?? Infinity) - (b.cm ?? Infinity))
+  if (sort === 'large') matches.sort((a, b) => (b.cm ?? -Infinity) - (a.cm ?? -Infinity))
   if (sort === 'name') matches.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant-u-co-stroke'))
   return matches
 }
 
 export function shelves(rows) {
   // This projection contains no release approvals. Neither a claim nor a trial is one.
-  return { library: [], working: rows.filter(row => row.status === 'working'), guide: rows }
+  return { library: [], working: rows.filter(row => row.status === 'working'), guide: rows.filter(row => !row.model) }
+}
+
+export function siteTitles(data) {
+  const map = new Map(data.map(({ floor, name }) => [number(floor), name.replace(/^第\s*\d+\s*層[：:]\s*/, '')]))
+  if (data.length !== 100 || Array.from({ length: 100 }, (_, i) => map.get(number(i + 1))).some(t => !t))
+    throw Error('官網樓層索引不完整。')
+  return map
+}
+
+export function modelRows(models) {
+  return models.map(model => {
+    const floors = []
+    for (const range of model.ranges) {
+      const parts = range.split('-')
+      if (parts.length > 2 || !parts.every(p => /^\d+$/.test(p))) throw Error('模型樓層範圍錯誤')
+      const [start, end = start] = parts.map(Number)
+      if (!(Number.isInteger(start) && Number.isInteger(end) && start >= 1 && start <= end && end <= 100)) throw Error('模型樓層範圍錯誤')
+      for (let i = start; i <= end; i++) floors.push(number(i))
+    }
+    const format = model.sources ? '樓層程式' : model.path.startsWith('shared/models/') ? '共用 GLB' : '樓層 GLB'
+    const stage = model.sources ? model.stage : model.clips.length ? '內建動作' : model.joints ? '已有骨架' : '已有模型'
+    return {
+      id: model.id, name: model.name, model, status: 'working', format, stage, floors,
+      search: fold([model.name, model.id, model.aliases, stage, model.note, model.license, format, ...(model.clips || [])].join(' ')),
+    }
+  })
 }

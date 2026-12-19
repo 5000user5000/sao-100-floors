@@ -6,7 +6,7 @@ human_reviewed: false
 
 # ACL 物種資料草案 0.1
 
-[ACL 生物素材庫](../../docs/creature-library/README.md)提供圖鑑、模型預覽與 032／034 試接包。共用物種規格與正式紀錄以 `systems/creatures/` 為準。試接成功不代表已核准授權或完成人工驗收。
+[ACL 生物素材庫](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/)（[操作與同步說明](../../docs/creature-library/README.md)）提供圖鑑、模型預覽與 032／034 試接包。共用物種規格與正式紀錄以 `systems/creatures/` 為準。試接成功不代表已核准授權或完成人工驗收。
 
 
 一份 JSON 描述一種野外或迷宮生物。物種記錄體型、基準 HP、習性和物理行為，模型沿用[共用索引](../../assets/models/manifest.yaml)。各層自行決定等級、數量、出現地點、刷新及任務條件。既有樓層可繼續使用原資料，Cardinal 仍負責全局生態調整。[討論 #286](https://github.com/waterdolphinkiller/sao-100-floors/issues/286#issuecomment-7724732268)
