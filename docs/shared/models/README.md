@@ -1,7 +1,7 @@
-# 🧊 SAO 100 Floors — 全服共用 3D PBR 模型與色彩圖鑑（45 款）
+# 🧊 SAO 100 Floors — 全服共用 3D PBR 模型與色彩圖鑑（46 款）
 
-> 本目錄收錄 **45 款全服跨樓層共用 3D 模型（`.glb`）與對應高清預覽圖（`.webp`）**。
-> 除第 24 層四隻怪物與動漫風角色、武器組（`art_style: anime-stylized`）外，模型皆已保留**完整全彩 PBR 貼圖（`BaseColor / Albedo` + `Normal` + `MetallicRoughness`）**，無任何白模或掉色情形，並透過 `gltf-transform`（1K WebP PBR + 幾何簡化 + `EXT_meshopt_compression`）在幾乎不影響畫質的前提下完成輕量化壓縮（總計 **82.29 MB**，單檔皆嚴格 ≤ 3 MB）。
+> 本目錄收錄 **46 款全服跨樓層共用 3D 模型（`.glb`）與對應高清預覽圖（`.webp`）**。
+> 除第 24 層四隻怪物與動漫風角色、武器組（`art_style: anime-stylized`）外，模型皆已保留**完整全彩 PBR 貼圖（`BaseColor / Albedo` + `Normal` + `MetallicRoughness`）**，無任何白模或掉色情形，並透過 `gltf-transform`（1K WebP PBR + 幾何簡化 + `EXT_meshopt_compression`）在幾乎不影響畫質的前提下完成輕量化壓縮（總計 **84.40 MB**，單檔皆嚴格 ≤ 3 MB）。
 >
 > - **授權**：`CC BY-SA 4.0`（本專案非營利原創同人 3D 資產）
 > - **機器可讀索引**：[`manifest.json`](./manifest.json) · [`assets/models/manifest.yaml`](../../../assets/models/manifest.yaml)
@@ -33,19 +33,33 @@ loader.load('../../shared/models/landmarks/landmark_teleport_gate_arch.glb', (gl
 
 ---
 
-## 可操作玩家角色（3 款）與第 24 層配套武器
+## 可操作玩家角色（4 款）與第 24 層配套武器
 
-第 24 層用 `?heroes=new` 載入角色，動作由樓層程式控制。其他樓層可用 GLTFLoader 載入下表檔案，路徑以 `../../shared/models/` 開頭。
+第 24 層用 `?heroes=new` 載入角色，動作由樓層程式控制。其他樓層可用 GLTFLoader 載入下表檔案，路徑以 `../../shared/models/` 開頭。若載入啟用 `EXT_meshopt_compression` 與 `EXT_texture_webp` 的模型（如 `hero_kirito_floor001.glb`），請改用 `getSmartGltfLoader()`（已預設掛載 `MeshoptDecoder`）。
 
 | 預覽 | 模型 | 遠距版 | 全身設定圖 | 三角面 |
 |---|---|---|---|---:|
+| <img src="./previews/hero_kirito_floor001.webp" width="84" alt="桐人（第 1 層進入狀態）"> | [桐人（第 1 層進入狀態）](./players/hero_kirito_floor001.glb) | [低面數](./players/hero_kirito_floor001_low.glb) | [多角度檢視](./previews/hero_kirito_floor001_sheet.webp) | 32,500 |
 | <img src="./previews/hero_kirito.webp" width="84" alt="桐人"> | [桐人](./players/hero_kirito.glb) | [低面數](./players/hero_kirito_low.glb) | [設定圖](./previews/hero_kirito_sheet.webp) | 32,223 |
 | <img src="./previews/hero_asuna.webp" width="84" alt="亞絲娜"> | [亞絲娜](./players/hero_asuna.glb) | [低面數](./players/hero_asuna_low.glb) | [設定圖](./previews/hero_asuna_sheet.webp) | 30,623 |
 | <img src="./previews/hero_yuuki.webp" width="84" alt="優希"> | [優希](./players/hero_yuuki.glb) | [低面數](./players/hero_yuuki_low.glb) | [設定圖](./previews/hero_yuuki_sheet.webp) | 31,209 |
 | <img src="./previews/arms.webp" width="84" alt="桐人與亞絲娜武器組"> | [桐人與亞絲娜武器組](./weapons/arms.glb) | — | — | 3,096 |
 | <img src="./previews/arms_yuuki.webp" width="84" alt="優希武器組"> | [優希武器組](./weapons/arms_yuuki.glb) | — | — | 1,750 |
 
-> 本區 5 筆條目於清冊標記 `art_style: "anime-stylized"`，屬動漫風可選風格變體，與主線 7.2–7.5 頭身日系半寫實 PBR 角色（`player_swordsman.glb`、`ally_rapier_fencer.glb`）並存。優希為跨篇致敬（Mother's Rosario），屬第 24 層選用造型，與艾恩葛朗特正史時間線區隔。兩組武器歸在本表，不計入下方「經典風格武器與重盾」。
+> 本區 6 筆條目於清冊標記 `art_style: "anime-stylized"`，屬動漫風可選風格變體，與主線 7.2–7.5 頭身日系半寫實 PBR 角色（`player_swordsman.glb`、`ally_rapier_fencer.glb`）並存。優希為跨篇致敬（Mother's Rosario），屬第 24 層選用造型，與艾恩葛朗特正史時間線區隔。兩組武器歸在本表，不計入下方「經典風格武器與重盾」。
+
+### 桐人（第 1 層進入狀態・初期冒險者）說明與特點
+
+- **版本定位**：**第 1 層進入狀態（`outfit_state: floor-001-entry-starter`）**——代表桐人剛進入艾恩葛朗特第 1 層「起始之鎮」時的**初期輕裝冒險者造型**（尚未換上黑衣風衣「午夜大衣」與後期兵器闡釋者），適合用於第 1 層開場劇情、新手探索或第 1～10 層前期攻略段落。
+- **造型與視覺特點**：
+  - **初期輕裝配色**：深炭黑碎髮（`#3E3B39`）、深灰藍長袖圓領上衣（`#516E8A`）、銀白半身輕胸甲（`#D2D7DC`）搭灰銀窄滾邊（領口／袖口／下擺）、深炭灰修身長褲（`#37383B`）與灰褐翻折長靴（`#5E554D`、深褐防滑鞋底）。
+  - **皮革與金屬細節**：右肩斜跨至左腰棕色皮革胸帶（`#745542`，含圓角銀扣、固定環與縫線細節）、棕色皮革腰帶與銀色方扣（前側雙皮帶環）、**後腰左右對稱雙皮革腰包（各附居中銀色金屬暗扣）**、深棕露指手套（露指節膚色與深色手套口收邊）。
+  - **頭部與五官精修**：深灰藍虹膜雙高光眼眸、眉型與微笑唇線、C 型立體耳朵、V 型鬢角、後頸尖銳鋸齒發梢，並按真實頸柱圓柱輪廓修補耳後頸側接縫。
+- **材質與技術規格**：
+  - **分區 PBR 貼圖**（由 4K 高模烘焙母版降採樣封裝，內嵌 3 張獨立 WebP 貼圖）：`BaseColor`（近距 2048px / 遠距 1024px）+ `ORM`（R=AO / G=Roughness / B=Metallic，1024px）+ `Normal`（1024px，強度 `0.85`）。
+  - **材質光澤區隔**：襯衫與長褲為啞光布料（粗糙度 `0.86–0.88`）、胸甲為柔亮緞面銀白（粗糙度 `0.50`／金屬度 `0.16`）、腰帶／胸帶／腰包／靴子為半光皮革（`0.56–0.62`）、金屬扣具與暗扣高亮（`0.24–0.25`／金屬度 `0.92`）、頭髮帶自然微光澤（`0.40–0.54`）。
+  - **輕量化雙版本**：近距版 `hero_kirito_floor001.glb` **1,423 KB（1.39 MB）／32,500 三角面**；遠距 LOD 版 `hero_kirito_floor001_low.glb` **734 KB（0.72 MB）／12,000 三角面**。皆採 `EXT_meshopt_compression + EXT_texture_webp`，單檔遠低於 3 MB 紅線。
+  - **幾何與接法**：單網格單材質純標準 glTF 2.0，身高 **`1.70 m`**、居中貼地（`minY = 0`），含 `POSITION` / `NORMAL` / `TEXCOORD_0` / `TANGENT`。**本檔為靜態未綁骨模型（`joints: 0`、`animations: []`）**，在樓層 Demo 中請透過 `shared/models/rig-loader.js`（`getSmartGltfLoader()` + GPU 11 骨自動綁骨）載入；若需要已綁 46 骨的黑衣劍士造型，請選用同表 `hero_kirito.glb` 或 `docs/demos/floor-001/models/player_swordsman.glb`。
 
 ## 1. 全服通用 NPC 角色（7 款）
 
