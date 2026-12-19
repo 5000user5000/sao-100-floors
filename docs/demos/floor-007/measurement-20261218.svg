@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="460" viewBox="0 0 880 460">
+<rect width="880" height="460" fill="#101820"/>
+<text x="40" y="52" fill="#f4ecd8" font-family="sans-serif" font-size="28">Floor 007 measurement 2026-12-18 (late)</text>
+<text x="40" y="84" fill="#9fb4c7" font-family="sans-serif" font-size="16">Draft branch, desktop browser tier L0 1920x803, eco off, FPS 56-60 (not phone / real device)</text>
+<g font-family="sans-serif" font-size="18" fill="#f4ecd8">
+<text x="40" y="140">Bird view</text><text x="40" y="200">Stands</text><text x="40" y="260">Walking</text><text x="40" y="320">Casino hall</text>
+</g>
+<g fill="#c9a227">
+<rect x="220" y="118" width="360" height="26"/><rect x="220" y="178" width="182" height="26"/>
+<rect x="220" y="238" width="295" height="26"/><rect x="220" y="298" width="563" height="26" fill="#8b2436"/>
+</g>
+<g font-family="sans-serif" font-size="18" fill="#ffffff">
+<text x="590" y="138">632-719</text><text x="412" y="198">363</text><text x="525" y="258">589</text><text x="855" y="318" text-anchor="end">1,125</text>
+</g>
+<text x="40" y="385" fill="#9fb4c7" font-family="sans-serif" font-size="15">draw calls; budget scenery &lt;120 / combat &lt;150; hall indoor budget separate, not yet met</text>
+<text x="40" y="415" fill="#9fb4c7" font-family="sans-serif" font-size="15">income claim verified: chips 580 -&gt; 680 (+100), re-claim disabled; source MEASUREMENT-20261218.md</text>
+</svg>

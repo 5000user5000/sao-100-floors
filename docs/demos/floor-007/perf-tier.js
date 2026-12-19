@@ -70,12 +70,19 @@ export function createFpsDowngrader({
   let fastWindows = 0;
   let samples = [];
   let lastMedianMs = null;
+  let longFrames = 0, longMaxMs = 0; // >ignoreAboveMs 不進中位數，但要留痕（進廳建構卡頓盲區）
   return {
     get level() { return level; },
     get medianMs() { return lastMedianMs; },
+    get longFrames() { return longFrames; },
+    get longMaxMs() { return longMaxMs; },
+    // 寬限清窗：進/離廳轉場後丟棄累積樣本與慢/快窗計數，轉場幀不觸發降檔，
+    // 也不留半窗污染轉場後的判定。level 本身不動。
+    resetWindow() { samples = []; slowWindows = 0; fastWindows = 0; },
     // 回傳新 level（升檔或降檔，含回到 0）或 null（無變化）。呼叫端須用 !== null 判斷。
     feed(frameMs) {
-      if (!Number.isFinite(frameMs) || frameMs <= 0 || frameMs > ignoreAboveMs) return null;
+      if (!Number.isFinite(frameMs) || frameMs <= 0) return null;
+      if (frameMs > ignoreAboveMs) { longFrames += 1; longMaxMs = Math.max(longMaxMs, frameMs); return null; }
       seen += 1;
       if (seen <= warmupFrames) return null;
       if (cooldown > 0) { cooldown -= 1; return null; }
@@ -109,15 +116,20 @@ export function createFpsDowngrader({
 // 異常長幀（切分頁）忽略，避免一次切換污染 p95。純邏輯，不碰 DOM。
 export function createFrameStats({ windowFrames = 300, ignoreAboveMs = 250 } = {}) {
   const samples = [];
+  // 長幀（>ignoreAboveMs，如進廳同步建構 ~310ms）不進 FPS/p95，但獨立記錄
+  // 次數/最長/總時長，量測才看得到卡頓，不被忽略門檻吞掉。
+  let longCount = 0, longMaxMs = 0, longTotalMs = 0;
+  const long = () => ({ longCount, longMaxMs: longCount ? longMaxMs : null, longTotalMs });
   return {
     feed(frameMs) {
-      if (!Number.isFinite(frameMs) || frameMs <= 0 || frameMs > ignoreAboveMs) return;
+      if (!Number.isFinite(frameMs) || frameMs <= 0) return;
+      if (frameMs > ignoreAboveMs) { longCount += 1; longMaxMs = Math.max(longMaxMs, frameMs); longTotalMs += frameMs; return; }
       samples.push(frameMs);
       if (samples.length > windowFrames) samples.shift();
     },
     snapshot() {
       const n = samples.length;
-      if (!n) return { frames: 0, fps: null, medianMs: null, p95Ms: null, worstMs: null };
+      if (!n) return { frames: 0, fps: null, medianMs: null, p95Ms: null, worstMs: null, ...long() };
       const sorted = [...samples].sort((a, b) => a - b);
       const sum = samples.reduce((a, b) => a + b, 0);
       return {
@@ -126,6 +138,7 @@ export function createFrameStats({ windowFrames = 300, ignoreAboveMs = 250 } = {
         medianMs: sorted[Math.floor(n / 2)],
         p95Ms: sorted[Math.min(n - 1, Math.ceil(n * 0.95) - 1)],
         worstMs: sorted[n - 1],
+        ...long(),
       };
     },
   };
