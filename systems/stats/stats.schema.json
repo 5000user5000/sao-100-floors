@@ -362,7 +362,7 @@
         "durability_max": { "type": "integer", "minimum": 1, "description": "Real durability, taken literally (1 = breaks on the first wear). Never 0, and never used to mean 'infinite'. Leave it out for materials and consumables." },
         "indestructible": { "type": "boolean", "description": "No durability: never wears or breaks. Story keepsakes, quest items, keys, story weapons, consumables and materials may all use it (#315 decision 9). When true, durability_max must be left out and applyWear() does nothing. It only covers durability: whether an item can be sold, dropped or used in crafting is decided by key_item: true / the save's key_items[], not by this flag." },
         "atk": { "type": "number", "minimum": 0, "description": "Reserved attack-power field. Its scale and how it turns into damage (including hit locations such as head, heart and hand, and disarms) belong to a separate damage RFC; this RFC defines no algorithm for it." },
-        "str_required": { "type": "integer", "minimum": 0, "description": "Overrides the default ceil(weight_kg × 6 × strata_act)." },
+        "str_required": { "type": "integer", "minimum": 0, "description": "Overrides the default ceil(weight_kg × 6 × strata_act), which is computed in whole grams so float error never adds a point." },
         "balance": { "enum": ["front", "center", "rear"] },
         "guard_damage_mult": { "type": "number", "minimum": 0, "maximum": 1, "description": "Damage taken while guarding with this item (shield ~0.2, sword ~0.35)." },
         "rarity": { "enum": ["Common", "Uncommon", "Rare", "LastAttackBonus"], "description": "Already in templates/item-template.md. Rarity gives a suggested enhance_slots range (rules.enhance.slots_guide), not a forced value (#315 decision)." },

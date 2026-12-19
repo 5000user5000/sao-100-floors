@@ -25,7 +25,17 @@ const MIN_DIVISOR_KG = 0.001;
 
 export function strRequired(item, rules) {
   if (item.str_required != null) return item.str_required;
-  return Math.ceil(item.weight_kg * rules.attack_speed.str_req_per_kg_per_act * (item.strata_act || 1));
+  // in whole numbers (grams x thousandths of the coefficient), then rounded up: 1.6 kg x 6 x 5 is exactly 48, where
+  // the float product 48.00000000000001 would round up to 49 and charge a character who meets it the under-STR penalty
+  const k = rules.attack_speed.str_req_per_kg_per_act;
+  const scaled = k * 1000;
+  const whole = Math.floor(scaled);
+  // Compare in the original units to avoid rounding the scaled value twice.
+  const kMilli = Number.isFinite(scaled) && Math.abs(whole) < 2 ** 52
+    ? whole + (k >= (whole + 0.5) / 1000 ? 1 : 0)
+    : Math.round(scaled);
+  const n = grams(item.weight_kg) * kMilli * (item.strata_act || 1);   // STR x 1,000,000
+  return Math.floor((n + 999999) / 1000000);
 }
 
 // needs (satiety / rest, 0–100) become ordinary status effects, so floors only deal with one list
