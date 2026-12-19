@@ -66,7 +66,7 @@ const tdPropLoader = createPropLoader({
   getQuality: () => document.getElementById("selCloudQuality")?.value ?? "medium",
 });
 
-// 貼圖真實尺寸：TECH.md §1.1（由凸紋／磚皮／紋理線距實測推算）
+// 貼圖真實尺寸（由凸紋／磚皮／紋理線距實測推算）
 const TEX_REAL_SIZE = {
   dark_iron:    { tileM: 0.60, meanLum: 0.036 }, // 凸紋 42 px = 25 mm
   plaster:      { tileM: 1.50, meanLum: 0.273 }, // 只借法線當鋼板微凹坑

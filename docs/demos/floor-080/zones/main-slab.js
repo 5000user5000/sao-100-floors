@@ -10,7 +10,7 @@ import { TIER_CFG } from "../tier.js?v=f1a";
 const GROUND_REGIONS = {
   caravanEastAz: [80.0, 145.0],
   caravanEastR: [240.0, 980.0],
-  caravanSouthHalfW: 6.0, // TECH.md TD 決定寬 12 m
+  caravanSouthHalfW: 6.0, // 路寬 12 m
   caravanSouthR: [85.0, 440.0],
   frostAz: [255.0, 325.0],
   frostR: [260.0, 900.0],

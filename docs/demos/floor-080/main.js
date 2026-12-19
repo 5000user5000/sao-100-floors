@@ -278,11 +278,11 @@ if (TIER_CFG) {
   selTier.dispatchEvent(new Event("change"));
   state.skyQualityHeld = TIER_CFG.sky;
 }
-// M-6b：低檔位的不透明物件由近到遠分層（FABLE-f80-cull 第 2、5 節；M-6b 量測後只留這一步，見 HANDOFF）。
+// 低檔位的不透明物件由近到遠分層（比較過幾種做法，量測後只留這一步）。
 // three 排不透明物件先比 renderOrder，再比材質編號，最後才比遠近，所以原本等於照材質建立的順序畫，
 // 室內時會先畫完外面的甲板、主城、第 81 層再被牆蓋掉。大廳 −30、主城和道具 −20、甲板 0、第 81 層 10。
 // 半透明的不動（它們照遠近排，換順序會換混色結果）。low／mobile 才套，high／medium、minimal 和回歸不變
-const LAYER_LITE = Boolean(TIER_CFG) && (TIER.tier === "low" || TIER.tier === "mobile"); // minimal（realme）A01 量到慢約 7%，不套
+const LAYER_LITE = Boolean(TIER_CFG) && (TIER.tier === "low" || TIER.tier === "mobile"); // minimal（Mali-G52 手機）A01 量到慢約 7%，不套
 function applyOpaqueLayers() {
   if (!LAYER_LITE) return;
   const layer = (top, order) => top?.traverse((o) => {
