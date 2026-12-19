@@ -87,8 +87,8 @@
 | <img src="../docs/shared/models/previews/monster_goblin_raider.webp" width="64" alt="迷宮地精掠奪者（低～中層洞窟與迷宮雜兵）"> | `monsters/monster_goblin_raider.glb` | **迷宮地精掠奪者（低～中層洞窟與迷宮雜兵）** | 1946 KB | `1.38 m` | 橄欖暗綠皮膚、粗褐皮革護具與腰包、生鏽鍛鐵短兵（`#695647` `#887867` `#A59987` `#493629`） |
 | <img src="../docs/shared/models/previews/monster_dark_elf_swordswoman.webp" width="64" alt="暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人）"> | `monsters/monster_dark_elf_swordswoman.glb` | **暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人）** | 1816 KB | `1.7 m` | 古銅麥色肌膚、銀白長髮、深紫黑與銀邊輕盈精靈戰甲（`#FAF9F9` `#373738` `#181816` `#555758`） |
 | <img src="../docs/shared/models/previews/monster_crab.webp" width="64" alt="鋸額澤蟹"> | `monsters/monster_crab.glb` | **鋸額澤蟹** | 807 KB | `0.95 m` | 橫向移動，威嚇後衝刺，也會用螯夾擊。 40 骨、9 段動作。 |
-| <img src="../docs/shared/models/previews/monster_perch.webp" width="64" alt="裂帆鱸"> | `monsters/monster_perch.glb` | **裂帆鱸** | 670 KB | `1 m` | 潛伏淺水，目標離水後停止追擊。 30 骨、8 段動作。 |
-| <img src="../docs/shared/models/previews/monster_lockguard.webp" width="64" alt="鏽閘衛"> | `monsters/monster_lockguard.glb` | **鏽閘衛** | 1158 KB | `2.65 m` | 緩步接近，以重拳或砸擊攻擊。 40 骨、8 段動作。 |
+| <img src="../docs/shared/models/previews/monster_perch.webp" width="64" alt="裂帆鱸"> | `monsters/monster_perch.glb` | **裂帆鱸** | 678 KB | `1 m` | 潛伏淺水，目標離水後停止追擊。 30 骨、8 段動作。 |
+| <img src="../docs/shared/models/previews/monster_lockguard.webp" width="64" alt="鏽閘衛"> | `monsters/monster_lockguard.glb` | **鏽閘衛** | 1156 KB | `2.65 m` | 緩步接近，以重拳或砸擊攻擊。 40 骨、8 段動作。 |
 | <img src="../docs/shared/models/previews/monster_goblin.webp" width="64" alt="拾閘族"> | `monsters/monster_goblin.glb` | **拾閘族** | 883 KB | `1.35 m` | 近身打擊，血量低於 35% 時逃開再投擲。 50 骨、9 段動作。 |
 
 #### 3. 經典風格武器與重盾（6 款）
