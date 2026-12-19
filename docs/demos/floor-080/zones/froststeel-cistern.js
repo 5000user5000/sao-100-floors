@@ -1,5 +1,5 @@
 import { box, flatAt } from "./collision-shapes.js?v=f1a";
-// F-10f：froststeel-cistern。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
+// froststeel-cistern。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
 import { ctx } from "../core/ctx.js?v=f1a";
 
 export default {
@@ -31,7 +31,7 @@ export default {
       }
       list.push(box("蓄水堰東牆", east, z + sign * (half + 6) / 2, 8, half - 6, 0, top));
     }
-    // 外冰臺的 0.6 m 立面只擋住低處；T-53 填平板與東側坡道接入口留空。
+    // 外冰臺的 0.6 m 立面只擋住低處；填平板與東側坡道接入口留空。
     const rx = c.sx / 2 - 8, rz = c.sy / 2 - 8, riserTop = c.floorZ - 0.35;
     list.push(box("蓄水堰外冰臺立面", c.x - rx, z, 0.4, 2 * rz, 0, riserTop));
     for (const [lo, hi] of [[-rz, -6], [6, rz]]) {

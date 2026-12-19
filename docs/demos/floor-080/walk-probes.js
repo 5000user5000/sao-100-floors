@@ -56,7 +56,7 @@ export function collectWalkProbes(shapes, townBlocks) {
   return [...blocking, ...town, ...street];
 }
 
-// T-53 已接通且位在五條長路線以外的入口，另驗收實際可走的短段。
+// 已接通且位在五條長路線以外的入口，另驗收實際可走的短段。
 export const repairedPassages = [
   ["A1", "主城北門", [[0, 447, 0.4], [0, 440, 0.4], [0, 430, 0]]],
   ["A2", "東貨運閘口", [[282, 667, 0.4], [290, 665, 0.4], [299, 663, 0]]],

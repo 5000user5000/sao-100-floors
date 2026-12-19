@@ -1,4 +1,4 @@
-// F-10f：餘燼亭（helios-outpost 內的大廳）：尺寸常數、配置、幾何、燈光、道具。從 index.html 原樣搬來。
+// 餘燼亭（helios-outpost 內的大廳）：尺寸常數、配置、幾何、燈光、道具。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ctx, scene } from "../../core/ctx.js?v=f1a";
@@ -6,7 +6,7 @@ import { TD_GLASS, TD_LIGHT, tdAttachLight } from "../../lighting.js?v=f1a";
 import { makeSurfaceMat, pbrMats } from "../../materials.js?v=f1a";
 import { tdHallAddBox, tdHallAddStoves, tdHallClear } from "../../collision.js?v=f1a";
 
-// TD-4l：餘燼亭室內大廳尺寸總表（map (x, y) = Three.js (x, -z)；y_abs 為絕對高度，townY = 0.4）
+// 餘燼亭室內大廳尺寸總表（map (x, y) = Three.js (x, -z)；y_abs 為絕對高度，townY = 0.4）
 const HALL = {
   xMin: 23.0, xMax: 57.0, yMin: -862.0, yMax: -818.0, wallThick: 0.8,
   inXMin: 23.8, inXMax: 56.2, inYMin: -861.2, inYMax: -818.8,
@@ -24,7 +24,7 @@ const HALL = {
   auxStove: { x: 40.0, y: -820.5, sx: 3.2, sy: 2.0, h: 1.6, colHx: 1.9, colHy: 1.4 },
 };
 
-// TD-4l-3：餘燼亭室內道具擺放計畫（map 座標 y；Three.js z = -y）。尺寸 = prop-loader 實測（含 targetHeight 的未縮放 w × d）。
+// 餘燼亭室內道具擺放計畫（map 座標 y；Three.js z = -y）。尺寸 = prop-loader 實測（含 targetHeight 的未縮放 w × d）。
 const TD_HALL_DIMS = {
   table: [1.247, 0.541], bench: [0.655, 0.279], crate: [1.9, 0.938], mil: [1.737, 0.727],
   barrel: [0.563, 0.563], toolbox: [0.552, 0.373], sack: [0.75, 0.45],
@@ -32,7 +32,7 @@ const TD_HALL_DIMS = {
 function tdHallInside(mx, my) {
   return mx > HALL.inXMin && mx < HALL.inXMax && my > HALL.inYMin && my < HALL.inYMax;
 }
-// TD-4l-4：大廳混合係數 hallBlend（0 戶外～1 廳內；每幀由 updateAcousticState 更新）
+// 大廳混合係數 hallBlend（0 戶外～1 廳內；每幀由 updateAcousticState 更新）
 // 廳內（扣掉玄關）=1；南門玄關從外門洞口 my=inYMin 到內門洞口（深 vestibuleDepth）線性 0→1；
 // 西門、東北門以門洞內外各 1.5 m 漸變；其他 = 0。
 function tdHallBlend(mx, my) {
@@ -44,7 +44,7 @@ function tdHallBlend(mx, my) {
   if (Math.abs(mx - nd.x) < nd.w * 0.5 && Math.abs(my - nd.y) < 1.5) return Math.max(0, Math.min(1, ((nd.y + 1.5) - my) / 3.0));
   return (tdHallInside(mx, my) && my >= vy1) ? 1 : 0;
 }
-// 室內分支（TECH TD-4l-3，不套 §7.4 戶外規則；以道具中心判定）：
+// 室內分支（不套戶外規則；以道具中心判定）：
 // ① 主軸淨空 ② 東西走道 ③ 門內 2.0 m 半圓 ④ 離牆 ≥ 0.6（exempt：櫃台／倉儲灣） ⑤ 離主爐圓心 ≥ 2.4；玄關內不可放
 function tdHallPlaceOk(mx, my, exempt = false) {
   if (!tdHallInside(mx, my)) return false;
@@ -99,7 +99,7 @@ const TD_HALL_PLAN = (() => {
   add("toolbox", "metal_toolbox", 25.2, -827.6, 0.3, { exempt: true });
   return { items };
 })();
-// TD-4l-1：餘燼亭室內大廳外殼、5 榀鋼拱、屋面、天窗、門窗、碰撞與檢驗
+// 餘燼亭室內大廳外殼、5 榀鋼拱、屋面、天窗、門窗、碰撞與檢驗
 let hallShellGroup = null;
 
 function buildEmberHall() {
@@ -331,7 +331,7 @@ function buildEmberHall() {
     age: 0.3, upAlbedoScale: 0.65, baseY: 9.0,
   });
   oakMat.color.setHex(0x6b5642);
-  // M-2b：不用 BackSide（FLIP_SIDED 是另一個 program 變體），改把幾何翻面：三角形順序顛倒、法線 ×−1。
+  // 不用 BackSide（FLIP_SIDED 是另一個 program 變體），改把幾何翻面：三角形順序顛倒、法線 ×−1。
   // 打光法線因此跟原本的 FLIP_SIDED 一樣；表面圖案（vTriNorm）原本用未翻的法線算，由 uTriNormSign = −1 翻回去。
   const innerRoofGeo = buildWingRoofGeo(0.0);
   const roofIdx = innerRoofGeo.index.array;
@@ -540,7 +540,7 @@ function buildEmberHall() {
 
   const shellCount = hallShellGroup.children.length;
   buildHallLighting();
-  // M-6a：之後加進來的都是室內的東西（距離裁剪用）
+  // 之後加進來的都是室內的東西（距離裁剪用）
   for (let i = shellCount; i < hallShellGroup.children.length; i++) hallShellGroup.children[i].userData.tdCull = "hallInterior";
 
   // 14. 註冊 2D 實心 AABB 碰撞（含 0.8 m 牆體完整厚度與玄關側牆，扣掉門洞）
@@ -562,7 +562,7 @@ function buildEmberHall() {
 }
 
 
-// TD-4l-2-fix：大廳玻璃。從室內看＝透射另一側（天空）的冷光；從室外看＝透射室內的暖光（tdHallIrr）。
+// 大廳玻璃。從室內看＝透射另一側（天空）的冷光；從室外看＝透射室內的暖光（tdHallIrr）。
 function makeHallGlassMat(o) {
   const uniforms = Object.assign({}, TD_LIGHT, TD_GLASS, {
     uGlassGain: { value: o.gain }, uGlassOutGain: { value: o.outGain }, uGlassOutTint: { value: new THREE.Vector3(...(o.outTint ?? [1, 1, 1])) }, uGlassAlpha: { value: o.alpha },
@@ -619,7 +619,7 @@ function makeHallGlassMat(o) {
   return m;
 }
 
-// TD-4l-2：餘燼亭室內照明燈具（8 掛燈、2 懸吊火盆、副爐爐門、10 提燈）與解析光槽位
+// 餘燼亭室內照明燈具（8 掛燈、2 懸吊火盆、副爐爐門、10 提燈）與解析光槽位
 function buildHallLighting() {
   const hallArr = TD_LIGHT.uTdHall.value;
   hallArr.forEach((v) => v.set(0, 0, 0, 0));
@@ -629,7 +629,7 @@ function buildHallLighting() {
   const chordY = (x) => archCy + Math.sqrt(HALL.archRInner * HALL.archRInner - (x - 40.0) * (x - 40.0));
   const chains = [];
   const addChain = (a, b) => chains.push([a, b]);
-  // TECH 的 W 為名目值；實測以 A-02 亮度分位數校準（p50 +21%、p90 +11%、下半部 R/B 1.60），乘上 0.12
+  // 燈具瓦數為名目值；實測以 A-02 亮度分位數校準（p50 +21%、p90 +11%、下半部 R/B 1.60），乘上 0.12
   const HALL_LIGHT_GAIN = 0.12;
   const slot = (i, x, y, my, w) => hallArr[i].set(x, y, -my, w * HALL_LIGHT_GAIN);
   const m4 = new THREE.Matrix4();
@@ -731,7 +731,7 @@ function buildHallLighting() {
   hallShellGroup.add(doorMesh);
   slot(10, asv.x, 1.0, asv.y - asv.sy * 0.5 - 0.6, 150.0);
 
-  // 提燈 ×10（壁鉤 4、桌上 4、櫃台兩端 2）。TD-4l-3：桌與櫃台都有了，拿掉之前的細鐵架；桌上提燈放在桌面（y_abs 1.17）、離桌心 0.5 m
+  // 提燈 ×10（壁鉤 4、桌上 4、櫃台兩端 2）。桌與櫃台都有了，拿掉之前的細鐵架；桌上提燈放在桌面（y_abs 1.17）、離桌心 0.5 m
   const lanterns = [
     { x: 24.25, y: -853.5, h: 2.8, wall: 23.8 }, { x: 24.25, y: -844.5, h: 2.8, wall: 23.8 },
     { x: 55.75, y: -853.5, h: 2.8, wall: 56.2 }, { x: 55.75, y: -826.5, h: 2.8, wall: 56.2 },
@@ -758,7 +758,7 @@ function buildHallLighting() {
   });
   hallShellGroup.add(chainInst);
   [shadeInst, bulbInst, bowlInst, coalInst, lanBody, lanGlow, chainInst].forEach((m) => {
-    m.instanceMatrix.needsUpdate = true; // M-6e：位置固定，恢復視錐裁剪
+    m.instanceMatrix.needsUpdate = true; // 位置固定，恢復視錐裁剪
     m.userData.tdSkipRoofBake = true;
   });
   window.__tdTune.hall = { bulbInst, coalInst, lanGlow, lampHaloMat, doorMesh };
@@ -769,7 +769,7 @@ function buildHallLighting() {
   buildHallProps();
 }
 
-// TD-4l-3：粉筆黑板貼圖（CanvasTexture，無檔案）
+// 粉筆黑板貼圖（CanvasTexture，無檔案）
 function tdChalkTexture(title, rows, foot, W = 512, H = 384) {
   const cv = document.createElement("canvas");
   cv.width = W; cv.height = H;
@@ -800,7 +800,7 @@ function tdChalkTexture(title, rows, foot, W = 512, H = 384) {
   return tex;
 }
 
-// TD-4l-3：櫃台（L 形）、櫃台陳設、倉儲灣麵粉袋、大黑板、門外小黑板（程序化；GLB 道具由 buildTownProps 併進現有清單）
+// 櫃台（L 形）、櫃台陳設、倉儲灣麵粉袋、大黑板、門外小黑板（程序化；GLB 道具由 buildTownProps 併進現有清單）
 function buildHallProps() {
   const grp = hallShellGroup;
   const FLOOR = 0.405;
@@ -977,7 +977,7 @@ function buildHallProps() {
 
 export { HALL, TD_HALL_COUNTER, TD_HALL_PLAN, buildEmberHall, tdHallBlend, tdHallInside, tdHallPlaceOk };
 
-// TD-4l-2：餘燼亭東窗與南正門溢光（只在夜間）；lighting.js 依原順序串接在步道炭盆後面
+// 餘燼亭東窗與南正門溢光（只在夜間）；lighting.js 依原順序串接在步道炭盆後面
 export const EMBERS_SPILL = [
   { x: 60.5, y: 1.2, z: 849.0, w: 40.0, night: true, outsideOnly: true },
   { x: 60.5, y: 1.2, z: 840.0, w: 40.0, night: true, outsideOnly: true },

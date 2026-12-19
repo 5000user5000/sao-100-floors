@@ -1,4 +1,4 @@
-// F-10d：__td（機位表、網址參數、效能量測、F-10a 回歸入口）。從 index.html 原樣搬來。
+// __td（機位表、網址參數、效能量測、回歸入口）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { TD_FREEZE, TD_FREEZE_T, camera, ctx, postCam, renderer, scene, state } from "./core/ctx.js?v=f1a";
 import { TD_LIGHT, cloudBounceLight, sunLight, syncLampNightVisuals } from "./lighting.js?v=f1a";
@@ -8,7 +8,7 @@ import { F80_SKY_T, cloudRayMat, f80Look, f80SetWeather, f80SkyLock, shaftMat } 
 import { TIER_CFG } from "./tier.js?v=f1a";
 
 // F-2：四時段基準追加的機位（不進 F-10 回歸組）。座標用 map 座標。
-// LK1＝黃昏受光面（G5／D-111）：商隊貨運碼頭的西向牆面，DUSK 時直射光穿過穹頂，牆上有鋼肋影
+// LK1＝黃昏受光面（G5）：商隊貨運碼頭的西向牆面，DUSK 時直射光穿過穹頂，牆上有鋼肋影
 const LOOK_SHOTS = {
   LK1: { from: [85.0, -690.0, 0.65], to: [135.0, -665.0], pitch: 0.10, fov: 60, time: "DUSK" },
 };
@@ -24,8 +24,8 @@ const REGRESSION_FOOT_Y = {
 };
 
 window.__td = {
-  look: f80Look, // F-2a
-  setWeather: f80SetWeather, // F-2a："clear"｜"shear"
+  look: f80Look,
+  setWeather: f80SetWeather, // "clear"｜"shear"
   mats: TD_MATS,
   maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
   anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
@@ -36,13 +36,13 @@ window.__td = {
     const lockSky = (k) => { if (!keepSky) f80SkyLock(k); };
     state._heroBreathing = false;
     if (typeof state.tdEmberFrame !== "undefined") state.tdEmberFrame = 0;
-    lockSky("D28"); // F-3s：預設白天鎖定時刻（各機位下面再換）
+    lockSky("D28"); // 預設白天鎖定時刻（各機位下面再換）
     if (camera.fov !== 50) {
       camera.fov = 50;
       camera.updateProjectionMatrix();
     }
     const selCQ = document.getElementById("selCloudQuality");
-    if (!TIER_CFG && selCQ && selCQ.value !== "medium") { // M-1c：有分級時照分級（或玩家自己選的），不改回中
+    if (!TIER_CFG && selCQ && selCQ.value !== "medium") { // 有分級時照分級（或玩家自己選的），不改回中
       selCQ.value = "medium";
       selCQ.dispatchEvent(new Event("change"));
     }
@@ -202,7 +202,7 @@ window.__td = {
       lookAtMap(88.0, -880.0, 0.0, 40.0, -842.0, 0.0, 7.0);
       camera.fov = 60; camera.updateProjectionMatrix();
       lockSky("D14");
-    } else if (name === "SKYN") { // F-3s.8：北緣外側往北看 35°，紅玉星在畫面中央
+    } else if (name === "SKYN") { // 北緣外側往北看 35°，紅玉星在畫面中央
       lookAtMap(0.0, 1040.0, 0.0, 0.0, 1100.0, 0.6109);
       camera.fov = 60; camera.updateProjectionMatrix();
       lockSky("STAR");
@@ -218,19 +218,19 @@ window.__td = {
       lookAtMap(0.0, -800.0, 0.0, 0.0, -1300.0, 0.0, 420.0);
       camera.fov = 60; camera.updateProjectionMatrix();
       lockSky("STAR");
-    } else if (name === "SKY4") { // T-45：名板前往北看（仰角 58°），邊緣在畫面中心下方 5.5° 左右
+    } else if (name === "SKY4") { // 名板前往北看（仰角 58°），邊緣在畫面中心下方 5.5° 左右
       lookAtMap(-2.9, -1217.5, 0.15, -2.9, -1100.0, 1.0123);
       camera.fov = 60; camera.updateProjectionMatrix();
       lockSky("STAR");
-    } else if (name === "SKYG") { // T-45：閘門口往北看（仰角 80°），邊緣約 82°
+    } else if (name === "SKYG") { // 閘門口往北看（仰角 80°），邊緣約 82°
       lookAtMap(0.0, -1045.0, 0.15, 0.0, -1000.0, 1.3963);
       camera.fov = 60; camera.updateProjectionMatrix();
       lockSky("STAR");
-    } else if (name === "SKYW") { // T-45.5 E：西側 270° 的 atan 接縫（外側鋼板立面），從外面往上看（懸停）
+    } else if (name === "SKYW") { // 西側 270° 的 atan 接縫（外側鋼板立面），從外面往上看（懸停）
       lookAtMap(-1250.0, 0.0, 0.0, -1000.0, 0.0, 0.82);
       camera.fov = 60; camera.updateProjectionMatrix();
       lockSky("D28");
-    } else if (name === "SKYST") { // T-45.5 G：北緣甲板往上看螺旋鋼梯穿進第 81 層底板（懸停）
+    } else if (name === "SKYST") { // 北緣甲板往上看螺旋鋼梯穿進第 81 層底板（懸停）
       lookAtMap(0.0, 726.0, 68.0, 0.0, 740.0, 1.3963);
       camera.fov = 60; camera.updateProjectionMatrix();
       lockSky("D28");
@@ -388,7 +388,7 @@ function tryApplyTdUrlParams() {
   const tdDebug = qs.get("tdDebug");
   const tdPost = qs.get("tdPost");
   const tdTimeQ = qs.get("tdTime");
-  if (qs.has("tdWeather")) f80SetWeather(qs.get("tdWeather")); // F-2a：?tdWeather=clear|shear，可跟任何 tdTime 組合
+  if (qs.has("tdWeather")) f80SetWeather(qs.get("tdWeather")); // ?tdWeather=clear|shear，可跟任何 tdTime 組合
   if (!tdQ && !tdShot && !tdDebug && !tdPost && !tdTimeQ && !qs.has("tdPerf") && !TD_FREEZE) { _tdUrlApplied = true; return; }
   _tdUrlApplied = true;
   if (!tdShot) f80SkyLock(F80_SKY_T[tdTimeQ] ? tdTimeQ : "D28"); // ?tdPerf= ／ ?tdQ= 沒給 tdTime 時一律 D28，效能數字才能比較
@@ -417,7 +417,7 @@ function tryApplyTdUrlParams() {
   }
 }
 
-// TD-4h：GPU 計時（EXT_disjoint_timer_query_webgl2，每 4 幀查詢一次，非同步不阻塞）
+// GPU 計時（EXT_disjoint_timer_query_webgl2，每 4 幀查詢一次，非同步不阻塞）
 const _tdGl = renderer.getContext();
 const _tdGpuExt = (_tdGl && typeof WebGL2RenderingContext !== "undefined" && _tdGl instanceof WebGL2RenderingContext)
   ? _tdGl.getExtension("EXT_disjoint_timer_query_webgl2")
@@ -457,7 +457,7 @@ function pollGpuTimerQueries() {
   }
 }
 
-// F-10a：清掉時間累積用的歷史（雲海、體積光的上一幀貼圖、frame 計數、上一幀的 viewProj），讓同一機位從同樣的起點開始累積。
+// 清掉時間累積用的歷史（雲海、體積光的上一幀貼圖、frame 計數、上一幀的 viewProj），讓同一機位從同樣的起點開始累積。
 // 用法：__td.shot(name); __td.f10Reset(); 然後等 N 幀（f10Hook 在第 N 幀擷取）。
 window.__td.f10Reset = () => {
   const _oc = new THREE.Color(), _oa = renderer.getClearAlpha();

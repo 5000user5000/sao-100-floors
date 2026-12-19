@@ -1,4 +1,4 @@
-// M-2c：T-34 的 3D Worley-Perlin FBM 體積雲雜訊（原本在 sky.js 的 buildCloud3DNoiseTexture，計算原樣搬來）。
+// 3D Worley-Perlin FBM 體積雲雜訊（原本在 sky.js 的 buildCloud3DNoiseTexture，計算原樣搬來）。
 // 只做計算、不碰 three，主執行緒和 Worker 都能 import。
 export function cloudNoiseData(size = 64) {
   const data = new Uint8Array(size * size * size * 4);

@@ -1,4 +1,4 @@
-// F-10d：HUD、toast、分區標籤和控制面板事件。從 index.html 原樣搬來。
+// HUD、toast、分區標籤和控制面板事件。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { camera, ctx, scene, state } from "./core/ctx.js?v=f1a";
 import { f80Clock, f80Sky, f80SkyLock } from "./sky.js?v=f1a";
@@ -37,7 +37,7 @@ function toggleBroth() {
 btnPotionEl.onclick = togglePotion;
 document.getElementById("btnBroth").onclick = toggleBroth;
 
-// T-9：建立 8 個 3D 區名 Sprite 標籤（零外部套件，於 1280×720 全景清晰可辨）
+// 建立 8 個 3D 區名 Sprite 標籤（零外部套件，於 1280×720 全景清晰可辨）
 const labelGroup = new THREE.Group();
 labelGroup.visible = false;
 scene.add(labelGroup);
@@ -110,11 +110,11 @@ document.getElementById("chkWind").onchange = (e) => { ctx.windLines.visible = e
 document.getElementById("chkBraziers").onchange = (e) => {
   state.braziersLit = e.target.checked;
   for (const g of ctx.glowNodes) g.visible = state.braziersLit;
-  // M-2a：開關燈改 intensity，不改 visible（燈數一變，表面 shader 全部重編）
+  // 開關燈改 intensity，不改 visible（燈數一變，表面 shader 全部重編）
   for (const pl of ctx.brazierLights) pl.intensity = (pl.userData.always || state.braziersLit) ? pl.userData.intensity : 0;
 };
 
-// F-3s：天空時刻滑桿（不鎖定，從該時刻起照現實速度走）與「現實時間」按鈕
+// 天空時刻滑桿（不鎖定，從該時刻起照現實速度走）與「現實時間」按鈕
 document.getElementById("skyHour").oninput = (e) => { state.f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.setSpeed(1); f80Clock.setHours(Number(e.target.value)); };
 document.getElementById("btnSkyReal").onclick = () => { state.f80SkyLocked = false; f80Sky.meteorRateScale = 1; f80Clock.sync(); };
 document.getElementById("btnDay").onclick = () => f80SkyLock("D28");

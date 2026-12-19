@@ -1,5 +1,5 @@
 import { arcWall, box, circle } from "./collision-shapes.js?v=f1a";
-// F-10f：主城（赫利奧斯破雲站）：剪影、防風穹頂、道具。從 index.html 原樣搬來。
+// 主城（赫利奧斯破雲站）：剪影、防風穹頂、道具。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { camera, ctx, moodUniforms, scene, state } from "../core/ctx.js?v=f1a";
 import { TD_LIGHT, tdAttachLight } from "../lighting.js?v=f1a";
@@ -9,7 +9,7 @@ import { HALL, TD_HALL_PLAN, tdHallInside, tdHallPlaceOk } from "./helios-outpos
 import { buildMotionActors } from "../actors.js?v=f1a";
 import { TIER_CFG } from "../tier.js?v=f1a";
 
-// TD-4f：建築剪影（程序化屋頂、煙囪、外掛管線、屋頂桁架、齒輪中樞外牆設備）
+// 建築剪影（程序化屋頂、煙囪、外掛管線、屋頂桁架、齒輪中樞外牆設備）
 let townSilhouetteGroup = null;
 function tdHashId(str) {
   let h = 2166136261 >>> 0;
@@ -345,7 +345,7 @@ function buildTownSilhouettes() {
   buildHeliosDome();
 }
 
-// TD-4g：赫利奧斯防風穹頂（半徑 300 m、頂高 42 m、36 經線×8 緯線鋼肋 + 磨砂玻璃 + 南端 24×18 m 防風門框）
+// 赫利奧斯防風穹頂（半徑 300 m、頂高 42 m、36 經線×8 緯線鋼肋 + 磨砂玻璃 + 南端 24×18 m 防風門框）
 let heliosDomeGroup = null;
 
 function buildHeliosDome() {
@@ -493,7 +493,7 @@ function buildHeliosDome() {
           diffuseColor.a = clamp(0.10 + rimFrost + topSnow * 0.5, 0.10, 0.35);`
         );
   };
-  // M-6d：low／mobile／minimal 換成不算燈光的便宜材質。不透明度只有 0.10，完整的標準材質（4 盞點光、太陽、環境反射）是白花；
+  // low／mobile／minimal 換成不算燈光的便宜材質。不透明度只有 0.10，完整的標準材質（4 盞點光、太陽、環境反射）是白花；
   // 而且「透明＋雙面」three 預設畫兩次、每次都設 needsUpdate（每幀重查 shader），forceSinglePass 一次畫完。
   // 顏色由 main.js 每幀設：白天＝霧色的一小部分，夜晚＝固定微亮藍灰（見那裡的註解）；南端開口 discard 和邊緣霜、頂部雪造成的透明度（0.10～0.35）跟原本一樣，
   // 原本那段把顏色往霜色混的部分沒有複製（便宜材質的顏色只由 main.js 決定）
@@ -540,7 +540,7 @@ function buildHeliosDome() {
   heliosDomeGroup.add(glassMesh);
 }
 
-// TD-3d：主城微景觀批次化（InstancedMesh，「有人住」的感覺）
+// 主城微景觀批次化（InstancedMesh，「有人住」的感覺）
 let townPropsGroup = null;
 let townAwningMat = null;
 let townWarnLightsMesh = null;
@@ -717,7 +717,7 @@ function buildTownProps() {
     }
   }
 
-  // 4. 警示燈柱（大道兩側每 24 m 距離邊緣 1.0 m = ±9.0 m；轉移門廣場四角各 1 根；TD-4m：燈頭全為暖色，紅燈與旗子移到獨立旗桿）
+  // 4. 警示燈柱（大道兩側每 24 m 距離邊緣 1.0 m = ±9.0 m；轉移門廣場四角各 1 根；燈頭全為暖色，紅燈與旗子移到獨立旗桿）
   const plazaLampVecs = [];
   const addWarnPost = (mx, my, isPlaza = false) => {
     if (inCentralAvenue(mx, my, 0.5) || !inTownRim(mx, my, 3.0)) return;
@@ -754,7 +754,7 @@ function buildTownProps() {
     else TD_LIGHT.uTdPlazaLamps.value[i].set(0, -1000, 0);
   }
 
-  // TD-4m：獨立旗桿（大道西側兩燈中點、十字街北側兩燈中點、轉移門廣場兩側）與桿頂紅色警示燈
+  // 獨立旗桿（大道西側兩燈中點、十字街北側兩燈中點、轉移門廣場兩側）與桿頂紅色警示燈
   const flagPoleCoords = [];
   for (let my = -1020 + 12; my <= -460; my += 48) {
     if (Math.abs(my + 740.0) < 14.0 || !inTownRim(-9.0, my, 3.0)) continue;
@@ -976,7 +976,7 @@ function buildTownProps() {
   }
 
   if (halos.length > 0) {
-    // 改寫自 floor-041（michaelthwan, LICENSE-CODE）：面向相機的加法混合光暈貼片（TD-4m：夜間隨距離維持 >=3 px）
+    // 改寫自 floor-041（michaelthwan, LICENSE-CODE）：面向相機的加法混合光暈貼片（夜間隨距離維持 >=3 px）
     const haloMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -1086,7 +1086,7 @@ function buildTownProps() {
     procBarrelsMesh = m;
   }
 
-  // TD-4j2：在 LINK START 遮罩期間非同步載入 11 個 CC0 GLB 道具並以 InstancedMesh 替換程序化方塊／圓柱
+  // 在 LINK START 遮罩期間非同步載入 11 個 CC0 GLB 道具並以 InstancedMesh 替換程序化方塊／圓柱
   const woodenCrates = [];
   const woodenCratesProc = [];
   const militaryCrates = [];
@@ -1096,7 +1096,7 @@ function buildTownProps() {
     else { woodenCrates.push(item); woodenCratesProc.push(c); }
   });
   const barrelInsts = barrels.map((b, i) => ({ x: b.x, y: b.y - 0.45, z: b.z, ry: (i * 1.37) % (Math.PI * 2) }));
-  // TD-4j2b（§7.4）：擺放規則與暖爐歇腳處（移除戶外長椅、道具不佔路面）
+  // 擺放規則與暖爐歇腳處（移除戶外長椅、道具不佔路面）
   const distToNearestBlock = (mx, my) => {
     let minD = 1e9;
     for (const b of blocks) {
@@ -1139,7 +1139,7 @@ function buildTownProps() {
 
   // §7.4 tdPropPlaceOk(mx, my, footR)
   const tdPropPlaceOk = (mx, my, footR = 0.45) => {
-    // TD-4l-3：室內大廳走室內分支（不套戶外規則）
+    // 室內大廳走室內分支（不套戶外規則）
     if (tdHallInside(mx, my)) return tdHallPlaceOk(mx, my, false);
     // 1. 通行區不能放
     if (my >= -1020.0 && my <= -460.0 && Math.abs(mx) < 10.0 + footR + 0.5) return false;
@@ -1170,10 +1170,10 @@ function buildTownProps() {
     return nearWall || nearStove || nearRailing;
   };
 
-  // TD-4l-3：餘燼亭舊道具（2 提燈、2 吊燈、1 工具箱、2 桌、2 木箱座位）已清除，室內道具改由 TD_HALL_PLAN 擺放
+  // 餘燼亭舊道具（2 提燈、2 吊燈、1 工具箱、2 桌、2 木箱座位）已清除，室內道具改由 TD_HALL_PLAN 擺放
   const lanternInsts = [];
   const HANGING_LAMP_H = 0.55;
-  // T-41：吊燈只能吊在真實結構下（y = 吊點 - 模型高度），移除大道中央無結構懸空燈與外緣懸空燈
+  // 吊燈只能吊在真實結構下（y = 吊點 - 模型高度），移除大道中央無結構懸空燈與外緣懸空燈
   const hangingLampInsts = [];
   const toolboxInsts = [
     { x: 135.0, y: townY, z: 670.0, ry: -0.4 },
@@ -1184,7 +1184,7 @@ function buildTownProps() {
     { x: 138.0, y: townY, z: 672.0, ry: 0.2 },
   ];
 
-  // §7.4 暖爐歇腳處（3 座路邊暖爐各 3～4 件；餘燼亭的 2 個木箱座位已由 TD-4l-3 取代）
+  // 暖爐歇腳處（3 座路邊暖爐各 3～4 件；餘燼亭的 2 個木箱座位已由室內大廳的座位取代）
   // （保留 rand() 消耗次數，避免其他歇腳處的隨機擺位改變）
   for (let _i = 0; _i < 2; _i++) rand();
   // 2. 3 座路邊暖爐各 1 組（背對大道 150° 扇形、距暖爐 1.6～2.4 m、相鄰 >= 1.0 m）
@@ -1281,7 +1281,7 @@ function buildTownProps() {
   // 極簡檔仍畫程序化的路燈。街道暖爐只在模型成功載入後登錄。
   townPropColliders = validLamps.map(p => circle("主城路燈", p.x, p.z, 0.08, townY - 0.4, townY + 4.2));
   const validHangingLamps = hangingLampInsts.filter((h) => isPropSafe(h) && inTownRim(h.x, -h.z, 3.0));
-  // TD-4l-3：大廳道具併進同 slug 的清單（只附加在戶外清單後面，戶外 LOD 的 proc 索引不受影響）
+  // 大廳道具併進同 slug 的清單（只附加在戶外清單後面，戶外 LOD 的 proc 索引不受影響）
   const hallGlbItem = (it) => ({
     x: it.x, y: townY + it.dy, z: -it.my, ry: it.ry, sx: it.sx, sy: it.sy, sz: it.sz, lodR2: 80.0 * 80.0, hall: true,
   });
@@ -1353,7 +1353,7 @@ function buildTownProps() {
     if (results[0]) {
       const nf = state.isDayMode ? 0.0 : 1.0;
       for (const im of results[0]) {
-        const real = window.__td.realMaterial ? window.__td.realMaterial(im) : im.material; // M-2a：可能還掛著替代材質
+        const real = window.__td.realMaterial ? window.__td.realMaterial(im) : im.material; // 可能還掛著替代材質
         const mats = Array.isArray(real) ? real : [real];
         for (const mat of mats) {
           if (mat && (mat.userData?.isPropEmissive || mat.isMeshBasicMaterial || /(glass|bulb|emit|glow)/.test((mat.name || "").toLowerCase()))) {

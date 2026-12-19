@@ -1,5 +1,5 @@
 import { arcWall, box, circle, flatAt } from "./collision-shapes.js?v=f1a";
-// F-10f：六大野外區 F1～F6。矩形表是原本 runtime.fieldZones 的內建 fallback（啟動後由 map.yaml 覆寫），原樣搬來。
+// 六大野外區 F1～F6。矩形表是原本 runtime.fieldZones 的內建 fallback（啟動後由 map.yaml 覆寫），原樣搬來。
 import { ctx } from "../core/ctx.js?v=f1a";
 
 export const FIELD_FALLBACK = [
@@ -11,7 +11,7 @@ export const FIELD_FALLBACK = [
     { x: 580,  y: 0,    sx: 360, sy: 300, subId: "floor-080-caravan-deck",        name: "商隊緩衝裝卸坪（F6）" },
 ];
 
-// T-53：第 79 層登階塔（中心 (−750, −480)、半徑 16 m）在 F4 方框外，子區仍算 F4
+// 第 79 層登階塔（中心 (−750, −480)、半徑 16 m）在 F4 方框外，子區仍算 F4
 const TOWER = { x: -750, y: -480, r: 16, subId: "floor-080-sw-retired-truss" };
 const find = (mx, my) => {
   const list = ctx.runtime.fieldZones || [];
@@ -67,7 +67,7 @@ export default {
     const plaza = groups["floor-080-spine-plaza"] ?? groups["floor-080-north-central-spine-plaza"];
     if (plaza) {
       for (const x of [-122, 122]) addAt(plaza, "主軸廣場擋牆", x, 0, 6, 160, 1, 9);
-      // 鋼台只在側邊擋住低處玩家。中央四段坡與 T-53 的西側坡保留開口。
+      // 鋼台只在側邊擋住低處玩家。中央四段坡與西側坡保留開口。
       for (const [halfWidth, south, north, base, name] of [
         [130, -90, 90, 0, "迎風廣場外鋼台立面"],
         [85, -40, 70, 1, "迎風廣場內鋼台立面"],

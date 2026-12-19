@@ -1,4 +1,4 @@
-// F-10c：後製（品質預設、render target、bloom 鏈、合成）。從 index.html 原樣搬來。
+// 後製（品質預設、render target、bloom 鏈、合成）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL } from "../cinema-chunks.js";
 import { camera, ctx, moodUniforms, postCam, postGeo, renderer, state, tdSharedIsDay, tdSharedTime } from "./ctx.js?v=f1a";
@@ -6,7 +6,7 @@ import { sunLight } from "../lighting.js?v=f1a";
 import { allSurfaceMats, pbrSuites } from "../materials.js?v=f1a";
 import { TIER, TIER_CFG } from "../tier.js?v=f1a";
 
-// M-5a：場景和 bloom 的 render target 用「CSS 尺寸 × 比例」，最後的 composite 放大到畫布。
+// 場景和 bloom 的 render target 用「CSS 尺寸 × 比例」，最後的 composite 放大到畫布。
 // high／medium（和不分級的 tdQ／tdFreeze）跟畫布像素比一樣；?tdScale= 強制指定。開機定案，之後不改
 const TIER_RT_SCALE = { low: 0.75, mobile: 1.0, minimal: 0.6 };
 const TD_SCALE = Number(new URLSearchParams(location.search).get("tdScale")) || 0;
@@ -26,11 +26,11 @@ const cloudUniforms = {
   uCloudOffset: { value: new THREE.Vector2(0.0, 0.0) },
   uWindDir: { value: new THREE.Vector2(0.92, 0.38) },
   uSunDir: { value: sunLight.position.clone().normalize() },
-  uCloudSunCol: { value: new THREE.Vector3(1.0, 0.94, 0.84) }, // F-3s：由 f80SkyApply 寫入（參考時刻＝接入前的數值）
+  uCloudSunCol: { value: new THREE.Vector3(1.0, 0.94, 0.84) }, // 由 f80SkyApply 寫入（參考時刻＝接入前的數值）
   uCloudAmbCol: { value: new THREE.Vector3(0.42, 0.54, 0.72) },
 };
 
-// M-5c：深度貼圖的值 → 沿視線方向的距離（公尺），post 和 sky 共用。
+// 深度貼圖的值 → 沿視線方向的距離（公尺），post 和 sky 共用。
 // TD_SKY_DEPTH 以上算天空：穹頂寫 0.999999 以上、清空值是 1；幾何要到約 24 km 才會超過
 const TD_DEPTH_GLSL = `float tdViewZ(float d, float n, float f) { return (n * f) / (f - d * (f - n)); }
 #define TD_SKY_DEPTH 0.999999`;
@@ -74,7 +74,7 @@ function applySurfaceQuality(tier) {
     if (u.uQFlake) u.uQFlake.value = sp.flake;
   }
   const railCast = (tier === "medium" || tier === "high");
-  for (const m of state.tdPostMeshes || []) m.castShadow = railCast; // M-6e：欄杆柱、扶手各兩批（懸橋、棧道）
+  for (const m of state.tdPostMeshes || []) m.castShadow = railCast; // 欄杆柱、扶手各兩批（懸橋、棧道）
   for (const m of state.tdTopRailMeshes || []) m.castShadow = railCast;
   window.__td.anisotropy = maxA;
   window.__td.surfaceQuality = tier;
@@ -123,7 +123,7 @@ function syncSceneRTQuality() {
   }
 }
 
-// M-5e：low／mobile 檔位（開機定案）雲海 RT 有上限，而且隔幀才畫一次雲（沿用 cloudPrevRT 的時間混合）。
+// low／mobile 檔位（開機定案）雲海 RT 有上限，而且隔幀才畫一次雲（沿用 cloudPrevRT 的時間混合）。
 // 不分級的 tdQ／tdFreeze（TIER_CFG 是 null）和 high／medium 完全不變
 const LOW_CLOUD_TIER = Boolean(TIER_CFG) && (TIER.tier === "low" || TIER.tier === "mobile");
 const CLOUD_RT_CAP = [480, 270];
@@ -149,7 +149,7 @@ function resizeCloudTargets() {
   const sc = Math.max(0.25, preset.resScale || 0.5);
   let cw = Math.max(160, Math.floor(innerWidth * sc));
   let ch = Math.max(90, Math.floor(innerHeight * sc));
-  if (LOW_CLOUD_TIER) { // M-5e：低檔位的雲海和光柱 RT 長寬比不變，最大 480×270
+  if (LOW_CLOUD_TIER) { // 低檔位的雲海和光柱 RT 長寬比不變，最大 480×270
     const k = Math.min(1, CLOUD_RT_CAP[0] / cw, CLOUD_RT_CAP[1] / ch);
     cw = Math.max(160, Math.floor(cw * k));
     ch = Math.max(90, Math.floor(ch * k));
@@ -277,7 +277,7 @@ const compositeMat = new THREE.ShaderMaterial({
     uHazeCol: { value: new THREE.Vector3(0.36 * 0.72, 0.41 * 0.72, 0.48 * 0.72) },
     uHazeSunCol: { value: new THREE.Vector3(1.0 * 0.60, 0.86 * 0.60, 0.66 * 0.60) },
     uHazeSigma: { value: 1.0 / 1400.0 },
-    uSkyMul: { value: 1.0 }, // F-2a：天氣的天空亮度倍率，只乘天空像素
+    uSkyMul: { value: 1.0 }, // 天氣的天空亮度倍率，只乘天空像素
     uHazeH: { value: 180.0 },
     uHazeY0: { value: 0.0 },
     uGroundSigma: { value: 1.0 / 9000.0 },
@@ -328,7 +328,7 @@ const compositeMat = new THREE.ShaderMaterial({
         vec3 aoTint = mix(vec3(0.88, 0.94, 1.0), vec3(1.0, 0.82, 0.84), uWarning);
         sc *= mix(aoTint, vec3(1.0), ao) * ao;
       }
-      // TD-4b：空氣透視與解析高度霧（在 AO 之後、雲合成之前，天空不加霧）
+      // 空氣透視與解析高度霧（在 AO 之後、雲合成之前，天空不加霧）
       float dHaze = texture2D(uDepthTex, vUv).r;
       if (dHaze < TD_SKY_DEPTH) {
         vec3 eyeP = aincradEyePos(vUv);
@@ -344,7 +344,7 @@ const compositeMat = new THREE.ShaderMaterial({
         vec3 inscat = mix(uHazeCol, uHazeSunCol, pow(mu, 8.0) * 0.6);
         sc = sc * T + inscat * (1.0 - T);
       } else {
-        sc *= uSkyMul; // F-2a：天空像素（深度＝far）；地面、建物和雲海（後面才合成）不動
+        sc *= uSkyMul; // 天空像素（深度＝far）；地面、建物和雲海（後面才合成）不動
       }
       if (uBloomOn > 0.5) {
         vec3 bloom = texture2D(uBloomTex, vUv).rgb * uBloomGain;
@@ -356,7 +356,7 @@ const compositeMat = new THREE.ShaderMaterial({
         vec4 cl = texture2D(uCloudTex, vUv);
         col = sc * (1.0 - cl.a) + cl.rgb;
         if (uShaftOn > 0.5) {
-          // TD-4b3：4-tap 深度感知雙邊放大
+          // 4-tap 深度感知雙邊放大
           float zFull = (dHaze < TD_SKY_DEPTH) ? tdViewZ(dHaze, uNear, uFar) : 6000.0;
           vec2 tc = vUv / uShaftTexel - 0.5;
           vec2 f = fract(tc);
@@ -406,7 +406,7 @@ const compositeMat = new THREE.ShaderMaterial({
       if (uGradeOn > 0.5) {
         gl_FragColor.rgb = aincradGrade(gl_FragColor.rgb, vUv);
       }
-      // TD-4k：三角分布 dither，±1/255（兩個錯開的 interleaved gradient noise 相加）
+      // 三角分布 dither，±1/255（兩個錯開的 interleaved gradient noise 相加）
       float dn = tdIgn(gl_FragCoord.xy) + tdIgn(gl_FragCoord.xy + vec2(47.0, 17.0)) - 1.0;
       gl_FragColor.rgb = clamp(gl_FragColor.rgb + dn / 255.0, 0.0, 1.0);
     }

@@ -1,5 +1,5 @@
 import { circle } from "./collision-shapes.js?v=f1a";
-// F-10f：f079-service-shaft。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
+// f079-service-shaft。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
 import { ctx } from "../core/ctx.js?v=f1a";
 
 export default {

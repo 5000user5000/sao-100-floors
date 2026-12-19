@@ -1,4 +1,4 @@
-// F-10d：聲景（WebAudio 圖、混音、聲學狀態）。從 index.html 原樣搬來。
+// 聲景（WebAudio 圖、混音、聲學狀態）。從 index.html 原樣搬來。
 import { ctx, state } from "./core/ctx.js?v=f1a";
 import { hudAcoustic, showToast } from "./hud.js?v=f1a";
 
@@ -114,7 +114,7 @@ function initAudioGraph() {
     b6 = white * 0.115926;
   }
 
-  // TD-4l-4：餘燼亭室內聲床（程序化，不經 domeFilter，直接進 master）
+  // 餘燼亭室內聲床（程序化，不經 domeFilter，直接進 master）
   // 爐火劈啪：白噪音 → 帶通 2.5 kHz Q1.2 → 突波包絡（updateAcousticState 排程）→ gain 0.16×hallBlend
   const crackleSrc = ctx.createBufferSource();
   crackleSrc.buffer = whiteBuf;
@@ -343,7 +343,7 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
   const isIndoor = (subZoneId === ctx.runtime.zones.helios.subId);
   const isGearwork = (subZoneId === ctx.runtime.zones.gearwork.subId);
   const proxGain = computeStructureProximity(mx, my);
-  const hallBlend = ctx.tdHallBlend(mx, my); // TD-4l-4
+  const hallBlend = ctx.tdHallBlend(mx, my);
   if (window.__td) window.__td.hallBlend = hallBlend;
 
   // 由現有風速範圍、陣風脈衝與 20 秒換向週期驅動即時風速
@@ -379,7 +379,7 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
 
   const domeLowpassHz = isIndoor ? 400.0 + (220.0 - 400.0) * hallBlend : 18000.0;
   const domeAtten = isIndoor ? 0.38 + (0.20 - 0.38) * hallBlend : 1.0;
-  // T-48：只有大廳內（hallBlend > 0）變乾；穹頂街道維持 0.28。門檻處不連續，由 setTargetAtTime(0.35 s) 抹平（TECH TD-4l-4，D-113）
+  // 只有大廳內（hallBlend > 0）變乾；穹頂街道維持 0.28。門檻處不連續，由 setTargetAtTime(0.35 s) 抹平
   const reverbTarget = (isIndoor && hallBlend > 0) ? 0.12 + 0.13 * hallBlend : 0.28;
   const crackleTarget = 0.16 * hallBlend;
   const murmurTarget = 0.05 * hallBlend;
@@ -403,7 +403,7 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
     domeLowpassHz,
     domeAtten,
     hallBlend: Number(hallBlend.toFixed(3)),
-    reverbTarget: Number(reverbTarget.toFixed(4)), // T-48 驗收用（不需要開聲景也讀得到）
+    reverbTarget: Number(reverbTarget.toFixed(4)), // 驗收用（不需要開聲景也讀得到）
     hudWindSpeed: Number((effectiveWind * (1.0 - hallBlend)).toFixed(2)),
     proxGain: Number(proxGain.toFixed(4)),
     windBodyGain: Number(windBodyTarget.toFixed(4)),

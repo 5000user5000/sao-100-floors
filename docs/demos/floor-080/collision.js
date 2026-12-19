@@ -1,10 +1,10 @@
-// F-10e：步行碰撞（可站立表面、大廳碰撞盒、地面射線）。從 index.html 原樣搬來。
+// 步行碰撞（可站立表面、大廳碰撞盒、地面射線）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { ctx } from "./core/ctx.js?v=f1a";
 
 const walkColliders = [];
 
-// F-1a：碰撞世界。擋人的形狀登錄在這裡，每個形狀有 zMin／zMax（腳底高度範圍，世界座標）；
+// 碰撞世界。擋人的形狀登錄在這裡，每個形狀有 zMin／zMax（腳底高度範圍，世界座標）；
 // 寬相用 8 m 的均勻格子，只查玩家所在的格子和相鄰 8 格。水平推出最多 3 輪、沿牆面滑動。
 // 地面使用各區登錄的可走面與解析高度。
 const PLAYER = { radius: 0.38, height: 1.72, eye: 1.58, step: 0.35, slopeDeg: 35 };

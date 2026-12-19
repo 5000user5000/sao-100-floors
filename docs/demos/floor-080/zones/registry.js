@@ -1,4 +1,4 @@
-// F-10f：區域登錄表。detectSubZone 依 priority 由小到大逐一詢問各區；zoneProbe 是驗收用的對照表。
+// 區域登錄表。detectSubZone 依 priority 由小到大逐一詢問各區；zoneProbe 是驗收用的對照表。
 import { ctx } from "../core/ctx.js?v=f1a";
 import hullRivetBlindspot from "./hull-rivet-blindspot.js?v=f1a";
 import starvaultCatwalk from "./starvault-catwalk.js?v=f1a";
@@ -17,7 +17,7 @@ export const ZONES = [hullRivetBlindspot, starvaultCatwalk, heliosOutpost, gearw
 
 export const EMBER_LISTS = { town: EMBERS_TOWN, deck: EMBERS_DECK, spill: EMBERS_SPILL };
 
-// F-1a：各區登錄的擋人形狀和可以走的面。zone.colliders／zone.walkable 可以是陣列，也可以是 (runtime) => 陣列
+// 各區登錄的擋人形狀和可以走的面。zone.colliders／zone.walkable 可以是陣列，也可以是 (runtime) => 陣列
 export function collectColliders() {
   return ZONES.flatMap((z) => (typeof z.colliders === "function" ? z.colliders(ctx.runtime) : z.colliders || []));
 }
@@ -66,6 +66,6 @@ export function zoneProbe() {
   }
   for (const fz of rt.fieldZones || []) rect(fz.subId.replace("floor-080-", ""), fz.x, fz.y, fz.sx / 2, fz.sy / 2);
   for (const d of [-0.5, 0.5]) add("rim" + d, (rt.rimRadius + d) * Math.cos(2.0), (rt.rimRadius + d) * Math.sin(2.0));
-  add("f079-stairwell:c", -750, -480, 1.2); // T-53：登階塔中心
+  add("f079-stairwell:c", -750, -480, 1.2); // 登階塔中心
   return pts.map((p) => ({ ...p, id: detectSubZone(p.x, p.y, p.z).id }));
 }

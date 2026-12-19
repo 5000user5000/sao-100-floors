@@ -1,5 +1,5 @@
 import { arcEdge } from "./collision-shapes.js?v=f1a";
-// F-10f：主底板：地表分區常數和地面細節 LOD。從 index.html 原樣搬來。
+// 主底板：地表分區常數和地面細節 LOD。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { ctx, state } from "../core/ctx.js?v=f1a";
 import { tdAttachLight } from "../lighting.js?v=f1a";
@@ -16,13 +16,13 @@ const GROUND_REGIONS = {
   frostR: [260.0, 900.0],
 };
 
-// T-29（S-5）：150 m LOD 地面細節 InstancedMesh（鉚釘帶、伸縮縫、通風格柵、檢修孔、管線溝、錨環／導輪樁）
+// 150 m LOD 地面細節 InstancedMesh（鉚釘帶、伸縮縫、通風格柵、檢修孔、管線溝、錨環／導輪樁）
 state.tdPostMesh = null;
 state.tdTopRailMesh = null;
 let lodPools = null;
 state.lastLodX = 1e9;
 let lastLodZ = 1e9;
-const LOD_RADIUS = TIER_CFG?.lodRadius ?? 100.0; // M-1c：依檔位
+const LOD_RADIUS = TIER_CFG?.lodRadius ?? 100.0; // 依檔位
 const lodCap = (n) => Math.ceil(n * (LOD_RADIUS / 100.0) ** 2); // 數量上限照面積比例縮
 
 function ensureGroundDetailLOD() {

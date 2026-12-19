@@ -1,5 +1,5 @@
 import { box, flatAt } from "./collision-shapes.js?v=f1a";
-// F-10f：hull-rivet-blindspot。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
+// hull-rivet-blindspot。contains() 的條件是原本 detectSubZone 裡這一區的分支，逐字搬過來。
 import { ctx } from "../core/ctx.js?v=f1a";
 
 export default {

@@ -1,4 +1,4 @@
-// F-4a：材質稽核與效能預算（只讀場景，不改畫面）。
+// 材質稽核與效能預算（只讀場景，不改畫面）。
 import * as THREE from "three";
 import { renderer, scene } from "./core/ctx.js?v=f1a";
 import { pbrMats } from "./materials.js?v=f1a";
@@ -156,7 +156,7 @@ export function matAudit() {
   return { count: rows.length, byLevel, errors: rows.filter((r) => r.level === "error"), materials: rows };
 }
 
-// T-46 的舊介面（頂點色／instance 色的全域上下限檢查），保留給舊的驗收腳本
+// 舊介面（頂點色／instance 色的全域上下限檢查），保留給舊的驗收腳本
 export function albedoAudit() {
   const a = matAudit();
   const bad = [], exempt = [];

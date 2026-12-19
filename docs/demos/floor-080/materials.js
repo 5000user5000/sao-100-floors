@@ -1,4 +1,4 @@
-// F-10b：材質（PBR 貼圖組、makeSurfaceMat、pbrMats、道具風化）。從 index.html 原樣搬來。
+// 材質（PBR 貼圖組、makeSurfaceMat、pbrMats、道具風化）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { createPropLoader } from "./prop-loader.js";
 import { moodUniforms, renderer, tdSharedIsDay, tdSharedTime } from "./core/ctx.js?v=f1a";
@@ -8,7 +8,7 @@ const TD_PROP_AGE = { value: 0.72 };
 function attachPropWeather(mat, slug) {
   if (!mat || mat.userData.tdPropWeather) return;
   mat.userData.tdPropWeather = true;
-  // TD-4l-3：室內長椅老化（uAge 0.65）＋ albedo 往亮度去飽和（≥ 0.6），避免鮮豔漆色
+  // 室內長椅老化（uAge 0.65）＋ albedo 往亮度去飽和（≥ 0.6），避免鮮豔漆色
   const isBench = slug === "painted_wooden_bench";
   const propAge = isBench ? { value: 0.65 } : TD_PROP_AGE;
   const propDesat = { value: isBench ? 0.7 : 0.0 }; // 規格 0.6；實測 albedo 飽和度 0.6 → 0.249（邊界），0.7 → 0.196
@@ -62,7 +62,7 @@ const tdPropLoader = createPropLoader({
   basePath: "./models/props/",
   version: "td4j2v4",
   onMaterial: (mat, slug) => attachPropWeather(mat, slug),
-  // F-4f：畫質選單的當下值；道具貼圖載入時依它縮小，換檔要重新整理頁面才生效
+  // 畫質選單的當下值；道具貼圖載入時依它縮小，換檔要重新整理頁面才生效
   getQuality: () => document.getElementById("selCloudQuality")?.value ?? "medium",
 });
 
@@ -96,11 +96,11 @@ function loadPBRSuite(key) {
 }
 
 // 像素尺寸換算：像素寬(m) = 2 * d * tan(39.66°) / 1600 ≈ 0.00104 * d；圖案週期 < 2 px 淡出
-// 統一表面 shader（TD-1c）：一個共用 shader，靠 uniform 切換 M1～M7 模式
-// M-2b：表面 shader 的版本只在開機時決定一次。lite 給手機（M-1c 接上分級之前，用 ?tdSurf=lite 強制）
+// 統一表面 shader：一個共用 shader，靠 uniform 切換 M1～M7 模式
+// 表面 shader 的版本只在開機時決定一次。lite 給手機（接上分級之前，用 ?tdSurf=lite 強制）
 const SURFACE_BUILD = new URLSearchParams(location.search).get("tdSurf") === "lite" ? "lite" : "full";
 const allSurfaceMats = [];
-// M-2d：InstancedMesh 用的表面 program 沒有一個材質開這些功能，編那一版時直接當常數拿掉（D3D 編譯時間少快一半）。
+// InstancedMesh 用的表面 program 沒有一個材質開這些功能，編那一版時直接當常數拿掉（D3D 編譯時間少快一半）。
 // 之後要讓 instancing 的表面材質用到其中任何一項，先從這裡移掉。
 const TD_SINGLE_ONLY = ["uPolarPlateUp", "uCaravanOverlay", "uCatwalkMask", "uF81Split", "uArchedWin", "uGearLouvers", "uWindowOn", "uWalkArcR", "uCylR"];
 const _tdInstDefines = (instancing) => instancing
@@ -236,7 +236,7 @@ function makeSurfaceMat(opts) {
     roughnessMap: suite.rough,
     metalness,
     roughness: 1.0,
-    // M-2b：一律開頂點色，少一個 program 變體；不吃頂點色的材質由 uUseVCol = 0 忽略 vColor
+    // 一律開頂點色，少一個 program 變體；不吃頂點色的材質由 uUseVCol = 0 忽略 vColor
     vertexColors: true,
     color: useVertexColors ? 0xffffff : 0x98a6b8,
 });
@@ -419,7 +419,7 @@ function makeSurfaceMat(opts) {
       uniform float uUseVCol;
       ${_tdInstDefines(shader.instancing)}
       ${_tdFoldDefines(mat, shader.instancing)}
-      // M-2b：精簡版少掉低畫質本來就關掉的功能（鉚釘、冰裂 voronoi、鏽尾、剝漆、水痕、3 圈以後的積雪環）
+      // 精簡版少掉低畫質本來就關掉的功能（鉚釘、冰裂 voronoi、鏽尾、剝漆、水痕、3 圈以後的積雪環）
       #ifdef TD_SURF_LITE
         #define TD_DRIFT_RINGS 2
       #else
@@ -626,7 +626,7 @@ function makeSurfaceMat(opts) {
           vec2 pcF81 = vTriPos.xz;
           float rF81 = length(vTriPos.xz);
           if (upMix < 0.5 && rF81 > 900.0) {
-            // T-45-2：外圈立面沿圓周展開（6288 m = 524×12 m = 131×48 m，−X 的接縫也對得上）
+            // 外圈立面沿圓周展開（6288 m = 524×12 m = 131×48 m，−X 的接縫也對得上）
             pcF81 = vec2(atan(vTriPos.z, vTriPos.x) * (6288.0 / 6.2831853), vTriPos.y);
           }
           float s12, r12, sn12, ds12, dr12; vec2 rg12;
@@ -651,7 +651,7 @@ function makeSurfaceMat(opts) {
         } else {
           bool isGrating = (activeMode > 1.5 && activeMode < 2.5);
           if (uWarrenTruss > 0.5 && abs(vTriNorm.y) < 0.3) {
-            // TD-4d：F81 次桁架與吊籠解析式 Warren 桁架鏤空（12 m V 形、上下弦 0.8 m、斜桿 0.5 m）
+            // F81 次桁架與吊籠解析式 Warren 桁架鏤空（12 m V 形、上下弦 0.8 m、斜桿 0.5 m）
             float wu = (abs(vTriNorm.z) > abs(vTriNorm.x)) ? vTriPos.x : vTriPos.z;
             float wv = mod(max(0.0, vTriPos.y - 235.0), 6.0);
             float wChord = step(wv, 0.8) + step(6.0 - 0.8, wv);
@@ -670,7 +670,7 @@ function makeSurfaceMat(opts) {
           float grBarX = 0.0, grBarZ = 0.0, grHole = 0.0, grInter = 0.0, grCosE = 1.0, grHoleFrost = 0.0, grWeld = 0.0, grHoleW = 0.02;
           vec2 pcSide = vec2(0.0);
           if (isGrating) {
-            // TD-4e M6 鏤空鋼格柵：盒狀濾波 + 斜視遮擋 + 三來源鍍鋅流失
+            // M6 鏤空鋼格柵：盒狀濾波 + 斜視遮擋 + 三來源鍍鋅流失
             vec3 Vgr = normalize(cameraPosition - vTriPos);
             grCosE = max(Vgr.y, 0.02);
             float barWx = (uCatwalkMask > 0.5) ? 0.003 : 0.005;
@@ -750,7 +750,7 @@ function makeSurfaceMat(opts) {
             edgeWear = seamNear * smoothstep(0.55, 0.75, tdNoise(mix(pcSide, pcUp, upMix) / 0.35));
           }
 
-          // TD-1W §W4.1–W4.3 共用風化層（M1/M2/M3/M6 共用，取代 TD-1e 純噪點鏽）
+          // 共用風化層（M1/M2/M3/M6 共用，取代舊的純噪點鏽）
           vec2 wp = vTriPos.xz;
           float macroA = tdFbm2(wp / 37.0);
           float grimeMask = smoothstep(0.35, 0.80, tdNoise(wp / 23.0 + 5.3)) * uGrimeAmt;
@@ -805,7 +805,7 @@ function makeSurfaceMat(opts) {
           float effFlakeAmt = mix(uFlakeAmt, uSideFlake, sideWeather);
 
           abrasionOut = wm.windward * ageW * (0.55 + 0.45 * wm.scour) * effAbrAmt;
-          // TD-4e：鏽只從接縫、鉚釘或格柵焊點／交叉點長出來（噪點加在距離上）
+          // 鏽只從接縫、鉚釘或格柵焊點／交叉點長出來（噪點加在距離上）
           float wRust = mix(0.015, 0.14, pow(ageW, 1.3)) * (0.6 + 0.8 * macroA);
           float dNoiseR = tdNoise(wp * 22.0 + vTriPos.y * 7.0) - 0.5;
           float dN = dSeam + 0.035 * dNoiseR;
@@ -920,7 +920,7 @@ function makeSurfaceMat(opts) {
             diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.85, 1.0, grCosE), holeCol, grHole);
           }
 
-          // TD-4e：雪依風向堆積（背風遮蔽 + 路緣積雪 + 順風條紋 + 柔邊 ±0.07）
+          // 雪依風向堆積（背風遮蔽 + 路緣積雪 + 順風條紋 + 柔邊 ±0.07）
           float frostSec = 0.0;
           if (uEnableFrostSector > 0.5) {
             float azS = degrees(atan(vTriPos.x, -vTriPos.z));
@@ -934,7 +934,7 @@ function makeSurfaceMat(opts) {
           float shelter = 0.0;
           if (uTdRoofOn > 0.5 && upSnow > 0.01) {
 #ifdef TD_LIGHT_LITE
-            for (int si = 0; si < 1; si++) { // M-5b：積雪遮蔽只看上風 2 m 一次（原本 2、4、8、16 m 四次；2 m 的畫面最接近原本）
+            for (int si = 0; si < 1; si++) { // 積雪遮蔽只看上風 2 m 一次（原本 2、4、8、16 m 四次；2 m 的畫面最接近原本）
 #else
             for (int si = 0; si < 4; si++) {
 #endif
@@ -1271,7 +1271,7 @@ const pbrMats = {
 
 const TD_MATS = Object.fromEntries(Object.entries(pbrMats).map(([k, m]) => [k, m.userData.tdParams]));
 
-// F-4.1：基底亮度範圍以線性 Y 記錄。呼叫點保留舊值，之後由 F-4c 逐一對應。
+// 基底亮度範圍以線性 Y 記錄。呼叫點保留舊值，之後再逐一對應。
 const MAT_LIB = {
   steelPlate: { albedoY: [0.08, 0.16], options: { key: "plaster", tileM: 1.5, color: 0x606060, useVertexColors: false, roughMin: 0.50, roughMax: 0.72, age: 0.7, upAlbedoScale: 0.65, rustAmt: 0.35, rustColor: 0x7a4325 } },
   galvSteel: { albedoY: [0.20, 0.30], options: { key: "plaster", tileM: 1.5, color: 0x898989, useVertexColors: false, roughMin: 0.48, roughMax: 0.75, age: 0.8, zincPatina: 1, rustAmt: 0.35, rustColor: 0x6b3a1e } },

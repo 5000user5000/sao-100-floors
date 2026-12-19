@@ -1,4 +1,4 @@
-// M-1c：手機自動分級（D-139、D-144）。開機判一次裝置檔位，之後不再改；
+// 手機自動分級。開機判一次裝置檔位，之後不再改；
 // 自動降級只調不會讓著色器重編的東西（雲的步數和解析度），天空畫質留在開機時的檔位。
 import * as skyRender from "../../shared/sky/sky-render.js";
 import { renderer } from "./core/ctx.js?v=f1a";
@@ -33,7 +33,7 @@ function f80DeviceTier(r) {
 const skyName = (name) => (skyRender.SKY_QUALITY[name] ? name : "mobile");
 const MOBILE_SKY_CAP = skyRender.SKY_QUALITY.mobile?.pixelRatioCap ?? 1;
 
-// cloud 同時決定雲海、後製、表面細節三組預設（三組用同一個檔名）。cull（M-6a）＝小物件的裁剪距離，沒有就不裁
+// cloud 同時決定雲海、後製、表面細節三組預設（三組用同一個檔名）。cull＝小物件的裁剪距離，沒有就不裁
 const TIERS = {
   high:    { pixelRatio: 1.25, cloud: "high",   sky: skyName("high"),    shadows: true,  props: true,  quickSurface: false, lodRadius: 100 },
   medium:  { pixelRatio: 1.25, cloud: "medium", sky: skyName("medium"),  shadows: true,  props: true,  quickSurface: false, lodRadius: 100 },
@@ -47,14 +47,14 @@ const qs = new URLSearchParams(location.search);
 const forced = Object.hasOwn(TIERS, qs.get("tier") ?? "") ? qs.get("tier") : null;
 const judge = !forced && !qs.has("tdQ") && qs.get("tdFreeze") !== "1";
 const profile = f80DeviceTier(renderer);
-// 內顯桌機（Iris、UHD、Apple GPU）自動套 low（D-164）；deviceProfile 判的是 medium
+// 內顯桌機（Iris、UHD、Apple GPU）自動套 low；deviceProfile 判的是 medium
 const auto = profile.tier === "medium" ? "low" : profile.tier;
 const name = forced ?? (judge ? auto : null);
 
 const TIER = { ...profile, tier: name, detected: profile.tier, reason: forced ? "forced" : judge ? profile.reason : "td-params" };
 const TIER_CFG = name ? TIERS[name] : null; // null＝不套任何檔位
 
-// M-1c：?tdOff=dome,stars,cloudsea,f81,post,shadow,npc,props 量各項成本（只改可見性或跳過 pass）
+// ?tdOff=dome,stars,cloudsea,f81,post,shadow,npc,props 量各項成本（只改可見性或跳過 pass）
 const TD_OFF = new Set((qs.get("tdOff") ?? "").split(",").map((s) => s.trim()).filter(Boolean));
 
 // 要在天空建立之前定案（陰影開關是 program 的參數）

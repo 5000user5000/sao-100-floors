@@ -1,4 +1,4 @@
-// F-10e：角色與動態物件（NPC、遊隼、冰晶、風向裝置）。從 index.html 原樣搬來。
+// 角色與動態物件（NPC、遊隼、冰晶、風向裝置）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { camera, ctx, moodUniforms, renderer, scene, state } from "./core/ctx.js?v=f1a";
@@ -8,7 +8,7 @@ import { raycaster, walkColliders } from "./collision.js?v=f1a";
 import { cloudUniforms } from "./core/post.js?v=f1a";
 import { TIER_CFG } from "./tier.js?v=f1a";
 
-// S-10 第 4 節固定站位（座標一個都不能改）＋ 8 名一般客人（站桌端或圍爐，poseType 1，不新增坐姿）
+// 6 名固定站位（座標一個都不能改）＋ 8 名一般客人（站桌端或圍爐，poseType 1，不新增坐姿）
 const TD_HALL_NPCS = {
   fixed: [
     { id: "reinhart", x: 41.8, my: -841.5, yaw: 0.0 },
@@ -24,7 +24,7 @@ const TD_HALL_NPCS = {
   ],
 };
 
-// TD-3e：微動態（風扇／外牆大齒輪、警戒旗幟、風向袋、暖爐煙、帆布棚擺動）
+// 微動態（風扇／外牆大齒輪、警戒旗幟、風向袋、暖爐煙、帆布棚擺動）
 function getWindState() {
   const a = window.__audioState || {};
   const revSign = (ctx.windClock < 20.0) ? 1.0 : -1.0;
@@ -49,7 +49,7 @@ let motionWindsocks = [];
 let motionSmokeMesh = null;
 let motionSmokeParticles = [];
 let motionSmokeSources = [];
-let motionSteamMesh = null; // TD-4l-3 熱湯蒸氣
+let motionSteamMesh = null; // 熱湯蒸氣
 let motionSteamParticles = [];
 const motionDummy = new THREE.Object3D();
 
@@ -144,7 +144,7 @@ function buildMotionActors() {
     motionGearSpins.push({ spin, dirSign: (gi % 2 === 0) ? 1.0 : -1.0 });
   });
 
-  // 2. 警戒旗幟（TD-4m：獨立旗桿 5.1~5.9 m + 測風塔頂 4 面）
+  // 2. 警戒旗幟（獨立旗桿 5.1~5.9 m + 測風塔頂 4 面）
   const flagPositions = [...ctx.townFlagSpecs];
   const wtPos = [
     { x: 65 - 2.4, y: 27.0, z: 550 - 2.4 },
@@ -193,7 +193,7 @@ function buildMotionActors() {
     flagMesh.receiveShadow = true;
     motionFlagGroup = flagMesh;
     motionFlagSpecs = flagPositions;
-    { // M-6f：舊版的包圍球在矩陣還是單位矩陣時就算好了（(1,0,0) r=1），原點不在視野整批被裁；改成蓋住所有旗子的固定球
+    { // 舊版的包圍球在矩陣還是單位矩陣時就算好了（(1,0,0) r=1），原點不在視野整批被裁；改成蓋住所有旗子的固定球
       const c = new THREE.Vector3();
       flagPositions.forEach((p) => c.add(new THREE.Vector3(p.x, p.y, p.z)));
       c.multiplyScalar(1 / Math.max(1, flagPositions.length));
@@ -251,12 +251,12 @@ function buildMotionActors() {
     { x: -44.0, y: 17.5, z: 524.0 },
     { x: -85.0, y: 17.5, z: 790.0 },
     { x: -135.0, y: 12.0, z: 860.0 },
-    { x: 0.0, y: 6.0, z: -520.0 }, // TD-4f：齒輪中樞南口蒸汽
+    { x: 0.0, y: 6.0, z: -520.0 }, // 齒輪中樞南口蒸汽
   ];
   for (const bz of braziers) {
     motionSmokeSources.push({ x: bz.x, y: (Number(bz.z) || 0.4) + 2.4, z: -bz.y });
   }
-  const CAPS = TIER_CFG?.caps; // M-6f：low／mobile／minimal 的粒子上限；high／medium 沒有
+  const CAPS = TIER_CFG?.caps; // low／mobile／minimal 的粒子上限；high／medium 沒有
   const perSource = CAPS?.smoke ?? 24;
   smokeMaxSize = CAPS?.smokeSize ?? 5.0;
   smokeAlphaK = perSource < 24 ? 1.3 : 1.0; // 片數少了，透明度補回約 1.3 倍
@@ -330,11 +330,11 @@ function buildMotionActors() {
       }
     }
     motionSmokeMesh = sm;
-    if (!sm.instanceColor) sm.setColorAt(0, new THREE.Color(0, 0, 0)); // M-6c：遠的煙源不寫顏色也要先有 instanceColor，不然第一次寫的時候換 shader 變體
+    if (!sm.instanceColor) sm.setColorAt(0, new THREE.Color(0, 0, 0)); // 遠的煙源不寫顏色也要先有 instanceColor，不然第一次寫的時候換 shader 變體
     motionGroup.add(sm);
   }
 
-  // 4b. TD-4l-3 熱湯蒸氣：鍋口 (40, y_abs 1.9, z 840) 往上 12 片，升到 y_abs 8 淡出；偏白，亮度跟著大廳的解析光走（不加自發光）
+  // 4b. 熱湯蒸氣：鍋口 (40, y_abs 1.9, z 840) 往上 12 片，升到 y_abs 8 淡出；偏白，亮度跟著大廳的解析光走（不加自發光）
   {
     const steamMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -357,7 +357,7 @@ function buildMotionActors() {
             vSeed = 0.0;
           #endif
           vec4 wc = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          // M-6f：燈光只用到片子中心，整片同一個值，所以在頂點算一次（以前每個像素算 22＋16 次）
+          // 燈光只用到片子中心，整片同一個值，所以在頂點算一次（以前每個像素算 22＋16 次）
           vec3 irr = tdHallIrr(wc.xyz, vec3(0.0, 1.0, 0.0)) + vec3(0.012);
           float emb = 0.0;
           for (int i = 0; i < 16; i++) {
@@ -402,11 +402,11 @@ function buildMotionActors() {
         }
       `,
     });
-    const STEAM_N = TIER_CFG?.caps?.steam ?? 12; // M-6f
+    const STEAM_N = TIER_CFG?.caps?.steam ?? 12;
     const st = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), steamMat, STEAM_N);
     st.castShadow = false;
     st.receiveShadow = false;
-    st.boundingSphere = new THREE.Sphere(new THREE.Vector3(40.0, 5.0, 840.0), 12.0); // M-6e：粒子會動，自動算的只算一次，所以給固定的球（中心 (40, 5, 840)）；M-6f：半徑 8 → 12（審查：遠機位有蒸氣片在視錐內、球卻在外）
+    st.boundingSphere = new THREE.Sphere(new THREE.Vector3(40.0, 5.0, 840.0), 12.0); // 粒子會動，自動算的只算一次，所以給固定的球（中心 (40, 5, 840)）；半徑 8 → 12（審查：遠機位有蒸氣片在視錐內、球卻在外）
     st.userData.tdSkipRoofBake = true;
     for (let i = 0; i < STEAM_N; i++) {
       motionSteamParticles.push({ age: (i / STEAM_N) * 6.1, seed: ((i * 17 + 5) % 23) / 23, jx: (((i * 7) % 11) / 11 - 0.5) * 0.5, jz: (((i * 13) % 9) / 9 - 0.5) * 0.5 });
@@ -419,10 +419,10 @@ function buildMotionActors() {
 }
 
 const motionColorTmp = new THREE.Color();
-let smokeMaxSize = 5.0, smokeAlphaK = 1.0; // M-6f
-let smokeNear = null, smokeNearT = 0; // M-6c：每個煙源離相機夠近嗎（0.5 s 更新一次，遠了再靠近 10% 才算近）
+let smokeMaxSize = 5.0, smokeAlphaK = 1.0;
+let smokeNear = null, smokeNearT = 0; // 每個煙源離相機夠近嗎（0.5 s 更新一次，遠了再靠近 10% 才算近）
 let steamFar = false, steamHidden = false;
-// M-6c：low／mobile／minimal 走路時，離大廳 120 m 外蒸氣不算（回到 108 m 內才恢復）
+// low／mobile／minimal 走路時，離大廳 120 m 外蒸氣不算（回到 108 m 內才恢復）
 function steamSkip() {
   const far = TIER_CFG?.cull?.steam;
   if (!far || ctx.mode !== "walk") { steamFar = false; return false; }
@@ -498,7 +498,7 @@ function updateMotion(dt) {
     ws.sockMesh.rotation.x = -tiltRad;
   }
 
-  // 4. 暖爐煙（M-6c：low／mobile／minimal 走路時，離相機太遠的煙源不算也不畫）
+  // 4. 暖爐煙（low／mobile／minimal 走路時，離相機太遠的煙源不算也不畫）
   if (motionSmokeMesh && motionSmokeParticles.length > 0) {
     const life = isGust ? 3.6 : 6.0;
     const driftMult = isGust ? 2.0 : 1.0;
@@ -553,9 +553,9 @@ function updateMotion(dt) {
     }
   }
 
-  // 4b. TD-4l-3 熱湯蒸氣（12 片；y_abs 1.9 → 8，生命 6.1 s）
+  // 4b. 熱湯蒸氣（12 片；y_abs 1.9 → 8，生命 6.1 s）
   if (motionSteamMesh && motionSteamParticles.length > 0 && steamSkip()) {
-    // M-6c：離大廳太遠，整組蒸氣跳過（零大小只寫一次）
+    // 離大廳太遠，整組蒸氣跳過（零大小只寫一次）
   } else if (motionSteamMesh && motionSteamParticles.length > 0) {
     steamHidden = false;
     const sm = (t0, t1, x) => { const u = Math.min(1, Math.max(0, (x - t0) / (t1 - t0))); return u * u * (3 - 2 * u); };
@@ -583,16 +583,16 @@ function updateMotion(dt) {
     ctx.townAwningMat.userData.tdMotion.uAwningAmp.value = 0.05 * (w.speed / 18.0) * (isGust ? 2.0 : 1.0);
   }
 
-  // TD-3f：棧道冰晶氣流粒子 + 遠空掠風隼剪影
+  // 棧道冰晶氣流粒子 + 遠空掠風隼剪影
   updateIceMotes(dt, w);
   updateFalcons(dt, w);
-  // TD-3i：主城與懸橋的人物剪影
+  // 主城與懸橋的人物剪影
   updateNPCs(dt, w);
-  // TD-4c：解析式炭盆光池排序與閃爍同步
+  // 解析式炭盆光池排序與閃爍同步
   updateEmberPools(w);
 }
 
-// F-2b（D-108 第 6 點）：風線和冰晶在天空前的亮度上限。上限用「背後天空有多亮」的估計值算：
+// 風線和冰晶在天空前的亮度上限。上限用「背後天空有多亮」的估計值算：
 // 白天和黃昏隨仰角下降（共用天空在 sceneRT 的線性亮度實測擬合），夜晚各仰角接近常數；地平線以下不套，維持原樣。
 // uFxCap 是場景線性值的增量比例；ACES 在暗部會把比值放大約 1.5 倍，所以比規格的 0.15／0.35 緊。
 const F80_FX_SKY = { uFxSky: { value: 0.43 }, uFxNight: { value: 0 }, uFxCap: { value: 0.08 } };
@@ -617,7 +617,7 @@ const F80_FX_SKY_GLSL = /* glsl */`
   }
 `;
 
-// TD-3f：棧道冰晶氣流粒子（1500 點，R > 980 m 顯示）
+// 棧道冰晶氣流粒子（1500 點，R > 980 m 顯示）
 let iceMotesPoints = null;
 let iceMotesMat = null;
 let iceMotesPos = null;
@@ -716,7 +716,7 @@ function updateIceMotes(dt, w) {
   if (!show) return;
 
   const isGust = w.gust > 0.5;
-  const iceN = isGust ? (TIER_CFG?.caps?.iceGust ?? ICE_COUNT) : (TIER_CFG?.caps?.iceNormal ?? 750); // M-6c：只算、只上傳實際要畫的數量；M-6f：各檔位上限
+  const iceN = isGust ? (TIER_CFG?.caps?.iceGust ?? ICE_COUNT) : (TIER_CFG?.caps?.iceNormal ?? 750); // 只算、只上傳實際要畫的數量；各檔位上限
   iceMotesPoints.geometry.setDrawRange(0, iceN);
   iceMotesMat.uniforms.uPixelRatio.value = renderer.getPixelRatio();
 
@@ -769,7 +769,7 @@ function updateIceMotes(dt, w) {
   iceAttr.needsUpdate = true;
 }
 
-// TD-3f：遠空掠風隼剪影（1 InstancedMesh，6 隻 × 2 翼 = 12 實例）
+// 遠空掠風隼剪影（1 InstancedMesh，6 隻 × 2 翼 = 12 實例）
 // 改寫自 floor-041（michaelthwan, LICENSE-CODE）：左右雙翼實例繞翼根拍翅
 let falconMesh = null;
 let falconSpecs = [];
@@ -905,7 +905,7 @@ function updateFalcons(dt, w) {
   falconMesh.instanceMatrix.needsUpdate = true;
 }
 
-// TD-3i：主城與懸橋的人物剪影（程序化 6 draw calls，vertex shader 步態）
+// 主城與懸橋的人物剪影（程序化 6 draw calls，vertex shader 步態）
 // 改寫自 floor-001 glb-rig-loader.js updatePose()（LICENSE-CODE / MIT）：雙峰髖部彈跳、膝蓋只往後彎、對側擺臂
 let npcGroup = null;
 let npcSpecs = [];
@@ -947,7 +947,7 @@ function buildNPCs() {
     return (seed - 1) / 2147483646;
   };
 
-  // 28 人配置：8 大道行人 + 4 碼頭（2 搬貨 + 2 站立） + 1 鍛造坊 + 1 星穹懸橋盡頭 + 14 餘燼亭室內大廳（TD-4l-3：S-10 六名＋一般客人八名）
+  // 28 人配置：8 大道行人 + 4 碼頭（2 搬貨 + 2 站立） + 1 鍛造坊 + 1 星穹懸橋盡頭 + 14 餘燼亭室內大廳（固定站位六名＋一般客人八名）
   const addNpc = (cfg) => {
     const r = rand();
     const female = (cfg.gender != null) ? (cfg.gender === 'f') : (r < 0.5);
@@ -1020,7 +1020,7 @@ function buildNPCs() {
   // 5. 星穹懸橋盡頭、名板旁（地圖 (1.2, -1214) -> (1.2, z=1214)）1 人，背對主城面向雲海
   addNpc({ x: 1.2, z: 1214.0, yaw: 0.0, walker: false });
 
-  // 6. 餘燼亭室內大廳 14 人（TD-4l-3）：S-10 第 4 節 6 名固定站位（座標不可改）＋ 8 名一般客人（poseType 1：兩手靠近爐火）
+  // 6. 餘燼亭室內大廳 14 人：6 名固定站位（座標不可改）＋ 8 名一般客人（poseType 1：兩手靠近爐火）
   for (const n of TD_HALL_NPCS.fixed) {
     addNpc({
       x: n.x, z: -n.my, yaw: n.yaw, hall: true, id: n.id,
@@ -1059,7 +1059,7 @@ function buildNPCs() {
   npcLimbStateAttr = new THREE.InstancedBufferAttribute(limbData, 4);
   if (window.__td) window.__td._npcSpecs = npcSpecs;
 
-  // M-4：tdAttachLight 給的 program key 只有原始碼字串，mode／isLeg 是閉包變數分不出來，手和腳會共用同一個 program
+  // tdAttachLight 給的 program key 只有原始碼字串，mode／isLeg 是閉包變數分不出來，手和腳會共用同一個 program
   const tagNpcProgram = (mat, tag) => {
     const base = mat.customProgramCacheKey;
     mat.customProgramCacheKey = function () { return base.call(this) + "|" + tag; };
@@ -1169,7 +1169,7 @@ function buildNPCs() {
 
   const castSh = (state.cloudQuality === "high");
 
-  // 1. 頭 (y = 1.602；T-46：頭高 0.236 m ＝ 7.29 頭身)
+  // 1. 頭 (y = 1.602；頭高 0.236 m ＝ 7.29 頭身)
   const headGeo = new THREE.CapsuleGeometry(0.09, 0.056, 4, 8);
   headGeo.translate(0, 1.602, 0);
   headGeo.setAttribute("aNpcBody", npcBodyStateAttr);
@@ -1182,7 +1182,7 @@ function buildNPCs() {
   torsoBodyGeo.translate(0, 1.11, 0);
   const neckGeo = new THREE.CylinderGeometry(0.075, 0.09, 0.12, 8, 1);
   neckGeo.translate(0, 1.46, 0);
-  const torsoGeo = mergeGeometries([torsoBodyGeo, neckGeo], false); // T-46：軀幹＋頸部圍巾合成一個
+  const torsoGeo = mergeGeometries([torsoBodyGeo, neckGeo], false); // 軀幹＋頸部圍巾合成一個
   torsoGeo.setAttribute("aNpcBody", npcBodyStateAttr);
   const torsoMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.02 });
   tdAttachLight(torsoMat);
@@ -1299,7 +1299,7 @@ function syncAllNpcMatrices() {
   for (const m of Object.values(npcMeshes)) m.instanceMatrix.needsUpdate = true;
 }
 
-// M-6c：整組被關掉（M-6a 的距離裁剪）時不算走動，只累積時間；再出現時一次補算，走到的位置跟一直在算的一樣，不會瞬移
+// 整組被距離裁剪關掉時不算走動，只累積時間；再出現時一次補算，走到的位置跟一直在算的一樣，不會瞬移
 let npcSkipDt = 0;
 function npcCatchUp(total) {
   for (let left = Math.min(total, 1800); left > 1e-6;) {
@@ -1331,7 +1331,7 @@ function updateNPCs(dt, w) {
   npcUniforms.uNpcTime.value = cloudUniforms.uTime.value;
   npcUniforms.uWindDirX.value = w.dirX;
   npcUniforms.uWindDirZ.value = w.dirZ;
-  npcUniforms.uCloakAmp.value = (0.03 + 0.004 * w.speed) * (w.gust > 0.5 ? 2.0 : 1.0) * ((window.__td?.hallBlend ?? 0) > 0.5 ? 0.0 : 1.0); // TD-4l-4：廳內有效風速 × 0
+  npcUniforms.uCloakAmp.value = (0.03 + 0.004 * w.speed) * (w.gust > 0.5 ? 2.0 : 1.0) * ((window.__td?.hallBlend ?? 0) > 0.5 ? 0.0 : 1.0); // 廳內有效風速 × 0
 
   const castSh = (state.cloudQuality === "high");
   if (npcMeshes.headMesh.castShadow !== castSh) {

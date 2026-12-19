@@ -1,4 +1,4 @@
-// F-10c：天空（共用天空接線 F-3s、雲噪聲、雲海與體積光材質）。從 index.html 原樣搬來。
+// 天空（共用天空接線、雲噪聲、雲海與體積光材質）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AincradClock, jstToMs } from "../../shared/sky/sky-core.js";
 import { AincradSky, SKY_QUALITY, loadStarData, loadPreset } from "../../shared/sky/sky-render.js";
@@ -8,7 +8,7 @@ import { CLOUD_PRESETS, TD_DEPTH_GLSL, cloudUniforms, compositeMat, sceneRT } fr
 import { cloudNoiseData } from "./core/cloud-noise.js?v=f1a";
 import { TIER_CFG } from "./tier.js?v=f1a";
 
-// ───────────────────────── F-3s：接入共用天空（docs/shared/sky/，不改共用檔案）─────────────────────────
+// ───────────────────────── 接入共用天空（docs/shared/sky/，不改共用檔案）─────────────────────────
 // 方向、太陽、月亮、星星、天空盒全部由 AincradSky／AincradClock 提供；第 80 層自己負責第 81 層底盤、腳下雲海、曝光、霧濃度，
 // 並用 f80SkyApply() 把共用光照換算成本層已校準的亮度（參考時刻 D28／NIGHT 的數值和接入前完全一樣）。
 const F80_SKY_Q = { off: "low", low: "low", medium: "medium", high: "high" };
@@ -19,12 +19,12 @@ const F80_SKY_T = {
 await loadStarData(); // 先載星表，否則會退回程序星表
 const f80SkyPreset = await loadPreset("../../shared/sky/presets/floor-080.json");
 const f80Clock = new AincradClock(); // 預設＝現實時間（JST）
-if (TIER_CFG && !TIER_CFG.shadows) sunLight.castShadow = false; // M-1c：minimal 不開陰影
+if (TIER_CFG && !TIER_CFG.shadows) sunLight.castShadow = false; // minimal 不開陰影
 // 夜間沿用原本的深藍夜空：共用天空 v0.3 的夜空輝光（nightGlow）和夜視（nightVision，暗處偏藍灰、褪色）先不啟用
 for (const q of Object.values(SKY_QUALITY)) q.nightGlow = 0;
 const f80Sky = new AincradSky({ renderer, scene, camera, preset: f80SkyPreset, quality: TIER_CFG?.sky ?? "medium", nightVision: false });
 state.f80SkyLocked = false;
-// 星座：先登記、預設隱藏（連線／名稱屬於 F-3b）
+// 星座：先登記、預設隱藏（連線和名稱之後再做）
 try {
   const f80Con = await (await fetch("../../shared/sky/constellations/floor-080.sample.json")).json();
   f80Sky.setConstellations(f80Con.constellations, { key: "f080" });
@@ -57,7 +57,7 @@ function f80SkyRatios(modeOverride) {
     RK: _f80R(K, ref.K), RH: _f80R([L.hemiSky.r, L.hemiSky.g, L.hemiSky.b], ref.H), RF: _f80R([L.fogColor.r, L.fogColor.g, L.fogColor.b], ref.F),
   };
 }
-// F-2c：某個模式（day／night）的整套光照數值。f80SkyApply 在太陽仰角 +2°～−16° 之間把兩組依 state.dayW 內插
+// 某個模式（day／night）的整套光照數值。f80SkyApply 在太陽仰角 +2°～−16° 之間把兩組依 state.dayW 內插
 function f80SkyLightSet(mode) {
   const q = f80SkyRatios(mode), B = F80_SKY_BASE[mode];
   const mul = (base, R) => base.map((v, i) => v * R[i]);
@@ -74,7 +74,7 @@ function f80SkyApply() {
   const L = f80Sky.lighting;
   f80Sky.applyLighting({ sun: sunLight, distance: 1800, target: sunLight.target.position });
   sunElevationDeg = (Math.asin(Math.min(1, Math.max(-1, L.sunDir.y))) * 180) / Math.PI;
-  // F-2c：白天權重只看太陽仰角（連續），不看二值的 isDayMode
+  // 白天權重只看太陽仰角（連續），不看二值的 isDayMode
   const dw = dayWeight(sunElevationDeg);
   state.dayW = dw;
   let S;
@@ -93,7 +93,7 @@ function f80SkyApply() {
   if ((dw > 0 && dw < 1) || dw !== _f2cLastW) applyDayNightLook();
   _f2cLastW = dw;
   state.duskT = Math.max(0, Math.min(1, (26 - sunElevationDeg) / 21));
-  // F-2a：天氣的色溫偏移（晴天 tint 是 null，上面寫好的顏色原封不動）
+  // 天氣的色溫偏移（晴天 tint 是 null，上面寫好的顏色原封不動）
   const tint = weatherTint(f80SunKelvin());
   if (tint) {
     const k = new THREE.Vector3(...tint);
@@ -103,7 +103,7 @@ function f80SkyApply() {
   }
   compositeMat.uniforms.uGodRayStrength.value = 0.24 + 0.42 * state.duskT;
 }
-// ───────── F-2a：天氣狀態（晴天＝倍率全 1、色溫偏移 0，畫面和沒有天氣時完全一樣）─────────
+// ───────── 天氣狀態（晴天＝倍率全 1、色溫偏移 0，畫面和沒有天氣時完全一樣）─────────
 // shear＝environment.yaml weather_cycle 的 shear_gale_front；windMps 取 speed_m_s_range 上限（聲音、HUD 之後才讀；晴天 null＝沿用各區風速）
 const F80_WEATHER = {
   clear: { state: "clear", fogMul: 1, skyMul: 1, satMul: 1, kelvinShift: 0, windMps: null },
@@ -144,13 +144,13 @@ function f80SkyLock(key) {
   f80Sky.meteorRateScale = 0; state.f80SkyLocked = true;
   setDayNight(!(key === "NIGHT" || key === "STAR"), true);
   f80Sky._lightTimer = 0;
-  if (TD_FREEZE) f80Sky.elapsed = TD_FREEZE_T; // F-10a：共用天空的 elapsed（星閃、極光、抖動相位）每次載入頁面都不同，freeze 時固定
+  if (TD_FREEZE) f80Sky.elapsed = TD_FREEZE_T; // 共用天空的 elapsed（星閃、極光、抖動相位）每次載入頁面都不同，freeze 時固定
   f80Sky.update(F80_SKY_T[key], 0);
   f80SkyApply();
   return true;
 }
 
-// ───────────────────────── T-34：程序化 3D Worley-Perlin FBM 體積雲紋理（WebGL2） ─────────────────────────
+// ───────────────────────── 程序化 3D Worley-Perlin FBM 體積雲紋理（WebGL2） ─────────────────────────
 function cloudNoiseTexture(data, size) {
   const tex = new THREE.Data3DTexture(data, size, size, size);
   tex.format = THREE.RGBAFormat;
@@ -163,7 +163,7 @@ function cloudNoiseTexture(data, size) {
   return tex;
 }
 
-// M-2c：雜訊在 Worker 裡算（主執行緒原本要停 0.5 s、手機 3.5 s）。Worker 起不來才退回主執行緒。
+// 雜訊在 Worker 裡算（主執行緒原本要停 0.5 s、手機 3.5 s）。Worker 起不來才退回主執行緒。
 function computeCloudNoise(size) {
   return new Promise((resolve) => {
     const fallback = (why) => { console.warn("[cloudNoise] Worker 不能用，改在主執行緒算：", why); resolve(cloudNoiseData(size)); };
@@ -186,7 +186,7 @@ const uNoiseFade = {
   },
 };
 const cloudNoisePlaceholder = cloudNoiseTexture(new Uint8Array(4), 1);
-// M-1c：雲海關掉的檔位（minimal）不起 Worker；玩家之後手動開雲海才算
+// 雲海關掉的檔位（minimal）不起 Worker；玩家之後手動開雲海才算
 let cloudNoisePending = TIER_CFG?.cloud === "off" ? null : computeCloudNoise(CLOUD_NOISE_SIZE);
 
 
@@ -375,7 +375,7 @@ if (TD_FREEZE) await cloudNoiseApplied; // 回歸截圖要等貼圖到了才算�
 const cloudQuadScene = new THREE.Scene();
 cloudQuadScene.add(new THREE.Mesh(postGeo, cloudRayMat));
 
-// TD-4b3：獨立體積光束 pass（24 步／120 m、逐幀黃金比例 IGN、重投影累積＋3×3 夾住）
+// 獨立體積光束 pass（24 步／120 m、逐幀黃金比例 IGN、重投影累積＋3×3 夾住）
 const shaftMat = new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3,
   depthTest: false,
@@ -483,7 +483,7 @@ const shaftMat = new THREE.ShaderMaterial({
         vec4 prevClip = uPrevViewProj * vec4(wpReproj, 1.0);
         vec2 prevUv = (prevClip.xy / prevClip.w) * 0.5 + 0.5;
         if (prevClip.w > 0.0 && prevUv.x >= 0.0 && prevUv.x <= 1.0 && prevUv.y >= 0.0 && prevUv.y <= 1.0) {
-          // 🟡 BF-1：移除對 uPrevShaftTex 自己做 3×3 clamp 的無效取樣，改對 curShaft 設容差夾限防殘影拖尾
+          // 移除對 uPrevShaftTex 自己做 3×3 clamp 的無效取樣，改對 curShaft 設容差夾限防殘影拖尾
           float prevS = texture(uPrevShaftTex, prevUv).r;
           prevS = clamp(prevS, curShaft * 0.5 - 0.02, curShaft * 1.5 + 0.02);
           curShaft = mix(curShaft, prevS, blendW);

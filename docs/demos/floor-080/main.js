@@ -1,4 +1,4 @@
-// F-10f：開機、載 YAML 和 GLB、繪製迴圈、模式切換。原本是 index.html 裡的 <script type="module">。
+// 開機、載 YAML 和 GLB、繪製迴圈、模式切換。原本是 index.html 裡的 <script type="module">。
 import * as THREE from "three";
 import { followWalkRoute } from "./walk-test.js?v=f1a";
 import { collectWalkProbes, repairedPassages, runWalkProbe } from "./walk-probes.js?v=f1a";
@@ -32,7 +32,7 @@ import { EMBER_LISTS, collectColliders, collectRoutes, collectWalkables, detectS
 import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=f1a";
 import { FIELD_FALLBACK } from "./zones/fields.js?v=f1a";
 import { createQuickTwins } from "./core/quickmat.js?v=f1a";
-// F-10b：lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
+// lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
   emberLists: { get: () => EMBER_LISTS },
   compositeMat: { get: () => compositeMat },
@@ -47,7 +47,7 @@ Object.defineProperties(ctx, {
   cloudRayMat: { get: () => cloudRayMat },
   shaftMat: { get: () => shaftMat },
   EYE_H: { get: () => EYE_H },
-  PLAYER: { value: PLAYER }, // F-1a：膠囊半徑 0.30、高 1.72、眼高 1.58、台階 0.35、坡度 35°
+  PLAYER: { value: PLAYER }, // 膠囊半徑 0.30、高 1.72、眼高 1.58、台階 0.35、坡度 35°
   _heroInputDone: { get: () => _heroInputDone },
   brazierLights: { get: () => brazierLights },
   controls: { get: () => controls },
@@ -67,7 +67,7 @@ Object.defineProperties(ctx, {
   townLampHeadTargets: { get: () => townLampHeadTargets },
 });
 
-// TD-3h：LINK START 進場流程（帶自動化參數時跳過）
+// LINK START 進場流程（帶自動化參數時跳過）
 const _tdIntroQs = new URLSearchParams(location.search);
 const skipIntro = _tdIntroQs.has("tdShot") || _tdIntroQs.has("tdDebug") || _tdIntroQs.has("tdQ") || _tdIntroQs.get("linkstart") === "0";
 const _tdGateDisabledByUrl = _tdIntroQs.has("tdShot") || _tdIntroQs.has("tdDebug") || _tdIntroQs.has("tdQ") || _tdIntroQs.has("tdPerf");
@@ -88,13 +88,13 @@ function checkWorldReady() {
     fn();
   }
 }
-scene.background = null; // F-3s：天空盒（AincradSky）整個蓋滿，包括地平線以下
-scene.fog = null; // TD-4b：改由 compositeMat 以深度重建世界座標計算解析高度霧
+scene.background = null; // 天空盒（AincradSky）整個蓋滿，包括地平線以下
+scene.fog = null; // 改由 compositeMat 以深度重建世界座標計算解析高度霧
 
 // 共用 CC0 HDRI 環境反射（僅作 IBL 反射，天空背景維持平流層深色）
 const pmrem = new THREE.PMREMGenerator(renderer);
 pmrem.compileEquirectangularShader();
-// M-2a：有沒有環境圖是 program 的參數。先放一張同格式（CubeUV、256）的深色佔位，HDR 到了只換貼圖、不重編
+// 有沒有環境圖是 program 的參數。先放一張同格式（CubeUV、256）的深色佔位，HDR 到了只換貼圖、不重編
 const envPlaceholderScene = new THREE.Scene();
 envPlaceholderScene.background = new THREE.Color(0x0b0f16);
 const envPlaceholder = pmrem.fromScene(envPlaceholderScene, 0, 0.1, 100);
@@ -114,9 +114,9 @@ new RGBELoader().load("../floor-001/textures/pbr/aincrad_sky_1k.hdr", (hdr) => {
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 20, -40);
-// 偵錯與驗收用（F-3s.9）
+// 偵錯與驗收用
 window.__td.sky = { clock: f80Clock, sky: f80Sky, lock: f80SkyLock, T: F80_SKY_T };
-// T-45 驗收入口（除錯用）：f81VisTest（日照遮擋單元測試）、f81EdgeElev（外緣仰角）、f81StairCheck（鋼梯與外緣鋼板）
+// 驗收入口（除錯用）：f81VisTest（日照遮擋單元測試）、f81EdgeElev（外緣仰角）、f81StairCheck（鋼梯與外緣鋼板）
 {
   const _dir = (azDeg, elDeg) => { // 方位 0°＝北（−Z）、90°＝東（+X）
     const a = azDeg * Math.PI / 180, e = elDeg * Math.PI / 180;
@@ -220,7 +220,7 @@ window.__cloudState = {
   autoDowngraded: false,
 };
 window.__td.sceneSamples = sceneRT.samples;
-window.__td.zoneProbe = zoneProbe; // F-10f 驗收：各區中心與邊界內外的 detectSubZone 對照表
+window.__td.zoneProbe = zoneProbe; // 驗收：各區中心與邊界內外的 detectSubZone 對照表
 resizeCloudTargets();
 
 document.getElementById("selCloudQuality").onchange = (e) => {
@@ -238,14 +238,14 @@ document.getElementById("selCloudQuality").onchange = (e) => {
   shaftMat.uniforms.uShaftMax.value = p.shaftMax || 120.0;
   compositeMat.uniforms.uGodRaySamples.value = p.godSamples;
 };
-// M-1c.5：記下誰換了天空畫質（換了會重編），揭幕後新編 program 時一起印出來
+// 記下誰換了天空畫質（換了會重編），揭幕後新編 program 時一起印出來
 window.__td.skyQualityLog = [];
 const setSkyQuality = f80Sky.setQuality.bind(f80Sky);
 f80Sky.setQuality = (q) => {
   window.__td.skyQualityLog.push({ q, ms: Math.round(performance.now()), stack: String(new Error().stack).split("\n").slice(2, 5).join(" | ") });
   setSkyQuality(q);
 };
-// M-1c.5：?tdOff=post 直接把 sceneRT 貼到畫面（場景照樣畫到 sceneRT，材質的 program 不變）
+// ?tdOff=post 直接把 sceneRT 貼到畫面（場景照樣畫到 sceneRT，材質的 program 不變）
 const blitScene = new THREE.Scene();
 if (TD_OFF.has("post")) {
   blitScene.add(new THREE.Mesh(postGeo, new THREE.ShaderMaterial({
@@ -265,10 +265,10 @@ function applyTdOff() {
   }
   if (TD_OFF.has("f81") && f81Node) f81Node.visible = false;
   if (TD_OFF.has("npc")) { const g = scene.getObjectByName("TD3i_NPCs"); if (g) g.visible = false; }
-  if (TD_OFF.has("rails")) for (const b of window.__td.railBatches || []) for (const o of b.objs) o.visible = false; // M-6e：量測用
+  if (TD_OFF.has("rails")) for (const b of window.__td.railBatches || []) for (const o of b.objs) o.visible = false; // 量測用
   if (TD_OFF.has("hallin")) { const h = scene.getObjectByName("TD4l_EmberHall"); if (h) for (const c of h.children) if (c.userData.tdCull === "hallInterior") c.visible = false; }
 }
-// M-1c：開機檔位在這裡套一次（像素比、雲海／後製／表面預設、天空畫質）
+// 開機檔位在這裡套一次（像素比、雲海／後製／表面預設、天空畫質）
 window.__td.tier = { ...TIER, settings: TIER_CFG };
 if (TIER_CFG) {
   console.info("[tier]", TIER.tier, TIER.reason, TIER.gpu);
@@ -317,7 +317,7 @@ for (let i = 0; i < WIND_COUNT; i++) {
 }
 const windGeo = new THREE.BufferGeometry();
 windGeo.setAttribute("position", new THREE.BufferAttribute(windPos, 3));
-const WIND_N = TIER_CFG?.caps?.wind ?? WIND_COUNT; // M-6f：各檔位的風線數
+const WIND_N = TIER_CFG?.caps?.wind ?? WIND_COUNT; // 各檔位的風線數
 windGeo.setDrawRange(0, WIND_N * 2);
 const windLineMat = new THREE.LineBasicMaterial({ color: 0xcce6ff, transparent: true, opacity: 0.34 });
 windLineMat.onBeforeCompile = (shader) => {
@@ -329,7 +329,7 @@ windLineMat.onBeforeCompile = (shader) => {
   shader.fragmentShader = "varying vec3 vWindWp;\n" + F80_FX_SKY_GLSL + shader.fragmentShader.replace(
     "#include <opaque_fragment>",
     `#include <opaque_fragment>
-    { // F-2b：一般混合，畫面 = 天空 + a × (src − 天空)，所以 src 上限是天空 × (1 + cap / a)
+    { // 一般混合，畫面 = 天空 + a × (src − 天空)，所以 src 上限是天空 × (1 + cap / a)
       float s = normalize(vWindWp - cameraPosition).y;
       gl_FragColor.rgb *= f80FxScale(gl_FragColor.rgb, f80FxSkyLum(s) * (1.0 + uFxCap / max(gl_FragColor.a, 1e-3)), s);
     }`
@@ -345,7 +345,7 @@ scene.add(windLines);
 
 // 暖爐燈光由載入的 GLB brazier_glow_* 節點包圍盒中心自動建立
 const brazierLights = [];
-// M-2a：點光源數量是 program 的參數。GLB 裡的火盆燈開機就建好（intensity 0），GLB 到了只搬位置、設強度
+// 點光源數量是 program 的參數。GLB 裡的火盆燈開機就建好（intensity 0），GLB 到了只搬位置、設強度
 const F80_BRAZIER_LIGHTS = 4;
 const brazierSlots = Array.from({ length: F80_BRAZIER_LIGHTS }, () => {
   const pl = new THREE.PointLight(0xff8433, 0, 45, 1.4);
@@ -401,7 +401,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
     }
     if (o.name === "central_pillars_and_f81_truss") {
       f81Node = o;
-      // T-9：全景預設隱藏第 81 層頭頂鋼架，避免遮蔽整層分區
+      // 全景預設隱藏第 81 層頭頂鋼架，避免遮蔽整層分區
       f81Node.visible = document.getElementById("chkF81").checked;
     }
     if (o.name.startsWith("brazier_glow_")) {
@@ -425,7 +425,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
       pl.userData.baseY = pl.position.y;
       brazierLights.push(pl);
       if (isTown) {
-        // TD-4c：餘燼亭自發光方塊換成鑄鐵爐（Ø4.0 m × 1.1 m，反照率 0.05，上鍋 Ø1.6 m，僅正面 0.9×0.5 m 爐口自發光）
+        // 餘燼亭自發光方塊換成鑄鐵爐（Ø4.0 m × 1.1 m，反照率 0.05，上鍋 Ø1.6 m，僅正面 0.9×0.5 m 爐口自發光）
         o.visible = false;
         const stoveGrp = new THREE.Group();
         stoveGrp.position.set(center.x, 0.4, center.z);
@@ -443,7 +443,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
         stoveGrp.add(pot);
         const mouthMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.45, 0.12).multiplyScalar(6.0) });
         const mouth = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), mouthMat);
-        // TD-4l：主爐爐口朝正南（+z）
+        // 主爐爐口朝正南（+z）
         const yawM = 0.0;
         mouth.position.set(0.0, 0.48, 2.02);
         mouth.rotation.y = yawM;
@@ -461,7 +461,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
 });
   if (outerBrazierCenters.length > 0) {
     const outerHaloMat = new THREE.ShaderMaterial({
-      // TD-4l-3（第 86 輪 🟡#2）：核心（x）與近光暈（y）維持 d05984a 的大小與色相（R/B ≥ 2），另加一圈更大、橘色的外暈（z，色 uHaloWide）讓遠景光點看起來更大更橘；
+      // 核心（x）與近光暈（y）維持 d05984a 的大小與色相（R/B ≥ 2），另加一圈更大、橘色的外暈（z，色 uHaloWide）讓遠景光點看起來更大更橘；
       // 外暈尺寸 uHaloSz = (最小 m, 倍距離)；核心 px 大小不隨外暈變大（vK 補償）
       uniforms: { uHaloK: { value: new THREE.Vector3(1.0, 0.7, 0.6) }, uHaloCol: { value: new THREE.Vector3(1.0, 0.10, 0.003) }, uHaloWide: { value: new THREE.Vector3(1.0, 0.22, 0.01) }, uHaloSz: { value: new THREE.Vector2(6.5, 0.026) } },
       transparent: true,
@@ -582,7 +582,7 @@ function syncRuntimeSurfaceUniforms() {
   }
 }
 
-// T-27 + TD-1g：重複結構物件（外殼桁架斜撐、真實尺寸欄杆柱／扶手管／鋼索、Boss 緣螺栓）
+// 重複結構物件（外殼桁架斜撐、真實尺寸欄杆柱／扶手管／鋼索、Boss 緣螺栓）
 function buildInstancedDetails() {
   syncRuntimeSurfaceUniforms();
   const dummy = new THREE.Object3D();
@@ -611,7 +611,7 @@ function buildInstancedDetails() {
   // 2. 懸橋與東側棧道欄杆柱（柱距 1.8 m、直徑 70 mm、高 1.10 m）＋頂端扶手管＋雙層 28 mm 鋼索
   const cw = runtime.zones.catwalk;
   const ww = runtime.zones.walkway;
-  // M-6e：欄杆柱、扶手、鋼索各切成懸橋和棧道兩批（一批散得太開，包圍球就永遠在畫面裡）
+  // 欄杆柱、扶手、鋼索各切成懸橋和棧道兩批（一批散得太開，包圍球就永遠在畫面裡）
   // 棧道的弧很長（球半徑 350 m），再分成 4 段，視錐和距離裁剪才切得掉遠的那幾段
   const WALK_CHUNKS = 4;
   const catPosts = [], catSpans = [], walkPostsC = [], walkSpansC = [];
@@ -717,7 +717,7 @@ function buildInstancedDetails() {
   };
   state.tdPostMeshes = [];
   state.tdTopRailMeshes = [];
-  const railBatches = []; // M-6e：{ name, objs:[柱, 扶手, 鋼索] }，M-6a 的距離裁剪和 tdOff=rails 用
+  const railBatches = []; // { name, objs:[柱, 扶手, 鋼索] }，距離裁剪和 tdOff=rails 用
   window.__td.railBatches = railBatches;
   const buildRailBatch = (name, postPositions, railSpans) => {
     const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1.10, 8), pbrMats.instancedPost, postPositions.length);
@@ -770,7 +770,7 @@ function buildInstancedDetails() {
   dummy.scale.set(1, 1, 1);
   dummy.rotation.order = "XYZ";
 
-  // 3. Boss 破雲外甲板八角緣 64 顆螺栓頭（懸橋與南緣廣場鉚釘已由 TD-1c 程序化鉚釘取代）
+  // 3. Boss 破雲外甲板八角緣 64 顆螺栓頭（懸橋與南緣廣場鉚釘已由程序化鉚釘取代）
   const rivetPositions = [];
   const gw = runtime.zones.gearwork;
   for (let i = 0; i < 64; i++) {
@@ -803,7 +803,7 @@ function buildInstancedDetails() {
     f81Deck.receiveShadow = true;
     f81Node.add(f81Deck);
 
-    // T-45-1：第 81 層底盤外緣（r 1000、z 260～285）。外側鋼板＋上緣收邊（外側面和底面），合成一個 mesh；頂面、護欄、燈都不做。
+    // 第 81 層底盤外緣（r 1000、z 260～285）。外側鋼板＋上緣收邊（外側面和底面），合成一個 mesh；頂面、護欄、燈都不做。
     {
       const edgeSkirt = new THREE.CylinderGeometry(1000, 1000, 25, 256, 1, true);
       edgeSkirt.translate(0, 272.5, 0);
@@ -840,7 +840,7 @@ function buildInstancedDetails() {
     girderMesh.instanceMatrix.needsUpdate = true;
     f81Node.add(girderMesh);
 
-    // TD-4d：48 m 正交次桁架網格（R <= 990 m，y = 240..246 m）+ 節點方塊（1 draw call）
+    // 48 m 正交次桁架網格（R <= 990 m，y = 240..246 m）+ 節點方塊（1 draw call）
     const trussSpecs = [];
     for (let gx = -960; gx <= 960; gx += 48) {
       for (let gz = -960; gz <= 960; gz += 48) {
@@ -975,7 +975,7 @@ window.__td.hallClear = () => {
   return { dome: domeOk, blocks: blocksOk, lamps: lampsOk, stoves: stovesOk, flags: flagsOk, walkers: walkersOk };
 };
 
-// TD-4l-4 驗收：音訊節點即時快照（lowpass／atten／reverb／床聲增益／hallBlend）
+// 驗收：音訊節點即時快照（lowpass／atten／reverb／床聲增益／hallBlend）
 window.__td.audio = () => audioNodes ? {
   hallBlend: window.__td.hallBlend ?? 0,
   lowpassHz: audioNodes.domeFilter.frequency.value, atten: audioNodes.domeGain.gain.value,
@@ -983,7 +983,7 @@ window.__td.audio = () => audioNodes ? {
   windGain: audioNodes.windGain.gain.value, t: audioCtx.currentTime,
 } : null;
 window.__td.tdHallBlend = tdHallBlend;
-// F-4a：matAudit／budget 在 budget.js；albedoAudit 是舊名的轉呼叫
+// matAudit／budget 在 budget.js；albedoAudit 是舊名的轉呼叫
 window.__td.matAudit = matAudit;
 window.__td.budget = budget;
 window.__td.albedoAudit = albedoAudit;
@@ -1002,7 +1002,7 @@ window.__td.npcProportions = () => {
   return out;
 };
 
-// TD-4l-3 驗收：道具違規、道具互撞、NPC 與道具包圍盒交集（NPC 以半徑 0.3 m 圓、porter 取整條路徑）
+// 驗收：道具違規、道具互撞、NPC 與道具包圍盒交集（NPC 以半徑 0.3 m 圓、porter 取整條路徑）
 window.__td.hallPropAudit = () => {
   const items = TD_HALL_PLAN.items;
   const violationList = items.filter((it) => !tdHallPlaceOk(it.x, it.my, it.exempt)).map((it) => `${it.kind}@${it.x.toFixed(2)},${it.my.toFixed(2)}`);
@@ -1321,7 +1321,7 @@ function formatWeather(subZoneId) {
 
 // ───────────────────────── 步行模式＋寒害值模擬 ─────────────────────────
 let mode = "orbit";
-const WALK_SPEED = 2.0; // D-128：對齊 #315 全塔基準；Shift = RFC-0004 move.sprint；本層不做 run 4.5
+const WALK_SPEED = 2.0; // 對齊 #315 全塔基準；Shift = RFC-0004 move.sprint；本層不做 run 4.5
 const RUN_SPEED = 6.5;
 const GRAVITY = 9.81;
 const player = { pos: new THREE.Vector3(0, EYE_H + 0.5, 1038), velY: 0, yaw: Math.PI, pitch: 0 };
@@ -1361,7 +1361,7 @@ function teleportWalk(key) {
   state.walkTimer = 0;
 }
 
-// M-5c：軌道俯瞰離地面可達幾公里，24-bit 深度配 0.25 m 近面分不開只差幾公分的地面分層（z-fighting）。
+// 軌道俯瞰離地面可達幾公里，24-bit 深度配 0.25 m 近面分不開只差幾公分的地面分層（z-fighting）。
 // 軌道模式近面照鏡頭到目標的距離拉遠（最多 5 m）；走路要貼牆，維持 0.25
 function applyCameraNear() {
   const want = mode === "orbit" ? THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.005, 0.25, 5) : 0.25;
@@ -1639,16 +1639,16 @@ window.__td.colProbe = () => {
 };
 let lastT = performance.now();
 
-// M-5d：每幀重用的暫存向量（不在迴圈裡 new／clone）
+// 每幀重用的暫存向量（不在迴圈裡 new／clone）
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _move = new THREE.Vector3();
 const _sunDirNow = new THREE.Vector3(), _shCenter = new THREE.Vector3(), _shX = new THREE.Vector3(), _shY = new THREE.Vector3(), _shZ = new THREE.Vector3();
 const _upY = new THREE.Vector3(0, 1, 0), _upZ = new THREE.Vector3(0, 0, 1), _clearColor = new THREE.Color();
-// M-5d：HUD 有變才寫 DOM。顏色和寬度瀏覽器會改寫成別的格式，所以記上次寫的值來比
+// HUD 有變才寫 DOM。顏色和寬度瀏覽器會改寫成別的格式，所以記上次寫的值來比
 const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
 const setShown = (el, v) => { if (el.style.display !== v) el.style.display = v; };
 const setCss = (el, prop, v) => { const k = `f80_${prop}`; if (el[k] === v) return; el[k] = v; el.style[prop] = v; };
 
-// M-5d：陰影圖只在內容或視角變了才重畫。key＝視角和光的參數；still＝投影物的清單、可見性、數量；
+// 陰影圖只在內容或視角變了才重畫。key＝視角和光的參數；still＝投影物的清單、可見性、數量；
 // motion＝投影物的位移（NPC 走動、門）。low／mobile 只因位移重畫時最多每 4 幀一次
 const shadowCache = { casters: [], geoms: -1, age: 0, frame: 0, key: "", still: 0, motion: 0 };
 window.__td.shadowRedraws = 0;
@@ -1705,7 +1705,7 @@ window.__td.groundAtGrid = window.__td.groundAt;
 let warnRedOn = null;
 let _colMs = 0;
 window.__td.colTime = 0;
-window.__td.glassTune = { day: [0.35, 0.23, 0.17], night: [0.085, 0.09, 0.14] }; // M-6d：便宜玻璃的顏色係數
+window.__td.glassTune = { day: [0.35, 0.23, 0.17], night: [0.085, 0.09, 0.14] }; // 便宜玻璃的顏色係數
 function stepFrame(dt) {
   cloudUniforms.uTime.value += dt;
   const targetLampW = state.isDayMode ? 0.0 : 70.0;
@@ -1762,7 +1762,7 @@ function stepFrame(dt) {
 
 }
 
-// M-6c：玩家移動、重力、掉出世界。每個子步一次
+// 玩家移動、重力、掉出世界。每個子步一次
 function stepWalk(dt) {
   if (mode !== "walk") return;
   const _tC0 = performance.now();
@@ -1924,7 +1924,7 @@ window.__td.walkPassages = () => withWalkTest(() => repairedPassages.map(([id, n
 }));
 window.__td.scaleAudit = () => scaleAudit(runtime, HALL, { eyeHeight: EYE_H, targetEye: PLAYER.eye });
 
-// M-6c：藥水、湯、失溫計。每幀一次用整幀的 dt
+// 藥水、湯、失溫計。每幀一次用整幀的 dt
 function stepStatus(dt) {
   if (mode !== "walk") return;
   if (state.potionRem > 0) {
@@ -1956,7 +1956,7 @@ function stepStatus(dt) {
   window.__lastHypoRate = rate;
 }
 
-// M-6c：一幀的模擬。動畫等用整幀 dt 一次；玩家移動和重力照 50 ms 以內分子步；狀態（失溫等）一次
+// 一幀的模擬。動畫等用整幀 dt 一次；玩家移動和重力照 50 ms 以內分子步；狀態（失溫等）一次
 function runSim(subDt, steps) {
   _colMs = 0;
   stepFrame(subDt * steps);
@@ -1978,9 +1978,9 @@ if (hudPerf && _tdShowPerfHud) {
   hudPerf.style.display = "block";
 }
 const _sunProj = new THREE.Vector3();
-let lastSceneRenderInfo = { calls: 0, triangles: 0 }; // F-10a：比對兩次載入的 uniform 用（除錯）
+let lastSceneRenderInfo = { calls: 0, triangles: 0 }; // 比對兩次載入的 uniform 用（除錯）
 renderer.setAnimationLoop((now) => {
-  if (!state.worldReadyToDraw) { lastT = now; return; } // M-2a：著色器編好之前只有載入畫面
+  if (!state.worldReadyToDraw) { lastT = now; return; } // 著色器編好之前只有載入畫面
   if (state.knownPrograms) warnLatePrograms();
   const rawDt = TD_FREEZE ? 1 / 60 : Math.min((now - lastT) / 1000, 1.0);
   lastT = now;
@@ -2008,11 +2008,11 @@ renderer.setAnimationLoop((now) => {
     if (gateEnabled && overBudget) {
       lowFpsAccum += fpsAccum;
       if (lowFpsAccum >= 5.0) {
-        const order = ["high", "medium", "low"]; // M-1c：最低降到 low
+        const order = ["high", "medium", "low"]; // 最低降到 low
         const nextIdx = Math.min(order.length - 1, order.indexOf(state.cloudQuality) + 1);
         if (order[nextIdx] !== state.cloudQuality) {
           const prevQ = state.cloudQuality;
-          state.skyQualityHeld ??= f80Sky.qualityName; // M-1c：自動降級不換天空畫質
+          state.skyQualityHeld ??= f80Sky.qualityName; // 自動降級不換天空畫質
           state.cloudQuality = order[nextIdx];
           state.cloudAutoDowngraded = true;
           document.getElementById("selCloudQuality").value = state.cloudQuality;
@@ -2052,7 +2052,7 @@ renderer.setAnimationLoop((now) => {
   setText(hudWindCycle, (cw ? "順時針" : "逆時針") + ` · ${rem.toFixed(1)} s` + (rem <= 3.0 ? " ⚠ 洩氣哨音！" : ""));
   setCss(hudWindCycle, "color", rem <= 3.0 ? "#ffb347" : "#a8d8ff");
 
-  if (mode === "walk" && state._heroBreathing && !_heroInputDone && !TD_FREEZE) { // F-10a：freeze 時不做呼吸機位（用 performance.now）
+  if (mode === "walk" && state._heroBreathing && !_heroInputDone && !TD_FREEZE) { // freeze 時不做呼吸機位（用 performance.now）
     const bt = performance.now() * 0.001;
     player.yaw = -0.304 + 0.010 * Math.sin(bt * 0.21);
     player.pitch = 0.0645 + 0.004 * Math.sin(bt * 0.17);
@@ -2121,18 +2121,18 @@ renderer.setAnimationLoop((now) => {
   const refLod = (mode === "walk") ? player.pos : controls.target;
   updateGroundDetailLOD(refLod.x, refLod.z);
 
-  // TD-1Sb：以相機／目標為中心、品質分級與 texel 對齊的陰影貼圖
-  // F-3s：天空更新（截圖鎖定時，雲帶漂移、閃爍、時間全部停住）；之後換算成本層的光照
+  // 以相機／目標為中心、品質分級與 texel 對齊的陰影貼圖
+  // 天空更新（截圖鎖定時，雲帶漂移、閃爍、時間全部停住）；之後換算成本層的光照
   const skyDt = state.f80SkyLocked ? 0 : rawDt;
   const skyQ = state.skyQualityHeld ?? F80_SKY_Q[state.cloudQuality];
   if (f80Sky.qualityName !== skyQ) f80Sky.setQuality(skyQ);
   f80Sky.update(f80Clock.tick(skyDt), skyDt);
   f80SkyApply();
-  { // M-6f：白天整個關掉主城光暈（白天每個像素算完都丟掉）。揭幕前（state.knownPrograms 還沒有）不關，免得第一次轉夜晚才編 program
+  { // 白天整個關掉主城光暈（白天每個像素算完都丟掉）。揭幕前（state.knownPrograms 還沒有）不關，免得第一次轉夜晚才編 program
     const halo = window.__td._haloMesh, hm = window.__td._haloMat;
     if (halo && hm) halo.visible = !state.knownPrograms || hm.uniforms.uNight.value > 0.001;
   }
-  const cheapGlass = heliosDomeGroup?.userData.glassMat; // M-6d：便宜的穹頂玻璃。白天是霧色的一小部分，夜晚是固定的微亮藍灰（原本被主城的燈打亮），中間照 dayW 內插
+  const cheapGlass = heliosDomeGroup?.userData.glassMat; // 便宜的穹頂玻璃。白天是霧色的一小部分，夜晚是固定的微亮藍灰（原本被主城的燈打亮），中間照 dayW 內插
   if (cheapGlass) {
     const gt = window.__td.glassTune, w = state.dayW ?? 1, fc = f80Sky.lighting.fogColor;
     cheapGlass.color.setRGB(fc.r * gt.day[0] * w + gt.night[0] * (1 - w), fc.g * gt.day[1] * w + gt.night[1] * (1 - w), fc.b * gt.day[2] * w + gt.night[2] * (1 - w));
@@ -2152,8 +2152,8 @@ renderer.setAnimationLoop((now) => {
   const shDist = Math.min(3000.0, 300.0 / Math.max(Math.sin(elRadSh), 0.1));
   const isWalkSh = (mode === "walk");
   const effShQ = window.__td?._debugSaved ? window.__td._debugSaved.cloudQuality : state.cloudQuality;
-  // M-2a：castShadow 一變所有表面 shader 都要重編，固定開著；low 檔走路改成不更新陰影圖並清成全亮
-  const shTierHalf = TIER_CFG?.walkShadowHalf; // M-1c：mobile 檔
+  // castShadow 一變所有表面 shader 都要重編，固定開著；low 檔走路改成不更新陰影圖並清成全亮
+  const shTierHalf = TIER_CFG?.walkShadowHalf; // mobile 檔
   const shUpdate = !(isWalkSh && effShQ === "low" && !shTierHalf);
   const shHalf = isWalkSh ? (shTierHalf ?? (effShQ === "high" ? 200.0 : 140.0)) : 450.0;
   const shMapSize = (isWalkSh && effShQ === "high") ? 2048 : 1024;
@@ -2161,7 +2161,7 @@ renderer.setAnimationLoop((now) => {
     sunLight.shadow.mapSize.set(shMapSize, shMapSize);
     if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
   }
-  sunLight.shadow.autoUpdate = false; // M-5d：要重畫時才設 needsUpdate（見下面）
+  sunLight.shadow.autoUpdate = false; // 要重畫時才設 needsUpdate（見下面）
   if (shUpdate) sunLight.userData.f80Cleared = null;
   else if (!sunLight.shadow.map) sunLight.shadow.needsUpdate = true; // 先建出陰影圖
   else if (sunLight.userData.f80Cleared !== sunLight.shadow.map) {
@@ -2171,7 +2171,7 @@ renderer.setAnimationLoop((now) => {
     renderer.clear();
     renderer.setClearColor(cc, ca);
     sunLight.userData.f80Cleared = sunLight.shadow.map;
-    shadowCache.key = ""; // M-5d：清掉之後要恢復更新時一定重畫
+    shadowCache.key = ""; // 清掉之後要恢復更新時一定重畫
   }
   const shCenter = isWalkSh
     ? _shCenter.set(player.pos.x, 0, player.pos.z)
@@ -2261,7 +2261,7 @@ renderer.setAnimationLoop((now) => {
     renderer.setRenderTarget(sceneRT);
     renderer.render(scene, camera);
     lastSceneRenderInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-    if (TD_OFF.has("post")) { // M-1c.5：跳過整個後製鏈
+    if (TD_OFF.has("post")) { // 跳過整個後製鏈
       blitScene.children[0].material.uniforms.uTex.value = sceneRT.texture;
       renderer.setRenderTarget(null);
       renderer.render(blitScene, postCam);
@@ -2272,7 +2272,7 @@ renderer.setAnimationLoop((now) => {
     }
 
     const cloudPass = state.cloudQuality !== "off" && !TD_OFF.has("cloudsea");
-    const cloudDue = cloudPass && cloudPassDue(); // M-5e：low／mobile 隔幀才畫雲，沒畫的幀合成沿用上一張
+    const cloudDue = cloudPass && cloudPassDue(); // low／mobile 隔幀才畫雲，沒畫的幀合成沿用上一張
     if (cloudPass) {
       state.cloudFrame += 1;
       const camMoved = (window._prevCamPos && (window._prevCamPos.distanceToSquared(camera.position) > 0.05 || Math.abs(window._prevCamQuatDot - Math.abs(camera.quaternion.dot(window._prevCamQuat))) > 0.0002));
@@ -2352,10 +2352,10 @@ renderer.setAnimationLoop((now) => {
   }
   lastSceneRenderInfo.roofBakeMs = window.__td.roofBakeMs || 0;
   window.__td.renderInfo = lastSceneRenderInfo;
-  if (window.__td.f10Hook) window.__td.f10Hook(state._tdPerfFrameIdx); // F-10a：畫完這一幀之後呼叫（drawing buffer 還有效），回歸截圖在這裡擷取
+  if (window.__td.f10Hook) window.__td.f10Hook(state._tdPerfFrameIdx); // 畫完這一幀之後呼叫（drawing buffer 還有效），回歸截圖在這裡擷取
 });
 
-// M-2a：開機順序。燈光和環境圖已定案 → 替代材質、後製在實際的 render target 上編好 → 蓋著畫暖機幀
+// 開機順序。燈光和環境圖已定案 → 替代材質、後製在實際的 render target 上編好 → 蓋著畫暖機幀
 // （天空、陰影深度）→ 第一幀（FF）→ 最後才分批送真材質，編好就換上（LOOK）。
 // 先送小的、後送大的：GPU 行程大致照送進去的順序編，重型表面 shader 排前面的話後面全部要等。
 const quick = createQuickTwins(scene, { surfaceOnly: Boolean(TIER_CFG?.quickSurface) });

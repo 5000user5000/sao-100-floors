@@ -215,7 +215,7 @@ class TestFloor080Consistency(unittest.TestCase):
                 oy = abs(float(a["center"]["y"]) - float(b["center"]["y"])) < (float(a["size_m"]["y"]) + float(b["size_m"]["y"])) / 2.0
                 self.assertFalse(ox and oy, f"Field zones overlap: {a['id']} vs {b['id']}")
 
-        # T-28（S-5）：L-01..L-10 微地標與每個 zone 淨距均 ≥ 20 m；新路網點在圓盤內且不穿過迷宮圓筒
+        # L-01..L-10 微地標與每個 zone 淨距均 ≥ 20 m；新路網點在圓盤內且不穿過迷宮圓筒
         lms = self.mp.get("landmarks", [])
         self.assertEqual(len(lms), 10)
         rect_zones = [cis] + fzones
@@ -259,14 +259,14 @@ class TestFloor080Consistency(unittest.TestCase):
                 px, py = ax + t * vx, ay + t * vy
                 self.assertGreaterEqual(math.hypot(px - gx, py - gy), gr - 0.5, f"Route {r['id']} passes through gearwork core")
 
-        # T-37（S-9）：確認 route-sw-stair-to-f4 接上 route-sw-f4-to-f079，且首登進城路線全長 = 743 ± 5 m
+        # 確認 route-sw-stair-to-f4 接上 route-sw-f4-to-f079，且首登進城路線全長 = 743 ± 5 m
         routes_by_id = {r["id"]: r for r in self.mp["routes"]}
         st_r = routes_by_id["route-sw-stair-to-f4"]
         f079_r = routes_by_id["route-sw-f4-to-f079"]
         town_r = routes_by_id["route-sw-town-to-f4"]
         self.assertEqual(st_r["waypoints"][-1][:2], f079_r["waypoints"][0][:2], "Stair route must connect to route-sw-f4-to-f079")
         l06 = next(lm for lm in lms if lm["id"] == "L-06")
-        # T-53：route 起點移到塔門內側，首登路線仍從塔中心起算
+        # route 起點移到塔門內側，首登路線仍從塔中心起算
         tower = next(z for z in self.mp["zones"] if z["id"] == "f079-arrival-stairwell")["center"]
         march_pts = [[float(tower["x"]), float(tower["y"]), 0.0]] + st_r["waypoints"] + [
             [float(l06["pos"]["x"]), float(l06["pos"]["y"]), 0.0],
@@ -488,11 +488,11 @@ class TestFloor080Consistency(unittest.TestCase):
         for key in ("three", "three/addons/", "js-yaml"):
             self.assertIn(key, imports)
 
-        # F-10f：程式拆成 main.js、各模組和 zones/*.js；以下檢查看 index.html 加所有模組
+        # 程式拆成 main.js、各模組和 zones/*.js；以下檢查看 index.html 加所有模組
         main_js = (DEMO_DIR / "main.js").read_text(encoding="utf-8")
         all_code = html + "".join(p.read_text(encoding="utf-8") for p in sorted(DEMO_DIR.rglob("*.js")))
 
-        # D-21 / T-21：確保步行分支將 camera.rotation.z 歸零，避免軌道視角殘留翻滾角
+        # 確保步行分支將 camera.rotation.z 歸零，避免軌道視角殘留翻滾角
         walk_m = re.search(
             r'if\s*\(\s*mode\s*===\s*"walk"\s*\)\s*\{\s*camera\.position\.copy.*?(?=\n\s*const\s+mx\b)',
             main_js,
@@ -505,7 +505,7 @@ class TestFloor080Consistency(unittest.TestCase):
             "Walk mode must reset camera.rotation.z = 0 to prevent horizon roll",
         )
 
-        # D-29 / T-26：確認 index.html 引用的共用 CC0 PBR 材質、HDRI 與 GLB 路徑皆存在於磁碟上
+        # 確認 index.html 引用的共用 CC0 PBR 材質、HDRI 與 GLB 路徑皆存在於磁碟上
         for rel in re.findall(r"\.\./floor-001/textures/pbr/[A-Za-z0-9_.\-]+", all_code):
             self.assertTrue((DEMO_DIR / rel).is_file(), f"Missing referenced PBR asset: {rel}")
         for key in ("dark_iron", "castle_stone", "oak_wood"):
@@ -569,7 +569,7 @@ class TestFloor080Consistency(unittest.TestCase):
                     self.assertTrue(all(type(value) in (int, float) and math.isfinite(value) for value in point))
 
     def test_mat_audit_runs(self) -> None:
-        """F-4a：材質稽核在 budget.js，main.js 掛到 __td；F-4.1 表的列和上限要在。"""
+        """材質稽核在 budget.js，main.js 掛到 __td；材質表的列和上限要在。"""
         budget = (DEMO_DIR / "budget.js").read_text(encoding="utf-8")
         for name in ("matAudit", "budget", "albedoAudit", "uploadAllTextures"):
             self.assertRegex(budget, rf"export function {name}\(")

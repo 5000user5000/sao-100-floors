@@ -1,4 +1,4 @@
-// M-2a：真材質編好之前的替代材質。沒有貼圖、不掛 onBeforeCompile，全部共用少數幾組 program。
+// 真材質編好之前的替代材質。沒有貼圖、不掛 onBeforeCompile，全部共用少數幾組 program。
 // 換的是所有 MeshStandardMaterial／Physical；ShaderMaterial、Basic、Sprite、Points、Line 不換。
 import * as THREE from "three";
 
@@ -16,7 +16,7 @@ export function createQuickTwins(scene, { surfaceOnly = false } = {}) {
       color,
       metalness: m.metalness,
       roughness: p ? (p.roughMin + p.roughMax) / 2 : m.roughness,
-      // M-2b 之後所有表面材質 vertexColors 都是 true，「原本吃不吃頂點色」要讀 userData.tdUseVCol
+      // 現在所有表面材質 vertexColors 都是 true，「原本吃不吃頂點色」要讀 userData.tdUseVCol
       vertexColors: m.userData.tdUseVCol ?? m.vertexColors,
       side: m.side,
       transparent: m.transparent,
@@ -81,7 +81,7 @@ export function createQuickTwins(scene, { surfaceOnly = false } = {}) {
       const list = [...groups.values()].sort((a, b) => surface(b) - surface(a));
       // 送編和換上都有時間預算，不准一幀做一整批（量到 760～1,660 ms 的長任務）
       const done = [], arrived = [];
-      // M-2d：表面的兩個 program 要一起換上。instancing 那個先編好，若馬上拿來畫，主執行緒會卡到另一個也編完（量到 2～4.5 s）
+      // 表面的兩個 program 要一起換上。instancing 那個先編好，若馬上拿來畫，主執行緒會卡到另一個也編完（量到 2～4.5 s）
       const surfaceGroups = list.filter(surface), surfaceReady = [];
       let start = performance.now();
       for (const group of list) {

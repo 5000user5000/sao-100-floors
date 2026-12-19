@@ -1,11 +1,11 @@
-// 改寫自 floor-001/env-model-loader.js（MIT），新增 basePath 參數、TD-1W 風化注入與 InstancedMesh 批次建置
+// 改寫自 floor-001/env-model-loader.js（MIT），新增 basePath 參數、風化注入與 InstancedMesh 批次建置
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
 let _sharedLoader = null;
 
-// F-4f（TECH F-4.2b 裁決 3 第 2 點）：道具貼圖載入時依畫質檔位在 CPU 縮小，之後才上傳 GPU。
+// 道具貼圖載入時依畫質檔位在 CPU 縮小，之後才上傳 GPU。
 // high 不變；medium 的 normal、粗糙度／金屬度（含 AO）縮到 512，baseColor 不變；low／off 三種都縮到 512。
 // ?tdMatCompat=f4f 還原成全部維持原尺寸（逗號可接其他 F-4 的還原開關）。
 const TEX_CAP = 512;
@@ -101,7 +101,7 @@ export function createPropLoader({
   basePath = "./models/props/",
   version = "td4j2",
   onMaterial = null,
-  getQuality = () => "medium", // F-4f：載入當下的畫質檔位（off／low／medium／high）
+  getQuality = () => "medium", // 載入當下的畫質檔位（off／low／medium／high）
 } = {}) {
   const cache = new Map();
 
@@ -138,7 +138,7 @@ export function createPropLoader({
           root.traverse((node) => {
             if (!node.isMesh || !node.geometry) return;
             const geom = node.geometry.clone();
-            // T-41：將 KHR_mesh_quantization（Int16/Int8）位置與法線轉為 Float32Array，防止 applyMatrix4 超過 1.0 m 時 Int16 溢位反轉
+            // 將 KHR_mesh_quantization（Int16/Int8）位置與法線轉為 Float32Array，防止 applyMatrix4 超過 1.0 m 時 Int16 溢位反轉
             for (const attrName of ["position", "normal"]) {
               const attr = geom.getAttribute(attrName);
               if (attr && !(attr.array instanceof Float32Array)) {

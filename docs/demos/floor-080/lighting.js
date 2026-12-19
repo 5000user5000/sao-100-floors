@@ -1,15 +1,15 @@
-// F-10b：光照（TD_LIGHT 的 ShaderChunk 修補、燈、光池、屋頂遮蔽烘焙、日夜）。從 index.html 原樣搬來。
+// 光照（TD_LIGHT 的 ShaderChunk 修補、燈、光池、屋頂遮蔽烘焙、日夜）。從 index.html 原樣搬來。
 import * as THREE from "three";
 import { AINCRAD_CINEMA_GLSL, createAincradMoodUniforms, setMoodWeights } from "./cinema-chunks.js";
 import { camera, ctx, moodUniforms, postCam, postGeo, renderer, scene, state } from "./core/ctx.js?v=f1a";
 import { TIER } from "./tier.js?v=f1a";
 
-// M-5b：low／mobile／minimal 用便宜的光照（屋頂遮蔽 4 次取樣、積雪遮蔽 1 次、PCF 陰影、炭盆先剔除）。開機定案，之後不變
+// low／mobile／minimal 用便宜的光照（屋頂遮蔽 4 次取樣、積雪遮蔽 1 次、PCF 陰影、炭盆先剔除）。開機定案，之後不變
 const TD_LIGHT_LITE = TIER.tier === "low" || TIER.tier === "mobile" || TIER.tier === "minimal";
 if (TD_LIGHT_LITE) renderer.shadowMap.type = THREE.PCFShadowMap;
 
-// TD-1S §S3：全域光照遮蔽共用 uniform 與 ShaderChunk 修補
-// T-45-3：第 81 層是 r ≤ 1000、y 246～285 的實心圓柱；光線在這個 y 區間內只要有一點離軸心 ≤ 1000 m 就算被擋。
+// 全域光照遮蔽共用 uniform 與 ShaderChunk 修補
+// 第 81 層是 r ≤ 1000、y 246～285 的實心圓柱；光線在這個 y 區間內只要有一點離軸心 ≤ 1000 m 就算被擋。
 // 同一份解析式給 TD_LIGHT（tdF81SunVis）和兩個體積光 shader（tdShaftF81Vis）共用，JS 版是 tdF81SunVisJS。
 const TD_F81_VIS_GLSL = (name) => `
 float ${name}(vec3 wp, vec3 L) {
@@ -43,7 +43,7 @@ const TD_LIGHT = {
   uTdDbgLight:  { value: 0 },
   uTdEmbers:    { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, 0, 0)) },
   uTdEmberCol:  { value: new THREE.Vector3(1.0, 0.56, 0.24) },
-  uTdEmberN:    { value: 0 }, // M-5b：以下三個只有 TD_LIGHT_LITE 的 shader 會讀
+  uTdEmberN:    { value: 0 }, // 以下三個只有 TD_LIGHT_LITE 的 shader 會讀
   uTdEmberMin:  { value: new THREE.Vector3() },
   uTdEmberMax:  { value: new THREE.Vector3() },
   uTdEmberFlicker: { value: 1.0 },
@@ -58,7 +58,7 @@ const TD_LIGHT = {
   uTdSpillCol:  { value: new THREE.Vector3(1.0, 0.38, 0.07) },
   uTdSkylightTint: { value: new THREE.Vector3(0.88, 1.00, 1.30) },
 };
-// TD-4l-2-fix：大廳玻璃（天窗／東窗）專用 uniform；天空色隨日夜切換
+// 大廳玻璃（天窗／東窗）專用 uniform；天空色隨日夜切換
 const TD_GLASS = {
   uGlassZen: { value: new THREE.Vector3(0.04, 0.07, 0.13) },
   uGlassHor: { value: new THREE.Vector3(0.36, 0.41, 0.48) },
@@ -67,7 +67,7 @@ const TD_GLASS = {
   uGlassSkyBoost: { value: 12.0 },
 };
 window.__tdTune = { TD_GLASS, TD_LIGHT };
-// F-2c：w＝白天權重（1＝白天、0＝夜晚、中間依太陽仰角連續內插）；端點的數字跟以前的二選一完全一樣
+// w＝白天權重（1＝白天、0＝夜晚、中間依太陽仰角連續內插）；端點的數字跟以前的二選一完全一樣
 function tdSetGlassSky(w) {
   if (w >= 1) { TD_GLASS.uGlassZen.value.set(0.04, 0.07, 0.13); TD_GLASS.uGlassHor.value.set(0.36, 0.41, 0.48); TD_GLASS.uGlassSkyBoost.value = 12.0; }
   else if (w <= 0) { TD_GLASS.uGlassZen.value.set(0.005, 0.009, 0.022); TD_GLASS.uGlassHor.value.set(0.025, 0.045, 0.09); TD_GLASS.uGlassSkyBoost.value = 60.0; }
@@ -146,7 +146,7 @@ float tdRoofHit(vec2 cell, float y) {
   vec2 uv = (floor((cell + 0.5) * 2.0) + 0.5) / 2048.0;
   return step(y + uTdRoofTol, texture2D(uTdRoofTex, uv).r - uTdRoofOff);
 }
-// T-49：遮蔽判定做雙線性（比較完再內插），頂上結構的影子不再是 1 texel 的硬邊矩形
+// 遮蔽判定做雙線性（比較完再內插），頂上結構的影子不再是 1 texel 的硬邊矩形
 float tdRoofCover(vec2 xz, float y) {
   vec2 t = vec2(xz.x + 1060.0, 1060.0 - xz.y) / 2120.0 * (2048.0 / 2.0) - 0.75; // 每格取第 2 個 texel 的中心，-0.75 讓內插不偏移
   vec2 c = floor(t), f = fract(t);
@@ -158,7 +158,7 @@ float tdAmbVis(vec3 wp, vec3 nW) {
   vec2 p = wp.xz + nW.xz * 1.5;
   float y = wp.y;
 #ifdef TD_LIGHT_LITE
-  float c = tdRoofCover(p, y); // M-5b：只取中心一格（4 次取樣，原本 5 格 20 次）
+  float c = tdRoofCover(p, y); // 只取中心一格（4 次取樣，原本 5 格 20 次）
 #else
   float c = 0.40 * tdRoofCover(p, y)
           + 0.15 * (tdRoofCover(p + vec2( 4.0, 0.0), y) + tdRoofCover(p + vec2(-4.0, 0.0), y)
@@ -212,7 +212,7 @@ THREE.ShaderChunk.lights_fragment_end = `
 }
 ` + THREE.ShaderChunk.lights_fragment_end + `
 {
-  // TD-4c：炭盆的暖光（物理光源，不投影；4 盞 PointLight 以外的炭盆全部用這個）
+  // 炭盆的暖光（物理光源，不投影；4 盞 PointLight 以外的炭盆全部用這個）
   mat3 tdEmV2W = transpose(mat3(viewMatrix));
   vec3 tdEmWp = cameraPosition + tdEmV2W * geometryPosition;
   vec3 tdEmN = normalize(tdEmV2W * normal);
@@ -220,7 +220,7 @@ THREE.ShaderChunk.lights_fragment_end = `
   vec3 embOut = vec3(0.0);
   bool tdInHallE = tdInHallAABB(tdEmWp);
 #ifdef TD_LIGHT_LITE
-  // M-5b：所有要算的炭盆光球包在一個盒子裡，盒外的片段整個迴圈跳過
+  // 所有要算的炭盆光球包在一個盒子裡，盒外的片段整個迴圈跳過
   if (all(greaterThanEqual(tdEmWp, uTdEmberMin)) && all(lessThanEqual(tdEmWp, uTdEmberMax)))
 #endif
   for (int i = 0; i < 16; i++) {
@@ -245,7 +245,7 @@ THREE.ShaderChunk.lights_fragment_end = `
     }
   }
   reflectedLight.directDiffuse += (emb * uTdEmberCol + embOut * uTdSpillCol) * diffuseColor.rgb * uTdEmberFlicker;
-  // TD-4m：路燈光池（規則網格解析光，不佔 uTdEmbers）
+  // 路燈光池（規則網格解析光，不佔 uTdEmbers）
   if (uTdLampW > 0.01) {
     vec3 lampAcc = vec3(0.0);
     float tdLmy = -tdEmWp.z;
@@ -303,7 +303,7 @@ THREE.ShaderChunk.lights_fragment_end = `
     }
     reflectedLight.directDiffuse += lampAcc * uTdLampCol * diffuseColor.rgb;
   }
-  // TD-4l-2：餘燼亭室內解析光（0..7 掛燈、8..9 火盆、10 副爐、11..20 提燈；只在室內 AABB 內計算，白天也開）
+  // 餘燼亭室內解析光（0..7 掛燈、8..9 火盆、10 副爐、11..20 提燈；只在室內 AABB 內計算，白天也開）
   if (tdInHallAABB(tdEmWp)) {
     reflectedLight.directDiffuse += tdHallIrr(tdEmWp, tdEmN) * diffuseColor.rgb;
   }
@@ -334,7 +334,7 @@ cloudBounceLight.target.position.set(0, 240, 0);
 scene.add(cloudBounceLight);
 scene.add(cloudBounceLight.target);
 
-// F-2a：烘好的屋頂高度圖只留這一張（沒有深度緩衝），重烘重用。原本每次烘焙都新建一個 RT、舊的不釋放。
+// 烘好的屋頂高度圖只留這一張（沒有深度緩衝），重烘重用。原本每次烘焙都新建一個 RT、舊的不釋放。
 let tdRoofRT = null;
 function bakeRoofMap() {
   const t0 = performance.now();
@@ -388,7 +388,7 @@ function bakeRoofMap() {
   renderer.clear();
   renderer.render(scene, cam);
   scene.overrideMaterial = prevOverride;
-  // F-2a：同尺寸、Nearest，逐 texel 抄到常駐的那張
+  // 同尺寸、Nearest，逐 texel 抄到常駐的那張
   const copyMat = new THREE.ShaderMaterial({
     uniforms: { uTex: { value: rt.texture } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
@@ -415,10 +415,10 @@ function bakeRoofMap() {
   window.__td.renderInfo = ctx.lastSceneRenderInfo;
 }
 
-// TD-4c：16 盞解析式炭盆光池清單（轉移門廣場、外殼棧道、破雲外甲板、主城其他炭盆）
+// 16 盞解析式炭盆光池清單（轉移門廣場、外殼棧道、破雲外甲板、主城其他炭盆）
 let tdEmberSources = null;
 function buildEmberPoolSources() {
-  // F-10f：各區的炭盆清單搬到區域檔（helios-outpost、gearwork、ember-hall），這裡依原本順序串接
+  // 各區的炭盆清單搬到區域檔（helios-outpost、gearwork、ember-hall），這裡依原本順序串接
   tdEmberSources = [...ctx.emberLists.town, ...ctx.emberLists.deck].map((e) => ({ ...e }));
   const braziers = ctx.runtime.zones?.walkway?.braziers || [];
   for (const bz of braziers) {
@@ -446,7 +446,7 @@ function buildEmberPoolSources() {
   }
 }
 
-// M-5b：畫面外和遠處的炭盆不送進 shader。光球半徑 14 m（shader 的 d2 > 196 就不算），所以畫面外剔除不改畫面；
+// 畫面外和遠處的炭盆不送進 shader。光球半徑 14 m（shader 的 d2 > 196 就不算），所以畫面外剔除不改畫面；
 // 只有超過 EMBER_FAR 的光池會消失（爐身的自發光還在）。轉頭就要換，所以每幀算，清單和暫存物件重用
 const EMBER_REACH = 14, EMBER_FAR = 250;
 const emberFrustum = new THREE.Frustum(), emberViewProj = new THREE.Matrix4();
@@ -520,14 +520,14 @@ function syncLampNightVisuals(nightFactor) {
   }
 }
 
-// F-2a：霧濃度和飽和度＝日夜基準值 × 天氣倍率（晴天倍率是 1）
+// 霧濃度和飽和度＝日夜基準值 × 天氣倍率（晴天倍率是 1）
 function applyWeatherMood() {
   const dw = state.dayW, w = ctx.weather;
   ctx.compositeMat.uniforms.uHazeSigma.value = dayMix(1.0 / 2600.0, 1.0 / 1400.0, dw) * (w?.fogMul ?? 1);
   if (moodUniforms.uSat) moodUniforms.uSat.value = dayMix(0.85, 0.78, dw) * (w?.satMul ?? 1);
 }
 
-// F-2a：色溫偏移（ctx.weather.kelvinShift，正值＝偏冷）。回傳保持亮度的線性 RGB 乘數；偏移 0 時回傳 null，晴天不碰任何顏色
+// 色溫偏移（ctx.weather.kelvinShift，正值＝偏冷）。回傳保持亮度的線性 RGB 乘數；偏移 0 時回傳 null，晴天不碰任何顏色
 function kelvinLinearRGB(kelvin) {
   const t = kelvin / 100;
   const c = (v) => Math.pow(Math.min(255, Math.max(0, v)) / 255, 2.2);
@@ -546,9 +546,9 @@ function weatherTint(baseKelvin) {
   return r.map((v) => v / y);
 }
 
-// F-2c：日夜轉換連續化。曝光、霧、環境光、飽和度、半球光地面色、玻璃天空色，依太陽仰角在 F2C_EL_DAY～F2C_EL_NIGHT 之間內插（曝光用對數內插，其餘線性）；
+// 日夜轉換連續化。曝光、霧、環境光、飽和度、半球光地面色、玻璃天空色，依太陽仰角在 F2C_EL_DAY～F2C_EL_NIGHT 之間內插（曝光用對數內插，其餘線性）；
 // 端點（≥ F2C_EL_DAY 和 ≤ F2C_EL_NIGHT）的數字跟以前的二選一完全一樣。二值的 state.isDayMode（−4°／−2° 遲滯）只留給路燈開關、按鈕狀態、光柱和神光開關。
-// 區間 +2°～−16°（F-2c 裁決）：起點留在 +2°，鎖定時刻最低的白天 DUSK（+5.94°）才在區間外；終點 −16°，NIGHT（−32.4°）也在區間外，畫面不變。
+// 區間 +2°～−16°：起點留在 +2°，鎖定時刻最低的白天 DUSK（+5.94°）才在區間外；終點 −16°，NIGHT（−32.4°）也在區間外，畫面不變。
 // 曝光是倍率，用對數內插（每度 ×1.043）；其他欄位線性內插。
 const F2C_EL_DAY = 2, F2C_EL_NIGHT = -16;
 function dayWeight(elDeg) {
@@ -574,7 +574,7 @@ function setDayNight(isDay, instant = false) {
   state.isDayMode = isDay;
   document.getElementById("btnDay").classList.toggle("active", isDay);
   document.getElementById("btnNight").classList.toggle("active", !isDay);
-  // F-3s：天空背景、霧色、主光／半球光／雲海反射光的顏色與強度改由 f80SkyApply() 負責；這裡只留霧濃度、曝光、環境光強度（F-2c：改成依 state.dayW 連續）
+  // 天空背景、霧色、主光／半球光／雲海反射光的顏色與強度改由 f80SkyApply() 負責；這裡只留霧濃度、曝光、環境光強度（改成依 state.dayW 連續）
   applyDayNightLook();
   ctx.cloudUniforms.uIsDay.value = isDay ? 1.0 : 0.0;
   if (instant) {
