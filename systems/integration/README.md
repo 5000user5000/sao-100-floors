@@ -21,7 +21,7 @@ status: integration_guide
 |---|---|---|---|
 |S01|登入、重入、玩家 ID|可用|docs/shared/link-start-login.js#launchLinkStartLogin|
 |S02|選單、HUD、偏好|可用|docs/shared/aincrad-ui/menu.js#createMenu,settingsPanel,syncSettings,paintVolume docs/shared/aincrad-ui/menu.css docs/demos/floor-001/interface.css docs/shared/aincrad-hud/README.md docs/shared/aincrad-hud/hud.js#createTouchHud docs/shared/aincrad-hud/hud.css docs/shared/aincrad-hud/layout-prefs.js#loadPrefs,savePrefs,resetPrefs|
-|S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/shared/avatar/README.md docs/shared/avatar/kirito-rig.js#loadKiritoAvatar docs/shared/avatar/kirito-anims.glb docs/shared/avatar/acal-compat.js#resolveClipAlias,visualChoice,createClipCueClock docs/shared/avatar/pose-fallback.js#applyFallbackPose docs/shared/avatar/weapon-profiles.js#getWeaponPreset,ensureAvatarSockets docs/shared/models/rig-loader.js#loadModelFromUrl,autoRigFromUrl,getSmartGltfLoader docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
+|S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/shared/avatar/README.md docs/shared/avatar/kirito-rig.js#loadKiritoAvatar docs/shared/avatar/kirito-anims.glb docs/shared/avatar/acal-compat.js#resolveClipAlias,visualChoice,createClipCueClock,outfitChoice docs/shared/avatar/catalog.json docs/shared/avatar/catalog.mjs#resolveMotion,selectMotion docs/shared/avatar/clip-data.mjs#CLIP_CATALOG,ONE_SHOT_CLIPS,BARE_HAND_CLIPS docs/shared/avatar/timeline.mjs#timingFor,cueClock docs/shared/avatar/pose-fallback.js#applyFallbackPose docs/shared/avatar/weapon-profiles.js#getWeaponPreset,ensureAvatarSockets docs/shared/models/rig-loader.js#loadModelFromUrl,autoRigFromUrl,getSmartGltfLoader docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
 |S04|戶外、天空與時鐘|現行+原型|docs/shared/sky/README.md docs/shared/sky/API.md docs/shared/sky/sky-core.js#AincradClock,validatePreset docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData,loadSkyData docs/shared/sky/presets/index.json docs/shared/sky/sky-preset.schema.json docs/shared/sky/data/bsc5.bin docs/shared/sky/data/eclipses.json docs/shared/sky/data/dome-heights.json|
 |S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js#createAincradCinemaPipeline docs/demos/floor-041/three.module.min.js|
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
@@ -88,6 +88,8 @@ status: integration_guide
 
 ### S03　玩家、NPC 外觀、骨架及動畫
 先讀 `systems/characters/README.md` 和 `shared/models/{README.md,manifest.json}`。核對 `assets/models/manifest.yaml` 的 floors_usable、面數、身高、壓縮與授權。共用或自製外觀均可，保留已有角色。主城可沿用 `F1/town-player.js` 的 `await loadTownPlayer()`，掛 `group`，每幀 `updatePose({speed,time,walkPhase,turnBank})`。驗實際回傳、Run／Idle、Chest、backSocket 與回退身分。
+
+**AVATAR 資源查詢**。模型、服裝、表情、裝備、NPC 與動作先查 [清冊](../../docs/shared/avatar/catalog.json) 的 routes、assets、clips。可執行 `node scripts/avatar/find.mjs 鐵匠`。主線用 `avatar@2/Jump` 這類明確鍵。辨識舊碼用 `resolveMotion`，僅在 `selectMotion` 回傳 clip 時交給 `playAction`。查無版本或相容證據時保留原生表現。核對 [限制與驗法](../../docs/shared/avatar/README.md)，執行 `node scripts/avatar/build.mjs` 及 `node --test docs/shared/avatar/tests/*.test.mjs`。
 
 **共用 Avatar v2**。需要共用角色的骨架、持武器與動畫時，先讀 [Avatar 接入說明](../../docs/shared/avatar/README.md)。沿用樓層的 Three.js import map，從 `shared/avatar/kirito-rig.js` 匯入 `loadKiritoAvatar`。呼叫後確認回傳的 `group`，掛入場景並每幀呼叫 `update(dt, {speed, walkPhase, wade, grounded})`。預設主模型與回退模型取自 F001，動畫庫位於 `shared/avatar/kirito-anims.glb`。如需換資產，依說明傳入 `playerUrl`、`animsUrl`、`fallbackUrl`。用現有遊戲入口驗 Idle／Run、裝卸武器、掛點及實際支援的動作，再用 `forceFallback: true` 驗 11 骨回退。離場呼叫 `dispose()` 停止動畫，從場景移除 `group` 並按本層所有權清理資源，重進時確認無殘留。
 
@@ -173,7 +175,7 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 下列均在 `https://github.com/waterdolphinkiller/sao-100-floors` 下查。Issue 用 `/issues/編號`，PR 用 `/pull/編號`。每次先查目標提交有無檔案、API 和適用決議，認領、PR、原型及主線可用是不同狀態。
 
-- 人形 #334、F060 試接 #384、跨層載入 #326、ACAL PR #385/#406、ACL #286 與目錄 PR #394。現有 Avatar 和跨層載入器見 S03。ACL 管物種、ACAL 管動作、HCS 管人形外觀。依目標提交核對其他人形資產入口。
+- 人形 #334、F060 試接 #384、跨層載入 #326、歷史動作草稿 #385/#406、ACL #286 與目錄 PR #394。現有 Avatar 和跨層載入器見 S03。ACL 管物種、AVATAR 提供人形動作與選用資料、HCS 管人形外觀。依目標提交核對其他人形資產入口。
 - 體能 #315（共用模組見 S16）、鍵鼠 #297、存檔 #386、終局 #387、Cardinal PR #405（RFC-0007 草案）。決議中已明確的資料保護與焦點要求仍適用；未定案的公式、鍵表、資料欄位和網路協定不自動採用。
 - 新討論 #409 物品索引、#410 物價、#411 商店、#412 製作、#413 生活技能、#414 任務日誌、#415 探索地圖、#416 互動物件、#417 旅館與店員。依 X02、X04–X06 查現有規範與本層實作，保留可替換接點，不發明跨層套件。
 - 版本更新時比較本文 SHA 與目標 SHA 的 `docs/shared/`、`docs/demos/floor-001/`、`docs/sao-vfx.js`、`systems/`、`rfcs/`、`templates/`、手冊、Gold、貢獻指南、CI 與實際入口。對新增模組補觸發條件、檔案、匯出、狀態、驗法及替代路徑。對破壞性變更列舊新行為、受影響入口、過渡期和回退法，重測後才更新基準。不得把舊證據換上新 SHA。
