@@ -9,20 +9,18 @@ let audioNodes = null;
 state.falconAlertRem = 0.0;
 state.manualGustRem = 0.0;
 state.gustPrecursorRem = 0.0;
-state.screechRem = 0.0;
-state.screechCooldown = 3.0;
 let crackleNextT = 0.0;
 let crackleSeed = 80041;
 const crackleRand = () => { crackleSeed = (crackleSeed * 48271) % 2147483647; return (crackleSeed - 1) / 2147483646; };
 state.clangCooldown = 6.0;
 state.clangEnvRem = 0.0;
-const audioMixer = { wind: 1.0, cable: 1.0, groan: 1.0, creak: 1.0, screech: 1.0, clang: 1.0 };
+const audioMixer = { wind: 1.0, cable: 1.0, groan: 1.0, creak: 1.0, clang: 1.0 };
 
 window.__audioState = {
   enabled: false, damper: "default",
   humGain: 0, chimeGain: 0, chimeFreq: 220, windGain: 0, whistleGain: 0,
   windSpeed: 18.0, gustActive: false, hallBlend: 0, isIndoor: false, domeLowpassHz: 18000, domeAtten: 1.0, proxGain: 1.0,
-  windBodyGain: 0, cableGain: 0, cableSemitoneShift: 0, groanGain: 0, creakGain: 0, screechGain: 0, clangGain: 0,
+  windBodyGain: 0, cableGain: 0, cableSemitoneShift: 0, groanGain: 0, creakGain: 0, clangGain: 0,
   mixer: { ...audioMixer },
 };
 
@@ -267,27 +265,7 @@ function initAudioGraph() {
   creakOsc.start();
   creakLfo.start();
 
-  // Layer 5: 金屬撕裂尖嘯（FM 合成 + 高共振雜訊，僅陣風 ≥ 24 m/s 偶發）
-  const screechCar = ctx.createOscillator();
-  screechCar.type = "sine";
-  screechCar.frequency.value = 1680.0;
-  const screechMod = ctx.createOscillator();
-  screechMod.type = "sine";
-  screechMod.frequency.value = 260.0;
-  const screechModGain = ctx.createGain();
-  screechModGain.gain.value = 480.0;
-  screechMod.connect(screechModGain).connect(screechCar.frequency);
-  const screechNoiseBp = ctx.createBiquadFilter();
-  screechNoiseBp.type = "bandpass";
-  screechNoiseBp.frequency.value = 1850.0;
-  screechNoiseBp.Q.value = 10.0;
-  const screechGain = ctx.createGain();
-  screechGain.gain.value = 0.0;
-  screechCar.connect(screechGain).connect(domeFilter);
-  whiteSrc.connect(screechNoiseBp).connect(screechGain);
-  screechGain.connect(reverbSend);
-  screechCar.start();
-  screechMod.start();
+  // Layer 5（金屬撕裂尖嘯）v0.14 移除：太吵
 
   // Layer 6: 遠方金屬撞擊匯流排
   const clangBus = ctx.createGain();
@@ -304,7 +282,6 @@ function initAudioGraph() {
     cableFilters, cableGain,
     groanOsc, groanFilter, groanGain,
     creakOsc, creakFilter, creakGain,
-    screechCar, screechGain,
     clangBus,
   };
   return ctx;
@@ -312,7 +289,7 @@ function initAudioGraph() {
 
 for (const [id, key] of [
   ["mixWind", "wind"], ["mixCable", "cable"], ["mixGroan", "groan"],
-  ["mixCreak", "creak"], ["mixScreech", "screech"], ["mixClang", "clang"],
+  ["mixCreak", "creak"], ["mixClang", "clang"],
 ]) {
   const el = document.getElementById(id);
   if (el) el.oninput = () => { audioMixer[key] = parseFloat(el.value); };
@@ -321,8 +298,7 @@ for (const [id, key] of [
 document.getElementById("btnSimGust").onclick = () => {
   state.manualGustRem = 6.0;
   state.gustPrecursorRem = 1.0;
-  state.screechRem = 1.1;
-  showToast("🌪 模擬 26 m/s 強陣風：鋼索升半音前兆 → 鋼樑擠壓與金屬撕裂尖嘯", "rgba(180, 95, 24, 0.92)");
+  showToast("🌪 模擬 26 m/s 強陣風：鋼索升半音前兆 → 鋼樑擠壓", "rgba(180, 95, 24, 0.92)");
 };
 
 document.getElementById("btnFalconAlert").onclick = () => {
@@ -399,7 +375,6 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
   const nearReversal = (cycleRem <= 1.5 || cycleRem >= 18.5);
   const groanTarget = ((gustWave > 0.70 || nearReversal || state.manualGustRem > 0) ? (0.08 + 0.14 * windNorm) : 0.015) * proxGain * audioMixer.groan;
   const creakTarget = (0.02 + 0.12 * windNorm) * proxGain * audioMixer.creak;
-  const screechTarget = (gustActive && state.screechRem > 0 ? 0.14 * windNorm : 0.0) * audioMixer.screech;
   const clangTarget = (state.clangEnvRem > 0 ? 0.20 : 0.0) * audioMixer.clang;
 
   const domeLowpassHz = isIndoor ? 400.0 + (220.0 - 400.0) * hallBlend : 18000.0;
@@ -436,7 +411,6 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
     cableSemitoneShift: precursor ? 1 : 0,
     groanGain: Number(groanTarget.toFixed(4)),
     creakGain: Number(creakTarget.toFixed(4)),
-    screechGain: Number(screechTarget.toFixed(4)),
     clangGain: Number(clangTarget.toFixed(4)),
     mixer: { ...audioMixer },
   };
@@ -481,7 +455,6 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
     audioNodes.groanGain.gain.setTargetAtTime(groanTarget, t, 0.15);
     audioNodes.creakGain.gain.setTargetAtTime(creakTarget, t, 0.10);
     audioNodes.creakFilter.frequency.setTargetAtTime(900.0 + 750.0 * Math.min(1.2, windNorm), t, 0.12);
-    audioNodes.screechGain.gain.setTargetAtTime(screechTarget, t, 0.04);
     audioNodes.clangBus.gain.setTargetAtTime(audioMixer.clang, t, 0.05);
     audioNodes.whistleGain.gain.setTargetAtTime(whistleTarget, t, 0.06);
     audioNodes.whistleOsc.frequency.setTargetAtTime(whistleFreq, t, 0.06);

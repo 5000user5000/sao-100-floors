@@ -1731,13 +1731,7 @@ function stepFrame(dt) {
   if (state.falconAlertRem > 0) state.falconAlertRem = Math.max(0, state.falconAlertRem - dt);
   if (state.manualGustRem > 0) state.manualGustRem = Math.max(0, state.manualGustRem - dt);
   if (state.gustPrecursorRem > 0) state.gustPrecursorRem = Math.max(0, state.gustPrecursorRem - dt);
-  if (state.screechRem > 0) state.screechRem = Math.max(0, state.screechRem - dt);
   if (state.clangEnvRem > 0) state.clangEnvRem = Math.max(0, state.clangEnvRem - dt);
-  state.screechCooldown -= dt;
-  if (state.screechCooldown <= 0 && ((window.__audioState && window.__audioState.gustActive) || state.manualGustRem > 0)) {
-    state.screechRem = 0.6 + Math.random() * 0.8;
-    state.screechCooldown = 6.0 + Math.random() * 7.0;
-  }
   state.clangCooldown -= dt;
   if (state.clangCooldown <= 0) {
     triggerMetallicClang();
