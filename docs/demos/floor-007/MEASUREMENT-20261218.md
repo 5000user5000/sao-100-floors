@@ -1,4 +1,4 @@
-# floor-007 量測與技法清單（2026-12-18，Draft）
+# floor-007 量測與技法清單（2026-12-18，Ready）
 
 ## 火龍量測（先量後調，本票不改數值）
 - Boss HP 4000（4 條 × 1000，boss-aghyellr.js MAX_HP）。
