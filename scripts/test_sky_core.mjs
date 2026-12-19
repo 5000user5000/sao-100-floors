@@ -846,7 +846,7 @@ describe('stars and presets', () => {
     assert.ok(cases > 1500, `${cases} cases`);
   });
 
-  test('the structure mistakes Codex listed after v0.3 are reported, and resolving them takes the defaults', () => {
+  test('malformed preset structures are reported, and resolving them takes the defaults', () => {
     const errs = (pr) => core.validatePreset(pr);
     const cases = [
       [{ time: { lock: ['noon'] } }, 'time.lock', (p) => p.time.lock === null && p.domeShowsReal],
