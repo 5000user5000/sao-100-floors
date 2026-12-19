@@ -8,6 +8,8 @@ human_reviewed: false
 
 **草案，供 [RFC #286](https://github.com/waterdolphinkiller/sao-100-floors/issues/286) 討論。** 現行要求以[專案投稿指南](../../../CONTRIBUTING.md)、[美術指引](../../../ART_DIRECTION_BIBLE.md)、[物種規格](../README.md)與校驗器為準。本組文件中的建議及 L 分級尚未成為全塔強制規則。
 
+從[本機查詢與交件](../SCAN.md)找現有素材、引用位置與交件草稿。
+
 ## 從手上的成果開始
 
 先在[生物素材庫](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/)搜尋名稱、別名、模型 ID 與樓層。公開站可能落後開發分支，亦請核對本機[盤點](../../../docs/creature-library/AUDIT.md)、[模型清單](../../../docs/creature-library/catalog/models.json)和未合併的修訂。挑到可重用的作品，先核對作者、來源與可用範圍。

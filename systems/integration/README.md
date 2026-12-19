@@ -119,6 +119,8 @@ F040 分別沿用 F1/audio-engine.js 的 SaoAudioEngine 和 town-audio.js 的 To
 
 ### S10　生物、NPC、任務
 
+需要放置野怪或配置刷怪點時，先用 `node scripts/acl_search.mjs --query 狼`（替換關鍵字）查現有作品，再依[引用與交件流程](../creatures/SCAN.md)核對版本、授權、依賴與目標樓層。驗證查詢可執行 `node --test scripts/acl_search.test.mjs`。
+
 製作或盤點生物先查[製作指南草案](../creatures/guides/CREATURE_CREATION_GUIDE.md)和[資產登記說明](../creatures/registry/README.md)，沿用既有 ID，找不到作者或尚未驗收時保留未知。先用 [本機掃描](../creatures/SCAN.md) `node scripts/acl_scan.mjs --check` 找出模型變更與待查線索。登記變更可用 `node scripts/build_acl_registry.mjs --check` 核對。這套分級仍在討論，現行物種校驗照常執行。
 
 [ACL 生物素材庫](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/)（[操作與同步說明](../../docs/creature-library/README.md)）提供圖鑑、模型預覽與 032／034 試接包。共用物種規格與正式紀錄以 `systems/creatures/` 為準。試接成功不代表已核准授權或完成人工驗收。
