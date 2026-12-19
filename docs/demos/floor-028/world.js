@@ -194,7 +194,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
       for (let j = 0; j < per && k < COUNT; j++) {
         const t = rand(), off = (rand() * 2 - 1) * (ROAD_HALF_W - 0.2);
         const x = ax + (bx - ax) * t + nx * off, z = az + (bz - az) * t + nz * off;
-        if (surfaceAt(x, z) !== 'gravel') continue;
+        if (surfaceAt(x, z) !== 'gravel' || onBridge(x, z, 0.8)) continue;   // 橋面是鋪石，不撒碎石
         if (Math.abs(Math.abs(off) - 0.92) < 0.3 && rand() < 0.88) continue;   // 車轍裡少碎石
         p.set(x, heightAt(x, z) + 0.02, z);
         q.setFromEuler(new THREE.Euler(rand() * 0.6, rand() * 6.28, rand() * 0.6));
