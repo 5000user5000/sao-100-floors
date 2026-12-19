@@ -32,7 +32,7 @@ renderer.info.autoReset=false、類別診斷、ACES。
   裁切判定每 job 16 格，不集中同一幀。
 - 距離 LOD（逐物件鏡頭距離，遲滯 180/160m）：水晶燈與火盆火焰遠距隱藏、近距恢復；
   不碰互動/碰撞/地標。
-- 陰影相機 texel 對齊：陰影焦點量化 0.25m 網格，邊緣不爬行。
+- 陰影相機 texel 對齊：陰影焦點量化 0.3125m 網格，邊緣不爬行。
 - 指數阻尼：鐵盤/籠門 lerp 改 1-exp(-k·dt)，幀率無關。
 - 合併屬性精簡：材質無貼圖不帶 uv、無 vertexColors 不帶 color。
 - InstancedMesh computeBoundingSphere()（規格要求）。
@@ -124,7 +124,7 @@ renderer.info.autoReset=false、類別診斷、ACES。
   改前 calls 中位約 1007、sceneTris 363,198、meshes 1063；
   改後 calls 中位約 1012（+3~4，含木箱/燈籠）、sceneTris 364,072（+874）、
   meshes 1066（+3）。沙箱 calls 含陰影等 pass，與實機口徑不同，只看增量。
-- 驗證：layout-audit 53 項全過（分級寬度、巷弄淨空 worst 0.21m、
+- 驗證：layout-audit 52 項全過（分級寬度、巷弄淨空 worst 0.21m、
   巷弄環路→步道無斷頭、放射道淨空 worst 2.57m）；hall-bfs 17/17；
   node --check 主模組/shell/terrain 過。鳥瞰/地圖/巷弄內景截圖沙箱拍攝。
 - 未驗：實機/手機觀感與 FPS、巷弄步行手感。
