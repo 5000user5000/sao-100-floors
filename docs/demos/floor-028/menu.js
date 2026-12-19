@@ -2,6 +2,7 @@
 // AI-assisted（Claude），human_curator: @clktease。
 // 樣式來自 ../floor-001/interface.css（index.html 以 <link> 引用）；技能頁直接用第 1 層的 createPractice。
 // 用與 town-ui.js 相同的 URL（含 ?v=）import，確保與 palette.js 共用同一份模組實例（快捷欄配置才會同步）。
+import { LANG, LANGS, LANG_NAME, setLang } from './i18n.js';
 import { createPractice } from '../floor-001/practice.js?v=2';
 
 const $ = (id) => document.getElementById(id);
@@ -80,7 +81,9 @@ export function createMenu(opts) {
         <h3>觸控</h3><p>左半邊拖動行走，右半邊點一下揮劍、拖曳轉向。點技能圖示發動，長按管理。</p>`;
     }
     if (id === 'settings') {
-      return `${toggle('muted', '靜音', opts.prefs.muted)}
+      return `<div class="row lang" data-i18n-skip><span>🌐 語言 Language</span><span class="langs">${LANGS.map((l) =>
+          `<button data-action="lang-${l}" aria-pressed="${l === LANG}" lang="${l === 'zh' ? 'zh-Hant' : l}">${LANG_NAME[l]}</button>`).join('')}</span></div>
+        ${toggle('muted', '靜音', opts.prefs.muted)}
         ${toggle('info', '顯示數值來源表', opts.prefs.info)}
         ${row('restart', '重新開始', '路標、計時與狼群全部重置', 'seal')}
         ${row('home', '返回百層觀測塔', '', 'tower')}`;
@@ -154,6 +157,11 @@ export function createMenu(opts) {
     if (ask.open) return;
     if (action === 'close') return close();
     if (tabs[action]) return show(action);
+    if (action.startsWith('lang-')) {
+      const l = action.slice(5);
+      if (l === LANG) return;
+      return question('切換語言並重新載入？', '回到上次在旅店休息時的進度。', () => setLang(l));
+    }
     if (action === 'restart') return question('重新開始？', '路標、計時、HP 與狼群都會重置。', () => { close(); opts.onRestart(); });
     if (action === 'home') return question('返回百層觀測塔？', '本頁的試玩進度不會保留。', () => location.assign('../../'));
     if (action.startsWith('bag-')) {

@@ -268,3 +268,10 @@ body.rec #fps,body.rec #controls,body.rec #toast,body.rec #npcTalk,body.rec #loa
 #window .bag-line b{margin-right:8px}
 #window .bag-chip{font-style:normal;font-size:.8em;padding:2px 9px;border-radius:10px;border:1px solid rgba(0,0,0,.25);opacity:.75;white-space:nowrap}
 #window .bag-chip.on{background:#ffae52;border-color:#d7832a;color:#2a1a0c;opacity:1;font-weight:600}
+
+/* 語言切換（選單 › 設定）：三個並排的小按鈕，目前的語言反白 */
+.row.lang { cursor: default; gap: 10px; }
+.row.lang > span:first-child { white-space: nowrap; }
+.row.lang .langs { display: flex; gap: 6px; }
+.row.lang .langs button { white-space: nowrap; padding: 4px 10px; border-radius: 999px; border: 1px solid #1a86ae55; background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.row.lang .langs button[aria-pressed="true"] { background: #1a86ae; border-color: #1a86ae; color: #fff; }

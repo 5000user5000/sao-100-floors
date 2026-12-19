@@ -1,6 +1,7 @@
 // 第 028 層「狼之原」機制原型：主程式（渲染、第三人稱操作、戰鬥、嗅跡／風向／暴風雨循環、HUD、聲景）。
 // AI-assisted（Claude），human_curator: @clktease。
 // 共用模組一律以相對路徑 import，不複製進本樓層資料夾（CONTRIBUTING.md 3D Demo 紅線第 4 條）。
+import { LANG, LANG_NAME } from './i18n.js';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
@@ -27,7 +28,7 @@ import { createPacks } from './wolves.js';
 import { createCombatFx } from './combat.js';
 import { buildScenery } from './scenery.js';
 import { buildSky, buildBackdrop, buildProps, SUN_DIR } from './art.js';
-import { createMenu } from './menu.js?v=20261219';   // ?v＝改版時換掉，避免瀏覽器拿到舊的選單
+import { createMenu } from './menu.js?v=20261219i';   // ?v＝改版時換掉，避免瀏覽器拿到舊的選單
 import { createInn, loadSave } from './inn.js';
 import { createHQ } from './hq.js';
 import { createShops } from './shops.js';
@@ -844,6 +845,7 @@ $('helpToggle').onclick = () => { const min = $('controls').classList.toggle('mi
 $('again').onclick = () => { $('finish').classList.remove('show'); respawn(false, true); };
 $('menuBtn').onclick = () => menu.show('profile');
 if ($('bagBtn')) $('bagBtn').onclick = () => menu.show('bag');
+if ($('langBtn')) { $('langBtn').textContent = `🌐 ${LANG_NAME[LANG]}`; $('langBtn').onclick = () => menu.show('settings'); }
 if ($('mapBtn')) $('mapBtn').onclick = () => toggleBigMap(true);
 
 // ---------------- 選單（左側圓鈕列＋面板）與技能快捷欄（第 1 層共用） ----------------

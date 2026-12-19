@@ -84,10 +84,10 @@
   <div class="more"><b>操作</b>：WASD 移動・Shift 奔跑・<b>左鍵點擊揮劍</b>・<b>技能：1／2／3，或 Q／E／F，或右鍵點擊／滑鼠側鍵（後＝2、前＝3）</b>（K 管理技能，可改鍵；E／F 靠近 NPC、採集點、托爾格時優先交談／採集／訂製）・<b>空白鍵閃避</b>（往移動方向滑步 4.5 m、前 0.28 秒無敵、冷卻 0.8 秒；沒按方向就往後跳）・拖曳環視・滾輪縮放・E 與 NPC 交談／在黑岩山道登山口前往 Boss／在採集點採集・F 在托爾格身邊訂製「逆鬃」・O 鳥瞰・H 淨景・<b>B 背包・M 地圖</b>（或點小地圖；Tab 也可以）・N 靜音（觸控：左半拖曳移動、右半點擊揮劍）<br>
   天氣時鐘：<button data-speed="1">1× 正式</button><button data-speed="4">4× 探索</button><button data-speed="10">10× 展示</button><button data-speed="60">60×</button>
   <button id="skipStorm">跳到雨前 90 秒</button></div>
-  <button id="helpToggle" class="fold">? 操作與天氣時鐘</button><button id="cleanBtn" title="H 鍵">淨景（H）</button><button id="mute" title="N 鍵">🔊 聲音：開</button><button id="voiceBtn" title="V 鍵：NPC 說話的聲音">🗣 語音：開</button><button id="restart" class="more">重新開始</button><button id="infoToggle" class="more">📋 數值來源（設計檔／自選）</button><button id="bagBtn" class="menu" title="B 鍵">🎒 背包（B）</button><button id="mapBtn" class="menu" title="M 鍵，或點小地圖">🗺 地圖（M）</button><button id="menuBtn" class="menu">☰ 選單（K 技能）</button>
+  <button id="helpToggle" class="fold">? 操作與天氣時鐘</button><button id="cleanBtn" title="H 鍵">淨景（H）</button><button id="mute" title="N 鍵">🔊 聲音：開</button><button id="voiceBtn" title="V 鍵：NPC 說話的聲音">🗣 語音：開</button><button id="langBtn" data-i18n-skip title="語言 / Language / 言語">🌐 中文</button><button id="restart" class="more">重新開始</button><button id="infoToggle" class="more">📋 數值來源（設計檔／自選）</button><button id="bagBtn" class="menu" title="B 鍵">🎒 背包（B）</button><button id="mapBtn" class="menu" title="M 鍵，或點小地圖">🗺 地圖（M）</button><button id="menuBtn" class="menu">☰ 選單（K 技能）</button>
 </div>
 
-<div class="box" id="info">
+<div class="box" id="info" data-i18n-skip>
   <b>數值來源</b>：<span class="gold">黃字＝設計檔</span>（floors/floor-028/README.md §2、environment.yaml），<span class="c">橘字＝本原型自選</span>（設計檔沒寫）。
   <table>
     <tr><td>走草地</td><td class="gold">+1/s</td></tr>
@@ -187,7 +187,7 @@
 <dialog id="window" aria-labelledby="heading"></dialog>
 <dialog id="confirm" aria-labelledby="question"></dialog>
 
-<script type="module" src="./main.js?v=20261219"></script>
+<script type="module" src="./main.js?v=20261219i"></script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>
