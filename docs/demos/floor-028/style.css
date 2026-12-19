@@ -257,3 +257,14 @@ body.rec #fps,body.rec #controls,body.rec #toast,body.rec #npcTalk,body.rec #loa
 #bigmapCanvas{flex:1;width:100%;min-height:0;border-radius:6px;cursor:grab;touch-action:none}
 #bigmap .bm-legend{font-size:11.5px;opacity:.8;margin-top:6px;line-height:1.8}
 #bigmap .bm-legend i{display:inline-block;width:10px;height:10px;margin:0 4px 0 10px;vertical-align:-1px}
+/* 背包頁（選單 B） */
+#window .bag-mats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 10px}
+#window .bag-mat{display:flex;align-items:baseline;gap:6px;padding:7px 10px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:rgba(255,255,255,.04)}
+#window .bag-mat i{width:10px;height:10px;border-radius:50%;flex:none;align-self:center}
+#window .bag-mat span{flex:1}
+#window .bag-mat b{font-size:1.15em}
+#window .bag-mat small,#window .bag-line small,#window .label small{opacity:.7;font-size:.82em;margin-left:4px}
+#window .bag-line{margin:4px 0 10px}
+#window .bag-line b{margin-right:8px}
+#window .bag-chip{font-style:normal;font-size:.8em;padding:2px 9px;border-radius:10px;border:1px solid rgba(0,0,0,.25);opacity:.75;white-space:nowrap}
+#window .bag-chip.on{background:#ffae52;border-color:#d7832a;color:#2a1a0c;opacity:1;font-weight:600}

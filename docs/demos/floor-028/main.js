@@ -566,9 +566,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && view.mode === 'walk' && startGather()) { e.preventDefault(); return; }
   if (e.code === 'KeyF' && view.mode === 'walk' && nearTorg()) { e.preventDefault(); openCraft(); return; }
   if (e.code === 'KeyF' && view.mode === 'walk' && shops && /^[PT](otto|vera)/.test(npcShown) && player.active) { e.preventDefault(); shops.openFor(npcShown.match(/^[PT](otto|vera)/)[1]); return; }
-  if (e.code === 'KeyK' || e.code === 'KeyJ' || e.code === 'KeyI') {
-    e.preventDefault(); keys.clear();
-    menu.show({ KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile' }[e.code]);
+  if (e.code === 'KeyK' || e.code === 'KeyJ' || e.code === 'KeyI' || e.code === 'KeyB') {
+    e.preventDefault(); e.stopImmediatePropagation(); keys.clear();   // 同一次按鍵不要再被選單的「再按一次關閉」處理
+    menu.show({ KeyK: 'skills', KeyJ: 'journal', KeyI: 'profile', KeyB: 'bag' }[e.code]);
     return;
   }
   const id = readSlot(e.code);
@@ -834,6 +834,8 @@ $('hudMore').onclick = () => { const min = $('hud').classList.toggle('min'); doc
 $('helpToggle').onclick = () => { const min = $('controls').classList.toggle('min'); $('helpToggle').classList.toggle('on', !min); if (min) $('info').classList.remove('open'); };
 $('again').onclick = () => { $('finish').classList.remove('show'); respawn(false, true); };
 $('menuBtn').onclick = () => menu.show('profile');
+if ($('bagBtn')) $('bagBtn').onclick = () => menu.show('bag');
+if ($('mapBtn')) $('mapBtn').onclick = () => toggleBigMap(true);
 
 // ---------------- 選單（左側圓鈕列＋面板）與技能快捷欄（第 1 層共用） ----------------
 const prefs = { get muted() { return audio.muted; }, get info() { return $('info').classList.contains('open'); } };
@@ -847,6 +849,29 @@ const menu = createMenu({
   onToggle: (k) => { if (k === 'muted') toggleMute(); if (k === 'info') $('info').classList.toggle('open'); },
   onDemo: (id) => startAttack(id),
   onRestart: () => respawn(false, true),
+  bag: () => {
+    const w = CRAFT.weapon, st = craftStash() || {};
+    return {
+      weapon: { name: w.name, crafted: CR.crafted, equipped: armed(), note: '對狼斬擊 +15%・垂直斬擊倒 +0.5 秒',
+        hint: '素材湊齊後到黑岩鍛冶場找托爾格（F）訂製「逆鬃」。' },
+      mats: Object.keys(CRAFT.materials).map((k) => ({ k, name: CRAFT.materials[k].name, color: CRAFT.materials[k].color,
+        n: CR.inv[k] || 0, need: CR.crafted ? 0 : CRAFT.recipe[k] || 0, stash: st[k] || 0 })),
+      gear: (CR.gear?.owned || []).map((k) => ({ k, name: SHOP.gear[k].name, note: SHOP.gear[k].note, worn: CR.gear.worn.includes(k) })),
+      buffs: buffText(),
+      need: CR.crafted ? '' : Object.keys(CRAFT.recipe).map((k) => `${CRAFT.materials[k].short} ${CRAFT.recipe[k]}`).join('・')
+    };
+  },
+  onBag: (a) => {
+    if (a === 'sword') { CR.equipped = !CR.equipped; saveCraft(CR); refreshCraft(); return CR.equipped ? `裝備了${CRAFT.weapon.name}。` : '換回直劍。'; }
+    if (a.startsWith('wear-')) {
+      const id = a.slice(5), on = !CR.gear.worn.includes(id);
+      const r = commitWear(CR, craftStash(), id, on);
+      if (r.ok) { wearGear(); return `${on ? '穿上' : '脫下'}了${SHOP.gear[id].name}。`; }
+      if (r.reason === 'write') toast(STASH_FAIL, 'warn');
+    }
+    return '';
+  },
+  onMap: BOSS_PAGE ? null : () => toggleBigMap(true),
   onBlock: (on) => { S.blocked = on; keys.clear(); dragId = null; clickStart = null; Object.assign(touchMove, { id: null, x: 0, y: 0 }); }
 });
 mountBar((id) => startAttack(id), (id) => {
