@@ -208,7 +208,7 @@
         "pre_motion_ms": 1500,
         "post_motion_delay_ms": 1200,
         "hits": [
-          { "at_ms": 1500, "damage_mult": 1.4, "damage_type": "blunt", "hitbox": "circle_telegraph", "hitstop_ms": 50 }
+          { "at_ms": 1500, "damage_mult": 1.4, "damage_type": "blunt", "hitbox": "circle_r5m", "hitstop_ms": 50 }
         ],
         "effect": "stun_1200ms_then_immune_8000ms",
         "switch_window_ms": 1200,
