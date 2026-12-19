@@ -1386,7 +1386,9 @@ export function resolvePreset(preset = {}) {
   }
   if (p.dome.heightM == null) p.dome.heightM = Math.round(domeHeightM(p.floor));
   p.dome.areas = (Array.isArray(p.dome.areas) ? p.dome.areas : []).filter((a) => areaErrors(a).length === 0)
-    .map((a) => ({ center: [0, 0], rotationDeg: 0, ...a }));
+    .map((a) => ({ center: [0, 0], rotationDeg: 0, ...a }))
+    // one turn is enough: 1e60° would reach the shaders as Infinity radians (the same angle within ±360°)
+    .map((a) => (Math.abs(a.rotationDeg) > 360 ? { ...a, rotationDeg: a.rotationDeg % 360 } : a));
   const anyProjection = p.dome.areas.some((a) => a.show === 'projection');
   // a lock that resolved to none (an unknown name, a list) gives the dome no look of its own
   const look = raw.time?.lock != null && p.time.lock == null ? { ...raw, time: { ...raw.time, lock: null } } : raw;
@@ -1557,6 +1559,12 @@ function keepUsableValues(p) {
     if (!GRADIENT_SETS.some((k) => gr[k])) p.atmosphere.gradient = null;
   }
 }
+/*
+ * How far a dome area reaches: 10 000 km from the floor's centre (sizes and centre). Far past any floor
+ * (Floor 5's crater disk is 500 km) and well inside 32-bit floats: past about 3.4e38 a size reached the
+ * shaders as Infinity. An area beyond it is reported and left out, like one without a size.
+ */
+const AREA_MAX_M = 1e7;
 /** What is wrong with one dome area (empty when it can be drawn). */
 function areaErrors(a) {
   if (!isObj(a)) return ['must be an object'];
@@ -1568,6 +1576,9 @@ function areaErrors(a) {
   if (a.shape === 'rect' && !(isPair(a.size) && a.size.every((v) => finite(v) && v > 0))) e.push('size: a rect needs [width, depth], both over 0');
   if (a.center !== undefined && !(isPair(a.center) && a.center.every(finite))) e.push('center: [x, z]');
   if (a.rotationDeg !== undefined && !finite(a.rotationDeg)) e.push('rotationDeg: must be a number');
+  for (const [k, vs] of [['radiusM', [a.radiusM]], ['innerM', [a.innerM]], ['outerM', [a.outerM]], ['size', a.size], ['center', a.center]]) {
+    if (Array.isArray(vs) && vs.some((v) => finite(v) && Math.abs(v) > AREA_MAX_M)) e.push(`${k}: within ${AREA_MAX_M} m (10 000 km)${k === 'center' ? ' of the floor\'s centre' : ''}`);
+  }
   return e;
 }
 /*
