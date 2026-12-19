@@ -9,7 +9,7 @@ is_ai_npc: true
 ai_assisted: true
 ai_role: "人類層主定唯一 NPC、隨機遭遇與熊要素功能；AI 協助整理遭遇條件、五堂課台詞與人格卡，經人工審校"
 human_curator: "SmileBear (@billcheng749)"
-version: "V0.3.0.5"
+version: "V0.3.0.6"
 ---
 
 # 人物檔案：SmileBear（第 51 層唯一 NPC）
@@ -41,7 +41,7 @@ version: "V0.3.0.5"
 | 條件 | 權重 | 判定 |
 | :--- | ---: | :--- |
 | 基礎 | 2% | 每次跨區擲骰 |
-| 隊伍平均裝備耐久 <40% | ×3 | 擲骰當下結算 |
+| 隊伍平均裝備耐久低於 40% | ×3 | 擲骰當下結算 |
 | 環道迷路 | ×3 | 同一封死門經過 ≥3 次且未離開 D 區 |
 | 夜幕時段（18:30–05:00） | ×2 | environment.yaml `lighting.day_night_cycle` night 段（dusk 過渡段不計） |
 | 剛完成撤退 | ×4 | 本次造訪內曾進入 E/H 區、現回到 A/B 區，僅首次跨區有效 |
@@ -109,7 +109,15 @@ persona:
   home_floor: 51
   is_ai_npc: true
   speech_style: "話少、短句、先聽後說；談到施工日誌與第五個位置時忽然安靜"
-  knowledge_scope: ["51 層地形與維修梯", "巡邏信號的方向性提示（不給完整編碼表）", "封死門開啟順序的五句提示"]
+  knowledge_scope:
+    knows:
+      - "51 層地形與維修梯"
+      - "巡邏信號的方向性提示（不給完整編碼表）"
+      - "封死門開啟順序的五句提示"
+    does_not_know:
+      - "完整的巡邏信號編碼表（53 層信號學舍的內容）"
+      - "Boss 的內部機制與 LA 獎勵"
+      - "51 層以上各層的現況（他沒離開過這一層）"
   values: ["回去補齊，再來", "安靜是預警", "這層沒蓋完，你們也還沒"]
   daily_routine:
     morning: "鷹架平台看貨運升降台升降，不與攤主交談"
