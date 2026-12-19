@@ -48,8 +48,7 @@ state_machine:
   quest_id: "quest-only-one-map"
   initial: "board_notice"
   states: ["board_notice", "forest_encounter", "branch_wait", "branch_carry", "branch_messenger", "return_mishe", "resolved"]
-  world_flags_set:
-    - "flag_f035_map_sharing_learned"
+
   branch_costs:
     note: "各分支代價見第 3 節分支矩陣；分支一經選定寫入 world_flags，不可回溯"
   sensory_hooks:

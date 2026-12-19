@@ -4,7 +4,7 @@
 //    植被 0x6f9a5e・0x4d8b57／陶土 0xb75d43，不引入新色相。
 // 2. 霧：現行 Fog(150→420) 會把 r>300 全部吃掉（terrain 既有遠山環
 //    r285–450 因此幾乎不可見）。本層 fog:false，改以材質色階手動霾化：
-//    近圈混霧色 22%、遠圈 48%，並由 applySkyTime 同步霧色，
+//    田野 22%→裙邊 24%→近山脊 16%→遠山脊 26%（山脊霾化下修保對比） 漸進，並由 applySkyTime 同步霧色，
 //    黃金時刻/夜晚自動跟色，不另做一套色階。
 // 3. 尺度衰減：r113 可玩 → r120–200 既有 backdrop 村鎮（細節級）→
 //    r190–290 田野/森林（色塊級）→ r260–320 近山脊 → r380–460 遠山脊
@@ -42,11 +42,13 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
       const g = geo.index ? geo.toNonIndexed() : geo;
       g.applyMatrix4(m);
       const p = g.attributes.position, n = g.attributes.normal;
-      col.set(hex);
+      const gc = hex === null ? g.attributes.color : null;
+      if (!gc) col.set(hex);
       for (let i = 0; i < p.count; i++) {
         P.push(p.getX(i), p.getY(i), p.getZ(i));
         N.push(n.getX(i), n.getY(i), n.getZ(i));
-        C.push(col.r, col.g, col.b);
+        if (gc) C.push(gc.getX(i), gc.getY(i), gc.getZ(i));
+        else C.push(col.r, col.g, col.b);
       }
     }
     const g = new THREE.BufferGeometry();
@@ -77,32 +79,84 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
     return im;
   };
 
-  // ---- 遠山脊 r380–460（剪影級，南面海灣開口）----
-  const far = [];
-  for (let a = 0; a < Math.PI * 2; a += 0.075) {
-    if (Math.sin(a) > 0.5) continue; // 南向留海
-    const r = 400 + rnd() * 55, h = 42 + rnd() * 42, w = 72 + rnd() * 40;
-    far.push([new THREE.ConeGeometry(w, h, 5),
-      [0x7d97a8, 0x718ca0, 0x8aa2b2][(rnd() * 3) | 0],
-      M(Math.cos(a) * r, h / 2 - 6, Math.sin(a) * r, rnd() * 3, 1, 1, 0.62)]);
+  // ---- 山脊實體環帶：連續脊線幾何取代單顆壓扁錐體 ----
+  // 舊版 5 邊錐體逐顆隨機高度/旋轉疊放，天際線是斷開的平面三角片、
+  // 錐體間露出背景。改為一條閉合環帶：內坡→脊線→外坡五排頂點，
+  // 脊高以低頻正弦剖面連續變化，南向海灣與 POI 缺口以平滑係數
+  // 漸降收尾（不硬切），頂點色由山腳植被色漸層到脊線石色。
+  const smooth01 = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  function ridge({ rCrest, hBase, hAmp, seedPhase, footHex, crestHex, gapsAt = [], gapFloor = 0 }) {
+    const SEG = 176, rows = [ // [半徑偏移, 高度比例, 色彩混合 0=山腳 1=脊線]
+      [-58, -0.04, 0], [-30, 0.42, 0.35], [0, 1, 1], [36, 0.48, 0.45], [74, -0.04, 0.08]];
+    const P = [], C = [], idx = [];
+    const foot = new THREE.Color(footHex), crest = new THREE.Color(crestHex), cc = new THREE.Color();
+    for (let i = 0; i <= SEG; i++) {
+      const a = (i / SEG) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      // 連續脊高剖面：三個低頻正弦疊加，相鄰段高度差有界
+      // 山塊間距：只用 2–3 個低頻波，pow 拉寬鞍部低谷，
+      // 山體大小錯落、峰與峰之間留天空，不排密齒。
+      const massif = Math.min(1, Math.max(0, 0.5 + 0.34 * Math.sin(a * 2 + seedPhase)
+        + 0.20 * Math.sin(a * 3 + seedPhase * 2.1) + 0.08 * Math.sin(a * 5 + seedPhase * 4.3)));
+      let h = hBase + hAmp * Math.pow(massif, 1.7);
+      h *= smooth01((0.82 - sa) / 0.5); // 南向海灣開口漸降
+      for (const g of gapsAt) {
+        const d = Math.abs(((a - g + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        h *= gapFloor + (1 - gapFloor) * smooth01((d - 0.04) / 0.30);
+      }
+      const rc = rCrest + 26 * Math.sin(a * 2 + seedPhase) + 12 * Math.sin(a * 3 + seedPhase * 1.9);
+      for (const [dr, hf, mix] of rows) {
+        const r = rc + dr;
+        P.push(ca * r, Math.max(-4, h * hf), sa * r);
+        cc.copy(foot).lerp(crest, mix);
+        C.push(cc.r, cc.g, cc.b);
+      }
+    }
+    for (let i = 0; i < SEG; i++) for (let j = 0; j < rows.length - 1; j++) {
+      const a0 = i * rows.length + j, b0 = a0 + rows.length;
+      idx.push(a0, b0, a0 + 1, b0, b0 + 1, a0 + 1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
   }
-  merged(far, 0.58);
+  // 地面裙邊：terrain 平面只到 r180，田野/山腳以外原本懸空露背景。
+  // 補一圈低地環帶 r168–486（南向海灣除外），徑向色階銜接田野與山腳。
+  function groundSkirt() {
+    const SEG = 160, rings = [[168, 0x9aa86b], [250, 0x8fa468], [360, 0x87a07a], [486, 0x93a894]];
+    const P = [], C = [], idx = [], cc = new THREE.Color();
+    let vi = 0;
+    for (let i = 0; i < SEG; i++) {
+      const a0 = (i / SEG) * Math.PI * 2, a1 = ((i + 1) / SEG) * Math.PI * 2;
+      if (Math.sin((a0 + a1) / 2) > 0.62) continue; // 南向留海
+      for (let j = 0; j < rings.length - 1; j++) {
+        const quad = [[a0, j], [a1, j], [a1, j + 1], [a0, j + 1]];
+        for (const [a, jj] of quad) {
+          P.push(Math.cos(a) * rings[jj][0], -0.7 - jj * 0.4, Math.sin(a) * rings[jj][0]);
+          cc.set(rings[jj][1]); C.push(cc.r, cc.g, cc.b);
+        }
+        idx.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3); vi += 4;
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
+  merged([[groundSkirt(), null, M(0, 0, 0)]], 0.24);
 
-  // ---- 近山脊 r260–325（橄欖綠，POI 視線留缺口）----
-  // 缺口方位：迷宮塔 W(π)、哈林 NW、萊克西奧 NE、沃爾普塔 SW
+  // 遠山脊 r≈405（剪影級，南面海灣開口）
+  merged([[ridge({ rCrest: 408, hBase: 26, hAmp: 98, seedPhase: 1.7,
+    footHex: 0x3d5a6b, crestHex: 0x5f8296 }), null, M(0, 0, 0)]], 0.26);
+
+  // 近山脊 r≈292（橄欖綠，POI 方位脊線漸降留視線缺口）
+  const CITY2 = poi('第二城預留區', 255, -205); // 東北沿岸，僅規劃預留
   const gaps = [poi('迷宮塔', -150, -30), poi('哈林樹宮', -60, -150),
-    poi('萊克西奧', 128, -118), VOLPUTA].map(([x, z]) => Math.atan2(z, x));
-  const near = [];
-  for (let a = 0; a < Math.PI * 2; a += 0.1) {
-    if (Math.sin(a) > 0.42) continue;
-    if (gaps.some((g) => Math.abs(((a - g + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.16)) continue;
-    if (rnd() < 0.18) continue;
-    const r = 275 + rnd() * 45, h = 24 + rnd() * 26, w = 52 + rnd() * 30;
-    near.push([new THREE.ConeGeometry(w, h, 5),
-      [0x5d8266, 0x52755e, 0x6b8f70][(rnd() * 3) | 0],
-      M(Math.cos(a) * r, h / 2 - 4, Math.sin(a) * r, rnd() * 3, 1, 1, 0.66)]);
-  }
-  merged(near, 0.38);
+    poi('萊克西奧', 128, -118), VOLPUTA, CITY2].map(([x, z]) => Math.atan2(z, x));
+  merged([[ridge({ rCrest: 295, hBase: 15, hAmp: 60, seedPhase: 4.2,
+    footHex: 0x2f5238, crestHex: 0x4f7a52, gapsAt: gaps, gapFloor: 0.25 }), null, M(0, 0, 0)]], 0.16);
 
   // ---- 中景田野 r190–285（色塊級，現行植被/沙色系）----
   const fields = [];
@@ -117,12 +171,16 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
   }
   // 道路續段：既有 backdrop 道路終點往外淡出（不畫硬終點，霾化承接）
   for (const [px, pz] of [poi('迷宮塔', -150, -30), poi('萊克西奧', 128, -118),
-                          poi('特里布拉', -107, -98), poi('哈林樹宮', -60, -150)]) {
+                          poi('特里布拉', -107, -98), poi('哈林樹宮', -60, -150),
+                          poi('第二城預留區', 255, -205)]) {
     const [x1, z1, x2, z2] = [px * 0.92, pz * 0.92, px * 1.42, pz * 1.42];
     const len = Math.hypot(x2 - x1, z2 - z1);
     fields.push([new THREE.BoxGeometry(6, 0.7, len), 0xe8dcc0,
       M((x1 + x2) / 2, 0.35, (z1 + z2) / 2, Math.atan2(x2 - x1, z2 - z1))]);
   }
+  // 城鎮基座接地：沃爾普塔/第二城下墊低緩裙盤，建築不直接插在田野色塊上
+  for (const [tx, tz] of [VOLPUTA, CITY2])
+    fields.push([new THREE.CylinderGeometry(54, 62, 1.6, 28), 0xd8cdb0, M(tx, 0.1, tz, 0, 1, 1, 0.82)]);
   merged(fields, 0.22);
 
   // ---- 哈林森林 NW：樹宮（-60,-150）後方林帶延伸 ----
@@ -159,6 +217,47 @@ export function buildDistant(THREE, scene, { eco = false, blockout = null } = {}
     houses.push(M(x, 3 * s, z, rnd() * 3, s, s, s));
     domes.push(M(x, 6 * s, z, 0, s, s, s));
   }
+  // 第二城預留區剪影（東北沿岸，僅規劃預留、不可達）：同村鎮語彙、較疏
+  for (let i = 0; i < 34; i++) {
+    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 48;
+    const x = CITY2[0] + Math.cos(a) * r, z = CITY2[1] + Math.sin(a) * r * 0.78;
+    const s = 0.8 + rnd() * 0.85;
+    houses.push(M(x, 3 * s, z, rnd() * 3, s, s, s));
+    domes.push(M(x, 6 * s, z, 0, s, s, s));
+  }
+  // ---- 邊界過渡：山腳碎石/灌木帶＋擋土石牆＋林緣陰影帶 ----
+  // 城市地面不硬切山體：近山脊內坡腳（r≈232–262）碎石與灌木漸密，
+  // 北側坡腳加擋土石牆弧段（POI 道路方位留口），哈林林緣鋪陰影帶
+  // 並以灌木漸密收邊，樹不貼城鎮建築牆。
+  const scree = [], shrubs = [], wall = [];
+  for (let i = 0; i < 520; i++) {
+    const a = rnd() * Math.PI * 2;
+    if (Math.sin(a) > 0.45) continue;
+    if (gaps.some((g) => Math.abs(((a - g + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.07)) continue;
+    const r = 232 + rnd() * 34, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const s = 0.7 + rnd() * 1.5;
+    (rnd() < 0.55 ? scree : shrubs).push(M(x, 1.1 * s, z, rnd() * 3, s, s * 0.72, s));
+  }
+  for (let i = 0; i < 260; i++) { // 林緣灌木：哈林中心 (-95,-225) 外圈漸疏
+    const a = rnd() * Math.PI * 2, r = 78 + rnd() * 42;
+    const x = -95 + Math.cos(a) * r, z = -225 + Math.sin(a) * r * 0.78;
+    if (Math.hypot(x, z) < 185) continue;
+    const s = 0.8 + rnd() * 1.3;
+    shrubs.push(M(x, 1.2 * s, z, rnd() * 3, s, s * 0.8, s));
+  }
+  for (let a = Math.PI * 1.08; a < Math.PI * 1.92; a += 0.045) { // 北側擋土牆弧段
+    if (gaps.some((g) => Math.abs(((a - g + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.09)) continue;
+    if (rnd() < 0.22) continue; // 牆段錯落，不連成一圈硬邊
+    const r = 226 + rnd() * 7;
+    wall.push([new THREE.BoxGeometry(11, 2.6 + rnd() * 1.6, 2.2), 0xcabfa4,
+      M(Math.cos(a) * r, 1.0, Math.sin(a) * r, -a + Math.PI / 2)]);
+  }
+  // 林下陰影帶：林緣地面壓暗一圈，樹冠與田野之間有過渡
+  wall.push([new THREE.CylinderGeometry(104, 112, 0.5, 36), 0x5f7a52, M(-95, 0.05, -225, 0, 1, 1, 0.78)]);
+  merged(wall, 0.26);
+  instanced(new THREE.ConeGeometry(2.6, 2.6, 6), 0x9a8f7d, scree, 0.28);
+  instanced(new THREE.SphereGeometry(2.4, 7, 5), 0x5d8a5e, shrubs, 0.28);
+
   instanced(new THREE.BoxGeometry(8, 6, 7), 0xf6f1e2, houses, 0.34);
   instanced(new THREE.SphereGeometry(3.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
     0x2456a6, domes, 0.34);

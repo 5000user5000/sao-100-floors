@@ -20,6 +20,7 @@ export function buildBudHares(scene, { eco = false, heightAt = null } = {}) {
           if (o.isMesh) { state.calls++; state.tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }
         });
         state.loaded = true;
+        console.info(`[floor-007] 芽角兔載入成功 count=${state.count} tris=${Math.round(state.tris)}`);
       } catch (e) { state.error = String(e?.message || e); console.warn('[floor-007] 芽角兔載入失敗，略過', e); }
     };
     setTimeout(start, 2500); // 首幀後懶載入，不擋場景

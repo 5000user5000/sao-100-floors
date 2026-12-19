@@ -7,6 +7,58 @@
 
 ---
 
+## AVATAR 資源查詢與舊資料遷移
+
+AI 協作，`human_reviewed: false`。從 [catalog.json](catalog.json) 找入口。程式與素材遵循專案各自授權，清冊沒有替素材補授權。
+
+```sh
+node scripts/avatar/find.mjs 鐵匠
+node scripts/avatar/find.mjs 眨眼
+node scripts/avatar/find.mjs avatar@2/M11
+node scripts/avatar/find.mjs legacy@0.2/M11
+```
+
+查詢以專案根為準。成功回傳 JSON，查無關鍵字結束碼 1，裸碼、未知鍵或缺查詢為 2。無 Node 時直接讀 JSON。搜尋詞是檢索提示，需由實際使用者核對。
+
+|欄位|使用方式|
+|---|---|
+|routes|依任務查建模、髮型、換裝、NPC、武器、動作與規格。056 是 HCS 外觀討論樣本。|
+|assets|查來源、完整或低面版本、蒙皮、缺骨、父鏈、表情、預設及來源授權註記。license 為空應回查原檔。001 的跑步參考見 [來源](../../demos/floor-001/models/player-run.md)。樓層樣本需另核對重用條件。|
+|library、clips|動畫檔、秒數、分類、預設循環、空手、視覺標記與 v2 代碼。沒有代碼仍可查片名。direct 僅表示可由 visualChoice 以片名選取。DodgeStep 請用 playAction。|
+|legacy|只供比對的 60 Hz 歷史描述，未分發舊模型或動作。sameCode 僅顯示代碼碰撞。target 是語義候選，並未承諾骨架、時長或事件等價。|
+
+例如鐵匠模型顯示 needs-rig，不能直接套用 BlacksmithHammer。眨眼的 Blink 是變形目標，並非動畫片段。hierarchy-match-only 只比較骨名和父鏈。needs-retarget-review 表示缺骨或父鏈不符。procedural-11 需載入器生成骨架。實機仍要驗靜止姿勢、握柄、左右手、腳底、衣物及表情。
+
+### 保留 v2 呼叫，外部資料先辨識來源
+
+```js
+import { resolveMotion, selectMotion } from './catalog.mjs'
+const catalog = await (await fetch(new URL('./catalog.json', import.meta.url))).json()
+const old = resolveMotion(catalog, 'legacy@0.2/S01') // review → avatar@2/SkillSlant
+const choice = selectMotion(catalog, 'avatar@2/S01', new Set(['SkillHorizontal']))
+if (choice.mode === 'clip') avatar.playAction(choice.clipName)
+```
+
+以上假設同目錄模組，實際請使用目前服裝已驗證的片名 Set。解析錯誤請停止外部派發並回報來源。舊 M11 為左轉，v2 是跳躍。舊 D01–03 防禦與 v2 拔收劍分開。舊 S01、S02 對調後仍需重新驗收。舊 A01–03 的普攻節奏沒有直接替換。既有 v2 的 dispatchAction 仍接受裸碼，只供已知為 v2 的呼叫端使用，不得傳入來源未知的資料。
+
+- #384 保留 46 骨父鏈與巡邏順序檢查。舊 148 格換裝在第一個步行片段第 32 格。切換保留樓層的路程及時間，不重發 start。舊四段播放器、角色及檢視器不再複製。
+- #385 的 outfitChoice(host, approvedIds) 適用於步態、衝刺、定向閃避、基本連擊與招架。這裡使用 v2 **代碼** Set。未提交或換衣更新回 keep，缺清單或未知狀態回 native。這是選用的嚴格入口，原 visualChoice 保持原有行為。
+- #406 的 timeline.mjs 是選用的視覺時間表。timingFor 接受非循環片段的 id、fps、frames、events，支援 24 與 60 Hz，預設 60。v2 需用 cue.total 作 frames 並傳 cue.fps。分段需 active、recovery，停格預設取第一個 hit 或 peak。duration **包含**停格，原 createClipCueClock 的 duration **另加**停格，勿將兩個時鐘疊用。cueClock(map) 先 restart 再 advance 秒數，seek 不重播事件。傷害及碰撞仍由樓層管理。
+
+### 維護清冊
+
+用 Node 22.18+ 或 24，無額外套件。scripts/avatar/labels.json 為片名和檢索詞，legacy.json 依序為舊碼、片名、顯示名、格數、循環、起姿、終姿與候選。parents.json 取自 #384 的骨架規格。修改來源後執行：
+
+```sh
+node scripts/avatar/build.mjs --write
+node scripts/avatar/build.mjs
+node --test docs/shared/avatar/tests/*.test.mjs
+node scripts/avatar/smoke.mjs
+python3 scripts/validate_integration.py
+```
+
+預設檢查不寫檔。smoke.mjs 使用 Lab 的 Three.js 與實際 GLB，在記憶體略過材質和貼圖，核對主模型與降級路徑的動作狀態、節點有限值及巡邏順序。GLB 檢查涵蓋 JSON 結構、節點、父鏈與檔案指紋，未代替視覺和權利審閱。資料變動需同步審核清冊差異與測試基準。
+
 ## 檔案清單
 
 | 檔案 | 用途 |
@@ -17,7 +69,7 @@
 | `weapon-profiles.js` | 共用武器庫 8 款武器（直劍／闡釋者／逐闇者／閃爍之光／精鋼細劍／緋紅打刀／重型雙手戰斧／聖騎士大盾）＋多面體結晶、X/Z 劍鍔自動補償、`HandR` / `HandL` / `ForearmL` / `Back` 插座 |
 | `pose-fallback.js` | 11 骨程序化主角（`player_swordsman.glb`）的 **71 動作**對等姿勢評估器 |
 | `../models/rig-loader.js` | 全樓層通用 URL 載入器（支援 `MeshoptDecoder`、11 骨自動綁骨、`frustumCulled: true` 靜態包圍球計算，無跨層路徑寫死） |
-| `index.html` | 互動式 3D Avatar Lab（71 動作＋8 武器＋左手大盾/結晶＋ACAL ID＋Hitstop 頓幀按鈕＋RFC-0004 `#376` 輸入焦點防撞＋`Forearm.L` 特寫視角） |
+| `index.html` | 互動式 3D Avatar Lab（71 動作＋8 武器＋左手大盾/結晶＋v2 ID＋Hitstop 頓幀按鈕＋RFC-0004 `#376` 輸入焦點防撞＋`Forearm.L` 特寫視角） |
 
 ---
 
@@ -30,12 +82,12 @@ const kirito = await loadKiritoAvatar({ form: 'combat', weaponPreset: 'elucidato
 scene.add(kirito.group); // 每幀呼叫 kirito.update(dt, { speed, walkPhase, wade, grounded })
 ```
 
-### 二刀流、流派技能、Shield / Crystal 與 ACAL 派發
+### 二刀流、流派技能、Shield / Crystal 與 AVATAR 派發
 
 ```js
 kirito.setForm('dual');                               // DualDraw ＋ 雙劍同時從背鞘移入手心
 kirito.playAction('StarburstStream');                 // 二刀流十六連斬與終結十字斬
-kirito.dispatchAction('S01');                         // 透過 ACAL / RFC-0004 ID 觸發 SkillHorizontal
+kirito.dispatchAction('S01');                         // 透過 AVATAR v2 ID 觸發 SkillHorizontal
 await kirito.equipWeapon('paladin_shield', 'left');   // 自動掛載至左小臂插座 ForearmL
 kirito.playAction('ShieldGuard');                     // 持盾防禦（右手維持主手劍）
 kirito.playAction('UseCrystal');                      // 自動顯示轉移／回復多面體結晶

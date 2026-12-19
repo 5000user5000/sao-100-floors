@@ -1,0 +1,61 @@
+# 第 084 層全感官環境規格；AI 協作草案，待層主人工審校。
+floor: 84
+zone_id: "floor-084-astral-steel-citadel"
+zone_name: "星穹鋼鐵之城"
+human_curator: "@Angus20030"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 78.0
+  air_density_kg_m3: 0.98
+
+climate:
+  base_temp_c:
+    day: 12.0
+    night: 4.0
+  humidity_percent: 35
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [4.0, 14.0]
+    gust_character: "冷冽陣風穿過外殼格柵；風旗貼向扶欄，橋頭機械鐘預告風向轉變，遮蔽處風勢減弱。"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.60
+    - state: "passing_clouds"
+      probability: 0.25
+    - state: "high_wind"
+      probability: 0.15
+
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 6500
+  sunset_kelvin: 3200
+  night_ambient_source: "王城暖色鉚爐、觀星台斜鏡反光與鋼冠殿冷色齒環。"
+  steel_castle_visibility: "承重環、外露鋼構、吊橋與配重井形成連續的鋼鐵城視覺地標。"
+
+sensory_details:
+  olfactory_scents:
+    - source: "鉚火工棚"
+      intensity: 0.5
+      note: "受熱金屬與鍛造油的淡味。"
+    - source: "外殼檢修層"
+      intensity: 0.2
+      note: "冷冽乾燥的高空空氣，帶微弱金屬氣味。"
+  tactile_surfaces:
+    - material: "王城石板"
+      friction: 0.72
+      temperature_feel: "陰影處冰涼，鉚爐附近微暖。"
+      footstep_feedback: "堅硬短促的腳步聲。"
+    - material: "風橋鋼製格柵"
+      friction: 0.58
+      temperature_feel: "冰冷，陣風時可感到輕微振動。"
+      footstep_feedback: "清脆金屬回響。"
+    - material: "配重井防滑鋼板"
+      friction: 0.68
+      temperature_feel: "冷硬，制動時傳來低頻震動。"
+      footstep_feedback: "沉重而短促的金屬敲擊聲。"
+  soundscape_layers:
+    ambient_bed: "高空風灌入格柵的低鳴與遠處鋼構共振。"
+    midground_events: ["工棚工具敲擊短聲", "橋頭機械鐘兩聲預告", "吊橋制動長聲", "配重井齒輪運轉聲"]
+    spatial_acoustics: "外露橋面風聲開闊；工棚金屬反射短促；配重井與鋼冠殿具有較長的機械回響。"

@@ -1,6 +1,6 @@
 """AI-assisted static dependency report. Never execute floor code or fetch URLs."""
 import argparse
-from collections import defaultdict
+from collections import defaultdict, deque
 from functools import lru_cache
 from html.parser import HTMLParser
 import json
@@ -81,7 +81,7 @@ def source_hints(root):
     return {p: sorted(files) for p, files in sorted(hints.items())}
 
 
-def scan(root, entries, changed=()):
+def scan(root, entries, changed=(), *, traces=None):
     root = root.resolve()
     used = defaultdict(set)
     warnings = set()
@@ -111,10 +111,10 @@ def scan(root, entries, changed=()):
     for start in roots:
         floor = start.parent.name[-3:]
         entry = start.relative_to(root).as_posix()
-        todo = [(entry, entry)]
+        todo = deque([(entry, entry, (entry,))])
         seen = set()
         while todo:
-            path, page = todo.pop()
+            path, page, chain = todo.popleft()
             if (path, page) in seen:
                 continue
             seen.add((path, page))
@@ -125,6 +125,9 @@ def scan(root, entries, changed=()):
             if result is None:
                 warnings.add(f'{floor}: missing or unsafe path {path}')
                 continue
+            if traces is not None:
+                # Breadth-first order keeps one shortest resolved path per floor.
+                traces.setdefault(floor, {}).setdefault(path, chain)
             for url, names in result[0]:
                 base = path
                 for key in keys:
@@ -142,7 +145,7 @@ def scan(root, entries, changed=()):
                     continue
                 if target.endswith('.html') and not target.startswith(f'docs/demos/floor-{floor}/'):
                     continue
-                todo.append((target, target if target.endswith('.html') else page))
+                todo.append((target, target if target.endswith('.html') else page, chain + (target,)))
                 if (path.startswith('docs/shared/') and
                         posixpath.dirname(path) == posixpath.dirname(target)):
                     continue
