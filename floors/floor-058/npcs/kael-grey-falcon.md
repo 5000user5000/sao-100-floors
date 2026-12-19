@@ -5,7 +5,7 @@ floor: 58
 name_zh: "「灰隼」凱爾"
 name_en: "Kael 'Grey-Falcon'"
 role: "獨行情報販子 / 重裝潮汐偵察兵"
-location: "西礁柱廊哨站（West-Reef Colonnade Outpost）"
+location: "西側路線・西礁柱廊哨站（West-Reef Colonnade Outpost，⚠️ 紅名埋伏熱點 A）"
 alignment: "中立守序（對紅名保持警惕，對守信玩家重情義）"
 related_flags:
   - "flag_f058_kyle_pocket_watch_returned"
@@ -49,6 +49,6 @@ persona:
     - "即使在濃霧與時間停滯裡，也不願離開可能重逢的守候地點"
   daily_routine:
     morning: "於西礁柱廊哨站觀測退潮水面與暗礁露出情況，校對當日潮汐情報價目"
-    afternoon: "擦拭黃銅望遠鏡並接待渡水前往迷宮的玩家，留意安全圈出口與長橋上的紅名動向"
+    afternoon: "擦拭黃銅望遠鏡並警戒西礁柱廊哨站石柱死角（紅名埋伏熱點 A），接待準備前往外緣斷崖燈塔轉動光束的玩家"
     evening: "獨自駐守霧邊聽取中央鐘樓低頻共鳴與霧角聲，確認燈塔方向是否有異常微光"
 ```
