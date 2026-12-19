@@ -182,7 +182,7 @@ window.__td = {
     } else if (name === "E1d") {
       lookAtMap(40.0, -857.0, 0.0, 40.0, -820.5, 0.0, 4.5);
       camera.fov = 60; camera.updateProjectionMatrix();
-      
+
       lockSky("D14");
     } else if (name === "E1u") {
       lookAtMap(40.0, -840.0, 12.7, 40.01, -840.0, -1.553);

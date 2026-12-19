@@ -2410,7 +2410,7 @@ function warnLatePrograms() {
     console.warn("揭幕後新編的 program:", p.type, p.name, `tier=${TIER.tier} sky=${f80Sky.qualityName} cloud=${state.cloudQuality}`, window.__td.skyQualityLog.at(-1)?.stack || "");
   }
 }
-// M-6a：小物件的距離裁剪。只裁下面明列的小東西；GLB 的大節點、迷宮、穹頂、剪影、三根鋼柱一律不裁（太大，1 km 外仍有十幾到幾十 px）。
+// 小物件的距離裁剪。只裁下面明列的小東西；GLB 的大節點、迷宮、穹頂、剪影、三根鋼柱一律不裁（太大，1 km 外仍有十幾到幾十 px）。
 // 每項有自己的距離（TIER_CFG.cull）；關掉後要靠近到 90% 才重新打開，站在邊界不會閃。只在走路模式做：軌道模式是整層俯瞰
 const drawCull = { list: null, ready: false, wait: 0 };
 const CULL_PAD = 1.1;
@@ -2432,7 +2432,7 @@ function buildCullList() {
   // 餘燼亭室內的東西（提燈、火盆、掛燈、櫃台陳設）：外殼、屋頂、牆、窗、煙囪不在內
   const hall = scene.getObjectByName("TD4l_EmberHall");
   add("hallInterior", hall ? hall.children.filter((c) => c.userData.tdCull === "hallInterior") : [], cfg.hall);
-  // 欄杆（M-6e：懸橋、棧道各一批，每批的柱、扶手、鋼索一起關）
+  // 欄杆（懸橋、棧道各一批，每批的柱、扶手、鋼索一起關）
   for (const b of window.__td.railBatches || []) add("rails-" + b.name, b.objs, cfg.rails);
   return list;
 }
@@ -2482,7 +2482,7 @@ async function compileOneByOne() {
     for (const p of renderer.info.programs.slice(before)) gl.getProgramParameter(p.program, gl.LINK_STATUS);
   }
 }
-// 裁決（二）第 1 點：program 只看燈、環境圖、陰影、霧和材質種類，跟 GLB 無關。開機就用一個三角形的代理物件
+// program 只看燈、環境圖、陰影、霧和材質種類，跟 GLB 無關。開機就用一個三角形的代理物件
 // 把最慢的先送編（表面 → 天空穹頂 → 替代材質 → 雲、後製），不等 GLB／HDR。代理材質不 dispose（program 會跟著被放掉）。
 function sendProxies() {
   const geo = new THREE.BufferGeometry();
@@ -2646,7 +2646,7 @@ async function bootDraw() {
     return quick.compileReal((mesh) => compileInto(sceneRT, mesh, camera, scene), _nextFrame);
   };
   const hot = Boolean(proxy?.surfaceOk && proxy?.floorOk);
-  const quickOnly = Boolean(TIER_CFG?.quickSurface); // M-1c：替代材質一直用下去
+  const quickOnly = Boolean(TIER_CFG?.quickSurface); // 替代材質一直用下去
   if (proxy) console.log(quickOnly ? "quick: only" : hot ? "quick: skipped" : "quick: used");
   // 地面換回真材質的時刻記成 f11:floor（量測用）
   const floorIn = () => { if (!performance.getEntriesByName("f11:floor").length) performance.mark("f11:floor"); };

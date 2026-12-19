@@ -247,7 +247,7 @@ function initAudioGraph() {
   groanOsc.start();
   groanLfo.start();
 
-  // Layer 4: 吱嘎聲（黏滑摩擦：20-80 Hz 變動脈衝串 + 800-2000 Hz 共振帶通）
+  // Layer 4: 吱嘎聲（黏滑摩擦：9-33 Hz 變動脈衝串 + 共振帶通，中心隨風速 937.5-1800 Hz，見 updateAcousticState）
   const creakOsc = ctx.createOscillator();
   creakOsc.type = "sawtooth";
   creakOsc.frequency.value = 21.0; // 放慢一半（原 42 Hz）：吱嘎的脈衝間隔拉長

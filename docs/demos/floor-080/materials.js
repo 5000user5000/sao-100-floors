@@ -137,7 +137,7 @@ function tdCheckInstancedSurfaces(scene) {
       if (!u) continue;
       const bad = TD_SINGLE_ONLY.filter((n) => u[n].value !== 0);
       for (const n of ["uModeUp", "uModeSide"]) if (u[n].value > 2) bad.push(`${n}=${u[n].value}`);
-      if (bad.length) console.error(`M-2d：instancing 表面材質（${m.userData.tdParams.key}，${o.name}）用到精簡版沒有的功能：${bad.join()}`);
+      if (bad.length) console.error(`instancing 表面材質（${m.userData.tdParams.key}，${o.name}）用到精簡版沒有的功能：${bad.join()}`);
     }
   });
 }
@@ -353,7 +353,7 @@ function makeSurfaceMat(opts) {
     modeUp, modeSide, age, ageRimBoost, vertexSat,
   };
   mat.userData.tdUniforms = tdUniforms;
-  // M-2b：原始碼不隨 key／useVertexColors 改變（差別全在 uniform），所以 cache key 只分開機版本
+  // 原始碼不隨 key／useVertexColors 改變（差別全在 uniform），所以 cache key 只分開機版本
   mat.customProgramCacheKey = () => `td-surf-v3-${SURFACE_BUILD}` + (mat.userData.tdFoldKey ? `-fold:${mat.userData.tdFoldKey}` : "");
 
   mat.onBeforeCompile = (shader) => {
