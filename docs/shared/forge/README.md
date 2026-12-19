@@ -12,7 +12,8 @@ const forge = createForge({
     { id: 'ingot', inputs: { ore: 2 }, fee: 5, output: { item: 'ingot' } },
     { id: 'sword', inputs: { ingot: 1 }, output: { equipment: { base: 'sword', maxDurability: 100 } } },
   ],
-  inventory,                 // 與 life-skills 的 createInventory 相同：count/add/remove
+  inventory,                 // 與 life-skills 的 createInventory 相同：count/add/remove（remove 回 false 視為失敗）
+  workshopId: 'f24-smith',   // 必填，穩定不變；裝備 uid 為 `f24-smith-1`、`f24-smith-2`…
   rng: Math.random,          // 測試時注入固定序列
   now: () => Date.now(),
   currency: 'col',           // 費用從背包的這個物品扣
@@ -37,7 +38,14 @@ const forge = createForge({
 | `get` / `list` / `history` | 查裝備與製作、強化、修理紀錄。 |
 | `toJSON()` / `load(data)` | 帶 `version`，不符回 `{ok:false, reason:'version'}`。 |
 
-失敗一律回 `{ok:false, reason}`，背包不變。`reason`：`unknown`、`missing`（附 `missing` 清單）、`protected`、`broken`、`max-level`、`not-damaged`、`version`。
+失敗一律回 `{ok:false, reason}`，背包、裝備與紀錄不變。`reason`：`unknown`、`missing`（附 `missing` 清單）、`protected`、`broken`、`max-level`、`not-damaged`、`invalid-amount`、`invalid-cost`、`remove-failed`、`version`。
+
+- 材料與費用先按物品 ID 合計再檢查（例如 `inputs:{col:7}, fee:6` 需要 13 Col）。逐筆扣除時若 `remove()` 回 false，已扣的會加回去。
+- 配方的投入、產出數量與費用必須是正整數，否則 `createForge` 直接拋錯；強化費用不合法回 `invalid-cost`。
+- `damage()` 只接受有限的非負數，耐久維持在 0 到上限之間。耐久 0 為損壞，可用 1.5 倍費用修理。
+- 裝備 uid 的唯一範圍是「工坊識別碼 + 流水號」。不同樓層請用不同的 `workshopId`。
+
+整合方案見 [INTEGRATION.md](INTEGRATION.md)。
 
 `opId` 由樓層在玩家按下確認時產生一次。同一個 `opId` 重送（重按、讀檔後重播）只回傳先前結果並標 `duplicate:true`，不重扣也不重複產出。已結算的 `opId` 會寫進存檔。
 

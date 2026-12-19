@@ -9,7 +9,8 @@ const fail = (reason, extra = {}) => ({ ok: false, reason, ...extra });
 /**
  * @param {object} o
  * @param {Array}  o.recipes  [{id, inputs:{item:n}, fee?, output:{item, amount?} | {equipment:{base, maxDurability}}}]
- * @param {object} o.inventory  {count, add, remove}
+ * @param {object} o.inventory  {count, add, remove}；remove 回傳 false 視為扣除失敗
+ * @param {string} o.workshopId  穩定的工坊識別碼，裝備 uid 為 `${workshopId}-${流水號}`，跨工坊、跨存讀檔不重複
  * @param {() => number} o.rng  0 ≤ x < 1
  * @param {() => number} [o.now]
  * @param {string} [o.currency]  費用扣的物品 ID，預設 'col'
@@ -17,12 +18,25 @@ const fail = (reason, extra = {}) => ({ ok: false, reason, ...extra });
  * @param {object} [o.enhance]  {rates:[第1級成功率, ...], cost:(level)=>({inputs, fee}), onFail:'keep'|'downgrade'|'shatter', failWear}
  * @param {object} [o.repair]  {costPerPoint, brokenMultiplier}
  */
+const posInt = (n) => Number.isSafeInteger(n) && n > 0;
+const validCost = (inputs = {}, fee = 0) => (fee === 0 || posInt(fee))
+  && Object.values(inputs).every(posInt);
+
+function checkRecipe(r) {
+  const out = r?.output;
+  const okOut = out?.equipment ? posInt(out.equipment.maxDurability) && !!out.equipment.base
+    : !!out?.item && (out.amount === undefined || posInt(out.amount));
+  if (!r?.id || !validCost(r.inputs, r.fee ?? 0) || !okOut) throw new Error(`forge: invalid recipe ${r?.id}`);
+}
+
 export function createForge({
-  recipes = [], inventory, rng, now = () => Date.now(), currency = 'col',
+  recipes = [], inventory, rng, workshopId, now = () => Date.now(), currency = 'col',
   protectedItems = [], enhance = {}, repair = {},
 } = {}) {
   if (!inventory) throw new Error('forge: inventory required');
   if (typeof rng !== 'function') throw new Error('forge: rng required');
+  if (typeof workshopId !== 'string' || !/^[\w.:-]+$/.test(workshopId)) throw new Error('forge: workshopId required');
+  for (const r of recipes) checkRecipe(r);
   const defs = new Map(recipes.map((r) => [r.id, r]));
   const guarded = new Set(protectedItems);
   const policy = { rates: [], cost: () => ({}), onFail: 'keep', failWear: 0, ...enhance };
@@ -33,16 +47,36 @@ export function createForge({
   let history = [];   // 製作、強化、修理紀錄
   let done = {};      // opId → 先前結果，重按或讀檔後重送不重複結算
 
-  const lacking = (inputs = {}, fee = 0) => {
-    const list = Object.entries(inputs)
-      .filter(([id, n]) => inventory.count(id) < n)
-      .map(([id, n]) => ({ item: id, need: n, have: inventory.count(id) }));
-    if (fee > 0 && inventory.count(currency) < fee) list.push({ item: currency, need: fee, have: inventory.count(currency) });
-    return list;
+  // 材料與費用按物品 ID 合計後才檢查，避免同一貨幣分兩筆各自通過。
+  const need = (inputs = {}, fee = 0) => {
+    const total = {};
+    for (const [id, n] of Object.entries(inputs)) total[id] = (total[id] || 0) + n;
+    if (fee > 0) total[currency] = (total[currency] || 0) + fee;
+    return total;
   };
-  const pay = (inputs = {}, fee = 0) => {
-    for (const [id, n] of Object.entries(inputs)) inventory.remove(id, n);
-    if (fee > 0) inventory.remove(currency, fee);
+  const lacking = (total) => Object.entries(total)
+    .filter(([id, n]) => inventory.count(id) < n)
+    .map(([id, n]) => ({ item: id, need: n, have: inventory.count(id) }));
+  // 逐筆扣除並檢查結果；途中失敗就把已扣的加回去。
+  const pay = (total) => {
+    const taken = [];
+    for (const [id, n] of Object.entries(total)) {
+      if (inventory.remove(id, n) === false) {
+        for (const [tid, tn] of taken) inventory.add(tid, tn);
+        return fail('remove-failed', { item: id });
+      }
+      taken.push([id, n]);
+    }
+    return null;
+  };
+  const charge = (inputs, fee) => {
+    if (!validCost(inputs, fee)) return fail('invalid-cost');
+    const prot = usesProtected(inputs);
+    if (prot.length) return fail('protected', { items: prot });
+    const total = need(inputs, fee);
+    const lack = lacking(total);
+    if (lack.length) return fail('missing', { missing: lack });
+    return pay(total);
   };
   const usesProtected = (inputs = {}) => Object.keys(inputs).filter((id) => guarded.has(id));
   const log = (entry) => { history.push({ at: now(), ...entry }); };
@@ -58,15 +92,12 @@ export function createForge({
     return once(opId, () => {
       const r = defs.get(recipeId);
       if (!r) return fail('unknown');
-      const prot = usesProtected(r.inputs);
-      if (prot.length) return fail('protected', { items: prot });
-      const lack = lacking(r.inputs, r.fee);
-      if (lack.length) return fail('missing', { missing: lack });
-      pay(r.inputs, r.fee);
+      const err = charge(r.inputs, r.fee);
+      if (err) return err;
       if (r.output.equipment) {
         const e = r.output.equipment;
         serial += 1;
-        const uid = `eq-${serial}`;
+        const uid = `${workshopId}-${serial}`;
         gear[uid] = { uid, base: e.base, serial, maker, recipe: r.id, level: 0,
           maxDurability: e.maxDurability, durability: e.maxDurability, broken: false, shattered: false };
         log({ type: 'craft', recipe: r.id, uid, maker });
@@ -88,11 +119,8 @@ export function createForge({
       const rate = policy.rates[next - 1];
       if (rate === undefined) return fail('max-level');
       const { inputs = {}, fee = 0 } = policy.cost(next) || {};
-      const prot = usesProtected(inputs);
-      if (prot.length) return fail('protected', { items: prot });
-      const lack = lacking(inputs, fee);
-      if (lack.length) return fail('missing', { missing: lack });
-      pay(inputs, fee);
+      const err = charge(inputs, fee);
+      if (err) return err;
       const success = rng() < rate;
       const from = g.level;
       if (success) {
@@ -107,8 +135,9 @@ export function createForge({
     });
   }
 
+  // 耐久 0 = 損壞但可修理；失敗強化預設不碎裂、不降級。
   function wear(g, n) {
-    g.durability = Math.max(0, g.durability - n);
+    g.durability = Math.min(g.maxDurability, Math.max(0, g.durability - n));
     if (g.durability === 0) g.broken = true;
   }
 
@@ -135,6 +164,7 @@ export function createForge({
     damage(uid, n = 1) {
       const g = gear[uid];
       if (!g || g.shattered) return fail('unknown');
+      if (!Number.isFinite(n) || n < 0) return fail('invalid-amount');
       wear(g, n);
       return { ok: true, durability: g.durability, broken: g.broken };
     },
@@ -144,9 +174,10 @@ export function createForge({
         const g = gear[uid];
         if (!g || g.shattered) return fail('unknown');
         const cost = repairCost(uid);
+        if (!Number.isSafeInteger(cost) || cost < 0) return fail('invalid-cost');
         if (cost === 0) return fail('not-damaged');
-        if (inventory.count(currency) < cost) return fail('missing', { missing: [{ item: currency, need: cost, have: inventory.count(currency) }] });
-        inventory.remove(currency, cost);
+        const err = charge({}, cost);
+        if (err) return err;
         g.durability = g.maxDurability;
         g.broken = false;
         log({ type: 'repair', uid, cost });
