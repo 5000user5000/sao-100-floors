@@ -27,7 +27,7 @@ status: integration_guide
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
 |S08|可操作入口與焦點切換、觸控 HUD|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/shared/aincrad-hud/action-bridge.js#createActionBridge,bindKeyboard|
-|S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
+|S09|音樂、音效、音量設定|可用|docs/shared/audio/bgm-player.js#BgmCrossfader docs/shared/audio/README.md docs/shared/audio/synth/synth.mjs#check docs/shared/audio/synth/cli.mjs docs/shared/audio/synth/README.md docs/shared/audio/synth/tests/synth.test.mjs docs/demos/floor-001/audio-engine.js#SaoAudioEngine docs/demos/floor-001/town-audio.js#TownAudioEngine|
 |S10|生物、NPC 或任務|現行+可用|systems/creatures/README.md systems/characters/README.md systems/CORE_MECHANICS_SPEC.md|
 |S11|戰鬥、技能或 Boss|現行|systems/CORE_MECHANICS_SPEC.md systems/combat/README.md systems/skills/README.md systems/bosses/README.md docs/demos/floor-001/palette.js#mountBar,readSlot,highlight docs/demos/floor-001/practice.js#createPractice|
 |S12|美術與模型載入|現行+可用|ART_DIRECTION_BIBLE.md lore/STRATA_BIBLE.md docs/demos/floor-001/env-model-loader.js#loadEnvGlb docs/demos/floor-001/town-assets.js#createTownPBRMaterials|
@@ -111,7 +111,7 @@ F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedD
 從 `shared/aincrad-hud/action-bridge.js` 建立 `bridge = createActionBridge(adapter)`。樓層提供同步 `adapter.dispatch(e)`，依動作回傳 accepted、rejected 或 unsupported，不重送。用 `adapter.reset(reason)` 清除移動與疾跑，失焦、旋轉、切背景不可等待後續 stop。若採用 `unbind = bindKeyboard(bridge, {isEnabled, getInteractTarget})`，先移除重複按鍵處理，編輯、選單、文字輸入時停用，開面板立即 `unbind.release()`。離場呼叫 `unbind()`（有綁定時）和 `hud.destroy()`。驗同一動作只觸發一次、重入無殘留。執行 `node --test docs/shared/aincrad-hud/tests/*.test.mjs`，另記瀏覽器略過項目。
 
 ### S09　音效、音樂與空間聲景
-查 `audio/`、`shared/audio/README.md` 及 `bgm-player.js`。可用 `new BgmCrossfader({tracks,defaultVolume})`，只在使用者互動後 unlock／play，接 setMasterVolume、setMuted、setIntensity，離場 stop／destroy。檢查授權、路徑、解碼、切區淡化、背景暫停與回復，SFX 定位及戰鬥曲另驗。自動測試隔離靜音，不改系統音量，未真人聽驗勿宣稱聽感合格。
+查 `audio/`、`shared/audio/README.md` 及 `bgm-player.js`。可用 `new BgmCrossfader({tracks,defaultVolume})`，只在使用者互動後 unlock／play，接 setMasterVolume、setMuted、setIntensity，離場 stop／destroy。檢查授權、路徑、解碼、切區淡化、背景暫停與回復，SFX 定位及戰鬥曲另驗。自動測試隔離靜音，不改系統音量，未真人聽驗勿宣稱聽感合格。原創合成樂譜／音效 JSON 用 `shared/audio/synth/`：`cli.mjs check` 校驗、`render --out` 出 WAV 試聽，格式見其 README。
 
 F040 分別沿用 F1/audio-engine.js 的 SaoAudioEngine 和 town-audio.js 的 TownAudioEngine。兩者內含 BgmCrossfader，前者用 setAmbientLevel，後者用 setLevels，均有 setMuted。先查場景生命週期，避免新增第二份播放來源，驗切場後舊場景無聲。
 
