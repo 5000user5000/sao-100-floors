@@ -1697,7 +1697,7 @@ function updateHUD() {
   const fog = $('scentfog');
   const anyHunt = packs.packs.some((p) => p.mode === 'hunt'), anyTrack = packs.packs.some((p) => p.mode === 'track');
   fog.className = anyHunt ? 'hunt' : anyTrack ? 'track' : '';
-  $('lightning').style.opacity = S.flash;
+  { const lf = $('lightning'), on = S.flash > 0.002; lf.style.opacity = on ? S.flash : 0; if (lf.hidden === on) lf.hidden = !on; }   // 不閃時整層藏起來，不佔合成
   // HP 與戰鬥
   const hpPct = P.hp / P.maxHp * 100;
   $('hpFill').style.width = `${hpPct}%`;
@@ -1861,7 +1861,7 @@ function updateSky(t, dt) {
   const storm = stormAmtForSky(), u = sky.uniforms;
   u.uCloudCov.value = SKY_BASE.cov + (0.97 - SKY_BASE.cov) * storm;
   u.uCloudDen.value = SKY_BASE.den + (1.7 - SKY_BASE.den) * storm;
-  u.uExposure.value = SKY_BASE.exp * (1 - 0.45 * storm);
+  u.uExposure.value = SKY_BASE.exp * (1 - 0.55 * storm);   // 原本 CSS brightness 也壓到天空，這裡多壓一點補回
   sky.update(ms, dt, { previewSpeed: skyClock.following ? 1 : skyClock.speed });
   const L = sky.lighting, st = sky.state, lit = st.lit;
   DAY.night = L.night; DAY.isMoon = L.isMoon; DAY.sunEl = lit.sun.el;
@@ -1869,12 +1869,22 @@ function updateSky(t, dt) {
   DAY.hours = st.real.time.hours; DAY.phase = st.real.moon.phase;
   keyDir.copy(L.keyDir);
 }
+// 調色改在光源與霧色上做（原本用 canvas 的 CSS filter：2K 畫面每幀多一道瀏覽器合成濾鏡，暴風雨時顯卡負擔明顯）。
+// desat：往灰階拉的比例；bright：主光／半球光／環境光的倍率。hemiToo：半球光顏色每幀會重設時才一起拉灰（否則會累積）
+const _gray = new THREE.Color();
+function gradeLights(desat, bright, hemiToo) {
+  if (desat > 0.001) {
+    const cols = hemiToo ? [sun.color, scene.fog.color, hemi.color, hemi.groundColor] : [sun.color, scene.fog.color];
+    for (const c of cols) { const l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; c.lerp(_gray.setRGB(l, l, l), desat); }
+  }
+  sun.intensity *= bright; hemi.intensity *= bright; scene.environmentIntensity *= bright;
+  scene.fog.color.multiplyScalar(bright);        // 遠景（霧）也一起壓暗，接近原本 CSS brightness 的整體感
+}
+if (canvas.style.filter) canvas.style.filter = '';
 function updateHallLighting(dt) {
   const rain = boss.rainAmt;
   scene.fog.color.copy(HALL_FOG); scene.fog.density = FOG_HALL;
   bgColor.copy(HALL_FOG); scene.background = bgColor;
-  const grade = `saturate(${(0.94 - 0.12 * rain).toFixed(3)}) brightness(1.04) contrast(1.05)`;
-  if (canvas.style.filter !== grade) canvas.style.filter = grade;
   if (pipeline && lastMood !== 'dusk') { pipeline.setMood('dusk'); lastMood = 'dusk'; }
   // 屋頂開口灑下的天光跟著塔鐘：白天是冷灰的雨天光，夜裡換成月色、變暗，大廳主要靠火盆照明
   const n = sky ? DAY.night : 0;
@@ -1884,6 +1894,7 @@ function updateHallLighting(dt) {
   scene.environmentIntensity = 0.14 * (1 - 0.6 * n);
   sun.position.set(player.x + SUN_DIR.x * 160, HALL.y + SUN_DIR.y * 160, player.z + SUN_DIR.z * 160);
   sun.target.position.set(player.x, HALL.y, player.z);
+  gradeLights(0.06 + 0.12 * rain, 1.04, false);
   if (sun.shadow.camera.right !== 30) { Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 320 }); sun.shadow.camera.updateProjectionMatrix(); }
   if (audio.ctx) {
     const now = audio.ctx.currentTime;
@@ -1942,8 +1953,7 @@ function updateLighting(dt) {
   if (pipeline && mood !== lastMood) { pipeline.setMood(mood); lastMood = mood; }
   if (view.mode === 'bird') scene.fog.density = Math.min(scene.fog.density, 0.55 / (view.dist + 120));
   // 調色：暴風雨降飽和、壓暗、提對比（CSS filter 作用在畫布上，不改共用管線）
-  const grade = kb < 0.005 ? '' : `saturate(${(1 - 0.38 * kb).toFixed(3)}) brightness(${(1 - 0.22 * kb).toFixed(3)}) contrast(${(1 + 0.1 * kb).toFixed(3)})`;
-  if (canvas.style.filter !== grade) canvas.style.filter = grade;
+  if (kb > 0.005) gradeLights(0.38 * kb, 1 - 0.22 * kb, !!sky);
   bgColor.copy(scene.fog.color); scene.background = bgColor;   // 天空本身由共用天空（或備援天穹）著色
   const sc = view.mode === 'bird' ? Math.min(140, view.dist * 0.8) : 45;
   if (sun.shadow.camera.right !== sc) {
@@ -2048,7 +2058,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { inn, hq, shops, forest, animals, cave, caveGo, poi, CRAFTSHOP: SHOP, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { renderer, inn, hq, shops, forest, animals, cave, caveGo, poi, CRAFTSHOP: SHOP, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }
