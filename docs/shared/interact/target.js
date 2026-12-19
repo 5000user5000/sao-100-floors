@@ -32,11 +32,15 @@ export function createInteractTargets({ margin = 0.5, range = 2, blocked = () =>
     // 目前目標仍可用時，另一個要明顯更近才換，站在中間時提示不會來回跳。
     return held && best.distance > held.distance - margin ? held : best;
   }
+  // 另存上次通知的 id 與提示值：樓層可能重用同一物件並原地改 prompt，不能靠 current 比對舊值。
+  let notified = null;
   function set(next) {
-    const before = view();
     current = next;
     const after = view();
-    if (before?.id !== after?.id || before?.prompt !== after?.prompt) for (const fn of listeners) fn(view());
+    if (notified?.id !== after?.id || notified?.prompt !== after?.prompt) {
+      notified = after;
+      for (const fn of listeners) fn(view());
+    }
   }
   const view = () => current ? { id: current.id, prompt: current.prompt ?? '' } : null;
 

@@ -144,3 +144,14 @@ test('同一物件的提示文字改變時也通知 onChange', () => {
   pick.update([{ id: 'door', distance: 1, prompt: '關門' }]);
   assert.deepEqual(seen, ['door:開門', 'door:關門']);
 });
+
+test('同一物件原地改提示：開門→關門→關門只通知兩次', () => {
+  const pick = createInteractTargets(), seen = [];
+  pick.onChange(v => seen.push(v?.prompt ?? null));
+  const door = { id: 'door', distance: 0.5, prompt: '開門', use() {} };
+  pick.update([door]);
+  door.prompt = '關門';
+  pick.update([door]);
+  pick.update([door]);
+  assert.deepEqual(seen, ['開門', '關門']);
+});
