@@ -24,6 +24,235 @@ import {
 
 const PBR_BASE = new URL('../floor-001/textures/pbr/', import.meta.url).href;
 
+/**
+ * v4.0 Adaptive Dynamic Resolution Scaling (DRS) Governor:
+ * Smoothly modulates pixel ratio (0.68..1.0) via EMA frame time to hold 60 FPS with zero jarring mode drops.
+ */
+class AdaptiveDrsGovernor {
+  constructor(renderer, maxCap = 1.35) {
+    this.renderer = renderer;
+    this.maxCap = maxCap;
+    this.scale = 1.0;
+    this.avgMs = 16.6;
+    this.enabled = true;
+    this._lastApplied = -1;
+    this.apply();
+  }
+  setMaxCap(cap) {
+    this.maxCap = cap;
+    this.scale = 1.0;
+    this.avgMs = 16.6;
+    this.apply();
+  }
+  tick(dtSec) {
+    if (!this.enabled || dtSec <= 0 || dtSec > 0.25) return;
+    this.avgMs = this.avgMs * 0.92 + dtSec * 1000 * 0.08;
+    if (this.avgMs > 18.2 && this.scale > 0.68) {
+      this.scale = Math.max(0.68, this.scale - 0.035);
+      this.apply();
+    } else if (this.avgMs < 13.5 && this.scale < 1.0) {
+      this.scale = Math.min(1.0, this.scale + 0.02);
+      this.apply();
+    }
+  }
+  apply() {
+    const base = Math.min(window.devicePixelRatio || 1, this.maxCap);
+    const target = Math.round(base * this.scale * 100) / 100;
+    if (Math.abs(target - this._lastApplied) > 0.015) {
+      this._lastApplied = target;
+      this.renderer.setPixelRatio(target);
+      return true;
+    }
+    return false;
+  }
+}
+
+/**
+ * v4.0 Zero-GC Attack Token Pool (Int16Array):
+ * Guarantees at most `maxTokens` (2) nearby monsters wind up & attack simultaneously;
+ * remaining aggro'd enemies circle/flank dynamically.
+ */
+class ZeroGcAttackTokenPool {
+  constructor(maxTokens = 2) {
+    this.holderSlots = new Int16Array(maxTokens).fill(-1);
+  }
+  requestToken(enemyIdx) {
+    let freeSlot = -1;
+    for (let i = 0; i < this.holderSlots.length; i++) {
+      if (this.holderSlots[i] === enemyIdx) return true;
+      if (this.holderSlots[i] === -1 && freeSlot === -1) freeSlot = i;
+    }
+    if (freeSlot !== -1) {
+      this.holderSlots[freeSlot] = enemyIdx;
+      return true;
+    }
+    return false;
+  }
+  releaseToken(enemyIdx) {
+    for (let i = 0; i < this.holderSlots.length; i++) {
+      if (this.holderSlots[i] === enemyIdx) this.holderSlots[i] = -1;
+    }
+  }
+  countActive() {
+    let n = 0;
+    for (let i = 0; i < this.holderSlots.length; i++) {
+      if (this.holderSlots[i] !== -1) n++;
+    }
+    return n;
+  }
+}
+
+/**
+ * v4.0 Zero-GC SoA TypedArray Particle Pool (1 InstancedMesh Draw Call):
+ * Powers physical ground-bouncing parry/hit sparks AND SAO polygon shatter crystals.
+ */
+class ZeroGcVfxParticlePool {
+  constructor(scene, capacity = 240) {
+    this.capacity = capacity;
+    this.active = new Uint8Array(capacity);
+    this.kind = new Uint8Array(capacity); // 0 = spark (gravity + bounce), 1 = shatter crystal (float up + spin)
+    this.px = new Float32Array(capacity);
+    this.py = new Float32Array(capacity);
+    this.pz = new Float32Array(capacity);
+    this.vx = new Float32Array(capacity);
+    this.vy = new Float32Array(capacity);
+    this.vz = new Float32Array(capacity);
+    this.life = new Float32Array(capacity);
+    this.maxLife = new Float32Array(capacity);
+    this.scale = new Float32Array(capacity);
+    this.rot = new Float32Array(capacity);
+    this.cursor = 0;
+    this._dummy = new THREE.Object3D();
+    this._col = new THREE.Color();
+
+    const geo = new THREE.OctahedronGeometry(0.14, 0);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.94,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    this.mesh = new THREE.InstancedMesh(geo, mat, capacity);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    this.mesh.layers.enable(BLOOM_LAYER);
+
+    // Initialize all instances hidden off-scale
+    this._dummy.scale.set(0, 0, 0);
+    this._dummy.updateMatrix();
+    this._col.setHex(0x7deaff);
+    for (let i = 0; i < capacity; i++) {
+      this.mesh.setMatrixAt(i, this._dummy.matrix);
+      this.mesh.setColorAt(i, this._col);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    scene.add(this.mesh);
+  }
+
+  spawnSparks(x, y, z, count = 28, colorHex = 0xffd166, speedScale = 1.0) {
+    this._col.setHex(colorHex);
+    for (let n = 0; n < count; n++) {
+      const i = this.cursor;
+      this.cursor = (this.cursor + 1) % this.capacity;
+      this.active[i] = 1;
+      this.kind[i] = 0;
+      this.px[i] = x + (Math.random() - 0.5) * 0.35;
+      this.py[i] = y + (Math.random() - 0.5) * 0.35;
+      this.pz[i] = z + (Math.random() - 0.5) * 0.35;
+      const a = Math.random() * Math.PI * 2;
+      const spd = (3.4 + Math.random() * 7.8) * speedScale;
+      this.vx[i] = Math.cos(a) * spd;
+      this.vy[i] = (2.8 + Math.random() * 5.8) * speedScale;
+      this.vz[i] = Math.sin(a) * spd;
+      this.life[i] = this.maxLife[i] = 0.34 + Math.random() * 0.36;
+      this.scale[i] = 0.55 + Math.random() * 0.75;
+      this.rot[i] = Math.random() * Math.PI * 2;
+      this.mesh.setColorAt(i, this._col);
+    }
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  spawnShatter(x, y, z, count = 22) {
+    for (let n = 0; n < count; n++) {
+      const i = this.cursor;
+      this.cursor = (this.cursor + 1) % this.capacity;
+      this.active[i] = 1;
+      this.kind[i] = 1;
+      this.px[i] = x + (Math.random() - 0.5) * 0.85;
+      this.py[i] = y + 0.4 + Math.random() * 1.1;
+      this.pz[i] = z + (Math.random() - 0.5) * 0.85;
+      this.vx[i] = (Math.random() - 0.5) * 5.8;
+      this.vy[i] = 2.2 + Math.random() * 4.4;
+      this.vz[i] = (Math.random() - 0.5) * 5.8;
+      this.life[i] = this.maxLife[i] = 0.75 + Math.random() * 0.45;
+      this.scale[i] = 1.15 + Math.random() * 1.05;
+      this.rot[i] = Math.random() * Math.PI * 2;
+      this._col.setHex(n % 3 === 0 ? 0xffffff : (n % 2 === 0 ? 0x7deaff : 0x38bdf8));
+      this.mesh.setColorAt(i, this._col);
+    }
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  update(dt, groundFn) {
+    let dirty = false;
+    const d = this._dummy;
+    for (let i = 0; i < this.capacity; i++) {
+      if (!this.active[i]) continue;
+      dirty = true;
+      this.life[i] -= dt;
+      if (this.life[i] <= 0) {
+        this.active[i] = 0;
+        d.scale.set(0, 0, 0);
+        d.updateMatrix();
+        this.mesh.setMatrixAt(i, d.matrix);
+        continue;
+      }
+      const frac = this.life[i] / this.maxLife[i];
+      if (this.kind[i] === 0) {
+        // Physical spark: gravity + ground bounce + velocity streak stretch
+        this.vy[i] -= 18.5 * dt;
+        this.px[i] += this.vx[i] * dt;
+        this.py[i] += this.vy[i] * dt;
+        this.pz[i] += this.vz[i] * dt;
+        const gy = groundFn(this.px[i], this.pz[i]) + 0.06;
+        if (this.py[i] < gy) {
+          this.py[i] = gy;
+          this.vy[i] = Math.abs(this.vy[i]) * 0.42;
+          this.vx[i] *= 0.72;
+          this.vz[i] *= 0.72;
+        }
+        const s = this.scale[i] * frac;
+        d.position.set(this.px[i], this.py[i], this.pz[i]);
+        d.rotation.set(this.rot[i] + this.life[i] * 9, this.rot[i], 0);
+        d.scale.set(s * 0.45, s * 2.1, s * 0.45);
+      } else {
+        // SAO polygon shatter crystal: buoyant drift + tumble
+        this.vy[i] += 1.4 * dt;
+        this.vx[i] *= Math.max(0.2, 1.0 - 1.8 * dt);
+        this.vz[i] *= Math.max(0.2, 1.0 - 1.8 * dt);
+        this.px[i] += this.vx[i] * dt;
+        this.py[i] += this.vy[i] * dt;
+        this.pz[i] += this.vz[i] * dt;
+        this.rot[i] += dt * 7.5;
+        const s = this.scale[i] * Math.min(1, frac * 1.4);
+        d.position.set(this.px[i], this.py[i], this.pz[i]);
+        d.rotation.set(this.rot[i], this.rot[i] * 1.3, this.rot[i] * 0.7);
+        d.scale.set(s, s * 1.35, s * 0.55);
+      }
+      d.updateMatrix();
+      this.mesh.setMatrixAt(i, d.matrix);
+    }
+    if (dirty) this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  dispose() {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+
 export class Floor015WorldEngine {
   constructor({ canvas, callbacks }) {
     this.canvas = canvas;
@@ -76,8 +305,27 @@ export class Floor015WorldEngine {
     this.dodgeTimer = 0;
     this.attackAnim = 0;
     this.comboStep = 0;
-    this.currentSurface = { zone: 'brinehold', zoneZh: '主城：索橋鎮・布萊恩港', safe: true, surface: 'basalt', surfaceZh: '防滑玄武岩板', friction: 0.76 };
+    // v4.0 Four-Stage Combat State Machine + 120ms Input Buffer + Hitstop + Directional Shake + Switch!
+    this.combatPhase = 'idle'; // 'idle' | 'startup' | 'active' | 'post_motion_delay' | 'recovery'
+    this.combatPhaseTimer = 0;
+    this.activeSkillSpec = null;
+    this.bufferedInput = null; // { isSkill, expiresAt }
+    this.hitstopTimer = 0;
+    this.shakeTimer = 0;
+    this.shakeMag = 0;
+    this._shakeDir = new THREE.Vector3();
+    this._hitMonstersThisSwing = new Set();
+    this.switchCd = 0;
+    this.switchBuffTimer = 0; // 2.5s 1.35x Switch! flank bonus
+    this.counterBuffTimer = 0; // 3.0s 1.35x Perfect Dodge Counter bonus
+    this.attackTokenPool = new ZeroGcAttackTokenPool(2);
+    this._surfaceScratch = { zone: 'brinehold', zoneZh: '主城：索橋鎮・布萊恩港（+32m 安全圈）', safe: true, surface: 'basalt', surfaceZh: '防滑玄武岩板', friction: 0.76, effFriction: 0.76 };
+    this.currentSurface = this._surfaceScratch;
     this.lastZoneId = 'brinehold';
+    this._rafId = 0;
+    this._disposed = false;
+    this._hasEnvIBL = false;
+    this._envRT = null;
 
     // Performance, Quality & Zero-GC Scratch Pool
     const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
@@ -142,44 +390,58 @@ export class Floor015WorldEngine {
     this._initScene();
     this._initPlayer();
     this._initWorld();
+    this._initVfxPools();
     this._initEvents();
     this.setQuality(this.qualityMode, true);
     this._syncWorldFlagsVisuals();
+    this._attachQaRig();
     this._animate();
   }
 
   _initRenderer() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.55));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.info.autoReset = false;
+    this.drs = new AdaptiveDrsGovernor(this.renderer, 1.35);
+  }
+
+  async warmupShaders() {
+    try {
+      if (typeof this.renderer.compileAsync === 'function') {
+        await this.renderer.compileAsync(this.scene, this.camera);
+      } else {
+        this.renderer.compile(this.scene, this.camera);
+      }
+    } catch {
+      try { this.renderer.compile(this.scene, this.camera); } catch {}
+    }
   }
 
   setQuality(mode = 'cinema', silent = false) {
     if (!['cinema', 'balanced', 'fast'].includes(mode)) mode = 'cinema';
     this.qualityMode = mode;
     if (!silent) this._qualityPinned = true;
-    const dpr = window.devicePixelRatio || 1;
     if (mode === 'cinema') {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.55));
+      this.drs?.setMaxCap(1.35);
       this.renderer.shadowMap.enabled = true;
       if (this.sun) this.sun.castShadow = true;
       this.useCinemaPipeline = !!this.postPipeline;
       this.useMirrorReflection = true;
     } else if (mode === 'balanced') {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.25));
+      this.drs?.setMaxCap(1.20);
       this.renderer.shadowMap.enabled = true;
       if (this.sun) this.sun.castShadow = true;
       this.useCinemaPipeline = false;
       this.useMirrorReflection = true;
     } else {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.0));
+      this.drs?.setMaxCap(1.0);
       this.renderer.shadowMap.enabled = false;
       if (this.sun) this.sun.castShadow = false;
       this.useCinemaPipeline = false;
@@ -337,39 +599,69 @@ export class Floor015WorldEngine {
 
     this.lightingMood = 'afternoon';
 
-    // Shared CC0 HDRI environment from Floor 001 with PMREM pre-filtering (zero duplication & faster IBL!)
-    new RGBELoader().load(`${PBR_BASE}aincrad_sky_1k.hdr`, (hdr) => {
+    // Floor 015 dedicated 2K 5500K Salt-Fjord HDRI via relative path (PMREM environment + skybox background)
+    const f15HdriUrl = './assets/textures/floor15_fjord_sky.hdr';
+    const applyEnvHdri = (hdr, intensity = 0.88, setAsBackground = true) => {
       try {
         const pmrem = new THREE.PMREMGenerator(this.renderer);
         const envRT = pmrem.fromEquirectangular(hdr);
+        if (this._envRT) this._envRT.dispose();
+        this._envRT = envRT;
         this.scene.environment = envRT.texture;
-        this.scene.environmentIntensity = 0.56;
+        this.scene.environmentIntensity = intensity;
+        this._hasEnvIBL = true;
+        if (setAsBackground) {
+          this.scene.background = envRT.texture;
+          this.scene.backgroundIntensity = 0.90;
+          this.scene.backgroundBlurriness = 0.014;
+          if (this.skyMesh && this.lightingMood === 'afternoon') {
+            this.skyMesh.visible = false;
+          }
+        }
         hdr.dispose();
         pmrem.dispose();
       } catch {
         hdr.mapping = THREE.EquirectangularReflectionMapping;
         this.scene.environment = hdr;
-        this.scene.environmentIntensity = 0.52;
+        this.scene.environmentIntensity = intensity * 0.9;
+        this._hasEnvIBL = true;
+        if (setAsBackground) {
+          this.scene.background = hdr;
+          if (this.skyMesh && this.lightingMood === 'afternoon') {
+            this.skyMesh.visible = false;
+          }
+        }
       }
-    }, undefined, () => {});
+    };
+    const rgbeLoader = new RGBELoader();
+    rgbeLoader.load(
+      f15HdriUrl,
+      // Use 2K Fjord HDRI strictly for rich PMREM IBL reflections while keeping our seamless horizon-matched sky dome!
+      (hdr) => applyEnvHdri(hdr, 0.92, false),
+      undefined,
+      () => {
+        rgbeLoader.load(`${PBR_BASE}aincrad_sky_1k.hdr`, (hdr) => applyEnvHdri(hdr, 0.72, false), undefined, () => {});
+      }
+    );
 
-    // Luminous Floor-041-Inspired Coastal Fjord Lighting + 2048px Static-Cached PCFSoftShadowMap
-    this.hemi = new THREE.HemisphereLight(0xdcecff, 0xb8c2ba, 1.18);
+    // v4.0 Cinematic Three-Point Coastal Fjord Lighting:
+    // Golden 22.5° oblique side-backlight + Key-to-Fill ratio 4.9:1 (3.35 Sun vs 0.68 cool/warm Hemi)
+    this.hemi = new THREE.HemisphereLight(0x9ec5ff, 0x3b322c, 0.68);
     this.scene.add(this.hemi);
 
-    this.sun = new THREE.DirectionalLight(0xfff2df, 2.75);
-    this.sun.position.set(-120, 165, 85);
+    this.sun = new THREE.DirectionalLight(0xfff1dc, 3.35);
+    this.sun.position.set(-124, 96, 136);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.camera.near = 20;
-    this.sun.shadow.camera.far = 380;
-    const d = 104;
+    this.sun.shadow.camera.far = 420;
+    const d = 124;
     this.sun.shadow.camera.left = -d;
     this.sun.shadow.camera.right = d;
     this.sun.shadow.camera.top = d;
     this.sun.shadow.camera.bottom = -d;
-    this.sun.shadow.normalBias = 0.029;
-    this.sun.shadow.bias = -0.00023;
+    this.sun.shadow.normalBias = 0.025;
+    this.sun.shadow.bias = -0.0003;
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
 
@@ -383,8 +675,8 @@ export class Floor015WorldEngine {
       uLinearOut: { value: 1.0 },
       uZenith: { value: new THREE.Color(0x0f499c) },
       uMidSky: { value: new THREE.Color(0x3194e8) },
-      uHorizon: { value: new THREE.Color(0xdeecfb) },
-      uSunDir: { value: new THREE.Vector3(-0.56, 0.54, 0.42).normalize() },
+      uHorizon: { value: new THREE.Color(0x9bc1df) },
+      uSunDir: { value: new THREE.Vector3(-0.62, 0.382, 0.684).normalize() },
       uSunCol: { value: new THREE.Color(0xf8cc84) }
     };
     const sky = new THREE.Mesh(
@@ -760,15 +1052,100 @@ export class Floor015WorldEngine {
       })
       .catch(() => {});
 
-    // Physical Sword Swing Slash Arc VFX Mesh
+    // Multi-Layer Luminous Sword Skill Ribbon Slash Trail (white plasma core + weapon aura)
     this.slashArc = new THREE.Mesh(
-      new THREE.RingGeometry(1.1, 3.2, 24, 1, -Math.PI * 0.55, Math.PI * 1.1),
+      new THREE.RingGeometry(1.05, 3.35, 32, 1, -Math.PI * 0.62, Math.PI * 1.24),
       new THREE.MeshBasicMaterial({ color: 0x6ce8ff, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     this.slashArc.rotation.x = -Math.PI / 2;
     this.slashArc.position.y = 1.15;
     this.slashArc.layers.enable(BLOOM_LAYER);
+    this.slashCore = new THREE.Mesh(
+      new THREE.RingGeometry(1.75, 2.55, 32, 1, -Math.PI * 0.52, Math.PI * 1.04),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    this.slashCore.position.z = 0.02;
+    this.slashCore.layers.enable(BLOOM_LAYER);
+    this.slashArc.add(this.slashCore);
     this.playerGroup.add(this.slashArc);
+  }
+
+  /**
+   * Initializes Zero-GC SoA particle pool, SAO Safe-Zone Purple Hex Barrier, and Switch! Phantom Afterimages.
+   */
+  _initVfxPools() {
+    this.vfxPool = new ZeroGcVfxParticlePool(this.scene, 240);
+
+    // SAO Safe Zone Purple Hexagonal Anti-Crime Barrier Dome (Shader ripple on attack near safe-zone NPC!)
+    this.hexBarrierUniforms = {
+      uTime: { value: 0 },
+      uPulse: { value: 0 }
+    };
+    const hexMat = new THREE.ShaderMaterial({
+      uniforms: this.hexBarrierUniforms,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        varying vec3 vPos;
+        varying vec3 vNorm;
+        void main() {
+          vPos = position;
+          vNorm = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uPulse;
+        varying vec3 vPos;
+        varying vec3 vNorm;
+        float hexEdge(vec2 p) {
+          p *= 4.8;
+          vec2 r = vec2(1.0, 1.73205);
+          vec2 h = r * 0.5;
+          vec2 a = mod(p, r) - h;
+          vec2 b = mod(p - h, r) - h;
+          vec2 g = dot(a, a) < dot(b, b) ? a : b;
+          float d = max(abs(g.x), dot(abs(g), normalize(r)));
+          return smoothstep(0.41, 0.49, d);
+        }
+        void main() {
+          if (uPulse <= 0.005) discard;
+          vec2 uv = vec2(atan(vPos.x, vPos.z), vPos.y * 0.9);
+          float hex = hexEdge(uv);
+          float ripple = 0.55 + 0.45 * sin(length(vPos.xy) * 5.0 - uTime * 14.0);
+          float fres = pow(1.0 - abs(vNorm.z), 1.8);
+          vec3 col = mix(vec3(0.56, 0.22, 0.98), vec3(0.92, 0.68, 1.0), hex);
+          float alpha = (hex * 0.72 + fres * 0.35 + 0.12) * ripple * uPulse;
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
+        }
+      `
+    });
+    this.hexBarrierMesh = new THREE.Mesh(new THREE.SphereGeometry(1.85, 24, 16), hexMat);
+    this.hexBarrierMesh.visible = false;
+    this.hexBarrierMesh.layers.enable(BLOOM_LAYER);
+    this.scene.add(this.hexBarrierMesh);
+    this._hexBarrierTimer = 0;
+
+    // Switch! Ally Phantom Afterimage Pool (3 translucent cyan swordsman silhouettes streaking through target!)
+    this._switchPhantoms = [];
+    const phantomGeo = new THREE.CylinderGeometry(0.24, 0.34, 1.65, 8);
+    for (let i = 0; i < 3; i++) {
+      const pMat = new THREE.MeshBasicMaterial({
+        color: i === 0 ? 0xa5f3fc : 0x38bdf8,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const pm = new THREE.Mesh(phantomGeo, pMat);
+      pm.visible = false;
+      pm.layers.enable(BLOOM_LAYER);
+      this.scene.add(pm);
+      this._switchPhantoms.push({ mesh: pm, life: 0, maxLife: 0.48 });
+    }
   }
 
   _initWorld() {
@@ -961,6 +1338,7 @@ export class Floor015WorldEngine {
     this.scene.add(mesh);
     this.monsters.push({
       id: `mob_${idx}`,
+      idx,
       def,
       mesh,
       home: new THREE.Vector3(sp.x, y, sp.z),
@@ -969,8 +1347,12 @@ export class Floor015WorldEngine {
       alive: true,
       respawnTimer: 0,
       atkTimer: 1.5,
+      windupTimer: 0,
+      isWindingUp: false,
       slimeTimer: 4,
       hitFlash: 0,
+      moveSpeed: 0,
+      flankSign: idx % 2 === 0 ? 1 : -1,
       flushed: false,
       distractedPos: null,
       nicheCentral: !!sp.nicheCentral,
@@ -992,14 +1374,22 @@ export class Floor015WorldEngine {
       this.menuDirty = true;
     });
 
+    const isEditableElement = (el) => {
+      if (!el || typeof el !== 'object') return false;
+      const tag = el.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
+    };
+
     window.addEventListener('keydown', (e) => {
-      if (this.paused) return;
+      if (!this.started || this.paused || e.isComposing) return;
+      if (isEditableElement(e.target) || isEditableElement(document.activeElement)) return;
       const code = e.code;
       this.keys[code] = true;
       if (e.repeat) return;
       if (code === 'KeyE') this.triggerInteract();
       if (code === 'KeyJ') this.performAttack(false);
       if (code === 'KeyR') this.performAttack(true);
+      if (code === 'KeyQ') this.triggerSwitch();
       if (code === 'KeyF') this.useFillet();
       if (code === 'KeyG') this.useOil();
       if (code === 'KeyC') this.toggleFirstPerson();
@@ -1104,7 +1494,28 @@ export class Floor015WorldEngine {
     if (this.onGround && !this.ridingCage && this.isPlayCam() && !this.paused) {
       this.playerVel.y = 7.4;
       this.onGround = false;
-      this.dodgeTimer = 0.35;
+      this.dodgeTimer = 0.42;
+
+      // Perfect Dodge / Just-Evade check against any nearby monster in crimson attack windup!
+      for (let i = 0; i < this.monsters.length; i++) {
+        const m = this.monsters[i];
+        if (!m.alive || !m.isWindingUp) continue;
+        const dist = Math.hypot(m.pos.x - this.playerPos.x, m.pos.z - this.playerPos.z);
+        if (dist < m.def.attackRange + 2.8) {
+          m.isWindingUp = false;
+          m.windupTimer = 0;
+          m.atkTimer = 2.6;
+          this.attackTokenPool.releaseToken(m.idx);
+          this.counterBuffTimer = 3.0;
+          this.hitstopTimer = Math.max(this.hitstopTimer, 0.062);
+          this._triggerCameraShake(0.28, m.pos.x - this.playerPos.x, m.pos.z - this.playerPos.z);
+          this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.1, this.playerPos.z, 42, 0x7deaff, 1.2);
+          this.audio.playParryClash?.();
+          this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.35, this.playerPos.z, 'JUST EVADE! +35%', '#7deaff');
+          this.cb.onToast?.('⚡ 完美側閃（Just Evade）！觸發 3 秒反擊增傷 +35%！', 'skill');
+          break;
+        }
+      }
     }
   }
 
@@ -1165,10 +1576,10 @@ export class Floor015WorldEngine {
 
   setLightingMood(mood = 'afternoon') {
     const MOODS = {
-      afternoon: { zh: '午後晴空', dusk: 0.0, warn: 0.0, zenith: 0x0f499c, mid: 0x3194e8, horizon: 0xdeecfb, fog: 0x8bb4d6, sun: 0xfff2df, sunInt: 2.75, hemiSky: 0xdcecff, hemiGnd: 0xb8c2ba, hemiInt: 1.18, sunDir: [-0.56, 0.54, 0.42] },
-      dawn:      { zh: '晨曦薄霧', dusk: 0.42, warn: 0.0, zenith: 0x1a3366, mid: 0x6b84b8, horizon: 0xf0b58e, fog: 0xc29c8c, sun: 0xffcc96, sunInt: 2.05, hemiSky: 0xf4c7a8, hemiGnd: 0x767470, hemiInt: 1.02, sunDir: [-0.68, 0.26, -0.58] },
-      dusk:      { zh: '黃昏金雲', dusk: 1.0, warn: 0.0, zenith: 0x12183c, mid: 0x4f3d78, horizon: 0xe87448, fog: 0x52456b, sun: 0xff8d52, sunInt: 1.85, hemiSky: 0x7a96e0, hemiGnd: 0x3b354a, hemiInt: 0.96, sunDir: [0.58, 0.22, 0.72] },
-      warning:   { zh: '紅蓮警戒', dusk: 0.72, warn: 1.0, zenith: 0x24070e, mid: 0x56101e, horizon: 0x8a1524, fog: 0x52121d, sun: 0xff4c5e, sunInt: 1.85, hemiSky: 0xd9384a, hemiGnd: 0x35181f, hemiInt: 0.92, sunDir: [0.0, 0.36, -0.88] }
+      afternoon: { zh: '午後晴空', dusk: 0.0, warn: 0.0, zenith: 0x0f499c, mid: 0x3194e8, horizon: 0x9bc1df, fog: 0x94bad8, sun: 0xfff1dc, sunInt: 3.35, hemiSky: 0x9ec5ff, hemiGnd: 0x3b322c, hemiInt: 0.68, sunDir: [-0.62, 0.382, 0.684] },
+      dawn:      { zh: '晨曦薄霧', dusk: 0.42, warn: 0.0, zenith: 0x1a3366, mid: 0x6b84b8, horizon: 0xf0b58e, fog: 0xc29c8c, sun: 0xffcc96, sunInt: 2.85, hemiSky: 0xf4c7a8, hemiGnd: 0x4a403a, hemiInt: 0.58, sunDir: [-0.68, 0.258, -0.58] },
+      dusk:      { zh: '黃昏金雲', dusk: 1.0, warn: 0.0, zenith: 0x12183c, mid: 0x4f3d78, horizon: 0xe87448, fog: 0x52456b, sun: 0xff8d52, sunInt: 2.60, hemiSky: 0x7a96e0, hemiGnd: 0x2d2438, hemiInt: 0.52, sunDir: [0.58, 0.225, 0.72] },
+      warning:   { zh: '紅蓮警戒', dusk: 0.72, warn: 1.0, zenith: 0x24070e, mid: 0x56101e, horizon: 0x8a1524, fog: 0x52121d, sun: 0xff4c5e, sunInt: 2.55, hemiSky: 0xd9384a, hemiGnd: 0x281218, hemiInt: 0.52, sunDir: [0.0, 0.34, -0.88] }
     };
     const m = MOODS[mood] || MOODS.afternoon;
     this.lightingMood = mood;
@@ -1180,7 +1591,12 @@ export class Floor015WorldEngine {
     this.skyUniforms.uHorizon.value.setHex(m.horizon);
     this.skyUniforms.uSunCol.value.setHex(m.sun);
     this.skyUniforms.uSunDir.value.set(...m.sunDir).normalize();
-    this.scene.background.setHex(m.fog);
+    if (this.scene.background?.isColor) {
+      this.scene.background.setHex(m.fog);
+    } else {
+      this.scene.backgroundIntensity = mood === 'afternoon' ? 0.92 : (mood === 'dawn' ? 0.62 : 0.36);
+      if (this.skyMesh) this.skyMesh.visible = mood !== 'afternoon';
+    }
     this._moodFogColor.setHex(m.fog);
     this.scene.fog.color.setHex(m.fog);
     this.sun.color.setHex(m.sun);
@@ -1223,9 +1639,11 @@ export class Floor015WorldEngine {
   }
 
   equipWeapon(weaponId) {
+    if (!this.started) return;
     if (!WEAPONS[weaponId]) return;
     if (weaponId === 'falchion' && !this.state.hasFalchion) return;
     this.state.weaponId = weaponId;
+    this.state._weaponEquipped = true;
     for (const [id, mesh] of Object.entries(this.weaponMeshes)) {
       if (mesh) mesh.visible = id === weaponId;
     }
@@ -1383,33 +1801,85 @@ export class Floor015WorldEngine {
   }
 
   /* ==========================================================================
-   * REAL-TIME COMBAT (COMBOS, SWORD SKILLS, ARMOR BREAK, LOOT & POLYGON SHATTER)
+   * REAL-TIME COMBAT (v4.0 FOUR-STAGE FRAME STATE MACHINE, 120ms BUFFER,
+   * HITSTOP, DIRECTIONAL SHAKE, SAFE-ZONE HEX BARRIER, SWITCH! & ZERO-GC VFX)
    * ========================================================================== */
+  _triggerCameraShake(mag = 0.22, dx = 0, dz = 1) {
+    const len = Math.hypot(dx, dz) || 1;
+    this._shakeDir.set(dx / len, 0.35, dz / len);
+    this.shakeMag = Math.max(this.shakeMag, mag);
+    this.shakeTimer = Math.max(this.shakeTimer, 0.16);
+  }
+
   performAttack(isSkill = false) {
     if (!this.started || this.paused || this.ridingCage) return;
-    if (isSkill && this.skillCd > 0) return;
-    if (!isSkill && this.attackCd > 0) return;
+
+    // 120ms Input Buffer: queue attack if currently mid-swing or near end of cooldown!
+    if (this.combatPhase !== 'idle' || (isSkill && this.skillCd > 0) || (!isSkill && this.attackCd > 0)) {
+      if ((isSkill && this.skillCd <= 0.14) || (!isSkill && this.attackCd <= 0.14) || this.combatPhase === 'recovery' || this.combatPhase === 'post_motion_delay') {
+        this.bufferedInput = { isSkill, expiresAt: this.elapsed + 0.12 };
+      }
+      return;
+    }
+
+    // SAO Safe Zone Anti-Crime Code: swinging near green-name NPC triggers purple hexagonal barrier!
+    if (this.currentSurface.safe) {
+      for (let i = 0; i < this.npcs.length; i++) {
+        const n = this.npcs[i];
+        const d = Math.hypot(n.def.x - this.playerPos.x, n.def.z - this.playerPos.z);
+        if (d < 4.8 && Math.abs(n.y - this.playerPos.y) < 3.0) {
+          this.attackCd = 0.42;
+          this.attackAnim = 0.22;
+          if (this.hexBarrierMesh) {
+            this.hexBarrierMesh.position.set(n.def.x, n.y + 1.05, n.def.z);
+            this.hexBarrierMesh.visible = true;
+            this._hexBarrierTimer = 0.65;
+          }
+          this.vfxPool?.spawnSparks(n.def.x, n.y + 1.15, n.def.z, 26, 0xc084fc, 0.9);
+          this.audio.playSafeZoneBarrier?.();
+          this._triggerCameraShake(0.14, this.playerPos.x - n.def.x, this.playerPos.z - n.def.z);
+          this._spawnFloatingText(n.def.x, n.y + 2.35, n.def.z, 'SAFE ZONE · 防犯罪護盾', '#d8b4fe');
+          return;
+        }
+      }
+    }
 
     const wep = WEAPONS[this.state.weaponId] || WEAPONS.hammer;
     this.attackCd = wep.cooldown;
     if (isSkill) this.skillCd = 4.2;
-    this.attackAnim = isSkill ? 0.42 : 0.28;
+    this.attackAnim = isSkill ? 0.48 : 0.30;
     this.comboStep = (this.comboStep + 1) % 3;
 
-    // Show sword slash arc VFX
+    // Enter Four-Stage Frame State Machine (startup -> active -> post_motion_delay/recovery)
+    this.combatPhase = 'startup';
+    this.combatPhaseTimer = 0;
+    this._hitMonstersThisSwing.clear();
+    this.activeSkillSpec = {
+      isSkill,
+      wep,
+      startupSec: isSkill ? 0.08 : 0.045,
+      activeSec: isSkill ? 0.16 : 0.11,
+      recoverySec: isSkill ? 0.0 : 0.14,
+      postMotionDelaySec: isSkill ? 0.45 : 0.0,
+      lungeSpeed: isSkill ? 11.5 : 3.4
+    };
+
+    // Show dual-layer sword slash ribbon VFX
     this.slashArc.material.color.setHex(wep.trailHex);
-    this.slashArc.material.opacity = isSkill ? 0.92 : 0.62;
-    this.slashArc.scale.setScalar(isSkill ? 1.38 : 1.0);
+    this.slashArc.material.opacity = isSkill ? 0.96 : 0.68;
+    if (this.slashCore) this.slashCore.material.opacity = isSkill ? 0.88 : 0.48;
+    this.slashArc.scale.setScalar(isSkill ? 1.42 : 1.04);
     this.audio.playSlash(isSkill);
 
     if (isSkill) {
-      this.cb.onToast?.(`⚡ 劍技發動：${wep.skillName}！`, 'skill');
+      this.cb.onToast?.(`⚡ 劍技發動：${wep.skillName}！（硬直期按 Q 呼叫 Switch! 連攜）`, 'skill');
     }
 
-    // Soft Melee Target Assist: gently face nearest living monster within strike reach
+    // 7m Soft Melee Target Assist: smoothly face nearest living monster within strike reach
     let assistTarget = null;
-    let assistDist = wep.range + (isSkill ? 2.4 : 1.5);
-    for (const m of this.monsters) {
+    let assistDist = Math.max(7.0, wep.range + (isSkill ? 2.8 : 1.8));
+    for (let i = 0; i < this.monsters.length; i++) {
+      const m = this.monsters[i];
       if (!m.alive || !m.mesh.visible) continue;
       if (Math.abs(m.pos.y - this.playerPos.y) > 4.2) continue;
       const d = Math.hypot(m.pos.x - this.playerPos.x, m.pos.z - this.playerPos.z);
@@ -1421,30 +1891,54 @@ export class Floor015WorldEngine {
     if (assistTarget) {
       this.playerYaw = Math.atan2(assistTarget.pos.x - this.playerPos.x, assistTarget.pos.z - this.playerPos.z);
     }
+  }
 
-    // Check hits against all living monsters in range (zero per-attack Vector3 allocations)
+  /** Evaluates active-frame hit detection once per monster per swing (Zero-GC, Hitstop + Sparks + Clash Parry) */
+  _evaluateActiveSwingHits(spec) {
+    const { isSkill, wep } = spec;
     const fwd = this._tmpFwd.set(Math.sin(this.playerYaw), 0, Math.cos(this.playerYaw));
     let hitAny = false;
-    for (const m of this.monsters) {
-      if (!m.alive || !m.mesh.visible) continue;
+
+    for (let i = 0; i < this.monsters.length; i++) {
+      const m = this.monsters[i];
+      if (!m.alive || !m.mesh.visible || this._hitMonstersThisSwing.has(m.idx)) continue;
       const toM = this._tmpToM.subVectors(m.pos, this.playerPos);
       const dist = Math.hypot(toM.x, toM.z);
-      if (dist > wep.range + (isSkill ? 1.6 : 0.7)) continue;
+      if (dist > wep.range + (isSkill ? 1.8 : 0.85)) continue;
       const dot = dist > 0.1 ? (toM.x * fwd.x + toM.z * fwd.z) / dist : 1;
       if (dot < -0.15) continue;
 
+      this._hitMonstersThisSwing.add(m.idx);
       hitAny = true;
       let dmg = isSkill ? wep.skillDmg : wep.baseDmg;
       let note = '';
+      let isClashParry = false;
+
+      // Interrupting a monster's 0.55s crimson windup triggers a Clash Parry!
+      if (m.isWindingUp) {
+        isClashParry = true;
+        m.isWindingUp = false;
+        m.windupTimer = 0;
+        m.atkTimer = 2.8;
+        this.attackTokenPool.releaseToken(m.idx);
+        dmg = Math.round(dmg * 1.40);
+        note = '彈反破招!';
+      }
+
+      // Switch! or Perfect Dodge Counter flank multiplier (+35%)
+      if (this.switchBuffTimer > 0 || this.counterBuffTimer > 0) {
+        dmg = Math.round(dmg * 1.35);
+        if (!note) note = this.switchBuffTimer > 0 ? 'SWITCH ×1.35!' : '反擊!';
+      }
 
       // Physical Damage-Type vs Armor Shell Mechanics (canon!)
       if (m.def.armored) {
         dmg = Math.round(dmg * wep.shellBonus);
-        if (wep.dmgType === 'blunt') note = '破殼!';
-        else if (wep.dmgType === 'slash' && !wep.antiRust) note = '硬甲減傷';
+        if (wep.dmgType === 'blunt') note = note ? `${note} 破殼!` : '破殼!';
+        else if (wep.dmgType === 'slash' && !wep.antiRust && !isClashParry) note = '硬甲減傷';
       }
       // Sluice Armored Guard frontal dual-claw shield block!
-      if (m.def.shieldFront && !m.flushed && !isSkill) {
+      if (m.def.shieldFront && !m.flushed && !isSkill && !isClashParry) {
         const mobFwd = this._tmpMobFwd.set(Math.sin(m.mesh.rotation.y), 0, Math.cos(m.mesh.rotation.y));
         const invD = dist > 0.001 ? 1 / dist : 0;
         const facingPlayer = mobFwd.x * (-toM.x * invD) + mobFwd.z * (-toM.z * invD);
@@ -1457,9 +1951,23 @@ export class Floor015WorldEngine {
       if (this.state.durability < 25) dmg = Math.round(dmg * 0.72);
 
       m.hp -= dmg;
-      m.hitFlash = 0.22;
-      this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
-      this._spawnFloatingText(m.pos.x, m.pos.y + 2.2, m.pos.z, `${dmg} ${note}`.trim(), isSkill ? '#fde047' : '#ff8a80');
+      m.hitFlash = 0.24;
+
+      // Hitstop (48–68ms) + Directional Shake + Physical SoA Sparks!
+      const heavyImpact = isSkill || isClashParry || wep.dmgType === 'blunt';
+      this.hitstopTimer = Math.max(this.hitstopTimer, isClashParry ? 0.068 : (isSkill ? 0.058 : 0.032));
+      this._triggerCameraShake(isClashParry ? 0.32 : (isSkill ? 0.24 : 0.10), fwd.x, fwd.z);
+      const sparkHex = isClashParry ? 0xfde047 : (heavyImpact ? wep.trailHex : 0xffb347);
+      this.vfxPool?.spawnSparks(m.pos.x, m.pos.y + 1.15, m.pos.z, isClashParry ? 58 : (isSkill ? 36 : 18), sparkHex, isClashParry ? 1.35 : 1.0);
+
+      if (isClashParry) this.audio.playParryClash?.();
+      else this.audio.playHit(m.def.armored && wep.dmgType !== 'blunt');
+
+      this._spawnFloatingText(
+        m.pos.x, m.pos.y + 2.25, m.pos.z,
+        `${dmg} ${note}`.trim(),
+        isClashParry ? '#7deaff' : (isSkill ? '#fde047' : '#ff8a80')
+      );
 
       // Weapon salt-corrosion durability wear (1.20x in salty/wet zones without oil!)
       const salty = !this.currentSurface.safe;
@@ -1474,8 +1982,84 @@ export class Floor015WorldEngine {
     if (hitAny) this._emitHud();
   }
 
+  /**
+   * SAO Signature Ritual #11: Switch! Ally Phantom Follow-up (Key Q)
+   * Best triggered during Sword Skill `post_motion_delay` — cancels delay, unleashes 3 cyan afterimages,
+   * deals bonus stagger strike, and activates a 2.5s 1.35x flank damage window!
+   */
+  triggerSwitch() {
+    if (!this.started || this.paused || this.ridingCage) return;
+    if (this.switchCd > 0) {
+      this.cb.onToast?.(`⏱ Switch! 冷卻中（尚餘 ${this.switchCd.toFixed(1)} 秒）`, 'info');
+      return;
+    }
+    // Find nearest living monster within 14m
+    let target = null;
+    let bestD = 14.0;
+    for (let i = 0; i < this.monsters.length; i++) {
+      const m = this.monsters[i];
+      if (!m.alive || !m.mesh.visible) continue;
+      const d = Math.hypot(m.pos.x - this.playerPos.x, m.pos.z - this.playerPos.z);
+      if (d < bestD && Math.abs(m.pos.y - this.playerPos.y) < 5.0) {
+        bestD = d;
+        target = m;
+      }
+    }
+    if (!target) {
+      this.cb.onToast?.('⚡ 附近 14m 內無敵對目標可執行 Switch! 連攜。', 'info');
+      return;
+    }
+
+    const perfectWindow = this.combatPhase === 'post_motion_delay';
+    this.switchCd = 7.5;
+    this.switchBuffTimer = 2.5;
+    if (perfectWindow) {
+      // Cancel post-motion delay cleanly!
+      this.combatPhase = 'idle';
+      this.activeSkillSpec = null;
+      this.attackCd = 0;
+    }
+
+    // Spawn 3 cyan-white phantom afterimages streaking from player flank across target
+    for (let i = 0; i < this._switchPhantoms.length; i++) {
+      const ph = this._switchPhantoms[i];
+      const frac = 0.35 + i * 0.32;
+      const px = THREE.MathUtils.lerp(this.playerPos.x, target.pos.x, frac) + (i - 1) * 0.55;
+      const pz = THREE.MathUtils.lerp(this.playerPos.z, target.pos.z, frac) + (1 - i) * 0.45;
+      const py = getFloor15WalkableHeight(px, pz) + 0.85;
+      ph.mesh.position.set(px, py, pz);
+      ph.mesh.visible = true;
+      ph.life = ph.maxLife - i * 0.06;
+    }
+
+    const wep = WEAPONS[this.state.weaponId] || WEAPONS.hammer;
+    const bonusDmg = Math.round(wep.baseDmg * (perfectWindow ? 1.95 : 1.35));
+    target.hp -= bonusDmg;
+    target.hitFlash = 0.30;
+    target.isWindingUp = false;
+    target.windupTimer = 0;
+    this.attackTokenPool.releaseToken(target.idx);
+
+    this.hitstopTimer = Math.max(this.hitstopTimer, 0.055);
+    this._triggerCameraShake(0.24, target.pos.x - this.playerPos.x, target.pos.z - this.playerPos.z);
+    this.vfxPool?.spawnSparks(target.pos.x, target.pos.y + 1.2, target.pos.z, 46, 0x38bdf8, 1.25);
+    this.audio.playSwitchDash?.();
+    this._spawnFloatingText(target.pos.x, target.pos.y + 2.5, target.pos.z, `SWITCH! ${bonusDmg}`, '#7deaff');
+    this.cb.onToast?.(
+      perfectWindow
+        ? '⚔️ PERFECT SWITCH! 取消劍技硬直並觸發 2.5 秒側翼 1.35× 增傷窗！'
+        : '⚔️ SWITCH! 夥伴殘影突襲支援（2.5 秒側翼 1.35× 增傷）！',
+      'skill'
+    );
+    if (target.hp <= 0) this._killMonster(target);
+    this._emitHud();
+  }
+
   _killMonster(m) {
     m.alive = false;
+    m.isWindingUp = false;
+    m.windupTimer = 0;
+    this.attackTokenPool.releaseToken(m.idx);
     m.mesh.visible = false;
     m.respawnTimer = 42;
     this.audio.playShatter();
@@ -1949,10 +2533,81 @@ export class Floor015WorldEngine {
     this.attackCd = Math.max(0, this.attackCd - dt);
     this.skillCd = Math.max(0, this.skillCd - dt);
     this.dodgeTimer = Math.max(0, this.dodgeTimer - dt);
+    this.switchCd = Math.max(0, this.switchCd - dt);
+    this.switchBuffTimer = Math.max(0, this.switchBuffTimer - dt);
+    this.counterBuffTimer = Math.max(0, this.counterBuffTimer - dt);
+
+    // Advance Four-Stage Frame State Machine (startup -> active -> post_motion_delay/recovery -> idle)
+    let lungeSpeed = 0;
+    if (this.activeSkillSpec && this.combatPhase !== 'idle') {
+      this.combatPhaseTimer += dt;
+      const spec = this.activeSkillSpec;
+      if (this.combatPhase === 'startup' && this.combatPhaseTimer >= spec.startupSec) {
+        this.combatPhase = 'active';
+        this.combatPhaseTimer = 0;
+        this._evaluateActiveSwingHits(spec);
+      } else if (this.combatPhase === 'active') {
+        lungeSpeed = spec.lungeSpeed;
+        this._evaluateActiveSwingHits(spec);
+        if (this.combatPhaseTimer >= spec.activeSec) {
+          this.combatPhase = spec.postMotionDelaySec > 0 ? 'post_motion_delay' : 'recovery';
+          this.combatPhaseTimer = 0;
+        }
+      } else if (
+        (this.combatPhase === 'recovery' && this.combatPhaseTimer >= spec.recoverySec) ||
+        (this.combatPhase === 'post_motion_delay' && this.combatPhaseTimer >= spec.postMotionDelaySec)
+      ) {
+        this.combatPhase = 'idle';
+        this.activeSkillSpec = null;
+        this.combatPhaseTimer = 0;
+        // Consume 120ms buffered input immediately on recovery end!
+        if (this.bufferedInput && this.bufferedInput.expiresAt >= this.elapsed) {
+          const next = this.bufferedInput;
+          this.bufferedInput = null;
+          this.performAttack(next.isSkill);
+        }
+      }
+    } else if (this.bufferedInput && this.bufferedInput.expiresAt < this.elapsed) {
+      this.bufferedInput = null;
+    }
+
     if (this.attackAnim > 0) {
       this.attackAnim = Math.max(0, this.attackAnim - dt);
-      this.slashArc.material.opacity = Math.max(0, this.attackAnim * 2.1);
-      this.slashArc.rotation.z = (0.35 - this.attackAnim) * 9.0;
+      const op = Math.max(0, this.attackAnim * 2.1);
+      this.slashArc.material.opacity = op;
+      if (this.slashCore) this.slashCore.material.opacity = op * 0.85;
+      this.slashArc.rotation.z = (0.35 - this.attackAnim) * 9.5;
+    } else if (this.slashArc.material.opacity > 0) {
+      this.slashArc.material.opacity = 0;
+      if (this.slashCore) this.slashCore.material.opacity = 0;
+    }
+
+    // Animate Safe-Zone Purple Hex Barrier ripple
+    if (this._hexBarrierTimer > 0) {
+      this._hexBarrierTimer = Math.max(0, this._hexBarrierTimer - dt);
+      if (this.hexBarrierUniforms) {
+        this.hexBarrierUniforms.uTime.value = this.elapsed;
+        this.hexBarrierUniforms.uPulse.value = Math.min(1, this._hexBarrierTimer / 0.35);
+      }
+      if (this._hexBarrierTimer <= 0 && this.hexBarrierMesh) {
+        this.hexBarrierMesh.visible = false;
+      }
+    }
+
+    // Animate Switch! Ally Phantom Afterimages
+    if (this._switchPhantoms) {
+      for (let i = 0; i < this._switchPhantoms.length; i++) {
+        const ph = this._switchPhantoms[i];
+        if (ph.life > 0) {
+          ph.life -= dt;
+          if (ph.life <= 0) {
+            ph.mesh.visible = false;
+          } else {
+            ph.mesh.material.opacity = Math.min(0.72, (ph.life / ph.maxLife) * 0.72);
+            ph.mesh.position.y += dt * 0.65;
+          }
+        }
+      }
     }
 
     // Riding Animated Cableway Cage Across Fjord!
@@ -1983,10 +2638,11 @@ export class Floor015WorldEngine {
     if (this.keys['KeyA'] || this.keys['ArrowLeft']) ix -= 1;
     if (this.keys['KeyD'] || this.keys['ArrowRight']) ix += 1;
 
-    const surf = getFloor15Surface(this.playerPos.x, this.playerPos.z, this.playerPos.y, this.waterY);
+    const surf = getFloor15Surface(this.playerPos.x, this.playerPos.z, this.playerPos.y, this.waterY, this._surfaceScratch);
     // Check slime puddles from Reef-Mist Monitor (friction 0.22!)
     let effFriction = surf.friction;
-    for (const sl of this.slimePatches) {
+    for (let i = 0; i < this.slimePatches.length; i++) {
+      const sl = this.slimePatches[i];
       if (Math.hypot(this.playerPos.x - sl.x, this.playerPos.z - sl.z) < 3.6) {
         effFriction = 0.22;
         surf.surfaceZh = '礁霧蜥黏液地（friction 0.22！）';
@@ -1996,7 +2652,8 @@ export class Floor015WorldEngine {
     if (this.state.hasBoots && effFriction < 0.56) {
       effFriction = 0.56;
     }
-    this.currentSurface = { ...surf, effFriction };
+    surf.effFriction = effFriction;
+    this.currentSurface = surf;
 
     // Zone Banner on Zone Change
     if (surf.zone !== this.lastZoneId) {
@@ -2031,8 +2688,15 @@ export class Floor015WorldEngine {
     }
 
     const accel = 4.0 + effFriction * 16.0; // Low friction (0.24) = tangible slide momentum!
-    this.playerVel.x = THREE.MathUtils.lerp(this.playerVel.x, moveX * baseSpeed, Math.min(1, dt * accel));
-    this.playerVel.z = THREE.MathUtils.lerp(this.playerVel.z, moveZ * baseSpeed, Math.min(1, dt * accel));
+    if (lungeSpeed > 0.1) {
+      // Collision-safe Sword Skill Root-Motion Lunge (resolved against all colliders below!)
+      this.playerVel.x = Math.sin(this.playerYaw) * lungeSpeed;
+      this.playerVel.z = Math.cos(this.playerYaw) * lungeSpeed;
+    } else {
+      const delaySlow = this.combatPhase === 'post_motion_delay' ? 0.28 : 1.0;
+      this.playerVel.x = THREE.MathUtils.lerp(this.playerVel.x, moveX * baseSpeed * delaySlow, Math.min(1, dt * accel));
+      this.playerVel.z = THREE.MathUtils.lerp(this.playerVel.z, moveZ * baseSpeed * delaySlow, Math.min(1, dt * accel));
+    }
 
     // Apply horizontal motion with circular floor boundary & steep cliff guard
     let nx = this.playerPos.x + this.playerVel.x * dt;
@@ -2180,8 +2844,12 @@ export class Floor015WorldEngine {
 
       const distToP = Math.hypot(this.playerPos.x - m.pos.x, this.playerPos.z - m.pos.z);
       const yDiff = Math.abs(this.playerPos.y - m.pos.y);
+      const prevX = m.pos.x;
+      const prevZ = m.pos.z;
 
       if (m.distractedPos) {
+        this.attackTokenPool.releaseToken(m.idx);
+        m.isWindingUp = false;
         // Stealth decoy lured! Walk to decoy salt crust instead of attacking player
         const dx = m.distractedPos.x - m.pos.x, dz = m.distractedPos.z - m.pos.z;
         const d = Math.hypot(dx, dz);
@@ -2191,20 +2859,22 @@ export class Floor015WorldEngine {
           m.mesh.rotation.y = Math.atan2(dx, dz);
         }
       } else if (!this.currentSurface.safe && !this.onNiche && !this.ridingCage && distToP < m.def.aggroRange && yDiff < 5.0) {
-        // Chase & Attack Player
+        // Chase, Token-Gated Attack Telegraph & Flank Circling (v4.0 ZeroGcAttackTokenPool!)
         const dx = this.playerPos.x - m.pos.x, dz = this.playerPos.z - m.pos.z;
         m.mesh.rotation.y = Math.atan2(dx, dz);
-        if (distToP > m.def.attackRange) {
-          m.pos.x += (dx / distToP) * m.def.speed * dt;
-          m.pos.z += (dz / distToP) * m.def.speed * dt;
-        } else {
-          m.atkTimer -= dt;
-          if (m.atkTimer <= 0) {
-            m.atkTimer = 2.0;
-            if (this.dodgeTimer <= 0) {
+        if (m.isWindingUp) {
+          // 0.55s Crimson Telegraph Windup (dodge with Space for Just-Evade or strike to Clash Parry!)
+          m.windupTimer -= dt;
+          if (m.windupTimer <= 0) {
+            m.isWindingUp = false;
+            m.atkTimer = 2.1;
+            this.attackTokenPool.releaseToken(m.idx);
+            if (distToP <= m.def.attackRange + 1.4 && this.dodgeTimer <= 0) {
               const dmg = Math.max(18, Math.round(m.def.atk * (this.state.hasCoat ? 0.84 : 1.0)));
               this.state.hp = Math.max(0, this.state.hp - dmg);
               this.audio.playHit(false);
+              this._triggerCameraShake(0.24, -dx, -dz);
+              this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z, 20, 0xff4d6d, 0.9);
               this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.2, this.playerPos.z, `-${dmg}`, '#ff5268');
               if (m.def.waterJet && (!this._lastJetToast || this.elapsed - this._lastJetToast > 5.0)) {
                 this._lastJetToast = this.elapsed;
@@ -2218,6 +2888,20 @@ export class Floor015WorldEngine {
               }
               this._emitHud();
             }
+          }
+        } else if (distToP > m.def.attackRange) {
+          m.pos.x += (dx / distToP) * m.def.speed * dt;
+          m.pos.z += (dz / distToP) * m.def.speed * dt;
+        } else {
+          m.atkTimer -= dt;
+          if (m.atkTimer <= 0 && this.attackTokenPool.requestToken(m.idx)) {
+            m.isWindingUp = true;
+            m.windupTimer = 0.55; // 0.55s readable telegraph window!
+          } else {
+            // Waiting for Attack Token: strafe menacingly around player's flank!
+            const strafeSpd = m.def.speed * 0.52 * m.flankSign;
+            m.pos.x += (-dz / Math.max(0.1, distToP)) * strafeSpd * dt;
+            m.pos.z += (dx / Math.max(0.1, distToP)) * strafeSpd * dt;
           }
         }
         // Reef-Mist Monitor drops slippery brine slime puddle (friction 0.22!)
@@ -2233,6 +2917,8 @@ export class Floor015WorldEngine {
           }
         }
       } else {
+        this.attackTokenPool.releaseToken(m.idx);
+        m.isWindingUp = false;
         // Gentle idle patrol around home coordinate
         const ang = this.elapsed * 0.55 + m.home.x;
         const tx = m.home.x + Math.cos(ang) * 3.5;
@@ -2245,6 +2931,7 @@ export class Floor015WorldEngine {
           m.mesh.rotation.y = Math.atan2(dx, dz);
         }
       }
+      m.moveSpeed = dt > 1e-4 ? Math.hypot(m.pos.x - prevX, m.pos.z - prevZ) / dt : 0;
 
       // Keep ground monsters out of steel pillars, dam walls, each other, and player body!
       if (!m.def.flying) {
@@ -2267,14 +2954,29 @@ export class Floor015WorldEngine {
       }
 
       m.pos.y = getFloor15WalkableHeight(m.pos.x, m.pos.z);
-      m.mesh.position.copy(m.pos);
+      // Organic breathing + crimson attack telegraph recoil + hit-flash micro-stagger (Template 5)
+      if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
+      const breathe = Math.sin(this.elapsed * 3.1 + m.idx * 1.3) * 0.032;
+      const windupLift = m.isWindingUp ? (0.18 + Math.sin(this.elapsed * 38) * 0.05) : 0;
+      m.mesh.position.set(m.pos.x, m.pos.y + breathe + windupLift, m.pos.z);
+      const telegraphScale = m.isWindingUp ? (1.06 + Math.sin(this.elapsed * 34) * 0.04) : (m.hitFlash > 0 ? 0.94 : 1.0);
+      m.mesh.scale.setScalar(telegraphScale);
 
-      // Animate limbs/wings & HP bar billboard
-      if (m.mesh.userData.limbs) {
-        m.mesh.userData.limbs.forEach((l, i) => {
-          if (m.def.flying) l.rotation.z = (i === 0 ? 1 : -1) * Math.sin(this.elapsed * 9) * 0.55;
-          else l.rotation.x = Math.sin(this.elapsed * 6 + i) * 0.22;
-        });
+      // Velocity-coupled Alternating Tripod/Tetrapod Gait & Wing Flapping (zero sliding statues!)
+      const limbs = m.mesh.userData.limbs;
+      if (limbs) {
+        const gaitAmp = Math.min(1.0, m.moveSpeed / 3.0);
+        for (let i = 0; i < limbs.length; i++) {
+          const l = limbs[i];
+          if (m.def.flying) {
+            l.rotation.z = (i === 0 ? 1 : -1) * Math.sin(this.elapsed * 9.5 + m.idx) * 0.58;
+          } else {
+            const side = i % 2 === 0 ? 1 : -1;
+            const phase = this.elapsed * (8.5 + gaitAmp * 4.5) + Math.floor(i / 2) * Math.PI + (side > 0 ? 0 : Math.PI);
+            l.rotation.y = Math.sin(phase) * (0.04 + 0.28 * gaitAmp) * side;
+            l.rotation.x = Math.max(0, Math.cos(phase)) * (0.04 + 0.24 * gaitAmp) + (m.isWindingUp && i < 2 ? -0.45 : 0);
+          }
+        }
       }
       if (m.mesh.userData.hpWrap) {
         m.mesh.userData.hpWrap.lookAt(this.camera.position);
@@ -2367,6 +3069,11 @@ export class Floor015WorldEngine {
   }
 
   _spawnShatterBurst(pos) {
+    if (this.vfxPool) {
+      this.vfxPool.spawnShatter(pos.x, pos.y + 0.6, pos.z, 26);
+      this.vfxPool.spawnSparks(pos.x, pos.y + 1.0, pos.z, 24, 0x7deaff, 1.15);
+      return;
+    }
     for (let i = 0; i < 12; i++) {
       const shard = new THREE.Mesh(
         this._sharedShardGeo,
@@ -2434,6 +3141,18 @@ export class Floor015WorldEngine {
     // Frame-rate-independent smoothing (consistent feel on 60Hz, 120Hz & 144Hz monitors!)
     const alpha = 1 - Math.exp(-10.5 * dt);
     this.camera.position.lerp(this._tmpCamDesired, alpha);
+
+    // Directional Damped Camera Shake on Heavy Hit / Parry / Switch! (Zero-GC)
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      const decay = this.shakeTimer / 0.16;
+      const osc = Math.sin(this.elapsed * 68.0) * this.shakeMag * decay;
+      this.camera.position.x += this._shakeDir.x * osc;
+      this.camera.position.y += this._shakeDir.y * osc * 0.6;
+      this.camera.position.z += this._shakeDir.z * osc;
+      if (this.shakeTimer <= 0) this.shakeMag = 0;
+    }
+
     this.camera.lookAt(this._tmpTarget);
   }
 
@@ -2533,7 +3252,8 @@ export class Floor015WorldEngine {
   }
 
   _animate() {
-    requestAnimationFrame(() => this._animate());
+    if (this._disposed) return;
+    this._rafId = requestAnimationFrame(() => this._animate());
     if (document.hidden) {
       this.clock.getDelta(); // drain delta so tab-switch never causes a huge physics jump
       return;
@@ -2550,6 +3270,11 @@ export class Floor015WorldEngine {
     const rawDt = this.clock.getDelta();
     const dt = redrawOnly ? 0 : Math.min(0.05, rawDt);
     this.elapsed += dt;
+
+    // v4.0 Adaptive DRS Governor (smooth pixelRatio lock around 60 FPS)
+    if (!redrawOnly && this.started && this.drs) {
+      this.drs.tick(rawDt);
+    }
 
     // Lightweight rolling FPS telemetry + automatic Auto-LOD downshift if cinema mode drops <26fps
     if (rawDt > 0 && rawDt < 0.5) {
@@ -2574,32 +3299,49 @@ export class Floor015WorldEngine {
       }
     }
 
-    this._updateTideAndWeather(dt);
-    this._updatePlayer(dt);
-    this._updateMonstersAndWorld(dt);
+    // Hitstop freeze frames (45–68ms visceral impact pause while camera shake & VFX stay snappy!)
+    let simDt = dt;
+    if (this.hitstopTimer > 0 && !redrawOnly) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      simDt = dt * 0.08;
+    }
+
+    this._updateTideAndWeather(simDt);
+    this._updatePlayer(simDt);
+    this._updateMonstersAndWorld(simDt);
+    this.vfxPool?.update(dt, getFloor15WalkableHeight);
     this._updateCamera(dt);
+
+    // SAO Critical HP (<20%) pulsing crimson vignette + 420Hz lowpass acoustic tension!
+    const hpRatio = this.state.hp / Math.max(1, this.state.hpMax);
+    const isCriticalHp = this.started && hpRatio < 0.20;
+    if (this.postPipeline?.setDangerPulse) {
+      const pulse = isCriticalHp ? (0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(this.elapsed * 6.8), 2.0)) : 0.0;
+      this.postPipeline.setDangerPulse(pulse);
+    }
+    this.audio.setCriticalHpMode?.(isCriticalHp);
 
     // Update GPU-instanced biome wind shader, intertidal crabs, soaring seabirds & salt-spray mist (zero GC!)
     if (this.ecology) {
       const w = WEATHERS[this.weatherIdx];
-      this.ecology.update(dt, this.elapsed, this.waterY, w.wind, this.playerPos, this._fenFactor, this._surgeFactor);
+      this.ecology.update(simDt, this.elapsed, this.waterY, w.wind, this.playerPos, this._fenFactor, this._surgeFactor);
     }
 
     // Keep sky dome centered on camera & update Floor-041-style planar mirrorRT sea reflection (throttled ~20Hz)
     if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
     this._updateMirrorReflection();
 
-    // 2048x2048 Static-Cached PCFSoftShadowMap (only re-bakes when player moves >5m or mood/assets change -> ~50% faster!)
+    // 2048x2048 Static-Cached PCFSoftShadowMap (only re-bakes when player moves >3.5m or mood/assets change -> crisp & fast!)
     if (this.sun && this.sun.castShadow) {
       const moved = Math.hypot(this.playerPos.x - this._lastShadowX, this.playerPos.z - this._lastShadowZ);
-      if (this._shadowDirty || moved > 5.0) {
-        const snap = (2 * 104) / 2048;
+      if (this._shadowDirty || moved > 3.5) {
+        const snap = (2 * 124) / 2048;
         const sx = Math.round(this.playerPos.x / snap) * snap;
         const sz = Math.round(this.playerPos.z / snap) * snap;
         this.sun.target.position.set(sx, 12, sz);
         this.sun.target.updateMatrixWorld();
         const sd = this.skyUniforms.uSunDir.value;
-        this.sun.position.set(sx + sd.x * 195, Math.max(48, sd.y * 235), sz + sd.z * 195);
+        this.sun.position.set(sx + sd.x * 210, Math.max(54, sd.y * 230), sz + sd.z * 210);
         this._lastShadowX = this.playerPos.x;
         this._lastShadowZ = this.playerPos.z;
         this._shadowDirty = false;
@@ -2645,7 +3387,129 @@ export class Floor015WorldEngine {
     this._perfStats.textures = this.renderer.info.memory.textures;
     this._perfStats.programs = this.renderer.info.programs ? this.renderer.info.programs.length : 0;
     this._perfStats.dpr = this.renderer.getPixelRatio();
+    this._perfStats.drsScale = this.drs ? Number(this.drs.scale.toFixed(2)) : 1;
     this._perfStats.shadowMapSize = this.sun?.castShadow ? this.sun.shadow.mapSize.x : 0;
     this._perfStats.qualityMode = this.qualityMode;
+    this._perfStats.hasEnvironmentIBL = this._hasEnvIBL || Boolean(this.scene.environment);
+  }
+
+  /**
+   * v4.0 Deterministic QA Verification Rig (`window.__QA_RIG__`):
+   * Supports golden camera presets, mathematical downward grounding raycast audit,
+   * diagnostic clay/albedo pass, and live engine telemetry.
+   */
+  _attachQaRig() {
+    if (typeof window === 'undefined') return;
+    const presets = {
+      hero_spawn:     { pos: [-114, 37.5, 16],  lookAt: [-68, 35.5, 8] },
+      ground_contact: { pos: [-96, 33.4, 3.5],  lookAt: [-104, 32.6, 2.0] },
+      boss_vista:     { pos: [14, 15.5, -138],  lookAt: [0, 10.5, -174] },
+      hud_ring_menu:  { pos: [-82, 42.0, -28],  lookAt: [-78, 36.0, 26] },
+      crustflat_tide: { pos: [-26, 8.5, 24],    lookAt: [0, 4.0, 52] }
+    };
+    const raycaster = new THREE.Raycaster();
+    const downDir = new THREE.Vector3(0, -1, 0);
+    const box = new THREE.Box3();
+    const origin = new THREE.Vector3();
+    const diagClayMat = new THREE.MeshStandardMaterial({ color: 0xc8c8c8, roughness: 0.82, metalness: 0.04 });
+
+    const renderFrames = (count = 8) => {
+      for (let i = 0; i < count; i++) {
+        this._updateMirrorReflection();
+        if (this.useCinemaPipeline && this.postPipeline) this.postPipeline.render();
+        else this.renderer.render(this.scene, this.camera);
+      }
+    };
+
+    window.__QA_RIG__ = {
+      ready: true,
+      presets: Object.keys(presets),
+      teleportAndSettle: (id) => {
+        const p = presets[id] || presets.hero_spawn;
+        this.started = true;
+        this.camMode = 'orbit';
+        this.orbit.enabled = false;
+        this.camera.position.set(p.pos[0], p.pos[1], p.pos[2]);
+        this.camera.lookAt(p.lookAt[0], p.lookAt[1], p.lookAt[2]);
+        this.camera.updateMatrixWorld(true);
+        this._shadowDirty = true;
+        this._priorCamMat.makeScale(0, 0, 0);
+        renderFrames(8);
+        return { preset: id, pos: p.pos, lookAt: p.lookAt };
+      },
+      auditGroundingRayCasts: () => {
+        const violations = [];
+        const groundMeshes = [this.terrainMesh].filter(Boolean);
+        const checkRoot = (obj, label, maxSink = -0.35) => {
+          if (!obj || !obj.visible) return;
+          box.setFromObject(obj);
+          if (box.isEmpty()) return;
+          const cx = (box.min.x + box.max.x) * 0.5;
+          const cz = (box.min.z + box.max.z) * 0.5;
+          const expectedY = getFloor15WalkableHeight(cx, cz);
+          origin.set(cx, box.min.y + 1.5, cz);
+          raycaster.set(origin, downDir);
+          const hits = raycaster.intersectObjects(groundMeshes, true);
+          const groundY = hits.length > 0 ? Math.max(hits[0].point.y, expectedY) : expectedY;
+          const gap = box.min.y - groundY;
+          if (gap > 0.08 || gap < maxSink) {
+            violations.push({
+              name: label,
+              gapMeters: Number(gap.toFixed(3)),
+              x: Number(cx.toFixed(1)),
+              z: Number(cz.toFixed(1))
+            });
+          }
+        };
+        for (let i = 0; i < this.npcs.length; i++) {
+          checkRoot(this.npcs[i].mesh, `npc_${this.npcs[i].def.id}`, -0.18);
+        }
+        for (let i = 0; i < this.monsters.length; i++) {
+          const m = this.monsters[i];
+          if (m.alive && !m.def.flying) checkRoot(m.mesh, `mob_${m.def.id}_${m.idx}`, -0.22);
+        }
+        const roots = this.animRefs?.qaAuditRoots || [];
+        for (let i = 0; i < roots.length; i++) {
+          checkRoot(roots[i], roots[i].name || `arch_${i}`, -0.45);
+        }
+        return violations;
+      },
+      setDiagnosticAlbedoMode: (enabled) => {
+        this.scene.overrideMaterial = enabled ? diagClayMat : null;
+        renderFrames(2);
+      },
+      getTelemetry: () => ({
+        drawCalls: this._perfStats.drawCalls,
+        mainDrawCalls: this._perfStats.mainDrawCalls,
+        triangles: this._perfStats.triangles,
+        geometries: this._perfStats.geometries,
+        textures: this._perfStats.textures,
+        hasEnvironmentIBL: this._hasEnvIBL || Boolean(this.scene.environment),
+        fps: this.currentFps,
+        qualityMode: this.qualityMode,
+        drsScale: this.drs ? Number(this.drs.scale.toFixed(2)) : 1,
+        attackTokensInUse: this.attackTokenPool.countActive()
+      })
+    };
+  }
+
+  /** Clean GPU, audio & RAF resource teardown (v4.0 §0.4 #14 zero-leak compliance) */
+  dispose() {
+    this._disposed = true;
+    if (this._rafId) cancelAnimationFrame(this._rafId);
+    this.audio?.stopBgm?.();
+    this.audio?.ctx?.close?.().catch?.(() => {});
+    this.postPipeline?.dispose?.();
+    this.mirrorRT?.dispose?.();
+    this._envRT?.dispose?.();
+    this.vfxPool?.dispose?.();
+    this.scene.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        const ms = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (let i = 0; i < ms.length; i++) ms[i]?.dispose?.();
+      }
+    });
+    this.renderer.dispose();
   }
 }

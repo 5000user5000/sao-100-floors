@@ -374,7 +374,7 @@ export async function loadSharedGlb(filename, { targetHeight = 1.74, role = 'pla
         let nativeRightHandBone = null;
         model.traverse((n) => {
           if (n.isSkinnedMesh) hasNativeSkin = true;
-          if (n.isBone && !nativeRightHandBone && /righthand|hand_r|r_hand|mixamorigrighthand/i.test(n.name)) {
+          if (n.isBone && !nativeRightHandBone && /righthand|hand_r|r_hand|mixamorigrighthand|^hand\.?r$/i.test(n.name)) {
             nativeRightHandBone = n;
           }
         });

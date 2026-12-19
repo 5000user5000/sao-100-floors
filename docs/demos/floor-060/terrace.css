@@ -1,0 +1,243 @@
+html.walking{overflow:hidden}
+#walk{font-size:15px;background:#e1f2ed;border-color:#a7d2c8;color:#245761;letter-spacing:.06em}
+#terrace{margin:0;padding:0;width:100%;height:100dvh;max-height:none;max-width:none;border:0;border-radius:0;overflow:hidden;overscroll-behavior:none}
+.air{position:relative;width:100%;height:100%;isolation:isolate;color:#244959;--gap:clamp(10px,2vw,27px)}
+.air canvas,.air .rain{position:absolute;width:100%;height:100%;inset:0;touch-action:none;outline:none}
+.air .rain{pointer-events:none}
+.wet .rain{background:repeating-linear-gradient(105deg,#eeeeff44 0 1px,transparent 1px 9px) center/100% 100%;mask:repeating-linear-gradient(167deg,#0004 0 6px,transparent 7px 31px)}
+.air .over,.air .routes,.air .angles,.air .compass,.air #walkMessage,.air #quiet,.air aside{position:absolute}
+.air .over,.air .tools,.air .routes,.air .angles,.air .compass,.air aside div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.air .over{inset:var(--gap) var(--gap) auto;justify-content:space-between;pointer-events:none}
+.air .tools{pointer-events:auto}
+.air .tag,.air button,.air #walkMessage,.air aside{background:#fffef6f2;border:1px solid #edf6f3aa;box-shadow:0 3px 18px #12283526;border-radius:16px}
+.air button{font-size:15px;padding:8px 15px;touch-action:none;min-height:44px}
+.air button:disabled{opacity:.77}
+.air button:hover:enabled{background:#d2ecdf}
+.air [aria-pressed=true],.air button[data-walk=accept]:enabled{background:#236477;color:#fff}
+.air button[aria-pressed=true]:hover,.air button[data-walk=accept]:hover:enabled{background:#245560}
+.air .tag{padding:9px 18px}
+.air b{font:700 21px serif;letter-spacing:.14em}
+.air small{display:block;font-size:13px}
+.air .compass{bottom:var(--gap);left:50%;transform:translateX(-50%);width:max-content}
+.air .compass button{user-select:none;-webkit-user-select:none;cursor:grab}
+.air .angles{bottom:var(--gap);left:var(--gap)}
+.air .routes{right:var(--gap);top:50%;transform:translateY(-50%);flex-direction:column;align-items:stretch}
+.air #walkMessage{left:50%;bottom:calc(var(--gap) + 61px);margin:0;transform:translateX(-50%);width:max-content;max-width:93%;font-size:14px;letter-spacing:.04em;background:#183447dc;border:0;color:white;padding:6px 15px;text-align:center}
+.air #quiet{right:var(--gap);bottom:var(--gap);font-size:20px;padding:5px 13px}
+.still .air>:not(canvas,.rain,#quiet){display:none}
+.air aside{z-index:2;top:calc(var(--gap) + 68px);right:var(--gap);width:min(326px,94%);padding:17px;max-height:calc(100% - 97px);overflow-y:auto;background:#fffcf4}
+.air aside button{background:#e4efec;box-shadow:none;font-size:14px;padding:6px 10px}
+.air aside div{margin-top:9px}.air aside small{margin:12px 0}.air aside span{display:block;font-size:13px;margin-top:4px}.air aside p{font-weight:bold;border-top:1px solid #bad4d2;padding-top:11px}
+/* 圖紙旁保留獨立取景區，拆成上下或左右兩欄。觸控放開即還原，不覆蓋剖面。 */
+#terrace #sills button{transform:translate(-50%,-50%)}
+#terrace button[data-walk]{transition:none;transform:none;-webkit-tap-highlight-color:transparent}
+#terrace button[data-walk]:active{box-shadow:inset 0 0 0 2px #e3b355}
+#terrace button[data-walk]:focus-visible{outline:3px solid #f5bf51;outline-offset:2px}
+#terrace .air:has(#drawing:not([hidden])){--rail:clamp(260px,26%,334px);background:#f5f5e9}
+#terrace .air:has(#drawing:not([hidden]))>:not(canvas,.rain,#drawing){display:none}
+#terrace .air:has(#drawing:not([hidden])) :is(canvas,.rain){width:calc(100% - var(--rail));right:auto}
+#terrace .air #drawing{top:0;bottom:0;right:0;border-radius:0;border:0;border-left:1px solid #adc9c8;max-height:100%;width:var(--rail);margin:0;padding:clamp(12px,2vw,25px);background:linear-gradient(148deg,#f8f8ea,#fffef8 35%,#eaf6f1);box-shadow:none}
+#terrace #drawing strong{font-family:serif;font-size:20px;letter-spacing:.13em}
+#terrace #drawing div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}
+#terrace #drawing button{background:#f8f9ee;border:1px solid #bad6d0;padding:6px 3px;font-size:14px;min-height:43px;white-space:nowrap}
+#terrace #drawing [data-walk=done],#terrace #drawing [data-walk=accept]:enabled{background:#185671;color:#fff}
+#terrace #drawing [data-walk=done]{width:100%;letter-spacing:.18em}
+#terrace #drawing #lot{min-height:1.5em}
+@media(max-height:495px) and (min-width:510px){
+ #terrace .air:has(#drawing:not([hidden])){--rail:clamp(225px,32%,280px)}
+ #terrace .air #drawing{padding:9px 12px}
+ #terrace #drawing strong{font-size:17px}
+ #terrace #drawing button{min-height:38px;font-size:12px}
+ #terrace #drawing p,#terrace #drawing div,#terrace #drawing small{font-size:12px;margin:6px 0;padding-top:3px}
+ #terrace #drawing #baseTime{font-size:12px}
+}
+@media(max-width:680px) and (min-height:496px),(max-width:509px){
+ #terrace .air:has(#drawing:not([hidden])){--rail:min(246px,47dvh)}
+ #terrace .air:has(#drawing:not([hidden])) :is(canvas,.rain){height:calc(100% - var(--rail));width:100%;bottom:auto}
+ #terrace .air #drawing{inset:auto 0 0;width:100%;height:var(--rail);border-left:0;border-top:1px solid #b8cfbe;padding:10px 13px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 7px}
+ #terrace .air #drawing[hidden]{display:none}
+ #terrace #drawing strong{font-size:16px}
+ #terrace #drawing span{font-size:12px;text-align:right}
+ #terrace #drawing p,#terrace #drawing div,#terrace #drawing small,#terrace #drawing [data-walk=done]{grid-column:1/-1;font-size:13px;margin:0;padding-top:1px;border-top:none}
+ #terrace #drawing button{min-height:40px}
+}
+#terrace button[data-walk=quiet]{transition:none;transform:none;-webkit-tap-highlight-color:transparent}
+#terrace button[data-walk=quiet]:active{outline:2px solid #f4c56a}
+#sills button{position:absolute;transform:translate(-50%,-50%);border-radius:22px;background:#fffdf2ed;min-height:36px;font-size:13px;color:#225569;padding:5px 10px;white-space:nowrap;border:1px solid #64a098}
+#sills button::before{content:"";display:inline-block;margin-right:5px;width:6px;height:6px;border-radius:100%;background:#3c8c82;vertical-align:middle}
+#sills button:hover{background:#cce8e6}
+@media(max-width:600px),(max-height:450px){#sills button{min-height:32px;padding:3px 6px;font-size:12px}}
+/* 可讀的取景控制。依裝置保留同樣的動作，不必打開第二層選單。 */
+header #walk{margin-left:auto;white-space:nowrap;border:1px solid #96b9bd;border-radius:40px;font-size:14px;padding:7px 15px;background:#e4f3ec}
+@media(max-width:940px){header{flex-wrap:wrap}header #walk{font-size:13px;padding:6px 10px}header nav{margin-left:auto}}
+@media(max-width:760px){header nav{margin:0;width:100%}header #walk{font-size:12px;letter-spacing:0;padding:4px 9px;min-height:40px}}
+#terrace .air{--sea-glass:#113e54d9;--rim:#eff5e6c9;--paper:#fcfbefe8;--air-shadow:0 3px 15px #122e4033;--gap:clamp(10px,1.6vw,23px)}
+.air :is(.angles,.tools,.routes){background:var(--sea-glass);border:1px solid var(--rim);padding:3px;gap:1px;border-radius:26px;box-shadow:var(--air-shadow);flex-wrap:nowrap;align-items:center}
+.air :is(.angles,.tools,.routes) button{background:none;border:0;color:#fffdf1;padding:5px 12px;white-space:nowrap;font-size:14px;min-height:40px;min-width:44px;border-radius:21px;box-shadow:none}
+#terrace :is(.angles,.tools,.routes) button:is(:hover:enabled,[aria-pressed=true]){background:#fcfaeb;color:#124458}
+#terrace .air .angles [data-walk=quay]{color:#193e47;background:#fae4ad}
+#terrace .air button[data-walk=beacon]{color:#ffdf96;font-variant-numeric:tabular-nums}
+#terrace .air button[data-walk=beacon]:hover:enabled{color:#194751}
+.air .tag{background:var(--paper);display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:1px 10px;padding:8px 16px;border:1px solid var(--rim);border-radius:18px;box-shadow:var(--air-shadow)}
+.air .tag b{font-size:19px;line-height:1.36}
+.air .tag small{font-size:12px;grid-column:1/-1;line-height:1.4}
+#windRose{display:flex;align-items:center;justify-content:end;gap:6px;font-size:12px;color:#1c5f69;line-height:1}
+#windRose:before{content:"";display:block;width:11px;height:19px;background:linear-gradient(to bottom,#b07d33 49%,#37766d 50%);clip-path:polygon(50% 0,100% 51%,50% 100%,0 51%);transform:rotate(var(--turn))}
+.air .routes{inset:auto calc(var(--gap) + 57px) var(--gap) auto;flex-direction:row;transform:none}
+.air .angles{inset:auto auto var(--gap) calc(var(--gap) + 151px)}
+#terrace .air #quiet{bottom:var(--gap);right:var(--gap);aspect-ratio:1;width:46px;min-height:46px;padding:0;border-radius:50%;color:#fff;border:1px solid var(--rim);background:var(--sea-glass);font-size:21px}
+#terrace.still .air #quiet{width:37px;min-height:37px;font-size:18px;background:#103c509e}
+.air #walkMessage{pointer-events:auto;inset:auto auto calc(var(--gap) + 61px) 50%;transform:translateX(-50%);font-size:13px;line-height:1.5;border-radius:19px;background:#0f3046c9}
+.air .compass{inset:auto auto var(--gap) var(--gap);transform:none;width:137px;height:137px;box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:50%;border:1px solid var(--rim);background:radial-gradient(circle,#fff1c9 0 10%,#265d6cba 11% 18%,#143f53a3 19% 53%,#10394fbe 54%);box-shadow:inset 0 0 0 5px #ffffff15,var(--air-shadow)}
+.air .compass button{position:absolute;display:grid;place-items:center;min-width:0;min-height:0;padding:0;color:transparent;overflow:hidden;font-size:0;line-height:0;background:none;border:0;border-radius:50%;width:34%;height:34%;box-shadow:none}
+.air .compass [data-walk=up]{inset:0 auto auto 33%}
+.air .compass [data-walk=down]{inset:auto auto 0 33%}
+.air .compass [data-walk=left]{inset:33% auto auto 0}
+.air .compass [data-walk=right]{inset:33% 0 auto auto}
+.air .compass button:after{display:block;position:absolute;content:"";width:13px;height:13px;color:white;border:0 solid currentColor;border-width:3px 3px 0 0;transform:rotate(-45deg)}
+.air .compass [data-walk=left]:after{transform:rotate(-135deg)}
+.air .compass [data-walk=right]:after{transform:rotate(45deg)}
+.air .compass [data-walk=down]:after{transform:rotate(135deg)}
+#terrace .air .compass button:hover:enabled{background:#ffffff16}
+#terrace .air .compass button:active{background:#234757a8}
+#terrace .air .compass button:focus-visible:after,#terrace .air .compass button:active:after{color:#ffda78}
+@media(max-width:1019px){
+ .air :is(.tools,.routes,.angles) button{font-size:13px;padding:3px 8px;min-height:38px}
+ .air .compass{width:114px;height:114px}
+ .air .angles{left:auto;right:calc(var(--gap) + 55px);bottom:calc(var(--gap) + 49px)}
+ .air .routes{right:calc(var(--gap) + 55px)}
+ .air #walkMessage{bottom:calc(var(--gap) + 122px)}
+}
+@media(max-height:495px) and (min-width:510px){
+ .air .tag{width:auto;gap:1px 13px;padding:5px 10px}
+ .air .tag b{font-size:15px}
+ .air .tag small{font-size:11px}
+ .air :is(.tools,.routes,.angles) button{min-height:35px;font-size:12px;padding:2px 7px}
+ .air .angles{left:auto;bottom:calc(var(--gap) + 46px);right:calc(var(--gap) + 51px)}
+ .air .routes{bottom:var(--gap);right:calc(var(--gap) + 51px)}
+ .air #walkMessage{inset:calc(var(--gap) + 57px) auto auto var(--gap);font-size:12px;transform:none;padding:5px 11px}
+ .air .compass{width:111px;height:111px}
+ #terrace .air #quiet{width:42px;min-height:42px}
+}
+@media(max-height:495px) and (min-width:510px) and (max-width:632px){
+ .air :is(.tools,.routes,.angles) button{min-width:36px;font-size:12px;padding:3px 5px}
+ .air .tag small{font-size:10px}
+ .air .compass{width:105px;height:105px}
+}
+@media(max-width:680px) and (min-height:496px),(max-width:509px){
+ .air .tag{padding:5px 11px;width:100%;grid-template-columns:auto 1fr auto;align-items:center;gap:7px;border-radius:18px}
+ .air .tag b{white-space:nowrap;letter-spacing:.035em;font-size:15px}
+ .air .tag small{grid-column:2;grid-row:1;text-align:center;font-size:11px}
+ .air .tag #windRose{grid-column:3;grid-row:1;font-size:11px}
+ .air .tools button{padding:3px 8px;min-width:42px;min-height:36px;font-size:13px}
+ .air .routes{right:var(--gap);left:calc(var(--gap) + 122px);bottom:var(--gap);display:grid;grid-template-columns:1fr 1fr 1.25fr;border-radius:17px;gap:1px}
+ .air .angles{left:calc(var(--gap) + 122px);right:var(--gap);bottom:calc(var(--gap) + 92px)}
+ .air :is(.angles,.routes) button{min-width:0;flex:1;padding:0;letter-spacing:0;min-height:39px;font-size:12px}
+ .air .routes button{min-height:39px;border-radius:12px}
+ .air .angles button{min-height:37px}
+ #terrace .air button[data-walk=beacon]{font-size:11px}
+ .air #walkMessage{bottom:calc(var(--gap) + 146px);padding:4px 10px;font-size:12px;max-width:calc(100% - 16px)}
+ .air .compass{width:114px;height:114px;bottom:calc(var(--gap) + 8px)}
+ #terrace .air #quiet{top:calc(var(--gap) + 39px);bottom:auto;right:var(--gap);min-height:43px;width:43px}
+ #terrace.still .air #quiet{top:auto;bottom:var(--gap)}
+}
+@media(max-width:344px){
+ .air .tag small{font-size:10px}.air .tag{gap:4px}
+ .air .compass{width:108px;height:108px}
+ .air :is(.angles,.routes){left:calc(var(--gap) + 113px)}
+ .air :is(.angles,.routes) button{font-size:11px}
+ .air .tools button{min-width:39px;padding:3px 7px}
+}
+@media(hover:none){
+ #terrace .air :is(.angles,.routes,.tools) button:hover:enabled:not([aria-pressed=true]):not([data-walk=quay]){color:white;background:none}
+ #terrace .air .compass button:hover:enabled:not([aria-pressed=true]){background:none}
+}
+#terrace.still .air>:not(canvas,.rain,#quiet){display:none}
+#terrace .air:has(#drawing:not([hidden]))>:not(canvas,.rain,#drawing){display:none}
+@media(max-height:495px) and (min-width:510px){
+ .air:has(#sills:not([hidden])) #walkMessage{display:none}
+ .air:has(#sills:not([hidden])) #sills button{padding:3px 5px;min-height:32px}
+}
+@media(max-width:680px) and (min-height:496px),(max-width:509px){
+ .air .over{gap:5px}
+ .air .tag{min-height:32px}
+ #terrace.still .air #quiet{top:calc(var(--gap) + 39px);bottom:auto;min-height:43px;width:43px}
+}
+
+#sills .sillTrace{position:absolute;transform-origin:left center;height:1.5px;background:#fff9da;box-shadow:0 0 0 1px #15515785;pointer-events:none}
+#sills .sillTrace::before{content:"";position:absolute;left:-4px;top:-4px;width:6px;height:6px;border:2px solid #fff9da;border-radius:50%;background:#134b52;box-shadow:0 0 0 1px #12414a9c}
+#sills .sillTrace[hidden]{display:none}
+
+/* 一層工具列。收起的是六個固定視點，保留步行、環視、切換人稱與返回。 */
+#terrace .tools [data-walk=fold]{color:#fff1bf}
+#terrace .tools [data-walk=fold]:is(:hover,[aria-expanded=false]){color:#21444e;background:#ffefc9}
+#terrace.folded .air .routes{display:none}
+#terrace .air button:focus-visible{outline:3px solid #e4b756;outline-offset:2px}
+@media(min-width:720px) and (max-width:1019px),(min-width:720px) and (max-height:495px){
+  .air .angles{inset:auto auto var(--gap) calc(var(--gap) + 127px)}
+  .air :is(.angles,.routes) button{min-height:42px;min-width:44px;padding:3px 7px;font-size:13px}
+  .air :is(.angles,.routes){padding:2px}
+  #terrace .air #quiet{width:44px;min-height:44px}
+  #terrace .air #knock:has([data-walk=latch]:not([hidden])){bottom:calc(var(--gap) + 57px)}
+}
+@media(max-width:719px) and (min-width:510px){
+  .air .tools button{padding:3px 6px}
+  #terrace.folded .air .angles{bottom:var(--gap)}
+}
+@media(max-width:680px) and (min-height:496px),(max-width:509px){
+  .air .tools{justify-content:space-between;max-width:calc(100% - 49px);min-height:44px;padding:2px}
+  .air .tools button{padding:3px 6px;font-size:13px;min-width:41px;min-height:38px}
+  #terrace.folded .air .angles{bottom:var(--gap)}
+  #terrace.folded .air .angles button{min-height:44px}
+  #terrace.folded .air #walkMessage{left:calc(var(--gap) + 122px);right:var(--gap);bottom:calc(var(--gap) + 60px);max-width:none;width:auto;transform:none;text-align:center;font-size:12px}
+  #terrace.folded .air #knock{bottom:calc(var(--gap) + 63px);left:auto;right:var(--gap);transform:none}
+  #terrace.folded #knock button{padding-inline:10px}
+}
+@media(max-width:344px){
+  .air .tools button{min-width:36px;font-size:12px;padding:3px 4px}
+  #terrace.folded .air #walkMessage{left:calc(var(--gap) + 113px)}
+  #terrace.folded #knock button{padding-inline:7px}
+}
+@media(hover:none){
+  #terrace .tools [data-walk=fold][aria-expanded=false]:hover:enabled{color:#21444e;background:#ffefc9}
+}
+
+/* 市集、視角和自宅均能直接操作。折起固定視點後仍有完整步行區。
+   避開地圖、對話、設計、委託等另有焦點的狀態。 */
+.air .viewStrip{display:contents}
+@media(min-width:354px) and (max-width:680px) and (min-height:496px),
+      (min-width:354px) and (max-width:509px) and (max-height:495px){
+  #terrace .air{--gap:clamp(7px,2vw,10px)}
+  .air .tools{min-height:45px;padding:1px;gap:0}
+  .air .tools button{min-height:44px;padding:1px 5px;min-width:44px}
+  #terrace .air #quiet,#terrace.still .air #quiet{min-height:45px;width:45px}
+  .air .compass{bottom:var(--gap)}
+  :where(#terrace:not(.folded,.still,.onOrder,.at-desk,.onRide,[hidden]))
+  .air:where(:not([inert]):has(canvas[data-stage="3"])) .viewStrip{
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:44px 44px;row-gap:2px;
+    position:absolute;left:calc(var(--gap) + 119px);right:var(--gap);bottom:var(--gap);
+    padding:2px;border:1px solid var(--rim);border-radius:16px;
+    background:linear-gradient(transparent calc(50% - .5px),#d2eeed61 50%,transparent calc(50% + .5px)),var(--sea-glass);
+    box-shadow:var(--air-shadow)
+  }
+  :where(#terrace:not(.folded,.still,.onOrder,.at-desk,.onRide))
+  .air:where(:not([inert]):has(canvas[data-stage="3"])) .viewStrip :is(.routes,.angles){
+    display:contents;position:static
+  }
+  .air:where(:has(canvas[data-stage="3"])) .viewStrip [data-walk=beacon]{grid-column:5;grid-row:2;line-height:1.2;white-space:normal;text-wrap:balance}
+  .air:where(:has(canvas[data-stage="3"])) .viewStrip :is(.routes,.angles) button{min-height:44px;border-radius:12px;padding:0}
+  #terrace:where(:not(.folded,.onOrder,.onRide)) .air:where(:has(canvas[data-stage="3"])) #walkMessage{
+    bottom:calc(var(--gap) + 103px);left:calc(var(--gap) + 119px);right:var(--gap);width:auto;
+    transform:none;padding:4px 7px;line-height:1.4;font-size:12px;text-align:center;text-wrap:balance
+  }
+  #terrace .air #walkMessage>span{display:block;line-height:0;font-size:0}
+  #terrace:where(:not(.folded,.onOrder,.onRide)) .air:where(:has(canvas[data-stage="3"])) #knock{
+    bottom:calc(var(--gap) + 103px);left:auto;right:var(--gap);transform:none;max-width:calc(100% - var(--gap)*2 - 119px)
+  }
+  #terrace .air #knock button{min-height:44px;padding-inline:8px}
+}
+@media(min-width:720px) and (max-width:1019px),(min-width:720px) and (max-height:495px){
+  .air :is(.angles,.routes,.tools) button{min-height:44px;min-width:44px}
+  .air .tools{padding:1px}
+  #terrace .air #knock button{min-height:44px}
+}

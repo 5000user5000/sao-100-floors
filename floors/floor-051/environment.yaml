@@ -1,0 +1,61 @@
+# 第 51 層全感官環境規格（Floor 51 Sensory Environment Spec）
+# 本層是上下半塔之間的氣壓平衡層（巨型通風井）：下降氣流、鋼索簾幕、鏽霧分層構成反飛行物理
+# 聲音是本層的情報系統：鋼構傳聲、巡邏信號編碼與 50 層阿爾格特開市鐘同調，安靜是預警
+floor: 51
+zone_id: "floor-051-iron-scaffold"
+zone_name: "鐵幕鷹架（未完工維修夾層）"
+human_curator: "SmileBear (@billcheng749)"
+ai_assisted: true
+ai_role: "人類層主定環境物理（氣壓平衡、反飛行、鏽霧分層、聲音傳播）；AI 協助建立參數與五感規格，經人工審校"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 88.5
+  air_density_kg_m3: 1.05
+  steel_visibility_percent: 50
+
+climate:
+  base_temp_c:
+    day: 16.0
+    night: 7.0
+  humidity_percent: 72
+  wind:
+    dominant_direction: "vertical_down"
+    speed_m_s_range: [6.0, 18.0]
+    gust_character: "通風井常年下降氣流，越往上越強，飛行升力被抵消；坑口鋼索簾幕間距小於翼展，強行穿越纏翼並敲響警報鈴；鏽霧密度隨高度上升，飛行高度能見度近零且耐久消耗最快。飛行不被禁止，而是物理上不划算"
+  weather_cycle:
+    - state: "rust_fog"
+      probability: 0.55
+    - state: "clear_draft"
+      probability: 0.30
+    - state: "rust_storm"
+      probability: 0.15
+
+durability:
+  rust_fog_wear_multiplier: 3.0
+  note: "裝備耐久消耗約一般層 3 倍；野外修理包僅應急，完整修復與防鏽鍍層需回 48/50 層"
+
+acoustics:
+  steel_conduction: "腳步與劍擊聲沿鋼板傳播，單拉怪變拉一隊"
+  patrol_signal_code: "敲擊編碼與 50 層阿爾格特開市鐘同調，53 層信號學舍教完整版"
+  silence_warning: "結構聲（鋼索呻吟、坑底風聲）停止 = 巡邏編制接近"
+
+lighting:
+  sky_dome_ceiling_height_m: 320
+  sunlight_kelvin_noon: 5200
+  sunset_kelvin: 3100
+  steel_castle_visibility: "上方 50% 鋼鐵桁架與懸吊維修鷹架清晰可見，通風井與鏽霧造成明顯明暗斷層；上坑偏冷白散射光，中層環道靠封死門縫與維修燈殘光，下坑以積水反射與鏽霧漫射為主"
+  note: "未完工層無完整天穹照明校準：光從鷹架縫隙切入成束，鏽霧濃度隨高度上升使飛行高度能見度近零；明暗斷層本身是分區與高度判讀線索"
+
+sensory_details:
+  sight: "未完工街區地基、半刻的旅店招牌、鋼索簾幕、鏽霧分層、坑底積水倒影"
+  sound: "鋼索溫差呻吟、遠處規律敲擊、坑底風聲像呼吸、鋼板腳步回聲"
+  smell: "鐵鏽、潮濕金屬、積水與機油"
+  touch: "下降氣流的持續推力、鋼板震動傳到腳底、鏽霧在皮膚上的濕冷"
+
+npc:
+  sole_npc: "SmileBear"
+  spawn: "random"
+  spawn_locations: ["scaffold_platform", "ring_corridor", "lower_pit_shore"]
+  spawn_conditions: "機率隨耐久低、迷路、夜幕時段上升；出現前環境聲先停止"
+  bear_motifs: ["熊形配重塊", "爪痕校準標記（三道=安全路線）", "熊窩避風凹室（唯一生火點）", "蜂蜜色鏽跡（可攀爬鋼索）", "冬眠艙封死門（只有爪痕，沒有鎖）"]

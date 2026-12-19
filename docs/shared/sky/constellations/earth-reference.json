@@ -1,0 +1,20 @@
+{
+  "note": "Earth asterisms, only to check that the tower sky does not look like Earth's. Not for use in floors.",
+  "constellations": [
+    { "id": "big-dipper", "name": { "zh": "北斗七星（地球）", "en": "Big Dipper (Earth)" },
+      "stars": [{ "hr": 4301 }, { "hr": 4295 }, { "hr": 4554 }, { "hr": 4660 }, { "hr": 4905 }, { "hr": 5054 }, { "hr": 5191 }],
+      "lines": [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]] },
+    { "id": "orion", "name": { "zh": "獵戶座（地球）", "en": "Orion (Earth)" },
+      "stars": [{ "hr": 2061 }, { "hr": 1790 }, { "hr": 1852 }, { "hr": 1903 }, { "hr": 1948 }, { "hr": 2004 }, { "hr": 1713 }],
+      "lines": [[0, 4], [1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [0, 1], [5, 6]] },
+    { "id": "cassiopeia", "name": { "zh": "仙后座（地球）", "en": "Cassiopeia (Earth)" },
+      "stars": [{ "hr": 21 }, { "hr": 168 }, { "hr": 264 }, { "hr": 403 }, { "hr": 542 }],
+      "lines": [[0, 1], [1, 2], [2, 3], [3, 4]] },
+    { "id": "scorpius", "name": { "zh": "天蠍座（地球）", "en": "Scorpius (Earth)" },
+      "stars": [{ "hr": 5953 }, { "hr": 6134 }, { "hr": 6241 }, { "hr": 6553 }, { "hr": 6527 }],
+      "lines": [[0, 1], [1, 2], [2, 3], [3, 4]] },
+    { "id": "southern-cross", "name": { "zh": "南十字（地球）", "en": "Southern Cross (Earth)" },
+      "stars": [{ "hr": 4730 }, { "hr": 4763 }, { "hr": 4853 }, { "hr": 4656 }],
+      "lines": [[0, 1], [2, 3]] }
+  ]
+}

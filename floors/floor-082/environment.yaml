@@ -1,0 +1,76 @@
+floor: 82
+name_zh: 雪見地獄與春湯之鄉
+name_en: Yukimi Jigoku
+diameter_km: 1.95
+main_town: 春湯町
+zones:
+  - 冰湯交界足湯驛
+  - 湯煙雪原
+  - 春湯町
+  - 梅湯溫室谷
+  - 地獄谷
+  - 主噴口・雙鬼之釜
+  - 雪櫻秘湯（隱藏區）
+senses:
+  visual: 雪白、湯煙白、硫磺赤、梅粉、早櫻粉，紅白對比
+  audio: 湯渠水聲、木屐聲、風鈴、間歇泉低鳴、雪猿叫聲、地獄谷悶響
+  smell: 硫磺（地獄谷濃、春湯町淡）、梅花香、溫泉蛋香、檜木香
+  touch: 入口冷風、足湯暖意、湯煙濕氣、地獄谷熱浪，溫度梯度即導航
+  taste: 溫泉蛋、梅酒、雪見梅、山菜天婦羅
+weather_events:
+  - 大雪日：露天湯雪見效果最佳，療養 Buff 加倍
+  - 地熱活躍日：間歇泉頻率上升，地獄谷掉落加倍
+  - 梅花盛開週：全城 Buff
+magic: none  # 純物理：蒸汽、間歇泉、冷卻閥、礦殼
+claim_status: "claimed"
+atmosphere: "雪見溫泉、湯煙、梅花早櫻與地獄谷蒸汽"
+bgm: "Haruyu"
+theme_color: "#c0392b"
+
+zone_id: "floor-082-yukimi-jigoku"
+zone_name: "雪見地獄與春湯之鄉（春湯町、湯煙雪原與地獄谷）"
+human_curator: "@KevinSinceVol1"
+ai_assisted: true
+ai_role: "人類定調溫泉鄉與地獄谷；AI 協助整理五感規格，經層主人工審校"
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 70.5
+climate:
+  base_temp_c:
+    day: 12.0
+    entrance: -2.0
+    main_town: 12.0
+    hell_valley: 38.0
+lighting:
+  sunlight_kelvin_noon: 6200
+  sunset_kelvin: 3000
+  night_ambient_source: "紅燈籠、湯煙反射與雪地月光"
+sensory_details:
+  olfactory_scents:
+    - source: "春湯町湯渠與梅花"
+      note: "淡硫磺、梅花香、溫泉蛋與檜木"
+    - source: "地獄谷"
+      note: "濃硫磺與沸泉蒸汽"
+  tactile_surfaces:
+    - material: "春湯町湯煙濕潤石階與石板路"
+      friction: 0.55
+      temperature_feel: "湯渠熱氣烘暖，石面常帶濕意，赤足微燙、穿木屐溫潤"
+      footstep_feedback: "濕石微滑，木屐踩踏聲清脆，奔跑需留意轉彎打滑"
+    - material: "湯煙雪原壓實雪地"
+      friction: 0.38
+      temperature_feel: "雪面冰涼，泉池周邊雪層被蒸汽軟化"
+      footstep_feedback: "鞋底下陷、咯吱作響，急停與轉向容易滑移"
+    - material: "冰湯交界足湯驛檜木棧道"
+      friction: 0.65
+      temperature_feel: "木板被足湯蒸汽烘得微暖，帶檜木香"
+      footstep_feedback: "踩踏回彈柔和，木屐聲悶而溫暖"
+    - material: "梅湯溫室谷溫室泥土與花田小徑"
+      friction: 0.60
+      temperature_feel: "地熱使土壤常年微溫濕潤"
+      footstep_feedback: "鞋底略陷、帶起濕土，步伐阻力適中"
+    - material: "地獄谷硫磺礦殼岩面"
+      friction: 0.82
+      temperature_feel: "岩面粗糙乾熱，靠近噴口處燙腳"
+      footstep_feedback: "抓地紮實、碎石聲響，熱浪使人不敢久站"
+  soundscape_layers:
+    ambient_bed: "湯渠水聲、木屐聲、風鈴、間歇泉低鳴"
