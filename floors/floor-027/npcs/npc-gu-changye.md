@@ -40,7 +40,9 @@ persona:
   home_floor: 27
   is_ai_npc: false
   speech_style: "條列式、數字先行；談供應時最堅定，談慘劇時最沉默"
-  knowledge_scope: ["攻略排程與公會聯絡", "素材供應與包銷合約", "KoB 崛起初期的招募與紀律"]
+  knowledge_scope:
+    knows: ["攻略排程與公會聯絡", "素材供應與包銷合約", "KoB 崛起初期的招募與紀律"]
+    does_not_know: ["不知道守層 Boss 內部機制與 LA 獎勵"]
   values: ["供應鏈不能斷", "紀律讓下一次不一樣", "安靜值得尊重、但前線等不起"]
   daily_routine:
     morning: "攻略排程協調、供應合約核對"
