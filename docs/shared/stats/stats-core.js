@@ -12,7 +12,10 @@ export const SPEND_ACTIONS = Object.freeze(['attack', 'heavy_attack', 'skill', '
 export const hpMax = (L) => Math.round(342 + (L - 1) * 128.356 + Math.pow(L - 1, 1.52) * 5.8);   // CORE_MECHANICS §2 (#444)
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 // Weights are counted in whole grams, so a sum never depends on the order of the gear list and a tier boundary is exact.
-const grams = (kg) => Math.round(kg * 1000);
+// A weight is a decimal number rounded half-up to the gram. kg * 1000 can land just under a half (0.5005 * 1000 =
+// 500.49999999999994), so the product is first cut to 12 significant digits, which drops that float error but keeps
+// every real decimal place for weights under 10,000 t; 0.5005 kg is then 501 g whether it is one item or part of a sum.
+const grams = (kg) => Math.round(+(kg * 1000).toPrecision(12));
 // a weight used as a divisor (weapon factor, Arms Blast ratio) is at least 1 g, so a 0 kg item never divides by zero
 const MIN_DIVISOR_KG = 0.001;
 
