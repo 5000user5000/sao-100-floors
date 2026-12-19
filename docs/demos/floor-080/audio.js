@@ -250,12 +250,12 @@ function initAudioGraph() {
   // Layer 4: 吱嘎聲（黏滑摩擦：20-80 Hz 變動脈衝串 + 800-2000 Hz 共振帶通）
   const creakOsc = ctx.createOscillator();
   creakOsc.type = "sawtooth";
-  creakOsc.frequency.value = 42.0;
+  creakOsc.frequency.value = 21.0; // 放慢一半（原 42 Hz）：吱嘎的脈衝間隔拉長
   const creakLfo = ctx.createOscillator();
   creakLfo.type = "triangle";
-  creakLfo.frequency.value = 0.31;
+  creakLfo.frequency.value = 0.16;
   const creakLfoGain = ctx.createGain();
-  creakLfoGain.gain.value = 24.0;
+  creakLfoGain.gain.value = 12.0;
   creakLfo.connect(creakLfoGain).connect(creakOsc.frequency);
   const creakFilter = ctx.createBiquadFilter();
   creakFilter.type = "bandpass";
