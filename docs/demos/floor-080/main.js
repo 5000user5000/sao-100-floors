@@ -1531,8 +1531,10 @@ function syncTouchInteract(kind) {
   else if (kind === "up") touchHud.registerInteract({ id: "ladder", label: ["返回懸橋", "Climb up"], icon: "up" });
 }
 
+// 焦點在表單控制項（文字欄、文字區、下拉選單、可編輯區）時，按鍵交給控制項，不當成遊戲操作
+const isFormControl = (t) => Boolean(t && (["INPUT", "TEXTAREA", "SELECT", "OPTION"].includes(t.tagName) || t.isContentEditable));
 addEventListener("keydown", (e) => {
-  if (document.querySelector(".sao-ls-overlay") || e.target?.tagName === "INPUT" || e.target?.tagName === "TEXTAREA" || e.target?.isContentEditable) return;
+  if (document.querySelector(".sao-ls-overlay") || isFormControl(e.target)) return;
   if (e.isComposing || e.keyCode === 229) return; // 輸入法組字中
   // 按住的鍵被清掉後（失焦、解除鎖定），瀏覽器可能還在送同一個鍵的自動重複；要放開再按才算
   if (e.repeat && !keys[e.code]) return;
@@ -1567,6 +1569,8 @@ document.addEventListener("pointerlockchange", () => {
   _wasPointerLocked = locked;
 });
 addEventListener("blur", releaseHeldKeys);
+// 焦點移進表單控制項時，之後的 keyup 可能被控制項吃掉，先放開按住的鍵
+document.addEventListener("focusin", (e) => { if (isFormControl(e.target)) releaseHeldKeys(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) releaseHeldKeys(); });
 rebuildDistrictLabels();
 ex.oninput = applyEx; applyEx();
