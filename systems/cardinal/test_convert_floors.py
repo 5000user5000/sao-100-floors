@@ -1208,7 +1208,6 @@ class TestRound2TaskFilenameAndExtraCollision(Base):
   daily_routine:
     morning: "在橋頭等客人"
     noon: "午餐"
-    1: "整數下午"
     "1": "字串下午"
 ''')
         write_floor(self.floors, extra={"npcs/npc-guide.md": npc, "quests/quest-test.md": QUEST_SRC})
@@ -1218,8 +1217,8 @@ class TestRound2TaskFilenameAndExtraCollision(Base):
         persona_extra = manifest["extra_fields"]["npcs/npc-guide.md"]["persona"]
         self.assertEqual(persona_extra["daily_routine_unmapped"], "作者原始欄位")
         entries = manifest["extra_fields"]["npcs/npc-guide.md"]["unmapped"]["persona.daily_routine"]
-        self.assertEqual([e["key"] for e in entries], ["noon", 1, "1"])
-        self.assertEqual([e["value"] for e in entries], ["午餐", "整數下午", "字串下午"])
+        self.assertEqual([e["key"] for e in entries], ["noon", "1"])
+        self.assertEqual([e["value"] for e in entries], ["午餐", "字串下午"])
         card = card_of(self.out / "zones/floor-001/npcs/npc-guide.md")
         self.assertEqual(card["persona"]["daily_routine"], {"morning": "在橋頭等客人"})
 
@@ -1523,7 +1522,7 @@ class TestRound3ExplicitFields(Base):
         diffs = self._check_refused("level-superscript", {"quests/quest-test.md": bad})
         self.assertTrue(any("recommended_level must be an ASCII integer" in d for d in diffs), diffs)
 
-    def test_flag_rules_mixed_key_types_do_not_raise(self):
+    def test_flag_rules_non_string_key_is_refused_at_yaml_parse(self):
         bad = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
                                 'flag_rules:\n  flag_test_done:\n    1: a\n    foo: b\n')
         root = self.root / "flag-key-types"
@@ -1531,7 +1530,8 @@ class TestRound3ExplicitFields(Base):
         write_floor(floors, extra={"quests/quest-test.md": bad})
         floor = cf.read_floor(floors / "floor-001")
         joined = "\n".join(floor.differences)
-        self.assertIn("unknown keys", joined)
+        self.assertIn("mapping keys must be strings", joined)
+        self.assertIn("quests/quest-test.md:", joined)
 
 
 class TestRound3CaseAndAssertions(Base):
@@ -2150,15 +2150,15 @@ class TestRound11SolReview(Base):
         self.assertEqual(digest(backups[0]), before)
         self.assertFalse(self.out.exists())
 
-    def test_non_string_manifest_key_is_reported_without_crashing(self):
+    def test_non_string_manifest_key_is_refused_at_yaml_parse(self):
         manifest = dict(MANIFEST)
         manifest[1] = "non-string-key"
         (self.floors.parent / "world-pack.yaml").write_text(
             yaml.safe_dump(manifest, allow_unicode=True), encoding="utf-8")
         write_floor(self.floors)
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
-        self.assertEqual(code, 1, text)
-        self.assertIn("keys not in the reference format", text)
+        self.assertEqual(code, 2, text)
+        self.assertIn("mapping keys must be strings", text)
         self.assertFalse(self.out.exists())
 
 
@@ -2557,6 +2557,91 @@ class TestRound14SolReview(Base):
         self.assertIn("not valid UTF-8", text)
         self.assertIn("\\udcff", text)
         self.assertFalse(self.out.exists())
+
+
+class TestRound15JsonYamlAndCommitState(Base):
+    def _existing_output(self):
+        write_floor(self.floors)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
+        return digest(self.out)
+
+    def test_body_only_flag_inside_valid_yaml_fence_is_refused_with_first_fence_line(self):
+        quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n', '')
+        quest = quest.replace("\nworld_flag.flag_test_done = true\n", "\n")
+        quest = quest.replace("寫入 `flag_test_done`。",
+                              "```yaml\nnote: world_flag.flag_test_done = true\n```")
+        fence_line = next(i for i, line in enumerate(quest.splitlines(), 1) if line.startswith("```yaml"))
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        joined = "\n".join(floor.differences)
+        self.assertIn(f"quests/quest-test.md:{fence_line}:", joined)
+        self.assertIn("body-only flag declarations are not accepted", joined)
+        self.assertIn("any fence marker line", joined)
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1, text)
+        self.assertFalse(self.out.exists())
+
+    def test_json_incompatible_yaml_values_are_refused_with_node_position(self):
+        cases = {
+            "nan": ("value: .nan", "float must be finite"),
+            "overflow": ("value: 1.0e+999", "float must be finite"),
+            "integer_key": ("1: value", "mapping keys must be strings"),
+            "surrogate": ('value: "\\ud800"', "string is not valid UTF-8"),
+        }
+        for name, (block, needle) in cases.items():
+            with self.subTest(kind=name):
+                root = self.root / name
+                floors = make_repo(root / "repo")
+                npc = NPC_SRC + f"\n```yaml\n{block}\n```\n"
+                write_floor(floors, extra={"npcs/npc-guide.md": npc})
+                floor = cf.read_floor(floors / "floor-001")
+                joined = "\n".join(floor.differences)
+                self.assertIn("npcs/npc-guide.md:", joined)
+                self.assertIn(needle, joined)
+                self.assertIn("at line ", joined)
+                code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(code, 1, text)
+                self.assertFalse((root / "out").exists())
+
+    def test_transaction_root_rmdir_interrupt_reports_active_output_and_removed_backup(self):
+        before = self._existing_output()
+        real_rmdir = os.rmdir
+
+        def rmdir_then_interrupt(path, *args, **kwargs):
+            result = real_rmdir(path, *args, **kwargs)
+            if isinstance(path, str) and path.startswith(".cardinal-txn-"):
+                raise KeyboardInterrupt()
+            return result
+
+        with mock.patch.object(cf.os, "rmdir", side_effect=rmdir_then_interrupt):
+            code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                             "--force", "--no-audit")
+        self.assertEqual(code, 2, text)
+        self.assertIn("new output is active at", text)
+        self.assertIn("old-output backup was removed", text)
+        self.assertNotIn("unchanged or restored", text)
+        self.assertNotEqual(digest(self.out), before)
+        self.assertEqual(list(self.root.glob(".cardinal-txn-*")), [])
+
+    def test_yaml_error_line_uses_original_newline_positions(self):
+        data, error = cf.parse_yaml_diag("a: 1\u2028b: 2\nb: 3\n")
+        self.assertIsNone(data)
+        self.assertIn("at line 2", error)
+
+    def test_missing_flag_alias_location_points_to_alias_use(self):
+        quest = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
+                                  'flag_alias: &f "flag_extra"\nworld_flags_set:\n'
+                                  '  - "flag_test_done"\n  - *f\n')
+        alias_line = next(i for i, line in enumerate(quest.splitlines(), 1) if line.strip() == "- *f")
+        anchor_line = next(i for i, line in enumerate(quest.splitlines(), 1) if "flag_alias" in line)
+        self.assertNotEqual(alias_line, anchor_line)
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        floor = cf.read_floor(self.floors / "floor-001")
+        joined = "\n".join(floor.differences)
+        self.assertIn(f"quests/quest-test.md:{alias_line}:", joined)
+        self.assertIn("missing=['flag_extra']", joined)
 
 
 if __name__ == "__main__":

@@ -41,6 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+from yaml.events import AliasEvent
 from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 
 HERE = Path(__file__).resolve().parent
@@ -322,7 +323,11 @@ ALLOWED_YAML_TAGS = frozenset(YAML_TAG_PREFIX + name for name in ("str", "int", 
 
 
 class StrictLoader(yaml.SafeLoader):
-    """safe_load for JSON-compatible YAML only: no non-standard tags, duplicate keys, or malformed integers."""
+    """safe_load for JSON-compatible YAML only: standard values/keys, no non-standard tags or malformed integers."""
+
+    def __init__(self, stream):
+        super().__init__(stream)
+        self.alias_use_marks: dict[int, list] = {}
 
     def compose_node(self, parent, index):
         event = self.peek_event()
@@ -330,7 +335,18 @@ class StrictLoader(yaml.SafeLoader):
         if tag is not None and tag != "!" and tag not in ALLOWED_YAML_TAGS:
             raise yaml.composer.ComposerError(
                 None, None, f"YAML tag {tag!r} is not accepted (standard JSON-compatible tags only)", event.start_mark)
-        return super().compose_node(parent, index)
+        is_alias = isinstance(event, AliasEvent)
+        node = super().compose_node(parent, index)
+        if is_alias:
+            self.alias_use_marks.setdefault(id(node), []).append(event.start_mark)
+        return node
+
+    def get_single_data(self):
+        node = self.get_single_node()
+        if node is not None:
+            _validate_json_yaml_node(self, node, set())
+            return self.construct_document(node)
+        return None
 
     def construct_object(self, node, deep=False):
         try:
@@ -373,6 +389,37 @@ StrictLoader.yaml_implicit_resolvers = {
 }
 
 
+def _validate_json_yaml_node(loader, node, seen: set[int]) -> None:
+    """Check every composed node for JSON-compatible values, keys and strings using its source mark."""
+    ident = id(node)
+    if ident in seen:
+        return
+    seen.add(ident)
+    if isinstance(node, ScalarNode):
+        try:
+            node.value.encode("utf-8")
+        except UnicodeEncodeError:
+            raise yaml.constructor.ConstructorError(
+                None, None, "string is not valid UTF-8", node.start_mark) from None
+        if node.tag == YAML_TAG_PREFIX + "float":
+            try:
+                value = loader.construct_yaml_float(node)
+            except Exception as e:
+                raise yaml.constructor.ConstructorError(None, None, str(e), node.start_mark) from None
+            if not math.isfinite(value):
+                raise yaml.constructor.ConstructorError(None, None, "float must be finite", node.start_mark)
+    elif isinstance(node, SequenceNode):
+        for child in node.value:
+            _validate_json_yaml_node(loader, child, seen)
+    elif isinstance(node, MappingNode):
+        for key_node, value_node in node.value:
+            if not isinstance(key_node, ScalarNode) or key_node.tag != YAML_TAG_PREFIX + "str":
+                raise yaml.constructor.ConstructorError(
+                    None, None, "mapping keys must be strings", key_node.start_mark)
+            _validate_json_yaml_node(loader, key_node, seen)
+            _validate_json_yaml_node(loader, value_node, seen)
+
+
 def load_yaml(text: str):
     return yaml.load(text, Loader=StrictLoader)
 
@@ -380,6 +427,14 @@ def load_yaml(text: str):
 def _yaml_error_line(diag: str, default: int | None = None) -> int | None:
     match = re.search(r" at line ([0-9]+)\b", diag or "")
     return int(match.group(1)) if match else default
+
+
+def _line_from_mark(text: str, mark, first_line: int = 1) -> int:
+    """Convert a PyYAML mark (or character position) to a source line using the original text's `\n` count."""
+    index = mark if isinstance(mark, int) else getattr(mark, "index", None)
+    if isinstance(index, int) and index >= 0:
+        return first_line + text[:min(index, len(text))].count("\n")
+    return first_line + (getattr(mark, "line", 0) or 0)
 
 
 def parse_yaml_diag(text: str, first_line: int = 1):
@@ -398,10 +453,10 @@ def parse_yaml_diag(text: str, first_line: int = 1):
         if problem:
             detail = ": " + str(problem).splitlines()[0][:200]
         if mark is not None:
-            return None, f"{name} at line {first_line + mark.line}{detail}"
+            return None, f"{name} at line {_line_from_mark(text, mark, first_line)}{detail}"
         position = getattr(e, "position", None)
         if isinstance(position, int):
-            return None, f"{name} at line {first_line + text[:position].count(chr(10))}{detail}"
+            return None, f"{name} at line {_line_from_mark(text, position, first_line)}{detail}"
         return None, f"{name}{detail}"
     problem = _yaml_structure_problem(data)
     if problem:
@@ -1729,26 +1784,41 @@ def _validate_flag_rules(value, rel: str, errors: list[str]) -> list[str]:
 
 
 def _flag_declaration_line(front_text: str, name: str, from_world_flags_set: bool) -> int | None:
-    """Source line of a structured flag declaration, from the YAML node mark (frontmatter starts at file line 2)."""
+    """Source line of a structured flag declaration, using YAML marks (alias uses point at the alias)."""
+    loader = StrictLoader(front_text)
     try:
-        root = yaml.compose(front_text, Loader=StrictLoader)
+        root = loader.get_single_node()
+        if not isinstance(root, MappingNode):
+            return None
+
+        def mark_for(node, parent):
+            marks = loader.alias_use_marks.get(id(node), [])
+            if marks:
+                start = getattr(parent.start_mark, "index", 0)
+                end = getattr(parent.end_mark, "index", len(front_text))
+                inside = [m for m in marks if isinstance(getattr(m, "index", None), int)
+                          and start <= m.index <= end]
+                if inside:
+                    return inside[0]
+            return node.start_mark
+
+        wanted = "world_flags_set" if from_world_flags_set else "flag_rules"
+        for key_node, value_node in root.value:
+            if not isinstance(key_node, ScalarNode) or key_node.value != wanted:
+                continue
+            if from_world_flags_set and isinstance(value_node, SequenceNode):
+                for item in value_node.value:
+                    if isinstance(item, ScalarNode) and item.value == name:
+                        return _line_from_mark(front_text, mark_for(item, value_node), 2)
+            if isinstance(value_node, MappingNode):
+                for item_key, _ in value_node.value:
+                    if isinstance(item_key, ScalarNode) and item_key.value == name:
+                        return _line_from_mark(front_text, mark_for(item_key, value_node), 2)
+        return None
     except Exception:
         return None
-    if not isinstance(root, MappingNode):
-        return None
-    wanted = "world_flags_set" if from_world_flags_set else "flag_rules"
-    for key_node, value_node in root.value:
-        if not isinstance(key_node, ScalarNode) or key_node.value != wanted:
-            continue
-        if from_world_flags_set and isinstance(value_node, SequenceNode):
-            for item in value_node.value:
-                if isinstance(item, ScalarNode) and item.value == name:
-                    return item.start_mark.line + 2
-        if isinstance(value_node, MappingNode):
-            for item_key, _ in value_node.value:
-                if isinstance(item_key, ScalarNode) and item_key.value == name:
-                    return item_key.start_mark.line + 2
-    return None
+    finally:
+        loader.dispose()
 
 
 def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None = None) -> bytes | None:
@@ -1907,8 +1977,13 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
                           f"exactly match structured declarations {sorted(structured_flags)} "
                           f"(extra={extra}, missing={missing}); use structured world_flags_set/flag_rules with "
                           "matching body declarations")
-    # A body-only declaration reaches here only after _validate_quest_body accepted the raw body (no comments,
-    # no misplaced/nested fences, and any YAML blocks parsed cleanly).
+    elif body_flags:
+        fence_line = next((i for i, text_line in enumerate(body.split("\n"), 1) if ANY_FENCE.search(text_line)),
+                          None)
+        if fence_line is not None:
+            errors.append(f"{SOURCE_CONTRACT} {rel}:{body_line_offset + fence_line}: body-only flag declarations "
+                          "are not accepted when the body contains any fence marker line (including a column-0 yaml "
+                          "block); declare flags in structured world_flags_set/flag_rules")
     declared = structured_flags | body_flags
     if not declared:
         errors.append(f"{SEED_REQUIRED} {rel}: declares no world flags (Seed requires at least one; provide a "
@@ -2529,8 +2604,8 @@ class PackTransaction:
             try:
                 return self._close_success(no_backup=True)
             except BaseException as exc:
-                raise OutputCommitError(f"new output is active at {out}; transaction cleanup was interrupted "
-                                        f"({exc})") from exc
+                raise OutputCommitError(f"new output is active at {out}; there is no old-output backup; "
+                                        f"transaction cleanup was interrupted ({exc})") from exc
 
         backup_name = "old"
         self._backup_identity = expected.identity
@@ -2618,18 +2693,24 @@ class PackTransaction:
                 f"new output is active at {out}; old-output backup cleanup was interrupted ({exc}); {backup_state}"
             ) from exc
         try:
-            if HAVE_DIR_FD and self.root_fd is not None and warning is None:
-                try:
-                    os.rmdir(self.root.name, dir_fd=self.parent_fd)
-                except OSError:
-                    pass
-            elif warning is None:
-                try:
-                    self.root.rmdir()
-                except OSError:
-                    pass
-        finally:
-            self._close_fds(keep_root=warning is not None)
+            try:
+                if HAVE_DIR_FD and self.root_fd is not None and warning is None:
+                    try:
+                        os.rmdir(self.root.name, dir_fd=self.parent_fd)
+                    except OSError:
+                        pass
+                elif warning is None:
+                    try:
+                        self.root.rmdir()
+                    except OSError:
+                        pass
+            finally:
+                self._close_fds(keep_root=warning is not None)
+        except BaseException as exc:
+            backup_state = ("old-output backup was removed" if warning is None
+                            else f"old-output backup remains at {self.backup_path} ({warning})")
+            raise OutputCommitError(f"new output is active at {out}; {backup_state}; transaction cleanup was "
+                                    f"interrupted ({exc})") from exc
         return warning
 
     def _restore_backup(self, out: Path) -> None:
