@@ -1,0 +1,427 @@
+[
+  {
+    "id": "monster_frenzied_boar",
+    "name": "狂暴野豬",
+    "aliases": [
+      "狂暴野豬（Frenzy Boar — 起始草原經典小怪）",
+      "Frenzy Boar"
+    ],
+    "ranges": [
+      "001-015"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_frenzied_boar.webp",
+    "path": "shared/models/monsters/monster_frenzied_boar.glb",
+    "sha256": "cd60e18ecee28109d933ee18aa134bbc520b787c1a6c41d91f80748de982b35d",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "monster_labyrinth_skeleton_swordsman",
+    "name": "迷宮骷髏劍士",
+    "aliases": [
+      "迷宮骷髏劍士（不死系迷宮雜兵）",
+      "Labyrinth Skeleton Swordsman"
+    ],
+    "ranges": [
+      "001-099"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_labyrinth_skeleton_swordsman.webp",
+    "path": "shared/models/monsters/monster_labyrinth_skeleton_swordsman.glb",
+    "sha256": "0e4789fa30c3c65342317a9caa34dfd216ba6287a956265063870000efccb477",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "monster_wasteland_dire_wolf",
+    "name": "荒原巨狼",
+    "aliases": [
+      "荒原巨狼（原野／雪原／森林通用狼型魔物）",
+      "Wasteland Dire Wolf"
+    ],
+    "ranges": [
+      "001-090"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_wasteland_dire_wolf.webp",
+    "path": "shared/models/monsters/monster_wasteland_dire_wolf.glb",
+    "sha256": "d806736cadfc29b127e3aef514e30c54e25674c0c5642e0d613baf9a5f836a39",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "monster_reedshade_wolf",
+    "name": "蘆影狼",
+    "aliases": [
+      "蘆影狼（水岸／蘆葦濕地動漫風狼型魔物）",
+      "Reedshade Wolf"
+    ],
+    "ranges": [
+      "001-075"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_reedshade_wolf.webp",
+    "path": "shared/models/monsters/monster_reedshade_wolf.glb",
+    "sha256": "1673358bdb63208e1010a8d2e9fd403cfc917de4adc3ea0afa35a6d1ceffd031",
+    "joints": 39,
+    "clips": [
+      "idle",
+      "walk",
+      "run",
+      "growl",
+      "bite",
+      "leap",
+      "hit",
+      "death"
+    ],
+    "low": {
+      "path": "shared/models/monsters/monster_reedshade_wolf_low.glb",
+      "sha256": "8d6fec27def0c754821311653363034631d2a495406801437d1fd233ef5b3096",
+      "joints": 39,
+      "clips": []
+    }
+  },
+  {
+    "id": "monster_maneater_flytrap",
+    "name": "食人捕蠅花",
+    "aliases": [
+      "食人捕蠅花（森林／沼澤系植物魔物）",
+      "Maneater Flytrap Plant"
+    ],
+    "ranges": [
+      "001-075"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_maneater_flytrap.webp",
+    "path": "shared/models/monsters/monster_maneater_flytrap.glb",
+    "sha256": "612437fc4905a141a996dcfc67b5282b5d24de51defb4dfa80b08be1b6a8bef1",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "monster_living_heavy_knight",
+    "name": "迷宮活體重甲騎士",
+    "aliases": [
+      "迷宮活體重甲騎士（高階迷宮守衛／中 Boss）",
+      "Labyrinth Living Heavy Knight"
+    ],
+    "ranges": [
+      "010-100"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_living_heavy_knight.webp",
+    "path": "shared/models/monsters/monster_living_heavy_knight.glb",
+    "sha256": "5e543f0cfbc86194c1110962a5413869e6d6dfd881cf26d6580703d3d1c61d93",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "monster_armored_cave_spider",
+    "name": "迷宮洞窟鎧甲巨蛛",
+    "aliases": [
+      "迷宮洞窟鎧甲巨蛛（洞窟／地下迷宮魔物）",
+      "Armored Cave Spider"
+    ],
+    "ranges": [
+      "001-099"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_armored_cave_spider.webp",
+    "path": "shared/models/monsters/monster_armored_cave_spider.glb",
+    "sha256": "2b5e7ff2f0b1a360f8ef946ee3a90d4834a4e22444aff80a8c02b9b6b4daa7a6",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "monster_canyon_wyvern",
+    "name": "峽谷雙足飛龍",
+    "aliases": [
+      "峽谷雙足飛龍（高層峽谷／浮空飛行魔物）",
+      "Canyon Wyvern"
+    ],
+    "ranges": [
+      "020-100"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_canyon_wyvern.webp",
+    "path": "shared/models/monsters/monster_canyon_wyvern.glb",
+    "sha256": "3bf221dc2b7d0c1b57f8ef3f34c2b894e6b11d914aa2a76900143f23a27390a0",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "monster_ancient_gargoyle",
+    "name": "古代石像鬼",
+    "aliases": [
+      "古代石像鬼（神殿／尖塔／哥德迷宮守衛）",
+      "Ancient Stone Gargoyle"
+    ],
+    "ranges": [
+      "001-100"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_ancient_gargoyle.webp",
+    "path": "shared/models/monsters/monster_ancient_gargoyle.glb",
+    "sha256": "6fa2b087e6f994cb7bb2cdebf65602c68531fc14c644352c6e0edcc2192e1915",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "monster_goblin_raider",
+    "name": "迷宮地精掠奪者",
+    "aliases": [
+      "迷宮地精掠奪者（低～中層洞窟與迷宮雜兵）",
+      "Labyrinth Goblin Raider"
+    ],
+    "ranges": [
+      "001-050"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_goblin_raider.webp",
+    "path": "shared/models/monsters/monster_goblin_raider.glb",
+    "sha256": "4b4696f6b9d82c4aa2c4b11cdd626dd8dd87fb348d4cf89a6eb10a1cc4786814",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "monster_dark_elf_swordswoman",
+    "name": "暗黑精靈女劍士",
+    "aliases": [
+      "暗黑精靈女劍士（SAO Progressive 陣營 NPC／菁英敵人）",
+      "Dark Elf Swordswoman"
+    ],
+    "ranges": [
+      "003-075"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_dark_elf_swordswoman.webp",
+    "path": "shared/models/monsters/monster_dark_elf_swordswoman.glb",
+    "sha256": "7befc97632ead45caaf61bd564499b24405cf3a7bffde068875a56ad390ad745",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "monster_crab",
+    "name": "鋸額澤蟹",
+    "aliases": [
+      "鋸額澤蟹",
+      "Crab"
+    ],
+    "ranges": [
+      "024"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_crab.webp",
+    "path": "shared/models/monsters/monster_crab.glb",
+    "sha256": "dfe0a340fd1bffcbb9df0e34b37d3fd693d391fc34b5bbf3bf7c52eec90d5f07",
+    "joints": 40,
+    "clips": [
+      "idle",
+      "feed",
+      "side",
+      "walk",
+      "threat",
+      "charge",
+      "pinch",
+      "hit",
+      "death"
+    ],
+    "low": {
+      "path": "shared/models/monsters/monster_crab_low.glb",
+      "sha256": "644b84aefa40079ba11105b9436a347ed0f96a25080447eef155ea726a753266",
+      "joints": 40,
+      "clips": []
+    }
+  },
+  {
+    "id": "monster_perch",
+    "name": "裂帆鱸",
+    "aliases": [
+      "裂帆鱸",
+      "Perch"
+    ],
+    "ranges": [
+      "024"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_perch.webp",
+    "revision": 495,
+    "path": "shared/models/monsters/monster_perch.glb",
+    "sha256": "3af6790c1a6b13c51f8a1da7a27b7ee51fc3b53da87df5cdfaceacea34d11a37",
+    "joints": 30,
+    "clips": [
+      "lurk",
+      "swim",
+      "cue",
+      "leap",
+      "flop",
+      "dive",
+      "hit",
+      "death"
+    ],
+    "low": {
+      "path": "shared/models/monsters/monster_perch_low.glb",
+      "sha256": "09fd312b9b66056c0f7c6a33617bd276482d21560db5d446864efd416cc9a6db",
+      "joints": 30,
+      "clips": []
+    }
+  },
+  {
+    "id": "monster_lockguard",
+    "name": "鏽閘衛",
+    "aliases": [
+      "鏽閘衛",
+      "Lockguard"
+    ],
+    "ranges": [
+      "024"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_lockguard.webp",
+    "revision": 495,
+    "path": "shared/models/monsters/monster_lockguard.glb",
+    "sha256": "7b1eb31ac1923f3e67cffec7189f5a7ff04fab6a9c35536d51b9f35c329a7b78",
+    "joints": 40,
+    "clips": [
+      "idle",
+      "walk",
+      "alert",
+      "punch",
+      "slam",
+      "block",
+      "hit",
+      "death"
+    ],
+    "low": {
+      "path": "shared/models/monsters/monster_lockguard_low.glb",
+      "sha256": "433d934ba66083305c889b39fe001e52008b24d55f1983e6ce959fc211b468fd",
+      "joints": 40,
+      "clips": []
+    }
+  },
+  {
+    "id": "monster_goblin",
+    "name": "拾閘族",
+    "aliases": [
+      "拾閘族",
+      "Goblin"
+    ],
+    "ranges": [
+      "024"
+    ],
+    "license": "CC BY-SA 4.0",
+    "source": "shared/models/README.md",
+    "preview": "shared/models/previews/monster_goblin.webp",
+    "revision": 495,
+    "path": "shared/models/monsters/monster_goblin.glb",
+    "sha256": "2e8aa051766900365362c02be18ed5c83ca60377119bf5d2bf4fe2759da77191",
+    "joints": 50,
+    "clips": [
+      "idle",
+      "sneak",
+      "run",
+      "taunt",
+      "strike",
+      "throw",
+      "hit",
+      "flee",
+      "death"
+    ],
+    "low": {
+      "path": "shared/models/monsters/monster_goblin_low.glb",
+      "sha256": "9d4d3632b2de9a31aa619fa39b5750c6508946f2e710e56fb1b2d2d8fca4e752",
+      "joints": 50,
+      "clips": []
+    }
+  },
+  {
+    "id": "boss_illfang",
+    "name": "狗頭人領主・伊爾方",
+    "ranges": [
+      "001"
+    ],
+    "license": "CC BY-SA 4.0",
+    "note": "守層 Boss",
+    "source": "demos/floor-001/models/README.md",
+    "path": "demos/floor-001/models/boss_illfang.glb",
+    "sha256": "7a9bbaa7ca5abd134ccb2ef3436a09d541221d71b86c6e59406fe4f9cf41aa06",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "minion_kobold_sentinel",
+    "name": "廢墟狗頭人哨兵",
+    "ranges": [
+      "001",
+      "002-010"
+    ],
+    "license": "CC BY-SA 4.0",
+    "note": "隨從",
+    "source": "demos/floor-001/models/README.md",
+    "path": "demos/floor-001/models/minion_kobold_sentinel.glb",
+    "sha256": "5bcf90f36f231cf2db4d73186eb0eac1d5c20509d0c069efef76c480591ef4be",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "vinish-sword-master",
+    "name": "一文字",
+    "ranges": [
+      "010"
+    ],
+    "license": "vinish.dev · CC BY 4.0",
+    "note": "Boss · Sword Master",
+    "source": "demos/floor-010/models/vinish-CREDITS.txt",
+    "path": "demos/floor-010/models/vinish-sword-master.glb",
+    "sha256": "c4bf9e84c78812d3db8a2013f02f4ce526c6076387bac9515dad28a0299a531b",
+    "joints": 17,
+    "clips": [
+      "Idle",
+      "Walk",
+      "Run"
+    ]
+  },
+  {
+    "id": "tidal_shore_crab_baked",
+    "name": "潮間帶岸蟹",
+    "ranges": [
+      "015"
+    ],
+    "license": "待核對",
+    "note": "場景程式控制橫移",
+    "source": "demos/floor-015/world-ecology.js",
+    "path": "demos/floor-015/assets/models/tidal_shore_crab_baked.glb",
+    "sha256": "95af590b6879a13954dfa19b27e4db68df19f13d889e9b83b3a87330b2ae2dd0",
+    "joints": 0,
+    "clips": []
+  },
+  {
+    "id": "boss-sakuga-rigged",
+    "name": "黑岩狼王・朔牙",
+    "ranges": [
+      "028"
+    ],
+    "license": "Tripo 授權待確認",
+    "note": "由 wolf-rig.js 驅動動作",
+    "source": "demos/floor-028/models/CREDITS.txt",
+    "path": "demos/floor-028/models/boss-sakuga-rigged.glb",
+    "sha256": "674979b37461686a874d6fae1bdd850d855085b48760b302b1be9d2d8159d593",
+    "joints": 22,
+    "clips": []
+  }
+]

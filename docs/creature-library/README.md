@@ -8,6 +8,21 @@ human_reviewed: false
 
 這個網站讓層主從全塔搜尋生物、預覽一隻芽角兔，再把同一版本放進兩個樓層場景。查詢範圍涵蓋 001–100 層。靜態發布時保留 docs 下的相對路徑，包含 demos 和 shared。
 
+[公開網站](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/) · [開發中](https://waterdolphinkiller.github.io/sao-100-floors/creature-library/#v=working)
+
+## 如何查模型
+
+「開發中」可按進度、名稱、模型 ID 或樓層查詢。按「檔案與來源」核對原始資料。共用模型的樓層是清單宣告的範圍，樓層專用模型列出來源層。兩者都不保證已接入遊戲。
+
+| 進度 | 證據 | 還需確認 |
+| --- | --- | --- |
+| 已有模型 | 主 GLB 內有網格 | 骨架或程式驅動方式 |
+| 已有骨架 | 有蒙皮關節，未內嵌動畫 | 外部動作或程式行為，例如朔牙 |
+| 內建動作 | GLB 含動畫片段 | 動作映射、行為與實機表現 |
+| 可跨層試接 | 芽角兔有兩層試接工具 | 正式資料、授權與匯入驗收 |
+
+[模型索引](catalog/models.json)由 [inventory.mjs](inventory.mjs) 讀取共用清單 monsters 類及逐一核對的樓層 GLB。以主檔計數，遠距版附在同一筆。索引保留路徑、SHA-256、動作名稱與關節數，不重發模型。授權欄依來源記載，待確認者僅連結說明。未合併的修訂、純程式幾何與只有設計稿的生物不計為新增 GLB。
+
 ## 快速試用
 
 在專案根目錄執行下列指令，開啟[本機素材庫](http://127.0.0.1:8000/docs/creature-library/)。結束後按 Ctrl+C。圖鑑不需安裝套件。3D 頁面沿用兩個樓層的 jsDelivr Three.js 版本，需要網路、WebGL 2 與支援 Web Crypto 的瀏覽器。
@@ -32,9 +47,9 @@ python3 -m http.server 8000 --bind 127.0.0.1
 ## 收錄與製作
 
 - [生物素材庫](index.html)只展示已核定的完整版本。本次沒有匯入正式上架資料，正式可用與樓層採用皆為 0。
-- [開發中](http://127.0.0.1:8000/docs/creature-library/#v=working)有 1 種。有模型、動作與距離反應，仍缺正式 `model_id`、`base_hp`、掉落物 ID、數量及授權與匯入審核。試驗場與場景試放不增加適用樓層。
+- [開發中](http://127.0.0.1:8000/docs/creature-library/#v=working)收錄跨層與樓層模型。其中芽角兔有模型、動作與距離反應，仍缺正式 `model_id`、`base_hp`、掉落物 ID、數量及授權與匯入審核。試驗場與場景試放不增加適用樓層。
 - [設計圖鑑](http://127.0.0.1:8000/docs/creature-library/#v=guide)有 66 份第 032 層設計，含開發中的芽角兔，排除 067 守層者。每筆可看原稿、概念圖、缺件與製作紀錄。「認領製作」與「接續製作」只將筆記和收藏存到瀏覽器。可自行交付 JSON 給下一位創作者，對方在同一物種載入後確認再儲存。
-- [樓層索引](../../floors/INDEX.md)名稱或[圖鑑](../../floors/floor-032/monsters.md)變更時，從根目錄執行 `node docs/creature-library/sync.mjs`，提交產生的 `catalog/floors.json` 與 `catalog/monsters.md`，再執行下方測試。勿直接編輯產物。[檢索資料](catalog/entries.json)沿用固定版作品 ID、適用層、標籤和完成度。`sourceIndex` 是匯出前索引的來源摘要。這份精簡資料只接受設計和開發中兩種狀態。正式上架須另接已核定的版本清單。
+- 樓名直接讀取官網 [floors-data.json](../floors-data.json)，Pages 依 [樓層索引](../../floors/INDEX.md) 重建。本機若要更新樓名，在獨立工作副本執行 `python3 scripts/build_site_data.py`（也會重打包選單）。共用模型、樓層模型或[圖鑑](../../floors/floor-032/monsters.md)變更時，從根目錄執行 `node docs/creature-library/sync.mjs`，提交產生的 `catalog/models.json` 與 `catalog/monsters.md`，再執行下方測試。勿直接編輯產物。[檢索資料](catalog/entries.json)沿用固定版作品 ID、適用層、標籤和完成度。`sourceIndex` 是匯出前索引的來源摘要。這份精簡資料只接受設計和開發中兩種狀態。正式上架須另接已核定的版本清單。
 - 試接包版本 `0.3.0-rc.1` 和圖鑑作品引用 `creature:f032_species_035@0.1.0` 各自版控。後者是試接索引引用。未新增[正式物種紀錄](../../systems/creatures/README.md)或[共用模型登記](../../assets/models/manifest.yaml)，不要求先合併其他 PR。
 
 ## 重跑驗證
