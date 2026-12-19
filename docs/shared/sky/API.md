@@ -128,7 +128,7 @@ new AincradSky({ renderer, scene, camera, preset,
 |---|---|
 | `SKY_CORE_VERSION` | `'0.3.0'` |
 | `OBSERVER` | 塔在地球上的位置：北緯 35°、東經 135°、UTC+9（#305）。 |
-| `AINCRAD_LAUNCH_MS` | 2022-11-06 13:00 JST，艾恩葛朗特曆第 1 天。 |
+| `AINCRAD_LAUNCH_MS` | 2022-11-06 13:00 JST，開服第 1 天（SAO 正式開服日；從這天數日子是本專案的算法，不是原作的《艾恩葛朗特曆》，見 README「時鐘」）。 |
 | `SUN_ANGULAR_RADIUS_DEG`、`MOON_ANGULAR_RADIUS_DEG` | 典型視半徑；實際值看 `sunState().radiusRad`、`moonState().radiusRad`。 |
 | `EARTH_RADIUS_KM`、`MOON_RADIUS_KM`、`AU_KM` | 地球赤道半徑、月球半徑（NASA 蝕表的 k 值）、天文單位。 |
 
@@ -148,7 +148,7 @@ new AincradSky({ renderer, scene, camera, preset,
 | 名稱 | 說明 |
 |---|---|
 | `AincradClock` | 塔鐘，預設就是現實時間。`tick(dt)` 每幀呼叫並回傳 ms；`sync()` 回到現實時間；`setMs(ms)`、`setHours(h)`、`setDate(y, m, d)`、`setSpeed(x)` 給示範頁、除錯用；`time` 是 `describeTime()` 的結果。 |
-| `describeTime(ms)` | JST 的年月日時分、ISO 字串、艾恩葛朗特曆第幾天。 |
+| `describeTime(ms)` | JST 的年月日時分、ISO 字串、開服第幾天（`aincradDay`）。 |
 | `jstToMs(y, m, d, h, min)`、`jstMidnight(ms)` | JST 時刻轉 ms；某一刻所在那天的 JST 午夜。 |
 | `julianDay(ms)` | 儒略日。 |
 
@@ -316,7 +316,7 @@ v0.2 是上游已合併的 PR #308。v0.3 改了下面這些地方，已經接�
 17. **行星（新增）**：天空多了水星到海王星（真實的位置和亮度）。不用改程式；不想要的話用建構參數 `planets: false` 或 `setPlanets(false)`。星星的 shader 也改成月亮會遮住它後面的星星（掩星）。
 18. **漸進載入（新增，預設開啟）**：天空一建立先畫簡化版，完整的 shader 在背景編譯好才淡入，星星、流星、雨雪也是那時才出現。`loadSkyData()` 不用先 `await`。有載入畫面的樓層，在收掉載入畫面前 `await sky.precompile()`；要 v0.2 的行為（第一幀同步編譯）用 `progressive: false`。
 19. **最低畫質 `minimal`（新增）**：`SKY_QUALITY_ORDER` 多了最後一級 `minimal`（mobile 再加上天空半解析度），`setAutoQuality` 預設最低降到它。樓層自己用等級名稱判斷的地方（例如 `name === 'mobile'` 才關陰影）要把 `minimal` 也算進去；只想降到 mobile 的樓層，傳 `minTier: 'mobile'`。
+20. **第一次打開的編譯時間（內部改動，不用改程式）**：完整天空改成兩個 mesh 分兩次畫（真實天空 `skyMesh`，再用混合疊上本層投影的那一個，緊接在真實天空之後、跟不透明物件一起畫）；環境光改用簡化版天空的 shader 拍，而且在完整天空就緒之後才開始。樓層沒有直接動 `sky.group` 裡的 mesh 就不受影響。原因和量測見 README「放進樓層的載入流程」。
 21. **低階手機一開始就是 `minimal`，自動降級變快**：`detectQuality()` 對低階手機（GPU 在低階名單上，或記憶體 2 GB 以下）回傳 `minimal`，不再是所有手機都 `mobile`；判斷依據用新的 `deviceProfile()` 看。`setAutoQuality` 改成完整天空就緒後才開始量，每段 1.5 秒而不是 90 幀，太慢（超過目標兩倍）一段就降。低階手機想用 mobile 的樓層，建立天空時直接指定 `quality: 'mobile'`。
 22. **建立天空時就先編第一幀的 shader（內部改動，不用改程式）**：LUT 和簡化版天空在建構時就交給瀏覽器編，跟樓層建場景的時間重疊。簡化版的 shader 跟場景的燈光、陰影設定有關，所以建議**先加燈光、設好 `renderer.shadowMap.enabled`，再建立天空**；順序反過來也能跑，只是第一幀會再編一次（`loadTimings.earlyCompile` 是 `'miss'`）。
 23. **霧的倍數（新增，向下相容）**：`sky.setFogScale(k, { fadeS })` 保留霧曲線的起落、只調濃淡（第 9 層在 #305 提到之後可能需要，先加上供試用）。`fogDensityAt()` 多了選用的第三個參數 `{ scale }`；sky-core 多了 `fogFade()`。
-20. **第一次打開的編譯時間（內部改動，不用改程式）**：完整天空改成兩個 mesh 分兩次畫（真實天空 `skyMesh`，再用混合疊上本層投影的那一個，緊接在真實天空之後、跟不透明物件一起畫）；環境光改用簡化版天空的 shader 拍，而且在完整天空就緒之後才開始。樓層沒有直接動 `sky.group` 裡的 mesh 就不受影響。原因和量測見 README「放進樓層的載入流程」。

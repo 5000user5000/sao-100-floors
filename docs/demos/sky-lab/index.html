@@ -794,7 +794,7 @@
       const proj = sky.preset.dome.areas.filter((a) => a.show === 'projection').length;
       const rows = [
         ['樓層 / 幕', `F${d.floor} · Act ${d.act}`],
-        ['艾恩葛朗特曆', `第 ${d.aincradDay} 日`],
+        ['開服日數', `開服第 ${d.aincradDay} 日`],
         ['頭頂', `${proj ? '天幕投影' : ''}${proj && blocked ? '＋' : ''}${blocked ? '實體結構遮擋' : ''}${!proj && !blocked ? '真正的天空' : ''}`],
         ['天幕時間', d.locked ? `${d.domeTime}（鎖定，外緣 ${d.realTime}）` : `${d.domeTime}（同一片天空）`],
         ['太陽', `${compass(d.sunAz)} ${d.sunAz.toFixed(0)}° · 仰角 ${d.sunEl.toFixed(1)}°` + (d.sunEl - d.sunTrueEl > 0.005 ? `（折射 +${((d.sunEl - d.sunTrueEl) * 60).toFixed(0)}′）` : '')],
