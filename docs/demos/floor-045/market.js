@@ -1,5 +1,6 @@
 // MIT · AI-assisted. North is negative Z. All dimensions in metres.
 import * as T from '../floor-041/three.module.min.js';
+import {canopy,weather} from './craft.js';
 import {fixtures,initial,footprint,allowed,floorY} from './fixtures.mjs';
 import {block,moveBlock,blocks,height} from './map.mjs';
 
@@ -14,7 +15,8 @@ export function buildMarket(scene){
  const objects=new Map();
  let owner=null;
  const batches=new Map(),stamp=new T.Object3D();
- const paint=new T.MeshStandardMaterial({roughness:.78,metalness:.08});
+ const paint=weather(new T.MeshStandardMaterial({roughness:.78,metalness:.08}));
+ const crown=canopy(),foliage=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.94});
  const shine=new T.MeshStandardMaterial({roughness:.24,metalness:.26,side:T.DoubleSide});
  function piece(g,c,x,y,z,w,h,d,angle=0,roll=0,pitch=0,parent=base,mat=paint){
   const id=[g.id,parent.id,mat.id].join('/');
@@ -108,8 +110,14 @@ export function buildMarket(scene){
   if(f.kind==='tree'){
    box(limestone,x,.38,z,3,.76,3);
    piece(column,0x694730,x,2.1,z,.46,3.6,.46);
-   for(let i=0;i<3;i++)piece(ball,[0x326659,0x428367,0x69925b][i],x,3.6+i*1.22,z,3-i*.68,3.6,3-i*.68);
-   for(let i=0;i<18;i++)piece(ball,i%3?0xcd6463:0xebbe74,x+1.22*sin(i*.35),.96,z+1.22*cos(i*.35),.58,.56,.58,0,0,0,detail);
+   piece(crown,0xe2e5d6,x,0,z,1,1,1,z*.73,0,0,base,foliage);
+   for(const h of [.13,.62,.82])box(h===.62?pine:limestone,x,h,z,3.11,.115,3.11);
+   for(let i=0;i<42;i++){
+    const a=i*2.4,xx=x+1.18*sin(a),zz=z+1.18*cos(a);
+    piece(ball,0x45613e,xx,.92+.085*sin(i),zz,.56,.39,.48,0,0,0,detail);
+    for(let k=0;k<5;k++)piece(ball,i%3?0xb65356:0xe2ad5a,xx+.092*sin(k*1.26),1.1+.093*sin(i),zz+.092*cos(k*1.26),.14,.11,.14,0,0,0,detail);
+   }
+
   }else if(f.kind==='lamp'){
     box(ink,x,2.35,z,.15,4.7,.15);
     piece(column,bronze,x,.45,z,.5,.9,.5);

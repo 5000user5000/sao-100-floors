@@ -1,8 +1,11 @@
 // MIT · AI-assisted · Floor 045 scale study
 import * as T from '../floor-041/three.module.min.js';
+import {meadow} from './understory.js';
 import {buildGardens} from './gardens.js';
 import {buildMarket} from './market.js';
-import {plateau,R,eye,roofY,places,roads,streams,canWalk,clearBlocks,height,ground,walk,clamp} from './map.mjs';
+import {arrivalTilt,plateau,R,eye,roofY,places,roads,branches,trunks,lakes,waterColors,canWalk,clearBlocks,height,ground,walk,clamp} from './map.mjs';
+import {createAincradCinemaPipeline} from './cinema.js';
+import {buildWorks} from './waterworks.js';
 import {build} from './landscape.js';
 
 const $=id=>document.getElementById(id);
@@ -22,14 +25,51 @@ const fog=new T.FogExp2(0xd1e4e7,.00042);
 const cursor=new T.Vector3(),center=new T.Vector3(0,55,0);
 const keys=new Set(),stick=new T.Vector2(),fingers=new Map();
 let mode='map',yaw=0,tilt=0,zoom=1,span=1,place=0,fast=false,rise=0;
-let named=true,gridOn=false,spacing=100,frames=0,elapsed=0,last=performance.now();
+let refreshHud=true,named=true,gridOn=false,spacing=100,frames=0,elapsed=0,last=performance.now();
 const market=buildMarket(scene);
 const gardens=buildGardens(scene);
+// Underground, walls and vault fully occlude distant districts. Keep
+// the exterior active whenever the opening can enter the field of view.
+const undergrowth=meadow(scene);
+const outside=scene.children.filter(o=>o.isMesh||o.isGroup);
+const works=buildWorks(scene);
+let enclosed=false;
+const hidden=[];
+function enclosure(active){
+ if(active===enclosed)return;
+ enclosed=active;
+ if(!active){
+  for(const o of hidden)o.visible=true;
+  hidden.length=0;
+ }else for(const o of outside)if(o!==ceiling&&o.visible){hidden.push(o);o.visible=false}
+}
 renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=T.PCFShadowMap;
+renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.toneMapping=T.ACESFilmicToneMapping;
+const cinema=createAincradCinemaPipeline(renderer,pov);
+if(!cinema)throw new Error('WebGL2 required for F045');
+renderer.info.autoReset=false;
+// Linear HDR sky and workshop window cards. Use one prefiltered probe for
+// specular response, varying the intensity between outside and underground.
+function skyProbe(){
+ const w=256,h=128,data=new Float32Array(w*h*4);
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+  const u=i/w,v=j/h,Y=Math.sin((v-.5)*Math.PI);
+  const sky=Math.max(0,Y),horizon=Math.exp(-Math.abs(Y)*5);
+  const sun=14*Math.exp(-((u-.57)**2+(v-.75)**2)*940);
+  const panel=v>.52&&v<.73&&i%32<5?1.9:0;
+  data.set([.15+.25*sky+.52*horizon+sun+panel,.13+.48*sky+.58*horizon+.85*sun+panel,.1+.76*sky+.6*horizon+.65*sun+.88*panel,1],4*(j*w+i));
+ }
+ const source=new T.DataTexture(data,w,h,T.RGBAFormat,T.FloatType);
+ source.mapping=T.EquirectangularReflectionMapping;source.needsUpdate=true;
+ const pmrem=new T.PMREMGenerator(renderer),target=pmrem.fromEquirectangular(source);
+ source.dispose();pmrem.dispose();return target;
+}
+const probe=skyProbe();
+scene.environment=probe.texture;scene.environmentIntensity=.36;
 renderer.shadowMap.autoUpdate=false;
-sun.position.set(616,209,-1292);
-sun.target.position.set(550,85,-1335);
+sun.position.set(616,339,-1292);
+sun.target.position.set(550,215,-1335);
 scene.add(sun.target);
 sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
@@ -37,7 +77,7 @@ Object.assign(sun.shadow.camera,{left:-113,right:113,bottom:-113,top:113,near:1,
 sun.shadow.normalBias=.045;
 sun.shadow.bias=-.0002;
 $('district').onclick=()=>land(0);
-$('variant').textContent=plateau?'花槽村 85 m':'花槽村 65 m';
+$('variant').textContent=plateau?'花槽村 105 m':'花槽村 85 m';
 $('variant').onclick=()=>{
  const url=new URL(location.href);
  url.searchParams.set('village',plateau?'low':'high');url.hash='map';location.assign(url);
@@ -108,12 +148,25 @@ $('labels').before(routes);
 function trace(rows,color,alpha){
  return rows.map(([a,b,c,d,w])=>`<path d="M${a} ${b}L${c} ${d}" stroke="${color}" stroke-opacity="${alpha}" stroke-width="${Math.max(w,10)}"/>`).join('');
 }
-routes.innerHTML=trace(streams,'#00f5ff',.68)+trace(roads,'#ffdd8c',.68);
+function flowMarks(rows){
+ return rows.map(([x,z,u,v,w])=>{
+  const length=Math.hypot(u-x,v-z);
+  if(length<85)return '';
+  const a=(x+u)/2,b=(z+v)/2;
+  if(lakes.some(([cx,cz,rx,rz])=>((a-cx)/rx)**2+((b-cz)/rz)**2<1))return '';
+  const angle=Math.atan2(v-z,u-x)*180/Math.PI;
+  return `<path transform="translate(${a} ${b}) rotate(${angle})" d="M-6 -5L4 0 -6 5" stroke="#103d65" stroke-width="3.5" stroke-linejoin="round"/><path transform="translate(${a} ${b}) rotate(${angle})" d="M-6 -5L4 0 -6 5" stroke="white" stroke-width="1.8"/>`;
+ }).join('');
+}
+routes.innerHTML=`<defs><clipPath id="floorRim"><circle r="${R}"/></clipPath></defs><g clip-path="url(#floorRim)">`
+ +trace(branches,waterColors.branch,.93)+trace(trunks,waterColors.main,.9)
+ +lakes.map(([x,z,w,d])=>`<ellipse cx="${x}" cy="${z}" rx="${w}" ry="${d}" fill="${waterColors.main}"/>`).join('')
+ +flowMarks([...branches,...trunks])+trace(roads,'#ffdd8c',.74)+'</g>';
 function cityView(active){
  town=active;
  $('town').ariaPressed=String(active);
  routes.style.display=active?'block':'none';
- $('hint').textContent=active?'藍綠為水道 · 金色為街道 · 點地名落地':'拖曳平移 · 滾輪縮放 · 點地名落地';
+ $('hint').textContent=active?'深藍主河與湖 · 淺藍支渠 · 白箭頭順流 · 金色道路':'拖曳平移 · 滾輪縮放 · 點地名落地';
 }
 $('town').onclick=()=>{
  if(town){resetMap();return}
@@ -126,9 +179,10 @@ let travelled=0;
 function spawn(index){
  travelled=0;
  place=index;
+ refreshHud=true;
  const [,x,z,angle]=places[index];
  cursor.set(x,height(x,z)+eye,z);
- yaw=angle;tilt=index===15?-.095:index===16?-.08:index<2?.115:.015;
+ yaw=angle;tilt=arrivalTilt(index);
 }
 function stop(){
  keys.clear();fingers.clear();stick.set(0,0);rise=0;
@@ -141,8 +195,11 @@ function switchMode(next){
  if(next==='walk')spawn(place);
  if(next==='fly'){
   if(mode==='map')cursor.set(center.x,Math.max(215,ground(center.x,center.z)+42),center.z);
-  else if(mode==='walk')cursor.y+=65;
+  else if(mode==='walk')cursor.y=Math.max(cursor.y+65,ground(cursor.x,cursor.z)+8);
   yaw=0;tilt=-.55;
+  if(mode==="walk"&&Math.hypot(cursor.x-160,cursor.z+1790)<25){
+   cursor.y+=100; yaw=Math.atan2(cursor.x-10,cursor.z+1710);tilt=-.94;
+  }
   if(Math.hypot(cursor.x,cursor.z)<165){
    cursor.set(0,(roofY+ground(0,0))/2,1080);tilt=0;
   }
@@ -150,9 +207,9 @@ function switchMode(next){
  if(next==='map')resetMap();
  mode=next;document.body.className=mode;
  grid.visible=gridOn&&mode==='map';ceiling.visible=mode!=='map';
- pov.far=mode==='walk'?1200:8000;
+ pov.far=mode==='walk'?2700:8000;
  pov.updateProjectionMatrix();
- fog.density=mode==='walk'?.0019:.00042;
+ fog.density=mode==='walk'?.00083:.00042;
  scene.fog=mode==='map'?null:fog;
  for(const b of document.querySelectorAll('[data-mode]'))b.ariaPressed=String(b.dataset.mode===mode);
  $('hint').textContent=mode==='map'?'拖曳平移 · 滾輪縮放 · 點地名落地':mode==='fly'?'WASD 移動 · Q / E 升降 · 拖曳轉向':'WASD 移動 · Shift 慢跑 · 拖曳轉向';
@@ -178,8 +235,12 @@ const point=new T.Vector3();
 function annotate(camera){
  const taken=[];
  // Order landmarks before adjacent shops. Hide overlapping tags on narrow screens.
- for(const i of (town?[15,1,17,18,20,5,3,22,19,21,16,0,2,4,6,7,8,9,10,11,12,13,14]:[6,0,4,5,7,3,11,13,9,12,8,10,14,1,2,15,16,17,18,19,20,21,22])){
+ for(const i of [...(town?[25,15,23,1,24,17,18,20,5,3,22,19,21,16,0,2,4,6,7,8,9,10,11,12,13,14]:[6,0,4,5,24,25,23,7,3,11,13,9,12,8,10,14,1,2,15,16,17,18,19,20,21,22]),26,27,28,29,30,31,32,33]){
   const tag=labels[i],[name,x,z]=places[i];
+  // Subterranean labels must not appear on the outside of the cliff.
+  if(i>=30&&i<=32&&mode!=='map'&&!(cursor.x<184&&cursor.x>36&&Math.abs(cursor.z+234)<33&&cursor.y<55)){
+   tag.hidden=true;continue;
+  }
   const dist=Math.hypot(cursor.x-x,cursor.z-z);
   if(!named||(mode!=='map'&&(dist<(mode==="walk"&&i>=15?40:18)||dist>(mode==='walk'?450:1750)))){tag.hidden=true;continue}
   point.set(x,height(x,z)+(mode==='map'?3:Math.min(68,dist*.17)),z).project(camera);
@@ -267,12 +328,14 @@ function travel(dt){
 }
 // r170 has no Timer. Both paths use the animation timestamp, capped at 50 ms.
 const timer=T.Timer?new T.Timer():null;
-let west=false;
-function lightDistrict(next){
- if(west===next)return;
- west=next;
+let district='city';
+const lightTargets={city:[550,215,-1335],west:[-1000,100,-910],court:[590,131,-565],
+ docks:[-860,11,1550],marsh:[-820,16,1020],gauge:[-820,11,1220],entry:[186,48,-234]};
+function lightDistrict(next,target=lightTargets[next]){
+ if(district===next)return;
+ district=next;
  shadowsDirty=true;
- sun.target.position.set(west?-1000:550,west?80:85,west?-910:-1335);
+ sun.target.position.set(...target);
  sun.position.copy(sun.target.position).add(new T.Vector3(66,dusk?50:124,43));
 }
 function frame(now){
@@ -281,11 +344,12 @@ function frame(now){
 
  if(alternate){
   if(!alternate.needsFrame())return;
-  lightDistrict(false);
+  enclosure(false);ceiling.userData.frontages(alternate.camera?.position||cursor);undergrowth(null);works.update(null,false,dusk);
+  lightDistrict('city');
   gardens.update(false,false,now);
-  market.detail.visible=true;
+  market.base.visible=true;market.detail.visible=true;
   if(shadowsDirty){renderer.shadowMap.needsUpdate=true;shadowsDirty=false}
-  renderer.render(scene,alternate.camera);
+  renderer.info.reset();renderer.render(scene,alternate.camera);
   return;
  }
  const map=mode==='map',camera=map?atlas:pov;
@@ -302,15 +366,43 @@ function frame(now){
   const steps=Math.max(1,Math.ceil(dt*60));
   for(let i=0;i<steps;i++)travel(dt/steps);
  }
+ enclosure(false);
  const close=!map&&Math.hypot(cursor.x-550,cursor.z+1340)<520;
+ market.base.visible=map||Math.hypot(cursor.x-550,cursor.z+1340)<1050;
  market.detail.visible=close;
  const village=!map&&Math.hypot(cursor.x+1000,cursor.z+900)<400;
  gardens.update(village,close,now,map?null:cursor);
- if(close||village)lightDistrict(village);
- if((close||village)&&shadowsDirty){renderer.shadowMap.needsUpdate=true;shadowsDirty=false}
- renderer.render(scene,camera);
- if(elapsed>.1||map)annotate(camera);
- if(map||elapsed>.45||!$('fps').textContent){
+ ceiling.userData.flow.value=now*.001;
+ ceiling.userData.frontages(map?null:cursor);
+ const occluded=mode==='walk'&&cursor.x<170&&cursor.x>36&&Math.abs(cursor.z+234)<33&&cursor.y<54&&Math.sin(yaw)>.23;
+ undergrowth(mode==='walk'&&!occluded?cursor:null);
+ works.update(map?null:cursor,mode==='walk',dusk,now,occluded);
+ if(!map){
+  const local=Object.keys(lightTargets).find(k=>{
+   const [x,,z]=lightTargets[k];
+   return Math.hypot(cursor.x-x,cursor.z-z)<70;
+  });
+  if(local)lightDistrict(local);
+  else{
+   const x=Math.round(cursor.x/64)*64,z=Math.round(cursor.z/64)*64;
+   lightDistrict(x+','+z,[x,ground(x,z),z]);
+  }
+ }
+ if(!map&&shadowsDirty){renderer.shadowMap.needsUpdate=true;shadowsDirty=false}
+ const underground=mode==='walk'&&cursor.x<179&&cursor.x>36&&Math.abs(cursor.z+234)<33&&cursor.y<54;
+ enclosure(occluded);
+ skyLight.intensity=underground?(dusk?.22:.35):(dusk?1.04:1.47);
+ sun.intensity=underground?.28:(dusk?1.55:2.15);
+ scene.environmentIntensity=underground?.15:(dusk?.24:.38);
+ renderer.info.reset();
+ if(map)renderer.render(scene,camera);
+ else{
+  cinema.setMood(dusk?'dusk':'day');
+  cinema.render(scene);
+ }
+ if(refreshHud||elapsed>.1||map)annotate(camera);
+ if(refreshHud||map||elapsed>.45||!$('fps').textContent){
+  refreshHud=false;
  canvas.dataset.calls=renderer.info.render.calls;
  canvas.dataset.triangles=renderer.info.render.triangles;
   const p=map?center:cursor;
@@ -347,6 +439,7 @@ export function dispose(){
   if(o.material)resources.add(o.material);
  });
  for(const resource of resources)resource.dispose();
+ cinema.dispose();probe.dispose();works.dispose();
  sun.shadow.dispose();
  scene.clear();
  clearBlocks();
