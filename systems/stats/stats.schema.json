@@ -254,10 +254,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "str": { "type": "number" },
-        "agi": { "type": "number" },
+        "str": { "type": "number", "description": "Summed in thousandths of a point (finer parts are rounded)." },
+        "agi": { "type": "number", "description": "Summed in thousandths of a point (finer parts are rounded)." },
         "hp_max_add": { "type": "integer", "description": "Whole HP points; the total HP max is a whole number of at least 1." },
-        "carry_kg": { "type": "number" },
+        "carry_kg": { "type": "number", "description": "Summed in whole grams (finer parts are rounded)." },
         "move_mult": { "type": "number", "minimum": 0 },
         "sp_max_mult": { "type": "number", "minimum": 0 },
         "sp_regen_mult": { "type": "number", "minimum": 0 },
