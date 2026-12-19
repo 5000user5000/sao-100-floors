@@ -75,3 +75,46 @@ test('主檔與遠距版的 GLB 資訊各自核對，動作不可繼承', () => 
   assert.deepEqual(wolf[1].glb.clips, [])
   assert.ok(wolf[1].glb.triangles < wolf[0].glb.triangles)
 })
+
+test('每一筆缺件有原因與追查方式。投稿者與聲明均不自動核准權利', () => {
+  for (const row of assets) {
+    const { review, author, submission } = row
+    assert.equal(Boolean(review.author_basis), Boolean(author))
+    assert.equal(Boolean(review.author_gap), !author)
+    for (const field of ['author_next', 'rights_gap', 'rights_next']) assert.ok(review[field].trim())
+    if (submission) {
+      assert.ok(Number.isInteger(submission.pr))
+      assert.equal(typeof submission.dual_license_checked, 'boolean')
+    }
+    assert.equal(row.capabilities.rights_verified, false)
+  }
+  assert.equal(get('tidal_shore_crab_baked').submission.pr, 301)
+  assert.equal(get('tidal_shore_crab_baked').license, null)
+  assert.match(get('boss-sakuga-rigged').review.rights_next, /Tripo/)
+})
+
+test('遠距版沿用造型關係，PR 修訂摘要不會取代目前檔案', () => {
+  for (const row of assets.filter(a => a.lod)) {
+    const [main, low] = row.sources.filter(s => s.glb)
+    assert.equal(row.lod.main, main.path)
+    assert.equal(row.lod.low, low.path)
+    assert.equal(row.lod.retarget_verified, false)
+    assert.equal(row.lod.same_joint_layout, Boolean(main.glb.rig_layout && main.glb.rig_layout === low.glb.rig_layout))
+    if (row.revision) {
+      assert.equal(row.revision.pr, 495)
+      assert.equal(row.revision.matches, [main, low].every(s => row.revision.files[s.path] === s.glb.sha256))
+    }
+  }
+  assert.equal(assets.filter(a => a.revision?.pr === 495).length, 3)
+})
+
+test('M11 棲地和代理只對照圖鑑，不新增正式資產或採用', () => {
+  const { rows, purpose } = registry.floor032_proxies
+  assert.equal(purpose, 'spatial_test_only')
+  assert.equal(rows.length, 67)
+  assert.equal(new Set(rows.flatMap(s => s.habitats)).size, 134)
+  assert.equal(rows.filter(s => s.design).length, 66)
+  assert.deepEqual(rows.find(s => s.id === '035').related_assets, [get('035').asset_id])
+  assert.equal(rows.find(s => s.id === '067').design, null)
+  assert.deepEqual(rows.find(s => s.id === '067').related_assets, [])
+})

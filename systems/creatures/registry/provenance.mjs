@@ -55,3 +55,38 @@ export const additions = {
   'shared/models/monsters/monster_reedshade_wolf.glb': ['7af6fae34ff8f16154970a6ec8acee5ce704721e', 'YiShan8787'],
   'shared/models/monsters/monster_wasteland_dire_wolf.glb': ['6945e27b75eaff327a4b22a8f3fc7b3722b3ecc1', 'waterdolphin'],
 }
+
+// GitHub commit -> merged PR lookup at main 7d3fec2. A PR checkbox is an
+// assertion about the submission, never proof of individual asset rights.
+export const submissions = {
+  '171c7639': [153, 'michaelthwan', true],
+  '05508512': [245, 'Lun8211', true],
+  '04d0604f': [400, 'Angus20030', true],
+  '0ba25574': [173, 'Lun8211', true],
+  '32bd216c': [301, 'Lun8211', true],
+  '264ab836': [249, 'kttcat', true],
+  '174fe3a2': [251, 'chiaomao666', true],
+  '3e76792c': [322, 'james941022', true],
+  '484a6f00': [262, 'michaelthwan', false],
+  '5014339b': [272, 'andyy0216', true],
+  '54448e72': [228, 'kttcat', false],
+  '61ac2234': [90, 'roblox01011', true],
+  '654302b0': [290, 'jimmy77733', true],
+  '6544e8d2': [185, 'roblox01011', true],
+  '68c2d4a0': [357, 'jimmy77733', true],
+  '804e983f': [330, 'clktease', true],
+  '7af6fae3': [456, 'YiShan8787', true],
+  'a5ad9718': [292, 'jimmy77733', true],
+  '91daa1e7': [481, '5000user5000', true],
+  '85117b1f': [459, 'YiShan8787', true],
+  'a1096b95': [186, 'james941022', true],
+  'c21f6a15': [271, 'SYZBZ', false],
+  'b317b035': [329, 'dominickwan1025', true],
+  'b6652d3c': [354, 'jimmy77733', true],
+  'bd442336': [299, 'kttcat', true],
+  'd66cf479': [365, 'jimmy77733', true],
+  'dccac2b2': [473, 'CyberNovaPixelPulse', true],
+  'e0d7188a': [423, 'clktease', true],
+  'e7fcfaf8': [335, 'rg147258', true],
+  'e8dc8d28': [298, 'jimmy77733', true],
+}

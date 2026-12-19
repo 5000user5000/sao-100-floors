@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.1.0",
+  "schema_version": "0.2.0",
   "ai_assisted": true,
   "human_reviewed": false,
   "assets": [
@@ -30,6 +30,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": null,
@@ -58,6 +68,7 @@
           "glb": {
             "detail": "main",
             "sha256": "cd60e18ecee28109d933ee18aa134bbc520b787c1a6c41d91f80748de982b35d",
+            "rig_layout": null,
             "bytes": 2680132,
             "triangles": 218016,
             "materials": 1,
@@ -102,6 +113,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": null,
@@ -214,6 +235,7 @@
           "glb": {
             "detail": "main",
             "sha256": "0e4789fa30c3c65342317a9caa34dfd216ba6287a956265063870000efccb477",
+            "rig_layout": null,
             "bytes": 2695512,
             "triangles": 143506,
             "materials": 1,
@@ -258,6 +280,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": null,
@@ -361,6 +393,7 @@
           "glb": {
             "detail": "main",
             "sha256": "d806736cadfc29b127e3aef514e30c54e25674c0c5642e0d613baf9a5f836a39",
+            "rig_layout": null,
             "bytes": 1994464,
             "triangles": 159432,
             "materials": 1,
@@ -415,8 +448,25 @@
       },
       "submission": {
         "pr": 456,
-        "contributor": "@YiShan8787"
+        "contributor": "@YiShan8787",
+        "dual_license_checked": true
       },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #456 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件",
+        "production_note": "#456 說明由 Claude Code 以 Blender 腳本製作"
+      },
+      "lod": {
+        "main": "shared/models/monsters/monster_reedshade_wolf.glb",
+        "low": "shared/models/monsters/monster_reedshade_wolf_low.glb",
+        "same_joint_layout": true,
+        "retarget_verified": false
+      },
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": null,
@@ -505,6 +555,7 @@
           "glb": {
             "detail": "main",
             "sha256": "1673358bdb63208e1010a8d2e9fd403cfc917de4adc3ea0afa35a6d1ceffd031",
+            "rig_layout": "5fb387f572b07ce05093888e70a1619aac28e389333ee95199b4a38e94b75aab",
             "bytes": 919004,
             "triangles": 20327,
             "materials": 1,
@@ -530,6 +581,7 @@
           "glb": {
             "detail": "low",
             "sha256": "8d6fec27def0c754821311653363034631d2a495406801437d1fd233ef5b3096",
+            "rig_layout": "5fb387f572b07ce05093888e70a1619aac28e389333ee95199b4a38e94b75aab",
             "bytes": 301684,
             "triangles": 6879,
             "materials": 1,
@@ -570,6 +622,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": null,
@@ -658,6 +720,7 @@
           "glb": {
             "detail": "main",
             "sha256": "612437fc4905a141a996dcfc67b5282b5d24de51defb4dfa80b08be1b6a8bef1",
+            "rig_layout": null,
             "bytes": 2765832,
             "triangles": 131812,
             "materials": 1,
@@ -702,6 +765,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": null,
@@ -806,6 +879,7 @@
           "glb": {
             "detail": "main",
             "sha256": "5e543f0cfbc86194c1110962a5413869e6d6dfd881cf26d6580703d3d1c61d93",
+            "rig_layout": null,
             "bytes": 2822932,
             "triangles": 127768,
             "materials": 1,
@@ -850,6 +924,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": null,
@@ -962,6 +1046,7 @@
           "glb": {
             "detail": "main",
             "sha256": "2b5e7ff2f0b1a360f8ef946ee3a90d4834a4e22444aff80a8c02b9b6b4daa7a6",
+            "rig_layout": null,
             "bytes": 2011256,
             "triangles": 95000,
             "materials": 1,
@@ -1006,6 +1091,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": null,
@@ -1100,6 +1195,7 @@
           "glb": {
             "detail": "main",
             "sha256": "3bf221dc2b7d0c1b57f8ef3f34c2b894e6b11d914aa2a76900143f23a27390a0",
+            "rig_layout": null,
             "bytes": 2082360,
             "triangles": 95000,
             "materials": 1,
@@ -1144,6 +1240,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": null,
@@ -1257,6 +1363,7 @@
           "glb": {
             "detail": "main",
             "sha256": "6fa2b087e6f994cb7bb2cdebf65602c68531fc14c644352c6e0edcc2192e1915",
+            "rig_layout": null,
             "bytes": 2773156,
             "triangles": 155360,
             "materials": 1,
@@ -1301,6 +1408,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": null,
@@ -1364,6 +1481,7 @@
           "glb": {
             "detail": "main",
             "sha256": "4b4696f6b9d82c4aa2c4b11cdd626dd8dd87fb348d4cf89a6eb10a1cc4786814",
+            "rig_layout": null,
             "bytes": 1992624,
             "triangles": 95000,
             "materials": 1,
@@ -1408,6 +1526,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 6945e27 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": null,
@@ -1494,6 +1622,7 @@
           "glb": {
             "detail": "main",
             "sha256": "7befc97632ead45caaf61bd564499b24405cf3a7bffde068875a56ad390ad745",
+            "rig_layout": null,
             "bytes": 1859356,
             "triangles": 95000,
             "materials": 1,
@@ -1549,8 +1678,24 @@
       },
       "submission": {
         "pr": 459,
-        "contributor": "@YiShan8787"
+        "contributor": "@YiShan8787",
+        "dual_license_checked": true
       },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #459 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": {
+        "main": "shared/models/monsters/monster_crab.glb",
+        "low": "shared/models/monsters/monster_crab_low.glb",
+        "same_joint_layout": true,
+        "retarget_verified": false
+      },
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": null,
@@ -1565,6 +1710,7 @@
           "glb": {
             "detail": "main",
             "sha256": "dfe0a340fd1bffcbb9df0e34b37d3fd693d391fc34b5bbf3bf7c52eec90d5f07",
+            "rig_layout": "3a674de70c6c1a70e32b7aea646d2cacf9268d407473d755ee027fd9f845feb7",
             "bytes": 826256,
             "triangles": 15742,
             "materials": 1,
@@ -1591,6 +1737,7 @@
           "glb": {
             "detail": "low",
             "sha256": "644b84aefa40079ba11105b9436a347ed0f96a25080447eef155ea726a753266",
+            "rig_layout": "3a674de70c6c1a70e32b7aea646d2cacf9268d407473d755ee027fd9f845feb7",
             "bytes": 225780,
             "triangles": 5164,
             "materials": 1,
@@ -1641,7 +1788,31 @@
       },
       "submission": {
         "pr": 459,
-        "contributor": "@YiShan8787"
+        "contributor": "@YiShan8787",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #459 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": {
+        "main": "shared/models/monsters/monster_perch.glb",
+        "low": "shared/models/monsters/monster_perch_low.glb",
+        "same_joint_layout": true,
+        "retarget_verified": false
+      },
+      "revision": {
+        "pr": 495,
+        "head": "db5a74204086a0c1c59276bda0c2e9f67051dbc7",
+        "files": {
+          "shared/models/monsters/monster_perch.glb": "b15292eb7b136b12943214fbe4e791cbf67ecd959f34be9daf32b4a888b23a43",
+          "shared/models/monsters/monster_perch_low.glb": "c6693ed450690443c23dc3e1c7fab33cbd7709737bd9a6a1ad6c6f4b5090bac7"
+        },
+        "matches": false
       },
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
@@ -1657,6 +1828,7 @@
           "glb": {
             "detail": "main",
             "sha256": "3af6790c1a6b13c51f8a1da7a27b7ee51fc3b53da87df5cdfaceacea34d11a37",
+            "rig_layout": "2cc62e395073373acaa47e82fec8fa027158d9f98cdd8755be340045e7762371",
             "bytes": 686124,
             "triangles": 12222,
             "materials": 1,
@@ -1682,6 +1854,7 @@
           "glb": {
             "detail": "low",
             "sha256": "09fd312b9b66056c0f7c6a33617bd276482d21560db5d446864efd416cc9a6db",
+            "rig_layout": "2cc62e395073373acaa47e82fec8fa027158d9f98cdd8755be340045e7762371",
             "bytes": 186632,
             "triangles": 4026,
             "materials": 1,
@@ -1732,7 +1905,31 @@
       },
       "submission": {
         "pr": 459,
-        "contributor": "@YiShan8787"
+        "contributor": "@YiShan8787",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #459 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": {
+        "main": "shared/models/monsters/monster_lockguard.glb",
+        "low": "shared/models/monsters/monster_lockguard_low.glb",
+        "same_joint_layout": true,
+        "retarget_verified": false
+      },
+      "revision": {
+        "pr": 495,
+        "head": "db5a74204086a0c1c59276bda0c2e9f67051dbc7",
+        "files": {
+          "shared/models/monsters/monster_lockguard.glb": "3566d969682d594b7dbafac2b0f44ce897ea00876bd05ab2bfa3bde2d02d3d6c",
+          "shared/models/monsters/monster_lockguard_low.glb": "0f0609ef91949ad5bb8d07a65abc29ef94a97a0e0ea9a6bc2890057804969420"
+        },
+        "matches": false
       },
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
@@ -1748,6 +1945,7 @@
           "glb": {
             "detail": "main",
             "sha256": "7b1eb31ac1923f3e67cffec7189f5a7ff04fab6a9c35536d51b9f35c329a7b78",
+            "rig_layout": "08079cad6c0ae57b0fa64cd024712dc4cf1f541a46c0bcae1e4af37f3390a574",
             "bytes": 1185304,
             "triangles": 17992,
             "materials": 2,
@@ -1773,6 +1971,7 @@
           "glb": {
             "detail": "low",
             "sha256": "433d934ba66083305c889b39fe001e52008b24d55f1983e6ce959fc211b468fd",
+            "rig_layout": "08079cad6c0ae57b0fa64cd024712dc4cf1f541a46c0bcae1e4af37f3390a574",
             "bytes": 262236,
             "triangles": 5208,
             "materials": 2,
@@ -1824,7 +2023,31 @@
       },
       "submission": {
         "pr": 459,
-        "contributor": "@YiShan8787"
+        "contributor": "@YiShan8787",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #459 的製作紀錄與原始素材署名",
+        "rights_basis": "shared/models/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": {
+        "main": "shared/models/monsters/monster_goblin.glb",
+        "low": "shared/models/monsters/monster_goblin_low.glb",
+        "same_joint_layout": true,
+        "retarget_verified": false
+      },
+      "revision": {
+        "pr": 495,
+        "head": "db5a74204086a0c1c59276bda0c2e9f67051dbc7",
+        "files": {
+          "shared/models/monsters/monster_goblin.glb": "282601ae45ed874716e433583c2ba3ac6a2a085bc252ba65262f600ce44f1b5f",
+          "shared/models/monsters/monster_goblin_low.glb": "fd104c2a3793ba33d27c512dcfd405916cdea7faad98b3885f4193d2c7299103"
+        },
+        "matches": false
       },
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
@@ -1840,6 +2063,7 @@
           "glb": {
             "detail": "main",
             "sha256": "2e8aa051766900365362c02be18ed5c83ca60377119bf5d2bf4fe2759da77191",
+            "rig_layout": "2b02ffa6f5e69a70a3f60e6ae7848a5c4704da362a550fc5b677143da1587d9e",
             "bytes": 904164,
             "triangles": 16296,
             "materials": 1,
@@ -1866,6 +2090,7 @@
           "glb": {
             "detail": "low",
             "sha256": "9d4d3632b2de9a31aa619fa39b5750c6508946f2e710e56fb1b2d2d8fca4e752",
+            "rig_layout": "2b02ffa6f5e69a70a3f60e6ae7848a5c4704da362a550fc5b677143da1587d9e",
             "bytes": 222068,
             "triangles": 4564,
             "materials": 1,
@@ -1906,6 +2131,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 3b76f3b 的製作紀錄與原始素材署名",
+        "rights_basis": "assets/models/manifest.yaml",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": 1,
@@ -1918,6 +2153,7 @@
           "glb": {
             "detail": "main",
             "sha256": "7a9bbaa7ca5abd134ccb2ef3436a09d541221d71b86c6e59406fe4f9cf41aa06",
+            "rig_layout": null,
             "bytes": 2929472,
             "triangles": 119860,
             "materials": 1,
@@ -1961,6 +2197,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 3b76f3b 的製作紀錄與原始素材署名",
+        "rights_basis": "assets/models/manifest.yaml",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0",
       "license_note": "CC BY-SA 4.0",
       "origin_floor": 1,
@@ -1984,6 +2230,7 @@
           "glb": {
             "detail": "main",
             "sha256": "5bcf90f36f231cf2db4d73186eb0eac1d5c20509d0c069efef76c480591ef4be",
+            "rig_layout": null,
             "bytes": 2451496,
             "triangles": 92346,
             "materials": 1,
@@ -2030,7 +2277,21 @@
         "commit": "3e76792c0a09bf329170e2e55a1c1fc5c18418f5",
         "contributor": "james"
       },
-      "submission": null,
+      "submission": {
+        "pr": 322,
+        "contributor": "@james941022",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": "demos/floor-010/models/vinish-CREDITS.txt",
+        "author_gap": null,
+        "author_next": "核對改作署名與貢獻範圍",
+        "rights_basis": "demos/floor-010/models/vinish-CREDITS.txt",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件"
+      },
+      "lod": null,
+      "revision": null,
       "license": "vinish.dev · CC BY 4.0",
       "license_note": "vinish.dev · CC BY 4.0",
       "origin_floor": 10,
@@ -2043,6 +2304,7 @@
           "glb": {
             "detail": "main",
             "sha256": "c4bf9e84c78812d3db8a2013f02f4ce526c6076387bac9515dad28a0299a531b",
+            "rig_layout": "1082968e40d83dd3e06ece1de8a81151c8b08426c4190b9d8484d102805d9bac",
             "bytes": 302456,
             "triangles": 16789,
             "materials": 13,
@@ -2090,7 +2352,21 @@
         "commit": "32bd216c251b40f81e7f04f8ced4134c0e507c07",
         "contributor": "Lun8211"
       },
-      "submission": null,
+      "submission": {
+        "pr": 301,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #301 的製作紀錄與原始素材署名",
+        "rights_basis": null,
+        "rights_gap": "缺少逐檔授權證據",
+        "rights_next": "回查 #301 烘焙前的網格、材質來源及逐檔授權"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "待核對",
       "origin_floor": 15,
@@ -2103,6 +2379,7 @@
           "glb": {
             "detail": "main",
             "sha256": "95af590b6879a13954dfa19b27e4db68df19f13d889e9b83b3a87330b2ae2dd0",
+            "rig_layout": null,
             "bytes": 3021992,
             "triangles": 3000,
             "materials": 1,
@@ -2152,7 +2429,21 @@
         "commit": "e0d7188ae99aafb46e56530b732667922e89cec6",
         "contributor": "clktease"
       },
-      "submission": null,
+      "submission": {
+        "pr": 423,
+        "contributor": "@clktease",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": "demos/floor-028/models/CREDITS.txt",
+        "author_gap": null,
+        "author_next": "核對改作署名與貢獻範圍",
+        "rights_basis": "demos/floor-028/models/CREDITS.txt",
+        "rights_gap": "缺少逐檔授權證據",
+        "rights_next": "確認生成時 Tripo 免費方案容許的再散布條件，未確認前不提供下載"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "Tripo 授權待確認",
       "origin_floor": 28,
@@ -2165,6 +2456,7 @@
           "glb": {
             "detail": "main",
             "sha256": "674979b37461686a874d6fae1bdd850d855085b48760b302b1be9d2d8159d593",
+            "rig_layout": "57d7bc8f7e6d03213d5f6d28ce496dc3bd8d5f07f93d23f982c18a7784d4a52b",
             "bytes": 950468,
             "triangles": 59872,
             "materials": 1,
@@ -2213,7 +2505,21 @@
         "commit": "bd442336560d43c4af5ffe3db2c379afa71ac227",
         "contributor": "kttcat"
       },
-      "submission": null,
+      "submission": {
+        "pr": 299,
+        "contributor": "@kttcat",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #299 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 7,
@@ -2259,7 +2565,21 @@
         "commit": "bd442336560d43c4af5ffe3db2c379afa71ac227",
         "contributor": "kttcat"
       },
-      "submission": null,
+      "submission": {
+        "pr": 299,
+        "contributor": "@kttcat",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #299 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 7,
@@ -2305,7 +2625,21 @@
         "commit": "bd442336560d43c4af5ffe3db2c379afa71ac227",
         "contributor": "kttcat"
       },
-      "submission": null,
+      "submission": {
+        "pr": 299,
+        "contributor": "@kttcat",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #299 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 7,
@@ -2351,7 +2685,21 @@
         "commit": "54448e72a5e5f172e9322536ddad1ad0c2a6623e",
         "contributor": "kttcat"
       },
-      "submission": null,
+      "submission": {
+        "pr": 228,
+        "contributor": "@kttcat",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #228 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 7,
@@ -2397,7 +2745,21 @@
         "commit": "54448e72a5e5f172e9322536ddad1ad0c2a6623e",
         "contributor": "kttcat"
       },
-      "submission": null,
+      "submission": {
+        "pr": 228,
+        "contributor": "@kttcat",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #228 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 7,
@@ -2443,7 +2805,21 @@
         "commit": "54448e72a5e5f172e9322536ddad1ad0c2a6623e",
         "contributor": "kttcat"
       },
-      "submission": null,
+      "submission": {
+        "pr": 228,
+        "contributor": "@kttcat",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #228 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 7,
@@ -2489,7 +2865,21 @@
         "commit": "264ab836d84e36f224c6d212b3cc5b862aadc1cf",
         "contributor": "kttcat"
       },
-      "submission": null,
+      "submission": {
+        "pr": 249,
+        "contributor": "@kttcat",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #249 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 7,
@@ -2535,7 +2925,21 @@
         "commit": "0ba255744c26f9a4dfd0c554dfa245f417cd43fa",
         "contributor": "Lun8211"
       },
-      "submission": null,
+      "submission": {
+        "pr": 173,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #173 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 15,
@@ -2581,7 +2985,21 @@
         "commit": "0ba255744c26f9a4dfd0c554dfa245f417cd43fa",
         "contributor": "Lun8211"
       },
-      "submission": null,
+      "submission": {
+        "pr": 173,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #173 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 15,
@@ -2627,7 +3045,21 @@
         "commit": "0ba255744c26f9a4dfd0c554dfa245f417cd43fa",
         "contributor": "Lun8211"
       },
-      "submission": null,
+      "submission": {
+        "pr": 173,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #173 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 15,
@@ -2673,7 +3105,21 @@
         "commit": "0ba255744c26f9a4dfd0c554dfa245f417cd43fa",
         "contributor": "Lun8211"
       },
-      "submission": null,
+      "submission": {
+        "pr": 173,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #173 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 15,
@@ -2719,7 +3165,21 @@
         "commit": "0ba255744c26f9a4dfd0c554dfa245f417cd43fa",
         "contributor": "Lun8211"
       },
-      "submission": null,
+      "submission": {
+        "pr": 173,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #173 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 15,
@@ -2765,7 +3225,21 @@
         "commit": "05508512d1fe84f0dd905847cddab059297c5592",
         "contributor": "Lun8211"
       },
-      "submission": null,
+      "submission": {
+        "pr": 245,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #245 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 15,
@@ -2811,7 +3285,21 @@
         "commit": "0ba255744c26f9a4dfd0c554dfa245f417cd43fa",
         "contributor": "Lun8211"
       },
-      "submission": null,
+      "submission": {
+        "pr": 173,
+        "contributor": "@Lun8211",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #173 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 15,
@@ -2857,7 +3345,21 @@
         "commit": "6544e8d21dac0c97f5fd07f1356ab422a9a0d31a",
         "contributor": "roblox01011"
       },
-      "submission": null,
+      "submission": {
+        "pr": 185,
+        "contributor": "@roblox01011",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #185 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 16,
@@ -2903,7 +3405,21 @@
         "commit": "a1096b9568a3f230611d13a74f271a96675b6ef7",
         "contributor": "james"
       },
-      "submission": null,
+      "submission": {
+        "pr": 186,
+        "contributor": "@james941022",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #186 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 27,
@@ -2949,7 +3465,22 @@
         "commit": "804e983fe1accc9993b00cc60aa4e73a1372c7fb",
         "contributor": "clktease"
       },
-      "submission": null,
+      "submission": {
+        "pr": 330,
+        "contributor": "@clktease",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #330 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物",
+        "production_note": "程式標明 Claude 協作及審校者 @clktease"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 28,
@@ -2995,7 +3526,21 @@
         "commit": "61ac223457627d2b010661c69e288aaf392f48f8",
         "contributor": "roblox01011"
       },
-      "submission": null,
+      "submission": {
+        "pr": 90,
+        "contributor": "@roblox01011",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #90 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 30,
@@ -3041,7 +3586,21 @@
         "commit": "174fe3a2f9fdc955473166cd6a77b6ace6fd6b2a",
         "contributor": "chiaomao"
       },
-      "submission": null,
+      "submission": {
+        "pr": 251,
+        "contributor": "@chiaomao666",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #251 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 40,
@@ -3087,7 +3646,21 @@
         "commit": "174fe3a2f9fdc955473166cd6a77b6ace6fd6b2a",
         "contributor": "chiaomao"
       },
-      "submission": null,
+      "submission": {
+        "pr": 251,
+        "contributor": "@chiaomao666",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #251 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 40,
@@ -3133,7 +3706,21 @@
         "commit": "484a6f0030f0c39349e99db1620d19b9ffe07318",
         "contributor": "Michael Wan"
       },
-      "submission": null,
+      "submission": {
+        "pr": 262,
+        "contributor": "@michaelthwan",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #262 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 41,
@@ -3179,7 +3766,21 @@
         "commit": "e8dc8d28f7c36db32d8b81b413c565c68447162b",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 298,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #298 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 47,
@@ -3225,7 +3826,21 @@
         "commit": "e8dc8d28f7c36db32d8b81b413c565c68447162b",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 298,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #298 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 47,
@@ -3271,7 +3886,21 @@
         "commit": "e8dc8d28f7c36db32d8b81b413c565c68447162b",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 298,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #298 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 47,
@@ -3317,7 +3946,21 @@
         "commit": "e8dc8d28f7c36db32d8b81b413c565c68447162b",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 298,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #298 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 47,
@@ -3363,7 +4006,21 @@
         "commit": "d66cf479739096c144d594b3c4befaee48063814",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 365,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #365 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 47,
@@ -3409,7 +4066,21 @@
         "commit": "a5ad97180a49e4bce0a908f64b32e58042896fcf",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 292,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #292 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 55,
@@ -3455,7 +4126,21 @@
         "commit": "a5ad97180a49e4bce0a908f64b32e58042896fcf",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 292,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #292 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 55,
@@ -3501,7 +4186,21 @@
         "commit": "a5ad97180a49e4bce0a908f64b32e58042896fcf",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 292,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #292 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 55,
@@ -3547,7 +4246,21 @@
         "commit": "68c2d4a0f07582ee062e6a872480dec694260675",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 357,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #357 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 55,
@@ -3593,7 +4306,21 @@
         "commit": "68c2d4a0f07582ee062e6a872480dec694260675",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 357,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #357 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 55,
@@ -3639,7 +4366,21 @@
         "commit": "654302b0df945747c178b36bc85583bcf99b35cb",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 290,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #290 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 56,
@@ -3685,7 +4426,21 @@
         "commit": "654302b0df945747c178b36bc85583bcf99b35cb",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 290,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #290 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 56,
@@ -3731,7 +4486,21 @@
         "commit": "654302b0df945747c178b36bc85583bcf99b35cb",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 290,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #290 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 56,
@@ -3777,7 +4546,21 @@
         "commit": "654302b0df945747c178b36bc85583bcf99b35cb",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 290,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #290 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 56,
@@ -3823,7 +4606,21 @@
         "commit": "654302b0df945747c178b36bc85583bcf99b35cb",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 290,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #290 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 56,
@@ -3869,7 +4666,21 @@
         "commit": "b6652d3c2fde1cece15aff9f1447869ba63884ee",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 354,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #354 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 56,
@@ -3915,7 +4726,21 @@
         "commit": "b6652d3c2fde1cece15aff9f1447869ba63884ee",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 354,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #354 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 56,
@@ -3961,7 +4786,21 @@
         "commit": "e7fcfaf854f36b5ebdb5bbf8e2005c893ce4bc17",
         "contributor": "rg147258"
       },
-      "submission": null,
+      "submission": {
+        "pr": 335,
+        "contributor": "@rg147258",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #335 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 60,
@@ -4007,7 +4846,21 @@
         "commit": "91daa1e7689daeeb470393ad3d11c366290efeb8",
         "contributor": "Wayne"
       },
-      "submission": null,
+      "submission": {
+        "pr": 481,
+        "contributor": "@5000user5000",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": "demos/floor-068/hound.js",
+        "author_gap": null,
+        "author_next": "核對改作署名與貢獻範圍",
+        "rights_basis": "MIT · demos/floor-068/hound.js",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 68,
@@ -4053,7 +4906,21 @@
         "commit": "04d0604fc8256022b577d09c7dad615a3fcc8ed4",
         "contributor": "Angus20030"
       },
-      "submission": null,
+      "submission": {
+        "pr": 400,
+        "contributor": "@Angus20030",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #400 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 84,
@@ -4099,7 +4966,21 @@
         "commit": "04d0604fc8256022b577d09c7dad615a3fcc8ed4",
         "contributor": "Angus20030"
       },
-      "submission": null,
+      "submission": {
+        "pr": 400,
+        "contributor": "@Angus20030",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #400 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 84,
@@ -4145,7 +5026,21 @@
         "commit": "04d0604fc8256022b577d09c7dad615a3fcc8ed4",
         "contributor": "Angus20030"
       },
-      "submission": null,
+      "submission": {
+        "pr": 400,
+        "contributor": "@Angus20030",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #400 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 84,
@@ -4192,6 +5087,16 @@
         "contributor": "waterdolphin"
       },
       "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 5274dfc 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 1,
@@ -4237,7 +5142,21 @@
         "commit": "c21f6a1525b1d2de03b2240d0edbf8c179f3ace4",
         "contributor": "YU-ZHANG,SHI(石育彰)"
       },
-      "submission": null,
+      "submission": {
+        "pr": 271,
+        "contributor": "@SYZBZ",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #271 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 20,
@@ -4283,7 +5202,21 @@
         "commit": "171c7639bb6eb2958a027e834a619fc8cd6c57eb",
         "contributor": "Michael Wan"
       },
-      "submission": null,
+      "submission": {
+        "pr": 153,
+        "contributor": "@michaelthwan",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #153 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 41,
@@ -4329,7 +5262,21 @@
         "commit": "484a6f0030f0c39349e99db1620d19b9ffe07318",
         "contributor": "Michael Wan"
       },
-      "submission": null,
+      "submission": {
+        "pr": 262,
+        "contributor": "@michaelthwan",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #262 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 41,
@@ -4375,7 +5322,21 @@
         "commit": "484a6f0030f0c39349e99db1620d19b9ffe07318",
         "contributor": "Michael Wan"
       },
-      "submission": null,
+      "submission": {
+        "pr": 262,
+        "contributor": "@michaelthwan",
+        "dual_license_checked": false
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #262 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 41,
@@ -4421,7 +5382,21 @@
         "commit": "e8dc8d28f7c36db32d8b81b413c565c68447162b",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 298,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #298 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 47,
@@ -4467,7 +5442,21 @@
         "commit": "e8dc8d28f7c36db32d8b81b413c565c68447162b",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 298,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #298 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 47,
@@ -4513,7 +5502,21 @@
         "commit": "d66cf479739096c144d594b3c4befaee48063814",
         "contributor": "jimmy77733"
       },
-      "submission": null,
+      "submission": {
+        "pr": 365,
+        "contributor": "@jimmy77733",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #365 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 47,
@@ -4559,7 +5562,21 @@
         "commit": "b317b0351246a1ed967f58464ce460d0a1a1d5c1",
         "contributor": "dominickwan1025"
       },
-      "submission": null,
+      "submission": {
+        "pr": 329,
+        "contributor": "@dominickwan1025",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #329 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 58,
@@ -4605,7 +5622,21 @@
         "commit": "5014339bdb2752ca93fa0ec1c426d914f8630528",
         "contributor": "andyy0216"
       },
-      "submission": null,
+      "submission": {
+        "pr": 272,
+        "contributor": "@andyy0216",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #272 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 59,
@@ -4651,7 +5682,21 @@
         "commit": "e7fcfaf854f36b5ebdb5bbf8e2005c893ce4bc17",
         "contributor": "rg147258"
       },
-      "submission": null,
+      "submission": {
+        "pr": 335,
+        "contributor": "@rg147258",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 #335 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
       "license": null,
       "license_note": "跨層使用待核對",
       "origin_floor": 60,
@@ -4705,7 +5750,22 @@
         "commit": "dccac2b21cae470c332e0618553c6cca1241e809",
         "contributor": "CyberNovaPixelPulse"
       },
-      "submission": null,
+      "submission": {
+        "pr": 473,
+        "contributor": "@CyberNovaPixelPulse",
+        "dual_license_checked": true
+      },
+      "review": {
+        "author_basis": "creature-library/kit/README.md",
+        "author_gap": null,
+        "author_next": "核對改作署名與貢獻範圍",
+        "rights_basis": "creature-library/kit/README.md",
+        "rights_gap": "已有條款，未核准本版本跨層再利用",
+        "rights_next": "依來源比對版本、署名、修改及再散布條件",
+        "production_note": "原作 @CyberNovaPixelPulse，團隊自製模型與動作，#473 為搬遷"
+      },
+      "lod": null,
+      "revision": null,
       "license": "CC BY-SA 4.0 / MIT",
       "license_note": "CC BY-SA 4.0 / MIT",
       "origin_floor": 32,
@@ -4723,6 +5783,7 @@
           "glb": {
             "detail": "main",
             "sha256": "9a2323886d78a259261754468517177af3be7457c99c0eab7eea9813bdaa01a1",
+            "rig_layout": "af156a7836a5944944563185388d153a7235498b5958da0ff474dadd15ec5ee5",
             "bytes": 853736,
             "triangles": 41735,
             "materials": 9,
@@ -4781,5 +5842,751 @@
         }
       ]
     }
-  ]
+  ],
+  "floor032_proxies": {
+    "purpose": "spatial_test_only",
+    "base": "floors/floor-032/cloudfall/cloudrise/records/",
+    "version": "M11.0",
+    "rows": [
+      {
+        "id": "001",
+        "name": "岩鬃地龍",
+        "design": "creature:f032_species_001@0.1.0",
+        "rig_label": "蜥形骨架",
+        "habitats": [
+          "H001-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "002",
+        "name": "白襪山鴉",
+        "design": "creature:f032_species_002@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H002-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "003",
+        "name": "銅肩鵟",
+        "design": "creature:f032_species_003@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H003-1",
+          "H003-2",
+          "H003-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "004",
+        "name": "扇鰭石鰍",
+        "design": "creature:f032_species_004@0.1.0",
+        "rig_label": "魚形骨架",
+        "habitats": [
+          "H004-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "005",
+        "name": "雙線蜉蝣",
+        "design": "creature:f032_species_005@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H005-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "006",
+        "name": "垂簾蛛",
+        "design": "creature:f032_species_006@0.1.0",
+        "rig_label": "蜘蛛骨架",
+        "habitats": [
+          "H006-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "007",
+        "name": "雙舵雲鰩",
+        "design": "creature:f032_species_007@0.1.0",
+        "rig_label": "蝠翼骨架",
+        "habitats": [
+          "H007-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "008",
+        "name": "坡角羊",
+        "design": "creature:f032_species_008@0.1.0",
+        "rig_label": "四足草食骨架",
+        "habitats": [
+          "H008-1",
+          "H008-2",
+          "H008-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "009",
+        "name": "梳毛鷚",
+        "design": "creature:f032_species_009@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H009-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "010",
+        "name": "折耳山猞",
+        "design": "creature:f032_species_010@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H010-1",
+          "H010-2",
+          "H010-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "011",
+        "name": "犁鼻豚",
+        "design": "creature:f032_species_011@0.1.0",
+        "rig_label": "重獸骨架",
+        "habitats": [
+          "H011-1",
+          "H011-2",
+          "H011-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "012",
+        "name": "赤頰穴鼬",
+        "design": "creature:f032_species_012@0.1.0",
+        "rig_label": "小獸骨架",
+        "habitats": [
+          "H012-1",
+          "H012-2",
+          "H012-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "013",
+        "name": "曳穗雉",
+        "design": "creature:f032_species_013@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H013-1",
+          "H013-2",
+          "H013-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "014",
+        "name": "縫葉蜂",
+        "design": "creature:f032_species_014@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H014-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "015",
+        "name": "披草穴熊",
+        "design": "creature:f032_species_015@0.1.0",
+        "rig_label": "重獸骨架",
+        "habitats": [
+          "H015-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "016",
+        "name": "窗翅長喙蛾",
+        "design": "creature:f032_species_016@0.1.0",
+        "rig_label": "蛾蝶骨架",
+        "habitats": [
+          "H016-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "017",
+        "name": "覆舟角牛",
+        "design": "creature:f032_species_017@0.1.0",
+        "rig_label": "重獸骨架",
+        "habitats": [
+          "H017-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "018",
+        "name": "梨頰雀",
+        "design": "creature:f032_species_018@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H018-1",
+          "H018-2"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "019",
+        "name": "藏籽鼯",
+        "design": "creature:f032_species_019@0.1.0",
+        "rig_label": "小獸骨架",
+        "habitats": [
+          "H019-1",
+          "H019-2"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "020",
+        "name": "拱耳蝠",
+        "design": "creature:f032_species_020@0.1.0",
+        "rig_label": "蝠翼骨架",
+        "habitats": [
+          "H020-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "021",
+        "name": "簷脊蝸",
+        "design": "creature:f032_species_021@0.1.0",
+        "rig_label": "軟體骨架",
+        "habitats": [
+          "H021-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "022",
+        "name": "繩尾蜥",
+        "design": "creature:f032_species_022@0.1.0",
+        "rig_label": "蜥形骨架",
+        "habitats": [
+          "H022-1",
+          "H022-2",
+          "H022-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "023",
+        "name": "捲耳麂",
+        "design": "creature:f032_species_023@0.1.0",
+        "rig_label": "四足草食骨架",
+        "habitats": [
+          "H023-1",
+          "H023-2",
+          "H023-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "024",
+        "name": "轍背獾",
+        "design": "creature:f032_species_024@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H024-1",
+          "H024-2",
+          "H024-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "025",
+        "name": "收傘蛛",
+        "design": "creature:f032_species_025@0.1.0",
+        "rig_label": "蜘蛛骨架",
+        "habitats": [
+          "H025-1",
+          "H025-2",
+          "H025-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "026",
+        "name": "翻帆蛇",
+        "design": "creature:f032_species_026@0.1.0",
+        "rig_label": "蛇形骨架",
+        "habitats": [
+          "H026-1",
+          "H026-2",
+          "H026-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "027",
+        "name": "棋斑豺",
+        "design": "creature:f032_species_027@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H027-1",
+          "H027-2",
+          "H027-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "028",
+        "name": "偏牙山豬",
+        "design": "creature:f032_species_028@0.1.0",
+        "rig_label": "重獸骨架",
+        "habitats": [
+          "H028-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "029",
+        "name": "虹喉岩鴿",
+        "design": "creature:f032_species_029@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H029-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "030",
+        "name": "旗尾豆娘",
+        "design": "creature:f032_species_030@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H030-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "031",
+        "name": "銀鱒",
+        "design": "creature:f032_species_031@0.1.0",
+        "rig_label": "魚形骨架",
+        "habitats": [
+          "H031-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "032",
+        "name": "雙眉鸕鶿",
+        "design": "creature:f032_species_032@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H032-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "033",
+        "name": "枯葉鰍",
+        "design": "creature:f032_species_033@0.1.0",
+        "rig_label": "魚形骨架",
+        "habitats": [
+          "H033-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "034",
+        "name": "琥珀蜂",
+        "design": "creature:f032_species_034@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H034-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "035",
+        "name": "芽角兔",
+        "design": "creature:f032_species_035@0.1.0",
+        "rig_label": "小獸骨架",
+        "habitats": [
+          "H035-1",
+          "H035-2",
+          "H035-3"
+        ],
+        "related_assets": [
+          "f032_bud_hare"
+        ]
+      },
+      {
+        "id": "036",
+        "name": "掃蕨鹿",
+        "design": "creature:f032_species_036@0.1.0",
+        "rig_label": "四足草食骨架",
+        "habitats": [
+          "H036-1",
+          "H036-2",
+          "H036-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "037",
+        "name": "斷紋雲豹",
+        "design": "creature:f032_species_037@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H037-1",
+          "H037-2",
+          "H037-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "038",
+        "name": "鼓腹蟒",
+        "design": "creature:f032_species_038@0.1.0",
+        "rig_label": "蛇形骨架",
+        "habitats": [
+          "H038-1",
+          "H038-2",
+          "H038-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "039",
+        "name": "梳鉗螯蝦",
+        "design": "creature:f032_species_039@0.1.0",
+        "rig_label": "蟹形骨架",
+        "habitats": [
+          "H039-1",
+          "H039-2",
+          "H039-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "040",
+        "name": "灰頸貂",
+        "design": "creature:f032_species_040@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H040-1",
+          "H040-2",
+          "H040-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "041",
+        "name": "苔盔蟻",
+        "design": "creature:f032_species_041@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H041-1",
+          "H041-2",
+          "H041-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "042",
+        "name": "簾鬚大鯢",
+        "design": "creature:f032_species_042@0.1.0",
+        "rig_label": "蜥形骨架",
+        "habitats": [
+          "H042-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "043",
+        "name": "借燈鷺",
+        "design": "creature:f032_species_043@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H043-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "044",
+        "name": "螢蟲",
+        "design": "creature:f032_species_044@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H044-1",
+          "H044-2"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "045",
+        "name": "斷木巨狸",
+        "design": "creature:f032_species_045@0.1.0",
+        "rig_label": "重獸骨架",
+        "habitats": [
+          "H045-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "046",
+        "name": "盲魚",
+        "design": "creature:f032_species_046@0.1.0",
+        "rig_label": "魚形骨架",
+        "habitats": [
+          "H046-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "047",
+        "name": "船腹螺",
+        "design": "creature:f032_species_047@0.1.0",
+        "rig_label": "軟體骨架",
+        "habitats": [
+          "H047-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "048",
+        "name": "棉掌蝠",
+        "design": "creature:f032_species_048@0.1.0",
+        "rig_label": "蝠翼骨架",
+        "habitats": [
+          "H048-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "049",
+        "name": "石耳蟹",
+        "design": "creature:f032_species_049@0.1.0",
+        "rig_label": "蟹形骨架",
+        "habitats": [
+          "H049-1",
+          "H049-2",
+          "H049-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "050",
+        "name": "雙囊鼴",
+        "design": "creature:f032_species_050@0.1.0",
+        "rig_label": "小獸骨架",
+        "habitats": [
+          "H050-1",
+          "H050-2",
+          "H050-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "051",
+        "name": "褶領螈",
+        "design": "creature:f032_species_051@0.1.0",
+        "rig_label": "蜥形骨架",
+        "habitats": [
+          "H051-1",
+          "H051-2",
+          "H051-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "052",
+        "name": "梳趾壁蛛",
+        "design": "creature:f032_species_052@0.1.0",
+        "rig_label": "蜘蛛骨架",
+        "habitats": [
+          "H052-1",
+          "H052-2",
+          "H052-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "053",
+        "name": "井繩蛇",
+        "design": "creature:f032_species_053@0.1.0",
+        "rig_label": "蛇形骨架",
+        "habitats": [
+          "H053-1",
+          "H053-2",
+          "H053-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "054",
+        "name": "叩螺鼠",
+        "design": "creature:f032_species_054@0.1.0",
+        "rig_label": "小獸骨架",
+        "habitats": [
+          "H054-1",
+          "H054-2",
+          "H054-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "055",
+        "name": "筏足甲",
+        "design": "creature:f032_species_055@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H055-1",
+          "H055-2",
+          "H055-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "056",
+        "name": "抱砧獺",
+        "design": "creature:f032_species_056@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H056-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "057",
+        "name": "蓑泥貘",
+        "design": "creature:f032_species_057@0.1.0",
+        "rig_label": "重獸骨架",
+        "habitats": [
+          "H057-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "058",
+        "name": "半窗蛾",
+        "design": "creature:f032_species_058@0.1.0",
+        "rig_label": "蛾蝶骨架",
+        "habitats": [
+          "H058-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "059",
+        "name": "漏壺貝",
+        "design": "creature:f032_species_059@0.1.0",
+        "rig_label": "軟體骨架",
+        "habitats": [
+          "H059-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "060",
+        "name": "甕喉鼉",
+        "design": "creature:f032_species_060@0.1.0",
+        "rig_label": "蜥形骨架",
+        "habitats": [
+          "H060-1"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "061",
+        "name": "巡渠獸",
+        "design": "creature:f032_species_061@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H061-1",
+          "H061-2",
+          "H061-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "062",
+        "name": "泥靴燕",
+        "design": "creature:f032_species_062@0.1.0",
+        "rig_label": "鳥翼骨架",
+        "habitats": [
+          "H062-1",
+          "H062-2",
+          "H062-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "063",
+        "name": "陶輪甲",
+        "design": "creature:f032_species_063@0.1.0",
+        "rig_label": "六足骨架",
+        "habitats": [
+          "H063-1",
+          "H063-2",
+          "H063-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "064",
+        "name": "偏舵狸",
+        "design": "creature:f032_species_064@0.1.0",
+        "rig_label": "四足獵獸骨架",
+        "habitats": [
+          "H064-1",
+          "H064-2",
+          "H064-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "065",
+        "name": "織籃蛛",
+        "design": "creature:f032_species_065@0.1.0",
+        "rig_label": "蜘蛛骨架",
+        "habitats": [
+          "H065-1",
+          "H065-2",
+          "H065-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "066",
+        "name": "鼓掌蛙",
+        "design": "creature:f032_species_066@0.1.0",
+        "rig_label": "蜥形骨架",
+        "habitats": [
+          "H066-1",
+          "H066-2",
+          "H066-3"
+        ],
+        "related_assets": []
+      },
+      {
+        "id": "067",
+        "name": "聽雨者・苔背",
+        "design": null,
+        "rig_label": "守護者骨架",
+        "habitats": [
+          "H067-1"
+        ],
+        "related_assets": []
+      }
+    ]
+  }
 }

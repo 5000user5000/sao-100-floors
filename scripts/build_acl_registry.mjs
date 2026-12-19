@@ -8,6 +8,7 @@ import { inventory } from '../docs/creature-library/inventory.mjs'
 import { modelRows } from '../docs/creature-library/catalog/data.mjs'
 import { version, reference, modelHash, floors } from '../docs/creature-library/kit/config.mjs'
 import { sources as kitFiles } from '../docs/creature-library/trial/packet.mjs'
+import { audit, proxies, revision } from '../systems/creatures/registry/evidence.mjs'
 import { additions } from '../systems/creatures/registry/provenance.mjs'
 
 export const output = new URL('../docs/creature-library/registry/registry.json', import.meta.url)
@@ -42,7 +43,21 @@ function glbStats(bytes) {
       if (mode === 5 || mode === 6) triangles += Math.max(0, count - 2)
     }
   }
+  // Fingerprint ordered joint labels and parent indices, never claim rig compatibility.
+  const parent = new Map()
+  gltf.nodes?.forEach((node, i) => node.children?.forEach(c => parent.set(c, i)))
+  const layout = gltf.skins?.map(({ joints }) => joints.map(index => {
+    let up = parent.get(index)
+    const seen = new Set()
+    while (up !== undefined && !joints.includes(up)) {
+      assert.ok(!seen.has(up), 'cyclic node hierarchy')
+      seen.add(up)
+      up = parent.get(up)
+    }
+    return [gltf.nodes[index].name ?? null, joints.indexOf(up)]
+  }))
   return {
+    rig_layout: layout?.length ? digest(JSON.stringify(layout)) : null,
     bytes: bytes.length, triangles, materials: gltf.materials?.length ?? 0,
     image_formats: [...new Set((gltf.images || []).map(i => i.mimeType ?? 'unknown'))],
     required_extensions: gltf.extensionsRequired ?? [],
@@ -87,7 +102,6 @@ function register({ id, name, model, format, stage, floors: ranges }) {
   const path = sources[0].path
   const [commit, contributor] = additions[path] || []
   assert.match(commit || '', /^[0-9a-f]{40}$/, 'Missing file provenance: ' + path)
-  const pr = { '7af6fae': 456, '85117b1': 459 }[commit.slice(0, 7)]
   const author = credits[id] || null
   const credit = model.source || path
   if (author) assert.ok(file(credit).toString().includes(author), 'Check credit: ' + credit)
@@ -102,6 +116,7 @@ function register({ id, name, model, format, stage, floors: ranges }) {
     }
     return [p, sha256]
   })
+  const license = model.license.includes('待') ? null : model.license
   return {
     asset_id: kit ? 'f032_bud_hare' : slug(id),
     catalog_id: id, name, format, stage,
@@ -116,8 +131,9 @@ function register({ id, name, model, format, stage, floors: ranges }) {
       floor_verified: false, cross_floor_verified: false, rights_verified: false,
     },
     author, credit_source: credit, file_addition: { commit, contributor },
-    submission: pr ? { pr, contributor: '@YiShan8787' } : null,
-    license: model.license.includes('待') ? null : model.license,
+    ...audit({ id, author, commit, license, program, sources, credit }),
+    revision: revision(id, sources),
+    license,
     license_note: model.license,
     origin_floor: kit ? 32 : origin ? Number(origin) : null,
     applicable_floors: kit || model.preview || id === 'minion_kobold_sentinel' ? ranges.map(Number) : [],
@@ -133,7 +149,8 @@ export function build() {
   const assets = [...modelRows(models), trial()].map(register)
   assert.equal(new Set(assets.map(a => a.asset_id)).size, assets.length, 'Duplicate asset ID')
   for (const asset of assets) assert.match(asset.asset_id, /^[a-z][a-z0-9_]{0,63}$/)
-  return { schema_version: '0.1.0', ai_assisted: true, human_reviewed: false, assets }
+  return { schema_version: '0.2.0', ai_assisted: true, human_reviewed: false, assets,
+    floor032_proxies: proxies(json('entries'), assets) }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
