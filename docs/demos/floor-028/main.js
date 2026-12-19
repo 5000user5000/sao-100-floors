@@ -4,13 +4,16 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
+import { AincradClock } from '../../shared/sky/sky-core.js';
+import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
+import { AincradSky, loadStarData, loadPreset } from '../../shared/sky/sky-render.js';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import {
   DESIGN, CHOSEN, DIR_ZH, scentRate, stepScent, scentLevel, windFromVector, bearingOf,
   buildStormSchedule, stormPhaseAt, windAt, windForSlot, isUpwind, bleedScent, mulberry32,
   CRAFT, rollDrops, missingFor
 } from './scent-rules.js';
-import { loadCraft, saveCraft, buildGatherPoints, decorateSword, stripHtml, craftPanelHtml } from './craft.js';
+import { loadCraft, saveCraft, craftStash, buildGatherPoints, decorateSword, stripHtml, craftPanelHtml } from './craft.js';
 import { createNpcs } from './npcs.js';
 import { createBossFight, BOSS_FLAGS } from './boss.js';
 import { HALL, ENTRY, hallCollide, buildTrailhead } from './boss-hall.js';
@@ -20,6 +23,11 @@ import { createCombatFx } from './combat.js';
 import { buildScenery } from './scenery.js';
 import { buildSky, buildBackdrop, buildProps, SUN_DIR } from './art.js';
 import { createMenu } from './menu.js';
+import { createInn, loadSave } from './inn.js';
+import { commitTransfer, restSave, restMessage, STASH_FAIL } from './save-store.js';
+import { buildGrassland, LANDMARKS } from './grassland.js';
+import { createQuests } from './quests.js';
+import { createVoice } from './voice.js';
 // 技能清單／快捷欄：第 1 層共用模組（與 town-ui.js 相同 URL，才是同一份模組實例）
 import { mountBar, lessons, readSlot, highlight } from '../floor-001/palette.js?v=1';
 
@@ -31,6 +39,9 @@ const SHARED = {
 const QS = new URLSearchParams(location.search);
 // boss.html 與 index.html 共用這支程式：Boss 頁（body[data-page=boss]）不建狼之原與黑岩關，只建狼王的大廳
 const BOSS_PAGE = document.body.dataset.page === 'boss';
+const TOUR_ON = QS.get('record') === 'tour';          // 導覽錄影模式（tour.js；平常不載入）
+let tour = null;
+if (TOUR_ON) document.body.classList.add('rec', ...(BOSS_PAGE ? [] : ['clean']));   // Boss 頁留著 Boss 血條與隊伍
 // Boss 頁只放用得到的介面元素；找不到的 id 回傳一個不在畫面上的空元素（canvas，連 getContext 都能呼叫），寫入無害
 const NO_EL = document.createElement('canvas');
 const $ = (id) => document.getElementById(id) || NO_EL;
@@ -84,19 +95,40 @@ const world = BOSS_PAGE
   ? { colliders: [], boxes: [], markers: [], strikePoints: [], town: null, update() {}, showStrikeWarning() {}, showBolt() {} }
   : buildWorld(scene, { pbrBase: SHARED.pbrBase, maxAniso: renderer.capabilities.getMaxAnisotropy() });
 const scenery = BOSS_PAGE ? NOOP : buildScenery(scene);
-const sky = buildSky(scene);
+// 天空：全塔共用天空（docs/shared/sky/，RFC #305）跟塔鐘走——現實時間（JST）、四季、真實月相、星空與流星。
+// 星表載入前（或瀏覽器不支援 WebGL2 時）先用 art.js 的舊天穹墊底；接上後舊天穹隱藏。
+// 開發預覽：?h=21 從今天 21:00 開始走、?date=2026-12-24 換日期、?skyq=low 指定天空畫質、?sky=legacy 改回舊天穹（效能對照）。
+const legacySky = buildSky(scene);
+const skyClock = new AincradClock();
+if (QS.has('date')) { const [y, m, d] = QS.get('date').split('-').map(Number); if (y && m && d) skyClock.setDate(y, m, d); }
+if (QS.has('h') && Number.isFinite(Number(QS.get('h')))) skyClock.setHours(Number(QS.get('h')));
+if (!skyClock.following) skyClock.setSpeed(1);
+let sky = null;
+const SKY_BASE = { cov: 0.42, den: 0.9, exp: 1.0 };
+if (renderer.capabilities.isWebGL2 && QS.get('sky') !== 'legacy') {
+  Promise.all([loadStarData(), loadPreset('./floor-028.json')]).then(([, preset]) => {
+    sky = new AincradSky({ renderer, scene, camera, preset, quality: QS.get('skyq') || 'auto' });
+    Object.assign(SKY_BASE, { cov: sky.preset.clouds.coverage, den: sky.preset.clouds.density, exp: sky.preset.atmosphere.exposure });
+    legacySky.dome.visible = false;
+  }).catch((e) => console.warn('[f028] 共用天空載入失敗，沿用舊天穹', e));
+}
 if (!BOSS_PAGE) buildBackdrop(scene);
 const props = BOSS_PAGE ? NOOP : buildProps(scene, { colliders: world.colliders, stoneMat: world.stoneMat });
+// 狼之原的灌木、岩堆、羽扇豆與四個小地標（獵人營地、翻倒的貨車、狼穴、指路石）
+const grassland = BOSS_PAGE ? NOOP : buildGrassland(scene, { colliders: world.colliders });
 // 黑岩山道登山口（北側崖壁缺口、碎石路盡頭）：走近按 E → Boss 說明卡 → 前往 boss.html
 const trailhead = BOSS_PAGE ? null : buildTrailhead(scene, heightAt, { uTime: uHallTime });
 if (trailhead) world.colliders.push(...trailhead.colliders);
 // 黑岩關五位 NPC：走近出現提示，E 對話（再按 E 下一句），走開就結束
 let npcShown = '';
 const npcs = BOSS_PAGE ? { list: [], update() {}, tryTalk: () => false } : createNpcs(scene, {
-  town: world.town, heightAt,
+  town: world.town, heightAt, colliders: world.colliders, boxes: world.boxes, bounds: TOWN,
+  hooks: { onTalk: (npc) => quests.emit('talk:' + npc.key) },
   onUI: (near, talking, text) => {
     const key = talking ? 'T' + talking.key + talking.line : near ? 'P' + near.key : '';
     if (key === npcShown) return;
+    // 說話的聲音：換到新的一句就唸；對話結束就停
+    if (talking && key.startsWith('T')) voice.say(text, talking.info.voice); else if (npcShown.startsWith('T')) voice.stop();
     npcShown = key;
     const pr = document.getElementById('npcPrompt'), tk = document.getElementById('npcTalk');
     pr.hidden = !(near && !talking);
@@ -105,7 +137,8 @@ const npcs = BOSS_PAGE ? { list: [], update() {}, tryTalk: () => false } : creat
     if (talking) tk.innerHTML = `<div class="who"><b>${talking.info.name}</b><span>${talking.info.role}</span></div><p>${text}</p><div class="hint">${talking.key === 'torg' ? '<kbd>F</kbd> 訂製「逆鬃」・' : ''}<kbd>E</kbd> 下一句・走開結束</div>`;
   }
 });
-for (const n of npcs.list) world.colliders.push({ x: n.n.group.position.x, z: n.n.group.position.z, r: 0.55 });
+// NPC 會走動：碰撞圓由 npcs.js 每幀更新位置（回家進門時半徑歸零）
+for (const n of npcs.list) world.colliders.push(n.col);
 // 素材與托爾格訂製劍「逆鬃」（floors/floor-028/items/；數值在 scent-rules.js 的 CRAFT）
 const CR = loadCraft();
 const WPN = CRAFT.weapon;
@@ -113,6 +146,91 @@ const armed = () => CR.crafted && CR.equipped;
 const gathers = BOSS_PAGE ? [] : buildGatherPoints(scene, { heightAt, colliders: world.colliders, outcrops: OUTCROPS, rand: mulberry32(2828) });
 const G = { near: null, act: null, t: 0, shown: '' };
 let craftOpen = false;
+// 旅店「狼燈亭」（B1）：門、床（休息＝存檔＋回滿 HP）、寄物箱、布告板；走近出現 #actPrompt，按 E 互動
+const SAVE = BOSS_PAGE || QS.has('fresh') ? null : loadSave();
+// 任務追蹤（quests.js）：進度跟著旅店的床一起記錄
+const quests = createQuests({
+  saved: SAVE?.quest,
+  onDone: (q) => { toast(`✔ 任務完成：${q.title}`, 'good'); tone({ freq: 660, type: 'triangle', dur: 0.25, gain: 0.08 }); tone({ freq: 990, type: 'triangle', dur: 0.4, gain: 0.07, delay: 0.12 }); },
+  onStep: (q, s) => { toast(`任務・${q.title}：${typeof s.text === 'function' ? '收集素材' : s.text}`); tone({ freq: 740, type: 'triangle', dur: 0.18, gain: 0.05 }); }
+});
+// NPC 說話的聲音（voice.js）：Web Speech API 的中文語音；沒有中文語音就用短促的說話音
+const voice = createVoice({ isMuted: () => audio.muted, tone: (o) => tone(o) });
+function stormForecast() {
+  if (S.stormPhase === 'storm') return '暴風雨中。鐘響過了，今晚誰都別出城。';
+  if (S.stormPhase === 'warning') return '黑旗已升，鐘在響。還在城外的人，現在就回來。';
+  const next = storms.find((s) => s.start > S.weatherT + 1);
+  return next ? `下一場暴風雨約在 ${fmtClock((next.start - S.weatherT) / S.speed)} 後。黑旗升起、三聲鐘響，就回城。看旗子，不要看天。` : '近期無暴風雨。看旗子，不要看天。';
+}
+function matText() {
+  const miss = missingFor(CR.inv);
+  return Object.keys(CRAFT.recipe).map((k) => `${CRAFT.materials[k].short} ${Math.min(CR.inv[k] || 0, CRAFT.recipe[k])}/${CRAFT.recipe[k]}`).join('・') + (Object.keys(miss).length ? '' : '（齊了）');
+}
+const inn = BOSS_PAGE || !world.town?.inn ? null : createInn(world.town.inn, {
+  mats: CRAFT.materials,
+  getInv: () => CR.inv,
+  stash: craftStash(),
+  transfer: (dir, k, n) => {
+    const r = commitTransfer(CR, craftStash(), dir, k, n);
+    if (r.ok) refreshCraft(); else if (r.reason === 'write') toast(STASH_FAIL, 'warn');
+    return r;
+  },
+  boardExtra: stormForecast,
+  onOpen: (kind) => { S.blocked = true; keys.clear(); G.act = null; if (kind === 'board') quests.emit('board'); },
+  onClose: () => { S.blocked = false; keys.clear(); },
+  sfx: (k) => {
+    if (k === 'open') { noiseBurst({ type: 'bandpass', freq: 1100, q: 4, dur: 0.55, gain: 0.05, to: 520 }); tone({ freq: 190, type: 'sawtooth', dur: 0.45, gain: 0.025, filter: 900, glide: [[130, 0.45]] }); }
+    else { tone({ freq: 95, type: 'sine', dur: 0.32, gain: 0.16, glide: [[48, 0.28]] }); noiseBurst({ type: 'lowpass', freq: 520, dur: 0.22, gain: 0.1 }); }
+  }
+});
+let innShown = '';
+function innAct() {
+  if (!inn || !player.active || P.hp <= 0) return false;
+  const k = inn.nearest(player.x, player.z);
+  if (!k) return false;
+  if (k === 'door') inn.toggleDoor(player.x, player.z);
+  else if (k === 'bed') innRest();
+  else inn.open(k);
+  innShown = null;
+  return true;
+}
+function updateInnPrompt() {
+  const k = player.active && view.mode === 'walk' && !inn.panel && !S.blocked ? inn.nearest(player.x, player.z) : null;
+  const busy = !$('npcPrompt').hidden || !$('npcTalk').hidden;
+  const key = k && !busy ? k + (k === 'door' ? inn.doorOpen : '') : '';
+  if (key === innShown) return;
+  innShown = key;
+  const el = $('actPrompt'); el.hidden = !key;
+  if (key) el.innerHTML = inn.promptHtml(k);
+}
+/** 在旅店床邊醒來：站到床邊、面向布告板，相機直接就位（不從門外飛進來）。 */
+function wakeAtInn() {
+  const w = world.town.inn.wake;
+  player.x = w.p.x; player.z = w.p.z; player.heading = w.ry; cam.yaw = w.ry + Math.PI; cam.pitch = 0.18;
+  inn.update(0, 0, player.x, player.z); S.indoorK = 1;
+  updateCamera(1);
+}
+/** 床：熄燈、睡一覺（1.4 秒），HP 全滿、氣味洗掉，存檔（下次從旅店醒來）。
+ *  休息效果一定生效；只有背包＋寄物箱、醒來位置＋任務兩筆都寫成功才說「已記錄」，否則提示進度未儲存、可以再睡一次重試。
+ *  不論存檔成功與否（或中途出錯），遮罩與輸入鎖都會解除。 */
+function innRest() {
+  if (inCombat()) { toast('戰鬥中不能休息', 'warn'); return; }
+  const f = $('restFade'); f.classList.add('show'); S.blocked = true; keys.clear();
+  setTimeout(() => {
+    let r = { ok: false };
+    try {
+      P.hp = P.maxHp; P.lostAcc = 0; P.hurt = 0; S.scent = 0; S.trail.length = 0;
+      wakeAtInn();
+      quests.emit('rest');
+      r = restSave({ craft: CR, stash: craftStash(), quest: quests.serialize() });
+    } catch (e) { console.warn('[f028] 休息時出錯', e); }
+    finally {
+      S.blocked = false; f.classList.remove('show');
+      const [msg, kind] = restMessage(r);
+      toast(msg, kind);
+    }
+  }, 1400);
+}
 const packs = BOSS_PAGE
   ? { packs: [], centroid: () => [0, 0], alive: () => false, inArc: () => [], damage: () => null, update: () => [], resetAll() {} }
   : createPacks(scene, { heightAt });
@@ -174,6 +292,7 @@ const S = {
   speed: CHOSEN.speedOptions.includes(+QS.get('speed')) ? +QS.get('speed') : CHOSEN.defaultSpeed,
   scent: 0, idleTime: 0, trail: [], lastTrailX: 0, lastTrailZ: 0,
   surface: 'grass', moving: false, running: false, rate: 0,
+  indoorK: 0,
   stormPhase: 'clear', stormAmt: 0, surgeT: 0, windSlot: -1, wind: DESIGN.dominantWind, windSpeed: 6,
   nextStrike: 3, strike: null, flash: 0, shake: 0,
   markers: new Set(), markerHold: 0, maxScent: 0, caught: 0, runTime: 0, won: false, level: 0,
@@ -193,14 +312,18 @@ const fx = createCombatFx(scene, camera);
 const keys = new Set();
 addEventListener('keydown', (e) => {
   if (craftOpen) { if ((e.code === 'KeyF' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); closeCraft(); } return; }
+  if (inn?.panel) { if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) { e.preventDefault(); inn.close(); } return; }
   if (S.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
   keys.add(e.code);
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'KeyH' && !e.repeat) toggleClean();
+  if (e.code === 'KeyL' && !e.repeat) toggleQuestBox();
+  if (e.code === 'KeyV' && !e.repeat) toggleVoice();
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'Space') { startDodge(); return; }
   if (e.code === 'KeyO') { setView(view.mode === 'bird' ? 'walk' : 'bird'); return; }
+  if (e.code === 'KeyE' && view.mode === 'walk' && innAct()) { e.preventDefault(); return; }
   if (e.code === 'KeyE' && view.mode === 'walk' && npcs.tryTalk(player.x, player.z)) { e.preventDefault(); npcShown = ''; return; }
   if (e.code === 'KeyE' && view.mode === 'walk' && nearTrailhead()) { e.preventDefault(); keys.clear(); $('bossBrief').classList.add('show'); return; }
   if (e.code === 'KeyE' && view.mode === 'walk' && startGather()) { e.preventDefault(); return; }
@@ -286,7 +409,21 @@ canvas.addEventListener('wheel', (e) => {
 
 // ---------------- 聲景（WebAudio 程序合成，無音檔） ----------------
 const audio = { ctx: null, muted: false };
+// 背景音樂：全塔共用的 BgmCrossfader（MIT）＋暫借第 1 層四首原創音軌（CC BY-SA 4.0，docs/demos/floor-001/audio/）。
+// 本層還沒有自己的配樂（floors/floor-028/audio.md 的「群與獨」動機），先用這四首暫代；合成的風聲、雨聲照舊疊在上面。
+const bgm = new BgmCrossfader({
+  tracks: {
+    town: '../floor-001/audio/floor-001-town-beginnings.ogg',
+    plains: '../floor-001/audio/floor-001-emerald-plains.ogg',
+    combat: '../floor-001/audio/floor-001-field-combat.ogg',
+    boss: '../floor-001/audio/floor-001-boss-illfang.ogg'
+  },
+  baseVolumes: { town: 0.4, plains: 0.42, combat: 0.48, boss: 0.52 },
+  fadeInMs: 1800, fadeOutMs: 1400
+});
+const BGM = { want: null, mult: 1, combatHold: 0 };
 function initAudio() {
+  bgm.unlock();                                   // 第一次點擊或按鍵：解鎖瀏覽器自動播放
   if (audio.ctx) return;
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   audio.ctx = ctx;
@@ -307,8 +444,16 @@ function initAudio() {
 function toggleMute() {
   audio.muted = !audio.muted;
   if (audio.master) audio.master.gain.value = audio.muted ? 0 : 0.8;
+  bgm.setMuted(audio.muted);
   $('mute').textContent = audio.muted ? '🔇 聲音：關' : '🔊 聲音：開';
+  if (audio.muted) voice.stop();
 }
+function toggleVoice() {
+  const on = voice.toggle();
+  $('voiceBtn').textContent = on ? '🗣 語音：開' : '🗣 語音：關';
+  toast(on ? 'NPC 語音：開（V）' : 'NPC 語音：關（V）');
+}
+function toggleQuestBox() { $('questBox').classList.toggle('q-min'); }
 function tone({ freq, type = 'sine', dur = 1, gain = 0.2, delay = 0, glide = null, filter = null, pan = 0 }) {
   if (!audio.ctx) return;
   const ctx = audio.ctx, t0 = ctx.currentTime + delay;
@@ -411,7 +556,15 @@ const sfx = {
   thud(g = 1) { tone({ freq: 70, type: 'sine', dur: 0.7, gain: 0.35 * g, glide: [[32, 0.6]] }); noiseBurst({ type: 'lowpass', freq: 380, dur: 0.6, gain: 0.25 * g }); },
   clang(g = 1) { [420, 613, 887, 1290].forEach((f, i) => tone({ freq: f, type: 'triangle', dur: 1.2 - i * 0.2, gain: 0.06 * g })); noiseBurst({ type: 'highpass', freq: 3000, dur: 0.25, gain: 0.12 * g }); },
   wind(dur = 0.6) { noiseBurst({ type: 'bandpass', freq: 300, q: 0.8, dur, gain: 0.22, to: 1800 }); },
-  bells() { bells(); }
+  bells() { bells(); },
+  // 討伐成功的號角：大三和弦往上走，最後一個長音加高八度泛音
+  fanfare() {
+    [[392, 0], [494, 0.16], [587, 0.32], [784, 0.52]].forEach(([f, dl], i) => {
+      tone({ freq: f, type: 'triangle', dur: i === 3 ? 2.4 : 0.5, gain: 0.12, delay: dl, filter: 2600 });
+      tone({ freq: f * 2, type: 'sine', dur: i === 3 ? 2.0 : 0.35, gain: 0.03, delay: dl });
+    });
+    [523, 659, 784].forEach((f) => tone({ freq: f, type: 'sine', dur: 2.6, gain: 0.05, delay: 0.52 }));
+  }
 };
 
 // ---------------- HUD ----------------
@@ -435,6 +588,9 @@ $('restart').onclick = () => respawn(false, true);
 $('infoToggle').onclick = () => $('info').classList.toggle('open');
 // 介面減量：右上詳情、左下操作說明預設收起；H 淨景藏掉全部介面（參考第 41 層）
 function toggleClean() { document.body.classList.toggle('clean'); }
+$('voiceBtn').onclick = toggleVoice;
+$('voiceBtn').textContent = voice.enabled ? '🗣 語音：開' : '🗣 語音：關';
+$('questBox').onclick = toggleQuestBox;
 $('cleanBtn').onclick = toggleClean;
 $('hudMore').onclick = () => { const min = $('hud').classList.toggle('min'); document.body.classList.toggle('more', !min); $('hudMore').textContent = min ? '詳情 ▾' : '收起 ▴'; };
 $('helpToggle').onclick = () => { const min = $('controls').classList.toggle('min'); $('helpToggle').classList.toggle('on', !min); if (min) $('info').classList.remove('open'); };
@@ -475,6 +631,7 @@ function drawMinimap() {
   const line = (pts, color, w) => { mctx.strokeStyle = color; mctx.lineWidth = w; mctx.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = toMM(x, z); i ? mctx.lineTo(a, b) : mctx.moveTo(a, b); }); mctx.stroke(); };
   line(STREAM, '#5fa9c4', WATER_W_MM); line(ROAD, '#b9b2a2', ROAD_W_MM);
   OUTCROPS.forEach((o) => { const [a, b] = toMM(...o.pos); mctx.fillStyle = '#222'; mctx.beginPath(); mctx.arc(a, b, 3.4, 0, 7); mctx.fill(); });
+  Object.values(LANDMARKS).forEach((l) => { const [a, b] = toMM(...l.pos); mctx.fillStyle = '#e8d6a8'; mctx.fillRect(a - 2, b - 2, 4, 4); });   // 獵人營地、貨車、狼穴、指路石
   // 嗅得到的扇區（狼巢在下風、玩家在扇區內＝在上風且距離內）
   const level = scentLevel(S.scent);
   const range = level === 2 ? DESIGN.huntRangeM : DESIGN.trackRangeM;
@@ -490,6 +647,8 @@ function drawMinimap() {
   gathers.forEach((g) => { const [a, b] = toMM(g.x, g.z); const ready = S.simT >= g.readyAt; mctx.fillStyle = ready ? (g.kind === 'iron' ? '#aeb8c4' : '#f0a63a') : 'rgba(120,120,120,0.6)'; mctx.beginPath(); mctx.moveTo(a, b - 3); mctx.lineTo(a + 3, b); mctx.lineTo(a, b + 3); mctx.lineTo(a - 3, b); mctx.closePath(); mctx.fill(); });
   world.markers.forEach((m) => { const [a, b] = toMM(...m.pos); mctx.strokeStyle = m.done ? '#557788' : '#9fe6ff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(a, b, 4, 0, 7); mctx.stroke(); });
   { const [a, b] = toMM(...GOAL); mctx.fillStyle = S.markers.size === 3 ? '#ffd27a' : '#8b8b8b'; mctx.fillRect(a - 4, b - 2, 8, 4); }
+  // 任務記號：黃色菱形加驚嘆號（進行中任務目前那一步的位置）
+  for (const [x, z] of questMarks) { const [a, b] = toMM(x, z); mctx.fillStyle = '#ffd24a'; mctx.strokeStyle = '#3a2a00'; mctx.lineWidth = 1; mctx.beginPath(); mctx.moveTo(a, b - 5.5); mctx.lineTo(a + 4, b); mctx.lineTo(a, b + 5.5); mctx.lineTo(a - 4, b); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.fillStyle = '#3a2a00'; mctx.fillRect(a - 0.6, b - 3, 1.2, 3.4); mctx.fillRect(a - 0.6, b + 1.2, 1.2, 1.2); }
   { const [a, b] = toMM(...CAMP); mctx.strokeStyle = '#c99a5b'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(a, b, 10 * mmScale + 1, 0, 7); mctx.stroke(); }
   const [pa, pb] = toMM(player.x, player.z);
   mctx.save(); mctx.translate(pa, pb); mctx.rotate(-player.heading + Math.PI);
@@ -550,6 +709,28 @@ function gotoBoss(flagKey) { location.assign(flagKey === 'none' ? './boss.html' 
 let prepP = null;
 const prepareOnce = (cb) => (prepP ||= boss.prepare(cb));
 const TRAILHEAD_R = 3.2;
+// ---------------- 任務追蹤：每幀給 quests.js 的世界狀態、追蹤框、小地圖記號 ----------------
+let questMarks = [], questT = 0, questHtml = '';
+function questWorld() {
+  const ready = !Object.keys(missingFor(CR.inv)).length;
+  return {
+    px: player.x, pz: player.z,
+    npc: (k) => { const n = npcs.list.find((m) => m.key === k); return n && !n.mv.hidden ? [n.n.group.position.x, n.n.group.position.z] : null; },
+    inn: world.town?.inn ? { bed: world.town.inn.points.bed.p, board: world.town.inn.points.board.p } : {},
+    landmarks: LANDMARKS, trailhead: trailhead ? [trailhead.x, trailhead.z] : null,
+    atTrailhead: player.active && nearTrailhead(), matsReady: ready, matText: matText(), crafted: !!CR.crafted
+  };
+}
+function updateQuests(dt, W) {
+  if (BOSS_PAGE) return;
+  quests.update(W);
+  questT -= dt;
+  if (questT > 0 && !quests.dirty) return;
+  questT = 0.25;
+  questMarks = quests.markers(W);
+  const h = quests.html(W);
+  if (h !== questHtml) { questHtml = h; $('questBox').innerHTML = h; }
+}
 function nearTrailhead() { return !!trailhead && !hallMode && Math.hypot(player.x - trailhead.x, player.z - trailhead.z) < TRAILHEAD_R; }
 function showBossEnd(r) {
   if (r.won) {                                       // 朔牙的常規掉落裡有兩種逆鬃素材：收進背包
@@ -926,10 +1107,12 @@ function updatePlayer(dt) {
     if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
     if (touchMove.id !== null) { ix += touchMove.x; iz -= touchMove.y; }
   }
+  const tin = tour ? tour.input(cam.yaw) : null;
+  if (tin) { ix += tin.ix; iz += tin.iz; }
   const len = Math.hypot(ix, iz);
   S.surface = surfaceAt(player.x, player.z);
   const inWater = S.surface === 'water';
-  const wantRun = (keys.has('ShiftLeft') || keys.has('ShiftRight') || (touchMove.id !== null && len > 0.95)) && !inWater;
+  const wantRun = (tin?.run || keys.has('ShiftLeft') || keys.has('ShiftRight') || (touchMove.id !== null && len > 0.95)) && !inWater;
   let target = 0, mx = 0, mz = 0;
   if (len > 0.05) {
     const n = Math.min(1, len);
@@ -966,6 +1149,7 @@ function updatePlayer(dt) {
   }
   // 主城的牆與建築（軸對齊方塊）：從最淺的一邊推出去
   if (!hallMode) for (const b of world.boxes) {
+    if (b.off) continue;                            // 打開的門
     if (player.x > b.x0 && player.x < b.x1 && player.z > b.z0 && player.z < b.z1) {
       const l = player.x - b.x0, r = b.x1 - player.x, n = player.z - b.z0, f = b.z1 - player.z, m = Math.min(l, r, n, f);
       if (m === l) player.x = b.x0; else if (m === r) player.x = b.x1; else if (m === n) player.z = b.z0; else player.z = b.z1;
@@ -973,7 +1157,7 @@ function updatePlayer(dt) {
   }
   // 可走範圍：狼之原（±lim）＋城門外的緩坡＋城牆內；出界就沿邊滑動
   const lim = MAP_HALF - 4;
-  const okPos = (x, z) => Math.abs(x) <= lim && z >= -lim && (z <= lim || (z <= TOWN.z1 - 1.6 && Math.abs(x) <= (z > TOWN.z0 ? TOWN.x1 - 1.6 : 60)));
+  const okPos = (x, z) => Math.abs(x) <= lim && z >= -lim && (z <= lim || (z <= TOWN.z1 - 1.6 && Math.abs(x) <= (z > TOWN.z0 ? TOWN.x1 - 1.6 : 60))) && !scenery.cliff?.blocks(x, z);   // 北側崖腳的崩積錐與崖壁
   if (!hallMode && !okPos(player.x, player.z)) {
     if (okPos(ox, player.z)) player.x = ox; else if (okPos(player.x, oz)) player.z = oz; else { player.x = ox; player.z = oz; }
   }
@@ -1101,8 +1285,8 @@ function updateHUD() {
   else st = `下一場暴風雨：${fmtClock(S.stormUntil / S.speed)} 後預警（天氣時鐘 ${fmtClock(S.stormUntil)}）`;
   $('storm').textContent = st;
   $('storm').className = S.stormPhase === 'clear' ? (S.surgeT > 0 ? 'danger' : '') : S.stormPhase === 'warning' ? 'warn' : 'storm';
-  $('clock').textContent = `天氣時鐘 ${fmtClock(S.weatherT)}・${S.speed}×`;
-  $('temp').textContent = `${(DESIGN.baseTempDayC - S.stormAmt * DESIGN.stormTempDropC).toFixed(1)}°C`;
+  $('clock').textContent = `${towerClockLabel()}・天氣時鐘 ${fmtClock(S.weatherT)}・${S.speed}×`;
+  $('temp').textContent = `${(THREE.MathUtils.lerp(DESIGN.baseTempDayC, DESIGN.baseTempNightC, DAY.night) - S.stormAmt * DESIGN.stormTempDropC).toFixed(1)}°C`;
   // 狼群
   $('packs').innerHTML = packs.packs.map((p) => {
     const c = packs.centroid(p), d = Math.hypot(c[0] - player.x, c[1] - player.z);
@@ -1201,12 +1385,54 @@ function updateCamera(dt) {
     return;
   }
   if (S.surface === 'water') cy = Math.max(cy, waterLevelAt(cx, cz) + 0.5);
-  tmpV.set(cx, cy, cz);
+  if (inn?.inside) tmpV.set(...inn.clampCamera(player.x, py, player.z, cx, cy, cz));   // 旅店室內：不穿牆、不穿天花板
+  else tmpV.set(cx, cy, cz);
   camera.position.lerp(tmpV, Math.min(1, dt * 10));
   if (S.shake > 0) { S.shake -= dt; camera.position.x += (Math.random() - 0.5) * S.shake; camera.position.y += (Math.random() - 0.5) * S.shake; }
   // 注視點放在頭頂上方、略往前：角色落在畫面下三分之一，前方的路與地標佔畫面中央
   const lift = 0.55 * (1 - Math.min(1, cam.pitch / 0.9));
   camera.lookAt(player.x - Math.sin(cam.yaw) * 1.2 * lift, py + lift, player.z - Math.cos(cam.yaw) * 1.2 * lift);
+}
+/**
+ * 背景音樂切曲（每幀）：
+ *  城鎮＝town；狼之原＝plains；被狼群循跡／合流獵殺／出巢潮盯上，或戰鬥中＝combat（條件解除後再撐 6 秒，免得來回跳）；
+ *  Boss 大廳開戰＝boss（第二階段起加強、第三階段再加強，死亡演出與結算時淡出）；
+ *  暴風雨把音樂壓到兩成（雨前預警時漸弱）；夜裡（共用天空的塔鐘）plains 降到六成。
+ */
+function updateBgm(dt) {
+  let want = null, mult = 1;
+  if (hallMode) {
+    const B = boss.state;
+    if (boss.active && B.phase < 4 && !B.result) {
+      want = 'boss';
+      mult = B.phase >= 3 ? 1.2 : B.phase >= 2 ? 1.1 : 1;
+    }
+  } else if (player.active || S.won) {
+    const chased = packs.packs.some((p) => p.mode === 'track' || p.mode === 'hunt' || (p.mode === 'surge' && p.aggro > 0));
+    BGM.combatHold = chased || inCombat() ? 6 : Math.max(0, BGM.combatHold - dt);
+    want = inTown(player.x, player.z) ? 'town' : BGM.combatHold > 0 ? 'combat' : 'plains';
+    if (want === 'plains') mult *= 1 - 0.4 * DAY.night;
+    mult *= 1 - 0.8 * Math.max(S.stormAmt, stormBuild() * 0.6);
+  }
+  if (want !== BGM.want) {
+    BGM.want = want;
+    if (want) bgm.play(want, want === 'combat' ? { fadeInMs: 900, fadeOutMs: 1100 } : want === 'boss' ? { fadeInMs: 1200, restart: true } : {});
+    else bgm.stop({ fadeMs: 1600 });
+  }
+  if (Math.abs(mult - BGM.mult) > 0.03) { BGM.mult = mult; bgm.setIntensity(mult, 900); }
+}
+/** 狼群的近距離目視距離：白天 12 m；夜裡縮到 8 m，月光把它拉回（滿月高掛＝12 m）。 */
+function wolfSightNow() {
+  const dark = DAY.night * (1 - DAY.moonLight);
+  return THREE.MathUtils.lerp(CHOSEN.wolfSightM, CHOSEN.nightSightM, dark);
+}
+const MOON_ICON = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
+function towerClockLabel() {
+  if (!sky) return QS.get('sky') === 'legacy' || !renderer.capabilities.isWebGL2 ? '舊天穹（固定黃昏）' : '塔鐘載入中';
+  const h = DAY.hours, hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+  const part = DAY.sunEl > 12 ? '白天' : DAY.sunEl > -6 ? (h < 12 ? '黎明' : '黃昏') : '夜';
+  const moon = MOON_ICON[Math.round(DAY.phase * 8) % 8];
+  return `塔鐘 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}${skyClock.following ? '' : '（預覽）'} ${part} ${moon}`;
 }
 function stormBuild() {
   // 0..1：雨前 90 秒預警期間雲層逐步壓下
@@ -1216,6 +1442,31 @@ function stormBuild() {
 const tmpFwd = new THREE.Vector3();
 let lastMood = '';
 const HALL_FOG = new THREE.Color(0x1b1a20);
+// 共用天空接上後的「此刻」：夜色 0..1、月光 0..1（月亮高度×亮面比例）、太陽仰角（度）、主光方向（太陽或月亮）
+const DAY = { night: 0, moonLight: 0, sunEl: 20, isMoon: false, hours: 15, phase: 0 };
+const keyDir = SUN_DIR.clone();
+// 夜間可讀性下限（environment.yaml lighting.night_ambient_source「人工星幕微光」）：天幕在夜裡仍投一層冷藍微光
+const NIGHT_HEMI = new THREE.Color(0x36486a), NIGHT_GROUND = new THREE.Color(0x161a22), NIGHT_FOG = new THREE.Color(0x1a2333);
+const MOON_KEY = new THREE.Color(0xa9bde6), HALL_NIGHT = new THREE.Color(0x8fa3cf);
+const _c = new THREE.Color();
+function floorColor(c, min, s) { c.r = Math.max(c.r, min.r * s); c.g = Math.max(c.g, min.g * s); c.b = Math.max(c.b, min.b * s); }
+function stormAmtForSky() { return hallMode ? 0.7 + 0.3 * boss.rainAmt : Math.max(S.stormAmt, stormBuild() * 0.55); }
+function updateSky(t, dt) {
+  const ms = skyClock.tick(dt);
+  if (!sky) { legacySky.update(t, camera.position, stormAmtForSky()); return; }
+  // 暴風雨橋接：共用天空只有整份換設定檔（setPreset），沒有逐步調天氣強度的介面，
+  // 這裡每幀直接調它的雲量、雲密度與曝光 uniform；雨本身仍由本層自己畫
+  const storm = stormAmtForSky(), u = sky.uniforms;
+  u.uCloudCov.value = SKY_BASE.cov + (0.97 - SKY_BASE.cov) * storm;
+  u.uCloudDen.value = SKY_BASE.den + (1.7 - SKY_BASE.den) * storm;
+  u.uExposure.value = SKY_BASE.exp * (1 - 0.45 * storm);
+  sky.update(ms, dt, { previewSpeed: skyClock.following ? 1 : skyClock.speed });
+  const L = sky.lighting, st = sky.state, lit = st.lit;
+  DAY.night = L.night; DAY.isMoon = L.isMoon; DAY.sunEl = lit.sun.el;
+  DAY.moonLight = Math.min(1, Math.max(0, lit.moon.dir[1] * 5)) * lit.moon.illumination;
+  DAY.hours = st.real.time.hours; DAY.phase = st.real.moon.phase;
+  keyDir.copy(L.keyDir);
+}
 function updateHallLighting(dt) {
   const rain = boss.rainAmt;
   scene.fog.color.copy(HALL_FOG); scene.fog.density = FOG_HALL;
@@ -1223,10 +1474,12 @@ function updateHallLighting(dt) {
   const grade = `saturate(${(0.94 - 0.12 * rain).toFixed(3)}) brightness(1.04) contrast(1.05)`;
   if (canvas.style.filter !== grade) canvas.style.filter = grade;
   if (pipeline && lastMood !== 'dusk') { pipeline.setMood('dusk'); lastMood = 'dusk'; }
-  sun.color.copy(NOON).lerp(STORM_LIGHT, 0.6 + 0.4 * rain);
-  sun.intensity = 1.1 - 0.6 * rain;
-  hemi.intensity = 0.78 - 0.2 * rain;
-  scene.environmentIntensity = 0.14;
+  // 屋頂開口灑下的天光跟著塔鐘：白天是冷灰的雨天光，夜裡換成月色、變暗，大廳主要靠火盆照明
+  const n = sky ? DAY.night : 0;
+  sun.color.copy(NOON).lerp(STORM_LIGHT, 0.6 + 0.4 * rain).lerp(HALL_NIGHT, n);
+  sun.intensity = (1.1 - 0.6 * rain) * (1 - n * (0.75 - 0.35 * DAY.moonLight));
+  hemi.intensity = (0.78 - 0.2 * rain) * (1 - 0.3 * n);
+  scene.environmentIntensity = 0.14 * (1 - 0.6 * n);
   sun.position.set(player.x + SUN_DIR.x * 160, HALL.y + SUN_DIR.y * 160, player.z + SUN_DIR.z * 160);
   sun.target.position.set(player.x, HALL.y, player.z);
   if (sun.shadow.camera.right !== 30) { Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 320 }); sun.shadow.camera.updateProjectionMatrix(); }
@@ -1240,25 +1493,47 @@ function updateHallLighting(dt) {
 function updateLighting(dt) {
   if (hallMode) return updateHallLighting(dt);
   const k = S.stormAmt, kb = Math.max(k, stormBuild() * 0.45);   // 預警期間先暗一半
-  camera.getWorldDirection(tmpFwd);
-  const facing = Math.max(0, (tmpFwd.x * SUN_DIR.x + tmpFwd.z * SUN_DIR.z) / Math.hypot(SUN_DIR.x, SUN_DIR.z));
-  scene.fog.color.copy(CLEAR_FOG).lerp(WARM_FOG, facing * facing).lerp(STORM_FOG, kb);
+  const lx = view.mode === 'bird' ? view.fx : player.x, lz = view.mode === 'bird' ? view.fz : player.z;
+  const ly = heightAt(lx, lz);
   // 雨中能見度 20 m（README）：指數霧在 20 m 處約 95% 遮蔽 → 密度 √3 / 20
-  scene.fog.density = THREE.MathUtils.lerp(FOG_CLEAR, Math.sqrt(3) / DESIGN.stormVisibilityM, k * k);
-  const mood = kb < 0.5 ? 'dusk' : 'none';
+  const density = THREE.MathUtils.lerp(FOG_CLEAR, Math.sqrt(3) / DESIGN.stormVisibilityM, k * k);
+  let mood;
+  if (sky) {
+    // 共用天空依塔鐘設定主光（太陽或月亮）、半球光與霧色；本層再疊夜間微光下限與暴風雨
+    sky.applyLighting({ sun, hemi, fog: scene.fog, distance: 160, target: sun.target.position.set(lx, ly, lz) });
+    const n = DAY.night, dayB = 1 - 0.8 * n;
+    floorColor(hemi.color, NIGHT_HEMI, n); floorColor(hemi.groundColor, NIGHT_GROUND, n);
+    floorColor(scene.fog.color, NIGHT_FOG, n);
+    if (DAY.isMoon) { sun.color.lerp(MOON_KEY, 0.5); sun.intensity = Math.max(sun.intensity, (0.18 + 0.5 * DAY.moonLight) * n); }
+    scene.fog.color.lerp(_c.copy(STORM_FOG).multiplyScalar(dayB), kb);
+    hemi.color.lerp(_c.copy(STORM_FOG).multiplyScalar(0.9 * dayB + 0.15), kb * 0.55);
+    sun.color.lerp(STORM_LIGHT, k);
+    sun.intensity *= 1 - 0.9 * kb;
+    hemi.intensity = hemi.intensity * (1 - 0.35 * kb) + S.flash * 4;
+    scene.environmentIntensity = THREE.MathUtils.lerp(0.3, 0.12, k) * (1 - 0.85 * n);
+    mood = kb < 0.5 && DAY.sunEl < 12 && DAY.sunEl > -8 ? 'dusk' : 'none';
+  } else {
+    camera.getWorldDirection(tmpFwd);
+    const facing = Math.max(0, (tmpFwd.x * SUN_DIR.x + tmpFwd.z * SUN_DIR.z) / Math.hypot(SUN_DIR.x, SUN_DIR.z));
+    scene.fog.color.copy(CLEAR_FOG).lerp(WARM_FOG, facing * facing).lerp(STORM_FOG, kb);
+    sun.color.copy(NOON).lerp(STORM_LIGHT, k);
+    sun.intensity = THREE.MathUtils.lerp(3.2, 0.3, kb);
+    hemi.intensity = THREE.MathUtils.lerp(1.15, 0.5, kb) + S.flash * 4;
+    scene.environmentIntensity = THREE.MathUtils.lerp(0.3, 0.12, k);
+    sun.position.set(lx + SUN_DIR.x * 160, ly + SUN_DIR.y * 160, lz + SUN_DIR.z * 160);
+    sun.target.position.set(lx, ly, lz);
+    mood = kb < 0.5 ? 'dusk' : 'none';
+  }
+  scene.fog.density = density;
+  if (S.indoorK > 0.001) {                        // 旅店室內：天光、環境光與霧都收掉大半，留給壁爐與吊燈
+    const q = S.indoorK; hemi.intensity *= 1 - 0.5 * q; scene.environmentIntensity *= 1 - 0.55 * q; scene.fog.density *= 1 - 0.85 * q;
+  }
   if (pipeline && mood !== lastMood) { pipeline.setMood(mood); lastMood = mood; }
   if (view.mode === 'bird') scene.fog.density = Math.min(scene.fog.density, 0.55 / (view.dist + 120));
   // 調色：暴風雨降飽和、壓暗、提對比（CSS filter 作用在畫布上，不改共用管線）
   const grade = kb < 0.005 ? '' : `saturate(${(1 - 0.38 * kb).toFixed(3)}) brightness(${(1 - 0.22 * kb).toFixed(3)}) contrast(${(1 + 0.1 * kb).toFixed(3)})`;
   if (canvas.style.filter !== grade) canvas.style.filter = grade;
-  bgColor.copy(scene.fog.color); scene.background = bgColor;   // 天空由 art.js 的天穹著色
-  sun.color.copy(NOON).lerp(STORM_LIGHT, k);
-  sun.intensity = THREE.MathUtils.lerp(3.2, 0.3, kb);
-  hemi.intensity = THREE.MathUtils.lerp(1.15, 0.5, kb) + S.flash * 4;
-  scene.environmentIntensity = THREE.MathUtils.lerp(0.3, 0.12, k);
-  const lx = view.mode === 'bird' ? view.fx : player.x, lz = view.mode === 'bird' ? view.fz : player.z;
-  sun.position.set(lx + SUN_DIR.x * 160, heightAt(lx, lz) + SUN_DIR.y * 160, lz + SUN_DIR.z * 160);
-  sun.target.position.set(lx, heightAt(lx, lz), lz);
+  bgColor.copy(scene.fog.color); scene.background = bgColor;   // 天空本身由共用天空（或備援天穹）著色
   const sc = view.mode === 'bird' ? Math.min(140, view.dist * 0.8) : 45;
   if (sun.shadow.camera.right !== sc) {
     Object.assign(sun.shadow.camera, { left: -sc, right: sc, top: sc, bottom: -sc, far: 220 + sc * 2 });
@@ -1267,9 +1542,9 @@ function updateLighting(dt) {
   if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 3.2);
   if (audio.ctx) {
     const now = audio.ctx.currentTime;
-    audio.wind.g.gain.setTargetAtTime(0.05 + S.windSpeed / 14 * 0.12, now, 0.4);
+    audio.wind.g.gain.setTargetAtTime((0.05 + S.windSpeed / 14 * 0.12) * (1 - 0.7 * S.indoorK), now, 0.4);
     audio.wind.f.frequency.setTargetAtTime(260 + S.windSpeed * 30, now, 0.4);
-    audio.rain.g.gain.setTargetAtTime(k * 0.16, now, 0.6);
+    audio.rain.g.gain.setTargetAtTime(k * 0.16 * (1 - 0.6 * S.indoorK), now, 0.6);
   }
 }
 
@@ -1279,6 +1554,7 @@ let fpsAcc = 0, fpsN = 0;
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   const t = clock.elapsedTime;
+  if (tour) tour.update(dt);
   if (!S.blocked && view.mode === 'walk') {        // 選單開著或鳥瞰觀測時暫停模擬（只繼續渲染）
     if (player.active && !S.won) S.runTime += dt;
     S.simT += dt;
@@ -1293,7 +1569,7 @@ function frame() {
       updateLightning(dt);
       const events = packs.update({
         dt, t: S.simT, player: [player.x, player.z], scent: S.scent, wind: S.wind, trail: S.trail,
-        stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won, camera
+        stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won, camera, sightM: wolfSightNow()
       });
       handlePackEvents(events);
       updateObjectives(dt);
@@ -1313,14 +1589,23 @@ function frame() {
       else npcShown = '';
     }
   }
-  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash };
+  if (inn) {
+    inn.update(dt, t, player.x, player.z, (1 - DAY.night) * (1 - 0.65 * S.stormAmt));
+    S.indoorK += ((inn.inside ? 1 : 0) - S.indoorK) * Math.min(1, dt * 3);
+    updateInnPrompt();
+  }
+  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash, indoor: !!inn?.inside };
   world.update(t, wctx);
   scenery.update(t, wctx);
   props.update(t, wctx);
-  npcs.update(t, dt, { ...wctx, px: player.x, py: heightAt(player.x, player.z), pz: player.z });
+  grassland.update(t, wctx);
+  const qW = questWorld();
+  npcs.update(t, dt, { ...wctx, px: player.x, py: heightAt(player.x, player.z), pz: player.z, hour: sky ? DAY.hours : skyClock.time.hours, q: quests, inn, stormText: stormForecast(), crafted: !!CR.crafted, matsReady: qW.matsReady, matText: qW.matText });
+  updateQuests(dt, qW);
   updateCamera(dt);
+  updateSky(t, dt);
   updateLighting(dt);
-  sky.update(t, camera.position, hallMode ? 0.7 + 0.3 * boss.rainAmt : Math.max(S.stormAmt, stormBuild() * 0.55));
+  updateBgm(dt);
   if (pipeline) pipeline.render(scene, camera); else renderer.render(scene, camera);
   updateHUD();
   if (!hallMode) drawMinimap();
@@ -1336,7 +1621,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { inn, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }
@@ -1345,7 +1630,8 @@ $('go').onclick = () => {
   initAudio();
   audio.ctx?.resume();
   player.active = true;
-  toast('從遺跡哨出發：讀風、管好自己的氣味');
+  if (SAVE && inn) { wakeAtInn(); toast('在狼燈亭醒來（上次休息時記錄的進度）；網址加 ?fresh 從遺跡哨出發'); }
+  else toast('從遺跡哨出發：讀風、管好自己的氣味');
 };
 // 主頁網址 ?boss=旗標 → 直接轉到 boss.html（測試用）
 if (!BOSS_PAGE && QS.has('boss')) location.replace(`./boss.html?boss=${encodeURIComponent(QS.get('boss'))}`);
@@ -1361,7 +1647,7 @@ if (BOSS_PAGE) {
     boss.warmup(() => renderer.compile(scene, camera));
     $('loading').classList.add('hide'); $('bossBrief').classList.add('show');
   });
-} else if (QS.get('from') === 'boss') {
+} else if (QS.get('from') === 'boss' || TOUR_ON) {
   // 從 Boss 頁回來：跳過登入與說明卡，站在黑岩關廣場西側、面向北城門
   player.x = TOWN.plaza[0] - 6; player.z = TOWN.plaza[1] - 2; player.heading = Math.PI; cam.yaw = 0; cam.pitch = 0.12; cam.dist = 6.2;
   player.active = true;
@@ -1369,8 +1655,18 @@ if (BOSS_PAGE) {
   toast('回到黑岩關');
 }
 updateCamera(1); camera.position.set(player.x + Math.sin(cam.yaw) * cam.dist, heightAt(player.x, player.z) + 4, player.z + Math.cos(cam.yaw) * cam.dist);
+if (TOUR_ON) {
+  import('./tour.js').then(({ createTour }) => {
+    tour = createTour({
+      page: BOSS_PAGE ? 'boss' : 'index', player, cam, P, S, npcs, inn, packs, boss, town: world.town, startAttack, innAct, enterBoss, heightAt, $,
+      snapCamera: () => updateCamera(1), cliffReady: () => !!scenery.cliff?.ready
+    });
+    window.__tour = tour;
+    if (QS.has('autoplay')) tour.start();
+  });
+}
 requestAnimationFrame(frame);
-if (BOSS_PAGE || QS.get('from') === 'boss') { /* 不走 LINK START */ }
+if (BOSS_PAGE || TOUR_ON || QS.get('from') === 'boss') { /* 不走 LINK START */ }
 else if (QS.has('nologin')) showBriefing();
 else {
   import(SHARED.linkStartLogin)

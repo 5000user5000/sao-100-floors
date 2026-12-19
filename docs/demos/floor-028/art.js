@@ -14,7 +14,7 @@ function mulberry(seed) {
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-/** 黃昏時太陽的方向（正西略偏南、仰角約 14°；-Z 是北）：主光、天空與霧色共用。 */
+/** 舊天穹（共用天空載入前或不支援 WebGL2 時的備援）的固定太陽：黃昏時太陽的方向（正西略偏南、仰角約 14°；-Z 是北）：主光、天空與霧色共用。 */
 export const SUN_DIR = new THREE.Vector3(-0.95, 0.34, 0.12).normalize();   // 西斜約 19°：金色時段，影子長但不壓暗整片地
 
 // ---------------- 天空 ----------------
@@ -71,7 +71,8 @@ export function buildSky(scene) {
   dome.frustumCulled = false; dome.renderOrder = -10;
   scene.add(dome);
   return {
-    update(t, camPos, storm) { dome.position.copy(camPos); uniforms.uTime.value = t; uniforms.uStorm.value = storm; }
+    dome,
+    update(t, camPos, storm) { if (!dome.visible) return; dome.position.copy(camPos); uniforms.uTime.value = t; uniforms.uStorm.value = storm; }
   };
 }
 
@@ -139,6 +140,8 @@ function addSway(mat, k = 1, upNormal = true) {
   mat.customProgramCacheKey = () => 'sway' + k + upNormal + mat.type + (mat.map ? mat.map.uuid : '');
   return mat;
 }
+
+export { addSway, swayUniforms };   // grassland.js 的灌木與花穗跟著同一陣風擺
 
 // ---------------- 草原細節與遺跡佈景 ----------------
 export function buildProps(scene, { colliders = [], stoneMat = null } = {}) {

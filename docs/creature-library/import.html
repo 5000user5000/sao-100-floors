@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <!-- ai_assisted: true · human_reviewed: false -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#103738" />
+    <link rel="icon" href="data:," />
+    <title>芽角兔・匯入樓層｜Aincrad Creature Library</title>
+    <link rel="stylesheet" href="trial/host.css" />
+    <link rel="stylesheet" href="trial/transfer.css" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="brand" href="index.html" aria-label="回生物素材庫首頁"
+          ><svg
+            width="32"
+            height="32"
+            viewBox="0 0 32 32"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linejoin="round"
+          >
+            <path d="M2 25 13 6l5 9 4-6 8 16H2ZM9 14l4 3 3-4m-3 11 5-9" />
+          </svg>
+          ACL</a
+        >
+        <a href="index.html#v=working">開發中</a><i>/</i><span class="where">匯入樓層</span>
+        <small>本機試接</small>
+      </nav>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <div class="kicker">生物試接　／　開發中</div>
+          <h1>把芽角兔放進樓層</h1>
+        </div>
+        <a class="link" href="index.html#v=working">← 返回作品</a>
+      </div>
+      <div class="layout">
+        <section class="view">
+          <div class="views">
+            <strong id="world">場景預覽</strong
+            ><a id="full" hidden target="_blank" rel="noopener">開啟完整場景 ↗</a>
+          </div>
+          <div class="inner">
+            <iframe title="依設定試放芽角兔" id="preview" allow="autoplay 'none'" hidden></iframe>
+            <p id="waiting" role="status">正在核對模型與版本…</p>
+          </div>
+        </section>
+        <aside>
+          <h2>選擇試接場景</h2>
+          <fieldset id="settings" disabled>
+            <legend class="sr">本機試接設定</legend>
+            <div class="targets">
+              <label
+                ><input name="floor" value="032" type="radio" checked /><span
+                  ><b>032　巨木步道</b><em>Three.js r187</em></span
+                ></label
+              >
+              <label
+                ><input name="floor" value="034" type="radio" /><span
+                  ><b>034　城外獸道</b><em>Three.js r170</em></span
+                ></label
+              >
+            </div>
+            <label>起始位置<select id="site"></select></label>
+            <div class="split">
+              <label
+                >數量<select id="count">
+                  <option value="1">1 隻</option>
+                  <option value="2">2 隻</option>
+                  <option value="3">3 隻</option>
+                </select></label
+              >
+              <label>重生間隔<select id="respawn"></select></label>
+            </div>
+          </fieldset>
+          <p id="summary" class="hint"></p>
+          <div class="bar"></div>
+          <button id="get" class="primary" disabled>
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg
+            >下載試接包
+          </button>
+          <p class="meta" id="meta">ZIP · 正在校驗</p>
+          <div id="follow">
+            <strong>第一次匯入</strong>
+            <p>保留原始 ZIP。開啟空場景，按「匯入試接包」選擇剛取得的檔案。</p>
+            <a id="blank" target="_blank" rel="noopener" hidden>開啟空場景 ↗</a>
+          </div>
+          <p id="message" role="status"></p>
+        </aside>
+      </div>
+      <div id="error" role="alert" hidden></div>
+      <div class="limit">
+        <span>試接範圍</span>
+        <p>模型為團隊自製。請保留 ZIP 內的署名及授權說明。兩個場景都只測活動和重生，未列為正式採用。</p>
+      </div>
+      <details>
+        <summary>接進現有專案</summary>
+        <ol>
+          <li>
+            把 ZIP 解壓到場景入口旁的 <code>acl035/</code>，核對 <code>bud-hare.glb</code> 的 SHA-256
+            與下方摘要。
+          </li>
+          <li>
+            在這版樓層的 <code id="recipe-entry"></code> 修改以下三處。保留原本的 Three.js 和同版
+            addons。先在副本嘗試。
+          </li>
+        </ol>
+        <h3>① 模組開頭</h3>
+        <p>
+          放在既有的 import 區段之後。離開頁面時會移除生物。若場景會在同頁切換，請在切換前主動呼叫
+          <code>removeAclRabbits()</code>。
+        </p>
+        <pre id="recipe-head"></pre>
+        <h3>② 場景就緒時</h3>
+        <p>找到 <code id="recipe-start"></code>，在它<span id="recipe-where"></span></p>
+        <pre id="recipe-boot"></pre>
+        <h3>③ 每幀更新時</h3>
+        <p>在 <code id="recipe-tick"></code> 下方另起一行。存檔後重新整理場景。</p>
+        <pre id="recipe-update"></pre>
+        <p>
+          還原時移除以上三處及專用的 <code>acl035/</code>。這些位置對應主線版本
+          <code>36f184b</code>，若程式內容已變動，請先比對版本。
+        </p>
+        <p>
+          自訂場景可看包內 README 的
+          <code>attach</code> 範例，自行提供出生點、地面與通行判定。其他引擎及場景尚待實測。
+        </p>
+      </details>
+      <details>
+        <summary>包內檔案、版本與署名</summary>
+        <p>
+          同一份模型、骨架與 7
+          段可選動作，沿用近景檔的動作及中景模型。感知行為、樓層轉接程式、設定、使用說明都隨包提供。沒有附上樓層、引擎、音效或玩家資料。
+        </p>
+        <p id="credit">
+          原設定由 @CyberNovaPixelPulse 撰寫，依專案 CC BY-SA 4.0，程式依 MIT 標示。模型來源經團隊確認。AI
+          協作，尚待人工審閱。
+        </p>
+        <p id="fingerprint"></p>
+      </details>
+      <footer><span>Aincrad Creature Library</span><span>本機試接不計入正式採用</span></footer>
+    </main>
+    <noscript>請啟用 JavaScript。</noscript>
+    <script type="module" src="trial/transfer.mjs"></script>
+  </body>
+</html>

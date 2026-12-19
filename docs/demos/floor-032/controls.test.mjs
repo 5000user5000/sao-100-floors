@@ -136,3 +136,17 @@ test('RFC-0004 v0.8 smoke test only: inject supported actions with the old palet
   assert.equal(draft.held('walk'), 0);
   assert.deepEqual(market().press(key('KeyF')), { action: 'map' });
 });
+
+test('only releasing the last held movement key signals a stop', () => {
+  const input = market();
+  input.press(key('KeyW'));
+  input.press(key('KeyA'));
+  input.press(key('ArrowRight'));
+  input.press(key('ShiftLeft'));
+  for (const code of ['ShiftLeft', 'KeyA', 'ArrowRight']) assert.ok(!input.release(key(code)));
+  assert.equal(input.release(key('KeyW')), true);
+  assert.ok(!input.release(key('KeyW')));
+  input.press(key('KeyS'));
+  input.clear();
+  assert.ok(!input.release(key('KeyS')));
+});

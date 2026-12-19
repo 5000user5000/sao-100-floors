@@ -7,7 +7,7 @@
 # instead of duplicating binary files!
 
 schema_version: "1.0"
-updated_at: "2026-12-15"
+updated_at: "2026-12-18"
 base_pages_url: "https://waterdolphinkiller.github.io/sao-100-floors"
 optimization_pipeline: "gltf-transform (1024px WebP PBR + UV-locked simplify + EXT_meshopt_compression)"
 
@@ -38,11 +38,21 @@ shared_engine_modules:
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/env-model-loader.js"
     license: "MIT"
     description: "Cached Meshopt architectural & prop .glb loader with automatic meter grounding, shared geometry cloning, and world-space ground-contact weathering injection."
+  - id: shared_rig_loader
+    path: "docs/shared/models/rig-loader.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/rig-loader.js"
+    license: "MIT"
+    description: "Cross-floor generic URL GLTF/GLB loader (no Floor-1 lock-in, Issue #326) with MeshoptDecoder, static boundingBox/Sphere calculation (frustumCulled=true), 46-bone native hand/forearm/back sockets, and GPU 11-bone auto-skinning."
+  - id: avatar_acal_compat
+    path: "docs/shared/avatar/acal-compat.js"
+    pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/shared/avatar/acal-compat.js"
+    license: "MIT"
+    description: "ACAL / RFC-0004 / PR #384 / #385 / #406 compatibility layer: 46-bone VRM profile, M01..E19 action IDs, visualChoice Set-based outfit fallback, and createClipCueClock Hitstop runtime."
   - id: glb_rig_loader
     path: "docs/demos/floor-001/glb-rig-loader.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/glb-rig-loader.js"
     license: "MIT"
-    description: "Smart GLB loader with MeshoptDecoder + GPU 11-bone biomechanical auto-skinning (real knee joints, foot-locked human gait, RightHandSocket & BackSocket)."
+    description: "Backwards-compatible Floor-1 manifest wrapper delegating auto-skinning & smart GLTFLoader engine to docs/shared/models/rig-loader.js."
   - id: sao_vfx
     path: "docs/sao-vfx.js"
     pages_url: "https://waterdolphinkiller.github.io/sao-100-floors/sao-vfx.js"
@@ -271,14 +281,70 @@ hdri_environments_cc0:
     usage: "Real 360° sunlit European sky IBL via Three.js RGBELoader + PMREMGenerator"
 
 shared_3d_library_v2:
-  # 35 cross-floor PBR .glb models + WebP previews (added 2026-12-15)
-  # Every .glb embeds full-color sRGB BaseColor + Normal + MetallicRoughness (WebP) + EXT_meshopt_compression.
+  # 40 cross-floor .glb models + WebP previews (35 added 2026-12-15, Reedshade Wolf added 2026-12-17, four Floor 024 monsters added 2026-12-18)
+  # Except for the four Floor 024 monsters, every .glb embeds full-color sRGB BaseColor + Normal + MetallicRoughness (WebP) + EXT_meshopt_compression.
   base_path: "docs/shared/models/"
   relative_from_demo: "../../shared/models/"
   catalog_readme: "docs/shared/models/README.md"
   catalog_json: "docs/shared/models/manifest.json"
   license: "CC BY-SA 4.0 (original non-commercial fan creation)"
   models:
+    - id: monster_crab
+      category: "monsters"
+      name: "鋸額澤蟹"
+      path: "docs/shared/models/monsters/monster_crab.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_crab.glb"
+      low_detail_path: "docs/shared/models/monsters/monster_crab_low.glb"
+      preview_image: "docs/shared/models/previews/monster_crab.webp"
+      design_sheet: "docs/shared/models/previews/monster_crab_sheet.webp"
+      size_kb: 807
+      target_height_m: 0.95
+      textures: "JPEG"
+      animations: ["idle", "feed", "side", "walk", "threat", "charge", "pinch", "hit", "death"]
+      floors_usable: ["024"]
+      license: "CC BY-SA 4.0"
+    - id: monster_perch
+      category: "monsters"
+      name: "裂帆鱸"
+      path: "docs/shared/models/monsters/monster_perch.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_perch.glb"
+      low_detail_path: "docs/shared/models/monsters/monster_perch_low.glb"
+      preview_image: "docs/shared/models/previews/monster_perch.webp"
+      design_sheet: "docs/shared/models/previews/monster_perch_sheet.webp"
+      size_kb: 678
+      target_height_m: 1
+      textures: "JPEG"
+      animations: ["lurk", "swim", "cue", "leap", "flop", "dive", "hit", "death"]
+      floors_usable: ["024"]
+      license: "CC BY-SA 4.0"
+    - id: monster_lockguard
+      category: "monsters"
+      name: "鏽閘衛"
+      path: "docs/shared/models/monsters/monster_lockguard.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_lockguard.glb"
+      low_detail_path: "docs/shared/models/monsters/monster_lockguard_low.glb"
+      preview_image: "docs/shared/models/previews/monster_lockguard.webp"
+      design_sheet: "docs/shared/models/previews/monster_lockguard_sheet.webp"
+      size_kb: 1156
+      target_height_m: 2.65
+      textures: "JPEG"
+      animations: ["idle", "walk", "alert", "punch", "slam", "block", "hit", "death"]
+      floors_usable: ["024"]
+      license: "CC BY-SA 4.0"
+    - id: monster_goblin
+      category: "monsters"
+      name: "拾閘族"
+      path: "docs/shared/models/monsters/monster_goblin.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_goblin.glb"
+      low_detail_path: "docs/shared/models/monsters/monster_goblin_low.glb"
+      preview_image: "docs/shared/models/previews/monster_goblin.webp"
+      design_sheet: "docs/shared/models/previews/monster_goblin_sheet.webp"
+      size_kb: 883
+      target_height_m: 1.35
+      textures: "JPEG"
+      animations: ["idle", "sneak", "run", "taunt", "strike", "throw", "hit", "flee", "death"]
+      floors_usable: ["024"]
+      license: "CC BY-SA 4.0"
     - id: npc_assault_light_knight
       category: "npcs"
       name: "攻略組制式輕甲騎士 NPC (Assault Team Light-Armored Knight NPC)"
@@ -369,7 +435,7 @@ shared_3d_library_v2:
       path: "docs/shared/models/npcs/npc_town_gate_guard.glb"
       relative_from_demo: "../../shared/models/npcs/npc_town_gate_guard.glb"
       preview_image: "docs/shared/models/previews/npc_town_gate_guard.webp"
-      size_kb: 2682
+      size_kb: 701
       target_height_m: 1.82
       textures: "360° full-color PBR 1024px WebP (BaseColor + Normal + MetallicRoughness)"
       colors: "銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件"
@@ -418,6 +484,23 @@ shared_3d_library_v2:
       palette_hex: ["#2C2724", "#756C64", "#544C46", "#A9A39B"]
       compression: "EXT_meshopt_compression"
       floors_usable: ["001-090"]
+      license: "CC BY-SA 4.0"
+    - id: monster_reedshade_wolf
+      category: "monsters"
+      name: "蘆影狼（水岸／蘆葦濕地動漫風狼型魔物） (Reedshade Wolf)"
+      path: "docs/shared/models/monsters/monster_reedshade_wolf.glb"
+      relative_from_demo: "../../shared/models/monsters/monster_reedshade_wolf.glb"
+      low_detail_path: "docs/shared/models/monsters/monster_reedshade_wolf_low.glb"
+      preview_image: "docs/shared/models/previews/monster_reedshade_wolf.webp"
+      design_sheet: "docs/shared/models/previews/monster_reedshade_wolf_sheet.webp"
+      size_kb: 897
+      target_height_m: 1.4
+      textures: "Anime-style hand-painted BaseColor only, 1024px JPEG (no Normal / MetallicRoughness)"
+      colors: "炭黑偏藍毛皮、褐灰四肢、左眼下舊疤、淡黃眼、肩頸纏著枯蘆葦"
+      palette_hex: ["#34363E", "#2B2B31", "#70625B", "#A8885D"]
+      compression: "none"
+      animations: ["idle", "walk", "run", "growl", "bite", "leap", "hit", "death"]
+      floors_usable: ["001-075"]
       license: "CC BY-SA 4.0"
     - id: monster_maneater_flytrap
       category: "monsters"
@@ -839,3 +922,65 @@ shared_audio_library_v1:
       fade_out_ms: 1200
       floors_usable: ["001-100"]
       license: "CC BY-SA 4.0"
+
+# ==============================================================================
+# SAO 100 Floors Multi-Form Avatar & Animation Pack (`docs/shared/avatar/`)
+# 全層共用桐人 46 骨多形態動畫庫 v2.0.0（常服 / 單手戰備 / 8 種共用武器流派 / 二刀流・星爆氣流斬 / 生存結晶與日常互動）
+# + HandR / HandL / ForearmL 武器盾牌掛點校準 + ACAL/RFC-0004 相容 + 11 骨降級執行期
+# ==============================================================================
+shared_avatar_library_v1:
+  kirito_multi_form_rig:
+    version: "2.0.0"
+    package_id: "avatar:kirito_multi_form_rig@2.0.0"
+    name_zh: "桐人全層共用多形態骨架與 71 動作動畫庫 (v2.0.0)"
+    name_en: "Kirito Multi-Form Rig & 71-Clip Cross-Floor Animation Pack (v2.0.0)"
+    entry: "docs/shared/avatar/kirito-rig.js"
+    showcase: "docs/shared/avatar/index.html"
+    docs: "docs/shared/avatar/README.md"
+    companion_glb: "docs/shared/avatar/kirito-anims.glb"
+    fallback_module: "docs/shared/avatar/pose-fallback.js"
+    weapon_profiles: "docs/shared/avatar/weapon-profiles.js"
+    acal_compat: "docs/shared/avatar/acal-compat.js"
+    shared_rig_loader: "docs/shared/models/rig-loader.js"
+    base_model: "docs/demos/floor-001/models/player-run.glb"
+    fallback_model: "docs/demos/floor-001/models/player_swordsman.glb"
+    clip_count: 71
+    forms: ["relaxed", "combat", "dual"]
+    weapons_supported:
+      - "straight_sword"
+      - "elucidator"
+      - "dark_repulser"
+      - "lambent_light"
+      - "rapier"
+      - "crimson_katana"
+      - "battleaxe"
+      - "paladin_shield"
+      - "polyhedron_crystal"
+    clips:
+      locomotion: ["Idle", "WalkStart", "Walk", "Run", "Sprint", "StopBrake", "WalkBackward", "StrafeLeft", "StrafeRight", "Jump", "Wade", "ClimbUp", "FallLoop", "LandHard"]
+      combat: ["DrawSword", "SheatheSword", "CombatIdle", "Slash1", "Slash2", "Slash3", "SkillCharge", "SkillHorizontal", "SkillSlant", "SkillVertical", "SkillThrust", "SkillPostStiffness", "Parry", "ParryDeflect", "DodgeStep", "DodgeForward", "DodgeBackstep", "DodgeLeft", "DodgeRight", "DodgeRoll", "HitStagger", "SwitchCall"]
+      styles: ["RapierFlurry", "IaidoSlash", "AxeHeavyCleave", "ShieldGuard", "ShieldBash"]
+      dual: ["DualDraw", "DualSheathe", "DualIdle", "DualSlash", "DualParry", "StarburstStream"]
+      survival: ["UseCrystal", "DrinkPotion", "StatusParalysis", "LowHpKneel", "KnockdownGetup"]
+      emotes: ["SitBench", "SitGround", "LeanWall", "LeanRail", "ArmsCrossed", "TalkPoint", "Wave", "KneelInspect", "Victory", "OpenSystemMenu", "HandoverItem", "BlacksmithHammer", "InspectChestOpen", "BrowseNoticeBoard", "GrassNap", "FishCastReel", "EatSnack", "CheerApplaud", "ShiverCold"]
+    floors_usable: ["001-100"]
+    license: "MIT / CC BY-SA 4.0"
+
+shared_asset_packs:
+  - id: winter_christmas_pack_v1
+    name: "聖誕冬日 3D 素材包 v1.0（Winter & Christmas 3D Pack）"
+    path: "docs/shared/winter-christmas-pack/"
+    relative_from_demo: "../../shared/winter-christmas-pack/"
+    documentation: "docs/shared/winter-christmas-pack/README.md"
+    contributor: "Km (Floor 090)"
+    file_count: 46
+    total_size_mb: 19.77
+    compression: "None (0 Draco / 0 Meshopt; EXT_texture_webp embedded)"
+    max_single_file_mb: 1.79
+    license: "CC BY-SA 4.0 (original non-commercial fan creation)"
+    ai_disclosure: "Tripo Studio H3.5 assisted generation; manual 4-view orientation audit, Blender 5.3 1e-5 UV seam welding, decimation, hollow _col.glb & LOD1 authoring, WebGL verified"
+    release_url: "https://github.com/tommykm/sao-100-floors/releases/tag/winter-christmas-pack-v1.0"
+    web_ready_zip_url: "https://github.com/tommykm/sao-100-floors/releases/download/winter-christmas-pack-v1.0/f090-winter-christmas-pack-v1-web-ready.zip"
+    raw_masters_zip_url: "https://github.com/tommykm/sao-100-floors/releases/download/winter-christmas-pack-v1.0/f090-winter-christmas-pack-v1-raw-2k-masters.zip"
+    notes: "Pre-released ahead of Floor 090 so Floors 001-100 can reuse winter/festive assets immediately without duplicating binaries. Raw 2K masters (39 GLBs) hosted on GitHub Releases."
+    floors_usable: ["001-100"]

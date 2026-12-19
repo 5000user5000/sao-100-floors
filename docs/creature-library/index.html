@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <!-- ai_assisted: true · human_reviewed: false -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#103738" />
+    <meta name="description" content="在艾恩葛朗特 100 層尋找生物設計，預覽動作、習性並下載樓層試接包。" />
+    <title>生物素材庫 · ACL</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="catalog/site.css" />
+    <script type="module" src="catalog/site.mjs"></script>
+  </head>
+  <body>
+    <a class="skip" href="#results">跳到清單</a>
+    <header>
+      <div class="wrap top">
+        <a href="index.html" class="brand" aria-label="ACL 首頁"><span id="emblem"></span>ACL</a>
+        <nav aria-label="素材分區">
+          <a href="#v=library" data-view="library"><i data-icon="stack"></i>生物素材庫</a>
+          <a href="#v=working" data-view="working"><i data-icon="sliders"></i>開發中</a>
+          <a href="#v=guide" data-view="guide"><i data-icon="guide"></i>設計圖鑑</a>
+          <a href="preview.html"><i data-icon="cube"></i>試驗場</a>
+        </nav>
+        <button id="about" aria-label="資料來源與使用方式"><i data-icon="help"></i></button>
+        <a href="#v=saved" data-view="saved" class="saved"
+          ><i data-icon="save"></i>我的清單 <b id="total">0</b></a
+        >
+      </div>
+    </header>
+    <main>
+      <div class="banner">
+        <div class="wrap">
+          <p><i data-icon="mountain"></i>艾恩葛朗特 <span></span> 全塔 100 層</p>
+          <h1 id="heading">生物素材庫</h1>
+          <div class="search">
+            <button id="floors" aria-haspopup="dialog" disabled>
+              <i data-icon="stack"></i><span id="chosen">全塔</span><i data-icon="down"></i>
+            </button>
+            <label
+              ><i data-icon="search"></i
+              ><input
+                id="query"
+                type="search"
+                aria-label="搜尋生物"
+                autocomplete="off"
+                placeholder="名稱、地點、習性或掉落物"
+                maxlength="80"
+                disabled
+              /><kbd>/</kbd></label
+            >
+          </div>
+        </div>
+      </div>
+      <section class="wrap content" id="results" tabindex="-1" aria-labelledby="title">
+        <div class="toolbar">
+          <h2 id="title">讀取生物索引中…</h2>
+          <output id="count" aria-live="polite"></output>
+          <button id="refine" aria-expanded="false" aria-controls="options" disabled>
+            <i data-icon="sliders"></i>篩選 <span id="applied"></span>
+          </button>
+        </div>
+        <div id="options" hidden></div>
+        <div id="list"><p>請從專案根目錄啟動本機 HTTP 伺服器，再開啟本頁。</p></div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <span>Aincrad Creature Library</span>
+        <a href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/systems/creatures/guides/CREATURE_CREATION_GUIDE.md">製作指南（草案） ↗</a>
+        <a href="https://github.com/waterdolphinkiller/sao-100-floors/blob/main/systems/creatures/guides/SUBMISSION_GUIDE.md">投稿與範本 ↗</a>
+        <button id="credits">資料來源與使用方式</button>
+      </div>
+    </footer>
+    <dialog id="picker" aria-labelledby="picker-title">
+      <div class="bar">
+        <h2 id="picker-title">選擇樓層</h2>
+        <button data-close aria-label="關閉"><i data-icon="x"></i></button>
+      </div>
+      <input
+        type="search"
+        id="find"
+        maxlength="60"
+        placeholder="搜尋層數或名稱，例如 32"
+        aria-label="搜尋層數或名稱"
+        autofocus
+      />
+      <button data-floor="">全塔 100 層</button>
+      <div id="levels"></div>
+    </dialog>
+    <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <noscript>此本機工具需要 JavaScript。</noscript>
+  </body>
+</html>

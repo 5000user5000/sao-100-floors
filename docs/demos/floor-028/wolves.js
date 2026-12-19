@@ -91,6 +91,7 @@ export function createPacks(scene, { heightAt }) {
     const events = [];
     const level = scentLevel(ctx.scent);
     const [px, pz] = ctx.player;
+    const sightM = ctx.sightM ?? CHOSEN.wolfSightM;   // 夜裡會縮短（main.js 依塔鐘與月光傳入）
     const [fx, fz] = windFromVector(ctx.wind);
 
     // --- 重生（README §5：血狼 180 秒、首領 600 秒，回到巢穴） ---
@@ -176,7 +177,7 @@ export function createPacks(scene, { heightAt }) {
           w.stagger -= ctx.dt;
         } else if (chasing) {
           const spd = pack.mode === 'hunt' ? CHOSEN.wolfHuntSpeed : CHOSEN.wolfTrackSpeed;
-          if (dP < CHOSEN.wolfSightM) {                    // 近距離目視：散開成一圈圍住玩家
+          if (dP < sightM) {                    // 近距離目視：散開成一圈圍住玩家
             const ra = w.ringA + ctx.t * 0.12;
             tx = px + Math.cos(ra) * 1.5; tz = pz + Math.sin(ra) * 1.5; want = dP < 2.4 ? 1.6 : spd;
             // 撲咬：前搖 0.35 秒，結束時還在範圍內才咬中
@@ -197,7 +198,7 @@ export function createPacks(scene, { heightAt }) {
           } else if (pack.aggro > 0) {                     // 被攻擊卻沒有嗅跡：直接朝玩家去
             tx = px; tz = pz; want = spd;
           } else { sniff = 1; want = 1.2; tx = w.x + Math.cos(ctx.t + w.seed) * 3; tz = w.z + Math.sin(ctx.t + w.seed) * 3; }
-          if (want > 3 && dP > CHOSEN.wolfSightM) sniff = 0.55;
+          if (want > 3 && dP > sightM) sniff = 0.55;
           w.lie = Math.max(0, w.lie - ctx.dt * 2.5);
         } else if (pack.mode === 'surge') {
           w.wanderT -= ctx.dt;

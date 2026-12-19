@@ -1,0 +1,470 @@
+/* M11 · 分區銘牌及行旅簿。AI 協作，未人工審閱。 */
+#region-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 2px 10px;
+  background: #071e28c9;
+  border-radius: 2px;
+  color: #fff8e9;
+  font:
+    14px/1.55 'Songti TC',
+    serif;
+  letter-spacing: 0.1em;
+}
+#region-label:empty {
+  display: none;
+}
+#region-label::before,
+.jr-link::before {
+  content: '';
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: var(--tone);
+  transform: rotate(45deg);
+  flex: none;
+  box-shadow: 0 0 0 1px #fff4;
+}
+#journalbtn svg {
+  color: var(--brass);
+}
+#menu.journal {
+  width: min(910px, 95vw);
+  height: min(690px, 94dvh);
+  overflow: hidden;
+  background: linear-gradient(120deg, #102730fa, #0e222cfa);
+  padding-bottom: 16px;
+}
+#menu.journal[open] {
+  display: flex;
+  flex-direction: column;
+}
+#menu.journal #content {
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  column-gap: 25px;
+  min-height: 0;
+  flex: 1;
+}
+.jr-list,
+.jr-page {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #688883 transparent;
+  padding-right: 12px;
+}
+.jr-list {
+  grid-row: 1/3;
+  border-right: 1px solid var(--rule);
+}
+.jr-group,
+.jr-kicker,
+.jr-page h4 {
+  color: var(--brass);
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  margin: 16px 0 6px;
+}
+.jr-group:first-child {
+  margin-top: 0;
+}
+.jr-link {
+  justify-content: flex-start;
+  width: 100%;
+  border-radius: 3px;
+  gap: 12px;
+  text-align: left;
+  font-size: 15px;
+  min-height: 37px;
+}
+.jr-link[aria-pressed='true'] {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--tone) 24%, transparent),
+    #bcd4c709
+  );
+  color: white;
+}
+.jr-link small {
+  color: var(--spring);
+  margin-left: auto;
+  white-space: nowrap;
+}
+.jr-mast {
+  isolation: isolate;
+  position: relative;
+  padding: 14px 20px 15px;
+  border-left: 3px solid var(--tone);
+  background: linear-gradient(
+    90deg,
+    #1d3a43,
+    color-mix(in srgb, var(--tone) 34%, #112830)
+  );
+  overflow: hidden;
+}
+.jr-mast::before,
+.jr-mast::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  bottom: 0;
+  width: 54%;
+  height: 84%;
+  background: var(--tone);
+  opacity: 0.5;
+  clip-path: polygon(
+    0 100%,
+    14% 76%,
+    23% 82%,
+    45% 46%,
+    54% 59%,
+    73% 19%,
+    86% 49%,
+    100% 30%,
+    100% 100%
+  );
+}
+.jr-mast::after {
+  background: #112830;
+  clip-path: polygon(
+    0 100%,
+    24% 78%,
+    32% 81%,
+    44% 61%,
+    63% 79%,
+    78% 56%,
+    86% 61%,
+    100% 33%,
+    100% 100%
+  );
+}
+.jr-kicker {
+  margin: 0;
+  color: #f8f0d7;
+}
+.jr-mast h3 {
+  margin: 4px 0;
+  font:
+    600 30px/1.4 'Songti TC',
+    serif;
+  letter-spacing: 0.14em;
+}
+.jr-meta {
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  color: #deeeea;
+  text-shadow: 0 1px 3px var(--ink);
+}
+.jr-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 13px 0 0;
+  gap: 6px 18px;
+  line-height: 1.55;
+  font-size: 15px;
+}
+.jr-facts dt {
+  color: #a7c9c7;
+  letter-spacing: 0.09em;
+}
+.jr-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.jr-page h4 {
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+}
+.jr-page .subtle {
+  margin-top: 10px;
+}
+.jr-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  margin-top: 10px;
+}
+.jr-actions span {
+  flex: 1;
+  font-size: 14px;
+  color: #c8ddda;
+}
+.jr-actions button,
+.jr-control {
+  border-color: #bedad35c;
+}
+.jr-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.jr-actions .primary {
+  background: var(--brass);
+  color: var(--ink);
+}
+.jr-actions .primary:hover {
+  background: #ffe7bd;
+}
+.jr-control {
+  display: inline-flex;
+  font-size: 14px;
+  margin: 8px 8px 0 0;
+}
+.jr-control[aria-pressed='true'] {
+  background: #2a5759;
+}
+.jr-select {
+  display: none;
+}
+@media (min-width: 851px) and (max-width: 1150px) {
+  nav {
+    gap: 6px;
+  }
+  nav kbd {
+    display: none;
+  }
+  nav button {
+    padding: 7px;
+  }
+}
+header > div {
+  min-width: 0;
+}
+#location {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (min-width: 851px) {
+  header {
+    max-width: 29vw;
+  }
+}
+@media (max-width: 850px) {
+  #region-label {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  header {
+    max-width: calc(94vw - 150px);
+  }
+  #heading {
+    top: 91px;
+  }
+}
+@media (max-width: 740px) {
+  #menu.journal #content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .jr-list {
+    display: none;
+  }
+  .jr-select {
+    display: block;
+    width: 100%;
+    padding: 7px;
+    font: inherit;
+    color: #ffefd0;
+    border-radius: 4px;
+    background: #213f47;
+    border: 1px solid #799993;
+    margin-bottom: 9px;
+  }
+  .jr-page {
+    padding-right: 4px;
+  }
+  .jr-mast {
+    padding: 10px 12px;
+  }
+  .jr-mast h3 {
+    font-size: 23px;
+  }
+  .jr-kicker,
+  .jr-meta {
+    font-size: 12px;
+  }
+  .jr-facts,
+  .jr-actions {
+    font-size: 14px;
+  }
+  .jr-actions {
+    gap: 6px;
+    padding-top: 8px;
+    margin-top: 6px;
+  }
+  .jr-actions span {
+    font-size: 13px;
+  }
+  #menu.journal .modal-head {
+    margin-bottom: 8px;
+    padding-bottom: 5px;
+  }
+  #menu.journal h2 {
+    font-size: 21px;
+  }
+}
+@media (max-width: 460px) {
+  #seal {
+    display: none;
+  }
+  .jr-actions span {
+    flex-basis: 100%;
+  }
+  #notice {
+    width: max-content;
+    max-width: 92vw;
+    font-size: 14px;
+  }
+  #altitude {
+    letter-spacing: 0;
+  }
+}
+@media (max-height: 500px) {
+  #altitude {
+    display: block;
+  }
+  #heading {
+    top: 16px;
+    width: 180px;
+  }
+  #menu.journal {
+    padding: 8px 12px;
+  }
+  #menu.journal .modal-head {
+    margin-bottom: 6px;
+    padding-bottom: 2px;
+  }
+}
+@media (max-height: 500px) and (max-width: 680px) {
+  #heading {
+    top: 90px;
+  }
+}
+
+/* M11 · 行旅簿目的地。選點隨內頁捲動，底部保留確認操作。 */
+.jr-destination {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 5px 16px;
+  margin-top: 13px;
+  color: #a7c9c7;
+  font-size: 15px;
+}
+.jr-pick {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: #ffefd0;
+  background: #213f47;
+  border: 1px solid #799993;
+  border-radius: 4px;
+  padding: 6px 8px;
+  text-overflow: ellipsis;
+}
+.jr-pick:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+.jr-where {
+  grid-column: 2;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #c8ddda;
+}
+@media (max-width: 740px) {
+  .jr-destination {
+    font-size: 14px;
+    gap: 5px 8px;
+    margin-top: 9px;
+  }
+  .jr-where {
+    grid-column: 1/-1;
+  }
+}
+
+/* M11 · 頁內導覽及現場單次動作。 */
+.jr-shortcuts:not([hidden]) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 5px 0;
+  background: #102730;
+  border-bottom: 1px solid var(--rule);
+  margin-top: 8px;
+}
+.jr-shortcuts button {
+  padding: 4px 9px;
+  border-radius: 3px;
+  font-size: 14px;
+  color: #bce2dc;
+}
+.jr-shortcuts .jr-back {
+  margin-right: auto;
+  color: var(--brass);
+}
+.jr-shortcuts .jr-related {
+  color: #fff3cd;
+  background: #29434a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.jr-panel {
+  padding-top: 5px;
+  scroll-margin-top: 50px;
+}
+.jr-panel:focus {
+  outline: none;
+  box-shadow: inset 2px 0 var(--brass);
+}
+.jr-panel {
+  padding-left: 9px;
+}
+.jr-panel .jr-facts {
+  margin-top: 5px;
+}
+.jr-panel .jr-control {
+  scroll-margin-top: 50px;
+}
+.jr-once {
+  background: #23464a;
+  color: #ffebbb;
+  border-color: #dbbc82;
+}
+@media (max-width: 460px) {
+  .jr-shortcuts:not([hidden]) {
+    gap: 1px;
+  }
+  .jr-shortcuts button {
+    font-size: 13px;
+    padding: 5px 4px;
+  }
+}
+@media (max-height: 500px) {
+  .jr-shortcuts:not([hidden]) {
+    padding: 2px 0;
+  }
+  .jr-mast {
+    padding: 6px 10px;
+  }
+  .jr-mast h3 {
+    font-size: 19px;
+    margin: 0;
+  }
+  .jr-destination {
+    margin-top: 6px;
+  }
+}

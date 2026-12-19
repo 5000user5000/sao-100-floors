@@ -1,0 +1,128 @@
+{
+  "ai_assisted": true,
+  "floor": 36,
+  "human_curator": "@roblox01011",
+  "rules": {
+    "boss_telegraph_min_ms": 800,
+    "hitstop_ms": {
+      "finisher": 90,
+      "light": 35,
+      "parry": 55
+    },
+    "just_parry_window_ms": 160,
+    "no_cooldown_bar": true,
+    "no_magic": true,
+    "no_new_unique_skill": true,
+    "post_delay_band_ms": [
+      400,
+      1800
+    ],
+    "proficiency_range": [
+      0,
+      1000
+    ],
+    "seed_combat_ref": "THE SEED combat-physics constants (referenced, original values)",
+    "switch_aggro_transfer_ms": 1800
+  },
+  "skills": [
+    {
+      "active_ms": 320,
+      "hits": [
+        {
+          "hitstop_ms": 35,
+          "multiplier": 0.95
+        },
+        {
+          "hitstop_ms": 90,
+          "multiplier": 1.25
+        }
+      ],
+      "light_color": "pale_teal",
+      "name_en": "Ford Arc",
+      "name_zh": "渡河弧斬",
+      "notes": "2連Arc，淺灘濕滑地面步法校正",
+      "proficiency_required": 480,
+      "recovery_lock_ms": 580,
+      "skill_id": "skill-f036-1h-ford-arc",
+      "weapon": "one_hand_sword",
+      "windup_ms": 200
+    },
+    {
+      "active_ms": 450,
+      "hits": [
+        {
+          "hitstop_ms": 35,
+          "multiplier": 1.1
+        },
+        {
+          "hitstop_ms": 35,
+          "multiplier": 1.1
+        },
+        {
+          "hitstop_ms": 90,
+          "multiplier": 1.4
+        }
+      ],
+      "light_color": "brass_gold",
+      "name_en": "Marker Thrust",
+      "name_zh": "標石突刺",
+      "notes": "3連突刺，對機關軸心加成",
+      "proficiency_required": 520,
+      "recovery_lock_ms": 700,
+      "skill_id": "skill-f036-rapier-marker-thrust",
+      "weapon": "rapier",
+      "windup_ms": 180
+    },
+    {
+      "active_ms": 380,
+      "hits": [
+        {
+          "hitstop_ms": 35,
+          "multiplier": 0.85
+        },
+        {
+          "hitstop_ms": 35,
+          "multiplier": 0.85
+        },
+        {
+          "hitstop_ms": 55,
+          "multiplier": 1.15
+        }
+      ],
+      "light_color": "soft_white",
+      "name_en": "Second Bearer",
+      "name_zh": "第二持圖人",
+      "notes": "3連短劍，Switch 後首擊仇恨轉移強化",
+      "proficiency_required": 450,
+      "recovery_lock_ms": 500,
+      "skill_id": "skill-f036-dagger-second-bearer",
+      "weapon": "dagger",
+      "windup_ms": 150
+    },
+    {
+      "active_ms": 300,
+      "hits": [
+        {
+          "hitstop_ms": 90,
+          "multiplier": 1.8
+        }
+      ],
+      "light_color": "deep_blue",
+      "name_en": "Sluice Break",
+      "name_zh": "破閘斧",
+      "notes": "單發重斧，對配重鏈/齒輪獸破甲",
+      "proficiency_required": 550,
+      "recovery_lock_ms": 1100,
+      "skill_id": "skill-f036-axe-sluice-break",
+      "weapon": "two_hand_axe",
+      "windup_ms": 420
+    }
+  ],
+  "source_tiers": {
+    "canon": "劍技/Switch/無魔法通則；原作未描寫 36 層劍技",
+    "original": "全部技名/ms/倍率數值為本計畫原創，原作未公開 ms 數據"
+  },
+  "spec_id": "sword-skills-floor-036",
+  "version": "1.0-doc-package",
+  "original_note_zh": "全原創註明：原作未描寫第36層，本檔皆本計畫原創"
+}
