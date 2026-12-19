@@ -91,14 +91,17 @@ export function createQuestLog({ quests, flags = () => undefined, storage = glob
   // 合併：接取、步驟數、領獎都只會前進。
   const merge = (a, b) => ({ done: Math.max(a?.done ?? 0, b?.done ?? 0), claimed: Boolean(a?.claimed || b?.claimed) });
   const absorb = latest => { for (const [k, r] of Object.entries(latest)) records[k] = merge(records[k], r); };
+  // 所有寫入都在同一個互斥區段內：讀最新 → 合併（只前進）→ 寫回。
   function save() {
-    if (readOnly || !persistent || status === 'unusable') return true;
-    try {
-      absorb(read() ?? {});
-      storage.setItem(key, JSON.stringify({ version: VERSION, quests: records }));
-      status = 'ok';
-      return true;
-    } catch { warning = '本次任務紀錄未保存'; return false; }
+    if (readOnly || !persistent || status === 'unusable') return Promise.resolve(true);
+    return lock(`${key}:write`, () => {
+      try {
+        absorb(read() ?? {});
+        storage.setItem(key, JSON.stringify({ version: VERSION, quests: records }));
+        status = 'ok';
+        return true;
+      } catch { warning = '本次任務紀錄未保存'; return false; }
+    });
   }
   const missing = flagsList => flagsList.filter(f => flags(f) === undefined);
   const truthy = flagsList => flagsList.every(f => Boolean(flags(f)));
@@ -113,13 +116,13 @@ export function createQuestLog({ quests, flags = () => undefined, storage = glob
       if (r.claimed) return 'done';
       return r.done >= q.steps.length ? 'ready' : 'active';
     },
-    /** 接任務。前置旗標未成立或讀不到時拒絕，回傳 {ok, missing}。 */
-    accept(floor, id) {
+    /** 接任務（非同步）。前置旗標未成立或讀不到時拒絕，回傳 {ok, missing}。 */
+    async accept(floor, id) {
       const q = quest(floor, id), k = keyOf(floor, id), lost = missing(q.requires ?? []);
       if (records[k]) return { ok: true, missing: [] };
       if (lost.length || !truthy(q.requires ?? [])) return { ok: false, missing: lost };
       records[k] = { done: 0, claimed: false };
-      save();
+      await save();
       return { ok: true, missing: [] };
     },
     /** 下一步（不能跳步）。完成或未接時為 null。 */
@@ -129,15 +132,15 @@ export function createQuestLog({ quests, flags = () => undefined, storage = glob
     },
     /**
      * 樓層判定某步驟完成時呼叫。只接受「下一步」，且所需旗標都成立；
-     * 回傳 {ok, missing}，missing 是讀不到的旗標（例如尚未支援的跨層旗標）。
+     * 回傳 Promise<{ok, missing}>，missing 是讀不到的旗標（例如尚未支援的跨層旗標）。
      */
-    advance(floor, id, step) {
+    async advance(floor, id, step) {
       const k = keyOf(floor, id), now = api.next(floor, id);
       if (!now || now.id !== step) return { ok: false, missing: [] };
       const lost = missing(now.needs ?? []);
       if (lost.length || !truthy(now.needs ?? [])) return { ok: false, missing: lost };
       records[k] = { ...records[k], done: records[k].done + 1 };
-      save();
+      await save();
       return { ok: true, missing: [] };
     },
     /**
@@ -153,7 +156,7 @@ export function createQuestLog({ quests, flags = () => undefined, storage = glob
         return q.reward ?? {};
       }
       if (readOnly || status === 'unusable') { warning ||= '任務紀錄無法保存，不發獎'; return null; }
-      return lock(`${key}:claim`, () => {
+      return lock(`${key}:write`, () => {
         let latest;
         try { latest = read() ?? {}; }
         catch { status = 'unusable'; warning = '任務紀錄無法讀取，已保留原檔，不發獎'; return null; }

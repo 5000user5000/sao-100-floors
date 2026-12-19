@@ -12,7 +12,7 @@
 - 存檔不可用時不發獎：毀損 JSON、未知版本、`quests` 不是物件、寫入失敗或沒有 storage，一律保留原值、設定 `warning`、`claim()` 回傳 `null`。只有明確指定 `memoryOnly: true`（測試用）才在記憶體內發獎。
 - 步驟可以指定 `floor`（要去哪一層），日誌換層後仍能顯示下一步。
 - 步驟或任務需要的世界旗標用 `needs`／`requires` 列出，由樓層傳入的 `flags(name)` 讀取。讀不到（回傳 `undefined`，例如跨層旗標尚未支援）時不前進，並由 `unknownFlags()` 列出待確認的欄位。
-- 進度只增不減，寫入前先讀最新值合併，兩個分頁不會把「已領獎」蓋回去。毀損或未知版本保留原值不覆寫。
+- 進度只增不減：接取、推進、領獎的所有寫入都在同一個互斥區段內「讀最新 → 合併 → 寫回」，合併時步驟數與已領都取較前進的一方，舊分頁不會把「已領獎」蓋回去。毀損或未知版本保留原值不覆寫。
 
 ## 接入
 
@@ -22,8 +22,8 @@ const quests = defineQuests([{ floor: 24, id: 'board-shoelace', title: '鞋帶�
   steps: [{ id: 'accept-at-board' }, { id: 'mark-nails' }, { id: 'deliver-harbor' }],
   reward: { id: 'item_f024_board_copy_shoelace' } }]);
 const log = createQuestLog({ quests, flags: name => save.world_flags?.[name] });
-log.accept(24, 'board-shoelace');
-log.advance(24, 'board-shoelace', 'accept-at-board');   // 樓層判定完成時呼叫
+await log.accept(24, 'board-shoelace');
+await log.advance(24, 'board-shoelace', 'accept-at-board');   // 樓層判定完成時呼叫
 const reward = await log.claim(24, 'board-shoelace');    // 只給一次，null 表示不發；發獎由樓層處理
 log.entries();                                            // 日誌畫面：狀態與下一步
 ```
@@ -32,7 +32,7 @@ log.entries();                                            // 日誌畫面：狀�
 | --- | --- |
 | `defineQuests(list)` | 檢查定義（ID、步驟、旗標格式 `flag_fNNN_*`、重複），回傳 Map |
 | `createQuestLog({quests, flags, storage, memoryOnly, key, readOnly, lock})` | 預設 `localStorage['aincrad-quest-log.v1']`；`memoryOnly:true` 為記憶體測試模式；`lock` 可換互斥實作 |
-| `.accept(floor,id)`、`.advance(floor,id,step)` | 回傳 `{ok, missing}`，`missing` 是讀不到的旗標 |
+| `.accept(floor,id)`、`.advance(floor,id,step)` | 非同步，回傳 `Promise<{ok, missing}>`，`missing` 是讀不到的旗標 |
 | `.claim(floor,id)` | 非同步，回傳 `Promise<獎勵物件 \| null>` |
 | `.state(floor,id)` | `unknown`／`active`／`ready`／`done` |
 | `.next(floor,id)`、`.entries()`、`.unknownFlags(floor,id)` | 查詢 |
@@ -54,4 +54,4 @@ node --test docs/shared/quest-log/tests/*.test.mjs
 
 涵蓋：照順序完成不能跳步；中途重開繼續、交貨後重進只顯示已領獎、連按不重複領獎；分頁交錯不回退；兩個實例先後與交錯競爭只發一份獎勵；毀損 JSON、未知版本、`quests` 為陣列、寫入失敗都不發獎且保留原值；記憶體模式需明確指定；不同樓層同名任務不衝突；甲層接、乙層取件、甲層交貨，缺跨層旗標時列出待確認欄位；前置旗標、毀損存檔與唯讀模式。
 
-_AI 協作聲明：使用 Claude Code 協助撰寫，依第 24 層層主指示，待人工審閱。_
+_AI 協作聲明：使用 Claude Code 協助撰寫，依第 24 層層主指示提交；內容由作者確認。_
