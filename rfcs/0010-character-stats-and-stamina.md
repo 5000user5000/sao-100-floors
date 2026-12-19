@@ -192,7 +192,7 @@ affects:
 ```text
 AGI 加成     = 1 + 0.30 × AGI / (AGI + 150)        # 漸近 +30%，AGI 150 時 +15%
 重量係數     = (1.2 / weight_kg) ^ 0.2              # 1.2 kg 為中性
-STR 需求     = 武器的 str_required，沒寫就用 ceil(weight_kg × 6 × strata_act)
+STR 需求     = 武器的 str_required，沒寫就用 ceil(weight_kg × 6 × strata_act)（重量以整數公克、係數以千分之一計算，不受浮點誤差影響：1.6 kg、第五幕正好 48）
 STR 不足係數 = 0.75 + 0.25 × STR / STR需求（STR 足夠時為 1）
 攻速倍率 m   = clamp(AGI 加成 × 重量係數 × STR 不足係數 × 狀態倍率, 0.75, 1.30)
 ```
