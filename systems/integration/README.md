@@ -4,8 +4,9 @@ ai_role: "Codex 核對上游契約、撰寫代理執行指引，新增素材庫�
 human_reviewed: false
 human_curator: "@CyberNovaPixelPulse"
 repository: waterdolphinkiller/sao-100-floors
-verified_main: 36f184b41958be7fb0cce88969c1423d5dde51ce
-verified_date: 2026-12-18
+verified_main: c744d6e0934add29d8cc666fe09113e79dda578d
+verified_date: 2026-12-19
+verified_scope: "索引與使用端靜態引用，未作全塔實機驗收"
 status: integration_guide
 ---
 
@@ -20,9 +21,9 @@ status: integration_guide
 |ID|何時查|依據類型|原始檔或規範（倉庫相對路徑）|
 |---|---|---|---|
 |S01|登入、重入、玩家 ID|可用|docs/shared/link-start-login.js#launchLinkStartLogin|
-|S02|選單、HUD、偏好|可用|docs/shared/aincrad-ui/menu.js#createMenu,settingsPanel,syncSettings,paintVolume docs/shared/aincrad-ui/menu.css docs/demos/floor-001/interface.css docs/shared/aincrad-hud/README.md docs/shared/aincrad-hud/hud.js#createTouchHud docs/shared/aincrad-hud/hud.css docs/shared/aincrad-hud/layout-prefs.js#loadPrefs,savePrefs,resetPrefs|
-|S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/shared/avatar/README.md docs/shared/avatar/kirito-rig.js#loadKiritoAvatar docs/shared/avatar/kirito-anims.glb docs/shared/avatar/acal-compat.js#resolveClipAlias,visualChoice,createClipCueClock docs/shared/avatar/pose-fallback.js#applyFallbackPose docs/shared/avatar/weapon-profiles.js#getWeaponPreset,ensureAvatarSockets docs/shared/models/rig-loader.js#loadModelFromUrl,autoRigFromUrl,getSmartGltfLoader docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
-|S04|戶外、天空與時鐘|現行+原型|docs/shared/sky/README.md docs/shared/sky/API.md docs/shared/sky/sky-core.js#AincradClock,validatePreset docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData,loadSkyData docs/shared/sky/presets/index.json docs/shared/sky/sky-preset.schema.json docs/shared/sky/data/bsc5.bin docs/shared/sky/data/eclipses.json docs/shared/sky/data/dome-heights.json|
+|S02|選單、HUD、偏好|可用|docs/shared/aincrad-ui/menu.js#createMenu,settingsPanel,syncSettings,paintVolume,symbol,quality docs/shared/aincrad-ui/menu.css docs/demos/floor-001/interface.css docs/shared/aincrad-hud/README.md docs/shared/aincrad-hud/hud.js#createTouchHud docs/shared/aincrad-hud/hud.css docs/shared/aincrad-hud/layout-prefs.js#loadPrefs,savePrefs,resetPrefs|
+|S03|玩家或 NPC 外觀與動畫|可用|systems/characters/README.md docs/shared/models/manifest.json assets/models/manifest.yaml docs/shared/avatar/README.md docs/shared/avatar/kirito-rig.js#loadKiritoAvatar docs/shared/avatar/kirito-anims.glb docs/shared/avatar/acal-compat.js#resolveClipAlias,visualChoice,createClipCueClock docs/shared/avatar/pose-fallback.js#applyFallbackPose docs/shared/avatar/weapon-profiles.js#getWeaponPreset,ensureAvatarSockets docs/shared/models/rig-loader.js#loadModelFromUrl,autoRigFromUrl,getSmartGltfLoader,SAO_RIG_SPEC,buildAutoSkinnedHumanoid,enhanceNativePbrMaterial docs/demos/floor-001/town-player.js#loadTownPlayer docs/demos/floor-001/glb-rig-loader.js#loadSmartGlb,getSmartGltfLoader|
+|S04|戶外、天空與時鐘|現行+原型|docs/shared/sky/README.md docs/shared/sky/API.md docs/shared/sky/sky-core.js#AincradClock,validatePreset,jstToMs,getStarCatalog,starInfo docs/shared/sky/sky-render.js#AincradSky,loadPreset,loadStarData,loadSkyData,detectQuality docs/shared/sky/presets/index.json docs/shared/sky/sky-preset.schema.json docs/shared/sky/data/bsc5.bin docs/shared/sky/data/eclipses.json docs/shared/sky/data/dome-heights.json|
 |S05|3D 渲染與光影|現行+可用|TECH_STACK_AND_ENGINE_MANUAL.md docs/demos/floor-001/aincrad-lighting.js#createAincradCinemaPipeline docs/demos/floor-041/three.module.min.js|
 |S06|啟動、存讀、切換樓層|現行|systems/save-schema.json TECH_STACK_AND_ENGINE_MANUAL.md|
 |S07|任何可見 UI 文字|現行|TECH_STACK_AND_ENGINE_MANUAL.md|
@@ -99,7 +100,7 @@ status: integration_guide
 ### S05　光影、渲染及畫質
 先讀技術手冊 §0、§2、§4、§9。對齊 Three.js、addons、import map 與 WebGL／WebGPU，避免重複實例。例：手冊 §0 談 r187，本基準 F001 的 index.html 用 0.170.0。先查當地版本與實際支援，不要順手升級。可用 `F1/aincrad-lighting.js`。此版 `createAincradCinemaPipeline(renderer,camera)` 捕捉 camera，非 WebGL2 會回傳 null，先檢查再逐幀 `pipeline.render(scene)`，換鏡先查是否須重建，卸載 `dispose()`。CONTRIBUTING 示例另傳 camera，現行實作不靠第二參數換鏡。禁止空參數、吞錯或以備援冒充成功。驗陰影、曝光、尺寸變更、高低畫質、Console/WebGL。DPR 上限桌面 1.55、行動 1.25。UI 的 auto/detail/smooth 對應實際品質由樓層明訂。
 
-F007、010、045、058 引用 docs/demos/floor-041/three.module.min.js。本基準為 r170，它是既有版本依賴，先查 REVISION 與 addons，一個入口只用一份 Three。
+跨層 Three.js 引用清單用下方 §4 的影響報告查詢 `docs/demos/floor-041/three.module.min.js`。F027 另用 F010 的 `vendor/`，改版須一起核對。本基準為 r170，它是既有版本依賴，先查 REVISION 與 addons，一個入口只用一份 Three。
 
 ### S06　進度、解鎖、換層
 F001–099 正式進度依手冊 §8.1 和 `systems/save-schema.json`，IndexedDB 加 `.sao.json` 匯出匯入，`schema_version:"1.0"`，保留 player、progression、inventory、world_flags 及原有擴充。層內快照不等於共用存檔。旗標沿用 `flag_fNNN_*` 命名空間。正常擊破才更新 cleared_bosses、unlocked_floors 與獎勵，重試、捷徑不得重發。轉移先提交、卸載舊場景、載入已解鎖目的地、驗返回與失敗回退。驗匯出→空測試槽→匯入→逐欄比對。執行 §1，不能只看格式。#386 的 v1.1、分區背包與遷移方式仍屬草案。
@@ -175,16 +176,19 @@ F040、059 引用 F1/town-assets.js 的 createTownPBRMaterials。檢查風場參
 
 下列均在 `https://github.com/waterdolphinkiller/sao-100-floors` 下查。Issue 用 `/issues/編號`，PR 用 `/pull/編號`。每次先查目標提交有無檔案、API 和適用決議，認領、PR、原型及主線可用是不同狀態。
 
-- 人形 #334、F060 試接 #384、跨層載入 #326、ACAL PR #385/#406、ACL #286 與目錄 PR #394。現有 Avatar 和跨層載入器見 S03。ACL 管物種、ACAL 管動作、HCS 管人形外觀。依目標提交核對其他人形資產入口。
+- 人形 #334、F060 試接 #384、跨層載入 #326、ACAL PR #385/#406、ACL #286 與已合併的[引用草案](../creature-catalog/README.md)（#394）。現有 Avatar 和跨層載入器見 S03。ACL 管物種、ACAL 管動作、HCS 管人形外觀。依目標提交核對其他人形資產入口。
 - 體能 #315（共用模組見 S16）、鍵鼠 #297、存檔 #386、終局 #387、Cardinal PR #405（RFC-0007 草案）。決議中已明確的資料保護與焦點要求仍適用；未定案的公式、鍵表、資料欄位和網路協定不自動採用。
-- 新討論 #409 物品索引、#410 物價、#411 商店、#412 製作、#413 生活技能、#414 任務日誌、#415 探索地圖、#416 互動物件、#417 旅館與店員。依 X02、X04–X06 查現有規範與本層實作，保留可替換接點，不發明跨層套件。
+- 新討論 #409 物品索引、#410 物價、#411 商店、#412 製作、#413 生活技能、#414 任務日誌（可用實作見 S15）、#415 探索地圖、#416 互動物件、#417 旅館與店員。依 X02、X04–X06 查現有規範與本層實作，保留可替換接點，不發明跨層套件。
 - 版本更新時比較本文 SHA 與目標 SHA 的 `docs/shared/`、`docs/demos/floor-001/`、`docs/sao-vfx.js`、`systems/`、`rfcs/`、`templates/`、手冊、Gold、貢獻指南、CI 與實際入口。對新增模組補觸發條件、檔案、匯出、狀態、驗法及替代路徑。對破壞性變更列舊新行為、受影響入口、過渡期和回退法，重測後才更新基準。不得把舊證據換上新 SHA。
 
 ### 新增或更新共用系統
 
 1. 全塔規格和資料留在 `systems/`，瀏覽器可直接使用的資源放 `docs/shared/`。樓層專屬轉接留在本層。只有範例可用時指向範例，不移動既有模組。單純提議列 §4。
-2. 同功能增加實作就更新原列。新功能在上表追加一列，沿用四欄與空格分隔的檔案路徑，取未使用的 S 編號。對具名匯出在路徑後加 `#函式名,類別名`（不加空格），例如 `docs/shared/example.js#mountPanel`。在 §2 加同號三級標題與正文，列適用條件、決議來源、版本、匯出、初始化與清理、替代路徑、成功與失敗驗法。只有功能契約時可在 §3 加 X 列，倉庫檔案用反引號包覆完整相對路徑。代號永久保留，淘汰時列遷移目的地及仍有效的規範路徑。
+2. 同功能增加實作就更新原列。新功能在上表追加一列，沿用四欄與空格分隔的檔案路徑，先查主線和未合併 PR，取未使用的 S 編號。對具名匯出在路徑後加 `#函式名,類別名`（不加空格），例如 `docs/shared/example.js#mountPanel`。在 §2 加同號三級標題與正文，列適用條件、決議來源、版本、匯出、初始化與清理、替代路徑、成功與失敗驗法。只有功能契約時可在 §3 加 X 列，倉庫檔案用反引號包覆完整相對路徑。代號永久保留，淘汰時列遷移目的地及仍有效的規範路徑。
 3. 執行 `python3 scripts/validate_integration.py`。CI 檢查核心代號、S 列與同號接法、已登記來源是否存在且非空，以及指定的具名匯出。自動查漏限於 `docs/shared/` 內的 `.js`、`.mjs`、`.ts`、`.css`，排除各模組根目錄的 `demo.js`、`demo.css` 和模組 `tests/` 下的 `*.test.mjs`。JSON、YAML、GLB、`systems/` 規格和其他路徑的跨層程式，由同一個 PR 補登記，再由審查者核對。API 簽名、版本、資料語意和遊戲效果依 §0、§5 核對及實測。機讀清單由 `--json` 產生。
+
+4. 共用模組作者用 `python3 scripts/integration_impact.py docs/shared/aincrad-ui/menu.js` 查受影響樓層（替換為實際路徑，可多個）。不給路徑列全塔相依，`--json` 供工具讀取，`--base <提交>` 比對該提交和 HEAD 的已提交變更。PR 的 CI 用合併結果與第一個父提交比較，主線列全表。樓層作者依清單從入口重測，破壞性變更由模組作者說明遷移與回退，維護者審查。
+5. 報告從 `docs/demos/floor-NNN/index.html` 追同層 HTML 連結、相對路徑、簡單 import map、字面量 import 和樣式表。列出的樓層包含來源層自身（若有引用）。缺檔、跨模組具名引用漏登、共用區改動未同步索引列提醒。內部同目錄引用不要求公開。僅看目前檔案樹，刪除引用後的舊使用者、運算網址、外部套件、執行期分支和素材載入需另查。另列 `source_hints`，只表示 `floors/floor-NNN/` 程式或建置腳本出現共用路徑字串，例如 F032 手機版 HUD。改動後查是否須重新打包，不併入網頁載入數。靜態可達不代表已啟用，空清單也不能證明可安全刪除。
 
 ## 5　交付檢查
 

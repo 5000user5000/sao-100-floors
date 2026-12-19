@@ -273,7 +273,7 @@ def build_llms_files(floors: list[dict], builders: list[dict], today: str) -> No
         "",
         "## Worldbuilding, Governance & AI Integration Specs",
         "",
-        "- [AI Floor Shared-System Integration Guide (PR #424)](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/systems/integration/README.md): Machine-checked S01–S12 & X01–X09 integration contract for AI and human floor builders.",
+        "- [AI Floor Shared-System Integration Guide (PR #424)](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/systems/integration/README.md): Read the current S and X tables for shared modules and cross-system checks. Run python3 scripts/validate_integration.py --json for the catalog.",
         "- [Aincrad Gold Standard (AAA Game Completion Spec)](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/AINCRAD_GOLD_STANDARD.md): 5-tier craft ladder and 8 engineering pillars separating Spec Complete from True Playable 3D Gold.",
         "- [Unified 3D Art Direction & PBR Bible](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/ART_DIRECTION_BIBLE.md): Locks 1m world scale and Stylized Photorealistic Anime 3D across all 100 floors.",
         "- [2026–2027 Web 3D Engine & VFX Manual](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/TECH_STACK_AND_ENGINE_MANUAL.md): Three.js WebGPU/TSL, Rapier3D, Contact AO, and floor streaming manual.",

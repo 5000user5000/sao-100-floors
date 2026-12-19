@@ -8,14 +8,20 @@ ROOT = Path(__file__).resolve().parents[1]
 GUIDE = Path("systems/integration/README.md")
 
 
-REQUIRED = {f"S{i:02}" for i in range(1, 13)} | {f"X{i:02}" for i in range(1, 10)}
+REQUIRED = {f"S{i:02}" for i in range(1, 13)} | {"S15", "S16"} | {f"X{i:02}" for i in range(1, 10)}
 # Regression anchors for existing public entry points. New systems only need the guide.
 CORE = {
     "docs/shared/link-start-login.js": ("S01", {"launchLinkStartLogin"}),
     "docs/shared/aincrad-ui/menu.css": ("S02", set()),
-    "docs/shared/aincrad-ui/menu.js": ("S02", {"createMenu", "settingsPanel", "syncSettings", "paintVolume"}),
-    "docs/shared/sky/sky-core.js": ("S04", {"AincradClock", "validatePreset"}),
-    "docs/shared/sky/sky-render.js": ("S04", {"loadStarData", "loadPreset", "AincradSky"}),
+    "docs/shared/aincrad-ui/menu.js": ("S02", {"createMenu", "settingsPanel", "syncSettings", "paintVolume", "symbol", "quality"}),
+    "docs/shared/sky/sky-core.js": ("S04", {"AincradClock", "validatePreset", "jstToMs", "getStarCatalog", "starInfo"}),
+    "docs/shared/sky/sky-render.js": ("S04", {"loadStarData", "loadPreset", "AincradSky", "detectQuality", "loadSkyData"}),
+    "docs/shared/models/rig-loader.js": ("S03", {
+        "SAO_RIG_SPEC", "buildAutoSkinnedHumanoid", "enhanceNativePbrMaterial",
+        "loadModelFromUrl", "autoRigFromUrl", "getSmartGltfLoader",
+    }),
+    "docs/shared/quest-log/quest-log.js": ("S15", {"createQuestLog", "defineQuests"}),
+    "docs/shared/stats/stats-core.js": ("S16", {"deriveStats", "hpMax"}),
     "docs/shared/audio/bgm-player.js": ("S09", {"BgmCrossfader"}),
 }
 IDENT = r"[A-Za-z_$][A-Za-z0-9_$]*"
