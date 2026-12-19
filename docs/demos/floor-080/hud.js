@@ -61,7 +61,7 @@ function makeLabelSprite(text, bgHex = "rgba(15, 23, 36, 0.88)", fgHex = "#eef5f
   ctx.fillText(text, 256, 48);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  // AD-2：固定螢幕比例，讓遠端 F3 與 Boss 標籤在 1280×720 全景下同樣清晰直讀
+  // 固定螢幕比例，讓遠端 F3 與 Boss 標籤在 1280×720 全景下同樣清晰直讀
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, sizeAttenuation: false});
   const sp = new THREE.Sprite(mat);
   sp.scale.set(0.24, 0.045, 1);

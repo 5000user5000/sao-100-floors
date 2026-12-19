@@ -144,14 +144,14 @@ class TestFloor080Consistency(unittest.TestCase):
         valid_subs = {z["zone_id"] for z in self.env["sub_zones"]}
         self.assertEqual(len(valid_subs), 14)
 
-        # D-7 #1：保留既有主城地標座標不變
+        # 保留既有主城地標座標不變
         helios = next(z for z in self.mp["zones"] if z["id"] == "helios-outpost")
         lm = {m["name"]: m["pos"] for m in helios["landmarks"]}
         self.assertEqual((lm["轉移門廣場（南緣防風穹頂出口）"]["x"], lm["轉移門廣場（南緣防風穹頂出口）"]["y"]), (0.0, -1040.0))
         self.assertEqual((lm["餘燼亭（雲帆商隊高空暖爐補給站）"]["x"], lm["餘燼亭（雲帆商隊高空暖爐補給站）"]["y"]), (40.0, -840.0))
         self.assertEqual((lm["壓力校準鍛造坊（卡蓮工坊）"]["x"], lm["壓力校準鍛造坊（卡蓮工坊）"]["y"]), (-35.0, -530.0))
 
-        # AC-3：驗證 town_layout.blocks 不與十字 16 m 主大道、既有地標或彼此重疊，且位於主城半徑內
+        # 驗證 town_layout.blocks 不與十字 16 m 主大道、既有地標或彼此重疊，且位於主城半徑內
         tl = helios["town_layout"]
         hx, hy, hr = float(helios["center"]["x"]), float(helios["center"]["y"]), float(helios["radius_m"])
         av_half = float(tl["avenue_width_m"]) / 2.0
@@ -177,7 +177,7 @@ class TestFloor080Consistency(unittest.TestCase):
                 self.assertFalse(ax0 < bx1 and ax1 > bx0 and ay0 < by1 and ay1 > by0,
                                  f"Town blocks overlap: {blocks[i]['id']} vs {blocks[j]['id']}")
 
-        # v0.3 + AC-6：驗證迷宮走廊寬度 ≥ 3.6 m、6 大野外區四角在 R=1050 m 內且與彼此及既有區域皆不重疊
+        # v0.3：驗證迷宮走廊寬度 ≥ 3.6 m、6 大野外區四角在 R=1050 m 內且與彼此及既有區域皆不重疊
         gw = next(z for z in self.mp["zones"] if z["id"] == "gearwork-wind-tunnel-core")
         for lv in gw["labyrinth_levels"]:
             self.assertGreaterEqual(float(lv["corridor_width_m"]), 3.6)
@@ -310,7 +310,7 @@ class TestFloor080Consistency(unittest.TestCase):
         for wz in self.mp["warm_zones"]:
             self.assertLess(float(wz["rate_per_sec"]), 0.0)
 
-        # Z-2：盲區垂直幾何與爬梯位置檢查
+        # 盲區垂直幾何與爬梯位置檢查
         zones_by_id = {z["id"]: z for z in self.mp["zones"]}
         bl = zones_by_id["hull-rivet-blindspot"]
         sc = zones_by_id["starvault-catwalk"]
@@ -326,7 +326,7 @@ class TestFloor080Consistency(unittest.TestCase):
         self.assertLessEqual(abs(lad_y - float(bl["center"]["y"])), float(bl["size_m"]["y"]) / 2.0,
                              "Ladder y must stay within blindspot sy/2")
 
-        # Z-3：environment.yaml 氣象合理區間檢查
+        # environment.yaml 氣象合理區間檢查
         base_t = self.env["climate"]["base_temp_c"]
         self.assertLess(float(base_t["night"]), float(base_t["day"]), "Night temp must be colder than day temp")
         for sz in self.env["sub_zones"]:
@@ -356,7 +356,7 @@ class TestFloor080Consistency(unittest.TestCase):
         for p in md_files:
             parse_frontmatter(p)
             txt = p.read_text(encoding="utf-8")
-            # Z-1：先移除程式碼區塊，再檢查所有不含 ':' 的相對連結（含無 './' 前綴者）
+            # 先移除程式碼區塊，再檢查所有不含 ':' 的相對連結（含無 './' 前綴者）
             no_code = re.sub(r"```.*?```", "", txt, flags=re.S)
             for rel in re.findall(r"\]\(([^)#:\s]+)\)", no_code):
                 target = (p.parent / rel).resolve()
@@ -466,19 +466,19 @@ class TestFloor080Consistency(unittest.TestCase):
 
     def test_heightmap_viewer_and_demo_yaml_copies(self) -> None:
         hm_cfg = self.mp["heightmap"]
-        # D-4 #5：map.yaml heightmap.file 以 repo 根目錄為準
+        # map.yaml heightmap.file 以 repo 根目錄為準
         hm_path = ROOT / hm_cfg["file"]
         with Image.open(hm_path) as img:
             self.assertEqual(list(img.size), hm_cfg["size_px"])
             self.assertIn("16", img.mode)
 
-        # D-4 #4：demo 目錄內的 map.yaml 與 environment.yaml 必須與來源 byte 完全相同
+        # demo 目錄內的 map.yaml 與 environment.yaml 必須與來源 byte 完全相同
         for name in ("map.yaml", "environment.yaml"):
             src = (F80 / name).read_bytes()
             dst = (DEMO_DIR / name).read_bytes()
             self.assertEqual(src, dst, f"Demo copy {name} differs from floors/floor-080/{name}")
 
-        # D-4 #3：確認沒有多餘的 models/manifest.json
+        # 確認沒有多餘的 models/manifest.json
         self.assertFalse((DEMO_DIR / "models" / "manifest.json").exists())
 
         html = (DEMO_DIR / "index.html").read_text(encoding="utf-8")

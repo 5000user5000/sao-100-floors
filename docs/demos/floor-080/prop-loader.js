@@ -7,7 +7,7 @@ let _sharedLoader = null;
 
 // 道具貼圖載入時依畫質檔位在 CPU 縮小，之後才上傳 GPU。
 // high 不變；medium 的 normal、粗糙度／金屬度（含 AO）縮到 512，baseColor 不變；low／off 三種都縮到 512。
-// ?tdMatCompat=f4f 還原成全部維持原尺寸（逗號可接其他 F-4 的還原開關）。
+// ?tdMatCompat=f4f 還原成全部維持原尺寸（逗號可接其他材質相容的還原開關）。
 const TEX_CAP = 512;
 const MAT_COMPAT = new Set((new URLSearchParams(location.search).get("tdMatCompat") ?? "").split(",").map((t) => t.trim()).filter(Boolean));
 const TEX_ROLES = { map: "color", emissiveMap: "color", normalMap: "normal", roughnessMap: "rough", metalnessMap: "rough", aoMap: "rough" };

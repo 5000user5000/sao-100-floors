@@ -384,7 +384,7 @@ function updateAcousticState(subZoneId, cycleRem, mx = 0, my = 0) {
   const crackleTarget = 0.16 * hallBlend;
   const murmurTarget = 0.05 * hallBlend;
 
-  // AA-2：20 秒洩氣哨音為迷宮專屬機制，迷宮外歸零 0.0
+  // 20 秒洩氣哨音為迷宮專屬機制，迷宮外歸零 0.0
   const whistleActive = isGearwork && (cycleRem <= 3.0);
   const whistleTarget = whistleActive ? 0.14 : 0.0;
   const whistleFreq = 880.0 + (3.0 - Math.min(3.0, cycleRem)) * 80.0;

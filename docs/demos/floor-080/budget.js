@@ -7,7 +7,7 @@ const Y = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
 const GLOBAL = [0.00797, 0.801]; // sRGB #14161A～#EBE7DF
 
-// F-4.1 材質庫表的 albedo 範圍（線性 Y）
+// 材質庫表的 albedo 範圍（線性 Y）
 const ROWS = {
   steelPlate: [0.08, 0.16], galvSteel: [0.20, 0.30], treadSteel: [0.10, 0.16], grating: [0.08, 0.16], hullPaint: [0.015, 0.40],
   castIron: [0.03, 0.06], brass: [0.25, 0.60], stoneWall: [0.15, 0.20], oak: [0.04, 0.12], roof: [0.12, 0.22], cobble: [0.15, 0.26], frost: [0.25, 0.40],
@@ -171,7 +171,7 @@ export function albedoAudit() {
   return { checked, textured, glass, violations: bad.length, bad, exempt };
 }
 
-// ---- 預算（F-4.2／F-4.2b）----
+// ---- 預算 ----
 const LIMITS = { calls: 160, triangles: 450000, gpuMs: 11.0, lights: 4 };
 const TEX_LIMITS = { off: [160, 256], low: [160, 256], medium: [224, 320], high: [320, 512] }; // [材質貼圖 MB, GPU 總量 MB]
 

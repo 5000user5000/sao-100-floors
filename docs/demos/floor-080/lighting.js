@@ -327,7 +327,7 @@ sunLight.target.position.set(0, 0, 740);
 scene.add(sunLight);
 scene.add(sunLight.target);
 
-// D-37：雲海與外緣反射上來的間接補光（照亮第 81 層鋼骨底部）
+// 雲海與外緣反射上來的間接補光（照亮第 81 層鋼骨底部）
 const cloudBounceLight = new THREE.DirectionalLight(0xb4c0cc, 0.22);
 cloudBounceLight.position.set(0, -350, 0);
 cloudBounceLight.target.position.set(0, 240, 0);

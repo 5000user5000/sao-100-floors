@@ -45,7 +45,7 @@ HM_Z_MAX = 100.0
 DISC_SEGMENTS = 128
 
 
-# ───────────────────────── 嚴格欄位校驗（B-7） ─────────────────────────
+# ───────────────────────── 嚴格欄位校驗 ─────────────────────────
 def req(obj: dict[str, Any], key: str, types: type | tuple[type, ...], ctx: str) -> Any:
     if not isinstance(obj, dict) or key not in obj:
         raise ValueError(f"[map.yaml 驗證失敗] {ctx} 缺少必要欄位 '{key}'")
@@ -294,7 +294,7 @@ class MeshBuilder:
             self.add_quad(it0, ot0, ot1, it1, tc)          # 頂面
             self.add_quad(ib1, ob1, ob0, ib0, color_hex)   # 底面
         if not closed:
-            # 封閉兩端面（G-4：起點端法線朝 -θ、終點端法線朝 +θ，外向 CCW）
+            # 封閉兩端面（起點端法線朝 -θ、終點端法線朝 +θ，外向 CCW）
             for a, flip in ((start_angle, False), (end_angle, True)):
                 ca, sa = math.cos(a), math.sin(a)
                 ib = (cx + r_in * ca, cy + r_in * sa, z0)
@@ -480,7 +480,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     y_start = float(sc["start"]["y"])
     y_end = float(sc["end"]["y"])
     cw = float(sc["width_m"])
-    cz = float(sc["start"]["floor_z"]) + 0.15  # G-6：抬高 0.15 m 避免與 y=-1040..-1050 底板 z-fighting
+    cz = float(sc["start"]["floor_z"]) + 0.15  # 抬高 0.15 m 避免與 y=-1040..-1050 底板 z-fighting
     # 橋面（直接由 y=-1040 延伸至 y=-1220）
     m_cat.add_box(0.0, (y_start + y_end) / 2.0, cz - 1.2, cw, abs(y_end - y_start), cz, "#6a7684", "#8694a3")
     # 左右鏤空護欄＋尾端鏤空護欄（立柱 0.12×0.12 m 間距 2.0 m、頂扶手 0.10×0.08 m @ 1.1 m、中橫桿 0.06×0.06 m @ 0.55 m）
@@ -528,7 +528,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     m_cat.add_box(bl_x + open_w / 2.0 + side_w / 2.0, south_y, bl_z0, side_w, wt, wall_top, "#4c5868")
     # 室內北牆上的「鋼鐵結構應力座標表」金屬銘板
     m_cat.add_box(bl_x, bl_y + bl_sy / 2.0 - wt - 0.15, bl_z0 + 1.0, 4.2, 0.2, bl_z0 + 3.0, "#8f7138", "#b89348")
-    # 15 m 維修爬梯（X-2：直接讀取 map.yaml 盲區 ladder 座標）
+    # 15 m 維修爬梯（直接讀取 map.yaml 盲區 ladder 座標）
     lad_x, lad_y = float(bl["ladder"]["x"]), float(bl["ladder"]["y"])
     m_cat.add_box(lad_x, lad_y - 0.35, bl_z0, 0.2, 0.2, cz + 0.8, "#8c9aa8")
     m_cat.add_box(lad_x, lad_y + 0.35, bl_z0, 0.2, 0.2, cz + 0.8, "#8c9aa8")
@@ -554,7 +554,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
         sx, sy = ar * math.cos(ang), ar * math.sin(ang)
         m_walk.add_cylinder(sx, sy, 0.0, az - 1.5, 1.8, 8, "#3a4450")
 
-    # 6. brazier_glow_*（G-9：拆為 4 個獨立節點，讓 viewer 直接讀 GLB bounding box 放燈光，不寫死座標）
+    # 6. brazier_glow_*（拆為 4 個獨立節點，讓 viewer 直接讀 GLB bounding box 放燈光，不寫死座標）
     glow_meshes: list[MeshBuilder] = []
     m_glow_town = MeshBuilder("brazier_glow_town")
     m_glow_town.add_cylinder(40.0, -840.0, 1.2, 4.2, 2.2, 12, "#ff7a29", "#ffae42")
@@ -578,7 +578,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
         mg.add_cylinder(bx, by, bz + 1.2, bz + 3.2, 1.6, 12, "#ff7a29", "#ffb84d")
         glow_meshes.append(mg)
 
-    # 7. froststeel_cistern（G-1：高出底板 z=0 之上，三階薄冰面 0.6/1.6/2.6 m，東側留入口接坡道）
+    # 7. froststeel_cistern（高出底板 z=0 之上，三階薄冰面 0.6/1.6/2.6 m，東側留入口接坡道）
     m_cis = MeshBuilder("froststeel_cistern")
     fc = zones["froststeel-cistern"]
     fx, fy = float(fc["center"]["x"]), float(fc["center"]["y"])
@@ -641,7 +641,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     dca, dsa = math.cos(door_ang), math.sin(door_ang)
     m_gw.add_beam((gx + 133.0 * dca, gy + 133.0 * dsa, 0.0), (gx + 125.0 * dca, gy + 125.0 * dsa, 0.8),
                   10.0, 0.8, "#4c5868", "#6f7d8e")
-    # 四向黃銅配重風閘（G-3：內縮至圓筒壁內 R = gr - 10 m，絕不凸出與外壁螺旋坡道穿插）
+    # 四向黃銅配重風閘（內縮至圓筒壁內 R = gr - 10 m，絕不凸出與外壁螺旋坡道穿插）
     for ang in (0.0, math.pi / 2.0, math.pi, 1.5 * math.pi):
         bx = gx + (gr - 10.0) * math.cos(ang)
         by = gy + (gr - 10.0) * math.sin(ang)
@@ -659,7 +659,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     for k in range(4):
         ang = math.pi / 4.0 + k * (math.pi / 2.0)
         m_gw.add_cylinder(gx + 85.0 * math.cos(ang), gy + 85.0 * math.sin(ang), 0.0, 36.0, 7.0, 12, "#3f4b5a")
-    # L2 (z=12 m)：十字鋼格柵橋（寬 8 m）跨越中央 18 m 黃銅葉輪井（AC-7：葉輪低於橋面、整備室偏離東西橋面）
+    # L2 (z=12 m)：十字鋼格柵橋（寬 8 m）跨越中央 18 m 黃銅葉輪井（葉輪低於橋面、整備室偏離東西橋面）
     m_gw.add_box(gx, gy, 11.2, 230.0, 8.0, 12.0, "#5c6978", "#7d8b9c")
     m_gw.add_box(gx, gy, 11.2, 8.0, 230.0, 12.0, "#5c6978", "#7d8b9c")
     m_gw.add_cylinder(gx, gy, 7.0, 11.0, 9.0, 16, "#8f7138", "#b89348")  # 中央葉輪 hub（低於 z=12 m 橋面）
@@ -671,7 +671,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
         ang = math.pi / 4.0 + k * (math.pi / 2.0)
         lx, ly = gx + 96.0 * math.cos(ang), gy + 96.0 * math.sin(ang)
         m_gw.add_box(lx, ly, 24.0, 2.2, 2.2, 28.5, "#b89348", "#d9b462")
-    # 外壁可步行螺旋坡道（B-4 / G-7 / N-1：依 map.yaml turns 盤旋而上，連結 z=0 與 z=68 m）
+    # 外壁可步行螺旋坡道（依 map.yaml turns 盤旋而上，連結 z=0 與 z=68 m）
     sr = gw["exterior_spiral_ramp"]
     sr_z0, sr_z1 = float(sr["start_z"]), float(sr["end_z"])
     sr_w = float(sr["width_m"])
@@ -735,7 +735,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
             p1 = (float(wps[i + 1][0]), float(wps[i + 1][1]), float(wps[i + 1][2]))
             seg_len = math.sqrt((p1[0] - p0[0]) ** 2 + (p1[1] - p0[1]) ** 2 + (p1[2] - p0[2]) ** 2)
             total_len += seg_len
-            # starvault-catwalk 橋面已於 m_cat 建構，不重複疊面；其餘通道抬高 +0.15 m 避免 z-fighting（G-6）
+            # starvault-catwalk 橋面已於 m_cat 建構，不重複疊面；其餘通道抬高 +0.15 m 避免 z-fighting
             if r["id"] != "route-town-to-catwalk":
                 p0_lifted = (p0[0], p0[1], p0[2] + 0.15)
                 p1_lifted = (p1[0], p1[1], p1[2] + 0.15)
@@ -754,7 +754,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
 
     # 11. field_districts_v03（6 大高空鋼鐵野外區灰盒量體）
     m_fields = MeshBuilder("field_districts_v03")
-    # F1: 風力配重吊索場 (520, -480) 380x320 — 4 座 28 m 吊臂架＋貨櫃垛（AD-3 淡銅紅灰色調，拉開與 F6 色相）
+    # F1: 風力配重吊索場 (520, -480) 380x320 — 4 座 28 m 吊臂架＋貨櫃垛（淡銅紅灰色調，拉開與 F6 色相）
     f1 = zones["se-rigging-yard"]
     f1x, f1y = float(f1["center"]["x"]), float(f1["center"]["y"])
     m_fields.add_box(f1x, f1y, 0.0, 380.0, 320.0, 0.35, "#826255", "#b58c7a")
@@ -812,7 +812,7 @@ def build_scene_meshes(cfg: dict[str, Any]) -> list[MeshBuilder]:
     m_fields.add_box(f5x - 122.0, f5y, 1.0, 6.0, 160.0, 9.0, "#465260", "#657485")
     m_fields.add_box(f5x + 122.0, f5y, 1.0, 6.0, 160.0, 9.0, "#465260", "#657485")
 
-    # F6: 商隊緩衝裝卸坪 (580, 0) 360x300 — 兩座弧形防風棚架與貨物區（AD-3 淡橄欖卡其色調）
+    # F6: 商隊緩衝裝卸坪 (580, 0) 360x300 — 兩座弧形防風棚架與貨物區（淡橄欖卡其色調）
     f6 = zones["mid-east-caravan-deck"]
     f6x, f6y = float(f6["center"]["x"]), float(f6["center"]["y"])
     m_fields.add_box(f6x, f6y, 0.0, 360.0, 300.0, 0.35, "#737958", "#a6ad82")
@@ -1019,7 +1019,7 @@ def write_heightmap(cfg: dict[str, Any], out_path: Path) -> None:
     inside = rr <= R
     z[inside] = 0.0
 
-    # 霜鋼蓄水堰（G-1：高出底板的三階冰面 0.6 / 1.6 / 2.6 m）
+    # 霜鋼蓄水堰（高出底板的三階冰面 0.6 / 1.6 / 2.6 m）
     fc = zones["froststeel-cistern"]
     fx, fy = float(fc["center"]["x"]), float(fc["center"]["y"])
     hx, hy = float(fc["size_m"]["x"]) / 2.0, float(fc["size_m"]["y"]) / 2.0
@@ -1041,7 +1041,7 @@ def write_heightmap(cfg: dict[str, Any], out_path: Path) -> None:
     ow_mask = (np.abs(rr - ar) <= float(ow["width_m"]) / 2.0) & (np.abs(ang) <= half_ang)
     z[ow_mask] = float(ow["floor_z"])
 
-    # 迷宮圓筒（G-8：僅外牆環標示結構高度 68 m，中空內部維持中樞底板 36 m 與地面 0 m）
+    # 迷宮圓筒（僅外牆環標示結構高度 68 m，中空內部維持中樞底板 36 m 與地面 0 m）
     gw = zones["gearwork-wind-tunnel-core"]
     gx, gy, gr = float(gw["center"]["x"]), float(gw["center"]["y"]), float(gw["radius_m"])
     g_dist = np.hypot(xx - gx, yy - gy)
@@ -1103,7 +1103,7 @@ def write_preview_map(cfg: dict[str, Any], out_path: Path) -> None:
     gw = zones["gearwork-wind-tunnel-core"]
     ax.add_patch(plt.Circle((gw["center"]["x"], gw["center"]["y"]), gw["radius_m"],
                             color="#5b4d38", ec="#e0b868", lw=1.6, alpha=0.88, zorder=3))
-    # N-4：補畫外壁螺旋坡道（依 map.yaml turns 與半徑）
+    # 補畫外壁螺旋坡道（依 map.yaml turns 與半徑）
     sr = gw["exterior_spiral_ramp"]
     sr_r = float(gw["radius_m"]) + float(sr["width_m"]) / 2.0 + 0.5
     sr_a = np.linspace(-math.pi / 2.0, -math.pi / 2.0 + float(sr["turns"]) * 2.0 * math.pi, 96)
@@ -1134,7 +1134,7 @@ def write_preview_map(cfg: dict[str, Any], out_path: Path) -> None:
         ax.scatter([b["pos"]["x"]], [b["pos"]["y"]], c="#ff8c2b", edgecolors="#fff", s=55, zorder=7)
     ax.text(920, -210, "Outer Truss\n& 3 Braziers", color="#ffd09b", ha="right", va="center", fontsize=8, zorder=6)
 
-    # 星穹懸橋與橋下盲區（N-4）
+    # 星穹懸橋與橋下盲區
     sc = zones["starvault-catwalk"]
     ax.plot([sc["start"]["x"], sc["end"]["x"]], [sc["start"]["y"], sc["end"]["y"]],
             color="#a3d5ff", lw=4.0, zorder=5)
@@ -1180,7 +1180,7 @@ def main() -> int:
     write_heightmap(cfg, hm_path)
     write_preview_map(cfg, prev_path)
 
-    # D-4 #4：自動將來源 map.yaml / environment.yaml 原樣複製至 demo 目錄，供 Pages 獨立讀取
+    # 自動將來源 map.yaml / environment.yaml 原樣複製至 demo 目錄，供 Pages 獨立讀取
     for src in (MAP_YAML, ENV_YAML):
         shutil.copyfile(src, DEMO_DIR / src.name)
 

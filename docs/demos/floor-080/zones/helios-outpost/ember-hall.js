@@ -629,7 +629,7 @@ function buildHallLighting() {
   const chordY = (x) => archCy + Math.sqrt(HALL.archRInner * HALL.archRInner - (x - 40.0) * (x - 40.0));
   const chains = [];
   const addChain = (a, b) => chains.push([a, b]);
-  // 燈具瓦數為名目值；實測以 A-02 亮度分位數校準（p50 +21%、p90 +11%、下半部 R/B 1.60），乘上 0.12
+  // 燈具瓦數為名目值；實測以大廳機位的亮度分位數校準（p50 +21%、p90 +11%、下半部 R/B 1.60），乘上 0.12
   const HALL_LIGHT_GAIN = 0.12;
   const slot = (i, x, y, my, w) => hallArr[i].set(x, y, -my, w * HALL_LIGHT_GAIN);
   const m4 = new THREE.Matrix4();

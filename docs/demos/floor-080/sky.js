@@ -120,7 +120,7 @@ function f80SetWeather(name) {
   f80SkyApply();
   return true;
 }
-// __td.look()：F-2.0 表的參數目前值
+// __td.look()：畫面調校參數的目前值
 function f80Look() {
   const u = compositeMat.uniforms;
   return {

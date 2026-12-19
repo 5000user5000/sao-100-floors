@@ -7,13 +7,13 @@ import { CLOUD_PRESETS, _prevViewProj, cloudUniforms, compositeMat, resizeCloudT
 import { F80_SKY_T, cloudRayMat, f80Look, f80SetWeather, f80SkyLock, shaftMat } from "./sky.js?v=f1a";
 import { TIER_CFG } from "./tier.js?v=f1a";
 
-// F-2：四時段基準追加的機位（不進 F-10 回歸組）。座標用 map 座標。
+// 四時段基準追加的機位（不進回歸截圖組）。座標用 map 座標。
 // LK1＝黃昏受光面（G5）：商隊貨運碼頭的西向牆面，DUSK 時直射光穿過穹頂，牆上有鋼肋影
 const LOOK_SHOTS = {
   LK1: { from: [85.0, -690.0, 0.65], to: [135.0, -665.0], pitch: 0.10, fov: 60, time: "DUSK" },
 };
 
-// F-10 回歸固定相機的腳底基準；走路時仍使用各區的實際地面。
+// 回歸截圖固定相機的腳底基準；走路時仍使用各區的實際地面。
 // 舊機位以 1.70 m 眼高定稿。只依新眼高垂直平移相機，沿用已定稿的視線角度。
 const SHOT_AIM_EYE_Y = 1.70;
 const REGRESSION_FOOT_Y = {
@@ -253,7 +253,7 @@ window.__td = {
       window.__td.shot("H1");
       lockSky("DUSK");
     }
-    // ?tdTime=<代號> 覆寫鎖定時刻（F-0.5 的日夜各一張）；沒有 tdTime 時用上面各機位的預設
+    // ?tdTime=<代號> 覆寫鎖定時刻（例如日夜各拍一張）；沒有 tdTime 時用上面各機位的預設
     const _tt = new URLSearchParams(location.search).get("tdTime");
     if (_tt && F80_SKY_T[_tt]) lockSky(_tt);
     state._tdHoverLock = (name === "A06" || name === "E1u" || name === "SKYN" || name === "SKYS" || name === "SUN1" || name === "SKYST" || name === "SKYW");

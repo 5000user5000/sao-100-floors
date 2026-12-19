@@ -372,7 +372,7 @@ new GLTFLoader().load("floor-080-greybox.glb", (g) => {
           roughness: 0.4,
 });
       } else {
-        // AJ-1：僅對主城與近處懸橋開啟 castShadow，其餘遠端節點關閉以節省陰影 Pass
+        // 僅對主城與近處懸橋開啟 castShadow，其餘遠端節點關閉以節省陰影 Pass
         o.castShadow = true;
         o.receiveShadow = true;
         if (o.name === "slab_and_rim") {
@@ -789,7 +789,7 @@ function buildInstancedDetails() {
   rivetMesh.instanceMatrix.needsUpdate = true;
   root.add(rivetMesh);
 
-  // 4. D-37：第 81 層底部鋼骨與桁架（R = 1000 m, z = 240 m，保留外圍 50 m 環帶直視天空）
+  // 4. 第 81 層底部鋼骨與桁架（R = 1000 m, z = 240 m，保留外圍 50 m 環帶直視天空）
   if (f81Node) {
     const f81DeckMat = pbrMats.f81Ceiling;
     f81DeckMat.shadowSide = THREE.DoubleSide;
@@ -1088,7 +1088,7 @@ function computeEastLOS() {
   return res;
 }
 
-// ───────────────────────── YAML 數據驅動層（W-1 / W-2） ─────────────────────────
+// ───────────────────────── YAML 數據驅動層 ─────────────────────────
 const EYE_H = PLAYER.eye;
 
 // 內建 fallback（僅在離線／無法 fetch YAML 時啟用，並於 HUD 明確標示）
@@ -1104,7 +1104,7 @@ const runtime = {
     pillars:   { x: 0, y: 0, r: 85, subId: "floor-080-central-pillars", name: "中央三根承重鋼柱群" },
     gearwork:  { x: 0, y: 680, r: 160, floorZ: 0, subId: "floor-080-gearwork-core", name: "齒輪風道中樞" },
   },
-  // AC-1：v0.3 六大擴展野外區（含內建 fallback，啟動後由 map.yaml 動態覆寫）
+  // v0.3 六大擴展野外區（含內建 fallback，啟動後由 map.yaml 動態覆寫）
   fieldZones: FIELD_FALLBACK,
   warm: { townRate: -3.0, brazierRadius: 10.0, brazierRate: -3.0 },
   env: {
@@ -1218,7 +1218,7 @@ async function fetchFirstYaml(paths) {
     }
 
     const gateY = mustNum(h.landmarks?.[0]?.pos?.y ?? (h.center.y - h.radius_m), "helios.gateY");
-    // AC-1：動態載入 map.yaml 中除了既有 8 區以外的矩形野外區（F1–F6）
+    // 動態載入 map.yaml 中除了既有 8 區以外的矩形野外區（F1–F6）
     const knownCoreIds = new Set([
       "helios-outpost", "starvault-catwalk", "hull-rivet-blindspot", "outer-truss-walkway",
       "froststeel-cistern", "f079-service-shaft", "central-load-pillars", "gearwork-wind-tunnel-core",
@@ -1233,7 +1233,7 @@ async function fetchFirstYaml(paths) {
         subId: z.sub_zone_id,
         name: z.name_zh,
       }));
-    // X-1：全部欄位驗證通過後，才一次性原子更新 runtime（避免半更新）
+    // 全部欄位驗證通過後，才一次性原子更新 runtime（避免半更新）
     const nextRuntime = {
       rimRadius: mustNum(mapDoc.dimensions?.radius_m, "dimensions.radius_m"),
       zones: {
@@ -1386,7 +1386,7 @@ function setMode(next) {
   if (mode === "walk") {
     document.getElementById("ex").value = "1";
     applyEx();
-    // D-37：步行模式預設顯示第 81 層鋼骨底部（R=1000 m, z=240 m）
+    // 步行模式預設顯示第 81 層鋼骨底部（R=1000 m, z=240 m）
     document.getElementById("chkF81").checked = true;
     if (f81Node) f81Node.visible = true;
     const sp = spawnPoints.gate;
