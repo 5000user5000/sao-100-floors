@@ -66,17 +66,21 @@ const defaultLock = (name, fn) => globalThis.navigator?.locks?.request
  * @param {object} options
  * @param {Map} options.quests defineQuests() 的結果
  * @param {(flag:string) => boolean|string|number|undefined} [options.flags] 讀世界旗標；讀不到回傳 undefined
- * @param {{getItem, setItem}|null} [options.storage] 預設 localStorage
+ * @param {{getItem, setItem}|null} [options.storage] 省略時嘗試 localStorage；取用失敗視為無存檔（memoryOnly 時不取用）
  * @param {boolean} [options.memoryOnly] 明確的記憶體測試模式：不讀寫存檔，領獎只在本實例內防重複
  * @param {string} [options.key]
  * @param {boolean} [options.readOnly]
  * @param {(name:string, fn:() => any) => Promise<any>} [options.lock] 跨分頁互斥；預設 navigator.locks，沒有時用同頁互斥
  */
-export function createQuestLog({ quests, flags = () => undefined, storage = globalThis.localStorage ?? null, memoryOnly = false, key = STORAGE_KEY, readOnly = false, lock = defaultLock }) {
+export function createQuestLog({ quests, flags = () => undefined, storage, memoryOnly = false, key = STORAGE_KEY, readOnly = false, lock = defaultLock }) {
   let records = {}, status = 'empty', warning = '';
   const persistent = !memoryOnly;
   const read = () => { const raw = storage.getItem(key); return raw == null ? null : parse(raw); };
-  if (memoryOnly) status = 'memory';
+  // 先判斷 memoryOnly：記憶體模式不碰瀏覽器儲存；預設 localStorage 在 try 內取得（可能拋 SecurityError）。
+  if (!memoryOnly && storage === undefined) {
+    try { storage = globalThis.localStorage ?? null; } catch { storage = null; }
+  }
+  if (memoryOnly) { status = 'memory'; storage = null; }
   else if (!storage) { status = 'unusable'; warning = '沒有可用的存檔，本次進度不會保存，也不會發獎'; }
   else {
     try { const found = read(); if (found) { records = found; status = 'ok'; } }
@@ -150,12 +154,13 @@ export function createQuestLog({ quests, flags = () => undefined, storage = glob
      */
     async claim(floor, id) {
       const q = quest(floor, id), k = keyOf(floor, id);
+      if (readOnly) { warning ||= '唯讀模式，不發獎'; return null; }
       if (!persistent) {
         if (api.state(floor, id) !== 'ready') return null;
         records[k] = { ...records[k], claimed: true };
         return q.reward ?? {};
       }
-      if (readOnly || status === 'unusable') { warning ||= '任務紀錄無法保存，不發獎'; return null; }
+      if (status === 'unusable') { warning ||= '任務紀錄無法保存，不發獎'; return null; }
       return lock(`${key}:write`, () => {
         let latest;
         try { latest = read() ?? {}; }

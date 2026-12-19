@@ -209,3 +209,41 @@ test('接取與推進同時進行時進度只前進', async () => {
   await Promise.all([a.advance(...Q, 'mark-nails'), b.accept(...Q)]);
   assert.equal(createQuestLog({ quests, storage }).next(...Q).id, 'deliver-harbor');
 });
+
+function withThrowingLocalStorage(fn) {
+  const desc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  let touched = 0;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { touched++; throw new DOMException('denied', 'SecurityError'); } });
+  return Promise.resolve().then(() => fn(() => touched)).finally(() => {
+    if (desc) Object.defineProperty(globalThis, 'localStorage', desc); else delete globalThis.localStorage;
+  });
+}
+
+test('localStorage getter 拋 SecurityError 且省略 storage：一般模式回報 unusable 並拒絕發獎', () => withThrowingLocalStorage(async () => {
+  const log = createQuestLog({ quests });
+  assert.equal(log.status, 'unusable');
+  assert.ok(log.warning);
+  await finish(log);
+  assert.equal(await log.claim(...Q), null);
+}));
+
+test('localStorage getter 拋錯時 memoryOnly 完全不碰瀏覽器儲存', () => withThrowingLocalStorage(async touched => {
+  const log = createQuestLog({ quests, memoryOnly: true });
+  assert.equal(log.status, 'memory');
+  await finish(log);
+  assert.ok(await log.claim(...Q));
+  assert.equal(touched(), 0);
+}));
+
+test('readOnly 優先於 memoryOnly：不發獎、不轉成已領；一般 memoryOnly 只能領一次', async () => {
+  const ro = createQuestLog({ quests, storage: null, memoryOnly: true, readOnly: true });
+  await finish(ro);
+  assert.equal(await ro.claim(...Q), null);
+  assert.notEqual(ro.state(...Q), 'done');
+  assert.equal(await ro.claim(...Q), null);
+  const mem = createQuestLog({ quests, storage: null, memoryOnly: true });
+  await finish(mem);
+  assert.ok(await mem.claim(...Q));
+  assert.equal(mem.state(...Q), 'done');
+  assert.equal(await mem.claim(...Q), null);
+});
