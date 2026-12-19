@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>第 061 層｜湖心城堡賽爾姆堡・3D 白模（非成品）| SAO 100 Floors</title>
+<style>
+  :root { --ink: #EBE7DF; --ink2: #B9C2CF; --panel: rgba(20, 26, 38, 0.82); --line: rgba(201, 214, 232, 0.22); --gold: #D9C27E; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14161A; color: var(--ink);
+    font-family: "Noto Serif TC", "Microsoft JhengHei", "PingFang TC", serif; }
+  canvas#view { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+  canvas#view.drag { cursor: grabbing; }
+  .bar { position: fixed; display: flex; gap: 6px; align-items: center; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 999px; padding: 6px 8px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  #title { top: 16px; left: 16px; padding: 8px 16px; gap: 10px; }
+  #title .no { color: var(--gold); letter-spacing: .12em; font-size: 13px; }
+  #title .nm { font-size: 16px; letter-spacing: .08em; }
+  #title .tag { font-size: 12px; color: var(--ink2); border-left: 1px solid var(--line); padding-left: 10px; }
+  #views { top: 16px; right: 16px; }
+  #views button, #places button { appearance: none; border: 0; background: transparent; color: var(--ink); font: inherit;
+    font-size: 14px; padding: 7px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  #views button.on { background: #EBE7DF; color: #1B2230; }
+  #places { bottom: 16px; left: 16px; right: 16px; justify-content: flex-start; overflow-x: auto; border-radius: 18px; }
+  #places button { font-size: 13px; }
+  #places button i { font-style: italic; color: var(--gold); margin-right: 5px; font-family: Georgia, serif; }
+  #stats { position: fixed; right: 16px; bottom: 74px; font-size: 12px; color: var(--ink2); text-align: right; line-height: 1.6;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 5px 10px; }
+  #scale { position: fixed; left: 16px; bottom: 74px; font-size: 12px; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px 5px; display: flex; align-items: flex-end; gap: 10px; }
+  #scale i { display: block; height: 6px; border: 2px solid var(--ink); border-top: 0; }
+  #scale b { font-weight: normal; color: var(--gold); }
+  .lb.moved::after { display: none; }
+  #labels { position: fixed; inset: 0; pointer-events: none; }
+  .lb { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font-size: 14px; letter-spacing: .04em;
+    background: rgba(46, 38, 72, 0.9); color: #F3EEE6; border: 1px solid rgba(217, 194, 126, 0.55); border-radius: 999px; padding: 4px 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  .lb.isl { background: rgba(28, 52, 64, 0.9); }
+  .lb.new { background: rgba(32, 84, 66, 0.92); border-color: #9FE3D0; }
+  .lb.route { background: rgba(244, 231, 197, 0.92); color: #3A3020; border-color: transparent; font-size: 12px; padding: 2px 9px; }
+  .lb.small { font-size: 12px; padding: 2px 9px; }
+  .lb::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 2px; height: 6px; background: rgba(217, 194, 126, 0.8); transform: translateX(-50%); }
+  .lb.route::after { display: none; }
+  /* 步行模式（第 5 段）：底下中间一条说明；手机左下角摇杆；步行时标签、地点列、比例尺、说明条都收起来 */
+  #walkHelp { bottom: 22px; left: 50%; transform: translateX(-50%); font-size: 13px; padding: 6px 14px; display: none; white-space: nowrap; }
+  #walkHelp .t, body.touch #walkHelp .k { display: none; }
+  body.touch #walkHelp .t { display: inline; }
+  body.walking #walkHelp { display: flex; }
+  body.walking #labels, body.walking #places, body.walking #note, body.walking #scale { display: none; }
+  #joy { position: fixed; left: 28px; bottom: 28px; width: 120px; height: 120px; border-radius: 50%; background: var(--panel);
+    border: 1px solid var(--line); display: none; touch-action: none; }
+  #joy i { position: absolute; left: 33px; top: 33px; width: 52px; height: 52px; border-radius: 50%; background: rgba(235, 231, 223, 0.85); pointer-events: none; }
+  body.walking.touch #joy { display: block; }
+  body.walking.touch #walkHelp { bottom: auto; top: 66px; }
+  #walkHelp .f, body.flying #walkHelp .k { display: none; }
+  body.flying:not(.touch) #walkHelp .f { display: inline; }
+  #walkHelp .tf, body.flying.touch #walkHelp .t { display: none; }
+  body.flying.touch #walkHelp .tf { display: inline; }
+  /* 亚丝娜家门口的「进入」、屋里的「离开」（第 9 段） */
+  #homeBtn { position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%); display: none; z-index: 5; appearance: none; border: 1px solid rgba(217, 194, 126, 0.7);
+    background: rgba(46, 38, 72, 0.92); color: #F3EEE6; font: inherit; font-size: 15px; padding: 9px 22px; border-radius: 999px; cursor: pointer; letter-spacing: .04em; }
+  #homeBtn.show { display: block; }
+  body.indoor #labels { display: none; }
+  body.clean #homeBtn { display: none !important; }
+  body.walking.touch #homeBtn { bottom: 150px; }
+  /* 飞行时手机右边的 ↑ ↓ */
+  #vert { position: fixed; right: 22px; bottom: 40px; display: none; flex-direction: column; gap: 12px; }
+  #vert button { width: 58px; height: 58px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: 22px; touch-action: none; }
+  body.flying.touch #vert { display: flex; }
+  /* 净景：界面都收起来（摇杆、↑↓ 留着） */
+  /* V 键切换取景点时，上方中间跳出名字 2 秒 */
+  #toast { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 6; pointer-events: none; opacity: 0; transition: opacity .3s;
+    background: rgba(20, 24, 32, 0.82); color: #FFE6A6; font-size: 15px; padding: 7px 18px; border-radius: 999px; letter-spacing: .05em; white-space: nowrap; }
+  #toast.show { opacity: 1; }
+  /* 素材图鉴（第 9 段）：右边一栏，手机在下面 */
+  #gallery { position: fixed; right: 12px; top: 64px; bottom: 12px; width: 300px; z-index: 7; display: flex; flex-direction: column; gap: 8px; padding: 12px;
+    border-radius: 14px; background: rgba(16, 20, 28, 0.9); border: 1px solid var(--line); color: var(--ink); font-size: 14px; }
+  #gallery[hidden] { display: none; }
+  #galHead { display: flex; align-items: center; gap: 8px; } #galHead strong { flex: 1; font-size: 15px; } #galCount { opacity: .55; font-size: 12px; }
+  #galClose { appearance: none; border: 0; background: none; color: inherit; font-size: 20px; cursor: pointer; padding: 0 4px; }
+  #galSearch { width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: inherit; font: inherit; }
+  #galInfo b { display: block; color: #FFE6A6; font-weight: 600; } #galInfo p { margin: 4px 0 0; font-size: 13px; line-height: 1.55; opacity: .85; }
+  #galInfo p:empty { display: none; }
+  #galList { overflow-y: auto; flex: 1; min-height: 0; }
+  #galList h3 { font-size: 12px; font-weight: 600; opacity: .55; margin: 10px 2px 4px; letter-spacing: .08em; }
+  #galList button { display: block; width: 100%; text-align: left; appearance: none; border: 0; border-radius: 7px; padding: 6px 9px; background: none; color: inherit; font: inherit; cursor: pointer; }
+  #galList button:hover { background: rgba(255,255,255,.07); } #galList button.on { background: rgba(217, 194, 126, 0.22); color: #FFE6A6; }
+  #galHint { margin: 0; font-size: 11px; opacity: .5; }
+  body.gallery #labels, body.gallery #stats, body.gallery #places, body.gallery #scale, body.clean #gallery { display: none !important; }
+  @media (max-width: 760px) { #gallery { left: 8px; right: 8px; top: auto; height: 44vh; width: auto; } }
+  body.clean #title, body.clean #note, body.clean #views, body.clean #stats, body.clean #places, body.clean #scale, body.clean #walkHelp, body.clean #labels { display: none !important; }
+  /* 地图 */
+  #mapDlg { width: min(96vw, 1280px); height: min(88vh, 820px); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: #10141C; color: var(--ink); overflow: hidden; }
+  #mapDlg::backdrop { background: rgba(8, 10, 14, 0.6); }
+  #mapDlg[open] { display: flex; flex-direction: column; }
+  #mapBar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  #mapBar strong { margin-right: 8px; letter-spacing: .08em; } #mapHint { font-size: 12px; color: var(--ink2); margin-right: auto; }
+  #mapBar button { appearance: none; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: 13px; padding: 4px 11px; border-radius: 999px; cursor: pointer; }
+  #mapView { position: relative; flex: 1; overflow: hidden; touch-action: none; cursor: crosshair; background: #1B2836; }
+  #mapInner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #mapCv { display: block; }
+  #mapMarks .mk { position: absolute; transform-origin: 50% 50%; white-space: nowrap; font: inherit; font-size: 13px; color: #F3EEE6; cursor: pointer;
+    background: rgba(46, 38, 72, 0.88); border: 1px solid rgba(217, 194, 126, 0.55); border-radius: 999px; padding: 3px 10px; }
+  #mapMarks .mk i { font-style: italic; color: var(--gold); margin-right: 4px; font-family: Georgia, serif; }
+  #mapMe { position: absolute; width: 16px; height: 16px; border-radius: 50%; background: #E8483C; border: 2px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.35); pointer-events: none; }
+  #mapMe.dir::before { content: ''; position: absolute; left: 50%; top: -13px; transform: translateX(-50%); border: 7px solid transparent; border-bottom: 11px solid #E8483C; border-top: 0; }
+  /* 手机窄屏：视角按钮挪到标题下面、可以左右滑；地点只留号码；统计、说明收起来 */
+  @media (max-width: 760px) {
+    #title .tag, #note, #stats { display: none; }
+    #views { top: 62px; left: 8px; right: 8px; overflow-x: auto; justify-content: flex-start; }
+    #views button { font-size: 13px; padding: 6px 10px; }
+    #places { left: 8px; right: 8px; bottom: 8px; }
+    #places button span { display: none; }
+    #scale { bottom: 62px; left: 8px; }
+    body.walking.touch #walkHelp { top: 112px; font-size: 12px; white-space: normal; max-width: 86vw; text-align: center; }
+  }
+  #note { position: fixed; left: 16px; top: 66px; font-size: 12px; color: var(--ink2); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="labels"></div>
+<div id="title" class="bar"><span class="no">061</span><span class="nm" data-en="Selmburg, the Lake Castle">湖心城堡賽爾姆堡</span><span class="tag" data-en="3D white-box · not final">3D 白模・非成品</span></div>
+<div id="note" data-en="White-box only: layout and shapes rebuilt from the anime and art book, not the finished floor · green labels are proposals">目前只是白模：照原作動畫／設定集做的佈局和造型，不是成品｜綠牌為補充提案</div>
+<div id="views" class="bar">
+  <button data-view="island" data-en="Island" title="點地面就去那裡">島・鳥瞰</button>
+  <button data-view="floor" data-en="Floor" title="點地面就去那裡">全層・總覽</button>
+  <button data-view="oblique" data-en="Oblique">斜看</button>
+  <button data-view="plaza" data-en="Plaza">廣場</button>
+  <button data-view="gate" data-en="Arch">拱門</button>
+  <button id="walkBtn" data-en="Walk">步行</button>
+  <button id="flyBtn" title="F" data-en="Fly">飛行</button>
+  <button id="mapBtn" title="M" data-en="Map">地圖</button>
+  <button id="cleanBtn" title="H" data-en="Clean">淨景</button>
+  <button id="galBtn" title="G" data-en="Gallery">圖鑑</button>
+  <button id="timeBtn">黃昏</button>
+</div>
+<div id="stats"></div>
+<div id="scale"><b>↑ 北</b><i></i><span></span></div>
+<div id="places" class="bar"></div>
+<div id="walkHelp" class="bar"><span class="k" data-en="WASD / arrows to walk · Shift run · drag to look · F fly · M map · 1–0 places · V viewpoints · H clean · Esc exit">WASD／方向鍵走路・Shift 跑・拖動轉頭・F 飛行・M 地圖・1–0 地點・V 取景・H 淨景・Esc 離開</span><span class="f" data-en="WASD to fly · Space / E up · Q down · Shift fast · F land · Esc exit">WASD 飛・空白鍵／E 上升・Q 下降・Shift 加速・F 降落・Esc 離開</span><span class="t" data-en="Joystick to move · drag to look · tap Walk again to exit">左下搖桿走路・拖動畫面轉頭・再按「步行」離開</span><span class="tf" data-en="Joystick to fly · right ↑ ↓ up / down · tap Fly again to land">搖桿飛・右邊 ↑ ↓ 升降・再按「飛行」降落</span></div>
+<div id="joy"><i></i></div>
+<button id="homeBtn" type="button"></button>
+<div id="toast" aria-live="polite"></div>
+<aside id="gallery" hidden aria-label="素材圖鑑">
+  <div id="galHead"><strong data-en="Asset Gallery">素材圖鑑</strong><span id="galCount"></span><button id="galClose" type="button" aria-label="關閉" data-en-label="Close">×</button></div>
+  <input id="galSearch" type="search">
+  <div id="galInfo"><b data-en="Pick an item: the camera flies to the real thing in the city">點一項：鏡頭飛到城裡那件真的東西旁邊</b><p></p></div>
+  <div id="galList"></div>
+  <p id="galHint" data-en="[ ] previous / next · drag or scroll to stop turning · Esc close">[ ] 上一項／下一項・拖動或滾輪就停下・Esc 關掉</p>
+</aside>
+<div id="vert"><button value="1" aria-label="上升" data-en-label="Up">↑</button><button value="-1" aria-label="下降" data-en-label="Down">↓</button></div>
+<dialog id="mapDlg" aria-labelledby="mapTitle">
+  <div id="mapBar"><strong id="mapTitle" data-en="Map">地圖</strong><span id="mapHint" data-en="Tap the map to go there">點地圖：前往那裡</span><button id="mapLocate" data-en="Locate">定位</button><button id="mapFit" data-en="Fit">全圖</button><button data-z="0.67" aria-label="縮小">−</button><button data-z="1.5" aria-label="放大">+</button><button id="mapClose" aria-label="關閉">×</button></div>
+  <div id="mapView"><div id="mapInner"><canvas id="mapCv"></canvas><div id="mapMarks"></div><i id="mapMe"></i></div></div>
+</dialog>
+<script type="module" src="./map.js"></script>
+</body>
+</html>
