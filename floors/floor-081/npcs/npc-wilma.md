@@ -1,5 +1,7 @@
 ---
 floor: 81
+npc_id: "npc_f081_wilma"
+name_zh: "維爾瑪 Wilma"
 ai_assisted: true
 ai_role: "人類層主定調角色、抉擇與平衡，逐項人工審稿；AI 協助結構化整理"
 human_curator: "@KevinSinceVol1"
