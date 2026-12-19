@@ -37,6 +37,7 @@ physics:
   atmospheric_pressure_kpa: 70.5
 climate:
   base_temp_c:
+    day: 12.0
     entrance: -2.0
     main_town: 12.0
     hell_valley: 38.0
@@ -50,5 +51,26 @@ sensory_details:
       note: "淡硫磺、梅花香、溫泉蛋與檜木"
     - source: "地獄谷"
       note: "濃硫磺與沸泉蒸汽"
+  tactile_surfaces:
+    - material: "春湯町湯煙濕潤石階與石板路"
+      friction: 0.55
+      temperature_feel: "湯渠熱氣烘暖，石面常帶濕意，赤足微燙、穿木屐溫潤"
+      footstep_feedback: "濕石微滑，木屐踩踏聲清脆，奔跑需留意轉彎打滑"
+    - material: "湯煙雪原壓實雪地"
+      friction: 0.38
+      temperature_feel: "雪面冰涼，泉池周邊雪層被蒸汽軟化"
+      footstep_feedback: "鞋底下陷、咯吱作響，急停與轉向容易滑移"
+    - material: "冰湯交界足湯驛檜木棧道"
+      friction: 0.65
+      temperature_feel: "木板被足湯蒸汽烘得微暖，帶檜木香"
+      footstep_feedback: "踩踏回彈柔和，木屐聲悶而溫暖"
+    - material: "梅湯溫室谷溫室泥土與花田小徑"
+      friction: 0.60
+      temperature_feel: "地熱使土壤常年微溫濕潤"
+      footstep_feedback: "鞋底略陷、帶起濕土，步伐阻力適中"
+    - material: "地獄谷硫磺礦殼岩面"
+      friction: 0.82
+      temperature_feel: "岩面粗糙乾熱，靠近噴口處燙腳"
+      footstep_feedback: "抓地紮實、碎石聲響，熱浪使人不敢久站"
   soundscape_layers:
     ambient_bed: "湯渠水聲、木屐聲、風鈴、間歇泉低鳴"
