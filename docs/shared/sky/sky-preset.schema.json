@@ -313,7 +313,25 @@
                 "night": {
                   "$ref": "#/$defs/gradientStop"
                 }
-              }
+              },
+              "anyOf": [
+                {
+                  "required": [
+                    "day"
+                  ]
+                },
+                {
+                  "required": [
+                    "dusk"
+                  ]
+                },
+                {
+                  "required": [
+                    "night"
+                  ]
+                }
+              ],
+              "description": "At least one colour set (day, dusk or night). A missing set borrows one that is given: dusk uses day, night uses dusk, and day uses the first set given. null turns the gradient off."
             }
           ]
         }

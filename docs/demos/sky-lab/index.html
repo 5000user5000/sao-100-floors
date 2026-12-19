@@ -637,8 +637,9 @@
     }
     $('skyView').addEventListener('change', () => sky.setPreset(withFog(presets[sel.value])));
     if (['dome', 'rim'].includes(params.get('sv'))) $('skyView').value = params.get('sv');
-    // a preset file from this computer: checked in full first; with errors, or if applying it fails,
-    // the preset, scene, menu and note stay as they were, and only a file that is on screen says 已套用
+    // a preset file from this computer: checked in full first; with errors, or if applying it or
+    // drawing its first frame fails, the preset, scene, menu, note and camera stay as they were, and
+    // only a file that is on screen says 已套用
     let localCount = 0;
     $('importBtn').addEventListener('click', () => $('importPreset').click());
     $('importPreset').addEventListener('change', async () => {
@@ -653,14 +654,22 @@
         return;
       }
       const id = `local-${localCount + 1}`, prev = sel.value;
+      const cam = { pos: camera.position.clone(), fov: camera.fov, yaw: ctl.yaw, pitch: ctl.pitch, view: ctl.view,
+        viewPos: ctl.viewPos?.clone(), viewYaw: ctl.viewYaw, viewPitch: ctl.viewPitch, viewFov: ctl.viewFov };
       presets[id] = json;
       const o = document.createElement('option'); o.value = id; o.textContent = `本機：${json.name?.zh || f.name}（第 ${json.floor} 層）`; sel.appendChild(o);
       try {
         selectPreset(id);
+        renderFrame(0);   // one whole frame (update, lighting, draw) inside the try
       } catch (e) {
         console.error('[sky-lab] import', e);
         o.remove(); delete presets[id];
         try { selectPreset(prev); } catch (e2) { console.error('[sky-lab] restore', e2); }
+        // selectPreset puts the view's camera back: the camera as it was before the import instead
+        setView(cam.view);
+        camera.position.copy(cam.pos); camera.fov = cam.fov; ctl.yaw = cam.yaw; ctl.pitch = cam.pitch;
+        Object.assign(ctl, { viewPos: cam.viewPos, viewYaw: cam.viewYaw, viewPitch: cam.viewPitch, viewFov: cam.viewFov });
+        camera.updateProjectionMatrix();
         $('importMsg').textContent = `沒有套用 ${f.name}：套用時出錯（${e.message}），已還原原本的設定`;
         $('importMsg').style.color = '#e66';
         return;
@@ -942,9 +951,12 @@
     const timer = new THREE.Clock();
     let fpsFrames = 0, fpsTime = 0, fps = 0, hudTime = 0;
     function moodFor(el) { return el < 12 && el > -8 ? (sky.state.lit.sun.az < 180 ? 'dawn' : 'dusk') : 'afternoon'; }
+    let frameError = '';
     function frame() {
       const realDt = timer.getDelta(), dt = Math.min(realDt, 0.05);   // animation steps are capped; the fps count is not
-      renderFrame(dt);
+      // an error in one frame is logged once and the loop goes on (three schedules the next frame
+      // only after this returns), so a later good preset can still be shown
+      try { renderFrame(dt); frameError = ''; } catch (e) { if (String(e) !== frameError) { frameError = String(e); console.error('[sky-lab] frame', e); } }
       fpsFrames++; fpsTime += realDt; hudTime += dt;
       if (fpsTime >= 0.5) { fps = fpsFrames / fpsTime; fpsFrames = 0; fpsTime = 0; $('fps').textContent = `${fps.toFixed(0)} fps · ${renderer.info.render.calls} draws`; }
       if (hudTime > 0.2) { hudTime = 0; updateHud(); }

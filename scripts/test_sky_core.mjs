@@ -536,6 +536,86 @@ describe('stars and presets', () => {
     assert.deepEqual(errs({ floor: 94, fog: { color: null, heightM: null, densityCurve: null }, time: { lock: null }, specials: { aurora: null }, atmosphere: { gradient: null } }), []);
   });
 
+  // Codex round 3: the schema's own types and ranges, field by field. Every number and colour outside
+  // an array is found in sky-preset.schema.json itself, so a field added there and not to sky-core fails here.
+  const SCHEMA = readJson(path.join(SKY, 'sky-preset.schema.json'));
+  const HEX_PATTERN = '^#[0-9a-fA-F]{6}$';
+  const schemaFields = () => {
+    const deref = (o) => (o && o.$ref ? SCHEMA.$defs[o.$ref.split('/').pop()] : o);
+    const numbers = [], colours = [];
+    const walk = (node, at) => {
+      node = deref(node);
+      const alts = [node, ...(node.oneOf || []).map(deref)];
+      const nullable = alts.some((a) => a.type === 'null');
+      const num = alts.find((a) => a.type === 'number' || a.type === 'integer');
+      if (num) { numbers.push({ at, lo: num.minimum, hi: num.maximum, nullable }); return; }
+      if (alts.some((a) => a.pattern === HEX_PATTERN)) { colours.push({ at, nullable }); return; }
+      for (const a of alts) if (a.type === 'object' && a.properties) for (const [k, v] of Object.entries(a.properties)) walk(v, at ? `${at}.${k}` : k);
+    };
+    walk(SCHEMA, '');
+    return { numbers, colours };
+  };
+  const GRAD_DAY = { zenith: '#335577', horizon: '#aabbcc' };
+  const presetWith = (at, v) => {
+    if (at === 'floor') return { floor: v };
+    const pr = { floor: 60 }, keys = at.split('.');
+    let o = pr;
+    for (const k of keys.slice(0, -1)) o = o[k] ??= {};
+    o[keys.at(-1)] = v;
+    if (at.startsWith('atmosphere.gradient.') && !at.startsWith('atmosphere.gradient.day.')) pr.atmosphere.gradient.day = { ...GRAD_DAY };
+    return pr;
+  };
+  const valueAt = (p, at) => at.split('.').reduce((x, k) => (x == null ? undefined : x[k]), p);
+
+  test('every number and colour in the schema: validatePreset agrees with it, resolvePreset hands on only usable values', () => {
+    const { numbers, colours } = schemaFields();
+    assert.ok(numbers.length >= 29 && colours.length >= 13, `${numbers.length} numbers, ${colours.length} colours found`);
+    for (const { at, lo, hi, nullable } of numbers) {
+      assert.ok(Number.isFinite(lo) && Number.isFinite(hi), `${at} has a range in the schema`);
+      for (const v of [lo, hi, (lo + hi) / 2].map((x) => (at === 'floor' ? Math.round(x) : x))) {
+        const pr = presetWith(at, v), before = JSON.stringify(pr);
+        assert.deepEqual(core.validatePreset(pr), [], `${at} = ${v} is allowed`);
+        assert.equal(valueAt(core.resolvePreset(pr), at), v, `${at} = ${v} is kept`);
+        assert.equal(JSON.stringify(pr), before, 'resolving never changes the caller\'s preset');
+      }
+      if (nullable) assert.deepEqual(core.validatePreset(presetWith(at, null)), [], `${at} may be null`);
+      const bad = ['bright', true, {}, [1], lo - 1, hi + 1, ...(nullable ? [] : [null])];
+      for (const v of [...bad, NaN, Infinity, -Infinity, 1e308]) {
+        const pr = presetWith(at, v), before = JSON.stringify(pr);
+        if (bad.includes(v)) assert.ok(core.validatePreset(pr).some((e) => e.startsWith(at + ':')), `${at} = ${JSON.stringify(v)} is reported`);
+        const got = valueAt(core.resolvePreset(pr), at);
+        assert.ok(got === undefined || (got === null && nullable) || (Number.isFinite(got) && got >= lo && got <= hi) || (at === 'dome.heightM' && got > 0),
+          `${at} = ${String(v)} resolves to ${got}`);
+        assert.equal(JSON.stringify(pr), before, 'resolving never changes the caller\'s preset');
+      }
+    }
+    for (const { at, nullable } of colours) {
+      assert.deepEqual(core.validatePreset(presetWith(at, '#a1B2c3')), [], at);
+      if (nullable) assert.deepEqual(core.validatePreset(presetWith(at, null)), [], `${at} may be null`);
+      for (const v of ['blue', '#abc', 0xffffff, {}, ...(nullable ? [] : [null])]) {
+        assert.ok(core.validatePreset(presetWith(at, v)).some((e) => e.startsWith(at + ':')), `${at} = ${JSON.stringify(v)} is reported`);
+        const got = valueAt(core.resolvePreset(presetWith(at, v)), at);
+        assert.ok(got === undefined || got === null || /^#[0-9a-fA-F]{6}$/.test(got), `${at} = ${JSON.stringify(v)} resolves to ${got}`);
+      }
+    }
+    // a lock hour is one of the names, not anything an object happens to have
+    assert.ok(core.validatePreset({ floor: 60, time: { lock: 'toString' } }).length);
+    assert.equal(core.resolvePreset({ floor: 60, time: { lock: 'toString' } }).time.lock, null);
+    assert.ok(Number.isFinite(core.domeMs(0, core.resolvePreset({ floor: 60, time: { lock: 'toString' } }))));
+  });
+
+  test('a gradient needs a colour set: without one it is reported, and resolves to no gradient', () => {
+    const cases = [[undefined, true], [null, true], [{ day: GRAD_DAY }, true], [{ dusk: GRAD_DAY }, true], [{ night: GRAD_DAY, mix: 0 }, true],
+      [{}, false], [{ mix: 0.4 }, false], [{ mix: 0 }, false], [{ day: 'red' }, false], ['sunset', false], [{ day: null, mix: 0.5 }, false]];
+    for (const [g, ok] of cases) {
+      const pr = { floor: 60, atmosphere: g === undefined ? {} : { gradient: g } };
+      assert.equal(core.validatePreset(pr).length === 0, ok, JSON.stringify(g));
+      const got = core.resolvePreset(pr).atmosphere.gradient;
+      assert.ok(got === null || ['day', 'dusk', 'night'].some((k) => got[k] && typeof got[k] === 'object'), `${JSON.stringify(g)} resolves to ${JSON.stringify(got)}`);
+      assert.equal(got !== null, ok && g != null, JSON.stringify(g));
+    }
+  });
+
   test('every shipped preset validates', () => {
     const dir = path.join(SKY, 'presets');
     for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'index.json')) {

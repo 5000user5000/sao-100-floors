@@ -269,8 +269,8 @@ new AincradSky({ renderer, scene, camera, preset,
 | `PRESET_DEFAULTS` | 所有欄位的預設值（凍結，不會被改動）。 |
 | `LOCK_HOURS` | `time.lock` 的名稱對應的 JST 時刻。 |
 | `deepMerge(base, over)` | 深層合併，`base` 不會被改。 |
-| `resolvePreset(json)` | 預設值＋樓層覆寫＋這一層的外緣資料。`dome.heightM` 沒寫時用這一層自己的天幕高度。`domeShowsReal` 是 `true` 時，天幕就是真實天空（樓層沒改天幕的時刻、也沒寫天幕外觀，見 README「天幕預設就是真實天空」）。 |
-| `validatePreset(json)` | 簡易檢查（對應 `sky-preset.schema.json`），回傳錯誤訊息的陣列。 |
+| `resolvePreset(json)` | 預設值＋樓層覆寫＋這一層的外緣資料。`dome.heightM` 沒寫時用這一層自己的天幕高度。`domeShowsReal` 是 `true` 時，天幕就是真實天空（樓層沒改天幕的時刻、也沒寫天幕外觀，見 README「天幕預設就是真實天空」）。寫錯的值不會傳到繪製：不是數字的數值、不是 `#rrggbb` 的顏色、不認得的 `time.lock` 用預設，超出範圍的數字夾回範圍，沒有色組的漸層當成關掉（`setPreset` 也一樣）。傳進來的物件不會被改動。 |
+| `validatePreset(json)` | 對照 `sky-preset.schema.json` 檢查，回傳錯誤訊息的陣列（空的就是可以照寫的用）。每個數值欄位和顏色欄位都照 schema 的型別和範圍檢查；null 只在 schema 允許的地方可以用；`atmosphere.gradient` 至少要有一組色（`day`、`dusk`、`night`）。 |
 | `domeMs(ms, preset)` | 天幕顯示的時刻（`time.lock` 會固定 JST 的時刻）。 |
 | `FOG_DENSITY_MAX` | 霧密度的上限 0.5（能見度約 3.5 m）。 |
 | `fogDensityForVisibility(m, contrast = 0.05)` | 能見度（公尺）→ FogExp2 密度：√(ln(1/contrast)) / m，約 1.731 / m。 |

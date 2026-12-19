@@ -2175,9 +2175,11 @@ export class AincradSky {
     u.uAuroraSpeed.value = au?.speed ?? 1;
     u.uAuroraA.value.copy(hexToLinear(au?.colorA || '#2dff9a'));
     u.uAuroraB.value.copy(hexToLinear(au?.colorB || '#b04dff'));
-    const g = p.atmosphere.gradient;
-    u.uGradMix.value = g ? g.mix ?? 0.4 : 0;
-    this._grad = g ? {
+    // resolvePreset keeps a gradient only with a colour set; checked again here, as the lighting
+    // reads one every frame (a gradient of {} or only mix used to stop the frame loop)
+    const g = p.atmosphere.gradient, gradOn = !!(g && (g.day || g.dusk || g.night));
+    u.uGradMix.value = gradOn ? g.mix ?? 0.4 : 0;
+    this._grad = gradOn ? {
       day: g.day ? [hexToLinear(g.day.zenith), hexToLinear(g.day.horizon)] : null,
       dusk: g.dusk ? [hexToLinear(g.dusk.zenith), hexToLinear(g.dusk.horizon)] : null,
       night: g.night ? [hexToLinear(g.night.zenith), hexToLinear(g.night.horizon)] : null

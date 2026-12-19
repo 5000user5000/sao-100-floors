@@ -1376,6 +1376,7 @@ export function deepMerge(base, over) {
 export function resolvePreset(preset = {}) {
   const raw = usablePart(PRESET_DEFAULTS, preset);
   const p = deepMerge(PRESET_DEFAULTS, raw);
+  keepUsableValues(p);
   const act = actOf(p.floor);
   p.act = act.act;
   if (p.dome.areas == null) {
@@ -1411,6 +1412,89 @@ function usablePart(base, over) {
   return out;
 }
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+const isHex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);   // 'toString' is not a lock hour
+/** The value at a dotted path; undefined when a section on the way is not an object. */
+function pathGet(o, path) { return path.split('.').reduce((x, k) => (isObj(x) ? x[k] : undefined), o); }
+const GRADIENT_SETS = ['day', 'dusk', 'night'];
+/*
+ * Every number a preset holds outside an array, with the JSON schema's range ([path, min, max,
+ * null allowed]), and every colour ([path, null allowed]). validatePreset reports a value of the
+ * wrong type, a null the schema does not allow and a number out of range. resolvePreset (and so
+ * setPreset) takes the default for a value that is not a finite number or not #rrggbb, and brings a
+ * number back into its range, so the renderer only ever gets finite numbers. test_sky_core.mjs
+ * checks both lists against sky-preset.schema.json. (Built on first use: FOG_DENSITY_MAX is below.)
+ */
+let presetRules = null;
+function presetFieldRules() {
+  if (!presetRules) presetRules = {
+    numbers: [
+      ['time.offsetHours', -12, 12],
+      ['dome.heightM', 20, 2000], ['dome.edgeFeatherM', 0, 5000], ['dome.edgeFadeDeg', 0, 30], ['dome.seams', 0, 1],
+      ['atmosphere.turbidity', 0.2, 10], ['atmosphere.rayleigh', 0.1, 4], ['atmosphere.exposure', 0.1, 4], ['atmosphere.gradient.mix', 0, 1],
+      ['fog.density', 0, FOG_DENSITY_MAX], ['fog.heightM', 1, 5000, true], ['fog.horizonHaze', 0, 1],
+      ['clouds.coverage', 0, 1], ['clouds.density', 0, 2], ['clouds.speed', 0, 20], ['clouds.altitudeM', 200, 20000], ['clouds.windDeg', 0, 360],
+      ['weather.intensity', 0, 1],
+      ['stars.brightness', 0, 4], ['stars.milkyWay', 0, 4],
+      ['sun.scale', 0.2, 6], ['sun.intensity', 0, 4],
+      ['moon.scale', 0.2, 6], ['moon.glow', 0, 6], ['moon.forcePhase', 0, 1, true],
+      ['specials.aurora.intensity', 0, 3], ['specials.aurora.speed', 0, 10]
+    ],
+    colours: [
+      ['atmosphere.tint'], ['fog.color', true], ['clouds.color'], ['sun.tint'], ['moon.tint'],
+      ['specials.aurora.colorA'], ['specials.aurora.colorB'],
+      ...GRADIENT_SETS.flatMap((k) => [[`atmosphere.gradient.${k}.zenith`], [`atmosphere.gradient.${k}.horizon`]])
+    ]
+  };
+  return presetRules;
+}
+function numberError(path, v, lo, hi, nullable = false) {
+  if (v === undefined || (v === null && nullable)) return null;
+  if (!finite(v)) return `${path}: must be a number${v === null ? ' (leave it out for the default)' : ''}`;
+  return v < lo || v > hi ? `${path}: ${v} outside [${lo}, ${hi}]` : null;
+}
+function fogCurveErrors(c) {
+  if (!Array.isArray(c) || c.length < 2 || c.length > 24) return ['fog.densityCurve: 2–24 points [hour, density] (one value: use fog.density)'];
+  const errs = [], seen = new Set();
+  c.forEach((pt, i) => {
+    if (!Array.isArray(pt) || pt.length !== 2) { errs.push(`fog.densityCurve[${i}]: [hour, density]`); return; }
+    for (const e of [numberError(`fog.densityCurve[${i}] hour`, pt[0] ?? null, 0, 24), numberError(`fog.densityCurve[${i}] density`, pt[1] ?? null, 0, FOG_DENSITY_MAX)]) if (e) errs.push(e);
+    const h = Number(pt[0]) % 24;
+    if (seen.has(h)) errs.push(`fog.densityCurve[${i}]: hour ${pt[0]} appears twice (24 is 0)`);
+    seen.add(h);
+  });
+  return errs;
+}
+/*
+ * resolvePreset's guard, on the merged copy: whatever the caller passed, the renderer gets a floor
+ * 1–100, finite numbers in range, #rrggbb colours, a known lock hour, a fog curve it can read, and
+ * a gradient with at least one colour set (one without any is off). Defaults stand in for the rest.
+ */
+function keepUsableValues(p) {
+  p.floor = finite(p.floor) ? Math.min(Math.max(Math.round(p.floor), 1), 100) : PRESET_DEFAULTS.floor;
+  const lock = p.time.lock;
+  if (typeof lock === 'number') p.time.lock = finite(lock) ? Math.min(Math.max(lock, 0), 24) : null;
+  else if (lock != null && !hasOwn(LOCK_HOURS, lock)) p.time.lock = null;
+  if (p.fog.densityCurve != null && fogCurveErrors(p.fog.densityCurve).length) p.fog.densityCurve = null;
+  // the gradient and aurora are still the caller's own objects (their defaults are null): copy them first
+  const g = isObj(p.atmosphere.gradient) ? { ...p.atmosphere.gradient } : null;
+  if (g) for (const k of GRADIENT_SETS) if (k in g) { if (isObj(g[k])) g[k] = { ...g[k] }; else delete g[k]; }
+  p.atmosphere.gradient = g && GRADIENT_SETS.some((k) => g[k]) ? g : null;
+  p.specials.aurora = isObj(p.specials.aurora) ? { ...p.specials.aurora } : null;
+  const at = (path) => { const keys = path.split('.'), key = keys.pop(); return [pathGet(p, keys.join('.')), key]; };
+  const fallback = (box, key, path) => { const d = pathGet(PRESET_DEFAULTS, path); if (d === undefined) delete box[key]; else box[key] = d; };
+  const { numbers, colours } = presetFieldRules();
+  for (const [path, lo, hi, nullable] of numbers) {
+    const [box, key] = at(path);
+    if (!isObj(box) || box[key] === undefined || (box[key] === null && nullable)) continue;
+    if (finite(box[key])) box[key] = Math.min(Math.max(box[key], lo), hi); else fallback(box, key, path);
+  }
+  for (const [path, nullable] of colours) {
+    const [box, key] = at(path);
+    if (!isObj(box) || box[key] === undefined || (box[key] === null && nullable) || isHex(box[key])) continue;
+    fallback(box, key, path);
+  }
+}
 /** What is wrong with one dome area (empty when it can be drawn). */
 function areaErrors(a) {
   if (!isObj(a)) return ['must be an object'];
@@ -1426,31 +1510,36 @@ function areaErrors(a) {
 }
 const PRESET_SECTIONS = ['name', 'time', 'dome', 'atmosphere', 'fog', 'clouds', 'weather', 'stars', 'sun', 'moon', 'specials', 'edge'];
 
-/** Light validation mirroring the JSON schema. Returns a list of human-readable errors. */
+/**
+ * Validation mirroring the JSON schema. Returns a list of human-readable errors (empty when the
+ * preset can be used as written). A field left out takes its default; null only where the schema
+ * allows it (time.lock, fog.color, fog.heightM, moon.forcePhase, and atmosphere.gradient /
+ * specials.aurora, which null turns off).
+ */
 export function validatePreset(preset) {
-  const errs = [];
-  // a field left out takes its default; null is only allowed where the schema allows it
-  const num = (path, v, lo, hi, nullable = false) => {
-    if (v === undefined || (v === null && nullable)) return;
-    if (typeof v !== 'number' || !Number.isFinite(v)) errs.push(`${path}: must be a number${v === null ? ' (leave it out for the default)' : ''}`);
-    else if (v < lo || v > hi) errs.push(`${path}: ${v} outside [${lo}, ${hi}]`);
-  };
-  const hex = (path, v, nullable = false) => {
-    if (v === undefined || (v === null && nullable)) return;
-    if (typeof v !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(v)) errs.push(`${path}: must be #rrggbb`);
-  };
   if (!isObj(preset)) return ['preset must be an object'];
+  const errs = [];
   if (!Number.isInteger(preset.floor) || preset.floor < 1 || preset.floor > 100) errs.push('floor: required integer 1..100');
   for (const k of PRESET_SECTIONS) if (k in preset && !isObj(preset[k])) errs.push(`${k}: must be an object (leave it out for the defaults)`);
-  for (const [k, v] of [['atmosphere.gradient', preset.atmosphere?.gradient], ['specials.aurora', preset.specials?.aurora]]) {
+  for (const k of ['atmosphere.gradient', 'specials.aurora']) {
+    const v = pathGet(preset, k);
     if (v != null && !isObj(v)) errs.push(`${k}: must be an object or null`);
   }
-  const t = isObj(preset.time) ? preset.time : {};
-  if (t.lock != null && typeof t.lock !== 'number' && !(t.lock in LOCK_HOURS)) errs.push(`time.lock: unknown "${t.lock}"`);
-  if (typeof t.lock === 'number') num('time.lock', t.lock, 0, 24);
-  num('time.offsetHours', t.offsetHours, -12, 12);
+  const g = pathGet(preset, 'atmosphere.gradient');
+  if (isObj(g)) {
+    for (const k of GRADIENT_SETS) if (g[k] !== undefined && !isObj(g[k])) errs.push(`atmosphere.gradient.${k}: must be an object { zenith, horizon }`);
+    if (!GRADIENT_SETS.some((k) => isObj(g[k]))) errs.push('atmosphere.gradient: needs at least one of day, dusk, night (null turns the gradient off)');
+  }
+  const lock = pathGet(preset, 'time.lock');
+  if (typeof lock === 'number') { const e = numberError('time.lock', lock, 0, 24); if (e) errs.push(e); }
+  else if (lock != null && !hasOwn(LOCK_HOURS, lock)) errs.push(`time.lock: unknown "${lock}"`);
+  const { numbers, colours } = presetFieldRules();
+  for (const [path, lo, hi, nullable] of numbers) { const e = numberError(path, pathGet(preset, path), lo, hi, nullable); if (e) errs.push(e); }
+  for (const [path, nullable] of colours) {
+    const v = pathGet(preset, path);
+    if (v !== undefined && !(v === null && nullable) && !isHex(v)) errs.push(`${path}: must be #rrggbb`);
+  }
   const d = isObj(preset.dome) ? preset.dome : {};
-  num('dome.heightM', d.heightM, 20, 2000); num('dome.seams', d.seams, 0, 1); num('dome.edgeFeatherM', d.edgeFeatherM, 0, 5000); num('dome.edgeFadeDeg', d.edgeFadeDeg, 0, 30);
   if (d.lightingFrom != null && !['dome', 'real'].includes(d.lightingFrom)) errs.push('dome.lightingFrom: dome | real');
   if (d.areas !== undefined) {
     if (!Array.isArray(d.areas)) errs.push('dome.areas: must be an array (leave it out for one disk the size of the floor above)');
@@ -1459,33 +1548,10 @@ export function validatePreset(preset) {
       d.areas.forEach((a, i) => areaErrors(a).forEach((e) => errs.push(`dome.areas[${i}]${isObj(a) ? '.' : ': '}${e}`)));
     }
   }
-  const c = isObj(preset.clouds) ? preset.clouds : {};
-  num('clouds.coverage', c.coverage, 0, 1); num('clouds.density', c.density, 0, 2); num('clouds.speed', c.speed, 0, 20); hex('clouds.color', c.color);
   const w = isObj(preset.weather) ? preset.weather : {};
   if (w.type != null && !['clear', 'rain', 'snow', 'fog'].includes(w.type)) errs.push('weather.type: clear | rain | snow | fog');
-  num('weather.intensity', w.intensity, 0, 1);
-  const f = isObj(preset.fog) ? preset.fog : {};
-  hex('fog.color', f.color, true); num('fog.density', f.density, 0, FOG_DENSITY_MAX); num('fog.heightM', f.heightM, 1, 5000, true);
-  if (f.densityCurve != null) {
-    const c = f.densityCurve;
-    if (!Array.isArray(c) || c.length < 2 || c.length > 24) errs.push('fog.densityCurve: 2–24 points [hour, density] (one value: use fog.density)');
-    else {
-      const seen = new Set();
-      c.forEach((pt, i) => {
-        if (!Array.isArray(pt) || pt.length !== 2) { errs.push(`fog.densityCurve[${i}]: [hour, density]`); return; }
-        num(`fog.densityCurve[${i}] hour`, pt[0], 0, 24); num(`fog.densityCurve[${i}] density`, pt[1], 0, FOG_DENSITY_MAX);
-        const h = Number(pt[0]) % 24;
-        if (seen.has(h)) errs.push(`fog.densityCurve[${i}]: hour ${pt[0]} appears twice (24 is 0)`);
-        seen.add(h);
-      });
-    }
-  }
-  hex('moon.tint', preset.moon?.tint); hex('sun.tint', preset.sun?.tint); hex('atmosphere.tint', preset.atmosphere?.tint);
-  const g = preset.atmosphere?.gradient;
-  if (isObj(g)) for (const k of ['day', 'dusk', 'night']) if (g[k]) { hex(`atmosphere.gradient.${k}.zenith`, g[k].zenith); hex(`atmosphere.gradient.${k}.horizon`, g[k].horizon); }
-  const au = preset.specials?.aurora;
-  if (isObj(au)) { num('specials.aurora.intensity', au.intensity, 0, 3); hex('specials.aurora.colorA', au.colorA); hex('specials.aurora.colorB', au.colorB); }
-  num('stars.brightness', preset.stars?.brightness, 0, 4); num('stars.milkyWay', preset.stars?.milkyWay, 0, 4);
+  const curve = pathGet(preset, 'fog.densityCurve');
+  if (curve != null) errs.push(...fogCurveErrors(curve));
   return errs;
 }
 
