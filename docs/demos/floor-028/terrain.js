@@ -100,3 +100,54 @@ export function groundHeight(x, z) {
   if (x > 0 && z < -20) h -= 0.08 * (1 - smooth(0.6, TRAIL_HALF_W + 0.5, distToPolyline(x, z, TRAIL).d));   // 林間小徑踩出的淺溝
   return h;
 }
+
+// ---------- 溪上的橋（2026-12 試玩回饋：溪的兩邊要有橋）【本計畫原創】 ----------
+// 碎石路過溪處的石拱橋（取代原本的涉水踏石）、西段（瞭望塔與狼穴之間）與東段（森林裡，往林間空地）兩座木板橋。
+// u＝沿橋方向（-L/2..L/2），v＝橫向；橋面高度兩端接地、中間拱起。heightAt／surfaceAt／植被避讓都用這裡。
+export const BRIDGE_LEN = 14;
+const BRIDGE_DEF = [
+  { id: 'road', x: 9, kind: 'stone', w: 5.4, rise: 0.75, name: '溪口石橋', alongRoad: true },
+  { id: 'west', x: -80, kind: 'wood', w: 2.4, rise: 0.5, name: '西段木橋' },
+  { id: 'east', x: 150, kind: 'wood', w: 2.4, rise: 0.5, name: '林中木橋' }
+];
+let BRIDGE_CACHE = null;
+function streamAtX(X) {
+  for (let i = 0; i < STREAM.length - 1; i++) {
+    const [ax, az] = STREAM[i], [bx, bz] = STREAM[i + 1];
+    if ((X - ax) * (X - bx) <= 0) { const t = (X - ax) / (bx - ax); return { x: X, z: az + (bz - az) * t, tx: bx - ax, tz: bz - az }; }
+  }
+  return null;
+}
+export function bridges() {
+  if (BRIDGE_CACHE) return BRIDGE_CACHE;
+  BRIDGE_CACHE = BRIDGE_DEF.map((d) => {
+    const s = streamAtX(d.x);
+    let ux, uz, cx = s.x, cz = s.z;
+    if (d.alongRoad) {
+      // 沿碎石路的方向，中心取路與溪的交點（路線最接近溪中心的點）
+      let best = null;
+      for (let i = 0; i < ROAD.length - 1; i++) {
+        const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1];
+        for (let k = 0; k <= 200; k++) { const t = k / 200, x = ax + (bx - ax) * t, z = az + (bz - az) * t, dd = distToPolyline(x, z, STREAM).d; if (!best || dd < best.d) best = { d: dd, x, z, tx: bx - ax, tz: bz - az }; }
+      }
+      cx = best.x; cz = best.z; const l = Math.hypot(best.tx, best.tz); ux = best.tx / l; uz = best.tz / l;
+    } else { const l = Math.hypot(s.tx, s.tz); ux = -s.tz / l; uz = s.tx / l; }
+    const L = BRIDGE_LEN, hA = groundHeight(cx - ux * L / 2, cz - uz * L / 2), hB = groundHeight(cx + ux * L / 2, cz + uz * L / 2);
+    // 水面在橋軸上的範圍（拱洞／橋墩位置用）
+    let w0 = 0, w1 = 0;
+    for (let u = -L / 2; u <= L / 2; u += 0.1) if (distToPolyline(cx + ux * u, cz + uz * u, STREAM).d < WATER_HALF_W + 0.2) { if (!w0) w0 = u; w1 = u; }
+    const water = rawHeight(cx, cz) - 0.5;
+    return { ...d, cx, cz, ux, uz, L, hA, hB, w0, w1, water };
+  });
+  return BRIDGE_CACHE;
+}
+/** 橋面高度（橋面頂）：兩端接地、中間拱起 rise。 */
+export function bridgeDeckY(b, u) { const s = (u + b.L / 2) / b.L; return b.hA + (b.hB - b.hA) * s + b.rise * Math.sin(Math.PI * Math.max(0, Math.min(1, s))) + 0.04; }
+/** 站在橋上嗎？是的話回傳 { b, u, v, y }（y＝橋面高度）。pad＞0 時用來讓植被、石頭避開。 */
+export function onBridge(x, z, pad = 0) {
+  for (const b of bridges()) {
+    const dx = x - b.cx, dz = z - b.cz, u = dx * b.ux + dz * b.uz, v = -dx * b.uz + dz * b.ux;
+    if (Math.abs(u) <= b.L / 2 + pad && Math.abs(v) <= b.w / 2 + pad) return { b, u, v, y: bridgeDeckY(b, u) };
+  }
+  return null;
+}

@@ -22,6 +22,7 @@ import { buildForest } from './forest.js';
 import { createAnimals } from './animals.js';
 import { buildCave } from './cave.js';
 import { buildPOI, TRADES } from './poi.js';
+import { buildBridges } from './bridges.js';
 import { createPacks } from './wolves.js';
 import { createCombatFx } from './combat.js';
 import { buildScenery } from './scenery.js';
@@ -174,6 +175,7 @@ const inCave = () => !!cave?.inside;
 /** 城牆外的安全帶（狼群不循跡、追到這裡就回巢）。 */
 const inTownSafe = (x, z) => x > TOWN.x0 - CHOSEN.townSafeM && x < TOWN.x1 + CHOSEN.townSafeM && z > TOWN.z0 - CHOSEN.townSafeM;
 // 第六階段：草原地標（poi.js）——第一守望者像、旅商驛站、半倒的瞭望塔、牧羊人小屋與走失的小羊
+const bridgesBuilt = BOSS_PAGE ? null : buildBridges(scene, { colliders: world.colliders });   // 溪上的三座橋（bridges.js）
 const poi = BOSS_PAGE ? null : buildPOI(scene, { colliders: world.colliders, boxes: world.boxes, uTime: uForestTime });
 let craftOpen = false;
 // 旅店「狼燈亭」（B1）：門、床（休息＝存檔＋回滿 HP）、寄物箱、布告板；走近出現 #actPrompt，按 E 互動
@@ -912,6 +914,12 @@ function drawMapOn(c, V) {
   c.fillStyle = 'rgba(70,62,54,0.95)'; c.fillRect(...rect(TOWN.x0, TOWN.z0, TOWN.x1, TOWN.z1)); c.strokeStyle = '#1e1a16'; c.lineWidth = 1.5 * k; c.strokeRect(...rect(TOWN.x0, TOWN.z0, TOWN.x1, TOWN.z1));   // 黑岩關
   line(STREAM, '#5fa9c4', WATER_W_MM * sc / mmScale); line(ROAD, '#b9b2a2', ROAD_W_MM * sc / mmScale);
   c.setLineDash([2 * k, 2 * k]); line(TRAIL, '#a08a64', 1.4 * k); c.setLineDash([]);   // 林間小徑
+  for (const b of bridgesBuilt?.list || []) {   // 橋：跨過溪的一段（石橋淺灰、木橋木色）
+    const hl = b.L / 2 - 2, hw = Math.max(b.w / 2, 1.4 / sc * k);
+    const q = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([u, v]) => to(b.cx + b.ux * u - b.uz * v, b.cz + b.uz * u + b.ux * v));
+    c.fillStyle = b.kind === 'stone' ? '#d8d2c4' : '#b08a5a'; c.strokeStyle = '#2a241c'; c.lineWidth = 0.8 * k;
+    c.beginPath(); q.forEach(([a, bb], i) => (i ? c.lineTo(a, bb) : c.moveTo(a, bb))); c.closePath(); c.fill(); c.stroke();
+  }
   { const [a0, b0] = to(POND[0], POND[1]); c.fillStyle = '#5fa9c4'; c.beginPath(); c.arc(a0, b0, 9 * sc + 0.5, 0, 7); c.fill(); }
   { const [a0, b0] = to(KILN[0], KILN[1]); c.fillStyle = '#e8d6a8'; c.fillRect(a0 - 2 * k, b0 - 2 * k, 4 * k, 4 * k); }
   OUTCROPS.forEach((o) => { const [a, b] = to(...o.pos); c.fillStyle = '#222'; c.beginPath(); c.arc(a, b, big ? o.r * sc * 0.6 : 3.4, 0, 7); c.fill(); });
@@ -942,6 +950,7 @@ function drawMapOn(c, V) {
     label(FOREST.x0 + 60, FOREST.z0 + 14, '針葉人狼森林', '#bfe0b0', 16, 0);
     label(GLADE.pos[0], GLADE.pos[1], '林間空地', '#d8f0c0', 12, 4);
     label(POND[0], POND[1], '水潭', '#bfe6f4', 12, -12);
+    for (const b of bridgesBuilt?.list || []) label(b.cx, b.cz, b.name, '#e8dcc0', 11, 14);
     label(KILN[0], KILN[1], '炭窯', '#e8d6a8', 12);
     label(OLD_TREE[0], OLD_TREE[1], '倒下的老杉', '#e8d6a8', 11);
     label(CAVE[0], CAVE[1], '狼王舊巢（洞口）', '#ffcf8a', 13, -12);
@@ -2058,7 +2067,7 @@ addEventListener('resize', () => {
 });
 
 // 測試／除錯掛鉤（只讀狀態，不改玩法）
-window.__f028 = { renderer, inn, hq, shops, forest, animals, cave, caveGo, poi, CRAFTSHOP: SHOP, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
+window.__f028 = { renderer, bridges: bridgesBuilt, inn, hq, shops, forest, animals, cave, caveGo, poi, CRAFTSHOP: SHOP, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 
 // ---------------- 進場：LINK START → 說明卡 → 出發 ----------------
 function showBriefing() { $('brief').classList.add('show'); }

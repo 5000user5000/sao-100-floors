@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { paintRock, weatherStone, needleTexture, barkTexture } from './paint.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
-import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine, FOREST, forestClear, POIS } from './world.js';
+import { heightAt, waterLevelAt, distToPolyline, noise2, MAP_HALF, ROAD, STREAM, GOAL, CAMP, OUTCROPS, MARKERS, WATER_HALF_W, TOWN, nearShrine, FOREST, forestClear, POIS, onBridge } from './world.js';
 
 function mulberry(seed) {
   let a = seed >>> 0;
@@ -299,7 +299,7 @@ export function buildScenery(scene, { colliders = [] } = {}) {
     const rocks = [];
     S.forEach((p, i) => {
       if (Math.abs(p.x) > MAP_HALF + 6) return;
-      if (Math.hypot(p.x - 8, p.z + 12) < 9) return;      // 涉水踏石附近留空
+      if (onBridge(p.x, p.z, 3)) return;                  // 橋下與兩側留空
       const n = rand() < 0.55 ? 1 : 2;
       for (let k = 0; k < n; k++) {
         const off = (rand() * 2 - 1) * (WATER_HALF_W - 0.6);

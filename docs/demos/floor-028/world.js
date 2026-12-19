@@ -8,8 +8,8 @@ import { buildTown } from './town.js';
 import { inHall, hallHeight } from './boss-hall.js';
 import { buildWindShrine, buildCairns, shrineLayout } from './shrine.js';
 
-import { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, POIS, LAMB_START, forestK, distToPolyline, smooth, rawHeight, groundHeight } from './terrain.js';
-export { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, POIS, LAMB_START, forestK, distToPolyline, groundHeight };
+import { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, POIS, LAMB_START, forestK, distToPolyline, smooth, rawHeight, groundHeight, onBridge, bridges, bridgeDeckY, BRIDGE_LEN } from './terrain.js';
+export { MAP_HALF, TOWN, ROAD, STREAM, ROAD_HALF_W, WATER_HALF_W, OUTCROPS, FOREST, POND, POND_LEVEL, GLADE, KILN, CAVE, OLD_TREE, TRAIL, TRAIL_HALF_W, POIS, LAMB_START, forestK, distToPolyline, groundHeight, onBridge, bridges, bridgeDeckY, BRIDGE_LEN };
 export const CAMP = [0, 98];          // 遺跡哨（南側出發點）
 export const GOAL = [-2, -112];       // 北側半倒石拱門（終點）
 // 風信祠【本計畫原創】：遺跡哨北方小丘上的主視覺地標（shrine.js），從出生點往北就看得到
@@ -36,6 +36,7 @@ let CAVE_SURF = null;
 export function setCaveSurface(fn) { CAVE_SURF = fn; }
 export function heightAt(x, z) {
   if (inHall(x, z)) return hallHeight(x, z);          // 狼王的大廳（地圖外的要塞塔內部）
+  const br = onBridge(x, z); if (br) return br.y;     // 溪上的橋：站在橋面上
   for (const L of LEVELS) { const h = L.heightAt(x, z); if (h != null) return h; }
   for (const p of PADS) {
     const d = Math.hypot(x - p.x, z - p.z);
@@ -62,6 +63,7 @@ export function forestClear(x, z, pad = 0) {
   if (Math.hypot(x - CAVE[0], z - CAVE[1]) < 16 + pad) return false;
   if (Math.abs(x - OLD_TREE[0]) < 13 + pad && Math.abs(z - OLD_TREE[1]) < 5 + pad) return false;
   if (z < -20 && distToPolyline(x, z, TRAIL).d < TRAIL_HALF_W + 0.6 + pad) return false;
+  if (onBridge(x, z, 3 + pad)) return false;          // 林中木橋與兩端的引道
   return true;
 }
 /** 水潭水面高度（terrain.js 的 POND_LEVEL）。 */
@@ -71,6 +73,7 @@ const inPond = (x, z) => Math.hypot(x - POND[0], z - POND[1]) < 9.2 && groundHei
 /** 'water' | 'gravel' | 'grass'（溪水優先：碎石路涉水處算溪水）。 */
 export function surfaceAt(x, z) {
   if (inTown(x, z) || inHall(x, z) || (CAVE_SURF && CAVE_SURF(x, z))) return 'gravel';   // 城內、大廳、洞穴的石地：不吸氣味（README §2）
+  if (onBridge(x, z)) return 'gravel';                // 橋面：石／木，不吸氣味、不算涉水
   if (distToPolyline(x, z, STREAM).d < WATER_HALF_W || (x > 190 && inPond(x, z))) return 'water';
   if (distToPolyline(x, z, ROAD).d < ROAD_HALF_W) return 'gravel';
   return 'grass';
@@ -257,14 +260,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     const water = new THREE.Mesh(g, mat);
     water.receiveShadow = true;
     scene.add(water);
-    // 涉水處的踏石
-    const stoneGeo = new THREE.DodecahedronGeometry(0.55, 0); stoneGeo.scale(1.2, 0.4, 1);
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6d6a63, roughness: 0.85, flatShading: true });
-    [[5.5, -8.2], [7.6, -10.6], [9.4, -12.9], [11.4, -15.1]].forEach(([x, z]) => {
-      const st = new THREE.Mesh(stoneGeo, stoneMat);
-      st.position.set(x, waterLevelAt(x, z) + 0.02, z); st.rotation.y = rand() * 6;
-      st.castShadow = st.receiveShadow = true; scene.add(st);
-    });
+    // （原本碎石路過溪處的涉水踏石，2026-12 改成石拱橋：bridges.js）
   }
 
   // --- 草（InstancedMesh；草浪著色器：順著遊戲內風向一波波推進，浪峰的葉尖反白） ---
