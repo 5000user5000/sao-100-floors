@@ -18,7 +18,9 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 /** 洞內空間的原點（地圖外，北邊 1400 m 是狼王大廳，這裡放在南邊 900 m）。洞內 +x＝往裡走。 */
 export const CAVE_O = Object.freeze({ x: 0, z: 900, y: -20 });
 // 節點：[x, z, 地面高, 洞室半徑（0＝只是通道轉折）, 穹頂高]
-const NODES = {
+// 2026-12 試玩回饋「洞穴寬度要大一點」：整體放大——位置 ×1.3、洞室半徑 ×1.35、穹頂 ×1.25、通道半徑 2.3 → 3.4 m
+const SP = 1.3, SR = 1.35, SH = 1.25;
+const NODES0 = {
   mouth: [0, 0, 0, 3.4, 4.2],
   bend: [14, 2, -3, 0, 0],
   fork: [27, 0, -5.5, 6.0, 7.5],
@@ -29,8 +31,11 @@ const NODES = {
   deepPass: [42, 1, -8, 0, 0],
   den: [57, -3, -10, 9.5, 8.5]
 };
+const NODES = Object.fromEntries(Object.entries(NODES0).map(([k, [x, z, y, r, h]]) => [k, [x * SP, z * SP, y, r * SR, h * SH]]));
 const LINKS = [['mouth', 'bend'], ['bend', 'fork'], ['fork', 'poolPass'], ['poolPass', 'pool'], ['fork', 'orePass'], ['orePass', 'ore'], ['fork', 'deepPass'], ['deepPass', 'den']];
-const TUBE_R = 2.3;
+const TUBE_R = 3.4;
+const TUBE_LIFT = 1.7;                // 通道斷面中心離地多高（越大越高）
+const WALL_MIN = 0.76;                // 雜訊推擠後牆面最近可到半徑的幾成（通道 1−0.16−0.08；洞室 1−0.18−0.05 ≈ 0.77）
 const W = (n) => [CAVE_O.x + NODES[n][0], CAVE_O.z + NODES[n][1]];
 const FY = (n) => CAVE_O.y + NODES[n][2];
 
@@ -56,18 +61,25 @@ export function caveFloor(x, z) {
   for (const r of rooms) if (Math.hypot(x - r.x, z - r.z) < r.r + 1) { const d = Math.hypot(x - r.x, z - r.z) - r.r * 0.75; if (d < bd) { bd = d; best = r.y; } }
   return best;
 }
-/** 走得到嗎（洞室圓內縮 0.9 m、通道膠囊半徑 1.5 m）。 */
+/** 走得到嗎（洞室圓內縮 1.1 m、通道膠囊半徑 TUBE_R − 1.1 m）。 */
 export function caveWalkable(x, z, pad = 0) {
   if (!inCaveBox(x, z)) return false;
-  for (const r of rooms) if (Math.hypot(x - r.x, z - r.z) < r.r - 0.9 - pad) return true;
-  for (const s of segs) if (segInfo(s, x, z).d < TUBE_R - 0.8 - pad) return true;
+  for (const r of rooms) if (Math.hypot(x - r.x, z - r.z) < r.r - 1.1 - pad) return true;
+  for (const s of segs) if (segInfo(s, x, z).d < TUBE_R - 1.1 - pad) return true;
   return false;
 }
-/** 頭頂離地多高（相機用）。 */
-function caveClear(x, z) {
-  let c = 2.6;
-  for (const r of rooms) { const d = Math.hypot(x - r.x, z - r.z) / r.r; if (d < 1) c = Math.max(c, r.h * Math.sqrt(1 - d * d) * 0.85); }
-  return c;
+/** 相機位置安全嗎：在某個洞室的穹頂內，或某條通道的管壁內（都用最窄的牆面再內縮 0.5 m）。 */
+function camInside(x, y, z) {
+  if (!inCaveBox(x, z)) return false;
+  for (const r of rooms) {
+    const R = r.r * WALL_MIN - 0.5, d = Math.hypot(x - r.x, z - r.z);
+    if (d < R && y > r.y + 0.3 && y < r.y + r.h * WALL_MIN * Math.sqrt(Math.max(0, 1 - (d / (r.r * WALL_MIN)) ** 2)) - 0.4) return true;
+  }
+  for (const s of segs) {
+    const { t, d } = segInfo(s, x, z), R = TUBE_R * WALL_MIN - 0.5;
+    if (d < R) { const f = segFloor(s, t), top = f + TUBE_LIFT + 1.1 * Math.sqrt(R * R - d * d); if (y > f + 0.3 && y < top - 0.2) return true; }
+  }
+  return false;
 }
 
 // ---------------- 貼圖 ----------------
@@ -111,7 +123,7 @@ function domeGeo(room, rand, holes) {
   const q = out.attributes.position, keep = [];
   for (let i = 0; i < q.count; i += 3) {
     const cx = (q.getX(i) + q.getX(i + 1) + q.getX(i + 2)) / 3 + room.x, cy = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2)) / 3, cz = (q.getZ(i) + q.getZ(i + 1) + q.getZ(i + 2)) / 3 + room.z;
-    if (cy > 0.05 && holes.some((s) => { const { t, d } = segInfo(s, cx, cz); return t > 0.02 && t < 0.98 && d < TUBE_R * 0.95 && cy < TUBE_R * 2.4 && Math.hypot(cx - room.x, cz - room.z) > room.r * 0.55; })) continue;   // 牆上挖洞，地面留著
+    if (cy > 0.05 && holes.some((s) => { const { t, d } = segInfo(s, cx, cz); return t > 0.02 && t < 0.98 && d < TUBE_R * 0.95 && cy < TUBE_R * 1.1 + TUBE_LIFT + 0.6 && Math.hypot(cx - room.x, cz - room.z) > room.r * 0.55; })) continue;   // 牆上挖洞，地面留著
     keep.push(i);
   }
   const pos = new Float32Array(keep.length * 9);
@@ -131,7 +143,7 @@ function tubeGeo(s, rand) {
     for (let i = 0; i <= RS; i++) {
       const a = (i / RS) * Math.PI * 2, n = 1 + 0.16 * Math.sin(a * 3 + t * 9 + o) + 0.08 * Math.sin(a * 7 - t * 17);
       const r = TUBE_R * n;
-      let y = Math.sin(a) * r * 1.1 + 1.25;
+      let y = Math.sin(a) * r * 1.1 + TUBE_LIFT;
       if (y < 0) y = y * 0.15 - 0.04;
       pos.push(cx + nx * Math.cos(a) * r, fy + y, cz + nz * Math.cos(a) * r);
     }
@@ -380,14 +392,15 @@ export function buildCave(scene, { colliders = [], uTime = { value: 0 } } = {}) 
     clamp(x, z, ox, oz) {
       if (caveWalkable(x, z)) return [x, z];
       let best = [ox, oz], bd = 1e9;
-      for (const r of rooms) { const R = r.r - 0.95, dx = x - r.x, dz = z - r.z, d = Math.hypot(dx, dz) || 1, q = [r.x + dx / d * R, r.z + dz / d * R], e = Math.hypot(q[0] - x, q[1] - z); if (e < bd) { bd = e; best = q; } }
-      for (const s of segs) { const { t } = segInfo(s, x, z), px = s.ax + (s.bx - s.ax) * t, pz = s.az + (s.bz - s.az) * t, dx = x - px, dz = z - pz, d = Math.hypot(dx, dz) || 1, R = TUBE_R - 0.85, q = [px + dx / d * Math.min(d, R), pz + dz / d * Math.min(d, R)], e = Math.hypot(q[0] - x, q[1] - z); if (e < bd) { bd = e; best = q; } }
+      for (const r of rooms) { const R = r.r - 1.15, dx = x - r.x, dz = z - r.z, d = Math.hypot(dx, dz) || 1, q = [r.x + dx / d * R, r.z + dz / d * R], e = Math.hypot(q[0] - x, q[1] - z); if (e < bd) { bd = e; best = q; } }
+      for (const s of segs) { const { t } = segInfo(s, x, z), px = s.ax + (s.bx - s.ax) * t, pz = s.az + (s.bz - s.az) * t, dx = x - px, dz = z - pz, d = Math.hypot(dx, dz) || 1, R = TUBE_R - 1.15, q = [px + dx / d * Math.min(d, R), pz + dz / d * Math.min(d, R)], e = Math.hypot(q[0] - x, q[1] - z); if (e < bd) { bd = e; best = q; } }
       return bd < 1.5 && caveWalkable(best[0], best[1]) ? best : [ox, oz];
     },
     /** 相機：從頭部往相機方向退，退到牆或頂之前停下。 */
     camClamp(px, py, pz, cx, cy, cz) {
+      // 相機必須在「雜訊推擠後最窄的牆」之內再留 0.5 m（近裁面與鏡頭寬度），否則會看穿岩壁、看到洞外
       let k = 1;
-      for (let i = 0; i < 12; i++) { const x = px + (cx - px) * k, z = pz + (cz - pz) * k, y = py + (cy - py) * k; const f = caveFloor(x, z); if (caveWalkable(x, z, -0.6) && f != null && y < f + caveClear(x, z) - 0.3) break; k *= 0.82; }
+      for (let i = 0; i < 16; i++) { const x = px + (cx - px) * k, z = pz + (cz - pz) * k, y = py + (cy - py) * k; if (camInside(x, y, z)) break; k *= 0.85; }
       return [px + (cx - px) * k, py + (cy - py) * k, pz + (cz - pz) * k];
     },
     update(t, ctx) {
