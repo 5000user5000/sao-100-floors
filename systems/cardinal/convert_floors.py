@@ -1739,19 +1739,29 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
             errors.append(f"{SOURCE_CONTRACT} {rel}: prerequisites must be a list of text")
 
     rule_flags: list[str] = []
+    rules_out: dict = {}
     if "flag_rules" in meta:
         rule_flags = _validate_flag_rules(meta["flag_rules"], rel, errors)
         if isinstance(meta["flag_rules"], dict):
-            out_meta["flag_rules"] = meta["flag_rules"]
+            rules_out = dict(meta["flag_rules"])
+            out_meta["flag_rules"] = rules_out
 
     flags: list[str] = []
     if "world_flags_set" in meta:
         raw_flags = meta.get("world_flags_set")
         if isinstance(raw_flags, dict):
-            errors.append(f"{SOURCE_CONTRACT} {rel}: world_flags_set must be a list of flag names; "
-                          "mappings are not accepted (a false or conditional value cannot become a true declaration)")
+            for name, value in raw_flags.items():
+                if not isinstance(name, str) or not is_seed_name(name):
+                    errors.append(f"{SOURCE_CONTRACT} {rel}: world_flags_set key {name!r} is not a valid flag name")
+                elif value is not True:
+                    errors.append(f"{SOURCE_CONTRACT} {rel}: world_flags_set.{name} must be true; "
+                                  "mappings are not accepted when a value is false or non-boolean "
+                                  "(such a value cannot become a true declaration)")
+                else:
+                    flags.append(name)
         elif not isinstance(raw_flags, list):
-            errors.append(f"{SOURCE_CONTRACT} {rel}: world_flags_set must be a list of flag names")
+            errors.append(f"{SOURCE_CONTRACT} {rel}: world_flags_set must be a list of flag names "
+                          "or a mapping of flag name to true")
         else:
             for i, item in enumerate(raw_flags):
                 if not isinstance(item, str):
@@ -1764,7 +1774,13 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
 
     structured_flags = set(flags) | set(rule_flags)
     body_flags = set(FLAG_SET.findall(body))       # raw text: no comment or Markdown context is stripped
-    if structured_flags:
+    if structured_flags and not body_flags:
+        # Structured-only declaration: declare each world_flags_set flag through the Seed flag_rules table without
+        # touching the body. Existing rules win; adding a missing key with {} is Seed's "key declares the flag".
+        for flag in flags:
+            rules_out.setdefault(flag, {})
+        out_meta["flag_rules"] = rules_out
+    elif structured_flags:
         if body_flags != structured_flags:
             extra = sorted(body_flags - structured_flags)
             missing = sorted(structured_flags - body_flags)

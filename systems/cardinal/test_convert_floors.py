@@ -2167,8 +2167,9 @@ class TestRound12RawPolicy(Base):
         (self.floors / "floor-001" / "extra.txt").write_text("new content\n", encoding="utf-8")
         return digest(self.out)
 
-    def test_quest_raw_body_flags_must_equal_structured_set(self):
-        missing = QUEST_SRC.replace("\nworld_flag.flag_test_done = true\n", "\n")
+    def test_quest_raw_body_flags_must_match_structured_set(self):
+        missing = QUEST_SRC.replace('world_flags_set:\n  - "flag_test_done"\n',
+                                    'world_flags_set:\n  - "flag_test_done"\n  - "flag_extra"\n')
         extra = QUEST_SRC.replace("world_flag.flag_test_done = true",
                                   "world_flag.flag_test_done = true\nworld_flag.flag_extra = true")
         for name, quest in (("missing", missing), ("extra", extra)):
@@ -2363,6 +2364,62 @@ class TestRound12RawPolicy(Base):
                 code, text = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
                 self.assertEqual(code, 1, text)
                 self.assertIn(f"{folder}/notes.md: a directory with a .md name", text)
+                self.assertFalse((root / "out").exists())
+
+
+class TestRound13StructuredOnlyFlags(Base):
+    _load = TestSdkLoad._load
+
+    @staticmethod
+    def _without_body_assignment():
+        return QUEST_SRC.replace("\nworld_flag.flag_test_done = true\n", "\n")
+
+    @NEEDS_SDK
+    def test_structured_only_quest_is_accepted_and_seed_flags_match(self):
+        write_floor(self.floors, extra={"quests/quest-test.md": self._without_body_assignment()})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out),
+                         "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 0, text)
+        meta, body = quest_of(self.out / "zones/floor-001/quests/quest-test.md")
+        self.assertEqual(meta["flag_rules"], {"flag_test_done": {}})
+        self.assertNotIn("world_flag.flag_test_done", body)
+        zone, world, _ = self._load(self.out)
+        self.assertEqual({f for quest in zone.quests for f in quest.flags}, {"flag_test_done"})
+        self.assertIn("flag_test_done", world.allowed_flags)
+
+    def test_structured_only_merges_existing_flag_rules_without_overwriting(self):
+        quest = self._without_body_assignment().replace(
+            'world_flags_set:\n  - "flag_test_done"\n',
+            'world_flags_set:\n  - "flag_test_done"\n  - "flag_extra"\n'
+            'flag_rules:\n  flag_extra: {requires_flags: [flag_test_done]}\n')
+        write_floor(self.floors, extra={"quests/quest-test.md": quest})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        meta, body = quest_of(self.out / "zones/floor-001/quests/quest-test.md")
+        self.assertEqual(meta["flag_rules"], {"flag_extra": {"requires_flags": ["flag_test_done"]},
+                                              "flag_test_done": {}})
+        self.assertNotIn("world_flag.flag_test_done", body)
+
+    def test_world_flags_set_true_mapping_is_accepted_false_or_non_boolean_refused(self):
+        base = self._without_body_assignment()
+        good = base.replace('world_flags_set:\n  - "flag_test_done"\n',
+                            'world_flags_set:\n  flag_test_done: true\n')
+        write_floor(self.floors, extra={"quests/quest-test.md": good})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        meta, body = quest_of(self.out / "zones/floor-001/quests/quest-test.md")
+        self.assertEqual(meta["flag_rules"], {"flag_test_done": {}})
+        self.assertNotIn("world_flag.flag_test_done", body)
+        for name, value in (("false", "false"), ("text", '"yes"')):
+            with self.subTest(value=name):
+                root = self.root / f"flag-mapping-{name}"
+                floors = make_repo(root / "repo")
+                quest = base.replace('world_flags_set:\n  - "flag_test_done"\n',
+                                     f'world_flags_set:\n  flag_test_done: {value}\n')
+                write_floor(floors, extra={"quests/quest-test.md": quest})
+                c, t = run("--floors", str(floors), "--out", str(root / "out"), "--no-audit")
+                self.assertEqual(c, 1, t)
+                self.assertIn("must be true", t)
                 self.assertFalse((root / "out").exists())
 
 
