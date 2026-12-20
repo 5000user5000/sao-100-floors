@@ -124,6 +124,8 @@ export function placeBuildings(scene, gl, collider) {
     bridges.push({ x, y, h: heightAt(x, y) - 0.1 });
     put('bridge', x, y, yawTo(pa.x - lk.x, pa.y - lk.y), { h: heightAt(x, y) - 0.1 });
   }
+  // 目標卡 corridor P0：兩側水槽的亮青色壓到石沿以下（只改橋的水材質一份）
+  { const done = new Set(); for (const b of placed) if (b.kind === 'bridge') b.g.traverse((o) => { if (o.isMesh && o.material?.name === 'bld85_water' && !done.has(o.material)) { done.add(o.material); o.material.color.multiplyScalar(0.55); o.material.color.offsetHSL(0, -0.25, 0); } }); }
   let portal = null;
   gate.traverse((o) => { if (o.isMesh && /Portal/.test(o.name)) portal = o; });
   if (portal) { portal.material = portal.material.clone(); portal.material.transparent = true; portal.material.depthWrite = false; }

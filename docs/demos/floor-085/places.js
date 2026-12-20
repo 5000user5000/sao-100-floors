@@ -2,7 +2,7 @@
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist } from './data.js';
 import { Kit, G, roofGeo, arch } from './kit.js';
-import { worldMaterial, addCameraCut } from './dress.js';
+import { worldMaterial, addCameraCut, GRASS_HOLES } from './dress.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const H = (x, y) => heightAt(x, y);
@@ -48,6 +48,7 @@ export function buildZones(scene, col) {
     const q = ROUTE[i + 1] || p;
     const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1;
     stake(k, p.x - (dy / L) * 3.6, p.y + (dx / L) * 3.6);
+    GRASS_HOLES.push([p.x - (dy / L) * 3.6, p.y + (dx / L) * 3.6, 1.8]); // 目標卡 maze P0：路樁周圍草壓低
   }
   // 霧林道：倒木與苔石
   const s = node('shroud');

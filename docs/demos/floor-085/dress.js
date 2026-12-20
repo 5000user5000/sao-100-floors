@@ -389,6 +389,7 @@ vGW = transformed.xz;`);
       if (Math.hypot(x, y) < 24.5 || caveDist(x, y) < 18 || signedDist(x, y, RIDGE) < -2) continue;
       const rt = routeDist(x, y);
       if (rt < 2.6 && r() < 0.92) continue;
+      if (rt < 3.6 && y > 960 && y < 1130 && r() < 0.95) continue; // 目標卡 corridor P0：橋頭石徑不長草
       // 目標卡 shroud P1：霧林道路心草更少，植被收回路肩、成簇
       if (x < -120 && x > -300 && y > 140 && y < 320) { if (rt < 6 && r() < 0.9) continue; if (Math.sin(x * 0.19 + Math.cos(y * 0.13) * 2) * Math.cos(y * 0.17) < -0.15 && r() < 0.8) continue; }
       if (GRASS_HOLES.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr) && r() < 0.85) continue;

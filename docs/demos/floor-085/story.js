@@ -1,5 +1,6 @@
 // 第 85 層劇情：NPC、互動點、對話框（下一句／跳過）、選擇、任務追蹤與目標標記、水流機關房的導板與石脊。
 import * as T from '../floor-041/three.module.min.js';
+import { blobShadow } from './kit.js';
 import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
 import { NODES, heightAt } from './data.js';
 import { NPCS, FOLK, SPOTS, STEPS, SLUICE, onRidge } from './quest.js';
@@ -101,15 +102,16 @@ export class Story {
     side.position.set(0, 0.2, -halfW - 1.6);
     g.add(bed, water, ridge, side);
     // 導板與拉桿
-    const plate = new T.Mesh(new T.BoxGeometry(2.6, 1.8, 0.25), new T.MeshLambertMaterial({ color: '#c8b27a' }));
+    const plate = new T.Mesh(new T.BoxGeometry(2.6, 1.8, 0.25), new T.MeshLambertMaterial({ color: '#b98a4c' })); // 目標卡 sluice：導板與拉桿共用銅色
     plate.position.set(SPOTS.plate.x, heightAt(SPOTS.plate.x, SPOTS.plate.y) + 0.9, -SPOTS.plate.y);
     const lever = new T.Group(), lh = heightAt(SPOTS.lever.x, SPOTS.lever.y);
     const base = new T.Mesh(new T.BoxGeometry(0.8, 0.5, 0.8), new T.MeshLambertMaterial({ color: '#6e6a62' }));
-    const arm = new T.Mesh(new T.CylinderGeometry(0.12, 0.12, 2.2, 6), new T.MeshLambertMaterial({ color: '#5a4a3c' })); arm.position.y = 1.1;
+    const arm = new T.Mesh(new T.CylinderGeometry(0.12, 0.12, 2.2, 6), new T.MeshLambertMaterial({ color: '#b98a4c' })); arm.position.y = 1.1;
     const knob = new T.Mesh(new T.IcosahedronGeometry(0.3), new T.MeshBasicMaterial({ color: '#ffd080' })); knob.position.y = 2.2;
     const armG = new T.Group(); armG.add(arm, knob); armG.position.y = 0.25; lever.add(base, armG);
     lever.position.set(SPOTS.lever.x, lh, -SPOTS.lever.y);
     this.scene.add(plate, lever);
+    lever.add(blobShadow(2.2)); { const pb = blobShadow(3.4); pb.position.set(SPOTS.plate.x, heightAt(SPOTS.plate.x, SPOTS.plate.y) + 0.22, -SPOTS.plate.y); this.scene.add(pb); }
     this.sl = { water, ridge, plate, armG };
     // 碰撞：未退水時整條主槽擋路；退水後只留石脊
     const C = this.collider;

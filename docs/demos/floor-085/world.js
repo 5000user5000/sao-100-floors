@@ -207,7 +207,7 @@ const flies = (() => {
 const zones = buildZones(scene, collider);
 const cave = buildCave(scene, collider, env.ground);
 const foes = new Foes(scene, gl, collider, lowSpec);
-for (const f of foes.list) if (f.kind === 'mushroom') GRASS_HOLES.push([f.hx, f.hy, 3.2]);
+for (const f of foes.list) if (f.kind === 'mushroom' || f.kind === 'treefolk') GRASS_HOLES.push([f.hx, f.hy, f.kind === 'treefolk' ? 4 : 3.2]); // maze/shroud：樹人腳下也壓草
 const boss = new Boss(scene, gl, collider);
 // 雙面透明材質預設會分背面、正面兩次繪製；卡片類不需要，改單次（城鎮街景省下十餘次繪製呼叫）
 scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.side === T.DoubleSide && m.transparent) m.forceSinglePass = true; });
