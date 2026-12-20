@@ -352,6 +352,8 @@ vGW = transformed.xz;`);
       if (Math.hypot(x, y) < 24.5 || caveDist(x, y) < 18 || signedDist(x, y, RIDGE) < -2) continue;
       const rt = routeDist(x, y);
       if (rt < 2.6 && r() < 0.92) continue;
+      // 目標卡 shroud P1：霧林道路心草更少，植被收回路肩、成簇
+      if (x < -120 && x > -300 && y > 140 && y < 320) { if (rt < 6 && r() < 0.9) continue; if (Math.sin(x * 0.19 + Math.cos(y * 0.13) * 2) * Math.cos(y * 0.17) < -0.15 && r() < 0.8) continue; }
       if (this.collider.blocked(x, y, 0.3)) continue;
       const ld = signedDist(x, y, LAKE);
       const { node } = nearestNode(x, y);
@@ -538,7 +540,7 @@ void main(){
   c += sp * mix(vec3(1.0,0.95,0.8), vec3(0.5,0.85,1.0), uNight) * 1.2;
   // 夜晚月光碎影：波紋法線打散成一道光帶
   float mg = pow(max(dot(reflect(-uMoon, n), v), 0.0), 48.0);
-  c += uNight * (mg * 0.5 * (0.5 + 0.5 * sin(p.x * 3.1 + p.y * 2.3 + uTime * 2.0)) + pow(max(dot(reflect(-uMoon, n), v), 0.0), 6.0) * 0.05) * vec3(0.75, 0.88, 1.0);
+  c += uNight * (mg * 0.3 * (0.5 + 0.5 * sin(p.x * 3.1 + p.y * 2.3 + uTime * 2.0)) + pow(max(dot(reflect(-uMoon, n), v), 0.0), 6.0) * 0.05) * vec3(0.75, 0.88, 1.0);
   float edge = 1.0 - smoothstep(0.0, 0.6, vD);
   c = mix(c, vec3(0.85,0.95,0.92), edge * 0.25 * (1.0 - uNight));
   gl_FragColor = vec4(c, mix(0.82, 0.96, k));

@@ -58,7 +58,12 @@ function gridMesh(ox, oy, step, nx, ny, keep, hole) {
     const wg = Math.max(0, 1 - dirt - flag - sand - rock);
     c.lerp(new T.Color(1, 1, 1), 1 - wg);
     // 霧林道：泥地偏深褐、濕
-    if (node.id === 'shroud') c.lerp(new T.Color(0.27, 0.24, 0.25), dirt * 0.95);
+    if (node.id === 'shroud') {
+      c.lerp(new T.Color(0.27, 0.24, 0.25), dirt * 0.95);
+      // 目標卡 shroud P1：泥地疊暖色斑光，打破整片灰褐
+      const sun = Math.max(0, Math.sin(x * 0.13 + Math.cos(y * 0.09) * 2.0) * Math.sin(y * 0.11 + Math.cos(x * 0.07) * 1.7));
+      c.lerp(new T.Color(0.62, 0.44, 0.26), dirt * Math.min(1, sun * 2.0) * 0.8);
+    }
     col.push(c.r, c.g, c.b);
     spl.push(dirt, flag, sand, rock);
   }
@@ -140,8 +145,8 @@ export function buildMist(scene) {
     const x = p.x + (r() - 0.5) * 60 + 25, y = p.y + (r() - 0.5) * 60;
     if (signedDist(x, y, LAKE) > 0) continue;
     const sp = new T.Sprite(lm);
-    sp.position.set(x, WATER_LEVEL + 2.5, -y);
-    sp.scale.set(60, 14, 1);
+    sp.position.set(x, WATER_LEVEL + 1.6, -y);
+    sp.scale.set(70, 10, 1);
     group.add(sp);
   }
   group.name = 'mist';
@@ -154,7 +159,9 @@ export function buildLanternFlowers(scene, lowSpec) {
   const stem = painted(new T.CylinderGeometry(0.5, 0.5, 1, 3, 1, true).scale(0.05, 0.9, 0.05).translate(0, 0.45, 0), '#3b6a4a');
   const bell = painted(new T.ConeGeometry(0.26, 0.4, 6, 1, true).rotateX(Math.PI).translate(0, 0.86, 0.08), '#ffffff');
   const geo = merge([stem, bell]);
-  const spots = lanternSpots(lowSpec ? 380 : 900);
+  // 目標卡 lake-night P0：燈花依疏密分簇（低頻雜訊門檻），簇間留出通往水邊的空隙
+  const clump = (x, y) => Math.sin(x * 0.11 + Math.sin(y * 0.07) * 1.6) * Math.cos(y * 0.09 - Math.sin(x * 0.05) * 1.3);
+  const spots = lanternSpots(lowSpec ? 460 : 1100).filter((p) => clump(p.x, p.y) > -0.25).slice(0, lowSpec ? 380 : 900);
   // 霧林道路旁的藍花
   const r = rng(77);
   for (let i = 0; i < (lowSpec ? 70 : 140); i++) {
@@ -193,12 +200,17 @@ export function buildLanternFlowers(scene, lowSpec) {
   spots.forEach((p, i) => {
     if (signedDist(p.x, p.y, LAKE) > 6) return;
     const y = hp[i * 3 + 1];
-    for (let k = 1; k <= 3; k++) { rp.push(hp[i * 3], 2 * WATER_LEVEL - y + 0.3 * k, hp[i * 3 + 2]); rc.push(hc[i * 3] * (1 - k * 0.2), hc[i * 3 + 1] * (1 - k * 0.2), hc[i * 3 + 2] * (1 - k * 0.2)); }
+    // P1：倒影沿水面縱向排成一串，越遠越淡
+    for (let k = 1; k <= 5; k++) { const f = 1 - k * 0.15; rp.push(hp[i * 3], 2 * WATER_LEVEL - y + 0.45 * k, hp[i * 3 + 2]); rc.push(hc[i * 3] * f, hc[i * 3 + 1] * f, hc[i * 3 + 2] * f); }
   });
   const rg = new T.BufferGeometry();
   rg.setAttribute('position', new T.Float32BufferAttribute(rp.map((v, i) => (i % 3 === 1 ? Math.max(v, WATER_LEVEL - 2.5) : v)), 3));
   rg.setAttribute('color', new T.Float32BufferAttribute(rc, 3));
-  const reflect = new T.Points(rg, new T.PointsMaterial({ size: 1.4, map: glowTexture(), vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+  const rm = new T.PointsMaterial({ size: 1.4, map: glowTexture(), vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
+  // P1：用水波相位打散亮度（點大小隨時間與位置起伏）
+  rm.userData.t = { value: 0 };
+  rm.onBeforeCompile = (sh) => { sh.uniforms.uT = rm.userData.t; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('gl_PointSize = size;', 'gl_PointSize = size * (0.55 + 0.45 * sin(uT * 1.8 + position.x * 0.9 + position.z * 0.7 + position.y * 5.0));'); };
+  const reflect = new T.Points(rg, rm);
   reflect.name = 'lantern-reflections'; reflect.renderOrder = 2;
   scene.add(reflect);
   return { mesh: im, halos, reflect, count: spots.length, spots };

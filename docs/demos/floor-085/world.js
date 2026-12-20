@@ -6,7 +6,7 @@ import { PLAYER } from './combat.js';
 import { createWallet, createVendorShop, ShopUI } from './shop.js';
 import { Life } from './life.js';
 import * as T from '../floor-041/three.module.min.js';
-import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL } from './data.js';
+import { NODES, ZONE_RADIUS, heightAt, nearestNode, walkable, WATER_LEVEL, LAKE, signedDist } from './data.js';
 import { CAVE_BOX, buildTerrain, buildRoute, buildMist, buildLanternFlowers } from './nature.js';
 import { loadEnv, terrainMaterial, worldMaterial, addCameraCut, cutUniforms, Trees, Grass, buildProps, buildTunnel, buildWater, LampLights } from './dress.js';
 import { glowTexture } from './kit.js';
@@ -52,7 +52,7 @@ scene.fog = new T.Fog('#cfe2ee', 110, FAR);
 
 const hemi = new T.HemisphereLight('#d8ecff', '#6e7a40', 1.25);
 const sun = new T.DirectionalLight('#ffeccc', 2.9);
-const fogShroud = new T.Color('#8a9cad');
+const fogShroud = new T.Color('#9fb3c4'); // 目標卡 shroud P0：偏灰藍、較亮，遠松逐層變淡
 const SUN_DIR = new T.Vector3(-0.45, 0.75, 0.3).normalize();
 sun.position.copy(SUN_DIR).multiplyScalar(300);
 if (!lowSpec) {
@@ -148,7 +148,8 @@ const flowers = buildLanternFlowers(scene, lowSpec);
 // 湖畔夜晚螢火：岸邊低空漂浮的月光色光點（一組 Points，頂點著色器飄動，HDR 色供泛光）
 const flies = (() => {
   const pts = [], r = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4242);
-  for (const p of flowers.spots || []) if (r() < 0.25) pts.push(new T.Vector3(p.x + (r() - 0.5) * 8, heightAt(p.x, p.y) + 0.6 + r() * 2.2, -p.y + (r() - 0.5) * 8));
+  // 目標卡 lake-night P1：螢火集中在近岸草尖上方（離湖岸 14 公尺內、離地 0.4–1.6 公尺）
+  for (const p of flowers.spots || []) { const ld = signedDist(p.x, p.y, LAKE); if (ld > 0 && ld < 14 && r() < 0.55) pts.push(new T.Vector3(p.x + (r() - 0.5) * 5, heightAt(p.x, p.y) + 0.4 + r() * 1.2, -p.y + (r() - 0.5) * 5)); }
   if (!pts.length) for (let i = 0; i < 180; i++) { const x = NODES[4].x + (r() - 0.5) * 120, y = NODES[4].y + (r() - 0.5) * 120; pts.push(new T.Vector3(x, Math.max(heightAt(x, y), WATER_LEVEL) + 0.6 + r() * 2.2, -y)); }
   const m = new T.PointsMaterial({ size: 0.9, map: glowTexture(), color: new T.Color('#cfe8ff').multiplyScalar(3), transparent: true, depthWrite: false, blending: T.AdditiveBlending });
   m.userData.t = { value: 0 };
@@ -166,6 +167,7 @@ const buildMs = performance.now() - t0;
 
 // 玩家：簡化人形（黑色長外套＋背劍）
 const player = new T.Group();
+const playerRim = { value: 0 };
 {
   // 身體各部位合併為單一頂點色網格（省繪製呼叫）
   const kit = new Kit();
@@ -173,7 +175,11 @@ const player = new T.Group();
   kit.add(new T.SphereGeometry(0.24, 12, 8), '#f0d2b8', 0, 1.75, 0);
   kit.add(new T.SphereGeometry(0.26, 12, 8, 0, 6.3, 0, 1.7), '#1b1b22', 0, 1.8, 0);
   kit.add(new T.ConeGeometry(0.46, 0.7, 8, 1, true), '#23262e', 0, 0.55, 0);
-  const body = kit.mesh(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+  const bodyMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  // 目標卡 lake-night P0：夜晚肩線冷色亮邊（Fresnel 加在自發光）
+  bodyMat.userData.rim = playerRim;
+  bodyMat.onBeforeCompile = (sh) => { sh.uniforms.uRim = bodyMat.userData.rim; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uRim;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat fr = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 4.0) * smoothstep(0.0, 0.6, normalize(vNormal).y + 0.3);\ntotalEmissiveRadiance += vec3(0.35, 0.6, 1.0) * fr * uRim;'); };
+  const body = kit.mesh(bodyMat);
   // 劍掛在右肩樞紐，揮劍時轉動樞紐；rig 供迴旋與翻滾
   const sword = new T.Mesh(new T.BoxGeometry(0.06, 1.1, 0.14), new T.MeshLambertMaterial({ color: '#cfd8e6' }));
   sword.position.set(0, 0.62, 0);
@@ -283,9 +289,10 @@ function setNight(on) {
   document.body.classList.toggle('night', on);
   document.getElementById('nightbtn').setAttribute('aria-pressed', String(on));
   if (on) {
-    scene.fog.color.set('#132845'); scene.fog.near = 30; scene.fog.far = FAR * 0.7;
-    hemi.color.set('#7f98dc'); hemi.groundColor.set('#1d3548'); hemi.intensity = 1.0; sun.color.set('#9fb8ff'); sun.intensity = 0.45;
-    flowers.halos.material.opacity = 0.85; flowers.halos.material.size = 3.0; flowers.reflect.material.opacity = 0.6; mist.lakeMat.opacity = 0.3;
+    // 目標卡 lake-night P0：遠林沉進夜霧、岸邊草地偏藍綠
+    scene.fog.color.set('#122a44'); scene.fog.near = 22; scene.fog.far = FAR * 0.5;
+    hemi.color.set('#78a6d2'); hemi.groundColor.set('#1c4a48'); hemi.intensity = 1.0; sun.color.set('#9fb8ff'); sun.intensity = 0.45;
+    flowers.halos.material.opacity = 0.85; flowers.halos.material.size = 3.0; flowers.reflect.material.opacity = 0.6; mist.lakeMat.opacity = 0.4;
   } else {
     scene.fog.color.set('#cfe2ee'); scene.fog.near = 110; scene.fog.far = FAR;
     hemi.color.set('#d8ecff'); hemi.groundColor.set('#6e7a40'); hemi.intensity = 1.25; sun.color.set('#ffeccc'); sun.intensity = 2.9;
@@ -295,6 +302,7 @@ function setNight(on) {
   moon.visible = on;
   water.userData.uni.uNight.value = on ? 1 : 0; water.userData.uni.uSky.value.set(on ? '#1d3b66' : '#bfe0f2');
   lamps.night = on;
+  playerRim.value = on ? 0.7 : 0;
 }
 setNight(params.get('night') === '1');
 document.getElementById('nightbtn').onclick = () => setNight(!state.night);
@@ -460,13 +468,14 @@ function frame() {
   water.userData.uni.uMoon.value.set(240, 320, -420).normalize();
   moonStreak.visible = state.night && water.visible && Math.hypot(state.x - NODES[4].x, state.y - NODES[4].y) < 240;
   if (moonStreak.visible) { moonStreak.position.set(camera.position.x, WATER_LEVEL + 0.05, camera.position.z); moonStreak.rotation.y = Math.atan2(-240, 420); moonStreak.material.map.offset.y = (t * 0.05) % 1; }
-  flies.visible = state.night && Math.hypot(state.x - NODES[4].x, state.y - NODES[4].y) < 220; flies.material.userData.t.value = t;
+  flies.visible = state.night && Math.hypot(state.x - NODES[4].x, state.y - NODES[4].y) < 220; flies.material.userData.t.value = t; flowers.reflect.material.userData.t.value = t;
   // 森林分塊與石窟細網格距離剔除
   { const pc = terrain.children[0]; pc.geometry.boundingSphere || pc.geometry.computeBoundingSphere(); const bs = pc.geometry.boundingSphere; pc.visible = bs.center.distanceTo(camera.position) - bs.radius < scene.fog.far; }
   for (const b of blds.placed) b.g.visible = Math.hypot(b.x - camera.position.x, -b.y - camera.position.z) < scene.fog.far + 15;
   trees.update(camera, scene.fog.far);
   // 霧團逐一繪製（每團一次呼叫）：只畫 180 公尺內，城鎮街景不再算到霧林道的 40 多團
-  for (const sp of mist.group.children) sp.visible = sp.position.distanceTo(camera.position) < Math.min(scene.fog.far * 0.9, 180);
+  // 目標卡 shroud P0：近處霧團（22 公尺內）不擋樹人與玩家
+  for (const sp of mist.group.children) { const d = sp.position.distanceTo(camera.position); sp.visible = d < Math.min(scene.fog.far * 0.9, 180) && (state.night || d > 22); }
   grass.update(camera.position, t);
   water.userData.uni.uTime.value = t;
   for (const p of pieces) { const on = Math.hypot(state.x - p.at[0], state.y - p.at[1]) < p.r; for (const m of p.list) m.visible = on; }
@@ -498,7 +507,7 @@ function frame() {
   // 霧林道：白天壓低能見度、偏藍灰霧與減光
   if (!state.night) {
     const sh = NODES[1], w = Math.max(0, Math.min(1, (170 - Math.hypot(state.x - sh.x, state.y - sh.y)) / 90));
-    scene.fog.color.set('#cfe2ee').lerp(fogShroud, w); scene.fog.near = 110 - 98 * w; scene.fog.far = FAR - (FAR - 140) * w;
+    scene.fog.color.set('#cfe2ee').lerp(fogShroud, w); scene.fog.near = 110 - 88 * w; scene.fog.far = FAR - (FAR - 190) * w;
     hemi.intensity = 1.25 - 0.45 * w; sun.intensity = 2.9 - 1.7 * w;
   }
   if (dist < 40 && hud.discover(node.id) && hud.open) hud.drawBig();
