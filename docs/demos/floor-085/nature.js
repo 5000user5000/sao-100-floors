@@ -117,7 +117,7 @@ export function buildRoute(ground, lowSpec) {
         const x = p.x - dy * o2, y = p.y + dx * o2;
         pos.push(x, heightAt(x, y) + 0.08, -y);
         uv.push(x / (cave ? 2.6 : 5), y / (cave ? 2.6 : 5));
-        col.push(1, 1, 1, al * (cave ? 1 : 0.95));
+        col.push(1, cave ? 1 : 0.5 + o2 / 10, 1, al * (cave ? 1 : 0.95)); // R15：G 存橫向位移（-5..5 m），shader 用來畫車轍後還原
       }
       if (i < P.length - 1 && Math.hypot(P[i + 1].x - p.x, P[i + 1].y - p.y) < 6) for (let s = 0; s < 3; s++) { const k = i * 4 + s; idx.push(k, k + 4, k + 1, k + 1, k + 4, k + 5); }
     }
@@ -144,6 +144,7 @@ export function buildRoute(ground, lowSpec) {
     if (!cave) m.material.onBeforeCompile = (sh) => {
       // 目標卡 street/bounty P0：路緣以低頻雜訊打散硬邊、邊帶偏細砂礫色，路心不變
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.rgb /= max(vColor.rgb, vec3(0.01));
 { float e = vColor.a; float n = texture2D(map, vMapUv * 0.31 + 0.17).g + 0.6 * texture2D(map, vMapUv * 0.9 + 0.53).r - 0.8;
   diffuseColor.a = smoothstep(0.08, 0.7, e + n * 0.75 * (1.0 - e * 0.7)) * 0.95;
   diffuseColor.rgb *= mix(vec3(1.05, 1.0, 0.9), vec3(1.0), smoothstep(0.4, 0.95, e));
@@ -159,7 +160,14 @@ export function buildRoute(ground, lowSpec) {
   diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.5, 0.54, 0.64), vec3(1.15, 1.06, 0.9), smoothstep(0.0, 0.4, c3)) * mix(0.8, 1.05, smoothstep(-0.05, 0.3, c4)), mzz);
   // R14 城鎮街道：土路也疊街道樹影（廣場外 27–140 m）
   float stz = (1.0 - smoothstep(110.0, 140.0, length(m))) * smoothstep(26.0, 29.0, length(m));
-  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.6, 0.64, 0.74), vec3(1.1, 1.04, 0.92), smoothstep(0.0, 0.4, c3)), stz); }`);
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.6, 0.64, 0.74), vec3(1.1, 1.04, 0.92), smoothstep(0.0, 0.4, c3)), stz);
+  // R15 街道車轍：離路中線約 0.9 m 兩道深色帶（G 通道存橫向位移），中間微亮；只在城鎮街道段
+  { float o = (vColor.g - 0.5) * 10.0, t = dot(vec2(m.x, -m.y), vec2(-200.0, 220.0) / 297.0);
+    float zt = smoothstep(16.0, 26.0, t) * (1.0 - smoothstep(105.0, 120.0, t)) * stz;
+    float wob = 0.12 * sin(t * 0.37) + 0.06 * sin(t * 1.3);
+    float rut = (1.0 - smoothstep(0.12, 0.32, abs(abs(o + wob) - 0.95))) * (0.75 + 0.25 * sin(t * 2.1 + o));
+    diffuseColor.rgb *= mix(1.0, 0.6, rut * zt);
+    diffuseColor.rgb *= mix(1.0, 1.06, (1.0 - smoothstep(0.2, 0.6, abs(o + wob))) * zt); } }`);
     };
     m.name = cave ? 'route-cave' : 'route'; m.receiveShadow = true;
     meshes.push(m);

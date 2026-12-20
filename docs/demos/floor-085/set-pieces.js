@@ -308,6 +308,14 @@ export function buildGrottoFerns(scene, env, lowSpec) {
     const s = L - 45 + r() * 42, sg = r() < 0.5 ? -1 : 1, o = sg * (3.4 + r() * 1.6);
     pts.push([pa.x + ux * s - uy * o, pa.y + uy * s + ux * o, r() < 0.8 ? 'card_fern' : 'card_flowers_white', 1.6 + r() * 1.0]);
   }
+  // R15 grotto-inner P1：石窟內段（入口→機關房）兩側崖腳蕨叢與白花，路中不放
+  { const s8 = node('sluice'), L2 = Math.hypot(s8.x - g7.x, s8.y - g7.y), vx = (s8.x - g7.x) / L2, vy = (s8.y - g7.y) / L2;
+    for (let i = 0; i < (lowSpec ? 20 : 55); i++) {
+      const s = 6 + r() * (L2 - 30), sg = r() < 0.5 ? -1 : 1, o = sg * (5.4 + r() * 2.6);
+      const x = g7.x + vx * s - vy * o, y = g7.y + vy * s + vx * o;
+      if (routeDist(x, y) < 3.8) continue;
+      pts.push([x, y, r() < 0.7 ? 'card_fern' : 'card_flowers_white', 1.2 + r() * 0.9]);
+    } }
   const m = cardPatch(env, pts, env.mats.card); m.name = 'grotto-ferns'; scene.add(m);
   return [m];
 }

@@ -553,6 +553,8 @@ export function buildProps(scene, env, collider, lowSpec) {
   for (const [x, y, ry] of stalls) if (ok(x, y, 2)) I.add('stall', x, y, ry);
   const blobs = [[-6, 18, 3.4, 1.8, Math.PI - 0.3], [-25.2, 14, 5, 15], [26.4, 18, 5, 15]]; // 目標卡 street P0：整備鋪、旅店簷下壓暗
   for (const [x, y, ry] of stalls) blobs.push([x, y, 4.6, 3.2, ry]);
+  // R15 街道：路緣零星小石（避開攤位與屋前）
+  if (!lowSpec) for (let t = 30; t < 108; t += 7.5) { const side = (t | 0) % 2 ? 1 : -1, off = 2.3 + r() * 0.6, x = d.x * t + n.x * off * side, y = d.y * t + n.y * off * side; if (ok(x, y, 0.4)) I.add('rock_mossy', x, y, r() * 6.28, 0.18 + r() * 0.12); }
   for (let t = 34; t < 112; t += 5.5) for (const side of [-1, 1]) blobs.push([d.x * t + n.x * 12.6 * side, d.y * t + n.y * 12.6 * side, 6.5, 3.6, Math.atan2(d.y, d.x)]); // 目標卡 street R9：屋簷陰影帶
   for (const [x, y] of [[-24.5, 20], [-25, 21.2], [-24, 9.5], [-20.2, 26.4], [-19.4, 25.3], [-21, 3.2], [24.5, 25], [25.4, 24], [23.6, 11]]) if (ok(x, y, 0.5)) { I.add(r() < 0.5 ? 'barrel' : 'crate', x, y, r() * 6.28); blobs.push([x, y, 1.5]); }
   // 目標卡 street/plaza P0：攤腳、木桶、石碑的接觸軟陰影（合成一個網格）

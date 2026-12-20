@@ -118,6 +118,22 @@ export function buildZones(scene, col) {
   }
   for (let i = 0; i < 8; i++) { const x = pa.x + (r() < 0.5 ? -1 : 1) * (12 + r() * 14), y = pa.y + (r() - 0.5) * 60; k.add(G.dodec, '#8a8f86', x, H(x, y) + 0.5, -y, r(), r(), 0, 1.5 + r() * 2); }
   const mat = new T.MeshLambertMaterial({ vertexColors: true });
+  // R15 maze：迷樹地標樹幹（深褐頂點色）加程序樹皮：縱向裂紋、明暗與色差、根部苔綠，避免平塗色塊
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vZW; varying vec3 vZN;').replace('#include <project_vertex>', '#include <project_vertex>\nvZW = (modelMatrix * vec4(transformed, 1.0)).xyz; vZN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vZW; varying vec3 vZN;').replace('#include <color_fragment>', `#include <color_fragment>
+{ vec3 c = diffuseColor.rgb; float bark = step(c.r, 0.12) * step(c.b, 0.06) * step(c.b + 0.005, c.r) * step(0.04, c.r);
+  if (bark > 0.5) {
+    vec3 p = vZW; float ang = atan(vZN.z, vZN.x);
+    float groove = sin(ang * 14.0 + sin(p.y * 0.9 + ang * 2.0) * 1.6);
+    float fiber = sin(ang * 31.0 + p.y * 0.35) * 0.5 + 0.5;
+    float patchy = sin(p.y * 0.7 + ang * 3.0) * sin(p.y * 0.23 - ang * 5.0);
+    c *= mix(0.55, 1.35, smoothstep(-0.6, 0.7, groove)) * mix(0.85, 1.1, fiber) * (1.0 + 0.18 * patchy);
+    c = mix(c, c * vec3(1.15, 1.0, 0.8), smoothstep(0.2, 0.9, patchy));
+    c = mix(c, vec3(0.16, 0.2, 0.08), smoothstep(0.3, 0.8, vZN.y + 0.2 * groove) * 0.35);
+    diffuseColor.rgb = c; } }`);
+  };
+  mat.customProgramCacheKey = () => 'zones-bark-r15';
   const zones = k.mesh(mat); zones.name = 'zones';
   const g = glow.mesh(new T.MeshBasicMaterial({ vertexColors: true }));
   scene.add(zones, g);
