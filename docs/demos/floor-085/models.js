@@ -125,6 +125,14 @@ export function placeBuildings(scene, gl, collider) {
     put('bridge', x, y, yawTo(pa.x - lk.x, pa.y - lk.y), { h: heightAt(x, y) - 0.1 });
   }
   // 目標卡 corridor P0：兩側水槽的亮青色壓到石沿以下（只改橋的水材質一份）
+  // 目標卡 corridor P1：橋面疊拱形陰影帶（每節重複）、水槽靠牆暗帶；只改橋自己的材質副本
+  { const cache = new Map(), lp = (m, water) => { if (cache.has(m)) return cache.get(m); const c = m.clone();
+      c.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL; varying vec3 vLN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position; vLN = normal;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL; varying vec3 vLN;').replace('#include <map_fragment>', water
+          ? '#include <map_fragment>\n{ float ax = abs(vL.x); diffuseColor.rgb *= 1.0 - 0.55 * (smoothstep(4.6, 5.6, ax) + 1.0 - smoothstep(2.9, 3.5, ax)); }'
+          : '#include <map_fragment>\n{ float top = smoothstep(0.85, 0.97, vLN.y) * (1.0 - smoothstep(2.3, 2.8, abs(vL.x))); float z = vL.z; float arch = smoothstep(0.15, 0.55, cos(z * 0.785398 + 0.6 * sin(vL.x * 1.2)));\n  diffuseColor.rgb *= 1.0 - 0.38 * top * arch; }'); };
+      c.customProgramCacheKey = () => 'bridge-r6' + (water ? 'w' : 'm'); cache.set(m, c); return c; };
+    for (const b of placed) if (b.kind === 'bridge') b.g.traverse((o) => { if (o.isMesh && /bld85_(main|water)/.test(o.material?.name)) o.material = lp(o.material, o.material.name === 'bld85_water'); }); }
   { const done = new Set(); for (const b of placed) if (b.kind === 'bridge') b.g.traverse((o) => { if (o.isMesh && o.material?.name === 'bld85_water' && !done.has(o.material)) { done.add(o.material); o.material.color.multiplyScalar(0.55); o.material.color.offsetHSL(0, -0.25, 0); } }); }
   let portal = null;
   gate.traverse((o) => { if (o.isMesh && /Portal/.test(o.name)) portal = o; });

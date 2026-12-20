@@ -154,6 +154,22 @@ export function buildCave(scene, col, ground) {
   // 外圈高階與十二根灰柱已移除：改由 cliff.js 的崖壁環、水晶柱與金色底座
   k.add(new T.CylinderGeometry(14, 14, 0.4, 32), '#2c7c96', h9.x, hh + 0.45, -h9.y);
   const mat = ground ? addCameraCut(worldMaterial(ground.rockface, 6, '#ffffff', { vertexColors: true })) : new T.MeshLambertMaterial({ vertexColors: true });
+  // 目標卡 sluice R6：圓形石室地面中心亮、往石欄壓暗；靠欄濕線與零星水窪；石欄頂面提亮成舞台邊
+  { const prev = mat.onBeforeCompile, cx = s8.x.toFixed(2), cz = (-s8.y).toFixed(2), top = (sh + 2.2).toFixed(2), fl = (sh + 0.35).toFixed(2);
+    mat.onBeforeCompile = (S, r) => { prev?.call(mat, S, r); if (!S.fragmentShader.includes('vW2')) return;
+      S.fragmentShader = S.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+{ float d = distance(vW2.xz, vec2(${cx}, ${cz})); float sz = 1.0 - step(21.5, d); float ny = normalize(vN2).y;
+  if (sz > 0.0) {
+    float floorF = step(0.6, ny) * (1.0 - step(${fl} + 0.3, vW2.y));
+    diffuseColor.rgb *= mix(1.0, mix(1.15, 0.42, smoothstep(3.0, 15.0, d)), floorF);
+    diffuseColor.rgb *= 1.0 - 0.45 * floorF * smoothstep(17.0, 19.2, d);
+    float pn = texture2D(t_w, vW2.xz / 9.0 + 0.37).r * 0.6 + texture2D(t_w, vW2.xz / 3.7 + 0.11).g * 0.4;
+    float pud = smoothstep(0.5, 0.56, pn) * floorF * smoothstep(5.0, 9.0, d) * (1.0 - smoothstep(17.0, 18.5, d));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.18, 0.24, 0.27), pud * 0.8);
+    float cap = step(0.6, ny) * step(${top} - 0.5, vW2.y);
+    diffuseColor.rgb *= mix(mix(0.55, 1.0, step(0.6, ny)), 1.35, cap) * (1.0 - floorF) + floorF;
+  } }`); };
+    const pk = mat.customProgramCacheKey?.bind(mat); mat.customProgramCacheKey = () => (pk ? pk() : '') + 'sluice-r6'; }
   const cave = k.mesh(mat); cave.name = 'cave'; cave.receiveShadow = true;
   const lamps = glow.mesh(new T.MeshBasicMaterial({ vertexColors: true }));
   const swirl = new T.Group();

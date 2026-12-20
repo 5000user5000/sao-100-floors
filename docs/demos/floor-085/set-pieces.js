@@ -333,6 +333,13 @@ export function buildPassageDress(scene, bridges) {
   for (const b of bridges) for (const dz of [-4, 4]) { const s = (b.y - lk.y) / uy + dz; dp.push([lk.x + ux * s, lk.y + uy * s, b.h + 0.93, s]); }
   dp.sort((a, b) => a[3] - b[3]);
   const deck = strip(dp, 2.4, slab, 9.6); deck.name = 'bridge-deck';
+  // 目標卡 corridor P1：橋面按跨重複拱影（每 8 公尺一節），橋心留亮帶
+  { const s0c = ((((bridges[0].y - lk.y) / uy) % 8) + 8) % 8;
+    deck.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+{ float s = vMapUv.y * 9.6 - ${s0c.toFixed(3)}; float ax = abs(vMapUv.x - 0.5) * 2.0;
+  float sh2 = smoothstep(0.1, 0.5, cos(s * 0.785398 + ax * ax * 1.6));
+  diffuseColor.rgb *= 1.0 - 0.42 * sh2; }`); };
+    deck.material.customProgramCacheKey = () => 'deck-r6'; }
   // 引道：第一節橋頭往南 45 公尺
   const s0 = Math.min(...dp.map((p) => p[3])), ap = [];
   for (let s = s0 - 45; s <= s0 + 0.3; s += 1.5) { const x = lk.x + ux * s, y = lk.y + uy * s; ap.push([x, heightAt(x, y) + 0.14, -0, s]); ap[ap.length - 1] = [x, y, heightAt(x, y) + 0.14, s]; }

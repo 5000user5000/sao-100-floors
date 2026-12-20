@@ -1,6 +1,6 @@
 // 第 85 層劇情：NPC、互動點、對話框（下一句／跳過）、選擇、任務追蹤與目標標記、水流機關房的導板與石脊。
 import * as T from '../floor-041/three.module.min.js';
-import { blobShadow } from './kit.js';
+import { blobShadow, glowTexture } from './kit.js';
 import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
 import { NODES, heightAt } from './data.js';
 import { NPCS, FOLK, SPOTS, STEPS, SLUICE, onRidge } from './quest.js';
@@ -97,22 +97,25 @@ export class Story {
     const water = new T.Mesh(new T.BoxGeometry(halfLen * 2, 0.2, halfW * 2), new T.MeshLambertMaterial({ color: '#3fa6c8', transparent: true, opacity: 0.85 }));
     const bed = new T.Mesh(new T.BoxGeometry(halfLen * 2, 0.2, halfW * 2 + 1), new T.MeshLambertMaterial({ color: '#4c5a5e' }));
     bed.position.y = -0.9;
-    const ridge = new T.Mesh(new T.BoxGeometry(2.2, 0.5, halfW * 2 + 0.8), new T.MeshLambertMaterial({ color: '#d8dee0' }));
+    const ridge = new T.Mesh(new T.BoxGeometry(2.2, 0.5, halfW * 2 + 0.8), new T.MeshLambertMaterial({ color: '#e4e8e6', emissive: '#2c3a40' }));
     const side = new T.Mesh(new T.BoxGeometry(halfLen * 2, 0.15, 1.4), new T.MeshLambertMaterial({ color: '#3fa6c8', transparent: true, opacity: 0.4 }));
     side.position.set(0, 0.2, -halfW - 1.6);
     g.add(bed, water, ridge, side);
     // 導板與拉桿
-    const plate = new T.Mesh(new T.BoxGeometry(2.6, 1.8, 0.25), new T.MeshLambertMaterial({ color: '#b98a4c' })); // 目標卡 sluice：導板與拉桿共用銅色
+    const plate = new T.Mesh(new T.BoxGeometry(2.6, 1.8, 0.25), new T.MeshLambertMaterial({ color: '#c9944c', emissive: '#4a2c10' })); // 目標卡 sluice：導板與拉桿共用銅色
     plate.position.set(SPOTS.plate.x, heightAt(SPOTS.plate.x, SPOTS.plate.y) + 0.9, -SPOTS.plate.y);
     const lever = new T.Group(), lh = heightAt(SPOTS.lever.x, SPOTS.lever.y);
     const base = new T.Mesh(new T.BoxGeometry(0.8, 0.5, 0.8), new T.MeshLambertMaterial({ color: '#6e6a62' }));
-    const arm = new T.Mesh(new T.CylinderGeometry(0.12, 0.12, 2.2, 6), new T.MeshLambertMaterial({ color: '#b98a4c' })); arm.position.y = 1.1;
+    const arm = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 2.2, 6), new T.MeshLambertMaterial({ color: '#c9944c', emissive: '#4a2c10' })); arm.position.y = 1.1;
     const knob = new T.Mesh(new T.IcosahedronGeometry(0.3), new T.MeshBasicMaterial({ color: '#ffd080' })); knob.position.y = 2.2;
     const armG = new T.Group(); armG.add(arm, knob); armG.position.y = 0.25; lever.add(base, armG);
     lever.position.set(SPOTS.lever.x, lh, -SPOTS.lever.y);
     this.scene.add(plate, lever);
     lever.add(blobShadow(2.2)); { const pb = blobShadow(3.4); pb.position.set(SPOTS.plate.x, heightAt(SPOTS.plate.x, SPOTS.plate.y) + 0.22, -SPOTS.plate.y); this.scene.add(pb); }
-    this.sl = { water, ridge, plate, armG };
+    // 目標卡 sluice R6：導板、拉桿、石脊三處焦點光暈
+    { const gt = glowTexture(), mk = (x, y, hy, sc, col, op) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: gt, color: col, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending })); sp.position.set(x, heightAt(x, y) + hy, -y); sp.scale.setScalar(sc); this.scene.add(sp); return sp; };
+      mk(SPOTS.plate.x, SPOTS.plate.y, 1.2, 6, '#ffb860', 0.55); mk(SPOTS.lever.x, SPOTS.lever.y, 1.6, 5.5, '#ffc870', 0.6); mk(c.x, c.y, 0.8, 9, '#9fe0ff', 0.4); }
+        this.sl = { water, ridge, plate, armG };
     // 碰撞：未退水時整條主槽擋路；退水後只留石脊
     const C = this.collider;
     this.blockFull = C.addBox(c.x, c.y, halfLen, halfW, rot, 'channel');

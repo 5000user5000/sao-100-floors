@@ -118,6 +118,12 @@ diffuseColor.rgb *= cg * wg + cd * sp.x + cf * sp.y + cs * sp.z + cr * sp.w;
 float bkt = 1.0 - smoothstep(120.0, 200.0, distance(q, vec2(-450.0, -490.0)));
 float ck = sin(q.x * 0.23 + sin(q.y * 0.11) * 2.3) * sin(q.y * 0.21 + sin(q.x * 0.13) * 2.1) + 0.35 * sin(q.x * 0.61 + q.y * 0.47);
 diffuseColor.rgb *= mix(1.0, mix(0.68, 1.28, smoothstep(0.05, 0.45, ck)), bkt);
+// 目標卡 street/maze R6：樹冠斑駁光影 cookie（城鎮街道避開廣場中心；迷樹林地較強）
+{ float stz = (1.0 - smoothstep(110.0, 140.0, length(q))) * smoothstep(26.0, 34.0, length(q));
+  float mzz = 1.0 - smoothstep(90.0, 140.0, distance(q, vec2(-240.0, -740.0)));
+  float ck3 = sin(q.x * 0.27 + sin(q.y * 0.15) * 2.2) * sin(q.y * 0.25 + sin(q.x * 0.17) * 2.0) + 0.4 * sin(q.x * 0.71 + q.y * 0.53);
+  float lit = smoothstep(0.0, 0.4, ck3);
+  diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.62, 0.66, 0.74), vec3(1.14, 1.06, 0.9), lit), min(1.0, stz * 1.3 + mzz)); }
 // 霧林道濕泥：泥地權重 × 斑塊雜訊，壓暗並在掠射角加天光反射
 float sht = 1.0 - smoothstep(120.0, 180.0, distance(q, vec2(-200.0, -220.0)));
 float wetN = smoothstep(0.35, 0.7, texture2D(t_grass, q / 29.0 + 0.61).r);
@@ -142,6 +148,19 @@ diffuseColor.rgb *= mix(1.0, mix(0.5, 1.0, smoothstep(0.8, 0.997, normalize(vWN)
   float wn = texture2D(t_grass, q / 5.3 + 0.41).r * 0.6 + texture2D(t_grass, q / 2.1 + 0.13).g * 0.4;
   float wet = smoothstep(0.52, 0.68, wn) * gateZone;
   c *= 1.0 - 0.5 * wet; vWet = max(vWet, wet * 0.8);
+  diffuseColor.rgb = c; }
+// 目標卡 sluice R6：機關房地面往牆邊壓暗、靠牆濕線、零星水窪，打破平坦石盆
+{ float d = distance(q, vec2(-108.0, -1355.0)); float sz = 1.0 - smoothstep(34.0, 48.0, d);
+  float ny = normalize(vWN).y; float fl0 = smoothstep(0.8, 0.95, ny);
+  float rim = smoothstep(5.0, 20.0, d);
+  vec3 c = diffuseColor.rgb;
+  c *= mix(vec3(1.0), mix(1.1, 0.45, rim) * vec3(1.0, 0.97, 0.92), sz * fl0);
+  float wall = (1.0 - fl0) * sz; c *= 1.0 - 0.35 * wall;
+  float band = smoothstep(0.6, 0.75, ny) * (1.0 - smoothstep(0.8, 0.9, ny)) * sz;
+  c *= 1.0 - 0.55 * band; vWet = max(vWet, band * 0.35);
+  float pn = sin(q.x * 0.43 + sin(q.y * 0.31) * 2.0) * sin(q.y * 0.47 + sin(q.x * 0.27) * 1.7) + 0.15 * sin(q.x * 1.9 + q.y * 1.3);
+  float pud = smoothstep(0.72, 0.8, pn) * sz * fl0 * smoothstep(4.0, 10.0, d);
+  c = mix(c, vec3(0.14, 0.18, 0.2), pud * 0.6);
   diffuseColor.rgb = c; }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 V = normalize(cameraPosition - vW); float fr = pow(1.0 - max(dot(normalize(vWN), V), 0.0), 4.0);
