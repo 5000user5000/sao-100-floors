@@ -1,7 +1,9 @@
 // The daily board: three cards a day drawn from hand-written templates, taken, done and handed in at the board. No DOM and no Three.js here.
 // The dialogue it shows has the shape of the story's dialog (title, text, note, skip, next, choices), so the HUD draws it like any other.
 import { keys } from './store.js';
-import { types, perDay, changeHour, exp, spots, givers, templates, names, kinds, routeNames, starter } from './board-data.js';
+import { types, perDay, changeHour, exp, spots, givers, templates, names, kinds, routeNames, starter, gameTypes, needsGames, grades } from './board-data.js';
+import { minigames as gamesOn } from './minigame-flag.js';
+import { inHours, zoneNames } from './life.js';
 import { items } from './drops-data.js';
 import { consumables } from './shop-data.js';
 
@@ -25,13 +27,14 @@ function seeded(text) {
   };
 }
 // Which cards a day holds: at most one of each type; only the template and its parameters are chosen.
-export function draw(key, available = () => true) {
-  const random = seeded('floor-024:'+key), pool = Object.keys(types);
+// `games`: the shared minigames are on; without them the fishing and brewing kinds are left out before the shuffle, so the old draws stay.
+export function draw(key, available = () => true, games = false) {
+  const random = seeded('floor-024:'+key), pool = Object.keys(types).filter(t => games || !gameTypes.includes(t));
   for (let i = pool.length-1; i > 0; i--) { const j = Math.floor(random()*(i+1)); [pool[i],pool[j]] = [pool[j],pool[i]]; }
   const cards = [];
   for (const type of pool) {
     if (cards.length >= perDay) break;
-    const ids = Object.keys(templates).filter(id => templates[id].type === type && !templates[id].starter && available(templates[id]));
+    const ids = Object.keys(templates).filter(id => templates[id].type === type && !templates[id].starter && (games || !needsGames(templates[id])) && available(templates[id]));
     if (!ids.length) continue;
     const template = ids[Math.floor(random()*ids.length)], t = templates[template], params = {};
     if (t.options) {
@@ -64,7 +67,9 @@ const kindOf = card => { const t = templates[card.template]; return t.options ? 
 export function createBoard(ctx) {
   const {store,bag,grant,sfx} = ctx, now = ctx.now ?? (() => new Date());
   let day = '', cards = [], claimed = [], locked = false, warning = '', screen = null, shown = null, clock = 0;
-  const available = t => (!t.params?.route || t.params.route.some(id => ctx.ends?.(id))) && (t.needs ?? []).every(id => ctx.places?.(id) ?? true);
+  const games = ctx.games ?? gamesOn;
+  // The sluice water opens only once the guardian is down.
+  const available = t => (t.zone !== 'sluice' || Boolean(ctx.bossDown?.())) && (!t.params?.route || t.params.route.some(id => ctx.ends?.(id))) && (t.needs ?? []).every(id => ctx.places?.(id) ?? true);
   try {
     const raw = store?.getItem(keys.board) ?? null;
     if (raw !== null) {
@@ -86,7 +91,7 @@ export function createBoard(ctx) {
     if (day && today <= day) return;
     day = today;
     const first = cards.find(c => c.template === starter && c.state !== 'done');
-    cards = [...(first ? [first] : []),...draw(today,available)];
+    cards = [...(first ? [first] : []),...draw(today,available,games)];
     save();
   }
   // The starter card leads the list until it has been claimed; once handed in it leaves at the next look at the board.
@@ -105,9 +110,10 @@ export function createBoard(ctx) {
     if (type === 'talk') return card.params.who.every(id => p.told?.includes(id));
     if (type === 'search') return Boolean(p.found);
     if (type === 'collect') return bag.count(card.params.item) >= need(card);
-    if (type === 'gather') return (p.n ?? 0) >= need(card) && bag.count(card.params.item) >= need(card);
+    if (type === 'gather' || type === 'fish' || type === 'alchemy') return (p.n ?? 0) >= need(card) && bag.count(card.params.item) >= need(card);
     return (p.n ?? 0) >= need(card);
   };
+  const good = (card, quality) => !spec(card).minQuality || grades.indexOf(quality) >= grades.indexOf(spec(card).minQuality);
   const taken = type => cards.filter(c => c.state === 'taken' && kindOf(c) === type);
   function goal(card) {
     const type = kindOf(card), p = card.params, d = card.progress;
@@ -115,10 +121,14 @@ export function createBoard(ctx) {
     if (type === 'talk') return '和'+p.who.map(id => names[id]).join('、')+'說話（已問 '+(d.told?.length ?? 0)+'/'+p.who.length+'）';
     if (type === 'search') return '到'+spots[p.spot].area+'，調查'+spots[p.spot].label.replace('查看','')+(d.found ? '（已調查）' : '');
     if (type === 'gather') return '親手採集'+itemName(p.item)+' ×'+need(card)+(spec(card).night ? '（夜間）' : '')+(spec(card).low ? '（退水時）' : '')+'（已採 '+Math.min(d.n ?? 0,need(card))+'，背包現有 '+bag.count(p.item)+'）';
+    if (type === 'fish') return '在'+(zoneNames[spec(card).zone] ?? '')+'親手釣到'+itemName(p.item)+' ×'+need(card)+'（'+spec(card).hours.join('–')+' 時）（已釣 '+Math.min(d.n ?? 0,need(card))+'，背包現有 '+bag.count(p.item)+'）';
+    if (type === 'alchemy') return spec(card).goal+'（已調 '+Math.min(d.n ?? 0,need(card))+'，背包現有 '+bag.count(p.item)+'）';
     if (type === 'collect') return '準備'+itemName(p.item)+' ×'+need(card)+'（背包現有 '+bag.count(p.item)+'）';
     return '擊敗'+kinds[p.kind]+' ×'+need(card)+'（已擊敗 '+Math.min(d.n ?? 0,need(card))+'）';
   }
-  const where = card => { const g = givers[spec(card).giver]; return g.area+'的'+g.name; };
+  // Every commission is handed in at the board itself (層主 decision: one place for all hand-ins).
+  const atBoard = () => true;
+  const where = card => { if (atBoard(card)) return '任務板'; const g = givers[spec(card).giver]; return g.area+'的'+g.name; };
   const text = reward => reward.col+' Col、經驗值 '+exp+'、'+[[reward.item,reward.n ?? 1],...Object.entries(reward.more ?? {})].map(([id,n]) => itemName(id)+' ×'+n).join('、');
   const rewardText = card => {
     const {reward} = spec(card);
@@ -139,7 +149,7 @@ export function createBoard(ctx) {
         put.push([id,n]);
       }
     }
-    if (['collect','gather'].includes(kindOf(card))) bag.remove(card.params.item,need(card));
+    if (['collect','gather','fish','alchemy'].includes(kindOf(card))) bag.remove(card.params.item,need(card));
     if (first) { grant({exp,item:reward.item,col:reward.col}); claimed.push(card.template); }
     card.state = 'done';
     save();
@@ -159,13 +169,13 @@ export function createBoard(ctx) {
     // Where to look for the search cards in hand, and where a finished card is handed back to whoever gave it.
     spots() {
       const looks = taken('search').filter(c => !c.progress.found).map(c => ({name:'search:'+c.params.spot,center:spots[c.params.spot].center,reach:spots[c.params.spot].reach,label:spots[c.params.spot].label}));
-      const hands = cards.flatMap((c,i) => c.state === 'taken' && ready(c) && givers[spec(c).giver].center ? [{name:'deliver:'+i,center:givers[spec(c).giver].center,reach:givers[spec(c).giver].reach,label:'向'+givers[spec(c).giver].name+'交件：'+spec(c).title}] : []);
+      const hands = cards.flatMap((c,i) => c.state === 'taken' && ready(c) && !atBoard(c) ? [{name:'deliver:'+i,center:givers[spec(c).giver].center,reach:givers[spec(c).giver].reach,label:'向'+givers[spec(c).giver].name+'交件：'+spec(c).title}] : []);
       return [...looks,...hands];
     },
     // A finished card is handed in to its giver; the dialogue closes with the answer.
     deliver(name) {
       const i = Number(name.replace('deliver:','')), card = cards[i];
-      if (!card || card.state !== 'taken' || !ready(card) || screen !== null) return false;
+      if (!card || card.state !== 'taken' || !ready(card) || atBoard(card) || screen !== null) return false;
       screen = {card:i,remote:true};
       finish(card);
       return true;
@@ -187,7 +197,11 @@ export function createBoard(ctx) {
     },
     talked(id) { progress('talk',card => card.params.who.includes(id) && !card.progress.told?.includes(id) && (card.progress.told = [...(card.progress.told ?? []),id])); },
     // A herb was picked (not bought): counts for the cards taken before it, when the hour or the water asked for fits.
-    picked(item, {night = false,low = false} = {}) { progress('gather',card => card.params.item === item && (!spec(card).night || night) && (!spec(card).low || low) && (card.progress.n = (card.progress.n ?? 0)+1)); },
+    picked(item, {night = false,low = false,quality = null} = {}) { progress('gather',card => card.params.item === item && (!spec(card).night || night) && (!spec(card).low || low) && good(card,quality) && (card.progress.n = (card.progress.n ?? 0)+1)); },
+    // A fish caught after the card was taken, at the card's water, hour and weather.
+    caught(item, {zone,hours:h,weather} = {}) { progress('fish',card => { const t = spec(card); return card.params.item === item && t.zone === zone && inHours(h,t.hours) && t.weather.includes(weather) && (card.progress.n = (card.progress.n ?? 0)+1); }); },
+    // A bottle brewed (success only) after the card was taken.
+    brewed(item, {quality = null,night = false} = {}) { progress('alchemy',card => card.params.item === item && (!spec(card).night || night) && good(card,quality) && (card.progress.n = (card.progress.n ?? 0)+1)); },
     killed(kind) { progress('defeat',card => card.params.kind === kind && (card.progress.n = (card.progress.n ?? 0)+1)); },
     open() { sync(); welcome(); this.talked('board'); screen = 'list'; shown = null; sfx?.play('quest-page'); },
     close() { screen = null; },
@@ -202,7 +216,7 @@ export function createBoard(ctx) {
       const card = cards[screen.card], s = spec(card);
       const choices = [];
       if (card.state === 'open') choices.push({label:'接取',to:'accept'});
-      if (card.state === 'taken' && ready(card) && !givers[s.giver].center) choices.push({label:'交件',to:'deliver'});
+      if (card.state === 'taken' && ready(card) && atBoard(card)) choices.push({label:'交件',to:'deliver'});
       choices.push({label:'返回',to:'list'});
       return {title:s.title+'（'+types[s.type]+'）',text:givers[s.giver].name+'：「'+s.ask+'」\n目標：'+goal(card)+'\n報酬：'+rewardText(card)+(card.state === 'done' ? '\n已交件' : card.state === 'taken' ? '\n完成後到'+where(card)+'交件' : ''),
         note:'',chart:false,skip:true,next:'',choices};
@@ -234,7 +248,7 @@ export function createBoard(ctx) {
         sfx?.play('quest-accept');
         return true;
       }
-      if (to === 'deliver' && card.state === 'taken' && ready(card) && !givers[spec(card).giver].center) { finish(card); return true; }
+      if (to === 'deliver' && card.state === 'taken' && ready(card) && atBoard(card)) { finish(card); return true; }
       return false;
 
     },

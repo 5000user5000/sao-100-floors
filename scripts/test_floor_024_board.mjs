@@ -14,7 +14,7 @@ function make(extra = {}) {
   return {board,store,bag,granted,played,set:d => { clock = d; }};
 }
 const open = (b, i) => { b.open(); b.choose('card:'+i); };
-const hand = (b, i) => { b.skip(); b.deliver('deliver:'+i); if (b.view()) b.advance(); };
+const hand = (b, i) => { b.skip(); open(b,i); b.choose('deliver'); if (b.view()) b.advance(); b.skip(); };
 
 test('the day turns at 04:00, not at midnight', () => {
   assert.equal(dayKey(at(2026,12,19,3)),'2026-12-18');
@@ -75,9 +75,10 @@ test('a card is taken, done and handed in, and the reward is paid once', () => {
   assert.ok(board.describe(card).ready);
   board.killed(card.params.kind);
   assert.equal(card.progress.n,card.params.count);
-  assert.ok(!board.view().choices.some(c => c.to === 'deliver'));
+  assert.ok(board.view().choices.some(c => c.to === 'deliver'),'handed in at the board');
   board.skip();
-  assert.equal(board.deliver('deliver:'+i),true);
+  assert.equal(board.deliver('deliver:'+i),false);
+  open(board,i); board.choose('deliver');
   assert.equal(card.state,'done');
   assert.deepEqual(m.granted,[{exp:10000,item:templates[card.template].reward.item,col:templates[card.template].reward.col}]);
   assert.equal(m.bag.count(templates[card.template].reward.item),templates[card.template].reward.n);
@@ -115,7 +116,8 @@ test('every type is reachable and its progress can be made', () => {
     const m = make({now:date});
     m.board.cards.forEach((card,i) => { found[templates[card.template].type] ??= {m,i,card}; });
   }
-  assert.deepEqual(Object.keys(found).sort(),Object.keys(types).sort());
+  // Fishing and brewing are drawn only with the shared minigames (test_floor_024_minigames.mjs).
+  assert.deepEqual(Object.keys(found).sort(),Object.keys(types).filter(t => !['fish','alchemy'].includes(t)).sort());
   // patrol: both ends after taking
   const {m:pm,i:pi,card:pc} = found.patrol, [a,b] = ends[pc.params.route];
   pm.board.visit(...a);
@@ -161,7 +163,7 @@ test('a full bag holds the reward back instead of losing it', () => {
   open(m.board,i); m.board.choose('accept');
   for (let n = 0; n < card.params.count; n++) m.board.killed(card.params.kind);
   m.board.skip();
-  m.board.deliver('deliver:'+i);
+  open(m.board,i); m.board.choose('deliver');
   assert.match(m.board.view().text,/背包已滿/);
   assert.equal(card.state,'taken');
   assert.equal(m.granted.length,0);
@@ -194,7 +196,7 @@ test('the dialog is a list, a card, and a way back; skip closes the board', () =
 
 test('the pool is the 25 templates of board-templates.md and the 5 of herb-quests.md', () => {
   const count = {};
-  for (const t of Object.values(templates).filter(t => !t.starter)) count[t.type] = (count[t.type] ?? 0)+1;
+  for (const t of Object.values(templates).filter(t => !t.starter && !t.minQuality && !['fish','alchemy'].includes(t.type))) count[t.type] = (count[t.type] ?? 0)+1;
   assert.deepEqual(count,{patrol:5,talk:5,search:5,collect:5,defeat:5,pick:5,gather:5});
   for (const t of Object.values(templates)) { assert.ok(givers[t.giver],t.title); assert.ok(t.reward.col > 0 && t.reward.item); }
   for (const g of Object.values(givers).filter(g => g.center)) assert.ok(g.reach >= 1.4 && g.reach <= 3.2);
@@ -207,7 +209,7 @@ test('a card that needs a place without a road is never drawn', () => {
   for (const id of seen) assert.ok(!templates[id].needs,id);
 });
 
-test('a finished card is handed in at its giver, not at the board', () => {
+test('every finished card is handed in at the board, never at its giver', () => {
   const m = make(), {board} = m, i = board.cards.findIndex(c => ['defeat','pick','gather'].includes(templates[c.template].type));
   const card = board.cards[i], spec = templates[card.template];
   open(board,i); board.choose('accept');
@@ -217,17 +219,13 @@ test('a finished card is handed in at its giver, not at the board', () => {
   else if (card.params.item) { m.bag.add(card.params.item,card.params.count ?? 1); for (let n = 0; n < (card.params.count ?? 1); n++) board.picked(card.params.item,{night:true,low:true}); }
   else if (card.params.spot) board.found('search:'+card.params.spot);
   else for (const id of card.params.who) board.talked(id);
-  const hands = board.spots().filter(s => s.name.startsWith('deliver:'));
-  assert.equal(hands.length,1);
-  assert.deepEqual(hands[0].center,givers[spec.giver].center);
-  assert.match(hands[0].label,new RegExp(givers[spec.giver].name));
-  assert.equal(board.deliver('deliver:'+(i+1)%3),false);
-  board.skip();
-  assert.equal(board.deliver(hands[0].name),true);
+  assert.ok(!board.spots().some(s => s.name.startsWith('deliver:')));
+  assert.equal(board.deliver('deliver:'+i),false);
+  open(board,i);
+  assert.ok(board.view().choices.some(c => c.to === 'deliver'));
+  board.choose('deliver');
   assert.equal(card.state,'done');
   assert.match(board.view().text,/獲得/);
-  board.advance();
-  assert.equal(board.opened,false);
 });
 
 test('a pick card works like its option, and a record of the old templates is drawn again', () => {
