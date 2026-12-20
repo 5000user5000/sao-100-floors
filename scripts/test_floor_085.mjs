@@ -351,4 +351,11 @@ test('音效：地面種類對應區域與涉水', () => {
   assert.equal(stepSurface('nidrat', false), 'step-stone'); assert.equal(stepSurface('shroud', false), 'step-grass');
   assert.equal(stepSurface('lake', true), 'step-water'); assert.equal(SFX_KINDS.length, 6);
 });
+test('NPC：第 85 層專屬模型與手機低模都在，單檔 ≤ 3MB，不再借第 24 層村民', async () => {
+  const { NPCS, FOLK } = await import('../docs/demos/floor-085/quest.js');
+  for (const d of [...Object.values(NPCS), ...FOLK]) for (const suf of ['', '_low']) {
+    const st = statSync(join(DIR, 'models', 'npc', `npc_${d.model}${suf}.glb`)); assert.ok(st.size > 1000 && st.size < 3 * 1024 * 1024, d.model + suf);
+  }
+  for (const d of FOLK) { assert.ok(walkable(d.x, d.y), d.id); if (d.path) for (let a = 0; a < 6.28; a += 0.4) assert.ok(walkable(d.x + Math.cos(a) * d.path.r, d.y + Math.sin(a) * d.path.r), d.id); }
+});
 console.log(`# ${n} tests passed`);

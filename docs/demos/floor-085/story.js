@@ -2,26 +2,48 @@
 import * as T from '../floor-041/three.module.min.js';
 import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
 import { NODES, heightAt } from './data.js';
-import { NPCS, SPOTS, STEPS, SLUICE, onRidge } from './quest.js';
+import { NPCS, FOLK, SPOTS, STEPS, SLUICE, onRidge } from './quest.js';
 
 const $ = (id) => document.getElementById(id);
 const node = (id) => NODES.find((n) => n.id === id);
 
-// NPC 替身：沿用第 024 層的村民 glb（Idle 動作）；手機或載入失敗時用簡易人形（第 85 層尚無專屬 NPC 模型）
+// 第 85 層專屬 NPC 模型（models/npc，手機用 _low）：Idle／Walk／Talk 動作，Smile／Worry／Blink 形態鍵
+const loader = new GLTFLoader();
 async function npcFigure(id, def, lowSpec) {
   try {
-    if (lowSpec) throw new Error('low'); // 手機：省三角形，用簡易人形
-    const gl = await new GLTFLoader().loadAsync(`../floor-024/${def.model}.glb`);
-    const g = gl.scene; const mixer = new T.AnimationMixer(g);
-    const idle = gl.animations.find((a) => a.name === 'Idle'); if (idle) mixer.clipAction(idle).play();
-    return { g, mixer };
+    const gl = await loader.loadAsync(`./models/npc/npc_${def.model}${lowSpec ? '_low' : ''}.glb`);
+    const g = gl.scene, mixer = new T.AnimationMixer(g), acts = {}, morphs = [];
+    for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = !lowSpec; if (o.morphTargetDictionary) morphs.push(o); } });
+    const f = { g, mixer, acts, morphs, pose: null, face: { Smile: 0, Worry: 0, Blink: 0 }, faceWant: { Smile: 0, Worry: 0 }, blinkT: 2 + Math.random() * 3 };
+    setPose(f, 'Idle');
+    return f;
   } catch {
-    const g = new T.Group(), m = new T.MeshLambertMaterial({ color: id === 'heqing' ? '#6f8f4a' : id === 'cenzhou' ? '#3d5f86' : '#8a7a62' });
-    const b = new T.Mesh(new T.CapsuleGeometry(0.3, 0.9, 4, 8), m); b.position.y = 0.9;
-    const h = new T.Mesh(new T.SphereGeometry(0.22, 10, 8), new T.MeshLambertMaterial({ color: '#f0d2b8' })); h.position.y = 1.7;
-    g.add(b, h);
-    return { g, mixer: null };
+    const g = new T.Group(), m = new T.MeshLambertMaterial({ color: '#8a7a62' });
+    const b = new T.Mesh(new T.CapsuleGeometry(0.3, 0.9, 4, 8), m); b.position.y = 0.9; g.add(b);
+    return { g, mixer: null, acts: {}, morphs: [], face: {}, faceWant: {} };
   }
+}
+export function setPose(f, name) {
+  if (!f.mixer || f.pose === name || !f.acts[name]) return;
+  const next = f.acts[name].reset().play();
+  if (f.pose && f.acts[f.pose]) f.acts[f.pose].crossFadeTo(next, 0.3, false); else next.setEffectiveWeight(1);
+  f.pose = name;
+}
+export function setFace(f, tone) { f.faceWant = { Smile: tone === 'smile' ? 1 : 0, Worry: tone === 'worry' ? 1 : 0 }; }
+function animate(f, dt) {
+  f.mixer?.update(dt);
+  if (!f.morphs?.length) return;
+  f.blinkT -= dt; if (f.blinkT < 0) f.blinkT = 2.5 + Math.random() * 3;
+  f.face.Blink = f.blinkT < 0.14 ? 1 : 0;
+  for (const k of ['Smile', 'Worry']) f.face[k] += (f.faceWant[k] - f.face[k]) * Math.min(1, dt * 6);
+  for (const m of f.morphs) for (const [k, v] of Object.entries(f.face)) { const i = m.morphTargetDictionary[k]; if (i !== undefined) m.morphTargetInfluences[i] = v; }
+}
+// 台詞語氣：資料可在台詞第三欄標 'smile'／'worry'；沒有時開場微笑，含困擾字眼時皺眉
+export function lineTone(line, first) {
+  if (line[2]) return line[2];
+  if (/不對勁|糊|淡|拐|反了|找不到|沖/.test(line[1])) return 'worry';
+  return first ? 'smile' : null;
 }
 
 export class Story {
@@ -45,6 +67,13 @@ export class Story {
       f.g.position.set(def.x, heightAt(def.x, def.y), -def.y); f.g.name = `npc_${id}`;
       this.scene.add(f.g); this.npcs[id] = { ...f, def };
       this.collider.addCircle(def.x, def.y, 0.45, 'npc');
+    }));
+    this.folk = [];
+    await Promise.all(FOLK.map(async (def) => {
+      const f = await npcFigure(def.id, def, this.lowSpec);
+      f.g.position.set(def.x, heightAt(def.x, def.y), -def.y); f.g.name = `folk_${def.id}`; f.def = def; f.a = 0;
+      if (def.path) setPose(f, 'Walk'); else this.collider.addCircle(def.x, def.y, 0.45, 'npc');
+      this.scene.add(f.g); this.folk.push(f);
     }));
   }
   buildSluice() {
@@ -93,7 +122,8 @@ export class Story {
   next() {
     if (!this.open) return;
     if (this.lines.length) {
-      const [who, txt] = this.lines.shift();
+      const line = this.lines.shift(), [who, txt] = line;
+      if (this.speaker && who === this.speaker.def.name) { const tone = lineTone(line, !this.spoke); if (tone || this.spoke) setFace(this.speaker, tone); this.spoke = true; }
       this.who.textContent = who; this.text.textContent = txt;
       $('dnext').style.display = ''; $('dskip').style.display = '';
       return;
@@ -132,6 +162,9 @@ export class Story {
     if (this.open) return this.next();
     const id = this.near; if (!id) return false;
     const r = this.quest.interact(id);
+    const sp = this.npcs[id];
+    this.spoke = false;
+    if (sp) { this.speaker = sp; setPose(sp, 'Talk'); setFace(sp, lineTone(r.lines[0] || ['', ''], true)); }
     this.sfx?.play(r.pickup ? 'pickup' : 'click');
     this.syncSluice(); this.paintTracker();
     this.say(r.lines, r.choice);
@@ -160,9 +193,17 @@ export class Story {
       const d = Math.hypot(x - n.def.x, y - n.def.y);
       n.g.visible = d < (this.lowSpec ? 50 : 140);
       if (!n.g.visible) continue;
-      n.mixer?.update(dt);
+      animate(n, dt);
       if (d < 8) n.g.rotation.y = Math.atan2(x - n.def.x, -(y - n.def.y)) + Math.PI;
     }
+    for (const f of this.folk) {
+      const p = f.def.path, fx = p ? f.def.x + Math.cos(f.a) * p.r : f.def.x, fy = p ? f.def.y + Math.sin(f.a) * p.r : f.def.y;
+      f.g.visible = Math.hypot(x - fx, y - fy) < (this.lowSpec ? 50 : 140);
+      if (!f.g.visible) continue;
+      if (p) { f.a += (p.speed / p.r) * dt * 3; f.g.position.set(fx, heightAt(fx, fy), -fy); f.g.rotation.y = Math.atan2(-Math.sin(f.a), -Math.cos(f.a)); }
+      animate(f, dt);
+    }
+    if (this.speaker && !this.open) { setPose(this.speaker, 'Idle'); setFace(this.speaker, null); this.speaker = null; }
     // 最近的可用互動點
     let best = null, bd = Infinity;
     const avail = this.quest.available();

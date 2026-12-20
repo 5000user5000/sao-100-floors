@@ -21,10 +21,17 @@ export function onRidge(x, y) {
 }
 
 export const NPCS = {
-  heqing: { name: '禾青', title: '園丁', x: 5, y: 19, model: 'folk_flower' },
-  cenzhou: { name: '岑舟', title: '巡路員', x: lk.x + 18, y: lk.y - 6, model: 'folk_guard' },
-  shaoheng: { name: '邵衡', title: '石工', x: pa.x - 1.5, y: pa.y - 40, model: 'folk_mender' },
+  heqing: { name: '禾青', title: '園丁', x: 5, y: 19, model: 'heqing' },
+  cenzhou: { name: '岑舟', title: '巡路員', x: lk.x + 18, y: lk.y - 6, model: 'cenzhou' },
+  shaoheng: { name: '邵衡', title: '石工', x: pa.x - 1.5, y: pa.y - 40, model: 'shaoheng' },
 };
+
+// 城鎮與湖畔的路人（第 85 層專屬模型，不可互動）；path 為繞圈行走的圓心與半徑
+export const FOLK = [
+  { id: 'vendor', model: 'vendor', x: -14, y: 20 },
+  { id: 'fisher', model: 'fisher', x: lk.x + 4, y: lk.y - 14 },
+  { id: 'child', model: 'child', x: -6, y: 32, path: { r: 4, speed: 0.35 } },
+];
 
 // 互動點（平面座標）
 export const SPOTS = {
@@ -73,13 +80,13 @@ const sideOf = (id) => SIDE.find((q) => q.id === id);
 export const SIDE_LINES = {
   shoesOffer: [['岑舟', '鞋匠借我的那雙……你看，兩隻都是左腳。我的右鞋大概還晾在草坡上。'], ['岑舟', '乾岸上有兩串鞋印，一串是我的，一串是我往回找鞋時踩的。幫我順著看看？'], ['系統', '接取支線「兩隻左腳鞋」。']],
   shoesWait: [['岑舟', '我站低一點替你看著水，你往乾岸那邊找。']],
-  shoesDone: [['岑舟', '（低頭看了看成對的鞋）走起來不拐了。圖也畫得直一點。']],
+  shoesDone: [['岑舟', '（低頭看了看成對的鞋）走起來不拐了。圖也畫得直一點。', 'smile']],
   prints: [['系統', '兩串鞋印都是左腳。一串直直往水邊走，另一串繞上草坡又停住。']],
   shoe: [['系統', '草叢裡晾著一隻右鞋，鞋尖朝著太陽，裡頭塞了一團乾草。'], ['系統', '再把岑舟腳上錯穿的那隻左鞋帶回尼德拉特西側整備鋪。']],
   cobbler: [['整備鋪', '我就說少了一隻！借出去兩隻左腳，難怪他走路像在畫圓。'], ['整備鋪', '這張是他留下的鞋印拓本，你收著，算是謝禮。'], ['系統', '支線完成：獲得日誌插畫「兩個左腳印」。']],
   arrowsOffer: [['邵衡', '我畫的箭頭，漲一次水就淡一次。不是炭筆不好，是畫得太低。'], ['邵衡', '前面兩處標記，你替我挑塊石面壓上方向印。要高過水痕。'], ['系統', '接取支線「炭筆畫不住的箭頭」。']],
   arrowsWait: [['邵衡', '看石面上那道深色的線，水到過那裡。印要壓在上面。']],
-  arrowsDone: [['邵衡', '圖上那兩枚箭頭，現在漲水也沖不掉了。']],
+  arrowsDone: [['邵衡', '圖上那兩枚箭頭，現在漲水也沖不掉了。', 'smile']],
   markLow: [['系統', '方向印壓在濕石面上，水一漫就糊成一團。再選一次。']],
   mark1: [['系統', '第一枚方向印落在乾石面上，箭頭朝向下游。']],
   mark2: [['系統', '第二枚方向印也壓好了。'], ['邵衡', '走到對岸回個頭，還看得見路，這才算修好。'], ['系統', '支線完成：巡路圖上解鎖常駐流向箭頭。']],

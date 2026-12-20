@@ -192,6 +192,10 @@ def main():
         page.keyboard.press("KeyO"); page.wait_for_timeout(100)
         assert page.locator("#journal.on").count() == 0, "journal did not close"
         assert page.evaluate("__f085.sfx.play('click') !== undefined"), "sfx missing"
+        npc = page.evaluate("""(() => { const s = __f085.story; const n = s.npcs.heqing;
+          return { pose: n.pose, morphs: n.morphs.length, folk: Object.fromEntries(s.folk.map((f) => [f.def.id, f.pose])), src: Object.values(s.npcs).every((q) => q.acts.Talk) }; })()""")
+        assert npc["pose"] == "Idle" and npc["morphs"] > 0 and npc["src"], f"npc model not wired {npc}"
+        assert npc["folk"] == {"vendor": "Idle", "fisher": "Idle", "child": "Walk"}, f"townsfolk poses {npc}"
         page.evaluate("__f085.setNight(false); __f085.travel('maze')")
         page.wait_for_timeout(400)
         if out:
