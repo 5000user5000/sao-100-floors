@@ -7,9 +7,9 @@ import { consumables } from '../docs/demos/floor-024/shop-data.js';
 
 const dir = new URL('../docs/demos/floor-024/icons/',import.meta.url);
 
-test('the 105 icons are 128 px webp files, under 800 KB together', () => {
+test('the 110 icons are 128 px webp files, under 800 KB together', () => {
   const files = readdirSync(dir).sort();
-  assert.equal(files.length,105); // 82, the 10 fish and 11 failed brews, the fishing kit and the pickaxe
+  assert.equal(files.length,110); // 82, 10 fish, 11 failed brews, the fishing kit, the pickaxe and 5 winter pieces
   assert.deepEqual(files,iconIds.map(id => id+'.webp').sort());
   let total = 0;
   for (const file of files) {

@@ -2,6 +2,7 @@
 // systems.js chooses the interface: create(canvas) returns connect, render, tick, setMinimap/setMap and stage.
 import { createIntent } from './pointer-intent.js';
 import { iconFile, rarityOf, rarities } from './icon-data.js';
+import { portraitOf } from './portraits.js';
 import { createMenu as createSheet, symbol } from '../../shared/aincrad-ui/menu.js';
 
 const moves = {KeyW:'move.forward',KeyA:'move.left',KeyS:'move.back',KeyD:'move.right',ArrowUp:'move.forward',ArrowDown:'move.back'};
@@ -838,6 +839,8 @@ export function createPages(canvas, drop) {
       find('#sound').setAttribute('aria-pressed',String(Boolean(state.sound)));
       if (state.dialog) {
         text('#clue',state.dialog.title);
+        { const face = find('#cluePortrait'), src = portraitOf(state.dialog.title);
+          face.hidden = !src; if (src && face.getAttribute('src') !== src) face.src = src; face.onerror = () => { face.hidden = true; }; }
         text('#clueText',state.dialog.text);
         text('#clueNote',state.dialog.note);
         cards(state.dialog.cards ?? []);
