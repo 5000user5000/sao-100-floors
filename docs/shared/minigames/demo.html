@@ -11,6 +11,7 @@ h1{font-size:20px;margin:0 0 8px}
 .bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .bar button,.bar select,.bar label{min-height:44px;font-size:15px;border-radius:8px;border:1px solid #f2b84b;background:#141e2a;color:#eef4ff;padding:0 10px;display:inline-flex;align-items:center;gap:4px}
 .bar button.on{background:#f2b84b;color:#000}
+#stage .mg-panel{margin:0 auto;--mg-max:max(340px,min(960px,calc((100vh - 380px) * 16 / 9)))}
 #log{font:12px monospace;opacity:.7;max-height:120px;overflow:auto;white-space:pre-wrap}
 </style>
 </head>
@@ -34,20 +35,21 @@ import { mountMinigamePanel } from './panel.js';
 import { createMinigameSfx } from './sfx.js';
 const sfx = createMinigameSfx({ enabled: false });
 let detachSfx = null;
-import { FISH, ORES, SMITH_RECIPES, DISHES, HERBS, BREWS, BUGS } from './sample-data.js';
+import { FISH, ORES, SMITH_RECIPES, DISHES, HERBS, BREWS, BUGS, TREES } from './sample-data.js';
 import { createLifeSkills } from '../life-skills/life-skills.js';
 
 const names = Object.fromEntries(HERBS.map((h) => [h.id, h.name]));
 const recipes = BREWS.map((r) => ({ id: r.id, kind: 'brew', inputs: Object.fromEntries(r.order.map((id) => [id, 1])), output: { item: r.item } }));
 const life = createLifeSkills({ recipes, inventory: Object.fromEntries(HERBS.map((h) => [h.item, 3])) });
 const GAMES = {
-  fishing: ['釣魚', FISH, (d) => ({ species: FISH, zone: 'lake', hour: +(new URLSearchParams(location.search).get('hour') ?? 22), weather: 'fog' })],
+  fishing: ['釣魚', [{ name: '全部魚種（依時段天氣）' }, ...FISH], (d) => ({ species: d.id ? [{ ...d, hours: undefined, weather: undefined, minCast: 0 }] : FISH, zone: 'lake', hour: +(new URLSearchParams(location.search).get('hour') ?? 22), weather: 'fog' })],
   herbs: ['採藥', HERBS, (d) => ({ herb: d, hour: 6 })],
   alchemy: ['煉金', BREWS, (d) => ({ recipe: d })],
   mining: ['採礦', ORES, (d) => ({ ore: d })],
   smithing: ['鍛打', SMITH_RECIPES, (d) => ({ recipe: d })],
   cooking: ['料理', DISHES, (d) => ({ dish: d })],
   bugs: ['捕蟲', BUGS, (d) => ({ bug: d })],
+  woodcutting: ['伐木', TREES, (d) => ({ tree: d })],
 };
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
@@ -58,8 +60,6 @@ for (const [k, [label]] of Object.entries(GAMES)) {
 }
 function fillVariants() {
   $('variant').textContent = '';
-  if (type === 'fishing') { $('variant').hidden = true; return; }
-  $('variant').hidden = false;
   GAMES[type][1].forEach((d, i) => { const o = document.createElement('option'); o.value = i; o.textContent = d.name; $('variant').appendChild(o); });
 }
 function start() {
@@ -71,7 +71,7 @@ function start() {
   window.__game = game;
   detachSfx?.(); detachSfx = sfx.attach(game); sfx.setEnabled($('sound').checked);
   panel = mountMinigamePanel($('stage'), game, {
-    art: new URL('./assets/', import.meta.url), reducedMotion: $('reduced').checked, names, icons: type !== 'smithing', targetColor: type === 'alchemy' ? d.color : null,
+    art: new URL('./assets/', import.meta.url), reducedMotion: $('reduced').checked, names, icons: type !== 'smithing' && type !== 'woodcutting', targetColor: type === 'alchemy' ? d.color : null,
     onEvent: (e) => { if (e.type !== 'phase') $('log').textContent = `${e.t}s ${e.type}\n` + $('log').textContent.slice(0, 2000); },
     onDone: (r) => {
       const res = type === 'alchemy' ? craftWithOutcome(life.recipes, recipes, d.id, r) : grantToInventory(life.inventory, r, { proficiency: life.proficiency, kind: type });

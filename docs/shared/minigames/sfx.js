@@ -10,6 +10,7 @@ export const SFX_MAP = {
   cooking: { add: 'cook-add', flip: 'cook-add', cover: 'cook-add', chop: 'cook-add', step: (e) => (e.step?.do === 'heat' ? 'cook-fire' : null), late: 'cook-burn', fail: 'cook-burn', success: 'cook-boil' },
   herbs: { clear: null, scuff: 'herb-dig', tool: (e) => (e.tool === 'dig' ? 'herb-dig' : 'herb-cut'), 'branch-free': 'herb-root', snap: 'herb-cut', harvest: 'herb-root' },
   alchemy: { grind: 'alchemy-grind', add: 'alchemy-pour', stir: 'alchemy-stir', decant: 'alchemy-color', ruined: 'alchemy-fail', 'boil-over': 'alchemy-bubble', success: 'alchemy-success' },
+  woodcutting: { chop: 'mine-hit', creak: 'mine-crack', thud: 'mine-fall' },
   bugs: { swing: 'bug-swing', flee: 'bug-escape', success: 'bug-caught' },
 };
 

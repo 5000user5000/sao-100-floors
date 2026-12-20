@@ -1,4 +1,4 @@
-# 生活技能小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲）
+# 生活技能小遊戲（釣魚、採藥、煉金、採礦、鍛打、料理、捕蟲、伐木）
 
 採集與製作時用的小遊戲。每種都照實際動作拆成步驟，而不是只按一次時機條。規則與畫面分開：規則是純 ES module，不依賴 DOM 或 three.js；`panel.js` 是可選的觸控面板，`sfx.js` 是可選的音效。試玩：`docs/shared/minigames/demo.html`。
 
@@ -11,8 +11,9 @@
 | `smithing` | `createSmithing({recipe})` | 按住鼓風燒到指定火色 → 出爐，點部位，短按輕敲、長按重敲 → 冷了回爐，冷敲會裂 → 降到淬火溫度時淬火 | `accuracy, reheats` |
 | `cooking` | `createCooking({dish})` | 依食譜步驟：等速切塊、按住加火讓指針停在火力區、熟度到標記時加料／翻面／加蓋、起鍋 | `doneness, burnt` |
 | `bugs` | `createBugCatching({bug})` | 按住慢慢靠近（蟲在動時容易發現你）→ 進入範圍後點位置揮網；停著時網到翅膀完整 | `intact` |
+| `woodcutting` | `createWoodcutting({tree})` | 看樹幹傾向，選倒向 → 在倒向那側砍缺口（長按舉斧、放手砍，力道看硬度，約三分之一深）→ 按住鋸背面，鉸鏈剩一成左右放手 → 樹倒時及時退開。缺口開錯邊會順傾向倒錯側；鋸穿沒留鉸鏈會失控 | `dir, retreated` |
 
-`createMinigame(type, opts)` 依類型建立。範例資料在 `sample-data.js`（魚 12、礦 8、鍛造 4、料理 10、草藥 10、煉金 10、蟲 8，全為原創），樓層請換成自己的資料，欄位說明見各檔開頭註解。
+`createMinigame(type, opts)` 依類型建立。範例資料在 `sample-data.js`（魚 12、礦 8、鍛造 4、料理 10、草藥 10、煉金 10、蟲 8、樹 4，全為原創），樓層請換成自己的資料，欄位說明見各檔開頭註解。
 
 ## 共通介面
 

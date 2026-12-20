@@ -1623,3 +1623,9 @@ export const BUGS = [
   "cue": "藏在高枝背面，鳴聲停下時會滑到低枝。"
  }
 ];
+export const TREES = [
+ {"id": "tree_01", "name": "斜坡松", "item": "log_slope_pine", "lean": 14, "hardness": 0.4},
+ {"id": "tree_02", "name": "河岸柳", "item": "log_bank_willow", "lean": -20, "hardness": 0.3},
+ {"id": "tree_03", "name": "直幹橡", "item": "log_straight_oak", "lean": 4, "hardness": 0.7},
+ {"id": "tree_04", "name": "逆坡樺（反向放倒）", "item": "log_birch", "lean": 8, "hardness": 0.5, "target": -1}
+];
