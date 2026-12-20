@@ -51,5 +51,5 @@ sensory_details:
     - { material: 石槽邊緣, friction: 0.55, footstep_feedback: 靴底推開薄水膜 }
   soundscape_layers:
     ambient_bed: 穿林風聲逐漸讓位給流水
-    midground_events: 蟹鉗碰石、翼膜拍風、導板卡榫落下
+    midground_events: ["蟹鉗碰石", "翼膜拍風", "導板卡榫落下"]
 spatial_acoustics_rt60_s: { nidrat: 0.6, lake: 0.3, grotto: 1.6, hall: 2.2 }
