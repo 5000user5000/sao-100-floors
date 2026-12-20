@@ -15,6 +15,7 @@ import { Fight } from './fight.js';
 import { Story } from './story.js';
 import { Music, zoneTrack } from './audio.js';
 import { buildSky } from './sky.js';
+import { clearDistance } from '../../shared/camera/follow-camera.js';
 import { Post } from './post.js';
 import { loadCliffKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
@@ -338,6 +339,23 @@ function frame() {
   if (inTunnel) {
     const roof = heightAt(state.x, state.y) + 4.2;
     if (ch > roof) { const k = Math.max(0.3, (roof - ph - 1.6) / Math.max(0.1, ch - ph - 1.6)); cx = state.x + (cx - state.x) * k; cy = state.y + (cy - state.y) * k; ch = roof; }
+  }
+  // 鏡頭不進魔物、Boss：共用 follow-camera（#636）的膠囊體射線，擋到即拉近
+  {
+    const piv = { x: state.x, y: ph + 1.5, z: -state.y }, dx = cx - state.x, dy = ch - piv.y, dz = -cy - piv.z, L = Math.hypot(dx, dy, dz);
+    if (L > 0.6) {
+      const bodies = [];
+      for (const f of foes.list) {
+        if (!f.g.visible || Math.hypot(f.x - state.x, f.y - state.y) > L + 4) continue;
+        const h = heightAt(f.x, f.y), big = f.kind === 'treefolk', r = big ? 1.1 : 0.8;
+        bodies.push({ capsules: [{ a: { x: f.x, y: h + r * 0.5, z: -f.y }, b: { x: f.x, y: h + (big ? 3.4 : 1.4), z: -f.y }, radius: r }] });
+      }
+      if (boss.g.visible && !boss.g.userData.gone && Math.hypot(boss.x - state.x, boss.y - state.y) < L + 10) bodies.push({ capsules: [{ a: { x: boss.x, y: boss.g.position.y + 2, z: -boss.y }, b: { x: boss.x, y: boss.g.position.y + 8, z: -boss.y }, radius: 3.4 }] });
+      if (bodies.length) {
+        const dir = { x: dx / L, y: dy / L, z: dz / L }, d = clearDistance(piv, dir, L, { bodies, probeRadius: 0.25, minDistance: 1.2 });
+        if (d < L) { cx = piv.x + dir.x * d; ch = piv.y + dir.y * d; cy = -(piv.z + dir.z * d); }
+      }
+    }
   }
   camera.position.set(cx, ch, -cy);
   camera.lookAt(state.x, ph + 1.5, -state.y);

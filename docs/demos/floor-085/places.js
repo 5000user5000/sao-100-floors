@@ -80,7 +80,7 @@ export function buildZones(scene, col) {
   const rx = m.x + 6, ry = m.y + 10, rh = H(rx, ry);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * 6.28 + 0.4;
-    k.add(new T.TorusGeometry(5, 0.9, 5, 10, Math.PI * 0.8), '#4a382a', rx + Math.cos(a) * 4, rh, -(ry + Math.sin(a) * 4), 0, -a, 0);
+    k.add(G.cyl6, '#4a382a', rx + Math.cos(a) * 3, rh + 0.3, -(ry + Math.sin(a) * 3), Math.PI / 2, 0, -a + 1.57, 0.6, 6, 0.5);
   }
   k.add(G.cyl10, '#4a382a', rx, rh + 5, -ry, 0, 0, 0.1, 2.6, 10, 2.6);
   col.addCircle(rx, ry, 1.5, 'tree');
@@ -137,18 +137,15 @@ export function buildCave(scene, col, ground) {
     k.add(G.dodec, '#6f6c66', x, H(x, y) + 1, -y, r(), r(), 0, 3 + r() * 3);
   }
   // 谷道上方的石拱，營造洞窟感
-  for (let t = 0.15; t < 1; t += 0.22) for (const [a, b] of [[g7, s8], [s8, h9]]) {
-    const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
-    if (Math.hypot(x - h9.x, y - h9.y) < 40 || Math.hypot(x - s8.x, y - s8.y) < 24) continue;
-    arch(9, 1.6, '#6c6962', k, x, H(x, y), -y, Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2);
-    glow.add(G.octa, '#d8f4ff', x + 5, H(x, y) + 3, -y, 0, 0, 0, 0.6, 1.4, 0.6);
-  }
+  // （已移除：谷道上方的深色石拱，在行走時壓住畫面上緣）
+  void arch;
   // 水流機關房：圓形石室（主槽、導板、拉桿與石脊見 story.js）
   const sh = H(s8.x, s8.y);
   k.add(new T.CylinderGeometry(20, 20, 0.5, 28), '#8c877d', s8.x, sh + 0.1, -s8.y);
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * 6.28; if (i % 10 === 2) continue;
-    k.add(G.box, '#6e6a62', s8.x + Math.cos(a) * 20, sh + 4, -(s8.y + Math.sin(a) * 20), 0, a - Math.PI / 2, 0, 6.6, 8, 1.6);
+    // 低矮石欄（原 8 公尺高牆在鏡頭上緣形成深色板塊）
+    k.add(G.box, '#a39d8c', s8.x + Math.cos(a) * 20, sh + 1.2, -(s8.y + Math.sin(a) * 20), 0, a - Math.PI / 2, 0, 6.6, 2.4, 1.2);
   }
   // 三頭漩渦圓形石廳：地坪基座、中央漩渦池
   const hh = H(h9.x, h9.y);

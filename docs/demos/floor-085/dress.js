@@ -203,6 +203,29 @@ export const nearSpot = (x, y, r = 3.5) => Object.values(SPOTS).some((p) => Math
 
 // ── 樹木：四種樹各三級（精模／低模／交叉卡），依鏡頭距離與視錐每次重排實例 ──
 const DARK = new T.Color(0.5, 0.47, 0.45), WHITE = new T.Color(1, 1, 1);
+// 近景模型與遠景卡片交接帶（10 公尺）以螢幕抖動交叉淡入，走動時不再整棵跳換
+const TREE_U = { cam: { value: new T.Vector3() }, near: { value: 70 } };
+function treeFade(m, near) {
+  const c = m.clone(), prev = m.onBeforeCompile;
+  c.onBeforeCompile = (sh, r) => {
+    prev?.call(c, sh, r);
+    sh.uniforms.uTC = TREE_U.cam; sh.uniforms.uTN = TREE_U.near;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+vTW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+#else
+vTW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#endif`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; uniform vec3 uTC; uniform float uTN;')
+      .replace('void main() {', `void main() {
+  float tf = smoothstep(uTN - 10.0, uTN, distance(vTW.xz, uTC.xz));
+  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (${near ? 'ign < tf' : 'ign >= tf'}) discard;`);
+  };
+  c.customProgramCacheKey = () => `treefade${near ? 1 : 0}${m.uuid}`;
+  return c;
+}
 export class Trees {
   constructor(scene, env, lowSpec, collider, keepOut) {
     this.lowSpec = lowSpec;
@@ -222,7 +245,8 @@ export class Trees {
       let kind = 'tree_pine', sy = 1;
       const id = near.node.id;
       if (id === 'bounty') kind = r() < 0.8 ? 'tree_oak' : 'tree_pine';
-      else if (id === 'maze') kind = r() < 0.65 ? 'tree_twist' : 'tree_pine';
+      // 迷樹的拱形扭樹離路 16 公尺外才種（動態檢查：在路上方形成拱門擋住鏡頭）
+      else if (id === 'maze') kind = routeDist(px, py) < 16 ? (r() < 0.6 ? 'tree_oak' : 'tree_pine') : r() < 0.65 ? 'tree_twist' : 'tree_pine';
       else if (id === 'shroud') { kind = 'tree_pine'; sy = 1.8 + r() * 0.5; }
       else if (ld < 45) kind = 'tree_oak'; // 原垂柳成片直條狀，改闊葉（對齊夜景目標）
       else if (id !== 'nidrat') kind = (Math.floor(px * 0.13) + Math.floor(py * 0.11)) % 3 === 0 ? 'tree_oak' : 'tree_pine';
@@ -235,17 +259,18 @@ export class Trees {
       if (!arr.length) continue;
       this.total += arr.length;
       for (const t of arr) collider.addCircle(t.x, t.y, 0.45 * t.s, 'tree');
-      const lv = (name) => Object.entries(env.assets[name].parts).map(([k, g]) => {
-        const im = new T.InstancedMesh(g, env.mats[k], arr.length); im.count = 0; im.frustumCulled = false; im.name = `${name}:${k}`; scene.add(im); return im;
+      const lv = (name, nearLv) => Object.entries(env.assets[name].parts).map(([k, g]) => {
+        const im = new T.InstancedMesh(g, treeFade(env.mats[k], nearLv), arr.length); im.count = 0; im.frustumCulled = false; im.name = `${name}:${k}`; scene.add(im); return im;
       });
-      this.kinds.push({ arr, near: lv(kind), far: lv(`${kind}_card`) });
+      this.kinds.push({ arr, near: lv(kind, true), far: lv(`${kind}_card`, false) });
     }
     this.last = new T.Vector3(1e9, 0, 0); this.lastDir = new T.Vector3();
     this.frustum = new T.Frustum(); this.pm = new T.Matrix4(); this.sphere = new T.Sphere();
   }
   update(camera, far) {
+    TREE_U.cam.value.copy(camera.position); TREE_U.near.value = this.lowSpec ? 32 : 70;
     const dir = camera.getWorldDirection(new T.Vector3());
-    if (this.last.distanceTo(camera.position) < 3 && dir.dot(this.lastDir) > 0.985) return;
+    if (this.last.distanceTo(camera.position) < 1.5 && dir.dot(this.lastDir) > 0.99) return;
     this.last.copy(camera.position); this.lastDir.copy(dir);
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -260,8 +285,9 @@ export class Trees {
         if (!this.frustum.intersectsSphere(this.sphere)) continue;
         m4.compose(v.set(t.x, t.h, -t.y), q.setFromAxisAngle(up, t.ry), s.set(t.s, t.sy, t.s));
         // 霧林道：樹幹與樹冠壓暗（實例色）
-        if (d < NEAR) { for (const im of k.near) { im.setMatrixAt(n, m4); im.setColorAt(n, t.dark ? DARK : WHITE); } n++; }
-        else { for (const im of k.far) im.setMatrixAt(f, m4); f++; }
+        // 交接帶內兩種都畫，著色器抖動互補
+        if (d < NEAR + 1) { for (const im of k.near) { im.setMatrixAt(n, m4); im.setColorAt(n, t.dark ? DARK : WHITE); } n++; }
+        if (d > NEAR - 11) { for (const im of k.far) im.setMatrixAt(f, m4); f++; }
       }
       for (const im of k.near) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
       for (const im of k.far) { im.count = f; im.visible = f > 0; im.instanceMatrix.needsUpdate = true; }
@@ -355,7 +381,7 @@ vGW = transformed.xz;`);
       const dx = Math.max(0, Math.abs(x - (i + 0.5) * CH) - CH / 2), dy = Math.max(0, Math.abs(y - (j + 0.5) * CH) - CH / 2);
       if (Math.hypot(dx, dy) > R) continue;
       const key = `${i}:${j}`;
-      if (!this.cache.has(key) && built++ > 2) continue; // 每幀最多生成三塊
+      if (!this.cache.has(key) && built++ > 0) continue; // 每幀最多生成一塊（霧林道卡片密，三塊會卡頓）
       const m = this.chunk(i, j); if (m) vis.add(m);
     }
     for (const m of this.cache.values()) if (m) m.visible = vis.has(m);
@@ -444,7 +470,8 @@ export function buildTunnel(scene, env, collider) {
   const mats = { main: addCameraCut(env.mats.main.clone()) };
   const out = [], lights = [];
   // 每 6 節一組（各自視錐剔除）
-  for (let k = 0; k < segs.length; k += 6) {
+  // pass 9：石窟→機關房→大廳的暗色岩洞拱圈在移動時擋鏡頭，不再生成網格，只保留 inside() 判定
+  for (let k = segs.length; k < segs.length; k += 6) {
     const I = new Instancer(env);
     for (const p of segs.slice(k, k + 6)) I.add('cave_straight', p.x, p.y, p.ry, 1, heightAt(p.x, p.y) - 0.15);
     const res = I.build(scene, null, { tag: 'tunnel', mat: mats });
