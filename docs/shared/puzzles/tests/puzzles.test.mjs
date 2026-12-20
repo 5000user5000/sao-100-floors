@@ -9,7 +9,8 @@ test('1A2B 計分、勝利與次數用盡', () => {
   const sec = g.state.secret;
   assert.equal(new Set(sec).size, 4);
   const rev = [...sec].reverse().join('');
-  assert.deepEqual({ a: g.input(rev).a + g.input(rev).b }, { a: 4 });
+  const rr = g.input(rev);
+  assert.equal(rr.a + rr.b, 4);
   const r = g.input(sec);
   assert.equal(r.a, 4); assert.equal(r.solved, true);
   assert.equal(g.input(sec).reason, 'finished');
@@ -93,4 +94,35 @@ test('存檔與讀檔、版本檢查', () => {
   lo2.input(0, 0);
   assert.notDeepEqual(lo2.state.grid, lo.state.grid);
   assert.equal(lo.load({ v: 1, type: 'sequence' }).reason, 'bad_type');
+});
+
+test('時機條：時鐘回撥時指針仍在 0~1', () => {
+  let t = 10000;
+  const g = createTimingBar({ speed: 0.7, now: () => t, rng: seeded(4) });
+  for (const back of [1, 333, 1234, 9999]) {
+    const p = g.pointer(10000 - back);
+    assert.ok(p >= 0 && p <= 1, `pointer ${p}`);
+  }
+});
+
+test('load() 缺少或錯誤的 state 不丟錯', () => {
+  const g = createSequence({ rng: seeded(5) });
+  for (const st of [undefined, null, 3, 'x', []]) {
+    assert.equal(g.load({ v: 1, type: 'sequence', state: st }).reason, 'bad_state');
+  }
+  assert.equal(loadPuzzle({ v: 1, type: 'sequence', opts: {} }).reason, 'bad_state');
+});
+
+test('燈陣提示：solution 全 0 時回報 no_hint', () => {
+  const g = createLightsOut({ size: 3, hintAfter: 1, rng: seeded(6) });
+  g.state.fails = 1;
+  g.state.solution = g.state.solution.map(() => 0);
+  assert.equal(g.hint().reason, 'no_hint');
+});
+
+test('opts 為唯讀且不含 rng', () => {
+  const g = createSequence({ symbols: ['X', 'Y'], rng: seeded(1) });
+  assert.deepEqual(g.opts.symbols, ['X', 'Y']);
+  assert.equal(g.opts.rng, undefined);
+  assert.ok(Object.isFrozen(g.opts));
 });

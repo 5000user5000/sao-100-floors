@@ -16,6 +16,8 @@ function base(type, opts, state, extra) {
   const g = {
     type,
     state,
+    /** 唯讀設定（不含 rng、now），畫面可直接讀取，不必呼叫 toJSON()。 */
+    opts: Object.freeze({ ...opts, rng: undefined, now: undefined }),
     result() {
       return { done: state.status !== 'playing', status: state.status, fails: state.fails, skipped: state.status === 'skipped' };
     },
@@ -30,6 +32,8 @@ function base(type, opts, state, extra) {
     load(data) {
       if (!data || data.v !== VERSION) return fail('bad_version');
       if (data.type !== type) return fail('bad_type');
+      const st = data.state;
+      if (!st || typeof st !== 'object' || Array.isArray(st)) return fail('bad_state');
       Object.assign(state, JSON.parse(JSON.stringify(data.state)));
       return { ok: true };
     },
@@ -132,7 +136,8 @@ export function createLightsOut(opts = {}) {
     },
     hint() {
       if (!g.canHint()) return fail('hint_locked');
-      const i = state.solution.indexOf(1);
+      const i = Array.isArray(state.solution) ? state.solution.indexOf(1) : -1;
+      if (i < 0) return fail('no_hint');
       return { ok: true, x: i % size, y: Math.floor(i / size) };
     },
     solved: () => state.grid.every((v) => !v),
@@ -182,7 +187,8 @@ export function createTimingBar(opts = {}) {
   if (!(speed > 0) || !(zone > 0 && zone < 0.5)) return fail('bad_options');
   const state = { target: target ?? zone + rng() * (1 - 2 * zone), startedAt: now(), tries: [], fails: 0, status: 'playing' };
   const pointer = (t = now()) => {
-    const phase = (((t - state.startedAt) / 1000) * speed) % 1;
+    const raw = (((t - state.startedAt) / 1000) * speed) % 1;
+    const phase = ((raw % 1) + 1) % 1;
     return phase < 0.5 ? phase * 2 : 2 - phase * 2;
   };
   const g = base('timing-bar', { speed, zone, attempts, hintAfter: opts.hintAfter, skipAfter: opts.skipAfter, skipCost: opts.skipCost }, state, {
