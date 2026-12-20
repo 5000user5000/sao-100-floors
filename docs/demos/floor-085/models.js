@@ -105,6 +105,8 @@ export function placeBuildings(scene, gl, collider) {
   const g7 = node('grotto'), pa = node('passage');
   const L = Math.hypot(pa.x - g7.x, pa.y - g7.y), ux = (pa.x - g7.x) / L, uy = (pa.y - g7.y) / L;
   put('grotto', g7.x + ux * 8, g7.y + uy * 8, yawTo(ux, uy));
+  // grotto-gate-kit 以兩座 CrystalLamp 取代石門自帶晶燈
+  placed[placed.length - 1].g.traverse((o) => { if (/Grotto_Main_Crystal/.test(o.name)) o.visible = false; });
   // 流水迴廊拱橋：每 8 公尺一節，沿主線
   const lk = node('lake'), bridges = [];
   for (let y = pa.y - 76; y <= pa.y + 4; y += 8) {

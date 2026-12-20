@@ -4,10 +4,11 @@ import * as T from '../floor-041/three.module.min.js';
 import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
 import { NODES, heightAt, rng } from './data.js';
 import { Kit } from './kit.js';
+import { GATE_ITEMS, GATE_REANCHOR } from './grotto-gate-data.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
-const PARTS = ['cliff_straight', 'cliff_tall', 'cliff_mossy', 'cliff_low', 'grotto_steps', 'falls_veil', 'falls_thin', 'falls_steps',
+const PARTS = ['cliff_straight', 'cliff_mossy', 'falls_veil', 'falls_thin', 'falls_steps',
   'hall_dome', 'stalactites', 'crystal_pillar', 'crystal_ground', 'crystal_wall'];
 
 // 岩層彩度過高：貼圖取樣後往灰階拉回，並略偏冷
@@ -64,6 +65,7 @@ export async function loadCliffKit(lowSpec) {
     });
     kit[p] = subs;
   }));
+  kit.cache = cache;
   kit.materials = [...cache.values()];
   return kit;
 }
@@ -108,64 +110,52 @@ function chain(P, path, s0, s1, faceSign, r, { scale = 1.6, types, base, col }) 
   }
 }
 
-// ── 石窟入口峽谷：兩側層岩崖壁、石階、三種瀑布、壁面水晶 ──
-export function buildGrottoCliffs(scene, kit, lowSpec, collider) {
-  const g7 = node('grotto'), pa = node('passage'), r = rng(1285), P = new Placer(kit);
-  const L = Math.hypot(g7.x - pa.x, g7.y - pa.y), ux = (g7.x - pa.x) / L, uy = (g7.y - pa.y) / L, nx = -uy, ny = ux;
-  const at = (s, o) => [pa.x + ux * s + nx * o, pa.y + uy * s + ny * o];
-  const off = (s, sg) => 5.4 + 1.2 * Math.sin(s * 0.09 + (sg > 0 ? 0 : 2)) + Math.max(0, s - (L - 2)) * 0.8;
-  // 崖腳貼齊路面高度（側坡地形埋進岩體後方）
-  const road = (x, y) => { const s = (x - pa.x) * ux + (y - pa.y) * uy; return heightAt(pa.x + ux * s, pa.y + uy * s); };
-  const base = (x, y) => road(x, y) - 0.8, scale = lowSpec ? 2.4 : 1.6;
-  // 手機：只用較省的直段／苔藓段，峽谷也只鋪到中後段
-  const types = lowSpec ? ['cliff_straight', 'cliff_mossy', 'cliff_straight', 'cliff_straight'] : ['cliff_tall', 'cliff_straight', 'cliff_mossy', 'cliff_tall', 'cliff_mossy', 'cliff_straight'];
-  const k0 = lowSpec ? 0.7 : 0.5;
-  // 左側（+n）：往 +u 走，正面朝路；右側（-n）：往 -u 走
-  chain(P, (s) => at(L * k0 + s, off(L * k0 + s, 1)), 0, L * (1 - k0) + 8, 1, r, { types, base, scale, col: collider });
-  chain(P, (s) => at(L + 8 - s, -off(L + 8 - s, -1)), 0, L * (1 - k0) + 8, -1, r, { types: types.slice(2).concat(types.slice(0, 2)), base, scale, col: collider });
-  // 前景矮崖
-  for (const [s, sg] of lowSpec ? [] : [[L * 0.62, 1], [L * 0.7, -1]]) { const [x, y] = at(s, sg * 6.4); P.add('cliff_low', x, y, heightAt(x, y) - 0.3, Math.atan2(uy, ux) + (sg > 0 ? 0 : Math.PI), 1.2); }
-  // 石階：P_port_0 落在門前 16 公尺處，往門口爬升
-  const [sx, sy] = at(L - 23, 0), ry = Math.atan2(-ux, uy);
-  P.add('grotto_steps', sx, sy, road(sx, sy) + 0.02, ry, 1.35);
-  // 瀑布：貼在崖面（正面朝路）
-  const falls = [['falls_veil', L - 20, 1, 1.8], ['falls_thin', L - 11, 1, 1.9], ['falls_thin', L - 26, -1, 1.6], ['falls_steps', L - 15, -1, 1.4]];
-  for (const [part, s, sg, sc] of lowSpec ? falls.slice(0, 3) : falls) {
-    const o = off(s, sg) - 1.2, [x, y] = at(s, sg * o);
-    const face = Math.atan2(-sg * ny, -sg * nx); // 平面朝路方向
-    P.add(part, x, y, road(x, y) - 0.2, Math.atan2(Math.cos(face), -Math.sin(face)), sc);
+// ── 石窟入口峽谷：grotto-gate-kit 層岩牆、石階、晶燈與植物（取代舊崖壁鏈、前景矮崖與 grotto_steps）──
+// 擺放來自 grotto-gate-data.js（地形提案版）；同 instanceGroup 合成 InstancedMesh；手機用 _low 並略過 mobile=0 的件。
+// 舊瀑布與水晶保留，改貼新牆面（reanchor）。
+export async function loadGateKit(lowSpec, cache) {
+  const g = await new GLTFLoader().loadAsync(`./models/grotto-gate-kit${lowSpec ? '_low' : ''}.glb`);
+  const kit = {};
+  for (const root of g.scene.children) {
+    root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.scale.set(1, 1, 1); root.updateMatrixWorld(true);
+    const subs = [], cols = [];
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      if (o.name.startsWith('COL_')) { geo.computeBoundingBox(); cols.push(geo.boundingBox.clone()); return; }
+      subs.push({ geo, mat: convert(o.material, cache) });
+    });
+    kit[root.name] = { subs, cols };
   }
-  // 壁面與地面水晶
-  for (const [s, sg, part] of ([[L - 9, 1, 'crystal_wall'], [L - 23, -1, 'crystal_wall'], [L - 6, -1, 'crystal_ground'], [L - 18, 1, 'crystal_ground'], [L - 30, -1, 'crystal_ground']]).filter((c) => !lowSpec || c[2] === 'crystal_ground')) {
-    const [x, y] = at(s, sg * (off(s, sg) - (part === 'crystal_wall' ? 1.5 : 2.6)));
-    const face = Math.atan2(-sg * ny, -sg * nx);
-    P.add(part, x, y, road(x, y) + (part === 'crystal_wall' ? 3 : 0), Math.atan2(Math.cos(face), -Math.sin(face)), 0.9);
-  }
+  return kit;
+}
+
+export function buildGrottoCliffs(scene, kit, lowSpec, collider, gate) {
+  const P = new Placer(kit);
+  for (const [part, x, y, h, ry, sc] of GATE_REANCHOR[lowSpec ? 'mobile' : 'desktop']) P.add(part, x, y, h, ry, sc);
   const meshes = P.build(scene, 'grotto', { shadow: !lowSpec });
-  // 石階側的細流：沿台階斜坡的捲動水帶（共用瀑布水紋材質）
-  const wm = kit.materials.find((m) => m.userData.scroll && /falls/.test(m.name)) || kit.materials.find((m) => m.userData.scroll);
-  if (wm) {
-    const len = 7.8 * 1.35, rise = 1.4 * 1.35, g = new T.PlaneGeometry(1.0, Math.hypot(len, rise), 1, 6);
-    g.rotateX(-Math.PI / 2 + Math.atan2(rise, len)); g.translate(2.3 * 1.35, rise / 2 + 0.12, -len / 2 + 0.4);
-    const st = new T.Mesh(g, wm); st.position.set(sx, road(sx, sy) + 0.02, -sy); st.rotation.y = ry; st.name = 'grotto-stream'; st.renderOrder = 2;
-    scene.add(st); meshes.push(st);
-    // pass 12：細流落在台階邊與底部的水花（一組 Points，頂點著色器拋物線彈跳，一次繪製）
-    const N = lowSpec ? 18 : 48, pos = new Float32Array(N * 3), seed = new Float32Array(N), rs = rng(77);
-    for (let i = 0; i < N; i++) {
-      const u = i < N * 0.45 ? 0.98 : rs(), z = 0.4 - len * (1 - u), y = rise * (1 - u) + 0.12 + 0.05;
-      pos.set([2.3 * 1.35 + (rs() - 0.5) * 0.8, y, z + (rs() - 0.5) * 0.4], i * 3); seed[i] = rs();
+  // 新套件：按 instanceGroup 分組
+  const groups = new Map();
+  for (const [piece, x, y, h, ry, sc, sy, grp, mobile] of GATE_ITEMS) {
+    if (lowSpec && !mobile) continue;
+    const k = gate[piece]; if (!k) continue;
+    const m = new T.Matrix4().compose(new T.Vector3(x, h, -y), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry), new T.Vector3(sc, sc * sy, sc));
+    if (!groups.has(grp)) groups.set(grp, { k, ms: [] });
+    groups.get(grp).ms.push(m);
+    // 碰撞：COL_ 盒（局部 xz 中心與半寬）轉到平面座標
+    const c = Math.cos(ry), sn = Math.sin(ry);
+    for (const b of k.cols) {
+      const lx = (b.min.x + b.max.x) / 2 * sc, lz = (b.min.z + b.max.z) / 2 * sc;
+      // 與 models.js place() 相同的局部→平面換算
+      collider.addBox(x + c * lx + sn * lz, y + sn * lx - c * lz, (b.max.x - b.min.x) / 2 * sc, (b.max.z - b.min.z) / 2 * sc, ry, 'cliff');
     }
-    const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(pos, 3)); pg.setAttribute('seed', new T.BufferAttribute(seed, 1));
-    const su = { uTime: { value: 0 } };
-    const pm = new T.ShaderMaterial({ uniforms: su, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-      vertexShader: `attribute float seed; uniform float uTime; varying float vA;
-        void main(){ float t = fract(uTime * (1.4 + seed) + seed * 7.0); vec3 p = position;
-          p.y += 0.55 * t * (1.0 - t) * 4.0 * (0.5 + seed); p.x += (seed - 0.5) * 0.6 * t; p.z += (fract(seed * 13.0) - 0.5) * 0.5 * t;
-          vA = 1.0 - t; vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = (14.0 + 14.0 * seed) * (1.0 - 0.4 * t) * 60.0 / -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `varying float vA; void main(){ vec2 c = gl_PointCoord - 0.5; float d = dot(c, c); if (d > 0.25) discard; gl_FragColor = vec4(vec3(1.6, 1.8, 2.0) * vA, vA * (1.0 - d * 4.0)); }` });
-    const sp = new T.Points(pg, pm); sp.name = 'grotto-splash'; sp.frustumCulled = false; sp.renderOrder = 3;
-    sp.onBeforeRender = () => { su.uTime.value = performance.now() / 1000; };
-    st.add(sp); meshes.push(sp);
+  }
+  for (const [grp, { k, ms }] of groups) for (const { geo, mat } of k.subs) {
+    const im = new T.InstancedMesh(geo, mat, ms.length);
+    ms.forEach((m, i) => im.setMatrixAt(i, m));
+    im.computeBoundingSphere(); im.name = `gate-${grp}`;
+    im.receiveShadow = true; im.castShadow = !lowSpec && !mat.transparent && /@near/.test(grp) && /Strata[ABC]|Lamp/.test(grp);
+    scene.add(im); meshes.push(im);
   }
   return { meshes, water: meshes.filter((m) => m.material.userData.scroll) };
 }

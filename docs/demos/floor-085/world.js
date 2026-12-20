@@ -30,7 +30,7 @@ import { Music, zoneTrack } from './audio.js';
 import { buildSky } from './sky.js';
 import { clearDistance } from '../../shared/camera/follow-camera.js';
 import { Post } from './post.js';
-import { loadCliffKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
+import { loadCliffKit, loadGateKit, buildGrottoCliffs, buildHallCliffs, buildLakeCliffs } from './cliff.js';
 
 const params = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -119,12 +119,15 @@ if (!lowSpec) {
   fl.material.color.set('#5d6c74'); fl.material.needsUpdate = true;
 }
 const cliffKit = await loadCliffKit(lowSpec);
-const grottoSet = buildGrottoCliffs(scene, cliffKit, lowSpec, collider);
+const gateKit = await loadGateKit(lowSpec, cliffKit.cache);
+cliffKit.materials = [...cliffKit.cache.values()];
+const grottoSet = buildGrottoCliffs(scene, cliffKit, lowSpec, collider, gateKit);
 const hallCliffs = buildHallCliffs(scene, cliffKit, lowSpec, collider);
 const fallMats = cliffKit.materials.filter((m) => m.userData.scroll);
 // 湖對岸低矮岩崖（只在桌機；遠景靠霧壓成剪影）
 if (!lowSpec) pieces.push({ at: [NODES[4].x, NODES[4].y], r: 260, list: buildLakeCliffs(scene, cliffKit) });
-pieces.push({ at: [NODES[8].x, NODES[8].y], r: lowSpec ? 90 : 200, list: [...hallSet.meshes, ...hallCliffs.meshes] }, { at: [NODES[6].x, NODES[6].y], r: lowSpec ? 110 : 220, list: [...grottoSet.meshes, ...buildGrottoFerns(scene, env, lowSpec)] });
+pieces.push({ at: [NODES[8].x, NODES[8].y], r: lowSpec ? 90 : 200, list: [...hallSet.meshes, ...hallCliffs.meshes] }, { at: [NODES[6].x, NODES[6].y], r: lowSpec ? 110 : 220, list: [...grottoSet.meshes.filter((m) => !/^gate-.*@(near|mid)/.test(m.name)), ...buildGrottoFerns(scene, env, lowSpec)] },
+  { at: [NODES[6].x, NODES[6].y], r: lowSpec ? 80 : 120, list: grottoSet.meshes.filter((m) => /^gate-.*@(near|mid)/.test(m.name)) }); // 門前近中景件只在峽谷內顯示
 const rays = buildGodRays(scene);
 // 門、側件等小零件不投影：省下陰影貼圖的繪製呼叫
 for (const b of blds.placed) b.g.traverse((o) => { if (o.isMesh) { o.castShadow = !lowSpec && !/Door|Side|Window|Sign/.test(o.name); o.receiveShadow = true; } });

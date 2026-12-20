@@ -99,6 +99,17 @@ export function caveDist(x, y) {
 
 export const WATER_LEVEL = -1.2;
 
+// 石窟入口峽谷路面（grotto-gate-kit 地形提案）：緩降到 3.3 m、平 4 m，再以石階升到 6.25 m 門前平台
+const GATE_ROAD = { s1: 96, low: 3.3, s2: 150, s3: 154, s4: 167, top: 6.25 };
+function canyonRoad(s, raw, raw96) {
+  const P = GATE_ROAD;
+  if (s <= P.s1) return raw;
+  if (s <= P.s2) return raw96 + (P.low - raw96) * smooth(P.s1, P.s2, s);
+  if (s <= P.s3) return P.low;
+  if (s <= P.s4) return P.low + (P.top - P.low) * smooth(P.s3, P.s4, s);
+  return P.top;
+}
+
 // 地形高度（公尺）
 // 石窟入口峽谷：路旁 16 公尺內壓到路面高度，讓崖壁而非地形隆起框住路
 export function heightAt(x, y) {
@@ -107,7 +118,8 @@ export function heightAt(x, y) {
   if (t < 0.4 || t > 1.08) return h;
   const d = segDist(x, y, P, G);
   if (d > 16) return h;
-  const w = smooth(16, 9, d) * smooth(0.4, 0.55, t), road = rawHeight(P.x + dx * t, P.y + dy * t);
+  const len = Math.hypot(dx, dy), raw96 = rawHeight(P.x + dx * (GATE_ROAD.s1 / len), P.y + dy * (GATE_ROAD.s1 / len));
+  const w = smooth(16, 9, d) * smooth(0.4, 0.55, t), road = canyonRoad(t * len, rawHeight(P.x + dx * t, P.y + dy * t), raw96);
   return h + (Math.min(h, road + 0.15) - h) * w;
 }
 function rawHeight(x, y) {
