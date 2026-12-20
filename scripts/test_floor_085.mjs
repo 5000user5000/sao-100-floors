@@ -1,7 +1,7 @@
 // 第 85 層試玩資料與幾何檢查：node scripts/test_floor_085.mjs
 import assert from 'node:assert/strict';
 import { CODEX as CX, codexKindOf, codexHTML as cxHTML } from '../docs/demos/floor-085/codex.js';
-import { fishFor, herbsFor, missingFor, gameHour, weatherAt, loadMinigames } from '../docs/demos/floor-085/life.js';
+import { fishFor, herbsFor, missingFor, gameHour, weatherAt, loadMinigames, minigamesEnabled, Life } from '../docs/demos/floor-085/life.js';
 import { LIFE_DATA } from '../docs/demos/floor-085/life-data.js';
 import { itemInfo as lifeInfo } from '../docs/demos/floor-085/drops.js';
 import { createWallet, createVendorShop, tradeLine, resultEvent, START_COL } from '../docs/demos/floor-085/shop.js';
@@ -500,6 +500,11 @@ await test('生活技能：資料對應共用小遊戲、每區有魚有藥、�
   assert.deepEqual(missingFor(LIFE_DATA.alchemy[0], { count: () => 0 }), LIFE_DATA.alchemy[0].order);
   assert.equal(gameHour(true), 22); assert.ok(['clear', 'fog', 'rain'].includes(weatherAt(0)));
   assert.equal(await loadMinigames('./no-such-dir/'), null);
+  // 開關：預設關閉（共用小遊戲尚未合併），網址 ?minigames=1 打開；關閉時 init 不載入模組
+  assert.equal(FLOOR.minigames, false); assert.equal(minigamesEnabled(''), false); assert.equal(minigamesEnabled('?nologin&minigames=1'), true);
+  const L = Object.create(Life.prototype); L.spots = []; let loaded = false;
+  assert.equal(await Life.prototype.init.call(Object.assign(L, { scene: { add: () => { loaded = true; } } }), [{ kind: 'herbs', x: 0, y: 0 }], './x/', false), false);
+  assert.equal(L.spots.length, 0); assert.equal(loaded, false);
   const ids = [...LIFE_DATA.fish, ...LIFE_DATA.herbs, ...LIFE_DATA.ores].map((x) => x.id).concat(LIFE_DATA.alchemy.flatMap((a) => [a.id, a.failure.item]));
   assert.equal(ids.length, 31);
   for (const id of ids) { const st = statSync(join(DIR, 'icons', `${id}.webp`)); assert.ok(st.size > 500 && st.size <= 500 * 1024, id); }

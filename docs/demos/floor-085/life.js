@@ -1,12 +1,14 @@
 // 第 85 層生活技能：釣魚、採藥、採礦、煉金，接共用小遊戲（docs/shared/minigames）。
-// 共用模組尚未合併時 loadMinigames() 回傳 null，採集點不顯示、也不能互動，其餘遊戲照常。
+// 開關：data.js 的 FLOOR.minigames（或網址 ?minigames=1）。關閉時不發出任何 /shared/minigames/ 請求、不放採集點。
 import * as T from '../floor-041/three.module.min.js';
 import { LIFE_DATA } from './life-data.js';
-import { heightAt } from './data.js';
+import { heightAt, FLOOR } from './data.js';
+/** 生活技能是否啟用：樓層資料開關，或網址 ?minigames=1 */
+export const minigamesEnabled = (search = globalThis.location?.search || '') => FLOOR.minigames === true || new URLSearchParams(search).get('minigames') === '1';
 
 const MG_URL = '../../shared/minigames/';
 let mgPromise = null;
-/** 功能檢查：動態載入共用小遊戲；不存在或載入失敗回傳 null。 */
+/** 動態載入共用小遊戲（只在開關打開時呼叫）；載入失敗回傳 null。 */
 export function loadMinigames(base = MG_URL) {
   if (!mgPromise) {
     mgPromise = Promise.all([import(`${base}index.js`), import(`${base}panel.js`)])
@@ -44,7 +46,8 @@ export class Life {
     this.spots = []; this.mg = null; this.game = null; this.panel = null; this.near = null; this.paid = null;
     this.el = document.getElementById('life');
   }
-  async init(spots, base) {
+  async init(spots, base, enabled = minigamesEnabled()) {
+    if (!enabled) return false;
     this.mg = await loadMinigames(base);
     if (!this.mg) return false;
     this.spots = spots;

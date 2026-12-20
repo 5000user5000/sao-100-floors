@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 
-# 共用小遊戲尚未合併時，可用 F085_MINIGAMES=<目錄> 疊在 /shared/minigames/ 下測生活技能
+# 共用小遊戲尚未合併時，可用 F085_MINIGAMES=<目錄> 疊在 /shared/minigames/ 下，並以 ?minigames=1 打開生活技能
 MG_DIR = os.environ.get("F085_MINIGAMES")
 
 
@@ -58,7 +58,7 @@ def phase3(page, out):
     """第三階段：對話與跳過、擊倒魔物、破壞右頭封印捲浪、Boss 擊破結算、石脊阻擋。"""
     ev = page.evaluate
     ev("localStorage.removeItem('f085.quest')")
-    page.goto(page.url.split("?")[0] + "?nologin&all=1")
+    page.goto(page.url.split("?")[0] + "?nologin&all=1" + ("&minigames=1" if MG_DIR else ""))
     page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
     # 對話：禾青 → 下一句 → 跳過；木桶取圖寫旗標
     ev("__f085.place(5, 16.5, 0)")
@@ -143,6 +143,8 @@ def main():
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("response", lambda r: r.status >= 400 and errors.append(f"{r.status} {r.url}"))
+        mg_requests = []
+        page.on("request", lambda r: "/shared/minigames/" in r.url and mg_requests.append(r.url))
         # LINK START + SKIP
         page.goto(base)
         page.locator(".sao-ls-skip").click(timeout=15000)
@@ -150,7 +152,7 @@ def main():
         page.keyboard.down("KeyW"); page.wait_for_timeout(800); page.keyboard.up("KeyW")
         moved = page.evaluate("Math.hypot(__f085.state.x, __f085.state.y - 14)")
         assert moved > 2, f"W did not move player ({moved})"
-        page.goto(base + "?nologin&all=1")
+        page.goto(base + "?nologin&all=1" + ("&minigames=1" if MG_DIR else ""))
         page.wait_for_function("window.__f085 && window.__f085.ready", timeout=60000)
         for name, node, yaw, pitch, dist, night in SHOTS:
             page.evaluate(f"""(() => {{ const f = __f085; {node}; f.setNight({str(night).lower()});
@@ -252,8 +254,11 @@ def main():
         # 生活技能：有共用小遊戲才放採集點；釣、採、礦、煉金各試一處（自動完成）並確認進背包
         page.wait_for_function("__f085.life.ready !== undefined", timeout=20000)
         has_mg = page.evaluate("__f085.life.ready")
-        exists = (ROOT / "docs/shared/minigames/index.js").exists() or bool(MG_DIR)
-        assert has_mg == exists, f"life skills feature check {has_mg} vs module present {exists}"
+        flag_on = bool(MG_DIR) or "minigames: true" in (ROOT / "docs/demos/floor-085/data.js").read_text(encoding="utf8")
+        assert bool(has_mg) == flag_on, f"life skills flag {has_mg} vs expected {flag_on}"
+        if not flag_on:
+            assert not mg_requests, f"minigames requested while off: {mg_requests[:3]}"
+            assert page.evaluate("__f085.life.spots.length") == 0, "life spots shown while off"
         if has_mg:
             for kind in ("fishing", "herbs", "mining", "alchemy"):
                 r = page.evaluate(f"""(async () => {{ const f = __f085, s = f.life.spots.find((q) => q.kind === '{kind}'); f.quest.set('flag_f085_ridge_open');
@@ -311,11 +316,6 @@ def main():
         b.close()
     srv.shutdown()
     print(json.dumps(perf, ensure_ascii=False, indent=1))
-    # 主控台的 404 訊息不含網址；真正的缺檔仍由 response 監聽以「404 網址」記錄
-    # 共用小遊戲未合併時，功能檢查的動態 import 會得到 404，屬預期
-    # 生活物品圖示未到時改用佔位圖（onerror），其 404 也屬預期
-    errors = [e for e in errors if not re.search(r'/icons/f085_(fish|herbs|ores|alchemy)_', e)]
-    errors = [e for e in errors if '/shared/minigames/' not in e and not (e.endswith('Failed to load resource: the server responded with a status of 404 (File not found)'))]
     if errors:
         print("ERRORS:", *errors, sep="\n  ")
         raise SystemExit(1)
